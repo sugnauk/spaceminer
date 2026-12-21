@@ -2,6 +2,17 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.174.0 (2026-12-21)
+
+- Planet jobs can go in at night: moonlit sites where guards only spot you up close in the dark. Throw flares (G) to light the ground and see who's waiting, and switch your suit light (L) off to stay hidden. They put up red flares over you once they know you're there.
+- Planet jobs now have twists: enemy reinforcements and rival crews come down in dropships (husks burrow up), a bounty on the run heads for a pickup dropship, and a downed pilot may call for help out in the wilds.
+- Fighting retreat: on harder bounty, rescue and salvage jobs, the enemy drops a squad between you and your ship once you have what you came for. Taking off under fire spools the engines while you hold the ramp.
+
+## v0.173.0 (2026-12-21)
+
+- Crafting costs are now priced from the local station's stores: the bench shows what an item costs to make at this station's prices, and names any material you'll have to mine or fetch.
+- Crafting goals price their raw shortfall at local store prices, say "buy here" with the going rate where the station sells a material, and have a Buy missing button.
+
 ## v0.172.0 (2026-12-21)
 
 - Boarded ships are taken deck by deck: the crew seal every bulkhead with a pressure door, dig in behind barricades and fall back through the next door when they're losing. Cut through with your torch.

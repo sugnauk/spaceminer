@@ -221,6 +221,31 @@ func sell_stock(i: int, n: int) -> float:
 	g.earn(cr)
 	return cr
 
+## One economy, stage 3: what one unit of a material is worth to a crafter
+## here, priced from this system's station stores. A linked material
+## (MATERIAL_GOODS) costs the store's buy price where it holds the good, else
+## its base value (mine it or fetch it). Money ore can't be bought: it is
+## worth what this exchange would pay for it. Rare finds keep the exchange
+## price. local is false when you can't buy one here.
+func local_value(i: int) -> Dictionary:
+	if g.db.is_money(i):
+		return {"cr": float(g.economy.price(i, int(g.S.current), true)), "local": false}
+	if material_good(i) != "" and buy_lock(i, 1) != "":
+		return {"cr": float(g.db.res(i).value), "local": false}
+	return {"cr": material_buy_price(i), "local": true}
+
+## A set of materials ({res index: n}) priced at local stores:
+## {cr, local (every linked one is in stock here), off (names not sold here)}.
+func local_cost(mats: Dictionary) -> Dictionary:
+	var cr := 0.0
+	var off: Array = []
+	for r in mats:
+		var v := local_value(int(r))
+		cr += float(v.cr) * int(mats[r])
+		if not v.local:
+			off.append(str(g.db.res(int(r)).name))
+	return {"cr": cr, "local": off.is_empty(), "off": off}
+
 ## What a set of materials ({res index: n}) is short of in your stock.
 func missing_of(mats: Dictionary) -> Dictionary:
 	var out := {}

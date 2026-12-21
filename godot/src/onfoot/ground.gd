@@ -73,6 +73,8 @@ const SURFACE_TYPES := {
 	"rescue": {"name": "Crash rescue", "desc": "Survivors are trapped at %s on %s, with %s closing in. Walk them back to your ship.", "kinds": ["crash"], "pay": 1.15},
 	"salvage": {"name": "Salvage the crash", "desc": "The owners want the black box and two parts cut from the wreck at %s on %s. %s are picking it over.", "kinds": ["crash"], "pay": 1.1},
 }
+## Share of surface jobs at each kind of site that go in at night.
+const NIGHT_ODDS := {"bunker": 1.0, "camp": 0.5, "ore": 0.5, "cave": 0.4, "crash": 0.4}
 const SITE_NAMES := ["Hollow Spoke", "Old Tether", "Saint Ash Relay", "Kilnworks 9", "Drift Chapel", "Mire Depot", "Coldlight Annex",
 	"Quarry Tower", "Pale Lantern", "Ferrous Rest", "Sable Yard", "Gantry Seven"]
 const BOSS_NAMES := ["Rask 'Two-Coat' Malo", "Ivy Sorrow", "Old Teague", "Vesna Kroll", "The Tinman", "Dax Hollow"]
@@ -283,6 +285,13 @@ func surface_offer() -> Dictionary:
 		_:
 			m.desc = str(td.desc) % [str(site.name), body, fname]
 	extras(m)
+	# missions play item 7: some jobs go in at night (src/planets/night_ops.gd)
+	var nr := RandomNumberGenerator.new()
+	nr.seed = int(m.seed) ^ 0x4e17
+	var odds: float = float(NIGHT_ODDS.get(str(site.kind), 0.0))
+	if (tier >= 2 or str(site.kind) == "bunker") and nr.randf() < odds:
+		m.night = true
+		m.desc = str(m.desc) + " A night op: go in under the dark with your suit light and flares."
 	return m
 
 ## The guided start's ground fight (guided_start.gd): a tier-1 job, taken at

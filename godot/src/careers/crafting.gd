@@ -219,6 +219,15 @@ func craft_cost(b: Dictionary, hid := -1) -> float:
 		v += float(g.db.res(int(r)).value) * int(m[r])
 	return v + craft_time(b, hid) * float(data().get("time_value", 8.0))
 
+## One economy, stage 3: what it costs to make here, with materials priced
+## from this system's station stores (industry.local_cost) plus bench time.
+## {cr, local, off}: off names the materials no store here sells. Balance
+## (60-90% of the shop price) stays checked on craft_cost's base values.
+func local_cost(b: Dictionary, hid := -1) -> Dictionary:
+	var c: Dictionary = g.industry.local_cost(mats_for(b, hid))
+	c.cr = float(c.cr) + craft_time(b, hid) * float(data().get("time_value", 8.0))
+	return c
+
 ## The shop price of the same thing (0 when it is craft-only).
 func shop_price(b: Dictionary, hid := -1) -> float:
 	if hid < 0:

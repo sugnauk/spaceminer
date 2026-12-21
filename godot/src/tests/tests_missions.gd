@@ -15,7 +15,7 @@ func _init(tests):
 
 func suites() -> Array:
 	return [test_board_posts, test_space_classic, test_convoy, test_blockade, test_mining_under_fire,
-		test_foot_types, test_foot_failures, test_merc, test_cargo, test_risk_trade, test_record, test_tiers, test_tiers_more, test_tier_places, test_playtest_fixes, test_contract_tabs, test_audit_board, test_contract_board, test_outlaw_port, test_story, test_story_forges, test_briefings, test_twists, test_foot_twists, test_deserted_power, test_dark_caves, test_facility_stealth, test_bunker_assault]
+		test_foot_types, test_foot_failures, test_merc, test_cargo, test_risk_trade, test_record, test_tiers, test_tiers_more, test_tier_places, test_playtest_fixes, test_contract_tabs, test_audit_board, test_contract_board, test_outlaw_port, test_story, test_story_forges, test_briefings, test_twists, test_foot_twists, test_deserted_power, test_dark_caves, test_facility_stealth, test_bunker_assault, test_planet_jobs]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -2053,3 +2053,206 @@ func _gun_hits(room, secs: float) -> float:
 		room._process(0.05)
 		lost += maxf(0.0, h0 - float(room.player.hp) - float(room.player.get("shield", 0.0)))
 	return lost
+
+# ----------------------------------------------- planet jobs (play item 7)
+
+## Offers at a world with wild sites, collected by type.
+func _surface_offers() -> Dictionary:
+	var out := {}
+	for i in range(160):
+		var o: Dictionary = g.ground.surface_offer()
+		if o.is_empty():
+			continue
+		var ty := str(o.type)
+		if not out.has(ty):
+			out[ty] = []
+		out[ty].append(o)
+	return out
+
+## Land on foot at a surface job's site with the contract running.
+func _land(o: Dictionary, patch := {}) -> Variant:
+	var gr = g.ground
+	if not gr.active().is_empty():
+		gr.abandon()
+	if g.get("scenes") != null and g.scenes.in_mode():
+		g.scenes.exit({})
+	var m: Dictionary = o.duplicate(true)
+	for k in patch:
+		if patch[k] == null:
+			m.erase(k)
+		else:
+			m[k] = patch[k]
+	gr.st().active = m
+	if not g.sites.enter(str(m.site_key), 0, {}):
+		ok(false, "landed at %s" % str(m.site_key))
+		return null
+	var sc = g.sites.scene()
+	if sc == null or not is_same(sc.contract, m):
+		ok(false, "the %s job's site is up" % str(m.type))
+		return null
+	return sc
+
+## Missions play item 7: night jobs with flares, dropships (the surface
+## twists) and a fighting retreat to your ship.
+func test_planet_jobs():
+	var fh: int = g.db.capital_planet(1)
+	g.S.current = fh
+	g.settings[g.devmode.KEY] = false
+	var by := _surface_offers()
+	ok(by.has("clear") and by.has("bounty"), "the world posts surface clear and bounty jobs (%s)" % str(by.keys()))
+	if not by.has("clear") or not by.has("bounty"):
+		return
+	# offers: surface twists from their own pool, some go in at night
+	var nights := 0
+	var all := 0
+	var pooled := true
+	for ty in by:
+		for o in by[ty]:
+			all += 1
+			if bool(o.get("night", false)):
+				nights += 1
+				pooled = pooled and "night op" in str(o.desc).to_lower()
+			if o.has("mtwist") and not g.twists.SURFACE[ty].has(str(o.mtwist)):
+				pooled = false
+	ok(nights > 0 and nights < all and pooled, "some surface jobs go in at night, and say so (%d of %d)" % [nights, all])
+	# a night job: dark, so they spot you late; a flare lights the ground
+	var sc = _land(by.clear[0], {"night": true, "mtwist": null, "tier": 2})
+	if sc == null:
+		return
+	ok(sc.NightOps.on(sc) and not sc.dark.is_empty(), "a night job starts with flares and the suit light")
+	var lamps: Array = sc.terrain.lamps
+	sc.player.p = sc.ramp_p + Vector2(0, -60)
+	for l in lamps:
+		if sc.player.p.distance_to(l[0]) < float(l[2]):
+			sc.player.p = sc.clear_spot(sc.map.focus + Vector2(0, 260))
+	sc.player.last_shot = -99.0
+	sc.dark.on = false
+	_tick(sc, 0.2)
+	var dark_r: float = sc.see_r()
+	sc.dark.on = true
+	_tick(sc, 0.1)
+	var light_r: float = sc.see_r()
+	ok(sc.NightOps.lit_at(sc, sc.player.p) or dark_r < sc.OPEN_SEE * 0.5, "in the dark they spot you late (%d of %d)" % [int(dark_r), int(sc.OPEN_SEE)])
+	ok(light_r > dark_r or sc.NightOps.lit_at(sc, sc.player.p), "your suit light gives you away further off")
+	var f0: int = sc.NightOps.flares(sc)
+	sc.aim = Vector2.RIGHT
+	ok(sc.flare() and sc.NightOps.flares(sc) == f0 - 1, "G throws a flare (%d left)" % sc.NightOps.flares(sc))
+	_tick(sc, 1.2)
+	var fl: Dictionary = sc.night.list[0] if not sc.night.list.is_empty() else {}
+	ok(not fl.is_empty() and sc.NightOps.lit_at(sc, fl.p), "the flare lands and lights the ground")
+	sc.player.p = fl.get("p", sc.player.p)
+	_tick(sc, 0.1)
+	ok(is_equal_approx(sc.see_r(), sc.OPEN_SEE * sc.see_mult()), "standing in its light they see you as far as by day")
+	_tick(sc, sc.NightOps.BURN_T + 0.5)
+	ok(sc.night.list.is_empty(), "the flare burns out")
+	# they put up a flare over you once they're on to you
+	var hunter: Dictionary = {}
+	for e in sc.enemies:
+		if not e.dead:
+			hunter = e
+			break
+	if not hunter.is_empty():
+		hunter.state = "fight"
+		hunter.p = sc.clear_spot(sc.player.p + Vector2(300, 0))
+		sc.night.cd = 0.0
+		sc.calm = true
+		_tick(sc, 0.1)
+		var theirs := false
+		for f in sc.night.list:
+			theirs = theirs or not f.mine
+		ok(theirs, "an alerted guard fires a red flare over you")
+		sc.calm = false
+	# reinforcements come down in a dropship
+	sc = _land(by.clear[0], {"night": null, "mtwist": "reinforce", "tier": 2})
+	if sc == null:
+		return
+	ok(not sc.twist.is_empty() and sc.NightOps.on(sc) == false, "a day job knows its twist")
+	var n0: int = sc.alive()
+	_tick(sc, float(sc.twist.at) + 0.3)
+	ok(bool(g.ground.active().get("tw_on", false)) and sc.ships.size() == 1 and str(sc.ships[0].state) == "down", "a dropship is coming in")
+	var dz: float = float(sc.ships[0].z) if not sc.ships.is_empty() else 0.0
+	_tick(sc, sc.Dropships.DOWN_T + 0.3)
+	var dropped := 0
+	for e in sc.enemies:
+		if e.get("dropped", false) and not e.dead:
+			dropped += 1
+	ok(dz > 100.0 and dropped >= 2 and sc.alive() >= n0, "it sets down and a squad comes off (%d)" % dropped)
+	_tick(sc, sc.Dropships.SIT_T + sc.Dropships.UP_T + 0.5)
+	ok(sc.ships.is_empty(), "the dropship lifts off again")
+	ok("dropship" in g.twists.foot_debrief(g.ground.active()), "the debrief says a dropship brought them")
+	# a bounty on the run heads for a pickup dropship
+	sc = _land(by.bounty[0], {"mtwist": "flee", "tier": 2, "night": null})
+	if sc == null:
+		return
+	var boss: Dictionary = {}
+	for e in sc.enemies:
+		if e.boss:
+			boss = e
+	ok(not boss.is_empty(), "the bounty's boss is on site")
+	if boss.is_empty():
+		return
+	boss.hp = float(boss.max_hp) * 0.4
+	_tick(sc, 0.1)
+	ok(bool(boss.get("runner", false)) and sc.pod_p != Vector2.INF and sc.ships.size() == 1 and bool(sc.ships[0].pickup), "the boss runs for a pickup dropship")
+	boss.p = sc.pod_p
+	_tick(sc, 0.2)
+	ok(bool(sc.objective.get("failed", false)) and g.ground.active().is_empty() and "dropship" in sc.escape_text(boss), "reaching it, they get away on the dropship and the job is lost")
+	# the fighting retreat: a bounty done, they drop a squad on your way out
+	sc = _land(by.bounty[0], {"mtwist": null, "tier": 3, "night": null})
+	if sc == null:
+		return
+	for e in sc.enemies:
+		if e.boss:
+			sc.hurt_enemy(e, 99999.0, e.p)
+	_tick(sc, 0.2)
+	ok(sc.objective.done, "the bounty is down")
+	sc.player.p = sc.clear_spot(sc.map.focus)
+	_tick(sc, sc.Dropships.QRF_DELAY + 0.4)
+	ok(bool(sc.xfil.qrf) and sc.ships.size() == 1, "they call in a dropship between you and your ship")
+	if not sc.ships.is_empty():
+		var d: Dictionary = sc.ships[0]
+		var on_way: float = (d.p as Vector2).distance_to(sc.player.p) + (d.p as Vector2).distance_to(sc.ramp_p)
+		ok(on_way < sc.player.p.distance_to(sc.ramp_p) * 1.6 + 200.0, "it lands on your way back")
+	_tick(sc, sc.Dropships.DOWN_T + 0.3)
+	ok(sc.xfil.squad.size() >= 2 and sc.Dropships.hud(sc).size() >= 1, "a squad hunts you on the way out (%d)" % sc.xfil.squad.size())
+	# take off under fire: the engines spool while you hold the ramp
+	sc.player.p = sc.ramp_p
+	var e0: Dictionary = sc.xfil.squad[0] if not sc.xfil.squad.is_empty() else {}
+	if not e0.is_empty():
+		e0.p = sc.clear_spot(sc.ramp_p + Vector2(160, 0))
+		e0.state = "fight"
+	var cr := float(g.S.credits)
+	sc.near = {"kind": "sf_ship", "at": sc.ramp_p}
+	sc.interact()
+	ok(sc.Dropships.spooling(sc) and not sc.leaving, "with them on you, the engines spool first")
+	sc.player.p = sc.ramp_p + Vector2(0, 200)
+	_tick(sc, 0.1)
+	ok(not sc.Dropships.spooling(sc), "leaving the ramp stops the spool")
+	sc.player.p = sc.ramp_p
+	sc.near = {"kind": "sf_ship", "at": sc.ramp_p}
+	sc.interact()
+	sc.calm = true
+	for i in range(int((sc.Dropships.SPOOL_T + 0.5) / 0.05)):
+		if sc.leaving:
+			break
+		sc.player.p = sc.ramp_p
+		_top_up(sc)
+		sc._process(0.05)
+	ok(sc.leaving and g.ground.active().is_empty() and float(g.S.credits) > cr, "holding the ramp, you lift off and get paid")
+	if g.get("scenes") != null and g.scenes.in_mode():
+		g.scenes.exit({})
+	# a downed pilot waits out in the wilds (the distress twist)
+	var cl: Dictionary = by.get("rescue", by.clear)[0]
+	sc = _land(cl, {"mtwist": "distress", "tier": 2, "night": null})
+	if sc == null:
+		return
+	ok(sc.twist.has("sos") and sc.floor_at(sc.twist.sos.p) and sc.twist.sos.p.distance_to(sc.ramp_p) > 400.0, "a downed pilot is out off the beaten track")
+	_tick(sc, sc.SiteTwist.DISTRESS_T + 0.2)
+	sc.player.p = sc.twist.sos.p + Vector2(10, 0)
+	var c2 := float(g.S.credits)
+	sc.update_near()
+	sc.interact()
+	ok(float(g.S.credits) > c2 and str(g.ground.active().get("tw_end", "")) == "met", "patching them up pays")
+	g.ground.abandon()
+	if g.get("scenes") != null and g.scenes.in_mode():
+		g.scenes.exit({})

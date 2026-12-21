@@ -18,6 +18,8 @@ extends "res://src/stations/derelict.gd"
 ## falls back to the scene exit when there is no landing module.
 
 const Gen := preload("res://src/planets/surface_gen.gd")
+const NightOps := preload("res://src/planets/night_ops.gd")
+const Dropships := preload("res://src/planets/dropships.gd")
 const CityGen := preload("res://src/planets/city_gen.gd")
 const Terrain := preload("res://src/planets/terrain.gd")
 const ShipLayout := preload("res://src/stations/ship_layout.gd")
@@ -80,6 +82,9 @@ var rover = null                  # your ground rover here (rover.gd, v0.84), or
 var traffic: Array = []           # v0.94 city spaceport: ships landing, parked, lifting off
 var vehicles: Array = []          # v0.94 fuel trucks and cargo crawlers on the taxiways
 var keepers: Array = []           # v0.94 shopkeepers behind the city counters
+var night := {}                   # missions play item 7: a night job's flares and sight (night_ops.gd)
+var ships: Array = []             # ... dropships coming down, sitting, lifting off (dropships.gd)
+var xfil := {}                    # ... the way out: their reaction force, your engines spooling
 
 func setup(game, o := {}):
 	g = game
@@ -109,6 +114,8 @@ func setup(game, o := {}):
 	look = site_look()
 	if not contract.is_empty():
 		mission_look(look)
+		if NightOps.is_night(self):
+			NightOps.look(self, look)       # a night job: moonlight (missions play item 7)
 	sky = ColorRect.new()
 	sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sm := ShaderMaterial.new()
@@ -151,6 +158,9 @@ func setup(game, o := {}):
 		for sc in range(ShopItems.SECTORS.size()):
 			vox.set_tint(Gen.sector_slot(sc), ShopItems.SECTORS[sc].livery)
 	generate()
+	Dropships.setup(self)
+	NightOps.setup(self)
+	SiteTwist.setup(self)            # the contract's twist, by dropship here (site_twist.gd)
 	terrain.lamps = []
 	if str(map.kind) == "city":
 		city_light()
@@ -919,6 +929,8 @@ func _process(dt: float):
 	if not calm:
 		_traffic_step(dt)
 	step_crew(dt)
+	Dropships.step(self, dt)
+	NightOps.step(self, dt)
 	for s in sparks:
 		s.t -= dt
 	sparks = sparks.filter(func(s): return s.t > 0.0)
@@ -1024,7 +1036,47 @@ const OPEN_RANGE := 1.4
 const OPEN_SEE := 620.0           # v0.55: in the open they spot you as far as a rifle reaches
 
 func see_r() -> float:
-	return OPEN_SEE * see_mult()      # v0.84: storms close it right in
+	# v0.84: storms close it right in; on a night job, the dark (night_ops.gd)
+	return OPEN_SEE * see_mult() * NightOps.sight(self)
+
+## The flare key on a night job (night_ops.gd).
+func flare() -> bool:
+	return NightOps.throw(self)
+
+## Missions play item 7 (site_twist.gd on a planet): a squad of foe `fk`
+## comes down in a dropship a little way off (husks burrow up).
+func drop_squad(n: int, fk: String, role: String, fix: Callable, say := ""):
+	var p := Dropships.spot(self, player.p, 340.0)
+	Dropships.call_in(self, fk, n, p, role, fix)
+	g.audio.play("alert", Vector2.ZERO)
+	if say == "":
+		say = "A dropship is coming in: enemy reinforcements" if Dropships.MODELS.has(fk) else "The ground's heaving: more husks are burrowing up"
+	g.notify(say, Color("#ff8a4a"))
+
+## A bounty on the run heads for a pickup dropship (site_twist.gd bolt).
+func pickup(e: Dictionary):
+	pod_p = Dropships.pickup(self, e)
+	g.audio.play("alert", Vector2.ZERO)
+	g.notify("%s is running for a pickup dropship: stop them!" % str(e.name), Color("#ff8a4a"))
+
+func escape_text(e: Dictionary) -> String:
+	if Dropships.MODELS.has(str(mission.get("foe", ""))):
+		return "%s got away on a dropship" % str(e.name)
+	return "%s got away down a burrow" % str(e.name)
+
+## Where a downed pilot waits (the distress twist): open ground well off
+## the way between your ship and the job.
+func sos_spot(r: RandomNumberGenerator) -> Vector2:
+	var best := Vector2.INF
+	for k in range(80):
+		var p := Vector2(r.randf_range(float(Gen.EDGE + 6), float(Gen.W - Gen.EDGE - 6)), r.randf_range(float(Gen.RIDGE + 6), float(Gen.H - Gen.EDGE - 6))) * T
+		if not floor_at(p) or blocked(p, 12.0):
+			continue
+		if p.distance_to(ramp_p) < 520.0 or p.distance_to(map.focus) < 320.0:
+			continue
+		best = p
+		break
+	return best if best != Vector2.INF else clear_spot(map.focus + Vector2(400.0, 0.0))
 
 func roll():
 	if driving():
@@ -1199,9 +1251,13 @@ func update_near():
 		near = keep
 		prompt = "Drilling..." if str(keep.kind) == "sf_ore" else "Cutting... %d%%" % int(100.0 * float(keep.ref.t) / cut_time())
 		return
+	if SiteTwist.near(self):
+		return            # a downed pilot (the distress twist)
 	if p.distance_to(ramp_p) < SHIP_R:
 		near = {"kind": "sf_ship", "at": ramp_p}
-		if g.sites.pack_units() > 0 and g.sites.hold_room() > 0:
+		if Dropships.spooling(self):
+			prompt = "Engines spooling: hold the ramp  %.1f s" % float(xfil.spool)
+		elif g.sites.pack_units() > 0 and g.sites.hold_room() > 0:
 			prompt = g.controls.prompt("interact") + " Stow %s in the hold" % g.sites.pack_text()
 		else:
 			prompt = g.controls.prompt("interact") + " Board and take off" + (" (finishes the contract)" if not contract.is_empty() and objective.done else "")
@@ -1267,6 +1323,8 @@ func interact():
 			if g.sites.pack_room(int(near.ref.res)) > 0:
 				work = {"kind": "ore", "ref": near.ref, "acc": 0.0}
 				g.audio.play("clamp", Vector2.ZERO)
+		"sos":
+			SiteTwist.use(self)
 		"sf_survivor":
 			crew.following = true
 			g.notify("The survivors are following you: get them to your ship", Color("#8fe07a"))
@@ -1277,6 +1335,8 @@ func use_ship():
 		g.notify("Stowed %d units in the hold" % n, Color("#8fe07a"))
 		g.audio.play("collect", Vector2.ZERO)
 		return
+	if not Dropships.take_off(self):
+		return            # they're on you: the engines spool while you hold the ramp
 	leave()
 
 func site_key_now() -> String:
@@ -1418,6 +1478,9 @@ func leave():
 
 func draw_room(v):
 	var vt: float = v.view_tan
+	NightOps.lights(self, v)          # flares and the suit light first, so they get light slots
+	Dropships.draw(self, v)
+	SiteTwist.draw(self, v)
 	for pr in props:
 		var p: Vector2 = pr[1]
 		if visible_at(p, 140.0):
@@ -1563,6 +1626,7 @@ func draw_shade():
 		_shadow(crew.p, 11.0)
 	if rover != null and visible_at(rover.p, 40.0):
 		_shadow(rover.p, 26.0, 0.9)
+	Dropships.shade(self)
 	if not dead and not driving():
 		_shadow(player.p, 11.0)
 
@@ -1584,6 +1648,8 @@ func draw_fx():
 			fx_node.draw_line(c - Vector2(k, 0), c + Vector2(k, 0), Color(1.0, 0.3, 0.3), 2.0)
 			fx_node.draw_line(c - Vector2(0, k), c + Vector2(0, k), Color(1.0, 0.3, 0.3), 2.0)
 	draw_combat_fx(func(p): return Vector2(0, -(GUN_H + ground_lift(p)) * vt))
+	Dropships.fx(self, vt)
+	NightOps.fx(self, vt)
 	if rover != null:
 		rover.draw_fx(fx_node, vt)
 	# v0.84: a handheld mining beam (the pulse cutter and arc multitool)
@@ -1626,6 +1692,10 @@ func feed_suit():
 	if not contract.is_empty():
 		lines.append([objective_text(), Style.GOLD if objective.done else Color("#a7e2d6")])
 		lines.append_array(SiteTwist.hud(self))
+		lines.append_array(Dropships.hud(self))
+		var nl: Array = NightOps.hud(self)
+		if not nl.is_empty():
+			lines.append(nl)
 	if not ore_nodes.is_empty() or g.sites.pack_units() > 0:
 		var res: int = int(ore_nodes[0].res) if not ore_nodes.is_empty() else 0
 		lines.append(["Backpack %d / %d%s" % [g.sites.pack_units(), g.sites.pack_cap(res), ("  ·  " + g.sites.pack_text()) if g.sites.pack_units() > 0 else ""], Color("#ffcf4a")])
@@ -1643,7 +1713,7 @@ func feed_suit():
 	suit.set_objective("CONTRACT" if not contract.is_empty() else "SITE", lines)
 	var gd: Dictionary = g.personal.gun()
 	var ammo := "DRIVING" if driving() else "LOCKED" if nofire else ("RELOADING" if float(player.reload) > 0.0 else "%d / %d" % [int(player.ammo), int(stats().mag)])
-	var keys: String = g.controls.fill("{medpen} heal  ·  {grenade} grenade x%d  ·  {melee} strike  ·  {roll} roll  ·  {reload} reload  ·  {ads} aim  ·  " % grenades() + ("{gun_prev}/{gun_next} guns" if g.controls.shown_device() == "pad" else "1-5 guns"))
+	var keys: String = g.controls.fill("{medpen} heal  ·  {grenade} grenade x%d  ·  {melee} strike  ·  {roll} roll  ·  {reload} reload  ·  {ads} aim  ·  " % grenades() + (("{foot_flare} flare x%d  ·  {suit_light} light  ·  " % NightOps.flares(self)) if NightOps.on(self) else "") + ("{gun_prev}/{gun_next} guns" if g.controls.shown_device() == "pad" else "1-5 guns"))
 	var squad := ""
 	if not allies.is_empty():
 		squad = "SQUAD  %d/%d STANDING" % [allies.size() - downed(), allies.size()]

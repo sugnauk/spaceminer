@@ -70,6 +70,18 @@ func build(body: VBoxContainer):
 	if float(def.credits) > 0.0:
 		var ok: bool = plan.credits_ok
 		right.add_child(ui.lbl(("✓ " if ok else "○ ") + g.fmt(float(def.credits)) + " CR" + ("" if ok else "  (have " + g.fmt(float(g.S.credits)) + ")"), 8, ui.C_GOOD if ok else ui.C_TEXT))
+	if not plan.raws.is_empty():
+		# one economy, stage 3: the raw shortfall at this system's store prices
+		var buy: Dictionary = plan.buy
+		var bm: Dictionary = goals.buy_mats(plan)
+		var bl: String = g.industry.buy_missing_lock(bm)
+		var txt := "Raw materials short: about %s CR at %s prices" % [g.fmt(float(buy.cr)), g.universe.station_name(g.industry.exchange_si())]
+		if not bool(buy.local):
+			txt += " (mine or fetch: %s)" % ", ".join(buy.off)
+		right.add_child(ui.hbox([ui.lbl(txt, 8, ui.C_TEXT), ui.shop_gate(ui.btn("Buy missing", func():
+			g.industry.buy_missing(bm)
+			goals.cache = {}
+			g.ui.refresh(), bl != "", bl if bl != "" else "%s CR from the station stores" % g.fmt(g.industry.buy_missing_cost(bm)), 8), "gear", true)]))
 	for l in plan.locks:
 		var lk: Label = ui.lbl("! " + str(l), 8, ui.C_BAD)
 		if str(l).begins_with("Buy a") and g.exchange != null:
@@ -123,7 +135,7 @@ func add_node(box: VBoxContainer, n: Dictionary):
 		if n.made and not n.recipe.is_empty():
 			where = "%s · %ss each" % [str(g.db.struct_by_key[n.recipe.building].name), str(n.recipe.time)]
 		elif not n.made:
-			where = "mine it" + (" · found on " + spots(res) if spots(res) != "" else "")
+			where = g.goals.buy_text(res) + (" · found on " + spots(res) if spots(res) != "" else "")
 	var pad := Control.new()
 	pad.custom_minimum_size.x = 16.0 * int(n.depth)
 	var l: Label = ui.lbl(("✓ " if done else "○ ") + "%s  %d/%d" % [nm, int(n.have), int(n.need)], 8, col)
