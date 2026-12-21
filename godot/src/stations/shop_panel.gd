@@ -384,7 +384,9 @@ func build_door_card(n):
 ## standing, a picture, the item, a stat sheet against what you have, then
 ## the price strip and the buy bar (clickable or tappable).
 func build_item_card(n):
-	Card.build(g, card_box, n.item, room.items.info(n.item), int(n.zone), func(text, col): return use_bar(text, col, true), {"preview": false})
+	# UI overhaul stage 3: guns and armour show their picture
+	var pic: bool = str(n.item.get("kind", "")) in ["gun", "helmet", "torso", "legs", "pack", "suitset"]
+	Card.build(g, card_box, n.item, room.items.info(n.item), int(n.zone), func(text, col): return use_bar(text, col, true), {"preview": pic, "width": 340.0})
 
 ## The lit bar that does what E does here.
 func use_bar(text: String, col: Color, lit: bool) -> Button:

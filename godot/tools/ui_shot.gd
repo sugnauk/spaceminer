@@ -111,6 +111,29 @@ func _process(_dt: float) -> bool:
 		ui.root.add_child(lp)
 
 		pass
+	elif pg.begins_with("shop_"):
+		# stand at a display in a station shop: shop_<zone id>_<display n>
+		var ex = game.exchange
+		if not ex.inside():
+			ex.dock()
+			wait = 0
+			return false
+		if ex.in_hangar():
+			ex.to_concourse()
+			wait = 0
+			return false
+		var room = ex.node
+		if room == null or room.get("displays") == null:
+			wait = 0
+			return false       # the concourse loads next frame: try again
+		var parts := pg.split("_")
+		var zi: int = room.Items.zone_index(parts[1])
+		var ds: Array = room.displays.filter(func(d): return int(d.zone) == zi and not str(d.item.kind) in ["wardrobe", "suitshop", "catalogue"])
+		var d: Dictionary = ds[clampi(int(parts[2]) if parts.size() > 2 else 0, 0, ds.size() - 1)]
+		room.player.p = d.p + Vector2(0, 12)
+		room.near = d
+		wait = 90
+		return false
 	elif pg.begins_with("cargo"):
 		# a station bay's cargo screen: a mixed hold, a few crates stored
 		var g = game

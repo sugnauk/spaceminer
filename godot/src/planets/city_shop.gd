@@ -154,7 +154,17 @@ func rebuild():
 		box.add_child(item_row(lst[i], card_info(lst[i]), i == sel, func(): sel = idx; rebuild()))
 	var cur: Dictionary = lst[sel]
 	Card.build(g, actions, cur, card_info(cur), Items.zone_index(zone), func(text, col): return buy_bar(text, cur, col),
-		{"brand": false, "width": maxf(260.0, frame.size.x - 40.0) if frame != null and frame.size.x > 0.0 else 340.0, "discount": discount(cur)})
+		{"brand": false, "width": maxf(260.0, frame.size.x - 40.0) if frame != null and frame.size.x > 0.0 else 340.0, "discount": discount(cur), "redraw": rebuild})
+
+## UI overhaul stage 3: the shop_dest key flips where kit goes.
+func _unhandled_input(e: InputEvent):
+	if not is_queued_for_deletion() and g.controls.hit(e, "shop_dest"):
+		items.toggle_dest()
+		g.audio.play("tick", Vector2.ZERO)
+		rebuild()
+		get_viewport().set_input_as_handled()
+		return
+	super(e)
 
 ## Card info, with a hull you already own offered for delivery to your pad.
 func card_info(item: Dictionary) -> Dictionary:

@@ -1113,6 +1113,8 @@ func _unhandled_input(e: InputEvent):
 	elif c.by_id.has("drop") and c.hit(e, "drop"):
 		if g.dropped.drop_drawn():
 			swapped()
+	elif c.by_id.has("shop_dest") and c.hit(e, "shop_dest") and has_method("stand_dest") and call("stand_dest"):
+		pass
 	elif c.hit(e, "gun_next") or c.hit(e, "gun_prev"):
 		g.personal.cycle_gun(1 if c.hit(e, "gun_next") else -1)
 		swapped()

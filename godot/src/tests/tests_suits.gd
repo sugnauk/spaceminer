@@ -12,7 +12,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_catalogue, test_classes, test_carry, test_pack, test_site_loot, test_body_box, test_robots, test_shop, test_inventory_ui, test_slot_grid, test_inventory_screen, test_floor_drops, test_gait, test_armoury_wall]
+	return [test_catalogue, test_classes, test_carry, test_pack, test_site_loot, test_body_box, test_robots, test_shop, test_shop_dest, test_inventory_ui, test_slot_grid, test_inventory_screen, test_floor_drops, test_gait, test_armoury_wall]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -254,6 +254,67 @@ func test_shop():
 	kiosk.rebuild()
 	ok(kiosk.box.get_child_count() > 20, "and every core")
 	kiosk.free()
+
+## UI overhaul stage 3: what you buy goes on you or to your parked ship.
+func test_shop_dest():
+	var items = preload("res://src/stations/shop_items.gd").new(g)
+	items.city = true            # a city counter: your ship is on its pad
+	var p = g.personal
+	var gr = g.gear
+	g.S.credits = 1000000.0
+	ok(items.dest_pref() == "you", "you keep what you buy unless you say otherwise")
+	items.set_dest("ship")
+	ok(items.dest_pref() == "ship" and str(gr.st().dest) == "ship", "the choice is remembered")
+	var gun := ""
+	for k in p.WEAPONS:
+		var w: Dictionary = p.WEAPONS[k]
+		if not w.get("rare", false) and float(w.get("price", 0)) > 0.0 and not p.st().guns.any(func(gd): return str(gd.key) == k):
+			gun = str(k)
+			break
+	var gi := {"kind": "gun", "key": gun}
+	var inf: Dictionary = items.info(gi)
+	var room_on_wall: bool = gr.rack().size() < int(gr.capacity().guns)
+	if room_on_wall:
+		ok(str(inf.get("dest", "")) == "ship" and str(inf.verb).contains("ship"), "the card says it goes to your ship")
+		var n: int = gr.rack().size()
+		var cr := float(g.S.credits)
+		ok(items.buy(gi) and gr.rack().size() == n + 1 and str(gr.rack()[-1].key) == gun and float(g.S.credits) < cr, "a gun bought for the ship hangs on its weapon wall")
+	var hk := ""
+	for k in p.catalogue("helmet"):
+		var it: Dictionary = p.catalogue("helmet")[k]
+		if str(k) != "" and not p.owns("helmet", str(k)) and not it.get("rare", false) and float(it.get("price", 0)) > 0.0:
+			hk = str(k)
+			break
+	var worn := str(p.look().get("helmet", ""))
+	ok(items.buy({"kind": "helmet", "key": hk}) and p.owns("helmet", hk) and str(p.look().get("helmet", "")) == worn, "armour sent to the ship goes on its stand, not on you")
+	var mc := int(gr.st().medcab)
+	ok(items.buy({"kind": "medpen", "key": ""}) and int(gr.st().medcab) == mc + 1, "a health shot for the ship goes in its med station")
+	var fk: String = str(p.FOODS.keys()[0])
+	var ff: int = gr.count(gr.st().fridge)
+	ok(items.buy({"kind": "food", "key": fk}) and gr.count(gr.st().fridge) == ff + 1, "food for the ship goes in its fridge")
+	# away from your ship nothing can be sent
+	var far = preload("res://src/stations/shop_items.gd").new(g)
+	ok(far.dest_lock({"kind": "medpen", "key": ""}, "ship") != "" and far.dest_for({"kind": "medpen", "key": ""}) == "you", "no ship parked: it stays with you")
+	# keep on you
+	items.toggle_dest()
+	var pens := int(p.st().medpens)
+	if pens < int(p.MEDPEN_MAX):
+		ok(items.buy({"kind": "medpen", "key": ""}) and int(p.st().medpens) == pens + 1, "keep on you: on your belt")
+	# the card shows both choices
+	items.set_dest("ship")
+	var box := VBoxContainer.new()
+	var it2 := {"kind": "suitset", "key": str(preload("res://src/onfoot/suits.gd").SETS.keys()[1])}
+	preload("res://src/stations/shop_card.gd").build(g, box, it2, items.info(it2), items.zone_index("armour"), func(text, _col): return Button.new(), {"preview": false})
+	var texts: Array = []
+	var stack: Array = [box]
+	while not stack.is_empty():
+		var n0: Node = stack.pop_back()
+		if n0 is Button:
+			texts.append(str(n0.text))
+		stack.append_array(n0.get_children())
+	ok(texts.any(func(t): return t.begins_with("KEEP ON YOU")) and texts.any(func(t): return t.begins_with("SEND TO SHIP")), "the shop card has the keep on you / send to ship box")
+	box.free()
+	items.set_dest("you")
 
 func test_inventory_ui():
 	var box := VBoxContainer.new()
