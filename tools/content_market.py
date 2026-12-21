@@ -14,6 +14,13 @@ ECONOMY_TRADE  what a system's economy adds to its station market on top of
              (content_identity.py): the raw and processed goods the identity
              data predates. `sells` are stocked high and sold cheap, `buys`
              are wanted and bought dear. careers/market.gd keeps the stock.
+MATERIAL_GOODS  (one economy, stage 1) the station commodity each crafting
+             material trades as. Buying a material at an exchange takes
+             value/base units of its good out of the local station's store
+             (only where the station makes it); selling one puts them into a
+             store that uses it. Rare finds (crystals, exotics, radioactives)
+             and the top of the industry chain are not listed: they keep the
+             old exchange price. Names are content.json RES names.
 """
 
 # key: name, cat, base (CR a unit)
@@ -46,6 +53,17 @@ MAKES = {
 }
 LOCAL_WORKS = ["salvage"]
 
+MATERIAL_GOODS = {
+    "bulkore": ["Iron", "Copper", "Titanium", "Cobalt", "Tungsten", "Nickel", "Silicon", "Aluminium", "Lithium"],
+    "water": ["Ice", "Methane ice", "Nitrogen ice"],
+    "volatiles": ["Hydrogen", "Helium-3"],
+    "alloys": ["Refined iron", "Steel", "Copper wire", "Titanium alloy"],
+    "plating": ["Hull plating"],
+    "parts": ["Silicon wafer", "Electronics", "Machinery"],
+    "coolant": ["Coolant", "Fuel cells"],
+    "cores": ["Superconductor"],
+}
+
 # economy (content_identity.py ECONOMIES key): extra goods its station trades
 ECONOMY_TRADE = {
     "settled": dict(sells=[], buys=["volatiles", "alloys"]),
@@ -68,6 +86,22 @@ ECONOMY_TRADE = {
     "salvage": dict(sells=["alloys"], buys=[]),
     "listening": dict(sells=[], buys=["volatiles"]),
 }
+
+
+def material_goods(res):
+    """{RES index (as str): good key} from MATERIAL_GOODS, checked."""
+    names = {r["name"]: i for i, r in enumerate(res)}
+    out = {}
+    for k, mats in MATERIAL_GOODS.items():
+        assert k in COMMODITIES, f"material good {k} is a commodity"
+        for m in mats:
+            assert m in names, f"material {m} is a RES name"
+            i = names[m]
+            assert res[i].get("use", "craft") != "money", f"{m}: money ores sell on delivery"
+            assert str(i) not in out, f"{m} listed twice"
+            assert 0.2 <= res[i]["value"] / COMMODITIES[k]["base"] <= 12, f"{m}: value too far from {k}"
+            out[str(i)] = k
+    return out
 
 
 def validate_market(identity, economies, old_goods):

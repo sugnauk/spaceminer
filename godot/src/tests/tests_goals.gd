@@ -70,17 +70,60 @@ func test_split():
 	ok(int(g.S.stock[silver]) == 0 and float(g.S.credits) > cr0, "money ore sold on delivery")
 	ok(int(g.S.stock[iron]) == 7, "crafting ore kept on delivery")
 
+## A station that makes (role "sell") or uses ("buy") a good, or -1.
+func station_with(k: String, r: String) -> int:
+	for si in range(g.db.systems.size()):
+		if g.market.role(si, k) == r:
+			return si
+	return -1
+
 func test_material_trade():
 	var iron := idx("Iron")
 	g.S.credits = 10000.0
+	ok(g.industry.material_good(iron) == "bulkore", "iron trades as bulk ore")
+	# one economy: buy where the station makes bulk ore, out of its real store
+	var maker := station_with("bulkore", "sell")
+	var user := station_with("bulkore", "buy")
+	ok(maker >= 0 and user >= 0, "a station makes bulk ore and one uses it")
+	g.S.current = g.db.capital_planet(maker)
+	var s0: float = g.market.stock(maker, "bulkore")
 	var price: float = g.industry.material_buy_price(iron)
+	ok(g.industry.buy_lock(iron, 10) == "", "the bulk ore maker sells iron")
 	ok(g.industry.buy_material(iron, 10), "buy crafting ore at the exchange")
-	ok(int(g.S.stock[iron]) == 10 and absf(float(g.S.credits) - (10000.0 - price * 10.0)) < 0.01, "paid full price")
+	ok(int(g.S.stock[iron]) == 10 and absf(float(g.S.credits) - (10000.0 - price * 10.0)) < 0.01, "paid the station's price")
+	ok(absf(s0 - g.market.stock(maker, "bulkore") - 10.0 * 7.0 / 18.0) < 0.01, "the units came out of the station's store")
+	ok(g.industry.sell_lock(iron, 10) != "" and g.industry.sell_stock(iron, 10) == 0.0, "the maker doesn't buy iron back")
+	# sell where bulk ore is used: the store fills
+	g.S.current = g.db.capital_planet(user)
+	var none := station_with("bulkore", "")
+	g.S.current = g.db.capital_planet(none)
+	ok(none >= 0 and g.industry.buy_lock(iron, 10) != "" and not g.industry.buy_material(iron, 10), "a station that doesn't trade bulk ore sells no iron")
+	ok(g.industry.sell_lock(iron, 10) != "", "nor buys it")
+	g.S.current = g.db.capital_planet(user)
+	var u0: float = g.market.stock(user, "bulkore")
 	var cr := float(g.S.credits)
+	var each: float = g.industry.material_sell_price(iron)
 	var got: float = g.industry.sell_stock(iron, 10)
-	ok(int(g.S.stock[iron]) == 0 and got > 0.0 and got <= price * 10.0 * 0.5 + 0.01, "sold back at half price or less (%.0f of %.0f)" % [got, price * 10.0])
+	ok(int(g.S.stock[iron]) == 0 and got > 0.0 and absf(got - each * 10.0) < 0.01, "sold at half the station's rate (%.0f)" % got)
+	ok(absf(g.market.stock(user, "bulkore") - u0 - 10.0 * 7.0 / 18.0) < 0.01, "the units went into the station's store")
 	ok(absf(float(g.S.credits) - cr - got) < 0.01, "sale credited")
 	ok(not g.industry.buy_material(idx("Gold"), 1), "money ores can't be bought as materials")
+	# an empty store sells nothing, and its price is up
+	var d: Dictionary = g.market.inv(maker)
+	g.S.current = g.db.capital_planet(maker)
+	var full: float = g.industry.material_buy_price(iron)
+	d["bulkore"] = 1.0
+	ok(g.industry.material_buy_price(iron) > full, "a short store charges more")
+	ok(not g.industry.buy_material(iron, 10), "can't buy more than the store holds")
+	# rare finds keep the old exchange price
+	ok(g.industry.material_good(idx("Crystal")) == "" and g.industry.buy_lock(idx("Crystal"), 10) == "", "rare finds trade anywhere")
+	# the bench's Buy missing buys the shortfall from the store
+	d["bulkore"] = g.market.target(maker, "bulkore")
+	g.S.stock[iron] = 3
+	var mats := {iron: 8}
+	ok(g.industry.buy_missing_lock(mats) == "", "buy missing is open")
+	ok(g.industry.buy_missing(mats) == "" and int(g.S.stock[iron]) == 8, "buy missing tops the stock up")
+	ok(g.industry.buy_missing_lock(mats) == "Nothing missing", "nothing left to buy")
 
 func test_bench():
 	var iron := idx("Iron")

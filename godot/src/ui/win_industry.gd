@@ -67,7 +67,7 @@ func build_industry():
 		row.add_child(st)
 		ui.body.add_child(row)
 	ui.body.add_child(ui.header("Corporate stock"))
-	ui.body.add_child(ui.wrap_lbl("Money ores are sold the moment they are delivered. Crafting materials are kept for crafting (Ship > Recipes, X) and your plants. The exchange buys materials back at half price and sells them at full price.", 8, ui.C_DIM, 700))
+	ui.body.add_child(ui.wrap_lbl("Money ores are sold the moment they are delivered. Crafting materials are kept for crafting (Ship > Recipes, X) and your plants. Common materials trade through this system's station stores: you buy them from any store that holds their good (cheapest where the station makes it) and sell them where the station uses it, at half its rate. Rare finds trade at the old exchange price.", 8, ui.C_DIM, 700))
 	var sg := GridContainer.new()
 	sg.columns = 3
 	for i in range(g.db.res_count):
@@ -84,8 +84,12 @@ func build_industry():
 		ui.add_live(cnt, func(): return str(int(g.S.stock[i])))
 		cnt.text = str(have)
 		var bp: float = g.industry.material_buy_price(i)
-		var buy := ui.shop_gate(ui.btn("Buy 10", func(): g.industry.buy_material(i, 10), float(g.S.credits) < bp * 10.0, "10 for " + g.fmt(bp * 10.0) + " CR", 8), "gear", true, "Buy")
-		var sell := ui.shop_gate(ui.btn("Sell 10", func(): g.industry.sell_stock(i, 10), have <= 0, "Half price: about " + g.fmt(g.economy.price(i, wi) * 0.5) + " CR each", 8), "gear", true, "Sell")
+		var bl: String = g.industry.buy_lock(i, 10)
+		var sl: String = g.industry.sell_lock(i, 10)
+		var gk: String = g.industry.material_good(i)
+		var as_good := ("  (trades as %s)" % g.merchant.goods_name(gk)) if gk != "" else ""
+		var buy := ui.shop_gate(ui.btn("Buy 10", func(): g.industry.buy_material(i, 10), float(g.S.credits) < bp * 10.0 or bl != "", (bl if bl != "" else "10 for " + g.fmt(bp * 10.0) + " CR") + as_good, 8), "gear", true, "Buy")
+		var sell := ui.shop_gate(ui.btn("Sell 10", func(): g.industry.sell_stock(i, 10), have <= 0 or sl != "", (sl if sl != "" else "About " + g.fmt(g.industry.material_sell_price(i)) + " CR each") + as_good, 8), "gear", true, "Sell")
 		buy.custom_minimum_size.x = 52
 		sell.custom_minimum_size.x = 52
 		var cell := ui.hbox([name, cnt, buy, sell])

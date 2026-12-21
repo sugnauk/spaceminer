@@ -125,6 +125,14 @@ class Bench extends CharPanels.Base:
 			rebuild(), lock != "", lock, 8)
 		cb.add_theme_color_override("font_color", accent())
 		var parts: Array = [cb, ui.lbl(info, 8, ui.C_TEXT)]
+		if lock.begins_with("Short of") and str(b.kind) != "meal":
+			# one economy: buy the shortfall from this system's station stores
+			var mats: Dictionary = cr().mats_for(b)
+			var bl: String = g.industry.buy_missing_lock(mats)
+			var bm: Button = ui.shop_gate(ui.btn("Buy missing", func():
+				g.industry.buy_missing(mats)
+				rebuild(), bl != "", bl if bl != "" else "%s CR from the station stores" % g.fmt(g.industry.buy_missing_cost(mats)), 8), "gear", true)
+			parts.append(bm)
 		if lock != "" and owned:
 			parts.append(ui.lbl(lock, 8, ui.C_BAD))
 		row(parts)

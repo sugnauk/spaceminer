@@ -52,11 +52,78 @@ func keep(i: int) -> bool:
 ## sold back at half of it.
 const MATERIAL_SALE := 0.5
 
+## One economy (audit item 3, stage 1): a crafting material that trades as
+## a station commodity (content.json MATERIAL_GOODS, tools/content_market.py)
+## is bought out of, and sold into, the local station's real store
+## (careers/market.gd): one unit of iron is 7/18 of a unit of bulk ore, one
+## of steel about three units of refined alloys. You buy it from any store
+## that holds the good (cheap where the station makes it, dear where it
+## uses it) and sell it only where the station uses it, at that station's
+## going rate for the good (stock, events, risk), so a crafter feels
+## shortages and gluts like a trader does. Materials with no
+## good (rare finds, the top of the chain) keep the old global price.
+func material_good(i: int) -> String:
+	return str(g.db.data.get("MATERIAL_GOODS", {}).get(str(i), ""))
+
+## Units of its good that n of a material stand for.
+func material_units(i: int, n: int) -> float:
+	var k := material_good(i)
+	if k == "":
+		return 0.0
+	return float(n) * float(g.db.res(i).value) / float(g.merchant.GOODS[k].price)
+
+## The station whose store you trade materials with: this system's.
+func exchange_si() -> int:
+	return g.db.system_of(int(g.S.current))
+
+## The station's rate for a linked material's good against list price:
+## what a maker sells it for, or what a user values it at (0 when the
+## station doesn't trade it; selling, only a user pays).
+func material_rate(i: int, buying: bool) -> float:
+	var k := material_good(i)
+	var si := exchange_si()
+	var base := float(g.merchant.GOODS[k].price)
+	if buying and g.market.role(si, k) == "sell":
+		return g.merchant.buy_price(si, k) / (base * 0.75)
+	return g.merchant.sell_price(si, k) / (base * 1.3)
+
+## Why n of a material can't be bought ("" when it can).
+func buy_lock(i: int, n: int) -> String:
+	var k := material_good(i)
+	if k == "":
+		return ""
+	var si := exchange_si()
+	if g.market.role(si, k) == "":
+		return "%s doesn't trade %s" % [g.universe.station_name(si), g.merchant.goods_name(k)]
+	if g.market.stock(si, k) < material_units(i, n):
+		return "%s is out of %s" % [g.universe.station_name(si), g.merchant.goods_name(k)]
+	return ""
+
+## Why n of a material can't be sold here ("" when it can).
+func sell_lock(i: int, n: int) -> String:
+	var k := material_good(i)
+	if k == "":
+		return ""
+	var si := exchange_si()
+	if g.market.role(si, k) != "buy":
+		return "%s doesn't use %s" % [g.universe.station_name(si), g.merchant.goods_name(k)]
+	if g.market.cap(si) - g.market.stock(si, k) < material_units(i, n):
+		return "%s's store of %s is full" % [g.universe.station_name(si), g.merchant.goods_name(k)]
+	return ""
+
 func sell_material(i: int, n: int, wi: int, player := false) -> float:
 	return g.economy.sell(i, n, wi, player) * (MATERIAL_SALE if not g.db.is_money(i) else 1.0)
 
 func material_buy_price(i: int) -> float:
+	if material_good(i) != "":
+		return ceilf(float(g.db.res(i).value) * maxf(material_rate(i, true), 0.0))
 	return ceilf(g.economy.price(i, int(g.S.current)))
+
+## What one unit sells for at this exchange.
+func material_sell_price(i: int) -> float:
+	if material_good(i) != "":
+		return float(g.db.res(i).value) * maxf(material_rate(i, false), 0.0) * MATERIAL_SALE
+	return g.economy.price(i, int(g.S.current), true) * MATERIAL_SALE
 
 func buy_material(i: int, n: int) -> bool:
 	if g.db.is_money(i) or n <= 0:
@@ -64,8 +131,15 @@ func buy_material(i: int, n: int) -> bool:
 	if storage_cap() - stock_total() < n:
 		g.notify("Not enough storage for " + str(n) + " " + str(g.db.res(i).name), Color("#ff6b4a"))
 		return false
+	var lock := buy_lock(i, n)
+	if lock != "":
+		g.notify(lock, Color("#ff8a4a"))
+		return false
 	if not pay(material_buy_price(i) * n, {}):
 		return false
+	var k := material_good(i)
+	if k != "":
+		g.market.draw(exchange_si(), k, material_units(i, n))
 	g.S.stock[i] = int(g.S.stock[i]) + n
 	g.audio.play("deliver", Vector2.ZERO)
 	return true
@@ -74,10 +148,72 @@ func sell_stock(i: int, n: int) -> float:
 	n = mini(n, int(g.S.stock[i]))
 	if n <= 0:
 		return 0.0
+	var k := material_good(i)
+	var cr := 0.0
+	if k != "":
+		var lock := sell_lock(i, n)
+		if lock != "":
+			g.notify(lock, Color("#ff8a4a"))
+			return 0.0
+		cr = material_sell_price(i) * n
+		g.market.fill(exchange_si(), k, material_units(i, n))
+	else:
+		cr = sell_material(i, n, int(g.S.current), true)
 	g.S.stock[i] = int(g.S.stock[i]) - n
-	var cr := sell_material(i, n, int(g.S.current), true)
 	g.earn(cr)
 	return cr
+
+## What a set of materials ({res index: n}) is short of in your stock.
+func missing_of(mats: Dictionary) -> Dictionary:
+	var out := {}
+	for r in mats:
+		var miss: int = int(mats[r]) - int(g.S.stock[int(r)])
+		if miss > 0:
+			out[int(r)] = miss
+	return out
+
+func buy_missing_cost(mats: Dictionary) -> float:
+	var c := 0.0
+	var miss := missing_of(mats)
+	for r in miss:
+		c += material_buy_price(int(r)) * int(miss[r])
+	return c
+
+func buy_missing_lock(mats: Dictionary) -> String:
+	var miss := missing_of(mats)
+	if miss.is_empty():
+		return "Nothing missing"
+	var n := 0
+	var units := {}
+	for r in miss:
+		if g.db.is_money(int(r)):
+			return "%s can't be bought" % str(g.db.res(int(r)).name)
+		var l := buy_lock(int(r), int(miss[r]))
+		if l != "":
+			return l
+		n += int(miss[r])
+		var k := material_good(int(r))
+		if k != "":
+			units[k] = float(units.get(k, 0.0)) + material_units(int(r), int(miss[r]))
+	for k in units:
+		if g.market.stock(exchange_si(), k) < float(units[k]):
+			return "%s is out of %s" % [g.universe.station_name(exchange_si()), g.merchant.goods_name(k)]
+	if storage_cap() - stock_total() < n:
+		return "Not enough storage"
+	if float(g.S.credits) < buy_missing_cost(mats):
+		return "Not enough credits"
+	return ""
+
+## Buy whatever a set of materials is short of, all or nothing (the
+## crafting bench's "Buy missing"). "" when bought, else why not.
+func buy_missing(mats: Dictionary) -> String:
+	var lock := buy_missing_lock(mats)
+	if lock != "":
+		return lock
+	var miss := missing_of(mats)
+	for r in miss:
+		buy_material(int(r), int(miss[r]))
+	return ""
 
 ## Deliver a hold: keep what industry needs, sell the rest. Empties `hold`.
 func deliver(wi: int, hold: Array, pos: Vector2, vis: bool, bonus := 0.0, player := false) -> float:
