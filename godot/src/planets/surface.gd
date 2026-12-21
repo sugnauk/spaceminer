@@ -924,6 +924,7 @@ func _process(dt: float):
 	sparks = sparks.filter(func(s): return s.t > 0.0)
 	step_work(dt)
 	check_objective()
+	SiteTwist.step(self, dt)      # the bonus objective's record (missions play item 1)
 	update_near()
 	stand_card_update()
 	_claim_changed()
@@ -1624,6 +1625,7 @@ func feed_suit():
 	var lines: Array = []
 	if not contract.is_empty():
 		lines.append([objective_text(), Style.GOLD if objective.done else Color("#a7e2d6")])
+		lines.append_array(SiteTwist.hud(self))
 	if not ore_nodes.is_empty() or g.sites.pack_units() > 0:
 		var res: int = int(ore_nodes[0].res) if not ore_nodes.is_empty() else 0
 		lines.append(["Backpack %d / %d%s" % [g.sites.pack_units(), g.sites.pack_cap(res), ("  ·  " + g.sites.pack_text()) if g.sites.pack_units() > 0 else ""], Color("#ffcf4a")])

@@ -186,6 +186,7 @@ func _ground(out: Array):
 		e.log = gr.log_key(act)
 		e.tier = Tiers.idx_of(int(act.get("tier", 1)))
 		e.foot = true
+		e.gm = act
 		e.route = func(): _route(int(act.wi), gr.site_pos(act))
 		e.abandon = func(): gr.abandon()
 		out.append(e)
@@ -200,6 +201,7 @@ func _ground(out: Array):
 			e.log = gr.log_key(mm)
 			e.tier = Tiers.idx_of(int(mm.get("tier", 1)))
 			e.foot = true
+			e.gm = mm
 			if gr.has_method("tier_lock") and gr.tier_lock(mm) != "":
 				e.lock = gr.tier_lock(mm)
 			elif not act.is_empty():
@@ -735,6 +737,14 @@ const MARK := {"done": ["✓", Style.GOOD], "now": ["▸", Color.WHITE], "todo":
 
 func _brief_block(v: VBoxContainer, e: Dictionary, w: float):
 	var o = e.get("job")
+	if e.get("gm") is Dictionary and g.get("brief") != null:
+		# on-foot contracts: their bonus objective (missions play item 1)
+		var bl: Dictionary = g.brief.foot_line(e.gm)
+		if not bl.is_empty():
+			v.add_child(Kit.text(g.ui, "label", "Bonus objective", Style.ACCENT))
+			var mk: Array = MARK.get(str(bl.state), ["★", Style.GOLD])
+			v.add_child(g.ui.wrap_lbl("%s  %s" % [mk[0], str(bl.text)], 8, mk[1], w))
+		return
 	if not o is Dictionary or g.get("brief") == null:
 		return
 	var ui = g.ui

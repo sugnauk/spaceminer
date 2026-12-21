@@ -410,6 +410,8 @@ func complete(o: Dictionary):
 	g.S.contracts.active.erase(o)
 	# missions pass 1: a met bonus objective pays extra; the debrief card
 	var extra: float = g.brief.on_complete(o) if g.get("brief") != null else 0.0
+	if g.get("twists") != null:
+		g.twists.cleanup(o)       # a rival crew or reinforcements pull out
 	g.earn(float(r.credits) + extra)
 	for k in r.items:
 		g.S.stock[int(k)] = int(g.S.stock[int(k)]) + int(r.items[k])

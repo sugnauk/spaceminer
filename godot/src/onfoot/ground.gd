@@ -176,7 +176,19 @@ func make_offer(illegal: bool) -> Dictionary:
 	if ty == "assassin":
 		m["boss"] = FIXERS[rng.randi() % FIXERS.size()]
 		m.desc = "Hidden sources want %s dead. %s protect them at %s. If they reach the escape pod, the job's off." % [m.boss, str(FOES[foe].name), site]
+	extras(m)
 	return m
+
+## Missions play item 1: a bonus objective (briefing.gd) and a hidden twist
+## (twists.gd), rolled from the contract's own seed so the board's offers
+## stay as they were.
+func extras(m: Dictionary):
+	var r := RandomNumberGenerator.new()
+	r.seed = int(m.seed) ^ 0x5eed
+	if g.get("brief") != null:
+		g.brief.roll_foot(m, r)
+	if g.get("twists") != null:
+		g.twists.roll_foot(m, r)
 
 ## Mission record key for a contract (mission_log.gd).
 func log_key(m: Dictionary) -> String:
@@ -270,6 +282,7 @@ func surface_offer() -> Dictionary:
 			m.desc = str(td.desc) % [str(m.boss), fname.to_lower(), str(site.name), body]
 		_:
 			m.desc = str(td.desc) % [str(site.name), body, fname]
+	extras(m)
 	return m
 
 ## The guided start's ground fight (guided_start.gd): a tier-1 job, taken at
@@ -358,6 +371,8 @@ func fail(why: String):
 	st().active = {}
 	g.bus.emit_event("contract", {"id": "ground:%s" % str(m.get("id", "")), "kind": "ground", "state": "failed", "wi": int(m.wi), "type": str(m.get("type", ""))})
 	g.notify("Contract failed: %s" % why, Color("#ff6b4a"))
+	if g.get("brief") != null:
+		g.brief.foot_fail(m, why)
 
 # ------------------------------------------------------------ strike picket
 
@@ -419,6 +434,9 @@ func complete(loot_note := "") -> float:
 	if m.is_empty():
 		return 0.0
 	var pay := float(m.reward)
+	# missions play item 1: a met bonus objective pays extra; the debrief card
+	var extra: float = g.brief.foot_complete(m) if g.get("brief") != null else 0.0
+	pay += extra
 	g.S.credits = float(g.S.credits) + pay
 	var s := st()
 	s.done = int(s.done) + 1
@@ -432,7 +450,7 @@ func complete(loot_note := "") -> float:
 	s.active = {}
 	_log(m, "done")
 	g.bus.emit_event("contract", {"id": "ground:%s" % str(m.get("id", "")), "kind": "ground", "state": "done", "wi": int(m.wi), "illegal": bool(m.illegal), "type": str(m.get("type", "")), "foe": str(m.get("foe", ""))})
-	g.notify("Contract complete: +%s CR%s" % [g.fmt(pay), loot_note], Color("#8fe07a"))
+	g.notify("Contract complete: +%s CR%s%s" % [g.fmt(pay), " (bonus +%s)" % g.fmt(extra) if extra > 0.0 else "", loot_note], Color("#8fe07a"))
 	return pay
 
 ## The illegal prize was taken: crimestat in this system.
