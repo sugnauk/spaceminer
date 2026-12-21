@@ -12,7 +12,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_catalogue, test_classes, test_carry, test_pack, test_site_loot, test_body_box, test_robots, test_shop, test_inventory_ui, test_slot_grid, test_gait]
+	return [test_catalogue, test_classes, test_carry, test_pack, test_site_loot, test_body_box, test_robots, test_shop, test_inventory_ui, test_slot_grid, test_gait, test_armoury_wall]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -341,3 +341,76 @@ func test_gait():
 	for i in range(3):
 		v2 = Gait.ease_move(body, Vector2.ZERO, 1.0 / 60.0)
 	ok(v2.x > 0.0 and v2.x < 1.0, "gait: and ease out when you let go")
+
+## The physical armoury (stations/armoury_wall.gd): gun bays and suit pods
+## used in place, in your base and aboard every ship but the smallest.
+func test_armoury_wall():
+	var AW := preload("res://src/stations/armoury_wall.gd")
+	var SL := preload("res://src/stations/ship_layout.gd")
+	var p = g.personal
+	var lo = g.loadout
+	# every ship but fighters, the Hound and the Skiff has a gun wall and a pod
+	var bare: Array = []
+	for i in range(g.db.data.HULLS.size()):
+		var h: Dictionary = g.db.hull(i)
+		var c: Dictionary = g.gear.layout_for(i).capacity()
+		var tiny: bool = SL.plan_for(h) in ["fighter", "hound"] or str(h.key) == "skiff"
+		if not tiny and (int(c.guns) < AW.BAYS or int(c.stands) < 1):
+			bare.append(str(h.key))
+	ok(bare.is_empty(), "armoury: every ship bigger than a fighter has a gun wall and a suit pod %s" % str(bare))
+	ok(FileAccess.file_exists("res://assets/voxel/vx_arm_wall.json") and FileAccess.file_exists("res://assets/voxel/vx_arm_pod.json") and FileAccess.file_exists("res://assets/voxel/vx_arm_plinth.json"), "armoury: the wall, pod and plinth models are built")
+	# guns: take, swap, hang (aboard a Nomad)
+	var hull0 := int(g.S.hull_id)
+	for i in range(g.db.data.HULLS.size()):
+		if str(g.db.hull(i).key) == "nomad":
+			g.S.hull_id = i
+	lo.stowed().clear()
+	lo.pack().clear()
+	p.wear("pack", "")
+	p.st().guns = [{"key": "rifle", "r": 0}, {"key": "pistol", "r": 0}]
+	p.st().gun = 0
+	g.gear.rack().clear()
+	g.gear.rack().append({"key": "dmr", "r": 2})
+	var room: int = int(g.gear.capacity().guns)
+	ok(room >= 4, "armoury: the ship's wall has bays")
+	ok(AW.bay_prompt(g, "ship", 0).begins_with("Take") or AW.bay_prompt(g, "ship", 0).begins_with("Swap"), "armoury: a full bay offers its gun: %s" % AW.bay_prompt(g, "ship", 0))
+	lo.pack().append({"k": "suit:torso:marine", "n": 99})   # a full pack: the DMR can't ride in it
+	ok(AW.bay_prompt(g, "ship", 0).begins_with("Swap your"), "armoury: with no room, the bay offers a swap: %s" % AW.bay_prompt(g, "ship", 0))
+	ok(AW.use_bay(g, "ship", 0) and str(g.gear.rack()[0].key) == "rifle" and str(lo.equipped()[p.st().gun].key) == "dmr", "armoury: the swap puts your rifle in the bay and the DMR in your hands")
+	lo.pack().clear()
+	ok(AW.bay_prompt(g, "ship", 1).begins_with("Hang your"), "armoury: an empty bay takes the gun in your hands")
+	ok(AW.use_bay(g, "ship", 1) and g.gear.rack().size() == 2 and lo.equipped().size() == 1, "armoury: hanging it moves it to the wall")
+	ok(not AW.use_bay(g, "ship", 2) and lo.equipped().size() == 1, "armoury: the last gun stays with you")
+	ok(AW.use_bay(g, "ship", 1) and lo.equipped().size() == 2 and g.gear.rack().size() == 1, "armoury: and taking it back from its bay")
+	# suits: suit up from a pod, step into an empty one
+	for sl in ["helmet", "torso", "legs"]:
+		p.grant(sl, "marine")
+		p.grant(sl, "vector")
+		p.wear(sl, "marine")
+	var suits: Array = AW.suits(g)
+	var vi := -1
+	for i in range(suits.size()):
+		if not (suits[i] as Dictionary).is_empty() and str(suits[i].key) == "vector":
+			vi = i
+	ok(vi >= 0 and str(suits[vi].helmet) == "vector" and str(suits[vi].torso) == "vector" and str(suits[vi].legs) == "vector", "armoury: a stored set stands whole in one pod")
+	ok(AW.pod_prompt(g, vi).begins_with("Suit up: Vector"), "armoury: the pod offers to suit you up: %s" % AW.pod_prompt(g, vi))
+	ok(AW.use_pod(g, vi) and str(p.look().torso) == "vector" and str(p.look().legs) == "vector" and str(p.look().helmet) == "vector", "armoury: suiting up puts the whole set on")
+	suits = AW.suits(g)
+	ok(vi < suits.size() and str(suits[vi].get("key", "")) == "marine", "armoury: what you wore goes up on that pod")
+	var empty := suits.size()
+	ok(AW.pod_prompt(g, empty).begins_with("Step in"), "armoury: an empty pod takes your armour off")
+	ok(AW.use_pod(g, empty) and AW.worn(g).is_empty() and str(AW.suits(g)[empty].get("key", "")) == "vector", "armoury: stepping in leaves the suit standing there")
+	ok(AW.use_pod(g, empty) and str(p.look().torso) == "vector", "armoury: and you can suit back up from it")
+	# the ship deck: a bay and a pod are used one by one
+	var lay = g.gear.layout_for(int(g.S.hull_id))
+	var hit := {}
+	for e in lay.storage:
+		if str(e.kind) == "wall":
+			var nr = lay.near(AW.bay_pos(e.p, 2) + Vector2(0, 20), false)
+			hit["bay"] = nr is Dictionary and str(nr.kind) == "gun_bay" and int(nr.i) % AW.BAYS == 2
+		if str(e.kind) == "stand":
+			var nr2 = lay.near(e.use, false)
+			hit["pod"] = nr2 is Dictionary and str(nr2.kind) == "pod"
+	ok(hit.get("bay", false) and hit.get("pod", false), "armoury: on deck you walk up to a bay or a pod: %s" % str(hit))
+	g.S.hull_id = hull0
+	g.gear.rack().clear()

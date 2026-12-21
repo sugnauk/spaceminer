@@ -16,7 +16,8 @@ extends Node2D
 ##                 console to ride down seated, straight into the launch
 ##   ore line      crusher and refinery: stock and refining jobs
 ##   storage       ship storage: spare ship equipment
-##   armoury       weapon walls and armour stands showing what you own
+##   armoury       the hall of armour: lit gun walls, suit pods and a holo
+##                 plinth (armoury_wall.gd); every bay and pod is used in place
 ##   workshop      repairs, paint, mods, fitting stored equipment; the
 ##                 crafting bench (v0.26: mods, weapons, munitions)
 ##   trophy room   achievements, kill tallies and contracts on pedestals
@@ -45,6 +46,7 @@ const Panels := preload("res://src/stations/base_panels.gd")
 const Follow := preload("res://src/onfoot/companion_follow.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 const CraftWin := preload("res://src/ui/win_crafting.gd")
+const Armoury := preload("res://src/stations/armoury_wall.gd")
 
 const T := 24.0
 const V := 1.5
@@ -96,8 +98,10 @@ var bullets: Array = []
 var sparks: Array = []
 var bays: Array = []            # {room, hull, p, scale, slot}
 var trophy_spots: Array = []    # {room, p, i}
-var gun_slots: Array = []       # [pos, order] in armoury order
-var stand_spots: Array = []     # [pos, order]
+var arm_walls: Array = []       # gun walls: [pos, order], 4 bays each (armoury_wall.gd)
+var stand_spots: Array = []     # suit pods: [pos, order]
+var holo_plinths: Array = []    # the armoury's holo plinth: your drawn gun turns over it
+var pod_flash = null            # [pod index, 0..1]: the suit-up flash
 var crate_spots: Array = []     # [pos, order]
 var holo_tables: Array = []     # room points for the ops holo
 var hull_spot: Array = []       # workshop platforms
@@ -324,6 +328,15 @@ func add_prop(nm: String, p: Vector2, slot: int, ang := 0.0, solid := Vector2.ZE
 func add_station(kind: String, p: Vector2, r: Dictionary, label: String, i := 0):
 	stations.append({"kind": kind, "p": p, "room": int(r.get("id", -1)), "label": label, "i": i})
 
+## The prompt at a station: gun bays and suit pods say what they'd do.
+func station_label(s: Dictionary) -> String:
+	match str(s.kind):
+		"gun_bay":
+			return Armoury.bay_prompt(g, "base", int(s.i))
+		"pod":
+			return Armoury.pod_prompt(g, int(s.i))
+	return str(s.label)
+
 func build():
 	var keys: Array = Home.MODULES.keys()
 	for c in g.home.cells():
@@ -523,17 +536,23 @@ func build_room(r: Dictionary, berth: Dictionary):
 			add_prop("vx_int_cargo_box", at(r, 20.0, 1.4), FLOOR_SLOT, 0.0, Vector2(22, 22))
 			_clut(r, "cargo", 17.5, 6.6, 2)
 		"armoury":
+			# the hall of armour: gun walls along the back, a row of suit
+			# pods, the holo plinth between them (armoury_wall.gd)
 			for xx in [2.5, 9.0, 13.0, 20.1]:
 				var wp := at(r, xx, 0.6)
-				add_prop("vx_int_weapon_wall", wp, rs, 0.0, Vector2(50, 10))
-				for i in range(4):
-					gun_slots.append([wp + Vector2((-12 + i * 8) * V, 3.0), wp.y + 1.0])
-				add_station("armoury", wp + Vector2(0, 26), r, "Armoury: guns and armour")
+				solids.append(Rect2(wp - Vector2(25, 5), Vector2(50, 10)))
+				for k in range(Armoury.BAYS):
+					add_station("gun_bay", Armoury.bay_pos(wp, k) + Vector2(0, 22), r, "Gun bay", arm_walls.size() * Armoury.BAYS + k)
+				arm_walls.append([wp, wp.y])
 			for xx in [3.0, 5.0, 7.0, 9.0, 13.0, 15.0, 17.0, 19.0]:
-				var sp := at(r, xx, 4.8)
+				var sp := at(r, xx, 5.0)
+				add_station("pod", sp + Vector2(0, 19), r, "Suit pod", stand_spots.size())
 				stand_spots.append([sp, sp.y])
-				solids.append(Rect2(sp - Vector2(8, 6), Vector2(16, 12)))
-				add_station("armoury", sp + Vector2(0, 18), r, "Armoury: guns and armour")
+				solids.append(Rect2(sp - Vector2(11, 9), Vector2(22, 18)))
+			var hp := at(r, 11.0, 3.2)
+			holo_plinths.append(hp)
+			solids.append(Rect2(hp - Vector2(10, 8), Vector2(20, 16)))
+			add_station("armoury", hp + Vector2(0, 18), r, "Armoury console: every gun and suit you own")
 		"workshop":
 			add_prop("vx_int_platform", at(r, 7.5, 4.0), rs, 0.0, Vector2.ZERO, 0.0, -9000.0 + at(r, 7.5, 4.0).y, 1.6)
 			hull_spot.append(at(r, 7.5, 4.0))
@@ -611,6 +630,10 @@ func _process(dt: float):
 	if g == null:
 		return
 	t += dt
+	if pod_flash is Array:
+		pod_flash[1] = float(pod_flash[1]) + dt / 0.7
+		if float(pod_flash[1]) >= 1.0:
+			pod_flash = null
 	var busy: bool = g.get("exchange") != null and g.exchange.busy()
 	if arrive >= 0.0 and not busy:
 		arrive += dt / ARRIVE_T
@@ -777,6 +800,11 @@ func interact():
 			board(false)
 		"armoury":
 			open_modal(Panels.Armoury.new(g, self))
+		"gun_bay":
+			Armoury.use_bay(g, "base", int(s.i))
+		"pod":
+			if Armoury.use_pod(g, int(s.i)):
+				pod_flash = [int(s.i), 0.0]
 		"storage":
 			open_modal(Panels.Storage.new(g, self))
 		"workshop":
@@ -1000,25 +1028,37 @@ func draw_room(v):
 	if near is Dictionary:
 		v.add_light(near.p, 20.0, 60.0, Color(0.45, 0.95, 1.0), 1.0)
 
-## Guns on the weapon walls, armour and helmets on the stands (what you own).
+## The hall of armour: a gun in each bay of the walls, a suit standing in
+## each pod, your drawn gun as a hologram over the plinth.
 func draw_armoury(v):
-	if gun_slots.is_empty() and stand_spots.is_empty():
+	if arm_walls.is_empty() and stand_spots.is_empty():
 		return
 	var show: Dictionary = g.home.armoury_display()
 	var tn := tint(slot_of("armoury"))
-	for i in range(mini(gun_slots.size(), show.guns.size())):
-		var gs: Array = gun_slots[i]
-		if visible_at(gs[0], 40.0):
-			v.put("vx_int_gun_" + str(show.guns[i]), gs[0], 0.0, 1.0, tn, 3.0, gs[1])
+	var lit_kind := str(near.kind) if near != null else ""
+	var lit_i := int(near.i) if near != null else -1
+	for w in range(arm_walls.size()):
+		var wa: Array = arm_walls[w]
+		if visible_at(wa[0], 60.0, 30.0):
+			var first := w * Armoury.BAYS
+			var lit := lit_i - first if lit_kind == "gun_bay" and lit_i >= first and lit_i < first + Armoury.BAYS else -1
+			Armoury.draw_wall(v, wa[0], show.guns, first, tn, 0.0, wa[1], lit)
+	var suits: Array = Armoury.suits(g)
 	for i in range(stand_spots.size()):
 		var sp: Array = stand_spots[i]
-		if not visible_at(sp[0], 40.0):
+		if not visible_at(sp[0], 40.0, 40.0):
 			continue
-		v.put("vx_int_armour_stand", sp[0], PI * 0.5, 1.0, tn, 0.0, sp[1])
-		if i < show.armour.size():
-			v.put("vx_chr_torso_" + str(show.armour[i]), sp[0], PI * 0.5, 1.0, Color(61.0 / 255.0, 0, 0, 1), 0.0, float(sp[1]) + 0.01)
-		if i < show.helmets.size():
-			v.put("vx_chr_helmet_" + str(show.helmets[i]), sp[0], PI * 0.5, 1.0, Color(60.0 / 255.0, 0, 0, 1), 0.0, float(sp[1]) + 0.02)
+		Armoury.draw_pod(v, sp[0], suits[i] if i < suits.size() else {}, tn, 0.0, sp[1], lit_kind == "pod" and lit_i == i)
+		if pod_flash is Array and int(pod_flash[0]) == i:
+			Armoury.draw_flash(v, sp[0], 0.0, float(pod_flash[1]))
+	for hp in holo_plinths:
+		if not visible_at(hp, 60.0, 30.0):
+			continue
+		v.put("vx_arm_plinth", hp, 0.0, 1.0, tn, 0.0, hp.y)
+		var m := "vx_int_gun_" + str(g.personal.gun().get("key", "pistol"))
+		if v.has_sprite(m):
+			v.put(m, hp, t * 0.8, 1.8, Color(0, 0, 0.18 + 0.1 * sin(t * 3.0), 1), 16.0 + sin(t * 1.5) * 1.5, hp.y + 0.5)
+		v.add_light(hp, 24.0, 70.0, Armoury.CYAN, 0.9)
 
 ## A crate for every stored thing and every delivery that's landed.
 func draw_storage(v):

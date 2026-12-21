@@ -66,7 +66,7 @@ class Hud extends Control:
 			c.position = (sp - Vector2(c.size.x * 0.5, c.size.y)).round()
 		var n = room.near
 		if n != null and room.modal == null:
-			suit.set_prompt(g.controls.prompt("interact") + " " + str(n.label), room.to_screen(n.p, 40.0))
+			suit.set_prompt(g.controls.prompt("interact") + " " + room.station_label(n), room.to_screen(n.p, 40.0))
 		else:
 			suit.set_prompt("")
 		score.visible = room.in_range()
