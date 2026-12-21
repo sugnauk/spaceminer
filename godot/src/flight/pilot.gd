@@ -547,11 +547,16 @@ func repair_all() -> bool:
 	if c <= 0.0 or float(g.S.credits) < c:
 		return false
 	g.S.credits = float(g.S.credits) - c
+	repair_now()
+	return true
+
+## Fix every subsystem and the hull, already paid for (the hangar's repair
+## crew, hangar_ops.gd).
+func repair_now():
 	for k in SUBSYSTEMS:
 		st().sub[k] = 1.0
 	if g.get("damage") != null:
 		g.damage.repaired()
-	return true
 
 # ------------------------------------------------------- site encounters
 

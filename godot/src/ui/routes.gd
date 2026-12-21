@@ -127,7 +127,7 @@ const KIOSKS := {
 	"bench": ["Ship's bench", "craft_bench"], "seat": ["Pilot seat", "shipyard"], "board": ["Boarding ramp", "shipyard"],
 	"repair": ["Damage spot", "career"], "cargo": ["Cargo hold", "inventory"],
 	# v0.47 aboard (stations/hangar.gd): med beds, and a capital's flight deck
-	"med_bed": ["Med bed", "career"], "flight_deck": ["Flight deck console (capitals)", "shipyard"],
+	"med_bed": ["Med bed", "career"], "flight_deck": ["Flight deck console (capitals)", "shipyard"], "terminal": ["Bay services terminal (hangar)", "shipyard"],
 	# space
 	"fence": ["Black-market fence", "law"],
 	# v0.29 planet surfaces (planets/surface.gd): what you can use on foot

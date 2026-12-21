@@ -56,6 +56,7 @@ const InvWin := preload("res://src/ui/win_inventory.gd")
 const CraftWin := preload("res://src/ui/win_crafting.gd")
 const Follow := preload("res://src/onfoot/companion_follow.gd")
 const DecorMode := preload("res://src/stations/decor_mode.gd")
+const Ops := preload("res://src/stations/hangar_ops.gd")
 
 const T := 24.0
 const V := 1.5
@@ -134,6 +135,7 @@ const FlightDeck := preload("res://src/stations/flight_deck.gd")
 const BayDoor := preload("res://src/stations/bay_door.gd")
 var doors: Array = []           # v0.62: one BayDoor per bay (the space doors)
 var home := false               # v0.62: your own hangar at your base (opts.home)
+var ops                         # v0.158: bay services terminal, ground crew, traffic pilots, deck PA (hangar_ops.gd)
 
 ## Which hangar a hull lands in: "S_pad", "M", "L", "XL" or "external"
 ## (hangar_sizes.gd; home-base hangars use the same sizes).
@@ -356,6 +358,7 @@ func build():
 	solids.append(Rect2(-40, 0, 40, rh))
 	solids.append(Rect2(rw, 0, 40, rh))
 	solids.append(Rect2(-40, rh, rw + 80, 40))
+	ops = Ops.new(self)
 	if external:
 		build_lobby()
 	else:
@@ -438,6 +441,7 @@ func build():
 		for i in range(2):
 			traffic.append({"bay": -1, "model": traffic_model(-1), "state": "empty", "k": 0.0,
 				"wait": rng.randf_range(2.0, 14.0) + i * 9.0, "lane": i})
+	ops.build()
 	setup_bots()
 	# ground crew and pilots
 	for n in range(3 if home else (10 if not external else 7)):
@@ -570,8 +574,9 @@ func build_bays():
 		for cl in [Vector2(-cx, -cy), Vector2(cx, -cy), Vector2(-cx, cy), Vector2(cx, cy)]:
 			props.append(["vx_int_clamp", c + cl * T, 0.0, SLOT, 0.0, c.y + cl.y * T, minf(ps, 2.5)])
 		var fc := Vector2((x0 + bw - 1.1) * T, (BAY_D - 1.9) * T)
-		props.append(["vx_int_fuel_cart", fc, 0.0, SLOT, 0.0, fc.y])
-		solids.append(Rect2(fc - Vector2(12, 7), Vector2(24, 14)))
+		if b != bay:
+			props.append(["vx_int_fuel_cart", fc, 0.0, SLOT, 0.0, fc.y])
+			solids.append(Rect2(fc - Vector2(12, 7), Vector2(24, 14)))      # your bay's cart drives (hangar_ops.gd)
 	for x in [0, W - 1]:
 		props.append([Vary.tile("vx_int_wall_back", x, 0, 24), Vector2((x + 0.5) * T, -4.5), 0.0, SLOT, 0.0, -4.5])
 	# bay dividers: low walls with pillars, open at the walkway end
@@ -783,6 +788,8 @@ func _process(dt: float):
 			arrive = -1.0
 			baked_scale = Vector2.ZERO      # re-bake with the cutaway deck
 			g.audio.play("tick", Vector2.ZERO)
+			if ops != null:
+				ops.arrived()               # the fuel cart and a hand come out
 	step_doors(dt)
 	if launch >= 0.0:
 		var was := launch
@@ -814,6 +821,8 @@ func _process(dt: float):
 	step_bots(dt)
 	for tr in traffic:
 		step_traffic(tr, dt)
+	if ops != null:
+		ops.step(dt)
 	update_near()
 	if external and in_lobby() != exterior:
 		exterior = in_lobby()
@@ -925,10 +934,13 @@ func step_traffic(tr: Dictionary, dt: float):
 		"parked", "empty":
 			tr.wait -= dt
 			if tr.wait <= 0.0:
-				tr.state = "launching" if tr.state == "parked" else "landing"
 				tr.k = 0.0
-				if tr.state == "landing":
+				if tr.state == "parked":
+					ops.board(tr)           # its pilot walks out first, then it launches
+				else:
+					tr.state = "landing"
 					tr.model = traffic_model(int(tr.bay))
+					ops.inbound(tr)
 		"landing", "launching":
 			if door != null:
 				door.request(true)
@@ -938,6 +950,8 @@ func step_traffic(tr: Dictionary, dt: float):
 				kk = minf(kk, 0.3) if tr.state == "launching" else 0.0
 			tr.k = kk
 			if tr.k >= 1.0:
+				if tr.state == "landing":
+					ops.landed(tr)
 				tr.state = "parked" if tr.state == "landing" else "empty"
 				tr.wait = rng.randf_range(20.0, 60.0)
 				if door != null:
@@ -958,6 +972,8 @@ func update_near():
 		near = {"kind": "board", "p": board_p()}
 	if not aboard and player.p.distance_to(LIFT_P * T) < 26.0:
 		near = {"kind": "lift", "p": LIFT_P * T}
+	if ops != null and ops.term_p != Vector2.INF and player.p.distance_to(ops.term_p + Vector2(0, 10)) < 24.0:
+		near = {"kind": "terminal", "p": ops.term_p}
 
 func _unhandled_input(e: InputEvent):
 	if g == null or arrive >= 0.0 or launch >= 0.0:
@@ -1013,6 +1029,8 @@ func interact():
 				open_craft("galley")
 			else:
 				open_inventory(InvWin.focus_for(str(near.get("what", ""))))
+		"terminal":
+			open_ops()
 		"lift":
 			var host = g.get("exchange")
 			if host != null and host.has_method("to_concourse"):
@@ -1027,6 +1045,21 @@ func rest(med: bool):
 	var what := "Patched up in the med bay" if med else "Rested in your bunk"
 	g.notify(what + (": injuries healed, and you'll wake aboard if you go down" if cap else ": injuries healed"), Color("#8fe07a"))
 	g.audio.play("tick", Vector2.ZERO)
+
+## Leaving the deck any way (lift, launch, quitting): paid crew work is done.
+func _exit_tree():
+	if ops != null:
+		ops.flush()
+
+## v0.158 the bay services terminal (hangar_ops.gd): your ship's state, the
+## deck board, and the ground crew sent out to repair, rearm and refuel.
+func open_ops():
+	if modal != null or ops == null or not ops.on:
+		return
+	modal = Ops.Terminal.new(g, self, ops)
+	add_child(modal)
+	g.audio.play("panel", Vector2.ZERO, -4.0)
+	modal.closed.connect(func(): modal = null)
 
 ## The flight deck console of a capital: launch and stow carried ships.
 func open_flight_deck():
@@ -1115,6 +1148,8 @@ func start_launch():
 		return
 	launch = 0.0
 	player.seated = true
+	if ops != null:
+		ops.flush()                     # paid crew work is done before you go
 	if g.get("hold") != null:
 		g.hold.seen = {}                # next dock starts a fresh count
 	baked_scale = Vector2.ZERO          # the cutaway deck goes with the ship
@@ -1416,7 +1451,7 @@ func draw_room(v):
 			v.put(pr[0], pr[1], pr[2], float(pr[6]) if pr.size() > 6 else 1.0, tint(pr[3]), pr[4], pr[5])
 	for tr in traffic:
 		match str(tr.state):
-			"parked":
+			"parked", "boarding":
 				draw_hull(v, str(tr.model), int(tr.bay), 0.0)
 			"launching":
 				draw_hull(v, str(tr.model), int(tr.bay), float(tr.k))
@@ -1453,6 +1488,8 @@ func draw_room(v):
 		var mdl: String = frame("vx_chr_player", n.walk, n.wait <= 0.0)
 		v.put(mdl, n.p, n.face, 1.0, tint(SLOT), floor_z(n.p) + bounce(n.walk, n.wait <= 0.0), n.p.y + 0.1)
 	draw_bots(v)
+	if ops != null:
+		ops.draw(v, t)
 	if ship != null and not exterior and arrive < 0.0 and launch < 0.0:
 		draw_crew(v, t)
 	if buddy != null:
@@ -1599,7 +1636,8 @@ class Hud extends Control:
 		elif room.near is Dictionary:
 			msg = str(room.near.label) if str(room.near.kind) == "repair" else {"seat": "{interact} Take the pilot seat", "bench": "{interact} Crafting bench", "cargo": "{interact} Cargo hold and crates", "storage": "{interact} Ship storage",
 				"lift": "{interact} Lift into your base" if room.home else "{interact} Lift to the concourse", "board": "{interact} Board and launch",
-				"bunk": "{interact} Rest in the bunk", "med_bed": "{interact} Med bay: heal up", "flight_deck": "{interact} Flight deck: launch and stow ships"}.get(str(room.near.kind), "")
+				"bunk": "{interact} Rest in the bunk", "med_bed": "{interact} Med bay: heal up", "flight_deck": "{interact} Flight deck: launch and stow ships",
+				"terminal": "{interact} Bay services: repair, rearm, refuel"}.get(str(room.near.kind), "")
 			if room.aboard and str(room.near.kind) == "seat":
 				msg = "{interact} Take the pilot seat and fly"
 			msg = g.controls.fill(msg)
@@ -1617,6 +1655,17 @@ class Hud extends Control:
 		if room.external:
 			var ap: Vector2 = room.to_screen(Vector2(room.W * 0.5 * room.T, (room.lobby_y + 0.4) * room.T), 30.0)
 			draw_string(font, ap + Vector2(-60, -10), "DOCKING ARM A", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#ffb347"))
+		# v0.158 the deck PA (hangar_ops.gd): top centre, fading
+		if room.ops != null:
+			var pl: Array = room.ops.pa_line()
+			if str(pl[0]) != "" and float(pl[1]) > 0.0:
+				var txt := "HANGAR PA  ·  " + str(pl[0]).to_upper()
+				var tw: float = font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+				var bx := Vector2(get_viewport_rect().size.x * 0.5 - tw * 0.5 - 14.0, 74.0)
+				var a: float = float(pl[1])
+				draw_rect(Rect2(bx, Vector2(tw + 28.0, 26.0)), Color(0.02, 0.05, 0.07, 0.78 * a))
+				draw_rect(Rect2(bx, Vector2(3.0, 26.0)), Color(1.0, 0.7, 0.28, a))
+				draw_string(font, bx + Vector2(14.0, 18.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.86, 0.6, a))
 		var lp: Vector2 = room.to_screen(room.LIFT_P * room.T, 30.0)
 		if not room.aboard:
 			draw_string(font, lp + Vector2(-60, -10), "BASE LIFT" if room.home else "CONCOURSE LIFT", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.5, 0.95, 1.0))
