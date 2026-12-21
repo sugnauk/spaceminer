@@ -2,6 +2,13 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.154.0 (2026-12-21)
+
+- Cosier sci-fi lighting on foot: warm pools under every ceiling lamp and cool accent glows along walls and consoles in your home base, hangars, your ship, boarded ships, derelict sites and Gravelock prison
+- Home base walls glow in your chosen theme's trim colour, and each room type gets its own light (amber quarters, green hydroponics, orange reactor)
+- Capital city streets glow with a mix of neon cyan, magenta and warm amber street lamps
+- Live lights on foot (muzzle flashes, crates, consoles, your suit lamp) now light the spot they are in
+
 ## v0.153.3 (2026-12-21)
 
 - Derelicts, bunkers, facilities and the Gravelock prison look less like a grid: some corridors wind, rooms have alcoves and angled corners, and the prison's rock tunnels have ragged cave walls.
