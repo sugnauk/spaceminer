@@ -2,6 +2,11 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.186.0 (2026-12-21)
+
+- Your base is cosier: warmer light everywhere, warm white panels in the hub and work wings, and the quarters wing (bedroom, galley, lounge, crew deck, observation deck) is now natural wood, floors and walls.
+- New things to live with: a stone hearth with an open fire and a record player in the lounge, bookcases, an aquarium and an olive tree in the armoury, long herb planters in the garden, a telescope and floor cushions by the observation glass, a guitar, a painting, and a model ship in a glass case in the paint bay.
+
 ## v0.185.0 (2026-12-21)
 
 - Space combat stage 2, ship guns: every combat hardpoint now carries a gun you choose and fit at the Ordnance Depot.
