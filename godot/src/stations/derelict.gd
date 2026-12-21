@@ -51,6 +51,7 @@ const SiteFurnish := preload("res://src/stations/site_furnish.gd")
 const SiteTwist := preload("res://src/stations/site_twist.gd")
 const SitePower := preload("res://src/stations/site_power.gd")
 const SiteDark := preload("res://src/stations/site_dark.gd")
+const SiteStealth := preload("res://src/stations/site_stealth.gd")
 
 const T := 24.0
 const V := 1.5
@@ -204,6 +205,7 @@ var pod_p := Vector2.INF        # where the assassination target (or a running b
 var twist := {}                 # missions play item 1: the contract's twist here (site_twist.gd)
 var power := {}                 # missions play item 2: a deserted station's power and air (site_power.gd)
 var dark := {}                  # missions play item 3: the suit light, cave lanterns and ambushes (site_dark.gd)
+var sec := {}                   # missions play item 4: facility cameras, alarm panels, keycard doors (site_stealth.gd)
 const HOSTAGE_NAMES := ["Pell Arno", "Dessa Wynn", "Corin Tal", "Mags Oduya", "Lio Brandt", "Suri Kaye"]
 const VIP_HP := 90.0
 const FLEE_SPEED := 0.62        # times your walking speed: you can always catch them
@@ -290,6 +292,7 @@ func setup(game, o := {}):
 	else:
 		generate()
 	SitePower.setup(self)
+	SiteStealth.setup(self)
 	setup_loot()
 	SiteTwist.setup(self)
 	SiteDark.setup(self)
@@ -834,6 +837,7 @@ func _process(dt: float):
 	SiteTwist.step(self, dt)
 	SitePower.step(self, dt)
 	SiteDark.step(self, dt)
+	SiteStealth.step(self, dt)
 	bump_bodies()
 	for s in sparks:
 		s.t -= dt
@@ -1409,6 +1413,8 @@ func step_enemy(e: Dictionary, dt: float):
 		return
 	if e.state == "ambush" and SiteDark.lurk(self, e):
 		return          # waiting in a side tunnel (site_dark.gd)
+	if SiteStealth.run(self, e, dt):
+		return          # running for an alarm panel (site_stealth.gd)
 	var tg := target_of(e)
 	var sp: float = float(e.get("speed", foe.speed))
 	var role := str(e.get("role", ""))
@@ -2294,6 +2300,8 @@ func update_near():
 		return
 	if SitePower.near(self):
 		return
+	if SiteStealth.near(self):
+		return
 	for c in crates:
 		if p.distance_to(c.p) < 30.0 and (not c.open or not (c.get("items", []) as Array).is_empty()):
 			near = {"kind": "crate", "c": c}
@@ -2351,6 +2359,8 @@ func interact():
 			SiteTwist.use(self)
 		"breaker":
 			SitePower.use(self)
+		"hack":
+			SiteStealth.use(self, near.term)
 
 ## Ship mode: march a surrendered outlaw captain to your prisoner cell.
 func take_captain() -> bool:
@@ -3066,6 +3076,8 @@ func theme() -> String:
 func light_mood() -> String:
 	if theme() == "derelict" and powered():
 		return "restored"        # the power's back: lamps lit (site_power.gd)
+	if theme() == "facility" and SiteStealth.alarmed(self):
+		return "lockdown"        # the alarm is up: red emergency light (site_stealth.gd)
 	return "boarded" if ship_mode else str(THEME_MOOD.get(theme(), "derelict"))
 
 ## A deserted station with its breaker thrown (site_power.gd).
@@ -3155,6 +3167,7 @@ func paint_light(lm):
 				var p := (Vector2(dc) + Vector2(0.5, 0.5)) * T
 				lm.pool(p, T * 1.6, InteriorLight.RED, 0.5)
 		"facility", "cave":
+			SiteStealth.paint(self, lm)
 			# corridors: lit ceiling strips (facility), a lantern every few
 			# tiles (cave)
 			var n := 0
@@ -3293,6 +3306,7 @@ func draw_room(v):
 		v.add_light(vip.p, 20.0, 40.0, Color(1.0, 0.8, 0.3), 0.5)
 	SiteTwist.draw(self, v)
 	SitePower.draw(self, v)
+	SiteStealth.draw(self, v)
 	for e in enemies:
 		if not e.dead and visible_at(e.p, 30.0):
 			draw_enemy(v, e)
@@ -3524,6 +3538,7 @@ func feed_suit():
 	var obj: Array = [[objective_text(), Style.GOLD if objective.done else Color("#a7e2d6")]]
 	obj.append_array(SiteTwist.hud(self))
 	obj.append_array(SitePower.hud(self))
+	obj.append_array(SiteStealth.hud(self))
 	suit.set_objective(hdr, obj)
 	var gd: Dictionary = g.personal.gun()
 	var ammo := "RELOADING" if float(player.reload) > 0.0 else "%d / %d" % [int(player.ammo), int(stats().mag)]
@@ -3568,6 +3583,8 @@ func feed_suit():
 				np = SiteTwist.at(self)
 			"breaker":
 				np = power.breaker
+			"hack":
+				np = near.term.p
 		at = world.position + (np - Vector2(0, 30.0)) * world.scale
 	suit.set_prompt(prompt, at)
 

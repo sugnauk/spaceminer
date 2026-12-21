@@ -59,6 +59,10 @@ const MOODS := {
 	# corporate facility: clean, bright, cool white panels
 	"facility": {"sun_col": Color(0.95, 0.98, 1.0), "sun_power": 0.62, "amb": Color(0.14, 0.17, 0.22),
 		"fill": Color(0.34, 0.4, 0.5), "rim": Color(0.6, 0.9, 1.0), "k": 1.1},
+	# facility with the alarm up (stations/site_stealth.gd): the panels dim,
+	# red emergency light
+	"lockdown": {"sun_col": Color(1.0, 0.5, 0.46), "sun_power": 0.38, "amb": Color(0.15, 0.04, 0.05),
+		"fill": Color(0.4, 0.12, 0.14), "rim": Color(1.0, 0.25, 0.18), "k": 1.25},
 	# military bunker: low, harsh caged lamps, olive shadows
 	"bunker": {"sun_col": Color(1.0, 0.86, 0.6), "sun_power": 0.32, "amb": Color(0.08, 0.09, 0.06),
 		"fill": Color(0.22, 0.24, 0.17), "rim": Color(1.0, 0.35, 0.2), "k": 1.3},

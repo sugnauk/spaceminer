@@ -5,7 +5,10 @@ extends SceneTree
 ## job type picks the theme (clear: derelict, raid: bunker, vault: facility,
 ## defend: outpost, bounty: cave); map is the whole site zoomed out (layout
 ## review; zoom 0.32 by default, smaller shows more). A deserted station
-## (clear) also takes breaker, power (the breaker thrown), seal, turret.
+## (clear) also takes breaker, power (the breaker thrown), seal, turret. A
+## facility (vault, core, assassin) takes camera (in a camera's view),
+## terminal (hacking the access terminal), lock (the keycard doors), alarm
+## (the alarm up, red light), card (the officer's dropped keycard).
 var game: Node
 var frame := 0
 var out := "/tmp/site.png"
@@ -14,6 +17,7 @@ var seed_n := 4242
 var spot := "map"
 var zoom := 0.32
 var tier := 3
+var hushed := false
 func _initialize():
 	var args := OS.get_cmdline_user_args()
 	if args.size() >= 4:
@@ -51,6 +55,11 @@ func _process(_dt: float) -> bool:
 		m.wi = int(g.S.current)
 		gr.st().active = m
 		gr.board()
+	if frame > 40 and frame < 200 and not hushed and spot in ["camera", "terminal", "lock"] and g.scenes.mode == "derelict" and g.scenes.mode_node != null:
+		hushed = true
+		for e in g.scenes.mode_node.enemies:
+			e.dead = true           # a quiet facility for the shot
+		g.scenes.mode_node.sec["found"] = g.scenes.mode_node.enemies.duplicate()
 	if frame == 200:
 		var room = g.scenes.mode_node
 		if spot == "map":
@@ -67,10 +76,63 @@ func _process(_dt: float) -> bool:
 			elif spot == "turret" and not room.power.turrets.is_empty():
 				room.SitePower.restore(room, true)
 				room.player.p = room.clear_spot(room.power.turrets[0].p + Vector2(0, room.T * 3.0))
+		elif spot in ["camera", "terminal", "lock", "alarm", "card"] and not room.sec.is_empty():
+			_facility(room)
 		else:
 			room.player.p = room.room_centre(int(spot))
+	if frame > 200 and frame < 290 and spot == "terminal" and g.scenes.mode_node != null:
+		var rm = g.scenes.mode_node
+		if not rm.sec.is_empty() and not (rm.sec.hack as Dictionary).is_empty():
+			rm.sec.hack.t = minf(float(rm.sec.hack.t), 3.2)      # keep it mid-hack for the shot
+	if frame > 200 and frame < 290 and spot == "camera" and g.scenes.mode_node != null:
+		for c in g.scenes.mode_node.sec.get("cams", []):
+			c.sus = minf(float(c.sus), 0.6)          # eyes on you, not yet the alarm
 	if frame == 290:
 		root.get_texture().get_image().save_png(out)
 		OS.kill(OS.get_process_id())
 		return true
 	return false
+
+## Facility stealth (site_stealth.gd) spots.
+func _facility(room):
+	var sc: Dictionary = room.sec
+	var SS = room.SiteStealth
+	match spot:
+		"camera":
+			for e in room.enemies:
+				e.dead = true
+			for c in sc.cams:
+				var p: Vector2 = c.p + Vector2.from_angle(float(c.a)) * 110.0
+				if room.floor_at(p) and room.los(c.p, p):
+					room.player.p = p
+					room.t = 10.0
+					break
+		"terminal":
+			for e in room.enemies:
+				e.dead = true
+			for tm in sc.terms:
+				if str(tm.kind) == "access":
+					room.player.p = SS._front(tm.p)
+					SS.use(room, tm)
+					room.player.p += Vector2(room.T * 0.9, room.T * 0.3)     # beside it, so it shows
+		"lock":
+			for e in room.enemies:
+				e.dead = true
+			if not sc.locks.is_empty():
+				var rc: Rect2 = sc.locks[0].rects[0]
+				for d in [Vector2(0, 3), Vector2(0, -3), Vector2(3, 0), Vector2(-3, 0)]:
+					var p: Vector2 = rc.get_center() + d * room.T
+					if room.floor_at(p) and room.path_to(room.exit_p, p).size() > 1:
+						room.player.p = p
+						break
+		"alarm":
+			if not sc.panels.is_empty():
+				room.player.p = room.clear_spot(SS._front(sc.panels[0].p) + Vector2(0, room.T * 1.5))
+			SS.alarm(room, "panel")
+		"card":
+			for e in room.enemies:
+				if e.get("officer", false):
+					room.player.p = room.clear_spot(e.p + Vector2(0, room.T * 2.5))
+					for o in room.enemies:
+						o.dead = true
+					break

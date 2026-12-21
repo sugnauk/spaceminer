@@ -1,0 +1,18 @@
+{
+ "name": "vx_fc_lock_ew",
+ "voxel": 1.5,
+ "w": 18,
+ "h": 8,
+ "pad": 1,
+ "depth": 20,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    0.75,
+    -0.75
+   ]
+  ]
+ },
+ "parts": {}
+}
