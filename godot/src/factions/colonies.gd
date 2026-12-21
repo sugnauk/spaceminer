@@ -551,9 +551,9 @@ func _grow(si: int, offline: bool):
 
 ## Can faction f draw goods from works in system m?
 func _usable(f: String, m: int) -> bool:
+	if g.db.is_home(m):
+		return true    # the home cluster's works sell to every faction
 	var o: String = g.galaxy.owner(m)
-	if o == "player":
-		return false
 	if o != "" and o != f and not g.diplomacy.allied(o, f):
 		return false
 	var sv: String = g.galaxy.sovereign(m)

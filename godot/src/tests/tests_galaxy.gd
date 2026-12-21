@@ -3698,7 +3698,7 @@ func _soak_front(f: String) -> Array:
 		for j in g.db.systems[int(si)].lanes:
 			j = int(j)
 			var o: String = g.galaxy.owner(j)
-			if o == "" or o == f or o == "player" or g.galaxy.protected(j):
+			if o == "" or o == f or o == "player" or g.galaxy.protected(j) or g.db.is_home(j):
 				continue
 			var sj := float(gs.strength.get(str(j), 0.0))
 			if sj < lo or (j == best[0] and float(gs.strength.get(str(si), 0.0)) > float(gs.strength.get(str(best[1]), 0.0))):
@@ -3868,14 +3868,15 @@ func test_offline_safe():
 	g.rocks.ensure(pi)
 	for sec in g.claims.sectors(pi):
 		sec.owner = "player"
-	ok(g.galaxy.owner(n) == "player", "holding a system's sectors makes it yours")
+	ok(g.galaxy.owner(n) != "player", "holding a system's sectors keeps your plots, not the system (players hold no territory)")
+	ok(g.galaxy.owner(0) == "concord" and g.galaxy.sovereign(0) == "concord" and g.galaxy.owner(n) != "player", "Kepler Reach and the home cluster are Concord space")
 	var units: int = g.world().units.size()
 	var rep: Dictionary = g.gsim.offline(8.0 * 3600.0)
 	var mine := 0
 	for sec in g.claims.sectors(pi):
 		if str(sec.owner) == "player":
 			mine += 1
-	ok(g.galaxy.owner(n) == "player" and mine == g.claims.sectors(pi).size(), "offline strategy never takes your territory")
+	ok(mine == g.claims.sectors(pi).size(), "offline strategy never takes your plots")
 	ok(g.world().units.size() == units, "offline strategy never destroys your ships")
 	ok(rep.has("changes"), "offline report lists galaxy changes")
 

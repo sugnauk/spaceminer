@@ -303,9 +303,11 @@ func allied(a: String, b: String) -> bool:
 ## True when freight may not run between two systems: their legal owners
 ## embargo each other (or are at war).
 func trade_blocked(a: int, b: int) -> bool:
+	if g.db.is_home(a) or g.db.is_home(b):
+		return false    # the home cluster trades with everyone
 	var fa: String = g.galaxy.sovereign(a)
 	var fb: String = g.galaxy.sovereign(b)
-	if fa == "" or fb == "" or fa == fb or fa == "player" or fb == "player":
+	if fa == "" or fb == "" or fa == fb:
 		return false
 	return embargo(fa, fb)
 

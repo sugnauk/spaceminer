@@ -93,15 +93,15 @@ func sources(si: int) -> Array:
 	var out: Array = []
 	var w := weight(si)
 	var fi := factions.find(o)
-	if fi >= 0 and fi < 3:
+	# the home cluster is Concord space but no war front: it pours in only its
+	# territory claim, so it never props up the border of a lost neighbour
+	if fi >= 0 and fi < 3 and not g.db.is_home(si):
 		out.append([fi, w])
 		return out
 	var terr := str(g.db.systems[si].get("territory", ""))
 	var ti := factions.find(terr)
 	if ti >= 0 and ti < 3:
 		out.append([ti, w * CLAIM])
-	if o == "player":
-		out.append([3, w * 0.55])
 	return out
 
 func current_key() -> String:
