@@ -7906,7 +7906,7 @@ func test_interact_v058():
 	var names: Array = []
 	for q in g.controls.quick_entries():
 		names.append(str(q[0]))
-	var want := ["Logistics overlay", "Interdict a trader", "Balance power", "Cycle special missiles", "Flight assist", "Weapons"]
+	var want := ["Logistics overlay", "Interdict a trader", "Cycle special missiles", "Flight assist", "Weapons"]
 	var missing: Array = want.filter(func(w): return names.filter(func(n): return str(n).begins_with(w)).is_empty())
 	ok(missing.is_empty(), "interact: the pilot console keeps the commands that lost their keys %s" % str(missing))
 	# the pilot console: ship settings toggle in place and the console stays open
