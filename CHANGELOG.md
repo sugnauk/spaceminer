@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.168.1 (2026-12-21)
+
+- Ship mining lasers no longer show a gun head on top of the hull: the beam now fires from a hidden emitter under the ship.
+
 ## v0.168.0 (2026-12-21)
 
 - Corporate facilities (data core, vault and assassination contracts) now have security: wall cameras sweep the rooms and sound the alarm if they hold you in view.
