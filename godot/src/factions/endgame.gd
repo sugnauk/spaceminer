@@ -42,7 +42,7 @@ func step_arc(dt: float):
 		return  # a truce pauses the offensive
 	var wi := int(a.wi)
 	if a.get("live", false):
-		# v0.211: a wave is a fleet battle (galaxy_events.open_arc); saves from
+		# a wave is a fleet battle (galaxy_events.open_arc); saves from
 		# before it still have raiders to clear
 		var ev: Dictionary = g.gevents.get_event(int(a.get("ev", -1)))
 		if a.has("ev") and (ev.is_empty() or ev.get("done", false)):
