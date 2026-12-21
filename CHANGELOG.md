@@ -2,6 +2,14 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.168.0 (2026-12-21)
+
+- Corporate facilities (data core, vault and assassination contracts) now have security: wall cameras sweep the rooms and sound the alarm if they hold you in view.
+- A guard who spots you, or finds a body, breaks off after a moment and runs for an alarm panel. Drop them first and it stays quiet.
+- The alarm turns the lights red, sends every guard hunting for you and brings in a response team.
+- The goal suite is behind keycard doors: hack the access terminal (stand at it for 5 seconds) or take a keycard off the security officer.
+- Hack the security console to loop the cameras and take the alarm panels offline (guards can still radio it in), or shoot cameras out.
+
 ## v0.167.0 (2026-12-21)
 
 - Every on-foot gun has its own model, held in your hands, slung on your back or holstered on your thigh, and shown in the shops.
