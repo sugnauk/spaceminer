@@ -208,19 +208,18 @@ func stock(zone: String) -> Array:
 				var lo := c * 6
 				out.append({"kind": "suitset", "key": str(Suits.SET_ORDER[lo + posmod(si + c, 6)])})
 			out.append({"kind": "suitset", "key": str(Suits.SET_ORDER[posmod(si * 7 + 3, 18)])})
-			out.append({"kind": "pack", "key": str(Suits.PACK_ORDER[posmod(si, 4)])})
+			out.append({"kind": "pack", "key": str(Suits.PACK_ORDER[posmod(si, Suits.PACK_ORDER.size())])})
 		"helmets":
 			out.append({"kind": "suitshop", "key": "helmet"})
 			for k in p.HELMETS if p != null else {}:
 				if k != "" and not p.HELMETS[k].get("rare", false) and not p.HELMETS[k].get("starter", false) and out.size() < 6:
 					out.append({"kind": "helmet", "key": k})
 		"guns":
-			for k in p.WEAPONS if p != null else {}:
-				if not p.WEAPONS[k].get("rare", false):
-					# lawful core stations keep heavy weapons off the shelf
-					if str(cu.get("law", "")) == "strict" and k == "shotgun":
-						continue
-					out.append({"kind": "gun", "key": k})
+			for k in p.WEAPON_ORDER if p != null else []:
+				# lawful core stations keep heavy weapons off the shelf
+				if str(cu.get("law", "")) == "strict" and (k == "shotgun" or p.WEAPONS[k].get("heavy", false)):
+					continue
+				out.append({"kind": "gun", "key": k})
 		"pharmacy":
 			out.append({"kind": "medpen", "key": "medpen"})
 			out.append({"kind": "grenade", "key": "grenade"})
@@ -560,7 +559,10 @@ func info(item: Dictionary) -> Dictionary:
 		"gun":
 			var w: Dictionary = p.WEAPONS.get(str(item.key), {})
 			d.name = str(w.get("name", item.key))
-			d.desc = "%d damage%s, %.1f shots a second, %d rounds. Range %dm." % [int(w.dmg), (" x%d pellets" % int(w.pellets)) if int(w.pellets) > 1 else "", float(w.rate), int(w.mag), int(float(w.range) / 10.0)]
+			var big: bool = str(w.get("cls", "big")) == "big"
+			d.desc = "%s %s by %s. %s %d damage%s, %s, %d rounds. Range %dm." % [("Big gun" if big else "Sidearm"),
+				("(slung on your back)" if big else "(thigh holster)"), str(w.get("maker", "Kessler Arms")), str(w.get("desc", "")),
+				int(w.dmg), (" x%d pellets" % int(w.pellets)) if int(w.pellets) > 1 else "", fire_text(w), int(w.mag), int(float(w.range) / 10.0)]
 			d.price = float(w.get("price", 0)) * markup("gun")
 			for gd in p.st().guns:
 				if str(gd.key) == str(item.key):
@@ -569,8 +571,8 @@ func info(item: Dictionary) -> Dictionary:
 				d.verb = "Equip"
 				d.price = 0.0
 				d.lock = "Equipped" if str(p.gun().key) == str(item.key) else ""
-			d.model = "vx_holo_laser"
-			d.scale = -12.0
+			d.model = "vx_gun_" + str(item.key)
+			d.scale = -18.0 if big else -11.0
 		"medpen":
 			d.name = "Health shot"
 			d.desc = "Heals %d on foot (Q). You carry %d of %d." % [int(p.MEDPEN_HEAL), int(p.st().medpens), p.MEDPEN_MAX]
@@ -917,3 +919,18 @@ func _buy(item: Dictionary) -> bool:
 			g.pilot.st().flares = int(g.pilot.st().flares) + 2
 			return true
 	return false
+
+## How a gun fires, for its shop card: "semi-automatic, 3.2 shots a second".
+static func fire_text(w: Dictionary) -> String:
+	match str(w.get("fire", "semi")):
+		"auto":
+			return "automatic, %d rounds a second" % int(round(float(w.rate)))
+		"burst":
+			return "%d-round bursts" % int(w.get("burst_n", 3))
+		"pump":
+			return "pump action"
+		"spin":
+			return "spins up to %d rounds a second" % int(round(float(w.rate)))
+		"charge":
+			return "charges between shots"
+	return "semi-automatic, %.1f shots a second" % float(w.rate)

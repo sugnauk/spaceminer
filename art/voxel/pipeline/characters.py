@@ -45,12 +45,58 @@ def _model():
     return V.Model(SX, SY, SZ)
 
 
+# Weapon-up arm poses, each with every leg pose so you can walk with your
+# gun raised: "aim" (a pistol out in both hands), "rifle" (a long gun at
+# the right shoulder, left hand on the handguard). The gun itself is its
+# own layer (guns.py vx_chr_gun_*), drawn at the spot these hands make.
+ARM_POSES = ("aim", "rifle")
+ARM_LEGS = ("walk0", "walk0h", "walk1", "walk1h")
+
+
+def _segment(m, a, b, r, mat):
+    """A limb from point a to point b (body voxels, centred x/y, z up):
+    every cell whose centre lies within r of the segment."""
+    x, y, z = m._grid()
+    x, y, z = np.broadcast_arrays(x, y, z)
+    a = np.array(a, float)
+    b = np.array(b, float)
+    ab = b - a
+    p = np.stack([x, y, z], -1) - a
+    t = np.clip((p @ ab) / max(ab @ ab, 1e-6), 0.0, 1.0)
+    d = p - t[..., None] * ab
+    m.fill((d ** 2).sum(-1) <= r * r, mat)
+
+
+def _arms(m, kind, s):
+    """Both arms for a weapon-up pose, with gloved hands at the grip."""
+    if kind == "aim":
+        # both arms forward, a pistol out in front (hands at x 5..7)
+        for (y0, y1) in ((2, 3), (-3, -2)):
+            m.box(0, y0, 10, 5, y1, 12, s["arm"])
+        m.box(5, -2, 10, 7, 2, 12, s["hand"])
+        return
+    # rifle: the right hand on the grip under the right shoulder, the left
+    # reaching across to the handguard
+    _segment(m, (0.0, -3.5, 11.5), (0.8, -4.0, 9.6), 0.8, s["arm"])
+    _segment(m, (0.8, -4.0, 9.6), (3.0, -2.2, 10.4), 0.8, s["arm"])
+    m.box(2.5, -3, 9.5, 4.5, -1, 11.5, s["hand"])
+    _segment(m, (0.0, 3.5, 11.5), (3.6, 2.6, 10.4), 0.8, s["arm"])
+    _segment(m, (3.6, 2.6, 10.4), (7.2, -0.5, 11.0), 0.8, s["arm"])
+    m.box(6.5, -1.5, 10, 8.5, 0.5, 12, s["hand"])
+
+
 def body(pose, s=None):
     """Flight-suit body without a head: legs, torso, arms. The suit's
-    panels are orange (suit colour slot); boots, belt and gloves gunmetal."""
+    panels are orange (suit colour slot); boots, belt and gloves gunmetal.
+    A weapon-up pose is "aim" / "rifle", optionally with a walk frame
+    ("rifle_walk0"): those arms over that pose's legs."""
     s = s or dict(boot="gunmetal", shin="white2", thigh="orange", belt="gunmetal", torso="orange",
                   arm="orange", hand="gunmetal", pad="white")
     m = _model()
+    arms = ""
+    if pose.split("_")[0] in ARM_POSES:
+        arms, _, legs = pose.partition("_")
+        pose = legs or "idle"
     fa, fb, aa, ab = POSES[pose]
     climb = pose.startswith("climb")
     if not climb:
@@ -68,13 +114,8 @@ def body(pose, s=None):
     m.box(-2, -3, 8, 2, 3, 13, s["torso"])
     m.box(1, -1, 9, 2, 1, 12, "white2")                 # chest seam
     m.box(-1, -1, 13, 1, 1, 14, "ivory2")              # neck
-    if pose == "aim":
-        # both arms forward, holding a sidearm out in front
-        for (y0, y1) in ((2, 3), (-3, -2)):
-            m.box(0, y0, 10, 5, y1, 12, s["arm"])
-        m.box(5, -2, 10, 7, 2, 12, s["hand"])
-        m.box(6, -1, 11, 9, 1, 12, "gunmetal2")         # the gun
-        K.vox(m, 8.5, 0.5, 11, "cyan")
+    if arms:
+        _arms(m, arms, s)
     else:
         for (y0, y1, a) in ((3, 4, aa), (-4, -3, ab)):
             KI.limb(m, y0, y1, 7, 12, a, 0, 2, s["arm"])
@@ -440,7 +481,12 @@ def build_floor_shop():
 MODELS = {}
 MODELS["vx_int_floor_shop"] = build_floor_shop
 for _p in POSES:
-    MODELS["vx_chr_body_" + _p] = (lambda p=_p: body(p))
+    if _p != "aim":
+        MODELS["vx_chr_body_" + _p] = (lambda p=_p: body(p))
+for _a in ARM_POSES:
+    for _l in ("",) + ARM_LEGS:
+        _n = _a + ("_" + _l if _l else "")
+        MODELS["vx_chr_body_" + _n] = (lambda p=_n: body(p))
 for _h in ("round", "square", "long"):
     MODELS["vx_chr_head_" + _h] = (lambda h=_h: head(h))
 for _h in ("buzz", "crop", "mohawk", "long", "bun", "braids"):

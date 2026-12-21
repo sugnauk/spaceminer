@@ -988,7 +988,7 @@ func draw_room(v):
 		buddy.draw(v)
 	var pose := "idle" if not player.moving else Gait.pose(float(player.walk), true)
 	if in_range():
-		pose = "aim" if v.has_sprite("vx_chr_body_aim") else pose
+		pose = "aim" if pose == "idle" else "aim_" + pose
 	var bz := Gait.bounce(float(player.walk), player.moving)
 	if arrive < 0.0 and launch < 0.0:      # aboard while landing or launching
 		g.personal.draw(v, player.p, player.face, bz, player.p.y + 0.1, pose)

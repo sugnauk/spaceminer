@@ -12,7 +12,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_catalogue, test_classes, test_pack, test_site_loot, test_body_box, test_robots, test_shop, test_inventory_ui, test_slot_grid, test_gait]
+	return [test_catalogue, test_classes, test_carry, test_pack, test_site_loot, test_body_box, test_robots, test_shop, test_inventory_ui, test_slot_grid, test_gait]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -47,41 +47,60 @@ func test_catalogue():
 func test_classes():
 	var p = g.personal
 	var lo = g.loadout
-	ok(p.suit_class() == 0 and p.equip_slots() == 1 and p.stow_slots() == 1, "a new pilot is light: one weapon drawn, one stowed")
+	ok(p.suit_class() == 0 and p.big_slots() == 1 and p.equip_slots() == 2, "a new pilot carries one big gun and a sidearm")
 	var sp0: float = p.speed_mult()
 	var hp0: float = p.max_hp()
 	var slots0: int = p.pack_slots()
 	for sl in ["helmet", "torso", "legs"]:
 		p.grant(sl, "bastion")
 		ok(p.wear(sl, "bastion"), "wear the Bastion " + sl)
-	ok(p.suit_class() == 2 and p.equip_slots() == 3 and p.stow_slots() == 2, "a heavy core: three drawn, two stowed")
+	ok(p.suit_class() == 2 and p.big_slots() == 1, "armour alone doesn't add gun slots: the backpack does")
 	ok(p.speed_mult() < sp0 * 0.85 and p.max_hp() > hp0 + 60.0 and p.armour_cut() > 0.25 and p.pack_slots() > slots0, "heavy is slower, tougher and carries more")
 	# mixing sets
 	p.grant("legs", "wisp")
 	p.wear("legs", "wisp")
 	ok(p.suit_class() == 2 and p.speed_mult() > 0.0, "pieces mix across sets (heavy core, light legs)")
-	# weapon limits
-	g.personal.st().guns = [{"key": "pistol", "r": 0}]
-	lo.stowed().clear()
-	for k in ["smg", "rifle", "shotgun", "pistol"]:
-		lo.give_gun({"key": k, "r": 0}, false)
-	ok(lo.equipped().size() == 3 and lo.stowed().size() == 2 and not lo.can_carry_gun(), "heavy: 3 in the loadout and 2 in the inventory")
-	ok(lo.give_gun({"key": "smg", "r": 0}, false) == "", "no sixth weapon in the field")
-	var rack0: int = g.gear.rack().size()
-	p.grant("torso", "marine")
-	p.wear("torso", "marine")
-	ok(lo.equipped().size() == 2 and lo.stowed().size() == 1 and g.gear.rack().size() == rack0 + 2, "a medium core: 2 + 1, the extras go to the weapon wall")
-	p.grant("torso", "wisp")
-	p.wear("torso", "wisp")
-	ok(lo.equipped().size() == 1 and lo.stowed().size() == 1, "a light core: 1 + 1")
-	ok(lo.draw_stowed(0) and lo.equipped().size() == 1 and lo.stowed().size() == 1, "swap the stowed weapon into your hand")
 	# backpacks need a core at least as heavy
 	p.grant("pack", "mule")
+	p.grant("torso", "wisp")
+	p.wear("torso", "wisp")
 	ok(not p.wear("pack", "mule"), "a heavy pack won't go on a light core")
 	p.wear("torso", "bastion")
 	ok(p.wear("pack", "mule") and p.pack_slots() >= 20, "it does on a heavy one")
 	p.wear("torso", "wisp")
 	ok(str(p.look().pack) == "", "switching to a light core takes the heavy pack off")
+
+## Gun overhaul: guns are carried by kind. One sidearm on the thigh, one big
+## gun on the back, two with a weapon-mount backpack; spares ride in the
+## inventory at GUN_SIZE slots each, and past that go to the weapon wall.
+func test_carry():
+	var p = g.personal
+	var lo = g.loadout
+	p.st().guns = [{"key": "pistol", "r": 0}]
+	p.st().gun = 0
+	lo.stowed().clear()
+	lo.pack().clear()
+	p.grant("pack", "satchel")
+	p.wear("pack", "satchel")
+	ok(lo.give_gun({"key": "rifle", "r": 0}, false) == "loadout" and str(lo.equipped()[0].key) == "rifle", "a big gun goes on your back, ahead of the sidearm (key 1)")
+	ok(lo.give_gun({"key": "shotgun", "r": 0}, false) == "stowed", "a second big gun without a mount rides in the inventory")
+	ok(lo.used() == int(p.GUN_SIZE.big), "a spare big gun takes %d slots" % int(p.GUN_SIZE.big))
+	ok(lo.give_gun({"key": "revolver", "r": 0}, false) == "stowed", "a second sidearm is a spare too")
+	p.grant("pack", "harness")
+	ok(p.wear("pack", "harness") and p.big_slots() == 2, "the gunrunner harness mounts a second big gun")
+	ok(lo.draw_stowed(0) and lo.ready_of("big") == 2 and lo.ready_of("side") == 1, "the shotgun comes out of the pack onto the mount")
+	var keys: Array = lo.equipped().map(func(gd): return str(gd.key))
+	ok(keys[2] == "pistol", "big guns first, the sidearm last: %s" % str(keys))
+	ok(lo.draw_stowed(0) and str(lo.equipped()[2].key) == "revolver" and str(lo.stowed()[0].key) == "pistol", "drawing a spare sidearm swaps it with the one in the holster")
+	var rack0: int = g.gear.rack().size()
+	p.wear("pack", "")
+	ok(lo.ready_of("big") == 1 and lo.stowed().size() + g.gear.rack().size() - rack0 == 2, "taking the mount off moves the second big gun into the pack (or the wall)")
+	ok(lo.take_lock("gun:smg:0") == "" or lo.free_slots() < int(p.GUN_SIZE.big), "a gun can be picked up when it fits")
+	# an old save with three drawn guns (a heavy core) is sorted out on load
+	var old := {"char": {"look": {"pack": "", "helmet": "", "torso": "bastion"}, "owned": {"helmet": ["classic"]},
+		"guns": [{"key": "smg"}, {"key": "rifle"}, {"key": "pistol"}], "gun": 2, "stowed": [{"key": "shotgun"}]}}
+	p.store_migrate(old, 0)
+	ok((old.char.guns as Array).size() == 2 and (old.char.stowed as Array).size() == 2, "an old heavy loadout keeps 1 big + 1 sidearm ready, the rest spare")
 
 func test_pack():
 	var lo = g.loadout

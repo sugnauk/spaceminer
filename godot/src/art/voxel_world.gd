@@ -2025,8 +2025,9 @@ func thumb(name: String, size := Vector2i(128, 72), angle := -0.55, tint := Colo
 	vox.material = layer.material.duplicate()
 	vox.view_tan = THUMB_TAN
 	var s = layer.sprite(name)
-	var wpx := Vector2(float(s.w), float(s.h)) * Voxel.VOXEL
-	var reach := float(s.get("depth", 32)) * THUMB_TAN * Voxel.VOXEL
+	var fine := float(s.get("fine", 1.0))      # finer-voxel models draw smaller (voxel.gd put)
+	var wpx := Vector2(float(s.w), float(s.h)) * Voxel.VOXEL * fine
+	var reach := float(s.get("depth", 32)) * THUMB_TAN * Voxel.VOXEL * fine
 	var bw := absf(wpx.x * cos(angle)) + absf(wpx.y * sin(angle))
 	var bh := absf(wpx.x * sin(angle)) + absf(wpx.y * cos(angle))
 	# the model's own shape is smaller than its data map: fill a little more

@@ -2184,9 +2184,13 @@ func test_inventory():
 	var p = g.personal
 	g.S.credits = 100000.0
 	p.grant("torso", "medium")
-	p.wear("torso", "medium")         # v0.35: a medium core draws two weapons
-	p.buy_gun("smg")
-	ok(p.st().guns.size() == 2 and gr.gun_to_ship(1) and gr.rack().size() == 1 and p.st().guns.size() == 1, "a weapon can be hung on the weapon wall")
+	p.wear("torso", "medium")
+	p.buy_gun("smg")                  # a big gun beside the sidearm
+	var smg_i := -1
+	for i in range(p.st().guns.size()):
+		if str(p.st().guns[i].key) == "smg":
+			smg_i = i
+	ok(p.st().guns.size() == 2 and gr.gun_to_ship(smg_i) and gr.rack().size() == 1 and p.st().guns.size() == 1, "a weapon can be hung on the weapon wall")
 	ok(not gr.gun_to_ship(0), "your last weapon stays on you")
 	ok(gr.display().guns == ["smg"], "the weapon wall shows each stored weapon")
 	ok(gr.gun_to_body(0) and gr.rack().is_empty(), "and taken down again")

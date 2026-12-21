@@ -5,10 +5,10 @@ extends RefCounted
 ##
 ## Classes: 0 light, 1 medium, 2 heavy. Each class has three tiers, and
 ## each tier two makers' sets (18 sets, 54 pieces). Your TORSO's class is
-## your suit class, which sets:
-##   * weapons: EQUIP drawn in the loadout (keys 1-3) and STOW more carried
-##     in the inventory (light 1 + 1, medium 2 + 1, heavy 3 + 2);
-##   * the backpacks you can wear (a pack's class can't be above the torso's).
+## your suit class, which sets the backpacks you can wear (a pack's class
+## can't be above the torso's). The backpack sets how many guns you carry
+## (gun overhaul): one big gun and a sidearm, or two big guns and a sidearm
+## with a weapon-mount pack (PACKS guns: 2).
 ## Every piece adds armour (damage cut), health and inventory slots, and
 ## heavier pieces slow you down: speed is set by the weight of all pieces.
 ## Helmets add the recharging shield.
@@ -21,8 +21,6 @@ extends RefCounted
 const CLASS_NAMES := ["Light", "Medium", "Heavy"]
 const CLASS_COL := ["#7fd8ff", "#ffcf4a", "#ff7a4a"]
 const TIER_NAMES := ["", "Mk I", "Mk II", "Mk III"]
-const EQUIP := [1, 2, 3]
-const STOW := [1, 1, 2]
 const SLOTS := ["helmet", "torso", "legs"]
 
 ## Per class, per slot (helmet, torso, legs): health, damage cut, pockets
@@ -66,14 +64,16 @@ const SETS := {
 const SET_ORDER := ["dockhand", "scav", "wisp", "courier", "shade", "kestrel", "brace", "scrapmail", "marine", "warden",
 	"talon", "vector", "bulwark", "slagplate", "bastion", "aegis", "colossus", "carapace"]
 
-## Backpacks: key -> {name, cls, slots, price}.
+## Backpacks: key -> {name, cls, slots, price, guns}. guns: big guns you
+## can carry slung on your back (2 for a pack with a weapon mount).
 const PACKS := {
-	"satchel": {"name": "Runner satchel", "cls": 0, "slots": 6, "price": 400.0},
-	"sling": {"name": "Courier sling", "cls": 0, "slots": 8, "price": 1100.0},
-	"fieldpack": {"name": "Field pack", "cls": 1, "slots": 10, "price": 1800.0},
-	"mule": {"name": "Mule frame", "cls": 2, "slots": 16, "price": 4200.0},
+	"satchel": {"name": "Runner satchel", "cls": 0, "slots": 6, "price": 400.0, "guns": 1},
+	"harness": {"name": "Gunrunner harness", "cls": 0, "slots": 3, "price": 900.0, "guns": 2},
+	"sling": {"name": "Courier sling", "cls": 0, "slots": 8, "price": 1100.0, "guns": 1},
+	"fieldpack": {"name": "Field pack", "cls": 1, "slots": 10, "price": 1800.0, "guns": 2},
+	"mule": {"name": "Mule frame", "cls": 2, "slots": 16, "price": 4200.0, "guns": 2},
 }
-const PACK_ORDER := ["satchel", "sling", "fieldpack", "mule"]
+const PACK_ORDER := ["satchel", "harness", "sling", "fieldpack", "mule"]
 
 ## Older armour (before v0.35) keeps working as torso / helmet pieces with
 ## a class: key -> class.
@@ -142,8 +142,9 @@ static func piece_text(slot: String, key: String) -> String:
 		parts.append("shield %d" % int(p.shield))
 	if int(p.pockets) > 0:
 		parts.append("+%d slots" % int(p.pockets))
-	if slot == "torso":
-		parts.append("%d + %d weapons" % [EQUIP[int(p.cls)], STOW[int(p.cls)]])
+	if slot == "pack":
+		var ng := int(PACKS[key].get("guns", 1))
+		parts.append("%d big gun%s + sidearm" % [ng, "" if ng == 1 else "s"])
 	return " · ".join(parts)
 
 ## Sets a foe kind might wear at a mission tier (empty for husks).

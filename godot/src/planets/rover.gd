@@ -256,7 +256,7 @@ func draw(v):
 	v.put(MODEL, p, ang, 1.0, tint, lift + bounce, p.y + 10.0)
 	if driving:
 		# you, in the seat under the roll cage
-		g.personal.draw(v, p - Vector2.from_angle(ang) * 2.5, ang, lift + bounce + 7.0, p.y + 10.1, "aim")
+		g.personal.draw(v, p - Vector2.from_angle(ang) * 2.5, ang, lift + bounce + 7.0, p.y + 10.1, "ride")
 	if not wrecked:
 		# headlamps: they carry through a storm
 		v.add_light(p + Vector2.from_angle(ang) * 46.0, lift + 10.0, 110.0 if driving else 60.0, Color(1.0, 0.92, 0.75), 0.7 if driving else 0.3)
