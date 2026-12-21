@@ -828,7 +828,17 @@ func _weapon_block():
 	var lock := ""
 	if pl.lock_id >= 0:
 		lock = "   ·   LOCKED" if pl.locked() else "   ·   locking"
-	_put(wpn_ord, "Missiles %d/%d   Flares %d/%d%s" % [int(s.missiles), pl.missiles_max(), int(s.flares), pl.flares_max(), lock])
+	var sg = g.get("sguns")
+	var guns := ""
+	if sg != null:
+		guns = "Guns: " + sg.fit_text()
+		var am: String = sg.ammo_text()
+		if am != "":
+			guns += "  ·  " + am
+		if sg.charge_frac() > 0.0:
+			guns += "  ·  RAIL %d%%" % int(sg.charge_frac() * 100.0)
+		guns += "\n"
+	_put(wpn_ord, guns + "Missiles %d/%d   Flares %d/%d%s" % [int(s.missiles), pl.missiles_max(), int(s.flares), pl.flares_max(), lock])
 
 ## Prompt line: the always-on routes (Wristlink, Map, Commands) and the
 ## context actions that apply now, each with its live key chip.

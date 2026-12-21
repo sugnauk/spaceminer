@@ -47,12 +47,15 @@ func _vis() -> bool:
 # ------------------------------------------------------------- shooting
 
 ## A gun fired: a flash at the muzzle and the report. own: 0 yours, 1 enemy.
-func muzzle(p: Vector2, dir: Vector2, own: int, col: Color):
+## sfx: the gun's report (default by side); k scales the flash.
+func muzzle(p: Vector2, dir: Vector2, own: int, col: Color, sfx := "", k := 1.0):
 	if not _vis():
 		return
 	if flashes.size() < 48:
-		flashes.append({"p": p, "a": dir.angle(), "col": col, "t": 0.07, "s": 1.0 if own == 0 else 0.8})
-	g.audio.play("sw_laser" if own == 0 else "sw_enemy", p, -9.0 if own == 0 else -11.0)
+		flashes.append({"p": p, "a": dir.angle(), "col": col, "t": 0.07, "s": (1.0 if own == 0 else 0.8) * k})
+	if sfx == "":
+		sfx = "sw_laser" if own == 0 else "sw_enemy"
+	g.audio.play(sfx, p, -9.0 if own == 0 else -11.0)
 
 # ----------------------------------------------------- hits you landed
 

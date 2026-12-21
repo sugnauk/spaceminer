@@ -44,6 +44,9 @@ const HIT_R := {"small": 10.0, "light": 14.0, "medium": 20.0, "heavy": 30.0, "ca
 const TURN := {"small": 3.4, "light": 2.4, "medium": 1.5, "heavy": 0.9, "capital": 0.6}
 const ENEMY_CADENCE := {"small": 0.22, "light": 0.3, "medium": 0.45, "heavy": 0.6, "capital": 0.7}
 const BOLT_COL := Color("#ffd27a")             # your bolts
+## Enemy bolt speed by gun type: cannon rounds slower, railgun slugs much faster.
+const ENEMY_SPEED_K := {"laser": 1.0, "cannon": 0.85, "rail": 1.9, "scatter": 1.0, "distort": 1.0}
+const KINDS := ["laser", "cannon", "scatter", "rail", "distort"]   # b_kind -> ship_guns.gd type
 
 var g
 # bolts in flight
@@ -53,6 +56,7 @@ var b_life := PackedFloat32Array()
 var b_dmg := PackedFloat32Array()
 var b_own := PackedByteArray()       # 0 = yours, 1 = enemy
 var b_fac: Array[String] = []
+var b_kind := PackedByteArray()      # gun type (ship_guns.gd KIND_ID)
 var gun_cd := 0.0
 var gun_side := 0
 var dash_cd := 0.0
@@ -75,7 +79,7 @@ func _init(game):
 func clear():
 	if g.get("cfx") != null:
 		g.cfx.clear()
-	b_pos.clear(); b_vel.clear(); b_life.clear(); b_dmg.clear(); b_own.clear(); b_fac.clear()
+	b_pos.clear(); b_vel.clear(); b_life.clear(); b_dmg.clear(); b_own.clear(); b_fac.clear(); b_kind.clear()
 	ai.clear(); seen.clear(); bubble.clear()
 
 func size_of(s: Dictionary) -> String:
@@ -160,13 +164,13 @@ func fire_guns(t: Dictionary, dps: float, dt: float):
 	if gun_cd < -GUN_CADENCE:
 		gun_cd = 0.0
 
-func spawn(p: Vector2, v: Vector2, life: float, dmg: float, own: int, fac: String):
+func spawn(p: Vector2, v: Vector2, life: float, dmg: float, own: int, fac: String, kind := 0):
 	if b_pos.size() > 400:
 		return
-	b_pos.append(p); b_vel.append(v); b_life.append(life); b_dmg.append(dmg); b_own.append(own); b_fac.append(fac)
+	b_pos.append(p); b_vel.append(v); b_life.append(life); b_dmg.append(dmg); b_own.append(own); b_fac.append(fac); b_kind.append(kind)
 
 func _remove(i: int):
-	b_pos.remove_at(i); b_vel.remove_at(i); b_life.remove_at(i); b_dmg.remove_at(i); b_own.remove_at(i); b_fac.remove_at(i)
+	b_pos.remove_at(i); b_vel.remove_at(i); b_life.remove_at(i); b_dmg.remove_at(i); b_own.remove_at(i); b_fac.remove_at(i); b_kind.remove_at(i)
 
 # ---------------------------------------------------------- enemy ships
 
@@ -286,7 +290,7 @@ func turret_fire(s: Dictionary, dt: float):
 			continue
 		cds[i] = cad
 		var from := hp_pos(s, hps[i])
-		var aim := lead(from, me, g.S.velocity, ENEMY_BOLT_SPEED, vel(s))
+		var aim := lead(from, me, g.S.velocity, ENEMY_BOLT_SPEED * ENEMY_SPEED_K.get(g.sguns.enemy_kind(str(s.fac), sz), 1.0), vel(s))
 		# turret gunners are good but not perfect
 		enemy_shot(s, (aim - from).normalized().rotated(rng.randf_range(-0.06, 0.06)), cad / float(hps.size()), from)
 
@@ -296,9 +300,12 @@ func enemy_shot(s: Dictionary, dir: Vector2, cad: float, at := Vector2.INF):
 	if dmg <= 0.0:
 		return   # guns knocked out
 	var from: Vector2 = s.p + dir * HIT_R.get(size_of(s), 14.0) if at == Vector2.INF else at + dir * 6.0
-	spawn(from, dir * ENEMY_BOLT_SPEED + vel(s) * 0.5, ENEMY_RANGE * 1.2 / ENEMY_BOLT_SPEED, dmg, 1, str(s.fac))
+	# stage 2: each faction flies its own gun (ship_guns.gd FAC_GUN)
+	var k: String = g.sguns.enemy_kind(str(s.fac), size_of(s))
+	var spd: float = ENEMY_BOLT_SPEED * ENEMY_SPEED_K.get(k, 1.0)
+	spawn(from, dir * spd + vel(s) * 0.5, ENEMY_RANGE * 1.2 / spd, dmg, 1, str(s.fac), KINDS.find(k))
 	if from.distance_squared_to(g.S.player) < 900.0 * 900.0:
-		g.cfx.muzzle(from, dir, 1, bolt_col(str(s.fac)))
+		g.cfx.muzzle(from, dir, 1, bolt_col(str(s.fac)), "sw_enemy" if k == "laser" else str(g.sguns.t(k).sfx))
 
 # ------------------------------------------------------------------ step
 
@@ -359,7 +366,7 @@ func step_bolts(wi: int, ws: Array, dt: float):
 				var r: float = HIT_R.get(size_of(s), 14.0)
 				if Geometry2D.get_closest_point_to_segment(s.p, a, b).distance_to(s.p) < r:
 					hit = true
-					player_hit(wi, s, b_dmg[i], b)
+					player_hit(wi, s, b_dmg[i], b, KINDS[b_kind[i]])
 					break
 		elif not g.combat.flag_down() and not g.pilot.claim_pending():
 			var me: Vector2 = g.S.player
@@ -368,8 +375,9 @@ func step_bolts(wi: int, ws: Array, dt: float):
 				var dmg := b_dmg[i]
 				var fac := b_fac[i]
 				var from := a - b_vel[i].normalized() * 40.0
+				var pierce: float = g.sguns.enemy_pierce(KINDS[b_kind[i]])
 				_remove(i)
-				g.combat.hit_player(dmg, fac, from)
+				g.combat.hit_player(dmg, fac, from, pierce)
 				i -= 1
 				continue
 		if hit or b_life[i] <= 0.0:
@@ -387,7 +395,7 @@ func engine_hit(s: Dictionary, at: Vector2) -> bool:
 	var local: Vector2 = (at - s.p).rotated(-float(s.get("a", 0.0)))
 	return local.x < -HIT_R.get(size_of(s), 14.0) * ENGINE_BACK
 
-func player_hit(wi: int, s: Dictionary, dmg: float, at: Vector2):
+func player_hit(wi: int, s: Dictionary, dmg: float, at: Vector2, kind := "laser"):
 	var had := float(s.get("sh", 0.0))
 	var hp0 := float(s.get("hp", 0.0))
 	if had > 0.0:
@@ -397,13 +405,13 @@ func player_hit(wi: int, s: Dictionary, dmg: float, at: Vector2):
 		var keep: String = g.pilot.aim_sub
 		g.pilot.aim_sub = "engines"
 		var was: float = g.combat.esub(s, "engines")
-		killed = g.combat.player_damage(wi, s, dmg * ENGINE_MULT)
+		killed = g.sguns.apply(wi, s, dmg * ENGINE_MULT, kind)
 		g.pilot.aim_sub = keep
 		var now: float = g.combat.esub(s, "engines")
 		if not killed and now < was and int(was * 4.0) != int(now * 4.0) and now > 0.0:
 			g.float_text(s.p + Vector2(0, -34), "ENGINES %d%%" % int(now * 100.0), Color("#ffb347"))
 	else:
-		killed = g.combat.player_damage(wi, s, dmg)
+		killed = g.sguns.apply(wi, s, dmg, kind)
 	if not killed and had > 0.0 and float(s.get("sh", 0.0)) <= 0.0 and float(s.get("hp", 0.0)) > 0.0:
 		g.float_text(s.p + Vector2(0, -26), "SHIELDS DOWN", Color("#8fd8ff"))
 	# hit feedback (combat_fx.gd); a kill marks itself from combat.destroy
@@ -424,16 +432,25 @@ func draw(dr, wi: int):
 	var lw := 1.5 / maxf(0.25, g.zoom)
 	# bolts (combat overhaul stage 1): a soft glow, a hot core and a bright
 	# head, longer and thicker than before so you can follow your fire
+	# stage 2: each gun type has its own look (yours in the type's colour,
+	# the enemy's in its faction's): railgun slugs leave a long streak,
+	# cannon rounds are short heavy tracers, pellets are small
 	var cols := {}
 	for i in range(b_pos.size()):
 		var f: String = b_fac[i]
-		if not cols.has(f):
-			cols[f] = bolt_col(f)
-		var col: Color = cols[f]
 		var mine := b_own[i] == 0
+		var kd: int = b_kind[i]
+		var ck := f + str(kd)
+		if not cols.has(ck):
+			cols[ck] = g.sguns.t(KINDS[kd]).col if mine else bolt_col(f)
+		var col: Color = cols[ck]
 		var dir: Vector2 = b_vel[i].normalized()
-		var tail: Vector2 = b_pos[i] - dir * (26.0 if mine else 18.0)
-		var w := lw * (1.0 if mine else 1.15)
+		var tl: float = [26.0, 14.0, 9.0, 70.0, 22.0][kd] if mine else [18.0, 12.0, 9.0, 48.0, 18.0][kd]
+		var tail: Vector2 = b_pos[i] - dir * tl
+		var w: float = lw * (1.0 if mine else 1.15) * [1.0, 1.35, 0.6, 0.9, 1.1][kd]
+		if kd == 4:
+			# distortion: a wavering violet bolt
+			tail += Vector2(-dir.y, dir.x) * sin(g.time * 40.0 + i) * 3.0
 		ci.draw_line(tail, b_pos[i], Color(col, 0.22), w * 7.0)
 		ci.draw_line(tail.lerp(b_pos[i], 0.25), b_pos[i], Color(col, 0.75), w * 3.0)
 		ci.draw_line(tail.lerp(b_pos[i], 0.55), b_pos[i], col.lightened(0.7), w * 1.4)

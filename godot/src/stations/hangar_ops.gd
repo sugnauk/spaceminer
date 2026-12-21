@@ -106,7 +106,8 @@ func rearm_cost() -> float:
 		return 0.0
 	var pl = g.pilot
 	var s: Dictionary = pl.st()
-	return maxi(0, pl.missiles_max() - int(s.missiles)) * pl.MISSILE_PRICE + maxi(0, pl.flares_max() - int(s.flares)) * pl.FLARE_PRICE
+	var rounds: float = g.sguns.rearm_cost() if g.get("sguns") != null else 0.0
+	return maxi(0, pl.missiles_max() - int(s.missiles)) * pl.MISSILE_PRICE + maxi(0, pl.flares_max() - int(s.flares)) * pl.FLARE_PRICE + rounds
 
 func fuel_cost() -> float:
 	var u = g.get("universe")

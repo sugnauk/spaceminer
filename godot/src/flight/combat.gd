@@ -998,11 +998,13 @@ func replacement_fee() -> float:
 	var price := float(g.db.hull(int(g.S.hull_id)).price)
 	return minf(maxf(100.0, price * 0.25), maxf(0.0, float(g.S.credits)) * 0.2)
 
-func hit_player(amt: float, from: String, at := Vector2.INF):
+## pierce: share of the hit that goes past the shield into the hull
+## (ballistic rounds, ship_guns.gd).
+func hit_player(amt: float, from: String, at := Vector2.INF, pierce := 0.0):
 	if g.get("pilot") != null:
 		var sh0: float = g.pilot.shield("f") + g.pilot.shield("r")
 		var hp0 := flag_hp()
-		g.pilot.take_hit(amt, at, from)
+		g.pilot.take_hit(amt, at, from, false, pierce)
 		if g.get("cfx") != null and not flag_down():
 			g.cfx.took(at, maxf(0.0, sh0 - g.pilot.shield("f") - g.pilot.shield("r")), maxf(0.0, hp0 - flag_hp()))
 		return
@@ -1082,6 +1084,8 @@ func step_player(wi: int, dt: float, trigger: bool):
 		df.trigger_held = trigger
 	if trigger:
 		_fire_guns(wi, best, dt)
+	elif g.get("sguns") != null:
+		g.sguns.idle(dt)
 	if df != null:
 		df.step(wi, dt)
 
@@ -1100,7 +1104,9 @@ func _fire_guns(wi: int, best: Dictionary, dt: float):
 	if g.get("crafting") != null and not best.is_empty():
 		dmg = g.crafting.round_damage(wi, best, dmg, dt)
 	var df = g.get("dogfight")
-	if df != null:
+	if df != null and g.get("sguns") != null:
+		g.sguns.fire(best, dmg, dt)       # stage 2: each hardpoint fires its own gun type
+	elif df != null:
 		df.fire_guns(best, dmg, dt)
 	elif not best.is_empty():
 		player_damage(wi, best, dmg * dt)

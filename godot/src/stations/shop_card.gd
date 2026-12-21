@@ -210,6 +210,8 @@ static func kind_tag(g, item: Dictionary, inf: Dictionary) -> String:
 			return "GROUND KIT"
 		"missile", "flare":
 			return "ORDNANCE"
+		"shipgun":
+			return "SHIP WEAPON"
 		"insure":
 			return "SHIP INSURANCE"
 		"hauler":
@@ -232,6 +234,8 @@ static func stat_rows(g, item: Dictionary) -> Array:
 			return Kiosk.equipment_rows(g, slot, int(item.get("i", items.gear_index(slot))))
 		"gun":
 			return Kiosk.gun_rows(g, str(item.key))
+		"shipgun":
+			return shipgun_rows(g, str(item.key))
 		"hull":
 			var i := int(item.key)
 			var Sheet = SalesUI.Sheet
@@ -241,8 +245,39 @@ static func stat_rows(g, item: Dictionary) -> Array:
 			return [["Level", "%d" % (lvl + 1), "+1", true]]
 	return []
 
+## A ship gun against the gun it would replace: fire rate, range and how
+## hard it hits shields and hull.
+static func shipgun_rows(g, key: String) -> Array:
+	var sg = g.get("sguns")
+	if sg == null:
+		return []
+	var t: Dictionary = sg.t(key)
+	var slot: int = sg.next_slot(key)
+	var c: Dictionary = sg.t(sg.kind(slot)) if slot >= 0 else {}
+	var rows: Array = []
+	for dfn in [["Shots a second", "rate"], ["Range (m)", "rng"], ["Against shields", "sh"], ["Against hull", "hull"]]:
+		var v := _sg_stat(t, dfn[1])
+		if c.is_empty() or c == t:
+			rows.append([dfn[0], Kiosk.num_text(v), "", null])
+		else:
+			var d := v - _sg_stat(c, dfn[1])
+			rows.append([dfn[0], Kiosk.num_text(v), Kiosk.delta_text(d), null if absf(d) < 0.001 else d > 0.0])
+	return rows
+
+static func _sg_stat(t: Dictionary, k: String) -> float:
+	match k:
+		"rate":
+			return snappedf(1.0 / (float(t.cad) + float(t.get("charge", 0.0))) * float(t.get("pellets", 1)), 0.1)
+		"rng":
+			return float(t.rng) * 0.1
+		"sh", "hull":
+			return float(t.dps) * float(t[k]) * 100.0
+	return 0.0
+
 static func fitted_text(g, item: Dictionary) -> String:
 	match str(item.get("kind", "")):
+		"shipgun":
+			return g.sguns.fit_text() if g.get("sguns") != null else ""
 		"equipment":
 			return Kiosk.fitted_name(g, str(item.key))
 		"gun":
