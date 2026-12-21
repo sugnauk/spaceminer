@@ -18,6 +18,11 @@ var view_tan := 0.0        # tan(camera angle from straight down)
 var tints_img: Image
 var tints_tex: ImageTexture
 var on_miss: Callable      # set by the loader: told of every sprite loaded mid-frame
+## v0.170 see-through walls (shaders/voxel.gdshader xray_*): 0 = off, up to 1
+## where what stands between the camera and xray_p fades out. The scene sets
+## both each frame (inside ships); xray_p is in this node's own units.
+var xray_k := 0.0
+var xray_p := Vector2.ZERO
 
 ## Engine states for ship models, carried in the draw tint (see engines()).
 ## Running engines flicker at full glow; parked ships idle on a breathing
@@ -215,7 +220,9 @@ func _draw():
 	while lp.size() < MAX_LIGHTS:
 		lp.append(Vector4.ZERO)
 		lc.append(Vector4.ZERO)
-	if material.get_shader_parameter("room_lights") == true:
+	material.set_shader_parameter("xray_k", xray_k)
+	material.set_shader_parameter("xray_p", xray_p)
+	if material.get_shader_parameter("room_lights") == true or xray_k > 0.0:
 		# the room light map (interior_light.gd) is in this node's own units
 		var inv := get_global_transform().affine_inverse()
 		material.set_shader_parameter("room_inv_basis", Vector4(inv.x.x, inv.x.y, inv.y.x, inv.y.y))
@@ -277,6 +284,7 @@ class Baked extends Node2D:
 		# the live layer's look (sun, ambient, tints) as it is now; an own copy
 		# because lights and the view angle are set per canvas item
 		vox.material = live.material.duplicate()
+		vox.material.set_shader_parameter("xray_k", 0.0)   # a bake is never see-through
 		if calm:
 			calm_floor(vox.material)
 		vp.size = Vector2i(ceili(rect.size.x * px.x), ceili(rect.size.y * px.y))
