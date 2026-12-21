@@ -653,9 +653,12 @@ func test_ship_abilities():
 	ok(cb.find(w, int(far.id)).is_empty() or float(far.hp) < cb.hp_cap(far), "and jumps on to one just outside")
 	var p0: Vector2 = near.p
 	ok(ab.held(near, 0.1) and near.p != p0 and absf(ab.wobble(near)) >= 0.0, "a stunned ship drifts and rocks")
+	ok(ab.lift(near) > 5.0, "and is knocked up off the plane (combat_view draws it raised)")
 	for i in range(20):
 		ab.step(wi, 0.1)
-	ok(not ab.stunned(near), "and comes out of it")
+	ok(not ab.stunned(near) and ab.lift(near) == 0.0, "and comes out of it, back down on the plane")
+	ab.vt = 0.5
+	ok(ab._pj(Vector2(10, 20), Vector3(1, 2, 10)) == Vector2(11, 17), "effects above the plane rise on screen with the camera's tilt")
 	# Seeker: EMP Burst
 	w.warships = []
 	df.clear()

@@ -1,5 +1,5 @@
 extends RefCounted
-## Ship special abilities (v0.192, stage 1 of the abilities plan:
+## Ship special abilities (v0.194, stage 1 of the abilities plan:
 ## https://claude.ai/artifact/QLfvvEV1CGZL71d8CoRX2X). Every hull has its own
 ## abilities built in (HULL, by hull key): keys 1, 2 and 3 in flight
 ## (actions ability_1..3; D-pad left, up and right on a pad). Each runs on a
@@ -20,6 +20,13 @@ extends RefCounted
 ##  * Rewards: damage numbers that pop on ability hits, DOUBLE / TRIPLE /
 ##    WIPEOUT callouts when abilities kill several ships in quick
 ##    succession, a chime and a pulse on the HUD when one is ready again.
+##  * Depth: effects are drawn in 3D under the game's tilted camera
+##    (g.tilt_sy()): the EMP is a rotating hemisphere, the overcharge a
+##    spinning wire sphere, small bursts are lit balls, the arc wave throws a
+##    wall of light up from its ring, lightning and rockets arc above the
+##    plane, the lance is a lit cylinder wrapped in a helix, debris tumbles
+##    out with lit and dark faces, and stunned ships are knocked up off the
+##    plane (lift(), used by combat_view.gd). Helpers: _pj(), _ball(), _wire().
 ##  * Charge (S.abilities.charge): every kill of yours adds to it. Kept for
 ##    capital-ship ultimates in faction wars (a later stage, not built).
 ##
@@ -134,18 +141,24 @@ var stun := {}              # warship id -> seconds left
 var stun_max := {}
 var emp := {}               # warship id -> seconds its shields stay down
 var knock := {}             # warship id -> drift velocity while stunned
-var rings: Array = []       # {p, r0, r1, t, max, col, w}
+var rings: Array = []       # {p, r0, r1, t, max, col, w, h}: h raises a wall of light
 var arcs: Array = []        # {a, b, t, max, col, w, seed}
 var beams: Array = []       # {a, b, t, max, col, w}
 var bursts: Array = []      # {p, r, t, max, col}: a filled glow that swells and fades
 var rockets: Array = []     # {p, v, t, wait}
 var ghosts: Array = []      # {p, a, t}
+var domes: Array = []       # {p, r0, r1, t, max, col}: an expanding hemisphere
+var shards: Array = []      # {p, v, z, vz, t, max, col, sp, w, sz}: tumbling debris
 var nums: Array = []        # {p, txt, t, col, s}
 var kill_t: Array = []      # clock times of recent ability kills
 var callout := {}           # {txt, t, col}
 var clock := 0.0
 var ghost_cd := 0.0
 var font: Font
+var sy := 1.0               # camera squash this frame (g.tilt_sy())
+var vt := 0.0               # world-y offset per unit of height
+var cam := Vector3(0, 0, 1) # toward the camera
+const LIGHT := Vector3(-0.45, -0.55, 0.70)
 var stats := {"used": 0, "denied": 0, "hits": 0, "kills": 0, "callouts": 0}   # for the tests
 
 func _init(game):
@@ -170,6 +183,7 @@ func clear():
 	slow_t = 0.0
 	stun.clear(); stun_max.clear(); emp.clear(); knock.clear()
 	rings.clear(); arcs.clear(); beams.clear(); bursts.clear(); rockets.clear(); ghosts.clear(); nums.clear(); kill_t.clear()
+	domes.clear(); shards.clear()
 	callout = {}
 
 func _on_destroyed(info: Dictionary):
@@ -338,7 +352,7 @@ func _num(p: Vector2, v: float, col: Color, big: bool):
 func _arc_wave():
 	var me: Vector2 = g.S.player
 	var col: Color = def("arc_wave").col
-	_ring(me, 14.0, ARC_R, 0.32, col, 9.0)
+	_ring(me, 14.0, ARC_R, 0.32, col, 9.0, 34.0)
 	_ring(me, 8.0, ARC_R * 1.2, 0.55, Color(1, 1, 1, 0.9), 3.0)
 	_burst(me, ARC_R * 0.9, 0.35, col)
 	_burst(me, 46.0, 0.2, Color.WHITE)
@@ -356,6 +370,7 @@ func _arc_wave():
 		_burst(s.p, _r(s) * 2.2, 0.25, col)
 		stun_ship(s, 0.6, 140.0)
 		_sparks(s.p, col, 8)
+		_shards(s.p, Color("#9aa6b8"), 4, 160.0)
 		_hit(s, dmg, s.p, col)
 	# then the lightning jumps on to a few just outside the ring
 	var n := 0
@@ -381,6 +396,7 @@ func _emp():
 	var me: Vector2 = g.S.player
 	var col: Color = def("emp_burst").col
 	_ring(me, 20.0, EMP_R, 0.4, col, 14.0)
+	_dome(me, 20.0, EMP_R, 0.55, col)
 	_ring(me, 10.0, EMP_R * 1.15, 0.7, Color(col.lightened(0.5), 0.8), 3.0)
 	_ring(me, EMP_R * 0.5, EMP_R * 1.35, 0.9, Color(col, 0.5), 2.0)
 	_burst(me, EMP_R, 0.5, col)
@@ -401,6 +417,8 @@ func _emp():
 		for i in range(10 if had > 0.0 else 4):
 			var a := rng.randf() * TAU
 			g.part(s.p + Vector2.from_angle(a) * r, Vector2.from_angle(a) * rng.randf_range(60, 180), rng.randf_range(0.3, 0.6), Color("#cfe8ff"), 2.2, 1)
+		if had > 0.0:
+			_shards(s.p, Color("#cfe8ff"), 9, 200.0, r)
 		g.float_text(s.p + Vector2(0, -30), "EMP" if had <= 0.0 else "SHIELDS SHATTERED", col.lightened(0.4))
 		_ring(s.p, r * 0.6, r * 2.2, 0.4, Color("#d8c0ff"), 4.0)
 		_burst(s.p, r * 1.6, 0.3, col)
@@ -426,7 +444,7 @@ func _rockets():
 	var face := float(g.S.facing)
 	for i in range(ROCKETS):
 		var a := face + lerpf(-0.55, 0.55, float(i) / float(ROCKETS - 1)) + rng.randf_range(-0.05, 0.05)
-		rockets.append({"p": me + Vector2.from_angle(face) * 12.0, "v": Vector2.from_angle(a) * 240.0 + (g.S.velocity as Vector2), "t": 1.8, "wait": i * 0.035, "fired": false})
+		rockets.append({"p": me + Vector2.from_angle(face) * 12.0, "v": Vector2.from_angle(a) * 240.0 + (g.S.velocity as Vector2), "t": 1.8, "wait": i * 0.035, "fired": false, "h": 6.0, "age": 0.0})
 	_sfx("ab_rockets", me, -3.0)
 	g.shake(1.5)
 
@@ -446,6 +464,7 @@ func _lance():
 		var c := Geometry2D.get_closest_point_to_segment(s.p, a, b)
 		if c.distance_to(s.p) < _r(s) + 6.0:
 			_sparks(c, col, 12)
+			_shards(c, Color("#9aa6b8"), 6, 220.0)
 			g.fx_explosion(c, _r(s) * 0.8, -1)
 			if _hit(s, power(s) * LANCE_DMG, c, Color("#9fe8ff"), "rail", true):
 				killed = true
@@ -477,9 +496,27 @@ func _dash():
 
 # ---------------------------------------------------------------- effects
 
-func _ring(p: Vector2, r0: float, r1: float, life: float, col: Color, w: float):
+func _ring(p: Vector2, r0: float, r1: float, life: float, col: Color, w: float, h := 0.0):
 	if not g.smoke and rings.size() < 24:
-		rings.append({"p": p, "r0": r0, "r1": r1, "t": life, "max": life, "col": col, "w": w})
+		rings.append({"p": p, "r0": r0, "r1": r1, "t": life, "max": life, "col": col, "w": w, "h": h})
+
+func _dome(p: Vector2, r0: float, r1: float, life: float, col: Color):
+	if not g.smoke and domes.size() < 6:
+		domes.append({"p": p, "r0": r0, "r1": r1, "t": life, "max": life, "col": col})
+
+## Debris that tumbles up out of a hit: each shard turns its lit face and
+## its dark face to the camera as it spins.
+func _shards(p: Vector2, col: Color, n: int, spd: float, r := 0.0):
+	if g.smoke:
+		return
+	for i in range(n):
+		if shards.size() >= 60:
+			return
+		var a := rng.randf() * TAU
+		var life := rng.randf_range(0.5, 0.9)
+		shards.append({"p": p + Vector2.from_angle(a) * r, "v": Vector2.from_angle(a) * rng.randf_range(0.4, 1.0) * spd,
+			"z": 4.0, "vz": rng.randf_range(60.0, 180.0), "t": life, "max": life, "col": col,
+			"sp": rng.randf() * TAU, "w": rng.randf_range(-14.0, 14.0), "sz": rng.randf_range(2.5, 5.0)})
 
 func _bolt(a: Vector2, b: Vector2, col: Color, life := 0.35, w := 2.4):
 	if arcs.size() < 40:
@@ -547,6 +584,17 @@ func wobble(s: Dictionary) -> float:
 	var k := clampf(float(stun[id]) / maxf(0.01, float(stun_max.get(id, 1.0))), 0.0, 1.0)
 	return sin(clock * 13.0 + float(id)) * 0.55 * (0.4 + 0.6 * k)
 
+## How far a stunned ship is knocked up off the plane (combat_view.gd draws
+## its sprite raised by this): it bobs while dazed and settles as it recovers.
+func lift(s: Dictionary) -> float:
+	var id := int(s.get("id", -1))
+	if not stun.has(id):
+		return 0.0
+	var left := float(stun[id])
+	var mx := maxf(0.01, float(stun_max.get(id, 1.0)))
+	var up := clampf((mx - left) / 0.15, 0.0, 1.0) * clampf(left / 0.25, 0.0, 1.0)
+	return up * (10.0 + 3.0 * sin(clock * 7.0 + float(id)))
+
 ## game.gd _process: slow motion for a moment after the biggest hits.
 func time_scale(dt: float) -> float:
 	if slow_t <= 0.0:
@@ -601,7 +649,13 @@ func step(wi: int, dt: float):
 		if ghost_cd <= 0.0:
 			ghost_cd = 0.04
 			ghosts.append({"p": g.S.player, "a": float(g.S.facing), "t": 0.35})
-	for arr in [rings, arcs, beams, bursts, ghosts, nums]:
+	for sh in shards:
+		sh.p = (sh.p as Vector2) + (sh.v as Vector2) * dt
+		sh.v = (sh.v as Vector2) * pow(0.25, dt)
+		sh.z = maxf(0.0, float(sh.z) + float(sh.vz) * dt)
+		sh.vz = float(sh.vz) - 200.0 * dt
+		sh.sp = float(sh.sp) + float(sh.w) * dt
+	for arr in [rings, arcs, beams, bursts, ghosts, nums, domes, shards]:
 		for e in arr.duplicate():
 			e.t = float(e.t) - dt
 			if float(e.t) <= 0.0:
@@ -654,11 +708,17 @@ func _step_rockets(wi: int, dt: float):
 			var want: float = (best.p - p).angle()
 			ang += clampf(wrapf(want - ang, -PI, PI), -4.5 * dt, 4.5 * dt)
 		v = Vector2.from_angle(ang) * spd
+		# they climb off the rails, then dive on to their mark
+		rk.age = float(rk.get("age", 0.0)) + dt
+		var hh := minf(34.0, 6.0 + float(rk.age) * 160.0)
+		if not best.is_empty():
+			hh *= clampf((p.distance_to(best.p) - _r(best)) / 150.0, 0.0, 1.0)
+		rk.h = hh
 		var np := p + v * dt
 		rk.v = v
 		rk.p = np
 		if not g.smoke and rng.randf() < 0.6:
-			g.part(p, -v * 0.05, 0.4, Color(0.75, 0.75, 0.8, 0.6), 2.0, 0)
+			g.part(_pj(p, Vector3(0, 0, float(rk.h))), -v * 0.05, 0.4, Color(0.75, 0.75, 0.8, 0.6), 2.0, 0)
 		var hit := false
 		for s in ws.duplicate():
 			if g.pilot.targetable(s) and Geometry2D.get_closest_point_to_segment(s.p, p, np).distance_to(s.p) < _r(s) + 4.0:
@@ -678,112 +738,294 @@ func _step_rockets(wi: int, dt: float):
 func draw(ci: CanvasItem, w: Dictionary, lw: float):
 	var me: Vector2 = g.S.player
 	var zk := maxf(0.25, float(g.zoom))
-	# the wind-up glow on your hull
+	sy = clampf(float(g.tilt_sy()), 0.05, 1.0) if g.has_method("tilt_sy") else 1.0
+	vt = tan(acos(sy))
+	cam = Vector3(0.0, sqrt(maxf(0.0, 1.0 - sy * sy)), sy)
+	# the wind-up: a lit ball of energy swelling on your hull
 	if not charging.is_empty():
 		var k: String = charging.k
 		var col: Color = def(k).col
 		var f := 1.0 - float(charging.t) / maxf(0.01, float(charging.max))
 		var c := me + (Vector2.from_angle(float(g.S.facing)) * 16.0 if k == "lance_shot" else Vector2.ZERO)
 		var pulse := 0.5 + 0.5 * sin(clock * 30.0)
-		ci.draw_circle(c, (6.0 + 22.0 * f) * (0.9 + 0.1 * pulse), Color(col, 0.18 + 0.25 * f))
-		ci.draw_circle(c, 3.0 + 8.0 * f, Color(col.lightened(0.6), 0.5 + 0.5 * f))
-		ci.draw_arc(me, 40.0 - 14.0 * f, 0.0, TAU, 28, Color(col, 0.7 * f), lw * 2.0)
+		ci.draw_circle(c, (6.0 + 22.0 * f) * (0.9 + 0.1 * pulse), Color(col, 0.12 + 0.18 * f))
+		_ball(ci, c, 8.0, 3.0 + 9.0 * f, col, 0.6 + 0.4 * f, lw)
+		# rings that close in, stacked up the hull like a coil
+		for i in range(3):
+			var z := 4.0 + i * 7.0
+			var r := (_me_r() + 10.0 - 14.0 * f) * (1.0 - i * 0.18)
+			ci.draw_arc(_pj(me, Vector3(0, 0, z)), r, 0.0, TAU, 28, Color(col, 0.7 * f * (1.0 - i * 0.25)), lw * (2.0 - i * 0.4))
 		if k == "lance_shot":
-			ci.draw_line(c, c + Vector2.from_angle(float(g.S.facing)) * LANCE_LEN, Color(col, 0.08 + 0.12 * f), lw * (1.0 + 2.0 * f))
-	# overcharged shields: a humming gold hex shell
+			var a := _pj(c, Vector3(0, 0, 8.0))
+			ci.draw_line(a, a + Vector2.from_angle(float(g.S.facing)) * LANCE_LEN, Color(col, 0.08 + 0.12 * f), lw * (1.0 + 2.0 * f))
+	# overcharged shields: a spinning gold wire sphere round the hull
 	if overcharge_t > 0.0:
 		var col: Color = def("shield_overcharge").col
 		var k := minf(1.0, overcharge_t / 0.5)
-		var hex := PackedVector2Array()
-		for i in range(7):
-			hex.append(me + Vector2.from_angle(clock * 0.8 + i * TAU / 6.0) * (30.0 + sin(clock * 9.0) * 1.5))
-		ci.draw_colored_polygon(hex, Color(col, 0.08 * k))
-		ci.draw_polyline(hex, Color(col, 0.8 * k), lw * 2.4)
-		for i in range(6):
-			ci.draw_line(me, hex[i], Color(col, 0.12 * k), lw)
+		var r := _me_r() * 1.05 + sin(clock * 9.0) * 1.2
+		_ball(ci, me, 6.0, r, col, 0.35 * k, lw, true)
+		_wire(ci, me, 6.0, r, clock * 0.9, col, 0.9 * k, lw * 1.6, false, 6, 3)
+	# ground glows first, then what stands up off the plane
 	for e in bursts:
 		var f := 1.0 - float(e.t) / float(e.max)
 		var r := float(e.r) * (0.35 + 0.65 * sqrt(f))
 		var col: Color = e.col
-		ci.draw_circle(e.p, r, Color(col, 0.28 * (1.0 - f)))
-		ci.draw_circle(e.p, r * 0.6, Color(col.lightened(0.5), 0.3 * (1.0 - f) * (1.0 - f)))
+		if float(e.r) > 100.0:
+			ci.draw_circle(e.p, r, Color(col, 0.28 * (1.0 - f)))
+			ci.draw_circle(e.p, r * 0.6, Color(col.lightened(0.5), 0.3 * (1.0 - f) * (1.0 - f)))
+		else:
+			# a lit fireball that rises as it swells
+			ci.draw_circle(e.p, r * 1.3, Color(col, 0.12 * (1.0 - f)))
+			_ball(ci, e.p, 4.0 + r * 0.5 * f, r, col, 1.0 - f, lw)
 	for e in rings:
 		var f := 1.0 - float(e.t) / float(e.max)
 		var r := lerpf(float(e.r0), float(e.r1), 1.0 - pow(1.0 - f, 2.0))
 		var col: Color = e.col
-		ci.draw_arc(e.p, r, 0.0, TAU, 64, Color(col, col.a * 0.22 * (1.0 - f)), lw * float(e.w) * 3.0)
-		ci.draw_arc(e.p, r, 0.0, TAU, 64, Color(col, col.a * 0.6 * (1.0 - f)), lw * float(e.w) * 1.2)
-		ci.draw_arc(e.p, r, 0.0, TAU, 64, Color(col.lightened(0.7), col.a * (1.0 - f)), lw * float(e.w) * 0.45)
+		var a := col.a * (1.0 - f)
+		ci.draw_arc(e.p, r, 0.0, TAU, 64, Color(col, a * 0.22), lw * float(e.w) * 3.0)
+		ci.draw_arc(e.p, r, 0.0, TAU, 64, Color(col, a * 0.6), lw * float(e.w) * 1.2)
+		ci.draw_arc(e.p, r, 0.0, TAU, 64, Color(col.lightened(0.7), a), lw * float(e.w) * 0.45)
+		# a wall of light thrown up off the ring, fading with height
+		var hh := float(e.get("h", 0.0)) * (1.0 - f * 0.5)
+		if hh > 0.0:
+			for i in range(1, 6):
+				var z := hh * i / 5.0
+				ci.draw_arc(_pj(e.p, Vector3(0, 0, z)), r * (1.0 - 0.03 * i), 0.0, TAU, 64, Color(col.lightened(0.2 * i), a * 0.5 * (1.0 - i / 6.0)), lw * float(e.w) * (0.9 - i * 0.12))
+	# the EMP: a hemisphere of force that swells over everything near
+	for e in domes:
+		var f := 1.0 - float(e.t) / float(e.max)
+		var r := lerpf(float(e.r0), float(e.r1), 1.0 - pow(1.0 - f, 2.5))
+		var col: Color = e.col
+		var a := 1.0 - f
+		ci.draw_colored_polygon(_dome_shape(e.p, r), Color(col, 0.16 * a))
+		_wire(ci, e.p, 0.0, r, clock * 1.4, col.lightened(0.3), a, lw * 2.0, true, 8, 3)
+		# lit cap toward the light
+		var cap := _pj(e.p, Vector3(LIGHT.x, LIGHT.y, LIGHT.z).normalized() * r * 0.6)
+		ci.draw_set_transform(cap, 0.0, Vector2(1.0, 1.0 / sy))
+		ci.draw_circle(Vector2.ZERO, r * 0.22, Color(col.lightened(0.7), 0.25 * a))
+		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	var drng := RandomNumberGenerator.new()
 	for e in arcs:
 		var k := float(e.t) / float(e.max)
 		drng.seed = int(e.seed) + int(clock * 30.0)
-		var pts := _jag(e.a, e.b, drng)
+		var flat := _jag(e.a, e.b, drng)
 		var col: Color = e.col
+		# the light it throws on the plane, then the bolt arcing up above it
+		ci.draw_polyline(flat, Color(col, 0.14 * k), lw * float(e.w) * 3.0)
+		var pts := _arch(flat, minf(48.0, (e.a as Vector2).distance_to(e.b) * 0.2), 6.0)
 		ci.draw_polyline(pts, Color(col, 0.2 * k), lw * float(e.w) * 5.0)
 		ci.draw_polyline(pts, Color(col, 0.95 * k), lw * float(e.w) * 1.3)
 		ci.draw_polyline(pts, Color(1, 1, 1, k), lw * float(e.w) * 0.5)
-		# a fork off the middle
+		# a fork off the top
 		var mid: Vector2 = pts[int(pts.size() / 2.0)]
 		var fork := mid + ((e.b as Vector2) - (e.a as Vector2)).rotated(drng.randf_range(-0.9, 0.9)) * 0.25
 		ci.draw_polyline(_jag(mid, fork, drng), Color(col, 0.6 * k), lw * float(e.w) * 0.6)
 	for e in beams:
-		var k := float(e.t) / float(e.max)
-		var col: Color = e.col
-		var wd := float(e.w) * (0.6 + 0.4 * k)
-		ci.draw_line(e.a, e.b, Color(col, 0.18 * k), lw * wd * 4.0)
-		ci.draw_line(e.a, e.b, Color(col, 0.7 * k), lw * wd * 1.6)
-		ci.draw_line(e.a, e.b, Color(1, 1, 1, k), lw * wd * 0.6)
-		ci.draw_circle(e.a, wd * 2.0 * k, Color(1, 1, 1, k))
+		_beam3d(ci, e, lw)
 	for rk in rockets:
 		if float(rk.wait) > 0.0:
 			continue
 		var d: Vector2 = (rk.v as Vector2).normalized()
-		ci.draw_line(rk.p - d * 26.0, rk.p, Color(1.0, 0.55, 0.2, 0.25), lw * 6.0)
-		ci.draw_line(rk.p - d * 14.0, rk.p, Color("#ffb347"), lw * 2.4)
-		ci.draw_circle(rk.p, lw * 4.0, Color(1.0, 0.7, 0.3, 0.35))
-		ci.draw_circle(rk.p, lw * 2.2, Color("#fff2c8"))
+		var h := float(rk.get("h", 0.0))
+		var hp := _pj(rk.p, Vector3(0, 0, h))
+		var sc := 1.0 + h / 60.0
+		ci.draw_circle(rk.p, lw * 3.0, Color(1.0, 0.6, 0.25, 0.12))      # its glow on the plane
+		ci.draw_line(hp - d * 26.0 * sc, hp, Color(1.0, 0.55, 0.2, 0.25), lw * 6.0 * sc)
+		ci.draw_line(hp - d * 14.0 * sc, hp, Color("#ffb347"), lw * 2.4 * sc)
+		ci.draw_circle(hp, lw * 4.0 * sc, Color(1.0, 0.7, 0.3, 0.35))
+		ci.draw_circle(hp, lw * 2.2 * sc, Color("#fff2c8"))
 	for e in ghosts:
 		var k := float(e.t) / 0.35
 		var a := float(e.a)
-		var p: Vector2 = e.p
+		var p: Vector2 = _pj(e.p, Vector3(0, 0, 6.0 * k))
 		var tri := PackedVector2Array([p + Vector2.from_angle(a) * 22.0, p + Vector2.from_angle(a + 2.5) * 16.0, p + Vector2.from_angle(a - 2.5) * 16.0])
 		ci.draw_colored_polygon(tri, Color(0.5, 0.9, 1.0, 0.3 * k))
 		tri.append(tri[0])
 		ci.draw_polyline(tri, Color(0.8, 0.97, 1.0, 0.7 * k), lw * 1.4)
-	# stunned ships: a ring of sparks over them, a violet crackle if EMP'd
+	# tumbling debris: each shard flips between its lit and dark face
+	for sh in shards:
+		var k := float(sh.t) / float(sh.max)
+		var z := float(sh.z)
+		var p := _pj(sh.p, Vector3(0, 0, z))
+		var spin := float(sh.sp)
+		var face := cos(spin)
+		var sz := float(sh.sz) * (1.0 + z / 80.0)
+		var ax := Vector2.from_angle(spin * 0.7)
+		var side := Vector2(-ax.y, ax.x) * absf(face) * sz * 0.6
+		var col: Color = sh.col
+		var fc := Color(col.lightened(0.3) if face > 0.0 else col.darkened(0.55), k)
+		if absf(face) < 0.1:
+			ci.draw_line(p - ax * sz, p + ax * sz, fc, lw)      # edge on
+		else:
+			ci.draw_colored_polygon(PackedVector2Array([p + ax * sz, p + side, p - ax * sz, p - side]), fc)
+		if face > 0.6:
+			ci.draw_circle(p, sz * 0.5, Color(1, 1, 1, 0.5 * k))      # a glint as it catches the light
+	# stunned ships: stars circling above them, behind ones dimmer
 	for id in stun:
 		var s: Dictionary = g.combat.find(w, int(id))
 		if s.is_empty():
 			continue
 		var r := _r(s) * 1.3
+		var top: Vector2 = s.p
 		for i in range(3):
 			var a := clock * 4.0 + i * TAU / 3.0
-			var sp: Vector2 = s.p + Vector2(cos(a) * r, sin(a) * r * 0.45) + Vector2(0, -r * 0.6)
-			var sz := 3.5
-			ci.draw_line(sp - Vector2(sz, 0), sp + Vector2(sz, 0), Color("#fff2a0"), lw * 1.4)
-			ci.draw_line(sp - Vector2(0, sz), sp + Vector2(0, sz), Color("#fff2a0"), lw * 1.4)
+			var front := sin(a)
+			var sp := _pj(top, Vector3(cos(a) * r, sin(a) * r, r * 0.9 + lift(s)))
+			var sz := 3.5 * (1.0 + 0.3 * front)
+			var col := Color("#fff2a0", 0.55 + 0.45 * front)
+			ci.draw_line(sp - Vector2(sz, 0), sp + Vector2(sz, 0), col, lw * 1.4)
+			ci.draw_line(sp - Vector2(0, sz), sp + Vector2(0, sz), col, lw * 1.4)
 		if emp.has(id):
 			drng.seed = int(id) * 31 + int(clock * 20.0)
 			var a0 := drng.randf() * TAU
-			ci.draw_polyline(_jag(s.p + Vector2.from_angle(a0) * r * 0.4, s.p + Vector2.from_angle(a0 + 2.0) * r, drng), Color("#c8a0ff"), lw * 1.4)
-	# damage numbers and the multi-kill callout
+			var c := _pj(s.p, Vector3(0, 0, lift(s)))
+			ci.draw_polyline(_jag(c + Vector2.from_angle(a0) * r * 0.4, c + Vector2.from_angle(a0 + 2.0) * r, drng), Color("#c8a0ff"), lw * 1.4)
+	# damage numbers and the multi-kill callout, in raised lettering
 	if font != null:
 		for n in nums:
 			var k := float(n.t) / 0.9
 			var pop := float(n.s) * (1.0 + 0.6 * pow(maxf(0.0, k - 0.75) * 4.0, 2.0))
 			var fs := int(14.0 * pop / zk)
 			var col: Color = n.col
-			ci.draw_string_outline(font, (n.p as Vector2) - Vector2(30.0 / zk, 0), str(n.txt), HORIZONTAL_ALIGNMENT_CENTER, 60.0 / zk, fs, int(4.0 / zk), Color(0, 0, 0, 0.7 * k))
-			ci.draw_string(font, (n.p as Vector2) - Vector2(30.0 / zk, 0), str(n.txt), HORIZONTAL_ALIGNMENT_CENTER, 60.0 / zk, fs, Color(col, minf(1.0, k * 2.0)))
+			var p: Vector2 = (n.p as Vector2) - Vector2(30.0 / zk, 0)
+			ci.draw_string_outline(font, p, str(n.txt), HORIZONTAL_ALIGNMENT_CENTER, 60.0 / zk, fs, int(4.0 / zk), Color(0, 0, 0, 0.7 * k))
+			_extrude(ci, p, str(n.txt), 60.0 / zk, fs, col, minf(1.0, k * 2.0), 2, zk)
 		if not callout.is_empty():
 			var k := float(callout.t) / 1.4
 			var pop := 1.0 + 0.5 * pow(maxf(0.0, k - 0.8) * 5.0, 2.0)
 			var fs := int(30.0 * pop / zk)
 			var p := me + Vector2(-150.0 / zk, -110.0 / zk)
 			var col: Color = callout.col
-			ci.draw_string_outline(font, p, str(callout.txt), HORIZONTAL_ALIGNMENT_CENTER, 300.0 / zk, fs, int(6.0 / zk), Color(0, 0, 0, 0.8 * minf(1.0, k * 3.0)))
-			ci.draw_string(font, p, str(callout.txt), HORIZONTAL_ALIGNMENT_CENTER, 300.0 / zk, fs, Color(col, minf(1.0, k * 3.0)))
+			var a := minf(1.0, k * 3.0)
+			ci.draw_string_outline(font, p + Vector2(0, 5.0 / zk), str(callout.txt), HORIZONTAL_ALIGNMENT_CENTER, 300.0 / zk, fs, int(6.0 / zk), Color(0, 0, 0, 0.8 * a))
+			_extrude(ci, p, str(callout.txt), 300.0 / zk, fs, col, a, 5, zk)
+
+# ------------------------------------------------------------------ 3D
+
+## Your hull's half length (the size of the shell round it).
+func _me_r() -> float:
+	var vw = g.get("vworld")
+	if vw != null and g.get("voxel") and vw.get("layer") != null:
+		return maxf(30.0, float(vw.hull_half_length()))
+	return 30.0
+
+## A world point at height v.z above the plane, offset (v.x, v.y) from c,
+## where the tilted camera sees it (the same lift as voxel.gd put_tex).
+func _pj(c: Vector2, v: Vector3) -> Vector2:
+	return c + Vector2(v.x, v.y - v.z * vt)
+
+## A lit ball of radius r at height h over c: dark body, a lit cap toward
+## the light, a hot glint and a rim. Drawn round on screen whatever the tilt.
+func _ball(ci: CanvasItem, c: Vector2, h: float, r: float, col: Color, a: float, lw: float, glass := false):
+	if r <= 0.5 or a <= 0.01:
+		return
+	ci.draw_set_transform(_pj(c, Vector3(0, 0, h)), 0.0, Vector2(1.0, 1.0 / sy))
+	var body := 0.1 if glass else 0.45
+	ci.draw_circle(Vector2.ZERO, r, Color(col.darkened(0.4), body * a))
+	ci.draw_circle(Vector2(-0.16, -0.2) * r, r * 0.74, Color(col, (0.08 if glass else 0.4) * a))
+	ci.draw_circle(Vector2(-0.3, -0.36) * r, r * 0.4, Color(col.lightened(0.5), (0.18 if glass else 0.5) * a))
+	ci.draw_circle(Vector2(-0.38, -0.44) * r, r * 0.13, Color(1, 1, 1, 0.7 * a))
+	ci.draw_arc(Vector2.ZERO, r, 0.0, TAU, 40, Color(col.lightened(0.4), 0.6 * a), lw * 1.2)
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+## A wire sphere (or the dome of one) of radius r at height h over c,
+## turned by rot about the upright axis: meridians and latitude rings, the
+## near side bright and the far side faint, brighter where the light falls.
+func _wire(ci: CanvasItem, c: Vector2, h: float, r: float, rot: float, col: Color, a: float, lw: float, hemi: bool, n_lon: int, n_lat: int):
+	var o := Vector3(0, 0, h)
+	var lt := LIGHT.normalized()
+	var seg := 20
+	for i in range(n_lon):
+		var phi := rot + PI * i / n_lon
+		var pts := PackedVector2Array()
+		var cols := PackedColorArray()
+		var t0 := 0.0 if hemi else -PI
+		var t1 := PI
+		for j in range(seg + 1):
+			var t := lerpf(t0, t1, float(j) / seg)
+			# a great circle through the poles (its upper half for a dome)
+			var n := Vector3(cos(t) * cos(phi), cos(t) * sin(phi), sin(t))
+			pts.append(_pj(c, o + n * r))
+			cols.append(_shade(n, col, a, lt))
+		ci.draw_polyline_colors(pts, cols, lw)
+	for j in range(n_lat):
+		var lat := (PI * 0.5 * j / n_lat) if hemi else (-PI * 0.5 + PI * (j + 1) / (n_lat + 1))
+		var pts := PackedVector2Array()
+		var cols := PackedColorArray()
+		for i in range(seg * 2 + 1):
+			var t := TAU * i / (seg * 2)
+			var n := Vector3(cos(lat) * cos(t), cos(lat) * sin(t), sin(lat))
+			pts.append(_pj(c, o + n * r))
+			cols.append(_shade(n, col, a, lt))
+		ci.draw_polyline_colors(pts, cols, lw)
+
+func _shade(n: Vector3, col: Color, a: float, lt: Vector3) -> Color:
+	var facing := n.dot(cam)
+	var lit := maxf(0.0, n.dot(lt))
+	return Color(col.lightened(0.5 * lit), a * (0.18 + 0.82 * smoothstep(-0.25, 0.35, facing)))
+
+## The outline of a dome of radius r on the plane at c, as the camera sees it.
+func _dome_shape(c: Vector2, r: float) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for i in range(33):
+		var t := PI * i / 32.0
+		pts.append(c + Vector2(cos(t) * r, -sin(t) * r / sy))
+	for i in range(1, 32):
+		var t := PI + PI * i / 32.0
+		pts.append(c + Vector2(cos(t) * r, -sin(t) * r))
+	return pts
+
+## Lifts a path on the plane into an arch: h0 at both ends, peak at the middle.
+func _arch(flat: PackedVector2Array, peak: float, h0: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var n := flat.size()
+	for i in range(n):
+		var f := float(i) / maxf(1.0, float(n - 1))
+		out.append(_pj(flat[i], Vector3(0, 0, h0 + peak * sin(PI * f))))
+	return out
+
+## The lance: a lit cylinder above the plane, a helix of light wound round
+## it (the near turns bright, the far turns faint) and its glow on the plane.
+func _beam3d(ci: CanvasItem, e: Dictionary, lw: float):
+	var k := float(e.t) / float(e.max)
+	var col: Color = e.col
+	var wd := float(e.w) * (0.6 + 0.4 * k)
+	var h := 8.0
+	var ga: Vector2 = e.a
+	var gb: Vector2 = e.b
+	ci.draw_line(ga, gb, Color(col, 0.1 * k), lw * wd * 5.0)
+	var a := _pj(ga, Vector3(0, 0, h))
+	var b := _pj(gb, Vector3(0, 0, h))
+	var dir := (gb - ga).normalized()
+	var side := Vector2(-dir.y, dir.x)
+	ci.draw_line(a, b, Color(col, 0.18 * k), lw * wd * 4.0)
+	ci.draw_line(a, b, Color(col.darkened(0.2), 0.75 * k), lw * wd * 1.8)
+	# the lit upper edge and the hot core
+	var up := Vector2(0, -lw * wd * 0.35)
+	ci.draw_line(a + up, b + up, Color(col.lightened(0.6), 0.9 * k), lw * wd * 0.7)
+	ci.draw_line(a, b, Color(1, 1, 1, k), lw * wd * 0.4)
+	var rr := wd * 2.2
+	var length := ga.distance_to(gb)
+	for strand in range(2):
+		var pts := PackedVector2Array()
+		var cols := PackedColorArray()
+		var steps := int(length / 10.0)
+		for i in range(steps + 1):
+			var d := length * i / steps
+			var t := d * 0.06 - clock * 30.0 + PI * strand
+			var off := Vector3(side.x * cos(t) * rr, side.y * cos(t) * rr, h + sin(t) * rr)
+			pts.append(_pj(ga + dir * d, off))
+			var n := Vector3(side.x * cos(t), side.y * cos(t), sin(t))
+			cols.append(Color(col.lightened(0.5), k * (0.15 + 0.85 * smoothstep(-0.3, 0.4, n.dot(cam)))))
+		ci.draw_polyline_colors(pts, cols, lw * 1.3)
+	ci.draw_circle(a, wd * 2.0 * k, Color(1, 1, 1, k))
+
+## Lettering raised off the screen: darker layers stacked under the face.
+func _extrude(ci: CanvasItem, p: Vector2, txt: String, wd: float, fs: int, col: Color, a: float, depth: int, zk: float):
+	for i in range(depth, 0, -1):
+		ci.draw_string(font, p + Vector2(0, i * 1.2 / zk), txt, HORIZONTAL_ALIGNMENT_CENTER, wd, fs, Color(col.darkened(0.45 + 0.08 * i), a))
+	ci.draw_string(font, p, txt, HORIZONTAL_ALIGNMENT_CENTER, wd, fs, Color(col, a))
+	ci.draw_string(font, p - Vector2(0, 0.6 / zk), txt, HORIZONTAL_ALIGNMENT_CENTER, wd, fs, Color(col.lightened(0.45), a * 0.35))
 
 ## A jagged lightning path from a to b.
 func _jag(a: Vector2, b: Vector2, r: RandomNumberGenerator) -> PackedVector2Array:
