@@ -695,7 +695,11 @@ func draw_voxel(v, _wi: int):
 			var u := float(e.t) / GO_T
 			var k2 := u * u * (3.0 - 2.0 * u)
 			var p: Vector2 = Vector2(e.p0).lerp(gt.p, k2 * k2)
-			var sc := 0.9 * (1.0 - clampf((u - 0.72) / 0.28, 0.0, 1.0))
+			# past the horizon it sinks down the well, shrinking with depth
+			var sink := clampf((u - 0.6) / 0.4, 0.0, 1.0)
+			var wk := _well(gt, sink, _depth(0.0))
+			p = p.lerp(wk[0], sink)
+			var sc := 0.9 * float(wk[1]) * (1.0 - clampf((u - 0.85) / 0.15, 0.0, 1.0))
 			if sc > 0.02 and v.has_sprite(str(e.m)):
 				v.put(str(e.m), p, dir.angle(), sc)
 		for e in q.out:
@@ -738,36 +742,88 @@ func draw(dr, _wi: int):
 		if g.zoom < 0.55 or near:
 			dr.label(gt.p + Vector2(0, -290), str(gt.name).to_upper(), col, 8 if g.zoom >= 0.55 else int(clampf(8.0 / g.zoom, 8, 60)))
 
+## v0.199: the horizon is the mouth of a well. Under it the portal drops
+## away in voxel terraces to a glowing floor, seen in perspective from the
+## camera: the deep end slides toward the camera and down the screen with
+## the view's tilt, so flying round the gate shows its far inner wall and
+## the well shifts against the coils (parallax). u is 0 at the horizon and
+## 1 at the floor; depth (1.6 idle, more as it charges) is how far down it
+## goes. Returns [centre, radius scale].
+func _well(gt: Dictionary, u: float, depth: float) -> Array:
+	var c: Vector2 = gt.p
+	var eye: Vector2 = g.drawer.view.get_center() if g.get("drawer") != null else c
+	var tn := tan(acos(clampf(g.tilt_sy(), 0.05, 1.0))) if g.has_method("tilt_sy") else 0.0
+	var sc := 1.0 / (1.0 + u * depth)
+	var off := (eye - c) * (1.0 - sc) * 0.6 + Vector2(0, tn * HORIZON * 0.55 * (1.0 - sc))
+	off = off.limit_length(HORIZON * (1.0 - sc) * 0.85)
+	return [c + off, sc]
+
+func _depth(charge: float, f := 0.0) -> float:
+	return (1.6 + 1.6 * charge) * (1.0 - 0.9 * f)
+
 ## The event horizon inside the coils: a liquid sheet in the territory's
-## colour, brightest at its rim, with ripples running in to a soft heart and
-## slow caustic swirls; charge (0..1) as the gate spools makes it boil.
+## colour over the well, brightest at its rim, ripples running down the
+## terraces to a glowing floor, slow caustic swirls winding down into it;
+## charge (0..1) as the gate spools deepens it and makes it boil.
 func _draw_horizon(dr, gt: Dictionary, col: Color, q: Dictionary, charge: float, w: float):
 	var ci = dr.ci
 	var c: Vector2 = gt.p
 	var t := float(g.time)
-	var deep := col.darkened(0.55)
-	ci.draw_circle(c, HORIZON, Color(deep, 0.55 + 0.2 * charge))
-	ci.draw_circle(c, HORIZON * 0.82, Color(col, 0.10 + 0.12 * charge))
-	ci.draw_circle(c, HORIZON * 0.45, Color(col.lerp(Color.WHITE, 0.3), 0.10 + 0.25 * charge))
-	ci.draw_circle(c, HORIZON * 0.16, Color(col.lerp(Color.WHITE, 0.6), 0.25 + 0.5 * charge))
-	# ripples running in from the rim
+	var deep := col.darkened(0.7)
+	var depth := _depth(charge)
+	var spin := float(q.spin)
+	ci.draw_circle(c, HORIZON, Color(deep, 0.75 + 0.2 * charge))
+	# the terraces, top to floor: each a step down, lighter as it nears
+	# the light, its lip lit and a ring of voxel blocks turning faster the
+	# deeper it is (the vortex)
+	var layers := 7
+	for i in range(layers):
+		var u0 := float(i) / float(layers)
+		var u1 := (float(i) + 0.55) / float(layers)
+		# the step's wall (lit by the floor's light, brighter deeper down),
+		# then its tread, so each terrace shows a crescent of wall on its far
+		# side and a dark ledge
+		var ww := _well(gt, u0, depth)
+		var wt := _well(gt, u1, depth)
+		var wall := col.darkened(0.55 - 0.45 * u0)
+		var tread := deep.lerp(col.darkened(0.35), u1 * u1)
+		if i > 0:
+			ci.draw_circle(ww[0], HORIZON * float(ww[1]), Color(wall, 0.95))
+		ci.draw_circle(wt[0], HORIZON * float(wt[1]), Color(tread, 0.95))
+		ci.draw_arc(wt[0], HORIZON * float(wt[1]), 0, TAU, 56, Color(col.lerp(Color.WHITE, 0.3), 0.25 + 0.3 * u1), w * 0.8)
+		var wc: Vector2 = wt[0]
+		var r := HORIZON * float(wt[1])
+		var nb := 16 - i
+		var bs := 8.0 * float(wt[1]) + 2.0
+		var turn := spin * (0.4 + 1.6 * u1) * (1.0 if i % 2 else -0.7) + float(i) * 0.5
+		for b in range(nb):
+			var ang := turn + TAU * float(b) / float(nb)
+			var bp := wc + Vector2.from_angle(ang) * (r - bs * 1.4)
+			ci.draw_rect(Rect2(bp - Vector2(bs, bs), Vector2(bs, bs) * 2.0), Color(deep.lerp(col, 0.15 + 0.35 * u1), 1.0))
+			ci.draw_rect(Rect2(bp - Vector2(bs, bs), Vector2(bs * 2.0, bs * 0.6)), Color(col.lerp(Color.WHITE, 0.2 + 0.3 * u1), 0.5 + 0.4 * charge))
+	# the floor's light
+	var fl := _well(gt, 1.0, depth)
+	var fr := HORIZON * float(fl[1])
+	ci.draw_circle(fl[0], fr * 0.9, Color(col.lerp(Color.WHITE, 0.2), 0.5 + 0.3 * charge))
+	ci.draw_circle(fl[0], fr * 0.5, Color(col.lerp(Color.WHITE, 0.6), 0.5 + 0.4 * charge))
+	ci.draw_circle(fl[0], fr * 0.22, Color(col.lerp(Color.WHITE, 0.9), 0.6 + 0.4 * charge))
+	# ripples running down the terraces
 	var speed := 0.35 + 1.6 * charge
 	for i in range(5):
-		var z := fposmod(float(i) / 5.0 - t * speed * 0.25, 1.0)
-		var r := HORIZON * (0.18 + 0.8 * z)
-		var wob := sin(t * 1.7 + i * 2.1) * 4.0
-		ci.draw_arc(c, r + wob, 0, TAU, 56, Color(col.lerp(Color.WHITE, 0.25), (0.10 + 0.18 * charge) * sin(z * PI)), w * (0.6 + 0.8 * z))
-	# caustic swirls turning with the coils
-	var spin := float(q.spin)
+		var z := fposmod(float(i) / 5.0 + t * speed * 0.25, 1.0)
+		var wz := _well(gt, z, depth)
+		var wob := sin(t * 1.7 + i * 2.1) * 3.0
+		ci.draw_arc(wz[0], HORIZON * float(wz[1]) * 0.92 + wob, 0, TAU, 48, Color(col.lerp(Color.WHITE, 0.4), (0.12 + 0.22 * charge) * sin(z * PI)), w * (0.5 + 0.9 * (1.0 - z)))
+	# caustic swirls winding down into the well
 	for arm in range(3):
 		var prev := Vector2.INF
-		for sgi in range(14):
-			var u := float(sgi) / 13.0
-			var rr := HORIZON * (0.92 - 0.75 * u)
-			var ang := -spin * 0.8 + TAU * float(arm) / 3.0 + u * 2.6 + sin(t * 0.7 + u * 4.0) * 0.12
-			var pt := c + Vector2.from_angle(ang) * rr
+		for sgi in range(16):
+			var u2 := float(sgi) / 15.0
+			var ws := _well(gt, u2, depth)
+			var ang2 := -spin * 0.8 + TAU * float(arm) / 3.0 + u2 * 2.6 + sin(t * 0.7 + u2 * 4.0) * 0.12
+			var pt: Vector2 = ws[0] + Vector2.from_angle(ang2) * HORIZON * float(ws[1]) * 0.8
 			if prev != Vector2.INF:
-				ci.draw_line(prev, pt, Color(col.lerp(Color.WHITE, 0.4 * u), (0.10 + 0.25 * charge) * (0.4 + u)), w * (0.5 + 0.9 * u))
+				ci.draw_line(prev, pt, Color(col.lerp(Color.WHITE, 0.4 * u2), (0.12 + 0.25 * charge) * (0.4 + u2)), w * (0.5 + 0.9 * (1.0 - u2)))
 			prev = pt
 	# the rim where the field meets the coils
 	ci.draw_arc(c, HORIZON - w, 0, TAU, 72, Color(col.lerp(Color.WHITE, 0.45), 0.75), w * 1.6)
@@ -794,7 +850,8 @@ func _draw_spool(dr, gt: Dictionary, col: Color, k: float, f: float, w: float):
 				continue
 			var na := base + TAU * n / 8.0
 			var from: Vector2 = c + Vector2.from_angle(na) * (NODE_R - 30.0)
-			var to: Vector2 = c + Vector2.from_angle(na + rng.randf_range(-0.6, 0.6)) * rng.randf_range(20.0, HORIZON * 0.8) * (1.0 - f * 0.7)
+			var wd := _well(gt, rng.randf_range(0.2, 0.9), _depth(k, f))
+			var to: Vector2 = wd[0] + Vector2.from_angle(na + rng.randf_range(-0.6, 0.6)) * rng.randf_range(10.0, HORIZON * 0.7) * float(wd[1]) * (1.0 - f * 0.7)
 			var prev := from
 			for sgi in range(1, 8):
 				var u := float(sgi) / 7.0
@@ -804,18 +861,22 @@ func _draw_spool(dr, gt: Dictionary, col: Color, k: float, f: float, w: float):
 				prev = pt
 			ci.draw_circle(from, 10.0 + 8.0 * k, Color(hot, 0.7))
 	# the vortex: arms winding in, tighter and brighter as it charges
+	# (the arms wind down the well; at the fire the well rises to meet you)
 	var fill := clampf(k * 1.2, 0.0, 1.0) * (1.0 - f * 0.5)
+	var depth := _depth(k, f)
 	for arm in range(6):
 		var prev2 := Vector2.INF
 		for sgi in range(20):
 			var u2 := float(sgi) / 19.0
-			var r := HORIZON * (1.0 - u2) * (1.0 - f * 0.85)
+			var ws := _well(gt, u2, depth)
+			var r := HORIZON * float(ws[1]) * (1.0 - u2 * 0.75) * (1.0 - f * 0.85)
 			var ang := -spin * 1.6 + TAU * float(arm) / 6.0 + u2 * (3.0 + 3.0 * k)
-			var pt2 := c + Vector2.from_angle(ang) * r
+			var pt2: Vector2 = ws[0] + Vector2.from_angle(ang) * r
 			if prev2 != Vector2.INF:
 				ci.draw_line(prev2, pt2, Color(col.lerp(Color.WHITE, u2 * 0.7), fill * 0.6 * (0.3 + u2)), w * (0.6 + 1.8 * u2))
 			prev2 = pt2
-	ci.draw_circle(c, 24.0 + 40.0 * k * (1.0 - f) + 110.0 * f * f, Color(hot, 0.3 + 0.5 * k))
+	var core: Vector2 = _well(gt, 1.0, depth)[0]
+	ci.draw_circle(core, 14.0 + 22.0 * k * (1.0 - f) + 110.0 * f * f, Color(hot, 0.3 + 0.5 * k))
 	if f > 0.0:
 		# the fire: a white core, then a flash and a shockwave as you go
 		ci.draw_circle(c, 20.0 + 60.0 * f, Color(1, 1, 1, 0.5 + 0.5 * f))
