@@ -90,6 +90,16 @@ uniform vec2 room_inv_origin = vec2(0.0);
 // this on and their live lights (muzzle flashes, crates, consoles) land
 // where they are. Off elsewhere until those places are re-tuned.
 uniform bool room_lights = false;
+// v0.169 see-through walls: inside a ship the camera keeps the on-foot angle,
+// and anything standing between the camera and the player (south of them on
+// the ground, overlapping them on screen) fades to xray_min, so walls and
+// tall fittings never hide you. xray_k eases it in (0 = off). Room space,
+// like the room lights (voxel.gd sets room_inv_* while it is on).
+uniform float xray_k = 0.0;
+uniform vec2 xray_p = vec2(0.0);                // the player's feet
+uniform float xray_head = 30.0;                 // world units: the middle of the body on screen
+uniform float xray_r = 56.0;                    // screen radius (world units) of the clear patch
+uniform float xray_min = 0.18;
 
 varying vec2 world_pos;
 varying vec2 room_pos;
@@ -441,5 +451,19 @@ void fragment() {
 
 	col += albedo * emit;
 	col = mix(col, vec3(1.0, 0.75, 0.45), flash * 0.6);
-	COLOR = vec4(col, 1.0);
+	float alpha = 1.0;
+	if (xray_k > 0.0) {
+		vec2 rpx = room_lights ? rp : room_pos + mat2(dFdx(room_pos), dFdy(room_pos)) * (Ji * (hp - p0));
+		// on screen: this pixel against the player's middle, squashed like the view
+		float sq = inversesqrt(1.0 + view_tan * view_tan);
+		vec2 dv = room_pos - (xray_p - vec2(0.0, xray_head * view_tan));
+		float d = length(vec2(dv.x, dv.y * sq));
+		float near_k = 1.0 - smoothstep(xray_r * 0.55, xray_r, d);
+		// only what stands in front of the player (nearer the camera), and
+		// stands up off the floor
+		float front = smoothstep(2.0, 8.0, rpx.y - xray_p.y);
+		float up = smoothstep(3.0, 7.0, hw);
+		alpha = mix(1.0, xray_min, near_k * front * up * xray_k);
+	}
+	COLOR = vec4(col, alpha);
 }

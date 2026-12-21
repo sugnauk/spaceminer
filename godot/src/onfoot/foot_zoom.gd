@@ -3,9 +3,11 @@ extends RefCounted
 ## ship pads, sales hall, home base, derelicts). The scene keeps its own base
 ## zoom and multiplies it by `level`, so each one stays framed the way it was
 ## built and the player only nudges it in or out. VIEW_DEG below is the one
-## on-foot camera angle every scene reads; inside a ship (v0.55) the camera
-## swings to SHIP_DEG, near top-down, so every room shows with no wall in
-## the way (ship_angle: hangars, walking your ship in space, base hangars).
+## on-foot camera angle every scene reads. Inside a ship (v0.55) the camera
+## used to swing near top-down so no wall stood in the way; since v0.169 it
+## keeps an angled view (SHIP_DEG) and the walls and fittings between the
+## camera and you fade out instead (xray(), shaders/voxel.gdshader xray_*).
+## ship_angle: hangars, walking your ship in space, base hangars.
 ##
 ## Input: the flight zoom actions (mouse wheel, or the stick clicks on a pad),
 ## a trackpad or Android pinch (magnify gesture), and on touch a two-finger
@@ -16,8 +18,9 @@ extends RefCounted
 ## v0.27.1, 42 in v0.37: steeper so you can see what's going on around you).
 const VIEW_DEG := 42.0
 ## Inside a ship's cutaway (its deck in a hangar, or walking it in space):
-## near top-down, and pulled back a little so more of the deck fits.
-const SHIP_DEG := 12.0
+## 12 (near top-down) until v0.169; now the on-foot angle, pulled back a
+## little so more of the deck fits.
+const SHIP_DEG := 42.0
 const SHIP_ZOOM := 0.85
 const ANGLE_EASE := 6.0
 
@@ -29,6 +32,14 @@ static func ship_angle(cur: float, inside: bool, dt: float) -> float:
 		return want
 	var nxt := lerpf(cur, want, minf(1.0, dt * ANGLE_EASE))
 	return want if absf(nxt - want) < 0.05 else nxt
+
+## Ease the see-through walls in (inside a ship) or out. dt 0 snaps.
+const XRAY_EASE := 5.0
+static func xray(cur: float, inside: bool, dt: float) -> float:
+	var want := 1.0 if inside else 0.0
+	if dt <= 0.0:
+		return want
+	return move_toward(cur, want, dt * XRAY_EASE)
 
 const MIN := 0.65               # zoomed out: about half again as much floor
 const MAX := 1.6                # zoomed in: close on your character

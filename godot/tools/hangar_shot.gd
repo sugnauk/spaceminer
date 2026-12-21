@@ -5,6 +5,8 @@ extends SceneTree
 ## ("" = the starting ship); x y: where you stand, in deck tiles ("-" = the
 ## default spot); zoom: the deck zoom ("-" = the size's own); frames: how
 ## long to let the deck run first (crew walk, traffic moves; default 240).
+## "ship" stands you aboard, at the weapon wall (the ship camera and its
+## see-through walls; x y then nudge you from there, in tiles).
 ## "term" as where opens your bay's services terminal (hangar_ops.gd) on a
 ## damaged ship; "work" sends the repair crew, munitions and fuel cart out.
 ## Run under xvfb-run for a real renderer.
@@ -53,7 +55,16 @@ func _process(_dt: float) -> bool:
 		node = g.exchange.node
 		if zoom > 0.0:
 			node.zoom = zoom
-		if xy.x >= 0.0:
+		if where == "ship" and node.ship != null:
+			var at: Vector2 = node.ship.seat_p
+			for e in node.ship.storage:
+				if e.kind == "wall":
+					at = e.use
+					break
+			node.player.p = at + (xy * node.T if xy.x > -1.0 else Vector2.ZERO)
+			node.player.seated = false
+			node.player.face = -PI * 0.5
+		elif xy.x >= 0.0:
 			node.player.p = xy * node.T
 			node.player.seated = false
 		node.cam = node.player.p
