@@ -256,10 +256,23 @@ func hull_market_note() -> String:
 		return "This station sells only small ships (%s); medium and larger hulls are sold on planets: land at %s on %s" % [", ".join(fs.map(func(i): return str(g.db.hull(i).name))), g.sites.capitals.city_name(g.db.system_of(wi)) if g.get("sites") != null else "the capital city", str(g.db.planets[wi].name)]
 	return "Ships are sold in capital cities: land at %s on %s" % [g.sites.capitals.city_name(g.db.system_of(wi)) if g.get("sites") != null else "the capital city", str(g.db.planets[wi].name)]
 
+## v0.176 what buying hull i costs in all: the ship and its bay in your
+## base's hangar (home.bay_fee; nothing once you own it).
+func buy_cost(i: int) -> float:
+	return g.hull_cost(i) + bay_fee(i)
+
+func bay_fee(i: int) -> float:
+	return g.home.bay_fee(i) if g.get("home") != null else 0.0
+
+## "+ 12,000 CR bay" for the dealer's price lines ("" when free).
+func bay_text(i: int) -> String:
+	var f := bay_fee(i)
+	return "" if f <= 0.0 else "  + %s CR bay" % g.fmt(f)
+
 func select_hull(i: int) -> bool:
 	var h: Dictionary = g.db.hull(i)
 	if not g.S.hull_owned.has(i):
-		if g.hull_lock(i) != "" or not g.industry.pay(g.hull_cost(i), {}):
+		if g.hull_lock(i) != "" or not g.industry.pay(buy_cost(i), {}):
 			return false
 		g.S.hull_owned.append(i)
 		g.audio.play("upgrade", g.S.player)

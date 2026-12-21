@@ -175,14 +175,15 @@ func build_shipyard():
 	# price, insurance and the buy / fly / insure buttons
 	var fee: float = g.purchases.insure_fee(sel)
 	var ins: bool = g.purchases.insured(sel)
-	var price_t: String = ("Owned" if owned2 else "Price " + g.fmt(g.hull_cost(sel)) + " CR") + "  •  Insurance " + ("covered" if ins and owned2 else g.fmt(fee) + " CR (one-off)")
+	var price_t: String = ("Owned" if owned2 else "Price " + g.fmt(g.hull_cost(sel)) + " CR" + g.purchases.bay_text(sel)) + "  •  Insurance " + ("covered" if ins and owned2 else g.fmt(fee) + " CR (one-off)")
 	mid.add_child(ui.lbl(price_t, 8, ui.C_GOLD))
 	var acts := HBoxContainer.new()
 	if not owned2 and not g.purchases.hull_sold_here(sel):
 		mid.add_child(ui.wrap_lbl(g.purchases.hull_market_note() + ".", 8, ui.C_CYAN, 320))
 	elif sel != int(g.S.hull_id):
-		var label: String = "Fly this hull" if owned2 else "Buy " + g.fmt(g.hull_cost(sel)) + " CR"
-		acts.add_child(ui.shop_gate(ui.btn(label, func(): g.select_hull(sel), not owned2 and not g.industry.can_pay(g.hull_cost(sel), {}), g.industry.missing_text(g.hull_cost(sel), {})), "yard", not owned2, label))
+		var all_in: float = g.purchases.buy_cost(sel)
+		var label: String = "Fly this hull" if owned2 else "Buy " + g.fmt(all_in) + " CR"
+		acts.add_child(ui.shop_gate(ui.btn(label, func(): g.select_hull(sel), not owned2 and not g.industry.can_pay(all_in, {}), g.industry.missing_text(all_in, {})), "yard", not owned2, label))
 	if owned2 and not ins:
 		acts.add_child(ui.btn("Insure " + g.fmt(fee) + " CR", func(): g.purchases.insure(sel), float(g.S.credits) < fee, "If this ship is destroyed while insured you get it back at your base. Uninsured, it is lost with its paint and mods.", 8))
 	if acts.get_child_count() > 0:

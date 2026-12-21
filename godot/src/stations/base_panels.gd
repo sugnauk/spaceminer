@@ -358,6 +358,72 @@ class Bay extends CharPanels.Base:
 				room.leave()))
 		box.add_child(g.ui.btn("Close", close))
 
+## v0.176 the hangar terminal by the hub's north arch: every ship in the
+## gallery, left to right. Fly one, move it along the row (the gantry
+## carries it), or hide it in the vault below; hidden ships come back up.
+class HangarTerm extends CharPanels.Base:
+	func _init(game, r):
+		super(game, r)
+
+	func accent() -> Color:
+		return Color("#5fe0ff")
+
+	func rebuild():
+		clear()
+		var hm = g.home
+		heading("HANGAR TERMINAL", "Your ships, west to east along the gallery. Each one has its own bay; hide one to lower it into the vault and close up the row.")
+		var shown: Array = hm.gallery()
+		for k in range(shown.size()):
+			var hi: int = int(shown[k])
+			var h: Dictionary = g.db.hull(hi)
+			var flying: bool = hi == int(g.S.hull_id)
+			box.add_child(g.ui.lbl("BAY %d  ·  %s  ·  class %s%s" % [k + 1, str(h.name).to_upper(), str(h.get("cls", "S")), "  ·  ACTIVE" if flying else ""], 8, g.ui.C_GOOD if flying else Color.WHITE))
+			var row := HFlowContainer.new()
+			row.add_child(g.ui.btn("◀", func(): act("move", hi, -1), k == 0, "Move it one bay west", 8))
+			row.add_child(g.ui.btn("▶", func(): act("move", hi, 1), k == shown.size() - 1, "Move it one bay east", 8))
+			row.add_child(g.ui.btn("Fly this ship", func(): act("fly", hi), flying, "Make it your active ship", 8))
+			var lock: String = hm.hide_lock(hi)
+			row.add_child(g.ui.btn("Hide", func(): act("hide", hi), lock != "", lock if lock != "" else "Lower it into the vault below", 8))
+			box.add_child(row)
+		var hid: Array = hm.hidden_ships()
+		if not hid.is_empty():
+			box.add_child(HSeparator.new())
+			box.add_child(g.ui.lbl("IN THE VAULT", 8, accent().lightened(0.4)))
+			var hrow := HFlowContainer.new()
+			for x in hid:
+				var hi2: int = int(x)
+				hrow.add_child(g.ui.btn("Bring up the %s" % str(g.db.hull(hi2).name), func(): act("show", hi2), false, "Raise it back into a bay", 8))
+			box.add_child(hrow)
+		box.add_child(g.ui.btn("Close", close))
+
+	## Do a terminal action; the scene animates the change, then rebuilds.
+	func act(what: String, hi: int, d := 0) -> bool:
+		var hm = g.home
+		var ok := false
+		match what:
+			"move":
+				ok = room.before_change() != null and hm.move_ship(hi, d)
+			"fly":
+				ok = g.select_hull(hi)
+				if ok:
+					g.notify("%s readied: board it in its bay" % str(g.db.hull(hi).name), Color("#8fe07a"))
+			"hide":
+				ok = room.before_change() != null and hm.hide_ship(hi)
+			"show":
+				ok = room.before_change() != null and hm.show_ship(hi)
+		if ok:
+			dirty = true
+			g.audio.play("tick", Vector2.ZERO)
+		rebuild()
+		return ok
+
+	var dirty := false
+
+	func close():
+		if dirty and room != null and room.has_method("relayout"):
+			room.relayout.call_deferred()
+		super()
+
 ## Armoury and quarters locker: guns and armour.
 class Armoury extends CharPanels.Base:
 	var sel := {}

@@ -129,6 +129,13 @@ var hub := false
 var hub_holo := Vector2.INF
 var holo_stars: Array = []      # [unit-disc point, system index]
 var holo_lanes: Array = []      # [a, b] indexes into holo_stars
+## v0.176 the hangar gallery: the gantry crane's rail (room space, x from
+## and to, y) and its trolley; ships gliding to a new bay after a reorder
+## ({from} on their bay, k 0..1) and bays being built (k 0..1).
+var gantry := Vector3.ZERO
+var trolley_x := 0.0
+const GLIDE_T := 2.2
+const BUILD_T := 6.0
 
 func setup(game, o := {}):
 	g = game
@@ -475,6 +482,105 @@ func build():
 	for r in rooms:
 		build_room(r, berth)
 		lamps.append((Vector2(r.rect.position) + Vector2(r.rect.size) * 0.5) * T)
+	if hub:
+		build_gallery()
+
+## v0.176 the gallery's shared fittings: the hangar terminal just east of
+## the hub's north arch, the gantry rail along the north wall, and the
+## animations queued for it (new bays, ships moved along the row).
+func build_gallery():
+	var bays_r: Array = rooms.filter(func(rr): return str(rr.get("c", {}).get("wing", "")) == "north")
+	if bays_r.is_empty():
+		return
+	var tp := Vector2(8.6, -2.3) * T
+	var near_r: Dictionary = room_at(tp + Vector2(0, T))
+	if not near_r.is_empty():
+		add_prop("vx_int_terminal", tp, TRIM_SLOT, 0.0, Vector2(12, 10))
+		add_station("hterm", tp + Vector2(0, 0.9 * T), near_r, "Hangar terminal: fly, move or hide your ships")
+	var x0 := INF
+	var x1 := -INF
+	var y0 := INF
+	for rr in bays_r:
+		var rc: Rect2i = rr.rect
+		x0 = minf(x0, float(rc.position.x) * T)
+		x1 = maxf(x1, float(rc.end.x) * T)
+		y0 = minf(y0, float(rc.position.y) * T)
+	gantry = Vector3(x0 + T, x1 - T, y0 + T * 0.6)
+	trolley_x = (x0 + x1) * 0.5
+	# a reorder or hide from the terminal: ships glide from where they were
+	var glide: Dictionary = opts.get("glide", {})
+	for b in bays:
+		if glide.has(int(b.hull)) and (glide[int(b.hull)] as Vector2).distance_to(b.p) > 4.0:
+			b["from"] = glide[int(b.hull)]
+			b["gk"] = 0.0
+	opts.erase("glide")
+	# bays built for ships you've bought since you were last here
+	for hi in g.home.take_new():
+		for b in bays:
+			if int(b.hull) == int(hi) and not g.smoke:
+				b["bk"] = 0.0
+
+## Before a terminal change: remember where every ship stands, so the
+## rebuilt gallery can glide them to their new bays.
+func before_change():
+	if not opts.has("glide"):
+		var gl := {}
+		for b in bays:
+			gl[int(b.hull)] = b.p
+		opts["glide"] = gl
+	return opts.glide
+
+## Gallery animations: gliding ships, bays being built, the trolley.
+func step_gallery(dt: float):
+	var want := trolley_x
+	var carry := false
+	for b in bays:
+		if b.has("gk"):
+			b.gk = minf(1.0, float(b.gk) + dt / GLIDE_T)
+			want = gallery_p(b).x
+			carry = true
+			if float(b.gk) >= 1.0:
+				b.erase("gk")
+				b.erase("from")
+		if b.has("bk"):
+			b.bk = minf(1.0, float(b.bk) + dt / BUILD_T)
+			want = b.p.x
+			if rng.randf() < dt * 14.0:
+				var r: Dictionary = room_by_id.get(int(b.room), {})
+				if not r.is_empty():
+					var rc: Rect2i = r.rect
+					var e := Vector2(rc.position.x if rng.randf() < 0.5 else rc.end.x, rng.randf_range(rc.position.y, rc.end.y)) * T
+					sparks.append({"p": e, "t": 0.4})
+			if float(b.bk) >= 1.0:
+				b.erase("bk")
+				g.audio.play("upgrade", Vector2.ZERO)
+	if not in_range():
+		for sp in sparks:
+			sp.t = float(sp.t) - dt
+		sparks = sparks.filter(func(sp): return float(sp.t) > 0.0)
+	if gantry != Vector3.ZERO:
+		if want == trolley_x:
+			want = lerpf(gantry.x, gantry.y, 0.5 + 0.5 * sin(t * 0.07))
+		# the trolley carries a gliding ship, else it potters along the rail
+		trolley_x = clampf(want, gantry.x, gantry.y) if carry else move_toward(trolley_x, clampf(want, gantry.x, gantry.y), dt * 140.0)
+
+## Where a bay's ship is drawn now: gliding along the row on the gantry.
+func gallery_p(b: Dictionary) -> Vector2:
+	if not b.has("gk"):
+		return b.p
+	var k := float(b.gk)
+	var e := k * k * (3.0 - 2.0 * k)
+	return (b.from as Vector2).lerp(b.p, e)
+
+## How high a gallery ship hangs: lifted on the gantry while it glides,
+## lowered into its new bay while the bay is built.
+func gallery_up(b: Dictionary) -> float:
+	if b.has("gk"):
+		return sin(float(b.gk) * PI) * 46.0
+	if b.has("bk"):
+		var k := clampf((float(b.bk) - 0.4) / 0.6, 0.0, 1.0)
+		return (1.0 - k) * 120.0
+	return 0.0
 
 ## v0.175 the hub: the holo mission table in the middle (E: the Contracts
 ## board), the base planner and the galaxy map at consoles either side of
@@ -691,7 +797,12 @@ func build_room(r: Dictionary, berth: Dictionary):
 			add_prop("vx_int_bay_console", at(r, 1.5, h - 1.6), rs, 0.0, Vector2(14, 14))
 			var flown: bool = berth.has(int(r.id)) and int(berth[int(r.id)]) == int(g.S.hull_id)
 			add_station("bay", at(r, 2.6, h - 0.8), r, ("Bay %s: launch your ship" % cls) if flown else ("Bay %s" % cls))
-			if flown:
+			if flown and hub:
+				# v0.176 the gallery: your ship sits in its own bay; board it at
+				# its ramp (stage 3 walks you aboard here)
+				add_station("board", at(r, float(w) * 0.5 + 2.6, h - 0.8), r, "Board your ship")
+				flown = false
+			elif flown:
 				# the ship you fly waits below in your hangar (hangar.gd, home
 				# mode): its bay here holds the lift down to it, not the hull
 				add_prop("vx_int_lift", cpos, TRIM_SLOT, 0.0, Vector2(54, 30), 0.0, null, 1.2)
@@ -742,6 +853,8 @@ func _process(dt: float):
 	if g == null:
 		return
 	t += dt
+	if hub:
+		step_gallery(dt)
 	if pod_flash is Array:
 		pod_flash[1] = float(pod_flash[1]) + dt / 0.7
 		if float(pod_flash[1]) >= 1.0:
@@ -910,6 +1023,8 @@ func interact():
 			open_modal(Panels.Bay.new(g, self, int(s.room)))
 		"board":
 			board(false)
+		"hterm":
+			open_modal(Panels.HangarTerm.new(g, self))
 		"armoury":
 			open_modal(Panels.Armoury.new(g, self))
 		"gun_bay":
@@ -1093,8 +1208,22 @@ func draw_room(v):
 				sc *= 1.0 + lk * 0.35
 				eng = Voxel.ENGINES_RUN
 				v.add_light(b.p, 40.0, 160.0, Color(1.0, 0.7, 0.4), 0.9 * (1.0 - lk))
-			v.put(str(b.model), b.p, 0.0, sc, v.engines(tint(int(b.slot)), eng), 4.0 + up, float(b.p.y) + up)
-			v.add_light(b.p + Vector2(0, 30), 60.0, 220.0, Color(1.0, 0.8, 0.55), 0.6)
+			var bp: Vector2 = b.p
+			if hub:
+				bp = gallery_p(b)
+				var gu := gallery_up(b)
+				if gu > 0.0:
+					up += gu
+					sc *= 1.0 + gu / 400.0
+			v.put(str(b.model), bp, 0.0, sc, v.engines(tint(int(b.slot)), eng), 4.0 + up, float(bp.y) + up)
+			var lc := Color(1.0, 0.8, 0.55)
+			if hub:
+				# bay lights in the ship's own paint, brighter as you walk past
+				lc = Refit.paint_color(g.S, int(b.hull)).lerp(Color.WHITE, 0.45)
+				var near_k := clampf(1.0 - player.p.distance_to(b.p) / 260.0, 0.0, 1.0)
+				v.add_light(b.p + Vector2(0, 30), 60.0, 220.0, lc, 0.45 + near_k * 0.5)
+			else:
+				v.add_light(b.p + Vector2(0, 30), 60.0, 220.0, lc, 0.6)
 	# the workshop shows the ship you fly on its platform, as a hologram
 	for hp in hull_spot:
 		if visible_at(hp, 120.0):
@@ -1224,6 +1353,8 @@ func draw_decor(v):
 ## Holo map over the ops table, bullets and sparks (room space).
 func draw_fx():
 	var vt: float = vox.view_tan
+	if gantry != Vector3.ZERO:
+		draw_gantry(vt)
 	if hub_holo != Vector2.INF and visible_at(hub_holo, 120.0):
 		draw_hub_holo(hub_holo - Vector2(0, 30.0 * vt), vt)
 	for hp in holo_tables:
@@ -1254,6 +1385,27 @@ func draw_fx():
 	for s in sparks:
 		var q2: Vector2 = s.p - Vector2(0, 20.0 * vt)
 		fx.draw_circle(q2, 6.0 * float(s.t) / 0.4, Color(1.0, 0.8, 0.4, float(s.t) / 0.4))
+
+## The gantry crane over the gallery: twin rails high on the north wall,
+## a trolley that runs along them and drops a cable to the ship it carries.
+func draw_gantry(vt: float):
+	var hgt := 36.0 * vt
+	var a := Vector2(gantry.x, gantry.z - hgt)
+	var b := Vector2(gantry.y, gantry.z - hgt)
+	var rail := Color(0.82, 0.88, 0.94, 0.9)
+	fx.draw_line(a, b, rail, 2.0)
+	fx.draw_line(a + Vector2(0, 7), b + Vector2(0, 7), Color(rail, 0.6), 1.5)
+	var tp := Vector2(trolley_x, gantry.z - hgt + 3.5)
+	fx.draw_rect(Rect2(tp - Vector2(14, 7), Vector2(28, 14)), Color(0.93, 0.95, 0.97))
+	fx.draw_rect(Rect2(tp - Vector2(14, 7), Vector2(28, 14)), Color(0.2, 0.3, 0.4), false, 1.0)
+	fx.draw_circle(tp + Vector2(0, -1), 2.2, Color(1.0, 0.75, 0.3, 0.6 + 0.4 * sin(t * 4.0)))
+	for bb in bays:
+		if bb.has("gk"):
+			var gp := gallery_p(bb)
+			var top := gp - Vector2(0, (gallery_up(bb) + 30.0) * vt)
+			var hook := Vector2(gp.x, tp.y + 7.0)
+			fx.draw_line(hook, top, Color(0.75, 0.85, 0.95, 0.8), 1.2)
+			fx.draw_line(hook + Vector2(-5, 0), hook + Vector2(5, 0), Color(0.75, 0.85, 0.95, 0.9), 2.0)
 
 ## The hub's hologram: the galaxy as a tilted, slowly turning disc of
 ## stars and lanes, your base's system warm, systems with jobs for you

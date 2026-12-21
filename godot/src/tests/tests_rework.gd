@@ -3146,7 +3146,10 @@ func test_sales_hall():
 	var m = room.modal
 	ok(m != null and m.has_method("build_buy"), "E opens the deal panel")
 	var cr := float(g.S.credits)
-	ok(_press(m, "Buy ·") and g.S.hull_owned.has(1) and int(g.S.hull_id) == 1 and is_equal_approx(float(g.S.credits), cr - g.hull_cost(1)), "Buy purchases the hull (purchases.select_hull)")
+	var all_in: float = g.purchases.buy_cost(1)
+	ok(g.purchases.bay_fee(1) > 0.0 and all_in > g.hull_cost(1), "the price includes a bay in your base's hangar")
+	ok(_press(m, "Buy ·") and g.S.hull_owned.has(1) and int(g.S.hull_id) == 1 and is_equal_approx(float(g.S.credits), cr - all_in), "Buy purchases the hull and its bay (purchases.select_hull)")
+	ok(g.home.bay_of(1) >= 0, "the new ship has its bay in the gallery")
 	m.tab = "insure"
 	m.rebuild()
 	cr = float(g.S.credits)
@@ -3264,7 +3267,7 @@ func test_station_walk():
 ## #88 #93: the walkable base, its rooms and how you get in and out.
 func test_home_base():
 	var hm = g.home
-	ok(g.S.base.has("home") and hm.cells().size() == hm.HUB_STARTER.size() and hm.has_module("core") and hm.is_hub(), "a new base starts as a hub with a bay, armoury, workshop and quarters")
+	ok(g.S.base.has("home") and hm.cells().size() == hm.HUB_STARTER.size() + g.S.hull_owned.size() and hm.has_module("core") and hm.is_hub(), "a new base starts as a hub with a bay per ship, armoury, workshop and quarters")
 	ok(str(hm.st().theme) == "atelier", "in white atelier panels")
 	# older saves: no home section, a damaged one, a bad theme
 	var old := {"credits": 1.0, "worlds": g.S.worlds, "base": {"wi": 0, "chosen": true}}
@@ -3303,7 +3306,7 @@ func test_home_base():
 	ok(room.rooms.size() == hm.cells().size(), "every module is a room")
 	ok(not room.room_at(room.player.p).is_empty() and str(room.room_at(room.player.p).key).begins_with("hangar"), "up from your hangar you come out in your ship's bay")
 	ok(room.can_launch() and room.lift_station() != null and room.player.p.distance_to(room.lift_station().p) < 4.0, "you come up by the lift in your ship's bay")
-	ok(bool(room.flown_bay().below) and not room.solids.any(func(rc): return rc.has_point(room.flown_bay().p + Vector2(0, 60))), "the ship you fly waits in the hangar below, not parked in its bay")
+	ok(not bool(room.flown_bay().below) and room.stations.any(func(s): return str(s.kind) == "board" and int(s.room) == int(room.flown_bay().room)), "the ship you fly stands in its gallery bay, boarded at its ramp")
 	ok(not room.stations.any(func(s): return str(s.kind) == "lift") and room.stations.any(func(s): return str(s.kind) == "planner"), "no hub lift while your ship has a bay; the hub keeps the base planner")
 	ok(room.stations.any(func(s): return str(s.kind) == "board"), "your ship's bay has a lift down to your hangar")
 	ok(room.board(false) and g.exchange.in_hangar() and bool(g.exchange.node.home) and g.exchange.node.player.p.distance_to(g.exchange.node.LIFT_P * g.exchange.node.T) < 30.0 and g.exchange.node.launch < 0.0, "the lift takes you down to your own hangar, out at its lift")
@@ -3479,11 +3482,31 @@ func test_base_custom():
 	ok(hm.item_cap() == hm.HUB_RACKS + 3 * hm.ITEMS_PER_STORAGE, "each rack adds storage")
 	var gy: int = hm.buy("hydro")
 	ok(str(hm.cell(gy).wing) == "south" and int(hm.cell(gy).y) > int(hm.cells_of("quarters")[0].y), "the garden goes south of your quarters")
-	var b1: int = hm.buy("hangar_s")
-	var b2: int = hm.buy("hangar_s")
-	var bay0: Dictionary = hm.wing_cells("north")[0]
-	ok(int(hm.cell(b1).y) == -1 and int(hm.cell(b2).y) == -1 and (int(hm.cell(b1).x) < 0) != (int(hm.cell(b2).x) < 0), "new bays fill the hangar row on both sides")
-	ok(bay0.x <= hm.cell(b1).x or bay0.x <= hm.cell(b2).x, "west to east along the north side")
+	ok(hm.buy_lock("hangar_s") != "", "bays aren't bought in the planner: each ship brings its own")
+	# v0.176 the gallery: a bay per ship, in your order, the row centred on the hub
+	var was_owned: Array = (g.S.hull_owned as Array).duplicate()
+	var keys := []
+	for i in range(g.db.data.HULLS.size()):
+		keys.append(str(g.db.hull(i).key))
+	var nomad: int = keys.find("nomad")
+	var forge: int = keys.find("forge")
+	g.S.hull_owned = [int(g.S.hull_id), nomad, forge]
+	var row: Array = hm.wing_cells("north")
+	ok(row.size() == 3 and row.all(func(cc): return int(cc.y) + hm.size_of(str(cc.key)).y == 0), "three ships, three bays along the hub's north side")
+	ok(hm.cell(hm.bay_of(forge)).key == "hangar_l" and hm.cell(hm.bay_of(nomad)).key == "hangar_m", "each bay is sized to its ship")
+	var lo: int = int(row[0].x)
+	var hi_x: int = int(row[row.size() - 1].x) + hm.size_of(str(row[row.size() - 1].key)).x
+	ok(lo <= 0 and hi_x >= 1 and absi((-lo) - (hi_x - 1)) <= 1, "the row is centred on the hub")
+	ok(hm.gallery() == [int(g.S.hull_id), nomad, forge], "in the order you got them")
+	ok(hm.move_ship(forge, -1) and hm.gallery() == [int(g.S.hull_id), forge, nomad], "the terminal moves a ship along the row")
+	ok(int(hm.cell(hm.bay_of(forge)).x) < int(hm.cell(hm.bay_of(nomad)).x), "and its bay moves with it")
+	ok(not hm.move_ship(int(g.S.hull_id), -1), "not past the end")
+	ok(hm.hide_lock(int(g.S.hull_id)) != "", "the ship you fly can't be hidden")
+	ok(hm.hide_ship(nomad) and hm.bay_of(nomad) < 0 and hm.hidden_ships() == [nomad] and hm.wing_cells("north").size() == 2, "hiding a ship lowers it into the vault and closes the row")
+	ok(hm.show_ship(nomad) and hm.bay_of(nomad) >= 0, "and it comes back up")
+	ok(hm.take_new().has(forge) and hm.take_new().is_empty(), "new ships queue their bay's build once")
+	ok(hm.bay_fee(nomad) == 0.0 and hm.bay_fee(keys.find("dreadminer")) == hm.BAY_FEE.L, "you pay for a bay only when you buy a ship")
+	g.S.hull_owned = was_owned
 	# no doors between wings: only along a wing and into the hub
 	var wing := {}
 	for cc in hm.cells():
