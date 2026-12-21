@@ -58,6 +58,7 @@ const CraftWin := preload("res://src/ui/win_crafting.gd")
 const Follow := preload("res://src/onfoot/companion_follow.gd")
 const DecorMode := preload("res://src/stations/decor_mode.gd")
 const Ops := preload("res://src/stations/hangar_ops.gd")
+const CargoPanel := preload("res://src/stations/cargo_panel.gd")
 
 const T := 24.0
 const V := 1.5
@@ -1091,6 +1092,20 @@ func open_ops():
 	add_child(modal)
 	g.audio.play("panel", Vector2.ZERO, -4.0)
 	modal.closed.connect(func(): modal = null)
+
+## v0.186 cargo control (cargo_panel.gd): this station's storage lot, or
+## your base's cargo bay from your own hangar. The loader robots carry the
+## crates (poll_bots sees the hold change).
+func open_cargo():
+	if modal != null or g.get("cbay") == null:
+		return
+	modal = CargoPanel.new(g, self, "base" if home else g.cbay.here_station())
+	add_child(modal)
+	g.audio.play("panel", Vector2.ZERO, -4.0)
+	modal.closed.connect(func():
+		modal = null
+		if ship != null and g.get("hold") != null:
+			ship.refresh_crates(g.hold))
 
 ## The flight deck console of a capital: launch and stow carried ships.
 func open_flight_deck():

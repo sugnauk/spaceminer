@@ -49,6 +49,8 @@ const CraftWin := preload("res://src/ui/win_crafting.gd")
 const Armoury := preload("res://src/stations/armoury_wall.gd")
 const ShipLayout := preload("res://src/stations/ship_layout.gd")
 const InvWin := preload("res://src/ui/win_inventory.gd")
+const CargoScene := preload("res://src/stations/cargo_scene.gd")
+const CargoPanel := preload("res://src/stations/cargo_panel.gd")
 
 const T := 24.0
 const V := 1.5
@@ -64,7 +66,7 @@ const WALL_SLOT := 0             # walls draw on their own themed layer
 const FLOOR_SLOT := 56           # furniture: the theme's floor colour
 const TRIM_SLOT := 62            # the theme's trim
 const NPC_SLOT := 51
-const ROOM_SLOTS := {"hangar_s": 48, "hangar_m": 48, "hangar_l": 48, "hangar_xl": 48, "workshop": 48, "ore": 48,
+const ROOM_SLOTS := {"cargo": 48, "hangar_s": 48, "hangar_m": 48, "hangar_l": 48, "hangar_xl": 48, "workshop": 48, "ore": 48,
 	"core": 49, "ops": 49, "obs": 49, "corridor": 49, "storage": 50, "trophy": 50, "armoury": 51, "range": 51,
 	"quarters": 52, "hire": 52, "paint": 52, "hydro": 53, "lifesup": 53, "reactor": 55}
 const SLOT_COLS := {48: "#e0823a", 49: "#3a8fd8", 50: "#d9a522", 51: "#c8303a", 52: "#d03a8a", 53: "#4ec26a", 55: "#ffb347"}
@@ -139,6 +141,7 @@ var aim := Vector2.RIGHT
 var hub := false
 var ship = null                # v0.179 the walkable deck of the ship you fly, in its gallery bay
 var ship_room := -1
+var cargo = null                # v0.186 the cargo bay's crates and drones (cargo_scene.gd)
 var cosy: Array = []           # v0.178 warm lamp pools: [pos, radius, colour, k]
 var bed: Array = []            # the quarters bed: [prop index, where you stand, bed centre]
 var sleep_t := -1.0            # 0..1 while you sleep in it
@@ -189,6 +192,8 @@ func setup(game, o := {}):
 	apply_theme()
 	build()
 	relight(th)
+	if hub and bool(o.get("arrive", false)) and g.home.site < 0:
+		g.cbay.auto_unload()           # v0.186 the bay's auto rules: the drones start at once
 	for r in rooms:
 		var rr: Dictionary = r
 		var rect := Rect2(Vector2(rr.rect.position) * T - Vector2(3.0 * T, 3.0 * T), Vector2(rr.rect.size) * T + Vector2(6.0 * T, 6.5 * T))
@@ -273,7 +278,7 @@ func style(v, col: Color, k: float, lift := 0.0):
 ## live, paler over the hangar bays, green over hydroponics, orange by the
 ## reactor), a thin glow in the theme's trim colour along every wall and
 ## cyan over the holo tables. Painted once for all three voxel layers.
-const ROOM_LIGHT := {"hangar_s": "soft", "hangar_m": "soft", "hangar_l": "soft", "hangar_xl": "soft",
+const ROOM_LIGHT := {"cargo": "soft", "hangar_s": "soft", "hangar_m": "soft", "hangar_l": "soft", "hangar_xl": "soft",
 	"hydro": "green", "reactor": "sodium", "lifesup": "cyan", "ops": "cyan", "range": "soft"}
 
 func relight(th: Dictionary):
@@ -899,6 +904,18 @@ func build_crew(r: Dictionary):
 
 ## Observation deck: a glass floor over open space (draw_under), chairs
 ## and a sofa round it, plants and a lamp.
+## v0.186 the cargo bay at the west end of the hangar row: its floor grid
+## (floor_tile), the crates on it and the drones (cargo_scene.gd), the
+## cargo control console by the open east side, a drone pad and racks.
+func build_cargo(r: Dictionary):
+	var ct: Vector2 = CargoScene.console_tile()
+	add_prop("vx_cb_console", at(r, ct.x, ct.y), 0, 0.0, Vector2(18, 10))
+	add_station("cargo", at(r, ct.x, ct.y + 1.0), r, "Cargo control: move cargo between your ship, this bay and your station storage")
+	add_prop("vx_int_rack", at(r, 18.8, 16.6), FLOOR_SLOT, 0.0, Vector2(26, 12))
+	add_prop("vx_int_fuel_cart", at(r, 2.2, 16.0), FLOOR_SLOT, 0.0, Vector2(26, 16))
+	cosy.append([at(r, ct.x, ct.y), T * 3.0, InteriorLight.CYAN, 0.45])
+	cargo = CargoScene.new(self, r)
+
 func build_obs(r: Dictionary):
 	var rs := int(r.slot)
 	var rr: Rect2i = r.rect
@@ -1010,12 +1027,14 @@ func floor_tile(r: Dictionary, q: Vector2i):
 		if not hub:
 			nm = "vx_int_floor_line"
 			slot = TRIM_SLOT
+	elif hub and key == "cargo" and CargoScene.grid_tile(r, q, g.cbay.rows(), g.cbay.ROWS0 + g.cbay.ROW_STEP * g.cbay.ROW_PRICE.size(), g.cbay.BAY_W) != "":
+		nm = "vx_cb_floor_cell"           # v0.186 a cell of the cargo bay's grid (cargo_scene.gd)
 	elif hub and key == "obs" and obs_glass(rect, q):
 		return                          # the glass: space shows through from below (draw_under)
 	elif hub and key == "obs" and obs_glass(rect, q, true):
 		nm = "vx_int_floor_line"        # the window's lit frame
 		slot = TRIM_SLOT
-	elif hub and key in ["core", "quarters", "hydro", "trophy", "hire", "obs"]:
+	elif hub and key in ["core", "quarters", "hydro", "trophy", "hire", "obs", "cargo"]:
 		pass                            # plain white deck; the light ring is drawn (draw_fx)
 	elif hub and key == "armoury":
 		if ly >= 4 and ly <= 5 and lx >= 6 and lx <= 15:
@@ -1086,6 +1105,8 @@ func build_room(r: Dictionary, berth: Dictionary):
 			build_crew(r)
 		"obs":
 			build_obs(r)
+		"cargo":
+			build_cargo(r)
 		"quarters":
 			add_prop("vx_int_bunk", at(r, 8.5, 2.6), rs, 0.0, Vector2(22, 46), 0.0, at(r, 8.5, 2.6).y + 20.0)
 			add_station("bunk", at(r, 7.3, 2.8), r, "Rest: heal up, wake here")
@@ -1270,6 +1291,8 @@ func blocked(p: Vector2, r: float) -> bool:
 			return true
 	if ship != null and ship.blocked(box, p):
 		return true
+	if cargo != null and cargo.blocked(box, player.p):
+		return true
 	return false
 
 func _process(dt: float):
@@ -1278,6 +1301,8 @@ func _process(dt: float):
 	t += dt
 	if hub:
 		step_gallery(dt)
+	if cargo != null:
+		cargo.step(dt)
 	if pod_flash is Array:
 		pod_flash[1] = float(pod_flash[1]) + dt / 0.7
 		if float(pod_flash[1]) >= 1.0:
@@ -1493,6 +1518,8 @@ func interact():
 			board(false)
 		"hterm":
 			open_modal(Panels.HangarTerm.new(g, self))
+		"cargo":
+			open_modal(CargoPanel.new(g, self, "base"))
 		"armoury":
 			open_modal(Panels.Armoury.new(g, self))
 		"gun_bay":
@@ -1798,6 +1825,8 @@ func draw_room(v):
 			if s2 != null:
 				v.put(m2, pp, PI * 0.5 + sin(t * 0.25) * 0.5, minf(90.0 / (float(s2.w) * V), 1.0), tint(PAINT_SLOT), 8.0, pp.y + 0.5)
 			v.add_light(pp, 30.0, 100.0, paint_col(), 0.7)
+	if cargo != null:
+		cargo.draw(v, t)
 	draw_armoury(v)
 	draw_storage(v)
 	draw_trophies(v)
