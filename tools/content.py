@@ -215,7 +215,7 @@ EQ = {
 # hold cells; guns/turrets list gun sizes ("m" suffix = mining mount).
 # The first twenty entries keep their legacy indices.
 HULLS = [
- dict(key="prospector", name="Prospector", brand="Optimus Heavy Industries", cls="S", tier=1, role="Small all-rounder", price=10000, rebuy=10000, hp=1.1, shield=1.1, regen=1.0, cargo=16, spd=1.0, mass=10, thrust=1.0, turn=4.0, mining=1.0, tractor=1.0, scan=1.0, fuel=1.0, guns=["S", "Sm"], turrets=[], mounts=2, drones=0, cool=1.0, energy=1.0, color="#f2c230", desc="Optimus ore ferry: a bubble cab, a laser, a gun and an open ore skip. The usual first upgrade from the Skiff."),
+ dict(key="prospector", name="Prospector", brand="Optimus Heavy Industries", cls="S", tier=1, role="Small all-rounder", price=10000, hp=1.1, shield=1.1, regen=1.0, cargo=16, spd=1.0, mass=10, thrust=1.0, turn=4.0, mining=1.0, tractor=1.0, scan=1.0, fuel=1.0, guns=["S", "Sm"], turrets=[], mounts=2, drones=0, cool=1.0, energy=1.0, color="#f2c230", desc="Optimus ore ferry: a bubble cab, a laser, a gun and an open ore skip. The usual first upgrade from the Skiff."),
  dict(key="mule", name="Mule", brand="Atlas Haulage", cls="S", tier=1, role="Small hauler", price=10000, hp=1.3, shield=1.2, regen=0.9, cargo=40, spd=0.95, mass=14, thrust=1.15, turn=3.2, mining=0.6, tractor=1.1, scan=1.0, fuel=1.0, guns=["S"], turrets=[], mounts=1, drones=0, cool=1.0, energy=1.0, color="#6fae5a", desc="Atlas box truck with a tall cargo box. Cheap space for small hauls."),
  dict(key="cutter", name="Cutter", brand="Optimus Heavy Industries", cls="S", tier=1, role="Small miner", price=15000, hp=1.6, shield=1.2, regen=1.0, cargo=16, spd=1.0, mass=13, thrust=1.35, turn=4.0, mining=1.4, tractor=1.0, scan=1.0, fuel=1.0, guns=["Sm", "Sm", "S"], turrets=[], mounts=3, drones=0, cool=1.15, energy=1.1, color="#f2c230", desc="Optimus drill-jawed miner with an ore intake and hopper."),
  dict(key="nomad", name="Nomad", brand="Helix Dynamics", cls="M", tier=2, role="Long-range explorer", price=70000, hp=2.6, shield=2.0, regen=1.1, cargo=60, spd=1.15, mass=20, thrust=1.7, turn=3.4, mining=0.8, tractor=1.0, scan=1.4, fuel=1.5, guns=["M", "M"], turrets=[], mounts=2, drones=1, cool=1.1, energy=1.25, gear="Kitchen and quarters", color="#7fe6ff", desc="Helix lifting-body explorer with a habitat module and long tanks."),
@@ -249,6 +249,38 @@ HULLS = [
  dict(key="nightjar", name="Nightjar", brand="Umbra Works", cls="M", tier=2, role="Stealth bomber", price=210000, hp=2.6, shield=2.2, regen=1.1, cargo=12, spd=1.15, mass=22, thrust=2.3, turn=3.4, mining=0.6, tractor=1.0, scan=1.1, fuel=1.2, guns=["M", "M", "L"], turrets=[], mounts=3, drones=0, cool=1.2, energy=1.25, gear="Bomb bay; low signature", stealth=True, color="#9a6cff", desc="Umbra flying-wing stealth bomber with buried engines and a bomb bay."),
  dict(key="skiff", name="Skiff", brand="Optimus Heavy Industries", cls="S", tier=1, role="Starter runabout", price=0, rebuy=5000, starter=True, hp=0.85, shield=0.85, regen=1.0, cargo=12, spd=1.05, mass=8, thrust=1.0, turn=4.6, mining=1.0, tractor=1.0, scan=1.0, fuel=0.9, guns=["S", "Sm"], turrets=[], mounts=2, drones=0, cool=1.0, energy=0.9, color="#f2c230", desc="Little Optimus ore runabout every new corporation is handed: a laser, a gun and a pocket-sized skip.")
 ]
+
+# Fleet battles stage 1 (v0.196): ships are a long-term goal, priced by hours
+# of play at the rank you would buy them from (careers/payscale.gd RATE, at the
+# 60% paid-work duty the balance probe's career path assumes): a small ship
+# from the starter rank, a medium from a small, a large from a medium, an XL
+# capital from a large, the X Worldbreaker from a capital. Within a class the
+# old order holds: the cheapest old hull gets the low end of the hours, the
+# dearest the high end. The old price stays as `value`: running costs that
+# grow with the ship (repairs, drive fuel: payscale.cost_mult) keep using it.
+RANK_RATE = {"S": 800, "M": 1800, "L": 3500, "XL": 5500, "X": 8000}   # CR a minute at the buyer's rank
+DUTY = 0.6
+HOURS = {"S": (1.0, 2.0), "M": (3.0, 5.0), "L": (8.0, 12.0), "XL": (20.0, 30.0), "X": (40.0, 40.0)}
+
+
+def price_hulls(hulls):
+    for c, (lo, hi) in HOURS.items():
+        group = [h for h in hulls if h["cls"] == c and h["price"] > 0]
+        if not group:
+            continue
+        p0 = min(h["price"] for h in group)
+        p1 = max(h["price"] for h in group)
+        per_h = RANK_RATE[c] * 60 * DUTY
+        for h in group:
+            k = 0.0 if p1 == p0 else (h["price"] - p0) / (p1 - p0)
+            hours = round(lo + (hi - lo) * k, 1)
+            step = 1000 if c == "S" else 5000 if c == "M" else 50000
+            h["value"] = h["price"]
+            h["hours"] = hours
+            h["price"] = int(round(hours * per_h / step) * step)
+
+
+price_hulls(HULLS)
 
 # Autonomous vehicles. Legacy indices 0-9 preserved. size = sprite length in world units.
 UNITS = [

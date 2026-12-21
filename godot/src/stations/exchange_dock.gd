@@ -181,7 +181,7 @@ func advice() -> Array:
 		if not g.S.hull_owned.has(i) and g.hull_lock(i) == "" and float(h.price) > float(g.db.hull(int(g.S.hull_id)).price) * 1.5:
 			var c2: float = g.hull_cost(i)
 			if c2 < cr * 1.2:
-				add.call("yard", str(h.name), "%s %s, class %s: %d cargo cells. Insurance %s CR. %s" % [str(h.get("brand", "")).split(" ")[0], str(h.get("role", "hull")).to_lower(), h.get("cls", "S"), int(h.get("cargo", 10)), g.fmt(g.purchases.insure_fee(i)), "Sold at station yards and in capital cities." if str(h.get("cls", "S")) == "S" else "Sold on planets, in capital cities."], c2, 0.8)
+				add.call("yard", str(h.name), "%s %s, class %s: %d cargo cells. Insured: claim %s CR. %s" % [str(h.get("brand", "")).split(" ")[0], str(h.get("role", "hull")).to_lower(), h.get("cls", "S"), int(h.get("cargo", 10)), g.fmt(g.purchases.insure_fee(i)), "Sold at station yards and in capital cities." if str(h.get("cls", "S")) == "S" else "Sold on planets, in capital cities."], c2, 0.8)
 				break
 	# station basics
 	var have := {}

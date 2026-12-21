@@ -128,57 +128,46 @@ func hull_lock(_i: int) -> String:
 
 # ------------------------------------------------------------ insurance
 
-const INSURE_SHARE := 0.08
+## v0.196 (fleet battles stage 1): every ship you own is insured. Losing one
+## files a claim in careers/ownership.gd: a tenth of its price and a wait by
+## its size. The old one-off fee (8%) is gone; old saves' uninsured ships are
+## covered for free.
 
 func hull_value(i: int) -> float:
 	var h: Dictionary = g.db.hull(i)
 	return float(h.get("rebuy", h.price))
 
+## The claim fee if this ship is lost (old name kept for callers).
 func insure_fee(i: int) -> float:
-	return roundf(hull_value(i) * INSURE_SHARE)
+	return g.ownership.fee(i) if g.get("ownership") != null else 0.0
 
-## The starter hull is always covered.
+## Every owned ship is insured; rented ones are the hire firm's.
 func insured(i: int) -> bool:
-	return i == g.db.starter or g.S.get("insured", []).has(i)
+	return i == g.db.starter or (g.S.hull_owned.has(i) and not rentals.is_rented(i))
 
-func insure(i: int) -> bool:
-	if insured(i) or not g.S.hull_owned.has(i):
-		return false
-	if rentals.is_rented(i):
-		g.notify("A rented ship is covered by the hire firm, not you", Color("#ff8a4a"))
-		return false
-	var fee := insure_fee(i)
-	if float(g.S.credits) < fee:
-		g.notify("Not enough credits for the insurance fee", Color("#ff8a4a"))
-		return false
-	g.S.credits = float(g.S.credits) - fee
-	if not g.S.has("insured"):
-		g.S.insured = []
-	g.S.insured.append(i)
-	g.notify("%s insured: if it is destroyed you get it back at your base" % g.db.hull(i).name, Color("#8fe07a"))
-	return true
+func insure(_i: int) -> bool:
+	return false
 
-## On death: an uninsured hull is lost. Switch to the best ship you still
-## own (or the starter) and return the lost hull's name, else "".
+## On death: the ship you flew goes into an insurance claim. Fly another copy
+## of it if one is at hand, else switch to the best ship you can fly (the
+## starter at worst). Returns the lost hull's name when you had to switch,
+## else "".
 func lose_uninsured() -> String:
 	var i := int(g.S.hull_id)
 	if rentals.is_rented(i):
 		return rentals.on_lost()
-	if insured(i):
+	if g.get("ownership") == null or g.ownership.is_starter(i):
+		return ""
+	g.ownership.file(i)
+	if g.get("flagship") != null and g.flagship.is_capital(i):
+		g.flagship.recall_wing()
+		g.flagship.st().stowed.erase(str(i))     # its hangar's ships are back in your fleet
+	if g.ownership.at_hand(i) > 0:
 		return ""
 	var nm: String = g.db.hull(i).name
-	g.S.hull_owned.erase(i)
-	refit.strip(i)
-	var best: int = g.db.starter
-	var away := int(g.flagship.parked().get("hull", -1)) if g.get("flagship") != null else -1
-	for j in g.S.hull_owned:
-		if int(j) == away:
-			continue     # parked out in space as a mobile base (flagship.gd)
-		if float(g.db.hull(int(j)).get("price", 0)) > float(g.db.hull(best).get("price", 0)):
-			best = int(j)
 	if not g.S.hull_owned.has(g.db.starter):
 		g.S.hull_owned.append(g.db.starter)
-	g.S.hull_id = best
+	g.S.hull_id = g.ownership.best_at_hand(i)
 	g.ship.compute()
 	g.rebuild_companions()
 	return nm
@@ -276,6 +265,9 @@ func select_hull(i: int) -> bool:
 			return false
 		g.S.hull_owned.append(i)
 		g.audio.play("upgrade", g.S.player)
+	if i != int(g.S.hull_id) and g.get("ownership") != null and g.ownership.ready_copies(i) <= 0:
+		g.notify("Your %s: %s" % [str(h.name), g.ownership.claim_note(i)], Color("#ff8a4a"))
+		return false
 	if g.get("flagship") != null and g.flagship.is_parked() and int(g.flagship.parked().hull) == i:
 		g.notify("Your %s is parked out in %s: fly back to it to board" % [str(h.name), str(g.db.planets[int(g.flagship.parked().wi)].name)], Color("#ff8a4a"))
 		return false
@@ -287,8 +279,8 @@ func select_hull(i: int) -> bool:
 		g.ship.compute()
 		g.notify("Unload your cargo before switching to a smaller hold")
 		return false
-	if g.get("flagship") != null and g.flagship.carrier_of(i) >= 0:
-		g.flagship.unstow(g.flagship.carrier_of(i), i)     # out of its capital's hangar
+	if g.get("flagship") != null and g.flagship.carrier_of(i) >= 0 and g.ownership.at_hand(i) < 1:
+		g.flagship.unstow(g.flagship.carrier_of(i), i)     # out of its capital's hangar (no other copy at hand)
 	if g.get("pilot") != null:
 		g.pilot.clamp_rack()
 	g.rebuild_companions()

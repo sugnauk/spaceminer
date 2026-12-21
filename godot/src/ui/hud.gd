@@ -719,7 +719,7 @@ func refresh_hud():
 	var sh_f: float = (pl.shield("f") + pl.shield("r")) / maxf(1.0, 2.0 * pl.shield_max())
 	var en_f: float = float(S.energy) / maxf(1.0, float(st.capacitor))
 	var ht_f: float = float(S.heat) / maxf(1.0, float(st.heat_cap))
-	var hull_t: String = ("CLAIM %ds" % int(float(S.get("relaunch", 0.0)))) if claim else str(int(g.combat.flag_hp()))
+	var hull_t: String = ("PREP %ds" % int(float(S.get("relaunch", 0.0)))) if claim else str(int(g.combat.flag_hp()))
 	ui.set_bar("hull", hull_f, hull_t)
 	ui.set_bar("shield", sh_f, "%d / %d" % [int(pl.shield("f")), int(pl.shield("r"))])
 	ui.set_bar("energy", en_f, str(int(S.energy)) + ("  BROWNOUT" if g.ship.brownout < 1.0 else ""))
@@ -789,7 +789,7 @@ func refresh_hud():
 			comms_open = ""
 	ui.claim_box.visible = claim and not title_up
 	if claim:
-		_put(ui.claim_lbl, "Your cargo is lost. You woke in the med bay at %s.\nThe insurer delivers a replacement hull in %d s." % [str(g.db.planets[int(S.current)].name), int(float(S.get("relaunch", 0.0)))])
+		_put(ui.claim_lbl, "Your cargo is lost. You woke in the med bay at %s.\nYour next ship is prepped in %d s." % [str(g.db.planets[int(S.current)].name), int(float(S.get("relaunch", 0.0)))])
 		ui.claim_btn.text = "Expedite claim: %s CR" % g.fmt(pl.expedite_fee())
 	var fu: float = g.fuel.frac()
 	var low: bool = float(S.fuel) < g.ship.fuel_to_home() and g.fuel.pump_dist() > g.fuel.DOCK_R * 3.0

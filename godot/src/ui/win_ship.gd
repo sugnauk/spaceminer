@@ -162,7 +162,9 @@ func loadout_text(h: Dictionary) -> String:
 
 func yard_tag(i: int) -> String:
 	if g.S.hull_owned.has(i):
-		return ("ACTIVE" if i == int(g.S.hull_id) else "owned") + ("" if g.purchases.insured(i) else " · uninsured")
+		var n: int = g.ownership.copies(i)
+		var tag: String = ("ACTIVE" if i == int(g.S.hull_id) else "owned") + ((" ×%d" % n) if n > 1 else "")
+		return tag + (" · in claim" if g.ownership.ready_copies(i) <= 0 else "")
 	return g.fmt(g.hull_cost(i)) + " CR"
 
 func build_shipyard():
@@ -255,7 +257,8 @@ func build_shipyard():
 	# price, insurance and the buy / fly / insure buttons
 	var fee: float = g.purchases.insure_fee(sel)
 	var ins: bool = g.purchases.insured(sel)
-	var price_t: String = ("Owned" if owned2 else "Price " + g.fmt(g.hull_cost(sel)) + " CR" + g.purchases.bay_text(sel)) + "  •  Insurance " + ("covered" if ins and owned2 else g.fmt(fee) + " CR (one-off)")
+	var hrs := float(h.get("hours", 0.0))
+	var price_t: String = (("Owned ×%d" % g.ownership.copies(sel)) if owned2 else "Price " + g.fmt(g.hull_cost(sel)) + " CR" + g.purchases.bay_text(sel) + ("  (about %s h of play)" % str(hrs) if hrs > 0.0 else "")) + "  •  Insured: claim " + (g.fmt(fee) + " CR" if fee > 0.0 else "free")
 	mid.add_child(ui.lbl(price_t, 8, ui.C_GOLD))
 	var acts := HBoxContainer.new()
 	if not owned2 and not g.purchases.hull_sold_here(sel):
@@ -264,12 +267,16 @@ func build_shipyard():
 		var all_in: float = g.purchases.buy_cost(sel)
 		var label: String = "Fly this hull" if owned2 else "Buy " + g.fmt(all_in) + " CR"
 		acts.add_child(ui.shop_gate(ui.btn(label, func(): g.select_hull(sel), not owned2 and not g.industry.can_pay(all_in, {}), g.industry.missing_text(all_in, {})), "yard", not owned2, label))
-	if owned2 and not ins:
-		acts.add_child(ui.btn("Insure " + g.fmt(fee) + " CR", func(): g.purchases.insure(sel), float(g.S.credits) < fee, "If this ship is destroyed while insured you get it back at your base. Uninsured, it is lost with its paint and mods.", 8))
+	if owned2 and g.ownership.multi(sel) and g.purchases.hull_sold_here(sel):
+		var sc: float = g.ownership.spare_cost(sel)
+		var lk: String = g.ownership.spare_lock(sel)
+		acts.add_child(ui.btn("Buy another " + g.fmt(sc) + " CR", func(): g.ownership.buy_spare(sel), lk != "" or float(g.S.credits) < sc, lk if lk != "" else "Another copy for your fleet: fly it or stow it in a capital's hangar as a wingman", 8))
 	if acts.get_child_count() > 0:
 		mid.add_child(acts)
-	if not owned2:
-		mid.add_child(ui.wrap_lbl("Uninsured ships are lost for good when destroyed, with their paint and mods.", 8, ui.C_DIM, 320))
+	if owned2 and g.ownership.claim_note(sel) != "":
+		mid.add_child(ui.wrap_lbl(g.ownership.claim_note(sel), 8, ui.C_GOLD, 320))
+	if not ins or not owned2:
+		mid.add_child(ui.wrap_lbl("Every ship you own is insured: lose it and a claim brings it back to your base for a tenth of its price, after a wait by its size.", 8, ui.C_DIM, 320))
 	if owned2:
 		build_refit(mid, sel)
 	# mastery

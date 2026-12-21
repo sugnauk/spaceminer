@@ -431,7 +431,7 @@ class Terminal extends Char.Base:
 		rows.append(["Drive fuel", "%d%%" % roundi(g.universe.drive() / g.universe.DRIVE_TANK * 100.0), "", null])
 		rows.append(["Hold", "%d / %d" % [g.total(g.S.cargo), int(g.ship.st.get("cap", 0))], "", null])
 		var hid := int(g.S.hull_id)
-		rows.append(["Insurance", "covered" if g.purchases.insured(hid) else "none", "", g.purchases.insured(hid)])
+		rows.append(["Insurance", ("claim %s CR" % g.fmt(g.purchases.insure_fee(hid))) if g.purchases.insure_fee(hid) > 0.0 else "free starter", "", g.purchases.insured(hid)])
 		stats(rows, "YOUR SHIP")
 		# work under way
 		if ops.busy():
@@ -499,11 +499,13 @@ class Terminal extends Char.Base:
 				rebuild(), ops.ordered("fuel") or float(g.S.credits) <= 0.0, "", rc <= 0.0 and ac <= 0.0)
 		elif fc < 0.0:
 			box.add_child(para("No drive fuel sold in this system.", g.ui.C_BAD))
-		if not g.purchases.insured(hid) and not g.purchases.rentals.is_rented(hid):
-			var fee: float = g.purchases.insure_fee(hid)
-			action("Insure the %s  ·  %s CR" % [str(h.name), g.fmt(fee)], func():
-				g.purchases.insure(hid)
-				rebuild(), float(g.S.credits) < fee, "", false)
+		# v0.196: settle unpaid insurance claims here
+		for c in g.ownership.st().claims:
+			var cc: Dictionary = c
+			if not bool(cc.paid):
+				action("Pay the claim on your %s  ·  %s CR" % [str(g.db.hull(int(cc.hull)).name), g.fmt(float(cc.fee))], func():
+					g.ownership.pay(cc)
+					rebuild(), float(g.S.credits) < float(cc.fee), "", false)
 		action("Board and launch", func():
 			close()
 			room.start_launch(), false, "", false)

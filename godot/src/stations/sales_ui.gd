@@ -322,7 +322,8 @@ class Deal extends CharPanels.Base:
 		var st := Sheet.status(g, i)
 		var st_text: String = {"active": "Your active ship", "owned": "You own this ship", "rented": "Rented: %dh left" % g.purchases.rentals.hours_left()}.get(st, "List price %s CR" % g.fmt(g.hull_cost(i)))
 		if st in ["active", "owned"]:
-			st_text += " · " + ("insured" if g.purchases.insured(i) else "uninsured")
+			var n: int = g.ownership.copies(i)
+			st_text += (" · %d owned" % n if n > 1 else "") + " · insured"
 		box.add_child(UI.lbl(st_text, 8, UI.C_GOLD))
 		var cur := int(g.S.hull_id)
 		stats(Kiosk.hull_rows(Sheet.stats(h), Sheet.stats(g.db.hull(cur)), cur == i), "VS YOUR %s" % str(g.db.hull(cur).name).to_upper() if cur != i else "STATS")
@@ -375,18 +376,21 @@ class Deal extends CharPanels.Base:
 					if g.purchases.rentals.buy_out(i):
 						done("%s bought: it's yours now" % g.db.hull(i).name), not g.industry.can_pay(cost, {}))
 			_:
-				note("Pay once and it's yours for good, delivered to your bay as your active ship. Insure it (one-off fee) so you get it back if it's destroyed.")
+				var hrs := float(g.db.hull(i).get("hours", 0.0))
+				note("Pay once and it's yours for good, delivered to your bay as your active ship. %sEvery ship you own is insured: lose it and a claim brings it back for a tenth of its price." % (("A long-term goal: about %s hours of play at the rank you'd buy it. " % str(hrs)) if hrs > 0.0 else ""))
 				var bay: float = g.purchases.bay_fee(i)
 				if bay > 0.0:
 					# v0.177 every ship you buy gets its own bay in your base's hangar
 					note("Your base's hangar builds it a bay: %s CR more, in the price below." % g.fmt(bay))
 					cost += bay
-				box.add_child(UI.lbl("Insurance afterwards: %s CR" % g.fmt(g.purchases.insure_fee(i)), 8, UI.C_DIM))
+				box.add_child(UI.lbl("Insurance claim if lost: %s CR, %s wait" % [g.fmt(g.purchases.insure_fee(i)), g.ownership.clock(g.ownership.wait_of(i))], 8, UI.C_DIM))
 				var can: bool = g.industry.can_pay(cost, {})
 				action("Buy · %s CR" % g.fmt(cost), func():
 					if g.select_hull(i):
 						done("%s purchased: it's waiting in your bay" % g.db.hull(i).name), not can, "" if can else g.industry.missing_text(cost, {}))
 				action("Rent instead · from %s CR/h" % g.fmt(g.purchases.rentals.fee(i, 1)), func(): pick_tab("rent"), false, "", false)
+		if st in ["active", "owned"]:
+			build_spare(i)
 
 	func build_rent(i: int, st: String):
 		var UI = g.ui
@@ -437,23 +441,45 @@ class Deal extends CharPanels.Base:
 		else:
 			note("Your upgrades are corp-wide: they carry over to any ship you buy.")
 
+	## v0.196: another copy of a small or medium ship you own.
+	func build_spare(i: int):
+		var ow = g.ownership
+		if not ow.multi(i):
+			note("Large ships and capitals: one of each.")
+			return
+		var sc: float = ow.spare_cost(i)
+		var lk: String = ow.spare_lock(i)
+		note("You own %d. Buy more to fly as spares or deck out a capital's hangar: they launch as your wingmen in a fight." % ow.copies(i))
+		action("Buy another · %s CR" % g.fmt(sc), func():
+			if ow.buy_spare(i):
+				room.on_deal(d)
+				rebuild(), lk != "" or not g.industry.can_pay(sc, {}), lk)
+
 	func build_insure(i: int, st: String):
 		var UI = g.ui
+		var ow = g.ownership
 		var fee: float = g.purchases.insure_fee(i)
-		note("A one-off fee of %s CR (8%% of the ship's value). If an insured ship is destroyed you get it back at your base after the claim; uninsured, it's gone for good with its paint and mods." % g.fmt(fee))
+		note("Every ship you own is insured. If one is destroyed a claim opens: %s CR (a tenth of its price) and it is back at your base in %s of play. A rush at twice the fee halves the wait." % [g.fmt(fee), ow.clock(ow.wait_of(i))])
 		match st:
 			"rented":
-				note("Rented ships are covered by the hire firm: you can't insure one. Lose it and you pay half its price.", UI.C_BAD)
+				note("Rented ships are covered by the hire firm. Lose one and you pay half its price.", UI.C_BAD)
 			"":
-				note("Buy it first, then insure it here.", UI.C_GOLD)
+				note("Buy it and it's covered at once.", UI.C_GOLD)
 			_:
-				if g.purchases.insured(i):
+				for c in ow.claims_of(i):
+					var cc: Dictionary = c
+					if not bool(cc.paid):
+						action("Pay claim · %s CR" % g.fmt(float(cc.fee)), func():
+							if ow.pay(cc):
+								rebuild(), float(g.S.credits) < float(cc.fee), "Not enough credits" if float(g.S.credits) < float(cc.fee) else "")
+					else:
+						note("In a claim: back in %s" % ow.clock(float(cc.left)), UI.C_GOLD)
+						var lk: String = ow.rush_lock(cc)
+						action("Rush · %s CR" % g.fmt(ow.rush_fee(cc)), func():
+							if ow.rush(cc):
+								rebuild(), lk != "", lk)
+				if ow.claims_of(i).is_empty():
 					note("Insured: you're covered.", UI.C_GOOD)
-				else:
-					action("Insure · %s CR" % g.fmt(fee), func():
-						if g.purchases.insure(i):
-							room.on_deal(d)
-							rebuild(), float(g.S.credits) < fee, "Not enough credits" if float(g.S.credits) < fee else "")
 
 	func build_custom(i: int, st: String):
 		var UI = g.ui

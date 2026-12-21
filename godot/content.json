@@ -3432,8 +3432,7 @@
    "cls": "S",
    "tier": 1,
    "role": "Small all-rounder",
-   "price": 10000,
-   "rebuy": 10000,
+   "price": 29000,
    "hp": 1.1,
    "shield": 1.1,
    "regen": 1.0,
@@ -3456,7 +3455,9 @@
    "cool": 1.0,
    "energy": 1.0,
    "color": "#f2c230",
-   "desc": "Optimus ore ferry: a bubble cab, a laser, a gun and an open ore skip. The usual first upgrade from the Skiff."
+   "desc": "Optimus ore ferry: a bubble cab, a laser, a gun and an open ore skip. The usual first upgrade from the Skiff.",
+   "value": 10000,
+   "hours": 1.0
   },
   {
    "key": "mule",
@@ -3465,7 +3466,7 @@
    "cls": "S",
    "tier": 1,
    "role": "Small hauler",
-   "price": 10000,
+   "price": 29000,
    "hp": 1.3,
    "shield": 1.2,
    "regen": 0.9,
@@ -3487,7 +3488,9 @@
    "cool": 1.0,
    "energy": 1.0,
    "color": "#6fae5a",
-   "desc": "Atlas box truck with a tall cargo box. Cheap space for small hauls."
+   "desc": "Atlas box truck with a tall cargo box. Cheap space for small hauls.",
+   "value": 10000,
+   "hours": 1.0
   },
   {
    "key": "cutter",
@@ -3496,7 +3499,7 @@
    "cls": "S",
    "tier": 1,
    "role": "Small miner",
-   "price": 15000,
+   "price": 32000,
    "hp": 1.6,
    "shield": 1.2,
    "regen": 1.0,
@@ -3520,7 +3523,9 @@
    "cool": 1.15,
    "energy": 1.1,
    "color": "#f2c230",
-   "desc": "Optimus drill-jawed miner with an ore intake and hopper."
+   "desc": "Optimus drill-jawed miner with an ore intake and hopper.",
+   "value": 15000,
+   "hours": 1.1
   },
   {
    "key": "nomad",
@@ -3529,7 +3534,7 @@
    "cls": "M",
    "tier": 2,
    "role": "Long-range explorer",
-   "price": 70000,
+   "price": 200000,
    "hp": 2.6,
    "shield": 2.0,
    "regen": 1.1,
@@ -3553,7 +3558,9 @@
    "energy": 1.25,
    "gear": "Kitchen and quarters",
    "color": "#7fe6ff",
-   "desc": "Helix lifting-body explorer with a habitat module and long tanks."
+   "desc": "Helix lifting-body explorer with a habitat module and long tanks.",
+   "value": 70000,
+   "hours": 3.1
   },
   {
    "key": "dreadminer",
@@ -3562,7 +3569,7 @@
    "cls": "L",
    "tier": 3,
    "role": "Capital miner",
-   "price": 450000,
+   "price": 1100000,
    "hp": 5.0,
    "shield": 4.0,
    "regen": 1.0,
@@ -3587,7 +3594,9 @@
    "cool": 1.4,
    "energy": 1.6,
    "color": "#f2c230",
-   "desc": "Optimus stag-beetle capital miner with drill jaws and a crusher mouth."
+   "desc": "Optimus stag-beetle capital miner with drill jaws and a crusher mouth.",
+   "value": 450000,
+   "hours": 8.6
   },
   {
    "key": "wraith",
@@ -3596,7 +3605,7 @@
    "cls": "M",
    "tier": 2,
    "role": "Stealth miner",
-   "price": 140000,
+   "price": 235000,
    "hp": 2.4,
    "shield": 1.8,
    "regen": 1.1,
@@ -3622,7 +3631,9 @@
    "gear": "Low signature",
    "stealth": true,
    "color": "#9a6cff",
-   "desc": "Umbra flat-black manta that mines quietly."
+   "desc": "Umbra flat-black manta that mines quietly.",
+   "value": 140000,
+   "hours": 3.6
   },
   {
    "key": "sparrow",
@@ -3631,7 +3642,7 @@
    "cls": "S",
    "tier": 1,
    "role": "Scout and interceptor",
-   "price": 12000,
+   "price": 29000,
    "hp": 0.8,
    "shield": 0.8,
    "regen": 1.3,
@@ -3654,7 +3665,9 @@
    "cool": 1.0,
    "energy": 0.9,
    "color": "#7fe6ff",
-   "desc": "Helix teardrop interceptor: the fastest, most agile ship."
+   "desc": "Helix teardrop interceptor: the fastest, most agile ship.",
+   "value": 12000,
+   "hours": 1.0
   },
   {
    "key": "pilgrim",
@@ -3663,7 +3676,7 @@
    "cls": "S",
    "tier": 1,
    "role": "Drone tender, 2 seats",
-   "price": 20000,
+   "price": 35000,
    "hp": 1.2,
    "shield": 1.2,
    "regen": 1.0,
@@ -3686,7 +3699,9 @@
    "energy": 1.15,
    "gear": "2 drone cradles",
    "color": "#d8b25a",
-   "desc": "Corvane two-seat drone tender with two cradles."
+   "desc": "Corvane two-seat drone tender with two cradles.",
+   "value": 20000,
+   "hours": 1.2
   },
   {
    "key": "packhorse",
@@ -3695,7 +3710,7 @@
    "cls": "M",
    "tier": 2,
    "role": "Cheapest bulk hauler",
-   "price": 60000,
+   "price": 195000,
    "hp": 2.4,
    "shield": 2.0,
    "regen": 0.9,
@@ -3717,7 +3732,9 @@
    "cool": 1.0,
    "energy": 1.1,
    "color": "#6fae5a",
-   "desc": "Atlas open-frame freighter with container racks. Most cargo per credit."
+   "desc": "Atlas open-frame freighter with container racks. Most cargo per credit.",
+   "value": 60000,
+   "hours": 3.0
   },
   {
    "key": "kestrel",
@@ -3726,7 +3743,7 @@
    "cls": "S",
    "tier": 1,
    "role": "Fighter",
-   "price": 35000,
+   "price": 46000,
    "hp": 1.5,
    "shield": 1.4,
    "regen": 1.2,
@@ -3750,7 +3767,9 @@
    "energy": 1.3,
    "gear": "2 missile racks",
    "color": "#c8323a",
-   "desc": "WarTech delta fighter with twin M cannons and missile rails."
+   "desc": "WarTech delta fighter with twin M cannons and missile rails.",
+   "value": 35000,
+   "hours": 1.6
   },
   {
    "key": "forge",
@@ -3759,7 +3778,7 @@
    "cls": "L",
    "tier": 3,
    "role": "Heat miner",
-   "price": 260000,
+   "price": 1000000,
    "hp": 4.0,
    "shield": 3.2,
    "regen": 1.0,
@@ -3785,7 +3804,9 @@
    "heat_proof": true,
    "gear": "Heat shielding for plasma and volcanic rock",
    "color": "#f2c230",
-   "desc": "Optimus radiator-wrapped heat miner for plasma and volcanic rock."
+   "desc": "Optimus radiator-wrapped heat miner for plasma and volcanic rock.",
+   "value": 260000,
+   "hours": 8.0
   },
   {
    "key": "tender",
@@ -3794,7 +3815,7 @@
    "cls": "L",
    "tier": 3,
    "role": "Fleet command",
-   "price": 300000,
+   "price": 1000000,
    "hp": 3.6,
    "shield": 3.4,
    "regen": 1.1,
@@ -3818,7 +3839,9 @@
    "energy": 1.5,
    "gear": "6 drone cradles",
    "color": "#d8b25a",
-   "desc": "Corvane fleet command ship with six drone cradles."
+   "desc": "Corvane fleet command ship with six drone cradles.",
+   "value": 300000,
+   "hours": 8.1
   },
   {
    "key": "lodestar",
@@ -3827,7 +3850,7 @@
    "cls": "M",
    "tier": 2,
    "role": "Ore collector",
-   "price": 115000,
+   "price": 220000,
    "hp": 2.2,
    "shield": 2.0,
    "regen": 1.0,
@@ -3849,7 +3872,9 @@
    "cool": 1.1,
    "energy": 1.4,
    "color": "#6fae5a",
-   "desc": "Atlas collector with a giant tractor ring."
+   "desc": "Atlas collector with a giant tractor ring.",
+   "value": 115000,
+   "hours": 3.4
   },
   {
    "key": "seeker",
@@ -3858,7 +3883,7 @@
    "cls": "M",
    "tier": 2,
    "role": "Long-range scanner",
-   "price": 85000,
+   "price": 205000,
    "hp": 2.0,
    "shield": 1.6,
    "regen": 1.1,
@@ -3880,7 +3905,9 @@
    "cool": 1.2,
    "energy": 1.4,
    "color": "#7fe6ff",
-   "desc": "Helix long-range scanner bristling with dishes."
+   "desc": "Helix long-range scanner bristling with dishes.",
+   "value": 85000,
+   "hours": 3.2
   },
   {
    "key": "leviathan",
@@ -3889,7 +3916,7 @@
    "cls": "XL",
    "tier": 4,
    "role": "Capital transport",
-   "price": 750000,
+   "price": 3950000,
    "hp": 6.0,
    "shield": 5.0,
    "regen": 0.9,
@@ -3916,7 +3943,9 @@
    "gear": "Docking collars for your haulers",
    "special": "hub",
    "color": "#6fae5a",
-   "desc": "Atlas capital container ship; your haulers dock with it in the field."
+   "desc": "Atlas capital container ship; your haulers dock with it in the field.",
+   "value": 750000,
+   "hours": 20.0
   },
   {
    "key": "bastion",
@@ -3925,7 +3954,7 @@
    "cls": "XL",
    "tier": 4,
    "role": "Mining fortress",
-   "price": 1100000,
+   "price": 5050000,
    "hp": 8.0,
    "shield": 7.0,
    "regen": 1.4,
@@ -3953,7 +3982,9 @@
    "cool": 1.8,
    "energy": 2.0,
    "color": "#f2c230",
-   "desc": "Optimus x WarTech star-fort: four L turrets on a mining keel."
+   "desc": "Optimus x WarTech star-fort: four L turrets on a mining keel.",
+   "value": 1100000,
+   "hours": 25.4
   },
   {
    "key": "monarch",
@@ -3962,7 +3993,7 @@
    "cls": "XL",
    "tier": 4,
    "role": "Carrier",
-   "price": 1400000,
+   "price": 5950000,
    "hp": 6.5,
    "shield": 6.5,
    "regen": 1.1,
@@ -3988,7 +4019,9 @@
    "energy": 2.2,
    "gear": "10 drone cradles, launch bays",
    "color": "#d8b25a",
-   "desc": "Corvane carrier with launch bays for ten drones."
+   "desc": "Corvane carrier with launch bays for ten drones.",
+   "value": 1400000,
+   "hours": 30.0
   },
   {
    "key": "eclipse",
@@ -3997,7 +4030,7 @@
    "cls": "M",
    "tier": 2,
    "role": "Stealth explorer",
-   "price": 320000,
+   "price": 325000,
    "hp": 3.0,
    "shield": 2.6,
    "regen": 1.2,
@@ -4022,7 +4055,9 @@
    "gear": "Low signature",
    "stealth": true,
    "color": "#b38cff",
-   "desc": "Helix x Umbra stealth flying wing."
+   "desc": "Helix x Umbra stealth flying wing.",
+   "value": 320000,
+   "hours": 5.0
   },
   {
    "key": "paragon",
@@ -4031,7 +4066,7 @@
    "cls": "L",
    "tier": 3,
    "role": "Flagship",
-   "price": 1600000,
+   "price": 1500000,
    "hp": 7.0,
    "shield": 6.0,
    "regen": 1.2,
@@ -4057,7 +4092,9 @@
    "cool": 2.2,
    "energy": 3.0,
    "color": "#c8323a",
-   "desc": "WarTech x Corvane flagship: two XL guns and two L turrets."
+   "desc": "WarTech x Corvane flagship: two XL guns and two L turrets.",
+   "value": 1600000,
+   "hours": 12.0
   },
   {
    "key": "worldbreaker",
@@ -4066,7 +4103,7 @@
    "cls": "X",
    "tier": 5,
    "role": "Formation breaker",
-   "price": 3500000,
+   "price": 11500000,
    "hp": 14.0,
    "shield": 10.0,
    "regen": 1.0,
@@ -4093,7 +4130,9 @@
    "cool": 2.6,
    "energy": 3.4,
    "color": "#f2c230",
-   "desc": "Colossal Optimus formation breaker; docks outside stations."
+   "desc": "Colossal Optimus formation breaker; docks outside stations.",
+   "value": 3500000,
+   "hours": 40.0
   },
   {
    "key": "hound",
@@ -4102,7 +4141,7 @@
    "cls": "S",
    "tier": 1,
    "role": "Bounty hunter",
-   "price": 28000,
+   "price": 40000,
    "hp": 1.2,
    "shield": 1.2,
    "regen": 1.2,
@@ -4127,7 +4166,9 @@
    "gear": "1 prisoner cell, 1 missile rack",
    "cells": 1,
    "color": "#c8323a",
-   "desc": "WarTech twin-boom bounty hunter with a tracking dish and prisoner cell."
+   "desc": "WarTech twin-boom bounty hunter with a tracking dish and prisoner cell.",
+   "value": 28000,
+   "hours": 1.4
   },
   {
    "key": "halberd",
@@ -4136,7 +4177,7 @@
    "cls": "M",
    "tier": 2,
    "role": "Gunship",
-   "price": 180000,
+   "price": 255000,
    "hp": 3.2,
    "shield": 3.0,
    "regen": 1.1,
@@ -4162,7 +4203,9 @@
    "energy": 1.25,
    "gear": "Missile racks",
    "color": "#c8323a",
-   "desc": "WarTech gunship with two L cannons and a dorsal turret."
+   "desc": "WarTech gunship with two L cannons and a dorsal turret.",
+   "value": 180000,
+   "hours": 3.9
   },
   {
    "key": "harrow",
@@ -4171,7 +4214,7 @@
    "cls": "L",
    "tier": 3,
    "role": "Dropship",
-   "price": 340000,
+   "price": 1050000,
    "hp": 4.0,
    "shield": 3.6,
    "regen": 1.1,
@@ -4197,7 +4240,9 @@
    "gear": "Crew bay with 4 seats for hired crew",
    "crew": 4,
    "color": "#c8323a",
-   "desc": "WarTech x Corvane dropship with a rear ramp and a crew bay."
+   "desc": "WarTech x Corvane dropship with a rear ramp and a crew bay.",
+   "value": 340000,
+   "hours": 8.2
   },
   {
    "key": "scrapjaw",
@@ -4206,7 +4251,7 @@
    "cls": "M",
    "tier": 2,
    "role": "Salvager",
-   "price": 150000,
+   "price": 240000,
    "hp": 3.4,
    "shield": 2.4,
    "regen": 1.0,
@@ -4231,7 +4276,9 @@
    "gear": "Salvage claws",
    "salvage": 2.0,
    "color": "#d9b13a",
-   "desc": "Optimus x Atlas salvager with grabbing claws and a strip beam."
+   "desc": "Optimus x Atlas salvager with grabbing claws and a strip beam.",
+   "value": 150000,
+   "hours": 3.7
   },
   {
    "key": "ghostrunner",
@@ -4240,7 +4287,7 @@
    "cls": "M",
    "tier": 2,
    "role": "Smuggler",
-   "price": 110000,
+   "price": 220000,
    "hp": 1.8,
    "shield": 1.4,
    "regen": 1.2,
@@ -4266,7 +4313,9 @@
    "stealth": true,
    "hidden": 16,
    "color": "#9a6cff",
-   "desc": "Umbra smuggler with a hidden hold and quiet engines."
+   "desc": "Umbra smuggler with a hidden hold and quiet engines.",
+   "value": 110000,
+   "hours": 3.4
   },
   {
    "key": "lifeline",
@@ -4275,7 +4324,7 @@
    "cls": "M",
    "tier": 2,
    "role": "Medical and rescue",
-   "price": 95000,
+   "price": 215000,
    "hp": 2.4,
    "shield": 2.4,
    "regen": 1.3,
@@ -4299,7 +4348,9 @@
    "gear": "Med bay heals you on board; rescue stretchers",
    "medbay": true,
    "color": "#7fe6ff",
-   "desc": "Helix medical ship with a med bay and rescue light bars."
+   "desc": "Helix medical ship with a med bay and rescue light bars.",
+   "value": 95000,
+   "hours": 3.3
   },
   {
    "key": "talon",
@@ -4308,7 +4359,7 @@
    "cls": "S",
    "tier": 1,
    "role": "Forward-swept interceptor",
-   "price": 30000,
+   "price": 40000,
    "hp": 1.1,
    "shield": 1.0,
    "regen": 1.3,
@@ -4332,7 +4383,9 @@
    "energy": 1.0,
    "gear": "Wingtip missile rails",
    "color": "#c8323a",
-   "desc": "WarTech forward-swept interceptor with big canards and a single huge engine."
+   "desc": "WarTech forward-swept interceptor with big canards and a single huge engine.",
+   "value": 30000,
+   "hours": 1.4
   },
   {
    "key": "swift",
@@ -4341,7 +4394,7 @@
    "cls": "S",
    "tier": 1,
    "role": "Canard racer and interceptor",
-   "price": 26000,
+   "price": 40000,
    "hp": 0.9,
    "shield": 0.9,
    "regen": 1.4,
@@ -4364,7 +4417,9 @@
    "cool": 1.0,
    "energy": 1.0,
    "color": "#7fe6ff",
-   "desc": "Helix white-and-cyan canard delta built for raw speed."
+   "desc": "Helix white-and-cyan canard delta built for raw speed.",
+   "value": 26000,
+   "hours": 1.4
   },
   {
    "key": "vesper",
@@ -4373,7 +4428,7 @@
    "cls": "S",
    "tier": 1,
    "role": "Stealth fighter",
-   "price": 48000,
+   "price": 52000,
    "hp": 1.2,
    "shield": 1.1,
    "regen": 1.2,
@@ -4398,7 +4453,9 @@
    "gear": "Low signature",
    "stealth": true,
    "color": "#9a6cff",
-   "desc": "Umbra faceted black arrowhead with canted tails and violet seams."
+   "desc": "Umbra faceted black arrowhead with canted tails and violet seams.",
+   "value": 48000,
+   "hours": 1.8
   },
   {
    "key": "gemini",
@@ -4407,7 +4464,7 @@
    "cls": "S",
    "tier": 1,
    "role": "Twin-fuselage heavy escort",
-   "price": 55000,
+   "price": 58000,
    "hp": 1.7,
    "shield": 1.6,
    "regen": 1.1,
@@ -4431,7 +4488,9 @@
    "cool": 1.0,
    "energy": 1.0,
    "color": "#c8323a",
-   "desc": "Twin gun fuselages joined by a Corvane centre wing and cockpit pod."
+   "desc": "Twin gun fuselages joined by a Corvane centre wing and cockpit pod.",
+   "value": 55000,
+   "hours": 2.0
   },
   {
    "key": "lancer",
@@ -4440,7 +4499,7 @@
    "cls": "M",
    "tier": 2,
    "role": "Heavy fighter",
-   "price": 120000,
+   "price": 225000,
    "hp": 2.6,
    "shield": 2.4,
    "regen": 1.1,
@@ -4465,7 +4524,9 @@
    "energy": 1.25,
    "gear": "Missile racks and rocket pods",
    "color": "#c8323a",
-   "desc": "WarTech armoured heavy fighter with a nose cannon and twin nacelles."
+   "desc": "WarTech armoured heavy fighter with a nose cannon and twin nacelles.",
+   "value": 120000,
+   "hours": 3.5
   },
   {
    "key": "nightjar",
@@ -4474,7 +4535,7 @@
    "cls": "M",
    "tier": 2,
    "role": "Stealth bomber",
-   "price": 210000,
+   "price": 270000,
    "hp": 2.6,
    "shield": 2.2,
    "regen": 1.1,
@@ -4500,7 +4561,9 @@
    "gear": "Bomb bay; low signature",
    "stealth": true,
    "color": "#9a6cff",
-   "desc": "Umbra flying-wing stealth bomber with buried engines and a bomb bay."
+   "desc": "Umbra flying-wing stealth bomber with buried engines and a bomb bay.",
+   "value": 210000,
+   "hours": 4.2
   },
   {
    "key": "skiff",

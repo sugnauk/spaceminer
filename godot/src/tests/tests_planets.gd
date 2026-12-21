@@ -253,14 +253,20 @@ func test_shops_sell_only():
 	g.S.current = old_cur
 	ok(bad.is_empty(), "station shelves show only what they can sell %s" % str(bad.slice(0, 4)))
 	ok(dirs > 0, "every yard says where bigger ships are sold")
-	# the yard insures the ships you own
+	# v0.196: the yard settles insurance claims on the ships you own
 	var it2 = Items.new(g)
 	var hal := 21
 	g.S.hull_owned.append(hal)
-	ok(it2.stock("yard").has({"kind": "insure", "key": hal}), "the yard offers insurance for an uninsured ship you own")
-	ok(it2.buy({"kind": "insure", "key": hal}) and g.purchases.insured(hal) and not it2.stock("yard").has({"kind": "insure", "key": hal}), "insure it at the yard, and the offer goes")
+	ok(g.purchases.insured(hal) and not it2.stock("yard").has({"kind": "insure", "key": hal}), "every ship you own is insured: nothing to buy")
+	var cr0 := float(g.S.credits)
+	g.S.credits = 0.0
+	g.ownership.file(hal)
+	ok(it2.stock("yard").has({"kind": "insure", "key": hal}), "an unpaid claim shows at the yard")
+	g.S.credits = 10000000.0
+	ok(it2.buy({"kind": "insure", "key": hal}) and bool(g.ownership.next_claim(hal).paid), "pay the claim at the yard")
+	g.ownership.st().claims.clear()
+	g.S.credits = cr0
 	g.S.hull_owned.erase(hal)
-	g.S.insured.erase(hal)
 	# the shared card: owned things read green, a price strip when for sale
 	var Card = load("res://src/stations/shop_card.gd")
 	ok(Card.mine({"lock": "Equipped", "owned": true}) and not Card.mine({"lock": "Racks full", "owned": false}), "owned items show a green status, blocked ones red")
