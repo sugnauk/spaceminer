@@ -184,19 +184,50 @@ func attack_run(wi: int, s: Dictionary, dt: float):
 			"v": Vector2.from_angle(float(s.get("a", 0.0))) * 60.0, "brk": Vector2.ZERO}
 		ai[id] = st
 	var sz := size_of(s)
+	var tc = g.get("tactics")
+	if tc != null:
+		tc.roll_ace(s)
 	var spd: float = float(g.combat.cls(str(s.cls)).spd) * lerpf(0.35, 1.0, g.combat.esub(s, "engines"))
-	var turn: float = TURN.get(sz, 2.0)
+	var turn: float = TURN.get(sz, 2.0) * (tc.turn_k(s) if tc != null else 1.0)
 	var me: Vector2 = g.S.player
 	var to_me: Vector2 = me - s.p
 	var d := to_me.length()
 	st.t = float(st.t) + dt
 	st.cd = float(st.cd) - dt
+	st.ecd = maxf(0.0, float(st.get("ecd", 0.0)) - dt)
+	# stage 3 (tactics.gd): you on its tail with guns firing: it breaks
+	if tc != null and st.phase == "run" and float(st.ecd) <= 0.0 and tc.threatened(s):
+		tc.start_evade(s, st)
+	# stage 3: a wing takes turns (tactics.gd may_run): the rest circle
+	if tc != null and st.phase == "run" and not st.get("ok", false):
+		if tc.may_run(wi, s):
+			st.ok = true
+		else:
+			st.phase = "hold"
+			st.t = 0.0
+			tc.stats.held = int(tc.stats.held) + 1
 	var want: Vector2
-	if st.phase == "run":
-		want = lead(s.p, me, g.S.velocity, ENEMY_BOLT_SPEED, st.v)
+	if st.phase == "hold":
+		want = tc.hold_point(s, st)
+		if float(st.t) > 0.6 and tc.may_run(wi, s):
+			st.phase = "run"
+			st.t = 0.0
+			st.ok = true
+			st.flanked = false
+		elif float(st.t) > 0.6:
+			st.t = 0.0
+	elif st.phase == "evade":
+		want = tc.evade_point(s, st)
+		if float(st.t) > float(st.get("dur", 1.5)):
+			st.phase = "break"
+			st.t = 0.0
+			st.brk = me + (s.p - me).normalized().rotated(0.9 * float(st.side)) * rng.randf_range(320.0, 440.0)
+	elif st.phase == "run":
+		var fp: Vector2 = tc.run_point(wi, s, st) if tc != null else Vector2.INF
+		want = lead(s.p, me, g.S.velocity, ENEMY_BOLT_SPEED * ENEMY_SPEED_K.get(g.sguns.enemy_kind(str(s.fac), sz), 1.0), st.v) if fp == Vector2.INF else fp
 		# a little jink so they aren't a straight line to shoot down
 		want += Vector2.from_angle(to_me.angle() + PI * 0.5) * sin(float(st.t) * 3.1 + id) * 24.0
-		if d < 95.0 or float(st.t) > 5.0:
+		if d < 95.0 or float(st.t) > (7.0 if fp != Vector2.INF else 5.0):
 			# break off: past you and out to one side, then come round again
 			st.phase = "break"
 			st.t = 0.0
@@ -206,20 +237,24 @@ func attack_run(wi: int, s: Dictionary, dt: float):
 	else:
 		want = st.brk
 		if float(st.t) > rng.randf_range(1.6, 2.6) or s.p.distance_to(st.brk) < 40.0:
-			st.phase = "run"
+			st.ok = tc == null or tc.may_run(wi, s)
+			st.phase = "run" if st.ok else "hold"   # waits its turn if the wing is busy
 			st.t = 0.0
+			st.flanked = false       # each new run, a flanker swings round again
 	# turn the nose, thrust along it (fighters can't strafe)
 	var a := float(s.get("a", to_me.angle()))
 	var diff := wrapf((want - s.p).angle() - a, -PI, PI)
 	a += clampf(diff, -turn * dt, turn * dt)
 	s.a = a
 	var fwd := Vector2.from_angle(a)
-	var throttle := 1.0 if st.phase == "break" else clampf(d / 260.0, 0.55, 1.0)
+	var throttle := 1.0 if st.phase == "break" else (0.75 if st.phase == "hold" else clampf(d / 260.0, 0.55, 1.0))
+	if st.phase == "evade":
+		throttle = 1.25           # boosting out of your sights
 	st.v = (st.v as Vector2).lerp(fwd * spd * throttle, minf(1.0, dt * 2.2))
 	s.p = s.p + (st.v as Vector2) * dt
 	s.state = "engage"
 	# guns: only with the nose on you, in range, and guns working
-	if st.phase == "run" and absf(diff) < 0.22 and d < ENEMY_RANGE and float(st.cd) <= 0.0:
+	if st.phase == "run" and absf(diff) < (0.16 if s.has("ace") else 0.22) and d < ENEMY_RANGE and float(st.cd) <= 0.0:
 		var cad: float = ENEMY_CADENCE.get(sz, 0.3)
 		st.cd = cad
 		enemy_shot(s, fwd, cad)
@@ -467,6 +502,8 @@ func draw(dr, wi: int):
 	var t: Dictionary = g.combat.find(w, target_id)
 	if not t.is_empty() and in_fight():
 		draw_weak_points(ci, t, lw)
+	if g.get("tactics") != null:
+		g.tactics.draw(ci, w, lw)
 	if not t.is_empty() and in_fight() and not g.combat.flag_down():
 		var p := pip(t)
 		var on: bool = absf(wrapf((p - g.S.player).angle() - float(g.S.facing), -PI, PI)) < GIMBAL

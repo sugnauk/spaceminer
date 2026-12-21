@@ -23,6 +23,8 @@ func fresh():
 	g.ground.rng.seed = 1234      # on-foot offers (and so derelict layouts) too
 	g.smuggling.rng.seed = 6565   # bribes and contact runs
 	g.people.rng.seed = 1003      # rival hunts and freight runs (10.3)
+	if g.get("tactics") != null:
+		g.tactics.rng.seed = 7311  # enemy tactics: aces, running (space combat stage 3)
 	g.smuggling.hail = {}
 	g.S = g.new_state(true)
 	g.fleet.urt = {}
