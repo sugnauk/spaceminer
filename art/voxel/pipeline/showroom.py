@@ -35,6 +35,17 @@ vx_sh_ammo_wall     back-wall shelves of ammunition: crates, boxes of rounds,
 vx_sh_mag_box       (stage 2) an open ammo box at the ammo wall's foot with
                     a row of spare magazines standing in it, brass rounds on
                     top; the game hangs the gun they fit above it.
+Stage 4a, the rest of the outfitters floor:
+vx_sh_bust          display bust: a lit pedestal BUST_TOP voxels tall with a
+                    neck, for a head and its hair or helmet (character
+                    layers, whose head starts at z = 14) drawn on top.
+vx_sh_barber        barber station against the back wall, 16 wide: a lit
+                    mirror, a shelf of bottles and a chair before it.
+vx_sh_clothes_rail  back-wall clothes rail, 32 wide: garments in many colours
+                    on hangers under a lit header.
+vx_sh_med_cabinet   pharmacy cabinet, 16 wide: white with a green cross and
+                    rows of health shots behind glass.
+vx_sh_nade_crate    an open olive crate of frag grenades in foam.
 """
 import os
 import sys
@@ -342,7 +353,148 @@ def build_mag_box():
     return m
 
 
+# ------------------------------------------------- stage 4a: outfitters
+
+BUST_TOP = 14
+
+
+def build_bust():
+    """Display bust: a round lit pedestal with a livery band and a neck,
+    BUST_TOP high, where a head layer starts."""
+    m = V.Model(10, 10, BUST_TOP)
+    L = KL.Lights()
+    x, y, z = m._grid()
+    r = np.hypot(x, y)
+    m.fill((r < 4.6) & (z < 1), "gunmetal2")
+    m.fill((r < 3.6) & (z >= 1) & (z < 10), "white")
+    m.fill((r < 3.7) & (z >= 7) & (z < 8), "orange")
+    m.fill((r < 4.2) & (z >= 10) & (z < 12), "white2")
+    m.fill((r < 1.6) & (z >= 12) & (z < BUST_TOP), "ivory2")
+    m.fill((r < 4.2) & (r >= 3.6) & (y < -1) & (z >= 10) & (z < 11), "lamp_amber")
+    L.add(m, 0.5, -4, 10, "lamp_amber")
+    L.finish(m, beacon=False)
+    return m
+
+
+def build_barber():
+    """Barber station: a mirror with a ring of bulbs on the back wall, a
+    shelf of bottles under it, and a padded chair facing it."""
+    m = V.Model(16, 14, 26)
+    L = KL.Lights()
+    # back wall unit
+    m.box(-8, 4, 0, 8, 7, 26, "gunmetal2")
+    m.box(-6, 3, 9, 6, 4, 22, "steel")
+    m.box(-5, 2.5, 10, 5, 3, 21, "glass")
+    for bx in (-5.5, 5.5):
+        for bz in (11, 14, 17, 20):
+            K.vox(m, bx, 2.5, bz, "lamp_white")
+    for bx in (-4, 4):
+        K.vox(m, bx, 2.5, 21, "lamp_white")
+    m.box(-7, 1, 8, 7, 4, 9, "orange")
+    for i, bx in enumerate((-6, -4, -2, 2, 4, 6)):
+        mat = ("cyan", "red", "gold", "teal", "ivory", "green_glow")[i]
+        m.box(bx - 0.5, 1.5, 9, bx + 0.5, 2.5, 11 + (i % 2), mat)
+    # the chair: base, seat, back, arms
+    x, y, z = m._grid()
+    r = np.hypot(x, y + 3)
+    m.fill((r < 2.6) & (z < 1), "steel2")
+    m.box(-0.5, -3.5, 1, 0.5, -2.5, 5, "steel")
+    m.box(-3, -6, 5, 3, -1, 7, "dark")
+    m.box(-3, -1, 7, 3, 0, 14, "dark")
+    m.box(-2.5, -1.5, 8, 2.5, -1, 13, "red_dark")
+    m.box(-2.5, -5.5, 7, 2.5, -1.5, 7.5, "red_dark")
+    for ax in (-3.5, 2.5):
+        m.box(ax, -5, 7, ax + 1, -1, 9, "steel2")
+    m.box(-1, -7, 2, 1, -6, 3, "steel")
+    L.add(m, 0.5, 2.5, 15, "lamp_white")
+    L.finish(m, beacon=False)
+    return m
+
+
+def build_clothes_rail():
+    """Clothes rail on the back wall: a steel bar, garments on hangers in
+    many colours, a shelf of folded shirts above, a lit header."""
+    m = V.Model(32, 6, 28)
+    L = KL.Lights()
+    m.box(-16, 0, 0, 16, 3, 28, "gunmetal2")
+    m.box(-16, -3, 0, 16, 0, 2, "gunmetal")
+    for x0, x1 in ((-16, -15.5), (15.5, 16)):
+        m.box(x0, -3, 2, x1, 0, 23, "orange")
+    m.box(-15.5, -2, 18, 15.5, -1, 19, "steel")
+    cols = ("fabric_rust", "fabric_sage", "fabric_oat", "corv_navy", "war_red", "teal", "ivory", "olive", "umbra_violet", "ochre")
+    rnd = np.random.default_rng(11)
+    x = -15.0
+    k = 0
+    while x < 14.5:
+        w = 2 if k % 3 else 3
+        mat = cols[int(rnd.integers(0, len(cols)))]
+        drop = int(rnd.integers(7, 12))
+        m.box(x, -3, 18 - drop, x + w - 0.5, -1, 18, mat)
+        K.vox(m, x + w * 0.5 - 0.5, -1.5, 19, "steel2")
+        x += w
+        k += 1
+    m.box(-15.5, -3, 21, 15.5, 0, 22, "steel2")
+    x = -15.0
+    while x < 14.0:
+        mat = cols[int(rnd.integers(0, len(cols)))]
+        m.box(x, -2.5, 22, x + 2.5, -0.5, 23, mat)
+        x += 3.5
+    m.box(-16, -2, 23, 16, 0, 28, "orange")
+    KI.face_cells(m, -16, 16, 24, 25, "lamp_amber", j=1)
+    m.box(-16, -1, 27, 16, 3, 28, "gunmetal2")
+    m.paint_top(K.rect_mask(m, -16, -2, 16, 3), "gunmetal2")
+    for cx in (-10, 0, 10):
+        L.add(m, cx + 0.5, -1.5, 25, "lamp_white")
+    L.finish(m, beacon=False)
+    return m
+
+
+def build_med_cabinet():
+    """Pharmacy cabinet: a white low cabinet with a green cross, rows of
+    health shots behind a glass front, a lit top."""
+    m = V.Model(16, 8, 14)
+    L = KL.Lights()
+    m.box(-8, -4, 0, 8, 4, 1, "gunmetal")
+    m.box(-7.5, -3.5, 1, 7.5, 3.5, 13, "white")
+    m.box(-7, -4, 3, 7, -3.5, 12, "glass")
+    for row, bz in enumerate((4, 7, 10)):
+        m.box(-7, -3.5, bz - 0.5, 7, 3, bz, "white2")
+        for bx in range(-6, 7, 2):
+            m.box(bx, -3.5, bz, bx + 0.5, -2.5, bz + 2, "lamp_green" if (bx + row) % 4 == 0 else "ivory")
+    m.paint_top(K.rect_mask(m, -7.5, -3.5, 7.5, 3.5), "white2")
+    m.box(-1.5, -1, 13, 1.5, 1, 14, "lamp_green")
+    m.box(-0.5, -2, 13, 0.5, 2, 14, "lamp_green")
+    KI.face_cells(m, -7.5, 7.5, 1, 2, "orange", j=0)
+    L.add(m, 0.5, 0, 14, "lamp_green")
+    L.finish(m, beacon=False)
+    return m
+
+
+def build_nade_crate():
+    """Open crate of frag grenades sitting in grey foam."""
+    m = V.Model(12, 8, 8)
+    L = KL.Lights()
+    m.box(-6, -4, 0, 6, 4, 1, "gunmetal")
+    m.box(-5.5, -3.5, 1, 5.5, 3.5, 5, "olive")
+    m.box(-4.5, -2.5, 3, 4.5, 2.5, 5, "ore_grey")
+    KI.face_cells(m, -5.5, 5.5, 3, 4, "hazard", j=0)
+    x, y, z = m._grid()
+    for gx in (-3, 0, 3):
+        for gy in (-1.2, 1.2):
+            d = ((x - gx) / 1.3) ** 2 + ((y - gy) / 1.3) ** 2 + ((z - 5.5) / 1.6) ** 2
+            m.fill(d <= 1.0, "olive2")
+            K.vox(m, gx, gy, 7, "steel")
+    L.add(m, 0.5, -4, 1, "lamp_amber")
+    L.finish(m, beacon=False)
+    return m
+
+
 MODELS = {
+    "vx_sh_bust": build_bust,
+    "vx_sh_barber": build_barber,
+    "vx_sh_clothes_rail": build_clothes_rail,
+    "vx_sh_med_cabinet": build_med_cabinet,
+    "vx_sh_nade_crate": build_nade_crate,
     "vx_sh_mag_box": build_mag_box,
     "vx_sh_ammo_wall": build_ammo_wall,
     "vx_sh_gunrack": build_gunrack,
