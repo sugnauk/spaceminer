@@ -308,7 +308,7 @@ class Armoury extends CharPanels.Base:
 		SlotGrid.add(g, box, sel, "body", {"cells": maxi(1, p.equip_slots()), "tiles": on, "ghosts": ["gun", "gun", "gun"]}, func(t):
 			var gi: int = t.i
 			var full: bool = hm.guns().size() >= hm.gun_cap()
-			return {"sub": "Drawn", "acts": [["Hang up", func(): hm.gun_to_base(gi), gs.size() <= 1 or full,
+			return {"sub": "Ready (keys 1-3)", "acts": [["Hang up", func(): hm.gun_to_base(gi), gs.size() <= 1 or full,
 				"Your last weapon stays on you" if gs.size() <= 1 else ("The walls are full" if full else "")]]}, rebuild, 400.0)
 		box.add_child(g.ui.lbl("ON THE WALLS  %d / %d" % [hm.guns().size(), hm.gun_cap()], 8, acc))
 		var wall: Array = []
@@ -320,8 +320,9 @@ class Armoury extends CharPanels.Base:
 			wg.append("gun")
 		SlotGrid.add(g, box, sel, "wall", {"cells": maxi(1, hm.gun_cap()), "tiles": wall, "ghosts": wg}, func(t):
 			var gj: int = t.i
-			return {"sub": "On the armoury wall", "acts": [["Take", func(): hm.gun_from_base(gj), not g.loadout.can_carry_gun(),
-				"" if g.loadout.can_carry_gun() else "Your suit carries no more weapons"]]}, rebuild, 400.0)
+			var fits: bool = g.loadout.can_carry(str(hm.guns()[gj].get("key", "pistol")))
+			return {"sub": "On the armoury wall", "acts": [["Take", func(): hm.gun_from_base(gj), not fits,
+				"" if fits else "You carry %s, and your inventory has no room for a spare" % p.carry_text()]]}, rebuild, 400.0)
 		if hm.guns().is_empty():
 			box.add_child(g.ui.lbl("Empty. Hang guns here from your loadout.", 8, g.ui.C_DIM))
 		box.add_child(HSeparator.new())

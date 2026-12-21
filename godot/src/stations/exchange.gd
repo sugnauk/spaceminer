@@ -1440,10 +1440,13 @@ func draw_room(v):
 			continue
 		var s = v.sprite(m)
 		var sc := float(inf.scale)
+		# sizes are in world voxels: a finer-voxel model (guns, suits) has
+		# more texels across, and voxel.gd already halves it
+		var across := maxf(float(s.w), float(s.h)) * float(s.get("fine", 1.0))
 		if float(d.sc) > 0.0:
-			sc = float(d.sc) / maxf(float(s.w), float(s.h))
+			sc = float(d.sc) / across
 		elif sc < 0.0:
-			sc = -sc / maxf(float(s.w), float(s.h))
+			sc = -sc / across
 		if str(d.item.kind) == "food":
 			sc = 1.25
 		var bob := sin(t0 * 2.0 + d.p.x * 0.05) * 1.2

@@ -230,6 +230,12 @@ var blasts: Array = []            # explosion flashes: {p, t, r}
 var swipes: Array = []            # melee arcs: {p, a, t}
 var shake := 0.0
 var melee_cd := 0.0
+## Gun overhaul feedback: muzzle flashes {p, a, t, size, col, shot},
+## spent casings {p, v, z, vz, t, col, spin} and fading beam trails
+## {a, b, t, col} from marksman shots.
+var flashes: Array = []
+var casings: Array = []
+var trails: Array = []
 var foe_nade_t := -99.0
 var alarm_wave := 0               # guards still to arrive after the alarm
 var alarm_wave_t := 0.0
@@ -914,6 +920,7 @@ func step_player(dt: float):
 	player.roll_cd = maxf(0.0, float(player.roll_cd) - dt)
 	player.cool = maxf(0.0, float(player.cool) - dt)
 	var gs := stats()
+	step_gun(gs, dt)
 	if float(player.reload) > 0.0:
 		player.reload = float(player.reload) - dt
 		if float(player.reload) <= 0.0:
@@ -943,6 +950,8 @@ func step_player(dt: float):
 		player.moving = dir.length() > 0.02
 		if player.moving:
 			var sp: float = SPEED * g.personal.speed_mult() * (0.6 if player.aim else 1.0)
+			if gs.has("slow") and t - float(player.get("last_shot", -99.0)) < 0.3:
+				sp *= float(gs.slow)
 			var step: Vector2 = dir * sp * dt
 			p = move(p, step, 7.0)
 			player.walk = float(player.walk) + step.length()
@@ -985,15 +994,20 @@ func player_look() -> Dictionary:
 	return {}
 
 func player_pose() -> String:
+	var up: bool = player.get("stance", true) and float(player.roll) <= 0.0
 	if player.moving and float(player.roll) <= 0.0:
-		return Gait.pose(float(player.walk), true)
-	return "aim" if player.get("stance", true) else "idle"
+		var ps := Gait.pose(float(player.walk), true)
+		# gun overhaul: weapon up, you walk with it raised
+		return ("aim" if ps == "idle" else "aim_" + ps) if up else ps
+	return "aim" if up else "idle"
 
 func player_bob(pose: String) -> float:
 	if float(player.roll) > 0.0:
 		return sin((1.0 - float(player.roll) / ROLL_T) * PI) * 6.0
 	if pose == "aim" or pose == "idle":
 		return 0.0
+	if pose.begins_with("aim_"):
+		return Gait.bounce(float(player.walk), true, 0.5)
 	return Gait.bounce(float(player.walk), true, 0.6 if player.aim else Gait.BOB)
 
 func _unhandled_input(e: InputEvent):
@@ -1020,15 +1034,13 @@ func _unhandled_input(e: InputEvent):
 		interact()
 	elif c.hit(e, "gun_next") or c.hit(e, "gun_prev"):
 		g.personal.cycle_gun(1 if c.hit(e, "gun_next") else -1)
-		player.ammo = int(stats().mag)
-		player.reload = 0.0
+		swapped()
 	else:
 		for i in range(5):
 			if c.hit(e, "gun_%d" % (i + 1)):
 				if i < g.personal.st().guns.size():
 					g.personal.st().gun = i
-					player.ammo = int(stats().mag)
-					player.reload = 0.0
+					swapped()
 				break
 
 func roll():
@@ -1055,42 +1067,118 @@ func medpen() -> bool:
 	g.audio.play("collect", Vector2.ZERO)
 	return true
 
+## You drew another gun: a full magazine, a beat to bring it up, and the
+## old gun's bloom, burst and spin are gone.
+func swapped():
+	player.ammo = int(stats().mag)
+	player.reload = 0.0
+	player.cool = 0.22
+	player.bloom = 0.0
+	player.spin = 0.0
+	player.burst_left = 0
+	g.audio.play("equip", Vector2.ZERO, -10.0)
+
+## Per-frame gun state: the rest of a burst, the LMG's spin winding down
+## when you let go, and the spread bloom settling.
+func step_gun(gs: Dictionary, dt: float):
+	player.bloom = maxf(0.0, float(player.get("bloom", 0.0)) - dt * 2.4)
+	if float(player.get("pump_t", 0.0)) > 0.0 and t >= float(player.pump_t):
+		player.pump_t = 0.0
+		g.audio.play("pump", Vector2.ZERO, -9.0)
+	if t - float(player.get("pull_t", -99.0)) > 0.12:
+		player.spin = maxf(0.0, float(player.get("spin", 0.0)) - dt / 0.7)
+	if int(player.get("burst_left", 0)) > 0 and float(player.reload) <= 0.0:
+		player.burst_t = float(player.get("burst_t", 0.0)) - dt
+		if float(player.burst_t) <= 0.0:
+			if int(player.ammo) <= 0:
+				player.burst_left = 0
+			else:
+				player.burst_left = int(player.burst_left) - 1
+				player.burst_t = float(gs.get("burst_gap", 0.06))
+				shoot(gs)
+
+## Pull the trigger (held fire calls this every frame): each gun's own
+## pattern. Semi and pump fire at their rate; a burst gun fires burst_n
+## rounds burst_gap apart then waits; the LMG spins up from rate0 to rate
+## over spin_t of held fire; a charge gun's capacitor fills between shots.
 func fire() -> bool:
-	if float(player.cool) > 0.0 or float(player.reload) > 0.0:
+	player.pull_t = t
+	if float(player.cool) > 0.0 or float(player.reload) > 0.0 or int(player.get("burst_left", 0)) > 0:
 		return false
 	var gs := stats()
 	if int(player.ammo) <= 0:
 		reload()
 		return false
+	var rate := float(gs.rate)
+	match str(gs.get("fire", "semi")):
+		"burst":
+			player.burst_left = int(gs.get("burst_n", 3)) - 1
+			player.burst_t = float(gs.get("burst_gap", 0.06))
+		"spin":
+			player.spin = minf(1.0, float(player.get("spin", 0.0)) + 1.0 / maxf(1.0, rate) / float(gs.get("spin_t", 1.0)) * 2.0)
+			rate = lerpf(float(gs.get("rate0", rate * 0.3)), rate, float(player.spin))
+	player.cool = 1.0 / rate
+	shoot(gs)
+	return true
+
+## One round leaves the gun (all its pellets): bullets in the gun's own
+## style, a muzzle flash, a spent casing, recoil bloom and a screen kick.
+func shoot(gs: Dictionary):
+	if int(player.ammo) <= 0:
+		return
 	player.ammo = int(player.ammo) - 1
-	player.cool = 1.0 / float(gs.rate)
-	var spread: float = float(gs.spread) * (0.4 if player.aim else 1.0)
+	var spread: float = float(gs.spread) * (1.0 + float(player.get("bloom", 0.0))) * (0.4 if player.aim else 1.0)
+	player.bloom = minf(1.8, float(player.get("bloom", 0.0)) + float(gs.get("kick", 0.1)))
 	# v0.26 crafted guns: a charge rifle's capacitor fills between shots
 	var dmg := float(gs.dmg)
+	var charged := 1.0
 	if gs.has("charge"):
 		var idle: float = t - float(player.get("last_shot", -99.0))
-		dmg *= 1.0 + float(gs.get("charge_k", 1.0)) * clampf(idle / float(gs.charge), 0.0, 1.0)
+		charged = clampf(idle / float(gs.charge), 0.0, 1.0)
+		dmg *= 1.0 + float(gs.get("charge_k", 1.0)) * charged
 	player.last_shot = t
 	# up against a wall or a crate the muzzle is inside it: fire from the body
-	var muzzle: Vector2 = player.p + aim * 12.0
+	var reach := 22.0 if str(gs.get("hold", "rifle")) == "rifle" else 14.0
+	var muzzle: Vector2 = player.p + aim * reach
 	if not los(player.p, muzzle):
 		muzzle = player.p
+	var shot := str(gs.get("shot", "tracer"))
+	var speed := float(gs.get("speed", BULLET_SPEED))
+	var col := Color(gs.get("col", "#ffd27a"))
 	for k in range(int(gs.pellets)):
 		var a := aim.angle() + rng.randf_range(-spread, spread)
-		var b := {"p": muzzle, "v": Vector2.from_angle(a) * BULLET_SPEED, "dmg": dmg, "player": true,
-			"life": float(gs.range) / BULLET_SPEED, "col": Color(gs.get("col", "#ffd27a"))}
-		for f in ["bounce", "pierce", "leech"]:
+		var sp := speed * (rng.randf_range(0.86, 1.08) if shot == "pellet" else 1.0)
+		var life := float(gs.range) / sp * (rng.randf_range(0.7, 1.0) if shot == "pellet" else 1.0)
+		var b := {"p": muzzle, "o": muzzle, "v": Vector2.from_angle(a) * sp, "dmg": dmg, "player": true,
+			"life": life, "life0": life, "col": col, "shot": shot}
+		if shot == "grenade":
+			# lobbed: it lands at the cursor (or its range) and bursts there
+			var to: Vector2 = mouse_room() if bot == null and not g.smoke and g.controls.device != "pad" and not g.touch else player.p + aim * float(gs.range)
+			var dist := clampf(muzzle.distance_to(to), 60.0, float(gs.range))
+			b.life = dist / sp
+			b.life0 = b.life
+			b.nade = true
+			b.blast = float(gs.get("blast", 60.0))
+		for f in ["bounce", "pierce", "leech", "knock"]:
 			if gs.has(f):
 				b[f] = gs[f]
 		if gs.has("burst"):
 			b.burst = float(gs.burst)
 			b.frags = int(gs.get("frags", 6))
 		bullets.append(b)
-	g.audio.play("pulse", Vector2.ZERO, -6.0)
+	flashes.append({"p": muzzle, "a": aim.angle(), "t": 0.07, "t0": 0.07, "size": float(gs.get("flash", 6.0)) * (1.0 + charged * 0.5 if gs.has("charge") else 1.0), "col": col, "shot": shot})
+	var cs := str(gs.get("casing", ""))
+	if cs != "" and casings.size() < 60:
+		var side := Vector2.from_angle(aim.angle() - PI * 0.5)
+		casings.append({"p": player.p + aim * 6.0 + side * 3.0, "v": side * rng.randf_range(50.0, 85.0) - aim * rng.randf_range(5.0, 25.0),
+			"z": GUN_H - 2.0, "vz": rng.randf_range(40.0, 70.0), "t": 1.4, "col": Color("#d9a84a") if cs == "brass" else Color("#c8302a"), "spin": rng.randf() * TAU, "big": cs == "shell"})
+	shake = maxf(shake, float(gs.get("shake", 0.05)))
+	g.audio.play(str(gs.get("sfx", "pulse")) if g.audio.streams.has(str(gs.get("sfx", ""))) else "pulse", Vector2.ZERO, -6.0)
+	if str(gs.get("fire", "")) == "pump":
+		player.pump_t = t + 0.35        # racking the slide half a beat after the shot
 	alert_near(player.p, hear_r())
 	if int(player.ammo) <= 0:
 		reload()
-	return true
 
 # ------------------------------------------------------------- grenades, melee
 
@@ -1152,8 +1240,7 @@ func nade_z(nd: Dictionary) -> float:
 	var k := clampf(float(nd.t) / float(nd.fly), 0.0, 1.0)
 	return sin(k * PI) * 26.0 + 2.0
 
-func explode(p: Vector2, by_player: bool):
-	var r: float = NADE.r
+func explode(p: Vector2, by_player: bool, r: float = NADE.r, dmg: float = NADE.dmg):
 	blasts.append({"p": p, "t": 0.45, "r": r})
 	for k in range(10):
 		sparks.append({"p": p + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.0, r * 0.7), "t": rng.randf_range(0.3, 0.6), "col": Color(1.0, rng.randf_range(0.4, 0.8), 0.2)})
@@ -1169,13 +1256,13 @@ func explode(p: Vector2, by_player: bool):
 			e.shield_down = SHIELD_DOWN
 			if e.state == "patrol":
 				e.state = "fight"
-			hurt_enemy(e, float(NADE.dmg) * (1.0 - 0.6 * dd / r) * (1.0 if by_player else 0.5), p, true)
+			hurt_enemy(e, dmg * (1.0 - 0.6 * dd / r) * (1.0 if by_player else 0.5), p, true)
 	var pd: float = player.p.distance_to(p)
 	if pd < r and los(p, player.p):
-		hurt_player(float(NADE.dmg) * (1.0 - 0.6 * pd / r) * (NADE_SELF if by_player else 0.6), p, true)
+		hurt_player(dmg * (1.0 - 0.6 * pd / r) * (NADE_SELF if by_player else 0.6), p, true)
 	for a in allies:
 		if not a.down and a.p.distance_to(p) < r and los(p, a.p):
-			hurt_ally(a, float(NADE.dmg) * 0.3, p)
+			hurt_ally(a, dmg * 0.3, p)
 	alert_near(p, hear_r() * 1.3)
 
 ## A quick strike in front of you.
@@ -1717,10 +1804,24 @@ func hurt_enemy(e: Dictionary, dmg: float, from: Vector2, blast := false):
 			drops.append({"p": e.p, "items": its, "kind": "body", "name": ("%s's body" % str(e.name)) if e.boss else (str(ROLES[e.role].name) if ROLES.has(str(e.get("role", ""))) else str(foe.name).trim_suffix("s"))})
 
 func step_bullets(dt: float):
+	step_gun_fx(dt)
 	var frags: Array = []
 	for b in bullets:
 		var np: Vector2 = b.p + b.v * dt
 		b.life = float(b.life) - dt
+		# launcher rounds: burst where they land, on a wall or on a body
+		if b.get("nade", false):
+			var hit_body := false
+			for e in enemies:
+				if not e.dead and Geometry2D.get_closest_point_to_segment(e.p, b.p, np).distance_to(e.p) < 10.0:
+					hit_body = true
+					break
+			if float(b.life) <= 0.0 or hit_body or not los(b.p, np):
+				explode(b.p if not los(b.p, np) else np, true, float(b.blast), float(b.dmg))
+				b.life = -1.0
+				continue
+			b.p = np
+			continue
 		# flechette slug (Scatterhawk): bursts into fragments a short way out
 		if float(b.get("burst", 0.0)) > 0.0:
 			b.burst = float(b.burst) - dt
@@ -1751,6 +1852,10 @@ func step_bullets(dt: float):
 				var e: Dictionary = enemies[ei]
 				if not e.dead and not (b.get("hits", []) as Array).has(ei) and Geometry2D.get_closest_point_to_segment(e.p, b.p, np).distance_to(e.p) < 10.0:
 					hurt_enemy(e, float(b.dmg), b.get("from", player.p))
+					# shotgun pellets and heavy slugs shove the target back
+					if float(b.get("knock", 0.0)) > 0.0 and not e.dead and not flies(e):
+						e.p = move(e.p, (b.v as Vector2).normalized() * float(b.knock), 7.0)
+					sparks.append({"p": e.p, "t": 0.12, "col": b.col})
 					if float(b.get("leech", 0.0)) > 0.0:
 						player.hp = minf(g.personal.max_hp(), float(player.hp) + float(b.dmg) * float(b.leech))
 					# a charged Arc-9 slug punches through
@@ -1785,7 +1890,32 @@ func step_bullets(dt: float):
 				b.life = -1.0
 		b.p = np
 	bullets.append_array(frags)
+	for b in bullets:
+		if float(b.life) <= 0.0 and str(b.get("shot", "")) == "beam":
+			trails.append({"a": b.o, "b": b.p, "t": 0.3, "col": b.col})
 	bullets = bullets.filter(func(b): return float(b.life) > 0.0)
+
+## Flashes fade, casings tumble out, bounce once and settle, beam trails
+## fade out.
+func step_gun_fx(dt: float):
+	for f in flashes:
+		f.t = float(f.t) - dt
+	flashes = flashes.filter(func(f): return float(f.t) > 0.0)
+	for c in casings:
+		c.t = float(c.t) - dt
+		if float(c.z) > 0.0 or float(c.vz) > 0.0:
+			c.p = (c.p as Vector2) + (c.v as Vector2) * dt
+			c.vz = float(c.vz) - 420.0 * dt
+			c.z = float(c.z) + float(c.vz) * dt
+			c.spin = float(c.spin) + dt * 18.0
+			if float(c.z) <= 0.0:
+				c.z = 0.0
+				c.vz = -float(c.vz) * 0.3 if absf(float(c.vz)) > 40.0 else 0.0
+				c.v = (c.v as Vector2) * 0.4
+	casings = casings.filter(func(c): return float(c.t) > 0.0)
+	for tr in trails:
+		tr.t = float(tr.t) - dt
+	trails = trails.filter(func(tr): return float(tr.t) > 0.0)
 
 # ------------------------------------------------------------- objective
 
@@ -3194,9 +3324,17 @@ func draw_room(v):
 	v.add_light(exit_p, 30.0, 90.0, Color(0.4, 1.0, 0.6) if objective.done else Color(0.4, 0.8, 1.0), 0.9)
 	var nb := 0
 	for b in bullets:
+		if b.get("nade", false):
+			var k: float = 1.0 - float(b.life) / maxf(0.01, float(b.life0))
+			var z := GUN_H * (1.0 - k) + sin(k * PI) * 34.0
+			v.put("vx_foot_grenade", b.p, t * 14.0, 1.0, Color(0, 0, 0, 1), ground_lift(b.p) + z, b.p.y + 0.2)
+			v.add_light(b.p, ground_lift(b.p) + z, 26.0, b.col, 0.6)
+			continue
 		if nb < 10 and visible_at(b.p, 20.0):
 			v.add_light(b.p, GUN_H, 40.0, b.col, 0.8)
 			nb += 1
+	for f in flashes:
+		v.add_light(f.p, GUN_H + deck_z, float(f.size) * 9.0, f.col, 1.4 * float(f.t) / float(f.t0))
 
 ## Height of the ground at p (flat in a station; terraces on a planet; a
 ## ship's deck slab in ship mode).
@@ -3264,9 +3402,7 @@ func draw_combat_fx(lift: Callable):
 ## lifted to gun height).
 func draw_fx():
 	var lift := Vector2(0, -(GUN_H + deck_z) * vox.view_tan)
-	for b in bullets:
-		var tail: Vector2 = b.p - b.v.normalized() * 14.0
-		fx_node.draw_line(tail + lift, b.p + lift, b.col, 2.0)
+	draw_gun_fx(lift)
 	for s in sparks:
 		fx_node.draw_circle(s.p + lift, 10.0 * (1.0 - s.t), Color(s.col.r, s.col.g, s.col.b, s.t))
 	draw_ally_fx(lift)
@@ -3277,13 +3413,74 @@ func draw_fx():
 			var c: Vector2 = cg.p + Vector2(0, -26.0 * vox.view_tan - 4.0 + sin(t * 4.0) * 2.0)
 			var pts := PackedVector2Array([c + Vector2(0, -4), c + Vector2(4, 0), c + Vector2(0, 4), c + Vector2(-4, 0), c + Vector2(0, -4)])
 			fx_node.draw_polyline(pts, Color(0.35, 0.9, 1.0, 0.9), 1.5)
-	if player.aim and not dead:
-		fx_node.draw_line(player.p + lift + aim * 14.0, player.p + lift + aim * 140.0, Color(1.0, 0.3, 0.2, 0.35), 1.0)
+	if (player.aim or (player.get("stance", false) and stats().get("laser", false))) and not dead:
+		fx_node.draw_line(player.p + lift + aim * 14.0, player.p + lift + aim * (140.0 if not stats().get("laser", false) else 320.0), Color(1.0, 0.3, 0.2, 0.35), 1.0)
 	for e in enemies:
 		if not e.dead and (e.boss or float(e.hp) < float(e.max_hp)) and visible_at(e.p, 20.0):
 			var top: Vector2 = e.p + Vector2(-10, -40.0 * vox.view_tan - 6.0)
 			fx_node.draw_rect(Rect2(top, Vector2(20, 2.5)), Color(0, 0, 0, 0.6))
 			fx_node.draw_rect(Rect2(top, Vector2(20.0 * float(e.hp) / float(e.max_hp), 2.5)), Color(1.0, 0.3, 0.2))
+
+## Rounds in each gun's own style, beam trails, muzzle flashes and spent
+## casings (room space; lift is gun height). Enemy rounds stay plain
+## tracers.
+func draw_gun_fx(lift: Vector2):
+	for tr in trails:
+		var k: float = float(tr.t) / 0.3
+		var c: Color = tr.col
+		fx_node.draw_line((tr.a as Vector2) + lift, (tr.b as Vector2) + lift, Color(c.r, c.g, c.b, 0.5 * k), 1.0 + 2.0 * k)
+	for b in bullets:
+		if b.get("nade", false):
+			continue          # a voxel grenade in draw_room()
+		var dir: Vector2 = (b.v as Vector2).normalized()
+		var p: Vector2 = (b.p as Vector2) + lift
+		var col: Color = b.col
+		match str(b.get("shot", "")):
+			"needle":
+				fx_node.draw_line(p - dir * 20.0, p, Color(col.r, col.g, col.b, 0.85), 1.1)
+			"slug":
+				fx_node.draw_line(p - dir * 12.0, p, col, 3.6)
+				fx_node.draw_line(p - dir * 6.0, p, Color(1, 1, 1, 0.9), 1.6)
+			"pellet":
+				var k2: float = clampf(float(b.life) / maxf(0.01, float(b.get("life0", 1.0))), 0.0, 1.0)
+				fx_node.draw_line(p - dir * 7.0, p, Color(col.r, col.g, col.b, 0.35 + 0.6 * k2), 1.4)
+				fx_node.draw_circle(p, 1.3, Color(1.0, 0.95, 0.8, 0.5 + 0.5 * k2))
+			"beam":
+				var o: Vector2 = (b.o as Vector2) + lift
+				var tail := p - dir * minf(260.0, p.distance_to(o))
+				fx_node.draw_line(tail, p, Color(col.r, col.g, col.b, 0.35), 3.0)
+				fx_node.draw_line(p - dir * 40.0, p, Color(1, 1, 1, 0.95), 1.6)
+			"plasma":
+				fx_node.draw_circle(p, 5.5, Color(col.r, col.g, col.b, 0.35))
+				fx_node.draw_circle(p, 3.2, col)
+				fx_node.draw_circle(p, 1.6, Color(1, 1, 1, 0.95))
+			"bolt":
+				fx_node.draw_line(p - dir * 26.0, p, Color(col.r, col.g, col.b, 0.5), 4.0)
+				fx_node.draw_line(p - dir * 20.0, p, Color(1, 1, 1, 0.9), 1.5)
+			"tracer":
+				fx_node.draw_line(p - dir * 18.0, p, col, 2.2)
+				fx_node.draw_line(p - dir * 7.0, p, Color(1, 1, 0.9, 0.9), 1.0)
+			_:
+				fx_node.draw_line(p - dir * 14.0, p, col, 2.0)
+	for f in flashes:
+		var k3: float = float(f.t) / float(f.t0)
+		var c3: Color = f.col
+		var at: Vector2 = (f.p as Vector2) + lift
+		var fwd := Vector2.from_angle(float(f.a))
+		var sd := Vector2(-fwd.y, fwd.x)
+		var sz: float = float(f.size) * (0.6 + 0.4 * k3)
+		var wide := 0.75 if str(f.shot) == "pellet" else (0.25 if str(f.shot) == "beam" else 0.45)
+		var long := 2.6 if str(f.shot) == "beam" else 1.6
+		var pts := PackedVector2Array([at - sd * sz * 0.3, at + fwd * sz * long * 0.5 - sd * sz * wide, at + fwd * sz * long,
+			at + fwd * sz * long * 0.5 + sd * sz * wide, at + sd * sz * 0.3])
+		fx_node.draw_colored_polygon(pts, Color(c3.r, c3.g * 0.9 + 0.1, c3.b * 0.6, 0.75 * k3))
+		fx_node.draw_line(at - sd * sz * 0.7, at + sd * sz * 0.7, Color(1.0, 0.9, 0.6, 0.6 * k3), 1.2)
+		fx_node.draw_circle(at + fwd * sz * 0.3, sz * 0.35, Color(1, 1, 0.92, 0.95 * k3))
+	for c in casings:
+		var cp: Vector2 = (c.p as Vector2) + Vector2(0, -(deck_z + float(c.z)) * vox.view_tan)
+		var ax := Vector2.from_angle(float(c.spin)) * (1.6 if c.big else 1.0)
+		var fade := clampf(float(c.t) / 0.4, 0.0, 1.0)
+		fx_node.draw_line(cp - ax, cp + ax, Color(c.col.r, c.col.g, c.col.b, fade), 1.6 if c.big else 1.1)
 
 ## Ship mode: a pulsing white ring and raised-hands mark over a captain
 ## who has surrendered.

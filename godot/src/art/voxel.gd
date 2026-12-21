@@ -93,16 +93,20 @@ func adopt(name: String, tex: Texture2D):
 ## World-space footprint of a sprite.
 func size_of(name: String) -> Vector2:
 	var s = sprite(name)
-	return Vector2(s.w, s.h) * VOXEL if s != null else Vector2.ZERO
+	return Vector2(s.w, s.h) * VOXEL * float(s.get("fine", 1.0)) if s != null else Vector2.ZERO
 
 ## Queue a voxel sprite centred at pos (ground plane). tint: r/g = mineral
 ## tint indices (/255), b = heat flash (0..1). lift raises it (world units)
 ## above the plane, e.g. machinery standing on a deck. order: sort key
 ## override (defaults to pos.y, so nearer objects draw over farther ones).
+## A model built at a finer voxel than the world's (its manifest's "fine",
+## e.g. 0.5 for the guns and suits at twice the body's resolution) is drawn
+## at that scale on top of the one asked for, so callers needn't know.
 func put(name: String, pos: Vector2, angle: float, scale := 1.0, tint := Color(0, 0, 0, 1), lift := 0.0, order = null):
 	var s = sprite(name)
 	if s == null:
 		return
+	scale *= float(s.get("fine", 1.0))
 	var atlas: bool = s.get("volume_atlas", false)
 	if atlas:
 		tint.g = 1.0              # tells the shader the texture is a volume atlas

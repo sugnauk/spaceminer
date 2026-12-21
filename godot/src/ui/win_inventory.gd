@@ -68,9 +68,9 @@ func build_body(box: VBoxContainer, after: Callable, width: float):
 	var at_ship: bool = lo.at_ship()
 	var cls: int = p.suit_class()
 	box.add_child(ui.header("Your suit  //  %s" % Suits.CLASS_NAMES[cls].to_upper()))
-	box.add_child(ui.wrap_lbl("Health %d · armour %d%% · shield %d · speed %d%% · %d drawn + %d stowed weapons · %d inventory slots" % [
+	box.add_child(ui.wrap_lbl("Health %d · armour %d%% · shield %d · speed %d%% · carries %s · %d inventory slots" % [
 		int(p.max_hp()), int(round(p.armour_cut() * 100.0)), int(p.max_shield()), int(round(p.suit_speed() * 100.0)),
-		p.equip_slots(), p.stow_slots(), lo.capacity()], 8, Color(Suits.CLASS_COL[cls]), width))
+		p.carry_text(), lo.capacity()], 8, Color(Suits.CLASS_COL[cls]), width))
 	# suit slots: helmet, core, legs, backpack
 	var lk: Dictionary = p.look()
 	var suit_tiles: Array = []
@@ -89,20 +89,23 @@ func build_body(box: VBoxContainer, after: Callable, width: float):
 		var sl2: String = t.sl
 		return {"sub": "%s slot · %s" % [names[sl2], "Into your ship's storage" if at_ship else "Into your inventory"],
 			"acts": [["Take off", func(): lo.take_off(sl2), str(t.worn) == ""]]}, after, width)
-	# weapons: drawn slots, then stowed slots
+	# weapons: ready slots (big guns on your back, then the sidearm), then
+	# spare guns riding in your inventory
 	var guns: Array = lo.equipped()
 	var stow: Array = lo.stowed()
 	var ne: int = p.equip_slots()
-	var ns: int = p.stow_slots()
-	_caption(box, "LOADOUT  %d / %d drawn  ·  %d / %d stowed" % [guns.size(), ne, stow.size(), ns])
+	var ns: int = stow.size()
+	_caption(box, "WEAPONS  %d big + %d sidearm ready of %s  ·  %d spare in your inventory" % [lo.ready_of("big"), lo.ready_of("side"), p.carry_text(), ns])
 	var room_wall: bool = gr.rack().size() < int(gr.capacity().guns)
 	var drawn := clampi(int(p.st().gun), 0, maxi(0, guns.size() - 1))
 	var wt: Array = []
 	for i in range(guns.size()):
+		var big_i: bool = p.gun_cls(str(guns[i].key)) == "big"
 		wt.append({"key": "d%d" % i, "i": i, "stowed": false, "name": p.gun_name(guns[i]), "col": _rcol(guns[i]), "icon": "gun", "x": i, "y": 0,
-			"tip": "In your hand" if i == drawn else "Drawn (keys 1-3)"})
+			"tip": ("In your hands" if i == drawn else ("On your back" if big_i else "In your thigh holster")) + " (key %d)" % (i + 1)})
 	for i in range(stow.size()):
-		wt.append({"key": "s%d" % i, "i": i, "stowed": true, "name": p.gun_name(stow[i]), "col": _rcol(stow[i]), "icon": "gun", "x": ne + i, "y": 0, "tip": "Stowed"})
+		wt.append({"key": "s%d" % i, "i": i, "stowed": true, "name": p.gun_name(stow[i]), "col": _rcol(stow[i]), "icon": "gun", "x": ne + i, "y": 0,
+			"tip": "Spare, in your inventory (%d slots)" % lo.gun_slots(str(stow[i].key))})
 	var wg: Array = []
 	for i in range(ne + ns):
 		wg.append("gun")
@@ -110,7 +113,9 @@ func build_body(box: VBoxContainer, after: Callable, width: float):
 		var gi: int = t.i
 		var acts: Array = []
 		if not t.stowed:
-			acts.append(["Stow", func(): lo.stow_equipped(gi), guns.size() <= 1 or stow.size() >= ns, "One weapon always stays drawn" if guns.size() <= 1 else ""])
+			var room: bool = lo.free_slots() >= lo.gun_slots(str(guns[gi].key))
+			acts.append(["Stow", func(): lo.stow_equipped(gi), guns.size() <= 1 or not room,
+				"One weapon always stays ready" if guns.size() <= 1 else ("" if room else "No room in your inventory")])
 			if at_ship:
 				acts.append(["Hang on the wall", func(): gr.gun_to_ship(gi), guns.size() <= 1 or not room_wall,
 					"Your last weapon stays on you" if guns.size() <= 1 else ("" if room_wall else "The weapon wall is full")])
@@ -120,7 +125,7 @@ func build_body(box: VBoxContainer, after: Callable, width: float):
 				acts.append(["Hang on the wall", func():
 					gr.rack().append(stow[gi])
 					stow.remove_at(gi), not room_wall])
-		return {"sub": ("Stowed in your inventory" if t.stowed else ("Drawn, in your hand" if gi == drawn else "Drawn")), "acts": acts}, after, width)
+		return {"sub": t.tip, "acts": acts}, after, width)
 	# belt: medpens, then the food pouch, one slot each
 	var meds := int(p.st().medpens)
 	var pouch: Dictionary = gr.st().pouch
@@ -203,7 +208,6 @@ func build_storage(box: VBoxContainer, after: Callable, width: float):
 	# weapon wall
 	var rk: Array = gr.rack()
 	_caption(box, "WEAPON WALL  %d / %d" % [rk.size(), int(cap.guns)])
-	var full_body: bool = not lo.can_carry_gun()
 	var rt: Array = []
 	var rg: Array = []
 	for i in range(rk.size()):
@@ -212,8 +216,9 @@ func build_storage(box: VBoxContainer, after: Callable, width: float):
 		rg.append("gun")
 	_grid(box, "wall", {"cells": maxi(1, int(cap.guns)), "tiles": rt, "ghosts": rg}, func(t):
 		var ri: int = t.i
+		var full_body: bool = not lo.can_carry(str(rk[ri].get("key", "pistol")))
 		return {"sub": "On the weapon wall", "acts": [["Take", func(): gr.gun_to_body(ri), full_body or not at_ship,
-			("Your %s core carries %d + %d weapons" % [Suits.CLASS_NAMES[p.suit_class()].to_lower(), p.equip_slots(), p.stow_slots()]) if full_body else aboard]]}, after, width)
+			("You carry %s, and your inventory has no room for a spare" % p.carry_text()) if full_body else aboard]]}, after, width)
 	# armour stands and lockers
 	var pieces: Array = gr.stored_pieces()
 	_caption(box, "ARMOUR STANDS AND LOCKERS")
@@ -496,5 +501,5 @@ class LootPanel extends Control:
 		box.add_child(ui.hbox(row))
 		box.add_child(HSeparator.new())
 		var p = g.personal
-		box.add_child(ui.lbl("YOUR INVENTORY  %d / %d slots  ·  weapons %d + %d of %d + %d" % [lo.used(), lo.capacity(), lo.equipped().size(), lo.stowed().size(), p.equip_slots(), p.stow_slots()], 8, ui.C_CYAN))
+		box.add_child(ui.lbl("YOUR INVENTORY  %d / %d slots  ·  weapons %d ready of %d, %d spare" % [lo.used(), lo.capacity(), lo.equipped().size(), p.equip_slots(), lo.stowed().size()], 8, ui.C_CYAN))
 		SlotGrid.add(g, box, sel, "pack", {"cells": lo.capacity(), "tiles": SlotGrid.item_tiles(lo, lo.pack())}, Callable(), rebuild, 400.0)

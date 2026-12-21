@@ -19,8 +19,8 @@ colour: the ore's own colour for ore crates.
 
 The armour stand shares the character layer box (14x12x22, feet at z=0,
 facing +x), so the game draws a stored vx_chr_torso_* / vx_chr_helmet_*
-layer straight on top of it. Guns (vx_int_gun_*) stand upright, profile in
-the x-z plane, to hang in front of the weapon wall.
+layer straight on top of it. The guns hung in front of the weapon wall
+(vx_int_gun_*) come from guns.py.
 """
 import os
 import sys
@@ -218,36 +218,6 @@ def build_weapon_wall():
     return m
 
 
-GUNS = {
-    # key: (height, width, body, accent)
-    "pistol": (8, 4, "gunmetal", "steel"),
-    "smg": (11, 5, "gunmetal2", "orange"),
-    "rifle": (15, 4, "gunmetal", "olive"),
-    "shotgun": (14, 5, "dark", "brass"),
-    "energy": (14, 5, "white", "cyan"),
-}
-
-
-def build_gun(key):
-    """A personal weapon standing upright on its stock (barrel up), its
-    profile in the x-z plane facing the camera."""
-    h, w, body, acc = GUNS[key]
-    m = V.Model(8, 4, 16)
-    # stock / grip at the bottom, receiver, barrel to the top
-    m.box(-2, -1, 0, 1, 1, 3, body)
-    m.box(-1, -1, 3, 2, 1, h * 0.55, body)
-    m.box(0, -1, 3, 0 + (w - 2), 1, 5, acc)
-    m.box(-0.5, -0.5, h * 0.55, 0.5, 0.5, h, "steel")
-    m.box(-1, -1, h * 0.4, 1, 1, h * 0.5, acc)
-    if key == "shotgun":
-        m.box(-1, -1, h * 0.55, 1, 1, h * 0.75, "brass")
-    if key == "energy":
-        m.box(-0.5, -1, h * 0.6, 0.5, 1, h - 1, "cyan")
-    if key == "rifle":
-        m.box(1, -1, h * 0.45, 2, 1, h * 0.5 + 2, "steel2")
-    return m
-
-
 # ================================================================ fittings
 
 
@@ -385,8 +355,7 @@ MODELS = {
 }
 for _f in range(5):
     MODELS["vx_int_fridge_%d" % _f] = (lambda f=_f: build_fridge(f))
-for _g in GUNS:
-    MODELS["vx_int_gun_" + _g] = (lambda k=_g: build_gun(k))
+# the guns on the walls (vx_int_gun_*) come from guns.py, one model per gun
 
 
 def main():

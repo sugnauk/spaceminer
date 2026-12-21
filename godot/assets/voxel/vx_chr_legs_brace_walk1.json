@@ -1,12 +1,13 @@
 {
  "name": "vx_chr_legs_brace_walk1",
  "voxel": 1.5,
- "w": 20,
- "h": 18,
+ "w": 38,
+ "h": 34,
  "pad": 1,
- "depth": 26,
+ "depth": 52,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
- "facing": "+x"
+ "facing": "+x",
+ "fine": 0.5
 }

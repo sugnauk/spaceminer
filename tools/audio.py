@@ -876,6 +876,50 @@ def v025():
     # music25() wrote the 16 s combat stems and the explore stem; the v0.80
     # score (score()) writes their longer replacements
 
+def gun_sfx():
+    """Gun overhaul: one report per kind of gun, so a pistol, a shotgun and
+    a marksman rifle sound as different as they look, plus the shotgun's
+    pump. Own random stream so the other sounds stay byte-identical."""
+    r = np.random.default_rng(9090)
+
+    def nz(n):
+        return r.uniform(-1, 1, n)
+
+    def shot(d, crack_hz, body_hz, body_f0, body_f1, crack=1.0, body=1.0, tail=0.0, tail_d=0.3, tail_lp=900):
+        n = int(SR * d)
+        x = highpass(nz(n), crack_hz) * env(n, 0.0005, 0.012) * crack
+        x += lp_fast(nz(n), body_hz) * env(n, 0.001, d * 0.25) * body
+        x += sine(np.linspace(body_f0, body_f1, n), d) * env(n, 0.001, d * 0.2) * body * 0.8
+        if tail:
+            x += lp_fast(nz(n), tail_lp) * env(n, 0.01, tail_d) * tail
+        return x
+
+    write_wav("gun_light", norm(shot(0.16, 2500, 2200, 220, 90, 0.9, 0.7, 0.25, 0.08), 0.6))
+    write_wav("gun_smg", norm(shot(0.08, 3000, 2600, 260, 120, 0.8, 0.6), 0.5))
+    write_wav("gun_rifle", norm(shot(0.22, 2000, 1800, 180, 70, 1.0, 0.9, 0.35, 0.1, 1200), 0.7))
+    write_wav("gun_heavy", norm(shot(0.4, 1500, 1400, 140, 45, 1.0, 1.2, 0.6, 0.18, 800), 0.85))
+    write_wav("gun_shotgun", norm(shot(0.55, 1200, 1100, 110, 38, 0.8, 1.5, 0.9, 0.22, 700), 0.9))
+    write_wav("gun_lmg", norm(shot(0.12, 1800, 1500, 150, 70, 0.9, 1.0, 0.3, 0.05), 0.6))
+    dm = shot(0.7, 3500, 2400, 200, 60, 1.3, 0.8, 0.5, 0.3, 1600)
+    dm += sine(2600.0, 0.7) * env(int(SR * 0.7), 0.001, 0.05) * 0.15          # the ring of the crack
+    write_wav("gun_dmr", norm(dm, 0.85))
+    n = int(SR * 0.3)
+    th = sine(np.linspace(140, 55, n), 0.3) * env(n, 0.002, 0.07) + lp_fast(nz(n), 600) * env(n, 0.001, 0.05) * 0.6
+    write_wav("gun_thump", norm(th, 0.8))
+    n = int(SR * 0.22)
+    fr = np.linspace(1400, 260, n)
+    pl = square(fr, 0.22, 0.35) * env(n, 0.001, 0.07) * 0.6 + sine(fr * 0.5, 0.22) * env(n, 0.001, 0.1)
+    write_wav("gun_plasma", norm(lp_fast(pl, 4000), 0.55))
+    n = int(SR * 0.3)
+    pm = np.zeros(n)
+    for at, f in ((0.0, 1800), (0.16, 1300)):
+        s0 = int(SR * at)
+        m = int(SR * 0.05)
+        pm[s0:s0 + m] += highpass(nz(m), f) * env(m, 0.0005, 0.012)
+        pm[s0:s0 + m] += sine(380.0, 0.05)[:m] * env(m, 0.0005, 0.01) * 0.5
+    write_wav("pump", norm(pm, 0.55))
+
+
 if __name__ == "__main__":
     import sys
     if "--mining" in sys.argv:
@@ -890,6 +934,9 @@ if __name__ == "__main__":
         ONLY_BED = sys.argv[i + 1] if i + 1 < len(sys.argv) else ""
         system_beds()
         raise SystemExit
+    if "--guns" in sys.argv:
+        gun_sfx()
+        raise SystemExit
     if "--v025" in sys.argv:
         v025()
         raise SystemExit
@@ -899,3 +946,4 @@ if __name__ == "__main__":
     v025()
     score()
     hangar_door_sfx()
+    gun_sfx()

@@ -488,7 +488,7 @@ func gun_to_base(i: int) -> bool:
 	return true
 
 func gun_from_base(i: int) -> bool:
-	if i < 0 or i >= guns().size() or not g.loadout.can_carry_gun():
+	if i < 0 or i >= guns().size() or not g.loadout.can_carry(str(guns()[i].get("key", "pistol"))):
 		return false
 	g.loadout.give_gun(guns()[i], false)
 	guns().remove_at(i)

@@ -103,7 +103,7 @@ func gun_to_ship(i: int) -> bool:
 
 func gun_to_body(i: int) -> bool:
 	var rk: Array = rack()
-	if i < 0 or i >= rk.size() or not g.loadout.can_carry_gun():
+	if i < 0 or i >= rk.size() or not g.loadout.can_carry(str(rk[i].get("key", "pistol"))):
 		return false
 	g.loadout.give_gun(rk[i], false)
 	rk.remove_at(i)

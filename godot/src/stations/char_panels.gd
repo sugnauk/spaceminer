@@ -433,8 +433,8 @@ class SuitShop extends Base:
 				else:
 					_piece_row(tab, k)
 		box.add_child(HSeparator.new())
-		box.add_child(g.ui.lbl("Now: health %d · armour %d%% · shield %d · speed %d%% · %d slots · %d + %d weapons" % [int(p.max_hp()), int(round(p.armour_cut() * 100.0)),
-			int(p.max_shield()), int(round(p.suit_speed() * 100.0)), p.pack_slots(), p.equip_slots(), p.stow_slots()], 8, g.ui.C_TEXT))
+		box.add_child(g.ui.lbl("Now: health %d · armour %d%% · shield %d · speed %d%% · %d slots · carries %s" % [int(p.max_hp()), int(round(p.armour_cut() * 100.0)),
+			int(p.max_shield()), int(round(p.suit_speed() * 100.0)), p.pack_slots(), p.carry_text()], 8, g.ui.C_TEXT))
 		box.add_child(g.ui.btn("Done", close))
 
 	func _retint():

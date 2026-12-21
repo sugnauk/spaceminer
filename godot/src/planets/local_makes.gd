@@ -205,7 +205,7 @@ func buy(item: Dictionary) -> bool:
 			g.notify("Not enough credits", Color("#ff8a4a"))
 			return false
 		var lo = g.get("loadout")
-		if lo != null and not lo.can_carry_gun() and not lo.ship_room_gun():
+		if lo != null and not lo.can_carry(str(item.key)) and not lo.ship_room_gun():
 			g.notify("No room: your loadout, inventory and weapon wall are full", Color("#ff8a4a"))
 			return false
 		g.S.credits = float(g.S.credits) - float(d.price)

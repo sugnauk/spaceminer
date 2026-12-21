@@ -1,11 +1,10 @@
 extends RefCounted
 ## Personal inventory and loadout (v0.35), built around looting on foot.
 ##
-##  * Weapons: your suit class (personal.suit_class(), the torso core) sets
-##    how many weapons you have drawn in the loadout (personal st.guns,
-##    keys 1-3) and how many more ride stowed in your inventory (st.stowed):
-##    light 1 + 1, medium 2 + 1, heavy 3 + 2. A lighter core sends the
-##    extras to your ship's weapon wall.
+##  * Weapons (gun overhaul): one big gun and one sidearm ready (personal
+##    st.guns, keys 1-3), two big guns with a weapon-mount backpack. Spare
+##    guns ride in your inventory (st.stowed) at GUN_SIZE slots each; past
+##    that they go to your ship's weapon wall.
 ##  * Pack: everything else you pick up rides in your inventory slots
 ##    (personal.pack_slots(): the core's and legs' pockets plus a backpack).
 ##    Items: loot valuables (LOOT), suit pieces ("suit:<slot>:<key>").
@@ -136,7 +135,7 @@ func capacity() -> int:
 	return p().pack_slots()
 
 func used() -> int:
-	var n := 0
+	var n := stowed_slots()
 	for it in pack():
 		n += slots_for(str(it.k), int(it.n))
 	return n
@@ -262,6 +261,11 @@ func take_off(sl: String) -> bool:
 	return true
 
 # ---------------------------------------------------------------- weapons
+# Gun overhaul: you carry guns by kind, not by suit class. Ready guns
+# (personal st.guns, keys 1-3) are your big guns (on your back, one or two
+# with a weapon-mount backpack) and one sidearm (on your thigh), big guns
+# first. Spare guns ride in your inventory (st.stowed), each taking
+# GUN_SIZE pack slots; past that they go to your ship's weapon wall.
 
 func equipped() -> Array:
 	return p().st().guns
@@ -271,19 +275,64 @@ func stowed() -> Array:
 		p().st()["stowed"] = []
 	return p().st().stowed
 
+static func gun_key(gd: Dictionary) -> String:
+	return str(gd.get("key", "pistol"))
+
+## Ready guns of a kind ("big" / "side").
+func ready_of(cls: String) -> int:
+	var n := 0
+	for gd in equipped():
+		if p().gun_cls(gun_key(gd)) == cls:
+			n += 1
+	return n
+
+func ready_room(cls: String) -> bool:
+	return ready_of(cls) < (p().big_slots() if cls == "big" else 1)
+
+## Pack slots a spare gun takes.
+func gun_slots(key: String) -> int:
+	return int(p().GUN_SIZE[p().gun_cls(key)])
+
+func stowed_slots() -> int:
+	var n := 0
+	for gd in stowed():
+		n += gun_slots(gun_key(gd))
+	return n
+
+## Whether a gun of this key fits on you (ready, else in your pack).
+func can_carry(key: String) -> bool:
+	return ready_room(p().gun_cls(key)) or free_slots() >= gun_slots(key)
+
+## Any gun at all (the old check; a sidearm is the smallest).
 func can_carry_gun() -> bool:
-	return equipped().size() < p().equip_slots() or stowed().size() < p().stow_slots()
+	return ready_room("big") or ready_room("side") or free_slots() >= int(p().GUN_SIZE.side)
 
 func ship_room_gun() -> bool:
 	return g.get("gear") != null and g.gear.rack().size() < int(g.gear.capacity().guns)
 
-## Give a weapon to you: loadout, then stowed, then (allow_ship) the ship's
-## weapon wall. Returns where it went ("" if nowhere).
+## Big guns first, then the sidearm, so key 1 is always your main gun.
+## Keeps the drawn gun drawn.
+func sort_ready():
+	var eq := equipped()
+	if eq.is_empty():
+		return
+	var cur: Dictionary = eq[clampi(int(p().st().gun), 0, eq.size() - 1)]
+	var big := eq.filter(func(gd): return p().gun_cls(gun_key(gd)) == "big")
+	var side := eq.filter(func(gd): return p().gun_cls(gun_key(gd)) != "big")
+	eq.clear()
+	eq.append_array(big + side)
+	p().st().gun = maxi(0, eq.find(cur))
+
+## Give a gun to you: ready if its kind has room, then your pack, then
+## (allow_ship) the ship's weapon wall. Returns where it went ("loadout",
+## "stowed", "ship", or "" if nowhere).
 func give_gun(gd: Dictionary, allow_ship := true) -> String:
-	if equipped().size() < p().equip_slots():
+	var key := gun_key(gd)
+	if ready_room(p().gun_cls(key)):
 		equipped().append(gd)
+		sort_ready()
 		return "loadout"
-	if stowed().size() < p().stow_slots():
+	if free_slots() >= gun_slots(key):
 		stowed().append(gd)
 		return "stowed"
 	if allow_ship and g.get("gear") != null:
@@ -291,45 +340,82 @@ func give_gun(gd: Dictionary, allow_ship := true) -> String:
 		return "ship"
 	return ""
 
-## Swap a stowed weapon into the loadout (the drawn one it replaces, if
-## the loadout is full, goes into the stowed slot).
+## Swap a spare gun from your pack into your hands: it takes a free ready
+## slot of its kind, or swaps with the ready gun of that kind (the drawn one
+## if it's that kind), which goes into the pack in its place.
 func draw_stowed(i: int) -> bool:
 	var sw := stowed()
 	if i < 0 or i >= sw.size():
 		return false
 	var gd: Dictionary = sw[i]
-	sw.remove_at(i)
-	if equipped().size() < p().equip_slots():
-		equipped().append(gd)
-		p().st().gun = equipped().size() - 1
-	else:
-		var cur := clampi(int(p().st().gun), 0, equipped().size() - 1)
-		sw.insert(i, equipped()[cur])
-		equipped()[cur] = gd
+	var cls: String = p().gun_cls(gun_key(gd))
+	var eq := equipped()
+	if ready_room(cls):
+		sw.remove_at(i)
+		eq.append(gd)
+		sort_ready()
+		p().st().gun = eq.find(gd)
+		return true
+	var cur := clampi(int(p().st().gun), 0, eq.size() - 1)
+	var j := cur if p().gun_cls(gun_key(eq[cur])) == cls else -1
+	if j < 0:
+		for k in range(eq.size()):
+			if p().gun_cls(gun_key(eq[k])) == cls:
+				j = k
+				break
+	if j < 0:
+		return false
+	# the swapped-out gun must fit where the drawn one was
+	if free_slots() + gun_slots(gun_key(gd)) - gun_slots(gun_key(eq[j])) < 0:
+		g.notify("No room in your inventory for the %s" % p().gun_name(eq[j]), Color("#ff8a4a"))
+		return false
+	sw[i] = eq[j]
+	eq[j] = gd
+	p().st().gun = j
 	return true
 
-## Stow a drawn weapon (one always stays drawn).
+## Put a ready gun in your pack (one always stays ready).
 func stow_equipped(i: int) -> bool:
 	var eq := equipped()
-	if i < 0 or i >= eq.size() or eq.size() <= 1 or stowed().size() >= p().stow_slots():
+	if i < 0 or i >= eq.size() or eq.size() <= 1 or free_slots() < gun_slots(gun_key(eq[i])):
 		return false
 	stowed().append(eq[i])
 	eq.remove_at(i)
 	p().st().gun = clampi(int(p().st().gun), 0, eq.size() - 1)
 	return true
 
-## After a core change: weapons over the new limits go stowed, then to the
-## ship's weapon wall.
+## After a backpack change (or an old save): ready guns over the limits
+## for their kind go into the pack, then to the ship's weapon wall; spare
+## guns the pack can't hold any more go to the wall too.
 func fit_guns():
 	var eq := equipped()
+	var keep: Array = []
+	var over: Array = []
+	var nb := 0
+	var ns := 0
+	for gd in eq:
+		if p().gun_cls(gun_key(gd)) == "big":
+			if nb < p().big_slots():
+				keep.append(gd)
+				nb += 1
+			else:
+				over.append(gd)
+		elif ns < 1:
+			keep.append(gd)
+			ns += 1
+		else:
+			over.append(gd)
+	if not over.is_empty():
+		var cur = eq[clampi(int(p().st().gun), 0, maxi(0, eq.size() - 1))] if not eq.is_empty() else null
+		eq.clear()
+		eq.append_array(keep)
+		p().st().gun = maxi(0, eq.find(cur))
+		for gd in over:
+			stowed().append(gd)
+	sort_ready()
+	# spare guns first out when the pack overflows (it shrank)
 	var sw := stowed()
-	while eq.size() > p().equip_slots():
-		var gd: Dictionary = eq.pop_back()
-		if sw.size() < p().stow_slots():
-			sw.append(gd)
-		elif g.get("gear") != null:
-			g.gear.rack().append(gd)
-	while sw.size() > p().stow_slots():
+	while free_slots() < 0 and not sw.is_empty():
 		var gd2: Dictionary = sw.pop_back()
 		if g.get("gear") != null:
 			g.gear.rack().append(gd2)
@@ -346,7 +432,8 @@ func take_lock(k: String, n := 1) -> String:
 		"cargo":
 			return "Bulk cargo: tag it for your loader robots"
 		"gun":
-			return "" if can_carry_gun() else "No free weapon slot (%d drawn + %d stowed for your %s core)" % [p().equip_slots(), p().stow_slots(), Suits.CLASS_NAMES[p().suit_class()].to_lower()]
+			var gk := k.split(":")[1] if k.split(":").size() > 1 else "pistol"
+			return "" if can_carry(gk) else "No room for it (you carry %s; a spare takes %d inventory slots)" % [p().carry_text(), gun_slots(gk)]
 		"medpen":
 			return "" if int(p().st().medpens) < int(p().MEDPEN_MAX) else "Medpen belt full"
 		"grenade":
@@ -367,7 +454,7 @@ func take(entry: Dictionary, n := -1) -> int:
 			got = want
 		"gun":
 			var parts := k.split(":")
-			while got < want and can_carry_gun():
+			while got < want and can_carry(parts[1]):
 				give_gun({"key": parts[1], "r": int(parts[2]) if parts.size() > 2 else 0}, false)
 				got += 1
 		"medpen":
