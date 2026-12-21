@@ -2280,6 +2280,13 @@ func test_autoplay():
 		# income: keep it out of the wing's measured rate
 		if auto_check >= 0.0 and float(g.S.earned) - earned_before >= 10000.0:
 			earned_at_check += float(g.S.earned) - earned_before
+		# v0.173: money ore sells only on a station market, and the home planet
+		# has none: what the drop-off leaves aboard sells there as if the bot
+		# had flown on to a station (that trip isn't part of these windows)
+		if full and g.total(g.S.cargo) > 0 and g.industry.in_drop_zone(g.fleet.dropoff(g.world(), g.S.player), g.S.player):
+			for i in range(g.S.cargo.size()):
+				g.earn(g.economy.sell(i, int(g.S.cargo[i]), 0, true))
+				g.S.cargo[i] = 0
 		if tm.first_sale < 0 and float(g.S.earned) > 0:
 			tm.first_sale = t
 		if int(t / dt) % int(60.0 / dt) == 0:

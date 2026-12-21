@@ -8,7 +8,8 @@ extends SceneTree
 ## "ship" stands you aboard, at the weapon wall (the ship camera and its
 ## see-through walls; x y then nudge you from there, in tiles).
 ## "term" as where opens your bay's services terminal (hangar_ops.gd) on a
-## damaged ship; "work" sends the repair crew, munitions and fuel cart out.
+## damaged ship; "work" sends the repair crew, munitions and fuel cart out;
+## "ore" opens it at another system's station with mined ore in the hold.
 ## Run under xvfb-run for a real renderer.
 
 var game: Node
@@ -48,6 +49,10 @@ func _process(_dt: float) -> bool:
 				if str(g.db.hull(i).key) == hull:
 					g.S.hull_owned.append(i)
 					g.S.hull_id = i
+		if where == "ore":
+			g.travel(g.universe.station_planet(1))
+			for i in [18, 11, 26, 1, 2]:
+				g.S.cargo[i] = 12
 		var opts := {"wi": int(g.S.current), "bay": 1, "label": "DEV HANGAR", "sub": ""}
 		if where in ["home"]:
 			opts["home"] = true
@@ -68,6 +73,8 @@ func _process(_dt: float) -> bool:
 			node.player.p = xy * node.T
 			node.player.seated = false
 		node.cam = node.player.p
+	if frame == 40 + 30 and where == "ore":
+		node.open_ops()
 	if frame == 40 + 30 and where in ["term", "work"]:
 		# some battle damage and spent missiles, so the crew have work
 		for k in g.pilot.SUBSYSTEMS:

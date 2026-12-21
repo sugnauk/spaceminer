@@ -68,7 +68,7 @@ const SITE_KINDS := ["crash", "camp", "ore"]
 const TUTORIAL_FOE := "bandit"
 ## The other careers on the last card: [id, name, one line, page to open].
 const CAREERS := [
-	["mining", "Mining", "Cut belt rocks with your laser and sell the ore at any exchange.", "market"],
+	["mining", "Mining", "Cut belt rocks with your laser, then dock and sell the ore at a station hangar.", "market"],
 	["trade", "Trade", "Buy low, sell high. The best margins run through dangerous space.", "trade"],
 	["salvage", "Salvage", "Scrape derelict hulks block by block for reclaimed metal and parts; rescue calls pay too.", "c_salvage"],
 	["explore", "Exploration", "Ping your scanner (%s) for signals, derelicts and hidden caves, chart new systems, sell the data.", "system"],

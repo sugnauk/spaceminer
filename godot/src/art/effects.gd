@@ -99,8 +99,8 @@ func on_collect(t: int, n: int, pos: Vector2):
 	g.progress.collected(t, n, pos)
 	var r: int = g.db.rarity(t)
 	if g.db.is_money(t):
-		# money ores read as cash; crafting ores keep their material colour
-		g.float_text(pos + Vector2(randf_range(-10, 10), -24), "+" + str(n) + " " + g.db.res(t).name + "  $", Color("#ffd27a"))
+		# money ores read gold (they sell at a station); crafting ores keep their material colour
+		g.float_text(pos + Vector2(randf_range(-10, 10), -24), "+" + str(n) + " " + g.db.res(t).name, Color("#ffd27a"))
 	else:
 		g.float_text(pos + Vector2(randf_range(-10, 10), -24), "+" + str(n) + " " + g.db.res(t).name, g.db.rarity_color(r) if r >= 1 else g.res_color(t))
 	g.audio.play("collect", pos, -10.0 + r * 2.0)

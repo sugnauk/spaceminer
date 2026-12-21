@@ -382,6 +382,10 @@ func draw(v, t: float):
 
 # --------------------------------------------------------------- terminal
 
+## Ore sells on a station's market from your bay (not at your own base).
+func ore_market() -> bool:
+	return not room.home and g.universe.has_station(int(g.S.current))
+
 ## The bay services terminal panel (the kiosk frame every counter shares).
 class Terminal extends Char.Base:
 	var ops
@@ -453,7 +457,24 @@ class Terminal extends Char.Base:
 			board.append([word, who, st, null])
 		stats(board, "DECK BOARD")
 		box.add_child(para("Fixing damage spots yourself aboard costs 60% of the station price. Bigger hulls cost more to service.", g.ui.C_DIM))
+		# v0.173: mined ore sells here, on the station's market
+		var ind = g.industry
+		var market: bool = ops.ore_market()
+		if market and ind.hold_ore() > 0:
+			var ore: Array = []
+			for i in range(g.S.cargo.size()):
+				var n := int(g.S.cargo[i])
+				if n <= 0:
+					continue
+				var lock: String = ind.hold_lock(i)
+				ore.append([str(g.db.res(i).name), ("%d  ·  %s CR" % [n, g.fmt(ind.hold_price(i) * n)]) if lock == "" else "%d  ·  %s" % [n, lock], "", lock == ""])
+			stats(ore, "ORE IN YOUR HOLD  ·  %s MARKET" % g.universe.station_name(ind.exchange_si()).to_upper())
 		# actions
+		if market and ind.hold_ore() > 0:
+			var offer: Dictionary = ind.hold_offer()
+			action("Unload and sell ore  ·  %s CR" % g.fmt(float(offer.cr)), func():
+				ind.sell_hold()
+				rebuild(), int(offer.n) <= 0, "This station's market won't take what you carry" if int(offer.n) <= 0 else "")
 		var rc: float = ops.repair_cost()
 		if rc > 0.0:
 			var poor := float(g.S.credits) < rc

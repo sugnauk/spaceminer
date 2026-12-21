@@ -355,6 +355,7 @@ func mining_rate(hid: int, secs: float) -> float:
 	g.S.hull_id = hid
 	g.ship.compute()
 	var e0 := float(g.S.stats.get("ore_value", 0.0))
+	var sold := 0.0
 	var dt := 1.0 / 20.0
 	g.settings.assist = true
 	for k in range(int(secs / dt)):
@@ -374,6 +375,12 @@ func mining_rate(hid: int, secs: float) -> float:
 		if g.input_dir != Vector2.ZERO:
 			g.S.facing = to.angle()
 		g.sim_step(dt)
+		# v0.173: money ore only sells at a station; back at the hub, what the
+		# drop-off left aboard counts as sold (the station run isn't timed)
+		if g.total(g.S.cargo) > 0 and g.industry.in_drop_zone(g.fleet.dropoff(g.world(), g.S.player), g.S.player):
+			for i in range(g.S.cargo.size()):
+				sold += float(g.db.res(i).value) * int(g.S.cargo[i])
+				g.S.cargo[i] = 0
 	g.input_dir = Vector2.ZERO
 	g.bot_fire = false
-	return (float(g.S.stats.get("ore_value", 0.0)) - e0) / (secs / 60.0)
+	return (float(g.S.stats.get("ore_value", 0.0)) - e0 + sold) / (secs / 60.0)
