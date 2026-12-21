@@ -1177,6 +1177,58 @@ def attack_sfx():
     write_wav("ab_combo", norm(x, 0.55))
 
 
+def support_sfx():
+    """Ship abilities stage 3, defence and utility (abilities.gd): repair
+    drones, flak screen, cloak, decoy holo, grav hook, drone wing and the
+    target painter. Own random stream so every other sound stays the same."""
+    r = np.random.default_rng(9393)
+
+    def nz(n):
+        return r.uniform(-1, 1, n)
+
+    # repair drones: a whirr up and a run of welding crackles
+    d = 1.0; n = int(SR * d)
+    x = sine(np.linspace(300, 700, n), d) * env(n, 0.05, 0.3) * 0.3
+    for k in range(14):
+        s0 = int(SR * r.uniform(0.15, 0.9)); m = int(SR * 0.03)
+        x[s0:s0 + m] += highpass(nz(m), 3000)[: max(0, min(m, n - s0))] * 0.5
+    write_wav("ab_repair", norm(x, 0.6))
+    # flak screen: a deploy thump and a scatter of pops
+    d = 0.8; n = int(SR * d)
+    x = sine(np.linspace(120, 50, n), d) * env(n, 0.001, 0.15) * 0.8
+    for k in range(6):
+        s0 = int(SR * (0.1 + k * 0.1)); m = int(SR * 0.08)
+        x[s0:s0 + m] += lp_fast(nz(m), 2500)[: max(0, min(m, n - s0))] * env(m, 0.001, 0.02) * 0.7
+    write_wav("ab_flak", norm(x, 0.8))
+    d = 0.15; n = int(SR * d)
+    write_wav("ab_flak_pop", norm(lp_fast(nz(n), 2200) * env(n, 0.001, 0.03), 0.5))
+    # cloak: a falling shimmer that fades out
+    d = 0.9; n = int(SR * d)
+    x = (sine(np.linspace(1800, 300, n), d) + 0.5 * sine(np.linspace(2400, 500, n), d)) * env(n, 0.01, 0.35) * 0.5
+    x += highpass(nz(n), 4000) * env(n, 0.01, 0.3) * 0.15
+    write_wav("ab_cloak", norm(x, 0.55))
+    # decoy holo: a digital warble and a split
+    d = 0.6; n = int(SR * d)
+    x = square(500 + 300 * np.sign(np.sin(np.arange(n) / SR * 2 * np.pi * 14)), d, 0.5) * env(n, 0.005, 0.25) * 0.3
+    write_wav("ab_decoy", norm(lp_fast(x, 3500), 0.5))
+    # grav hook: a whip crack and a reel-in hum
+    d = 0.8; n = int(SR * d)
+    x = highpass(nz(n), 2000) * env(n, 0.0005, 0.03) * 1.0 + sine(np.linspace(150, 420, n), d) * env(n, 0.05, 0.4) * 0.5
+    write_wav("ab_hook", norm(x, 0.75))
+    # drone wing: bay doors and a rising launch whoosh
+    d = 1.0; n = int(SR * d)
+    x = square(80, d, 0.5) * env(n, 0.001, 0.08) * 0.3 + lp_fast(nz(n), 1500) * np.sin(np.linspace(0, np.pi, n)) ** 2 * 0.7
+    x += sine(np.linspace(400, 1200, n), d) * env(n, 0.1, 0.4) * 0.25
+    write_wav("ab_wing", norm(x, 0.7))
+    # target painter: a lock-on double beep
+    d = 0.35; n = int(SR * d)
+    x = np.zeros(n)
+    for k in range(2):
+        s0 = int(SR * k * 0.12); m = int(SR * 0.08)
+        x[s0:s0 + m] += square(1400, 0.08, 0.5)[:m] * 0.3
+    write_wav("ab_paint", norm(lp_fast(x, 6000), 0.45))
+
+
 if __name__ == "__main__":
     import sys
     if "--mining" in sys.argv:
@@ -1200,6 +1252,7 @@ if __name__ == "__main__":
     if "--abilities" in sys.argv:
         ability_sfx()
         attack_sfx()
+        support_sfx()
         raise SystemExit
     if "--v025" in sys.argv:
         v025()
@@ -1214,3 +1267,4 @@ if __name__ == "__main__":
     ship_sfx()
     ability_sfx()
     attack_sfx()
+    support_sfx()

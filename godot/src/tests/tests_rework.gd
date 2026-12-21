@@ -449,6 +449,7 @@ func test_combat_feedback():
 	test_enemy_tactics()
 	test_ship_abilities()
 	test_attack_abilities()
+	test_support_abilities()
 
 ## Space combat overhaul stage 3 (tactics.gd): wings, breaks, running, aces.
 func test_enemy_tactics():
@@ -595,7 +596,7 @@ func test_ship_abilities():
 	for k in ab.DEFS:
 		if ab.DEFS[k].built:
 			built.append(k)
-	ok(built.size() == 17, "stages 1 and 2 build seventeen abilities")
+	ok(built.size() == ab.DEFS.size(), "stages 1 to 3 build every ability in the plan")
 	# keys 1-3 in flight, no clash with anything else in flight
 	ok(g.controls.defaults("ability_1", "kb") == g.controls.norm([KEY_1], false) and g.controls.defaults("ability_3", "kb") == g.controls.norm([KEY_3], false), "abilities sit on keys 1, 2 and 3")
 	ok(not g.controls.by_id.has("pip_wep"), "power routing keys are gone")
@@ -671,7 +672,7 @@ func test_ship_abilities():
 	e.sh = 80.0
 	pl.launch_missile(g.S.player + Vector2(100, 0), Vector2(-50, 0), -1, 1)
 	pl.st().sh_f = pl.shield_max()
-	ok(ab.slots()[1] == "emp_burst" and ab.slots()[0] == "" and not ab.use(0), "a slot built in a later stage stays empty")
+	ok(ab.slots() == ["target_painter", "emp_burst"], "the Seeker carries Target Painter and EMP")
 	ab.use(1)
 	for i in range(10):
 		ab.step(wi, 0.05)
@@ -890,6 +891,150 @@ func test_attack_abilities():
 	ab._combo_add()
 	run.call(ab.COMBO_GAP + 0.2)
 	ok(ab.combo == 0, "the chain breaks after a few quiet seconds")
+	w.warships = []
+	df.clear()
+	ab.clear()
+	ab.cds.clear()
+	g.S.hull_id = g.db.starter
+	g.ship.compute()
+
+
+## Ship abilities stage 3: defence and utility, and the ability cards.
+func test_support_abilities():
+	var ab = g.abilities
+	var df = g.dogfight
+	var cb = g.combat
+	var pl = g.pilot
+	var wi := int(g.S.current)
+	var w: Dictionary = g.S.worlds[wi]
+	var hull := {}
+	for i in range(g.db.data.HULLS.size()):
+		hull[str(g.db.hull(i).key)] = i
+	var fit := func(key: String):
+		w.warships = []
+		df.clear()
+		pl.clear_missiles()
+		ab.clear()
+		ab.cds.clear()
+		df.trigger_held = false
+		g.S.hull_id = int(hull[key])
+		g.ship.compute()
+		g.S.energy = float(g.ship.st.capacitor)
+		g.S.player = Vector2(2000, 0)
+		g.S.velocity = Vector2.ZERO
+		g.S.facing = 0.0
+		g.S.relaunch = 0.0
+		g.S.flag_hp = cb.flag_max()
+	var run := func(secs: float):
+		for i in range(int(secs / 0.05)):
+			ab.step(wi, 0.05)
+	var tough := func(cls: String, at: Vector2) -> Dictionary:
+		var s: Dictionary = cb.spawn(wi, "vharr", cls, at)
+		s.hp = 1e5
+		s.sh = 0.0
+		return s
+	# Lifeline: Repair Drones weld the hull back, and stop if you fire
+	fit.call("lifeline")
+	g.S.flag_hp = cb.flag_max() * 0.5
+	ab.use(0)
+	run.call(8.2)
+	ok(absf(cb.flag_hp() - cb.flag_max() * 0.7) < cb.flag_max() * 0.02, "Repair Drones restore 20% hull over 8 s")
+	ab.cds.clear()
+	g.S.flag_hp = cb.flag_max() * 0.5
+	ab.use(0)
+	run.call(1.0)
+	df.trigger_held = true
+	var h1: float = cb.flag_hp()
+	run.call(1.0)
+	df.trigger_held = false
+	ok(not ab.repairing() and cb.flag_hp() == h1, "and stop when you fire")
+	# Packhorse: Flak Screen pops missiles and chips fighters
+	fit.call("packhorse")
+	var fk: Dictionary = tough.call("fighter", g.S.player + Vector2(150, 0))
+	ab.use(1)
+	run.call(0.3)
+	pl.launch_missile(g.S.player + Vector2(150, 50), Vector2(-50, 0), -1, 1)
+	run.call(1.0)
+	var em := 0
+	for i in range(pl.m_own.size()):
+		if pl.m_own[i] == 1:
+			em += 1
+	ok(em == 0 and float(fk.hp) < 1e5, "Flak Screen shoots down missiles and chips nearby fighters")
+	# Vesper: Cloak, hostiles lose you, firing breaks it
+	fit.call("vesper")
+	var ck: Dictionary = cb.spawn(wi, "vharr", "fighter", g.S.player + Vector2(300, 0))
+	ck.state = "engage"
+	ab.use(0)
+	run.call(0.4)
+	ok(ab.cloaked(), "Cloak hides you")
+	cb.ai_ship(wi, w, ck, 0.05)
+	ok(str(ck.state) != "engage", "hostiles lose you")
+	pl.launch_missile(g.S.player + Vector2(200, 0), Vector2.ZERO, -1, 1)
+	var m0: Vector2 = pl.m_vel[pl.m_vel.size() - 1]
+	pl.step_missiles(0.1)
+	ok((pl.m_vel[pl.m_vel.size() - 1] as Vector2).distance_to(m0) < 1.0, "their missiles lose the lock")
+	pl.clear_missiles()
+	df.trigger_held = true
+	run.call(0.1)
+	df.trigger_held = false
+	ok(not ab.cloaked(), "firing breaks the cloak")
+	# Nomad: Decoy Holo, hostiles chase the copy
+	fit.call("nomad")
+	ok(ab.slots() == ["decoy_holo", "repair_drones"], "the Nomad carries Decoy Holo and Repair Drones")
+	g.S.velocity = Vector2(200, 0)
+	ab.use(0)
+	run.call(1.0)
+	ok(ab.decoy_on() and (ab.lure() as Vector2).distance_to(g.S.player) > 100.0, "the decoy flies off on its own")
+	var dm: Dictionary = cb.spawn(wi, "vharr", "gunship", ab.lure() + Vector2(0, 500))
+	dm.state = "engage"
+	var d0: float = (dm.p as Vector2).distance_to(ab.lure())
+	for i in range(10):
+		cb.step_world(wi, 0.05, false)
+	ok((dm.p as Vector2).distance_to(ab.lure()) < d0 and g.S.player == Vector2(2000, 0), "hostiles fly at the decoy, you stay put")
+	run.call(5.5)
+	ok(not ab.decoy_on(), "it fizzles after 6 s")
+	# Scrapjaw: Grav Hook reels in a small ship, breaks its jump, and pulls ore
+	fit.call("scrapjaw")
+	var hk: Dictionary = tough.call("fighter", g.S.player + Vector2(220, 0))
+	hk.flee = true
+	hk.spool = 5.0
+	w.ore.append({"p": g.S.player + Vector2(-150, 0), "v": Vector2.ZERO, "type": 0, "n": 1})
+	ab.use(0)
+	ok(float(hk.spool) == 0.0 and ab.stunned(hk) and int(ab.stats.get("hooked_ore", 0)) >= 1, "Grav Hook breaks the jump spool and reels in ore")
+	var hd: float = (hk.p as Vector2).distance_to(g.S.player)
+	for i in range(20):
+		ab.held(hk, 0.05)
+	ok((hk.p as Vector2).distance_to(g.S.player) < hd - 60.0, "and drags the ship in")
+	w.ore.pop_back()
+	# Tender: Drone Wing, four drones on a large ship, fighting
+	fit.call("tender")
+	var dw: Dictionary = tough.call("fighter", g.S.player + Vector2(250, 0))
+	ab.use(0)
+	run.call(0.4)
+	var wings: Array = ab.shots.filter(func(e): return str(e.kind) == "wing")
+	ok(wings.size() == 4, "a large ship launches four drones")
+	run.call(4.0)
+	ok(float(dw.hp) < 1e5, "they fly in and fight")
+	run.call(17.0)
+	ok(ab.shots.filter(func(e): return str(e.kind) == "wing").is_empty(), "and leave after 20 s")
+	# Hound: Target Painter, +30% damage and an instant missile lock
+	fit.call("hound")
+	var pt: Dictionary = tough.call("gunship", g.S.player + Vector2(300, 0))
+	var other: Dictionary = tough.call("gunship", g.S.player + Vector2(300, 300))
+	ok(ab.use(1) and ab.painted_id() == int(pt.id), "Target Painter marks the target ahead")
+	cb.player_damage(wi, pt, 100.0)
+	cb.player_damage(wi, other, 100.0)
+	ok(1e5 - float(pt.hp) > (1e5 - float(other.hp)) * 1.25, "a painted ship takes 30% more")
+	pl.update_lock(0.01)
+	ok(pl.locked() and pl.lock_id == int(pt.id), "and missiles lock on at once")
+	w.warships = []
+	ab.cds.clear()
+	ok(not ab.use(1) and ab.blocked("target_painter") == "No target in range", "no target, no paint")
+	# shop and shipyard cards list each hull's abilities
+	var box: Control = preload("res://src/ui/kiosk.gd").ability_box(g, int(hull["forge"]), 300.0)
+	ok(box != null and box.get_child_count() == 4, "ability cards: a header and a row per ability")
+	ok(preload("res://src/stations/sales_ui.gd").Sheet.ability_names(g, int(hull["forge"])) == "Thermal Lance, Overdrive, Nova Burst", "the sales hall lists them by name")
+	box.free()
 	w.warships = []
 	df.clear()
 	ab.clear()

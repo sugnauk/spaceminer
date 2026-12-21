@@ -75,6 +75,10 @@ static func build(g, box: VBoxContainer, item: Dictionary, inf: Dictionary, zone
 		if fit != "":
 			box.add_child(Kiosk.caps(g, "VS YOURS (%s)" % fit.to_upper(), tint.lightened(0.35)))
 		box.add_child(Kiosk.stat_sheet(g, rows))
+	if str(item.get("kind", "")) == "hull":
+		var abx: Control = Kiosk.ability_box(g, int(item.key), width)
+		if abx != null:
+			box.add_child(abx)
 	if inf.get("info_only", false):
 		box.add_child(bar.call(str(inf.verb), col))
 		return

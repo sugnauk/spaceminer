@@ -44,7 +44,18 @@ class Sheet extends RefCounted:
 			["Cargo", "%d cells" % int(s.cargo)],
 			["Agility", "%.1f" % float(s.agility)],
 			["Top speed", "%d" % int(s.speed)],
+			["Abilities", ability_names(g, i)],
 		]
+
+	## "Seismic Pulse, Swarm Rockets": the hull's built-in abilities.
+	static func ability_names(g, i: int) -> String:
+		var ab = g.get("abilities")
+		if ab == null:
+			return ""
+		var out: Array = []
+		for k in ab.listed(i):
+			out.append(str(ab.def(str(k)).get("name", k)))
+		return ", ".join(out)
 
 	## What you hold of a hull: "active", "owned", "rented" or "".
 	static func status(g, i: int) -> String:
@@ -183,7 +194,7 @@ class Overlay extends Control:
 		for ln in Sheet.spec_lines(g, i):
 			var k: Label = UI.lbl(str(ln[0]), 8, UI.C_DIM)
 			k.custom_minimum_size.x = 70
-			var v: Label = UI.lbl(str(ln[1]), 8, UI.C_TEXT)
+			var v: Label = UI.wrap_lbl(str(ln[1]), 8, UI.C_CYAN if str(ln[0]) == "Abilities" else UI.C_TEXT, 170)
 			card_box.add_child(UI.hbox([k, v]))
 		var st := Sheet.status(g, i)
 		var price: String = g.fmt(g.hull_cost(i)) + " CR"
@@ -319,6 +330,9 @@ class Deal extends CharPanels.Base:
 			var k: Label = UI.lbl(str(ln[0]), 8, UI.C_DIM)
 			k.custom_minimum_size.x = 80
 			row([k, UI.wrap_lbl(str(ln[1]), 8, UI.C_TEXT, 280)])
+		var abx: Control = Kiosk.ability_box(g, i, 370.0)
+		if abx != null:
+			box.add_child(abx)
 		box.add_child(HSeparator.new())
 		match tab:
 			"buy":
