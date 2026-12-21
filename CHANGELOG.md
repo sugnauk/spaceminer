@@ -2,6 +2,11 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.210.1 (2026-12-21)
+
+- Big space battles run smoother: fleets no longer stutter when every ship picks a target at once.
+- A little less work every frame in normal flight.
+
 ## v0.210.0 (2026-12-21)
 
 - Ships are now a long-term goal: prices are set by hours of play, from about 1 to 2 hours for a small ship up to 40 hours for the Worldbreaker. The Skiff stays free.
