@@ -130,6 +130,7 @@ var damage                  # ship damage model: failures, wear, repair spots (s
 var companions              # companion bots: follower and turret crew (src/onfoot/companions.gd)
 var decor                   # decor you own and where it is placed (src/stations/decor.gd)
 var lightspeed              # v0.68 lightspeed hops inside a planet's space (src/flight/lightspeed.gd)
+var nav                     # semi-automatic course to the tracked mission (src/galaxy/navigator.gd)
 var outlaws                 # named outlaws: the persistent wanted list (src/careers/outlaws.gd)
 var gevents                 # galaxy events: sim battles you can join (src/galaxy/galaxy_events.gd)
 var conflicts               # 9.4 conflict events: blockades, raids, sieges, liberations (src/galaxy/conflicts.gd)
@@ -436,6 +437,7 @@ func _ready():
 	contracts_app = preload("res://src/ui/app_contracts.gd").new(self)
 	stores.register(contracts_app)
 	marks = preload("res://src/ui/mission_marks.gd").new(self)
+	nav = preload("res://src/galaxy/navigator.gd").new(self)
 	codex.connect_bus()
 	discoveries = Discoveries.new(self)
 	mlog = preload("res://src/careers/mission_log.gd").new(self)
@@ -1379,6 +1381,8 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	gsim.regen(wi, dt, 2.0)   # belt regrowth, batched (it sums the whole belt)
 	rocks.rebuild(wi, true)
 	var home: Dictionary = fleet.dropoff(w, S.player)
+	# a course to the tracked mission sets the next leg (navigator.gd)
+	nav.step(dt)
 	if lightspeed.busy():
 		input_dir = Vector2.ZERO     # the drive holds the ship on the line while it spools
 	if input_dir.length() > 0.1:
@@ -1500,7 +1504,7 @@ func _unhandled_input(event):
 		controls.open_quick()
 		get_viewport().set_input_as_handled()
 		return
-	for a in ["use", "return", "autopilot", "assist", "overlay", "pip_wep", "pip_shd", "pip_eng", "pip_reset", "sub_aim", "missile", "flares", "interdict", "haul", "ping", "weapons_free", "missile_cycle", "land", "leave_seat", "lightspeed"]:
+	for a in ["use", "return", "autopilot", "assist", "overlay", "pip_wep", "pip_shd", "pip_eng", "pip_reset", "sub_aim", "missile", "flares", "interdict", "haul", "ping", "weapons_free", "missile_cycle", "land", "leave_seat", "lightspeed", "nav"]:
 		if controls.hit(event, a):
 			do_action(a)
 			break
@@ -1560,6 +1564,8 @@ func do_action(a: String):
 			aboard.leave_seat()
 		"lightspeed":
 			lightspeed.press()
+		"nav":
+			nav.press()
 		"weapons_free":
 			pilot.weapons_free = not pilot.weapons_free
 			notify("Weapons free: you can fire on lawful ships (that is a crime)" if pilot.weapons_free else "Weapons safe: hostiles only", Color("#ffb347") if pilot.weapons_free else Color("#8fe07a"))

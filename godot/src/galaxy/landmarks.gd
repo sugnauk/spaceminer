@@ -138,7 +138,7 @@ func sig_haul(si: int) -> Dictionary:
 	var m = g.merchant
 	var c := _next(si, "haul", signatures(si, ["haul"]), func(c):
 		var to: int = g.db.system_by_key(str(c.to))
-		return to >= 0 and to != si and g.progress.system_open(to) and _haul_needed(si, to, str(c.goods)))
+		return to >= 0 and to != si and g.progress.system_open(to) and g.galaxy.reachable(to, si) and _haul_needed(si, to, str(c.goods)))
 	if c.is_empty():
 		return {}
 	var to: int = g.db.system_by_key(str(c.to))

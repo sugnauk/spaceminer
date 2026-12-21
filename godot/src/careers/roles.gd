@@ -155,7 +155,7 @@ func offers(wi: int) -> Array:
 		var list: Array = []
 		var targets: Array = []
 		for w2 in range(g.db.home_planets):
-			if g.progress.planet_open(w2):
+			if g.galaxy.reach_open(w2):
 				targets.append(w2)
 		if targets.is_empty():
 			targets.append(wi)
@@ -168,7 +168,7 @@ func offers(wi: int) -> Array:
 			# band, else the station of an uncharted one you can jump to
 			var fits: Array = []
 			for w2 in range(mini(g.S.worlds.size(), g.db.planets.size())):
-				if g.progress.planet_open(w2) and g.universe.fit_tier(tier, g.db.system_of(w2)) == tier:
+				if g.galaxy.reach_open(w2) and g.universe.fit_tier(tier, g.db.system_of(w2)) == tier:
 					fits.append(w2)
 			if fits.is_empty():
 				fits = g.jobs.uncharted_sites(tier)

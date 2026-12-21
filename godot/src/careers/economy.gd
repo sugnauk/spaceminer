@@ -48,7 +48,7 @@ func ore_client() -> int:
 	var best := -1
 	var br := 0.0
 	for si in range(g.db.systems.size()):
-		if not g.progress.system_open(si) or g.market.role(si, "bulkore") != "buy":
+		if not g.progress.system_open(si) or g.market.role(si, "bulkore") != "buy" or not g.galaxy.reachable(si):
 			continue
 		var r := region_si(si)
 		if r > br:
@@ -279,7 +279,7 @@ func _make_contract() -> Dictionary:
 		"clear":
 			var pi := -1
 			for k in range(top, -1, -1):
-				if not g.S.worlds[k].done and not g.S.worlds[k].rocks.is_empty():
+				if not g.S.worlds[k].done and not g.S.worlds[k].rocks.is_empty() and g.galaxy.reach_open(k):
 					pi = k
 					break
 			if pi < 0:
@@ -311,7 +311,12 @@ func _make_contract() -> Dictionary:
 				if g.industry.can_build(b.key):
 					opts.append(b)
 			var b: Dictionary = opts[randi() % opts.size()]
-			var pi := randi() % (top + 1)
+			# a charted planet you can fly to (your current one always is)
+			var spots: Array = []
+			for k in range(top + 1):
+				if g.galaxy.reach_open(k):
+					spots.append(k)
+			var pi: int = int(spots[randi() % spots.size()]) if not spots.is_empty() else int(g.S.current)
 			o.key = b.key
 			o.planet = pi
 			reward.credits = round(float(b.cost) * 0.8 * float(g.jobs.TIER_MULT[tier]))

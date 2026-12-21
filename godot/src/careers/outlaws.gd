@@ -112,6 +112,8 @@ func reachable() -> Array:
 	var n := mini(g.S.worlds.size(), g.db.planets.size())
 	for si in range(g.db.systems.size()):
 		if g.progress.system_open(si):
+			if not g.galaxy.reachable(si):
+				continue
 			for wi in g.galaxy.planets_of(si):
 				if int(wi) < n and g.progress.planet_open(int(wi)):
 					out.append(int(wi))

@@ -81,6 +81,7 @@ const DEFS := [
 	# walk the ship. E / A, the same as "interact" on foot.
 	["cruise", "Cruise (hold: fast travel at 5x speed)", "Flight", "flight", [KEY_CTRL], [], {"pad": "quick"}],
 	["lightspeed", "Lightspeed hop (waypoint, else the far marker ahead; again cancels)", "Flight", "flight", [KEY_B], [], {"pad": "quick"}],
+	["nav", "Course to the tracked mission (resumes a paused course; again clears it)", "Flight", "flight", [KEY_N], [], {"pad": "quick"}],
 	["use", "Interact: dock, land, board (flight)", "Flight", "flight", [KEY_E], [JOY_BUTTON_A], {}],
 	["missile", "Fire missile (needs lock)", "Flight", "flight", [KEY_Q], [JOY_BUTTON_LEFT_SHOULDER], {}],
 	["flares", "Drop flares", "Flight", "flight", [KEY_G], [JOY_BUTTON_RIGHT_SHOULDER], {}],
@@ -883,6 +884,10 @@ func quick_entries() -> Array:
 				for e in g.lightspeed.console():
 					var key: String = e[1]
 					out.append([e[0], func(): g.lightspeed.go(key), "lightspeed", "flight", false])
+		if g.get("nav") != null:
+			var nl: String = "Course: resume" if g.nav.paused() else ("Course: clear" if g.nav.active() else "Course to the tracked mission")
+			if g.nav.active() or not g.marks.tracked().is_empty():
+				out.append([nl, func(): g.nav.press(), "nav", "flight", false])
 		out.append(["Logistics overlay: " + ("ON" if g.overlay else "OFF"), func(): g.do_action("overlay"), "overlay", "ship", true])
 		var it: Dictionary = g.interact.current() if g.get("interact") != null else {}
 		if not it.is_empty():

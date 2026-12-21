@@ -165,7 +165,7 @@ func _poster_ok(f: String) -> bool:
 func _reach(a: int, b: int) -> float:
 	if b == a or not g.progress.system_open(b) or g.galaxy.known(b) < 1:
 		return INF
-	if g.universe.station_planet(b) < 0:
+	if g.universe.station_planet(b) < 0 or not g.galaxy.reachable(b, a):
 		return INF
 	var h: float = g.market.hops(a, b)
 	return h if h <= g.market.MAX_HOPS else INF
