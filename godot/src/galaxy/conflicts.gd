@@ -458,7 +458,7 @@ func _run_raid(e: Dictionary, offline: bool):
 func _track_fleets(offline: bool):
 	var s: Dictionary = g.galaxy.state()
 	for fl in s.fleets:
-		if fl.has("cid") or g.galaxy.protected(int(fl.to)):
+		if fl.has("cid") or (g.galaxy.protected(int(fl.to)) and not fl.get("call", false)):
 			continue
 		var to := int(fl.to)
 		var e := _siege(str(fl.fac), _owner(to), to)
@@ -466,11 +466,15 @@ func _track_fleets(offline: bool):
 		e.until = float(e.at)
 		fl.cid = int(e.id)
 		_log(e, "%s fleet sent to %s %s" % [who(str(fl.fac)), "liberate" if str(e.kind) == "liberation" else "attack", sname(to)])
-		_warn(e, "⚠ %s." % text(e), offline)
+		# a battle call: you can take a side before the fleet is there
+		# (galaxy_events.gd coming(), pledge())
+		_warn(e, "⚠ %s. Battle expected: both sides are calling for pilots in Contracts." % text(e), offline, true, true)
 	for k in s.contested:
-		if g.galaxy.protected(int(k)):
-			continue
 		var c: Dictionary = s.contested[k]
+		# a protected home only has a siege on record when an incursion's
+		# battle call announced it (galaxy_events.gd)
+		if g.galaxy.protected(int(k)) and not active().any(func(x): return str(x.kind) in ["siege", "liberation"] and int(x.si) == int(k) and str(x.by) == str(c.att)):
+			continue
 		var e := get_event(int(c.get("cid", -1)))
 		if not e.is_empty() and str(e.phase) != "over":
 			continue
@@ -514,7 +518,7 @@ func _run_siege(e: Dictionary, offline: bool):
 		return
 	if not c.is_empty() and str(c.att) == str(e.by):
 		e.until = now()
-		if now() - float(e.at) >= SIEGE_AFTER:
+		if now() - float(e.at) >= SIEGE_AFTER and not g.galaxy.protected(int(e.si)):
 			g.market.disrupt(int(e.si), 10.0)
 			if not e.get("cut", false):
 				e.cut = true
@@ -600,15 +604,15 @@ func on_plan(e: Dictionary) -> bool:
 		return false
 	return p.has(sy[0])
 
-func _warn(e: Dictionary, msg: String, offline: bool, banner := true):
+func _warn(e: Dictionary, msg: String, offline: bool, banner := true, call_up := false):
 	if offline or g.smoke or not relevant(e):
 		return
 	var rs := reason(e)
 	g.notify(msg + ((" Why: %s." % rs) if rs != "" and str(e.phase) != "over" else ""), col(e))
 	if banner and g.get("progress") != null:
 		var here: int = g.db.system_of(int(g.S.current))
-		if on_plan(e) or _systems(e).has(here):
-			g.progress.show_banner(kind_name(e).to_upper(), msg.substr(2), col(e), 5)
+		if call_up or on_plan(e) or _systems(e).has(here):
+			g.progress.show_banner("BATTLE CALL" if call_up else kind_name(e).to_upper(), text(e) + ". Battle expected." if call_up else msg.substr(2), col(e), 5)
 
 # ---------------------------------------------------------------------- UI
 

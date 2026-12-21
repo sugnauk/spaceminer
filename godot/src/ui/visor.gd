@@ -114,6 +114,48 @@ class Gauges extends Control:
 			draw_string_outline(font, p, s, al, 70.0, fsize, 4, Color(0, 0, 0, 0.7))
 			draw_string(font, p, s, al, 70.0, fsize, col)
 
+## A fleet battle's front bar, top centre (g.battle.front()): both sides'
+## strength draining towards the middle, their ships in the air and waves to
+## come, the phase, your kills and pay.
+class FrontBar extends Control:
+	const W := 250.0          # one side's bar
+	const MID := 84.0
+	var font: Font
+	var fsize := 12
+	var d := {}
+
+	func _init(f: Font):
+		font = f
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		size = Vector2.ZERO
+
+	func _draw():
+		if d.is_empty():
+			return
+		for i in range(2):
+			var s: Dictionary = d.sides[i]
+			var sg := -1.0 if i == 0 else 1.0
+			var x0 := sg * MID
+			var rc := Rect2(minf(x0, x0 + sg * W), 0.0, W, 12.0)
+			draw_rect(rc.grow(3.0), Color(0.02, 0.04, 0.07, 0.72))
+			draw_rect(rc, Color(s.col, 0.18))
+			var fw := W * float(s.frac)
+			draw_rect(Rect2(x0 if i == 1 else x0 - fw, 0.0, fw, 12.0), Color(s.col, 0.9))
+			draw_rect(Rect2(x0 if i == 1 else x0 - fw, 0.0, fw, 4.0), Color(1, 1, 1, 0.22))
+			for k in range(1, 4):
+				var x := x0 + sg * W * k / 4.0
+				draw_line(Vector2(x, 0), Vector2(x, 12), Color(0, 0, 0, 0.45), 1.0)
+			var al := HORIZONTAL_ALIGNMENT_RIGHT if i == 0 else HORIZONTAL_ALIGNMENT_LEFT
+			_t(Vector2(rc.position.x, -9.0), s.name, W, fsize + 3, (s.col as Color).lightened(0.25), al)
+			_t(Vector2(rc.position.x, 30.0), "%d ships  ·  %s" % [int(s.ships), "last wave" if int(s.waves) <= 0 else "%d wave%s to come" % [int(s.waves), "" if int(s.waves) == 1 else "s"]], W, fsize, Style.DIM, al)
+		_t(Vector2(-MID, 11.0), "VS", MID * 2.0, fsize + 4, Style.CYAN, HORIZONTAL_ALIGNMENT_CENTER)
+		_t(Vector2(-160.0, 49.0), str(d.phase), 320.0, fsize + 1, Color("#ffb35a"), HORIZONTAL_ALIGNMENT_CENTER)
+		_t(Vector2(-160.0, 66.0), ("%d kill%s  ·  %s CR" % [int(d.kills), "" if int(d.kills) == 1 else "s", str(d.cr)]) if d.joined else "Fly close to a fleet and hail it to pick a side", 320.0, fsize, Style.CYAN, HORIZONTAL_ALIGNMENT_CENTER)
+
+	func _t(p: Vector2, s: String, w: float, fs: int, col: Color, al: int):
+		draw_string_outline(font, p, s, al, w, fs, 4, Color(0, 0, 0, 0.7))
+		draw_string(font, p, s, al, w, fs, col)
+
 ## The target box: corner brackets on the target, its name, faction and
 ## distance, hull and shield bars, and the missile lock ring that fills.
 class TargetBox extends Control:

@@ -30,6 +30,7 @@ var g
 
 var gauges                      # Visor.Gauges round the ship
 var target                      # Visor.TargetBox on the locked / nearest hostile
+var front                   # visor.gd FrontBar, up in a fleet battle
 var far                         # Visor.FarMarkers: lightspeed targets with distances (v0.68)
 var far_src: Array = []         # [world point] for far.items, refreshed at 10 Hz
 var target_id := -1
@@ -96,6 +97,12 @@ func build_hud():
 	ui.root.add_child(target)
 	ui.root.move_child(target, 2)
 	target.hide()
+	front = Visor.FrontBar.new(ui.ui_caps)
+	front.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	front.position.y = 30.0
+	ui.root.add_child(front)
+	ui.root.move_child(front, 3)
+	front.hide()
 	far = Visor.FarMarkers.new(ui.ui_caps)
 	ui.root.add_child(far)
 	ui.root.move_child(far, 1)
@@ -762,6 +769,14 @@ func refresh_hud():
 		_put(ui.ship_sub, ("Assist" if g.settings.get("assist", true) else "Decoupled") + " flight  •  " + g.ship.E("weapon").name + \
 			("  •  AUTOPILOT" if g.ship.autopilot else "") + ("  •  PAUSED" if g.paused else "") + ("  •  Mastery " + str(g.progress.mastery_level()) if g.progress.mastery_level() > 0 else ""))
 		_put(ui.pilot_lbl, pl.hud_line())
+	# a fleet battle's front bar (fleet_battle.gd)
+	front.d = g.battle.front() if g.get("scenes") != null and not g.scenes.in_mode() and ui.left_col.visible else {}
+	front.visible = not front.d.is_empty()
+	for l in [ui.title, ui.title_sub, danger_lbl]:
+		l.visible = not front.visible      # the bar takes the place name's spot
+	ui.top_bar.position.y = 104.0 if front.visible else 8.0
+	if front.visible:
+		front.queue_redraw()
 	# status line: one dim line for the other careers' readouts
 	var lt: Array = []
 	for t_ in [g.base.hud_text(), g.flagship.hud_text() if g.get("flagship") != null else "", g.contraband.hud_text(), g.nav.hud_text() if g.get("nav") != null else "", g.gates.hud_text() if g.get("gates") != null else "", g.universe.hud_text(), g.merchant.hud_text(), g.explore.hud_text(), g.ground.hud_text(), g.merc.hud_text(), g.outlaws.hud_text(), g.gevents.hud_text(), g.haul.hud_text(), g.roles.hud_text(), g.rfx.hud_text() if g.get("rfx") != null else ""]:

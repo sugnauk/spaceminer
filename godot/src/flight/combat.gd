@@ -339,8 +339,8 @@ func hostile(a: String, b: String) -> bool:
 ## you, or it is an aggressive site defender or ambusher (Rustbanner gangs
 ## shoot at everyone, whatever their Clan's standing).
 func foe_of_player(o: Dictionary) -> bool:
-	if str(o.fac) == "you":
-		return false
+	if str(o.fac) == "you" or o.get("pact", false):
+		return false         # yours, or on your side of a fleet battle
 	return o.get("aggro", false) or o.get("outlaw", false) or hostile(str(o.fac), "you")
 
 func _foes(a: Dictionary, b: Dictionary) -> bool:
@@ -468,12 +468,15 @@ func destroy(wi: int, s: Dictionary):
 		g.flagship.on_wing_lost(s)
 	if not w.has("wrecks"):
 		w.wrecks = []
-	if str(s.cls) != "pdturret":
+	# a fleet battle leaves its bigger wrecks, not two hundred of them
+	var line: bool = s.has("row")
+	if str(s.cls) != "pdturret" and not (line and (w.wrecks.size() >= 14 or SIZE[str(s.cls)] in ["small", "light"])):
 		w.wrecks.append({"p": s.p, "fac": str(s.fac), "cls": str(s.cls), "t": 0.0})
-	g.S.stats["ships_lost" if str(s.fac) == "you" else "ships_destroyed"] = int(g.S.stats.get("ships_lost" if str(s.fac) == "you" else "ships_destroyed", 0)) + 1
+	if not line or s.get("by_player", false):
+		g.S.stats["ships_lost" if str(s.fac) == "you" else "ships_destroyed"] = int(g.S.stats.get("ships_lost" if str(s.fac) == "you" else "ships_destroyed", 0)) + 1
 	if g.get("bus") != null and not s.get("looted", false):
 		g.bus.emit_event("ship_destroyed", {"who": str(s.fac), "cls": str(s.cls), "p": s.p, "wi": wi, "by": "you" if s.get("by_player", false) else "", "site": str(s.get("site", "")), "hunter": s.get("hunter", false), "licensed": s.get("licensed", false),
-			"ev": int(s.get("ev", -1)), "outlaw": int(s.get("outlaw_id", -1)), "wing_of": int(s.get("wing_of", -1)), "wing_name": str(s.get("wing_name", ""))})
+			"ev": int(s.get("ev", -1)), "side": str(s.get("ev_side", "")), "cmdr": s.get("cmdr", false), "outlaw": int(s.get("outlaw_id", -1)), "wing_of": int(s.get("wing_of", -1)), "wing_name": str(s.get("wing_name", ""))})
 	if wi == int(g.S.current):
 		g.fx_explosion(s.p, 20.0 + sqrt(float(cls(str(s.cls)).hp)), -1)
 		if g.get("cfx") != null:
@@ -485,7 +488,7 @@ func destroy(wi: int, s: Dictionary):
 				g.haul.spill(wi, s.p, it, true, int(s.get("job", -1)))
 	if g.get("jobs") != null:
 		g.jobs.on_kill(s)
-	if hostile(str(s.fac), "you") and g.get("goals") != null:
+	if (s.get("by_player", false) if line else hostile(str(s.fac), "you")) and g.get("goals") != null:
 		g.goals.on_kill(float(cls(str(s.cls)).cost), s.p if wi == int(g.S.current) and not g.smoke else null)
 	# automatic reinforcement: replace losses where a shipyard and parts allow
 	if str(s.fac) == "you" and not s.has("from"):
@@ -553,6 +556,8 @@ func step_world(wi: int, dt: float, vis: bool):
 		var t: Dictionary = find(w, int(s.tid))
 		if not t.is_empty() and s.p.distance_to(t.p) <= reach(s):
 			var mult: float = COUNTER[str(s.cls)][SIZE[str(t.cls)]]
+			if s.has("row"):
+				mult *= g.battle.vs_mult(s)      # a fleet battle's line (fleet_battle.gd)
 			if hit(wi, t, dps(s) * mult * dt):
 				dead.append(t)
 				s.kills = int(s.kills) + 1
@@ -571,7 +576,7 @@ func step_world(wi: int, dt: float, vis: bool):
 			if float(s.aid) >= 0.15 + 0.1 * fposmod(int(s.id) * 0.618, 1.0):
 				for o in ships:
 					if o.p.distance_squared_to(s.p) < 250.0 * 250.0 and str(o.fac) == str(s.fac) and int(o.id) != int(s.id):
-						o.hp = minf(hp_cap(o), float(o.hp) + 3.0 * float(s.aid))
+						o.hp = minf(hp_cap(o), float(o.hp) + 3.0 * float(s.aid) * (0.3 if s.has("row") else 1.0))
 				s.aid = 0.0
 		# carriers keep a wing of fighters in the air
 		if str(s.cls) == "carrier" and float(s.cool) <= 0.0 and not enemies_near(w, s, 900.0):
@@ -589,6 +594,8 @@ func step_world(wi: int, dt: float, vis: bool):
 	for t in dead:
 		if ships.has(t):
 			destroy(wi, t)
+	if g.get("battle") != null and not g.battle.gone.is_empty():
+		g.battle.sweep(w)
 	step_wrecks(wi, dt)
 
 ## Warship `id` in world w, or {}. Called several times per ship per frame,
@@ -731,14 +738,18 @@ func ai_ship(wi: int, w: Dictionary, s: Dictionary, dt: float):
 				fly(s, pr.p, dt)
 			return
 		s.erase("prey")
-	var t: Dictionary = find(w, int(s.tid))
-	if needs_target(s, t, dt):
-		t = nearest_enemy(w, s, s.p, 1400.0)
-		s.tid = int(t.get("id", -1))
-	if not t.is_empty():
-		if s.p.distance_to(t.p) > reach(s) * 0.8:
-			fly(s, t.p, dt)
-		return
+	if s.has("row"):
+		if g.battle.ai(wi, w, s, dt):
+			return           # holding its place in a fleet battle
+	else:
+		var t: Dictionary = find(w, int(s.tid))
+		if needs_target(s, t, dt):
+			t = nearest_enemy(w, s, s.p, 1400.0)
+			s.tid = int(t.get("id", -1))
+		if not t.is_empty():
+			if s.p.distance_to(t.p) > reach(s) * 0.8:
+				fly(s, t.p, dt)
+			return
 	# your own ship is fair game when it comes close (site defenders and
 	# ambushers see further and come looking)
 	var sight := 750.0 if s.get("aggro", false) else 500.0

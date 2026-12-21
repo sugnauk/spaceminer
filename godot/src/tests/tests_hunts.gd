@@ -11,7 +11,7 @@ func _init(tests):
 
 func suites() -> Array:
 	return [test_roster, test_roam, test_encounter_and_flee, test_wingman_and_hideout, test_capture, test_trail_and_tips,
-		test_event_from_battle, test_event_fight, test_event_pace, test_board_entries]
+		test_event_from_battle, test_event_fight, test_battle_lost, test_battle_call, test_event_pace, test_board_entries]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -209,38 +209,171 @@ func test_event_from_battle():
 	g.galaxy.state().contested.clear()
 	var inc: Dictionary = g.gevents.incursion()
 	ok(not inc.is_empty(), "events: a quiet galaxy launches an incursion near you")
+	if inc.is_empty():
+		return
+	g.conflicts._track_fleets(false)
+	ok(g.gevents.coming().any(func(x): return int(x.si) == int(inc.to)), "battle: an incursion comes with a battle call, home regions too")
+	g.gsim.move_fleets(g.gevents.CALL_T + 1.0)
+	g.conflicts._track_fleets(false)
+	g.gevents.scan()
+	ok(not g.gevents.event_at(g.gevents.battle_planet(int(inc.to))).is_empty(), "battle: and the fleet that lands is a battle you can join")
+
+## Fly to the event's battle line and let the fleets form up.
+func _at_line() -> Dictionary:
+	var e := _event()
+	if e.is_empty():
+		return e
+	# sized like a real border fleet
+	g.galaxy.state().contested[str(e.si)].s = 200.0
+	g.galaxy.state().strength[str(e.si)] = 130.0
+	g.gevents.join(int(e.id))
+	g.S.worlds[int(e.wi)].stub = false
+	g.S.worlds[int(e.wi)].warships = []
+	g.S.current = int(e.wi)
+	g.S.player = e.p
+	g.gevents.step(0.05)
+	return e
 
 func test_event_fight():
-	var e := _event()
+	var e := _at_line()
 	if e.is_empty():
 		ok(false, "events: event for the fight test")
 		return
-	ok(g.gevents.join(int(e.id)) and e.joined, "events: join from the board")
+	ok(e.joined and not g.gevents.join(int(e.id)), "events: join from the board, once")
 	var wi := int(e.wi)
-	g.S.worlds[wi].warships = []
-	g.gevents.reinforce(e, 30.0)
-	var foes: Array = g.S.worlds[wi].warships.filter(func(s): return str(s.get("ev_side", "")) == "vharr")
-	var allies: Array = g.S.worlds[wi].warships.filter(func(s): return str(s.get("ev_side", "")) == "concord")
-	ok(foes.size() == int(g.gevents.FOES[int(e.tier)]) and allies.size() > 0, "events: both sides at the battle line")
+	var b = g.battle
+	ok(b.live(e), "battle: the fleets form up when you reach the line")
+	var foes: Array = b.ships(e, "vharr")
+	var allies: Array = b.ships(e, "concord")
+	ok(foes.size() >= 15 and allies.size() >= 15 and foes.size() + allies.size() <= b.cap(), "battle: two fleets within the cap (%d + %d of %d)" % [foes.size(), allies.size(), b.cap()])
+	ok(foes.size() > allies.size(), "battle: the stronger side flies more ships")
+	ok(foes.filter(func(s): return s.get("cmdr", false)).size() == 1, "battle: one flagship a side")
+	ok(b.waves(e, "vharr") > 0, "battle: more waves to come")
 	ok(g.combat._foes(foes[0], allies[0]), "events: the sides fight each other")
+	ok(g.combat.foe_of_player(foes[0]) and not g.combat.foe_of_player(allies[0]), "battle: your side is not a target")
 	var c: Dictionary = g.galaxy.state().contested[str(e.si)]
+	ok(float(c.pace) == 0.0 and c.get("live", false), "battle: the sim leaves it to you while you are there")
 	var s0 := float(c.s)
 	var c0 := float(g.S.credits)
-	var f: Dictionary = foes[0]
+	var f: Dictionary = foes.filter(func(s): return str(s.cls) == "fighter")[0]
 	f.by_player = true
 	g.combat.destroy(wi, f)
 	ok(int(e.kills) == 1, "events: your kill counts")
 	ok(float(g.S.credits) - c0 >= float(g.merc.BOND.small) * g.pay.found_mult() * 1.7, "events: bonds pay more than a normal combat bond")
 	ok(float(c.s) < s0, "events: your kill weakens their side of the sim battle")
+	# anyone's kill moves the sim, but only yours pays
+	var s1 := float(c.s)
+	g.combat.destroy(wi, b.ships(e, "vharr")[3])
+	ok(float(c.s) < s1 and int(e.kills) == 1, "battle: your side's kills count for the siege, not for you")
+	# losses come back in waves
+	var n0: int = b.ships(e, "vharr").size()
+	e.bt.wave = 0.0
+	g.gevents.step(0.05)
+	ok(b.ships(e, "vharr").size() == n0 + 2, "battle: a wave replaces the losses")
+	# a save in the middle carries on
+	ok(not b.front().is_empty() and b.front().sides.size() == 2 and b.front().sides[0].name == "CONCORD", "battle: the front bar shows your side on the left")
+	# leaving hands it back to the sim
+	g.S.player = e.p + Vector2(9000, 0)
+	g.gevents.step(0.05)
+	ok(not b.live(e) and b.ships(e).is_empty() and not c.has("live") and float(c.pace) > 0.0, "battle: leave and the sim takes over")
+	g.S.player = e.p
+	g.gevents.step(0.05)
+	ok(b.live(e) and b.frac(e, "vharr") < 1.0, "battle: come back to it where it stands")
 	# the attackers break: your side held
-	c.s = 0.0
-	g.galaxy.state().strength[str(e.si)] = 40.0
 	var c1 := float(g.S.credits)
-	e.until = float(g.S.play_time) - 1.0
-	g.gevents.step(1.1)
-	ok(e.get("done", false), "events: ends on its timer")
-	ok(e.get("won", false) and float(g.S.credits) > c1, "events: a held system pays the victory bonus")
+	var st1: float = g.factions.standing("concord")
+	c.s = float(e.bt.s0.vharr) * 0.2
+	b.check(e)
+	ok(str(e.bt.over) == "concord", "battle: a side at a quarter strength routs")
+	for i in range(220):
+		g.combat.step_world(wi, 0.05, false)
+		g.gevents.step(0.05)
+	ok(e.get("done", false) and e.get("won", false) and float(g.S.credits) > c1, "events: a won battle pays the victory bonus")
+	ok(g.factions.standing("concord") > st1, "battle: standing with the side you fought for")
+	ok(not g.galaxy.state().contested.has(str(e.si)) and str(g.galaxy.state().owner[str(e.si)]) == "concord", "battle: the siege is over and the system held")
 	ok(g.S.worlds[wi].warships.filter(func(s): return int(s.get("ev", -1)) == int(e.id)).is_empty(), "events: the battle line clears")
+
+func test_battle_lost():
+	var e := _at_line()
+	if e.is_empty():
+		ok(false, "battle: event for the lost battle")
+		return
+	g.galaxy.state().strength[str(e.si)] = float(e.bt.s0.concord) * 0.1
+	g.battle.check(e)
+	ok(str(e.bt.over) == "vharr", "battle: the defenders break")
+	e.bt.end = 0.0
+	g.gevents.step(0.05)
+	var safe: bool = g.galaxy.protected(int(e.si))
+	ok(e.get("done", false) and not e.get("won", true), "battle: your side lost")
+	ok(str(g.galaxy.state().owner[str(e.si)]) == ("concord" if safe else "vharr"), "battle: the system falls, unless it is a protected home (%s)" % safe)
+	ok(not g.galaxy.state().contested.has(str(e.si)), "battle: the siege is settled")
+
+## Either side takes you; you can hail a commander at the line; and a fleet on
+## its way can be answered before it lands.
+func test_battle_call():
+	var e := _event()
+	if e.is_empty():
+		ok(false, "battle: event for the sides test")
+		return
+	g.S.standing["vharr"] = 0.0
+	g.S.standing["concord"] = 20.0
+	var keys: Array = g.contracts_app.entries().map(func(x): return str(x.key))
+	ok(keys.has("event:%d:concord" % int(e.id)) and keys.has("event:%d:vharr" % int(e.id)), "battle: both sides post a Join offer")
+	g.S.worlds[int(e.wi)].stub = false
+	g.S.worlds[int(e.wi)].warships = []
+	g.S.current = int(e.wi)
+	g.S.player = e.p
+	g.gevents.step(0.05)
+	var them: Dictionary = g.battle.ships(e, "vharr")[0]
+	g.S.player = them.p
+	var h: Dictionary = g.battle.hail()
+	ok(str(h.get("kind", "")) == "enlist" and h.run.call(), "battle: hail the nearest fleet to enlist")
+	ok(e.joined and str(e.ally) == "vharr" and str(e.foe) == "concord", "battle: you fight for the side you hailed")
+	ok(not g.combat.foe_of_player(them) and g.combat.foe_of_player(g.battle.ships(e, "concord")[0]), "battle: a Vharr line you joined holds its fire")
+	ok(g.gevents.join(int(e.id), "concord") and str(e.ally) == "concord", "battle: change sides before your first kill")
+	g.gevents.close(e)
+	# a fleet on its way
+	var s: Dictionary = g.galaxy.state()
+	s.contested.clear()
+	g.gevents.st().list.clear()
+	g.gevents.st().seen = {}
+	g.S.current = 0
+	g.conflicts.st().list.clear()
+	var si := _open_system()
+	if si < 0:
+		return
+	s.owner[str(si)] = "concord"
+	s.strength[str(si)] = 60.0
+	s.known[str(si)] = 1
+	s.fleets = [{"fac": "vharr", "from": si, "to": si, "strength": 70.0, "eta": 120.0, "total": 120.0}]
+	g.conflicts._track_fleets(false)
+	var call_: Array = g.gevents.coming()
+	ok(call_.size() == 1, "battle: a fleet on its way is a battle call")
+	if call_.is_empty():
+		return
+	keys = g.contracts_app.entries().map(func(x): return str(x.key))
+	var cid := int(call_[0].id)
+	ok(keys.has("call:%d:concord" % cid) and keys.has("call:%d:vharr" % cid), "battle: the call is on the board for both sides")
+	g.gevents.pledge(cid, "vharr")
+	g.marks.invalidate()
+	ok(not g.marks.by_key("call:%d:vharr" % cid).is_empty(), "marks: the battle you answered is on the maps")
+	g.gsim.move_fleets(200.0)
+	g.conflicts._track_fleets(false)
+	g.gevents.scan()
+	var ev: Dictionary = g.gevents.event_at(g.gevents.battle_planet(si))
+	ok(not ev.is_empty() and ev.joined and str(ev.ally) == "vharr" and g.gevents.calls().is_empty(), "battle: the fleet lands and you are in, on the side you chose")
+	ok(float(s.contested[str(si)].pace) == g.gevents.HOLD_PACE, "battle: it waits for you")
+
+## A known system near home that is not a protected faction home.
+func _open_system() -> int:
+	var here: int = g.db.system_of(0)
+	for si in range(g.db.systems.size()):
+		if si == here or g.galaxy.protected(si) or g.db.is_home(si) or g.gevents.battle_planet(si) < 0:
+			continue
+		var r: Array = g.galaxy.route(here, si, false)
+		if r.size() > 1 and r.size() - 1 <= 4:
+			return si
+	return -1
 
 func test_event_pace():
 	var si := _near_system()

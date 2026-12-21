@@ -156,6 +156,8 @@ func play(kind: String, tier: int) -> Dictionary:
 	setup(tier)
 	if kind == "mine":
 		return mine(tier)
+	if kind == "battle":
+		return battle(tier)
 	var o := make(kind, tier)
 	var res: Dictionary = {"hull": str(g.db.hull(int(g.S.hull_id)).name), "result": "nooffer", "mins": 0.0, "deaths": 0, "min_hull": 1.0, "pay": 0.0, "notes": ""}
 	if o.is_empty():
@@ -289,6 +291,70 @@ func play(kind: String, tier: int) -> Dictionary:
 	return res
 
 ## What the Contracts app shows a new player, and after a few ship buys.
+## A fleet battle (galaxy/fleet_battle.gd) where you are, on the defenders'
+## side: how long it runs, who wins, your kills and losses. --mb-idle keeps
+## you out of the fight, to see it without your help; --mb-str 110,100 sets
+## the two sides' sim strengths.
+func battle(tier: int) -> Dictionary:
+	var ss: PackedStringArray = _arg("--mb-str", "110,100").split(",")
+	var idle := "--mb-idle" in OS.get_cmdline_user_args()
+	var si: int = g.db.system_of(int(g.S.current))
+	var gs: Dictionary = g.galaxy.state()
+	gs.owner[str(si)] = "concord"
+	gs.strength[str(si)] = float(ss[1])
+	gs.known[str(si)] = 1
+	gs.contested[str(si)] = {"att": "vharr", "def": "concord", "s": float(ss[0]), "from": si, "t": 0.0}
+	var e: Dictionary = g.gevents.open(si)
+	e.tier = tier
+	g.battle.rng.seed = randi()
+	if not idle:
+		g.gevents.join(int(e.id))
+	g.S.player = e.p + (Vector2(300, 0) if not idle else Vector2(300, 1900))
+	var tt := 0.0
+	var ph: Array = []
+	var peak := 0
+	var lows: Array = []
+	var fr := [1.0, 1.0]
+	var was_down := false
+	var hull := int(g.S.hull_id)
+	var first := -1.0
+	var us := Time.get_ticks_usec()
+	while not e.get("done", false) and tt < 1200.0:
+		var dir := Vector2.ZERO
+		var trig := false
+		g.dogfight.face_at = null
+		if not idle and not g.combat.flag_down():
+			if was_down:
+				# back out in the same ship, to go on measuring
+				if first < 0.0:
+					first = tt
+				g.S.hull_id = hull
+				g.ship.compute()
+				g.S.flag_hp = g.combat.flag_max()
+				g.S.player = e.p + Vector2(700, 0)
+			var near := nearest(foes(), g.S.player)
+			if not near.is_empty():
+				var d: float = g.S.player.distance_to(near.p)
+				dir = fight(near) if d < 700.0 else steer_to(near.p, 100.0)
+				trig = d < 400.0
+		was_down = g.combat.flag_down()
+		g.input_dir = dir
+		g.S.fuel = g.fuel.cap()
+		g.sim_step(DT, trig)
+		tt += DT
+		if g.battle.live(e):
+			if ph.size() <= int(e.bt.ph):
+				ph.append(int(tt))
+			if str(e.bt.over) == "":
+				fr = [g.battle.frac(e, "vharr"), g.battle.frac(e, "concord")]
+			if int(tt / DT) % 100 == 0:
+				peak = maxi(peak, g.battle.ships(e).size())
+		min_hull = minf(min_hull, g.combat.flag_hp() / maxf(1.0, g.combat.flag_max()))
+	g.input_dir = Vector2.ZERO
+	return {"hull": str(g.db.hull(int(g.S.hull_id)).name), "result": "won" if e.get("won", false) else "lost", "mins": tt / 60.0, "deaths": deaths, "min_hull": min_hull,
+		"pay": float(e.bonds) + float(e.get("bonus", 0.0)), "notes": "%d kills, phases at %s s, left Vharr %d%% / Concord %d%%, up to %d ships in the air, first loss %d s, %.1f ms a step" % [
+			int(e.kills), str(ph), int(fr[0] * 100), int(fr[1] * 100), peak, int(first), (Time.get_ticks_usec() - us) / 1000.0 / (tt / DT)]}
+
 func board():
 	for stage in [["fresh", 0], ["bought small", 1], ["medium hull", 2], ["large hull", 3]]:
 		t.fresh()
