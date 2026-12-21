@@ -41,9 +41,10 @@ const MOODS := {
 	# v0.184 warmer: a golden key light, a warm fill and ambient
 	"atelier": {"sun_col": Color(1.0, 0.9, 0.76), "sun_power": 0.62, "amb": Color(0.18, 0.15, 0.13),
 		"fill": Color(0.44, 0.37, 0.31), "rim": Color(1.0, 0.66, 0.38), "k": 1.4},
-	# hangar halls: brighter work light, cool fill, amber pools
-	"hangar": {"sun_col": Color(0.92, 0.9, 0.88), "sun_power": 0.55, "amb": Color(0.11, 0.14, 0.2),
-		"fill": Color(0.28, 0.34, 0.44), "rim": Color(1.0, 0.6, 0.3), "k": 1.25},
+	# hangar halls: brighter work light, amber pools
+	# warmer (Angus: cosy everywhere): a warm key light, fill and ambient
+	"hangar": {"sun_col": Color(1.0, 0.9, 0.78), "sun_power": 0.55, "amb": Color(0.15, 0.13, 0.12),
+		"fill": Color(0.38, 0.33, 0.28), "rim": Color(1.0, 0.6, 0.3), "k": 1.25},
 	# your own ship: a dim cabin, warm lamps, cyan consoles
 	"ship": {"sun_col": Color(1.0, 0.84, 0.66), "sun_power": 0.4, "amb": Color(0.08, 0.1, 0.16),
 		"fill": Color(0.22, 0.27, 0.38), "rim": Color(1.0, 0.6, 0.3), "k": 1.05},

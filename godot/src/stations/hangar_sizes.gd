@@ -90,12 +90,12 @@ static func spec(size: String) -> Dictionary:
 		"M":
 			return {"w": 68, "h": 43, "bay_d": 34, "cls": "M", "name": "HANGAR M",
 				"bays": _row(3, 22, 1, "M", 15.5), "zoom": 2.6, "wide": 0.95, "floor_k": 1, "pace": 1.1,
-				"lamp": {"col": Color(0.95, 0.95, 1.0), "h": 70.0, "r": 300.0, "every": 9},
+				"lamp": {"col": Color(1.0, 0.86, 0.66), "h": 70.0, "r": 300.0, "every": 9},
 				"sun": 0.85, "amb": Color(0.23, 0.26, 0.31)}
 		"L":
 			return {"w": 66, "h": 65, "bay_d": 56, "cls": "L", "name": "HANGAR L",
 				"bays": _row(2, 32, 1, "L", 26.5), "zoom": 1.85, "wide": 0.62, "floor_k": 2, "pace": 1.25,
-				"lamp": {"col": Color(0.8, 0.9, 1.0), "h": 110.0, "r": 420.0, "every": 12},
+				"lamp": {"col": Color(1.0, 0.84, 0.64), "h": 110.0, "r": 420.0, "every": 12},
 				"sun": 0.8, "amb": Color(0.21, 0.25, 0.31)}
 		"XL":
 			var bays: Array = [{"x0": 1, "w": 52, "cls": "XL", "cy": 43.5}]
@@ -103,14 +103,14 @@ static func spec(size: String) -> Dictionary:
 				bays.append({"x0": 53 + i * 11, "w": 11, "cls": "S", "cy": 75.5})
 			return {"w": 76, "h": 99, "bay_d": 90, "cls": "XL", "name": "CAPITAL HANGAR",
 				"bays": bays, "zoom": 1.35, "wide": 0.42, "floor_k": 2, "pace": 1.45,
-				"lamp": {"col": Color(0.7, 0.85, 1.0), "h": 160.0, "r": 560.0, "every": 16},
+				"lamp": {"col": Color(1.0, 0.82, 0.62), "h": 160.0, "r": 560.0, "every": 16},
 				"sun": 0.75, "amb": Color(0.2, 0.24, 0.32)}
 		"external":
 			# the lobby: rows lobby_y..h-1; north of it the docking arm crosses
 			# open space to where the ship moors (rows 0..lobby_y-1)
 			return {"w": 56, "h": 104, "bay_d": 88, "lobby_y": 88, "cls": "X", "name": "DOCKING ARM",
 				"bays": [{"x0": 0, "w": 56, "cls": "X", "cy": 15.0}], "zoom": 2.8, "lobby_zoom": 0.95, "wide": 0.4, "floor_k": 1, "pace": 1.45,
-				"lamp": {"col": Color(0.75, 0.9, 1.0), "h": 60.0, "r": 260.0, "every": 8},
+				"lamp": {"col": Color(1.0, 0.85, 0.66), "h": 60.0, "r": 260.0, "every": 8},
 				"sun": 0.85, "amb": Color(0.2, 0.24, 0.33)}
 	return spec("M")
 
