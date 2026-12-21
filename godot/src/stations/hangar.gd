@@ -1162,10 +1162,10 @@ func open_ops():
 ## v0.190 cargo control (cargo_panel.gd): this station's storage lot, or
 ## your base's cargo bay from your own hangar. The loader robots carry the
 ## crates (poll_bots sees the hold change).
-func open_cargo():
+func open_cargo(first_tab := "here"):
 	if modal != null or g.get("cbay") == null:
 		return
-	modal = CargoPanel.new(g, self, "base" if home else g.cbay.here_station())
+	modal = CargoPanel.new(g, self, "base" if home else g.cbay.here_station(), "here" if home else first_tab)
 	add_child(modal)
 	g.audio.play("panel", Vector2.ZERO, -4.0)
 	modal.closed.connect(func():

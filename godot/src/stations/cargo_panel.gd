@@ -1,24 +1,35 @@
 extends "res://src/stations/char_panels.gd".Base
 ## The cargo control panel (v0.190, careers/cargo_bay.gd): the console in
-## your base's cargo bay, and the bay services terminal's "Cargo storage" at
-## a station. Three tabs:
-##   HERE     your open hold and this place's storage side by side: store or
-##            load a cell's worth or a whole lot; loader robots carry it
+## your base's cargo bay, and the bay services terminal's "Cargo and selling"
+## at a station. Tabs:
+##   CARGO    (UI overhaul stage 2) your hold and this place's storage as two
+##            crate grids (ui/crate_grid.gd) side by side: pick a crate or
+##            drag it across; Unload / Load move the whole lot. The deck crew
+##            at a public station charge to unload (cargo_bay unload_fee());
+##            your base's robots are free
+##   SELL     (stations) what this market buys from your hold and storage
+##            here: ore almost anywhere, goods where they're used, contraband
+##            only at a fence (cargo_bay.gd sell())
 ##   ELSEWHERE  your other storage: bring a lot here, or send one of this
 ##            place's lots away, by freight crew (a fee by the jump); what is
 ##            on its way
 ##   RULES    (base) the auto rules on landing, and more floor for the bay
 
 const Kiosk := preload("res://src/ui/kiosk.gd")
+const CrateGrid := preload("res://src/ui/crate_grid.gd")
 
 var place := "base"
 var tab := "here"
 var dest := ""                  # ELSEWHERE: where this place's lots go ("": your base, else the nearest)
 var dirty := false              # the bay's floor grew: rebuild the scene on close
+var sel_side := ""              # CARGO: the picked crate's grid ("hold" or "here")
+var sel_id := ""
 
-func _init(game, r, where := "base"):
+func _init(game, r, where := "base", first_tab := "here"):
 	place = where
+	tab = first_tab
 	super(game, r)
+	scroll.custom_minimum_size.x = 900.0
 
 func accent() -> Color:
 	return Color("#ffb347")
@@ -27,7 +38,10 @@ func icon_name() -> String:
 	return "crate"
 
 func kiosk_tabs() -> Array:
-	var t := [["here", "Here"], ["away", "Elsewhere"]]
+	var t := [["here", "Cargo"]]
+	if place != "base":
+		t.append(["sell", "Sell"])
+	t.append(["away", "Elsewhere"])
 	if place == "base":
 		t.append(["rules", "Rules"])
 	return t
@@ -50,6 +64,8 @@ func rebuild():
 	heading("CARGO CONTROL  ·  " + cb.place_name(place).to_upper(),
 		"Loader robots carry crates between your ship and %s while you're parked. %d units per cell." % ["the bay" if place == "base" else "the storage lot", cb.unit()])
 	match tab:
+		"sell":
+			_sell()
 		"away":
 			_away()
 		"rules":
@@ -69,48 +85,201 @@ func _lot_row(title: String, sub: String, btns: Array, col: Color):
 func _here():
 	var cb = g.cbay
 	var ho = g.hold
-	var u: int = cb.unit()
-	var hold_lots: Array = ho.lots()
-	box.add_child(Kiosk.caps(g, "YOUR SHIP'S HOLD  ·  %d / %d" % [g.total(g.S.cargo) + _goods_units(), int(g.ship.st.get("cap", 0))], accent().lightened(0.35)))
-	if hold_lots.is_empty():
-		box.add_child(para("Nothing in the hold.", g.ui.C_DIM))
-	for lot in hold_lots:
-		var id := str(lot.id)
-		var n := int(lot.units)
-		var lock: String = cb.store_lock(place, id)
-		var room_n: int = cb.room(place, id)
-		if lock == "" and room_n <= 0:
-			lock = "No room here"
-		var info: Dictionary = ho.item_info(id)
-		var bs: Array = []
-		bs.append(g.ui.btn("Store %d" % mini(u, n), func(): _do(cb.store(place, id, u)), lock != "", lock if lock != "" else "One cell's worth", 8))
-		bs.append(g.ui.btn("Store all", func(): _do(cb.store(place, id, n)), lock != "", lock if lock != "" else "Every unit that fits", 8))
-		_lot_row(str(info.name), "%d units aboard%s" % [n, ("  ·  " + lock) if lock != "" else ""], bs, info.col)
-	box.add_child(HSeparator.new())
-	box.add_child(Kiosk.caps(g, "STORED HERE  ·  %d / %d CELLS" % [cb.used(place), cb.cells(place)], accent().lightened(0.35)))
-	var lots: Array = cb.lots(place)
-	if lots.is_empty():
-		box.add_child(para("Nothing stored here yet.", g.ui.C_DIM))
-	for lot in lots:
-		var id2 := str(lot.id)
-		var n2 := int(lot.units)
-		var hr: int = ho.open_room(id2)
-		var lock2 := "Your hold is full" if hr <= 0 else ""
-		var info2: Dictionary = ho.item_info(id2)
-		var bs2: Array = []
-		bs2.append(g.ui.btn("Load %d" % mini(u, n2), func(): _do(cb.take(place, id2, u)), lock2 != "", lock2 if lock2 != "" else "One cell's worth", 8))
-		bs2.append(g.ui.btn("Load all", func(): _do(cb.take(place, id2, n2)), lock2 != "", lock2 if lock2 != "" else "As much as the hold takes", 8))
-		_lot_row(str(info2.name), "%d units stored" % n2, bs2, info2.col)
+	var acc := accent().lightened(0.35)
+	var hl: Dictionary = ho.layout()
+	var sl: Dictionary = cb.layout(place)
+	var cs := clampf(330.0 / float(maxi(int(hl.w), int(sl.w))), 16.0, 52.0)
+	# the picked lot, if it's still there
+	if sel_id != "" and _units(sel_side, sel_id) <= 0:
+		sel_id = ""
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	var hold_units: int = g.total(g.S.cargo) + _goods_units()
+	row.add_child(_grid_box("hold", "YOUR SHIP'S HOLD  ·  %d / %d UNITS" % [hold_units, int(g.ship.st.get("cap", 0))], hl, cs, acc))
+	row.add_child(_moves())
+	row.add_child(_grid_box("here", "%s  ·  %d / %d CELLS" % [cb.place_name(place).to_upper(), cb.used(place), cb.cells(place)], sl, cs, acc))
+	box.add_child(row)
+	box.add_child(_detail())
 	for s in cb.inbound(place):
 		for k in s.items:
 			box.add_child(para("On its way here: %d %s from %s, %s" % [int(s.items[k]), cb.item_name(str(k)), cb.place_name(str(s.from)), _eta(float(s.eta))], g.ui.C_DIM))
-	var can_store := hold_lots.any(func(l): return cb.store_lock(place, str(l.id)) == "" and cb.room(place, str(l.id)) > 0)
-	action("Store everything", func(): _do(cb.store_all(place)), not can_store, "", true)
-	action("Load everything", func():
+	box.add_child(para("Click a crate to pick its lot, or drag it from one side to the other. %s" % ("Your base's loader robots work for free." if place == "base" else "The deck crew charge %s CR a unit to unload (at least %s CR); loading is free, and free at your base." % [str(int(cb.UNLOAD_UNIT)), g.fmt(cb.UNLOAD_MIN)]), g.ui.C_DIM))
+	if place == "base":
+		box.add_child(para("Your base has no market: sell at a station's bay services terminal, or send crates there from Elsewhere.", g.ui.C_DIM))
+
+func _grid_box(side: String, title: String, lay: Dictionary, cs: float, acc: Color) -> VBoxContainer:
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_child(Kiosk.caps(g, title, acc))
+	var cg := CrateGrid.new(g, side, lay, cs)
+	cg.accent = accent()
+	cg.sel = sel_id if sel_side == side else ""
+	cg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if side == "here":
+		cg.lock = "" if g.cbay.cells(place) > g.cbay.used(place) else "No room here"
+	cg.picked.connect(func(sd, id):
+		sel_side = sd
+		sel_id = id
+		g.audio.play("tick", Vector2.ZERO)
+		rebuild())
+	cg.dropped.connect(func(from, id, _to):
+		sel_side = "here" if from == "hold" else "hold"
+		sel_id = id
+		_do(_move(from, id)))
+	v.add_child(cg)
+	if (lay.crates as Array).is_empty():
+		v.add_child(para("Empty.", g.ui.C_DIM))
+	return v
+
+## Units of a lot on one side.
+func _units(side: String, id: String) -> int:
+	return g.hold.open_units(id) if side == "hold" else int(g.cbay.items(place).get(id, 0))
+
+## Move a whole lot across. Returns units moved.
+func _move(from: String, id: String) -> int:
+	var cb = g.cbay
+	if from == "hold":
+		return cb.store(place, id, _units("hold", id))
+	return cb.take(place, id, _units("here", id))
+
+func _store_lock(id: String) -> String:
+	var cb = g.cbay
+	var lk: String = cb.store_lock(place, id)
+	if lk != "":
+		return lk
+	var m: int = cb.can_store(place, id, _units("hold", id))
+	if m <= 0:
+		return "No room here"
+	if float(g.S.credits) < cb.unload_fee(place, m):
+		return "Not enough credits for the deck crew"
+	return ""
+
+## The middle column: move the picked lot, or everything.
+func _moves() -> VBoxContainer:
+	var cb = g.cbay
+	var v := VBoxContainer.new()
+	v.custom_minimum_size.x = 150
+	v.add_theme_constant_override("separation", 6)
+	v.add_child(Control.new())
+	v.get_child(0).custom_minimum_size.y = 26
+	var hid := sel_id if sel_side == "hold" else ""
+	var sid := sel_id if sel_side == "here" else ""
+	var u_lock := "Pick a crate in your hold" if hid == "" else _store_lock(hid)
+	var u_fee: float = cb.unload_fee(place, cb.can_store(place, hid, _units("hold", hid))) if hid != "" else 0.0
+	v.add_child(g.ui.btn("Unload  ▶" + (("  %s CR" % g.fmt(u_fee)) if u_fee > 0.0 else ""), func(): _do(_move("hold", hid)), u_lock != "", u_lock if u_lock != "" else "The whole lot", 9))
+	var l_lock := "Pick a crate in storage" if sid == "" else ("Your hold is full" if g.hold.open_room(sid) <= 0 else "")
+	v.add_child(g.ui.btn("◀  Load", func(): _do(_move("here", sid)), l_lock != "", l_lock if l_lock != "" else "As much as the hold takes", 9))
+	v.add_child(HSeparator.new())
+	var all_n: int = cb.store_all_units(place)
+	var all_fee: float = cb.unload_fee(place, all_n)
+	var a_lock := "Nothing that can be stored here" if all_n <= 0 else ("Not enough credits for the deck crew" if float(g.S.credits) < all_fee else "")
+	v.add_child(g.ui.btn("Unload all", func(): _do(cb.store_all(place)), a_lock != "", a_lock if a_lock != "" else "Every lot that fits", 9))
+	var lots: Array = cb.lots(place)
+	v.add_child(g.ui.btn("Load all", func():
 		var m := 0
 		for l in cb.lots(place):
 			m += cb.take(place, str(l.id), int(l.units))
-		_do(m), lots.is_empty(), "", false)
+		_do(m), lots.is_empty(), "", 9))
+	var fee_l: Label = g.ui.lbl("Free at your base" if place == "base" else ("Deck crew  %s CR" % g.fmt(all_fee) if all_n > 0 else "Deck crew  1 CR a unit"), 8, g.ui.C_DIM)
+	fee_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(fee_l)
+	return v
+
+## The picked lot: what it is, how much, what it fetches here.
+func _detail() -> Control:
+	if sel_id == "":
+		return para("Pick a crate to see what's in it.", g.ui.C_DIM)
+	var cb = g.cbay
+	var info: Dictionary = g.hold.item_info(sel_id)
+	var n := _units(sel_side, sel_id)
+	var where := "in your hold" if sel_side == "hold" else ("in the bay" if place == "base" else "in storage here")
+	var line := "%d units %s" % [n, where]
+	var col: Color = g.ui.C_DIM
+	if place != "base" and not sel_id.begins_with("job:"):
+		var lk: String = cb.sell_lock(sel_id, n)
+		if lk == "":
+			line += "  ·  sells here for %s CR a unit (%s CR)" % [g.fmt(cb.sell_price(sel_id)), g.fmt(roundf(cb.sell_price(sel_id) * n))]
+			col = g.ui.C_GOLD
+		else:
+			line += "  ·  " + lk
+			col = g.ui.C_BAD if sel_id.begins_with("illicit:") else g.ui.C_DIM
+	return plate(info.col, [g.ui.lbl(str(info.name), 9, Color.WHITE), g.ui.lbl(line, 8, col)])
+
+# ------------------------------------------------------------------- sell
+
+func _sell():
+	var cb = g.cbay
+	var acc := accent().lightened(0.35)
+	var si: int = g.industry.exchange_si()
+	box.add_child(Kiosk.caps(g, "SELL HERE  ·  %s MARKET" % g.universe.station_name(si).to_upper(), acc))
+	box.add_child(para("Ore sells at almost any station, trade goods only where they're used, contraband only at a fence. Selling straight from your hold pays the deck crew to unload it.", g.ui.C_DIM))
+	var rows: Array = []
+	for lot in g.hold.lots():
+		if not str(lot.id).begins_with("job:"):
+			rows.append(["hold", str(lot.id), int(lot.units)])
+	for lot in cb.lots(place):
+		rows.append([place, str(lot.id), int(lot.units)])
+	if rows.is_empty():
+		box.add_child(para("Nothing to sell: your hold and storage here are empty.", g.ui.C_DIM))
+		return
+	var illicit := false
+	var total := 0.0
+	for r in rows:
+		var where: String = r[0]
+		var id: String = r[1]
+		var n: int = r[2]
+		var lk: String = cb.sell_lock(id, n)
+		var offer: float = cb.sell_offer(where, id)
+		if id.begins_with("illicit:"):
+			illicit = true
+		if lk == "":
+			total += offer
+		box.add_child(_sell_row(where, id, n, lk, offer))
+	if illicit and not cb.fence_here():
+		var f: Dictionary = cb.nearest_fence()
+		box.add_child(para(("Nearest fence: %s, %d jump%s away." % [str(f.name), int(f.jumps), "" if int(f.jumps) == 1 else "s"]) if not f.is_empty() else "You haven't charted a fence yet: Outer Rim freeports and Gallows Rock buy contraband.", g.ui.C_BAD))
+	action("Sell everything this market takes  ·  %s CR" % g.fmt(total), func():
+		var got := 0.0
+		for r in rows:
+			got += cb.sell(str(r[0]), str(r[1]))
+		_sold(got), total <= 0.0, "This market won't take anything you have" if total <= 0.0 else "", true)
+
+func _sell_row(where: String, id: String, n: int, lk: String, offer: float) -> Control:
+	var cb = g.cbay
+	var info: Dictionary = g.hold.item_info(id)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	var sw := ColorRect.new()
+	sw.color = info.col
+	sw.custom_minimum_size = Vector2(22, 22)
+	sw.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(sw)
+	var nm: Label = g.ui.lbl(str(info.name), 9, Color.WHITE)
+	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(nm)
+	var un: Label = g.ui.lbl("%d" % n, 9, g.ui.C_TEXT)
+	un.custom_minimum_size.x = 50
+	h.add_child(un)
+	var wh: Label = g.ui.lbl("Hold" if where == "hold" else "Stored here", 8, g.ui.C_DIM)
+	wh.custom_minimum_size.x = 90
+	h.add_child(wh)
+	var pr: Label
+	if lk == "":
+		pr = g.ui.lbl("%s CR each" % g.fmt(cb.sell_price(id)), 8, g.ui.C_GOLD)
+	else:
+		pr = g.ui.lbl(lk, 8, g.ui.C_BAD if id.begins_with("illicit:") else g.ui.C_DIM)
+		pr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	pr.custom_minimum_size.x = 230
+	h.add_child(pr)
+	var b: Button = g.ui.btn("Sell  %s CR" % g.fmt(offer) if lk == "" else "Can't sell", func(): _sold(cb.sell(where, id)), lk != "", lk if lk != "" else ("After the deck crew's %s CR" % g.fmt(cb.unload_fee("x", n)) if where == "hold" else "The whole lot"), 8)
+	b.custom_minimum_size.x = 120
+	h.add_child(b)
+	return plate(info.col, [h])
+
+func _sold(cr: float):
+	if cr > 0.0:
+		g.audio.play("deliver", Vector2.ZERO)
+	rebuild()
 
 func _goods_units() -> int:
 	var n := 0

@@ -19,6 +19,17 @@ extends RefCounted
 ## landing (auto_unload()), and freight crews ship stored lots between
 ## places for a fee by the jump (send(); they arrive by galaxy time, step()).
 ##
+## Unloading (UI overhaul stage 2): the deck crew at a public station's
+## storage lot charge UNLOAD_UNIT CR a unit to carry crates off your ship
+## (at least UNLOAD_MIN a move); your base's robots are free. Loading back
+## aboard is free everywhere.
+##
+## Selling (stage 2): the cargo screen's Sell tab sells whole lots from your
+## hold (the deck crew's fee comes off) or from this station's storage on
+## the local market: ore almost anywhere with a station, trade goods only
+## where the station uses them, contraband only at a fence (an Outer Rim
+## freeport, Gallows Rock or a lawless port of yours; nearest_fence()).
+##
 ## Items use the hold's ids: "ore:<res>", "goods:<key>", "illicit:<key>".
 ## Contract loads stay aboard. Illicit goods only store at your base and at
 ## Gallows Rock. One cell holds hold.cell_units() units, as in the hold.
@@ -44,6 +55,9 @@ const FEE_UNIT := 2.0
 const FEE_MIN := 250.0
 const ETA_BASE := 90.0
 const ETA_JUMP := 60.0
+## The deck crew's unloading fee at public storage.
+const UNLOAD_UNIT := 1.0
+const UNLOAD_MIN := 25.0
 
 func _init(game):
 	g = game
@@ -188,13 +202,29 @@ func store_lock(place: String, id: String) -> String:
 		return "Contraband only stores at your base or Gallows Rock"
 	return ""
 
-## Move up to n units from your open hold to a place. Returns units moved.
-func store(place: String, id: String, n: int) -> int:
+## What the deck crew charge to unload units at a place (0 at your base).
+func unload_fee(place: String, units: int) -> float:
+	if place == "base" or units <= 0:
+		return 0.0
+	return maxf(UNLOAD_MIN, roundf(UNLOAD_UNIT * units))
+
+## Units of an item a store() would move now (room and what's aboard).
+func can_store(place: String, id: String, n: int) -> int:
 	if store_lock(place, id) != "":
 		return 0
-	var m := mini(n, mini(g.hold.open_units(id), room(place, id)))
+	return maxi(0, mini(n, mini(g.hold.open_units(id), room(place, id))))
+
+## Move up to n units from your open hold to a place, paying the deck crew
+## (pay false: the caller pays for a batch). Returns units moved.
+func store(place: String, id: String, n: int, pay := true) -> int:
+	var m := can_store(place, id, n)
 	if m <= 0:
 		return 0
+	if pay:
+		var fee := unload_fee(place, m)
+		if float(g.S.credits) < fee:
+			return 0
+		g.S.credits = float(g.S.credits) - fee
 	g.hold._add_open(id, -m)
 	var it := items(place)
 	it[id] = int(it.get(id, 0)) + m
@@ -213,13 +243,28 @@ func take(place: String, id: String, n: int) -> int:
 		it[id] = have - m
 	return m
 
-## Store everything you can from the hold. Returns units moved.
-func store_all(place: String, kinds := ["ore", "goods", "illicit"]) -> int:
+## Units store_all() would move now.
+func store_all_units(place: String, kinds := ["ore", "goods", "illicit"]) -> int:
 	var n := 0
 	for lot in g.hold.lots():
 		var id := str(lot.id)
 		if id.split(":")[0] in kinds:
-			n += store(place, id, int(lot.units))
+			n += can_store(place, id, int(lot.units))
+	return n
+
+## Store everything you can from the hold, one deck crew fee for the lot.
+## Returns units moved.
+func store_all(place: String, kinds := ["ore", "goods", "illicit"]) -> int:
+	var fee := unload_fee(place, store_all_units(place, kinds))
+	if float(g.S.credits) < fee:
+		return 0
+	var n := 0
+	for lot in g.hold.lots():
+		var id := str(lot.id)
+		if id.split(":")[0] in kinds:
+			n += store(place, id, int(lot.units), false)
+	if n > 0:
+		g.S.credits = float(g.S.credits) - unload_fee(place, n)
 	return n
 
 ## The base's auto rules, run when you land at it. Returns units moved.
@@ -326,6 +371,147 @@ func _sta(place: String) -> Dictionary:
 func step(_dt: float):
 	if Engine.get_process_frames() % 30 == 0:
 		settle()
+
+# ---------------------------------------------------------------- selling
+
+## A station market where you are (not your base, which has none).
+func market_here() -> bool:
+	return g.universe.has_station(int(g.S.current)) and not _at_home()
+
+func _at_home() -> bool:
+	var ex = g.get("exchange")
+	if ex != null and bool(ex.get("last_home")) and ex.inside():
+		return true
+	var mn = g.scenes.get("mode_node") if g.get("scenes") != null else null
+	if mn == null or not is_instance_valid(mn):
+		return false
+	if mn.get("home") == true:
+		return true
+	var sc = mn.get_script()
+	return sc != null and str(sc.resource_path).ends_with("home_base.gd")
+
+## A fence here: the station buys contraband.
+func fence_here() -> bool:
+	if not market_here():
+		return false
+	if g.get("contraband") != null and g.contraband.black_market():
+		return true
+	return g.db.system_of(int(g.S.current)) == g.universe.outlaw_si()
+
+## Systems whose station fences contraband.
+func is_fence(si: int) -> bool:
+	return si == g.universe.outlaw_si() or g.universe.security(si) == "outer"
+
+## The nearest fence you have charted: {si, jumps, name}, or {} if none.
+func nearest_fence() -> Dictionary:
+	var here: int = g.db.system_of(int(g.S.current))
+	var best := {}
+	for si in range(g.db.systems.size()):
+		if not is_fence(si) or not g.progress.system_open(si):
+			continue
+		var j: int = 0 if si == here else int(g.galaxy.hops(here, si))
+		if j < 0:
+			continue
+		if best.is_empty() or j < int(best.jumps):
+			best = {"si": si, "jumps": j, "name": g.universe.OUTLAW_NAME if si == g.universe.outlaw_si() else g.universe.station_name(si)}
+	return best
+
+## What this market pays a unit of an item (0: it won't buy it).
+func sell_price(id: String) -> float:
+	if not market_here():
+		return 0.0
+	var p := id.split(":")
+	var k := p[1] if p.size() > 1 else ""
+	var si: int = g.industry.exchange_si()
+	match p[0]:
+		"ore":
+			return g.industry.hold_price(int(k))
+		"goods":
+			return g.merchant.sell_price(si, k)
+		"illicit":
+			return g.contraband.price(k) if fence_here() else 0.0
+	return 0.0
+
+## Why a lot of n units can't sell here ("" when it can).
+func sell_lock(id: String, n: int) -> String:
+	if n <= 0:
+		return "Nothing to sell"
+	if not market_here():
+		return "No market at your base"
+	var p := id.split(":")
+	var k := p[1] if p.size() > 1 else ""
+	var si: int = g.industry.exchange_si()
+	var sn: String = g.universe.station_name(si)
+	match p[0]:
+		"ore":
+			return g.industry.sell_lock(int(k), n)
+		"goods":
+			if g.merchant.sell_price(si, k) <= 0.0:
+				return "%s doesn't buy %s" % [sn, g.merchant.goods_name(k)]
+			if g.market.room(si, k) <= 0:
+				return "%s's store of %s is full" % [sn, g.merchant.goods_name(k)]
+			return ""
+		"illicit":
+			if fence_here():
+				return ""
+			var f := nearest_fence()
+			if f.is_empty():
+				return "Only a fence buys this"
+			return "Fence only: %s, %d jump%s" % [str(f.name), int(f.jumps), "" if int(f.jumps) == 1 else "s"]
+	return "Contract loads go to their buyer"
+
+## Sell a whole lot from your hold ("hold") or from storage at a place.
+## From the hold the deck crew's unloading fee comes off. Units the market
+## can't take stay where they were. Returns the credits you got.
+func sell(where: String, id: String) -> float:
+	var n: int = g.hold.open_units(id) if where == "hold" else int(items(where).get(id, 0))
+	if sell_lock(id, n) != "":
+		return 0.0
+	var have: int = g.hold.open_units(id)
+	var p := id.split(":")
+	var k := p[1] if p.size() > 1 else ""
+	var before := float(g.S.credits)
+	# the market sells from the open hold: put exactly the lot there
+	var paid_k := -1.0
+	if p[0] == "goods":
+		paid_k = float(g.merchant.st().paid.get(k, 0.0))
+		if where != "hold":
+			g.merchant.st().paid[k] = 0.0
+	g.hold._add_open(id, n - have)
+	match p[0]:
+		"ore":
+			g.industry.sell_hold(int(k))
+		"goods":
+			g.merchant.sell(k, n)
+		"illicit":
+			g.contraband.sell_key(k)
+	var left: int = g.hold.open_units(id)
+	var sold := n - left
+	# what's left goes back where it was
+	if where == "hold":
+		g.hold._add_open(id, have - n)
+	else:
+		g.hold._add_open(id, have - left)
+		var it := items(where)
+		if left > 0:
+			it[id] = left
+		else:
+			it.erase(id)
+	if p[0] == "goods" and where != "hold":
+		g.merchant.st().paid[k] = paid_k
+		if int(g.merchant.st().hold.get(k, 0)) <= 0:
+			g.merchant.st().paid.erase(k)
+	var fee := unload_fee(str(g.industry.exchange_si()), sold) if where == "hold" and sold > 0 else 0.0
+	g.S.credits = float(g.S.credits) - fee
+	return float(g.S.credits) - before
+
+## What selling a lot would pay now, after the deck crew (0 when it can't).
+func sell_offer(where: String, id: String) -> float:
+	var n: int = g.hold.open_units(id) if where == "hold" else int(items(where).get(id, 0))
+	if sell_lock(id, n) != "":
+		return 0.0
+	var cr := roundf(sell_price(id) * n)
+	return cr - (unload_fee("x", n) if where == "hold" else 0.0)
 
 # ------------------------------------------------------------------- names
 

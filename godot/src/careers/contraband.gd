@@ -344,6 +344,8 @@ func black_market() -> bool:
 		return false
 	if _free_port(int(g.S.current)) and g.fuel.at_station():
 		return true      # your own lawless free port (colonies.gd)
+	if g.db.system_of(int(g.S.current)) == g.universe.outlaw_si() and g.universe.has_station(int(g.S.current)) and g.fuel.at_station():
+		return true      # Gallows Rock's system always has a fence
 	return g.universe.security(g.db.system_of(int(g.S.current))) == "outer" and g.universe.has_station(int(g.S.current)) and g.fuel.at_station()
 
 func _free_port(wi: int) -> bool:
@@ -361,6 +363,30 @@ func sale_value() -> float:
 		for k in st()[where]:
 			v += price(k) * int(st()[where][k])
 	return v
+
+## Sell one kind of contraband from the open hold at a fence (the cargo
+## screen's Sell tab, cargo_bay.gd sell()). Returns credits.
+func sell_key(k: String) -> float:
+	if not black_market():
+		return 0.0
+	var s := st()
+	var n := int(s.hold.get(k, 0))
+	if n <= 0:
+		return 0.0
+	var si := str(g.db.system_of(int(g.S.current)))
+	if not s.sold.has(si):
+		s.sold[si] = {}
+	var got := 0.0
+	for i in range(n):
+		got += price(k)
+		s.sold[si][k] = float(s.sold[si].get(k, 0.0)) + 1.0
+	s.hold.erase(k)
+	g.earn(got)
+	s.earned = float(s.earned) + got
+	g.bus.emit_event("cargo_sold", {"wi": int(g.S.current), "station": si, "res": k, "amount": n, "credits": got, "illegal": true})
+	if not g.smoke:
+		g.notify("Fenced %d %s: +%s CR" % [n, str(GOODS[k].name), g.fmt(got)], Color("#ffd27a"))
+	return got
 
 ## Sell everything at an Outer Rim black market.
 func sell_all() -> float:

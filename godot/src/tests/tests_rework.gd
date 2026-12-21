@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_armoury, test_base_workshop, test_base_quarters, test_base_relocate, test_base_cargo, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_armoury, test_base_workshop, test_base_quarters, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light]
 
 func run_all():
 	for s in suites():
@@ -4181,6 +4181,69 @@ func test_base_cargo():
 		rm.modal.close()
 		rm.modal = null
 	leave_home_base()
+
+## UI overhaul stage 2: the deck crew's unloading fee, the cargo screen's
+## Sell tab (ore anywhere, goods where used, contraband only at a fence).
+func test_cargo_sales():
+	var cb = g.cbay
+	g.S.credits = 100000.0
+	var sp: int = g.universe.station_planet(1)
+	g.travel(sp)
+	var here: String = cb.here_station()
+	ok(cb.market_here() and here != "base", "a station has a market and a storage lot")
+	ok(cb.unload_fee("base", 500) == 0.0, "your base's robots unload for free")
+	ok(cb.unload_fee(here, 10) == cb.UNLOAD_MIN and cb.unload_fee(here, 60) == 60.0 * cb.UNLOAD_UNIT, "public storage: 1 CR a unit, at least 25 CR")
+	g.S.cargo = g.empty_cargo()
+	g.S.cargo[18] = 10
+	g.S.cargo[1] = 30
+	g.progress.discover(18, g.S.player)
+	g.progress.discover(1, g.S.player)
+	var cr := float(g.S.credits)
+	ok(cb.store(here, "ore:18", 10) == 10 and is_equal_approx(float(g.S.credits), cr - cb.UNLOAD_MIN), "unloading at a station pays the deck crew")
+	cr = float(g.S.credits)
+	var n_all: int = cb.store_all_units(here)
+	ok(n_all == 30 and cb.store_all(here) == 30 and is_equal_approx(float(g.S.credits), cr - cb.unload_fee(here, 30)), "unload all pays one fee for the lot")
+	ok(int(g.S.cargo[1]) == 0 and int(cb.items(here).get("ore:1", 0)) == 30, "and the hold is empty")
+	# selling from storage
+	ok(cb.sell_lock("ore:18", 10) == "" and cb.sell_price("ore:18") > 0.0, "this market buys gold")
+	var offer: float = cb.sell_offer(here, "ore:18")
+	cr = float(g.S.credits)
+	var got: float = cb.sell(here, "ore:18")
+	ok(got > 0.0 and absf(got - offer) <= 1.0 and not cb.items(here).has("ore:18") and int(g.S.cargo[18]) == 0, "a stored lot sells for its offer (%d CR)" % int(got))
+	# selling from the hold: the deck crew's fee comes off
+	g.S.cargo[18] = 10
+	var gross := roundf(cb.sell_price("ore:18") * 10)
+	got = cb.sell("hold", "ore:18")
+	ok(got > 0.0 and absf(got - (gross - cb.UNLOAD_MIN)) <= 2.0 and int(g.S.cargo[18]) == 0, "selling from the hold pays less the unloading fee")
+	ok(cb.sell("hold", "ore:18") == 0.0, "nothing left to sell")
+	# goods nobody here uses, contraband away from a fence
+	var si: int = g.industry.exchange_si()
+	var unused := ""
+	for k in g.merchant.ORDER:
+		if g.merchant.sell_price(si, k) <= 0.0:
+			unused = str(k)
+			break
+	if unused != "":
+		ok(cb.sell_lock("goods:" + unused, 5) != "", "a station doesn't buy goods it doesn't use")
+	if not cb.fence_here():
+		var f: Dictionary = cb.nearest_fence()
+		ok(cb.sell_lock("illicit:spice", 3).begins_with("Fence only") == not f.is_empty(), "contraband only sells at a fence, and the screen names the nearest")
+	ok(cb.is_fence(g.universe.outlaw_si()), "Gallows Rock fences")
+	# the screen builds on every tab
+	var pnl = load("res://src/stations/cargo_panel.gd").new(g, null, here, "sell")
+	g.add_child(pnl)
+	ok(pnl.kiosk_tabs().any(func(t): return str(t[0]) == "sell"), "a station's cargo screen has a Sell tab")
+	pnl.sel_side = "here"
+	pnl.sel_id = "ore:1"
+	for tb in ["here", "away", "sell"]:
+		pnl.pick_tab(tb)
+	ok(pnl.box.get_child_count() > 2, "the cargo screen lists what you have")
+	pnl.queue_free()
+	var base_p = load("res://src/stations/cargo_panel.gd").new(g, null, "base")
+	ok(not base_p.kiosk_tabs().any(func(t): return str(t[0]) == "sell"), "your base's bay has no Sell tab")
+	base_p.free()
+	cb.st().sta.erase(here)
+	g.travel(0)
 
 ## #71, v0.175: buying and selling rooms in a hub base's wings, themes.
 func test_base_custom():
