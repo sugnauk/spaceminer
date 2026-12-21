@@ -44,6 +44,7 @@ const DecorShop := preload("res://src/stations/decor_shop.gd")
 const PaintShop := preload("res://src/stations/paint_shop.gd")
 const CraftWin := preload("res://src/ui/win_crafting.gd")
 const FStyle := preload("res://src/factions/faction_style.gd")
+const Showroom := preload("res://src/stations/showroom.gd")
 
 const T := 24.0                 # tile size (wu)
 const V := 1.5                  # wu per voxel
@@ -896,9 +897,15 @@ func build_shop(z: int):
 	var front := shop_front(z)
 	# the front row is seen from behind, so it gets a low open front
 	var fname := "vx_int_shopfront_" + str(zd.front) if north else "vx_int_shopfront_low"
+	if Showroom.front_model(str(zd.id), north) != "":
+		fname = Showroom.front_model(str(zd.id), north)
 	add_prop(fname, front, slot, 0.0 if north else PI, Vector2.ZERO, fz, front.y + (0.5 if north else -0.5))
 	for sgn in [-1.0, 1.0]:
 		solids.append(Rect2(front + Vector2(sgn * 3.6 * T - 5.0, -5.0), Vector2(10, 10)))
+	# shops stage 1: the gun and armour shops are laid out as showrooms
+	if Showroom.handles(str(zd.id), north):
+		Showroom.build(self, z, items.stock(str(zd.id)))
+		return
 	# counter and keeper at the back of the shop
 	var back_y: float = r.position.y + 0.9 * T if north else r.end.y - 0.9 * T
 	var till := Vector2(r.get_center().x, back_y)
@@ -992,6 +999,9 @@ func blocked(p: Vector2, r: float) -> bool:
 ## Where the panel puts a shop's sign: over its shopfront.
 func zone_tag(z: int) -> Array:
 	var up: bool = Items.ZONES[z].row == "n"
+	# a showroom's low open front: the sign hangs low over it
+	if Showroom.handles(str(Items.ZONES[z].id), up):
+		return [shop_front(z), DECK_Z + 26.0 * V]
 	return [shop_front(z), (DECK_Z + 50.0 * V) if up else 30.0 * V]
 
 # ------------------------------------------------------------------ lifts
@@ -1433,6 +1443,10 @@ func draw_room(v):
 		var inf: Dictionary = items.info(d.item)
 		d.info = inf
 		var dz := floor_z(d.p)
+		if Showroom.BASES.has(str(d.base)):
+			if not d.get("gone", false):
+				Showroom.draw(self, v, d, inf, dz, near is Dictionary and is_same(near, d))
+			continue
 		if d.base == "pedestal":
 			v.put("vx_int_pedestal", d.p, 0.0, 1.0, tint(ZONE_SLOT + int(Items.ZONES[d.zone].sector)), dz)
 		var m := str(inf.model)

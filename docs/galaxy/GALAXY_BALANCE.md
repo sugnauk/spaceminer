@@ -25,7 +25,7 @@ Phase 4.6 found the 2-minute recharge was the dead time: a trip to another
 planet took 5 s and then blocked the next one for 2 minutes. Now a trip
 spools for `universe.TRIP_SPOOL` (6 s) in flight, then the tunnel lasts
 `TRIP_TUNNEL + TRIP_PER_ORBIT x orbits crossed` (14 + 10 s per orbit, at most
-35 s since v0.190, Angus: 50 s was too long), and the shared recharge (`LIGHTSPEED_COOLDOWN`) is 20 s, so it runs
+35 s since v0.191, Angus: 50 s was too long), and the shared recharge (`LIGHTSPEED_COOLDOWN`) is 20 s, so it runs
 out during the trip. Gate times (`gates.QUEUE_STEP`, `SCAN_TIME`, `SPOOL`)
 were already on target and are unchanged. A slow passage's catch keeps the
 old 2 minutes (`routes.SLOW_RECHARGE`).

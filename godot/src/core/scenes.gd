@@ -401,7 +401,7 @@ class JumpTunnel extends Seq:
 		tr.rate = lerpf(float(tr.get("rate", 1.0)), want, minf(1.0, dt * 2.0))
 		tr.off = off
 		tr.on_t = float(tr.get("on_t", 0.0)) + dt * on
-	## v0.190 hyperspace look under the rings and lane: depth that glows
+	## v0.191 hyperspace look under the rings and lane: depth that glows
 	## towards a white light at the tunnel's end, a twisting wall of light
 	## bands rushing past (cyan and violet, or the gate's colour), an entry
 	## punch as the drive engages and a bloom round the far light.

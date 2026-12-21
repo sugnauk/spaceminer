@@ -4,6 +4,13 @@ Versions are bumped automatically when a pull request merges; see `changes/READM
 
 ## v0.190.0 (2026-12-21)
 
+- Station gun shops are now real showrooms: big guns stand in a lit wall rack, the dearest lie in glass vitrines and sidearms sit under the glass sales counter.
+- Armour shops stand every suit set on a lit mannequin, with helmet walls behind and backpacks on plinths.
+- The gun and armour shops have moved up to the outfitters' mezzanine with open fronts, and capital gun shops carry every gun.
+- A shop's sign no longer hangs over its counter while you're inside.
+
+## v0.189.0 (2026-12-21)
+
 - Your base has a cargo bay at the west end of the hangar. Stored cargo stands on its floor grid as real crates that fill it from the back wall and block your way, and cargo drones fly each crate between your ship's ramp and its spot.
 - A cargo control console in the bay moves ore and trade goods between your hold and the bay, a cell or a whole lot at a time. You can set it to unload ore or goods every time you land, and buy more floor (four extensions).
 - Every station now keeps a small storage lot for you, opened from your bay's services terminal (Cargo storage); the loader robots carry the crates. Contraband only stores at your base or Gallows Rock.

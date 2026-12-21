@@ -1720,6 +1720,7 @@ func test_exchange():
 	ok(yard_door, "an auto-routed pilot walks in at the shop they wanted")
 	ok(not room.white and room.sk("vx_int_floor_dark") == "vx_int_floor_dark", "the home exchange is the dark showroom")
 	test_high_street(room)
+	test_showroom(room)
 	var up: Dictionary = {}
 	for d in room.displays:
 		if d.item.kind == "upgrade" and d.item.key == "cargo":
@@ -1820,6 +1821,42 @@ func test_bay_dock(ex):
 ## The station (v0.25): floors joined by lifts. On every floor each shop's
 ## open front and each lift can be reached on foot from the floor's lifts
 ## (stairs included), with no walls; every shop has something on display.
+## Shops stage 1: the gun and armour shops are physical showrooms
+## (stations/showroom.gd): every gun stands in a rack, a vitrine or the
+## glass counter, every suit set on a mannequin, all reachable on foot.
+func test_showroom(room):
+	var I = room.Items
+	var gz: int = I.zone_index("guns")
+	var az: int = I.zone_index("armour")
+	ok(str(I.ZONES[gz].row) == "n" and str(I.ZONES[az].row) == "n", "the gun and armour shops are on the mezzanine, back walls to the camera")
+	var guns: Array = room.displays.filter(func(d): return int(d.zone) == gz)
+	var sold: Array = room.items.stock("guns")
+	ok(guns.size() == sold.size() and sold.size() >= 6, "every gun the shop sells has its own display (%d)" % guns.size())
+	var fitted := true
+	for d in guns:
+		var want := "counter" if g.personal.gun_cls(str(d.item.key)) == "side" else ""
+		if str(d.item.kind) == "gun" and not (str(d.base) in ["rack", "case", "counter"] and (want == "" or str(d.base) == want)):
+			fitted = false
+	ok(fitted, "sidearms lie under the glass counter, big guns stand in the rack or a vitrine")
+	var suits: Array = room.displays.filter(func(d): return int(d.zone) == az and str(d.item.kind) == "suitset")
+	ok(not suits.is_empty() and suits.all(func(d): return str(d.base) == "mannequin"), "suit sets stand on mannequins")
+	for m in ["vx_sh_gunrack", "vx_sh_case", "vx_sh_case_lid", "vx_sh_counter", "vx_sh_counter_lid", "vx_sh_mannequin", "vx_sh_helmet_wall", "vx_sh_plinth", "vx_sh_ammo_wall"]:
+		if not room.vox.has_sprite(m):
+			ok(false, "showroom model %s is built" % m)
+	# every display has a free spot within reach to stand on
+	var all_reach := true
+	for d in guns + room.displays.filter(func(d): return int(d.zone) == az):
+		var found := false
+		for k in range(48):
+			var q: Vector2 = d.p + Vector2(0, 10) + Vector2.from_angle(k * TAU / 16.0) * (8.0 + 5.0 * (k / 16))
+			if not room.blocked(q, 6.0):
+				found = true
+				break
+		if not found:
+			all_reach = false
+			print("  unreachable: ", d.item)
+	ok(all_reach, "every showroom display can be walked up to")
+
 func test_high_street(room):
 	var I = room.Items
 	var ups := 0
