@@ -2,6 +2,13 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.161.0 (2026-12-21)
+
+- Every kind of on-foot job site now has its own look and lighting: deserted stations are cold and nearly dark with failing lamps and starlight through the breaches, corporate facilities are clean and bright, bunkers are olive and harsh with red alarm lights, outposts are floodlit.
+- Bounties and hostage rescues now take place in outlaw cave hideouts dug into asteroids: rock tunnels, lantern light and glowing fungus.
+- Boarded ships run on alarm lighting once you breach.
+- Planet jobs set their own hour: bandit camps at dusk round their fires, bunker raids at night under floodlights, caves in grey overcast gloom, crash sites under a smoky red sky with the wreck still burning.
+
 ## v0.160.0 (2026-12-21)
 
 - Hangars: a bay services terminal at the foot of your bay shows your ship's state and the deck board, and sends the ground crew to repair, rearm or refuel your ship
