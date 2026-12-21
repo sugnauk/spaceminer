@@ -243,6 +243,20 @@ func take(place: String, id: String, n: int) -> int:
 		it[id] = have - m
 	return m
 
+## Base revamp stage 8: production that lands at a place without passing
+## through your hold (your plants' overflow, an outpost's orbital lift).
+## Puts up to n units of an item there as far as there's room. Returns
+## units put.
+func deposit(place: String, id: String, n: int) -> int:
+	if n <= 0 or store_lock(place, id) != "":
+		return 0
+	var m := mini(n, room(place, id))
+	if m <= 0:
+		return 0
+	var it := items(place)
+	it[id] = int(it.get(id, 0)) + m
+	return m
+
 ## Units store_all() would move now.
 func store_all_units(place: String, kinds := ["ore", "goods", "illicit"]) -> int:
 	var n := 0

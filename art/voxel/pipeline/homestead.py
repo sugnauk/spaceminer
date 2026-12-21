@@ -15,6 +15,9 @@ vx_hs_lifesup    life support: scrubber tanks and a fan housing
 vx_hs_garage     vehicle garage: a wide shed with a roller door (2 cells)
 vx_hs_turret     turret: a twin-gun mount on a sandbagged plinth
 vx_hs_uplink     comms uplink: a dish on a lattice tower
+vx_hs_lab        drug lab (base revamp stage 8): a patched prefab with
+                 sealed grow vats under green lamps, a cook still and a
+                 tarp-covered crate stack (2 cells)
 """
 import os
 import sys
@@ -212,6 +215,48 @@ def uplink():
     return m
 
 
+def lab():
+    m = V.Model(150, 40, 40)
+    x, y, z = grid(m)
+    pad(m, 74.5, 19.5, "ter_conc")
+    # a patched prefab: mismatched wall panels, blacked-out windows
+    m.box(-68, -13, 1.5, -10, 15, 18, "gunmetal")
+    for i, wx in enumerate(range(-68, -10, 10)):
+        m.box(wx, -13.6, 1.5, wx + 9, -12.5, 17, "rust" if i % 2 else "olive2")
+    m.box(-69, -14, 18, -9, 16, 19.5, "dark")
+    m.box(-60, -14, 4, -52, -13.4, 12, "dark")
+    m.box(-46, -14, 9, -36, -13.4, 13, "umbra_black")
+    m.box(-30, -14, 9, -20, -13.4, 13, "umbra_black")
+    m.box(-45, -14.2, 12.5, -37, -13.8, 13, "green_glow")
+    # vents and a crooked exhaust stack
+    m.box(-62, -4, 19.5, -54, 4, 23, "steel2")
+    m.cylinder((-24, 6, 19.5), 3, 14, "z", "gunmetal2")
+    m.cylinder((-24, 6, 33.5), 3.6, 1.5, "z", "umbra_violet")
+    # sealed grow vats in a row under lamp bars
+    for vx in (-2, 14, 30):
+        m.cylinder((vx, 0, 1.5), 6.5, 14, "z", "white2")
+        m.cylinder((vx, 0, 5), 6.7, 6, "z", "umbra_violet")
+        m.cylinder((vx, 0, 15.5), 6.5, 1.5, "z", "steel", r2=3)
+        m.box(vx - 1, -6.9, 6, vx + 1, -6.6, 10, "green_glow")
+    m.box(-8, -1, 22, 38, 1, 23.5, "steel2")
+    for lx in (-2, 14, 30):
+        m.box(lx - 4, -2, 20.5, lx + 4, 2, 22, "green_glow")
+    for px in (-8, 38):
+        m.box(px - 0.8, -0.8, 1.5, px + 0.8, 0.8, 22, "steel")
+    # the cook still: a copper-dark boiler and coil
+    m.cylinder((50, -2, 1.5), 5, 12, "z", "rust")
+    m.cylinder((50, -2, 13.5), 2, 6, "z", "gunmetal2")
+    m.box(50, -3, 18, 60, -1, 19.5, "pipe")
+    m.box(57, -8, 1.5, 63, 4, 8, "gunmetal")
+    m.box(52, -8.4, 4, 55, -7.8, 6, "red_glow")
+    # a crate stack under a tarp
+    m.box(62, 2, 1.5, 72, 14, 8, "olive")
+    m.box(64, 4, 8, 72, 14, 13, "olive2")
+    m.box(61.5, 1.5, 12.5, 72.5, 14.5, 14, "umbra_black")
+    m.anchor("lights", 0, -13, 16)
+    return m
+
+
 def main():
     fast = "--fast" in sys.argv
     kw = dict(blend=not fast, preview=not fast)
@@ -224,6 +269,7 @@ def main():
     garage().export("vx_hs_garage", **kw)
     turret().export("vx_hs_turret", **kw)
     uplink().export("vx_hs_uplink", **kw)
+    lab().export("vx_hs_lab", **kw)
 
 
 if __name__ == "__main__":

@@ -167,31 +167,36 @@ func test_local_cost():
 		var bm: Dictionary = g.goals.buy_mats(p)
 		ok(g.industry.buy_missing(bm) == "" and int(g.S.stock[iron]) >= int(p.raws[iron]), "buy missing fills the plan's shortfall")
 
-## One economy, stage 2: surplus your hub can't store ships to a station
-## store as a real lot instead of the global exchange.
+## Base revamp stage 8: surplus your hub can't store stands in your base's
+## cargo bay (no more automatic shipping); a plant with nowhere to put its
+## product stops.
 func test_output_export():
 	var iron := idx("Iron")
-	var user := station_with("bulkore", "buy")
-	var wi: int = g.db.capital_planet(user)
+	var wi: int = g.base.st().wi
+	g.cbay.st().base = {}
+	g.industry.stockpiled = 0
 	# fill the hub so delivered iron overflows
 	g.S.stock[idx("Crystal")] = g.industry.storage_cap()
 	var lots0: int = g.market.freight().size()
-	var in0: float = g.market.inbound(user, "bulkore")
-	var b: Dictionary = g.industry.output_buyer(iron, 18, wi)
-	ok(not b.is_empty() and g.market.role(int(b.si), "bulkore") == "buy", "a bulk ore user in reach takes surplus iron")
-	var cr0 := float(g.S.credits)
+	var sold0 := float(g.S.market.sold[iron])
 	var hold: Array = g.empty_cargo()
 	hold[iron] = 18
 	g.industry.deliver(wi, hold, Vector2.ZERO, false)
 	ok(int(g.S.stock[iron]) == 0, "nothing kept when the hub is full")
-	ok(g.market.freight().size() == lots0 + 1, "the surplus left as a freight lot")
-	var f: Dictionary = g.market.freight()[-1]
-	ok(str(f.k) == "bulkore" and absf(float(f.n) - 7.0) < 0.01 and int(f.to) == int(b.si), "lot carries 7 bulk ore to the best buyer")
-	ok(int(b.si) != user or g.market.inbound(user, "bulkore") > in0, "inbound counts it")
-	ok(float(g.S.credits) > cr0, "paid on dispatch")
-	ok(g.industry.export_text() != "", "the stock panel says where it went")
-	# rare finds still sell at the exchange
-	ok(g.industry.output_buyer(idx("Crystal"), 5, wi).is_empty(), "rare finds don't ship")
+	ok(g.market.freight().size() == lots0, "nothing ships itself to a station")
+	ok(int(g.cbay.items("base").get("ore:%d" % iron, 0)) == 18, "the surplus stands in the cargo bay")
+	ok(is_equal_approx(float(g.S.market.sold[iron]), sold0), "and isn't sold until you sell it")
+	ok(g.industry.stockpile_text() != "", "the stock panel says where it went")
+	# a full bay: the plant stops
+	var it: Dictionary = g.cbay.items("base")
+	it["ore:%d" % idx("Crystal")] = g.cbay.cells("base") * g.cbay.unit()
+	ok(not g.industry.output_room(iron), "no room in stores or bay")
+	var b := {"key": "refinery", "recipe": "auto", "busy": "", "prog": 0.0, "status": ""}
+	g.S.stock[iron] = 40
+	g.industry.process(b, wi, 1.0, 1.0)
+	ok(str(b.busy) == "" and str(b.status).begins_with("output full"), "a plant with nowhere to put its product waits (%s)" % str(b.status))
+	g.cbay.st().base = {}
+	g.S.stock[iron] = 0
 	g.S.stock[idx("Crystal")] = 0
 
 func test_bench():

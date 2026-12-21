@@ -16,6 +16,16 @@ extends RefCounted
 ## off the top). Otherwise the silo waits for you: load it into your hold at
 ## the silo on the ground.
 ##
+## Base revamp stage 8 (outside sites): drills (mines), the ground refinery
+## and, for the criminal career, a drug lab fill the silo; the silo is the
+## site's stockpile. Fly down and load it into your hold at the silo, then
+## sell it at a station (ore almost anywhere, contraband only at a black
+## market). Nothing sells itself: the orbital lift (your station above or
+## an uplink) only carries the silo up to your corporation stock and your
+## base's cargo bay. Leave the silo full too long (FULL_RAID) and raiders
+## come for it wherever it is, lawful space too; a drug lab's product
+## brings them twice as fast.
+##
 ## Raids (Frontier and Outer Rim): raiders come for an outpost now and then.
 ## If you're at that planet you get RAID_WINDOW seconds to land and fight
 ## them off on foot (the surface scene spawns them; each turret takes one
@@ -59,9 +69,11 @@ const MODULES := {
 	"turret": {"name": "Turret", "size": [1, 1], "cost": 10000, "power": -2, "life": 0, "col": "#c8303a", "max": 4,
 		"desc": "Guards the claim. Each turret makes a raid likelier to fail and takes out a raider before you land."},
 	"uplink": {"name": "Comms uplink", "size": [1, 1], "cost": 12000, "power": -2, "life": 0, "col": "#2ab8d0", "max": 1,
-		"desc": "Sends the silo to corporation stock by orbital lift without a station, at 15% off the top."},
+		"desc": "Lifts the silo to orbit without a station, 15% lost on the way: crafting materials to corporation stock, the rest to your base's cargo bay to sell. Contraband stays down."},
+	"lab": {"name": "Drug lab", "size": [2, 1], "cost": 25000, "power": -3, "life": 0, "col": "#8a4ad0", "max": 1, "illicit": true,
+		"desc": "Cooks contraband into the silo: Driftmoss on green worlds, Starsalt elsewhere. Needs a smuggler contact's trust and lawless or frontier space. Its product sells only at a black market and draws raiders fast."},
 }
-const SHOP_ORDER := ["pad_m", "pad_l", "drill", "silo", "refinery", "solar", "geo", "hab", "lifesup", "garage", "turret", "uplink"]
+const SHOP_ORDER := ["pad_m", "pad_l", "drill", "silo", "refinery", "lab", "solar", "geo", "hab", "lifesup", "garage", "turret", "uplink"]
 
 ## Worlds whose air needs life support for a hab.
 const GOOD_AIR := ["temperate", "ocean"]
@@ -85,6 +97,16 @@ const RAID_TAKE := 0.4
 const REPAIR_SHARE := 0.25
 const TURRET_WIN := 0.2          # chance per turret to beat a raid you don't answer
 const BASE_WIN := 0.1
+## Stage 8: a silo at FULL_AT of its cap or more for FULL_RAID seconds draws
+## raiders anywhere (half that with contraband in it).
+const FULL_AT := 0.9
+const FULL_RAID := 600.0
+## The drug lab: a smuggler contact's trust, the security it may stand in,
+## and its output as a share of your rank's pay rate (a drill makes 1/12).
+const LAB_TRUST := 2
+const LAB_SEC := ["frontier", "outer"]
+const LAB_SHARE := 1.0 / 8.0
+const LAB_GREEN := ["temperate", "ocean", "jungle", "toxic"]
 
 var g
 var store_key := "outposts"
@@ -96,7 +118,7 @@ func _init(game):
 	rng.seed = 80801
 
 func store_default() -> Dictionary:
-	return {"claims": {}, "next_id": 1, "made": 0, "raids_won": 0, "raids_lost": 0}
+	return {"claims": {}, "next_id": 1, "made": 0, "cooked": 0, "raids_won": 0, "raids_lost": 0}
 
 func store_migrate(_s: Dictionary, _from: int):
 	pass
@@ -314,6 +336,10 @@ func place_lock(wi: int, key: String, x: int, y: int) -> String:
 		return "Up to %d per outpost" % int(m.max)
 	if m.has("worlds") and not ptype(wi) in m.worlds:
 		return "Only on %s worlds" % " and ".join(m.worlds)
+	if bool(m.get("illicit", false)):
+		var ll := lab_lock(wi)
+		if ll != "":
+			return ll
 	var s := size_of(key)
 	if x < 0 or y < 0 or x + s.x > GW or y + s.y > GH:
 		return "Keep it on the plot"
@@ -427,10 +453,31 @@ func silo_text(wi: int) -> String:
 	var s := silo(wi)
 	for k in s:
 		if int(s[k]) > 0:
-			parts.append("%d %s" % [int(s[k]), str(g.db.res(int(k)).name)])
+			parts.append("%d %s" % [int(s[k]), item_name(str(k))])
 	return ", ".join(parts) if not parts.is_empty() else "empty"
 
-func _silo_add(wi: int, res: int, n: int) -> int:
+## A silo key's name: ore and materials by res index, contraband as
+## "illicit:<key>".
+func item_name(k: String) -> String:
+	if k.begins_with("illicit:"):
+		var ck := k.substr(8)
+		return str(g.contraband.GOODS[ck].name) if g.get("contraband") != null and g.contraband.GOODS.has(ck) else ck
+	return str(g.db.res(int(k)).name)
+
+## Silo fill 0..1.
+func fill(wi: int) -> float:
+	return float(silo_units(wi)) / float(maxi(1, silo_cap(wi)))
+
+## Contraband in the silo.
+func illicit_units(wi: int) -> int:
+	var n := 0
+	var s := silo(wi)
+	for k in s:
+		if str(k).begins_with("illicit:"):
+			n += int(s[k])
+	return n
+
+func _silo_add(wi: int, res, n: int) -> int:
 	var k := mini(n, maxi(0, silo_cap(wi) - silo_units(wi)))
 	if k <= 0:
 		return 0
@@ -456,11 +503,17 @@ func load_hold(wi: int) -> int:
 	var moved := 0
 	var s := silo(wi)
 	for k in s.keys():
-		var room: int = g.sites.hold_room() if g.get("sites") != null else 0
-		var n: int = mini(int(s[k]), room)
+		var n := 0
+		if str(k).begins_with("illicit:"):
+			# contraband rides in the smuggler's hold and compartments
+			n = g.contraband.add(str(k).substr(8), int(s[k])) if g.get("contraband") != null else 0
+		else:
+			var room: int = g.sites.hold_room() if g.get("sites") != null else 0
+			n = mini(int(s[k]), room)
+			if n > 0:
+				g.S.cargo[int(k)] = int(g.S.cargo[int(k)]) + n
 		if n <= 0:
 			continue
-		g.S.cargo[int(k)] = int(g.S.cargo[int(k)]) + n
 		s[k] = int(s[k]) - n
 		moved += n
 		if int(s[k]) <= 0:
@@ -475,22 +528,40 @@ func lifted(wi: int) -> bool:
 func has_station(wi: int) -> bool:
 	return g.get("colonies") != null and g.colonies.stage(wi) >= 1
 
+## Stage 8: the lift carries the silo up but sells nothing. Crafting
+## materials go to corporation stock while it has room, everything else
+## (and the rest) to your base's cargo bay, as far as there's room; what
+## doesn't fit stays in the silo. Contraband never goes up. Returns units
+## lifted (counted after the uplink's loss).
 func lift(wi: int) -> int:
 	if not lifted(wi) or silo_units(wi) <= 0:
 		return 0
 	var keep := 1.0 if has_station(wi) else UPLINK_KEEP
-	var hold: Array = []
-	hold.resize(g.db.res_count)
-	hold.fill(0)
 	var n := 0
 	var s := silo(wi)
 	for k in s.keys():
-		var u := int(floor(float(s[k]) * keep))
-		hold[int(k)] = int(hold[int(k)]) + u
-		n += u
-	s.clear()
-	if n > 0:
-		g.industry.deliver(wi, hold, Vector2.ZERO, false)
+		if str(k).begins_with("illicit:"):
+			continue
+		var i := int(k)
+		var have := int(s[k])
+		var u := int(floor(float(have) * keep))
+		var put := 0
+		if g.industry.keep(i):
+			var room: int = maxi(0, g.industry.storage_cap() - g.industry.stock_total())
+			put = mini(u, room)
+			g.S.stock[i] = int(g.S.stock[i]) + put
+		if u - put > 0 and g.get("cbay") != null:
+			put += g.cbay.deposit("base", "ore:%d" % i, u - put)
+		if put <= 0:
+			continue
+		# the units lost on the way go with what was lifted
+		var gone := have if put >= u else int(ceil(float(put) / keep))
+		gone = mini(have, maxi(put, gone))
+		s[k] = have - gone
+		if int(s[k]) <= 0:
+			s.erase(k)
+		n += put
+		g.progress.discover(i, Vector2.ZERO)
 	return n
 
 # ------------------------------------------------------------------ sim
@@ -502,6 +573,26 @@ func drill_rate(wi: int, res: int) -> float:
 	if g.get("colonies") != null and g.colonies.stage(wi) >= 1 and g.colonies.template(wi) == "mining":
 		r *= 1.25
 	return r
+
+## Why a drug lab can't stand on this claim ("" when it can).
+func lab_lock(wi: int) -> String:
+	var tr: int = g.smuggling.best_trust() if g.get("smuggling") != null else 0
+	if tr < LAB_TRUST:
+		return "Needs a smuggler contact's trust (%d)" % LAB_TRUST
+	var sec: String = g.universe.security_of_planet(wi) if g.get("universe") != null else "core"
+	if not sec in LAB_SEC:
+		return "Too well policed: frontier or lawless space only"
+	return ""
+
+## What a drug lab cooks here (a contraband key).
+func lab_product(wi: int) -> String:
+	return "driftmoss" if ptype(wi) in LAB_GREEN else "starsalt"
+
+## Units a second one lab makes.
+func lab_rate(wi: int) -> float:
+	var k := lab_product(wi)
+	var price: float = float(g.contraband.GOODS[k].price) if g.get("contraband") != null else 300.0
+	return g.pay.rate(g.pay.rank()) * LAB_SHARE / 60.0 / maxf(1.0, price)
 
 func step(dt: float, raids := true):
 	for k in claims():
@@ -531,6 +622,17 @@ func _step_claim(wi: int, dt: float):
 			st().made = int(st().made) + put
 			a -= n
 		acc[str(cl.id)] = minf(a, 5.0)
+	for cl in cells(wi):
+		if str(cl.key) != "lab" or not bool(cl.get("on", true)):
+			continue
+		var la: float = float(acc.get(str(cl.id), 0.0)) + lab_rate(wi) * dt
+		var ln := int(floor(la))
+		if ln > 0:
+			var lput := _silo_add(wi, "illicit:" + lab_product(wi), ln)
+			c.made = int(c.made) + lput
+			st().cooked = int(st().get("cooked", 0)) + lput
+			la -= ln
+		acc[str(cl.id)] = minf(la, 5.0)
 	var refs := working(wi, "refinery")
 	if refs > 0:
 		c.refine_t = float(c.get("refine_t", 0.0)) + dt * refs
@@ -625,11 +727,38 @@ func _step_raid(wi: int, dt: float):
 		if float(r.t) <= 0.0:
 			settle(wi)
 		return
+	# stage 8: a full silo left too long draws raiders anywhere
+	if fill(wi) >= FULL_AT:
+		var ft := float(c.get("full_t", 0.0))
+		if ft <= 0.0:
+			_full_warn(wi)
+		c.full_t = ft + dt
+		if float(c.full_t) >= full_limit(wi):
+			c.full_t = 0.0
+			start_raid(wi)
+			return
+	else:
+		c.full_t = 0.0
 	if float(c.get("raid_t", -1.0)) < 0.0:
 		return
 	c.raid_t = float(c.raid_t) - dt
 	if float(c.raid_t) <= 0.0:
 		start_raid(wi)
+
+## Seconds a full silo waits before raiders come for it.
+func full_limit(wi: int) -> float:
+	return FULL_RAID * (0.5 if illicit_units(wi) > 0 else 1.0)
+
+## Seconds left before raiders come for a full silo (-1: not full).
+func full_left(wi: int) -> float:
+	if fill(wi) < FULL_AT:
+		return -1.0
+	return maxf(0.0, full_limit(wi) - float(claim_of(wi).get("full_t", 0.0)))
+
+func _full_warn(wi: int):
+	if g.smoke:
+		return
+	g.notify("Your outpost silo on %s is full: collect it within %d min before raiders notice" % [str(g.db.planets[wi].name), int(full_limit(wi) / 60.0)], Color("#ffcf4a"))
 
 func start_raid(wi: int):
 	var c: Dictionary = claim_of(wi)
@@ -709,8 +838,8 @@ func career_lines() -> Array:
 	for k in claims():
 		var wi := int(k)
 		out.append("%s: %d modules, silo %d/%d%s" % [str(g.db.planets[wi].name), cells(wi).size(), silo_units(wi), silo_cap(wi),
-			"  ·  UNDER ATTACK" if raid_active(wi) else ""])
-	out.append("Mined %d units  ·  raids won %d, lost %d" % [int(st().made), int(st().raids_won), int(st().raids_lost)])
+			"  ·  UNDER ATTACK" if raid_active(wi) else ("  ·  FULL: collect it" if full_left(wi) >= 0.0 else "")])
+	out.append("Mined %d units%s  ·  raids won %d, lost %d" % [int(st().made), ("  ·  cooked %d" % int(st().get("cooked", 0))) if int(st().get("cooked", 0)) > 0 else "", int(st().raids_won), int(st().raids_lost)])
 	return out
 
 ## Every module's ground footprint on the claim map, in tiles (surface_gen).
@@ -738,7 +867,11 @@ func dev_full(wi: int, with_raid := false) -> String:
 		if not sp.is_empty():
 			place(wi, "solar", sp[0].x, sp[0].y)
 		place(wi, "drill", int(sm.x), int(sm.y))
-	for key in ["pad_m", "silo", "refinery", "hab", "lifesup", "turret", "turret", "uplink", "garage"]:
+	# the drug lab goes up where it may (a smuggler's trust, frontier or lawless)
+	var keys: Array = ["pad_m", "silo", "refinery", "solar", "lab", "hab", "lifesup", "turret", "turret", "uplink", "garage"]
+	if lab_lock(wi) != "":
+		keys.erase("lab")
+	for key in keys:
 		var sp2 := free_spots(wi, key)
 		if not sp2.is_empty():
 			place(wi, key, sp2[0].x, sp2[0].y)
