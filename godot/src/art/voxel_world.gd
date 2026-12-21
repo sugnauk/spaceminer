@@ -2005,10 +2005,12 @@ const THUMB_TAN := 0.75          # camera tilt for the 3D look
 var thumbs := {}                 # key -> SubViewport
 var thumb_root: Node
 
-func thumb(name: String, size := Vector2i(128, 72), angle := -0.55, tint := Color(0, 0, 0, 1)) -> Texture2D:
+## tilt: tan of the camera's angle from straight down (steeper shows more
+## of the model's back, like a chase camera).
+func thumb(name: String, size := Vector2i(128, 72), angle := -0.55, tint := Color(0, 0, 0, 1), tilt := THUMB_TAN) -> Texture2D:
 	if not layer.has_sprite(name):
 		return null
-	var key := "%s|%d|%d|%.2f|%s" % [name, size.x, size.y, angle, tint.to_html()]
+	var key := "%s|%d|%d|%.2f|%s|%.2f" % [name, size.x, size.y, angle, tint.to_html(), tilt]
 	if thumbs.has(key):
 		return thumbs[key].get_texture()
 	if thumb_root == null:
@@ -2023,11 +2025,11 @@ func thumb(name: String, size := Vector2i(128, 72), angle := -0.55, tint := Colo
 	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	var vox = Voxel.new(null)
 	vox.material = layer.material.duplicate()
-	vox.view_tan = THUMB_TAN
+	vox.view_tan = tilt
 	var s = layer.sprite(name)
 	var fine := float(s.get("fine", 1.0))      # finer-voxel models draw smaller (voxel.gd put)
 	var wpx := Vector2(float(s.w), float(s.h)) * Voxel.VOXEL * fine
-	var reach := float(s.get("depth", 32)) * THUMB_TAN * Voxel.VOXEL * fine
+	var reach := float(s.get("depth", 32)) * tilt * Voxel.VOXEL * fine
 	var bw := absf(wpx.x * cos(angle)) + absf(wpx.y * sin(angle))
 	var bh := absf(wpx.x * sin(angle)) + absf(wpx.y * cos(angle))
 	# the model's own shape is smaller than its data map: fill a little more
@@ -2044,9 +2046,9 @@ func thumb(name: String, size := Vector2i(128, 72), angle := -0.55, tint := Colo
 	thumbs[key] = vp
 	return vp.get_texture()
 
-func hull_thumb(i: int, size := Vector2i(128, 72), angle := -0.55) -> Texture2D:
+func hull_thumb(i: int, size := Vector2i(128, 72), angle := -0.55, tilt := THUMB_TAN) -> Texture2D:
 	var t := paint_tint() if i == int(g.S.hull_id) else Color(0, 0, 0, 1)
-	return thumb("vx_ship_" + str(g.db.hull(i).key), size, angle, t)
+	return thumb("vx_ship_" + str(g.db.hull(i).key), size, angle, t, tilt)
 
 func unit_thumb(k: int, size := Vector2i(128, 56)) -> Texture2D:
 	return thumb(unit_name(str(g.db.unit(k).key)), size)
