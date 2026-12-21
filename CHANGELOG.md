@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.156.1 (2026-12-21)
+
+- Gravelock intake now puts you in an orange prison jumpsuit, bare-headed and without armour or pack; your own gear is back on when you escape or are released.
+
 ## v0.156.0 (2026-12-21)
 
 - Docking is now flown: after the lane approach a chase camera takes you up to your bay's door in the station's face, where you line up against the shield's draught (or press E to auto-align) and glide in through the atmosphere shield.
