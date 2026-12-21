@@ -1,5 +1,5 @@
 extends RefCounted
-## Ship special abilities (v0.194, stage 1 of the abilities plan:
+## Ship special abilities (v0.195, stage 1 of the abilities plan:
 ## https://claude.ai/artifact/QLfvvEV1CGZL71d8CoRX2X). Every hull has its own
 ## abilities built in (HULL, by hull key): keys 1, 2 and 3 in flight
 ## (actions ability_1..3; D-pad left, up and right on a pad). Each runs on a
