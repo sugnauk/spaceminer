@@ -1075,6 +1075,108 @@ def ability_sfx():
     write_wav("ab_multi", norm(lp_fast(mk, 5000), 0.8))
 
 
+def attack_sfx():
+    """Ship abilities stage 2, the attack pack (abilities.gd): torpedo,
+    gravity well, thermal lance, ion net, shield ram, hunter drones, nova,
+    broadside, overdrive, mines, seismic pulse and the combo sting. Own
+    random stream so every other sound stays byte-identical."""
+    r = np.random.default_rng(9292)
+
+    def nz(n):
+        return r.uniform(-1, 1, n)
+
+    def tone(fr, d):
+        return sine(fr, d)
+
+    # plasma torpedo launch: a deep thump and a rising plasma hum
+    d = 0.9; n = int(SR * d)
+    x = tone(np.linspace(70, 40, n), d) * env(n, 0.001, 0.25) * 1.1 + tone(np.linspace(180, 420, n), d) * env(n, 0.05, 0.5) * 0.4
+    x += lp_fast(nz(n), 900) * env(n, 0.001, 0.15) * 0.6
+    write_wav("ab_torpedo", norm(x, 0.85))
+    # torpedo impact: a big plasma bloom
+    d = 1.4; n = int(SR * d)
+    x = tone(np.linspace(90, 25, n), d) * env(n, 0.001, 0.5) * 1.3 + lp_fast(nz(n), 1400) * env(n, 0.001, 0.4)
+    x += highpass(nz(n), 2500) * env(n, 0.0005, 0.06) * 0.8
+    write_wav("ab_torp_hit", norm(x, 0.98))
+    # gravity well: a warping, sucking drone that bends downward
+    d = 1.2; n = int(SR * d)
+    fr = 220 * np.exp(-np.linspace(0, 2.2, n)) + 30 + 20 * np.sin(np.arange(n) / SR * 2 * np.pi * 6)
+    x = (tone(fr, d) * 0.8 + saw(fr * 0.5, d) * 0.2) * env(n, 0.05, 0.6, 0.3, 0.3)
+    write_wav("ab_gravity", norm(lp_fast(x, 2000), 0.8))
+    # implosion: a reversed swell then a crushing boom
+    d = 1.5; n = int(SR * d)
+    sw = lp_fast(nz(n), 1800) * np.linspace(0, 1, n) ** 3
+    k = int(SR * 0.35)
+    sw[-k:] *= np.linspace(1, 0, k)
+    bm = np.zeros(n)
+    m = int(SR * 1.0); s0 = n - m
+    bm[s0:] = tone(np.linspace(80, 22, m), 1.0) * env(m, 0.001, 0.4) * 1.4 + lp_fast(nz(m), 700) * env(m, 0.001, 0.35)
+    write_wav("ab_implode", norm(sw * 0.5 + bm, 0.98))
+    # thermal lance: a 3 s roaring burn
+    d = 3.0; n = int(SR * d)
+    x = lp_fast(nz(n), 1100) * 0.9 + saw(95 + 8 * np.sin(np.arange(n) / SR * 2 * np.pi * 11), d) * 0.25 + highpass(nz(n), 5000) * 0.08
+    x *= env(n, 0.06, 10.0, 1.0, 0.25)
+    write_wav("ab_thermal", norm(x, 0.7))
+    # ion net: an electric zap and a crackle
+    d = 0.5; n = int(SR * d)
+    x = square(np.linspace(1800, 300, n), d, 0.3) * env(n, 0.001, 0.08) * 0.4 + highpass(nz(n), 3000) * env(n, 0.001, 0.15) * 0.6
+    write_wav("ab_ion", norm(x, 0.7))
+    # shield ram: a whooshing charge
+    d = 0.6; n = int(SR * d)
+    x = lp_fast(nz(n), 2200) * np.sin(np.linspace(0, np.pi, n)) ** 2 + tone(np.linspace(300, 900, n), d) * env(n, 0.01, 0.3) * 0.35
+    write_wav("ab_ram", norm(x, 0.75))
+    # ram impact: a heavy metallic crunch
+    d = 0.7; n = int(SR * d)
+    x = tone(np.linspace(120, 45, n), d) * env(n, 0.001, 0.18) * 1.1 + lp_fast(nz(n), 2500) * env(n, 0.001, 0.12)
+    x += tone(1250, d) * env(n, 0.001, 0.2) * 0.2 + tone(1790, d) * env(n, 0.001, 0.15) * 0.15
+    write_wav("ab_ram_hit", norm(x, 0.95))
+    # hunter drones: three quick launch chirps
+    d = 0.6; n = int(SR * d)
+    x = np.zeros(n)
+    for k in range(3):
+        s0 = int(SR * k * 0.08); m = int(SR * 0.25)
+        x[s0:s0 + m] += (tone(np.linspace(600, 1400, m), 0.25) * 0.4 + lp_fast(nz(m), 3000) * 0.4) * env(m, 0.002, 0.07)
+    write_wav("ab_drones", norm(x, 0.7))
+    # nova burst: a huge, long detonation
+    d = 2.6; n = int(SR * d)
+    x = tone(np.linspace(70, 18, n), d) * env(n, 0.002, 0.9) * 1.4 + lp_fast(nz(n), 900) * env(n, 0.002, 0.8) * 1.0
+    x += highpass(nz(n), 2000) * env(n, 0.0005, 0.1) * 0.9 + tone(np.linspace(2400, 300, n), d) * env(n, 0.001, 0.2) * 0.3
+    write_wav("ab_nova", norm(x, 0.99))
+    # broadside: a rolling wall of cannon reports
+    d = 1.4; n = int(SR * d)
+    x = np.zeros(n)
+    for k in range(10):
+        s0 = int(SR * (k * 0.014 + r.uniform(0, 0.01))); m = int(SR * 0.6)
+        x[s0:s0 + m] += (tone(np.linspace(110, 40, m), 0.6) * 0.7 + lp_fast(nz(m), 1600) * 0.6) * env(m, 0.001, 0.15)
+    x += lp_fast(nz(n), 400) * env(n, 0.01, 0.5) * 0.6
+    write_wav("ab_broadside", norm(x, 0.98))
+    # overdrive: a rising whine
+    d = 0.8; n = int(SR * d)
+    x = (saw(np.linspace(300, 1400, n), d) * 0.3 + tone(np.linspace(600, 2800, n), d) * 0.4) * env(n, 0.02, 0.5)
+    write_wav("ab_overdrive", norm(lp_fast(x, 5000), 0.6))
+    # mine drop: a heavy clunk and a beep
+    d = 0.35; n = int(SR * d)
+    x = tone(np.linspace(160, 80, n), d) * env(n, 0.001, 0.05) * 0.8 + lp_fast(nz(n), 1500) * env(n, 0.001, 0.03) * 0.5
+    x[int(SR * 0.12):] += tone(1600, d - 0.12)[: n - int(SR * 0.12)] * env(n - int(SR * 0.12), 0.002, 0.05) * 0.25
+    write_wav("ab_mine", norm(x, 0.6))
+    # mine blast: a sharp shrapnel burst
+    d = 0.9; n = int(SR * d)
+    x = highpass(nz(n), 1500) * env(n, 0.0005, 0.08) * 1.1 + tone(np.linspace(100, 35, n), d) * env(n, 0.001, 0.25) + lp_fast(nz(n), 900) * env(n, 0.001, 0.2) * 0.6
+    write_wav("ab_mine_blast", norm(x, 0.95))
+    # seismic pulse: a low rumbling shockwave
+    d = 1.4; n = int(SR * d)
+    x = tone(np.linspace(55, 28, n), d) * env(n, 0.01, 0.6) * 1.2 + lp_fast(nz(n), 260) * env(n, 0.005, 0.5) * 1.2
+    x *= 1.0 + 0.3 * np.sin(np.arange(n) / SR * 2 * np.pi * 9)
+    write_wav("ab_seismic", norm(x, 0.95))
+    # combo: a bright three-note arpeggio
+    d = 0.6; n = int(SR * d)
+    x = np.zeros(n)
+    for k, f in enumerate((660, 990, 1320)):
+        s0 = int(SR * k * 0.06); m = n - s0
+        x[s0:] += (tone(f, m / SR) + 0.3 * tone(f * 2, m / SR))[:m] * env(m, 0.002, 0.18) * 0.5
+    write_wav("ab_combo", norm(x, 0.55))
+
+
 if __name__ == "__main__":
     import sys
     if "--mining" in sys.argv:
@@ -1097,6 +1199,7 @@ if __name__ == "__main__":
         raise SystemExit
     if "--abilities" in sys.argv:
         ability_sfx()
+        attack_sfx()
         raise SystemExit
     if "--v025" in sys.argv:
         v025()
@@ -1110,3 +1213,4 @@ if __name__ == "__main__":
     gun_sfx()
     ship_sfx()
     ability_sfx()
+    attack_sfx()

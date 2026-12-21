@@ -147,7 +147,7 @@ func try_dash(dir: Vector2, top: float) -> Vector2:
 ## the pip of `t` when it is within the gimbal. dps is the damage a second
 ## the guns would deal to t's class.
 func fire_guns(t: Dictionary, dps: float, dt: float):
-	gun_cd -= dt
+	gun_cd -= dt * (g.abilities.fire_rate() if g.get("abilities") != null else 1.0)   # Overdrive
 	var face := float(g.S.facing)
 	var dir := Vector2.from_angle(face)
 	if not t.is_empty():

@@ -214,10 +214,11 @@ func fire(tgt: Dictionary, dps: float, dt: float) -> bool:
 	var a := ammo_list() if not hardpoints().is_empty() else [-1]
 	if f.has("rail"):
 		charge = minf(float(t("rail").charge), charge + dt)
+	var rate: float = g.abilities.fire_rate() if g.get("abilities") != null else 1.0   # Overdrive
 	for i in range(sizes.size()):
 		var k := str(f[i])
 		var d := t(k)
-		cds[i] = minf(float(cds[i]), float(d.cad)) - dt   # (a cooldown left by another gun type never outlasts this one's)
+		cds[i] = minf(float(cds[i]), float(d.cad)) - dt * rate   # (a cooldown left by another gun type never outlasts this one's)
 		if float(cds[i]) > 0.0:
 			continue
 		if k == "rail" and charge < float(d.charge):

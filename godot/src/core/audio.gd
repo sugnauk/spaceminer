@@ -136,7 +136,9 @@ func _ready():
 		"sw_laser", "sw_enemy", "hit_shield", "hit_hull", "hit_take", "ship_break", "hull_alarm",
 		"sw_cannon", "sw_scatter", "sw_rail", "sw_distort",
 		# ship abilities (abilities.gd)
-		"ab_charge", "ab_lance_charge", "ab_arc", "ab_emp", "ab_rockets", "ab_lance", "ab_shield", "ab_dash", "ab_ready", "ab_deny", "ab_multi"]
+		"ab_charge", "ab_lance_charge", "ab_arc", "ab_emp", "ab_rockets", "ab_lance", "ab_shield", "ab_dash", "ab_ready", "ab_deny", "ab_multi",
+		"ab_torpedo", "ab_torp_hit", "ab_gravity", "ab_implode", "ab_thermal", "ab_ion", "ab_ram", "ab_ram_hit", "ab_drones",
+		"ab_nova", "ab_broadside", "ab_overdrive", "ab_mine", "ab_mine_blast", "ab_seismic", "ab_combo"]
 	for n in names:
 		var path = "res://assets/sfx/" + n + ".wav"
 		if ResourceLoader.exists(path):

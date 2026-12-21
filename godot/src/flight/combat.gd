@@ -524,12 +524,16 @@ func step_world(wi: int, dt: float, vis: bool):
 		# stunned by a ship ability (abilities.gd): it drifts, nothing else
 		if ab != null and wi == int(g.S.current) and ab.held(s, dt):
 			continue
+		var p_was: Vector2 = s.p
 		if s.get("scripted", false):
 			pass     # moved by merc.gd (convoys, traders, wingmen); still fires at its target
 		elif str(s.fac) == "you":
 			player_ship(wi, w, s, fleets[clampi(int(s.fleet), 0, fleets.size() - 1)], dt)
 		else:
 			ai_ship(wi, w, s, dt)
+		# its engines stalled by an Ion Net (abilities.gd): it turns and fires, nothing more
+		if ab != null and wi == int(g.S.current) and ab.stalled(s):
+			s.p = p_was
 		# fire at the current target
 		var t: Dictionary = find(w, int(s.tid))
 		if not t.is_empty() and s.p.distance_to(t.p) <= reach(s):
