@@ -30,6 +30,7 @@ extends RefCounted
 ## nose edge. The layout is centred on the given point.
 
 const Vary := preload("res://src/art/vx_vary.gd")
+const Armoury := preload("res://src/stations/armoury_wall.gd")
 const T := 24.0
 const InteriorLight := preload("res://src/art/interior_light.gd")
 const V := 1.5
@@ -151,7 +152,8 @@ static func fittings(p: String, c: String) -> Dictionary:
 		"stealth":
 			return {"hab": ["bench", "bunk", "wall", "stand", "fridge", "locker"]}
 		"industrial":
-			return {"hab": ["bench", "bunk", "wall", "galley", "fridge", "stand", "med_station"] + lockers}
+			# the armoury comes before the comforts; big work hulls carry more of it
+			return {"hab": ["bench", "bunk", "wall", "stand", "galley", "fridge", "med_station"] + (["wall", "stand", "stand"] if k >= 2 else []) + lockers}
 		"med":
 			return {"med": ["med_bed", "med_bed", "med_station", "med_station", "med_bed"],
 				"hab": ["bench", "bunk", "wall", "galley", "fridge", "stand", "locker"]}
@@ -169,9 +171,9 @@ static func fittings(p: String, c: String) -> Dictionary:
 
 ## Footprint in tiles [wide, rows], model, solid depth (wu) per fitting.
 const FIT := {
-	"bench": [2, 1, "vx_int_craft_bench"], "wall": [2, 1, "vx_int_weapon_wall"], "galley": [2, 1, "vx_int_galley"],
+	"bench": [2, 1, "vx_int_craft_bench"], "wall": [2, 1, "vx_arm_wall"], "galley": [2, 1, "vx_int_galley"],
 	"fridge": [1, 1, "vx_int_fridge_0"], "locker": [1, 1, "vx_int_locker"], "tiny_locker": [1, 1, "vx_int_locker_tiny"],
-	"stand": [1, 1, "vx_int_armour_stand"], "med_station": [1, 1, "vx_int_med_station"], "bunk": [1, 2, "vx_int_bunk"],
+	"stand": [1, 1, "vx_arm_pod"], "med_station": [1, 1, "vx_int_med_station"], "bunk": [1, 2, "vx_int_bunk"],
 	"med_bed": [1, 2, "vx_int_med_bed"], "jump_seat": [1, 1, "vx_int_jump_seat"], "cell": [2, 2, "vx_int_cell"],
 }
 ## What each fitting stores (gear.gd reads these as the ship's capacity).
@@ -626,50 +628,46 @@ func refresh_crates(hold):
 			for c in pk.overflow:
 				(queues[1] if side == 0 else queues[0]).append({"id": c.id, "units": c.units})
 
-## Storage drawn with what is in it: a gun in each filled weapon-wall slot,
-## stored armour (and a helmet) on each stand, the fridge's shelves filled
-## to how much food it holds.
+## Storage drawn with what is in it: a gun in each filled bay of the gun
+## walls, a suit standing in each filled pod (stations/armoury_wall.gd),
+## the fridge's shelves filled to how much food it holds.
 func draw_storage(v, room):
-	var show := {"guns": [], "armour": [], "helmets": [], "food": 0}
+	var guns: Array = []
+	var pods: Array = []
+	var food := 0
 	var gg = room.get("g") if room != null else null
 	if gg != null and gg.get("gear") != null:
-		show = gg.gear.display()
+		var show: Dictionary = gg.gear.display()
+		guns = show.guns
+		food = int(show.food)
+		pods = Armoury.suits(gg)
+	var nr = room.get("near") if room != null else null
+	var lit_kind := str(nr.get("kind", "")) if nr is Dictionary else ""
+	var lit_i := int(nr.get("i", -1)) if nr is Dictionary else -1
 	var tint := Color(56.0 / 255.0, 0, 0, 1)
 	var gi := 0
 	var si := 0
-	var food := int(show.food)
 	for e in storage:
 		var vis: bool = room.visible_at(e.p, 80.0, DECK_Z)
-		if not vis:
-			# still count what it holds, so the rest stays in order
-			match str(e.kind):
-				"wall":
-					gi += e.slots.size()
-				"stand":
-					si += 1
-				"fridge":
-					food -= mini(food, FOOD_PER_FRIDGE)
-			continue
 		match str(e.kind):
 			"wall":
-				v.put("vx_int_weapon_wall", e.p, 0.0, 1.0, tint, DECK_Z, e.order)
-				for sp in e.slots:
-					if gi < show.guns.size():
-						v.put("vx_int_gun_" + str(show.guns[gi]), sp, 0.0, 1.0, tint, DECK_Z + 3.0, e.order + 1.0)
-					gi += 1
+				if vis:
+					var lit := lit_i - gi if lit_kind == "gun_bay" and lit_i >= gi and lit_i < gi + Armoury.BAYS else -1
+					Armoury.draw_wall(v, e.p, guns, gi, tint, DECK_Z, e.order, lit)
+				gi += e.slots.size()
 			"stand":
-				v.put("vx_int_armour_stand", e.p, e.ang, 1.0, tint, DECK_Z, e.order)
-				if si < show.armour.size():
-					v.put("vx_chr_torso_" + str(show.armour[si]), e.p, e.ang, 1.0, Color(61.0 / 255.0, 0, 0, 1), DECK_Z, e.order + 0.01)
-				if si < show.helmets.size():
-					v.put("vx_chr_helmet_" + str(show.helmets[si]), e.p, e.ang, 1.0, Color(60.0 / 255.0, 0, 0, 1), DECK_Z, e.order + 0.02)
+				if vis:
+					Armoury.draw_pod(v, e.p, pods[si] if si < pods.size() else {}, tint, DECK_Z, e.order, lit_kind == "pod" and lit_i == si)
+					if room.get("pod_flash") is Array and int(room.pod_flash[0]) == si:
+						Armoury.draw_flash(v, e.p, DECK_Z, float(room.pod_flash[1]))
 				si += 1
 			"fridge":
 				var here := mini(food, FOOD_PER_FRIDGE)
 				food -= here
-				var shelves := int(ceil(float(here) * 4.0 / float(FOOD_PER_FRIDGE)))
-				v.put("vx_int_fridge_%d" % clampi(shelves, 0, 4), e.p, 0.0, 1.0, tint, DECK_Z, e.order)
-				v.add_light(e.p + Vector2(0, 4), DECK_Z + 20.0, 30.0, Color(0.6, 0.95, 1.0), 0.5)
+				if vis:
+					var shelves := int(ceil(float(here) * 4.0 / float(FOOD_PER_FRIDGE)))
+					v.put("vx_int_fridge_%d" % clampi(shelves, 0, 4), e.p, 0.0, 1.0, tint, DECK_Z, e.order)
+					v.add_light(e.p + Vector2(0, 4), DECK_Z + 20.0, 30.0, Color(0.6, 0.95, 1.0), 0.5)
 
 func engine_cols() -> Array:
 	return [maxf(0.5, ramp_c0 - 1.0), minf(cols - 0.5, ramp_c1 + 2.0)] if cols >= 5 else [-0.3, cols + 0.3]
@@ -722,7 +720,23 @@ func near(p: Vector2, seated: bool):
 		for bs in bay_ships:
 			if p.distance_to(bs[1]) < float(bs[2]) * 0.5 + 10.0:
 				return {"kind": "flight_deck", "p": bs[1]}
+	var gi := 0
+	var si := 0
 	for e in storage:
+		# the gun wall's bays and the suit pods are used one by one
+		if str(e.kind) == "wall":
+			var dx: float = p.x - float(e.p.x)
+			var dy: float = p.y - float(e.p.y)
+			if absf(dx) < 26.0 and dy > 0.0 and dy < 30.0:
+				var k := clampi(int(floor(dx / (8.0 * V) + 2.0)), 0, Armoury.BAYS - 1)
+				return {"kind": "gun_bay", "i": gi + k, "p": Armoury.bay_pos(e.p, k)}
+			gi += e.slots.size()
+			continue
+		if str(e.kind) == "stand":
+			if p.distance_to(e.use) < 16.0 or p.distance_to(e.p) < 20.0:
+				return {"kind": "pod", "i": si, "p": e.p}
+			si += 1
+			continue
 		if str(e.kind) != "bench" and (p.distance_to(e.use) < 18.0 or p.distance_to(e.p) < 28.0):
 			# v0.47: bunks rest you and med beds heal you (and set where you wake)
 			if str(e.kind) == "bunk" or str(e.kind) == "med_bed":

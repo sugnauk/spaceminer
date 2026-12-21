@@ -47,6 +47,7 @@ const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
 const Vary := preload("res://src/art/vx_vary.gd")
 const Clutter := preload("res://src/art/clutter.gd")
 const ShipLayout := preload("res://src/stations/ship_layout.gd")
+const Armoury := preload("res://src/stations/armoury_wall.gd")
 const Sizes := preload("res://src/stations/hangar_sizes.gd")
 const Refit := preload("res://src/core/refit.gd")
 const HullFit := preload("res://src/art/hull_fit.gd")
@@ -110,6 +111,7 @@ var bay := 1                    # your bay
 var hull_key := ""
 var ship                        # ShipLayout of your hull (null = no interior)
 var near = null                 # {"kind", "p"}
+var pod_flash = null            # [pod index, 0..1]: the suit-up flash (armoury_wall.gd)
 var arrive := -1.0              # landing 0..1 (-1: landed)
 var arrive_hold := -1.0         # dev: freeze the landing here
 var launch_hold := -1.0         # dev: freeze the launch here (--hg-launch)
@@ -779,6 +781,10 @@ func _process(dt: float):
 	if g == null:
 		return
 	t += dt
+	if pod_flash is Array:
+		pod_flash[1] = float(pod_flash[1]) + dt / 0.7
+		if float(pod_flash[1]) >= 1.0:
+			pod_flash = null
 	if arrive >= 0.0:
 		var was_a := arrive
 		arrive = arrive_hold if arrive_hold >= 0.0 else arrive + dt / arrive_t
@@ -1024,6 +1030,13 @@ func interact():
 			open_craft("ship")
 		"cargo":
 			open_inventory("hold")
+		"gun_bay":
+			if Armoury.use_bay(g, "ship", int(near.i)):
+				g.audio.play("tick", Vector2.ZERO)
+		"pod":
+			if Armoury.use_pod(g, int(near.i)):
+				pod_flash = [int(near.i), 0.0]
+				g.audio.play("tick", Vector2.ZERO)
 		"storage":
 			if str(near.get("what", "")) == "galley":
 				open_craft("galley")
@@ -1640,6 +1653,10 @@ class Hud extends Control:
 				"terminal": "{interact} Bay services: repair, rearm, refuel"}.get(str(room.near.kind), "")
 			if room.aboard and str(room.near.kind) == "seat":
 				msg = "{interact} Take the pilot seat and fly"
+			elif str(room.near.kind) == "gun_bay":
+				msg = "{interact} " + Armoury.bay_prompt(g, "ship", int(room.near.i))
+			elif str(room.near.kind) == "pod":
+				msg = "{interact} " + Armoury.pod_prompt(g, int(room.near.i))
 			msg = g.controls.fill(msg)
 		suit.set_prompt(msg)
 

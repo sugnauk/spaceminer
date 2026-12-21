@@ -15,7 +15,8 @@ extends RefCounted
 ## medpens bought with a full belt go to the med station.
 ##
 ## State: S.gear (store): {rack: [{key, r}], fridge: {food: n},
-## pouch: {food: n}, medcab: n}. Guns on your body stay in S.char.guns.
+## pouch: {food: n}, medcab: n, pods: [suit key or ""] (which suit stands
+## in which pod, stations/armoury_wall.gd)}. Guns on your body stay in S.char.guns.
 
 const ShipLayout := preload("res://src/stations/ship_layout.gd")
 
@@ -34,7 +35,7 @@ func _init(game):
 # ------------------------------------------------------------------ store
 
 func store_default() -> Dictionary:
-	return {"rack": [], "fridge": {}, "pouch": {}, "medcab": 0}
+	return {"rack": [], "fridge": {}, "pouch": {}, "medcab": 0, "pods": []}
 
 func store_migrate(_s: Dictionary, _from_version: int):
 	pass

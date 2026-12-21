@@ -1,0 +1,22 @@
+{
+ "name": "vx_arm_pod",
+ "voxel": 1.5,
+ "w": 18,
+ "h": 18,
+ "pad": 1,
+ "depth": 30,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    0.75,
+    -3.75
+   ],
+   [
+    0.75,
+    10.8
+   ]
+  ]
+ },
+ "parts": {}
+}
