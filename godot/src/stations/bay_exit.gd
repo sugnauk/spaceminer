@@ -231,11 +231,7 @@ func _process(dt: float):
 		ripple += dt / 0.9
 		if ripple >= 1.0:
 			ripple = -1.0
-	match stage:
-		"roll": _step_roll(dt)
-		"line": _step_line(dt)
-		"veil": _step_veil(dt)
-		"out": _step_out(dt)
+	_step_stage(dt)
 	_step_cam(dt)
 	_update_view(vs)
 	_step_sparks(dt)
@@ -246,6 +242,13 @@ func _process(dt: float):
 		comms.scale = Vector2.ONE * s
 		comms.reset_size()
 		comms.position = Vector2(round(12.0 * s), round(96.0 * s))
+
+func _step_stage(dt: float):
+	match stage:
+		"roll": _step_roll(dt)
+		"line": _step_line(dt)
+		"veil": _step_veil(dt)
+		"out": _step_out(dt)
 
 func _step_roll(dt: float):
 	fwd = lerpf(0.0, CRUISE, smoothstep(0.0, ROLL_T, st_t))
@@ -358,13 +361,25 @@ func _step_cam(dt: float):
 func pitch() -> float:
 	return 0.16
 
+## The camera's heading: 0 looks out of the bay (+z), PI in from space (docking).
+func yaw() -> float:
+	return 0.0
+
+## The side the engines sit on (z sign from the ship's centre).
+func eng_back() -> float:
+	return -1.0
+
+## Landing pad on the deck (x, z, radius); radius < 0: none.
+func pad_xzr() -> Vector3:
+	return Vector3(0.0, 0.0, -1.0)
+
 func bank() -> float:
 	return -sv.x * 0.05 + sin(clock * 31.0) * shake * 0.012
 
 ## World point to screen, with the shader's camera.
 func project(p: Vector3) -> Vector2:
 	var vs := get_viewport_rect().size
-	var r := p - cam
+	var r := _unyaw(p - cam)
 	var cp := cos(pitch())
 	var spn := sin(pitch())
 	# undo the pitch (the shader turns view rays by +pitch about x)
@@ -378,10 +393,19 @@ func project(p: Vector3) -> Vector2:
 	var f := vs.y * 0.5 / tan(FOV * 0.5)
 	return vs * 0.5 + Vector2(x / z, -y / z) * f
 
+## World offset into the camera's heading (the shader turns rays by +yaw about y).
+func _unyaw(r: Vector3) -> Vector3:
+	var y := yaw()
+	if y == 0.0:
+		return r
+	var cy := cos(y)
+	var sy := sin(y)
+	return Vector3(r.x * cy - r.z * sy, r.y, r.x * sy + r.z * cy)
+
 ## Pixels per world unit at the depth of p.
 func scale_at(p: Vector3) -> float:
 	var vs := get_viewport_rect().size
-	var r := p - cam
+	var r := _unyaw(p - cam)
 	var z := maxf(-r.y * sin(pitch()) + r.z * cos(pitch()), 0.05)
 	return vs.y * 0.5 / tan(FOV * 0.5) / z
 
@@ -397,6 +421,9 @@ func _update_view(vs: Vector2):
 	mat.set_shader_parameter("cam", cam)
 	mat.set_shader_parameter("pitch", pitch())
 	mat.set_shader_parameter("bank", bank())
+	mat.set_shader_parameter("yaw", yaw())
+	mat.set_shader_parameter("eng_back", eng_back())
+	mat.set_shader_parameter("pad", pad_xzr())
 	mat.set_shader_parameter("fov", FOV)
 	mat.set_shader_parameter("time", clock)
 	mat.set_shader_parameter("bay_hi", Vector3(BAY_W, BAY_TOP, 0.0))
@@ -435,7 +462,7 @@ func _step_sparks(dt: float):
 
 func _draw_fx():
 	# engine glow behind the hull
-	var e := project(sp + Vector3(0, 0, -0.45))
+	var e := project(sp + Vector3(0, 0, 0.45 * eng_back()))
 	var r := scale_at(sp) * half.x * (0.7 + 0.7 * thrust())
 	fx.draw_texture_rect(glow_tex, Rect2(e - Vector2(r, r * 0.7), Vector2(r * 2.0, r * 1.4)), false, Color(0.35, 0.6, 1.0, 0.35 * thrust()))
 	for s in sparks:

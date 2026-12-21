@@ -1,11 +1,15 @@
 shader_type canvas_item;
 render_mode unshaded;
-// Hangar launches (stations/bay_exit.gd): the run out of your bay, from a
-// chase camera behind the ship. A real perspective camera, ray-cast per pixel:
+// Hangar launches and dockings (stations/bay_exit.gd, stations/bay_dock.gd):
+// the run out of your bay, or in from space onto its pad, from a chase camera
+// behind the ship (yaw = PI: looking into the bay from outside). A real perspective camera, ray-cast per pixel:
 // the bay (deck plates, wall panels and ribs, ceiling light strips, the guide
 // lights chasing toward the door), the door frame face with hazard stripes and
 // amber beacons, the short doorway passage with the atmosphere shield across
-// it, and open space with stars and the system's planet beyond.
+// it, and open space with stars and the system's planet beyond. From outside
+// (docking): the station's outer face round the door, its lead-in lights
+// chasing toward the opening, the bay seen through the shield, and the
+// landing pad marked on the deck.
 //
 // Units: the door opening is 2 wide (x -1..1) and 1 tall (y -0.5..0.5); the
 // frame face is at z = 0, the doorway runs to z = DOOR_D, space beyond.
@@ -36,6 +40,11 @@ uniform float rush = 0.0;            // star streaks once you're out
 uniform vec3 planet_dir = vec3(-0.55, -0.35, 1.0);
 uniform vec4 planet_col : source_color = vec4(0.35, 0.55, 0.8, 1.0);
 uniform float seed = 3.0;
+uniform float yaw = 0.0;             // 0: looking out of the bay (+z); PI: looking in (-z)
+uniform float chase = 1.0;           // deck guide lights run toward +z (1) or the back (-1)
+uniform float eng_back = -1.0;       // the engines sit at this side (z sign) of ship_p
+uniform vec2 face_half = vec2(5.4, 3.0);        // the outer face's extent round the door (x, top)
+uniform vec3 pad = vec3(0.0, -6.0, -1.0);       // landing pad on the deck: x, z, radius (radius < 0: none)
 
 float hash(vec2 p) {
 	p = fract(p * vec2(123.34, 456.21));
@@ -90,7 +99,7 @@ vec3 space(vec3 d) {
 // Light from the ship's engines and the bay lamps on a surface point.
 vec3 light_at(vec3 p, vec3 n) {
 	vec3 l = vec3(0.0);
-	vec3 e = ship_p + vec3(0.0, 0.0, -0.4);
+	vec3 e = ship_p + vec3(0.0, 0.0, 0.4 * eng_back);
 	vec3 to = e - p;
 	float dd = dot(to, to);
 	l += vec3(1.0, 0.6, 0.3) * thrust * 0.55 * max(dot(n, normalize(to)), 0.0) / (1.0 + dd * 2.5);
@@ -124,8 +133,19 @@ vec3 shade_bay(vec3 p, vec3 n, float dist) {
 		// guide lights: two rows, a pulse running toward the door
 		vec2 gl = vec2(abs(p.x) - open_half.x * 0.78, fract(p.z * 0.8) - 0.5);
 		float dot_ = exp(-dot(gl, gl) * 2500.0);
-		float chase = 0.35 + 0.65 * pow(0.5 + 0.5 * sin(p.z * 1.6 - time * 7.0), 6.0);
-		c += vec3(0.3, 1.0, 0.6) * dot_ * chase * 2.5;
+		float run_ = 0.35 + 0.65 * pow(0.5 + 0.5 * sin(p.z * 1.6 - chase * time * 7.0), 6.0);
+		c += vec3(0.3, 1.0, 0.6) * dot_ * run_ * 2.5;
+		if (pad.z > 0.0) {
+			// the landing pad: a ring, a cross and corner chevrons, amber until you're over it
+			vec2 pq = vec2(p.x - pad.x, p.z - pad.y);
+			float pr = length(pq);
+			vec3 pc = mix(vec3(1.0, 0.72, 0.22), vec3(0.35, 1.0, 0.55), lined);
+			c = mix(c, vec3(0.05, 0.06, 0.07), smoothstep(pad.z * 1.08, pad.z, pr) * 0.6);
+			float ring = smoothstep(0.035, 0.0, abs(pr - pad.z)) + smoothstep(0.02, 0.0, abs(pr - pad.z * 0.62)) * 0.6;
+			float cross_ = smoothstep(0.025, 0.0, min(abs(pq.x), abs(pq.y))) * step(pr, pad.z * 0.45);
+			float pulse = 0.6 + 0.4 * sin(time * 5.0);
+			c += pc * (ring + cross_ * 0.7) * 1.6 * pulse;
+		}
 	} else if (n.y < -0.5) {
 		// ceiling: dark, two light strips
 		c = metal(p, n, vec2(p.x, p.z), 0.6);
@@ -209,63 +229,142 @@ vec3 shield_at(vec3 p) {
 	return c;
 }
 
+// The station's outer face round the door, seen from space while docking.
+vec3 shade_hull(vec3 p) {
+	vec2 q = p.xy;
+	vec3 n = vec3(0.0, 0.0, 1.0);
+	vec3 c = metal(p, n, q * 0.45, 0.95);
+	float band = smoothstep(0.03, 0.0, abs(fract(q.y * 0.6 + 0.3) - 0.5) - 0.46);
+	c *= 1.0 - band * 0.45;
+	vec2 dd = max(abs(q) - open_half, 0.0);
+	float edge = length(dd);
+	if (edge < 0.2) {
+		float stripe = step(0.5, fract((q.x + q.y) * 6.0));
+		c = mix(vec3(0.95, 0.72, 0.15) * 0.75, vec3(0.03), stripe);
+	}
+	if (abs(q.y - open_half.y - 0.5) < 0.09 && abs(q.x) < 2.2)
+		c = mix(c, livery.rgb * (0.55 + 0.25 * step(0.5, fract(q.x * 3.0))), 0.85);
+	// rim at the face's edges
+	float rim = smoothstep(0.08, 0.0, min(face_half.x - abs(q.x), face_half.y - q.y));
+	c *= 1.0 - rim * 0.5;
+	c = c * (vec3(0.17, 0.19, 0.23) + light_at(p, n) * 3.0) * 3.0;
+	// lit windows away from the door
+	vec2 w = vec2(q.x * 2.2, q.y * 1.6);
+	vec2 wc = floor(w);
+	vec2 wf = abs(fract(w) - 0.5);
+	if ((abs(q.x) > open_half.x + 0.7 || q.y > open_half.y + 0.75) && hash(wc + seed) > 0.78 && wf.x < 0.3 && wf.y < 0.12)
+		c += lamp.rgb * 0.32 * (0.5 + 0.5 * hash(wc + 1.7));
+	// lead-in lights: rows above and below the door, chasing in toward it
+	for (int i = 0; i < 2; i++) {
+		float ly = i == 0 ? -open_half.y - 0.28 : open_half.y + 0.24;
+		float ax = abs(q.x);
+		if (ax > open_half.x + 0.15) {
+			vec2 lp = vec2(fract(ax * 1.6) - 0.5, (q.y - ly) * 1.6);
+			float dot_ = exp(-dot(lp, lp) * 260.0);
+			float run_ = 0.25 + 0.75 * pow(0.5 + 0.5 * sin(ax * 2.2 + time * 8.0), 8.0);
+			c += vec3(0.3, 1.0, 0.6) * dot_ * run_ * 2.2;
+		}
+	}
+	// red marker lights on the face's corners
+	vec2 cq = vec2(face_half.x - abs(q.x) - 0.15, face_half.y - q.y - 0.15);
+	c += vec3(1.0, 0.2, 0.15) * exp(-dot(cq, cq) * 300.0) * (0.5 + 0.5 * step(0.5, fract(time * 0.8))) * 2.0;
+	return c;
+}
+
+// The bay (camera or ray inside it, z < 0): walls, deck, ceiling, back wall;
+// or, heading out, the frame face round the door. Returns true when it hit;
+// otherwise o moves to the door plane (z = 0).
+bool in_bay(inout vec3 o, vec3 d, inout vec3 col, inout float fog) {
+	float tx = ((d.x > 0.0 ? bay_hi.x : -bay_hi.x) - o.x) / d.x;
+	float ty = ((d.y > 0.0 ? bay_hi.y : bay_floor) - o.y) / d.y;
+	float tb = d.z < 0.0 ? (-bay_len - o.z) / d.z : 1e9;
+	float tz = d.z > 0.0 ? (0.0 - o.z) / d.z : 1e9;
+	float tw = min(min(tx, ty), tb);
+	if (tw < tz) {
+		vec3 p = o + d * tw;
+		if (tb < min(tx, ty)) {
+			col = metal(p, vec3(0.0, 0.0, 1.0), p.xy, 0.8) * (vec3(0.2, 0.22, 0.26) + light_at(p, vec3(0.0, 0.0, 1.0)) * 3.0) * 3.0;
+		} else {
+			vec3 n = tx < ty ? vec3(-sign(d.x), 0.0, 0.0) : vec3(0.0, -sign(d.y), 0.0);
+			col = shade_bay(p, n, tw);
+		}
+		fog += tw;
+		return true;
+	}
+	vec3 p = o + d * tz;
+	fog += tz;
+	if (abs(p.x) > open_half.x || abs(p.y) > open_half.y) {
+		col = shade_frame(p);
+		return true;
+	}
+	o = p;
+	return false;
+}
+
+// The doorway passage (0 <= z <= door_d), either way, with the shield across
+// it. Returns true when it hit a wall; otherwise o moves to the end it leaves by.
+bool in_doorway(inout vec3 o, vec3 d, inout vec3 col, inout vec3 add, inout float fog) {
+	float tx = ((d.x > 0.0 ? open_half.x : -open_half.x) - o.x) / d.x;
+	float ty = ((d.y > 0.0 ? open_half.y : -open_half.y) - o.y) / d.y;
+	float tz = d.z > 0.0 ? (door_d - o.z) / d.z : (d.z < 0.0 ? (0.0 - o.z) / d.z : 1e9);
+	float ts = abs(d.z) > 1e-5 ? (shield_z - o.z) / d.z : -1.0;
+	float tw = min(tx, ty);
+	if (ts > 0.0 && ts < min(tw, tz))
+		add += shield_at(o + d * ts);
+	if (tw < tz) {
+		vec3 p = o + d * tw;
+		vec3 n = tx < ty ? vec3(-sign(d.x), 0.0, 0.0) : vec3(0.0, -sign(d.y), 0.0);
+		col = shade_doorway(p, n);
+		fog += tw;
+		return true;
+	}
+	o = o + d * tz;
+	o.z += d.z > 0.0 ? 1e-4 : -1e-4;
+	fog += tz;
+	return false;
+}
+
 void fragment() {
-	vec2 px = UV * view_size;
 	float aspect = view_size.x / view_size.y;
 	float tf = tan(fov * 0.5);
 	vec3 d = normalize(vec3((UV.x - 0.5) * 2.0 * aspect * tf, (0.5 - UV.y) * 2.0 * tf, 1.0));
-	// pitch (nose down) then bank
+	// pitch (nose down), bank, then yaw about y
 	float cp = cos(pitch), sp = sin(pitch);
 	d = vec3(d.x, d.y * cp - d.z * sp, d.y * sp + d.z * cp);
 	float cb = cos(bank), sb = sin(bank);
 	d = vec3(d.x * cb - d.y * sb, d.x * sb + d.y * cb, d.z);
+	float cy = cos(yaw), sy = sin(yaw);
+	d = vec3(d.x * cy + d.z * sy, d.y, -d.x * sy + d.z * cy);
 	vec3 o = cam;
 	vec3 col = vec3(0.0);
 	vec3 add = vec3(0.0);
 	float fog = 0.0;
 	bool done = false;
-	// 1. inside the bay
-	if (o.z < 0.0) {
-		float tx = ((d.x > 0.0 ? bay_hi.x : -bay_hi.x) - o.x) / d.x;
-		float ty = ((d.y > 0.0 ? bay_hi.y : bay_floor) - o.y) / d.y;
-		float tb = d.z < 0.0 ? (-bay_len - o.z) / d.z : 1e9;
-		float tz = d.z > 0.0 ? (0.0 - o.z) / d.z : 1e9;
-		float tw = min(min(tx, ty), tb);
-		if (tw < tz) {
-			vec3 p = o + d * tw;
-			vec3 n = tx < ty ? vec3(-sign(d.x), 0.0, 0.0) : vec3(0.0, -sign(d.y), 0.0);
-			col = shade_bay(p, n, tw);
-			fog = tw;
-			done = true;
-		} else {
-			vec3 p = o + d * tz;
-			if (abs(p.x) > open_half.x || abs(p.y) > open_half.y) {
-				col = shade_frame(p);
-				fog = tz;
-				done = true;
-			} else {
+	// 0. outside, looking at the station: its face, or in through the door
+	if (o.z > door_d) {
+		if (d.z < 0.0) {
+			float t = (door_d - o.z) / d.z;
+			vec3 p = o + d * t;
+			if (abs(p.x) <= open_half.x && abs(p.y) <= open_half.y) {
 				o = p;
-				fog = tz;
+				o.z -= 1e-4;
+				fog += t * 0.15;
+			} else if (abs(p.x) < face_half.x && p.y < face_half.y) {
+				col = shade_hull(p);
+				fog += t * 0.3;
+				done = true;
 			}
 		}
 	}
+	// 1. inside the bay
+	if (!done && o.z < 0.0)
+		done = in_bay(o, d, col, fog);
 	// 2. the doorway passage, with the shield across it
-	if (!done && o.z < door_d) {
-		float tx = ((d.x > 0.0 ? open_half.x : -open_half.x) - o.x) / d.x;
-		float ty = ((d.y > 0.0 ? open_half.y : -open_half.y) - o.y) / d.y;
-		float tz = d.z > 0.0 ? (door_d - o.z) / d.z : 1e9;
-		float ts = d.z > 0.0 ? (shield_z - o.z) / d.z : -1.0;
-		float tw = min(tx, ty);
-		if (ts > 0.0 && ts < tw) {
-			add += shield_at(o + d * ts);
-		}
-		if (tw < tz) {
-			vec3 p = o + d * tw;
-			vec3 n = tx < ty ? vec3(-sign(d.x), 0.0, 0.0) : vec3(0.0, -sign(d.y), 0.0);
-			col = shade_doorway(p, n);
-			fog += tw;
-			done = true;
-		}
+	if (!done && o.z >= 0.0 && o.z <= door_d) {
+		done = in_doorway(o, d, col, add, fog);
+		// 2b. in through it from outside: on into the bay
+		if (!done && o.z < 0.0)
+			done = in_bay(o, d, col, fog);
 	}
 	// 3. open space
 	if (!done) {
@@ -277,9 +376,9 @@ void fragment() {
 	float spin = 0.5 + 0.5 * sin(time * 6.0);
 	for (int i = 0; i < 2; i++) {
 		float sx = i == 0 ? -1.0 : 1.0;
-		vec3 bc = vec3(sx * (open_half.x + 0.14), open_half.y + 0.12, -0.02);
+		vec3 bc = vec3(sx * (open_half.x + 0.14), open_half.y + 0.12, cam.z > door_d ? door_d + 0.02 : -0.02);
 		add += vec3(1.0, 0.65, 0.2) * glow(cam, d, bc, 900.0) * (0.6 + 0.8 * (i == 0 ? spin : 1.0 - spin));
 	}
-	add += vec3(1.0, 0.55, 0.25) * glow(cam, d, ship_p + vec3(0.0, 0.0, -0.35), 260.0) * thrust * 0.5;
+	add += vec3(1.0, 0.55, 0.25) * glow(cam, d, ship_p + vec3(0.0, 0.0, 0.35 * eng_back), 260.0) * thrust * 0.5;
 	COLOR = vec4(col + add, 1.0);
 }

@@ -3,7 +3,9 @@ extends SceneTree
 ## stage, frozen there.
 ##   godot --path godot -s res://tools/exit_shot.gd -- out.png [stage] [t] [hull_key]
 ## stage: roll, line, veil, out; or hangar: dock, launch and shoot t
-## seconds later (the real hand-over from the hangar). Run under xvfb-run for a real renderer.
+## seconds later (the real hand-over from the hangar). The flown docking
+## (stations/bay_dock.gd): dock:approach, dock:line, dock:veil, dock:pad,
+## dock:settle. Run under xvfb-run for a real renderer.
 
 var game: Node
 var frame := 0
@@ -43,10 +45,11 @@ func _process(_dt: float) -> bool:
 		var layer := CanvasLayer.new()
 		layer.layer = 70
 		root.add_child(layer)
-		run = load("res://src/stations/bay_exit.gd").new()
+		var docking := stg.begins_with("dock:")
+		run = load("res://src/stations/bay_dock.gd" if docking else "res://src/stations/bay_exit.gd").new()
 		layer.add_child(run)
 		run.setup(g, {"model": "vx_ship_" + key, "cls": str(g.db.hull(int(g.S.hull_id)).get("cls", "S")) if hull == "" else "M", "bay": 1, "where": "Dev Exchange",
-			"dev_stage": stg, "dev_t": at, "dev_hold": true})
+			"dev_stage": stg.trim_prefix("dock:"), "dev_t": at, "dev_hold": true})
 	if stg == "hangar" and launched < 0 and frame > 40:
 		var n = g.exchange.node
 		if n != null and n.has_method("start_launch") and float(n.arrive) < 0.0 and g.exchange.tr.is_empty():
