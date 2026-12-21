@@ -351,6 +351,12 @@ func mine(tier: int) -> Dictionary:
 		tt += DT
 		if float(g.S.fuel) <= 0.0:
 			dry_t += DT
+		# v0.173: money ore sells only at a station; back home, count what the
+		# drop-off left aboard as sold there (the station run isn't flown)
+		if full and g.total(g.S.cargo) > 0 and g.industry.in_drop_zone(home, g.S.player):
+			for i in range(g.S.cargo.size()):
+				g.S.stats.ore_value = float(g.S.stats.get("ore_value", 0.0)) + float(g.db.res(i).value) * int(g.S.cargo[i])
+				g.S.cargo[i] = 0
 	var earned := float(g.S.earned) - cr0
 	return {"hull": str(g.db.hull(int(g.S.hull_id)).name), "result": "mined", "mins": tt / 60.0, "deaths": deaths, "min_hull": min_hull, "pay": earned,
 		"notes": "%d units mined (%.0f/min), ore value %s (%s/min), hold %d, %s" % [int(g.S.stats.get("mined", 0)) - mu0, (int(g.S.stats.get("mined", 0)) - mu0) / 8.0, g.fmt(float(g.S.stats.get("ore_value", 0.0)) - ov0), g.fmt((float(g.S.stats.get("ore_value", 0.0)) - ov0) / 8.0), int(g.ship.st.cap), ("dry %ds" % int(dry_t)) if dry_t > 0.0 else "never ran dry"]}

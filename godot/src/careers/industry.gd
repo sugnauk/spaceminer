@@ -334,6 +334,135 @@ func deliver(wi: int, hold: Array, pos: Vector2, vis: bool, bonus := 0.0, player
 			g.goals.on_delivered(value, pos, player, vis)
 	return revenue
 
+## ---- Selling ore at a station (v0.173) --------------------------------------
+## Mined ore rides in your hold until you sell it on a station's market: dock,
+## then unload it at your bay's services terminal (stations/hangar_ops.gd) or
+## the trade terminal (ui/ui_career.gd). Your base's drop-off no longer sells
+## anything: it stores the crafting materials your stores have room for and
+## takes ore an extraction contract needs (dropoff_hold()). Money ores, and
+## materials your stores can't take, stay aboard.
+var zone_told := false          # the "sell it at a station" note, once per visit to the drop zone
+
+## What the drop-off takes from your hold: crafting materials your stores
+## have room for, plus ore an extraction contract still needs.
+func dropoff_hold() -> Array:
+	var out: Array = g.empty_cargo()
+	var room := storage_cap() - stock_total()
+	for c in g.S.worlds[int(g.S.current)].get("intake", []):
+		room -= int(c.n)
+	var need := {}
+	for o in g.S.contracts.active:
+		if str(o.get("kind", "")) == "extract" and int(o.get("rock_id", -1)) >= 0:
+			need[int(o.res)] = int(need.get(int(o.res), 0)) + maxi(0, int(o.n) - int(o.get("got", 0)))
+	for i in range(mini(out.size(), g.S.cargo.size())):
+		var have := int(g.S.cargo[i])
+		if have <= 0:
+			continue
+		var n := mini(have, int(need.get(i, 0)) + (maxi(0, room) if keep(i) else 0))
+		if keep(i):
+			room -= n
+		out[i] = n
+	return out
+
+## Live play: in your drop zone, unload what the drop-off takes.
+func step_dropoff(wi: int, home: Dictionary):
+	if not in_drop_zone(home, g.S.player):
+		zone_told = false
+		return
+	if g.total(g.S.cargo) <= 0:
+		return
+	var drop := dropoff_hold()
+	var n: int = g.total(drop)
+	if n > 0:
+		for i in range(drop.size()):
+			g.S.cargo[i] = int(g.S.cargo[i]) - int(drop[i])
+		receive(wi, drop, g.S.player, home.p, not g.smoke, 0.0, true)
+		g.progress.mastery_xp(n * 0.5)
+		if g.ship.autopilot and g.waypoint == null:
+			g.ship.autopilot = false
+	elif not zone_told and not g.smoke:
+		zone_told = true
+		g.notify("Your ore stays in the hold: dock at a station and sell it at your bay's services terminal", Color("#ffd27a"))
+
+## Units of ore in your hold that a station market could take.
+func hold_ore() -> int:
+	return g.total(g.S.cargo)
+
+## What one unit of ore from your hold fetches on this station's market.
+func hold_price(i: int) -> float:
+	if material_good(i) != "":
+		return material_sell_price(i)
+	var wi := int(g.S.current)
+	return g.economy.price(i, wi, true) * (1.0 if g.db.is_money(i) else MATERIAL_SALE) * (1.0 + g.galaxy.sell_bonus(wi))
+
+## Why this station won't take the ore i in your hold ("" when it will).
+func hold_lock(i: int) -> String:
+	var n := int(g.S.cargo[i])
+	if n <= 0:
+		return "None aboard"
+	if not g.universe.has_station(int(g.S.current)):
+		return "No station market here"
+	return sell_lock(i, n)
+
+## What the hold would fetch here now: {cr, n, skipped} (skipped: units this
+## station won't take).
+func hold_offer() -> Dictionary:
+	var cr := 0.0
+	var n := 0
+	var skipped := 0
+	for i in range(g.S.cargo.size()):
+		var k := int(g.S.cargo[i])
+		if k <= 0:
+			continue
+		if hold_lock(i) != "":
+			skipped += k
+			continue
+		cr += hold_price(i) * k
+		n += k
+	return {"cr": roundf(cr), "n": n, "skipped": skipped}
+
+## Unload and sell the ore in your hold on this station's market (one ore,
+## or every ore the station takes when i < 0). Returns the credits paid.
+func sell_hold(i := -1) -> float:
+	var wi := int(g.S.current)
+	var si := exchange_si()
+	var cr := 0.0
+	var value := 0.0
+	var n := 0
+	for r in range(g.S.cargo.size()):
+		if i >= 0 and r != i:
+			continue
+		var k := int(g.S.cargo[r])
+		if k <= 0 or hold_lock(r) != "":
+			continue
+		var good := material_good(r)
+		if good != "":
+			cr += material_sell_price(r) * k
+			g.market.fill(si, good, material_units(r, k))
+		else:
+			cr += g.economy.sell(r, k, wi, true) * (1.0 if g.db.is_money(r) else MATERIAL_SALE) * (1.0 + g.galaxy.sell_bonus(wi))
+		value += float(g.db.res(r).value) * k
+		g.progress.discover(r, g.S.player)
+		g.S.cargo[r] = 0
+		n += k
+	if n <= 0:
+		return 0.0
+	cr = roundf(cr)
+	g.earn(cr)
+	g.S.stats.sold = int(g.S.stats.get("sold", 0)) + n
+	g.S.stats.delivered = int(g.S.stats.get("delivered", 0)) + n
+	g.S.stats.ore_value = float(g.S.stats.get("ore_value", 0.0)) + value
+	var f: Dictionary = flow_of(wi)
+	f.delivered = float(f.delivered) + n
+	g.progress.mastery_xp(n * 0.5)
+	if g.goals:
+		g.goals.on_delivered(value, g.S.player, true, false)
+	g.bus.emit_event("cargo_sold", {"wi": wi, "station": str(si), "res": "ore", "amount": n, "credits": cr, "illegal": false})
+	if not g.smoke:
+		g.notify("Sold %d ore on the %s market: +%s CR" % [n, g.universe.station_name(si), g.fmt(cr)], Color("#ffd27a"))
+		g.audio.play("deliver", Vector2.ZERO)
+	return cr
+
 ## ---- Animated intake -------------------------------------------------------
 ## On the visible planet, a delivered hold is not sold instantly: it is split
 ## into chunks that gravity beams drag into an ore crusher. Each chunk is

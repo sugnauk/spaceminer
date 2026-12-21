@@ -1450,12 +1450,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	roles.step(dt, fuel.at_station())
 	travel_events.step(dt)
 	jobs.step(wi, S.player, dt)
-	if industry.in_drop_zone(home, S.player) and total(S.cargo) > 0:
-		var n := total(S.cargo)
-		industry.receive(wi, S.cargo, S.player, home.p, not smoke, 0.0, true)
-		progress.mastery_xp(n * 0.5)
-		if ship.autopilot and waypoint == null:
-			ship.autopilot = false
+	industry.step_dropoff(wi, home)   # stores materials; ore sells only at a station
 	rocks.step_ore(w, dt)
 	grav_links.clear()
 	fleet.step_world(wi, dt, true)

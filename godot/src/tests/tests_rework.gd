@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_station_walk, test_base_custom, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light]
 
 func run_all():
 	for s in suites():
@@ -1213,6 +1213,36 @@ func test_pirate():
 	g.merchant.st().hold = {}
 	g.contraband.st().hold = {}
 	g.contraband.st().hidden = {}
+
+# ------------------------------------------------------- v0.173 ore sales
+
+## Mined ore no longer sells at your drop-off: it stores materials and the
+## money ores stay aboard until a station market buys them.
+func test_ore_sales():
+	var ind = g.industry
+	var home: Dictionary = g.fleet.dropoff(g.S.worlds[0], Vector2(0, 40))
+	g.S.player = Vector2(0, 40)
+	ok(ind.in_drop_zone(home, g.S.player), "your hub's drop zone is here")
+	g.S.cargo[18] = 20     # gold (money ore)
+	g.S.cargo[1] = 30      # iron (crafting material)
+	g.progress.discover(18, g.S.player)   # catalogued already: no bounty muddles the sums
+	g.progress.discover(1, g.S.player)
+	var cr0 := float(g.S.credits)
+	var iron0 := int(g.S.stock[1])
+	ind.step_dropoff(0, home)
+	ok(int(g.S.cargo[18]) == 20 and float(g.S.credits) == cr0, "gold stays in the hold: nothing sells at the drop-off")
+	ok(int(g.S.cargo[1]) == 0 and int(g.S.stock[1]) == iron0 + 30, "iron goes into your stores")
+	ok(g.universe.has_station(0) or ind.hold_lock(18) != "", "no market to sell on where there's no station")
+	var sp: int = g.universe.station_planet(1)
+	g.travel(sp)
+	ok(g.universe.has_station(sp) and ind.hold_lock(18) == "", "a station market takes gold")
+	var offer: Dictionary = ind.hold_offer()
+	ok(int(offer.n) == 20 and float(offer.cr) > 0.0, "the hold's offer counts the gold")
+	var cr1 := float(g.S.credits)
+	var paid: float = ind.sell_hold()
+	ok(paid > 0.0 and float(g.S.credits) >= cr1 + paid and int(g.S.cargo[18]) == 0, "selling at the station pays and empties the hold")
+	ok(ind.sell_hold() == 0.0, "nothing left to sell")
+	g.travel(0)
 
 # ------------------------------------------------------------- v0.23 base
 
