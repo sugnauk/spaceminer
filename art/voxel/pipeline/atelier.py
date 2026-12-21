@@ -35,6 +35,24 @@ vx_at_paint_arm_e/_w  robot paint arm on a round white base, its spray
                    head held out east / west
 vx_at_paint_rack   shelves of paint tins in every colour, against a north wall
 vx_at_tool_cart    rolling tool cart: drawers, a toolbox, a cable reel
+(v0.184 the warm pass: the south wing in natural wood, more to live with)
+vx_at_floor_wood   a deck tile of warm wooden planks (normal voxels)
+vx_at_wall_wood / _window / _low / _low_side  wooden walls of the south
+                   wing: slatted panels over a dark wainscot, a window with
+                   a wooden frame and a sill of plants (normal voxels)
+vx_at_bookshelf    tall wooden bookcase against a north wall: books, a
+                   little plant, a model ship, a lamp
+vx_at_tree         an indoor olive tree in a big wooden planter
+vx_at_planter      a long wooden planter of ferns and flowers
+vx_at_aquarium     a lit fish tank on a wooden cabinet
+vx_at_hearth       a stone hearth with an open fire, candles on the mantel
+vx_at_record(_n)   a wooden sideboard with a record player and speakers
+                   (_n: against a south wall, facing north)
+vx_at_beanbag      a big soft floor cushion and a knitted pouf
+vx_at_telescope    a brass telescope on a wooden tripod
+vx_at_guitar       an acoustic guitar on its stand
+vx_at_ship_case    a model of your first ship under a glass case
+vx_at_art          a framed nebula painting (hung on a back wall)
 """
 import math
 import os
@@ -668,6 +686,343 @@ def build_tool_cart():
     return m
 
 
+def build_floor_wood():
+    """(v0.184 natural theme) a deck tile of warm wooden planks running east
+    to west, staggered joints, a darker seam between boards. Normal (not
+    fine) voxels: it is a floor tile like vx_int_floor."""
+    m = V.Model(16, 16, 2)
+    rnd = random.Random(11)
+    for k in range(4):
+        y0 = -8 + k * 4
+        mat = ("wood_warm", "wood_warm2", "wood_warm", "ochre2")[k]
+        m.box(-8, y0, 0, 8, y0 + 4, 2, mat)
+        m.box(-8, y0, 1, 8, y0 + 0.6, 2, "wood_warm2")       # the seam
+        j = -8 + (k * 5 + rnd.randint(0, 4)) % 16
+        m.box(j, y0, 1, j + 0.6, y0 + 4, 2, "wood_warm2")      # a joint
+    return m
+
+
+# ------------------------------------------------------------ v0.184 warm pass
+
+
+def _wood_wall(m, h):
+    """Wooden wall face: a dark wainscot, slatted warm boards above, a cap."""
+    X, Y = K.xy(m)
+    m.box(-8, -2, 0, 8, 2, h - 1, "wood_warm2")
+    for i in range(m.sx):
+        x = X[i, 0]
+        mat = "wood_warm" if (int(math.floor(x + 8)) % 3) else "wood_warm2"
+        m.g[i, 0, min(h, 8):h] = M[mat]
+    m.g[:, 0, 0:min(h, 8)] = M["bark2"]
+    if h > 8:
+        m.g[:, 0, 7] = M["ochre2"]
+    m.g[:, :, h - 1] = M["bark"]
+
+
+def build_wall_wood():
+    m = V.Model(16, 4, 24)
+    _wood_wall(m, 24)
+    # a warm sconce in the middle of the tile
+    KI.face_cells(m, -1, 1, 15, 18, "lamp_amber")
+    KI.face_cells(m, -1.5, 1.5, 14, 15, "brass")
+    return m
+
+
+def build_wall_wood_window():
+    m = V.Model(16, 4, 24)
+    _wood_wall(m, 24)
+    X, _Y = K.xy(m)
+    cols = (X[:, 0] > -6) & (X[:, 0] < 6)
+    m.g[cols, 0:2, 9:20] = 0
+    rnd = random.Random(7)
+    for i in np.nonzero(cols)[0]:
+        for z in range(9, 20):
+            m.g[i, 2, z] = M["glass"] if ((z - 9) / 10.0 < 0.5 or rnd.random() < 0.3) else M["dark"]
+    for (x, z) in [(-4.5, 17), (-1.5, 13), (2.5, 18), (4.5, 12), (0.5, 16)]:
+        i, _j = K.idx(m, x, 0)
+        m.g[i, 2, z] = M["lamp_white"]
+    KI.face_cells(m, -1, 1, 9, 20, "wood_warm2", j=1)
+    KI.face_cells(m, -7, 7, 19, 20, "wood_warm2")
+    # the sill and its row of herbs
+    KI.face_cells(m, -7, 7, 8, 9, "wood_warm")
+    for x in (-5, -2, 1, 4):
+        i, _j = K.idx(m, x, 0)
+        m.g[i:i + 2, 0, 9] = M["ter_soil"]
+        m.g[i:i + 2, 0, 10] = M["leaf1" if x % 2 else "leaf2"]
+    return m
+
+
+def build_wall_wood_low():
+    m = V.Model(16, 4, 7)
+    m.box(-8, -2, 0, 8, 2, 6, "wood_warm2")
+    X, _Y = K.xy(m)
+    for i in range(m.sx):
+        if int(math.floor(X[i, 0] + 8)) % 3:
+            m.g[i, 0, 1:6] = M["wood_warm"]
+    m.g[:, :, 6] = M["bark"]
+    m.g[:, 0, 0] = M["bark2"]
+    return m
+
+
+def build_wall_wood_low_side():
+    a = build_wall_wood_low()
+    m = V.Model(4, 16, 7)
+    m.g = np.ascontiguousarray(a.g.transpose(1, 0, 2))
+    return m
+
+
+def build_bookshelf():
+    """Tall wooden bookcase against a north wall, 2 tiles: four shelves of
+    books in every colour, a trailing plant, a model ship, a reading lamp."""
+    m = model(64, 16, 72)
+    rnd = random.Random(21)
+    m.box(-31, -7, 0, 31, 7, 70, "wood_warm2")
+    m.box(-29, -8, 2, 29, 5, 68, 0)                  # open front
+    m.box(-29, 5, 2, 29, 7, 68, "bark2")             # back board
+    cols = ["corv_navy", "red_dark", "teal2", "fabric_sage", "ochre2", "ivory", "fabric_rust", "corv_gold", "umbra_violet"]
+    for k, zz in enumerate((2, 19, 36, 53)):
+        m.box(-29, -8, zz, 29, 5, zz + 1, "wood_warm")
+        x0 = -28
+        while x0 < 27:
+            if k == 1 and -6 < x0 < 8:
+                x0 += 2
+                continue
+            w = rnd.choice((2, 2, 3))
+            h = rnd.choice((9, 10, 11, 12)) if rnd.random() > 0.1 else 6
+            c = cols[rnd.randrange(len(cols))]
+            dy = rnd.choice((-6, -5, -4))
+            m.box(x0, dy, zz + 2, x0 + w - 0.5, 4, zz + 1 + h, c)
+            m.box(x0, dy, zz + 1 + h - 1, x0 + w - 0.5, dy, zz + 1 + h, "ivory2")
+            x0 += w + (3 if rnd.random() < 0.1 else 0)
+    # a model ship on the second shelf
+    m.ellipsoid((1, -1, 24), (6, 3, 2.5), "helix_white")
+    m.box(-1, -2, 24, 3, 0, 28, "orange")
+    m.box(-7, -1.5, 23, -4, -0.5, 24, "cyan")
+    # a trailing plant on top and a lamp
+    m.fill((np.hypot(m._grid()[0] + 20, m._grid()[1]) < 5) & (m._grid()[2] >= 70) & (m._grid()[2] < 72), "helix_white")
+    leaves(m, [((-20, 0, 74), (6, 5, 3)), ((-25, -6, 66), (3, 2, 6))], 31)
+    x, y, z = m._grid()
+    m.fill((np.hypot(x - 20, y) < 2) & (z >= 70) & (z < 72), "brass")
+    return m
+
+
+def build_tree():
+    """An indoor olive tree, 1.6 tiles across, in a wooden planter."""
+    m = model(52, 52, 96)
+    x, y, z = m._grid()
+    m.fill((np.abs(x) < 13) & (np.abs(y) < 13) & (z < 16), "wood_warm2")
+    m.fill((np.abs(x) < 12) & (np.abs(y) < 12) & (z < 16) & ((np.floor(z) % 5) == 4), "bark")
+    m.fill((np.abs(x) < 11) & (np.abs(y) < 11) & (z >= 15) & (z < 16), "ter_soil")
+    m.fill((np.hypot(x - 6, y + 5) < 2) & (z >= 16) & (z < 17), "ter_moss")
+    # a twisting trunk forking into two boughs
+    for k in range(16, 58):
+        t = (k - 16) / 42.0
+        for (bx, by) in ((-1, 0), (1, 0.5)):
+            cx = math.sin(t * 3.2 + bx) * 3 + (bx * 10 * max(0, t - 0.55))
+            cy = math.cos(t * 2.1) * 2 + by * 4 * max(0, t - 0.6)
+            m.fill((np.hypot(x - cx, y - cy) < 2.4 - t) & (z >= k) & (z < k + 1), "bark")
+    blobs = [((-9, 0, 70), (15, 13, 10)), ((10, 3, 68), (14, 12, 9)), ((0, -4, 82), (14, 13, 9)),
+             ((2, 8, 76), (11, 9, 8)), ((-6, -10, 62), (9, 7, 5)), ((14, -6, 60), (8, 7, 5))]
+    leaves(m, blobs, 41, mats=("olive", "olive2", "leaf3"), holes=0.32)
+    return m
+
+
+def build_planter():
+    """A long wooden planter, 2 tiles: ferns, a few flowers, trailing ivy."""
+    m = model(64, 18, 30)
+    x, y, z = m._grid()
+    m.fill((np.abs(x) < 31) & (np.abs(y) < 8) & (z < 11), "wood_warm2")
+    m.fill((np.abs(x) < 31) & (np.abs(y) < 8) & (z < 11) & ((np.floor(x + 31) % 8) < 1), "bark2")
+    m.fill((np.abs(x) < 30) & (np.abs(y) < 7) & (z >= 10) & (z < 11), "ter_soil")
+    m.fill((np.abs(x) < 31.5) & (np.abs(y) < 8.5) & (z >= 10) & (z < 11) & ~((np.abs(x) < 30) & (np.abs(y) < 7)), "wood_warm")
+    blobs = [((-22, 0, 16), (8, 6, 6)), ((-8, 1, 18), (8, 6, 8)), ((7, 0, 16), (8, 6, 6)), ((22, 1, 19), (8, 6, 8))]
+    leaves(m, blobs, 51, mats=("pine1", "leaf1", "leaf3"), holes=0.3)
+    rnd = random.Random(5)
+    for k in range(14):
+        fx, fy = rnd.uniform(-28, 28), rnd.uniform(-5, 5)
+        h = m.heights()
+        i, j = K.idx(m, fx, fy)
+        if h[i, j] > 10:
+            m.g[i, j, h[i, j] - 1] = M[rnd.choice(("ter_flower", "fabric_rust", "ivory", "corv_gold"))]
+    # ivy over the front edge
+    for fx in (-26, -12, 3, 18):
+        m.box(fx, -9, 3, fx + 2, -8, 11, "leaf2")
+    return m
+
+
+def build_aquarium():
+    """A lit fish tank, 2 tiles, on a wooden cabinet: blue water, sand,
+    weed and a few bright fish."""
+    m = model(64, 22, 54)
+    x, y, z = m._grid()
+    m.fill((np.abs(x) < 31) & (np.abs(y) < 10) & (z < 20), "wood_warm2")
+    m.fill((np.abs(x) < 30) & (y < -9) & (z >= 3) & (z < 18) & ((np.floor(x + 30) % 20) > 0), "wood_warm")
+    m.fill((np.abs(x) < 31) & (np.abs(y) < 10) & (z >= 19) & (z < 20), "bark")
+    tank = (np.abs(x) < 30) & (np.abs(y) < 9) & (z >= 20) & (z < 50)
+    m.fill(tank, "lamp_blue")
+    m.fill(tank & (np.abs(x) < 29) & (np.abs(y) < 8) & (z < 46), "teal_glow")
+    m.fill(tank & (z < 24), "ter_sand")
+    m.fill(tank & (z >= 46), "glass")
+    rnd = random.Random(9)
+    for k in range(7):
+        wx = rnd.uniform(-26, 26)
+        for zz in range(24, 24 + rnd.randint(10, 20)):
+            m.fill((np.hypot(x - wx - math.sin(zz * 0.4) * 1.5, y - rnd.uniform(-3, 5)) < 1.2) & (z >= zz) & (z < zz + 1), "leaf2")
+    for k in range(6):
+        fx, fz = rnd.uniform(-24, 24), rnd.uniform(28, 42)
+        c = rnd.choice(("orange", "corv_gold", "red", "lamp_amber"))
+        m.ellipsoid((fx, -8.5, fz), (2.4, 1, 1.3), c)
+        m.box(fx + 2, -9, fz - 1, fx + 3, -8, fz + 1, c)
+    m.fill((np.abs(x) < 31) & (np.abs(y) < 10) & (z >= 50) & (z < 52), "bark")
+    m.fill((np.abs(x) < 20) & (np.abs(y) < 3) & (z >= 52) & (z < 53), "lamp_white")
+    return m
+
+
+def build_hearth():
+    """A stone hearth against a north wall, 2.2 tiles: a low stone breast
+    with a wooden mantel and candles, a raised stone hearth in front with
+    the fire burning on it in the open (seen from above), a log basket."""
+    m = model(72, 30, 40)
+    x, y, z = m._grid()
+    rnd = np.random.RandomState(3)
+    noise = rnd.rand(*m.g.shape)
+    # the breast against the wall
+    breast = (np.abs(x) < 24) & (y > 6) & (z < 34)
+    m.fill(breast, "rock2")
+    m.g[breast & (noise < 0.35)] = M["rock3"]
+    m.g[breast & ((np.floor(z) % 6) == 0) & (noise < 0.7)] = M["rock4"]
+    m.fill((np.abs(x) < 12) & (y > 6) & (y < 9) & (z >= 4) & (z < 20), "soot")
+    m.fill((np.abs(x) < 28) & (y > 4) & (z >= 20) & (z < 23), "wood_warm")
+    m.fill((np.abs(x) < 28) & (y > 4) & (y < 6) & (z >= 20) & (z < 22), "wood_warm2")
+    for cx in (-22, -17, 16, 21):
+        hh = 6 if cx in (-17, 16) else 4
+        m.fill((np.hypot(x - cx, y - 9) < 1.4) & (z >= 23) & (z < 23 + hh), "ivory")
+        m.fill((np.hypot(x - cx, y - 9) < 0.8) & (z >= 23 + hh) & (z < 24 + hh), "lamp_amber")
+    m.box(-5, 9, 23, 5, 12, 31, "corv_gold2")          # a little brass clock
+    m.box(-3, 8, 25, 3, 9, 29, "ivory")
+    # the raised hearth and the open fire on it
+    hearth = (np.abs(x) < 20) & (y > -14) & (y <= 7) & (z < 5)
+    m.fill(hearth, "rock3")
+    m.g[hearth & (noise < 0.3)] = M["rock1"]
+    m.fill((np.abs(x) < 13) & (y > -9) & (y < 5) & (z >= 4) & (z < 5), "soot")
+    for (lx, ly) in ((-7, -3), (0, 0), (6, -4)):
+        m.cylinder((lx - 5, ly, 6), 1.8, 10, "x", "bark")
+    for (fx, fy, fh) in ((-6, -2, 11), (-1, 1, 15), (4, -3, 12), (8, 0, 8), (-9, 2, 7)):
+        d = np.hypot(x - fx, y - fy)
+        m.fill((d < 3.6 - (z - 6) * 0.18) & (z >= 6) & (z < 6 + fh), "ember")
+        m.fill((d < 2.4 - (z - 6) * 0.14) & (z >= 6) & (z < 6 + fh * 0.8), "molten")
+        m.fill((d < 1.4) & (z >= 6) & (z < 6 + fh * 0.5), "heat_gold")
+    m.fill((np.abs(x) < 13) & (np.abs(y + 2) < 6) & (z >= 5) & (z < 6) & (m.g == 0), "lamp_amber")
+    # the log basket
+    m.fill((np.hypot(x - 30, y - 2) < 4.5) & (z < 9), "bark2")
+    for k in range(3):
+        m.cylinder((26, k * 2.5, 8 + (k % 2) * 2), 1.6, 8, "x", "bark")
+    return m
+
+
+def build_record():
+    """A wooden sideboard, 1.6 tiles: a record player, two speakers, a
+    stack of records."""
+    m = model(52, 18, 34)
+    x, y, z = m._grid()
+    m.fill((np.abs(x) < 25) & (np.abs(y) < 8) & (z >= 3) & (z < 20), "wood_warm2")
+    for lx in (-22, 22):
+        m.fill((np.abs(x - lx) < 1.2) & (np.abs(y) < 7) & (z < 3), "bark")
+    m.fill((np.abs(x) < 24) & (y < -7) & (z >= 5) & (z < 18) & ((np.floor(x + 24) % 16) > 0), "wood_warm")
+    m.fill((np.abs(x) < 25) & (np.abs(y) < 8) & (z >= 19) & (z < 20), "bark")
+    for sx in (-19, 19):
+        m.fill((np.abs(x - sx) < 4.5) & (np.abs(y) < 5) & (z >= 20) & (z < 33), "umbra_black")
+        m.fill((np.hypot(x - sx, z - 25) < 3) & (y < -4) & (y >= -5) & (z >= 20), "umbra_black2")
+        m.fill((np.hypot(x - sx, z - 30) < 1.2) & (y < -4) & (y >= -5) & (z >= 20), "brass")
+    m.fill((np.abs(x) < 10) & (np.abs(y) < 6) & (z >= 20) & (z < 23), "wood_warm")
+    m.fill((np.hypot(x + 1, y) < 5.5) & (z >= 23) & (z < 24), "umbra_black")
+    m.fill((np.hypot(x + 1, y) < 1.8) & (z >= 23) & (z < 24), "fabric_rust")
+    m.box(5, 2, 23, 7, 3, 26, "steel")
+    m.box(2, -2, 25, 6, -1, 26, "steel")
+    m.box(-6, -7, 20, 3, -5, 24, "corv_navy")
+    return m
+
+
+def build_beanbag():
+    """A big floor cushion and a knitted pouf."""
+    m = model(40, 30, 16)
+    m.ellipsoid((-6, 0, 5), (12, 11, 7), "fabric_sage")
+    m.ellipsoid((-6, 4, 9), (10, 6, 6), "fabric_sage", only_empty=True)
+    m.ellipsoid((-7, -3, 11), (6, 5, 2), "olive2", only_solid=True)
+    x, y, z = m._grid()
+    m.fill((np.hypot(x - 13, y + 4) < 6) & (z < 9), "fabric_oat")
+    m.fill((np.hypot(x - 13, y + 4) < 6) & (z < 9) & ((np.floor(z) % 3) == 0), "fabric_oat2")
+    return m
+
+
+def build_telescope():
+    """A brass telescope on a wooden tripod, aimed up at the window."""
+    m = model(28, 28, 50)
+    x, y, z = m._grid()
+    for a in (90, 210, 330):
+        ax, ay = math.cos(math.radians(a)) * 11, math.sin(math.radians(a)) * 11
+        for k in range(0, 34):
+            t = k / 34.0
+            m.fill((np.hypot(x - ax * (1 - t), y - ay * (1 - t)) < 1.1) & (z >= k) & (z < k + 1), "wood_warm2")
+    m.ellipsoid((0, 0, 35), (3, 3, 2.5), "brass")
+    for k in range(-14, 15):
+        cx, cz = 0, 38 + k * 0.5
+        cy = k * 0.85
+        r = 2.6 if k > -8 else 1.8
+        m.fill((np.hypot(x - cx, z - cz) < r) & (np.abs(y - cy) < 0.6), "brass" if k % 7 else "copper")
+    m.ellipsoid((0, 12.5, 45), (2.8, 0.8, 2.8), "glass")
+    return m
+
+
+def build_guitar():
+    """An acoustic guitar on a stand."""
+    m = model(22, 14, 64)
+    x, y, z = m._grid()
+    m.fill((np.abs(x) < 7) & (np.abs(y - 2) < 1) & (z < 6), "umbra_black")
+    body = (((x) / 9.0) ** 2 + ((z - 13) / 8.0) ** 2 < 1) | (((x) / 7.0) ** 2 + ((z - 26) / 6.0) ** 2 < 1)
+    m.fill(body & (np.abs(y) < 2.5), "ochre2")
+    m.fill(body & (np.abs(y) < 2.5) & (y < -2), "ochre")
+    m.fill((np.hypot(x, z - 21) < 2.6) & (y < -2) & (y >= -3), "umbra_black")
+    m.fill((np.abs(x) < 3) & (np.abs(z - 11) < 0.7) & (y < -2) & (y >= -3), "bark2")
+    m.fill((np.abs(x) < 1.3) & (np.abs(y) < 1) & (z >= 31) & (z < 54), "bark2")
+    m.fill((np.abs(x) < 2) & (np.abs(y) < 1.2) & (z >= 54) & (z < 61), "bark")
+    return m
+
+
+def build_ship_case():
+    """A model of your first ship under a glass case on a white plinth."""
+    m = model(30, 26, 40)
+    x, y, z = m._grid()
+    m.fill((np.abs(x) < 12) & (np.abs(y) < 10) & (z < 20), "helix_white")
+    m.fill((np.abs(x) < 12) & (np.abs(y) < 10) & (z >= 19) & (z < 20), "wood_warm")
+    m.fill((np.abs(x) < 11) & (y < -9.5) & (z >= 8) & (z < 10), "brass")
+    m.fill((np.abs(x) < 12) & (np.abs(y) < 10) & (z >= 20) & (z < 38) &
+           ((np.abs(x) > 11) | (np.abs(y) > 9) | (z >= 37)), "glass")
+    m.ellipsoid((0, 0, 27), (4, 8, 2.6), "helix_white")
+    m.box(-9, -2, 26, 9, 2, 27, "helix_white2")
+    m.box(-1.5, -7, 28, 1.5, -3, 30, "cyan")
+    m.box(-3, 6, 25, 3, 8, 28, "orange")
+    m.box(-1, -1, 20, 1, 1, 25, "steel")
+    return m
+
+
+def build_art():
+    """A framed painting of a nebula over a planet, for a back wall."""
+    m = model(40, 4, 28)
+    x, y, z = m._grid()
+    m.fill((np.abs(x) < 19) & (y < 0) & (z < 26), "wood_warm2")
+    inner = (np.abs(x) < 16) & (y < -1) & (z >= 3) & (z < 23)
+    m.fill((np.abs(x) < 16) & (y < 0) & (z >= 3) & (z < 23), "dark")
+    m.fill(inner & (((x + 4) / 12.0) ** 2 + ((z - 15) / 6.0) ** 2 < 1), "umbra_violet")
+    m.fill(inner & (((x - 6) / 8.0) ** 2 + ((z - 11) / 4.0) ** 2 < 1), "teal2")
+    m.fill(inner & (np.hypot(x - 8, z + 4) < 12), "blue2")
+    m.fill(inner & (np.hypot(x - 8, z + 4) < 12) & (np.hypot(x - 8, z + 4) > 10.8), "lamp_blue")
+    for (sx, sz) in ((-12, 20), (-6, 8), (2, 21), (11, 19), (-14, 6), (14, 13)):
+        m.fill(inner & (np.abs(x - sx) < 0.6) & (np.abs(z - sz) < 0.6), "lamp_white")
+    m.fill((np.abs(x) < 6) & (y >= -2) & (y < 0) & (z >= 26) & (z < 28), "brass")
+    return m
+
+
 MODELS = {
     "vx_at_holo_table": build_holo_table,
     "vx_at_console": build_console,
@@ -684,10 +1039,27 @@ MODELS = {
     "vx_at_dining": build_dining,
     "vx_at_wardrobe_e": lambda: turn(build_wardrobe(), 1),
     "vx_at_workbench": build_workbench,
+    "vx_at_floor_wood": build_floor_wood,
     "vx_at_paint_arm_e": lambda: turn(build_paint_arm(), 1),
     "vx_at_paint_arm_w": lambda: turn(build_paint_arm(), 3),
     "vx_at_paint_rack": build_paint_rack,
     "vx_at_tool_cart": build_tool_cart,
+    "vx_at_wall_wood": build_wall_wood,
+    "vx_at_wall_wood_window": build_wall_wood_window,
+    "vx_at_wall_wood_low": build_wall_wood_low,
+    "vx_at_wall_wood_low_side": build_wall_wood_low_side,
+    "vx_at_bookshelf": build_bookshelf,
+    "vx_at_tree": build_tree,
+    "vx_at_planter": build_planter,
+    "vx_at_aquarium": build_aquarium,
+    "vx_at_hearth": build_hearth,
+    "vx_at_record": build_record,
+    "vx_at_record_n": lambda: turn(build_record(), 2),
+    "vx_at_beanbag": build_beanbag,
+    "vx_at_telescope": build_telescope,
+    "vx_at_guitar": build_guitar,
+    "vx_at_ship_case": build_ship_case,
+    "vx_at_art": build_art,
 }
 
 

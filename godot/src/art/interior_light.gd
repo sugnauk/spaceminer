@@ -38,8 +38,9 @@ const MOODS := {
 		"fill": Color(0.26, 0.3, 0.4), "rim": Color(1.0, 0.62, 0.32), "k": 1.7},
 	# v0.175 the hub base (atelier): white panels, bright clean light, a
 	# warm rim so it stays cosy, cyan from the holograms
-	"atelier": {"sun_col": Color(1.0, 0.97, 0.93), "sun_power": 0.62, "amb": Color(0.15, 0.17, 0.21),
-		"fill": Color(0.36, 0.4, 0.48), "rim": Color(1.0, 0.7, 0.42), "k": 1.35},
+	# v0.184 warmer: a golden key light, a warm fill and ambient
+	"atelier": {"sun_col": Color(1.0, 0.9, 0.76), "sun_power": 0.62, "amb": Color(0.18, 0.15, 0.13),
+		"fill": Color(0.44, 0.37, 0.31), "rim": Color(1.0, 0.66, 0.38), "k": 1.4},
 	# hangar halls: brighter work light, cool fill, amber pools
 	"hangar": {"sun_col": Color(0.92, 0.9, 0.88), "sun_power": 0.55, "amb": Color(0.11, 0.14, 0.2),
 		"fill": Color(0.28, 0.34, 0.44), "rim": Color(1.0, 0.6, 0.3), "k": 1.25},

@@ -128,7 +128,10 @@ const THEMES := {
 	"glacier": {"name": "Glacier white", "wall": "#dfe8ee", "floor": "#9aa8b4", "trim": "#7fe6ff", "amb": "#7c8894"},
 	"verdant": {"name": "Verdant", "wall": "#6e9a6a", "floor": "#34463a", "trim": "#8fe07a", "amb": "#38463c"},
 	"midnight": {"name": "Midnight neon", "wall": "#3a3f5c", "floor": "#1c1e2c", "trim": "#d03aff", "amb": "#24263a"},
-	"atelier": {"name": "Atelier white", "wall": "#f2f6f9", "floor": "#c3ccd4", "trim": "#5fe0ff", "amb": "#8e99a4", "lift": 0.75, "flift": 0.6},
+	# v0.184 warm pass: warm white panels, and the south wing (where you
+	# live) in natural wood (home_base.gd wood_room())
+	"atelier": {"name": "Atelier white", "wall": "#f6f0e8", "floor": "#cdc5bb", "trim": "#5fe0ff", "amb": "#a3927e", "lift": 0.75, "flift": 0.6,
+		"wood": ["south"]},
 }
 const THEME_PRICE := 2500.0
 const SELL_BACK := 0.5
