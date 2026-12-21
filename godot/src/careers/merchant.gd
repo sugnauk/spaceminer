@@ -335,7 +335,7 @@ func insure_lock() -> String:
 func destinations(si: int) -> Array:
 	var out: Array = []
 	for s2 in range(g.db.systems.size()):
-		if s2 != si and g.progress.system_open(s2):
+		if s2 != si and g.progress.system_open(s2) and g.galaxy.reachable(s2, si):
 			out.append(s2)
 	return out
 

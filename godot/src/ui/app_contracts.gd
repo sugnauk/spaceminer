@@ -819,8 +819,21 @@ func _detail(e: Dictionary, w: float) -> VBoxContainer:
 			acts.add_child(ui.btn("TRACK", func():
 				g.marks.track(key)
 				ui.refresh(), false, "Mark it on the galaxy map, system map and minimap, with the route there", 16))
+		if g.get("nav") != null:
+			var on: bool = g.nav.key() == key
+			acts.add_child(ui.btn("CLEAR COURSE" if on else "SET COURSE", func():
+				if on:
+					g.nav.stop("Course cleared")
+				else:
+					var why: String = g.nav.start(key)
+					if why != "":
+						g.notify("No course: " + why, Color("#ff8a4a"))
+				ui.refresh(), false, "Autopilot there leg by leg: jumps, gates, lightspeed, then the marker. Thrust to take the stick", 16))
 		v.add_child(Kit.text(ui, "label", "On the maps", Style.ACCENT))
 		v.add_child(ui.wrap_lbl(("Tracked: " if tracked else "") + g.marks.where_text(mark), 8, Style.TEXT, w))
+		var lg: Array = g.nav.legs(mark) if g.get("nav") != null else []
+		if not lg.is_empty():
+			v.add_child(ui.wrap_lbl("Course: " + " > ".join(lg), 8, Style.DIM, w))
 	if e.route is Callable:
 		var rt: Callable = e.route
 		acts.add_child(ui.btn("ROUTE", func():

@@ -96,10 +96,12 @@ func _space(out: Array):
 		if wi >= 0 and sec >= 0 and g.get("claims") != null:
 			out.append(_t(key, title, col, wi, g.claims.centre(wi, sec), kn))
 		elif wi >= 0:
-			out.append(_t(key, title, col, wi, Vector2.ZERO, kn, "station"))
+			# an expansion is built anywhere in that planet's space: no spot
+			out.append(_t(key, title, col, wi, null, kn))
 		else:
-			# delivered at your home station
-			out.append(_t(key, title, col, 0, Vector2.ZERO, kn, "station"))
+			# goods for your home stock: delivered at your base
+			var bw: int = g.base.base_wi() if g.get("base") != null else 0
+			out.append(_t(key, title, col, bw, Vector2.ZERO, kn, "station"))
 
 func _ground(out: Array):
 	var gr = g.get("ground")

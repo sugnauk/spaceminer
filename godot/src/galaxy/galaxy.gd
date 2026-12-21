@@ -172,6 +172,23 @@ func jump_lock(si: int) -> String:
 		return "No known open route: chart closer systems first"
 	return ""
 
+## You can get to system si from system `from` (default: where you are):
+## along routes you know, or by a direct jump drive jump. Mission boards
+## post work only where this holds, so every job's place can be flown to.
+func reachable(si: int, from := -1) -> bool:
+	if si < 0 or si >= g.db.systems.size():
+		return false
+	var here := system_of(int(g.S.current))
+	if from < 0:
+		from = here
+	if si == from or route(from, si, false).size() >= 2:
+		return true
+	return from == here and drive_jump(si)
+
+## A charted planet you can get to from system `from` (default: here).
+func reach_open(wi: int, from := -1) -> bool:
+	return g.progress.planet_open(wi) and reachable(system_of(wi), from)
+
 ## A jump to a system would be a direct jump drive jump: no known open route,
 ## and the fitted drive reaches it.
 func drive_jump(si: int) -> bool:

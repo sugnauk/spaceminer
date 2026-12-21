@@ -189,7 +189,7 @@ func site_worlds(far := false) -> Array:
 	var near: Array = []
 	var away: Array = []
 	for i in range(mini(g.S.worlds.size(), g.db.planets.size())):
-		if i == cur or not g.progress.planet_open(i):
+		if i == cur or not g.galaxy.reach_open(i):
 			continue
 		# home planets past how far you have flown stay out of reach of the
 		# old mission board (the station contract boards replace it)
