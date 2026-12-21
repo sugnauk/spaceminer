@@ -1619,7 +1619,7 @@ func interact_ship(s: Dictionary):
 			player.seated = true
 			player.p = ship.seat_p
 			player.face = -PI * 0.5
-			g.notify("At the helm: [Space] to launch, [E] to get up", Color("#7fd3ff"))
+			g.notify(g.controls.fill("At the helm: {launch} to launch, {interact} to get up"), Color("#7fd3ff"))
 		"bench":
 			open_modal(CraftWin.Bench.new(g, self, "ship"))
 		"cargo":

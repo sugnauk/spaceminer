@@ -1323,7 +1323,10 @@ func _process(dt: float):
 		trigger = false
 		aim = false
 	var pt := Time.get_ticks_usec() if perf else 0
-	sim_step(dt * mfx.time_scale(dt), trigger, aim, aim_at, Input.is_action_pressed("unload"))
+	# the galaxy map's own keys (F focuses) must not run the tractor behind it
+	var gm = ui.get("galaxy_ctrl")
+	var unload: bool = Input.is_action_pressed("unload") and not (gm != null and is_instance_valid(gm) and gm.is_visible_in_tree())
+	sim_step(dt * mfx.time_scale(dt), trigger, aim, aim_at, unload)
 	if perf: pt = perf.zone("sim_step", pt)
 	mfx.step(dt)
 	update_camera(dt, S.velocity * 0.15)
