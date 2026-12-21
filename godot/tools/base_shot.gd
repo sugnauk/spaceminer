@@ -5,7 +5,8 @@ extends SceneTree
 ##   godot --path godot -s res://tools/base_shot.gd -- out.png [what] [zoom]
 ## what: hub (the holo table), wide (the whole base), gallery (the hangar
 ## row), term (the hangar terminal open), glide (a ship mid-move along the
-## row on the gantry), build (a new bay being built); zoom: the on-foot zoom
+## row on the gantry), build (a new bay being built), quarters (the cosy
+## quarters: kitchen, bed, lounge), sleep (asleep in your bed); zoom: the on-foot zoom
 ## level ("-" = a default for the view). Run under xvfb-run.
 
 const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
@@ -63,6 +64,12 @@ func _process(_dt: float) -> bool:
 				node.player.p = node.at(core, 5.0, 6.6)
 			"wide":
 				node.player.p = node.at(core, 5.0, 3.0)
+			"quarters", "sleep":
+				var qr: Dictionary = node.first_room("quarters")
+				node.player.p = node.at(qr, 5.0, 4.0)
+				if what == "sleep":
+					node.player.p = node.bed[1]
+					node.sleep_t = 0.0
 			_:
 				node.player.p = Vector2(6.0, -3.0) * node.T
 		if what == "term":
@@ -78,9 +85,13 @@ func _process(_dt: float) -> bool:
 	if frame == 62 and what == "glide":
 		node = g.exchange.node
 	if frame >= 60 and node != null and is_instance_valid(node):
-		var zl: float = zoom if zoom > 0.0 else {"hub": 1.0, "wide": 0.55, "term": 0.8}.get(what, 0.6)
+		var zl: float = zoom if zoom > 0.0 else {"hub": 1.0, "wide": 0.55, "term": 0.8, "quarters": 0.9, "sleep": 0.9}.get(what, 0.6)
+		if what == "sleep" and node.sleep_t > 0.42:
+			node.sleep_t = 0.42           # hold the night for the shot
 		node.ZOOM = 2.9 * zl
 		node.cam = node.player.p + (Vector2(0, -3.0 * node.T) if what in ["gallery", "glide", "build"] else Vector2.ZERO)
+		if what in ["quarters", "sleep"]:
+			node.cam = node.at(node.first_room("quarters"), 5.0, 3.6)
 	var at := 72 if what in ["build", "glide"] else 150
 	if frame == at:
 		for b in node.bays:

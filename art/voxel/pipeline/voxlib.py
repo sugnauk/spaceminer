@@ -203,6 +203,13 @@ MATERIALS = [
     ("leaf3", "#5a9440", 0, 0),
     ("pine1", "#2c5a3a", 0, 0),
     ("pine2", "#21472f", 0, 0),
+    # v0.178 cosy base furniture (atelier.py): fabrics and warm wood
+    ("fabric_oat", "#d9c6a5", 0, 0),
+    ("fabric_oat2", "#b9a483", 0, 0),
+    ("fabric_rust", "#b4623f", 0, 0),
+    ("fabric_sage", "#7f9c7e", 0, 0),
+    ("wood_warm", "#a8714a", 0, 0.05),
+    ("wood_warm2", "#7c5034", 0, 0.05),
 ]
 TINT_VEIN = 240        # tinted by the rock's primary mineral
 TINT_CRYSTAL = 241     # tinted by the rock's mineral, glowing

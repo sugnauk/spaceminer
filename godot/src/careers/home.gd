@@ -969,6 +969,8 @@ func decor_spots(id: int) -> Array:
 		return []
 	if str(c.key) == "core" and is_hub():
 		return HUB_DECOR.duplicate()       # inside the round floor, by the seats
+	if str(c.key) == "quarters" and is_hub():
+		return HUB_QUARTERS_DECOR.duplicate()   # clear of the kitchen, bed and lounge
 	var r := room_rect_tiles(c)
 	var w := r.size.x
 	var h := r.size.y
@@ -979,6 +981,7 @@ func decor_spots(id: int) -> Array:
 	return out
 
 const HUB_DECOR := [Vector2i(1, 3), Vector2i(8, 3), Vector2i(1, 5), Vector2i(8, 5)]
+const HUB_QUARTERS_DECOR := [Vector2i(0, 4), Vector2i(7, 3), Vector2i(0, 7), Vector2i(9, 7)]
 
 ## A module's walkable floor in base tiles (inside its cells, 1-tile walls).
 static func room_rect_tiles(c: Dictionary) -> Rect2i:
