@@ -9,6 +9,8 @@ extends SceneTree
 ## a "cruiser" or "battleship" in it shows turret arcs. Run under xvfb-run.
 ## abil: ship abilities to fire, "slot@seconds" comma list (slot 1-3), e.g.
 ## "2@3.4" fires ability 2 at 3.4 s (abilities.gd); full energy each time.
+## "e:lance@2.0" makes the first hostile start that enemy ability
+## (foe_abilities.gd DEFS) at 2.0 s, to catch its wind-up or effect.
 
 var game: Node
 var frame := 0
@@ -87,6 +89,13 @@ func _process(_dt: float) -> bool:
 			var bits := e.split("@")
 			if bits.size() == 2 and not fired.has(e) and float(g.time) - t0 >= float(bits[1]):
 				fired[e] = true
+				if bits[0].begins_with("e:") and g.get("foeab") != null:
+					# an enemy casts: the first hostile wings up the named ability
+					var ws: Array = g.S.worlds[int(g.S.current)].get("warships", [])
+					if not ws.is_empty():
+						g.foeab._start(ws[0], bits[0].substr(2))
+						print("enemy %s" % bits[0])
+					continue
 				g.S.energy = float(g.ship.st.capacitor)
 				g.abilities.cds.clear()
 				print("ability %s: %s" % [bits[0], g.abilities.use(int(bits[0]) - 1)])

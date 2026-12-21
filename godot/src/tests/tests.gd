@@ -29,6 +29,9 @@ func fresh():
 		g.abilities.rng.seed = 5150  # ship abilities: rocket spread, sparks
 		g.abilities.clear()
 		g.abilities.cds.clear()
+	if g.get("foeab") != null:
+		g.foeab.rng.seed = 6161  # enemy abilities: opening cooldowns
+		g.foeab.clear()
 	g.smuggling.hail = {}
 	g.dropped.areas = {}
 	g.S = g.new_state(true)

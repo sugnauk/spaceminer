@@ -450,6 +450,7 @@ func test_combat_feedback():
 	test_ship_abilities()
 	test_attack_abilities()
 	test_support_abilities()
+	test_foe_abilities()
 
 ## Space combat overhaul stage 3 (tactics.gd): wings, breaks, running, aces.
 func test_enemy_tactics():
@@ -1041,6 +1042,148 @@ func test_support_abilities():
 	ab.cds.clear()
 	g.S.hull_id = g.db.starter
 	g.ship.compute()
+
+
+## Ship abilities stage 4 (foe_abilities.gd): enemies, aces and bosses.
+func test_foe_abilities():
+	var fe = g.foeab
+	var ab = g.abilities
+	var df = g.dogfight
+	var cb = g.combat
+	var pl = g.pilot
+	var wi := int(g.S.current)
+	var w: Dictionary = g.S.worlds[wi]
+	var reset := func():
+		w.warships = []
+		df.clear()
+		pl.clear_missiles()
+		ab.cds.clear()
+		df.trigger_held = false
+		g.S.hull_id = g.db.starter
+		g.ship.compute()
+		g.S.player = Vector2(2000, 0)
+		g.S.velocity = Vector2.ZERO
+		g.S.facing = 0.0
+		g.S.relaunch = 0.0
+		g.S.flag_hp = 1e6       # tough enough to take every hit and stay put
+		pl.st().sh_f = pl.shield_max()
+		pl.st().sh_r = pl.shield_max()
+	var foe := func(cls: String, fac: String, at: Vector2) -> Dictionary:
+		var s: Dictionary = cb.spawn(wi, fac, cls, at)
+		s.state = "engage"
+		return s
+	var run := func(secs: float):
+		for i in range(int(secs / 0.05)):
+			fe.step(wi, 0.05)
+	# kits by class and faction
+	reset.call()
+	var cr: Dictionary = foe.call("cruiser", "vharr", g.S.player + Vector2(150, 0))
+	ok(fe.kit(cr) == ["arc", "lance"], "cruisers carry Arc Wave and Lance Shot")
+	var ic: Dictionary = foe.call("interceptor", "vharr", g.S.player + Vector2(300, 0))
+	ok(fe.kit(ic).is_empty(), "an ordinary interceptor has no Ion Net or Dash")
+	var ace: Dictionary = foe.call("interceptor", "rust", g.S.player + Vector2(300, 100))
+	ace.ace = "Kade Voss"
+	fe.kits.erase(int(ace.id))
+	ok(fe.kit(ace) == ["ion", "dash"], "an ace interceptor does")
+	var gs: Dictionary = foe.call("gunship", "rust", g.S.player + Vector2(300, -100))
+	gs.ace = "Mira Sorn"
+	fe.kits.erase(int(gs.id))
+	ok(fe.kit(gs) == ["overdrive", "hook"], "an ace adds its faction's style")
+	var bs: Dictionary = foe.call("corvette", "outlaw", g.S.player + Vector2(-300, 0))
+	bs.outlaw_id = 3
+	fe.kits.erase(int(bs.id))
+	ok(fe.kit(bs).size() >= 3 and fe.kit(bs).has("cloak") and fe.kit(bs).has("mines"), "an outlaw captain cloaks and mines")
+	# a cast shows its wind-up first, and only two wind up at once
+	reset.call()
+	cr = foe.call("cruiser", "vharr", g.S.player + Vector2(150, 0))
+	var cr2: Dictionary = foe.call("cruiser", "vharr", g.S.player + Vector2(-150, 0))
+	var cr3: Dictionary = foe.call("cruiser", "vharr", g.S.player + Vector2(0, 150))
+	for s in [cr, cr2, cr3]:
+		fe.cds[int(s.id)] = {"arc": 0.0, "lance": 99.0}
+	fe.gap = 0.0
+	fe.step(wi, 0.05)
+	ok(fe.winding.size() == 1 and fe.winding.has(int(cr.id)), "an enemy winds up before it fires")
+	fe.gap = 0.0
+	fe.step(wi, 0.05)
+	fe.gap = 0.0
+	fe.step(wi, 0.05)
+	ok(fe.winding.size() == fe.MAX_WINDING, "never more than two wind up at once")
+	var hp0: float = cb.flag_hp() + pl.shield("f") + pl.shield("r")
+	run.call(1.0)
+	ok(cb.flag_hp() + pl.shield("f") + pl.shield("r") < hp0, "then the arc wave lands on you")
+	# your EMP breaks a wind-up
+	reset.call()
+	cr = foe.call("cruiser", "vharr", g.S.player + Vector2(150, 0))
+	fe.cds[int(cr.id)] = {"arc": 0.0, "lance": 99.0}
+	fe.gap = 0.0
+	fe.step(wi, 0.05)
+	fe.emp_hit(g.S.player, 220.0)
+	ok(fe.winding.is_empty() and int(fe.stats.fizzled) >= 1, "your EMP breaks their wind-up")
+	# their lance: dodge it by moving off the line
+	reset.call()
+	var ln: Dictionary = foe.call("cruiser", "vharr", g.S.player + Vector2(400, 0))
+	fe.cds[int(ln.id)] = {"arc": 99.0, "lance": 0.0}
+	fe.gap = 0.0
+	fe.step(wi, 0.05)
+	ok(str(fe.winding.get(int(ln.id), {}).get("k", "")) == "lance", "a cruiser charges its lance")
+	run.call(1.4)
+	g.S.player = Vector2(2000, 120)      # step off the line after it locks
+	var h1: float = cb.flag_hp() + pl.shield("f") + pl.shield("r")
+	run.call(0.4)
+	ok(is_equal_approx(cb.flag_hp() + pl.shield("f") + pl.shield("r"), h1), "a locked lance misses if you move")
+	# their EMP strips your Shield Overcharge
+	reset.call()
+	var em: Dictionary = foe.call("destroyer", "vharr", g.S.player + Vector2(150, 0))
+	ab.overcharge_t = 5.0
+	fe._fire(em, "emp", PI)
+	ok(ab.overcharge_t == 0.0 and pl.shield("f") == 0.0 and ab.guns_jammed(), "their EMP beats your Shield Overcharge")
+	# torpedoes: your Flak Screen eats them, otherwise they hit hard
+	reset.call()
+	var dt_: Dictionary = foe.call("destroyer", "vharr", g.S.player + Vector2(400, 0))
+	fe._fire(dt_, "torpedo", PI)
+	ab.flak_t = 3.0
+	run.call(4.0)
+	ok(fe.shots.is_empty() and cb.flag_hp() == 1e6, "your Flak Screen shoots down their torpedo")
+	ab.flak_t = 0.0
+	g.S.relaunch = 0.0
+	fe._fire(dt_, "torpedo", PI)
+	var h2: float = cb.flag_hp() + pl.shield("f") + pl.shield("r")
+	run.call(5.0)
+	ok(cb.flag_hp() + pl.shield("f") + pl.shield("r") < h2, "unanswered, the torpedo hits")
+	# Overdrive speeds their guns; Ion Net stalls your engines
+	reset.call()
+	var od: Dictionary = foe.call("gunship", "rust", g.S.player + Vector2(300, 0))
+	fe._fire(od, "overdrive", PI)
+	ok(fe.rate(od) > 1.5, "an overdriven gunship fires faster")
+	var io: Dictionary = foe.call("interceptor", "rust", g.S.player + Vector2(200, 0))
+	fe._fire(io, "ion", PI)
+	run.call(0.5)
+	ok(fe.player_stalled(), "their Ion Net stalls your engines")
+	g.S.velocity = Vector2(300, 0)
+	run.call(0.5)
+	ok((g.S.velocity as Vector2).length() < 100.0, "your ship bleeds speed while stalled")
+	# a cloaked outlaw: hidden and untargetable, until close, painted or caught in a blast
+	reset.call()
+	var ck: Dictionary = foe.call("corvette", "outlaw", g.S.player + Vector2(500, 0))
+	fe._fire(ck, "cloak", PI)
+	ok(fe.hidden(ck) and not pl.targetable(ck), "a cloaked ship can't be seen or targeted")
+	ok(not ab._paint_target().is_empty(), "Target Painter's scan finds it")
+	ab.painted[int(ck.id)] = 5.0
+	ok(not fe.hidden(ck), "and painted, it shows")
+	ab.painted.clear()
+	fe.reveal_near(ck.p, 50.0)
+	ok(not fe.hidden(ck), "an ability blast knocks the cloak off")
+	# bosses change tactics at half hull
+	reset.call()
+	var b: Dictionary = foe.call("cruiser", "vharr", g.S.player + Vector2(600, 0))
+	b.boss = true
+	fe.kits.erase(int(b.id))
+	fe.step(wi, 0.05)
+	b.hp = cb.hp_cap(b) * 0.4
+	fe.step(wi, 0.05)
+	ok(fe.enraged.has(int(b.id)) and int(fe.stats.enraged) >= 1, "a boss changes tactics at half hull")
+	reset.call()
+	fe.clear()
 
 
 ## Space combat overhaul stage 2 (ship_guns.gd): gun types per hardpoint.
