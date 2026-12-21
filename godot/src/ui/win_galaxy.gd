@@ -344,8 +344,6 @@ func _fact_rows(side: VBoxContainer, si: int):
 
 func owner_text(si: int) -> String:
 	var o: String = g.galaxy.owner(si)
-	if o == "player":
-		return "You"
 	if o == "":
 		return "Neutral free port" if str(g.db.systems[si].archetype) == "commercial" else "Unclaimed"
 	return "%s (%s)" % [str(g.factions.def(o).name), g.factions.tier(o)]

@@ -308,24 +308,16 @@ func jump(si: int, pi := -1) -> bool:
 
 # ------------------------------------------------------------- ownership
 
-## Who holds a system: "player", a faction key, or "" (unclaimed or neutral).
-## Home systems are yours once opened; a generated system becomes yours when
-## you hold at least half the ring sectors of its reached planets.
+## Who holds a system: a faction key, or "" (unclaimed or neutral). Players
+## hold no territory: your plots, claims and base stay yours sector by sector
+## (player_sector_share()), but the system around them is someone else's.
+## The home cluster is Concord space, administered by Concord governors.
 func owner(si: int) -> String:
 	if g.db.is_home(si):
-		# the rework opens the whole home cluster from the start, so being able
-		# to fly there no longer means you hold it: Kepler Reach is yours, the
-		# rest are yours once you hold half their sectors
-		if si == 0:
-			return "player"
-		return "player" if g.progress.system_open(si) and player_sector_share(si) >= 0.5 else ""
-	var s := state()
-	var o := str(s.owner.get(str(si), ""))
-	if o == "player" or o == "":
-		var mine := player_sector_share(si)
-		if mine >= 0.5:
-			return "player"
-	return o
+		var f := str(sys(si).get("faction", ""))
+		return f if f != "" else "concord"
+	var o := str(state().owner.get(str(si), ""))
+	return "" if o == "player" else o
 
 # ----------------------------------------------------------- sovereignty
 ## Task 9.1: who owns a system by law is not always who holds it. owner()
@@ -336,10 +328,10 @@ func owner(si: int) -> String:
 ## people's loyalty to their old rulers down to nothing (galaxy_sim.gd
 ## sovereignty()). Peaceful claims and your own systems change both at once.
 
-## The legal owner: "player", a faction key, or "".
+## The legal owner: a faction key, or "".
 func sovereign(si: int) -> String:
 	var o := owner(si)
-	if o == "player" or g.db.is_home(si):
+	if g.db.is_home(si):
 		return o
 	var s := state()
 	return str(s.sov.get(str(si), o))
@@ -378,12 +370,16 @@ func protected(si: int) -> bool:
 func value(si: int) -> float:
 	return float(sys(si).value)
 
-## Value-weighted share of the galaxy a faction (or the player) holds. This
-## is the long-term score (galaxy ownership percentage).
+## Value-weighted share of the galaxy a faction holds. This is the long-term
+## score (galaxy ownership percentage). The home cluster is left out: it is a
+## safe Concord start region the war never touches, so it should not tip the
+## sim's balance (lead_vs(), influence) towards the Concord.
 func share(who: String) -> float:
 	var tot := 0.0
 	var mine := 0.0
 	for si in range(count()):
+		if g.db.is_home(si):
+			continue
 		var v := value(si)
 		tot += v
 		if owner(si) == who:
@@ -496,7 +492,9 @@ func culture_key(si: int) -> String:
 		return "rust"
 	if archetype(si) == "commercial":
 		return "traders"
-	var o := sovereign(si)     # an occupied system keeps its own culture
+	# an occupied system keeps its own culture; the home cluster is Concord
+	# space but keeps its frontier settlers' culture and shops
+	var o := "" if g.db.is_home(si) else sovereign(si)
 	if CULTURES.has(o):
 		return o
 	var fh := str(sys(si).get("faction", sys(si).get("home_of", "")))

@@ -323,8 +323,6 @@ func station_faction(si: int) -> String:
 	if g.db.is_home(si):
 		return ["concord", "rust", "concord", "rust", "concord"][si % 5]
 	var own: String = g.galaxy.sovereign(si)    # staff stay on under an occupier
-	if own == "player":
-		return "concord"   # your plots sit in Concord space
 	if own == "vharr":
 		return "rust"      # the Clans run the freeports in Swarm space
 	if g.factions.is_ai(own):

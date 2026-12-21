@@ -147,7 +147,7 @@ const STATIONS := {
 		"closed": ["barber", "threads", "decor", "paint", "bots", "grill", "food2", "helmets"]},
 }
 ## A faction that holds a system restyles its stations (a Vharr-held
-## Highbank is a Swarm station); systems you hold keep the plain hall.
+## Highbank is a Swarm station); unclaimed systems keep the plain hall.
 const STATION_OWNER := {"concord": "concord", "rust": "clans", "vharr": "swarm"}
 ## Seeded dev galaxies have no identity: their culture picks the style.
 const STATION_CULTURE := {"concord": "concord", "rust": "clans", "vharr": "swarm", "traders": "free_port"}
@@ -160,11 +160,11 @@ static func station_key(g, si: int) -> String:
 	var gx = g.get("galaxy") if g != null else null
 	if gx == null or si < 0:
 		return "colony"
+	if bool(g.db.systems[si].get("start", false)):
+		return "colony"     # Kepler Reach's home exchange keeps the plain working hall under Concord rule
 	var o := str(gx.sovereign(si))     # stations keep their look under an occupier
 	if STATION_OWNER.has(o):
 		return STATION_OWNER[o]
-	if o == "player":
-		return "colony"     # your corporation's space (Kepler Reach from the start) keeps the plain working hall
 	var a := str(gx.identity(si).get("authority", ""))
 	if STATIONS.has(a):
 		return a

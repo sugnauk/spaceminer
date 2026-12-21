@@ -509,7 +509,8 @@ func _embargoed(n: int) -> Dictionary:
 		return out
 	var sov: Array = []
 	for si in range(n):
-		sov.append(g.galaxy.sovereign(si))
+		# the home cluster trades with everyone: no embargo reaches it
+		sov.append("" if g.db.is_home(si) else g.galaxy.sovereign(si))
 	var any := false
 	for pk in g.diplomacy.relations():
 		var ab: PackedStringArray = str(pk).split("|")
@@ -521,7 +522,7 @@ func _embargoed(n: int) -> Dictionary:
 		for b in range(n):
 			var fa := str(sov[a])
 			var fb := str(sov[b])
-			if fa != "" and fb != "" and fa != fb and fa != "player" and fb != "player" and g.diplomacy.embargo(fa, fb):
+			if fa != "" and fb != "" and fa != fb and g.diplomacy.embargo(fa, fb):
 				out[a * 1000 + b] = true
 	return out
 
@@ -900,10 +901,10 @@ func _supply_cause(si: int, k: String, depth: int) -> String:
 			return "%s raiding the %s route" % [cf.who(str(e.by)), cf.rname(r)]
 		if st_r == "closed":
 			return "the %s route is closed" % (cf.rname(r) if cf != null else g.routes.route_name(r))
-	if g.get("diplomacy") != null:
+	if g.get("diplomacy") != null and not g.db.is_home(si) and not g.db.is_home(maker):
 		var a: String = g.galaxy.sovereign(si)
 		var b: String = g.galaxy.sovereign(maker)
-		if a != "" and b != "" and a != b and a != "player" and b != "player" and g.diplomacy.embargo(a, b):
+		if a != "" and b != "" and a != b and g.diplomacy.embargo(a, b):
 			var fa: String = g.factions.def(a).get("short", a)
 			var fb: String = g.factions.def(b).get("short", b)
 			if g.gsim.at_war(a, b):

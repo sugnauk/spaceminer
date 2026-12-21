@@ -140,8 +140,9 @@ func _besieged(si: int, f: String) -> bool:
 ## SIEGE_NEED of a full stockpile under siege), less what is on its way.
 func war_need(si: int) -> float:
 	var f: String = g.galaxy.owner(si)
-	if f == "" or not g.factions.is_ai(f):
-		return 0.0
+	if f == "" or not g.factions.is_ai(f) or g.db.is_home(si):
+		return 0.0    # the home cluster is no front
+
 	var want: float = full(si) * (1.0 - g.gsim.supply(si))
 	if _besieged(si, f):
 		want = maxf(want, full(si) * SIEGE_NEED - stock(si))
