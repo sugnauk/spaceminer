@@ -1952,6 +1952,7 @@ func test_save():
 	g.S = g.new_state(true)
 	ok(g.saver.load_game(path), "save loads")
 	ok(float(g.S.credits) == 1234.0 and g.S.worlds[0].rocks.size() == n, "save round-trips state")
+	test_save_packed_belts()
 	# corrupt main file -> fallback to backup
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	f.store_string("garbage")
@@ -1983,6 +1984,59 @@ func test_save():
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path + ".bak1"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path + ".bak2"))
+
+## v13: belts are written as typed columns and come back rock for rock.
+func test_save_packed_belts():
+	var w: Dictionary = g.S.worlds[0]
+	ok(not g.saver.packed(g.S).worlds[0].has("rocks") and g.S.worlds[0].has("rocks"), "the save packs a copy, the live belt is untouched")
+	var rocks: Array = w.rocks
+	var form := {}
+	for r in rocks:
+		if r.has("layers"):
+			form = r
+	rocks[0].hp = float(rocks[0].max) * 0.37
+	rocks[0].drift = Vector2(3.5, -2.0)
+	var odd := {"id": 99999, "p": Vector2(1, 2), "amount": 4}   # a rock missing fields stays whole
+	rocks.append(odd)
+	var back: Array = g.saver.unpack_rocks(g.saver.pack_rocks(rocks))
+	var by := {}
+	for r in back:
+		by[int(r.id)] = r
+	var same := back.size() == rocks.size()
+	for r in rocks:
+		var b: Dictionary = by.get(int(r.id), {})
+		for k in r:
+			var a = r[k]
+			var v = b.get(k)
+			if k == "spin":
+				same = same and absf(angle_difference(float(a), float(v))) <= TAU / 256.0 + 1e-4
+			elif a is float:
+				same = same and v is float and absf(float(a) - float(v)) <= absf(float(a)) * 1e-6 + 1e-4
+			else:
+				same = same and typeof(a) == typeof(v) and a == v
+		same = same and b.size() == r.size()
+	ok(same, "every rock and field comes back as it was (%d rocks)" % rocks.size())
+	ok(form.is_empty() or by[int(form.id)].layers == form.layers, "a formation keeps its layers and name")
+	rocks.erase(odd)
+	var raw := var_to_bytes(rocks).size()
+	var pk := var_to_bytes(g.saver.pack_rocks(rocks)).size()
+	var zr := var_to_bytes(rocks).compress(FileAccess.COMPRESSION_ZSTD).size()
+	var zp := var_to_bytes(g.saver.pack_rocks(rocks)).compress(FileAccess.COMPRESSION_ZSTD).size()
+	ok(pk * 5 < raw and zp < zr, "a packed belt is a fraction of its old size (%d KB -> %d KB, compressed %d KB -> %d KB)" % [raw / 1024, pk / 1024, zr / 1024, zp / 1024])
+	# a v12 save (one dictionary per rock) still loads as it is
+	var path := "user://test_v12.save"
+	var old_s: Dictionary = g.S.duplicate(true)
+	old_s.version = 12
+	var f := FileAccess.open_compressed(path, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+	f.store_var(old_s)
+	f.close()
+	var n: int = g.S.worlds[0].rocks.size()
+	g.S = g.new_state(true)
+	ok(g.saver.load_game(path) and g.S.worlds[0].rocks.size() == n and g.S.worlds[0].rocks[0] is Dictionary, "a v12 save with unpacked belts still loads")
+	ok(g.saver.save(path) and g.saver.read(path).worlds[0].rocks.size() == n, "and saves packed, reading back the same belt")
+	for p in [path, path + ".bak1", path + ".bak2", g.saver.PATH.get_basename() + ".v12.save"]:
+		if FileAccess.file_exists(p):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
 
 # ---------------------------------------------------------------- offline
 
