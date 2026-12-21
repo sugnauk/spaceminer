@@ -441,7 +441,9 @@ static func kind_tag(g, item: Dictionary, inf: Dictionary) -> String:
 		"shipgun":
 			return "SHIP WEAPON"
 		"insure":
-			return "SHIP INSURANCE"
+			return "INSURANCE CLAIM"
+		"spare":
+			return "ANOTHER COPY"
 		"hauler":
 			return "HIRE"
 		"catalogue", "suitshop", "paintshop", "decor_cat":

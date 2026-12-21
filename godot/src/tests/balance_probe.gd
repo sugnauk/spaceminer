@@ -223,7 +223,8 @@ func cheapest(test: Callable) -> int:
 
 ## A pilot who climbs the combat ladder and spends `eff` of play time on paid
 ## work. Buys the cheapest WarTech combat hull of each size as the ladder
-## asks for it (plus 8% insurance), then a capital and the Worldbreaker.
+## asks for it (every owned ship is insured, v0.196), then a capital and the
+## Worldbreaker.
 ## Returns hours at each milestone: first_ship, earned_50k, earned_1m, mid,
 ## large, capital (the 3.5M Worldbreaker). Uses the live ladder, pay scale
 ## and hull prices; travel is the board's other-planet bonus (1.35).
@@ -242,8 +243,8 @@ func career_path(eff := 0.6) -> Dictionary:
 	var earned := 0.0
 	var bi := 0
 	g.S.hull_owned = [g.db.starter]
-	while tm < 80.0 * 60.0 and bi < buys.size():
-		var price: float = float(g.db.hull(int(buys[bi])).price) * (1.0 + g.purchases.INSURE_SHARE)
+	while tm < 120.0 * 60.0 and bi < buys.size():
+		var price: float = float(g.db.hull(int(buys[bi])).price)     # v0.196: no up-front insurance
 		if cr >= price:
 			cr -= price
 			g.S.hull_owned.append(int(buys[bi]))

@@ -135,10 +135,7 @@ func build_career(body: VBoxContainer):
 		body.add_child(ui.wrap_lbl("Or walk to the damage aboard your ship in the hangar and fix each spot yourself for 60% of its share.", 8, ui.C_DIM, 620))
 	var hid := int(g.S.hull_id)
 	var hn: String = g.db.hull(hid).name
-	if g.purchases.insured(hid):
-		body.add_child(ui.lbl("%s: insured. The stock-up (missiles, flares, cargo, crew) is still lost if it goes down." % hn, 8, ui.C_DIM))
-	else:
-		body.add_child(ui.btn("Insure the %s: %s CR (lost for good if destroyed uninsured)" % [hn, g.fmt(g.purchases.insure_fee(hid))], func(): g.purchases.insure(hid); ui.refresh(), not g.fuel.at_station(), "Dock at a station to buy insurance", 8))
+	body.add_child(ui.lbl("%s: insured (claim %s CR if lost). The stock-up (missiles, flares, cargo, crew) is still lost if it goes down." % [hn, g.fmt(g.purchases.insure_fee(hid))], 8, ui.C_DIM))
 	if not g.ship.guns(true).is_empty():
 		var idle := 0
 		for c in pl.turret_crew():

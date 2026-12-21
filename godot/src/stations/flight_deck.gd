@@ -19,7 +19,8 @@ func rebuild():
 		return
 	var h: Dictionary = g.db.hull(cap)
 	heading("FLIGHT DECK  ·  " + str(h.name).to_upper(), "%d / %d hangar places used%s" % [fs.places_used(cap), fs.places(cap),
-		"  ·  room for one M ship" if int(fs.CAPITALS[str(h.key)].m) > 0 else "  ·  S ships only"])
+		("  ·  room for %d M ship%s" % [int(fs.CAPITALS[str(h.key)].m), "" if int(fs.CAPITALS[str(h.key)].m) == 1 else "s"]) if int(fs.CAPITALS[str(h.key)].m) > 0 else "  ·  S ships only"])
+	box.add_child(g.ui.wrap_lbl("In a fight, the ships in the hangar launch with hired pilots as your wingmen.", 8, g.ui.C_DIM, 300))
 	var in_space: bool = room != null and room.get("aboard") == true
 	box.add_child(g.ui.lbl("IN THE HANGAR", 8, accent().lightened(0.4)))
 	var list: Array = fs.stowed(cap)
@@ -45,11 +46,12 @@ func rebuild():
 		box.add_child(g.ui.lbl("YOUR FLEET", 8, accent().lightened(0.4)))
 		var can: Array = fs.stowable(cap)
 		if can.is_empty():
-			box.add_child(g.ui.wrap_lbl("No ships you own can go in. The hangar takes S ships%s." % (" and one M ship" if int(fs.CAPITALS[str(h.key)].m) > 0 else ""), 8, g.ui.C_DIM, 300))
+			box.add_child(g.ui.wrap_lbl("No ships you own can go in. The hangar takes S ships%s." % (" and M ships" if int(fs.CAPITALS[str(h.key)].m) > 0 else ""), 8, g.ui.C_DIM, 300))
 		for i in can:
 			var hj := int(i)
 			var lock2: String = fs.stow_lock(cap, hj)
-			box.add_child(g.ui.btn(("Stow the %s" % str(g.db.hull(hj).name)) if lock2 == "" else "%s: %s" % [str(g.db.hull(hj).name), lock2], func():
+			var nfree: int = g.ownership.free_copies(hj)
+			box.add_child(g.ui.btn(("Stow the %s%s" % [str(g.db.hull(hj).name), (" (%d free)" % nfree) if nfree > 1 else ""]) if lock2 == "" else "%s: %s" % [str(g.db.hull(hj).name), lock2], func():
 				if fs.stow(cap, hj):
 					room.refresh_bay()
 				rebuild(), lock2 != ""))

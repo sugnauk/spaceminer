@@ -67,12 +67,13 @@ func found_mult() -> float:
 
 ## Station costs that grow with the hull (repairs, drive fuel): 1.0 for the
 ## starter, about 1.9 for a 35k fighter, 4.2 for a 180k gunship, 18.7 for a
-## 3.5M capital (square root of the hull's value over 10,000 CR).
+## 3.5M capital (square root of the hull's `value`, its pre-v0.196 price, over
+## 10,000 CR).
 func cost_mult(hid := -1) -> float:
 	if hid < 0:
 		hid = int(g.S.get("hull_id", 0))
 	var h: Dictionary = g.db.hull(hid)
-	var v := float(h.get("rebuy", h.get("price", 0.0)))
+	var v := float(h.get("value", h.get("rebuy", h.get("price", 0.0))))
 	return maxf(1.0, sqrt(v / 10000.0))
 
 ## Corporation XP for credits earned on contracts: the same XP per minute at
