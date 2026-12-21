@@ -521,6 +521,10 @@ func test_prison():
 		return
 	ok(cell.veins.size() >= 3 and not cell.restricted.is_empty() and cell.crates.is_empty(), "the tunnels hold ore veins, the old workings are off limits, nothing to loot (%d veins)" % cell.veins.size())
 	ok(not cell.shoot_at(cell.player.p + Vector2(50, 0)), "your guns are in the impound")
+	g.personal.look().helmet = "classic"
+	var jump: Dictionary = cell.player_look()
+	ok(str(jump.helmet) == "" and str(jump.torso) == "" and str(jump.pack) == "" and cell.vox.tints_img.get_pixel(g.personal.SLOT_SUIT, 0).is_equal_approx(Color(cell.PR_ORANGE)), "intake puts you in an orange jumpsuit")
+	ok(str(g.personal.look().helmet) == "classic", "your own gear stays in your saved look, back on when you leave")
 	var guard: Dictionary = {}
 	for e in cell.enemies:
 		if not cell.restricted.has(int(e.room)):

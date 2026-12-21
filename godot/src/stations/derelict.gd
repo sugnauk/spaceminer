@@ -940,6 +940,11 @@ func face_toward(face: float, dir: Vector2, dt: float) -> float:
 
 ## The player's pose and body lift, shared by the derelict and planet
 ## surfaces: the station gait while walking, aim or idle standing still.
+## What you wear here: {} is your own look; a site can dress you in
+## something else (Gravelock's jumpsuit) without touching the saved look.
+func player_look() -> Dictionary:
+	return {}
+
 func player_pose() -> String:
 	if player.moving and float(player.roll) <= 0.0:
 		return Gait.pose(float(player.walk), true)
@@ -2966,7 +2971,7 @@ func draw_room(v):
 	if not dead:
 		var pose := player_pose()
 		var lift := deck_z + player_bob(pose)
-		g.personal.draw(v, player.p, float(player.face), lift, player.p.y + 0.1, pose)
+		g.personal.draw(v, player.p, float(player.face), lift, player.p.y + 0.1, pose, player_look())
 	# lights (the lamps themselves are in the light map, relight(); a kind
 	# of site can keep some live, live_lamp(), such as flickering ones)
 	var ls := lamps.duplicate()
