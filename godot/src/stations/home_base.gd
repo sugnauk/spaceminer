@@ -34,6 +34,7 @@ extends Node2D
 ## base tile (x, y) is grid cell (x / CW, y / CH).
 
 const Voxel := preload("res://src/art/voxel.gd")
+const InteriorLight := preload("res://src/art/interior_light.gd")
 const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
 const Vary := preload("res://src/art/vx_vary.gd")
 const Clutter := preload("res://src/art/clutter.gd")
@@ -83,6 +84,7 @@ var layers: Array = []          # one baked floor per room
 var rooms: Array = []           # {id, key, rect: Rect2i, c, idx, statics: []}
 var room_by_id := {}
 var tiles := {}                 # Vector2i -> room id
+var lit                         # InteriorLight.Map of the base (relight())
 var solids: Array = []
 var props: Array = []           # [model, pos, ang, slot, lift, order, scale]
 var walls: Array = []           # [model, pos, order] on the themed wall layer
@@ -142,6 +144,7 @@ func setup(game, o := {}):
 	style(fvox, Color(str(th.floor)), 0.75)
 	apply_theme()
 	build()
+	relight(th)
 	for r in rooms:
 		var rr: Dictionary = r
 		var rect := Rect2(Vector2(rr.rect.position) * T - Vector2(3.0 * T, 3.0 * T), Vector2(rr.rect.size) * T + Vector2(6.0 * T, 6.5 * T))
@@ -193,13 +196,56 @@ func setup(game, o := {}):
 ## palette (0 = the plain palette).
 func style(v, col: Color, k: float):
 	var th: Dictionary = g.home.theme()
-	v.material.set_shader_parameter("sun_dir", Vector3(-0.25, -0.45, 0.86))
-	v.material.set_shader_parameter("sun_power", 0.9)
+	# v0.153 cosy interiors: a dim ambient leaning to the theme's tone, the
+	# light itself from the lamp pools (relight())
+	InteriorLight.mood(v.material, "home")
+	var amb: Color = v.material.get_shader_parameter("amb_col")
+	v.material.set_shader_parameter("amb_col", amb.lerp(Color(str(th.amb)), 0.35))
 	v.material.set_shader_parameter("bands", 14.0)
 	v.material.set_shader_parameter("grain", 0.08)
-	v.material.set_shader_parameter("amb_col", Color(str(th.amb)).lightened(0.3))
 	if k > 0.0:
 		v.material.set_shader_parameter("palette", themed_palette(col, k))
+
+## v0.153 cosy interiors (src/art/interior_light.gd): every room lit by
+## a grid of ceiling pools in a colour that suits it (warm amber where you
+## live, paler over the hangar bays, green over hydroponics, orange by the
+## reactor), a thin glow in the theme's trim colour along every wall and
+## cyan over the holo tables. Painted once for all three voxel layers.
+const ROOM_LIGHT := {"hangar_s": "soft", "hangar_m": "soft", "hangar_l": "soft", "hangar_xl": "soft",
+	"hydro": "green", "reactor": "sodium", "lifesup": "cyan", "ops": "cyan", "range": "soft"}
+
+func relight(th: Dictionary):
+	if tiles.is_empty():
+		return
+	var lo := Vector2i(1 << 20, 1 << 20)
+	var hi := -lo
+	for q in tiles:
+		lo = Vector2i(mini(lo.x, q.x), mini(lo.y, q.y))
+		hi = Vector2i(maxi(hi.x, q.x), maxi(hi.y, q.y))
+	var rect := Rect2(Vector2(lo) * T - Vector2(4, 4) * T, Vector2(hi - lo + Vector2i.ONE) * T + Vector2(8, 8) * T)
+	var lm := InteriorLight.Map.new(rect, 10.0)
+	var cols := {"soft": InteriorLight.SOFT, "green": Color(0.6, 1.0, 0.55), "sodium": InteriorLight.SODIUM, "cyan": Color(0.55, 0.9, 1.0)}
+	for r in rooms:
+		var rr: Rect2i = r.rect
+		var col: Color = cols.get(ROOM_LIGHT.get(str(r.key), ""), InteriorLight.WARM)
+		var nx := maxi(1, roundi(rr.size.x / 5.0))
+		var ny := maxi(1, roundi(rr.size.y / 5.0))
+		for i in range(nx):
+			for j in range(ny):
+				var p := (Vector2(rr.position) + Vector2(rr.size) * Vector2((i + 0.5) / nx, (j + 0.5) / ny)) * T
+				lm.pool(p, T * 3.0, col, 1.0)
+	var trim := Color(str(th.trim))
+	for w in walls:
+		var wp: Vector2 = w[1]
+		var along := Vector2(0, T * 0.5) if str(w[0]).ends_with("side") else Vector2(T * 0.5, 0)
+		lm.strip(wp - along, wp + along, T * 0.7, trim, 0.22)
+	for hp in holo_tables:
+		lm.pool(hp, T * 2.4, InteriorLight.CYAN, 0.6)
+	for hp in hull_spot:
+		lm.pool(hp, T * 2.8, InteriorLight.CYAN, 0.5)
+	lit = lm
+	for v in [vox, wvox, fvox]:
+		lm.apply(v.material)
 
 ## The voxel palette with a colour multiplied into every swatch.
 static func themed_palette(col: Color, k: float) -> ImageTexture:
@@ -866,8 +912,9 @@ func relayout():
 func draw_statics(v, r: Dictionary):
 	for st in r.statics:
 		v.put(st[0], st[1], st[2], 1.0, tint(st[3]), st[4], st[5])
-	var c := (Vector2(r.rect.position) + Vector2(r.rect.size) * 0.5) * T
-	v.add_light(c, 50.0, 220.0 + float(r.rect.size.x) * 6.0, Color(1.0, 0.9, 0.75), 0.8)
+	if lit == null:
+		var c := (Vector2(r.rect.position) + Vector2(r.rect.size) * 0.5) * T
+		v.add_light(c, 50.0, 220.0 + float(r.rect.size.x) * 6.0, Color(1.0, 0.9, 0.75), 0.8)
 
 ## Walls (their own layer, under everything that stands in the rooms).
 func draw_walls(v):
@@ -878,6 +925,8 @@ func draw_walls(v):
 		v.add_light(l, 50.0, 210.0, Color(1.0, 0.9, 0.75), 0.75)
 
 func nearest_lamps(n: int) -> Array:
+	if lit != null:
+		return []          # painted into the light map instead
 	var ls := lamps.duplicate()
 	ls.sort_custom(func(a, b): return a.distance_to(player.p) < b.distance_to(player.p))
 	return ls.slice(0, n)

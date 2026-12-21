@@ -211,6 +211,11 @@ func _draw():
 	while lp.size() < MAX_LIGHTS:
 		lp.append(Vector4.ZERO)
 		lc.append(Vector4.ZERO)
+	if material.get_shader_parameter("room_lights") == true:
+		# the room light map (interior_light.gd) is in this node's own units
+		var inv := get_global_transform().affine_inverse()
+		material.set_shader_parameter("room_inv_basis", Vector4(inv.x.x, inv.x.y, inv.y.x, inv.y.y))
+		material.set_shader_parameter("room_inv_origin", inv.origin)
 	material.set_shader_parameter("light_count", lights.size())
 	material.set_shader_parameter("light_pos", lp)
 	material.set_shader_parameter("light_col", lc)
