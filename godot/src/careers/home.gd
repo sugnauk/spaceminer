@@ -59,6 +59,8 @@ const MODULES := {
 		"desc": "Armour stands and weapon walls: everything you own, on show."},
 	"workshop": {"name": "Ship workshop", "size": [2, 1], "cost": 14000, "power": -2, "life": -1, "col": "#e0631c",
 		"desc": "Repairs at a discount, paint jobs, mods and fitting stored equipment."},
+	"paint": {"name": "Paint and mods bay", "size": [1, 1], "cost": 10000, "power": -1, "life": 0, "col": "#ff6a9a", "hub": true,
+		"desc": "A spray booth with two paint robots: repaint your ship and fit hull mods at home."},
 	"trophy": {"name": "Trophy room", "size": [1, 1], "cost": 5000, "power": -1, "life": -1, "col": "#ffcf4a",
 		"desc": "Achievements, kill tallies and finished contracts on display."},
 	"ops": {"name": "Mission ops", "size": [1, 1], "cost": 7000, "power": -2, "life": -1, "col": "#2ab8d0",
@@ -77,7 +79,7 @@ const MODULES := {
 		"desc": "+8 life support."},
 }
 ## Order modules appear in the planner.
-const SHOP_ORDER := ["corridor", "hangar_s", "hangar_m", "hangar_l", "hangar_xl", "ore", "storage", "armoury", "workshop",
+const SHOP_ORDER := ["corridor", "hangar_s", "hangar_m", "hangar_l", "hangar_xl", "ore", "storage", "armoury", "workshop", "paint",
 	"trophy", "ops", "range", "hire", "hydro", "quarters", "reactor", "lifesup"]
 
 ## What a new base (and an older save's base) starts with.
@@ -89,7 +91,7 @@ const STARTER := [["core", 0, 0], ["hangar_m", 1, 0], ["armoury", -2, 0], ["stor
 ## of its wing (relayout()), so there is no plot to plan: just buy and sell.
 ## Owned stations (colonies) keep the old grid planner ("layout": "grid").
 const WING_OF := {"hangar_s": "north", "hangar_m": "north", "hangar_l": "north", "hangar_xl": "north",
-	"armoury": "west", "range": "west", "workshop": "east", "storage": "east", "ore": "east",
+	"armoury": "west", "range": "west", "workshop": "east", "paint": "east", "storage": "east", "ore": "east",
 	"quarters": "south", "hydro": "south", "trophy": "south", "hire": "south"}
 const WING_NAMES := {"north": "North · Hangar", "west": "West · Armoury", "east": "East · Workshop", "south": "South · Quarters"}
 const WING_ORDER := ["north", "west", "east", "south"]
@@ -103,7 +105,7 @@ const HUB_STARTER := [["core", "hub"], ["armoury", "west"], ["workshop", "east"]
 const HUB_RACKS := 24
 ## v0.180 base revamp stage 4: a hub base's prices where they differ from
 ## an owned station's (the firing range is a whole wing room now).
-const HUB_PRICE := {"range": 15000}
+const HUB_PRICE := {"range": 15000, "storage": 4000, "ore": 18000}
 ## The west wing's fittings, bought one at a time from the planner or at
 ## the armoury's empty slots: each gun wall holds WALL_BAYS guns, each
 ## suit pod one armour set. A new base starts with one of each.
@@ -150,7 +152,7 @@ static func default_home() -> Dictionary:
 	for s in HUB_STARTER:
 		cells.append({"id": id, "key": str(s[0]), "wing": str(s[1]), "x": 0, "y": 0})
 		id += 1
-	var h := {"v": 2, "layout": "hub", "cells": cells, "next_id": id, "theme": "atelier", "guns": [], "items": [],
+	var h := {"v": 3, "layout": "hub", "cells": cells, "next_id": id, "theme": "atelier", "guns": [], "items": [],
 		"hydro": 0.0, "pantry": 0, "decor": [], "range_best": 0, "range_hits": 0, "delivered": 0, "refund": 0.0,
 		"hangar": {"order": [], "hidden": [], "new": []}, "arm": {"wall": 1, "pod": 1}}
 	relayout(h)
@@ -163,6 +165,7 @@ static func ensure(b: Dictionary) -> Dictionary:
 	if not b.has("home") or not b.home is Dictionary or (b.home as Dictionary).is_empty():
 		b["home"] = default_home()
 	var h: Dictionary = b.home
+	var old_v := int(h.get("v", 0))
 	# bases from before v0.180 keep the full armoury they had (4 walls, 4 pods)
 	if not h.get("arm") is Dictionary:
 		h["arm"] = {"wall": 4, "pod": 4}
@@ -187,6 +190,21 @@ static func ensure(b: Dictionary) -> Dictionary:
 		h.cells = good
 	if not THEMES.has(str(h.theme)):
 		h.theme = "steel"
+	# v0.181 paint and mods moved out of the workshop into their own bay:
+	# a base from before that had a workshop gets the bay free
+	h.v = 3
+	if old_v < 3 and has_core:
+		var shop := false
+		var paint := false
+		for c in h.cells:
+			shop = shop or str(c.key) == "workshop"
+			paint = paint or str(c.key) == "paint"
+		if shop and not paint:
+			var nid := int(h.next_id)
+			for c in h.cells:
+				nid = maxi(nid, int(c.id) + 1)
+			h.cells.append({"id": nid, "key": "paint", "wing": "east", "x": 0, "y": 0})
+			h.next_id = nid + 1
 	var top := 0
 	for c in h.cells:
 		top = maxi(top, int(c.id))
@@ -245,6 +263,13 @@ static func relayout(h: Dictionary):
 		c.y = -s.y
 		c.x = bx
 		bx += s.x
+
+## v0.181 can you paint and mod at home? A hub base needs its paint and
+## mods bay; an owned station's workshop still does it all.
+func can_paint() -> bool:
+	if is_hub():
+		return not cells_of("paint").is_empty()
+	return not cells_of("workshop").is_empty()
 
 ## Is the layout being walked or planned a hub base?
 func is_hub() -> bool:
@@ -458,6 +483,8 @@ func place_lock(key: String, x: int, y: int) -> String:
 	if is_hub():
 		return buy_lock(key)
 	var m: Dictionary = MODULES[key]
+	if m.get("hub", false):
+		return "Only in your home base"
 	if m.get("unique", false) and has_module(key):
 		return "You already have one"
 	var occ := occupancy()
@@ -1085,7 +1112,7 @@ const DEV_LAYOUT := [["core", 0, 0], ["hangar_l", -4, -2], ["hangar_xl", -2, -2]
 	["hangar_m", 1, 0], ["hire", 3, 0], ["range", -4, 1], ["ore", -2, 1], ["quarters", 0, 1], ["ops", 1, 1], ["trophy", 2, 1],
 	["corridor", 3, 1]]
 
-const DEV_HUB := ["armoury", "range", "workshop", "storage", "ore",
+const DEV_HUB := ["armoury", "range", "workshop", "paint", "storage", "ore",
 	"quarters", "hydro", "trophy", "hire"]
 
 func dev_full():

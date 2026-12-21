@@ -8,6 +8,8 @@ extends SceneTree
 ## row on the gantry), build (a new bay being built), quarters (the cosy
 ## quarters: kitchen, bed, lounge), armoury (the west wing's gun walls, suit
 ## pods and plinth; armoury_full: every slot fitted and the range bought),
+## workshop (the east wing: upgrade bay, bench, paint bay, a rack), paint
+## (the paint and mods bay's booth),
 ## sleep (asleep in your bed), deck (aboard
 ## the ship you fly in its gallery bay), seat (at its helm), launch (lifting
 ## out through the roof iris); zoom: the on-foot zoom
@@ -61,6 +63,12 @@ func _process(_dt: float) -> bool:
 			g.home.st().arm = {"wall": 4, "pod": 4}
 			for k in ["rifle", "smg", "revolver", "machpistol", "pistol", "rifle", "smg", "revolver", "pistol"]:
 				g.home.guns().append({"key": k})
+		if what in ["workshop", "paint"]:
+			# the east wing grown: the paint and mods bay and a rack
+			g.S.credits = 1e6
+			g.home.buy("paint")
+			g.home.buy("storage")
+			g.purchases.refit.apply_paint(int(g.S.hull_id), "teal")
 		if what == "build":
 			g.S.hull_owned.append(hull_i(g, "lodestar"))
 			g.home.cells()
@@ -80,6 +88,10 @@ func _process(_dt: float) -> bool:
 				if what != "deck":
 					node.player.p = node.ship.seat_p
 					node.player.seated = true
+			"workshop":
+				node.player.p = node.at(node.first_room("workshop"), 8.0, 6.6)
+			"paint":
+				node.player.p = node.at(node.first_room("paint"), 2.2, 2.0)
 			"armoury", "armoury_full":
 				var ar: Dictionary = node.first_room("armoury")
 				node.player.p = node.at(ar, 11.0, 4.6)
@@ -104,7 +116,7 @@ func _process(_dt: float) -> bool:
 	if frame == 62 and what == "glide":
 		node = g.exchange.node
 	if frame >= 60 and node != null and is_instance_valid(node):
-		var zl: float = zoom if zoom > 0.0 else {"hub": 1.0, "wide": 0.55, "term": 0.8, "quarters": 0.9, "armoury": 0.75, "armoury_full": 0.5, "sleep": 0.9, "deck": 0.8, "seat": 0.8, "launch": 0.4}.get(what, 0.6)
+		var zl: float = zoom if zoom > 0.0 else {"hub": 1.0, "wide": 0.55, "term": 0.8, "quarters": 0.9, "armoury": 0.75, "workshop": 0.55, "paint": 1.0, "armoury_full": 0.5, "sleep": 0.9, "deck": 0.8, "seat": 0.8, "launch": 0.4}.get(what, 0.6)
 		if what == "launch" and frame == 61:
 			node.start_launch()
 		if what == "launch" and node.launch > 0.3:
@@ -119,6 +131,10 @@ func _process(_dt: float) -> bool:
 			node.cam = node.flown_bay().p
 		if what == "armoury":
 			node.cam = node.at(node.first_room("armoury"), 10.5, 3.6)
+		if what == "workshop":
+			node.cam = node.at(node.first_room("workshop"), 14.0, 3.6)
+		if what == "paint":
+			node.cam = node.at(node.first_room("paint"), 5.0, 3.6)
 		if what == "armoury_full":
 			node.cam = node.at(node.first_room("armoury"), 0.0, 3.6)
 		if what in ["quarters", "sleep"]:
