@@ -2,6 +2,12 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.213.0 (2026-12-21)
+
+- Capital city shops are walk-in showrooms: four real displays each instead of two pedestals, with guns in glass cases, suits on mannequins, dishes on warmers and ship parts on benches.
+- City shops have low open fronts, their wares along the back wall and warm light inside. The Security Office has a holding cell.
+- Outpost trading posts show their stock on the same fittings.
+
 ## v0.212.0 (2026-12-21)
 
 - The concourse is physical too: the yard sets its hulls in ship cradles, with a ship directory on a stand.
