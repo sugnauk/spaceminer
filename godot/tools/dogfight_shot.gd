@@ -2,7 +2,9 @@ extends SceneTree
 ## Dev tool: screenshot a space dogfight. Spawns a hostile wing round your
 ## ship, lets the fight run for a few seconds with your trigger held, then
 ## saves a frame.
-##   godot --path godot -s res://tools/dogfight_shot.gd -- out.png [mix] [secs] [zoom] [hull_key]
+##   godot --path godot -s res://tools/dogfight_shot.gd -- out.png [mix] [secs] [zoom] [hull_key] [guns] [fac]
+## guns: comma list of ship gun types for your hardpoints (ship_guns.gd);
+## fac: the enemy faction (default vharr).
 ## mix: comma list of classes (default fighter,fighter,interceptor,gunship);
 ## a "cruiser" or "battleship" in it shows turret arcs. Run under xvfb-run.
 
@@ -14,6 +16,8 @@ var secs := 4.0
 var zoom := 1.0
 var hull := ""
 var start := -1
+var guns := ""
+var fac := "vharr"
 
 func _initialize():
 	var args := OS.get_cmdline_user_args()
@@ -22,6 +26,8 @@ func _initialize():
 	if args.size() >= 3: secs = float(args[2])
 	if args.size() >= 4: zoom = float(args[3])
 	if args.size() >= 5: hull = args[4]
+	if args.size() >= 6: guns = args[5]
+	if args.size() >= 7: fac = args[6]
 	root.size = Vector2i(1600, 900)
 	var main: Node = load("res://main.tscn").instantiate()
 	root.add_child(main)
@@ -47,9 +53,13 @@ func _process(_dt: float) -> bool:
 		var cls_list := mix.split(",")
 		for i in range(cls_list.size()):
 			var p: Vector2 = g.S.player + Vector2.from_angle(TAU * i / cls_list.size() + 0.4) * (260.0 + 40.0 * i)
-			var s: Dictionary = g.combat.spawn(wi, "vharr", cls_list[i], p)
+			var s: Dictionary = g.combat.spawn(wi, fac, cls_list[i], p)
 			s.aggro = true
 		g.zoom = zoom
+		if guns != "" and g.get("sguns") != null:
+			var gl := guns.split(",")
+			for i in range(g.sguns.hardpoints().size()):
+				g.sguns.set_kind(i, gl[mini(i, gl.size() - 1)])
 		start = frame
 	if start > 0:
 		g.bot_fire = true

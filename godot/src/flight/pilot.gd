@@ -187,7 +187,7 @@ func face_towards(from: Vector2) -> String:
 ## (combat.gd keeps the hull value), with a chance to hurt a subsystem.
 ## Returns true if the ship was destroyed. crash: a collision (damage.gd),
 ## which agility can't dodge and which may not be allowed to kill.
-func take_hit(amt: float, from: Vector2, fac: String, crash := false) -> bool:
+func take_hit(amt: float, from: Vector2, fac: String, crash := false, pierce := 0.0) -> bool:
 	if g.combat.flag_down() or amt <= 0.0:
 		return false
 	if g.get("devmode") != null and g.devmode.god():
@@ -202,6 +202,9 @@ func take_hit(amt: float, from: Vector2, fac: String, crash := false) -> bool:
 	s.calm = 0.0
 	var face := face_towards(from) if from != Vector2.INF else "f"
 	var sh := shield(face)
+	# ballistic rounds put part of the hit straight through the shield
+	var through := amt * clampf(pierce, 0.0, 1.0) if sh > 0.0 else 0.0
+	amt -= through
 	var absorbed := minf(sh, amt)
 	s["sh_" + face] = sh - absorbed
 	# v0.71: the moment a face breaks, say which one (turn the other to them)
@@ -212,6 +215,7 @@ func take_hit(amt: float, from: Vector2, fac: String, crash := false) -> bool:
 	else:
 		shield_flash.y = 1.0
 	amt -= absorbed
+	amt += through
 	if amt <= 0.0:
 		return false
 	g.S.flag_calm = 0.0
@@ -534,6 +538,8 @@ func rearm() -> float:
 		s.flares = int(s.flares) + 1
 		spent += FLARE_PRICE
 		need_f -= 1
+	if g.get("sguns") != null:
+		spent += g.sguns.rearm()     # cannon rounds (ship_guns.gd)
 	return spent
 
 ## Repairs at a station: 400 CR for a fully wrecked subsystem, plus the

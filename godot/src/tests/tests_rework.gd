@@ -451,6 +451,85 @@ func test_combat_feedback():
 	g.S.flag_hp = cb.flag_max()
 	w.warships = []
 	df.clear()
+	test_ship_guns()
+
+## Space combat overhaul stage 2 (ship_guns.gd): gun types per hardpoint.
+func test_ship_guns():
+	var df = g.dogfight
+	var cb = g.combat
+	var sg = g.sguns
+	var wi := int(g.S.current)
+	var w: Dictionary = g.S.worlds[wi]
+	w.warships = []
+	df.clear()
+	sg.st().fit.clear()
+	sg.st().ammo.clear()
+	var n: int = sg.hardpoints().size()
+	ok(n > 0 and sg.fit().all(func(k): return k == "laser"), "every hardpoint starts with a laser repeater")
+	# buy a cannon: it fits the first hardpoint, costs credits and loads ammo
+	g.S.credits = 100000.0
+	var c0 := float(g.S.credits)
+	ok(sg.buy("cannon") and sg.kind(0) == "cannon" and float(g.S.credits) < c0 and int(sg.ammo_list()[0]) == sg.ammo_max(0), "buying a cannon fits it and loads it")
+	# firing spends rounds, rearming refills them
+	var foe: Dictionary = cb.spawn(wi, "vharr", "corvette", g.S.player + Vector2(200, 0))
+	g.S.facing = 0.0
+	for i in range(10):
+		sg.fire(foe, 50.0, 0.1)
+	ok(int(sg.ammo_list()[0]) < sg.ammo_max(0), "cannon fire spends rounds")
+	ok(sg.rearm_cost() > 0.0 and g.pilot.rearm() > 0.0 and int(sg.ammo_list()[0]) == sg.ammo_max(0), "rearming refills the cannon")
+	# a dry cannon stays silent
+	var a: Array = sg.ammo_list()
+	a[0] = 0
+	sg.st().ammo[str(int(g.S.hull_id))] = a
+	df.clear()
+	sg.cds.clear()
+	for i in range(5):
+		sg.fire(foe, 50.0, 0.1)
+	ok(not df.b_kind.has(1), "a dry cannon doesn't fire")
+	# profiles: cannon rounds reach the hull through a shield, lasers don't
+	foe.sh = 500.0
+	var hp0 := float(foe.hp)
+	sg.apply(wi, foe, 20.0, "laser")
+	ok(is_equal_approx(float(foe.hp), hp0), "a laser hit on a strong shield leaves the hull alone")
+	sg.apply(wi, foe, 20.0, "cannon")
+	ok(float(foe.hp) < hp0, "a cannon round gets part of its hit through the shield")
+	# distortion never kills: shields drain, parts wear, then it's disabled
+	foe.sh = 0.0
+	hp0 = float(foe.hp)
+	for i in range(200):
+		sg.apply(wi, foe, 30.0, "distort")
+	ok(is_equal_approx(float(foe.hp), hp0) and foe.get("disabled", false) and not cb.find(w, int(foe.id)).is_empty(), "distortion disables a ship without killing it")
+	# a scattergun throws a spread of pellets; a railgun waits for its charge
+	df.clear()
+	sg.set_kind(0, "scatter")
+	sg.cds.clear()
+	sg.fire({}, 50.0, 0.05)
+	ok(df.b_kind.count(2) == int(sg.t("scatter").pellets), "a scattergun fires a spread of pellets")
+	df.clear()
+	sg.set_kind(0, "rail")
+	sg.cds.clear()
+	sg.charge = 0.0
+	sg.fire({}, 50.0, 0.1)
+	var early: int = df.b_kind.count(3)
+	for i in range(10):
+		sg.fire({}, 50.0, 0.1)
+	ok(early == 0 and df.b_kind.count(3) == 1, "a railgun fires once it has charged")
+	# enemy guns by faction: Rustbanner cannon rounds pierce your shield
+	ok(sg.enemy_kind("vharr", "small") == "laser" and sg.enemy_kind("rust", "small") == "cannon" and sg.enemy_kind("concord", "capital") == "rail", "each faction flies its own gun")
+	g.S.flag_hp = cb.flag_max()
+	g.pilot.st().sh_f = -1.0
+	g.pilot.st().sh_r = -1.0
+	cb.hit_player(10.0, "rust", g.S.player + Vector2(100, 0), sg.enemy_pierce("cannon"))
+	ok(cb.flag_hp() < cb.flag_max(), "an enemy cannon round reaches your hull through a full shield")
+	# the Ordnance Depot sells them
+	var shop = preload("res://src/stations/shop_items.gd").new(g)
+	var st: Array = shop.stock("ordnance")
+	ok(st.any(func(it): return str(it.kind) == "shipgun" and str(it.key) == "laser") and st.filter(func(it): return str(it.kind) == "shipgun").size() == 3, "the Ordnance Depot sells three ship gun types")
+	sg.st().fit.clear()
+	sg.st().ammo.clear()
+	g.S.flag_hp = cb.flag_max()
+	w.warships = []
+	df.clear()
 
 # -------------------------------------------------------------------- law
 

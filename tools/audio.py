@@ -972,6 +972,30 @@ def ship_sfx():
         s0 = int(SR * k * 0.28); m = int(SR * 0.22)
         al[s0:s0 + m] += (sine(f, 0.22) + 0.3 * square(f, 0.22, 0.5)) * env(m, 0.01, 0.12) * 0.5
     write_wav("hull_alarm", norm(al, 0.45))
+    # stage 2 gun types (ship_guns.gd). Ballistic cannon: a deep punch
+    n = int(SR * 0.3)
+    cn = sine(np.linspace(150, 45, n), 0.3) * env(n, 0.001, 0.08) + lp_fast(nz(n), 1400) * env(n, 0.0005, 0.03) * 0.9
+    cn += highpass(nz(n), 2500) * env(n, 0.0005, 0.008) * 0.5
+    write_wav("sw_cannon", norm(cn, 0.75))
+    # scattergun: a ragged burst of several small cracks
+    n = int(SR * 0.28)
+    sc = np.zeros(n)
+    for k in range(5):
+        s0 = int(SR * r.uniform(0.0, 0.025)); m = int(SR * 0.08)
+        sc[s0:s0 + m] += (lp_fast(nz(m), 3000) * 0.6 + highpass(nz(m), 2000) * 0.4) * env(m, 0.0005, 0.02)
+    sc += sine(np.linspace(120, 60, n), 0.28) * env(n, 0.001, 0.05) * 0.6
+    write_wav("sw_scatter", norm(sc, 0.7))
+    # railgun: a rising whine, then a hard electric crack
+    n0 = int(SR * 0.12); n1 = int(SR * 0.35)
+    wh = sine(np.linspace(800, 3200, n0), 0.12) * np.linspace(0.0, 0.4, n0)
+    ck = highpass(nz(n1), 1800) * env(n1, 0.0003, 0.02) + sine(np.linspace(2200, 300, n1), 0.35) * env(n1, 0.0005, 0.07) * 0.8
+    ck += sine(np.linspace(90, 40, n1), 0.35) * env(n1, 0.001, 0.12) * 0.7
+    write_wav("sw_rail", norm(np.concatenate([wh, ck]), 0.8))
+    # distortion: a warbling electric fizz
+    n = int(SR * 0.2)
+    fr = 600 + 400 * sine(55.0, 0.2)
+    ds = square(fr, 0.2, 0.5) * env(n, 0.002, 0.06) * 0.4 + lp_fast(nz(n), 4000) * env(n, 0.001, 0.04) * 0.3
+    write_wav("sw_distort", norm(lp_fast(ds, 5000), 0.45))
 
 
 if __name__ == "__main__":

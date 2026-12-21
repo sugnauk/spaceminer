@@ -71,7 +71,7 @@ const ZONES := [
 	{"id": "outfit2", "name": "OUTFITTER MINING", "sub": "Laser, tractor and refining upgrades", "sector": 3, "floor": "ship", "row": "n", "col": 12, "front": "arch"},
 	{"id": "gear", "name": "RUSTBANNER WORKS", "sub": "Drills, beams and scanners", "sector": 3, "floor": "ship", "row": "n", "col": 20, "front": "pillars"},
 	{"id": "systems", "name": "RUSTBANNER SYSTEMS", "sub": "Engines, reactors, holds", "sector": 3, "floor": "ship", "row": "n", "col": 28, "front": "pillars"},
-	{"id": "ordnance", "name": "ORDNANCE DEPOT", "sub": "Missiles and flares", "sector": 1, "floor": "ship", "row": "n", "col": 36, "front": "pillars"},
+	{"id": "ordnance", "name": "ORDNANCE DEPOT", "sub": "Ship guns, missiles and flares", "sector": 1, "floor": "ship", "row": "n", "col": 36, "front": "pillars"},
 	{"id": "fleet", "name": "DRONE FLEETS", "sub": "Drones and fleet craft", "sector": 4, "floor": "ship", "row": "s", "col": 8, "front": "awning"},
 	{"id": "modules", "name": "HABITAT WORKS", "sub": "Kits for your base", "sector": 4, "floor": "ship", "row": "s", "col": 16, "front": "arch"},
 	{"id": "haulers", "name": "HAULAGE OFFICE", "sub": "Hire a hauler and crew", "sector": 5, "floor": "ship", "row": "s", "col": 24, "front": "awning"},
@@ -269,6 +269,12 @@ func stock(zone: String) -> Array:
 			for k in paint_featured():
 				out.append({"kind": "paint", "key": k})
 		"ordnance":
+			# space combat stage 2: ship guns (ship_guns.gd). Every depot has
+			# laser repeaters; two more types rotate station to station
+			var sg = g.get("sguns")
+			if sg != null and not sg.hardpoints().is_empty():
+				for k in gun_stock():
+					out.append({"kind": "shipgun", "key": k})
 			out.append({"kind": "missile", "key": ""})
 			out.append({"kind": "flare", "key": ""})
 			# v0.26: the station's crafting spot (crafting.gd)
@@ -292,6 +298,19 @@ const AWAY_LOCKS := ["hull", "unit", "paint", "botchip", "plan", "structure", "i
 
 ## Can this shop sell (or fit, or serve) this item to you here? Locked
 ## items of the AWAY_LOCKS kinds can't be, so shelves leave them out.
+## Ship gun types this station's Ordnance Depot sells: laser repeaters,
+## then two of the others picked by the station.
+func gun_stock() -> Array:
+	var SG = preload("res://src/flight/ship_guns.gd")
+	var rest: Array = SG.ORDER.slice(1)
+	var n := int(g.S.current) * 7 + 3
+	var a: String = rest[posmod(n, rest.size())]
+	var b: String = rest[posmod(n + 1 + posmod(int(g.S.current), 2), rest.size())]
+	var out := ["laser", a]
+	if b != a:
+		out.append(b)
+	return out
+
 func sellable(item: Dictionary) -> bool:
 	if not AWAY_LOCKS.has(str(item.kind)):
 		return true
@@ -775,6 +794,23 @@ func info(item: Dictionary) -> Dictionary:
 			d.verb = "Use"
 			d.model = "vx_int_craft_bench"
 			d.scale = -14.0
+		"shipgun":
+			var sg = g.sguns
+			var k := str(item.key)
+			var gt: Dictionary = sg.t(k)
+			var slot: int = sg.next_slot(k)
+			var sizes: Array = sg.hardpoints()
+			d.name = str(gt.name)
+			d.desc = str(gt.desc) + " Your guns: %s." % sg.fit_text()
+			d.model = "vx_holo_laser"
+			if slot < 0:
+				d.lock = "Fitted" if not sizes.is_empty() else "No hardpoints"
+				d.owned = not sizes.is_empty()
+				d.price = 0.0
+			else:
+				d.price = sg.fit_cost(k, slot)
+				d.verb = "Fit"
+				d.desc += " Fits hardpoint %d (size %s, now %s)." % [slot + 1, str(sizes[slot]), str(sg.t(sg.kind(slot)).short)]
 		"missile":
 			d.name = "Missile"
 			d.desc = "Heavy ordnance for your ship. You carry %d." % int(g.pilot.st().missiles)
@@ -910,6 +946,8 @@ func _buy(item: Dictionary) -> bool:
 		"shipdir":
 			g.notify(g.purchases.hull_market_note(), Color("#ffcf4a"))
 			return false
+		"shipgun":
+			return g.sguns.buy(str(item.key))
 		"missile":
 			if float(g.S.credits) < MISSILE_PRICE:
 				return false
