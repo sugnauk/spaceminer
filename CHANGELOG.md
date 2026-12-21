@@ -2,6 +2,13 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.200.0 (2026-12-21)
+
+- New cargo screen at your bay and your base's cargo console: your hold and the storage here are crate grids side by side. Click or drag crates to move whole lots.
+- The deck crew at public stations charge 1 CR a unit to unload (at least 25 CR). Loading is free, and your base's robots unload for free.
+- New Sell tab: ore sells at almost any station, trade goods only where the station uses them, and contraband only at a fence. It names the nearest fence when you're not at one.
+- Gallows Rock's system now always fences contraband.
+
 ## v0.199.0 (2026-12-21)
 
 - Gate jumps now fly you down a run of real voxel gate rings and frames that rush past at depth, with lightning crackling between them.
