@@ -1,5 +1,5 @@
 extends RefCounted
-## Mining laser presentation: the voxel laser head on each mining hardpoint
+## Mining laser presentation: a hidden emitter under each mining hardpoint (HIDDEN; the old voxel laser heads stay behind the flag)
 ## (one model per head style, chosen from the fitted weapon), how it tracks
 ## the rock, spools up, kicks and runs hot; the heat that builds in the rock
 ## where the beam bites; the fracture gauge around the target; and the
@@ -19,6 +19,10 @@ const HEAD_BY_KIND := {"beam": "lens", "plasma": "nozzle", "charge": "mortar", "
 	"pulse": "tri", "pierce": "prism", "chain": "prism", "wide": "array", "graviton": "grav"}
 const HEAD_LIFT := 7.0       # world units the head stands above the ground plane
 const BARREL_Z := 7.5        # barrel height above the head's base
+## The emitter is a hidden gun under the belly: no head model is drawn and
+## the beam leaves from just under the hull, so the hull hides its root.
+const HIDDEN := true
+const BELLY_LIFT := 2.0      # emitter height above the ground plane (under the hull)
 const SPOOL_TIME := 0.45     # seconds from trigger to full beam
 const HEAD_SCALE := 1.35     # heads read clearly on every hull
 
@@ -65,6 +69,8 @@ func tip(i: int) -> Vector2:
 	if pv.is_empty():
 		return g.S.player
 	var p: Vector2 = pv[i % pv.size()]
+	if HIDDEN:
+		return p
 	var a := head_angle(i % pv.size())
 	var tips: Array = g.vworld.layer.anchor(head_name(), "tip", p - Vector2.from_angle(a) * recoil * 2.5, a, HEAD_SCALE)
 	if tips.is_empty():
@@ -72,6 +78,8 @@ func tip(i: int) -> Vector2:
 	return tips[(i / pv.size()) % tips.size()]
 
 func lift() -> float:
+	if HIDDEN:
+		return BELLY_LIFT
 	return HEAD_LIFT + BARREL_Z * HEAD_SCALE
 
 ## Per-frame update (real time, after the simulation step).
@@ -149,7 +157,7 @@ func draw_voxel(v):
 	var name := head_name()
 	var pv: Array = pivots()
 	var heat := clampf(float(g.S.heat) / maxf(1.0, float(g.ship.st.heat_cap)), 0.0, 1.0)
-	for i in range(pv.size()):
+	for i in range(0 if HIDDEN else pv.size()):
 		var a := head_angle(i)
 		var p: Vector2 = pv[i] - Vector2.from_angle(a) * recoil * 2.5
 		v.put(name, p, a, HEAD_SCALE, Color(0, 0, heat * 0.25 + recoil * 0.2, 1), HEAD_LIFT, g.S.player.y + 2.0 + i * 0.01)
@@ -225,7 +233,7 @@ func draw_fx(fx: Node2D, halo: Callable):
 	var t: float = g.time
 	var col: Color = g.ship.beam_color()
 	var up := Vector2(0, -lift() * g.vworld.layer.view_tan)
-	if active():
+	if active() and not HIDDEN:
 		var name := head_name()
 		var heat := clampf(float(g.S.heat) / maxf(1.0, float(g.ship.st.heat_cap)), 0.0, 1.0)
 		var hup := Vector2(0, -(HEAD_LIFT + 9.0) * g.vworld.layer.view_tan)
