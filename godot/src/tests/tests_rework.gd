@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_armoury, test_base_workshop, test_base_quarters, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_armoury, test_base_workshop, test_base_quarters, test_base_relocate, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light]
 
 func run_all():
 	for s in suites():
@@ -3584,6 +3584,48 @@ func test_base_quarters():
 	ok(room.obs_views.size() == 1, "the observation deck has its glass floor")
 	var glass: Rect2 = room.obs_views[0]
 	ok(room.floor_at(glass.get_center()) and not room.blocked(glass.get_center(), 6.0), "and you can walk out over it")
+	leave_home_base()
+
+## v0.183 base revamp stage 7: moving the whole base late in a career.
+func test_base_relocate():
+	var hm = g.home
+	g.S.credits = 2000000.0
+	g.S.earned = 1000.0
+	ok(not hm.can_see_relocate() and hm.relocate_lock(3).begins_with("Earn"), "relocation stays hidden until you've earned 250,000")
+	g.S.earned = 300000.0
+	ok(hm.can_see_relocate(), "then the planner offers it")
+	var opts: Array = hm.relocate_options()
+	var pick: Dictionary = {}
+	for o in opts:
+		if str(o.lock) == "":
+			pick = o
+			break
+	ok(not opts.is_empty() and not pick.is_empty(), "some stations would lease you a berth (%d listed)" % opts.size())
+	ok(hm.relocate_lock(hm.base_si()) == "Your base is here", "not where it already is")
+	hm.buy("trophy")
+	var spend: float = hm.base_spend()
+	var fee: float = hm.relocate_fee(int(pick.si))
+	ok(is_equal_approx(fee, roundf(hm.RELOCATE_FEE + 0.1 * spend + hm.RELOCATE_JUMP * float(pick.j))), "the fee: 25,000 + 10%% of the base (%d) + 5,000 a jump (%d)" % [int(spend), int(pick.j)])
+	var old_wi: int = g.base.base_wi()
+	var rooms_n: int = hm.cells().size()
+	var cr := float(g.S.credits)
+	ok(hm.relocate(int(pick.si)), "the base moves to " + str(pick.name))
+	ok(g.base.base_wi() != old_wi and g.db.system_of(g.base.base_wi()) == int(pick.si) and int(g.pilot.st().med_wi) == g.base.base_wi(), "to that system's station, with your med bay")
+	ok(hm.cells().size() == rooms_n and is_equal_approx(float(g.S.credits), cr - fee), "every room comes with it, for the fee")
+	var back: int = g.db.system_of(old_wi)
+	ok(hm.relocate_lock(back).begins_with("The movers"), "and it can't move again straight away")
+	var room = enter_home_base()
+	ok(room != null and room.hub and int(g.S.current) == g.base.base_wi(), "you dock at your base in its new home")
+	for st in room.stations:
+		if str(st.kind) == "planner":
+			room.near = st
+	room.player.seated = false
+	room.interact()
+	ok(room.modal != null and room.modal.has_method("relocate_rows"), "the planner lists where you could move next")
+	room.modal.move_to = back
+	room.modal.rebuild()
+	room.modal.close()
+	room.modal = null
 	leave_home_base()
 
 ## #71, v0.175: buying and selling rooms in a hub base's wings, themes.

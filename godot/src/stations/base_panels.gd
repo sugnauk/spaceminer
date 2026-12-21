@@ -82,6 +82,7 @@ class Planner extends CharPanels.Base:
 	var pick := ""
 	var sel := -1
 	var dirty := false
+	var move_to := -1          # v0.183 the system picked to relocate to (confirm next)
 	var grid: Control
 
 	func _init(game, r):
@@ -211,7 +212,47 @@ class Planner extends CharPanels.Base:
 			tb.add_theme_color_override("font_color", Color(str(th.trim)))
 			trow.add_child(tb)
 		box.add_child(trow)
+		if hm.can_see_relocate():
+			relocate_rows()
 		box.add_child(g.ui.btn("Done", close))
+
+	## v0.183 Relocate base: every system whose station would lease you a
+	## berth, nearest first, its fee or why not; pick one, then confirm.
+	func relocate_rows():
+		var hm = g.home
+		box.add_child(HSeparator.new())
+		box.add_child(g.ui.lbl("RELOCATE BASE", 8, accent().lightened(0.4)))
+		box.add_child(g.ui.wrap_lbl("Move the whole base, ships, gear and every room, to another station. %s CR + 10%% of what you've put into the base + %s CR a jump." % [g.fmt(Home.RELOCATE_FEE), g.fmt(Home.RELOCATE_JUMP)], 8, g.ui.C_DIM, 300))
+		if move_to >= 0:
+			var nm := str(g.db.systems[move_to].name)
+			var fee: float = hm.relocate_fee(move_to)
+			var lock: String = hm.relocate_lock(move_to)
+			box.add_child(g.ui.btn("Confirm: move to %s for %s CR" % [nm, g.fmt(fee)], func(): relocate(move_to), lock != "", lock, 8))
+			box.add_child(g.ui.btn("Cancel", func():
+				move_to = -1
+				rebuild(), false, "", 8))
+			return
+		var row := HFlowContainer.new()
+		var opts: Array = hm.relocate_options()
+		for o in opts.slice(0, 10):
+			var si: int = int(o.si)
+			var lk: String = str(o.lock)
+			row.add_child(g.ui.btn("%s  ·  %d jump%s  ·  %s CR" % [str(o.name), int(o.j), "" if int(o.j) == 1 else "s", g.fmt(float(o.fee))], func():
+				move_to = si
+				rebuild(), lk != "", lk, 8))
+		box.add_child(row)
+
+	func relocate(si: int):
+		var nm := str(g.db.systems[si].name)
+		if not g.home.relocate(si):
+			return
+		g.notify("Base moved to %s" % nm, Color("#8fe07a"))
+		g.audio.play("upgrade", Vector2.ZERO)
+		move_to = -1
+		dirty = false
+		super.close()
+		if room != null and room.has_method("moved_home"):
+			room.moved_home.call_deferred()
 
 	## Buy a room for a hub base from the planner (it joins its wing).
 	func buy_room(key: String) -> bool:
