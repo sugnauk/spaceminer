@@ -1327,6 +1327,11 @@ func update_near():
 		near = {"kind": "sf_survivor", "at": crew.p}
 		prompt = g.controls.prompt("interact") + " Help the survivors up"
 		return
+	var fl: Dictionary = g.dropped.in_reach() if g.get("dropped") != null else {}
+	if not fl.is_empty():
+		near = {"kind": "floor", "it": fl, "at": g.dropped.pos(fl)}
+		prompt = g.dropped.prompt(fl)
+		return
 	for c in crates:
 		if not c.open and p.distance_to(c.p) < 30.0:
 			near = {"kind": "sf_crate", "c": c, "at": c.p}
@@ -1363,6 +1368,9 @@ func interact():
 			use_stand(near.s)
 		"sf_crate":
 			open_crate(near.c)
+		"floor":
+			if g.dropped.take(near.it) > 0 and str(near.it.k).begins_with("gun:"):
+				swapped()
 		"sf_salvage":
 			work = {"kind": "salvage", "ref": near.ref, "acc": 0.0}
 		"sf_ore":
@@ -1546,6 +1554,8 @@ func draw_room(v):
 	for s in salvage_pts:
 		if not s.done and visible_at(s.p, 40.0):
 			v.add_light(s.p, 10.0 + ground_lift(s.p), 50.0, Color(1.0, 0.75, 0.3) if str(s.kind) == "part" else Color(1.0, 0.3, 0.2), 0.5 + 0.3 * sin(t * 4.0))
+	if g.get("dropped") != null:
+		g.dropped.draw(v, floor_area(), ground_lift, near.get("it") if near is Dictionary else null, visible_at)
 	for c in crates:
 		if visible_at(c.p, 40.0):
 			var nm := "vx_int_loot_crate_rare" if c.rare else "vx_int_loot_crate"

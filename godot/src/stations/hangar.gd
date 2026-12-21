@@ -1039,6 +1039,10 @@ func update_near():
 		near = {"kind": "lift", "p": LIFT_P * T}
 	if ops != null and ops.term_p != Vector2.INF and player.p.distance_to(ops.term_p + Vector2(0, 10)) < 24.0:
 		near = {"kind": "terminal", "p": ops.term_p}
+	if not player.seated and g != null and g.get("dropped") != null:
+		var fl: Dictionary = g.dropped.in_reach()
+		if not fl.is_empty():
+			near = {"kind": "floor", "i": -1, "it": fl, "p": g.dropped.pos(fl), "label": g.dropped.prompt(fl)}
 
 func _unhandled_input(e: InputEvent):
 	if g == null or arrive >= 0.0 or launch >= 0.0:
@@ -1053,6 +1057,9 @@ func _unhandled_input(e: InputEvent):
 	if g.controls.hit(e, "interact"):
 		interact()
 		get_viewport().set_input_as_handled()
+	elif not player.seated and g.controls.by_id.has("drop") and g.controls.hit(e, "drop"):
+		g.dropped.drop_drawn()
+		get_viewport().set_input_as_handled()
 	elif player.seated and g.controls.hit(e, "launch"):
 		start_launch()
 		get_viewport().set_input_as_handled()
@@ -1066,6 +1073,8 @@ func interact():
 	if near == null or (g.get("damage") != null and g.damage.busy()):
 		return
 	match str(near.kind):
+		"floor":
+			g.dropped.take(near.it)
 		"repair":
 			if g.damage.start_fix(str(near.id)):
 				var to: Vector2 = near.p - player.p
@@ -1122,6 +1131,23 @@ func rest(med: bool):
 func _exit_tree():
 	if ops != null:
 		ops.flush()
+	if g != null and g.get("dropped") != null:
+		g.dropped.left("bay")
+
+## Things you drop (floor_items.gd): on your ship's deck they stay aboard
+## for good; on a station bay's floor only while you're in the hangar.
+func floor_areas() -> Array:
+	var out: Array = []
+	if ship != null:
+		out.append("ship:%d" % int(g.S.hull_id))
+	if not aboard and not home:
+		out.append("bay")
+	return out
+
+func floor_area() -> String:
+	if ship != null and (aboard or home or ship.on_deck(player.p)):
+		return "ship:%d" % int(g.S.hull_id)
+	return "bay" if not aboard and not home else ""
 
 ## v0.158 the bay services terminal (hangar_ops.gd): your ship's state, the
 ## deck board, and the ground crew sent out to repair, rearm and refuel.
@@ -1560,6 +1586,10 @@ func draw_room(v):
 	for pr in props:
 		if visible_at(pr[1], 120.0, pr[4]):
 			v.put(pr[0], pr[1], pr[2], float(pr[6]) if pr.size() > 6 else 1.0, tint(pr[3]), pr[4], pr[5])
+	if g != null and g.get("dropped") != null:
+		var hl = near.get("it") if near is Dictionary else null
+		for a in floor_areas():
+			g.dropped.draw(v, str(a), floor_z, hl, visible_at)
 	for tr in traffic:
 		match str(tr.state):
 			"parked", "boarding":
@@ -1751,7 +1781,7 @@ class Hud extends Control:
 		elif room.player.seated:
 			msg = g.controls.fill("{interact} Leave pilot seat   Hold {launch} Launch")
 		elif room.near is Dictionary:
-			msg = str(room.near.label) if str(room.near.kind) == "repair" else {"seat": "{interact} Take the pilot seat", "bench": "{interact} Crafting bench", "cargo": "{interact} Cargo hold and crates", "storage": "{interact} Ship storage",
+			msg = str(room.near.label) if str(room.near.kind) in ["repair", "floor"] else {"seat": "{interact} Take the pilot seat", "bench": "{interact} Crafting bench", "cargo": "{interact} Cargo hold and crates", "storage": "{interact} Ship storage",
 				"lift": "{interact} Lift into your base" if room.home else "{interact} Lift to the concourse", "board": "{interact} Board and launch",
 				"bunk": "{interact} Rest in the bunk", "med_bed": "{interact} Med bay: heal up", "flight_deck": "{interact} Flight deck: launch and stow ships",
 				"terminal": "{interact} Bay services: repair, rearm, refuel"}.get(str(room.near.kind), "")

@@ -1110,6 +1110,9 @@ func _unhandled_input(e: InputEvent):
 		flare()
 	elif c.hit(e, "interact"):
 		interact()
+	elif c.by_id.has("drop") and c.hit(e, "drop"):
+		if g.dropped.drop_drawn():
+			swapped()
 	elif c.hit(e, "gun_next") or c.hit(e, "gun_prev"):
 		g.personal.cycle_gun(1 if c.hit(e, "gun_next") else -1)
 		swapped()
@@ -2407,6 +2410,12 @@ func update_near():
 	# airlock beside it (site_breach.gd)
 	if SiteBreach.near(self):
 		return
+	# something you dropped beats the airlock it lies by (floor_items.gd)
+	var fl: Dictionary = g.dropped.in_reach() if g.get("dropped") != null else {}
+	if not fl.is_empty():
+		near = {"kind": "floor", "it": fl}
+		prompt = g.dropped.prompt(fl)
+		return
 	if p.distance_to(exit_p) < 40.0:
 		near = {"kind": "exit"}
 		prompt = g.controls.prompt("interact") + " Leave the station" + (" and finish the contract" if objective.done else (" (contract failed)" if objective.get("failed", false) else " (contract stays open)"))
@@ -2478,6 +2487,9 @@ func interact():
 			open_crate(near.c)
 		"drop":
 			open_drop(near.d)
+		"floor":
+			if g.dropped.take(near.it) > 0 and str(near.it.k).begins_with("gun:"):
+				swapped()
 		"cargo":
 			tag_cargo(near.cg)
 		"objective":
@@ -3157,6 +3169,15 @@ func vault_loot() -> Array:
 			loot_log.append(str(g.crafting.bp(bk).name) + " blueprint")
 	return its
 
+## Things you drop here lie on the site's floor while you're on it
+## (floor_items.gd).
+func floor_area() -> String:
+	return "site:%s" % str(mission.get("id", get_instance_id()))
+
+func _exit_tree():
+	if g != null and g.get("dropped") != null:
+		g.dropped.left(floor_area())
+
 func leave():
 	if leaving:
 		return
@@ -3415,6 +3436,8 @@ func draw_room(v):
 	for pr in props:
 		if visible_at(pr[1], 60.0):
 			v.put(pr[0], pr[1], pr[2], 1.0, tint(pr[3]), pr[4], pr[5])
+	if g.get("dropped") != null:
+		g.dropped.draw(v, floor_area(), deck_z, near.get("it") if near is Dictionary else null, visible_at)
 	for d in drops:
 		if visible_at(d.p, 30.0) and not (d.items as Array).is_empty():
 			var hl := 0.3 if near is Dictionary and near.get("d") == d else 0.0
