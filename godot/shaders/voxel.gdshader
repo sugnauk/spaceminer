@@ -100,6 +100,17 @@ uniform vec2 xray_p = vec2(0.0);                // the player's feet
 uniform float xray_head = 30.0;                 // world units: the middle of the body on screen
 uniform float xray_r = 56.0;                    // screen radius (world units) of the clear patch
 uniform float xray_min = 0.18;
+// v0.191 cut-open hulls (stations/hull_cut.gd): a parked ship you walk up to
+// opens so its walkable deck shows inside it. Per draw, a modulate alpha
+// under 0.495 carries a slice: voxels at or above cut = a / 0.49 * depth
+// are gone (no heat flash then). The layer that draws the cut hull slices
+// only over the deck (hole_rect, data map texels x0 y0 x1 y1, so the deck
+// baked beneath shows through) and stands a wall wall_z voxels high round
+// it, in the plating's own colours; the rest of the hull stays whole.
+uniform bool hole_on = false;
+uniform float wall_z = 0.0;
+uniform vec4 hole_rect = vec4(0.0);
+uniform vec4 door_rect = vec4(0.0);             // no wall here: the way in (the ramp)
 
 varying vec2 world_pos;
 varying vec2 room_pos;
@@ -133,11 +144,50 @@ int vox(sampler2D tex, ivec2 c, int z, ivec2 size) {
 	return d.a > 0.5 ? int(d.r * 255.0 + 0.5) : 0;
 }
 
+bool in_rect(ivec2 c, vec4 r) {
+	return float(c.x) >= r.x && float(c.y) >= r.y && float(c.x) < r.z && float(c.y) < r.w;
+}
+
+bool in_hole(ivec2 c) {
+	return hole_on && (in_rect(c, hole_rect) || in_rect(c, door_rect));
+}
+
+// In the hole a hull keeps a wall round the deck, in the plating's own
+// colours: 1 = its rim, the columns within three of its outline (seen from
+// above), standing whole as the ship's real sides; 2 = a band along the
+// hole's edge where the hull runs on past the deck, raised to wall_z.
+// 0 = hollow (or the way in).
+int wall(sampler2D tex, ivec2 c, ivec2 size) {
+	if (hgt(tex, c, size) <= 0.0 || in_rect(c, door_rect)) return 0;
+	for (int d = 1; d <= 3; d++) {
+		if (hgt(tex, c + ivec2(d, 0), size) <= 0.0 || hgt(tex, c - ivec2(d, 0), size) <= 0.0
+			|| hgt(tex, c + ivec2(0, d), size) <= 0.0 || hgt(tex, c - ivec2(0, d), size) <= 0.0) return 1;
+	}
+	if (float(c.x) < hole_rect.x + 3.0 || float(c.y) < hole_rect.y + 3.0 || float(c.x) >= hole_rect.z - 3.0 || float(c.y) >= hole_rect.w - 3.0) return 2;
+	return 0;
+}
+
+// a column's top under the cut: in the hole its wall or what the slice
+// leaves; outside it whole on the cut-hull layer
+float hgt_cut(sampler2D tex, ivec2 c, ivec2 size, float cutz) {
+	float h = hgt(tex, c, size);
+	if (!hole_on) return min(h, cutz);
+	if (!in_hole(c)) return h;
+	int w = wall(tex, c, size);
+	return w == 1 ? max(wall_z, h) : (w == 2 ? max(wall_z, min(h, cutz)) : min(h, cutz));
+}
+
 void fragment() {
 	ivec2 tsize = textureSize(TEXTURE, 0);
 	float flash = (1.0 - vcol.a) * 2.0;
 	float zmax = max(vcol.b * 255.0, 1.0);
 	bool atlas = vcol.g > 0.998;
+	float cutz = 1e6;
+	if (vcol.a < 0.495) {
+		cutz = floor(vcol.a / 0.49 * zmax + 0.5);
+		flash = 0.0;
+	}
+	bool cutting = cutz < 1e5 || hole_on;
 	int depth = int(zmax + 0.5);
 	ivec2 size = atlas ? ivec2(tsize.x / (1 + depth), tsize.y) : tsize;   // data map size
 	vec2 p0 = UV * vec2(tsize);                 // ground-level texel position of this pixel
@@ -160,7 +210,7 @@ void fragment() {
 	vec2 sn = vec2(0.0);                        // side face normal (texel space)
 	ivec2 c = ivec2(floor(p0));
 	if (k < 1e-3) {
-		float h0 = hgt(TEXTURE, c, size);
+		float h0 = cutting ? hgt_cut(TEXTURE, c, size, cutz) : hgt(TEXTURE, c, size);
 		hit = h0 > 0.0;
 		hz = h0;
 	} else {
@@ -188,6 +238,12 @@ void fragment() {
 					int z = z0 - zz;
 					if (z < z1 || z < 0) break;
 					int m = vox(TEXTURE, c, z, size);
+					if (cutting) {
+						bool ih = in_hole(c);
+						int w = ih ? wall(TEXTURE, c, size) : 0;
+						if (w > 0 && float(z) < wall_z) m = m > 0 ? m : int(cell(TEXTURE, c, size).g * 255.0 + 0.5);
+						else if (w != 1 && float(z) >= cutz && (ih || !hole_on)) m = 0;
+					}
 					if (m > 0) {
 						hit = true;
 						vmat = m;
@@ -205,6 +261,7 @@ void fragment() {
 			} else {
 				vec4 dd = cell(TEXTURE, c, size);
 				float h = dd.a > 0.5 ? dd.r * 255.0 : 0.0;
+				if (cutting) h = hgt_cut(TEXTURE, c, size, cutz);
 				float b = (1.0 - dd.a) * 255.0;          // column bottom
 				if (h > 0.0 && zout <= h && zin >= b) {
 					if (h >= zin && axis >= 0) {
@@ -233,6 +290,7 @@ void fragment() {
 
 	vec4 d = cell(TEXTURE, c, size);
 	float h = d.r * 255.0;
+	if (cutting) h = hgt_cut(TEXTURE, c, size, cutz);
 	int mat = int(d.g * 255.0 + 0.5);
 	float ao = d.b;
 	if (vmat > 0) {
@@ -325,6 +383,10 @@ void fragment() {
 		// top face: crisp bevels when voxels are big on screen, smooth slope otherwise
 		float hl = hgt(TEXTURE, c + ivec2(-1, 0), size), hr = hgt(TEXTURE, c + ivec2(1, 0), size);
 		float hu = hgt(TEXTURE, c + ivec2(0, -1), size), hd = hgt(TEXTURE, c + ivec2(0, 1), size);
+		if (cutting) {
+			hl = hgt_cut(TEXTURE, c + ivec2(-1, 0), size, cutz); hr = hgt_cut(TEXTURE, c + ivec2(1, 0), size, cutz);
+			hu = hgt_cut(TEXTURE, c + ivec2(0, -1), size, cutz); hd = hgt_cut(TEXTURE, c + ivec2(0, 1), size, cutz);
+		}
 		if (flush_edges) {
 			hl = hl > 0.0 ? hl : h; hr = hr > 0.0 ? hr : h;
 			hu = hu > 0.0 ? hu : h; hd = hd > 0.0 ? hd : h;
@@ -408,7 +470,8 @@ void fragment() {
 	for (int i = 1; i <= 16; i++) {
 		q += lt * 0.6;
 		float rise = hz + slope * 0.6 * float(i);
-		if (hgt(TEXTURE, ivec2(floor(q)), size) > rise + 0.05) { shadow = 0.25; break; }
+		float hq = cutting ? hgt_cut(TEXTURE, ivec2(floor(q)), size, cutz) : hgt(TEXTURE, ivec2(floor(q)), size);
+		if (hq > rise + 0.05) { shadow = 0.25; break; }
 	}
 	float lit = floor(diff * shadow * bands + 0.5) / bands;
 	float hs = 0.82 + 0.18 * clamp(hz / 12.0, 0.0, 1.0);

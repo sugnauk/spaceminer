@@ -1,0 +1,136 @@
+extends RefCounted
+## v0.191 whole ships until you walk aboard. A parked ship that has a
+## walkable deck (ship_layout.gd) shows as its complete voxel hull while you
+## are away from it; walk up to it (or stand aboard) and the hull opens over
+## the deck, sliced from the top down: the deck shows inside the real hull,
+## walled by the ship's own plating (a band round the deck raised to wall
+## height in the hull's colours), and the rest of the hull (nose, wings,
+## nacelles, engine pods) stays whole around you as you walk the rooms.
+## Walk away and it closes up again.
+##
+## The cut hull draws on a layer of its own (a second Voxel node, between
+## the baked floors and the live layer) whose material opens the hull over
+## the deck (shaders/voxel.gdshader hole_rect, wall_z, door_rect for the
+## ramp), so the baked deck floor shows through it and the fittings, crew
+## and you draw over it. The slice is the draw's tint (Voxel.cut()).
+##
+## Used by the station hangars (hangar.gd) and the base's hangar gallery
+## (home_base.gd); both call step() every frame and draw the whole hull
+## themselves while whole() is true.
+
+const Voxel := preload("res://src/art/voxel.gd")
+const ShipLayout := preload("res://src/stations/ship_layout.gd")
+## Tiles from the deck's edge at which the hull opens up.
+const NEAR := 3.0
+## World units above the hull's base that the wall round the deck stands:
+## a little over the old deck walls (13 voxels).
+const CUT_Z := 24.0
+## Reveal speed (whole -> open per second).
+const SPEED := 2.4
+
+var live                         # the scene's live Voxel layer
+var layer                        # the cut hull's own Voxel layer
+var k := 0.0                     # 0 whole, 1 cut open to the deck
+var model := ""
+var p := Vector2.ZERO
+var ang := -PI * 0.5
+var scale := 1.0
+var lift := 0.0
+var tint := Color(0, 0, 0, 1)
+var order := 0.0
+var deck := Rect2()              # the walkable deck (world)
+var wall_z := 0.0                # the deck's wall height in model voxels
+var hole := Vector4.ZERO         # the deck in the model's texels (x0, y0, x1, y1)
+var door := Vector4.ZERO         # the ramp: a gap in the wall
+
+func _init(live_vox, parent: Node):
+	live = live_vox
+	layer = live.get_script().new(null)
+	layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	layer.show_behind_parent = live.show_behind_parent
+	layer.draw_fn = _draw_layer
+	layer.visible = false
+	parent.add_child(layer)
+	parent.move_child(layer, live.get_index())
+	restyle()
+
+## Take the live layer's look (sun, palette, tints, light map); again each
+## time the hull starts to open, so it follows the scene's relights.
+func restyle():
+	layer.material = live.material.duplicate()
+	layer.material.set_shader_parameter("hole_on", true)
+	layer.material.set_shader_parameter("hole_rect", hole)
+	layer.material.set_shader_parameter("door_rect", door)
+	layer.material.set_shader_parameter("wall_z", wall_z)
+
+## The hull standing over a deck: model at p, turned ang, drawn at scale and
+## lift with tint (paint and engine state), and the deck it holds.
+func set_hull(m: String, at: Vector2, a: float, sc: float, z: float, col: Color, ship, ord := -1.0):
+	model = m
+	p = at
+	ang = a
+	scale = sc
+	lift = z
+	tint = col
+	order = ord if ord >= 0.0 else at.y
+	if ship == null:
+		deck = Rect2()
+		return
+	ship.hull_walls = false
+	deck = Rect2(ship.o, Vector2(ship.cols * ship.T, ship.deck * ship.T))
+	var s = live.sprite(m)
+	if s == null:
+		return
+	var u := Voxel.VOXEL * scale * float(s.get("fine", 1.0))
+	wall_z = maxf(2.0, roundf((CUT_Z - lift) / u))
+	layer.material.set_shader_parameter("wall_z", wall_z)
+	# the deck in the model's own texels: the hollow the deck shows through,
+	# its wall just outside the deck's edge; the ramp a gap in the stern wall
+	hole = texels(deck.grow(u * 3.0), s, u)
+	var ramp := Rect2(ship.tile(ship.ramp_c0, ship.deck - 0.5), Vector2((ship.ramp_c1 - ship.ramp_c0 + 1) * ship.T, 3.0 * ship.T))
+	door = texels(ramp, s, u)
+	layer.material.set_shader_parameter("hole_rect", hole)
+	layer.material.set_shader_parameter("door_rect", door)
+
+## A world rect in the model's data map texels (x0, y0, x1, y1).
+func texels(d: Rect2, s, u: float) -> Vector4:
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for c in [d.position, Vector2(d.end.x, d.position.y), d.end, Vector2(d.position.x, d.end.y)]:
+		var q: Vector2 = (c - p).rotated(-ang) / u + Vector2(float(s.w), float(s.h)) * 0.5
+		lo = Vector2(minf(lo.x, q.x), minf(lo.y, q.y))
+		hi = Vector2(maxf(hi.x, q.x), maxf(hi.y, q.y))
+	return Vector4(roundf(lo.x), roundf(lo.y), roundf(hi.x), roundf(hi.y))
+	layer.material.set_shader_parameter("door_rect", door)
+
+## Whether a point is close enough to the deck for the hull to open.
+func near(at: Vector2) -> bool:
+	return deck.size.x > 0.0 and deck.grow(NEAR * ShipLayout.T).has_point(at)
+
+## Draw the hull whole (the scene's own drawing) rather than cut open.
+func whole() -> bool:
+	return k <= 0.0
+
+## Ease toward open (or whole) and keep the layer in step with the live
+## layer's camera, see-through walls and lights.
+func step(dt: float, open: bool):
+	if k <= 0.0 and open:
+		restyle()
+	k = move_toward(k, 1.0 if open else 0.0, dt * SPEED) if dt > 0.0 else (1.0 if open else 0.0)
+	layer.visible = k > 0.0 and model != ""
+	if layer.visible:
+		layer.view_tan = live.view_tan
+		layer.xray_k = live.xray_k
+		layer.xray_p = live.xray_p
+		layer.queue_redraw()
+
+## The slice over the deck as a share of the model's depth: from the top
+## down to the deck as it opens (the wall round it stays).
+func slice() -> float:
+	var e := k * k * (3.0 - 2.0 * k)
+	return lerpf(1.0, 0.002, e)
+
+func _draw_layer(v):
+	for l in live.lights:
+		v.add_light(l[0], l[1], l[2], l[3], l[4])
+	v.put(model, p, ang, scale, Voxel.cut(tint, minf(slice(), 0.999)), lift, order)

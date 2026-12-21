@@ -85,6 +85,9 @@ const SHUTTLES := ["vx_ship_sparrow", "vx_ship_hound"]
 var carrier := false
 var carried: Array = []
 var deck_p := Vector2.ZERO
+## v0.191 the deck's own outer walls; off where the real hull stands cut open
+## around it (stations/hull_cut.gd) and its plating walls the deck.
+var hull_walls := true
 
 ## Every hull has an interior now (it used to be the bigger ones only).
 static func has_interior(key: String) -> bool:
@@ -304,8 +307,8 @@ func build(_room, fill := 0.5):
 	# hull walls: west / east sides of every deck row past the nose
 	for r in range(nose_rows, rows.size()):
 		var sp2: Array = rows[r]
-		props.append(["vx_int_hull_ns", tile(sp2[0], r + 0.5), 0.0, 0.0, o.y + (r + 0.5) * T])
-		props.append(["vx_int_hull_ns", tile(sp2[1] + 1, r + 0.5), 0.0, 0.0, o.y + (r + 0.5) * T])
+		props.append(["vx_int_hull_ns", tile(sp2[0], r + 0.5), 0.0, 0.0, o.y + (r + 0.5) * T, true])
+		props.append(["vx_int_hull_ns", tile(sp2[1] + 1, r + 0.5), 0.0, 0.0, o.y + (r + 0.5) * T, true])
 		solids.append(Rect2(tile(sp2[0], r) - Vector2(4, 0), Vector2(8, T)))
 		solids.append(Rect2(tile(sp2[1] + 1, r) - Vector2(4, 0), Vector2(8, T)))
 	# the step where the narrow bridge meets the full-width rooms
@@ -321,7 +324,7 @@ func build(_room, fill := 0.5):
 	for c in range(cols):
 		if c >= ramp_c0 and c <= ramp_c1:
 			continue
-		props.append(["vx_int_hull_ew", tile(c + 0.5, deck), 0.0, 0.0, o.y + deck * T])
+		props.append(["vx_int_hull_ew", tile(c + 0.5, deck), 0.0, 0.0, o.y + deck * T, true])
 		solids.append(Rect2(tile(c, deck) - Vector2(0, 4), Vector2(T, 8)))
 	# nose glass: block its outline
 	var n0: Array = rows[0]
@@ -775,6 +778,8 @@ func light(lm):
 
 func draw_live(v, room):
 	for pr in props:
+		if pr.size() > 5 and not hull_walls:
+			continue              # the cut-open hull walls the deck itself (hull_cut.gd)
 		if room.visible_at(pr[1], 80.0, pr[3]):
 			# the ship is parked: its stern engines idle on a pilot light
 			v.put(pr[0], pr[1], pr[2], 1.0, v.engines(Color(56.0 / 255.0, 0, 0, 1), v.ENGINES_IDLE), pr[3], pr[4])

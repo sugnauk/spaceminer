@@ -12,13 +12,15 @@ extends SceneTree
 ## (the paint and mods bay's booth), south (the quarters' wing grown: garden,
 ## lounge, crew deck, observation deck), lounge / garden / crew (one of those
 ## rooms up close), obs (the observation deck's glass),
-## sleep (asleep in your bed), deck (aboard
+## sleep (asleep in your bed), outside (a few strides off the ship you fly:
+## its whole hull, hull_cut.gd), deck (aboard
 ## the ship you fly in its gallery bay), seat (at its helm), launch (lifting
 ## out through the roof iris), cargo (the cargo bay with crates stored),
 ## cargo_move (drones carrying crates in from your ship), cargo_panel (the
 ## cargo control console open); zoom: the on-foot zoom
 ## level ("-" = a default for the view); theme: a base theme key to try
-## (home.gd THEMES). Run under xvfb-run.
+## (home.gd THEMES); hull: the ship you fly (default nomad; e.g. skiff, the
+## starter). Run under xvfb-run.
 
 const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
 const SHIPS := ["nomad", "forge", "kestrel", "packhorse"]
@@ -30,6 +32,7 @@ var out := "/tmp/base.png"
 var what := "hub"
 var zoom := -1.0
 var theme := ""
+var flown := "nomad"
 var node
 
 func _initialize():
@@ -37,7 +40,8 @@ func _initialize():
 	if args.size() >= 1: out = args[0]
 	if args.size() >= 2: what = args[1]
 	if args.size() >= 3 and args[2] != "-": zoom = float(args[2])
-	if args.size() >= 4: theme = args[3]
+	if args.size() >= 4 and args[3] != "-": theme = args[3]
+	if args.size() >= 5: flown = args[4]
 	root.size = Vector2i(1600, 900)
 	var main: Node = load("res://main.tscn").instantiate()
 	root.add_child(main)
@@ -61,7 +65,9 @@ func _process(_dt: float) -> bool:
 		if what != "hub":
 			for k in SHIPS:
 				g.S.hull_owned.append(hull_i(g, k))
-			g.S.hull_id = hull_i(g, "nomad")
+			if hull_i(g, flown) not in g.S.hull_owned:
+				g.S.hull_owned.append(hull_i(g, flown))
+			g.S.hull_id = hull_i(g, flown)
 		if theme != "":
 			g.home.st().theme = theme
 		g.home.take_new()
@@ -104,6 +110,8 @@ func _process(_dt: float) -> bool:
 				node.player.p = node.at(core, 5.0, 6.6)
 			"wide":
 				node.player.p = node.at(core, 5.0, 3.0)
+			"outside":
+				node.player.p = node.ship.ramp_foot() + Vector2(0, 6.0 * node.T)
 			"deck", "seat", "launch":
 				node.player.p = node.ship.tile(node.ship.cc, node.ship.deck * 0.55)
 				if what != "deck":
@@ -153,7 +161,7 @@ func _process(_dt: float) -> bool:
 	if frame == 62 and what == "glide":
 		node = g.exchange.node
 	if frame >= 60 and node != null and is_instance_valid(node):
-		var zl: float = zoom if zoom > 0.0 else {"hub": 1.0, "wide": 0.55, "term": 0.8, "quarters": 0.9, "armoury": 0.75, "workshop": 0.55, "paint": 1.0, "south": 0.42, "obs": 1.0, "lounge": 0.9, "garden": 0.9, "crew": 0.9, "armoury_full": 0.5, "sleep": 0.9, "deck": 0.8, "seat": 0.8, "launch": 0.4, "cargo": 0.55, "cargo_move": 0.45, "cargo_panel": 0.6}.get(what, 0.6)
+		var zl: float = zoom if zoom > 0.0 else {"hub": 1.0, "wide": 0.55, "term": 0.8, "quarters": 0.9, "armoury": 0.75, "workshop": 0.55, "paint": 1.0, "south": 0.42, "obs": 1.0, "lounge": 0.9, "garden": 0.9, "crew": 0.9, "armoury_full": 0.5, "sleep": 0.9, "deck": 0.8, "outside": 0.8, "seat": 0.8, "launch": 0.4, "cargo": 0.55, "cargo_move": 0.45, "cargo_panel": 0.6}.get(what, 0.6)
 		if what == "launch" and frame == 61:
 			node.start_launch()
 		if what == "launch" and node.launch > 0.3:
@@ -164,6 +172,8 @@ func _process(_dt: float) -> bool:
 		node.cam = node.player.p + (Vector2(0, -12.0 * node.T) if what in ["gallery", "glide", "build"] else Vector2.ZERO)
 		if what in ["deck", "seat"]:
 			node.cam = node.player.p
+		if what == "outside":
+			node.cam = node.ship.tile(node.ship.cc, node.ship.deck * 0.6)
 		if what == "launch":
 			node.cam = node.flown_bay().p
 		if what == "armoury":

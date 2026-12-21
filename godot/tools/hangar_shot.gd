@@ -10,6 +10,8 @@ extends SceneTree
 ## "term" as where opens your bay's services terminal (hangar_ops.gd) on a
 ## damaged ship; "work" sends the repair crew, munitions and fuel cart out;
 ## "ore" opens it at another system's station with mined ore in the hold.
+## "deck" stands you mid-deck aboard; "far" stands you a few strides off your ship's ramp (its whole hull) and
+## "near" at the foot of it (the hull cut open to its deck, hull_cut.gd).
 ## Run under xvfb-run for a real renderer.
 
 var game: Node
@@ -67,6 +69,12 @@ func _process(_dt: float) -> bool:
 					at = e.use
 					break
 			node.player.p = at + (xy * node.T if xy.x > -1.0 else Vector2.ZERO)
+			node.player.seated = false
+			node.player.face = -PI * 0.5
+		elif where in ["far", "near", "deck"] and node.ship != null:
+			node.player.p = node.ship.ramp_foot() + Vector2(0, (6.0 if where == "far" else 1.0) * node.T)
+			if where == "deck":
+				node.player.p = node.ship.tile(node.ship.cc, node.ship.deck * 0.6)
 			node.player.seated = false
 			node.player.face = -PI * 0.5
 		elif xy.x >= 0.0:
