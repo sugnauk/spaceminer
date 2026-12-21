@@ -3873,7 +3873,7 @@ func test_base_relocate():
 	room.modal = null
 	leave_home_base()
 
-## v0.189 the cargo bay by the hangar, station storage, freight crews.
+## v0.190 the cargo bay by the hangar, station storage, freight crews.
 func test_base_cargo():
 	var hm = g.home
 	var cb = g.cbay
@@ -6319,7 +6319,7 @@ func _crash_hub(speed: float) -> float:
 		return INF
 	return before - (cb.flag_hp() + pl.shield("f") + pl.shield("r"))
 
-## v0.189 field cruise: rocks near no longer block cruise; it runs slower
+## v0.190 field cruise: rocks near no longer block cruise; it runs slower
 ## (FIELD_MULT) with a deflector that slides you off rocks unharmed.
 func test_field_cruise():
 	var sh = g.ship

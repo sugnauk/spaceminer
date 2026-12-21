@@ -676,7 +676,7 @@ func bearing(from_wi: int, to_wi: int) -> float:
 		return float((a * 7 + b * 13) % 360) * PI / 180.0
 	return PI * 0.5 + (0.9 if to_wi > from_wi else -0.9)
 
-## v0.189: between neighbouring systems joined by a gated route, haulers
+## v0.190: between neighbouring systems joined by a gated route, haulers
 ## leave and arrive through the jump gate's portal (gates.gd) instead of a
 ## bare corridor point. null when there is no such gate in wi's space.
 func gate_end(wi: int, other_wi: int):

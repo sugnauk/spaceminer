@@ -37,13 +37,13 @@ const EXIT := 450.0             # arrival point inside the far gate
 const QUEUE_STEP := 2.5         # seconds per freighter ahead of you
 const SCAN_TIME := 3.0
 const SPOOL := 4.0
-## v0.189 gate animation: after the spool the ring fires (FIRE_T s, skipped
+## v0.190 gate animation: after the spool the ring fires (FIRE_T s, skipped
 ## in smoke tests): the vortex inside it collapses onto the ship, a flash and
 ## a shockwave, then the tunnel in the gate's territory colour. The far gate
 ## throws you out of a shockwave of its own (BURST_T s).
 const FIRE_T := 1.1
 const BURST_T := 1.4
-## v0.189 voxel portals: the gate is a voxel structure (art/voxel/pipeline/
+## v0.190 voxel portals: the gate is a voxel structure (art/voxel/pipeline/
 ## gates.py: vx_gate_frame and its inner coil ring vx_gate_ring, which spins)
 ## round an event horizon drawn in the territory's colour. The queue is
 ## alive: freighters hold station and drift, close up when one goes, the

@@ -141,7 +141,7 @@ var aim := Vector2.RIGHT
 var hub := false
 var ship = null                # v0.179 the walkable deck of the ship you fly, in its gallery bay
 var ship_room := -1
-var cargo = null                # v0.189 the cargo bay's crates and drones (cargo_scene.gd)
+var cargo = null                # v0.190 the cargo bay's crates and drones (cargo_scene.gd)
 var cosy: Array = []           # v0.178 warm lamp pools: [pos, radius, colour, k]
 var bed: Array = []            # the quarters bed: [prop index, where you stand, bed centre]
 var sleep_t := -1.0            # 0..1 while you sleep in it
@@ -193,7 +193,7 @@ func setup(game, o := {}):
 	build()
 	relight(th)
 	if hub and bool(o.get("arrive", false)) and g.home.site < 0:
-		g.cbay.auto_unload()           # v0.189 the bay's auto rules: the drones start at once
+		g.cbay.auto_unload()           # v0.190 the bay's auto rules: the drones start at once
 	for r in rooms:
 		var rr: Dictionary = r
 		var rect := Rect2(Vector2(rr.rect.position) * T - Vector2(3.0 * T, 3.0 * T), Vector2(rr.rect.size) * T + Vector2(6.0 * T, 6.5 * T))
@@ -904,7 +904,7 @@ func build_crew(r: Dictionary):
 
 ## Observation deck: a glass floor over open space (draw_under), chairs
 ## and a sofa round it, plants and a lamp.
-## v0.189 the cargo bay at the west end of the hangar row: its floor grid
+## v0.190 the cargo bay at the west end of the hangar row: its floor grid
 ## (floor_tile), the crates on it and the drones (cargo_scene.gd), the
 ## cargo control console by the open east side, a drone pad and racks.
 func build_cargo(r: Dictionary):
@@ -1028,7 +1028,7 @@ func floor_tile(r: Dictionary, q: Vector2i):
 			nm = "vx_int_floor_line"
 			slot = TRIM_SLOT
 	elif hub and key == "cargo" and CargoScene.grid_tile(r, q, g.cbay.rows(), g.cbay.ROWS0 + g.cbay.ROW_STEP * g.cbay.ROW_PRICE.size(), g.cbay.BAY_W) != "":
-		nm = "vx_cb_floor_cell"           # v0.189 a cell of the cargo bay's grid (cargo_scene.gd)
+		nm = "vx_cb_floor_cell"           # v0.190 a cell of the cargo bay's grid (cargo_scene.gd)
 	elif hub and key == "obs" and obs_glass(rect, q):
 		return                          # the glass: space shows through from below (draw_under)
 	elif hub and key == "obs" and obs_glass(rect, q, true):
