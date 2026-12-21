@@ -11,7 +11,7 @@ func _init(tests):
 
 func suites() -> Array:
 	return [test_roster, test_roam, test_encounter_and_flee, test_wingman_and_hideout, test_capture, test_trail_and_tips,
-		test_event_from_battle, test_event_fight, test_battle_lost, test_battle_pay, test_battle_safe_line, test_battle_pod, test_battle_pod_home, test_battle_call, test_war_charge, test_ultimates, test_commander_lance, test_ult_chord, test_event_pace, test_board_entries]
+		test_event_from_battle, test_event_fight, test_battle_lost, test_battle_pay, test_battle_safe_line, test_battle_pod, test_battle_pod_home, test_battle_call, test_battle_goals, test_capital_duel, test_war_ranks, test_war_charge, test_ultimates, test_commander_lance, test_ult_chord, test_event_pace, test_board_entries]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -451,6 +451,171 @@ func test_battle_pod_home():
 	fs.st().stowed = {}
 	g.ownership.st().claims.clear()
 	g.aboard.force_exit()
+
+func _goal_ships(e: Dictionary, k: String) -> Array:
+	return g.bgoals.all(e).filter(func(s): return str(s.get("goal", "")) == k)
+
+## Stage 6: torpedo bombers and the repair frigate.
+func test_battle_goals():
+	var e := _at_line()
+	if e.is_empty():
+		ok(false, "goals: event for the objectives test")
+		return
+	var q = g.bgoals
+	var b = g.battle
+	var wi := int(e.wi)
+	g.S.player = b.safe_pos(e)
+	q.step(e, 30.0)
+	ok(not e.bt.has("goals") and b.front().goal.is_empty(), "goals: none in the screen clash")
+	e.bt.ph = 1
+	q.step(e, 0.1)
+	q.step(e, q.FIRST + 1.0)
+	var bs := _goal_ships(e, "bomb")
+	ok(bs.size() == q.BOMBERS and str(b.front().goal.text).contains("BOMBERS"), "goals: torpedo bombers come once the line moves")
+	ok(bs.all(func(s): return not b.may_missile(s) and str(s.ev_side) == str(e.foe)), "goals: they are after the flagship, not you")
+	var d0: float = (bs[0].p as Vector2).distance_to(q.flagship_of(e, str(e.ally)).p)
+	for i in range(20):
+		q.ai(e, bs[0], 0.1)
+	ok((bs[0].p as Vector2).distance_to(q.flagship_of(e, str(e.ally)).p) < d0 - 50.0, "goals: they close on it")
+	var c0 := float(g.S.credits)
+	g.abilities.st().charge = 0.0
+	for s in bs:
+		s.by_player = s == bs[0]
+		g.combat.destroy(wi, s)
+	var bonds: float = g.gevents.bond(q.BOMB_CLS)
+	q.step(e, 0.1)
+	ok(int(e.bt.goals.won) == 1 and (e.bt.goals.cur as Dictionary).is_empty(), "goals: all down, the objective is done")
+	ok(float(e.bonds) > bonds * 1.3 and float(g.S.credits) - c0 >= float(e.bonds) - 1.0, "goals: it pays on top of the bond, into the banked total (%d, bond %d, credits %d)" % [int(e.bonds), int(bonds), int(float(g.S.credits) - c0)])
+	ok(g.ults.charge() >= q.CHARGE.bombers, "goals: and fills the war charge")
+	# the next one: the repair frigate
+	e.bt.goals.t = 0.0
+	q.step(e, 0.1)
+	var t: Array = _goal_ships(e, "tender")
+	ok(t.size() == 1, "goals: then a repair frigate")
+	var hurt: Dictionary = b.ships(e, str(e.foe)).filter(func(s): return not s.has("goal"))[0]
+	hurt.p = t[0].p + Vector2(50, 0)
+	hurt.hp = g.combat.hp_cap(hurt) * 0.3
+	q.step(e, 1.0)
+	ok(float(hurt.hp) > g.combat.hp_cap(hurt) * 0.3, "goals: it patches up their line")
+	b.set_strength(e, str(e.foe), float(e.bt.s0[str(e.foe)]) * 0.6)
+	var s0: float = b.strength(e, str(e.foe))
+	c0 = float(g.S.credits)
+	e.bt.goals.cur.t = 0.05
+	q.step(e, 0.1)
+	ok(int(e.bt.goals.lost) == 1 and b.strength(e, str(e.foe)) > s0 and is_equal_approx(float(g.S.credits), c0), "goals: left alone, their side gets strength back and you get nothing")
+	# bombers nobody stops
+	e.bt.goals.t = 0.0
+	q.step(e, 0.1)
+	var mine: Dictionary = q.flagship_of(e, str(e.ally))
+	var h0 := float(mine.hp) + float(mine.sh)
+	for s in _goal_ships(e, "bomb"):
+		s.p = (mine.p as Vector2) + Vector2(-100, 0)
+	q.step(e, 0.1)
+	ok(int(e.bt.goals.lost) == 2 and q.torps.size() == q.BOMBERS, "goals: bombers in range launch")
+	q.step(e, q.TORP_T + 0.1)
+	ok(float(mine.hp) + float(mine.sh) < h0 * 0.92 and float(mine.hp) > 0.0, "goals: their torpedoes hurt your flagship")
+	# somebody else's work pays you nothing
+	e.bt.goals.last = "tender"
+	e.bt.goals.t = 0.0
+	q.step(e, 0.1)
+	c0 = float(g.S.credits)
+	for s in _goal_ships(e, "bomb"):
+		g.combat.destroy(wi, s)
+	q.step(e, 0.1)
+	ok(int(e.bt.goals.won) == 2 and is_equal_approx(float(g.S.credits), c0), "goals: stopped without you, no pay")
+	# leave in the middle of one
+	e.bt.goals.t = 0.0
+	q.step(e, 0.1)
+	b.pause(e)
+	ok((e.bt.goals.cur as Dictionary).is_empty() and q.all(e).is_empty(), "goals: leave and it is dropped")
+	g.abilities.st().charge = 0.0
+
+## Stage 6: the flagships come forward behind their pylons.
+func test_capital_duel():
+	var e := _at_line()
+	if e.is_empty():
+		ok(false, "duel: event for the capital duel test")
+		return
+	var q = g.bgoals
+	var b = g.battle
+	var wi := int(e.wi)
+	var foe := str(e.foe)
+	var f: Dictionary = q.flagship_of(e, foe)
+	var n0: int = b.ships(e).size()
+	var r0: float = b.reserve(e, foe)
+	ok(is_equal_approx(q.guard(f, true), 1.0), "duel: no pylons before the capital clash")
+	e.bt.ph = 2
+	q.step(e, 0.1)
+	ok(q.pylons(e, foe).size() == 3 and q.pylons(e, str(e.ally)).size() == 3, "duel: three pylons round each flagship")
+	ok(b.ships(e).size() == n0 and is_equal_approx(b.reserve(e, foe), r0), "duel: they are not ships of the line")
+	ok(b.post(e, f).distance_to(e.p) < 400.0, "duel: the flagships come forward")
+	ok(str(b.front().goal.text).contains("PYLONS"), "duel: the front bar says what to do")
+	var hp := float(f.hp) + float(f.sh)
+	g.combat.player_damage(wi, f, 1000.0)
+	ok(hp - float(f.hp) - float(f.sh) < 100.0, "duel: hardly anything gets through the shield")
+	var c0 := float(g.S.credits)
+	var k0 := int(e.kills)
+	var s0: float = b.strength(e, foe)
+	for i in range(3):
+		var p: Dictionary = q.pylons(e, foe)[0]
+		p.by_player = i == 0
+		g.combat.destroy(wi, p)
+		q.step(e, 0.1)
+	ok(q.open(e, foe) and q.pylons(e, foe).is_empty() and q.guard(f, true) > 1.0, "duel: all three down, it is open")
+	ok(float(g.S.credits) > c0 and int(e.kills) == k0 and is_equal_approx(b.strength(e, foe), s0), "duel: a pylon pays, but is no kill and costs them no strength")
+	# away and back: what is broken stays broken
+	b.pause(e)
+	g.gevents.step(0.05)
+	g.gevents.step(0.05)
+	ok(b.live(e) and q.pylons(e, foe).is_empty() and q.pylons(e, str(e.ally)).size() == 3, "duel: come back and it is as you left it")
+	f = q.flagship_of(e, foe)
+	c0 = float(g.S.credits)
+	f.by_player = true
+	g.combat.destroy(wi, f)
+	ok(float(g.S.credits) - c0 > g.gevents.bond(str(f.cls)) * 1.2 and str(e.get("flag", "")) == "blow", "duel: the last shot on the flagship is the big pay")
+	ok(b.strength(e, foe) < s0 and b.front().goal.is_empty(), "duel: and a blow to their side")
+	q.step(e, 0.1)
+	b.rout(e, foe)
+	ok(q.pylons(e, str(e.ally)).is_empty(), "duel: the pylons go when it is decided")
+
+## Stage 6: rank in each war fleet and what it brings.
+func test_war_ranks():
+	var wr = g.wranks
+	var rf = g.purchases.refit
+	ok(wr.rank("concord") == 0 and is_equal_approx(wr.pay_mult("concord"), 1.0), "ranks: you start as a volunteer")
+	var e := _at_line()
+	if e.is_empty():
+		ok(false, "ranks: event for the war rank test")
+		return
+	var f: Dictionary = g.battle.ships(e, "vharr").filter(func(s): return str(s.cls) == "fighter")[0]
+	f.by_player = true
+	g.combat.destroy(int(e.wi), f)
+	ok(wr.merit("concord") > 0.0 and wr.merit("vharr") == 0.0, "ranks: a kill earns merit with your side")
+	var m0: float = wr.merit("concord")
+	g.gevents.close(e, "concord")
+	ok(wr.merit("concord") >= m0 + wr.WON and int(wr.st().battles.concord) == 1, "ranks: a won battle more")
+	var wi: int = g.universe.station_planet(0)
+	g.S.current = wi
+	var fac: String = wr.fleet_at(0)
+	var items = load("res://src/stations/shop_items.gd").new(g)
+	ok(fac != "" and wr.hulls(wi).is_empty(), "ranks: no warships for a stranger")
+	wr.st().merit[fac] = float(wr.STEPS[3])
+	ok(wr.rank(fac) == 4 and wr.name_of(fac) == str(wr.NAMES[fac][4]) and wr.pay_mult(fac) > 1.15 and wr.bonus_mult(fac) > 1.0, "ranks: more battle pay by rank")
+	var hs: Array = wr.hulls(wi)
+	ok(hs.size() == 3 and str(g.db.hull(int(hs[0])).cls) == "L", "ranks: its yards sell you its warships, up to a large one")
+	var st: Array = items.stock("yard")
+	ok(st.size() <= 6 and int(st[0].key) == int(hs[0]) and st.any(func(it): return str(it.kind) == "shipdir"), "ranks: they stand first in the yard")
+	g.S.hull_owned.append(21)
+	g.ownership.file(21)
+	ok(items.stock("yard").any(func(it): return str(it.kind) == "insure"), "ranks: an open claim keeps its place there")
+	g.ownership.st().claims.clear()
+	var war2 := "war_" + fac
+	ok(rf.paint_lock(0, war2) in ["", "Sold at %s stations" % g.reputation.name_of(fac)] and rf.paint_lock(0, war2 + "2").begins_with("Needs " + str(wr.NAMES[fac][5])), "ranks: war colours by rank")
+	ok(items.stock("armour").has({"kind": "suitset", "key": str(wr.ARMOUR[fac])}), "ranks: its armour is in stock")
+	for d in g.factions.DEFS:
+		for r in range(1, wr.TOP + 1):
+			ok(wr.unlocks(str(d.key), r).size() >= 2, "ranks: %s has something new at rank %d" % [d.short, r])
+	wr.st().merit[fac] = 0.0
 
 func _fly(key: String):
 	for i in range(g.db.data.HULLS.size()):

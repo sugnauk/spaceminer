@@ -183,6 +183,16 @@ class FrontBar extends Control:
 		if d.joined:
 			var b := int(d.bonus)
 			_t(Vector2(-160.0, 82.0), str(d.pod) if str(d.pod) != "" else "SAFE LINE: REPAIRING" if d.safe else ("Victory bonus %d%%" % b if b > 0 else "No victory bonus: you were shot down"), 320.0, fsize - 1, Color("#8fd8ff") if str(d.pod) != "" else Color("#6fe0a0") if d.safe else Style.DIM, HORIZONTAL_ALIGNMENT_CENTER)
+		# the objective (battle_goals.gd): what, how far along, its clock
+		var o: Dictionary = d.get("goal", {})
+		if not o.is_empty():
+			var gold := Color("#ffd24a")
+			draw_rect(Rect2(-190.0, 92.0, 380.0, 40.0), Color(0.02, 0.04, 0.07, 0.92))
+			draw_rect(Rect2(-190.0, 92.0, 3.0, 40.0), gold)
+			_t(Vector2(-180.0, 107.0), str(o.text), 360.0, fsize + 1, gold, HORIZONTAL_ALIGNMENT_CENTER)
+			_t(Vector2(-180.0, 122.0), str(o.sub), 360.0, fsize - 1, Style.CYAN, HORIZONTAL_ALIGNMENT_CENTER)
+			draw_rect(Rect2(-180.0, 127.0, 360.0, 3.0), Color(gold, 0.18))
+			draw_rect(Rect2(-180.0, 127.0, 360.0 * float(o.f), 3.0), gold)
 
 	func _t(p: Vector2, s: String, w: float, fs: int, col: Color, al: int):
 		draw_string_outline(font, p, s, al, w, fs, 4, Color(0, 0, 0, 0.7))

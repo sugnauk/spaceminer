@@ -161,7 +161,15 @@ func stock(zone: String) -> Array:
 			# ships you own. Medium and larger hulls are sold on planets, so
 			# a yard with nothing left to sell says where instead of showing
 			# hulls it would refuse to sell.
+			# a war rank puts that fleet's warships first (war_ranks.gd); the
+			# open claims and the directory keep their places, small ships make room
+			var claims := {}
+			for c in g.ownership.st().claims:
+				claims[int(c.hull)] = true
 			var here: Array = g.purchases.station_hulls(int(g.S.current))
+			var war: Array = g.wranks.hulls(int(g.S.current)).filter(func(i): return not g.S.hull_owned.has(i)).slice(0, 2)
+			if not war.is_empty():
+				here = war + here.filter(func(i): return not war.has(i)).slice(0, maxi(0, 5 - war.size() - claims.size()))
 			for i in here:
 				if not g.S.hull_owned.has(i):
 					out.append({"kind": "hull", "key": int(i)})
@@ -206,6 +214,9 @@ func stock(zone: String) -> Array:
 			# mannequins, a different pick in each system
 			out.append({"kind": "suitshop", "key": "all"})
 			var si: int = g.db.system_of(int(g.S.current))
+			var ws: String = g.wranks.armour_here()      # a war fleet's own, for its officers
+			if ws != "":
+				out.append({"kind": "suitset", "key": ws})
 			for c in range(3):
 				var lo := c * 6
 				out.append({"kind": "suitset", "key": str(Suits.SET_ORDER[lo + posmod(si + c, 6)])})

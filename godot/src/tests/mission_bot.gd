@@ -297,7 +297,7 @@ func play(kind: String, tier: int) -> Dictionary:
 ## the two sides' sim strengths. The pilot is a careful one: it falls back to
 ## the safe line at half hull and out again once patched up, and its battle
 ## ends when it is shot down; --mb-reckless never falls back and always comes
-## back out. --mb-ult starts with a full war charge. --mb-capital parks a Bastion with three Kestrels aboard behind
+## back out. --mb-ph n starts in a later phase, --mb-secs stops early, --mb-nogoals ignores the objectives, --mb-trace lists them. --mb-ult starts with a full war charge. --mb-capital parks a Bastion with three Kestrels aboard behind
 ## the line and flies from it. Targets (plan section 4): 4 to 8 kills, under
 ## one ship lost a battle, the capital lost in under 1 in 10.
 func battle(tier: int) -> Dictionary:
@@ -335,6 +335,9 @@ func battle(tier: int) -> Dictionary:
 		g.S.player = e.p - g.battle.OUT * 1150.0
 		g.S.velocity = Vector2.ZERO
 		g.flagship.launch(kes)
+	if g.battle.cur.is_empty():
+		g.battle.muster(e)
+	e.bt.ph = int(_arg("--mb-ph", "0"))      # start later on
 	var falls := 0
 	var back := false
 	var cap_low := 1.0
@@ -348,7 +351,8 @@ func battle(tier: int) -> Dictionary:
 	var hull := int(g.S.hull_id)
 	var first := -1.0
 	var us := Time.get_ticks_usec()
-	while not e.get("done", false) and tt < 1200.0:
+	var stop := float(_arg("--mb-secs", "1200"))
+	while not e.get("done", false) and tt < stop:
 		var dir := Vector2.ZERO
 		var trig := false
 		g.dogfight.face_at = null
@@ -380,11 +384,20 @@ func battle(tier: int) -> Dictionary:
 				g.S.player = e.p + Vector2(700, 0)
 			# nobody sane chases them deep behind their own line
 			var near := nearest(foes().filter(func(s): return (g.battle.OUT).dot(s.p - e.p) < 350.0), g.S.player)
+			# the objective first, when it is in reach (battle_goals.gd)
+			if g.battle.live(e) and not "--mb-nogoals" in OS.get_cmdline_user_args():
+				var want := nearest(g.bgoals.wanted(e), g.S.player)
+				if not want.is_empty() and g.S.player.distance_to(want.p) < 1100.0:
+					near = want
 			if near.is_empty():
 				dir = steer_to(e.p + Vector2(300, 0), 100.0)
 			else:
 				var d: float = g.S.player.distance_to(near.p)
 				dir = fight(near) if d < 700.0 else steer_to(near.p, 100.0)
+				if near.has("goal") or near.get("cmdr", false):
+					# an objective gets a lock and a proper lead, as from a person
+					g.pilot.lock_id = int(near.id)
+					g.dogfight.face_at = g.dogfight.pip(near)
 				trig = d < 400.0 and (reckless or fposmod(tt, 2.4) < 1.2)     # a person hits about half the time
 			var hf: float = g.combat.flag_hp() / g.combat.flag_max()
 			if not reckless and g.battle.live(e):
@@ -406,6 +419,10 @@ func battle(tier: int) -> Dictionary:
 		g.S.fuel = g.fuel.cap()
 		g.sim_step(DT, trig)
 		tt += DT
+		if trace and g.battle.live(e) and int(tt / DT) % int(3.0 / DT) == 0:
+			print("  %d s  hull %d%%  kills %d  %s  %s" % [int(tt), int(100.0 * g.combat.flag_hp() / g.combat.flag_max()), int(e.kills), "back" if back else "", str(g.battle.front().goal.get("text", "")) + " " + str(g.battle.front().goal.get("sub", ""))])
+			for s in g.bgoals.wanted(e):
+				print("      %s %d%% at %d" % [str(s.get("goal", "flagship")), int(100.0 * (float(s.hp) + float(s.sh)) / (g.combat.hp_cap(s) + g.combat.sh_cap(s))), int(g.S.player.distance_to(s.p))])
 		if g.battle.live(e):
 			if ph.size() <= int(e.bt.ph):
 				ph.append(int(tt))
@@ -416,8 +433,8 @@ func battle(tier: int) -> Dictionary:
 		min_hull = minf(min_hull, g.combat.flag_hp() / maxf(1.0, g.combat.flag_max()))
 	g.input_dir = Vector2.ZERO
 	return {"hull": str(g.db.hull(int(g.S.hull_id)).name), "result": "won" if e.get("won", false) else "lost", "mins": tt / 60.0, "deaths": deaths, "min_hull": min_hull,
-		"pay": float(e.bonds) + float(e.get("bonus", 0.0)), "notes": "%d kills, %d assists, fell back %d times%s, bonus %d%%, phases at %s s, left Vharr %d%% / Concord %d%%, up to %d ships in the air, first loss %d s, %.1f ms a step, ults %s" % [
-			int(e.kills), int(e.get("assists", 0)), falls, (", capital low %d%%%s" % [int(cap_low * 100), " LOST" if cap_lost else ""]) if capital else "", int(g.battle.bonus_share(e) * 100.0), str(ph), int(fr[0] * 100), int(fr[1] * 100), peak, int(first), (Time.get_ticks_usec() - us) / 1000.0 / (tt / DT), str(g.ults.stats)]}
+		"pay": float(e.bonds) + float(e.get("bonus", 0.0)), "notes": "%d kills, %d assists, fell back %d times%s, bonus %d%%, phases at %s s, left Vharr %d%% / Concord %d%%, up to %d ships in the air, first loss %d s, %.1f ms a step, ults %s, goals %s flagship %s merit %d" % [
+			int(e.kills), int(e.get("assists", 0)), falls, (", capital low %d%%%s" % [int(cap_low * 100), " LOST" if cap_lost else ""]) if capital else "", int(g.battle.bonus_share(e) * 100.0), str(ph), int(fr[0] * 100), int(fr[1] * 100), peak, int(first), (Time.get_ticks_usec() - us) / 1000.0 / (tt / DT), str(g.ults.stats), str(g.bgoals.stats), str(e.get("flag", "-")), int(g.wranks.merit("concord"))]}
 
 func board():
 	for stage in [["fresh", 0], ["bought small", 1], ["medium hull", 2], ["large hull", 3]]:
