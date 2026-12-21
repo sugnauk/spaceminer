@@ -37,7 +37,7 @@ const EXIT := 450.0             # arrival point inside the far gate
 const QUEUE_STEP := 2.5         # seconds per freighter ahead of you
 const SCAN_TIME := 3.0
 const SPOOL := 4.0
-## v0.188 gate animation: after the spool the ring fires (FIRE_T s, skipped
+## v0.189 gate animation: after the spool the ring fires (FIRE_T s, skipped
 ## in smoke tests): the vortex inside it collapses onto the ship, a flash and
 ## a shockwave, then the tunnel in the gate's territory colour. The far gate
 ## throws you out of a shockwave of its own (BURST_T s).

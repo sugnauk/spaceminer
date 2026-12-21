@@ -6237,7 +6237,7 @@ func _crash_hub(speed: float) -> float:
 		return INF
 	return before - (cb.flag_hp() + pl.shield("f") + pl.shield("r"))
 
-## v0.188 field cruise: rocks near no longer block cruise; it runs slower
+## v0.189 field cruise: rocks near no longer block cruise; it runs slower
 ## (FIELD_MULT) with a deflector that slides you off rocks unharmed.
 func test_field_cruise():
 	var sh = g.ship

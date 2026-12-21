@@ -182,7 +182,7 @@ func mass_now() -> float:
 const CRUISE_MULT := 5.0
 const CRUISE_SPOOL := 1.5
 const CRUISE_CLEAR := 320.0      # nothing solid this close (plus the look ahead)
-## Field cruise (v0.188): rocks near no longer drop you out of cruise. In an
+## Field cruise (v0.189): rocks near no longer drop you out of cruise. In an
 ## asteroid field the drive runs at FIELD_MULT times top speed (cruise is 5x,
 ## lightspeed far more) behind a deflector: the nav computer steers round
 ## the rocks ahead, and a rock you still touch glances off the field (you
