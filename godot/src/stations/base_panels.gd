@@ -91,6 +91,9 @@ class Planner extends CharPanels.Base:
 	func rebuild():
 		clear()
 		var hm = g.home
+		if hm.is_hub():
+			rebuild_hub()
+			return
 		heading("BASE PLANNER", "Buy modules and place them on the grid. Everything must join the base.")
 		box.add_child(g.ui.lbl(hm.utility_text(), 8, g.ui.C_GOLD if hm.utilities_ok(hm.utilities()) else g.ui.C_BAD))
 		grid = PlotMap.new(g, self)
@@ -146,6 +149,70 @@ class Planner extends CharPanels.Base:
 		box.add_child(row)
 		box.add_child(g.ui.btn("Done", close))
 
+	## v0.175 a hub base: no plot to plan. Each wing lists its rooms (sell
+	## any but the first) and what it can still build; a bought room joins
+	## the far end of its wing.
+	func rebuild_hub():
+		var hm = g.home
+		heading("BASE PLANNER", "Your base grows out from the hub: hangar bays north, armoury west, workshop east, quarters south. A room you buy joins the end of its wing.")
+		grid = PlotMap.new(g, self)
+		box.add_child(grid)
+		if sel >= 0:
+			var c: Dictionary = hm.cell(sel)
+			if not c.is_empty():
+				var m2: Dictionary = Home.MODULES[str(c.key)]
+				box.add_child(g.ui.title_lbl(str(m2.name).to_upper(), 16, Color.WHITE))
+				box.add_child(g.ui.wrap_lbl(str(m2.desc), 8, g.ui.C_DIM, 300))
+				var lock: String = hm.remove_lock(sel)
+				box.add_child(g.ui.btn("Sell for %s CR" % g.fmt(float(m2.cost) * Home.SELL_BACK) if lock == "" else lock, func():
+					if hm.remove(sel):
+						dirty = true
+						g.notify("Sold: " + str(m2.name), Color("#8fe07a"))
+					sel = -1
+					rebuild(), lock != ""))
+		for w in Home.WING_ORDER:
+			box.add_child(HSeparator.new())
+			var have: Array = hm.wing_cells(w).map(func(c): return str(Home.MODULES[str(c.key)].name))
+			box.add_child(g.ui.lbl(str(Home.WING_NAMES[w]).to_upper(), 8, accent().lightened(0.4)))
+			box.add_child(g.ui.wrap_lbl("Built: " + (", ".join(have) if not have.is_empty() else "nothing yet"), 8, g.ui.C_DIM, 300))
+			var row := HFlowContainer.new()
+			for k in Home.SHOP_ORDER:
+				var key: String = k
+				if str(Home.WING_OF.get(key, "")) != w:
+					continue
+				var m3: Dictionary = Home.MODULES[key]
+				var lock3: String = hm.buy_lock(key)
+				var tip := str(m3.desc) + ("" if lock3 == "" else "\n" + lock3)
+				var b: Button = g.ui.btn("%s  ·  %s CR" % [str(m3.name), g.fmt(float(m3.cost))], func(): buy_room(key), lock3 != "", tip, 8)
+				row.add_child(b)
+			box.add_child(row)
+		box.add_child(HSeparator.new())
+		box.add_child(g.ui.lbl("THEME  (%s CR to repaint)" % g.fmt(Home.THEME_PRICE), 8, accent().lightened(0.4)))
+		var trow := HFlowContainer.new()
+		for k2 in Home.THEMES:
+			var tk: String = k2
+			var th: Dictionary = Home.THEMES[tk]
+			var tb: Button = g.ui.btn(str(th.name), func():
+				if hm.set_theme(tk):
+					room.apply_theme()
+					dirty = true
+				rebuild(), tk == str(hm.lay().theme), "Walls and floors in " + str(th.name), 8)
+			tb.add_theme_color_override("font_color", Color(str(th.trim)))
+			trow.add_child(tb)
+		box.add_child(trow)
+		box.add_child(g.ui.btn("Done", close))
+
+	## Buy a room for a hub base from the planner (it joins its wing).
+	func buy_room(key: String) -> bool:
+		var nm := str(Home.MODULES[key].name)
+		var ok: bool = g.home.buy(key) >= 0
+		if ok:
+			dirty = true
+			g.notify("Built: " + nm, Color("#8fe07a"))
+			g.audio.play("upgrade", Vector2.ZERO)
+		rebuild()
+		return ok
+
 	func no_room_text() -> String:
 		var u: Dictionary = g.home.utilities(pick)
 		if (u.power as Vector2i).y > (u.power as Vector2i).x:
@@ -156,7 +223,7 @@ class Planner extends CharPanels.Base:
 
 	func clicked(q: Vector2i):
 		var hm = g.home
-		if pick != "":
+		if pick != "" and not hm.is_hub():
 			var lock: String = hm.place_lock(pick, q.x, q.y)
 			if lock != "":
 				g.notify(lock, Color("#ff8a4a"))
@@ -184,11 +251,18 @@ class PlotMap extends Control:
 	var g
 	var owner_p
 	var spots := {}
+	var lo := Home.GRID_MIN
+	var hi := Home.GRID_MAX
 
 	func _init(game, o):
 		g = game
 		owner_p = o
-		var n := Home.GRID_MAX - Home.GRID_MIN + Vector2i.ONE
+		if g.home.is_hub():
+			# a hub base's map fits round what's built
+			var b: Rect2i = g.home.bounds().grow(1)
+			lo = b.position
+			hi = b.end - Vector2i.ONE
+		var n := hi - lo + Vector2i.ONE
 		custom_minimum_size = Vector2(n.x, n.y) * PX + Vector2(4, 4)
 		mouse_filter = Control.MOUSE_FILTER_STOP
 		if str(owner_p.pick) != "":
@@ -196,14 +270,14 @@ class PlotMap extends Control:
 				spots[q] = true
 
 	func cell_rect(q: Vector2i, s := Vector2i.ONE) -> Rect2:
-		var o := Vector2(q - Home.GRID_MIN) * PX + Vector2(2, 2)
+		var o := Vector2(q - lo) * PX + Vector2(2, 2)
 		return Rect2(o + Vector2(1, 1), Vector2(s) * PX - Vector2(2, 2))
 
 	func _draw():
-		var n := Home.GRID_MAX - Home.GRID_MIN + Vector2i.ONE
+		var n := hi - lo + Vector2i.ONE
 		draw_rect(Rect2(Vector2.ZERO, Vector2(n) * PX + Vector2(4, 4)), Color(0.02, 0.04, 0.07, 0.9))
-		for y in range(Home.GRID_MIN.y, Home.GRID_MAX.y + 1):
-			for x in range(Home.GRID_MIN.x, Home.GRID_MAX.x + 1):
+		for y in range(lo.y, hi.y + 1):
+			for x in range(lo.x, hi.x + 1):
 				var q := Vector2i(x, y)
 				var r := cell_rect(q)
 				draw_rect(r, Color(0.3, 0.9, 0.4, 0.45) if spots.has(q) else Color(1, 1, 1, 0.04))
@@ -221,7 +295,7 @@ class PlotMap extends Control:
 
 	func _gui_input(e: InputEvent):
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-			var q := Vector2i(floori((e.position.x - 2.0) / PX), floori((e.position.y - 2.0) / PX)) + Home.GRID_MIN
+			var q := Vector2i(floori((e.position.x - 2.0) / PX), floori((e.position.y - 2.0) / PX)) + lo
 			owner_p.clicked(q)
 			accept_event()
 

@@ -3234,15 +3234,33 @@ func test_station_walk():
 ## #88 #93: the walkable base, its rooms and how you get in and out.
 func test_home_base():
 	var hm = g.home
-	ok(g.S.base.has("home") and hm.cells().size() == hm.STARTER.size() and hm.has_module("core"), "a new base starts with the starter modules round a command hub")
+	ok(g.S.base.has("home") and hm.cells().size() == hm.HUB_STARTER.size() and hm.has_module("core") and hm.is_hub(), "a new base starts as a hub with a bay, armoury, workshop and quarters")
+	ok(str(hm.st().theme) == "atelier", "in white atelier panels")
 	# older saves: no home section, a damaged one, a bad theme
 	var old := {"credits": 1.0, "worlds": g.S.worlds, "base": {"wi": 0, "chosen": true}}
 	g.stores.migrate(old, 9)
 	var oh: Dictionary = old.base.home
-	ok(oh.cells.size() == hm.STARTER.size() and str(oh.theme) == "steel", "an older save gains the starter base")
+	ok(oh.cells.size() == hm.HUB_STARTER.size() and str(oh.layout) == "hub", "an older save with no base gains the starter hub")
 	var bad := {"home": {"cells": [{"id": 1, "key": "nonsense", "x": 0, "y": 0}], "theme": "plaid", "guns": "oops"}}
 	hm.ensure(bad)
-	ok(bad.home.cells.size() == hm.STARTER.size() and str(bad.home.theme) == "steel" and bad.home.guns is Array, "a damaged base section is repaired")
+	ok(bad.home.cells.size() == hm.HUB_STARTER.size() and str(bad.home.theme) == "atelier" and bad.home.guns is Array, "a damaged base section is repaired")
+	# v0.175 an old grid base becomes a hub: rooms join their wings, the rest is refunded
+	var grid := {"home": {"cells": [{"id": 1, "key": "core", "x": 0, "y": 0}, {"id": 2, "key": "hangar_m", "x": 1, "y": 0},
+		{"id": 3, "key": "storage", "x": -1, "y": 0}, {"id": 4, "key": "corridor", "x": 0, "y": 1}, {"id": 5, "key": "hydro", "x": 0, "y": 2},
+		{"id": 6, "key": "reactor", "x": 1, "y": 1}, {"id": 7, "key": "ops", "x": -1, "y": 1}], "next_id": 8, "theme": "steel",
+		"decor": [{"room": 7, "x": 0, "y": 1, "key": "vx_int_plant"}, {"room": 5, "x": 0, "y": 1, "key": "vx_int_plant"}]}}
+	hm.ensure(grid)
+	ok(str(grid.home.layout) == "grid", "an old base loads as a grid")
+	var refund: float = hm.to_hub(grid.home)
+	var gk := {}
+	for c in grid.home.cells:
+		gk[str(c.key)] = str(c.get("wing", "hub"))
+	ok(str(grid.home.layout) == "hub" and gk.get("hangar_m") == "north" and gk.get("storage") == "east" and gk.get("hydro") == "south", "its rooms join their wings")
+	ok(gk.has("armoury") and gk.has("workshop") and gk.has("quarters"), "every wing gets its first room")
+	ok(not gk.has("corridor") and not gk.has("reactor") and not gk.has("ops"), "corridors, reactors and mission ops go")
+	ok(is_equal_approx(refund, float(hm.MODULES.corridor.cost + hm.MODULES.reactor.cost + hm.MODULES.ops.cost)), "and are refunded in full (%d CR)" % int(refund))
+	ok(grid.home.decor.size() == 1 and (grid.home.items as Array).any(func(it): return str(it.get("key", "")) == "vx_int_plant"), "decor from a refunded room goes back to storage")
+	ok(str(grid.home.theme) == "atelier", "the default steel becomes white atelier")
 	# hangar bay classes
 	var keys := []
 	for i in range(g.db.data.HULLS.size()):
@@ -3306,8 +3324,8 @@ func test_home_base():
 	var kinds := {}
 	for c in hm.cells():
 		kinds[str(c.key)] = true
-	ok(kinds.size() == hm.MODULES.size(), "the dev base has every kind of module (%d)" % kinds.size())
-	ok(hm.utilities_ok(hm.utilities()), "and enough power and life support for them all")
+	ok(kinds.size() == hm.WING_OF.size() + 1, "the dev base has every kind of room a hub holds (%d)" % kinds.size())
+	ok(hm.utilities_ok(hm.utilities()), "a hub base has no power or life support to balance")
 	room = enter_home_base()
 	var want := {"hangar_s": "bay", "hangar_m": "bay", "hangar_l": "bay", "hangar_xl": "bay", "ore": "ore", "storage": "storage",
 		"armoury": "armoury", "workshop": "workshop", "trophy": "trophy", "ops": "ops", "range": "range", "hire": "hire",
@@ -3409,61 +3427,59 @@ func test_home_base():
 	leave_home_base()
 	ok(not g.exchange.inside() and g.visible, "back out to space")
 
-## #71: buying and placing modules, corridors, utilities, themes.
+## #71, v0.175: buying and selling rooms in a hub base's wings, themes.
 func test_base_custom():
 	var hm = g.home
 	g.S.credits = 1000000.0
-	ok(hm.place_lock("storage", 0, 0) == "That space is taken", "you can't build on a module")
-	ok(hm.place_lock("storage", 4, 3) != "" and hm.place_lock("storage", 4, 3).contains("join"), "modules must join the base")
-	ok(hm.place_lock("storage", 9, 0).contains("plot"), "or stay on the plot")
-	ok(hm.place_lock("core", 0, 2) == "You already have one", "one command hub")
+	ok(hm.place_lock("core", 0, 2) != "" and hm.buy_lock("ops") != "", "the hub and its holo table come built in")
+	ok(hm.buy_lock("armoury") == "You already have one", "one armoury")
+	ok(hm.buy_lock("reactor") != "" and hm.buy_lock("corridor") != "", "no reactors or corridors in a hub base")
 	var cr := float(g.S.credits)
-	var id: int = hm.place("corridor", 0, 2)
-	ok(id > 0 and float(g.S.credits) == cr - 400.0, "a corridor costs 400")
-	ok(hm.links().any(func(l): return (int(l.a) == id or int(l.b) == id)), "it joins its neighbour with a door")
-	var t2: int = hm.place("trophy", 0, 3)
-	ok(t2 > 0, "and a module can hang off the corridor")
-	# utilities: fill up the power, then a reactor makes room
-	var u: Dictionary = hm.utilities()
-	ok((u.power as Vector2i).y <= (u.power as Vector2i).x and (u.life as Vector2i).y <= (u.life as Vector2i).x, "utilities hold: %s" % hm.utility_text())
-	var placed := 0
-	while true:
-		var spots: Array = hm.free_spots("ops")
-		if spots.is_empty():
-			break
-		hm.place("ops", spots[0].x, spots[0].y)
-		placed += 1
-		if placed > 20:
-			break
-	var room_left: Array = hm.free_spots("corridor")
-	var why: String = hm.place_lock("ops", room_left[0].x, room_left[0].y) if not room_left.is_empty() else "power"
-	ok(hm.free_spots("ops").is_empty() and (why.contains("power") or why.contains("life")), "modules stop when the power or life support runs out (%s)" % why)
-	var rs: Array = hm.free_spots("reactor")
-	ok(not rs.is_empty() and hm.place("reactor", rs[0].x, rs[0].y) > 0, "a reactor adds power")
-	var ls: Array = hm.free_spots("lifesup")
-	ok(not ls.is_empty() and hm.place("lifesup", ls[0].x, ls[0].y) > 0, "life support adds life support")
+	var rg: int = hm.buy("range")
+	var c: Dictionary = hm.cell(rg)
+	var arm: Dictionary = hm.cells_of("armoury")[0]
+	ok(rg > 0 and float(g.S.credits) == cr - float(hm.MODULES.range.cost), "the firing range costs %d" % int(hm.MODULES.range.cost))
+	ok(str(c.wing) == "west" and int(c.y) == 0 and int(c.x) + hm.size_of("range").x == int(arm.x), "it joins the far west end of the armoury wing")
+	ok(hm.links().any(func(l): return (int(l.a) == rg or int(l.b) == rg)), "and opens into the armoury")
+	var st1: int = hm.buy("storage")
+	var st2: int = hm.buy("storage")
+	ok(hm.cell(st2).x > hm.cell(st1).x and hm.cell(st1).x > hm.cells_of("workshop")[0].x, "racks line up east of the workshop")
+	hm.buy("storage")
+	ok(hm.buy_lock("storage").contains("3"), "the workshop wing holds three racks")
+	ok(hm.item_cap() == hm.HUB_RACKS + 3 * hm.ITEMS_PER_STORAGE, "each rack adds storage")
+	var gy: int = hm.buy("hydro")
+	ok(str(hm.cell(gy).wing) == "south" and int(hm.cell(gy).y) > int(hm.cells_of("quarters")[0].y), "the garden goes south of your quarters")
+	var b1: int = hm.buy("hangar_s")
+	var b2: int = hm.buy("hangar_s")
+	var bay0: Dictionary = hm.wing_cells("north")[0]
+	ok(int(hm.cell(b1).y) == -1 and int(hm.cell(b2).y) == -1 and (int(hm.cell(b1).x) < 0) != (int(hm.cell(b2).x) < 0), "new bays fill the hangar row on both sides")
+	ok(bay0.x <= hm.cell(b1).x or bay0.x <= hm.cell(b2).x, "west to east along the north side")
+	# no doors between wings: only along a wing and into the hub
+	var wing := {}
+	for cc in hm.cells():
+		wing[int(cc.id)] = str(cc.get("wing", "hub"))
+	ok(hm.links().all(func(l): return wing[int(l.a)] == wing[int(l.b)] or wing[int(l.a)] == "hub" or wing[int(l.b)] == "hub"), "wings meet only at the hub")
 	# selling
-	ok(hm.remove_lock(hm.cells_of("core")[0].id) != "", "the command hub can't be sold")
-	ok(hm.remove_lock(id) == "That would cut off other modules", "a corridor holding modules up can't go")
+	ok(hm.remove_lock(hm.cells_of("core")[0].id) != "", "the hub can't be sold")
+	ok(hm.remove_lock(int(arm.id)) != "", "nor a wing's first room")
 	cr = float(g.S.credits)
-	ok(hm.remove(t2) and is_equal_approx(float(g.S.credits), cr + 2500.0), "selling refunds half")
-	ok(hm.remove(id), "then the corridor can go")
-	# reactor can't be sold while modules need it
-	var rid: int = int(hm.cells_of("reactor")[0].id)
-	ok(hm.utilities_ok(hm.utilities("", rid)) or hm.remove_lock(rid).contains("power"), "a reactor others draw on stays")
+	ok(hm.remove(gy) and is_equal_approx(float(g.S.credits), cr + float(hm.MODULES.hydro.cost) * hm.SELL_BACK), "selling refunds half")
+	ok(hm.remove(st1) and hm.cell(st2).x == hm.cells_of("workshop")[0].x + hm.size_of("workshop").x, "the wing closes up behind a sold room")
 	# themes
 	cr = float(g.S.credits)
 	ok(hm.set_theme("ember") and str(hm.st().theme) == "ember" and float(g.S.credits) == cr - hm.THEME_PRICE, "repainting the base costs %d" % int(hm.THEME_PRICE))
 	ok(not hm.set_theme("plaid") and not hm.set_theme("ember"), "only real themes, and not the one you have")
 	var pal: ImageTexture = preload("res://src/stations/home_base.gd").themed_palette(Color("#a86a48"), 0.7)
 	ok(pal.get_width() == 256, "themes tint the palette the walls and floors use")
+	var wpal: ImageTexture = preload("res://src/stations/home_base.gd").themed_palette(Color("#f2f6f9"), 0.7, 0.75)
+	ok(wpal.get_image().get_pixel(10, 0).get_luminance() > 0.5, "the atelier theme lifts the plating to white panels")
 	# persistence
 	var path := "user://test_base_custom.save"
 	var n: int = hm.cells().size()
 	g.saver.save(path)
 	g.S = g.new_state(true)
 	g.saver.load_game(path)
-	ok(hm.cells().size() == n and str(hm.st().theme) == "ember", "the base layout and theme survive a save")
+	ok(hm.cells().size() == n and str(hm.st().theme) == "ember" and hm.is_hub(), "the base and its theme survive a save")
 	for e in ["", ".bak1", ".bak2"]:
 		if FileAccess.file_exists(path + e):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path + e))
@@ -3471,11 +3487,8 @@ func test_base_custom():
 	var room = enter_home_base()
 	room.open_modal(preload("res://src/stations/base_panels.gd").Planner.new(g, room))
 	var pl = room.modal
-	pl.pick = "corridor"
-	var fs: Array = hm.free_spots("corridor")
 	var before: int = hm.cells().size()
-	pl.clicked(fs[0])
-	ok(hm.cells().size() == before + 1 and pl.dirty, "the planner places a module where you click")
+	ok(pl.buy_room("trophy") and hm.cells().size() == before + 1 and pl.dirty, "the planner builds a room in its wing")
 	pl.close()
 	room.relayout()
 	var nr = g.exchange.node

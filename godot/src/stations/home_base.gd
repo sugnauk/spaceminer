@@ -123,6 +123,12 @@ var range_score := 0
 var buddy
 var rng := RandomNumberGenerator.new()
 var aim := Vector2.RIGHT
+## v0.175 hub base: the round hub, its holo mission table (centre, room
+## space) and the galaxy it shows.
+var hub := false
+var hub_holo := Vector2.INF
+var holo_stars: Array = []      # [unit-disc point, system index]
+var holo_lanes: Array = []      # [a, b] indexes into holo_stars
 
 func setup(game, o := {}):
 	g = game
@@ -130,6 +136,7 @@ func setup(game, o := {}):
 	# v0.77: a station you own walks with its own layout
 	g.home.use_site(int(o.get("wi", g.base.base_wi())))
 	rng.seed = 9091
+	hub = g.home.is_hub()
 	var th: Dictionary = g.home.theme()
 	bg = ColorRect.new()
 	bg.color = Color("#04060a")
@@ -143,9 +150,9 @@ func setup(game, o := {}):
 	# walls and floors draw with the theme's colours mixed into the palette
 	wvox = Voxel.new(null)
 	wvox.draw_fn = draw_walls
-	style(wvox, Color(str(th.wall)), 0.7)
+	style(wvox, Color(str(th.wall)), 0.7, float(th.get("lift", 0.0)))
 	fvox = Voxel.new(null)
-	style(fvox, Color(str(th.floor)), 0.75)
+	style(fvox, Color(str(th.floor)), 0.75, float(th.get("flift", 0.0)))
 	apply_theme()
 	build()
 	relight(th)
@@ -166,7 +173,9 @@ func setup(game, o := {}):
 	# arrive by the lift in the command hub
 	var core: Dictionary = first_room("core")
 	if not core.is_empty():
-		player.p = at(core, 2.5, 3.2)
+		player.p = at(core, 5.0, 6.6) if hub else at(core, 2.5, 3.2)
+		if hub:
+			player.face = -PI * 0.5
 	# v0.28: landed (or woke up) at home: in your ship's bay, at the lift
 	# up from your hangar where your ship waits
 	if bool(o.get("at_bay", false)):
@@ -194,21 +203,25 @@ func setup(game, o := {}):
 		buddy = Follow.new(g, self)
 		add_child(buddy)
 	cam = player.p
+	var refund := float(g.home.st().get("refund", 0.0))
+	if g.home.site < 0 and refund > 0.0:
+		g.home.st().refund = 0.0
+		g.notify("Your base now grows round its new hub. %s CR refunded for rooms it no longer needs." % g.fmt(refund), Color("#7fe6ff"))
 	_process(0.0)
 
 ## Shader look shared by the three voxel layers; k mixes a colour into the
 ## palette (0 = the plain palette).
-func style(v, col: Color, k: float):
+func style(v, col: Color, k: float, lift := 0.0):
 	var th: Dictionary = g.home.theme()
 	# v0.153 cosy interiors: a dim ambient leaning to the theme's tone, the
 	# light itself from the lamp pools (relight())
-	InteriorLight.mood(v.material, "home")
+	InteriorLight.mood(v.material, "atelier" if g.home.is_hub() else "home")
 	var amb: Color = v.material.get_shader_parameter("amb_col")
 	v.material.set_shader_parameter("amb_col", amb.lerp(Color(str(th.amb)), 0.35))
 	v.material.set_shader_parameter("bands", 14.0)
 	v.material.set_shader_parameter("grain", 0.08)
 	if k > 0.0:
-		v.material.set_shader_parameter("palette", themed_palette(col, k))
+		v.material.set_shader_parameter("palette", themed_palette(col, k, lift))
 
 ## v0.153 cosy interiors (src/art/interior_light.gd): every room lit by
 ## a grid of ceiling pools in a colour that suits it (warm amber where you
@@ -252,7 +265,9 @@ func relight(th: Dictionary):
 		lm.apply(v.material)
 
 ## The voxel palette with a colour multiplied into every swatch.
-static func themed_palette(col: Color, k: float) -> ImageTexture:
+## lift (v0.175, the white atelier theme) also raises every swatch toward
+## the colour itself, so dark plating reads as pale panels.
+static func themed_palette(col: Color, k: float, lift := 0.0) -> ImageTexture:
 	var img: Image = (load(Voxel.DIR + "palette.png") as Texture2D).get_image()
 	img.decompress()
 	img.convert(Image.FORMAT_RGBA8)
@@ -261,7 +276,14 @@ static func themed_palette(col: Color, k: float) -> ImageTexture:
 	for x in range(img.get_width()):
 		var c := img.get_pixel(x, 0)
 		var tc := Color(c.r * m.r, c.g * m.g, c.b * m.b, c.a)
-		img.set_pixel(x, 0, c.lerp(Color(clampf(tc.r, 0, 1), clampf(tc.g, 0, 1), clampf(tc.b, 0, 1), c.a), k))
+		var o := c.lerp(Color(clampf(tc.r, 0, 1), clampf(tc.g, 0, 1), clampf(tc.b, 0, 1), c.a), k)
+		if lift > 0.0:
+			# keep each swatch's shading, lifted into the theme's pale range
+			var l2 := o.r * 0.3 + o.g * 0.55 + o.b * 0.15
+			o = Color(col.r, col.g, col.b, o.a) * lerpf(1.0, 0.55 + l2 * 0.9, 1.0 - lift * 0.5)
+			o = c.lerp(o, lift)
+			o.a = c.a
+		img.set_pixel(x, 0, o)
 	return ImageTexture.create_from_image(img)
 
 func slot_of(key: String) -> int:
@@ -320,6 +342,47 @@ func carve(r: Rect2i, id: int):
 			if not tiles.has(q):
 				tiles[q] = id
 
+## v0.175 a hub base is one open space (Angus: "mostly connected"): rooms
+## in a wing open into each other along the whole shared wall, and the hub
+## opens into each wing through a wide arch reaching into its round floor.
+func open_arch(q: Vector2i, d: Vector2i, ra: Dictionary, rb: Dictionary):
+	var a_core := str(ra.key) == "core"
+	var b_core := str(rb.key) == "core"
+	var core := a_core or b_core
+	if d.x == 1:
+		var ex := (q.x + 1) * CW
+		var y0 := q.y * CH + (CH / 2 - 2 if core else 1)
+		var y1 := q.y * CH + (CH / 2 + 1 if core else CH - 2)
+		var x0 := ex - 1 - (2 if a_core else 0)
+		var x1 := ex + (2 if b_core else 0)
+		carve(Rect2i(x0, y0, x1 - x0 + 1, y1 - y0 + 1), int(ra.id))
+	else:
+		var ey := (q.y + 1) * CH
+		var x0b := q.x * CW + (CW / 2 - 2 if core else 1)
+		var x1b := q.x * CW + (CW / 2 + 1 if core else CW - 2)
+		var y0b := ey - 1 - (2 if a_core else 0)
+		var y1b := ey + (2 if b_core else 0)
+		carve(Rect2i(x0b, y0b, x1b - x0b + 1, y1b - y0b + 1), int(ra.id))
+
+## The hub's round floor: the ellipse inside its rect, so the walls step
+## round it. Doors meet it at the middle of each side.
+func carve_round(r: Rect2i, id: int):
+	var c := Vector2(r.position) + Vector2(r.size) * 0.5
+	var rad := Vector2(r.size) * 0.5 + Vector2(0.35, 0.35)
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			var d := (Vector2(x, y) + Vector2(0.5, 0.5) - c) / rad
+			if d.length_squared() <= 1.0:
+				var q := Vector2i(x, y)
+				if not tiles.has(q):
+					tiles[q] = id
+
+## How far a tile is from the hub's centre (0 centre, 1 at the wall).
+func hub_d(r: Dictionary, q: Vector2i) -> float:
+	var rr: Rect2i = r.rect
+	var c := Vector2(rr.position) + Vector2(rr.size) * 0.5
+	return ((Vector2(q) + Vector2(0.5, 0.5) - c) / (Vector2(rr.size) * 0.5)).length()
+
 func add_prop(nm: String, p: Vector2, slot: int, ang := 0.0, solid := Vector2.ZERO, lift := 0.0, order = null, sc := 1.0):
 	props.append([nm, p, ang, slot, lift, p.y if order == null else float(order), sc])
 	if solid != Vector2.ZERO:
@@ -351,12 +414,18 @@ func build():
 		room_by_id[int(c.id)] = r
 	# floors: rooms first (they own their tiles), then doors and corridor arms
 	for r in rooms:
-		carve(r.rect, int(r.id))
+		if hub and str(r.key) == "core":
+			carve_round(r.rect, int(r.id))
+		else:
+			carve(r.rect, int(r.id))
 	for l in g.home.links():
 		var q: Vector2i = l.q
 		var d: Vector2i = l.d
 		var ra: Dictionary = room_by_id[int(l.a)]
 		var rb: Dictionary = room_by_id[int(l.b)]
+		if hub:
+			open_arch(q, d, ra, rb)
+			continue
 		if d.x == 1:
 			var ex := (q.x + 1) * CW
 			var y0 := q.y * CH + CH / 2 - 1
@@ -407,6 +476,44 @@ func build():
 		build_room(r, berth)
 		lamps.append((Vector2(r.rect.position) + Vector2(r.rect.size) * 0.5) * T)
 
+## v0.175 the hub: the holo mission table in the middle (E: the Contracts
+## board), the base planner and the galaxy map at consoles either side of
+## the north door, seats and plants round the ring.
+func build_hub(r: Dictionary, berth: Dictionary):
+	var rs := int(r.slot)
+	var c := at(r, 5.0, 4.0)
+	hub_holo = c
+	add_prop("vx_int_table", c, rs, 0.0, Vector2(60, 34), 0.0, null, 2.5)
+	holo_tables.append(c)
+	add_station("ops", c + Vector2(0, 1.9 * T), r, "Holo table: missions (Contracts board)")
+	add_prop("vx_int_terminal", at(r, 1.9, 1.0), rs, 0.0, Vector2(12, 10))
+	add_station("planner", at(r, 1.9, 1.9), r, "Base planner: expand your wings, theme")
+	add_prop("vx_int_terminal", at(r, 8.1, 1.0), rs, 0.0, Vector2(12, 10))
+	add_station("map", at(r, 8.1, 1.9), r, "Galaxy map")
+	add_prop("vx_int_crew_seat", at(r, 1.7, 4.0), FLOOR_SLOT, 0.0, Vector2(16, 14))
+	add_prop("vx_int_crew_seat", at(r, 8.3, 4.0), FLOOR_SLOT, PI, Vector2(16, 14))
+	add_prop("vx_int_plant", at(r, 2.2, 6.4), rs, 0.0, Vector2(12, 12))
+	add_prop("vx_int_plant", at(r, 7.8, 6.4), rs, 0.0, Vector2(12, 12))
+	if not berth.values().has(int(g.S.hull_id)):
+		# the ship you fly has no bay big enough: it waits on the pad below
+		add_prop("vx_int_lift", at(r, 7.6, 5.4), TRIM_SLOT, 0.0, Vector2(40, 24))
+		add_station("lift", at(r, 7.6, 6.6), r, "Lift down to the landing pad")
+	# the galaxy over the table: every system on a disc, the open lanes
+	holo_stars.clear()
+	holo_lanes.clear()
+	var lo := Vector2(INF, INF)
+	var hi := -lo
+	for sy in g.db.systems:
+		lo = lo.min(sy.pos)
+		hi = hi.max(sy.pos)
+	var mid := (lo + hi) * 0.5
+	var span := maxf(1.0, maxf(hi.x - lo.x, hi.y - lo.y) * 0.5)
+	for i in range(g.db.systems.size()):
+		holo_stars.append([(Vector2(g.db.systems[i].pos) - mid) / span, i])
+	for l in g.db.routes:
+		if not bool(l.get("hidden", false)):
+			holo_lanes.append([int(l.ia), int(l.ib)])
+
 ## One floor tile, by room kind: plating, a carpet in the room's colour,
 ## hangar decking with hazard edges, range lanes, garden grates.
 func floor_tile(r: Dictionary, q: Vector2i):
@@ -419,8 +526,11 @@ func floor_tile(r: Dictionary, q: Vector2i):
 	var lx := q.x - rect.position.x
 	var ly := q.y - rect.position.y
 	if not inside:
-		nm = "vx_int_floor_line"
-		slot = TRIM_SLOT
+		if not hub:
+			nm = "vx_int_floor_line"
+			slot = TRIM_SLOT
+	elif hub and key == "core":
+		pass                            # plain white deck; the light ring is drawn (draw_fx)
 	elif key.begins_with("hangar"):
 		var edge := lx == 0 or ly == 0 or lx == rect.size.x - 1 or ly == rect.size.y - 1
 		nm = "vx_int_floor_hazard" if edge else "vx_int_bay_floor"
@@ -450,6 +560,8 @@ func build_room(r: Dictionary, berth: Dictionary):
 	var h := (r.rect as Rect2i).size.y
 	var rs := int(r.slot)
 	match str(r.key):
+		"core" when hub:
+			build_hub(r, berth)
 		"core":
 			if not berth.values().has(int(g.S.hull_id)):
 				# the ship you fly has no bay big enough: it waits on the pad below
@@ -815,6 +927,8 @@ func interact():
 			open_modal(CraftWin.Bench.new(g, self, "galley"))
 		"trophy":
 			open_modal(Panels.Trophies.new(g, self, int(s.i)))
+		"map":
+			g.ui.open("win_map")
 		"ops":
 			g.ui.open("c_all")      # the mission terminal is the Contracts app (v0.28)
 		"hire":
@@ -1110,8 +1224,10 @@ func draw_decor(v):
 ## Holo map over the ops table, bullets and sparks (room space).
 func draw_fx():
 	var vt: float = vox.view_tan
+	if hub_holo != Vector2.INF and visible_at(hub_holo, 120.0):
+		draw_hub_holo(hub_holo - Vector2(0, 30.0 * vt), vt)
 	for hp in holo_tables:
-		if not visible_at(hp, 80.0):
+		if hp == hub_holo or not visible_at(hp, 80.0):
 			continue
 		var c: Vector2 = hp - Vector2(0, 22.0 * vt)
 		var rr := 34.0
@@ -1138,6 +1254,79 @@ func draw_fx():
 	for s in sparks:
 		var q2: Vector2 = s.p - Vector2(0, 20.0 * vt)
 		fx.draw_circle(q2, 6.0 * float(s.t) / 0.4, Color(1.0, 0.8, 0.4, float(s.t) / 0.4))
+
+## The hub's hologram: the galaxy as a tilted, slowly turning disc of
+## stars and lanes, your base's system warm, systems with jobs for you
+## pinned amber, the tracked job's red and pulsing, scan rings round it.
+func draw_hub_holo(c: Vector2, vt: float):
+	# the light ring set into the floor round the table, and its dais glow
+	var fc := c + Vector2(0, 30.0 * vt)
+	var cy := Color(0.35, 0.9, 1.0)
+	for k in range(2):
+		var rad := Vector2(3.6, 2.9) * T * (1.0 + k * 0.06)
+		var fl := PackedVector2Array()
+		for i in range(65):
+			var a := float(i) / 64.0 * TAU
+			fl.append(fc + Vector2(cos(a) * rad.x, sin(a) * rad.y))
+		fx.draw_polyline(fl, Color(cy, 0.5 - k * 0.3 + 0.08 * sin(t * 2.0)), 2.0 - k)
+	var dais := PackedVector2Array()
+	for i in range(40):
+		var a2 := float(i) / 40.0 * TAU
+		dais.append(fc + Vector2(cos(a2) * 2.2 * T, sin(a2) * 1.6 * T))
+	fx.draw_colored_polygon(dais, Color(0.3, 0.85, 1.0, 0.07))
+	var rr := 62.0
+	var sq := clampf(vt, 0.35, 0.8)          # the disc lies flat: squash it
+	var cyan := Color(0.35, 0.9, 1.0)
+	var rot := t * 0.06
+	var pt := func(u: Vector2) -> Vector2:
+		var v := u.rotated(rot)
+		return c + Vector2(v.x, v.y * sq) * rr
+	# glow, rim, rotating scan ring
+	fx.draw_circle(c, rr * 1.05, Color(0.2, 0.75, 1.0, 0.06))
+	for k in range(3):
+		var a0 := t * (0.5 + k * 0.2) + k * 2.0
+		var pts := PackedVector2Array()
+		for i in range(25):
+			var a := a0 + float(i) / 24.0 * TAU * (0.35 + k * 0.15)
+			pts.append(c + Vector2(cos(a), sin(a) * sq) * rr * (1.0 + k * 0.08))
+		fx.draw_polyline(pts, Color(cyan, 0.45 - k * 0.12), 1.0)
+	var ring := PackedVector2Array()
+	for i in range(49):
+		var a := float(i) / 48.0 * TAU
+		ring.append(c + Vector2(cos(a), sin(a) * sq) * rr)
+	fx.draw_polyline(ring, Color(cyan, 0.55), 1.0)
+	# lanes and stars
+	for l in holo_lanes:
+		if l[0] < holo_stars.size() and l[1] < holo_stars.size():
+			fx.draw_line(pt.call(holo_stars[l[0]][0]), pt.call(holo_stars[l[1]][0]), Color(cyan, 0.18), 0.6)
+	var jobs := {}
+	var tracked := -1
+	if g.get("marks") != null:
+		for tg in g.marks.targets():
+			jobs[int(tg.si)] = true
+		var tk: Dictionary = g.marks.tracked()
+		if not tk.is_empty():
+			tracked = int(tk.si)
+	var home: int = g.db.system_of(g.base.base_wi())
+	for s in holo_stars:
+		var p: Vector2 = pt.call(s[0])
+		var si: int = int(s[1])
+		var tw := 0.55 + 0.45 * sin(t * 2.0 + si * 1.7)
+		fx.draw_circle(p, 1.3, Color(0.7, 0.95, 1.0, 0.5 + 0.4 * tw))
+		if si == home:
+			fx.draw_circle(p, 2.6, Color(1.0, 0.78, 0.4, 0.9))
+			fx.draw_arc(p, 5.0, 0.0, TAU, 16, Color(1.0, 0.78, 0.4, 0.5), 0.8)
+		if jobs.has(si):
+			var pin := Color(1.0, 0.25, 0.22) if si == tracked else Color(1.0, 0.72, 0.3)
+			var up := p - Vector2(0, 9.0)
+			fx.draw_line(p, up, Color(pin, 0.7), 0.8)
+			fx.draw_circle(up, 2.2, pin)
+			if si == tracked:
+				var k2 := fmod(t * 0.8, 1.0)
+				fx.draw_arc(p, 3.0 + k2 * 10.0, 0.0, TAU, 20, Color(pin, 1.0 - k2), 1.0)
+	# a column of light from the table to the disc
+	fx.draw_line(c + Vector2(0, 30.0 * vt), c, Color(cyan, 0.25), 6.0)
+	fx.draw_line(c + Vector2(0, 30.0 * vt), c, Color(cyan, 0.5), 1.5)
 
 ## Screen position of a room point at a height above the floor.
 func to_screen(p: Vector2, h := 0.0) -> Vector2:
