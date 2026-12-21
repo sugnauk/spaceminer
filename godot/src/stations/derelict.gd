@@ -1031,8 +1031,8 @@ func _unhandled_input(e: InputEvent):
 	if dead or leaving or g == null or g.controls.ui_captures(e) or get("pfly") != null:
 		return
 	var c = g.controls
-	# the wheel changes weapon here, so only the pad and a pinch zoom
-	if FootZoom.handle(e, false):
+	# the wheel zooms here too (controls audit); guns are on 1-5 and X
+	if FootZoom.handle(e):
 		get_viewport().set_input_as_handled()
 		return
 	if c.hit(e, "roll"):
@@ -3605,7 +3605,7 @@ func feed_suit():
 	var gd: Dictionary = g.personal.gun()
 	var ammo := "RELOADING" if float(player.reload) > 0.0 else "%d / %d" % [int(player.ammo), int(stats().mag)]
 	var ng: int = g.personal.st().guns.size()
-	var keys: String = g.controls.fill("{medpen} heal  ·  {grenade} grenade x%d  ·  {melee} strike  ·  {roll} roll  ·  {reload} reload  ·  {ads} aim  ·  " % grenades() + ("{suit_light} light  ·  " if SiteDark.usable(self) and not dark.is_empty() else "") + ("{gun_prev}/{gun_next} guns" if g.controls.shown_device() == "pad" else ("1-%d guns" % ng if ng > 1 else "one gun drawn")))
+	var keys: String = g.controls.fill("{medpen} heal  ·  {grenade} grenade x%d  ·  {melee} strike  ·  {roll} roll  ·  {reload} reload  ·  {ads} aim  ·  " % grenades() + ("{suit_light} light  ·  " if SiteDark.usable(self) and not dark.is_empty() else "") + ("{gun_prev}/{gun_next} guns" if g.controls.shown_device() == "pad" else ("1-%d or {gun_prev}/{gun_next} guns" % ng if ng > 1 else "one gun drawn")))
 	if g.get("loadout") != null:
 		var lo = g.loadout
 		var inv_line: String = g.controls.fill("Inventory %d / %d slots  ·  {win_inventory} open" % [lo.used(), lo.capacity()]) + ("  ·  robots hauling %d" % hauling() if hauling() > 0 else "")

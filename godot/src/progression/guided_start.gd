@@ -587,7 +587,7 @@ func move_keys() -> String:
 		return "the left stick"
 	return "%s %s %s %s" % [key("move_up", "W"), key("move_left", "A"), key("move_down", "S"), key("move_right", "D")]
 
-## On foot the scenes use E (or Enter) to use things and Space to launch;
+## On foot the scenes use E (or Enter) to use things and hold thrust to launch;
 ## an "interact" / "launch" action takes over when one is bound.
 func use_key() -> String:
 	return key("interact", "E")
@@ -598,8 +598,12 @@ func use_key_flight() -> String:
 		return "USE"
 	return key("use", "E")
 
+## How to launch from the pilot seat: "hold W" (thrust, the default since
+## the controls audit), or "press X" when a launch key is bound.
 func launch_key() -> String:
-	return key("launch", "SPACE")
+	if InputMap.has_action("launch") and not InputMap.action_get_events("launch").is_empty():
+		return "press " + key("launch", "SPACE")
+	return "hold " + key("move_up", "W")
 
 # ------------------------------------------------------------- objectives
 
@@ -616,7 +620,7 @@ func objective() -> Array:
 		"lift":
 			if base_bay():
 				return [hd, "Take the lift in your ship's bay (%s) down to your hangar." % use_key(),
-					"Or press %s at the bay console to ride down seated, straight into the launch. The lift is marked." % launch_key()]
+					"Or use the bay console (%s) to ride down seated, straight into the launch. The lift is marked." % use_key()]
 			return [hd, "Walk to the lift and press %s to ride down to your ship." % use_key(), "The lift is marked on the floor."]
 		"board":
 			var hs = scene()
@@ -628,10 +632,10 @@ func objective() -> Array:
 			if base_deck():
 				if float(ls.launch) >= 0.0:
 					return [hd, "Launching…", "The roof over your bay irises open and your ship lifts out."]
-				return [hd, "Press %s to launch." % launch_key(), "The roof over your bay opens. %s stands you up again." % use_key()]
+				return [hd, "At the helm, %s to launch." % launch_key(), "The roof over your bay opens. %s stands you up again." % use_key()]
 			if ls != null and "launch" in ls and float(ls.launch) >= 0.0:
 				return [hd, "Launching…", "Klaxon and beacons, the space door's slats lift, and you fly out through the shield."]
-			return [hd, "Press %s to launch." % launch_key(), "The hangar's space door opens ahead of you. %s stands you up again." % use_key()]
+			return [hd, "At the helm, %s to launch." % launch_key(), "The hangar's space door opens ahead of you. %s stands you up again." % use_key()]
 		"fly":
 			var fd := flight_done()
 			var parts: Array = ["Thrust: " + ("done" if fd.thrust else "%d%%" % int(100.0 * float(s.flown) / FLY_D)),

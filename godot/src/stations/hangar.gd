@@ -839,6 +839,9 @@ func _process(dt: float):
 		g.damage.step_fix(dt)
 	if arrive < 0.0 and launch < 0.0 and not player.seated and not busy and modal == null and not fixing:
 		walk(dt)
+	# hold thrust in the pilot seat to launch (controls audit)
+	if g.controls.seat_launch(dt, bool(player.seated) and arrive < 0.0 and launch < 0.0 and not busy and modal == null and not fixing and fly == null):
+		start_launch()
 	for n in npcs:
 		step_npc(n, dt)
 	step_bots(dt)
@@ -1743,7 +1746,7 @@ class Hud extends Control:
 		elif room.aboard and g.get("aboard") != null and g.aboard.alert_text() != "":
 			msg = g.aboard.alert_text()
 		elif room.player.seated:
-			msg = g.controls.fill("{interact} Leave pilot seat   {launch} Launch")
+			msg = g.controls.fill("{interact} Leave pilot seat   Hold {launch} Launch")
 		elif room.near is Dictionary:
 			msg = str(room.near.label) if str(room.near.kind) == "repair" else {"seat": "{interact} Take the pilot seat", "bench": "{interact} Crafting bench", "cargo": "{interact} Cargo hold and crates", "storage": "{interact} Ship storage",
 				"lift": "{interact} Lift into your base" if room.home else "{interact} Lift to the concourse", "board": "{interact} Board and launch",

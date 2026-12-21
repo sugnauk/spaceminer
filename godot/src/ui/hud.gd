@@ -853,23 +853,62 @@ func _prompt_line():
 	if not it.is_empty():
 		var held := str(it.get("held", ""))
 		items.append([key("use"), str(it.text) + (("  (" + held + ")") if held != "" else ""), func(): g.do_action("use")])
+	var ct := comms_target()
+	if ct != "":
+		items.append([key(["comms_yes"]), {"fence": "Black market", "prison": "Prison: your options"}.get(ct, ct), func(): open_comms()])
+	# what you are doing now leads: a fight, a trip or mining (context_prompts)
+	items.append_array(context_prompts().slice(0, 4))
 	var wl := act(["wristlink"])
 	items.append([key(wl), "Wristlink", func():
 		if g.get("wristlink") != null:
 			g.wristlink.toggle()])
 	items.append([key(["win_map"]), "Map", func(): ui.toggle("win_map")])
 	items.append([key(["command_wheel", "quick_menu"]), "Pilot console", func(): g.controls.open_quick()])
-	var ct := comms_target()
-	if ct != "":
-		items.append([key(["comms_yes"]), {"fence": "Black market", "prison": "Prison: your options"}.get(ct, ct), func(): open_comms()])
-	if g.total(g.S.cargo) > 0:
-		items.append([key("unload"), "Unload to transport", null])
-	var low: bool = g.fuel.frac() < 0.3
-	if low or g.total(g.S.cargo) >= int(g.ship.st.cap):
-		items.append([key("return"), "Return to drop-off", func(): g.do_action("return")])
-	if items.size() < 6:
-		items.append([key("mine"), "Mine / fire", null])
-	prompts.set_items(items.slice(0, 6))
+	prompts.set_items(items.slice(0, 9))
+
+## The keys for what you are doing in flight right now, as prompt items:
+## in a fight fire, missile (once locked), flares (a missile inbound) and
+## boost; travelling the course key, cruise and lightspeed; mining the
+## trigger, unload and return. Keys with no binding drop out.
+func context_prompts() -> Array:
+	var out: Array = []
+	var pl = g.get("pilot")
+	var fight: bool = pl != null and pl.engaged()
+	if fight:
+		var fk: Array = []
+		for a in ["fire_pointer", "mine"]:
+			if key(a) != "" and not key(a) in fk:
+				fk.append(key(a))
+		out.append([" / ".join(fk), "Fire", null])
+		var s: Dictionary = pl.st()
+		if pl.lock_id >= 0 and int(s.missiles) > 0:
+			out.append([key("missile"), "Missile" + ("" if pl.locked() else " (locking)"), func(): g.do_action("missile")])
+		if int(s.flares) > 0 and pl.m_tgt.has(-1):
+			out.append([key("flares"), "Flares: missile inbound", func(): g.do_action("flares")])
+		if float(g.ship.st.get("boost", 1.0)) > 1.0:
+			out.append([key("boost"), "Boost (hold)", null])
+	else:
+		var nv = g.get("nav")
+		if nv != null and g.get("marks") != null:
+			if nv.paused():
+				out.append([key("nav"), "Resume course", func(): g.do_action("nav")])
+			elif not nv.active() and g.marks.tracked_key() != "":
+				out.append([key("nav"), "Course to mission", func(): g.do_action("nav")])
+		var low: bool = g.fuel.frac() < 0.3
+		var full: bool = g.total(g.S.cargo) >= int(g.ship.st.cap)
+		if low or full:
+			out.append([key("return"), "Return to drop-off", func(): g.do_action("return")])
+		if g.total(g.S.cargo) > 0:
+			out.append([key("unload"), "Unload to transport", null])
+		if not full and g.ship.has_method("pick_target") and not g.ship.pick_target(false, Vector2.ZERO).is_empty():
+			out.append([key("mine"), "Mine (hold)", null])
+		elif not (nv != null and nv.active()) and not g.ship.cruising():
+			out.append([key("cruise"), "Cruise (hold)", null])
+	var keep: Array = []
+	for it in out:
+		if str(it[0]) != "":
+			keep.append(it)
+	return keep
 
 # --------------------------------------------------------------- comms
 
