@@ -542,7 +542,12 @@ class Storage extends CharPanels.Base:
 
 ## Ship workshop: repairs, paint, mods and stored equipment.
 class Workshop extends CharPanels.Base:
-	func _init(game, r):
+	## v0.181 "all" (an owned station's workshop), "workshop" (a hub's
+	## upgrade bay: repairs and fitting) or "paint" (its paint and mods bay)
+	var mode := "all"
+
+	func _init(game, r, m := "all"):
+		mode = m
 		super(game, r)
 
 	func accent() -> Color:
@@ -551,9 +556,13 @@ class Workshop extends CharPanels.Base:
 	func rebuild():
 		clear()
 		var hm = g.home
-		var rf = g.purchases.refit
 		var hi := int(g.S.hull_id)
 		var h: Dictionary = g.db.hull(hi)
+		if mode == "paint":
+			heading("PAINT AND MODS BAY", "Your %s in the spray booth: a new coat of paint, or a hull mod fitted." % str(h.name))
+			paint_rows(hi)
+			box.add_child(g.ui.btn("Done", close))
+			return
 		heading("SHIP WORKSHOP", "Working on your %s. Repairs here cost %d%% of station prices." % [str(h.name), int(Home.REPAIR_DISCOUNT * 100.0)])
 		var rc: float = hm.repair_cost()
 		box.add_child(g.ui.btn("Repair everything: %s CR" % g.fmt(rc) if rc > 0.0 else "Nothing to repair", func():
@@ -561,6 +570,23 @@ class Workshop extends CharPanels.Base:
 				g.notify("Repaired in your own workshop", Color("#8fe07a"))
 			rebuild(), rc <= 0.0 or float(g.S.credits) < rc))
 		box.add_child(HSeparator.new())
+		if mode == "all":
+			paint_rows(hi)
+		elif not hm.can_paint():
+			box.add_child(g.ui.wrap_lbl("Paint and hull mods: build a paint and mods bay in the east wing (base planner, %s CR), or use a station's paint shop." % g.fmt(hm.cost_of("paint")), 8, g.ui.C_DIM, 300))
+		else:
+			box.add_child(g.ui.wrap_lbl("Paint and hull mods are done next door, in your paint and mods bay.", 8, g.ui.C_DIM, 300))
+		stored_rows()
+		box.add_child(g.ui.btn("Done", close))
+
+	func close():
+		# a new coat shows at once on the bay's ship and the booth's
+		if room != null and room.has_method("repaint"):
+			room.repaint()
+		super()
+
+	func paint_rows(hi: int):
+		var rf = g.purchases.refit
 		box.add_child(g.ui.lbl("PAINT", 8, accent().lightened(0.4)))
 		var flow := HFlowContainer.new()
 		for p in rf.paints_for(hi):
@@ -580,7 +606,9 @@ class Workshop extends CharPanels.Base:
 			box.add_child(g.ui.btn(("✓ " if has else "") + "%s  ·  %s" % [str(m.name), str(m.desc)], func():
 				rf.buy_mod(hi, mk)
 				rebuild(), has or not rf.can_mod(hi, mk)))
-		var eq: Array = hm.stored_equipment()
+
+	func stored_rows():
+		var eq: Array = g.home.stored_equipment()
 		box.add_child(g.ui.lbl("STORED EQUIPMENT", 8, accent().lightened(0.4)))
 		if eq.is_empty():
 			box.add_child(g.ui.lbl("Nothing in storage.", 8, g.ui.C_DIM))
@@ -591,7 +619,6 @@ class Workshop extends CharPanels.Base:
 				if g.equip(sl, ix):
 					g.notify("Fitted: " + str(e.name), Color("#8fe07a"))
 				rebuild()))
-		box.add_child(g.ui.btn("Done", close))
 
 ## The trophy room's pedestals.
 class Trophies extends CharPanels.Base:

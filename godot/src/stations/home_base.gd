@@ -66,10 +66,11 @@ const TRIM_SLOT := 62            # the theme's trim
 const NPC_SLOT := 51
 const ROOM_SLOTS := {"hangar_s": 48, "hangar_m": 48, "hangar_l": 48, "hangar_xl": 48, "workshop": 48, "ore": 48,
 	"core": 49, "ops": 49, "corridor": 49, "storage": 50, "trophy": 50, "armoury": 51, "range": 51,
-	"quarters": 52, "hire": 52, "hydro": 53, "lifesup": 53, "reactor": 55}
+	"quarters": 52, "hire": 52, "paint": 52, "hydro": 53, "lifesup": 53, "reactor": 55}
 const SLOT_COLS := {48: "#e0823a", 49: "#3a8fd8", 50: "#d9a522", 51: "#c8303a", 52: "#d03a8a", 53: "#4ec26a", 55: "#ffb347"}
 ## Bays: the ship you fly wears its paint; one more hull can too.
 const BAY_SLOTS := [54, 63]
+const PAINT_SLOT := 57          # v0.181 the ship in the paint bay's booth, in its paint
 const BAY_SCALE := {"S": 1.2, "M": 1.5, "L": 1.9, "XL": 2.2}
 const BULLET_SPEED := 900.0
 const TARGET_DOWN := 1.4
@@ -109,6 +110,7 @@ var fit_armed := ["", -10.0]    # [fitting, time]: press again to buy it
 var crate_spots: Array = []     # [pos, order]
 var holo_tables: Array = []     # room points for the ops holo
 var hull_spot: Array = []       # workshop platforms
+var paint_spot: Array = []      # v0.181 paint bays: [booth centre, west arm, east arm]
 var player := {"p": Vector2.ZERO, "face": PI * 0.5, "walk": 0.0, "moving": false, "cool": 0.0, "seated": false}
 var cam := Vector2.ZERO
 var near = null
@@ -745,6 +747,48 @@ func build_armoury(r: Dictionary):
 	cosy.append([at(r, 3.4, 7.0), T * 2.2, InteriorLight.WARM, 0.8])
 	cosy.append([at(r, 11.0, 1.2), T * 3.0, Color(1.0, 0.42, 0.38), 0.45])
 
+## v0.181 base revamp stage 5: a hub base's workshop. The upgrade bay's
+## platform shows the ship you fly as a hologram (repairs, fitting stored
+## gear); the workbench is the crafting bench; amber work lights. Paint and
+## hull mods moved next door to the paint and mods bay (build_paint).
+func build_workshop(r: Dictionary):
+	var rs := int(r.slot)
+	var w := float((r.rect as Rect2i).size.x)
+	var pc := at(r, 8.0, 3.8)
+	add_prop("vx_int_platform", pc, rs, 0.0, Vector2.ZERO, 0.0, -9000.0 + pc.y, 1.6)
+	hull_spot.append(pc)
+	solids.append(Rect2(pc - Vector2(60, 34), Vector2(120, 68)))
+	add_station("workshop", at(r, 8.0, 6.3), r, "Upgrade bay: repairs, fit stored gear")
+	add_prop("vx_at_workbench", at(r, 16.5, 0.85), rs, 0.0, Vector2(64, 20))
+	add_station("craft", at(r, 16.5, 2.1), r, "Crafting bench: ship mods, weapons, munitions")
+	add_prop("vx_at_tool_cart", at(r, 19.9, 2.4), rs, 0.0, Vector2(28, 16))
+	add_prop("vx_at_plant", at(r, 2.2, 0.8), rs, 0.0, Vector2(16, 14))
+	add_prop("vx_at_plant", at(r, w - 3.0, 6.8), rs, 0.0, Vector2(16, 14))
+	add_prop("vx_at_lamp", at(r, 13.2, 6.9), rs, 0.0, Vector2(10, 8))
+	add_prop("vx_at_chair_w", at(r, 14.4, 6.2), rs, 0.0, Vector2(24, 22))
+	npcs.append({"p": at(r, 13.0, 3.6), "model": "vx_chr_crew", "slot": rs, "face": PI, "t": 1.5})
+	cosy.append([at(r, 16.5, 1.4), T * 2.6, InteriorLight.WARM, 0.9])
+	cosy.append([at(r, 13.2, 6.9), T * 2.0, InteriorLight.WARM, 0.7])
+
+## v0.181 the paint and mods bay: a spray booth with your ship's hologram
+## between two paint robots, the paint shelves, the bay's console.
+func build_paint(r: Dictionary):
+	var rs := int(r.slot)
+	var c := at(r, 5.0, 3.7)
+	add_prop("vx_int_platform", c, rs, 0.0, Vector2.ZERO, 0.0, -9000.0 + c.y, 1.0)
+	solids.append(Rect2(c - Vector2(38, 22), Vector2(76, 44)))
+	var aw := at(r, 2.0, 5.6)
+	var ae := at(r, 8.0, 5.6)
+	add_prop("vx_at_paint_arm_e", aw, rs, 0.0, Vector2(24, 20))
+	add_prop("vx_at_paint_arm_w", ae, rs, 0.0, Vector2(24, 20))
+	paint_spot.append([c, aw + Vector2(18, -10), ae + Vector2(-18, -10)])
+	vox.set_tint(PAINT_SLOT, Refit.paint_color(g.S, int(g.S.hull_id)), Refit.paint_accent(g.S, int(g.S.hull_id)))
+	add_prop("vx_at_paint_rack", at(r, 6.2, 0.55), rs, 0.0, Vector2(60, 14))
+	add_prop("vx_at_console", at(r, 2.2, 0.9), rs, 0.0, Vector2(30, 16))
+	add_station("paint", at(r, 2.2, 1.8), r, "Paint and mods bay: repaint, hull mods")
+	add_prop("vx_at_tool_cart", at(r, 5.0, 6.7), rs, 0.0, Vector2(28, 16))
+	cosy.append([c, T * 2.4, Color(1.0, 0.6, 0.75), 0.5])
+
 ## The prompt at an empty armoury slot.
 func fit_label(k: String) -> String:
 	var f: Dictionary = Home.ARM_FIT[k]
@@ -847,6 +891,10 @@ func build_room(r: Dictionary, berth: Dictionary):
 			build_quarters(r)
 		"armoury" when hub:
 			build_armoury(r)
+		"workshop" when hub:
+			build_workshop(r)
+		"paint":
+			build_paint(r)
 		"quarters":
 			add_prop("vx_int_bunk", at(r, 8.5, 2.6), rs, 0.0, Vector2(22, 46), 0.0, at(r, 8.5, 2.6).y + 20.0)
 			add_station("bunk", at(r, 7.3, 2.8), r, "Rest: heal up, wake here")
@@ -1272,7 +1320,9 @@ func interact():
 		"storage":
 			open_modal(Panels.Storage.new(g, self))
 		"workshop":
-			open_modal(Panels.Workshop.new(g, self))
+			open_modal(Panels.Workshop.new(g, self, "workshop" if hub else "all"))
+		"paint":
+			open_modal(Panels.Workshop.new(g, self, "paint"))
 		"craft":
 			open_modal(CraftWin.Bench.new(g, self, "workshop"))
 		"galley":
@@ -1530,6 +1580,15 @@ func draw_room(v):
 				var sc := minf(150.0 / (float(s.w) * V), 1.4)
 				v.put(m, hp, t * 0.3, sc, Color(0, 0, 0.18 + 0.1 * sin(t * 3.0), 1), 14.0 + sin(t * 1.5) * 2.0, hp.y + 0.5)
 			v.add_light(hp, 30.0, 110.0, Color(0.45, 0.85, 1.0), 0.9)
+	# the paint bay: your ship turning slowly in the booth, in its paint
+	for ps in paint_spot:
+		var pp: Vector2 = ps[0]
+		if visible_at(pp, 100.0):
+			var m2 := "vx_ship_" + str(g.db.hull(int(g.S.hull_id)).key)
+			var s2 = v.sprite(m2)
+			if s2 != null:
+				v.put(m2, pp, PI * 0.5 + sin(t * 0.25) * 0.5, minf(90.0 / (float(s2.w) * V), 1.0), tint(PAINT_SLOT), 8.0, pp.y + 0.5)
+			v.add_light(pp, 30.0, 100.0, paint_col(), 0.7)
 	draw_armoury(v)
 	draw_storage(v)
 	draw_trophies(v)
@@ -1684,6 +1743,9 @@ func draw_fx():
 		fx.draw_circle(pts[0], 3.0, Color(1.0, 0.75, 0.3, 0.5 + 0.5 * sin(t * 5.0)))
 	if not arm_slots.is_empty():
 		draw_arm_slots(vt)
+	for ps in paint_spot:
+		if visible_at(ps[0], 100.0):
+			draw_spray(ps, vt)
 	if sleep_t >= 0.0:
 		draw_sleep(vt)
 	if ship != null and (launch >= 0.0 or arrive >= 0.0):
@@ -1694,6 +1756,31 @@ func draw_fx():
 	for s in sparks:
 		var q2: Vector2 = s.p - Vector2(0, 20.0 * vt)
 		fx.draw_circle(q2, 6.0 * float(s.t) / 0.4, Color(1.0, 0.8, 0.4, float(s.t) / 0.4))
+
+## v0.181 after a repaint: the booth's ship and the flown ship's bay.
+func repaint():
+	var hi := int(g.S.hull_id)
+	vox.set_tint(PAINT_SLOT, Refit.paint_color(g.S, hi), Refit.paint_accent(g.S, hi))
+	vox.set_tint(int(BAY_SLOTS[0]), Refit.paint_color(g.S, hi), Refit.paint_accent(g.S, hi))
+
+## The colour your ship is painted (the paint bay's mist and light).
+func paint_col() -> Color:
+	return Refit.paint_color(g.S, int(g.S.hull_id))
+
+## v0.181 the paint robots' spray: a fine mist in your ship's colour, in
+## short bursts from each arm towards the hull.
+func draw_spray(ps: Array, vt: float):
+	var col := paint_col()
+	var c: Vector2 = ps[0] - Vector2(0, 14.0 * vt)
+	for side in [1, 2]:
+		var on := fmod(t + float(side) * 1.3, 3.2) < 1.6
+		if not on:
+			continue
+		var a: Vector2 = ps[side] - Vector2(0, 46.0 * vt)
+		for k in range(14):
+			var u := fmod(t * 1.7 + float(k) * 0.071 + float(side) * 0.37, 1.0)
+			var sp := Vector2(sin(float(k) * 12.9898) * 8.0, cos(float(k) * 78.233) * 6.0) * u
+			fx.draw_circle(a.lerp(c, u * 0.8) + sp, 1.0 + u * 2.2, Color(col, 0.45 * (1.0 - u)))
 
 ## v0.180 the armoury's empty slots: a faint holo outline of the wall or
 ## pod that could stand there, the next one to fit brighter, with its price.

@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_armoury, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_armoury, test_base_workshop, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light]
 
 func run_all():
 	for s in suites():
@@ -3519,6 +3519,43 @@ func test_base_armoury():
 	room.relayout()
 	room = g.exchange.node
 	ok(room != null and room.stand_spots.size() == 2, "and it stands in the armoury")
+	leave_home_base()
+
+## v0.181 base revamp stage 5: the east wing. The workshop's upgrade bay
+## repairs and fits; paint and hull mods need the paint and mods bay;
+## racks and the refinery have their hub prices.
+func test_base_workshop():
+	var hm = g.home
+	ok(not hm.can_paint() and hm.cells_of("paint").is_empty(), "a new base has no paint bay")
+	g.S.credits = 100000.0
+	var pid: int = hm.buy("paint")
+	var ws: Dictionary = hm.cells_of("workshop")[0]
+	ok(pid > 0 and float(g.S.credits) == 90000.0 and str(hm.cell(pid).wing) == "east" and int(hm.cell(pid).x) > int(ws.x), "the paint and mods bay costs 10,000 and joins the east wing past the workshop")
+	ok(hm.can_paint(), "and you can paint and mod at home")
+	ok(hm.cost_of("storage") == 4000.0 and hm.cost_of("ore") == 18000.0, "racks 4,000, the refinery 18,000")
+	var cr := float(g.S.credits)
+	hm.buy("storage")
+	ok(float(g.S.credits) == cr - 4000.0, "a rack is charged at its hub price")
+	# a base from before keeps paint and mods: its bay comes free
+	var old := {"home": {"v": 2, "layout": "hub", "cells": [{"id": 1, "key": "core", "x": 0, "y": 0}, {"id": 2, "key": "workshop", "wing": "east", "x": 1, "y": 0}], "next_id": 3, "theme": "atelier"}}
+	hm.ensure(old)
+	ok(old.home.cells.any(func(c): return str(c.key) == "paint") and int(old.home.v) == 3, "an older base gets its paint bay free")
+	var bad := {"home": {"cells": [{"id": 1, "key": "nonsense", "x": 0, "y": 0}]}}
+	hm.ensure(bad)
+	ok(not bad.home.cells.any(func(c): return str(c.key) == "paint"), "a repaired base doesn't")
+	# in the base: the upgrade bay and the paint bay open their panels
+	var room = enter_home_base()
+	var kinds := {}
+	for s in room.stations:
+		kinds[str(s.kind)] = s
+	ok(kinds.has("workshop") and kinds.has("paint") and kinds.has("craft") and not room.paint_spot.is_empty(), "the workshop has its upgrade bay and bench, the paint bay its booth")
+	for k in ["workshop", "paint"]:
+		room.near = kinds[k]
+		room.player.seated = false
+		room.interact()
+		ok(room.modal != null and str(room.modal.mode) == k, "the %s opens its panel" % k)
+		room.modal.close()
+		room.modal = null
 	leave_home_base()
 
 ## #71, v0.175: buying and selling rooms in a hub base's wings, themes.

@@ -29,6 +29,12 @@ vx_at_kitchen      kitchen run against a north wall: fridge, counters,
                    sink, hob and oven, upper cupboards lit beneath
 vx_at_dining       round dining table for four, a fruit bowl and a candle
 vx_at_wardrobe_e   wardrobe with a full-length mirror, facing east
+vx_at_workbench    (v0.181 workshop) a white bench against a north wall,
+                   a lit pegboard of tools over it, a parts tray
+vx_at_paint_arm_e/_w  robot paint arm on a round white base, its spray
+                   head held out east / west
+vx_at_paint_rack   shelves of paint tins in every colour, against a north wall
+vx_at_tool_cart    rolling tool cart: drawers, a toolbox, a cable reel
 """
 import math
 import os
@@ -544,6 +550,124 @@ def build_wardrobe():
     return m
 
 
+def build_workbench():
+    """Workbench against a north wall, 2 tiles: white cabinets, a warm wood
+    top with a parts tray and a laptop, a dark pegboard of tools lit by an
+    amber strip."""
+    m = model(64, 22, 60)
+    m.box(-31, -9, 0, 31, 9, 2, "umbra_black")
+    m.box(-30, -8, 2, 30, 9, 22, "helix_white")
+    for x0 in (-29, -9, 11):
+        m.box(x0, -9, 4, x0 + 18, -8, 20, "helix_white2")
+        m.box(x0 + 7, -9.5, 15, x0 + 11, -9, 16, "steel")
+    m.box(-31, -10, 22, 31, 9, 24, "wood_warm")
+    m.box(-31, -10, 22, 31, -9, 23, "wood_warm2")
+    # the pegboard and its tools
+    m.box(-30, 7, 24, 30, 9, 56, "umbra_black")
+    m.box(-30, 6, 54, 30, 9, 56, "helix_white")
+    m.box(-28, 6.5, 52, 28, 7, 53, "lamp_amber")
+    rnd = random.Random(5)
+    for k in range(9):
+        cx = -26 + k * 6.3
+        top = 48 - rnd.randint(0, 6)
+        kind = k % 3
+        if kind == 0:     # spanner
+            m.box(cx, 6, top - 14, cx + 1.5, 7, top, "steel")
+            m.box(cx - 1, 6, top - 2, cx + 2.5, 7, top, "steel")
+        elif kind == 1:   # driver: an orange handle
+            m.box(cx, 6, top - 6, cx + 2, 7, top, "orange")
+            m.box(cx + 0.5, 6, top - 14, cx + 1.5, 7, top - 6, "steel")
+        else:             # hammer
+            m.box(cx + 0.5, 6, top - 14, cx + 1.5, 7, top, "wood_warm2")
+            m.box(cx - 1.5, 6, top - 2, cx + 3.5, 7, top + 1, "steel")
+    m.box(-27, 6, 28, -12, 7, 33, "cyan_dim")           # a lit schematic pinned up
+    m.box(-26, 5.5, 29, -13, 6, 32, "glass")
+    # on the top: a parts tray, a laptop, a mug
+    m.box(-22, -6, 24, -8, 3, 26, "steel")
+    rnd2 = random.Random(9)
+    for k in range(10):
+        px, py = rnd2.uniform(-21, -10), rnd2.uniform(-5, 2)
+        m.box(px, py, 26, px + 1.5, py + 1.5, 27, rnd2.choice(("gold", "steel", "orange", "red2")))
+    m.box(4, -5, 24, 16, 3, 25, "umbra_black")
+    m.box(4, 3, 24, 16, 4, 32, "umbra_black")
+    m.box(5, 3.5, 25, 15, 4, 31, "cyan")
+    m.box(22, -4, 24, 25, -1, 28, "helix_white2")
+    return m
+
+
+def build_paint_arm():
+    """Robot paint arm: a round white base with an accent ring, a turret,
+    the shoulder and elbow segments in white with dark joints, and the spray
+    head held out south with a cyan guide light."""
+    m = model(40, 48, 72)
+    x, y, z = m._grid()
+    yb = y - 12
+    m.fill((np.hypot(x, yb) < 15) & (z < 3), "umbra_black")
+    m.fill((np.hypot(x, yb) < 14) & (z >= 3) & (z < 8), "helix_white")
+    m.fill((np.abs(np.hypot(x, yb) - 13.5) < 0.8) & (z >= 6) & (z < 7), "orange")
+    m.fill((np.hypot(x, yb) < 8) & (z >= 8) & (z < 16), "helix_white2")
+    m.fill((np.hypot(x, yb) < 5) & (z >= 16) & (z < 22), "umbra_black")
+    # the shoulder: up and leaning south
+    for k in range(0, 34):
+        cy = 12 - k * 0.45
+        cz = 22 + k
+        m.fill((np.abs(x) < 4.5) & (np.abs(y - cy) < 4) & (np.abs(z - cz) < 1), "helix_white")
+    m.fill((np.abs(x) < 5) & (np.hypot(y + 3.5, z - 56) < 5.5), "umbra_black")      # elbow
+    # the forearm: out south and down a little
+    for k in range(0, 22):
+        cy = -4 - k
+        cz = 56 - k * 0.4
+        m.fill((np.abs(x) < 3.5) & (np.abs(y - cy) < 1) & (np.abs(z - cz) < 3.2), "helix_white")
+    m.fill((np.abs(x) < 3) & (y > -27) & (y < -24) & (z > 44) & (z < 52), "orange")
+    m.fill((np.abs(x) < 2) & (y > -30) & (y < -26) & (z > 45) & (z < 50), "steel")
+    m.fill((np.abs(x) < 1) & (y > -31) & (y < -29) & (z > 46) & (z < 49), "cyan")
+    m.fill((np.abs(x) < 4.6) & (np.abs(y - 6) < 0.6) & (z > 30) & (z < 44), "cyan_dim")
+    return m
+
+
+def build_paint_rack():
+    """Paint shelves against a north wall: a white frame, three shelves of
+    tins in every colour, colour swatch cards along the top."""
+    m = model(60, 16, 56)
+    m.box(-29, -6, 0, 29, 7, 2, "umbra_black")
+    m.box(-29, 3, 2, 29, 7, 54, "helix_white2")
+    for x0 in (-29, 27):
+        m.box(x0, -6, 2, x0 + 2, 7, 54, "helix_white")
+    cols = ("red", "gold", "teal", "blue", "atlas_green", "orange", "ivory2", "corv_navy", "war_red", "opt_yellow", "teal2", "red_dark")
+    rnd = random.Random(4)
+    for zz in (2, 18, 34):
+        m.box(-27, -6, zz, 27, 3, zz + 1.5, "helix_white")
+        for k in range(8):
+            cx = -25 + k * 6.6
+            c = cols[rnd.randrange(len(cols))]
+            h = rnd.choice((7, 9, 11))
+            m.box(cx, -4, zz + 1.5, cx + 5, 1, zz + 1.5 + h, c)
+            m.box(cx, -4, zz + 1.5 + h, cx + 5, 1, zz + 2.5 + h, "steel")
+            m.box(cx + 1, -4.5, zz + 3, cx + 4, -4, zz + 6, "ivory2")
+    for k in range(12):
+        m.box(-27 + k * 4.5, 2, 48, -24 + k * 4.5, 3, 53, cols[k])
+    m.box(-28, -6, 54, 28, 7, 56, "helix_white")
+    return m
+
+
+def build_tool_cart():
+    """A rolling tool cart: red drawers, a white top with a toolbox and a
+    cable reel, small dark wheels."""
+    m = model(28, 18, 34)
+    for wx in (-11, 10):
+        for wy in (-6, 5):
+            m.box(wx - 1, wy - 1, 0, wx + 2, wy + 2, 3, "umbra_black")
+    m.box(-12, -7, 3, 12, 7, 24, "war_red")
+    for k in range(4):
+        m.box(-11, -7.5, 5 + k * 4.8, 11, -7, 8.5 + k * 4.8, "war_red2")
+        m.box(-3, -8, 6.5 + k * 4.8, 3, -7.5, 7.5 + k * 4.8, "steel")
+    m.box(-13, -8, 24, 13, 8, 26, "helix_white")
+    m.box(-10, -5, 26, 2, 4, 31, "orange")
+    m.box(-9, -1, 31, 1, 0, 33, "umbra_black")
+    m.fill((np.hypot(m._grid()[0] - 7, m._grid()[2] - 30) < 4) & (np.abs(m._grid()[1]) < 3), "umbra_black")
+    return m
+
+
 MODELS = {
     "vx_at_holo_table": build_holo_table,
     "vx_at_console": build_console,
@@ -559,6 +683,11 @@ MODELS = {
     "vx_at_kitchen": build_kitchen,
     "vx_at_dining": build_dining,
     "vx_at_wardrobe_e": lambda: turn(build_wardrobe(), 1),
+    "vx_at_workbench": build_workbench,
+    "vx_at_paint_arm_e": lambda: turn(build_paint_arm(), 1),
+    "vx_at_paint_arm_w": lambda: turn(build_paint_arm(), 3),
+    "vx_at_paint_rack": build_paint_rack,
+    "vx_at_tool_cart": build_tool_cart,
 }
 
 
