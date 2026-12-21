@@ -51,6 +51,7 @@ const Armoury := preload("res://src/stations/armoury_wall.gd")
 const Sizes := preload("res://src/stations/hangar_sizes.gd")
 const Refit := preload("res://src/core/refit.gd")
 const HullFit := preload("res://src/art/hull_fit.gd")
+const HullCut := preload("res://src/stations/hull_cut.gd")
 const Dock := preload("res://src/stations/exchange_dock.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 const InvWin := preload("res://src/ui/win_inventory.gd")
@@ -132,6 +133,9 @@ const BOT_SPEED := 64.0
 var rng := RandomNumberGenerator.new()
 var view_deg := VIEW_DEG        # v0.55: eases to FootZoom.SHIP_DEG while you're inside the ship
 var aboard := false             # v0.47: walking your ship in space (no hangar around it)
+## v0.186 your parked ship as its whole hull until you walk up to it, then
+## cut open to its deck (hull_cut.gd); null moored outside.
+var cut
 var free_later := true          # scenes.gd: we may leave from inside our own call
 const Flagship := preload("res://src/careers/flagship.gd")
 const FlightDeck := preload("res://src/stations/flight_deck.gd")
@@ -189,6 +193,8 @@ func setup(game, o := {}):
 	floor_layer.calm = true
 	world.add_child(floor_layer)
 	world.add_child(vox)
+	if ship != null and not external:
+		cut = HullCut.new(vox, world)
 	outside = OutsideMask.new(self)
 	world.add_child(outside)
 	hud = Hud.new(self)
@@ -890,11 +896,39 @@ func _process(dt: float):
 	view_rect = Rect2(-world.position / world.scale, vs / world.scale)
 	bg.size = vs
 	vox.view_tan = vt
+	step_cut(dt)
 	if FootZoom.needs_bake(baked_scale, world.scale, zoom_now == zt and view_deg == (FootZoom.SHIP_DEG if inside else VIEW_DEG)):
 		baked_scale = world.scale
 		floor_layer.bake(world.scale, vt)
 	vox.queue_redraw()
 	hud.queue_redraw()
+
+## v0.186 whole ships until you walk aboard (hull_cut.gd): your parked hull,
+## stern over the deck's stern as in ship_centre(), opens when you come
+## within a few strides of its deck, stand aboard or walk it in space.
+func hull_p() -> Vector2:
+	var m := "vx_ship_" + hull_key
+	var len_t := hull_dims(m).x * V * fit_scale(m) / T
+	var c: Vector2 = ship.o + Vector2(ship.cc * T, (ship.deck + 2) * 0.5 * T)
+	return c - Vector2(0, maxf(0.0, len_t - float(ship.deck + 2)) * 0.5 * T)
+
+func step_cut(dt: float):
+	if cut == null or ship == null:
+		return
+	var m := "vx_ship_" + hull_key
+	var hp := hull_p()
+	var cs := ShipLayout.class_scale(key_cls(hull_key))
+	if cut.model != m or cut.p != hp or cut.deck.position != ship.o:
+		cut.set_hull(m, hp, -PI * 0.5, fit_scale(m), cs, v_idle(paint_tint()), ship, hp.y + hull_len(m) * 0.5)
+	var open: bool = arrive < 0.0 and launch < 0.0 and (aboard or in_ship() or cut.near(player.p))
+	cut.step(dt, open)
+
+func v_idle(c: Color) -> Color:
+	return Voxel.engines(c, Voxel.ENGINES_IDLE)
+
+## Your ship drawn whole on its pad (no deck walked, too far to open).
+func ship_whole() -> bool:
+	return cut != null and cut.whole() and not aboard
 
 ## In your ship's cutaway (on its deck or in the seat), not out on the floor
 ## or watching it land or launch.
@@ -1540,6 +1574,8 @@ func draw_room(v):
 		v.add_light(bay_centre(bay), 4.0, 160.0, Color(1.0, 0.75, 0.3), 0.6 + 0.4 * sin(t * 6.0))
 	elif launch >= 0.0:
 		draw_hull(v, mine, bay, launch, 1.05, paint_tint())
+	elif ship_whole():
+		draw_hull(v, mine, bay, 0.0, 1.0, paint_tint())
 	elif ship != null and not exterior:
 		ship.draw_live(v, self)
 		if decor_ui != null:

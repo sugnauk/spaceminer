@@ -51,6 +51,7 @@ const ShipLayout := preload("res://src/stations/ship_layout.gd")
 const InvWin := preload("res://src/ui/win_inventory.gd")
 const CargoScene := preload("res://src/stations/cargo_scene.gd")
 const CargoPanel := preload("res://src/stations/cargo_panel.gd")
+const HullCut := preload("res://src/stations/hull_cut.gd")
 
 const T := 24.0
 const V := 1.5
@@ -140,6 +141,9 @@ var aim := Vector2.RIGHT
 ## space) and the galaxy it shows.
 var hub := false
 var ship = null                # v0.179 the walkable deck of the ship you fly, in its gallery bay
+## v0.186 that ship whole until you walk up to it, then cut open to its
+## deck (hull_cut.gd)
+var cut
 var ship_room := -1
 var cargo = null                # v0.189 the cargo bay's crates and drones (cargo_scene.gd)
 var cosy: Array = []           # v0.178 warm lamp pools: [pos, radius, colour, k]
@@ -204,6 +208,7 @@ func setup(game, o := {}):
 	world.add_child(wvox)
 	world.add_child(nvox)
 	world.add_child(vox)
+	cut = HullCut.new(vox, world)
 	fx = Node2D.new()
 	fx.draw.connect(draw_fx)
 	world.add_child(fx)
@@ -600,6 +605,28 @@ func in_ship() -> bool:
 	if ship == null or arrive >= 0.0 or launch >= 0.0:
 		return false
 	return bool(player.seated) or ship.floor_z(player.p) > ShipLayout.DECK_Z * 0.5
+
+## v0.186 whole ships until you walk aboard (hull_cut.gd): the ship you fly
+## stands whole in its bay and opens to its deck as you come up to it.
+func step_cut(dt: float):
+	if cut == null:
+		return
+	var b = deck_bay()
+	if b == null or ship == null:
+		cut.model = ""
+		cut.step(dt, false)
+		return
+	var bp := gallery_p(b)
+	if cut.model != str(b.model) or cut.p != bp or cut.deck.position != ship.o:
+		cut.set_hull(str(b.model), bp, float(b.get("ang", 0.0)), float(b.scale), 4.0, Voxel.engines(tint(int(b.slot)), Voxel.ENGINES_IDLE), ship, float(bp.y))
+	cut.step(dt, arrive < 0.0 and launch < 0.0 and lift_k() <= 0.0 and (in_ship() or cut.near(player.p)))
+
+## The gallery bay that holds your walkable deck.
+func deck_bay():
+	for b in bays:
+		if bool(b.get("deck", false)):
+			return b
+	return null
 
 ## How high the floor is under a point (the ship's deck and ramp).
 func floor_z(p: Vector2) -> float:
@@ -1332,6 +1359,7 @@ func _process(dt: float):
 	# aboard your ship: walls and fittings between the camera and you fade
 	vox.xray_k = FootZoom.xray(vox.xray_k, in_ship(), dt)
 	vox.xray_p = focus
+	step_cut(dt)
 	var fb = flown_bay()
 	if fb != null and (arrive >= 0.0 or launch >= 0.0):
 		focus = (fb.p as Vector2) - Vector2(0, 30.0 * vt)
@@ -1779,8 +1807,8 @@ func draw_room(v):
 	# hulls in their bays
 	var lk := lift_k()
 	for b in bays:
-		if bool(b.get("deck", false)) and arrive < 0.0 and launch < 0.0:
-			ship.draw_live(v, self)          # aboard: the cutaway deck, not the hull
+		if bool(b.get("deck", false)) and arrive < 0.0 and launch < 0.0 and (cut == null or not cut.whole()):
+			ship.draw_live(v, self)          # close by or aboard: the deck in the cut-open hull
 			continue
 		if not bool(b.get("below", false)) and visible_at(b.p, 300.0 + LIFT_H):
 			var up := 0.0

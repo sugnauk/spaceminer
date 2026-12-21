@@ -38,6 +38,13 @@ static func engines(tint: Color, state: int) -> Color:
 	tint.r = float(li + 64 * clampi(state, 0, 3)) / 255.0
 	return tint
 
+## v0.186 a tint that slices a model open (shaders/voxel.gdshader): every
+## voxel at or above frac of its depth is gone, so a parked hull shows its
+## deck (stations/hull_cut.gd). frac 1 (or more) draws it whole.
+static func cut(tint: Color, frac: float) -> Color:
+	tint.a = clampf(frac, 0.0, 1.0)
+	return tint
+
 func _init(game = null):
 	g = game
 	show_behind_parent = true
@@ -158,8 +165,10 @@ func _flush():
 		var src := region(ts, zmax * view_tan, q[3])
 		var u := VOXEL * scale
 		draw_set_transform(q[2], q[3])
+		# alpha: 1 - flash / 2, or under 0.495 a cut-open hull (cut())
+		var a := 1.0 - clampf(tint.b, 0.0, 1.0) * 0.5 if tint.a > 0.999 else clampf(tint.a, 0.0, 0.999) * 0.49
 		draw_texture_rect_region(t, Rect2((src.position - ts / 2.0) * u, src.size * u), src,
-			Color(tint.r, tint.g, zmax / 255.0, 1.0 - clampf(tint.b, 0.0, 1.0) * 0.5))
+			Color(tint.r, tint.g, zmax / 255.0, a))
 	draw_set_transform(Vector2.ZERO)
 	unique = seen.size()
 	queue.clear()

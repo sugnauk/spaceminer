@@ -2945,6 +2945,17 @@ func test_hangar_scale():
 		else:
 			var tr_ok: bool = hg.traffic.size() == hg.BAYS - 1
 			ok(tr_ok, "hangar scale: the %s hangar has traffic in its other bays" % hg.size)
+			# v0.186 whole until you walk up to it, cut open to its deck close by
+			hg.player.seated = false
+			hg.player.p = hg.LIFT_P * hg.T + Vector2(0, 14)
+			hg._process(0.0)
+			var far_whole: bool = hg.cut != null and hg.cut.whole() and hg.ship_whole()
+			hg.player.p = hg.ship.ramp_foot() + Vector2(0, hg.T)
+			hg._process(0.0)
+			var near_open: bool = not hg.cut.whole() and not hg.ship_whole() and not hg.ship.hull_walls
+			hg.player.p = hg.ship.seat_p + Vector2(0, 14)
+			hg._process(0.0)
+			ok(far_whole and near_open and not hg.cut.whole() and hg.cut.hole.z > hg.cut.hole.x, "hangar scale: the %s stands whole from the lift and opens to its deck as you reach the ramp" % key)
 		hg.start_launch()
 		ex.launch_done()
 	ok(deck_rows.get("S", 0) < deck_rows.get("M", 0) and deck_rows.get("M", 0) < deck_rows.get("L", 0) and deck_rows.get("L", 0) < deck_rows.get("XL", 0), "hangar scale: bigger classes get bigger walkable interiors %s" % str(deck_rows))
