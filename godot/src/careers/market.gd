@@ -65,6 +65,9 @@ extends RefCounted
 ##    only by extraction and salvage, turned into other goods by recipes and
 ##    used up only by consumption, lost to pirates or spilled when a store is
 ##    full on arrival (tallied in lost).
+##  * Crafting materials (one economy, stage 1): careers/industry.gd buys
+##    and sells them through draw() and fill(), in fractional units of the
+##    good each one trades as (content.json MATERIAL_GOODS).
 ##
 ## State: S.inventory (store): {stock: {si: {good: units}}, down: {si:
 ## until}, freight: [{id, k, from, to, n, t0, eta, via: [route ids],
@@ -208,6 +211,23 @@ func put(si: int, k: String, n: int) -> int:
 	var t := mini(n, room(si, k))
 	d[k] = float(d[k]) + t
 	return t
+
+## One economy: take exactly u units (may be fractional) out of a store
+## (a maker's or a user's) for crafting materials you buy. All or nothing.
+func draw(si: int, k: String, u: float) -> bool:
+	if role(si, k) == "" or u <= 0.0 or stock(si, k) < u:
+		return false
+	var d := inv(si)
+	d[k] = float(d[k]) - u
+	return true
+
+## Put exactly u units into a buyer's store (materials you sell). All or nothing.
+func fill(si: int, k: String, u: float) -> bool:
+	if role(si, k) != "buy" or u <= 0.0 or cap(si) - stock(si, k) < u:
+		return false
+	var d := inv(si)
+	d[k] = float(d[k]) + u
+	return true
 
 ## Units of a good in every station's store (conservation checks).
 func total(k: String) -> float:

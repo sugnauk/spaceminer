@@ -12796,5 +12796,32 @@
  },
  "LOCAL_WORKS": [
   "salvage"
- ]
+ ],
+ "MATERIAL_GOODS": {
+  "1": "bulkore",
+  "2": "bulkore",
+  "3": "bulkore",
+  "4": "bulkore",
+  "8": "bulkore",
+  "14": "bulkore",
+  "15": "bulkore",
+  "16": "bulkore",
+  "17": "bulkore",
+  "9": "water",
+  "23": "water",
+  "25": "water",
+  "10": "volatiles",
+  "24": "volatiles",
+  "32": "alloys",
+  "33": "alloys",
+  "34": "alloys",
+  "35": "alloys",
+  "43": "plating",
+  "36": "parts",
+  "37": "parts",
+  "38": "parts",
+  "45": "coolant",
+  "39": "coolant",
+  "40": "cores"
+ }
 }
