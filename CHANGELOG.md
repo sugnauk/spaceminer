@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.213.1 (2026-12-21)
+
+- The browser version updates again after each release. Its publishing step was running out of time.
+
 ## v0.213.0 (2026-12-21)
 
 - Capital city shops are walk-in showrooms: four real displays each instead of two pedestals, with guns in glass cases, suits on mannequins, dishes on warmers and ship parts on benches.
