@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.191.1 (2026-12-21)
+
+- Developer notes reorganised; no gameplay change.
+
 ## v0.191.0 (2026-12-21)
 
 - Galaxy map: the Jump, route and planet travel buttons now sit at the top of the side panel, above the description.
