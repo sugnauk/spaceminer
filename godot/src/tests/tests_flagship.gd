@@ -137,6 +137,12 @@ func test_walk_aboard():
 	ok(room.near is Dictionary and str(room.near.kind) == "seat", "the pilot seat is the way back")
 	room.interact()
 	ok(not ab.active(), "taking the seat returns you to flight")
+	# re-seated in space, the launch key must not run the hangar launch (bug: stuck)
+	ok(ab.leave_seat() and ab.active(), "you can get up again")
+	var room2 = g.scenes.mode_node
+	room2.player.seated = true
+	room2.start_launch()
+	ok(room2.launch < 0.0 and not ab.active(), "launch key in your seat aboard just resumes flying")
 	g.ship.autopilot = false
 	g.waypoint = null
 
