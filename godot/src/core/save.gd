@@ -16,7 +16,10 @@ const SETTINGS := "user://settings.cfg"
 ## 11: v0.9x stores.
 ## 12: the Galactic Atlas (docs/galaxy/): the fixed 25-system map. Saves from
 ##     before it are not migrated (Angus, design decision 4): see load_game.
-const VERSION := 12
+## 13: belts are written packed (pack_rocks): each world's rocks as typed
+##     columns instead of one dictionary per rock. read() unpacks them, so
+##     the game only ever sees plain rocks; v12 saves load as they are.
+const VERSION := 13
 const ATLAS_VERSION := 12
 const PRE_ATLAS := ".pre-atlas"
 ## v0.47: offline time only finishes work you started (refining your own
@@ -39,7 +42,7 @@ func save(path := PATH) -> bool:
 	var f := FileAccess.open_compressed(tmp, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
 	if f == null:
 		return false
-	f.store_var(g.S)
+	f.store_var(packed(g.S))
 	f.close()
 	# rotate backups: .bak1 -> .bak2, current -> .bak1, tmp -> current
 	var dir := DirAccess.open(path.get_base_dir())
@@ -64,7 +67,154 @@ func read(path: String) -> Dictionary:
 	var s = f.get_var()
 	if not s is Dictionary or not s.has("worlds") or not s.worlds is Array:
 		return {}
+	for w in s.worlds:
+		if w is Dictionary and w.has("rk"):
+			w.rocks = unpack_rocks(w.rk)
+			w.erase("rk")
 	return s
+
+# ------------------------------------------------------------ packed belts
+
+## v13: a reached planet's belt is a thousand or so rocks, and store_var
+## wrote every one as a dictionary that spells out all sixteen field names:
+## about 370 KB raw per visited planet. The save keeps the same rocks as
+## typed columns (bytes, ints, floats, vectors) and writes the fields that
+## change in play only for the rocks that changed. Every rock is
+## kept as it is (nothing is regenerated from the seed on load, so a later
+## change to belt generation can't scramble a saved belt). A rock with
+## extra fields (formation layers and names, contract prizes) keeps those in
+## `x` by its row; one with a missing or odd field is kept whole in `raw`.
+const ROCK_B := ["type", "shape"]                         # small ints, one byte each
+const ROCK_I := ["id", "a0"]
+const ROCK_F := ["max", "size", "spin_w", "speed"]        # fixed per rock
+## Fields that most rocks still have at their starting value are written only
+## for the rocks that changed: ore taken (`amount` below `a0`), damage (`hp`
+## below `max`), a chipped face, a shove from a blast.
+const ROCK_SPARSE := {"amount": "a0", "hp": "max", "chip": 0.0, "drift": Vector2.ZERO}
+const ROCK_NUM := ["id", "type", "sec", "amount", "a0", "shape", "hp", "max", "chip", "size", "spin", "spin_w", "speed"]
+
+## A copy of the state to write: worlds with rocks get them packed. Only
+## the top level, the worlds list and each world dictionary are copied; the
+## live state is never changed.
+func packed(S: Dictionary) -> Dictionary:
+	var out := S.duplicate()
+	var ws: Array = []
+	for w in S.worlds:
+		if w is Dictionary and w.get("rocks", []) is Array and not (w.get("rocks", []) as Array).is_empty():
+			var c: Dictionary = w.duplicate()
+			c.rk = pack_rocks(w.rocks)
+			c.erase("rocks")
+			ws.append(c)
+		else:
+			ws.append(w)
+	out.worlds = ws
+	return out
+
+## A rock the columns can hold exactly: every field there, of the usual type.
+func _rock_ok(r) -> bool:
+	if not r is Dictionary:
+		return false
+	for k in ROCK_NUM:
+		if not r.has(k) or not (r[k] is int or r[k] is float):
+			return false
+	if not (r.has("p") and r.p is Vector2 and r.has("drift") and r.drift is Vector2 and r.has("rare") and r.rare is bool):
+		return false
+	return int(r.type) >= 0 and int(r.type) < 255 and int(r.sec) >= -1 and int(r.sec) < 254 and int(r.shape) >= 0 and int(r.shape) < 256
+
+func pack_rocks(rocks: Array) -> Dictionary:
+	var cols := {}
+	for k in ROCK_B:
+		cols[k] = PackedByteArray()
+	for k in ROCK_I:
+		cols[k] = PackedInt32Array()
+	for k in ROCK_F:
+		cols[k] = PackedFloat32Array()
+	var sec := PackedByteArray()
+	var spin := PackedByteArray()        # the turn a rock shows: 256 steps is plenty
+	var p := PackedVector2Array()
+	var rare := PackedByteArray()
+	var sparse := {}
+	for k in ROCK_SPARSE:
+		sparse[k] = {}
+	var extra := {}
+	var raw: Array = []
+	var std := {"rare": true, "p": true, "drift": true}
+	for k in ROCK_NUM:
+		std[k] = true
+	for r in rocks:
+		if not _rock_ok(r):
+			raw.append(r)
+			continue
+		var row: int = p.size()
+		for k in ROCK_B + ROCK_I:
+			cols[k].append(int(r[k]))
+		for k in ROCK_F:
+			cols[k].append(float(r[k]))
+		sec.append(int(r.sec) + 1)
+		spin.append(int(fposmod(float(r.spin), TAU) / TAU * 256.0) % 256)
+		p.append(r.p)
+		rare.append(1 if r.rare else 0)
+		for k in ROCK_SPARSE:
+			var base = ROCK_SPARSE[k]
+			var at = r[base] if base is String else base
+			if r[k] != at:
+				sparse[k][row] = r[k]
+		var x := {}
+		for k in r:
+			if not std.has(k):
+				x[k] = r[k]
+		if not x.is_empty():
+			extra[row] = x
+	cols.sec = sec
+	cols.spin = spin
+	cols.p = p
+	cols.rare = rare
+	cols.n = p.size()
+	for k in ROCK_SPARSE:
+		if not sparse[k].is_empty():
+			cols["s_" + k] = sparse[k]
+	if not extra.is_empty():
+		cols.x = extra
+	if not raw.is_empty():
+		cols.raw = raw
+	return cols
+
+func unpack_rocks(rk) -> Array:
+	var out: Array = []
+	if not rk is Dictionary:
+		return out
+	var n := int(rk.get("n", 0))
+	var extra: Dictionary = rk.get("x", {}) if rk.get("x", {}) is Dictionary else {}
+	for i in range(n):
+		var r := {}
+		for k in ROCK_B + ROCK_I:
+			r[k] = int(rk[k][i])
+		for k in ROCK_F:
+			r[k] = float(rk[k][i])
+		r.sec = int(rk.sec[i]) - 1
+		r.spin = float(rk.spin[i]) / 256.0 * TAU
+		r.p = rk.p[i]
+		r.rare = int(rk.rare[i]) != 0
+		for k in ROCK_SPARSE:
+			var sp: Dictionary = rk.get("s_" + k, {})
+			var base = ROCK_SPARSE[k]
+			if sp.has(i):
+				r[k] = sp[i]
+			elif base is String:
+				r[k] = r[base]
+			else:
+				r[k] = base
+		r.amount = int(r.amount)
+		r.hp = float(r.hp)
+		r.chip = float(r.chip)
+		if extra.has(i):
+			var x: Dictionary = extra[i]
+			for k in x:
+				r[k] = x[k]
+		out.append(r)
+	for r in rk.get("raw", []):
+		out.append(r)
+	return out
 
 ## Load the newest readable save, falling back to backups.
 func load_game(path := PATH) -> bool:
