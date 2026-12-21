@@ -841,7 +841,7 @@ func _process(dt: float):
 	var sy := cos(deg_to_rad(view_deg))
 	var vt := tan(deg_to_rad(view_deg))
 	var focus: Vector2 = player.p - Vector2(0, floor_z(player.p) * vt)
-	# v0.169: the ship keeps the on-foot angle; walls and fittings between
+	# v0.170: the ship keeps the on-foot angle; walls and fittings between
 	# the camera and you fade out instead (voxel.gd xray_*)
 	vox.xray_k = FootZoom.xray(vox.xray_k, inside, dt)
 	vox.xray_p = focus

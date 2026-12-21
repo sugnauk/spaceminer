@@ -18,7 +18,7 @@ var view_tan := 0.0        # tan(camera angle from straight down)
 var tints_img: Image
 var tints_tex: ImageTexture
 var on_miss: Callable      # set by the loader: told of every sprite loaded mid-frame
-## v0.169 see-through walls (shaders/voxel.gdshader xray_*): 0 = off, up to 1
+## v0.170 see-through walls (shaders/voxel.gdshader xray_*): 0 = off, up to 1
 ## where what stands between the camera and xray_p fades out. The scene sets
 ## both each frame (inside ships); xray_p is in this node's own units.
 var xray_k := 0.0

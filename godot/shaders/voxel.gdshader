@@ -90,7 +90,7 @@ uniform vec2 room_inv_origin = vec2(0.0);
 // this on and their live lights (muzzle flashes, crates, consoles) land
 // where they are. Off elsewhere until those places are re-tuned.
 uniform bool room_lights = false;
-// v0.169 see-through walls: inside a ship the camera keeps the on-foot angle,
+// v0.170 see-through walls: inside a ship the camera keeps the on-foot angle,
 // and anything standing between the camera and the player (south of them on
 // the ground, overlapping them on screen) fades to xray_min, so walls and
 // tall fittings never hide you. xray_k eases it in (0 = off). Room space,

@@ -4,7 +4,7 @@ extends RefCounted
 ## zoom and multiplies it by `level`, so each one stays framed the way it was
 ## built and the player only nudges it in or out. VIEW_DEG below is the one
 ## on-foot camera angle every scene reads. Inside a ship (v0.55) the camera
-## used to swing near top-down so no wall stood in the way; since v0.169 it
+## used to swing near top-down so no wall stood in the way; since v0.170 it
 ## keeps an angled view (SHIP_DEG) and the walls and fittings between the
 ## camera and you fade out instead (xray(), shaders/voxel.gdshader xray_*).
 ## ship_angle: hangars, walking your ship in space, base hangars.
@@ -18,7 +18,7 @@ extends RefCounted
 ## v0.27.1, 42 in v0.37: steeper so you can see what's going on around you).
 const VIEW_DEG := 42.0
 ## Inside a ship's cutaway (its deck in a hangar, or walking it in space):
-## 12 (near top-down) until v0.169; now the on-foot angle, pulled back a
+## 12 (near top-down) until v0.170; now the on-foot angle, pulled back a
 ## little so more of the deck fits.
 const SHIP_DEG := 42.0
 const SHIP_ZOOM := 0.85
