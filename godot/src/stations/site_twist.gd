@@ -19,7 +19,8 @@ extends RefCounted
 ##              while, once half the site is down, or once you have the prize
 ##   rival      a rival crew (another outfit's look and guns) boards and
 ##              heads for the prize, fighting the holders and you
-##   flee       a bounty's boss, badly hurt, runs for an escape shuttle
+##   flee       a bounty's boss, badly hurt, runs for an escape shuttle (in
+##              a cave, a back exit down a side tunnel: site_dark.gd)
 ##   distress   someone else's crewman is trapped in a side room: patch them
 ##              up (E) for a reward
 ## The scene keeps its state in s.twist; what lasts between visits is on the
@@ -147,21 +148,38 @@ static func _rival(s, m: Dictionary):
 
 static func _run(s, m: Dictionary, e: Dictionary):
 	m.tw_on = true
+	bolt(s, e)
+
+## The boss makes a run for it: an escape shuttle in the side room furthest
+## from you and them, or in a cave (site_dark.gd) the back exit at the end of
+## the side tunnel furthest away.
+static func bolt(s, e: Dictionary):
 	e.runner = true
 	e.state = "fight"
-	# the escape shuttle: the side room furthest from you and the boss
-	var best := -1
+	var cave: bool = s.theme() == "cave" and not s.dark.get("pockets", []).is_empty()
+	var best := Vector2.INF
 	var bd := -1.0
-	for i in s.side_rooms():
-		var d: float = s.room_centre(i).distance_to(e.p) + s.room_centre(i).distance_to(s.player.p) * 0.5
+	var spots: Array = []
+	if cave:
+		for pk in s.dark.pockets:
+			spots.append(pk.end)
+	else:
+		for i in s.side_rooms():
+			spots.append(s.room_centre(i))
+	for p in spots:
+		var d: float = (p as Vector2).distance_to(e.p) + (p as Vector2).distance_to(s.player.p) * 0.5
 		if d > bd:
 			bd = d
-			best = i
-	if best < 0:
+			best = p
+	if best == Vector2.INF:
+		e.runner = false
 		return
-	s.pod_p = s.room_centre(best)
+	s.pod_p = best
 	s.g.audio.play("alert", Vector2.ZERO)
-	s.g.notify("%s is running for an escape shuttle: stop them!" % str(e.name), Color("#ff8a4a"))
+	if cave:
+		s.g.notify("%s is running for a back way out of the rock: stop them!" % str(e.name), Color("#ff8a4a"))
+	else:
+		s.g.notify("%s is running for an escape shuttle: stop them!" % str(e.name), Color("#ff8a4a"))
 
 # ----------------------------------------------------------- the survivor
 
@@ -233,7 +251,10 @@ static func hud(s) -> Array:
 					out.append(["Optional: find and patch up %s  +%s CR" % [str(tw.sos.name), s.g.fmt(pay(s))], Color("#ffd27a")])
 			"flee":
 				if s.pod_p != Vector2.INF and not s.objective.get("done", false) and not s.objective.get("failed", false):
-					out.append(["Stop them before they reach the escape shuttle", Color("#ff8a4a")])
+					out.append(["Stop them before they reach the %s" % ("back exit" if s.theme() == "cave" else "escape shuttle"), Color("#ff8a4a")])
+	# a cave boss who ran without the flee twist (site_dark.gd)
+	if str(tw.get("k", "")) != "flee" and bool(s.dark.get("ran", false)) and s.pod_p != Vector2.INF and not s.objective.get("done", false) and not s.objective.get("failed", false):
+		out.append(["Stop them before they reach the back exit", Color("#ff8a4a")])
 	if s.g.get("brief") != null:
 		var b: Dictionary = s.g.brief.foot_line(m)
 		if not b.is_empty():

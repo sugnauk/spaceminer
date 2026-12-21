@@ -50,6 +50,7 @@ const SiteLayout := preload("res://src/stations/site_layout.gd")
 const SiteFurnish := preload("res://src/stations/site_furnish.gd")
 const SiteTwist := preload("res://src/stations/site_twist.gd")
 const SitePower := preload("res://src/stations/site_power.gd")
+const SiteDark := preload("res://src/stations/site_dark.gd")
 
 const T := 24.0
 const V := 1.5
@@ -202,6 +203,7 @@ var vip := {}                   # escorted engineer {p, hp, max_hp, face, walk, 
 var pod_p := Vector2.INF        # where the assassination target (or a running bounty) escapes
 var twist := {}                 # missions play item 1: the contract's twist here (site_twist.gd)
 var power := {}                 # missions play item 2: a deserted station's power and air (site_power.gd)
+var dark := {}                  # missions play item 3: the suit light, cave lanterns and ambushes (site_dark.gd)
 const HOSTAGE_NAMES := ["Pell Arno", "Dessa Wynn", "Corin Tal", "Mags Oduya", "Lio Brandt", "Suri Kaye"]
 const VIP_HP := 90.0
 const FLEE_SPEED := 0.62        # times your walking speed: you can always catch them
@@ -284,6 +286,7 @@ func setup(game, o := {}):
 	SitePower.setup(self)
 	setup_loot()
 	SiteTwist.setup(self)
+	SiteDark.setup(self)
 	relight()
 	floor_layer = Voxel.Baked.new(vox, Rect2(-40, -60, mw * T + 80, mh * T + 100), draw_statics)
 	floor_layer.calm = true
@@ -824,6 +827,7 @@ func _process(dt: float):
 	step_mission(dt)
 	SiteTwist.step(self, dt)
 	SitePower.step(self, dt)
+	SiteDark.step(self, dt)
 	bump_bodies()
 	for s in sparks:
 		s.t -= dt
@@ -1010,6 +1014,8 @@ func _unhandled_input(e: InputEvent):
 		grenade()
 	elif c.by_id.has("melee") and c.hit(e, "melee"):
 		melee()
+	elif c.by_id.has("suit_light") and c.hit(e, "suit_light"):
+		SiteDark.toggle(self)
 	elif c.hit(e, "interact"):
 		interact()
 	elif c.hit(e, "gun_next") or c.hit(e, "gun_prev"):
@@ -1258,7 +1264,7 @@ func hear_r() -> float:
 	return HEAR_R * (1.35 if not plan.is_empty() else 1.0)
 
 func see_r() -> float:
-	return SEE_R
+	return SEE_R * float(dark.get("sight", 1.0))     # your suit light off in the dark (site_dark.gd)
 
 func sees(e: Dictionary) -> bool:
 	return e.p.distance_to(player.p) < see_r() and los(e.p, player.p)
@@ -1314,6 +1320,8 @@ func step_enemy(e: Dictionary, dt: float):
 		e.stagger = float(e.stagger) - dt
 		e.snipe = 0.0
 		return
+	if e.state == "ambush" and SiteDark.lurk(self, e):
+		return          # waiting in a side tunnel (site_dark.gd)
 	var tg := target_of(e)
 	var sp: float = float(e.get("speed", foe.speed))
 	var role := str(e.get("role", ""))
@@ -1962,7 +1970,7 @@ func flee(e: Dictionary, dt: float):
 		e.dead = true      # gone, not killed
 		e.escaped = true
 		sparks.append({"p": pod_p, "t": 1.0, "col": Color(0.5, 0.8, 1.0)})
-		fail_objective("the target reached the escape pod" if e.get("vip", false) else "%s got away in an escape shuttle" % str(e.name))
+		fail_objective("the target reached the escape pod" if e.get("vip", false) else ("%s got away down a back tunnel" if theme() == "cave" else "%s got away in an escape shuttle") % str(e.name))
 
 ## Per-frame work for the v0.47 objectives.
 func step_mission(dt: float):
@@ -2961,7 +2969,8 @@ func lamp_light(i: int, p: Vector2) -> Array:
 		"outpost":
 			return [InteriorLight.SOFT, 1.0, 4.4] if i % 2 == 0 else [InteriorLight.HAZARD, 0.8, 3.6]
 		"cave":
-			return [InteriorLight.LANTERN, 0.95, 2.8]
+			# only some caverns keep their lanterns (site_dark.gd)
+			return [InteriorLight.LANTERN, 0.95, 2.8] if SiteDark.lit(self, p) else []
 	# one lamp in five has failed: darker gaps between the pools
 	if i % 5 == 4:
 		return [InteriorLight.WARM, 0.25, 2.4]
@@ -3023,19 +3032,19 @@ func paint_light(lm):
 				if in_room.has(q):
 					continue
 				n += 1
-				var step := 5 if th == "facility" else 4
-				if (q.x + q.y * 3) % step == 0:
+				var step := 5 if th == "facility" else 11
+				if (q.x + q.y * 3) % step == 0 and (th != "cave" or SiteDark.lit(self, (Vector2(q) + Vector2(0.5, 0.5)) * T)):
 					var p := (Vector2(q) + Vector2(0.5, 0.5)) * T
 					if th == "facility":
 						lm.pool(p, T * 2.2, InteriorLight.WHITE, 0.45)
 					else:
-						lm.pool(p, T * 1.9, InteriorLight.LANTERN, 0.65)
+						lm.pool(p, T * 1.7, InteriorLight.LANTERN, 0.5)
 			if th == "cave":
 				for i in range(rooms.size()):
 					if lr.randf() < 0.6:
 						var rr: Rect2i = rooms[i]
 						var p := (Vector2(rr.position) + Vector2(lr.randf_range(1, rr.size.x - 1), lr.randf_range(1, rr.size.y - 1))) * T
-						lm.pool(p, T * 1.6, InteriorLight.GLOW, 0.55)
+						lm.pool(p, T * 1.5, InteriorLight.GLOW, 0.38)
 		"outpost":
 			for i in range(rooms.size()):
 				if site_kind(i) == "yard":
@@ -3086,6 +3095,7 @@ class LayoutView:
 var layout_view = null
 
 func draw_room(v):
+	SiteDark.lights(self, v)        # the suit light's beam first, so it gets light slots
 	if layout != null:
 		if layout_view == null:
 			layout_view = LayoutView.new(self)
@@ -3139,8 +3149,12 @@ func draw_room(v):
 		v.put("vx_int_pedestal", objective.p, 0.0, 1.0, tint(SITE_SLOT), 0.0, objective.p.y)
 		v.add_light(objective.p, 20.0, 80.0, Color(0.4, 1.0, 0.6) if str(objective.stage) != "lead" else Color(0.4, 0.8, 1.0), 0.9)
 	if pod_p != Vector2.INF and visible_at(pod_p, 60.0):
-		v.put("vx_int_bulkhead", pod_p + Vector2(0, -T * 0.6), 0.0, 1.0, tint(SITE_SLOT), 0.0, pod_p.y - T * 0.5)
-		v.add_light(pod_p, 30.0, 90.0, Color(1.0, 0.3, 0.2), 0.5 + 0.5 * sin(t * 4.0))
+		if theme() == "cave":
+			# a cave's back exit: a crack in the rock, cold air blowing in
+			v.add_light(pod_p, 30.0, 90.0, Color(0.6, 0.8, 1.0), 0.6 + 0.4 * sin(t * 4.0))
+		else:
+			v.put("vx_int_bulkhead", pod_p + Vector2(0, -T * 0.6), 0.0, 1.0, tint(SITE_SLOT), 0.0, pod_p.y - T * 0.5)
+			v.add_light(pod_p, 30.0, 90.0, Color(1.0, 0.3, 0.2), 0.5 + 0.5 * sin(t * 4.0))
 	for h in hostages:
 		if visible_at(h.p, 30.0):
 			v.put("vx_chr_crew", h.p, float(h.face), 1.0, Color(0, 0, 0, 1), 0.0, h.p.y + 0.1)
@@ -3176,7 +3190,7 @@ func draw_room(v):
 		if lmap == null or live_lamp(ls[i]):
 			var lc := lamp_col(ls[i])
 			v.add_light(ls[i], 50.0, 200.0, Color(lc.r, lc.g, lc.b), lc.a)
-	v.add_light(player.p, 30.0, 120.0, Color(0.7, 0.85, 1.0), 0.5 if lmap == null else 0.3)
+	v.add_light(player.p, 30.0, 120.0, Color(0.7, 0.85, 1.0), (0.5 if lmap == null else 0.3) * SiteDark.glow(self))
 	v.add_light(exit_p, 30.0, 90.0, Color(0.4, 1.0, 0.6) if objective.done else Color(0.4, 0.8, 1.0), 0.9)
 	var nb := 0
 	for b in bullets:
@@ -3317,7 +3331,7 @@ func feed_suit():
 	var gd: Dictionary = g.personal.gun()
 	var ammo := "RELOADING" if float(player.reload) > 0.0 else "%d / %d" % [int(player.ammo), int(stats().mag)]
 	var ng: int = g.personal.st().guns.size()
-	var keys: String = g.controls.fill("{medpen} heal  ·  {grenade} grenade x%d  ·  {melee} strike  ·  {roll} roll  ·  {reload} reload  ·  {ads} aim  ·  " % grenades() + ("{gun_prev}/{gun_next} guns" if g.controls.shown_device() == "pad" else ("1-%d guns" % ng if ng > 1 else "one gun drawn")))
+	var keys: String = g.controls.fill("{medpen} heal  ·  {grenade} grenade x%d  ·  {melee} strike  ·  {roll} roll  ·  {reload} reload  ·  {ads} aim  ·  " % grenades() + ("{suit_light} light  ·  " if SiteDark.usable(self) and not dark.is_empty() else "") + ("{gun_prev}/{gun_next} guns" if g.controls.shown_device() == "pad" else ("1-%d guns" % ng if ng > 1 else "one gun drawn")))
 	if g.get("loadout") != null:
 		var lo = g.loadout
 		var inv_line: String = g.controls.fill("Inventory %d / %d slots  ·  {win_inventory} open" % [lo.used(), lo.capacity()]) + ("  ·  robots hauling %d" % hauling() if hauling() > 0 else "")
