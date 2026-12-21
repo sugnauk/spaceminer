@@ -1,5 +1,5 @@
 extends RefCounted
-## v0.189 whole ships until you walk aboard. A parked ship that has a
+## v0.190 whole ships until you walk aboard. A parked ship that has a
 ## walkable deck (ship_layout.gd) shows as its complete voxel hull while you
 ## are away from it; walk up to it (or stand aboard) and the hull opens over
 ## the deck, sliced from the top down: the deck shows inside the real hull,
