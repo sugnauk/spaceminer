@@ -83,6 +83,24 @@ const SHOP_ORDER := ["corridor", "hangar_s", "hangar_m", "hangar_l", "hangar_xl"
 ## What a new base (and an older save's base) starts with.
 const STARTER := [["core", 0, 0], ["hangar_m", 1, 0], ["armoury", -2, 0], ["storage", -1, 1], ["quarters", 0, 1], ["ops", 1, 1]]
 
+## v0.173 hub layout (base revamp, stage 1): the home base is a round hub
+## with four wings. North is only ever hangar; the armoury grows west, the
+## workshop east and your quarters south. A bought room joins the far end
+## of its wing (relayout()), so there is no plot to plan: just buy and sell.
+## Owned stations (colonies) keep the old grid planner ("layout": "grid").
+const WING_OF := {"hangar_s": "north", "hangar_m": "north", "hangar_l": "north", "hangar_xl": "north",
+	"armoury": "west", "range": "west", "workshop": "east", "storage": "east", "ore": "east",
+	"quarters": "south", "hydro": "south", "trophy": "south", "hire": "south"}
+const WING_NAMES := {"north": "North · Hangar", "west": "West · Armoury", "east": "East · Workshop", "south": "South · Quarters"}
+const WING_ORDER := ["north", "west", "east", "south"]
+## The first room of each side wing: every base has one, and it stays.
+const WING_ROOT := {"west": "armoury", "east": "workshop", "south": "quarters"}
+## How many of a room a hub base may hold (hangar bays: as many as you like).
+const HUB_CAP := {"storage": 3, "hangar_s": 99, "hangar_m": 99, "hangar_l": 99, "hangar_xl": 99}
+const HUB_STARTER := [["core", "hub"], ["hangar_m", "north"], ["armoury", "west"], ["workshop", "east"], ["quarters", "south"]]
+## The hub's own workshop racks hold this much before you buy storage.
+const HUB_RACKS := 24
+
 ## Wall and floor palettes.
 const THEMES := {
 	"steel": {"name": "Station steel", "wall": "#8a96a6", "floor": "#4a5260", "trim": "#56d8ff", "amb": "#3c424e"},
@@ -90,6 +108,7 @@ const THEMES := {
 	"glacier": {"name": "Glacier white", "wall": "#dfe8ee", "floor": "#9aa8b4", "trim": "#7fe6ff", "amb": "#7c8894"},
 	"verdant": {"name": "Verdant", "wall": "#6e9a6a", "floor": "#34463a", "trim": "#8fe07a", "amb": "#38463c"},
 	"midnight": {"name": "Midnight neon", "wall": "#3a3f5c", "floor": "#1c1e2c", "trim": "#d03aff", "amb": "#24263a"},
+	"atelier": {"name": "Atelier white", "wall": "#f2f6f9", "floor": "#c3ccd4", "trim": "#5fe0ff", "amb": "#8e99a4", "lift": 0.75, "flift": 0.6},
 }
 const THEME_PRICE := 2500.0
 const SELL_BACK := 0.5
@@ -115,11 +134,13 @@ func _init(game):
 static func default_home() -> Dictionary:
 	var cells: Array = []
 	var id := 1
-	for s in STARTER:
-		cells.append({"id": id, "key": str(s[0]), "x": int(s[1]), "y": int(s[2])})
+	for s in HUB_STARTER:
+		cells.append({"id": id, "key": str(s[0]), "wing": str(s[1]), "x": 0, "y": 0})
 		id += 1
-	return {"v": 1, "cells": cells, "next_id": id, "theme": "steel", "guns": [], "items": [],
-		"hydro": 0.0, "pantry": 0, "decor": [], "range_best": 0, "range_hits": 0, "delivered": 0}
+	var h := {"v": 2, "layout": "hub", "cells": cells, "next_id": id, "theme": "atelier", "guns": [], "items": [],
+		"hydro": 0.0, "pantry": 0, "decor": [], "range_best": 0, "range_hits": 0, "delivered": 0, "refund": 0.0}
+	relayout(h)
+	return h
 
 ## Fill in a base section's home (older saves, damaged saves): every field
 ## gets its default, cells with unknown modules are dropped, and a base
@@ -128,6 +149,10 @@ static func ensure(b: Dictionary) -> Dictionary:
 	if not b.has("home") or not b.home is Dictionary or (b.home as Dictionary).is_empty():
 		b["home"] = default_home()
 	var h: Dictionary = b.home
+	# bases from before v0.173 are grids of modules: st() turns them into
+	# the hub layout (it needs the game for the refunds)
+	if not h.has("layout"):
+		h["layout"] = "grid"
 	var d: Dictionary = default_home()
 	for k in d:
 		if not h.has(k) or typeof(h[k]) != typeof(d[k]):
@@ -138,17 +163,138 @@ static func ensure(b: Dictionary) -> Dictionary:
 		if c is Dictionary and MODULES.has(str(c.get("key", ""))):
 			good.append(c)
 			has_core = has_core or str(c.key) == "core"
-	h.cells = good if has_core else d.cells
+	if not has_core:
+		for k in ["cells", "layout", "theme"]:
+			h[k] = d[k]
+	else:
+		h.cells = good
 	if not THEMES.has(str(h.theme)):
 		h.theme = "steel"
 	var top := 0
 	for c in h.cells:
 		top = maxi(top, int(c.id))
 	h.next_id = maxi(int(h.next_id), top + 1)
+	if str(h.layout) == "hub":
+		for c in h.cells:
+			if str(c.key) != "core":
+				c["wing"] = str(WING_OF.get(str(c.key), "south"))
+		relayout(h)
 	return h
 
+## Place a hub base's rooms: the hub at (0, 0); each side wing runs out
+## from it in order (west, east, south); hangar bays sit in a row along the
+## hub's north side, the first over the hub, then on whichever end is
+## shorter, so the row grows both ways.
+static func relayout(h: Dictionary):
+	var by := {"north": [], "west": [], "east": [], "south": []}
+	for c in h.cells:
+		if str(c.key) == "core":
+			c.x = 0
+			c.y = 0
+		else:
+			by[str(c.get("wing", "south"))].append(c)
+	# each wing's root room first, then the rest in the order you bought them
+	for w in by:
+		var root: String = str(WING_ROOT.get(w, ""))
+		(by[w] as Array).sort_custom(func(a, b):
+			var ra := str(a.key) == root
+			var rb := str(b.key) == root
+			return ra and not rb or (ra == rb and int(a.id) < int(b.id)))
+	var x := 0
+	for c in by.west:
+		x -= size_of(str(c.key)).x
+		c.x = x
+		c.y = 0
+	x = 1
+	for c in by.east:
+		c.x = x
+		c.y = 0
+		x += size_of(str(c.key)).x
+	var y := 1
+	for c in by.south:
+		var s := size_of(str(c.key))
+		c.x = -((s.x - 1) / 2)
+		c.y = y
+		y += s.y
+	var lo := 0
+	var hi := 0
+	for i in range((by.north as Array).size()):
+		var c: Dictionary = by.north[i]
+		var s := size_of(str(c.key))
+		c.y = -s.y
+		if i == 0:
+			c.x = -((s.x - 1) / 2)
+			lo = int(c.x)
+			hi = int(c.x) + s.x
+		elif hi <= 1 - lo:
+			c.x = hi
+			hi += s.x
+		else:
+			lo -= s.x
+			c.x = lo
+
+## Is the layout being walked or planned a hub base?
+func is_hub() -> bool:
+	return str(lay().get("layout", "grid")) == "hub"
+
+## How many of a room a hub base may hold.
+static func hub_cap(key: String) -> int:
+	return int(HUB_CAP.get(key, 1))
+
+## Turn an old grid base into the hub layout: each module joins its wing,
+## the hub's holo table takes over mission ops, and whatever has no place
+## (corridors, reactors, life support, extra copies) is refunded in full.
+## Decor in a refunded room goes back to storage. Returns the refund.
+static func to_hub(h: Dictionary) -> float:
+	var keep: Array = []
+	var count := {}
+	var refund := 0.0
+	var gone := {}
+	for c in h.cells:
+		var k := str(c.key)
+		if k == "core":
+			keep.append(c)
+			continue
+		if not WING_OF.has(k) or int(count.get(k, 0)) >= hub_cap(k):
+			refund += float(MODULES[k].cost)
+			gone[int(c.id)] = true
+			continue
+		count[k] = int(count.get(k, 0)) + 1
+		c["wing"] = str(WING_OF[k])
+		keep.append(c)
+	var id := int(h.next_id)
+	var has_bay := false
+	for k in count:
+		has_bay = has_bay or WING_OF[k] == "north"
+	for w in WING_ROOT:
+		if not count.has(WING_ROOT[w]):
+			keep.append({"id": id, "key": str(WING_ROOT[w]), "wing": w, "x": 0, "y": 0})
+			id += 1
+	if not has_bay:
+		keep.append({"id": id, "key": "hangar_m", "wing": "north", "x": 0, "y": 0})
+		id += 1
+	h.cells = keep
+	h.next_id = id
+	var deco: Array = []
+	for d in h.decor:
+		if gone.has(int(d.get("room", -1))):
+			(h.items as Array).append({"kind": "decor", "key": str(d.get("key", "")), "name": str(d.get("key", "")).capitalize()})
+		else:
+			deco.append(d)
+	h.decor = deco
+	h.layout = "hub"
+	h.v = 2
+	if str(h.theme) == "steel":
+		h.theme = "atelier"
+	h.refund = float(h.get("refund", 0.0)) + refund
+	relayout(h)
+	return refund
+
 func st() -> Dictionary:
-	return ensure(g.base.st())
+	var h := ensure(g.base.st())
+	if str(h.layout) == "grid":
+		g.S.credits = float(g.S.credits) + to_hub(h)
+	return h
 
 ## Starter layouts for a station you own, by its speciality: the hub, a
 ## hangar, and the rooms that suit it.
@@ -276,12 +422,16 @@ func utilities(extra := "", without := -1) -> Dictionary:
 	return {"power": Vector2i(pc, pu), "life": Vector2i(lc, lu)}
 
 func utilities_ok(u: Dictionary) -> bool:
+	if is_hub():
+		return true                     # a hub base has no power or life support to balance
 	return (u.power as Vector2i).y <= (u.power as Vector2i).x and (u.life as Vector2i).y <= (u.life as Vector2i).x
 
 ## Why a module can't go at grid square (x, y) ("" when it can).
 func place_lock(key: String, x: int, y: int) -> String:
 	if not MODULES.has(key):
 		return "Unknown module"
+	if is_hub():
+		return buy_lock(key)
 	var m: Dictionary = MODULES[key]
 	if m.get("unique", false) and has_module(key):
 		return "You already have one"
@@ -308,6 +458,8 @@ func place_lock(key: String, x: int, y: int) -> String:
 
 ## Buy and place a module. Returns its cell id (or -1).
 func place(key: String, x: int, y: int) -> int:
+	if is_hub():
+		return buy(key)
 	if place_lock(key, x, y) != "":
 		return -1
 	var h := lay()
@@ -317,9 +469,56 @@ func place(key: String, x: int, y: int) -> int:
 	h.cells.append({"id": id, "key": key, "x": x, "y": y})
 	return id
 
+## Why a hub base can't buy a room ("" when it can).
+func buy_lock(key: String) -> String:
+	if not MODULES.has(key):
+		return "Unknown module"
+	if not WING_OF.has(key):
+		return "The hub has this built in" if key == "ops" or key == "core" else "Not part of a hub base"
+	var cap := hub_cap(key)
+	if cells_of(key).size() >= cap:
+		return "You already have one" if cap == 1 else "The wing holds %d" % cap
+	if float(g.S.credits) < float(MODULES[key].cost):
+		return "Not enough credits"
+	return ""
+
+## Buy a room for a hub base: it joins the far end of its wing. Returns
+## its cell id (or -1).
+func buy(key: String) -> int:
+	if buy_lock(key) != "":
+		return -1
+	var h := lay()
+	g.S.credits = float(g.S.credits) - float(MODULES[key].cost)
+	var id := int(h.next_id)
+	h.next_id = id + 1
+	h.cells.append({"id": id, "key": key, "wing": str(WING_OF[key]), "x": 0, "y": 0})
+	relayout(h)
+	return id
+
+## A hub base's rooms in one wing, in their order out from the hub.
+func wing_cells(w: String) -> Array:
+	var out: Array = cells().filter(func(c): return str(c.get("wing", "")) == w)
+	match w:
+		"west":
+			out.sort_custom(func(a, b): return int(a.x) > int(b.x))
+		"east":
+			out.sort_custom(func(a, b): return int(a.x) < int(b.x))
+		"south":
+			out.sort_custom(func(a, b): return int(a.y) < int(b.y))
+		_:
+			out.sort_custom(func(a, b): return int(a.x) < int(b.x))
+	return out
+
 ## Every free square where a module fits (for the planner).
 func free_spots(key: String) -> Array:
 	var out: Array = []
+	if is_hub():
+		var cr0 := float(g.S.credits)
+		g.S.credits = 1e15
+		if buy_lock(key) == "":
+			out.append(Vector2i.ZERO)       # a hub base picks the spot itself
+		g.S.credits = cr0
+		return out
 	var cr := float(g.S.credits)
 	g.S.credits = 1e15                 # ask about space and utilities only
 	for y in range(GRID_MIN.y, GRID_MAX.y + 1):
@@ -337,6 +536,13 @@ func remove_lock(id: int) -> String:
 		return "No such module"
 	if str(c.key) == "core":
 		return "The command hub stays"
+	if is_hub():
+		var w := str(c.get("wing", ""))
+		if WING_ROOT.get(w, "") == str(c.key) and cells_of(str(c.key)).size() <= 1:
+			return "The wing's first room stays"
+		if w == "north" and cells().filter(func(o): return str(o.get("wing", "")) == "north").size() <= 1:
+			return "Your hangar keeps one bay"
+		return ""
 	if not utilities_ok(utilities("", id)):
 		return "Other modules need its power or life support"
 	# everything else must still connect to the hub
@@ -363,6 +569,8 @@ func remove(id: int) -> bool:
 	var c := cell(id)
 	g.S.credits = float(g.S.credits) + float(MODULES[str(c.key)].cost) * SELL_BACK
 	cells().erase(c)
+	if is_hub():
+		relayout(lay())
 	var keep: Array = []
 	for dd in lay().decor:
 		if int(dd.get("room", -1)) != id:
@@ -376,10 +584,20 @@ func links() -> Array:
 	var out: Array = []
 	var occ := occupancy()
 	var done := {}
+	# a hub base: doors only along a wing and into the hub, never between wings
+	var wing := {}
+	if is_hub():
+		for c in cells():
+			wing[int(c.id)] = "hub" if str(c.key) == "core" else str(c.get("wing", ""))
 	for q in occ:
 		for d in [Vector2i(1, 0), Vector2i(0, 1)]:
 			var n: Vector2i = q + d
 			if occ.has(n) and int(occ[n]) != int(occ[q]):
+				if not wing.is_empty():
+					var wa := str(wing.get(int(occ[q]), ""))
+					var wb := str(wing.get(int(occ[n]), ""))
+					if wa != wb and wa != "hub" and wb != "hub":
+						continue
 				var pair := "%d-%d" % [mini(occ[q], occ[n]), maxi(occ[q], occ[n])]
 				if done.has(pair + str(q)):
 					continue
@@ -471,7 +689,8 @@ func gun_cap() -> int:
 	return _base_cells_of("armoury").size() * GUNS_PER_ARMOURY
 
 func item_cap() -> int:
-	return _base_cells_of("storage").size() * ITEMS_PER_STORAGE
+	var racks := HUB_RACKS if str(st().layout) == "hub" else 0
+	return racks + _base_cells_of("storage").size() * ITEMS_PER_STORAGE
 
 func guns() -> Array:
 	return st().guns
@@ -600,6 +819,8 @@ func decor_spots(id: int) -> Array:
 	var c := cell(id)
 	if c.is_empty() or str(c.key) == "corridor":
 		return []
+	if str(c.key) == "core" and is_hub():
+		return HUB_DECOR.duplicate()       # inside the round floor, by the seats
 	var r := room_rect_tiles(c)
 	var w := r.size.x
 	var h := r.size.y
@@ -608,6 +829,8 @@ func decor_spots(id: int) -> Array:
 	for k in range(1, size_of(str(c.key)).x):
 		out.append(Vector2i(k * CW - 1, h - 1))
 	return out
+
+const HUB_DECOR := [Vector2i(1, 3), Vector2i(8, 3), Vector2i(1, 5), Vector2i(8, 5)]
 
 ## A module's walkable floor in base tiles (inside its cells, 1-tile walls).
 static func room_rect_tiles(c: Dictionary) -> Rect2i:
@@ -646,15 +869,27 @@ const DEV_LAYOUT := [["core", 0, 0], ["hangar_l", -4, -2], ["hangar_xl", -2, -2]
 	["hangar_m", 1, 0], ["hire", 3, 0], ["range", -4, 1], ["ore", -2, 1], ["quarters", 0, 1], ["ops", 1, 1], ["trophy", 2, 1],
 	["corridor", 3, 1]]
 
+const DEV_HUB := ["hangar_m", "hangar_l", "hangar_xl", "hangar_s", "armoury", "range", "workshop", "storage", "ore",
+	"quarters", "hydro", "trophy", "hire"]
+
 func dev_full():
 	var h := st()
 	var out: Array = []
 	var id := 1
-	for s in DEV_LAYOUT:
-		out.append({"id": id, "key": str(s[0]), "x": int(s[1]), "y": int(s[2])})
-		id += 1
-	h.cells = out
-	h.next_id = id
+	if str(h.layout) == "hub":
+		# the hub, every wing room, and one bay of each size
+		for k in ["core"] + DEV_HUB:
+			out.append({"id": id, "key": k, "wing": str(WING_OF.get(k, "hub")), "x": 0, "y": 0})
+			id += 1
+		h.cells = out
+		h.next_id = id
+		relayout(h)
+	else:
+		for s in DEV_LAYOUT:
+			out.append({"id": id, "key": str(s[0]), "x": int(s[1]), "y": int(s[2])})
+			id += 1
+		h.cells = out
+		h.next_id = id
 	for k in [3, 4, 14, 16]:
 		if k < g.db.data.HULLS.size() and not (g.S.hull_owned as Array).has(k):
 			g.S.hull_owned.append(k)
@@ -683,9 +918,11 @@ func dev_full():
 # ------------------------------------------------------------------- text
 
 func utility_text() -> String:
+	if is_hub():
+		return "%d rooms" % cells().size()
 	var u := utilities()
 	return "Power %d/%d  ·  Life support %d/%d" % [(u.power as Vector2i).y, (u.power as Vector2i).x, (u.life as Vector2i).y, (u.life as Vector2i).x]
 
 func career_lines() -> Array:
-	return ["Home base", "%d modules  ·  %s" % [cells().size(), utility_text()],
+	return ["Home base", "%d modules  ·  %s" % [cells().size(), utility_text()] if not is_hub() else "%d rooms round the hub" % cells().size(),
 		"Armoury %d/%d guns  ·  %d spare ship parts" % [guns().size(), gun_cap(), stored_equipment().size()]]
