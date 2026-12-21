@@ -126,6 +126,10 @@ var aim := Vector2.RIGHT
 ## v0.175 hub base: the round hub, its holo mission table (centre, room
 ## space) and the galaxy it shows.
 var hub := false
+var cosy: Array = []           # v0.178 warm lamp pools: [pos, radius, colour, k]
+var bed: Array = []            # the quarters bed: [prop index, where you stand, bed centre]
+var sleep_t := -1.0            # 0..1 while you sleep in it
+const SLEEP_T := 4.0
 var hub_holo := Vector2.INF
 var holo_stars: Array = []      # [unit-disc point, system index]
 var holo_lanes: Array = []      # [a, b] indexes into holo_stars
@@ -265,6 +269,8 @@ func relight(th: Dictionary):
 		lm.strip(wp - along, wp + along, T * 0.7, trim, 0.22)
 	for hp in holo_tables:
 		lm.pool(hp, T * 2.4, InteriorLight.CYAN, 0.6)
+	for cl in cosy:
+		lm.pool(cl[0], cl[1], cl[2], cl[3])
 	for hp in hull_spot:
 		lm.pool(hp, T * 2.8, InteriorLight.CYAN, 0.5)
 	lit = lm
@@ -587,19 +593,24 @@ func gallery_up(b: Dictionary) -> float:
 ## the north door, seats and plants round the ring.
 func build_hub(r: Dictionary, berth: Dictionary):
 	var rs := int(r.slot)
-	var c := at(r, 5.0, 4.0)
+	var c := at(r, 5.0, 3.9)
 	hub_holo = c
-	add_prop("vx_int_table", c, rs, 0.0, Vector2(60, 34), 0.0, null, 2.5)
+	# v0.178 the atelier furniture (art/voxel/pipeline/atelier.py)
+	add_prop("vx_at_holo_table", c, rs, 0.0, Vector2(84, 76))
 	holo_tables.append(c)
 	add_station("ops", c + Vector2(0, 1.9 * T), r, "Holo table: missions (Contracts board)")
-	add_prop("vx_int_terminal", at(r, 1.9, 1.0), rs, 0.0, Vector2(12, 10))
-	add_station("planner", at(r, 1.9, 1.9), r, "Base planner: expand your wings, theme")
-	add_prop("vx_int_terminal", at(r, 8.1, 1.0), rs, 0.0, Vector2(12, 10))
-	add_station("map", at(r, 8.1, 1.9), r, "Galaxy map")
-	add_prop("vx_int_crew_seat", at(r, 1.7, 4.0), FLOOR_SLOT, 0.0, Vector2(16, 14))
-	add_prop("vx_int_crew_seat", at(r, 8.3, 4.0), FLOOR_SLOT, PI, Vector2(16, 14))
-	add_prop("vx_int_plant", at(r, 2.2, 6.4), rs, 0.0, Vector2(12, 12))
-	add_prop("vx_int_plant", at(r, 7.8, 6.4), rs, 0.0, Vector2(12, 12))
+	add_prop("vx_at_console", at(r, 1.9, 0.9), rs, 0.0, Vector2(30, 16))
+	add_station("planner", at(r, 1.9, 1.8), r, "Base planner: expand your wings, theme")
+	add_prop("vx_at_console", at(r, 8.1, 0.9), rs, 0.0, Vector2(30, 16))
+	add_station("map", at(r, 8.1, 1.8), r, "Galaxy map")
+	add_prop("vx_at_plant", at(r, 1.1, 2.3), rs, 0.0, Vector2(16, 14))
+	add_prop("vx_at_plant", at(r, 8.9, 2.3), rs, 0.0, Vector2(16, 14))
+	add_prop("vx_at_chair_e", at(r, 1.6, 6.0), rs, 0.0, Vector2(24, 22))
+	add_prop("vx_at_chair_w", at(r, 8.4, 6.0), rs, 0.0, Vector2(24, 22))
+	add_prop("vx_at_lamp", at(r, 2.6, 6.9), rs, 0.0, Vector2(10, 8))
+	add_prop("vx_at_lamp", at(r, 7.4, 6.9), rs, 0.0, Vector2(10, 8))
+	for lp in [at(r, 2.6, 6.9), at(r, 7.4, 6.9)]:
+		cosy.append([lp, T * 2.2, InteriorLight.WARM, 0.9])
 	if not berth.values().has(int(g.S.hull_id)):
 		# the ship you fly has no bay big enough: it waits on the pad below
 		add_prop("vx_int_lift", at(r, 7.6, 5.4), TRIM_SLOT, 0.0, Vector2(40, 24))
@@ -620,6 +631,33 @@ func build_hub(r: Dictionary, berth: Dictionary):
 		if not bool(l.get("hidden", false)):
 			holo_lanes.append([int(l.ia), int(l.ib)])
 
+## v0.178 the cosy quarters of a hub base: the kitchen and its dining
+## table on the west side, the bed against the north wall to the east, a
+## sofa and coffee table on a rug, the wardrobe and its mirror. The way
+## through from the hub's arch to the next room south stays clear
+## (room-local columns 3 to 6).
+func build_quarters(r: Dictionary):
+	var rs := int(r.slot)
+	add_prop("vx_at_kitchen", at(r, 1.45, 0.5), rs, 0.0, Vector2(68, 22))
+	add_station("galley", at(r, 1.6, 1.5), r, "Kitchen: cook a meal from your greens")
+	cosy.append([at(r, 1.45, 0.9), T * 2.0, InteriorLight.WARM, 0.8])
+	add_prop("vx_at_dining", at(r, 1.55, 3.4), rs, 0.0, Vector2(40, 34))
+	cosy.append([at(r, 1.55, 3.4), T * 1.8, InteriorLight.WARM, 0.6])
+	var bp := at(r, 8.45, 1.45)
+	bed = [props.size(), at(r, 6.6, 1.7), bp]
+	add_prop("vx_at_bed", bp, rs, 0.0, Vector2(70, 64))
+	add_station("bunk", at(r, 6.6, 1.7), r, "Bed: sleep (heal up, wake here)")
+	cosy.append([bp + Vector2(0, -12), T * 2.4, InteriorLight.WARM, 0.8])
+	add_prop("vx_at_wardrobe_e", at(r, 0.35, 6.0), rs, 0.0, Vector2(14, 34))
+	add_station("mirror", at(r, 1.2, 6.0), r, "Wardrobe mirror")
+	add_prop("vx_at_rug", at(r, 8.1, 5.8), FLOOR_SLOT, 0.0, Vector2.ZERO, 0.0, -9000.0 + at(r, 8.1, 5.8).y)
+	add_prop("vx_at_sofa_w", at(r, 9.45, 5.8), rs, 0.0, Vector2(24, 70))
+	add_prop("vx_at_coffee", at(r, 7.6, 5.8), rs, 0.0, Vector2(32, 18))
+	add_prop("vx_at_lamp", at(r, 9.55, 3.75), rs, 0.0, Vector2(10, 8))
+	cosy.append([at(r, 8.6, 4.6), T * 2.6, InteriorLight.WARM, 1.0])
+	add_prop("vx_at_plant", at(r, 2.4, 7.3), rs, 0.0, Vector2(16, 14))
+	add_prop("vx_at_plant", at(r, 7.4, 7.3), rs, 0.0, Vector2(16, 14))
+
 ## One floor tile, by room kind: plating, a carpet in the room's colour,
 ## hangar decking with hazard edges, range lanes, garden grates.
 func floor_tile(r: Dictionary, q: Vector2i):
@@ -635,7 +673,7 @@ func floor_tile(r: Dictionary, q: Vector2i):
 		if not hub:
 			nm = "vx_int_floor_line"
 			slot = TRIM_SLOT
-	elif hub and key == "core":
+	elif hub and key in ["core", "quarters"]:
 		pass                            # plain white deck; the light ring is drawn (draw_fx)
 	elif key.begins_with("hangar"):
 		var edge := lx == 0 or ly == 0 or lx == rect.size.x - 1 or ly == rect.size.y - 1
@@ -677,6 +715,8 @@ func build_room(r: Dictionary, berth: Dictionary):
 			add_station("planner", at(r, 7.5, 1.9), r, "Base planner: build, sell, theme")
 			add_prop("vx_int_bench", at(r, 7.5, 5.6), FLOOR_SLOT, 0.0, Vector2(22, 10))
 			add_prop("vx_int_plant", at(r, 2.0, 6.3), rs, 0.0, Vector2(12, 12))
+		"quarters" when hub:
+			build_quarters(r)
 		"quarters":
 			add_prop("vx_int_bunk", at(r, 8.5, 2.6), rs, 0.0, Vector2(22, 46), 0.0, at(r, 8.5, 2.6).y + 20.0)
 			add_station("bunk", at(r, 7.3, 2.8), r, "Rest: heal up, wake here")
@@ -871,7 +911,8 @@ func _process(dt: float):
 			var host = g.get("exchange")
 			if host != null and host.has_method("launch_done"):
 				host.launch_done()
-	if not leaving and modal == null and not busy and not g.smoke and arrive < 0.0 and launch < 0.0:
+	step_sleep(dt)
+	if not leaving and modal == null and not busy and not g.smoke and arrive < 0.0 and launch < 0.0 and sleep_t < 0.0:
 		walk(dt)
 	step_range(dt)
 	update_near()
@@ -980,9 +1021,28 @@ func step_range(dt: float):
 		s.t = float(s.t) - dt
 	sparks = sparks.filter(func(s): return float(s.t) > 0.0)
 
+## v0.178 a night in your own bed: you climb in, the room goes dark, you
+## wake rested (healed, and this is where you wake) and get up beside it.
+func step_sleep(dt: float):
+	if sleep_t < 0.0:
+		return
+	var was := sleep_t
+	sleep_t = minf(1.0, sleep_t + dt / SLEEP_T)
+	if was < 0.5 and sleep_t >= 0.5:
+		g.home.rest()
+	if sleep_t >= 1.0:
+		sleep_t = -1.0
+		player.p = bed[1]
+		player.face = 0.0
+		g.notify("Slept well: injuries healed, and you'll wake here", Color("#8fe07a"))
+
+## In bed: from climbing in until you get up.
+func asleep() -> bool:
+	return sleep_t >= 0.12 and sleep_t < 0.9
+
 func update_near():
 	near = null
-	if arrive >= 0.0 or launch >= 0.0:
+	if arrive >= 0.0 or launch >= 0.0 or sleep_t >= 0.0:
 		return
 	var best := REACH
 	for s in stations:
@@ -992,7 +1052,7 @@ func update_near():
 			near = s
 
 func _unhandled_input(e: InputEvent):
-	if g == null or leaving or modal != null or arrive >= 0.0 or launch >= 0.0:
+	if g == null or leaving or modal != null or arrive >= 0.0 or launch >= 0.0 or sleep_t >= 0.0:
 		return
 	if g.controls.ui_captures(e):
 		return
@@ -1057,8 +1117,11 @@ func interact():
 			else:
 				g.notify("Nothing ripe yet: the garden grows a pack every few minutes", Color("#a7e2d6"))
 		"bunk":
-			g.home.rest()
-			g.notify("Rested: injuries healed, and you'll wake here", Color("#8fe07a"))
+			if bed.is_empty() or g.smoke:
+				g.home.rest()
+				g.notify("Rested: injuries healed, and you'll wake here", Color("#8fe07a"))
+			else:
+				sleep_t = 0.0              # into bed: the lights go down (step_sleep)
 		"mirror":
 			open_modal(CharPanels.Wardrobe.new(g, self))
 		"range":
@@ -1193,9 +1256,11 @@ func visible_at(p: Vector2, r: float, h := 0.0) -> bool:
 	return view_rect.grow(r).has_point(q)
 
 func draw_room(v):
-	for pr in props:
+	var sleeper := int(bed[0]) if not bed.is_empty() and asleep() else -1
+	for i in range(props.size()):
+		var pr: Array = props[i]
 		if visible_at(pr[1], 90.0, 20.0):
-			v.put(pr[0], pr[1], pr[2], float(pr[6]), tint(pr[3]), pr[4], pr[5])
+			v.put("vx_at_bed_sleep" if i == sleeper else pr[0], pr[1], pr[2], float(pr[6]), tint(pr[3]), pr[4], pr[5])
 	# hulls in their bays
 	var lk := lift_k()
 	for b in bays:
@@ -1261,7 +1326,7 @@ func draw_room(v):
 	if in_range():
 		pose = "aim" if pose == "idle" else "aim_" + pose
 	var bz := Gait.bounce(float(player.walk), player.moving)
-	if arrive < 0.0 and launch < 0.0:      # aboard while landing or launching
+	if arrive < 0.0 and launch < 0.0 and not asleep():      # aboard while landing or launching; in bed
 		g.personal.draw(v, player.p, player.face, bz, player.p.y + 0.1, pose)
 	# lights: the nearest lamps, the spot you're at, the lift, the holo tables
 	for l in nearest_lamps(6):
@@ -1379,12 +1444,28 @@ func draw_fx():
 			var pulse := 0.6 + 0.4 * sin(t * 3.0 + i)
 			fx.draw_circle(pts[i], 1.6, Color(0.6, 0.95, 1.0, pulse))
 		fx.draw_circle(pts[0], 3.0, Color(1.0, 0.75, 0.3, 0.5 + 0.5 * sin(t * 5.0)))
+	if sleep_t >= 0.0:
+		draw_sleep(vt)
 	for b in bullets:
 		var q: Vector2 = b.p - Vector2(0, 21.0 * vt)
 		fx.draw_line(q, q - (b.v as Vector2).normalized() * 10.0, Color(1.0, 0.85, 0.5), 1.2)
 	for s in sparks:
 		var q2: Vector2 = s.p - Vector2(0, 20.0 * vt)
 		fx.draw_circle(q2, 6.0 * float(s.t) / 0.4, Color(1.0, 0.8, 0.4, float(s.t) / 0.4))
+
+## Sleeping: the room dims to night, a few z's drift up off the pillow.
+func draw_sleep(vt: float):
+	var k := sleep_t
+	var dark := clampf(k / 0.25, 0.0, 1.0) * clampf((1.0 - k) / 0.25, 0.0, 1.0)
+	dark = dark * dark * (3.0 - 2.0 * dark)
+	fx.draw_rect(view_rect.grow(40.0), Color(0.01, 0.015, 0.04, 0.82 * dark))
+	if asleep():
+		var head: Vector2 = (bed[2] as Vector2) + Vector2(-9, -12) - Vector2(0, 18.0 * vt)
+		var font := ThemeDB.fallback_font
+		for i in range(3):
+			var u := fmod(t * 0.45 + i / 3.0, 1.0)
+			var zp := head + Vector2(6.0 + u * 10.0 + sin(u * 6.0 + i) * 2.0, -u * 26.0)
+			fx.draw_string(font, zp, "z", HORIZONTAL_ALIGNMENT_LEFT, -1, int(6 + u * 6), Color(0.85, 0.92, 1.0, sin(u * PI) * 0.9))
 
 ## The gantry crane over the gallery: twin rails high on the north wall,
 ## a trolley that runs along them and drops a cable to the ship it carries.
@@ -1426,7 +1507,7 @@ func draw_hub_holo(c: Vector2, vt: float):
 		var a2 := float(i) / 40.0 * TAU
 		dais.append(fc + Vector2(cos(a2) * 2.2 * T, sin(a2) * 1.6 * T))
 	fx.draw_colored_polygon(dais, Color(0.3, 0.85, 1.0, 0.07))
-	var rr := 62.0
+	var rr := 46.0
 	var sq := clampf(vt, 0.35, 0.8)          # the disc lies flat: squash it
 	var cyan := Color(0.35, 0.9, 1.0)
 	var rot := t * 0.06

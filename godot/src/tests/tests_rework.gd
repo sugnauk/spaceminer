@@ -3308,6 +3308,19 @@ func test_home_base():
 	ok(room.can_launch() and room.lift_station() != null and room.player.p.distance_to(room.lift_station().p) < 4.0, "you come up by the lift in your ship's bay")
 	ok(not bool(room.flown_bay().below) and room.stations.any(func(s): return str(s.kind) == "board" and int(s.room) == int(room.flown_bay().room)), "the ship you fly stands in its gallery bay, boarded at its ramp")
 	ok(not room.stations.any(func(s): return str(s.kind) == "lift") and room.stations.any(func(s): return str(s.kind) == "planner"), "no hub lift while your ship has a bay; the hub keeps the base planner")
+	# v0.178 the cosy quarters: furniture, a kitchen, a bed you sleep in
+	var pnames: Array = room.props.map(func(pr): return str(pr[0]))
+	ok(pnames.has("vx_at_holo_table") and pnames.has("vx_at_kitchen") and pnames.has("vx_at_bed") and pnames.has("vx_at_sofa_w"), "the hub and quarters are furnished from the atelier kit")
+	ok(room.stations.any(func(s): return str(s.kind) == "galley" and str(room.rooms[room.rooms.map(func(r): return int(r.id)).find(int(s.room))].key) == "quarters"), "the quarters' kitchen is a galley")
+	g.roles.set_injury(0.6)
+	room.sleep_t = 0.0
+	room.step_sleep(room.SLEEP_T * 0.3)
+	room.update_near()
+	ok(room.asleep() and room.near == null, "into bed: you're asleep")
+	room.step_sleep(room.SLEEP_T * 0.3)
+	ok(g.roles.injury() == 0.0 and room.sleep_t > 0.0, "a night's sleep heals you")
+	room.step_sleep(room.SLEEP_T)
+	ok(room.sleep_t < 0.0 and room.player.p.distance_to(room.bed[1]) < 1.0 and not room.asleep(), "you get up beside the bed")
 	ok(room.stations.any(func(s): return str(s.kind) == "board"), "your ship's bay has a lift down to your hangar")
 	ok(room.board(false) and g.exchange.in_hangar() and bool(g.exchange.node.home) and g.exchange.node.player.p.distance_to(g.exchange.node.LIFT_P * g.exchange.node.T) < 30.0 and g.exchange.node.launch < 0.0, "the lift takes you down to your own hangar, out at its lift")
 	var hh = g.exchange.node
