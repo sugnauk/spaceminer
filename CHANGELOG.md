@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.184.1 (2026-12-21)
+
+- Fixed getting stuck when you sat back in the pilot seat while walking your ship in space and pressed launch: it now just puts you back at the helm.
+
 ## v0.184.0 (2026-12-21)
 
 - Space combat stage 1, hit feel: ship guns now have firing sounds and muzzle flashes, and bolts glow so you can follow your fire.
