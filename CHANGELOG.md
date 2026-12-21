@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.171.1 (2026-12-21)
+
+- Station exchanges now sit off the left side of the planet, with your base at the bottom a little further away.
+
 ## v0.171.0 (2026-12-21)
 
 - Bunker contracts now play like a trench assault: sandbagged gun nests cover the trenches coming up from the south. They only swing so far and their shield soaks shots from the front, so flank them, lob a grenade in, or set a charge from behind.
