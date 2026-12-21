@@ -461,10 +461,10 @@ func exchange_spots(wi: int) -> Array:
 	return []
 
 ## v0.65: the exchange is a great station (exchange_dock.BODY_R across the
-## mouths of its docks), so it stands well off to the west of your hub, out
-## over the planet, with its south traffic lane ending just clear of the
-## belt's inner edge.
-const EXCHANGE_X := -2900.0
+## mouths of its docks). It stands off the planet's left side, level with
+## the planet's centre and inside the belt, so its south traffic lane ends
+## well clear of the ring; your hub sits at the bottom, further out.
+const EXCHANGE_SIDE := 0.72    # distance left of the planet / belt inner edge
 const EXCHANGE_BELT_GAP := 260.0
 var _xc_cache := {}
 
@@ -474,10 +474,7 @@ func exchange_centre(wi: int) -> Vector2:
 	var rg: Dictionary = g.rocks.ring(wi)
 	var c0: Vector2 = rg.c
 	var lim := float(rg["in"]) - EXCHANGE_BELT_GAP
-	var x := EXCHANGE_X
-	var ey: float = c0.y + sqrt(maxf(lim * lim - (x - c0.x) * (x - c0.x), 0.0))
-	var reach: float = g.exchange.RING_R + g.exchange.RING_OUT + 354.0 + g.exchange.LANE
-	var p := Vector2(x, ey - reach).round()
+	var p := Vector2(c0.x - lim * EXCHANGE_SIDE, c0.y).round()
 	_xc_cache[wi] = p
 	return p
 
