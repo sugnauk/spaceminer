@@ -23,6 +23,12 @@ const CYAN := Color(0.3, 0.82, 1.0)        # console and wall-strip accent
 const TEAL := Color(0.25, 0.95, 0.8)
 const RED := Color(1.0, 0.24, 0.14)        # emergency light
 const SODIUM := Color(1.0, 0.58, 0.22)     # prison and mine sodium lamps
+const COLD := Color(0.62, 0.78, 1.0)       # starlight through a hull breach
+const WHITE := Color(0.88, 0.95, 1.0)      # clean corporate panel light
+const TACTICAL := Color(0.45, 1.0, 0.45)   # bunker console green
+const HAZARD := Color(1.0, 0.5, 0.12)      # outpost work-light orange
+const LANTERN := Color(1.0, 0.66, 0.3)     # strung cave lanterns
+const GLOW := Color(0.3, 1.0, 0.85)        # cave fungus and crystal glow
 
 ## Shader look per place: sun (here a soft key light from above), ambient,
 ## fill and rim, plus how strong the light map reads (k).
@@ -42,6 +48,22 @@ const MOODS := {
 	# derelict sites and on-foot jobs: dark, a few working lamps
 	"derelict": {"sun_col": Color(0.9, 0.88, 0.85), "sun_power": 0.34, "amb": Color(0.08, 0.085, 0.11),
 		"fill": Color(0.2, 0.22, 0.28), "rim": Color(1.0, 0.5, 0.28), "k": 1.15},
+	# missions pass 2: each kind of contract site its own look
+	# deserted station: power long gone, cold blue dark, a few lamps left
+	"deserted": {"sun_col": Color(0.7, 0.8, 1.0), "sun_power": 0.13, "amb": Color(0.03, 0.04, 0.065),
+		"fill": Color(0.1, 0.13, 0.2), "rim": Color(0.55, 0.7, 1.0), "k": 1.6},
+	# corporate facility: clean, bright, cool white panels
+	"facility": {"sun_col": Color(0.95, 0.98, 1.0), "sun_power": 0.62, "amb": Color(0.14, 0.17, 0.22),
+		"fill": Color(0.34, 0.4, 0.5), "rim": Color(0.6, 0.9, 1.0), "k": 1.1},
+	# military bunker: low, harsh caged lamps, olive shadows
+	"bunker": {"sun_col": Color(1.0, 0.86, 0.6), "sun_power": 0.32, "amb": Color(0.08, 0.09, 0.06),
+		"fill": Color(0.22, 0.24, 0.17), "rim": Color(1.0, 0.35, 0.2), "k": 1.3},
+	# frontier outpost: floodlit work yards
+	"outpost": {"sun_col": Color(1.0, 0.9, 0.74), "sun_power": 0.5, "amb": Color(0.11, 0.11, 0.13),
+		"fill": Color(0.3, 0.28, 0.27), "rim": Color(1.0, 0.55, 0.2), "k": 1.25},
+	# outlaw cave hideout in an asteroid: black rock, lantern pools, glow
+	"cave": {"sun_col": Color(0.7, 0.66, 0.6), "sun_power": 0.16, "amb": Color(0.045, 0.04, 0.04),
+		"fill": Color(0.14, 0.12, 0.11), "rim": Color(1.0, 0.6, 0.3), "k": 1.5},
 	# Gravelock: sodium-lit rock and cold cell blocks
 	"prison": {"sun_col": Color(0.88, 0.9, 0.95), "sun_power": 0.36, "amb": Color(0.08, 0.09, 0.12),
 		"fill": Color(0.2, 0.23, 0.3), "rim": Color(1.0, 0.52, 0.24), "k": 1.0},

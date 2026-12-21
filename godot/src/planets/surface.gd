@@ -107,6 +107,8 @@ func setup(game, o := {}):
 	foe = g.ground.FOES.get(str(mission.foe), g.ground.FOES.bandit)
 	rng.seed = int(site.seed) ^ int(mission.get("seed", 0))
 	look = site_look()
+	if not contract.is_empty():
+		mission_look(look)
 	sky = ColorRect.new()
 	sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sm := ShaderMaterial.new()
@@ -154,7 +156,9 @@ func setup(game, o := {}):
 		city_light()
 	else:
 		for l in map.lamps:
-			terrain.lamps.append([l, 30.0, 110.0, look.lamp, float(look.lamp_k)])
+			terrain.lamps.append([l, 30.0, float(look.get("lamp_r", 110.0)), look.lamp, float(look.lamp_k)])
+		for l in look.get("fires", []):
+			terrain.lamps.append([l, 20.0, 230.0, Color(1.0, 0.42, 0.12), 1.8])
 	floor_layer = terrain           # the parent's bake hook is ours now
 	world.add_child(vox)
 	fx_node = Node2D.new()
@@ -395,6 +399,49 @@ func _city_look() -> Dictionary:
 		lk.zenith = Color(0.0, 0.0, 0.01)
 		lk.haze = (lk.haze as Color).darkened(0.5)
 	return lk
+
+## Missions pass 2: a contract site sets its own hour and mood, so a job
+## never looks like a plain visit. A bandit camp at dusk round its fires,
+## a bunker raid at night under cold floodlights, a cave in grey overcast
+## gloom with lanterns at the mouth, a crash under a smoky red sky with the
+## wreck still burning. Airless worlds keep their black sky.
+const MISSION_LOOKS := {
+	"camp": {"sun_dir": Vector3(-0.86, 0.12, 0.5), "sun_col": Color(1.0, 0.56, 0.32), "sun_power": 0.55, "amb_col": Color(0.12, 0.1, 0.16),
+		"fill_col": Color(0.25, 0.2, 0.28), "rim_col": Color(1.0, 0.5, 0.25), "zenith": Color(0.16, 0.12, 0.3), "haze": Color(0.95, 0.52, 0.3),
+		"ranges": Color(0.3, 0.2, 0.25), "fog": Color(0.9, 0.5, 0.3, 0.4), "lamp": Color(1.0, 0.55, 0.2), "lamp_k": 1.0, "lamp_r": 170.0},
+	"bunker": {"sun_dir": Vector3(0.4, 0.35, 0.85), "sun_col": Color(0.55, 0.65, 0.95), "sun_power": 0.35, "amb_col": Color(0.06, 0.07, 0.12),
+		"fill_col": Color(0.15, 0.17, 0.25), "rim_col": Color(0.5, 0.6, 1.0), "zenith": Color(0.01, 0.02, 0.06), "haze": Color(0.1, 0.12, 0.2),
+		"ranges": Color(0.08, 0.1, 0.15), "fog": Color(0.1, 0.12, 0.2, 0.3), "lamp": Color(0.9, 0.95, 1.0), "lamp_k": 1.2, "lamp_r": 210.0},
+	"cave": {"sun_dir": Vector3(-0.3, 0.4, 0.86), "sun_col": Color(0.75, 0.8, 0.78), "sun_power": 0.45, "amb_col": Color(0.13, 0.15, 0.15),
+		"fill_col": Color(0.25, 0.28, 0.28), "rim_col": Color(0.6, 0.8, 0.7), "zenith": Color(0.32, 0.36, 0.38), "haze": Color(0.55, 0.6, 0.58),
+		"ranges": Color(0.3, 0.34, 0.34), "fog": Color(0.55, 0.6, 0.58, 0.75), "lamp": Color(1.0, 0.65, 0.3), "lamp_k": 0.95, "lamp_r": 140.0},
+	"crash": {"sun_dir": Vector3(-0.7, 0.2, 0.68), "sun_col": Color(1.0, 0.62, 0.4), "sun_power": 0.7, "amb_col": Color(0.16, 0.12, 0.12),
+		"fill_col": Color(0.3, 0.22, 0.2), "rim_col": Color(1.0, 0.45, 0.2), "zenith": Color(0.35, 0.25, 0.25), "haze": Color(0.7, 0.45, 0.35),
+		"ranges": Color(0.35, 0.26, 0.24), "fog": Color(0.6, 0.4, 0.32, 0.6), "lamp": Color(1.0, 0.45, 0.15), "lamp_k": 1.1, "lamp_r": 160.0},
+}
+
+func mission_look(lk: Dictionary):
+	var kind := str(map.get("kind", ""))
+	var ml: Dictionary = MISSION_LOOKS.get(kind, {})
+	if ml.is_empty():
+		return
+	var airless := int(map.biome) == 1
+	for k in ml:
+		if k in ["zenith", "haze", "ranges", "fog"]:
+			if airless:
+				continue
+			# keep a little of the planet's own colour
+			lk[k] = (lk.get(k, ml[k]) as Color).lerp(ml[k], 0.75)
+		else:
+			lk[k] = ml[k]
+	var fires: Array = []
+	if kind == "crash" and map.has("wreck"):
+		var c: Vector2 = map.wreck.p
+		for off in [Vector2(-70, -10), Vector2(50, 20), Vector2(110, -30), Vector2(-20, 45)]:
+			fires.append(c + off.rotated(float(map.wreck.a)))
+	elif kind == "camp" and map.has("camp"):
+		fires.append(Vector2(map.camp.get_center()) * T)
+	lk.fires = fires
 
 func _base_look() -> Dictionary:
 	if int(map.biome) == 1:

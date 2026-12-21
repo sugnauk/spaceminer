@@ -32,13 +32,13 @@ const FOES := {
 const TYPES := {
 	"clear": {"name": "Clear the derelict", "desc": "%s have taken over an abandoned station. Clear them all out.", "legal": true, "foes": ["bandit", "rust", "husk"], "pay": 1.0},
 	"rescue": {"name": "Rescue the crew", "desc": "A crew is trapped in a derelict held by %s. Reach them and get out.", "legal": true, "foes": ["bandit", "rust"], "pay": 1.15},
-	"bounty": {"name": "Bounty", "desc": "A wanted leader is hiding with %s. Take them down.", "legal": true, "foes": ["bandit", "rust"], "pay": 1.3},
+	"bounty": {"name": "Bounty", "desc": "A wanted leader is hiding in an asteroid cave hideout with %s. Take them down.", "legal": true, "foes": ["bandit", "rust"], "pay": 1.3},
 	"core": {"name": "Steal a data core", "desc": "Hidden sources want a data core from a facility guarded by %s. Grab it and get out.", "legal": false, "foes": ["guard"], "pay": 2.1},
 	"vault": {"name": "Crack the vault", "desc": "A guarded facility's vault holds relic gear. %s stand in the way. Rare loot, big crimestat.", "legal": false, "foes": ["guard"], "pay": 2.4},
 	# v0.47 mission types
 	"raid": {"name": "Bunker raid", "desc": "%s run a fortified bunker. Plant charges on its three relay cores and get out.", "legal": true, "foes": ["rust", "bandit"], "pay": 1.35},
 	"defend": {"name": "Defend the outpost", "desc": "%s are about to hit a mining outpost. Hold it through every wave.", "legal": true, "foes": ["bandit", "rust", "husk"], "pay": 1.25},
-	"hostage": {"name": "Hostage rescue", "desc": "%s are holding hostages. Cut every one loose and walk them out alive.", "legal": true, "foes": ["bandit", "rust"], "pay": 1.4},
+	"hostage": {"name": "Hostage rescue", "desc": "%s are holding hostages in a cave hideout dug into an asteroid. Cut every one loose and walk them out alive.", "legal": true, "foes": ["bandit", "rust"], "pay": 1.4},
 	"escort": {"name": "Escort the engineer", "desc": "An engineer has to fix a relay deep in a station held by %s, then get back out. Keep them alive.", "legal": true, "foes": ["bandit", "rust", "husk"], "pay": 1.3},
 	"strike": {"name": "Strike and board", "desc": "%s guard their bunker with a picket of ships. Break the picket in space, then board and plant the charges.", "legal": true, "foes": ["rust", "bandit"], "pay": 1.6},
 	"assassin": {"name": "Assassination", "desc": "Hidden sources want a corporate fixer dead. %s protect them. If the fixer reaches the escape pod, the job's off.", "legal": false, "foes": ["guard"], "pay": 2.3},
@@ -172,7 +172,7 @@ func make_offer(illegal: bool) -> Dictionary:
 		"name": "%s: %s" % [str(td.name), site], "desc": str(td.desc) % str(FOES[foe].name)}
 	if ty == "bounty":
 		m["boss"] = BOSS_NAMES[rng.randi() % BOSS_NAMES.size()]
-		m.desc = "%s is hiding with %s at %s. Take them down." % [m.boss, str(FOES[foe].name).to_lower(), site]
+		m.desc = "%s is hiding with %s in a cave hideout at %s. Take them down." % [m.boss, str(FOES[foe].name).to_lower(), site]
 	if ty == "assassin":
 		m["boss"] = FIXERS[rng.randi() % FIXERS.size()]
 		m.desc = "Hidden sources want %s dead. %s protect them at %s. If they reach the escape pod, the job's off." % [m.boss, str(FOES[foe].name), site]

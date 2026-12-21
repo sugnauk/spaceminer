@@ -263,6 +263,9 @@ func setup(game, o := {}):
 	vox.material.set_shader_parameter("bands", 12.0)
 	vox.material.set_shader_parameter("grain", 0.16)
 	vox.set_tint(RUST_SLOT, Color("#6a4a36") if str(mission.foe) != "guard" else Color("#3a4a5a"))
+	var th0 := SiteLayout.theme_of(str(mission.type))
+	if not ship_mode and THEME_TINT.has(th0) and str(mission.type) != "prison":
+		vox.set_tint(RUST_SLOT, THEME_TINT[th0])
 	vox.set_tint(SITE_SLOT, Color("#c8303a") if bool(mission.get("illegal", false)) else Color("#d9a522"))
 	g.personal.apply_tints(vox)
 	if ship_mode:
@@ -350,6 +353,30 @@ func generate():
 	exit_p = room_centre(start_room)
 	player.p = exit_p + Vector2(0, T)
 	build()
+	if str(plan.theme) == "cave":
+		cave_reskin()
+
+## Missions pass 2: a cave hideout wears the prison kit's rock (art/voxel/
+## pipeline/prison.py) instead of station plating: rock floors and faces,
+## ore carts for cover, a floodlight in the old diggings.
+func cave_reskin():
+	for st in statics:
+		var key := Vector2i((st[1] as Vector2) / T)
+		st[0] = Vary.tile("vx_pr_rock_floor", key.x, key.y)
+	for pr in props:
+		var nm := str(pr[0])
+		var p: Vector2 = pr[1]
+		if nm.begins_with("vx_int_hull_ew"):
+			var k := Vector2i((p + Vector2(0, T * 0.5)) / T)
+			pr[0] = Vary.tile("vx_pr_rock_wall", k.x, k.y)
+		elif nm == "vx_int_wall_low":
+			pr[0] = "vx_pr_rock_low"
+		elif nm == "vx_int_hull_ns":
+			pr[0] = "vx_pr_rock_side"
+		elif nm == "vx_int_cover_cases":
+			pr[0] = "vx_pr_ore_cart"
+		elif nm == "vx_pr_floodlight":
+			lamps.append(p)
 
 ## Rooms other than the start and goal, nearest the middle of the route
 ## first (for charges, hostages and the like).
@@ -2832,13 +2859,47 @@ func relight():
 	lmap = lm
 	lm.apply(vox.material)
 
+## Missions pass 2: each kind of site has its own look. The site's theme
+## (site_layout.gd) picks the mood: a deserted station is cold and nearly
+## dark, a corporate facility clean and bright, a bunker low and harsh, an
+## outpost floodlit, a cave hideout black rock under strung lanterns.
+const THEME_MOOD := {"derelict": "deserted", "facility": "facility", "bunker": "bunker", "outpost": "outpost", "cave": "cave"}
+## Wall and fitting tint per theme (the rust slot): rust-brown wrecks, pale
+## corporate panels, olive military, frontier orange-grey, dark rock.
+const THEME_TINT := {"derelict": Color("#5a4a40"), "facility": Color("#8c96a4"), "bunker": Color("#4d5238"),
+	"outpost": Color("#6e5a48"), "cave": Color("#4a3f38")}
+
+func theme() -> String:
+	return "ship" if ship_mode else str(plan.get("theme", "derelict"))
+
 func light_mood() -> String:
-	return "boarded" if ship_mode else "derelict"
+	return "boarded" if ship_mode else str(THEME_MOOD.get(theme(), "derelict"))
+
+## A lamp that is dying and flickers (deserted stations: one in four).
+func _dying(p: Vector2) -> bool:
+	return theme() == "derelict" and absi(int(p.x / T) * 7 + int(p.y / T) * 13) % 4 == 0
 
 ## [colour, strength, radius in tiles] of lamp i ([] = dark).
-func lamp_light(i: int, _p: Vector2) -> Array:
-	if ship_mode:
-		return [InteriorLight.RED, 0.7, 3.2] if i % 4 == 3 else [InteriorLight.WARM, 0.85, 3.4]
+func lamp_light(i: int, p: Vector2) -> Array:
+	match theme():
+		"ship":
+			# breaching: the ship's crew have hit the alarms
+			return [InteriorLight.RED, 0.8, 3.2] if i % 3 == 2 else [InteriorLight.WARM, 0.7, 3.2]
+		"derelict":
+			# the power's long gone: most lamps dead, the rest cold and failing
+			if _dying(p):
+				return [InteriorLight.COLD, 0.25, 2.6]      # the flicker is live (live_lamp())
+			if i % 3 == 1:
+				return []
+			return [InteriorLight.COLD, 0.55, 3.2] if i % 2 == 0 else [InteriorLight.WARM, 0.4, 2.8]
+		"facility":
+			return [InteriorLight.WHITE, 0.95, 4.2]
+		"bunker":
+			return [InteriorLight.SODIUM, 0.95, 3.0] if i % 4 != 3 else [InteriorLight.RED, 0.75, 2.8]
+		"outpost":
+			return [InteriorLight.SOFT, 1.0, 4.4] if i % 2 == 0 else [InteriorLight.HAZARD, 0.8, 3.6]
+		"cave":
+			return [InteriorLight.LANTERN, 0.95, 2.8]
 	# one lamp in five has failed: darker gaps between the pools
 	if i % 5 == 4:
 		return [InteriorLight.WARM, 0.25, 2.4]
@@ -2846,10 +2907,73 @@ func lamp_light(i: int, _p: Vector2) -> Array:
 
 ## [colour, strength] of the glow along floor tile q's walls ([] = none).
 func edge_light(_q: Vector2i) -> Array:
-	return [InteriorLight.CYAN, 0.2] if ship_mode else [InteriorLight.TEAL, 0.1]
+	match theme():
+		"ship":
+			return [InteriorLight.RED, 0.22]
+		"derelict":
+			return [InteriorLight.COLD, 0.06]
+		"facility":
+			return [InteriorLight.CYAN, 0.32]
+		"bunker":
+			return [InteriorLight.TACTICAL, 0.08]
+		"outpost":
+			return [InteriorLight.HAZARD, 0.1]
+		"cave":
+			return []
+	return [InteriorLight.TEAL, 0.1]
 
-func paint_light(_lm):
-	pass
+## What a theme adds over the lamps: starlight through the breaches of a
+## deserted station, red alarm bars at a bunker's doors, a facility's lit
+## corridor ceilings, floodlit outpost yards, a cave's lantern string down
+## every tunnel and patches of glowing fungus.
+func paint_light(lm):
+	var th := theme()
+	if th == "ship" or plan.is_empty():
+		return
+	var lr := RandomNumberGenerator.new()
+	lr.seed = int(mission.get("seed", 7)) ^ 0x5eed
+	var in_room := {}
+	for r in rooms:
+		for y in range(r.position.y, r.end.y):
+			for x in range(r.position.x, r.end.x):
+				in_room[Vector2i(x, y)] = true
+	match th:
+		"derelict":
+			# hull breaches: a few cold shafts of starlight
+			for i in range(rooms.size()):
+				if i != start_room and lr.randf() < 0.55:
+					var rr: Rect2i = rooms[i]
+					var p := (Vector2(rr.position) + Vector2(lr.randf_range(1, rr.size.x - 1), lr.randf_range(1, rr.size.y - 1))) * T
+					lm.pool(p, T * 2.4, InteriorLight.COLD, 1.0)
+		"bunker":
+			for dc in plan.get("doors", []):
+				var p := (Vector2(dc) + Vector2(0.5, 0.5)) * T
+				lm.pool(p, T * 1.6, InteriorLight.RED, 0.5)
+		"facility", "cave":
+			# corridors: lit ceiling strips (facility), a lantern every few
+			# tiles (cave)
+			var n := 0
+			for q in tiles:
+				if in_room.has(q):
+					continue
+				n += 1
+				var step := 5 if th == "facility" else 4
+				if (q.x + q.y * 3) % step == 0:
+					var p := (Vector2(q) + Vector2(0.5, 0.5)) * T
+					if th == "facility":
+						lm.pool(p, T * 2.2, InteriorLight.WHITE, 0.45)
+					else:
+						lm.pool(p, T * 1.9, InteriorLight.LANTERN, 0.65)
+			if th == "cave":
+				for i in range(rooms.size()):
+					if lr.randf() < 0.6:
+						var rr: Rect2i = rooms[i]
+						var p := (Vector2(rr.position) + Vector2(lr.randf_range(1, rr.size.x - 1), lr.randf_range(1, rr.size.y - 1))) * T
+						lm.pool(p, T * 1.6, InteriorLight.GLOW, 0.55)
+		"outpost":
+			for i in range(rooms.size()):
+				if site_kind(i) == "yard":
+					lm.pool(room_centre(i), T * 6.0, InteriorLight.SOFT, 0.6)
 
 # ------------------------------------------------------------- draw
 
@@ -2858,12 +2982,16 @@ func visible_at(p: Vector2, r: float) -> bool:
 
 ## A room lamp's colour at p, its strength in alpha (prison.gd colours its
 ## tunnels, cell block and old workings apart).
-func lamp_col(_p: Vector2) -> Color:
+func lamp_col(p: Vector2) -> Color:
+	if _dying(p):
+		# a failing tube: mostly off, catching now and then
+		var f := 0.5 + 0.5 * sin(t * 13.0 + p.x * 0.31) * sin(t * 2.3 + p.y * 0.17)
+		return Color(InteriorLight.COLD.r, InteriorLight.COLD.g, InteriorLight.COLD.b, 0.9 * f * f)
 	return Color(1.0, 0.75, 0.55, 0.7)
 
 ## Is this lamp drawn live as well as in the light map (it changes)?
-func live_lamp(_p: Vector2) -> bool:
-	return false
+func live_lamp(p: Vector2) -> bool:
+	return _dying(p)
 
 func tint(slot: int) -> Color:
 	return Color(float(slot) / 255.0, 0, 0, 1)

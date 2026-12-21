@@ -30,6 +30,10 @@ func _process(_dt: float) -> bool:
 		g.ui.menu = false
 		g.S = g.new_state(true)
 		g.rebuild_all()
+		# god mode (not saved) so the site's guards can't knock you out
+		# before the shot
+		g.settings[g.devmode.KEY] = true
+		g.settings[g.devmode.GOD] = true
 		var gr = g.ground
 		var m: Dictionary = gr.make_offer(false)
 		m.type = kind
