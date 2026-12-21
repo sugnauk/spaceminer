@@ -2,6 +2,13 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.183.0 (2026-12-21)
+
+- Late in a career you can move your whole base: once you've earned 250,000 credits in all, the base planner shows Relocate base.
+- Pick any station that will lease you a berth: you need Neutral standing or better with whoever holds the system, you can't be wanted there, and it can't be under siege. Gallows Rock counts.
+- The move costs 25,000, plus 10% of what you've put into the base, plus 5,000 a jump. Ships, guns, stored gear and every room come with it, and your med bay and haulers follow.
+- The movers need 30 minutes of galaxy time between moves.
+
 ## v0.182.0 (2026-12-21)
 
 - Your quarters can grow south in the base: galley and garden (8,000), lounge and trophies (10,000), crew deck (12,000) and the new observation deck (20,000).
