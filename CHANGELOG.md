@@ -2,6 +2,14 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.242.0 (2026-12-22)
+
+- Cargo rebuilt as detailed 3D crates that show what is inside: open hoppers of coloured ore, ribbed goods containers and strapped black contraband cases
+- Loose crates in space really tumble, and burn when a ship is blown apart; loader drones close their jaws on them and drop them into cargo pods that slide open
+- Your base's cargo drones now fly down, grab crates off your ship's ramp and set them down in a puff of dust, with moving shadows
+- Loader robots in hangars and on boarded ships lift crates on real forks
+- The cargo control screen shows the same crates instead of flat coloured squares
+
 ## v0.241.0 (2026-12-22)
 
 - Things you find in open space are now real 3D objects: smuggled goods, escape pods, stranded pilots, signal caches, crystal veins, wrecks, smuggler hideouts and void rifts
