@@ -194,6 +194,12 @@
   "sling": 9,
   "sling2": 9
  },
+ "greatworm": {
+  "hip": 0,
+  "pack": 3,
+  "sling": 5,
+  "sling2": 5
+ },
  "heavy": {
   "hip": 0,
   "pack": 1,
