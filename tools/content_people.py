@@ -104,7 +104,9 @@ PEOPLE = {
 }
 
 # New names for a seat whose holder is ousted (by side). Our own.
+# A person's own list (by their PEOPLE key) comes before their side's.
 SUCCESSORS = {
+    "sorrel": ["Archivist Maren Holloway", "Archivist Tobias Renn"],
     "concord": ["Admiral Petra Lindqvist", "Admiral Matthias Ober", "Admiral Celine Darrow", "Admiral Ruben Achterberg"],
     "rust": ["Warmaster Bryn Haldane", "Warmaster Osk Rennick", "Warmaster Tova Grieve", "Warmaster Jory Blackmoor"],
     "vharr": ["Brood-Marshal Thexa", "Brood-Marshal Ussk", "Brood-Marshal Kiriv", "Brood-Marshal Vael"],

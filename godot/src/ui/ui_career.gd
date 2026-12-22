@@ -201,7 +201,7 @@ func build_career(body: VBoxContainer):
 	build_plots(body)
 
 const RECORDS := [["base", "home", "#7fb2ff"], ["home", "home", "#7fb2ff"], ["flagship", "ship", "#ffce69"], ["plots", "ore", "#c78bff"], ["salvage", "salvage", "#8fe07a"],
-	["explore", "map", "#3ee8d8"], ["merc", "combat", "#ff7a5a"], ["outlaws", "alert", "#ff5a4a"], ["gevents", "galaxy", "#7fb2ff"], ["wranks", "factions", "#ffce69"],
+	["explore", "map", "#3ee8d8"], ["merc", "combat", "#ff7a5a"], ["outlaws", "alert", "#ff5a4a"], ["gevents", "galaxy", "#7fb2ff"], ["wranks", "factions", "#ffce69"], ["finale", "combat", "#ffce69"],
 	["roles", "rescue", "#8fe07a"], ["crafting", "craft", "#ffb35c"], ["travel_events", "fleet", "#9fb4c8"]]
 
 ## Companion bots: your follower on foot, their crew jobs aboard (gunner,

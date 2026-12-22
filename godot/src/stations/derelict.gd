@@ -55,6 +55,7 @@ const SiteStealth := preload("res://src/stations/site_stealth.gd")
 const SiteBunker := preload("res://src/stations/site_bunker.gd")
 const SiteBreach := preload("res://src/stations/site_breach.gd")
 const SiteBeam := preload("res://src/stations/site_beam.gd")
+const SiteFinale := preload("res://src/stations/site_finale.gd")
 
 const T := 24.0
 const V := 1.5
@@ -211,6 +212,7 @@ var dark := {}                  # missions play item 3: the suit light, cave lan
 var sec := {}                   # missions play item 4: facility cameras, alarm panels, keycard doors (site_stealth.gd)
 var breach := {}                # missions play item 6: pressure doors, venting, the self-destruct (site_breach.gd)
 var beam_st := {}               # field engineering: a Beam Relay laser mirror chamber (site_beam.gd)
+var fin := {}                   # a story's finale aboard an enemy flagship (site_finale.gd)
 var bunker := {}                # missions play item 5: gun nests, breach charges, the comms relay (site_bunker.gd)
 const HOSTAGE_NAMES := ["Pell Arno", "Dessa Wynn", "Corin Tal", "Mags Oduya", "Lio Brandt", "Suri Kaye"]
 const VIP_HP := 90.0
@@ -302,6 +304,7 @@ func setup(game, o := {}):
 	SiteStealth.setup(self)
 	SiteBunker.setup(self)
 	SiteBreach.setup(self)
+	SiteFinale.setup(self)
 	setup_loot()
 	SiteTwist.setup(self)
 	SiteDark.setup(self)
@@ -720,6 +723,7 @@ func build():
 func spawn_allies():
 	if g.get("roles") == null:
 		return
+	SiteFinale.spawn_marines(self)
 	var i := 0
 	for c in g.roles.boarding():
 		var p := exit_p + Vector2(-30.0 + 20.0 * i, T * 1.6)
@@ -859,6 +863,7 @@ func _process(dt: float):
 	SiteStealth.step(self, dt)
 	SiteBunker.step(self, dt)
 	SiteBreach.step(self, dt)
+	SiteFinale.step(self, dt)
 	bump_bodies()
 	for s in sparks:
 		s.t -= dt
@@ -1465,7 +1470,7 @@ func die():
 		if not (bx.items as Array).is_empty():
 			g.notify("Your gear is sealed in a body box at %s. Go back for it while the contract is open." % str(mission.site), Color("#ffcf4a"))
 	if g.get("roles") != null:
-		g.roles.squad_back(downed(), true)
+		g.roles.squad_back(downed(true), true)
 		g.roles.set_injury(0.0)
 	if ship_mode:
 		finish_ship(true)
@@ -1531,6 +1536,8 @@ func step_enemy(e: Dictionary, dt: float):
 	if e.get("surrendered", false):
 		e.moving = false
 		return
+	if SiteFinale.boss(self, e, dt):
+		return          # the target of a story's finale, waiting for you (site_finale.gd)
 	if SiteBreach.hold(self, e, dt):
 		return          # behind a sealed pressure door, or falling back (site_breach.gd)
 	e.cool = float(e.cool) - dt
@@ -1733,10 +1740,11 @@ func revive(a: Dictionary):
 		g.roles.st().revives = int(g.roles.st().revives) + 1
 	g.notify("%s is back on their feet" % str(a.name), Color("#8fe07a"))
 
-func downed() -> int:
+## hired: only your own crew, not the marines of a boarding party.
+func downed(hired := false) -> int:
 	var n := 0
 	for a in allies:
-		if a.down:
+		if a.down and not (hired and a.get("marine", false)):
 			n += 1
 	return n
 
@@ -1917,8 +1925,11 @@ func hurt_enemy(e: Dictionary, dmg: float, from: Vector2, blast := false):
 		dmg *= SiteBunker.FRONT_PASS      # a gun nest's shield
 		sparks.append({"p": e.p + (from - e.p).normalized() * 12.0, "t": 0.15, "col": Color(1.0, 0.85, 0.5)})
 	var taken := dmg * (1.0 if blast or flies(e) else cover_mult(e.p, from))
+	taken = SiteFinale.hurt(self, e, taken, from, blast)
+	if taken < 0.0:
+		return
 	# v0.48: a beaten captain gives up before going down
-	if e.get("captain", false) and not e.get("surrendered", false):
+	if e.get("captain", false) and not e.get("king", false) and not e.get("surrendered", false):
 		var left := float(e.hp) - taken
 		# (unless they've armed the self-destruct: then it's to the end, site_breach.gd)
 		if left <= float(e.max_hp) * 0.3 and not SiteBreach.stand(self, e):
@@ -2108,6 +2119,9 @@ func captain_state() -> String:
 
 ## Ship mode: hand what happened aboard back to boarding.gd.
 func finish_ship(died: bool):
+	if not fin.is_empty():
+		SiteFinale.left(self, died)
+		return
 	if g.get("boarding") == null:
 		return
 	g.boarding.on_leave(mission, {"took": took, "crew_left": crew_left(), "captain": captain_state(), "crates": mission.get("crates", {}), "died": died,
@@ -2300,7 +2314,7 @@ func step_mission(dt: float):
 			follow(h, lead, 22.0, dt)
 
 func check_objective():
-	if objective.done:
+	if objective.done or not fin.is_empty():
 		return
 	match str(objective.kind):
 		"clear", "ship":
@@ -2338,6 +2352,8 @@ func check_objective():
 
 func objective_text() -> String:
 	var done: bool = objective.done or (str(objective.kind) in ["core", "vault"] and objective.taken)
+	if not fin.is_empty():
+		return SiteFinale.text(self)
 	if ship_mode:
 		var hold := "hold empty" if stacks_left() == 0 else "%d cargo stack%s in the hold" % [stacks_left(), "" if stacks_left() == 1 else "s"]
 		if done:
@@ -2407,6 +2423,8 @@ func update_near():
 			near = {"kind": "revive", "a": a}
 			prompt = g.controls.prompt("interact") + " Revive %s" % str(a.name)
 			return
+	if SiteFinale.near(self):
+		return
 	# a captain who gave up beats a stash beside them
 	if not captain.is_empty() and captain.get("surrendered", false) and not captain.dead and p.distance_to(captain.p) < 34.0:
 		near = {"kind": "captain"}
@@ -2532,6 +2550,8 @@ func interact():
 			SiteStealth.use(self, near.term)
 		"breach", "bk_locker", "bk_relay":
 			SiteBunker.use(self, near)
+		"fin_take":
+			SiteFinale.use(self)
 		"br_door", "br_vent", "br_abort":
 			SiteBreach.use(self, near)
 		"beam_pick", "beam_place", "beam_turn", "beam_reset", "beam_console":
@@ -3204,7 +3224,7 @@ func leave():
 		g.notify("%d tagged crate%s left behind" % [left, "" if left == 1 else "s"], Color("#ff8a4a"))
 	var note := ""
 	if g.get("roles") != null:
-		g.roles.squad_back(downed(), objective.done)
+		g.roles.squad_back(downed(true), objective.done)
 		g.roles.set_injury(g.personal.max_hp() - float(player.hp))
 	if ship_mode:
 		finish_ship(false)
@@ -3214,7 +3234,7 @@ func leave():
 		g.ground.complete(note)
 	leaving = true
 	if g.get("scenes") != null:
-		g.scenes.exit({"exit_label": "UNDOCKING", "exit_sub": str(mission.site)})
+		g.scenes.exit({"exit_label": "UNDOCKING" if fin.is_empty() else "POD AWAY", "exit_sub": str(mission.site)})
 
 # ------------------------------------------------------------- light
 
@@ -3277,7 +3297,7 @@ func theme() -> String:
 func light_mood() -> String:
 	if theme() == "derelict" and powered():
 		return "restored"        # the power's back: lamps lit (site_power.gd)
-	if ship_mode and SiteBreach.alarmed(self):
+	if ship_mode and (SiteBreach.alarmed(self) or SiteFinale.alarmed(self)):
 		return "lockdown"        # the self-destruct is counting down (site_breach.gd)
 	if theme() == "facility" and SiteStealth.alarmed(self):
 		return "lockdown"        # the alarm is up: red emergency light (site_stealth.gd)
@@ -3346,6 +3366,7 @@ func paint_light(lm):
 	var th := theme()
 	if th == "ship":
 		SiteBreach.paint(self, lm)
+		SiteFinale.paint(self, lm)
 		return
 	if plan.is_empty():
 		return
@@ -3519,6 +3540,7 @@ func draw_room(v):
 	SiteBeam.draw(self, v)
 	SitePower.draw(self, v)
 	SiteBreach.draw(self, v)
+	SiteFinale.draw(self, v)
 	SiteStealth.draw(self, v)
 	SiteBunker.draw(self, v)
 	for e in enemies:
@@ -3589,6 +3611,8 @@ func draw_enemy(v, e: Dictionary):
 		return
 	var sc := 1.25 if e.boss else (1.15 if role == "heavy" else 1.0)
 	v.put(frame(str(e.get("model", foe.model)), e), e.p, e.face, sc, tn, z, e.p.y + 0.1)
+	if e.has("gun"):
+		v.put(str(e.gun), e.p, e.face, sc, tn, z, e.p.y + 0.14)      # their own (site_finale.gd)
 	if role == "heavy" and str(mission.foe) != "husk":
 		var up: bool = float(e.get("shield_down", 0.0)) <= 0.0 and float(e.get("stagger", 0.0)) <= 0.0
 		var sp: Vector2 = e.p + Vector2.from_angle(float(e.face) + (0.0 if up else 1.2)) * 10.0
@@ -3640,6 +3664,7 @@ func draw_fx():
 	draw_combat_fx(func(_p): return lift)
 	draw_captain_fx()
 	SiteBeam.draw_fx(self)
+	SiteFinale.draw_fx(self)
 	for cg in cargo:
 		if cg.tagged and not cg.gone and visible_at(cg.p, 20.0):
 			var c: Vector2 = cg.p + Vector2(0, -26.0 * vox.view_tan - 4.0 + sin(t * 4.0) * 2.0)
@@ -3750,7 +3775,7 @@ func feed_suit():
 		return
 	var legal := "weapons free" if not bool(mission.get("illegal", false)) else "illegal boarding"
 	if ship_mode:
-		legal = "outlaw crew: weapons free" if bool(mission.get("outlaw", false)) else "piracy: the law knows"
+		legal = "enemy flagship: weapons free" if not fin.is_empty() else "outlaw crew: weapons free" if bool(mission.get("outlaw", false)) else "piracy: the law knows"
 	elif SiteBeam.applies(self):
 		legal = "field engineering: a safe site"
 	suit.set_place(str(mission.name), "%s  ·  %s" % [str(mission.get("site", "Derelict")), legal])
@@ -3762,6 +3787,7 @@ func feed_suit():
 	obj.append_array(SiteStealth.hud(self))
 	obj.append_array(SiteBunker.hud(self))
 	obj.append_array(SiteBreach.hud(self))
+	obj.append_array(SiteFinale.hud(self))
 	suit.set_objective(hdr, obj)
 	var gd: Dictionary = g.personal.gun()
 	var ammo := "RELOADING" if float(player.reload) > 0.0 else "%d / %d  ·  %d MAG%s" % [int(player.ammo), int(stats().mag), spare_mags(), "" if spare_mags() == 1 else "S"]
@@ -3815,6 +3841,7 @@ func feed_suit():
 ## World-space marks only: the crosshair and the hurt flash. Every readout
 ## is on the Suit HUD (feed_suit).
 func draw_hud():
+	SiteFinale.draw_hud(self)
 	var vs := get_viewport_rect().size
 	# crosshair
 	var m := get_viewport().get_mouse_position()
