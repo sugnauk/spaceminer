@@ -39,6 +39,8 @@ extends Node2D
 ## T = 24 wu; voxels V = 1.5 wu.
 
 const Folk := preload("res://src/onfoot/folk.gd")
+const LiftPanel := preload("res://src/stations/lift_panel.gd")
+const LiftBank := preload("res://src/stations/lift_bank.gd")
 const Voxel := preload("res://src/art/voxel.gd")
 const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
 const Clutter := preload("res://src/art/clutter.gd")
@@ -75,7 +77,7 @@ const DESK_P := Vector2(75.0, 105.0)
 const CAP_P := Vector2(75.0, 52.0)
 ## Two lifts built into the mezzanine wall at the head of the nave, one each
 ## side of the grand stair, on the capital stage's axis. Each goes to any
-## floor of the station (sales_ui.gd LiftPicker).
+## floor of the station (lift_panel.gd).
 const STAGE_LIFTS := [Vector2(69.6, 11.9), Vector2(80.4, 11.9)]
 const LIFT_SC := 1.25
 const CAP_SCALE := 2.1          # vx_int_platform_hero under the capital hologram
@@ -132,6 +134,7 @@ var cam := Vector2.ZERO
 var displays: Array = []        # {kind: ship/holo/capital, hull, model, p, ang, sc, lift, ...}
 var solids: Array = []          # Rect2 blockers
 var ovals: Array = []           # [centre, rx, ry, angle] elliptical blockers (plinths, pads)
+var bank                        # LiftBank: the stage lifts (lift_bank.gd)
 var props: Array = []           # [model, pos, angle, scale, slot, lift, order]
 var lamps: Array = []           # [pos, height, radius, colour, intensity]
 var pools: Array = []           # floor light pools: [pos, radius, colour, strength]
@@ -230,6 +233,7 @@ func setup(game, o := {}):
 	if g.get("personal") != null:
 		g.personal.apply_tints(vox)
 	depth = SalesDepth.new(self)
+	bank = LiftBank.new(g, "white")
 	build()
 	build_tiles()
 	refresh_paints()
@@ -722,7 +726,7 @@ func build_nave():
 func build_stage_lifts():
 	for lt in STAGE_LIFTS:
 		var lp: Vector2 = lt * T
-		add_prop("vx_int_lift_floor", lp, COOL_SLOT, 0.0, LIFT_SC, Vector2(40, 22) * LIFT_SC)
+		solids.append(bank.add(lp + Vector2(0, 14), floor_z(lp)).solid())
 		for sg in [-1.0, 1.0]:
 			add_prop("vx_int_lamp", lp + Vector2(sg * 1.5 * T, 0.9 * T), COOL_SLOT, 0.0, 1.6, Vector2(10, 8))
 		add_lamp(lp + Vector2(0, 1.2 * T), 60.0, 170.0, COOL, 0.9)
@@ -758,8 +762,12 @@ func lift_here() -> String:
 
 ## Ride a stage lift: to = a station floor, -1 the hangar, -3 out.
 func ride_to(to: int) -> bool:
-	if leaving:
+	if leaving or bank.busy():
 		return false
+	bank.go(player, bank.nearest(player.p), func(): _ride_out(to))
+	return leaving or bank.busy()
+
+func _ride_out(to: int) -> bool:
 	var ex = g.get("exchange")
 	if ex == null or ex.get("node") != self or to == -3:
 		leave()
@@ -834,7 +842,8 @@ func _process(dt: float):
 		return
 	t += dt
 	flash = maxf(0.0, flash - dt * 2.0)
-	if not leaving and modal == null and not (g.get("scenes") != null and g.scenes.busy()):
+	bank.step(dt, player)
+	if not leaving and modal == null and not bank.busy() and not (g.get("scenes") != null and g.scenes.busy()):
 		walk(dt)
 	step_npcs(dt)
 	for tr in traffic:
@@ -1054,7 +1063,7 @@ func update_near():
 			near = {"kind": "stage_lift", "p": (STAGE_LIFTS[k] as Vector2) * T, "k": k}
 
 func _unhandled_input(e: InputEvent):
-	if g == null or leaving:
+	if g == null or leaving or bank.busy():
 		return
 	if g.controls.ui_captures(e):
 		return
@@ -1085,7 +1094,7 @@ func interact():
 		"lift":
 			leave()
 		"stage_lift":
-			open_modal(SalesUI.LiftPicker.new(g, self))
+			open_modal(LiftPanel.new(g, self))
 		"desk":
 			open_modal(SalesUI.Desk.new(g, self))
 		_:
@@ -1131,7 +1140,7 @@ func leave():
 		return
 	var ex = g.get("exchange")
 	if ex != null and ex.get("node") == self:
-		leaving = ex.to_concourse({"zone": "yard", "arrive": false, "from_lift": false})
+		leaving = ex.to_concourse({"zone": "yard", "arrive": false, "from_lift": false, "by": "door"})
 		return
 	var sc = g.get("scenes")
 	if sc != null and sc.in_mode() and sc.mode == "sales_hall":
@@ -1168,6 +1177,8 @@ func to_screen(p: Vector2, h := 0.0) -> Vector2:
 
 ## The hall's voxel layer: props, the full-size hulls, people, lights.
 func draw_room(v):
+	bank.draw(v, view_rect)
+	bank.light(v, player.p)
 	for pr in props:
 		if visible_at(pr[1], 140.0 * float(pr[3]), pr[5]):
 			v.put(pr[0], pr[1], pr[2], pr[3], tint(pr[4]), pr[5], pr[6])

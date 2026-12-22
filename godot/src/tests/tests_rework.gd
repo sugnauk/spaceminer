@@ -3722,6 +3722,29 @@ func test_lift_car():
 	for i in range(100):
 		l.step(0.05, pl)
 	ok(not l.busy() and pl.p.y > l.front().y and not pl.moving, "lift: arriving, the doors open and you walk clear")
+	# the ride: nothing shows at either end, the old and new rooms swap in the dark
+	var Ride = preload("res://src/stations/lift_ride.gd")
+	ok(Ride.speed(0.0) == 0.0 and Ride.speed(1.0) == 0.0 and Ride.speed(0.5) > 0.95, "a ride sets off from rest, runs through the change of floor and stops")
+	ok(Ride.dark(0.5) == 1.0 and Ride.dark(1.0) == 0.0 and Ride.shown(0.5) == 1.0 and Ride.shown(0.93) == 0.0, "and hides the room until its doors open")
+	var bank = preload("res://src/stations/lift_bank.gd").new(g, "yard")
+	bank.add(Vector2(0, 0))
+	var far = bank.add(Vector2(400, 0))
+	var who := {"p": far.front(), "face": 0.0, "walk": 0.0, "moving": false}
+	ok(bank.nearest(who.p) == far, "a room knows the lift you stand at")
+	var went := [0]
+	g.smoke = false
+	bank.go(who, far, func(): went[0] += 1)
+	ok(bank.busy() and went[0] == 0, "you walk in before it goes")
+	for i in range(400):
+		far.step(1.0 / 60.0, who, [])
+		if went[0] > 0:
+			break
+	ok(went[0] == 1 and far.k <= 0.0, "it leaves once, with its doors shut")
+	bank.arrive(who, bank.cars[0])
+	for i in range(400):
+		bank.cars[0].step(1.0 / 60.0, who, [])
+	g.smoke = true
+	ok(not bank.busy() and who.p.y > bank.cars[0].p.y, "and you walk out of the one that arrives")
 
 func test_hangar_scale():
 	var SL = preload("res://src/stations/ship_layout.gd")
@@ -4161,13 +4184,13 @@ func test_station_floors():
 	ok(room.near is Dictionary and str(room.near.get("kind", "")) == "lift" and int(room.near.to) == room.LIFT_ANY, "stand at a lift to use it")
 	room.interact()
 	var pick = room.modal
-	ok(pick != null and pick.has_method("pick"), "the lift asks which floor")
+	ok(pick != null and pick.has_method("floors"), "the lift asks which floor")
 	var labels: Array = []
 	for d in room.lift_dests():
 		labels.append(str(d.label) + ("*" if d.here else ""))
 	ok(labels.size() == room.FLOORS.size() and str(labels[3]).ends_with("*") and not labels.any(func(s): return s.begins_with("HANGAR")), "every floor is on the list, this one marked (%s)" % ", ".join(labels))
 	if pick != null:
-		pick.pick(0)
+		pick.ride(range(pick.rows.size()).filter(func(k): return pick.rows[k].num == "1")[0])
 	ok(room.fl == 0 and room.modal == null, "and it rides back to the concourse")
 	ok(room.lift_dests()[0].to == -1, "from the concourse the lift also goes down to the hangar")
 	room.player.p = room.gate_point()
@@ -8494,9 +8517,9 @@ func test_touch_foot_v28():
 	ok(room.fl == fl0 and float(g.S.credits) == cr, "a thumb on the stick doesn't also click the lift")
 	# USE is the E key
 	ok(room.near is Dictionary and _tap_button(foot, "use"), "USE shows at a lift")
-	ok(room.modal != null and room.modal.has_method("pick"), "tapping USE opens the lift's floor list")
+	ok(room.modal != null and room.modal.has_method("floors"), "tapping USE opens the lift's floor list")
 	if room.modal != null:
-		room.modal.pick(1)
+		room.modal.ride(range(room.modal.rows.size()).filter(func(k): return not room.modal.rows[k].here)[0])
 	ok(room.fl != fl0, "and a floor rides the lift")
 	# the bar opens the Wristlink; the layout gets out of the way
 	var jobs: Array = []
@@ -8632,8 +8655,10 @@ func test_stage_lifts():
 		room.update_near()
 		ok(room.near is Dictionary and str(room.near.kind) == "stage_lift" and int(room.near.k) == k, "standing at stage lift %d selects it" % k)
 	room.interact()
-	ok(room.modal != null and room.modal.has_method("pick"), "E opens the floor picker")
-	ok(_press(room.modal, "L1"), "the picker has a button for the main deck")
+	ok(room.modal != null and room.modal.has_method("floors"), "E opens the floor picker")
+	var main: Array = range(room.modal.rows.size()).filter(func(i): return room.modal.rows[i].num == "1")
+	ok(main.size() == 1 and room.modal.keys.size() == room.modal.rows.size(), "the picker has a key for the main deck")
+	room.modal.keys[main[0]].pressed.emit()
 	var ex_room = ex.node
 	ok(ex_room != room and ex_room.has_method("tower_door") and ex_room.player.p.distance_to(ex_room.shop_entry(ex_room.Items.zone_index("yard"))) < 1.0, "riding down lands you at the shipyard on the main deck")
 	ok(g.sales_hall_enter(), "back into the sales hall")

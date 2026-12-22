@@ -14,6 +14,8 @@ const MOTHER := "res://src/stations/mother_deck.tscn"   # aboard a mothership or
 const BASE := "res://src/stations/home_base.tscn"   # your walkable home base (v0.25)
 const APPROACH_T := 2.6       # seconds the autopilot takes to bring you in
 const AirlockSeq := preload("res://src/stations/airlock_seq.gd")
+const LiftRide := preload("res://src/stations/lift_ride.gd")
+const LiftCar := preload("res://src/stations/lift_car.gd")
 const DOCK_R := 90.0          # fly this close to the lane's entry beacon to dock
 const REARM_R := 420.0        # leave this far before you can dock again
 ## Exchanges are great stations: one solid body per station style, each its
@@ -57,6 +59,7 @@ var seq
 # fallback host (no g.scenes)
 var stage: Node2D
 var veil: Control
+var lift_seq                  # the ride in a lift (lift_ride.gd)
 var tr := {}
 var node: Node = null
 var paused_before := false
@@ -69,6 +72,7 @@ func _init(game):
 	g = game
 	layer = 60
 	seq = AirlockSeq.new()
+	lift_seq = LiftRide.new(game)
 	stage = Node2D.new()     # a CanvasItem, so mounted scenes stay under the veil
 	add_child(stage)
 	veil = Control.new()
@@ -659,7 +663,10 @@ func to_concourse(opts := {}) -> bool:
 	if g.smoke:
 		_swap(dest, o)
 		return true
-	_begin(dest, o, "airlock", "INTO YOUR BASE" if dest == BASE else ("ABOARD " + str(o.get("label", "")) if dest == MOTHER else ("UP THE TOWER" if dest == QUARTER else "TO THE CONCOURSE")))
+	if str(opts.get("by", "")) == "door":
+		_begin(dest, o, "airlock", "TO THE CONCOURSE")
+	else:
+		_ride(dest, o, "YOUR BASE" if dest == BASE else ("ABOARD " + str(o.get("label", "")) if dest == MOTHER else ("ORUUN QUARTER" if dest == QUARTER else "MAIN DECK" if dest == SCENE else "CONCOURSE")), not bool(o.get("from_quarter", false)))
 	return true
 
 ## Back down to your bay from the concourse.
@@ -674,7 +681,7 @@ func to_hangar() -> bool:
 	if g.smoke:
 		_swap(HANGAR, o)
 		return true
-	_begin(HANGAR, o, "airlock", "HANGAR · BAY 0%d" % (int(o.get("bay", 0)) + 1))
+	_ride(HANGAR, o, "HANGAR · BAY 0%d" % (int(o.get("bay", 0)) + 1), false)
 	return true
 
 ## The lift from your base down to your own hangar: out at the hangar's lift
@@ -694,7 +701,7 @@ func board_home(launch := false) -> bool:
 	if g.smoke:
 		_swap(HANGAR, o)
 		return true
-	_begin(HANGAR, o, "airlock", "LIFT · YOUR HANGAR · LAUNCH" if launch else "LIFT · YOUR HANGAR")
+	_ride(HANGAR, o, "YOUR HANGAR", false)
 	return true
 
 ## Leaving: from the concourse you go down to your bay; from your base you
@@ -736,8 +743,37 @@ func in_hangar() -> bool:
 func _begin(scene: String, opts: Dictionary, kind: String, label := ""):
 	if scene != "":
 		ResourceLoader.load_threaded_request(scene)
-	tr = {"k": 0.0, "t": 0.0, "dur": 0.9 if kind == "fade" else seq.duration, "label": label if label != "" else str(opts.get("label", "")),
+	tr = {"k": 0.0, "t": 0.0, "dur": 0.9 if kind == "fade" else (lift_seq.duration if kind == "lift" else seq.duration), "label": label if label != "" else str(opts.get("label", "")),
 		"sub": "", "opts": opts, "scene": scene, "kind": kind, "done": false}
+
+## A lift to another scene: the ride (lift_ride.gd) covers the change. "by"
+## is for this trip only, so later ones that copy these opts don't repeat it.
+func _ride(scene: String, opts: Dictionary, label: String, up: bool):
+	opts.erase("by")
+	opts["lift_up"] = up
+	opts["lift_kit"] = LiftCar.kit_for(opts)
+	opts["lift_from"] = lift_floor()
+	_begin(scene, opts, "lift", label)
+
+## A lift between two floors of the scene you're in: swap runs mid-ride.
+func play_lift(label: String, up: bool, lift_kit: String, swap: Callable) -> bool:
+	if busy() or node == null:
+		return false
+	_begin("", {"lift_up": up, "lift_kit": lift_kit, "lift_from": lift_floor()}, "lift", label)
+	tr["swap"] = swap
+	return true
+
+## What the floor you're on is called, for the ride's floor strip.
+func lift_floor() -> String:
+	if in_hangar():
+		return "YOUR HANGAR" if bool(node.opts.get("home", false)) else "HANGAR · BAY 0%d" % (int(node.opts.get("bay", 0)) + 1)
+	if node != null and node.has_method("floor_name") and "fl" in node:
+		return str(node.floor_name(int(node.fl))).to_upper()
+	return "YOUR BASE" if node != null and bool(node.opts.get("home", false)) else ""
+
+## A lift ride (or any change of scene) still hides the room behind it.
+func covered() -> bool:
+	return not tr.is_empty() and float(tr.k) < (0.93 if str(tr.kind) == "lift" else 0.7)
 
 func _park():
 	var sp: Array = spots(int(g.S.current))
@@ -757,7 +793,8 @@ func _park():
 			g.camera.position = g.S.player
 
 func step_fallback(dt: float):
-	tr.t += dt
+	# hold interact to hurry a lift along
+	tr.t += dt * (2.4 if str(tr.kind) == "lift" and InputMap.has_action("interact") and Input.is_action_pressed("interact") else 1.0)
 	var k: float = tr.t / float(tr.dur)
 	if k >= 0.5 and not tr.done:
 		var sc: String = tr.scene
@@ -767,7 +804,9 @@ func step_fallback(dt: float):
 			tr["hold"] = float(tr.get("hold", 0.0)) + dt
 		else:
 			tr.done = true
-			if sc != "":
+			if tr.has("swap"):
+				tr.swap.call()
+			elif sc != "":
 				_swap(sc, tr.opts)
 			else:
 				_unmount()
@@ -818,6 +857,8 @@ func draw_veil():
 		veil.draw_rect(Rect2(Vector2.ZERO, veil.get_viewport_rect().size), Color(0.01, 0.015, 0.02, clampf(a * 1.4, 0.0, 1.0)))
 		if not appr.is_empty() or (tr.opts is Dictionary and tr.opts.get("arrive", false)):
 			_draw_card(veil, 0.3 * float(tr.k), 1.0)
+	elif str(tr.get("kind", "")) == "lift":
+		lift_seq.draw(veil, tr.k, tr)
 	else:
 		seq.draw(veil, tr.k, tr)
 

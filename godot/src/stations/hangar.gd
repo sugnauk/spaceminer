@@ -92,6 +92,7 @@ var BAYS := 4
 var BAY_D := 26                 # bays run rows 0..BAY_D-1; walkway below
 var bays: Array = []            # [{x0, w, cls, cy}]
 var LIFT_P := Vector2(3.5, 26.5)    # where you stand to call the lift nearest your bay (tiles)
+var lift_at = null              # the one you're taking
 var lifts: Array = []           # LiftCar at each end of the walkway (lift_car.gd)
 var kit                         # the station's style: floors, walls, doors (hangar_kit.gd)
 var external := false           # moored outside a docking arm (class X)
@@ -158,6 +159,7 @@ var free_later := true          # scenes.gd: we may leave from inside our own ca
 const Flagship := preload("res://src/careers/flagship.gd")
 const FlightDeck := preload("res://src/stations/flight_deck.gd")
 const BayDoor := preload("res://src/stations/bay_door.gd")
+const LiftPanel := preload("res://src/stations/lift_panel.gd")
 const BayFly := preload("res://src/stations/bay_fly.gd")
 var fly = null                  # v0.181 the flown docking or launch in this hangar (bay_fly.gd)
 var doors: Array = []           # v0.62: one BayDoor per bay (the space doors)
@@ -955,6 +957,8 @@ func _process(dt: float):
 func step_lifts(dt: float):
 	if lifts.is_empty():
 		return
+	if g != null and g.get("exchange") != null and g.exchange.covered():
+		return                    # the ride still hides the room
 	var others: Array = npcs.map(func(n): return n.p)
 	if ops != null:
 		others.append_array(ops.pilots.map(func(n): return n.p))
@@ -963,15 +967,53 @@ func step_lifts(dt: float):
 		if l.sound != "" and g.get("audio") != null and l.p.distance_to(player.p) < 200.0:
 			g.audio.play(l.sound, Vector2.ZERO, -8.0)
 
-## Into a lift and up to the station (or into your base).
+## Into a lift: up to the station's deck, or a panel of floors where it goes
+## to more than one (lift_panel.gd). At your base it only goes up into it.
 func take_lift(l):
+	lift_at = l
+	var to := lift_dests()
+	if to.size() > 1 and not g.smoke:
+		modal = LiftPanel.new(g, self)
+		add_child(modal)
+		modal.closed.connect(func(): modal = null)
+	else:
+		ride_to(int(to[0].to))
+
+## Where this hangar's lifts go: [{to, label, sub, trip}], trip being
+## exchange_dock.to_concourse()'s opts.
+func lift_dests() -> Array:
+	if room_is_plain():
+		return [{"to": 1, "label": "L1  MAIN DECK", "sub": "", "trip": {}}]
+	var Exchange = load("res://src/stations/exchange.gd")
+	var out: Array = []
+	if str(opts.get("style", "")) == "den":
+		for k in range(Exchange.BASE_FLOORS.size()):
+			var fd: Dictionary = Exchange.BASE_FLOORS[k]
+			out.append({"to": int(fd.lv), "label": "L%d  %s" % [int(fd.lv), str(fd.name)], "sub": str(fd.sub), "trip": {"floor": k}})
+		return out
+	out.append({"to": 1, "label": "L1  MAIN DECK", "sub": "Shops · contracts · trams", "trip": {}})
+	for fd in Exchange.floors_at(g, int(opts.get("wi", g.S.current))).slice(Exchange.BASE_FLOORS.size()):
+		out.append({"to": int(fd.lv), "label": "L%d  %s" % [int(fd.lv), str(fd.name)], "sub": str(fd.sub), "trip": {"quarter": true, "zone": ""}})
+	return out
+
+func room_is_plain() -> bool:
+	return bool(opts.get("home", false)) or opts.has("mother")
+
+func lift_here() -> String:
+	return "HANGAR"
+
+func ride_to(to: int) -> bool:
 	var host = g.get("exchange")
 	if host == null or not host.has_method("to_concourse"):
-		return
-	if g.smoke or l == null:
-		host.to_concourse()
-	else:
-		l.ride(func(): host.to_concourse())
+		return false
+	var trip := {}
+	for d in lift_dests():
+		if int(d.to) == to:
+			trip = d.trip
+	if g.smoke or lift_at == null:
+		return host.to_concourse(trip)
+	lift_at.ride(func(): host.to_concourse(trip))
+	return true
 
 ## v0.191 whole ships until you walk aboard (hull_cut.gd): your parked hull,
 ## stern over the deck's stern as in ship_centre(), opens when you come

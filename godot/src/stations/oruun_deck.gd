@@ -14,7 +14,7 @@ func zone_floor(_z: int) -> int:
 	return -1
 
 func open_lift():
-	leave()
+	bank.go(player, car_of(lift_on(fl)), leave)
 
 func leave():
 	if leaving:

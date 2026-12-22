@@ -24,6 +24,7 @@ const GLOW := {"white": Color(0.4, 0.9, 1.0), "clan": Color(1.0, 0.75, 0.35), "h
 const KIT := {"concord": "white", "clans": "clan", "swarm": "hive", "free_port": "gilt", "colony": "yard", "syndicate": "dark", "none": "dark"}
 
 var p := Vector2.ZERO
+var z := 0.0                    # the floor it stands on, above the ground
 var kit := "yard"
 var k := 0.0                    # 0 shut .. 1 open
 var stage := ""                 # "", "in", "turn", "shut" (a ride), "open", "out" (an arrival)
@@ -56,6 +57,12 @@ func busy() -> bool:
 func ride(then: Callable):
 	stage = "in"
 	done = then
+
+## Nobody in it, doors shut.
+func rest():
+	stage = ""
+	k = 0.0
+	done = Callable()
 
 ## You come out of it: the doors open and you walk clear.
 func arrive(player: Dictionary):
@@ -101,8 +108,13 @@ func step(dt: float, player: Dictionary, others: Array = []):
 		"shut":
 			if k <= 0.0:
 				stage = "gone"
+				hold = 6.0
 				if done.is_valid():
 					done.call()
+		"gone":
+			hold -= dt                  # still here: the ride never came, so let you out
+			if hold <= 0.0:
+				stage = "open"
 		"open":
 			hold -= dt
 			want = hold <= 0.0
@@ -128,12 +140,12 @@ func carries(q: Vector2) -> bool:
 
 func draw(v, tint := Color(0, 0, 0, 1)):
 	var m := "vx_lf_%s_" % kit
-	v.put(m + "back", p + Vector2(0, -20), 0.0, 1.0, tint, 0.0, p.y - 44.0)
-	v.put(m + "door_%d" % clampi(roundi(smoothstep(0.0, 1.0, k) * (FRAMES - 1)), 0, FRAMES - 1), p + Vector2(0, -2.5), 0.0, 1.0, tint, 0.0, p.y - 2.0)
-	v.put(m + "front", p, 0.0, 1.0, tint, 0.0, p.y + 4.0)
+	v.put(m + "back", p + Vector2(0, -20), 0.0, 1.0, tint, z, p.y - 44.0)
+	v.put(m + "door_%d" % clampi(roundi(smoothstep(0.0, 1.0, k) * (FRAMES - 1)), 0, FRAMES - 1), p + Vector2(0, -2.5), 0.0, 1.0, tint, z, p.y - 2.0)
+	v.put(m + "front", p, 0.0, 1.0, tint, z, p.y + 4.0)
 
 func light(v):
 	var c: Color = GLOW[kit]
-	v.add_light(p + Vector2(0, 12), 20.0, 70.0, c, 0.5 + 0.7 * k)
+	v.add_light(p + Vector2(0, 12), z + 20.0, 70.0, c, 0.5 + 0.7 * k)
 	if k > 0.0:
-		v.add_light(p + CAR, 34.0, 60.0, Color(1.0, 0.94, 0.82), 1.3 * k)      # the car's own lamp
+		v.add_light(p + CAR, z + 34.0, 60.0, Color(1.0, 0.94, 0.82), 1.3 * k)      # the car's own lamp
