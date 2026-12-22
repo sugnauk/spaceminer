@@ -62,8 +62,8 @@ const OPEN_YOU := 1.5          # and to yours
 const FOCUS_R := 560.0         # an open flagship this near their place in the line draws the heavier ships
 const LANCE_K := 0.25          # what a flagship's lance does to objective ships
 
-const NAMES := {"bomb": "TORPEDO BOMBER", "tender": "REPAIR FRIGATE", "pylon": "SHIELD PYLON", "tgun": "HEAVY BATTERY", "tbay": "LAUNCH HANGAR"}
-const PARTS := ["pylon", "tgun", "tbay"]      # goal ships that are not ships of the line
+const NAMES := {"bomb": "TORPEDO BOMBER", "tender": "REPAIR FRIGATE", "pylon": "SHIELD PYLON", "tgun": "HEAVY BATTERY", "tbay": "LAUNCH HANGAR", "mgun": "HEAVY BATTERY", "mshd": "SHIELD PROJECTOR", "mvent": "REACTOR VENT"}
+const PARTS := ["pylon", "tgun", "tbay", "mgun", "mshd", "mvent"]      # goal ships that are not ships of the line
 
 var g
 var rng := RandomNumberGenerator.new()
@@ -94,6 +94,8 @@ func pylons(e: Dictionary, side: String) -> Array:
 ## What of a hit gets through to ship s: a flagship's pylons, or the lack of
 ## them. `yours`: fired by you.
 func guard(s: Dictionary, yours: bool) -> float:
+	if str(s.get("goal", "")) in g.msiege.PARTS:
+		return g.msiege.guard(s, yours)
 	if not s.get("cmdr", false) or not g.battle.live(g.battle.cur):
 		return 1.0
 	var d: Dictionary = g.battle.cur.bt.get("duel", {})
@@ -108,6 +110,8 @@ func line_k(t: Dictionary) -> float:
 	var k := str(t.get("goal", ""))
 	if k in g.titans.PARTS:
 		return g.titans.LINE_K
+	if k in g.msiege.PARTS:
+		return g.msiege.LINE_K
 	return 1.0 if k == "" else (PYLON_LINE if k == "pylon" else LINE_K)
 
 func _spawn(e: Dictionary, side: String, cls: String, goal: String, row: int, tough: float) -> Dictionary:
@@ -366,8 +370,8 @@ func on_rout(e: Dictionary):
 	drop(e)
 	for s in all(e):
 		match str(s.get("goal", "")):
-			"tgun", "tbay":
-				pass           # titans.gd
+			"tgun", "tbay", "mgun", "mshd", "mvent":
+				pass           # titans.gd, mother_siege.gd
 			"pylon":
 				_pop(s)
 				g.S.worlds[int(e.wi)].warships.erase(s)
@@ -383,6 +387,9 @@ func ai(e: Dictionary, s: Dictionary, dt: float):
 	s.state = "line"
 	if str(s.goal) in g.titans.PARTS:
 		g.titans.ai(e, s, dt)
+		return
+	if str(s.goal) in g.msiege.PARTS:
+		g.msiege.ai(e, s, dt)
 		return
 	s.tid = -1                 # their minds are on the job
 	match str(s.goal):
@@ -419,6 +426,9 @@ func hud(e: Dictionary) -> Dictionary:
 	if not e.joined or str(e.bt.over) != "":
 		return {}
 	var c: Dictionary = (e.bt.get("goals", {}) as Dictionary).get("cur", {})
+	var great: Dictionary = g.msiege.hud(e)
+	if g.msiege.giants(e).keys().any(func(x): return g.msiege.failing(e, x)):
+		return great
 	if not c.is_empty():
 		if str(c.k) == "tender":
 			return {"text": "DESTROY THE REPAIR FRIGATE", "sub": "%d s before their line is patched up" % ceili(maxf(0.0, float(c.t))), "f": clampf(float(c.t) / float(c.max), 0.0, 1.0)}
@@ -429,6 +439,8 @@ func hud(e: Dictionary) -> Dictionary:
 				near = minf(near, maxf(0.0, (s.p as Vector2).distance_to(to.p) - TORP_R))
 		var secs := ceili(near / BOMB_V) if near < INF else 0
 		return {"text": "STOP THE TORPEDO BOMBERS", "sub": "%d of %d down  ·  in range of your flagship in %d s" % [int(c.got), int(c.n), secs], "f": clampf(float(secs) * BOMB_V / 1300.0, 0.0, 1.0)}
+	if not great.is_empty():
+		return great
 	if g.titans.has(e):
 		return g.titans.hud(e)
 	if int(e.bt.ph) < 2 or not e.bt.has("duel"):

@@ -394,7 +394,7 @@ func strategy(dt: float, offline := false):
 			if room <= 0.0 or budget < STRENGTH_COST:
 				continue
 			var buy := minf(room, budget / STRENGTH_COST)
-			buy = minf(buy, garrison_cap(si) * dt / REBUILD_T)  # shipyards take time
+			buy = minf(buy, garrison_cap(si) * dt / REBUILD_T * g.mothers.war_k(f))  # shipyards take time, and more while a mothership is on the slip
 			s.strength[str(si)] = cur + buy
 			budget -= buy * STRENGTH_COST
 			e.credits = float(e.credits) - buy * STRENGTH_COST

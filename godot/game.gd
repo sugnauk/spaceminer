@@ -153,9 +153,11 @@ var outlaws                 # named outlaws: the persistent wanted list (src/car
 var battle                  # fleet battles: a siege fought out where you are (src/galaxy/fleet_battle.gd)
 var mothers                 # motherships and war bases (src/galaxy/motherships.gd)
 var legacy                  # wrecks, talk and friends your deeds leave behind (src/galaxy/legacy.gd)
+var msiege                  # motherships and war bases in a siege: the fight, the escape, the break-up (src/galaxy/mother_siege.gd)
 var titans                  # giant warships and wrecks of a siege (src/galaxy/titans.gd)
 var bgoals                  # battle objectives and the capital duel (src/galaxy/battle_goals.gd)
 var finale                  # a story chain's fleet battle, boarding and escape (src/galaxy/story_finale.gd)
+var entrances               # the first sight of something huge: camera, horn, name, voice (src/galaxy/entrances.gd)
 var comms: CanvasLayer      # voices over the radio (src/ui/comms.gd)
 var wranks                  # your rank in each faction's war fleet (src/factions/war_ranks.gd)
 var gevents                 # galaxy events: sim battles you can join (src/galaxy/galaxy_events.gd)
@@ -431,12 +433,16 @@ func _ready():
 	outlaws.connect_bus()
 	battle = preload("res://src/galaxy/fleet_battle.gd").new(self)
 	titans = preload("res://src/galaxy/titans.gd").new(self)
+	msiege = preload("res://src/galaxy/mother_siege.gd").new(self)
 	bgoals = preload("res://src/galaxy/battle_goals.gd").new(self)
 	wranks = preload("res://src/factions/war_ranks.gd").new(self)
 	stores.register(wranks)
 	finale = preload("res://src/galaxy/story_finale.gd").new(self)
 	comms = preload("res://src/ui/comms.gd").new(self)
 	add_child(comms)
+	entrances = preload("res://src/galaxy/entrances.gd").new(self)
+	stores.register(entrances)
+	add_child(entrances)
 	gevents = preload("res://src/galaxy/galaxy_events.gd").new(self)
 	stores.register(gevents)
 	gevents.connect_bus()
@@ -1380,7 +1386,7 @@ func _process(dt: float):
 	else:
 		dogfight.face_at = aim_at
 	var trigger = (Input.is_action_pressed("mine") and not (controls.device == "pad" and controls.active_surface() != null)) or aim
-	if scenes.busy():
+	if scenes.busy() or entrances.on():
 		# mid-jump: the ship coasts while the transition plays
 		input_dir = Vector2.ZERO
 		trigger = false
@@ -1389,10 +1395,10 @@ func _process(dt: float):
 	# the galaxy map's own keys (F focuses) must not run the tractor behind it
 	var gm = ui.get("galaxy_ctrl")
 	var unload: bool = Input.is_action_pressed("unload") and not (gm != null and is_instance_valid(gm) and gm.is_visible_in_tree())
-	sim_step(dt * mfx.time_scale(dt) * abilities.time_scale(dt) * finale.time_scale(dt), trigger, aim, aim_at, unload)
+	sim_step(dt * mfx.time_scale(dt) * abilities.time_scale(dt) * finale.time_scale(dt) * msiege.time_scale(dt) * entrances.time_scale(), trigger, aim, aim_at, unload)
 	if perf: pt = perf.zone("sim_step", pt)
 	mfx.step(dt)
-	update_camera(dt, S.velocity * 0.15 + finale.look())
+	update_camera(dt, S.velocity * 0.15 + finale.look() + msiege.look())
 	save_t += dt
 	if save_t > 20.0:
 		save_t = 0.0
@@ -1420,7 +1426,8 @@ func update_camera(dt: float, lead: Vector2):
 		# the swoop down from the title screen's orbital view
 		cam_ease -= dt
 		k = 2.2
-	zoom = lerpf(zoom, zoom_target, minf(1.0, dt * k))
+	var led: bool = entrances.leads()      # a big entrance has the camera
+	zoom = entrances.zoom(dt) if led else lerpf(zoom, zoom_target, minf(1.0, dt * k))
 	# orbital view: zooming out past play distance eases the camera into an
 	# oblique look at the planet and its ring (the ring plane squashes into an
 	# ellipse); play itself always happens top-down
@@ -1430,7 +1437,9 @@ func update_camera(dt: float, lead: Vector2):
 	var focus: Vector2 = (S.player + lead).lerp(rocks.ring(int(S.current)).c, planet_pull())
 	if dev_grinder > 0.0:
 		focus = industry.HUB_CRUSHER + Vector2(0, 12)     # dev (--grinder): frame the grinder
-	camera.position = camera.position.lerp(focus, minf(1.0, dt * 6))
+	if led:
+		focus = entrances.focus(focus)
+	camera.position = camera.position.lerp(focus, minf(1.0, dt * (entrances.RATE if led and entrances.on() else 6.0)))
 	cam_offset = Vector2.from_angle(randf() * TAU) * shake_amt if shake_amt > 0.1 else Vector2.ZERO
 	camera.offset = cam_offset
 	camera.zoom = Vector2.ONE * zoom

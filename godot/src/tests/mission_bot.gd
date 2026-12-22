@@ -297,7 +297,7 @@ func play(kind: String, tier: int) -> Dictionary:
 ## the two sides' sim strengths. The pilot is a careful one: it falls back to
 ## the safe line at half hull and out again once patched up, and its battle
 ## ends when it is shot down; --mb-reckless never falls back and always comes
-## back out. --mb-ph n starts in a later phase, --mb-secs stops early, --mb-nogoals ignores the objectives, --mb-siege makes it a full siege with titans (galaxy/titans.gd), --mb-trace lists them. --mb-ult starts with a full war charge. --mb-capital parks a Bastion with three Kestrels aboard behind
+## back out. --mb-ph n starts in a later phase, --mb-secs stops early, --mb-nogoals ignores the objectives, --mb-siege makes it a full siege with titans (galaxy/titans.gd), --mb-giants one with motherships (galaxy/mother_siege.gd), --mb-trace lists them. --mb-ult starts with a full war charge. --mb-capital parks a Bastion with three Kestrels aboard behind
 ## the line and flies from it. Targets (plan section 4): 4 to 8 kills, under
 ## one ship lost a battle, the capital lost in under 1 in 10.
 func battle(tier: int) -> Dictionary:
@@ -312,7 +312,8 @@ func battle(tier: int) -> Dictionary:
 	gs.known[str(si)] = 1
 	gs.contested[str(si)] = {"att": "vharr", "def": "concord", "s": float(ss[0]), "from": si, "t": 0.0}
 	var e: Dictionary = g.gevents.open(si)
-	e.siege = "--mb-siege" in OS.get_cmdline_user_args()
+	e.siege = "--mb-siege" in OS.get_cmdline_user_args() or "--mb-giants" in OS.get_cmdline_user_args()
+	e.giants = "--mb-giants" in OS.get_cmdline_user_args()
 	e.tier = mini(tier + 1, 4)       # what a battle in open space offers this ship
 	seed(9000 + tier * 13 + int(_arg("--mb-seed", "0")) * 77)      # setup() starts every run on the same seed
 	g.battle.rng.seed = randi()
@@ -390,7 +391,7 @@ func battle(tier: int) -> Dictionary:
 			if g.battle.live(e) and not "--mb-nogoals" in OS.get_cmdline_user_args():
 				var opts: Array = g.bgoals.wanted(e)
 				var kept := opts.filter(func(s): return int(s.id) == stick)     # finish what you started
-				var timed := opts.filter(func(s): return not str(s.get("goal", "")) in g.titans.PARTS and g.titans.has(e))
+				var timed := opts.filter(func(s): return not str(s.get("goal", "")) in g.titans.PARTS + g.msiege.PARTS and g.titans.has(e))
 				var want := nearest(timed if not timed.is_empty() else kept if not kept.is_empty() else opts, g.S.player)
 				stick = int(want.get("id", -1))
 				if not want.is_empty() and (g.S.player.distance_to(want.p) < 1100.0 or g.titans.has(e)):
@@ -443,7 +444,7 @@ func battle(tier: int) -> Dictionary:
 	g.input_dir = Vector2.ZERO
 	return {"hull": str(g.db.hull(int(g.S.hull_id)).name), "result": "won" if e.get("won", false) else "lost", "mins": tt / 60.0, "deaths": deaths, "min_hull": min_hull,
 		"pay": float(e.bonds) + float(e.get("bonus", 0.0)), "notes": "%d kills, %d assists, fell back %d times%s, bonus %d%%, phases at %s s, left Vharr %d%% / Concord %d%%, up to %d ships in the air, first loss %d s, %.1f ms a step, ults %s, goals %s flagship %s merit %d" % [
-			int(e.kills), int(e.get("assists", 0)), falls, (", capital low %d%%%s" % [int(cap_low * 100), " LOST" if cap_lost else ""]) if capital else "", int(g.battle.bonus_share(e) * 100.0), str(ph), int(fr[0] * 100), int(fr[1] * 100), peak, int(first), (Time.get_ticks_usec() - us) / 1000.0 / (tt / DT), str(g.ults.stats), str(g.bgoals.stats) + " titans " + str(g.titans.stats), str(e.get("flag", "-")), int(g.wranks.merit("concord"))]}
+			int(e.kills), int(e.get("assists", 0)), falls, (", capital low %d%%%s" % [int(cap_low * 100), " LOST" if cap_lost else ""]) if capital else "", int(g.battle.bonus_share(e) * 100.0), str(ph), int(fr[0] * 100), int(fr[1] * 100), peak, int(first), (Time.get_ticks_usec() - us) / 1000.0 / (tt / DT), str(g.ults.stats), str(g.bgoals.stats) + " titans " + str(g.titans.stats) + " giants " + str(g.msiege.giants(e)) + (" siege %d s" % int(e.bt.t)), str(e.get("flag", "-")), int(g.wranks.merit("concord"))]}
 
 func board():
 	for stage in [["fresh", 0], ["bought small", 1], ["medium hull", 2], ["large hull", 3]]:

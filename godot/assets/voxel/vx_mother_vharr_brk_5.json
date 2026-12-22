@@ -1,0 +1,14 @@
+{
+ "name": "vx_mother_vharr_brk_5",
+ "voxel": 1.5,
+ "w": 122,
+ "h": 442,
+ "pad": 1,
+ "depth": 92,
+ "volume_atlas": true,
+ "fine": 2.0,
+ "piece": 5,
+ "pieces": 8,
+ "anchors": {},
+ "parts": {}
+}

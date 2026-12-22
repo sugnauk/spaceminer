@@ -27,7 +27,7 @@ func _ready():
 func shown() -> bool:
 	if g == null or g.S.is_empty() or g.get("area_map") == null or g.ui == null:
 		return false
-	if not bool(g.settings.get("foot_map", true)) or g.smoke:
+	if not bool(g.settings.get("foot_map", true)) or g.smoke or g.entrances.on():
 		return false
 	if g.ui.win.visible or g.ui.blocking():
 		return false
