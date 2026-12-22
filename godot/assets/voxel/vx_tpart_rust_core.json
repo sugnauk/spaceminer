@@ -1,0 +1,12 @@
+{
+ "name": "vx_tpart_rust_core",
+ "voxel": 1.5,
+ "w": 40,
+ "h": 40,
+ "pad": 1,
+ "depth": 16,
+ "volume_atlas": true,
+ "fine": 1.6,
+ "anchors": {},
+ "parts": {}
+}

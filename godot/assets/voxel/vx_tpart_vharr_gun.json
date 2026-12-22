@@ -1,0 +1,23 @@
+{
+ "name": "vx_tpart_vharr_gun",
+ "voxel": 1.5,
+ "w": 58,
+ "h": 32,
+ "pad": 1,
+ "depth": 20,
+ "volume_atlas": true,
+ "fine": 1.6,
+ "anchors": {
+  "muzzle": [
+   [
+    41.25,
+    -6.3
+   ],
+   [
+    41.25,
+    6.3
+   ]
+  ]
+ },
+ "parts": {}
+}
