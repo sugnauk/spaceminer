@@ -1128,7 +1128,7 @@ GEAR = {                          # how high the neck guard stands
             "corvid", "cobra", "foxfire", "mako", "static", "widow",
             "ronin", "shinobi", "blackout", "longwatch", "vesper"),
     "ring": ("wisp", "courier", "kestrel", "brace", "scrapmail", "marine", "warden", "talon", "vector", "ram", "oni"),
-    "high": ("breacher", "bulwark", "slagplate", "bastion", "aegis", "colossus", "carapace", "bull", "dread"),
+    "high": ("breacher", "tiburon", "bulwark", "slagplate", "bastion", "aegis", "colossus", "carapace", "bull", "dread"),
 }
 
 

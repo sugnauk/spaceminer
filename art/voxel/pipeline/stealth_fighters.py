@@ -1,5 +1,5 @@
 """The human half of the stealth suits: samurai, ninja, soldiers, an assassin.
-No animals and no props (Mako and Static were redrawn to match). Each is mostly dark and matt with ONE accent, and its
+No animals and no props, bar the Tiburon, a shark by request. Each is mostly dark and matt with ONE accent, and its
 detail comes from layers, straps and gear, so every plate, strap and fold is a
 shade apart from what it lies on (st_ink2, st_ink, st_slate, st_ash in order).
 
@@ -631,8 +631,7 @@ def vesper_leg(m, f, l, gap):
 
 
 # ------------------------------------------------------------------- mako
-# A combat diver with a shark in him: ribbed black rubber, gills, a fin, and a
-# jaw round the breather. Dark above, a shade paler below, one blue mask.
+# A combat diver: ribbed black rubber, an air set worn flat, one wide blue mask.
 
 
 def mako_helm(m, d):
@@ -657,31 +656,12 @@ def mako_helm(m, d):
             straight(m, a, b, 1.05, INK)
         hose = (np.hypot(Y - 6.6 * sg, Z - 28.4) < 2.2) & (Z > 27) & (np.floor(X) % 2 == 0) & (np.abs(X) < 4.4)
         put(m, hose & (m.g != 0) & (AY > 5.4), ASH, only_solid=True)
-    snout = (X > 2) & (X < 9.4 - AY * 0.75 - np.clip(Z - 38, 0, 9) * 1.6) & (AY < 5) & (Z > 37) & (Z < 40.4)     # a blunt snout for a brow
-    put(m, snout, INK)
-    put(m, snout & (Z < 38), ASH)
-    for sg in (1, -1):
-        put(m, (X > 5) & (X < 8) & (Y * sg > 1) & (Y * sg < 2.4) & (Z > 38) & (Z < 39) & (m.g != 0), INK2)     # nostrils
-    jaw = (X > 1) & (X < 8.4 - AY * 0.55) & (AY < 5.6) & (Z > 27.6) & (Z < 32.4) & ((X > 6.2 - AY * 0.55) | (AY > 4.4))
-    put(m, jaw, SLATE)                                            # the jaw, closed on the breather
-    along = np.floor(np.where(AY > 4.4, X, Y))
-    put(m, jaw & (Z > 30) & (Z < 31.4) & (along % 2 == 0), "ivory2")
-    put(m, jaw & (Z > 29) & (Z < 30), INK2)
-    put(m, jaw & (Z > 28) & (Z < 29) & (along % 2 == 1), "ivory2")
-    fin = (AY < 1) & (X < 1.4 - (Z - 38) * 0.35) & (X > -6.4 - np.clip(Z - 40, 0, 9) * 0.25) & (Z > 37) & (Z < 43.6 - np.clip(X + 4, 0, 9) * 0.95)
-    put(m, fin, SLATE)                                            # a low fin, swept back
-    put(m, fin & (X < -5.6), INK)
 
 
 def mako_body(m, f, d, hang):
     put(m, f.torso(13, 27, g=1), INK)
     put(m, f.torso(13, 27, g=1) & (np.floor(Z) % 3 == 0) & (AY > 3), SLATE)       # ribbed at the sides
     art(m, "front", 27, mirror(("SSS...", "SSSS..", ".SSSSS", "..SSSS", "..SSSS", "..SSSS", "..SSSS", "...SSS")), {"S": SLATE}, out=1)
-    pale = f.torso(16, 27, g=1) & (X > 0) & (AY < 5)               # the pale belly
-    put(m, pale & (Z < 25), ASH)
-    for sg in (1, -1):                                            # gills, cut in the ribs
-        for x0 in (-3, -1, 1):
-            put(m, (np.abs(X - x0 - (Z - 20) * 0.3) < 0.6) & (Y * sg > 4.6) & (Z > 17.4) & (Z < 24.4), "jet_dark", only_solid=True)
     m.box(5, -4, 18, 8, 4, 24, SLATE)                             # the breathing set on the chest
     m.box(7, -4, 23, 8, 4, 24, ASH)
     m.box(7, -4, 18, 8, 4, 19, INK2)
@@ -703,10 +683,8 @@ def mako_body(m, f, d, hang):
             put(m, (np.hypot(X + 6.8, Y - 2.7 * sg) < 2.0) & (Z > z) & (Z < z + 1), INK2)
         put(m, (np.hypot(X + 6.8, Y - 2.7 * sg) < 1.1) & (Z > 24) & (Z < 26.6), ASH)
         straight(m, (-6.6, 2.7 * sg, 26), (-5.6, 4.6 * sg, 27.4), 0.9, INK)
-    u = -X - 5                                                    # the back fin, between the bottles
-    fin = (AY < 1) & (u > 0) & (u < 3.99) & (Z > 15 + u * 0.7) & (Z < 27 - u * 1.5)
-    put(m, fin, INK)
-    put(m, fin & (Z > 26 - u * 1.5), ASH)
+    m.box(-8, -1, 17, -5, 1, 26, INK)
+    m.box(-9, -1, 22, -8, 1, 24, "jet_blue")
     m.box(-7, -4, 25, -5, 4, 26, ASH)
     art(m, "back", 15, mirror(("AK.A.",)), {"A": ASH, "K": INK2})
 
@@ -717,8 +695,6 @@ def mako_pad(m, f, y, z, sg, d):
     put(m, s & (z < 23.2), INK2)
     put(m, s & (z > 24) & (z < 25), INK)
     put(m, cap(y, z, 25.6, 28.6, 2.6, 9), ASH)
-    fin = (np.abs(y - 9.4) < 0.99) & (X < 1.6) & (X > -5.4) & (z > 25 - X * 0.1) & (z < 28.6 - X * 0.45) & (X > -6 + (z - 26) * 0.4)      # a small fin swept back off each
-    put(m, fin, SLATE)
     if sg > 0:
         put(m, s & (np.abs(X) < 1) & (y > 8.6) & (z > 25) & (z < 27), "orange", only_solid=True)
 
@@ -733,9 +709,6 @@ def mako_arm(m, l):
     if l.side > 0:                                                # depth gauge
         put(m, l.band(13.4, 16.6, g=2, w0=0) & (np.abs(l.U) < 1.6), ASH)
         put(m, l.band(14, 16, g=2, w0=0) & (np.abs(l.U) < 1), "jet_blue")
-    back = -l.U - l.hu                                            # and one along the forearm
-    fin = l.band(9, 24, g=4, u1=0, corner=False) & (np.abs(l.W - 0.5) < 1) & (l.Q > 13) & (l.Q < 20) & (back > 0) & (back < (l.Q - 12) * 0.5)
-    put(m, fin, SLATE)
 
 
 def mako_leg(m, f, l, gap):
@@ -752,6 +725,129 @@ def mako_leg(m, f, l, gap):
         put(m, l.band(3, 4, g=1) & gap | l.band(6, 7, g=1) & gap, INK2)
 
 
+# ---------------------------------------------------------------- tiburon
+# The shark, a suit of its own: black hide with a paler belly, open jaws round
+# the visor, gills down the ribs, a string of teeth. Dark red is the only colour.
+
+
+def hide(m, sel, mat=SLATE, dark=INK):
+    """Rough skin: flecks of a darker shade."""
+    put(m, sel, mat)
+    put(m, sel & ((np.floor(X) * 5 + np.floor(Y) * 3 + np.floor(Z) * 7) % 11 == 0), dark)
+
+
+def points(m, sel, along, z, top, h, mat="ivory2"):
+    """A row of teeth hanging from top (h < 0: standing up from it), each two wide and cut to a point."""
+    k = np.floor(along) % 3
+    s = sel & (k < 2) & ((z < top) & (z > top - h + k * h * 0.5) if h > 0 else (z > top) & (z < top - h + k * h * 0.5))
+    put(m, s, mat)
+
+
+def tiburon_helm(m, d):
+    put(m, ring(-5, 5, 5, 28, 39), INK)
+    x1 = np.interp(Z, (34, 35.4, 38, 41), (7.6, 10.4, 7.6, 2.4))
+    snout = (X > -5) & (X < x1 - np.clip(AY - 2.4, 0, 9) * 0.9) & (AY < 5.6 - np.clip(X - 4, 0, 9) * 0.42) & (Z > 34.2) & (Z < 40.8 - np.clip(AY - 3, 0, 9) * 0.6)
+    hide(m, snout)
+    put(m, snout & (Z < 35.4), ASH)
+    put(m, (X > 3) & (X < 5) & (AY < 4.4) & (Z > 29) & (Z < 34.4), INK2)      # the visor, back in its throat
+    art(m, "front", 33, mirror((".GG.",)), {"G": "neon_red2"})
+    jaw = (X > 0) & (X < 7.8 - np.clip(AY - 2, 0, 9) * 0.7) & (AY < 5.6) & (Z > 27.4) & (Z < 30)
+    hide(m, jaw, ASH, SLATE)
+    for sg in (1, -1):                                            # the hinge, gum showing
+        put(m, (X > -1) & (X < 3) & (Y * sg > 4) & (Y * sg < 5.8) & (Z > 29) & (Z < 34.4), SLATE)
+        put(m, (X > 2) & (X < 4) & (Y * sg > 4) & (Y * sg < 5.4) & (Z > 29.6) & (Z < 34.4), "st_wine")
+        eye = (X > 4) & (X < 7) & (Y * sg > 2.8) & (Y * sg < 6) & (Z > 36.6) & (Z < 38.2)
+        put(m, eye, INK2, only_solid=True)
+        put(m, eye & (X > 5) & (X < 6) & (Z > 37), "neon_red", only_solid=True)
+        for x0 in (-4.4, -2.4, -0.4):                             # gills
+            put(m, (np.abs(X - x0 - (Z - 33) * 0.2) < 0.55) & (Y * sg > 4) & (Z > 30) & (Z < 35), "st_wine", only_solid=True)
+    lim = np.clip(AY - 2, 0, 9)
+    up = (X > 3) & (AY < 5.2) & (X < 8 - lim * 0.8) & (X > 6.4 - lim * 0.8)
+    points(m, up, Y + 30, Z, 34.4, 2.4, "ivory")
+    lo = (X > 2) & (AY < 5) & (X < 7.6 - lim * 0.7) & (X > 6 - lim * 0.7)
+    points(m, lo, Y + 31, Z, 30, -1.9)
+    fin = (AY < 1) & (Z > 38) & (Z < 39.5 + (3 - X) * 0.95) & (Z < 47) & (X > -7.4 + np.clip(Z - 40, 0, 9) * 0.15) & (X < 3)
+    put(m, fin, SLATE)
+    put(m, fin & (np.roll(fin, -1, 0) == 0), ASH)
+    put(m, fin & (Z > 41) & (Z < 42.2), "orange")
+    put(m, fin & (Z > 43.4) & (Z < 45) & (X < -5.6), 0)              # a bite out of it
+    for a, b in (((6.6, 2.4, 40.4), (1.6, 3.6, 40)), ((7.6, 0.6, 39.6), (3.4, 1.4, 41))):       # scars
+        for t in np.linspace(0, 1, 9):
+            at = np.array(a) + (np.array(b) - np.array(a)) * t
+            put(m, (np.abs(X - at[0]) < 0.6) & (np.abs(Y - at[1]) < 0.6) & (Z > 39), "st_haze", only_solid=True)
+
+
+def tiburon_body(m, f, d, hang):
+    hide(m, f.torso(14, 27, g=1))
+    art(m, "front", 27, mirror((".PPPPP", ".PPPPP", "..PPPP", "..PPPP", "..PPPP", "...PPP", "...PPP", "...PPP", "...PPP", "....PP", "....PP")), {"P": "st_haze"}, out=1)      # the belly
+    for z in (17, 19, 21):
+        art(m, "front", z, mirror(("...KKK",)), {"K": ASH})
+    art(m, "front", 26, mirror(("SSSSS.", "SSSSSA", "SSSSA.", "SSSA..", "AAA...")), {"S": SLATE, "A": ASH}, out=1)      # chest plates over it
+    for sg in (1, -1):                                            # gills
+        for x0 in (-3, -1, 1):
+            put(m, (np.abs(X - x0 - (Z - 20) * 0.3) < 0.6) & (Y * sg > 4.6) & (Z > 16.4) & (Z < 23.6), "st_wine", only_solid=True)
+    for i, y in enumerate((-4.6, -3, -1.2, 1.2, 3, 4.6)):          # teeth on a cord
+        z = 25.4 - (5.2 - abs(y)) * 0.62
+        straight(m, (6.6, y - 0.8, z), (6.6, y + 0.8, z), 0.6, "bark2")
+        big = 3.4 if abs(y) < 2 else 2.4
+        for k in range(int(big)):
+            put(m, (X > 6) & (X < 8) & (np.abs(Y - y) < 1.05 - k * 0.3) & (Z > z - 1.4 - k) & (Z < z - 0.4 - k), "ivory" if abs(y) < 2 else "ivory2")
+    put(m, f.torso(13, 15, g=2), INK2)
+    m.box(5, -2, 12, 7, 2, 16, ASH)
+    m.box(6, -1, 13, 8, 1, 15, "st_wine")
+    m.box(1, 6, 9, 4, 9, 15, INK2)                               # a short harpoon head in a sheath on the left hip
+    m.box(2, 7, 15, 3, 8, 18, ASH)
+    back = (X < -4) & (X > -6.6) & (AY < 4.6 - np.abs(Z - 21) * 0.2) & (Z > 14.6) & (Z < 27)      # behind: a ridged spine and a hooked fin
+    put(m, back, INK)
+    put(m, back & (np.floor(Z) % 3 == 0) & (AY > 1), SLATE)
+    u = -X - 5
+    fin = (AY < 1) & (u > 0) & (u < 3.99) & (Z > 16 + u * 1.0) & (Z < 27.4 - u * 1.1)
+    put(m, fin, SLATE)
+    put(m, fin & (Z > 26 - u * 1.1), ASH)
+    for sg in (1, -1):
+        for z in (18, 20.4, 22.8):
+            put(m, (X < -4) & (Y * sg > 1.6) & (Y * sg < 4) & (np.abs(Z - z - (Y * sg - 1.4) * 0.5) < 0.6), "st_wine", only_solid=True)
+
+
+def tiburon_pad(m, f, y, z, sg, d):
+    q = ((X + 0.6) / 5.4) ** 2 + ((y - 7.4) / 3.9) ** 2 + ((z - 24.6) / 4.8) ** 2      # a smooth hump, teeth along its foot
+    s = (q < 1) & (z > 23)
+    hide(m, s)
+    put(m, s & (z < 24.2), ASH)
+    rim = (((X + 0.6) / 5.2) ** 2 + ((y - 7.2) / 3.7) ** 2 < 1) & (((X + 0.6) / 5.2) ** 2 + ((y - 7.2) / 3.7) ** 2 > 0.55) & (y > 6)
+    points(m, rim, np.where(y > 9.4, X, y) + 30, z, 23.2, 2.4)
+    fin = (np.abs(y - 8.4) < 0.99) & (X < 1.6) & (X > -5.6) & (z > 27) & (z < 28.4 + (1.6 - X) * 0.75) & (z < 33)
+    put(m, fin, SLATE)
+    put(m, fin & (np.roll(fin, -1, 0) == 0), ASH)
+    if sg > 0:
+        put(m, s & (np.abs(X - 1.4) < 1) & (y > 9) & (z > 25) & (z < 27), "orange", only_solid=True)
+
+
+def tiburon_arm(m, l):
+    put(m, l.band(12, 26), INK)
+    hide(m, l.band(12, 18.6, g=1))
+    put(m, l.band(12, 18.6, g=1, w1=-0.6), ASH)
+    put(m, l.band(17.6, 18.6, g=1) | l.band(12, 13, g=1), INK2)
+    back = -l.U - l.hu                                            # a fin off the forearm
+    e = l.band(9, 25, g=6, u1=0, corner=False) & (np.abs(l.W - 0.5) < 1) & (l.Q > 12.6) & (l.Q < 21)
+    fin = e & (back > 0) & (back < (l.Q - 12) * 0.55) & (back > (l.Q - 18.4) * 1.6)
+    put(m, fin, SLATE)
+    put(m, fin & (back > (l.Q - 12) * 0.55 - 1), ASH)
+    for w in (-1, 1):
+        put(m, l.band(8.8, 11.6, g=2, u0=0, corner=False) & (np.abs(l.W - w) < 0.6), "ivory2")
+
+
+def tiburon_leg(m, f, l, gap):
+    put(m, l.band(7, 14.4) & gap, INK)
+    hide(m, l.band(1, 8.6, g=1) & gap)
+    put(m, l.band(1.4, 8, g=1, u0=1) & (np.abs(l.W) < 1.8) & gap, ASH)
+    put(m, l.band(7.4, 11, g=2, u0=1.2) & (np.abs(l.W) < 2) & gap, SLATE)
+    hide(m, l.band(10.4, 14, g=1, w0=0) & gap & ((l.side > 0) | (l.U > 0)))
+    b2 = -l.U - l.hu
+    fin = l.band(1, 9, g=5, u1=0, corner=False) & (np.abs(l.W) < 1) & (b2 > 0) & (b2 < 1 + (l.Q - 2) * 0.6) & (l.Q > 2.6) & (l.Q < 8) & gap
+    put(m, fin, SLATE)
+
+
 # ----------------------------------------------------------------- static
 # The signal thief: a hood, a dead screen for a face, wires. One line of pink noise.
 
@@ -765,29 +861,21 @@ def static_helm(m, d):
     put(m, hood, INK)
     put(m, hood & (X < 3) & (np.floor(Z - X * 0.5) % 5 == 0), SLATE)
     put(m, hood & ~np.roll(hood, -1, 0) & (X > 0), ASH)            # hemmed
-    m.box(2, -4, 28, 5, 4, 38, INK2)
-    pane = (X > 3) & (X < 7.6 - AY * 0.55 - np.abs(Z - 34) * 0.18) & (AY < 4) & (Z > 32) & (Z < 37)      # the screen: a bowed visor
+    m.box(2, -4, 28, 4, 4, 38, INK2)
+    x1 = np.where(AY < 2, 8, np.where(AY < 4, 7, 6)) - (Z < 30) - (Z > 36)      # one tall bowed screen, proud of the hood
+    pane = (X > 2) & (X < x1) & (AY < 4.6) & (Z > 28.4) & (Z < 37.4)
     put(m, pane, INK2)
-    wave = (0, 1, -1, 1, 0, -1, 1, 0)                             # one line of noise across it
+    put(m, pane & ((AY > 4) | (Z < 29.6)), SLATE)               # its frame
+    put(m, pane & (Z > 30) & (Z < 32) & (AY < 2) & (np.floor(Y) % 2 == 0), INK)      # slats at the mouth
+    wave = (0, 1, -1, 2, -1, 1, -1, 0)                            # one line of noise across it
     for i, h in enumerate(wave):
-        q = pane & (np.floor(Y) == i - 4) & (np.floor(Z) >= 34 + min(0, h)) & (np.floor(Z) <= 34 + max(0, h))
-        put(m, q & (np.roll(m.g, -1, 0) == 0), "neon_pink" if i % 3 else "neon_pink2")
-    brow = (X > 3) & (X < 8.8 - AY * 0.6) & (AY < 5) & (Z > 37) & (Z < 39)      # a hard brow standing over it
-    put(m, brow, SLATE)
-    put(m, brow & (Z < 38), ASH)
-    for sg in (1, -1):                                            # cheek plates, and a pipe under each
-        c = (X > 2) & (X < 7 - np.abs(Z - 32) * 0.4) & (Y * sg > 2.8) & (Y * sg < 5.2) & (Z > 28.6) & (Z < 34.6 - np.clip(4.6 - Y * sg, 0, 9))
-        put(m, c, SLATE)
-        put(m, c & (Z > 33 - np.clip(4.6 - Y * sg, 0, 9)), ASH)
-        straight(m, (6.6, 1.8 * sg, 29.4), (4, 5.4 * sg, 28), 0.85, ASH)
-        straight(m, (4, 5.4 * sg, 28), (-1, 6.2 * sg, 28.4), 0.85, SLATE)
-    muz = (X > 3) & (X < 8.6 - AY * 0.7 - np.abs(Z - 30) * 0.4) & (AY < 3) & (Z > 28) & (Z < 32)      # a voice box, slatted
-    put(m, muz, SLATE)
-    put(m, muz & (np.floor(Z) % 2 == 0), INK2)
-    put(m, muz & (AY < 1) & (Z > 31), ASH)
-    r = np.hypot(Y + 2.6, Z - 38)                                 # a second eye on the brow, off to one side
-    put(m, (r < 1.6) & (X > 5) & (X < 8.6), INK)
-    put(m, (r < 0.9) & (X > 7) & (X < 8.7), "neon_pink2")
+        q = pane & (np.floor(Y) == i - 4) & (np.floor(Z) >= 33 + min(0, h)) & (np.floor(Z) <= 33 + max(0, h)) & (AY < 4)
+        put(m, q & (np.roll(m.g, -1, 0) == 0), "neon_pink" if abs(h) < 2 else "neon_pink2")
+    brow = (X > 3) & (X < np.where(AY < 2, 9, np.where(AY < 4, 8, 7))) & (AY < 5) & (Z > 36.9) & (Z < 38.4)      # a slim brow over it
+    put(m, brow, ASH)
+    for sg in (1, -1):                                            # a pipe from under the chin, round the jaw
+        straight(m, (5.4, 1.6 * sg, 28.6), (3.4, 5.2 * sg, 28.4), 0.85, ASH)
+        straight(m, (3.4, 5.2 * sg, 28.4), (-1, 6.2 * sg, 28.6), 0.85, SLATE)
     m.box(-1, 5, 31, 2, 7, 35, SLATE)                            # an ear cup with a stub aerial, one side only
     m.box(-1, 6, 32, 1, 8, 34, ASH)
     m.box(-1, 7, 34, 0, 8, 40, ASH)
@@ -800,20 +888,19 @@ def static_body(m, f, d, hang):
         put(m, (X > 4) & (X < 6.1) & (np.abs(Y + 2 - (z - 15) * 0.25) < 0.6) & (Z > z) & (Z < z + 1), ASH)
     for z in (17, 21):                                           # pocket seams
         m.box(5, 1, z, 6, 5, z + 1, INK2)
-    lap = (X > 4) & (X < 7) & (Z > 22) & (Z < 27) & (AY > 1.4 + (Z - 22) * 0.15) & (AY < 5.4)     # thick lapels, thrown open
-    put(m, lap, INK)
-    put(m, lap & (AY < 2.6 + (Z - 22) * 0.15), ASH)
-    m.box(5, -4, 17, 8, 3, 22, SLATE)                             # the jammer, slung across the chest
-    m.box(5, -4, 21, 8, 3, 22, ASH)
-    m.box(7, -4, 17, 8, 3, 18, INK2)
-    for y in (-3, -1, 1):                                         # three coils, one of them live
-        put(m, (X > 7) & (X < 9.4) & (np.hypot(Y - y - 0.5, Z - 19.6) < 1.05), INK2 if y != -1 else "neon_pink2")
-        m.box(9, y, 19, 10, y + 1, 20, "neon_pink" if y == -1 else ASH)
-    straight(m, (6, 3.4, 21), (5.4, 5.2, 27), 0.85, "bark2")        # its strap, its cables
-    straight(m, (6, -4, 21), (5.4, -5.2, 27), 0.85, "bark2")
-    for a, b in (((7, 3, 18), (7, 5.4, 15.6)), ((7, 5.4, 15.6), (3, 7, 15)), ((7.4, -2, 17), (7, -4.6, 13.4)), ((7, -4.6, 13.4), (4, -6.6, 13))):
-        straight(m, a, b, 0.7, INK2)
-    straight(m, (7.4, 1, 17), (6.8, 2.6, 12.6), 0.6, "neon_pink2")
+    flap = (X > 5) & (X < 7) & (Z > 21) & (Z < 27) & (Y > 0.4 + (Z - 21) * 0.25) & (Y < 5.4)      # the flap's top, folded back
+    put(m, flap, INK)
+    put(m, flap & (Y < 1.6 + (Z - 21) * 0.25), ASH)
+    m.box(5, -5, 18, 8, -1, 25, SLATE)                            # the jammer, clipped high on one side
+    m.box(5, -5, 24, 8, -1, 25, ASH)
+    m.box(7, -5, 18, 8, -1, 19, INK2)
+    for z, c in ((20, "neon_pink2"), (22, "neon_pink")):           # two coils
+        put(m, (X > 7) & (X < 9) & (np.hypot(Y + 3, Z - z - 0.5) < 1.05), INK2)
+        m.box(8, -3, z, 9, -2, z + 1, c)
+    straight(m, (6.4, -3, 25), (5.2, -5, 28), 0.75, INK2)           # one cable up, one across to the belt
+    straight(m, (7, -2, 18), (6.8, 2.4, 15.4), 0.7, INK2)
+    straight(m, (6.8, 2.4, 15.4), (4, 6.4, 15), 0.7, INK2)
+    straight(m, (7, -4, 18), (6.4, -5, 14.4), 0.55, "neon_pink2")
     q = (np.abs(X) < 5.6) & (AY < 6.6) & ~((np.abs(X) > 4.6) & (AY > 5.6)) & (Z > 25.6) & (Z < 28.6) & ~((np.abs(X) < 3) & (AY < 3))
     put(m, q, INK)                                                # the hood's thick collar
     put(m, q & (Z < 26.6), SLATE)
