@@ -52,7 +52,7 @@ const SETS := {
 	"foxfire": {"name": "Foxfire", "maker": "Umbra", "cat": "stealth", "cls": 0, "tier": 3, "desc": "Shrine fox with three tails, prayer beads and cold flames."},
 	"static": {"name": "Static", "maker": "Helix", "cat": "stealth", "cls": 0, "tier": 3, "desc": "Signal thief: a dead screen in a hood, wired to a jammer."},
 	"cobra": {"name": "Cobra", "maker": "Optimus", "cat": "stealth", "cls": 1, "tier": 2, "desc": "Snake king's gold collar, a cobra reared on each shoulder."},
-	"mako": {"name": "Mako", "maker": "WarTech", "cat": "stealth", "cls": 1, "tier": 2, "desc": "Combat diver: ribbed black rubber, an air set and one wide mask."},
+	"mako": {"name": "Mako", "maker": "WarTech", "cat": "stealth", "cls": 1, "tier": 2, "desc": "Shark diver: black rubber, gills and fins, a jaw round the breather."},
 	"widow": {"name": "Widow", "maker": "Vharr", "cat": "stealth", "cls": 1, "tier": 3, "desc": "Black plate, a red hourglass and eight folded legs."},
 	"ronin": {"name": "Ronin", "maker": "Umbra", "cat": "stealth", "cls": 1, "tier": 3, "desc": "Black lacquer laced in red under a wide iron war hat."},
 	"shinobi": {"name": "Shinobi", "maker": "Umbra", "cat": "stealth", "cls": 0, "tier": 2, "desc": "Wrapped head to toe, a straight sword down the spine."},
