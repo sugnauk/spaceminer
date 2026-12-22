@@ -1,10 +1,15 @@
 """Explosions and wreckage (voxel): real 3D models for everything that blows
 up, drawn by godot/src/art/blasts.gd. Run from the repo root:
 
-    python3 art/voxel/pipeline/wreckage.py
+    python3 art/voxel/pipeline/wreckage.py [blast pop nova ring flame plate spark ships]
 
 vx_fx_blast_0..9     one fireball, frame by frame: a white-hot ball that swells,
                      tears into burning rolls and ends as drifting soot.
+vx_fx_pop_0..6       a small ship going up: a white flash that throws out
+                     needles of burning metal and is gone, with little smoke.
+vx_fx_nova_0..9      a big ship's reactor: a finer fireball that bursts into
+                     long smoking fingers.
+vx_fx_ring_0..7      a flat ring of fire that rolls out along the flight plane.
 vx_fx_flame_0..7     a looping deck fire.
 vx_fx_spark(_cold)   a glowing chip off metal, or off a shield.
 vx_fx_plate_0..3     torn pieces of deck plate with their edges still glowing.
@@ -23,6 +28,9 @@ import numpy as np  # noqa: E402
 import voxlib as V  # noqa: E402
 
 BLAST_N, BLAST_F = 46, 10
+POP_N, POP_F = 38, 7
+NOVA_N, NOVA_F = 72, 10
+RING_N, RING_H, RING_F = 116, 12, 8
 FLAME_F = 8
 SHIPS = ["vx_war_dreadnought", "vx_vharr_capital", "vx_rust_capital", "vx_concord_capital"]
 
@@ -85,6 +93,106 @@ def blast(k):
     solid = (r < edge) & (puff > holes)
     skin = np.clip((edge - r) / np.maximum(edge, 1), 0, 1)
     heat = 1.02 - 1.28 * u + 1.1 * (puff - 0.5) + 0.7 * (fold - 0.72) + 0.8 * skin
+    paint_heat(m, solid, heat)
+    return m
+
+
+def spread(n, seed):
+    """n directions spread evenly over a ball, nudged a little."""
+    i = np.arange(n) + 0.5
+    z = 1 - 2 * i / n
+    a = i * np.pi * (1 + 5 ** 0.5)
+    q = np.sqrt(1 - z * z)
+    d = np.stack([q * np.cos(a), q * np.sin(a), z], -1) + np.random.default_rng(seed).normal(0, 0.16, (n, 3))
+    return d / np.linalg.norm(d, axis=-1)[:, None]
+
+
+def pop(k):
+    u = k / (POP_F - 1)
+    n = POP_N
+    m = V.Model(n, n, n)
+    p = points(m) - np.array([0, 0, n / 2])
+    r = np.linalg.norm(p, axis=-1)
+    full = n / 2 - 1
+    solid = np.zeros(r.shape, bool)
+    heat = np.zeros(r.shape)
+    # the flash: widest on the second frame, then torn to a few embers
+    core = full * [0.34, 0.46, 0.42, 0.34, 0.27, 0.2, 0.14][k]
+    puff = fbm(p / 4.0 + 12, 21, 2)
+    s = (r < core * (0.75 + 0.5 * puff)) & (puff > 0.12 + 0.5 * u)
+    solid |= s
+    heat = np.where(s, 1.1 - 1.0 * u + 0.5 * (puff - 0.5) - 0.3 * r / core * u, heat)
+    # needles of metal: they leave the flash behind and burn out at the tip
+    rng = np.random.default_rng(23)
+    for d in spread(22, 22):
+        far = rng.uniform(0.62, 1.0) * full
+        tip = far * (1 - (1 - min(1.0, u * 1.15 + 0.3)) ** 2.2)
+        tail = tip * min(0.93, 0.15 + 0.95 * u)
+        along = p @ d
+        off = np.linalg.norm(p - along[..., None] * d, axis=-1)
+        w = (1.7 - 1.0 * u) * np.clip((along - tail) / max(tip - tail, 1) + 0.35, 0, 1)
+        s = (along > tail) & (along < tip) & (off < w)
+        solid |= s
+        heat = np.where(s, np.maximum(heat, 1.05 - 0.75 * u - 0.35 * (tip - along) / max(tip - tail, 1)), heat)
+    paint_heat(m, solid, heat)
+    return m
+
+
+def nova(k):
+    u = k / (NOVA_F - 1)
+    n = NOVA_N
+    m = V.Model(n, n, n)
+    p = points(m) - np.array([0, 0, n / 2])
+    r = np.linalg.norm(p, axis=-1)
+    d = p / np.maximum(r, 1e-3)[..., None]
+    full = n / 2 - 1
+    out = 1 - (1 - u) ** 2.6
+    ball = full * (0.24 + 0.3 * out) * (0.72 + 0.62 * fbm(d * 1.5 + 60, 37, 2))
+    fold = 1 - np.abs(2 * fbm(d * 4.2 + 20 + u * 0.8, 33, 3) - 1)
+    puff = fbm(p / 6.5 + 30 - d * u * 3.0, 39)
+    edge = ball * np.clip(0.55 + 0.7 * fold, 0.5, 1.25)
+    skin = np.clip((edge - r) / np.maximum(edge, 1), 0, 1)
+    solid = (r < edge) & (puff > 0.2 + 0.46 * max(0.0, u - 0.3) / 0.7)
+    heat = 1.05 - 1.25 * u + 1.0 * (puff - 0.5) + 0.75 * (fold - 0.72) + 0.8 * skin
+    # fingers: burning heads thrown clear, each dragging a column of soot
+    rng = np.random.default_rng(35)
+    for q in spread(26, 34):
+        head = full * rng.uniform(0.5, 1.0) * (0.25 + 0.75 * out)
+        size = rng.choice([1.5, 2.2, 3.0, 4.2]) * (0.8 + 0.4 * u)
+        along = p @ q
+        off = np.linalg.norm(p - along[..., None] * q, axis=-1)
+        v = np.clip(along / max(head, 1), 0, 1)
+        w = size * (0.35 + 0.65 * v) * (0.6 + 0.8 * puff)
+        body = (along > ball * 0.5 * (1 + u)) & (along < head) & (off < w) & (puff > 0.1 + 0.42 * u)
+        tip = np.linalg.norm(p - q * head, axis=-1) < size * (0.7 + 0.7 * puff)
+        h = 1.0 - 0.95 * u - 0.55 * (1 - v) + 0.6 * (puff - 0.5) + 0.25 * tip
+        s = body | (tip & (puff > 0.1 + 0.34 * u))
+        heat = np.where(s & ~solid, h, np.where(s, np.maximum(heat, h), heat))
+        solid |= s
+    solid &= r < full + 0.5
+    paint_heat(m, solid, heat)
+    return m
+
+
+def ring(k):
+    u = k / (RING_F - 1)
+    n, h = RING_N, RING_H
+    m = V.Model(n, n, h)
+    p = points(m) - np.array([0, 0, h / 2])
+    a = np.arctan2(p[..., 1], p[..., 0])
+    r = np.hypot(p[..., 0], p[..., 1])
+    full = n / 2 - 1
+    way = np.stack([np.cos(a), np.sin(a), np.zeros_like(a)], -1)
+    wob = fbm(way * 3.2 + 9, 51, 2)
+    mid = full * (0.3 + 0.62 * (1 - (1 - u) ** 1.8)) * (0.9 + 0.16 * wob)
+    tube = (5.4 - 3.0 * u) * (0.55 + 0.9 * fbm(way * 7.0 + 30, 53, 2))
+    puff = fbm(np.stack([a * 7, (r - mid) / 5.0 + 20, p[..., 2] / 4.0 + 9], -1) + 25, 55, 2)
+    dr = r - mid
+    # a thin wake trails inward behind the rolling front
+    back = np.where(dr < 0, dr / (2.4 + 2.0 * u), dr)
+    q = np.hypot(back, p[..., 2] * 1.1) / np.maximum(tube, 0.5)
+    solid = (q < 1) & (puff > 0.12 + 0.46 * u) & (r < full + 0.5)
+    heat = 1.05 - 0.75 * u - 0.45 * np.clip(-dr / 12.0, 0, 1) + 0.6 * (puff - 0.5) - 0.2 * q
     paint_heat(m, solid, heat)
     return m
 
@@ -193,18 +301,23 @@ def break_ship(name):
         m.export("%s_brk_%d" % (name, k), blend=False, preview=False)
 
 
-def main():
-    for k in range(BLAST_F):
-        blast(k).export("vx_fx_blast_%d" % k, blend=False, preview=False)
-    for k in range(FLAME_F):
-        flame(k).export("vx_fx_flame_%d" % k, blend=False, preview=False)
-    for k in range(4):
-        plate(k).export("vx_fx_plate_%d" % k, blend=False, preview=False)
-    spark(False).export("vx_fx_spark", blend=False, preview=False)
-    spark(True).export("vx_fx_spark_cold", blend=False, preview=False)
-    for s in SHIPS:
-        break_ship(s)
+MAKE = [("vx_fx_blast_%d", blast, BLAST_F), ("vx_fx_pop_%d", pop, POP_F), ("vx_fx_nova_%d", nova, NOVA_F),
+        ("vx_fx_ring_%d", ring, RING_F), ("vx_fx_flame_%d", flame, FLAME_F), ("vx_fx_plate_%d", plate, 4)]
+
+
+def main(only=()):
+    """All of it, or just the kinds named: pop nova ring ships ..."""
+    for name, fn, n in MAKE:
+        if not only or name.split("_")[2] in only:
+            for k in range(n):
+                fn(k).export(name % k, blend=False, preview=False)
+    if not only or "spark" in only:
+        spark(False).export("vx_fx_spark", blend=False, preview=False)
+        spark(True).export("vx_fx_spark_cold", blend=False, preview=False)
+    if not only or "ships" in only:
+        for s in SHIPS:
+            break_ship(s)
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1:])

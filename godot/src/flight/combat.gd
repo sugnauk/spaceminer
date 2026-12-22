@@ -486,7 +486,6 @@ func destroy(wi: int, s: Dictionary):
 		g.bus.emit_event("ship_destroyed", {"who": str(s.fac), "cls": str(s.cls), "p": s.p, "wi": wi, "by": "you" if s.get("by_player", false) else "", "site": str(s.get("site", "")), "hunter": s.get("hunter", false), "licensed": s.get("licensed", false),
 			"ev": int(s.get("ev", -1)), "side": str(s.get("ev_side", "")), "cmdr": s.get("cmdr", false), "goal": str(s.get("goal", "")), "assist": line and g.battle.assisted(s), "ulted": s.get("ulted", false), "outlaw": int(s.get("outlaw_id", -1)), "wing_of": int(s.get("wing_of", -1)), "wing_name": str(s.get("wing_name", ""))})
 	if wi == int(g.S.current):
-		g.fx_explosion(s.p, 20.0 + sqrt(float(cls(str(s.cls)).hp)), -1)
 		if g.get("cfx") != null:
 			g.cfx.break_up(s, float(g.dogfight.HIT_R.get(g.dogfight.size_of(s), 14.0)) if g.get("dogfight") != null else 14.0)
 		# v0.38: a cargo ship blown apart scatters what survives as crates
@@ -1098,7 +1097,8 @@ func hit_player(amt: float, from: String, at := Vector2.INF, pierce := 0.0):
 		return
 	var fee := replacement_fee()
 	g.S.credits = float(g.S.credits) - fee
-	g.fx_explosion(g.S.player, 40.0, -1)
+	if not g.blasts.kill_player():
+		g.fx_explosion(g.S.player, 40.0, -1)
 	for i in range(g.S.cargo.size()):
 		g.S.cargo[i] = 0
 	if g.get("jobs") != null:
