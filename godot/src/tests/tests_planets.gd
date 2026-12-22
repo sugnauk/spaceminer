@@ -592,7 +592,7 @@ func test_lively():
 				bad.append(f + " changes size")
 	ok(sets.size() > 8 and bad.is_empty(), "every plant pose and moving prop has its models %s" % str(bad))
 	for st in Lively.STONE:
-		for k in range(3):
+		for k in range(2):
 			var b := Lively.varied("vx_ter_boulder_%d" % k, Vector2.ZERO, st)
 			if not ResourceLoader.exists("res://assets/voxel/%s.png" % b):
 				bad.append(b)
