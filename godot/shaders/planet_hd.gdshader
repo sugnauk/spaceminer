@@ -460,7 +460,7 @@ void fragment() {
 					float nt;
 					float sunward = cloud_level(normalize(cp + Lc * 1.3 / cn), cn, chl, nf2, nt);
 					bool side = lv > float(k) + 0.5;
-					cl_lit = side ? 0.80 : 0.88 + 0.09 * float(k);
+					cl_lit = side ? 0.68 : 0.74 + 0.08 * float(k);
 					cl_lit *= sunward > lv ? 0.80 : 1.0;
 					float ce = min(min(cf.x, 1.0 - cf.x), min(cf.y, 1.0 - cf.y));
 					cl_lit *= 1.0 - (1.0 - smoothstep(0.0, 0.12, ce)) * 0.07;
