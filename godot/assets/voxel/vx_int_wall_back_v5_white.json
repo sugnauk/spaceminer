@@ -1,13 +1,17 @@
 {
  "name": "vx_int_wall_back_v5_white",
  "voxel": 1.5,
- "w": 18,
- "h": 6,
+ "w": 34,
+ "h": 16,
  "pad": 1,
- "depth": 24,
+ "depth": 49,
  "volume_atlas": true,
  "anchors": {
   "lights": [
+   [
+    -4.5,
+    3.0
+   ],
    [
     -6.75,
     2.25
@@ -23,12 +27,9 @@
    [
     6.75,
     2.25
-   ],
-   [
-    -5.25,
-    2.25
    ]
   ]
  },
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

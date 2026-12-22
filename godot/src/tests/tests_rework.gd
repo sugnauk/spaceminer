@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_armoury, test_base_workshop, test_base_quarters, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_armoury, test_base_workshop, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light]
 
 func run_all():
 	for s in suites():
@@ -4687,6 +4687,50 @@ func test_base_quarters():
 	for k in deco:
 		ok(ResourceLoader.exists("res://assets/voxel/%s.png" % k) or not str(k).begins_with("vx_at_"), "the %s model is built" % k)
 	leave_home_base()
+
+## Each base location has its own walls and pieces, and no hub mirrors
+## itself: nothing on its west side has the same piece opposite.
+func test_base_looks():
+	var Look := preload("res://src/stations/base_look.gd")
+	var was: int = g.base.st().wi
+	var seen := {}
+	for o in g.base.OPTIONS:
+		var wi: int = g.universe.station_planet(int(o.si))
+		var look := Look.key_for(g, wi)
+		seen[look] = true
+		g.base.st().wi = wi
+		g.travel(wi)
+		var room = preload("res://src/stations/home_base.gd").new()
+		g.add_child(room)
+		room.setup(g, {"wi": wi, "home": true})
+		ok(room.look == look, "%s is built as the %s" % [str(o.name), look])
+		var bw: Array = room.walls.map(func(w): return str(w[0])).filter(func(n): return n.begins_with("vx_bw_") and not n.begins_with("vx_bw_flank"))
+		ok(not bw.is_empty() and bw.all(func(n): return ResourceLoader.exists("res://assets/voxel/%s.png" % n)), "its wall pieces are built")
+		ok(look == "yard" or bw.all(func(n): return n.begins_with("vx_bw_%s_" % look)), "and all in its own style")
+		for pr in room.props:
+			ok(ResourceLoader.exists("res://assets/voxel/%s.png" % str(pr[0])), "the %s model is built" % str(pr[0]))
+		var hub: Rect2 = Rect2((room.first_room("core").rect as Rect2i))
+		var mid: Vector2 = hub.get_center() * float(room.T)
+		for q in Look.pieces(look, "core"):
+			var p: Vector2 = room.at(room.first_room("core"), float(q[1]), float(q[2]))
+			var twin := Vector2(2.0 * mid.x - p.x, p.y)
+			ok(not room.props.any(func(pr): return str(pr[0]) == str(q[0]) and (pr[1] as Vector2).distance_to(twin) < room.T), "the hub's %s has no twin opposite" % str(q[0]))
+		var sides := {}                      # nor do the rooms either side of it show each other's pieces
+		for key in ["armoury", "workshop"]:
+			for q in Look.pieces(look, key):
+				if str(q[0]).begins_with("vx_bh_") or str(q[0]) == "vx_at_tree":
+					ok(not sides.has(str(q[0])), "the armoury and workshop don't share a %s" % str(q[0]))
+					sides[str(q[0])] = true
+		for s in room.stations:
+			ok(range(16).any(func(k): return not room.blocked(s.p + Vector2.from_angle(TAU * k / 16.0) * 10.0, 6.0) and room.floor_at(s.p + Vector2.from_angle(TAU * k / 16.0) * 10.0)), "you can stand at the %s" % str(s.kind))
+		room.free()
+	ok(seen.size() == g.base.OPTIONS.size(), "every starting location looks different")
+	for look in Look.ROOMS:
+		for key in Look.ROOMS[look]:
+			for q in Look.ROOMS[look][key]:
+				ok(ResourceLoader.exists("res://assets/voxel/%s.png" % (str(q) if key == "beds" else str(q[0]))), "the %s %s piece %s is built" % [look, key, str(q)])
+	g.base.st().wi = was
+	g.travel(g.base.base_wi())
 
 ## v0.183 base revamp stage 7: moving the whole base late in a career.
 func test_base_relocate():
