@@ -24,6 +24,7 @@ Dressing somebody else (another people, a new job): add a GARB entry, or call
 dress(job, legs) and sleeves(job, arms, hand="<material>") for the grids.
 The lists GARB, GROUPS and HEADS match folk.gd: test_folk checks them.
 """
+import functools
 import os
 import random
 import sys
@@ -549,6 +550,22 @@ def _hat(m, k):
 HAT_CLOTH = {"cap": ("gunmetal", "gunmetal2"), "beanie": ("war_red2", "red_dark"), "bandana": ("teal2", "corv_navy"), "stetson": ("wood_warm2", "bark2")}
 
 
+@functools.lru_cache(maxsize=None)
+def collar():
+    """The shoulders and collar most outfits share, on the heads' grid: an
+    invisible stand-in in every head, so the neck goes down inside the collar
+    from any side. Kept near the neck, since heads turn on their own."""
+    n = sum(((g != 0) & (g != MASK)).astype(int) for g in (_worn(j) for j in GARB))
+    keep = n * 5 >= len(GARB) * 2
+    return (keep & (F.Z > 22) & (np.hypot(F.X, F.Y) < 8.5)).repeat(2, 0).repeat(2, 1).repeat(2, 2)
+
+
+def _worn(job):
+    g, s = dress(job, "idle").g.copy(), _solid(sleeves(job, "idle").g)
+    g[s != 0] = s[s != 0]
+    return g
+
+
 def head(seed, hat=""):
     d = person(seed, hat)
     m = H.model()
@@ -573,11 +590,11 @@ def head(seed, hat=""):
         _layer(m, P.hat(hat), HAT_CLOTH[hat])
     elif hat and hat != "headset":
         _hat(m, hat)
+    hide = collar()
     if d["hair"] and (m.g[:, :, :52] != 0).any():                    # long hair: the back hides it from the front
-        t = H.trunk()
-        m.g[t & (m.g == 0)] = MASK
-        return H.crop(m, body=True)
-    return H.crop(m)
+        hide = hide | H.trunk()
+    m.g[hide & (m.g == 0)] = MASK
+    return H.crop(m, body=True)
 
 
 def fallen(job, how):
