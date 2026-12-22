@@ -47,29 +47,57 @@ body {
 	visibility: hidden;
 }
 
-/* Galaxy at Large: a loading screen, cover-fitted exactly as the in-game loading
-   screen draws it, while the game downloads. */
-#bb-stage {
-	position: absolute;
-	left: 50%;
-	top: 50%;
-	width: max(100vw, 177.78vh);
-	height: max(56.25vw, 100vh);
-	transform: translate(-50%, -50%);
+/* Galaxy at Large: a loading screen, laid out exactly as the in-game loading
+   screen does it (layout() in loading_screen.gd), while the game downloads.
+   --u is the size of one pixel of the 1920 x 1080 picture. */
+#status {
+	--u: max(100vw / 1920, 100vh / 1080);
+	--x: 0px;
 }
 
-#status-splash {
+#status.centred {
+	--x: calc((100vw - 1920 * var(--u)) / 2);
+}
+
+#status.sides {
+	--u: calc(100vh / 1080);
+}
+
+#bb-stage {
 	position: absolute;
-	inset: 0;
+	left: var(--x);
+	top: 0;
+	width: calc(1920 * var(--u));
+	height: calc(1080 * var(--u));
+}
+
+#bb-stage img {
+	position: absolute;
+	left: 0;
+	top: 0;
 	width: 100%;
 	height: 100%;
+}
+
+/* the picture's mirrored edges, filling the sides of a wide window */
+#bb-stage .bb-side {
+	display: none;
+	transform: scaleX(-1);
+}
+
+#status.sides .bb-side {
+	display: block;
 }
 
 /* a row of voxel blocks, 40 along the bar as in the game. Place and colours
    come from the screen that is showing (SCREENS below). */
 #bb-bar {
+	--left: max(var(--x) + var(--bar-x) * var(--u), 24 * var(--u));
 	position: absolute;
-	height: 1.67%;
+	left: var(--left);
+	top: calc(100vh - (1080 - var(--bar-y)) * var(--u));
+	width: min(var(--bar-w) * var(--u), 100vw - 2 * var(--left));
+	height: calc(18 * var(--u));
 	background:
 		linear-gradient(180deg, transparent 0 83%, rgba(0, 0, 0, 0.5) 83%),
 		linear-gradient(90deg, var(--dark) 0 78.6%, #080b12 78.6%) 0 0 / 2.5% 100%;
@@ -95,7 +123,8 @@ body {
 
 #bb-text {
 	position: absolute;
-	bottom: 10%;
+	left: max(var(--x) + var(--bar-x) * var(--u), 24 * var(--u));
+	bottom: calc((1098 - var(--bar-y)) * var(--u));
 	color: #ebf5ff;
 	font: 600 clamp(10px, 1.35vw, 22px) 'Rajdhani', 'Segoe UI', Arial, sans-serif;
 	letter-spacing: 0.04em;
@@ -136,10 +165,12 @@ body {
 
 		<div id="status">
 			<div id="bb-stage">
+				<img class="bb-side" style="left: -100%" alt="">
+				<img class="bb-side" style="left: 100%" alt="">
 				<img id="status-splash" alt="">
-				<div id="bb-text">Downloading</div>
-				<div id="bb-bar"><div id="bb-fill" class="indeterminate"></div></div>
 			</div>
+			<div id="bb-text">Downloading</div>
+			<div id="bb-bar"><div id="bb-fill" class="indeterminate"></div></div>
 			<div id="status-notice"></div>
 		</div>
 
@@ -147,7 +178,7 @@ body {
 // The loading screens, written by tools/brand.py. One is picked at random, not
 // the same as last time, and the game carries on with it (window.bbSplash).
 (function () {
-	const SCREENS = {"camp": {"bar": [96, 990, 840], "col": "#82be8c", "dark": "#34383e", "motes": "#ffc070", "drift": [14, -60], "glow_col": "#ffb060", "glow_r": 110, "glow": [[227.9, 884.4]]}, "belt": {"bar": [96, 990, 840], "col": "#5ad7f0", "dark": "#162a3a", "motes": "#a8d4e0", "drift": [-26, 8], "glow_col": "#8ff0ff", "glow_r": 90, "glow": []}, "maw": {"bar": [540, 990, 840], "col": "#e12836", "dark": "#301016", "motes": "#ff6a5a", "drift": [0, -34], "glow_col": "#ff4a4a", "glow_r": 230, "glow": [[1007.0, 448.7]]}};
+	const SCREENS = {"camp": {"bar": [96, 990, 840], "col": "#82be8c", "dark": "#34383e", "motes": "#ffc070", "drift": [14, -60], "glow_col": "#ffb060", "glow_r": 110, "glow": [[227.9, 884.4]]}, "belt": {"bar": [96, 990, 840], "col": "#5ad7f0", "dark": "#162a3a", "motes": "#a8d4e0", "drift": [-26, 8], "glow_col": "#8ff0ff", "glow_r": 90, "glow": []}, "maw": {"bar": [540, 990, 840], "col": "#e12836", "dark": "#301016", "motes": "#ff6a5a", "drift": [0, -34], "glow_col": "#ff4a4a", "glow_r": 160, "sides": true, "glow": [[983.8, 466.6]]}};
 	let last = '';
 	try { last = localStorage.getItem('bb_splash') || ''; } catch (e) { /* storage blocked */ }
 	const names = Object.keys(SCREENS).filter((n) => n !== last);
@@ -155,12 +186,14 @@ body {
 	try { localStorage.setItem('bb_splash', pick); } catch (e) { /* storage blocked */ }
 	window.bbSplash = pick;
 	const s = SCREENS[pick];
-	document.getElementById('status-splash').src = 'splash-' + pick + '.jpg';
+	const status = document.getElementById('status');
+	status.classList.toggle('sides', !!s.sides);
+	status.classList.toggle('centred', s.bar[0] * 2 + s.bar[2] === 1920);
+	for (const img of document.querySelectorAll(s.sides ? '#bb-stage img' : '#status-splash')) {
+		img.src = 'splash-' + pick + '.jpg';
+	}
 	const bar = document.getElementById('bb-bar');
-	const text = document.getElementById('bb-text');
-	bar.style.left = text.style.left = (s.bar[0] / 19.2) + '%';
-	bar.style.top = (s.bar[1] / 10.8) + '%';
-	bar.style.width = (s.bar[2] / 19.2) + '%';
+	['--bar-x', '--bar-y', '--bar-w'].forEach((v, i) => status.style.setProperty(v, s.bar[i]));
 	bar.style.setProperty('--dark', s.dark);
 	bar.style.setProperty('--lit', s.col);
 }());

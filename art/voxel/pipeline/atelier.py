@@ -507,8 +507,8 @@ def build_dining():
     m.fill((r < 20) & (z >= 14) & (z < 16), "wood_warm2")
     m.fill((r < 19) & (z >= 15) & (z < 16), "wood_warm")
     m.fill((r < 20) & (r >= 19) & (z >= 14) & (z < 15), "helix_white")
-    # chairs: two either side, east and west, and one each north and south
-    for (cx, cy, k) in ((-27, 0, 1), (27, 0, 3), (0, 25, 2), (0, -25, 0)):
+    # chairs on all four sides, each with its back away from the table
+    for (cx, cy, k) in ((-27, 0, 1), (27, 0, 3), (0, 25, 0), (0, -25, 2)):
         ch = turn(_dining_chair(), k)
         ox, oy = int(m.sx / 2 + cx - ch.sx / 2), int(m.sy / 2 + cy - ch.sy / 2)
         sub = m.g[ox:ox + ch.sx, oy:oy + ch.sy, :ch.sz]
@@ -533,6 +533,9 @@ def _dining_chair():
         m.box(lx - 0.5, ly - 0.5, 0, lx + 0.5, ly + 0.5, 9, "bark")
     m.box(-6, 5, 11, 6, 7, 22, "helix_white")
     m.box(-5, 4.5, 14, 5, 5, 20, "ochre")
+    # the same pad shows between the slats from behind
+    for sx in (-4, -1, 2):
+        m.box(sx, 6, 13, sx + 2, 7, 20, "ochre")
     return m
 
 

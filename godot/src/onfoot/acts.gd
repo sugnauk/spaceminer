@@ -311,11 +311,15 @@ func fell(e: Dictionary, from: Vector2, dmg := 0.0):
 		n = "vx_act_set_" + str(e.outfit.torso)      # a named boss (bosses.gd)
 	if str(e.get("brood", "")) != "":
 		n = "vx_vh_" + str(e.brood)      # a Vharr soldier (brood.gd)
+	var tn := Color(0, 0, 0, 1)
+	if e.has("street"):
+		n = "vx_folk_" + str(e.street.job)     # a gang in its own clothes (planets/street_jobs.gd)
+		tn = Folk.Wardrobe.cloth(int(e.street.cloth))
 	if not s.vox.has_sprite(n + "_down"):
 		return
 	if fallen.size() >= MAX_FALLEN:
 		fallen.pop_front()
-	fallen.append({"p": e.p, "a": a, "n": n, "sc": size_of(e), "t0": t(), "v": -d.normalized() * (28.0 + 60.0 * clampf(dmg / 90.0, 0.0, 1.0)), "land": false})
+	fallen.append({"p": e.p, "a": a, "n": n, "sc": size_of(e), "t0": t(), "tn": tn, "v": -d.normalized() * (28.0 + 60.0 * clampf(dmg / 90.0, 0.0, 1.0)), "land": false})
 	chips(e.p, -d.normalized(), 4, 16.0, "vx_act_spark")
 
 static func size_of(e: Dictionary) -> float:
@@ -635,9 +639,9 @@ func draw(v):
 		if not s.visible_at(f.p, 40.0):
 			continue
 		var age: float = t() - float(f.t0)
-		var n := str(f.n) + ("_fall0" if age < FALL[0] else ("_fall1" if age < FALL[1] else "_down"))
+		var n := str(f.n) + ("_fall0" if age < FALL[0] and v.has_sprite(str(f.n) + "_fall0") else ("_fall1" if age < FALL[1] else "_down"))
 		var gl: float = s.ground_lift(f.p)
-		lying(v, n, f.p, float(f.a), float(f.sc), gl, (f.p as Vector2).y + (0.1 if age < FALL[1] else -8.0), Color(0, 0, 0.6 * maxf(0.0, 1.0 - age * 5.0), 1))
+		lying(v, n, f.p, float(f.a), float(f.sc), gl, (f.p as Vector2).y + (0.1 if age < FALL[1] else -8.0), Color(f.tn.r, f.tn.g, 0.6 * maxf(0.0, 1.0 - age * 5.0), 1))
 	for q in prisoners:
 		if s.visible_at(q.p, 30.0):
 			v.put(str(q.n), q.p, float(q.a), float(q.sc), tint, s.ground_lift(q.p), (q.p as Vector2).y + 0.1)

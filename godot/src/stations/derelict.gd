@@ -1064,7 +1064,7 @@ func step_player(dt: float):
 				player.sprint = true
 			else:
 				player.sprint = false
-			sp *= SiteOffer.pace(self)          # someone on your shoulders
+			sp *= pace_mult()
 			if gs.has("slow") and t - float(player.get("last_shot", -99.0)) < 0.3:
 				sp *= float(gs.slow)
 			var step: Vector2 = dir * sp * dt
@@ -1080,6 +1080,10 @@ func step_player(dt: float):
 	player.p = p
 	step_stamina(dt)
 	g.boosts.step(dt)
+
+## What the job does to your pace: someone on your shoulders.
+func pace_mult() -> float:
+	return SiteOffer.pace(self)
 
 ## Sprint: hold the sprint key; on a pad or touch, push the stick all the
 ## way.
@@ -2454,7 +2458,7 @@ func hurt_vip(dmg: float, from: Vector2):
 		vip.hp = 0.0
 		vip.dead = true
 		sparks.append({"p": vip.p, "t": 0.8, "col": Color(1.0, 0.3, 0.3)})
-		fail_objective("the engineer was killed")
+		fail_objective("%s was killed" % str(vip.get("who", "the engineer")))
 
 ## Hostages, the engineer and the crew follow you in a line. Out of sight
 ## of whoever they follow they take the corridors (A*) instead of walking
