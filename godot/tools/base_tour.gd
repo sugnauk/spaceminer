@@ -9,6 +9,8 @@ extends SceneTree
 ## site key (drywell, greenfall), or a wild site by kind and ground style
 ## (camp+snow, cave+glass, ore+meadow); x and y are map tiles. zoom multiplies the on-foot zoom. Only the frames it saves are
 ## rendered, so a stop costs a few seconds on a software renderer.
+## In a base a fifth part opens the ship editor (workshop:9:6.8:.9:edit, or
+## a system: engine, guns, mods; a sixth turns that many ships on).
 ## Add "bench" to print frame times.
 
 const SHIPS := ["nomad", "forge", "kestrel", "packhorse"]
@@ -116,6 +118,13 @@ func _process(_dt: float) -> bool:
 		if mode == "claim":
 			node._dev_storm = 0.0       # clear weather
 	since += 1
+	if at >= 0 and since == 1 and stops[at].size() > 4:
+		node.open_modal(node.ShipEditor.new(game, node))
+		game.S.owned.engine = [0, 1, 3]
+		if stops[at].size() > 5:
+			node.modal.turn(int(stops[at][5]))
+		if stops[at][4] != "edit":
+			node.modal.choose(stops[at][4])
 	if at >= 0 and since == 4:
 		RenderingServer.render_loop_enabled = true
 		t0 = Time.get_ticks_usec()

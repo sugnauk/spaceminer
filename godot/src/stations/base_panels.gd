@@ -7,7 +7,7 @@ extends RefCounted
 ##   Bay       the hull in a hangar bay: fly it next, or launch
 ##   Armoury   guns between you and the walls, armour on and off the stands
 ##   Storage   ship storage: spare ship equipment
-##   Workshop  repairs, paint, mods, fitting stored equipment
+##   Workshop  paint and mods (repairs and fitting parts: ship_editor.gd)
 ##   Trophies  your achievements and tallies
 ##   Hire      crew and parked vehicles
 ##   Range     scores
@@ -583,11 +583,12 @@ class Storage extends CharPanels.Base:
 
 ## Ship workshop: repairs, paint, mods and stored equipment.
 class Workshop extends CharPanels.Base:
-	## v0.181 "all" (an owned station's workshop), "workshop" (a hub's
-	## upgrade bay: repairs and fitting) or "paint" (its paint and mods bay)
-	var mode := "all"
+	## The paint and mods bay's counter. ship_editor.gd builds the workshop's
+	## editor on it: mode "workshop" (a hub's) or "all" (an owned station's,
+	## which has no paint bay of its own).
+	var mode := "paint"
 
-	func _init(game, r, m := "all"):
+	func _init(game, r, m := "paint"):
 		mode = m
 		super(game, r)
 
@@ -596,28 +597,11 @@ class Workshop extends CharPanels.Base:
 
 	func rebuild():
 		clear()
-		var hm = g.home
 		var hi := int(g.S.hull_id)
-		var h: Dictionary = g.db.hull(hi)
-		if mode == "paint":
-			heading("PAINT AND MODS BAY", "Your %s in the spray booth: a new coat of paint, or a hull mod fitted." % str(h.name))
-			paint_rows(hi)
-			box.add_child(g.ui.btn("Done", close))
-			return
-		heading("SHIP WORKSHOP", "Working on your %s. Repairs here cost %d%% of station prices." % [str(h.name), int(Home.REPAIR_DISCOUNT * 100.0)])
-		var rc: float = hm.repair_cost()
-		box.add_child(g.ui.btn("Repair everything: %s CR" % g.fmt(rc) if rc > 0.0 else "Nothing to repair", func():
-			if hm.repair():
-				g.notify("Repaired in your own workshop", Color("#8fe07a"))
-			rebuild(), rc <= 0.0 or float(g.S.credits) < rc))
-		box.add_child(HSeparator.new())
-		if mode == "all":
-			paint_rows(hi)
-		elif not hm.can_paint():
-			box.add_child(g.ui.wrap_lbl("Paint and hull mods: build a paint and mods bay in the east wing (base planner, %s CR), or use a station's paint shop." % g.fmt(hm.cost_of("paint")), 8, g.ui.C_DIM, 300))
-		else:
-			box.add_child(g.ui.wrap_lbl("Paint and hull mods are done next door, in your paint and mods bay.", 8, g.ui.C_DIM, 300))
-		stored_rows()
+		heading("PAINT AND MODS BAY", "Your %s in the spray booth: a new coat of paint, or a hull mod fitted." % str(g.db.hull(hi).name))
+		paint_rows(hi)
+		box.add_child(g.ui.lbl("MODS  (%s CR each)" % g.fmt(g.purchases.refit.mod_price(hi)), 8, accent().lightened(0.4)))
+		mod_btns(hi)
 		box.add_child(g.ui.btn("Done", close))
 
 	func close():
@@ -640,26 +624,15 @@ class Workshop extends CharPanels.Base:
 			b.add_theme_color_override("font_color", Color(str(p.col)))
 			flow.add_child(g.ui.hbox([rf.swatch(p, Vector2(8, 14)), b]))
 		box.add_child(flow)
-		box.add_child(g.ui.lbl("MODS  (%s CR each)" % g.fmt(rf.mod_price(hi)), 8, accent().lightened(0.4)))
+
+	func mod_btns(hi: int):
+		var rf = g.purchases.refit
 		for m in rf.MODS:
 			var mk: String = str(m.key)
 			var has: bool = rf.mods_of(g.S, hi).has(mk)
 			box.add_child(g.ui.btn(("✓ " if has else "") + "%s  ·  %s" % [str(m.name), str(m.desc)], func():
 				rf.buy_mod(hi, mk)
 				rebuild(), has or not rf.can_mod(hi, mk)))
-
-	func stored_rows():
-		var eq: Array = g.home.stored_equipment()
-		box.add_child(g.ui.lbl("STORED EQUIPMENT", 8, accent().lightened(0.4)))
-		if eq.is_empty():
-			box.add_child(g.ui.lbl("Nothing in storage.", 8, g.ui.C_DIM))
-		for e in eq:
-			var sl := str(e.slot)
-			var ix := int(e.i)
-			box.add_child(g.ui.btn("Fit %s" % str(e.name), func():
-				if g.equip(sl, ix):
-					g.notify("Fitted: " + str(e.name), Color("#8fe07a"))
-				rebuild()))
 
 ## The trophy room's pedestals.
 class Trophies extends CharPanels.Base:

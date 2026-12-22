@@ -4484,9 +4484,30 @@ func test_base_workshop():
 		room.player.seated = false
 		room.interact()
 		ok(room.modal != null and str(room.modal.mode) == k, "the %s opens its panel" % k)
+		if k == "workshop":
+			editor_checks(room.modal)
 		room.modal.close()
 		room.modal = null
 	leave_home_base()
+
+## The ship editor: every ship you own has a page, a part you own goes on
+## from its slot, and each of its tags opens.
+func editor_checks(ed):
+	var other: int = (int(g.S.hull_id) + 1) % g.db.data.HULLS.size()
+	g.S.hull_owned.append(other)
+	ok(ed.kiosk_tabs().size() == ed.Blueprint.ships(g).size() and ed.hull == int(g.S.hull_id), "the ship editor opens on the ship you fly")
+	ed.turn(1)
+	ok(ed.hull != int(g.S.hull_id) and ed.head_title.text == "SHIP EDITOR", "and turns to the next one you own")
+	for m in ed.MARKS:
+		ed.choose(m[0])
+	ed.choose("mods")
+	g.S.owned.engine.append(1)
+	ed.choose("engine")
+	var fit: Array = ed.box.find_children("*", "Button", true, false).filter(func(b): return b.text == "Fit it")
+	ok(fit.size() == 1, "a spare engine you own can be fitted (%d)" % fit.size())
+	fit[0].pressed.emit()
+	ok(int(g.S.equipment.engine) == 1, "one press fits it")
+	g.S.hull_owned.erase(other)
 
 ## v0.182 base revamp stage 6: the quarters' expansions south of your
 ## quarters: galley and garden, lounge and trophies, crew deck and the

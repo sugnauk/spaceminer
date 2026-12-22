@@ -43,6 +43,7 @@ const Home := preload("res://src/careers/home.gd")
 const Refit := preload("res://src/core/refit.gd")
 const CharPanels := preload("res://src/stations/char_panels.gd")
 const Panels := preload("res://src/stations/base_panels.gd")
+const ShipEditor := preload("res://src/stations/ship_editor.gd")
 const Follow := preload("res://src/onfoot/companion_follow.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 const CraftWin := preload("res://src/ui/win_crafting.gd")
@@ -55,6 +56,7 @@ const DeckDepth := preload("res://src/stations/deck_depth.gd")
 const HullCut := preload("res://src/stations/hull_cut.gd")
 
 const T := 24.0
+const EDITOR_Z := 44.0          # how high the ship editor's outline stands
 const V := 1.5
 const CW := Home.CW
 const CH := Home.CH
@@ -116,7 +118,8 @@ var arm_slots: Array = []       # v0.180 a hub armoury's empty wall and pod slot
 var fit_armed := ["", -10.0]    # [fitting, time]: press again to buy it
 var crate_spots: Array = []     # [pos, order]
 var holo_tables: Array = []     # room points for the ops holo
-var hull_spot: Array = []       # workshop platforms
+var editor_at := Vector2.INF    # the ship editor's table
+var editor_holo                 # the outline over it (ship_editor.gd Hologram)
 var paint_spot: Array = []      # v0.181 paint bays: [booth centre, west arm, east arm]
 var obs_views: Array = []       # v0.182 observation decks' glass floors (world rects)
 var under: Node2D               # draws what you see through the glass (draw_under)
@@ -229,6 +232,9 @@ func setup(game, o := {}):
 	fx = Node2D.new()
 	fx.draw.connect(draw_fx)
 	world.add_child(fx)
+	if editor_at != Vector2.INF:
+		editor_holo = ShipEditor.Hologram.new(g)
+		world.add_child(editor_holo)
 	hud = Panels.Hud.new(g, self)
 	add_child(hud)
 	# arrive by the lift in the command hub
@@ -336,8 +342,6 @@ func relight(th: Dictionary):
 		lm.pool(cl[0], cl[1], cl[2], cl[3])
 	if ship != null:
 		ship.light(lm)
-	for hp in hull_spot:
-		lm.pool(hp, T * 2.8, InteriorLight.CYAN, 0.5)
 	lit = lm
 	for v in [vox, wvox, fvox, nvox, nfvox]:
 		lm.apply(v.material)
@@ -860,17 +864,15 @@ func build_armoury(r: Dictionary):
 	cosy.append([at(r, 11.0, 1.2), T * 3.0, Color(1.0, 0.42, 0.38), 0.45])
 
 ## v0.181 base revamp stage 5: a hub base's workshop. The upgrade bay's
-## platform shows the ship you fly as a hologram (repairs, fitting stored
-## gear); the workbench is the crafting bench; amber work lights. Paint and
+## terrace has ship parts out for service (repairs, fitting stored gear);
+## the workbench is the crafting bench; amber work lights. Paint and
 ## hull mods moved next door to the paint and mods bay (build_paint).
 func build_workshop(r: Dictionary):
 	var rs := int(r.slot)
 	var w := float((r.rect as Rect2i).size.x)
 	var pc := at(r, 8.0, 3.8)
-	add_prop("vx_int_platform", pc, rs, 0.0, Vector2.ZERO, 0.0, -9000.0 + pc.y, 1.6)
-	hull_spot.append(pc)
-	solids.append(Rect2(pc - Vector2(60, 34), Vector2(120, 68)))
-	add_station("workshop", at(r, 8.0, 6.3), r, "Upgrade bay: repairs, fit stored gear")
+	service_bay(pc, rs)
+	add_station("workshop", at(r, 8.0, 6.3), r, "Ship editor: parts, guns, mods, repairs")
 	add_prop("vx_at_workbench", at(r, 16.5, 0.85), rs, 0.0, Vector2(64, 20))
 	add_station("craft", at(r, 16.5, 2.1), r, "Crafting bench: ship mods, weapons, munitions")
 	add_prop("vx_at_tool_cart", at(r, 19.9, 2.4), rs, 0.0, Vector2(28, 16))
@@ -883,6 +885,18 @@ func build_workshop(r: Dictionary):
 	npcs.append({"p": at(r, 13.0, 3.6), "model": "vx_chr_crew", "slot": rs, "face": PI, "t": 1.5})
 	cosy.append([at(r, 16.5, 1.4), T * 2.6, InteriorLight.WARM, 0.9])
 	cosy.append([at(r, 13.2, 6.9), T * 2.0, InteriorLight.WARM, 0.7])
+
+## The ship editor: a drafting table with your ships' outlines over it one
+## after another (ship_editor.gd Hologram), an engine and a reactor out on
+## stands either side.
+func service_bay(c: Vector2, slot: int):
+	add_prop("vx_bd_drafting", c, slot, 0.0, Vector2(102, 44))
+	editor_at = c
+	for q in [[-76.0, "vx_sh_part_engine"], [76.0, "vx_sh_part_reactor"]]:
+		var p := c + Vector2(q[0], 4)
+		add_prop("vx_sh_stand", p, slot, 0.0, Vector2(28, 18))
+		add_prop(q[1], p, slot, 0.0, Vector2.ZERO, 7.0, p.y + 1.0)
+	cosy.append([c, T * 3.0, InteriorLight.WARM, 0.8])
 
 ## v0.181 the paint and mods bay: a spray booth with your ship's hologram
 ## between two paint robots, the paint shelves, the bay's console.
@@ -1271,10 +1285,8 @@ func build_room(r: Dictionary, berth: Dictionary):
 			solids.append(Rect2(hp - Vector2(10, 8), Vector2(20, 16)))
 			add_station("armoury", hp + Vector2(0, 18), r, "Armoury console: every gun and suit you own")
 		"workshop":
-			add_prop("vx_int_platform", at(r, 7.5, 4.0), rs, 0.0, Vector2.ZERO, 0.0, -9000.0 + at(r, 7.5, 4.0).y, 1.6)
-			hull_spot.append(at(r, 7.5, 4.0))
-			solids.append(Rect2(at(r, 7.5, 4.0) - Vector2(60, 34), Vector2(120, 68)))
-			add_station("workshop", at(r, 7.5, 6.3), r, "Workshop: repair, paint, mods")
+			service_bay(at(r, 7.5, 4.0), rs)
+			add_station("workshop", at(r, 7.5, 6.3), r, "Ship editor: parts, guns, mods, paint, repairs")
 			add_prop("vx_int_craft_bench", at(r, 17.0, 1.0), rs, 0.0, Vector2(50, 20))
 			add_station("craft", at(r, 17.0, 2.2), r, "Crafting bench: ship mods, weapons, munitions")
 			add_prop("vx_int_fuel_cart", at(r, 19.5, 5.6), FLOOR_SLOT, 0.0, Vector2(26, 16))
@@ -1365,6 +1377,9 @@ func blocked(p: Vector2, r: float) -> bool:
 	return false
 
 func _process(dt: float):
+	if editor_holo != null:
+		editor_holo.visible = visible_at(editor_at, 160.0)
+		editor_holo.step(dt, editor_at - Vector2(0, (EDITOR_Z + depth.rise(editor_at)) * vox.view_tan), int(modal.hull) if modal is ShipEditor else -1)
 	if g == null:
 		return
 	t += dt
@@ -1628,7 +1643,7 @@ func interact():
 		"storage":
 			open_modal(Panels.Storage.new(g, self))
 		"workshop":
-			open_modal(Panels.Workshop.new(g, self, "workshop" if hub else "all"))
+			open_modal(ShipEditor.new(g, self, "workshop" if hub else "all"))
 		"paint":
 			open_modal(Panels.Workshop.new(g, self, "paint"))
 		"craft":
@@ -1907,15 +1922,6 @@ func draw_room(v):
 				v.add_light(b.p + Vector2(0, 30), 60.0, 220.0, lc, 0.45 + near_k * 0.5)
 			else:
 				v.add_light(b.p + Vector2(0, 30), 60.0, 220.0, lc, 0.6)
-	# the workshop shows the ship you fly on its platform, as a hologram
-	for hp in hull_spot:
-		if visible_at(hp, 120.0):
-			var m := "vx_ship_" + str(g.db.hull(int(g.S.hull_id)).key)
-			var s = v.sprite(m)
-			if s != null:
-				var sc := minf(150.0 / (float(s.w) * V), 1.4)
-				v.put(m, hp, t * 0.3, sc, Color(0, 0, 0.18 + 0.1 * sin(t * 3.0), 1), 14.0 + depth.rise(hp) + sin(t * 1.5) * 2.0, hp.y + 0.5)
-			v.add_light(hp, 30.0, 110.0, Color(0.45, 0.85, 1.0), 0.9)
 	# the paint bay: your ship turning slowly in the booth, in its paint
 	for ps in paint_spot:
 		var pp: Vector2 = ps[0]
@@ -1968,6 +1974,8 @@ func draw_room(v):
 		v.add_light(l, 50.0, 210.0, Color(1.0, 0.9, 0.75), 0.75)
 	for hp2 in holo_tables:
 		v.add_light(hp2, 26.0, 90.0, Color(0.3, 0.9, 1.0), 0.9 + 0.2 * sin(t * 3.0))
+	if editor_at != Vector2.INF:
+		v.add_light(editor_at, 26.0, 120.0, Color(0.36, 0.9, 1.0), 0.9)
 	if near is Dictionary:
 		v.add_light(near.p, 20.0, 60.0, Color(0.45, 0.95, 1.0), 1.0)
 
@@ -2057,6 +2065,12 @@ func draw_fx():
 		draw_gantry(vt)
 	if hub_holo != Vector2.INF and visible_at(hub_holo, 120.0):
 		draw_hub_holo(hub_holo - Vector2(0, (30.0 + depth.rise(hub_holo)) * vt), vt)
+	if editor_at != Vector2.INF and visible_at(editor_at, 120.0):
+		# the table's beams up to the outline over it
+		var e: Vector2 = editor_at - Vector2(0, (14.0 + depth.rise(editor_at)) * vt)
+		var up: Vector2 = editor_holo.position
+		for sx in [-1.0, 1.0]:
+			fx.draw_colored_polygon(PackedVector2Array([e + Vector2(sx * 48, 6), e + Vector2(sx * 48, -14), up + Vector2(sx * 60, -26), up + Vector2(sx * 8, 26)]), Color(0.35, 0.9, 1.0, 0.05 + 0.01 * sin(t * 5.0)))
 	for hp in holo_tables:
 		if hp == hub_holo or not visible_at(hp, 80.0):
 			continue
