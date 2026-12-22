@@ -158,6 +158,11 @@ func _draw_inner():
 			q = c + (q - c).normalized() * (R - 5.0)
 			pc2.a = 0.55
 		ci.draw_polyline(PackedVector2Array([q + Vector2(0, -3), q + Vector2(3, 0), q + Vector2(0, 3), q + Vector2(-3, 0), q + Vector2(0, -3)]), pc2, 1.0, true)
+	# charted debris fields (orbit_junk.gd): small hollow squares
+	for f in g.junk.marks(wi):
+		var fq := to_map(f.p)
+		if inside(fq):
+			ci.draw_rect(Rect2(fq - Vector2(2, 2), Vector2(4, 4)), g.junk.COL, false, 1.0)
 	# active jobs (every board): diamonds, edge pips when off the map; the
 	# tracked one is bigger, pulses and has a line from you (mission_marks.gd)
 	var MM = preload("res://src/ui/mission_marks.gd")

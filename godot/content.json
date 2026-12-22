@@ -6359,6 +6359,24 @@
    "goal": 100
   },
   {
+   "key": "sat10",
+   "name": "Deorbiter",
+   "desc": "Cut up 10 dead satellites.",
+   "cat": "Salvage & exploration",
+   "tier": "bronze",
+   "metric": "satellites",
+   "goal": 10
+  },
+  {
+   "key": "debris100",
+   "name": "Orbital janitor",
+   "desc": "Cut up 100 satellites and pieces of orbital debris.",
+   "cat": "Salvage & exploration",
+   "tier": "silver",
+   "metric": "debris",
+   "goal": 100
+  },
+  {
    "key": "box1",
    "name": "Last words",
    "desc": "Recover a black box.",
@@ -7458,6 +7476,20 @@
    "hint": "Pass a customs checkpoint."
   },
   {
+   "key": "place_satellite",
+   "cat": "places",
+   "title": "Dead satellites",
+   "text": "Comms birds, weather drums, telescopes and old gun platforms, still in orbit long after the last signal. Their owners write them off; the sensors, arrays and cells inside still sell.",
+   "hint": "Cut up a dead satellite."
+  },
+  {
+   "key": "place_debris",
+   "cat": "places",
+   "title": "Debris fields",
+   "text": "Every planet that has had ships for long enough has a ring of what fell off them: torn solar wings, spent engines, tanks and lengths of station truss. Lane authorities pay to have it cleared.",
+   "hint": "Cut up a piece of orbital debris."
+  },
+  {
    "key": "place_exchange",
    "cat": "places",
    "title": "Trade exchanges",
@@ -7797,7 +7829,7 @@
    "key": "guide_salvage",
    "cat": "guide",
    "title": "Salvage",
-   "text": "Wrecks are worth stripping: credits, materials, components, blueprints and black boxes. Black boxes carry logs worth reading and selling.",
+   "text": "Wrecks, dead satellites and orbital debris are worth stripping: credits, materials, components, blueprints and black boxes. Black boxes carry logs worth reading and selling.",
    "hint": "Strip a wreck."
   },
   {

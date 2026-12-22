@@ -19,6 +19,8 @@ extends RefCounted
 ##    drifts in about 40 minutes after you strip it), and deep-space
 ##    derelicts your scanner ping finds (explore.gd), which are gone for good
 ##    once stripped.
+##  * Satellites and orbital debris (orbit_junk.gd) are small hulks of their
+##    own: `def()` says what each gives and how long it takes.
 ##  * Warship wrecks from fights still salvage on contact (combat.gd); they
 ##    can also give up a black box or a blueprint.
 ##  * Salvage rating (ticket #82): hulls with "salvage" in HULLS (the
@@ -53,6 +55,14 @@ const PARTS := {
 	"pods": {"name": "Cargo pods", "value": 400.0},
 	"nav": {"name": "Nav computer", "value": 1100.0},
 }
+## Parts only satellites hold (orbit_junk.gd).
+const SAT_PARTS := {
+	"array": {"name": "Comms array", "value": 500.0},
+	"sensor": {"name": "Sensor package", "value": 650.0},
+	"cells": {"name": "Solar cell bank", "value": 400.0},
+	"seeker": {"name": "Targeting unit", "value": 700.0},
+}
+const HULL := {"units": RECLAIM_UNITS, "time": STRIP_TIME, "mix": RECLAIM}
 const BLACK_BOX_VALUE := 1500.0
 const BLACK_BOX_CHANCE := 0.4
 const BLUEPRINT_CHANCE := 0.3
@@ -69,6 +79,7 @@ var cut_id := ""
 var cut_block := -1
 var beam_on := false
 var beam_to := Vector2.ZERO
+var beaming := false              # was it on last step
 var model_cache := {}             # model name -> block data (blocks())
 var tex_cache := {}               # hulk id -> {"img", "tex", "n"} (scraped look)
 var full_warned := 0.0
@@ -161,7 +172,7 @@ func warn_no_gear():
 func blocks(model: String) -> Dictionary:
 	if model_cache.has(model):
 		return model_cache[model]
-	var out := {"list": [], "total": 0.0, "w": 1, "h": 1, "depth": 0, "img": null}
+	var out := {"list": [], "total": 0.0, "w": 1, "h": 1, "depth": 0, "img": null, "fine": 1.0}
 	var man = null
 	var path := Voxel.DIR + model + ".json"
 	if FileAccess.file_exists(path):
@@ -173,22 +184,26 @@ func blocks(model: String) -> Dictionary:
 		img.convert(Image.FORMAT_RGBA8)
 		var w := int(man.w)
 		var h := int(man.h)
+		# a block is the same size in the world whatever the model's voxels are
+		var fine := float(man.get("fine", 1.0))
+		var n := maxi(BLOCK, roundi(BLOCK / fine))
+		out.fine = fine
 		out.w = w
 		out.h = h
 		out.depth = int(man.get("depth", 0))
 		out.img = img
-		for by in range(0, h, BLOCK):
-			for bx in range(0, w, BLOCK):
+		for by in range(0, h, n):
+			for bx in range(0, w, n):
 				var vol := 0.0
-				for y in range(by, mini(by + BLOCK, h)):
-					for x in range(bx, mini(bx + BLOCK, w)):
+				for y in range(by, mini(by + n, h)):
+					for x in range(bx, mini(bx + n, w)):
 						var c := img.get_pixel(x, y)
 						if c.a > 0.5 and c.r > 0.0:
 							vol += maxf(1.0, c.r * 255.0)
 				if vol <= 0.0:
 					continue
-				var r := Rect2i(bx, by, mini(BLOCK, w - bx), mini(BLOCK, h - by))
-				var o := (Vector2(r.position) + Vector2(r.size) / 2.0 - Vector2(w, h) / 2.0) * Voxel.VOXEL
+				var r := Rect2i(bx, by, mini(n, w - bx), mini(n, h - by))
+				var o := (Vector2(r.position) + Vector2(r.size) / 2.0 - Vector2(w, h) / 2.0) * Voxel.VOXEL * fine
 				out.list.append({"r": r, "o": o, "vol": vol})
 				out.total = float(out.total) + vol
 	if (out.list as Array).is_empty():
@@ -211,6 +226,7 @@ func hulks(wi: int) -> Array:
 	if ex != null:
 		for s in ex.derelicts(wi):
 			out.append({"id": "deep:" + str(s.id), "p": s.p, "model": DEEP_MODEL, "name": "Deep-space derelict", "deep": true, "sig": str(s.id)})
+	out.append_array(g.junk.hulks(wi))
 	return out
 
 func hulk(id: String) -> Dictionary:
@@ -227,7 +243,11 @@ func hulk_state(id: String, make := false) -> Dictionary:
 	var all: Dictionary = st().hulks
 	if all.has(id):
 		var hs: Dictionary = all[id]
-		if not id.begins_with("deep:") and int(hs.get("comps", 0)) >= COMPONENTS and float(g.S.play_time) - float(hs.get("t", 0.0)) > RESPAWN:
+		if g.junk.is_junk(id):
+			if not id.begins_with("junk:j") and g.junk.expired(hs):
+				all.erase(id)
+				tex_cache.erase(id)
+		elif not id.begins_with("deep:") and int(hs.get("comps", 0)) >= COMPONENTS and float(g.S.play_time) - float(hs.get("t", 0.0)) > RESPAWN:
 			all.erase(id)
 			tex_cache.erase(id)
 	if not all.has(id):
@@ -238,29 +258,49 @@ func hulk_state(id: String, make := false) -> Dictionary:
 	return all[id]
 
 func components_left(id: String) -> int:
-	return COMPONENTS - int(hulk_state(id).get("comps", 0))
+	return comps(id) - int(hulk_state(id).get("comps", 0))
+
+## What a hulk gives: {units, time, mix} and, for junk, its own parts.
+func def(id: String) -> Dictionary:
+	return g.junk.KINDS[g.junk.piece(id).kind] if g.junk.is_junk(id) and not g.junk.piece(id).is_empty() else HULL
+
+func comps(id: String) -> int:
+	return (def(id).get("parts", []) as Array).size() if g.junk.is_junk(id) else COMPONENTS
+
+func part_def(part: String) -> Dictionary:
+	return PARTS[part] if PARTS.has(part) else SAT_PARTS[part]
 
 func _model_of(id: String) -> String:
+	if g.junk.is_junk(id):
+		return str(g.junk.piece(id).get("model", DEEP_MODEL))
 	return DEEP_MODEL if id.begins_with("deep:") else SITE_MODEL
 
 ## Share of the hull still there (1 = untouched, 0 = stripped bare).
 func hull_left(id: String) -> float:
 	var b := blocks(_model_of(id))
 	var hs := hulk_state(id)
+	if hs.get("box", false):
+		return 0.0
 	var gone := 0.0
 	for i in hs.cut:
 		gone += float(b.list[int(i)].vol)
 	return clampf(1.0 - gone / maxf(1.0, float(b.total)), 0.0, 1.0)
 
 func stripped(id: String) -> bool:
-	return hulk_state(id).cut.size() >= (blocks(_model_of(id)).list as Array).size()
+	var hs := hulk_state(id)
+	return hs.get("box", false) or hs.cut.size() >= (blocks(_model_of(id)).list as Array).size()
 
 ## Index of the block of hulk h nearest to pos that is still there, or -1.
 func nearest_block(h: Dictionary, pos: Vector2) -> int:
 	var b := blocks(str(h.model))
-	var cut: Array = hulk_state(str(h.id)).cut
+	var hs := hulk_state(str(h.id))
+	if hs.get("box", false):
+		return -1
+	var cut: Array = hs.cut
 	var best := -1
 	var bd := INF
+	# in the hulk's own frame: loose debris turns
+	pos = h.p + (pos - h.p).rotated(-float(h.get("a", 0.0)))
 	for i in range((b.list as Array).size()):
 		if cut.has(i):
 			continue
@@ -271,22 +311,31 @@ func nearest_block(h: Dictionary, pos: Vector2) -> int:
 	return best
 
 func block_pos(h: Dictionary, i: int) -> Vector2:
-	return h.p + blocks(str(h.model)).list[i].o
+	return h.p + (blocks(str(h.model)).list[i].o as Vector2).rotated(float(h.get("a", 0.0)))
 
 ## The hulk in scraper range (its nearest block within BEAM_RANGE), or {}.
+## With several in range it is the one nearest you, or the one being cut.
 func target_hulk() -> Dictionary:
 	var me: Vector2 = g.S.player
+	var best := {}
+	var bd := BEAM_RANGE
 	for h in hulks(int(g.S.current)):
 		if me.distance_to(h.p) > BEAM_RANGE + 200.0 or stripped(str(h.id)):
 			continue
 		var i := nearest_block(h, me)
-		if i >= 0 and me.distance_to(block_pos(h, i)) < BEAM_RANGE:
+		if i < 0:
+			continue
+		var d := me.distance_to(block_pos(h, i))
+		if d < BEAM_RANGE and str(h.id) == cut_id and beaming:
 			return h
-	return {}
+		if d < bd:
+			bd = d
+			best = h
+	return best
 
 ## Voxels a second the scraper takes off a hulk with this hull.
 func scrape_rate(h: Dictionary) -> float:
-	return float(blocks(str(h.model)).total) / strip_time()
+	return float(blocks(str(h.model)).total) / strip_time() * STRIP_TIME / float(def(str(h.id)).time)
 
 ## Room in the hold for reclaimed material.
 func hold_room() -> int:
@@ -301,19 +350,23 @@ func scrape(h: Dictionary, i: int):
 		return
 	# galaxy 6.1: the first cut is the act; whether it is a crime is up to
 	# the system's authority (the Swarm owns every wreck in its space)
-	if hs.cut.is_empty() and g.get("law") != null:
+	# (a clearance job comes with its licence)
+	if hs.cut.is_empty() and g.get("law") != null and not h.has("job"):
 		g.law.report("salvage", int(g.S.current), g.S.player)
 	hs.cut.append(i)
 	var b := blocks(str(h.model))
 	var s := st()
 	s.blocks = int(s.get("blocks", 0)) + 1
 	_mark_tex(id)
+	var df := def(id)
+	if g.junk.is_junk(id):
+		hs.t = float(g.S.play_time)
 	# reclaimed material
-	s.frac = float(s.get("frac", 0.0)) + RECLAIM_UNITS * maxf(0.5, rating()) * float(b.list[i].vol) / maxf(1.0, float(b.total))
+	s.frac = float(s.get("frac", 0.0)) + float(df.units) * maxf(0.5, rating()) * float(b.list[i].vol) / maxf(1.0, float(b.total))
 	var got := {}
 	while float(s.frac) >= 1.0:
 		s.frac = float(s.frac) - 1.0
-		var m := _reclaim_pick()
+		var m := _reclaim_pick(df.mix)
 		var r: int = g.crafting.res_index(m) if g.get("crafting") != null else -1
 		if r < 0 or g.hold.load_units("ore:%d" % r, 1) <= 0:
 			continue
@@ -324,10 +377,11 @@ func scrape(h: Dictionary, i: int):
 		for m in got:
 			parts.append("+%d %s" % [int(got[m]), m])
 		g.float_text(block_pos(h, i), " ".join(parts), Color("#b9c9d6"))
-	# components come loose a third of the hull at a time
-	var due := mini(COMPONENTS, int(floor((1.0 - hull_left(id)) * float(COMPONENTS) + 0.001)))
+	# components come loose as the hull goes, a third at a time on a ship
+	var most := comps(id)
+	var due := mini(most, int(floor((1.0 - hull_left(id)) * float(most) + 0.001)))
 	if stripped(id):
-		due = COMPONENTS
+		due = most
 	while int(hs.comps) < due:
 		hs.comps = int(hs.comps) + 1
 		hs.t = float(g.S.play_time)
@@ -335,21 +389,22 @@ func scrape(h: Dictionary, i: int):
 	if stripped(id):
 		_stripped(h)
 
-func _reclaim_pick() -> String:
+func _reclaim_pick(mix: Array) -> String:
 	var r := rng.randf()
-	for m in RECLAIM:
+	for m in mix:
 		r -= float(m[1])
 		if r <= 0.0:
 			return str(m[0])
-	return str(RECLAIM[0][0])
+	return str(mix[0][0])
 
 func _component_loose(h: Dictionary):
 	var s := st()
 	s.stripped = int(s.stripped) + 1
 	var keys: Array = PARTS.keys()
-	var part: String = keys[rng.randi() % keys.size()]
+	var own: Array = def(str(h.id)).get("parts", [])
+	var part: String = own[clampi(int(hulk_state(str(h.id)).comps) - 1, 0, own.size() - 1)] if not own.is_empty() else keys[rng.randi() % keys.size()]
 	s.rack[part] = int(s.rack.get(part, 0)) + 1
-	var msg := "Came loose: %s" % str(PARTS[part].name)
+	var msg := "Came loose: %s" % str(part_def(part).name)
 	if rng.randf() < RARE_CHANCE:
 		s.rare = int(s.rare) + 1
 		g.earn(750.0)
@@ -367,6 +422,14 @@ func _stripped(h: Dictionary):
 		return
 	hs.box = true
 	hs.t = float(g.S.play_time)
+	if h.has("kind"):
+		hs.cut = []          # gone is all the save needs to know
+		tex_cache.erase(id)
+		if rng.randf() < float(def(id).get("box", 0.0)):
+			st().boxes = int(st().boxes) + 1
+			g.notify("Data core recovered: stations pay for flight data", Color("#56d8ff"))
+		g.junk.on_stripped(h)
+		return
 	if g.get("finds") != null:
 		g.finds.on_salvage(int(g.S.current))     # 7.2: survey logs give passages away
 	var s := st()
@@ -417,10 +480,12 @@ func hulk_tex(h: Dictionary):
 	if e.dirty or int(e.n) != cut.size():
 		var img: Image = e.img
 		var w := int(b.w)
+		var mark := img.get_pixel(0, 0)      # the shader's note about this model
 		for k in range(int(e.n), cut.size()):
 			var r: Rect2i = b.list[int(cut[k])].r
 			for z in range(int(b.depth) + 1):
 				img.fill_rect(Rect2i(r.position + Vector2i(w * z, 0), r.size), Color(0, 0, 0, 0))
+		img.set_pixel(0, 0, mark)
 		e.n = cut.size()
 		e.dirty = false
 		if e.tex == null:
@@ -436,16 +501,17 @@ func put_hulk(v, h: Dictionary):
 		return
 	var t = hulk_tex(h)
 	if t == null:
-		v.put(str(h.model), h.p, 0.0, 1.0)
+		v.put(str(h.model), h.p, float(h.get("a", 0.0)), 1.0)
 		return
 	var b := blocks(str(h.model))
-	v.put_tex(t, h.p, 0.0, 1.0, Color(0, 1, 0, 1), float(b.depth), 0.0, null, float(b.w))
+	v.put_tex(t, h.p, float(h.get("a", 0.0)), float(b.fine), Color(0, 1, 0, 1), float(b.depth), 0.0, null, float(b.w))
 
 ## Deep-space derelicts (orbital ones are drawn with their site, universe.gd).
 func draw_voxel(v, wi: int):
 	for h in hulks(wi):
 		if h.deep and g.drawer.visible(h.p, 220):
 			put_hulk(v, h)
+	g.junk.draw_voxel(v, wi)
 
 ## Warship wrecks (combat.salvage calls this).
 func on_wreck(_x: Dictionary):
@@ -471,7 +537,7 @@ func add_component() -> String:
 func rack_value() -> float:
 	var v := 0.0
 	for k in st().rack:
-		v += float(PARTS[k].value) * int(st().rack[k])
+		v += float(part_def(k).value) * int(st().rack[k])
 	# payscale.found_mult: better salvage ships bring back better parts
 	return (v + BLACK_BOX_VALUE * int(st().boxes)) * g.pay.found_mult()
 
@@ -489,6 +555,8 @@ func sell_rack() -> float:
 	return v
 
 func step(dt: float, trigger: bool, docked: bool):
+	g.junk.step(dt)
+	beaming = beam_on
 	beam_on = false
 	if docked and rack_value() > 0.0:
 		sell_rack()
@@ -496,7 +564,7 @@ func step(dt: float, trigger: bool, docked: bool):
 	if not h.is_empty() and not can_salvage():
 		warn_no_gear()
 		h = {}
-	if not h.is_empty() and hold_room() <= 0:
+	if not h.is_empty() and hold_room() <= 0 and not h.has("job"):
 		if float(g.time) - full_warned > 15.0:
 			full_warned = float(g.time)
 			g.notify("Hold full: sell or unload reclaimed material to keep scraping", Color("#ffb347"))
@@ -535,15 +603,32 @@ func draw(dr, wi: int):
 			var a: float = g.time * 13.0 + float(k) * 1.7
 			var d: float = fmod(g.time * 90.0 + float(k) * 9.0, 18.0)
 			dr.ci.draw_circle(beam_to + Vector2.from_angle(a) * d, 1.2, Color(1.0, 0.85, 0.4, 1.0 - d / 18.0))
+	g.junk.draw(dr, wi)
+	_label_junk(dr, wi)
 	for h in hulks(wi):
-		if not dr.visible(h.p, 200) or (g.S.player as Vector2).distance_to(h.p) > 600.0:
+		if h.has("kind") or not dr.visible(h.p, 200) or (g.S.player as Vector2).distance_to(h.p) > 600.0:
 			continue
 		var id := str(h.id)
 		var txt := "STRIPPED" if stripped(id) else "HULL %d%%  //  %d COMPONENTS" % [roundi(hull_left(id) * 100.0), components_left(id)]
 		dr.label(h.p + Vector2(0, 70), txt, Color("#8fe07a"), 8)
 
+## The name of the piece of debris nearest you.
+func _label_junk(dr, wi: int):
+	var me: Vector2 = g.S.player
+	var best := {}
+	var bd := BEAM_RANGE + 100.0
+	for h in g.junk.hulks(wi):
+		var d: float = me.distance_to(h.p) if not (beam_on and str(h.id) == cut_id) else 0.0
+		if d < bd:
+			bd = d
+			best = h
+	if not best.is_empty():
+		var pct := roundi(hull_left(str(best.id)) * 100.0)
+		dr.label(best.p + Vector2(0, 62), str(best.name).to_upper() + ("  //  %d%% LEFT" % pct if pct < 100 else ""), Color("#8fe07a"), 8)
+
 func career_lines() -> Array:
 	var s := st()
 	return ["Salvage", "Salvage rating of this ship: %s" % ("none" if not can_salvage() else "x%.1f" % rating()), "Hull blocks scraped %d  //  material reclaimed %d" % [int(s.get("blocks", 0)), int(s.get("reclaimed", 0))],
 		"Components stripped %d  //  rare tech %d  //  blueprints %d of %d" % [int(s.stripped), int(s.rare), s.bps.size(), gear_recipes().size()],
+		"Dead satellites cut up %d  //  pieces of debris %d" % [int(g.junk.st().sats), int(g.junk.st().bits) - int(g.junk.st().sats)],
 		"In the rack: %s CR of parts and %d black boxes (sold when you dock)" % [g.fmt(rack_value() - BLACK_BOX_VALUE * int(s.boxes)), int(s.boxes)]]
