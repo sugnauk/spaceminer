@@ -2,7 +2,7 @@ extends SceneTree
 ## Gun review sheet (gun overhaul): every personal weapon through the
 ## game's voxel shader. Each row: the shop model, the pilot holding it at
 ## eight angles aiming, the same lowered, then with it on its clips (big
-## guns upright behind the shoulders, sidearms on the hip).
+## guns slung across the back, sidearms on the hip).
 ##   godot --path godot -s res://tools/gun_sheet.gd -- out.png [gun1,gun2] [zoom] [set]
 ## set: an armour set key to wear (suits.gd SETS), "" for the flight suit.
 

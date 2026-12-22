@@ -117,6 +117,7 @@ def strap(s, sgn):
 
 
 PACKS = {k: solid(S.pack(k)) for k in S.PACKS}
+FAR = 9                       # the furthest a gun hangs off anyone's own back
 GUNS = {n: {k: solid(G.back(k, n == "sling2")) for k in BIG} for n in ("sling", "sling2")}
 HIPS = {k: solid(G.hip(k)) for k in SMALL}
 
@@ -170,6 +171,8 @@ def main():
         row = {"pack": max([clear(under, p, 0, -1) for p in PACKS.values()] + [int(cape)]),
                "hip": max(clear(whole | legs, h, 1, -1) for h in HIPS.values())}
         row.update(onto(whole & (PX < -2), int(cape)))
+        # tails standing off the back (Foxfire): the gun pushes in among them instead of hanging behind
+        row.update({s: min(row[s], FAR) for s in ("sling", "sling2")})
         if not check:
             for sgn, side in ((-1, ""), (1, "2")):
                 strap(whole, sgn).export("vx_strap%s_%s" % (side, name or "suit"), blend=False, preview=False)
