@@ -1,10 +1,10 @@
 {
  "name": "vx_struct_tradeport",
  "voxel": 1.5,
- "w": 78,
- "h": 62,
+ "w": 154,
+ "h": 122,
  "pad": 1,
- "depth": 34,
+ "depth": 57,
  "volume_atlas": true,
  "anchors": {
   "dock": [
@@ -149,5 +149,6 @@
   ]
  },
  "parts": {},
- "notes": "anchors: dock (four docking collars), holo (holo-sign centre, flicker), lights, windows."
+ "notes": "anchors: dock (four docking collars), holo (holo-sign centre, flicker), lights, windows.",
+ "fine": 0.5
 }

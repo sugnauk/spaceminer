@@ -33,6 +33,7 @@ extends Node2D
 const Voxel := preload("res://src/art/voxel.gd")
 const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
 const Vary := preload("res://src/art/vx_vary.gd")
+const Lively := preload("res://src/art/lively.gd")
 const Clutter := preload("res://src/art/clutter.gd")
 const Items := preload("res://src/stations/shop_items.gd")
 const ShopPanel := preload("res://src/stations/shop_panel.gd")
@@ -47,6 +48,9 @@ const FStyle := preload("res://src/factions/faction_style.gd")
 const Creator := preload("res://src/stations/creator.gd")
 const Showroom := preload("res://src/stations/showroom.gd")
 const HallDepth := preload("res://src/stations/hall_depth.gd")
+const Oruun := preload("res://src/stations/oruun.gd")
+const OruunQuarter := preload("res://src/stations/oruun_quarter.gd")
+const Folk := preload("res://src/onfoot/folk.gd")
 
 const T := 24.0                 # tile size (wu)
 const V := 1.5                  # wu per voxel
@@ -71,8 +75,9 @@ const CHUNK := 16               # baked floor chunk width (tiles)
 ## The floors, bottom up. w: width in tiles; stairs: west column of each
 ## wide stair; isles: what stands on each atrium island [north half, south
 ## half], west to east; bays: service bays in the mezzanine facade (west
-## column, 6 wide); crowd: people on the floor.
-const FLOORS := [
+## column, 6 wide); crowd: people on the floor. A station may have more
+## (floors_at): use FLOORS, this station's own list.
+const BASE_FLOORS := [
 	{"id": "lobby", "name": "CONCOURSE", "lv": 1, "w": 46, "stairs": [20, 40], "crowd": 32, "sub": "Hangar lift · contracts · hull showcase",
 		"isles": [["board", "seats"], ["globe", "terminals"], ["seats", "plants"]], "bays": [12, 28]},
 	{"id": "food", "name": "FOOD COURT", "lv": 2, "w": 48, "stairs": [14, 38], "crowd": 40, "sub": "Cafes · noodles · bar · arcade",
@@ -104,6 +109,8 @@ const DEN_LAMP := Color(1.0, 0.45, 0.3)
 
 var g
 var opts := {}
+var FLOORS: Array = BASE_FLOORS   # this station's floors
+var quarter                     # its Oruun deck (oruun_quarter.gd), or null
 var vox
 var floor_layer                 # first baked chunk (kept for older callers)
 var bakes: Array = []           # baked chunks of the current floor
@@ -165,6 +172,7 @@ var flows: Node2D               # moving light (additive)
 func setup(game, o := {}):
 	g = game
 	opts = o
+	FLOORS = floors_at(g, int(o.get("wi", g.S.current)), bool(o.get("home", false)))
 	items = Items.new(g)
 	rng.seed = 4242 + int(o.get("wi", 0))
 	var args := OS.get_cmdline_user_args()
@@ -269,6 +277,15 @@ func setup(game, o := {}):
 
 # --------------------------------------------------------------- geometry
 
+## The floors of planet wi's station: the four every station has, and an
+## Oruun quarter on top where there is one.
+static func floors_at(game, wi: int, own_station := false) -> Array:
+	var q: Dictionary = OruunQuarter.floor_for(game, wi, own_station)
+	return BASE_FLOORS if q.is_empty() else BASE_FLOORS + [q]
+
+func is_quarter(f: int) -> bool:
+	return quarter != null and f == quarter.f
+
 func tint(slot: int) -> Color:
 	return Color(float(slot) / 255.0, 0, 0, 1)
 
@@ -351,6 +368,8 @@ func on_stairs(p: Vector2) -> bool:
 ## showroom, rusted iron in a Clan hold, resin in a Swarm station, gilt in a
 ## free port) where the kit has one.
 func sk(nm: String) -> String:
+	if is_quarter(bf) and vox.has_sprite(nm + "_" + OruunQuarter.KIT):
+		return nm + "_" + OruunQuarter.KIT
 	if kit != "" and vox.has_sprite(nm + "_" + kit):
 		return nm + "_" + kit
 	return nm
@@ -437,10 +456,14 @@ func near_lane(p: Vector2) -> int:
 	return best
 
 func lane_y(f: int, lane: int) -> float:
+	if lane == 2 and is_quarter(f):
+		lane = 3        # its terraces run the atrium's whole depth
 	return oy(f) + float(LANES[lane]) * T
 
 ## Aisles: where people cross the atrium between lanes (tiles).
 func aisles(f: int) -> Array:
+	if is_quarter(f):
+		return OruunQuarter.AISLES
 	var w := floor_w(f)
 	var out: Array = [4.5]
 	var a := 12.0
@@ -453,6 +476,9 @@ func aisles(f: int) -> Array:
 # ------------------------------------------------------------------ build
 
 func build():
+	var qf := floor_index(OruunQuarter.ID)
+	if qf > 0:
+		quarter = OruunQuarter.new(self, qf)
 	depth = HallDepth.new(self)
 	for f in range(FLOORS.size()):
 		props.append([])
@@ -464,11 +490,17 @@ func build():
 	for f in range(FLOORS.size()):
 		build_floor(f)
 		dress_region(f)
+	var oruun_shops: Dictionary = Oruun.shops(int(opts.get("wi", 0)), float(rs.get("crowd", {}).get("oruun", 0.0)))
 	for z in range(Items.ZONES.size()):
 		if zone_open(z):
 			var from: Dictionary = depth.shops.marks(zone_floor(z))
 			build_shop(z)
 			depth.shops.settle(z, from)
+			if oruun_shops.has(str(Items.ZONES[z].id)):
+				var or_rng := RandomNumberGenerator.new()
+				or_rng.seed = 91 + int(opts.get("wi", 0)) * 31 + z
+				for k in keepers.slice(int(from.keepers)):
+					k["oruun"] = Oruun.worker(str(oruun_shops[str(Items.ZONES[z].id)]), or_rng, ZONE_SLOT + int(Items.ZONES[z].sector))
 			depth.shops.build(z)
 		else:
 			build_shutter(z)
@@ -480,7 +512,7 @@ func build():
 ## along the foot of the mezzanine, between the stairs and the service bays.
 func dress_region(f: int):
 	bf = f
-	if str(rs.get("dress", "")) != "banners":
+	if str(rs.get("dress", "")) != "banners" or is_quarter(f):
 		return
 	var bays: Array = FLOORS[f].get("bays", [])
 	var x := 11
@@ -543,7 +575,7 @@ func build_floor(f: int):
 				else:
 					depth.shops.floor_tile(int(carpet[key]), f, x, y, lz, ord)
 				continue
-			var nm := "vx_int_floor_walk"
+			var nm := "vx_int_floor_walk" if not is_quarter(f) else "vx_int_floor_dark"
 			if up:
 				if y == 5 or y == DECK_D - 1:
 					nm = "vx_int_floor_line"
@@ -553,12 +585,14 @@ func build_floor(f: int):
 				nm = "vx_int_floor_hazard"
 			elif y == DECK_D + 2 or y == ROW_S - 1:
 				nm = "vx_int_floor_line"
-			elif _in_isle(ais, x + 0.5, y + 0.5):
+			elif quarter.in_isle(ais, x + 0.5, y + 0.5) if is_quarter(f) else _in_isle(ais, x + 0.5, y + 0.5):
 				continue        # a terrace (hall_depth.gd)
+			elif is_quarter(f) and y > OruunQuarter.STREAM_ROW and x >= int(OruunQuarter.STREAM[0]) and x < int(OruunQuarter.STREAM[1]):
+				continue        # the quarter's garden
 			elif depth.channel(f, x, y):
 				add_static("vx_int_dp_channel" + ("_v2" if x % 2 == 1 else ""), p, HALL_SLOT, 0.0, HallDepth.CHANNEL_LIFT, ord)
 				continue
-			if kit == "white" and nm in ["vx_int_floor_dark", "vx_int_floor_line"]:
+			if kit == "white" and not is_quarter(f) and nm in ["vx_int_floor_dark", "vx_int_floor_line"]:
 				nm = "vx_int_dp_isle"      # the white plates glare under these lamps: a stone promenade instead
 			add_static(Vary.tile(nm, x, y, f), p, HALL_SLOT, 0.0 if nm != "vx_int_floor_hazard" else PI, lz, ord)
 	# ---- back wall: windows onto space behind the mezzanine shops
@@ -616,6 +650,8 @@ func build_floor(f: int):
 		sign_at(at(f, float(sx) - 1.0, DECK_D - 1.1))
 	# ---- lights: along every lane, over the lobby
 	for k in range(LANES.size()):
+		if k == 2 and is_quarter(f):
+			continue
 		var lz := float(LANES[k])
 		var step := 7.0
 		var x0 := 4.0 if k > 0 else 3.0
@@ -651,8 +687,11 @@ func build_floor(f: int):
 			build_gear(f)
 		"ship":
 			build_ship(f)
+		OruunQuarter.ID:
+			quarter.build()
 	depth.shops.build_lounge(f)
-	fill_rows(f)
+	if not is_quarter(f):
+		fill_rows(f)
 	depth.build(f)
 
 func _is_stair_col(f: int, x: int) -> bool:
@@ -1124,10 +1163,26 @@ func showroom() -> bool:
 func enter_floor(f: int):
 	fl = f
 	arrived_t = t
+	light_floor(f)
+	if is_quarter(f) and g.get("codex") != null:
+		g.codex.meet_oruun()
 	if crowd != null:
 		crowd.wake(f)
 	if baked_floor != f:
 		rebake_floor()
+
+## The station's light, or the Oruun quarter's own.
+func light_floor(f: int):
+	if quarter == null:
+		return
+	var q := is_quarter(f)
+	var lk: Dictionary = OruunQuarter.LOOK if q else rs
+	lamp_col = Color(str(lk.lamp)) if q or not den else DEN_LAMP
+	lamp_k = float(lk.lamp_k)
+	pool_col = Color(str(lk.pool))
+	bg.color = Color(str(lk.bg))
+	vox.material.set_shader_parameter("amb_col", Color(str(lk.amb)))
+	vox.set_tint(HALL_SLOT, Color(str(lk.hall)) if q or not den else DEN_HALL)
 
 # ----------------------------------------------------------------- step
 
@@ -1221,15 +1276,12 @@ func step_keeper(k: Dictionary, dt: float):
 		_:
 			k.state = "point" if inside and near is Dictionary and near.has("zone") and near.zone == k.zone else "idle"
 
-func keeper_frame(k: Dictionary) -> String:
-	match str(k.state):
-		"wave":
-			return "vx_chr_keeper_wave" + str(int(k.st * 5.0) % 2)
-		"bow":
-			return "vx_chr_keeper_bow"
-		"point":
-			return "vx_chr_keeper_point"
-	return "vx_chr_keeper_idle" + str(int((t + k.p.x * 0.01) * 1.4) % 2)
+## Who keeps this shop (folk.gd), dressed for the job in the sector's colour.
+func keeper_who(k: Dictionary) -> Dictionary:
+	if not k.has("folk"):
+		var z: Dictionary = Items.ZONES[k.zone]
+		k["folk"] = Folk.make(Folk.keeper_job(str(z.id)), int(opts.get("wi", 0)) * 97 + int(k.p.x), Folk.near(Items.SECTORS[int(z.sector)].livery))
+	return k.folk
 
 ## The nearest lift on your floor.
 func nearest_lift() -> Vector2:
@@ -1349,6 +1401,9 @@ func interact():
 		# Contracts app's jobs
 		open_modal(ContractBoard.Board.new(g, self, "illegal" if str(d.item.key) == "illegal" else "legal"))
 		return
+	if kind == "oruun":
+		quarter.use(d)
+		return
 	var inf: Dictionary = items.info(d.item)
 	if inf.get("info_only", false):
 		# a signpost, not stock (v0.85): it tells you where to go
@@ -1460,8 +1515,9 @@ func rebake_floor():
 ## Baked once per chunk: the floor tiles under it and its 12 nearest lamps.
 func draw_statics_chunk(v, f: int, r: Rect2):
 	var rr := r.grow(30.0)
+	var wide := r.grow(140.0)       # the Oruun pool spans several chunks
 	for st in statics[f]:
-		if rr.has_point(st[1]):
+		if rr.has_point(st[1]) or (str(st[0]) == "vx_or_basin" and wide.has_point(st[1])):
 			v.put(st[0], st[1], st[2], 1.0, tint(st[3]), st[4], st[5])
 	var c := r.get_center()
 	var ls: Array = lamps[f].duplicate()
@@ -1495,9 +1551,10 @@ func visible_at(p: Vector2, r: float, h := 0.0) -> bool:
 
 func draw_room(v):
 	var t0 := t
+	var still: bool = g != null and g.settings.get("motion", false)      # reduced motion
 	for pr in props[fl]:
-		if visible_at(pr[1], 120.0, pr[4]):
-			v.put(pr[0], pr[1], pr[2], 1.0, tint(pr[3]), pr[4], pr[5])
+		if visible_at(pr[1], 140.0, pr[4]):
+			v.put(pr[0] if still else Lively.pose(v, pr[0], pr[1], t), pr[1], pr[2], 1.0, tint(pr[3]), pr[4], pr[5])
 	# spinning hulls on the shipworks platforms
 	for hd in holos:
 		if int(hd.fl) != fl or not visible_at(hd.p, 80.0):
@@ -1520,6 +1577,9 @@ func draw_room(v):
 		if Showroom.BASES.has(str(d.base)):
 			if not d.get("gone", false):
 				Showroom.draw(self, v, d, inf, dz, near is Dictionary and is_same(near, d))
+			continue
+		if d.base == "oruun":
+			quarter.draw_item(v, d, inf, dz, near is Dictionary and is_same(near, d))
 			continue
 		if d.base == "none":
 			continue        # the prop it stands at is the display
@@ -1556,8 +1616,13 @@ func draw_room(v):
 		v.put(m, d.p, ang, sc * pop, dtint, dz + float(d.h) * V + bob, d.p.y + 0.2)
 	# people
 	for k in keepers:
-		if int(k.fl) == fl and visible_at(k.p, 30.0, float(k.z)):
-			v.put(keeper_frame(k), k.p, k.face, 1.0, tint(ZONE_SLOT + int(Items.ZONES[k.zone].sector)), float(k.z), k.p.y + 0.1)
+		if int(k.fl) != fl or not visible_at(k.p, 30.0, float(k.z)):
+			continue
+		if k.has("oruun"):
+			OruunQuarter.draw_keeper(self, v, k)
+		else:
+			keeper_who(k)
+			Folk.keeper(v, k, float(k.z), k.p.y + 0.1, t, player.p)
 	crowd.draw(v, fl)
 	depth.draw_drones(v)
 	if buddy != null:

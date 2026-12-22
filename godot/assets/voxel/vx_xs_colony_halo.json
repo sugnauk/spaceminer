@@ -1,0 +1,12 @@
+{
+ "name": "vx_xs_colony_halo",
+ "voxel": 1.5,
+ "w": 130,
+ "h": 130,
+ "pad": 1,
+ "depth": 9,
+ "volume_atlas": true,
+ "fine": 0.51282,
+ "anchors": {},
+ "parts": {}
+}

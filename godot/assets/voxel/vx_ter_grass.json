@@ -1,11 +1,13 @@
 {
  "name": "vx_ter_grass",
  "voxel": 1.5,
- "w": 14,
- "h": 14,
+ "w": 30,
+ "h": 30,
  "pad": 1,
- "depth": 8,
+ "depth": 14,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5,
+ "true_shade": true
 }

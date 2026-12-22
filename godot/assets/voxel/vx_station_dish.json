@@ -1,11 +1,12 @@
 {
  "name": "vx_station_dish",
  "voxel": 1.5,
- "w": 12,
- "h": 12,
+ "w": 22,
+ "h": 22,
  "pad": 1,
- "depth": 6,
+ "depth": 11,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

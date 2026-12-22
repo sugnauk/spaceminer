@@ -1,11 +1,12 @@
 {
  "name": "vx_cd_steamer",
  "voxel": 1.5,
- "w": 28,
- "h": 20,
+ "w": 58,
+ "h": 42,
  "pad": 1,
- "depth": 11,
+ "depth": 19,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

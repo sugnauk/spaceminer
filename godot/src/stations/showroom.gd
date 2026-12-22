@@ -604,7 +604,7 @@ static func _draw_fitted(room, v, d: Dictionary, inf: Dictionary, dz: float, fla
 	var across := maxf(float(s.w), float(s.h)) * float(s.get("fine", 1.0))
 	var sc := float(ft[2]) / across if float(ft[2]) > 0.0 else 1.0
 	if base == "dais":
-		sc = minf(1.0, minf(sc, 22.0 / float(s.get("depth", 22))))    # a tall tree shows small
+		sc = minf(1.0, minf(sc, 22.0 / (float(s.get("depth", 22)) * float(s.get("fine", 1.0)))))    # a tall tree shows small
 	elif str(d.item.kind) == "hauler":
 		sc = 28.0 / across
 	elif base == "bench" and not m.begins_with("vx_sh_"):

@@ -1,10 +1,10 @@
 {
  "name": "vx_struct_dronefab",
  "voxel": 1.5,
- "w": 62,
- "h": 54,
+ "w": 122,
+ "h": 106,
  "pad": 1,
- "depth": 32,
+ "depth": 51,
  "volume_atlas": true,
  "anchors": {
   "lights": [
@@ -158,5 +158,6 @@
    ]
   }
  },
- "notes": "arm: sprite root (pivot) sits on the turret at pos; works between swing_deg [assembly bay, launch pad]. anchors: pad (launch pad centre), lights, windows."
+ "notes": "arm: sprite root (pivot) sits on the turret at pos; works between swing_deg [assembly bay, launch pad]. anchors: pad (launch pad centre), lights, windows.",
+ "fine": 0.5
 }

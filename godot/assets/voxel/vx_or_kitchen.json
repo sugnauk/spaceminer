@@ -1,0 +1,11 @@
+{
+ "name": "vx_or_kitchen",
+ "voxel": 1.5,
+ "w": 114,
+ "h": 26,
+ "pad": 1,
+ "depth": 50,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

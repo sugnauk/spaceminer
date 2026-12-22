@@ -1,10 +1,10 @@
 {
  "name": "vx_struct_depot",
  "voxel": 1.5,
- "w": 58,
- "h": 50,
+ "w": 114,
+ "h": 98,
  "pad": 1,
- "depth": 30,
+ "depth": 49,
  "volume_atlas": true,
  "anchors": {
   "lights": [
@@ -55,5 +55,6 @@
   ]
  },
  "parts": {},
- "notes": "anchors: lights (blink), windows, dock (truck lane / cargo hand-off point)."
+ "notes": "anchors: lights (blink), windows, dock (truck lane / cargo hand-off point).",
+ "fine": 0.5
 }

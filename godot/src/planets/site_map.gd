@@ -9,6 +9,7 @@ extends RefCounted
 const Style := preload("res://src/ui/ui_style.gd")
 const Kit := preload("res://src/ui/ui_kit.gd")
 const GLOBE := preload("res://shaders/globe_hd.gdshader")
+const Biomes := preload("res://src/planets/biomes.gd")
 const Weather := preload("res://src/planets/weather.gd")
 
 ## Marker shape and colour by site kind.
@@ -93,6 +94,8 @@ static func _site_row(ui, g, L, s: Dictionary, in_corr: bool, w: float) -> Contr
 	if int(L.st().visited.get(key, 0)) > 0:
 		info += "  ·  visited"
 	v.add_child(ui.lbl(info, 8, Style.DIM))
+	if str(s.get("kind", "")) != "city":
+		v.add_child(ui.lbl("Biome: " + Biomes.title(s), 8, Color("#9fd08a")))
 	# v0.84 surface weather: the forecast at the site (src/planets/weather.gd)
 	if Weather.kind_of(s) != "":
 		var ws: Dictionary = Weather.state(s, float(g.S.get("play_time", 0.0)))

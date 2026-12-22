@@ -403,9 +403,10 @@ const FILL := [["vx_int_planter_big", Vector2(30, 14), 1.0], ["vx_city_bench", V
 const FILL_APRON := [["vx_int_clut_crates", Vector2(24, 18), 1.0], ["vx_int_clut_barrels", Vector2(20, 16), 1.0], ["vx_int_clut_canisters", Vector2(16, 12), 1.0],
 	["vx_cd_trolley", Vector2(40, 22), 1.0], ["vx_cd_steamer", Vector2(38, 26), 1.0], ["vx_int_clut_cables", Vector2.ZERO, 1.0], ["vx_city_barrier", Vector2(24, 6), 1.0],
 	["vx_city_crawler", Vector2(50, 26), 1.0], ["vx_int_clut_junk", Vector2.ZERO, 1.0]]
-static func _fill(m: Dictionary, rng: RandomNumberGenerator):
+## Rects nothing may stand in: counters, stairs, pads, shop fronts, lanes,
+## the train, the show floor and the raised terraces.
+static func keep_clear(m: Dictionary) -> Array:
 	var W: int = Gen.W
-	var H: int = Gen.H
 	var avoid: Array = []
 	for k in m.kiosks:
 		avoid.append(Rect2((k.p as Vector2) - Vector2(44, 30), Vector2(88, 80)))
@@ -429,6 +430,12 @@ static func _fill(m: Dictionary, rng: RandomNumberGenerator):
 		avoid.append(Rect2(Vector2(sr.position + Vector2i(4, 1)) * T, Vector2(sr.size - Vector2i(8, 2)) * T))
 	for ds: Rect2i in m.get("daises", []):          # the raised terraces are already laid out
 		avoid.append(Rect2(Vector2(ds.position) * T, Vector2(ds.size) * T).grow(18.0))
+	return avoid
+
+static func _fill(m: Dictionary, rng: RandomNumberGenerator):
+	var W: int = Gen.W
+	var H: int = Gen.H
+	var avoid := keep_clear(m)
 	var regions: Array = [[Rect2(5.0 * T, (float(Gen.RIDGE) + 6.0) * T, float(W - 10) * T, float(H - Gen.RIDGE - 11) * T), int(float(W * H) / 55.0)]]
 	if m.has("hall"):
 		var hr: Rect2i = m.hall

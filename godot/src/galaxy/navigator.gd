@@ -201,7 +201,7 @@ func dest_of(t: Dictionary):
 	if str(t.place) == "station":
 		if g.get("exchange") != null:
 			for c in g.exchange.spots(wi):
-				return g.exchange.entry_of(c)
+				return g.exchange.entry_of(c, wi)
 		return Vector2.ZERO
 	return t.p
 

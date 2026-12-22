@@ -104,7 +104,7 @@ func test_station_identity():
 	var am = g.area_map
 	var was: int = int(g.S.current)
 	var seen := {}
-	for sys_key in ["concord_prime", "clan_hold", "vharr_hive", "free_port", "haven", "narrows"]:
+	for sys_key in ["concord_prime", "clan_hold", "vharr_hive", "free_port", "haven", "narrows", "crossroads"]:
 		var si: int = g.db.system_by_key(sys_key)
 		var want: String = FS.station_key(g, si)
 		var wi: int = g.db.capital_planet(si)
@@ -143,11 +143,12 @@ func test_station_identity():
 		for f in range(room.FLOORS.size()):
 			people += (room.crowd.floors[f] as Array).size()
 		var info: Dictionary = am.current()
-		var maps_ok: bool = not info.is_empty() and (info.floors as Array).size() == 4
+		var maps_ok: bool = not info.is_empty() and (info.floors as Array).size() == room.FLOORS.size()
 		if maps_ok:
 			for f in info.floors:
 				maps_ok = maps_ok and _floor_ok(f)
 			maps_ok = maps_ok and str(info.floors[0].name).ends_with(str(rs.floors[0]))
+		ok(room.FLOORS.size() == (5 if sys_key == "crossroads" else 4), "%s: %d floors" % [sys_key, room.FLOORS.size()])
 		ok(maps_ok, "%s: the area map builds every floor under its own names" % sys_key)
 		seen[sys_key] = {"kit": room.kit, "lamp": room.lamp_col, "hall": Color(str(rs.hall)), "people": people,
 			"banners": _count_props(room, "vx_int_banner")}

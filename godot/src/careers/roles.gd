@@ -177,7 +177,7 @@ func offers(wi: int) -> Array:
 			tier = g.universe.fit_tier(tier, g.db.system_of(tw))
 			var rg: Dictionary = g.rocks.ring(tw)
 			var far: Vector2 = RESCUE_FAR[tier]
-			var p: Vector2 = (rg.c + Vector2.from_angle(rng.randf() * TAU) * (float(rg.out) + rng.randf_range(far.x, far.y))).round()
+			var p: Vector2 = g.mothers.clear_spot(tw, (rg.c + Vector2.from_angle(rng.randf() * TAU) * (float(rg.out) + rng.randf_range(far.x, far.y))).round())
 			var nn: Vector2i = RESCUE_N[tier]
 			var n := rng.randi_range(nn.x, nn.y)
 			var pod := rng.randf() < 0.5

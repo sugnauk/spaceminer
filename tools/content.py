@@ -651,6 +651,39 @@ CRAFT_MEALS = [
  dict(food="navbreakfast", name="Navigator's breakfast", tier=1, time=10, ing={"greens":1, "coffee":1, "bun":1}),
  dict(food="brawler", name="Brawler's feast", tier=2, time=15, ing={"greens":1, "burger":2}),
 ]
+# Animal parts (src/onfoot/loadout.gd LOOT; from src/planets/hunting.gd).
+# HUNT_VALUE has the same values and is checked against it by the tests.
+HUNT_VALUE = {"hide":60, "pelt":110, "chitin":90, "horn":80, "gland":120, "meat":25, "prime":420, "lumen":600, "trophy":1500}
+# Everyone knows these. item: suit:<slot>:<set> (suits.gd, personal.gd) or
+# medpen; ref: its shop price, 0 when it is never sold.
+CRAFT_HIDES = [
+ dict(key="med", item="medpen", n=2, name="Field medpens", ref=240, tier=1, time=8, loot={"gland":1},
+      desc="Two medpens, drawn from a bio gland."),
+ dict(key="pack", item="suit:pack:fieldpack", name="Field pack", ref=1800, tier=1, time=20, loot={"hide":10, "pelt":3, "horn":2},
+      desc="The same ten-slot pack the shops sell, sewn from hide."),
+ dict(key="ram_helmet", item="suit:helmet:ram", name="Ramhead helmet", ref=1440, tier=2, time=20, loot={"horn":6, "pelt":3},
+      desc="Medium helmet with great curled horns."),
+ dict(key="ram_torso", item="suit:torso:ram", name="Ramhead core", ref=3360, tier=2, time=30, loot={"pelt":8, "hide":8, "horn":4, "prime":1},
+      desc="Medium boarding mail under a thick fur ruff."),
+ dict(key="ram_legs", item="suit:legs:ram", name="Ramhead legs", ref=2160, tier=2, time=25, loot={"pelt":6, "hide":6, "horn":2},
+      desc="Medium leg mail lined with pelt."),
+ dict(key="stag_helmet", item="suit:helmet:stag", name="Wild Hunt helmet", ref=1380, tier=3, time=20, loot={"horn":3, "pelt":2, "prime":1},
+      desc="A light Mk III helmet under a stag skull and antlers."),
+ dict(key="stag_torso", item="suit:torso:stag", name="Wild Hunt core", ref=2750, tier=3, time=30, loot={"pelt":6, "hide":4, "prime":2},
+      desc="A light Mk III coat of pelts with a hunter's cape."),
+ dict(key="stag_legs", item="suit:legs:stag", name="Wild Hunt legs", ref=1930, tier=3, time=25, loot={"hide":6, "pelt":3, "prime":1},
+      desc="Light Mk III leg wraps."),
+ dict(key="hive_helmet", item="suit:helmet:carapace", name="Hive carapace helmet", ref=6600, tier=3, time=30, loot={"chitin":16, "horn":10, "lumen":2, "gland":4, "prime":1},
+      desc="A heavy Mk III helm of plated chitin."),
+ dict(key="hunter", item="suit:helmet:bounty", name="Hunter's helm", ref=0, tier=3, time=60, loot={"trophy":1, "prime":1, "horn":4},
+      desc="Never sold. The strongest shield of any helmet you can make, built round an alpha's skull."),
+ dict(key="weave", item="suit:torso:stealth", name="Shade weave", ref=0, tier=3, time=60, loot={"lumen":2, "prime":2, "gland":4},
+      desc="Never sold. A cloth that drinks light, spun from luminous organs: light, tough and quick on its feet."),
+]
+CRAFT_ROASTS = [
+ dict(food="huntroast", name="Hunter's roast", tier=1, time=12, loot={"meat":3}, ing={}),
+ dict(food="gamestew", name="Trapper's stew", tier=1, time=15, loot={"meat":2}, ing={"greens":1}),
+]
 CRAFT_STARTER = ["mod_speed_1", "mod_mining_1", "mun_missile", "meal_stirfry"]
 
 def build_crafting():
@@ -673,6 +706,12 @@ def build_crafting():
     for ml in CRAFT_MEALS:
         bps.append(dict(key="meal_" + ml["food"], kind="meal", food=ml["food"], name=ml["name"], desc="", tier=ml["tier"],
                         sources=["shop", "derelict", "mission"], price=400, mats={}, ing=ml["ing"], time=ml["time"]))
+    for h in CRAFT_HIDES:
+        bps.append(dict(key="hide_" + h["key"], kind="hide", item=h["item"], n=h.get("n", 1), ref=h["ref"], name=h["name"], desc=h["desc"], tier=h["tier"],
+                        sources=[], price=0, known=True, mats={}, loot=h["loot"], time=h["time"]))
+    for ml in CRAFT_ROASTS:
+        bps.append(dict(key="meal_" + ml["food"], kind="meal", food=ml["food"], name=ml["name"], desc="", tier=ml["tier"],
+                        sources=[], price=0, known=True, mats={}, loot=ml["loot"], ing=ml["ing"], time=ml["time"]))
     return dict(bps=bps, time_value=CRAFT_TIME_VALUE, mod_ref=MOD_REF, grade_k=MOD_GRADE_K, grade_ref=MOD_GRADE_REF,
                 slots=MOD_SLOTS, mat_scale=MOD_MAT_SCALE, starter=CRAFT_STARTER)
 
@@ -684,6 +723,7 @@ def craft_cost(bp, cls="S"):
     f = class_factor(cls) if bp["kind"] == "mod" else 1.0
     ms = MOD_MAT_SCALE[cls] if bp["kind"] == "mod" else 1.0
     v = sum(RES[int(k)][2] * -(-n * ms // 1) for k, n in bp["mats"].items())
+    v += sum(HUNT_VALUE[k] * n for k, n in bp.get("loot", {}).items())
     return v + bp["time"] * (f ** 0.5) * CRAFT_TIME_VALUE
 
 def shop_ref(bp, cls="S"):

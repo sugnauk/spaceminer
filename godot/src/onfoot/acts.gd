@@ -19,6 +19,7 @@ extends RefCounted
 
 const Gait := preload("res://src/onfoot/gait.gd")
 const FoeLook := preload("res://src/onfoot/foe_look.gd")
+const Folk := preload("res://src/onfoot/folk.gd")
 const Blasts := preload("res://src/art/blasts.gd")
 
 const PX := 0.75                 # a fine voxel in world units
@@ -239,7 +240,7 @@ func used(nr):
 			if not so.is_empty():
 				play("patch", so.p)
 				glitter(so.p, "plus", 6, 10.0)
-				walkers.append({"p": so.p, "face": PI * 0.5, "walk": 0.0, "moving": false, "up_t": t() + 0.35, "t0": t()})
+				walkers.append({"p": so.p, "name": so.name, "face": PI * 0.5, "walk": 0.0, "moving": false, "up_t": t() + 0.35, "t0": t()})
 		"captain", "fin_take":
 			if not s.captain.is_empty() and s.captain.get("surrendered", false) and not s.captain.dead:
 				play("cuff", s.captain.p)
@@ -559,29 +560,35 @@ func person(v, b: Dictionary, lift: float, order: float, tied := false, tint := 
 	var p: Vector2 = b.p
 	var fc := float(b.face)
 	var up := float(b.get("up_t", -9.0))
+	var who := Folk.of(b, "dockhand", hash(str(b.get("name", ""))))
+	var lies := "vx_folk_%s_" % (who.job if Folk.FALLERS.has(who.job) else "dockhand")
+	var cloth := Folk.Wardrobe.cloth(int(who.cloth))
+	var look := Folk.glance(who, t()) if not b.get("moving", false) else 0.0
+	if s.player != null and p.distance_to(s.player.p) < 70.0 and not who.has("gun"):
+		look = Folk.toward(p, fc, s.player.p)      # they watch the one who came for them
 	if b.get("down", false):
 		if not b.has("down_t"):
 			b["down_t"] = t()
-		var n := "vx_act_crew_fall1" if t() - float(b.down_t) < 0.22 else "vx_act_crew_down"
+		var n := lies + ("fall1" if t() - float(b.down_t) < 0.22 else "down")
 		if v.has_sprite(n):
-			lying(v, n, p, fc, 1.0, lift, order - 4.0)
+			lying(v, n, p, fc, 1.0, lift, order - 4.0, cloth)
 			v.put("vx_act_cross", p, t() * 1.6, 0.8 + 0.1 * sin(t() * 6.0), Color(0, 0, 0, 1), lift + 22.0 + sin(t() * 3.0) * 2.0, order + 0.1)
 			v.add_light(p, lift + 20.0, 46.0, Color(1.0, 0.25, 0.25), 0.6 + 0.3 * sin(t() * 6.0))
 			return
 	elif b.has("down_t"):
 		if t() < up:
-			lying(v, "vx_act_crew_down", p, fc, 1.0, lift, order - 4.0)
+			lying(v, lies + "down", p, fc, 1.0, lift, order - 4.0, cloth)
 			return
 		b.erase("down_t")
 	var walk := float(b.get("walk", 0.0))
 	if tied and t() >= up:
-		Gait.crew(v, p, fc, tint, lift, order, 0.0, false, "act:bound:kneel")
+		Gait.crew(v, p, fc, tint, lift, order, 0.0, false, "act:bound:kneel", who, look)
 		v.put("vx_act_cuffs", p, fc, 1.0, Color(0, 0, 0, 1), lift, order + (0.004 if sin(fc) <= 0.2 else -0.0005))
 		return
 	if rising(b) or hurt:
-		Gait.crew(v, p, fc, tint, lift, order, 0.0, false, "act:bound:kneel" if tied else "act:work1:kneel")
+		Gait.crew(v, p, fc, tint, lift, order, 0.0, false, "act:bound:kneel" if tied else "act:work1:kneel", who)
 		return
-	Gait.crew(v, p, fc, tint, lift, order, walk, bool(b.get("moving", false)), str(b.get("act", "")))
+	Gait.crew(v, p, fc, tint, lift, order, walk, bool(b.get("moving", false)), str(b.get("act", "")), who, look)
 
 ## A model lying on the floor behind heels at p.
 func lying(v, n: String, p: Vector2, fc: float, sc: float, lift: float, order: float, tint := Color(0, 0, 0, 1)):

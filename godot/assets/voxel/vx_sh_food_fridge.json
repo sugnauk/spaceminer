@@ -1,22 +1,19 @@
 {
  "name": "vx_sh_food_fridge",
  "voxel": 1.5,
- "w": 16,
- "h": 10,
+ "w": 32,
+ "h": 22,
  "pad": 1,
- "depth": 26,
+ "depth": 52,
  "volume_atlas": true,
  "anchors": {
   "lights": [
    [
     0.75,
-    4.5
-   ],
-   [
-    0.75,
-    4.5
+    5.25
    ]
   ]
  },
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

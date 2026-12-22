@@ -1,10 +1,10 @@
 {
  "name": "vx_city_sign_v",
  "voxel": 1.5,
- "w": 12,
- "h": 8,
+ "w": 26,
+ "h": 18,
  "pad": 1,
- "depth": 44,
+ "depth": 88,
  "volume_atlas": true,
  "anchors": {
   "lights": [
@@ -14,5 +14,6 @@
    ]
   ]
  },
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

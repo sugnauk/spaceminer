@@ -1,10 +1,10 @@
 {
  "name": "vx_lm_rockhold",
  "voxel": 1.5,
- "w": 106,
- "h": 92,
+ "w": 210,
+ "h": 182,
  "pad": 1,
- "depth": 40,
+ "depth": 75,
  "volume_atlas": true,
  "anchors": {
   "lights": [
@@ -105,5 +105,6 @@
   ]
  },
  "parts": {},
- "beacon_z": 36
+ "beacon_z": 36,
+ "fine": 0.5
 }

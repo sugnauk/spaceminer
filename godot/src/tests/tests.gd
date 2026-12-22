@@ -37,6 +37,7 @@ func fresh():
 		g.bgoals.clear()
 		g.titans.rng.seed = 7171
 		g.titans.clear()
+	g.mothers.clear()
 	if g.get("finale") != null:
 		g.finale.clear()
 		g.comms.clear()
@@ -2873,7 +2874,7 @@ func test_perf():
 	for k in range(VW.ROCK_VARIANTS):
 		var a: Dictionary = VW.load_volume(k)
 		var b: Dictionary = VW.decode_volume(k)
-		for key in ["s", "z", "top", "bot", "tmat", "mat", "top_max"]:
+		for key in ["s", "z", "top", "bot", "tmat", "mat", "foot", "under", "ao", "tips", "top_max"]:
 			if a.get(key) != b.get(key):
 				same = false
 	ok(same, "Baked rock volumes match their volume textures (run tools/bake_volumes.gd)")
@@ -2887,7 +2888,8 @@ func test_perf():
 	g.loader.finish()
 	ok(not g.loader.busy() and vw.rock_cache.size() > 0 and vw.layer.sprites.get("vx_station") != null, "Loader finishes rock images and sprites")
 	var r: Dictionary = g.S.worlds[int(g.S.current)].rocks[0]
-	ok(vw.rock_tex(r)[0] != null, "Rock images come from the loader's cache")
+	var ri: Dictionary = vw.info_of(r)
+	ok(vw.rock_cache.has("%d|%d" % [ri.k, ri.n]), "Rock images come from the loader's cache")
 	g.vworld = null
 	vw.layer.free()
 	vw.fx.free()

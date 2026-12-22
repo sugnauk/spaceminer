@@ -1,10 +1,10 @@
 {
  "name": "vx_city_glowtree",
  "voxel": 1.5,
- "w": 30,
- "h": 30,
+ "w": 58,
+ "h": 58,
  "pad": 1,
- "depth": 40,
+ "depth": 71,
  "volume_atlas": true,
  "anchors": {
   "lights": [
@@ -14,5 +14,7 @@
    ]
   ]
  },
- "parts": {}
+ "parts": {},
+ "fine": 0.5,
+ "true_shade": true
 }

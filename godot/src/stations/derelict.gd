@@ -59,6 +59,7 @@ const SiteBeam := preload("res://src/stations/site_beam.gd")
 const Blasts := preload("res://src/art/blasts.gd")
 const Acts := preload("res://src/onfoot/acts.gd")
 const CargoFx := preload("res://src/art/cargo_fx.gd")
+const Folk := preload("res://src/onfoot/folk.gd")
 const SiteFinale := preload("res://src/stations/site_finale.gd")
 const SiteDepth := preload("res://src/stations/site_depth.gd")
 
@@ -682,7 +683,7 @@ func build():
 			solids.append(Rect2(gp - Vector2(16, 10), Vector2(32, 20)))
 		"rescue":
 			objective = {"kind": "rescue", "p": gp, "done": false, "taken": false}
-			crew = {"p": gp, "following": false, "face": 0.0, "walk": 0.0}
+			crew = {"p": gp, "following": false, "face": 0.0, "walk": 0.0, "folk": Folk.make("pilot", int(mission.seed))}
 		"bounty":
 			objective = {"kind": "bounty", "p": gp, "done": false, "taken": false}
 			var b := spawn_enemy(gp, goal_room, "")
@@ -712,6 +713,7 @@ func build():
 				hr.append(pool2.pop_at(rng.randi() % pool2.size()))
 			for k in range(hr.size()):
 				hostages.append({"p": clear_spot(room_centre(int(hr[k])) + Vector2(-T, T * 0.5)), "following": false, "face": 0.0, "walk": 0.0, "moving": false,
+					"folk": Folk.make(["clerk", "jacket", "engineer", "flannel", "medic", "hoodie"][(int(mission.seed) + k) % 6], int(mission.seed) + k),
 					"name": HOSTAGE_NAMES[(int(mission.seed) + k) % HOSTAGE_NAMES.size()]})
 			objective = {"kind": "hostage", "p": gp, "done": false, "taken": false}
 		"assassin":
@@ -730,7 +732,7 @@ func build():
 					pod_r = i
 			pod_p = room_centre(pod_r)
 		"escort":
-			vip = {"p": clear_spot(player.p + Vector2(T * 0.6, 0)), "hp": VIP_HP + 15.0 * tier, "max_hp": VIP_HP + 15.0 * tier, "face": 0.0, "walk": 0.0, "moving": false, "dead": false, "name": "the engineer"}
+			vip = {"p": clear_spot(player.p + Vector2(T * 0.6, 0)), "hp": VIP_HP + 15.0 * tier, "max_hp": VIP_HP + 15.0 * tier, "face": 0.0, "walk": 0.0, "moving": false, "dead": false, "name": "the engineer", "folk": Folk.make("engineer", int(mission.seed))}
 			objective = {"kind": "escort", "p": gp, "done": false, "taken": false, "failed": false, "stage": "lead", "work": 0.0, "need": 10.0 + 2.0 * tier}
 		_:
 			objective = {"kind": "clear", "p": gp, "done": false, "taken": false}
@@ -746,7 +748,7 @@ func spawn_allies():
 		if blocked(p, 6.0):
 			p = player.p
 		allies.append({"name": str(c.name), "p": p, "hp": g.roles.SQUAD_HP, "max_hp": g.roles.SQUAD_HP, "face": -PI * 0.5, "walk": 0.0,
-			"moving": false, "cool": rng.randf_range(0.2, 0.8), "to": p, "down": false, "slot": i})
+			"moving": false, "cool": rng.randf_range(0.2, 0.8), "to": p, "down": false, "slot": i, "folk": Folk.armed("pilot", hash(str(c.name)))})
 		i += 1
 
 ## role: "" a plain trooper, "heavy", "sniper", "drone", or "?" to roll
@@ -1424,6 +1426,7 @@ func explode(p: Vector2, by_player: bool, r: float = NADE.r, dmg: float = NADE.d
 			if e.state == "patrol":
 				e.state = "fight"
 			hurt_enemy(e, dmg * (1.0 - 0.6 * dd / r) * (1.0 if by_player else 0.5), p, true)
+	wild_blast(p, r, dmg)
 	var pd: float = player.p.distance_to(p)
 	if pd < r and los(p, player.p):
 		hurt_player(dmg * (1.0 - 0.6 * pd / r) * (NADE_SELF if by_player else 0.6), p, true)
@@ -1431,6 +1434,20 @@ func explode(p: Vector2, by_player: bool, r: float = NADE.r, dmg: float = NADE.d
 		if not a.down and a.p.distance_to(p) < r and los(p, a.p):
 			hurt_ally(a, dmg * 0.3, p)
 	alert_near(p, hear_r() * 1.3)
+
+## Animals on open ground (planets/hunting.gd through surface.gd): a shot of
+## yours crossing one, a round that should burst on one, a strike, a blast.
+func wild_shot(_b: Dictionary, _q: Vector2):
+	pass
+
+func wild_hit(_p: Vector2, _q: Vector2) -> bool:
+	return false
+
+func wild_melee() -> bool:
+	return false
+
+func wild_blast(_p: Vector2, _r: float, _dmg: float):
+	pass
 
 ## A quick strike in front of you.
 func melee() -> bool:
@@ -1457,6 +1474,7 @@ func melee() -> bool:
 		e.p = move(e.p, d.normalized() * float(MELEE.push), 6.0) if not flies(e) else fly(e.p, d.normalized() * float(MELEE.push))
 		hurt_enemy(e, dmg, player.p, true)
 		sparks.append({"p": e.p, "t": 0.25, "col": Color(1.0, 0.9, 0.6)})
+	hit = wild_melee() or hit
 	acts.struck(aim.angle(), hit)
 	if hit:
 		shake = maxf(shake, 0.35)
@@ -2004,6 +2022,7 @@ func step_bullets(dt: float):
 				if not e.dead and Geometry2D.get_closest_point_to_segment(e.p, b.p, np).distance_to(e.p) < 10.0:
 					hit_body = true
 					break
+			hit_body = hit_body or wild_hit(b.p, np)
 			if float(b.life) <= 0.0 or hit_body or not los(b.p, np):
 				explode(b.p if not los(b.p, np) else np, true, float(b.blast), float(b.dmg))
 				b.life = -1.0
@@ -2057,6 +2076,8 @@ func step_bullets(dt: float):
 					else:
 						b.life = -1.0
 					break
+			if float(b.life) > 0.0:
+				wild_shot(b, np)
 		else:
 			if b.has("rv"):
 				for e2 in enemies:
@@ -2766,7 +2787,7 @@ func open_drop(d: Dictionary):
 	if d.kind == "box":
 		open_loot("YOUR BODY BOX", "Everything you had on you when you went down. Put it back on, or take it piece by piece.", d.items, Callable(), {"box": d.box})
 	else:
-		open_loot(str(d.get("name", "Body")).to_upper(), "Search them for anything useful.", d.items)
+		open_loot(str(d.get("name", "Body")).to_upper(), str(d.get("hint", "Search them for anything useful.")), d.items)
 
 func open_loot(title: String, sub: String, items: Array, on_close := Callable(), o := {}):
 	close_loot()

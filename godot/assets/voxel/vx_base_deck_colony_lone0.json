@@ -1,0 +1,19 @@
+{
+ "name": "vx_base_deck_colony_lone0",
+ "voxel": 1.5,
+ "w": 34,
+ "h": 34,
+ "pad": 1,
+ "depth": 17,
+ "volume_atlas": true,
+ "fine": 1.33333,
+ "anchors": {
+  "lights": [
+   [
+    -29.0,
+    -5.0
+   ]
+  ]
+ },
+ "parts": {}
+}

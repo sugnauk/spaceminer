@@ -331,6 +331,10 @@ const ICONS := {
 	"coin": ["............", "....OOOO....", "..OOWWWWOO..", "..OWOOOOOO..", ".OWOOOOOOOO.", ".OWOOOOOOOO.",
 		".OOOOOOOOOO.", ".OOOOOOOOGO.", "..OOOOOOGO..", "..OOGGGGOO..", "....OOOO....", "............"],
 	## v0.218 commodity and page icons (page_kit.gd cards)
+	## v0.250 what hunting gives (loadout.gd LOOT)
+	"hide": ["............", ".OO......OO.", ".OOO.OO.OOO.", "..OOOOOOOO..", "...OWWWWO...", "..OOWWWWOO..", "..OOWWWWOO..", "...OWWWWO...", "..OOOOOOOO..", ".OOO.OO.OOO.", ".OO..OO..OO.", "............"],
+	"horn": ["............", ".........OO.", "........OOO.", ".......OWO..", "......OWOO..", ".....OWOO...", "...OOWOO....", "..OWWOO.....", ".GOWOO......", ".GGOO.......", "..GG........", "............"],
+	"meat": ["............", "....OOOO....", "...OOOOOOO..", "..OOWWOOOO..", "..OWOOOOOO..", "..OOOOOOOO..", "..OOOOOOO...", "...OOOOO....", "...WWO......", "..WW........", ".WWW........", "..W........."],
 	"drop": ["............", ".....O......", ".....OO.....", "....OOO.....", "....OOOO....", "...OWOOO....", "...OWOOOO...", "..OOWOOOO...", "..OOOOOOO...", "...OOOOO....", "....OOO.....", "............"],
 	"cloud": ["............", "............", "....OOO.....", "...OWWOOO...", "..OOWOOOOO..", ".OOOOOOOOOO.", ".OOOOOOOOOO.", "..GGGGGGGG..", "............", "...G.G.G....", "..G.G.G.....", "............"],
 	"leaf": ["............", "........OOO.", "......OOOOO.", "....OOOWOO..", "...OOOWOOO..", "..OOOWOOOO..", "..OOWOOOO...", "..OWOOOO....", "...GOOO.....", "..G.........", ".G..........", "............"],

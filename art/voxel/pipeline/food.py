@@ -534,12 +534,114 @@ def f_brawler():
     return m
 
 
+# ---- the Oruun kitchen (oruun_quarter.gd)
+
+
+def f_chime_bowl():
+    """Chime-fruit bowl: round fruit cut open round their glowing pips, in a
+    plum bowl with a gold rim."""
+    m = model()
+    bowl(m, "oru_plum", "oru_plum2", "gold", r=9.3, h=6)
+    for k, (x, y) in enumerate(((-4.4, 0), (-1, 5), (4, 3), (4.4, -2.6), (-0.6, -5), (0.4, 0.2))):
+        ball(m, x, y, 7, 3.0, ("oru_orchid", "oru_lilac", "oru_orchid")[k % 3], h=3.4)
+        if k % 2 == 0 or k == 5:                                     # cut: pale flesh and lit pips
+            put(m, (rad(x, y) < 2.5) & (Z > 9), None)
+            put(m, (rad(x, y) < 2.4) & (Z > 8) & (Z < 9), "oru_pale", only_solid=True)
+            put(m, (rad(x, y) < 1.1) & (Z > 8) & (Z < 9.6), "oru_glow")
+    leaf(m, -1, 1.5, 9, 2.2, 6, "leaf2", "leaf3")
+    return m
+
+
+def f_lownote_broth():
+    """Low-note broth: a tall indigo pot of clear gold broth, with roots
+    laid across it like the strings of an instrument."""
+    m = model()
+    for z in range(0, 11):
+        disc(m, 0, 0, 5.6 + 2.6 * math.sin(min(1.0, z / 9.0) * 2.3), z, z + 1, "oru_indigo")
+    put(m, (R < 9) & (Z > 3) & (Z < 4) & (R > 6.4), "gold", only_solid=True)
+    disc(m, 0, 0, 7.4, 10, 11, "gold")
+    disc(m, 0, 0, 6.4, 9, 11, None)
+    disc(m, 0, 0, 6.4, 8, 10, "oru_glow2")
+    put(m, (np.abs(np.hypot(X, Y) - 3.4) < 0.6) & (Z > 9) & (Z < 10), "oru_glow")
+    for y in (-3.4, 0.2, 3.6):
+        rod(m, (-7.6, y, 11.4), (7.2, y + 0.8, 11.4), 0.8, "fabric_oat")
+        ball(m, -8, y, 11.6, 1.2, "oru_orchid")
+    ball(m, 2.6, -1.6, 10.4, 1.4, "leaf3")
+    ball(m, -2.4, 1.9, 10.4, 1.2, "leaf2")
+    return m
+
+
+def f_sunroot_cakes():
+    """Sunroot cakes: a stack of flat griddle cakes on a pale leaf, syrup
+    running down them and a purple flower on top."""
+    m = model()
+    disc(m, 0, 0, 10, 0, 1, "oru_stone3")
+    put(m, (np.abs(Y) < 7.5 * np.cos(X / 10.5 * 1.4)) & (R < 10.4) & (Z > 1) & (Z < 2), "leaf2")
+    put(m, (np.abs(Y) < 0.6) & (R < 9.6) & (Z > 1) & (Z < 2), "leaf3")
+    for k, (x, y, r) in enumerate(((0.3, 0.2, 6.6), (-0.6, -0.3, 6.2), (0.5, 0.4, 5.8), (-0.2, 0, 5.4))):
+        disc(m, x, y, r, 2 + k * 3, 4 + k * 3, "ochre")
+        disc(m, x, y, r - 0.7, 4 + k * 3, 5 + k * 3, "fabric_oat")
+    put(m, (R < 4.2 + 0.9 * np.sin(TH * 5)) & (Z > 13) & (Z < 14), "oru_glow2")
+    for a in (2.6, 3.4, 4.3, 0.6):
+        x, y = math.cos(a) * 5.6, math.sin(a) * 5.6
+        put(m, (rad(x, y) < 1.2) & (Z > 7) & (Z < 14), "oru_glow2")
+    for k in range(5):
+        a = k * math.tau / 5
+        ball(m, math.cos(a) * 1.7, math.sin(a) * 1.7, 14.6, 1.3, "oru_lilac")
+    ball(m, 0, 0, 15.3, 1.1, "oru_glow")
+    return m
+
+
+def f_huntroast():
+    """Hunter's roast: a haunch on the bone, carved, on a wooden board."""
+    m = model()
+    disc(m, 0, 0, 10.4, 0, 1.6, "wood_warm")
+    put(m, (rad(0, 0) < 10.4) & (rad(0, 0) > 9.2) & (Z < 1.6), "bark2")
+    ball(m, 1.0, -1.0, 5.4, 5.6, "fabric_rust", h=4.2)
+    ball(m, -1.6, 2.0, 5.0, 4.4, "rust", h=3.6)
+    put(m, (np.hypot(X - 1.0, Y + 1.0) < 5.4) & (Z > 7.6) & (np.floor(X + Y) % 3 == 0), "wood_warm2", only_solid=True)
+    rod(m, (3.6, -4.4, 6.0), (7.6, -8.4, 9.6), 1.0, "ivory")
+    ball(m, 8.0, -9.2, 10.2, 1.4, "ivory")
+    ball(m, 8.8, -8.0, 10.0, 1.3, "ivory")
+    for k in range(3):                                      # slices fallen from the cut end
+        y = 5.4 + k * 1.5
+        d = np.hypot(X + 3.0, (Z - 3.2) * 1.2)
+        put(m, (d < 3.0) & (np.abs(Y - y) < 0.55), "rust2")
+        put(m, (d < 2.2) & (np.abs(Y - y) < 0.55), "fabric_rust")
+    for x, y in ((-7, -3), (-6, -6), (7, 4), (5, 7)):
+        ball(m, x, y, 2.6, 1.5, "ochre2")
+        ball(m, x + 1.2, y - 1.4, 2.2, 1.0, "leaf3")
+    return m
+
+
+def f_gamestew():
+    """Trapper's stew: an iron camp pot on its legs, dark gravy and roots."""
+    m = model()
+    for z in range(2, 11):
+        r = 8.6 * math.sqrt(max(0.1, 1 - ((z - 6.6) / 8.2) ** 2))
+        disc(m, 0, 0, r, z, z + 1, "war_gun2")
+    disc(m, 0, 0, 7.2, 9, 11, None)
+    disc(m, 0, 0, 7.2, 9, 10, "wood_warm2")
+    put(m, (rad(0, 0) < 8.9) & (rad(0, 0) > 7.2) & (Z > 10) & (Z < 12), "war_gun")
+    for a in (0.6, 2.7, 4.8):
+        rod(m, (6.0 * math.cos(a), 6.0 * math.sin(a), 3), (7.6 * math.cos(a), 7.6 * math.sin(a), 0), 0.9, "war_gun")
+    rnd = np.random.RandomState(11)
+    cols = ("fabric_rust", "orange", "rust", "ochre2", "leaf3", "fabric_rust")
+    for i in range(22):
+        a, r = rnd.rand() * math.tau, 6.0 * math.sqrt(rnd.rand())
+        ball(m, r * math.cos(a), r * math.sin(a), 10.0, 1.1 + 0.4 * rnd.rand(), cols[i % len(cols)])
+    for k in range(13):                                     # the bail handle
+        a = math.pi * k / 12
+        ball(m, 0, 8.6 * math.cos(a), 11 + 6.4 * math.sin(a), 0.8, "steel")
+    return m
+
+
 FOODS = {k[2:]: f for k, f in list(globals().items()) if k.startswith("f_")}
 
 
 def _finish(m, name):
     return KR.finish(m, seed=sum(map(ord, name)) % 9973, dapple=0.03, light=0.6, livery=0.0, shade=0.0,
-                     keep=("white", "ivory", "atlas_cream", "dark", "umbra_black"), bump=0.0)
+                     keep=("white", "ivory", "atlas_cream", "dark", "umbra_black", "oru_glow", "gold"), bump=0.0)
 
 
 MODELS = {"vx_int_food_" + k: (lambda k=k, f=f: _finish(f(), k)) for k, f in FOODS.items()}

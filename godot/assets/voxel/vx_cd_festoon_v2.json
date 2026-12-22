@@ -1,11 +1,12 @@
 {
  "name": "vx_cd_festoon_v2",
  "voxel": 1.5,
- "w": 82,
- "h": 9,
+ "w": 162,
+ "h": 18,
  "pad": 1,
- "depth": 22,
+ "depth": 43,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

@@ -48,6 +48,8 @@ var rows := 0
 var baked_n := 0                        # dev stats
 var gen_n := 0
 var mats := {}
+var plants                              # the scene's Voxel: the look of the ground cover baked in (flora.gd)
+var cover := {}                         # Vector2i -> [[model, p, angle, scale]] of map.cover
 
 func _init(m: Dictionary, look: Dictionary):
 	map = m
@@ -66,6 +68,13 @@ func _init(m: Dictionary, look: Dictionary):
 			var i := y * Gen.W + x
 			img.set_pixel(x, y, Color8(int(m.lv[i]), int(m.ramp[i]), int(m.surf[i]), 255 - int(m.nat[i]) if m.has("nat") else 255))
 	tiles_tex = ImageTexture.create_from_image(img)
+	# a plant that hangs over the edge of its chunk is in both pictures
+	var s := CHUNK * Gen.T
+	for e in map.get("cover", []):
+		var at: Vector2 = e[1]
+		for y in range(floori((at.y - 2.0) / s), floori((at.y + 20.0) / s) + 1):
+			for x in range(floori((at.x - 24.0) / s), floori((at.x + 24.0) / s) + 1):
+				cover.get_or_add(Vector2i(x, y), []).append(e)
 
 ## Material ids are the palette rows of voxlib.MATERIALS (art/voxel/pipeline).
 const MAT := {"g1": 120, "g2": 121, "g3": 122, "tip": 123, "dirt": 124, "dirt2": 125, "gravel": 126, "soil": 127,
@@ -207,7 +216,7 @@ func _make(c: Vector2i) -> Dictionary:
 	mt.set_shader_parameter("natural", 1 if _natural(c) else 0)
 	if map.has("nat"):
 		var nh: Array = Gen.NAT_H
-		var bed: Array = Gen.wild_depth().BED.get(str(map.style), [9, 9, 126, 0.1])
+		var bed: Array = Gen.wild_depth().BED.get(str(map.style), [9, 9, 126, 0.1]) if not map.land.has("bed") else map.land.bed
 		mt.set_shader_parameter("nat_h", Vector4(nh[1], nh[2], nh[3], nh[4]))
 		mt.set_shader_parameter("m_bed", int(bed[0]))
 		mt.set_shader_parameter("m_bed2", int(bed[1]))
@@ -241,6 +250,8 @@ func _bake(ch: Dictionary, world_scale: Vector2, vt: float):
 	var reach := top * VV * vt
 	var core := core_rect(ch.c)
 	# a couple of texels' overlap east and south so chunk edges never show a seam
+	if cover.has(ch.c):
+		reach += 24.0 * vt
 	var r := Rect2(core.position - Vector2(0, reach), core.size + Vector2(OVERLAP * VV, reach + OVERLAP * VV))
 	if ch.baked == null:
 		var tex: Texture2D = ch.gen.get_texture()
@@ -257,6 +268,13 @@ func _bake(ch: Dictionary, world_scale: Vector2, vt: float):
 		ch.baked = b
 		add_child(b)
 		_order()
+		if cover.has(ch.c) and plants != null:
+			_plant(ch, own_lamps)
+	if ch.has("low"):
+		ch.low.material = plants.material.duplicate()
+		ch.low.material.set_shader_parameter("xray_k", 0.0)
+		ch.low.view_tan = vt
+		ch.low.queue_redraw()
 	ch.baked.bake(world_scale, vt)
 	var bm: ShaderMaterial = ch.baked.vox.material
 	bm.set_shader_parameter("clip_on", true)
@@ -269,6 +287,20 @@ func _bake(ch: Dictionary, world_scale: Vector2, vt: float):
 	bm.set_shader_parameter("hit_clip", Vector4(APRON_NW, APRON_NW, APRON_NW + CHUNK * TX + OVERLAP, APRON_NW + CHUNK * TX + OVERLAP))
 	ch.state = 1
 	baked_n += 1
+
+## The low plants of a chunk stand in its picture, so they cost nothing after.
+func _plant(ch: Dictionary, own_lamps: Array):
+	var low = Voxel.new(null)
+	low.show_behind_parent = false
+	low.sprites = plants.sprites          # each model is loaded once
+	var list: Array = cover[ch.c]
+	low.draw_fn = func(v):
+		for e in list:
+			v.put(e[0], e[1], e[2], e[3], Color(0, 0, 0, 1), Gen.lift_at(map, e[1]))
+		for l in own_lamps:
+			v.add_light(l[0], l[1], l[2], l[3], l[4])
+	ch.baked.holder.add_child(low)
+	ch.low = low
 
 ## Chunks draw north to south (later rows cover earlier ones).
 func _order():

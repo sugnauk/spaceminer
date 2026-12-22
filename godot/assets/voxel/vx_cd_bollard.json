@@ -1,11 +1,12 @@
 {
  "name": "vx_cd_bollard",
  "voxel": 1.5,
- "w": 10,
- "h": 10,
+ "w": 20,
+ "h": 20,
  "pad": 1,
- "depth": 11,
+ "depth": 21,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

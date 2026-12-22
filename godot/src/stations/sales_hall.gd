@@ -38,6 +38,7 @@ extends Node2D
 ## Room space: world units, +x east, +y south (toward the camera). Tiles are
 ## T = 24 wu; voxels V = 1.5 wu.
 
+const Folk := preload("res://src/onfoot/folk.gd")
 const Voxel := preload("res://src/art/voxel.gd")
 const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
 const Clutter := preload("res://src/art/clutter.gd")
@@ -737,13 +738,17 @@ func lift_dests() -> Array:
 	var out: Array = []
 	var ex = g.get("exchange")
 	if ex != null and ex.get("node") == self:
-		for f in range(Exchange.FLOORS.size()):
-			var fd: Dictionary = Exchange.FLOORS[f]
+		var fls := station_floors()
+		for f in range(fls.size()):
+			var fd: Dictionary = fls[f]
 			out.append({"to": f, "label": "L%d  %s" % [int(fd.lv), str(fd.name)], "sub": str(fd.sub)})
 		out.append({"to": -1, "label": "HANGAR", "sub": "Down to your ship's bay"})
 	else:
 		out.append({"to": -3, "label": "BACK TO YOUR SHIP", "sub": "Leave the sales hall"})
 	return out
+
+func station_floors() -> Array:
+	return Exchange.floors_at(g, int(g.S.current))
 
 func lift_here() -> String:
 	return "SHIP SALES HALL"
@@ -760,7 +765,7 @@ func ride_to(to: int) -> bool:
 		leaving = ex.to_hangar()
 	elif to == 0:
 		leaving = ex.to_concourse({"zone": "yard", "arrive": false, "from_lift": false})
-	elif to > 0 and to < Exchange.FLOORS.size():
+	elif to > 0 and to < station_floors().size():
 		leaving = ex.to_concourse({"zone": "", "floor": to, "arrive": false, "from_lift": true})
 	return leaving
 
@@ -1014,16 +1019,6 @@ func step_rep(r: Dictionary, dt: float):
 			var pointing: bool = close and near is Dictionary and r.has("d") and near == r.d
 			r.state = "point" if pointing else "idle"
 
-func rep_frame(r: Dictionary) -> String:
-	match str(r.state):
-		"wave":
-			return "vx_chr_keeper_wave" + str(int(r.st * 5.0) % 2)
-		"bow":
-			return "vx_chr_keeper_bow"
-		"point":
-			return "vx_chr_keeper_point"
-	return "vx_chr_keeper_idle" + str(int((t + r.p.x * 0.01) * 1.4) % 2)
-
 ## What you're standing at: a display, the desk or the lift.
 func update_near():
 	near = null
@@ -1183,15 +1178,18 @@ func draw_room(v):
 		v.put(d.model, d.p, d.ang, d.sc, v.engines(col, v.ENGINES_IDLE), d.lift, d.p.y)
 	for r in reps:
 		if visible_at(r.p, 30.0):
-			v.put(rep_frame(r), r.p, r.face, 1.0, tint(BRAND_SLOT + int(r.zone) if int(r.zone) >= 0 else HALL_SLOT), floor_z(r.p), r.p.y + 0.1)
+			if not r.has("folk"):
+				r["folk"] = Folk.make("clerk", int(r.zone) * 13 + int(r.p.x), Folk.near(Color(str(ZONES[int(r.zone)].col))) if int(r.zone) >= 0 else 19)
+			Folk.keeper(v, r, floor_z(r.p), r.p.y + 0.1, t, player.p)
 	for n in npcs:
 		if not visible_at(n.p, 30.0, floor_z(n.p)):
 			continue
-		if n.model != "pilot":
-			Gait.crew(v, n.p, n.face, tint(n.slot), floor_z(n.p), char_order(n.p), float(n.walk), bool(n.get("mv", false)))
-			continue
-		var mdl: String = frame("vx_chr_player", n.walk, bool(n.get("mv", false)))
-		v.put(mdl, n.p, n.face, 1.0, tint(n.slot), floor_z(n.p) + bounce(n.walk, bool(n.get("mv", false))), char_order(n.p))
+		var who := Folk.of(n, "pilot" if n.model == "pilot" else "town", int(n.slot) * 1000 + int(n.speed * 100.0))
+		var mv := bool(n.get("mv", false))
+		var look := Folk.glance(who, t) * (0.5 if mv else 1.0)
+		if n.p.distance_to(player.p) < 44.0 and Folk.dice(who, 2) < 0.7:
+			look = Folk.toward(n.p, float(n.face), player.p)
+		Folk.draw(v, who, n.p, n.face, floor_z(n.p), char_order(n.p), float(n.walk), mv, "" if mv else Folk.doing(who, "browse", t), "", look)
 	if buddy != null:
 		buddy.draw(v)
 	var pose := "idle" if not player.moving else Gait.pose(float(player.walk), true)

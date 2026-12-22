@@ -1,10 +1,10 @@
 {
  "name": "vx_ter_mast",
  "voxel": 1.5,
- "w": 24,
- "h": 24,
+ "w": 50,
+ "h": 50,
  "pad": 1,
- "depth": 56,
+ "depth": 112,
  "volume_atlas": true,
  "anchors": {
   "lamp": [
@@ -14,5 +14,6 @@
    ]
   ]
  },
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

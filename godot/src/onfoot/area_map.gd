@@ -193,28 +193,28 @@ func _station(n: Node, k: String) -> Dictionary:
 		c["hangar"] = _hangar(n, false)
 	if k == "exchange" and not c.get("_live", false):
 		# rebuild the floors once from the live exchange (its props block too)
-		for f in _exchange_floors(n):
+		for f in _exchange_floors(n, wi):
 			c[f.id] = f
 		c["_live"] = true
 	elif not c.has("lobby"):
-		for f in _exchange_floors(null):
+		for f in _exchange_floors(null, wi):
 			c[f.id] = f
 	var floors: Array = []
 	if c.has("hangar"):
 		floors.append(c.hangar)
-	for id in ["lobby", "food", "gear", "ship"]:
+	for id in ["lobby", "food", "gear", "ship", "quarter"]:
 		if c.has(id):
 			floors.append(c[id])
 	var label: String = str(n.get("opts").get("label", "")) if n.get("opts") is Dictionary else ""
 	return {"venue": venue, "floors": floors, "fog": false, "title": label if label != "" else "STATION",
-		"sub": "Hangar and exchange: four floors joined by lifts"}
+		"sub": "Hangar and exchange: %s floors joined by lifts" % ("five" if c.has("quarter") else "four")}
 
 ## The exchange's floors from its layout constants (exchange.gd). With the
 ## live scene its blockers are drawn too; without it, walls and railings.
-func _exchange_floors(n) -> Array:
+func _exchange_floors(n, wi: int) -> Array:
 	var Ex = load("res://src/stations/exchange.gd")   # load, not preload: start-up stays light
 	var out: Array = []
-	var FL: Array = Ex.FLOORS
+	var FL: Array = n.FLOORS if n != null else Ex.floors_at(g, wi)
 	var dock = g.get("exchange")
 	for f in range(FL.size()):
 		var fd: Dictionary = FL[f]
@@ -251,6 +251,12 @@ func _exchange_floors(n) -> Array:
 			var nm: String = dock.zone_name(str(zd.id)) if dock != null and dock.has_method("zone_name") else str(zd.name).capitalize()
 			rooms.append({"r": sr, "name": nm, "sub": str(zd.sub), "col": SECTOR_COL[int(zd.sector) % SECTOR_COL.size()], "id": str(zd.id),
 				"entry": Vector2(sr.get_center().x, (sr.end.y - 0.8 * T) if zd.row == "n" else (sr.position.y + 0.8 * T))})
+		if str(fd.id) == "quarter":
+			var Q = load("res://src/stations/oruun_quarter.gd")
+			for k in Q.PLACES:
+				var pl: Dictionary = Q.PLACES[k]
+				rooms.append({"r": Rect2(float(pl.r[0]) * T, o + float(pl.r[1]) * T, float(pl.r[2]) * T, float(pl.r[3]) * T), "name": str(pl.name), "sub": str(pl.sub), "col": Q.LILAC, "id": k,
+					"entry": Vector2(float(pl.entry[0]) * T, o + float(pl.entry[1]) * T)})
 		var pois: Array = []
 		var dests: Array = []
 		if f == 0:

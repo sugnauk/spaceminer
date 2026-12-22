@@ -1,11 +1,12 @@
 {
  "name": "vx_cd_column",
  "voxel": 1.5,
- "w": 26,
- "h": 24,
+ "w": 54,
+ "h": 50,
  "pad": 1,
- "depth": 74,
+ "depth": 149,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

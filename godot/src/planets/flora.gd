@@ -1,0 +1,414 @@
+extends RefCounted
+## Plants. Two halves:
+##
+##   * static, called by surface_gen.gd last of all: grow() plants open ground
+##     with the biome's trees (in groves), undergrowth and ground cover
+##     (m.flora, m.cover); greens() puts tubs of the planet's own trees,
+##     hedges, hanging baskets and lily ponds into the capitals
+##     wherever there is room, whatever the city's layout. Both have their own
+##     random numbers, so sites keep their layout, foes and loot;
+##   * one instance per scene (surface.gd `flora`): draws what stands, bucketed
+##     by map chunk, and nudges people round the trunks.
+##
+## What is lower than your knees costs nothing per frame: it is baked into the
+## ground with its shade (terrain.gd `cover`).
+
+const Gen := preload("res://src/planets/surface_gen.gd")
+const Biomes := preload("res://src/planets/biomes.gd")
+const Lively := preload("res://src/art/lively.gd")
+const T := 24.0
+const CHUNK := 16
+## Undergrowth low enough to bake into the ground with the cover.
+const LOW := ["fern", "heath", "heath_v2", "lichen", "lichen_v2", "agave", "shards"]
+## Shade under each kind: trunk radius, then the crown's radius, the height of
+## its underside and its thickness, in world-grid voxels (the trunk radius also
+## stops walkers, as world units). No crown: a plain post.
+const TREES := {
+	"vx_ter_tree_0": [6.0, 17.0, 26.0, 18.0], "vx_ter_tree_1": [5.0, 14.0, 10.0, 40.0], "vx_fl_birch": [4.0, 12.0, 24.0, 20.0], "vx_fl_acacia": [5.0, 24.0, 28.0, 8.0], "vx_fl_dead": [5.0, 7.0, 20.0, 18.0],
+	"vx_fl_willow": [6.0, 18.0, 16.0, 24.0], "vx_fl_palm": [4.0, 17.0, 34.0, 8.0], "vx_fl_jungle": [8.0, 21.0, 36.0, 20.0], "vx_fl_bamboo": [8.0, 9.0, 14.0, 34.0],
+	"vx_fl_cactus": [6.0, 0.0, 0.0, 34.0], "vx_fl_cactus_v2": [9.0, 0.0, 0.0, 9.0], "vx_fl_yucca": [4.0, 11.0, 20.0, 12.0], "vx_fl_ironwood": [5.0, 13.0, 14.0, 34.0],
+	"vx_fl_ember": [5.0, 7.0, 20.0, 18.0], "vx_fl_shroom": [5.0, 16.0, 32.0, 10.0], "vx_fl_spore": [6.0, 7.0, 20.0, 18.0], "vx_fl_snowpine": [5.0, 15.0, 8.0, 44.0],
+	"vx_fl_crystal": [9.0, 0.0, 0.0, 38.0], "vx_fl_crystal_v2": [8.0, 0.0, 0.0, 20.0], "vx_fl_lumen": [5.0, 15.0, 36.0, 10.0]}
+const HARD := {"log": 9.0, "vx_ter_bush": 4.0}      # undergrowth you walk round
+const TUB_Z := 10.5
+
+# =================================================================== the map
+
+## The entry of `table` for a model, whatever its variant.
+static func kind_of(table: Dictionary, nm: String) -> Variant:
+	if table.has(nm):
+		return table[nm]
+	for cut in ["_v2", "_v3"]:
+		if nm.ends_with(cut):
+			return table.get(nm.trim_suffix(cut))
+	return null
+
+## What an old scatter prop is in this country: its own tree for a tree.
+static func native(land: Dictionary, nm: String, p: Vector2) -> String:
+	if str(land.name) == "Meadow" or not nm in ["vx_ter_tree_0", "vx_ter_tree_1", "vx_ter_bush", "vx_ter_grass"]:
+		return nm
+	var u := fposmod(p.x * 0.137 + p.y * 0.291, 1.0)
+	if nm == "vx_ter_grass":
+		return Biomes.model(str(land.cover[int(u * land.cover.size())]))
+	return Biomes.model(str(Biomes.pick(land.trees if nm != "vx_ter_bush" else land.under, u)[0]))
+
+## Where plants may go: 0 anything, 1 low cover only, 2 nothing.
+static func _ground(m: Dictionary) -> PackedByteArray:
+	var W: int = Gen.W
+	var H: int = Gen.H
+	var b := PackedByteArray()
+	b.resize(W * H)
+	var lv: PackedByteArray = m.lv
+	var surf: PackedByteArray = m.surf
+	var ramp: PackedByteArray = m.ramp
+	var nat: PackedByteArray = m.nat
+	for y in range(H):
+		for x in range(W):
+			var i := y * W + x
+			if y < Gen.RIDGE + 2 or y > H - 2 or x < 1 or x > W - 2 or m.block[i] != 0 or ramp[i] != 0 or surf[i] != Gen.SURF_GROUND or nat[i] > Gen.NAT_SHELF:
+				b[i] = 2
+			elif lv[i] != lv[i + 1] or lv[i] != lv[i - 1] or lv[i] != lv[i + W] or lv[i] != lv[i - W]:
+				b[i] = 2
+			elif nat[i] != nat[i + 1] or nat[i] != nat[i - 1] or nat[i] != nat[i + W] or nat[i] != nat[i - W] or ramp[i + 1] + ramp[i - 1] + ramp[i + W] + ramp[i - W] > 0:
+				b[i] = 1
+	var mark := func(r: Rect2i, k: int):
+		for y in range(maxi(0, r.position.y), mini(H, r.end.y)):
+			for x in range(maxi(0, r.position.x), mini(W, r.end.x)):
+				b[y * W + x] = maxi(b[y * W + x], k)
+	var tiles := func(r: Rect2) -> Rect2i:
+		var a := Gen.tile_of(r.position)
+		return Rect2i(a, Gen.tile_of(r.end) - a + Vector2i.ONE)
+	for pd in m.pads:
+		mark.call((pd.r as Rect2i).grow(4), 2)
+	if m.has("plot"):
+		mark.call((m.plot as Rect2i).grow(1), 2)
+	for r in m.solids + m.covers:
+		mark.call(tiles.call((r as Rect2)), 2)
+		mark.call(tiles.call((r as Rect2).grow(16.0)), 1)
+	for pr in m.props:
+		mark.call(Rect2i(Gen.tile_of(pr[1]), Vector2i.ONE), 1)
+	for p in Gen.wild_depth()._points(m):
+		mark.call(Rect2i(Gen.tile_of(p), Vector2i.ONE).grow(1), 1)
+	if m.has("spawn"):
+		mark.call(Rect2i(Gen.tile_of(m.spawn), Vector2i.ONE).grow(3), 1)
+	return b
+
+static func grow(m: Dictionary, site: Dictionary):
+	var land := Biomes.of(site)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(site.get("seed", 1)) ^ 0x6f1a
+	var W: int = Gen.W
+	var b := _ground(m)
+	m.flora = []
+	m.cover = []
+	for pr in m.props:              # what the old scatter put up is this country's own
+		pr[0] = native(land, pr[0], pr[1])
+	var nz := FastNoiseLite.new()
+	nz.seed = rng.randi()
+	nz.frequency = 0.055
+	nz.fractal_octaves = 2
+	# a site's own yard is kept clearer than the country round it
+	var yard := PackedByteArray()
+	yard.resize(b.size())
+	for st in m.stamps:
+		var r: Rect2i = st.r
+		for y in range(r.position.y, r.end.y):
+			for x in range(r.position.x, r.end.x):
+				yard[y * W + x] = 1
+	var tree := float(land.tree)
+	var bush := float(land.bush)
+	var low := float(land.low)
+	var gullies := {}
+	for r in m.get("gullies", []):
+		for q in r:
+			gullies[q] = true
+	var wet: bool = land.get("fish", false)
+	for y in range(Gen.RIDGE + 2, Gen.H - 1):
+		for x in range(1, W - 1):
+			var i := y * W + x
+			var k := b[i]
+			if k == 2:
+				if wet and gullies.has(Vector2i(x, y)) and rng.randf() < 0.13:
+					m.cover.append(["vx_fl_c_pads" if rng.randf() < 0.5 else "vx_fl_c_pads_v2", _in(rng, x, y), rng.randf() * TAU, rng.randf_range(0.8, 1.2)])
+				continue
+			var n := nz.get_noise_2d(x, y)
+			var open: float = 0.4 if yard[i] == 1 else 1.0
+			var grove := clampf(0.5 + n * 2.6, 0.08, 1.7) * open
+			if k == 0 and rng.randf() < tree * grove:
+				var e: Array = Biomes.pick(land.trees, rng.randf())
+				var nm := str(e[0])
+				_plant(m, rng, nm, _in(rng, x, y))
+				for dy in range(-1, 2):             # room for its crown
+					for dx in range(-1, 2):
+						b[i + dy * W + dx] = maxi(b[i + dy * W + dx], 1)
+				continue
+			# undergrowth likes the edges of the groves, wild ground its thickets
+			if k == 0 and rng.randf() < bush * clampf(1.0 - absf(n) * 2.2 + maxf(0.0, n) * 2.0, 0.2, 1.4) * open:
+				var u := str(Biomes.pick(land.under, rng.randf())[0])
+				var at := _in(rng, x, y)
+				var sc := rng.randf_range(0.85, 1.3)
+				if u in LOW:
+					m.cover.append([Biomes.model(u), at, rng.randf() * TAU, sc])
+				else:
+					_plant(m, rng, Biomes.model(u), at)
+			if rng.randf() < low * (0.55 + 0.45 * grove):
+				m.cover.append([Biomes.model(str(land.cover[rng.randi() % land.cover.size()])), _in(rng, x, y), rng.randf() * TAU, rng.randf_range(0.8, 1.35)])
+
+static func _plant(m: Dictionary, rng: RandomNumberGenerator, nm: String, p: Vector2):
+	var c := rng.randi() % CUTS
+	m.flora.append([nm, p, cut_of(nm, c)[0], c])
+
+static func _in(rng: RandomNumberGenerator, x: int, y: int) -> Vector2:
+	return Vector2(x + rng.randf_range(0.2, 0.8), y + rng.randf_range(0.2, 0.8)) * T
+
+# ---------------------------------------------------------------- the cities
+
+## Planting for a capital: tried all over the open deck, set only where there
+## is room to walk round it. `avoid`: rects that must stay clear.
+static func greens(m: Dictionary, site: Dictionary, avoid: Array):
+	var land := Biomes.of(site)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(site.get("seed", 1)) ^ 0x2b7d
+	m.beds = []
+	var port := str(m.get("district", "")) == "port"
+	var y1: float = 45.0 if port else Gen.H - 14.0            # nothing grows on the apron
+	var trees: Array = land.trees if not (land.trees as Array).is_empty() else Biomes.LANDS.woodland.trees
+	for pass_i in range(4):
+		var left: int = [4, 44, 34, 30][pass_i]
+		for i in range(700):
+			if left <= 0:
+				break
+			var was: int = m.beds.size()
+			var p := Vector2(rng.randf_range(6.0, Gen.W - 6.0), rng.randf_range(Gen.RIDGE + 6.0, y1)) * T
+			var v2 := "_v2" if rng.randf() < 0.5 else ""
+			match pass_i:
+				0:
+					if _room(m, avoid, p, Vector2(92, 58)):
+						_bed(m, "vx_fl_pond", p, Vector2(90, 56))
+						m.lamps.append(p)
+				1:
+					if _room(m, avoid, p, Vector2(32, 28)):
+						_bed(m, "vx_fl_tub", p, Vector2(30, 27))
+						var e: Array = Biomes.pick(trees, rng.randf())
+						Gen._prop(m, str(e[0]), p, rng.randf_range(-0.3, 0.3), rng.randf_range(0.6, 0.78))
+						m.props[-1].append(p.y + 0.3)
+						m.props[-1].append(TUB_Z)
+				2:
+					if _room(m, avoid, p, Vector2(76, 22)):
+						_bed(m, "vx_fl_hedge" + v2, p, Vector2(74, 20))
+				3:
+					if _room(m, avoid, p, Vector2(12, 12)):
+						_bed(m, "vx_fl_basket", p, Vector2(8, 8))
+						if left % 3 == 0:
+							m.lamps.append(p + Vector2(0, 8))
+			left -= m.beds.size() - was
+
+static func _bed(m: Dictionary, nm: String, p: Vector2, solid: Vector2):
+	Gen._prop(m, nm, p, 0.0, 1.0, solid)
+	m.beds.append(p)
+
+const GAP := 18.0                # left clear all round, enough to walk through
+
+static func _room(m: Dictionary, avoid: Array, p: Vector2, size: Vector2) -> bool:
+	var box := Rect2(p - size * 0.5, size).grow(GAP)
+	# level deck all the way under it and round it
+	var a := Gen.tile_of(box.position)
+	var z := Gen.tile_of(box.end)
+	var lv: int = m.lv[Gen.idx(a.x, a.y)]
+	for y in range(a.y, z.y + 1):
+		for x in range(a.x, z.x + 1):
+			var i := Gen.idx(x, y)
+			if m.lv[i] != lv or m.ramp[i] != 0 or m.block[i] != 0 or not int(m.surf[i]) in [Gen.SURF_GROUND, Gen.SURF_PLAZA]:
+				return false
+	for l in [avoid, m.solids, m.covers]:
+		for r in l:
+			if (r as Rect2).intersects(box):
+				return false
+	return true
+
+# ================================================================= the scene
+
+var sc                           # the surface scene
+var land: Dictionary
+var by := {}                     # chunk -> [[model, p, cut, scale, lift]]
+var trunks := {}                 # tile -> [[p, radius]]
+var kinds := {}                  # the models among them
+var trees := {}                  # ... that are trees
+var hiding := false              # one stands between the camera and the player
+
+func _init(scene):
+	sc = scene
+	land = Biomes.of(sc.site)
+
+func build():
+	Lively.setup()
+	for e in sc.map.get("flora", []):
+		var p: Vector2 = e[1]
+		var c := Vector2i(floori(p.x / (CHUNK * T)), floori(p.y / (CHUNK * T)))
+		if not by.has(c):
+			by[c] = []
+		by[c].append([e[0], p, e[3], e[2], sc.ground_lift(p)])
+		kinds[e[0]] = true
+		var t: Variant = kind_of(TREES, e[0])
+		if t != null:
+			trees[e[0]] = true
+		var r: float = t[0] * e[2] if t != null else float(HARD.get(str(e[0]).trim_prefix("vx_fl_").trim_suffix("_v2"), 0.0))
+		if r > 0.0:
+			var q := Gen.tile_of(p)
+			trunks[q] = trunks.get(q, []) + [[p, r]]
+	for c in by:
+		by[c].sort_custom(func(a, b): return a[1].y < b[1].y)
+
+## Shadows, into the scene's shadow mesh (city_depth.gd build()).
+func cast(depth, into: Dictionary):
+	for e in sc.map.get("flora", []):
+		shade_of(depth, into, e[0], e[1], e[2])
+
+static func shade_of(depth, into: Dictionary, nm: String, p: Vector2, k: float, z := 0.0) -> bool:
+	var t: Variant = kind_of(TREES, nm)
+	if t == null:
+		return false
+	k *= 1.45                    # voxels to world units, a little short of the outermost leaves
+	if t[1] <= 0.0:
+		depth._cast(into, p, Vector2(2.0, 1.7) * t[0] * k, z, t[3] * k)
+		return true
+	depth._cast(into, p, Vector2(1.5, 1.3) * t[0] * k, z, (t[2] + 2.0) * k)
+	depth._cast(into, p, Vector2(2.0, 1.8) * t[1] * k, z + t[2] * k, t[3] * k)
+	return true
+
+# Plants are many and mostly leaves, the dearest thing there is to ray-march
+# every frame. Each kind is drawn once into a sheet (three cuts of size and
+# turn, in every wind pose) with this place's light on it, and the sheet's
+# pictures stand in the scene in their stead.
+
+const CUTS := 3
+const SHEET := 4096              # WebGL 2 guarantees this much
+const PAD := 2.0
+
+var sheet: SubViewport
+var painter                      # the Voxel that fills the sheet
+var cells := {}                  # model -> [[place in the sheet (px), offset, size (wu)] a cut]
+var drawn_at := Vector2.ZERO     # world.scale the sheet was drawn at
+var want := Vector2.ZERO
+var tried := 0
+
+func _poses(nm: String) -> Array:
+	return [nm, nm + "_w0", nm + "_w1"] if Lively.plants.has(nm) else [nm]
+
+## [scale, turn] of a cut of a model.
+static func cut_of(nm: String, c: int) -> Array:
+	var lo := 0.85
+	var hi := 1.25
+	if nm.begins_with("vx_ter") or kind_of(TREES, nm) != null:
+		lo = 0.88
+	return [lerpf(lo, hi, c / float(CUTS - 1)), 0.0 if nm.begins_with("vx_ter_tree") else (c - 1) * 0.35]
+
+## Lay the sheet out and draw it, at the size the world is shown.
+func _paint(scale: Vector2, vt: float):
+	drawn_at = scale
+	var mult: float = maxf(0.25, sc.get_viewport().get_final_transform().get_scale().x)
+	var todo: Array = []
+	for nm in kinds:
+		for pose in _poses(nm):
+			var s = sc.vox.sprite(pose)
+			if s == null:
+				continue
+			for c in range(CUTS):
+				var q := cut_of(nm, c)
+				var k: float = q[0] * float(s.get("fine", 1.0)) * sc.vox.VOXEL
+				var ts := Vector2(s.w, s.h)
+				var r: Rect2 = sc.vox.region(ts, minf(s.get("depth", 32), 255.0) * vt, q[1])
+				# the turned quad's box round the foot of the plant
+				var box := Rect2((r.position - ts * 0.5) * k, Vector2.ZERO)
+				var first := true
+				for corner in [r.position, r.end, Vector2(r.position.x, r.end.y), Vector2(r.end.x, r.position.y)]:
+					var at: Vector2 = ((corner - ts * 0.5) * k).rotated(q[1])
+					box = Rect2(at, Vector2.ZERO) if first else box.expand(at)
+					first = false
+				box.position.y -= float(s.get("base", 0)) * k * vt
+				todo.append([pose, c, q, box])
+	todo.sort_custom(func(a, b): return a[3].size.y > b[3].size.y)
+	var px := scale * mult
+	var high := 0.0
+	for shrink in range(6):              # a huge screen gets a coarser sheet, never a bigger one
+		cells = {}
+		var at := Vector2(PAD, PAD)
+		var row := 0.0
+		for e in todo:
+			var size := ((e[3] as Rect2).size * px).ceil()
+			if at.x + size.x + PAD > SHEET:
+				at = Vector2(PAD, at.y + row + PAD)
+				row = 0.0
+			cells.get_or_add(e[0], []).resize(CUTS)
+			cells[e[0]][e[1]] = [Rect2(at, size), e[3].position, size / px]
+			at.x += size.x + PAD
+			row = maxf(row, size.y)
+		high = at.y + row + PAD
+		if high <= SHEET:
+			break
+		px *= 0.8
+	if sheet == null:
+		sheet = SubViewport.new()
+		sheet.transparent_bg = true
+		sheet.disable_3d = true
+		sc.terrain.add_child(sheet)
+		painter = sc.vox.get_script().new(null)
+		painter.show_behind_parent = false
+		painter.sprites = sc.vox.sprites
+		sheet.add_child(painter)
+	painter.material = sc.vox.material.duplicate()
+	painter.material.set_shader_parameter("room_lights", false)
+	painter.view_tan = vt
+	painter.scale = px
+	painter.draw_fn = func(v):
+		for e in todo:
+			var cell: Array = cells[e[0]][e[1]]
+			v.put(e[0], cell[0].position / px - cell[1], e[2][1], e[2][0])
+	sheet.size = Vector2i(SHEET, maxi(8, ceili(high)))
+	painter.queue_redraw()
+	sheet.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+func draw(v):
+	if by.is_empty():
+		return
+	# once the picture's size has settled (the camera pulls in on landing)
+	var scale: Vector2 = sc.world.scale
+	tried = tried + 1 if want == scale else 0
+	want = scale
+	if cells.is_empty() or (drawn_at != scale and tried > 3):
+		_paint(scale, v.view_tan)
+	var tex: Texture2D = sheet.get_texture()
+	var vr: Rect2 = sc.view_rect.grow(70.0)
+	vr.size.y += 130.0
+	var s := CHUNK * T
+	var still: bool = sc.g.settings.get("motion", false)
+	var feet: float = sc.player.p.y + 4.0
+	var body: Vector2 = sc.player.p - Vector2(0, (sc.ground_lift(sc.player.p) + 16.0) * v.view_tan)
+	hiding = false
+	for cy in range(floori(vr.position.y / s), floori(vr.end.y / s) + 1):
+		for cx in range(floori(vr.position.x / s), floori(vr.end.x / s) + 1):
+			for e in by.get(Vector2i(cx, cy), []):
+				if not vr.has_point(e[1]):
+					continue
+				var nm: String = e[0]
+				if not still:
+					nm = Lively.lean(nm, e[1], sc.t)
+				var cell: Array = cells[nm][e[2]]
+				var at := Rect2(e[1] + cell[1] - Vector2(0, e[4] * v.view_tan), cell[2])
+				var front: bool = e[1].y > feet
+				v.put_picture(tex, at, cell[0], e[1].y, front)
+				if front and not hiding and at.grow(-6.0).has_point(body) and trees.has(e[0]):
+					hiding = true
+
+## Trunks are round and give way: whoever walks into one slides past it.
+func nudge(p: Vector2, r: float) -> Vector2:
+	var t := Gen.tile_of(p)
+	for y in range(t.y - 1, t.y + 2):
+		for x in range(t.x - 1, t.x + 2):
+			for q in trunks.get(Vector2i(x, y), []):
+				var d: Vector2 = p - q[0]
+				var need: float = q[1] + r * 0.6
+				if d.length_squared() < need * need:
+					var out := d.normalized() if d.length_squared() > 0.01 else Vector2.RIGHT
+					p = q[0] + out.rotated(0.12) * need
+	return p

@@ -1,18 +1,19 @@
 {
  "name": "vx_city_crawler",
  "voxel": 1.5,
- "w": 38,
- "h": 22,
+ "w": 78,
+ "h": 46,
  "pad": 1,
- "depth": 16,
+ "depth": 34,
  "volume_atlas": true,
  "anchors": {
   "lights": [
    [
-    24.0,
+    19.5,
     0.0
    ]
   ]
  },
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

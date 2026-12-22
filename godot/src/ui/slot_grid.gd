@@ -29,6 +29,7 @@ extends Control
 ## -> bool and "drop": Callable(data) let things be dropped on the grid.
 
 const Style := preload("res://src/ui/ui_style.gd")
+const Loadout := preload("res://src/onfoot/loadout.gd")
 
 const SLOT_DARK := Color("#070a0f")
 const SLOT_FILL := Color("#0d131b")
@@ -80,7 +81,7 @@ static func icon_for(k: String) -> String:
 			return "module"
 		"helmet", "armour", "legs", "backpack", "gem", "crate", "module", "coin":
 			return p[0]
-	return "gem"
+	return str(Loadout.LOOT.get(k, {}).get("icon", "gem"))
 
 ## Place tiles without x/y in reading order: the first run of free slots
 ## in a row wide enough for each (w x h). Rows grow past `cells` when

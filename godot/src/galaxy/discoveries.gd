@@ -61,7 +61,7 @@ func pois(wi: int) -> Array:
 		var kind := "derelict" if roll < 0.4 else ("cache" if roll < 0.75 else "vein")
 		if not reg.is_empty() and (k < REGION_FORCED or rng.randf() < REGION_SHARE):
 			kind = _weighted(reg, rng)
-		list.append({"id": k, "kind": kind, "p": (c + Vector2.from_angle(ang) * r).round(), "outer": outer})
+		list.append({"id": k, "kind": kind, "p": g.mothers.clear_spot(wi, (c + Vector2.from_angle(ang) * r).round()), "outer": outer})
 	cache[wi] = list
 	return list
 

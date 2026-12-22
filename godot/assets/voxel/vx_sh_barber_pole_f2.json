@@ -1,0 +1,19 @@
+{
+ "name": "vx_sh_barber_pole_f2",
+ "voxel": 1.5,
+ "w": 20,
+ "h": 20,
+ "pad": 1,
+ "depth": 52,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    0.75,
+    0.75
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.5
+}

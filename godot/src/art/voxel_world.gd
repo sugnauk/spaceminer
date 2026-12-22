@@ -4,6 +4,7 @@ extends RefCounted
 ## the additive effects layer (engine plumes, beam glow, lamp halos).
 ## Visual only: reads game state, never changes it (saves are unaffected).
 
+const BaseDeck = preload("res://src/stations/base_deck.gd")
 const Voxel = preload("res://src/art/voxel.gd")
 const Refit = preload("res://src/core/refit.gd")
 const HullFit = preload("res://src/art/hull_fit.gd")
@@ -34,12 +35,13 @@ var over: Node2D      # normal-blend layer just over the hull: battle damage soo
 
 # rock volumes: variant -> {s, z, mat: PackedByteArray, top: PackedByteArray, bot: PackedByteArray, r}
 var vols := {}
-var rock_cache := {}  # "variant|N" -> ImageTexture (pristine)
-var rock_state := {}  # rock id -> {img, tex, n, s, v, removed, last_p, ...}
+var rock_cache := {}  # "variant|n" -> ImageTexture (uncut)
+var rock_state := {}  # rock id -> {tex, data, hs, cut, n, s, u, v, removed, ...} (cut rocks)
+var rocks_of = null   # the world rock_state, rock_info and seen_rocks belong to
 ## Zoomed out further than this, vehicles draw as dots in the far batch.
 const FAR_UNIT_ZOOM := 0.2
 const UNIT_DOT := Color(0.62, 0.9, 1.0)
-const CARVE_PER_FRAME := 72   # voxels carved per frame across all rocks
+const CARVE_PER_FRAME := 120   # bites carved per frame across all rocks
 var carve_left := CARVE_PER_FRAME
 var seen_rocks := {}  # id -> last position (for break-up bursts)
 
@@ -48,6 +50,8 @@ func _init(game):
 	fit = HullFit.new(game)
 	layer = Voxel.new(game)
 	layer.draw_fn = draw_layer
+	layer.material.set_shader_parameter("shade_reach", 60.0)     # tall stations throw their whole shadow
+	layer.material.set_shader_parameter("rock_beds", true)
 	fx = Node2D.new()
 	var m := CanvasItemMaterial.new()
 	m.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
@@ -117,8 +121,19 @@ func struct_name(b: Dictionary) -> String:
 func has_struct(b: Dictionary) -> bool:
 	return layer.has_sprite(struct_name(b))
 
+## The hub model at this planet, and the deck round it (base_deck.gd).
+var base_deck = null
+
+func deck():
+	if base_deck == null:
+		base_deck = BaseDeck.new(g)
+	return base_deck
+
+func hub_name() -> String:
+	return deck().hub_name(int(g.S.current))
+
 func has_station() -> bool:
-	return layer.has_sprite("vx_station") and centre_kind() != "none"
+	return layer.has_sprite(hub_name()) and centre_kind() != "none"
 
 ## What stands at the centre of this planet: your "hub", a trade "station"
 ## or "none" (open space).
@@ -145,6 +160,12 @@ func draw_layer(v):
 	var d = g.drawer
 	var wi := int(g.S.current)
 	var w: Dictionary = g.S.worlds[wi]
+	if not is_same(w, rocks_of):
+		# another planet or save: its rocks reuse the same ids
+		rocks_of = w
+		rock_state.clear()
+		rock_info.clear()
+		seen_rocks.clear()
 	v.material.set_shader_parameter("rock_tint", rock_tone(str(g.db.planets[wi].type)))
 	apply_livery(wi)
 	if has_station() and d.visible(Vector2.ZERO, 1100):
@@ -179,9 +200,13 @@ func draw_layer(v):
 			if d.visible(c, 60):
 				draw_crusher(v, c)
 		draw_intake(v, w)
+	glints = 0
+	see_scale()
+	var oi := 0
 	for o in w.ore:
-		if d.visible(o.p, 8) and not d.behind(o.p):
-			draw_ore(v, o)
+		oi += 1
+		if d.visible(o.p, 20) and not d.behind(o.p):
+			draw_ore(v, o, oi)
 	var alive := {}
 	var lod: bool = far != null and far.active()
 	if far != null:
@@ -319,21 +344,30 @@ func draw_parts(v, s: Dictionary, p: Vector2, sc: float, working: bool):
 			at -= (Vector2(pt.pivot[0], pt.pivot[1]) * sc).rotated(a)
 		v.put(str(pt.sprite), at, a, sc, liv, lift, o + 0.1)
 
-## The hub station, its rotating radar and the modules it grows with level.
+## The hub on its deck, its rotating radar and the modules it grows with level.
 func draw_station(v, w: Dictionary):
 	var lk := look(int(g.S.current))
 	var K: float = g.industry.HUB_SCALE
-	v.put("vx_station", Vector2.ZERO, 0.0, K, liv)
-	draw_parts(v, v.sprite("vx_station"), Vector2.ZERO, K, true)
-	draw_links(v, w)
+	var hub := hub_name()
 	var lvl: int = g.drawer.station_level(w)
+	deck().draw(v, int(g.S.current), w, lk, lvl)
+	v.put(hub, Vector2.ZERO, 0.0, K, liv)
+	draw_parts(v, v.sprite(hub), Vector2.ZERO, K, true)
+	v.shadow(hub, Vector2.ZERO, 0.0, K, BaseDeck.SHADE)
+	for b in w.structures:
+		if not g.db.struct_by_key[b.key].has("field") and has_struct(b) and g.drawer.visible(b.p, 180):
+			v.shadow(struct_name(b), b.p, 0.0, 1.0, BaseDeck.SHADE)
+	if ship_shown() and deck().under(int(g.S.current), g.S.player):
+		v.shadow(hull_name(), g.S.player, float(g.S.facing), hull_scale(), BaseDeck.SHADE + 5.0e5, 0.0, 16.0)
+	draw_links(v, w)
 	var mods: Array = lk.mods
 	for i in range(mini(lvl, mods.size())):
 		for m in mods[i]:
 			if v.has_sprite(m[0]):
 				v.put(m[0], m[1], 0.0, m[2], liv)
+				v.shadow(m[0], m[1], 0.0, m[2], BaseDeck.SHADE)
 	draw_settlement(v, lk, lvl)
-	for b in v.anchor("vx_station", "beacon", Vector2.ZERO, 0.0, K):
+	for b in v.anchor(hub, "beacon", Vector2.ZERO, 0.0, K):
 		v.add_light(b, 30.0 * K, 60.0 * K, Color(1.0, 0.85, 0.6), 0.6)
 
 # ------------------------------------------------- connectors and transport
@@ -344,7 +378,7 @@ func draw_station(v, w: Dictionary):
 
 const LINK_SEG := 24.0       # tube segment length (16 voxels)
 const LINK_Z := 6.0          # tube floor height (4 voxels)
-const HUB_R := 56.0 * 2.4    # tube start on the hub's deck rim (scaled hub)
+const HUB_R := 150.0         # where tubes and ferry berths start: the hub's edge
 
 func links(w: Dictionary) -> Array:
 	var out: Array = []   # [from, to, working, field, uid]
@@ -517,7 +551,7 @@ var ferry_fx: Array = []   # [screen pos, heading, thrust] for this frame's plum
 
 # ------------------------------------------------------------ ore grinder
 # The hub's ore grinder (vx_crusher, art/voxel/pipeline/buildings.py): gravity
-# masts haul delivered chunks (voxel nuggets) into the hopper, they sink to the
+# masts haul delivered chunks into the hopper, they sink to the
 # toothed rolls and are ground, chips and dust spray from the throat, and the
 # gravel rides the conveyor into the receiving bin. The simulation is in
 # industry.gd (step_intake); everything here is presentation.
@@ -575,7 +609,7 @@ func draw_crusher(v, c: Vector2):
 			v.put(str(pt.sprite), at, a, 1.0, Color(0, 0, 0, 1), lift, o.y + 0.1)
 	draw_gravel(v, c)
 
-## Delivered chunks on their way in: voxel nuggets held in the beams at mast
+## Delivered chunks on their way in, held in the beams at mast
 ## height, sinking down the funnel to the rolls, then shaking apart in the nip.
 func draw_intake(v, w: Dictionary):
 	var rim := grind_z("rim_z", 15.0)
@@ -586,20 +620,19 @@ func draw_intake(v, w: Dictionary):
 		if not g.drawer.visible(p, 60):
 			continue
 		var n := int(c.n)
-		var sc := 0 if n < 3 else (1 if n < 8 else 2)
 		var tint := Color(float(c.t) / 255.0, 0, 0, 1)
 		var st := int(c.s)
 		if st == 0:
 			var spin := float(c.age) * 3.0 + float(c.seed)
 			var z := lerpf(emit * 0.6, rim + 4.0, clampf(float(c.age) * 0.8, 0.0, 1.0))
-			v.put_tex(nugget(sc), p, spin, 1.3, tint, 8.0, z, p.y + z * 0.01 + 0.2)
+			v.put(ore_name(int(c.t), n), p, spin, 1.0, tint, z, p.y + z * 0.01 + 0.2)
 		elif st == 1:
 			var z := lerpf(rim, roll, smoothstep(0.0, 1.0, float(c.get("drop", 0.0))))
-			v.put_tex(nugget(0 if sc < 2 else 1), p, float(c.seed), 1.0, tint, 8.0, z, c.to.y + 0.3)
+			v.put(ore_name(int(c.t), mini(n, 7)), p, float(c.seed), 0.8, tint, z, c.to.y + 0.3)
 		else:
 			var k := clampf(float(c.age) / 0.25, 0.0, 1.0)
 			var jig := Vector2(randf_range(-1.0, 1.0), randf_range(-0.6, 0.6))
-			v.put_tex(nugget(0 if sc < 2 else 1), p + jig, randf() * TAU, 1.0 - 0.6 * k, tint, 8.0, roll - k * 2.0, c.to.y + 0.3)
+			v.put(ore_name(int(c.t), mini(n, 7)), p + jig, randf() * TAU, 0.8 - 0.5 * k, tint, roll - k * 2.0, c.to.y + 0.3)
 
 ## Lifted screen point of a ground-plane position at height z (world units).
 func lifted(p: Vector2, z: float) -> Vector2:
@@ -768,156 +801,54 @@ func hull_half_length() -> float:
 	return layer.size_of(hull_name()).x * 0.56 * hull_scale()
 
 # --------------------------------------------------------------- loose ore
-# Loose ore is a small broken-off piece of the crystal outcrops that grow on
-# the asteroids: hex prisms with pointed tips (the same recipe as
-# art/voxel/pipeline/kit_rocks.py crystal_cluster), in material 244: the
-# rocks' crystal material 241 (the ore's own crystal colour and glow, gem
-# colours for pale ores) but crystal down its whole side rather than rock
-# strata below the top few voxels. The cluster's look follows the ore's category:
-#  * spire (crystal, precious, exotic, radioactive): a tall sharp central
-#    spire with thinner satellites fanned round it;
-#  * chunk (metal, mineral, other): a nub of host rock with short stubby
-#    crystals breaking out of it;
-#  * column (ice): a few blunt, flat-topped hex columns.
-# Each is built once per (look, size, variant) as a small 3D voxel grid and
-# flattened to a column map (R height, G material, B AO, A bottom).
+# Loose ore is a small broken-off piece of what grows on the asteroids, in the
+# ore's own colours (art/voxel/pipeline/ores.py, which says what each look is).
 
-const ORE_LOOK := {"crystal": 0, "precious": 0, "exotic": 0, "radioactive": 0, "ice": 2}
-const ORE_GRID := [9, 11, 13]       # footprint (voxels) per size
-const ORE_SCALE := 0.95             # pickups stay about the size the old nuggets were
-var ore_tex := {}                   # "look|size|variant" -> ImageTexture
-var nugget_tex: Array = []
+const ORE_LOOK := {"crystal": "spire", "precious": "spire", "exotic": "burst", "radioactive": "burst", "ice": "column", "gas": "nodule"}
 
-## Old blob nuggets, still used for grinder chunks.
-func nugget(sc: int) -> Texture2D:
-	if nugget_tex.is_empty():
-		var shapes := [
-			[[0, 2, 2, 0], [2, 3, 2, 1], [1, 2, 2, 0], [0, 1, 0, 0]],
-			[[0, 2, 2, 1, 0], [2, 3, 4, 2, 1], [2, 4, 3, 3, 1], [1, 2, 3, 2, 0], [0, 1, 1, 0, 0]],
-			[[0, 0, 2, 2, 1, 0], [0, 2, 4, 4, 2, 1], [2, 3, 5, 4, 3, 1], [1, 3, 4, 5, 3, 2], [0, 2, 3, 3, 2, 0], [0, 0, 1, 2, 0, 0]],
-		]
-		for sh in shapes:
-			var n: int = sh.size() + 2
-			var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
-			img.fill(Color(0, 0, 0, 0))
-			for y in range(sh.size()):
-				for x in range(sh[y].size()):
-					var h: int = sh[y][x]
-					if h > 0:
-						var m := 240 if (x + y) % 3 else 241
-						img.set_pixel(x + 1, y + 1, Color8(h, m, 230, 255))
-			nugget_tex.append(ImageTexture.create_from_image(img))
-	return nugget_tex[sc]
+static func ore_look(cat: String) -> String:
+	return str(ORE_LOOK.get(cat, "chunk"))
 
-static func ore_look(cat: String) -> int:
-	return int(ORE_LOOK.get(cat, 1))
-
-## Is point q inside a hex prism rooted at base along unit axis ax, radius r,
-## length L, pointed over the last `tip` of its length (root voxels sink in)?
-static func in_hexprism(q: Vector3, base: Vector3, ax: Vector3, r: float, L: float, tip: float, root := 1.5) -> bool:
-	var d := q - base
-	var a := d.dot(ax)
-	if a < -root or a > L:
-		return false
-	var a0 := ax.cross(Vector3(0.3, 0.7, 0.2)).normalized()
-	var b0 := ax.cross(a0)
-	var u := d.dot(a0)
-	var v := d.dot(b0)
-	var s3 := sqrt(3.0) / 2.0
-	var hexd := maxf(absf(u), maxf(absf(0.5 * u + s3 * v), absf(0.5 * u - s3 * v)))
-	var t0 := L * (1.0 - tip)
-	var rr := r if a < t0 else r * clampf(1.0 - (a - t0) / maxf(0.01, L * tip), 0.0, 1.0)
-	return hexd <= rr + 0.15
-
-## Column-map texture of one loose-ore crystal cluster.
-static func build_ore_crystal(look: int, sc: int, variant: int) -> ImageTexture:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7919 * (look + 1) + 104729 * (sc + 1) + 31 * variant
-	var n: int = ORE_GRID[sc]
-	var k := 0.75 + 0.25 * sc           # size factor
-	var prisms: Array = []              # [base, axis, r, L, tip]
-	var blob := Vector4.ZERO            # host rock: xyz centre, w radius (0 = none)
-	var up := Vector3(0, 0, 1)
-	var tilt := Vector3(rng.randf_range(-0.25, 0.25), rng.randf_range(-0.25, 0.25), 0.0)
-	var phase := rng.randf() * TAU
-	match look:
-		0:  # spire
-			prisms.append([Vector3.ZERO, (up + tilt).normalized(), 1.5 * k, 7.5 * k + 1.0, 0.45])
-			var cnt := 3 + sc
-			for i in range(cnt):
-				var ang := phase + i * TAU / cnt + rng.randf_range(-0.35, 0.35)
-				var side := Vector3(cos(ang), sin(ang), 0.0)
-				var ax := (up + tilt * 0.5 + side * rng.randf_range(0.7, 1.1)).normalized()
-				prisms.append([side * rng.randf_range(0.8, 1.6) * k, ax, rng.randf_range(0.9, 1.25) * k, rng.randf_range(3.5, 5.5) * k, 0.45])
-		1:  # chunk: host rock with stubby crystals breaking out
-			blob = Vector4(0, 0, 1.2 * k, 2.6 * k)
-			var cnt := 2 + sc
-			for i in range(cnt):
-				var ang := phase + i * TAU / cnt + rng.randf_range(-0.4, 0.4)
-				var side := Vector3(cos(ang), sin(ang), 0.0)
-				var ax := (up * 0.9 + side * rng.randf_range(0.5, 0.9)).normalized()
-				var big := i == 0
-				prisms.append([side * 1.0 * k + Vector3(0, 0, 1.2 * k), ax, (1.4 if big else 1.05) * k, (5.0 if big else 3.6) * k, 0.35])
-		_:  # column (ice): blunt flat-topped hex columns
-			prisms.append([Vector3.ZERO, (up + tilt * 0.4).normalized(), 1.7 * k, 5.5 * k + 1.0, 0.12])
-			var cnt := 2 + sc
-			for i in range(cnt):
-				var ang := phase + i * TAU / cnt + rng.randf_range(-0.3, 0.3)
-				var side := Vector3(cos(ang), sin(ang), 0.0)
-				var ax := (up + side * rng.randf_range(0.25, 0.5)).normalized()
-				prisms.append([side * rng.randf_range(1.8, 2.4) * k, ax, rng.randf_range(1.1, 1.4) * k, rng.randf_range(3.0, 4.5) * k, 0.12])
-	var Z := 14
-	var img := Image.create(n + 2, n + 2, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0, 0, 0, 0))
-	var hmax := 1
-	var cols: Array = []
-	for y in range(n):
-		for x in range(n):
-			var top := 0
-			var bot := -1
-			var mat := 0
-			for z in range(Z):
-				var q := Vector3(x + 0.5 - n * 0.5, y + 0.5 - n * 0.5, z + 0.5)
-				var m := 0
-				for pr in prisms:
-					if in_hexprism(q, pr[0], pr[1], pr[2], pr[3], pr[4]):
-						m = 244
-						break
-				if m == 0 and blob.w > 0.0:
-					var bq := (q - Vector3(blob.x, blob.y, blob.z)) * Vector3(1.0, 1.0, 1.4)
-					var wob := 0.35 * sin(q.x * 1.7 + variant) * cos(q.y * 1.3 - variant)
-					if bq.length() < blob.w + wob:
-						m = 34 + (x * 3 + y * 5 + z) % 3
-				if m > 0:
-					top = z + 1
-					mat = m
-					if bot < 0:
-						bot = z
-			if top > 0:
-				hmax = maxi(hmax, top)
-				cols.append([x, y, top, mini(bot, 120), mat])
-	for c in cols:
-		# deeper columns (between the spires) sit in shade
-		var ao := int(140.0 + 110.0 * float(c[2]) / float(hmax))
-		img.set_pixel(c[0] + 1, c[1] + 1, Color8(c[2], c[4], ao, 255 - c[3]))
-	return ImageTexture.create_from_image(img)
-
-func ore_crystal(look: int, sc: int, variant: int) -> Texture2D:
-	var key := "%d|%d|%d" % [look, sc, variant]
-	if not ore_tex.has(key):
-		ore_tex[key] = build_ore_crystal(look, sc, variant)
-	return ore_tex[key]
-
-func draw_ore(v, o: Dictionary):
-	var n := int(o.n)
-	var t := int(o.type)
+## The model of a piece of n units of resource t.
+func ore_name(t: int, n: int) -> String:
 	var sc := 0 if n < 3 else (1 if n < 8 else 2)
-	var look := ore_look(str(g.db.res(t).get("cat", "metal")))
-	# two variants per look and size (stable while the piece drifts)
-	var variant := (t + n) % 2
+	return "vx_ore_%s_%d_%d" % [ore_look(str(g.db.res(t).get("cat", "metal"))), sc, (t + n) % 2]
+
+## i: its place in the list, so no two pieces bob or glint together.
+func draw_ore(v, o: Dictionary, i := 0):
+	var t: float = g.time
+	var p: Vector2 = o.p
 	# a slow tumble round the vertical, like a shard drifting in space
-	var spin := fposmod(o.p.x * 0.037 + o.p.y * 0.021 + g.time * 0.6, TAU)
-	v.put_tex(ore_crystal(look, sc, variant), o.p, spin, ORE_SCALE, Color(float(t) / 255.0, 0, 0, 1), 16.0)
+	var spin := fposmod(p.x * 0.037 + p.y * 0.021 + t * 0.6, TAU)
+	# thrown off a rock it flies high, then settles as it slows
+	var fast := minf((o.get("v", Vector2.ZERO) as Vector2).length() * 0.18, 10.0)
+	var z := 2.0 + fast + sin(t * 1.7 + i * 2.4) * 1.3
+	v.put(ore_name(int(o.type), int(o.n)), p, spin, 1.0, Color(float(o.type) / 255.0, 0, 0, 1), z, p.y)
+	glint(v, p, z + 11.0, i * 0.618, 0.36)
+
+# ---------------------------------------------------------------- glints
+
+const GLINT_EVERY := 3.4      # seconds between one crystal's glints
+const GLINT_LEN := 0.13       # share of that it shows
+const MAX_GLINTS := 24
+const GLINT_COL := Color("#dff4ff")
+var glints := 0               # drawn this frame
+
+## Where in its cycle a crystal is: [which glint this is, 0..1 through it or -1].
+func glint_at(seed_: float) -> Array:
+	var u: float = g.time / GLINT_EVERY + seed_
+	var f := fposmod(u, 1.0) / GLINT_LEN
+	return [int(floor(u)), f if f < 1.0 else -1.0]
+
+## A crystal at p, z up, catching the light now and then.
+func glint(v, p: Vector2, z: float, seed_: float, k := 0.6):
+	if glints >= MAX_GLINTS or coarse():
+		return
+	var f: float = glint_at(seed_)[1]
+	if f < 0.0:
+		return
+	glints += 1
+	v.put("vx_fx_star", p, f * 0.9, k * sin(f * PI), v.energy(GLINT_COL, 0.4), z, p.y + 30.0)
 
 # ------------------------------------------------------------- asteroids
 
@@ -931,8 +862,8 @@ func volume(k: int) -> Dictionary:
 ## Rock volume k from its baked cache (assets/voxel/vx_rock_NN.vol, written
 ## by tools/bake_volumes.gd), falling back to decoding the volume texture.
 ## Exports ship only the cache (export_presets.cfg leaves out *_vol.png).
-## Decoding walks 96 x 96 x 64 voxels in script, about 50 ms a rock on a
-## desktop and several times that in the browser, so the game ships the cache.
+## Decoding walks 144 x 144 x 108 voxels in script, about a fifth of a second
+## a rock on a desktop and several times that in the browser, so the game ships the cache.
 ## Thread-safe: touches no scene or GPU state, so the preloader can run it on a
 ## worker thread.
 static func load_volume(k: int) -> Dictionary:
@@ -944,7 +875,7 @@ static func load_volume(k: int) -> Dictionary:
 			return vd
 	return decode_volume(k)
 
-const VOL_BAKE := 1      # bump when decode_volume's output changes
+const VOL_BAKE := 2      # bump when decode_volume's output changes
 
 static func decode_volume(k: int) -> Dictionary:
 	var name := "vx_rock_%02d" % k
@@ -964,6 +895,16 @@ static func decode_volume(k: int) -> Dictionary:
 	bot.resize(S * S)
 	var tmat := PackedByteArray()
 	tmat.resize(S * S)
+	var foot := PackedByteArray()     # where the ore at a column's top ends
+	foot.resize(S * S)
+	var under := PackedByteArray()    # the rock's own top below that (0 = open space)
+	under.resize(S * S)
+	var ao := PackedByteArray()       # how open to the sky its top is
+	ao.resize(S * S)
+	var map = load(Voxel.DIR + name + ".png")
+	var mimg: Image = map if map is Image else map.get_image()
+	mimg.convert(Image.FORMAT_RGBA8)
+	var mraw := mimg.get_data()
 	var W := S * Z
 	for y in range(S):
 		var row := S - 1 - y
@@ -971,6 +912,9 @@ static func decode_volume(k: int) -> Dictionary:
 			var t := 0
 			var b := 255
 			var tm := 0
+			var ft := 0
+			var un := 0
+			var ore := -9
 			for z in range(Z):
 				var o := (row * W + z * S + x) * 4
 				if raw[o + 3] > 127:
@@ -978,116 +922,217 @@ static func decode_volume(k: int) -> Dictionary:
 					mat[(z * S + y) * S + x] = m
 					t = z + 1
 					tm = m
+					if m < 240:
+						un = z + 1
+						ft = un
+					else:
+						if z != ore + 1:
+							ft = z
+						ore = z
 					if b == 255:
 						b = z
+			foot[y * S + x] = ft
+			under[y * S + x] = un
+			ao[y * S + x] = mraw[(row * S + x) * 4 + 2]
 			top[y * S + x] = t
 			bot[y * S + x] = 0 if b == 255 else b
 			tmat[y * S + x] = tm
 	var tm := 0
 	for q in range(S * S):
 		tm = maxi(tm, top[q])
-	return {"bake": VOL_BAKE, "s": S, "z": Z, "mat": mat, "top": top, "bot": bot, "tmat": tmat, "r": float(man.radius), "top_max": tm}
+	return {"bake": VOL_BAKE, "foot": foot, "under": under, "ao": ao, "tips": tips(S, top, tmat), "s": S, "z": Z, "mat": mat, "top": top, "bot": bot, "tmat": tmat, "r": float(man.radius), "top_max": tm}
+
+## The points of a rock's bigger crystals, from its middle: x, y (down), height.
+static func tips(S: int, top: PackedByteArray, tmat: PackedByteArray) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for y in range(4, S - 4):
+		for x in range(4, S - 4):
+			var q := y * S + x
+			if tmat[q] != M_CORE or top[q] < 24:
+				continue
+			var best := true
+			for j in range(-4, 5):
+				for i in range(-4, 5):
+					var o := top[q + j * S + i]
+					if o > top[q] or (o == top[q] and (j < 0 or (j == 0 and i < 0))):
+						best = false
+			if best:
+				out.append(Vector3(x + 0.5 - S * 0.5, S * 0.5 - y - 0.5, top[q]))
+	return out
 
 func variant(r: Dictionary) -> int:
 	return (int(r.get("shape", 0)) * 7 + int(r.id)) % ROCK_VARIANTS
 
-## Scale from canonical volume voxels to this rock's voxels.
-func rock_scale(r: Dictionary, vd: Dictionary) -> float:
-	return (float(r.size) / VOXEL) / float(vd.r)
+# Rocks are drawn at ROCK_VOX, half the world's voxel, like the ships. Their
+# images come in steps of ROCK_STEP voxels, each stretched a few percent to
+# fit, so a belt of a thousand rocks shares a couple of hundred of them. Zoomed
+# out, where a fine voxel would be smaller than a pixel, a rock takes the image
+# of one half its size: a quarter of the shading and no shimmer.
 
-## Data map (R height, G material, B AO, A solid) of a rock at N x N.
+const ROCK_VOX := 0.75
+const ROCK_STEP := 8
+const ROCK_MAX_N := 256       # the giants keep to this, at a slightly bigger voxel
+const COARSE_PX := 1.2       # screen pixels to a world unit under which that happens
+const M_CORE := 243
+
+func coarse() -> bool:
+	return low_now
+
+var low_now := false          # worked out once a frame (draw_layer)
+
+func see_scale():
+	var px: float = far.z() if far != null else float(g.zoom)
+	if layer.is_inside_tree():
+		px *= layer.get_viewport().get_final_transform().get_scale().x
+	low_now = px < COARSE_PX
+
+## How a rock of this size is drawn: [n, s, u] = image size, canonical voxels
+## to image voxels, world units per image voxel.
+static func rock_fit(size: float, vd: Dictionary, low := false) -> Array:
+	var want := float(vd.s) * size / (ROCK_VOX * (2.0 if low else 1.0) * float(vd.r))
+	var n := clampi(ceili(want / ROCK_STEP) * ROCK_STEP, ROCK_STEP * 2, ROCK_MAX_N)
+	var s := float(n) / float(vd.s)
+	return [n, s, size / (float(vd.r) * s)]
+
+## A rock's image, n wide, two maps one below the other (read by
+## shaders/voxel.gdshader; put_tex is told with map_w = -n):
+##  * n rows, the data map: R height, G material, B AO, A bottom (the column's
+##    lowest voxel, for the angled camera);
+##  * n rows, for columns topped with ore: B where the ore ends, R the top of
+##    the rock below it and G that rock's material. A crystal leaning out has
+##    a gap between the two.
 func build_rock_image(vd: Dictionary, s: float, n: int) -> Image:
 	var S: int = vd.s
 	var data := PackedByteArray()
-	data.resize(n * n * 4)
+	data.resize(n * n * 8)
 	var top: PackedByteArray = vd.top
 	var tmat: PackedByteArray = vd.tmat
-	var off := (float(S) - float(n) / s) * 0.5
-	var hs := PackedFloat32Array()
-	hs.resize(n * n)
+	var bot: PackedByteArray = vd.bot
+	var aos: PackedByteArray = vd.ao
+	var foot: PackedByteArray = vd.foot
+	var under: PackedByteArray = vd.under
+	var cols := PackedInt32Array()
+	cols.resize(n)
+	for i in range(n):
+		cols[i] = clampi(int((float(i) + 0.5) / s), 0, S - 1)
+	var smooth := s > 1.15     # a giant: ease the steps its bigger voxels would leave
 	for j in range(n):
-		var cy := int(floor((float(n - 1 - j) + 0.5) / s + off))   # image row j -> y index
+		var row := cols[n - 1 - j] * S   # image row j -> y index
 		for i in range(n):
-			var cx := int(floor((float(i) + 0.5) / s + off))
-			var o := (j * n + i) * 4
-			if cx < 0 or cy < 0 or cx >= S or cy >= S or top[cy * S + cx] == 0:
+			var c := row + cols[i]
+			var t := top[c]
+			if t == 0:
 				continue
-			var h := maxf(1.0, round(float(top[cy * S + cx]) * s))
-			var b := clampf(floor(float(vd.bot[cy * S + cx]) * s), 0.0, minf(h - 1.0, 127.0))
-			hs[j * n + i] = h
-			data[o] = int(minf(h, 255.0))
-			data[o + 1] = tmat[cy * S + cx]
-			data[o + 3] = 255 - int(b)           # bottom of the column, for the angled camera
-	bake_ao(data, hs, n)
-	return Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, data)
+			var o := (j * n + i) * 4
+			var h := t * s
+			if smooth and tmat[c] < 240:
+				h = eased(top, S, (float(i) + 0.5) / s - 0.5, (float(n - 1 - j) + 0.5) / s - 0.5, t) * s
+			var hi := maxi(1, roundi(h))
+			var m := tmat[c]
+			data[o] = hi
+			data[o + 1] = m
+			data[o + 2] = aos[c]
+			if m >= 240:
+				var uo := o + n * n * 4
+				var uh := roundi(under[c] * s)
+				data[uo] = uh
+				data[uo + 1] = interior(vd, s, n, i, j, float(uh)) if uh > 0 else 0
+				data[uo + 2] = clampi(roundi(foot[c] * s), uh, hi - 1)
+				data[uo + 3] = 255
+			data[o + 3] = 255 - mini(int(bot[c] * s), mini(hi - 1, 127))
+	return Image.create_from_data(n, n * 2, false, Image.FORMAT_RGBA8, data)
 
-## Cheap AO: columns lower than their neighbours sit in shade.
-func bake_ao(data: PackedByteArray, hs: PackedFloat32Array, n: int, rect := Rect2i()):
-	var x0 := 0
-	var y0 := 0
-	var x1 := n
-	var y1 := n
-	if rect.size.x > 0:
-		x0 = maxi(0, rect.position.x)
-		y0 = maxi(0, rect.position.y)
-		x1 = mini(n, rect.end.x)
-		y1 = mini(n, rect.end.y)
-	for j in range(y0, y1):
-		for i in range(x0, x1):
-			var h := hs[j * n + i]
+## Height between columns, eased across small steps and left sharp at big ones.
+static func eased(top: PackedByteArray, S: int, x: float, y: float, t: int) -> float:
+	var x0 := clampi(int(x), 0, S - 2)
+	var y0 := clampi(int(y), 0, S - 2)
+	var fx_ := clampf(x - x0, 0.0, 1.0)
+	var fy := clampf(y - y0, 0.0, 1.0)
+	var q := y0 * S + x0
+	var a := top[q]
+	var b := top[q + 1]
+	var c := top[q + S]
+	var d := top[q + S + 1]
+	if mini(mini(a, b), mini(c, d)) < maxi(maxi(a, b), maxi(c, d)) - 5:
+		return t
+	return lerpf(lerpf(a, b, fx_), lerpf(c, d, fx_), fy)
+
+## Where the beam has cut (rect): knock down slivers left standing between
+## bites, and shade each cut column by how far its neighbours stand over it.
+## Whole ones keep the shade they were made with.
+func bake_ao(data: PackedByteArray, hs: PackedFloat32Array, cut: PackedByteArray, n: int, rect: Rect2i):
+	for j in range(maxi(3, rect.position.y), mini(n - 3, rect.end.y)):
+		for i in range(maxi(3, rect.position.x), mini(n - 3, rect.end.x)):
+			var q := j * n + i
+			var h := hs[q]
 			if h <= 0.0:
 				continue
-			var occ := 0.0
-			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(2, 0), Vector2i(-2, 0), Vector2i(0, 2), Vector2i(0, -2)]:
-				var x: int = i + d.x
-				var y: int = j + d.y
-				if x >= 0 and y >= 0 and x < n and y < n:
-					occ += clampf((hs[y * n + x] - h) * 0.18, 0.0, 1.0)
-			data[(j * n + i) * 4 + 2] = int(clampf(1.0 - occ * 0.22, 0.25, 1.0) * 255.0)
+			# up to two columns thick: lower all round, two away, but for one side
+			var a2 := hs[q + 2]
+			var b2 := hs[q - 2]
+			var c2 := hs[q + 2 * n]
+			var d2 := hs[q - 2 * n]
+			var most := minf(minf(maxf(a2, b2), maxf(c2, d2)), h)
+			if h > most + 4.0 and (cut[q + 1] | cut[q - 1] | cut[q + n] | cut[q - n]) != 0 and int(a2 < h - 4.0) + int(b2 < h - 4.0) + int(c2 < h - 4.0) + int(d2 < h - 4.0) >= 3:
+				h = 0.0 if most <= 255 - data[q * 4 + 3] else most
+				hs[q] = h
+				cut[q] = 1
+				data[q * 4] = int(h)
+				if h <= 0.0:
+					data[q * 4 + 3] = 0
+					continue
+				data[q * 4 + 1] = 35
+			if cut[q] == 0:
+				continue
+			var occ := clampf(hs[q + 1] - h, 0.0, 5.0) + clampf(hs[q - 1] - h, 0.0, 5.0) + clampf(hs[q + n] - h, 0.0, 5.0) + clampf(hs[q - n] - h, 0.0, 5.0)
+			occ += clampf(hs[q + 3] - h, 0.0, 8.0) + clampf(hs[q - 3] - h, 0.0, 8.0) + clampf(hs[q + 3 * n] - h, 0.0, 8.0) + clampf(hs[q - 3 * n] - h, 0.0, 8.0)
+			var a := int(clampf(1.0 - occ * 0.022, 0.3, 1.0) * 255.0)
+			data[q * 4 + 2] = a
 
-func rock_tex(r: Dictionary) -> Array:
-	var k := variant(r)
-	var vd := volume(k)
-	var s := rock_scale(r, vd)
-	var n := int(ceil(float(vd.s) * s)) + 2
-	var st = rock_state.get(int(r.id))
-	if st != null and st.n == n:
-		return [st.tex, st]
+var rock_img := {}    # "variant|n" -> Image, kept so mining a rock needn't build it again
+
+## A finished image from the loader (or built here).
+func keep_rock(key: String, img: Image):
+	rock_img[key] = img
+	rock_cache[key] = ImageTexture.create_from_image(img)
+
+## The image of variant k at n, or null while the loader is still building it.
+func rock_tex(k: int, n: int, s: float):
 	var key := str(k) + "|" + str(n)
 	if not rock_cache.has(key):
 		var ld = g.get("loader") if g else null
 		if ld != null and n > ld.SYNC_ROCK_N:
 			# big image: built off the main thread (or in slices), shown when ready
 			ld.want_rock(k, s, n)
-			return [null, null]
-		rock_cache[key] = ImageTexture.create_from_image(build_rock_image(vd, s, n))
-	return [rock_cache[key], null]
+			return null
+		keep_rock(key, build_rock_image(volume(k), s, n))
+	return rock_cache[key]
 
-## Per-rock draw data that only changes with the rock's size: variant, scale,
-## image size, cache key and depth bound (saves recomputing them for every
+## Per-rock draw data that only changes with the rock's size and the zoom:
+## variant, image size, scale and depth bound (saves recomputing them for every
 ## rock every frame, which mattered in the browser build).
-var rock_info := {}   # rock id -> {size, k, s, n, key, zmax, tex}
+var rock_info := {}   # rock id -> {size, k, low, n, s, u, zmax, tex}
 
-func info_of(r: Dictionary) -> Dictionary:
+func info_of(r: Dictionary, low := false) -> Dictionary:
 	var id := int(r.id)
 	var info = rock_info.get(id)
 	var k := variant(r)
-	if info != null and info.size == float(r.size) and info.k == k:
+	if info != null and info.size == float(r.size) and info.k == k and info.low == low:
 		return info
 	var vd := volume(k)
-	var s := rock_scale(r, vd)
-	var n := int(ceil(float(vd.s) * s)) + 2
-	info = {"size": float(r.size), "k": k, "s": s, "n": n, "key": str(k) + "|" + str(n),
-		"zmax": float(vd.top_max) * s + 1.0, "tex": null}
-	rock_info[id] = info
-	return info
+	var fit_ := rock_fit(float(r.size), vd, low)
+	var fresh := {"size": float(r.size), "k": k, "low": low, "n": fit_[0], "s": fit_[1], "u": fit_[2],
+		"zmax": float(vd.top_max) * float(fit_[1]) + 1.0, "tex": null}
+	if info != null and info.size == fresh.size and info.k == k and info.tex != null and rock_tex(k, fresh.n, fresh.s) == null:
+		return info            # the new one is still being built: keep the old
+	rock_info[id] = fresh
+	return fresh
 
 func draw_rock(v, r: Dictionary):
 	var hp := float(r.hp)
 	var mx := float(r.max)
 	if hp < mx * 0.999:
 		carve(r, clampf(hp / maxf(1.0, mx), 0.0, 1.0))
-	var info := info_of(r)
 	var pos: Vector2 = r.p
 	var id := int(r.id)
 	var seen = seen_rocks.get(id)
@@ -1096,12 +1141,15 @@ func draw_rock(v, r: Dictionary):
 	else:
 		seen[0] = pos
 		seen[1] = float(r.size)
-	var tex: Texture2D = info.tex
 	var st = rock_state.get(id)
-	if st != null and st.n == info.n:
+	if st != null and st.size != float(r.size):
+		st = null
+	var info: Dictionary = info_of(r, st == null and coarse())      # a cut rock has just the fine one
+	var tex: Texture2D = info.tex
+	if st != null:
 		tex = st.tex
 	elif tex == null:
-		tex = rock_tex(r)[0]
+		tex = rock_tex(info.k, info.n, info.s)
 		if tex == null:
 			return
 		info.tex = tex
@@ -1110,10 +1158,30 @@ func draw_rock(v, r: Dictionary):
 		r.hit = hit - 0.016
 	var sec := int(r.get("sec", -1))
 	var tint := Color(float(r.type) / 255.0, float(maxi(0, sec)) / 255.0, clampf(hit * 1.5, 0.0, 0.22), 1.0)
+	var sc := float(info.u) / VOXEL
 	if far != null and far.active():
-		v.put_ground(tex, pos, float(r.spin), tint, info.zmax)
+		v.put_ground(tex, pos, float(r.spin), tint, info.zmax, sc, -float(info.n))
 	else:
-		v.put_tex(tex, pos, float(r.spin), 1.0, tint, info.zmax)
+		v.put_tex(tex, pos, float(r.spin), sc, tint, info.zmax, 0.0, null, -float(info.n))
+		rock_glint(v, r, info, st)
+
+## One of the rock's crystals catches the light, a different one each time.
+func rock_glint(v, r: Dictionary, info: Dictionary, st):
+	var vd: Dictionary = vols[info.k]
+	var n: int = vd.tips.size()
+	if n == 0 or glints >= MAX_GLINTS:
+		return
+	var sd := int(r.id) * 0.618
+	var at := glint_at(sd)
+	if at[1] < 0.0:
+		return
+	var tip: Vector3 = vd.tips[posmod(int(at[0]) * 7 + int(r.id), n)]
+	if st != null:
+		var c := (Vector2(tip.x, tip.y) * float(st.s) + Vector2(st.n, st.n) * 0.5).floor()
+		if st.cut[int(c.y) * int(st.n) + int(c.x)] != 0:
+			return
+	var k := float(info.s) * float(info.u)
+	glint(v, r.p + (Vector2(tip.x, tip.y) * k).rotated(float(r.spin)), tip.z * k, sd)
 
 # ----------------------------------------------------- voxel-by-voxel mining
 
@@ -1124,30 +1192,39 @@ func carve(r: Dictionary, frac: float):
 	var id := int(r.id)
 	var k := variant(r)
 	var vd := volume(k)
-	var s := rock_scale(r, vd)
-	var n := int(ceil(float(vd.s) * s)) + 2
 	var st = rock_state.get(id)
-	if st == null or st.n != n:
-		var img := build_rock_image(vd, s, n)
-		var data := img.get_data()
-		var hs := PackedFloat32Array()
-		hs.resize(n * n)
+	if st == null or st.size != float(r.size):
+		var ft := rock_fit(float(r.size), vd)
+		var key := str(k) + "|" + str(ft[0])
+		var n_: int = ft[0]
+		var img: Image = rock_img.get(key)
+		if img == null:
+			img = build_rock_image(vd, ft[1], n_)
+		var d0 := img.get_data()
+		var h0 := PackedFloat32Array()
+		h0.resize(n_ * n_)
 		var total := 0.0
-		for q in range(n * n):
-			hs[q] = float(data[q * 4]) if data[q * 4 + 3] > 0 else 0.0
-			total += hs[q]
-		st = {"n": n, "s": s, "v": k, "data": data, "hs": hs, "total": total, "removed": 0.0,
-			"tex": ImageTexture.create_from_image(img), "dirty": false}
+		for q in range(n_ * n_):
+			if d0[q * 4 + 3] > 0:
+				h0[q] = d0[q * 4]
+				total += d0[q * 4]
+		var cut0 := PackedByteArray()
+		cut0.resize(n_ * n_)
+		st = {"size": float(r.size), "n": n_, "s": ft[1], "u": ft[2], "v": k, "data": d0, "hs": h0, "cut": cut0,
+			"total": total, "removed": 0.0, "turns": 0, "reach": 0.0, "touched": Rect2i(n_ / 2, n_ / 2, 1, 1), "tex": ImageTexture.create_from_image(img)}
 		rock_state[id] = st
 	# carve up to ~45% of the visible volume by the time the rock breaks
 	var target: float = (1.0 - frac) * float(st.total) * 0.45
-	# voxels are shared out across every rock carved this frame, so a fleet
+	# bites are shared out across every rock carved this frame, so a fleet
 	# mining at once costs the same as one ship; rocks catch up next frame
-	var budget := mini(60, carve_left)
+	var budget := mini(80, carve_left)
 	if budget <= 0:
 		return
 	if st.removed >= target:
 		return
+	var n: int = st.n
+	var s: float = st.s
+	var u: float = st.u
 	var impact := impact_point(r)
 	# cubes only fly off a rock that a visible beam is cutting right now. A
 	# rock also carves when nothing is lasering it: catching up on damage
@@ -1156,81 +1233,101 @@ func carve(r: Dictionary, frac: float):
 	# looked like an invisible laser working on rocks nobody was mining.
 	var lasered := beam_on(r)
 	# rock-local texel coords of the impact (undo position, spin, scale)
-	var lp: Vector2 = (impact - r.p).rotated(-float(r.spin)) / VOXEL + Vector2(n, n) * 0.5
+	var lp: Vector2 = (impact - r.p).rotated(-float(r.spin)) / u + Vector2(n, n) * 0.5
+	# a copy each: the arrays in st are shared until written
 	var data: PackedByteArray = st.data
 	var hs: PackedFloat32Array = st.hs
-	var touched := Rect2i(int(lp.x) - 4, int(lp.y) - 4, 9, 9)
+	var cut: PackedByteArray = st.cut
+	st.data = null
+	st.hs = null
+	st.cut = null
+	var c := Vector2i(int(clampf(lp.x, 0, n - 1)), int(clampf(lp.y, 0, n - 1)))
+	if int(st.turns) == 0:
+		st.touched = Rect2i(c, Vector2i.ONE)
 	while st.removed < target and budget > 0:
-		budget -= 1
-		carve_left -= 1
 		# best column: tallest within a small radius of the impact, nearest first
 		var best := -1
 		var best_score := -1e9
-		var c := Vector2i(int(clampf(lp.x, 0, n - 1)), int(clampf(lp.y, 0, n - 1)))
-		var rad := 2 + int(st.removed / maxf(1.0, float(st.total)) * 14.0)
-		# wide craters sample every other column (a quarter of the work)
-		var stp := 1 if rad <= 5 else 2
-		for j in range(c.y - rad, c.y + rad + 1, stp):
-			if j < 0 or j >= n:
-				continue
-			for i in range(c.x - rad, c.x + rad + 1, stp):
-				if i < 0 or i >= n:
-					continue
+		var rad := int((2.0 + st.removed / maxf(1.0, float(st.total)) * 14.0) * VOXEL / u + float(st.reach))
+		# a bite is several columns wide, so sampling a wide crater every few
+		# columns misses nothing
+		var stp := maxi(1, rad / 6)
+		for j in range(maxi(0, c.y - rad), mini(n, c.y + rad + 1), stp):
+			for i in range(maxi(0, c.x - rad), mini(n, c.x + rad + 1), stp):
 				var h := hs[j * n + i]
 				if h <= 0.0:
 					continue
-				var dd := Vector2(i, j).distance_to(lp)
-				var score := h * 0.6 - dd * 1.0
+				var score := h * 0.6 - Vector2(i, j).distance_to(lp)
 				if score > best_score:
 					best_score = score
 					best = j * n + i
 		if best < 0:
-			# nothing near the impact: take from the nearest solid column anywhere
-			var bd := 1e9
-			for q in range(n * n):
-				if hs[q] > 0.0:
-					var dd2 := Vector2(q % n, q / n).distance_squared_to(lp)
-					if dd2 < bd:
-						bd = dd2
-						best = q
-			if best < 0:
+			# nothing left near the impact: look wider from now on
+			st.reach = float(st.reach) + maxf(3.0, rad * 0.4)
+			budget -= 1
+			carve_left -= 1
+			if rad > n * 2:
 				break
+			continue
 		var bi := best % n
 		var bj := best / n
-		var nh := hs[best] - 1.0
 		var old_mat := data[best * 4 + 1]
-		var bottom := float(vd.bot[canon(vd, s, n, bi, bj)]) * s
-		if nh <= bottom + 0.5:
-			hs[best] = 0.0
-			data[best * 4 + 3] = 0
-			data[best * 4] = 0
-		else:
-			hs[best] = nh
-			data[best * 4] = int(nh)
-			data[best * 4 + 1] = interior(vd, s, n, bi, bj, nh)
-		st.removed += 1.0
-		touched = touched.merge(Rect2i(bi - 2, bj - 2, 5, 5))
+		# the bite: a bowl two voxels deep in the middle, wider as the crater grows
+		var br := 2 if rad <= 8 else (3 if rad <= 16 else 4)
+		budget -= br - 1              # wider bites count for more of the budget
+		carve_left -= br - 1
+		var floor_h := hs[best] - 2.0
+		var rim := (br * br + br) / 3
+		for j in range(maxi(0, bj - br), mini(n, bj + br + 1)):
+			for i in range(maxi(0, bi - br), mini(n, bi + br + 1)):
+				var dd := (i - bi) * (i - bi) + (j - bj) * (j - bj)
+				var q := j * n + i
+				var h := hs[q]
+				if dd > br * br + 1 or h <= 0.0:
+					continue
+				var nh := minf(h, floor_h + (0.0 if dd <= rim else 1.0))
+				if nh >= h:
+					continue
+				nh = maxf(nh, h - 6.0)      # a crystal comes down in lengths
+				if data[q * 4 + 1] >= 240 and nh <= float(data[(n * n + q) * 4 + 2]):
+					nh = minf(nh, float(data[(n * n + q) * 4]))      # through the crystal: on to the rock under it
+				cut[q] = 1
+				st.removed += h - nh
+				if nh <= float(255 - data[q * 4 + 3]) + 0.5:
+					hs[q] = 0.0
+					data[q * 4 + 3] = 0
+					data[q * 4] = 0
+				else:
+					hs[q] = nh
+					data[q * 4] = int(nh)
+					var nm := interior(vd, s, n, i, j, nh)
+					if nm >= 240 and data[q * 4 + 1] < 240:
+						# ore laid bare inside the rock: solid all the way down
+						data[(n * n + q) * 4] = int(nh) - 1
+						data[(n * n + q) * 4 + 1] = 35
+						data[(n * n + q) * 4 + 2] = maxi(1, int(nh) - 3)
+						data[(n * n + q) * 4 + 3] = 255
+					data[q * 4 + 1] = nm
+		st.touched = (st.touched as Rect2i).merge(Rect2i(bi - br - 3, bj - br - 3, br * 2 + 7, br * 2 + 7))
 		if lasered:
-			spawn_debris(r, bi, bj, n, old_mat, nh + 1.0)
-	bake_ao(data, hs, n, touched)
-	st.tex.update(Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, data))
-
-func canon(vd: Dictionary, s: float, n: int, i: int, j: int) -> int:
-	var S: int = vd.s
-	var off := (float(S) - float(n) / s) * 0.5
-	var cx := clampi(int(floor((float(i) + 0.5) / s + off)), 0, S - 1)
-	var cy := clampi(int(floor((float(n - 1 - j) + 0.5) / s + off)), 0, S - 1)
-	return cy * S + cx
+			spawn_debris(r, bi, bj, n, old_mat, floor_h + 2.0, u)
+	st.turns = int(st.turns) + 1
+	if int(st.turns) % 4 == 0 or st.removed >= target:
+		bake_ao(data, hs, cut, n, st.touched)       # the shade can lag a few frames behind
+		st.touched = Rect2i(c, Vector2i.ONE)
+	st.tex.update(Image.create_from_data(n, n * 2, false, Image.FORMAT_RGBA8, data))
+	st.data = data
+	st.hs = hs
+	st.cut = cut
 
 ## Material inside the rock at a column and height (from the 3D volume).
 func interior(vd: Dictionary, s: float, n: int, i: int, j: int, h: float) -> int:
 	var S: int = vd.s
-	var ci := canon(vd, s, n, i, j)
-	var z := clampi(int(floor((h - 0.5) / s)), 0, int(vd.z) - 1)
-	var m: int = vd.mat[z * S * S + ci]
-	if m == 0:
-		m = 35
-	return m
+	var cx := mini(int((float(i) + 0.5) / s), S - 1)
+	var cy := mini(int((float(n - 1 - j) + 0.5) / s), S - 1)
+	var z := clampi(int((h - 0.5) / s), 0, int(vd.z) - 1)
+	var m: int = vd.mat[(z * S + cy) * S + cx]
+	return m if m > 0 else 35
 
 ## Is a beam (the player's, a drone's or an NPC miner's) ending on rock r?
 func beam_on(r: Dictionary) -> bool:
@@ -1259,7 +1356,7 @@ func impact_point(r: Dictionary) -> Vector2:
 	return best
 
 # --------------------------------------------------------- voxel debris
-# Real cubes knocked off the rocks as they are lasered and ground down. Each
+# Real chips knocked off the rocks as they are lasered and ground down. Each
 # tumbles away from the impact; rock cubes then burn up (glow, shrink, gone),
 # coloured vein chips shrink away where they are. They are only dust: the ore
 # you actually collect is the loose crystal pickups (draw_ore), so the chips no
@@ -1270,10 +1367,33 @@ func impact_point(r: Dictionary) -> Vector2:
 const MAX_DEBRIS := 420
 const M_EMBER := 49
 const M_MOLTEN := 31
+const CHIP := ROCK_VOX / VOXEL
 var debris: Array = []      # {p, z, v, vz, a, av, m, tint, s, life, max, ore, hot}
 var debris_i := 0
 var cube_tex := {}          # "mat|size" -> ImageTexture
 var last_t := -1.0
+
+## A chip of rock or ore: a small broken lump, sz voxels across at ROCK_VOX.
+var chip_tex := {}          # "mat|size|variant" -> ImageTexture
+
+func chip(m: int, sz: int, i: int) -> Texture2D:
+	var key := "%d|%d|%d" % [m, sz, i]
+	if not chip_tex.has(key):
+		var rng := RandomNumberGenerator.new()
+		rng.seed = sz * 97 + i * 13
+		var n := sz + 2
+		var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+		var a := Vector2.from_angle(rng.randf() * TAU)
+		var c := (sz - 1) * 0.5
+		for y in range(sz):
+			for x in range(sz):
+				var q := Vector2(x - c, y - c)
+				# a slanted top with its corners knocked off
+				var h := sz * 0.8 + q.dot(a) * 0.7 - maxf(0.0, q.length() - sz * 0.32) * 1.3
+				if h >= 1.0 and q.length() < sz * 0.6:
+					img.set_pixel(x + 1, y + 1, Color8(roundi(h), m, 239, 255))
+		chip_tex[key] = ImageTexture.create_from_image(img)
+	return chip_tex[key]
 
 func cube(m: int, size: int) -> Texture2D:
 	var key := "%d|%d" % [m, size]
@@ -1291,6 +1411,7 @@ func cube(m: int, size: int) -> Texture2D:
 	return cube_tex[key]
 
 func add_debris(d: Dictionary):
+	d.i = randi() % 3
 	d.max = d.life
 	if debris.size() < MAX_DEBRIS:
 		debris.append(d)
@@ -1299,14 +1420,14 @@ func add_debris(d: Dictionary):
 		debris_i = (debris_i + 1) % MAX_DEBRIS
 
 ## A voxel carved off rock `r` at column (i, j), height h (voxels): throw it.
-func spawn_debris(r: Dictionary, i: int, j: int, n: int, m: int, h := 4.0):
+func spawn_debris(r: Dictionary, i: int, j: int, n: int, m: int, h: float, u: float):
 	if g.settings.get("motion", false) and randf() < 0.6:
 		return
 	# only some carved voxels fly: enough to read as rock breaking up without
 	# a cloud that hides the ship and the rock (and fewer cubes to draw)
 	if randf() < 0.65:
 		return
-	var local := (Vector2(i, j) + Vector2(0.5, 0.5) - Vector2(n, n) * 0.5) * VOXEL
+	var local := (Vector2(i, j) + Vector2(0.5, 0.5) - Vector2(n, n) * 0.5) * u
 	var p: Vector2 = r.p + local.rotated(float(r.spin))
 	var out: Vector2 = (p - r.p).normalized()
 	var imp := impact_point(r)
@@ -1316,7 +1437,7 @@ func spawn_debris(r: Dictionary, i: int, j: int, n: int, m: int, h := 4.0):
 	if ore:
 		tint = float(int(r.type) if m != 242 else maxi(0, int(r.get("sec", -1)))) / 255.0
 	var lasered: bool = not g.beams.is_empty() and p.distance_to(imp) < 30.0
-	add_debris({"p": p, "z": h * VOXEL, "v": (away * 0.7 + out * 0.3).normalized().rotated(randf_range(-0.6, 0.6)) * randf_range(14, 42),
+	add_debris({"p": p, "z": h * u, "v": (away * 0.7 + out * 0.3).normalized().rotated(randf_range(-0.6, 0.6)) * randf_range(14, 42),
 		"vz": randf_range(6, 28), "a": randf() * TAU, "av": randf_range(-9, 9), "m": m, "tint": tint,
 		"s": 1 if randf() < 0.8 else 2, "life": randf_range(0.6, 1.2), "max": 0.0, "ore": ore,
 		"hot": randf_range(0.2, 0.5) if lasered and not ore and randf() < 0.3 else 0.0})
@@ -1368,9 +1489,9 @@ func draw_debris(v):
 			sc = 1.0 if f > 0.2 else maxf(0.3, f / 0.2)
 		if zoomed_out:
 			# too small to see their order: batch them with the rocks
-			v.put_ground(cube(m, int(d.s)), d.p - Vector2(0, d.z * v.view_tan), d.a, Color(d.tint, 0, 0, 1), float(d.s) + 1.0)
+			v.put_ground(chip(m, 1 + 2 * int(d.s), int(d.get("i", 0))), d.p - Vector2(0, d.z * v.view_tan), d.a, Color(d.tint, 0, 0, 1), 2.0 * float(d.s) + 2.0, CHIP)
 		else:
-			v.put_tex(cube(m, int(d.s)), d.p, d.a, sc, Color(d.tint, 0, 0, 1), float(d.s) + 1.0, d.z, d.p.y + d.z * 0.01)
+			v.put_tex(chip(m, 1 + 2 * int(d.s), int(d.get("i", 0))), d.p, d.a, sc * CHIP, Color(d.tint, 0, 0, 1), 2.0 * float(d.s) + 2.0, d.z, d.p.y + d.z * 0.01)
 
 ## A rock that vanished since the last frame broke apart: it bursts into
 ## a shower of cubes from its body plus a flash and shock ring.
@@ -1541,11 +1662,11 @@ func _draw_fx():
 		g.ground.draw_fx(fx)
 	if has_station() and g.drawer.visible(Vector2.ZERO, 260):
 		var k2 := 0
-		for l in layer.anchor("vx_station", "dock_lights", Vector2.ZERO, 0.0, g.industry.HUB_SCALE):
+		for l in layer.anchor(hub_name(), "dock_lights", Vector2.ZERO, 0.0, g.industry.HUB_SCALE):
 			if int(t * 8.0) % 12 == k2:
 				halo(l, 7.0, Color(1.0, 0.88, 0.5), 0.8)
 			k2 += 1
-		var bc: Array = layer.anchor("vx_station", "beacon", Vector2.ZERO, 0.0, g.industry.HUB_SCALE)
+		var bc: Array = layer.anchor(hub_name(), "beacon", Vector2.ZERO, 0.0, g.industry.HUB_SCALE)
 		if not bc.is_empty() and fmod(t, 1.4) < 0.18:
 			halo(bc[0], 10.0, Color(1, 0.3, 0.25), 0.8)
 	if has_grinder():
@@ -1823,8 +1944,8 @@ func faction_shield(fac: String, pos: Vector2, radius: float, hit := 0.0):
 # ------------------------------------------------------------ settlements
 # Every planet's station is the same hub, themed per settlement: a livery
 # colour on the safety paint of the hub, buildings and connectors, a module
-# mix, a connector style, decor props in the ring gaps and one landmark out
-# past the outer ring. The colony template (factions colonies) drives it when
+# mix, a connector style, decor props in the ring gaps and one landmark at the
+# end of its own wing, all on one deck (base_deck.gd). The colony template (factions colonies) drives it when
 # there is one; otherwise the planet's environment and seed do.
 
 const LIVERY_SLOT := 63      # tints slot written with the current livery
@@ -1867,11 +1988,12 @@ const ENV_THEMES := {
 	"toxic": ["lime", "vx_lm_greenhouse", "pipe", ["vx_dec_greenhouse", "vx_dec_tanks", "vx_dec_hab", "vx_dec_radiator"]],
 	"magnetic": ["indigo", "vx_lm_elevator", "cable", ["vx_dec_antenna", "vx_dec_hab", "vx_dec_pad", "vx_dec_radiator"]],
 }
-const HUBK := 2.4            # settlement layout scale (matches industry.HUB_SCALE)
 const MOD_POOL := ["vx_struct_power", "vx_struct_terminal", "vx_struct_depot"]
-const MOD_SLOTS := [[Vector2(-92, -34), Vector2(92, -34)], [Vector2(-96, 40), Vector2(96, 40)], [Vector2(-58, -86), Vector2(58, -86)]]
-## Decor sits in the inner ring's gaps (between ring-0 building slots).
-const DECOR_SLOTS := [Vector2(130, 75), Vector2(-130, 75), Vector2(-130, -75), Vector2(130, -75)]
+## Modules stand between the hub and the inner ring, in the gaps its buildings
+## leave (world units); never two alike facing each other.
+const MOD_SLOTS := [[Vector2(212, 124)], [Vector2(-226, 118), Vector2(8, -236)], [Vector2(-206, -132), Vector2(228, -116)]]
+## Decor sits further out in the same gaps, some nearer than others.
+const DECOR_SLOTS := [Vector2(318, 178), Vector2(-352, 206), Vector2(-306, -186), Vector2(342, -192)]
 
 var liv := Color(0, 0, 0, 1)   # tint colour that selects the livery slot
 var looks := {}                # cache key -> look
@@ -1912,16 +2034,20 @@ func look(wi: int) -> Dictionary:
 		lk.landmark = "vx_lm_rockhold"
 	# the colony's own landmark is its headline piece: drawn larger
 	lk["land_sc"] = 1.4 if lk.landmark in ["vx_lm_rockhold", "vx_lm_logihub"] else 1.0
-	# modules: one model per level, mirrored pair, drawn from the theme's pool
+	# modules: more with each level, each drawn from the theme's pool
 	var pool: Array = th[4] if th.size() > 4 else MOD_POOL
 	var mods: Array = []
 	var off := rng.randi() % pool.size()
-	for i in range(MOD_SLOTS.size()):
-		var m: String = pool[(off + i) % pool.size()]
-		if not layer.has_sprite(m):
-			m = MOD_POOL[i]
-		var sc := (0.42 if m != "vx_struct_shipyard" else 0.3) * HUBK
-		mods.append([[m, MOD_SLOTS[i][0] * HUBK, sc], [m, MOD_SLOTS[i][1] * HUBK, sc]])
+	var q := 0
+	for slots in MOD_SLOTS:
+		var row: Array = []
+		for at in slots:
+			var m: String = pool[(off + q) % pool.size()]
+			if not layer.has_sprite(m):
+				m = MOD_POOL[q % MOD_POOL.size()]
+			row.append([m, at, 0.86 if m != "vx_struct_shipyard" else 0.68])
+			q += 1
+		mods.append(row)
 	lk["mods"] = mods
 	# decor: shuffled theme pool across the ring gaps, grown with station level
 	var dpool: Array = (th[3] as Array).duplicate()
@@ -1932,12 +2058,13 @@ func look(wi: int) -> Dictionary:
 		dpool[j] = tmp
 	var decor: Array = []
 	for i in range(DECOR_SLOTS.size()):
-		decor.append([dpool[i % dpool.size()], DECOR_SLOTS[i] * HUBK, (DECOR_SLOTS[i]).angle() + PI * 0.5 + rng.randf_range(-0.2, 0.2)])
+		decor.append([dpool[i % dpool.size()], DECOR_SLOTS[i], (DECOR_SLOTS[i]).angle() + PI * 0.5 + rng.randf_range(-0.2, 0.2)])
 	lk["decor"] = decor
-	# landmark above the hub, past the outer ring, on the clear planet side
-	# (the belt and the megastructures lie below)
-	var la := deg_to_rad([-60.0, -76.0, -104.0, -120.0][rng.randi() % 4])
-	lk["land_pos"] = Vector2.from_angle(la) * 820.0
+	# landmark above the hub, at the end of a wing between the outer ring's
+	# buildings, on the clear planet side (the belt and the megastructures
+	# lie below)
+	var la := deg_to_rad([-60.0, -90.0, -120.0][rng.randi() % 3])
+	lk["land_pos"] = Vector2.from_angle(la) * 580.0
 	lk["land_ang"] = [0.0, PI * 0.5, PI, PI * 1.5][rng.randi() % 4]
 	# a pair of small props flank the landmark
 	var side := Vector2.from_angle(la).orthogonal()
@@ -1962,15 +2089,18 @@ func draw_settlement(v, lk: Dictionary, lvl: int):
 		var d: Array = lk.decor[i]
 		if v.has_sprite(d[0]) and g.drawer.visible(d[1], 60):
 			v.put(d[0], d[1], d[2], 1.5, liv)
+			v.shadow(d[0], d[1], d[2], 1.5, BaseDeck.SHADE)
 	var lp: Vector2 = lk.land_pos
 	var lsc := float(lk.get("land_sc", 1.0))
 	if v.has_sprite(lk.landmark) and g.drawer.visible(lp, 120.0 * lsc):
 		v.put(lk.landmark, lp, lk.land_ang, lsc, liv)
+		v.shadow(lk.landmark, lp, lk.land_ang, lsc, BaseDeck.SHADE)
 		for b in v.anchor(lk.landmark, "beacon", lp, lk.land_ang, lsc):
 			v.add_light(b, 40.0, 90.0, livery_color().lightened(0.3), 0.5)
 	for f in lk.flank:
 		if v.has_sprite(f[0]) and g.drawer.visible(f[1], 40):
 			v.put(f[0], f[1], 0.0, 1.0, liv)
+			v.shadow(f[0], f[1], 0.0, 1.0, BaseDeck.SHADE)
 
 const CABLE_LIFT := 40.0     # cable height above the plane (world units)
 const CAR_LIFT := 30.0       # gondola centre height
