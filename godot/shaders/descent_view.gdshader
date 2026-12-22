@@ -36,6 +36,9 @@ uniform sampler2D hd_misc : filter_linear_mipmap, repeat_disable;
 uniform float hd_on = 0.0;
 uniform float hd_F = 1024.0;
 uniform float hd_G = 8.0;
+uniform sampler2D city_tex : filter_linear_mipmap, repeat_disable;   // a capital from the air (city_air.gd)
+uniform vec4 city_at = vec4(0.0);    // its middle from the camera's foot (km: x right, y ahead) and size; 0 = none
+uniform float city_sea = 0.0;        // 1 = it stands in the sea, 0 = on dry land
 uniform mat3 hd_basis = mat3(1.0);   // local (east, north, up) -> planet directions
 
 vec3 hd_cube_uv(vec3 d) {
@@ -171,6 +174,14 @@ void fragment() {
 		float hx = terrain(q + vec2(e, 0.0), px);
 		float hy = terrain(q + vec2(0.0, e), px);
 		float relief = biome == 1 ? 3.2 : 1.6;
+		if (city_at.z > 0.0 && biome == 0) {     // the ground a city was built on
+			vec2 cd = (P.xy - city_at.xy) / city_at.zw;
+			float site = 1.0 - smoothstep(0.45, 1.5, length(cd * vec2(1.0, 0.6)));
+			float want = city_sea > 0.5 ? 0.47 : 0.53;
+			h = mix(h, want + (h - 0.5) * 0.08, site);
+			hx = mix(hx, want + (hx - 0.5) * 0.08, site);
+			hy = mix(hy, want + (hy - 0.5) * 0.08, site);
+		}
 		// soften the relief from far away so the sphere shape dominates
 		relief *= mix(1.0, 0.35, smoothstep(40.0, 400.0, t));
 		vec2 g = vec2(hx - h, hy - h) / e;
@@ -187,6 +198,7 @@ void fragment() {
 			hd_sea = smoothstep(0.03, 0.12, hd_alb.b - max(hd_alb.r, hd_alb.g * 0.9));
 			n = normalize(mix(n, N0, hd_w * max(hd_sea, 0.6)));
 			sea = mix(sea ? 1.0 : 0.0, hd_sea, hd_w) > 0.5;
+			if (city_at.z > 0.0 && t < 60.0) sea = h < 0.5;
 		}
 		vec3 L = sun_n();
 		float diff = max(dot(n, L), 0.0);
@@ -217,6 +229,13 @@ void fragment() {
 			vec2 sq = q + L.xy / max(L.z, 0.2) * cloud_alt;
 			shade = 1.0 - 0.55 * clouds(sq, px);
 		}
+		vec4 town = vec4(0.0);
+		if (city_at.z > 0.0) {
+			vec2 cuv = (P.xy - city_at.xy) / city_at.zw + 0.5;
+			cuv.y = 1.0 - cuv.y;
+			if (cuv.x > 0.0 && cuv.x < 1.0 && cuv.y > 0.0 && cuv.y < 1.0) town = texture(city_tex, cuv);
+			if (town.a > 0.3) sea = false;
+		}
 		vec3 amb = atmo > 0.5 ? vec3(0.32, 0.42, 0.6) : vec3(0.05, 0.055, 0.07);
 		col = alb * (amb * (0.55 + 0.45 * n.z) + vec3(1.0, 0.95, 0.86) * 1.25 * diff * shade);
 		if (sea) {
@@ -232,6 +251,8 @@ void fragment() {
 		}
 		// airless terminator bite and long crater shadows
 		if (biome == 1) col *= 0.75 + 0.35 * smoothstep(-0.05, 0.3, dot(n, L));
+		// the city: its own lights, brighter than the ground round it
+		col = mix(col, town.rgb * 1.25, town.a);
 		// haze
 		if (atmo > 0.5) {
 			float dens = exp(-alt / 9.0) * 0.06 + 0.0025;
@@ -251,6 +272,10 @@ void fragment() {
 				if (hd_c > 0.001) {
 					vec3 Nc = normalize(Pc - C);
 					c = mix(c, textureLod(hd_misc, hd_uv(Nc), 1.0).r, hd_c);
+				}
+				if (city_at.z > 0.0) {     // the clouds part over the city
+					vec2 cd = (Pc.xy - city_at.xy * (1.0 - cloud_alt / max(alt, 7.0))) / (city_at.zw * 0.75);
+					c *= smoothstep(0.35, 0.95, length(cd * vec2(1.0, 0.6)));
 				}
 				float self = clouds(cq + L.xy * 1.2, cpx);
 				vec3 ccol = mix(vec3(0.62, 0.68, 0.78), vec3(1.0, 0.99, 0.97), clamp(1.0 - self * 0.6 + diff * 0.2, 0.0, 1.0));

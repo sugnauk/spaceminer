@@ -1,0 +1,114 @@
+extends RefCounted
+## A capital city seen from high up: a small picture painted from the same
+## outline, streets, river and districts you walk (city_form.gd), laid on the
+## ground under your ship on the way down and up (descent.gd,
+## descent_view.gdshader). One tile of the city is PX pixels.
+
+const Form := preload("res://src/planets/city_form.gd")
+const PX := 2
+const KM := 0.021                   # one tile, seen from the air (stretched: you can make it out from orbit)
+
+## Liquids by liquid.gd kind (what fills the river, moat or sea).
+const LIQ := {0: Color("#0f3a5c"), 1: Color("#12415f"), 3: Color("#3f5a24"), 4: Color("#2c4a66"), 5: Color("#ff6a1c"), 7: Color("#7c4fd0")}
+const ROOF := {"neon": Color("#262a3d"), "rust": Color("#3a2a26"), "ice": Color("#55677a"), "glass": Color("#33304f"), "sand": Color("#5d4a34")}
+const LIT := {"neon": [Color("#58e0ff"), Color("#ff6ad0"), Color("#ffb45a")], "rust": [Color("#ff8a3a"), Color("#ffc46a"), Color("#ff5a3a")], "ice": [Color("#bff0ff"), Color("#ffd9a0"), Color("#7cc8ff")],
+	"glass": [Color("#c79bff"), Color("#7ce8ff"), Color("#ff9be8")], "sand": [Color("#ffc46a"), Color("#ffe2a8"), Color("#5ad8e0")]}
+const GLOW := {"port": Color("#8a8f9c"), "market": Color("#ff5ab4"), "show": Color("#4cc4f0")}
+
+static func size_km(site: Dictionary) -> Vector2:
+	var form: Dictionary = Form.FORMS[Form.form_of(site)]
+	return Vector2(Form.width(form), Form.H) * KM
+
+static func at_sea(site: Dictionary) -> bool:
+	return bool(Form.FORMS[Form.form_of(site)].get("sea", false))
+
+static func paint(site: Dictionary) -> Image:
+	var form: Dictionary = Form.FORMS[Form.form_of(site)]
+	var ar := Form.areas(form)
+	var W := Form.width(form)
+	var H: int = Form.H
+	var ins := Form.mask(form, W)
+	var street := Form._streets(form, ar, ins, W)
+	# how near the city a tile is, 0..1, for the sea or moat and its glow
+	var near := Image.create_from_data(W, H, false, Image.FORMAT_L8, _white(ins))
+	var reach := 26 if form.get("sea", false) else 12
+	near.resize(maxi(2, W / reach), maxi(2, H / reach), Image.INTERPOLATE_BILINEAR)
+	near.resize(W, H, Image.INTERPOLATE_CUBIC)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(site.get("seed", 1)) ^ 0x3a1
+	var roof: Color = ROOF[str(form.look)]
+	var lit: Array = LIT[str(form.look)]
+	var liq: Color = LIQ.get(int(form.liquid), LIQ[0])
+	var wet := bool(form.get("sea", false)) or int(form.get("moat", 0)) > 0
+	var img := Image.create(W * PX, H * PX, false, Image.FORMAT_RGBA8)
+	for y in range(H):
+		for x in range(W):
+			var i := y * W + x
+			var c := roof
+			var spark := 0.0
+			if ins[i] == 0 and street[i] == 0:
+				var k := near.get_pixel(x, y).r
+				if wet and k > 0.02:
+					img.fill_rect(Rect2i(x * PX, y * PX, PX, PX), Color(liq, smoothstep(0.02, 0.2, k)))
+				continue
+			if street[i] == 1:
+				c = Color("#e8b070").lerp(lit[0], 0.35) * (0.62 if (x + y) % 3 != 0 else 0.95)
+			else:
+				# blocks of housing, a shade each, lit windows on them
+				var b := hash(Vector2i(x / 5, y / 4)) % 100
+				c = roof * (0.7 + 0.006 * float(b))
+				if x % 5 == 0 or y % 4 == 0:
+					c = roof * 0.45
+				spark = 0.3
+				if y < 9:
+					c = lit[b % 3] * 0.5           # the skyline towers
+			for px in range(PX):
+				for py in range(PX):
+					var q := c
+					if spark > 0.0 and rng.randf() < spark:
+						q = (lit[rng.randi() % 3] as Color) * rng.randf_range(0.6, 1.0)
+					img.set_pixel(x * PX + px, y * PX + py, Color(q, 1.0))
+	for r in Form._river(form, ar, W):
+		_water(img, r, liq, ins, W)
+	for a in ar:
+		_district(img, a, liq, lit, rng)
+	# the train line along the back
+	for x in range(W):
+		if ins[11 * W + x] == 1:
+			img.fill_rect(Rect2i(x * PX, 10 * PX, PX, PX), Color("#e8f4ff") if x % 4 < 3 else Color("#5a6a80"))
+	return img
+
+static func _white(ins: PackedByteArray) -> PackedByteArray:
+	var out := ins.duplicate()
+	for i in range(out.size()):
+		out[i] = out[i] * 255
+	return out
+
+## Rivers: over the city and a little way out into the country.
+static func _water(img: Image, r: Rect2i, liq: Color, ins: PackedByteArray, W: int):
+	for y in range(maxi(0, r.position.y), mini(Form.H, r.end.y)):
+		for x in range(maxi(0, r.position.x), mini(W, r.end.x)):
+			var a := 1.0 if ins[y * W + x] == 1 else 0.8
+			img.fill_rect(Rect2i(x * PX, y * PX, PX, PX), Color(liq, a))
+
+static func _district(img: Image, a: Dictionary, liq: Color, lit: Array, rng: RandomNumberGenerator):
+	var r: Rect2i = a.r
+	var glow: Color = GLOW[str(a.d)]
+	var from := r.position + Vector2i(2, 14)
+	img.fill_rect(Rect2i(from * PX, (r.end - from - Vector2i(2, 2)) * PX), Color(glow.darkened(0.72), 1.0))
+	# terraces: a lit edge at each step
+	for y in range(from.y, r.end.y - 2, 13):
+		img.fill_rect(Rect2i(Vector2i(from.x, y) * PX, Vector2i(r.size.x - 4, 1) * PX), Color(glow, 1.0))
+	if str(a.d) == "port":
+		for i in range(10):
+			var c := Vector2(r.position.x + 30 + (i % 5) * (r.size.x - 60) / 4.0, 62.0 + float(i / 5) * 30.0) * PX
+			for y in range(-12, 13):
+				for x in range(-12, 13):
+					var d := Vector2(x, y).length()
+					if d <= 12.0:
+						img.set_pixelv(Vector2i(c) + Vector2i(x, y), Color("#ffd45a") if d > 9.5 else Color("#4a4d58"))
+	else:
+		for i in range(420):
+			img.set_pixel(rng.randi_range(from.x * PX, (r.end.x - 3) * PX), rng.randi_range(from.y * PX, (r.end.y - 3) * PX), (lit[i % 3] as Color) if i % 2 == 0 else glow)
+	if str(a.d) == "market":
+		img.fill_rect(Rect2i(Vector2i(r.position.x, Form.RIVER.x) * PX, Vector2i(r.size.x, Form.RIVER.y - Form.RIVER.x) * PX), Color(liq, 1.0))
