@@ -15,7 +15,7 @@ func _init(tests):
 
 func suites() -> Array:
 	return [test_board_posts, test_space_classic, test_convoy, test_blockade, test_mining_under_fire,
-		test_foot_types, test_foot_failures, test_merc, test_cargo, test_risk_trade, test_record, test_tiers, test_tiers_more, test_tier_places, test_playtest_fixes, test_contract_tabs, test_audit_board, test_contract_board, test_outlaw_port, test_story, test_story_forges, test_briefings, test_twists, test_foot_twists, test_deserted_power, test_dark_caves, test_facility_stealth, test_bunker_assault, test_planet_jobs]
+		test_foot_types, test_foot_failures, test_merc, test_cargo, test_risk_trade, test_record, test_tiers, test_tiers_more, test_tier_places, test_playtest_fixes, test_contract_tabs, test_audit_board, test_contract_board, test_outlaw_port, test_story, test_story_forges, test_briefings, test_twists, test_foot_twists, test_deserted_power, test_dark_caves, test_facility_stealth, test_bunker_assault, test_site_depth, test_planet_jobs]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -746,6 +746,50 @@ func test_tiers():
 		if int(e.get("tier", -1)) >= 0:
 			cats[str(e.key).get_slice(":", 0)] = true
 	ok(cats.has("job") and cats.has("ground") and cats.has("merc"), "the Contracts app shows a difficulty on space, on-foot and merc work (%s)" % ", ".join(cats.keys()))
+
+## Height and layers in every kind of site (stations/site_depth.gd): its
+## models exist, nothing round a room hides its floor, platforms swallow or
+## miss what stands there, and the tall pieces block no way through.
+func test_site_depth():
+	t.fresh()
+	for ty in ["clear", "vault", "raid", "defend", "bounty"]:
+		for seed_v in [4242, 77]:
+			var room = _board(ty, seed_v)
+			if room == null:
+				continue
+			var d = room.sdepth
+			var where := "%s %d" % [ty, seed_v]
+			var gone := {}
+			for m in d.mass:
+				if room.vox.sprite(m[0]) == null:
+					gone[m[0]] = true
+			for pr in room.props:
+				if room.vox.sprite(pr[0]) == null:
+					gone[pr[0]] = true
+			ok(d.mass.size() > 400 and gone.is_empty(), "%s: the site is cut into something, every model there %s" % [where, str(gone.keys())])
+			var hides := 0
+			var vt := tan(deg_to_rad(room.view_deg))
+			for q in d.high:
+				for u in range(1, 5):
+					if room.tiles.has(q - Vector2i(0, u)) and float(d.high[q]) * 1.5 * vt > (u - 1) * room.T + 8.0:
+						hides += 1
+			ok(hides == 0, "%s: nothing stands over the floor behind it (%d)" % [where, hides])
+			var cut := 0
+			for r: Rect2 in d.isles:
+				for c: Rect2 in room.solids + room.covers:
+					if c.intersects(r) and not r.encloses(c):
+						cut += 1
+				ok(is_equal_approx(d.rise(r.get_center()), d.ISLE_Z) and d.rise(r.end + Vector2(40, 40)) == 0.0, "%s: a platform stands above the floor" % where)
+			ok(cut == 0, "%s: no platform edge runs through a prop" % where)
+			var with: int = d._reached()
+			var solids: Array = room.solids.duplicate()
+			for pr in room.props:
+				if "_stand" in str(pr[0]):
+					room.solids = room.solids.filter(func(c): return not c.has_point(pr[1]))
+			room.build_nav()
+			ok(with == d._reached(), "%s: the tall pieces shut no room off (%d of %d reached)" % [where, with, d._reached()])
+			room.solids = solids
+			_leave(room)
 
 ## Board an on-foot clear contract at a tier (1-5) here.
 func _board_tier(ty: String, tier: int) -> Variant:

@@ -1,0 +1,11 @@
+{
+ "name": "vx_sd_fc_chan",
+ "voxel": 1.5,
+ "w": 18,
+ "h": 18,
+ "pad": 1,
+ "depth": 15,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

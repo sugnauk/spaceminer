@@ -356,7 +356,7 @@ func close(e: Dictionary, win := ""):
 		g.wranks.on_battle(str(e.ally), held)
 	var flag := str(e.get("flag", ""))
 	if win != "" and (int(e.kills) >= 4 or flag != "") and g.get("news") != null:
-		var did := "" if flag == "" else (" and struck the blow that finished their flagship" if flag == "blow" else " and helped bring down their flagship")
+		var did := "" if flag == "" else (" and bombed the reactor of their titan" if flag == "titan" else " and struck the blow that finished their flagship" if flag == "blow" else " and helped bring down their flagship")
 		g.news.report("you", "Battle of %s: the %s beat the %s. You brought down %d ship%s for the %s%s" % [g.battle.place(e), fac_short(win), fac_short(g.battle.other(e, win)), int(e.kills), "" if int(e.kills) == 1 else "s", fac_short(str(e.ally)), did],
 			[int(e.si)], {"hist": true, "mine": true})
 
@@ -372,6 +372,10 @@ func _on_destroyed(info: Dictionary):
 	var side := str(info.get("side", info.get("who", "")))
 	var goal := str(info.get("goal", ""))
 	var yours: bool = str(info.get("by", "")) == "you"
+	if goal in g.titans.PARTS:
+		if g.battle.live(e):
+			g.titans.on_down(e, side, goal, yours, bool(info.get("assist", false)), info.p)
+		return
 	if goal != "":
 		g.bgoals.on_down(e, side, goal, yours, bool(info.get("assist", false)))
 		if goal == "pylon":

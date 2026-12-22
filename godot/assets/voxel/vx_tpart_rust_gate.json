@@ -1,0 +1,12 @@
+{
+ "name": "vx_tpart_rust_gate",
+ "voxel": 1.5,
+ "w": 28,
+ "h": 36,
+ "pad": 1,
+ "depth": 22,
+ "volume_atlas": true,
+ "fine": 1.6,
+ "anchors": {},
+ "parts": {}
+}

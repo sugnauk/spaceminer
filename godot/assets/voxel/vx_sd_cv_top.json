@@ -1,0 +1,11 @@
+{
+ "name": "vx_sd_cv_top",
+ "voxel": 1.5,
+ "w": 18,
+ "h": 18,
+ "pad": 1,
+ "depth": 31,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

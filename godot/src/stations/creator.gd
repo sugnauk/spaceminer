@@ -399,7 +399,7 @@ func _tiles(os: Array):
 	for i in range(os.size()):
 		var o: Dictionary = os[i]
 		cells.append(_cell_look(o))
-		var t := Tile.new(self, o, i, Vector2(tw, tw * (1.3 if cell_body else 0.9) + 38.0))
+		var t := Tile.new(self, o, i, Vector2(tw, tw * (1.3 if cell_body else 1.05) + 38.0))
 		gr.add_child(t)
 		tiles.append(t)
 	box.add_child(gr)
@@ -443,20 +443,22 @@ func _draw_sheet():
 	g.personal.apply_tints(sheet_vox)
 	cell_cols = mini(6, maxi(1, cells.size()))
 	var rows := ceili(float(cells.size()) / cell_cols)
-	var ch := int(CELL * (1.3 if cell_body else 0.9))
+	var ch := int(CELL * (1.3 if cell_body else 1.05))
 	sheet.size = Vector2i(cell_cols * CELL, rows * ch)
 	sheet.render_target_update_mode = SubViewport.UPDATE_ONCE
 	sheet_vox.queue_redraw()
 
 func cell_rect(i: int) -> Rect2:
-	var sz := Vector2(CELL, int(CELL * (1.3 if cell_body else 0.9)))
+	var sz := Vector2(CELL, int(CELL * (1.3 if cell_body else 1.05)))
 	return Rect2(Vector2(i % cell_cols, i / cell_cols) * sz, sz)
 
 func _draw_cells(v):
 	var sq := cos(atan(Doll.VIEW_TAN))
 	var up: float = sq * Doll.VIEW_TAN
 	var ch := cell_rect(0).size.y
-	var z: float = ch * 0.86 / (Doll.BODY_H * up) if cell_body else ch * 0.92 / (17.0 * up)
+	var near: bool = section() in ["eyes", "brow", "mark", "head", "extra"]
+	var span := 15.0 if near else 22.0      # how much of the head's height a tile shows
+	var z: float = ch * 0.86 / (Doll.BODY_H * up) if cell_body else ch * 0.92 / (span * up)
 	v.scale = Vector2(z, z * sq)
 	for i in range(cells.size()):
 		var r := cell_rect(i)
@@ -466,7 +468,7 @@ func _draw_cells(v):
 			# a pack is worn on the back: show that side
 			g.personal.draw(v, p, (-PI * 0.5 + 0.5) if section() == "pack" else PI * 0.5 + 0.35, 0.0, float(i), "idle", cells[i])
 		else:
-			Personal.draw_head(v, p, PI * 0.5 + 0.45, 0.0, float(i), cells[i])
+			Personal.draw_head(v, p, PI * 0.5 + (0.2 if near else 0.45), 0.0, float(i), cells[i])
 
 ## One option: its picture, name and what it costs or whether it's on you.
 class Tile extends Button:

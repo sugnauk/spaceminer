@@ -18,7 +18,8 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func test_catalogue():
-	ok(Suits.SET_ORDER.size() == 18 and Suits.SETS.size() == 18, "18 suit sets")
+	ok(Suits.SET_ORDER.size() == 24 and Suits.SETS.size() == 24, "24 suit sets")
+	ok(range(24).all(func(i): return int(Suits.SETS[Suits.SET_ORDER[i]].cls) == i / Suits.PER_CLASS), "the order lists them class by class")
 	for c in range(3):
 		var n := 0
 		var tiers := {}
@@ -26,7 +27,7 @@ func test_catalogue():
 			if int(Suits.SETS[k].cls) == c:
 				n += 1
 				tiers[int(Suits.SETS[k].tier)] = int(tiers.get(int(Suits.SETS[k].tier), 0)) + 1
-		ok(n == 6 and tiers.size() == 3 and tiers.values().all(func(x): return x == 2), "%s: two sets in each of three tiers" % Suits.CLASS_NAMES[c])
+		ok(n == Suits.PER_CLASS and tiers.size() == 3 and tiers.values().all(func(x): return x >= 2), "%s: two or more sets in each of three tiers" % Suits.CLASS_NAMES[c])
 	var missing: Array = []
 	for k in Suits.SET_ORDER:
 		for nm in ["vx_chr_helmet_" + k, "vx_chr_torso_" + k]:

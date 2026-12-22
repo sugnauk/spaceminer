@@ -1,0 +1,14 @@
+{
+ "name": "vx_warhulk_b_0",
+ "voxel": 1.5,
+ "w": 122,
+ "h": 242,
+ "pad": 1,
+ "depth": 44,
+ "volume_atlas": true,
+ "fine": 1.6,
+ "piece": 0,
+ "pieces": 2,
+ "anchors": {},
+ "parts": {}
+}
