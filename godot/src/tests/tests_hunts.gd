@@ -219,10 +219,14 @@ func test_event_from_battle():
 	ok(not g.gevents.event_at(g.gevents.battle_planet(int(inc.to))).is_empty(), "battle: and the fleet that lands is a battle you can join")
 
 ## Fly to the event's battle line and let the fleets form up.
-func _at_line() -> Dictionary:
+## `siege`: a full siege with titans, or a border clash (galaxy/titans.gd);
+## null leaves it to the system it is in.
+func _at_line(siege = null) -> Dictionary:
 	var e := _event()
 	if e.is_empty():
 		return e
+	if siege != null:
+		e.siege = siege
 	# sized like a real border fleet
 	g.galaxy.state().contested[str(e.si)].s = 200.0
 	g.galaxy.state().strength[str(e.si)] = 130.0
@@ -531,14 +535,6 @@ func test_battle_goals():
 	g.abilities.st().charge = 0.0
 
 ## Stage 6: the flagships come forward behind their pylons.
-## A battle where you are that is a full siege (galaxy/titans.gd).
-func _siege() -> Dictionary:
-	var e := _event()
-	if e.is_empty():
-		return e
-	e.siege = true
-	return _at_line()
-
 func _wreck_part(e: Dictionary, side: String, goal: String):
 	for p in g.titans.parts(e, side):
 		if str(p.goal) == goal:
@@ -547,7 +543,7 @@ func _wreck_part(e: Dictionary, side: String, goal: String):
 			return
 
 func test_titans():
-	var e := _siege()
+	var e := _at_line(true)
 	if e.is_empty():
 		ok(false, "titans: event for the siege test")
 		return
@@ -591,7 +587,7 @@ func test_titans():
 	q.stats.hits = 0
 
 func test_trench_run():
-	var e := _siege()
+	var e := _at_line(true)
 	if e.is_empty():
 		ok(false, "trench: event for the trench run test")
 		return
@@ -641,12 +637,10 @@ func test_trench_run():
 	ok(q.parts(e, foe).is_empty(), "trench: nothing comes back on a dead titan")
 
 func test_wreck_field():
-	var e := _event()
+	var e := _at_line(false)
 	if e.is_empty():
 		ok(false, "wrecks: event for the wreck field test")
 		return
-	e.siege = false
-	_at_line()
 	var q = g.titans
 	g.battle.step(e, 0.05)
 	ok(not q.has(e) and g.titans.hud(e).is_empty(), "wrecks: no titans in a border clash")

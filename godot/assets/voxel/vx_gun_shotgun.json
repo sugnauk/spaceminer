@@ -1,7 +1,7 @@
 {
  "name": "vx_gun_shotgun",
  "voxel": 1.5,
- "w": 32,
+ "w": 36,
  "h": 16,
  "pad": 1,
  "depth": 12,

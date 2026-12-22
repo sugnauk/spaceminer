@@ -114,7 +114,7 @@ PACKS = {
     "satchel": (0, "wood_warm2", "wood_warm", "gold2"),
     "harness": (0, "gunmetal", "gunmetal2", "orange"),
     "sling": (0, "corv_navy", "corv_navy2", "corv_gold"),
-    "fieldpack": (1, "olive", "olive2", "wood_warm2"),
+    "fieldpack": (1, "atlas_green", "atlas_green2", "wood_warm2"),
     "mule": (2, "steel2", "gunmetal", "hazard"),
 }
 
@@ -751,41 +751,147 @@ def loose_helmet(style):
 # --------------------------------------------------------------- backpacks
 
 
+def roll(m, x, z, r, y0, y1, mat, end, strap):
+    """A blanket or tarp rolled up across the back: straps round it and the
+    spiral showing at each end."""
+    c = np.hypot(X - x, Z - z)
+    s = (c < r) & (Y > y0) & (Y < y1)
+    put(m, s, mat)
+    cap = s & ((Y < y0 + 1) | (Y > y1 - 1))
+    put(m, cap & (c < r - 1), end)
+    put(m, cap & (c < r - 2), mat)
+    for y in (y0 + 3, y1 - 4):
+        put(m, (c < r + 0.6) & (Y > y) & (Y < y + 1), strap)
+
+
+def buckle(m, x, y, z, mat="gold"):
+    m.box(x - 1, y - 1, z, x, y + 1, z + 2, mat)
+
+
+def lantern(m, x, y, z, glow="window"):
+    """A little storm lantern on a hook."""
+    m.box(x - 1.5, y - 1.5, z, x + 1.5, y + 1.5, z + 5, "gunmetal2")
+    m.box(x - 1.5, y - 0.5, z + 1, x + 1.5, y + 0.5, z + 4, glow)
+    m.box(x - 0.5, y - 1.5, z + 1, x + 0.5, y + 1.5, z + 4, glow)
+    m.box(x - 0.5, y - 0.5, z + 5, x + 0.5, y + 0.5, z + 7, "brass")
+
+
 def pack(key):
-    """Backpacks on the back, behind the torso armour (fine x -18..-6).
-    The gunrunner harness carries a second big gun instead of much kit:
-    a slim frame with two rifle clamps at the shoulders."""
+    """Backpacks on the back, behind the torso armour (fine x -18..-6), the
+    outside facing -x. Each is a kit bag somebody lives out of: the bag
+    itself, its straps and buckles, then what is tied on. The gunrunner
+    harness carries a second big gun instead of much kit: a slim frame with
+    two rifle clamps at the shoulders."""
     cls, main, main2, trim = PACKS[key]
     m = _model()
-    if key == "satchel":
-        rbox(m, -12, -4, 16, -6, 4, 26, main)
-        m.box(-12, -4, 24, -6, 4, 26, main2)                       # flap
-        m.box(-12, -1, 20, -11, 1, 22, trim)                       # buckle
-    elif key == "harness":
-        seg(m, (-6.0, 6.0, 27.0), (-6.0, -5.0, 15.0), 0.8, main)   # crossed straps
-        seg(m, (-6.0, -6.0, 27.0), (-6.0, 5.0, 15.0), 0.8, main)
-        m.box(-9, -3, 17, -6, 3, 23, main2)                        # pouch
-        for sg in (1, -1):
-            m.box(-10, 4 * sg - (2 if sg < 0 else 0), 24, -7, 4 * sg + (2 if sg > 0 else 0), 27, "gunmetal2")   # clamps
-            m.box(-10, 4 * sg - (2 if sg < 0 else 0), 26, -9, 4 * sg + (2 if sg > 0 else 0), 27, trim)
-    elif key == "sling":
-        rbox(m, -12, -6, 18, -6, 2, 28, main)
-        m.box(-12, -6, 26, -6, 2, 28, trim)
-        m.box(-8, 2, 18, -6, 6, 26, main2)                         # strap
-    elif key == "fieldpack":
-        rbox(m, -14, -6, 14, -6, 6, 28, main)
-        m.box(-14, -6, 26, -6, 6, 28, main2)
-        sym(m, -14, 5, 16, -10, 7, 24, main2)                      # side pouches
-        m.box(-14, -2, 14, -12, 2, 18, "orange")                   # bedroll tag
-        m.box(-12, -6, 28, -8, 6, 31, "olive2")                    # bedroll
-    else:  # mule: an open frame with a cargo case strapped on
-        for y in (-6, 4):
-            m.box(-16, y, 10, -14, y + 2, 34, trim)
-            m.box(-8, y, 10, -6, y + 2, 34, "gunmetal")
-        m.box(-16, -6, 32, -6, 6, 34, "gunmetal")
-        m.box(-14, -6, 14, -8, 6, 30, main)                        # case
-        m.box(-14, -4, 20, -8, 4, 22, "orange")
-        m.box(-16, -2, 24, -14, 2, 28, "lamp_amber")
+    if key == "satchel":                   # a leather bag, a skull on the flap, a red blanket on top
+        rbox(m, -12, -5, 14, -6, 5, 25, main)
+        m.box(-12, -5, 14, -6, 5, 15, "bark2", only_solid=True)
+        rbox(m, -13, -5, 18, -6, 5, 26, main2)                      # the flap, hanging over the front
+        m.box(-13, -5, 18, -12, 5, 19, trim, only_solid=True)
+        m.g[(X < -12) & (np.abs(Y) > 3) & (Z < 20) & (Z > 17)] = 0  # its cut corners
+        F.emblem(m, 26, "ivory", face="back")
+        for y in (-4, 4):
+            m.box(-13, y - 0.5, 15, -12, y + 0.5, 18, "bark2")
+            buckle(m, -12, y, 16, trim)
+        roll(m, -9, 28, 2.6, -7, 7, "war_red", "war_red2", "bark2")
+        rbox(m, -11, 5, 14, -7, 8, 20, main)                        # a tin cup and a side pocket
+        m.box(-11, 5, 19, -7, 8, 20, trim, only_solid=True)
+        rbox(m, -11, -8, 14, -8, -5, 18, "steel")
+        m.box(-10, -7, 17, -9, -6, 18, "dark")
+    elif key == "harness":                 # a gun frame: crossed straps, a skull plate, a rack of shells
+        seg(m, (-7.0, 7.0, 28.0), (-7.0, -6.0, 13.0), 1.1, "wood_warm2")
+        seg(m, (-7.0, -7.0, 28.0), (-7.0, 6.0, 13.0), 1.1, "wood_warm2")
+        m.box(-8, -7, 24, -6, 7, 26, main)
+        rbox(m, -10, -4, 16, -6, 4, 25, main2)
+        put(m, (X < -9) & (np.abs(Y) < 4) & (Z > 16) & (Z < 17), trim, only_solid=True)
+        F.emblem(m, 25, "ivory", face="back")
+        for y in range(-7, 7, 2):                                   # shells along the bottom strap
+            m.box(-9, y, 11, -7, y + 1, 16, "war_red")
+            m.box(-9, y, 11, -7, y + 1, 12, "brass")
+        m.box(-8, -7, 13, -7, 7, 14, "wood_warm2")
+        for sg in (1, -1):                                          # clamps: a jaw each side with a sprung lip
+            y0, y1 = sorted((5 * sg, 9 * sg))
+            rbox(m, -11, y0, 23, -7, y1, 28, main)
+            m.box(-11, y0 + 1, 25, -9, y1 - 1, 28, "dark")
+            m.box(-12, y0, 23, -11, y1, 24, trim)
+            m.box(-11, y0, 27, -10, y0 + 1, 29, trim)
+            m.box(-11, y1 - 1, 27, -10, y1, 29, trim)
+    elif key == "sling":                   # a courier's case with gold wings and its map tubes
+        for y, z, c, cap in ((3, 34, "ivory", "corv_gold"), (6, 31, "fabric_rust", "corv_gold")):
+            seg(m, (-9.0, y - 7.0, 15.0), (-9.0, y, z), 1.5, c)
+            seg(m, (-9.0, y - 0.3, z - 1.0), (-9.0, y, z), 1.55, cap)
+        rbox(m, -13, -7, 14, -6, 4, 27, main)
+        put(m, (X < -12) & (m.g != 0) & ((Z < 15) | (Z > 26) | (Y < -6) | (Y > 3)) & (Y < 4) & (Z < 27) & (Z > 14), trim)
+        m.box(-14, -7, 22, -12, 4, 27, main2, only_solid=True)
+        m.box(-14, -6, 21, -13, 3, 27, main2)                       # flap
+        m.box(-14, -6, 21, -13, 3, 22, trim)
+        for sg in (1, -1):                                          # a winged badge
+            for i in range(4):
+                y = -1.5 + sg * (1.5 + i)
+                m.box(-15, y - 0.5, 22 + i * 0.7, -13, y + 0.5, 24 + i * 0.7, trim)
+        m.box(-15, -2.5, 21, -13, -0.5, 25, "ivory")
+        m.box(-15, -2, 23, -14.5, -1, 24, "war_red")
+        for y in (-5, 2):
+            m.box(-14, y - 0.5, 16, -13, y + 0.5, 20, "wood_warm2")
+            buckle(m, -13, y, 17, trim)
+        rbox(m, -11, 4, 14, -7, 8, 20, main2)
+        m.box(-11, 4, 19, -7, 8, 20, trim, only_solid=True)
+    elif key == "fieldpack":               # canvas and leather, a bedroll, a lantern, a pick
+        rbox(m, -14, -6, 12, -6, 6, 27, main)
+        m.box(-14, -6, 12, -6, 6, 14, trim, only_solid=True)        # leather base
+        rbox(m, -15, -6, 21, -6, 6, 28, main2)                      # lid
+        m.box(-15, -6, 21, -14, 6, 22, "atlas_cream2", only_solid=True)
+        rbox(m, -16, -4, 14, -13, 4, 20, main2)                     # front pocket
+        m.box(-16, -4, 18, -13, 4, 20, main, only_solid=True)
+        m.box(-17, -1, 17, -16, 1, 19, "gold")
+        for y in (-5, 5):                                           # straps down the front
+            m.box(-16, y - 0.5, 13, -14, y + 0.5, 26, trim)
+            buckle(m, -16, y, 19, "brass")
+        star = ("..#..", "#####", ".###.", ".#.#.")   # a painted star on the lid
+        F.emblem(m, 27, "atlas_cream", face="back", rows=star, y=1)
+        roll(m, -10, 30.5, 2.9, -8, 8, "war_red2", "war_red", trim)
+        rbox(m, -12, 6, 13, -7, 9, 21, main2)                       # side pouch
+        m.box(-12, 6, 19, -7, 9, 21, trim, only_solid=True)
+        rbox(m, -11, -9, 13, -8, -6, 19, "steel2")                  # canteen
+        m.box(-10, -8, 19, -9, -7, 20, "steel")
+        seg(m, (-15.5, 8.5, 12.0), (-15.5, 8.5, 29.0), 0.7, "wood_warm")
+        for q, z in ((-3, 27), (-2, 28), (-1, 29), (0, 29), (1, 29), (2, 28), (3, 27)):
+            m.box(-16.5, 8 + q, z, -15, 9 + q, z + 1.4, "steel")
+        lantern(m, -13, -8.5, 21)
+    else:  # mule: a hazard-striped frame, a sea chest, gas bottles, a flag
+        for y in (-7, 5):
+            m.box(-17, y, 8, -15, y + 2, 35, trim)
+            put(m, (X < -15) & (X > -17) & (Y > y) & (Y < y + 2) & (Z > 8) & (Z < 35) & (np.floor(Z / 2) % 3 == 0), "hazard_k")
+            m.box(-8, y, 8, -6, y + 2, 35, main2)
+            for z in (8, 33):
+                m.box(-17, y, z, -6, y + 2, z + 2, main2)
+        m.box(-17, -7, 8, -6, 7, 10, main2)                         # the shelf
+        m.box(-17, -5, 33, -15, 5, 35, main2)
+        rbox(m, -16, -5, 10, -7, 5, 23, "wood_warm2")               # the chest: iron-bound, a skull for a lock
+        for z in (12, 15, 18):
+            m.box(-16, -5, z, -7, 5, z + 1, "wood_warm", only_solid=True)
+        m.box(-17, -5, 19, -7, 5, 20, "brass")
+        for y in (-5, 4):
+            m.box(-17, y, 10, -7, y + 1, 23, "brass")
+        m.box(-17, -4, 12, -16, 4, 19, "wood_warm2")
+        F.emblem(m, 20, "ivory", face="back")
+        roll(m, -11.5, 26, 3.4, -7, 7, "teal2", "teal", "wood_warm2")   # tarp
+        for y, c in ((-2.6, "war_red"), (2.6, "steel")):            # two gas bottles lying on top
+            s = np.hypot(X + 11.5, Z - 31) < 2.1
+            put(m, s & (np.abs(Y - y) < 2.4), c)
+            put(m, s & (np.abs(Y - y) < 0.5), "ivory")
+        for y in (-9, 7):                                           # side cans
+            rbox(m, -14, y, 10, -9, y + 2, 19, "orange")
+            m.box(-13, y, 13, -10, y + 2, 14, "orange2", only_solid=True)
+            m.box(-12, y, 19, -11, y + 2, 21, "gunmetal2")
+        lantern(m, -16, -9, 24)
+        m.box(-8, 6, 35, -7, 7, 50, "steel2")                       # the flag
+        flag = ("#########", "###iii###", "##iiiii##", "##ioioi##", "##iiiii#.", "###ioi##.", "#######..")
+        for r, row in enumerate(flag):
+            for c, ch in enumerate(row):
+                if ch != ".":
+                    m.box(-8, 7 + c, 49 - r, -7, 8 + c, 50 - r, "ivory" if ch == "i" else "umbra_black")
     return _finish(m, "pack_" + key)
 
 

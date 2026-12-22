@@ -146,7 +146,7 @@ func build_storage(box: VBoxContainer, after: Callable, width: float):
 		var ft: Array = []
 		for k in fr.keys():
 			for j in range(int(fr[k])):
-				ft.append({"key": "fr%s%d" % [str(k), j], "food": str(k), "name": food_name(str(k)), "col": Color("#ffb347"), "icon": "food"})
+				ft.append({"key": "fr%s%d" % [str(k), j], "food": str(k), "name": food_name(str(k)), "col": Color("#ffb347"), "icon": "food", "tex": g.personal.food_tex(str(k))})
 		_grid(box, "fridge", {"cells": int(cap.food), "tiles": ft, "ghosts": _repeat("food", int(cap.food))}, func(t):
 			var fk: String = t.food
 			return {"sub": "In the fridge", "acts": [["Eat", func(): gr.eat(fk), false], ["Take", func(): gr.food_to_body(fk, 1), gr.count(gr.st().pouch) >= gr.POUCH_MAX, "Your food pouch is full" if gr.count(gr.st().pouch) >= gr.POUCH_MAX else ""]]}, after, width)
