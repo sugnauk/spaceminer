@@ -35,6 +35,7 @@ extends Node
 
 const Seq = preload("res://src/core/scenes.gd").Seq
 const MoonView = preload("res://src/planets/moon_view.gd")
+const ShipLayout = preload("res://src/stations/ship_layout.gd")
 
 var g
 var store_key := "landing"
@@ -255,15 +256,15 @@ func size_lock(s: Dictionary, hid := -1) -> String:
 		return "" if kind in ["lz", "city"] else "Capital ships stay in orbit: the shuttle only flies to landing zones"
 	if cls == "L" and str(g.db.hull(hid).get("key", "")) == "harrow" and kind in ["camp", "outpost"]:
 		return ""
-	# v0.84: an L hull carrying a ground rover sets down on a wild site's
-	# rough ground and drops the rover (src/planets/ground_kit.gd)
-	if cls == "L" and kind in ROUGH_KINDS and g.get("sites") != null and g.sites.kit.has_rover():
+	# an L hull with the mech in its bay sets down on a wild site's
+	# rough ground and sets it down (src/planets/ground_kit.gd)
+	if cls == "L" and kind in ROUGH_KINDS and g.get("sites") != null and g.sites.kit.deploys(hid):
 		return ""
 	if rank > int(CLS_RANK.get(max_cls, 1)):
 		if cls == "L" and kind == "claim":
 			return "Build a Landing pad L on your claim first"
 		if cls == "L":
-			return "L hulls land at the landing zone's large pad only, or at wild sites with a ground rover aboard"
+			return "L hulls land at the landing zone's large pad only, or at wild sites with a mech in the bay"
 		return "No pad here fits a %s hull (up to %s)" % [cls, max_cls]
 	return ""
 
@@ -343,6 +344,13 @@ func landed_body() -> String:
 func shuttle() -> bool:
 	return landed() and bool(st().shuttle)
 
+## You changed ships while down (a showroom, the Sales Hall): the new hull
+## takes the pad, or the shuttle if it's one that stays in orbit.
+func sync_hull():
+	if landed() and int(st().hull) != int(g.S.hull_id):
+		st().hull = int(g.S.hull_id)
+		st().shuttle = needs_shuttle()
+
 ## The model standing on the pad: your hull, or the landing-zone shuttle.
 func pad_model() -> String:
 	if bool(st().get("shuttle", false)) or (not landed() and needs_shuttle()):
@@ -350,11 +358,19 @@ func pad_model() -> String:
 	var hid := int(st().hull) if landed() and int(st().hull) >= 0 else int(g.S.hull_id)
 	return "vx_ship_" + str(g.db.hull(hid).key)
 
-## Draw scale of pad_model() on the ground (world units per voxel / 1.5).
+## Draw scale of pad_model() in the descent and ascent scenes (world units
+## per voxel / 1.5). On the ground hulls stand at true scale: ground_scale().
 func pad_scale() -> float:
 	if pad_model() == "vx_unit_shuttle":
 		return 2.2
 	return float({"S": 0.85, "M": 1.0, "L": 1.2}.get(hull_cls(), 1.0))
+
+## Draw scale of pad_model() in the surface scene: a hull's true scale, and
+## the shuttle (a small model) as long as a small ship, inside any pad's edge.
+func ground_scale() -> float:
+	if pad_model() == "vx_unit_shuttle":
+		return ShipLayout.hull_k("S") * 2.0
+	return ShipLayout.hull_k(hull_cls())
 
 ## True while a descent, an ascent or a scene swap of ours is running.
 func busy() -> bool:
