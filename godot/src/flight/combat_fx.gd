@@ -20,6 +20,7 @@ const RIPPLE_T := 0.35
 const HURT_T := 0.9             # the incoming-hit marker on your ring
 const LOW_HULL := 0.3
 const ALARM_GAP := 2.6
+const SHIELD := Color("#7fd8ff")
 
 var g
 var marks: Array = []           # {id, p, r, k: 0 shield 1 hull 2 kill, t, max}
@@ -50,7 +51,9 @@ func _vis() -> bool:
 func muzzle(p: Vector2, dir: Vector2, own: int, col: Color, sfx := "", k := 1.0):
 	if not _vis():
 		return
-	if flashes.size() < 48:
+	if g.strikes.muzzle(p, dir.angle(), col, (1.0 if own == 0 else 0.8) * k):
+		pass                       # in 3D (art/strikes.gd)
+	elif flashes.size() < 48:
 		flashes.append({"p": p, "a": dir.angle(), "col": col, "t": 0.07, "s": (1.0 if own == 0 else 0.8) * k})
 	if sfx == "":
 		sfx = "sw_laser" if own == 0 else "sw_enemy"
@@ -77,7 +80,7 @@ func landed(s: Dictionary, at: Vector2, shield: bool, hull: bool, kill: bool, r:
 		return
 	var dir: Vector2 = (at - s.p).normalized() if at.distance_squared_to(s.p) > 1.0 else Vector2.RIGHT
 	if shield and not hull:
-		if ripples.size() < 24:
+		if not g.strikes.shield(s.p, dir.angle(), r * 1.5, SHIELD, _vel(s)) and ripples.size() < 24:
 			ripples.append({"id": id, "ang": dir.angle(), "r": r * 1.5, "t": RIPPLE_T})
 		g.audio.play("hit_shield", at, -8.0)
 		for i in range(2):
@@ -87,7 +90,8 @@ func landed(s: Dictionary, at: Vector2, shield: bool, hull: bool, kill: bool, r:
 		# sparks off the plating, and now and then a scrap of it
 		for i in range(4):
 			g.part(at, dir.rotated(randf_range(-0.9, 0.9)) * randf_range(70, 190), randf_range(0.12, 0.3), Color("#ffd58a"), 1.6, 1)
-		g.part(at, Vector2.ZERO, 0.12, Color("#fff0c8"), 4.0, 3)
+		if not g.strikes.spall(at, dir, clampf(9.0 + r * 0.35, 10.0, 24.0)):
+			g.part(at, Vector2.ZERO, 0.12, Color("#fff0c8"), 4.0, 3)
 		if randf() < 0.3 and g.vworld != null:
 			g.vworld.add_debris({"p": at, "z": randf_range(2.0, 8.0), "v": dir.rotated(randf_range(-0.7, 0.7)) * randf_range(40, 90),
 				"vz": randf_range(0, 30), "a": randf() * TAU, "av": randf_range(-10, 10), "m": [5, 7, 9][randi() % 3], "tint": 0.0,
@@ -150,6 +154,11 @@ func took(from: Vector2, shield: float, hull: float):
 		hurts.append({"ang": ang, "shield": hull <= 0.0, "t": HURT_T, "k": k})
 	if not _vis():
 		return
+	var way := Vector2.from_angle(ang)
+	if hull > 0.0:
+		g.strikes.spall(me + way * 10.0, way, 11.0 + 9.0 * k)
+	else:
+		g.strikes.shield(me, ang, 30.0, SHIELD, g.S.velocity)
 	if hull > 0.0:
 		g.audio.play("hit_take", me, -4.0)
 		g.shake(clampf(hull / mx * 60.0, 0.8, 6.0))

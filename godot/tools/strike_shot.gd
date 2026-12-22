@@ -1,0 +1,143 @@
+extends SceneTree
+## Dev tool: weapon, mining and salvage effects (src/art/strikes.gd).
+##   xvfb-run -a godot --path godot -s res://tools/strike_shot.gd -- outdir what[,what...] [zoom] [frames]
+## what: guns (every gun type side by side, theirs under yours), hits (hull
+## and shield), missiles, mine (each kind of mining beam in turn, or
+## mine:lance for one), break (a rock going), salvage, tractor, war (warship
+## beams). Saves `frames` (3) frames 0.12 s apart of each and prints the
+## frame time.
+
+const KINDS := ["beam", "plasma", "lance", "pierce", "graviton", "chain"]
+
+var game: Node
+var args: PackedStringArray
+var todo: PackedStringArray
+var frame := 0
+var at := 0                    # frame this one started on
+var n := 0
+var us := 0
+var last := 0
+
+func _initialize():
+	args = OS.get_cmdline_user_args()
+	todo = args[1].split(",")
+	root.size = Vector2i(1600, 900)
+	var main: Node = load("res://main.tscn").instantiate()
+	root.add_child(main)
+	game = main if main.get("S") != null else main.get_child(0)
+
+func _process(_dt: float) -> bool:
+	frame += 1
+	var g = game
+	if frame < 40:
+		return false
+	if frame == 40:
+		if g.ui.get("front") != null and g.ui.front != null:
+			g.ui.front.visible = false
+		g.ui.menu = false
+		g.S = g.new_state(true)
+		g.rebuild_all()
+		g.S.player = Vector2(-2600, 2200)
+		g.S.velocity = Vector2.ZERO
+		g.S.facing = 0.0
+		g.devmode.set_god(true)
+		at = frame
+		return false
+	if todo.is_empty():
+		quit()
+		return false
+	g.zoom = float(args[2]) if args.size() > 2 else 1.6
+	g.S.fuel = 1e6
+	var what := todo[0].split(":")
+	stage(what[0], what[1] if what.size() > 1 else "", frame - at)
+	var now := Time.get_ticks_usec()
+	us = now - last
+	last = now
+	var want := int(args[3]) if args.size() > 3 else 3
+	if frame - at >= 50 + n * 7:
+		root.get_texture().get_image().save_png("%s/%s_%d.png" % [args[0], todo[0].replace(":", "_"), n])
+		print("%s %d: %.1f ms, %d quads" % [todo[0], n, us / 1000.0, g.vworld.layer.drawn])
+		n += 1
+		if n >= want:
+			n = 0
+			at = frame
+			todo.remove_at(0)
+			g.strikes.clear()
+			g.pilot.clear_missiles()
+			g.S.worlds[int(g.S.current)].warships = []
+	return false
+
+func foe(cls: String, p: Vector2, fac := "vharr") -> Dictionary:
+	var g = game
+	var s: Dictionary = g.combat.spawn(int(g.S.current), fac, cls, p)
+	s.a = PI
+	return s
+
+func stage(what: String, sub: String, k: int):
+	var g = game
+	var me: Vector2 = g.S.player
+	var t: float = g.time
+	match what:
+		"guns":
+			if k % 6 == 0:
+				for i in range(5):
+					var y := -130.0 + i * 38.0
+					g.dogfight.spawn(me + Vector2(-240, y), Vector2(620, 0), 0.9, 0.0, 0, "you", i)
+					g.cfx.muzzle(me + Vector2(-240, y), Vector2.RIGHT, 0, g.sguns.t(g.dogfight.KINDS[i]).col)
+				for i in range(3):
+					g.dogfight.spawn(me + Vector2(260, 60.0 + i * 38.0), Vector2(-520, 0), 0.9, 0.0, 1, ["vharr", "rust", "concord"][i], [0, 1, 3][i])
+		"hits":
+			if k == 1:
+				foe("gunship", me + Vector2(-140, -60))
+				foe("frigate", me + Vector2(150, -70), "rust")
+			for s in g.S.worlds[int(g.S.current)].get("warships", []):
+				s.hp = float(g.combat.hp_cap(s))
+				if k % 14 == 0:
+					var r: float = g.dogfight.HIT_R[g.dogfight.size_of(s)]
+					g.cfx.landed(s, s.p + Vector2(-r, r * 0.4), s.p.x < me.x, s.p.x > me.x, false, r)
+			if k % 14 == 7:
+				g.cfx.took(me + Vector2(200, 90), 5.0, 0.0 if k % 28 == 7 else 5.0)
+		"missiles":
+			if k % 24 == 1:
+				g.pilot.launch_missile(me + Vector2(-200, -60), Vector2(230, -40), -3, 0)
+				g.pilot.launch_missile(me + Vector2(240, -90), Vector2(-200, 60), -2, 1)
+			if k == 30:
+				g.pilot.flare_cd = 0.0
+				g.pilot.st().flares = 6
+				g.pilot.drop_flares()
+		"mine", "break":
+			var r: Dictionary = g.rocks.nearest(int(g.S.current), me, 4000.0, func(o): return float(o.size) > 24.0)
+			if k == 1:
+				g.S.player = r.p + Vector2(-120, 30)
+			g.S.velocity = Vector2.ZERO
+			g.S.facing = (r.p - g.S.player).angle()
+			g.mfx.spool = 1.0
+			if what == "break" and k == 46:
+				g.rocks.damage(int(g.S.current), r, 1e9, me, true, 0, true)
+			elif what == "mine":
+				var kind := sub if sub != "" else str(KINDS[(k / 8) % KINDS.size()])
+				g.beams.append([g.mfx.tip(0), g.ship.bite(r, g.mfx.tip(0)), g.ship.beam_color(), 4.0, kind, true])
+		"salvage":
+			var hs: Array = g.salvage.hulks(int(g.S.current))
+			if hs.is_empty():
+				return
+			if k == 1:
+				g.S.player = hs[0].p + Vector2(-150, 60)
+			var i: int = g.salvage.nearest_block(hs[0], g.S.player)
+			if i >= 0:
+				g.salvage.beam_on = true
+				g.salvage.beam_to = g.salvage.block_pos(hs[0], i)
+				g.S.facing = (g.salvage.beam_to - g.S.player).angle()
+				if k % 10 == 0:
+					g.salvage.scrape(hs[0], i)
+		"tractor":
+			g.ship.pulled = [{"p": me + Vector2(110, -50), "n": 1}, {"p": me + Vector2(60, 90), "n": 1}, {"p": me + Vector2(-120, 20), "n": 1}]
+		"war":
+			for i in range(3):
+				var f: String = ["vharr", "rust", "concord"][i]
+				if k == 1:
+					foe("frigate", me + Vector2(-190, -120 + i * 100), f)
+				var ws: Array = g.S.worlds[int(g.S.current)].warships
+				if i < ws.size():
+					ws[i].fx_t = t
+					ws[i].fx_to = me + Vector2(210, -100 + i * 90)

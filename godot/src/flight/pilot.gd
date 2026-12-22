@@ -781,7 +781,8 @@ func engaged() -> bool:
 func draw(dr, _wi: int):
 	var ci: CanvasItem = dr.ci
 	var lw := 1.5 / maxf(0.25, g.zoom)
-	for i in range(m_pos.size()):
+	var solid: bool = g.strikes.on()       # drawn as models (art/strikes.gd)
+	for i in range(0 if solid else m_pos.size()):
 		var col := Color("#ffd27a") if m_own[i] == 0 else Color("#ff5a4a")
 		var tail: Vector2 = m_pos[i] - m_vel[i].normalized() * 14.0
 		ci.draw_line(tail, m_pos[i], Color(col, 0.6), lw * 1.5)
@@ -790,11 +791,11 @@ func draw(dr, _wi: int):
 		return
 	var p: Vector2 = g.S.player
 	var face := float(g.S.facing)
-	if shield_flash.x > 0.01:
+	if shield_flash.x > 0.01 and not solid:
 		ci.draw_arc(p, 30.0, face - 1.2, face + 1.2, 16, Color(0.5, 0.85, 1.0, shield_flash.x * 0.8), lw * 2.0)
-	if shield_flash.y > 0.01:
+	if shield_flash.y > 0.01 and not solid:
 		ci.draw_arc(p, 30.0, face + PI - 1.2, face + PI + 1.2, 16, Color(0.5, 0.85, 1.0, shield_flash.y * 0.8), lw * 2.0)
-	if flare_t > 0.0:
+	if flare_t > 0.0 and not solid:
 		var k := FLARE_TIME - flare_t
 		for j in range(4):
 			var fp := p - Vector2.from_angle(face + (j - 1.5) * 0.5) * (20.0 + k * 90.0)

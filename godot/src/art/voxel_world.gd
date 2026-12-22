@@ -138,6 +138,7 @@ func draw_layer(v):
 	if g.S.is_empty():
 		return
 	fx_q.clear()
+	g.strikes.begin()
 	carve_left = CARVE_PER_FRAME
 	var d = g.drawer
 	var wi := int(g.S.current)
@@ -198,6 +199,7 @@ func draw_layer(v):
 	step_debris()
 	draw_debris(v)
 	g.blasts.draw_voxel(v)
+	g.strikes.draw_voxel(v)
 	for u in w.units:
 		if float(u.get("transit", 0.0)) <= 0.0 and has_unit(u) and d.visible(u.p, 140) and not d.behind(u.p):
 			if lod and far.z() < FAR_UNIT_ZOOM:
@@ -614,6 +616,16 @@ func grind_emitters(c: Vector2) -> Array:
 	for e in layer.anchor("vx_crusher", "emitters", c, 0.0):
 		out.append(lifted(e, z))
 	return out
+
+## The grinder mast nearest to chunk c, where its gravity beam starts.
+func mast_near(c: Dictionary) -> Vector2:
+	var em := grind_emitters(c.to)
+	var at := intake_screen(c)
+	var e: Vector2 = em[0] if not em.is_empty() else at
+	for x in em:
+		if x.distance_squared_to(at) < e.distance_squared_to(at):
+			e = x
+	return e
 
 ## Where a held chunk is drawn (screen space), for the beam's grip end.
 func intake_screen(c: Dictionary) -> Vector2:
@@ -1374,7 +1386,8 @@ func burst_destroyed(alive: Dictionary):
 		var size: float = info[1]
 		if not g.drawer.visible(p, size):
 			continue
-		shocks.append([p, size, 0.0])
+		if not g.strikes.dust(p, size):
+			shocks.append([p, size, 0.0])
 		var tint := float(int(info[2])) / 255.0
 		for k in range(int(clampf(size * 0.5, 6, 30))):
 			var a := randf() * TAU
@@ -1727,6 +1740,10 @@ func faction_plume(p: Vector2, back: Vector2, th: float, st: Dictionary, sc: flo
 
 ## A continuous weapon beam from a to e (fx layer).
 func faction_beam(fac: String, a: Vector2, e: Vector2, power := 1.0):
+	if not fx_drawing:
+		var sb: Dictionary = FStyle.fx(fac).beam
+		if g.strikes.war_beam(layer, a, e, float(sb.width) * power, sb.col, str(sb.shape) == "chain"):
+			return
 	if _defer_fx("faction_beam", [fac, a, e, power]):
 		return
 	var st: Dictionary = FStyle.fx(fac).beam

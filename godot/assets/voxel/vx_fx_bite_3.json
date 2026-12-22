@@ -1,0 +1,11 @@
+{
+ "name": "vx_fx_bite_3",
+ "voxel": 1.5,
+ "w": 26,
+ "h": 26,
+ "pad": 1,
+ "depth": 16,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

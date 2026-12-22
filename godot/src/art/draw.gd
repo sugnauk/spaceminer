@@ -418,6 +418,11 @@ func grav_beam(a: Vector2, b: Vector2, seed_v: float, strength := 1.0):
 	var L := d.length()
 	if L < 3.0:
 		return
+	if g.strikes.on():
+		# the rings are models (art/strikes.gd); this is the haze they run in
+		ci.draw_line(a, b, Color(GRAV, 0.14 * strength), 6.0)
+		ci.draw_line(a, b, Color(GRAV.lightened(0.4), 0.3 * strength), 1.0)
+		return
 	var nrm := d.orthogonal() / L
 	var n := clampi(int(L / 6.0), 4, 28)
 	var pts := PackedVector2Array()
@@ -456,17 +461,15 @@ func draw_intake(w: Dictionary):
 				if em.is_empty():
 					continue
 				var at: Vector2 = vw.intake_screen(c)
-				var e: Vector2 = em[0]
-				for x in em:
-					if x.distance_squared_to(at) < e.distance_squared_to(at):
-						e = x
-				grav_beam(e, at, float(c.seed))
+				grav_beam(vw.mast_near(c), at, float(c.seed))
 
 func draw_transfer_links():
 	for t in g.transfers:
 		var a: Vector2 = t[0]
 		var b: Vector2 = t[1]
 		ci.draw_line(a, b, Color(1, 0.88, 0.54, 0.35), 1.5)
+		if g.strikes.on():
+			continue
 		for k in range(3):
 			var f := fmod(g.time * 2.0 + k / 3.0, 1.0)
 			ci.draw_rect(Rect2(a.lerp(b, f) - Vector2(1.5, 1.5), Vector2(3, 3)), Color("#ffe08a"))
@@ -490,6 +493,8 @@ func draw_beams():
 		var col: Color = b[2]
 		var w: float = b[3]
 		var kind: String = b[4]
+		if g.strikes.takes(b):
+			continue               # models (art/strikes.gd)
 		if own and kind in ["beam", "lance", "plasma", "pierce", "graviton"] or (own and kind == "wide" and col.a > 0.5):
 			if g.mfx != null and g.mfx.beams3d():
 				beam_glow(a, e, col, w, kind)   # the cubes themselves are in the voxel layer
@@ -605,6 +610,8 @@ func voxel_beam(a: Vector2, e: Vector2, col: Color, w: float, kind: String):
 			ci.draw_arc(a.lerp(e, f), 4.0 + f * 8.0, 0, TAU, 12, Color(col, 0.6 * (1.0 - f)), 1.5)
 
 func draw_shots():
+	if g.strikes.on():
+		return
 	for s in g.shots:
 		var col: Color = s.col
 		if s.has("stuck"):
