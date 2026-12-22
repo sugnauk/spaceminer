@@ -13,6 +13,8 @@ const MotherItems := preload("res://src/stations/mother_items.gd")
 const PARK := 150.0             # a parked ship is drawn no longer than this
 const DAIS_Z := 6.0             # the admiral's step
 const DECK_TINT := Color(0, 0, 0, 1)
+const Blasts := preload("res://src/art/blasts.gd")
+const ALARM := Color("#ff2a1a")
 
 ## Shops aboard trade under the fleet's own names.
 const SIGNS := {
@@ -38,6 +40,8 @@ var cores: Array = []           # what beats, turns or burns: {p, k}
 var tables: Array = []
 var admiral := Vector2.INF
 var greeted := false
+var alarm := 0.0                # seconds since the order to abandon ship (mother_siege.gd)
+var calm: Array = []            # the lamps before it: [colour, strength]
 
 func make_items():
 	return MotherItems.new(g)
@@ -231,7 +235,44 @@ func map_pois(f: int) -> Array:
 
 # ------------------------------------------------------------------- moving
 
+func _process(dt: float):
+	super(dt)
+	if g == null or g.get("msiege") == null:
+		return
+	if g.msiege.countdown() < 0.0:
+		if g.msiege.jolt > 0.0 and calm.is_empty():
+			calm = [lamp_col, lamp_k]
+		if not calm.is_empty():
+			# a hit outside: the lamps dip
+			lamp_k = float(calm[1]) * (1.0 - 0.6 * clampf(g.msiege.jolt, 0.0, 1.0))
+		return
+	if alarm == 0.0:
+		if calm.is_empty():
+			calm = [lamp_col, lamp_k]
+		for n in crowd.npcs:
+			n.speed = float(n.speed) * 2.2       # everyone runs for the pods
+			if str(n.state) in ["act", "talk"]:
+				n.t = 0.0
+	alarm += dt
+	var beat := 0.5 + 0.5 * sin(alarm * 5.0)
+	lamp_col = (calm[0] as Color).lerp(ALARM, minf(1.0, alarm * 1.5))
+	lamp_k = float(calm[1]) * (0.35 + 1.1 * beat)
+
+## Fires on the decks, more of them as the time runs out.
+func _draw_fires(v):
+	var ls: Array = lamps[fl]
+	var n := mini(ls.size(), 3 + int(alarm / 5.0))
+	for i in range(n):
+		var p: Vector2 = ls[(i * 7 + 3) % ls.size()] + Vector2(18.0 * (1.0 if i % 2 == 0 else -1.0), -14.0)
+		if not visible_at(p, 90.0):
+			continue
+		for j in range(2):
+			Blasts.flame(v, p + Vector2(j * 11.0 - 5.0, j * 4.0), t + i * 0.31 + j * 0.4, 0.55 + 0.15 * sin(t * 3.0 + i + j), i * 1.3 + j, floor_z(p), p.y + 6.0 + j)
+		v.add_light(p, floor_z(p) + 20.0, 120.0, Color(1.0, 0.5, 0.18), 1.2 + 0.3 * sin(t * 12.0 + i))
+
 func draw_more(v):
+	if alarm > 0.0:
+		_draw_fires(v)
 	var gl: Color = GLOW[fac]
 	var fs: Dictionary = FStyle.SHIPS[fac]
 	for pd in pads:

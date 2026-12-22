@@ -151,6 +151,7 @@ var laurels                 # ships you earn, not buy (src/careers/laurels.gd)
 var outlaws                 # named outlaws: the persistent wanted list (src/careers/outlaws.gd)
 var battle                  # fleet battles: a siege fought out where you are (src/galaxy/fleet_battle.gd)
 var mothers                 # motherships and war bases (src/galaxy/motherships.gd)
+var msiege                  # motherships and war bases in a siege: the fight, the escape, the break-up (src/galaxy/mother_siege.gd)
 var titans                  # giant warships and wrecks of a siege (src/galaxy/titans.gd)
 var bgoals                  # battle objectives and the capital duel (src/galaxy/battle_goals.gd)
 var finale                  # a story chain's fleet battle, boarding and escape (src/galaxy/story_finale.gd)
@@ -429,6 +430,7 @@ func _ready():
 	outlaws.connect_bus()
 	battle = preload("res://src/galaxy/fleet_battle.gd").new(self)
 	titans = preload("res://src/galaxy/titans.gd").new(self)
+	msiege = preload("res://src/galaxy/mother_siege.gd").new(self)
 	bgoals = preload("res://src/galaxy/battle_goals.gd").new(self)
 	wranks = preload("res://src/factions/war_ranks.gd").new(self)
 	stores.register(wranks)
@@ -1382,10 +1384,10 @@ func _process(dt: float):
 	# the galaxy map's own keys (F focuses) must not run the tractor behind it
 	var gm = ui.get("galaxy_ctrl")
 	var unload: bool = Input.is_action_pressed("unload") and not (gm != null and is_instance_valid(gm) and gm.is_visible_in_tree())
-	sim_step(dt * mfx.time_scale(dt) * abilities.time_scale(dt) * finale.time_scale(dt), trigger, aim, aim_at, unload)
+	sim_step(dt * mfx.time_scale(dt) * abilities.time_scale(dt) * finale.time_scale(dt) * msiege.time_scale(dt), trigger, aim, aim_at, unload)
 	if perf: pt = perf.zone("sim_step", pt)
 	mfx.step(dt)
-	update_camera(dt, S.velocity * 0.15 + finale.look())
+	update_camera(dt, S.velocity * 0.15 + finale.look() + msiege.look())
 	save_t += dt
 	if save_t > 20.0:
 		save_t = 0.0
