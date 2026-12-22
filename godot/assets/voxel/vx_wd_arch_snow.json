@@ -1,0 +1,11 @@
+{
+ "name": "vx_wd_arch_snow",
+ "voxel": 1.5,
+ "w": 84,
+ "h": 26,
+ "pad": 1,
+ "depth": 54,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}
