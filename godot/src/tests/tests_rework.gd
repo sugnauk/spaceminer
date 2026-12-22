@@ -3809,6 +3809,14 @@ func _station_room():
 		return null
 	return ex.node
 
+## Gallows Rock's kind of hall (exchange.gd): four floors joined by lifts.
+func _hall():
+	if _station_room() == null:
+		return null
+	var o: Dictionary = g.exchange.node.opts.duplicate()
+	g.exchange._swap(g.exchange.DEN, o)
+	return g.exchange.node
+
 func _leave_station():
 	var ex = g.exchange
 	ex.undock()
@@ -3842,7 +3850,7 @@ func _reached(seen: Dictionary, p: Vector2) -> bool:
 	return false
 
 func test_station_floors():
-	var room = _station_room()
+	var room = _hall()
 	ok(room != null and room.has_method("ride"), "the hangar lift takes you up into the station")
 	if room == null:
 		return
@@ -3959,7 +3967,7 @@ func test_station_floors():
 	_leave_station()
 
 func test_crowds():
-	var room = _station_room()
+	var room = _hall()
 	if room == null:
 		ok(false, "station room for the crowd")
 		return
@@ -8143,14 +8151,13 @@ func test_kiosk_v28():
 	g.S.credits = 3000000.0
 	var disp = null
 	for d in sr.displays:
-		if str(d.item.kind) == "equipment" and int(d.fl) == 3:
+		if str(d.item.kind) == "equipment":
 			var inf: Dictionary = sr.items.info(d.item)
 			if str(inf.lock) == "" and not inf.get("short", false) and float(inf.price) > 0.0:
 				disp = d
 				break
 	ok(disp != null, "the shipworks has equipment on display")
 	if disp != null:
-		sr.ride(3)
 		sr.player.p = disp.p + Vector2(0, 10)
 		sr.update_near()
 		sr.panel.refresh()
@@ -8214,8 +8221,8 @@ func test_touch_foot_v28():
 	ok(g.wristlink.is_open(), "in flight the WRIST square opens the Wristlink")
 	g.wristlink.close()
 	ok(not foot.active(), "the on-foot layout sleeps in flight")
-	# the concourse
-	var room = _station_room()
+	# a hall with lifts between its floors
+	var room = _hall()
 	if room == null:
 		return
 	ok(foot.active() and not tc.active(), "on foot the foot layout takes over from the flight one")

@@ -35,7 +35,7 @@ func test_station_map():
 	g.ui.close()
 	ok(ex.dock() and ex.in_hangar(), "dock into a hangar")
 	var info: Dictionary = am.current()
-	ok(not info.is_empty() and (info.floors as Array).size() == 5, "the hangar map holds the hangar and the exchange's four floors")
+	ok(not info.is_empty() and (info.floors as Array).size() == 2, "the hangar map holds the hangar and the station's deck")
 	if info.is_empty():
 		return
 	ok(str(info.floors[int(info.fl)].id) == "hangar", "you are on the hangar floor")
@@ -46,30 +46,31 @@ func test_station_map():
 	ok(g.ui.hub.map_page() == "area", "M opens the area map on foot")
 	ok(not _place(info, int(info.fl), "Lift to the concourse").is_empty() and not _place(info, int(info.fl), "Pilot seat").is_empty(),
 		"the hangar lists its lift and your ship's pilot seat")
-	var gear: int = am.floor_index(info, "gear")
-	var ih := _place(info, gear, "Ironhide")
-	ok(not ih.is_empty(), "the armour shop is on the L3 plan")
-	am.set_dest(info, gear, ih.p, str(ih.name))
+	var deck: int = am.floor_index(info, "deck")
+	var ih := _place(info, deck, "Ironhide")
+	ok(not ih.is_empty(), "the armour shop is on the deck's plan before you go up")
+	am.set_dest(info, deck, ih.p, str(ih.name))
 	var gd: Dictionary = am.guide(info)
-	ok(not gd.is_empty() and str(gd.text).contains("lift to L1") and str(gd.hop.to) == "lobby", "from the hangar the route starts at the concourse lift (%s)" % str(gd.get("text", "")))
+	ok(not gd.is_empty() and str(gd.text).contains("lift to Main deck") and str(gd.hop.to) == "deck", "from the hangar the route starts at the concourse lift (%s)" % str(gd.get("text", "")))
 	g.ui.open("win_map")
 	ok(g.ui.tab == "area" and g.ui.body.get_child_count() > 1, "the Area page builds for the hangar")
 	g.ui.close()
 	ok(ex.to_concourse() and not ex.in_hangar(), "up to the concourse")
 	info = am.current()
-	ok(str(info.floors[int(info.fl)].id) == "lobby", "the map follows you to L1")
+	ok(str(info.floors[int(info.fl)].id) == "deck", "the map follows you up to the deck")
 	var rooms := 0
 	for f in info.floors:
 		rooms += (f.rooms as Array).size()
-	ok(rooms >= preload("res://src/stations/shop_items.gd").ZONES.size(), "every shop of the exchange is a room on its floor's plan")
-	gd = am.guide(info)
-	ok(not gd.is_empty() and str(gd.text).contains("lift to L3") and str(gd.hop.kind) == "lift", "on the concourse the route takes the lift to L3 (%s)" % str(gd.get("text", "")))
+	ok(rooms >= ex.node.deck.shops.size(), "every shop of the station is a room on the plan")
 	var room = ex.node
-	room.fl = room.floor_index("gear")
 	room.player.p = ih.p + Vector2(200, 0)
 	info = am.current()
 	gd = am.guide(info)
-	ok(not gd.is_empty() and float(gd.dist) > 5.0 and (gd.p as Vector2).distance_to(ih.p) < 1.0, "on L3 the route points straight at the shop")
+	ok(not gd.is_empty() and float(gd.dist) > 5.0 and (gd.p as Vector2).distance_to(ih.p) < 1.0, "up there the route points straight at the shop")
+	am.set_dest(info, am.floor_index(info, "hangar"), Vector2(100, 100), "Pilot seat")
+	gd = am.guide(info)
+	ok(str(gd.get("hop", {}).get("to", "")) == "hangar" and (gd.p as Vector2).distance_to(room.lift_front(room.hangar_lift())) < 60.0, "and back to your ship by its dock (%s)" % str(gd.get("text", "")))
+	am.set_dest(info, int(info.fl), ih.p, str(ih.name))
 	room.player.p = ih.p
 	gd = am.guide(am.current())
 	ok(gd.is_empty() and am.dest.is_empty(), "walking in clears the route")
@@ -126,7 +127,7 @@ func test_station_identity():
 		ok(room.region == want and str(room.opts.get("sub", "")) == str(rs.sub), "%s's station wears the %s style" % [sys_key, want])
 		var k: String = str(rs.kit)
 		ok(room.sk("vx_int_floor_dark") == ("vx_int_floor_dark" + ("_" + k if k != "" else "")), "%s: its hall kit is %s" % [sys_key, k if k != "" else "plain steel"])
-		ok(room.floor_name(0) == str(rs.floors[0]) and room.floor_name(3) == str(rs.floors[3]), "%s: floors are signed %s to %s" % [sys_key, rs.floors[0], rs.floors[3]])
+		ok(room.place_name("a") != room.DISTRICTS.a.name or k == "white", "%s: its districts go by its own names (%s)" % [sys_key, room.place_name("a")])
 		var closed_ok := true
 		for z in range(I.ZONES.size()):
 			var id := str(I.ZONES[z].id)
@@ -143,12 +144,11 @@ func test_station_identity():
 		for f in range(room.FLOORS.size()):
 			people += (room.crowd.floors[f] as Array).size()
 		var info: Dictionary = am.current()
-		var maps_ok: bool = not info.is_empty() and (info.floors as Array).size() == 4
+		var maps_ok: bool = not info.is_empty() and (info.floors as Array).size() == 1
 		if maps_ok:
 			for f in info.floors:
 				maps_ok = maps_ok and _floor_ok(f)
-			maps_ok = maps_ok and str(info.floors[0].name).ends_with(str(rs.floors[0]))
-		ok(maps_ok, "%s: the area map builds every floor under its own names" % sys_key)
+		ok(maps_ok, "%s: the area map builds its deck" % sys_key)
 		seen[sys_key] = {"kit": room.kit, "lamp": room.lamp_col, "hall": Color(str(rs.hall)), "people": people,
 			"banners": _count_props(room, "vx_int_banner")}
 		ex.undock()

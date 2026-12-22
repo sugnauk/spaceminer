@@ -29,6 +29,7 @@ stations and have one.
 | vx_sm_scaffold | 40x16x46 | staging along a hull |
 | vx_sm_rib, vx_sm_pane | | greenhouse rib and glazed wall |
 | vx_sm_bed, _v2.._v4 | 52x28x22 | growing beds |
+| vx_sm_lawn, _v2, _v3 | 16x16x6 | grass, a tile |
 | vx_sm_pond | 60x44x8 | lily pond |
 | vx_sm_dish | 116x104x66 | listening dish on its mount |
 | vx_sm_scrap, _v2 | 56x42x26 | scrap heap |
@@ -246,6 +247,24 @@ def build_roof(st, v):
         m.box(-4, -3, 3, 4, 4, 4, s["dim"])
         m.box(-0.5, -3, 3, 0.5, 4, 5, s["trim"])
     return KR.finish(m, seed=v, dapple=0.14, light=0.35)
+
+
+def build_lawn(v):
+    """A tile of the gardens' grass, mown short: blades, clover, a few flowers."""
+    m = V.Model(16, 16, 6)
+    rnd = random.Random(410 + v)
+    m.box(-8, -8, 0, 8, 8, 2, "ter_grass3")
+    for x in range(-8, 8):
+        for y in range(-8, 8):
+            k = rnd.random()
+            if k < 0.7:
+                m.box(x, y, 1, x + 1, y + 1, 2, "ter_grass1" if k < 0.45 else "ter_grass2")
+            if rnd.random() < 0.16:
+                m.box(x, y, 2, x + 1, y + 1, 3, "ter_grass2")
+            elif v and rnd.random() < 0.05 * v:
+                m.box(x, y, 2, x + 1, y + 1, 3, "ter_grass1")
+                m.box(x, y, 3, x + 1, y + 1, 4, ("ivory", "red", "opt_yellow")[rnd.randrange(3)])
+    return KR.finish(m, seed=v + 60, dapple=0.1, light=0.2)
 
 
 def build_tram(st):
@@ -711,7 +730,7 @@ for _n, _b in (("pit", build_pit), ("block", build_block), ("leg", build_leg), (
                ("scaffold", build_scaffold), ("rib", build_rib), ("pane", build_pane), ("pond", build_pond), ("dish", build_dish),
                ("claw", build_claw), ("clamp", build_clamp)):
     MODELS["vx_sm_" + _n] = _b
-for _n, _b, _c in (("bed", build_bed, 4), ("scrap", build_scrap, 2), ("vat", build_vat, 2), ("eggs", build_eggs, 2)):
+for _n, _b, _c in (("bed", build_bed, 4), ("lawn", build_lawn, 3), ("scrap", build_scrap, 2), ("vat", build_vat, 2), ("eggs", build_eggs, 2)):
     for _v in range(_c):
         MODELS["vx_sm_%s%s" % (_n, "_v%d" % (_v + 1) if _v else "")] = lambda b=_b, v=_v: b(v)
 
@@ -725,7 +744,7 @@ def main():
         sys.exit("unknown model (choose from %s)" % ", ".join(MODELS))
     for n in names:
         m = MODELS[n]()
-        if not n.startswith(("vx_sm_roof", "vx_sm_house", "vx_sm_pit", "vx_sm_rail", "vx_sm_block")):
+        if not n.startswith(("vx_sm_roof", "vx_sm_house", "vx_sm_pit", "vx_sm_rail", "vx_sm_block", "vx_sm_lawn")):
             m.extra["true_shade"] = True                     # arms, crowns and arches: light passes under them
         man = m.export(n, blend=not fast, preview=not fast)
         print(n, "%dx%dx%d" % (m.sx, m.sy, m.sz), "img", man["w"], man["h"])

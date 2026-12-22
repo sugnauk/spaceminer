@@ -142,9 +142,10 @@ func _pave(gr):
 					gr.put(x, y, WALK_Z, _ground(k, "lane"))
 
 ## A district's floor, or its lanes'. The Clans' kerb stone is as rusty as
-## their timber, so there the two change places where both would meet.
+## their timber, so there the two change places where both would meet; the
+## colonies keep one of their squares in stone for the same reason.
 func _ground(k: String, what: String) -> String:
-	if kit == "clan" and k in ["a", "c"]:
+	if kit == "clan" and k in ["a", "c"] or kit == "" and k == "a":
 		what = "lane" if what == "floor" else "floor"
 	return DISTRICTS[k][what]
 
@@ -413,6 +414,13 @@ func _gate(i: int):
 	for s in [-0.8, 0.8]:
 		add_spot("lift", op + side * s * T, a, 0)
 
+## Nobody is sent to stand where the deck has ended.
+func add_spot(kind: String, p: Vector2, face: float, lane: int, dx := INF, via: Array = []) -> Dictionary:
+	var q := _tiles(p)
+	if FLOORS[0].grid.at(floori(q.x), floori(q.y)) == Grid.VOID:
+		return {"kind": kind, "p": p, "face": face, "lane": lane, "dx": p.x, "via": via, "taken": null}
+	return super(kind, p, face, lane, dx, via)
+
 func place_at(p: Vector2) -> String:
 	var q := _tiles(p)
 	return FLOORS[0].grid.place(floori(q.x), floori(q.y))
@@ -420,6 +428,10 @@ func place_at(p: Vector2) -> String:
 ## What stands along the walls of each district, and light everywhere.
 func _fill():
 	var gr = FLOORS[0].grid
+	var doors: Array = []           # shop fronts stay clear
+	for z in range(Items.ZONES.size()):
+		if zone_open(z):
+			doors.append(shop_front(z))
 	for y in range(1, gr.h - 1):
 		for x in range(1, gr.w - 1):
 			var k: String = gr.place(x, y)
@@ -436,7 +448,7 @@ func _fill():
 					wall = true
 			if not wall and Vary.cell_hash(x, y, 92) % 100 > 42:
 				continue
-			if blocked(p, 40.0):
+			if blocked(p, 40.0) or doors.any(func(q): return p.distance_to(q) < 84.0):
 				continue
 			_thing(SCATTER[k][Vary.cell_hash(x, y, 93) % (SCATTER[k] as Array).size()], p)
 

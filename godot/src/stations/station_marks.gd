@@ -157,7 +157,15 @@ func _garden(r: Rect2, salt: int):
 	for y in range(ny):
 		for x in range(nx):
 			var p := r.position + Vector2(x + 0.5, y + 0.5) * T
-			_tile("vx_int_dp_isle" + ["", "_v2", "_v3"][Vary.cell_hash(x, y, 7) % 3], p)
+			var path := absi(2 * x + 1 - nx) < 4 or absi(2 * y + 1 - ny) < 4 or mini(mini(x, y), mini(nx - 1 - x, ny - 1 - y)) < 1
+			var green: bool = not path and str(room.kit) != "hive"
+			_tile(("vx_sm_lawn" + ["", "", "_v2", "_v3"][Vary.cell_hash(x, y, 7) % 4]) if green else "vx_int_dp_isle" + ["", "_v2", "_v3"][Vary.cell_hash(x, y, 7) % 3], p)
+			# grass grows up to the path in tufts
+			if green and Vary.cell_hash(x, y, 9) % 7 == 0:
+				room.add_prop("vx_int_clut_grass", p + Vector2(Vary.cell_hash(x, y, 10) % 13 - 6, Vary.cell_hash(x, y, 11) % 13 - 6), room.HALL_SLOT, 0.0, Vector2.ZERO, z0)
+	for q in [Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(-0.5, 0.5), Vector2(0.5, 0.5)]:
+		var tp: Vector2 = r.get_center() + q * (r.size - Vector2(4.4, 4.4) * T)
+		room._tree(tp)
 	# glazed walls north and at the sides, a gap in each for the path
 	for x in range(0, nx - 1, 2):
 		if absi(x + 1 - nx / 2) <= 1:
