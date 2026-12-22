@@ -415,7 +415,7 @@ class Foot extends Control:
 			if r != null and "player" in r and r.player is Dictionary and bool(r.player.get("seated", false)):
 				list.append(["launch", "LAUNCH", Vector2(W - 150, H - 52), 26.0, false, Style.ACCENT])
 		if r != null and r.has_method("shop_here") and not r.shop_here().is_empty():
-			list.append(["shop", "SHOP", Vector2(W - 284, H - 130) if combat() else Vector2(W - 146, H - 52), 24.0, false, Style.GOLD])
+			list.append(["shop", "BASE" if r.has_method("shop_word") else "SHOP", Vector2(W - 284, H - 130) if combat() else Vector2(W - 146, H - 52), 24.0, false, Style.GOLD])
 		list.append(["menu", "MENU", Vector2(W - 30, 46), 15.0, false, C_LINE])
 		return list
 

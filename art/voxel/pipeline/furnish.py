@@ -1008,94 +1008,6 @@ def banner():
 # ================================================================ each base's own things (vx_bh_*)
 
 
-def orrery():
-    """The Yard: a brass orrery on a round table."""
-    m = model(44, 40, 44)
-    disc(m, 0, 0, 10, 0, 2, "bark")
-    rod(m, 0, 0, 2, 14, 3, "wood_warm2")
-    disc(m, 0, 0, 16, 14, 17, "wood_warm")
-    disc(m, 0, 0, 15, 16, 17, "corv_navy", 5)
-    disc(m, 0, 0, 5, 17, 19, "brass")
-    rod(m, 0, 0, 19, 27, 1, "brass")
-    m.ellipsoid((0, 0, 30), (4, 4, 4), "lamp_amber")
-    X, Y, Z = m._grid()
-    for r, z, a, pr, mat in ((9, 25, 0.6, 1.7, "fabric_rust"), (13, 23, 3.4, 2.4, "blue2"), (17.5, 27, 5.1, 3, "ochre")):
-        q = np.hypot(X, Y)
-        m.fill((np.abs(q - r) < 0.6) & (Z >= z) & (Z < z + 1), "brass")
-        x, y = r * math.cos(a), r * math.sin(a)
-        line3(m, (0, 0, z), (x, y, z), "gold2", r=0.4)
-        m.ellipsoid((x, y, z + 1), (pr, pr, pr), mat)
-    m.fill((np.abs(np.hypot(X - 17.5 * math.cos(5.1), Y - 17.5 * math.sin(5.1)) - 4.4) < 0.7) & (Z >= 27.5) & (Z < 28.5), "ivory2")
-    return m
-
-
-def coffee_cart():
-    """The Yard: a coffee cart with a machine, cups and a cake under glass."""
-    m = model(48, 28, 50)
-    for x in (-17, 17):
-        m.cylinder((x, -8, 4), 4, 2, "y", "dark")
-        m.cylinder((x, -9, 4), 2, 2, "y", "brass")
-        m.cylinder((x, 7, 4), 4, 2, "y", "dark")
-    m.box(-20, -9, 6, 20, 9, 22, "teal2")
-    for x in (-18, 1):
-        m.box(x, -10, 8, x + 17, -9, 20, "teal")
-        m.box(x + 2, -10, 10, x + 15, -9, 18, 0)
-    m.box(-22, -11, 22, 22, 11, 24, "wood_warm")
-    m.box(-17, -3, 24, -1, 8, 37, "steel")                              # the machine
-    m.box(-15, -4, 26, -3, -3, 30, "dark")
-    m.box(-16, -5, 33, -2, -3, 36, "war_red")
-    for x in (-12, -6):
-        rod(m, x, -4, 30, 33, 0.9, "bare_metal")
-        rod(m, x, -5, 24, 27, 1.5, "ivory")
-    for k in range(4):
-        rod(m, -14 + k * 3.6, 3, 37, 40, 1.4, "white")
-    m.box(-16, -4, 31, -14, -3, 32, "lamp_green")
-    disc(m, 8, 1, 6, 24, 25, "white")                                    # the cake
-    disc(m, 8, 1, 4.6, 25, 29, "fabric_rust")
-    disc(m, 8, 1, 4.8, 28, 30, "ivory")
-    m.box(8, -5, 25, 13, 1, 31, 0)
-    for k in range(5):
-        m.ellipsoid((8 + 3.4 * math.cos(k * 1.1 + 1), 1 + 3.4 * math.sin(k * 1.1 + 1), 30.6), (1, 1, 1), "war_red")
-    rod(m, 18, 5, 24, 30, 1.8, "ochre2")
-    for x in (-21, 20):
-        rod(m, x, 9, 24, 46, 0.8, "brass")
-    for x in range(-22, 22, 4):                                          # a striped canopy
-        for y in range(5, 12):
-            m.box(x, y, 44 + (y - 5) * 0.4, x + 4, y + 1, 46 + (y - 5) * 0.4, "white" if (x // 4) % 2 else "fabric_rust")
-    return m
-
-
-def stove():
-    """The ice base: a round iron stove with a fire in it, a kettle, its
-    flue, and split logs beside it."""
-    m = model(48, 32, 66)
-    slab(m, rr_mask(m, -20, -12, 12, 12, 3), 0, 2, "rock3")
-    for (x, y) in ((-10, -5), (2, -5), (-10, 5), (2, 5)):
-        rod(m, x, y, 2, 6, 1.2, "gunmetal2")
-    X, Y, Z = m._grid()
-    q = np.hypot(X + 4, Y)
-    m.fill((q < 8 + 1.8 * np.sin((Z - 6) / 20.0 * math.pi)) & (Z >= 6) & (Z < 26), "gunmetal2")
-    for z in (6, 15, 25):
-        disc(m, -4, 0, 10, z, z + 1.5, "gunmetal")
-    m.box(-9, -11, 9, 1, -6, 14.9, 0)
-    m.box(-9, -7, 9, 1, -6, 15, "ember")
-    m.box(-8, -8, 9, 0, -7, 11, "bark")
-    for x, h in ((-8, 13), (-6, 14.5), (-4, 13), (-2, 14.5), (-1, 12)):
-        m.box(x, -8.4, 10, x + 1.4, -7, h, "fire_orange")
-        m.box(x, -8.8, 10, x + 1, -8, h - 2, "fire_yellow")
-    m.box(-10, -11, 14.9, 2, -8, 16, "brass")
-    rod(m, -4, 4, 27, 64, 2.6, "gunmetal")
-    for z in (36, 50):
-        rod(m, -4, 4, z, z + 2, 3.2, "brass")
-    m.ellipsoid((-7, -3, 30), (3.6, 3.4, 3), "copper")                    # the kettle
-    line3(m, (-10, -4, 30), (-13, -5, 33), "copper", r=0.6)
-    rod(m, -7, -3, 33, 34, 1, "brass")
-    for k, (x, z) in enumerate(((13, 3), (18, 3), (15.5, 7), (20.5, 7), (18, 11))):
-        m.cylinder((x, -9, z), 2.4, 16, "y", "bark")
-        m.cylinder((x, -10, z), 2, 1, "y", "wood_warm" if k % 2 else "ochre")
-    return lights(m, (-4, -9))
-
-
 def pine():
     """The ice base: a snowed-on pine in a wooden tub, a few lights on it."""
     m = model(38, 38, 72)
@@ -1118,59 +1030,6 @@ def pine():
         b, z = k * 2.4, 22 + k * 3.2
         r = 15.5 * (1 - (z - 18) / 56.0)
         m.ellipsoid((r * math.cos(b), r * math.sin(b), z), (1.1, 1.1, 1.1), "lamp_amber")
-    return m
-
-
-def ski_rack():
-    """The ice base: skis, poles, an ice axe and boots on a stand."""
-    m = model(46, 22, 62)
-    m.box(-20, -5, 0, 20, 7, 3, "wood_warm2")
-    for x in (-20, 18):
-        m.box(x, 3, 3, x + 2, 6, 44, "wood_warm")
-    for z in (16, 40):
-        m.box(-20, 2, z, 20, 5, z + 3, "wood_warm")
-    for x, c in ((-15, "war_red"), (-11, "war_red"), (-4, "blue"), (0, "blue")):
-        m.box(x, 0, 3, x + 2.6, 2, 54, c)
-        m.box(x, -1, 53, x + 2.6, 1, 58, c)
-        m.box(x, -1, 24, x + 2.6, 0, 30, "gunmetal")
-        m.box(x + 0.6, -0.4, 34, x + 2, 0.4, 50, "white")
-    for x in (6, 9):
-        rod(m, x, 1, 5, 46, 0.7, "steel")
-        rod(m, x, 1, 40, 47, 1.2, "dark")
-        disc(m, x, 1, 2, 8, 9, "steel")
-    line3(m, (14, 1, 10), (14, 1, 42), "wood_warm2", r=0.9)                # the axe
-    line3(m, (10.5, 1, 40), (18, 1, 43), "bare_metal", r=0.8)
-    for x in (-12, -5):
-        m.box(x, -9, 0, x + 4, -2, 3, "bark")
-        m.box(x, -5, 3, x + 4, -2, 10, "ochre2")
-        m.box(x, -5, 9, x + 4, -2, 11, "fabric_oat")
-    m.box(8, -8, 3, 17, 0, 9, "fabric_rust")                               # a folded jumper
-    m.box(8, -8, 5, 17, -7, 6, "white")
-    return m
-
-
-def anvil():
-    """The clan base: an anvil on a stump, hammer and hot blade on it."""
-    m = model(44, 32, 38)
-    disc(m, 0, 2, 11, 0, 14, "bark")
-    disc(m, 0, 2, 10, 13, 15, "wood_warm")
-    for r in (3, 6, 8.6):
-        disc(m, 0, 2, r + 0.5, 14, 15, "wood_warm2", r - 0.4)
-    disc(m, 0, 2, 11.7, 4, 6, "gunmetal", 10)
-    m.box(-8, -3, 15, 8, 7, 18, "opt_iron")
-    m.box(-4, -1, 18, 4, 5, 23, "opt_iron2")
-    m.box(-10, -3, 23, 9, 7, 29, "opt_iron")
-    for k in range(9):
-        w = 4.6 - k * 0.45
-        m.box(9 + k, 2 - w, 25 + k * 0.2, 10 + k, 2 + w, 29, "opt_iron")
-    m.box(-10, -3, 28, 9, 7, 29, "bare_metal")
-    line3(m, (-9, 0, 29.6), (7, 4, 29.6), "fire_orange", r=0.9)
-    line3(m, (-15, -1.4, 29.6), (-9, 0, 29.6), "gunmetal", r=0.8)
-    line3(m, (-2, -9, 16), (4, -4, 28), "wood_warm", r=0.8)                 # hammer leaning on it
-    block(m, 4, -4, 9, 5, 26, 31, "steel2", 20)
-    crate(m, -16, -6, 9, 9, 0, 11, "rusty", "gunmetal", 12, "slat")
-    for k in range(3):
-        block(m, 15, -8 + k * 0.5, 9, 4, k * 3, k * 3 + 2.6, ("copper", "steel", "brass")[k], k * 9)
     return m
 
 
@@ -1229,58 +1088,154 @@ def trophies_iron():
     return m
 
 
-def jukebox():
-    """The den: an old jukebox, arched and lit."""
-    m = model(38, 28, 58)
+def star_globe():
+    """The Yard: a star globe, a planet of light with its ring and a moon
+    turning over a projector."""
+    m = model(46, 38, 60)
+    disc(m, 0, 0, 16, 0, 3, "gunmetal2")
+    disc(m, 0, 0, 16.6, 1, 2, "teal_glow_dim", 15)
+    disc(m, 0, 0, 13, 3, 8, "helix_white2")
+    disc(m, 0, 0, 11, 8, 13, "helix_white")
+    disc(m, 0, 0, 9, 12, 13, "umbra_black")
+    disc(m, 0, 0, 7.4, 12, 13, "cyan_dim", 5.4)
+    disc(m, 0, 0, 2.4, 12, 14, "cyan")
     X, Y, Z = m._grid()
-    arch = (np.abs(X) < 15) & ((Z < 38) | (np.hypot(X, Z - 38) < 15))
-    m.fill(arch & (Y > -7) & (Y < 9), "wood_warm2")
-    q = np.where(Z < 38, np.abs(X), np.hypot(X, Z - 38))
-    front = (Y > -9) & (Y < -6)
-    m.fill(front & arch & (q > 12) & (Z > 4), "fire_orange")
-    m.fill(front & arch & (q > 13.6) & (Z > 4), "brass")
-    m.fill((Y > -9) & (Y < -7) & arch & (q > 9.4) & (q < 11) & (Z > 12), "teal_glow_dim")
-    m.fill((Y > -9) & (Y < -6) & (np.hypot(X, Z - 39) < 9) & (Z > 32), "corv_navy2")
-    for k in range(5):                                                     # the records behind the glass
-        m.box(-7 + k * 3, -9, 34, -5.6 + k * 3, -8, 42 - abs(k - 2), ("war_red", "ivory", "teal", "ochre", "umbra_violet")[k])
-    m.box(-10, -11, 27, 10, -6, 31, "brass")
-    for k in range(8):
-        m.box(-9 + k * 2.4, -12, 28, -7.6 + k * 2.4, -11, 30, "ivory" if k % 3 else "lamp_red")
-    m.box(-10, -8, 6, 10, -6, 25, "bark2")
+    q = np.sqrt(X ** 2 + Y ** 2 + (Z - 33) ** 2)
+    lat, lon = np.arcsin(np.clip((Z - 33) / 11.0, -1, 1)), np.arctan2(Y, X)
+    m.fill(q < 11, "blue2")
+    land = np.sin(lon * 2 + 1.1) * np.cos(lat * 3.1 + 0.6) + 0.5 * np.sin(lon * 5 + lat * 4) > 0.45
+    m.fill((q < 11) & (q > 9.4) & land, "teal2")
+    m.fill((q < 11.2) & (q > 9.4) & (np.abs(lat) < 0.07), "cyan_dim")
+    r2 = np.hypot(X, Y)                                                     # the ring, tipped towards you
+    m.fill((r2 > 15) & (r2 < 19) & (np.abs(Z - 33 - Y * 0.42) < 0.8), "cyan_dim")
+    m.fill((r2 > 16.6) & (r2 < 17.6) & (np.abs(Z - 33 - Y * 0.42) < 0.8), "ivory")
+    m.ellipsoid((14, -8, 46), (2.6, 2.6, 2.6), "ochre")
+    return lights(m, (0, -6))
+
+
+def sound_tower():
+    """The den: a sound system. Two slim speakers and, over the deck between
+    them, the music as bars of light."""
+    m = model(56, 26, 46)
+    slab(m, rr_mask(m, -26, -9, 26, 10, 3), 0, 3, "umbra_black")
+    m.box(-15, -6, 3, 15, 8, 13, "gunmetal2")
+    m.box(-16, -7, 13, 16, 9, 15, "gunmetal")
+    m.box(-13, -5, 14, 13, 6, 15, "umbra_black")
+    m.box(-12, -7, 6, 12, -6, 8, "neon_violet")
+    X, Y, Z = m._grid()
+    for s in (-21, 21):
+        m.fill((np.abs(X - s) < 5) & (Y > -6) & (Y < 8) & (Z >= 3) & (Z < 40), "umbra_black2")
+        m.fill((np.abs(X - s) < 5) & (Y > -6) & (Y < 8) & (Z >= 39) & (Z < 40), "gunmetal")
+        for z, r in ((11, 3.8), (21, 3.8), (31, 2.6)):
+            ring(m, s, z, 0, r, -7, -6, "gunmetal")
+            ring(m, s, z, r - 1.2, r, -7.5, -6, "neon_violet")
+        m.box(s - 4, -7, 36, s + 4, -6, 37, "teal_glow_dim")
+    for k, h in enumerate((6, 11, 17, 12, 20, 15, 9, 13, 7)):               # the holo bars
+        x = -12 + k * 2.8
+        m.box(x, 0, 18, x + 1.8, 2, 18 + h, "teal_glow_dim" if k % 3 else "neon_violet")
+        m.box(x, 0, 18 + h, x + 1.8, 2, 19 + h, "ivory")
+    return lights(m, (0, -4))
+
+
+def drinks():
+    """The Yard and the ice base: a drinks machine, a lit alcove with a cup
+    under the tap, cups and flasks on the shelf over it."""
+    m = model(40, 26, 56)
+    slab(m, rr_mask(m, -18, -9, 18, 11, 3), 0, 3, "gunmetal2")
+    slab(m, rr_mask(m, -18, -8, 18, 11, 4), 3, 50, "helix_white")
+    slab(m, rr_mask(m, -17, -7, 17, 10, 4), 50, 52, "helix_white2")
+    m.box(-15, -9, 17, 6, 2, 35, 0)                                        # the alcove
+    m.box(-15, 1, 17, 6, 3, 35, "corv_navy2")
+    m.box(-15, -7, 16, 6, 2, 17, "steel2")
+    m.box(-14, -1, 34, 5, 1, 35, "lamp_amber")
+    m.box(-6, -3, 29, -3, 0, 35, "steel")
+    rod(m, -4.5, -3, 17, 22, 2.2, "ivory")
+    rod(m, -4.5, -3, 21, 22, 1.4, "bark")
+    rod(m, 2, -2, 17, 21, 1.8, "fabric_rust")
+    m.box(-15, -9, 38, 15, -7, 47, "umbra_black")                          # the menu
+    for k in range(4):
+        m.box(-13 + k * 7, -10, 41, -9 + k * 7, -9, 45, ("teal2", "ochre", "fabric_rust", "atlas_green2")[k])
+        m.box(-13 + k * 7, -10, 39.4, -9 + k * 7, -9, 40.4, "ivory")
+    for k in range(4):                                                      # canisters down the side
+        m.box(8, -9, 5 + k * 8, 15, -7, 11 + k * 8, ("teal2", "ochre", "fabric_rust", "atlas_green2")[k])
+    m.box(-15, -9, 5, 6, -8, 13, "helix_white2")
+    m.box(-5, -10, 10, -1, -9, 11, "gunmetal")
+    return lights(m, (-4, -8))
+
+
+def heater():
+    """The ice base: a heat column, a hot core in a dark cage, a warm bench
+    ring round its foot."""
+    m = model(42, 34, 54)
+    disc(m, 0, 0, 16, 0, 7, "gunmetal2")
+    disc(m, 0, 0, 16.5, 6, 9, "wood_warm", 10)
+    disc(m, 0, 0, 9, 7, 12, "gunmetal")
+    rod(m, 0, 0, 12, 42, 4.6, "ember")
+    rod(m, 0, 0, 12, 42, 3.4, "fire_orange")
     for k in range(6):
-        m.box(-9 + k * 3.4, -9, 7, -8 + k * 3.4, -8, 24, "brass")
-    m.box(-16, -8, 0, 16, 10, 4, "gunmetal2")
+        a = (k + 0.5) * TAU / 6
+        rod(m, 7 * math.cos(a), 7 * math.sin(a), 12, 42, 1, "gunmetal2")
+    for z in (20, 28, 36):
+        disc(m, 0, 0, 8, z, z + 1, "gunmetal", 6)
+    disc(m, 0, 0, 9, 42, 46, "gunmetal")
+    disc(m, 0, 0, 7, 46, 49, "gunmetal2")
+    disc(m, 0, 0, 5, 48, 49, "ember")
+    return lights(m, (0, -6))
+
+
+def drone_dock():
+    """A workshop's repair drone asleep on its charging pad."""
+    m = model(48, 38, 40)
+    slab(m, rr_mask(m, -20, -15, 20, 15, 5), 0, 4, "helix_white2")
+    disc(m, 0, -1, 12, 3, 5, "umbra_black")
+    disc(m, 0, -1, 11, 4, 5, "teal_glow_dim", 9)
+    m.box(-17, 9, 4, 17, 14, 26, "helix_white2")                           # the charging post
+    m.box(-15, 8, 14, 15, 9, 24, "umbra_black")
+    for k in range(5):
+        m.box(-13 + k * 5.4, 7, 16, -9 + k * 5.4, 8, 22, "lamp_green_dim" if k < 4 else "gunmetal")
+    X, Y, Z = m._grid()
+    m.ellipsoid((0, -2, 13), (9, 9, 6), "helix_white")
+    m.fill((np.hypot(X, Y + 2) < 9.4) & (np.abs(Z - 12) < 1), "orange")
+    m.ellipsoid((0, -9, 13), (3.6, 2.6, 3), "umbra_black")
+    m.ellipsoid((0, -11, 13), (1.6, 1.2, 1.5), "cyan")
+    for sx in (-1, 1):
+        for y in (-9, 5):
+            line3(m, (sx * 6, y * 0.6, 13), (sx * 14, y, 16), "gunmetal", r=1)
+            disc(m, sx * 14, y, 5, 16, 18, "umbra_black2", 3.4)
+            disc(m, sx * 14, y, 1.4, 14, 19, "steel")
+            m.box(sx * 14 - 3.6, y - 0.6, 17, sx * 14 + 3.6, y + 0.6, 18, "steel2")
     return lights(m, (0, -8))
 
 
-def card_table():
-    """The den: a card game left on a cable drum, three stools round it."""
-    m = model(56, 50, 28)
-    disc(m, 0, 0, 15, 0, 3, "wood_warm2")
-    disc(m, 0, 0, 7, 3, 15, "bark")
-    disc(m, 0, 0, 17, 15, 18, "wood_warm")
-    disc(m, 0, 0, 15, 17, 18, "atlas_green2")
-    rnd = random.Random(4)
+def game_table():
+    """The den's crew: a holo game half played, three stools round it."""
+    m = model(60, 54, 32)
+    disc(m, 0, 0, 10, 0, 2, "gunmetal2")
+    disc(m, 0, 0, 4, 2, 14, "gunmetal")
+    disc(m, 0, 0, 18, 14, 18, "umbra_black2")
+    disc(m, 0, 0, 18, 17, 18, "gunmetal", 16)
+    X, Y, Z = m._grid()
+    board = (np.maximum(np.abs(X), np.abs(Y)) < 10.5) & (Z >= 17) & (Z < 18)
+    m.fill(board, "corv_navy2")
+    m.fill(board & ((np.floor((X + 12) / 3.5) + np.floor((Y + 12) / 3.5)) % 2 == 0), "teal_glow_dim")
+    for x, y, h, mat in ((-7, -5, 5, "fire_orange"), (-3.5, 2, 7, "fire_orange"), (1, -6, 4, "fire_orange"),
+                         (6, 5, 6, "ivory"), (3, 7, 4, "ivory"), (7, -2, 7, "ivory"), (-6, 7, 4, "ivory")):
+        rod(m, x, y, 18, 18 + h, 1.3, mat)
+    rod(m, -14, 0, 18, 22, 1.8, "fabric_rust")
+    rod(m, 13, -6, 18, 22, 1.8, "olive")
     for k in range(3):
-        a = k * TAU / 3 + 0.5
-        x, y = 10 * math.cos(a), 10 * math.sin(a)
-        for c in range(3):
-            block(m, x + (c - 1) * 2.6, y + (c % 2), 2.6, 3.6, 18, 19, "ivory", math.degrees(a) + c * 14 + 90, soft=0)
-        for c, mat in enumerate(("war_red", "blue", "ivory2")):
-            rod(m, x * 0.55 + c * 2 - 2, y * 0.55, 18, 19 + rnd.randint(1, 3), 1, mat)
-        sx, sy = 23 * math.cos(a), 20 * math.sin(a)
-        rod(m, sx, sy, 0, 9, 1.4, "gunmetal")
-        disc(m, sx, sy, 4.6, 9, 12, ("fabric_rust", "olive", "corv_navy")[k])
-    rod(m, 2, 2, 18, 25, 1.7, "atlas_green")
-    rod(m, 2, 2, 25, 28, 0.8, "atlas_green")
-    rod(m, -5, 5, 18, 21, 1.4, "glass")
-    return m
+        a = k * TAU / 3 + 0.52
+        x, y = 25 * math.cos(a), 21 * math.sin(a)
+        disc(m, x, y, 3.6, 0, 1, "gunmetal2")
+        rod(m, x, y, 1, 9, 1.3, "steel")
+        disc(m, x, y, 5, 9, 12, ("fabric_rust", "olive", "corv_navy")[k])
+    return lights(m, (0, 0))
 
 
 def loot():
     """The den: this month's takings, half under a tarp."""
     m = model(54, 40, 36)
-    crate(m, -12, 4, 20, 18, 0, 17, "wood_warm2", "gunmetal", 8, "slat")
+    crate(m, -12, 4, 20, 18, 0, 17, "gunmetal", "gunmetal2", 8, "case")
     crate(m, 10, 6, 18, 16, 0, 13, "steel2", "gunmetal2", -12, "case")
     crate(m, -11, 5, 13, 11, 17, 10, "war_red2", "gunmetal", -14, "case")
     X, Y, Z = m._grid()
@@ -1301,26 +1256,6 @@ def loot():
         rod(m, rnd.uniform(8, 18), rnd.uniform(-17, -8), 0, 1, 1.3, "gold")
     m.ellipsoid((17, -12, 3), (2.6, 2.4, 3), "umbra_violet")
     return m
-
-
-def neon_stand():
-    """The den: a salvaged OPEN sign on a pole, wired to a battery."""
-    m = model(48, 22, 64)
-    slab(m, rr_mask(m, -9, -6, 9, 6, 2), 0, 3, "gunmetal2")
-    rod(m, 0, 1, 3, 40, 1.3, "steel2")
-    m.box(-21, 0, 40, 21, 3, 60, "umbra_black")
-    for (a, b, c, d) in ((-22, 22, 39, 41), (-22, 22, 59, 61), (-22, -20, 39, 61), (20, 22, 39, 61)):
-        m.box(a, -2, c, b, 3, d, "rusty")
-    m.box(-22, -2, 52, -20, 3, 57, "steel")
-    glyph = ["ooo.ooo.ooo.o..o", "o.o.o.o.o...oo.o", "o.o.ooo.oo..o.oo", "o.o.o...o...o..o", "ooo.o...ooo.o..o"]
-    for r, row in enumerate(glyph):
-        for c, ch in enumerate(row):
-            if ch == "o":
-                m.box(-19 + c * 2.4, -1, 54 - r * 2.4, -16.6 + c * 2.4, 0, 56.4 - r * 2.4, "red_glow_dim" if c < 8 else "teal_glow_dim")
-    block(m, 14, -3, 11, 9, 0, 9, "hazard", 14, top="dark")
-    line3(m, (12, -2, 9), (3, 0, 22), "dark", r=0.5)
-    line3(m, (3, 0, 22), (5, 1, 40), "dark", r=0.5)
-    return lights(m, (0, -1))
 
 
 def herbs():
@@ -1377,9 +1312,9 @@ MODELS = {
     "vx_decor_poster_belt": poster_belt, "vx_decor_poster_helix": poster_helix, "vx_decor_poster_atlas": poster_atlas,
     "vx_decor_neon_noodle": neon_noodle, "vx_decor_neon_planet": neon_planet, "vx_decor_screen": screen_wall,
     "vx_int_counter": counter, "vx_int_planter_big": planter_big, "vx_int_bunk": bunk, "vx_int_banner": banner, "vx_int_pedestal": pedestal,
-    "vx_bh_orrery": orrery, "vx_bh_coffee": coffee_cart, "vx_bh_stove": stove, "vx_bh_pine": pine, "vx_bh_skis": ski_rack,
-    "vx_bh_anvil": anvil, "vx_bh_crucible": crucible, "vx_bh_gears": trophies_iron, "vx_bh_jukebox": jukebox,
-    "vx_bh_cards": card_table, "vx_bh_loot": loot, "vx_bh_neon": neon_stand, "vx_bh_herbs": herbs, "vx_bh_trellis": trellis,
+    "vx_bh_globe": star_globe, "vx_bh_drinks": drinks, "vx_bh_heater": heater, "vx_bh_drone": drone_dock, "vx_bh_pine": pine,
+    "vx_bh_crucible": crucible, "vx_bh_gears": trophies_iron, "vx_bh_sound": sound_tower, "vx_bh_game": game_table,
+    "vx_bh_loot": loot, "vx_bh_herbs": herbs, "vx_bh_trellis": trellis,
 }
 MODELS = {_n: roomy(_b) for _n, _b in MODELS.items()}
 

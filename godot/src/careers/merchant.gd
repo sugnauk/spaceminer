@@ -330,10 +330,11 @@ func insure_lock() -> String:
 
 # ---------------------------------------------------------------- contracts
 
-## Systems with a station you can reach (open), other than `si`.
+## Systems a run from si can go to: open, reachable and close by
+## (galaxy.LOCAL). si < 0: every open system you can reach.
 func destinations(si: int) -> Array:
 	var out: Array = []
-	for s2 in range(g.db.systems.size()):
+	for s2 in (g.galaxy.local(si) if si >= 0 else range(g.db.systems.size())):
 		if s2 != si and g.progress.system_open(s2) and g.galaxy.reachable(s2, si):
 			out.append(s2)
 	return out
@@ -342,8 +343,11 @@ func offers(si: int) -> Array:
 	var o: Dictionary = st().offers
 	# task 8.5: a run whose buyer has filled up since is withdrawn
 	if o.has(str(si)) and g.get("market") != null:
+		var local: Dictionary = g.galaxy.local(si)
 		for x in (o[str(si)] as Array).duplicate():
-			if x.get("econ", false) and not g.market.still_needed(x):
+			if not local.has(int(x.to)):
+				o[str(si)].erase(x)    # old saves kept far ones
+			elif x.get("econ", false) and not g.market.still_needed(x):
 				o[str(si)].erase(x)
 			elif x.has("sup") and g.get("sruns") != null and not g.sruns.live(x):
 				o[str(si)].erase(x)    # step 3: the front or colony no longer needs it
@@ -401,7 +405,7 @@ func make_offer(from_si: int, to_si: int, k := "", want := -1) -> Dictionary:
 		if n < int(NEED_LOAD_MIN):
 			return {}
 	var urgency: float = g.market.factor(to_si, k) if econ and g.get("market") != null else 1.0
-	var hops: int = maxi(1, g.trade.hops(g.universe.station_planet(from_si), g.universe.station_planet(to_si)))
+	var hops: int = maxi(1, g.jobs.jumps(g.universe.station_planet(from_si), g.universe.station_planet(to_si)))
 	# v0.60: the drop's danger (universe.mission_band) decides which twists
 	# a run can have, so the tier matches the place
 	var band: Vector2i = g.universe.mission_band(to_si)

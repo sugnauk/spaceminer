@@ -1,10 +1,10 @@
 {
  "name": "vx_at_telescope",
  "voxel": 1.5,
- "w": 30,
- "h": 30,
+ "w": 32,
+ "h": 34,
  "pad": 1,
- "depth": 50,
+ "depth": 54,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},

@@ -9,67 +9,51 @@ extends "res://src/stations/base_panels.gd".Workshop
 ## fly, so they read the same on every hull; mods, guns and paint are each
 ## ship's own.
 ##
-## hologram() is the same outline for the drafting table in the room.
+## The hull is the live model of holo_ship.gd, which also stands over the
+## drafting table in the room: drag to turn it, click a mark on it (or its
+## tag) to open that system.
 
-const HoloHull := preload("res://shaders/holo_hull.gdshader")
+const Holo := preload("res://src/stations/holo_ship.gd")
 const Kiosk := preload("res://src/ui/kiosk.gd")
 const Refit := preload("res://src/core/refit.gd")
-const TEX := Vector2i(440, 220)
 const INK := Color("#5ce6ff")
-## slot, name, icon, where it sits on the hull (0..1, nose to the right),
-## row its tag is in (0 above, 1 below).
+## slot, name, icon, row its tag is in (0 above, 1 below). Where it sits on
+## the hull: holo_ship.gd Rig.spot().
 const MARKS := [
-	["engine", "Engine", "ship", Vector2(0.14, 0.42), 0],
-	["cooling", "Cooling", "canister", Vector2(0.30, 0.38), 0],
-	["reactor", "Reactor", "module", Vector2(0.45, 0.44), 0],
-	["weapon", "Mining tool", "gem", Vector2(0.70, 0.40), 0],
-	["scanner", "Scanner", "map", Vector2(0.86, 0.48), 0],
-	["aux", "Auxiliary", "chip", Vector2(0.24, 0.62), 1],
-	["bay", "Drone bay", "fleet", Vector2(0.38, 0.62), 1],
-	["cargo", "Hold", "crate", Vector2(0.52, 0.56), 1],
-	["tractor", "Tractor", "ore", Vector2(0.66, 0.60), 1],
-	["guns", "Guns", "combat", Vector2(0.78, 0.60), 1]]
-
-## Shared by the page and the room's hologram.
-class Blueprint:
-	## Every ship you own, the one you fly first.
-	static func ships(g) -> Array:
-		var out: Array = [int(g.S.hull_id)]
-		for i in g.S.hull_owned:
-			if not out.has(int(i)):
-				out.append(int(i))
-		return out
-
-	## The hull from straight above, nose to the right.
-	static func outline(g, i: int) -> Texture2D:
-		return g.vworld.thumb("vx_ship_" + str(g.db.hull(i).key), TEX, 0.0, Color(0, 0, 0, 1), 0.0, 1.04) if g.get("vworld") != null else null
-
-	## Where the hull really is in its picture (0..1), read once it has been
-	## drawn: the marks sit on it and the page zooms to it.
-	static var found := {}
-	static func bounds(tex: Texture2D, i: int) -> Rect2:
-		if found.has(i):
-			return found[i]
-		var img: Image = tex.get_image() if tex != null else null
-		var used := img.get_used_rect() if img != null and not img.is_empty() else Rect2i()
-		if used.size.x < 8:
-			return Rect2(0.1, 0.1, 0.8, 0.8)
-		var s := Vector2(img.get_size())
-		found[i] = Rect2(Vector2(used.position) / s, Vector2(used.size) / s)
-		return found[i]
-
-	static func ink_material() -> ShaderMaterial:
-		var m := ShaderMaterial.new()
-		m.shader = HoloHull
-		return m
+	["engine", "Engine", "ship", 0],
+	["cooling", "Cooling", "canister", 0],
+	["reactor", "Reactor", "module", 0],
+	["weapon", "Mining tool", "gem", 0],
+	["scanner", "Scanner", "map", 0],
+	["aux", "Auxiliary", "chip", 1],
+	["bay", "Drone bay", "fleet", 1],
+	["cargo", "Hold", "crate", 1],
+	["tractor", "Tractor", "ore", 1],
+	["guns", "Guns", "combat", 1]]
 
 var hull := 0
 var pick := "engine"
 var plan: Plan
+var rig                          # the hull on its turntable (holo_ship.gd Rig)
+var bit                          # the picked system's part on another
+var fly_changed := false       # another ship flown: the gallery is laid out again on closing
+var free_yaw := false            # turned by hand: it stays there until you pick a system
+var built := 0.0                 # how long this ship has been on the page
 
 func _init(game, r, m := "workshop"):
 	hull = int(game.S.hull_id)
+	var sp := spares(game)
+	if not sp.is_empty():
+		pick = str(sp.keys()[0])          # open on something you can change
+	rig = Holo.Rig.new(game, Vector2i(860, 310))
+	rig.yaw = -0.45
+	rig.snug = true
+	bit = Holo.Rig.new(game, Vector2i(150, 130))
+	bit.tilt = 1.0
+	bit.snug = true
 	super(game, r, m)
+	add_child(rig)
+	add_child(bit)
 	panel.custom_minimum_size.x = 620.0
 
 func accent() -> Color:
@@ -78,10 +62,20 @@ func accent() -> Color:
 func icon_name() -> String:
 	return "ship"
 
+## Systems you own another part for: slot -> how many.
+static func spares(game) -> Dictionary:
+	var out := {}
+	for m in MARKS:
+		var cur := int(game.S.equipment.get(m[0], 0))
+		var n: int = game.S.owned.get(m[0], []).filter(func(i): return int(i) != cur).size()
+		if n > 0:
+			out[m[0]] = n
+	return out
+
 # ------------------------------------------------------------ browsing
 
 func kiosk_tabs() -> Array:
-	return Blueprint.ships(g).map(func(i): return [str(i), str(g.db.hull(i).name)])
+	return Holo.Kit.ships(g).map(func(i): return [str(i), str(g.db.hull(i).name)])
 
 func kiosk_tab() -> String:
 	return str(hull)
@@ -95,13 +89,19 @@ func build_tabs():
 	tab_row.visible = false
 
 func turn(d: int):
-	var all: Array = Blueprint.ships(g)
+	var all: Array = Holo.Kit.ships(g)
 	pick_tab(str(all[posmod(all.find(hull) + d, all.size())]))
 	g.audio.play("tick", Vector2.ZERO)
 
 func choose(k: String):
 	pick = k
+	free_yaw = false
 	rebuild()
+
+func close():
+	super()
+	if fly_changed and room != null and room.has_method("relayout"):
+		room.relayout.call_deferred()
 
 # ------------------------------------------------------------- the page
 
@@ -109,7 +109,7 @@ func rebuild():
 	clear()
 	var h: Dictionary = g.db.hull(hull)
 	var flown: bool = hull == int(g.S.hull_id)
-	heading("SHIP EDITOR", "Pick a system on the hull to see what fits it")
+	heading("SHIP EDITOR", "Click a system on the hull to see what fits it; drag to turn the ship")
 	var nm := Kiosk.caps(g, str(h.name), Color.WHITE, 16)
 	var sub: Label = g.ui.lbl("%s  ·  %s%s" % [str(h.brand), str(h.role), "  ·  the ship you fly" if flown else ""], 8, INK if flown else g.ui.C_DIM)
 	var mid := VBoxContainer.new()
@@ -118,21 +118,31 @@ func rebuild():
 	for l in [nm, sub]:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		mid.add_child(l)
-	var one: bool = Blueprint.ships(g).size() < 2
+	var one: bool = Holo.Kit.ships(g).size() < 2
 	row([g.ui.btn("<", func(): turn(-1), one, "Previous ship"), mid, g.ui.btn(">", func(): turn(1), one, "Next ship")])
-	var same: bool = plan != null and is_instance_valid(plan) and plan.shown == hull
+	if rig.hull != hull:
+		rig.show_hull(hull)
+		built = 0.0
 	plan = Plan.new(g, self)
-	plan.quiet = same
 	box.add_child(plan)
 	var tabs := [["mods", "Hull mods"]]
 	if mode == "all":
 		tabs.append(["paint", "Paint"])
-	var strip: Array = []
+	var strip := HFlowContainer.new()
 	for tb in tabs:
 		var b: Button = g.ui.btn(tb[1], func(): choose(tb[0]), false, "", 8)
 		b.add_theme_color_override("font_color", INK if pick == tb[0] else g.ui.C_DIM)
-		strip.append(b)
-	row(strip)
+		strip.add_child(b)
+	var sp := spares(g)
+	if not sp.is_empty():
+		strip.add_child(g.ui.lbl("  You own spares for:", 8, g.ui.C_DIM))
+		for m in MARKS:
+			if sp.has(m[0]):
+				var k: String = m[0]
+				var b2: Button = g.ui.btn("%s  %d" % [m[1], sp[k]], func(): choose(k), false, "Other parts you own for this system", 8)
+				b2.add_theme_color_override("font_color", INK if pick == k else Color.WHITE)
+				strip.add_child(b2)
+	box.add_child(strip)
 	match pick:
 		"mods":
 			mod_rows(hull)
@@ -142,11 +152,18 @@ func rebuild():
 			gun_rows()
 		_:
 			part_rows(pick)
+	if not flown:
+		action("Fly the %s" % str(h.name), func():
+			if g.select_hull(hull):
+				g.notify("%s readied: board it in its bay" % str(h.name), Color("#8fe07a"))
+			fly_changed = fly_changed or hull == int(g.S.hull_id)
+			rebuild(), false, "", false)
 	var rc: float = g.home.repair_cost()
-	action("Repair the %s: %s CR" % [str(g.db.hull(int(g.S.hull_id)).name), g.fmt(rc)] if rc > 0.0 else "Nothing to repair", func():
-		if g.home.repair():
-			g.notify("Repaired in your own workshop", Color("#8fe07a"))
-		rebuild(), rc <= 0.0 or float(g.S.credits) < rc)
+	if rc > 0.0:
+		action("Repair the %s: %s CR" % [str(g.db.hull(int(g.S.hull_id)).name), g.fmt(rc)], func():
+			if g.home.repair():
+				g.notify("Repaired in your own workshop", Color("#8fe07a"))
+			rebuild(), float(g.S.credits) < rc)
 
 func title(t: String, note: String):
 	box.add_child(Kiosk.caps(g, t, INK))
@@ -191,35 +208,40 @@ func mod_rows(hi: int):
 
 # ------------------------------------------------------- the blueprint
 
-## Ruled paper, the hull's outline and a tag for each system with a line to
-## where it sits.
+## The hull on its turntable, a mark on each system and a tag for it with a
+## line between them. It swings the picked system round to face you.
 class Plan extends Control:
 	const TAG := Vector2(110, 50)
 	const GAP := 5.0
+	const BUILD := 0.9
+	const REACH := 15.0       # how near a mark a click counts
 	var g
 	var ed
-	var shown := -1           # the hull on the page
+	var under: Control        # the page's ground, below the hull
 	var pic: TextureRect
-	var t0 := 0.0
-	var seen := false
-	var quiet := false        # same ship as before: no redraw sweep
-	var used := Rect2(0.1, 0.1, 0.8, 0.8)      # the hull inside its picture
+	var part: TextureRect
 	var tags := {}            # slot -> Button
+	var t0 := 0.0
+	var hover := ""           # the mark under the pointer
+	var press := Vector2.INF
+	var dragging := false
 
 	func _init(game, e):
 		g = game
 		ed = e
-		shown = ed.hull
 		custom_minimum_size = Vector2(5 * TAG.x + 4 * GAP, 350)
 		clip_contents = true
 		size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		pic = TextureRect.new()
-		pic.texture = Blueprint.outline(g, ed.hull)
-		pic.material = Blueprint.ink_material()
-		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		add_child(pic)
+		under = Control.new()
+		under.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		under.show_behind_parent = true
+		under.draw.connect(draw_under)
+		add_child(under)
+		pic = picture(ed.rig, Holo.INK, 0.6)
+		part = picture(ed.bit, Holo.PALE, 0.75)
+		part.visible = Holo.Kit.part_model(ed.pick) != ""
+		if part.visible:
+			ed.bit.show_model(Holo.Kit.part_model(ed.pick))
 		for m in ed.MARKS:
 			var key: String = m[0]
 			var on: bool = key == ed.pick
@@ -240,101 +262,122 @@ class Plan extends Control:
 			tags[key] = b
 		resized.connect(place)
 
+	func picture(rig, col: Color, body: float) -> TextureRect:
+		var p := TextureRect.new()
+		p.texture = rig.get_texture()
+		p.material = Holo.Kit.ink_material(col, body)
+		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		p.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		p.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		p.show_behind_parent = true       # the marks and lines go over it
+		add_child(p)
+		return p
+
 	func fitted(key: String) -> String:
 		if key == "guns":
 			var n: int = g.sguns.fit(ed.hull).size()
 			return "%d fitted" % n if n > 0 else "None"
 		return ed.Kiosk.fitted_name(g, key)
 
-	func hull_rect() -> Rect2:
-		var room := Rect2(24, TAG.y + 22.0, size.x - 48.0, size.y - TAG.y * 2.0 - 44.0)
-		var s := Vector2(TEX) * used.size
-		s *= minf(room.size.x / s.x, room.size.y / s.y)
-		return Rect2(room.get_center() - s * 0.5, s)
-
 	func place():
-		var r := hull_rect()
-		pic.size = r.size / used.size
-		pic.position = r.position - used.position * pic.size
+		pic.position = Vector2(16, TAG.y + 14.0)
+		pic.size = Vector2(size.x - 32.0, size.y - TAG.y * 2.0 - 28.0)
+		ed.rig.resize(Vector2i((pic.size * 1.5).max(Vector2(64, 64))))
+		part.size = Vector2(86, 74)
+		part.position = Vector2(size.x - 96.0, size.y - TAG.y - 100.0)
 		var w := (size.x - GAP * 4.0) / 5.0
 		var n := [0, 0]
 		for m in ed.MARKS:
 			var b: Button = tags[m[0]]
-			var rw: int = m[4]
+			var rw: int = m[3]
 			b.position = Vector2(n[rw] * (w + GAP), 0.0 if rw == 0 else size.y - TAG.y)
 			b.size = Vector2(w, TAG.y)
 			n[rw] += 1
 		queue_redraw()
 
+	## A point of the hull on the page.
+	func on_page(p: Vector3) -> Vector2:
+		return pic.position + ed.rig.pin(p) * pic.size / Vector2(ed.rig.size)
+
+	func mark(slot: String) -> Vector2:
+		return on_page(ed.rig.spot(slot))
+
+	func mark_at(p: Vector2) -> String:
+		var best := ""
+		var near := REACH
+		for m in ed.MARKS:
+			var d := mark(m[0]).distance_to(p)
+			if d < near:
+				near = d
+				best = m[0]
+		return best
+
+	func _gui_input(e: InputEvent):
+		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+			if e.pressed:
+				press = e.position
+				dragging = false
+			elif press != Vector2.INF:
+				press = Vector2.INF
+				var k := mark_at(e.position) if not dragging else ""
+				if k != "":
+					ed.choose.call_deferred(k)
+			accept_event()
+		elif e is InputEventMouseMotion:
+			if press != Vector2.INF:
+				if dragging or e.position.distance_to(press) > 5.0:
+					dragging = true
+					ed.free_yaw = true
+					ed.rig.yaw -= e.relative.x * 0.012
+			hover = mark_at(e.position) if not dragging else ""
+			mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if hover != "" else Control.CURSOR_DRAG
+
 	func _process(dt: float):
-		var ready_now: bool = Blueprint.found.has(ed.hull) or t0 > 0.1
-		if ready_now and not seen:
-			used = Blueprint.bounds(pic.texture, ed.hull)
-			seen = Blueprint.found.has(ed.hull) or t0 > 0.5
-			place()
 		t0 += dt
-		(pic.material as ShaderMaterial).set_shader_parameter("reveal", 1.0 if quiet else clampf(t0 / 0.7, 0.0, 1.0))
+		ed.built += dt
+		var rig = ed.rig
+		var k := clampf(ed.built / BUILD, 0.0, 1.0)
+		rig.cut = k * k * (3.0 - 2.0 * k)
+		rig.bare = k < 1.0
+		rig.drop = pow(1.0 - clampf((ed.built - BUILD) / 0.5, 0.0, 1.0), 2.0) * 60.0
+		if not ed.free_yaw:
+			# the picked system comes round to the near side; it sways a little
+			var at: Vector3 = rig.spot(ed.pick)
+			var to := (0.55 if at.x > 0.0 else -0.55) + sin(ed.built * 0.5) * 0.16
+			rig.yaw = lerp_angle(rig.yaw, to, 1.0 - exp(-dt * 3.0))
+		rig.step(dt)
+		if part.visible:
+			ed.bit.yaw += dt * 1.0
+			ed.bit.step(dt)
 		queue_redraw()
+		under.queue_redraw()
+
+	## Ruled paper and the ring of light the ship turns on.
+	func draw_under():
+		under.draw_rect(Rect2(Vector2.ZERO, size), Color(0.01, 0.05, 0.08, 0.75))
+		for i in range(1, int(size.x / 20.0) + 1):
+			under.draw_line(Vector2(i * 20.0, 0), Vector2(i * 20.0, size.y), Color(INK, 0.05), 1.0)
+		for i in range(1, int(size.y / 20.0) + 1):
+			under.draw_line(Vector2(0, i * 20.0), Vector2(size.x, i * 20.0), Color(INK, 0.05), 1.0)
+		var r: float = ed.rig.dim.x * 0.52 * ed.rig.fit * pic.size.x / float(ed.rig.size.x)
+		Holo.Kit.ring(under, on_page(Vector3.ZERO) + Vector2(0, 8), r, ed.rig.squash(), t0, 0.8)
 
 	func _draw():
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0.01, 0.05, 0.08, 0.75))
-		var x := fposmod(size.x * 0.5, 20.0)
-		while x < size.x:
-			draw_line(Vector2(x, 0), Vector2(x, size.y), Color(INK, 0.06), 1.0)
-			x += 20.0
-		var y := fposmod(size.y * 0.5, 20.0)
-		while y < size.y:
-			draw_line(Vector2(0, y), Vector2(size.x, y), Color(INK, 0.06), 1.0)
-			y += 20.0
-		var r := hull_rect()
 		for m in ed.MARKS:
 			var b: Button = tags[m[0]]
 			var on: bool = m[0] == ed.pick
-			var p: Vector2 = r.position + (m[3] as Vector2) * r.size
-			var q := Vector2(b.position.x + b.size.x * 0.5, b.size.y if m[4] == 0 else b.position.y)
-			var col := Color(1, 1, 1, 0.95) if on else Color(INK, 0.45)
-			var knee := Vector2(p.x, q.y + (12.0 if m[4] == 0 else -12.0))
+			var hot: bool = m[0] == hover
+			var p := mark(m[0])
+			var q := Vector2(b.position.x + b.size.x * 0.5, b.size.y if m[3] == 0 else b.position.y)
+			var col := Color(1, 1, 1, 0.95) if on or hot else Color(INK, 0.4)
+			var knee := Vector2(p.x, q.y + (12.0 if m[3] == 0 else -12.0))
 			draw_polyline(PackedVector2Array([q, Vector2(q.x, knee.y), knee, p]), col, 2.0 if on else 1.0)
-			draw_rect(Rect2(p - Vector2(4, 4), Vector2(8, 8)), col, on, -1.0 if on else 1.0)
+			draw_rect(Rect2(p - Vector2(5, 5), Vector2(10, 10)), Color(0.0, 0.08, 0.12, 0.8))
+			draw_rect(Rect2(p - Vector2(5, 5), Vector2(10, 10)), Color(1, 1, 1, 0.95) if on or hot else INK, on, -1.0 if on else 1.5)
 			if on:
-				draw_arc(p, 11.0 + sin(t0 * 4.0) * 2.0, 0.0, TAU, 24, col, 1.5)
-
-# --------------------------------------------------------- in the room
-
-## The outline standing over the drafting table: a sprite that turns the
-## page to your next ship every PAGE seconds, or shows the one being edited.
-class Hologram extends Sprite2D:
-	const PAGE := 7.0
-	const WIDE := 132.0       # the hull's length on the table
-	const TALL := 60.0
-	var g
-	var t := 0.0
-	var hull := -1
-	var fitted := false
-
-	func _init(game):
-		g = game
-		material = Blueprint.ink_material()
-		(material as ShaderMaterial).set_shader_parameter("edge", 6.0)      # it is drawn small
-		(material as ShaderMaterial).set_shader_parameter("gain", 1.7)
-		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-
-	func step(dt: float, at: Vector2, editing := -1):
-		position = at
-		var all: Array = Blueprint.ships(g)
-		if hull < 0 or (editing < 0 and t > PAGE) or (editing >= 0 and editing != hull) or not all.has(hull):
-			var i := all.find(hull)
-			hull = editing if editing >= 0 else int(all[(i + 1) % all.size()])
-			t = 0.0
-			texture = Blueprint.outline(g, hull)
-			fitted = false
-		if not fitted and texture != null and (t > 0.1 or Blueprint.found.has(hull)):
-			var b: Rect2 = Blueprint.bounds(texture, hull)
-			fitted = Blueprint.found.has(hull) or t > 0.5
-			var px: Vector2 = b.size * texture.get_size()
-			scale = Vector2.ONE * minf(WIDE / px.x, TALL / px.y)
-			offset = (Vector2(0.5, 0.5) - b.get_center()) * texture.get_size()
-		t += dt
-		# drawn tail to nose, and wiped the same way before the next
-		(material as ShaderMaterial).set_shader_parameter("reveal", minf(clampf(t / 1.2, 0.0, 1.0), clampf((PAGE - t) / 0.5, 0.0, 1.0) if all.size() > 1 and editing < 0 else 1.0))
-		self_modulate.a = 0.85 + 0.08 * sin(g.time * 7.0)
+				draw_arc(p, 12.0 + sin(t0 * 4.0) * 2.0, 0.0, TAU, 24, col, 1.5)
+		if part.visible:
+			var f := Rect2(part.position, part.size).grow(2.0)
+			for c in [[f.position, Vector2(1, 1)], [Vector2(f.end.x, f.position.y), Vector2(-1, 1)], [f.end, Vector2(-1, -1)], [Vector2(f.position.x, f.end.y), Vector2(1, -1)]]:
+				draw_line(c[0], c[0] + Vector2(10.0 * c[1].x, 0), Color(INK, 0.7), 1.0)
+				draw_line(c[0], c[0] + Vector2(0, 10.0 * c[1].y), Color(INK, 0.7), 1.0)

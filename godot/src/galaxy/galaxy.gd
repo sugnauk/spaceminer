@@ -195,6 +195,37 @@ func drive_jump(si: int) -> bool:
 	var here := system_of(int(g.S.current))
 	return si != here and route(here, si, false).is_empty() and g.routes.drive_lock(here, si) == ""
 
+## Contracts stay close to home: at most this many jumps from the board that
+## posts them (about two minutes a jump). Story steps go wherever the story is
+## (story.gd), and the war room's contracts to the ships they are about
+## (war_jobs.gd).
+const LOCAL := 2
+
+## Every system at most n jumps from `from` (default: where you are), by the
+## rules of route() but not your plotted path: {si: jumps}. A direct jump drive
+## jump from where you are counts as one.
+func local(from := -1, n := LOCAL) -> Dictionary:
+	var here := system_of(int(g.S.current))
+	if from < 0:
+		from = here
+	var out := {from: 0}
+	var edge: Array = [from]
+	for h in range(1, n + 1):
+		var next: Array = []
+		for u in edge:
+			if int(u) != from and known(int(u)) < 1:
+				continue               # nobody charts a way on from there
+			for v in g.routes.neighbours(int(u)):
+				if not out.has(int(v)):
+					out[int(v)] = h
+					next.append(int(v))
+		edge = next
+	if from == here and n > 0 and g.routes.drive_tier() > 0:
+		for si in range(g.db.systems.size()):
+			if not out.has(si) and drive_jump(si):
+				out[si] = 1
+	return out
+
 # ---------------------------------------------------------------- routes
 
 ## Shortest route a -> b (inclusive) along routes you know that are open
