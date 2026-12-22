@@ -14,7 +14,8 @@ extends RefCounted
 ##
 ## Nothing here is saved: a half worn patch starts over after a load.
 
-const BRUSH := 13.0               # world units the beam washes round its spot
+const BRUSH := 13.0               # world units the beam washes round its spot,
+const WIDER := 0.3                # and that much wider per point of salvage rating over the basic
 const CUT_Z := 12.0               # height of the cut over the flight plane: you point at the hull's top
 const ARC := 1.3                  # how far the head turns off the nose
 const TURN_ON := 0.75             # radians a second, burning
@@ -66,6 +67,10 @@ func emitter() -> Vector2:
 		if not ms.is_empty():
 			return ms[mount % ms.size()]
 	return g.S.player + Vector2.from_angle(float(g.S.facing)) * 10.0
+
+## The jet's width: ships built for salvage wash a wider path.
+func brush() -> float:
+	return BRUSH * (1.0 + WIDER * maxf(0.0, sv.rating() - sv.BASIC_RATING))
 
 ## How far up the screen the cut shows over its place on the flight plane.
 func up() -> Vector2:
@@ -133,10 +138,12 @@ func step(dt: float, h: Dictionary, at):
 	want = at if at != null else _sweep(h, from)
 	var to := want - from
 	var a := to.angle()
-	# what lies under the nose is in reach all round
-	if g.S.player.distance_to(want) > g.S.player.distance_to(from):
-		var face_a := float(g.S.facing)
-		a = face_a + clampf(wrapf(a - face_a, -PI, PI), -ARC, ARC)
+	# with the hull ahead of the ship the head reaches it even close beside the
+	# nose; pointed behind, it waits at the end of its arc for the ship to turn
+	var nose := float(g.S.facing)
+	var off: Vector2 = want - g.S.player
+	if off.length() > 30.0 and absf(wrapf(off.angle() - nose, -PI, PI)) > ARC:
+		a = nose + clampf(wrapf(a - nose, -PI, PI), -ARC, ARC)
 	var r := clampf(to.length(), 4.0, sv.BEAM_RANGE)
 	if not on and spool <= 0.0:
 		reach = r                 # the head has only to turn before it lights
@@ -202,14 +209,14 @@ func _sweep(h: Dictionary, from: Vector2) -> Vector2:
 		var best := INF
 		for p in pts:
 			var ahead: float = (p.dot(across) - here) * side
-			if row != INF and absf(p.dot(axis) - row) <= BRUSH * 0.7 and ahead > -4.0:
+			if row != INF and absf(p.dot(axis) - row) <= brush() * 0.7 and ahead > -4.0:
 				best = minf(best, ahead)
 		if best < INF:
 			return axis * row + across * (here + side * (best + 3.0))
 		if go == 0 and row != INF:
 			side = -side          # what this row still has is behind
 		else:
-			row = first + BRUSH * 0.6
+			row = first + brush() * 0.6
 			side = _longer(pts, across, here) if not on else side
 	return near
 
@@ -217,7 +224,7 @@ func _sweep(h: Dictionary, from: Vector2) -> Vector2:
 func _longer(pts: Array, across: Vector2, here: float) -> float:
 	var n := 0
 	for p in pts:
-		if absf(p.dot(axis) - row) <= BRUSH * 0.7:
+		if absf(p.dot(axis) - row) <= brush() * 0.7:
 			n += 1 if p.dot(across) > here else -1
 	return 1.0 if n >= 0 else -1.0
 
@@ -237,8 +244,8 @@ func _wash(h: Dictionary, dt: float):
 		var sum := 0.0
 		for i in blocks_left(h):
 			var d: float = spot.distance_to(sv.block_pos(h, i))
-			if d < BRUSH:
-				var k := 1.0 - 0.75 * d / BRUSH
+			if d < brush():
+				var k := 1.0 - 0.75 * d / brush()
 				under.append([i, k])
 				sum += k * float(b.list[i].vol)
 		if under.is_empty():
@@ -286,8 +293,8 @@ func _patch(p: Vector2):
 func draw(dr, h: Dictionary, lw: float):
 	var k := left(h)
 	var lift := up()
-	dr.ci.draw_arc(spot + lift, BRUSH, 0, TAU, 28, Color(1.0, 0.8, 0.4, 0.22), lw)
-	dr.ci.draw_arc(spot + lift, BRUSH, -PI * 0.5, -PI * 0.5 + TAU * (1.0 - k), 28, Color(1.0, 0.86, 0.5, 0.95), lw * 1.4)
+	dr.ci.draw_arc(spot + lift, brush(), 0, TAU, 28, Color(1.0, 0.8, 0.4, 0.22), lw)
+	dr.ci.draw_arc(spot + lift, brush(), -PI * 0.5, -PI * 0.5 + TAU * (1.0 - k), 28, Color(1.0, 0.86, 0.5, 0.95), lw * 1.4)
 	if k < GLINT:
 		var glow: float = 0.35 + 0.35 * sin(float(g.time) * 5.0)
 		for i in blocks_left(h):
