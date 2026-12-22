@@ -18,7 +18,7 @@ here; the soundfont plays the orchestra, the synths and drums are made below.
   python3 tools/score_epic.py                 everything
   python3 tools/score_epic.py vharr rust      just those themes
   python3 tools/score_epic.py stings
-  python3 tools/score_epic.py story           the pieces of Act 2
+  python3 tools/score_epic.py story           the pieces of Acts 2 and 3 (act3: only those)
   python3 tools/score_epic.py --check         does every tune fit its chords?
 """
 import os, subprocess, sys, tempfile, wave
@@ -83,6 +83,49 @@ STORY = {
     # the whole room waiting for you
     "choice": {"bpm": 66, "form": "A",
         "A": ("Ab Eb Fm Cm Ab Eb Db Db Ab Eb Fm Cm Db Ab Eb Eb", "r:4 | G4:4 | r:4 | Eb4:2 G4:2 | Ab4:4 | G4:4 | r:4 | F4:4 | C5:4 | Bb4:4 | Ab4:2 C5:2 | G4:4 | F4:4 | Eb4:4 | r:4 | r:4")},
+    # --- Act 3: all of it grows out of the song
+    # each clan's opening, bent to one set of chords so they can all play at once
+    "lanes": {"bpm": 96, "form": "AB",
+        "A": ("Cm Ab Eb Bb Cm Ab Fm G", "Eb4:3 G4:1 | C5:3 Bb4:.5 Ab4:.5 | Bb4:2 G4:1 Eb4:1 | F4:4 | G4:3 C5:1 | Eb5:3 C5:1 | Ab4:2 C5:2 | B4:4"),
+        "B": ("Ab Bb Cm Gm Ab Bb Eb G", "C5:3 Eb5:1 | D5:3 Bb4:1 | G4:2 C5:1 Eb5:1 | D5:4 | C5:2 Eb5:2 | F5:3 D5:1 | Eb5:2 Bb4:1 G4:1 | B4:2 D5:2")},
+    "lanesrust": {"bpm": 96, "form": "AB",
+        "A": ("Cm Ab Eb Bb Cm Ab Fm G", "G5:1 F5:.5 Eb5:.5 C5:2 | Ab4:1 C5:1 Eb5:1 C5:1 | G5:1 Bb5:1 G5:1 Eb5:1 | F5:1.5 D5:.5 Bb4:2 | G5:1 F5:.5 Eb5:.5 C5:2 | Eb5:1 Ab5:1 Eb5:1 C5:1 | C5:1 F5:1 Ab5:1 F5:1 | G5:1 D5:1 B4:2"),
+        "B": ("Ab Bb Cm Gm Ab Bb Eb G", "Ab5:1 Eb5:1 C5:2 | Bb5:1 F5:1 D5:2 | G5:1 F5:.5 Eb5:.5 C5:2 | D5:1 G5:1 Bb5:2 | Ab5:1 G5:.5 F5:.5 Eb5:2 | F5:1 Bb5:1 F5:2 | G5:1 F5:1 Eb5:2 | D5:1 G5:1 B5:2")},
+    "lanesoruun": {"bpm": 96, "form": "AB",
+        "A": ("Cm Ab Eb Bb Cm Ab Fm G", "G4:4 | Ab4:4 | G4:2 Bb4:2 | Bb4:4 | G4:2 Eb4:2 | Ab4:2 C5:2 | C5:4 | B4:2 G4:2"),
+        "B": ("Ab Bb Cm Gm Ab Bb Eb G", "Eb5:4 | D5:4 | C5:2 Eb5:2 | D5:4 | Eb5:4 | F5:4 | G5:4 | G5:2 D5:2")},
+    "eve": {"bpm": 76, "form": "AABA",
+        "A": ("Eb Bb Cm Ab Eb Gm Ab Bb", "G4:4 | F4:2 Bb4:2 | G4:4 | Eb4:2 C4:2 | G4:2 Bb4:2 | D5:3 Bb4:1 | C5:2 Ab4:2 | Bb4:4"),
+        "B": ("Ab Eb Fm Cm Ab Eb Fm Bb", "C5:4 | Bb4:4 | Ab4:2 C5:2 | G4:4 | Eb5:4 | Bb4:2 G4:2 | Ab4:2 F4:2 | F4:4")},
+    # the song's own tune where the Vharr theme used to be
+    "crown": {"bpm": 84, "form": "AABA",
+        "A": ("Cm Eb Ab Eb Fm Db Gb Cm", "G4:4 | Eb4:2 G4:2 | Ab4:4 | G4:4 | Ab4:2 C5:2 | Ab4:3 F4:1 | Gb4:4 | Eb4:2 C4:2"),
+        "B": ("Ab Eb Fm Eb Ab Bb Cm G", "C5:4 | Bb4:4 | Ab4:2 C5:2 | G4:4 | Eb5:4 | F5:2 D5:2 | Eb5:4 | D5:4")},
+    "sketh": {"bpm": 100, "form": "AABA",
+        "A": ("Cm Db Cm Gb Fm Db Ab G", "C4:3 Db4:1 | F4:2 Ab4:2 | G4:3 Eb4:1 | Gb4:4 | Ab4:2 C5:2 | Db5:3 Ab4:1 | C5:2 Eb5:2 | D5:4"),
+        "B": ("Ab Eb Fm Cm Ab Eb Db G", "C5:4 | Bb4:4 | Ab4:2 C5:2 | G4:4 | Eb5:4 | G5:2 Eb5:2 | F5:2 Db5:2 | D5:4")},
+    "held": {"bpm": 60, "form": "A", "span": 4, "A": ("Cm Cm", "r:4 G4:8 r:4 | r:8 Ab4:2 G4:6")},
+    # home: the song with its last line at last, and in the major
+    "home": {"bpm": 84, "form": "ABCD",
+        "A": ("Cm Eb Ab Eb Fm Db Gb Cm", "G4:4 | Eb4:2 G4:2 | Ab4:4 | G4:4 | Ab4:2 C5:2 | Ab4:3 F4:1 | Gb4:4 | Eb4:2 C4:2"),
+        "B": ("Ab Eb Fm Eb Ab Bb Cm G", "C5:4 | Bb4:4 | Ab4:2 C5:2 | G4:4 | Eb5:4 | F5:2 D5:2 | Eb5:4 | D5:4"),
+        "C": ("C G Am F C G F G", "G4:4 | D5:2 G4:2 | C5:4 | A4:2 C5:2 | E5:4 | D5:2 B4:2 | C5:2 A4:2 | B4:2 D5:2"),
+        "D": ("C G Am F C F C C", "G5:4 | D5:2 G5:2 | E5:4 | C5:2 F5:2 | E5:2 G5:2 | A5:4 | G5:4 | G5:4")},
+    "trap": {"bpm": 84, "form": "ABCD",
+        "A": ("Cm Eb Ab Eb Fm Db Gb Cm", "G4:4 | Eb4:2 G4:2 | Ab4:4 | G4:4 | Ab4:2 C5:2 | Ab4:3 F4:1 | Gb4:4 | Eb4:2 C4:2"),
+        "B": ("Ab Eb Fm Eb Ab Gb Db G", "C5:4 | Bb4:4 | Ab4:2 C5:2 | G4:4 | Eb5:4 | Db5:2 Bb4:2 | Ab4:4 | B4:4"),
+        "C": ("Cm Cm Ab G Cm Cm Fm G", "C5:4 | G4:2 Eb5:2 | C5:4 | B4:4 | Eb5:2 C5:2 | G5:4 | F5:2 Ab5:2 | G5:4"),
+        "D": ("Cm Db Cm Gb Fm Db Cm Cm", "G5:4 | F5:2 Ab5:2 | G5:4 | Gb5:2 Bb5:2 | Ab5:2 F5:2 | Db5:4 | C5:4 | r:4")},
+    # ninety seconds, as long as she takes to die
+    "breakaway": {"bpm": 96, "form": "ABCDE",
+        "A": ("Cm Cm Db Db Cm Cm Gb G", "C4:3 Db4:1 | C4:4 | F4:3 Db4:1 | Ab4:4 | G4:2 Eb4:2 | C5:4 | Bb4:2 Gb4:2 | B4:4"),
+        "B": ("Cm Ab Eb Bb Cm Ab Fm G", "C5:3 G4:1 | Eb5:3 C5:1 | Bb4:2 G4:2 | D5:4 | Eb5:3 C5:1 | C5:2 Eb5:2 | F5:3 Ab4:1 | G4:4"),
+        "C": ("Ab Eb Fm Eb Ab Gb Db G", "C5:4 | Bb4:4 | Ab4:2 C5:2 | G4:4 | Eb5:4 | Db5:2 Bb4:2 | Ab4:4 | B4:4"),
+        "D": ("Cm Ab Fm G Cm Ab Db G", "Eb5:2 C5:2 | Eb5:2 Ab5:2 | F5:3 Ab5:1 | G5:4 | Eb5:1 G5:1 C5:2 | Ab5:3 Eb5:1 | F5:2 Db5:2 | G5:4"),
+        "E": ("Ab Bb Ab Bb", "Eb5:4 | F5:4 | Ab5:4 | Bb5:4")},
+    "homecoming": {"bpm": 66, "form": "AB",
+        "A": ("Cm Eb Ab Eb Fm Ab Bb Eb", "G4:4 | Eb4:2 G4:2 | Ab4:4 | G4:4 | Ab4:2 C5:2 | Ab4:4 | F4:2 Bb4:2 | G4:4"),
+        "B": ("Ab Eb Fm Eb Ab Bb Eb Eb", "C5:4 | Bb4:4 | Ab4:2 C5:2 | G4:4 | Eb5:4 | D5:2 Bb4:2 | Eb5:4 | r:4")},
 }
 
 def note(s):
@@ -458,17 +501,84 @@ def story(name, t, b):
             (sf(b, 60, t.mel(None, 0, 10)), -18, -.3, .4), (sf(b, 57, t.pads(lead, -12, 90, True)), -21, .3, .35), (drum(b, t.every([(1, 100), (3, 100)], [2, 3]), snare()), -19, 0, .35), (sf(b, 56, t.mel([2, 3], 0, 15)), -18, .25, .4),
             (sf(b, 48, t.mel([2, 3], 12, 5)), -20, -.1, .4), (sf(b, 52, t.pads([3], 12, 120)), -17, 0, .55), (sf(b, 116, t.run(.25, [0, 0, 1, 0], [3], 0, 85)), -20, 0, .4), (roll(t, b), -23, .1, .4), (crash(t, b, range(n), 115), -26, .1, .5),
             (riser(b, [(z - 6, z) for _, z in t.secs]), -26, 0, .3)]
+    if name in ACT3:
+        return act3(name, t, b)
     return [(sf(b, 49, t.pads(None, 0, 60, True)), -21, 0, .7), (sf(b, 49, t.pads([0], 12, 40)), -26, .2, .8), (sf(b, 53, t.mel(None, 0, -20)), -21, 0, .9), (sf(b, 60, t.mel(None, 0, -45)), -26, -.3, .8),       # choice
         (sf(b, 46, [(s, 3, m + 12, 45) for s, _, c in t.chords[::2] for m in (triad(c)[0],)]), -28, .4, .8), (syn(b, t.pads(None, -12, 60, True), a=2, r=1.6, fc=350), -25, 0, .4), (sf(b, 47, [(s, 2, root(c), 40) for s, _, c in t.chords[::4]]), -29, 0, .7)]
 
-STORY_LEVEL = {"song_calm": -21, "song_voices": -21, "moot_calm": -19, "brood_calm": -26, "brood_war": -18, "escape": -17, "choice": -23}
+ACT3 = {"lanes_0": -21, "lanes_concord": -20, "lanes_rust": -21, "lanes_oruun": -21, "eve": -22, "crown_war": -17.5, "crown_turn": -17,
+    "heart_0": -26, "heart_1": -25, "heart_2": -24, "heart_3": -22, "sketh_war": -18, "sketh_peak": -19.5, "held": -25, "home": -17.5, "trap": -18, "breakaway": -17, "homecoming": -24}
+ONCE = ["escape", "home", "trap", "breakaway", "homecoming"]          # played through, not looped
+WIDE = ONCE + ["song_calm", "choice", "eve", "held", "heart_0"]       # keep their quiet and loud
+
+def act3(name, t, b):
+    n = len(t.secs)
+    if name == "lanes_0":           # three spires between you and everyone else
+        return [(syn(b, t.run(.25, [0, None, 0, 0, None, 0, 1, None], None, 0, 80, 15), a=.003, d=.1, s=.3, r=.04, det=.01, fc=700), -19, 0, .1), (sf(b, 44, t.pads(None, 12, 60)), -23, -.3, .5), (sf(b, 45, t.run(.5, [3, None, 4, None], None, 12, 60)), -25, .4, .4),
+            (sf(b, 116, t.hits([(0, 43, 85), (2.5, 45, 60)])), -21, 0, .4), (drum(b, t.every([(0, 90), (2, 70)]), kick()), -21, 0, .05), (syn(b, t.pads(None, -12, 70, True), a=1, r=.8, fc=320), -24, 0, .3)]
+    if name == "lanes_concord":     # brass and a march
+        return [(sf(b, 60, t.mel(None, 0, 10)), -17, -.3, .45), (sf(b, 57, t.mel(None, -12, 5)), -20, -.1, .4), (sf(b, 61, t.pads(None, 0, 85)), -23, .1, .4), (sf(b, 58, [(s, d, root(c), 95) for s, d, c in t.chords]), -22, 0, .3),
+            (sf(b, 48, t.hits([(q, 38, v) for q, v in ((0, 95), (.75, 55), (1, 85), (1.75, 50), (2, 95), (2.75, 55), (3, 85), (3.5, 65), (3.75, 60))]), 128), -23, .15, .35), (sf(b, 47, t.hits([(0, 36, 105), (2, 43, 90)])), -22, 0, .4)]
+    if name == "lanes_rust":        # fiddle, claps and a dirty guitar on top
+        return [(sf(b, 110, t.mel(None, 0, 10)), -18, .4, .35), (sf(b, 21, t.mel(None, -12, -10)), -23, .5, .3), (sf(b, 29, t.run(.5, [0, 0, 1, 0, 0, 1, 0, 0], None, 0, 95)), -22, -.5, .2), (sf(b, 0, t.hits([(1, 39, 100), (3, 39, 105)]), 128), -23, 0, .4),
+            (sf(b, 0, t.hits([(0, 36, 110), (1.5, 36, 85), (2, 36, 105), (3.5, 36, 80)]), 128), -21, 0, .1), (sf(b, 25, t.run(.25, [0, 4, 3, 4, 1, 4, 3, 4], None, 0, 80)), -24, .35, .2)]
+    if name == "lanes_oruun":       # the long notes over everything
+        return [(sf(b, 52, t.mel(None, 12, 10)), -18, 0, .8), (sf(b, 53, t.mel(None, 0, 10)), -20, -.2, .8), (sf(b, 14, t.mel(None, 0, -30)), -27, .4, .8), (sf(b, 48, t.mel(None, 12, -5)), -21, .15, .5), (sf(b, 108, t.run(.25, [1, 4, 5, 4, 3, 5, 4, 3], None, 12, 65, 15)), -27, -.4, .5), (sf(b, 52, t.pads(None, 0, 90)), -22, 0, .7)]
+    if name == "eve":               # one voice humming, a guitar, a long night
+        return [(sf(b, 24, t.run(.5, [0, 2, 3, 4, 5, 4, 3, 2], None, 0, 60)), -20, -.25, .35), (sf(b, 53, t.mel(None, -12, -5)), -19, .1, .6), (sf(b, 49, t.pads([1, 2, 3], 0, 50, True)), -24, 0, .6), (sf(b, 42, t.mel([2], -12, -25)), -23, -.3, .5),
+            (sf(b, 4, t.pads([2, 3], 0, 45)), -27, .3, .5), (sf(b, 60, t.mel([3], 0, -45)), -27, -.4, .8), (syn(b, t.pads(None, -12, 60, True), a=1.5, r=1, fc=360), -27, 0, .3)]
+    if name == "crown_war":         # the Swarm's drums, and forty voices made to sing for them
+        return [(sf(b, 116, t.hits([(0, 41, 122), (.75, 45, 95), (1.5, 41, 112), (2.25, 48, 90), (3, 41, 115), (3.5, 45, 100), (3.75, 45, 85)])), -15, 0, .45), (drum(b, t.every([(0, 100), (1.5, 85), (3, 95)]), kick()), -17, 0, .1), (drum(b, [(s, 1) for s, _ in t.secs], boom()), -18, 0, .3),
+            (syn(b, t.run(.25, [0, 0, 0, 0, 0, 0, 1, 0], None, 0, 95, 15), a=.003, d=.12, s=.5, r=.04, det=.015, voices=7, fc=1100), -18, 0, .1), (sf(b, 58, [(s + q, 1, root(c) + m, 115) for s, _, c in t.chords for q, m in ((0, 0), (1, 1), (2, 0))]), -19, 0, .4),
+            (sf(b, 52, t.mel(None, 0, 25)), -16.5, 0, .7), (sf(b, 53, t.mel(None, 12, 20)), -19, .3, .8), (sf(b, 44, t.pads(None, 12, 95)), -22, -.3, .4), (sf(b, 57, t.mel([1, 2, 3], -12, 15)), -20, .25, .4), (riser(b, [(z - 4, z) for _, z in t.secs]), -29, 0, .3), (crash(t, b, range(n)), -28, 0, .5)]
+    if name == "crown_turn":        # her shields fall, and everyone who came plays the song back at her
+        return [(drum(b, t.every([(0, 100), (1, 85), (2, 100), (3, 85)]), kick()), -17, 0, .05), (sf(b, 116, t.hits([(0, 45, 118), (1.5, 50, 90), (2.5, 45, 105), (3.5, 52, 95)])), -17, 0, .4), (drum(b, t.every([(1, 100), (3, 100)]), snare()), -20, .1, .35),
+            (sf(b, 56, t.mel(None, 0, 20)), -17, .25, .4), (sf(b, 60, t.mel(None, 0, 20)), -17, -.3, .4), (sf(b, 57, t.pads(None, 0, 105, True)), -20, .3, .4), (sf(b, 48, t.mel(None, 12, 10)), -18, -.1, .45), (sf(b, 52, t.pads(None, 12, 115)), -18, 0, .6), (sf(b, 52, t.mel(None, 12, 20)), -18, 0, .6),
+            (sf(b, 110, t.run(.25, [5, 4, 3, 4], None, 12, 80, 20)), -24, .45, .3), (sf(b, 48, t.run(.25, [1, 3, 4, 3], None, 0, 85, 25, .7)), -22, -.4, .3), (syn(b, t.run(.5, [0, 0, 1, 0], None, 0, 95), a=.005, d=.2, s=.6, r=.06, fc=900), -19, 0, .05),
+            (sf(b, 14, t.mel(None, 0, -10)), -27, .4, .7), (roll(t, b), -24, .1, .4), (crash(t, b, range(n), 118), -26, .1, .5)]
+    if name == "heart_0":
+        q = [(k * 4 + a, v) for k in range(int(t.beats / 4)) for a, v in ((0, 1.0), (.7, .6))]
+        return [(drum(b, q, boom()[: int(SR * .9)] * np.exp(-T(.9) / .25)), -16, 0, .35), (syn(b, [(s, d, root(c) - 12, 80) for s, d, c in t.chords], a=1.5, r=1.2, det=.012, fc=240), -23, 0, .3), (sf(b, 115, t.hits([(2.75, 70, 35), (3, 68, 30)])), -36, .6, 1)]
+    if name in ("heart_1", "heart_2", "heart_3"):       # a few more of them each time
+        if name == "heart_1":
+            return [(sf(b, 53, t.mel(None, -12, 5), cc=breath(t, 75, 120)), -19, -.3, .9)]
+        if name == "heart_2":
+            return [(sf(b, 53, t.mel(None, 0, 5), cc=breath(t, 75, 120)), -19, .3, .9), (sf(b, 53, t.pads(None, 0, 65), cc=breath(t)), -23, 0, .9)]
+        return [(sf(b, 52, t.mel(None, 12, 0), cc=breath(t, 80, 125)), -18, 0, .8), (sf(b, 52, t.pads(None, 0, 95), cc=breath(t)), -20, 0, .8), (sf(b, 49, t.pads(None, 12, 60)), -24, 0, .6)]
+    if name == "sketh_war":         # a duel with someone who is also right
+        return [(sf(b, 116, t.hits([(0, 41, 118), (1.5, 45, 90), (2, 41, 100), (3, 48, 95), (3.5, 45, 85)])), -17, 0, .4), (drum(b, t.every([(0, 100), (2, 90)]), kick()), -18, 0, .05), (sf(b, 48, t.run(.25, [1, 3, 1, 4], None, 0, 82, 25, .6)), -20, -.4, .3), (syn(b, t.run(.5, [0, 0, 1, 0], None, 0, 95), a=.004, d=.15, s=.5, r=.05, det=.012, voices=7, fc=900), -19, 0, .1),
+            (sf(b, 42, t.mel(None, 0, 20)), -16, -.1, .45), (sf(b, 42, t.mel([1, 2, 3], -12, 10)), -20, .2, .4), (sf(b, 44, t.pads(None, 12, 80)), -24, .4, .4), (sf(b, 58, [(s, d, root(c), 100) for s, d, c in t.chords]), -22, 0, .3), (sf(b, 115, t.hits([(.5, 70, 70), (1.25, 76, 75), (2.75, 72, 75)])), -29, .4, .6), (crash(t, b, range(n)), -30, 0, .5)]
+    if name == "sketh_peak":
+        return [(sf(b, 52, t.mel(None, 0, 20)), -17, 0, .6), (sf(b, 52, t.pads(None, 0, 110)), -20, 0, .6), (sf(b, 60, t.mel(None, 0, 15)), -18, -.3, .4), (sf(b, 48, t.mel(None, 12, 10)), -19, .1, .45), (sf(b, 57, t.pads(None, -12, 105, True)), -20, .3, .35), (drum(b, [(s, 1) for s, _ in t.secs], boom()), -20, 0, .3), (roll(t, b), -24, 0, .4), (crash(t, b, range(n), 115), -27, 0, .5)]
+    if name == "held":
+        return [(syn(b, [(0, t.beats, k, 80) for k in (36, 48, 55)], a=3, r=2, det=.004, fc=500), -22, 0, .6), (sf(b, 49, [(k * 4 + o, 5, m, 50) for k in range(int(t.beats / 4)) for o, m in ((0, 60), (1, 67), (2, 72))]), -22, 0, .8), (sf(b, 53, t.mel(None, 0, -20)), -22, 0, 1), (sf(b, 53, [(s, 16, m, 45) for s, _ in [(0, 0), (16, 0)] for m in (48, 60)]), -25, 0, .9)]
+    if name == "home":              # alone, then more, then all of them, then a ship
+        return [(sf(b, 53, t.mel([0], -12, 5)), -23, 0, .8), (sf(b, 53, t.mel([0, 1], 0, 5)), -21, -.2, .8), (sf(b, 53, t.pads([1, 2, 3], 0, 90)), -21, 0, .8), (sf(b, 49, t.pads([1], 0, 60, True)), -22, 0, .6), (sf(b, 42, t.mel([1], -12, 0)), -21, .3, .5), (sf(b, 60, t.mel([1, 2, 3], 0, 10)), -18, -.3, .5),
+            (sf(b, 52, t.mel([2, 3], 12, 20)), -16, 0, .6), (sf(b, 52, t.pads([2, 3], 0, 115)), -17, 0, .6), (sf(b, 48, t.mel([2, 3], 12, 10)), -17, .1, .45), (sf(b, 48, t.run(.5, [0, 3, 4, 5], [2, 3], 0, 85)), -21, -.35, .4), (sf(b, 56, t.mel([3], 0, 20)), -16, .25, .45), (sf(b, 61, t.pads([3], 0, 110)), -18, .1, .4),
+            (sf(b, 58, [(s, d, root(c), 100) for s, d, c in t.chords if t.in_(s, [2, 3])]), -20, 0, .3), (sf(b, 116, t.hits([(0, 43, 110), (2, 45, 90), (3.5, 48, 85)], [2, 3])), -18, 0, .4), (sf(b, 47, t.hits([(0, 36, 115)], [2, 3])), -20, 0, .5), (drum(b, [(t.secs[2][0], 1), (t.secs[3][0], 1)], boom()), -17, 0, .3), (sf(b, 14, t.mel([2, 3], 0, -10)), -25, .4, .7),
+            (sf(b, 46, t.run(.25, [0, 2, 3, 4, 5, 4, 3, 2], [1, 2, 3], 12, 60)), -25, -.4, .5), (riser(b, [(t.secs[1][1] - 6, t.secs[1][1])]), -26, 0, .3), (crash(t, b, [2, 3], 120), -25, .1, .6)]
+    if name == "trap":              # beautiful; then the guns answer
+        return [(sf(b, 53, t.mel(None, 0, 5)), -18, 0, .9), (sf(b, 52, t.mel([1, 2, 3], 12, 5)), -20, .2, .9), (sf(b, 53, t.pads([0, 1], 0, 80), cc=[(0, 60), (56, 110), (64, 127)]), -21, 0, .9), (sf(b, 46, t.run(.5, [0, 2, 3, 4, 5, 4, 3, 2], [0, 1], 12, 50)), -26, -.4, .6), (sf(b, 44, t.pads([1], 0, 60)), -26, .3, .5),
+            (riser(b, [(t.secs[1][1] - 8, t.secs[1][1])]), -22, 0, .3), (roll(t, b), -24, 0, .4), (drum(b, [(t.secs[2][0] + k * 4, 1 if k % 2 == 0 else .8) for k in range(15)], boom()), -14, 0, .35), (sf(b, 116, t.hits([(0, 41, 125), (1.5, 41, 105), (2, 43, 112), (3, 41, 110), (3.5, 45, 100)], [2, 3])), -15, 0, .4),
+            (sf(b, 57, t.pads([2, 3], -12, 118, True)), -17, .3, .35), (sf(b, 58, [(s, d, root(c) - (12 if root(c) > 43 else 0), 115) for s, d, c in t.chords if t.in_(s, [2, 3])]), -18, 0, .3), (sf(b, 48, t.run(.25, [1, 3, 4, 3], [2, 3], 0, 90, 25, .7)), -20, -.35, .3), (sf(b, 60, t.mel([2, 3], 0, 15)), -19, -.3, .4), (crash(t, b, [2, 3], 122), -24, 0, .6)]
+    if name == "breakaway":         # the escape, bigger, with the song in the middle of it
+        return [(syn(b, t.run(.25, [0, 0, 1, 0, 0, 1, 0, 0], None, 0, 95, 15), a=.003, d=.13, s=.5, r=.04, det=.014, voices=7, fc=1100), -18, 0, .05), (drum(b, t.every([(0, 100), (1, 80), (2, 100), (3, 80)]), kick()), -17, 0, .05), (sf(b, 116, t.hits([(0, 41, 118), (.75, 45, 90), (1.5, 41, 105), (2.5, 45, 100), (3.5, 48, 95)])), -17, 0, .4),
+            (sf(b, 58, t.mel([0], -24, 15)), -19, 0, .4), (sf(b, 57, t.mel([0, 1], -12, 15)), -19, .25, .35), (sf(b, 48, t.run(.25, [1, 3, 4, 3], [1, 2, 3, 4], 0, 85, 25, .7)), -21, -.35, .3), (sf(b, 60, t.mel([1, 2, 3, 4], 0, 10)), -18, -.3, .4), (sf(b, 53, t.mel([2], 12, 25)), -17, 0, .7), (sf(b, 52, t.mel([2, 3, 4], 12, 20)), -18, 0, .6),
+            (drum(b, t.every([(1, 100), (3, 100)], [1, 3, 4]), snare()), -19, .1, .35), (sf(b, 56, t.mel([3, 4], 0, 20)), -17, .25, .4), (sf(b, 48, t.mel([3, 4], 12, 8)), -19, -.1, .4), (sf(b, 57, t.pads([1, 2, 3, 4], -12, 95, True)), -21, .3, .35), (sf(b, 52, t.pads([3, 4], 0, 118)), -18, 0, .5), (sf(b, 116, t.run(.25, [0, 0, 1, 0], [4], 0, 95)), -18, 0, .4),
+            (riser(b, [(z - 6, z) for _, z in t.secs]), -25, 0, .3), (roll(t, b), -23, .1, .4), (crash(t, b, range(n), 115), -26, .1, .5)]
+    return [(sf(b, 53, t.mel(None, -12, 0)), -19, -.3, .6), (sf(b, 53, t.mel([1], 0, -15)), -20, .35, .6), (sf(b, 108, t.run(1, [1, 3, 4, 3], None, 12, 45)), -26, .1, .6),        # homecoming: two of them
+        (sf(b, 49, t.pads([1], 0, 35, True)), -29, 0, .7), (sf(b, 14, [(t.beats - 4, 4, 87, 35)]), -34, .3, 1)]
+
+STORY_LEVEL = {"song_calm": -21, "song_voices": -21, "moot_calm": -19, "brood_calm": -26, "brood_war": -18, "escape": -17, "choice": -23, **ACT3}
 
 def piece(name):
     global rng
     rng = np.random.default_rng(sum(map(ord, name)))
-    t = Theme(name.split("_")[0])
+    t = Theme({"lanes_rust": "lanesrust", "lanes_oruun": "lanesoruun", "heart_0": "song", "heart_1": "song", "heart_2": "song", "heart_3": "song"}.get(name, name.split("_")[0]))
     b = Buf(t.beat, t.n)
-    y = mix(b, story(name, t, b), STORY_LEVEL[name], name != "escape", 0.15 if name in ("escape", "song_calm", "choice") else 0.35)[: t.n]
+    y = mix(b, story(name, t, b), STORY_LEVEL[name], name not in ONCE, 0.15 if name in WIDE else 0.35)[: t.n]
+    if name in ("home", "trap", "homecoming"):
+        y = y * np.clip((t.n - np.arange(t.n)) / (SR * 2.5), 0, 1)[:, None]
     write(name, y, 0)
     return "%s  %.1f s  peak %.2f" % (name, t.n / SR, abs(y).max())
 
@@ -587,7 +697,7 @@ if __name__ == "__main__":
         check()
         raise SystemExit
     jobs = [(loop, (k, p)) for k in THEMES if not a or k in a for p in LEVEL]
-    jobs += [(piece, k) for k in STORY_LEVEL if not a or "story" in a]
+    jobs += [(piece, k) for k in STORY_LEVEL if not a or "story" in a or k in a or ("act3" in a and k in ACT3)]
     if not a or "stings" in a:
         jobs += [(sting, s) for s in STINGS]
     elif "story" in a:

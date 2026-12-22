@@ -5549,7 +5549,7 @@ func test_score():
 	for k in sc.STINGS:
 		ok(sc.calls.has(k), "the %s call is loaded" % k)
 		size += FileAccess.get_file_as_bytes(sc.calls[k].resource_path).size()
-	ok(size < 12000000, "the themes stay under 12 MB (%d KB)" % (size / 1024))
+	ok(size < 12000000, "the clans' themes stay under 12 MB (%d KB)" % (size / 1024))
 	ok(sc.parts(0.0) == [1.0, 0.0, 0.0] and sc.parts(3.0)[2] == 1.0 and sc.parts(2.0)[1] == 1.0 and sc.parts(2.0)[2] == 0.0, "calm, then war, then the full force")
 	# whose music
 	ok(sc.theme_of({"fac": "vharr"}) == "vharr" and sc.theme_of({"fac": "rust", "crew": "pirate"}) == "outlaw" and sc.theme_of({"fac": "rust", "police": true}) == "concord", "each crew brings its own theme")
@@ -5593,6 +5593,21 @@ func test_score():
 		sc.poll = 9.0
 		sc.step(0.1)
 	ok(sc.call_t > 5.0 and sc.duck < 0.3, "everything stands back for a call")
+	# a scene takes the music
+	sc.stage("lanes")
+	for i in range(20):
+		sc.step(0.1)
+	ok(sc.theme == "lanes" and float(sc.mix.lanes) >= 1.0 and float(sc.mix.concord) <= 0.0, "a scene can stage a piece")
+	sc.stage("lanes", 2)
+	for i in range(40):
+		sc.step(0.1)
+	ok(is_equal_approx(sc.stage_n, 2.0) and sc.layers("lanes", 2.0, 4) == [1.0, 1.0, 1.0, 0.0], "its layers come in one by one")
+	ok(sc.layers("crown", 1.0, 2) == [0.0, 1.0], "or one part gives way to the next")
+	ok(absf(sc.length("breakaway") - 90.0) < 0.1 and not sc.theme_player("breakaway").stream.get_sync_stream(0).loop, "the last escape plays once and lasts 90 seconds")
+	g.S.current = (wi + 1) % g.S.worlds.size()
+	sc.step(0.1)
+	ok(sc.on_stage == "", "leaving gives the music back")
+	g.S.current = wi
 	# on foot
 	var room = load("res://src/stations/derelict.gd").new()
 	room.player = {"p": Vector2.ZERO}
