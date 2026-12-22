@@ -22,6 +22,8 @@ extends CanvasLayer
 
 const Style = preload("res://src/ui/ui_style.gd")
 const Kit = preload("res://src/ui/hud_kit.gd")
+const Law = preload("res://src/ui/law_kit.gd")
+const LawCard = preload("res://src/ui/law_card.gd")
 
 const YES := "comms_yes"
 const NO := "comms_no"
@@ -34,6 +36,7 @@ var title: Label
 var body: Label
 var timer: ProgressBar
 var row: HBoxContainer
+var ways: VBoxContainer          # a customs hail: what you carry and what each answer leads to
 var yes_btn: Button
 var no_btn: Button
 var alt_btn: Button
@@ -77,6 +80,10 @@ func _ready():
 	c.box.add_child(timer)
 	c.box.move_child(timer, c.row.get_index())
 	row = c.row
+	ways = VBoxContainer.new()
+	ways.add_theme_constant_override("separation", 4)
+	c.box.add_child(ways)
+	c.box.move_child(ways, timer.get_index())
 	yes_btn = c.add_button("", func(): _answer(true), true)
 	no_btn = c.add_button("", func(): _answer(false))
 	alt_btn = c.add_button("", func(): _bribe())
@@ -151,6 +158,7 @@ func _process(_dt: float):
 		sig = key
 		(card as Kit.Card).set_variant("choice", col)
 		(card as Kit.Card).set_text(({"boarding": "DOCKING", "customs": "CUSTOMS  ·  HAIL"}.get(src, "COMMS  ·  INCOMING")) if asking else "COMMS", str(p.title), str(p.body))
+		_fill_ways(p, col)
 		alt_btn.visible = p.has("alt")
 		alt_btn.text = str(p.get("alt", "")) + chip(ALT)
 		var pad_yes: bool = pad_answer()
@@ -168,7 +176,25 @@ func _process(_dt: float):
 		timer.value = float(p.left) / float(p.get("max", g.travel_events.PROMPT_TIME))
 	card.show()
 	card.reset_size()
-	card.position = Vector2(round((root.size.x - card.size.x) * 0.5), 112.0)
+	card.position = Vector2(round((root.size.x - card.size.x) * 0.5), LawCard.top_y(g))
+
+func _fill_ways(p: Dictionary, col: Color):
+	for c in ways.get_children():
+		ways.remove_child(c)
+		c.queue_free()
+	ways.visible = p.has("ways")
+	if not ways.visible:
+		return
+	ways.add_child(Law.goods(g, p.goods))
+	for w in p.ways:
+		var h := Law.fact(g.ui, str(w[0]), str(w[1]), col)
+		var nm: Label = h.get_child(1)
+		nm.custom_minimum_size.x = 72.0
+		nm.add_theme_font_override("font", g.ui.ui_bold)
+		var t: Label = g.ui.wrap_lbl(str(w[2]), 8, Style.TEXT, 270.0)
+		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		h.add_child(t)
+		ways.add_child(h)
 
 func _unhandled_input(event):
 	if g.ui != null and g.ui.blocking():

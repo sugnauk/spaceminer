@@ -21,6 +21,7 @@ extends Control
 ## only written when their text changes (web build frame time).
 
 const Kit := preload("res://src/ui/hud_kit.gd")
+const Law := preload("res://src/ui/law_kit.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 const STEP := 0.1
 
@@ -344,10 +345,7 @@ func refresh():
 	ui.font_col(credits, Style.BAD if cr < 0.0 else Style.GOLD)
 	var lw = g.get("law")
 	if lw != null:
-		var extra := ""
-		if lw.fines() > 0.0:
-			extra = "FINES " + g.fmt(lw.fines())
-		crime.set_level(mini(5, lw.wanted()), extra)
+		Law.feed_chip(g, crime)
 	objective.position = Vector2(place.position.x, place.position.y + place.size.y + 8.0)
 	# routes (keys follow rebinding and the device)
 	nav.visible = show_nav and not g.touch

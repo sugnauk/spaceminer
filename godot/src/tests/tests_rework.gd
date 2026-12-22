@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_ship_kits, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_armoury, test_base_workshop, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_ship_kits, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_armoury, test_base_workshop, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light]
 
 func run_all():
 	for s in suites():
@@ -1364,6 +1364,45 @@ func test_law():
 		law.set_wanted(si, 0)
 		g.S.worlds[int(relay.wi)].warships = []
 		g.travel(0)
+
+## The law's notices (ui/law_card.gd) and pages (ui/law_kit.gd).
+func test_law_cards():
+	var lw = g.law
+	var lc = g.law_card
+	var si: int = lw.here()
+	var keep: Dictionary = lw.st().duplicate(true)
+	var hold: Dictionary = g.contraband.st().hold.duplicate()
+	for k in ["wanted", "fines", "wide", "spread"]:
+		lw.st()[k] = {}
+	lc.clear()
+	var ids := func(): return lc.queue.map(func(d): return str(d.id))
+	lw.report("trespass", -1, g.S.player, {"witnessed": true, "by": "gate cameras"})
+	ok(ids.call() == ["fine"] and str(lc.queue[0].body).contains("gate cameras"), "a fine puts up a card that says who saw it")
+	lc.clear()
+	lw.report("piracy", -1, g.S.player, {"witnessed": true, "victim": "concord"})
+	var w: Array = lc.queue.filter(func(d): return str(d.id) == "wanted")
+	ok(w.size() == 1 and int(w[0].from) == 0 and int(w[0].to) == 2 and ids.call()[0] == "wanted", "a crime lights up the wanted badges, before any other news")
+	lc.push({"id": "wanted", "icon": "law", "col": Color.WHITE, "title": "again"})
+	ok(ids.call().count("wanted") == 1, "a newer card replaces the one waiting")
+	lc.clear()
+	g.contraband.st().hold = {"starsalt": 3}
+	g.contraband.resolve_scan()
+	ok(ids.call()[0] == "seized" and int(lc.queue[0].goods.get("starsalt", 0)) == 3, "a scan shows what it took, then the charge")
+	g.contraband.st().hold = {"starsalt": 3}
+	g.smuggling.open_hail("police", si, "scan")
+	ok(g.smuggling.prompt().ways.size() >= 2, "a customs hail says what each answer leads to")
+	g.smuggling.hail = {}
+	var Kit2 = preload("res://src/ui/law_kit.gd")
+	for lvl in [0, 1, 2, 4]:
+		lw.set_wanted(si, lvl)
+		var box := VBoxContainer.new()
+		g.ui.apps.build_law(box)
+		ok(box.get_child_count() > 4 and int(Kit2.status(g).n) == lvl, "the Law page builds at wanted %d" % lvl)
+		box.free()
+	lc.clear()
+	for k in keep:
+		lw.st()[k] = keep[k]
+	g.contraband.st().hold = hold
 
 func test_prison():
 	var law = g.law

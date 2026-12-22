@@ -229,7 +229,6 @@ func start_scan(from: Vector2, by: String):
 	# (declare, bribe or stay quiet); the countdown waits for your answer
 	if g.get("smuggling") != null and g.smuggling.open_hail(by, g.db.system_of(int(g.S.current)), "scan"):
 		return
-	g.notify("Scan in progress: hold your course", Color("#7fd3ff"))
 
 ## smuggling.gd: how the hail before this scan was answered.
 func hail_done(r: String):
@@ -240,8 +239,6 @@ func hail_done(r: String):
 			scan_t = -1.0
 		"refused":
 			resolve_scan()
-		_:
-			g.notify("Scan in progress: hold your course", Color("#7fd3ff"))
 
 ## Run the scan now: what it finds is confiscated and reported.
 func resolve_scan() -> Dictionary:
@@ -267,10 +264,13 @@ func resolve_scan() -> Dictionary:
 	g.bus.emit_event("scanned", {"by": scan_by, "wi": wi, "found": found})
 	if n > 0:
 		s.confiscated = int(s.confiscated) + n
-		g.law.report("contraband_heavy" if n >= HEAVY else "contraband", wi, g.S.player, {"witnessed": true, "amount": n})
-		g.combat.alert("Scan found %d units of contraband%s: confiscated" % [n, " (deep scan)" if deep else ""], Color("#ff5a4a"))
+		g.law.tell({"id": "seized", "icon": "scan", "col": Color("#ff5468"), "cap": "Scan complete", "title": "%d unit%s seized" % [n, "" if n == 1 else "s"],
+			"body": "A deep scan found your hidden cargo." if deep else "They found banned cargo in your hold.", "goods": found, "alarm": true, "secs": 5.0})
+		g.law.report("contraband_heavy" if n >= HEAVY else "contraband", wi, g.S.player, {"witnessed": true, "amount": n, "by": "the scan"})
 	else:
-		g.notify("Scan clear", Color("#8fe07a"))
+		var missed := illegal_total(si)
+		g.law.tell({"id": "clear", "icon": "scan", "col": Color("#7fe3b4"), "cap": "Scan complete", "title": "All clear",
+			"body": "They missed the %d unit%s you have hidden." % [missed, "" if missed == 1 else "s"] if missed > 0 else "Nothing banned aboard. You are free to go.", "secs": 3.0})
 	return found
 
 ## Move the goods banned in system si out of a hold into found.
