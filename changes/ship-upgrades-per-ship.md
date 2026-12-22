@@ -9,3 +9,4 @@ bump: minor
 - Mining tools now show the damage they really keep up on your ship, and which reactor or cooling they need.
 - The Survey beacon marks rare cores within scanner range on the minimap.
 - The six small ship mods are no longer sold. Ones you have fitted still work.
+- Your base's ship editor lists each ship's upgrades.
