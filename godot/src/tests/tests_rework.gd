@@ -3871,6 +3871,18 @@ func test_oruun_quarter():
 			_leave_station()
 		else:
 			ok(false, "dock at " + str(q[0]))
+	# and in the hangars, on the deck crew and flying ships
+	var hg = preload("res://src/stations/hangar.gd").new()
+	hg.g = g
+	for q in [["concord_prime", true], ["vharr_hive", false]]:
+		g.S.current = g.db.capital_planet(g.db.system_by_key(q[0]))
+		hg.npcs = []
+		for i in range(60):
+			hg.npcs.append({"model": "crew" if i % 3 else "pilot"})
+		hg._oruun_hands()
+		var hands: Array = hg.npcs.filter(func(n): return n.has("oruun"))
+		ok((hands.size() > 0) == bool(q[1]) and hands.size() < 30, "%s: %d of 60 hangar hands are Oruun" % [q[0], hands.size()])
+	hg.free()
 	g.S.current = was
 
 func test_station_floors():

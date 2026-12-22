@@ -137,6 +137,8 @@ func kick():
 func fracture(p: Vector2, size: float, col: Color, big: bool):
 	hitstop = maxf(hitstop, clampf(size / 400.0, 0.03, 0.11) * (1.0 if big else 0.6))
 	cracks.append({"p": p, "r": size, "t": 0.0, "col": col})
+	if big and size >= 28.0:
+		g.blasts.shock(p, size * 3.4, 0.7)
 	g.shake(clampf(size / 10.0, 1.5, 9.0))
 	g.flash(col.lightened(0.6), clampf(size / 260.0, 0.06, 0.22))
 	g.audio.play("fracture", p, -2.0 if big else -6.0)
@@ -164,7 +166,8 @@ func draw_voxel(v):
 	if spool > 0.05:
 		for i in range(pv.size()):
 			v.add_light(tip(i), lift(), 40.0 + 30.0 * spool, g.ship.beam_color(), 0.8 * spool)
-	draw_beams3d(v)
+	if not g.strikes.on():           # else they are models (art/strikes.gd)
+		draw_beams3d(v)
 
 const BEAM_SLOT := 60        # tints slot carrying the beam colour (material 243 glows in it)
 const MAX_CUBES := 110       # cube budget for all of the player's beams in a frame
@@ -173,7 +176,7 @@ var beam_col := Color(0, 0, 0, 0)
 
 ## True when the player's beams are drawn as voxel cubes (draw.gd skips them).
 func beams3d() -> bool:
-	return active()
+	return active() or g.strikes.on()
 
 ## The player's beams as a straight bar of glowing voxel cubes laid edge to
 ## edge from the barrel (at head height) down to the bite on the rock's
@@ -273,6 +276,8 @@ func draw_fx(fx: Node2D, halo: Callable):
 		var k := float(c.t) / 0.7
 		var rr := float(c.r)
 		halo.call(c.p, rr * (0.8 - 0.6 * k), Color(c.col).lightened(0.4), 0.55 * (1.0 - k))
+		if g.strikes.on():
+			continue                 # the dust and the shock are models
 		# a square voxel shockwave
 		var s := rr * (0.8 + 2.6 * k)
 		var n := 14

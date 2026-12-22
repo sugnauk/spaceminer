@@ -2,13 +2,18 @@ shader_type canvas_item;
 render_mode unshaded, blend_add;
 // A pressure wave running out along the flight plane (src/art/blasts.gd): a
 // ragged front of burning gas with streamers trailing behind it, over a glow
-// at the middle that fades first. COLOR.r is its age (0 to 1), COLOR.g a seed.
+// at the middle that fades first. COLOR.r is its age (0 to 1), COLOR.g a seed,
+// COLOR.b its hue (0: burning gas) and COLOR.a how strong that colour is.
 
 uniform sampler2D noise : repeat_enable, filter_linear;
-varying vec2 par;
+varying vec4 par;
 
 void vertex() {
-	par = COLOR.rg;
+	par = COLOR;
+}
+
+vec3 hue(float h) {
+	return clamp(abs(fract(h + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
 }
 
 void fragment() {
@@ -32,6 +37,11 @@ void fragment() {
 	float fade = pow(1.0 - u, 1.3) * (1.0 - smoothstep(0.9, 1.0, r));
 	vec3 hot = vec3(1.0, 0.86, 0.6);
 	vec3 warm = vec3(1.0, 0.42, 0.12);
+	if (par.z > 0.0) {
+		vec3 e = mix(vec3(1.0), hue(par.z), par.w);
+		hot = mix(e, vec3(1.0), 0.55);
+		warm = e * 0.9;
+	}
 	vec3 c = mix(warm, hot, edge * s2) * wisps * 0.9 + hot * line * (0.25 + 0.5 * s2) + warm * gas * 0.35;
 	COLOR = vec4(c * fade + hot * core, 1.0);
 }
