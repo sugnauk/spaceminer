@@ -119,7 +119,7 @@ float nat_at(vec2 gt) {
 	vec2 q = gt / float(tile_tx) - 0.5;
 	ivec2 t = ivec2(floor(q));
 	float a = nat_tile(t), b = nat_tile(t + ivec2(1, 0)), c = nat_tile(t + ivec2(0, 1)), d = nat_tile(t + ivec2(1, 1));
-	if (a == 0.0 && b == 0.0 && c == 0.0 && d == 0.0) return 0.0;
+	if (a == b && a == c && a == d && a < 6.0) return a;      // the open middle of anything low
 	vec2 w = vec2(fbm(gt * 0.09 + 5.1), fbm(gt * 0.09 + 41.7)) - 0.5;
 	vec2 f = smoothstep(vec2(0.34), vec2(0.66), fract(q) + w * 0.9);
 	float o = mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
@@ -169,11 +169,22 @@ float surf_relief(vec2 gt, float surf, out float rimk) {
 	return (n - 0.5) * 1.8 + (fbm(gt * 0.25) - 0.5) * 0.4;
 }
 
-float height_at(vec2 gt) {
+// is there any shelf, gully or outcrop within the shading's reach (10 texels)?
+bool nat_near(vec2 gt) {
+	if (natural == 0) return false;
+	vec2 q = gt / float(tile_tx) - 0.5;
+	ivec2 t0 = ivec2(floor(q - 0.65)), t1 = ivec2(floor(q + 0.65)) + 1;
+	for (int y = t0.y; y <= t1.y; y++)
+		for (int x = t0.x; x <= t1.x; x++)
+			if (tile_at(ivec2(x, y)).a < 0.998) return true;
+	return false;
+}
+
+float height_at(vec2 gt, bool near) {
 	float surf;
 	float lv = level_at(gt, surf);
 	float rimk;
-	return base_h + lv * level_h + surf_relief(gt, surf, rimk) + nat_at(gt);
+	return base_h + lv * level_h + surf_relief(gt, surf, rimk) + (near ? nat_at(gt) : 0.0);
 }
 
 // distance (design units) from a point outside the marked pads to the nearest
@@ -589,7 +600,8 @@ void fragment() {
 			if (in_d < 2.0) { mat = fract((gt.x + gt.y) / 10.0) < 0.5 ? m_haz : m_hazk; h = base_h + lv * level_h + 4.0; }
 		}
 	}
-	float nat = nat_at(gt);
+	bool near = nat_near(gt);
+	float nat = near ? nat_at(gt) : 0.0;
 	if (nat != 0.0) {
 		h += nat;
 		if (nat < -3.6) {
@@ -622,7 +634,7 @@ void fragment() {
 		vec2 dir = vec2(cos(a), sin(a));
 		for (int r = 1; r <= 2; r++) {
 			float rr = float(r * r) * 2.5;
-			float dh = height_at(gt + dir * rr) - h;
+			float dh = height_at(gt + dir * rr, near) - h;
 			occ += clamp(dh / (rr * 1.4), 0.0, 1.0) * (r == 1 ? 0.09 : 0.06);
 		}
 	}

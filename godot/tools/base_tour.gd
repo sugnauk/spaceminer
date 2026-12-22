@@ -27,6 +27,7 @@ var node
 var bench := false
 var z0 := 1.0
 var t0 := 0
+var t1 := 0
 
 func _initialize():
 	var args := OS.get_cmdline_user_args()
@@ -128,12 +129,14 @@ func _process(_dt: float) -> bool:
 	if at >= 0 and since == 4:
 		RenderingServer.render_loop_enabled = true
 		t0 = Time.get_ticks_usec()
-	if at >= 0 and since < (27 if bench else (16 if mode == "claim" else 7)):
+	if at >= 0 and bench and since == 27:
+		t1 = Time.get_ticks_usec()      # the ground is baked by now
+	if at >= 0 and since < (50 if bench else (16 if mode == "claim" else 7)):
 		return false
 	if at >= 0:
 		var n: String = "%s_%s" % [mode if mode != "claim" else what.replace("+", "_"), "_".join(stops[at])]
 		if bench:
-			print("%s  %.1f ms a frame, %d quads" % [n, (Time.get_ticks_usec() - t0) / 23000.0, node.vox.drawn])
+			print("%s  %.1f ms a frame once settled, %.1f while the ground bakes, %d quads" % [n, (Time.get_ticks_usec() - t1) / 23000.0, (t1 - t0) / 23000.0, node.vox.drawn])
 		root.get_texture().get_image().save_png("%s/%s.png" % [out, n])
 		RenderingServer.render_loop_enabled = false
 	at += 1

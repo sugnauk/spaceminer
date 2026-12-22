@@ -38,6 +38,7 @@ var ZMAX := 64.0 * RES                  # height bound of the terrain (voxels; v
 var map: Dictionary
 var live                                # a Voxel holding the terrain look (sun, bands, strata)
 var tiles_tex: ImageTexture
+var tops := {}                          # Vector2i -> height bound of that chunk's ground
 var chunks := {}                        # Vector2i -> {gen, baked, state, frame, seen}
 var frame := 0
 var stamp := 0
@@ -91,6 +92,30 @@ func _look(look: Dictionary):
 	mt.set_shader_parameter("grid_k", 0.0)
 	mt.set_shader_parameter("step_min", 1.5 * RES)
 
+## How high the ground of a chunk stands (voxels). Rays start and pictures end
+## at this height, so open country isn't drawn as if a crag stood everywhere.
+func top_of(c: Vector2i) -> float:
+	if not map.has("nat"):
+		return ZMAX
+	if not tops.has(c):
+		var hi := 0.0
+		for y in range(maxi(0, c.y * CHUNK - 2), mini(Gen.H, (c.y + 1) * CHUNK + 2)):
+			for x in range(maxi(0, c.x * CHUNK - 2), mini(Gen.W, (c.x + 1) * CHUNK + 2)):
+				var i := y * Gen.W + x
+				hi = maxf(hi, float(map.lv[i]) * Gen.LEVEL_H + float(Gen.NAT_H[map.nat[i]]))
+		tops[c] = minf(ZMAX, (Gen.BASE_H + hi + 8.0) * RES)
+	return tops[c]
+
+## Any shelf, gully or outcrop in or next to this chunk?
+func _natural(c: Vector2i) -> bool:
+	if not map.has("nat"):
+		return false
+	for y in range(maxi(0, c.y * CHUNK - 3), mini(Gen.H, (c.y + 1) * CHUNK + 3)):
+		for x in range(maxi(0, c.x * CHUNK - 3), mini(Gen.W, (c.x + 1) * CHUNK + 3)):
+			if map.nat[y * Gen.W + x] != 0:
+				return true
+	return false
+
 ## World rect a chunk's ground covers (wu).
 func core_rect(c: Vector2i) -> Rect2:
 	var s := CHUNK * Gen.T
@@ -109,7 +134,9 @@ func update(view: Rect2, world_scale: Vector2, vt: float):
 	var y1 := clampi(floori((view.end.y + reach) / (CHUNK * Gen.T)), 0, rows - 1)
 	for cy in range(y0, y1 + 1):
 		for cx in range(x0, x1 + 1):
-			want.append(Vector2i(cx, cy))
+			var c := Vector2i(cx, cy)
+			if core_rect(c).position.y - top_of(c) * VV * vt < view.end.y:
+				want.append(c)
 	# nearest first
 	var mid := view.get_center()
 	want.sort_custom(func(a, b): return core_rect(a).get_center().distance_to(mid) < core_rect(b).get_center().distance_to(mid))
@@ -137,10 +164,10 @@ func update(view: Rect2, world_scale: Vector2, vt: float):
 
 ## Is every chunk the view needs baked (the scene waits behind the veil)?
 func ready_for(view: Rect2, vt: float) -> bool:
-	var reach := ZMAX * VV * vt
 	for cy in range(rows):
 		for cx in range(cols):
 			var c := Vector2i(cx, cy)
+			var reach := top_of(c) * VV * vt
 			var r := core_rect(c)
 			r.position.y -= reach
 			r.size.y += reach
@@ -177,7 +204,7 @@ func _make(c: Vector2i) -> Dictionary:
 		pr.append(Vector4.ZERO)
 	mt.set_shader_parameter("pads", pr)
 	mt.set_shader_parameter("pad_n", mini(16, (map.pads as Array).size()))
-	mt.set_shader_parameter("natural", 1 if map.has("nat") else 0)
+	mt.set_shader_parameter("natural", 1 if _natural(c) else 0)
 	if map.has("nat"):
 		var nh: Array = Gen.NAT_H
 		var bed: Array = Gen.wild_depth().BED.get(str(map.style), [9, 9, 126, 0.1])
@@ -210,7 +237,8 @@ func _make(c: Vector2i) -> Dictionary:
 	return ch
 
 func _bake(ch: Dictionary, world_scale: Vector2, vt: float):
-	var reach := ZMAX * VV * vt
+	var top := top_of(ch.c)
+	var reach := top * VV * vt
 	var core := core_rect(ch.c)
 	# a couple of texels' overlap east and south so chunk edges never show a seam
 	var r := Rect2(core.position - Vector2(0, reach), core.size + Vector2(OVERLAP * VV, reach + OVERLAP * VV))
@@ -222,7 +250,7 @@ func _bake(ch: Dictionary, world_scale: Vector2, vt: float):
 			if r.grow(float(l[2])).has_point(l[0]):
 				own_lamps.append(l)
 		var draw := func(v):
-			v.put_tex(tex, centre, 0.0, 1.0 / RES, Color(0, 0, 0, 1), ZMAX)
+			v.put_tex(tex, centre, 0.0, 1.0 / RES, Color(0, 0, 0, 1), top)
 			for l in own_lamps:
 				v.add_light(l[0], l[1], l[2], l[3], l[4])
 		var b = Voxel.Baked.new(live, r, draw)
