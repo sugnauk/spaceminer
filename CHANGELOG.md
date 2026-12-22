@@ -2,6 +2,13 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.227.0 (2026-12-22)
+
+- Realign the relay: six new laser mirror chambers for tier 3, 4 and 5 jobs, with coloured beams and up to three rooms.
+- New splitter cube: carry it like a mirror cube. It turns half the beam and lets the rest straight on.
+- White light through a filter now takes the filter's colour, and two-tone receivers need red and blue at the same time.
+- Mirror cubes show a line on top, so you can see which way they face.
+
 ## v0.226.0 (2026-12-22)
 
 - Every person, suit and outfit now shares one body shape, with proper shoulders, waist, arms and boots.
