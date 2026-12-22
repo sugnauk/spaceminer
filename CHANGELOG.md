@@ -2,6 +2,17 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.268.0 (2026-12-22)
+
+- Composed the music for the last act of the main story. You'll hear it when Act 3 arrives.
+- On-foot guns kick: they jump in your hands, shove the view and smoke when they run hot. Every gun has a fuller report.
+- Enemies rock back when you hit them, lose bits of armour, and fly further from a heavy hit.
+- Your crosshair shows what a shot did: white for a hit, blue for a blocked one, red for a kill.
+- Enemy guns now have muzzle flashes, casings and their own sounds, quieter the further away they are.
+- Near misses crack past you, walls keep bullet holes, and an arc shows which side you were hit from.
+- Reloads are heard step by step, and an empty gun clicks.
+- Bullets are slimmer streaks that leave from the barrel.
+
 ## v0.267.0 (2026-12-22)
 
 - Hangars are rebuilt for the new ships: wider, deeper bays and bigger space doors, so the Nightjar, Stevedore, Sojourn, Bastion and Monarch fit through with room to spare.

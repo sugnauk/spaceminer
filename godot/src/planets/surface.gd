@@ -1188,6 +1188,7 @@ func los(a: Vector2, b: Vector2) -> bool:
 func _process(dt: float):
 	if g == null or not started:
 		return
+	dt = feel.slow(dt)
 	t += dt
 	hurt_flash = maxf(0.0, hurt_flash - dt * 3.0)
 	var busy: bool = g.get("scenes") != null and g.scenes.busy()
@@ -1215,6 +1216,7 @@ func _process(dt: float):
 		_traffic_step(dt)
 	step_crew(dt)
 	acts.step(dt)
+	feel.step(dt)
 	Dropships.step(self, dt)
 	NightOps.step(self, dt)
 	for s in sparks:
@@ -1966,7 +1968,8 @@ func draw_room(v):
 	if not dead and not driving() and pfly == null and ride.is_empty():
 		var pose := player_pose()
 		var lift := ground_lift(player.p) + player_bob(pose)
-		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, player.p.y + 0.1, pose)
+		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, player.p.y + 0.1, pose, {}, feel.your_kick())
+	feel.draw(v)
 	acts.draw(v)
 	acts.draw_shots(v, GUN_H)
 	# lights: the nearest lamps, your suit lamp, muzzle flashes
