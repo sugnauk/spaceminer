@@ -1,8 +1,8 @@
 {
  "name": "vx_folk_dockhand_a_walk0h",
  "voxel": 1.5,
- "w": 16,
- "h": 22,
+ "w": 20,
+ "h": 24,
  "pad": 1,
  "depth": 21,
  "volume_atlas": true,

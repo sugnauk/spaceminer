@@ -72,12 +72,13 @@ func _initialize():
 				add.call(d)
 		"oruun":
 			body = true
-			for j in Oruun.JOBS: cells.append(Oruun.dressed(Oruun.JOBS[j].torso, Oruun.JOBS[j].legs, Oruun.JOBS[j].heads[0], 48 + cells.size() % 6, 54))
-			cells.append({"role": "singer", "head": "elder"})
-			for i in range(8): cells.append(Oruun.dressed(Oruun.TORSOS[i], Oruun.TROUSERS[i % 4], Oruun.FACES[i], 48 + i % 6, 54))
-			for i in range(6): cells.append(Oruun.dressed(Oruun.ARMOUR[i + 1], Oruun.ARMOUR[i + 1], (["warden"] + Oruun.FACES)[i], 48 + i, 54))
-			cells.append({"role": "kin", "head": "mauve"})
-			cells.append({"role": "tuner", "head": "tuner"})
+			for j in Oruun.JOBS: cells.append(Oruun.dressed(Oruun.JOBS[j].torso, Oruun.JOBS[j].heads[0], 48 + cells.size() % 6, 54, j, cells.size() + 3))
+			cells.append(Oruun.in_role("singer", "elder"))
+			for i in range(8): cells.append(Oruun.dressed(Oruun.TORSOS[i], Oruun.FACES[i], 48 + i % 6, 54, "", i + 20))
+			for i in range(5): cells.append(Oruun.dressed(Oruun.ARMOUR[i + 1], (["warden"] + Oruun.FACES)[i], 48 + i, 54))
+			cells.append(Oruun.in_role("kin", "mauve"))
+			cells.append(Oruun.in_role("tuner", "tuner"))
+			cells.append(Oruun.in_role("warden", "warden"))
 			for i in range(6): layer_tints.append([48 + i, ["#d03a8a", "#c8303a", "#d9a522", "#e0631c", "#1fa89a", "#3a8fd8"][i]])
 			layer_tints.append([54, "#5a6470"])
 		_:
@@ -166,7 +167,7 @@ func _draw_all(v):
 		var arg: Dictionary = cells[i]
 		var f := deg_to_rad(turn)
 		if what == "oruun":
-			Oruun.put(v, arg, "idle", p, f, 0.0, float(i))
+			Oruun.put(v, arg, "idle", p, f, 0.0, float(i), 0.0, ["", "talk0", "slate0"][i / cols] if OS.get_cmdline_user_args().has("busy") else "")
 		elif v.get_meta("body"):
 			per.draw(v, p, f, 0.0, float(i), "idle", arg)
 		else:

@@ -1,8 +1,8 @@
 {
  "name": "vx_folk_head_28",
  "voxel": 1.5,
- "w": 32,
- "h": 28,
+ "w": 34,
+ "h": 30,
  "pad": 1,
  "depth": 38,
  "volume_atlas": true,
@@ -11,5 +11,5 @@
  "facing": "+x",
  "fine": 0.25,
  "true_shade": true,
- "base": 50
+ "base": 47
 }
