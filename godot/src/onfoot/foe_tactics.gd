@@ -38,7 +38,7 @@ const GUNS := {
 	"firefly": {"n": 6, "gap": 0.08, "wide": 1.2, "mag": 48, "load": 1.4, "shot": "spine"},
 	"bitterroot": {"n": 2, "gap": 0.2, "wide": 0.9, "mag": 10, "load": 1.4, "shot": "glob"},
 	"lullaby": {"n": 7, "gap": 0.12, "wide": 1.4, "mag": 70, "load": 2.4, "shot": "glob"},
-	"brood": {"n": 4, "gap": 0.12, "wide": 1.0, "mag": 20, "load": 2.0, "shot": "spine"},      # grown, not made (brood.gd)
+	"vh_spine": {"n": 4, "gap": 0.12, "wide": 1.0, "mag": 20, "load": 2.0, "shot": "bone"},      # grown, not made (brood.gd)
 	"lmg": {"n": 9, "gap": 0.085, "wide": 1.45, "mag": 45, "load": 3.2, "shot": "tracer"},
 }
 const BUSY := 0.88               # share of a fight spent not reloading: the bursts make up for it
@@ -267,6 +267,8 @@ func _round(e: Dictionary, at: Vector2, gd: Dictionary, see: bool):
 		a = a0 + s.rng.randf_range(-wob, wob)
 		var bl := {"p": e.p + Vector2.from_angle(a) * 12.0, "v": Vector2.from_angle(a) * s.BULLET_SPEED * 0.6, "dmg": float(e.dmg) * (2.0 / pel if pel > 1 else 1.0), "player": false,
 			"life": life, "col": col, "shot": str(gd.shot)}
+		if str(gd.shot) == "bone":
+			bl.gun = "vh_spine"                    # its own round and hit (gun_fx.gd)
 		if gd.has("bounce"):
 			bl.bounce = int(gd.bounce)
 		if not s.twist.get("rivals", []).is_empty():
@@ -278,7 +280,7 @@ func _round(e: Dictionary, at: Vector2, gd: Dictionary, see: bool):
 	if int(e.mag) <= 0:
 		e.load = float(gd.load)
 		e.volley = 0
-		if str(e.get("gun", "")) != "brood":
+		if str(e.get("gun", "")) != "vh_spine":
 			s.acts.bit("mag", e.p, 14.0, Vector2.from_angle(a + 1.4) * 16.0, 6.0, 2.4)
 		shout(e, "load")
 		if str(e.role) != "heavy":

@@ -88,7 +88,7 @@ def burrower(pose):
         w = 1.9
         fl = r * (1.02 + 0.07 * np.clip((1 - along / w), 0, 2))
         on = (np.abs(along) < w) & (q < fl) & (q > r * 0.76) & (side > -r * 0.42)
-        m.fill((np.abs(along) < 0.4) & (q < r * 0.93) & (side < 0), "ter_path")
+        m.fill((np.abs(along) < 0.4) & (q < r * 0.93) & (side < 0), "fabric_oat2")
         m.fill(on, "rusty")
         m.fill(on & (along < -w + 0.8), "bark2")
         m.fill(on & (along > w - 0.7), "rust2")
@@ -520,9 +520,9 @@ def razorwing(pose):
 
 # the alphas: an iron one, a storm-black one, a bleached one and a night one
 ALPHA = {
-    "burrower": {"rusty": "smoke_dark", "bark2": "umbra_black", "rust2": "red_dark", "rust_streak": "smoke", "ter_path": "red_dark", "lamp_amber": "neon_red"},
+    "burrower": {"rusty": "smoke_dark", "bark2": "umbra_black", "rust2": "red_dark", "rust_streak": "smoke", "fabric_oat2": "red_dark", "lamp_amber": "neon_red"},
     "rimeclaw": {"ivory": "smoke", "white2": "grime", "fabric_oat": "smoke_dark", "fabric_oat2": "bone_dark" if "bone_dark" in M else "ter_path", "smoke_dark": "umbra_black", "lamp_blue": "neon_red"},
-    "mirejaw": {"olive2": "fabric_oat", "olive": "ter_path", "bark2": "bark", "bark": "smoke_dark", "ter_moss": "smoke", "leaf1": "smoke_dark", "leaf3": "grime", "lamp_amber": "neon_red"},
+    "mirejaw": {"olive2": "fabric_oat", "olive": "fabric_oat2", "bark2": "bark", "bark": "smoke_dark", "ter_moss": "smoke", "leaf1": "smoke_dark", "leaf3": "grime", "lamp_amber": "neon_red"},
     "razorwing": {"war_gun2": "umbra_black", "rust2": "red_dark", "rusty": "smoke_dark", "ochre2": "red2", "lamp_amber": "neon_red"},
 }
 MODELS = {"burrower": burrower, "rimeclaw": rimeclaw, "mirejaw": mirejaw, "razorwing": razorwing}
@@ -544,9 +544,26 @@ def dead(n, left):
     return m
 
 
+def clod(k):
+    """Earth thrown up where a burrower breaks out, in the ground's own colour."""
+    m = furrow("_w0")
+    m.g[:] = 0
+    d = np.random.default_rng(40 + k)
+    for _ in range(9 - k):
+        p = d.normal(0, 1, 3) * (2.6, 2.6, 1.8) + (0, 0, 5)
+        m.dot(p[0], p[1], p[2], "ter_sand", 1.1 + d.random() * (1.9 - k * 0.25))
+    spots(m, "ter_sand", "ter_dirt", 1.5, 0.52, 20 + k)
+    return m
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     slow = "--fast" not in sys.argv
+    if not args or "clod" in args:
+        for k in range(4):
+            m = clod(k)
+            m.soft = False
+            m.export("vx_an_clod_%d" % k, blend=slow, preview=slow)
     for n, make in MODELS.items():
         if args and n not in args:
             continue

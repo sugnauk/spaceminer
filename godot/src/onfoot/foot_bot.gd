@@ -498,7 +498,10 @@ func _think(dt: float):
 		aim_dir = Vector2.from_angle(d.angle() + aim_err)
 		var melee: bool = float(room.foe.rate) <= 0.0 and not e.get("ranged", false)
 		ads = dist > 150.0 and not melee
-		if melee and dist < 90.0:
+		var dry: bool = int(pl.ammo) <= 0 and float(pl.reload) <= 0.0 and room.has_method("spare_mags") and room.spare_mags() <= 0
+		if dry and use_kit and dist > 26.0:
+			move_dir = _go(e.p, dt)          # nothing left to shoot: fists
+		elif melee and dist < 90.0:
 			move_dir = (-d.normalized() + d.orthogonal().normalized() * strafe * 0.5).normalized()
 		elif dist > float(gs.range) * 0.75:
 			move_dir = _go(e.p, dt)

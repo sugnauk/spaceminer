@@ -77,6 +77,7 @@ func preload_models():
 	for q in g.personal.st().guns:
 		s.gfx.want(str(q.get("key", "")))
 	if str(s.mission.get("foe", "")) == "husk":
+		s.gfx.want("vh_spine")
 		for n in g.loader.names_with(["vx_vh_"]):
 			want(n)
 	for n in g.loader.names_with(["vx_act_"]):

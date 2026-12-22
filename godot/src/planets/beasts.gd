@@ -152,8 +152,7 @@ func _burrower(a: Dictionary, tg: Dictionary, d: Vector2, dt: float):
 				_sound("beast_roar", -3.0)
 				_sound("slam", -3.0)
 				for i in range(9):
-					sc.acts.bit("", a.p, 6.0, Vector2.from_angle(i * 0.7) * rng.randf_range(30.0, 85.0), rng.randf_range(70.0, 150.0), 0.9, rng.randf_range(0.6, 1.2), "vx_act_dust_%d" % (i % 4))
-				sc.acts.smoke(a.p, 4.0, 1.4, true)
+					sc.acts.bit("", a.p, 6.0, Vector2.from_angle(i * 0.7) * rng.randf_range(30.0, 85.0), rng.randf_range(70.0, 150.0), 0.9, rng.randf_range(0.6, 1.2), "vx_an_clod_%d" % (i % 4))
 				_hit(a, a.p, ERUPT_R, 1.0)
 		"leap":
 			a.fr = "_b0" if a.t > 0.16 else "_a"

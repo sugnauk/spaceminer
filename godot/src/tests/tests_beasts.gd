@@ -46,7 +46,7 @@ func test_brood_table():
 			for at in Brood.MOVES[mv].at:
 				if float(at) > Brood.length(mv):
 					bad.append("%s lands late" % mv)
-	for n in ["vx_vh_gunner_f0", "vx_vh_gunner_a", "vx_vh_gunner_f2", "vx_vh_gunner_r0", "vx_vh_gunner_r1", "vx_vh_brute_o", "vx_vh_glob", "vx_vh_pool_0", "vx_vh_pool_1", "vx_vh_pool_2", "vx_vh_hole"]:
+	for n in ["vx_vh_gunner_f0", "vx_vh_gunner_a", "vx_vh_gunner_f2", "vx_vh_gunner_r0", "vx_vh_gunner_r1", "vx_vh_brute_o", "vx_vh_glob", "vx_gfx_vh_spine_m0", "vx_gfx_vh_spine_m4", "vx_gfx_vh_spine_r0", "vx_gfx_vh_spine_h0", "vx_gfx_vh_spine_h4", "vx_an_clod_0", "vx_an_clod_3", "vx_vh_pool_0", "vx_vh_pool_1", "vx_vh_pool_2", "vx_vh_hole"]:
 		if not _model(n):
 			bad.append(n)
 	ok(bad.is_empty(), "every soldier has its walk, its fall and a frame for each part of every move %s" % str(bad))

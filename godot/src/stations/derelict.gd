@@ -2936,7 +2936,7 @@ func body_loot(e: Dictionary) -> Array:
 		its.append({"k": "cell", "n": 1})
 	if rng.randf() < 0.15:
 		its.append({"k": "medpen", "n": 1})
-	if fk != "husk" and rng.randf() < 0.3:
+	if (fk != "husk" or str(e.get("brood", "")) != "") and rng.randf() < 0.3:     # a soldier keeps what it took
 		its.append({"k": "mag:" + loot_mag_gun(), "n": 1})
 	if tier >= 3 and rng.randf() < 0.04 + (0.2 if e.boss else 0.0):
 		its.append({"k": "relic", "n": 1})

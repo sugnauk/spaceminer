@@ -28,11 +28,11 @@ const Gait := preload("res://src/onfoot/gait.gd")
 
 ## hp, dmg and speed replace the husk's (ground.gd FOES); rate and range as there.
 const KINDS := {
-	"gunner": {"name": "Vharr gunner", "hp": 50.0, "dmg": 8.0, "speed": 56.0, "rate": 1.4, "range": 320.0, "gun": "brood"},
-	"brute": {"name": "Shield brute", "hp": 125.0, "dmg": 22.0, "speed": 50.0, "role": "heavy"},
-	"leaper": {"name": "Leaper", "hp": 38.0, "dmg": 14.0, "speed": 104.0},
-	"spitter": {"name": "Spitter", "hp": 64.0, "dmg": 12.0, "speed": 42.0},
-	"officer": {"name": "Brood officer", "hp": 135.0, "dmg": 18.0, "speed": 60.0},
+	"gunner": {"name": "Vharr gunner", "hp": 40.0, "dmg": 8.0, "speed": 56.0, "rate": 1.4, "range": 320.0, "gun": "vh_spine"},
+	"brute": {"name": "Shield brute", "hp": 95.0, "dmg": 22.0, "speed": 50.0, "role": "heavy"},
+	"leaper": {"name": "Leaper", "hp": 32.0, "dmg": 14.0, "speed": 104.0},
+	"spitter": {"name": "Spitter", "hp": 52.0, "dmg": 12.0, "speed": 42.0},
+	"officer": {"name": "Brood officer", "hp": 110.0, "dmg": 18.0, "speed": 60.0},
 }
 ## Share of the ordinary husks each takes, by tier (heavies become brutes from tier 2).
 const MIX := [{}, {"gunner": 0.25}, {"gunner": 0.28, "leaper": 0.12, "spitter": 0.06}, {"gunner": 0.3, "leaper": 0.15, "spitter": 0.1},
