@@ -4738,6 +4738,14 @@ func test_home_base():
 	var bad := {"home": {"cells": [{"id": 1, "key": "nonsense", "x": 0, "y": 0}], "theme": "plaid", "guns": "oops"}}
 	hm.ensure(bad)
 	ok(bad.home.cells.size() == hm.HUB_STARTER.size() and str(bad.home.theme) == "atelier" and bad.home.guns is Array, "a damaged base section is repaired")
+	# v0.278 a hub from before the common room gets one, and decor moves out of the new doorway
+	var v3: Dictionary = hm.default_home()
+	v3.v = 3
+	v3.cells = v3.cells.filter(func(c): return str(c.key) != "common")
+	var qid: int = int(v3.cells.filter(func(c): return str(c.key) == "quarters")[0].id)
+	v3.decor = [{"room": qid, "x": 0, "y": 4, "key": "vx_int_plant"}]
+	hm.ensure({"home": v3})
+	ok(v3.cells.filter(func(c): return str(c.key) == "common").size() == 1 and v3.cells.size() == hm.HUB_STARTER.size() and hm.HUB_QUARTERS_DECOR.has(Vector2i(v3.decor[0].x, v3.decor[0].y)), "an older hub base gains the common room")
 	# v0.175 an old grid base becomes a hub: rooms join their wings, the rest is refunded
 	var grid := {"home": {"cells": [{"id": 1, "key": "core", "x": 0, "y": 0}, {"id": 2, "key": "hangar_m", "x": 1, "y": 0},
 		{"id": 3, "key": "storage", "x": -1, "y": 0}, {"id": 4, "key": "corridor", "x": 0, "y": 1}, {"id": 5, "key": "hydro", "x": 0, "y": 2},
@@ -4996,7 +5004,7 @@ func test_base_workshop():
 	# a base from before keeps paint and mods: its bay comes free
 	var old := {"home": {"v": 2, "layout": "hub", "cells": [{"id": 1, "key": "core", "x": 0, "y": 0}, {"id": 2, "key": "workshop", "wing": "east", "x": 1, "y": 0}], "next_id": 3, "theme": "atelier"}}
 	hm.ensure(old)
-	ok(old.home.cells.any(func(c): return str(c.key) == "paint") and int(old.home.v) == 3, "an older base gets its paint bay free")
+	ok(old.home.cells.any(func(c): return str(c.key) == "paint") and int(old.home.v) == 4, "an older base gets its paint bay free")
 	var bad := {"home": {"cells": [{"id": 1, "key": "nonsense", "x": 0, "y": 0}]}}
 	hm.ensure(bad)
 	ok(not bad.home.cells.any(func(c): return str(c.key) == "paint"), "a repaired base doesn't")
@@ -5320,11 +5328,12 @@ func test_base_custom():
 	var c: Dictionary = hm.cell(rg)
 	var arm: Dictionary = hm.cells_of("armoury")[0]
 	ok(rg > 0 and float(g.S.credits) == cr - float(hm.HUB_PRICE.range), "the firing range costs %d" % int(hm.HUB_PRICE.range))
-	ok(str(c.wing) == "west" and int(c.y) == 0 and int(c.x) + hm.size_of("range").x == int(arm.x), "it joins the far west end of the armoury wing")
-	ok(hm.links().any(func(l): return (int(l.a) == rg or int(l.b) == rg)), "and opens into the armoury")
+	var com: Dictionary = hm.cells_of("common")[0]
+	ok(str(c.wing) == "west" and int(c.x) == int(com.x) and int(c.y) == int(com.y) + 1, "it goes below the common room")
+	ok(hm.links().filter(func(l): return (int(l.a) == rg or int(l.b) == rg)).map(func(l): return int(l.a)) == [int(com.id)], "and opens into it through one door")
 	var st1: int = hm.buy("storage")
 	var st2: int = hm.buy("storage")
-	ok(hm.cell(st2).x > hm.cell(st1).x and hm.cell(st1).x > hm.cells_of("workshop")[0].x, "racks line up east of the workshop")
+	ok(hm.cell(st2).x > hm.cell(st1).x and int(hm.cell(st1).y) == 1 and hm.links().any(func(l): return int(l.b) == st1 and str(hm.cell(int(l.a)).key) == "workshop"), "racks line up below the workshop, with a way down to them")
 	hm.buy("storage")
 	ok(hm.buy_lock("storage").contains("3"), "the workshop wing holds three racks")
 	ok(hm.item_cap() == hm.HUB_RACKS + 3 * hm.ITEMS_PER_STORAGE, "each rack adds storage")
@@ -5345,7 +5354,9 @@ func test_base_custom():
 	ok(hm.cell(hm.bay_of(forge)).key == "hangar_l" and hm.cell(hm.bay_of(nomad)).key == "hangar_m", "each bay is sized to its ship")
 	var lo: int = int(row[0].x)
 	var hi_x: int = int(row[row.size() - 1].x) + hm.cell_size(row[row.size() - 1]).x
-	ok(lo <= 0 and hi_x >= 1 and absi((-lo) - (hi_x - 1)) <= 1, "the row is centred on the hub")
+	var over: Dictionary = row.filter(func(cc): return int(cc.x) == 0)[0]
+	var hold: Dictionary = hm.cells_of("cargo")[0]
+	ok(lo == -3 and hi_x == 5 and int(over.y) + hm.cell_size(over).y == 0 and int(hold.x) == -2, "the row stays balanced round the hub's bay and the cargo bay")
 	ok(hm.gallery() == [int(g.S.hull_id), nomad, forge], "in the order you got them")
 	ok(hm.move_ship(forge, -1) and hm.gallery() == [int(g.S.hull_id), forge, nomad], "the terminal moves a ship along the row")
 	ok(int(hm.cell(hm.bay_of(forge)).x) < int(hm.cell(hm.bay_of(nomad)).x), "and its bay moves with it")
@@ -5356,17 +5367,24 @@ func test_base_custom():
 	ok(hm.take_new().has(forge) and hm.take_new().is_empty(), "new ships queue their bay's build once")
 	ok(hm.bay_fee(nomad) == 0.0 and hm.bay_fee(keys.find("dreadminer")) == hm.BAY_FEE.L, "you pay for a bay only when you buy a ship")
 	g.S.hull_owned = was_owned
-	# no doors between wings: only along a wing and into the hub
+	# no doors between wings: only along a wing, into the hub and out to the range
 	var wing := {}
 	for cc in hm.cells():
 		wing[int(cc.id)] = str(cc.get("wing", "hub"))
-	ok(hm.links().all(func(l): return wing[int(l.a)] == wing[int(l.b)] or wing[int(l.a)] == "hub" or wing[int(l.b)] == "hub"), "wings meet only at the hub")
+	ok(hm.links().all(func(l): return wing[int(l.a)] == wing[int(l.b)] or wing[int(l.a)] == "hub" or wing[int(l.b)] == "hub" or int(l.b) == rg), "wings meet only at the hub")
+	ok(hm.remove_lock(int(com.id)) != "", "the common room stays")
+	# one solid block: every room touches the rest, none stand on each other
+	var occ: Dictionary = hm.occupancy()
+	var area := 0
+	for cc in hm.cells():
+		area += hm.cell_size(cc).x * hm.cell_size(cc).y
+	ok(occ.size() == area, "no two rooms share a square")
 	# selling
 	ok(hm.remove_lock(hm.cells_of("core")[0].id) != "", "the hub can't be sold")
 	ok(hm.remove_lock(int(arm.id)) != "", "nor a wing's first room")
 	cr = float(g.S.credits)
 	ok(hm.remove(gy) and is_equal_approx(float(g.S.credits), cr + hm.cost_of("hydro") * hm.SELL_BACK), "selling refunds half")
-	ok(hm.remove(st1) and hm.cell(st2).x == hm.cells_of("workshop")[0].x + hm.size_of("workshop").x, "the wing closes up behind a sold room")
+	ok(hm.remove(st1) and int(hm.cell(st2).x) == 2, "the wing closes up behind a sold room")
 	# themes
 	cr = float(g.S.credits)
 	ok(hm.set_theme("ember") and str(hm.st().theme) == "ember" and float(g.S.credits) == cr - hm.THEME_PRICE, "repainting the base costs %d" % int(hm.THEME_PRICE))

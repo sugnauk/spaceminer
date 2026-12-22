@@ -106,7 +106,7 @@ func enter():
 		g.S.hull_id = hull_i("nomad")
 		g.home.take_new()
 		g.home.cells()
-		for k in ["range", "paint", "storage", "hydro", "trophy", "hire", "obs"]:
+		for k in ["range", "paint", "storage", "storage", "ore", "hydro", "trophy", "hire", "obs"]:
 			g.home.buy(k)
 		g.home.st().arm = {"wall": 3, "pod": 3}
 	var wi: int = g.base.base_wi()

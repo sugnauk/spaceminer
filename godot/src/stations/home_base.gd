@@ -78,7 +78,7 @@ const TRIM_SLOT := 62            # the theme's trim
 const NPC_SLOT := 51
 const ROOM_SLOTS := {"cargo": 48, "hangar_s": 48, "hangar_m": 48, "hangar_l": 48, "hangar_xl": 48, "workshop": 48, "ore": 48,
 	"core": 49, "ops": 49, "obs": 49, "corridor": 49, "storage": 50, "trophy": 50, "armoury": 51, "range": 51,
-	"quarters": 52, "hire": 52, "paint": 52, "hydro": 53, "lifesup": 53, "reactor": 55}
+	"quarters": 52, "common": 52, "hire": 52, "paint": 52, "hydro": 53, "lifesup": 53, "reactor": 55}
 const SLOT_COLS := {48: "#e0823a", 49: "#3a8fd8", 50: "#d9a522", 51: "#c8303a", 52: "#d03a8a", 53: "#4ec26a", 55: "#ffb347"}
 ## Bays: the ship you fly wears its paint; one more hull can too.
 const BAY_SLOTS := [54, 63]
@@ -487,6 +487,8 @@ func open_arch(q: Vector2i, d: Vector2i, ra: Dictionary, rb: Dictionary):
 	var a_core := str(ra.key) == "core"
 	var b_core := str(rb.key) == "core"
 	var core := a_core or b_core
+	if not core and str(ra.key) in ["common", "quarters", "workshop"] and str(rb.key) in ["common", "quarters", "range", "storage"]:
+		core = str(rb.key) != "storage" or d.y == 1      # an arch, so both rooms keep their walls
 	if d.x == 1:
 		var ex := (q.x + 1) * CW
 		var y0 := q.y * CH + (CH / 2 - 2 if core else 1)
@@ -1167,31 +1169,60 @@ func draw_under():
 			under.draw_circle(sp, 1.5, Color(1.0, 0.8, 0.5))
 			under.draw_line(sp, sp - Vector2(10, 0), Color(1.0, 0.8, 0.5, 0.35), 1.0)
 
-## v0.178 the cosy quarters of a hub base: the kitchen and its dining
-## table on the west side, the bed against the north wall to the east, a
-## sofa and coffee table on a rug, the wardrobe and its mirror. The way
-## through from the hub's arch to the next room south stays clear
-## (room-local columns 3 to 6).
+## v0.178 the cosy quarters of a hub base, v0.278 twice as wide: the
+## kitchen, the dining table and a sofa on its rug to the west, under the
+## hub's arch; the bedroom to the east. The ways through stay clear:
+## room-local columns 3 to 6 (and 15 to 18 below), rows 2 to 5 at the west.
 func build_quarters(r: Dictionary):
 	var rs := int(r.slot)
 	add_prop("vx_at_kitchen", at(r, 1.45, 0.5), rs, 0.0, Vector2(68, 22))
 	add_station("galley", at(r, 1.6, 1.5), r, "Kitchen: cook a meal from your greens")
 	cosy.append([at(r, 1.45, 0.9), T * 2.0, InteriorLight.WARM, 0.8])
-	add_prop("vx_at_dining", at(r, 1.55, 3.4), rs, 0.0, Vector2(40, 34))
-	cosy.append([at(r, 1.55, 3.4), T * 1.8, InteriorLight.WARM, 0.6])
-	var bp := at(r, 8.45, 1.45)
-	bed = [props.size(), at(r, 6.6, 1.7), bp]
-	add_prop("vx_at_bed", bp, rs, 0.0, Vector2(70, 64))
-	add_station("bunk", at(r, 6.6, 1.7), r, "Bed: sleep (heal up, wake here)")
-	cosy.append([bp + Vector2(0, -12), T * 2.4, InteriorLight.WARM, 0.8])
-	add_prop("vx_at_wardrobe_e", at(r, 0.35, 6.0), rs, 0.0, Vector2(14, 34))
-	add_station("mirror", at(r, 1.2, 6.0), r, "Wardrobe mirror")
+	add_prop("vx_at_dining", at(r, 8.6, 1.5), rs, 0.0, Vector2(40, 34))
+	cosy.append([at(r, 8.6, 1.5), T * 1.8, InteriorLight.WARM, 0.6])
 	add_prop("vx_at_rug", at(r, 8.1, 5.8), FLOOR_SLOT, 0.0, Vector2.ZERO, 0.0, -9000.0 + at(r, 8.1, 5.8).y)
 	add_prop("vx_at_sofa_w", at(r, 9.45, 5.8), rs, 0.0, Vector2(24, 70))
 	add_prop("vx_at_coffee", at(r, 7.6, 5.8), rs, 0.0, Vector2(32, 18))
 	add_prop("vx_at_lamp", at(r, 9.55, 3.75), rs, 0.0, Vector2(10, 8))
 	cosy.append([at(r, 8.6, 4.6), T * 2.6, InteriorLight.WARM, 1.0])
+	# the bedroom
+	var bp := at(r, 20.45, 1.45)
+	bed = [props.size(), at(r, 18.6, 1.7), bp]
+	add_prop("vx_at_bed", bp, rs, 0.0, Vector2(70, 64))
+	add_station("bunk", at(r, 18.6, 1.7), r, "Bed: sleep (heal up, wake here)")
+	cosy.append([bp + Vector2(0, -12), T * 2.4, InteriorLight.WARM, 0.8])
+	add_prop("vx_at_wardrobe_e", at(r, 0.35, 6.75), rs, 0.0, Vector2(14, 34))
+	add_station("mirror", at(r, 1.2, 6.75), r, "Wardrobe mirror")
+	add_prop("vx_at_bookshelf", at(r, 16.4, 0.4), rs, 0.0, Vector2(48, 12))
+	add_prop("vx_at_planter", at(r, 13.4, 0.4), rs, 0.0, Vector2(48, 12))
+	add_prop("vx_at_chair_e", at(r, 12.8, 3.6), rs, 0.0, Vector2(24, 22))
+	add_prop("vx_at_lamp", at(r, 12.4, 5.0), rs, 0.0, Vector2(10, 8))
+	add_prop("vx_at_plant", at(r, 21.2, 5.6), rs, 0.0, Vector2(16, 14))
+	cosy.append([at(r, 13.6, 4.2), T * 2.4, InteriorLight.WARM, 0.8])
 	dress(r)
+
+## v0.278 the common room, west of the quarters: armchairs and a sofa round
+## the hearth, books, an aquarium, a long table to the east. The range's
+## door (columns 3 to 6) and the quarters' (rows 2 to 5) stay clear.
+func build_common(r: Dictionary):
+	var rs := int(r.slot)
+	add_prop("vx_at_hearth", at(r, 10.5, 0.6), rs, 0.0, Vector2(48, 20))
+	cosy.append([at(r, 10.5, 1.0), T * 2.8, Color(1.0, 0.55, 0.25), 1.0])
+	add_prop("vx_at_rug", at(r, 10.5, 3.9), FLOOR_SLOT, 0.0, Vector2.ZERO, 0.0, -9000.0 + at(r, 10.5, 3.9).y)
+	add_prop("vx_at_coffee", at(r, 10.5, 3.9), rs, 0.0, Vector2(32, 18))
+	add_prop("vx_at_sofa_w", at(r, 12.6, 3.9), rs, 0.0, Vector2(24, 70))
+	add_prop("vx_at_chair_e", at(r, 8.3, 3.2), rs, 0.0, Vector2(24, 22))
+	add_prop("vx_at_chair_e", at(r, 8.3, 4.8), rs, 0.0, Vector2(24, 22))
+	add_prop("vx_at_bookshelf", at(r, 6.8, 0.4), rs, 0.0, Vector2(48, 12))
+	add_prop("vx_at_bookshelf", at(r, 2.8, 0.4), rs, 0.0, Vector2(48, 12))
+	add_prop("vx_at_tree", at(r, 1.6, 4.4), rs, 0.0, Vector2(20, 14))
+	add_prop("vx_at_aquarium", at(r, 16.6, 0.5), rs, 0.0, Vector2(48, 14))
+	cosy.append([at(r, 16.6, 0.9), T * 1.8, Color(0.45, 0.8, 1.0), 0.5])
+	add_prop("vx_at_dining", at(r, 16.2, 5.6), rs, 0.0, Vector2(40, 34))
+	cosy.append([at(r, 16.2, 5.0), T * 2.0, InteriorLight.WARM, 0.7])
+	add_prop("vx_at_lamp", at(r, 13.4, 6.4), rs, 0.0, Vector2(10, 8))
+	add_prop("vx_at_record_n", at(r, 9.0, 7.3), rs, 0.0, Vector2(38, 12))
+	cosy.append([at(r, 10.5, 4.4), T * 2.8, InteriorLight.WARM, 0.9])
 
 ## One floor tile, by room kind: plating, a carpet in the room's colour,
 ## hangar decking with hazard edges, range lanes, garden grates.
@@ -1217,7 +1248,7 @@ func floor_tile(r: Dictionary, q: Vector2i):
 	elif hub and key == "obs" and obs_glass(rect, q, true):
 		nm = "vx_int_floor_line"        # the window's lit frame
 		slot = TRIM_SLOT
-	elif hub and key in ["core", "quarters", "hydro", "trophy", "hire", "obs", "cargo", "workshop", "paint"]:
+	elif hub and key in ["core", "quarters", "common", "hydro", "trophy", "hire", "obs", "cargo", "workshop", "paint"]:
 		pass                            # plain white deck; the light ring is drawn (draw_fx)
 	elif hub and key == "armoury":
 		if ly >= 4 and ly <= 5 and lx >= 6 and lx <= 15:
@@ -1274,6 +1305,8 @@ func build_room(r: Dictionary, berth: Dictionary):
 			add_prop("vx_int_plant", at(r, 2.0, 6.3), rs, 0.0, Vector2(12, 12))
 		"quarters" when hub:
 			build_quarters(r)
+		"common":
+			build_common(r)
 		"armoury" when hub:
 			build_armoury(r)
 		"workshop" when hub:
