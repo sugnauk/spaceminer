@@ -4,6 +4,9 @@ extends RefCounted
 
 const UI := preload("res://src/ui/ui.gd")
 
+const Page := preload("res://src/ui/page_kit.gd")
+const FStyle := preload("res://src/factions/faction_style.gd")
+
 var ui: UI
 var g
 
@@ -91,7 +94,7 @@ func build_warships():
 	var nv: Dictionary = cb.navy()
 	var yard: bool = not cb.shipyard(wi).is_empty()
 	ui.body.add_child(ui.header("Warships at %s  •  %d of %d based" % [g.db.planets[wi].name, cb.based(wi), cb.based_cap(wi)]))
-	ui.body.add_child(ui.wrap_lbl("Warships are built from credits and factory parts at a shipyard (build one in Industry), one hull at a time. A fortress station bases 6 more and a Great station 4 more. Badly damaged ships fall back to the station to repair, and losses are replaced while a shipyard has the parts.", 8, ui.C_DIM, 760))
+	ui.body.add_child(Page.intro(ui, "Built one hull at a time at a shipyard (Industry). Damaged ships fall back to repair, and losses are replaced while the yard has parts."))
 	var ords: Array = cb.ORDERS
 	ui.body.add_child(ui.hbox([ui.lbl("Order here:", 8, ui.C_DIM),
 		ui.option(ords.map(func(x): return str(cb.ORDER_NAMES[x])), maxi(0, ords.find(cb.war_order(wi))), func(i): cb.set_war_order(wi, ords[i])),
@@ -114,20 +117,20 @@ func build_warships():
 		ui.body.add_child(row)
 	if not yard:
 		ui.body.add_child(ui.lbl("  No shipyard here: point-defence turrets only.", 8, ui.C_DIM))
-	var grid := GridContainer.new()
-	grid.columns = 2
+	var grid := Page.grid(ui, 330.0, 3)
 	for k in cb.ORDER:
 		var c: Dictionary = cb.cls(k)
 		var lock: String = cb.build_lock(k, wi)
-		var mt: String = g.db.mats_text(cb.mats(k))
-		var b := ui.btn(str(c.name) + "\n" + g.fmt(float(c.cost)) + " CR + " + mt, func(): cb.order(k, wi), lock != "", lock if lock != "" else str(c.role), 8)
-		b.custom_minimum_size = Vector2(250, 34)
 		var best: Array = []
 		for sz in ["small", "light", "medium", "heavy", "capital"]:
 			if float(cb.COUNTER[k][sz]) >= 1.4:
 				best.append(sz)
-		var inf := ui.vbox([ui.lbl(str(c.role), 8, ui.C_TEXT if lock == "" else ui.C_DIM), ui.lbl("Strong vs %s" % ("/".join(best) if not best.is_empty() else "all-round"), 8, ui.C_DIM)])
-		inf.custom_minimum_size.x = 250
-		grid.add_child(ui.hbox([b, inf]))
+		var chips: Array = [["Strong vs " + "/".join(best) if not best.is_empty() else "All-round", ui.C_CYAN]]
+		if counts.has(k):
+			chips.append(["%d based here" % int(counts[k]), ui.C_GOOD])
+		var pic: Control = ui.vicon(g.vworld.thumb(str(FStyle.SHIPS.you.get(k, "vx_war_fighter")), Vector2i(128, 72)) if g.vworld else null, Vector2(96, 56))
+		grid.add_child(Page.card(ui, Page.cell_w(grid), {"pic": pic, "px": Vector2(102, 60), "title": str(c.name), "tag": g.fmt(float(c.cost)) + " CR", "tag_col": ui.C_GOLD,
+			"sub": str(c.role), "chips": chips, "lines": [["Needs " + g.db.mats_text(cb.mats(k)), ui.C_DIM]],
+			"acts": [ui.btn("Build", func(): cb.order(k, wi), lock != "", lock if lock != "" else str(c.role), 8)]}))
 	ui.body.add_child(grid)
 	ui.body.add_child(ui.btn("Faction modules for warships (Foreign tech)", func(): ui.open("foreign_tech"), false, "", 8))

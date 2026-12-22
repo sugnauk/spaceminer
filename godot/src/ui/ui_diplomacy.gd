@@ -4,6 +4,8 @@ extends RefCounted
 ## (stable keys in ftech.gd, diplomacy.gd and trade.gd) can later be shown at
 ## a physical shop counter.
 
+const Page := preload("res://src/ui/page_kit.gd")
+
 var ui
 var g
 var page := "rep"
@@ -33,28 +35,27 @@ func build_factions(body: VBoxContainer):
 func build_standing(body: VBoxContainer):
 	var fx = g.factions
 	var dp = g.diplomacy
-	body.add_child(ui.wrap_lbl("Three factions share the galaxy with you. Gifts, trade and their contracts raise standing; mining in their sectors lowers it. Standing sets their prices, whether they sell you land and technology, and which treaties they will sign.", 8, ui.C_DIM, 760))
+	body.add_child(ui.wrap_lbl("Gifts, trade and contracts raise standing; mining in their sectors lowers it. Standing sets prices, land, technology and treaties.", 8, ui.C_DIM, 760))
 	for d in fx.DEFS:
 		var key: String = d.key
 		var v: float = fx.standing(key)
-		body.add_child(ui.header(str(d.name).to_upper() + "  •  " + str(d.role)))
-		var sb2: Control = ui.bar(240, 8, d.col)
-		sb2.value = (v + 100.0) / 200.0
 		var held: int = fx.sectors_of(key)
 		var led := ""
+		var pic: Control = null
 		if g.get("people") != null:
 			var pp = g.people
-			led = "Led by %s  •  fleet under %s" % [pp.name_of(pp.head_of(key)), pp.name_of(pp.admiral_of(key))]
-		var info: VBoxContainer = ui.vbox([ui.wrap_lbl(str(d.desc), 8, ui.C_DIM, 520), ui.lbl(led, 8, ui.C_DIM),
-			ui.hbox([ui.lbl("Standing %+d  %s" % [int(v), fx.tier(key)], 8, d.col), sb2]),
-			ui.lbl("Holds %d sector%s on the planets you have charted  •  treasury %s CR" % [held, "" if held == 1 else "s", g.fmt(float(fx.econ(key).credits))], 8, ui.C_DIM)])
-		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var who: String = pp.head_of(key)
+			led = "Led by %s, fleet under %s" % [pp.name_of(who), pp.name_of(pp.admiral_of(key))]
+			pic = Page.face(pp.name_of(who), pp.role(who), key, 8)
 		var lock: String = fx.gift_lock(key)
 		var gb: Button = ui.btn(("Pay tribute  " if key == "vharr" else "Send gift  ") + g.fmt(fx.gift_cost(key)) + " CR", func(): fx.gift(key), lock != "",
 			lock if lock != "" else ("Credit tribute calms the Vharr, but never past Unfriendly." if key == "vharr" else "Raises standing by 6."), 8)
 		gb.custom_minimum_size = Vector2(200, 30)
 		gb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		body.add_child(ui.hbox([info, gb]))
+		body.add_child(ui.header(str(d.name)))
+		body.add_child(Page.card(ui, ui.content_size().x - 26.0, {"pic": pic, "px": Vector2(84, 84), "col": Color(d.col).lightened(0.2), "title": led, "tag": "%s  %+d" % [fx.tier(key), int(v)],
+			"sub": str(d.desc), "bar": (v + 100.0) / 200.0, "bar_col": Color(d.col).lightened(0.15),
+			"chips": [[str(d.role), ui.C_CYAN], ["%d sector%s held" % [held, "" if held == 1 else "s"], ui.C_DIM], ["Treasury %s CR" % g.fmt(float(fx.econ(key).credits)), ui.C_GOLD]], "acts": [gb]}))
 		if key == "vharr":
 			var left: float = dp.truce_left()
 			var tl: String = dp.truce_lock()
@@ -243,39 +244,35 @@ func build_trade(body: VBoxContainer):
 func build_ftech(body: VBoxContainer):
 	var ft = g.ftech
 	body.add_child(ui.header("FOREIGN TECHNOLOGY  •  %d of %d integration slots used" % [ft.used_slots(), ft.slots()]))
-	body.add_child(ui.wrap_lbl("Each faction's technology does something no other faction's can. Buy it from the Clans or the Concord, reverse-engineer it for credits and that faction's goods (from trade routes and salvage; Vharr cores also turn up when you break rocks in Vharr space), or rebuild it from %d salvage fragments. Integrate what you acquire to switch it on: your corporation's modular design gives you two slots, plus one for every four plans you own (blueprints and retrofits from the shops)." % ft.FRAGMENTS, 8, ui.C_DIM, 760))
+	body.add_child(ui.wrap_lbl("Buy it, reverse-engineer it with that faction's goods, or rebuild it from %d salvage fragments, then integrate it to switch it on. You have two slots, plus one for every four plans you own." % ft.FRAGMENTS, 8, ui.C_DIM, 760))
 	var gd: Array = []
 	for f in ft.GOODS:
 		gd.append("%d %s" % [ft.goods_of(f), ft.GOODS[f].name])
 	body.add_child(ui.lbl("In store: " + "  •  ".join(gd), 8, ui.C_GOLD))
-	var cols := HBoxContainer.new()
-	body.add_child(cols)
 	for fac in ["vharr", "rust", "concord"]:
-		var col := VBoxContainer.new()
-		col.custom_minimum_size.x = 250
-		col.add_child(ui.lbl(str(g.factions.def(fac).name).to_upper(), 8, g.factions.color(fac)))
+		body.add_child(ui.header(str(g.factions.def(fac).name)))
+		var gr := Page.grid(ui, 340.0, 3)
+		body.add_child(gr)
 		for d in ft.of_faction(fac):
 			var key: String = d.key
 			var owned: bool = ft.owned(key)
-			var t: Label = ui.lbl(("✓ " if ft.active(key) else "") + str(d.name) + (" (combat)" if d.get("combat", false) else "") + ("  (not fitted)" if owned and not ft.active(key) else ""), 8, ui.C_GOOD if ft.active(key) else (ui.C_TEXT if owned else ui.C_DIM))
-			t.tooltip_text = str(d.desc)
-			t.mouse_filter = Control.MOUSE_FILTER_PASS
-			col.add_child(t)
-			col.add_child(ui.wrap_lbl(str(d.desc), 8, ui.C_DIM, 240))
-			var row := HBoxContainer.new()
+			var active: bool = ft.active(key)
+			var chips: Array = []
+			if d.get("combat", false):
+				chips.append(["Combat", ui.C_BAD])
+			if owned and str(ft.st().src.get(key, "")) != "":
+				chips.append([str(ft.st().src.get(key, "")).capitalize(), ui.C_DIM])
+			if not owned and ft.fragments(key) > 0:
+				chips.append(["Salvage %d/%d" % [ft.fragments(key), ft.FRAGMENTS], ui.C_GOLD])
+			var acts: Array = []
 			if owned:
 				var il: String = ft.integrate_lock(key)
-				var b: Button = ui.btn("Remove" if ft.active(key) else "Integrate", func(): ft.toggle(key), il != "", il if il != "" else ("Switch this technology off to free a slot." if ft.active(key) else "Fit it into your systems."), 8)
-				row.add_child(b)
-				row.add_child(ui.lbl(str(ft.st().src.get(key, "")), 8, ui.C_DIM))
+				acts.append(ui.btn("Remove" if active else "Integrate", func(): ft.toggle(key), il != "", il if il != "" else ("Switch this technology off to free a slot." if active else "Fit it into your systems."), 8))
 			else:
 				if fac != "vharr":
 					var bl: String = ft.buy_lock(key)
-					row.add_child(ui.btn("Buy " + g.fmt(ft.price(key)) + " CR", func(): ft.buy(key), bl != "", bl if bl != "" else "Buy it outright.", 8))
+					acts.append(ui.btn("Buy " + g.fmt(ft.price(key)) + " CR", func(): ft.buy(key), bl != "", bl if bl != "" else "Buy it outright.", 8))
 				var rl: String = ft.reverse_lock(key)
-				row.add_child(ui.btn("Reverse-engineer %s CR + %d %s" % [g.fmt(float(d.re)), int(d.goods), ft.GOODS[fac].short], func(): ft.reverse_engineer(key), rl != "", rl if rl != "" else "Reverse-engineer it from %s." % ft.GOODS[fac].name, 8))
-				if ft.fragments(key) > 0:
-					row.add_child(ui.lbl("salvage %d/%d" % [ft.fragments(key), ft.FRAGMENTS], 8, ui.C_GOLD))
-			col.add_child(row)
-			col.add_child(ui.spacer(4))
-		cols.add_child(col)
+				acts.append(ui.btn("Reverse-engineer %s CR + %d %s" % [g.fmt(float(d.re)), int(d.goods), ft.GOODS[fac].short], func(): ft.reverse_engineer(key), rl != "", rl if rl != "" else "Reverse-engineer it from %s." % ft.GOODS[fac].name, 8))
+			gr.add_child(Page.card(ui, Page.cell_w(gr), {"icon": "combat" if d.get("combat", false) else "chip", "col": ui.C_GOOD if active else g.factions.color(fac).lightened(0.2), "title": str(d.name),
+				"tag": "FITTED" if active else ("NOT FITTED" if owned else ""), "tag_col": ui.C_GOOD if active else ui.C_GOLD, "sub": str(d.desc), "chips": chips, "acts": acts}))

@@ -1620,6 +1620,14 @@ func test_merchant():
 	ok(m.hud_text() == "" or m.hud_text().begins_with("FREIGHT"), "the HUD shows freight")
 
 func test_career_ui():
+	# v0.218: the pages are picture cards; every named character has a portrait
+	for tb in ["home", "people", "ships", "craft", "crew", "base", "insurance", "law", "factions", "fleet"]:
+		g.ui.open(tb)
+		ok(g.ui.body.find_children("*", "PanelContainer", true, false).size() >= 2, "the %s page shows cards" % tb)
+	var Page = preload("res://src/ui/page_kit.gd")
+	var pic = Page.face("Quill", "dealer", "cinder_hand")
+	ok(pic.texture != null and pic.texture.get_width() > 0, "a portrait draws")
+	pic.free()
 	for tb in ["trade", "career"]:
 		g.ui.open(tb)
 		ok(g.ui.body.get_child_count() > 3, "the %s window builds" % tb)
@@ -5628,7 +5636,7 @@ func test_reputation_v26():
 	# the UI pages build
 	var box := VBoxContainer.new()
 	preload("res://src/ui/win_reputation.gd").new(g.ui).build(box)
-	ok(box.get_child_count() > 10, "the Reputation panel lists factions, ranks and unlocks")
+	ok(box.find_children("*", "PanelContainer", true, false).size() > 10, "the Reputation panel lists factions, ranks and unlocks")
 	box.free()
 	var CP = preload("res://src/stations/char_panels.gd")
 	var desk = CP.LawDesk.new(g, null)
