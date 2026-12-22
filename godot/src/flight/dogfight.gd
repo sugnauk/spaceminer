@@ -524,7 +524,7 @@ func draw(dr, wi: int):
 	for id in bubble:
 		var s: Dictionary = g.combat.find(w, int(id))
 		if not s.is_empty():
-			var r: float = HIT_R.get(size_of(s), 14.0) * 1.5
+			var r: float = g.strikes.bubble(s, HIT_R.get(size_of(s), 14.0) * 1.5)
 			ci.draw_arc(s.p, r, 0.0, TAU, 24, Color(0.55, 0.88, 1.0, float(bubble[id]) * (0.2 if solid else 0.7)), lw * 1.6)
 	# lead marker: where to put the nose to hit the ship your guns are on
 	var t: Dictionary = g.combat.find(w, target_id)

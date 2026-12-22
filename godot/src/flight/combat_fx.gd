@@ -80,7 +80,7 @@ func landed(s: Dictionary, at: Vector2, shield: bool, hull: bool, kill: bool, r:
 		return
 	var dir: Vector2 = (at - s.p).normalized() if at.distance_squared_to(s.p) > 1.0 else Vector2.RIGHT
 	if shield and not hull:
-		if not g.strikes.shield(s.p, dir.angle(), r * 1.5, SHIELD, _vel(s)) and ripples.size() < 24:
+		if not g.strikes.shield(s.p, dir.angle(), g.strikes.bubble(s, r * 1.5), SHIELD, _vel(s)) and ripples.size() < 24:
 			ripples.append({"id": id, "ang": dir.angle(), "r": r * 1.5, "t": RIPPLE_T})
 		g.audio.play("hit_shield", at, -8.0)
 		for i in range(2):
@@ -158,7 +158,7 @@ func took(from: Vector2, shield: float, hull: float):
 	if hull > 0.0:
 		g.strikes.spall(me + way * 10.0, way, 11.0 + 9.0 * k)
 	else:
-		g.strikes.shield(me, ang, 30.0, SHIELD, g.S.velocity)
+		g.strikes.shield(me, ang, g.strikes.own_bubble(), SHIELD, g.S.velocity)
 	if hull > 0.0:
 		g.audio.play("hit_take", me, -4.0)
 		g.shake(clampf(hull / mx * 60.0, 0.8, 6.0))

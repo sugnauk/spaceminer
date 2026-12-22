@@ -89,6 +89,16 @@ func add(kind: String, p: Vector2, r: float, a := 0.0, col := HOT, v := Vector2.
 func spall(p: Vector2, dir: Vector2, r: float) -> bool:
 	return add("spall", p, r, dir.angle(), HOT, Vector2.ZERO, LIFT)
 
+## The bubble round a ship: just clear of the hull it is drawn with.
+func bubble(s: Dictionary, least: float) -> float:
+	if not on():
+		return least
+	var m: Array = g.blasts._hull(s)
+	return maxf(least, g.vworld.layer.size_of(str(m[0])).x * float(m[1]) * 0.56)
+
+func own_bubble() -> float:
+	return maxf(30.0, g.vworld.layer.size_of(g.vworld.hull_name()).x * g.vworld.hull_scale() * 0.56) if on() and g.vworld.has_hull() else 30.0
+
 ## A shield took a shot: ang is the struck side, r the bubble's radius.
 func shield(p: Vector2, ang: float, r: float, col: Color, v := Vector2.ZERO) -> bool:
 	return add("shield", p, r, ang, col, v, LIFT, 0.32)
@@ -136,7 +146,7 @@ func _one(v, b: Dictionary, u: float):
 			Energy.puff(v, b.p, u, r / 12.0, Energy.NONE, float(b.z))
 		"slag":
 			# tumbling, and swallowed by the hold at the end
-			Energy.mid(v, "vx_fx_slag_%d" % int(float(b.sd) * 2.99), b.p, float(b.z) + sin(u * PI) * 10.0, float(b.a) + u * 5.0, 1.0 if u < 0.7 else maxf(0.2, 1.0 - (u - 0.7) * 2.6), Energy.NONE)
+			Energy.mid(v, "vx_fx_slag_%d" % int(float(b.sd) * 2.99), b.p, float(b.z) + sin(u * PI) * 10.0, float(b.a) + u * 5.0, 1.0 if u < 0.7 else maxf(0.2, 1.0 - (u - 0.7) * 2.6), Energy.NONE, TOP + 40.0)
 		_:
 			var K: Array = KINDS[b.kind]
 			var sc := r / float(K[3])
@@ -277,13 +287,13 @@ func _beam(v, a: Vector2, e: Vector2, w: float, col: Color, kind: String, za: fl
 		return
 	var t: float = g.time
 	if own and kind != "chain":
-		bite(v, e, clampf(0.55 + w * 0.07, 0.6, 1.15), col, t)
+		bite(v, e, clampf(0.55 + w * 0.07, 0.6, 1.15), t)
 	elif w >= 2.0:
 		Energy.mid(v, "vx_fx_spall_%d" % posmod(int(t * 20.0) + int(a.x), 3), e, ze, (a - e).angle(), clampf(0.3 + w * 0.08, 0.35, 0.8), v.energy(col), TOP + 20.0)
 
-## Where a beam cuts: a crown of molten rock in the beam's own light.
-func bite(v, p: Vector2, sc: float, col: Color, t: float):
-	v.put("vx_fx_bite_%d" % posmod(int(t * 15.0), 6), p, 0.0, sc, _tint(v, HOT.lerp(col, 0.35)), 0.0, TOP + 30.0)
+## Where a beam cuts: a crown of molten rock.
+func bite(v, p: Vector2, sc: float, t: float):
+	v.put("vx_fx_bite_%d" % posmod(int(t * 15.0), 6), p, 0.0, sc, Energy.NONE, 0.0, TOP + 30.0)
 
 # ---------------------------------------------------------------- salvage
 
@@ -354,6 +364,6 @@ func grav(v, a: Vector2, b: Vector2, sd: float, k: float) -> bool:
 	var n := clampi(int(L / 26.0), 1, 5)
 	for j in range(n):
 		var f := 1.0 - fposmod(t * 1.5 + float(j) / n + sd * 0.37, 1.0)
-		Energy.mid(v, "vx_fx_grav_%d" % posmod(int(t * 14.0) + j, 4), a.lerp(b, f), 4.0 + 3.0 * (1.0 - f), ang, (0.22 + 0.42 * f) * k, tint, a.lerp(b, f).y + 6.0)
+		Energy.mid(v, "vx_fx_grav_%d" % posmod(int(t * 14.0) + j, 4), a.lerp(b, f), 4.0 + 3.0 * (1.0 - f), ang, (0.34 + 0.55 * f) * k, tint, a.lerp(b, f).y + 6.0)
 	rings += n
 	return true

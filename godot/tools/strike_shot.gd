@@ -17,6 +17,13 @@ var at := 0                    # frame this one started on
 var n := 0
 var us := 0
 var last := 0
+var held := {}                 # warship id -> [place, heading]: they hold still
+
+## Stages after the game's own step, which clears the frame's beams.
+class Late extends Node:
+	var tool
+	func _process(_dt):
+		tool.late()
 
 func _initialize():
 	args = OS.get_cmdline_user_args()
@@ -40,7 +47,13 @@ func _process(_dt: float) -> bool:
 		g.S.player = Vector2(-2600, 2200)
 		g.S.velocity = Vector2.ZERO
 		g.S.facing = 0.0
-		g.devmode.set_god(true)
+		for c in g.find_children("*", "CanvasLayer", true, false):
+			if c.layer >= 0:
+				c.visible = false
+		var l := Late.new()
+		l.tool = self
+		l.process_priority = 1000
+		root.add_child(l)
 		at = frame
 		return false
 	if todo.is_empty():
@@ -48,8 +61,6 @@ func _process(_dt: float) -> bool:
 		return false
 	g.zoom = float(args[2]) if args.size() > 2 else 1.6
 	g.S.fuel = 1e6
-	var what := todo[0].split(":")
-	stage(what[0], what[1] if what.size() > 1 else "", frame - at)
 	var now := Time.get_ticks_usec()
 	us = now - last
 	last = now
@@ -67,10 +78,22 @@ func _process(_dt: float) -> bool:
 			g.S.worlds[int(g.S.current)].warships = []
 	return false
 
+func late():
+	if frame <= 40 or todo.is_empty():
+		return
+	game.S.flag_hp = game.combat.flag_max()
+	var what := todo[0].split(":")
+	stage(what[0], what[1] if what.size() > 1 else "", frame - at)
+	for s in game.S.worlds[int(game.S.current)].get("warships", []):
+		if held.has(int(s.id)):
+			s.p = held[int(s.id)][0]
+			s.a = held[int(s.id)][1]
+	game.vworld.redraw()
+
 func foe(cls: String, p: Vector2, fac := "vharr") -> Dictionary:
 	var g = game
 	var s: Dictionary = g.combat.spawn(int(g.S.current), fac, cls, p)
-	s.a = PI
+	held[int(s.id)] = [p, 0.0 if p.x < game.S.player.x else PI]
 	return s
 
 func stage(what: String, sub: String, k: int):
@@ -92,11 +115,11 @@ func stage(what: String, sub: String, k: int):
 				foe("frigate", me + Vector2(150, -70), "rust")
 			for s in g.S.worlds[int(g.S.current)].get("warships", []):
 				s.hp = float(g.combat.hp_cap(s))
-				if k % 14 == 0:
+				if k % 3 == 0:
 					var r: float = g.dogfight.HIT_R[g.dogfight.size_of(s)]
 					g.cfx.landed(s, s.p + Vector2(-r, r * 0.4), s.p.x < me.x, s.p.x > me.x, false, r)
-			if k % 14 == 7:
-				g.cfx.took(me + Vector2(200, 90), 5.0, 0.0 if k % 28 == 7 else 5.0)
+			if k % 3 == 0:
+				g.cfx.took(me + Vector2(200, 90), 5.0, 0.0 if k < 56 else 5.0)
 		"missiles":
 			if k % 24 == 1:
 				g.pilot.launch_missile(me + Vector2(-200, -60), Vector2(230, -40), -3, 0)
@@ -120,8 +143,13 @@ func stage(what: String, sub: String, k: int):
 		"salvage":
 			var hs: Array = g.salvage.hulks(int(g.S.current))
 			if hs.is_empty():
+				for i in range(g.S.worlds.size()):
+					if not g.salvage.hulks(i).is_empty():
+						g.S.current = i
+						g.rebuild_all()
+						return
 				return
-			if k == 1:
+			if g.S.player.distance_to(hs[0].p) > 400.0:
 				g.S.player = hs[0].p + Vector2(-150, 60)
 			var i: int = g.salvage.nearest_block(hs[0], g.S.player)
 			if i >= 0:
