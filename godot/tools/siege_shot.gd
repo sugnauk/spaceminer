@@ -18,6 +18,7 @@ var t0 := 0.0
 var e: Dictionary = {}
 var ms: Array = []
 var last := 0
+var clock := 0.0
 
 func _initialize():
 	args = OS.get_cmdline_user_args()
@@ -55,9 +56,6 @@ func stage(att: String, def: String, base: bool):
 	g.S.current = int(e.wi)
 	g.rebuild_all()
 	g.S.player = e.p
-
-func now() -> float:
-	return float(Time.get_ticks_msec()) / 1000.0 if game.paused else float(game.time)
 
 func begin(k: String):
 	var g = game
@@ -108,8 +106,9 @@ func hold(k: String):
 
 var see := Vector2.ZERO
 
-func _process(_dt: float) -> bool:
+func _process(dt: float) -> bool:
 	frame += 1
+	clock += dt
 	var g = game
 	if frame < 30:
 		return false
@@ -117,7 +116,7 @@ func _process(_dt: float) -> bool:
 		stage(args[1], args[2], args.size() > 3 and args[3] == "base")
 		root.size = Vector2i(1600, 900)
 		return false
-	if at < 0 or now() - t0 >= float(SHOT[steps[at]][0]):
+	if at < 0 or clock - t0 >= float(SHOT[steps[at]][0]):
 		if at >= 0:
 			if DisplayServer.get_name() != "headless":
 				root.get_texture().get_image().save_png("%s/%s_%s_%d_%s.png" % [args[0], args[1], args[2], at, steps[at]])
@@ -131,7 +130,7 @@ func _process(_dt: float) -> bool:
 		if steps[at] in ["wreck"]:
 			g.S.play_time = float(g.S.get("play_time", 0.0)) + 30.0
 		begin(str(steps[at]))
-		t0 = now()
+		t0 = clock
 		last = 0
 	hold(str(steps[at]))
 	var us := Time.get_ticks_usec()
