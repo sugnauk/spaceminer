@@ -11,6 +11,9 @@ Same grid and axes as interior.py: a floor tile is 16x16 voxels, x = east,
 vx_lb_emitter       beam emitter housing, lens facing +x (the game turns it)
 vx_lb_recv_<c>      receiver pedestal with a crystal, band colour c (w, r, b)
 vx_lb_recv_<c>_on   the same lit
+vx_lb_recv_br       two-tone receiver, red and blue halves (and _on)
+vx_lb_cube_split    splitter cube you carry: a steel and teal frame round a
+                    half mirror, its line showing on top
 vx_lb_cube          mirror cube you carry: a frame round a mirror on the
                     '/' diagonal (the game turns it 90 degrees for '\\')
 vx_lb_mirror        fixed mirror on a turntable, '/' diagonal
@@ -69,6 +72,39 @@ def build_recv(col="w", lit=False):
     if lit:
         L.add(m, 0, 0, 23, glow)
     L.finish(m, beacon=False)
+    return m
+
+
+def build_recv_two(lit=False):
+    """Red west half, blue east half: it needs both colours at once."""
+    m = V.Model(26, 26, 24)
+    L = KL.Lights()
+    m.cylinder((0, 0, 0), 11, 3, "z", "gunmetal2")
+    m.cylinder((0, 0, 3), 9, 9, "z", "steel")
+    x, y, z = m._grid()
+    ring = (x * x + y * y <= 100) & (z >= 9) & (z <= 11)
+    ball = x * x + y * y + (z - 17) ** 2 <= 36
+    for side, band, glow in ((x < 0, "red", "red_glow"), (x >= 0, "blue", "engine")):
+        m.fill(ring & side, band)
+        m.fill(ball & side, glow if lit else band)
+    m.fill(ball & (abs(x) < 1), "brass")
+    if lit:
+        L.add(m, -2, 0, 23, "red_glow")
+        L.add(m, 2, 0, 23, "engine")
+    L.finish(m, beacon=False)
+    return m
+
+
+def build_cube_split():
+    m = V.Model(26, 26, 24)
+    m.box(-11, -11, 0, 11, 11, 2, "gunmetal2")
+    for (x, y) in ((-11, -11), (9, -11), (-11, 9), (9, 9)):
+        m.box(x, y, 2, x + 2, y + 2, 20, "steel")
+    m.box(-11, -11, 20, 11, 11, 22, "cyan_dim")
+    m.box(-8, -8, 20, 8, 8, 22, "gunmetal")
+    _diag(m, 20, 22, "cyan", half=1.4, reach=9)
+    _diag(m, 2, 20, "glass", half=1.0)
+    _diag(m, 2, 20, "cyan", half=0.3)
     return m
 
 
@@ -191,7 +227,9 @@ MODELS = {
     "vx_lb_recv_r_on": KR.finished(lambda: build_recv("r", True), **S),
     "vx_lb_recv_b": KR.finished(lambda: build_recv("b"), **S),
     "vx_lb_recv_b_on": KR.finished(lambda: build_recv("b", True), **S),
-    "vx_lb_recv_br": KR.finished(lambda: build_recv("b"), **S),
+    "vx_lb_recv_br": KR.finished(build_recv_two, **S),
+    "vx_lb_recv_br_on": KR.finished(lambda: build_recv_two(True), **S),
+    "vx_lb_cube_split": KR.finished(build_cube_split, **S),
     "vx_lb_cube": KR.finished(build_cube, **S),
     "vx_lb_mirror": KR.finished(build_mirror, **S),
     "vx_lb_split": KR.finished(build_split, **S),
