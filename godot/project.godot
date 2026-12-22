@@ -14,6 +14,12 @@ boot_splash/image="res://assets/brand/boot.png"
 boot_splash/stretch_mode=1
 boot_splash/show_image=true
 boot_splash/minimum_display_time=0
+[audio]
+
+; music is streamed in the browser: enough buffer that a slow frame doesn't
+; crackle. Sound effects there are samples and start at once all the same.
+driver/output_latency.web=150
+
 [display]
 window/size/viewport_width=960
 window/size/viewport_height=540

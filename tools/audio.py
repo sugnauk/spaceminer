@@ -1176,25 +1176,12 @@ def ult_sfx():
 
 
 def entrance_sfx():
-    """Big entrances (entrances.gd): the radio breaking in, and a horn for each
-    war fleet and for a capital city. Own random stream, as the others."""
+    """Big entrances (entrances.gd): the radio breaking in. The calls that
+    follow are music (score_epic.py). Own random stream, as the others."""
     r = np.random.default_rng(9595)
 
     def nz(n):
         return r.uniform(-1, 1, n)
-
-    def swell(n, a, hold, total):
-        ts = np.arange(n) / SR
-        return np.clip(ts / a, 0, 1) ** 1.6 * np.clip((total - ts) / (total - hold), 0, 1) ** 1.8
-
-    def brass(f, d, dark):
-        """Detuned saws whose edge comes in with the breath."""
-        n = int(SR * d)
-        wob = 1 + 0.003 * np.sin(np.arange(n) / SR * 2 * np.pi * 4.6)
-        x = sum(saw(f * k * wob, d) for k in (0.994, 1.0, 1.007)) / 3
-        soft = lp_fast(x, dark)
-        up = np.clip(np.arange(n) / SR / (d * 0.3), 0, 1)
-        return soft * (1 - up * 0.6) + lp_fast(x, dark * 3.2) * up * 0.6
 
     # the radio: a squelch, then static in bursts that settles
     d = 0.75; n = int(SR * d)
@@ -1202,47 +1189,6 @@ def entrance_sfx():
     x = highpass(lp_fast(nz(n), 3400), 700) * gate * np.linspace(1, 0.1, n)
     x[: int(SR * 0.05)] += square(1150, 0.05, 0.5)[: int(SR * 0.05)] * 0.3
     write_wav("radio_crackle", norm(x, 0.5))
-    # Concord: a fifth, then the full chord over it, with a drum under both
-    d = 4.2; n = int(SR * d)
-    x = np.zeros(n)
-    for at, fs in ((0.0, (73.4, 110.0)), (0.9, (146.8, 185.0, 220.0, 293.7))):
-        s0 = int(SR * at); m = n - s0
-        for f in fs:
-            x[s0:] += brass(f, m / SR, 520)[:m] * swell(m, 0.35, 1.6, m / SR) * 0.5
-    for at in (0.0, 0.9):
-        s0 = int(SR * at); m = n - s0
-        x[s0:] += sine(np.linspace(78, 34, m), (m + 1) / SR)[:m] * env(m, 0.002, 0.45) * 1.3
-    write_wav("ent_concord", norm(x, 0.9))
-    # Vharr: something breathing in, then a bellow that sinks and rattles
-    d = 4.6; n = int(SR * d)
-    ts = np.arange(n) / SR
-    f = 64 * np.exp(-ts * 0.13) * (1 + 0.02 * np.sin(2 * np.pi * 3.1 * ts))
-    growl = 0.6 + 0.4 * np.sign(np.sin(2 * np.pi * 23 * ts)) * np.clip(ts / 1.2, 0, 1)
-    x = lp_fast(saw(f, d) + saw(f * 1.414, d) * 0.55, 700) * growl + sine(f / 2, d) * 0.9
-    x += lp_fast(saw(f * 3.02, d), 1500) * 0.35 * np.sin(np.pi * np.clip(ts / d, 0, 1)) ** 2
-    x += highpass(lp_fast(nz(n), 1800), 500) * 0.5 * np.exp(-((ts - 0.35) / 0.3) ** 2)
-    write_wav("ent_vharr", norm(x * swell(n, 0.8, 2.2, d), 0.92))
-    # Rustbanner: two blasts of a ship's horn and a clank of chain
-    d = 4.0; n = int(SR * d)
-    x = np.zeros(n)
-    for at, ln in ((0.0, 0.8), (1.0, 3.0)):
-        s0 = int(SR * at); m = min(n - s0, int(SR * ln))
-        for f, a in ((87.3, 1.0), (103.8, 0.8), (174.6, 0.4)):
-            x[s0:s0 + m] += lp_fast(square(f, m / SR, 0.42), 900)[:m] * swell(m, 0.08, ln * 0.55, ln) * a
-    for k in range(7):
-        s0 = int(SR * (1.0 + k * 0.09 + r.uniform(0, 0.03))); m = int(SR * 0.18)
-        x[s0:s0 + m] += (sine(r.uniform(900, 2100), 0.18)[:m] * 0.5 + highpass(nz(m), 2000) * 0.4) * env(m, 0.001, 0.04) * 0.5
-    write_wav("ent_rust", norm(x, 0.88))
-    # a capital city: an open chord that brightens as the skyline does
-    d = 4.6; n = int(SR * d)
-    x = np.zeros(n)
-    for k, f in enumerate((73.4, 146.8, 220.0, 293.7, 370.0, 440.0, 587.3)):
-        s0 = int(SR * k * 0.13); m = n - s0
-        x[s0:] += (lp_fast(saw(f, (m + 1) / SR) + saw(f * 1.006, (m + 1) / SR), 700 + k * 260)[:m] * 0.4 + sine(f, (m + 1) / SR)[:m] * 0.3) * swell(m, 0.7, 1.8, m / SR)
-    for k, f in enumerate((1174.7, 1480.0, 1760.0, 2349.3)):
-        s0 = int(SR * (1.0 + k * 0.17)); m = n - s0
-        x[s0:] += sine(f, (m + 1) / SR)[:m] * env(m, 0.004, 0.7) * 0.16
-    write_wav("ent_city", norm(x, 0.8))
 
 
 def attack_sfx():

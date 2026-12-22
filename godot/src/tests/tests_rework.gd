@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_ship_kits, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_armoury, test_base_workshop, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_ship_kits, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_armoury, test_base_workshop, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light]
 
 func run_all():
 	for s in suites():
@@ -5519,6 +5519,83 @@ func test_decor():
 	d.st().placed = []
 	d.st().inv = {}
 
+## The clans' themes (core/score.gd): locked loops, whose theme plays, how it
+## swells with a fight and rests in peace, and the calls over it.
+func test_score():
+	var au = g.audio
+	var sc = au.score
+	var size := 0
+	for k in sc.THEMES:
+		var st: AudioStreamSynchronized = sc.theme_player(k).stream
+		var ln: Array = []
+		for i in range(3):
+			var o = st.get_sync_stream(i)
+			ln.append(o.get_length())
+			ok(o.loop, "%s %s loops" % [k, sc.PARTS[i]])
+			size += FileAccess.get_file_as_bytes(o.resource_path).size()
+		ok(is_equal_approx(ln[0], ln[1]) and is_equal_approx(ln[1], ln[2]) and ln[0] > 60.0, "%s's three loops are the same length (%.1f s)" % [k, ln[0]])
+		ok(sc.theme_player(k).playback_type == AudioServer.PLAYBACK_TYPE_STREAM, "and are streamed")
+	for k in sc.STINGS:
+		ok(sc.calls.has(k), "the %s call is loaded" % k)
+		size += FileAccess.get_file_as_bytes(sc.calls[k].resource_path).size()
+	ok(size < 12000000, "the themes stay under 12 MB (%d KB)" % (size / 1024))
+	ok(sc.parts(0.0) == [1.0, 0.0, 0.0] and sc.parts(3.0)[2] == 1.0 and sc.parts(2.0)[1] == 1.0 and sc.parts(2.0)[2] == 0.0, "calm, then war, then the full force")
+	# whose music
+	ok(sc.theme_of({"fac": "vharr"}) == "vharr" and sc.theme_of({"fac": "rust", "crew": "pirate"}) == "outlaw" and sc.theme_of({"fac": "rust", "police": true}) == "concord", "each crew brings its own theme")
+	var wi := int(g.S.current)
+	var w: Dictionary = g.S.worlds[wi]
+	var old_ws: Array = w.get("warships", [])
+	w.warships = []
+	sc.reset()
+	sc.step(0.1)
+	ok(sc.theme == "you" and sc.heat <= 0.0, "alone in space your own theme plays")
+	var foe: Dictionary = g.combat.spawn(wi, "vharr", "corvette", g.S.player + Vector2(1200, 0))
+	ok(sc.read() == {"heat": 1.0, "foe": "vharr"}, "a hostile in sight is trouble, not a fight yet (%s)" % str(sc.read()))
+	foe.p = g.S.player + Vector2(200, 0)
+	for i in range(30):
+		foe.p = g.S.player + Vector2(200, 0)
+		sc.step(0.1)
+	ok(sc.theme == "vharr" and is_equal_approx(sc.heat, 2.0) and float(sc.mix.vharr) >= 1.0 and float(sc.mix.you) <= 0.0, "a fight plays your enemy's battle music")
+	w.warships = []
+	for i in range(40):
+		sc.step(0.1)
+	ok(sc.heat >= 1.9 and sc.theme == "vharr", "it holds through a lull")
+	for i in range(150):
+		sc.step(0.1)
+	ok(sc.heat <= 0.0 and sc.theme == "you", "then your own theme comes back")
+	# peace: twice through, then a rest with the beds
+	var t := 0.0
+	while sc.rest <= 0.0 and t < 400.0:
+		sc.step(0.5)
+		t += 0.5
+	ok(t > sc.length("you") and t <= sc.length("you") * sc.PLAYS + 1.0, "in peace a theme rests after playing twice (%.0f s)" % t)
+	for i in range(10):
+		sc.step(0.5)
+	ok(sc.lead() <= 0.0, "and the older score has the room to itself")
+	sc.look({"heat": 0.0, "foe": ""}, "concord")
+	sc.poll = 9.0
+	sc.step(0.1)
+	ok(sc.theme == "concord" and sc.rest <= 0.0, "a new place starts its owner's theme at once")
+	# a call over the top
+	sc.sting("victory")
+	for i in range(10):
+		sc.poll = 9.0
+		sc.step(0.1)
+	ok(sc.call_t > 5.0 and sc.duck < 0.3, "everything stands back for a call")
+	# on foot
+	var room = load("res://src/stations/derelict.gd").new()
+	room.player = {"p": Vector2.ZERO}
+	room.enemies = [{"dead": false, "state": "ambush", "p": Vector2(40, 0)}]
+	ok(float(sc.on_foot(room).heat) == 0.0, "music never gives an ambush away")
+	room.enemies.append({"dead": false, "state": "patrol", "p": Vector2(300, 0)})
+	ok(float(sc.on_foot(room).heat) == 1.0, "a guard who has not seen you is trouble")
+	room.enemies[1].state = "fight"
+	room.mission = {"foe": "guard"}
+	ok(sc.on_foot(room) == {"heat": 2.0, "foe": "concord"}, "a gunfight is a fight")
+	room.free()
+	w.warships = old_ws
+	sc.reset()
+
 func test_audio_mix():
 	var au = g.audio
 	# ambience zones
@@ -5580,20 +5657,7 @@ func test_audio_mix():
 	g.S.hull_id = 0
 	au.tick(0.1)
 	ok(au.engine_brand == au.engine_profile(g.db.hull(0)).brand or not au.loops.has("engine_loop"), "the engine player carries your hull's maker")
-	# combat music
-	ok(au.combat_stems.size() == 3 and au.stems.has("explore"), "combat stems and the calm exploration layer are loaded")
-	au.combat_on = false
-	au.combat_mix = 0.0
-	au.combat_hold = 0.0
-	for i in range(8):
-		au.step_combat(0.25, true)
-	ok(au.combat_on and au.combat_mix > 0.99, "the combat layer fades in when enemies engage")
-	for i in range(12):
-		au.step_combat(0.25, false)
-	ok(au.combat_on, "and holds through a short lull")
-	for i in range(80):
-		au.step_combat(0.25, false)
-	ok(not au.combat_on and au.combat_mix <= 0.0, "then fades out after combat ends")
+	# combat music (the rest of it is test_score)
 	var wi := int(g.S.current)
 	var w: Dictionary = g.S.worlds[wi]
 	var old_ws: Array = w.get("warships", [])
@@ -5638,7 +5702,7 @@ func test_audio_mix():
 	# v0.80 score: long composed tracks, themes by place, a web budget
 	var mus := 0
 	var long_ok := true
-	for n in ["pad", "arp", "bass", "drums", "explore", "combat_pad", "combat_perc", "combat_bass", "theme_station", "theme_planet"]:
+	for n in ["pad", "arp", "bass", "drums", "explore", "theme_station", "theme_planet"]:
 		var path := "res://assets/music/%s.ogg" % n
 		var fa2 := FileAccess.open(path, FileAccess.READ)
 		if fa2 != null:
@@ -5657,6 +5721,7 @@ func test_audio_mix():
 	ok(au.music_place() == "space", "in space the layered soundtrack plays")
 	for k in au.place_mix:
 		au.place_mix[k] = 1.0 if k == "space" else 0.0
+	au.score.reset()
 	au.step_place(1.0, "station")
 	ok(float(au.place_mix.station) > 0.0 and float(au.place_mix.station) < 1.0 and float(au.place_mix.space) > 0.0, "arriving at a station crossfades to its theme")
 	for i in range(10):

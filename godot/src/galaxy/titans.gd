@@ -475,6 +475,7 @@ func _dying(e: Dictionary, side: String, dt: float):
 		g.shake(16.0)
 		g.flash(Color("#ffe2b0"), 0.35)
 		g.audio.play("ship_break", pos(e, side), 3.0)
+		g.audio.score.sting("titan")
 		g.audio.play("explode", pos(e, side), 3.0)
 	pops -= dt
 	if pops > 0.0:
