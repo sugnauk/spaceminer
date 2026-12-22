@@ -1,10 +1,10 @@
 {
  "name": "vx_chr_hair_braids",
  "voxel": 1.5,
- "w": 24,
- "h": 28,
+ "w": 38,
+ "h": 32,
  "pad": 1,
- "depth": 39,
+ "depth": 42,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},

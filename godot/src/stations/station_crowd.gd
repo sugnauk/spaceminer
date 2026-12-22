@@ -28,7 +28,7 @@ const BOTS := ["vx_bot_glim", "vx_bot_tink", "vx_bot_rollo"]
 const TORSOS := ["", "", "jacket", "coat", "hoodie", "light", "jacket", "medium"]
 const HAIRS := ["buzz", "crop", "mohawk", "long", "bun", "braids", ""]
 const HELMETS := ["visor", "dome", "combat"]
-const HEADS := ["round", "square", "long"]
+const HEADS := ["round", "slim", "broad"]
 const SIT_DROP := 4.5           # seated head layers sit 3 voxels lower
 ## What people do, by floor: activity -> weight.
 const PLANS := {

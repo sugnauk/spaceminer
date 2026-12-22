@@ -102,9 +102,10 @@ def build_barber():
 
 
 def build_barber_chair():
-    """A padded chair on a chromed column: piped cushions, arm pads, a
-    pump lever, a slotted footrest."""
-    m = V.Model(16, 19, 20)
+    """A padded chair on a chromed column: dark leather, a low back that
+    stays under your shoulders while you look at your face (creator.gd), arm
+    pads, a pump lever, a slotted footrest."""
+    m = V.Model(16, 19, 14)
     X, Y, Z = m._grid()
     m.cylinder((0, 0, 0), 5, 0.6, "z", "steel2")
     m.cylinder((0, 0, 0.6), 4.4, 0.6, "z", "bare_metal", r2=3.4)
@@ -113,24 +114,20 @@ def build_barber_chair():
     m.bar((1, 1, 1.6), (4.8, 3, 2.2), 0.4, "steel2")
     m.dot(4.8, 3, 2.3, "dark", 0.6)
     m.block(-4, -4, 4.5, 4, 4.5, 5.2, "steel2", 1.0)
-    m.block(-4.4, -4.6, 5, 4.4, 4, SEAT_Z, "war_red", 1.4)
-    m.box(-4.4, -4.8, 5.8, 4.4, 4, 6.2, "red_dark", only_solid=True)
+    m.block(-4.4, -4.6, 5, 4.4, 4, SEAT_Z, "umbra_black", 1.4)
+    m.box(-4.4, -4.8, 5.8, 4.4, 4, 6.2, "umbra_black2", only_solid=True)
     for x in (-1.6, 1.4):
-        m.box(x, -4, 6.5, x + 0.3, 3.6, 7, "red_dark", only_solid=True)
+        m.box(x, -4, 6.5, x + 0.3, 3.6, 7, "umbra_black2", only_solid=True)
     # the back leans away from the seat
     lean = 4 + (Z - 6) * 0.13
-    back = (np.abs(X) < 4.2 - np.clip(Z - 14.5, 0, 2) * 0.5) & (Z > 6) & (Z < 16) & (Y > lean) & (Y < lean + 2)
-    m.fill(back, "war_red")
+    back = (np.abs(X) < 4.2 - np.clip(Z - 10.5, 0, 2) * 0.5) & (Z > 6) & (Z < 12) & (Y > lean) & (Y < lean + 2)
+    m.fill(back, "umbra_black")
     m.fill(back & (Y > lean + 1.4), "gunmetal")
     for x in (-2, 0, 2):
-        m.fill(back & (np.abs(X - x) < 0.3) & (Y < lean + 0.6), "red_dark")
-    for z in (9, 12):
+        m.fill(back & (np.abs(X - x) < 0.3) & (Y < lean + 0.6), "umbra_black2")
+    for z in (8, 10):
         for x in (-3, -1, 1, 3):
             m.box(x - 0.25, 4 + (z - 6) * 0.13 - 0.3, z, x + 0.25, 4 + (z - 6) * 0.13 + 0.5, z + 0.5, "brass", only_solid=True)
-    for x in (-1, 1):
-        m.bar((x, 6, 15), (x, 6.2, 17), 0.35, "bare_metal")
-    m.block(-2.6, 5, 16.6, 2.6, 7, 19.4, "war_red", 0.8)
-    m.box(-2.6, 4.9, 17.8, 2.6, 7, 18.1, "red_dark", only_solid=True)
     for s in (-1, 1):
         x = s * 5.3
         m.bar((x, -2.6, 5.4), (x, -2.6, 9.2), 0.45, "bare_metal")

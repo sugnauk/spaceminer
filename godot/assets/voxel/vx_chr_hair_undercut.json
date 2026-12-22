@@ -1,15 +1,15 @@
 {
  "name": "vx_chr_hair_undercut",
  "voxel": 1.5,
- "w": 24,
- "h": 26,
+ "w": 28,
+ "h": 30,
  "pad": 1,
- "depth": 19,
+ "depth": 26,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
  "facing": "+x",
  "fine": 0.25,
  "true_shade": true,
- "base": 60
+ "base": 57
 }

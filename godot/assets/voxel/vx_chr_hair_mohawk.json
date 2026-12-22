@@ -1,10 +1,10 @@
 {
  "name": "vx_chr_hair_mohawk",
  "voxel": 1.5,
- "w": 24,
- "h": 22,
+ "w": 44,
+ "h": 24,
  "pad": 1,
- "depth": 29,
+ "depth": 30,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},

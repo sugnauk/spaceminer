@@ -33,6 +33,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np  # noqa: E402
 
 import figure as F  # noqa: E402
+import faces as P  # noqa: E402
 import heads as H  # noqa: E402
 import looks as L  # noqa: E402
 import suits as S  # noqa: E402
@@ -448,47 +449,43 @@ HAIRS = {                         # a head's own hair colour and its shade
 BARE = 40                         # heads without a hat: vx_folk_head_0 ..
 # job headgear, each on some faces of its own: vx_folk_head_<hat><n>
 HATS = {"hardhat": 6, "toque": 4, "peak": 5, "scrub": 4, "goggle": 5, "headset": 5, "cap": 4, "beanie": 3, "bandana": 3, "stetson": 2}
-HIS = ("buzz", "crop", "fade", "slick", "side", "curls", "afro", "undercut", "pomp", "mullet", "captain", "cornrows", "dreads", "topknot", "receding", "tonsure",
-       "flow", "twists", "viking", "")
-HERS = ("bob", "long", "bun", "braids", "pony", "waves", "curtains", "pixie", "shag", "hime", "spacebuns", "highpony", "halfup", "sidebraid", "ringlets", "crown",
-        "afro", "curls", "mohawk", "bigwave")
-SHORT = ("buzz", "crop", "fade", "bob", "long", "braids", "pony", "curtains", "")
+HIS = ("buzz", "crop", "fade", "slick", "side", "curls", "afro", "undercut", "pomp", "mullet", "captain", "cornrows", "dreads", "topknot", "tonsure", "shag", "viking", "")
+HERS = ("bob", "long", "bun", "braids", "pony", "pixie", "shag", "hime", "spacebuns", "sidebraid", "pigtails", "undercut", "afro", "curls", "mohawk")
+SHORT = ("buzz", "crop", "bob", "long", "braids", "side", "")
 
 
 def person(seed, hat=""):
-    """One made-up face: the parts heads.py has, in likely combinations."""
+    """One made-up face: the parts faces.py has, in likely combinations."""
     r = random.Random("folk%s%d" % (hat, seed))
     she = seed % 2 == 1
     old = r.random() < 0.2
     d = dict(
-        skin=r.choice(("slim", "oval", "heart", "round", "diamond") if she else ("round", "square", "long", "broad", "rugged", "chiselled", "heavy", "gaunt")),
-        lid=r.choice(("open", "almond", "lashes", "lashes", "wide") if she else ("open", "narrow", "stern", "sleepy", "open", "sad")),
-        eyes=r.choice(("brown", "dark", "hazel", "green", "blue", "grey", "brown", "honey", "ice")),
-        nose=r.choice(("straight", "button", "upturned", "sharp") if she else ("straight", "long", "broad", "hooked", "broken", "bulb")),
-        mouth=r.choice(("smile", "full", "level", "smirk") if she else ("level", "smile", "thin", "wide", "smirk", "frown")),
-        ear=r.choice(("round", "small", "round", "large")),
-        brow=r.choice(("arched", "thin", "straight") if she else ("straight", "heavy", "stern")),
+        skin="slim" if she else r.choice(("round", "round", "broad")),
+        lid="lashes" if she else r.choice(("", "", "narrow")),
+        eyes=r.choice(("dark", "dark", "dark", "brown", "green", "blue", "grey")),
+        nose=r.choice(("button", "button", "straight") if she else ("straight", "straight", "broad")),
+        mouth=r.choice(("smile", "level", "level", "smirk") if she else ("level", "level", "smile", "smirk", "frown")),
+        ear="round",
+        brow=r.choice(("straight", "straight", "heavy") if she else ("heavy", "heavy", "stern")),
         hair=r.choice((SHORT if hat else HERS) if she else (SHORT if hat else HIS)),
         colour=r.choice(("grey", "white")) if old else r.choice(("teal", "violet", "red", "blue") if r.random() < 0.14 else ("black", "black", "dark", "dark", "brown", "brown", "chestnut", "ginger", "blond", "straw")),
     )
-    if she and d["hair"] in ("", "buzz", "fade"):
+    if she and d["hair"] in ("", "buzz"):
         d["hair"] = "bob"
     if not she and r.random() < 0.55:
-        d["beard"] = r.choice(("stubble", "tash", "goatee", "short", "full", "chops", "handlebar", "circle", "anchor", "braided"))
+        d["beard"] = r.choice(("stubble", "stubble", "tash", "goatee", "short", "full", "chops", "forked"))
     if old:
         d["detail"] = "lines"
-    elif r.random() < 0.25:
-        d["detail"] = r.choice(("dimples", "moles", "weathered", "blush"))
-    if she and r.random() < 0.4:
-        d["paint"] = r.choice(("liner", "wing", "redlip", "plumlip", "azure"))
-    if r.random() < 0.22:
-        d["mark"] = r.choice(("scar", "freckles", "circuit", "plate", "tattoo", "star", "barcode"))
-    if r.random() < 0.3:
-        d["jewel"] = r.choice(("hoops", "stud", "cuffs", "nosering", "browring"))
+    if she and r.random() < 0.2:
+        d["paint"] = r.choice(("redlip", "azure"))
+    if r.random() < 0.2:
+        d["mark"] = r.choice(("scar", "freckles", "circuit", "plate" if not hat else "scar", "tattoo"))
+    if r.random() < 0.25:
+        d["jewel"] = r.choice(("hoops", "stud", "nosering"))
     if hat == "headset":
         d["extra"] = "headset"
-    elif not hat and r.random() < 0.22:
-        d["extra"] = r.choice(("glasses", "shades", "optic", "monocle", "goggles", "patch"))
+    elif not hat and r.random() < 0.2:
+        d["extra"] = r.choice(("glasses", "shades", "optic", "goggles", "patch"))
     return d
 
 
@@ -510,15 +507,15 @@ def _layer(m, part, to=None, keep=None):
 
 def _hat(m, k):
     """Work hats at the heads' own resolution. Returns where hair may show."""
-    P, box, crown = H.put, H.box, H.crown
+    P, box, crown = H.put, H.box, lambda g, z0, k=2.6, top=None: H.crown(g + 2.4, z0 + 1, k, None if top is None else top + 1.5)
     r = np.hypot(H.X, H.Y)
     if k == "hardhat":
         s = crown(2.6, 71, 2.8)
         P(m, s, "opt_yellow")
         P(m, (((H.X - 1.5) / 13.0) ** 2 + (H.Y / 11.0) ** 2 < 1) & (H.Z > 70.4) & (H.Z < 72), "opt_yellow2")
         P(m, crown(3.4, 72, 2.8) & (H.AY < 1.6), "stencil")
-        P(m, box(10, 13, -2, 2, 73, 77), "gunmetal2")
-        P(m, box(12, 14, -1, 1, 74, 76), "lamp_white")
+        P(m, box(10, 15, -2, 2, 74, 78), "gunmetal2")
+        P(m, box(14, 16, -1, 1, 75, 77), "lamp_white")
     elif k == "toque":
         P(m, crown(1.8, 71, 3.0, top=75), "white2")
         puff = (r < 8.6 + 0.8 * np.sin(np.arctan2(H.Y, H.X) * 7)) & (H.Z > 74) & (H.Z < 84 - (r > 8) * 1.5)
@@ -530,20 +527,20 @@ def _hat(m, k):
         P(m, (((H.X + 0.8) / 9.8) ** 2 + (H.Y / 9.8) ** 2 < 1) & (H.Z > 76) & (H.Z < 78.6), "corv_navy")
         P(m, crown(2.4, 71, 3.0, top=73.4), "teal")
         P(m, ((H.X / 12.4) ** 2 + (H.Y / 8.4) ** 2 < 1) & (H.X > 7) & (H.Z > 70) & (H.Z < 71.4), "dark")
-        P(m, box(9, 12, -1.6, 1.6, 74, 78), "gold")
+        P(m, box(9, 14, -1.6, 1.6, 75, 79), "gold")
     elif k == "scrub":
         s = crown(1.7, 70.5, 3.0)
         P(m, s, "teal")
         P(m, s & (H.Z < 72), "teal2")
-        P(m, box(9, 11, -1, 1, 73, 76) | box(9, 11, -2, 2, 74, 75), "white")
+        P(m, box(9, 13, -1, 1, 74, 77) | box(9, 13, -2, 2, 75, 76), "white")
     elif k == "goggle":                                             # pushed up on the brow
-        band = H.skull(1.4) & ~H.skull(0.2) & (H.Z > 71) & (H.Z < 74)
+        band = H.skull(3.8) & ~H.skull(2.0) & (H.Z > 72) & (H.Z < 75)
         P(m, band, "wood_warm2")
         for y in (-3.4, 3.4):
-            q = np.hypot(H.Y - y, H.Z - 73)
-            P(m, (H.X > 6) & (H.X < 11.4) & (q < 3.3), "brass")
-            P(m, (H.X > 10) & (H.X < 11.4) & (q < 2.2), "cyan_dim")
-        P(m, box(8, 10.6, -1, 1, 72, 74), "gunmetal")
+            q = np.hypot(H.Y - y, H.Z - 74)
+            P(m, (H.X > 8) & (H.X < 13.4) & (q < 3.3), "brass")
+            P(m, (H.X > 12) & (H.X < 13.4) & (q < 2.2), "cyan_dim")
+        P(m, box(8, 12.6, -1, 1, 73, 75), "gunmetal")
         return None
     return H.Z < 71
 
@@ -555,9 +552,9 @@ def head(seed, hat=""):
     d = person(seed, hat)
     m = H.model()
     skin, hair = None, HAIRS[d["colour"]]
-    _layer(m, H.skin(d["skin"]), skin)
-    for key, fn, col in (("ear", H.ear, skin), ("nose", H.nose_part, skin), ("mouth", H.mouth, skin), ("detail", H.skin_detail, skin), ("paint", H.paint, skin),
-                         ("mark", H.mark, skin), ("eyes", H.eyes, skin), ("lid", H.lid, skin), ("brow", H.brow, hair), ("beard", H.beard, hair)):
+    _layer(m, P.skin(d["skin"]), skin)
+    for key, fn, col in (("ear", P.ear, skin), ("nose", P.nose_part, skin), ("mouth", P.mouth, skin), ("detail", P.skin_detail, skin), ("paint", P.paint, skin),
+                         ("mark", P.mark, skin), ("eyes", P.eyes, skin), ("lid", P.lid, skin), ("brow", P.brow, hair), ("beard", P.beard, hair)):
         if d.get(key):
             _layer(m, fn(d[key]), col)
     show = None
@@ -566,13 +563,13 @@ def head(seed, hat=""):
     elif hat in HAT_CLOTH:
         show = H.Z < 72
     if d["hair"]:
-        _layer(m, H.hair(d["hair"]), hair, show)
+        _layer(m, P.hair(d["hair"]), hair, show)
     if d.get("jewel"):
-        _layer(m, H.jewel(d["jewel"]))
+        _layer(m, P.jewel(d["jewel"]))
     if d.get("extra") and not (hat and d["extra"] != "headset"):
-        _layer(m, H.extra(d["extra"]), ("gunmetal", "gunmetal2"))
+        _layer(m, P.extra(d["extra"]), ("gunmetal", "gunmetal2"))
     if hat in HAT_CLOTH:
-        _layer(m, H.hat(hat), HAT_CLOTH[hat])
+        _layer(m, P.hat(hat), HAT_CLOTH[hat])
     elif hat and hat != "headset":
         _hat(m, hat)
     if d["hair"] and (m.g[:, :, :52] != 0).any():                    # long hair: the back hides it from the front

@@ -1,10 +1,10 @@
 {
  "name": "vx_folk_head_beanie2",
  "voxel": 1.5,
- "w": 28,
- "h": 28,
+ "w": 30,
+ "h": 30,
  "pad": 1,
- "depth": 32,
+ "depth": 36,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},

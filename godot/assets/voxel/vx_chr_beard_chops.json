@@ -1,8 +1,8 @@
 {
  "name": "vx_chr_beard_chops",
  "voxel": 1.5,
- "w": 24,
- "h": 28,
+ "w": 28,
+ "h": 26,
  "pad": 1,
  "depth": 22,
  "volume_atlas": true,

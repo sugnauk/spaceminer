@@ -1,10 +1,10 @@
 {
  "name": "vx_folk_dockhand_fall1",
  "voxel": 1.5,
- "w": 32,
+ "w": 30,
  "h": 34,
  "pad": 1,
- "depth": 25,
+ "depth": 24,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
