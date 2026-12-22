@@ -26,7 +26,7 @@ height under the spot (game px):
   fit_dish    one raised dorsal spot behind the cockpit
 
 The hull scripts rewrite the manifests, so run `--mounts` again after
-rebuilding any hull.
+rebuilding any hull (names after it limit it to those hulls).
 
 Run: python3 art/voxel/pipeline/hull_fittings.py [--fast] [--mounts] [names...]
 """
@@ -40,37 +40,39 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import voxlib as V  # noqa: E402
-import kit_ships as K  # noqa: E402
-from kit_hulls import blk  # noqa: E402
+from fine_kit import Hull  # noqa: E402
 
 # ------------------------------------------------------------------ models
 
 GUN = {"s": (9, 1.0, 3), "m": (11, 1.3, 4), "l": (13, 1.6, 5), "xl": (16, 2.0, 6)}
+F = 0.5                       # fine voxels, like the hulls (fine_kit.py)
 
 
 def gun(size):
-    """Fixed gun: a low armoured cradle bolted to the hull, a breech block
-    and a long barrel with a muzzle brake. Bigger guns get twin barrels."""
+    """Fixed gun: a chamfered armoured cradle with a paint band, a breech
+    block with a lit charge slit, and a sleeved barrel with cooling rings and
+    a slotted muzzle brake. Bigger guns get twin barrels."""
     ln, r, w = GUN[size]
-    m = V.Model(ln * 2 + 4, w * 2 + 4, int(r * 2 + 6))
-    hw = w / 2.0
-    # cradle: gunmetal plate with an orange safety band (takes the paint)
-    blk(m, -ln * 0.45, ln * 0.15, -hw - 0.5, hw + 0.5, 0, 1, "gunmetal")
-    blk(m, -ln * 0.45, -ln * 0.3, -hw - 0.5, hw + 0.5, 1, 2, "orange")
-    # breech block
-    blk(m, -ln * 0.4, ln * 0.05, -hw, hw, 1, 2 + r * 2, "gunmetal2")
-    blk(m, -ln * 0.35, 0, -hw + 0.5, hw - 0.5, 2 + r * 2, 2.6 + r * 2, "steel2")
-    K.v(m, -ln * 0.4 + 0.5, hw - 0.5, int(1 + r * 2), "hazard_k")
-    zc = 1.5 + r
-    ys = (0.0,) if size in ("s", "m") else (-r * 0.9, r * 0.9)
-    for y in ys:
-        rr = r if len(ys) == 1 else r * 0.75
-        m.cylinder((0, y, zc), rr, ln * 0.85, "x", "steel")
-        # cooling rings and a muzzle brake
-        m.cylinder((ln * 0.25, y, zc), rr + 0.4, 0.8, "x", "gunmetal")
-        m.cylinder((ln * 0.85 - 1.2, y, zc), rr + 0.5, 1.2, "x", "gunmetal2")
-        m.cylinder((ln * 0.85, y, zc), max(0.5, rr - 0.4), 0.5, "x", "dark")
-        m.anchor("tip", ln * 0.85 + 0.5, y)
+    m = Hull(ln * 2 + 4, w * 2 + 4, int(r * 2 + 6), F)
+    hw, zc = w / 2.0, 1.5 + r
+    a, b = -ln * 0.45, ln * 0.18
+    m.prism([(b, 0), (b, hw - 0.4), (b - 1.2, hw + 0.8), (a + 1, hw + 0.8), (a, hw - 0.2), (a, 0)], 0, 2.0, "gunmetal", bevel=0.8)
+    m.prism([(ln * 0.06, 0), (ln * 0.06, hw - 0.5), (-ln * 0.05, hw), (-ln * 0.4, hw), (-ln * 0.4, 0)], 1.4, 2.6 + r * 2, "steel2", bevel=0.9, trim="steel")
+    m.ink(m.rect(-ln * 0.36, -ln * 0.2, -1, hw - 0.5), "orange")
+    m.ink(m.rect(-ln * 0.29, -ln * 0.26, -1, hw - 0.5), "orange2")
+    m.paint((np.abs(m.Z - zc) < 0.5) & (m.AY > hw - 0.6) & (m.X > -ln * 0.32) & (m.X < -ln * 0.04), "lamp_red_dim")
+    two = size in ("l", "xl")
+    y, rr = (r * 0.9, r * 0.75) if two else (0.0, r)
+    end = ln * 0.85
+    m.tube((0, y, zc), (end, y, zc), rr * 0.78, "gunmetal")
+    m.tube((0, y, zc), (ln * 0.3, y, zc), rr + 0.3, "steel")
+    for q in (0.4, 0.49, 0.58):
+        m.tube((ln * q, y, zc), (ln * q + 0.5, y, zc), rr + 0.25, "steel2")
+    m.tube((end - 2.0, y, zc), (end, y, zc), rr + 0.45, "gunmetal2")
+    m.tube((end - 1.3, y, zc), (end - 0.8, y, zc), rr + 0.45, "dark")
+    m.tube((end - 0.5, y, zc), (end + 0.1, y, zc), max(0.5, rr - 0.35), "dark")
+    for s in ((1, -1) if two else (1,)):
+        m.anchor("tip", end + 0.5, y * s)
     return m
 
 
@@ -78,31 +80,38 @@ TURRET = {"s": (4.2, 6, 0.8), "m": (5.2, 8, 1.0), "l": (6.4, 10, 1.3), "xl": (7.
 
 
 def turret(size):
-    """Turret: a gunmetal traverse ring, a sloped armoured housing in white
-    with an orange band, a gunner's sight and twin barrels."""
+    """Turret: a toothed traverse ring, a wedge-fronted armoured housing with
+    a paint band and trimmed roof, a lit gunner's sight and twin barrels."""
     r, ln, br = TURRET[size]
-    m = V.Model(int(r * 2 + ln + 6), int(r * 2 + 4), int(r + 6))
-    m.cylinder((0, 0, 0), r, 1.0, "z", "gunmetal")
-    m.cylinder((0, 0, 1), r - 0.3, 1.0, "z", "gunmetal2")
-    # housing: a squashed dome, flattened on top, front cut back a little
-    m.ellipsoid((-0.4, 0, 2), (r - 0.6, r - 1.0, r * 0.62), "white", only_empty=True)
-    x, y, z = m._grid()
-    m.fill((z > 2 + r * 0.5) & (x == x) & (y == y), 0)
-    m.fill((z >= 2) & (z < 3) & ((x + 0.4) ** 2 + y ** 2 <= (r - 0.6) ** 2), V.M["orange"], only_solid=True)
-    # roof plate and a gunner's sight block with a glowing slit
-    top = int(2 + r * 0.5)
-    blk(m, -r * 0.5, r * 0.25, -r * 0.45, r * 0.45, top - 1, top, "white2")
-    blk(m, -r * 0.35, r * 0.05, r * 0.15, r * 0.5, top, top + 1, "gunmetal")
-    K.v(m, r * 0.05 - 0.5, r * 0.3, top, "lamp_amber")
-    # mantlet and twin barrels
-    zc = 2 + r * 0.32
-    blk(m, r * 0.3, r * 0.75, -r * 0.55, r * 0.55, 2, zc + br + 1, "gunmetal2")
+    m = Hull(int(r * 2 + ln + 6), int(r * 2 + 4), int(r + 6), F)
+    rad = np.hypot(m.X, m.Y)
+    ang = np.arctan2(m.Y, m.X)
+    m.fill((rad <= r) & (m.Z < 1), "gunmetal2")
+    m.fill((rad <= r) & (rad > r - 0.8) & (m.Z < 1) & (np.mod(np.floor(ang * r / 0.9), 2) == 0), "steel2")
+    m.fill((rad <= r - 0.7) & (m.Z < 2), "gunmetal")
+    q = r - 0.5
+    top = 2.0 + r * 0.62
+    shape = [(q * 0.95, 0), (q * 0.95, q * 0.42), (q * 0.45, q * 0.85), (-q * 0.55, q * 0.85), (-q * 0.95, q * 0.5), (-q * 0.95, 0)]
+    d = m.dist(shape)
+    slope = np.minimum(top, top + 0.6 - np.maximum(m.x2 - q * 0.2, 0) * 0.45)
+    m.prism(shape, 2.0, slope, "white", bevel=1.1, trim="white2", tw=0.7)
+    m.paint((m.Z > 2.4) & (m.Z < 3.5), "orange", only=("white", "white2"))
+    m.ink((d > 1.4) & (m.x2 < -q * 0.35) & (np.mod(np.floor(m.x2 / 0.5), 2) == 0), "gunmetal2")
+    # gunner's sight, lit, on the port shoulder
+    sx, sy = -r * 0.1, r * 0.34
+    box = (np.abs(m.X - sx) < r * 0.24) & (np.abs(m.Y - sy) < r * 0.18)
+    m.fill(box & (m.Z > top - 1) & (m.Z < top + 1.4), "gunmetal")
+    m.fill(box & (m.X > sx + r * 0.24 - 0.5) & (m.Z > top + 0.2) & (m.Z < top + 1.1), "cyan")
+    zc, y0 = 2 + r * 0.32, r * 0.3
+    m.fill((m.X > r * 0.3) & (m.X < r * 0.86) & (m.AY < r * 0.58) & (m.Z > 2) & (m.Z < zc + br + 0.6), "gunmetal2")
+    x0, x1 = r * 0.5, r * 0.5 + ln
+    m.tube((x0, y0, zc), (x1, y0, zc), br * 0.8, "gunmetal")
+    m.tube((x0, y0, zc), (x0 + ln * 0.45, y0, zc), br + 0.15, "steel")
+    m.tube((x0 + ln * 0.55, y0, zc), (x0 + ln * 0.55 + 0.6, y0, zc), br + 0.2, "steel2")
+    m.tube((x1 - 1.8, y0, zc), (x1, y0, zc), br + 0.35, "gunmetal2")
+    m.tube((x1 - 1.1, y0, zc), (x1 - 0.6, y0, zc), br + 0.35, "dark")
     for s in (1, -1):
-        y0 = s * r * 0.3
-        m.cylinder((r * 0.5, y0, zc), br, ln, "x", "steel")
-        m.cylinder((r * 0.5 + ln * 0.45, y0, zc), br + 0.35, 0.8, "x", "gunmetal")
-        m.cylinder((r * 0.5 + ln - 1, y0, zc), br + 0.4, 1.0, "x", "gunmetal2")
-        m.anchor("tip", r * 0.5 + ln, y0)
+        m.anchor("tip", x1, s * y0)
     return m
 
 
@@ -110,27 +119,27 @@ RAD = {"a": (3, 5, 3.0), "b": (4, 7, 4.0), "c": (5, 9, 5.0)}
 
 
 def radiator(tier):
-    """Radiator wing: a root block on the hull, a coolant pipe running out and
-    a row of fins standing up off it. Tier c adds a second pipe and lit
-    coolant lamps. The fins are the "radiator" material the shader heats
-    with the ship's heat (tint.b)."""
+    """Radiator wing: a root block on the hull, coolant pipes running out and
+    thin framed fins standing up off them, their outer corners cut away. Tier
+    c adds a second pipe and lit coolant lamps. The fins are the "radiator"
+    material the shader heats with the ship's heat (tint.b)."""
     n, reach, fh = RAD[tier]
     span = n * 2 + 1
-    m = V.Model(span + 4, reach * 2 + 8, int(fh + 5))
-    blk(m, -2, 2, -1.5, 1.5, 0, 3, "gunmetal")
-    blk(m, -1.5, 1.5, -1, 1, 3, 3.6, "orange")
-    pipes = (0.0,) if tier != "c" else (-1.0, 1.0)
-    for px in pipes:
-        m.cylinder((px, 0, 1.5), 0.7, reach + 1.5, "y", "pipe")
-    # in voxlib y is port; reach out to -y (starboard) by mirroring after build
+    m = Hull(span + 4, reach * 2 + 8, int(fh + 5), F)
+    m.fill((np.abs(m.X) < 2) & (m.AY < 1.6) & (m.Z < 3), "gunmetal")
+    m.fill((np.abs(m.X) < 1.5) & (m.AY < 1.1) & (m.Z > 3) & (m.Z < 3.6), "orange")
+    out = -m.Y                                   # reach out to starboard
+    for px in ((0.0,) if tier != "c" else (-1.0, 1.0)):
+        m.fill((np.hypot(m.X - px, m.Z - 1.6) < 0.75) & (out > 0) & (out < reach + 2.6), "pipe")
     for k in range(n):
         x0 = -span / 2.0 + 0.5 + k * 2
-        blk(m, x0 - 0.5, x0 + 0.5, 1.5, reach + 2, 0.5, fh + 1.5, "radiator")
-        blk(m, x0 - 0.5, x0 + 0.5, reach + 2, reach + 3, 0.5, fh + 2, "gunmetal2")
+        zt = fh + 1.7 - np.maximum(out - (reach + 0.6), 0) * 0.9
+        fin = (np.abs(m.X - x0) < 0.55) & (out > 1.5) & (out < reach + 3) & (m.Z > 0.5) & (m.Z < zt)
+        m.fill(fin, "radiator")
+        m.fill(fin & ((m.Z > zt - 0.5) | (out > reach + 2.5) | (out < 2.0)), "gunmetal2")
     if tier == "c":
-        K.v(m, -span / 2.0 + 0.5, reach + 2, int(fh + 2), "cyan")
-        K.v(m, span / 2.0 - 1.5, reach + 2, int(fh + 2), "cyan")
-    m.g = m.g[:, ::-1, :].copy()
+        for x0 in (-span / 2.0 + 0.5, -span / 2.0 + 0.5 + (n - 1) * 2):
+            m.fill((np.abs(m.X - x0) < 0.55) & (np.abs(out - reach - 0.4) < 0.5) & (np.abs(m.Z - fh - 1.9) < 0.3), "cyan")
     return m
 
 
@@ -138,32 +147,30 @@ DISH = {"a": (2.0, 3), "b": (3.0, 4), "c": (4.2, 5)}
 
 
 def dish(tier):
-    """Sensor mast: a base plate, a mast and a dish tilted up and forward with
-    a feed horn. Tier c adds a second, smaller dish and a lit emitter."""
+    """Sensor mast: a base plate, a jointed mast and a thin-walled dish tilted
+    up and forward with a feed horn on struts. Tier c adds a second, smaller
+    dish and a lit emitter."""
     r, mast = DISH[tier]
-    m = V.Model(int(r * 2 + 6), int(r * 2 + 6), int(mast + r * 2 + 4))
-    m.cylinder((0, 0, 0), 2.0, 1.0, "z", "gunmetal")
-    m.cylinder((0, 0, 1), 0.9, mast, "z", "steel")
-    K.v(m, 0, 0, 1, "orange")
-    zc = mast + r
-    x, y, z = m._grid()
-    # dish: a shallow bowl facing up and forward (+x), 40 degrees off vertical
+    m = Hull(int(r * 2 + 6), int(r * 2 + 6), int(mast + r * 2 + 4), F)
+    m.tube((0, 0, 0), (0, 0, 1), 2.1, "gunmetal", yside=False)
+    m.tube((0, 0, 0.9), (0, 0, 1.5), 1.5, "orange", yside=False)
+    m.tube((0, 0, 1), (0, 0, mast + 0.6), 0.75, "steel", yside=False)
+    zc = mast + r * 0.7
     a = math.radians(40)
     nx, nz = math.sin(a), math.cos(a)
-    px, pz = x - 0.0, z - zc
-    along = px * nx + pz * nz
-    rad2 = px ** 2 + y ** 2 + pz ** 2 - along ** 2
-    bowl = along - (rad2 / (4.0 * r)) - 0.0
-    m.fill((rad2 <= r * r) & (np.abs(bowl) <= 0.6), V.M["white2"])
-    m.fill((rad2 <= (r * 0.35) ** 2) & (np.abs(bowl) <= 0.6), V.M["white"])
-    # feed horn on a strut
-    hx, hz = nx * r * 0.9, zc + nz * r * 0.9
-    m.cylinder((hx, 0, hz), 0.6, 1.0, "z", "gunmetal2")
-    K.v(m, hx, 0, int(hz + 1), "lamp_red" if tier != "c" else "cyan")
+    along = m.X * nx + (m.Z - zc) * nz
+    rad = np.sqrt(np.maximum(m.X ** 2 + m.Y ** 2 + (m.Z - zc) ** 2 - along ** 2, 0))
+    bowl = along - rad ** 2 / (3.4 * r)
+    m.fill((rad <= r + 0.2) & (np.abs(bowl) <= 0.5), "white2")
+    m.fill((rad <= r - 0.3) & (bowl > 0) & (bowl <= 0.5), "white")
+    m.fill((rad <= r + 0.2) & (rad > r - 0.4) & (np.abs(bowl) <= 0.6), "steel2")
+    m.fill((rad <= 0.45) & (along > 0) & (along < r * 0.9), "gunmetal2")
+    m.fill((rad <= 0.75) & (np.abs(along - r * 0.9) < 0.5), "lamp_red" if tier != "c" else "cyan")
     if tier == "c":
-        m.cylinder((-r * 0.9, r * 0.9, 1), 0.6, mast * 0.6, "z", "steel")
-        m.ellipsoid((-r * 0.9, r * 0.9, mast * 0.6 + 1.5), (1.4, 1.4, 0.7), "white2")
-        K.v(m, -r * 0.9, r * 0.9, int(mast * 0.6 + 2), "lamp_green")
+        ex, ey = -r * 0.9, r * 0.9
+        m.tube((ex, ey, 0), (ex, ey, mast * 0.6 + 1), 0.6, "steel", yside=False)
+        m.ellipsoid((ex, ey, mast * 0.6 + 1.5), (1.5, 1.5, 0.8), "white2")
+        m.ellipsoid((ex, ey, mast * 0.6 + 2.3), (0.6, 0.6, 0.6), "lamp_green")
     return m
 
 
@@ -190,7 +197,15 @@ def hull_maps(name):
     man = json.load(open(os.path.join(V.OUT, name + ".json")))
     img = np.asarray(Image.open(os.path.join(V.OUT, name + ".png")))
     w = int(man["w"])
-    return man, img[:, :w, 0].astype(int)
+    hmap = img[:, :w, 0].astype(int)
+    f = float(man.get("fine", 1.0))
+    if f != 1.0:
+        # a finer hull: its heights on the old one-unit grid
+        nh, nw = int(round(hmap.shape[0] * f)), int(round(w * f))
+        r = np.clip(((np.arange(nh) + 0.5) / f).astype(int), 0, hmap.shape[0] - 1)
+        c = np.clip(((np.arange(nw) + 0.5) / f).astype(int), 0, w - 1)
+        hmap = np.rint(hmap[np.ix_(r, c)] * f).astype(int)
+    return man, hmap
 
 
 def to_px(c, r, w, h):
@@ -314,11 +329,14 @@ def hull_needs():
     return out
 
 
-def write_mounts():
+def write_mounts(only=()):
+    """Mount points for every hull, or just the named ones."""
     import glob
     needs = hull_needs()
     for path in sorted(glob.glob(os.path.join(V.OUT, "vx_ship_*.json"))):
         name = os.path.basename(path)[:-5]
+        if only and name not in only:
+            continue
         man, hmap = hull_maps(name)
         for k in list(man["anchors"]):
             if k.startswith("fit_"):
@@ -334,7 +352,7 @@ def write_mounts():
 
 def main(args):
     if "--mounts" in args:
-        write_mounts()
+        write_mounts([a for a in args if not a.startswith("--")])
         return
     fast = "--fast" in args
     names = [a for a in args if not a.startswith("--")]

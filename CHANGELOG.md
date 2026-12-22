@@ -2,6 +2,34 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.239.0 (2026-12-22)
+
+- All 45 faction warships are redrawn with about twice the detail: Vharr, Rust Clan, Concord and your own faction, from fighters to flagships.
+- Each faction has its own shape: Vharr claws and glowing seams, Rust Clan patchwork and stolen cargo, Concord gold bands and rings, your faction's stepped white armour.
+- Destroyed flagships break into pieces that match their new look.
+- Every ship you can fly, from the Skiff to the Worldbreaker, is redrawn with about twice the detail and stronger shapes. Size, stats and prices are the same.
+- They look used, too: chipped paint, grime, rust streaks and soot, with pipes, hatches and machinery across their hulls.
+- The Mule is a new round-backed hauler with three cargo drums.
+- Fitted ship guns, turrets, radiators and sensor dishes are redrawn to match, on every ship.
+- The way in is always clear when a parked ship opens up: no more bits of stern left standing over the ramp.
+
+## v0.238.0 (2026-12-22)
+
+- Planet surfaces have real relief: rock outcrops, shelves and gullies with streams, ice, lava, crystal or dry sand in them, plus spires, stone arches, fallen logs and steam vents to suit each ground.
+- Camps, bunkers, cave mouths, crash sites and ore fields are rebuilt in 3D: tents round a fire, sandbagged trenches and gates, a rock face over the cave, a torn furrow behind the wreck, drill rigs and belts.
+- Boarded ships and enemy flagships have hull plating round the deck, frames curving overhead, channels under the floor and freight lashed down in the big holds to use as cover.
+- Your own ship's interior has the same deck channels, and everything in it casts a shadow.
+
+## v0.237.0 (2026-12-22)
+
+- Every station shop is now a proper room: raised counters and stages, walls between neighbours, grated trenches with workings below, and lanterns, tools or cloth hung overhead. Each trade has its own floor.
+- City shops have the same stages, trenches and hanging goods.
+- The lounges on the upper decks of stations stand on raised terraces.
+- The Ship Sales Hall is rebuilt. Each of the six makers has its own floor, a back wall with a lit sign and emblem, and a showpiece from its own world: a drill in ore, stacked freight, an orrery, a turret, a helix column, a black monolith.
+- Ships stand on stepped, lit stands with floodlight masts behind them, and have proper spec lecterns.
+- The middle of the hall has an inlaid path between lamps, and a star set in the floor by the doors.
+- The flat hanging banners that covered the ships are gone.
+
 ## v0.236.0 (2026-12-22)
 
 - Ships now blow up according to their size: fighters pop in a flash of burning metal, frigates burn and snap in two, and battleships and flagships burn along the hull before their reactor goes in a ring of fire.

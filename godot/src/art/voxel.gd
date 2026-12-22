@@ -109,7 +109,13 @@ func adopt(name: String, tex: Texture2D):
 ## World-space footprint of a sprite.
 func size_of(name: String) -> Vector2:
 	var s = sprite(name)
-	return Vector2(s.w, s.h) * VOXEL * float(s.get("fine", 1.0)) if s != null else Vector2.ZERO
+	return dims(s) * VOXEL if s != null else Vector2.ZERO
+
+## A model's footprint [length, beam] in world-grid voxels, from its manifest
+## (or sprite()): a finer-voxel model counts at the size it is drawn. Use this
+## rather than s.w / s.h for anything about how big a model is.
+static func dims(s: Dictionary) -> Vector2:
+	return Vector2(float(s.w), float(s.h)) * float(s.get("fine", 1.0))
 
 ## Queue a voxel sprite centred at pos (ground plane). tint: r/g = mineral
 ## tint indices (/255), b = heat flash (0..1). lift raises it (world units)

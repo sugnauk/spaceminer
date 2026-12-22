@@ -202,7 +202,9 @@ func _hold():
 			sc.player.p = home + Vector2(70.0 * sin(t0 * 1.4), 0)
 		else:
 			sc.buddy.p = home + Vector2(44, 12)      # beside you, facing out
-			sc.buddy.ang = 1.1
+			sc.buddy.face = 1.1
+			if pose == "":
+				sc.buddy.act = ""
 		if pose in ["look", "cheer", "work"] and "gone" in sc.buddy:
 			sc.buddy.act = pose
 			sc.buddy.act_t = fposmod(t0, 0.9)

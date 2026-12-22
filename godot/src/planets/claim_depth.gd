@@ -9,7 +9,6 @@ extends "res://src/planets/city_depth.gd"
 ## that fly the silo's ore out to the pad, and steam.
 ## Models: art/voxel/pipeline/base_depth.py (vx_bd_*).
 
-const KINDS := ["claim", "outpost", "lz"]
 const HOPS := 2                 # freight drones on the run
 const HOP_Z := 74.0
 
@@ -181,7 +180,7 @@ func draw(v):
 func shade(ci: CanvasItem):
 	if sc.map.has("hop"):
 		for i in range(HOPS):
-			_drop(ci, sc.blob(), hop_at(i)[0] + SUN * 40.0, Vector2(24, 16), 0.85)
+			_drop(ci, sc.blob(), hop_at(i)[0] + sun * 40.0, Vector2(24, 16), 0.85)
 	for i in range(chans.size()):
 		var r: Rect2 = chans[i]
 		var u := fposmod(sc.t * 30.0 / r.size.x + i * 0.4, 1.0)

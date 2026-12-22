@@ -229,7 +229,11 @@ class Hull(V.Model):
     # -------------------------------------------------------------- parts
 
     def bell(self, x0, y, zc, r, length=5.0, shell="gunmetal", lip="steel", band=None,
+<<<<<<< HEAD
              glow=("engine_halo", "engine_ring", "engine", "engine_hot"), key=True):
+=======
+             glow=("engine_halo", "engine_ring", "engine", "engine_hot"), key=True, rim="engine_rim"):
+>>>>>>> origin/main
         """Thruster bell facing aft, mouth at x0, on both sides of the ship
         (y = 0: one on the centre line): a petalled lip, a bore stepped in
         rings and layered glow round a white-hot heart."""
@@ -250,7 +254,11 @@ class Hull(V.Model):
         depth = min(length - 1.0, max(1.0, r * 0.55))
         self.fill((self.X - x0 >= 0) & (self.X - x0 < depth) & (rr < rb), "empty")
         wall = (self.X - x0 >= self.f) & (self.X - x0 < depth) & (rr >= rb) & (rr < rb + self.f * 1.2)
+<<<<<<< HEAD
         self.fill(wall, "engine_rim", only_solid=True)
+=======
+        self.fill(wall, rim, only_solid=True)
+>>>>>>> origin/main
         for k, (mat, q) in enumerate(zip(glow, (1.0, 0.82, 0.58, 0.28))):
             lo = depth - k * self.f * (1 if r > 2.5 else 0)
             self.fill((self.X - x0 >= lo) & (self.X - x0 < depth + 1.0) & (rr < rb * q), mat)
@@ -320,10 +328,17 @@ class Hull(V.Model):
         self.g[i - 1:i + 2, j - 1:j + 2, z:z + 2] = V.M["gunmetal2"]
         self.g[i, j, z + n - 1] = V.M[lamp]
 
+<<<<<<< HEAD
     def done(self, name, blend=False, preview=False):
         w = (self.sx + 4) * (self.sz + 1)
         assert w <= TEX_MAX, "%s: atlas %d wide" % (name, w)
         for k in ("muzzle", "engine", "lights", "tractor", "cargo", "seat", "door"):
+=======
+    def done(self, name, blend=False, preview=False, need=("muzzle", "engine", "lights", "tractor", "cargo", "seat", "door")):
+        w = (self.sx + 4) * (self.sz + 1)
+        assert w <= TEX_MAX, "%s: atlas %d wide" % (name, w)
+        for k in need:
+>>>>>>> origin/main
             assert k in self.anchors, (name, k)
         return self.export(name, blend=blend, preview=preview, pad=2)
 

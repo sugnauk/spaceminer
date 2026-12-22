@@ -436,6 +436,11 @@ func test_board_layouts():
 				walk = false
 			if room.astar.get_point_path(room.open_cell(room.nav_cell(room.exit_p)), room.open_cell(room.nav_cell(b))).is_empty():
 				bots = false
+		var gone := {}
+		for pr in room.props + room.layout.statics:
+			if room.vox.sprite(str(pr[0])) == null:
+				gone[str(pr[0])] = true
+		ok(room.sdepth.look == "sh" and not room.sdepth.mass.is_empty() and gone.is_empty(), "hull closes in round the %s's deck, every model there %s" % [m, str(gone.keys())])
 		ok(walk and bots, "every room of the %s can be reached from the hatch, on foot and by the robots" % m)
 		var in_hold := true
 		for cg in room.cargo:
