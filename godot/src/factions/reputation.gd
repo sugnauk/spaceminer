@@ -320,6 +320,9 @@ func note(key: String, moved: float, why: String):
 func station_faction(si: int) -> String:
 	if si < 0 or si >= g.db.systems.size():
 		return ""
+	var ship := aboard()
+	if ship != "" and si == here():
+		return ship
 	if g.db.is_home(si):
 		return ["concord", "rust", "concord", "rust", "concord"][si % 5]
 	var own: String = g.galaxy.sovereign(si)    # staff stay on under an occupier
@@ -328,6 +331,13 @@ func station_faction(si: int) -> String:
 	if g.factions.is_ai(own):
 		return own
 	return ""          # independent: its organisations (orgs.gd) run it
+
+## The fleet whose mothership or war base you are on ("" for none).
+func aboard() -> String:
+	var ex = g.get("exchange")
+	if ex == null or ex.node == null or not "opts" in ex.node:
+		return ""
+	return str(ex.node.opts.get("mother", "")).get_slice(":", 1) if ex.node.opts.has("mother") else ""
 
 ## Who polices a system ("" in the Outer Rim).
 func law_faction(si: int) -> String:

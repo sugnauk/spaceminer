@@ -1,0 +1,11 @@
+{
+ "name": "vx_md_vharr_chair",
+ "voxel": 1.5,
+ "w": 26,
+ "h": 26,
+ "pad": 1,
+ "depth": 36,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

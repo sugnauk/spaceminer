@@ -8,6 +8,7 @@ extends CanvasLayer
 const FStyle := preload("res://src/factions/faction_style.gd")
 const SCENE := "res://src/stations/interior.tscn"
 const HANGAR := "res://src/stations/hangar.tscn"
+const MOTHER := "res://src/stations/mother_deck.tscn"   # aboard a mothership or war base
 const BASE := "res://src/stations/home_base.tscn"   # your walkable home base (v0.25)
 const APPROACH_T := 2.6       # seconds the autopilot takes to bring you in
 const AirlockSeq := preload("res://src/stations/airlock_seq.gd")
@@ -636,6 +637,8 @@ func to_concourse(opts := {}) -> bool:
 	o.merge(opts, true)
 	# at your own base the lift goes up into the base, not a concourse
 	var dest := BASE if bool(o.get("home", false)) and str(o.get("zone", "")) == "" else SCENE
+	if o.has("mother"):
+		dest = MOTHER
 	if dest == BASE:
 		o["arrive"] = false
 		o["at_bay"] = home_bay(int(o.get("wi", g.S.current)))
@@ -644,7 +647,7 @@ func to_concourse(opts := {}) -> bool:
 	if g.smoke:
 		_swap(dest, o)
 		return true
-	_begin(dest, o, "airlock", "INTO YOUR BASE" if dest == BASE else "TO THE CONCOURSE")
+	_begin(dest, o, "airlock", "INTO YOUR BASE" if dest == BASE else ("ABOARD " + str(o.get("label", "")) if dest == MOTHER else "TO THE CONCOURSE"))
 	return true
 
 ## Back down to your bay from the concourse.

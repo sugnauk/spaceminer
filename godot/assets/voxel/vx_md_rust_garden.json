@@ -1,0 +1,11 @@
+{
+ "name": "vx_md_rust_garden",
+ "voxel": 1.5,
+ "w": 32,
+ "h": 24,
+ "pad": 1,
+ "depth": 26,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

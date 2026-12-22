@@ -66,6 +66,8 @@ func stage(z: int) -> Rect2:
 	return Rect2(r.position + Vector2(0, SOUTH_Y), Vector2(r.size.x, rows * room.T))
 
 func lounge(f: int) -> Rect2:
+	if not LOUNGES.has(str(room.FLOORS[f].id)):
+		return Rect2(-1e6, -1e6, 0, 0)
 	var l: Array = LOUNGES[str(room.FLOORS[f].id)]
 	return Rect2(room.at(f, float(l[0]), 0.0), Vector2(int(l[1]), LOUNGE_ROWS) * room.T)
 
@@ -84,8 +86,9 @@ func floor_tile(z: int, f: int, x: int, y: int, lift: float, order: float):
 	var tr := trade(str(Items.ZONES[z].id))
 	var p: Vector2 = room.at(f, x + 0.5, y + 0.5)
 	var slot: int = room.ZONE_SLOT + int(Items.ZONES[z].sector)
-	var col := x - int(Items.ZONES[z].col)
-	if y == TRENCH_ROW and room.zone_open(z) and col > 0 and col < room.SHOP_W - 1:
+	var col := int(floor((p.x - room.shop_rect(z).position.x) / room.T))
+	var row := int(floor((p.y - room.shop_rect(z).position.y) / room.T))
+	if row == TRENCH_ROW and str(Items.ZONES[z].row) == "n" and room.zone_open(z) and col > 0 and col < room.SHOP_W - 1:
 		room.add_static("vx_sd_trench_%s%s" % [tr, "_v2" if x % 2 == 1 else ""], p, slot, 0.0, lift + TRENCH_LIFT, order)
 	else:
 		room.add_static("vx_sd_floor_%s%s" % [tr, "_v2" if Vary.cell_hash(x, y, 63) % 4 == 0 else ""], p, slot, 0.0, lift, order)
@@ -96,7 +99,7 @@ func build(z: int):
 	var T: float = room.T
 	var f: int = room.zone_floor(z)
 	var north := str(zd.row) == "n"
-	var fz: float = room.DECK_Z if north else 0.0
+	var fz: float = room.shop_z(z)
 	var slot: int = room.ZONE_SLOT + int(zd.sector)
 	var tr := trade(str(zd.id))
 	var r: Rect2 = room.shop_rect(z)
@@ -146,7 +149,7 @@ func build_lounge(f: int):
 ## onto the stage. Whatever is already off the floor keeps its height.
 func settle(z: int, from: Dictionary):
 	var f: int = room.zone_floor(z)
-	var fz: float = room.DECK_Z if str(Items.ZONES[z].row) == "n" else 0.0
+	var fz: float = room.shop_z(z)
 	for i in range(int(from.props), room.props[f].size()):
 		var pr: Array = room.props[f][i]
 		if is_equal_approx(float(pr[4]), fz):
@@ -166,7 +169,7 @@ func marks(f: int) -> Dictionary:
 ## Each stage shades the floor at its foot (drawn into the baked floor).
 func draw_fixed(ci: CanvasItem, f: int, rect: Rect2):
 	for r: Rect2 in stages[f]:
-		var up: float = room.DECK_Z if room.is_up(r.get_center()) else 0.0
+		var up: float = room.base_z(r.get_center())
 		var y: float = r.end.y + 3.0 - up * room.vox.view_tan
 		if rect.grow(200.0).has_point(Vector2(r.get_center().x, y)):
 			for k in range(3):

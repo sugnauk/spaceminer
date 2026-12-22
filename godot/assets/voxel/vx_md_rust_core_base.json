@@ -1,0 +1,11 @@
+{
+ "name": "vx_md_rust_core_base",
+ "voxel": 1.5,
+ "w": 68,
+ "h": 50,
+ "pad": 1,
+ "depth": 44,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}
