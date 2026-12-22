@@ -13,6 +13,7 @@ extends Node
 ##
 ## Mission flags (with --derelict or --surface <site>):
 ##   --g-type clear|rescue|bounty|core|vault|salvage  --g-foe bandit|rust|husk|guard
+##   --g-choice <key> --g-answer keep|take  the offer partway (dilemmas.gd) and its answer
 ##   --g-tier 1-5  --g-seed N  --foot-kit starter|light|mid|late|elite  --foot-bot-limit <s>
 
 var g
@@ -32,6 +33,7 @@ var sprint := false               # shops stage 3: sprint between fights
 var nade_to := Vector2.ZERO
 var use_kit := true               # throw grenades and strike (off: --foot-bot-guns-only)
 var dodge_t := 0.0
+var offer_side := 0               # what it answers when made an offer (site_offer.gd)
 
 var nav: AStar2D
 var nav_w := 0
@@ -79,6 +81,8 @@ func _init(game):
 			out_path = args[i + 1]
 		if args[i] == "--foot-bot-limit":
 			limit = float(args[i + 1])
+		if args[i] == "--g-answer":
+			offer_side = 1 if args[i + 1] == "take" else 0
 
 ## dev: the contract the flags ask for (merged over a made offer).
 static func dev_mission(g, base: Dictionary) -> Dictionary:
@@ -94,6 +98,8 @@ static func dev_mission(g, base: Dictionary) -> Dictionary:
 					base.boss = "Old Teague"
 			"--g-foe":
 				base.foe = args[i + 1]
+			"--g-choice":
+				g.dilemmas.give(base, args[i + 1])
 			"--g-tier":
 				base.tier = int(args[i + 1])
 			"--g-seed":
@@ -238,6 +244,9 @@ func _end(outcome: String):
 		"kills": kills, "foes": foes, "hp_lost": roundf(stats.hp_lost), "shield_lost": roundf(stats.shield_lost),
 		"min_hp": roundf(stats.min_hp), "medpens": stats.medpens, "nades": stats.nades, "strikes": stats.strikes, "shots": stats.shots, "hits": stats.hits, "rolls": stats.rolls,
 		"kit": _arg("--foot-kit", "starter")}
+	if mission.has("dil") or _arg("--g-choice", "") != "":
+		rep["offer"] = "%s:%s" % [str(mission.get("dil", _arg("--g-choice", "") + " (gone)")), str(mission.get("dil_end", "-"))]
+		rep["ok"] = bool(mission.get("dil_ok", false))
 	if not marks_t.is_empty():
 		rep["phases"] = marks_t
 	var line := JSON.stringify(rep)
@@ -349,10 +358,10 @@ func _nearest_foe() -> Dictionary:
 	var best := {}
 	var bd := INF
 	for e in room.enemies:
-		if e.dead:
+		if e.dead or e.get("surrendered", false):
 			continue
 		var d: float = e.p.distance_to(room.player.p)
-		if e.get("boss", false) and str(room.objective.kind) == "bounty":
+		if e.get("boss", false) and str(room.objective.kind) in ["bounty", "assassin"]:
 			d *= 0.25
 		if d < bd:
 			bd = d
@@ -363,6 +372,10 @@ func _nearest_foe() -> Dictionary:
 func _goal() -> Vector2:
 	var ob: Dictionary = room.objective
 	var p: Vector2 = room.player.p
+	if room.get("offer") is Dictionary:
+		var og: Vector2 = room.SiteOffer.bot_goal(room)
+		if og != Vector2.INF:
+			return og
 	# the heart of a mothership (heart_raid.gd): the nearest roots, their
 	# captain, the last roots, out
 	if room.mission.has("last"):
@@ -387,6 +400,21 @@ func _goal() -> Vector2:
 	var pw = room.get("power")
 	if pw is Dictionary and not pw.is_empty() and not bool(pw.on) and not (pw.seals as Array).is_empty() and pw.breaker != Vector2.INF:
 		return pw.breaker + Vector2(0, room.T * 0.6)
+	# a facility's keycard doors (site_stealth.gd): the access terminal first
+	var sc = room.get("sec")
+	if sc is Dictionary and not sc.is_empty() and not bool(sc.open) and not (sc.locks as Array).is_empty() and not bool(ob.get("done", false)) and not bool(ob.get("failed", false)):
+		if bool(sc.card):
+			# with a keycard, up to the nearest side of the door you can walk to
+			var dr: Rect2 = sc.locks[0].rects[0]
+			var q := p
+			for d in [Vector2(0, 1.2), Vector2(0, -1.2), Vector2(1.2, 0), Vector2(-1.2, 0)]:
+				var o: Vector2 = dr.get_center() + d * room.T
+				if room.floor_at(o) and room.path_to(room.exit_p, o).size() > 1:
+					q = o
+			return q
+		for tm in sc.terms:
+			if str(tm.kind) == "access" and not bool(tm.done):
+				return room.SiteStealth._front(tm.p)
 	# a bunker's command doors (site_bunker.gd): spare charges, then the
 	# breach, then back off while it burns
 	var bk = room.get("bunker")
@@ -402,10 +430,12 @@ func _goal() -> Vector2:
 				var q: Vector2 = rc.get_center() + d * room.T
 				if room.floor_at(q) and room.path_to(room.exit_p, q).size() > 1:
 					return q
-	if bool(ob.get("done", false)) or (str(ob.kind) in ["core", "vault"] and bool(ob.taken)):
+	if bool(ob.get("done", false)) or bool(ob.get("failed", false)) or (str(ob.kind) in ["core", "vault"] and bool(ob.taken)):
 		return room.exit_p
 	match str(ob.kind):
-		"clear", "bounty":
+		"escort":
+			return room.exit_p if str(ob.stage) == "return" else ob.p + Vector2(0, room.T)
+		"clear", "bounty", "defend", "assassin":
 			var e := _nearest_foe()
 			return e.p if not e.is_empty() else room.exit_p
 		"core", "vault":
@@ -451,6 +481,11 @@ func _think(dt: float):
 	var pw = room.get("power")
 	if pw is Dictionary and not pw.is_empty() and bool(pw.open) != doors_open:
 		doors_open = bool(pw.open)
+		_build_nav()
+		path = PackedVector2Array()
+	var sc = room.get("sec")
+	if sc is Dictionary and not sc.is_empty() and bool(sc.open) != doors_open:
+		doors_open = bool(sc.open)
 		_build_nav()
 		path = PackedVector2Array()
 	var bk = room.get("bunker")
@@ -553,10 +588,12 @@ func _think(dt: float):
 		var ob: Dictionary = room.objective
 		var want := false
 		match k:
-			"objective", "crew", "sf_survivor", "revive", "sf_revive", "charge", "hostage", "breaker", "bk_locker":
+			"objective", "crew", "sf_survivor", "revive", "sf_revive", "charge", "hostage", "offer_cuff", "offer_lift", "breaker", "bk_locker":
 				want = true
 			"sf_salvage", "sf_scan":
 				want = true
+			"hack":
+				want = str(room.near.term.kind) == "access" and (room.sec.hack as Dictionary).is_empty()
 			"breach":
 				want = room.near.get("lock") != null
 			"br_door":
@@ -566,7 +603,7 @@ func _think(dt: float):
 			"warbase":
 				want = room.mission.has("last") and not bool(room.near.q.get("on", false))
 			"exit", "sf_ship":
-				want = bool(ob.done) or (str(ob.kind) in ["core", "vault"] and bool(ob.taken))
+				want = bool(ob.get("failed", false)) or room.SiteOffer.bot_goal(room) == Vector2.INF and room.SiteOffer.behind(room) == "" and bool(ob.done) or (str(ob.kind) in ["core", "vault"] and bool(ob.taken))
 		if want:
 			room.interact()
 			if k == "objective" and room.loot_ui != null:

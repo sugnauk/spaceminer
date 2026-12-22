@@ -57,6 +57,7 @@ const OVERLAP := {
 	"map": ["map", "windows", "global"],   # the galaxy map window (a pad drives the menu, not the ship)
 	"foot": ["foot", "combat", "hangar", "shop", "decor", "global"],
 	"combat": ["combat", "foot", "global"],
+	"offer": ["offer", "global"],      # an offer on a job (site_offer.gd): its keys come first while one is up
 	"hangar": ["hangar", "foot", "global"],
 	"shop": ["shop", "foot", "global"],
 	"decor": ["decor", "foot", "global"],
@@ -125,6 +126,8 @@ const DEFS := [
 	["shield_cell", "Use a shield cell", "Combat on foot", "combat", [KEY_U], [], {"pad": "quick"}],
 	["melee", "Melee strike", "Combat on foot", "combat", [KEY_V], [JOY_BUTTON_RIGHT_STICK], {}],
 	["sprint", "Sprint (hold; spends stamina. Pad: push the stick all the way)", "Combat on foot", "combat", [KEY_SHIFT], [], {"pad": "stick"}],
+	["offer_keep", "Hold: do the job as agreed (when someone makes you an offer)", "Combat on foot", "offer", [KEY_F], [JOY_BUTTON_DPAD_LEFT], {}],
+	["offer_take", "Hold: take the offer", "Combat on foot", "offer", [KEY_T], [JOY_BUTTON_DPAD_RIGHT], {}],
 	["eat", "Eat from your food pouch (refills stamina)", "Combat on foot", "combat", [KEY_H], [], {"pad": "quick"}],
 	["suit_light", "Suit light on/off (off: harder to spot in the dark)", "Combat on foot", "combat", [KEY_L], [JOY_BUTTON_DPAD_UP], {}],
 	["foot_flare", "Throw a flare (night jobs on planets: lights the ground)", "Combat on foot", "combat", [KEY_G], [JOY_BUTTON_LEFT_STICK], {}],

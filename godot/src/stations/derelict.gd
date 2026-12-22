@@ -70,6 +70,7 @@ const CargoFx := preload("res://src/art/cargo_fx.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
 const SiteFinale := preload("res://src/stations/site_finale.gd")
 const SiteDepth := preload("res://src/stations/site_depth.gd")
+const SiteOffer := preload("res://src/stations/site_offer.gd")
 
 const T := 24.0
 const V := 1.5
@@ -227,6 +228,7 @@ var hostages: Array = []        # {p, following, face, walk, v, name}
 var vip := {}                   # escorted engineer {p, hp, max_hp, face, walk, v, moving, dead}
 var pod_p := Vector2.INF        # where the assassination target (or a running bounty) escapes
 var twist := {}                 # missions play item 1: the contract's twist here (site_twist.gd)
+var offer := {}                 # a choice in the middle of the job (site_offer.gd)
 var power := {}                 # missions play item 2: a deserted station's power and air (site_power.gd)
 var dark := {}                  # missions play item 3: the suit light, cave lanterns and ambushes (site_dark.gd)
 var sec := {}                   # missions play item 4: facility cameras, alarm panels, keycard doors (site_stealth.gd)
@@ -342,6 +344,7 @@ func setup(game, o := {}):
 	setup_loot()
 	SiteTwist.setup(self)
 	SiteDark.setup(self)
+	SiteOffer.setup(self)
 	acts.preload_models()
 	sdepth = SiteDepth.new(self)
 	relight()
@@ -918,6 +921,7 @@ func _process(dt: float):
 	SiteBunker.step(self, dt)
 	SiteBreach.step(self, dt)
 	SiteFinale.step(self, dt)
+	SiteOffer.step(self, dt)
 	bump_bodies()
 	for s in sparks:
 		s.t -= dt
@@ -961,7 +965,7 @@ func _process(dt: float):
 ## The crew you came to rescue walk your footsteps (a breadcrumb trail), so
 ## they come round corners and cover after you instead of walking into them.
 func step_crew(dt: float):
-	if crew.is_empty() or not crew.following or acts.rising(crew):
+	if crew.is_empty() or not crew.following or crew.get("carried", false) or acts.rising(crew):
 		return
 	var trail: Array = crew.get("trail", [])
 	if trail.is_empty() or (trail.back() as Vector2).distance_to(player.p) > 10.0:
@@ -1050,6 +1054,7 @@ func step_player(dt: float):
 				player.sprint = true
 			else:
 				player.sprint = false
+			sp *= SiteOffer.pace(self)          # someone on your shoulders
 			if gs.has("slow") and t - float(player.get("last_shot", -99.0)) < 0.3:
 				sp *= float(gs.slow)
 			var step: Vector2 = dir * sp * dt
@@ -1069,6 +1074,8 @@ func step_player(dt: float):
 ## Sprint: hold the sprint key; on a pad or touch, push the stick all the
 ## way.
 func want_sprint(raw: Vector2) -> bool:
+	if SiteOffer.laden(self):
+		return false
 	if bot != null:
 		return bool(bot.get("sprint"))
 	if g.controls.ui_captures_any():
@@ -1181,6 +1188,8 @@ func _unhandled_input(e: InputEvent):
 	if FootZoom.handle(e):
 		get_viewport().set_input_as_handled()
 		return
+	if SiteOffer.swallow(self, e):
+		return          # F and T (the d-pad) answer an offer while one is up
 	if c.hit(e, "roll"):
 		roll()
 	elif c.hit(e, "reload"):
@@ -1225,7 +1234,7 @@ func _unhandled_input(e: InputEvent):
 				break
 
 func roll():
-	if float(player.roll_cd) > 0.0 or float(player.roll) > 0.0:
+	if float(player.roll_cd) > 0.0 or float(player.roll) > 0.0 or SiteOffer.laden(self):
 		return
 	if player.has("stam"):
 		if float(player.stam) < g.personal.ROLL_STAMINA:
@@ -1348,7 +1357,7 @@ func fire() -> bool:
 		"spin":
 			player.spin = minf(1.0, float(player.get("spin", 0.0)) + 1.0 / maxf(1.0, rate) / float(gs.get("spin_t", 1.0)) * 2.0)
 			rate = lerpf(float(gs.get("rate0", rate * 0.3)), rate, float(player.spin))
-	player.cool = 1.0 / tricks.rate(gs, rate)
+	player.cool = SiteOffer.grip(self, gs) / tricks.rate(gs, rate)
 	shoot(gs)
 	return true
 
@@ -1359,7 +1368,7 @@ func shoot(gs: Dictionary):
 		return
 	tricks.ready(gs)
 	player.ammo = int(player.ammo) - 1
-	var spread: float = float(gs.spread) * (1.0 + float(player.get("bloom", 0.0))) * (0.4 if player.aim else 1.0)
+	var spread: float = float(gs.spread) * (1.0 + float(player.get("bloom", 0.0))) * (0.4 if player.aim else 1.0) * SiteOffer.grip(self, gs, true)
 	player.bloom = minf(1.8, float(player.get("bloom", 0.0)) + float(gs.get("kick", 0.1)))
 	# v0.26 crafted guns: a charge rifle's capacitor fills between shots
 	var dmg := float(gs.dmg)
@@ -1752,6 +1761,8 @@ func step_enemy(e: Dictionary, dt: float):
 		else:
 			SitePower.turret(self, e, dt)   # a deserted station's sentry
 		return
+	if SiteOffer.pact(self, e, dt):
+		return          # you let them go (site_offer.gd)
 	if e.get("surrendered", false):
 		e.moving = false
 		return
@@ -2002,6 +2013,9 @@ func step_allies(dt: float):
 			var side := (float(int(a.slot) % 2) * 2.0 - 1.0) * (0.5 + 0.35 * float(int(a.slot) / 2))
 			to = player.p + Vector2.from_angle(float(player.face) + PI + side) * (ALLY_FOLLOW + 14.0 * float(int(a.slot) / 2))
 			a.to = to
+			if a.get("join", false) and not los(a.p, player.p):
+				follow(a, player.p, ALLY_FOLLOW, dt)       # coming in from the airlock (site_offer.gd)
+				continue
 		var d: Vector2 = to - a.p
 		if d.length() > 6.0 and (not e.is_empty() or a.p.distance_to(player.p) > ALLY_FOLLOW * 0.7):
 			var av: Vector2 = a.get("v", Vector2.ZERO)
@@ -2141,6 +2155,9 @@ func hurt_enemy(e: Dictionary, dmg: float, from: Vector2, blast := false, mine :
 	taken = SiteFinale.hurt(self, e, taken, from, blast)
 	if taken < 0.0:
 		return
+	if SiteOffer.hurt(self, e, taken):
+		feel.hit(e, from, taken, false, blast, mine)
+		return          # they give up rather than go down (site_offer.gd)
 	# v0.48: a beaten captain gives up before going down
 	if e.get("captain", false) and not e.get("king", false) and not e.get("surrendered", false):
 		var left := float(e.hp) - taken
@@ -2165,17 +2182,21 @@ func hurt_enemy(e: Dictionary, dmg: float, from: Vector2, blast := false, mine :
 		g.audio.play("break", Vector2.ZERO)
 		if e.get("captain", false):
 			captain_down(e)
-		# v0.26: bosses can carry a crafting blueprint
-		if e.boss and g.get("crafting") != null:
-			var bk: String = g.crafting.roll("boss", int(mission.tier) + 1)
-			if bk != "":
-				loot_log.append(str(g.crafting.bp(bk).name) + " blueprint")
-		sparks.append({"p": e.p, "t": 0.6, "col": Color(1.0, 0.6, 0.3)})
-		# v0.35: what they carried stays on the body for you to search
-		var its := body_loot(e) if str(e.get("role", "")) != "turret" else []
-		its.append_array(g.bosses.spoils(e, mission))
-		if not its.is_empty():
-			drops.append({"p": e.p, "items": its, "kind": "body", "name": ("%s's body" % str(e.name)) if e.boss else brood.title(e) if brood.title(e) != "" else (str(ROLES[e.role].name) if ROLES.has(str(e.get("role", ""))) else str(foe.name).trim_suffix("s"))})
+		leave_body(e)
+
+## What they carried stays with them for you to search.
+func leave_body(e: Dictionary):
+	# v0.26: bosses can carry a crafting blueprint
+	if e.boss and g.get("crafting") != null:
+		var bk: String = g.crafting.roll("boss", int(mission.tier) + 1)
+		if bk != "":
+			loot_log.append(str(g.crafting.bp(bk).name) + " blueprint")
+	sparks.append({"p": e.p, "t": 0.6, "col": Color(1.0, 0.6, 0.3)})
+	# v0.35: what they carried stays on the body for you to search
+	var its := body_loot(e) if str(e.get("role", "")) != "turret" else []
+	its.append_array(g.bosses.spoils(e, mission))
+	if not its.is_empty():
+		drops.append({"p": e.p, "items": its, "kind": "body", "cuffed": e.get("cuffed", false), "name": ("%s's %s" % [str(e.name), "gear" if e.get("cuffed", false) else "body"]) if e.boss else brood.title(e) if brood.title(e) != "" else (str(ROLES[e.role].name) if ROLES.has(str(e.get("role", ""))) else str(foe.name).trim_suffix("s"))})
 
 ## Turn a round back off the wall it is about to hit.
 func ricochet(b: Dictionary, dt: float):
@@ -2559,7 +2580,7 @@ func step_mission(dt: float):
 					follow(vip, player.p, 30.0, dt)
 	for i in range(hostages.size()):
 		var h: Dictionary = hostages[i]
-		if h.following and not acts.rising(h):
+		if h.following and not acts.rising(h) and not h.get("carried", false):
 			var lead: Vector2 = player.p
 			for j in range(i - 1, -1, -1):
 				if hostages[j].following:
@@ -2568,7 +2589,7 @@ func step_mission(dt: float):
 			follow(h, lead, 22.0, dt)
 
 func check_objective():
-	if objective.done or not fin.is_empty():
+	if objective.done or not fin.is_empty() or SiteOffer.holds(self):
 		return
 	match str(objective.kind):
 		"clear", "ship":
@@ -2702,6 +2723,9 @@ func update_near():
 	if p.distance_to(exit_p) < 40.0:
 		near = {"kind": "exit"}
 		prompt = g.controls.prompt("interact") + " Leave the station" + (" and finish the contract" if objective.done else (" (contract failed)" if objective.get("failed", false) else " (contract stays open)"))
+		var late: String = SiteOffer.behind(self)
+		if late != "":
+			prompt += "  ·  " + late
 		if ship_mode:
 			prompt = g.controls.prompt("interact") + " Undock" + ("" if stacks_left() == 0 else " (what's left stays aboard)")
 		var busy := hauling()
@@ -2722,11 +2746,13 @@ func update_near():
 				prompt = g.controls.prompt("interact") + " Plant a charge on the relay core"
 				return
 	for h in hostages:
-		if not h.following and p.distance_to(h.p) < 34.0:
+		if not h.following and not h.get("stay", false) and p.distance_to(h.p) < 34.0:
 			near = {"kind": "hostage", "h": h}
 			prompt = g.controls.prompt("interact") + " Cut %s loose" % str(h.name)
 			return
-	if not crew.is_empty() and not crew.following and p.distance_to(crew.p) < 34.0:
+	if SiteOffer.near(self):
+		return
+	if not crew.is_empty() and not crew.following and not crew.get("lame", false) and p.distance_to(crew.p) < 34.0:
 		near = {"kind": "crew"}
 		prompt = g.controls.prompt("interact") + " Free the crew"
 		return
@@ -2748,7 +2774,7 @@ func update_near():
 	for d in drops:
 		if p.distance_to(d.p) < 28.0 and not (d.items as Array).is_empty():
 			near = {"kind": "drop", "d": d}
-			prompt = g.controls.prompt("interact") + (" Open your body box" if d.kind == "box" else " Search the body")
+			prompt = g.controls.prompt("interact") + (" Open your body box" if d.kind == "box" else " Search them" if d.get("cuffed", false) else " Search the body")
 			return
 	for cg in cargo:
 		if not cg.gone and p.distance_to(cg.p) < 30.0:
@@ -2761,6 +2787,7 @@ func update_near():
 			else:
 				prompt = g.controls.prompt("interact") + " Tag %d %s for your loader robots" % [int(cg.n), nm]
 			return
+	SiteOffer.last(self)
 
 func interact():
 	if near == null or not acts.later.is_empty():
@@ -2810,6 +2837,8 @@ func interact():
 			SiteFinale.use(self)
 		"br_door", "br_vent", "br_abort":
 			SiteBreach.use(self, near)
+		"offer_cuff", "offer_lift", "offer_down":
+			SiteOffer.use(self, near)
 		"beam_pick", "beam_place", "beam_turn", "beam_reset", "beam_console":
 			SiteBeam.use(self, near)
 
@@ -3469,7 +3498,7 @@ func vault_loot() -> Array:
 		var bk: String = g.crafting.roll("vault", int(mission.tier) + 1)
 		if bk != "":
 			loot_log.append(str(g.crafting.bp(bk).name) + " blueprint")
-	return its
+	return SiteOffer.share(self, its)
 
 ## Things you drop here lie on the site's floor while you're on it
 ## (floor_items.gd).
@@ -3484,6 +3513,7 @@ func leave():
 	if leaving:
 		return
 	close_loot()
+	SiteOffer.leaving(self)
 	var left := hauling()
 	if left > 0:
 		g.notify("%d tagged crate%s left behind" % [left, "" if left == 1 else "s"], Color("#ff8a4a"))
@@ -3794,8 +3824,8 @@ func draw_room(v):
 			v.put("vx_int_bulkhead", pod_p + Vector2(0, -T * 0.6), 0.0, 1.0, tint(SITE_SLOT), 0.0, pod_p.y - T * 0.5)
 			v.add_light(pod_p, 30.0, 90.0, Color(1.0, 0.3, 0.2), 0.5 + 0.5 * sin(t * 4.0))
 	for h in hostages:
-		if visible_at(h.p, 30.0):
-			acts.person(v, h, 0.0, h.p.y + 0.1, not h.following)
+		if visible_at(h.p, 30.0) and not h.get("carried", false):
+			acts.person(v, h, 0.0, h.p.y + 0.1, not h.following and not h.get("lame", false), Color(0, 0, 0, 1), h.get("lame", false))
 	if not vip.is_empty() and not vip.dead and visible_at(vip.p, 30.0):
 		acts.person(v, vip, 0.0, vip.p.y + 0.1, false, Color(0, 0, 0.6 * float(vip.get("hurt", 0.0)), 1))
 		v.add_light(vip.p, 20.0, 40.0, Color(1.0, 0.8, 0.3), 0.5)
@@ -3806,6 +3836,7 @@ func draw_room(v):
 	SiteFinale.draw(self, v)
 	SiteStealth.draw(self, v)
 	SiteBunker.draw(self, v)
+	SiteOffer.draw(self, v)
 	for e in enemies:
 		if not e.dead and visible_at(e.p, 30.0):
 			draw_enemy(v, e)
@@ -3817,8 +3848,8 @@ func draw_room(v):
 	for b in blasts:
 		v.add_light(b.p, ground_lift(b.p) + 16.0, float(b.r) * 2.2, Color(1.0, 0.65, 0.3), float(b.t) * 3.0)
 	draw_booms(v)
-	if not crew.is_empty():
-		acts.person(v, crew, 0.0, crew.p.y + 0.1, not crew.following)
+	if not crew.is_empty() and not crew.get("carried", false):
+		acts.person(v, crew, 0.0, crew.p.y + 0.1, not crew.following and not crew.get("lame", false), Color(0, 0, 0, 1), crew.get("lame", false))
 	for a in allies:
 		if visible_at(a.p, 30.0):
 			acts.person(v, a, deck_z, a.p.y + 0.1)
@@ -4088,6 +4119,7 @@ func feed_suit():
 	suit.set_place(str(mission.name), "%s  ·  %s" % [str(mission.get("site", "Derelict")), legal])
 	var hdr := "BOARDING" if ship_mode else "CONTRACT"
 	var obj: Array = [[objective_text(), Style.GOLD if objective.done else Color("#a7e2d6")]]
+	obj.append_array(SiteOffer.hud(self))
 	obj.append_array(SiteTwist.hud(self))
 	obj.append_array(SiteBeam.hud(self))
 	obj.append_array(SitePower.hud(self))
@@ -4141,6 +4173,8 @@ func feed_suit():
 				np = power.breaker
 			"hack":
 				np = near.term.p
+			"offer_cuff", "offer_lift", "offer_down":
+				np = near.at
 		at = world.position + (np - Vector2(0, 30.0)) * world.scale
 	if not acts.held.is_empty():
 		# clear of the work itself: under your feet

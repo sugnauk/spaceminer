@@ -124,7 +124,7 @@ func active() -> Dictionary:
 func hidden_lock() -> String:
 	if int(st().done) < HIDDEN_NEED:
 		return "Known faces only: finish a Contract Hub job first"
-	return ""
+	return g.dilemmas.dark_text()
 
 func system_here() -> int:
 	return g.db.system_of(int(g.S.current))
@@ -159,6 +159,7 @@ func offers(key: String) -> Array:
 			var bo: Dictionary = g.bosses.offer(si)
 			if not bo.is_empty():
 				out.push_front(bo)
+		g.dilemmas.board(key, si, out)
 		s.offers[key] = out
 	return s.offers[key]
 
@@ -179,12 +180,12 @@ func make_offer(illegal: bool, force := "") -> Dictionary:
 			foe = f
 			break
 	# v0.60: this system's danger sets the tier (universe.mission_band, 0-based)
-	var tier := fit_tier(roll_tier())
+	var tier: int = g.dilemmas.tier_for(illegal, fit_tier(roll_tier()))
 	var ws := worlds_here()
 	var wi: int = ws[rng.randi() % ws.size()]
 	var s := st()
 	s.seq = int(s.seq) + 1
-	var base_pay: float = pay_for(tier) * (1.0 + 0.02 * float(g.db.planets[wi].get("tier", 0)))
+	var base_pay: float = pay_for(tier) * g.dilemmas.pay_mult(illegal) * (1.0 + 0.02 * float(g.db.planets[wi].get("tier", 0)))
 	var site: String = SITE_NAMES[rng.randi() % SITE_NAMES.size()]
 	var m := {"id": "g%d" % int(s.seq), "type": ty, "illegal": illegal, "foe": foe, "tier": tier, "wi": wi,
 		"reward": g.pay.tidy(minf(MAX_PAY, base_pay * float(td.pay) * (float(cu.get("illegal", 1.0)) if illegal else 1.0))), "seed": rng.randi(), "site": site,
@@ -219,6 +220,8 @@ func extras(m: Dictionary):
 		g.brief.roll_foot(m, r)
 	if g.get("twists") != null:
 		g.twists.roll_foot(m, r)
+	if g.get("dilemmas") != null:
+		g.dilemmas.roll(m)         # an offer partway through
 
 ## Mission record key for a contract (mission_log.gd).
 func log_key(m: Dictionary) -> String:
@@ -298,13 +301,13 @@ func surface_offer() -> Dictionary:
 	var ty: String = pick[1]
 	var td: Dictionary = SURFACE_TYPES[ty]
 	var foe := str(site.foe)
-	var tier := fit_tier(roll_tier(), g.db.system_of(g.sites.planet_of(site)))
+	var tier: int = g.dilemmas.tier_for(false, fit_tier(roll_tier(), g.db.system_of(g.sites.planet_of(site))))
 	var s := st()
 	s.seq = int(s.seq) + 1
 	var body: String = g.sites.body_name(site)
 	var fname := str(FOES[foe].name)
 	var m := {"id": "g%d" % int(s.seq), "type": ty, "illegal": false, "foe": foe, "tier": tier, "wi": g.sites.planet_of(site),
-		"reward": surface_pay(tier, float(td.pay)), "seed": rng.randi(), "site": str(site.name), "site_key": str(site.key),
+		"reward": surface_pay(tier, float(td.pay) * g.dilemmas.pay_mult(false)), "seed": rng.randi(), "site": str(site.name), "site_key": str(site.key),
 		"name": "%s: %s" % [str(td.name), str(site.name)]}
 	match ty:
 		"hunt":
@@ -490,7 +493,9 @@ func complete(loot_note := "") -> float:
 	var m := active()
 	if m.is_empty():
 		return 0.0
-	var pay := float(m.reward)
+	if g.dilemmas.sold(m):
+		return g.dilemmas.sell_out(m, loot_note)      # you took someone else's money for it
+	var pay: float = g.dilemmas.pay(m)
 	# missions play item 1: a met bonus objective pays extra; the debrief card
 	var extra: float = g.brief.foot_complete(m) if g.get("brief") != null else 0.0
 	pay += extra
@@ -506,6 +511,7 @@ func complete(loot_note := "") -> float:
 		g.loadout.drop_boxes(str(m.get("id", "")))
 	s.active = {}
 	_log(m, "done")
+	g.dilemmas.after(m)
 	g.bus.emit_event("contract", {"id": "ground:%s" % str(m.get("id", "")), "kind": "ground", "state": "done", "wi": int(m.wi), "illegal": bool(m.illegal), "type": str(m.get("type", "")), "foe": str(m.get("foe", ""))})
 	if m.has("story_job"):
 		g.story.on_ground(m, true)        # the story's board job pays
@@ -518,7 +524,7 @@ func crime(m: Dictionary):
 	if not bool(m.get("illegal", false)) or g.get("law") == null:
 		return
 	var si: int = g.db.system_of(int(m.wi))
-	var lvl: int = mini(g.law.MAX_WANTED, g.law.wanted(si) + (2 if str(m.type) in ["vault", "assassin"] else 1))
+	var lvl: int = mini(g.law.MAX_WANTED, g.law.wanted(si) + (2 if str(m.type) in ["vault", "assassin"] and str(m.get("dil_end", "")) != "take" else 1))
 	var added: int = lvl - g.law.wanted(si)
 	g.law.set_wanted(si, lvl)
 	if g.get("reputation") != null:
