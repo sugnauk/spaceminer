@@ -32,6 +32,10 @@ DIRT = {
     "gunmetal": ("gunmetal2", "soot", "steel2"), "gunmetal2": ("dark", "soot", "steel2"),
     "orange": ("orange2", "grime", "steel2"), "orange2": ("rust2", "grime", "steel2"),
     "stencil": ("atlas_cream2", "steel2", "steel2"), "red": ("war_red2", "grime", "steel"),
+    "rusty": ("rust2", "grime", "bare_metal"), "rust2": ("rust_streak", "soot", "steel2"), "olive": ("olive2", "grime", "steel2"),
+    "olive2": ("grime", "soot", "steel2"), "ochre": ("ochre2", "grime", "steel2"), "ochre2": ("rust2", "grime", "steel2"),
+    "blue2": ("corv_navy", "grime", "steel2"), "ivory": ("ivory2", "atlas_cream2", "steel"), "ivory2": ("atlas_cream2", "heat_gold", "steel2"),
+    "gold": ("gold2", "heat_gold", "steel"), "gold2": ("heat_gold", "grime", "steel2"), "white2": ("steel", "steel2", "gunmetal"),
     "hazard": ("heat_gold", "grime", "steel2"), "hazard_k": ("soot", "grime", "steel2"), "white": ("white2", "steel", "steel2"),
 }
 TABLE = np.zeros((3, 256), np.uint8)
