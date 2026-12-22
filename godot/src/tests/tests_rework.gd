@@ -8725,7 +8725,7 @@ func test_landings():
 	if sh != null:
 		ok(sh.ship_len > 40.0 and sh.ship_len < sh.V * 160.0 * sh.ShipLayout.hull_k("S"), "the shuttle is small-ship sized (%d wu long)" % int(sh.ship_len))
 		ok(sh.ramp_p.distance_to(sh.ship_pad.c) < sh.ship_len and sh.exit_p == sh.ramp_p, "you board at the shuttle's ramp")
-		ok(sh.rover == null, "no rover rides the shuttle")
+		ok(sh.mech == null, "no mech rides the shuttle")
 		# a ship bought down here swaps with it, both ways
 		g.S.hull_id = by_cls.S
 		sh._replace_ship()

@@ -793,7 +793,7 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 		if str(act.tool) != "gun":
 			drawn = -1
 	elif pose == "ride":
-		# on a rover: hands on the bars, guns on their straps
+		# in the mech: hands on the controls, guns on their straps
 		pose = "aim"
 		legs = "idle"
 		drawn = -1
