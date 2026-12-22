@@ -478,10 +478,10 @@ func generate_ship():
 			tiles[Vector2i(c + pad, r + pad)] = 1
 	solids.append_array(layout.solids)
 	# no ramp out here: the stern hatch is the airlock, shut behind you
-	layout.statics = layout.statics.filter(func(st): return str(st[0]) != "vx_int_ship_ramp")
+	layout.statics = layout.statics.filter(func(st): return not ShipPlan.is_piece(str(st[0]), "ramp"))
 	var hatch := Rect2(layout.tile(layout.ramp_c0, layout.deck) - Vector2(0, 4), Vector2((layout.ramp_c1 - layout.ramp_c0 + 1) * T, 8))
 	solids.append(hatch)
-	props.append(["vx_int_bulkhead", layout.tile(layout.cc, layout.deck), 0.0, SITE_SLOT, deck_z, layout.o.y + layout.deck * T + 1.0])
+	props.append([layout.mk("hatch"), layout.tile(layout.cc, layout.deck), 0.0, SITE_SLOT, deck_z, layout.o.y + layout.deck * T + 1.0])
 	for l in layout.lamps:
 		lamps.append(l)
 	# rooms: each run of rows of one kind
