@@ -328,6 +328,23 @@ class Hull(V.Model):
         return self.export(name, blend=blend, preview=preview, pad=2)
 
 
+def auger(m, x0, y, z, r, L):
+    """Spiral drill head pointing forward: steel cone wound with a bright
+    cutting thread. Both sides, mirrored."""
+    dy, dz = m.AY - y, m.Z - z
+    rr = np.hypot(dy, dz)
+    t = (m.X - x0) / L
+    on = (t >= 0) & (t <= 1)
+    cone = r * (1 - np.clip(t, 0, 1)) ** 0.75
+    m.fill(on & (rr <= cone * 0.86 + 0.4), "opt_iron2")
+    turn = np.mod(np.arctan2(dz, dy) / (2 * np.pi) + (m.X - x0) / (L / 3.6), 1.0)
+    m.fill(on & (rr <= cone + 0.5) & (turn < 0.42), "steel")
+    m.fill(on & (rr <= cone + 0.5) & (rr > cone - 0.5) & (turn < 0.14), "white2")
+    m.fill((t > 0.93) & (t <= 1.03) & (rr <= 0.9), "laser")
+    for s in (1, -1):
+        m.anchor("muzzle", x0 + L, y * s)
+
+
 SKULL = ["..#########..",
          ".###########.",
          "#############",

@@ -1,6 +1,6 @@
 bump: minor
 
-- Every small and medium ship is redrawn with about twice the detail and stronger shapes, plus the Dreadminer. Size, stats and prices are the same.
+- Every ship you can fly, from the Skiff to the Worldbreaker, is redrawn with about twice the detail and stronger shapes. Size, stats and prices are the same.
 - They look used, too: chipped paint, grime, rust streaks and soot, with pipes, hatches and machinery across their hulls.
 - The Mule is a new round-backed hauler with three cargo drums.
 - Fitted ship guns, turrets, radiators and sensor dishes are redrawn to match, on every ship.

@@ -10,6 +10,8 @@ hulls they replace. Run from the repo root:
   vx_ship_dreadminer  Optimus miner     (L)
   small hulls         fine_small.py, fine_fighters.py
   medium hulls        fine_medium.py
+  large hulls         fine_large.py
+  capital hulls       fine_capital.py
 """
 import os
 import sys
@@ -18,11 +20,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import numpy as np  # noqa: E402
 
+import fine_capital  # noqa: E402
 import fine_fighters  # noqa: E402
+import fine_large  # noqa: E402
 import fine_medium  # noqa: E402
 import fine_small  # noqa: E402
 import fine_wear  # noqa: E402
-from fine_kit import Hull, SKULL, pchip  # noqa: E402
+from fine_kit import Hull, SKULL, auger, pchip  # noqa: E402
 
 
 def cargo(m, pts):
@@ -215,23 +219,6 @@ def nomad():
 # ---------------------------------------------------------- dreadminer
 
 
-def auger(m, x0, y, z, r, L):
-    """Spiral drill head pointing forward: steel cone wound with a bright
-    cutting thread. Both sides, mirrored."""
-    dy, dz = m.AY - y, m.Z - z
-    rr = np.hypot(dy, dz)
-    t = (m.X - x0) / L
-    on = (t >= 0) & (t <= 1)
-    cone = r * (1 - np.clip(t, 0, 1)) ** 0.75
-    m.fill(on & (rr <= cone * 0.86 + 0.4), "opt_iron2")
-    turn = np.mod(np.arctan2(dz, dy) / (2 * np.pi) + (m.X - x0) / (L / 3.6), 1.0)
-    m.fill(on & (rr <= cone + 0.5) & (turn < 0.42), "steel")
-    m.fill(on & (rr <= cone + 0.5) & (rr > cone - 0.5) & (turn < 0.14), "white2")
-    m.fill((t > 0.93) & (t <= 1.03) & (rr <= 0.9), "laser")
-    for s in (1, -1):
-        m.anchor("muzzle", x0 + L, y * s)
-
-
 def dreadminer():
     """A foundry with teeth: two armoured jaws carrying drill heads round a
     burning maw, slab-sided yellow armour over black iron, ore bins under a
@@ -360,7 +347,7 @@ def dreadminer():
     return m
 
 
-MODELS = {"vx_ship_kestrel": kestrel, "vx_ship_nomad": nomad, "vx_ship_dreadminer": dreadminer, **fine_small.MODELS, **fine_fighters.MODELS, **fine_medium.MODELS}
+MODELS = {"vx_ship_kestrel": kestrel, "vx_ship_nomad": nomad, "vx_ship_dreadminer": dreadminer, **fine_small.MODELS, **fine_fighters.MODELS, **fine_medium.MODELS, **fine_large.MODELS, **fine_capital.MODELS}
 # how used each ship looks (fine_wear.py): fittings, then wear() settings
 USED = {
     "kestrel": (80, dict(dirt=1.2, chips=1.3, rust=0.8)),
@@ -377,6 +364,10 @@ USED = {
     "halberd": (110, dict(dirt=1.2, chips=1.4, rust=0.8)), "lancer": (90, dict(dirt=1.2, chips=1.4, rust=0.8)),
     "packhorse": (110, dict(dirt=0.95, chips=1.0, rust=1.2)), "lodestar": (120, dict(dirt=1.0, chips=1.0, rust=1.1)),
     "scrapjaw": (110, dict(dirt=1.4, chips=1.5, rust=1.8)),
+    "forge": (90, dict(dirt=1.4, chips=1.3, rust=1.6)), "tender": (120, dict(dirt=1.0, chips=1.0, rust=0.6)),
+    "harrow": (110, dict(dirt=1.3, chips=1.4, rust=0.8)), "paragon": (170, dict(dirt=1.1, chips=1.3, rust=0.7)),
+    "bastion": (170, dict(dirt=1.3, chips=1.4, rust=1.4)), "monarch": (170, dict(dirt=0.9, chips=1.0, rust=0.5)),
+    "leviathan": (170, dict(dirt=1.0, chips=1.1, rust=1.3)), "worldbreaker": (200, dict(dirt=1.4, chips=1.4, rust=1.6)),
     "sparrow": (44, dict(dirt=1.1, chips=1.0, rust=0.6)),
 }
 
