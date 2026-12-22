@@ -2,6 +2,11 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.218.0 (2026-12-22)
+
+- New field engineering contract, "Realign the relay": a safe, enemy-free laser mirror chamber you solve on foot. Carry and turn mirror cubes, steer the beams into receivers to open doors, and mind that your own suit blocks the beam.
+- Five hand-picked chambers to start, each with a par; finish at par for a tidy-work note.
+
 ## v0.217.0 (2026-12-22)
 
 - Fleet battles now have objectives. Once the line moves, stop torpedo bombers before they reach your flagship, or destroy the repair frigate patching up the enemy line. Each one pays at once, fills your war charge and weakens the other side.
