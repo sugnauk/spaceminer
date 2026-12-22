@@ -100,7 +100,7 @@ func draw_voxel(v, wi: int):
 			v.put(wm, x.p, float(x.p.x) * 0.013, 1.0)
 	# job board salvage wrecks
 	for o in g.S.contracts.active:
-		if str(o.kind) == "salvage" and int(o.planet) == wi:
+		if str(o.kind) == "salvage" and int(o.planet) == wi and not o.has("sweep"):
 			var jm := salvage_model(o)
 			if d.visible(o.site, 80.0) and not d.behind(o.site) and v.has_sprite(jm):
 				v.put(jm, o.site, float(o.id) * 0.7, 1.4)

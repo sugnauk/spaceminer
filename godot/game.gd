@@ -116,6 +116,7 @@ var contraband
 var merchant
 var plots
 var salvage
+var junk                    # satellites and orbital debris to salvage (src/careers/orbit_junk.gd)
 var explore
 var merc
 var haul                    # v0.38 loader drones and loose cargo in space
@@ -408,6 +409,8 @@ func _ready():
 	stores.register(plots)
 	salvage = Salvage.new(self)
 	stores.register(salvage)
+	junk = preload("res://src/careers/orbit_junk.gd").new(self)
+	stores.register(junk)
 	explore = Explore.new(self)
 	stores.register(explore)
 	merc = Merc.new(self)

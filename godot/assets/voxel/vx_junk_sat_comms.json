@@ -1,0 +1,13 @@
+{
+ "name": "vx_junk_sat_comms",
+ "voxel": 1.5,
+ "w": 144,
+ "h": 40,
+ "pad": 1,
+ "depth": 37,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.6,
+ "true_shade": true
+}
