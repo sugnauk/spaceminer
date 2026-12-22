@@ -6143,8 +6143,8 @@ func test_guided_start():
 	ok(not gm.is_empty() and bool(gm.get("tutorial", false)) and str(gm.site_key) == str(site.key) and int(gm.tier) == 1, "guided: a tier-1 ground contract there is taken for you")
 	ok(str(gm.foe) == "bandit" and str(site.foe) == "bandit", "guided: the first ground fight is against bandits at a bandit-held site (the playtest's fair first fight)")
 	ok(gs.objective()[1].contains(str(site.name)) and gs.act_text("land") == "Land", "guided: the card names the site and offers to land")
-	ok(g.waypoint != null and (g.waypoint as Vector2).distance_to(g.landing.corridor(str(site.body))) < 1.0, "guided: the waypoint points at the descent corridor")
-	g.S.player = g.landing.corridor(str(site.body))
+	ok(g.waypoint != null and (g.waypoint as Vector2).distance_to(g.landing.site_pos(str(site.key))) < 1.0, "guided: the waypoint points at the site")
+	g.S.player = g.landing.site_pos(str(site.key))
 	g.S.credits = maxf(float(g.S.credits), 5000.0)
 	gs._act()                        # the card's Land button
 	gs.check(0.1)
@@ -9340,6 +9340,50 @@ func test_landings():
 	ok(L.in_corridor() != "terra", "outside the corridor there is no Terra prompt")
 	g.S.player = L.moon_pos(sel, terra) + Vector2(0, L.moon_radius(sel) * 0.5)
 	ok(L.in_corridor() == "selka", "flying over Selka puts you in its corridor")
+	# --- every site has its own spot, the same on the map, the globe and in flight
+	var far_ok := true
+	var over_ok := true
+	var terra_sites: Array = L.sites_on("terra").filter(func(s): return L.beacons.known(s))
+	for a in terra_sites:
+		for b in terra_sites:
+			if str(a.key) != str(b.key) and L.site_pos(str(a.key)).distance_to(L.site_pos(str(b.key))) < L.Beacons.R * 2.0:
+				far_ok = false
+		g.S.player = L.site_pos(str(a.key))
+		over_ok = over_ok and L.beacons.here() == str(a.key) and str(g.interact.current().get("site", "")) == str(a.key)
+		if g.planet_view != null and g.camera != null:
+			var cam: Vector2 = g.camera.position
+			g.camera.position = g.S.player
+			g.planet_view.set_planet(terra)
+			over_ok = over_ok and L.beacons.foot(str(a.key)).distance_to(g.S.player) < 4.0
+			g.camera.position = cam
+	ok(terra_sites.size() >= 3 and far_ok, "landing zones on a planet never overlap")
+	ok(over_ok, "over a site's light you land at that site, and its spot on the globe is right under you")
+	var click: Vector2 = L.site_pos(camp) + Vector2(40, 30)
+	# --- the end of a trip: a short countdown, then down
+	var B = L.beacons
+	g.S.player = L.site_pos(lz)
+	g.set_waypoint(L.site_pos(lz))
+	B.step(0.1)
+	ok(B.bound == lz, "the autopilot is bound for the site the waypoint stands on")
+	g.waypoint = null
+	g.ship.autopilot = false
+	B.step(0.1)
+	ok(B.land_t > 0.0 and not L.landed(), "arriving starts the countdown")
+	for _k in 40:
+		B.step(0.1)
+	ok(L.landed_site() == lz, "and lands you there")
+	L.take_off()
+	L.st().visited.erase(lz)
+	g.S.player = L.site_pos(lz)
+	B.step(5.0)
+	ok(not L.landed(), "flying over a site by hand never lands you")
+	g.set_waypoint(L.site_pos(lz))
+	B.step(0.1)
+	g.ship.autopilot = false
+	B.step(0.1)
+	ok(B.land_t < 0.0 and B.bound == "", "taking the stick on the way calls the landing off")
+	g.waypoint = null
+	ok(L.beacons.snap(click) == L.site_pos(camp) and L.beacons.snap(L.site_pos(camp) + Vector2(5000, 0)) != L.site_pos(camp), "a waypoint set near a site snaps to it")
 	# --- a landing: fee, landed state, hand-off, events off
 	g.S.player = L.corridor("terra", terra)
 	var cr := float(g.S.credits)

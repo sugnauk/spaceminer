@@ -1686,7 +1686,7 @@ func do_action(a: String):
 			notify("Weapons free: you can fire on lawful ships (that is a crime)" if pilot.weapons_free else "Weapons safe: hostiles only", Color("#ffb347") if pilot.weapons_free else Color("#8fe07a"))
 
 func set_waypoint(p: Vector2):
-	waypoint = p
+	waypoint = landing.beacons.snap(p) if landing != null else p
 	ship.autopilot = true
 	notify(controls.fill("Waypoint set: autopilot engaged (any thrust cancels, {use} resumes)"))
 

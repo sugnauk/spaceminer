@@ -220,6 +220,12 @@ func _draw_inner():
 		if not inside(ep):
 			ep = c + (ep - c).normalized() * (R - 5.0)
 		ci.draw_circle(ep, (2.6 + sin(g.time * 5.0)) * mk, ecol, true, -1.0, true)
+	# landing sites on this planet and its moons (planets/site_beacons.gd)
+	for b in g.landing.bodies(wi):
+		for st in g.landing.sites_on(b.key):
+			var sq := to_map(g.landing.site_pos(str(st.key)))
+			if g.landing.beacons.known(st) and inside(sq):
+				ci.draw_circle(sq, 2.2 * mk, g.landing.beacons.COLS.get(str(st.kind), Color("#7fd3ff")), true, -1.0, true)
 	if g.waypoint != null:
 		var wp := to_map(g.waypoint)
 		ci.draw_arc(wp, 4.0, 0, TAU, 16, Color("#f6e3a6"), 1.5, true)
