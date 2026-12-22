@@ -2679,7 +2679,7 @@ func test_autoplay():
 	var dt := 1.0 / 30.0
 	var t := 0.0
 	g.settings.assist = true
-	var eq_slot := "cargo"
+	var eq_slot := "tractor"    # the cheapest first part (1,500 CR)
 	var auto_check := -1.0
 	var earned_at_check := 0.0
 	# v0.77: what the run has gained in ore: sales, plus ore held by you,
