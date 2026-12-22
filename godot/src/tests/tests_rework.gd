@@ -4678,8 +4678,11 @@ func test_base_cargo():
 	cb.store("base", "ore:6", 24)
 	rm.cargo.step(0.5)
 	ok(rm.cargo.busy() and rm.cargo.crates.any(func(c): return not bool(c.shown)), "new crates wait for the drones")
+	var crowd := false
 	for i in range(200):
 		rm.cargo.step(0.1)
+		crowd = crowd or rm.cargo.drones.filter(func(d): return bool(d.ramp)).size() > 1
+	ok(not crowd, "one drone at a time works the ramp")
 	ok(not rm.cargo.busy() and rm.cargo.crates.all(func(c): return bool(c.shown)), "the drones carry them into place")
 	rm.player.p = away
 	for st in rm.stations:

@@ -16,7 +16,7 @@ const VX_DIR := "res://assets/voxel/"
 ## Sprite groups by first use, most urgent first. Mode-only art (the exchange
 ## interior, surface) loads when that mode is entered instead.
 const PLAN := ["vx_ship_", "vx_station", "vx_base_", "vx_crusher", "vx_refinery", "vx_drone_", "vx_unit_", "vx_struct_",
-	"vx_cargo", "vx_build_", "vx_hub_", "vx_link_", "vx_rust_", "vx_vharr_", "vx_concord_", "vx_war_",
+	"vx_cargo", "vx_cs_", "vx_build_", "vx_hub_", "vx_link_", "vx_rust_", "vx_vharr_", "vx_concord_", "vx_war_",
 	"vx_wreck_", "vx_lm_", "vx_dec_", "vx_mega_"]
 const MODE_ART := {"station_interior": ["vx_int_", "vx_sh_", "vx_chr_", "vx_holo_", "vx_bot_"], "hangar": ["vx_int_", "vx_chr_", "vx_ship_", "vx_bot_"], "ship_aboard": ["vx_int_", "vx_chr_", "vx_ship_", "vx_bot_"]}
 ## Rock images up to this size are cheap (about 2 ms) and are still built on
@@ -162,7 +162,7 @@ func want_space_art(wi := -1):
 	var vw = g.vworld
 	# the station ring and its furniture show on every planet (about 14 MB);
 	# faction ships and outposts come from what earlier visits learned
-	var base: Array = [vw.hull_name()] + names_with([vw.deck().hub_name(wi), "vx_base_deck_", "vx_base_lot_", "vx_station_dish", "vx_crusher", "vx_cargo", "vx_refinery", "vx_drone_",
+	var base: Array = [vw.hull_name()] + names_with([vw.deck().hub_name(wi), "vx_base_deck_", "vx_base_lot_", "vx_base_bit_", "vx_base_plinth_", "vx_station_dish", "vx_crusher", "vx_cargo", "vx_refinery", "vx_drone_",
 		"vx_struct_", "vx_unit_", "vx_hub_", "vx_link_", "vx_dec_", "vx_mega_", "vx_fit_"])
 	var w: Dictionary = g.S.worlds[wi]
 	for u in w.units:
