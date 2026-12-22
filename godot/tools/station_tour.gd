@@ -2,7 +2,8 @@ extends SceneTree
 ## Dev tool: several screenshots of one station in one run, much quicker
 ## than station_shot.gd once each.
 ##   xvfb-run godot --path godot -s res://tools/station_tour.gd -- out_dir SYSTEM_KEY floor:x:y[:zoom] ...
-## x and y are tiles on that floor (a station has one, 0); zoom 0.25 takes in
+## x and y are tiles on that floor (a station has one, 0); zoom 1 is what you see in
+## the game, 0.3 takes in
 ## most of a station; floor:busy stands you in its thickest crowd. Add "bench" to print frame times too.
 
 var game: Node
@@ -14,6 +15,7 @@ var at := -1
 var since := 0
 var t0 := 0
 var bench := false
+var zoom0 := 0.0                # the station's own zoom
 
 func _initialize():
 	var args := OS.get_cmdline_user_args()
@@ -95,5 +97,7 @@ func _process(_dt: float) -> bool:
 		room.enter_floor(n[0])
 	room.player.p = room.at(n[0], n[1], n[2]) if n[1] >= 0.0 else busiest(room)
 	room.cam = room.player.p
-	room.ZOOM = 4.2 * float(n[3])
+	if zoom0 == 0.0:
+		zoom0 = room.ZOOM
+	room.ZOOM = zoom0 * float(n[3])
 	return false

@@ -1,10 +1,10 @@
 {
  "name": "vx_sm_leg",
  "voxel": 1.5,
- "w": 20,
- "h": 28,
+ "w": 36,
+ "h": 50,
  "pad": 1,
- "depth": 74,
+ "depth": 150,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},

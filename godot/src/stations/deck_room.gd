@@ -439,7 +439,7 @@ func draw_statics_chunk(v, f: int, r: Rect2):
 	var vt: float = v.view_tan
 	_draw_outside(v, f, r)
 	# a tile at height z is drawn z * vt further up
-	for st in _near(0, Rect2(r.position - Vector2(40, 40), r.size + Vector2(80, 200)), f):
+	for st in _near(0, Rect2(r.position - Vector2(40, 40), r.size + Vector2(80, 300)), f):
 		if r.grow(34.0).has_point((st[1] as Vector2) - Vector2(0, float(st[4]) * vt)):
 			v.put(st[0], st[1], st[2], 1.0, tint(st[3]), st[4], st[5])
 	var c := r.get_center()
