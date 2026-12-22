@@ -45,7 +45,7 @@ const GRID_ISLES := {"armoury": [[2, 4, 18, 2]], "workshop": [[4, 2, 7, 4]], "qu
 	"trophy": [[1, 2, 8, 4]], "hydro": [[1, 2, 3, 5], [6, 2, 3, 5]], "reactor": [[2, 1, 6, 5]], "lifesup": [[1, 1, 8, 4]], "ore": [[2, 1, 17, 5]]}
 ## Trenches: [x, y, length, 0 east-west or 1 north-south]; negative x and y
 ## count from the far side, length 0 runs to the far wall.
-const HUB_TRENCH := {"armoury": [[0, 2, 0, 0]], "workshop": [[0, 1, 0, 0]], "paint": [[0, 1, 0, 0]], "hydro": [[3, 0, 0, 1], [6, 0, 0, 1]],
+const HUB_TRENCH := {"armoury": [[0, 2, 0, 0]], "workshop": [[0, 1, 13, 0]], "paint": [[0, 1, 0, 0]], "hydro": [[3, 0, 0, 1], [6, 0, 0, 1]],
 	"cargo": [[1, -5, 0, 0]]}
 const GRID_TRENCH := {"armoury": [[0, 2, 0, 0]], "ore": [[0, 7, 0, 0]], "hydro": [[5, 0, 0, 1]], "reactor": [[0, 6, 0, 0]], "lifesup": [[0, 5, 0, 0]]}
 const BAY_TRENCH := [[2, 1, -3, 1], [-3, 1, -3, 1]]

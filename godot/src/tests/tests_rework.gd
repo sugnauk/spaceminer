@@ -6812,14 +6812,31 @@ func test_crafting_v26():
 	ok(float(F.brawler.dmg) > float(best.dmg) and float(F.navbreakfast.spd) > float(best.spd) and float(F.habstew.cut) > float(best.cut), "meals buff more than anything bought")
 	ok(cr.of_kind("meal").all(func(b): return float(F[str(b.food)].mins) >= float(best.mins)), "and last at least as long")
 	# ---- the bench window and where it is
+	for i in range(g.db.res_count):
+		g.S.discovered[str(i)] = true
 	var bench = load("res://src/ui/win_crafting.gd").Bench.new(g, null, "station")
 	var tabs_ok := true
-	for tb in cr.TABS:
-		bench.tab = tb
-		bench.rebuild()
-		tabs_ok = tabs_ok and bench.box.get_child_count() > 4
-	ok(tabs_ok, "the bench window has its five tabs")
+	for tb in bench.kiosk_tabs():
+		bench.pick_tab(str(tb[0]))
+		var shown: Array = bench.box.find_children("*", "Button", true, false).filter(func(q): return q.has_meta("bp"))
+		tabs_ok = tabs_ok and not shown.is_empty() and bench.view != null and bench.pick != ""
+	ok(tabs_ok and bench.kiosk_tabs().size() >= 4, "every page of the bench shows cards and the piece in the middle")
+	bench.pick_tab("mods")
+	ok(bench.cards().size() == cr.MOD_MODEL.size(), "mods are one card each, not one per grade")
 	bench.free()
+	# ---- ship parts are built on the bench too
+	var part: Dictionary = cr.parts().filter(func(q): return not g.S.owned[str(q.slot)].has(int(q.eq)))[0]
+	g.salvage.st().bps[str(part.key)] = true
+	for r in part.mats:
+		g.S.stock[int(r)] = int(part.mats[r])
+	cr.st().queue = []
+	cr.pin(str(part.key))
+	ok(not cr.pin_line().is_empty() and str(cr.pin_line().value_text) == "READY", "a followed piece shows on the tracker")
+	ok(cr.craft(str(part.key), "workshop") and g.S.stock[int(part.mats.keys()[0])] == 0, "a ship part goes on the bench and takes its materials")
+	ok(cr.pinned() == "" and cr.lock(str(part.key), "workshop") != "", "it is followed no more, and can't be queued twice")
+	cr.step(9999.0)
+	ok(g.S.owned[str(part.slot)].has(int(part.eq)) and str(cr.tray()[0]) == str(part.key), "it is yours when it's done, and lies on the tray")
+	ok((cr.bps() + cr.parts()).all(func(q): return cr.suit_of(q).size() == 1 or FileAccess.file_exists("res://assets/voxel/%s.json" % cr.model(q))), "everything the bench makes has a model")
 	g.S.hull_owned = [0]
 	g.S.hull_id = 0
 	g.home.dev_full()
@@ -8712,18 +8729,9 @@ func test_hub_apps():
 	for i in range(g.db.res_count):
 		g.S.discovered[str(i)] = true
 	ui.open("refine")
-	var crafts := 0
-	for b in ui.body.find_children("*", "Button", true, false):
-		if (b as Button).text == "Craft":
-			crafts += 1
-	ok(ui.tab == "craft_bench" and crafts > 0, "the Bench page lists ship gear from stock with Craft buttons (%d)" % crafts)
+	ok(ui.tab == "craft_bench" and ui.body.get_child_count() > 6, "the Bench page lists the queue and the parts you can build")
+	ok(not ui.body.find_children("*", "Button", true, false).any(func(b): return b.text == "Craft"), "building itself happens at a bench")
 	ui.close()
-	var bench = load("res://src/ui/win_crafting.gd").Bench.new(g, null, "station")
-	var refine := false
-	for b in bench.box.find_children("*", "Button", true, false):
-		refine = refine or (b as Button).text.begins_with("Make ship gear")
-	ok(refine, "the bench kiosk links to ship gear from stock")
-	bench.free()
 
 ## v0.28 (#98): the Visor HUD in flight, the Suit HUD on foot, cards in
 ## place of HUD boxes and rebindable comms answers.

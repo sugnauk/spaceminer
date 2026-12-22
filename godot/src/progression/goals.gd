@@ -584,11 +584,13 @@ func reveal_recipes():
 
 ## Up to two lines for the HUD tracker: the goal, then its next step.
 func tracker_lines() -> Array:
+	var pin: Dictionary = g.crafting.pin_line() if g.get("crafting") != null else {}
+	var first: Array = [] if pin.is_empty() else [pin]
 	var p := plan_current()
 	if p.is_empty():
 		var cl := corp_level()
-		return [{"text": "Corp level %d" % int(cl.level), "progress": cl.frac, "value_text": "%s/%s XP" % [g.fmt(cl.xp), g.fmt(cl.next)], "color": Color("#7fe6ff")}]
-	var out: Array = [{"text": str(p.def.title), "progress": float(p.frac), "value_text": "READY" if p.ready else "%d%%" % int(p.frac * 100.0), "color": Color("#7be07b") if p.ready else Color("#ffd27a")}]
+		return first + [{"text": "Corp level %d" % int(cl.level), "progress": cl.frac, "value_text": "%s/%s XP" % [g.fmt(cl.xp), g.fmt(cl.next)], "color": Color("#7fe6ff")}]
+	var out: Array = first + [{"text": str(p.def.title), "progress": float(p.frac), "value_text": "READY" if p.ready else "%d%%" % int(p.frac * 100.0), "color": Color("#7be07b") if p.ready else Color("#ffd27a")}]
 	var st := next_step(p)
 	if not st.is_empty():
 		out.append(st)
@@ -628,13 +630,13 @@ func next_step(p: Dictionary) -> Dictionary:
 		return {"text": str(p.locks[0]), "progress": 0.0, "value_text": "", "color": Color("#ff9a6a")}
 	for n in p.items:
 		if int(n.short) > 0:
-			var what := "plants making it" if running() and n.made else ("craft it at Ship > Recipes (X)" if n.made else buy_text(int(n.res)))
+			var what := "plants making it" if running() and n.made else ("build it at a crafting bench" if n.made else buy_text(int(n.res)))
 			return {"text": "%s · %s" % [str(g.db.res(int(n.res)).name), what], "progress": float(n.have) / float(n.need),
 				"value_text": "%d/%d" % [int(n.have), int(n.need)], "color": Color("#9fe8ff")}
 	if not p.credits_ok:
 		return {"text": "Credits", "progress": clampf(float(g.S.credits) / float(p.def.credits), 0.0, 1.0),
 			"value_text": "%s/%s" % [g.fmt(float(g.S.credits)), g.fmt(float(p.def.credits))], "color": Color("#ffd27a")}
-	return {"text": "Everything ready: craft it at Ship > Recipes (X)", "progress": 1.0, "value_text": "", "color": Color("#7be07b")}
+	return {"text": "Everything ready: build it at a crafting bench", "progress": 1.0, "value_text": "", "color": Color("#7be07b")}
 
 # ------------------------------------------------------- crafting bench
 ## Bench recipes (content CRAFT): a 3x3 grid of [res, n] or null. Output is
@@ -684,6 +686,8 @@ func craft_lock(c: Dictionary) -> String:
 		return "Buy the " + str(g.plans.def(str(c.plan)).name)
 	if c.has("eq") and g.S.owned[str(c.eq[0])].has(int(c.eq[1])):
 		return "Already built"
+	if c.has("eq") and g.get("crafting") != null and g.crafting.queued(str(c.key)):
+		return "On the bench now"
 	if c.has("eq") and g.get("salvage") != null and not g.salvage.has_bp(str(c.key)):
 		return "Blueprint needed: salvage derelicts and wrecks"
 	return ""
@@ -695,6 +699,18 @@ func can_craft(c: Dictionary, times := 1) -> bool:
 	for k in m:
 		if int(g.S.stock[int(k)]) < int(m[k]) * times:
 			return false
+	return true
+
+## A ship part off the bench (crafting.gd): it is yours to fit. False if you
+## already have it.
+func gear_made(c: Dictionary) -> bool:
+	var own: Array = g.S.owned[str(c.eq[0])]
+	if own.has(int(c.eq[1])):
+		return false
+	own.append(int(c.eq[1]))
+	state().crafted = int(state().get("crafted", 0)) + 1
+	add_xp(gear_xp(c) / 8.0, g.S.player)
+	cache = {}
 	return true
 
 ## Craft at the bench: instant, materials only. Returns how many were made.

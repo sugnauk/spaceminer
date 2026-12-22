@@ -27,10 +27,14 @@ extends RefCounted
 ##    second) cost 60-90% of the shop price where one exists; unique items
 ##    are craft-only. tools/content.py checks it, and so do the tests.
 ##
+##  * Ship parts: gear made from stock (content CRAFT) goes through
+##    the same queue; goals.gd still owns its recipes and locks.
+##
 ## Where: the home base workshop's bench (everything but cooking), the home
 ## garden's galley and a ship's galley (cooking), the bench aboard your ship
 ## and station fabricators in the Ordnance Depot (everything but cooking).
-## UI: src/ui/win_crafting.gd.
+## UI: src/ui/win_crafting.gd; the bench in your workshop, which shows the
+## piece being built: src/stations/craft_bench.gd.
 ##
 ## State: S.crafting (store).
 
@@ -39,18 +43,22 @@ const Refit := preload("res://src/core/refit.gd")
 var g
 var store_key := "crafting"
 
-const TABS := ["mods", "weapons", "munitions", "hides", "cooking", "blueprints"]
-const TAB_NAMES := {"mods": "Ship mods", "weapons": "Weapons", "munitions": "Munitions", "hides": "Hides", "cooking": "Cooking", "blueprints": "Blueprints"}
-const KIND_TAB := {"mod": "mods", "weapon": "weapons", "munition": "munitions", "hide": "hides", "meal": "cooking"}
+const TABS := ["mods", "parts", "weapons", "munitions", "hides", "cooking"]
+const TAB_NAMES := {"mods": "Ship mods", "parts": "Ship parts", "weapons": "Guns", "munitions": "Missiles & rounds", "hides": "Hunter's gear", "cooking": "Cooking"}
+const KIND_TAB := {"mod": "mods", "part": "parts", "weapon": "weapons", "munition": "munitions", "hide": "hides", "meal": "cooking"}
 ## What each crafting spot can make.
 const CTX_TABS := {
-	"workshop": ["mods", "weapons", "munitions", "hides", "blueprints"],
-	"station": ["mods", "weapons", "munitions", "hides", "blueprints"],
-	"ship": ["mods", "weapons", "munitions", "hides", "blueprints"],
-	"galley": ["cooking", "blueprints"],
+	"workshop": ["mods", "parts", "weapons", "munitions", "hides"],
+	"station": ["mods", "parts", "weapons", "munitions", "hides"],
+	"ship": ["mods", "parts", "weapons", "munitions", "hides"],
+	"galley": ["cooking"],
 }
 const CTX_NAMES := {"workshop": "Home workshop", "station": "Station fabricator", "ship": "Ship's bench", "galley": "Galley"}
 const MAX_QUEUE := 3
+## The model each mod, shell and hide shows, on the screen and on the bench.
+const MOD_MODEL := {"rate": "laser", "speed": "engine", "turn": "aux", "regen": "cooling", "cargo": "cargo", "mining": "cutter", "hull": "refine"}
+const PART_MODEL := {"weapon": "laser", "tractor": "tractor", "scanner": "range", "cargo": "cargo", "engine": "engine", "reactor": "reactor", "cooling": "cooling", "aux": "aux", "bay": "droneTech"}
+const TRAY_MAX := 2              # finished pieces left on the tray to see
 ## Chance that a source gives a blueprint.
 const DROP := {"vault": 0.75, "boss": 0.6, "derelict": 0.25, "wreck": 0.05, "mission": 1.0}
 const SPECIAL_MISSILES := ["emp", "cluster"]
@@ -100,7 +108,7 @@ func bps() -> Array:
 
 func bp(key: String) -> Dictionary:
 	if _bp.is_empty():
-		for b in bps():
+		for b in bps() + parts():
 			_bp[str(b.key)] = b
 	return _bp.get(key, {})
 
@@ -110,7 +118,46 @@ func listed() -> Array:
 	return bps().filter(func(b): return has(str(b.key)) or b.get("known", false) or not (b.sources as Array).is_empty())
 
 func of_kind(kind: String) -> Array:
+	if kind == "part":
+		return parts().filter(func(b): return g.goals.craft_known(g.goals.craft_by_key(str(b.key))))
 	return listed().filter(func(b): return str(b.kind) == kind)
+
+## Ship gear made from stock (content CRAFT, goals.gd craft_list) as bench
+## blueprints. They unlock through salvage.gd, some also need a plan.
+var _parts: Array = []
+func parts() -> Array:
+	if _parts.is_empty():
+		for c in g.goals.craft_list():
+			if not c.has("eq"):
+				continue
+			var tier: int = g.goals.craft_tier(c)
+			var e: Dictionary = g.db.eq(str(c.eq[0]), int(c.eq[1]))
+			_parts.append({"key": str(c.key), "kind": "part", "name": str(e.name), "desc": str(e.desc), "tier": tier, "slot": str(c.eq[0]), "eq": int(c.eq[1]),
+				"mats": g.goals.craft_mats(c), "time": 30.0 + 15.0 * tier, "price": 0, "sources": ["derelict"]})
+	return _parts
+
+## The model of a blueprint's item ("" when it is worn: suit_of()).
+func model(b: Dictionary) -> String:
+	match str(b.get("kind", "")):
+		"mod":
+			return "vx_sh_part_" + str(MOD_MODEL.get(str(b.stat), "aux"))
+		"part":
+			return "vx_sh_part_" + str(PART_MODEL.get(str(b.slot), "aux"))
+		"weapon":
+			return "vx_int_gun_" + str(b.gun)
+		"munition":
+			return "vx_sh_mag_box" if ROUNDS.has(str(b.mun)) else "vx_sh_missiles"
+		"meal":
+			return "vx_int_food_" + str(b.food)
+		"hide":
+			if str(b.item) == "medpen":
+				return "vx_wb_medpens"
+	return ""
+
+## The armour a hide blueprint makes, as {slot: set} ({} for anything else).
+func suit_of(b: Dictionary) -> Dictionary:
+	var it := str(b.get("item", "")).split(":")
+	return {it[1]: it[2]} if it.size() > 2 and it[0] == "suit" else {}
 
 ## Resource index by name (-1 if unknown).
 func res_index(name: String) -> int:
@@ -130,6 +177,8 @@ func class_factor(hid: int) -> float:
 # ------------------------------------------------------------- blueprints
 
 func has(key: String) -> bool:
+	if str(bp(key).get("kind", "")) == "part":
+		return g.salvage.has_bp(key)
 	return st().bps.has(key) or bool(bp(key).get("known", false))
 
 func owned_count() -> int:
@@ -401,6 +450,10 @@ func lock(key: String, ctx: String, hid := -1) -> String:
 					used += 1
 			if not fitted(hid).has(stat) and not pending.has(stat) and used >= slots(hid):
 				return "All %d craft slots are full: scrap a mod first" % slots(hid)
+		"part":
+			var why: String = g.goals.craft_lock(g.goals.craft_by_key(key))
+			if why != "":
+				return why
 		"weapon":
 			if owns_gun(str(b.gun)) or not queued_for(hid, "weapon").filter(func(q): return str(q.gun) == str(b.gun)).is_empty():
 				return "You already own one"
@@ -456,6 +509,8 @@ func craft(key: String, ctx: String) -> bool:
 	for k in parts:
 		take_loot(str(k), int(parts[k]))
 	var t := craft_time(b, hid)
+	if pinned() == key:
+		st().pin = ""
 	st().queue.append({"key": key, "hull": hid, "left": t, "total": t})
 	g.notify("%s: %s started (%s)" % ["Cooking" if str(b.kind) == "meal" else "Crafting", str(b.name), time_text(t)], Color("#ffd27a"))
 	if g.get("audio") != null and not g.smoke:
@@ -505,6 +560,13 @@ func finish(j: Dictionary):
 			if hid == int(g.S.hull_id):
 				g.ship.compute()
 			msg = "%s fitted to your %s" % [str(b.name), str(g.db.hull(hid).name)]
+		"part":
+			if not g.goals.gear_made(g.goals.craft_by_key(str(b.key))):
+				# finished another way meanwhile (a goal): the materials come back
+				for r in b.mats:
+					g.S.stock[int(r)] = int(g.S.stock[int(r)]) + int(b.mats[r])
+				return
+			msg = "%s is ready to fit in the ship editor" % str(b.name)
 		"weapon":
 			var key := str(b.gun)
 			var where: String = g.personal.add_gun(key, 0)
@@ -546,9 +608,47 @@ func finish(j: Dictionary):
 				msg = "%s: no room to store it, so you ate it" % str(b.name)
 			st()["cooked"] = int(st().get("cooked", 0)) + 1    # v0.27 achievements
 	st().made = int(st().made) + 1
+	var tr: Array = tray()
+	tr.push_front(str(j.key))
+	st()["tray"] = tr.slice(0, TRAY_MAX)
 	g.notify("Crafted: " + msg, Color("#8fe07a"))
-	if g.get("goals") != null and g.goals.has_method("add_xp"):
+	if str(b.kind) != "part" and g.get("goals") != null and g.goals.has_method("add_xp"):
 		g.goals.add_xp(craft_cost(b, int(j.get("hull", g.S.hull_id))) / 12.0)
+
+## The last things made, newest first (blueprint keys).
+func tray() -> Array:
+	return (st().get("tray", []) as Array).duplicate()
+
+## Is this blueprint waiting on the bench?
+func queued(key: String) -> bool:
+	return st().queue.any(func(j): return str(j.key) == key)
+
+## Follow one blueprint's materials on the tracker ("" for none).
+func pin(key: String):
+	st()["pin"] = "" if str(st().get("pin", "")) == key else key
+
+func pinned() -> String:
+	return str(st().get("pin", ""))
+
+## The pinned blueprint as a tracker line ({} for none).
+func pin_line() -> Dictionary:
+	var b := bp(pinned())
+	if b.is_empty():
+		return {}
+	var m := mats_for(b)
+	var need := 0
+	var got := 0
+	for r in m:
+		need += int(m[r])
+		got += mini(have(int(r)), int(m[r]))
+	for k in b.get("loot", {}):
+		need += int(b.loot[k])
+		got += mini(loot_have(str(k)), int(b.loot[k]))
+	for k in b.get("ing", {}):
+		need += int(b.ing[k])
+		got += mini(food_have(str(k)), int(b.ing[k]))
+	var f := float(got) / maxf(1.0, need)
+	return {"text": "Craft: " + str(b.name), "progress": f, "value_text": "READY" if got >= need else "%d / %d" % [got, need], "color": Color("#7be07b") if got >= need else Color("#7fe6ff")}
 
 func owns_gun(key: String) -> bool:
 	for gd in g.gear.body_guns() + g.gear.rack() + (g.loadout.stowed() if g.get("loadout") != null else []):

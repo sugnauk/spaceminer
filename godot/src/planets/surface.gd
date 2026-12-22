@@ -36,6 +36,7 @@ const ShipLayout := preload("res://src/stations/ship_layout.gd")
 const Refit := preload("res://src/core/refit.gd")
 const SKY_SHADER := preload("res://shaders/surface_sky.gdshader")
 const CityShop := preload("res://src/planets/city_shop.gd")
+const CraftWin := preload("res://src/ui/win_crafting.gd")
 const CrowdTalk := preload("res://src/stations/crowd_talk.gd")
 const ShopItems := preload("res://src/stations/shop_items.gd")
 const ShopCard := preload("res://src/stations/shop_card.gd")
@@ -1765,7 +1766,7 @@ func use_kiosk(k: Dictionary):
 		"sf_contracts":
 			g.ui.open("c_onfoot")
 		"sf_fab":
-			g.ui.open("craft_bench")
+			open_modal(CraftWin.Bench.new(g, self, "station"))
 		"sf_outfit":
 			g.ui.open("inventory")
 		"sf_tower":
@@ -1855,6 +1856,11 @@ func open_shop(zone: String, workshop := false, section := ""):
 		m.on_bought = func(item):
 			if str(item.get("kind", "")) == "hull":
 				_replace_ship()
+	open_modal(m)
+
+func open_modal(m):
+	if modal != null and is_instance_valid(modal) and modal != m:
+		modal.queue_free()
 	modal = m
 	add_child(m)
 	g.audio.play("panel", Vector2.ZERO, -4.0)

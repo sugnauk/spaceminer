@@ -49,6 +49,7 @@ const Panels := preload("res://src/stations/base_panels.gd")
 const ShipEditor := preload("res://src/stations/ship_editor.gd")
 const Follow := preload("res://src/onfoot/companion_follow.gd")
 const Style := preload("res://src/ui/ui_style.gd")
+const CraftBench := preload("res://src/stations/craft_bench.gd")
 const CraftWin := preload("res://src/ui/win_crafting.gd")
 const Armoury := preload("res://src/stations/armoury_wall.gd")
 const ShipLayout := preload("res://src/stations/ship_layout.gd")
@@ -130,6 +131,7 @@ var crate_spots: Array = []     # [pos, order]
 var holo_tables: Array = []     # room points for the ops holo
 var editor_at := Vector2.INF    # the ship editor's table
 var editor_holo                 # the outline over it (ship_editor.gd Hologram)
+var bench = null                # the crafting bench's arms (craft_bench.gd)
 var paint_spot: Array = []      # v0.181 paint bays: [booth centre, west arm, east arm]
 var obs_views: Array = []       # v0.182 observation decks' glass floors (world rects)
 var under: Node2D               # draws what you see through the glass (draw_under)
@@ -993,14 +995,19 @@ func build_workshop(r: Dictionary):
 	var pc := at(r, 8.0, 3.8)
 	service_bay(pc, rs)
 	add_station("workshop", at(r, 8.0, 6.3), r, "Ship editor: parts, guns, mods, repairs")
-	add_prop("vx_at_workbench", at(r, 16.5, 0.85), rs, 0.0, Vector2(64, 20))
-	add_station("craft", at(r, 16.5, 2.1), r, "Crafting bench: ship mods, weapons, munitions")
+	craft_bench(at(r, 16.4, 1.1), r)
 	add_prop("vx_at_tool_cart", at(r, 19.9, 2.4), rs, 0.0, Vector2(28, 16))
 	suit_bench(at(r, 18.4, 4.3), r)
 	dress(r)
 	add_prop("vx_at_bookshelf", at(r, 12.3, 0.4), rs, 0.0, Vector2(48, 12))      # v0.184
 	npcs.append({"p": at(r, 13.0, 3.6), "model": "folk", "job": "engineer", "do": "work", "slot": rs, "face": PI, "t": 1.5})
 	cosy.append([at(r, 16.5, 1.4), T * 2.6, InteriorLight.WARM, 0.9])
+
+## The crafting bench: two robot arms build what you queue (craft_bench.gd).
+func craft_bench(p: Vector2, r: Dictionary):
+	add_prop("vx_wb_bench", p, int(r.slot), 0.0, CraftBench.SOLID)
+	bench = CraftBench.new(g, p, int(r.slot))
+	add_station("craft", p + Vector2(0, 36), r, "Crafting bench: ship mods, parts, missiles, hunter's gear")
 
 ## The armour bench: a suit on its stand, where what you own is raised to
 ## Mk III (creator.gd "bench").
@@ -1371,8 +1378,7 @@ func build_room(r: Dictionary, berth: Dictionary):
 		"workshop":
 			service_bay(at(r, 7.5, 4.0), rs)
 			add_station("workshop", at(r, 7.5, 6.3), r, "Ship editor: parts, guns, mods, paint, repairs")
-			add_prop("vx_int_craft_bench", at(r, 17.0, 1.0), rs, 0.0, Vector2(50, 20))
-			add_station("craft", at(r, 17.0, 2.2), r, "Crafting bench: ship mods, weapons, munitions")
+			craft_bench(at(r, 17.0, 1.1), r)
 			add_prop("vx_int_fuel_cart", at(r, 19.5, 5.6), FLOOR_SLOT, 0.0, Vector2(26, 16))
 			add_prop("vx_int_rack", at(r, 13.2, 0.6), FLOOR_SLOT, 0.0, Vector2(26, 12))
 			suit_bench(at(r, 17.0, 4.6), r)
@@ -2020,6 +2026,8 @@ func draw_room(v):
 			if s2 != null:
 				v.put(m2, pp, PI * 0.5 + sin(t * 0.25) * 0.5, minf(90.0 / (Voxel.dims(s2).x * V), 1.0), tint(PAINT_SLOT), 8.0 + depth.rise(pp), pp.y + 0.5)
 			v.add_light(pp, 30.0, 100.0, paint_col(), 0.7)
+	if bench != null and visible_at(bench.p, 90.0, 30.0):
+		bench.draw(v, t, depth.rise(bench.p), tint(bench.slot))
 	if cargo != null:
 		cargo.draw(v, t)
 	draw_armoury(v)
