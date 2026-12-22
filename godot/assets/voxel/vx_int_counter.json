@@ -1,10 +1,10 @@
 {
  "name": "vx_int_counter",
  "voxel": 1.5,
- "w": 34,
- "h": 12,
+ "w": 70,
+ "h": 26,
  "pad": 1,
- "depth": 9,
+ "depth": 27,
  "volume_atlas": true,
  "anchors": {
   "lights": [
@@ -36,5 +36,6 @@
    ]
   ]
  },
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }
