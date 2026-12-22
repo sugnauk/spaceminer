@@ -174,6 +174,8 @@ func window(e: Dictionary) -> bool:
 func hud(e: Dictionary) -> Dictionary:
 	if e.get("boarded", false):
 		return {"text": "GET CLEAR", "sub": "The %s is coming apart" % str(def(str(e.story)).ship), "f": 1.0}
+	if g.battle.pod_on():
+		return {"text": "BRACE FOR IMPACT", "sub": "Boarding the " + str(def(str(e.story)).ship), "f": 1.0}
 	return {"text": "BOARD THE FLAGSHIP", "sub": g.controls.fill("{interact} fires your boarding pod at the ") + str(def(str(e.story)).ship), "f": 1.0}
 
 func prompt() -> Dictionary:

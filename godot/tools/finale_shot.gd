@@ -41,6 +41,7 @@ func _process(_dt: float) -> bool:
 		g.settings[g.devmode.KEY] = true
 		g.settings[g.devmode.GOD] = true
 		preload("res://src/onfoot/foot_bot.gd").dev_kit(g, "late")
+		g.goals.cards.clear()
 		g.finale.dev_start(chain, "" if spot == "hail" else ("open" if spot in SPACE else "aboard"))
 		g.comms.clear()
 	if frame <= 30:
@@ -73,6 +74,7 @@ func _ready_at(n: int) -> bool:
 	return big == 5 and _shoot()
 func _space(g, e: Dictionary) -> bool:
 	last += 1
+	g.goals.cards.clear()
 	match spot:
 		"hail":
 			if last == 60:
