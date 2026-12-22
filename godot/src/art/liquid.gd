@@ -27,6 +27,7 @@ const ROW0 := 224                # palette row of WATER (voxlib.LIQ0)
 const OF_BED := {28: WATER, 43: WATER, 66: MURK, 51: ACID, 53: LIT, 49: LAVA, 83: ICE, 96: VIOLET}
 const GLOWS := [ACID, LIT, LAVA, VIOLET]
 const SMALL := 3.0               # the mirror layer is this many times smaller than the screen
+const FINE := 0.75                # one of the water's own voxels (world units): a pixel of the layer below
 const REACH := 4                 # tiles back from the bank that still show in the water
 const HEADROOM := 150.0          # world units above the view the layer covers
 const FLOW := 12.5               # world units a second the plain stream runs east (liq_sheets)
@@ -57,6 +58,9 @@ var wet := PackedByteArray()     # per tile: 1 = open liquid
 var vp: SubViewport
 var layer                        # the mirror layer's Voxel
 var picks: Array = []            # this frame's draws for it
+var deep: SubViewport            # what swims under the surface, a pixel a voxel of the water
+var deep_layer                   # its Voxel
+var swim: Array = []             # this frame's swimmers (sink)
 var seen := false                # water in view
 var tick := 0
 var stones: Array = []           # in the streams: [pos, radius]
@@ -154,10 +158,18 @@ func _in_view() -> bool:
 				return true
 	return false
 
+## Draw this under the surface, not on it (the arguments of Voxel.put). Call it
+## from the scene's draw.
+func sink(name: String, pos: Vector2, angle: float, scale: float, lift: float):
+	if wet.is_empty():
+		return                        # a dry bed
+	swim.append([name, pos, angle, scale, Color(0, 0, 0, 1), lift])
+
 ## Once a frame, after the camera moved.
 func step(dt: float):
 	if wet.is_empty():
 		return
+	swim = []
 	if tick % 8 == 0:
 		seen = _in_view()
 		if seen and vp == null:
@@ -172,6 +184,8 @@ func step(dt: float):
 	if not seen:
 		if vp != null:
 			vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		if deep != null:
+			deep.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		return
 	_wade(dt)
 	if not fresh:
@@ -185,6 +199,36 @@ func step(dt: float):
 	layer.position = -r.position * k
 	layer.view_tan = sc.vox.view_tan
 	mat.set_shader_parameter("mirror_rect", Vector4(r.position.x, r.position.y, float(vp.size.x) / k.x, float(vp.size.y) / k.y))
+
+## The layer of what swims: only there once something does.
+func _dive():
+	mat.set_shader_parameter("deep_k", 0.0 if swim.is_empty() else 1.0)
+	if swim.is_empty():
+		return
+	if deep == null:
+		deep = SubViewport.new()
+		deep.transparent_bg = true
+		deep.disable_3d = true
+		sc.add_child(deep)
+		deep_layer = Voxel.new(null)
+		deep_layer.show_behind_parent = false
+		deep_layer.sprites = sc.vox.sprites
+		deep_layer.material = sc.vox.material.duplicate()
+		deep_layer.material.set_shader_parameter("xray_k", 0.0)
+		deep_layer.draw_fn = func(v):
+			for s in swim:
+				v.put(s[0], s[1], s[2], s[3], s[4], s[5])
+		deep.add_child(deep_layer)
+		mat.set_shader_parameter("deep", deep.get_texture())
+	var r: Rect2 = sc.view_rect.grow(12.0)
+	r.position = (r.position / FINE).floor() * FINE       # texels lie on the water's own voxels
+	deep.size = Vector2i((r.size / FINE).ceil()).max(Vector2i(8, 8))
+	deep_layer.scale = Vector2.ONE / FINE
+	deep_layer.position = -r.position / FINE
+	deep_layer.view_tan = sc.vox.view_tan
+	mat.set_shader_parameter("deep_rect", Vector4(r.position.x, r.position.y, deep.size.x * FINE, deep.size.y * FINE))
+	deep.render_target_update_mode = SubViewport.UPDATE_ONCE
+	deep_layer.queue_redraw()
 
 func _build():
 	vp = SubViewport.new()
@@ -207,6 +251,7 @@ func _build():
 ## where the shader looks for it. It folds the picture over at the bank, so
 ## something further back is that much lower in the water.
 func _pick(queue: Array):
+	_dive()
 	picks = []
 	for q in queue:
 		var pic: bool = q[2] is Rect2
@@ -214,7 +259,7 @@ func _pick(queue: Array):
 		if not sc.view_rect.grow(130.0).has_point(at_p):
 			continue
 		if not pic and float(q[6]) * Voxel.VOXEL * float(q[4]) < 20.0 and at(at_p):
-			continue                  # fish and lilies lie flat on it
+			continue                  # lilies lie flat on it
 		var edge := bank_of(at_p)
 		if edge == INF:
 			continue

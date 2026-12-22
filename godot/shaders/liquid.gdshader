@@ -13,6 +13,9 @@ render_mode unshaded;
 uniform sampler2D mirror : filter_linear, repeat_disable, hint_default_transparent;   // what stands on the banks (liquid.gd)
 uniform vec4 mirror_rect = vec4(0.0, 0.0, 1.0, 1.0);   // the world it covers
 uniform float mirror_k = 0.0;
+uniform sampler2D deep : filter_nearest, repeat_disable, hint_default_transparent;    // what swims under it (liquid.gd), a texel a voxel
+uniform vec4 deep_rect = vec4(0.0, 0.0, 1.0, 1.0);
+uniform float deep_k = 0.0;
 uniform vec3 sky : source_color = vec3(0.45, 0.6, 0.75);
 uniform vec3 cloud : source_color = vec3(0.8, 0.85, 0.9);
 uniform float neon = 0.0;                    // a city's lights down in the water
@@ -90,7 +93,15 @@ void fragment() {
 			float broken = smoothstep(0.25, 0.70, liq_noise(vec2(x * 0.6, w.y * 0.22 - TIME * 0.8)));
 			over += sign_col * neon * long * broken * (kind == 9 ? 1.5 : 1.2);
 		}
-		vec3 col = liq_color(kind, w, w + wv.xy * 16.0, wv, shore, lum, refl, over, TIME);
+		vec4 sunk = vec4(0.0);
+		if (deep_k > 0.0) {
+			// bent by the ripples; its shadow lies on the bed beyond it
+			vec2 q = at + wv.xy * 9.0 - deep_rect.xy;
+			sunk = texture(deep, q / deep_rect.zw);
+			sunk.rgb /= max(sunk.a, 0.01);
+			lum *= 1.0 - 0.6 * texture(deep, (q - vec2(4.0, 7.0)) / deep_rect.zw).a * (1.0 - sunk.a);
+		}
+		vec3 col = liq_color(kind, w, w + wv.xy * 16.0, wv, shore, lum, refl, over, sunk, TIME);
 		col = mix(col, LIQ_FOAM[kind] * clamp(lum, 0.35, 1.0), step(0.38, ring) * 0.55);
 		COLOR = vec4(col, 1.0);
 	} else if (a > 233.5 && a < 246.0) {

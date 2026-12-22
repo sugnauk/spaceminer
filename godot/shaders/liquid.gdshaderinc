@@ -81,8 +81,9 @@ float liq_caustic(vec2 w, float t) {
 // Its colour. shore: voxels to the nearest bank; lum: how bright the light
 // is here; refl: what it mirrors (rgb, how much of it is there); sky: what
 // it mirrors where nothing stands; cw: where on the bed the light falls
-// (w, pushed about by the waves, scaled up in small basins).
-vec3 liq_color(int kind, vec2 w, vec2 cw, vec4 wv, float shore, float lum, vec4 refl, vec3 sky, float t) {
+// (w, pushed about by the waves, scaled up in small basins). sunk: what
+// swims here below the surface, as the light finds it (rgb, how much of it).
+vec3 liq_color(int kind, vec2 w, vec2 cw, vec4 wv, float shore, float lum, vec4 refl, vec3 sky, vec4 sunk, float t) {
 	vec4 pr = LIQ_PRM[kind];
 	float edge = 1.0 - smoothstep(0.0, 15.0, shore + (wv.z - 0.5) * 9.0);
 	if (kind == 5) {
@@ -106,8 +107,10 @@ vec3 liq_color(int kind, vec2 w, vec2 cw, vec4 wv, float shore, float lum, vec4 
 		c *= 0.80 + 0.4 * floor(wv.z * 6.0) / 6.0;
 	}
 	vec3 lit = c * mix(lum, 1.0, pr.x) + LIQ_EDGE[kind] * pr.x * 0.35 * wv.z;
+	// seen through the water: its colour, and less of it the deeper it swims
+	lit = mix(lit, mix(sunk.rgb * (LIQ_EDGE[kind] * 0.3 + 0.68), lit, 0.15), sunk.a);
 	// more of a mirror where the surface tips away from the camera
-	float k = pr.y * clamp(0.62 + wv.y * 2.2, 0.25, 1.0) * (1.0 - edge * 0.35);
+	float k = pr.y * clamp(0.62 + wv.y * 2.2, 0.25, 1.0) * (1.0 - edge * 0.35) * (1.0 - sunk.a * 0.75);
 	lit = mix(lit, mix(sky, refl.rgb, refl.a), k * mix(0.62, 1.0, refl.a));
 	if (LIQ_WEB[kind] > 0.0) {
 		// light focused on the bed: clear in the shallows, faint far down.
