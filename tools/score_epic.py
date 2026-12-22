@@ -18,6 +18,7 @@ here; the soundfont plays the orchestra, the synths and drums are made below.
   python3 tools/score_epic.py                 everything
   python3 tools/score_epic.py vharr rust      just those themes
   python3 tools/score_epic.py stings
+  python3 tools/score_epic.py story           the pieces of Act 2
   python3 tools/score_epic.py --check         does every tune fit its chords?
 """
 import os, subprocess, sys, tempfile, wave
@@ -60,6 +61,30 @@ THEMES = {
         "B": ("Am Em B Em Am Em F B", "C5:3 E5:1 | B4:3 G4:1 | D#5:2 F#5:1 D#5:1 | E5:4 | A5:2 E5:2 | G5:2 B4:2 | C5:1 F5:1 A5:1 F5:1 | D#5:2 F#5:2")},
 }
 
+# Act 2 of the story (score.gd LOOPS says what plays where). The song keeps the
+# Vharr theme's bars and tempo, so it can be trapped inside their battle music.
+STORY = {
+    # forty voices that all breathe at the same moment
+    "song": {"bpm": 84, "form": "AABA",
+        "A": ("Cm Eb Ab Eb Fm Db Gb Cm", "G4:4 | Eb4:2 G4:2 | Ab4:4 | G4:4 | Ab4:2 C5:2 | Ab4:3 F4:1 | Gb4:4 | Eb4:2 C4:2"),
+        "B": ("Ab Eb Fm Eb Ab Gb Db Cm", "C5:4 | Bb4:4 | Ab4:2 C5:2 | G4:4 | Eb5:4 | Db5:2 Bb4:2 | Ab4:4 | G4:4")},
+    # every voice in the foundry at once
+    "moot": {"bpm": 116, "form": "AABA", "A": THEMES["rust"]["A"], "B": THEMES["rust"]["B"]},
+    # inside something asleep
+    "brood": {"bpm": 72, "form": "AAB",
+        "A": ("Cm Cm Db Db Cm Cm Gb Cm", "r:4 | r:2 C4:2 | r:4 | Db4:4 | r:4 | r:2 G3:2 | Gb4:4 | r:4"),
+        "B": ("Fm Fm Cm Cm Db Db Gb Cm", "r:4 | Ab3:4 | r:4 | G4:4 | r:2 Ab4:2 | F4:4 | Gb4:4 | r:4")},
+    # eighty seconds, as long as the charges burn
+    "escape": {"bpm": 96, "form": "ABCD",
+        "A": ("Cm Cm Ab G Cm Cm Fm G", "r:4 | r:4 | C4:3 Eb4:1 | D4:4 | r:4 | G4:3 F4:1 | Ab4:2 F4:2 | G4:4"),
+        "B": ("Cm Eb Ab Bb Cm Eb Ab G", "C5:3 G4:1 | Bb4:2 G4:2 | C5:3 Eb5:1 | D5:4 | C5:3 G4:1 | Bb4:2 Eb5:2 | C5:3 Ab4:1 | B4:4"),
+        "C": ("Fm Cm Db Ab Fm Cm Db G", "Ab4:2 C5:2 | Eb5:3 C5:1 | Db5:2 F5:2 | Eb5:4 | F5:2 C5:2 | Eb5:3 G5:1 | F5:2 Db5:2 | D5:4"),
+        "D": ("Cm Ab Fm G Cm Ab Db G", "Eb5:2 C5:2 | Eb5:2 Ab5:2 | F5:3 Ab5:1 | G5:4 | Eb5:1 G5:1 C5:2 | Ab5:3 Eb5:1 | F5:2 Db5:2 | G5:4")},
+    # the whole room waiting for you
+    "choice": {"bpm": 66, "form": "A",
+        "A": ("Ab Eb Fm Cm Ab Eb Db Db Ab Eb Fm Cm Db Ab Eb Eb", "r:4 | G4:4 | r:4 | Eb4:2 G4:2 | Ab4:4 | G4:4 | r:4 | F4:4 | C5:4 | Bb4:4 | Ab4:2 C5:2 | G4:4 | F4:4 | Eb4:4 | r:4 | r:4")},
+}
+
 def note(s):
     return NAMES[s[:-1]] + 12 * (int(s[-1]) + 1)
 
@@ -77,7 +102,7 @@ def root(c):
 class Theme:
     """A theme laid out along its form, and helpers that write parts for it."""
     def __init__(self, name):
-        d = THEMES[name]
+        d = THEMES.get(name) or STORY[name]
         self.name, self.beat = name, 60.0 / d["bpm"]
         self.chords, self.tune, self.secs = [], [], []
         at = 0.0
@@ -396,6 +421,57 @@ def war(name, t, b):
             (sf(b, 61, [(s + q, .35, m, v) for s, _, c in t.chords for q, v in ((0, 105), (1.5, 95), (2.75, 90)) for m in triad(c)]), -20, .2, .35), (sf(b, 56, t.mel([1, 2, 3], 0, 5)), -18, .2, .45), (sf(b, 57, t.mel([2, 3], -12, 10)), -19, -.25, .4),
             (sf(b, 27, t.mel([0], 0, 0)), -21, -.2, .5), (sf(b, 116, t.hits([(0, 45, 105), (2.5, 50, 90), (3.5, 52, 80)])), -20, 0, .4), (roll(t, b), -26, .1, .3), (crash(t, b, range(n)), -29, .1, .4)]
 
+def breath(t, lo=45, hi=115):
+    """Everyone breathing in and out together, once every two bars."""
+    c = []
+    for k in range(int(t.beats / 8)):
+        c += [(k * 8, lo), (k * 8 + 3, hi), (k * 8 + 6, hi * .8), (k * 8 + 7.75, lo)]
+    return c
+
+def story(name, t, b):
+    n = len(t.secs)
+    if name == "song_calm":
+        return [(sf(b, 53, t.pads(None, 0, 85), cc=breath(t)), -20, 0, .9), (sf(b, 53, t.mel(None, 0, 5), cc=breath(t, 80, 120)), -18, -.15, .8), (sf(b, 52, t.mel([1, 2, 3], 12, -20), cc=breath(t)), -23, .25, .9),
+            (sf(b, 53, t.mel(None, -12, 0), cc=breath(t, 70, 120)), -20, .3, .7), (sf(b, 52, t.pads([2, 3], 12, 60), cc=breath(t)), -25, 0, .9), (sf(b, 42, [(s, d, root(c), 60) for s, d, c in t.chords if t.in_(s, [1, 2, 3])]), -25, -.2, .6),
+            (sf(b, 14, [(s + 2, 3, triad(c)[1] + 12, 45) for s, d, c in t.chords[::4]]), -33, .4, .9), (syn(b, t.pads(None, 0, 60, True), "sin", 1.6, 1, .9, 1.4, fc=700), -26, 0, .5)]
+    if name == "song_voices":       # behind glass, over the Vharr's drums
+        v = [(sf(b, 53, t.mel(None, 12, 15)), -18, -.4, 1), (sf(b, 52, t.mel(None, 12, 0)), -19, .4, 1), (sf(b, 53, t.mel(None, 0, 10)), -20, 0, .9)]
+        return [(filt(filt(x, 450, "high"), 3200), db, p, w) for x, db, p, w in v]
+    if name == "moot_calm":
+        return [(sf(b, 0, t.hits([(0, 36, 110), (2, 36, 100), (1, 39, 105), (3, 39, 110), (3.5, 39, 70)]), 128), -19, 0, .35), (sf(b, 116, t.hits([(0, 45, 100), (.75, 50, 60), (2, 45, 95), (3.5, 50, 75)])), -20, 0, .35),
+            (sf(b, 110, t.mel([0, 1, 3], 0, 5)), -18, .2, .35), (sf(b, 110, t.mel([1, 3], 12, -25)), -25, -.3, .4), (sf(b, 21, t.mel([2], 0, 10)), -18, -.2, .3), (sf(b, 21, t.pads(None, 0, 80)), -22, -.3, .3),
+            (sf(b, 25, t.run(.25, [0, 4, 3, 4, 1, 4, 3, 4], None, 0, 80)), -21, -.45, .2), (sf(b, 105, t.run(.5, [5, 4, 3, 4], [1, 2, 3], 0, 75)), -23, .45, .2), (sf(b, 32, t.run(1, [0, 1, 0, 1], None, 0, 100)), -18, 0, .1),
+            (sf(b, 52, t.mel([1, 3], -12, 10)), -20, 0, .4), (sf(b, 52, t.mel([3], 0, 0)), -22, .2, .4), (sf(b, 57, t.mel([3], -12, 0)), -22, -.2, .35), (drum(b, t.every([(1, 100), (3, 100)], [1, 2, 3]), clank()), -31, .4, .4)]
+    if name == "brood_calm":
+        beat2 = [(q, v) for k in range(int(t.beats / 4)) for q, v in ((k * 4, 1.0), (k * 4 + .6, .6))]
+        air = np.stack([filt(filt(rng.normal(size=b.N), 420), 90, "high") for _ in (0, 1)], 1) * (.5 - .5 * np.cos(2 * np.pi * np.arange(b.N) / (b.beat * 8 * SR)))[:, None] ** 2
+        return [(drum(b, beat2, boom()[: int(SR * .9)] * np.exp(-T(.9) / .25)), -16, 0, .35), (air, -27, 0, .4), (syn(b, [(s, d, 36, 80) for s, d, _ in t.chords], a=1.5, r=1.2, det=.012, fc=260), -24, 0, .3),
+            (sf(b, 53, t.mel(None, 12, -45)), -27, .3, 1), (sf(b, 44, t.pads([2], 12, 35)), -32, -.4, .7), (sf(b, 115, t.hits([(1.75, 70, 40), (2, 72, 30), (3.5, 68, 35)], [1, 2])), -36, .6, 1),
+            (sf(b, 14, [(s, 4, 78, 40) for s, _ in t.secs]), -36, -.5, 1)]
+    if name == "brood_war":
+        return [(drum(b, t.every([(0, 100), (.5, 60), (2, 100), (2.5, 60)]), kick()), -16, 0, .2), (sf(b, 116, t.hits([(0, 41, 110), (.75, 45, 80), (1.5, 41, 95), (2.25, 48, 80), (3, 41, 105), (3.5, 45, 90)])), -17, 0, .45),
+            (syn(b, t.run(.25, [0, 0, 1, 0], None, 0, 95, 15), a=.003, d=.1, s=.4, r=.04, det=.014, voices=7, fc=950), -18, 0, .1), (sf(b, 57, [(k * 4 + q, 1, m, 105) for k in range(int(t.beats / 4)) for q, m in ((0, 48), (1, 49), (2, 48), (3, 49))]), -21, .3, .4),
+            (sf(b, 44, t.pads(None, 12, 95)), -21, -.2, .4), (sf(b, 58, t.mel(None, -12, 20)), -20, 0, .4), (sf(b, 115, t.run(.25, [5, None, 5, 5], None, 12, 70)), -28, .4, .5), (sf(b, 52, t.pads([1, 2], 0, 105)), -21, 0, .6), (crash(t, b, range(n)), -29, 0, .5)]
+    if name == "escape":            # one more thing on the pile every twenty seconds
+        return [(syn(b, t.run(.25, [0, 0, 1, 0, 0, 1, 0, 0], None, 0, 95, 15), a=.003, d=.13, s=.5, r=.04, det=.012, voices=7, fc=1000), -18, 0, .05), (drum(b, t.every([(0, 100), (1, 80), (2, 100), (3, 80)]), kick()), -17, 0, .05),
+            (sf(b, 115, t.run(1, [5], None, 12, 85)), -27, .3, .4), (sf(b, 48, t.run(.25, [1, 3, 4, 3], None, 0, 85, 25, .7)), -21, -.35, .3), (sf(b, 116, t.hits([(0, 45, 110), (1.5, 50, 85), (2.5, 45, 100), (3.5, 52, 95)], lead := [1, 2, 3])), -18, 0, .4),
+            (sf(b, 60, t.mel(None, 0, 10)), -18, -.3, .4), (sf(b, 57, t.pads(lead, -12, 90, True)), -21, .3, .35), (drum(b, t.every([(1, 100), (3, 100)], [2, 3]), snare()), -19, 0, .35), (sf(b, 56, t.mel([2, 3], 0, 15)), -18, .25, .4),
+            (sf(b, 48, t.mel([2, 3], 12, 5)), -20, -.1, .4), (sf(b, 52, t.pads([3], 12, 120)), -17, 0, .55), (sf(b, 116, t.run(.25, [0, 0, 1, 0], [3], 0, 85)), -20, 0, .4), (roll(t, b), -23, .1, .4), (crash(t, b, range(n), 115), -26, .1, .5),
+            (riser(b, [(z - 6, z) for _, z in t.secs]), -26, 0, .3)]
+    return [(sf(b, 49, t.pads(None, 0, 60, True)), -21, 0, .7), (sf(b, 49, t.pads([0], 12, 40)), -26, .2, .8), (sf(b, 53, t.mel(None, 0, -20)), -21, 0, .9), (sf(b, 60, t.mel(None, 0, -45)), -26, -.3, .8),       # choice
+        (sf(b, 46, [(s, 3, m + 12, 45) for s, _, c in t.chords[::2] for m in (triad(c)[0],)]), -28, .4, .8), (syn(b, t.pads(None, -12, 60, True), a=2, r=1.6, fc=350), -25, 0, .4), (sf(b, 47, [(s, 2, root(c), 40) for s, _, c in t.chords[::4]]), -29, 0, .7)]
+
+STORY_LEVEL = {"song_calm": -21, "song_voices": -21, "moot_calm": -19, "brood_calm": -26, "brood_war": -18, "escape": -17, "choice": -23}
+
+def piece(name):
+    global rng
+    rng = np.random.default_rng(sum(map(ord, name)))
+    t = Theme(name.split("_")[0])
+    b = Buf(t.beat, t.n)
+    y = mix(b, story(name, t, b), STORY_LEVEL[name], name != "escape", 0.15 if name in ("escape", "song_calm", "choice") else 0.35)[: t.n]
+    write(name, y, 0)
+    return "%s  %.1f s  peak %.2f" % (name, t.n / SR, abs(y).max())
+
 def peak(name, t, b):
     """Over the war loop: everyone stands up."""
     n = len(t.secs)
@@ -458,6 +534,23 @@ def sting(name):
         ps = [(sf(b, 56, mel), -17, .3, .5), (sf(b, 60, up(mel, -12)), -17, -.3, .5), (sf(b, 61, ch), -19, 0, .45), (sf(b, 52, up(ch, 12)), -19, 0, .7), (sf(b, 48, up(ch, 12)), -20, 0, .5),
             (sf(b, 47, [(2 + k * .125, .125, 45, 50 + 8 * k) for k in range(8)] + [(3, 2, 38, 122)]), -19, 0, .5), (drum(b, [(3, 1)], boom()), -17, 0, .3), (sf(b, 48, [(3, 4, 49, 115)], 128), -24, 0, .6), (syn(b, ch, a=.02, r=.6, voices=7, det=.012, fc=3000), -22, 0, .4)]
         y = mix(b, ps, -16.0, False)
+    elif name.startswith("war_"):       # who you go to war with
+        if name == "war_vharr":         # the song, sung out loud
+            mel = [(0, 1.5, 67, 105), (1.5, .75, 63, 100), (2.25, .75, 67, 108), (3, 2, 68, 115), (5, 4, 72, 124)]
+            ch = [(0, 3, k, 90) for k in triad("Cm") + [48]] + [(3, 2, k, 105) for k in triad("Ab") + [44]] + [(5, 4, k, 118) for k in triad("C") + [36, 48]]
+            lead, big = (53, 60, 56, 48), 5
+        elif name == "war_concord":     # their own hymn gone cold
+            mel = [(0, 1, 62, 100), (1, 1, 69, 108), (2, 1.5, 74, 114), (3.5, .5, 72, 108), (4, 5, 70, 118)]
+            ch = [(0, 4, k, 90) for k in triad("Dm") + [38]] + [(4, 5, k, 115) for k in triad("Gm") + [43, 31]]
+            lead, big = (60, 57, 44), 4
+        else:                           # the hauler's song, and nobody singing along
+            mel = [(0, .75, 74, 95), (.75, .4, 72, 88), (1.15, .4, 70, 86), (1.6, 1.4, 67, 95), (3, 1, 69, 90), (4, 5, 66, 105)]
+            ch = [(3, 1, k, 80) for k in triad("Gm") + [43]] + [(4, 5, k, 110) for k in triad("D") + [38, 50]]
+            lead, big = (110, 58), 4
+        ps = [(sf(b, p, up(mel, -12 if p in (57, 58) else 0)), -18, x, .6) for p, x in zip(lead, (0, -.3, .3, -.1))]
+        ps += [(sf(b, 48, ch), -20, 0, .6), (sf(b, 52, up([c for c in ch if c[0] >= big], 0 if name != "war_vharr" else 12)), -20, 0, .7), (drum(b, [(big, 1)], boom()), -16, 0, .3), (sf(b, 116, [(0, 1, 43, 90), (big - 1, .5, 43, 100), (big - .5, .5, 43, 110), (big, 2, 43, 125)]), -18, 0, .5),
+            (sf(b, 48, [(big, 3, 49, 100)], 128), -27, 0, .6), (sf(b, 48, [(big - 2 + k * .125, .125, 38, 30 + 5 * k) for k in range(16)], 128), -24, .1, .5)]
+        y = mix(b, ps, -16.5, False)
     elif name == "defeat":
         mel = [(0, 2, 69, 90), (2, 1, 67, 85), (3, 1, 65, 82), (4, 4, 64, 78)]
         ch = [(0, 2, k, 80) for k in triad("F") + [41]] + [(2, 2, k, 76) for k in triad("Dm") + [38]] + [(4, 5, k, 72) for k in triad("Am") + [45]]
@@ -477,11 +570,11 @@ def sting(name):
 def up(notes, o):
     return [(b, d, m + o, v) for b, d, m, v in notes]
 
-STINGS = ["concord", "vharr", "rust", "oruun", "outlaw", "you", "city", "victory", "defeat", "titan"]
+STINGS = ["concord", "vharr", "rust", "oruun", "outlaw", "you", "city", "victory", "defeat", "titan", "war_vharr", "war_concord", "war_rust"]
 
 def check():
     """How much of each tune's length sits on its chords, and its range."""
-    for k in THEMES:
+    for k in list(THEMES) + list(STORY):
         t = Theme(k)
         on = sum(d for b, d, m, _ in t.tune if m % 12 in [x % 12 for x in triad(t.chord(b))])
         al = sum(d for _, d, _, _ in t.tune)
@@ -494,8 +587,11 @@ if __name__ == "__main__":
         check()
         raise SystemExit
     jobs = [(loop, (k, p)) for k in THEMES if not a or k in a for p in LEVEL]
+    jobs += [(piece, k) for k in STORY_LEVEL if not a or "story" in a]
     if not a or "stings" in a:
         jobs += [(sting, s) for s in STINGS]
+    elif "story" in a:
+        jobs += [(sting, s) for s in STINGS if s.startswith("war_")]
     with Pool(min(4, os.cpu_count() or 1)) as pool:
         for r in [pool.apply_async(f, (x,)) for f, x in jobs]:
             print(r.get(), flush=True)

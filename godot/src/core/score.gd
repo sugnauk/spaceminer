@@ -14,7 +14,18 @@ extends Node
 const DIR := "res://assets/music/score/"
 const THEMES := ["you", "concord", "vharr", "rust", "oruun", "outlaw"]
 const PARTS := ["calm", "war", "peak"]
-const STINGS := ["concord", "vharr", "rust", "oruun", "outlaw", "you", "city", "victory", "defeat", "titan"]
+const STINGS := ["concord", "vharr", "rust", "oruun", "outlaw", "you", "city", "victory", "defeat", "titan", "war_vharr", "war_concord", "war_rust"]
+## Pieces of the story, beside the clans' themes: the files of each one's
+## parts, the first always heard. cue() says when they play.
+const STORY := {
+	"song": ["song_calm"],                                        # the sixth ship's forty voices
+	"hunters": ["vharr_calm", "vharr_war", "song_voices"],        # the song trapped in the Vharr's
+	"moot": ["moot_calm"],
+	"brood": ["brood_calm", "brood_war"],                         # inside a war base, asleep and awake
+	"escape": ["escape"],                                         # as long as the charges burn
+	"choice": ["choice"],
+}
+const NO_REST := ["brood", "escape", "choice", "hunters"]
 const DB := -1.5
 const OFF := -60.0
 const UP := 1.4                # heat gained a second
@@ -52,7 +63,7 @@ var duck := 1.0                # the themes stand back for a sting
 func _init(audio):
 	au = audio
 	g = audio.g
-	for k in THEMES:
+	for k in THEMES + STORY.keys():
 		mix[k] = 0.0
 
 func _ready():
@@ -79,9 +90,10 @@ func player() -> AudioStreamPlayer:
 func theme_player(k: String) -> AudioStreamPlayer:
 	if not players.has(k):
 		var s := AudioStreamSynchronized.new()
-		s.stream_count = PARTS.size()
-		for i in range(PARTS.size()):
-			var o = load(DIR + "%s_%s.ogg" % [k, PARTS[i]])
+		var files: Array = STORY.get(k, PARTS.map(func(q): return "%s_%s" % [k, q]))
+		s.stream_count = files.size()
+		for i in range(files.size()):
+			var o = load(DIR + "%s.ogg" % files[i])
 			o.loop = true
 			s.set_sync_stream(i, o)
 		var p := player()
@@ -134,6 +146,7 @@ func read() -> Dictionary:
 func in_space() -> Dictionary:
 	var out := {"heat": 0.0, "foe": ""}
 	var wi := int(g.S.current)
+	var c := cue_space(wi)
 	var near := 1.0e18
 	for o in g.S.worlds[wi].get("warships", []):
 		if o.get("disabled", false) or not g.combat.foe_of_player(o):
@@ -148,6 +161,8 @@ func in_space() -> Dictionary:
 		out.heat = 1.0
 	else:
 		out.foe = ""
+	if c != "" and float(out.heat) >= 2.0:
+		return {"heat": 3.0, "foe": c}
 	var e: Dictionary = g.battle.cur
 	if not g.battle.live(e) or int(e.wi) != wi or str(e.bt.over) != "":
 		return out
@@ -168,6 +183,10 @@ func on_foot(room) -> Dictionary:
 	var out := {"heat": 0.0, "foe": ""}
 	if room == null or not is_instance_valid(room) or not "enemies" in room:
 		return out
+	if "fuse" in room and "squads" in room:      # warbase_raid.gd
+		if float(room.fuse) >= 0.0:
+			return {"heat": 3.0, "foe": "escape"}
+		return {"heat": 2.0 if room.alarm else 0.0, "foe": "brood" if room.alarm else ""}
 	var me: Vector2 = room.player.p
 	for e in room.enemies:
 		if e.dead:
@@ -190,11 +209,45 @@ func on_foot(room) -> Dictionary:
 			out.foe = "outlaw"
 	return out
 
+## A fight of the story's with music of its own: running shells in to the
+## Steadfast Accord, and the pack that came for the song.
+func cue_space(wi: int) -> String:
+	for s in g.S.worlds[wi].get("warships", []):
+		if s.has("wjob"):
+			for o in g.S.contracts.active:
+				if int(o.id) == int(s.wjob) and g.story.is_story(o) and str(o.kind) == "supply":
+					return faction_theme(str(o.faction))
+	for o in g.S.contracts.active:
+		if str(o.get("story", "")) == "the_hunt" and str(o.get("kind", "")) == "jumpers" and int(o.get("planet", -1)) == wi and not g.jobs.target_ship(o).is_empty():
+			return "hunters"
+	return ""
+
+## A quiet moment of the story's: the war you are about to choose, and the
+## rounds of The Hunt aboard the motherships.
+func cue() -> String:
+	if g.ui != null and g.ui.modal.visible and choosing():
+		return "choice"
+	var id: String = g.msiege.on_deck()
+	if id == "":
+		return ""
+	var o: Dictionary = g.story.round_at(id)
+	if o.is_empty() or str(o.get("story", "")) != "the_hunt":
+		return ""
+	return str({"ship:concord": "song", "ship:rust": "moot", "base:vharr": "brood"}.get(id, ""))
+
+## The card that is up asks who you go to war with.
+func choosing() -> bool:
+	var q: Dictionary = g.story.waiting()
+	return not q.is_empty() and (q.options as Array).any(func(b): return b.has("war"))
+
 ## Whose place this is: "" where the beds play alone (derelicts, bunkers and
 ## other sites that are meant to be lonely).
 func place_theme() -> String:
 	if g.S.is_empty():
 		return ""
+	var c := cue()
+	if c != "":
+		return c
 	var si: int = g.db.system_of(int(g.S.current))
 	var ex = g.exchange
 	if ex.inside():
@@ -214,7 +267,10 @@ func place_theme() -> String:
 	if g.scenes.in_mode():
 		if str(g.scenes.mode) == "sales_hall":
 			return faction_theme(g.reputation.station_faction(si))
-		var room = g.sites.scene()
+		var room = g.scenes.get("mode_node")
+		if room != null and is_instance_valid(room) and "fuse" in room and "squads" in room:
+			return "brood"
+		room = g.sites.scene()
 		if room != null and is_instance_valid(room):
 			return faction_theme(str(room.site.get("faction", "")))
 		return ""
@@ -273,7 +329,7 @@ func step(dt: float):
 	if heat > 0.0:
 		rest = 0.0
 		played = 0.0
-	elif theme != "" and rest <= 0.0:
+	elif theme != "" and rest <= 0.0 and not theme in NO_REST:
 		played += dt
 		if played >= length(theme) * PLAYS - FADE:
 			rest = REST
@@ -281,7 +337,7 @@ func step(dt: float):
 			turn += 1
 	var on := theme if rest <= 0.0 else ""
 	var war := heat >= 1.0
-	for k in THEMES:
+	for k in mix:
 		mix[k] = move_toward(float(mix[k]), 1.0 if k == on else 0.0, dt / (FADE_WAR if war else FADE))
 		_sound(k)
 
@@ -290,7 +346,7 @@ func look(r: Dictionary, place: String):
 	want = float(r.heat)
 	if want >= 1.0:
 		# one fight, one theme: a mixed crowd doesn't make it jump about
-		if str(r.foe) != "" and (foe == "" or str(r.foe) == "you" or (want >= 2.0 and hold <= 0.0)):
+		if str(r.foe) != "" and (foe == "" or str(r.foe) in ["you", "escape", "hunters"] or (want >= 2.0 and hold <= 0.0)):
 			foe = str(r.foe)
 		if want >= 2.0:
 			hold = HOLD
@@ -310,11 +366,13 @@ func _sound(k: String):
 		return
 	var p := theme_player(k)
 	if not p.playing:
-		p.play()
+		# the escape ends when the charges do, however late you hear it
+		var room = g.scenes.get("mode_node") if k == "escape" else null
+		p.play(clampf(length(k) - float(room.fuse), 0.0, length(k) - 1.0) if room != null and "fuse" in room and float(room.fuse) >= 0.0 else 0.0)
 	p.volume_db = DB + au.lin(sin(m * PI * 0.5) * duck)
 	var v := parts(heat)
-	for i in range(PARTS.size()):
-		p.stream.set_sync_stream_volume(i, maxf(OFF, au.lin(float(v[i]))))
+	for i in range(p.stream.stream_count):
+		p.stream.set_sync_stream_volume(i, maxf(OFF, au.lin(float(v[i]) if p.stream.stream_count > 1 else 1.0)))
 
 ## One of STINGS over the music, which stands back for it.
 func sting(k: String):
