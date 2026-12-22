@@ -62,24 +62,16 @@ static func build(s):
 			var p: Vector2 = s.room_spot(i, true)
 			if p != Vector2.INF:
 				s.spawn_enemy(p, i)
-	# one terminal by the hatch, one half way, one on the bridge
-	var logs: Array = []
-	var last: int = s.rooms.size() - 1
-	for n in range(LOGS):
-		var i: int = s.goal_room if n == LOGS - 1 else last - n * last / (LOGS - 1)
-		var p := _wall_spot(s, i, logs)
-		if p != Vector2.INF:
-			logs.append(p)
-			s.solids.append(Rect2(p - Vector2(9, 6), Vector2(18, 12)))
 	for i in fore:
 		var p: Vector2 = s.room_spot(i, true)
 		if p != Vector2.INF and not s.blocked(p, 12.0) and s.room_kind[i] in ["bridge", "hab", "crew", "med", "cell", "bay"]:
 			s.crates.append({"p": p, "rare": false, "open": false})
 			s.solids.append(Rect2(p - Vector2(10, 7), Vector2(20, 14)))
-	s.objective = {"kind": "dead", "p": logs[-1] if not logs.is_empty() else s.exit_p, "done": false, "taken": false, "logs": logs}
+	s.objective = {"kind": "dead", "p": s.exit_p, "done": false, "taken": false, "logs": []}
 	s.trim_crew()
 
-## Somewhere to stand a terminal: free, reachable from below, clear of others.
+## Somewhere to stand a terminal: free, clear of the others, and somewhere you
+## can walk to from the hatch.
 static func _wall_spot(s, i: int, others: Array) -> Vector2:
 	var best := Vector2.INF
 	for k in range(40):
@@ -88,14 +80,45 @@ static func _wall_spot(s, i: int, others: Array) -> Vector2:
 			continue
 		if others.any(func(q): return p.distance_to(q) < 60.0):
 			continue
-		if best == Vector2.INF or p.y < best.y:
+		if (best == Vector2.INF or p.y < best.y) and reach(s, p):
 			best = p
 	return best
 
-## Every bulkhead stands open.
+## Can you walk from the hatch to a terminal at p?
+static func reach(s, p: Vector2) -> bool:
+	var way: Array = s.foot_path(s.player.p, p + Vector2(0, 20))
+	var at: Vector2 = s.player.p
+	for i in range(way.size()):
+		if (i < way.size() - 1 and s.blocked(way[i], 3.0)) or at.distance_to(way[i]) > 60.0:
+			return false
+		at = way[i]
+	return not way.is_empty() and at.distance_to(p) < USE_R
+
+## Every bulkhead stands open. One terminal by the hatch, one half way, one on
+## the bridge.
 static func setup(s):
-	if applies(s) and not s.breach.is_empty():
-		s.SiteBreach.quiet(s)
+	if not applies(s):
+		return
+	s.SiteBreach.quiet(s)
+	s.build_ship_nav()
+	var logs: Array = s.objective.logs
+	var last: int = s.rooms.size() - 1
+	for n in range(LOGS):
+		var first: int = s.goal_room if n == LOGS - 1 else last - n * last / (LOGS - 1)
+		for k in range(s.rooms.size()):          # no room for it there: the next one along
+			var p := _wall_spot(s, posmod(first - k, s.rooms.size()), logs)
+			if p != Vector2.INF:
+				logs.append(p)
+				break
+	for p in logs:
+		var box := Rect2(p - Vector2(9, 6), Vector2(18, 12))
+		s.solids.append(box)
+		s.build_ship_nav()
+		if not logs.all(func(q): return reach(s, q)):
+			s.solids.erase(box)         # it would shut the way through
+	s.build_ship_nav()
+	if not logs.is_empty():
+		s.objective.p = logs[-1]
 
 static func step(s, dt: float):
 	if not applies(s) or s.dead or s.leaving:

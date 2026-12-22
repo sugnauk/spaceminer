@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_armoury, test_base_workshop, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_armoury, test_base_workshop, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light]
 
 func run_all():
 	for s in suites():
@@ -6792,18 +6792,6 @@ func _tev_start(kind: String) -> Dictionary:
 	_tev_run(te.START_DELAY + 0.5)
 	return te.ev
 
-## Can you walk from the hatch to within reach of a dead ship's log?
-func _tev_way(room, q: Vector2) -> bool:
-	var p: Array = room.foot_path(room.player.p, q + Vector2(0, 20))
-	if p.is_empty() or (p.back() as Vector2).distance_to(q) > 34.0:
-		return false
-	var at: Vector2 = room.player.p
-	for i in range(p.size() - 1):          # every step on open floor
-		if room.blocked(p[i], 3.0) or at.distance_to(p[i]) > 60.0:
-			return false
-		at = p[i]
-	return true
-
 ## A distress call of one kind (flight/calls.gd).
 func _tev_call(call: String) -> Dictionary:
 	var te = g.travel_events
@@ -7190,7 +7178,7 @@ func test_travel_events():
 		g.boarding.aboard = {"id": int(hulk.id), "wi": wi}
 		var foes: int = room.enemies.size()
 		ok(room.objective.logs.size() == 3 and room.captain.is_empty() and (foes == 0) == (str(C.DeadShip.STORIES[story].foe) == ""), "%s: three logs, nobody in command, %d aboard" % [story, foes])
-		var open_way: bool = room.objective.logs.all(func(q): return _tev_way(room, q))
+		var open_way: bool = room.objective.logs.all(func(q): return C.DeadShip.reach(room, q))
 		ok(open_way, "%s: you can walk to every log" % story)
 		_tev_run(400.0, 1.0)
 		ok(te.active(), "%s: the event waits while you are aboard" % story)
@@ -7266,6 +7254,140 @@ func test_travel_events():
 		g.bus.emit_event("location_entered", {"wi": wi, "site": "", "how": "jump"})
 	ok(g.pilot.ambush_t < 0.0, "arrival ambushes come only from the event director")
 	ok(te.career_lines().size() == 2, "the pilot record lists travel events")
+
+## A bounty hunter you have earned, a named boss leading an ambush, and a
+## trader parked by the station (flight/ambush.gd, trader.gd).
+func test_travel_people():
+	var te = g.travel_events
+	var amb = te.amb
+	var wi := int(g.S.current)
+	var w: Dictionary = g.world()
+	g.S.play_time = 5000.0
+	g.guided.st().step = "done"
+	g.S[te.store_key] = te.store_default()
+	g.S.credits = 50000.0
+	g.S.hull_id = 0
+	w.warships = []
+	# --- nobody hunts an honest pilot
+	te.st().clock = 9999.0
+	ok(not amb.hunted(), "with a clean slate nobody is after you")
+	g.bus.emit_event("crime", {"kind": "contraband", "wi": wi, "p": Vector2.ZERO})
+	ok(te.st().debt.is_empty(), "a crime with no victim sends nobody")
+	g.bus.emit_event("crime", {"kind": "piracy", "wi": wi, "p": Vector2.ZERO, "victim": "concord", "witnessed": false})
+	ok(float(te.st().debt.sum) > 0.0 and not amb.hunted(), "rob a ship and somebody starts asking around")
+	te.st().clock = float(te.st().clock) + amb.HUNT_WAIT
+	g.law.wipe() if g.law.has_method("wipe") else null
+	ok(amb.hunted(), "then a hunter is on your trail")
+	g.S.flag_hp = g.combat.flag_max()
+	var ev: Dictionary = _tev_start("ambush")
+	ok(ev.crew == "hunter" and te.pirates_left().size() == int(amb.HUNT_N[ev.sec]) and str(te.prompt().body).contains("robbed"), "they say who sent them (%s)" % str(te.prompt().body))
+	ok(not te.prompt().has("alt"), "your cargo won't buy them off")
+	g.combat.destroy(wi, amb.snare())
+	te.step(0.1)
+	te.answer(true)
+	g.lightspeed.phase = "jump"
+	te.step(0.1)
+	g.lightspeed.phase = ""
+	ok(not te.st().debt.is_empty() and not amb.hunted() and te.st().grudge.is_empty(), "run, and they try again later")
+	_tev_run(8.0)
+	w.warships = []
+	te.st().clock = float(te.st().clock) + amb.HUNT_WAIT + 1.0
+	ev = _tev_start("ambush")
+	var c0 := float(g.S.credits)
+	ok(ev.crew == "hunter" and te.answer(false) and float(g.S.credits) < c0 and te.st().debt.is_empty(), "settling it ends it for good")
+	_tev_run(8.0)
+	g.bus.emit_event("crime", {"kind": "murder", "wi": wi, "p": Vector2.ZERO, "victim": "concord", "witnessed": false})
+	te.st().clock = float(te.st().clock) + amb.HUNT_WAIT + 1.0
+	w.warships = []
+	ev = _tev_start("ambush")
+	te.answer(true)
+	_tev_kill(te)
+	ev.cap.hp = 0.0
+	te.step(0.1)
+	ok(te.last_result.outcome == "won" and te.st().debt.is_empty(), "so does beating them")
+	w.warships = []
+	# --- a named boss
+	var shut := true
+	for i in range(30):
+		te.ev = {"kind": "ambush", "wi": wi, "sec": "core", "stage": "pending", "t": 0.0, "p": Vector2.ZERO}
+		te.start()
+		shut = shut and not te.ev.has("boss")
+		w.warships = []
+	ok(shut, "no boss leads an ambush in safe space")
+	te.ev = {"kind": "ambush", "wi": wi, "sec": "outer", "stage": "pending", "t": 0.0, "p": Vector2.ZERO, "boss": "dax"}
+	te.start()
+	ev = te.ev
+	ok(str(ev.who) == "Dax Hollow" and ev.cap.cripple and str(te.prompt().title).contains("DAX HOLLOW"), "a named boss can lead one, in a ship you can board")
+	te.answer(true)
+	ev.cap.sh = 0.0
+	g.combat.player_damage(wi, ev.cap, 1.0e7)
+	te.step(0.1)
+	ok(ev.cap.get("disabled", false) and g.boarding.boardable(ev.cap), "crippled, not destroyed")
+	var m: Dictionary = g.boarding.mission_for(ev.cap)
+	var room = preload("res://src/stations/derelict.gd").new()
+	g.add_child(room)
+	room.setup(g, {"mission": m})
+	var b: Dictionary = room.captain
+	ok(str(b.get("named", "")) == "dax" and str(b.name) == "Dax Hollow" and str(b.gun) == str(g.bosses.TABLE.dax.gun), "he holds the bridge in his own armour with his own gun")
+	room.hurt_enemy(b, float(b.max_hp) * 0.9, b.p + Vector2(0, 60))
+	ok(not b.get("surrendered", false), "and never surrenders")
+	room.free()
+	te.finish("left", 0.0, "")
+	w.warships = []
+	# --- a parked trader
+	var tr = te.trader
+	var seen := 0
+	var same := true
+	for slot in range(1, 40):
+		g.S.play_time = slot * tr.SLOT + 10.0
+		for si in range(g.db.systems.size()):
+			var a: Dictionary = tr.at(si)
+			if a.is_empty():
+				continue
+			seen += 1
+			same = same and str(tr.at(si)) == str(a) and g.universe.has_station(int(a.wi))
+		if seen > 40:
+			break
+	ok(seen > 5 and same, "traders come and go by the clock, always by a station (%d seen)" % seen)
+	g.S.play_time = tr.SLOT * 5.0 + tr.STAY + 5.0
+	ok(range(g.db.systems.size()).all(func(si): return tr.at(si).is_empty()), "and never stay long")
+	var stall := {}
+	for slot in range(6, 400):
+		g.S.play_time = slot * tr.SLOT + 10.0
+		stall = tr.at(g.db.system_of(wi))
+		if not stall.is_empty() and int(stall.wi) == wi:
+			break
+		stall = {}
+	ok(not stall.is_empty(), "one parks here sooner or later")
+	if stall.is_empty():
+		return
+	g.S.player = Vector2(2000, 0)
+	tr.step(0.1)
+	ok(w.warships.size() == 1 and not g.pilot.targetable(w.warships[0]) and tr.prompt().is_empty(), "it waits, and says nothing until you come over")
+	ok((stall.p as Vector2).distance_to(g.ship.border_centre()) < g.ship.border(), "inside your flight border")
+	g.S.player = stall.p
+	g.S.velocity = Vector2.ZERO
+	var bought := 0
+	var kinds := {}
+	for i in range(12):
+		var p: Dictionary = tr.prompt()
+		if str(p.get("yes", "")) == "":
+			break
+		var d: Dictionary = tr.now.deals[tr._cur()]
+		if tr.lock(d) != "":
+			tr.answer(false)
+			continue
+		c0 = float(g.S.credits)
+		var cost: float = tr.price(d)
+		if tr.answer(true):
+			bought += 1
+			kinds[d.kind] = is_equal_approx(c0 - float(g.S.credits), cost)
+	ok(bought >= 2 and kinds.values().all(func(x): return x) and kinds.has("crate"), "each deal can be bought once (%s)" % str(kinds))
+	g.S.player = Vector2(6000, 0)
+	g.S.play_time = float(stall.until) + 1.0
+	tr.step(0.1)
+	_tev_run(6.0)
+	ok(w.warships.is_empty() and tr.now.is_empty(), "time is up and it jumps out")
 
 ## Controller support and rebinding (v0.26, #104): every action has keyboard
 ## and pad defaults, the keyboard defaults are the keys from before v0.26,

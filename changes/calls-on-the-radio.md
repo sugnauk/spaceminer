@@ -6,3 +6,6 @@ bump: minor
 - Dead ships: answer a beacon nobody is speaking on, dock, and play the logs to find out what happened before the hull gives way.
 - Meteor storms only hit asteroid fields, and are forecast with time to get clear or get there. Rich ore comes down while they last.
 - Travel events are different every time you start the game.
+- Bounty hunters: rob or kill somebody and a hunter may come for you. Settle the debt, beat them, or run and see them again. Honest pilots never meet one.
+- Traders park by stations for a few minutes, marked on the radar: cheap goods, repairs and fuel on the spot, stims, and sealed crates.
+- Now and then a pirate ambush outside safe space is led by one of the named bosses. Cripple the ship, board it, and take them on for their gear.

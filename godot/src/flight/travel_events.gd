@@ -43,9 +43,11 @@ extends RefCounted
 
 const Ambush := preload("res://src/flight/ambush.gd")
 const Calls := preload("res://src/flight/calls.gd")
+const Trader := preload("res://src/flight/trader.gd")
 
 var g
 var amb                           # the pirate ambush (ambush.gd)
+var trader                        # traders parked by stations (trader.gd), on their own clock
 var calls                         # distress calls and dead ships (calls.gd)
 var store_key := "travel_events"
 
@@ -88,6 +90,7 @@ const GROUP_MAX := 6
 const MIX := {"core": ["fighter", "gunship", "fighter"], "frontier": ["fighter", "gunship", "corvette", "fighter"],
 	"outer": ["gunship", "corvette", "frigate", "fighter", "corvette", "destroyer"]}
 const BOUNTY_SHARE := 0.75         # of pilot.site_bounty() for clearing an ambush
+const HUNT_SHARE := 0.4            # with a hunter after you: chance another event is them instead
 const BREAK_RANGE := 2400.0        # fly this far from every raider to break contact
 const DERELICT_BP := 0.35          # blueprint chance for a dead ship's whole story
 ## Meteor storms.
@@ -115,16 +118,18 @@ func _init(game):
 	auto = not g.smoke
 	amb = Ambush.new(g, self)
 	calls = Calls.new(g, self)
+	trader = Trader.new(g, self)
 
 func connect_bus():
 	g.bus.location_entered.connect(_on_enter)
 	g.bus.ship_destroyed.connect(_on_destroyed)
+	g.bus.crime.connect(amb.owe)
 
 # ------------------------------------------------------------------ store
 
 func store_default() -> Dictionary:
 	return {"clock": 0.0, "last": -COOLDOWN, "since": MIN_TRIPS, "rolls": 0, "fired": 0, "cruise": 0.0,
-		"by_kind": {}, "rescues": 0, "won": 0, "escaped": 0, "traps": 0, "storms": 0, "derelicts": 0, "earned": 0.0, "paid": 0, "grudge": {}}
+		"by_kind": {}, "rescues": 0, "won": 0, "escaped": 0, "traps": 0, "storms": 0, "derelicts": 0, "earned": 0.0, "paid": 0, "grudge": {}, "debt": {}, "trader": {}}
 
 ## Loading a save: whatever an event had spawned is cleared (the event
 ## itself was runtime only and is gone).
@@ -149,6 +154,7 @@ func _sync():
 		ev = {}
 		tick = 0.0
 		amb.clear()
+		trader.clear()
 
 # --------------------------------------------------------------- the table
 
@@ -229,6 +235,8 @@ func roll_trip(sec: String, how: String) -> String:
 	if rng.randf() >= chance:
 		return ""
 	var kind := pick(sec, rng.randf())
+	if kind != "ambush" and amb.hunted() and rng.randf() < HUNT_SHARE:
+		kind = "ambush"          # somebody you wronged has found you
 	count(kind)
 	return kind
 
@@ -316,6 +324,8 @@ func step(dt: float):
 		s.clock = float(s.clock) + dt
 		_cruise(dt)
 	amb.step_out(dt)
+	if auto:
+		trader.step(dt)
 	if ev.is_empty():
 		return
 	if str(ev.get("call", "")) == "dead" and not g.boarding.aboard.is_empty():
@@ -685,6 +695,7 @@ func active() -> bool:
 # ---------------------------------------------------------------- drawing
 
 func draw(dr, wi: int):
+	trader.draw(dr, 1.5 / maxf(0.25, g.zoom))
 	if ev.is_empty() or str(ev.stage) == "pending" or int(ev.wi) != wi:
 		return
 	var kind := str(ev.kind)

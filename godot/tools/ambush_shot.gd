@@ -1,7 +1,7 @@
 extends SceneTree
 ## Dev tool: a pirate ambush (flight/ambush.gd) in open space, frame by frame.
 ##   godot --path godot -s res://tools/ambush_shot.gd -- out_dir [crew] [answer] [times] [zoom]
-## crew: pack, guns, boarders; answer: none, fight, pay, dump (given 6 s in);
+## crew: pack, guns, boarders, hunter, or a boss (dax, vesna...); answer: none, fight, pay, dump (given 6 s in);
 ## times: seconds after the snare closes to save, as <out_dir>/<crew>_<answer>_<n>.png.
 ## Prints what is going on each second. Run under xvfb-run.
 
@@ -35,11 +35,12 @@ func _initialize():
 
 func _process(_dt: float) -> bool:
 	frame += 1
+	if frame == 1:
+		g.settings["ui_v192_card"] = true
 	if frame == 40:
 		if g.ui.get("front") != null and g.ui.front != null:
 			g.ui.front.visible = false
 		g.ui.menu = false
-		g.settings["ui_v192_card"] = true
 		g.S = g.new_state(true)
 		g.rebuild_all()
 		g.S.credits = 40000.0
@@ -57,7 +58,12 @@ func _process(_dt: float) -> bool:
 		te.ev = {}
 		te.queue("ambush", int(g.S.current))
 		te.ev.sec = "outer"
-		var ks: Array = te.amb.CREWS.keys()
+		if crew == "hunter":
+			te.amb.owe({"kind": "piracy"})
+			te.st().debt.at = -9999.0
+		elif g.bosses.TABLE.has(crew):
+			te.ev.boss = crew
+		var ks: Array = te.amb.ROLLED
 		for i in range(40):             # the dice until the crew asked for turns up
 			var st: int = te.rng.state
 			if str(ks[te.rng.randi() % ks.size()]) == crew:

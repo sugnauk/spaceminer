@@ -580,6 +580,9 @@ func build_ship():
 		b.max_hp = b.hp
 		b.dmg = float(foe.dmg) * 1.3
 		b.name = "Captain " + str(mission.get("captain", ""))
+		if mission.has("named"):
+			g.bosses.fit(b, mission)       # led by a named boss: they never give up
+			b.name = str(mission.boss)
 		captain = b
 		if cs == "surrendered":
 			surrender(b, false)
@@ -2165,7 +2168,7 @@ func hurt_enemy(e: Dictionary, dmg: float, from: Vector2, blast := false, mine :
 		feel.hit(e, from, taken, false, blast, mine)
 		return          # they give up rather than go down (site_offer.gd)
 	# v0.48: a beaten captain gives up before going down
-	if e.get("captain", false) and not e.get("king", false) and not e.get("surrendered", false):
+	if e.get("captain", false) and not e.get("king", false) and not e.has("named") and not e.get("surrendered", false):
 		var left := float(e.hp) - taken
 		# (unless they've armed the self-destruct: then it's to the end, site_breach.gd)
 		if left <= float(e.max_hp) * 0.3 and not SiteBreach.stand(self, e):

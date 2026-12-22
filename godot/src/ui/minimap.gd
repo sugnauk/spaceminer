@@ -204,6 +204,12 @@ func _draw_inner():
 			# tracked job on another planet: say where along the bottom of the disc
 			var nm := str(g.db.planets[int(tt.wi)].name).to_upper()
 			ci.draw_string(g.ui.ui_bold, Vector2(0, size.y - 18), "MISSION: " + nm, HORIZONTAL_ALIGNMENT_CENTER, size.x, g.ui.fs(8), Color(MM.MISSION, 0.9))
+	var trd: Dictionary = g.travel_events.trader.now      # parked for a few minutes (flight/trader.gd)
+	if not trd.is_empty() and int(trd.wi) == wi:
+		var tq2 := to_map(trd.p)
+		if not inside(tq2):
+			tq2 = c + (tq2 - c).normalized() * (R - 5.0)
+		MM.diamond(ci, tq2, 3.0 * mk, g.travel_events.trader.COL, true, 1.0)
 	# a call for help or a storm on its way (flight/travel_events.gd)
 	var tev: Dictionary = g.travel_events.ev if g.travel_events.active() else {}
 	if not tev.is_empty() and str(tev.kind) != "ambush":

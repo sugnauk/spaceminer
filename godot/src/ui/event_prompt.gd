@@ -160,6 +160,8 @@ func _answer(yes: bool):
 	var done := false
 	if src == "customs" and g.get("smuggling") != null:
 		done = g.smuggling.answer(yes)
+	elif src == "trader":
+		done = g.travel_events.trader.answer(yes)
 	elif src == "boarding" and g.get("boarding") != null:
 		done = g.boarding.answer(yes)
 	else:
@@ -190,7 +192,7 @@ func pad_split() -> bool:
 ## The answer pad B gives: the opposite of what running out the timer does
 ## (travel_events.gd: an ambush turns into a fight, a signal passes).
 func pad_answer() -> bool:
-	if src == "boarding":
+	if src in ["boarding", "trader"]:
 		return true
 	if src == "customs":
 		return false     # the timer stays quiet, so B declares
@@ -213,6 +215,8 @@ func _process(_dt: float):
 	# v0.48: alongside a disabled cargo ship, board it or crack its hold
 	if p.is_empty() and not in_mode and g.get("boarding") != null:
 		p = g.boarding.prompt()
+	if p.is_empty() and not in_mode:
+		p = g.travel_events.trader.prompt()
 	src = str(p.get("src", ""))
 	var s: float = g.ui.ui_scale
 	root.scale = Vector2.ONE * s
@@ -226,11 +230,11 @@ func _process(_dt: float):
 	var asking := float(p.left) >= 0.0
 	var col: Color = p.col
 	var dev: String = g.controls.shown_device() if g.get("controls") != null else "kb"
-	var key := "%s|%s|%s|%s|%s" % [str(p.title), str(asking), col.to_html(), dev, str(p.get("alt", ""))]
+	var key := "%s|%s|%s|%s|%s" % [str(p.title), str(asking), col.to_html(), dev, str(p.get("alt", "")) + str(p.yes)]
 	if key != sig:
 		sig = key
 		(card as Kit.Card).set_variant("choice", col)
-		(card as Kit.Card).set_text(({"boarding": "DOCKING", "customs": "CUSTOMS  ·  HAIL"}.get(src, "COMMS  ·  INCOMING")) if asking else "COMMS", str(p.title), str(p.body))
+		(card as Kit.Card).set_text(({"boarding": "DOCKING", "trader": "PARKED TRADER", "customs": "CUSTOMS  ·  HAIL"}.get(src, "COMMS  ·  INCOMING")) if asking else "COMMS", str(p.title), str(p.body))
 		_fill_ways(p, col)
 		alt_btn.visible = p.has("alt")
 		alt_btn.text = str(p.get("alt", "")) + chip(ALT)

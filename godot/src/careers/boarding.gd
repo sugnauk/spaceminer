@@ -237,6 +237,10 @@ func mission_for(o: Dictionary) -> Dictionary:
 		"breach": o.get("board_breach", {})}
 	if o.has("ghost"):
 		g.travel_events.calls.fill(m, o)
+	if o.has("boss_key"):            # a named boss's ship (flight/ambush.gd)
+		m.named = str(o.boss_key)
+		m.boss = str(o.captain)
+		m.tier = maxi(int(m.tier), int(g.bosses.TABLE[m.named].tier))
 	return m
 
 ## Dock and go aboard. Robbing a lawful ship is piracy.

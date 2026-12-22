@@ -1,7 +1,7 @@
 extends SceneTree
 ## Dev tool: a call for help or a storm (flight/calls.gd, travel_events.gd).
 ##   godot --path godot -s res://tools/call_shot.gd -- out_dir kind[:story] [zoom]
-## kind: air, raid, core, fake, dead, storm; story: a key of dead_ship.gd STORIES.
+## kind: air, raid, core, fake, dead, storm, trader (there only); story: a key of dead_ship.gd STORIES.
 ## Writes <kind>_offer.png (the line as it comes in), <kind>_quiet.png (left
 ## alone), <kind>_there.png (you alongside) and, for dead, <kind>_aboard.png and
 ## <kind>_log.png on foot. Run under xvfb-run.
@@ -68,6 +68,27 @@ func _process(dt: float) -> bool:
 		for sl in ["torso", "legs", "helmet"]:
 			g.personal.look()[sl] = "marine"
 	if frame < 60:
+		return false
+	if kind == "trader":
+		var tr = g.travel_events.trader
+		if t < 0.0:
+			t = 0.0
+			for slot in range(6, 400):
+				g.S.play_time = slot * tr.SLOT + 130.0
+				var a: Dictionary = tr.at(g.db.system_of(int(g.S.current)))
+				if not a.is_empty():
+					if int(a.wi) != int(g.S.current):
+						g.travel(int(a.wi))
+					g.S.player = (a.p as Vector2) + Vector2(110, 50)
+					break
+		t += dt
+		g.zoom = zoom
+		g.S.velocity = Vector2.ZERO
+		if t > 3.0:
+			print(tr.prompt())
+			snap("there")
+			quit()
+			return true
 		return false
 	if t < 0.0:
 		begin()
