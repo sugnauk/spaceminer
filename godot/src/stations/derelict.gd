@@ -2176,6 +2176,8 @@ func step_bullets(dt: float):
 	step_gun_fx(dt)
 	var frags: Array = []
 	for b in bullets:
+		if not b.has("o"):
+			b["o"] = b.p              # where it was fired from: a beam's trail starts there
 		if b.has("trick"):
 			tricks.steer(b, dt)
 		var np: Vector2 = b.p + b.v * dt
