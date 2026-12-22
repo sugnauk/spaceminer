@@ -153,9 +153,7 @@ def build_channel(st, v):
         i = K.idx(m, x + 0.5, 0)[0]
         m.g[i, j - 1, 1:CH - 2] = M[s["trim"]]
     if st in ("white", "gilt"):                              # a planted stream
-        m.g[pit, 1:BED + 1] = M["blue2" if st == "white" else "teal2"]
-        rip = pit & (np.sin(X * 0.8 + Y * 1.7 + v) > 0.75)
-        m.g[rip, BED] = M["teal_glow_dim" if st == "white" else "teal"]
+        m.g[pit, 1:BED + 1] = M["liq_water"]
         for _ in range(5):
             x, y = rnd.uniform(-7, 7), rnd.uniform(-4, 4.5)
             m.ellipsoid((x, y, BED + 1), (1.6, 1.3, rnd.uniform(1, 2.6)), rnd.choice(("leaf1", "leaf3", "leaf2")))
@@ -164,8 +162,7 @@ def build_channel(st, v):
     elif st == "clan":                                       # slag running through rubble
         run = pit & (np.abs(Y - 1.4 * np.sin((X + 8) * math.tau / 16)) < 2.6)
         m.g[pit, 1:BED + 1] = M["soot"]
-        m.g[run, BED] = M["ember"]
-        m.g[run & (np.random.RandomState(v + 5).rand(16, 16) < 0.35), BED] = M["furnace"]
+        m.g[run, BED] = M["liq_lava"]
         for _ in range(6):
             x, y = rnd.uniform(-7, 7), rnd.choice((-4.5, 4.5))
             m.ellipsoid((x, y, BED + 1), (1.8, 1.4, 1.8), rnd.choice(("rock3", "rusty")))
@@ -413,12 +410,10 @@ def build_centre(st):
     if st == "white":
         KI.disc_slab(m, 0, 0, 14, 2, 6, "rock4", r0=11.5)
         KI.disc_slab(m, 0, 0, 14, 6, 7, "atlas_cream2", r0=11)
-        KI.disc_slab(m, 0, 0, 11.5, 2, 5, "blue2")
-        d = np.hypot(X, Y)
-        m.g[(d < 11) & (np.sin(d * 2.1) > 0.6), 4] = M["teal"]
+        KI.disc_slab(m, 0, 0, 11.5, 2, 5, "liq_water")
         m.cylinder((0, 0, 5), 2.2, 9, "z", "ivory2")
         KI.disc_slab(m, 0, 0, 7, 13, 15, "ivory")
-        KI.disc_slab(m, 0, 0, 6, 14, 15, "teal")
+        KI.disc_slab(m, 0, 0, 6, 14, 15, "liq_water")
         m.cylinder((0, 0, 15), 1.3, 7, "z", "ivory2")
         KI.disc_slab(m, 0, 0, 3.6, 21, 23, "ivory")
         KI.disc_slab(m, 0, 0, 2.4, 22, 23, "teal_glow_dim")
@@ -428,7 +423,7 @@ def build_centre(st):
                 if r > 5 or k % 2:
                     for z in range(z0, z1):
                         if (z + k) % 4:
-                            vox(m, math.cos(a) * r, math.sin(a) * r, z, "rock_ice" if (z + k) % 3 else "blue")
+                            vox(m, math.cos(a) * r, math.sin(a) * r, z, "rock_ice" if (z + k) % 3 == 0 else "liq_water")
         for z, n in ((23, 5), (24, 4), (25, 2)):
             for _ in range(n):
                 vox(m, rnd.uniform(-1.6, 1.6), rnd.uniform(-1.6, 1.6), z, "rock_ice")

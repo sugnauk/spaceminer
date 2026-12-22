@@ -25,9 +25,12 @@ render_mode unshaded;
 // index / 255 (or 1 = volume atlas), b = depth bound / 255, a = 1 - flash / 2.
 // Volume atlases use r % 64 >= livery_from (48) as a livery slot (see voxel_world.gd) and
 // r / 64 as the engine state (voxel.gd ENGINES_*: running, idle, off).
+// Materials 224..233 are liquids (liquid.gdshaderinc): they move and mirror.
 // State 3 is energy (voxel.gd energy()): r % 64 is a slot on row 2 of the
 // tints, the fire materials take that colour's ramp, the rest turns to
 // hologram, and the flash channel is how much of the model has melted away.
+
+#include "res://shaders/liquid.gdshaderinc"
 
 uniform sampler2D palette : filter_nearest;     // 256 x 2: colour; (emit/4, metal)
 uniform sampler2D tints : filter_nearest;       // 64 x 3: mineral colours; livery trim; energy colours
@@ -121,6 +124,12 @@ uniform int wall_w = 3;                         // wall thickness in texels (mor
 uniform vec4 hole_rect = vec4(0.0);
 uniform vec4 door_rect = vec4(0.0);             // no wall here: the way in (the ramp)
 
+// Liquids in a bake (src/art/liquid.gd): 0 = this is drawn live; 1 = mark the
+// pixel for liquid.gdshader with what it needs to know (ground: the data
+// map's occlusion holds the way to the north bank); 2 = keep the colour and
+// only mark it (floor channels in models).
+uniform int liquid_bake = 0;
+
 varying vec2 world_pos;
 varying vec2 room_pos;
 varying vec4 vcol;
@@ -151,6 +160,12 @@ int vox(sampler2D tex, ivec2 c, int z, ivec2 size) {
 	if (c.x < 0 || c.y < 0 || c.x >= size.x || c.y >= size.y || z < 0) return 0;
 	vec4 d = texelFetch(tex, ivec2(c.x + size.x * (1 + z), c.y), 0);
 	return d.a > 0.5 ? int(d.r * 255.0 + 0.5) : 0;
+}
+
+// is column c liquid at height z?
+bool liquid_at(sampler2D tex, ivec2 c, int z, ivec2 size, bool atlas) {
+	int m = atlas ? vox(tex, c, z, size) : int(cell(tex, c, size).g * 255.0 + 0.5);
+	return m >= LIQ0 && m < LIQ0 + LIQ_N;
 }
 
 bool in_rect(ivec2 c, vec4 r) {
@@ -562,9 +577,53 @@ void fragment() {
 		}
 	}
 
+	float unlit = dot(albedo, vec3(0.3, 0.55, 0.15));
+	float lum = dot(col, vec3(0.3, 0.55, 0.15)) / max(unlit, 0.02);      // how bright the light is here
 	col += albedo * emit;
-	col = mix(col, vec3(1.0, 0.75, 0.45), flash * 0.6);
 	float alpha = 1.0;
+	if (mat >= LIQ0 && mat < LIQ0 + LIQ_N) {
+		int kind = mat - LIQ0;
+		int lz = int(floor(hz - 0.01));
+		if (liquid_bake == 2) {
+			alpha = 235.0 / 255.0;
+		} else {
+			// how far the nearest bank is, in voxels
+			float far = liquid_bake == 1 ? 22.0 : 5.0;
+			float shore = far;
+			for (int i = 0; i < 8 && !side; i++) {
+				vec2 dir = vec2(cos(float(i) * 0.7854 + 0.2), sin(float(i) * 0.7854 + 0.2));
+				for (float r = 1.0; r < shore; r += liquid_bake == 1 ? 1.0 : 1.5) {
+					if (!liquid_at(TEXTURE, c + ivec2(round(dir * r)), lz, size, atlas)) { shore = r; break; }
+				}
+			}
+			if (liquid_bake == 1) {
+				float bri = floor(clamp(sqrt(lum * 0.5), 0.0, 1.0) * 13.0 + hash(vec2(c) + 3.0) * 0.98) + 1.0;
+				col = vec3(d.b, floor(shore * 7.0) / 255.0, (float(kind * 16) + min(bri, 14.0)) / 255.0);
+				alpha = 252.0 / 255.0;
+			} else {
+				// live, in a model: sides fall, tops ripple and mirror the
+				// rest of the model along the reflected ray
+				vec2 w = side && kind != 4 ? vec2(float(c.x + c.y) * 2.0, hz * 0.7 + TIME * 16.0) : (side ? vec2(float(c.x + c.y), hz * 1.5) : vec2(c));
+				vec4 wv = liq_wave(kind, w, TIME);
+				vec4 refl = vec4(0.0);
+				if (atlas && !side && k > 1e-3) {
+					vec2 q2 = hp + wv.xy * 5.0;
+					for (int i = 1; i <= 16; i++) {
+						float s = float(i) * 1.25;
+						int m = vox(TEXTURE, ivec2(floor(q2 - dn * s)), int(floor(hz + s / k)), size);
+						if (m > 0 && (m < LIQ0 || m >= LIQ0 + LIQ_N)) {
+							vec4 e = texelFetch(palette, ivec2(m, 1), 0);
+							refl = vec4(texelFetch(palette, ivec2(m, 0), 0).rgb * (0.7 * min(lum, 1.2) + e.r * 3.0), 1.0);
+							break;
+						}
+					}
+				}
+				vec3 over = mix(amb_col * 1.3, sun_col, 0.25) * clamp(lum, 0.3, 1.0);
+				col = liq_color(kind, w, wv, shore + 1.5, min(lum, 1.6), refl, over, TIME);
+			}
+		}
+	}
+	col = mix(col, vec3(1.0, 0.75, 0.45), liquid_bake == 1 && alpha < 0.999 ? 0.0 : flash * 0.6);
 	if (xray_k > 0.0) {
 		vec2 rpx = room_lights ? rp : room_pos + mat2(dFdx(room_pos), dFdy(room_pos)) * (Ji * (hp - p0));
 		// on screen: this pixel against the player's middle, squashed like the view

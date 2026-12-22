@@ -50,6 +50,10 @@ uniform int deck = 0;
 // v0.94 market canyon: each level its own floor (1 = on)
 uniform int tiers = 0;
 
+// liquids are materials 224..233 (liquid.gdshaderinc)
+const int LIQ = 224;
+bool wet(int m) { return m >= LIQ && m < LIQ + 10; }
+
 float h21(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031 + seed * 0.0137);
 	p3 += dot(p3, p3.yzx + 33.33);
@@ -187,6 +191,25 @@ float height_at(vec2 gt, bool near) {
 	return base_h + lv * level_h + surf_relief(gt, surf, rimk) + (near ? nat_at(gt) : 0.0);
 }
 
+// how far north (design units) the bank of this river, channel or stream is:
+// what the water mirrors stands there. 255 = too far, or no bank (puddles)
+float bank_north(vec2 gt, float surf, int m) {
+	float tt = float(tile_tx);
+	if (m == LIQ + 9) return 255.0;
+	if (surf > 6.5 && surf < 8.5) {
+		ivec2 t = ivec2(floor(gt / tt));
+		for (int i = 1; i < 14; i++) {
+			if (abs(tile_at(t - ivec2(0, i)).b * 255.0 - surf) > 0.5) return max(gt.y - float(t.y - i + 1) * tt - 3.0, 0.0);
+		}
+		return 255.0;
+	}
+	for (int i = 1; i <= 34; i++) {
+		if (nat_at(gt - vec2(0.0, float(i) * 2.0)) > -3.6)
+			return float(i) * 2.0 - (nat_at(gt - vec2(0.0, float(i) * 2.0 - 1.0)) > -3.6 ? 1.0 : 0.0);
+	}
+	return 255.0;
+}
+
 // distance (design units) from a point outside the marked pads to the nearest
 float pad_dist(vec2 gt) {
 	float best = 1e6;
@@ -268,16 +291,10 @@ void fragment() {
 			vec2 tl = fract(gt / tt);
 			if (abs(tl.x - 0.5) < 0.04 && abs(tl.y - 0.5) < 0.3) mat = 18;
 		} else if (surf > 6.5 && surf < 7.5) {
-			// the canyon river: dark water sunk below the deck, slow swirls
-			// of navy and glass, streaks of neon reflected from the signs
-			// above (cyan, teal, violet) and a steel lip along each bank
+			// the canyon river: dark water sunk below the deck, a steel lip
+			// along each bank (its ripples and neon: liquid.gdshader)
 			h = max(base_h + lv * level_h - 9.0, 1.0);
-			float w1 = fbm(vec2(gt.x * 0.012, gt.y * 0.05) + 9.0);
-			float w2 = vnoise(vec2(gt.x * 0.004 + gt.y * 0.02, gt.y * 0.3));
-			mat = w1 > 0.55 ? 90 : (w1 > 0.4 ? 91 : 10);
-			float st = vnoise(vec2(gt.x * 0.06, gt.y * 0.9));
-			if (w2 > 0.78 && st > 0.6) mat = h21(floor(gt / vec2(40.0, 6.0))) > 0.6 ? 97 : 64;
-			if (w2 > 0.7 && st > 0.82) mat = 53;
+			mat = LIQ + 1;
 			float sa; float sb;
 			level_at(gt + vec2(0.0, -3.0), sa);
 			level_at(gt + vec2(0.0, 3.0), sb);
@@ -352,22 +369,22 @@ void fragment() {
 				if (cr < 0.012) { mat = 9; h -= 0.4; }
 				if (abs(fract(gt.y / 80.0) - 0.5) < 0.02 && fract(gt.x / 20.0) < 0.6) mat = vnoise(gt * 0.2) > 0.4 ? 55 : 101;
 				float pd = fbm(gt * 0.05 + 91.0);
-				if (pd > 0.7) { mat = pd > 0.74 ? 58 : 10; h -= 0.3; }
+				if (pd > 0.7) { mat = LIQ + 9; h -= 0.3; }
 				gth = 0.6; pth = 0.7;
 			} else {
 				// riverside: wet steel grating, teal light pooling in the puddles
 				vec2 gf = fract(gt / 3.0);
 				mat = (gf.x < 0.34 || gf.y < 0.34) ? 9 : (h21(floor(gt / 36.0)) > 0.5 ? 6 : 5);
 				if (fract(gt.y / 36.0) < 0.05) mat = 7;
-				float wet = fbm(gt * 0.03 + 55.0);
-				if (wet > 0.66) mat = wet > 0.72 ? 64 : 10;
+				float damp = fbm(gt * 0.03 + 55.0);
+				if (damp > 0.66) { mat = LIQ + 9; h -= 0.3; }
 				gth = 0.8; pth = 0.74;
 			}
 		}
 		// grime: dark patches, the odd puddle, worn paint at the edges
 		float gr = river ? 0.0 : fbm(gt * 0.035 + 40.0);
-		if (gr > gth && mat != 53 && mat != 9 && mat != 97) mat = gr > gth + 0.05 ? 101 : 104;
-		if (!river && fbm(gt * 0.05 + 77.0) > pth && mat != 53) { mat = 9; h -= 0.3; }
+		if (gr > gth && mat != 53 && mat != 9 && mat != 97 && !wet(mat)) mat = gr > gth + 0.05 ? 101 : 104;
+		if (!river && fbm(gt * 0.05 + 77.0) > pth && mat != 53 && !wet(mat)) { mat = LIQ + 9; h -= 0.3; }
 		vec2 mh = fract(gt / (tt * 5.0)) - 0.5;
 		if (!river && length(mh) < 0.05 && h21(floor(gt / (tt * 5.0)) + 2.0) > 0.6) mat = length(mh) < 0.035 ? 8 : 7;
 		if (stair) {
@@ -396,14 +413,13 @@ void fragment() {
 			int line = tiers == 1 ? neon[lvi] : (lvi == 3 ? 41 : 53);
 			if (surf < 8.5) {
 				// a channel: steel lips, grate bars level with the deck, and
-				// far down between them dark water with light in it
+				// far down between them lit coolant running
 				float bar = fract(gt.x / 8.0);
 				if (in_d < 1.5) { mat = 7; }
 				else if (bar < 0.16 || fract(gt.x / 64.0) < 0.05) { mat = 8; }
 				else {
 					h = max(h - 7.0, 1.0);
-					float fl = vnoise(vec2(gt.x * 0.05, gt.y * 0.35));
-					mat = fl > 0.6 ? line : (fl > 0.42 ? 10 : 9);
+					mat = LIQ + 8;
 					if (in_d < 3.0) mat = 6;
 				}
 			} else {
@@ -610,7 +626,7 @@ void fragment() {
 			// bed2 is the crust; the bed shows where it has parted (a lot of it
 			// in water, thin cracks where it glows)
 			mat = abs(fl - 0.5) < bed_k ? m_bed : m_bed2;
-			h = base_h + lv * level_h - 5.0 + (biome == 1 ? (fl - 0.5) * 3.0 : 0.0);
+			h = base_h + lv * level_h - 5.0 + (biome == 1 && !wet(m_bed) ? (fl - 0.5) * 3.0 : 0.0);
 			vec2 sc = floor(gt / 9.0);                   // stones standing in it
 			vec2 sp = (sc + 0.3 + 0.4 * vec2(h21(sc + 2.0), h21(sc + 6.0))) * 9.0;
 			float sd = length(gt - sp) / (1.4 + 1.8 * h21(sc + 4.0));
@@ -640,5 +656,6 @@ void fragment() {
 	}
 	float ao = clamp(1.0 - occ, 0.25, 1.0);
 	h = clamp(floor(h * res + 0.5), 1.0, 250.0);
+	if (wet(mat)) ao = bank_north(gt, surf, mat) / 255.0;
 	COLOR = cut ? vec4(0.0) : vec4(h / 255.0, float(mat) / 255.0, ao, 1.0);
 }

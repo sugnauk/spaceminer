@@ -234,6 +234,24 @@ TINT_CRYSTAL = 241     # tinted by the rock's mineral, glowing
 TINT_VEIN2 = 242       # secondary mineral
 TINT_CORE = 243        # rich ore core (revealed when mined), glowing
 M = {name: i for i, (name, *_r) in enumerate(MATERIALS)}
+# Liquids (godot/shaders/liquid.gdshaderinc, src/art/liquid.gd): these move,
+# ripple and mirror what is round them; the colour here is only the still one
+# (a floor channel's own). Tops ripple, sides fall; liq_lit sides only shimmer
+# (tanks). They sit at fixed rows, so appending materials never moves them.
+LIQ0 = 224
+LIQUIDS = [
+    ("liq_water", "#2a6c94", 0, 0),
+    ("liq_river", "#14243c", 0, 0),
+    ("liq_murk", "#4c5228", 0, 0),
+    ("liq_acid", "#7fae24", 0.4, 0),
+    ("liq_lit", "#2196b8", 0.5, 0),        # lit from within: tanks, glowing streams
+    ("liq_lava", "#e8661c", 0.8, 0),
+    ("liq_ice", "#9cc4dc", 0, 0),
+    ("liq_violet", "#6a3cb0", 0.4, 0),
+    ("liq_coolant", "#1c7f98", 0.4, 0),
+    ("liq_puddle", "#141822", 0, 0),
+]
+M.update({name: LIQ0 + i for i, (name, *_r) in enumerate(LIQUIDS)})
 M.update({"vein": TINT_VEIN, "crystal": TINT_CRYSTAL, "vein2": TINT_VEIN2, "core": TINT_CORE})
 
 
@@ -246,7 +264,7 @@ def write_palette():
     """palette.png, 256 x 2: row 0 = sRGB colour, row 1 = (emissive/4, metal, 0)."""
     from PIL import Image
     img = np.zeros((2, 256, 4), np.uint8)
-    for i, (name, col, emit, metal) in enumerate(MATERIALS):
+    for i, (name, col, emit, metal) in list(enumerate(MATERIALS)) + [(LIQ0 + k, q) for k, q in enumerate(LIQUIDS)]:
         img[0, i, :3] = hex_rgb(col)
         img[0, i, 3] = 255
         img[1, i] = (int(min(emit / 4.0, 1) * 255), int(metal * 255), 0, 255)

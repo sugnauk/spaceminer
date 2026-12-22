@@ -396,7 +396,15 @@ void fragment() {
 			float fres = pow(1.0 - max(dot(n, V), 0.0), 5.0);
 			// water: one tight glint; crystal, metal and ice: broader sheen that
 			// follows their facets and tints with the surface colour
-			float nh = max(dot(nb, hv), 0.0);
+			// swell crossing the open sea breaks the glint up and keeps it moving
+			vec3 swell = vec3(0.0);
+			if (water > 0.5) {
+				vec3 q = s * 46.0;
+				float a1 = q.x * 0.9 + q.y * 0.5 + 2.0 * sin(q.z * 0.37 + TIME * 0.21) + TIME * 0.9;
+				float a2 = q.y * 1.3 - q.z * 0.8 + 2.0 * sin(q.x * 0.31 - TIME * 0.17) - TIME * 0.7;
+				swell = vec3(cos(a1), cos(a2), 0.0) * 0.045 + vec3(cos(a2 * 2.3), cos(a1 * 2.1), 0.0) * 0.025;
+			}
+			float nh = max(dot(normalize(nb + swell), hv), 0.0);
 			float sp = water > 0.5 ? pow(nh, 180.0) * 2.2 + pow(nh, 18.0) * 0.12 : pow(nh, 60.0) * 1.4 + pow(nh, 8.0) * 0.15;
 			vec3 sc = water > 0.5 ? vec3(1.0, 0.95, 0.85) : mix(vec3(1.0, 0.95, 0.85), col * 1.6 + 0.2, 0.5);
 			lit += sc * sp * shine * term * shadow * (1.0 - cl);
