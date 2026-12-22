@@ -411,7 +411,7 @@ def sleeves(job, pose, hand=None):
                 put(m, l.band(20, 21, g=1), "stencil")
         if job == "armourer":
             S._pad(m, f, 1, "plate", dict(main="steel2", main2="gunmetal2", trim="brass", cls=0))
-        m = S._finish(m, "folk_arm_" + job, dapple=0.02)
+        m = S._finish(m, "folk_arm_" + job)
         m = S.mask_body(m, pose, top(job))
     if pose == "bound":
         for l in f.arms:

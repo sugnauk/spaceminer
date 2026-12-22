@@ -826,7 +826,7 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 			v.put(lname, p, face, 1.0, slot_tint(SLOT_TORSO), low, order + 0.0005)
 	var tor := str(lk.get("torso", ""))
 	if tor != "":
-		v.put("vx_chr_torso_" + tor, p, face, 1.0, slot_tint(SLOT_TORSO), lift, order + 0.001)
+		Suits.put_torso(v, tor, p, face, slot_tint(SLOT_TORSO), lift, order + 0.001)
 		if act.is_empty():
 			put_arms(v, tor, arms if arms != "" else legs, p, face, slot_tint(SLOT_TORSO), low, order + 0.0012)
 		else:

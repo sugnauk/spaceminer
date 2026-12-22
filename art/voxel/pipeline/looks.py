@@ -35,6 +35,7 @@ MASK = 239                       # kept in step with voxel.gdshader MASK
 SX, SY, SZ = S.SX, S.SY, S.SZ
 sym, seg, rbox = S.sym, S.seg, S.rbox
 
+LONG_COATS = ("coat", "blazer")   # their tails are a model of their own (S.hanging)
 CLOTHES = ("jacket", "coat", "hoodie", "bomber", "puffer", "flannel", "overalls", "blazer", "racer", "poncho")
 TROUSERS = ("jeans", "cargos", "track", "slacks")
 
@@ -224,7 +225,7 @@ def clothes(k):
         S.bandolier(m, f, 2)
         F.emblem(m, 24, "ivory", face="back")
         F.put(m, (np.abs(Y - 4) < 1) & (np.abs(Z - 26) < 1) & (X > 3) & (X < 6.9), "gold")       # clasp
-    m = S._finish(m, k, dapple=0.03)
+    m = S._finish(m, k)
     return _mask(m, torso=True)
 
 
@@ -268,7 +269,7 @@ def sleeves(k, pose):
             F.put(m, l.band(18, 19, g=1), "orange2")
         elif k == "puffer":           # sailor's wraps
             F.put(m, l.band(12.5, 17, g=1) & (np.floor(l.Q) % 2 == 0), "wood_warm2")
-    m = S._finish(m, "sleeve_" + k, dapple=0.02)
+    m = S._finish(m, "sleeve_" + k)
     over = _garment[k]
     m = S.mask_body(m, pose, over)
     if k == "poncho":                 # the blanket hides all but raised arms
@@ -324,7 +325,7 @@ def trousers(k, pose):
     F.put(m, f.torso(14, 15, g=1), "wood_warm2")
     dz = f.drop
     m.box(3, -1, 14 - dz, 4, 1, 15 - dz, "gold")
-    m = S._finish(m, k, dapple=0.03)
+    m = S._finish(m, k)
     t = f.torso(15, 27)                                              # the torso stands on them
     m.g[t & (m.g == 0)] = MASK
     return m
@@ -332,7 +333,9 @@ def trousers(k, pose):
 
 MODELS = {}
 for _k in CLOTHES:
-    MODELS["vx_chr_torso_" + _k] = (lambda k=_k: clothes(k))
+    MODELS["vx_chr_torso_" + _k] = (lambda k=_k: S.without({"tails"}, lambda: clothes(k)))
+    if _k in LONG_COATS:
+        MODELS["vx_chr_tails_" + _k] = (lambda k=_k: S.hanging("tails", lambda: clothes(k)))
     for _p in F.ARM_POSES:
         MODELS["vx_chr_arms_%s_%s" % (_k, _p)] = (lambda k=_k, p=_p: sleeves(k, p))
 for _k in TROUSERS:

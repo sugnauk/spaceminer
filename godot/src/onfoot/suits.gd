@@ -136,6 +136,17 @@ static func set_price(key: String) -> float:
 		t += float(piece(sl, key).price)
 	return round(t * 0.9 / 10.0) * 10.0
 
+## What hangs from a torso piece (armour or clothes) and is a model of its own,
+## vx_chr_<part>_<key>, so it can move by itself: suits.py hanging().
+const HANGING := {"scav": ["tails"], "courier": ["tails"], "shade": ["tails", "cape"], "kestrel": ["cape"], "imp": ["tails"], "stag": ["cape"], "warden": ["cape"], "talon": ["tails"], "oni": ["cape"], "bastion": ["tails"], "aegis": ["cape"], "carapace": ["cape"], "dread": ["cape"], "stealth": ["tails"], "coat": ["tails"], "blazer": ["tails"]}
+
+## Draw a torso piece and whatever hangs from it. The hanging parts carry the
+## torso as an invisible stand-in, so they go over it from every side.
+static func put_torso(v, key: String, p: Vector2, face: float, col: Color, lift: float, order: float):
+	v.put("vx_chr_torso_" + key, p, face, 1.0, col, lift, order)
+	for part in HANGING.get(key, []):
+		v.put("vx_chr_%s_%s" % [part, key], p, face, 1.0, col, lift, order + 0.0001)
+
 ## One-line stats for a piece: "Medium · +26 health · 10% armour · 6 slots".
 static func piece_text(slot: String, key: String) -> String:
 	var p := piece(slot, key)

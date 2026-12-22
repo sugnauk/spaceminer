@@ -393,6 +393,8 @@ def bandolier(m, f, g, mat="wood_warm2", shot="brass", flip=1, over=None):
 
 def tails(m, mat, trim, z0=5, z1=15, split=2.5):
     """Coat skirts: a flared shell open down the front, split behind."""
+    if "tails" in LEFT_OFF:
+        return
     fl = np.clip((z1 - Z) / (z1 - z0), 0, 1)
     ox, oy = 4.5 + 1.6 * fl, 6.0 + 1.2 * fl
     a, b = np.abs(X) - ox, np.abs(Y) - oy
@@ -402,7 +404,34 @@ def tails(m, mat, trim, z0=5, z1=15, split=2.5):
     put(m, s & (Z < z0 + 1), trim)
 
 
+# What hangs from a torso is a model of its own (vx_chr_cape_<key>,
+# vx_chr_tails_<key>; suits.gd HANGING, put_torso()), so it can move by itself.
+LEFT_OFF = set()
+
+
+def without(parts, build):
+    """build() with these hanging pieces ("cape", "tails") left off."""
+    LEFT_OFF.update(parts)
+    try:
+        return build()
+    finally:
+        LEFT_OFF.clear()
+
+
+def hanging(part, build):
+    """One hanging piece alone: whatever it adds to the torso, with the rest
+    of the torso as the invisible stand-in it hangs behind."""
+    whole = without({"cape", "tails"} - {part}, build)
+    rest = without({"cape", "tails"}, build).g
+    m = F.model()
+    m.extra = dict(whole.extra)
+    m.g = np.where(whole.g != rest, whole.g, np.where(rest != 0, MASK, 0)).astype(np.uint8)
+    return m
+
+
 def cape(m, f, mat, trim, y0=-7, y1=7, z0=5, g=1):
+    if "cape" in LEFT_OFF:
+        return
     fl = np.clip((26 - Z) / 21.0, 0, 1)
     x = -5.0 - g - 2.2 * fl
     fold = (np.floor(Y) % 4 == 0) * (Z < 18) * 1.0
@@ -614,7 +643,7 @@ def torso(key):
         cape(m, f, coat, trim, g=g)
     if "half" in wear:
         cape(m, f, coat, trim, y0=0, y1=8, z0=8, g=g)
-    if {"cape", "half"} & set(wear):
+    if {"cape", "half"} & set(wear) and "cape" not in LEFT_OFF:
         back_art(m, key, d)
     if "skull_back" in wear:
         F.emblem(m, 26, "ivory2", face="back")
@@ -686,7 +715,7 @@ BACKS = {
     "imp": ("spine", "flare", ""), "stag": ("buckle", "fur", ""), "brace": ("vents", "flare", ""),
     "scrapmail": ("cross", "mail", ""), "marine": ("cells", "flare", ""), "warden": ("bar", "flare", "ears"),
     "talon": ("spine", "flare", ""), "vector": ("bar", "collar", "fin"), "ram": ("cross", "fur", ""),
-    "oni": ("", "", "tie"), "bulwark": ("cross", "flare", ""), "slagplate": ("vents", "collar", ""),
+    "oni": ("lames", "flare", "topknot"), "bulwark": ("cross", "flare", ""), "slagplate": ("vents", "collar", ""),
     "bastion": ("cells", "flare", ""), "aegis": ("lames", "flare", "queue"), "colossus": ("hazard", "collar", ""),
     "carapace": ("spine", "flare", ""), "bull": ("buckle", "fur", ""), "dread": ("cracks", "flare", ""),
 }
@@ -811,9 +840,17 @@ def helmet_back(m, key):
     elif extra == "ears":                 # aerial blades
         for sg in (1, -1):
             put(m, (X > -7) & (X < -4) & (Y * sg > 3) & (Y * sg < 4) & (Z > 33) & (Z < 41 + X), trim)
-    elif extra == "tie":                  # a cord round the mane
-        put(m, back(-8, -4, 5, 33, 35), "war_red")
-        put(m, back(-9, -7, 1, 28, 36), "gold")
+    elif extra == "topknot":              # a warrior's white tail, bound in red and gold
+        put(m, back(-6, -3, 2, 37, 40), "gold")
+        put(m, back(-7, -4, 1, 39, 41), "war_red")
+        for z in range(27, 41):
+            out = 0 if z > 38 else 1 if z > 31 else 2
+            wide = 1 if z > 37 or z < 29 else 2
+            s = back(-8 - out, -6 - out, wide, z, z + 1)
+            put(m, s, "ivory")
+            put(m, s & (ay > 1), "ivory2")
+        put(m, back(-10, -7, 2, 34, 36), "war_red")
+        put(m, back(-10, -9, 1, 34, 36), "gold")
 
 
 def helmet(key):
@@ -1016,7 +1053,7 @@ def helmet(key):
             for (x, z0) in ((-3, 39.5), (-6, 36), (-4, 31.5)):      # growth rings
                 c = (np.abs(X - x) < 1) & (Y * sg > 5) & (np.abs(Z - z0) < 3)
                 put(m, c & (m.g == M["ivory2"]), "fabric_oat2")
-    elif h == "oni":                       # a red lacquer demon with a white mane
+    elif h == "oni":                       # a red lacquer demon, a white topknot behind
         shell(m, main, jaw=main2)
         m.box(4, -4, 29, 6, 4, 37, "war_red")
         m.box(4, -3, 28, 6, 3, 29, "war_red2")
@@ -1027,10 +1064,6 @@ def helmet(key):
         m.box(5, -3, 30, 6, 3, 31, "umbra_black")
         sym(m, 5, 2, 29, 7, 3, 33, "ivory")                         # tusks
         put(m, (Z > 37) & (Z < 38), trim, only_solid=True)
-        rag = (np.floor(Y) * 3 + np.floor(X)) % 3
-        s = (X < -4) & (X > -7) & (np.abs(Y) < 5) & (Z < 40) & (Z > 26 + rag)
-        put(m, s, "ivory2")
-        put(m, s & (np.floor(Y) % 3 == 0), "ivory")
         for sg in (1, -1):
             horn(m, sg, ((4, 2.5, 37), (6, 3, 41), (5, 3.5, 46)), (1.4, 0.9), ("gold", "ivory"))
     elif h == "bull":                      # wide horns, a ring through the snout
@@ -1297,7 +1330,10 @@ def loot_drop():
 
 MODELS = {}
 for _k in list(SETS) + list(LOOSE):
-    MODELS["vx_chr_torso_" + _k] = (lambda k=_k: torso(k))
+    MODELS["vx_chr_torso_" + _k] = (lambda k=_k: without({"cape", "tails"}, lambda: torso(k)))
+    for _w, _n in (("tails", "tails"), ("cape", "cape"), ("half", "cape")):
+        if _w in spec(_k)["wear"]:
+            MODELS["vx_chr_%s_%s" % (_n, _k)] = (lambda k=_k, n=_n: hanging(n, lambda: torso(k)))
     for _p in ARM_POSES:
         MODELS["vx_chr_arms_%s_%s" % (_k, _p)] = (lambda k=_k, p=_p: arms(k, p))
 for _k in ("classic", "visor", "dome", "combat", "bounty", "relic"):

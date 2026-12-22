@@ -36,6 +36,10 @@ func test_catalogue():
 		for pose in ["idle", "walk0", "walk0h", "walk1", "walk1h", "climb0", "climb1", "sit"]:
 			if not FileAccess.file_exists("res://assets/voxel/vx_chr_legs_%s_%s.json" % [k, pose]):
 				missing.append(k + " legs " + pose)
+	for k in Suits.HANGING:                    # capes and coat tails are pieces of their own
+		for part in Suits.HANGING[k]:
+			if not FileAccess.file_exists("res://assets/voxel/vx_chr_%s_%s.json" % [part, k]):
+				missing.append(k + " " + part)
 	for k in Suits.PACK_ORDER:
 		if not FileAccess.file_exists("res://assets/voxel/vx_chr_pack_%s.json" % k):
 			missing.append(k)
