@@ -2,6 +2,11 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.236.0 (2026-12-22)
+
+- Ships now blow up according to their size: fighters pop in a flash of burning metal, frigates burn and snap in two, and battleships and flagships burn along the hull before their reactor goes in a ring of fire.
+- Every ship breaks into pieces of its own hull, which drift off burning and then go up. Your own ship does too.
+
 ## v0.235.0 (2026-12-22)
 
 - Your home base has real height now: a raised command dais, arches and roof beams, sunken service trenches, raised floors in the rooms and the hull dropping away below the walls. Everything casts a shadow
