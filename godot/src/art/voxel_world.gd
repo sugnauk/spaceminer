@@ -197,6 +197,7 @@ func draw_layer(v):
 	burst_destroyed(alive)
 	step_debris()
 	draw_debris(v)
+	g.blasts.draw_voxel(v)
 	for u in w.units:
 		if float(u.get("transit", 0.0)) <= 0.0 and has_unit(u) and d.visible(u.p, 140) and not d.behind(u.p):
 			if lod and far.z() < FAR_UNIT_ZOOM:

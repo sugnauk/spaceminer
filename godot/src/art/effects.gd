@@ -65,6 +65,14 @@ func fx_spark(p: Vector2, col: Color, power: float):
 
 
 func fx_explosion(p: Vector2, size: float, t: int, rock := false):
+	# a ship or a warhead: a 3D fireball (blasts.gd), sparks and scraps
+	if not rock and size >= 8.0 and g.blasts.add(p, size * 0.95):
+		if size >= 34.0:
+			g.blasts.shock(p, size * 3.2)
+		g.blasts.scraps(p, size, clampi(int(size * 0.25), 2, 12))
+		for i in range(clampi(int(size * 0.3), 2, 16)):
+			g.part(p, Vector2.from_angle(randf() * TAU) * randf_range(120, 200 + size * 4), randf_range(0.2, 0.5), Color("#ffd58a"), 2.0, 1)
+		return
 	var k := 0.5 if rock else 1.0
 	var n := clampi(int(size * 0.8 * k), 4, 50)
 	for i in range(n):

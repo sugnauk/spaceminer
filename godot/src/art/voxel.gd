@@ -23,6 +23,9 @@ var on_miss: Callable      # set by the loader: told of every sprite loaded mid-
 ## both each frame (inside ships); xray_p is in this node's own units.
 var xray_k := 0.0
 var xray_p := Vector2.ZERO
+## Nothing standing above this line is drawn: the floor there has fallen away
+## (stations/site_finale.gd). In this node's units.
+var gone_y := -INF
 
 ## Engine states for ship models, carried in the draw tint (see engines()).
 ## Running engines flicker at full glow; parked ships idle on a breathing
@@ -125,6 +128,8 @@ func put(name: String, pos: Vector2, angle: float, scale := 1.0, tint := Color(0
 	put_tex(s.tex, pos, angle, scale, tint, float(s.get("depth", 32)), lift, order, float(s.w) if atlas else -1.0)
 
 func put_tex(t: Texture2D, pos: Vector2, angle: float, scale := 1.0, tint := Color(0, 0, 0, 1), zmax := 32.0, lift := 0.0, order = null, map_w := -1.0):
+	if pos.y < gone_y:
+		return
 	var p := pos - Vector2(0, lift * view_tan)
 	queue.append([float(order) if order != null else pos.y, t, p, angle, scale, tint, zmax, map_w])
 

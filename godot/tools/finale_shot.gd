@@ -4,7 +4,7 @@ extends SceneTree
 ##   godot --path godot -s res://tools/finale_shot.gd -- out.png <spot> [warmaster|archivist]
 ## spot, in space: hail (the battle with their opening taunt), open (pylons
 ## down, the prompt), pod (the crossing), breakup (the flagship going behind
-## you); on foot: breach (just aboard), deck (a broadside on the way),
+## you), pieces (its hull adrift in three); on foot: breach (just aboard), deck (a broadside on the way),
 ## bridge (the target behind their bodyguards), special (their attack
 ## marked on the deck), windows (blown out), kneel, escape (the decks going).
 var game: Node
@@ -13,7 +13,7 @@ var out := "/tmp/finale.png"
 var spot := "bridge"
 var chain := "warmaster"
 var last := 0
-const SPACE := ["hail", "open", "pod", "breakup"]
+const SPACE := ["hail", "open", "pod", "breakup", "pieces"]
 func _initialize():
 	var args := OS.get_cmdline_user_args()
 	if args.size() >= 2:
@@ -91,14 +91,14 @@ func _space(g, e: Dictionary) -> bool:
 			if last == 50:
 				g.finale.launch()
 			return last > 50 and g.battle.pod.has("board") and _ready_at(9 if float(g.battle.pod.t) > float(g.battle.pod.dur) * 0.62 else -99)
-		"breakup":
+		"breakup", "pieces":
 			if last == 50:
 				e.boarded = true
 				var f: Dictionary = g.bgoals.flagship_of(e, str(e.foe))
 				g.battle.pod = {"t": g.finale.POD_OUT * 0.36, "dur": g.finale.POD_OUT, "from": f.p, "a": 0.0, "home": false, "who": "", "lost": "", "board": "out", "won": true}
 				g.S.relaunch = 0.1
 				g.S.player = f.p
-			return last > 50 and str(e.bt.over) != "" and _ready_at(9 if float(g.finale.slow_t) < 1.3 else -99)
+			return last > 50 and str(e.bt.over) != "" and _ready_at(9 if (float(g.finale.slow_t) < 1.3 if spot == "breakup" else (g.blasts.hulks.is_empty() or float(g.time) - float(g.blasts.hulks[0].t0) > 2.2)) else -99)
 	return false
 func _stage(g, s):
 	var F = s.SiteFinale
@@ -130,6 +130,7 @@ func _stage(g, s):
 		for a in s.allies:
 			a.p = s.clear_spot(s.player.p + Vector2(-50 + 45 * int(a.slot), 40))
 		F._collapse(s, 0.0, F.fall_y(s))
+		F._tear(s)
 		for i in range(3):
 			s.fin.haz.append({"kind": "fire", "p": s.player.p + Vector2(-60 + 55 * i, 60 + 25 * (i % 2)), "t": 0.4, "dur": 3.0, "r": 20.0, "dmg": 0.0})
 		g.finale.voice(chain, "escape", true)
