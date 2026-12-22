@@ -690,6 +690,9 @@ func generate():
 		n_extra = tier * 2 + maxi(0, tier - 3) * 2     # Veteran and Elite bring a crowd
 	if str(contract.get("type", "")) == "hunt":
 		hostile = false             # the animals have the place to themselves (hunting.gd)
+	if contract.has("story_job"):
+		hostile = int(contract.get("beasts", 0)) <= 0
+		_story_crew()
 	if hostile:
 		for f in map.foes:
 			spawn_enemy(f.p, int(f.room), "?" if not contract.is_empty() else "")
@@ -716,6 +719,8 @@ func generate():
 			objective = {"kind": "salvage", "p": map.wreck.p if map.has("wreck") else map.focus, "done": false, "taken": false}
 			for s in salvage_pts:
 				s.done = false
+				if str(s.kind) == "box" and str(contract.get("box", "")) != "":
+					s.label = str(contract.box)
 		"clear":
 			objective = {"kind": "clear", "p": map.focus, "done": false, "taken": false}
 		"hunt":
@@ -731,6 +736,15 @@ func generate():
 			objective = {"kind": "clear", "p": map.boss_p, "done": false, "taken": false, "raid": true}
 			var tk: int = g.outposts.turret_kills(claim_wi)
 			g.notify(("Your turrets took out %d raiders. " % tk if tk > 0 else "") + "Clear the rest off your claim!", Color("#ff6a5a"))
+
+## Neutral people a story puts at the site (story.gd land_contract): a Clan
+## salvage crew round the wreck. They talk; nobody shoots.
+func _story_crew():
+	var at: Vector2 = map.wreck.p if map.has("wreck") else map.focus
+	for i in range(int(contract.get("crew", 0))):
+		var p := _free_spot(at + Vector2((i - 1) * 46.0, 88.0 + 16.0 * (i % 2)))
+		npcs.append({"p": p, "to": p, "face": -PI * 0.5 + i * 0.6, "walk": 0.0, "wait": 3.0 + i, "moving": false, "model": "vx_chr_rust",
+			"zone": Rect2(p - Vector2(30, 14), Vector2(60, 28)), "says": contract.get("crew_says", [])})
 
 ## Capital showroom: the maker's hulls on the display platforms, scaled to
 ## fit (smallest class first, so the line-up reads S, M, L).
@@ -1404,6 +1418,8 @@ func objective_text() -> String:
 		"rescue":
 			return "Walk the survivors back to your ship" if crew.following else "Find the survivors (%s to help them up)" % g.controls.prompt("interact")
 		"salvage":
+			if str(contract.get("box", "")) != "":
+				return "Cut %s and spare parts out of the wreck (%s)" % [str(contract.box), g.controls.prompt("interact")]
 			return "Recover the black box and cut parts free (%s at the wreck)" % g.controls.prompt("interact")
 	return ""
 
@@ -1458,6 +1474,11 @@ func update_near():
 		near = {"kind": "sf_survivor", "at": crew.p}
 		prompt = g.controls.prompt("interact") + " Help the survivors up"
 		return
+	for n in npcs:
+		if n.has("says") and not (n.says as Array).is_empty() and p.distance_to(n.p) < 34.0:
+			near = {"kind": "sf_talk", "n": n, "at": n.p}
+			prompt = g.controls.prompt("interact") + " Talk to the Clan crew"
+			return
 	for d in drops:
 		if p.distance_to(d.p) < 32.0 and not (d.items as Array).is_empty():
 			near = {"kind": "drop", "d": d, "at": d.p}
@@ -1497,6 +1518,13 @@ func interact():
 			rover.board()
 		"sf_revive":
 			revive(near.a)
+		"sf_talk":
+			var li := int(contract.get("said", 0))
+			var ls: Array = near.n.says
+			contract.said = li + 1
+			near.n.face = (player.p - (near.n.p as Vector2)).angle()
+			near.n.wait = 6.0
+			g.comms.say("Dagny Brack" if li % ls.size() == 0 else "Clan crew", str(site.name), str(ls[li % ls.size()]), g.factions.color("rust"), false, true)
 		"sf_ship":
 			use_ship()
 		"sf_kiosk":

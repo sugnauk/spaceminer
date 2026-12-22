@@ -299,6 +299,10 @@ func use(d: Dictionary):
 		room.g.audio.play("discover", Vector2.ZERO, -10.0)
 	else:
 		room.g.audio.play("tick", Vector2.ZERO)
+	if room.g.get("story") != null and room.g.story.on_talk(k):
+		rung = room.t             # the Chime answers the recording
+		room.g.audio.play("discover", Vector2.ZERO, -10.0)
+		return
 	d.item.line = (int(d.item.get("line", 0)) + 1) % (TALK[k].lines as Array).size()
 
 ## A display in the quarter: a dish on the counter, a tool over its plinth.

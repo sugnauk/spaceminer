@@ -278,6 +278,8 @@ func surface_offer() -> Dictionary:
 		return {}
 	var picks: Array = []
 	for st_ in g.sites.sites_in_system(system_here()):
+		if st_.get("story", false):
+			continue               # only its own mission lands there (story.gd)
 		for ty in SURFACE_TYPES:
 			if str(st_.kind) in SURFACE_TYPES[ty].kinds and str(st_.get("foe", "")) != "":
 				picks.append([st_, ty])
@@ -390,11 +392,14 @@ func accept(id: String) -> bool:
 	return false
 
 func abandon():
+	var was := active()
 	if g.get("loadout") != null:
 		g.loadout.drop_boxes(str(active().get("id", "")))
 	clear_picket(active())
 	_log(active(), "abandoned")
 	st().active = {}
+	if was.has("story_job"):
+		g.story.on_ground(was, false)
 
 ## The contract is lost (the target escaped, the engineer died). It ends at
 ## once with no pay; the derelict scene calls this.
@@ -410,6 +415,8 @@ func fail(why: String):
 	g.notify("Contract failed: %s" % why, Color("#ff6b4a"))
 	if g.get("brief") != null:
 		g.brief.foot_fail(m, why)
+	if m.has("story_job"):
+		g.story.on_ground(m, false)
 
 # ------------------------------------------------------------ strike picket
 
@@ -487,6 +494,9 @@ func complete(loot_note := "") -> float:
 	s.active = {}
 	_log(m, "done")
 	g.bus.emit_event("contract", {"id": "ground:%s" % str(m.get("id", "")), "kind": "ground", "state": "done", "wi": int(m.wi), "illegal": bool(m.illegal), "type": str(m.get("type", "")), "foe": str(m.get("foe", ""))})
+	if m.has("story_job"):
+		g.story.on_ground(m, true)        # the story's board job pays
+		return pay
 	g.notify("Contract complete: +%s CR%s%s" % [g.fmt(pay), " (bonus +%s)" % g.fmt(extra) if extra > 0.0 else "", loot_note], Color("#8fe07a"))
 	return pay
 
