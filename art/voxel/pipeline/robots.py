@@ -8,6 +8,8 @@ Run from the repo root:
 
 Units are old voxels (1.5 world units), x forward, port +y, z up; the grid is
 finer (manifest "fine"). Sizes and anchors match the models these replaced.
+No plain boxes: bodies are lofts, limbs are sweep()s, tubs and decks are round,
+engines sit in nacelle()s and crawlers run on three-cornered track()s.
 Everything moves, in one of three ways (godot/src/art/machines.gd):
 
   frames   small machines are whole models a frame: vx_drone_miner_0..3.
@@ -31,7 +33,7 @@ import numpy as np  # noqa: E402
 
 import fine_wear as W  # noqa: E402
 import voxlib as V  # noqa: E402
-from fine_kit import Hull  # noqa: E402
+from fine_kit import Hull, pchip  # noqa: E402
 
 A, A2, O, O2 = "white", "white2", "orange", "orange2"
 G, G2, S, S2 = "gunmetal", "gunmetal2", "steel", "steel2"
@@ -94,10 +96,12 @@ def screw(m, x0, y, z, r, L, ph, tip=True, both=True):
         m.fill((t > 0.9) & (t <= 1.06) & (rr <= 0.7), "laser")
 
 
-def drum(m, x, z, r, y0, y1, ph, teeth=8, core=G, bit=S, band=O):
-    """A toothed roller lying across the ship (axis y), turned ph of a tooth."""
+def drum(m, x, z, r, y0, y1, ph, teeth=8, core=G, bit=S, band=O, taper=0.0):
+    """A toothed roller lying across the ship (axis y), turned ph of a tooth.
+    taper: how much thinner its ends are, so it bulges like a barrel."""
     dx, dz = m.X - x, m.Z - z
-    rr, a = np.hypot(dx, dz), np.arctan2(dz, dx)
+    slim = 1 - taper * np.abs((m.Y - (y0 + y1) / 2) / ((y1 - y0) / 2)) ** 2.2
+    rr, a = np.hypot(dx, dz) / np.maximum(slim, 0.2), np.arctan2(dz, dx)
     on = (m.Y > y0) & (m.Y < y1)
     row = np.floor((m.Y - y0) / 2.0)
     k = np.mod(a / TAU * teeth + ph + 0.5 * np.mod(row, 2), 1.0)
@@ -107,22 +111,77 @@ def drum(m, x, z, r, y0, y1, ph, teeth=8, core=G, bit=S, band=O):
     m.fill(on & (rr < r) & (rr > r * 0.9) & (k < 0.17) & (np.mod(m.Y - y0, 2.0) < 1.5), "white2")
 
 
-def track(m, x0, x1, y0, y1, h, ph=0.0):
-    """Crawler track with road wheels, its links moved ph of a link."""
-    r = h / 2.0
-    cx = np.clip(m.X, x0 + r, x1 - r)
-    q = np.hypot(m.X - cx, m.Z - r)
-    s = np.where(m.Z > r, m.X, -m.X)
+def track(m, x0, x1, y0, y1, h, ph=0.0, guard=A, trim=O):
+    """Three-cornered crawler track: long on the ground, one drive wheel on
+    top, under a curved mudguard. Its links move ph of a link."""
+    cx, r = (x0 + x1) / 2, h * 0.2
+    foot = (x1 - x0) / 2 - r
+    top = h * 1.3 - r
+    tri = [(cx - foot, r), (cx + foot, r), (cx + foot * 0.12, top), (cx - foot * 0.12, top)]
+    x, z = m.X[:, :, 0] + 0 * m.Z[:, 0, :], m.Z[:, 0, :] + 0 * m.X[:, :, 0]
+    d, ins = np.full(x.shape, 1e9), np.zeros(x.shape, bool)
+    along, run = np.zeros(x.shape), 0.0
+    for (ax, az), (bx, bz) in zip(tri, tri[1:] + tri[:1]):
+        L = math.hypot(bx - ax, bz - az)
+        t = np.clip(((x - ax) * (bx - ax) + (z - az) * (bz - az)) / L ** 2, 0, 1)
+        e = np.hypot(x - ax - t * (bx - ax), z - az - t * (bz - az))
+        along = np.where(e < d, run + t * L, along)
+        d = np.minimum(d, e)
+        run += L
+        ins ^= ((az > z) != (bz > z)) & (x < (bx - ax) * (z - az) / (bz - az + 1e-12) + ax)
+    q = (np.where(ins, -d, d) - r)[:, None, :]            # 0 at the outside of the belt
+    n = round(run / 2.0)
+    link = (np.mod(along / run * n - ph, 1.0) < 0.6)[:, None, :]
     on = (m.AY > y0) & (m.AY < y1)
-    m.fill(on & (q < r - 0.4), "dark")
-    m.fill(on & (q < r) & (q > r - 1.0) & (np.mod((s - ph * 2.0) / 2.0, 1.0) < 0.6), S2)
-    m.fill(on & (q < r) & (q > r - 1.0) & (np.mod((s - ph * 2.0) / 2.0, 1.0) >= 0.6), G2)
-    n = max(2, int((x1 - x0) / (h * 0.95)))
+    m.fill(on & (q < -0.4), "dark")
+    m.fill(on & (q < 0) & (q > -1.1) & link, S2)
+    m.fill(on & (q < 0) & (q > -1.1) & ~link, G2)
+    ym = (y0 + y1) / 2
+    for wx, wz, wr in ((cx - foot, r, r), (cx + foot, r, r), (cx, r, r * 0.9), (cx, top - r * 0.5, r * 1.5)):
+        w = np.hypot(m.X - wx, m.Z - wz)
+        m.fill((m.AY > y1 - 0.8) & (m.AY < y1 + 0.3) & (w < wr), G)
+        m.fill((m.AY > y1 - 0.8) & (m.AY < y1 + 0.6) & (w < wr * 0.45), O)
+    m.tube((cx, max(y0 - 3, 0), top - r * 0.5), (cx, ym, top - r * 0.5), h * 0.17, S2)       # axle
+    # mudguard: a shell over the top corner that thins out down both slopes
+    lip = (q > 0.5) & (q < 1.5) & (m.Z > h * 0.62) & (np.abs(m.AY - ym) < (y1 - y0) / 2 + 0.5)
+    m.fill(lip, guard)
+    m.fill(lip & ((np.abs(m.AY - ym) > (y1 - y0) / 2 - 0.4) | (m.Z < h * 0.62 + 1.0)), trim)
+
+
+def oval(cx, cy, rx, ry, n=36, p=2.0):
+    """Outline of an ellipse (p 2) or a softer square (p 3+), for prism()."""
+    out = []
     for i in range(n):
-        wx = x0 + r + (x1 - x0 - h) * i / (n - 1.0)
-        w = np.hypot(m.X - wx, m.Z - r)
-        m.fill((m.AY > y1 - 0.8) & (m.AY < y1 + 0.3) & (w < r - 0.9), G)
-        m.fill((m.AY > y1 - 0.8) & (m.AY < y1 + 0.5) & (w < r * 0.32), O)
+        c, s_ = math.cos(TAU * i / n), math.sin(TAU * i / n)
+        out.append((cx + rx * math.copysign(abs(c) ** (2 / p), c), cy + ry * math.copysign(abs(s_) ** (2 / p), s_)))
+    return out
+
+
+def sweep(m, st, mat, tall=1.0, trim=None, n=26):
+    """A curved limb through stations (x, y, z, r), both sides: claws, jaws,
+    booms. tall: its height over its width; trim: colour of its outer edge."""
+    st = np.asarray(st, float)
+    u = np.linspace(0, 1, len(st))
+    t = np.linspace(0, 1, n)
+    P = np.stack([pchip(u, st[:, k], t) for k in range(4)], 1)
+    q = np.full(m.g.shape, 9.0, np.float32)
+    for x, y, z, r in P:
+        np.minimum(q, ((m.X - x) ** 2 + (m.AY - y) ** 2 + ((m.Z - z) / tall) ** 2) / r ** 2, out=q)
+    m.fill(q <= 1, mat)
+    if trim:
+        m.paint((q <= 1) & (q > 0.55) & (m.Z > np.interp(m.X, np.sort(P[:, 0]), P[np.argsort(P[:, 0]), 2])), trim, only=(mat,))
+    return q <= 1
+
+
+def nacelle(m, x0, x1, y, z, r, mat=A, band=O, shell=2.0):
+    """A round engine housing that swells aft and tapers into the hull ahead."""
+    L = x1 - x0
+    m.loft([(x0, r * 0.95, z - r * 0.95, z, z + r * 0.95), (x0 + L * 0.2, r * 1.14, z - r * 1.14, z, z + r * 1.14), (x0 + L * 0.55, r, z - r, z, z + r),
+            (x1, r * 0.3, z - r * 0.35, z, z + r * 0.3)], mat, yc=y, top=shell, bot=2.2)
+    near = np.hypot((m.AY if y else m.Y) - y, m.Z - z) < r * 1.3
+    m.paint(near & (m.X > x0 + L * 0.12) & (m.X < x0 + L * 0.12 + max(0.8, r * 0.3)), band, only=(mat,))
+    m.paint(near & (m.X > x0 + L * 0.34) & (m.X < x0 + L * 0.34 + 0.6), G2, only=(mat,))
+    m.paint(near & (m.Z < z - r * 0.55) & (m.X > x0) & (m.X < x1), G, only=(mat,))
 
 
 def lights(m, x, y, xt):
@@ -130,15 +189,15 @@ def lights(m, x, y, xt):
 
 
 def bridge(m, x0, x1, w, z0, z1, mat=A, trim=O):
-    """A round-shouldered bridge block with a wrap-round window band."""
-    L = x1 - x0
-    pts = [(x1, 0), (x1, w * 0.55), (x1 - L * 0.3, w), (x0 + L * 0.1, w), (x0, w * 0.85), (x0, 0)]
-    m.prism(pts, z0, z1, mat, bevel=1.4)
-    d = m.dist(pts)
-    m.fill((d > 0)[:, :, None] & (d < 0.9)[:, :, None] & (m.X > x0 + L * 0.35) & (m.Z > z1 - 4.0) & (m.Z < z1 - 1.6), "glass", only_solid=True)
-    m.paint((m.X > x0 + L * 0.35) & (m.Z > z1 - 3.4) & (m.Z < z1 - 2.4) & (np.mod(np.floor((m.X + m.AY) / 1.5), 4) == 0), "window", only=("glass",))
-    m.sheet(m.rect(x0 + L * 0.2, x0 + L * 0.62, 0, w * 0.45), trim, 1)
-    return pts
+    """A teardrop bridge: round brow, a wrap-round window band, a tail that
+    slopes down into the hull behind it."""
+    L, h = x1 - x0, z1 - z0
+    m.loft([(x0 - L * 0.45, w * 0.3, z0 - 1, z0, z0 + h * 0.25), (x0 + L * 0.1, w * 0.8, z0 - 1, z0 + 0.5, z0 + h * 0.8), (x0 + L * 0.5, w, z0 - 1, z0 + 1, z1),
+            (x1 - L * 0.12, w * 0.8, z0 - 1, z0 + 1, z0 + h * 0.74), (x1, w * 0.35, z0 - 1, z0, z0 + h * 0.3)], mat, top=2.5, bot=6)
+    in_ = (np.abs(m.Y) < w + 1) & (m.X > x0 + L * 0.42) & (m.X < x1 + 1)
+    m.paint(in_ & (m.Z > z0 + h * 0.36) & (m.Z < z0 + h * 0.72), "glass", only=(mat,))
+    m.paint(in_ & (m.Z > z0 + h * 0.36) & (m.Z < z0 + h * 0.6) & (np.mod(np.floor((m.X + m.AY) / 1.5), 5) == 0), "window", only=("glass",))
+    m.sheet(m.rect(x0 + L * 0.05, x0 + L * 0.5, 0, w * 0.34), trim, 1)
 
 
 def export(m, name, **extra):
@@ -183,40 +242,49 @@ def miner(k=0, work=0):
 
 
 def collector(jaw=0, load=0):
-    """Collector drone: an open ore basket slung between two hulls, with a pair
-    of scoop jaws and a turquoise pull field in its mouth."""
+    """Collector drone: a round ore bowl with an orange rim, two curved claws
+    reaching round a turquoise pull field, a domed head behind and an engine
+    on each hip."""
     m = Hull(26, 24, 12, 0.4)
-    m.prism([(3, 0), (3, 4.4), (-7, 4.4), (-7, 0)], 0.8, 3.2, G, bevel=0.6)
-    pod(m, -8, 4.6, 5.6, 4.4, 2.3, A, G, ((-3.4, -1.8, O), (1.6, 2.4, O)))
-    m.prism([(-5.4, 0), (-5.4, 4.6), (-9, 3.6), (-9, 0)], 1.4, 8.0, A, bevel=1.4, trim=O, tw=0.9)
-    # the basket: barred sides, orange rim
-    b = [(3.6, 0), (3.6, 4.4), (-5.2, 4.4), (-5.2, 0)]
-    m.prism(b, 3, 8.2, G)
-    d = m.dist(b)
-    m.cut(d > 0.9, 11, "dark")
-    m.ink((d > 0) & (d < 0.9), O)
-    m.bell(-11.4, 0, 4.4, 2.3, 3.0, key=False)
+    cx, R = -0.8, 5.6
+    q = np.hypot(m.X - cx, m.Y)
+    m.loft([(-10, 1.6, 2.6, 4.4, 6.2), (-7, 3.4, 1.4, 4.4, 8.6), (-4.6, 4.4, 1, 4.4, 8.4), (-2, 3, 1, 4, 6)], A, top=2.2, bot=2.4)
+    m.paint((m.X < -4) & (m.Z < 3.2), G, only=(A,))
+    # hips and engines, toed out
+    m.tube((-4, 4, 4.6), (-6, 7, 4.6), 1.3, S2)
+    nacelle(m, -9.4, -0.6, 7.6, 4.6, 1.9)
+    m.bell(-11.4, 7.6, 4.6, 1.8, 2.6, key=False)
+    m.bell(-11.8, 0, 4.4, 2.0, 2.8, key=False)
+    # the bowl: a ribbed dish
+    m.fill(((q / R) ** 2 + ((m.Z - 8) / 7.4) ** 2 < 1) & (m.Z < 8), G)
+    a = np.arctan2(m.Y, m.X - cx)
+    m.paint((q > 2) & (m.X > -5) & (np.mod(a / TAU * 14, 1) < 0.3) & (m.Z < 7), S2, only=(G,))
+    m.fill((np.hypot(q - R + 0.3, m.Z - 8) < 1.05), O)
     used(m, 12, 6)
+    m.fill((q < R - 1.0) & (((q / (R - 0.9)) ** 2 + ((m.Z - 8.6) / 6.4) ** 2) < 1), "empty")
+    m.ink((q[:, :, 0] < R - 1.1), "dark", only=(G,))
     if load:
-        heap(m, d > 0.9, -0.8, 0, 5.5, 5, 3, 9.4, 5)
-    m.fill((np.abs(m.X + 6.8) < 0.8) & (m.AY < 2.4) & (m.Z > 7.4) & (m.Z < 9.0), "dark")
-    m.fill((m.X > -6.6) & (m.X < -5.8) & (m.AY < 1.8) & (m.Z > 7.6) & (m.Z < 8.8), "cyan")
-    # mouth and jaws, jaw 0 shut .. 3 wide open
-    m.fill((m.X > 3.6) & (m.X < 4.6) & (m.AY < 4.2) & (m.Z > 1) & (m.Z < 6.4), G2)
-    m.fill((m.X > 4.4) & (m.X < 5.2) & (m.AY < 3.2) & (m.Z > 1.8) & (m.Z < 5.6), "tractor" if jaw else "tractor_dim")
-    a = math.radians(-28 + 24 * jaw)
-    ux, uy = math.cos(a), math.sin(a)
-    px, py = 4.6, 4.9
-    s = (m.X - px) * ux + (m.AY - py) * uy
-    t = -(m.X - px) * uy + (m.AY - py) * ux
-    on = (s > 0) & (s < 7) & (np.abs(t + 0.02 * (s - 3.5) ** 2) < 0.75) & (m.Z < 6.6) & (m.Z > 0.6)
-    m.fill(on, S)
-    m.fill(on & (np.mod(np.floor(m.Z / 0.8), 2) == 0) & (s < 5.6), S2)
-    m.fill(on & (s > 5.6), O)
-    m.fill((np.hypot(m.X - px, m.AY - py) < 1.3) & (m.Z > 0.4) & (m.Z < 7.4), G)
+        heap(m, q[:, :, 0] < R - 1.0, cx, 0, 5, 5, 1.5, 9.8, 5)
+    # head: a dome with one eye over the bowl
+    m.loft([(-9, 1.2, 6, 7, 8.4), (-7.4, 2.4, 6, 7.4, 10), (-5.6, 1.6, 6, 7.6, 9.4)], A, top=2, bot=3)
+    m.fill((np.hypot(m.Y, m.Z - 8.7) < 1.0) & (m.X > -6.4) & (m.X < -5.0), "cyan")
+    # field and claws, jaw 0 shut .. 3 wide open
+    m.fill((m.X > 3.4) & (m.X < 5.4) & (m.AY < 3.4) & (np.abs(m.Z - 3.8) < 1.9 - m.AY * 0.25) & (q < R + 0.4) & (q > R - 1.0), "tractor" if jaw else "tractor_dim")
+    ang = math.radians(-20 + 17 * jaw)
+    ux, uy = math.cos(ang), math.sin(ang)
+    px, py = 2.6, 5.4
+    st = []
+    for s, t, r in ((0, 0, 1.5), (2.6, 1.5, 1.45), (5.4, 1.5, 1.2), (7.6, 0.1, 0.85), (8.8, -1.9, 0.45)):
+        st.append((px + s * ux - t * uy, py + s * uy + t * ux, 4.0, r))
+    claw = sweep(m, st, S, 1.5)
+    far = np.hypot(m.X - px, m.AY - py)
+    m.paint(claw & (far > 6.4), O, only=(S,))
+    m.paint(claw & (np.abs(far - 3.4) < 0.5), G2, only=(S,))
+    m.fill((np.hypot(m.X - px, m.AY - py) < 1.5) & (m.Z > 1.4) & (m.Z < 7.2), G)
+    m.fill((np.hypot(m.X - px, m.AY - py) < 0.8) & (m.Z > 6) & (m.Z < 7.8), O)
     m.anchor("tractor", 7.5, 0)
     m.anchor("engine", -11, 0)
-    m.nav(-5.0, 5.6, -8.0)
+    m.nav(-5.0, 7.6, -8.0)
     return m
 
 
@@ -245,7 +313,7 @@ def robot(k=0, out=0):
     m.bell(-11.6, 2.2, 5.6, 1.7, 2.6)
     used(m, 13, 8)
     # head: a brow over two eyes
-    m.prism([(9, 0), (8.6, 2.4), (5, 3), (4, 0)], 4.6, 8.8, A, bevel=0.9)
+    m.loft([(3.4, 1.8, 4.6, 6, 8), (5.6, 3.1, 4.2, 6, 9.2), (7.8, 2.8, 4.6, 6, 8.8), (9.4, 1.5, 5, 6.2, 7.8)], A, top=2.2, bot=2.4)
     m.fill((m.X > 7.4) & (m.X < 9.2) & (m.AY < 2.4) & (m.Z > 5.4) & (m.Z < 7.4), "dark", only_solid=True)
     m.fill((m.X > 7.6) & (m.X < 9.6) & (np.abs(m.AY - 1.3) < 0.7) & (m.Z > 5.8) & (m.Z < 7.0), "cyan")
     m.tube((4.6, 2.4, 9), (6.2, 2.4, 9), 0.7, "lamp_amber")
@@ -289,21 +357,23 @@ def tanker(k=0):
     """Refuelling drone: two round tanks in a cradle and a boom on the nose that
     slides out, k thirds, to fill a ship."""
     m = Hull(34, 22, 14, 0.42)
-    m.prism([(7, 0), (6, 3), (-8, 3), (-8, 0)], 2, 6.4, G, bevel=0.8, under=0.8)
+    m.loft([(-9, 2, 2, 4, 6), (-4, 3, 1.6, 4, 6.6), (4, 3, 1.6, 4, 6.6), (8, 1.6, 2.4, 4, 5.6)], G, top=3, bot=2.4)
     m.loft([(-7.6, 1.6, 2.6, 5.6, 8.4), (-4, 4.2, 1.4, 5.6, 10), (1.6, 4.2, 1.4, 5.6, 10), (5.4, 1.4, 2.8, 5.6, 8.2)], A, yc=5.0, top=2.1, bot=2.1)
     for x in (-5.4, -1.2, 3.0):
         m.paint((np.abs(m.X - x) < 0.6) & (m.AY > 0.6), O, only=(A,))
     m.paint((m.Z < 3.6) & (m.AY > 1), G, only=(A,))
-    m.prism([(-4, 0), (-4, 1.8), (-9.4, 2.6), (-9.4, 0)], 5, 10.6, A2, bevel=1.0, trim=O, tw=0.7)
+    m.loft([(-9.8, 1.6, 3.4, 5.6, 7.4), (-7.4, 2.6, 3, 6, 10), (-4.4, 1.8, 4, 6.4, 9.2), (-2.4, 0.6, 5, 6.4, 7.2)], A2, top=2.1, bot=2.2)
+    m.paint((np.abs(m.X + 7.6) < 0.5) & (m.AY < 3) & (m.Z > 5), O, only=(A2,))
+    m.tube((-6.4, 1.4, 5.2), (-8, 3.0, 5.2), 1.6, S2)
     m.bell(-11.2, 3.0, 5.2, 2.1, 3.0)
     used(m, 14, 8)
     # fuel gauge down the spine, valves, the eye
-    m.fill((m.X > -3) & (m.X < 4) & (m.AY < 0.8) & (m.Z > 6) & (m.Z < 7.4), "dark")
-    m.fill((m.X > -2.6) & (m.X < 3.6) & (m.AY < 0.45) & (m.Z > 7) & (m.Z < 7.8) & (np.mod(np.floor(m.X), 2) == 0), "lamp_green")
+    m.fill((m.X > -2.4) & (m.X < 4) & (m.AY < 0.8) & (m.Z > 5.6) & (m.Z < 7.4), "dark")
+    m.fill((m.X > -2.0) & (m.X < 3.6) & (m.AY < 0.45) & (m.Z > 7) & (m.Z < 7.8) & (np.mod(np.floor(m.X), 2) == 0), "lamp_green")
     for x in (-3.2, 1.0):
         m.fill((np.abs(np.hypot(m.X - x, m.AY - 5) - 0.9) < 0.4) & (m.Z > 9.6) & (m.Z < 11), "war_red")
-    m.prism([(8.6, 0), (7.6, 2.8), (4.4, 3), (4.4, 0)], 4, 8.8, A, bevel=1.0)
-    eye(m, 7.4, 0, 7.0, 1.1)
+    m.loft([(3.4, 1.4, 4, 6, 7.6), (5.6, 2.8, 3.6, 6, 9.2), (7.6, 2.4, 4, 6, 8.8), (8.8, 1.2, 5, 6.4, 7.8)], A, top=2.1, bot=2.4)
+    eye(m, 7.6, 0, 6.8, 1.2)
     reach = 1.7 * k
     m.tube((5, 0, 3.4), (9.6, 0, 3.4), 1.3, G2)
     m.tube((8, 0, 3.4), (10.4 + reach, 0, 3.4), 0.8, "bare_metal")
@@ -316,68 +386,94 @@ def tanker(k=0):
 
 
 def deeprobot(k=0):
-    """Deep-core driller: a crawler with a big spiral drill on a raised cradle."""
+    """Deep-core driller: a mole. A humped body in overlapping armour rings
+    that narrows to the tail, a big spiral drill for a snout, and four
+    three-cornered tracks on stub axles."""
     m = Hull(36, 22, 20, 0.45)
-    m.prism([(8, 0), (6, 4), (-9, 4), (-10, 0)], 2.4, 6, G, bevel=0.8)
-    m.loft([(-10, 3.4, 5, 7, 11), (-5, 5.0, 5, 7, 13.4), (0, 4.8, 5, 7, 12.6), (3.4, 3.6, 5, 7, 9.4)], A, top=3.2, bot=5)
-    m.paint((np.abs(m.X + 7.2) < 0.8), O, only=(A,))
-    m.vent(-5.6, -1.4, 0, 2.8, step=0.9)
-    m.prism([(9.4, 2.4), (9.4, 4.4), (-3.4, 4.8), (-3.4, 2.4)], 6, 12, A, bevel=1.2, trim=O, tw=0.8)
-    m.bell(-12.8, 2.2, 7.6, 2.0, 3.0)
-    used(m, 15, 10)
-    track(m, -11, 7, 5.0, 8.4, 6.0, k / 4.0)
-    m.prism([(6.4, 4.6), (6.4, 8.8), (-10, 8.8), (-10, 4.6)], 6.2, 7.2, O, bevel=0.5)
-    m.fill((np.hypot(m.Y, m.Z - 9) < 4.0) & (m.X > 3) & (m.X < 7), G2)
-    m.fill((np.hypot(m.Y, m.Z - 9) < 4.4) & (m.X > 6) & (m.X < 7.6), S)
-    screw(m, 7.4, 0, 9, 4.1, 9.6, k / 4.0)
-    for s in (1, -1):
-        m.tube((8.6, 3.4, 12), (9.8, 3.4, 12), 0.8, "lamp_amber")
-    m.tube((-8, 2.6, 12), (-8, 2.6, 16.6), 0.4, S2)
-    m.fill((np.hypot(m.X + 8, m.AY - 2.6) < 0.8) & (m.Z > 16) & (m.Z < 17.4), "lamp_amber")
+    m.loft([(-11, 1.8, 6, 8, 10.4), (-7.4, 3.6, 4, 8, 13), (-2, 4.9, 3, 8.4, 15), (3, 4.9, 3.4, 9, 14.6), (7, 3.9, 5, 9, 13)], A, top=2.2, bot=2.2)
+    m.paint((m.Z < 6.4), G, only=(A,))
+    # armour rings, each lapping the one behind
+    for x, w, z1 in ((4.6, 5.0, 14.8), (0.2, 5.4, 15.8), (-4.4, 4.8, 14.8)):
+        q = np.hypot(m.Y / w, (m.Z - 8.6) / (z1 - 8.6))
+        lap = (m.X > x - 1.6) & (m.X < x + 1.0) & (q < 1.0) & (m.Z > 6.4)
+        m.fill(lap, A2)
+        m.fill(lap & (m.X > x + 0.3), O)
+    m.sheet(m.rect(-8.6, -6.4, 0, 1.4), O, 1)
+    m.bell(-13.4, 2.6, 7.8, 1.9, 3.4)
+    m.tube((-9.8, 2.6, 7.8), (-5.4, 2.6, 8.2), 1.8, G)
+    # exhaust stacks leaning back
+    m.tube((-3, 3.4, 13), (-6.2, 4.4, 17), 0.75, S2)
+    m.tube((-5.8, 4.3, 16.4), (-6.4, 4.5, 17.4), 0.95, "ember")
+    used(m, 15, 8)
+    track(m, -11.4, -2.4, 5.6, 9.0, 6.4, k / 4.0)
+    track(m, -1.4, 7.6, 5.6, 9.0, 6.4, k / 4.0)
+    q = np.hypot(m.Y, m.Z - 9)
+    m.fill((q < 4.4) & (m.X > 5.4) & (m.X < 6.6), G2)
+    m.fill((q < 4.8) & (m.X > 6.4) & (m.X < 7.6), S)
+    m.fill((q < 4.8) & (q > 3.8) & (m.X > 6.4) & (m.X < 7.6) & (np.mod(np.arctan2(m.Z - 9, m.Y) / TAU * 10, 1) < 0.4), O)
+    screw(m, 7.4, 0, 9, 4.5, 9.6, k / 4.0)
+    m.fill(((m.X - 4) ** 2 + (m.AY - 3.2) ** 2 + (m.Z - 14) ** 2) < 1.3, "lamp_amber")
     m.anchor("muzzle", 15, 0)
-    m.nav(-9, 7, -9.4)
+    m.nav(-7, 7.3, -9.4)
     return m
 
 
 def titan(k=0):
-    """Titan processor: a heavy crawler that bites with a toothed roller and
-    melts what it swallows in a glowing hopper."""
+    """Titan processor: a beetle. A domed shell split down the back round a
+    glowing melt pot, two curved mandibles holding a barrel-shaped toothed
+    roller, and four big three-cornered tracks."""
     m = Hull(44, 28, 20, 0.5)
-    m.prism([(12, 0), (10, 6), (-16, 6), (-16, 0)], 2.4, 7, G, bevel=1)
-    m.loft([(-17, 5, 5, 8, 13), (-11, 7.4, 5, 8, 15), (2, 7.4, 5, 8, 14.4), (8, 6, 5, 8, 11)], A, top=4, bot=6)
-    m.paint((np.abs(m.Z - 8.4) < 0.8) & (m.AY > 4) & (m.X < 6), O, only=(A,))
-    hop = [(-2.4, 0), (-2.4, 4.4), (-4, 5.6), (-12, 5.6), (-13.4, 4.4), (-13.4, 0)]
-    m.prism(hop, 12, 17, G, bevel=0.4)
-    d = m.dist(hop)
-    m.ink((d > 0) & (d < 1.1), O)
-    m.chevrons(m.rect(-15.8, -14, 0, 5), w=1.8)
-    m.bell(-19, 2.6, 9, 2.4, 3.4)
-    used(m, 16, 18)
-    m.cut(d > 1.1, 7, "dark")
-    heap(m, (d > 1.1) & (m.x2 < -7), -10, 0, 5, 6, 12, 16.4, 8)
-    hot = (d > 1.1) & (m.x2 >= -7)
-    m.fill(hot[:, :, None] & (m.Z < 14.6) & (m.Z > 12), "furnace")
-    m.ink(hot & (np.mod(np.floor(m.x2 + k) + np.floor(m.y2 / 1.5), 3) == 0), "molten")
-    for s in (1, -1):
-        for x in (0.6, 4.0):
-            q = np.hypot(m.X - x, m.Y - 4.4 * s)
-            m.fill((q < 1.4) & (m.Z > 12) & (m.Z < 17.4 - x * 0.4), G)
-            m.fill((q < 0.8) & (m.Z > 14) & (m.Z < 17.6 - x * 0.4), "ember")
-    track(m, -16.6, 9, 8, 13, 7.4, k / 4.0)
-    m.prism([(8, 7.6), (8, 13.4), (-15, 13.4), (-15, 7.6)], 7.6, 8.8, A2, bevel=0.6, trim=O, tw=0.9)
-    # jaws round the roller
-    m.prism([(20, 9.4), (20, 11.8), (6, 11.8), (6, 9.4)], 1, 11, A, bevel=1.4, trim=O, tw=1.0)
-    m.fill((m.X > 7) & (m.X < 11) & (m.AY < 9.4) & (m.Z > 2) & (m.Z < 9), G2)
-    drum(m, 16, 5.6, 5.0, -9.4, 9.4, k / 4.0, 7)
-    m.fill((m.X > 7) & (m.X < 8.6) & (m.AY < 3.4) & (m.Z > 9) & (m.Z < 11), "dark")
-    m.fill((m.X > 8) & (m.X < 9) & (np.abs(m.AY - 1.8) < 0.9) & (m.Z > 9.4) & (m.Z < 10.6), "cyan")
+    m.loft([(-16, 3.4, 4, 7, 9), (-12, 6.6, 2.6, 7.4, 12.4), (-5, 8.2, 2.4, 7.6, 15), (3, 7.4, 2.6, 7.4, 13.6), (9, 4.2, 3.4, 6.6, 9.6)], A, top=2.2, bot=2.6)
+    m.paint((m.Z < 6.4), G, only=(A,))
+    m.paint((np.abs(m.Z - 7.2) < 0.7) & (m.X < 7), O, only=(A,))
+    m.paint((m.AY < 0.4) & (m.X < -9), G2, only=(A,))
+    for x in (4.4, -12.4):
+        m.paint((np.abs(m.X - x - m.AY * 0.18) < 0.45) & (m.Z > 7), G2, only=(A,))
+    cx, R = -4.6, 5.0
+    q = np.hypot(m.x2 - cx, m.y2)
+    m.fill((q < R + 0.6)[:, :, None] & (m.Z > 9) & (m.Z < 15.6), G)
+    m.fill(((q < R + 0.9) & (q > R - 0.8))[:, :, None] & (m.Z > 14.4) & (m.Z < 16.4), O)
+    m.bell(-19.4, 2.6, 7, 2.3, 4.4)
+    m.tube((-15.4, 2.6, 7), (-10, 2.8, 7.4), 2.3, G)
+    used(m, 16, 14)
+    hole = q < R - 0.8
+    m.fill(hole[:, :, None] & (m.Z > 12.6), "empty")
+    a = np.arctan2(m.y2, m.x2 - cx)
+    m.ink(hole, "furnace")
+    m.ink(hole & (np.mod(a / TAU * 3 + q / 4 - k / 4.0, 1) < 0.4), "molten")
+    m.ink(hole & (q > R - 1.7), "ember")
+    heap(m, hole & (m.x2 < cx - 1.6), cx - 3, 0, 3.4, 4, 12, 15.4, 8)
+    for x, y in ((3.4, 3.4), (-11.4, 4.2)):                 # stacks raked back
+        m.tube((x, y, 11), (x - 1.8, y + 0.8, 17.4), 1.1, G)
+        m.tube((x - 1.6, y + 0.7, 16.6), (x - 1.9, y + 0.8, 17.6), 1.3, "ember")
+    track(m, -16.4, -4.2, 8.4, 13, 8.2, k / 4.0)
+    track(m, -3.4, 8.2, 8.4, 13, 7.6, k / 4.0)
+    # face: a brow over two eyes
+    m.fill((m.X > 7.4) & (m.X < 9.8) & (np.hypot(m.AY - 2.4, (m.Z - 8.6) * 1.3) < 1.9), "dark")
+    m.fill((m.X > 7.4) & (m.X < 10.2) & (np.hypot(m.AY - 2.4, m.Z - 8.6) < 1.0), "cyan")
+    drum(m, 16, 5.6, 5.0, -9.4, 9.4, k / 4.0, 7, taper=0.34)
+    # mandibles, out from the shoulders and round the roller
+    sweep(m, [(5, 5.6, 8, 2.4), (9.6, 9.4, 8.4, 2.3), (14.4, 11.4, 7.2, 2.0), (18.6, 11.0, 5.6, 1.5), (21, 8.6, 4.4, 0.6)], A, 1.25, trim=O)
+    m.fill((np.hypot(m.X - 16, m.Z - 5.8) < 1.9) & (m.AY > 9) & (m.AY < 13.6), G)
+    m.fill((np.hypot(m.X - 16, m.Z - 5.8) < 1.0) & (m.AY > 9) & (m.AY < 14), O)
     for s in (1, -1):
         m.anchor("muzzle", 19, 4.5 * s)
-    m.nav(-13, 11, -16)
+    m.nav(-10, 10.6, -14)
     return m
 
 
 # ================================================================ ships
+
+
+def stern(m, x0, x1, engines, z, r, w, z0, z1, mat=A, band=O):
+    """A stern with no flat back: a housing round each engine and a humped
+    fairing that ties them into the hull. engines: their |y|; w: half width
+    of the fairing where it meets the hull at x1."""
+    L = x1 - x0
+    m.loft([(x0 + L * 0.12, w * 0.5, z - r * 0.7, z, z + r * 0.8), (x0 + L * 0.45, w * 0.86, z0 + 1, z, z1 - 0.6), (x0 + L * 0.8, w, z0, z, z1),
+            (x1 + L * 0.35, w * 0.8, z0 + 1, z, z1 - 2)], mat, top=2.4, bot=2.4)
+    for y in engines:
+        nacelle(m, x0, x1 + L * 0.5, y, z, r, mat, band)
 
 
 def shuttle():
@@ -411,37 +507,47 @@ def cutter(m, x, y, z, r, L, k):
 
 
 def barge():
-    """Mining barge: two long ore troughs either side of a spine, a boom
-    across the bow for four cutter heads (tools) and a cab over it."""
+    """Mining barge: three round ore tubs a side slung on ribs from a whale-
+    backed spine, a teardrop cab, and a curved boom at the bow that carries
+    the four cutter heads (tools)."""
     m = Hull(56, 34, 20, 0.5)
-    m.prism([(16, 0), (16, 4), (-20, 4), (-21, 0)], 2, 9.6, G, bevel=1.2, under=1.2)
-    hull = [(15, 3.4), (14, 11.4), (11.6, 13.4), (-16, 13.4), (-18.6, 11), (-18.6, 3.4)]
-    m.prism(hull, 2, 10.4, A, bevel=0.6, under=2.4)
-    bins = []
-    for x0, x1 in ((3.4, 12.8), (-6.4, 2.6), (-16.4, -7.2)):
-        b = [(x1, 4.6), (x1, 11.6), (x0, 11.6), (x0, 4.6)]
-        bins.append(((x0 + x1) / 2, m.dist(b) > 0))
-        m.sheet(m.dist([(x1 + .8, 3.8), (x1 + .8, 12.4), (x0 - .8, 12.4), (x0 - .8, 3.8)]), O, 1)
-    m.paint((np.mod(np.floor(m.X / 1.5), 4) == 0) & (m.AY > 11) & (m.Z > 4) & (m.Z < 9.4), A2, only=(A,))
-    m.paint((m.Z < 3.8) & (m.AY > 6), G, only=(A,))
-    m.prism([(20, 0), (20, 12), (15, 13.6), (13.6, 12), (13.6, 0)], 3, 10, G, bevel=1.0)
-    m.chevrons(m.rect(15, 19, 0, 12), w=2.0)
-    bridge(m, 5, 15, 3.6, 9, 15.6)
-    m.prism([(-15, 0), (-15, 8), (-20.6, 10), (-22, 8), (-22, 0)], 3, 13.4, A, bevel=1.4, trim=O, tw=1.0)
-    m.vent(-21, -16.6, 0, 6, step=1.0, axis="y")
+    m.loft([(-21, 3, 4, 7, 10), (-15, 5, 2, 7, 12.6), (-4, 4.4, 1.4, 7, 11.6), (9, 5, 1.6, 7, 12), (17, 3, 3, 6.4, 8.6)], A, top=2.4, bot=2.4)
+    m.paint((m.Z < 5), G, only=(A,))
+    m.sheet(m.rect(-13, 1, 0, 0.8), O, 1)
+    tubs = ((9.0, 9.0, 4.3), (-1.0, 9.8, 5.0), (-11.6, 9.2, 5.0))
+    for x, y, r in tubs:
+        m.tube((x, 0, 6), (x, y, 5), 1.5, S2)
+        q = np.hypot(m.X - x, m.AY - y)
+        m.fill(((q / r) ** 2 + ((m.Z - 9) / 7.6) ** 2 < 1) & (m.Z < 9), A)
+        a = np.arctan2(m.AY - y, m.X - x)
+        m.paint((q < r + 0.3) & (m.Z < 8) & (np.mod(a / TAU * 12, 1) < 0.28), G2, only=(A,))
+        m.paint((q < r + 0.3) & (m.Z < 4), G, only=(A,))
+    m.tube((14, 11.6, 6.6), (5, 14.4, 6.6), 0.7, S)                    # guard rail round the tubs
+    m.tube((5, 14.4, 6.6), (-7, 15.2, 6.6), 0.7, S)
+    m.tube((-7, 15.2, 6.6), (-17, 11.6, 6.6), 0.7, S)
+    bridge(m, 6, 15.4, 3.6, 10, 16)
+    # boom: a crescent across the bow
+    sweep(m, [(11.6, 12.4, 6.6, 1.6), (15.6, 10.4, 6.6, 2.1), (18.0, 6, 6.6, 2.4), (18.6, 0, 6.6, 2.5)], G, 1.2)
+    m.paint((m.X > 11) & (m.Z > 6) & (np.mod(np.floor((m.X * 0.6 + m.AY) / 1.8), 2) == 0) & (m.AY > 2), "hazard", only=(G,))
+    m.vent(-19, -15.4, 0, 2.6, step=0.8)
+    nacelle(m, -21.4, -10, 4.5, 7, 3.0)
     m.bell(-25.4, 4.5, 7, 3.0, 4.4)
     m.bell(-25.4, 0, 9.4, 1.6, 4.0, key=False)
-    used(m, 22, 30)
-    for i, (cx, b) in enumerate(bins):
-        m.cut(b, 11, "dark")
+    m.tube((-21.6, 0, 9.4), (-17, 0, 9.4), 1.5, G, yside=False)
+    used(m, 22, 24)
+    for i, (x, y, r) in enumerate(tubs):
+        q = np.hypot(m.X - x, m.AY - y)
+        m.fill(np.hypot(q - r + 0.2, m.Z - 9.2) < 0.95, O)
+        in_ = (q < r - 0.8) & (((q / (r - 0.7)) ** 2 + ((m.Z - 9.4) / 6.4) ** 2) < 1)
+        m.fill(in_, "empty")
         for s in (1, -1):
-            heap(m, b & (m.y2 * s > 0), cx, 8.1 * s, 6, 5, 4, 10.6, 20 + i * 2 + s)
+            heap(m, (q[:, :, 0] < r - 0.8) & (m.y2 * s > 0), x, y * s, r, r, 2.4, 10.8, 20 + i * 2 + s)
     m.anchor("engine", -24, 0)
     for y in (3.5, 8.5):
         for s in (1, -1):
             m.anchor("muzzle", 24, y * s)
-    m.nav(-16.5, 12.5, -21)
-    m.mast(-18, 7, 4)
+    m.nav(-14, 14.0, -18)
+    m.mast(-14, 3, 4)
     m.extra["tools"] = [{"sprite": "vx_unit_barge_cut", "frames": 4, "at": [[33.0, 0]], "z": 0, "when": "cut"}]
     return m
 
@@ -454,13 +560,13 @@ def barge_cut(k):
 
 
 def container(m, x0, x1, y, w, z0, h, mat, trim):
-    """A round-edged freight pod with hoops, both sides."""
+    """A freight capsule with domed ends and hoops, both sides."""
     L = x1 - x0
-    m.loft([(x0, w * 0.86, z0 + 0.6, z0 + h * 0.5, z0 + h * 0.92), (x0 + 0.9, w, z0, z0 + h * 0.5, z0 + h), (x1 - 0.9, w, z0, z0 + h * 0.5, z0 + h),
-            (x1, w * 0.86, z0 + 0.6, z0 + h * 0.5, z0 + h * 0.92)], mat, yc=y, top=5, bot=5)
+    m.loft([(x0, w * 0.5, z0 + h * 0.25, z0 + h * 0.5, z0 + h * 0.75), (x0 + L * 0.2, w * 0.94, z0 + 0.5, z0 + h * 0.5, z0 + h - 0.5), (x0 + L * 0.5, w, z0, z0 + h * 0.5, z0 + h),
+            (x1 - L * 0.2, w * 0.94, z0 + 0.5, z0 + h * 0.5, z0 + h - 0.5), (x1, w * 0.5, z0 + h * 0.25, z0 + h * 0.5, z0 + h * 0.75)], mat, yc=y, top=2.5, bot=2.5)
     near = np.abs(m.AY - y) < w + 0.2
     zz = (m.Z > z0) & (m.Z < z0 + h + 0.3)
-    for q in (0.22, 0.78):
+    for q in (0.24, 0.76):
         m.paint(near & zz & (np.abs(m.X - x0 - L * q) < 0.6), trim)
     m.paint(near & zz & (np.abs(m.X - x0 - L / 2) < 0.3), G2, only=(mat,))
 
@@ -481,48 +587,55 @@ def freighter(load=4):
     m.paint((np.abs(m.X - 22) < 0.9), O, only=(A,))
     m.paint((m.Z < 5) & (m.X > 20), G, only=(A,))
     m.canopy([(27, 4.4, 8, 12.6, 15.8), (30, 4.6, 7, 11.4, 14.6), (34, 3.0, 5, 8.4, 11), (36, 1.4, 5, 7.6, 8.6)], G, bows=(30.4,))
-    m.prism([(-25, 0), (-25, 13), (-28, 15.4), (-35, 14.4), (-36, 0)], 3, 15, A, bevel=2.0, trim=O, tw=1.2)
-    m.vent(-34, -28, 0, 5, step=1.0)
-    m.vent(-34, -28, 8, 12, step=1.0)
+    stern(m, -36, -26, (4, 11), 9, 3.5, 12.4, 3, 15.6)
+    m.vent(-30.6, -25.6, 0, 3.4, step=1.0)
     m.bell(-41, 4, 9, 3.4, 5.6)
     m.bell(-41, 11, 9, 3.2, 5.6)
     used(m, 23, 40)
     for i in range(load):
         container(m, -22.6 + i * 11, -14.4 + i * 11, 8.4, 6.8, 2.4, 13.2, O if i % 2 == 0 else A2, A if i % 2 == 0 else O)
     m.fill((np.abs(m.Z - 9) < 0.5) & (m.X > 21) & (m.X < 31) & (np.mod(np.floor(m.X), 3) == 0) & (m.AY > 5), "window", only_solid=True)
-    m.nav(-32.5, 14, -34)
+    m.nav(-31, 11, -30)
     m.mast(24, 5, 4)
     return m
 
 
 def hauler(load=4):
-    """Bulk hauler: a deep-bellied tug pushing a train of big ribbed drums, its
-    long flanks open so you can see how full it is."""
+    """Bulk hauler: a slim keel with bowed side rails, carrying a train of
+    round-bellied ore tanks in open hoops, so you can see how full it is."""
     m = Hull(96, 36, 24, 0.5)
-    m.prism([(27, 0), (27, 12), (25, 13.6), (-28, 13.6), (-30, 12), (-30, 0)], 1, 5.6, G, bevel=1.2, under=1.6)
-    m.prism([(26, 11.6), (26, 14), (-29, 14), (-29, 11.6)], 4, 8.6, A, bevel=1.0, trim=O, tw=0.9)
-    m.paint((np.mod(np.floor(m.X / 2), 4) == 0) & (m.AY > 13) & (m.Z > 5) & (m.Z < 7.6), S2, only=(A,))
+    m.loft([(-32, 5, 3, 5, 8), (-24, 7.4, 1, 4.4, 7), (0, 6, 1, 4.4, 6.6), (26, 7.4, 1, 4.4, 7.4)], G, top=3, bot=2.2)
+    m.sheet(m.rect(-26, 25, 0, 1.0), O, 1)
+    # side rails: bowed out amidships
+    sweep(m, [(27, 9.4, 8, 1.2), (14, 13.2, 7.4, 1.5), (0, 14.6, 7, 1.6), (-14, 13.6, 7.4, 1.5), (-29, 9.6, 8, 1.2)], A, 1.3, trim=O, n=60)
     for i in range(5):
         x = -28 + i * 13.4
-        m.prism([(x + 1, 0), (x + 1, 11), (x - 1, 11), (x - 1, 0)], 5, 9, S2)
-        m.prism([(x + 1, 10.6), (x + 1, 13.4), (x - 1, 13.4), (x - 1, 10.6)], 5, 14, A, bevel=0.6, trim=O, tw=0.6)
-    m.loft([(25, 9, 1.6, 8, 15), (30, 10.4, 1.2, 8, 17), (36, 8.6, 1.6, 7, 13.4), (42, 4, 3, 6, 8)], A, top=3.4, bot=3.2)
+        wide = 14.2 - 0.0052 * x * x
+        q = np.hypot(m.AY / wide, (m.Z - 11) / 9.6)
+        on = (np.abs(m.X - x) < 0.9) & (m.Z < 13.6)
+        m.fill(on & (q < 1.0) & (q > 0.84), A if i % 2 else A2)
+        m.fill(on & (q < 1.0) & (q > 0.84) & (m.Z > 12.2), O)
+    m.loft([(25, 9, 1.6, 8, 15), (30, 10.4, 1.2, 8, 17), (36, 8.6, 1.6, 7, 13.4), (42, 4, 3, 6, 8)], A, top=2.8, bot=2.6)
     m.paint((m.Z < 4.6) & (m.X > 25), G, only=(A,))
     m.paint((np.abs(m.X - 27) < 1.0), O, only=(A,))
     m.canopy([(32, 5.4, 8, 13, 17), (35, 5.6, 7, 12, 15.6), (38.6, 3.8, 5, 9, 11.8), (41, 1.8, 4, 7.4, 8.4)], G, bows=(35.4,))
-    m.prism([(-28, 0), (-28, 11), (-31, 14.6), (-38, 13.6), (-40, 0)], 2, 16, A, bevel=2.4, trim=O, tw=1.2)
-    m.vent(-37, -31, 0, 8, step=1.2)
-    m.bell(-45, 4, 9, 3.4, 5.6)
-    m.bell(-45, 11, 8, 3.2, 5.6)
-    used(m, 24, 44)
+    stern(m, -40, -30, (4, 11), 8.6, 3.5, 12.4, 2, 16.4)
+    m.vent(-34.4, -29.4, 0, 3.6, step=1.0)
+    m.bell(-45, 4, 8.6, 3.4, 5.6)
+    m.bell(-45, 11, 8.6, 3.2, 5.6)
+    used(m, 24, 40)
     for i in range(load):
-        x0, x1 = -26.4 + i * 13.4, -16.2 + i * 13.4
-        m.loft([(x0, 8.6, 5, 11, 17.6), (x0 + 1.4, 10.2, 4.4, 11, 19), (x1 - 1.4, 10.2, 4.4, 11, 19), (x1, 8.6, 5, 11, 17.6)], A2 if i % 2 else O, top=2.6, bot=3)
-        on = (m.X > x0) & (m.X < x1) & (m.AY < 10.4) & (m.Z > 5.6)
-        m.paint(on & (np.mod(np.floor(m.X - x0), 3) == 0), O2 if i % 2 == 0 else S, only=(A2, O))
-        m.fill((np.hypot(m.X - (x0 + x1) / 2, m.Y) < 2.6) & (m.Z > 17) & (m.Z < 20), G)
-        m.fill((np.hypot(m.X - (x0 + x1) / 2, m.Y) < 1.5) & (m.Z > 19) & (m.Z < 20.8), O if i % 2 else A)
-    m.nav(-35.5, 13.2, -37)
+        x0, x1 = -27.2 + i * 13.4, -15.4 + i * 13.4
+        xm, w = (x0 + x1) / 2, 10.4
+        mat = A2 if i % 2 else O
+        m.loft([(x0, 3.4, 7.4, 11, 14.4), (x0 + 2.4, 8.4, 5, 11, 17.8), (xm, w, 4, 11, 19.4), (x1 - 2.4, 8.4, 5, 11, 17.8), (x1, 3.4, 7.4, 11, 14.4)], mat, top=2.1, bot=2.1)
+        on = (m.X > x0) & (m.X < x1) & (m.AY < w) & (m.Z > 5)
+        m.paint(on & (np.abs(m.Z - 11) < 0.6), S, only=(mat,))
+        for dx in (-3.6, 3.6):
+            m.paint(on & (np.abs(m.X - xm - dx) < 0.5), O2 if i % 2 == 0 else S, only=(mat,))
+        m.fill((np.hypot(m.X - xm, m.Y) < 2.6) & (m.Z > 17) & (m.Z < 20.2), G)
+        m.fill((np.hypot(m.X - xm, m.Y) < 1.5) & (m.Z > 19) & (m.Z < 21), O if i % 2 else A)
+    m.nav(-35.5, 11, -33)
     m.mast(29, 6, 4)
     return m
 
@@ -534,17 +647,17 @@ def refinery():
     m.loft([(-33, 9, 2, 7, 12), (-24, 12, 1, 7, 14), (6, 12, 1, 7, 13.4), (22, 9, 1.4, 6, 11), (31, 6, 2, 5.4, 8.6)], A, top=4.2, bot=3)
     m.paint((m.Z < 4), G, only=(A,))
     m.paint((np.abs(m.Z - 5) < 0.7) & (m.X < 24), O, only=(A,))
-    m.prism([(12, 11), (12, 15), (9, 16.6), (-23, 16.6), (-26, 14.6), (-26, 11)], 2, 9, G, bevel=1.4, trim=O, tw=1.0)
-    for x in (-22, -11, 0):
-        m.vent(x, x + 8, 12.4, 15.4, slat=O, step=1.1)
+    m.loft([(-27, 1.4, 4, 6, 7.4), (-19, 3.6, 2, 6, 10), (-4, 3.8, 1.6, 6, 10.2), (9, 3, 2.4, 6, 9), (16, 0.8, 5, 6, 7)], G, yc=13.4, top=2.2, bot=2.2)
+    for x in np.arange(-22.5, 10, 2.6):
+        m.paint((np.abs(m.X - x) < 0.7) & (m.AY > 11.6) & (m.Z > 4), O, only=(G,))
     bridge(m, 13, 24, 6, 10, 17.4)
     # crucible
     q = np.hypot(m.x2 + 2, m.y2)
     m.fill((q < 8)[:, :, None] & (m.Z > 10) & (m.Z < 17), G)
     m.fill(((q < 8.4) & (q > 6.6))[:, :, None] & (m.Z > 15) & (m.Z < 17.6), O)
-    m.prism([(38, 0), (38, 4.4), (34, 8), (28, 8), (28, 0)], 1.6, 8.6, G, bevel=1.0)
-    m.vent(-32, -27, 0, 8, step=1.0)
-    m.prism([(-30, 0), (-30, 12), (-36, 11), (-36, 0)], 3, 14, A, bevel=1.8, trim=O, tw=1.1)
+    m.loft([(24, 5, 2, 5.4, 8), (30, 6.6, 1.4, 5.4, 10), (35, 6.8, 1.2, 5.4, 10), (38, 5.8, 2, 5.4, 9)], G, top=2.4, bot=2.4)
+    m.paint((m.X > 36.4) & (m.AY < 8), O, only=(G,))
+    stern(m, -36.4, -28, (4.5, 11), 8.4, 3.4, 12, 2.4, 13.6)
     m.bell(-41, 4.5, 8.6, 3.4, 5.4)
     m.bell(-41, 11, 8, 3.0, 5.4)
     used(m, 25, 40)
@@ -564,45 +677,59 @@ def refinery():
         m.fill((p < rr - 0.9) & (m.Z > h - 3) & (m.Z < h - 2), "furnace")
         m.anchor("stack", x, y)
     m.tube((-12, 5, 14), (-7, 4, 16), 1.1, "pipe")
-    m.fill((m.X > 32) & (m.X < 37) & (m.AY < 4.6) & (m.Z > 3) & (m.Z < 9), "empty")
+    m.fill((m.X > 32) & (m.X < 39) & (m.AY < 5.2) & (m.Z > 3) & (m.Z < 8.6), "empty")
     m.fill((m.X > 32) & (m.X < 37) & (m.AY < 4.6) & (m.Z > 2.4) & (m.Z < 3.6), "ember")
     m.fill((m.X > 32) & (m.X < 33) & (m.AY < 4.6) & (m.Z > 3) & (m.Z < 7.6), "furnace")
     m.anchor("muzzle", 36, 0)
-    m.nav(-31.5, 11.4, -34)
+    m.nav(-31.5, 11, -31)
     return m
 
 
 def crusher(k=0):
-    """Asteroid crusher: two armoured jaws round a turning toothed drum, with
-    a rock bin behind it and grinding works along the back."""
+    """Asteroid crusher: a stag beetle. Two great curved jaws close round a
+    barrel-shaped toothed drum; behind it a domed back with a round rock pit
+    and a grinding mill slung on each flank."""
     m = Hull(84, 46, 26, 0.5)
-    m.prism([(14, 0), (12, 13), (-28, 13), (-31, 10), (-31, 0)], 1.4, 11, G, bevel=1.4, under=2)
-    m.loft([(-30, 9, 9, 11, 17), (-23, 11.4, 9, 11, 19), (-2, 11.4, 9, 11, 18), (8, 9, 9, 10.4, 14)], A, top=5, bot=8)
-    m.prism([(9, 12), (9, 17), (6, 19), (-25, 19), (-28, 16.6), (-28, 12)], 2, 12.4, A, bevel=1.8, under=2, trim=O, tw=1.1)
-    for x in (-24, -13.6, -3.2):
-        m.vent(x, x + 7.6, 13.6, 17, step=1.1)
-    m.prism([(33, 14.6), (31, 20.6), (27, 21.6), (4, 20), (4, 13), (22, 13), (27, 14.6)], 1.6, 17, A, bevel=2.2, under=1.6, trim=O, tw=1.2)
-    m.chevrons(m.rect(24, 32, 14, 22), w=2.4)
-    m.paint((m.X > 8) & (m.X < 26) & (m.AY > 18) & (np.abs(m.Z - 9) < 2) & (np.mod(np.floor(m.X / 1.5), 3) == 0), S2, only=(A,))
-    pit = [(7, 0), (7, 7.4), (-8, 7.4), (-8, 0)]
-    m.sheet(m.dist([(8, 0), (8, 8.6), (-9, 8.6), (-9, 0)]), O, 1)
-    bridge(m, -20, -11, 5, 17, 23.4)
+    m.loft([(-31, 7, 5, 9, 13), (-24, 12, 2, 9, 18), (-10, 13.6, 1.4, 9, 19), (4, 12, 1.6, 9, 17), (14, 7, 3, 8, 11)], A, top=2.3, bot=2.4)
+    m.paint((m.Z < 7), G, only=(A,))
+    m.paint((np.abs(m.Z - 8) < 0.8) & (m.X < 12), O, only=(A,))
+    for x in (-19, 9):
+        m.paint((np.abs(m.X - x - m.AY * 0.2) < 0.5) & (m.Z > 9), G2, only=(A,))
+    # mills on the flanks: round drums with ribs, on stub arms
+    m.tube((-12, 8, 8), (-12, 16, 7), 2.6, S2)
+    m.loft([(-27, 1.6, 5, 7, 9), (-20, 4.4, 2, 7, 12), (-8, 4.8, 1.6, 7, 12.4), (0, 3.4, 3, 7, 10.6), (4, 1.2, 5, 7, 8.6)], A2, yc=16.4, top=2.1, bot=2.1)
+    for x in np.arange(-22, 1, 3.6):
+        m.paint((np.abs(m.X - x) < 0.8) & (m.AY > 12.6), G2, only=(A2,))
+    m.paint((np.abs(m.X + 25) < 0.9) & (m.AY > 12.6), O, only=(A2,))
+    cx, R = -5.0, 7.4
+    q = np.hypot(m.x2 - cx, m.y2)
+    m.fill((q < R + 0.6)[:, :, None] & (m.Z > 10) & (m.Z < 18.6), G)
+    m.fill(((q < R + 1.0) & (q > R - 1.0))[:, :, None] & (m.Z > 17.4) & (m.Z < 19.8), O)
+    bridge(m, -24, -15, 4.6, 16, 23.4)
+    nacelle(m, -34, -20, 4, 9.6, 3.6)
+    nacelle(m, -34, -19, 10.4, 8.6, 3.4)
     m.bell(-37, 4, 9.6, 3.4, 5.6)
     m.bell(-37, 10, 8.6, 3.2, 5.6)
-    used(m, 26, 50)
-    d = m.dist(pit) > 0
-    m.cut(d, 14, "dark")
-    heap(m, d, -1, 0, 9, 9, 10, 16.8, 31)
-    for y in (-5, 0, 5):
-        m.fill((np.abs(m.Y - y) < 0.7) & (m.X > -8.4) & (m.X < 7.6) & (m.Z > 17) & (m.Z < 18.2), S)
+    used(m, 26, 36)
+    pit = q < R - 1.0
+    m.fill(pit[:, :, None] & (m.Z > 13), "empty")
+    heap(m, pit, cx, 0, 8, 8, 9, 18.4, 31)
+    for y in (-3.6, 0, 3.6):
+        m.fill((np.abs(m.Y - y) < 0.6) & (q < R)[:, :, None] & (m.Z > 18.2) & (m.Z < 19.4), S)
+    m.fill((m.X > 8) & (m.X < 18.6) & (m.AY < 8) & (np.abs(m.Z - 7.4) < 2.4 - (m.X - 8) * 0.1), G2)          # throat
+    drum(m, 27, 9.2, 9.0, -14.4, 14.4, k / 4.0, 9, taper=0.36)
+    # jaws: shoulders amidships, round the drum, hooked in at the tips
+    jaw = sweep(m, [(3, 10.4, 9.4, 3.6), (11, 15.6, 10, 3.9), (20, 18.6, 9.6, 3.6), (29, 18.2, 9, 3.2), (35.4, 14.4, 8.2, 2.4), (39.4, 8.8, 7.6, 0.9)], A, 1.45, trim=O, n=44)
+    m.paint(jaw & (m.X > 14) & (m.X < 26) & (m.Z > 11) & (np.mod(np.floor((m.X + m.AY) / 2.0), 2) == 0), "hazard_k", only=(O,))
+    for x, y, tx, ty in ((38.0, 10.8, 36.2, 7.4), (35.4, 13.2, 33.6, 10.2)):              # steel teeth on the hooks
+        m.tube((x, y, 7.8), (tx, ty, 7.4), 1.5, "bare_metal", r2=0.4)
     for s in (1, -1):
-        m.fill((np.hypot(m.X - 26, m.Z - 9) < 3.4) & (m.AY > 20.6) & (m.AY < 22.4), G2)
-        m.fill((np.hypot(m.X - 26, m.Z - 9) < 1.6) & (m.AY > 20.6) & (m.AY < 22.8), O)
+        m.fill((np.hypot(m.X - 26, m.Z - 9) < 3.0) & (m.AY > 20.4) & (m.AY < 22.0), G2)
+        m.fill((np.hypot(m.X - 26, m.Z - 9) < 1.5) & (m.AY > 20.4) & (m.AY < 22.6), O)
         m.anchor("muzzle", 32, 6 * s)
     m.anchor("muzzle", 36, 0)
-    m.nav(-24.5, 18, -30)
-    m.mast(-22, 6, 4)
-    drum(m, 27, 9.2, 9.0, -14.4, 14.4, k / 4.0, 9)
+    m.nav(-16, 16.4, -28)
+    m.mast(-26, 5, 4)
     return m
 
 
@@ -615,9 +742,12 @@ def carrier():
     m.paint((np.abs(m.Z - 6) < 0.8), O, only=(A,))
     deck = [(46, 0), (40, 8.6), (30, 11.4), (-40, 11.4), (-42, 9), (-42, 0)]
     m.prism(deck, 13, 16, G, bevel=0.8, trim=A2, tw=1.4)
-    m.prism([(36, 13), (36, 19), (32, 21.4), (-28, 21.4), (-32, 19), (-32, 13)], 3, 11.4, A, bevel=2.0, under=1.6, trim=O, tw=1.2)
-    m.prism([(-40, 0), (-40, 18), (-45, 20.6), (-50, 18), (-50, 0)], 2, 17, A, bevel=2.2, trim=O, tw=1.3)
-    m.vent(-49, -42, 0, 8, step=1.2)
+    m.loft([(-38, 1.6, 5, 7, 9), (-30, 5.4, 3, 7, 11.4), (0, 6.6, 2.4, 7, 12.2), (32, 5.4, 3, 7, 11.4), (44, 1.0, 5.6, 7, 8.6)], A, yc=15.4, top=2.6, bot=2.2)
+    m.paint((m.AY > 13) & (m.Z > 10.4) & (np.abs(m.AY - 17) < 0.6), O, only=(A,))
+    m.paint((m.AY > 13) & (m.Z < 4.4), G, only=(A,))
+    m.loft([(-49, 8, 5, 9, 12), (-44, 14, 3, 9, 15.6), (-36, 15, 2, 9, 16)], A, top=3, bot=2.4)
+    for y, z in ((4, 9), (11.5, 9), (18, 8)):
+        nacelle(m, -50.4, -32, y, z, 3.7)
     for y, z in ((4, 9), (11.5, 9), (18, 8)):
         m.bell(-55, y, z, 3.4, 5.6)
     used(m, 27, 70, dirt=0.7)
@@ -639,7 +769,7 @@ def carrier():
         m.fill((np.hypot(m.X - x, m.Z - 6.8) < 1.7) & (m.AY > 18.4) & (m.AY < 20.4), A2)
         m.fill((np.hypot(m.X - x, m.Z - 6.8) < 0.8) & (m.AY > 19.4) & (m.AY < 21), "cyan")
     # island, port side aft
-    q = [(-24, 12.4), (-24, 17), (-27, 19), (-37, 19), (-38, 12.4)]
+    q = oval(-31, 15.6, 7.4, 3.8)
     for z0, z1, g_ in ((11, 20, 0.0), (20, 24.4, 1.6)):
         d = m.dist(q, both=False)
         hi = z1 - np.maximum(1.2 - (d - g_), 0)
@@ -649,7 +779,7 @@ def carrier():
     m.fill((np.abs(m.X + 30) < 3) & (np.abs(m.Y - 15.6) < 1.8) & (m.Z > 23) & (m.Z < 25), O, only_solid=True)
     for s in (1, -1):
         m.anchor("bays", 36, 15.5 * s)
-    m.nav(-46.5, 20, -46)
+    m.nav(-46.5, 18, -44)
     m.extra["tools"] = [{"sprite": "vx_unit_radar", "frames": 8, "at": [[-46.5, -22.5]], "z": 36.0, "when": "on"}]
     return m
 
@@ -669,25 +799,35 @@ def radar(k):
 
 
 def excavator():
-    """Planetary excavator: a crawling hull, a counterweight and a long lattice
-    boom that holds the bucket wheel (a tool) out over the rock."""
+    """Planetary excavator: a humped hull that swings a counterweight behind
+    and a long lattice boom ahead, which holds the bucket wheel (a tool) out
+    over the rock. It stands on four big three-cornered tracks on legs."""
     m = Hull(120, 58, 32, 0.6)
-    m.prism([(20, 0), (18, 14), (-44, 14), (-47, 11), (-47, 0)], 6, 14, G, bevel=1.4)
-    m.loft([(-46, 11, 12, 14, 21), (-38, 13.4, 12, 14, 23), (4, 13, 12, 14, 22), (16, 9, 12, 13.6, 18)], A, top=5, bot=8)
-    m.paint((np.abs(m.Z - 14.6) < 1.0), O, only=(A,))
-    m.prism([(-40, 0), (-40, 13), (-50, 15), (-52, 12), (-52, 0)], 7, 24, A, bevel=2.4, trim=O, tw=1.4)
-    for x in (-34, -22):
-        m.vent(x, x + 9, 0, 8, step=1.4)
+    m.loft([(-50, 5, 10, 14, 18), (-42, 11, 7, 14, 22), (-28, 12.4, 6, 14, 23), (-8, 12, 6, 14, 22.4), (8, 9.6, 7, 14, 20), (19, 4, 9, 13, 16)], A, top=2.3, bot=2.3)
+    m.paint((m.Z < 11), G, only=(A,))
+    m.paint((np.abs(m.Z - 12.4) < 1.0), O, only=(A,))
+    for x in (-37, -19, 5):
+        m.paint((np.abs(m.X - x) < 0.6) & (m.Z > 13), G2, only=(A,))
+    # counterweight: a round drum laid across the tail
+    r = np.hypot(m.X + 43, m.Z - 20)
+    m.fill((r < 5.2 * (1 - (m.AY / 15.0) ** 4)) & (m.AY < 13), G)
+    for y in (3, 9.6):
+        m.paint((r < 5.6) & (np.abs(m.AY - y) < 0.9), O, only=(G,))
+    m.vent(-34, -22, 0, 5, step=1.4)
     for y in (5, 12.5):
-        m.bell(-58, y, 14, 3.6, 6)
-    bin_ = [(-1, 0), (-1, 9), (-11, 9), (-11, 0)]
-    m.sheet(m.dist([(0.2, 0), (0.2, 10.4), (-12.2, 10.4), (-12.2, 0)]), O, 1)
-    # tower, stays and boom
-    m.prism([(14, 4), (14, 9), (4, 9), (4, 4)], 18, 28, A, bevel=1.2, trim=O, tw=1.0)
-    used(m, 28, 70)
-    d = m.dist(bin_) > 0
-    m.cut(d, 12, "dark")
-    heap(m, d, -6, 0, 7, 11, 16, 22.6, 41)
+        nacelle(m, -54, -30, y, 14 - (y > 9) * 1.0, 3.9)
+        m.bell(-58, y, 14 - (y > 9) * 1.0, 3.6, 6)
+    cx, R = -7.0, 7.4
+    q = np.hypot(m.x2 - cx, m.y2)
+    m.fill((q < R + 0.6)[:, :, None] & (m.Z > 14) & (m.Z < 22.6), G)
+    m.fill(((q < R + 1.2) & (q > R - 1.0))[:, :, None] & (m.Z > 21.6) & (m.Z < 24), O)
+    # boom tower: two leaning horns and a round cab slung to port
+    m.tube((3, 7.4, 16), (9, 6.5, 29), 2.4, A, r2=1.5)
+    m.tube((14, 6.4, 14), (9, 6.5, 28), 1.5, O)
+    used(m, 28, 44)
+    pit = q < R - 1.0
+    m.fill(pit[:, :, None] & (m.Z > 17), "empty")
+    heap(m, pit, cx, 0, 8, 8, 13, 22.8, 41)
     for a, b in (((12, 5.4, 22), (47, 5.4, 12)), ((12, 5.4, 16), (47, 5.4, 8.6))):
         m.tube(a, b, 1.1, O)
     for i in range(8):
@@ -696,23 +836,26 @@ def excavator():
         m.tube((x, 5.4, z0), (x + 2.1, 5.4, z1 - 0.6), 0.55, S)
         m.tube((x + 2.1, 5.4, z1 - 0.6), (x + 4.2, 5.4, z0 - 0.8), 0.55, S)
         m.tube((x, 0, z0), (x, 5.4, z0), 0.6, S2)
-    m.tube((9, 6.5, 28), (44, 5.4, 13.4), 0.5, "bare_metal")
-    m.tube((6, 6.5, 28), (-38, 6.5, 24), 0.5, "bare_metal")
+    m.tube((9, 6.5, 28.6), (44, 5.4, 13.4), 0.5, "bare_metal")
+    m.tube((9, 6.5, 28.6), (-40, 6.5, 24.6), 0.5, "bare_metal")
     # conveyor down the boom, ore on it
     zc = 17.6 - (m.X - 12) * 0.24
     belt = (m.X > 2) & (m.X < 46) & (m.AY < 2.6) & (np.abs(m.Z - zc) < 0.7)
     m.fill(belt, "dark")
     m.fill((m.X > 2) & (m.X < 44) & (m.AY < 1.8) & (m.Z > zc) & (m.Z < zc + 1.6) & (np.mod(np.floor(m.X / 1.2), 3) > 0), "ore_grey")
-    track(m, -44, -16, 16, 25, 10)
-    track(m, -11, 14, 16, 25, 10)
-    for x0, x1 in ((-45, -15), (-12, 15)):
-        m.prism([(x1, 13), (x1, 26), (x0, 26), (x0, 13)], 10.4, 12.6, A2, bevel=0.8, trim=O, tw=1.2)
-        m.chevrons(m.rect(x1 - 3, x1, 14, 26), w=2.4)
+    for x in (-29, 1.5):
+        m.tube((x, 7, 13), (x, 19, 9.4), 2.6, A2, r2=1.9)
+        m.tube((x - 4, 8, 15), (x - 1, 18, 10.4), 0.9, "bare_metal")
+        track(m, x - 12, x + 12, 17, 25.4, 12.6)
+    # cab: a glazed bubble out on the port bow
+    c = ((m.X - 14) / 5.0) ** 2 + ((m.Y - 9.6) / 3.6) ** 2 + ((m.Z - 19) / 4.4) ** 2
+    m.fill(c < 1, A)
+    m.paint((c < 1) & (m.X > 13.4) & (m.Z > 17.4), "glass", only=(A,))
+    m.paint((c < 1) & (np.abs(m.X - 16) < 0.4), G, only=("glass",))
     for s in (1, -1):
-        m.fill((m.X > 13.6) & (m.X < 15.4) & (np.abs(m.AY - 6.5) < 1.6) & (m.Z > 23) & (m.Z < 26), "glass")
         m.anchor("muzzle", 46, 18 * s)
     m.anchor("muzzle", 57, 0)
-    m.nav(-46, 13, -49)
+    m.nav(-29, 21, -47)
     m.extra["tools"] = [{"sprite": "vx_unit_excavator_wheel", "frames": 4, "at": [[79.5, 0]], "z": 0, "when": "cut"}]
     return m
 
@@ -740,25 +883,40 @@ def platform():
     """Extraction platform: an eight-sided deck on four pontoons with two drill
     towers (the strings are tools), a refinery block, tanks and a landing pad."""
     m = Hull(118, 72, 38, 0.7)
-    deck = [(52, 0), (52, 20), (40, 31), (-38, 31), (-50, 20), (-50, 0)]
-    m.prism(deck, 7, 12, G, bevel=0.8)
-    d = m.dist(deck)
-    m.ink((d > 0) & (d < 2.4), "hazard")
-    m.ink((d > 0) & (d < 2.4) & (np.mod(np.floor((m.x2 + m.a2) / 2.4), 2) == 0), "hazard_k")
-    m.fill((d > 0)[:, :, None] & (d < 0.8)[:, :, None] & (m.Z > 8) & (m.Z < 10.6), A)
-    for x in (-26, 28):
-        m.loft([(x - 13, 4, 1, 4, 7.6), (x - 8, 6, 0, 4, 8), (x + 8, 6, 0, 4, 8), (x + 13, 4, 1, 4, 7.6)], A2, yc=24, top=3, bot=3)
-    # quarters aft, power block amidships
-    m.prism([(-30, 0), (-30, 13), (-33, 15), (-45, 15), (-47, 12), (-47, 0)], 11, 22, A, bevel=1.8, trim=O, tw=1.4)
-    m.prism([(-33, 0), (-33, 9), (-44, 9), (-44, 0)], 21, 28, A, bevel=1.6, trim=O, tw=1.2)
-    m.prism([(8, 0), (8, 8), (-14, 8), (-14, 0)], 11, 18, G, bevel=1.2, trim=O, tw=1.2)
-    for x in (-12, -4.6):
-        m.vent(x, x + 6, 0, 6, slat=O, step=1.4)
+    # round decks joined like a clover: hub, bow, two drill decks, two landing pads, quarters
+    lobes = ((-6, 0, 18), (33, 0, 19), (6, 21.5, 11), (-20, 21.5, 10), (-37, 0, 13.4))
+    d = np.max([r - np.hypot(m.x2 - x, m.a2 - y) for x, y, r in lobes], 0)
+    d = np.maximum(d, m.dist([(-40, 0), (-40, 8), (30, 8), (30, 0)]))
+    hi = 12 - np.maximum(0.8 - d, 0)
+    m.fill((d > 0)[:, :, None] & (m.Z < hi[:, :, None]) & (m.Z > 7 + np.maximum(1.6 - d, 0)[:, :, None]), G)
+    m.ink((d > 0) & (d < 2.0), "hazard")
+    m.ink((d > 0) & (d < 2.0) & (np.mod(np.floor((m.x2 + m.a2) / 2.4), 2) == 0), "hazard_k")
+    m.fill((d > 0)[:, :, None] & (d < 0.8)[:, :, None] & (m.Z > 8.6) & (m.Z < 10.6), A)
+    # a round float under each deck
+    for x, y, r in lobes:
+        q = np.hypot(m.X - x, m.AY - y) / (r * 0.8)
+        m.fill((q ** 2 + ((m.Z - 7.6) / 7.6) ** 2 < 1) & (m.Z < 7.6), A2)
+        m.paint((np.abs(m.Z - 4.6) < 0.7) & (q < 1.02), O, only=(A2,))
+    # quarters: a stepped dome aft; power plant amidships in the round
+    q = np.hypot(m.X + 38, m.Y)
+    m.fill(((q / 10.4) ** 2 + ((m.Z - 11) / 11) ** 2 < 1) & (m.Z > 11), A)
+    m.fill((q < 10.9) & (m.Z > 11) & (m.Z < 13.2), O)
+    m.fill((q < 5.4) & (m.Z > 18) & (m.Z < 25.4), A)
+    m.fill((q < 6.2) & (m.Z > 24.6) & (m.Z < 27.4) & (q < 6.2 - np.maximum(m.Z - 26, 0)), A2)
+    q = np.hypot(m.X + 6, m.Y)
+    m.fill((q < 8.4 - np.maximum(m.Z - 16, 0)) & (m.Z > 11) & (m.Z < 18), G)
+    m.fill((q < 8.8) & (q > 7) & (m.Z > 11) & (m.Z < 13), O)
+    for x in (-11, -5):
+        m.vent(x, x + 5, 0, 5, slat=O, step=1.4)
     m.bell(-57, 19.5, 7, 3.2, 6)
-    m.prism([(-46, 16), (-46, 23), (-51, 23), (-51, 16)], 3, 9.6, G, bevel=0.8)
+    nacelle(m, -52.6, -30, 19.5, 7, 3.6)
+    m.tube((-40, 8, 8.6), (-43, 19, 7.6), 2.6, S2)
+    m.tube((-34, 10, 9), (-36, 19, 8), 1.6, O)
     used(m, 29, 80, dirt=0.7)
-    m.paint((m.X > -46) & (m.X < -30) & (np.abs(m.Z - 16) < 0.8) & (np.mod(np.floor(m.X / 1.4), 3) == 0) & (m.AY > 13), "window", only=(A, A2))
-    m.fill((m.X > -34.2) & (m.X < -32) & (m.AY < 8) & (np.abs(m.Z - 25) < 1.2), "glass", only_solid=True)
+    ring_ = np.mod(np.arctan2(m.Y, m.X + 38) / TAU * 26, 1)
+    dome = np.hypot(m.X + 38, m.Y) < 11
+    m.paint(dome & (np.abs(m.Z - 15.6) < 0.9) & (ring_ < 0.45), "window", only=(A, A2))
+    m.paint(dome & (np.abs(m.Z - 23) < 1.1), "glass", only=(A, A2))
     # pads
     for s in (1, -1):
         q = np.hypot(m.x2 + 20, m.y2 - 21.5 * s)
@@ -767,7 +925,7 @@ def platform():
         m.ink((np.abs(np.abs(m.x2 + 20) - 2) < 0.7) & (np.abs(m.y2 - 21.5 * s) < 3.4), "stencil")
         m.ink((np.abs(m.x2 + 20) < 2) & (np.abs(m.y2 - 21.5 * s) < 0.7), "stencil")
     # tank farm
-    for x, y in ((40, 13), (40, 22), (31, 25)):
+    for x, y in ((46, 6), (40, 12.6), (30, 13.4)):
         m.loft([(x - 4, 1.5, 11, 14, 17), (x, 4, 11, 14, 19.6), (x + 4, 1.5, 11, 14, 17)], A, yc=y, top=2, bot=8)
         m.paint((np.hypot(m.X - x, m.AY - y) < 5) & (np.abs(m.Z - 14.4) < 0.8), O, only=(A,))
     # drill towers: four legs, cross braces, a crown
@@ -789,7 +947,7 @@ def platform():
         m.anchor("muzzle", 6, 20 * s)
         m.anchor("engine", -55, 19.5 * s)
     m.anchor("muzzle", 34, 0)
-    m.nav(-38, 29, -48)
+    m.nav(-20, 30.4, -48)
     m.extra["tools"] = [
         {"sprite": "vx_unit_platform_drill", "frames": 8, "at": [[9.0, -30.0], [9.0, 30.0], [51.0, 0.0]], "z": 9.0, "when": "cut"},
         {"sprite": "vx_unit_radar", "frames": 8, "at": [[-60.0, 0.0]], "z": 42.0, "when": "on"}]
