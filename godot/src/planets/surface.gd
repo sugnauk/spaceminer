@@ -35,6 +35,7 @@ const ShipLayout := preload("res://src/stations/ship_layout.gd")
 const Refit := preload("res://src/core/refit.gd")
 const SKY_SHADER := preload("res://shaders/surface_sky.gdshader")
 const CityShop := preload("res://src/planets/city_shop.gd")
+const CrowdTalk := preload("res://src/stations/crowd_talk.gd")
 const ShopItems := preload("res://src/stations/shop_items.gd")
 const ShopCard := preload("res://src/stations/shop_card.gd")
 const Kiosk := preload("res://src/ui/kiosk.gd")
@@ -69,6 +70,7 @@ var ore_nodes: Array = []
 var salvage_pts: Array = []
 var kiosks: Array = []
 var npcs: Array = []
+var talk                        # what a city says about you (crowd_talk.gd)
 var survivors: Array = []
 var work := {}                   # what you're drilling or cutting: {kind, ref, acc, t}
 var nofire := false
@@ -222,6 +224,9 @@ func setup(game, o := {}):
 	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.draw.connect(draw_hud)
+	if map.has("keepers"):
+		talk = CrowdTalk.new(g, g.db.system_of(int(g.S.current)), func(p): return world.position + (p - Vector2(0, (ground_lift(p) + 34.0) * vox.view_tan)) * world.scale)
+		add_child(talk)
 	add_child(hud)
 	suit = SuitHud.new(g)
 	hud.add_child(suit)
@@ -1099,6 +1104,8 @@ func _process(dt: float):
 	step_bullets(dt)
 	step_nades(dt)
 	step_npcs(dt)
+	if talk != null:
+		talk.step(dt, player.p, npcs, leaving or modal != null or pfly != null or driving() or near is Dictionary)
 	fauna.step(dt)
 	if not calm:
 		_traffic_step(dt)

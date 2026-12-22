@@ -448,6 +448,7 @@ func outcome(k: String, b: Dictionary, si: int) -> Dictionary:
 		for p in gone:
 			g.people.oust(str(p), [si], str(gone[p]))
 	st().flags[str(b.flag)] = true
+	g.legacy.on_story(str(b.flag), si)
 	if str(b.get("help", "")) != "":
 		rec(k).help = str(b.help)
 	for a in b.get("ally", {}):

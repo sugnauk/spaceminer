@@ -274,6 +274,8 @@ func unlocks(key: String, r: int) -> Array:
 		for ln in LINES[lk]:
 			if int(ln.rank) == r:
 				out.append("Job line: " + str(ln.name) + ("" if lk == key else " (%s)" % g.orgs.name_of(str(lk))))
+	if g.legacy.perk(key, r) != "":
+		out.append(g.legacy.perk(key, r))
 	if key == "vharr" and r >= 1:
 		out.append("The Swarm never rises above Unfriendly")
 	return out

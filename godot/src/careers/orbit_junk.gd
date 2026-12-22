@@ -20,7 +20,8 @@ extends RefCounted
 ##    field at the job's site; the job is done when every piece is cut up.
 ##
 ## Hulk ids: "junk:<planet>:<field>:<piece>", "junk:j<job id>:<piece>",
-## or "junk:<planet>:live:<n>" for a working satellite.
+## "junk:<planet>:live:<n>" for a working satellite, or "junk:w<id>:<piece>" in
+## the wrecks of a fight of yours (galaxy/legacy.gd), which never drift back.
 ## How far a piece is cut lives with the other hulks in S.salvage.hulks.
 ## State: S.junk {seen: {field id: true}, sats: satellites cut, bits: pieces cut}.
 ## Models: art/voxel/pipeline/orbital.py (vx_junk_*).
@@ -261,6 +262,7 @@ func all_fields(wi: int) -> Array:
 	var out: Array = fields(wi).duplicate()
 	for o in _jobs(wi):
 		out.append(job_field(o))
+	out.append_array(g.legacy.junk_fields(wi))
 	return out
 
 ## Every piece at a planet that is still there, as salvage.gd hulks.
@@ -307,6 +309,8 @@ func may_cut(h: Dictionary, dt: float) -> bool:
 ## The piece with this id, or {}.
 func piece(id: String) -> Dictionary:
 	var a := id.split(":")
+	if a.size() == 3 and a[1].begins_with("w"):
+		return g.legacy.piece(id)
 	if a.size() == 3 and a[1].begins_with("j"):
 		var jid := int(a[1].substr(1))
 		var f: Dictionary = job_cache.get(jid, {})
@@ -347,7 +351,7 @@ func on_stripped(h: Dictionary):
 # ------------------------------------------------------------------ charting
 
 func seen(f: Dictionary) -> bool:
-	return st().seen.has(str(f.id)) or (g.get("story") != null and g.story.flag("network_up"))      # the old network charts them all (story.gd "clean_skies")
+	return st().seen.has(str(f.id)) or f.has("war") or (g.get("story") != null and g.story.flag("network_up"))      # the old network charts them all (story.gd "clean_skies")
 
 func left(f: Dictionary) -> int:
 	return f.pieces.filter(func(h): return not g.salvage.stripped(str(h.id))).size()
@@ -363,7 +367,7 @@ func chart(wi: int, from: Vector2, reach: float) -> int:
 
 ## Charted fields with something left in them, for the minimap.
 func marks(wi: int) -> Array:
-	return fields(wi).filter(func(f): return seen(f) and left(f) > 0)
+	return (fields(wi) + g.legacy.junk_fields(wi)).filter(func(f): return seen(f) and left(f) > 0)
 
 func step(dt: float):
 	var wi := int(g.S.current)
@@ -388,12 +392,21 @@ func prune():
 		if not is_junk(str(id)):
 			continue
 		var w := str(id).split(":")[1]
+		if w.begins_with("w"):
+			if g.legacy.prune_hulk(str(id), bool(all[id].get("box", false))):
+				all.erase(id)
+				g.salvage.tex_cache.erase(id)
+			continue
 		if (w.begins_with("j") and not jobs.has(w)) or (not w.begins_with("j") and expired(all[id])):
 			all.erase(id)
 			g.salvage.tex_cache.erase(id)
 	for id in job_cache.keys():
 		if not jobs.has("j%d" % int(id)):
 			job_cache.erase(id)
+
+## Do cut pieces with this id come back? Not a job's, nor a battlefield's.
+static func returns(id: String) -> bool:
+	return not id.begins_with("junk:j") and not id.begins_with("junk:w")
 
 func expired(hs: Dictionary) -> bool:
 	return float(g.S.play_time) - float(hs.get("t", 0.0)) > RESPAWN
@@ -403,6 +416,7 @@ func expired(hs: Dictionary) -> bool:
 func draw_voxel(v, wi: int):
 	var d = g.drawer
 	var t: float = g.time
+	g.legacy.draw_voxel(v, wi)
 	for f in all_fields(wi):
 		if not d.visible(f.p, float(f.r) + 160.0) or d.behind(f.p):
 			continue
@@ -427,7 +441,10 @@ func draw_voxel(v, wi: int):
 
 func draw(dr, wi: int):
 	var me: Vector2 = g.S.player
+	g.legacy.draw(dr, wi)
 	for f in marks(wi):
+		if f.has("war"):
+			continue      # legacy.gd names those
 		if float(g.zoom) < 0.55 and dr.visible(f.p, 200.0) and me.distance_to(f.p) > 400.0:
 			dr.label(f.p + Vector2(0, -float(f.r) - 20.0), "DEBRIS FIELD  //  %d TO CUT" % left(f), COL, 8)
 	for s in live(wi):

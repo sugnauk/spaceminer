@@ -875,7 +875,7 @@ func _hands(n: Dictionary, mv: bool) -> String:
 ## Where they look: at you for a moment as you come by, else about them.
 func _gaze(n: Dictionary, mv: bool) -> float:
 	var g0 := Folk.glance(n.folk, room.t) * (0.5 if mv else 1.0)
-	if n.get("talk") != null:
+	if n.get("talk") != null and not n.has("heed"):      # heed: saying something about you
 		return g0 * 0.3
 	var d := (room.player.p as Vector2).distance_to(n.p)
 	if d > 52.0 or Folk.dice(n.folk, 2) > 0.7:

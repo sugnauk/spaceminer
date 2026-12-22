@@ -494,7 +494,7 @@ func destroy(wi: int, s: Dictionary):
 		w.wrecks = []
 	# a fleet battle leaves its bigger wrecks, not two hundred of them
 	var line: bool = s.has("row")
-	if str(s.cls) != "pdturret" and not (line and (w.wrecks.size() >= 14 or SIZE[str(s.cls)] in ["small", "light"])):
+	if str(s.cls) != "pdturret" and not s.has("ally_job") and not (line and (w.wrecks.size() >= 14 or SIZE[str(s.cls)] in ["small", "light"])):
 		w.wrecks.append({"p": s.p, "fac": str(s.fac), "cls": str(s.cls), "t": 0.0})
 	if not line or s.get("by_player", false):
 		g.S.stats["ships_lost" if str(s.fac) == "you" else "ships_destroyed"] = int(g.S.stats.get("ships_lost" if str(s.fac) == "you" else "ships_destroyed", 0)) + 1
