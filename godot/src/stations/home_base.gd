@@ -52,6 +52,8 @@ const InvWin := preload("res://src/ui/win_inventory.gd")
 const CargoScene := preload("res://src/stations/cargo_scene.gd")
 const CargoPanel := preload("res://src/stations/cargo_panel.gd")
 const HullCut := preload("res://src/stations/hull_cut.gd")
+const Gear := preload("res://src/art/landing_gear.gd")
+const PortFx := preload("res://src/art/port_fx.gd")
 
 const T := 24.0
 const V := 1.5
@@ -130,8 +132,10 @@ var leaving := false
 ## v0.28 landing and launch in your ship's bay: 0..1 while running, else -1.
 var arrive := -1.0
 var launch := -1.0
-const ARRIVE_T := 1.4
-const LAUNCH_T := 1.8
+var port                        # vapour and gas under the lifting hull (art/port_fx.gd)
+var lift_t := 0.0
+const ARRIVE_T := 3.2
+const LAUNCH_T := 3.6
 const LIFT_H := 260.0           # how high a hull climbs out of its bay
 var range_score := 0
 var buddy
@@ -209,6 +213,7 @@ func setup(game, o := {}):
 	world.add_child(nvox)
 	world.add_child(vox)
 	cut = HullCut.new(vox, world)
+	port = PortFx.new(vox, null, FLOOR_SLOT)
 	fx = Node2D.new()
 	fx.draw.connect(draw_fx)
 	world.add_child(fx)
@@ -860,7 +865,7 @@ func build_paint(r: Dictionary):
 	add_prop("vx_at_paint_arm_e", aw, rs, 0.0, Vector2(24, 20))
 	add_prop("vx_at_paint_arm_w", ae, rs, 0.0, Vector2(24, 20))
 	paint_spot.append([c, aw + Vector2(18, -10), ae + Vector2(-18, -10)])
-	vox.set_tint(PAINT_SLOT, Refit.paint_color(g.S, int(g.S.hull_id)), Refit.paint_accent(g.S, int(g.S.hull_id)))
+	coat(PAINT_SLOT, int(g.S.hull_id))
 	add_prop("vx_at_paint_rack", at(r, 6.2, 0.55), rs, 0.0, Vector2(60, 14))
 	add_prop("vx_at_console", at(r, 2.2, 0.9), rs, 0.0, Vector2(30, 16))
 	add_station("paint", at(r, 2.2, 1.8), r, "Paint and mods bay: repaint, hull mods")
@@ -1291,7 +1296,7 @@ func build_room(r: Dictionary, berth: Dictionary):
 				elif paint != "" and not bays.any(func(bb): return int(bb.slot) == int(BAY_SLOTS[1])):
 					slot = BAY_SLOTS[1]
 				if slot > 0:
-					vox.set_tint(slot, Refit.paint_color(g.S, hi), Refit.paint_accent(g.S, hi))
+					coat(slot, hi)
 				var deck: bool = ship != null and ship_room == int(r.id)
 				bays.append({"room": int(r.id), "hull": hi, "model": m, "p": cpos, "scale": sc, "slot": slot, "below": flown, "ang": ang, "deck": deck})
 				if not flown and not deck:
@@ -1349,6 +1354,7 @@ func _process(dt: float):
 			var host = g.get("exchange")
 			if host != null and host.has_method("launch_done"):
 				host.launch_done()
+	step_lift(dt)
 	step_sleep(dt)
 	if not leaving and modal == null and not busy and not g.smoke and arrive < 0.0 and launch < 0.0 and sleep_t < 0.0 and not bool(player.seated):
 		walk(dt)
@@ -1753,9 +1759,10 @@ func board(launch_now := false) -> bool:
 ## How far the hull you fly has lifted out of its bay (0 parked, 1 gone).
 func lift_k() -> float:
 	if launch >= 0.0:
-		return launch * launch
+		var l := maxf(0.0, launch - 0.2) / 0.8        # once the roof is open
+		return l * l * l
 	if arrive >= 0.0:
-		var a := 1.0 - arrive
+		var a := maxf(0.0, 0.88 - arrive) / 0.88      # then it settles
 		return a * a
 	return 0.0
 
@@ -1857,7 +1864,14 @@ func draw_room(v):
 				if gu > 0.0:
 					up += gu
 					sc *= 1.0 + gu / 400.0
-			v.put(str(b.model), bp, float(b.get("ang", 0.0)), sc, v.engines(tint(int(b.slot)), eng), 4.0 + up, float(bp.y) + up)
+			var ord := float(bp.y) + up
+			if lk > 0.0 and int(b.hull) == int(g.S.hull_id) and up > IRIS_Z:
+				ord = 1.0e6 + 1.0        # out through the roof
+			v.put(str(b.model), bp, float(b.get("ang", 0.0)), sc, v.engines(tint(int(b.slot)), eng), 4.0 + up, ord)
+			if hub and ship != null and (launch >= 0.0 or arrive >= 0.0) and int(b.hull) == int(g.S.hull_id):
+				draw_lift(v, b, bp, sc, up, ord)
+			else:
+				Gear.draw(v, str(b.model), bp, float(b.get("ang", 0.0)), sc, 1.0, up, 0.0, ord, tint(int(b.slot)))
 			var lc := Color(1.0, 0.8, 0.55)
 			if hub:
 				# bay lights in the ship's own paint, brighter as you walk past
@@ -1866,6 +1880,9 @@ func draw_room(v):
 				v.add_light(b.p + Vector2(0, 30), 60.0, 220.0, lc, 0.45 + near_k * 0.5)
 			else:
 				v.add_light(b.p + Vector2(0, 30), 60.0, 220.0, lc, 0.6)
+	if ship != null and (launch >= 0.0 or arrive >= 0.0):
+		draw_iris(v)
+	port.draw(v)
 	# the workshop shows the ship you fly on its platform, as a hologram
 	for hp in hull_spot:
 		if visible_at(hp, 120.0):
@@ -2045,8 +2062,6 @@ func draw_fx():
 			draw_spray(ps, vt)
 	if sleep_t >= 0.0:
 		draw_sleep(vt)
-	if ship != null and (launch >= 0.0 or arrive >= 0.0):
-		draw_iris(vt)
 	for b in bullets:
 		var q: Vector2 = b.p - Vector2(0, 21.0 * vt)
 		fx.draw_line(q, q - (b.v as Vector2).normalized() * 10.0, Color(1.0, 0.85, 0.5), 1.2)
@@ -2054,11 +2069,19 @@ func draw_fx():
 		var q2: Vector2 = s.p - Vector2(0, 20.0 * vt)
 		fx.draw_circle(q2, 6.0 * float(s.t) / 0.4, Color(1.0, 0.8, 0.4, float(s.t) / 0.4))
 
+## A hull's paint in a tint slot; factory finish is the makers' orange trim.
+func coat(slot: int, hi: int):
+	var c := Refit.paint_color(g.S, hi)
+	if c.a > 0.0:
+		vox.set_tint(slot, c, Refit.paint_accent(g.S, hi))
+	else:
+		vox.set_tint(slot, Color("#e0631c"), Color("#b84a16"))
+
 ## v0.181 after a repaint: the booth's ship and the flown ship's bay.
 func repaint():
 	var hi := int(g.S.hull_id)
-	vox.set_tint(PAINT_SLOT, Refit.paint_color(g.S, hi), Refit.paint_accent(g.S, hi))
-	vox.set_tint(int(BAY_SLOTS[0]), Refit.paint_color(g.S, hi), Refit.paint_accent(g.S, hi))
+	coat(PAINT_SLOT, hi)
+	coat(int(BAY_SLOTS[0]), hi)
 
 ## The colour your ship is painted (the paint bay's mist and light).
 func paint_col() -> Color:
@@ -2111,32 +2134,55 @@ func draw_arm_slots(vt: float):
 			fx.draw_string(font, p + Vector2(-18, 14), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color(cyan, minf(1.0, a + 0.2)))
 
 ## v0.179 the roof over your ship's bay irises open for a launch or a
-## landing: a ring of blades drawn back round a bright opening, amber
-## warning lights turning round its rim.
-func draw_iris(vt: float):
+## landing: ten blades swing back into their rim (vx_bd_iris_*, a voxel
+## model) high over the bay, and the hull goes up or comes down through it.
+const IRIS_Z := 96.0
+const IRIS_R := 99.0            # world radius of the model at scale 1
+func draw_iris(v):
 	var b = flown_bay()
 	if b == null:
 		return
-	var k := launch if launch >= 0.0 else 1.0 - arrive
-	var open := smoothstep(0.0, 0.25, k) * (1.0 - smoothstep(0.85, 1.0, k) if launch >= 0.0 else 1.0)
-	var c: Vector2 = (b.p as Vector2) - Vector2(0, 70.0 * vt)
-	var rr: Rect2i = (room_by_id.get(int(b.room), {}) as Dictionary).get("rect", Rect2i())
-	var rad := maxf(40.0, float(mini(rr.size.x, rr.size.y)) * T * 0.48)
-	var sq := clampf(vt, 0.35, 0.8)
-	fx.draw_set_transform(c, 0.0, Vector2(1.0, sq))
-	fx.draw_circle(Vector2.ZERO, rad * (0.6 + 0.4 * open), Color(0.75, 0.9, 1.0, 0.08 * open))
-	for i in range(10):
-		var a0 := float(i) / 10.0 * TAU + open * 0.6
-		var r0 := rad * (0.25 + 0.75 * open)
-		var pts := PackedVector2Array([Vector2.from_angle(a0) * r0, Vector2.from_angle(a0 + 0.62) * r0 * 1.04,
-			Vector2.from_angle(a0 + 0.62) * rad * 1.12, Vector2.from_angle(a0) * rad * 1.12])
-		fx.draw_colored_polygon(pts, Color(0.86, 0.9, 0.94, 0.55 * (1.0 - open * 0.6)))
-		fx.draw_polyline(pts, Color(0.35, 0.9, 1.0, 0.5), 1.0)
-	fx.draw_arc(Vector2.ZERO, rad * 1.12, 0.0, TAU, 64, Color(0.9, 0.95, 1.0, 0.7), 2.0)
-	for i in range(4):
-		var la := t * 3.0 + float(i) * TAU / 4.0
-		fx.draw_circle(Vector2.from_angle(la) * rad * 1.12, 3.0, Color(1.0, 0.7, 0.25, 0.9))
-	fx.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var open := smoothstep(0.07, 0.25, launch) if launch >= 0.0 else 1.0 - 0.6 * smoothstep(0.74, 0.88, arrive)
+	# the roof is cut away while you walk about: it slides into view to open,
+	# and out of it again once you are down
+	var away := 1.0 - smoothstep(0.0, 0.07, launch) if launch >= 0.0 else smoothstep(0.88, 1.0, arrive)
+	var sz: Vector2 = v.size_of(str(b.model)) * float(b.scale)
+	var sc := maxf(sz.x, sz.y) * 0.72 / IRIS_R
+	v.put("vx_bd_iris_%d" % clampi(int(round(open * 9.0)), 0, 9), b.p, 0.0, sc, tint(TRIM_SLOT), IRIS_Z + 700.0 * away, 1.0e6)
+	for i in range(2):
+		v.add_light((b.p as Vector2) + Vector2.from_angle(t * 3.0 + i * PI) * IRIS_R * sc * 0.8, 50.0, 130.0, Color(1.0, 0.7, 0.25), 1.1)
+
+## Landing gear, thrusters and vapour as the hull you fly lifts out of its
+## bay or sets down in it. up: its height over where it parks.
+func draw_lift(v, b: Dictionary, bp: Vector2, sc: float, up: float, order: float):
+	var m := str(b.model)
+	var ang := float(b.get("ang", 0.0))
+	var out := launch >= 0.0
+	var gear := 1.0 - smoothstep(20.0, 110.0, up)
+	var jets := smoothstep(0.1, 0.24, launch) if out else 1.0 - smoothstep(0.84, 0.92, arrive)
+	Gear.draw(v, m, bp, ang, sc, gear, up, 0.0, order, tint(int(b.slot)))
+	Gear.jets(v, m, bp, ang, sc, up, 0.0, order, jets, t)
+	Gear.burn(v, m, bp, ang, sc, 4.0 + up, order, (0.15 + 1.2 * smoothstep(0.55, 1.0, launch)) * jets if out else 0.15 * jets, t)
+
+## The vapour the jets roll out over the bay floor, and the struts' breath.
+func step_lift(dt: float):
+	port.step(dt)
+	if arrive < 0.0 and launch < 0.0:
+		return
+	var b = flown_bay()
+	if b == null:
+		return
+	var up := lift_k() * LIFT_H
+	var r: float = vox.size_of(str(b.model)).x * float(b.scale)
+	lift_t -= dt
+	if lift_t <= 0.0 and up < 60.0 and (launch > 0.14 or (arrive >= 0.0 and arrive < 0.84)):
+		lift_t = 0.5
+		port.wash(b.p, 0.0, r * 0.85, 1.4, 0.45)
+	if arrive >= 0.84 and arrive - dt / ARRIVE_T < 0.84:
+		g.audio.play("clamp", Vector2.ZERO)
+		port.wash(b.p, 0.0, r * 0.95, 1.6, 0.3)
+		for l in Gear.stand(vox, str(b.model), b.p, float(b.get("ang", 0.0)), float(b.scale)):
+			port.vent(l[2], 7.0, float(l[1]) + 0.9, 0.35 * float(b.scale), 0.8)
 
 ## Sleeping: the room dims to night, a few z's drift up off the pillow.
 func draw_sleep(vt: float):

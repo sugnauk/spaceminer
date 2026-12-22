@@ -274,6 +274,32 @@ func dock_port(c: Vector2, i: int) -> Dictionary:
 	return {"k": float(d.get("k", XS_K)), "kind": "exchange", "c": c, "door": door, "entry": door + dir * LANE, "face": a + PI, "dir": dir,
 		"hw": float(d.hw), "bay": bay_p, "piece": piece, "a": a, "cls": d.cls, "model": str(d.model), "i": i}
 
+## v0.236 how far the blast gate across a dock's mouth is open, 0 shut ..
+## 1 open: it opens as you run in along the lane (or dock) and shuts once
+## you have flown clear. The traffic hangar stands open for its ships.
+## _draw_gate() draws the leaves; a dock without one ignores this.
+const GATE_T := 1.8             # seconds from shut to open
+var gates := {}                 # "wi|dock centre|i" -> [k, when it was last asked]
+
+func gate_k(pt: Dictionary) -> float:
+	if "traffic" in pt.cls:
+		return 1.0
+	var key := "%d|%s|%d" % [int(g.S.current), pt.c, int(pt.i)]
+	var want := 1.0 if gate_wanted(pt) else 0.0
+	var now: float = g.time
+	var st: Array = gates.get(key, [want, now])      # first seen: already where it should be
+	# not asked for a while (docked, off screen): it has long finished moving
+	var dt := now - float(st[1])
+	st = [want if dt < 0.0 or dt > 5.0 else move_toward(float(st[0]), want, dt / GATE_T), now]
+	gates[key] = st
+	return st[0]
+
+func gate_wanted(pt: Dictionary) -> bool:
+	if not appr.is_empty() and appr.get("gate") == [pt.c, pt.i]:
+		return true
+	var lp := lane_pos(pt, g.S.player)
+	return lp.y < float(pt.hw) * 1.2 and lp.x < LANE * 0.95 and lp.x > -float(pt.get("len", 700.0))
+
 ## Every dock of every exchange at a planet (traffic, drawing).
 func all_ports(wi: int) -> Array:
 	var out: Array = []
@@ -511,7 +537,7 @@ func dock(pt := {}) -> bool:
 			var join: Vector2 = (pt.door as Vector2) + dir * clampf(lp.x, 60.0, LANE)
 			path = [join, pt.door, pt.bay]
 			opts["dock_cls"] = str(pt.cls[0])
-	appr = {"t": 0.0, "path": path, "face": float(pt.get("face", -PI * 0.5)), "home": home, "opts": opts, "k": 0.0, "scene": dest, "flown": flown}
+	appr = {"t": 0.0, "path": path, "face": float(pt.get("face", -PI * 0.5)), "home": home, "opts": opts, "k": 0.0, "scene": dest, "flown": flown, "gate": [pt.get("c"), pt.get("i")]}
 	g.audio.play("tick", Vector2.ZERO)
 	return true
 

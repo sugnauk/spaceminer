@@ -34,6 +34,7 @@ const Weather := preload("res://src/planets/weather.gd")
 const Rover := preload("res://src/planets/rover.gd")
 const WEATHER_SHADER := preload("res://shaders/weather.gdshader")
 const PadFly := preload("res://src/planets/pad_fly.gd")
+const Gear := preload("res://src/art/landing_gear.gd")
 var pfly = null                  # v0.181 the flown final approach or lift-off here (pad_fly.gd)
 
 const SF_ZOOM := 3.0             # a little further out than the stations (3.4)
@@ -369,6 +370,7 @@ func _traffic_draw(v):
 			continue
 		var gl := ground_lift(c)
 		v.put(str(tr.model), c, -PI * 0.5, float(tr.k), Color(0, 0, 0, 1), gl + 3.0 + float(tr.z), c.y + float(tr.len) * 0.45)
+		Gear.fly_by(v, str(tr.model), c, -PI * 0.5, float(tr.k), float(tr.z), gl, c.y + float(tr.len) * 0.45, str(tr.state) != "sit", t)
 		if str(tr.state) != "sit":
 			v.add_light(c, gl + float(tr.z), 150.0, Color(0.45, 0.75, 1.0), 1.2)
 	for vh in vehicles:
@@ -1641,6 +1643,7 @@ func draw_room(v):
 	elif visible_at(c0, ship_len):
 		var paint := Color(float(Refit.PAINT_SLOT) / 255.0, 0, 0, 1) if Refit.paint_color(g.S, int(g.S.hull_id)).a > 0.0 else Color(0, 0, 0, 1)
 		v.put(ship_model, c0, -PI * 0.5, ship_k, paint, ground_lift(c0) + 3.0, c0.y + ship_len * 0.45)
+		Gear.draw(v, ship_model, c0, -PI * 0.5, ship_k, 1.0, 0.0, ground_lift(c0), c0.y + ship_len * 0.45, paint)
 		v.add_light(ramp_p, ground_lift(ramp_p) + 12.0, 70.0, Color(0.5, 0.9, 1.0), 0.8)
 	_traffic_draw(v)
 	if depth != null:

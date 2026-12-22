@@ -19,6 +19,7 @@ extends RefCounted
 ## themselves while whole() is true.
 
 const Voxel := preload("res://src/art/voxel.gd")
+const Gear := preload("res://src/art/landing_gear.gd")
 const ShipLayout := preload("res://src/stations/ship_layout.gd")
 ## Tiles from the deck's edge at which the hull opens up.
 const NEAR := 3.0
@@ -38,6 +39,7 @@ var scale := 1.0
 var lift := 0.0
 var tint := Color(0, 0, 0, 1)
 var order := 0.0
+var clamp_tint = null            # set: deck clamps hold the feet, trimmed in this tint
 var deck := Rect2()              # the walkable deck (world)
 var wall_z := 0.0                # the deck's wall height in model voxels
 var hole := Vector4.ZERO         # the deck in the model's texels (x0, y0, x1, y1)
@@ -133,4 +135,8 @@ func slice() -> float:
 func _draw_layer(v):
 	for l in live.lights:
 		v.add_light(l[0], l[1], l[2], l[3], l[4])
+	# on its landing gear, under the hull (the deck clamps where there are any)
+	Gear.draw(v, model, p, ang, scale, 1.0, 0.0, 0.0, order, Color(tint.r, 0, 0, 1))
+	if clamp_tint is Color:
+		Gear.clamps(v, model, p, ang, scale, 1.0, 0.0, order, clamp_tint)
 	v.put(model, p, ang, scale, Voxel.cut(tint, minf(slice(), 0.999)), lift, order)

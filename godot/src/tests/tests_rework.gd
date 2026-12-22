@@ -4279,6 +4279,7 @@ func test_home_base():
 	for i in range(40):
 		dr.step(0.1)
 	ok(dr.shut() and not dr.alarm(), "and closes again when asked")
+	ok(dr.lock >= 1.0, "its lock pins home again")
 	# a ship too big for every bay you've built waits on the pad below, by the lift
 	var keys0 := []
 	for i in range(g.db.data.HULLS.size()):

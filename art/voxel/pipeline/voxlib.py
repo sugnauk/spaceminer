@@ -220,6 +220,14 @@ MATERIALS = [
     ("fire_dark", "#471309", 0.35, 0),
     ("smoke_dark", "#2a2422", 0, 0),
     ("smoke", "#443a36", 0, 0),
+    # thrusters (docking.py): the fire ramp's blue sister, and cold gas
+    ("jet_white", "#e4f6ff", 0.95, 0),
+    ("jet_pale", "#9adcff", 0.85, 0),
+    ("jet_blue", "#45a4ff", 0.75, 0),
+    ("jet_deep", "#1f62cc", 0.7, 0),
+    ("jet_dark", "#122c66", 0.35, 0),
+    ("vapour", "#d3dbe0", 0.42, 0),
+    ("vapour2", "#98a4ae", 0.34, 0),       # these two take a livery tint (dust)
 ]
 TINT_VEIN = 240        # tinted by the rock's primary mineral
 TINT_CRYSTAL = 241     # tinted by the rock's mineral, glowing
