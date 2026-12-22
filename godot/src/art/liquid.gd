@@ -29,6 +29,9 @@ const GLOWS := [ACID, LIT, LAVA, VIOLET]
 const SMALL := 3.0               # the mirror layer is this many times smaller than the screen
 const REACH := 4                 # tiles back from the bank that still show in the water
 const HEADROOM := 150.0          # world units above the view the layer covers
+const FLOW := 12.5               # world units a second the plain stream runs east (liq_sheets)
+const RUN := [1.0, 0.7, 0.3, 0.45, 0.7, 0.22, 0.0, 0.35, 1.2, 0.0]     # LIQ_PRM: how fast each kind runs
+const WAVES := 28                # wave makers at once (the shader's splash array)
 const MOST := 48                 # things mirrored at once
 
 static var _floor: ShaderMaterial
@@ -56,6 +59,8 @@ var layer                        # the mirror layer's Voxel
 var picks: Array = []            # this frame's draws for it
 var seen := false                # water in view
 var tick := 0
+var stones: Array = []           # in the streams: [pos, radius]
+var near: Array = []             # those in view
 var count := 0                   # dev stats
 
 func _init(scene):
@@ -78,6 +83,43 @@ func _init(scene):
 	mat.set_shader_parameter("bank", (9.0 if city else 5.0) * 1.5 * tan(deg_to_rad(sc.VIEW_DEG)))
 	if not any:
 		wet = PackedByteArray()
+	elif kind >= 0 and kind != ICE and kind != LAVA:
+		_find_stones()
+
+## h21 of terrain_gen.gdshader, which strews the stones.
+static func _h21(p: Vector2, sd: float) -> float:
+	var x := fposmod(p.x * 0.1031 + sd * 0.0137, 1.0)
+	var y := fposmod(p.y * 0.1031 + sd * 0.0137, 1.0)
+	var k := x * (y + 33.33) + y * (x + 33.33) + x * (x + 33.33)
+	return fposmod((x + y + 2.0 * k) * (x + k), 1.0)
+
+## Where terrain_gen.gdshader stands stones in the stream (cells of 9 of its
+## units, 1.5 world units each).
+func _find_stones():
+	var sd := float(int(sc.map.get("seed", 1)) % 9973)
+	var seen_c := {}
+	for i in range(wet.size()):
+		if wet[i] == 0:
+			continue
+		var t := Vector2(i % Gen.W, i / Gen.W) * 16.0
+		for cy in range(int(t.y / 9.0), int((t.y + 15.0) / 9.0) + 1):
+			for cx in range(int(t.x / 9.0), int((t.x + 15.0) / 9.0) + 1):
+				var c := Vector2(cx, cy)
+				if seen_c.has(c):
+					continue
+				seen_c[c] = true
+				if _h21(c + Vector2.ONE, sd) >= 0.13:
+					continue
+				var p := (c + Vector2(0.3, 0.3) + 0.4 * Vector2(_h21(c + Vector2(2, 2), sd), _h21(c + Vector2(6, 6), sd))) * 9.0 * 1.5
+				if at(p):
+					stones.append([p, (1.4 + 1.8 * _h21(c + Vector2(4, 4), sd)) * 1.5])
+
+## How fast something moving at v goes through water that runs at flow, as a
+## share of the waves' speed. It never catches its own waves up: they would
+## pile into one line.
+static func doppler(v: Vector2, flow: float) -> Vector2:
+	var u := v - Vector2(flow, 0)
+	return u * 0.85 / (u.length() + 22.0)
 
 ## Is p standing in it?
 func at(p: Vector2) -> bool:
@@ -188,9 +230,11 @@ func _pick(queue: Array):
 	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	layer.queue_redraw()
 
-## Rings round whoever wades through it.
+## Rings round whoever wades through it, and round the stones a stream runs
+## past: closer together ahead of who walks (or upstream), wider behind.
 func _wade(dt: float):
 	var out := PackedVector4Array()
+	var ms := PackedVector2Array()
 	if kind != ICE:
 		var who: Array = [sc.player]
 		who.append_array(sc.enemies)
@@ -200,15 +244,30 @@ func _wade(dt: float):
 			if out.size() >= 8:
 				break
 			if e.get("dead", false) or not at(e.p):
+				e.erase("wet_p")
 				continue
-			var was: Vector2 = e.get("wet_p", e.p)
+			var step_v: Vector2 = (e.p - e.get("wet_p", e.p)) / maxf(dt, 0.001)
 			var k: float = e.get("wet_k", 0.0)
-			k = move_toward(k, 1.0 if was.distance_to(e.p) > 0.05 else 0.12, dt * 3.0)
+			k = move_toward(k, 1.0 if step_v.length() > 3.0 else 0.12, dt * 3.0)
+			var v: Vector2 = (e.get("wet_v", Vector2.ZERO) as Vector2).lerp(step_v.limit_length(90.0), 1.0 - exp(-dt * 6.0))
 			e.wet_p = e.p
 			e.wet_k = k
-			var p: Vector2 = e.p
-			out.append(Vector4(p.x, p.y - sc.ground_lift(p) * sc.vox.view_tan, k, 0.0))
+			e.wet_v = v
+			_wave(out, ms, e.p, k, 3.0, v)
+	if tick % 8 == 1:
+		near = stones.filter(func(s): return sc.view_rect.grow(40.0).has_point(s[0]))
+		var c: Vector2 = sc.view_rect.get_center()
+		near.sort_custom(func(a, b): return a[0].distance_squared_to(c) < b[0].distance_squared_to(c))
+	for s in near:
+		if out.size() >= WAVES:
+			break
+		_wave(out, ms, s[0], 0.5, s[1], Vector2.ZERO)
 	mat.set_shader_parameter("splash_n", out.size())
-	while out.size() < 8:
-		out.append(Vector4.ZERO)
+	out.resize(WAVES)
+	ms.resize(WAVES)
 	mat.set_shader_parameter("splash", out)
+	mat.set_shader_parameter("splash_m", ms)
+
+func _wave(out: PackedVector4Array, ms: PackedVector2Array, p: Vector2, k: float, r: float, v: Vector2):
+	out.append(Vector4(p.x, p.y - sc.ground_lift(p) * sc.vox.view_tan, k, r))
+	ms.append(doppler(v, FLOW * float(RUN[kind if kind >= 0 else RIVER])))
