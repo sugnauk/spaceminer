@@ -611,7 +611,7 @@ CODEX = [
     "Small robots that follow you on foot or crew a turret in flight. They don't complain, don't eat and only occasionally get stuck on stairs.",
     "Own a companion bot."),
  _c("guide_travel", "guide", "Travel events",
-    "Long trips are rarely quiet: distress calls, pirate ambushes, drifting derelicts and meteor storms all happen out there. The further from Concord space, the rougher it gets.",
+    "Long trips are rarely quiet: distress calls, pirate ambushes, drifting derelicts and meteor storms all happen out there. The further from Concord space, the rougher it gets. An ambush starts with a snare ship that holds your drive: pay the captain, throw them some cargo, or fight. Break the snare ship and you can jump away. Captains remember you.",
     "Run into a travel event."),
  _c("guide_insurance", "guide", "Insurance and the med bay",
     "Lose your ship and the insurer replaces it for a claim fee, after a wait. You wake up in the med bay, or in Gravelock if you were wanted enough.",

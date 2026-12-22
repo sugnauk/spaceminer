@@ -402,6 +402,8 @@ func travel_lock(to_wi: int) -> String:
 		return "You are serving time in Gravelock"
 	if g.get("pilot") != null and g.pilot.claim_pending():
 		return "Waiting on your insurance claim"
+	if g.get("travel_events") != null and g.travel_events.amb.snared():
+		return "A snare ship is holding your drive"
 	# a gated first leg leaves from its jump gate (gates.gd, task 4.2): the
 	# gate powers the jump, so only a hop to the gate needs the recharge
 	if g.db.system_of(to_wi) != g.db.system_of(int(g.S.current)) and g.get("gates") != null:

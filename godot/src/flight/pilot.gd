@@ -439,7 +439,7 @@ func targetable(o: Dictionary) -> bool:
 		return false
 	if g.get("foeab") != null and g.foeab.hidden(o):
 		return false               # a cloaked enemy (foe_abilities.gd)
-	return weapons_free or g.combat.foe_of_player(o)
+	return weapons_free or g.combat.foe_of_player(o) or o.get("parley", false)      # you may shoot first (ambush.gd)
 
 ## Keep a lock on the hostile closest to the nose, within range.
 func update_lock(dt: float):

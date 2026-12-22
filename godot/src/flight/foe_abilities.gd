@@ -121,6 +121,8 @@ func kit(s: Dictionary) -> Array:
 	var id := int(s.get("id", -1))
 	if kits.has(id):
 		return kits[id]
+	if s.has("kit"):
+		return s.kit           # what it was sent with (ambush.gd)
 	var c := str(s.get("cls", "fighter"))
 	var fac := str(s.get("fac", ""))
 	var cl: Array = CLASS_KIT.get(c, [])
