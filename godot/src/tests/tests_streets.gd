@@ -6,6 +6,7 @@ extends RefCounted
 
 const StreetJobs := preload("res://src/planets/street_jobs.gd")
 const CityForm := preload("res://src/planets/city_form.gd")
+const Score := preload("res://src/core/score.gd")
 const SiteOffer := preload("res://src/stations/site_offer.gd")
 var t
 var g
@@ -42,7 +43,7 @@ func _init(tests):
 	h = preload("res://src/tests/tests_missions.gd").new(tests)
 
 func suites() -> Array:
-	return [test_street_board, test_street_ways, test_street_forms, test_tail, test_tail_seen, test_tail_contact, test_chase, test_chase_lost, test_witness, test_street_guns, test_street_crowd]
+	return [test_street_board, test_street_ways, test_street_forms, test_tail, test_tail_seen, test_tail_contact, test_chase, test_chase_lost, test_witness, test_street_guns, test_street_music, test_street_crowd]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -390,6 +391,36 @@ func test_street_guns():
 	ok(not room.nofire, "it stays that way for a few seconds after")
 	h._tick(room, 3.0)
 	ok(room.nofire and not hub.hot, "then they lock again")
+
+## Each job has its own music, which rises with it and leaves with it.
+func test_street_music():
+	for ty in ["tail", "chase", "witness"]:
+		var room = _start(ty)
+		if room == null:
+			continue
+		var job = room.street.job
+		room._process(0.05)
+		ok(Score.site_piece(room) == str(Score.JOB_MUSIC[ty]), "%s plays its own piece" % ty)
+		var calm: float = g.audio.score.on_foot(room).heat
+		match ty:
+			"tail":
+				_to(room, job.mark.p)
+				room.update_near()
+				room.interact()
+				job.wary = 0.8
+			"chase":
+				_to(room, room.street.nav.at(room.street.nav.near(job.run.p + Vector2(-130, 0), 8)))
+			"witness":
+				_to(room, job.vip.p + Vector2(0, 12))
+				room._process(0.05)
+				room.interact()
+		room._process(0.05)
+		room._process(0.05)
+		var up: float = g.audio.score.on_foot(room).heat
+		ok(up > calm, "and it rises as the job does (%.1f to %.1f)" % [calm, up])
+		room.street.fail("a test")
+		room._process(0.05)
+		ok(float(room.music_heat) == 0.0 and not Score.site_piece(room) in ["followed", "runner"], "then the city's own again: %s" % Score.site_piece(room))
 
 func test_street_crowd():
 	var room = _start("tail", "", {"bonus": "unhurt"})
