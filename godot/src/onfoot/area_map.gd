@@ -22,9 +22,12 @@ extends RefCounted
 ## mapped as you explore them (fog over the rooms you haven't seen).
 
 const Items := preload("res://src/stations/shop_items.gd")
+const CityForm := preload("res://src/planets/city_form.gd")
+const CityAir := preload("res://src/planets/city_air.gd")
 const T := 24.0
 const WU_M := 0.06              # metres per world unit (people: 0.09 m per 1.5 wu voxel)
 const MAX_PX := 360             # longest side of a floor image
+const CITY_PX := 760            # the same for a whole capital city
 const ARRIVE := 34.0            # this close to a route's end and you're there
 const FOG_R := 9.0              # tiles you can see round you in an unmapped site
 
@@ -39,6 +42,7 @@ const C_EDGE := Color(0.25, 0.78, 0.92)
 const C_PATH := Color(0.15, 0.2, 0.24)
 const C_PAD := Color(0.24, 0.2, 0.12)
 const C_PLAZA := Color(0.14, 0.2, 0.26)
+const C_WATER := Color(0.05, 0.2, 0.34)
 const C_STAIRS := Color(0.3, 0.42, 0.5)
 
 ## Icons and colours of points of interest by kind (drawn by the views).
@@ -47,6 +51,7 @@ const POI_COL := {"lift": Color("#56d8ff"), "exit": Color("#8fe07a"), "stairs": 
 	"objective": Color("#ff5a3c"), "pad": Color("#e1cf82"), "service": Color("#bc9ef9"), "kiosk": Color("#ffc457")}
 ## Room colours by the exchange's sectors (shop_items.gd SECTORS order).
 const SECTOR_COL := [Color("#ff7ab8"), Color("#ff6a4a"), Color("#ffb04a"), Color("#56d8ff"), Color("#8fe07a"), Color("#c9a6ff"), Color("#7ce08a")]
+const DISTRICT_COL := {"port": Color("#e1cf82"), "market": Color("#ff7ab8"), "show": Color("#56d8ff")}
 const SHIP_ROOM := {"nose": "Cockpit", "bridge": "Bridge", "hab": "Quarters", "cargo": "Cargo bay", "hall": "Cabin", "cell": "Cells",
 	"crew": "Crew bay", "med": "Med bay", "bay": "Shuttle bay", "engine": "Engine room"}
 
@@ -558,13 +563,28 @@ func _surface(n: Node) -> Dictionary:
 	var rect := Rect2(0, 0, W * T, H * T)
 	if hi.x >= lo.x:
 		rect = Rect2(Vector2(lo - Vector2i(1, 1)) * T, Vector2(hi - lo + Vector2i(3, 3)) * T).intersection(rect)
-	var r := Raster.new(rect)
+	# a whole capital: its outline, the river or sea round it, the districts
+	var whole := bool(m.get("whole", false))
+	if whole and m.has("rim") and not (m.rim as Array).is_empty():
+		var b := Rect2i(m.rim[0], Vector2i.ONE)
+		for t: Vector2i in m.rim:
+			b = b.expand(t)
+		for a in m.areas:
+			b = b.merge(a.r)
+		rect = Rect2(Vector2(b.position) * T, Vector2(b.size) * T).grow(5.0 * T).intersection(Rect2(0, 0, W * T, H * T))
+	var r := Raster.new(rect, CITY_PX if whole else MAX_PX)
+	if whole:
+		r.water = CityAir.LIQ.get(int(m.get("liquid", 0)), C_WATER).darkened(0.35)
 	var edge := 3
 	for y in range(H):
 		for x in range(W):
 			var i := y * W + x
 			var code := 1
-			if block[i] != 0:
+			if whole and int(surf[i]) == CityForm.SURF_RIVER:
+				code = 7 if block[i] != 0 else 6       # a bridge still reads as a way over
+			elif whole and int(surf[i]) == CityForm.SURF_WILD:
+				code = 0
+			elif block[i] != 0:
 				code = 0 if (x < edge or x >= W - edge or y >= H - edge or y < 7) else 3
 			else:
 				match int(surf[i]):
@@ -576,6 +596,11 @@ func _surface(n: Node) -> Dictionary:
 		r.fill(s, 3)
 	var rooms: Array = []
 	var pois: Array = []
+	if whole:
+		for a in m.areas:
+			var ar := Rect2(a.r)
+			rooms.append({"r": Rect2(ar.position * T, ar.size * T), "name": str(CityForm.city().NAMES[a.d]).capitalize(), "sub": "District", "col": DISTRICT_COL[a.d],
+				"entry": n._free_spot(ar.get_center() * T)})
 	for pd in m.pads:
 		var pr: Rect2i = pd.r
 		var mine: bool = n.get("ship_pad") is Dictionary and not (n.ship_pad as Dictionary).is_empty() and int(n.ship_pad.get("n", -1)) == int(pd.n)
@@ -768,9 +793,9 @@ class Raster:
 	var lvl := PackedByteArray()
 	var img: Image
 
-	func _init(r: Rect2):
+	func _init(r: Rect2, px := MAX_PX):
 		rect = r
-		cell = maxf(6.0, maxf(r.size.x, r.size.y) / float(MAX_PX))
+		cell = maxf(6.0, maxf(r.size.x, r.size.y) / float(px))
 		w = maxi(1, int(ceil(r.size.x / cell)))
 		h = maxi(1, int(ceil(r.size.y / cell)))
 		codes.resize(w * h)
@@ -814,7 +839,9 @@ class Raster:
 
 	func _walk(i: int) -> bool:
 		var c := codes[i]
-		return c != 0 and c != 3
+		return c != 0 and c != 3 and c != 7
+
+	var water := C_WATER           # what fills the river, moat or sea
 
 	func texture() -> ImageTexture:
 		var data := PackedByteArray()
@@ -831,7 +858,8 @@ class Raster:
 					4: col = C_PATH
 					5: col = C_PAD
 					6: col = C_PLAZA
-				if c != 0 and c != 3:
+					7: col = water
+				if c != 0 and c != 3 and c != 7:
 					col = col.lightened(float(lvl[i]) * 0.06)
 					var edge := false
 					var step := false

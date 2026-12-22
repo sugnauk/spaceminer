@@ -91,6 +91,8 @@ static func style_of(site: Dictionary) -> String:
 ##  npcs [Vector2], landing (Vector2 centre of your landing spot), spawn, focus,
 ##  survivors [Vector2], boss_p}
 static func generate(site: Dictionary) -> Dictionary:
+	if str(site.get("kind", "")) == "city" and not site.has("district"):
+		return load("res://src/planets/city_form.gd").generate(site)      # the whole city
 	var dm: Vector2i = city_gen().dims(site) if str(site.get("kind", "")) == "city" else Vector2i(MAP_W, MAP_H)
 	W = dm.x
 	H = dm.y
@@ -99,7 +101,7 @@ static func generate(site: Dictionary) -> Dictionary:
 	LEVEL_H = 24.0 if str(site.get("kind", "")) == "city" else LEVEL_WILD
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(site.get("seed", 1))
-	var m := {"w": W, "h": H, "district": str(site.get("district", "port")), "biome": biome_of(site), "style": style_of(site), "shops": bool(site.get("shops", false)), "kind": str(site.get("kind", "outpost")), "pads": [], "npc_zones": [], "props": [], "solids": [],
+	var m := {"w": W, "h": H, "district": str(site.get("district", "port")), "joined": bool(site.get("joined", false)), "biome": biome_of(site), "style": style_of(site), "shops": bool(site.get("shops", false)), "kind": str(site.get("kind", "outpost")), "pads": [], "npc_zones": [], "props": [], "solids": [],
 		"covers": [], "kiosks": [], "ore": [], "salvage": [], "lamps": [], "rooms": [], "foes": [], "crates": [], "npcs": [],
 		"survivors": [], "boss_p": Vector2.ZERO, "stamps": []}
 	m.land = biomes().of(site)

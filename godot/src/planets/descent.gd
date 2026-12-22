@@ -31,6 +31,7 @@ const HudKit := preload("res://src/ui/hud_kit.gd")
 const Refit := preload("res://src/core/refit.gd")
 const Gear := preload("res://src/art/landing_gear.gd")
 const SKY_SHADER := preload("res://shaders/descent_view.gdshader")
+const CityAir := preload("res://src/planets/city_air.gd")
 const GROUND_SHADER := preload("res://shaders/site_ground.gdshader")
 
 const VIEW_DEG := 65.0              # the on-foot camera (exchange, hangar, surface)
@@ -138,6 +139,7 @@ func setup(game, o := {}):
 		ship_len = Voxel.dims(s).x * Voxel.VOXEL * mscale
 	_layout()
 	_hd_planet()
+	_city_below()
 	match phase:
 		"ascent":
 			# v0.181 lifted off in the surface scene (pad_fly.gd): straight to the climb
@@ -154,6 +156,31 @@ func setup(game, o := {}):
 	if str(o.get("dev_stage", "")) != "":
 		dev_stage(str(o.dev_stage), maxf(float(o.get("dev_t", 0.0)), 0.0), float(o.get("dev_t", -1.0)) >= 0.0)
 	_process(0.0)
+
+## A capital from the air: its true outline on the ground ahead, straight
+## below as you drop into the clouds; behind you as you climb away.
+var city_km := Vector2.ZERO
+var city_x := 0.0
+var city_y := 0.0                   # km ahead of where this flight began
+
+func _city_below():
+	if str(site.get("kind", "")) != "city":
+		return
+	var img := CityAir.paint(site)
+	img.generate_mipmaps()
+	sky_mat.set_shader_parameter("city_tex", ImageTexture.create_from_image(img))
+	city_km = CityAir.size_km(site)
+	sky_mat.set_shader_parameter("city_sea", 1.0 if CityAir.at_sea(site) else 0.0)
+	if phase == "ascent":
+		city_y = 1.6
+		return
+	# how far the flight down goes (the same sums as the steps below)
+	var t := 0.0
+	while t < (BURN_T if airless else ENTRY_T):
+		var k := t / (BURN_T if airless else ENTRY_T)
+		city_y += (lerpf(1.7, 0.08, k) * 3.0 if airless else lerpf(7.8, 0.6, k * k) * 1.4) * 0.05
+		t += 0.05
+	city_y += 3.0
 
 ## Hand the orbital HD planet (the baked atlases the planet view shows) to
 ## the descent sky, so the far ground and cloud deck are the same world you
@@ -590,6 +617,10 @@ func _update_persp(vs: Vector2):
 	m.set_shader_parameter("atmo", 0.0 if airless else 1.0)
 	m.set_shader_parameter("travel", travel + Vector2(float(int(site.get("seed", 7)) % 50) * 40.0, 0.0))
 	m.set_shader_parameter("seed", float(int(site.get("seed", 7)) % 89) * 0.31 + 1.0)
+	if city_km.x > 0.0:
+		if alt_km > 40.0:
+			city_x = travel.x       # too far to tell: wherever you steer, it lies ahead
+		m.set_shader_parameter("city_at", Vector4(clampf(city_x - travel.x, -3.0, 3.0), city_y - travel.y, city_km.x, city_km.y))
 	var pitch := 0.5
 	match stage:
 		"entry":
@@ -936,6 +967,12 @@ func _unhandled_input(event):
 ## hold freezes it there.
 func dev_stage(s: String, t := 0.0, hold := false):
 	_start(s)
+	if city_km.x > 0.0 and s in ["entry", "burn", "climb"]:       # as far along as that moment
+		var step := 0.0
+		while step < t:
+			st_t = step
+			call("_step_" + s, 0.05)
+			step += 0.05
 	st_t = t
 	freeze = hold
 	flash = 0.0
