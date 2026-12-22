@@ -114,6 +114,7 @@ uniform float xray_min = 0.18;
 // it, in the plating's own colours; the rest of the hull stays whole.
 uniform bool hole_on = false;
 uniform float wall_z = 0.0;
+uniform int wall_w = 3;                         // wall thickness in texels (more on finer models)
 uniform vec4 hole_rect = vec4(0.0);
 uniform vec4 door_rect = vec4(0.0);             // no wall here: the way in (the ramp)
 
@@ -164,11 +165,11 @@ bool in_hole(ivec2 c) {
 // 0 = hollow (or the way in).
 int wall(sampler2D tex, ivec2 c, ivec2 size) {
 	if (hgt(tex, c, size) <= 0.0 || in_rect(c, door_rect)) return 0;
-	for (int d = 1; d <= 3; d++) {
+	for (int d = 1; d <= wall_w; d++) {
 		if (hgt(tex, c + ivec2(d, 0), size) <= 0.0 || hgt(tex, c - ivec2(d, 0), size) <= 0.0
 			|| hgt(tex, c + ivec2(0, d), size) <= 0.0 || hgt(tex, c - ivec2(0, d), size) <= 0.0) return 1;
 	}
-	if (float(c.x) < hole_rect.x + 3.0 || float(c.y) < hole_rect.y + 3.0 || float(c.x) >= hole_rect.z - 3.0 || float(c.y) >= hole_rect.w - 3.0) return 2;
+	if (float(c.x) < hole_rect.x + float(wall_w) || float(c.y) < hole_rect.y + float(wall_w) || float(c.x) >= hole_rect.z - float(wall_w) || float(c.y) >= hole_rect.w - float(wall_w)) return 2;
 	return 0;
 }
 
