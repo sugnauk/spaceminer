@@ -8494,6 +8494,23 @@
    "foe": "bandit",
    "faction": "",
    "desc": "Crystal outcrops across a crater basin on Selka. Hand-mine them, but watch for claim jumpers."
+  },
+  {
+   "key": "choir_fall",
+   "story": true,
+   "name": "Choir Fall",
+   "body": "glasswater",
+   "planet": "glasswater",
+   "kind": "crash",
+   "seed": 94421,
+   "pads": 1,
+   "max_cls": "L",
+   "law": "lawless",
+   "biome": "temperate",
+   "ore": 0,
+   "foe": "bandit",
+   "faction": "",
+   "desc": "Something came down in Glasswater's jungle twenty years ago. On still nights the wreck hums."
   }
  ],
  "MOONS": [
@@ -13150,6 +13167,261 @@
   }
  },
  "STORIES": {
+  "dead_air": {
+   "name": "Dead Air",
+   "who": "talbot",
+   "side": "concord",
+   "org": "",
+   "need": -100,
+   "gate": "guided",
+   "pitch": "A satellite nobody launched has been singing over Terra. Archivist Talbot wants to know who it sings to.",
+   "steps": [
+    {
+     "kind": "salvage",
+     "at": "kepler",
+     "foe": "",
+     "tier": 0,
+     "name": "The singing satellite",
+     "text": "Cut a dead satellite out of the debris off %s and find what has been singing inside it",
+     "brief": "I listen to old signals for a living. One of them is a song, and it comes from a dead satellite in your own backyard. Cut it open. Gently.",
+     "start": [
+      [
+       "talbot",
+       "Farwatch",
+       "It has no owner, no registry and no power. It should not be able to make a sound. Bring me whatever is inside."
+      ]
+     ],
+     "done": [
+      [
+       "talbot",
+       "Farwatch",
+       "A recorder. Half of one. Play it... forty voices, holding one chord. That is not a human machine, pilot."
+      ],
+      [
+       "talbot",
+       "Farwatch",
+       "The other half was thrown clear years ago. And somebody else has just heard this one play."
+      ]
+     ],
+     "ask": {
+      "who": "talbot",
+      "frm": "Farwatch",
+      "line": "Two people are calling about it already. Customs wants the recorder logged. A Rustbanner scrapper wants the first listen and pays for it. You can only be first with one of them.",
+      "options": [
+       {
+        "label": "Log it with customs",
+        "text": "Commissioner Okafor files it, and sends a police ship with you on the next job.",
+        "stand": {
+         "concord": 5,
+         "customs": 6
+        },
+        "help": "concord",
+        "flag": "air_logged"
+       },
+       {
+        "label": "Let the Clans listen",
+        "text": "The scrapper pays you, and her friends fly with you on the next job. Customs hears about it.",
+        "stand": {
+         "rust": 6,
+         "concord": -3
+        },
+        "credits": 1500,
+        "help": "rust",
+        "flag": "air_clans"
+       }
+      ]
+     }
+    },
+    {
+     "kind": "jumpers",
+     "at": "kepler",
+     "foe": "pirates",
+     "tier": 0,
+     "name": "Finders, keepers",
+     "board": true,
+     "captain": "Sela Roake",
+     "cls": "corvette",
+     "escorts": 1,
+     "text": "Pirates have your recorder's trail. Cripple Sela Roake's ship off %s, board it and take her chart",
+     "brief": "A pirate called Sela Roake has been collecting the same song. She has a chart of where the other half fell. Do not blow up the chart.",
+     "start": [
+      [
+       "Sela Roake",
+       "Open channel",
+       "That's my song you've got there, digger. Hand it over and I'll let you keep the ship."
+      ]
+     ],
+     "done": [
+      [
+       "talbot",
+       "Farwatch",
+       "Her chart puts the crash on Glasswater, in the jungle. The Clans call the place Choir Fall. Now we know why."
+      ]
+     ],
+     "ask": {
+      "who": "Sela Roake",
+      "frm": "Her own bridge",
+      "side": "lantern",
+      "when": "alive",
+      "line": "You've got the chart. So what am I worth to you now? Customs will pay you. I'll owe you. Out here one of those lasts longer.",
+      "options": [
+       {
+        "label": "Hand her to the police",
+        "text": "Customs collects her and her ship. Gallows Rock remembers who made the call.",
+        "stand": {
+         "concord": 5,
+         "customs": 5,
+         "lantern": -8
+        },
+        "credits": 2500,
+        "flag": "roake_jailed"
+       },
+       {
+        "label": "Let her go",
+        "text": "She limps home and owes you one. Customs finds the empty bridge.",
+        "stand": {
+         "lantern": 8,
+         "customs": -5
+        },
+        "flag": "roake_free"
+       }
+      ],
+      "other": {
+       "label": "Roake is dead",
+       "text": "",
+       "stand": {
+        "concord": 2,
+        "lantern": -5
+       },
+       "flag": "roake_dead"
+      }
+     }
+    },
+    {
+     "kind": "land",
+     "at": "glacier",
+     "foe": "",
+     "tier": 0,
+     "name": "Choir Fall",
+     "site": "choir_fall",
+     "job": "salvage",
+     "box": "the other half of the recorder",
+     "beasts": 4,
+     "easier": {
+      "air_clans": 2
+     },
+     "crew": 3,
+     "crew_says": [
+      "Dagny Brack, Rustbanner salvage. No guns, no quarrel. We don't fight the Concord. We just don't ask it first.",
+      "Two nights we've sat on this wreck. The stalkers come out of the bamboo in a pack. Keep something solid at your back.",
+      "By our law the first hands on a wreck own it. I'd sooner share it than argue. Cut your box out and we'll talk."
+     ],
+     "text": "Land at Choir Fall on Glasswater, get past the stalkers in the jungle and cut the other half of the recorder out of the wreck",
+     "brief": "The jungle has had it for twenty years, so expect company with teeth. There is a Clan salvage crew there as well. They are not your enemies. Try to keep it that way.",
+     "start": [
+      [
+       "talbot",
+       "Farwatch",
+       "Land south of the wreck and walk in. Something hunts there. The Clan crew lost a man to it."
+      ]
+     ],
+     "done": [
+      [
+       "talbot",
+       "Farwatch",
+       "Both halves. They fit. It is a distress call, pilot. And it is not old at all."
+      ]
+     ],
+     "ask": {
+      "who": "Dagny Brack",
+      "frm": "Choir Fall",
+      "side": "rust",
+      "line": "You've got your box. That leaves a whole wreck, and two nights of my crew's blood on the ground around it. Whose is it?",
+      "options": [
+       {
+        "label": "Split it with her crew",
+        "text": "Clan law, and a fair share each. Brack tells it well at Bannerhold.",
+        "stand": {
+         "rust": 8
+        },
+        "credits": 2000,
+        "flag": "fall_shared"
+       },
+       {
+        "label": "Claim it for the Concord",
+        "text": "Glasswater is Concord ground and you hold the contract. You get paid for all of it.",
+        "stand": {
+         "concord": 5,
+         "rust": -8
+        },
+        "credits": 6000,
+        "flag": "fall_claimed"
+       }
+      ]
+     }
+    },
+    {
+     "kind": "talk",
+     "at": "crossroads",
+     "foe": "",
+     "tier": 0,
+     "name": "Forty voices",
+     "npc": "story",
+     "npc_name": "Singer Auren",
+     "text": "Take both halves to Singer Auren in the Listening Room of the Oruun quarter, on the top deck at Crossroads",
+     "brief": "There are people who would know that chord. They live on the top deck at Crossroads. Go gently. I think this is about someone they lost.",
+     "done": [
+      [
+       "Singer Auren",
+       "Listening Room",
+       "Play it again. Please. ...That is the sixth ship. Nine left, five arrived. We sang for the other four and we stopped."
+      ],
+      [
+       "Singer Auren",
+       "Listening Room",
+       "They are alive. They are singing from inside something. Hear it, under the chord? That is a Vharr heart."
+      ]
+     ]
+    }
+   ],
+   "ending": {
+    "who": "Singer Auren",
+    "frm": "Listening Room",
+    "side": "oruun",
+    "line": "The Vharr steer their mothership by my people's voices. If we sing this aloud, every friend we have will come, and the Swarm will know that we know. Or we keep it in this room. You found them. What do we do?"
+   },
+   "finale": [
+    {
+     "label": "Sing it to everyone",
+     "text": "The whole station hears it. Friends start gathering, and the Swarm starts watching you.",
+     "stand": {
+      "concord": 8,
+      "rust": 5,
+      "vharr": -10
+     },
+     "deeds": {
+      "talbot": "Heard the sixth ship, with your help, and told the galaxy"
+     },
+     "news": "THE SIXTH SHIP IS ALIVE. Oruun singers at Crossroads play a distress call from a ship lost to the Vharr a generation ago.",
+     "flag": "song_shared",
+     "result": "You let the Oruun sing it to everyone. Friends are gathering, and so is the Swarm."
+    },
+    {
+     "label": "Keep it in this room",
+     "text": "Only Auren, Talbot and you know. Talbot pays for your silence, and the Swarm suspects nothing.",
+     "stand": {
+      "concord": 3
+     },
+     "credits": 8000,
+     "deeds": {
+      "talbot": "Keeps a secret about the Oruun, and you are the only other human who knows it"
+     },
+     "news": "Archivist Talbot closes the Earshot archive for a week. No reason given.",
+     "flag": "song_secret",
+     "result": "You kept the song secret. The Swarm does not know what you know."
+    }
+   ]
+  },
   "leaky_lane": {
    "name": "The Leaky Lane",
    "who": "okafor",

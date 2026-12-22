@@ -12,7 +12,7 @@ extends RefCounted
 ## shrinks how far guards can spot you (see_mult) and draws a screen of
 ## blown sand, snow or ash that closes in round you (src/planets/surface.gd
 ## draws it with shaders/weather.gdshader). A blizzard also slows you on
-## foot. The rover (src/planets/rover.gd) drives through all of it.
+## foot. The mech (src/planets/mech.gd) walks through all of it.
 
 const CYCLE := 300.0             # s of play for one calm-storm-calm cycle
 const BUILD := 25.0              # s for a front to roll in, or to clear

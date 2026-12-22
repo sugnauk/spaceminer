@@ -19,7 +19,7 @@ func ok(c: bool, what: String):
 
 func suites() -> Array:
 	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_authority, test_security, test_danger, test_records, test_smuggling, test_orgs, test_intel, test_finds, test_brokers, test_map_notes, test_inventories, test_production, test_freight, test_ore_regions, test_contract_sources, test_concessions, test_showcase, test_archetype_effects, test_levels,
-		test_aggregate_conservation, test_strategy, test_sovereignty, test_supply, test_diplomacy, test_conflicts, test_colonies, test_influence, test_conflict_jobs, test_supply_runs, test_loyalty_jobs, test_show_why, test_news, test_people, test_purpose_traffic, test_soak, test_offline_safe, test_devtools, test_save, test_borders, test_map_controls, test_map_panel, test_motherships, test_benchmark]
+		test_aggregate_conservation, test_strategy, test_sovereignty, test_supply, test_diplomacy, test_conflicts, test_colonies, test_influence, test_conflict_jobs, test_supply_runs, test_loyalty_jobs, test_show_why, test_news, test_people, test_purpose_traffic, test_soak, test_offline_safe, test_devtools, test_save, test_borders, test_map_controls, test_map_panel, test_motherships, test_entrances, test_benchmark]
 
 func run_all():
 	for s in suites():
@@ -4951,6 +4951,52 @@ func test_contract_sources():
 	g.ship.st.cap = 40
 	g.travel(0)
 	g.S.player = Vector2(0, 60)
+
+# --------------------------------------------------- big entrances
+
+func test_entrances():
+	var en = g.entrances
+	var m: Dictionary = g.mothers.by_id("ship:concord")
+	g.S.current = int(m.wi)
+	var p: Vector2 = g.mothers.pos(int(m.wi), "ship")
+	g.S.player = p + Vector2(0, 9000)
+	ok(en.due().is_empty(), "nothing makes an entrance from far away")
+	g.S.player = p + Vector2(0, 1500)
+	ok(str(en.due().get("id", "")) == "ship:concord", "a mothership you never saw is due an entrance")
+	en.step(0.1)
+	ok(not en.seen("ship:concord"), "not the moment you arrive")
+	for i in range(30):
+		en.step(0.1)
+	ok(en.seen("ship:concord") and en.due().is_empty(), "then once, and never again")
+	# while one plays: the camera is its own, the world slow, nothing hurts
+	en.cur = {"id": "x", "still": false, "room": null, "at": func(): return p, "r": 1700.0, "col": Color.WHITE}
+	en.t = 3.0
+	ok(en.on() and en.leads() and en.time_scale() < 0.5, "it slows the world down")
+	ok(not g.pilot.take_hit(50.0, p, "vharr"), "and you can't be hit")
+	ok(en.zoom(1.0) < float(g.zoom_target), "the camera pulls back")
+	var half: Vector2 = g.view_world() * 0.5
+	var off: Vector2 = (en.focus(g.S.player) - (g.S.player as Vector2)).abs()
+	ok(off.x < half.x and off.y < half.y, "with you still in the picture")
+	en.t = en.LAST + en.BACK_T
+	ok(not en.on() and is_equal_approx(en.time_scale(), 1.0) and en.focus(g.S.player) == g.S.player, "then you have it all back")
+	en.cur["still"] = true
+	en.t = 3.0
+	ok(not en.on() and not en.leads() and en.time_scale() == 1.0, "reduced motion leaves the camera and the clock alone")
+	en.clear()
+	# the Vharr fleet, the first time you meet it
+	t.fresh()
+	var si: int = g.db.system_of(int(g.S.current))
+	var gs: Dictionary = g.galaxy.state()
+	gs.contested[str(si)] = {"att": "vharr", "def": str(g.galaxy.owner(si)), "s": 130.0, "from": si, "t": 0.0}
+	gs.strength[str(si)] = 125.0
+	var e: Dictionary = g.gevents.open(si)
+	e["giants"] = false            # a mothership in it would come first
+	g.S.player = e.p + Vector2(1100, 0)
+	g.battle.step(e, 0.1)
+	var d: Dictionary = en.due()
+	ok(str(d.get("id", "")) == "fleet:vharr" and str(d.get("line", "")) != "", "the Vharr fleet makes an entrance, with a voice on the radio")
+	en.start(d)
+	ok(str(en.due().get("id", "")) != "fleet:vharr", "once")
 
 # --------------------------------------------------- motherships, war bases
 

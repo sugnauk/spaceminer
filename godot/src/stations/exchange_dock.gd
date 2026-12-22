@@ -100,7 +100,7 @@ func port_label(pt: Dictionary) -> String:
 	if str(pt.get("kind", "")) == "den":
 		return str(g.universe.OUTLAW_NAME)
 	if pt.has("mother"):
-		return str(g.mothers.NAMES[str(pt.mother)])
+		return g.mothers.name_of(str(pt.mother))
 	return label(int(g.S.current))
 
 # ------------------------------------------------------- outlaw port (v0.93)
@@ -401,6 +401,10 @@ func _process(dt: float):
 	if g.S.is_empty():
 		return
 	_near_zoom()
+	if inside():
+		g.msiege.aboard(dt)
+		if g.msiege.on_deck() != "":
+			veil.queue_redraw()
 	if not tr.is_empty():
 		step_fallback(dt)
 		return
@@ -798,11 +802,13 @@ func _unmount():
 		node.queue_free()
 		node = null
 	g.paused = paused_before
+	veil.queue_redraw()        # nothing of the inside stays on screen (mother_siege.gd draw_veil)
 	g.visible = true
 	g.ui.visible = true
 	_park()
 
 func draw_veil():
+	g.msiege.draw_veil(veil)
 	if not appr.is_empty():
 		_draw_card(veil, 0.0, float(appr.t))
 	if tr.is_empty():

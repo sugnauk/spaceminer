@@ -59,7 +59,7 @@ static func build(ui, body: VBoxContainer):
 		list.add_child(ui.lbl(("%s  ·  %s" % [str(b.name).to_upper(), "moon, airless" if b.airless else "planet, atmosphere"]), 8, Style.DIM))
 		for s in L.sites_on(bk):
 			list.add_child(_site_row(ui, g, L, s, here == bk, list.custom_minimum_size.x))
-	var foot: Label = ui.wrap_lbl("L hulls land at a landing zone's large pad only (the Harrow dropship also at camps and outposts, and any L hull carrying a ground rover at wild sites). XL and X hulls take the shuttle from orbit to landing zones. Landing zones charge a fee; outposts and wild sites are free.", 8, Style.DIM, list.custom_minimum_size.x)
+	var foot: Label = ui.wrap_lbl("L hulls land at a landing zone's large pad only (the Harrow dropship also at camps and outposts, and L hulls with a mech aboard at wild sites). XL and X hulls take the shuttle from orbit to landing zones. Landing zones charge a fee; outposts and wild sites are free.", 8, Style.DIM, list.custom_minimum_size.x)
 	list.add_child(foot)
 	list.add_child(ui.lbl("Fly into a landing zone (the dashed ring in flight) and press " + g.controls.prompt("use") + " to land  ·  the site you pick here becomes the default", 8, Style.DIM))
 
@@ -81,7 +81,7 @@ static func _site_row(ui, g, L, s: Dictionary, in_corr: bool, w: float) -> Contr
 	sizes.add_theme_constant_override("separation", 4)
 	for c in ["S", "M", "L"]:
 		var ok: bool = L.CLS_RANK[c] <= int(L.CLS_RANK.get(str(s.get("max_cls", "M")), 1))
-		if c == "L" and str(s.get("kind", "")) in L.ROUGH_KINDS and g.sites.kit.has_rover():
+		if c == "L" and str(s.get("kind", "")) in L.ROUGH_KINDS and g.sites.kit.deploys():
 			ok = true
 		sizes.add_child(ui.lbl(c, 8, Style.GOOD if ok else Color(Style.DIM, 0.45)))
 	if str(s.get("kind", "")) in ["lz", "city"]:

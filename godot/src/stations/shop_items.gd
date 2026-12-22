@@ -185,9 +185,9 @@ func stock(zone: String) -> Array:
 			# last, so it takes a display only when one is free
 			out.append({"kind": "shipdir", "key": ""})
 		"fleet":
-			# v0.84: the ground rover, until you own one (or to repair it)
-			if g.get("sites") != null and (not g.sites.kit.has_rover() or bool(g.sites.kit.rv().wrecked)):
-				out.append({"kind": "groundkit", "key": "rover"})
+			# the mech, until you own one (or to repair it)
+			if g.get("sites") != null and (not g.sites.kit.has_mech() or bool(g.sites.kit.rv().wrecked)):
+				out.append({"kind": "groundkit", "key": "mech"})
 			for it in specialities(zone):
 				out.append(it)
 			for i in range(g.db.data.UNITS.size()):

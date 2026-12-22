@@ -122,7 +122,7 @@ func _tower() -> String:
 	return ""
 
 func _tower_call():
-	var call := str(g.db.hull(int(g.S.hull_id)).name)
+	var call: String = "Shuttle" if room.by_shuttle() else str(g.db.hull(int(g.S.hull_id)).name)
 	var n := int(room.ship_pad.get("n", 1))
 	if _tower() != "":
 		_say(_tower() + " TOWER", "%s, %s Tower: pad %d, clear to land. Steer over the pad and set her down." % [call, _tower().capitalize(), n], 6.0)
@@ -280,7 +280,7 @@ func _step_fx(dt: float):
 
 ## The hull in the surface's voxel layer, with its engine glow on the ground.
 func draw_ship(vx):
-	var paint := Color(float(Refit.PAINT_SLOT) / 255.0, 0, 0, 1) if Refit.paint_color(g.S, int(g.S.hull_id)).a > 0.0 else Color(0, 0, 0, 1)
+	var paint: Color = room.ship_paint()
 	var run := stage in ["approach", "rise", "climb"]
 	vx.put(room.ship_model, p, yaw, room.ship_k, vx.engines(paint, vx.ENGINES_RUN if run else vx.ENGINES_IDLE), gz + z, p.y + room.ship_len * 0.45)
 	var order: float = p.y + room.ship_len * 0.45

@@ -330,6 +330,7 @@ func step(dt: float):
 	g.gates.step(dt)
 	g.landmarks.step(dt)
 	g.mothers.step(dt)
+	g.entrances.step(dt)
 	pump_t += dt
 	if pump_t >= 1.0:
 		pump_t = 0.0

@@ -34,6 +34,30 @@ A finale branch adds:
   flag     a saved flag later content can read (story.flag())
   result   the one line the chain shows once it is closed
 
+Steps and choices of the main story (The Sixth Ship):
+  gate     "guided": opens once the guided start is over, whatever your standing
+  start    [[who, where, line]] said over the radio as you take the step
+  done     the same, as you finish it
+  board    jumpers only: the target can't be destroyed. You disable the ship,
+           board it on foot and beat the captain (`captain`, their name)
+  cls, escorts   jumpers only: that ship and its company, over the tier's own
+  kind land   a job at a landing site (`site`, a SITES key): `job` is one of
+           ground.gd SURFACE_TYPES, `box` renames the black box, `beasts` puts
+           that many of the biome's hunters round it in place of people (fewer
+           with a flag in `easier`), `crew` neutral people who stand about, with
+           `crew_says` for lines
+  kind salvage   a debris field to cut up (orbit_junk.gd)
+  kind talk   meet someone on foot: `npc` is an oruun_quarter.gd TALK key
+  ask      a decision that comes up once the step is done, before the next one
+           posts: {who, frm, line, side, when, options} (`side` dresses the
+           portrait of anyone not in PEOPLE). `when` ("alive") only asks
+           if the boarded captain lived; otherwise `other` applies, unasked.
+           Two options, each with label, text (what you do) and any of stand,
+           trust, credits, deeds, flag, as a finale branch, plus help: the
+           faction that flies with you on the next space step
+A chain with `ending` ({who, frm, line, side}) closes on its two finale branches as
+such a decision, with no last job.
+
 A chain with a `flagship` ends in a fleet battle instead of a board job
 (galaxy/story_finale.gd): you board the enemy flagship and take down
 `target`. Its two finale branches are the outcomes, in order: the target
@@ -56,10 +80,81 @@ Names are our own. Never reuse Star Citizen names. Tone: grounded, dry.
 
 LINES = ["hail", "forward", "open", "aboard", "vent", "bridge", "phase2", "phase3", "beaten", "destruct"]
 SIDE_LINES = ["brief", "launch", "aboard", "support", "late", "escape", "clear"]
-KINDS = ["jumpers", "convoy", "blockade"]
+KINDS = ["jumpers", "convoy", "blockade", "salvage", "land", "talk"]
 FOES = ["concord", "rust", "vharr", "pirates"]
 
 STORIES = {
+    # Act 1 of the main story. Act 2 reads the flags its decisions leave.
+    "dead_air": dict(
+        name="Dead Air", who="talbot", side="concord", org="", need=-100, gate="guided",
+        pitch="A satellite nobody launched has been singing over Terra. Archivist Talbot wants to know who it sings to.",
+        steps=[
+            dict(kind="salvage", at="kepler", foe="", tier=0, name="The singing satellite",
+                 text="Cut a dead satellite out of the debris off %s and find what has been singing inside it",
+                 brief="I listen to old signals for a living. One of them is a song, and it comes from a dead satellite in your own backyard. Cut it open. Gently.",
+                 start=[["talbot", "Farwatch", "It has no owner, no registry and no power. It should not be able to make a sound. Bring me whatever is inside."]],
+                 done=[["talbot", "Farwatch", "A recorder. Half of one. Play it... forty voices, holding one chord. That is not a human machine, pilot."],
+                       ["talbot", "Farwatch", "The other half was thrown clear years ago. And somebody else has just heard this one play."]],
+                 ask=dict(who="talbot", frm="Farwatch",
+                          line="Two people are calling about it already. Customs wants the recorder logged. A Rustbanner scrapper wants the first listen and pays for it. You can only be first with one of them.",
+                          options=[
+                              dict(label="Log it with customs", text="Commissioner Okafor files it, and sends a police ship with you on the next job.",
+                                   stand={"concord": 5, "customs": 6}, help="concord", flag="air_logged"),
+                              dict(label="Let the Clans listen", text="The scrapper pays you, and her friends fly with you on the next job. Customs hears about it.",
+                                   stand={"rust": 6, "concord": -3}, credits=1500, help="rust", flag="air_clans"),
+                          ])),
+            dict(kind="jumpers", at="kepler", foe="pirates", tier=0, name="Finders, keepers", board=True, captain="Sela Roake",
+                 cls="corvette", escorts=1,
+                 text="Pirates have your recorder's trail. Cripple Sela Roake's ship off %s, board it and take her chart",
+                 brief="A pirate called Sela Roake has been collecting the same song. She has a chart of where the other half fell. Do not blow up the chart.",
+                 start=[["Sela Roake", "Open channel", "That's my song you've got there, digger. Hand it over and I'll let you keep the ship."]],
+                 done=[["talbot", "Farwatch", "Her chart puts the crash on Glasswater, in the jungle. The Clans call the place Choir Fall. Now we know why."]],
+                 ask=dict(who="Sela Roake", frm="Her own bridge", side="lantern", when="alive",
+                          line="You've got the chart. So what am I worth to you now? Customs will pay you. I'll owe you. Out here one of those lasts longer.",
+                          options=[
+                              dict(label="Hand her to the police", text="Customs collects her and her ship. Gallows Rock remembers who made the call.",
+                                   stand={"concord": 5, "customs": 5, "lantern": -8}, credits=2500, flag="roake_jailed"),
+                              dict(label="Let her go", text="She limps home and owes you one. Customs finds the empty bridge.",
+                                   stand={"lantern": 8, "customs": -5}, flag="roake_free"),
+                          ],
+                          other=dict(label="Roake is dead", text="", stand={"concord": 2, "lantern": -5}, flag="roake_dead"))),
+            dict(kind="land", at="glacier", foe="", tier=0, name="Choir Fall", site="choir_fall", job="salvage", box="the other half of the recorder",
+                 beasts=4, easier={"air_clans": 2}, crew=3,
+                 crew_says=["Dagny Brack, Rustbanner salvage. No guns, no quarrel. We don't fight the Concord. We just don't ask it first.",
+                            "Two nights we've sat on this wreck. The stalkers come out of the bamboo in a pack. Keep something solid at your back.",
+                            "By our law the first hands on a wreck own it. I'd sooner share it than argue. Cut your box out and we'll talk."],
+                 text="Land at Choir Fall on Glasswater, get past the stalkers in the jungle and cut the other half of the recorder out of the wreck",
+                 brief="The jungle has had it for twenty years, so expect company with teeth. There is a Clan salvage crew there as well. They are not your enemies. Try to keep it that way.",
+                 start=[["talbot", "Farwatch", "Land south of the wreck and walk in. Something hunts there. The Clan crew lost a man to it."]],
+                 done=[["talbot", "Farwatch", "Both halves. They fit. It is a distress call, pilot. And it is not old at all."]],
+                 ask=dict(who="Dagny Brack", frm="Choir Fall", side="rust",
+                          line="You've got your box. That leaves a whole wreck, and two nights of my crew's blood on the ground around it. Whose is it?",
+                          options=[
+                              dict(label="Split it with her crew", text="Clan law, and a fair share each. Brack tells it well at Bannerhold.",
+                                   stand={"rust": 8}, credits=2000, flag="fall_shared"),
+                              dict(label="Claim it for the Concord", text="Glasswater is Concord ground and you hold the contract. You get paid for all of it.",
+                                   stand={"concord": 5, "rust": -8}, credits=6000, flag="fall_claimed"),
+                          ])),
+            dict(kind="talk", at="crossroads", foe="", tier=0, name="Forty voices", npc="story", npc_name="Singer Auren",
+                 text="Take both halves to Singer Auren in the Listening Room of the Oruun quarter, on the top deck at Crossroads",
+                 brief="There are people who would know that chord. They live on the top deck at Crossroads. Go gently. I think this is about someone they lost.",
+                 done=[["Singer Auren", "Listening Room", "Play it again. Please. ...That is the sixth ship. Nine left, five arrived. We sang for the other four and we stopped."],
+                       ["Singer Auren", "Listening Room", "They are alive. They are singing from inside something. Hear it, under the chord? That is a Vharr heart."]]),
+        ],
+        ending=dict(who="Singer Auren", frm="Listening Room", side="oruun",
+                    line="The Vharr steer their mothership by my people's voices. If we sing this aloud, every friend we have will come, and the Swarm will know that we know. Or we keep it in this room. You found them. What do we do?"),
+        finale=[
+            dict(label="Sing it to everyone", text="The whole station hears it. Friends start gathering, and the Swarm starts watching you.",
+                 stand={"concord": 8, "rust": 5, "vharr": -10},
+                 deeds={"talbot": "Heard the sixth ship, with your help, and told the galaxy"},
+                 news="THE SIXTH SHIP IS ALIVE. Oruun singers at Crossroads play a distress call from a ship lost to the Vharr a generation ago.",
+                 flag="song_shared", result="You let the Oruun sing it to everyone. Friends are gathering, and so is the Swarm."),
+            dict(label="Keep it in this room", text="Only Auren, Talbot and you know. Talbot pays for your silence, and the Swarm suspects nothing.",
+                 stand={"concord": 3}, credits=8000,
+                 deeds={"talbot": "Keeps a secret about the Oruun, and you are the only other human who knows it"},
+                 news="Archivist Talbot closes the Earshot archive for a week. No reason given.",
+                 flag="song_secret", result="You kept the song secret. The Swarm does not know what you know."),
+        ]),
     "leaky_lane": dict(
         name="The Leaky Lane", who="okafor", side="concord", org="customs", need=35,
         pitch="Someone is selling Concord inspection schedules. Commissioner Okafor wants to know who.",
@@ -218,7 +313,14 @@ STORIES = {
 }
 
 
-def validate_stories(people, orgs, contacts, commodities):
+def validate_stories(people, orgs, contacts, commodities, sites):
+    def check_outcome(k, b):
+        for f in b.get("stand", {}):
+            assert f in ("concord", "rust", "vharr") or f in orgs, (k, f)
+        for c in b.get("trust", {}):
+            assert c in contacts, (k, c)
+        for p in b.get("deeds", {}):
+            assert p in people, (k, p)
     import content_atlas
     keys = {r[0] for r in content_atlas._S}
     for k, s in STORIES.items():
@@ -237,24 +339,37 @@ def validate_stories(people, orgs, contacts, commodities):
             assert fs["ship"] and fs["model"] and fs["gun"] and fs["paint"] and fs["title"], k
             assert fs["special"] in ("slam", "lance") and len(fs["fleet"]) == 2, k
             assert set(fs["lines"]) == set(LINES) and set(fs["side"]) == set(SIDE_LINES), k
-        for st in s["steps"] + ([] if fs else s["finale"]):
+        end = s.get("ending")
+        assert not (fs and end), k
+        assert s.get("gate", "") in ("", "guided"), k
+        for st in s["steps"] + ([] if fs or end else s["finale"]):
             assert st["kind"] in KINDS, (k, st["kind"])
-            assert st["foe"] in FOES and st["foe"] != st.get("poster", s["side"]) or st["foe"] == "pirates", (k, st)
+            peaceful = st["kind"] in ("salvage", "land", "talk")
+            assert (st["foe"] == "") if peaceful else st["foe"] in FOES and (st["foe"] != st.get("poster", s["side"]) or st["foe"] == "pirates"), (k, st)
             assert 0 <= st["tier"] <= 4, k
             assert st["name"] and st["text"] and st["brief"], k
             n = st["text"].count("%")
-            assert n == (3 if st["kind"] == "convoy" else 1), (k, st["name"], n)
+            assert n == {"convoy": 3, "land": 0, "talk": 0}.get(st["kind"], 1), (k, st["name"], n)
+            assert st["kind"] != "land" or (st["site"] in sites and st["job"]), (k, st["name"])
+            assert st["kind"] != "talk" or (st["npc"] and st["npc_name"]), (k, st["name"])
+            assert not st.get("board") or (st["kind"] == "jumpers" and st["captain"]), (k, st["name"])
+            for ln in st.get("start", []) + st.get("done", []):
+                assert len(ln) == 3 and all(ln), (k, ln)
+            ask = st.get("ask")
+            if ask:
+                assert ask["who"] and ask["frm"] and ask["line"] and len(ask["options"]) == 2, (k, st["name"])
+                assert ask.get("when", "") in ("", "alive") and (not ask.get("when") or ask["other"]), (k, st["name"])
+                for b in ask["options"] + ([ask["other"]] if "other" in ask else []):
+                    assert b["label"] and b["flag"], (k, b)
+                    assert b.get("help", "") in ("", "concord", "rust"), (k, b)
+                    check_outcome(k, b)
         for st in s["steps"]:
             assert st["at"] in keys, (k, st["at"])
         for b in s["finale"]:
             assert b["label"] and b["result"] and b["news"] and b["flag"], k
             assert not fs or not set(b) & {"kind", "foe", "tier", "poster"}, (k, b["label"])
             assert b.get("poster", s["side"]) in ("concord", "rust", "vharr") or b["poster"] in orgs, k
-            for f in b.get("stand", {}):
-                assert f in ("concord", "rust", "vharr") or f in orgs, (k, f)
-            for c in b.get("trust", {}):
-                assert c in contacts, (k, c)
+            assert not end or b["text"], (k, b["label"])
+            check_outcome(k, b)
             for at, good, n in b.get("stock", []):
                 assert at in keys and good in commodities and n > 0, (k, at, good)
-            for p in b.get("deeds", {}):
-                assert p in people, (k, p)
