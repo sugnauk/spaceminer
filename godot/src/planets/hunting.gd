@@ -72,6 +72,8 @@ func _init(f):
 	if str(sc.contract.get("type", "")) == "hunt":
 		terms = sc.contract.hunt
 		_stock()
+	elif int(sc.contract.get("beasts", 0)) > 0:
+		_pack(int(sc.contract.beasts))       # a story's landing (story.gd land_contract)
 	elif sc.contract.is_empty() and bool(sc.site.get("wild", false)):
 		if rng.randf() < ROAM_ODDS:
 			_pack(3 if _hunter()[0] == "stalker" else 1, rng.randf() < ALPHA_ODDS)

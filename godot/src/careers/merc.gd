@@ -588,7 +588,7 @@ func _spawn_wing(wi: int):
 func step_wing(w: Dictionary, dt: float):
 	var i := 0
 	for o in w.get("warships", []):
-		if not o.get("wing", false) and not o.has("bay_wing"):
+		if not o.get("wing", false) and not o.has("bay_wing") and not o.has("ally_job"):
 			continue      # hired wingmen, and v0.196 your capital's bay ships (flagship.gd)
 		var t: Dictionary = g.combat.find(w, int(o.tid))
 		if t.is_empty() or t.get("disabled", false) or randf() < dt * 0.5:
