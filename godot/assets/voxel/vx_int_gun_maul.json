@@ -1,10 +1,10 @@
 {
  "name": "vx_int_gun_maul",
  "voxel": 1.5,
- "w": 20,
+ "w": 22,
  "h": 14,
  "pad": 1,
- "depth": 33,
+ "depth": 35,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},

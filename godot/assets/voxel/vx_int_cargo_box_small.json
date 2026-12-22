@@ -1,11 +1,12 @@
 {
  "name": "vx_int_cargo_box_small",
  "voxel": 1.5,
- "w": 12,
- "h": 12,
+ "w": 23,
+ "h": 23,
  "pad": 1,
- "depth": 8,
+ "depth": 17,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

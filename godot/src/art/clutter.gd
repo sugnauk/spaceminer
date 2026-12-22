@@ -1,7 +1,6 @@
 extends RefCounted
 ## Set dressing (v0.29): small chunky voxel clutter for the on-foot areas,
-## built by art/voxel/pipeline/clutter.py with the hall planter tree as the
-## quality bar (lots of small, uneven bits that read as solid 3D voxels).
+## built by art/voxel/pipeline/props.py in fine voxels.
 ## Scenes hand pile() a callable that adds one prop their own way:
 ##   add.call(model: String, pos: Vector2, solid: Vector2)
 ## Placement is seeded from the position, so a room dresses the same way

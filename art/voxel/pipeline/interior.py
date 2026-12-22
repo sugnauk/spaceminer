@@ -569,46 +569,6 @@ def build_sign_outfitter():
     return m
 
 
-def build_rack():
-    """Wall shelving (back against +y): parts and crates on four shelves."""
-    m = V.Model(16, 6, 16)
-    L = KL.Lights()
-    m.box(-7, 2, 0, 7, 3, 16, "gunmetal2")                   # back panel
-    for x0 in (-8, 7):
-        m.box(x0, -3, 0, x0 + 1, 3, 16, "gunmetal")
-    for z in (0, 5, 10, 15):
-        m.box(-7, -3, z, 7, 2, z + 1, "steel2")
-        m.box(-7, -3, z, 7, -2, z + 1, "orange")
-    # bottom shelf: crates
-    m.box(-6, -2, 1, -1, 2, 5, "orange")
-    m.box(-6, -2, 3, -1, 2, 4, "orange2")
-    m.box(-6, -2, 1, -5, -1, 5, "gunmetal2")
-    m.box(-2, -2, 1, -1, -1, 5, "gunmetal2")
-    m.box(0, -2, 1, 4, 1, 4, "white")
-    m.box(0, -2, 2, 4, 1, 3, "white2")
-    m.box(4, -2, 1, 6, 0, 3, "teal")
-    # middle shelf: canister + nozzle part
-    m.cylinder((-6, -0.5, 7.5), 1.5, 5, "x", "steel")
-    m.cylinder((-6, -0.5, 7.5), 1.55, 0.8, "x", "orange", only_solid=True)
-    m.cylinder((-2.2, -0.5, 7.5), 1.55, 0.8, "x", "orange", only_solid=True)
-    m.cylinder((3.5, -0.5, 6), 2.4, 3, "z", "steel2", r2=1.3)
-    K.vox(m, 3.5, -0.5, 8, "engine_dim")
-    K.vox(m, 3.5, -0.5, 9, "engine_dim")
-    # top shelf: small boxes, a coil and a lens
-    m.box(-6, -2, 11, -3, 1, 14, "brass")
-    m.box(-2, -2, 11, 1, 0, 13, "white2")
-    m.cylinder((4, -0.5, 11), 1.5, 2, "z", "copper")
-    K.vox(m, 4, -0.5, 13, "gunmetal")
-    m.box(1.5, -2, 11, 2.5, -1, 12, "laser")
-    # top of the unit: crate and hazard edge
-    K.hazard(m, K.rect_mask(m, -7, -3, 7, -2) & (m.heights() == 16), period=4)
-    # cyan price tags on the shelf lips
-    for (x, z) in ((-3.5, 5), (2.5, 5), (-4.5, 10), (3.5, 10), (-0.5, 0)):
-        L.add(m, x, -2.5, z, "cyan")
-    L.finish(m, beacon=False)
-    return m
-
-
 # ================================================================ holo items
 
 
@@ -766,53 +726,6 @@ def build_holo_fuel():
 # ================================================================ props
 
 
-def build_plant():
-    m = V.Model(8, 8, 13)
-    KI.round_box(m, -4, -4, 0, 4, 4, 5, "white", r=0)
-    KI.shell_paint(m, 1, 2, "orange")
-    KI.shell_paint(m, 0, 1, "gunmetal2")
-    m.paint_top(K.ring_of_rect(m, -4, -4, 4, 4), "white2")
-    K.sink(m, K.rect_mask(m, -3, -3, 3, 3), "rust2")
-    rnd = random.Random(7)
-    m.cylinder((0, 0, 4), 0.6, 3, "z", "olive2")
-    blobs = [((0, 0, 8.5), (3.4, 3.4, 2.6)), ((0.8, -0.6, 10.5), (2.4, 2.4, 1.8)),
-             ((-2.4, 1.6, 6.5), (1.8, 1.8, 1.4)), ((2.4, 2.0, 6.8), (1.6, 1.6, 1.2)),
-             ((1.8, -2.6, 6.6), (1.5, 1.5, 1.2))]
-    for (c, r) in blobs:
-        m.ellipsoid(c, r, "banner")
-    x, y, z = m._grid()
-    leaf = m.g == M["banner"]
-    noise = np.random.RandomState(3).rand(*m.g.shape)
-    m.g[leaf & (noise < 0.18) & (z > 6)] = 0
-    leaf = m.g == M["banner"]
-    m.g[leaf & (noise > 0.72)] = M["olive"]
-    h = m.heights()
-    tops = (h >= 9)
-    m.paint_top(tops & (np.random.RandomState(5).rand(m.sx, m.sy) < 0.35), "olive")
-    for (fx, fy) in ((-1.5, 1.5), (1.5, -0.5), (0.5, 2.5)):
-        i, j = K.idx(m, fx, fy)
-        if rnd.random() < 1 and h[i, j] > 0:
-            m.g[i, j, h[i, j] - 1] = M["orange"]
-    return m
-
-
-def build_bench():
-    m = V.Model(14, 6, 6)
-    for x0 in (-6, 4):
-        m.box(x0, -2, 0, x0 + 2, 2, 2, "gunmetal")
-    m.box(-7, -3, 2, 7, 1, 3, "white")
-    m.box(-7, -3, 2, 7, -2, 3, "orange")
-    m.paint_top(K.rect_mask(m, -7, -2, 7, 1), "white")
-    m.paint_top(K.rect_mask(m, -6, -2, 6, 0), "white2")
-    m.box(-7, 1, 2, 7, 3, 6, "gunmetal")
-    m.box(-7, 1, 3, 7, 2, 5, "white")
-    m.box(-7, 1, 4, 7, 2, 5, "orange")
-    m.paint_top(K.rect_mask(m, -7, 1, 7, 3), "gunmetal2")
-    m.anchor("seat", -3, -1)
-    m.anchor("seat", 3, -1)
-    return m
-
-
 def _crate(m, x0, y0, z0, x1, y1, z1, mat, edge="gunmetal2", top=None):
     m.box(x0, y0, z0, x1, y1, z1, mat)
     X, Y = K.xy(m)
@@ -824,44 +737,6 @@ def _crate(m, x0, y0, z0, x1, y1, z1, mat, edge="gunmetal2", top=None):
     m.g[ring, int(z0)] = M[edge]
     if top:
         m.paint_top(K.rect_mask(m, x0 + 1, y0 + 1, x1 - 1, y1 - 1), top)
-
-
-def build_crates():
-    m = V.Model(14, 12, 10)
-    m.box(-7, -6, 0, 7, 6, 1, "gunmetal2")
-    K.hazard(m, K.ring_of_rect(m, -7, -6, 7, 6))
-    _crate(m, -6, -5, 1, 0, 1, 7, "orange", top="orange2")
-    KI.face_cells(m, -4, -2, 3, 5, "white", j=1)
-    _crate(m, -5, -4, 7, -1, 0, 10, "white", edge="steel2", top="white2")
-    _crate(m, 1, -5, 1, 6, 0, 5, "white2", edge="gunmetal")
-    KI.face_cells(m, 1, 6, 2, 3, "orange", j=1)
-    _crate(m, 1, 1, 1, 5, 5, 4, "teal", edge="teal2", top="teal2")
-    _crate(m, -6, 2, 1, -2, 5, 3, "blue", edge="blue2")
-    K.vox(m, 3.5, -2.5, 5, "lamp_amber")
-    m.anchor("lights", 3.5, -2.5)
-    return m
-
-
-def build_terminal():
-    m = V.Model(6, 6, 13)
-    L = KL.Lights()
-    m.box(-3, -3, 0, 3, 3, 1, "gunmetal2")
-    m.paint_top(K.ring_of_rect(m, -3, -3, 3, 3), "orange")
-    m.box(-1, -1, 1, 1, 2, 8, "white")
-    m.box(-1, -1, 4, 1, 2, 5, "orange")
-    m.box(-3, -1, 8, 3, 2, 13, "gunmetal")
-    m.box(-3, -2, 8, 3, -1, 11, "gunmetal")
-    # stepped (slanted) screen, facing -y and up
-    m.box(-2, -2, 9, 2, -1, 11, "cyan")
-    m.box(-2, -2, 9, 2, -1, 10, "cyan_dim")
-    m.box(-2, -1, 11, 2, 0, 12, "cyan")
-    m.paint_top(K.rect_mask(m, -2, -1, 2, 0), "cyan_dim")
-    m.paint_top(K.rect_mask(m, -3, 0, 3, 2), "gunmetal2")
-    m.paint_top(K.rect_mask(m, -0.9, 0.5, 0.9, 1.5), "orange")
-    L.add(m, 0.5, -1.5, 10, "cyan")
-    L.finish(m, beacon=False)
-    m.anchor("use", 0, -5)
-    return m
 
 
 def build_lamp():
@@ -1704,30 +1579,6 @@ def rnd_ok(px, dz):
     return (int(px * 7 + dz * 3) % 5) != 0
 
 
-def build_kiosk_brand():
-    """Small brand info kiosk 8 x 6 x 16: slim dark body, glowing screen on
-    -y, livery stripe."""
-    m = V.Model(8, 6, 16)
-    L = KL.Lights()
-    m.box(-4, -3, 0, 4, 3, 1, "gunmetal")
-    m.paint_top(K.ring_of_rect(m, -4, -3, 4, 3), "orange2")
-    m.box(-3, -1, 1, 3, 2, 15, "dark")
-    m.box(-3, -2, 5, 3, -1, 15, "gunmetal2")                   # screen bezel
-    m.box(-2, -3, 6, 2, -2, 14, "cyan_dim")                    # screen
-    for z in (12, 10, 8):
-        m.box(-2, -3, z, 1 if z != 10 else 0, -2, z + 1, "cyan")
-    m.box(-2, -3, 13, 2, -2, 14, "orange")                     # brand header
-    # livery stripe up the -x edge and round the body
-    m.box(-3, -2, 1, -2, 2, 15, "orange")
-    KI.shell_paint(m, 3, 4, "orange2")
-    m.box(-3, -2, 15, 3, 2, 16, "gunmetal")
-    m.paint_top(K.rect_mask(m, -2, -1, 2, 1), "lamp_white")
-    L.add(m, 0.5, -0.5, 15, "lamp_white")
-    L.add(m, -0.5, -2.5, 10, "cyan")
-    L.finish(m, beacon=False)
-    return m
-
-
 def build_planter_big():
     """Large round planter, diameter 20, with a small tree (~28 tall)."""
     m = V.Model(20, 20, 28)
@@ -1763,26 +1614,6 @@ def build_planter_big():
     return m
 
 
-def build_table():
-    """Cafe table with two stools (west and east), 14 x 10 x 8."""
-    m = V.Model(14, 10, 8)
-    KI.disc_slab(m, 0, 0, 2.2, 0, 1, "gunmetal")
-    m.box(-0.5, -0.5, 1, 0.5, 0.5, 6, "steel2")
-    KI.disc_slab(m, 0, 0, 4.2, 6, 7, "gunmetal2")
-    KI.disc_layer(m, 0, 0, 3.4, 4.2, 6, "steel")
-    KI.disc_layer(m, 0, 0, 0, 3.4, 6, "dark")
-    K.vox(m, 0.5, 0.5, 7, "window")                             # tea light
-    K.vox(m, -1.5, -0.5, 7, "white")                            # cups
-    K.vox(m, 1.5, -1.5, 7, "white2")
-    for sx in (-5.5, 5.5):
-        m.box(sx - 0.5, -0.5, 0, sx + 0.5, 0.5, 3, "steel2")
-        KI.disc_slab(m, sx, 0, 1.6, 3, 4, "gunmetal")
-        KI.disc_layer(m, sx, 0, 0, 1.6, 3, "orange2")
-        m.anchor("seats", sx, 0)
-    m.anchor("lights", 0.5, 0.5)
-    return m
-
-
 def build_stairs_wide():
     return build_stairs(32)
 
@@ -1805,7 +1636,6 @@ MODELS = {
     "vx_int_counter": KR.finished(build_counter, seed=31, dapple=0.16, nick=0.03, shade=0.5, grain=0.5),
     "vx_int_pedestal": build_pedestal,
     "vx_int_sign_outfitter": build_sign_outfitter,
-    "vx_int_rack": build_rack,
     "vx_holo_laser": build_holo_laser,
     "vx_holo_engine": build_holo_engine,
     "vx_holo_cargo": build_holo_cargo,
@@ -1815,10 +1645,6 @@ MODELS = {
     "vx_holo_droneTech": build_holo_droneTech,
     "vx_holo_fleetPower": build_holo_fleetPower,
     "vx_holo_fuel": build_holo_fuel,
-    "vx_int_plant": build_plant,
-    "vx_int_bench": KR.finished(build_bench, seed=32, dapple=0.18, nick=0.04, shade=0.5, grain=0.6),
-    "vx_int_crates": build_crates,
-    "vx_int_terminal": build_terminal,
     "vx_int_lamp": build_lamp,
     "vx_chr_player_idle": lambda: build_character("player", "idle"),
     "vx_chr_player_walk0": lambda: build_character("player", "walk0"),
@@ -1853,9 +1679,7 @@ MODELS = {
     "vx_int_floor_line": build_floor_line,
     "vx_int_floor_line_corner": build_floor_line_corner,
     "vx_int_noodlebar": build_noodlebar,
-    "vx_int_kiosk_brand": KR.finished(build_kiosk_brand, seed=33, dapple=0.14, nick=0.03, shade=0.4),
     "vx_int_planter_big": build_planter_big,
-    "vx_int_table": KR.finished(build_table, seed=34, dapple=0.18, nick=0.04, shade=0.5, grain=0.6),
     "vx_int_stairs_wide": build_stairs_wide,
 }
 
@@ -1897,8 +1721,6 @@ for _k, _n in enumerate(["vx_int_wall_back_v%d" % (_q + 2) for _q in range(len(W
                          "vx_int_wall_low_side"]):
     MODELS[_n] = KR.wrap(MODELS[_n], seed=50 + _k, grow_by=0, chip=0.0, bump=0.0, dapple=0.12, south=0.3, light=0.0)
 # the small potted plant and crate stack: rough pots, worn crates
-MODELS["vx_int_plant"] = KR.wrap(build_plant, seed=61, grow_by=0, chip=0.03, bump=0.0, dapple=0.15, south=0.35, light=0.2)
-MODELS["vx_int_crates"] = KR.wrap(build_crates, seed=62, grow_by=1, chip=0.04, bump=0.03, dapple=0.2, south=0.35, light=0.3)
 
 
 # ================================================ white Concord showroom

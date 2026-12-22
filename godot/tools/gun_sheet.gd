@@ -15,6 +15,7 @@ var zoom := 3.0
 var set_key := ""
 var layer
 var wnode: Node2D
+var vp: SubViewport
 
 func _initialize():
 	var args := OS.get_cmdline_user_args()
@@ -31,13 +32,17 @@ func _initialize():
 		zoom = float(args[2])
 	if args.size() >= 4:
 		set_key = args[3]
-	root.size = Vector2i(1800, 140 * guns.size() * int(zoom) / 3 + 120)
+	vp = SubViewport.new()
+	vp.size = Vector2i(int(360.0 * zoom), int(37.5 * guns.size() * zoom) + 40)
+	vp.disable_3d = true
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(vp)
 	var bg := ColorRect.new()
 	bg.color = Color(0.07, 0.08, 0.1)
 	bg.size = Vector2(20000, 20000)
 	bg.position = Vector2(-10000, -10000)
 	var world := Node2D.new()
-	root.add_child(world)
+	vp.add_child(world)
 	world.add_child(bg)
 	layer = Voxel.new(null)
 	layer.view_tan = tan(deg_to_rad(42.0))
@@ -49,6 +54,12 @@ func _initialize():
 	layer.set_tint(59, Color("#3a2416"))
 	layer.set_tint(60, Color("#e8e8e8"))
 	layer.set_tint(61, Color("#3a8fd8"))
+	# straight from the files, so guns just exported need no import first
+	for k in guns + ["rifle", "shotgun"]:
+		for kind in ["vx_gun_", "vx_chr_gun_", "vx_chr_gunback_", "vx_chr_gunback2_", "vx_chr_gunhip_"]:
+			var f := ProjectSettings.globalize_path("res://assets/voxel/" + kind + str(k) + ".png")
+			if FileAccess.file_exists(f):
+				layer.adopt(kind + str(k), ImageTexture.create_from_image(Image.load_from_file(f)))
 	wnode = world
 	_run.call_deferred()
 
@@ -70,6 +81,7 @@ func _person(v, p: Vector2, face: float, pose: String, gl: Array, drawn: int, pk
 	if set_key != "":
 		v.put("vx_chr_legs_%s_%s" % [set_key, legs], p, face, 1.0, tint(61), 0.0, order + 0.0005)
 		v.put("vx_chr_torso_" + set_key, p, face, 1.0, tint(61), 0.0, order + 0.001)
+		Personal.put_arms(v, set_key, arms if arms != "" else pose, p, face, tint(61), 0.0, order + 0.0012)
 	if pk != "":
 		v.put("vx_chr_pack_" + pk, p, face, 1.0, tint(61), 0.0, order + (0.0015 if sin(face) <= 0.15 else -0.0003))
 	v.put("vx_chr_head_round", p, face, 1.0, tint(58), 0.0, order + 0.002)
@@ -101,7 +113,7 @@ func _draw_sheet(v):
 
 func _run():
 	var span := 40.0
-	var vs := Vector2(root.get_visible_rect().size)
+	var vs := Vector2(vp.size)
 	var c := Vector2(span * 4.0, float(guns.size() - 1) * span * 1.25 * 0.5)
 	wnode.scale = Vector2(zoom, zoom * cos(deg_to_rad(42.0)))
 	wnode.position = vs * 0.5 - c * wnode.scale
@@ -109,6 +121,6 @@ func _run():
 	for i in range(3):
 		await process_frame
 	await RenderingServer.frame_post_draw
-	root.get_texture().get_image().save_png(out)
+	vp.get_texture().get_image().save_png(out)
 	print("sheet: ", out)
 	quit()
