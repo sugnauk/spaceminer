@@ -23,7 +23,7 @@ const UP_ICONS := {"laser": "gem", "engine": "ship", "cargo": "crate", "tractor"
 	"refine": "coin", "droneTech": "fleet", "fleetPower": "industry", "fuel": "module", "guns": "combat"}
 
 func build_upgrades():
-	ui.body.add_child(ui.wrap_lbl("Marks are fitted to the ship you fly, your %s, and stay with it. Bigger ships cost more. Mark 4 needs Friendly standing with the station, mark 5 a hard contract done for them." % str(g.db.hull(int(g.S.hull_id)).name), 8, ui.C_DIM, 600))
+	ui.body.add_child(ui.wrap_lbl("Marks are fitted to the ship you fly, your %s, and stay with it. Bigger ships cost more. Mark 4 needs Trusted standing with the station, mark 5 a hard contract done for them." % str(g.db.hull(int(g.S.hull_id)).name), 8, ui.C_DIM, 600))
 	var remote: bool = ui.remote_shop()
 	if remote:
 		ui.body.add_child(ui.guide_note("outfit", "Engine, cargo, fuel, gun and fleet power upgrades"))

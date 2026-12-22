@@ -8,13 +8,13 @@ extends RefCounted
 ##            paint). Priced by hull class.
 ##   the rest sales network, drone engineering, fleet power: whole company,
 ##            in S.upgrades as before.
-## Earning: marks 1-2 credits; mark 3 adds materials; mark 4 needs Friendly
+## Earning: marks 1-2 credits; mark 3 adds materials; mark 4 needs Trusted
 ## standing with whoever runs the station; mark 5 also needs one contract done
 ## for them a tier above the ship (reputation.gd keeps the hardest one).
 
 const Tiers := preload("res://src/careers/tiers.gd")
 
-const FRIENDLY := 3         # reputation.gd RANKS index
+const STANDING := 4         # reputation.gd RANKS index: Trusted (the Concord starts you at Friendly)
 const STANDING_MARK := 3    # the mark being bought (0-based) that needs standing
 const CONTRACT_MARK := 4    # and the one that needs a contract
 ## Strength of one mark, as a share of the base value (reach and range in units).
@@ -170,8 +170,8 @@ func lock(key: String, hid := -1) -> String:
 	var k := runner()
 	if k == "":
 		return "Marks 4 and 5 are fitted at stations run by a faction or an organisation"
-	if runner_rank(k) < FRIENDLY:
-		return "Mark %d needs %s standing with %s" % [lvl + 1, g.reputation.RANKS[FRIENDLY], runner_name(k)]
+	if runner_rank(k) < STANDING:
+		return "Mark %d needs %s standing with %s" % [lvl + 1, g.reputation.RANKS[STANDING], runner_name(k)]
 	var t := contract_tier(hid)
 	if lvl >= CONTRACT_MARK and g.reputation.hardest(k) < t:
 		var what := "an Elite contract" if t == Tiers.COUNT - 1 else "a %s contract or harder" % Tiers.name_of(t)
@@ -184,7 +184,7 @@ func road_text(key: String, hid := -1) -> String:
 		return ""
 	var lvl := level(key, hid)
 	if lvl < STANDING_MARK:
-		return "Mark 4 needs Friendly standing with the station, mark 5 a contract for them of %s tier." % Tiers.name_of(contract_tier(hid))
+		return "Mark 4 needs Trusted standing with the station, mark 5 a contract for them of %s tier." % Tiers.name_of(contract_tier(hid))
 	return lock(key, hid)
 
 func buy(key: String) -> bool:
