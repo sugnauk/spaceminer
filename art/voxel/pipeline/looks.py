@@ -1,6 +1,6 @@
 """Galaxy at Large: LOOKS kit, the clothes and trousers the character
 creator (godot/src/stations/creator.gd) puts on you. Faces, hair and hats
-are in heads.py.
+are in faces.py.
 
 Run from the repo root:
     python3 art/voxel/pipeline/looks.py [names...] [--fast]
@@ -48,7 +48,7 @@ def _model():
 
 
 def _skull(m, mat):
-    """The head's bare volume (heads.py draws the real one, finer)."""
+    """The head's bare volume (faces.py draws the real one, finer)."""
     rbox(m, -4, -4, 32, 4, 4, 38, mat)
     m.box(-4, -4, 29, 4, 4, 32, mat)
     m.box(-3, -3, 28, 4, 3, 29, mat)

@@ -31,40 +31,72 @@ const COLOURS := ["#e0631c", "#c8303a", "#d9a522", "#1fa89a", "#3a8fd8", "#8a4ad
 const HAIR_COLOURS := ["#1a1410", "#3a2416", "#6a4220", "#b07a3a", "#e0c070", "#d8d8d8", "#a8301c", "#3a8fd8", "#d03a8a", "#7cba2a",
 	"#0c0c12", "#54301a", "#8a5a34", "#c89a58", "#f2e2a8", "#f4f4f4", "#8c9098", "#d8582a", "#f08a3a", "#6a1a24", "#e03030", "#f07ab8",
 	"#8a3ad0", "#4a2a90", "#2a4ad0", "#2ad0d8", "#1a7a6a", "#28b05a", "#d8e03a", "#3a4a5a"]
-const HEADS := ["round", "square", "long", "slim", "broad", "rugged"]
-## Free face options (art/voxel/pipeline/heads.py): look field -> {key: name}.
-## A field missing from an older save's look uses FACE_DEFAULT.
+## Free face options (art/voxel/pipeline/faces.py): look field -> {key: name}.
+## A field missing from an older save's look uses FACE_DEFAULT; an option
+## that no longer exists becomes the one FACE_WAS names.
 const FACE := {
-	"head": {"round": "Round", "square": "Square", "long": "Long", "slim": "Slim", "broad": "Broad", "rugged": "Rugged", "oval": "Oval", "heart": "Heart", "diamond": "Diamond",
-		"chiselled": "Chiselled", "heavy": "Heavy", "gaunt": "Gaunt"},
-	"lid": {"open": "Open", "wide": "Wide", "narrow": "Narrow", "almond": "Almond", "sleepy": "Sleepy", "stern": "Stern", "sad": "Sad", "lashes": "Long lashes", "wink": "One eye shut"},
+	"head": {"round": "Strong", "slim": "Fine", "broad": "Heavy jaw"},
+	"lid": {"": "Open", "lashes": "Lashes", "narrow": "Narrow", "wink": "One eye shut"},
 	"eyes": EYES,
 	"eyes2": EYES_TWO,
-	"nose": {"straight": "Straight", "button": "Button", "long": "Long", "broad": "Broad", "hooked": "Hooked", "broken": "Broken", "upturned": "Upturned", "sharp": "Sharp", "flat": "Flat", "bulb": "Bulbous"},
-	"mouth": {"level": "Level", "smile": "Smile", "smirk": "Smirk", "frown": "Frown", "full": "Full lips", "thin": "Thin", "wide": "Wide", "grin": "Grin", "gritted": "Gritted teeth",
-		"goldtooth": "Gold tooth", "open": "Shouting"},
-	"ear": {"round": "Round", "small": "Small", "large": "Large", "pointed": "Pointed", "long": "Long pointed", "notched": "Notched", "chrome": "Chrome"},
-	"brow": {"straight": "Straight", "arched": "Arched", "heavy": "Heavy", "stern": "Stern", "thin": "Thin", "slit": "Slit", "": "None"},
-	"beard": {"": "Clean shaven", "stubble": "Stubble", "tash": "Moustache", "goatee": "Goatee", "chops": "Mutton chops", "short": "Short beard", "full": "Full beard", "long": "Long beard",
-		"handlebar": "Handlebar", "braided": "Beaded plaits", "forked": "Forked beard", "soulpatch": "Soul patch", "anchor": "Anchor", "circle": "Circle beard", "wizard": "Down to the belt"},
-	"detail": {"": "Smooth", "lines": "Lines", "weathered": "Weathered", "tired": "Tired eyes", "dimples": "Dimples", "hollow": "Hollow cheeks", "moles": "Moles", "blush": "Flushed",
-		"vitiligo": "Pale patches", "scales": "Scales", "seams": "Synthetic seams"},
-	"paint": {"": "None", "liner": "Eyeliner", "wing": "Winged liner", "smoke": "Smoky eyes", "azure": "Blue shadow", "violet": "Violet shadow", "gilt": "Gold shadow", "glitter": "Glitter", "raccoon": "Black mask",
-		"redlip": "Red lips", "plumlip": "Plum lips", "blacklip": "Black lips", "pearl": "Pearl lips"},
-	"mark": {"": "None", "scar": "Scar", "freckles": "Freckles", "warpaint": "War paint", "stripes": "Clan stripes", "tattoo": "Ink", "circuit": "Circuit ink", "plate": "Jaw implant",
-		"claw": "Claw marks", "kohl": "Eye black", "skull": "Skull paint", "cross": "Crossed scars", "burn": "Burns", "tribal": "Raider ink", "barcode": "Barcode", "star": "Gold star",
-		"web": "Web ink", "halfred": "Half red", "tears": "Tear ink", "visorband": "White band", "runes": "Glowing runes"},
-	"jewel": {"": "None", "hoops": "Gold hoops", "bighoops": "Big hoops", "stud": "Studs", "cuffs": "Ear cuffs", "nosering": "Nose ring", "septum": "Septum ring", "browring": "Brow ring",
-		"lipring": "Lip ring", "chain": "Nose chain", "spikes": "Spikes", "tusks": "Tusks"},
-	"extra": {"": "None", "glasses": "Glasses", "shades": "Shades", "monocle": "Monocle", "patch": "Eye patch", "optic": "Optic band", "goggles": "Goggles", "headset": "Headset", "respirator": "Respirator",
-		"scarf": "Face scarf", "lens": "Targeting eye"},
+	"nose": {"straight": "Straight", "button": "Button", "broad": "Broad"},
+	"mouth": {"level": "Level", "smile": "Smile", "smirk": "Smirk", "frown": "Frown", "grin": "Grin", "goldtooth": "Gold tooth"},
+	"ear": {"round": "Round", "pointed": "Pointed", "chrome": "Chrome"},
+	"brow": {"straight": "Fine", "heavy": "Heavy", "stern": "Stern", "slit": "Slit", "": "None"},
+	"beard": {"": "Clean shaven", "stubble": "Stubble", "tash": "Moustache", "goatee": "Goatee", "chops": "Mutton chops", "short": "Short beard", "full": "Full beard", "long": "Long beard", "forked": "Forked beard"},
+	"detail": {"": "Smooth", "lines": "Lines", "tired": "Tired eyes", "hollow": "Hollow cheeks"},
+	"paint": {"": "None", "liner": "Eyeliner", "azure": "Blue shadow", "violet": "Violet shadow", "gilt": "Gold shadow", "redlip": "Red lips", "blacklip": "Black lips"},
+	"mark": {"": "None", "scar": "Scar", "claw": "Claw marks", "freckles": "Freckles", "warpaint": "War paint", "stripes": "Clan stripe", "tattoo": "Ink", "star": "Brow mark", "kohl": "Eye black",
+		"raccoon": "Black mask", "halfred": "Half red", "circuit": "Circuit ink", "plate": "Steel plate"},
+	"jewel": {"": "None", "hoops": "Gold hoops", "stud": "Studs", "nosering": "Nose ring", "browring": "Brow ring", "tusks": "Tusks"},
+	"extra": {"": "None", "glasses": "Glasses", "shades": "Shades", "patch": "Eye patch", "optic": "Optic band", "goggles": "Goggles", "headset": "Headset", "respirator": "Respirator",
+		"lens": "Targeting eye", "scarf": "Face scarf"},
+}
+const FACE_WAS := {
+	"head": {"square": "round", "long": "round", "chiselled": "round", "rugged": "broad", "heavy": "broad", "oval": "slim", "heart": "slim", "diamond": "slim", "gaunt": "slim"},
+	"lid": {"almond": "lashes", "sleepy": "narrow", "stern": "narrow"},
+	"nose": {"upturned": "button", "broken": "broad", "flat": "broad", "bulb": "broad"},
+	"mouth": {"wide": "smile", "gritted": "grin", "open": "grin"},
+	"ear": {"long": "pointed"},
+	"beard": {"handlebar": "tash", "braided": "forked", "soulpatch": "goatee", "anchor": "goatee", "circle": "goatee", "wizard": "long"},
+	"detail": {"weathered": "lines"},
+	"paint": {"wing": "liner", "smoke": "liner", "glitter": "gilt", "plumlip": "redlip"},
+	"mark": {"cross": "scar", "burn": "claw", "tribal": "tattoo", "barcode": "tattoo", "web": "tattoo", "skull": "raccoon", "tears": "kohl", "visorband": "stripes", "runes": "circuit"},
+	"jewel": {"bighoops": "hoops", "cuffs": "stud", "spikes": "stud", "septum": "nosering", "lipring": "nosering", "chain": "nosering"},
+	"extra": {"monocle": "lens"},
+}
+## Ready-made heads to start from: the parts and colours of each. Any of it
+## can be changed afterwards. Their hair comes with them, free.
+const HEADS := {
+	"corsair": {"name": "Corsair", "hair": "long", "beard": "full", "brow": "heavy", "extra": "patch", "skin": 10, "hair_col": 2},
+	"pilot": {"name": "Pilot", "head": "slim", "lid": "lashes", "nose": "button", "hair": "bob", "mark": "stripes", "skin": 1, "hair_col": 3},
+	"reaver": {"name": "Reaver", "hair": "mohawk", "beard": "goatee", "brow": "heavy", "mark": "raccoon", "skin": 9, "hair_col": 10},
+	"captain": {"name": "Captain", "hair": "slick", "beard": "full", "brow": "heavy", "mark": "scar", "skin": 3, "hair_col": 16},
+	"duellist": {"name": "Duellist", "head": "slim", "lid": "lashes", "nose": "button", "hair": "pony", "brow": "stern", "mark": "star", "skin": 0, "hair_col": 6},
+	"bruiser": {"name": "Bruiser", "head": "broad", "hair": "", "beard": "chops", "brow": "heavy", "mark": "plate", "skin": 12, "hair_col": 1},
+	"mechanic": {"name": "Mechanic", "head": "slim", "lid": "lashes", "nose": "button", "hair": "bun", "extra": "goggles", "skin": 10, "hair_col": 17},
+	"drifter": {"name": "Drifter", "hair": "shag", "beard": "stubble", "brow": "heavy", "skin": 1, "hair_col": 11},
+	"medic": {"name": "Medic", "head": "slim", "lid": "lashes", "nose": "button", "hair": "pixie", "extra": "glasses", "skin": 3, "hair_col": 5},
+	"gunslinger": {"name": "Gunslinger", "hair": "side", "beard": "tash", "brow": "heavy", "skin": 9, "hair_col": 12},
+	"hermit": {"name": "Hermit", "hair": "tonsure", "beard": "long", "brow": "heavy", "detail": "lines", "skin": 1, "hair_col": 15},
+	"singer": {"name": "Singer", "head": "slim", "lid": "lashes", "nose": "button", "hair": "afro", "jewel": "hoops", "skin": 4, "hair_col": 1},
+	"smuggler": {"name": "Smuggler", "hair": "dreads", "beard": "short", "brow": "heavy", "skin": 12, "hair_col": 0},
+	"rookie": {"name": "Rookie", "head": "slim", "lid": "lashes", "nose": "button", "hair": "pigtails", "mark": "freckles", "mouth": "smile", "skin": 0, "hair_col": 4},
+	"sergeant": {"name": "Sergeant", "head": "broad", "hair": "crop", "brow": "stern", "mark": "claw", "skin": 1, "hair_col": 12},
+	"racer": {"name": "Racer", "head": "slim", "lid": "lashes", "nose": "button", "hair": "undercut", "brow": "stern", "jewel": "nosering", "mouth": "smirk", "skin": 11, "hair_col": 5},
+	"gambler": {"name": "Gambler", "hair": "pomp", "beard": "stubble", "brow": "heavy", "mouth": "goldtooth", "skin": 9, "hair_col": 1},
+	"oracle": {"name": "Oracle", "head": "slim", "lid": "lashes", "nose": "button", "hair": "hime", "mark": "tattoo", "skin": 2, "hair_col": 1},
+	"cutter": {"name": "Cutter", "hair": "buzz", "brow": "stern", "extra": "lens", "skin": 1, "hair_col": 2},
+	"raider": {"name": "Raider", "hair": "viking", "beard": "forked", "brow": "heavy", "mark": "warpaint", "skin": 0, "hair_col": 6},
+	"deckhand": {"name": "Deckhand", "hair": "cornrows", "beard": "short", "brow": "heavy", "skin": 3, "hair_col": 0},
+	"navigator": {"name": "Navigator", "head": "slim", "lid": "lashes", "nose": "button", "hair": "curls", "skin": 12, "hair_col": 1},
 }
 const EYES := {"brown": "Brown", "dark": "Near black", "hazel": "Hazel", "honey": "Honey", "green": "Green", "moss": "Moss", "teal": "Teal", "blue": "Blue", "ice": "Ice blue", "grey": "Grey",
 	"violet": "Violet", "crimson": "Crimson", "odd": "Odd eyes", "amber": "Amber implant", "cyan": "Cyan implant", "red": "Red implant", "neon": "Green implant"}
 ## The right eye alone, when it differs from the pair.
 const EYES_TWO := {"": "Same as the other", "brown": "Brown", "dark": "Near black", "hazel": "Hazel", "honey": "Honey", "green": "Green", "moss": "Moss", "teal": "Teal", "blue": "Blue",
 	"ice": "Ice blue", "grey": "Grey", "violet": "Violet", "crimson": "Crimson", "amber": "Amber implant", "cyan": "Cyan implant", "red": "Red implant", "neon": "Green implant"}
-const FACE_DEFAULT := {"head": "round", "lid": "open", "eyes": "brown", "eyes2": "", "nose": "straight", "mouth": "level", "ear": "round", "brow": "straight", "beard": "", "detail": "", "paint": "",
+const FACE_DEFAULT := {"head": "round", "lid": "", "eyes": "dark", "eyes2": "", "nose": "straight", "mouth": "level", "ear": "round", "brow": "straight", "beard": "", "detail": "", "paint": "",
 	"mark": "", "jewel": "", "extra": ""}
 ## Fields whose models go by another name: vx_chr_<name>_<key>.
 const FACE_MODEL := {"head": "skin", "eyes2": "eyer"}
@@ -72,30 +104,26 @@ const FACE_MODEL := {"head": "skin", "eyes2": "eyer"}
 const FACE_LAYERS := [["head", SLOT_SKIN], ["ear", SLOT_SKIN], ["nose", SLOT_SKIN], ["mouth", SLOT_SKIN], ["detail", SLOT_SKIN], ["paint", 0], ["mark", 0], ["eyes", 0], ["eyes2", 0],
 	["lid", SLOT_SKIN], ["brow", SLOT_HAIR], ["beard", SLOT_HAIR]]
 ## What a saved look keeps: your face, hair and their colours, not clothes.
-const EARS_OVER := ["pointed", "long", "chrome"]
+const EARS_OVER := ["pointed", "chrome"]
 const LOOK_FIELDS := ["head", "lid", "eyes", "eyes2", "nose", "mouth", "ear", "brow", "beard", "detail", "paint", "mark", "jewel", "extra", "hair", "hair_col", "hair_col2", "skin"]
 const LOOKS_MAX := 12
 
 ## Catalogues: key -> {name, price, ...}. "" is always owned (none).
 const HAIR := {
-	"": {"name": "Shaved", "price": 0}, "buzz": {"name": "Buzz cut", "price": 40}, "crop": {"name": "Crop", "price": 60},
-	"mohawk": {"name": "Mohawk", "price": 90}, "long": {"name": "Long", "price": 90}, "bun": {"name": "Bun", "price": 70},
-	"braids": {"name": "Braids", "price": 120}, "fade": {"name": "Flat top fade", "price": 80}, "slick": {"name": "Slicked back", "price": 80},
-	"side": {"name": "Side sweep", "price": 90}, "undercut": {"name": "Undercut", "price": 100}, "spikes": {"name": "Spikes", "price": 90},
-	"curls": {"name": "Curls", "price": 100}, "afro": {"name": "Afro", "price": 110}, "bob": {"name": "Bob", "price": 100},
-	"pony": {"name": "Ponytail", "price": 90}, "topknot": {"name": "Topknot", "price": 90}, "dreads": {"name": "Dreadlocks", "price": 130},
-	"captain": {"name": "Captain's tail", "price": 140}, "waves": {"name": "Swept mane", "price": 140}, "curtains": {"name": "Curtains", "price": 90},
-	"pomp": {"name": "Pompadour", "price": 120}, "mullet": {"name": "Mullet", "price": 70}, "cornrows": {"name": "Cornrows", "price": 130},
-	"pigtails": {"name": "Pigtails", "price": 90}, "liberty": {"name": "Liberty spikes", "price": 150},
-	"pixie": {"name": "Pixie", "price": 80}, "shag": {"name": "Shag", "price": 90}, "wolf": {"name": "Wolf cut", "price": 120}, "bowl": {"name": "Bowl cut", "price": 40},
-	"emo": {"name": "Long fringe", "price": 100}, "hime": {"name": "Straight and level", "price": 130}, "spacebuns": {"name": "Space buns", "price": 120},
-	"highpony": {"name": "High ponytail", "price": 110}, "halfup": {"name": "Half up", "price": 120}, "sidebraid": {"name": "Side plait", "price": 130}, "viking": {"name": "Raider plait", "price": 160},
-	"fauxhawk": {"name": "Faux hawk", "price": 100}, "twists": {"name": "Twists", "price": 110}, "ringlets": {"name": "Ringlets", "price": 140}, "flow": {"name": "Swept back", "price": 110},
-	"bigwave": {"name": "Big wave", "price": 150}, "receding": {"name": "Receding", "price": 20}, "tonsure": {"name": "Bald on top", "price": 20}, "crown": {"name": "Crown plait", "price": 150},
-	"warhawk": {"name": "War hawk", "price": 200},
+	"": {"name": "Shaved", "price": 0}, "buzz": {"name": "Buzz cut", "price": 40}, "crop": {"name": "Crop", "price": 60}, "fade": {"name": "Flat top fade", "price": 80},
+	"slick": {"name": "Slicked back", "price": 80}, "side": {"name": "Side parting", "price": 90}, "undercut": {"name": "Undercut", "price": 100}, "pomp": {"name": "Pompadour", "price": 120},
+	"spikes": {"name": "Spikes", "price": 90}, "fauxhawk": {"name": "Faux hawk", "price": 100}, "mohawk": {"name": "Mohawk", "price": 90}, "topknot": {"name": "Topknot", "price": 90},
+	"viking": {"name": "Raider plait", "price": 160}, "cornrows": {"name": "Cornrows", "price": 130}, "curls": {"name": "Curls", "price": 100}, "afro": {"name": "Afro", "price": 110},
+	"dreads": {"name": "Dreadlocks", "price": 130}, "bob": {"name": "Bob", "price": 100}, "pixie": {"name": "Pixie", "price": 80}, "shag": {"name": "Shag", "price": 90},
+	"bowl": {"name": "Bowl cut", "price": 40}, "long": {"name": "Long", "price": 90}, "hime": {"name": "Straight and level", "price": 130}, "pony": {"name": "Ponytail", "price": 90},
+	"captain": {"name": "Captain's tail", "price": 140}, "mullet": {"name": "Mullet", "price": 70}, "bun": {"name": "Bun", "price": 70}, "spacebuns": {"name": "Space buns", "price": 120},
+	"pigtails": {"name": "Pigtails", "price": 90}, "braids": {"name": "Braids", "price": 120}, "sidebraid": {"name": "Side plait", "price": 130}, "tonsure": {"name": "Bald on top", "price": 20},
 }
+## Older styles, and what you have in their place (owned or worn).
+const HAIR_WAS := {"waves": "long", "curtains": "side", "liberty": "spikes", "wolf": "shag", "emo": "undercut", "highpony": "pony", "halfup": "pony", "twists": "curls", "ringlets": "curls",
+	"flow": "slick", "bigwave": "pomp", "receding": "tonsure", "crown": "bun", "warhawk": "mohawk"}
 ## Styles too tall for a hat: they show as a buzz cut under one.
-const TALL_HAIR := ["mohawk", "afro", "spikes", "topknot", "curls", "fade", "undercut", "side", "pomp", "liberty", "spacebuns", "highpony", "halfup", "fauxhawk", "twists", "bigwave", "crown", "warhawk", "viking"]
+const TALL_HAIR := ["mohawk", "fauxhawk", "afro", "spikes", "topknot", "fade", "pomp", "spacebuns", "curls", "pony"]
 ## Headgear that leaves your face showing.
 const OPEN_HELMETS := ["visor", "cap", "beanie", "bandana", "stetson", "tricorn", "cavalier"]
 const HELMETS := {
@@ -223,7 +251,7 @@ func _init(game):
 
 func store_default() -> Dictionary:
 	return {"look": {"head": "round", "skin": 1, "hair": "crop", "hair_col": 1, "suit_col": 8, "helmet": "classic", "helmet_col": 0, "torso": "", "torso_col": 9,
-			"legs": "", "pack": "", "eyes": "brown", "brow": "straight", "beard": "", "mark": "", "extra": "", "bare": false},
+			"legs": "", "pack": "", "eyes": "dark", "brow": "heavy", "beard": "", "mark": "", "extra": "", "bare": false},
 		"owned": {"hair": ["", "buzz", "crop"], "helmet": ["", "classic", "dome"], "torso": [""], "legs": [""], "pack": [""]},
 		"guns": [{"key": "pistol", "r": 0}], "gun": 0, "stowed": [], "medpens": 2, "grenades": 2, "fed": 0.0, "fed_key": "", "carry": []}
 
@@ -261,6 +289,14 @@ func store_migrate(s: Dictionary, _from_version: int):
 			keep.append({"key": "pistol", "r": 0})
 		c.guns = keep
 		c.gun = clampi(int(c.get("gun", 0)), 0, keep.size() - 1)
+	# plain faces: hair styles that are gone turn into the nearest one
+	if c.owned.get("hair") is Array:
+		for old in HAIR_WAS:
+			if c.owned.hair.has(old):
+				c.owned.hair.erase(old)
+				if not c.owned.hair.has(HAIR_WAS[old]):
+					c.owned.hair.append(HAIR_WAS[old])
+	c.look["hair"] = hair_of(c.look)
 	# v0.47 grenades: everyone starts with a pair
 	if not c.has("grenades"):
 		c["grenades"] = 2
@@ -409,7 +445,34 @@ func wear(slot: String, key: String) -> bool:
 ## A face field of a look (older looks lack the newer ones).
 static func face_of(lk: Dictionary, field: String) -> String:
 	var k := str(lk.get(field, FACE_DEFAULT[field]))
+	k = str(FACE_WAS.get(field, {}).get(k, k))
 	return k if FACE[field].has(k) else str(FACE_DEFAULT[field])
+
+static func hair_of(lk: Dictionary) -> String:
+	var k := str(lk.get("hair", ""))
+	k = str(HAIR_WAS.get(k, k))
+	return k if HAIR.has(k) else ""
+
+## Put a ready-made head on: every part of it, its colours and its hair.
+func wear_head(key: String):
+	var h: Dictionary = HEADS[key]
+	var lk := look()
+	for f in FACE:
+		lk[f] = str(h.get(f, FACE_DEFAULT[f]))
+	for f in ["hair", "skin", "hair_col"]:
+		lk[f] = h[f]
+	lk["hair_col2"] = -1
+	if not owns("hair", str(h.hair)):
+		st().owned.hair.append(str(h.hair))
+
+## The ready-made head you have on, untouched, or "".
+func worn_head() -> String:
+	var lk := look()
+	for k in HEADS:
+		var h: Dictionary = HEADS[k]
+		if hair_of(lk) == str(h.hair) and FACE.keys().all(func(f): return face_of(lk, f) == str(h.get(f, FACE_DEFAULT[f]))):
+			return k
+	return ""
 
 ## Saved looks: a face, hair and colours to switch back to.
 func saved_looks() -> Array:
@@ -810,21 +873,24 @@ const SIT_DROP := 4.5
 ## Every layer carries the skull as an invisible stand-in (heads.py MASK),
 ## so they stack in one order whichever way you face.
 static func draw_head(v, p: Vector2, face: float, lift: float, order: float, lk: Dictionary, bare := false, own := {}):
-	var hc := slot_tint(SLOT_HAIR)
+	var hc := slot_tint(int(lk.get("hair_slot", SLOT_HAIR)))
 	var hel := "" if bare else str(lk.get("helmet", ""))
 	if hel != "" and not OPEN_HELMETS.has(hel):
-		v.put("vx_chr_skin_" + face_of(lk, "head"), p, face, 1.0, slot_tint(SLOT_SKIN), lift, order + 0.0002)
+		v.put("vx_chr_neck_bare", p, face, 1.0, slot_tint(SLOT_SKIN), lift, order + 0.0002)
 		Cloth.topped(v, own, "vx_chr_helmet_" + hel, "helm_" + hel, p, face, slot_tint(SLOT_HELMET), lift, order + 0.003)
 		return
 	var z := order + 0.002
+	var skin := int(lk.get("skin_slot", SLOT_SKIN))      # a picture of someone else brings its own colours
 	for l in FACE_LAYERS:
 		var k := face_of(lk, str(l[0]))
 		if k != "":
+			var slot := int(l[1])
+			var tn: Color = hc if slot == SLOT_HAIR else slot_tint(skin if slot == SLOT_SKIN else slot)
 			# ears that stand clear of the head poke out through the hair
 			var over: bool = str(l[0]) == "ear" and EARS_OVER.has(k)
-			v.put("vx_chr_%s_%s" % [FACE_MODEL.get(l[0], l[0]), k], p, face, 1.0, slot_tint(int(l[1])), lift, order + 0.00272 if over else z)
+			v.put("vx_chr_%s_%s" % [FACE_MODEL.get(l[0], l[0]), k], p, face, 1.0, tn, lift, order + 0.00272 if over else z)
 		z += 0.00005
-	var hr := str(lk.get("hair", ""))
+	var hr := hair_of(lk)
 	if hel != "" and hr != "" and TALL_HAIR.has(hr):
 		hr = "buzz"
 	if hr != "":

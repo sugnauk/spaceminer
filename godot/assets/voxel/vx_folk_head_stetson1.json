@@ -1,15 +1,15 @@
 {
  "name": "vx_folk_head_stetson1",
  "voxel": 1.5,
- "w": 40,
- "h": 34,
+ "w": 50,
+ "h": 42,
  "pad": 1,
- "depth": 35,
+ "depth": 40,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
  "facing": "+x",
  "fine": 0.25,
  "true_shade": true,
- "base": 52
+ "base": 50
 }

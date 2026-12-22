@@ -404,6 +404,21 @@ func test_creator():
 	ok(p.look().beard == c.options("beard")[2].key, "a beard is free and goes straight on")
 	for t in c.TABS:
 		c.pick_tab(str(t[0]))
+	# ready-made heads: one tap puts the whole head on, then any part of it can change
+	c.pick_tab("heads")
+	ok(c.tiles.size() == p.HEADS.size() and p.HEADS.values().all(func(h): return p.HAIR.has(h.hair) and h.keys().all(func(f): return not p.FACE.has(f) or p.FACE[f].has(h[f]))), "every ready-made head is made of parts you can pick")
+	var raider: Dictionary = c.options("heads").filter(func(x): return str(x.key) == "raider")[0]
+	c.pick(raider)
+	ok(p.worn_head() == "raider" and p.owns("hair", "viking") and str(p.look().beard) == "forked", "a ready-made head goes on whole, hair and all")
+	c.pick_tab("hair")
+	c.pick(c.options("beard").filter(func(x): return str(x.key) == "tash")[0])
+	ok(p.worn_head() == "" and str(p.look().beard) == "tash" and str(p.look().mark) == "warpaint", "then you can change one part and keep the rest")
+	# characters from before the plain faces
+	ok(p.face_of({"beard": "handlebar"}, "beard") == "tash" and p.hair_of({"hair": "wolf"}) == "shag", "an older face turns into its nearest new parts")
+	ok(p.HAIR_WAS.values().all(func(k): return p.HAIR.has(k)) and p.FACE_WAS.keys().all(func(f): return p.FACE_WAS[f].values().all(func(k): return p.FACE[f].has(k))), "every older option has a new one to turn into")
+	var olds: Dictionary = {"char": {"look": {"hair": "warhawk", "torso": "", "helmet": ""}, "owned": {"hair": ["", "crop", "warhawk", "mohawk"], "helmet": ["", "classic"]}}}
+	p.store_migrate(olds, 0)
+	ok(str(olds.char.look.hair) == "mohawk" and olds.char.owned.hair == ["", "crop", "mohawk"], "and so does the hair an old save owns")
 	# saved looks: keep one, change your mind, go back
 	ok(p.face_of({"nose": "gone"}, "nose") == "straight", "an option that no longer exists falls back to the default")
 	var kept := str(p.look().beard)

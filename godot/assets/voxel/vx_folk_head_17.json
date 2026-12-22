@@ -2,14 +2,14 @@
  "name": "vx_folk_head_17",
  "voxel": 1.5,
  "w": 26,
- "h": 24,
+ "h": 34,
  "pad": 1,
- "depth": 27,
+ "depth": 40,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
  "facing": "+x",
  "fine": 0.25,
  "true_shade": true,
- "base": 52
+ "base": 41
 }

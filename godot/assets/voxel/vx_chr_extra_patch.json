@@ -1,8 +1,8 @@
 {
  "name": "vx_chr_extra_patch",
  "voxel": 1.5,
- "w": 24,
- "h": 22,
+ "w": 26,
+ "h": 24,
  "pad": 1,
  "depth": 14,
  "volume_atlas": true,

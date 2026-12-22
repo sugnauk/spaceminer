@@ -1,15 +1,15 @@
 {
  "name": "vx_chr_extra_goggles",
  "voxel": 1.5,
- "w": 30,
- "h": 24,
+ "w": 34,
+ "h": 28,
  "pad": 1,
- "depth": 8,
+ "depth": 9,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
  "facing": "+x",
  "fine": 0.25,
  "true_shade": true,
- "base": 70
+ "base": 71
 }

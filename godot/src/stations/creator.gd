@@ -29,12 +29,13 @@ const MODES := {
 	"helmets": {"title": "HELMET CATALOGUE", "sub": "Every helmet we stock. Cores, legs, packs and whole sets are at the armour shop.", "tab": "armour", "col": "#c8303a", "sells": ["helmets"]},
 	"mirror": {"title": "WARDROBE", "sub": "Everything you own. Shops sell more.", "tab": "armour", "col": "#d03a8a", "sells": []},
 }
-const TABS := [["armour", "Armour"], ["clothes", "Clothes"], ["hair", "Hair"], ["face", "Face"], ["detail", "Details"], ["colours", "Colours"], ["saved", "Saved"]]
+const TABS := [["armour", "Armour"], ["clothes", "Clothes"], ["heads", "Heads"], ["hair", "Hair"], ["face", "Face"], ["detail", "Details"], ["colours", "Colours"], ["saved", "Saved"]]
 ## Tab -> its sections: [what it lists, label]. What it lists is a look
 ## field, "sets", or "clothes:<slot>".
 const SECTIONS := {
 	"armour": [["sets", "Sets"], ["helmet", "Helmets"], ["torso", "Cores"], ["legs", "Legs"], ["pack", "Packs"]],
 	"clothes": [["clothes:torso", "Tops"], ["clothes:legs", "Trousers"], ["clothes:helmet", "Hats"]],
+	"heads": [["heads", "Ready-made heads"]],
 	"hair": [["hair", "Style"], ["beard", "Beard"], ["brow", "Brows"]],
 	"face": [["head", "Shape"], ["lid", "Eye shape"], ["eyes", "Eye colour"], ["eyes2", "Second eye"], ["nose", "Nose"], ["mouth", "Mouth"], ["ear", "Ears"]],
 	"detail": [["detail", "Skin"], ["paint", "Make-up"], ["mark", "Marks"], ["jewel", "Jewellery"], ["extra", "Extras"]],
@@ -45,13 +46,15 @@ const SECTIONS := {
 const COLOURS := {
 	"armour": [["torso_col", "Armour colour"], ["helmet_col", "Helmet colour"]],
 	"clothes": [["torso_col", "Clothes colour"], ["helmet_col", "Hat colour"]],
+	"heads": [["skin", "Skin"], ["hair_col", "Hair colour"]],
 	"hair": [["hair_col", "Hair colour"], ["hair_col2", "Second colour"]],
 	"face": [["skin", "Skin"]],
 	"detail": [["helmet_col", "Extras colour"]],
 	"colours": [["torso_col", "Armour and clothes"], ["helmet_col", "Helmet and extras"], ["suit_col", "Flight suit"], ["hair_col", "Hair"], ["hair_col2", "Hair, second colour"], ["skin", "Skin"]],
 	"saved": [],
 }
-const HEAD_TABS := ["hair", "face", "detail", "saved"]      # the view closes in on your face
+const HEAD_TABS := ["heads", "hair", "face", "detail", "saved"]      # the view closes in on your face
+const HEAD_SLOT := 1           # first of the colour slots (of 64) the ready-made heads' pictures borrow on the sheet
 const CELL := 128              # sheet pixels a tile
 const HEAD_ROW := 1.6         # rows of heads stand this far apart, so long hair doesn't hang into the next tile
 
@@ -181,6 +184,10 @@ func options(sc: String) -> Array:
 			if have or sells("armour"):
 				out.append({"slot": "sets", "key": k, "name": str(Suits.SETS[k].name), "item": {"kind": "suitset", "key": k}, "owned": have})
 		return out
+	if sc == "heads":
+		for k in Personal.HEADS:
+			out.append({"slot": "heads", "key": k, "name": str(Personal.HEADS[k].name), "item": {}, "owned": true})
+		return out
 	if sc == "saved":
 		for i in range(p.saved_looks().size()):
 			out.append({"slot": "saved", "key": str(i), "name": "Look %d" % (i + 1), "item": {}, "owned": true})
@@ -211,6 +218,10 @@ func worn(o: Dictionary) -> bool:
 	var lk: Dictionary = g.personal.look()
 	if str(o.slot) == "sets":
 		return Suits.SLOTS.all(func(sl): return str(lk.get(sl, "")) == str(o.key))
+	if str(o.slot) == "heads":
+		return g.personal.worn_head() == str(o.key)
+	if str(o.slot) == "hair":
+		return Personal.hair_of(lk) == str(o.key)
 	if str(o.slot) == "saved":
 		return g.personal.wears_look(int(o.key))
 	if Personal.FACE.has(o.slot):
@@ -227,6 +238,8 @@ func pick(o: Dictionary):
 	g.audio.play("tick", Vector2.ZERO)
 	if str(o.slot) == "saved":
 		p.wear_look(int(o.key))
+	elif str(o.slot) == "heads":
+		p.wear_head(str(o.key))
 	elif Personal.FACE.has(o.slot):
 		p.look()[o.slot] = str(o.key)
 	elif bool(o.owned):
@@ -483,7 +496,7 @@ func _tiles(os: Array):
 ## A grid of pictures. Several can share the sheet: draw it after the last.
 func _grid(os: Array):
 	var w := clampf(g.get_viewport().get_visible_rect().size.x * Kiosk.TOUCH_SHARE - 60.0, 260.0, 610.0) if g.touch else 610.0
-	cell_body = not (Personal.FACE.has(section()) or section() in ["hair", "helmet", "clothes:helmet", "saved"])
+	cell_body = not (Personal.FACE.has(section()) or section() in ["hair", "helmet", "clothes:helmet", "saved", "heads"])
 	var cols := clampi(int(w / (0.8 if g.touch else 1.0) / (118.0 if cell_body else 98.0)), 3, 6)
 	var gr := GridContainer.new()
 	gr.columns = cols
@@ -509,6 +522,13 @@ func _cell_look(o: Dictionary) -> Dictionary:
 		return lk
 	if slot != "helmet":
 		lk.helmet = ""
+	if slot == "heads":
+		for f in Personal.FACE:
+			lk[f] = Personal.FACE_DEFAULT[f]
+		lk.merge(Personal.HEADS[o.key], true)
+		lk.skin_slot = HEAD_SLOT + 2 * cells.size()          # each in its own colours
+		lk.hair_slot = lk.skin_slot + 1
+		return lk
 	if slot == "saved":
 		lk.merge(g.personal.saved_looks()[int(o.key)], true)
 		return lk
@@ -523,7 +543,7 @@ func _cell_look(o: Dictionary) -> Dictionary:
 		lk["extra"] = ""
 	if slot in ["nose", "mouth", "head"]:
 		lk["beard"] = ""
-	if slot == "ear" or (slot == "jewel" and str(o.key) in ["hoops", "bighoops", "stud", "cuffs", "chain"]):
+	if slot == "ear" or (slot == "jewel" and str(o.key) in ["hoops", "stud"]):
 		lk["hair"] = "buzz" if str(lk.get("hair", "")) != "" else ""
 	lk[slot] = o.key
 	return lk
@@ -541,6 +561,12 @@ func _draw_sheet():
 		sheet_vox.draw_fn = _draw_cells
 		sheet.add_child(sheet_vox)
 	g.personal.apply_tints(sheet_vox)
+	sheet_vox.material.set_shader_parameter("livery_from", HEAD_SLOT if section() == "heads" else 48)
+	for lk in cells:
+		if lk.has("skin_slot"):
+			var sk := Color(Personal.SKINS[int(lk.skin)])
+			sheet_vox.set_tint(int(lk.skin_slot), sk, Personal.skin_shade(sk))
+			sheet_vox.set_tint(int(lk.hair_slot), Color(Personal.HAIR_COLOURS[int(lk.hair_col)]), Color(0, 0, 0, 0))
 	cell_cols = mini(6, maxi(1, cells.size()))
 	var rows := ceili(float(cells.size()) / cell_cols)
 	sheet.size = Vector2i(cell_cols * CELL, rows * int(CELL * (1.3 if cell_body else HEAD_ROW)))

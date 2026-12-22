@@ -2,7 +2,7 @@
  "name": "vx_chr_helmet_cavalier",
  "voxel": 1.5,
  "w": 44,
- "h": 42,
+ "h": 44,
  "pad": 1,
  "depth": 19,
  "volume_atlas": true,
@@ -11,5 +11,5 @@
  "facing": "+x",
  "fine": 0.25,
  "true_shade": true,
- "base": 72
+ "base": 73
 }

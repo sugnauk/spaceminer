@@ -1,8 +1,8 @@
 {
  "name": "vx_chr_extra_glasses",
  "voxel": 1.5,
- "w": 24,
- "h": 22,
+ "w": 26,
+ "h": 24,
  "pad": 1,
  "depth": 15,
  "volume_atlas": true,

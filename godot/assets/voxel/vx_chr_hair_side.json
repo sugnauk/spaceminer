@@ -1,10 +1,10 @@
 {
  "name": "vx_chr_hair_side",
  "voxel": 1.5,
- "w": 24,
- "h": 24,
+ "w": 26,
+ "h": 26,
  "pad": 1,
- "depth": 20,
+ "depth": 21,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},

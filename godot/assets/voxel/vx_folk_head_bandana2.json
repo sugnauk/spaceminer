@@ -1,10 +1,10 @@
 {
  "name": "vx_folk_head_bandana2",
  "voxel": 1.5,
- "w": 32,
+ "w": 36,
  "h": 28,
  "pad": 1,
- "depth": 28,
+ "depth": 33,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
