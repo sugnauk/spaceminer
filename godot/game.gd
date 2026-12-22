@@ -1520,7 +1520,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	smuggling.step(dt)
 	merchant.step(dt)
 	plots.step(dt)
-	salvage.step(dt, trigger, fuel.at_station())
+	salvage.step(dt, trigger, fuel.at_station(), mouse if aim else null)
 	explore.step(dt, fuel.at_station())
 	finds.step(dt)
 	merc.step(dt)

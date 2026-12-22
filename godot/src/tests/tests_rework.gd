@@ -1776,16 +1776,19 @@ func test_salvage():
 	ok(sv.block_pos(h, first).x > hulk.p.x, "the beam bites the side you're on")
 	var steel: int = g.crafting.res_index("Steel")
 	g.S.cargo[steel] = 0
+	g.S.facing = PI
 	var cargo0: int = g.total(g.S.cargo)
 	for i in range(100):
 		sv.step(0.25, true, false)
 	var hs: Dictionary = sv.hulk_state(hid)
-	ok(hs.cut.size() >= 2 and hs.cut.has(first), "holding the beam scrapes blocks off one by one (%d)" % hs.cut.size())
+	ok(hs.cut.size() >= 2, "holding the beam scrapes blocks off one by one (%d)" % hs.cut.size())
 	ok(sv.hull_left(hid) < 1.0 and sv.hulk_tex(h) != null, "the hull wears away where it's scraped")
 	ok(g.total(g.S.cargo) > cargo0, "scraped blocks become reclaimed material in the hold")
 	var n0: int = hs.cut.size()
 	sv.step(0.5, false, false)
-	ok(sv.hulk_state(hid).cut.size() == n0 and sv.cut_t == 0.0, "letting go stops the beam")
+	ok(sv.hulk_state(hid).cut.size() == n0 and not sv.beam_on, "letting go stops the beam")
+	_wash(sv, h, hulk)
+	n0 = sv.hulk_state(hid).cut.size()
 	# a full hold stops the scraper
 	var cap: int = int(g.ship.st.get("cap", 0))
 	g.S.cargo[steel] = int(g.S.cargo[steel]) + maxi(0, cap - g.total(g.S.cargo))
@@ -1805,6 +1808,53 @@ func test_salvage():
 	ok(v > 0.0 and is_equal_approx(float(g.S.credits), cr + v) and sv.rack_value() == 0.0, "docking sells the salvage rack")
 	ok(sv.career_lines().size() >= 2, "the pilot record lists salvage")
 	g.travel(0)
+
+## The salvage laser (salvage_beam.gd): a steady beam from the nose that turns
+## slowly, goes where you point and leaves a clean path.
+func _wash(sv, h: Dictionary, hulk: Dictionary):
+	var J = sv.jet
+	var hid := str(h.id)
+	var bl: Dictionary = sv.blocks(str(h.model))
+	var dt := 1.0 / 60.0
+	for k in ["wash_loop", "wash_tick", "wash_clunk", "wash_done"]:
+		ok(ResourceLoader.exists("res://assets/sfx/%s.wav" % k), "%s is there" % k)
+	g.S.cargo.fill(0)
+	sv.strip_reset(hid)
+	g.S.player = hulk.p + Vector2(0, float(bl.h) * 0.75 + 80.0)
+	g.S.facing = -PI / 2.0
+	# by itself: no jumps, no snapping round
+	var jump := 0.0
+	var spin := 0.0
+	var was = null
+	for i in range(60 * 12):
+		sv.step(dt, true, false)
+		if sv.beam_on and was != null:
+			jump = maxf(jump, (was[0] as Vector2).distance_to(sv.beam_to))
+			spin = maxf(spin, absf(wrapf(J.ang - was[1], -PI, PI)) / dt)
+		was = [sv.beam_to, J.ang] if sv.beam_on else null
+	ok(jump > 0.0 and jump < 2.0, "the spot never jumps (%.2f a frame at most)" % jump)
+	ok(spin <= J.TURN_ON + 0.01, "the burning beam turns slowly (%.2f rad/s)" % spin)
+	ok(J.emitter().distance_to(g.S.player + Vector2(0, -40)) < 40.0, "it leaves the ship at the nose")
+	ok(sv.hulk_state(hid).cut.size() >= 2, "sweeping by itself it clears patches (%d)" % sv.hulk_state(hid).cut.size())
+	# by hand: along a line, back and forth, and only that path is clean
+	sv.step(dt, false, false)
+	sv.strip_reset(hid)
+	for i in range(60 * 20):
+		var x := pingpong(float(i) * 0.4, 60.0) - 30.0
+		sv.step(dt, true, false, hulk.p + Vector2(x, 10.0))
+	var off := 0.0
+	for i in sv.hulk_state(hid).cut:
+		off = maxf(off, absf(sv.block_pos(h, int(i)).y - hulk.p.y - 10.0))
+	ok(sv.hulk_state(hid).cut.size() >= 3 and off <= J.brush() + 6.0, "pointing washes a path where you sweep (%d patches, %.0f off the line)" % [sv.hulk_state(hid).cut.size(), off])
+	ok(J.left(h) < sv.hull_left(hid) and sv.hulk_tex(h) != null, "half worn patches show and count")
+	# pointing behind you, the head takes its time
+	var a0: float = J.ang
+	for i in range(30):
+		sv.step(dt, true, false, g.S.player + Vector2(10, 100))
+	ok(absf(wrapf(J.ang - a0, -PI, PI)) < 0.5, "it can't whip round")
+	sv.step(dt, false, false)
+	g.S.player = hulk.p + Vector2(float(bl.w) * 0.75 + 60.0, 0)
+	g.S.facing = PI
 
 ## Satellites and orbital debris (orbit_junk.gd): every planet has fields, a
 ## piece is cut up like a small hulk, and a clearance job counts them.
@@ -1844,13 +1894,14 @@ func test_orbit_junk():
 		g.S.cargo[i] = 0
 	sv.st().rack = {}
 	g.S.player = h.p + Vector2(0, 60)
+	g.S.facing = -PI / 2.0
 	ok(str(sv.target_hulk().get("id", "")) == id, "the piece nearest you is the target")
 	var sats: int = int(J.st().sats)
 	var t := 0.0
 	while not sv.stripped(id) and t < 60.0:
 		sv.step(1.0 / 30.0, true, false)
 		t += 1.0 / 30.0
-	ok(sv.stripped(id) and t > 3.0 and t < 40.0, "holding the beam cuts it up in %.1f s" % t)
+	ok(sv.stripped(id) and t > 3.0 and t < 50.0, "holding the beam cuts it up in %.1f s" % t)
 	ok(g.total(g.S.cargo) >= 1, "its metal is in the hold (%d)" % g.total(g.S.cargo))
 	ok(sv.st().rack.size() >= 1 and sv.rack_value() > 0.0, "its parts are on the salvage rack")
 	ok(int(J.st().sats) == sats + 1 and (sv.hulk_state(id).cut as Array).is_empty(), "it is counted, and the save keeps no list of blocks")
@@ -1867,6 +1918,7 @@ func test_orbit_junk():
 	ok(not up.is_empty() and J.in_service(up[0]), "a working satellite flies near the station")
 	var sid := str(up[0].id)
 	g.S.player = up[0].p + Vector2(0, 50)
+	g.S.facing = -PI / 2.0
 	g.S.velocity = Vector2(300, 0)
 	for i in range(120):
 		sv.step(1.0 / 30.0, true, false)
@@ -1880,7 +1932,7 @@ func test_orbit_junk():
 	var hear := func(c): crimes.append(str(c.kind))
 	g.bus.crime.connect(hear)
 	sv.st().rack = {}
-	for i in range(1200):
+	for i in range(1500):
 		if not sv.stripped(sid):
 			sv.step(1.0 / 30.0, true, false)
 	g.bus.crime.disconnect(hear)
@@ -1888,6 +1940,24 @@ func test_orbit_junk():
 	ok(sv.st().rack.size() == 2, "it holds two good parts")
 	ok(int(g.authority.penalty("sat_theft", 0)[0]) == 1 and g.authority.penalty("sat_theft", g.universe.outlaw_si()).is_empty(), "wanted 1 under Concord law, legal at Gallows Rock")
 	g.law.set_wanted(0, 0)
+	# close in, whichever way it has turned, the sweep never gets stuck
+	var clock := float(g.time)
+	var slow := 0.0
+	for i in range(6):
+		g.time = 100.0 + i * 17.0
+		var s: Dictionary = up[i % up.size()]
+		sv.strip_reset(str(s.id))
+		g.S.cargo.fill(0)
+		g.S.player = s.p + Vector2(0, 50)
+		sv.step(0.0, false, false)
+		var took := 0.0
+		while not sv.stripped(str(s.id)) and took < 60.0:
+			sv.step(1.0 / 30.0, true, false)
+			took += 1.0 / 30.0
+		slow = maxf(slow, took)
+	g.time = clock
+	g.law.set_wanted(0, 0)
+	ok(slow < 45.0, "a satellite comes apart however it has turned (%.0f s at most)" % slow)
 	# the clearance job
 	var o := {"id": 9950, "faction": "concord", "kind": "salvage", "res": -1, "n": 0, "planet": -1, "sector": -1, "key": "", "tier": 0, "sweep": 1}
 	var rw := {"credits": 0.0, "items": {}, "rep": 1.0}

@@ -157,6 +157,7 @@ func stage(what: String, sub: String, k: int):
 			if i >= 0:
 				g.salvage.beam_on = true
 				g.salvage.beam_to = g.salvage.block_pos(hs[0], i)
+				g.salvage.jet.show_at(g.salvage.beam_to)
 				g.S.facing = (g.salvage.beam_to - g.S.player).angle()
 				if k % 10 == 0:
 					g.salvage.scrape(hs[0], i)

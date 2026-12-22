@@ -324,6 +324,42 @@ def mining_sfx():
         grit[s0:s0 + m] += highpass(nz(m), 2500) * env(m, 0.001, 0.008) * r.uniform(0.15, 0.4)
     write_wav("fracture", norm(crack * 0.9 + sub * 1.1 + body + grit, 0.95))
 
+def wash_sfx():
+    """The salvage laser (own random stream): a pressure washer's roar, the
+    note of a clean patch, a part coming loose and a hull washed bare."""
+    r = np.random.default_rng(491)
+    nz = lambda n: r.uniform(-1, 1, n)
+    # the roar: noise that loops, its ends crossfaded, over a low motor
+    d = 2.0
+    n = int(SR * d)
+    f = int(SR * 0.25)
+    x = highpass(lp_fast(nz(n + f), 5200), 500) + lp_fast(nz(n + f), 420) * 1.6
+    k = np.linspace(0, 1, f)
+    x[:f] = x[:f] * np.sqrt(k) + x[n:] * np.sqrt(1 - k)
+    x = x[:n] * (0.88 + 0.12 * sine(11.0, d)) + sine(55.0, d) * 0.22 + sine(110.0, d) * 0.12
+    write_wav("wash_loop", norm(x, 0.6))
+    # a clean patch: a small bright chime with a knock under it
+    d = 0.22
+    n = int(SR * d)
+    x = sine(784.0, d) * env(n, 0.002, 0.06) + sine(1568.0, d) * env(n, 0.001, 0.035) * 0.45
+    x += lp_fast(nz(n), 900) * env(n, 0.0005, 0.012) * 0.9
+    write_wav("wash_tick", norm(x, 0.5))
+    # a part comes loose: a heavy ring of plate
+    d = 0.7
+    n = int(SR * d)
+    x = sum(sine(q, d) * env(n, 0.001, dc) * a for q, dc, a in ((92, 0.22, 1.0), (211, 0.16, 0.6), (347, 0.12, 0.4), (589, 0.07, 0.3)))
+    x += lp_fast(nz(n), 1800) * env(n, 0.0005, 0.03)
+    write_wav("wash_clunk", norm(x, 0.75))
+    # washed bare: the patch chime run up to a held chord
+    d = 1.5
+    n = int(SR * d)
+    x = np.zeros(n)
+    for i, q in enumerate((392.0, 523.25, 659.25, 784.0, 1046.5)):
+        s0 = int(SR * 0.07 * i)
+        m = n - s0
+        x[s0:] += sine(q, m / SR)[:m] * env(m, 0.003, 0.4) + sine(q * 2, m / SR)[:m] * env(m, 0.002, 0.18) * 0.3
+    write_wav("wash_done", norm(x * np.clip((n - np.arange(n)) / (SR * 0.1), 0, 1), 0.6))
+
 # ------------------------------------------------- v0.25 sound pass (#103)
 # Own random stream again so every older file regenerates byte-for-byte.
 # Ambience beds are filtered noise with slow, loop-periodic movement: no
@@ -1397,6 +1433,9 @@ if __name__ == "__main__":
     if "--ults" in sys.argv:
         ult_sfx()
         raise SystemExit
+    if "--wash" in sys.argv:
+        wash_sfx()
+        raise SystemExit
     if "--v025" in sys.argv:
         v025()
         raise SystemExit
@@ -1414,3 +1453,4 @@ if __name__ == "__main__":
     animal_sfx()
     ult_sfx()
     entrance_sfx()
+    wash_sfx()
