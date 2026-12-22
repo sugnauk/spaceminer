@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_armoury, test_base_workshop, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_outside, test_base_armoury, test_base_workshop, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light]
 
 func run_all():
 	for s in suites():
@@ -5316,6 +5316,66 @@ func test_cargo_sales():
 	cb.st().sta.erase(here)
 	g.travel(0)
 
+## The base from space is built from the rooms inside it: same squares, it
+## grows as you buy, a landing door over your own ship, buildings in the yard.
+func test_base_outside():
+	var hm = g.home
+	var bh = g.base_hull
+	g.travel(g.base.base_wi())
+	g.S.credits = 1.0e7
+	var w: Dictionary = g.S.worlds[g.base.base_wi()]
+	var pl: Dictionary = bh.plan()
+	var start: int = pl.sq.size()
+	ok(pl.rooms.size() == hm.cells().size() and start == hm.occupancy().size(), "a roof for every room, square for square (%d)" % start)
+	ok(start <= 16 and pl.box.size.x < 800.0 and pl.box.size.y < 500.0, "a new base is small (%s)" % pl.box.size)
+	hm.buy("range")
+	hm.buy("storage")
+	ok(bh.plan().sq.size() == start + 3, "buying rooms makes it bigger")
+	var keep: Array = (g.S.hull_owned as Array).duplicate()
+	var flown := int(g.S.hull_id)
+	for i in range(g.db.data.HULLS.size()):
+		if str(g.db.hull(i).cls) in ["L", "XL"] and g.S.hull_owned.size() < 4:
+			g.S.hull_owned.append(i)
+	for hi in g.S.hull_owned.duplicate():
+		g.S.hull_id = hi
+		var pt: Dictionary = g.exchange.ports(g.base.base_wi()).back()
+		var bay: Dictionary = hm.cell(hm.bay_of(hi))
+		var s: Vector2i = hm.cell_size(bay)
+		var r := Rect2((Vector2(int(bay.x), int(bay.y)) - Vector2(0.5, 0.5)) * bh.CELL, Vector2(s) * bh.CELL)
+		ok(str(pt.kind) == "base" and r.has_point(pt.door) and float(pt.r) < r.size.x, "you land through the roof of your own bay (%s)" % str(bay.key))
+		ok((pt.door as Vector2).length() > bh.CORE_R + g.ship.SHIP_R, "...clear of the solid tower")
+	g.S.hull_id = flown
+	# the works yard: buildings and the crusher join the body, clear of the rooms
+	var had: Array = w.structures
+	w.structures = []
+	for k in ["power", "factory", "lab", "shipyard", "depot"]:
+		var d: Dictionary = g.db.struct_by_key[k]
+		w.structures.append({"key": k, "p": g.industry.place(w, d, g.base.base_wi()), "recipe": "auto", "prog": 0.0, "busy": "", "status": "idle", "built": 0.0})
+	var placed: Array = w.structures.map(func(b): return b.p)
+	pl = bh.plan()
+	ok(placed == w.structures.map(func(b): return b.p), "new buildings go straight to their plots")
+	w.structures[0].p = Vector2(300, 0)
+	pl = bh.plan()
+	ok(w.structures[0].p == placed[0], "a building an older save left on the old ring moves to the yard")
+	for b in w.structures:
+		if b.key != "depot":
+			ok(bh.ground(b.p) == 0.0, "the %s stands on the yard, not on a room" % b.key)
+	ok(bh.ground(g.industry.crusher_pos(Vector2.ZERO)) == 0.0, "so does the crusher")
+	ok(bh.ground(Vector2(3000, 0)) < 0.0 and bh.ground(Vector2(0, -60)) > 0.0, "it knows what is under your ship")
+	# one body: every half square can be reached from the hub
+	var seen := {Vector2i.ZERO: true}
+	var todo: Array = [Vector2i.ZERO]
+	while not todo.is_empty():
+		var c: Vector2i = todo.pop_back()
+		for d in bh.DIRS:
+			if pl.on.has(c + d) and not seen.has(c + d):
+				seen[c + d] = true
+				todo.append(c + d)
+	ok(seen.size() == pl.on.size(), "one solid body, no loose parts")
+	w.structures = had
+	g.S.hull_owned = keep
+	hm.sync_bays()
+
 ## #71, v0.175: buying and selling rooms in a hub base's wings, themes.
 func test_base_custom():
 	var hm = g.home
@@ -8190,7 +8250,7 @@ func _crash_hub(speed: float) -> float:
 	g.S.facing = -PI / 2
 	var before: float = cb.flag_hp() + pl.shield("f") + pl.shield("r")
 	g.S.velocity = Vector2(0, -speed)
-	g.S.player = g.ship.collide(Vector2(0, g.industry.HUB_BODY_R + g.ship.SHIP_R - 4.0), 0.016)
+	g.S.player = g.ship.collide(Vector2(0, float(g.ship.bodies(int(g.S.current))[0][1]) + g.ship.SHIP_R - 4.0), 0.016)
 	if cb.flag_down():
 		return INF
 	return before - (cb.flag_hp() + pl.shield("f") + pl.shield("r"))
@@ -8249,7 +8309,7 @@ func test_collisions_v28():
 	ok(g.base.hub_kind(wi) != "none", "collisions: the start has a solid hub to test against")
 	var top: float = float(g.ship.st.top)
 	ok(_crash_hub(40.0) == 0.0, "collisions: a docking nudge (40) does nothing")
-	ok(g.S.player.distance_to(Vector2.ZERO) >= g.industry.HUB_BODY_R + g.ship.SHIP_R - 0.1, "collisions: the station still pushes the ship out")
+	ok(g.S.player.distance_to(Vector2.ZERO) >= float(g.ship.bodies(int(g.S.current))[0][1]) + g.ship.SHIP_R - 0.1, "collisions: the station still pushes the ship out")
 	var slow := _crash_hub(110.0)
 	var cruise := _crash_hub(top)
 	var fast := _crash_hub(top * 1.6)
@@ -8263,7 +8323,7 @@ func test_collisions_v28():
 	g.pilot.st().sh_f = 0.0
 	g.ship.bump_t = 0.0
 	g.S.velocity = Vector2(0, -top)
-	g.S.player = g.ship.collide(Vector2(0, g.industry.HUB_BODY_R + g.ship.SHIP_R - 4.0), 0.016)
+	g.S.player = g.ship.collide(Vector2(0, float(g.ship.bodies(int(g.S.current))[0][1]) + g.ship.SHIP_R - 4.0), 0.016)
 	ok(not cb.flag_down() and cb.flag_hp() >= 1.0, "collisions: a cruise-speed crash always leaves 1 hull")
 	# ship on ship: relative speed counts, and the other ship is hurt too
 	_crash_hub(0.0)
@@ -8291,7 +8351,7 @@ func test_collisions_v28():
 	ok(not g.ship.solid_ship(mine) and not g.ship.solid_ship(hulk), "collisions: your own escorts and disabled hulks don't block you")
 	g.S.worlds[wi].warships = []
 	# autopilot parks off the hub's hull rather than flying into it
-	ok(g.ship.standoff(Vector2.ZERO) > g.industry.HUB_BODY_R, "collisions: the autopilot stops short of the station")
+	ok(g.ship.standoff(Vector2.ZERO) > float(g.ship.bodies(int(g.S.current))[0][1]), "collisions: the autopilot stops short of the station")
 	ok(g.ship.standoff(Vector2(5000, 5000)) == 0.0, "collisions: ...and flies right to an open-space waypoint")
 	# the great exchange's body is solid; the docking approach flies
 	# you through a dock's mouth onto a bay inside it

@@ -142,7 +142,7 @@ func centre_kind() -> String:
 
 ## Crusher positions: the hub's and one per drop-off structure.
 func crushers() -> Array:
-	var out: Array = [g.industry.HUB_CRUSHER] if centre_kind() == "hub" else []
+	var out: Array = [g.industry.hub_crusher()] if centre_kind() == "hub" else []
 	for b in g.world().structures:
 		if g.db.struct_by_key[b.key].has("dropoff"):
 			out.append(g.industry.crusher_pos(b.p))
@@ -168,7 +168,7 @@ func draw_layer(v):
 		seen_rocks.clear()
 	v.material.set_shader_parameter("rock_tint", rock_tone(str(g.db.planets[wi].type)))
 	apply_livery(wi)
-	if has_station() and d.visible(Vector2.ZERO, 1100):
+	if has_station() and d.visible(Vector2.ZERO, maxf(1100.0, g.base_hull.reach() + 200.0) if g.base_hull.on(wi) else 1100.0):
 		draw_station(v, w)
 	if has_megas():
 		draw_megas(v, wi)
@@ -245,7 +245,8 @@ func draw_layer(v):
 		# the Cloak (abilities.gd): the hull comes apart into a shimmer
 		var veil: float = ab.veil() if ab != null else 0.0
 		var tint: Color = v.energy(ab.def("cloak").col, -0.2, 0.93 * veil) if veil > 0.0 else paint_tint()
-		v.put(hull_name(), g.S.player, float(g.S.facing), hull_scale(), tint)
+		var down: float = g.base_hull.landed()        # sinking through your bay's roof door
+		v.put(hull_name(), g.S.player, float(g.S.facing), hull_scale() * (1.0 - 0.12 * down), tint, -g.base_hull.LAND_SINK * down)
 		# Decoy Holo (abilities.gd): a hologram of your hull flies on
 		if ab != null and ab.decoy_on():
 			var flick := 0.5 + 0.5 * sin(float(g.time) * 31.0)
@@ -344,8 +345,20 @@ func draw_parts(v, s: Dictionary, p: Vector2, sc: float, working: bool):
 			at -= (Vector2(pt.pivot[0], pt.pivot[1]) * sc).rotated(a)
 		v.put(str(pt.sprite), at, a, sc, liv, lift, o + 0.1)
 
+## Your home base is drawn from its rooms (stations/base_hull.gd).
+func home_hull() -> bool:
+	return g.base_hull.on(int(g.S.current)) and g.base_hull.ready(layer)
+
 ## The hub on its deck, its rotating radar and the modules it grows with level.
 func draw_station(v, w: Dictionary):
+	if home_hull():
+		var hl = g.base_hull
+		hl.draw(v, liv)
+		var gd: float = hl.ground(g.S.player)
+		if ship_shown() and gd >= 0.0:
+			v.shadow(hull_name(), g.S.player, float(g.S.facing), hull_scale(), hl.SHIP_SHADE, gd, 14.0)
+		draw_links(v, w)
+		return
 	var lk := look(int(g.S.current))
 	var K: float = g.industry.HUB_SCALE
 	var hub := hub_name()
@@ -389,7 +402,7 @@ func links(w: Dictionary) -> Array:
 		var d: Vector2 = b.p
 		if field:
 			out.append([d.normalized() * HUB_R, d, working, true, k])
-		else:
+		elif not g.base_hull.on(int(g.S.current)):      # at home they stand in the works yard
 			var half: Vector2 = layer.size_of(struct_name(b)) * 0.5 if has_struct(b) else Vector2(40, 40)
 			var reach := minf(half.x, half.y) * 0.85
 			out.append([d.normalized() * HUB_R, d - d.normalized() * reach, working, false, k])
@@ -1648,7 +1661,7 @@ func _draw_fx():
 					halo(l, 6.0, Color(1.0, 0.75, 0.35), 0.6)
 				i += 1
 	# hub docking ring chase lights and crusher hazard strips
-	if has_station():
+	if has_station() and not home_hull():
 		draw_settlement_fx(look(int(g.S.current)))
 	if g.exchange != null:
 		g.exchange.draw_fx(fx)
@@ -1660,7 +1673,9 @@ func _draw_fx():
 			g.interact.draw_fx(fx)
 	if g.get("ground") != null:
 		g.ground.draw_fx(fx)
-	if has_station() and g.drawer.visible(Vector2.ZERO, 260):
+	if home_hull():
+		g.base_hull.draw_fx(self)
+	elif has_station() and g.drawer.visible(Vector2.ZERO, 260):
 		var k2 := 0
 		for l in layer.anchor(hub_name(), "dock_lights", Vector2.ZERO, 0.0, g.industry.HUB_SCALE):
 			if int(t * 8.0) % 12 == k2:

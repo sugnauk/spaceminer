@@ -786,6 +786,8 @@ func draw_development(w: Dictionary, wi: int):
 
 func dev_hub(wi: int) -> Vector2:
 	var R := float(g.db.planets[wi].radius)
+	if g.base_hull.on(wi):
+		return Vector2(720, 340)           # clear of your base as it grows
 	return Vector2(R * 0.32, -R * 0.22)
 
 ## Voxel pass of the planetary transformation: the commercial hub's trade
