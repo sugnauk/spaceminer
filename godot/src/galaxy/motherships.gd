@@ -455,7 +455,9 @@ func step(dt: float):
 		var foe := refusal(m) != ""
 		if d < HAIL_R and not hailed.has(id):
 			hailed[id] = true
-			g.comms.say(str(m.name), str(m.sub).to_upper(), str((WARNS if foe else HAILS)[m.fac]), g.factions.color(str(m.fac)), foe)
+			# in the last battle everyone knows whose side you are on
+			if not (m.war and g.battle.cur.has("last")):
+				g.comms.say(str(m.name), str(m.sub).to_upper(), str((WARNS if foe else HAILS)[m.fac]), g.factions.color(str(m.fac)), foe)
 		if foe and d < GUN_R and not m.war and not g.wjobs.quiet(id) and not g.wjobs.blind(m, pl):
 			close = true
 			warm += dt

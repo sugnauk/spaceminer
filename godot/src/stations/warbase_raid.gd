@@ -413,10 +413,10 @@ func step_mission(dt: float):
 	if fuse >= 0.0:
 		_step_fuse(dt)
 	if not dead and not leaving:
-		work(dt)
+		work_on(dt)
 
 ## What you have your hands on, or are holding still beside.
-func work(dt: float):
+func work_on(dt: float):
 	for q in goals:
 		if bool(q.done) or q.get("shut", false) or (player.p as Vector2).distance_to(q.p) > USE_R:
 			continue

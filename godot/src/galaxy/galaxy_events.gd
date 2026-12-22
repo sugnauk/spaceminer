@@ -472,6 +472,9 @@ func step(dt: float):
 		if e.has("arc") or g.battle.live(e):
 			e.until = now() + EVENT_TIME
 			if e.has("arc"):
+				if e.get("boarded", false) and e.has("last") and int(e.wi) != wi:
+					g.wfinale.wrap_up(e)          # won, and you flew off before the end
+					close(e, str(e.ally))
 				continue
 		var c: Dictionary = gs().contested.get(str(e.si), {})
 		if c.is_empty() or int(c.get("ev", -1)) != int(e.id) or left(e) <= 0.0:

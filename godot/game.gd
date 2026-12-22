@@ -158,6 +158,8 @@ var legacy                  # wrecks, talk and friends your deeds leave behind (
 var msiege                  # motherships and war bases in a siege: the fight, the escape, the break-up (src/galaxy/mother_siege.gd)
 var titans                  # giant warships and wrecks of a siege (src/galaxy/titans.gd)
 var bgoals                  # battle objectives and the capital duel (src/galaxy/battle_goals.gd)
+var wfinale                 # a final chapter's last battle, boarding and endings (src/galaxy/war_finale.gd)
+var muster                  # and its first mission: the closed jump lanes (src/careers/muster.gd)
 var finale                  # a story chain's fleet battle, boarding and escape (src/galaxy/story_finale.gd)
 var entrances               # the first sight of something huge: camera, horn, name, voice (src/galaxy/entrances.gd)
 var comms: CanvasLayer      # voices over the radio (src/ui/comms.gd)
@@ -444,7 +446,6 @@ func _ready():
 	stores.register(wranks)
 	finale = preload("res://src/galaxy/story_finale.gd").new(self)
 	wfinale = preload("res://src/galaxy/war_finale.gd").new(self)
-	stores.register(wfinale)
 	comms = preload("res://src/ui/comms.gd").new(self)
 	add_child(comms)
 	entrances = preload("res://src/galaxy/entrances.gd").new(self)
@@ -1352,6 +1353,8 @@ func _process(dt: float):
 	if S.is_empty():
 		return
 	dt = minf(dt, 0.1)
+	if wfinale != null:
+		wfinale.tick(dt)
 	if ui and ui.front and ui.front.title_active() and not scenes.in_mode():
 		# title screen: the world keeps turning under a slow orbital camera
 		input_dir = Vector2.ZERO

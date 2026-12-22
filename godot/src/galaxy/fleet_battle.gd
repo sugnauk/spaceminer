@@ -298,6 +298,8 @@ func pick(e: Dictionary, side: String, row: int) -> String:
 
 ## Bring a side up to strength in the air. `first`: already formed up.
 func fill(e: Dictionary, side: String, first := false) -> int:
+	if g.wfinale.spent(e, side):
+		return 0
 	var have := ships(e, side)
 	var rows := [0, 0, 0]
 	for s in have:
@@ -552,6 +554,8 @@ func adrift(e: Dictionary):
 
 ## How many enemies may come for you at once: more as you make a name.
 func budget(e: Dictionary) -> int:
+	if g.wfinale.charmed(e):
+		return 0
 	if g.combat.flag_hp() < g.combat.flag_max() * EASE_HULL:
 		return 1
 	var streak := int(e.kills) - int(e.get("streak0", 0))      # since you last lost a ship

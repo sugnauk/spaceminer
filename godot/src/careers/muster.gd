@@ -143,7 +143,7 @@ func _open(o: Dictionary, wi: int, i: int):
 		g.blasts.shock(at, 420.0, 1.4)
 		g.audio.play("warp", at, 2.0)
 		g.audio.score.sting(who if bool(l.came) else "you")
-		g.progress.show_banner("%s IS OPEN" % str(l.name).to_upper(), "%s come through" % g.jobs.help_name(who) if bool(l.came) else "Nobody comes. They don't trust you enough yet", GOOD if bool(l.came) else Color("#c8d0da"), 5)
+		g.progress.show_banner("%s IS OPEN" % str(l.name).to_upper(), "Here they come: %s" % g.jobs.help_name(who) if bool(l.came) else "Nobody comes. They don't trust you enough yet", GOOD if bool(l.came) else Color("#c8d0da"), 5)
 	var n := opened(o)
 	o.wave = n
 	var less := 1 if g.story.flag("hunt_fleet") else 0
