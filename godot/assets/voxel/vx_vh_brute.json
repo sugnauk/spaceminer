@@ -2,7 +2,7 @@
  "name": "vx_vh_brute",
  "voxel": 1.5,
  "w": 90,
- "h": 82,
+ "h": 90,
  "pad": 1,
  "depth": 56,
  "volume_atlas": true,

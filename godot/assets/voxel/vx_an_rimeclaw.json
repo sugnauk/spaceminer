@@ -1,8 +1,8 @@
 {
  "name": "vx_an_rimeclaw",
  "voxel": 1.5,
- "w": 102,
- "h": 86,
+ "w": 118,
+ "h": 102,
  "pad": 1,
  "depth": 52,
  "volume_atlas": true,

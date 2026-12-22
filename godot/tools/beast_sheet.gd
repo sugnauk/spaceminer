@@ -2,6 +2,8 @@ extends SceneTree
 ## Creature review sheet: each model standing, then attacking (its "_a"
 ## pose), with you beside it for scale, on lit ground. Models are read
 ## straight from the files, so a new one needs no import first.
+## A name with poses after it (vx_vh_gunner:_w0:_w1:_down) shows those, one a
+## cell, instead.
 ## Run under xvfb-run:
 ##   godot --path godot -s res://tools/beast_sheet.gd -- out.png model[@armour][,model...] [zoom] [cell w x h] [columns] [ground colour]
 
@@ -14,6 +16,7 @@ const FLY := {"vx_an_razorwing": 14.0}           # height off the ground
 
 var out := "/tmp/beast_sheet.png"
 var names: Array = []
+var poses: Array[String] = []         # "*": standing and attacking
 var zoom := 7.0
 var cell := Vector2(120, 62)
 var cols := 1
@@ -28,7 +31,15 @@ func _initialize():
 		quit(1)
 		return
 	out = a[0]
-	names = Array(a[1].split(","))
+	for n in a[1].split(","):
+		var parts: PackedStringArray = n.split(":")
+		if parts.size() > 1:
+			for p in parts.slice(1):
+				poses.append(p)
+				names.append(parts[0])
+		else:
+			poses.append("*")
+			names.append(n)
 	if a.size() > 2:
 		zoom = float(a[2])
 	if a.size() > 3:
@@ -58,9 +69,9 @@ func _initialize():
 	layer.show_behind_parent = false
 	layer.draw_fn = _sheet
 	w.add_child(layer)
-	for n in names:
-		for pose in ["", "_a"] as Array[String]:
-			var nm: String = str(n).get_slice("@", 0) + pose
+	for i in range(names.size()):
+		for pose in (["", "_a"] if poses[i] == "*" else ["", poses[i]]) as Array[String]:
+			var nm: String = str(names[i]).get_slice("@", 0) + pose
 			var f := ProjectSettings.globalize_path("res://assets/voxel/" + nm)
 			if FileAccess.file_exists(f + ".png"):
 				layer.adopt(nm, ImageTexture.create_from_image(Image.load_from_file(f + ".png")))
@@ -79,7 +90,7 @@ func _you(v, key: String, p: Vector2, face: float):
 	v.put("vx_chr_torso_" + key, p, face, 1.0, _tint(61), 0.0, p.y + 0.001)
 	Personal.put_arms(v, key, "rifle", p, face, _tint(61), 0.0, p.y + 0.0012)
 	v.put("vx_chr_helmet_" + key, p, face, 1.0, _tint(60), 0.0, p.y + 0.003)
-	Personal.draw_guns(v, p, face, 0.0, p.y, [{"key": "rifle"}], 0)
+	Personal.Carry.put_guns(v, p, face, 0.0, p.y, [{"key": "rifle"}], 0, key)
 
 func _spots(i: int) -> Array[Vector2]:
 	var c := cell / Vector2(1, cos(deg_to_rad(TILT)))
@@ -89,6 +100,8 @@ func _spots(i: int) -> Array[Vector2]:
 ## A soft dark patch under each, so they stand on something.
 func _shadows(n: Node2D):
 	for i in range(names.size()):
+		if poses[i] != "*":
+			continue
 		var at := _spots(i)
 		var w: float = layer.size_of(str(names[i]).get_slice("@", 0)).y * 0.36
 		for k in range(8):
@@ -103,11 +116,14 @@ func _sheet(v):
 		var o := Vector2(i % cols, i / cols) * cell / Vector2(1, sy)
 		var c := cell / Vector2(1, sy)
 		var at := _spots(i)
+		v.add_light(o + c * Vector2(0.5, 1.0), 45.0, c.x * 0.9, Color(1.0, 0.92, 0.82), 1.1)
+		if poses[i] != "*":
+			v.put(n + poses[i], o + c * Vector2(0.5, 0.68), 0.75, 1.0, Color(0, 0, 0, 1), 0.0, at[0].y)
+			continue
 		v.put(n, at[0], PI * 0.5 - 0.62, 1.0, Color(0, 0, 0, 1), float(FLY.get(n, 0.0)), at[0].y)
 		v.put(n + "_a", at[1], float(TURN.get(n, 0.42)), 1.0, Color(0, 0, 0, 1), float(FLY.get(n, 0.0)), at[1].y)
 		if "@" in str(names[i]):
 			_you(v, str(names[i]).get_slice("@", 1), at[2], 0.5)
-		v.add_light(o + c * Vector2(0.5, 1.0), 45.0, c.x * 0.9, Color(1.0, 0.92, 0.82), 1.1)
 
 func _run():
 	layer.queue_redraw()
