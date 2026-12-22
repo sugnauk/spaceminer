@@ -9,7 +9,8 @@ extends SceneTree
 ## hangar. claim: "own" is your own claim with every module on it, or give a
 ## site key (drywell, greenfall), or a wild site by kind and ground style
 ## (camp+snow, cave+glass, ore+meadow), or a site of a biome (biome-jungle,
-## see src/planets/biomes.gd); x and y are map tiles. zoom multiplies the on-foot zoom. Only the frames it saves are
+## see src/planets/biomes.gd); x and y are map tiles,
+## or water:N:rows for the Nth longest stream (rows south of its middle). zoom multiplies the on-foot zoom. Only the frames it saves are
 ## rendered, so a stop costs a few seconds on a software renderer.
 ## In a base a fifth part opens the ship editor (workshop:9:6.8:.9:edit, or
 ## a system: engine, guns, mods; a sixth turns that many ships on).
@@ -160,6 +161,11 @@ func _process(_dt: float) -> bool:
 	var p := Vector2(float(s[1]), float(s[2]))
 	if mode != "claim":
 		node.player.seated = false
+	if mode == "claim" and s[0] == "water":        # water:N:rows: the bank of the Nth longest gully
+		var runs: Array = node.map.get("gullies", []).duplicate()
+		runs.sort_custom(func(a, b): return a.size() > b.size())
+		var run: Array = runs[mini(int(p.x), runs.size() - 1)]
+		p = Vector2(run[run.size() / 2]) + Vector2(0.5, p.y)
 	node.player.p = node.at(node.first_room(s[0]), p.x, p.y) if mode == "base" else p * node.T
 	if mode == "base":
 		node.ZOOM = z0 * float(s[3])

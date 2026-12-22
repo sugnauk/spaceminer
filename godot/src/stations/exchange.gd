@@ -50,6 +50,7 @@ const Showroom := preload("res://src/stations/showroom.gd")
 const HallDepth := preload("res://src/stations/hall_depth.gd")
 const Oruun := preload("res://src/stations/oruun.gd")
 const OruunQuarter := preload("res://src/stations/oruun_quarter.gd")
+const POOL := "vx_or_basin"     # the Oruun quarter's pool, baked apart from the floor
 const Folk := preload("res://src/onfoot/folk.gd")
 
 const T := 24.0                 # tile size (wu)
@@ -1544,6 +1545,18 @@ func rebake_floor():
 		world.move_child(b, vox.get_index())
 		bakes.append(b)
 		x0 = x1
+	# the Oruun pool lies over floor tiles: in a picture of its own, or the
+	# tile under it would wipe out the mark that keeps its water moving
+	for st in statics[fl]:
+		if str(st[0]) != POOL:
+			continue
+		var f := fl
+		var pr := Rect2(st[1], Vector2.ZERO).grow_individual(140.0, 100.0, 140.0, 100.0)
+		var b = Voxel.Baked.new(vox, pr, func(v): draw_statics_chunk(v, f, pr, true))
+		b.calm = true
+		world.add_child(b)
+		world.move_child(b, vox.get_index())
+		bakes.append(b)
 	floor_layer = bakes[0] if not bakes.is_empty() else null
 	if baked_scale != Vector2.ZERO:
 		for b in bakes:
@@ -1555,11 +1568,10 @@ func rebake_floor():
 			world.move_child(n, vox.get_index() - 1)
 
 ## Baked once per chunk: the floor tiles under it and its 12 nearest lamps.
-func draw_statics_chunk(v, f: int, r: Rect2):
+func draw_statics_chunk(v, f: int, r: Rect2, pool := false):
 	var rr := r.grow(30.0)
-	var wide := r.grow(140.0)       # the Oruun pool spans several chunks
 	for st in statics[f]:
-		if rr.has_point(st[1]) or (str(st[0]) == "vx_or_basin" and wide.has_point(st[1])):
+		if (str(st[0]) == POOL) == pool and rr.has_point(st[1]):
 			v.put(st[0], st[1], st[2], 1.0, tint(st[3]), st[4], st[5])
 	var c := r.get_center()
 	var ls: Array = lamps[f].duplicate()
