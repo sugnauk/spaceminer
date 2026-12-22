@@ -57,6 +57,7 @@ const SiteBunker := preload("res://src/stations/site_bunker.gd")
 const SiteBreach := preload("res://src/stations/site_breach.gd")
 const SiteBeam := preload("res://src/stations/site_beam.gd")
 const Blasts := preload("res://src/art/blasts.gd")
+const Acts := preload("res://src/onfoot/acts.gd")
 const SiteFinale := preload("res://src/stations/site_finale.gd")
 const SiteDepth := preload("res://src/stations/site_depth.gd")
 
@@ -235,6 +236,7 @@ var alarm := false
 var loot_log: Array = []
 var prompt := ""
 var near = null                 # {kind, ...}
+var acts = Acts.new(self)      # what people are doing, as voxel models (acts.gd)
 var hurt_flash := 0.0
 var suit                          # the Suit HUD (src/ui/suit_hud.gd)
 var suit_t := 1.0
@@ -243,7 +245,6 @@ var nades: Array = []             # grenades in flight or on the floor: {p0, p1,
 var booms: Array = []             # the 3D fireballs of those blasts: {p, r, t, a}
 const BOOM_T := 0.75
 var blasts: Array = []            # explosion flashes: {p, t, r}
-var swipes: Array = []            # melee arcs: {p, a, t}
 var shake := 0.0
 var melee_cd := 0.0
 ## Gun overhaul feedback: muzzle flashes {p, a, t, size, col, shot},
@@ -315,6 +316,7 @@ func setup(game, o := {}):
 	setup_loot()
 	SiteTwist.setup(self)
 	SiteDark.setup(self)
+	acts.preload_models()
 	sdepth = SiteDepth.new(self)
 	relight()
 	floor_layer = Voxel.Baked.new(vox, Rect2(-40, -60, mw * T + 80, mh * T + 100), draw_statics)
@@ -869,6 +871,7 @@ func _process(dt: float):
 	step_bots(dt)
 	step_crew(dt)
 	step_mission(dt)
+	acts.step(dt)
 	SiteTwist.step(self, dt)
 	SiteBeam.step(self, dt)
 	SitePower.step(self, dt)
@@ -920,7 +923,7 @@ func _process(dt: float):
 ## The crew you came to rescue walk your footsteps (a breadcrumb trail), so
 ## they come round corners and cover after you instead of walking into them.
 func step_crew(dt: float):
-	if crew.is_empty() or not crew.following:
+	if crew.is_empty() or not crew.following or acts.rising(crew):
 		return
 	var trail: Array = crew.get("trail", [])
 	if trail.is_empty() or (trail.back() as Vector2).distance_to(player.p) > 10.0:
@@ -1063,6 +1066,7 @@ func eat_food() -> bool:
 		return false
 	player.stam = minf(g.personal.STAMINA_MAX, float(player.get("stam", 0.0)) + float(g.personal.FOODS.get(best, {}).get("stam", 0.0)))
 	sparks.append({"p": player.p, "t": 0.5, "col": Color(1.0, 0.75, 0.3)})
+	acts.healed(true)
 	return true
 
 ## v0.83.1 weapon up or down. Out of a fight you walk like you do in a
@@ -1095,6 +1099,9 @@ func player_look() -> Dictionary:
 	return {}
 
 func player_pose() -> String:
+	var act: String = acts.pose()
+	if act != "":
+		return act
 	var up: bool = player.get("stance", true) and float(player.roll) <= 0.0
 	if player.moving and float(player.roll) <= 0.0:
 		var ps := Gait.pose(float(player.walk), true)
@@ -1104,7 +1111,9 @@ func player_pose() -> String:
 
 func player_bob(pose: String) -> float:
 	if float(player.roll) > 0.0:
-		return sin((1.0 - float(player.roll) / ROLL_T) * PI) * 6.0
+		return 0.0                    # a low slide (acts.gd)
+	if pose.begins_with("act:"):
+		return Gait.bounce(float(player.walk), true, 0.5) if player.moving else 0.0
 	if pose == "aim" or pose == "idle":
 		return 0.0
 	if pose.begins_with("aim_"):
@@ -1211,7 +1220,7 @@ func medpen() -> bool:
 		return false
 	s.medpens = int(s.medpens) - 1
 	player.hp = minf(g.personal.max_hp(), float(player.hp) + g.personal.MEDPEN_HEAL)
-	sparks.append({"p": player.p, "t": 0.5, "col": Color(0.4, 1.0, 0.5)})
+	acts.healed()
 	g.audio.play("collect", Vector2.ZERO)
 	return true
 
@@ -1352,6 +1361,7 @@ func grenade() -> bool:
 		to = mouse_room()
 	g.personal.st().grenades = grenades() - 1
 	throw_nade(player.p, to, true)
+	acts.thrown(to)
 	return true
 
 ## A grenade from `from` towards `to`: it lands short of any wall and goes
@@ -1388,9 +1398,6 @@ func step_nades(dt: float):
 		b.t = float(b.t) + dt
 	booms = booms.filter(func(b): return float(b.t) < BOOM_T)
 	blasts = blasts.filter(func(b): return float(b.t) > 0.0)
-	for w in swipes:
-		w.t = float(w.t) - dt
-	swipes = swipes.filter(func(w): return float(w.t) > 0.0)
 	shake = maxf(0.0, shake - dt * 2.5)
 	melee_cd = maxf(0.0, melee_cd - dt)
 
@@ -1429,7 +1436,6 @@ func melee() -> bool:
 	if melee_cd > 0.0 or dead or float(player.roll) > 0.0:
 		return false
 	melee_cd = float(MELEE.cd)
-	swipes.append({"p": player.p, "a": aim.angle(), "t": 0.16})
 	g.audio.play("clamp", Vector2.ZERO, -2.0)
 	var hit := false
 	for e in enemies:
@@ -1450,6 +1456,7 @@ func melee() -> bool:
 		e.p = move(e.p, d.normalized() * float(MELEE.push), 6.0) if not flies(e) else fly(e.p, d.normalized() * float(MELEE.push))
 		hurt_enemy(e, dmg, player.p, true)
 		sparks.append({"p": e.p, "t": 0.25, "col": Color(1.0, 0.9, 0.6)})
+	acts.struck(aim.angle(), hit)
 	if hit:
 		shake = maxf(shake, 0.35)
 		g.audio.play("break", Vector2.ZERO, -4.0)
@@ -1474,6 +1481,8 @@ func hurt_player(dmg: float, from: Vector2, air := false):
 	dmg *= (1.0 if air else cover_mult(player.p, from)) * (1.0 - g.personal.damage_cut())
 	player.since_hit = 0.0
 	var sh: float = minf(float(player.shield), dmg)
+	if sh > 0.0:
+		acts.ward(player.p, (from - player.p).angle())
 	player.shield = float(player.shield) - sh
 	player.hp = float(player.hp) - (dmg - sh)
 	hurt_flash = 1.0
@@ -1942,6 +1951,7 @@ func shielded(e: Dictionary, from: Vector2) -> bool:
 func hurt_enemy(e: Dictionary, dmg: float, from: Vector2, blast := false):
 	if not blast and shielded(e, from):
 		dmg *= SHIELD_PASS
+		acts.ward(e.p, (from - e.p).angle())
 		sparks.append({"p": e.p + (from - e.p).normalized() * 9.0, "t": 0.18, "col": Color(0.55, 0.85, 1.0)})
 	elif not blast and SiteBunker.front(e, from):
 		dmg *= SiteBunker.FRONT_PASS      # a gun nest's shield
@@ -1965,6 +1975,7 @@ func hurt_enemy(e: Dictionary, dmg: float, from: Vector2, blast := false):
 		e.state = "fight"
 	if float(e.hp) <= 0.0:
 		e.dead = true
+		acts.fell(e, from)
 		g.audio.play("break", Vector2.ZERO)
 		if e.get("captain", false):
 			captain_down(e)
@@ -2022,6 +2033,7 @@ func step_bullets(dt: float):
 				continue
 			b.life = -1.0
 			sparks.append({"p": b.p, "t": 0.2, "col": b.col})
+			acts.splash(b.p, (b.v as Vector2).angle(), GUN_H)
 			continue
 		if b.player:
 			for ei in range(enemies.size()):
@@ -2032,6 +2044,7 @@ func step_bullets(dt: float):
 					if float(b.get("knock", 0.0)) > 0.0 and not e.dead and not flies(e):
 						e.p = move(e.p, (b.v as Vector2).normalized() * float(b.knock), 7.0)
 					sparks.append({"p": e.p, "t": 0.12, "col": b.col})
+					acts.splash(e.p - (b.v as Vector2).normalized() * 6.0, (b.v as Vector2).angle(), GUN_H)
 					if float(b.get("leech", 0.0)) > 0.0:
 						player.hp = minf(g.personal.max_hp(), float(player.hp) + float(b.dmg) * float(b.leech))
 					# a charged Arc-9 slug punches through
@@ -2319,15 +2332,18 @@ func step_mission(dt: float):
 							e.hunt = true
 				"work":
 					vip.moving = false
+					vip.act = "act:type%d:idle" % (int(t * 7.0) % 2)
+					vip.face = turn(float(vip.face), (objective.p - vip.p).angle(), dt)
 					objective.work = float(objective.work) + dt
 					if float(objective.work) >= float(objective.need):
 						objective.stage = "return"
+						vip.erase("act")
 						g.notify("Relay fixed: get the engineer back to the airlock", Color("#8fe07a"))
 				"return":
 					follow(vip, player.p, 30.0, dt)
 	for i in range(hostages.size()):
 		var h: Dictionary = hostages[i]
-		if h.following:
+		if h.following and not acts.rising(h):
 			var lead: Vector2 = player.p
 			for j in range(i - 1, -1, -1):
 				if hostages[j].following:
@@ -2531,15 +2547,17 @@ func update_near():
 			return
 
 func interact():
-	if near == null:
+	if near == null or not acts.later.is_empty():
 		return
+	acts.used(near)
 	match str(near.kind):
 		"exit":
 			leave()
 		"crate":
 			open_crate(near.c)
 		"drop":
-			open_drop(near.d)
+			var dr: Dictionary = near.d
+			acts.then(0.35, func(): open_drop(dr))
 		"floor":
 			if g.dropped.take(near.it) > 0 and str(near.it.k).begins_with("gun:"):
 				swapped()
@@ -2587,6 +2605,7 @@ func take_captain() -> bool:
 		return false
 	captain.captured = true
 	captain.dead = true
+	acts.bind(captain)
 	loot_log.append(str(captain.name))
 	g.audio.play("clamp", Vector2.ZERO)
 	g.notify("%s is cuffed and on the way to your prisoner cell" % str(captain.name), Color("#8fe07a"))
@@ -2629,7 +2648,7 @@ func open_crate(c: Dictionary):
 		g.audio.play("collect", Vector2.ZERO)
 		c.items = crate_loot(c)
 		save_crate(c)
-	open_loot("SUPPLY CRATE" if not c.rare else "VAULT CRATE", "Take what fits in your inventory.", c.items, func(): save_crate(c))
+	acts.then(0.45 if t - float(c.get("lid_t", -9.0)) < 0.1 else 0.15, func(): open_loot("SUPPLY CRATE" if not c.rare else "VAULT CRATE", "Take what fits in your inventory.", c.items, func(): save_crate(c)))
 
 ## v0.35: a crate's contents, rolled when it's first opened.
 func crate_loot(c: Dictionary) -> Array:
@@ -3506,13 +3525,14 @@ func draw_room(v):
 				v.put("vx_int_body_box", d.p, 0.0, 1.0, Color(0, 0, hl, 1), deck_z, d.p.y)
 				v.add_light(d.p, 14.0, 60.0, Color(0.3, 1.0, 0.9), 0.7 + 0.3 * sin(t * 3.0))
 			else:
-				v.put("vx_int_loot_drop", d.p, float(hash(d.p)) * 0.001, 1.0, Color(0, 0, hl, 1), deck_z, d.p.y - 2.0)
+				v.put("vx_int_loot_drop", d.p + Vector2(10, 7), 0.5, 0.65, Color(0, 0, hl, 1), deck_z, d.p.y - 2.0)
 				v.add_light(d.p, 10.0, 34.0, Color(1.0, 0.75, 0.3), 0.45)
 	for cg in cargo:
 		if not cg.gone and visible_at(cg.p, 30.0):
 			var hl2 := 0.3 if near is Dictionary and near.get("cg") == cg else 0.0
 			v.put("vx_int_crate_" + str(cg.size), cg.p, 0.0, 1.0, Color(float(RUST_SLOT) / 255.0, 0, hl2, 1), deck_z, cg.p.y)
 			if cg.tagged:
+				v.put("vx_act_tag", cg.p, t * 1.8, 0.7, Color(0, 0, 0, 1), deck_z + 26.0 + sin(t * 4.0) * 1.5, cg.p.y + 0.3)
 				v.add_light(cg.p, 18.0, 40.0, Color(0.35, 0.9, 1.0), 0.7)
 	for b in bots:
 		if visible_at(b.p, 30.0):
@@ -3523,8 +3543,7 @@ func draw_room(v):
 			v.add_light(b.p + Vector2.from_angle(float(b.face)) * 8.0, z + 12.0, 24.0, Color(0.4, 0.95, 1.0), 0.5)
 	for c in crates:
 		if visible_at(c.p, 40.0):
-			var nm := "vx_int_loot_crate_rare" if c.rare else "vx_int_loot_crate"
-			v.put(nm, c.p, 0.0, 1.0 if not c.rare else 1.4, Color(0, 0, 0.3 if near is Dictionary and near.get("c") == c else 0.0, 1), deck_z, c.p.y)
+			v.put(acts.crate_model(c), c.p, 0.0, 1.0 if not c.rare else 1.4, Color(0, 0, 0.3 if near is Dictionary and near.get("c") == c else 0.0, 1), deck_z, c.p.y)
 			if not c.open:
 				v.add_light(c.p, 20.0, 50.0, Color(1.0, 0.8, 0.3) if not c.rare else Color(0.8, 0.4, 1.0), 0.6)
 	if str(objective.kind) == "core" and not objective.taken:
@@ -3540,6 +3559,8 @@ func draw_room(v):
 		if visible_at(c.p, 40.0):
 			v.put("vx_int_pedestal", c.p, 0.0, 1.0, tint(SITE_SLOT), 0.0, c.p.y)
 			var blink := 0.5 + 0.5 * float(int(t * 4.0) % 2)
+			if c.set:
+				v.put("vx_bk_charge", c.p + Vector2(0, 6), 0.0, 1.0, Color(0, 0, 0, 1), 6.0, c.p.y + 0.3)
 			v.add_light(c.p, 18.0, 70.0, Color(1.0, 0.25, 0.15) if c.set else Color(1.0, 0.75, 0.3), blink if c.set else 0.8)
 	if str(objective.kind) == "escort":
 		v.put("vx_int_pedestal", objective.p, 0.0, 1.0, tint(SITE_SLOT), 0.0, objective.p.y)
@@ -3553,9 +3574,9 @@ func draw_room(v):
 			v.add_light(pod_p, 30.0, 90.0, Color(1.0, 0.3, 0.2), 0.5 + 0.5 * sin(t * 4.0))
 	for h in hostages:
 		if visible_at(h.p, 30.0):
-			v.put("vx_chr_crew", h.p, float(h.face), 1.0, Color(0, 0, 0, 1), 0.0, h.p.y + 0.1)
+			acts.person(v, h, 0.0, h.p.y + 0.1, not h.following)
 	if not vip.is_empty() and not vip.dead and visible_at(vip.p, 30.0):
-		v.put("vx_chr_crew", vip.p, float(vip.face), 1.0, Color(0, 0, 0.6 * float(vip.get("hurt", 0.0)), 1), 0.0, vip.p.y + 0.1)
+		acts.person(v, vip, 0.0, vip.p.y + 0.1, false, Color(0, 0, 0.6 * float(vip.get("hurt", 0.0)), 1))
 		v.add_light(vip.p, 20.0, 40.0, Color(1.0, 0.8, 0.3), 0.5)
 	SiteTwist.draw(self, v)
 	SiteBeam.draw(self, v)
@@ -3576,14 +3597,18 @@ func draw_room(v):
 		v.add_light(b.p, ground_lift(b.p) + 16.0, float(b.r) * 2.2, Color(1.0, 0.65, 0.3), float(b.t) * 3.0)
 	draw_booms(v)
 	if not crew.is_empty():
-		Gait.crew(v, crew.p, crew.face, Color(0, 0, 0, 1), 0.0, crew.p.y + 0.1, float(crew.walk), bool(crew.get("moving", false)))
+		acts.person(v, crew, 0.0, crew.p.y + 0.1, not crew.following)
 	for a in allies:
 		if visible_at(a.p, 30.0):
-			Gait.crew(v, a.p, float(a.face), Color(0, 0, 0.45 if a.down else 0.0, 1), deck_z, a.p.y + 0.1, float(a.walk), bool(a.get("moving", false)) and not a.down)
+			acts.person(v, a, deck_z, a.p.y + 0.1)
 	if not dead:
 		var pose := player_pose()
 		var lift := deck_z + player_bob(pose)
-		g.personal.draw(v, player.p, float(player.face), lift, player.p.y + 0.1, pose, player_look())
+		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, player.p.y + 0.1, pose, player_look())
+	else:
+		g.personal.draw(v, player.p, float(player.face), deck_z, player.p.y + 0.1, "act:work1:kneel", player_look())
+	acts.draw(v)
+	acts.draw_shots(v, GUN_H)
 	# lights (the lamps themselves are in the light map, relight(); a kind
 	# of site can keep some live, live_lamp(), such as flickering ones)
 	var ls := lamps.duplicate()
@@ -3631,7 +3656,9 @@ func draw_enemy(v, e: Dictionary):
 		v.put("vx_foot_drone", e.p, e.face, 1.0, tn, z + DRONE_Z + bob, e.p.y + 0.15)
 		v.add_light(e.p, z + DRONE_Z - 2.0, 30.0, Color(1.0, 0.3, 0.2), 0.6)
 		return
-	var sc := 1.25 if e.boss else (1.15 if role == "heavy" else 1.0)
+	if acts.gave_up(v, e, tn, z):
+		return
+	var sc := Acts.size_of(e)
 	var fk := FoeLook.crew_of(str(e.get("model", foe.model)))
 	FoeLook.draw(v, e, fk, sc, tn, z, e.p.y + 0.1)
 	if role == "heavy" and fk != "husk":
@@ -3646,7 +3673,7 @@ func draw_enemy(v, e: Dictionary):
 func draw_booms(v):
 	for s in sparks:
 		if visible_at(s.p, 20.0):
-			Blasts.spark(v, s.p, float(s.t), s.col, ground_lift(s.p) + GUN_H * 0.8)
+			acts.spark(v, s)
 	for b in booms:
 		if visible_at(b.p, float(b.r) * 1.5):
 			var u := float(b.t) / BOOM_T
@@ -3658,7 +3685,7 @@ func draw_shocks():
 		if visible_at(b.p, float(b.r) * 2.0):
 			Blasts.quad(shock_node, b.p + Vector2(0, -ground_lift(b.p) * vox.view_tan), float(b.r) * 1.7, float(b.t) / BOOM_T, float(b.a) / TAU)
 
-## Grenade warnings, sniper lasers and melee arcs, over the
+## Grenade warnings and sniper lasers, over the
 ## voxels. lift(p) is how far up the screen gun height is at p.
 func draw_combat_fx(lift: Callable):
 	for e in enemies:
@@ -3679,108 +3706,33 @@ func draw_combat_fx(lift: Callable):
 			var urgency: float = clampf(float(nd.t) / float(nd.fuse), 0.0, 1.0)
 			var col := Color(1.0, 0.3, 0.2, 0.25 + 0.4 * urgency) if not bool(nd.player) else Color(1.0, 0.75, 0.3, 0.2 + 0.25 * urgency)
 			fx_node.draw_arc(gp, float(NADE.r), 0.0, TAU, 40, col, 1.2)
-	for w in swipes:
-		var k2: float = 1.0 - float(w.t) / 0.16
-		var c2: Vector2 = (w.p as Vector2) + lift.call(w.p) * 0.7
-		var a0: float = float(w.a) - float(MELEE.arc) + k2 * float(MELEE.arc) * 0.6
-		fx_node.draw_arc(c2, float(MELEE.r), a0, a0 + float(MELEE.arc) * 1.4, 12, Color(1.0, 0.95, 0.8, 0.85 * (1.0 - k2)), 2.5)
 
-## Bullets, muzzle sparks and the aim line, over the voxels (room space,
+## Marks and the aim line, over the voxels (room space,
 ## lifted to gun height).
 func draw_fx():
 	var lift := Vector2(0, -(GUN_H + deck_z) * vox.view_tan)
-	draw_gun_fx(lift)
-	draw_ally_fx(lift)
+	draw_ally_fx()
 	draw_combat_fx(func(_p): return lift)
 	draw_captain_fx()
 	SiteBeam.draw_fx(self)
 	SiteFinale.draw_fx(self)
-	for cg in cargo:
-		if cg.tagged and not cg.gone and visible_at(cg.p, 20.0):
-			var c: Vector2 = cg.p + Vector2(0, -26.0 * vox.view_tan - 4.0 + sin(t * 4.0) * 2.0)
-			var pts := PackedVector2Array([c + Vector2(0, -4), c + Vector2(4, 0), c + Vector2(0, 4), c + Vector2(-4, 0), c + Vector2(0, -4)])
-			fx_node.draw_polyline(pts, Color(0.35, 0.9, 1.0, 0.9), 1.5)
 	if (player.aim or (player.get("stance", false) and stats().get("laser", false))) and not dead:
 		fx_node.draw_line(player.p + lift + aim * 14.0, player.p + lift + aim * (140.0 if not stats().get("laser", false) else 320.0), Color(1.0, 0.3, 0.2, 0.35), 1.0)
 	for e in enemies:
-		if not e.dead and (e.boss or float(e.hp) < float(e.max_hp)) and visible_at(e.p, 20.0):
+		if not e.dead and not e.get("surrendered", false) and (e.boss or float(e.hp) < float(e.max_hp)) and visible_at(e.p, 20.0):
 			var top: Vector2 = e.p + Vector2(-10, -40.0 * vox.view_tan - 6.0)
 			fx_node.draw_rect(Rect2(top, Vector2(20, 2.5)), Color(0, 0, 0, 0.6))
 			fx_node.draw_rect(Rect2(top, Vector2(20.0 * float(e.hp) / float(e.max_hp), 2.5)), Color(1.0, 0.3, 0.2))
 
-## Rounds in each gun's own style, beam trails, muzzle flashes and spent
-## casings (room space; lift is gun height). Enemy rounds stay plain
-## tracers.
-func draw_gun_fx(lift: Vector2):
-	for tr in trails:
-		var k: float = float(tr.t) / 0.3
-		var c: Color = tr.col
-		fx_node.draw_line((tr.a as Vector2) + lift, (tr.b as Vector2) + lift, Color(c.r, c.g, c.b, 0.5 * k), 1.0 + 2.0 * k)
-	for b in bullets:
-		if b.get("nade", false):
-			continue          # a voxel grenade in draw_room()
-		var dir: Vector2 = (b.v as Vector2).normalized()
-		var p: Vector2 = (b.p as Vector2) + lift
-		var col: Color = b.col
-		match str(b.get("shot", "")):
-			"needle":
-				fx_node.draw_line(p - dir * 20.0, p, Color(col.r, col.g, col.b, 0.85), 1.1)
-			"slug":
-				fx_node.draw_line(p - dir * 12.0, p, col, 3.6)
-				fx_node.draw_line(p - dir * 6.0, p, Color(1, 1, 1, 0.9), 1.6)
-			"pellet":
-				var k2: float = clampf(float(b.life) / maxf(0.01, float(b.get("life0", 1.0))), 0.0, 1.0)
-				fx_node.draw_line(p - dir * 7.0, p, Color(col.r, col.g, col.b, 0.35 + 0.6 * k2), 1.4)
-				fx_node.draw_circle(p, 1.3, Color(1.0, 0.95, 0.8, 0.5 + 0.5 * k2))
-			"beam":
-				var o: Vector2 = (b.o as Vector2) + lift
-				var tail := p - dir * minf(260.0, p.distance_to(o))
-				fx_node.draw_line(tail, p, Color(col.r, col.g, col.b, 0.35), 3.0)
-				fx_node.draw_line(p - dir * 40.0, p, Color(1, 1, 1, 0.95), 1.6)
-			"plasma":
-				fx_node.draw_circle(p, 5.5, Color(col.r, col.g, col.b, 0.35))
-				fx_node.draw_circle(p, 3.2, col)
-				fx_node.draw_circle(p, 1.6, Color(1, 1, 1, 0.95))
-			"bolt":
-				fx_node.draw_line(p - dir * 26.0, p, Color(col.r, col.g, col.b, 0.5), 4.0)
-				fx_node.draw_line(p - dir * 20.0, p, Color(1, 1, 1, 0.9), 1.5)
-			"tracer":
-				fx_node.draw_line(p - dir * 18.0, p, col, 2.2)
-				fx_node.draw_line(p - dir * 7.0, p, Color(1, 1, 0.9, 0.9), 1.0)
-			_:
-				fx_node.draw_line(p - dir * 14.0, p, col, 2.0)
-	for f in flashes:
-		var k3: float = float(f.t) / float(f.t0)
-		var c3: Color = f.col
-		var at: Vector2 = (f.p as Vector2) + lift
-		var fwd := Vector2.from_angle(float(f.a))
-		var sd := Vector2(-fwd.y, fwd.x)
-		var sz: float = float(f.size) * (0.6 + 0.4 * k3)
-		var wide := 0.75 if str(f.shot) == "pellet" else (0.25 if str(f.shot) == "beam" else 0.45)
-		var long := 2.6 if str(f.shot) == "beam" else 1.6
-		var pts := PackedVector2Array([at - sd * sz * 0.3, at + fwd * sz * long * 0.5 - sd * sz * wide, at + fwd * sz * long,
-			at + fwd * sz * long * 0.5 + sd * sz * wide, at + sd * sz * 0.3])
-		fx_node.draw_colored_polygon(pts, Color(c3.r, c3.g * 0.9 + 0.1, c3.b * 0.6, 0.75 * k3))
-		fx_node.draw_line(at - sd * sz * 0.7, at + sd * sz * 0.7, Color(1.0, 0.9, 0.6, 0.6 * k3), 1.2)
-		fx_node.draw_circle(at + fwd * sz * 0.3, sz * 0.35, Color(1, 1, 0.92, 0.95 * k3))
-	for c in casings:
-		var cp: Vector2 = (c.p as Vector2) + Vector2(0, -(deck_z + float(c.z)) * vox.view_tan)
-		var ax := Vector2.from_angle(float(c.spin)) * (1.6 if c.big else 1.0)
-		var fade := clampf(float(c.t) / 0.4, 0.0, 1.0)
-		fx_node.draw_line(cp - ax, cp + ax, Color(c.col.r, c.col.g, c.col.b, fade), 1.6 if c.big else 1.1)
-
-## Ship mode: a pulsing white ring and raised-hands mark over a captain
+## Ship mode: a pulsing white ring round a captain
 ## who has surrendered.
 func draw_captain_fx():
 	if captain.is_empty() or captain.dead or not captain.get("surrendered", false) or not visible_at(captain.p, 20.0):
 		return
-	var top: Vector2 = captain.p + Vector2(0, -44.0 * vox.view_tan - 8.0)
 	var k := 0.6 + 0.4 * sin(t * 4.0)
-	fx_node.draw_line(top + Vector2(-5, 3), top + Vector2(-7, -5), Color(1, 1, 1, k), 1.5)
-	fx_node.draw_line(top + Vector2(5, 3), top + Vector2(7, -5), Color(1, 1, 1, k), 1.5)
 	fx_node.draw_arc(captain.p, 13.0, 0.0, TAU, 24, Color(1, 1, 1, 0.35 * k), 1.0)
 
-func draw_ally_fx(lift: Vector2):
+func draw_ally_fx():
 	if not vip.is_empty() and not vip.dead and visible_at(vip.p, 20.0):
 		var vt: Vector2 = vip.p + Vector2(-12, -40.0 * vox.view_tan - 6.0)
 		fx_node.draw_rect(Rect2(vt, Vector2(24, 3)), Color(0, 0, 0, 0.6))
@@ -3789,12 +3741,7 @@ func draw_ally_fx(lift: Vector2):
 		if not visible_at(a.p, 20.0):
 			continue
 		var top: Vector2 = a.p + Vector2(-10, -40.0 * vox.view_tan - 6.0)
-		if a.down:
-			var c: Vector2 = a.p + lift * 0.5
-			var k := 4.0 + sin(t * 6.0)
-			fx_node.draw_line(c - Vector2(k, 0), c + Vector2(k, 0), Color(1.0, 0.3, 0.3), 2.0)
-			fx_node.draw_line(c - Vector2(0, k), c + Vector2(0, k), Color(1.0, 0.3, 0.3), 2.0)
-		elif float(a.hp) < float(a.max_hp):
+		if not a.down and float(a.hp) < float(a.max_hp):
 			fx_node.draw_rect(Rect2(top, Vector2(20, 2.5)), Color(0, 0, 0, 0.6))
 			fx_node.draw_rect(Rect2(top, Vector2(20.0 * float(a.hp) / float(a.max_hp), 2.5)), Color(0.4, 0.9, 1.0))
 
@@ -3905,6 +3852,9 @@ func feed_suit():
 			"hack":
 				np = near.term.p
 		at = world.position + (np - Vector2(0, 30.0)) * world.scale
+	if not acts.held.is_empty():
+		# clear of the work itself: under your feet
+		at = world.position + (player.p + Vector2(0, 46.0 - ground_lift(player.p) * vox.view_tan)) * world.scale
 	suit.set_prompt(prompt, at)
 
 ## World-space marks only: the crosshair and the hurt flash. Every readout
