@@ -121,6 +121,12 @@ One walkable deck per station, cut to the outline its body has in space.
 - `stations/crowd_talk.gd` puts it over people's heads in `exchange.gd` (so every deck room too) and in cities (`surface.gd`), with an answer from whoever is beside them.
 - Friends: `friend(f)` is standing 15 and three jobs for them, or standing 35. Hull under 35% with enemies near and their space within three jumps: `send_wing()`, 2 ships (3 at Trusted), once in 25 min of play per faction, never against police or their own. In a fleet battle your side is losing (`_relief()`), a friendly third fleet adds a fifth of your side's strength, once.
 
+### Walking down stairs
+
+- `onfoot/gait.gd`: `down_pose(k)` and `down_lift(k)` (k is how far up the flight you are) tie the steps to the treads of `vx_int_stairs`, two treads a footfall; `heading()` keeps which way you are going, `DOWN_SPEED` how fast. Poses `down0p`, `down0r`, `down0` and the same for the right foot come from `figure.py DOWN_LEGS`; the arms are the walk's (`arms_of()`). Crowds have no poses of their own for it: they use the walk, in step with the treads (`down_dist()`).
+- Used by `exchange.gd` (Gallows Rock, motherships, war bases) and `sales_hall.gd`. Ship ramps are smooth slopes and keep the ordinary walk.
+- Film it: `xvfb-run godot --path godot --fixed-fps 60 -s res://tools/stair_film.gd -- out.png ship:concord|sales|den down|up`.
+
 ### Suit HUD and landing pads
 
 - `ui/suit_hud.gd` shows gun, ability and belt `IconTile`s. A scene feeds `set_combat()` with `hud_guns()`, `hud_tiles()`, `hud_hints()` and `ammo_load()` from `stations/derelict.gd`, and overrides `hud_tiles()` to add its own, as `planets/surface.gd` does for flares.
