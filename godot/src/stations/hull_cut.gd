@@ -32,6 +32,9 @@ const SPEED := 2.4
 
 var live                         # the scene's live Voxel layer
 var layer                        # the cut hull's own Voxel layer
+var shade: Node2D                # shadows on the deck, under that layer
+var ship = null                  # whose deck it is (ship_layout.gd)
+var shade_sig := ""
 var k := 0.0                     # 0 whole, 1 cut open to the deck
 var model := ""
 var p := Vector2.ZERO
@@ -55,6 +58,12 @@ func _init(live_vox, parent: Node):
 	layer.visible = false
 	parent.add_child(layer)
 	parent.move_child(layer, live.get_index())
+	shade = Node2D.new()
+	shade.visible = false
+	shade.show_behind_parent = live.show_behind_parent
+	shade.draw.connect(_draw_shade)
+	parent.add_child(shade)
+	parent.move_child(shade, layer.get_index())
 	restyle()
 
 ## Take the live layer's look (sun, palette, tints, light map); again each
@@ -69,7 +78,9 @@ func restyle():
 
 ## The hull standing over a deck: model at p, turned ang, drawn at scale and
 ## lift with tint (paint and engine state), and the deck it holds.
-func set_hull(m: String, at: Vector2, a: float, sc: float, z: float, col: Color, ship, ord := -1.0):
+func set_hull(m: String, at: Vector2, a: float, sc: float, z: float, col: Color, on, ord := -1.0):
+	ship = on
+	shade_sig = ""
 	model = m
 	p = at
 	ang = a
@@ -125,6 +136,11 @@ func step(dt: float, open: bool):
 		restyle()
 	k = move_toward(k, 1.0 if open else 0.0, dt * SPEED) if dt > 0.0 else (1.0 if open else 0.0)
 	layer.visible = k > 0.0 and model != ""
+	shade.visible = layer.visible and ship != null and k > 0.5
+	shade.modulate.a = clampf(k * 2.0 - 1.0, 0.0, 1.0)
+	if shade.visible and shade_sig != "%s%d" % [ship.crate_sig, ship.crate_props.size()]:
+		shade_sig = "%s%d" % [ship.crate_sig, ship.crate_props.size()]
+		shade.queue_redraw()         # the hold's freight changed
 	if layer.visible:
 		layer.view_tan = live.view_tan
 		layer.xray_k = live.xray_k
@@ -136,6 +152,13 @@ func step(dt: float, open: bool):
 func slice() -> float:
 	var e := k * k * (3.0 - 2.0 * k)
 	return lerpf(1.0, 0.002, e)
+
+func _draw_shade():
+	if ship == null:
+		return
+	var b: Array = ship.shadows(live)
+	if not (b[2] as PackedInt32Array).is_empty():
+		RenderingServer.canvas_item_add_triangle_array(shade.get_canvas_item(), b[2], b[0], b[1])
 
 func _draw_layer(v):
 	for l in live.lights:
