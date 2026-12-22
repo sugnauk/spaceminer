@@ -143,7 +143,7 @@ static func shape(s):
 				return not _kept_inside(L, pt)
 		return false
 	L.props = L.props.filter(func(p): return not gone.call(p[1]))
-	L.statics = L.statics.filter(func(p): return str(p[0]) == "vx_int_ship_nose" or not gone.call(p[1]))
+	L.statics = L.statics.filter(func(p): return L.is_piece(str(p[0]), "nose") or not gone.call(p[1]))
 	L.solids = L.solids.filter(func(rc): return not gone.call((rc as Rect2).get_center()))
 	for q in cut:
 		var t: Vector2i = q
@@ -153,11 +153,11 @@ static func shape(s):
 				continue
 			if d.y == 0:
 				var x := float(maxi(t.x, n.x))
-				L.props.append(["vx_int_hull_ns", L.tile(x, n.y + 0.5), 0.0, 0.0, L.o.y + (n.y + 0.5) * T])
+				L.props.append([L.mk("side" if d.x > 0 else "side_e"), L.tile(x, n.y + 0.5), 0.0, 0.0, L.o.y + (n.y + 0.5) * T])
 				L.solids.append(Rect2(L.tile(x, n.y) - Vector2(4, 0), Vector2(8, T)))
 			else:
 				var y := float(maxi(t.y, n.y))
-				L.props.append(["vx_int_hull_ew", L.tile(n.x + 0.5, y), 0.0, 0.0, L.o.y + y * T])
+				L.props.append([L.mk("wall"), L.tile(n.x + 0.5, y), 0.0, 0.0, L.o.y + y * T])
 				L.solids.append(Rect2(L.tile(n.x, y) - Vector2(0, 4), Vector2(T, 8)))
 
 ## Deck tile (col, row) after trimming.

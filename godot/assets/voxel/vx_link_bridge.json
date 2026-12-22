@@ -1,10 +1,10 @@
 {
  "name": "vx_link_bridge",
  "voxel": 1.5,
- "w": 18,
- "h": 11,
+ "w": 34,
+ "h": 20,
  "pad": 1,
- "depth": 9,
+ "depth": 18,
  "volume_atlas": true,
  "anchors": {
   "a": [
@@ -20,5 +20,6 @@
    ]
   ]
  },
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

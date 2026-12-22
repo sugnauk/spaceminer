@@ -11,13 +11,15 @@ voxel, and exported by `voxlib.Model.export()` to:
 
 Asteroids (`asteroids.py`) also export full 3D volumes (`vx_rock_0k_vol.png`,
 Z slices side by side) that `godot/src/art/voxel_world.gd` carves voxel by voxel as
-rocks are mined.
+rocks are mined. They are built without Blender now: their `.blend` files and
+single previews show the older, coarser rocks.
 
 | Script | Builds |
 |---|---|
 | `ships.py` | starter ship `vx_ship_prospector`, drones (miner, collector, robot + arm) |
 | `refinery.py` | `vx_refinery` + drum, crane, conveyor frames, fan |
-| `asteroids.py` | 10 asteroid variants with interior veins, crystals and ore cores |
+| `asteroids.py` | 10 asteroid variants with interior veins, crystals and ore cores, shaped with `kit_rocks.py`; then run `godot/tools/bake_volumes.gd` |
+| `ores.py` | loose ore `vx_ore_*`: five crystal shapes in three sizes, tinted per ore in game |
 | `gates.py` | jump gate portals: `vx_gate_frame` (plated torus, emitter nodes, fins, docking pylons) and the spinning coil ring `vx_gate_ring`, put at scale 2 by `galaxy/gates.gd` round its event horizon |
 | `laser_heads.py` | mining laser heads `vx_lhead_*` (one per weapon style), drawn on the hull's mining hardpoints |
 | `fine_hulls.py` + `fine_small.py` + `fine_fighters.py` + `fine_medium.py` + `fine_large.py` + `fine_capital.py` + `fine_kit.py` + `fine_wear.py` | player hulls in the fine style (manifest `"fine"`: about twice the voxels at the same size), listed in `fine_hulls.MODELS`. Coordinates are old hull units, so anchors and decks carry over. No `lived_in` pass: plates, trims and placed marks only |

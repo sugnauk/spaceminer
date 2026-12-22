@@ -1,4 +1,5 @@
 class_name Gait
+const Folk := preload("res://src/onfoot/folk.gd")
 ## v0.57 smoother on-foot walking, shared by the player and every walking
 ## NPC. The walk cycle runs 8 frames a stride instead of flipping between
 ## two: contact, half stride, passing (legs together), half stride, the
@@ -58,44 +59,21 @@ static func ease_move(body: Dictionary, dir: Vector2, dt: float) -> Vector2:
 static func turn(face: float, to: float, dt: float, rate := TURN) -> float:
 	return lerp_angle(face, to, minf(1.0, dt * rate))
 
-## A crew member who walks (v0.85.1): the one-piece vx_chr_crew model has
-## no walk frames, so anyone in it glided. Crew are drawn from the body
-## parts instead (body in the walk cycle, a dockhand core, a head and a
-## cap of hair), all in the given tint, so their legs move like everyone
-## else's. Falls back to the old model where the parts are missing.
-## lift: the height the feet stand at; the walk bob is added here.
-## act: something they are doing instead (acts.gd pose names).
-static func crew(v, p: Vector2, face: float, tint: Color, lift: float, order: float, dist: float, moving: bool, act := ""):
-	if act != "":
-		crew_act(v, p, face, tint, lift, order, act)
+## Someone at work who isn't in a crowd: walking, standing, or doing something
+## (act: an acts.gd pose name). who: how they look (folk.gd); left out, a
+## dockhand. tint.b is a highlight. lift: the height the feet stand at; the
+## walk bob is added in folk.gd.
+static func crew(v, p: Vector2, face: float, tint: Color, lift: float, order: float, dist: float, moving: bool, act := "", who := {}, turn := 0.0):
+	if who.is_empty():
+		if plain.is_empty():
+			plain = Folk.make("dockhand", 0)
+		who = plain
+	if act == "":
+		Folk.draw(v, who, p, face, lift, order, dist, moving, "", "", turn, tint.b)
 		return
-	var ps := pose(dist, moving)
-	var body := "vx_chr_body_" + ps
-	if not v.has_sprite(body) and ps.ends_with("h"):
-		body = "vx_chr_body_" + ps.left(5)
-	if not v.has_sprite(body) or not v.has_sprite("vx_chr_torso_dockhand"):
-		v.put("vx_chr_crew", p, face, 1.0, tint, lift, order)
-		return
-	var z := lift + bounce(dist, moving)
-	v.put(body, p, face, 1.0, tint, z, order)
-	v.put("vx_chr_torso_dockhand", p, face, 1.0, tint, z, order + 0.001)
-	if v.has_sprite("vx_chr_arms_dockhand_" + ps):
-		v.put("vx_chr_arms_dockhand_" + ps, p, face, 1.0, tint, z, order + 0.0012)
-	var skin := Color(0, 0, tint.b, 1)
-	v.put("vx_chr_head_round", p, face, 1.0, skin, z, order + 0.002)
-	v.put("vx_chr_hair_crop", p, face, 1.0, skin, z, order + 0.003)
-
-static func crew_act(v, p: Vector2, face: float, tint: Color, lift: float, order: float, act: String):
 	var acts: GDScript = load("res://src/onfoot/acts.gd")
 	var a: Dictionary = acts.parse(act)
-	if a.is_empty() or not v.has_sprite(acts.body_model(a)):
-		crew(v, p, face, tint, lift, order, 0.0, false)
-		return
-	var top: float = lift - (acts.SIT_DROP if a.low else 0.0)
-	v.put(acts.body_model(a), p, face, 1.0, tint, lift, order)
-	v.put("vx_chr_torso_dockhand", p, face, 1.0, tint, top, order + 0.001)
-	v.put(acts.arms_model(a, "dockhand"), p, face, 1.0, tint, lift, order + 0.0012)
-	var skin := Color(0, 0, tint.b, 1)
-	v.put("vx_chr_head_round", p, face, 1.0, skin, top, order + 0.002)
-	v.put("vx_chr_hair_crop", p, face, 1.0, skin, top, order + 0.003)
+	Folk.draw(v, who, p, face, lift, order, dist, moving, str(a.arms), str(a.legs) if a.low else "", turn, tint.b)
 	acts.put_tool(v, a, p, face, lift, order)
+
+static var plain := {}

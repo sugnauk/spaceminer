@@ -147,8 +147,10 @@ var companions              # companion bots: follower and turret crew (src/onfo
 var decor                   # decor you own and where it is placed (src/stations/decor.gd)
 var lightspeed              # v0.68 lightspeed hops inside a planet's space (src/flight/lightspeed.gd)
 var nav                     # semi-automatic course to the tracked mission (src/galaxy/navigator.gd)
+var laurels                 # ships you earn, not buy (src/careers/laurels.gd)
 var outlaws                 # named outlaws: the persistent wanted list (src/careers/outlaws.gd)
 var battle                  # fleet battles: a siege fought out where you are (src/galaxy/fleet_battle.gd)
+var mothers                 # motherships and war bases (src/galaxy/motherships.gd)
 var titans                  # giant warships and wrecks of a siege (src/galaxy/titans.gd)
 var bgoals                  # battle objectives and the capital duel (src/galaxy/battle_goals.gd)
 var finale                  # a story chain's fleet battle, boarding and escape (src/galaxy/story_finale.gd)
@@ -220,6 +222,7 @@ var planet_view
 ## by voxel). Always on; only headless test runs skip building the voxel layer.
 var voxel := true
 var vworld                  # VoxelWorld when voxel is on
+var machines                # moving parts of robots, vehicles and companion bots (src/art/machines.gd)
 var mfx                     # mining laser heads, beam heat and fracture punch (mining_fx.gd)
 var exchange                # trade exchanges: docking and the walkable interior
 var traffic                 # NPC ships flying between stations (src/flight/traffic.gd)
@@ -323,6 +326,7 @@ func _ready():
 	rocks = Rocks.new(self)
 	ship = Ship.new(self)
 	mfx = preload("res://src/art/mining_fx.gd").new(self)
+	machines = preload("res://src/art/machines.gd").new(self)
 	fleet = Fleet.new(self)
 	fuel = Fuel.new(self)
 	claims = Claims.new(self)
@@ -347,6 +351,8 @@ func _ready():
 	stores.register(intel)
 	stores.register(universe)
 	stores.register(landmarks)
+	mothers = preload("res://src/galaxy/motherships.gd").new(self)
+	stores.register(mothers)
 	pilot = Pilot.new(self)
 	stores.register(pilot)
 	pilot.connect_bus()
@@ -417,7 +423,9 @@ func _ready():
 	stores.register(merc)
 	merc.connect_bus()
 	outlaws = preload("res://src/careers/outlaws.gd").new(self)
+	laurels = preload("res://src/careers/laurels.gd").new(self)
 	stores.register(outlaws)
+	stores.register(laurels)
 	outlaws.connect_bus()
 	battle = preload("res://src/galaxy/fleet_battle.gd").new(self)
 	titans = preload("res://src/galaxy/titans.gd").new(self)
@@ -1498,6 +1506,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	finds.step(dt)
 	merc.step(dt)
 	outlaws.step(dt)
+	laurels.step(dt)
 	people.step(dt)
 	gevents.step(dt)
 	haul.step(dt, fuel.at_station())

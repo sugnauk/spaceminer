@@ -1,11 +1,12 @@
 {
  "name": "vx_refinery_crane",
  "voxel": 1.5,
- "w": 50,
- "h": 14,
+ "w": 98,
+ "h": 26,
  "pad": 1,
- "depth": 14,
+ "depth": 23,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

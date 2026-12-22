@@ -123,16 +123,22 @@ func _draw_inner():
 		# edge pointer back to the station
 		var hp := c + (hub - c).normalized() * (R - 6.0)
 		ci.draw_circle(hp, 3.0, Color("#75d8c2"), true, -1.0, true)
-	# trade exchanges at their real size: the ring, tower and docks
+	# trade exchanges at their real size and shape: the body, tower and docks
 	if g.get("exchange") != null:
 		for xc in g.exchange.spots(wi):
 			var xm := to_map(xc)
 			var xr: float = g.exchange.RING_R * s
-			if xm.distance_to(c) < R + xr + 4.0:
-				ci.draw_arc(xm, xr, 0, TAU, 48, Color("#ffd27a", 0.85), maxf(1.5, 90.0 * s), true)
-				ci.draw_circle(xm, maxf(2.5, 250.0 * s), Color("#ffd27a"), true, -1.0, true)
+			if xm.distance_to(c) < R - xr * 0.5:
+				for q in g.exchange.Shapes.SHAPES[g.exchange.shape(wi)].solid:
+					ci.draw_circle(to_map(xc + Vector2(q[0], q[1])), maxf(1.5, float(q[2]) * s), Color("#ffd27a"), true, -1.0, true)
 				for pt in g.exchange.all_ports(wi):
 					ci.draw_circle(to_map(pt.piece), maxf(1.5, 120.0 * s), Color("#ffb347"), true, -1.0, true)
+	# motherships and war bases, at their real size
+	for m in g.mothers.here(wi):
+		for q in g.mothers.layout(str(m.model)).solid.slice(0, 24):
+			var mq := to_map((m.p as Vector2) + Vector2(q[0], q[1]))
+			if inside(mq):
+				ci.draw_circle(mq, maxf(1.5, float(q[2]) * s), g.factions.color(str(m.fac)), true, -1.0, true)
 	for b in w.structures:
 		if not inside(to_map(b.p)):
 			continue

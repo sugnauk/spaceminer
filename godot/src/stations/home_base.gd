@@ -34,6 +34,7 @@ extends Node2D
 ## Room space: world units, +x east, +y south. Tiles are 16 voxels = 24 wu;
 ## base tile (x, y) is grid cell (x / CW, y / CH).
 
+const Folk := preload("res://src/onfoot/folk.gd")
 const Voxel := preload("res://src/art/voxel.gd")
 const InteriorLight := preload("res://src/art/interior_light.gd")
 const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
@@ -102,12 +103,13 @@ var rooms: Array = []           # {id, key, rect: Rect2i, c, idx, statics: []}
 var room_by_id := {}
 var tiles := {}                 # Vector2i -> room id
 var lit                         # InteriorLight.Map of the base (relight())
+var cabin                       # the same with your ship's own lights over its deck
 var solids: Array = []
 var props: Array = []           # [model, pos, ang, slot, lift, order, scale]
 var walls: Array = []           # [model, pos, order, angle] on the themed wall layer
 var stations: Array = []        # {kind, p, room, label, i}
 var lamps: Array = []
-var npcs: Array = []            # {p, model, slot, face, t}
+var npcs: Array = []            # {p, model, slot, face, t; people: job, do (folk.gd doing())}
 var targets: Array = []         # {p, down, room}
 var bullets: Array = []
 var sparks: Array = []
@@ -241,6 +243,8 @@ func setup(game, o := {}):
 	world.add_child(vox)
 	depth.add_over(world)
 	cut = HullCut.new(vox, world)
+	if lit != null:
+		cut.light(lit, cabin)
 	port = PortFx.new(vox, null, FLOOR_SLOT)
 	fx = Node2D.new()
 	fx.draw.connect(draw_fx)
@@ -353,11 +357,18 @@ func relight(th: Dictionary):
 		lm.pool(hp, T * 2.4, InteriorLight.CYAN, 0.6)
 	for cl in cosy:
 		lm.pool(cl[0], cl[1], cl[2], cl[3])
-	if ship != null:
-		ship.light(lm)
 	lit = lm
-	for v in [vox, wvox, fvox, nvox, nfvox]:
+	cabin = lm
+	if ship != null:
+		ship.spill(lm)
+		cabin = lm.copy()
+		ship.light(cabin)       # over the deck only: the floors, and the live layer once the hull is open
+	for v in [vox, wvox, nvox]:
 		lm.apply(v.material)
+	for v in [fvox, nfvox]:
+		cabin.apply(v.material)
+	if cut != null:
+		cut.light(lm, cabin)
 
 ## The voxel palette with a colour multiplied into every swatch.
 ## lift (v0.175, the white atelier theme) also raises every swatch toward
@@ -918,7 +929,7 @@ func build_workshop(r: Dictionary):
 	add_prop("vx_at_tool_cart", at(r, 19.9, 2.4), rs, 0.0, Vector2(28, 16))
 	dress(r)
 	add_prop("vx_at_bookshelf", at(r, 12.3, 0.4), rs, 0.0, Vector2(48, 12))      # v0.184
-	npcs.append({"p": at(r, 13.0, 3.6), "model": "vx_chr_crew", "slot": rs, "face": PI, "t": 1.5})
+	npcs.append({"p": at(r, 13.0, 3.6), "model": "folk", "job": "engineer", "do": "work", "slot": rs, "face": PI, "t": 1.5})
 	cosy.append([at(r, 16.5, 1.4), T * 2.6, InteriorLight.WARM, 0.9])
 
 ## The ship editor: a drafting table with your ships' outlines over it one
@@ -972,7 +983,7 @@ func build_garden(r: Dictionary):
 	add_prop("vx_at_chair_w", at(r, 8.4, 6.2), rs, 0.0, Vector2(24, 22))
 	add_prop("vx_at_lamp", at(r, 7.2, 6.9), rs, 0.0, Vector2(10, 8))
 	cosy.append([at(r, 7.2, 6.9), T * 2.0, InteriorLight.WARM, 0.8])
-	npcs.append({"p": at(r, 6.6, 3.0), "model": "vx_chr_crew", "slot": rs, "face": PI, "t": 0.5})
+	npcs.append({"p": at(r, 6.6, 3.0), "model": "folk", "job": "vendor", "do": "browse", "slot": rs, "face": PI, "t": 0.5})
 
 ## Lounge and trophies: the trophy pedestals down the west wall under two
 ## banners, a sofa, coffee table and rug to the east.
@@ -1002,13 +1013,13 @@ func build_lounge(r: Dictionary):
 func build_crew(r: Dictionary):
 	var rs := int(r.slot)
 	add_prop("vx_int_counter", at(r, 1.8, 1.3), rs, 0.0, Vector2(52, 16))
-	npcs.append({"p": at(r, 1.8, 0.6), "model": "keeper", "slot": rs, "face": PI * 0.5, "t": 0.0})
+	npcs.append({"p": at(r, 1.8, 0.6), "model": "folk", "job": "clerk", "do": "serve", "slot": rs, "face": PI * 0.5, "t": 0.0})
 	add_station("hire", at(r, 1.8, 2.3), r, "Hire hall: crew, haulers and drones")
 	for bx in [0.7, 2.2]:
 		add_prop("vx_int_bunk", at(r, bx, 5.6), rs, 0.0, Vector2(22, 46), 0.0, at(r, bx, 5.6).y + 20.0)
 	dress(r)
-	npcs.append({"p": at(r, 7.0, 4.4), "model": "vx_chr_crew", "slot": NPC_SLOT, "face": 0.2, "t": 2.0})
-	npcs.append({"p": at(r, 9.0, 3.4), "model": "vx_chr_crew", "slot": rs, "face": PI - 0.3, "t": 3.0})
+	npcs.append({"p": at(r, 7.0, 4.4), "model": "folk", "job": "pilot", "do": "talk", "slot": NPC_SLOT, "face": 0.2, "t": 2.0})
+	npcs.append({"p": at(r, 9.0, 3.4), "model": "folk", "job": "dockhand", "do": "talk", "slot": rs, "face": PI - 0.3, "t": 3.0})
 	add_prop("vx_at_bookshelf", at(r, 8.0, 0.4), rs, 0.0, Vector2(48, 12))      # v0.184
 	cosy.append([at(r, 8.0, 4.0), T * 2.4, InteriorLight.WARM, 0.9])
 	cosy.append([at(r, 1.8, 1.3), T * 1.6, InteriorLight.WARM, 0.6])
@@ -1254,12 +1265,12 @@ func build_room(r: Dictionary, berth: Dictionary):
 					k += 1
 		"hire":
 			add_prop("vx_int_counter", at(r, 5.0, 1.7), rs, 0.0, Vector2(52, 16))
-			npcs.append({"p": at(r, 5.0, 0.9), "model": "keeper", "slot": rs, "face": PI * 0.5, "t": 0.0})
+			npcs.append({"p": at(r, 5.0, 0.9), "model": "folk", "job": "clerk", "do": "serve", "slot": rs, "face": PI * 0.5, "t": 0.0})
 			add_station("hire", at(r, 5.0, 2.8), r, "Hire hall: crew, haulers and drones")
 			add_prop("vx_int_jump_seat", at(r, 1.6, 5.6), FLOOR_SLOT, 0.0, Vector2(16, 14))
 			add_prop("vx_int_jump_seat", at(r, 8.4, 5.6), FLOOR_SLOT, 0.0, Vector2(16, 14))
-			npcs.append({"p": at(r, 2.6, 5.4), "model": "vx_chr_crew", "slot": NPC_SLOT, "face": 0.3, "t": 2.0})
-			npcs.append({"p": at(r, 7.4, 6.0), "model": "vx_chr_crew", "slot": slot_of("armoury"), "face": PI - 0.4, "t": 3.0})
+			npcs.append({"p": at(r, 2.6, 5.4), "model": "folk", "job": "pilot", "do": "queue", "slot": NPC_SLOT, "face": 0.3, "t": 2.0})
+			npcs.append({"p": at(r, 7.4, 6.0), "model": "folk", "job": "dockhand", "do": "queue", "slot": slot_of("armoury"), "face": PI - 0.4, "t": 3.0})
 		"hydro":
 			for pp in [at(r, 2.8, 2.8), at(r, 7.2, 2.8), at(r, 2.8, 5.6), at(r, 7.2, 5.6)]:
 				add_prop("vx_int_planter_big", pp, rs, 0.0, Vector2(30, 24))
@@ -1268,7 +1279,7 @@ func build_room(r: Dictionary, berth: Dictionary):
 			_clut(r, "green", 1.2, 0.8)
 			_clut(r, "green", 8.8, 0.8)
 			add_station("galley", at(r, 5.0, 1.8), r, "Galley: cook meals from your greens")
-			npcs.append({"p": at(r, 5.0, 4.2), "model": "vx_chr_crew", "slot": int(r.slot), "face": PI * 0.5, "t": 0.5})
+			npcs.append({"p": at(r, 5.0, 4.2), "model": "folk", "job": "vendor", "do": "browse", "slot": int(r.slot), "face": PI * 0.5, "t": 0.5})
 		"reactor":
 			add_prop("vx_struct_power", at(r, 5.0, 3.6), rs, 0.0, Vector2(84, 60), 0.0, null, 0.85)
 			add_station("utility", at(r, 5.0, 6.4), r, "Reactor: +8 power")
@@ -1315,7 +1326,7 @@ func build_room(r: Dictionary, berth: Dictionary):
 			add_station("craft", at(r, 17.0, 2.2), r, "Crafting bench: ship mods, weapons, munitions")
 			add_prop("vx_int_fuel_cart", at(r, 19.5, 5.6), FLOOR_SLOT, 0.0, Vector2(26, 16))
 			add_prop("vx_int_rack", at(r, 13.2, 0.6), FLOOR_SLOT, 0.0, Vector2(26, 12))
-			npcs.append({"p": at(r, 14.5, 4.5), "model": "vx_chr_crew", "slot": int(r.slot), "face": PI, "t": 1.5})
+			npcs.append({"p": at(r, 14.5, 4.5), "model": "folk", "job": "engineer", "do": "work", "slot": int(r.slot), "face": PI, "t": 1.5})
 		"range":
 			for yy in [1.6, 4.0, 6.4]:
 				add_prop("vx_int_cover_barricade", at(r, 4.6, yy), FLOOR_SLOT, PI * 0.5, Vector2(12, 34))
@@ -1985,9 +1996,13 @@ func draw_room(v):
 			continue
 		var m2 := str(n.model)
 		var bob := 0.0
-		if m2 == "keeper":
-			m2 = "vx_chr_keeper_idle" + str(int((t + float(n.t)) * 1.4) % 2)
-		elif m2 == "vx_int_loader_bot":
+		if m2 == "folk":
+			var who := Folk.of(n, str(n.job), int(n.p.x) + int(n.p.y))
+			var close: bool = player.p.distance_to(n.p) < 60.0
+			var look := Folk.toward(n.p, float(n.face), player.p) if close else Folk.glance(who, t)
+			Folk.draw(v, who, n.p, float(n.face), floor_z(n.p), n.p.y + 0.1, 0.0, false, Folk.doing(who, "talk" if close else str(n.do), t), "", look)
+			continue
+		if m2 == "vx_int_loader_bot":
 			bob = absf(sin(t * 2.0 + float(n.t))) * 1.5
 		var face: float = float(n.face) + sin(t * 0.4 + float(n.t)) * 0.25
 		v.put(m2, n.p, face, 1.0, tint(int(n.slot)), bob + floor_z(n.p), n.p.y + 0.1)

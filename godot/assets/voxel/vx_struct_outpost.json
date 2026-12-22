@@ -1,10 +1,10 @@
 {
  "name": "vx_struct_outpost",
  "voxel": 1.5,
- "w": 46,
- "h": 38,
+ "w": 90,
+ "h": 74,
  "pad": 1,
- "depth": 26,
+ "depth": 43,
  "volume_atlas": true,
  "anchors": {
   "dock": [
@@ -40,5 +40,6 @@
    ]
   ]
  },
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

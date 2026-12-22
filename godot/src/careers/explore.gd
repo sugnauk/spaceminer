@@ -129,7 +129,7 @@ func signals(wi: int) -> Array:
 		if k == "field":
 			p = rg.c + Vector2.from_angle(r.randf() * TAU) * float(rg.r)
 		else:
-			p = rg.c + Vector2.from_angle(r.randf() * TAU) * (float(rg.out) + r.randf_range(200.0, 1100.0))
+			p = g.mothers.clear_spot(wi, rg.c + Vector2.from_angle(r.randf() * TAU) * (float(rg.out) + r.randf_range(200.0, 1100.0)))
 		var nm := str(SIGNALS[k].name)
 		if k == "anomaly":
 			nm = str(ANOMALIES[r.randi() % ANOMALIES.size()])

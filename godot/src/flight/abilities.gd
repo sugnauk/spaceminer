@@ -139,6 +139,11 @@ const HULL := {
 	"bastion": ["broadside", "arc_wave", "seismic_pulse"],
 	"monarch": ["drone_wing", "hunter_drones", "flak_screen"],
 	"worldbreaker": ["broadside", "gravity_well", "emp_burst"],
+	"barnacle": ["grav_hook", "repair_drones"],
+	"stevedore": ["mine_trail", "shield_overcharge", "grav_hook"],
+	"sojourn": ["emp_burst", "repair_drones", "decoy_holo"],
+	"outrider": ["ion_net", "vector_dash"],
+	"gaff": ["grav_hook", "overdrive"],
 }
 
 const SLOTS := 3

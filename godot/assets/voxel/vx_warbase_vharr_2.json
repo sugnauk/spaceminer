@@ -1,0 +1,27 @@
+{
+ "name": "vx_warbase_vharr_2",
+ "voxel": 1.5,
+ "w": 122,
+ "h": 442,
+ "pad": 1,
+ "depth": 122,
+ "volume_atlas": true,
+ "fine": 2.0,
+ "piece": 2,
+ "pieces": 8,
+ "anchors": {
+  "core": [
+   [
+    45.0,
+    -69.0
+   ]
+  ],
+  "gun": [
+   [
+    90.0,
+    264.0
+   ]
+  ]
+ },
+ "parts": {}
+}

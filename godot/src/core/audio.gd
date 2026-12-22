@@ -74,6 +74,8 @@ const ENGINES := {
 	"atlas": {"db": -12.0, "span": 12.0, "p0": 0.7, "p1": 0.45},     # lumbering diesel throb
 	"corvane": {"db": -16.0, "span": 13.0, "p0": 0.85, "p1": 0.3},   # smooth layered tone
 	"umbra": {"db": -24.0, "span": 10.0, "p0": 0.9, "p1": 0.3},      # almost silent hiss
+	"tidewright": {"db": -13.0, "span": 12.0, "p0": 0.78, "p1": 0.4, "wav": "atlas"},     # a tug's diesel, a little brighter
+	"halcyon": {"db": -18.0, "span": 12.0, "p0": 0.75, "p1": 0.3, "wav": "corvane"},      # a liner's low purr
 }
 ## bigger classes sound lower
 const CLASS_PITCH := {"S": 1.12, "M": 1.0, "L": 0.86, "XL": 0.74, "X": 0.64}
@@ -465,7 +467,7 @@ func _accent(nm: String, db: float):
 
 func _setup_engines():
 	for b in ENGINES:
-		var path := "res://assets/sfx/engine_%s.wav" % b
+		var path := "res://assets/sfx/engine_%s.wav" % str(ENGINES[b].get("wav", b))
 		if ResourceLoader.exists(path):
 			var s: AudioStreamWAV = load(path)
 			s.loop_mode = AudioStreamWAV.LOOP_FORWARD

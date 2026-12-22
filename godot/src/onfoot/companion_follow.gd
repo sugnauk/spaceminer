@@ -1,8 +1,8 @@
 extends Control
 ## Your active companion bot on foot (v0.24): follows you around a walkable
 ## room (the hangar and your ship's interior, the high street) and idles
-## with little personality animations: a bob, a spin, looking around, and a
-## floating beep or emote mark now and then. The data lives in
+## with little personality animations: a bob, a spin, looking around, a cheer,
+## and a sign held up now and then. Its poses come from art/machines.gd. The data lives in
 ## companions.gd; this node only moves and draws the follower.
 ##
 ## The room needs: player {p, face, moving}, blocked(p, r), floor_z(p),
@@ -13,10 +13,12 @@ extends Control
 const SPEED := 118.0
 const NEAR := 10.0               # close enough to the spot behind you
 const SNAP := 150.0              # this far away (or stuck): pop over to you
+const Machines := preload("res://src/art/machines.gd")
+## Signs it holds up (vx_emote_<name>).
 const EMOTES := {
-	"tink": ["bzzt", "!", "?", "note"],
-	"rollo": ["beep", "boop", "heart", "!"],
-	"glim": ["note", "heart", "ooh", "beep"],
+	"tink": ["zap", "bang", "ask", "note"],
+	"rollo": ["beep", "star", "heart", "bang"],
+	"glim": ["note", "heart", "star", "beep"],
 }
 
 var g
@@ -29,9 +31,10 @@ var p := Vector2.ZERO
 var face := 0.0
 var k := 0.0                     # animation clock
 var moving := false
+var gone := 0.0                  # how far it has walked: its legs and ball keep step with it
 var stuck := 0.0
 var idle_t := 2.0                # seconds to the next idle act
-var act := ""                    # "", "bob", "spin", "look", "hop"
+var act := ""                    # "", "bob", "spin", "look", "hop", "cheer"
 var act_t := 0.0
 var act_face := 0.0
 var emote := {}                  # {text, t}
@@ -89,7 +92,10 @@ func _process(dt: float):
 	if not active():
 		return
 	step(dt)
-	queue_redraw()
+	if not emote.is_empty():
+		emote.t = float(emote.t) + dt
+		if float(emote.t) > EMOTE_T:
+			emote = {}
 
 func step(dt: float):
 	k += dt
@@ -112,12 +118,13 @@ func step(dt: float):
 			stuck += dt
 		else:
 			stuck = 0.0
+		gone += np.distance_to(p)
 		p = np
 		face = lerp_angle(face, v.angle(), minf(1.0, dt * 10.0))
 		if p.distance_to(pp) > SNAP or stuck > 1.2 or absf(room.floor_z(p) - room.floor_z(pp)) > 30.0:
 			stuck = 0.0
 			place_near()
-			say("!")
+			say("bang")
 		idle_t = maxf(idle_t, 1.0)
 		return
 	stuck = 0.0
@@ -128,11 +135,11 @@ func step(dt: float):
 		idle_t -= dt
 		if idle_t <= 0.0:
 			idle_t = rng.randf_range(2.5, 6.0)
-			var acts := ["bob", "look", "spin", "hop", "beep"]
+			var acts := ["bob", "look", "cheer", "spin", "hop", "beep"]
 			if kind == "rollo":
-				acts = ["spin", "spin", "look", "hop", "beep"]
+				acts = ["spin", "look", "cheer", "hop", "beep"]
 			elif kind == "glim":
-				acts = ["bob", "bob", "look", "spin", "beep"]
+				acts = ["bob", "look", "cheer", "spin", "beep"]
 			act = acts[rng.randi() % acts.size()]
 			act_t = 0.0
 			act_face = face
@@ -149,12 +156,13 @@ func step(dt: float):
 				if act_t >= 0.9:
 					act = ""
 			"look":
-				face = act_face + sin(act_t * 4.0) * 0.9
 				if act_t >= 1.6:
 					act = ""
 			_:
 				if act_t >= 1.0:
 					act = ""
+
+const EMOTE_T := 1.6             # s a sign stays up
 
 func say(text: String):
 	emote = {"text": text, "t": 0.0}
@@ -165,12 +173,14 @@ func lift() -> float:
 	if hover:
 		z += 5.0 + sin(k * 2.2) * 1.2
 	if moving and not hover:
-		z += absf(sin(k * 14.0)) * (0.3 if kind == "rollo" else 0.9)
+		z += absf(sin(gone * 0.42)) * (0.0 if kind == "rollo" else 0.7)
 	match act:
 		"bob":
 			z += absf(sin(act_t * PI * 2.0)) * 1.6
 		"hop":
 			z += sin(clampf(act_t / 0.5, 0.0, 1.0) * PI) * 5.0
+		"cheer":
+			z += absf(sin(act_t * PI * 3.0)) * 2.2
 	return z
 
 func draw(v):
@@ -178,42 +188,19 @@ func draw(v):
 		return
 	var fz: float = room.floor_z(p)
 	var order: float = room.char_order(p) if room.has_method("char_order") else p.y + 0.1
-	var ang := face
-	if kind == "rollo" and moving:
-		ang += sin(k * 12.0) * 0.12          # a little wobble as it rolls
-	v.put(model, p, ang, g.companions.DRAW_SCALE, Color(0, 0, 0, 1), fz + lift(), order)
+	var pose := "walk" if moving else ("cheer" if act == "cheer" or act == "hop" else ("look" if act == "look" else ""))
+	v.put(Machines.bot_pose(model, pose, act_t if act != "" else k, gone), p, face, g.companions.DRAW_SCALE, Color(0, 0, 0, 1), fz + lift(), order)
 	if hover:
 		v.add_light(p, fz + 2.0, 28.0, Color(0.3, 1.0, 0.95), 0.7 + 0.2 * sin(k * 3.0))
 	else:
 		v.add_light(p + Vector2.from_angle(face) * 4.0, fz + 10.0, 18.0, Color(1.0, 0.85, 0.5) if kind == "tink" else Color(0.45, 0.95, 1.0), 0.35)
+	_draw_emote(v, fz + lift(), order)
 
-# ------------------------------------------------------------- emotes
-
-func _draw():
-	if emote.is_empty() or hidden():
+## The sign over its head: pops up, turns a little, sinks away.
+func _draw_emote(v, z: float, order: float):
+	if emote.is_empty():
 		return
-	emote.t = float(emote.t) + get_process_delta_time()
 	var t: float = emote.t
-	if t > 1.6:
-		emote = {}
-		return
-	var a := clampf(minf(t * 5.0, (1.6 - t) * 3.0), 0.0, 1.0)
-	var sp: Vector2 = room.to_screen(p, room.floor_z(p) + 26.0 + t * 8.0)
-	var txt := str(emote.text)
-	var col := Color(0.6, 1.0, 0.95, a)
-	draw_circle(sp, 13.0, Color(0.02, 0.04, 0.07, 0.75 * a))
-	draw_arc(sp, 13.0, 0.0, TAU, 20, Color(0.45, 0.95, 1.0, 0.8 * a), 1.5)
-	draw_colored_polygon(PackedVector2Array([sp + Vector2(-4, 11), sp + Vector2(3, 11), sp + Vector2(-6, 19)]), Color(0.02, 0.04, 0.07, 0.75 * a))
-	if txt == "heart":
-		var c := Color(1.0, 0.45, 0.6, a)
-		draw_circle(sp + Vector2(-3, -2), 3.6, c)
-		draw_circle(sp + Vector2(3, -2), 3.6, c)
-		draw_colored_polygon(PackedVector2Array([sp + Vector2(-6.4, -0.6), sp + Vector2(6.4, -0.6), sp + Vector2(0, 7)]), c)
-	elif txt == "note":
-		draw_circle(sp + Vector2(-3, 4), 3.0, col)
-		draw_line(sp + Vector2(-0.4, 4), sp + Vector2(-0.4, -7), col, 1.6)
-		draw_line(sp + Vector2(-0.4, -7), sp + Vector2(5, -4), col, 1.6)
-	else:
-		var f := ThemeDB.fallback_font
-		var fs := 11 if txt.length() > 2 else 15
-		draw_string(f, sp + Vector2(-13, fs * 0.35), txt, HORIZONTAL_ALIGNMENT_CENTER, 26, fs, col)
+	var sc := minf(1.0, t * 7.0) * (1.0 + 0.35 * maxf(0.0, 1.0 - absf(t - 0.16) * 9.0)) * clampf((EMOTE_T - t) * 6.0, 0.0, 1.0)
+	if sc > 0.02:
+		v.put("vx_emote_" + str(emote.text), p, sin(t * 5.0) * 0.3, 0.72 * sc, Color(0, 0, 0, 1), z + 19.0 + minf(t * 10.0, 5.0), order + 0.2)

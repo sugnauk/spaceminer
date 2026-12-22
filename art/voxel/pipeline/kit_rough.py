@@ -27,6 +27,16 @@ M = V.M
 
 # material -> (darker, lighter) neighbouring shades used for dapple
 TONE = {
+    "oru_plum": ("oru_plum2", "oru_lilac2"),
+    "oru_plum2": ("oru_plum3", "oru_plum"),
+    "oru_plum3": ("umbra_black", "oru_plum2"),
+    "oru_lilac": ("oru_lilac2", "oru_pale"),
+    "oru_lilac2": ("oru_plum", "oru_lilac"),
+    "oru_indigo": ("oru_indigo2", "oru_plum2"),
+    "oru_indigo2": ("oru_plum3", "oru_indigo"),
+    "oru_stone": ("oru_stone2", "oru_stone3"),
+    "oru_stone2": ("oru_stone", "oru_stone"),
+    "oru_stone3": ("oru_stone", "oru_stone"),
     "gunmetal2": ("dark", "gunmetal"),
     "gunmetal": ("gunmetal2", "steel2"),
     "steel2": ("gunmetal", "steel"),

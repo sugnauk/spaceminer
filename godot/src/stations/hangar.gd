@@ -41,6 +41,7 @@ extends Node2D
 ##
 ## Room space: world units, +x east, +y south. Tiles are 16 voxels = 24 wu.
 
+const Folk := preload("res://src/onfoot/folk.gd")
 const Voxel := preload("res://src/art/voxel.gd")
 const InteriorLight := preload("res://src/art/interior_light.gd")
 const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
@@ -53,6 +54,8 @@ const Refit := preload("res://src/core/refit.gd")
 const HullFit := preload("res://src/art/hull_fit.gd")
 const Gear := preload("res://src/art/landing_gear.gd")
 const PortFx := preload("res://src/art/port_fx.gd")
+const Oruun := preload("res://src/stations/oruun.gd")
+const FactionStyle := preload("res://src/factions/faction_style.gd")
 const DeckDepth := preload("res://src/stations/deck_depth.gd")
 const HullCut := preload("res://src/stations/hull_cut.gd")
 const Dock := preload("res://src/stations/exchange_dock.gd")
@@ -112,6 +115,7 @@ var props: Array = []           # [model, pos, angle, slot, lift, order, scale?]
 var statics: Array = []         # [model, pos, angle, slot, lift, order, scale?]
 var lamps: Array = []
 var lmap                        # InteriorLight.Map of the deck (relight())
+var cabin                       # the same with your ship's own lights over its deck
 var npcs: Array = []
 var traffic: Array = []         # one per other bay: {bay, model, state, k, wait}
 var bay := 1                    # your bay
@@ -200,6 +204,7 @@ func setup(game, o := {}):
 	relight()
 	floor_layer = Voxel.Baked.new(vox, Rect2(-40, -90, W * T + 80, H * T + 130), draw_statics)
 	floor_layer.calm = true
+	floor_layer.tune = func(m): cabin.apply(m, float(vox.material.get_meta("interior_k", 1.0)))
 	world.add_child(floor_layer)
 	if depth != null:
 		hull_layer = Voxel.Baked.new(vox, Rect2(-40, H * T, W * T + 80, 90), func(v): depth.draw_under(v, -1))
@@ -211,6 +216,8 @@ func setup(game, o := {}):
 		depth.add_over(world)
 	if ship != null and not external:
 		cut = HullCut.new(vox, world)
+		cut.light(lmap, cabin)
+		cut.landed = not aboard
 		if not aboard and not external:
 			cut.clamp_tint = tint(SLOT)
 	port = PortFx.new(vox, Color(0.74, 0.78, 0.82))
@@ -492,6 +499,19 @@ func build():
 	for n in range(3 if home else (10 if not external else 7)):
 		npcs.append({"p": rand_spot(), "to": rand_spot(), "wait": rng.randf_range(0.0, 3.0),
 			"model": "crew" if n % 3 else "pilot", "speed": rng.randf_range(34.0, 56.0), "face": 0.0, "walk": rng.randf() * 10.0})
+	_oruun_hands()
+
+## Some of a friendly station's deck crew and pilots are Oruun (oruun.gd).
+func _oruun_hands():
+	if home or g == null or g.get("S") == null:
+		return
+	var si := int(g.db.system_of(int(g.S.current)))
+	var share := float(FactionStyle.station(FactionStyle.station_key(g, si)).get("crowd", {}).get("oruun", 0.0))
+	var r := RandomNumberGenerator.new()
+	r.seed = 4177 + int(g.S.current)
+	for n in npcs:
+		if r.randf() < share * 2.0:      # they like ships
+			n["oruun"] = Oruun.worker("pilot" if n.model == "pilot" else "crew", r, SLOT)
 
 ## v0.62 home hangar: the other hulls you own (keys), to fill the other bays.
 func home_fleet() -> Array:
@@ -1281,10 +1301,15 @@ func relight():
 			lm.pool(Vector2((float(b.x0) + 0.9) * T, (BAY_D - 1.5) * T), T * 2.2, InteriorLight.TEAL, 0.5)
 		# a warm skirting glow along the back wall of the walkway
 		lm.strip(Vector2(T, (H - 0.6) * T), Vector2((W - 1) * T, (H - 0.6) * T), T * 1.2, InteriorLight.WARM, 0.25)
-	if ship != null:
-		ship.light(lm)
 	lmap = lm
+	cabin = lm
+	if ship != null:
+		ship.spill(lm)
+		cabin = lm.copy()
+		ship.light(cabin)
 	lm.apply(vox.material)
+	if cut != null:
+		cut.light(lm, cabin)
 
 ## The flown launch (bay_fly.gd): once the door is open and the hull is
 ## up off the deck, you take the stick and fly it out through the door and
@@ -1509,9 +1534,8 @@ func draw_crew(v, t: float):
 		var z := fz + (5.0 + sin(t * 2.2 + i) * 1.2 if hov else 0.0)
 		var ang: float = float(e.face)
 		if bool(e.busy):
-			z += absf(sin(t * 7.0 + i)) * 0.8
-			ang += sin(t * 3.0 + i) * 0.25
-		v.put(cm.model(b), e.p, ang, cm.DRAW_SCALE, Color(0, 0, 0, 1), z, e.p.y + 0.1)
+			ang += sin(t * 3.0 + i) * 0.12
+		v.put(g.machines.bot_pose(cm.model(b), "work" if bool(e.busy) else "", t + i * 1.7), e.p, ang, cm.DRAW_SCALE, Color(0, 0, 0, 1), z, e.p.y + 0.1)
 		match str(e.job):
 			"engineer":
 				if bool(e.busy):
@@ -1711,11 +1735,18 @@ func draw_room(v):
 	for n in npcs:
 		if not visible_at(n.p, 30.0):
 			continue
-		if n.model != "pilot":
-			Gait.crew(v, n.p, n.face, tint(SLOT), floor_z(n.p), n.p.y + 0.1, float(n.walk), n.wait <= 0.0)
+		if n.has("oruun"):
+			var go: bool = n.wait <= 0.0
+			Oruun.put(v, n.oruun, Oruun.pose(float(n.walk), go, false), n.p, n.face, floor_z(n.p) + bounce(n.walk, go), n.p.y + 0.1)
 			continue
-		var mdl: String = frame("vx_chr_player", n.walk, n.wait <= 0.0)
-		v.put(mdl, n.p, n.face, 1.0, tint(SLOT), floor_z(n.p) + bounce(n.walk, n.wait <= 0.0), n.p.y + 0.1)
+		var who := Folk.of(n, "pilot" if n.model == "pilot" else ["dockhand", "engineer", "dockhand"][int(n.speed) % 3], int(n.speed * 100.0))
+		var mv: bool = n.wait <= 0.0
+		var r := Folk.dice(who, 1)
+		var arms := ("carry" if r < 0.35 else ("slate0" if r < 0.55 else "")) if mv else Folk.doing(who, "idle", t)
+		var look := Folk.glance(who, t) * (0.5 if mv else 1.0)
+		if n.p.distance_to(player.p) < 44.0:
+			look = Folk.toward(n.p, float(n.face), player.p)
+		Folk.draw(v, who, n.p, n.face, floor_z(n.p), n.p.y + 0.1, float(n.walk), mv, arms, "", look)
 	draw_bots(v)
 	if ops != null:
 		ops.draw(v, t)

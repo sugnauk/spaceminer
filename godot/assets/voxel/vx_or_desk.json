@@ -1,0 +1,11 @@
+{
+ "name": "vx_or_desk",
+ "voxel": 1.5,
+ "w": 62,
+ "h": 24,
+ "pad": 1,
+ "depth": 26,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

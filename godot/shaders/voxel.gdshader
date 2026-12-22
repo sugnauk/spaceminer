@@ -22,7 +22,8 @@ render_mode unshaded;
 // Draw with the source region enlarged by a margin on every side (see
 // voxel.gd) so tall columns can project outside the footprint. Per draw, the
 // modulate colour carries: r = primary tint index / 255, g = secondary tint
-// index / 255 (or 1 = volume atlas), b = depth bound / 255, a = 1 - flash / 2.
+// index / 255 (or 1 = volume atlas, 0.9 = one worn by a person: r is then a
+// column of the wardrobe, wardrobe.gd), b = depth bound / 255, a = 1 - flash / 2.
 // Volume atlases use r % 64 >= livery_from (48) as a livery slot (see voxel_world.gd) and
 // r / 64 as the engine state (voxel.gd ENGINES_*: running, idle, off).
 // Materials 224..233 are liquids (liquid.gdshaderinc): they move and mirror.
@@ -33,7 +34,7 @@ render_mode unshaded;
 #include "res://shaders/liquid.gdshaderinc"
 
 uniform sampler2D palette : filter_nearest;     // 256 x 2: colour; (emit/4, metal)
-uniform sampler2D tints : filter_nearest;       // 64 x 3: mineral colours; livery trim; energy colours
+uniform sampler2D tints : filter_nearest;       // 64 x 5: mineral colours; livery trim; energy colours; wardrobe (2 rows)
 uniform vec3 sun_dir = vec3(-0.55, -0.6, 0.58); // toward the sun; game axes (+y down)
 uniform vec3 sun_col : source_color = vec3(1.0, 0.945, 0.84);   // #FFF1D6, shared with the planet
 uniform float sun_power = 1.35;
@@ -42,6 +43,7 @@ uniform vec3 amb_col : source_color = vec3(0.102, 0.165, 0.302); // #1A2A4D cool
 uniform vec3 fill_dir = vec3(0.25, 0.75, 0.6);   // camera-side fill so faces turned to the viewer read
 uniform vec3 fill_col : source_color = vec3(0.42, 0.46, 0.56);
 uniform vec3 rock_tint : source_color = vec3(1.0);   // planet tone for rock materials
+uniform bool rock_beds = false;                 // asteroids (voxel_world.gd): finer voxels, wider strata
 uniform float voxel_world = 1.5;                // world units per voxel
 uniform int livery_from = 48;                    // first livery slot (a layer with no minerals can lower it)
 uniform float view_tan = 0.0;                   // tan(view angle from straight down)
@@ -82,6 +84,13 @@ uniform bool flush_edges = false;
 // so anything overhanging shades all below it; the character portraits
 // raise this so a nose doesn't grey out the chin.
 uniform float shade_min = 0.25;
+// How far a cast shadow is followed, in texels. Models seen from space
+// (stations, bases) stand tall in many fine voxels, so the space layer
+// raises it and a tower throws its whole shadow.
+uniform float shade_reach = 9.7;
+// Cast shadow quads (voxel.gd shadow(), modulate g = 254 / 255): only the
+// shade a model throws on the flat ground it stands on.
+uniform float cast_dark = 0.5;
 // v0.153 cosy interiors (src/art/interior_light.gd): a soft light map over
 // the room in world space, painted once from every ceiling lamp, wall strip
 // and console glow, so a whole deck has pools of warm light and cool accents
@@ -122,6 +131,9 @@ uniform bool hole_on = false;
 uniform float wall_z = 0.0;
 uniform int wall_w = 3;                         // wall thickness in texels (more on finer models)
 uniform vec4 hole_rect = vec4(0.0);
+uniform vec4 hole_rect2 = vec4(0.0);            // the narrower bridge and nose ahead of it
+uniform float stern_x = -1.0;                   // columns aft of this (texel x) are cut down to wall_z too
+uniform float bow_x = 1e6;                     // and forward of this, ahead of the bridge
 uniform vec4 door_rect = vec4(0.0);             // no wall here: the way in (the ramp)
 
 // Liquids in a bake (src/art/liquid.gd): 0 = this is drawn live; 1 = mark the
@@ -173,22 +185,25 @@ bool in_rect(ivec2 c, vec4 r) {
 }
 
 bool in_hole(ivec2 c) {
-	return hole_on && (in_rect(c, hole_rect) || in_rect(c, door_rect));
+	return hole_on && (in_rect(c, hole_rect) || in_rect(c, hole_rect2) || in_rect(c, door_rect));
 }
 
-// In the hole a hull keeps a wall round the deck, in the plating's own
-// colours: 1 = its rim, the columns within three of its outline (seen from
-// above), standing whole as the ship's real sides; 2 = a band along the
-// hole's edge where the hull runs on past the deck, raised to wall_z.
-// 0 = hollow (or the way in).
+// In the hole a hull keeps a wall round the deck, a band wall_w wide just
+// outside the deck's edge, in the plating's own colours: 1 = where that is
+// also the hull's outline (seen from above), standing whole as the ship's
+// real side; 2 = where the hull runs on past the deck, raised to wall_z.
+// 0 = hollow: over the deck itself nothing of the hull is left, or its
+// ribs and nacelles would stand about in the rooms (or the way in).
 int wall(sampler2D tex, ivec2 c, ivec2 size) {
 	if (hgt(tex, c, size) <= 0.0 || in_rect(c, door_rect)) return 0;
+	if (float(c.x) < stern_x || float(c.x) >= bow_x) return 2;
+	vec4 band = vec4(1.0, 1.0, -1.0, -1.0) * float(wall_w);
+	if (in_rect(c, vec4(max(hole_rect.x + band.x, stern_x), hole_rect.yzw + band.yzw)) || in_rect(c, vec4(hole_rect2.xy + band.xy, min(hole_rect2.z + band.z, bow_x), hole_rect2.w + band.w))) return 0;
 	for (int d = 1; d <= wall_w; d++) {
 		if (hgt(tex, c + ivec2(d, 0), size) <= 0.0 || hgt(tex, c - ivec2(d, 0), size) <= 0.0
 			|| hgt(tex, c + ivec2(0, d), size) <= 0.0 || hgt(tex, c - ivec2(0, d), size) <= 0.0) return 1;
 	}
-	if (float(c.x) < hole_rect.x + float(wall_w) || float(c.y) < hole_rect.y + float(wall_w) || float(c.x) >= hole_rect.z - float(wall_w) || float(c.y) >= hole_rect.w - float(wall_w)) return 2;
-	return 0;
+	return 2;
 }
 
 // a column's top under the cut: in the hole its wall or what the slice
@@ -213,7 +228,9 @@ void fragment() {
 	ivec2 tsize = textureSize(TEXTURE, 0);
 	float flash = (1.0 - vcol.a) * 2.0;
 	float zmax = max(vcol.b * 255.0, 1.0);
-	bool atlas = vcol.g > 0.998;
+	bool casting = vcol.g > 0.994 && vcol.g < 0.998;
+	bool atlas = vcol.g > 0.8;
+	bool person = atlas && vcol.g < 0.98;
 	float cutz = 1e6;
 	if (vcol.a < 0.495) {
 		cutz = floor(vcol.a / 0.49 * zmax + 0.5);
@@ -228,6 +245,8 @@ void fragment() {
 	}
 	int depth = int(zmax + 0.5);
 	ivec2 size = atlas ? ivec2(tsize.x / (1 + depth), tsize.y) : tsize;   // data map size
+	bool blocky = rock_beds && !atlas && tsize.y == tsize.x * 2;    // an asteroid: a second map below the first
+	if (blocky) size.y = tsize.x;
 	vec2 p0 = UV * vec2(tsize);                 // ground-level texel position of this pixel
 	vec2 dpx = dFdx(p0);
 	vec2 dpy = dFdy(p0);
@@ -236,6 +255,21 @@ void fragment() {
 	mat2 Ji = inverse(J);
 	mat2 Jw = mat2(dFdx(world_pos), dFdy(world_pos));   // screen -> world
 	int vmat = -1;                              // material at a hit inside the volume
+
+	if (casting) {
+		// a voxel between this spot on the ground and the sun: shade
+		vec2 to_sun = normalize(J * normalize(sun_dir.xy));
+		float up = sun_dir.z / max(length(sun_dir.xy), 1e-3);
+		vec2 at = p0;
+		bool shade = false;
+		for (int i = 1; i <= 150; i++) {
+			float z = up * float(i);
+			if (z > zmax) break;
+			at += to_sun;
+			if (vox(TEXTURE, ivec2(floor(at)), int(z), size) > 0) { shade = true; break; }
+		}
+		if (!shade) discard;
+	}
 
 	// ---- ray through the height field ---------------------------------
 	// A point at height z seen at this pixel lies on the ground at p0 + dn * z * tan.
@@ -247,7 +281,11 @@ void fragment() {
 	float hz = 0.0;                             // hit height (voxels)
 	vec2 sn = vec2(0.0);                        // side face normal (texel space)
 	ivec2 c = ivec2(floor(p0));
-	if (k < 1e-3) {
+	vec4 under = vec4(0.0);                     // asteroids: what lies below this column's ore
+	bool low = false;                           // the hit is on that
+	if (casting) {
+		hit = true;                             // settled above
+	} else if (k < 1e-3) {
 		float h0 = cutting ? hgt_cut(TEXTURE, c, size, cutz) : hgt(TEXTURE, c, size);
 		hit = h0 > 0.0;
 		hz = h0;
@@ -308,6 +346,14 @@ void fragment() {
 				if (cutting) h = hgt_cut(TEXTURE, c, size, cutz);
 				float b = (1.0 - dd.a) * 255.0;          // column bottom
 				if (h > 0.0 && zout <= h && zin >= b) {
+					if (blocky && dd.g > 0.94) {
+						// ore on top: down to its foot first, then the rock below
+						under = texelFetch(TEXTURE, ivec2(c.x, c.y + size.y), 0);
+						low = under.a > 0.0 && zin < under.b * 255.0;
+						if (low) h = under.r * 255.0;
+					} else under = vec4(0.0);
+				}
+				if (h > 0.0 && zout <= h && zin >= b) {
 					if (h >= zin && axis >= 0) {
 						hit = true; side = true; hz = zin; hp = a + dir * t;
 						sn = axis == 0 ? vec2(-stp.x, 0.0) : vec2(0.0, -stp.y);
@@ -337,14 +383,25 @@ void fragment() {
 	if (cutting) h = hgt_cut(TEXTURE, c, size, cutz);
 	int mat = int(d.g * 255.0 + 0.5);
 	float ao = d.b;
+	if (under.a > 0.0) {                        // an asteroid's column topped with ore
+		if (low) { h = under.r * 255.0; mat = int(under.g * 255.0 + 0.5); ao *= 0.8; }
+		else if (side) ao = max(ao, 0.7);
+	}
 	if (vmat > 0) {
 		mat = vmat;
 		if (hz < h - 0.5) { h = hz; ao *= 0.8; }     // a lower top, under an overhang
-	} else if (side && ((mat >= 33 && mat <= 38) || (mat >= 240 && mat != 244 && hz < h - 3.0))) {
-		// rock sides: strata from the rock tones (crystals and veins only cap
-		// the top few voxels of a column; 244, a loose crystal shard, is
-		// crystal all the way down)
-		mat = 33 + int(mod(floor(hz / 3.0) + hash(vec2(c)) * 2.0, 4.0));
+	} else if (side && ((mat >= 33 && mat <= 38) || (mat >= 240 && mat != 244 && !blocky && hz < h - 3.0))) {
+		// rock sides: strata from the rock tones, under any ore at the top
+		// (244 is crystal all the way down)
+		if (rock_beds) {
+			// asteroids: beds that dip and wander, broken into blocks
+			vec2 q = vec2(c);
+			float bed = floor((hz + 2.5 * sin(q.x * 0.11 + q.y * 0.07) + 2.0 * hash(floor(q / 7.0))) / 5.0);
+			int tone = int(mod(bed + floor(hash(vec2(bed, 3.0)) * 2.99), 4.0));
+			if (mat == 37) mat = tone == 1 ? 36 : 37;            // ice
+			else if (mat == 38) mat = tone == 1 ? 35 : 38;       // metal
+			else mat = 33 + tone;
+		} else mat = 33 + int(mod(floor(hz / 3.0) + hash(vec2(c)) * 2.0, 4.0));
 	} else if (side && facade == 1 && hz < h - 1.0) {
 		float dz = h - hz;
 		float gx = float(c.x + tex_origin.x + c.y + tex_origin.y);
@@ -477,7 +534,10 @@ void fragment() {
 		int eng = atlas ? li / 64 : 0;         // engine state: 0 running, 1 idle, 2 off
 		if (atlas) li = li % 64;
 		// (and gas and dust, 167 and 168: art/voxel/pipeline/docking.py)
-		if (atlas && li >= livery_from && (mat == 3 || mat == 4 || mat == 167 || mat == 168))
+		if (person) {
+			if (mat == 3 || mat == 4)
+				albedo = texelFetch(tints, ivec2(li, mat == 4 ? 4 : 3), 0).rgb;
+		} else if (atlas && li >= livery_from && (mat == 3 || mat == 4 || mat == 167 || mat == 168))
 			albedo = texelFetch(tints, ivec2(li, mat == 4 || mat == 168 ? 1 : 0), 0).rgb;
 		// engine glows (engine, engine_rim, engine_hot, engine_ring, engine_halo,
 		// and the faction halo / ring pairs 108..113)
@@ -525,9 +585,10 @@ void fragment() {
 	float diff = max(dot(n, L), 0.0);
 	float shadow = 1.0;
 	vec2 q = hp + (side ? sn * 0.05 : vec2(0.0));
-	for (int i = 1; i <= 16; i++) {
+	for (int i = 1; i <= 120; i++) {
 		q += lt * 0.6;
 		float rise = hz + slope * 0.6 * float(i);
+		if (casting || rise > zmax || 0.6 * float(i) > shade_reach) break;
 		float hq = cutting ? hgt_cut(TEXTURE, ivec2(floor(q)), size, cutz) : hgt(TEXTURE, ivec2(floor(q)), size);
 		if (hq > rise + 0.05) {
 			// a model that asks for it (voxlib "true_shade": red in its empty
@@ -643,6 +704,6 @@ void fragment() {
 		col = min(col, albedo * 0.95);
 		alpha *= side ? 0.5 : 0.66;
 	}
-	COLOR = vec4(col, alpha);
+	COLOR = casting ? vec4(0.0, 0.004, 0.02, cast_dark) : vec4(col, alpha);
 	}
 }

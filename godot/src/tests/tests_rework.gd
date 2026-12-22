@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_armoury, test_base_workshop, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_ship_kits, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_armoury, test_base_workshop, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light]
 
 func run_all():
 	for s in suites():
@@ -2654,8 +2654,8 @@ func test_ships_v24():
 		if i != g.db.starter:
 			cheapest = minf(cheapest, float(h.price))
 			dearest = maxf(dearest, float(h.price))
-		ok(g.hull_lock(i) == "", "%s is for sale for credits alone" % h.name)
-	ok(keys.size() == 33 and keys.has("skiff") and keys.has("nightjar") and keys.has("halberd") and keys.has("lifeline") and keys.has("ghostrunner"), "33 hulls including the new ones, the fighters and the Skiff starter")
+		ok((g.hull_lock(i) == "") != h.has("earned"), "%s is for sale for credits alone, or only earned" % h.name)
+	ok(keys.size() == 38 and keys.has("skiff") and keys.has("nightjar") and keys.has("halberd") and keys.has("lifeline") and keys.has("ghostrunner"), "38 hulls including the new ones, the fighters and the Skiff starter")
 	ok(cheapest >= 10000.0 and dearest >= 3000000.0, "ships cost from 10k up to millions")
 	var old_hull := int(g.S.hull_id)
 	var old_cr := float(g.S.credits)
@@ -3032,7 +3032,7 @@ func test_showroom_v24():
 	var rf = g.purchases.refit
 	var ws = g.ui.w_ship
 	var solids: Array = rf.PAINTS.filter(func(pp): return str(pp.get("kind", "basic")) == "basic" and not pp.has("col2"))
-	ok(solids.size() >= 8 and solids.size() <= 12, "8 to 12 solid paint colours")
+	ok(solids.size() >= 8 and solids.size() <= 14, "8 to 14 solid paint colours")
 	var sig_makers := {}
 	var facs := {}
 	for pp in rf.PAINTS:
@@ -3040,7 +3040,7 @@ func test_showroom_v24():
 			sig_makers[str(pp.brand)] = true
 		if str(pp.get("kind", "")) == "faction":
 			facs[str(pp.faction)] = true
-	ok(sig_makers.size() == 6 and facs.size() >= 2, "a signature livery for each of the six makers (%d) and liveries for the factions you can befriend (%d)" % [sig_makers.size(), facs.size()])
+	ok(sig_makers.size() == 8 and facs.size() >= 2, "a signature livery for each of the eight makers (%d) and liveries for the factions you can befriend (%d)" % [sig_makers.size(), facs.size()])
 	for m in rf.MODS:
 		ok(float(m.k) >= 0.03 and float(m.k) <= 0.05, "%s is a minor tweak (3-5%%)" % m.name)
 	# every hull lands in exactly one class group and one brand group
@@ -3050,7 +3050,7 @@ func test_showroom_v24():
 		var h: Dictionary = g.db.hull(i)
 		if ws.CLASSES.has(str(h.cls)):
 			by_cls += 1
-		if ws.BRANDS.has(ws.main_brand(h)):
+		if (ws.EARNED_BRANDS if h.has("earned") else ws.BRANDS).has(ws.main_brand(h)):
 			by_brand += 1
 	ok(by_cls == g.db.data.HULLS.size() and by_brand == g.db.data.HULLS.size(), "every hull appear when browsing by class and by brand")
 	ok(ws.brand_match(g.db.hull(15), "WarTech Arms") and ws.brand_match(g.db.hull(15), "Optimus Heavy Industries"), "a collaboration shows under both makers")
@@ -3650,6 +3650,57 @@ func test_companions():
 
 # ------------------------------------------------------ sound pass (#103)
 
+## Every hull is fitted out from its maker's kit, and there is still a way
+## through it from the pilot's seat to the ramp.
+func test_ship_kits():
+	var SL = preload("res://src/stations/ship_layout.gd")
+	ok(SL.kits("WarTech Arms x Corvane Systems") == ["war", "crv"] and SL.kits("Helix Dynamics") == ["hlx", "hlx"] and SL.kits("nobody") == ["war", "war"], "ship kits: a joint ship takes its bridge from one maker and its quarters from the other")
+	var missing := {}
+	var shut: Array = []
+	var makers := {}
+	for h in g.db.data.HULLS:
+		var key := str(h.key)
+		var dims: Vector2 = SL.shuttle_dims("vx_ship_" + key)
+		var lay = SL.new(key, Vector2(600, 300), dims, h)
+		lay.build(null)
+		lay.posts()
+		makers[lay.maker] = true
+		var names: Array = []
+		for e in lay.props + lay.statics:
+			names.append(str(e[0]))
+		for e in lay.storage:
+			if str(e.kind) != "stand":       # drawn as the suit on it
+				names.append(str(e.get("model", "")))
+		for nm in names:
+			if nm != "" and not ResourceLoader.exists("res://assets/voxel/%s.png" % nm):
+				missing[nm] = key
+		if not _ship_way(lay):
+			shut.append(key)
+	ok(makers.size() == 8, "ship kits: all eight makers have a ship in their own style %s" % str(makers.keys()))
+	ok(missing.is_empty(), "ship kits: every fitting has its model %s" % str(missing))
+	ok(shut.is_empty(), "ship kits: you can walk from the seat to the ramp in every ship %s" % str(shut))
+
+func _ship_way(lay) -> bool:
+	var st := 6.0
+	var goal: Vector2 = lay.ramp_foot()
+	var from: Vector2 = lay.seat_p + Vector2(0, 20)
+	var seen := {Vector2i.ZERO: true}
+	var todo: Array = [Vector2i.ZERO]
+	while not todo.is_empty():
+		var c: Vector2i = todo.pop_back()
+		var p := from + Vector2(c) * st
+		if p.distance_to(goal) < 40.0:
+			return true
+		for d in [Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.DOWN]:
+			var n: Vector2i = c + d
+			if seen.has(n):
+				continue
+			seen[n] = true
+			var q := from + Vector2(n) * st
+			if lay.on_deck(q) and not lay.blocked(Rect2(q - Vector2(5, 3), Vector2(10, 6)), q):
+				todo.append(n)
+	return false
+
 func test_hangar_scale():
 	var SL = preload("res://src/stations/ship_layout.gd")
 	var HS = preload("res://src/stations/hangar_sizes.gd")
@@ -3840,6 +3891,165 @@ func _reached(seen: Dictionary, p: Vector2) -> bool:
 			if seen.has(c + Vector2i(dx, dy)):
 				return true
 	return false
+
+## Dock at a system's capital station and ride up; null when that fails.
+func _station_at(sys_key: String):
+	var ex = g.exchange
+	var wi: int = g.db.capital_planet(g.db.system_by_key(sys_key))
+	g.S.current = wi
+	for q in ex.ports(wi):
+		if str(q.kind) == "exchange":
+			g.S.player = q.entry
+			return ex.node if ex.dock(q) and ex.to_concourse() else null
+	return null
+
+## The Oruun: a fifth deck at Crossroads where they live, and their people
+## in the crowds of friendly stations (oruun_quarter.gd, oruun.gd).
+func test_oruun_quarter():
+	var Q = preload("res://src/stations/oruun_quarter.gd")
+	var O = preload("res://src/stations/oruun.gd")
+	var was: int = int(g.S.current)
+	var missing: Array = []
+	var people: Array = []
+	for role in O.ROLES:
+		for h in O.HEADS[role]:
+			people.append({"role": role, "head": h})
+	for job in O.JOBS:
+		for h in O.JOBS[job].heads:
+			people.append(O.dressed(O.JOBS[job].torso, O.JOBS[job].legs, h))
+	for i in range(O.TORSOS.size()):
+		people.append(O.dressed(O.TORSOS[i], O.TROUSERS[i % O.TROUSERS.size()], O.FACES[i % O.FACES.size()]))
+	for k in O.ARMOUR:
+		people.append(O.dressed(k, k, "warden"))
+	for who in people:
+		for m in O.models(who):
+			if not FileAccess.file_exists("res://assets/voxel/%s.json" % m) and not missing.has(m):
+				missing.append(m)
+	ok(missing.is_empty(), "the Oruun have a model for every pose, in robes, work clothes, shop clothes and armour %s" % str(missing.slice(0, 3)))
+	ok(O.TORSOS.all(func(k): return g.personal.TORSO.has(k)) and O.ARMOUR.all(func(k): return preload("res://src/onfoot/suits.gd").SETS.has(k)) and O.TROUSERS.all(func(k): return g.personal.TROUSERS.has(k)), "and they buy from the same shelves as you")
+	var room = _station_at("crossroads")
+	ok(room != null and room.FLOORS.size() == 5 and room.quarter != null, "Crossroads station has a fifth deck")
+	if room == null or room.quarter == null:
+		return
+	var f: int = room.quarter.f
+	var bare: Array = []
+	for pr in room.props[f] + room.statics[f]:
+		if not room.vox.has_sprite(str(pr[0])) and not bare.has(pr[0]):
+			bare.append(pr[0])
+	ok(bare.is_empty(), "everything in the quarter has a model %s" % str(bare))
+	ok(room.lift_dests().any(func(d): return str(d.label) == "L5  ORUUN QUARTER"), "the lift lists the quarter")
+	var hall: Color = room.lamp_col
+	ok(room.ride_to(f) and room.fl == f and room.lamp_col != hall, "ride up to it: it has its own light")
+	ok(g.codex.is_unlocked("fac_oruun"), "and the codex learns of the Oruun")
+	# every venue, seat and counter can be walked to
+	var seen: Dictionary = _walk_floor(room, room.player.p)
+	var cut: Array = []
+	for d in room.displays:
+		if int(d.fl) == f and not _reached(seen, d.ap):
+			cut.append(str(d.item.key))
+	for k in Q.PLACES:
+		if not _reached(seen, room.at(f, float(Q.PLACES[k].entry[0]), float(Q.PLACES[k].entry[1]))):
+			cut.append(k)
+	for s in room.spots[f]:
+		if not _reached(seen, s.p):
+			cut.append("%s %s" % [s.kind, str(((s.p as Vector2) - Vector2(0, room.oy(f))) / room.T)])
+	ok(cut.is_empty(), "every counter, room and seat can be reached on foot %s" % str(cut.slice(0, 5)))
+	ok(not _reached(seen, room.at(f, 28.0, 19.3)), "but nobody wades into the pool")
+	# who lives here
+	var here := 0
+	for n in room.crowd.floors[f]:
+		here += 1 if str(n.style) == "oruun" else 0
+	var below := 0
+	for k in range(4):
+		for n in room.crowd.floors[k]:
+			below += 1 if str(n.style) == "oruun" else 0
+	ok(here * 2 > (room.crowd.floors[f] as Array).size() and here < (room.crowd.floors[f] as Array).size() and below > 0, "most people in the quarter are Oruun, with human guests, and some Oruun are on the other decks (%d here, %d below)" % [here, below])
+	var inside := true
+	for _i in range(600):
+		room.crowd.step(0.1, f)
+	for n in room.crowd.floors[f]:
+		if str(n.state) == "walk" and room.quarter.at(28.0, 19.3).distance_to(n.p) < 2.5 * room.T:
+			inside = false
+	ok(inside, "a minute later nobody is walking on the water")
+	# they stop to talk to each other, and to the humans
+	var talks := 0
+	var mixed := 0
+	var apart := 0
+	for _i in range(300):
+		room.crowd.step(0.2, f)
+		for n in room.crowd.floors[f]:
+			if str(n.state) == "talk" and n.talk != null and str(n.talk.state) == "talk":
+				talks += 1
+				mixed += 1 if str(n.style) != str(n.talk.style) else 0
+				apart += 1 if (n.p as Vector2).distance_to(n.talk.p) > 24.0 else 0
+	ok(talks > 0 and mixed > 0 and apart == 0, "people stand and talk, Oruun with humans too, close enough to hear (%d, %d mixed, %d too far)" % [talks, mixed, apart])
+	# the kitchen sells, the envoy has work, the rest talk
+	var by_key := {}
+	for d in room.displays:
+		if int(d.fl) == f:
+			by_key[str(d.item.key)] = d
+	g.S.credits = 1000.0
+	g.personal.st().fed = 0.0
+	room.items.set("dest", "you")
+	for k in Q.DISHES:
+		var inf: Dictionary = room.items.info(by_key[k].item)
+		ok(float(inf.price) > 0.0 and str(inf.lock) == "" and room.vox.has_sprite(str(inf.model)), "%s is on the counter for %d CR" % [inf.name, int(inf.price)])
+	room.near = by_key.lownote_broth
+	room.interact()
+	ok(float(g.S.credits) < 1000.0, "you can buy a bowl of broth")
+	room.near = by_key.legal
+	room.interact()
+	ok(room.modal != null and room.modal.get_script() == room.ContractBoard.Board, "the envoy's desk opens the contract board")
+	if room.modal != null:
+		room.modal.queue_free()
+		room.modal = null
+	var cr := float(g.S.credits)
+	var told := str(room.items.info(by_key.story.item).desc)
+	room.near = by_key.story
+	room.interact()
+	ok(str(room.items.info(by_key.story.item).desc) != told, "the singer has more than one story")
+	for k in ["glimmer", "cutter", "chorus"]:
+		room.near = by_key[k]
+		room.interact()
+		var inf2: Dictionary = room.items.info(by_key[k].item)
+		ok(bool(inf2.get("info_only", false)) and float(inf2.price) == 0.0 and room.vox.has_sprite(str(inf2.model)), "the %s is on show, not for sale" % str(inf2.name))
+	ok(float(g.S.credits) == cr, "looking costs nothing")
+	room.near = by_key.chime
+	room.interact()
+	ok(is_equal_approx(room.quarter.rung, room.t), "anyone may ring the Great Chime")
+	_leave_station()
+	# elsewhere: friends of the Concord, no quarter, none among the Swarm
+	for q in [["concord_prime", true], ["vharr_hive", false]]:
+		var other = _station_at(q[0])
+		var n2 := 0
+		if other != null:
+			for n in other.crowd.npcs:
+				n2 += 1 if str(n.style) == "oruun" else 0
+			var kept := 0
+			for k in other.keepers:
+				kept += 1 if k.has("oruun") else 0
+			var jobs := {}
+			for n in other.crowd.npcs:
+				if str(n.style) == "oruun":
+					jobs[str(n.look.get("job", "")) if n.look.has("wear") else str(n.look.role)] = true
+			ok(jobs.has("guard") == bool(q[1]) or jobs.has("crew") == bool(q[1]), "%s: Oruun at work and at leisure %s" % [q[0], str(jobs.keys())])
+			ok(other.FLOORS.size() == 4 and other.quarter == null and (n2 > 0) == bool(q[1]) and (kept > 0) == bool(q[1]), "%s: four floors, %d Oruun about, %d behind a counter" % [q[0], n2, kept])
+			_leave_station()
+		else:
+			ok(false, "dock at " + str(q[0]))
+	# and in the hangars, on the deck crew and flying ships
+	var hg = preload("res://src/stations/hangar.gd").new()
+	hg.g = g
+	for q in [["concord_prime", true], ["vharr_hive", false]]:
+		g.S.current = g.db.capital_planet(g.db.system_by_key(q[0]))
+		hg.npcs = []
+		for i in range(60):
+			hg.npcs.append({"model": "crew" if i % 3 else "pilot"})
+		hg._oruun_hands()
+		var hands: Array = hg.npcs.filter(func(n): return n.has("oruun"))
+		ok((hands.size() > 0) == bool(q[1]) and hands.size() < 30, "%s: %d of 60 hangar hands are Oruun" % [q[0], hands.size()])
+	hg.free()
+	g.S.current = was
 
 func test_station_floors():
 	var room = _station_room()
@@ -4172,10 +4382,11 @@ func test_sales_hall():
 		if str(d.kind) == "ship":
 			full += 1
 			var h: Dictionary = g.db.hull(int(d.hull))
-			true_ok = true_ok and str(h.cls) in ["S", "M"] and is_equal_approx(float(d.sc), float(room.CLASS_M[str(h.cls)]) / room.CHAR_M)
-	ok(seen.size() == g.db.data.HULLS.size(), "every hull is on show (%d of %d)" % [seen.size(), g.db.data.HULLS.size()])
-	ok(full >= 10 and true_ok, "full-size displays are S and M hulls at true scale (%d)" % full)
-	ok(room.zone_rect(0).size.x > 60 * room.T and room.ZONES.size() == 6, "six brand zones")
+			true_ok = true_ok and (is_equal_approx(float(d.sc), room.true_scale(int(d.hull))) if str(h.cls) in ["S", "M"] else str(h.cls) == "L" and float(d.sc) < room.true_scale(int(d.hull)) and float(d.len) <= room.MAX_FULL + 0.1)
+	var sold: int = g.db.data.HULLS.filter(func(h2): return not h2.has("earned")).size()
+	ok(seen.size() == sold, "every hull for sale is on show, and no other (%d of %d)" % [seen.size(), sold])
+	ok(full >= 10 and true_ok, "full-size displays are S and M hulls at true scale, or a big one to fit (%d)" % full)
+	ok(room.zone_rect(0).size.x > 60 * room.T and room.ZONES.size() == 8, "eight brand zones")
 	ok(is_equal_approx(room.floor_z(room.zone_rect(0).get_center()), room.depth.STEP_Z) and room.depth.shades.size() > 40, "the makers' zones are raised platforms and things cast shadows (%d)" % room.depth.shades.size())
 	var signs := 0
 	var gone: Array = []
@@ -4188,7 +4399,7 @@ func test_sales_hall():
 		for tl in ch.tiles:
 			if room.vox.sprite(tl[0]) == null:
 				gone.append(tl[0])
-	ok(signs == 6 and gone.is_empty(), "every maker has its sign and every piece of the hall has a model %s" % [gone])
+	ok(signs == 8 and gone.is_empty(), "every maker has its sign and every piece of the hall has a model %s" % [gone])
 	var shut := 0
 	for d in room.displays:
 		if room.blocked(room.stand_spot(d), 7.0):
@@ -7105,7 +7316,7 @@ func test_codex_v27():
 		var h: Dictionary = g.db.hull(i)
 		if cx.entry("ship_" + str(h.key)).is_empty():
 			missing.append("ship_" + str(h.key))
-		for m in fe.makers_of(str(h.brand)):
+		for m in ([] if h.has("earned") else fe.makers_of(str(h.brand))):
 			if cx.entry("maker_" + m).is_empty():
 				missing.append("maker_" + m)
 	for p in g.db.planets:
@@ -7415,15 +7626,15 @@ func test_collisions_v28():
 	# autopilot parks off the hub's hull rather than flying into it
 	ok(g.ship.standoff(Vector2.ZERO) > g.industry.HUB_BODY_R, "collisions: the autopilot stops short of the station")
 	ok(g.ship.standoff(Vector2(5000, 5000)) == 0.0, "collisions: ...and flies right to an open-space waypoint")
-	# v0.65: the great exchange's ring is solid; the docking approach flies
+	# the great exchange's body is solid; the docking approach flies
 	# you through a dock's mouth onto a bay inside it
 	var exs: Array = g.exchange.spots(wi)
 	if not exs.is_empty():
-		var hull: Vector2 = (exs[0] as Vector2) + Vector2.from_angle(0.0) * g.exchange.RING_R
+		var hull: Vector2 = (exs[0] as Vector2) + Vector2(g.exchange.RING_R * 0.6, 0)
 		g.S.velocity = Vector2.ZERO
 		g.S.player = hull
 		g.ship.fly(Vector2.ZERO, 0.016)
-		ok(Vector2(g.S.player).distance_to(hull) > 2.0, "collisions: the exchange's ring is solid outside a docking approach")
+		ok(Vector2(g.S.player).distance_to(hull) > 2.0, "collisions: the exchange's body is solid outside a docking approach")
 		var bay: Vector2 = g.exchange.dock_for(exs[0], "XL").bay
 		g.exchange.appr = {"t": 0.0, "path": [bay], "face": PI, "home": false, "opts": {}, "k": 0.0}
 		g.S.player = bay
@@ -8378,7 +8589,7 @@ func test_stage_lifts():
 	for d in dests:
 		if int(d.to) >= 0:
 			floors += 1
-	ok(floors == room.Exchange.FLOORS.size() and dests.any(func(d): return int(d.to) == -1), "each lift goes to every floor of the station and the hangar")
+	ok(floors == room.station_floors().size() and dests.any(func(d): return int(d.to) == -1), "each lift goes to every floor of the station and the hangar")
 	for k in range(2):
 		room.player.p = room.stage_lift_front(k)
 		room.update_near()

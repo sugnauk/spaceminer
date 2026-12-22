@@ -1,0 +1,19 @@
+{
+ "name": "vx_drone_robot_arm_2",
+ "voxel": 1.5,
+ "w": 54,
+ "h": 26,
+ "pad": 2,
+ "depth": 20,
+ "volume_atlas": true,
+ "anchors": {
+  "tip": [
+   [
+    12.0,
+    0.0
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.4
+}

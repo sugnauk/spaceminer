@@ -1,0 +1,29 @@
+{
+ "name": "vx_xs_swarm_arm",
+ "voxel": 1.5,
+ "w": 238,
+ "h": 78,
+ "pad": 1,
+ "depth": 28,
+ "volume_atlas": true,
+ "fine": 0.66667,
+ "anchors": {
+  "lights": [
+   [
+    -39.0,
+    18.0
+   ],
+   [
+    78.0,
+    -18.0
+   ]
+  ],
+  "mouth": [
+   [
+    118.0,
+    0.0
+   ]
+  ]
+ },
+ "parts": {}
+}

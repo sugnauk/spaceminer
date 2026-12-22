@@ -10,7 +10,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_roster, test_roam, test_encounter_and_flee, test_wingman_and_hideout, test_capture, test_trail_and_tips,
+	return [test_roster, test_roam, test_encounter_and_flee, test_wingman_and_hideout, test_capture, test_trail_and_tips, test_laurels,
 		test_event_from_battle, test_event_fight, test_battle_lost, test_battle_pay, test_battle_safe_line, test_battle_pod, test_battle_pod_home, test_battle_call, test_battle_goals, test_capital_duel, test_titans, test_trench_run, test_wreck_field, test_war_ranks, test_war_charge, test_ultimates, test_commander_lance, test_ult_chord, test_event_pace, test_board_entries]
 
 func ok(c: bool, what: String):
@@ -1044,3 +1044,38 @@ func test_board_entries():
 	ok(not g.marks.by_key("outlaw:%d" % int(o.id)).is_empty(), "marks: a hunted outlaw is on the maps")
 	ok(not g.marks.by_key("event:%d" % int(e.id)).is_empty(), "marks: a joined event is on the maps")
 	ok(g.outlaws.career_lines().size() >= 2 and g.gevents.career_lines().size() >= 2, "career: wanted list and events lines")
+
+## Ships you earn (careers/laurels.gd): the police Outrider for law work, the
+## pirates' Gaff for work outside the law. No yard sells or rents them.
+func test_laurels():
+	var la = g.laurels
+	var old_cr := float(g.S.credits)
+	g.S.credits = 9000000.0
+	for key in ["outrider", "gaff"]:
+		var i: int = g.purchases._hull_id(key)
+		ok(la.earned_only(i) and not g.S.hull_owned.has(i), "laurels: the %s starts out unearned" % key)
+		ok(not g.select_hull(i) and g.purchases.rentals.lock(i, 2) != "", "laurels: no yard sells or rents the %s" % key)
+		ok(str(g.hull_lock(i)).contains("0 of %d" % la.NEED) and str(g.db.hull(i).earned).contains(str(la.NEED)), "laurels: the shop says how to earn the %s: %s" % [key, g.hull_lock(i)])
+		var work: Array = la.AWARDS[key].work
+		for w in work:
+			ok(g.get(w[0]).store_default().has(w[1]) or w[1] == "prizes", "laurels: %s keeps count of %s" % w)
+		var a: Dictionary = g.get(work[0][0]).st()
+		var b: Dictionary = g.get(work[-1][0]).st()
+		a[work[0][1]] = la.NEED - 1
+		la.step(la.CHECK)
+		ok(not g.S.hull_owned.has(i), "laurels: one job short is short")
+		b[work[-1][1]] = 1
+		la.step(la.CHECK)
+		ok(g.S.hull_owned.has(i) and g.ownership.ready_copies(i) == 1, "laurels: the last job brings the %s, ready to fly" % key)
+		ok(g.ownership.spare_lock(i) != "", "laurels: and only the one")
+		la.step(la.CHECK)
+		ok((g.S.hull_owned as Array).count(i) == 1, "laurels: handed over once")
+		var was := int(g.S.hull_id)
+		ok(g.select_hull(i) and int(g.S.hull_id) == i, "laurels: the %s flies" % key)
+		g.select_hull(was)
+		g.S.hull_owned.erase(i)
+		a[work[0][1]] = 0
+		b[work[-1][1]] = 0
+	ok(la.st().given.size() == 2, "laurels: what was handed over is saved")
+	la.st().given.clear()
+	g.S.credits = old_cr

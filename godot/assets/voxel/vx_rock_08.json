@@ -1,20 +1,16 @@
 {
  "name": "vx_rock_08",
  "voxel": 1.5,
- "w": 98,
- "h": 98,
- "pad": 1,
- "depth": 64,
- "volume_atlas": true,
- "anchors": {},
- "parts": {},
- "radius": 36.41,
+ "w": 144,
+ "h": 144,
+ "depth": 108,
+ "radius": 54.57,
  "variant": 8,
  "kind": "metallic-rich",
  "volume": "vx_rock_08_vol.png",
  "vol_size": [
-  96,
-  96,
-  64
+  144,
+  144,
+  108
  ]
 }

@@ -1,0 +1,25 @@
+{
+ "name": "vx_xs_free_port_gantry_m",
+ "voxel": 1.5,
+ "w": 28,
+ "h": 164,
+ "pad": 1,
+ "depth": 18,
+ "volume_atlas": true,
+ "fine": 0.66667,
+ "anchors": {
+  "blink": [
+   [
+    0.0,
+    -77.0,
+    13.5
+   ],
+   [
+    0.0,
+    77.0,
+    13.5
+   ]
+  ]
+ },
+ "parts": {}
+}

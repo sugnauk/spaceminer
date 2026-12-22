@@ -5,6 +5,7 @@ extends Node2D
 ## art/voxel (godot/assets/voxel/<name>.png + .json).
 
 const SHADER := preload("res://shaders/voxel.gdshader")
+const Wardrobe := preload("res://src/art/wardrobe.gd")
 const VOXEL := 1.5
 const DIR := "res://assets/voxel/"
 const MAX_LIGHTS := 12
@@ -86,11 +87,13 @@ func _init(game = null):
 	material.set_shader_parameter("palette", load(DIR + "palette.png"))
 	# row 0: mineral colours and livery main colours; row 1: livery trim
 	# (the orange2 stripes; a darker shade of row 0 unless set_tint says);
-	# row 2: energy colours, with their heat in alpha (energy())
-	tints_img = Image.create(64, 3, false, Image.FORMAT_RGBA8)
+	# row 2: energy colours, with their heat in alpha (energy());
+	# rows 3 and 4: what people wear and their skin (wardrobe.gd)
+	tints_img = Image.create(64, 5, false, Image.FORMAT_RGBA8)
 	tints_img.fill(Color(0.9, 0.6, 0.2))
 	for i in range(64):
 		tints_img.set_pixel(i, 1, Color(0.9 * 0.74, 0.6 * 0.74, 0.2 * 0.74))
+	Wardrobe.fill(tints_img)
 	if g != null and g.db != null:
 		for i in range(mini(64, g.db.res_count)):
 			tints_img.set_pixel(i, 0, Color(g.db.res(i).color))
@@ -163,9 +166,32 @@ func put(name: String, pos: Vector2, angle: float, scale := 1.0, tint := Color(0
 	lift += float(s.get("base", 0)) * VOXEL * scale      # cropped model: its lowest slice is this high (heads.py)
 	var atlas: bool = s.get("volume_atlas", false)
 	if atlas:
-		tint.g = 1.0              # tells the shader the texture is a volume atlas
+		# tells the shader the texture is a volume atlas (and whether r is a
+		# wardrobe column)
+		if absf(tint.g - Wardrobe.WORN) > 0.01:
+			tint.g = 1.0
 	put_tex(s.tex, pos, angle, scale, tint, float(s.get("depth", 32)), lift, order, float(s.w) if atlas else -1.0, s.get("disc"))
 
+## The shade a volume-atlas model throws on the flat deck it stands on: the
+## model's own voxels against the sun, so a crane's shadow looks like the
+## crane. Put it with an order between the deck and what stands there. lift is
+## the deck's height, drop how far above it the model floats; between keeps
+## the shade within the model's own width (a crane over a dock with walls).
+const SUN := Vector3(-0.55, -0.6, 0.58)      # shaders/voxel.gdshader sun_dir
+func shadow(name: String, pos: Vector2, angle: float, scale: float, order: float, lift := 0.0, drop := 0.0, between := false):
+	var s = sprite(name)
+	if s == null or not s.get("volume_atlas", false):
+		return
+	scale *= float(s.get("fine", 1.0))
+	drop += float(s.get("base", 0)) * VOXEL * scale
+	var off := Vector2(SUN.x, SUN.y) * (-drop / SUN.z)
+	var p := pos + off - Vector2(0, lift * view_tan)
+	queue.append([order, s.tex, p, angle, scale, Color(0, SHADE_G, 0, 1), float(s.get("depth", 32)), float(s.w), null, off.rotated(-angle).y / (VOXEL * scale) if between else INF])
+
+const SHADE_G := 254.0 / 255.0
+
+## map_w: a volume atlas's data map width; minus the side of a rock's map
+## (voxel_world.gd build_rock_image); -1 for a plain column map.
 func put_tex(t: Texture2D, pos: Vector2, angle: float, scale := 1.0, tint := Color(0, 0, 0, 1), zmax := 32.0, lift := 0.0, order = null, map_w := -1.0, disc = null):
 	if pos.y < gone_y:
 		return
@@ -182,8 +208,8 @@ func put_picture(t: Texture2D, rect: Rect2, src: Rect2, order: float, front := f
 ## that share a texture go out in one draw call. Used for rocks when zoomed
 ## out, where their exact overlap order cannot be seen.
 var ground: Array = []
-func put_ground(t: Texture2D, pos: Vector2, angle: float, tint: Color, zmax: float):
-	ground.append([t.get_rid().get_id(), t, pos, angle, 1.0, tint, zmax, -1.0, null])
+func put_ground(t: Texture2D, pos: Vector2, angle: float, tint: Color, zmax: float, scale := 1.0, map_w := -1.0):
+	ground.append([t.get_rid().get_id(), t, pos, angle, scale, tint, zmax, map_w, null])
 
 var drawn := 0              # voxel quads drawn last frame (dev stats)
 var switches := 0           # texture changes between them (each one is a new draw call)
@@ -218,7 +244,15 @@ func _flush():
 		var ts := t.get_size()
 		if q[7] > 0.0:
 			ts.x = q[7]
+		elif q[7] < -1.0:
+			ts = Vector2(-q[7], -q[7])      # a rock: a second map follows its square one
 		var src := region(ts, zmax * view_tan, q[3])
+		if tint.g > 0.994 and tint.g < 0.998:
+			src = cast_region(ts, zmax, q[3])
+			if q[9] != INF:
+				src = src.intersection(Rect2(src.position.x, -q[9], src.size.x, ts.y))
+				if not src.has_area():
+					continue
 		var u := VOXEL * scale
 		draw_set_transform(q[2], q[3])
 		# alpha: 1 - flash / 2, or under 0.495 a cut-open hull (cut())
@@ -274,6 +308,17 @@ static func region(ts: Vector2, reach: float, a: float) -> Rect2:
 	# not 0) from adding a texel the spare one already covers
 	var lo := (Vector2(minf(0.0, up.x), minf(0.0, up.y)) - Vector2.ONE + Vector2(1e-4, 1e-4)).floor()
 	var hi := (ts + Vector2(maxf(0.0, up.x), maxf(0.0, up.y)) + Vector2.ONE - Vector2(1e-4, 1e-4)).ceil()
+	return Rect2(lo, hi - lo)
+
+## The same for a cast shadow: the footprint stretched away from the sun as
+## far as the tallest voxel throws. The sun is fixed on the screen, and the
+## screen squashes the world (tilt), so the way there is worked out in that.
+func cast_region(ts: Vector2, zmax: float, a: float) -> Rect2:
+	var sq := cos(atan(view_tan))
+	var sun := Vector2(SUN.x, SUN.y / sq).normalized().rotated(-a)
+	var far := -sun * minf(zmax * Vector2(SUN.x, SUN.y).length() / SUN.z, 150.0)
+	var lo := (Vector2(minf(0.0, far.x), minf(0.0, far.y)) - Vector2.ONE).floor()
+	var hi := (ts + Vector2(maxf(0.0, far.x), maxf(0.0, far.y)) + Vector2.ONE).ceil()
 	return Rect2(lo, hi - lo)
 
 ## Anchor points of a sprite in world space.
@@ -348,6 +393,9 @@ class Baked extends Node2D:
 	## (planets/terrain.gd), 2 = channels in a floor (every calm floor). See
 	## art/liquid.gd.
 	var liquid := 0
+	## Last word on the bake's material (a floor lit by another light map than
+	## the live layer's, e.g. a ship's deck): called with it before each bake.
+	var tune := Callable()
 
 	func _init(live_vox: Node2D, r: Rect2, draw: Callable):
 		live = live_vox
@@ -386,6 +434,8 @@ class Baked extends Node2D:
 		vox.material.set_shader_parameter("liquid_bake", liquid)
 		if liquid > 0 and material == null:
 			material = load("res://src/art/liquid.gd").floor_material()
+		if tune.is_valid():
+			tune.call(vox.material)
 		vp.size = Vector2i(ceili(rect.size.x * px.x), ceili(rect.size.y * px.y))
 		holder.scale = px
 		holder.position = -rect.position * px

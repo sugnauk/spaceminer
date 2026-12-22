@@ -12,9 +12,9 @@ import numpy as np
 
 import voxlib as V
 
-RES = 2         # sampling density: shapes are designed in RES=1 units (48 x 48 x 32)
+RES = 3         # sampling density: shapes are designed in RES=1 units (48 x 48 x 36)
 S = 48 * RES    # canonical diameter (x, y) in voxels
-Z = 32 * RES    # canonical depth
+Z = 36 * RES    # canonical depth
 ZC = 15.0       # body centre height (design units)
 
 ROCKS = ("rock1", "rock2", "rock3", "rock4")
@@ -300,28 +300,121 @@ def hexprism(P, base, axis, r, L, root=3.0, tip=0.38):
     return (a >= -root) & (a <= L) & (hexd <= rr + 0.15)
 
 
-def crystal_cluster(P, base, normal, rng, n=(4, 6), r=(1.1, 1.9), L=(6, 11), spread=0.55, up=0.45):
-    """Fan of hex prisms rooted at `base`, leaning out along normal + up: one
-    long central spire and shorter, thinner satellites splayed around it so
-    each tip reads separately from above."""
-    axis0 = unit(unit(normal) + np.array([0, 0, up]))
-    m = np.zeros(P.shape[1:], bool)
-    k = rng.integers(n[0], n[1] + 1)
-    a0 = unit(np.cross(axis0, [0.3, 0.7, 0.2]))
-    b0 = np.cross(axis0, a0)
+def grow_cluster(vol, solid, d, P, base, normal, rng, scale=1.0, n=(5, 8)):
+    """A crystal cluster on a rock: the fan of prisms with bright tips, and a
+    druse of small crystals crusting the rock round its foot."""
+    normal = unit(normal)
+    a0 = unit(np.cross(normal, [0.3, 0.7, 0.2]))
+    b0 = np.cross(normal, a0)
+    axis0 = unit(normal + [0, 0, 0.45])
     phase = rng.uniform(0, math.tau)
+    k = int(rng.integers(n[0], n[1] + 1))
+    prisms = [(np.zeros(3), axis0, 1.75 * scale, 10.5 * scale)]
     for i in range(k):
-        if i == 0:
-            ax, rad, ln, off = axis0, r[1], L[1], np.zeros(3)
-        else:
-            ang = phase + i * math.tau / (k - 1) + rng.uniform(-0.4, 0.4)
-            side = a0 * math.cos(ang) + b0 * math.sin(ang)
-            ax = unit(axis0 + side * spread * rng.uniform(0.7, 1.3))
-            rad = rng.uniform(r[0], r[1] * 0.8)
-            ln = rng.uniform(L[0], L[1] * 0.75)
-            off = side * rng.uniform(1.5, 2.5)
-        m |= hexprism(P, np.asarray(base) + off - axis0 * 1.0, ax, rad, ln, tip=0.42)
-    return m
+        ang = phase + i * math.tau / k + rng.uniform(-0.35, 0.35)
+        side = a0 * math.cos(ang) + b0 * math.sin(ang)
+        prisms.append((side * rng.uniform(1.2, 2.4) * scale, unit(axis0 + side * rng.uniform(0.35, 0.95)),
+                       rng.uniform(0.75, 1.35) * scale, rng.uniform(4.5, 8.0) * scale))
+    for i in range(k * 2):
+        ang, r = rng.uniform(0, math.tau), rng.uniform(2.2, 5.0) * scale
+        side = a0 * math.cos(ang) + b0 * math.sin(ang)
+        prisms.append((side * r, unit(axis0 + side * rng.uniform(0.2, 1.1)), rng.uniform(0.4, 0.75) * scale,
+                       rng.uniform(1.4, 3.0) * scale))
+    base = np.asarray(base, np.float64)
+    for off, ax, rad, ln in prisms:
+        # the foot of each sits on the rock under it, not in the air
+        b = base + off
+        for step in range(10):
+            i, j, z = (int(b[0] * RES + S / 2), int(b[1] * RES + S / 2), int((b[2] + ZC) * RES))
+            if not (0 <= i < S and 0 <= j < S and 0 <= z < Z) or solid[i, j, z]:
+                break
+            b = b - normal * 0.4
+        body = hexprism(P, b, ax, rad, ln, root=2.0, tip=0.4)
+        vol[body & ~solid] = V.M["crystal"]
+        if rad > 0.7:
+            vol[body & ~solid & (dot(local(P, b), ax) > ln * 0.78)] = V.M["core"]
+
+
+def plates(d, P, rng, seed, n=70, step=0.75, crack=0.55):
+    """Break the skin into fractured plates: each stands a little proud of or
+    behind its neighbours, with a split along some of the seams."""
+    q = P + 1.6 * np.stack([fbm(P, 0.12, seed + 60 + i, 2) for i in range(3)])
+    near = np.full(d.shape, 1e9, np.float32)
+    second = near.copy()
+    lift = np.zeros(d.shape, np.float32)
+    for i in range(n):
+        c = rng.normal(0, 1, 3)
+        c = c / np.linalg.norm(c) * rng.uniform(8, 21) * np.array([1, 1, 0.65])
+        w = rng.uniform(0.75, 1.3)
+        e = np.sqrt(((q - c.astype(np.float32)[:, None, None, None]) ** 2).sum(0)) * w
+        closer = e < near
+        second = np.where(closer, near, np.minimum(second, e))
+        lift = np.where(closer, np.float32(rng.uniform(-step, step)), lift)
+        near = np.where(closer, e, near)
+    split = np.clip(1.0 - (second - near) / 0.55, 0, 1) * (fbm(P, 0.09, seed + 66, 2) > -0.05)
+    return d + lift + split * crack * 2.0
+
+
+def pits(d, P, solid, rng, n, r=(0.9, 2.4)):
+    """Small impact pits with a raised lip."""
+    for p, nrm in surface_sites(solid, d, rng, n, minsep=3.5, zmin=0.05):
+        R = rng.uniform(*r) if rng.random() < 0.75 else r[1] * 1.3
+        d = crater(d, P, p, unit(nrm + [0, 0, 0.3]), R, lip=0.55)
+    return d
+
+
+def stones(d, P, solid, rng, n, r=(0.6, 1.7)):
+    """Loose stones resting on the rock."""
+    for p, nrm in surface_sites(solid, d, rng, n, minsep=2.5, zmin=0.45):
+        R = rng.uniform(*r)
+        s = polyhedron(P, p + nrm * R * 0.35, random_normals(rng, 8), [R * rng.uniform(0.75, 1.05) for _ in range(8)])
+        d = union(d, s)
+    return d
+
+
+def box_mean(m, r):
+    """Mean of m over a (2r+1) cube round each voxel."""
+    a = m.astype(np.float32)
+    for ax in range(3):
+        c = np.cumsum(np.pad(a, [(r + 1, r) if i == ax else (0, 0) for i in range(3)], mode="constant"), axis=ax)
+        n = a.shape[ax]
+        a = (np.take(c, np.arange(2 * r + 1, 2 * r + 1 + n), ax) - np.take(c, np.arange(n), ax)) / (2 * r + 1)
+    return a
+
+
+def wear(vol, P, seed, edge="rock4", hollow="rock3", dust=None):
+    """Light worn edges and dark hollows, from how the surface bends; dust
+    settles on the flat tops. Only the skin is painted."""
+    solid = vol != 0
+    skin = solid & (box_mean(solid, 1) < 0.999)
+    bend = box_mean(solid, 4) + 0.05 * fbm(P, 0.2, seed + 70, 2)
+    rock = np.isin(vol, [V.M[m] for m in ("rock1", "rock2", "rock3", "rock4", "rock_metal", "rock_ice")])
+    vol[skin & rock & (bend > 0.62)] = V.M[hollow]
+    vol[skin & rock & (bend < 0.42)] = V.M[edge]
+    if dust:
+        up = np.zeros_like(solid)
+        up[:, :, :-1] = solid[:, :, :-1] & ~solid[:, :, 1:]
+        flat = box_mean(up, 2) > 0.17
+        vol[up & rock & flat & (fbm(P, 0.11, seed + 71, 3) > 0.12)] = V.M[dust]
+
+
+def sky(vol):
+    """How open each column's top is (0..1): the horizon in 16 directions."""
+    occ = vol != 0
+    h = np.where(occ.any(2), vol.shape[2] - np.argmax(occ[:, :, ::-1], axis=2), 0).astype(np.float32)
+    pad = 16
+    H = np.pad(h, pad)
+    out = np.zeros_like(h)
+    n = h.shape[0]
+    for k in range(16):
+        a = k * math.tau / 16
+        rise = np.zeros_like(h)
+        for s in (1, 2, 3, 5, 7, 10, 14):
+            dx, dy = int(round(math.cos(a) * s)), int(round(math.sin(a) * s))
+            H2 = H[pad + dx:pad + dx + n, pad + dy:pad + dy + n]
+            rise = np.maximum(rise, (H2 - h) / math.hypot(dx, dy))
+        out += rise / np.sqrt(1 + rise * rise)
+    return np.clip(1.0 - out / 16 * 1.15, 0.2, 1.0) * (h > 0)
 
 
 def surface_sites(solid, d, rng, n, minsep=9.0, zmin=0.25, exclude=()):

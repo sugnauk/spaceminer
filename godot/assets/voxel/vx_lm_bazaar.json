@@ -1,10 +1,10 @@
 {
  "name": "vx_lm_bazaar",
  "voxel": 1.5,
- "w": 106,
- "h": 88,
+ "w": 210,
+ "h": 174,
  "pad": 1,
- "depth": 36,
+ "depth": 72,
  "volume_atlas": true,
  "anchors": {
   "lights": [
@@ -285,5 +285,6 @@
   ]
  },
  "parts": {},
- "beacon_z": 35
+ "beacon_z": 35,
+ "fine": 0.5
 }

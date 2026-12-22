@@ -1,10 +1,10 @@
 {
  "name": "vx_build_scaffold",
  "voxel": 1.5,
- "w": 72,
- "h": 42,
+ "w": 142,
+ "h": 82,
  "pad": 1,
- "depth": 24,
+ "depth": 45,
  "volume_atlas": true,
  "anchors": {
   "sparks": [
@@ -56,5 +56,6 @@
    ]
   ]
  },
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

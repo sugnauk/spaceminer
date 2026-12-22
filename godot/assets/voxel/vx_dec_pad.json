@@ -1,10 +1,10 @@
 {
  "name": "vx_dec_pad",
  "voxel": 1.5,
- "w": 30,
- "h": 30,
+ "w": 58,
+ "h": 58,
  "pad": 1,
- "depth": 12,
+ "depth": 15,
  "volume_atlas": true,
  "anchors": {
   "pads": [
@@ -56,5 +56,6 @@
    ]
   ]
  },
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

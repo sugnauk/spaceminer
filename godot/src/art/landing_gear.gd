@@ -123,8 +123,9 @@ static func sink(v, model: String, sc: float) -> float:
 	return SINK * LEG_FINE * sc * float(spec(v, model).k)
 
 ## Every leg of a hull at pos, turned ang: [middle of its model, its angle,
-## its foot, hinge], on the ground plane.
-static func stand(v, model: String, pos: Vector2, ang: float, sc: float) -> Array:
+## its foot, hinge], on the ground plane. clear: a deck laid open inside the
+## hull, which the legs step out of (across it only) as far as they reach in.
+static func stand(v, model: String, pos: Vector2, ang: float, sc: float, clear := Rect2()) -> Array:
 	var sp := spec(v, model)
 	var u: float = LEG_FINE * sc * float(sp.k)
 	var out: Array = []
@@ -133,12 +134,19 @@ static func stand(v, model: String, pos: Vector2, ang: float, sc: float) -> Arra
 		var a: float = ang + side * PI * 0.5 - side * signf(float(l[0])) * SPLAY
 		var root: Vector2 = pos + (Vector2(l[0], l[1]) * sc).rotated(ang)
 		var mid := root - Vector2.from_angle(a) * (SHOULDER.x + 5.0) * u
+		if clear.has_area():
+			var inner := mid + Vector2.from_angle(a) * (SHOULDER.x - 4.0) * u
+			var off := Vector2.ZERO
+			if clear.has_point(Vector2(clear.get_center().x, inner.y)):
+				off.x = minf(0.0, clear.position.x - inner.x) if inner.x < clear.get_center().x else maxf(0.0, clear.end.x - inner.x)
+			mid += off
+			root += off
 		out.append([mid, a, mid + Vector2.from_angle(a) * FOOT * u, root])
 	return out
 
 ## The legs. k: 0 folded away .. 1 down. up: how high the hull is over where
 ## it stands when parked; base: the ground there; order: the hull's own.
-static func draw(v, model: String, pos: Vector2, ang: float, sc: float, k: float, up: float, base: float, order: float, tint := Color(0, 0, 0, 1)):
+static func draw(v, model: String, pos: Vector2, ang: float, sc: float, k: float, up: float, base: float, order: float, tint := Color(0, 0, 0, 1), clear := Rect2()):
 	if k <= 0.02 or not v.has_sprite("vx_gear_leg_0"):
 		return
 	var sc_l: float = sc * float(spec(v, model).k)
@@ -150,17 +158,17 @@ static func draw(v, model: String, pos: Vector2, ang: float, sc: float, k: float
 		f += n
 		load = float(n) / (LOADED - DOWN)
 	var lift := base + maxf(0.0, up - s * (1.0 - load))
-	for l in stand(v, model, pos, ang, sc):
+	for l in stand(v, model, pos, ang, sc, clear):
 		var out := Vector2.from_angle(float(l[1]))
 		v.put("vx_gear_leg_%d" % f, l[0], float(l[1]), sc_l, tint, lift, order + (0.4 if out.y > 0.5 else -0.4))
 
 ## The deck clamps on the feet: k 0 open (flush in the deck) .. 1 shut.
-static func clamps(v, model: String, pos: Vector2, ang: float, sc: float, k: float, base: float, order: float, tint := Color(0, 0, 0, 1)):
+static func clamps(v, model: String, pos: Vector2, ang: float, sc: float, k: float, base: float, order: float, tint := Color(0, 0, 0, 1), clear := Rect2()):
 	if not v.has_sprite("vx_gear_clamp_0"):
 		return
 	var cs: float = sc * float(spec(v, model).k)
 	var f := clampi(int(round(k * (CLAMP_F - 1))), 0, CLAMP_F - 1)
-	for l in stand(v, model, pos, ang, sc):
+	for l in stand(v, model, pos, ang, sc, clear):
 		v.put("vx_gear_clamp_0", l[2], 0.0, cs, tint, base, minf(order - 1.0, float(l[2].y) - 14.0 * cs))
 		if f > 0:
 			v.put("vx_gear_clamp_%d" % f, l[2], 0.0, cs, tint, base, order + 0.45)

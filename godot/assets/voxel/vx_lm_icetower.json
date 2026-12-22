@@ -1,10 +1,10 @@
 {
  "name": "vx_lm_icetower",
  "voxel": 1.5,
- "w": 84,
- "h": 80,
+ "w": 166,
+ "h": 158,
  "pad": 1,
- "depth": 40,
+ "depth": 80,
  "volume_atlas": true,
  "anchors": {
   "lights": [
@@ -93,5 +93,6 @@
   ]
  },
  "parts": {},
- "beacon_z": 39
+ "beacon_z": 39,
+ "fine": 0.5
 }

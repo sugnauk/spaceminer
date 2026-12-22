@@ -1,10 +1,10 @@
 {
  "name": "vx_struct_power",
  "voxel": 1.5,
- "w": 66,
- "h": 54,
+ "w": 130,
+ "h": 106,
  "pad": 1,
- "depth": 36,
+ "depth": 61,
  "volume_atlas": true,
  "anchors": {
   "core": [
@@ -73,5 +73,6 @@
   ]
  },
  "parts": {},
- "notes": "anchors: core (reactor glow light, warm yellow), steam (cooling tower mouths), lights (blink), windows."
+ "notes": "anchors: core (reactor glow light, warm yellow), steam (cooling tower mouths), lights (blink), windows.",
+ "fine": 0.5
 }
