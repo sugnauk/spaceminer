@@ -1,0 +1,12 @@
+{
+ "name": "vx_gfx_scatterhawk_m4",
+ "voxel": 1.5,
+ "w": 60,
+ "h": 60,
+ "pad": 1,
+ "depth": 34,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5
+}

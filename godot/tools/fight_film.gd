@@ -2,7 +2,10 @@ extends SceneTree
 ## Dev tool: an on-foot gunfight moment by moment. Boards a site, puts you
 ## in a room with a crew that shoots back, holds the trigger, and saves a
 ## strip of frames zoomed in on the fight. Run under xvfb-run:
-##   godot --path godot --fixed-fps 60 -s res://tools/fight_film.gd -- out.png <gun> [crew: guard, bandit, rust, husk] [zoom] [frames, e.g. 2,6,12,20]
+##   godot --path godot --fixed-fps 60 -s res://tools/fight_film.gd -- out.png <gun> [crew: guard, bandit, rust, husk] [zoom] [frames, e.g. 2,6,12,20] [reload]
+## reload: puts a fresh magazine in instead of firing. calm: they don't
+## shoot back. An out ending in / is a folder that gets every frame of a span
+## (frames "0-80", every other one) as pictures, for a clip.
 
 var game: Node
 var frame := 0
@@ -12,6 +15,8 @@ var crew := "guard"
 var zoom := 2.4
 var times: Array = [2, 7, 14, 26, 40, 58]
 var strip: Array = []
+var reload := false
+var calm := false
 var room
 var stand: Array = []            # they hold their ground, so the frames compare
 
@@ -25,7 +30,11 @@ func _initialize():
 		crew = a[2]
 	if a.size() > 3:
 		zoom = float(a[3])
-	if a.size() > 4:
+	reload = a.size() > 5 and "reload" in a[5]
+	calm = a.size() > 5 and "calm" in a[5]
+	if a.size() > 4 and "-" in a[4]:
+		times = range(int(a[4].get_slice("-", 0)), int(a[4].get_slice("-", 1)), 2)
+	elif a.size() > 4:
 		times = Array(a[4].split(",")).map(func(x): return int(x))
 	root.size = Vector2i(960, 600)
 	var main: Node = load("res://main.tscn").instantiate()
@@ -89,13 +98,21 @@ func _process(_dt: float) -> bool:
 	var tg: Vector2 = room.player.p + Vector2(100, 0)
 	for i in range(stand.size()):
 		room.enemies[i].p = stand[i]
+		if calm:
+			room.enemies[i].cool = 9.0
 	for e in room.enemies:
 		if not e.dead and e.p.x > 0:
 			tg = e.p
 			break
 	root.warp_mouse(room.world.position + tg * room.world.scale)
 	room.aim = (tg - room.player.p).normalized()
-	if f >= 0:
+	game.controls.device = "pad"      # the mouse has no say in where you aim
+	room.player.face = room.aim.angle()
+	if reload and f >= 0:
+		if f == 0:
+			room.player.ammo = 0
+			room.player.reload = float(room.stats().reload)
+	elif f >= 0:
 		room.player.ammo = maxi(int(room.player.ammo), 2)
 		room.fire()
 	if times.has(f - 1):
@@ -103,6 +120,8 @@ func _process(_dt: float) -> bool:
 		var c := Vector2i(root.size) / 2
 		var w := Vector2i(int(960 / zoom), int(600 / zoom))
 		strip.append(im.get_region(Rect2i(c - w / 2 + Vector2i(40, 0), w)))
+		if out.ends_with("/"):
+			strip[-1].save_jpg(out + "%03d.jpg" % (strip.size() - 1), 0.95)
 	if strip.size() == times.size():
 		var w: int = strip[0].get_width()
 		var h: int = strip[0].get_height()
@@ -110,7 +129,8 @@ func _process(_dt: float) -> bool:
 		var sheet := Image.create(w * cols, h * int(ceil(float(strip.size()) / cols)), false, strip[0].get_format())
 		for i in range(strip.size()):
 			sheet.blit_rect(strip[i], Rect2i(0, 0, w, h), Vector2i(w * (i % cols), h * (i / cols)))
-		sheet.save_png(out)
+		if not out.ends_with("/"):
+			sheet.save_png(out)
 		OS.kill(OS.get_process_id())
 		return true
 	return false

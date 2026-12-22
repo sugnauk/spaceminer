@@ -1,0 +1,12 @@
+{
+ "name": "vx_gfx_longbow_r2",
+ "voxel": 1.5,
+ "w": 72,
+ "h": 18,
+ "pad": 1,
+ "depth": 16,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5
+}
