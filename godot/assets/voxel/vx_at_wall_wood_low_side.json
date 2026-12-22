@@ -1,11 +1,12 @@
 {
  "name": "vx_at_wall_wood_low_side",
  "voxel": 1.5,
- "w": 6,
- "h": 18,
+ "w": 14,
+ "h": 34,
  "pad": 1,
- "depth": 7,
+ "depth": 19,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

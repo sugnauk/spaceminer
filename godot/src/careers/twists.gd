@@ -128,12 +128,16 @@ func ships(o: Dictionary) -> Array:
 			out.append(s)
 	return out
 
+## Raiders are pirates, unless the job is against the Clans themselves.
+func _ship(o: Dictionary, wi: int, fac: String, cls: String, p: Vector2) -> Dictionary:
+	return g.jobs._raider(o, wi, cls, p) if fac == "rust" else g.combat.spawn(wi, fac, cls, p)
+
 func _spawn(o: Dictionary, wi: int, fac: String, n: int, at: Vector2, guard: bool) -> Array:
 	var tier := int(o.get("tier", 0))
 	var out: Array = []
 	for k in range(n):
 		var cls := "fighter" if k == 0 or tier < 2 else "corvette"
-		var s: Dictionary = g.combat.toughen(g.combat.spawn(wi, fac, cls, at + Vector2.from_angle(TAU * k / maxf(1.0, n)) * 70.0), tier, false)
+		var s: Dictionary = g.combat.toughen(_ship(o, wi, fac, cls, at + Vector2.from_angle(TAU * k / maxf(1.0, n)) * 70.0), tier, false)
 		s.home = o.get("site", at)
 		s.aggro = true
 		s.twist = int(o.id)

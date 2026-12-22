@@ -50,6 +50,14 @@ New and redone hulls use `fine_kit.Hull` in `fine_hulls.py`: about twice the vox
 
 Ships must feel real and used (Angus, 2026-12-22): clean shapes first, then years of work on top. Give every hull an entry in `USED` (`fine_hulls.py`): `fine_wear.busy()` adds pipes, hatches, machinery and patches, `fine_wear.wear()` adds seams, dirt, chips, rust and soot. No random speckle by hand.
 
+## Crews (police, pirates, hunters)
+
+Built by `fine_crews.py`, approved by Angus. Police: white, blue and navy, a
+chequer band, red and blue beacons. Pirates: black and rust, war red and bone,
+orange engines, only a small painted emblem. Hunters: gunmetal and bronze with
+amber light. Strong shapes that could be real ships (jaws, blades, booms),
+never a literal skull or monster.
+
 ## Model requirements
 
 - Output names are `vx_ship_<key>`, exported with `m.export(name, blend=not fast, preview=not fast)` as in `hulls_t13.py`.

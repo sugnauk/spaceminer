@@ -230,7 +230,7 @@ func risk(wi: int) -> float:
 func raid(wi: int, h: Dictionary):
 	var n := 2 + int(g.universe.security_of_planet(wi) == "outer")
 	for i in range(n):
-		var r: Dictionary = g.combat.spawn(wi, "rust", ["fighter", "gunship", "corvette"][i % 3], h.p + Vector2.from_angle(rng.randf() * TAU) * 650.0)
+		var r: Dictionary = g.combat.spawn_pirate(wi, ["fighter", "gunship", "corvette"][i % 3], h.p + Vector2.from_angle(rng.randf() * TAU) * 650.0)
 		r.aggro = true
 		r.prey = int(h.id)
 	g.combat.alert("Raiders going for your hauler!", Color("#ff6a5a"))

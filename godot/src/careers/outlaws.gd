@@ -324,7 +324,7 @@ func spawn(o: Dictionary):
 	var wi := int(o.wi)
 	var tier := int(o.tier)
 	var at: Vector2 = o.p
-	var a: Dictionary = g.combat.spawn(wi, "rust", str(o.cls), at)
+	var a: Dictionary = g.combat.spawn_pirate(wi, str(o.cls), at)
 	a.aggro = true
 	a.outlaw = true
 	a.outlaw_id = int(o.id)
@@ -333,7 +333,7 @@ func spawn(o: Dictionary):
 	a.max_hp = float(g.combat.max_hp("rust", str(o.cls))) * float(ACE_HP[tier])
 	var n: int = (o.wings as Array).size()
 	for i in range(n):
-		var e: Dictionary = g.combat.spawn(wi, "rust", str(WING_CLS[tier]), at + Vector2.from_angle(TAU * i / maxf(1.0, n)) * 80.0)
+		var e: Dictionary = g.combat.spawn_pirate(wi, str(WING_CLS[tier]), at + Vector2.from_angle(TAU * i / maxf(1.0, n)) * 80.0)
 		e.aggro = true
 		e.outlaw = true
 		e.home = at
