@@ -100,7 +100,8 @@ func _ground():
 			g.S.current = wi
 			for i in range(30):
 				var o: Dictionary = g.ground.surface_offer()
-				if not o.is_empty() and str(o.type) == "clear":
+				# daylight on a desert: camps and bunkers are lit for a mission
+				if not o.is_empty() and str(o.type) == "clear" and str(g.sites.site(str(o.site_key)).get("ptype", "")) == "desert" and not str(g.sites.site(str(o.site_key)).get("kind", "")) in ["camp", "bunker", "cave", "crash"]:
 					o.night = false
 					o.erase("mtwist")
 					g.ground.st().active = o
