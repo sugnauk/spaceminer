@@ -2911,7 +2911,8 @@ func roll_piece(any_maker: bool) -> String:
 		return ""
 	var sl: String = ["helmet", "torso", "legs", "legs", "helmet"][rng.randi() % 5]
 	if any_maker and rng.randf() < 0.15:
-		return "suit:pack:" + str(Suits.PACK_ORDER[mini(rng.randi() % 3, tier)])
+		var small: Array = Suits.PACK_ORDER.filter(func(k): return int(Suits.PACKS[k].cls) == 0 and float(Suits.PACKS[k].price) <= [400.0, 900.0, 1100.0][clampi(tier, 0, 2)])
+		return "suit:pack:" + str(small[rng.randi() % small.size()])
 	return "suit:%s:%s" % [sl, str(pool[rng.randi() % pool.size()])]
 
 static func merge(its: Array) -> Array:

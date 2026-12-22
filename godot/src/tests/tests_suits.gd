@@ -135,6 +135,13 @@ func test_catalogue():
 	for k in Suits.PACK_ORDER:
 		if not FileAccess.file_exists("res://assets/voxel/vx_chr_pack_%s.json" % k):
 			missing.append(k)
+	ok(Suits.PACK_ORDER.size() == Suits.PACKS.size(), "the order lists every backpack")
+	var same := true                           # a style is only a look: a size is the same pack in every style
+	for z in [["s", "satchel"], ["m", "fieldpack"], ["l", "mule"]]:
+		for st in ["stealth", "explorer", "scavenger", "battle", "beast"]:
+			for f in ["cls", "slots", "price", "guns"]:
+				same = same and Suits.PACKS["%s_%s" % [st, z[0]]][f] == Suits.PACKS[z[1]][f]
+	ok(same, "five styles of backpack, each in three sizes with the old packs' numbers")
 	# every torso piece, armour or clothes, brings its arms in every pose
 	var Personal := preload("res://src/onfoot/personal.gd")
 	for k in Suits.SET_ORDER + Personal.TORSO.keys():

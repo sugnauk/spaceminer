@@ -99,15 +99,34 @@ const SET_ORDER := [
 ]
 
 ## Backpacks: key -> {name, cls, slots, price, guns}. guns: big guns you
-## can carry slung on your back (2 for a pack with a weapon mount).
+## can carry slung on your back (2 for a pack with a weapon mount). The ones
+## named <style>_<size> come in a style per kind of armour (CATS); a style is
+## only a look, the size sets the slots, guns, price and weight.
 const PACKS := {
 	"satchel": {"name": "Runner satchel", "cls": 0, "slots": 6, "price": 400.0, "guns": 1},
 	"harness": {"name": "Gunrunner harness", "cls": 0, "slots": 3, "price": 900.0, "guns": 2},
 	"sling": {"name": "Courier sling", "cls": 0, "slots": 8, "price": 1100.0, "guns": 1},
 	"fieldpack": {"name": "Field pack", "cls": 1, "slots": 10, "price": 1800.0, "guns": 2},
 	"mule": {"name": "Mule frame", "cls": 2, "slots": 16, "price": 4200.0, "guns": 2},
+	"stealth_s": {"name": "Shadow pack, small", "cls": 0, "slots": 6, "price": 400.0, "guns": 1},
+	"stealth_m": {"name": "Shadow pack, medium", "cls": 1, "slots": 10, "price": 1800.0, "guns": 2},
+	"stealth_l": {"name": "Shadow pack, large", "cls": 2, "slots": 16, "price": 4200.0, "guns": 2},
+	"explorer_s": {"name": "Trail pack, small", "cls": 0, "slots": 6, "price": 400.0, "guns": 1},
+	"explorer_m": {"name": "Trail pack, medium", "cls": 1, "slots": 10, "price": 1800.0, "guns": 2},
+	"explorer_l": {"name": "Trail pack, large", "cls": 2, "slots": 16, "price": 4200.0, "guns": 2},
+	"scavenger_s": {"name": "Salvage pack, small", "cls": 0, "slots": 6, "price": 400.0, "guns": 1},
+	"scavenger_m": {"name": "Salvage pack, medium", "cls": 1, "slots": 10, "price": 1800.0, "guns": 2},
+	"scavenger_l": {"name": "Salvage pack, large", "cls": 2, "slots": 16, "price": 4200.0, "guns": 2},
+	"battle_s": {"name": "Assault pack, small", "cls": 0, "slots": 6, "price": 400.0, "guns": 1},
+	"battle_m": {"name": "Assault pack, medium", "cls": 1, "slots": 10, "price": 1800.0, "guns": 2},
+	"battle_l": {"name": "Assault pack, large", "cls": 2, "slots": 16, "price": 4200.0, "guns": 2},
+	"beast_s": {"name": "Ribcage pack, small", "cls": 0, "slots": 6, "price": 400.0, "guns": 1},
+	"beast_m": {"name": "Ribcage pack, medium", "cls": 1, "slots": 10, "price": 1800.0, "guns": 2},
+	"beast_l": {"name": "Ribcage pack, large", "cls": 2, "slots": 16, "price": 4200.0, "guns": 2},
 }
-const PACK_ORDER := ["satchel", "harness", "sling", "fieldpack", "mule"]
+const PACK_ORDER := ["satchel", "harness", "sling", "fieldpack", "mule",
+	"stealth_s", "stealth_m", "stealth_l", "explorer_s", "explorer_m", "explorer_l", "scavenger_s", "scavenger_m", "scavenger_l",
+	"battle_s", "battle_m", "battle_l", "beast_s", "beast_m", "beast_l"]
 
 ## Older armour (before v0.35) keeps working as torso / helmet pieces with
 ## a class: key -> class.

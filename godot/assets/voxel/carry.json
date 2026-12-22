@@ -13,13 +13,13 @@
  },
  "bastion": {
   "hip": 3,
-  "pack": 0,
+  "pack": 1,
   "sling": 8,
   "sling2": 8
  },
  "blackout": {
   "hip": 2,
-  "pack": 0,
+  "pack": 1,
   "sling": 4,
   "sling2": 4
  },
@@ -37,25 +37,25 @@
  },
  "brace": {
   "hip": 3,
-  "pack": 0,
+  "pack": 1,
   "sling": 6,
   "sling2": 6
  },
  "breacher": {
   "hip": 2,
-  "pack": 0,
+  "pack": 1,
   "sling": 5,
   "sling2": 5
  },
  "bull": {
   "hip": 4,
-  "pack": 0,
+  "pack": 1,
   "sling": 3,
   "sling2": 3
  },
  "bulwark": {
   "hip": 3,
-  "pack": 0,
+  "pack": 1,
   "sling": 8,
   "sling2": 8
  },
@@ -73,13 +73,13 @@
  },
  "cobra": {
   "hip": 2,
-  "pack": 0,
+  "pack": 1,
   "sling": 3,
   "sling2": 3
  },
  "colossus": {
   "hip": 3,
-  "pack": 0,
+  "pack": 1,
   "sling": 8,
   "sling2": 8
  },
@@ -91,13 +91,13 @@
  },
  "courier": {
   "hip": 3,
-  "pack": 0,
+  "pack": 1,
   "sling": 2,
   "sling2": 2
  },
  "dockhand": {
   "hip": 3,
-  "pack": 0,
+  "pack": 1,
   "sling": 2,
   "sling2": 2
  },
@@ -190,31 +190,31 @@
  },
  "foxfire": {
   "hip": 3,
-  "pack": 0,
+  "pack": 1,
   "sling": 9,
   "sling2": 9
  },
  "heavy": {
   "hip": 3,
-  "pack": 0,
+  "pack": 1,
   "sling": 4,
   "sling2": 4
  },
  "hoodie": {
   "hip": 1,
-  "pack": 0,
+  "pack": 1,
   "sling": 4,
   "sling2": 4
  },
  "imp": {
   "hip": 3,
-  "pack": 0,
+  "pack": 1,
   "sling": 5,
   "sling2": 5
  },
  "jacket": {
   "hip": 1,
-  "pack": 0,
+  "pack": 1,
   "sling": 2,
   "sling2": 2
  },
@@ -226,7 +226,7 @@
  },
  "light": {
   "hip": 1,
-  "pack": 0,
+  "pack": 1,
   "sling": 2,
   "sling2": 2
  },
@@ -238,43 +238,43 @@
  },
  "mako": {
   "hip": 2,
-  "pack": 0,
+  "pack": 1,
   "sling": 5,
   "sling2": 5
  },
  "mantis": {
   "hip": 2,
-  "pack": 0,
+  "pack": 1,
   "sling": 3,
   "sling2": 3
  },
  "marine": {
   "hip": 3,
-  "pack": 0,
+  "pack": 1,
   "sling": 8,
   "sling2": 8
  },
  "medium": {
   "hip": 1,
-  "pack": 0,
+  "pack": 1,
   "sling": 3,
   "sling2": 3
  },
  "mirage": {
   "hip": 2,
-  "pack": 0,
+  "pack": 1,
   "sling": 5,
   "sling2": 5
  },
  "nightblade": {
   "hip": 2,
-  "pack": 0,
+  "pack": 1,
   "sling": 4,
   "sling2": 4
  },
  "nightjar": {
   "hip": 3,
-  "pack": 0,
+  "pack": 1,
   "sling": 3,
   "sling2": 3
  },
@@ -289,6 +289,42 @@
   "pack": 0,
   "sling": 1,
   "sling2": 1
+ },
+ "pack_battle_l": {
+  "sling": 10,
+  "sling2": 10
+ },
+ "pack_battle_m": {
+  "sling": 9,
+  "sling2": 9
+ },
+ "pack_battle_s": {
+  "sling": 7,
+  "sling2": 7
+ },
+ "pack_beast_l": {
+  "sling": 10,
+  "sling2": 10
+ },
+ "pack_beast_m": {
+  "sling": 9,
+  "sling2": 9
+ },
+ "pack_beast_s": {
+  "sling": 7,
+  "sling2": 7
+ },
+ "pack_explorer_l": {
+  "sling": 10,
+  "sling2": 10
+ },
+ "pack_explorer_m": {
+  "sling": 9,
+  "sling2": 9
+ },
+ "pack_explorer_s": {
+  "sling": 8,
+  "sling2": 8
  },
  "pack_fieldpack": {
   "sling": 12,
@@ -306,19 +342,43 @@
   "sling": 9,
   "sling2": 9
  },
+ "pack_scavenger_l": {
+  "sling": 10,
+  "sling2": 10
+ },
+ "pack_scavenger_m": {
+  "sling": 8,
+  "sling2": 8
+ },
+ "pack_scavenger_s": {
+  "sling": 6,
+  "sling2": 6
+ },
  "pack_sling": {
   "sling": 11,
   "sling2": 11
  },
+ "pack_stealth_l": {
+  "sling": 8,
+  "sling2": 8
+ },
+ "pack_stealth_m": {
+  "sling": 7,
+  "sling2": 7
+ },
+ "pack_stealth_s": {
+  "sling": 5,
+  "sling2": 5
+ },
  "poncho": {
   "hip": 4,
-  "pack": 0,
+  "pack": 1,
   "sling": 3,
   "sling2": 3
  },
  "puffer": {
   "hip": 2,
-  "pack": 0,
+  "pack": 1,
   "sling": 2,
   "sling2": 2
  },
@@ -330,7 +390,7 @@
  },
  "ram": {
   "hip": 3,
-  "pack": 0,
+  "pack": 1,
   "sling": 3,
   "sling2": 3
  },
@@ -342,19 +402,19 @@
  },
  "ronin": {
   "hip": 2,
-  "pack": 0,
+  "pack": 1,
   "sling": 5,
   "sling2": 5
  },
  "scav": {
   "hip": 3,
-  "pack": 0,
+  "pack": 1,
   "sling": 7,
   "sling2": 7
  },
  "scrapmail": {
   "hip": 3,
-  "pack": 0,
+  "pack": 1,
   "sling": 5,
   "sling2": 5
  },
@@ -366,13 +426,13 @@
  },
  "shinobi": {
   "hip": 2,
-  "pack": 0,
+  "pack": 1,
   "sling": 5,
   "sling2": 5
  },
  "slagplate": {
   "hip": 3,
-  "pack": 0,
+  "pack": 1,
   "sling": 6,
   "sling2": 6
  },
@@ -384,7 +444,7 @@
  },
  "static": {
   "hip": 2,
-  "pack": 0,
+  "pack": 1,
   "sling": 4,
   "sling2": 4
  },
@@ -396,19 +456,19 @@
  },
  "talon": {
   "hip": 2,
-  "pack": 0,
+  "pack": 1,
   "sling": 3,
   "sling2": 3
  },
  "tiburon": {
   "hip": 2,
-  "pack": 0,
+  "pack": 1,
   "sling": 5,
   "sling2": 5
  },
  "vector": {
   "hip": 2,
-  "pack": 0,
+  "pack": 1,
   "sling": 6,
   "sling2": 6
  },
@@ -426,13 +486,13 @@
  },
  "widow": {
   "hip": 2,
-  "pack": 0,
+  "pack": 1,
   "sling": 4,
   "sling2": 4
  },
  "wisp": {
   "hip": 2,
-  "pack": 0,
+  "pack": 1,
   "sling": 5,
   "sling2": 5
  }
