@@ -1,5 +1,6 @@
 """Helix Dynamics ships (v0.24 brand rework, see BRANDS.md): Sparrow (small
-scout), Seeker (M long-range scanner), Nomad (M explorer), Lifeline (M
+scout), Seeker (M long-range scanner), the
+Nomad is in fine_hulls.py; Lifeline (M
 medical / rescue) and Eclipse (Helix x Umbra M stealth explorer). Run from
 the repo root:
 
@@ -36,7 +37,6 @@ from kit_hulls_t13 import sym, nav_lamps, cargo_points  # noqa: E402
 M_PER_VOX = {
     "vx_ship_sparrow": 0.18,
     "vx_ship_seeker": 0.27,
-    "vx_ship_nomad": 0.27,
     "vx_ship_lifeline": 0.27,
     "vx_ship_eclipse": 0.27,
 }
@@ -196,96 +196,6 @@ def seeker():
     m.anchor("tractor", 0, 0)
     nav_lamps(m, -5.5, 22.0, -46.5, 0, zt=None)
     cargo_points(m, [(-28, 14), (-28, -14), (2, 13), (2, -13), (-36, 20), (-36, -20)])
-    return m
-
-
-# --------------------------------------------------------------- nomad
-
-
-def nomad():
-    """M explorer, 104 long at 0.27 m/vox: a broad manta lifting body with a
-    raised spine, a wraparound panoramic canopy, a dorsal habitat module
-    with an observation dome, upturned cyan-edged winglets, twin pylon
-    nacelles and landing-pad blisters."""
-    m = V.Model(104, 64, 30)
-    # manta lifting body (thin lens cross-section, wide curved planform)
-    X.body(m, [(-48, 16.0, 5.0, 7.0, 8.5), (-40, 27.0, 4.0, 7.0, 9.5), (-24, 29.0, 3.0, 7.0, 10.0),
-               (-4, 27.0, 3.0, 7.0, 10.5), (16, 21.0, 3.5, 7.0, 10.5), (34, 12.5, 4.5, 7.0, 9.5),
-               (45, 5.5, 5.5, 7.0, 8.5), (51, 1.2, 6.5, 7.0, 7.5)], "helix_white", p=2.0)
-    # trailing edge sweeps forward to the tips (manta / arrow planform)
-    x, y = m.xy()
-    ay = np.abs(y)
-    te = np.where(ay < 8, -60, -45 + (ay - 8) * 0.95)
-    m.carve(np.broadcast_to(x < te, (m.sx, m.sy))[:, :, None] & np.ones(m.sz, bool)[None, None, :])
-    # raised spine fuselage
-    X.body(m, [(-47, 6.0, 5.0, 9.0, 13.0), (-30, 8.5, 4.0, 9.0, 15.5), (0, 9.0, 4.0, 9.0, 16.0),
-               (24, 8.0, 4.5, 9.0, 15.0), (36, 5.0, 5.5, 8.5, 12.0), (44, 2.0, 6.5, 8.0, 9.5)], "helix_white", p=2.4)
-    X.body(m, [(-40, 6.0, 1.0, 4.0, 5.0), (0, 10.0, 0.0, 3.5, 4.5), (30, 5.0, 2.0, 4.0, 5.0)], "helix_white2", p=2.2)
-    x, y = m.xy()
-    lens = X.white_top(m) & (m.heights() <= 11)
-    # panelled lifting-body skin: offset plates, seams and a few dark gaps
-    ix = np.floor((x + 52) / 9)
-    iy = np.floor((np.abs(y) - 9.5) / 5.0)
-    plate = lens & (np.abs(y) > 9.5) & (np.mod(ix + iy, 3) == 0)
-    m.paint_top(plate, "helix_white2")
-    m.paint_top(lens & (np.abs(y) > 9.5) & ((np.mod(x + 52, 9) < 0.6) | (np.mod(np.abs(y) - 9.5, 5.0) < 0.6))
-                & (np.mod(np.floor(x + np.abs(y)), 3) == 0), "helix_white2")
-    m.paint_top(plate & (np.mod(x + 52, 9) > 8.0) & (np.mod(np.floor(np.abs(y)), 2) == 0), "dark")
-    # cyan sweep line along the lifting body and a darker leading edge
-    for s in (1, -1):
-        X.stripe(m, -26, 44, lambda xx, s=s: s * X.pchip([(-26, 25.0), (-4, 24.0), (16, 18.5), (34, 10.5), (44, 4.0)], xx),
-                 "helix_cyan", width=1.2, mask=lens)
-        X.stripe(m, -38, 20, lambda xx, s=s: s * X.pchip([(-38, 17.0), (-10, 19.5), (20, 15.0)], xx),
-                 "helix_white2", width=1.0, mask=lens)
-        # landing-pad blisters and gear doors
-        for (px, py) in ((-28, 18), (10, 13)):
-            X.blister(m, px, py * s, 1.8, mat="helix_white2", glow="lamp_amber")
-            m.paint_top(H.ring(rect(m, px - 3, px + 3, *sym(s, py - 3, py + 3))) & lens, "helix_white2")
-        # upturned winglets
-        X.fin(m, [(-26, 8), (-14, 8), (-19, 15), (-25, 15.5)], 25.5 * s, thick=1.0, cant=0.5 * s, z_root=8,
-              tip="helix_glow")
-        # pylon nacelles on the trailing edge
-        blk(m, -40, -28, *sym(s, 11, 15), 8, 11, "helix_white2")
-        X.nacelle(m, -46, -22, 13.0 * s, 12.0, 3.2, bands=(0.25, 0.55))
-        # wing-root survey lasers
-        t = X.laser(m, 18, 27, 14.0 * s, 6.0, r=0.8)
-        m.anchor("muzzle", t, 14.0 * s)
-        # small solar strips on the outer wing
-        pan = lens & (x > -24) & (x < -8) & (np.abs(y * s - 23) < 2.6)
-        m.paint_top(pan, "solar")
-        m.paint_top(pan & H.grid_mod(m, "x", 3), "solar_line")
-    # --- panoramic canopy -------------------------------------------------
-    X.canopy(m, 27.0, 0, 14, 10.0, 6.8, 5.5, ribs=(-4.0, 2.5), seed=21)
-    m.anchor("seat", 26.0, 0)
-    # --- dorsal habitat module with observation dome ------------------------
-    X.body(m, [(-34, 2.0, 14, 16, 17), (-30, 7.0, 14, 16, 21.0), (-6, 7.5, 14, 16, 21.5), (4, 6.0, 14, 16, 20.0),
-               (10, 2.0, 14, 16, 17)], "helix_white", p=2.6)
-    X.canopy(m, -6.0, 0, 21, 4.5, 4.0, 3.5, ribs=(), glow_cells=0.3, seed=22, shade=False)
-    hab = X.white_top(m) & (m.heights() >= 19)
-    m.paint_top(hab & (np.abs(np.abs(y) - 5.0) < 0.6), "helix_cyan")
-    X.top_seams(m, [-24.5, -16.5, 1.5])
-    m.paint_top(hab & (x > -29) & (x < -25) & (np.abs(y) < 3.5), "orange")
-    m.paint_top(hab & (x > -29) & (x < -25) & (np.abs(y) < 3.5) & H.grid_mod(m, "y", 3), "orange2")
-    K.dish(m, -19.5, 2.5, 21, r=1.8, mat="helix_white2")
-    H.mast(m, -19.5, -3.0, 21, 4, lamp="helix_glow", bars=((2, 1),), mat="helix_white2")
-    # --- spine detailing -----------------------------------------------------
-    spine = X.white_top(m) & (m.heights() >= 13) & (m.heights() <= 16)
-    for s in (1, -1):
-        X.stripe(m, -46, 18, lambda xx, s=s: s * 7.0, "helix_cyan", width=1.0, mask=spine)
-        m.paint_top(spine & (np.abs(y * s - 4.5) < 0.6) & (x > -46) & (x < -36) & H.grid_mod(m, "x", 2), "dark")
-    K.vent(m, -45, -2, -37, 2, slat="helix_white2", gap="dark", axis="x")
-    X.top_seams(m, [-36.5, 13.5, 37.5])
-    m.cylinder((44, 0, 8.0), 2.4, 1.0, "x", "helix_cyan")
-    K.v(m, 51.5, 0, 7, "helix_glow")
-    H.bell(m, -50, 0, 9.5, 3.4, length=4, housing="helix_white2")
-    m.anchor("engine", -50, 0)
-    X.skin(m, -47, 44, stripe_z=9, seams=6, lit=12, lit_step=3, low=5, seed=23)
-    X.skin(m, -32, 10, stripe_z=None, seams=5, lit=18, lit_step=2, seed=24)
-    X.hatch(m, -2, 5, 1, 10, 5, 11)
-    m.anchor("door", 1.5, 10.5)
-    m.anchor("tractor", -4, 0)
-    nav_lamps(m, -15.5, 27.5, -47.5, 0, zt=None)
-    cargo_points(m, [(-12, 31), (-12, -31), (-30, 31), (-30, -31), (12, 22), (12, -22)])
     return m
 
 
@@ -519,7 +429,6 @@ def eclipse():
 MODELS = {
     "vx_ship_sparrow": sparrow,
     "vx_ship_seeker": seeker,
-    "vx_ship_nomad": nomad,
     "vx_ship_lifeline": lifeline,
     "vx_ship_eclipse": eclipse,
 }

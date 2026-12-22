@@ -1499,7 +1499,7 @@ func draw_room(v):
 		var m: String = "vx_ship_" + str(g.db.hull(hk).key)
 		if v.has_sprite(m):
 			var s = v.sprite(m)
-			v.put(m, hd.p, t0 * 0.35, 36.0 / maxf(float(s.w), float(s.h)), Color(0, 0, 0, 1), 4.0 * V + sin(t0 * 1.3) * 1.5, hd.p.y + 0.3)
+			v.put(m, hd.p, t0 * 0.35, 36.0 / maxf(Voxel.dims(s).x, Voxel.dims(s).y), Color(0, 0, 0, 1), 4.0 * V + sin(t0 * 1.3) * 1.5, hd.p.y + 0.3)
 	# displays
 	for d in displays:
 		if int(d.fl) != fl or not visible_at(d.p, 60.0, floor_z(d.p)):

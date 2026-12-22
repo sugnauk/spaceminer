@@ -1,5 +1,5 @@
-"""WarTech Arms ship line (v0.24 brand rework, see BRANDS.md): Kestrel,
-Hound, Halberd and the WarTech x Corvane collabs Harrow and Paragon. Run
+"""WarTech Arms ship line (v0.24 brand rework, see BRANDS.md; the Kestrel
+is in fine_hulls.py): Hound, Halberd and the WarTech x Corvane collabs Harrow and Paragon. Run
 from the repo root:
 
     python3 art/voxel/pipeline/brand_wartech.py [name ...] [--fast]
@@ -12,7 +12,6 @@ Corvane collabs add navy plates, gold trim, teal bay lights, drone cradles
 and a command bridge. orange / orange2 (player repaint) only on one or two
 small accent panels per ship.
 
-  vx_ship_kestrel   small fighter         90 vox @ 0.18 m
   vx_ship_hound     small bounty hunter   78 vox @ 0.18 m
   vx_ship_halberd   M gunship + turret   110 vox @ 0.27 m
   vx_ship_harrow    L dropship           100 vox @ 0.45 m
@@ -50,94 +49,6 @@ def lead_edge(m, mask, p0, p1, s, width, mat):
     band = mask & (x > xe - width)
     m.paint_top(band, mat)
     return band, xe
-
-
-# ------------------------------------------------------------- kestrel
-
-
-def kestrel():
-    m = V.Model(90, 56, 24)
-    # Heights: keel 3, fuselage 9 (chined), spine 12, canopy ~15,
-    # wings 2..5, strakes 3..6, gun pods 7, twin canted fins 22.
-    m.polygon([(-38, -6), (14, -6), (34, -2.5), (40, 0), (34, 2.5), (14, 6), (-38, 6)], 0, 2.9, "gunmetal2")
-    fus = wedge(m, [(-41, -9), (4, -9), (22, -6), (44, -1), (44, 1), (22, 6), (4, 9), (-41, 9)], 1, 10, bevel=2)
-    x, y = m.xy()
-    hm = np.minimum(10.0 - np.maximum(np.abs(y) - 4, 0) * 0.75, np.where(x > 14, 10.0 - (x - 14) * 0.24, 99))
-    cut_to(m, hm, fus)
-    m.carve(((np.abs(y) > 7.5) & fus)[:, :, None] & (np.arange(m.sz) < 2)[None, None, :])
-    W.lines(m, fus, "x", 6)
-    W.marks(m, fus & (np.abs(y) > 3), seed=1, density=0.03)
-    # --- LERX strakes running from the canopy into the wing roots ---------
-    for s in (1, -1):
-        st = wedge(m, mir([(26, 5), (8, 12.5), (-2, 12.5), (-2, 5)], s), 3, 7, bevel=1)
-        m.paint_top(st & (x > 2) & (np.abs(y) > 8) & (np.abs(y) < 9.5), RED2)
-    # --- cranked delta wings: dark leading edge, red kill band -------------
-    for s in (1, -1):
-        p = [(6, 11), (-20, 24), (-24, 27), (-33, 27), (-36, 9)]
-        wm = wedge(m, mir(p, s), 2, 5, bevel=1)
-        W.lines(m, wm, "x", 5)
-        lead_edge(m, wm, (6, 11), (-20, 24), s, 2.2, HULL2)
-        _, xe = lead_edge(m, wm, (6, 11), (-20, 24), s, 0, HULL)
-        kb = wm & (x > xe - 5.5) & (x < xe - 3.5) & (np.abs(y) < 23)
-        m.paint_top(kb, RED)
-        m.paint_top(kb & H.grid_mod(m, "x", 7), RED2)
-        m.paint_top(wm & (x < -34.5), "gunmetal2")                    # trailing flap line
-        m.paint_top(wm & (x < -28) & (np.abs(y * s - 18) < 0.5), "gunmetal2")
-        m.paint_top(wm & (x < -28) & (np.abs(y * s - 12) < 0.5), "gunmetal2")
-        # wingtip missile rail
-        blk(m, -32, -12, *sym(s, 25, 28), 1, 5, "gunmetal2")
-        for yy in (25.5, 27.5):
-            for xx in np.arange(-29.5, -13, 1):
-                K.v(m, xx, yy * s, 5, "steel2")
-            K.v(m, -13.5, yy * s, 5, RED)
-            K.v(m, -14.5, yy * s, 5, "white2")
-            K.v(m, -29.5, yy * s, 5, "dark")
-        # under-wing cannon pod: armoured fairing and a long barrel
-        W.plate(m, -16, 6, *sym(s, 13, 18), 1, 7, under=None, trim="steel2")
-        m.paint_top(rect(m, -14, 2, *sym(s, 14, 17)) & H.grid_mod(m, "x", 2), "dark")
-        m.paint_top(rect(m, -16, -12, *sym(s, 13, 18)), "gunmetal2")
-        t = W.gun(m, 4, 36, 15.5 * s, 4.5, r=1.2, shroud=8, rings=4)
-        m.anchor("muzzle", t + 0.5, 15.5 * s)
-        # shoulder intakes behind the canopy
-        W.plate(m, -12, 7, *sym(s, 4, 8.5), 7, 11, under=None, trim="steel2")
-        mouth = rect(m, 4, 7, *sym(s, 4.5, 8))
-        K.cut_above(m, mouth, 8)
-        m.paint_top(mouth, "dark")
-        m.paint_top(rect(m, -11, 3, *sym(s, 5, 7.5)) & H.grid_mod(m, "x", 3), HULL2)
-    # --- spine with the kill stripe -----------------------------------------
-    W.plate(m, -38, 3, -3, 3, 9, 12, under=None)
-    sp = rect(m, -36, 2, -1, 1)
-    m.paint_top(sp, RED)
-    m.paint_top(sp & H.grid_mod(m, "x", 5), RED2)
-    K.vent(m, -24, 1.5, -14, 2.5, slat="gunmetal2")
-    K.vent(m, -24, -2.5, -14, -1.5, slat="gunmetal2")
-    H.mast(m, -33.5, 0, 12, 3, lamp="lamp_red", bars=((1, 1),), mat="gunmetal2")
-    # --- canopy -----------------------------------------------------------
-    W.canopy(m, 18, 0, 9, 12.5, 7.0, 7.0, bows=(13, 21), glint_seed=3)
-    m.anchor("seat", 17, 0)
-    for xx in (8.5, 10.5, 12.5, 14.5):                              # kill tally
-        K.paint(m, xx, 8.0, RED)
-    K.paint(m, 43.5, 0, "dark")
-    K.paint(m, 41.5, 0, "lamp_red")
-    for s in (1, -1):
-        for xx in (31.5, 32.5, 33.5):
-            K.paint(m, xx, 2.5 * s, "dark")
-    # --- twin canted tail fins, orange repaint caps ------------------------
-    for s in (1, -1):
-        W.fin(m, -42, -24, 5.5, s, 7, 14, rake=0.85, cant=0.25, thick=2, band=16,
-              cap_aft=(-37, "orange"))
-    # --- engines ----------------------------------------------------------
-    W.plate(m, -42, -34, -10, 10, 1, 9, under=None, trim="steel2")
-    K.vent(m, -42, 3, -36, 8, slat=HULL2)
-    K.vent(m, -42, -8, -36, -3, slat=HULL2)
-    W.bank(m, -45, [(5.0, 5.0, 4.2), (-5.0, 5.0, 4.2)], length=6)
-    W.walls(m, -44, 44, 10, seams=5, stripe=6, only=(HULL,), seed=5)
-    W.wall_marks(m, -40, 30, seed=6)
-    m.anchor("tractor", 0, 0)
-    T.nav_lamps(m, -27.5, 26.5, -41.5, 0)
-    m.anchor("door", 6, 9.5)
-    T.cargo_points(m, [(-6, 18), (-6, -18), (10, 15), (10, -15), (-24, 16), (-24, -16)])
-    return m
 
 
 def lines(m, mask, axis, period):
@@ -578,14 +489,13 @@ def paragon():
 
 
 MODELS = {
-    "vx_ship_kestrel": kestrel,
     "vx_ship_hound": hound,
     "vx_ship_halberd": halberd,
     "vx_ship_harrow": harrow,
     "vx_ship_paragon": paragon,
 }
 
-SCALE = {"vx_ship_kestrel": 0.18, "vx_ship_hound": 0.18, "vx_ship_halberd": 0.27,
+SCALE = {"vx_ship_hound": 0.18, "vx_ship_halberd": 0.27,
          "vx_ship_harrow": 0.45, "vx_ship_paragon": 0.45}
 
 

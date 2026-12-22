@@ -482,7 +482,7 @@ static func shuttle_dims(m: String) -> Vector2:
 	var d = JSON.parse_string(f.get_as_text())
 	f.close()
 	if d is Dictionary:
-		return Vector2(float(d.get("w", 70)), float(d.get("h", 50)))
+		return Vector2(float(d.get("w", 70)), float(d.get("h", 50))) * float(d.get("fine", 1.0))
 	return Vector2(70, 50)
 
 ## Rows of the cargo bay crates may use (ends a row short of the stern).

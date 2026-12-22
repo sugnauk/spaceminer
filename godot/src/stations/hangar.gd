@@ -1509,7 +1509,7 @@ func hull_dims(m: String) -> Vector2:
 	var s = vox.sprite(m) if vox != null else null
 	if s == null:
 		return Vector2(72, 40)
-	return Vector2(float(s.w), float(s.h))
+	return Voxel.dims(s)
 
 func hull_len(m: String) -> float:
 	return hull_dims(m).x * V * fit_scale(m)

@@ -10,9 +10,7 @@ exposed hydraulics, big cutting heads, hazard chevrons, bolted plates,
 ore hoppers, amber windows. orange / orange2 (the player's repaint slot)
 only on one or two small accent panels per ship.
 
-  vx_ship_dreadminer    L capital miner (0.45 m/vox, 138 long): stag-beetle
-                        crusher with two hydraulic drill mandibles, twin
-                        heavy beam emitters in the jaw, ore hoppers, smelter
+  (the Dreadminer is in fine_hulls.py)
   vx_ship_bastion       Optimus x WarTech XL mining fortress (0.72 m/vox,
                         118 long): star-fort deck with four arrow-head
                         bastions carrying heavy twin gun turrets, armoured
@@ -43,160 +41,6 @@ import kit_hulls_t45 as C  # noqa: E402
 import brand_optimus_b_kit as O  # noqa: E402
 from kit_hulls import blk, rect  # noqa: E402
 from brand_optimus_b_kit import sym  # noqa: E402
-
-
-# ------------------------------------------------------------ dreadminer
-
-
-def dreadminer():
-    m = V.Model(138, 72, 36)
-    # Heights: keel 4, hull 16, upper deck 19, sponsons 12, head 14,
-    # mandibles 13, bridge 23, hoppers 25, smelter 25 (+stacks 32).
-    # --- hull ----------------------------------------------------------
-    # v0.87: rounded masses (pebbles) instead of boxes, after Angus's note
-    pebble(m, (-12, 0, 2), 53, 52, 16, 4, "opt_iron", p=2.8)
-    pebble(m, (-12, 0, 7), 50, 49, 15, 9.5, "opt_yellow", p=2.6)
-    pebble(m, (-18, 0, 16), 37, 36, 9.5, 3.5, "opt_iron", p=2.6)
-    x, y = m.xy()
-    ay = np.abs(y)
-    h = m.heights()
-    O.plate_grid(m, (h == 16) & (ay > 9.5), px=7, py=3, ox=2)
-    m.paint_top((h == 19) & H.grid_mod(m, "x", 2), "opt_iron2")
-    m.paint_top((h == 19) & (ay > 8), "opt_yellow")
-    m.paint_top((h == 19) & (ay > 8) & H.grid_mod(m, "x", 4), "hazard_k")
-    O.skin(m, -60, 38, 16, lit=12, lit2=9, iron=(2, 5), seams=7, seed=11)
-    O.iron_skin(m, -54, 18, rows=(17,), seams=3)
-    # --- sponsons: heavy bolted armour, fin banks, boarding hatch ------
-    for s in (1, -1):
-        pebble(m, (-18, 19 * s, 6), 40, 40, 6.5, 6.2, "opt_yellow", p=2.4)
-        pebble(m, (-18, 19 * s, 2), 41, 41, 7, 2.5, "opt_iron", p=2.4)
-        x, y = m.xy()
-        O.fins(m, -52, -30, *sym(s, 16, 24), 12, 16, seed=3 + s)
-        O.plate_grid(m, rect(m, -28, 18, *sym(s, 14, 24)) & (m.heights() == 12), px=8, py=5, ox=3, oy=1)
-        H.panel(m, -24, -10, *sym(s, 16, 22), "opt_yellow", trim="opt_yellow2", seam=[-17.5])
-        O.chev_band(m, 14, 18, *sym(s, 14, 24))
-        K.vent(m, -6, sym(s, 16, 22)[0], 6, sym(s, 16, 22)[1], slat="opt_iron", gap="dark", axis="x")
-        O.skin(m, -58, 22, 12, lit=8, iron=(2,), hazard_rows=(4,), seams=8, seed=13 + s, sides=(s,))
-    for (px, py) in ((-17, 19), (10, 19)):
-        for s in (1, -1):
-            pr = rect(m, px - 3.5, px + 3.5, s * py - 3.5, s * py + 3.5)
-            K.raise_top(m, pr, "opt_iron")
-            m.paint_top(H.ring(pr) & H.grid_mod(m, "x", 2), "opt_iron2")
-            for cx_ in (px - 3, px + 3):
-                for cy_ in (s * py - 3, s * py + 3):
-                    K.paint(m, cx_, cy_, "hazard")
-            K.glow(m, px, s * py, "tractor", "tractor_dim")
-    O.side_hatch(m, -1, 3, 1, 3, 8)
-    K.stack(m, 1.0, 23.5, "lamp_amber")
-    # --- crusher head between the mandible roots --------------------------
-    pebble(m, (39, 0, 6.5), 8, 8, 17, 7.5, "opt_iron", p=2.8)
-    H.panel(m, 33, 40, -15, 15, "opt_yellow", trim="opt_yellow2", seam=[36.5])
-    K.chevrons(m, 40.5, -15, 45, 15, period=2, a="hazard", b="hazard_k")
-    x, y = m.xy()
-    mouth = rect(m, 43, 47, -8, 8)
-    K.cut_above(m, mouth, 3)
-    m.paint_top(mouth, "dark")
-    for k, zz in enumerate(range(4, 12, 2)):            # crusher rollers in the mouth
-        m.cylinder((43.5, -8, zz + 0.5), 0.9, 16.0, "y", "steel" if k % 2 == 0 else "opt_iron2")
-    for yy in np.arange(-7.5, 8, 2):
-        K.v(m, 45.5, yy, 3, "laser")
-        K.v(m, 44.5, yy, 3, "ember")
-    # --- twin heavy beam emitters in the jaw -------------------------------
-    for s in (1, -1):
-        t = O.tinted({"white": "opt_iron", "white2": "opt_yellow2", "orange": "hazard",
-                      "gunmetal": "opt_iron2"}, C.emitter, m, 46, 4.5 * s, 7, r=2.6, length=14)
-        m.anchor("muzzle", t, 4.5 * s)
-    # --- drill mandibles ----------------------------------------------------
-    for s in (1, -1):
-        arm = C.poly2d(m, C.mir([(28, 14), (36, 27.5), (47, 28.5), (54, 23), (54, 9.5), (48, 11), (42, 16), (35, 15)], s))
-        C.layers(m, arm, 1, 9, "opt_iron")
-        C.layers(m, arm, 9, 12, "opt_yellow")
-        x, y = m.xy()
-        e = H.ring(arm)
-        K.cut_above(m, e, 11)
-        m.paint_top(e, "opt_yellow2")
-        O.plate_grid(m, arm & (m.heights() == 12), px=5, py=4, ox=1)
-        m.paint_top(arm & (np.abs(s * y - 22) < 1.2) & (x > 38) & (x < 52) & (m.heights() == 12), "hazard_k")
-        H.walls(m, 28, 54, lambda xx, z: "opt_iron2" if z in (2, 6) else
-                ("hazard" if z == 10 and (int(np.floor(xx)) % 4 < 2) else
-                 ("hazard_k" if z == 10 else None)), only=("opt_yellow", "opt_iron"), sides=(s,))
-        # knuckle and drill head at the tip
-        blk(m, 47, 53, *sym(s, 9, 22), 1, 11, "opt_iron2")
-        m.paint_top(rect(m, 47, 53, *sym(s, 9, 22)) & H.grid_mod(m, "y", 2), "opt_iron")
-        t = O.auger(m, 51, 15.5 * s, 7.0, 5.8, 13, axis_sign=s)
-        m.anchor("muzzle", t, 15.5 * s)
-        # exposed hydraulic rams: dorsal (shoulder -> arm) and flank
-        O.piston(m, (20, 15 * s, 17.5), (45, 22 * s, 13.5), r=1.6)
-        O.piston(m, (24, 10 * s, 17.5), (49, 12.5 * s, 12.5), r=1.2)
-        O.piston(m, (10, 25.5 * s, 7), (40, 28 * s, 7), r=1.3)
-        # shoulder pivot drum
-        m.cylinder((34, 20 * s, 1), 4.2, 13.0, "z", "opt_iron")
-        m.cylinder((34, 20 * s, 13), 3.0, 2.0, "z", "steel")
-        K.v(m, 34, 20 * s, 15, "hazard")
-    # --- bridge, forward over the head ---------------------------------------
-    pebble(m, (26, 0, 17), 9, 9, 8.5, 5, "opt_yellow", p=2.4)
-    O.skin(m, 18, 34, 21, lit=19, iron=(17,), seams=4, seed=8)
-    O.bridge(m, 20, 36, -7, 7, 21, 25, glass_len=4, seed=3)
-    H.mast(m, 23.5, 4.5, 25, 6, bars=((2, 2), (4, 1)), mat="steel")
-    K.dish(m, 23.5, -4.0, 25, r=2.0, mat="opt_yellow2")
-    for s in (1, -1):
-        K.stack(m, 35.5, 6.5 * s, "lamp_amber")
-    # --- conveyors from the head back to the hoppers ---------------------------
-    for s in (1, -1):
-        O.conveyor(m, 4, 32, 11.5 * s, w=2.0)
-        blk(m, -2, 4, *sym(s, 7, 14), 16, 23, "opt_iron")              # transfer chute
-        m.paint_top(rect(m, -2, 4, *sym(s, 7, 14)), "opt_yellow")
-        m.paint_top(rect(m, -1, 3, *sym(s, 9, 13)), "dark")
-        O.iron_skin(m, -2, 4, rows=(20,), seams=2, sides=(s,))
-    # --- ore hoppers ---------------------------------------------------------
-    for i, hx in enumerate(((-30, -17), (-15, -3))):
-        for s in (1, -1):
-            O.hopper(m, hx[0], hx[1], *sym(s, 0.5, 8.5), 19, 25, seed=i * 2 + (s > 0))
-    # --- gantry crane straddling the hoppers ----------------------------------
-    for gx in (-31.5, -1.5):
-        for s in (1, -1):
-            for k in range(16, 29):
-                for dy in (0, 1):
-                    K.v(m, gx, s * (11.5 + dy), k, "opt_iron" if k < 27 else "opt_yellow")
-            K.v(m, gx, s * 12.5, 16, "hazard_k")
-    for s in (1, -1):
-        blk(m, -32, -1, *sym(s, 11, 13), 28, 30, "opt_yellow")
-        m.paint_top(rect(m, -32, -1, *sym(s, 11, 13)) & H.grid_mod(m, "x", 3), "hazard_k")
-    blk(m, -20, -14, -12, 12, 29, 31, "opt_iron")                      # trolley bridge
-    m.paint_top(rect(m, -20, -14, -12, 12) & H.grid_mod(m, "y", 3), "opt_iron2")
-    blk(m, -19, -15, -3, 3, 31, 33, "opt_yellow")
-    K.v(m, -17.5, 0.5, 33, "lamp_amber")
-    K.v(m, -16.5, -1.5, 32, "window")
-    for k in range(25, 29):
-        K.v(m, -17.5, 4.5, k, "steel2")
-    blk(m, -20, -15, 2, 7, 23, 25, "opt_iron2")                         # grab bucket
-    m.paint_top(rect(m, -20, -15, 2, 7), "hazard")
-    K.paint(m, -17.5, 4.5, "dark")
-    # --- smelter and stacks ------------------------------------------------------
-    O.refinery(m, -52, -34, -8, 8, 19, 25, seed=2)
-    for (px, py) in ((-48, 4.5), (-48, -4.5), (-38.5, 0)):
-        O.stack(m, px, py, 25, 7 if py else 5, 2.0)
-    K.line(m, [(-33, 3.5), (-31, 3.5)], 19, "pipe")
-    K.line(m, [(-33, -3.5), (-31, -3.5)], 19, "pipe")
-    # --- repaint accent: two small panels on the bridge roof sides -------------
-    m.paint_top(rect(m, 26, 30, 4, 7) & (m.heights() == 25), "orange")
-    m.paint_top(rect(m, 26, 30, -7, -4) & (m.heights() == 25), "orange")
-    # --- engines -----------------------------------------------------------------
-    pebble(m, (-60, 0, 10.5), 6, 6.5, 24, 11.5, "opt_yellow", p=2.6)
-    for s in (1, -1):
-        O.chev_band(m, -65, -57, *sym(s, 15, 23))
-        H.panel(m, -65, -58, *sym(s, 3, 12), "opt_iron", trim="opt_iron2")
-    K.vent(m, -64, -2.5, -58, 2.5, slat="opt_iron", gap="dark")
-    O.skin(m, -66, -56, 22, lit=17, iron=(2,), seams=3, seed=5)
-    O.bells(m, -69, [(6, 6, 4.0), (-6, 6, 4.0), (16.5, 6, 3.8), (-16.5, 6, 3.8),
-                     (7, 15.5, 3.6, 1), (-7, 15.5, 3.6, 1)], length=6)
-    m.anchor("tractor", 4, 0)
-    nav_lamps_xy = (-44.5, 24.5, -61.5, 0)
-    O.nav_lamps(m, *nav_lamps_xy)
-    O.cargo_points(m, [(-41, 20), (-41, -20), (-17, 19), (-17, -19), (10, 19), (10, -19)])
-    m.anchor("seat", 31, 0)
-    m.anchor("door", 1, 25.5)
-    return m
 
 
 # --------------------------------------------------------------- bastion
@@ -463,12 +307,11 @@ def worldbreaker():
 
 
 MODELS = {
-    "vx_ship_dreadminer": dreadminer,
     "vx_ship_bastion": bastion,
     "vx_ship_worldbreaker": worldbreaker,
 }
 
-M_PER_VOX = {"vx_ship_dreadminer": 0.45, "vx_ship_bastion": 0.72, "vx_ship_worldbreaker": 1.08}
+M_PER_VOX = {"vx_ship_bastion": 0.72, "vx_ship_worldbreaker": 1.08}
 
 
 def main(args):

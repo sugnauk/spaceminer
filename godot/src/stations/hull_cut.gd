@@ -40,6 +40,7 @@ var tint := Color(0, 0, 0, 1)
 var order := 0.0
 var deck := Rect2()              # the walkable deck (world)
 var wall_z := 0.0                # the deck's wall height in model voxels
+var wall_w := 3                  # and its thickness: the same on a finer model
 var hole := Vector4.ZERO         # the deck in the model's texels (x0, y0, x1, y1)
 var door := Vector4.ZERO         # the ramp: a gap in the wall
 
@@ -62,6 +63,7 @@ func restyle():
 	layer.material.set_shader_parameter("hole_rect", hole)
 	layer.material.set_shader_parameter("door_rect", door)
 	layer.material.set_shader_parameter("wall_z", wall_z)
+	layer.material.set_shader_parameter("wall_w", wall_w)
 
 ## The hull standing over a deck: model at p, turned ang, drawn at scale and
 ## lift with tint (paint and engine state), and the deck it holds.
@@ -84,9 +86,11 @@ func set_hull(m: String, at: Vector2, a: float, sc: float, z: float, col: Color,
 	var u := Voxel.VOXEL * scale * float(s.get("fine", 1.0))
 	wall_z = maxf(2.0, roundf((CUT_Z - lift) / u))
 	layer.material.set_shader_parameter("wall_z", wall_z)
+	wall_w = maxi(3, roundi(3.0 / float(s.get("fine", 1.0))))
+	layer.material.set_shader_parameter("wall_w", wall_w)
 	# the deck in the model's own texels: the hollow the deck shows through,
 	# its wall just outside the deck's edge; the ramp a gap in the stern wall
-	hole = texels(deck.grow(u * 3.0), s, u)
+	hole = texels(deck.grow(u * float(wall_w)), s, u)
 	var ramp := Rect2(ship.tile(ship.ramp_c0, ship.deck - 0.5), Vector2((ship.ramp_c1 - ship.ramp_c0 + 1) * ship.T, 3.0 * ship.T))
 	door = texels(ramp, s, u)
 	layer.material.set_shader_parameter("hole_rect", hole)
