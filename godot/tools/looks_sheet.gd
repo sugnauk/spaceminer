@@ -1,5 +1,5 @@
 extends SceneTree
-## Looks review sheet (art/voxel/pipeline/heads.py, looks.py): one look a cell, drawn
+## Looks review sheet (art/voxel/pipeline/faces.py, looks.py): one look a cell, drawn
 ## by personal.gd through the game's voxel shader at a near front-on angle.
 ##   godot --path godot -s res://tools/looks_sheet.gd -- out.png WHAT [face degrees]
 ## WHAT: hair, any part in personal.gd FACE (beard, head, nose, paint ...), hats,

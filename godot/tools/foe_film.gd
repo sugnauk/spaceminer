@@ -1,0 +1,136 @@
+extends SceneTree
+## Dev tool: a Vharr soldier or a hunting animal doing what it does, moment
+## by moment, in a real site. Run under xvfb-run:
+##   godot --path godot --fixed-fps 60 -s res://tools/foe_film.gd -- out.png <kind> [l px away] [zoom] [frames, e.g. 10,40,60] [cols]
+## kind: gunner, brute, leaper, spitter, officer (or "all": the five in one
+## room), burrower, rimeclaw, mirejaw, razorwing. Frames count from the
+## moment it notices you; you stand still and can't be put down.
+
+const Hunting := preload("res://src/planets/hunting.gd")
+const Biomes := preload("res://src/planets/biomes.gd")
+var game: Node
+var frame := 0
+var out := "/tmp/foe.png"
+var kind := "gunner"
+var away := 130.0
+var zoom := 2.4
+var times: Array = [10, 40, 60, 80, 100, 120]
+var cols := 3
+var strip: Array = []
+var room
+var foe: Dictionary = {}
+var spot := Vector2.ZERO
+
+func _initialize():
+	var a := OS.get_cmdline_user_args()
+	if a.size() > 0:
+		out = a[0]
+	if a.size() > 1:
+		kind = a[1]
+	if a.size() > 2:
+		away = float(a[2])
+	if a.size() > 3:
+		zoom = float(a[3])
+	if a.size() > 4:
+		times = Array(a[4].split(",")).map(func(x): return int(x))
+	if a.size() > 5:
+		cols = int(a[5])
+	root.size = Vector2i(960, 600)
+	var main: Node = load("res://main.tscn").instantiate()
+	root.add_child(main)
+	game = main if main.get("S") != null else main.get_child(0)
+
+func beast() -> bool:
+	return kind in ["burrower", "rimeclaw", "mirejaw", "razorwing"]
+
+func board():
+	var g = game
+	if g.ui.get("front") != null and g.ui.front != null:
+		g.ui.front.visible = false
+	g.ui.menu = false
+	g.S = g.new_state(true)
+	g.rebuild_all()
+	g.settings[g.devmode.KEY] = true
+	g.settings[g.devmode.GOD] = true
+	for sl in ["torso", "legs", "helmet"]:
+		g.personal.look()[sl] = "marine"
+	g.personal.st().guns = [{"key": "rifle", "r": 0}, {"key": "pistol", "r": 0}]
+	g.personal.st().gun = 0
+	if beast():
+		var st: Dictionary = g.sites.all().filter(func(q): return bool(q.get("wild", false)) and Hunting.HUNTERS.get(Biomes.key_of(q), [""])[0] == kind)[0]
+		g.ground.st().active = {"id": "gfilm", "type": "hunt", "illegal": false, "foe": "bandit", "tier": 1, "wi": g.sites.planet_of(st), "reward": 1000.0, "seed": 7, "night": false,
+			"site": str(st.name), "site_key": str(st.key), "name": "Hunt", "desc": "", "hunt": {"mode": "cull", "kind": kind, "n": 3, "got": 0}}
+		g.S.current = g.sites.planet_of(st)
+		g.sites.enter(str(st.key), 0, {})
+		return
+	var m: Dictionary = g.ground.make_offer(false)
+	m.merge({"type": "clear", "foe": "husk", "tier": 3, "seed": 4242, "wi": int(g.S.current)}, true)
+	m.erase("mtwist")
+	g.ground.st().active = m
+	g.ground.board()
+
+func setup():
+	if beast():
+		room = game.sites.scene()
+		room._dev_storm = 0.0
+		var h = room.fauna.hunt
+		foe = h.quarry()[0]
+		room.fauna.beasts = [foe]
+		for i in range(400):
+			var p: Vector2 = room.fauna._spot(100.0)
+			if p != Vector2.ZERO and room.fauna._ok(p + Vector2(away, 0), 14.0) and room._move(p, Vector2(away, 0), 14.0).x > p.x + away * 0.95:
+				foe.p = p
+				break
+		foe.home = foe.p
+		foe.face = 0.0
+		foe.cd = 0.3
+		spot = foe.p + Vector2(away, 0)
+		if kind != "mirejaw":
+			h._rouse(foe)
+		return
+	room = game.scenes.mode_node
+	var r := Rect2(room.rooms[int(room.goal_room)])
+	var mid: Vector2 = r.get_center() * room.T
+	room.enemies.clear()
+	spot = room.clear_spot(mid - Vector2(away * 0.5, 0))
+	var ks: Array = ["officer", "brute", "gunner", "spitter", "leaper"] if kind == "all" else [kind]
+	for i in range(ks.size()):
+		var e: Dictionary = room.spawn_enemy(room.clear_spot(spot + Vector2(away, 0) + [Vector2.ZERO, Vector2(-44, 6), Vector2(-10, -48), Vector2(4, 50), Vector2(-60, 58)][i]), int(room.goal_room), "heavy" if ks[i] == "brute" else "")
+		room.brood._become(e, ks[i])
+		e.state = "fight"
+		e.face = PI
+		e.cool = 0.3
+		e.next = room.t + 0.3
+		foe = e if foe.is_empty() else foe
+
+func _process(_dt: float) -> bool:
+	frame += 1
+	var f := frame - 262
+	RenderingServer.render_loop_enabled = times.has(f)
+	if frame == 40:
+		board()
+	if frame < 260:
+		return false
+	if frame == 260:
+		setup()
+	game.controls.device = "pad"
+	room.player.p = spot
+	room.aim = (Vector2(foe.p) - spot).normalized()
+	room.player.face = room.aim.angle()
+	room.cam = (spot + Vector2(foe.p)) * 0.5
+	if times.has(f - 1):
+		var im := root.get_texture().get_image()
+		var w := Vector2i(int(960 / zoom), int(600 / zoom))
+		var at: Vector2 = room.world.position + ((spot + Vector2(foe.p)) * 0.5 - Vector2(0, 48)) * room.world.scale
+		var c := (Vector2i(at) - w / 2).clamp(Vector2i.ZERO, Vector2i(root.size) - w)
+		strip.append(im.get_region(Rect2i(c, w)))
+	if strip.size() == times.size():
+		var w: int = strip[0].get_width()
+		var h: int = strip[0].get_height()
+		var sheet := Image.create(w * cols, h * int(ceil(float(strip.size()) / cols)), false, strip[0].get_format())
+		for i in range(strip.size()):
+			sheet.blit_rect(strip[i], Rect2i(0, 0, w, h), Vector2i(w * (i % cols), h * (i / cols)))
+		sheet.save_png(out)
+		OS.kill(OS.get_process_id())
+		return true
+	return false

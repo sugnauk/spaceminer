@@ -2,7 +2,7 @@
  "name": "vx_cloth_helm_cavalier_plume",
  "voxel": 1.5,
  "w": 44,
- "h": 42,
+ "h": 44,
  "pad": 1,
  "depth": 25,
  "volume_atlas": true,
@@ -11,15 +11,15 @@
  "facing": "+x",
  "fine": 0.25,
  "true_shade": true,
- "base": 70,
+ "base": 71,
  "cloth": {
   "kind": "plume",
   "root": [
-   2,
-   -6,
+   3,
+   -6.6,
    -31
   ],
-  "len": 53.5,
+  "len": 53.0,
   "flag": false
  }
 }

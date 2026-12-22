@@ -1,10 +1,10 @@
 {
  "name": "vx_chr_hair_pomp",
  "voxel": 1.5,
- "w": 26,
- "h": 22,
+ "w": 34,
+ "h": 26,
  "pad": 1,
- "depth": 26,
+ "depth": 28,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},

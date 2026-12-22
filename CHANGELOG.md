@@ -2,6 +2,35 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.276.0 (2026-12-22)
+
+- About one on-foot job in three now has a choice partway through: someone makes you an offer, and you hold F or T (d-pad left or right) to answer. The fight is never paused, and doing nothing means doing the job as agreed.
+- Ten jobs have offers: a beaten bounty who wants to buy you off, a gang that throws down its guns, a wounded hostage you can carry, a rival crew at the vault, prisoners beside a lit fuse and more.
+- Answers cost something later. People you let go can come back as friends or enemies, gangs you spare leave you alone for a while, and the crowds talk about you.
+- Break your word three times and lawful clients keep their best jobs from you, while the Back Room offers better ones. Keeping it wins them back.
+- The Vharr now send soldiers among their husks: spine gunners, shield brutes, leapers, acid spitters and brood officers who call more up through the floor.
+- Each fights its own way and can be beaten its own way: get round the brute's shield, shoot the spitter's sac, knock the officer about before it finishes its call.
+- Easy Vharr jobs only bring gunners. Harder ones bring the rest, and an officer holds the last room.
+- Four dangerous animals hunt you on wild planets: the burrower (deserts and badlands), the rimeclaw (snow), the mirejaw (swamps and jungle) and the razorwing (ash, savanna and ironwood).
+- The four animals have their own hunting contracts, rarer alphas and hides to sell.
+- On harder planet jobs the animals can turn up too, and they attack your enemies as well as you.
+- Every attack, ability, reload and death of these nine has its own animation and sound.
+
+## v0.275.0 (2026-12-22)
+
+- New heads that match the armours: 22 ready-made people to start from, in a new Heads tab at the barber and the wardrobe. Their hair comes with them, free.
+- Change any part afterwards: hair, beard, brows, eyes, marks, jewellery and extras are all redrawn in the same style.
+- 32 hairstyles, each clear from every side. If yours is gone you now have the closest one.
+- Hats are redrawn to sit over your hair, and people on stations have the new faces too.
+- The barber's chair is dark leather with a low back, so nothing red sits behind your face.
+
+## v0.274.0 (2026-12-22)
+
+- Every ship maker now has its own landing legs: Optimus rams, WarTech talons, Helix arches, Atlas outriggers, Corvane wishbones, Umbra needles, Tidewright claws and Halcyon brass.
+- The Outrider lands on police skis and the Gaff on grapnel hooks.
+- Large and capital ships stand on six legs instead of four.
+- Hangar deck clamps are slimmer, so you can see each ship's feet.
+
 ## v0.273.0 (2026-12-22)
 
 - Seven more named bosses carry gear you can only win: the Gravekeeper in the Graveyard, Rask "Two-Coat" Malo in clan space, Orrin Vale in the free ports, the Glass Marshal in Concord space, Greenwing near the South Dust Bank, Thornmother in Vharr space and the Brood Warden.

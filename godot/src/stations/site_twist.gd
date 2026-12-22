@@ -117,7 +117,7 @@ static func step(s, dt: float):
 					s.g.notify("Distress call on your suit radio: %s is trapped somewhere in here. Find them for a reward" % str(tw.sos.name), Color("#ffd27a"))
 		"flee":
 			for e in s.enemies:
-				if e.boss and not e.dead and float(e.hp) < float(e.max_hp) * RUN_AT:
+				if e.boss and not e.dead and not e.get("surrendered", false) and float(e.hp) < float(e.max_hp) * RUN_AT:
 					_run(s, m, e)
 					break
 
@@ -281,7 +281,7 @@ static func hud(s) -> Array:
 				if not _sos(s).is_empty():
 					out.append(["Optional: find and patch up %s  +%s CR" % [str(tw.sos.name), s.g.fmt(pay(s))], Color("#ffd27a")])
 			"flee":
-				if s.pod_p != Vector2.INF and not s.objective.get("done", false) and not s.objective.get("failed", false):
+				if s.pod_p != Vector2.INF and not s.SiteOffer.beaten(s) and not s.objective.get("done", false) and not s.objective.get("failed", false):
 					out.append(["Stop them before they reach the %s" % ("pickup dropship" if surface(s) else "back exit" if s.theme() == "cave" else "escape shuttle"), Color("#ff8a4a")])
 	# a cave boss who ran without the flee twist (site_dark.gd)
 	if str(tw.get("k", "")) != "flee" and bool(s.dark.get("ran", false)) and s.pod_p != Vector2.INF and not s.objective.get("done", false) and not s.objective.get("failed", false):

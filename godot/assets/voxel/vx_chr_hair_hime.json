@@ -1,15 +1,15 @@
 {
  "name": "vx_chr_hair_hime",
  "voxel": 1.5,
- "w": 26,
+ "w": 34,
  "h": 28,
  "pad": 1,
- "depth": 44,
+ "depth": 38,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
  "facing": "+x",
  "fine": 0.25,
  "true_shade": true,
- "base": 34
+ "base": 43
 }

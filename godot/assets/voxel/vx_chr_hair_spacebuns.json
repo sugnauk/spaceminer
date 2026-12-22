@@ -1,10 +1,10 @@
 {
  "name": "vx_chr_hair_spacebuns",
  "voxel": 1.5,
- "w": 24,
- "h": 28,
+ "w": 26,
+ "h": 30,
  "pad": 1,
- "depth": 24,
+ "depth": 28,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},

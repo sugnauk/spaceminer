@@ -26,6 +26,8 @@ const SPEC := {
 	"crab": [16.0, 80.0, 70.0, 3.0, 6.0, 0.0, 4.0], "beetle": [12.0, 55.0, 55.0, 3.0, 8.0, 0.0, 5.0], "snail": [4.0, 6.0, 20.0, 2.0, 7.0, 0.0, 4.0],
 	"frog": [20.0, 95.0, 65.0, 5.0, 5.0, 9.0, 3.0], "waddler": [11.0, 34.0, 50.0, 3.0, 7.0, 0.0, 4.0], "cat": [22.0, 110.0, 24.0, 4.0, 6.0, 0.0, 4.0],
 	"stalker": [26.0, 142.0, 0.0, 7.0, 13.0, 0.0, 8.0], "ravager": [18.0, 116.0, 0.0, 7.0, 20.0, 0.0, 13.0],
+	"burrower": [16.0, 118.0, 0.0, 6.0, 17.0, 0.0, 12.0], "rimeclaw": [20.0, 120.0, 0.0, 8.0, 19.0, 0.0, 13.0], "mirejaw": [14.0, 106.0, 0.0, 7.0, 18.0, 0.0, 12.0],
+	"razorwing": [60.0, 160.0, 0.0, 9.0, 24.0, 0.0, 12.0],
 	"bird": [9.0, 9.0, 72.0, 2.5, 4.0, 0.0, 3.0]}
 ## Drawn this big (1 = as modelled).
 const SIZE := {"beetle": 0.62, "frog": 0.6, "crab": 0.62, "waddler": 0.7, "lizard": 0.8, "snail": 0.7, "bird": 0.8, "hopper": 0.85, "moth": 0.7, "jelly": 0.85, "fish": 0.75}
@@ -245,6 +247,8 @@ func _still() -> bool:
 	return sc.g.settings.get("motion", false)
 
 func frame(a: Dictionary) -> String:
+	if a.has("fr"):
+		return a.nm + a.fr               # its own move (beasts.gd)
 	if a.fly > 0.0:
 		return "vx_an_fly_" + str(a.nm).trim_prefix("vx_an_") + "_w%d" % (int(a.wing) % 4)
 	if a.going:

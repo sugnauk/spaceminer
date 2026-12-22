@@ -1,15 +1,15 @@
 {
  "name": "vx_chr_hair_sidebraid",
  "voxel": 1.5,
- "w": 26,
- "h": 30,
+ "w": 38,
+ "h": 36,
  "pad": 1,
- "depth": 43,
+ "depth": 46,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
  "facing": "+x",
  "fine": 0.25,
  "true_shade": true,
- "base": 36
+ "base": 35
 }

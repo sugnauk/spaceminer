@@ -451,6 +451,9 @@ func foot_complete(m: Dictionary) -> float:
 	var twl: String = g.twists.foot_debrief(m) if g.get("twists") != null else ""
 	if twl != "":
 		lines.append(twl)
+	var dl: String = g.dilemmas.debrief(m)
+	if dl != "":
+		lines.append(dl)
 	var bt := foot_text(m).trim_prefix("Bonus: ")
 	if st == "met":
 		lines.append("★ %s%s: +%s CR" % [bt.left(1).to_upper(), bt.substr(1), g.fmt(extra)])
@@ -458,7 +461,7 @@ func foot_complete(m: Dictionary) -> float:
 		lines.append("✗ Bonus missed: " + bt)
 	if g.get("goals") != null and not bool(m.get("tutorial", false)):
 		g.goals.push_card({"kind": "debrief", "title": str(m.get("name", "Contract")), "from": "Back Room" if bool(m.get("illegal", false)) else "Contract Hub",
-			"credits": float(m.get("reward", 0.0)), "bonus": extra, "lines": lines,
+			"credits": g.dilemmas.pay(m), "bonus": extra, "lines": lines,
 			"thanks": THANKS[absi(str(m.get("id", "")).hash()) % THANKS.size()]})
 	return extra
 

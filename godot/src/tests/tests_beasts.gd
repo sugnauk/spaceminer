@@ -1,0 +1,388 @@
+extends RefCounted
+## The Vharr's soldiers (onfoot/brood.gd) and the animals that hunt their own
+## way (planets/beasts.gd): who turns up where, that every move has its
+## frames, and what each does in a fight. dev: -- --smoke --group=beasts
+
+const Brood := preload("res://src/onfoot/brood.gd")
+const Beasts := preload("res://src/planets/beasts.gd")
+const Hunting := preload("res://src/planets/hunting.gd")
+const Wildlife := preload("res://src/planets/wildlife.gd")
+const Biomes := preload("res://src/planets/biomes.gd")
+const STEP := 1.0 / 60.0
+
+var t
+var g
+
+func _init(tests):
+	t = tests
+	g = tests.g
+
+func suites() -> Array:
+	return [test_brood_table, test_brood_places, test_brood_moves, test_beast_table, test_beast_moves, test_beasts_at_work]
+
+func ok(c: bool, what: String):
+	t.ok(c, what)
+
+func _model(n: String) -> bool:
+	return FileAccess.file_exists("res://assets/voxel/%s.json" % n)
+
+func _start():
+	g.S.current = g.db.capital_planet(1)
+	g.settings[g.devmode.KEY] = false
+
+# -------------------------------------------------------------- the soldiers
+
+func test_brood_table():
+	var used := {"gunner": ["jab"], "brute": ["maul", "bash"], "leaper": ["crouch", "leap", "land", "slash"], "spitter": ["spit", "stab"], "officer": ["sweep", "call"]}
+	var bad: Array = []
+	for k in Brood.KINDS:
+		for f in ["", "_w0", "_w1", "_w2", "_w3", "_fall0", "_fall1", "_down"]:
+			if not _model(Brood.model(k, f)):
+				bad.append(k + f)
+		for mv in used[k]:
+			for fr in Brood.MOVES[mv].f:
+				if not _model(Brood.model(k, str(fr[0]))):
+					bad.append(k + str(fr[0]))
+			for at in Brood.MOVES[mv].at:
+				if float(at) > Brood.length(mv):
+					bad.append("%s lands late" % mv)
+	for n in ["vx_vh_gunner_f0", "vx_vh_gunner_a", "vx_vh_gunner_f2", "vx_vh_gunner_r0", "vx_vh_gunner_r1", "vx_vh_brute_o", "vx_vh_glob", "vx_gfx_vh_spine_m0", "vx_gfx_vh_spine_m4", "vx_gfx_vh_spine_r0", "vx_gfx_vh_spine_h0", "vx_gfx_vh_spine_h4", "vx_an_clod_0", "vx_an_clod_3", "vx_vh_pool_0", "vx_vh_pool_1", "vx_vh_pool_2", "vx_vh_hole"]:
+		if not _model(n):
+			bad.append(n)
+	ok(bad.is_empty(), "every soldier has its walk, its fall and a frame for each part of every move %s" % str(bad))
+	var moves: Array = used.values().reduce(func(a, b): return a + b, [])
+	ok(moves.size() == Brood.MOVES.size(), "no move goes unused")
+
+func _site(tier: int, seed_v: int, foe := "husk"):
+	if g.get("scenes") != null and g.scenes.in_mode():
+		g.scenes.exit({})
+	g.ground.ensure_mode()
+	g.scenes.enter("derelict", {"mission": {"id": "gtest", "type": "clear", "illegal": false, "foe": foe, "tier": tier, "seed": seed_v, "name": "Test", "site": "Test", "wi": int(g.S.current), "reward": 1000.0}})
+	return g.scenes.mode_node
+
+func _kinds(room) -> Dictionary:
+	var n := {}
+	for e in room.enemies:
+		var k: String = room.brood.kind(e)
+		n[k] = int(n.get(k, 0)) + 1
+	return n
+
+func test_brood_places():
+	_start()
+	var easy := {}
+	var hard := {}
+	for sd in [3, 7, 11, 19]:
+		easy.merge(_kinds(_site(1, sd)))
+		var n := _kinds(_site(4, sd))
+		hard.merge(n)
+		ok(int(n.get("officer", 0)) == 1, "a hard Vharr site has one officer (%s)" % str(n))
+		ok(int(n.get("", 0)) > 0, "husks still swarm round them")
+	ok(easy.keys().all(func(k): return k in ["", "gunner"]), "easy sites get gunners at most (%s)" % str(easy.keys()))
+	ok(Brood.KINDS.keys().all(func(k): return hard.has(k)), "hard ones bring all five (%s)" % str(hard.keys()))
+	ok(_kinds(_site(4, 3, "bandit")).keys() == [""], "bandits stay bandits")
+
+## An open floor with only one enemy on it, of kind k, l away from you.
+func _duel(k: String, l: float):
+	var room = _site(3, 7)
+	room.enemies.clear()
+	room.t = 10.0
+	room.solids.clear()
+	room.covers.clear()
+	var r: Rect2i = room.rooms[room.goal_room]
+	for i in range(room.rooms.size()):
+		if room.rooms[i].size.x > r.size.x:
+			r = room.rooms[i]
+	var c: Vector2 = (Vector2(r.position) + Vector2(r.size) * 0.5) * 24.0
+	room.player.p = c - Vector2(l * 0.5, 0)
+	var e: Dictionary = room.spawn_enemy(c + Vector2(l * 0.5, 0), 0, "heavy" if k == "brute" else "")
+	e.brood = ""
+	if k != "":
+		room.brood._become(e, k)
+	e.state = "fight"
+	e.face = PI
+	e.cool = 0.0
+	e.next = 0.0
+	return [room, e]
+
+func _life(room) -> float:
+	return float(room.player.hp) + float(room.player.shield)
+
+## Runs only the enemy and what it leaves about, you standing still.
+func _run(room, e: Dictionary, secs: float, until := Callable()) -> Dictionary:
+	var seen := {}
+	for i in range(int(secs / STEP)):
+		room.t += STEP
+		if not e.dead:
+			room.step_enemy(e, STEP)
+		room.step_bullets(STEP)
+		room.feel.step(STEP)
+		room.brood.step(STEP)
+		seen[room.brood.frame(e)] = true
+		if until.is_valid() and until.call():
+			break
+	return seen
+
+func test_brood_moves():
+	_start()
+	# the gunner: a burst from range, a reload, a bayonet
+	var q: Array = _duel("gunner", 150.0)
+	var room = q[0]
+	var e: Dictionary = q[1]
+	var seen := _run(room, e, 14.0, func(): return float(e.get("load", 0.0)) > 0.0 and float(e.load) < 0.8)
+	ok(seen.has("_f0") and seen.has("_a") and seen.has("_f2") and seen.has("_r0") and seen.has("_r1"), "a gunner aims, fires, kicks and grows new spines (%s)" % str(seen.keys()))
+	q = _duel("gunner", 24.0)
+	seen = _run(q[0], q[1], 0.8)
+	ok(seen.has("_b0") and seen.has("_b1"), "and uses the bayonet up close")
+	# the brute: a shield in front, open from behind, both its blows
+	q = _duel("brute", 30.0)
+	room = q[0]
+	e = q[1]
+	var hp0 := float(e.hp)
+	room.hurt_enemy(e, 20.0, room.player.p)
+	var front := hp0 - float(e.hp)
+	room.hurt_enemy(e, 20.0, e.p + Vector2(60, 0))
+	ok(front < (hp0 - front - float(e.hp)) * 0.7, "a brute's shield takes the shots from in front")
+	var was: Vector2 = room.player.p
+	var life := _life(room)
+	seen = _run(room, e, 1.0)
+	ok(seen.has("_s1") and room.player.p.distance_to(was) > 15.0, "its bash throws you back")
+	room.player.p = e.p + Vector2(-26, 0)
+	e.next = 0.0
+	seen = _run(room, e, 1.6)
+	ok(seen.has("_m0") and seen.has("_m2") and _life(room) < life, "and the maul comes down")
+	# the leaper: warns, then covers the ground through the air
+	q = _duel("leaper", 130.0)
+	room = q[0]
+	e = q[1]
+	life = _life(room)
+	seen = _run(room, e, 1.5, func(): return str(e.get("mv", "")) == "land")
+	ok(seen.has("_c") and seen.has("_a") and e.p.distance_to(room.player.p) < 40.0 and _life(room) < life, "a leaper crouches, jumps and lands on you (%s)" % str(seen.keys()))
+	q = _duel("leaper", 130.0)
+	room = q[0]
+	e = q[1]
+	life = _life(room)
+	_run(room, e, 1.5, func(): return str(e.get("mv", "")) == "leap")
+	room.player.p += Vector2(0, 60)
+	_run(room, e, 0.6)
+	ok(_life(room) == life, "step aside and it misses")
+	# the spitter: a ring first, then acid that stays; the sac
+	q = _duel("spitter", 150.0)
+	room = q[0]
+	e = q[1]
+	life = _life(room)
+	seen = _run(room, e, 3.0, func(): return not room.brood.pools.is_empty())
+	ok(seen.has("_c") and seen.has("_a") and not room.brood.pools.is_empty(), "a spitter lobs acid that lies where it lands")
+	room.brood.globs.clear()
+	room.player.p = room.brood.pools[0].p
+	life = _life(room)
+	room.brood.step(0.5)
+	ok(_life(room) < life, "standing in it burns")
+	hp0 = float(e.hp)
+	room.hurt_enemy(e, 10.0, e.p - Vector2.from_angle(float(e.face)) * 60.0)
+	ok(is_equal_approx(hp0 - float(e.hp), 20.0), "its sac takes double")
+	var by: Dictionary = room.spawn_enemy(e.p + Vector2(20, 0), 0, "")
+	by.brood = ""
+	hp0 = float(by.hp)
+	room.hurt_enemy(e, 999.0, e.p + Vector2(60, 0))
+	ok(e.dead and float(by.hp) < hp0, "and bursts over whoever is beside it")
+	# the officer: calls, unless you break it off
+	q = _duel("officer", 150.0)
+	room = q[0]
+	e = q[1]
+	seen = _run(room, e, 5.0, func(): return room.enemies.size() > 1)
+	ok(seen.has("_k0") and seen.has("_a") and seen.has("_k1") and room.enemies.size() == 1 + Brood.CALL_N, "an officer opens its wings and husks come up (%d)" % (room.enemies.size() - 1))
+	q = _duel("officer", 150.0)
+	room = q[0]
+	e = q[1]
+	_run(room, e, 5.0, func(): return str(e.get("mv", "")) == "call" and float(e.mt) > 0.6)
+	e.stagger = 0.5
+	_run(room, e, 2.5)
+	ok(room.enemies.size() == 1, "knock it about and nobody comes")
+	# too many about to call more: it hangs back a while, then comes itself
+	q = _duel("officer", 150.0)
+	room = q[0]
+	e = q[1]
+	for i in range(Brood.CROWD):
+		room.spawn_enemy(e.p + Vector2(30, 0), 0, "").brood = ""
+	_run(room, e, Brood.PATIENCE + 6.0, func(): return e.p.distance_to(room.player.p) < 60.0)
+	ok(e.p.distance_to(room.player.p) < 60.0 and int(e.calls) == Brood.CALLS, "an officer with no room to call comes at you itself")
+	room.player.p = e.p + Vector2(-34, 0)
+	e.next = 0.0
+	seen = _run(room, e, 1.0)
+	ok(seen.has("_s0") and seen.has("_s") and seen.has("_s2"), "up close it sweeps its glaive")
+	g.scenes.exit({})
+
+# --------------------------------------------------------------- the animals
+
+const FRAMES := {"burrower": ["_e", "_b0", "_a", "_b1", "_b2"], "rimeclaw": ["_e", "_a", "_s1", "_s2", "_r"], "mirejaw": ["_l", "_e", "_a", "_s1", "_t0", "_t1"],
+	"razorwing": ["_e", "_a", "_s1", "_u"]}
+
+func test_beast_table():
+	var bad: Array = []
+	var homes := {}
+	for land in Hunting.HUNTERS:
+		homes[Hunting.HUNTERS[land][0]] = true
+	for k in Beasts.KINDS:
+		if not homes.has(k) or not Wildlife.SPEC.has(k) or not Hunting.GAME.has(k) or not g.loadout.LOOT.has(Hunting.GAME[k][4][0][0]):
+			bad.append(k)
+		for skin in ["", Hunting.ALPHA_SKIN[k]]:
+			for f in ["", "_w0", "_w1", "_w2", "_w3", "_d", "_d2"] + FRAMES[k]:
+				if not _model("vx_an_%s%s%s" % [k, skin, f]):
+					bad.append(k + skin + f)
+	ok(bad.is_empty(), "each has its own country, its own hide and all its frames, alphas too %s" % str(bad))
+
+## A landing in country kind's: [scene, the animal], the rest of the pack gone.
+func _wild(kind: String, l: float) -> Array:
+	var sites: Array = g.sites.all().filter(func(q): return bool(q.get("wild", false)) and Hunting.HUNTERS.get(Biomes.key_of(q), [""])[0] == kind)
+	if sites.is_empty():
+		ok(false, "there is country for a %s" % kind)
+		return []
+	var st: Dictionary = sites[0]
+	var m := {"id": "gtest", "type": "hunt", "illegal": false, "foe": "bandit", "tier": 1, "wi": g.sites.planet_of(st), "reward": 1000.0, "seed": 7, "site": str(st.name),
+		"site_key": str(st.key), "name": "Hunt", "desc": "", "hunt": {"mode": "cull", "kind": kind, "n": 1, "got": 0}}
+	var gr = g.ground
+	if not gr.active().is_empty():
+		gr.abandon()
+	if g.scenes.in_mode():
+		g.scenes.exit({})
+	gr.st().active = m
+	g.sites.enter(str(m.site_key), 0, {})
+	var sc = g.sites.scene()
+	var a: Dictionary = sc.fauna.hunt.quarry()[0]
+	sc.fauna.beasts = [a]
+	sc.solids.clear()
+	# open ground for it: the first clear stretch
+	for i in range(300):
+		var p: Vector2 = sc.fauna._spot(100.0)
+		if p != Vector2.ZERO and sc.los(p, p + Vector2(l, 0)) and sc.fauna._ok(p + Vector2(l, 0), 12.0) and sc._move(p, Vector2(l * 0.5, 0), 12.0).x > p.x + l * 0.4:
+			a.p = p
+			break
+	sc.player.p = a.p + Vector2(l, 0)
+	a.home = a.p
+	a.cd = 0.0
+	a.face = 0.0
+	return [sc, a]
+
+func _hunt(sc, a: Dictionary, secs: float, until := Callable()) -> Dictionary:
+	var seen := {}
+	for i in range(int(secs / STEP)):
+		sc.t += STEP
+		sc.fauna.hunt.step(a, STEP)
+		seen[sc.fauna.frame(a).trim_prefix(a.nm)] = true
+		if until.is_valid() and until.call():
+			break
+	return seen
+
+func test_beast_moves():
+	_start()
+	var q := _wild("burrower", 60.0)
+	if not q.is_empty():
+		var sc = q[0]
+		var a: Dictionary = q[1]
+		var h = sc.fauna.hunt
+		h._rouse(a)
+		a.cd = 0.0
+		var life := _life(sc)
+		var seen := _hunt(sc, a, 4.0, func(): return a.st == "wind")
+		ok(a.st == "wind" and h.on_line(a.p - Vector2(30, 0), a.p + Vector2(30, 0)).is_empty(), "a burrower comes under the ground, out of reach")
+		seen.merge(_hunt(sc, a, 8.0, func(): return a.st == "hunt"))
+		ok(seen.has("_e") and seen.has("_b0") and seen.has("_b1") and seen.has("_b2") and _life(sc) < life, "the ground heaves, it breaks out, bites and dives (%s)" % str(seen.keys()))
+		a.cd = 0.0
+		a.p = sc.player.p
+		_hunt(sc, a, 1.0, func(): return a.st == "wind")
+		sc.player.p += Vector2(0, 70)
+		life = _life(sc)
+		_hunt(sc, a, 1.4, func(): return a.st == "up")
+		ok(a.st == "up" and _life(sc) == life and not h.on_line(a.p - Vector2(30, 0), a.p + Vector2(30, 0)).is_empty(), "keep moving and it comes up open to fire")
+	q = _wild("rimeclaw", 90.0)
+	if not q.is_empty():
+		var sc = q[0]
+		var a: Dictionary = q[1]
+		var life := _life(sc)
+		sc.fauna.hunt._rouse(a)
+		var seen := _hunt(sc, a, 14.0, func(): return int(a.get("blow", 0)) > 3)
+		ok(["_r", "_e", "_a", "_s1", "_s2"].all(func(f): return seen.has(f)) and _life(sc) < life, "a rimeclaw roars, rears, rakes and slams (%s)" % str(seen.keys()))
+	q = _wild("mirejaw", 150.0)
+	if not q.is_empty():
+		var sc = q[0]
+		var a: Dictionary = q[1]
+		var seen := _hunt(sc, a, 1.0)
+		ok(seen.keys() == ["_l"] and a.st == "calm", "a mirejaw lies like a log")
+		sc.player.p = a.p + Vector2(60, 0)
+		var life := _life(sc)
+		seen = _hunt(sc, a, 2.0, func(): return a.st == "hunt")
+		ok(seen.has("_e") and seen.has("_a") and seen.has("_s1") and _life(sc) < life, "until you are close enough (%s)" % str(seen.keys()))
+		sc.player.p = a.p - Vector2.from_angle(a.face) * 36.0
+		a.cd = 0.0
+		life = _life(sc)
+		seen = _hunt(sc, a, 0.7)
+		ok(seen.has("_t0") and seen.has("_t1") and _life(sc) < life, "its tail finds you behind it")
+	q = _wild("razorwing", 100.0)
+	if not q.is_empty():
+		var sc = q[0]
+		var a: Dictionary = q[1]
+		var h = sc.fauna.hunt
+		h._rouse(a)
+		_hunt(sc, a, 6.0, func(): return a.st == "wind")
+		ok(a.st == "wind" and h.on_line(a.p - Vector2(30, 0), a.p + Vector2(30, 0)).is_empty(), "a razorwing circles out of reach")
+		_hunt(sc, a, 1.0, func(): return a.st == "dive")
+		ok(not h.on_line(a.p - Vector2(30, 0), a.p + Vector2(30, 0)).is_empty(), "and can be shot as it dives")
+		sc.player.p += Vector2(0, 80)
+		var life := _life(sc)
+		_hunt(sc, a, 1.0, func(): return a.st == "down")
+		ok(a.st == "down" and _life(sc) == life, "a miss leaves it on the ground")
+	if g.scenes.in_mode():
+		g.scenes.exit({})
+
+## On harder planet jobs they come for you and for the people holding the site.
+func test_beasts_at_work():
+	_start()
+	var came := {"hard": 0, "easy": 0}
+	var tried := {"hard": 0, "easy": 0}
+	var both = null
+	for i in range(700):
+		var o: Dictionary = g.ground.surface_offer()
+		if not str(o.get("type", "")) in ["salvage", "rescue"]:
+			continue
+		var how := "easy" if tried.easy < 3 else "hard"
+		if tried[how] >= (3 if how == "easy" else 12):
+			break
+		tried[how] += 1
+		var gr = g.ground
+		if not gr.active().is_empty():
+			gr.abandon()
+		if g.scenes.in_mode():
+			g.scenes.exit({})
+		var m: Dictionary = o.duplicate(true)
+		m.tier = 1 if how == "easy" else 4
+		gr.st().active = m
+		g.sites.enter(str(m.site_key), 0, {})
+		var sc = g.sites.scene()
+		var wild: Array = sc.fauna.beasts.filter(func(a): return a.has("hp") and a.temper == "hunter")
+		if not wild.is_empty():
+			came[how] += 1
+			if how == "hard" and not sc.enemies.is_empty():
+				both = [sc, wild[0]]
+				if tried.hard >= 6:
+					break
+	ok(came.easy == 0 and came.hard > 0, "animals come hunting on hard planet jobs only (%s of %s)" % [str(came), str(tried)])
+	if both == null:
+		ok(false, "no hard job had both animals and enemies")
+		return
+	var sc = both[0]
+	var a: Dictionary = both[1]
+	var e: Dictionary = sc.enemies.filter(func(q): return not q.dead and not q.role in ["drone", "turret"])[0]
+	sc.player.p = sc.ramp_p
+	e.p = a.p + Vector2(60, 0)
+	var tg: Dictionary = sc.fauna.hunt.prey(a, false)
+	ok(tg.has("foe") and not tg.p.is_equal_approx(sc.player.p), "a hunter goes for the nearest, friend or foe of yours")
+	var hp0 := float(e.hp)
+	sc.fauna.hunt.maul(a, e.p, 30.0, 1.0)
+	ok(float(e.hp) < hp0, "and hurts them")
+	sc.fauna.hunt._rouse(a)
+	a.deep = false
+	a.z = 0.0
+	hp0 = a.hp
+	sc.fauna.hunt.grazed({"p": a.p - Vector2(20, 0), "v": Vector2(600, 0), "dmg": 5.0}, a.p + Vector2(20, 0))
+	ok(a.hp < hp0 and int(a.hits) == 0, "their rounds hurt it and don't spoil your hide")
+	g.scenes.exit({})

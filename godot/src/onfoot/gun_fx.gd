@@ -21,6 +21,8 @@ const TOP := 120                 # hits at once
 const NONE := Color(0, 0, 0, 1)
 
 const MOVES := {
+	# grown, not made: a Vharr gunner's (brood.gd)
+	"vh_spine": {"blast": 0.12, "hit": 0.24, "back": 2.0, "up": 0.8, "turn": 0.0, "settle": 14.0, "load": "none", "light": "#ff5a3a"},
 	# the named outlaws' own
 	"lastrites": {"blast": 0.3, "hit": 0.36, "back": 5.0, "up": 3.6, "turn": 0.07, "settle": 8.0, "after": "lever", "load": "rounds", "light": "#60c0ff"},
 	"turncoat": {"blast": 0.2, "hit": 0.26, "back": 4.4, "up": 1.0, "turn": 0.12, "settle": 7.0, "after": "whirr", "load": "disc", "light": "#ffc060"},

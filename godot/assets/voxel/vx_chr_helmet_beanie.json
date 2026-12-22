@@ -1,15 +1,15 @@
 {
  "name": "vx_chr_helmet_beanie",
  "voxel": 1.5,
- "w": 28,
- "h": 28,
+ "w": 30,
+ "h": 30,
  "pad": 1,
- "depth": 13,
+ "depth": 14,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
  "facing": "+x",
  "fine": 0.25,
  "true_shade": true,
- "base": 69
+ "base": 72
 }

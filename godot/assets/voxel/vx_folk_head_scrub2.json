@@ -1,15 +1,15 @@
 {
  "name": "vx_folk_head_scrub2",
  "voxel": 1.5,
- "w": 26,
+ "w": 30,
  "h": 28,
  "pad": 1,
- "depth": 39,
+ "depth": 30,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
  "facing": "+x",
  "fine": 0.25,
  "true_shade": true,
- "base": 39
+ "base": 50
 }

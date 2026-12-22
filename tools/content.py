@@ -653,7 +653,7 @@ CRAFT_MEALS = [
 ]
 # Animal parts (src/onfoot/loadout.gd LOOT; from src/planets/hunting.gd).
 # HUNT_VALUE has the same values and is checked against it by the tests.
-HUNT_VALUE = {"hide":60, "pelt":110, "chitin":90, "horn":80, "gland":120, "meat":25, "prime":420, "lumen":600, "trophy":1500}
+HUNT_VALUE = {"hide":60, "pelt":110, "chitin":90, "horn":80, "gland":120, "meat":25, "prime":420, "lumen":600, "scute":240, "rimepelt":260, "barkhide":240, "wingskin":250, "trophy":1500}
 # Everyone knows these. item: suit:<slot>:<set> (suits.gd, personal.gd) or
 # medpen; ref: its shop price, 0 when it is never sold.
 CRAFT_HIDES = [

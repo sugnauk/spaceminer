@@ -28,6 +28,7 @@ const ATLAS_SEED := 0
 const DEFAULT_GALAXY_SEED := ATLAS_SEED
 const GalaxyGen = preload("res://src/galaxy/galaxy_gen.gd")
 const Atlas = preload("res://src/galaxy/atlas.gd")
+const Gear = preload("res://src/art/landing_gear.gd")
 var home_systems := 0
 var home_planets := 0
 var galaxy_seed := -1
@@ -42,6 +43,7 @@ func _init():
 	for hi in range(data.HULLS.size()):
 		if bool(data.HULLS[hi].get("starter", false)):
 			starter = hi
+	Gear.learn(data.HULLS)
 	for si in range(data.SYSTEMS.size()):
 		_add_system(data.SYSTEMS[si])
 	home_systems = systems.size()

@@ -11,11 +11,16 @@ extends RefCounted
 ## Materials are pack items (loadout.gd LOOT); recipes: tools/content.py
 ## CRAFT_HIDES.
 ##
-## Hunters live on wild sites only, well away from your ship, and stay away
-## while you work any contract but a hunt. The hunt contract (ground.gd
+## The four in beasts.gd (burrower, rimeclaw, mirejaw, razorwing) fight their
+## own way. Hunters go for whoever is nearest, you or the site's holders, and
+## the holders shoot back.
+##
+## Hunters live on wild sites, well away from your ship, and on Hard and
+## harder jobs (JOBS) near the work. The hunt contract (ground.gd
 ## SURFACE_TYPES.hunt) keeps its terms in m.hunt: see terms().
 
 const Biomes := preload("res://src/planets/biomes.gd")
+const Beasts := preload("res://src/planets/beasts.gd")
 const T := 24.0
 
 ## name, health, temper, damage a hit, and the body: [item, least, most, chance]
@@ -32,21 +37,30 @@ const GAME := {
 	"frog": ["Bog frog", 14.0, "shy", 0.0, [["gland", 1, 1, 0.55]]],
 	"waddler": ["Waddler", 20.0, "shy", 0.0, [["pelt", 1, 1, 0.7], ["meat", 1, 1, 0.5]]],
 	"stalker": ["Stalker", 80.0, "hunter", 15.0, [["pelt", 1, 2, 1.0], ["horn", 1, 2, 0.7], ["gland", 1, 1, 0.3]]],
-	"ravager": ["Ravager", 260.0, "hunter", 24.0, [["chitin", 2, 3, 1.0], ["horn", 2, 3, 1.0], ["gland", 1, 2, 0.8], ["lumen", 1, 1, 0.15]]]}
+	"ravager": ["Ravager", 260.0, "hunter", 24.0, [["chitin", 2, 3, 1.0], ["horn", 2, 3, 1.0], ["gland", 1, 2, 0.8], ["lumen", 1, 1, 0.15]]],
+	"burrower": ["Burrower", 250.0, "hunter", 25.0, [["scute", 1, 2, 1.0], ["horn", 1, 3, 0.9], ["gland", 1, 2, 0.6]]],
+	"rimeclaw": ["Rimeclaw", 260.0, "hunter", 23.0, [["rimepelt", 1, 2, 1.0], ["horn", 1, 3, 0.9], ["meat", 2, 3, 0.8]]],
+	"mirejaw": ["Mirejaw", 240.0, "hunter", 26.0, [["barkhide", 1, 2, 1.0], ["horn", 1, 2, 0.8], ["meat", 2, 3, 0.8]]],
+	"razorwing": ["Razorwing", 150.0, "hunter", 22.0, [["wingskin", 1, 2, 1.0], ["horn", 1, 2, 0.7], ["gland", 1, 1, 0.4]]]}
 const ON_BACK := ["crab", "beetle", "snail"]      # these die on their backs; the rest on either side
-const HIDES := ["hide", "pelt", "chitin"]
+const HIDES := ["hide", "pelt", "chitin", "scute", "rimepelt", "barkhide", "wingskin"]
 ## The hunter of each biome: [animal, skin] (none on the beach). Alphas wear
 ## their own skin.
 const HUNTERS := {
-	"meadow": ["stalker", ""], "woodland": ["stalker", ""], "savanna": ["stalker", ""], "marsh": ["stalker", ""], "jungle": ["stalker", ""], "oasis": ["stalker", ""],
-	"snowfield": ["stalker", "_v2"], "taiga": ["stalker", "_v2"], "tundra": ["stalker", "_v2"],
-	"desert": ["ravager", ""], "badlands": ["ravager", ""], "ironwood": ["ravager", ""], "ashland": ["ravager", ""], "emberwood": ["ravager", ""], "fungal": ["ravager", ""],
-	"mire": ["ravager", ""], "crystal": ["ravager", ""], "glowwild": ["ravager", ""], "barrens": ["ravager", ""], "hollows": ["ravager", ""]}
-const ALPHA_SKIN := {"stalker": "_v3", "ravager": "_v2"}
+	"meadow": ["stalker", ""], "woodland": ["stalker", ""], "savanna": ["razorwing", ""], "marsh": ["mirejaw", ""], "jungle": ["mirejaw", ""], "oasis": ["stalker", ""],
+	"snowfield": ["rimeclaw", ""], "taiga": ["stalker", "_v2"], "tundra": ["rimeclaw", ""],
+	"desert": ["burrower", ""], "badlands": ["burrower", ""], "ironwood": ["razorwing", ""], "ashland": ["razorwing", ""], "emberwood": ["ravager", ""], "fungal": ["ravager", ""],
+	"mire": ["mirejaw", ""], "crystal": ["ravager", ""], "glowwild": ["ravager", ""], "barrens": ["ravager", ""], "hollows": ["ravager", ""]}
+const ALPHA_SKIN := {"stalker": "_v3", "ravager": "_v2", "burrower": "_v2", "rimeclaw": "_v2", "mirejaw": "_v2", "razorwing": "_v2"}
 const NAMES := ["Old Grist", "Split Ear", "The Widow", "Longtooth", "Ash Mother", "Gravel", "Pale Tom", "The Tithe", "Red Marrow", "Hush"]
 
 const ROAM_ODDS := 0.5           # a wild site has hunters about
 const ALPHA_ODDS := 0.12         # ... and one is an alpha; also a herd's bull
+const JOBS := ["salvage", "rescue", "clear", "bounty", "survey"]      # planet contracts they can turn up on
+const JOB_TIER := 3
+const JOB_ODDS := 0.6
+const FOE_NOTICE := 170.0        # how near they notice the site's own people
+const FOE_BITE := 1.4            # they go through soldiers faster than through you
 const NOTICE := 235.0            # a hunter spots you this near (weather and dark shorten it)
 const GIVE_UP := 540.0
 const REACH := {"stalker": 78.0, "ravager": 92.0}
@@ -62,11 +76,13 @@ var sc
 var fauna
 var rng := RandomNumberGenerator.new()
 var terms := {}                  # the running hunt's m.hunt, or {}
-var warned := false
+var warned := {}
+var beasts                       # beasts.gd
 
 func _init(f):
 	fauna = f
 	sc = f.sc
+	beasts = Beasts.new(self)
 	rng.seed = int(sc.site.get("seed", 1)) ^ 0x6a11 ^ (int(sc.g.sites.st().visits.get(str(sc.site.get("key", "")), 0)) * 7919)
 	for a in fauna.beasts:
 		arm(a)
@@ -75,12 +91,18 @@ func _init(f):
 		_stock()
 	elif int(sc.contract.get("beasts", 0)) > 0:
 		_pack(int(sc.contract.beasts))       # a story's landing (story.gd land_contract)
+	elif works() and rng.randf() < JOB_ODDS:
+		_pack(3 if _hunter()[0] == "stalker" else 1 + (1 if sc.tier_n() >= 5 else 0), false, "", true)
 	elif sc.contract.is_empty() and bool(sc.site.get("wild", false)):
 		if rng.randf() < ROAM_ODDS:
 			_pack(3 if _hunter()[0] == "stalker" else 1, rng.randf() < ALPHA_ODDS)
 		var big: Array = fauna.beasts.filter(func(a): return a.has("hp") and float(a.max) >= 50.0 and a.temper != "hunter")
 		if not big.is_empty() and rng.randf() < ALPHA_ODDS * 2.0:
 			crown(big[rng.randi() % big.size()])
+
+## A job hard enough, in country wild enough, for something to come hunting.
+func works() -> bool:
+	return str(sc.contract.get("type", "")) in JOBS and sc.tier_n() >= JOB_TIER and not sc.contract.has("story_job") and _hunter()[0] != ""
 
 ## Give a beast its health and temper (birds and cats are left alone).
 func arm(a: Dictionary):
@@ -110,12 +132,17 @@ func _hunter() -> Array:
 	return HUNTERS.get(Biomes.key_of(sc.site), ["", ""])
 
 ## Hunters at a den well away from your ship.
-func _pack(n: int, alpha := false, nm := "") -> Array:
+func _pack(n: int, alpha := false, nm := "", at_work := false) -> Array:
 	var h := _hunter()
-	return _herd(h[0], h[1], n, 560.0, alpha, nm) if h[0] != "" else []
+	return _herd(h[0], h[1], n, 560.0 if not at_work else 330.0, alpha, nm, at_work) if h[0] != "" else []
 
-func _herd(kind: String, skin: String, n: int, clear: float, alpha := false, nm := "") -> Array:
+func _herd(kind: String, skin: String, n: int, clear: float, alpha := false, nm := "", at_work := false) -> Array:
 	var home: Vector2 = fauna._spot(clear)
+	if at_work:                                  # of a few dens, the one nearest the job
+		for i in range(7):
+			var q: Vector2 = fauna._spot(clear)
+			if q != Vector2.ZERO and q.distance_to(sc.map.focus) > 150.0 and (home == Vector2.ZERO or q.distance_to(sc.map.focus) < home.distance_to(sc.map.focus)):
+				home = q
 	if home == Vector2.ZERO:
 		home = fauna._spot(clear * 0.5)
 	if home == Vector2.ZERO:
@@ -240,7 +267,7 @@ func on_line(p: Vector2, q: Vector2) -> Dictionary:
 	var best := INF
 	var out := {}
 	for a in fauna.beasts:
-		if a.has("hp") and a.p.distance_squared_to(p) < best and Geometry2D.get_closest_point_to_segment(a.p, p, q).distance_to(a.p) < reach(a):
+		if a.has("hp") and not Beasts.safe(a) and a.p.distance_squared_to(p) < best and Geometry2D.get_closest_point_to_segment(a.p, p, q).distance_to(a.p) < reach(a):
 			best = a.p.distance_squared_to(p)
 			out = a
 	return out
@@ -264,7 +291,7 @@ func shot(b: Dictionary, q: Vector2):
 func swing(r: float, arc: float, dmg: float) -> bool:
 	var hit := false
 	for a in fauna.beasts.duplicate():
-		if not a.has("hp"):
+		if not a.has("hp") or Beasts.safe(a):
 			continue
 		var d: Vector2 = a.p - sc.player.p
 		if d.length() < r + reach(a) and absf(angle_difference(sc.aim.angle(), d.angle())) < arc:
@@ -274,12 +301,21 @@ func swing(r: float, arc: float, dmg: float) -> bool:
 
 func blast(p: Vector2, r: float, dmg: float):
 	for a in fauna.beasts.duplicate():
-		if a.has("hp") and a.p.distance_to(p) < r and sc.los(p, a.p):
+		if a.has("hp") and a.p.distance_to(p) < r and sc.los(p, a.p) and not (Beasts.safe(a) and a.kind == "razorwing"):
 			a.blast = true
-			hurt(a, dmg * (1.0 - 0.6 * a.p.distance_to(p) / r), p)
+			hurt(a, dmg * (0.4 if Beasts.safe(a) else 1.0) * (1.0 - 0.6 * a.p.distance_to(p) / r), p)
 
-func hurt(a: Dictionary, dmg: float, from: Vector2):
-	a.hits += 1
+## One of the site's own people shot from p to q: did it hit a beast?
+func grazed(b: Dictionary, q: Vector2) -> bool:
+	var a := on_line(b.p, q)
+	if a.is_empty() or a.st == "calm" or a.temper != "hunter":
+		return false
+	hurt(a, float(b.dmg) * 1.5, b.p - (b.v as Vector2).normalized() * 80.0, false)
+	return true
+
+func hurt(a: Dictionary, dmg: float, from: Vector2, mine := true):
+	if mine:
+		a.hits += 1
 	a.hp -= dmg
 	a.flash = 1.0
 	sc.acts.chips(a.p, (a.p - from).normalized(), 2, 10.0, "vx_act_spark", 0.5)
@@ -339,9 +375,11 @@ func _rouse(a: Dictionary):
 	a.fled = false
 	a.cd = rng.randf_range(0.1, 0.9)
 	sc.g.audio.play("beast_growl", Vector2.ZERO, -4.0)
-	if not warned:
-		warned = true
-		sc.g.notify("Something is hunting you. Roll aside when it crouches", Color("#ff8a4a"))
+	if not warned.has(a.kind) and sc.player.p.distance_to(a.p) < GIVE_UP:
+		warned[a.kind] = true
+		sc.g.notify(str(Beasts.WARN.get(a.kind, "Something is hunting you. Roll aside when it crouches")), Color("#ff8a4a"))
+	if a.kind in Beasts.KINDS:
+		beasts.roused(a)
 
 func _die(a: Dictionary, from: Vector2):
 	fauna.beasts = fauna.beasts.filter(func(o): return not is_same(o, a))
@@ -400,12 +438,30 @@ func step(a: Dictionary, dt: float) -> bool:
 	if a.temper == "shy":
 		return false
 	var off: bool = sc.dead or sc.pfly != null or sc.leaving
-	var d: Vector2 = sc.player.p - a.p
+	var tg := {"p": sc.player.p} if not off else {}
+	if a.temper == "hunter":
+		tg = prey(a, off)
+		off = tg.is_empty()
+	var tp: Vector2 = tg.get("p", sc.player.p)
+	var d: Vector2 = tp - a.p
 	var far := d.length()
+	var own: bool = a.kind in Beasts.KINDS
 	if a.st == "calm":
-		if a.temper == "hunter" and not off and far < NOTICE * sc.see_mult() and sc.los(a.p, sc.player.p):
+		var near: float = Beasts.LURK if a.kind == "mirejaw" else (NOTICE * sc.see_mult() if not tg.has("who") else FOE_NOTICE)
+		if a.temper == "hunter" and not off and far < near and sc.los(a.p, tp):
 			_rouse(a)
-		return false
+		return own and beasts.rest(a, dt)
+	if own and a.st != "leave":
+		if a.st == "hunt":
+			if off or far > GIVE_UP:
+				_calm(a)
+				return true
+			if not a.alpha and a.hp < a.max * 0.2 and not a.get("fled", false):
+				a.fled = true
+				a.st = "flee"
+				a.t = 4.0
+		beasts.step(a, tg, dt)
+		return true
 	a.head = false
 	a.going = false
 	match a.st:
@@ -430,7 +486,7 @@ func step(a: Dictionary, dt: float) -> bool:
 				a.t = 4.0
 				return true
 			var to := d.normalized()
-			if far < float(REACH.get(a.kind, 52.0)) and a.cd <= 0.0 and sc.los(a.p, sc.player.p):
+			if far < float(REACH.get(a.kind, 52.0)) and a.cd <= 0.0 and sc.los(a.p, tp):
 				a.st = "wind"
 				a.t = WIND
 				return true
@@ -452,9 +508,11 @@ func step(a: Dictionary, dt: float) -> bool:
 			a.t -= dt
 			a.z = maxf(0.0, sin(PI * clampf(a.t / LEAP_T, 0.0, 1.0))) * 9.0
 			_go(a, a.dash, LEAP_V, dt)
-			if not a.bit and sc.player.p.distance_to(a.p) < reach(a) + 9.0:
+			if not a.bit and tp.distance_to(a.p) < reach(a) + 9.0:
 				a.bit = true
-				if float(sc.player.roll) <= 0.0:
+				if tg.has("who"):
+					_maim(a, tg, 1.0)
+				elif float(sc.player.roll) <= 0.0:
 					sc.g.audio.play("beast_bite", Vector2.ZERO)
 					sc.hurt_player(float(a.dmg), a.p, true)
 			if a.t <= 0.0:
@@ -469,9 +527,58 @@ func step(a: Dictionary, dt: float) -> bool:
 				_calm(a)
 	return true
 
+## Who a hunter goes for: the nearest of you, your crew and the site's own
+## people. {} = nobody. "who": the body when it isn't you; "foe" if hostile.
+func prey(a: Dictionary, off: bool) -> Dictionary:
+	var best := INF
+	var out := {}
+	if not off:
+		best = a.p.distance_to(sc.player.p)
+		out = {"p": sc.player.p}
+	for e in sc.enemies:
+		if not e.dead and not e.get("surrendered", false) and not str(e.get("role", "")) in ["drone", "turret"]:
+			var l: float = a.p.distance_to(e.p)
+			if l < best and l < FOE_NOTICE * 1.6:
+				best = l
+				out = {"p": e.p, "who": e, "foe": true}
+	for c in sc.allies:
+		if not c.down and a.p.distance_to(c.p) < best:
+			best = a.p.distance_to(c.p)
+			out = {"p": c.p, "who": c}
+	return out
+
+func _maim(a: Dictionary, tg: Dictionary, k: float):
+	if tg.has("foe"):
+		sc.hurt_enemy(tg.who, float(a.dmg) * k * FOE_BITE, a.p, true, false)
+	else:
+		sc.hurt_ally(tg.who, float(a.dmg) * k, a.p)
+
+## One blow of a beast's on everybody within r of p, in front of it when arc
+## is under PI (facing: which way that is).
+func maul(a: Dictionary, p: Vector2, r: float, k: float, arc := PI, facing := 0.0) -> bool:
+	var hit := false
+	var there := func(q: Vector2) -> bool:
+		var d: Vector2 = q - p
+		return d.length() < r * sqrt(a.k) + 6.0 and (arc >= PI or d.length() < 8.0 or absf(angle_difference(facing, d.angle())) < arc)
+	if not sc.dead and float(sc.player.roll) <= 0.0 and there.call(sc.player.p):
+		sc.hurt_player(float(a.dmg) * k, a.p, true)
+		hit = true
+	for e in sc.enemies:
+		if not e.dead and there.call(e.p):
+			_maim(a, {"who": e, "foe": true}, k)
+			hit = true
+	for c in sc.allies:
+		if not c.down and there.call(c.p):
+			_maim(a, {"who": c}, k)
+			hit = true
+	return hit
+
 func _calm(a: Dictionary):
 	a.st = "calm"
-	a.z = 0.0
+	a.erase("fr")
+	a.deep = false
+	if a.kind != "razorwing":
+		a.z = 0.0
 	a.home = a.p
 	a.to = a.p
 	a.wait = rng.randf_range(1.0, 3.0)
@@ -501,9 +608,10 @@ static func draw_body(s, v, d: Dictionary, lit: bool):
 
 ## Health over the ones you have hurt, a name over alphas near you.
 func bars(ci: CanvasItem, vt: float):
+	beasts.fx(ci, vt)
 	for a in fauna.beasts:
-		if a.has("hp") and (a.hp < a.max or (a.alpha and a.st != "calm")) and sc.visible_at(a.p, 20.0):
+		if a.has("hp") and (a.hp < a.max or (a.alpha and a.st != "calm")) and not a.get("deep", false) and sc.visible_at(a.p, 20.0):
 			var w := 20.0 * clampf(a.k * float(fauna.SPEC[a.kind][6]) / 8.0, 0.7, 2.0)
-			var top: Vector2 = a.p + Vector2(-w * 0.5, -(30.0 * a.k + 10.0 + sc.ground_lift(a.p)) * vt - 6.0)
+			var top: Vector2 = a.p + Vector2(-w * 0.5, -(30.0 * a.k + 10.0 + a.z + sc.ground_lift(a.p)) * vt - 6.0)
 			ci.draw_rect(Rect2(top, Vector2(w, 2.5)), Color(0, 0, 0, 0.6))
 			ci.draw_rect(Rect2(top, Vector2(w * a.hp / a.max, 2.5)), Color(1.0, 0.72, 0.25) if a.alpha else Color(1.0, 0.45, 0.2))
