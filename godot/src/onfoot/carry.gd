@@ -7,8 +7,8 @@ extends RefCounted
 ##               back only as far as it takes to rest on it.
 ##   a pack      takes the place of what stands out of the armour's back
 ##               (vx_packed_*).
-##   pistol      on the right thigh, moved out past skirts and hip plates, and
-##               it goes with the leg.
+##   pistol      on the right thigh, against the leg or the hip plate on it,
+##               under the arm that hangs there, and it goes with the leg.
 ##
 ## How far is measured from the models: assets/voxel/carry.json, written by
 ## art/voxel/pipeline/carry.py. Rerun that when a torso, pack or gun changes
@@ -83,6 +83,6 @@ static func put_guns(v, p: Vector2, face: float, lift: float, order: float, guns
 				v.put(strap, p, face, sc, tint, lift, order + (0.00105 if n == "" else 0.00106))
 			v.put("vx_chr_gunback%s_" % n + key, p - fwd * out * u, face, sc, tint, lift, order + (0.0032 if toward <= 0.15 else -0.00035) + (0.00001 if (n != "") == (toward <= 0.15) else 0.0))
 		elif v.has_sprite("vx_chr_gunhip_" + key):
-			# drawn over the body when that side faces the camera
+			# when that side faces the camera: over the body, legs and torso, under the arm
 			var q := p + right * float(a.get("hip", 0.0)) * u + fwd * float(STRIDE.get(legs, 0.0)) * u
-			v.put("vx_chr_gunhip_" + key, q, face, sc, tint, lift, order + (0.0034 if fwd.x > -0.2 else -0.0004))
+			v.put("vx_chr_gunhip_" + key, q, face, sc, tint, lift, order + (0.0011 if fwd.x > -0.2 else -0.0004))

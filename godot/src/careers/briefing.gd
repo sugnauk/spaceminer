@@ -383,7 +383,7 @@ const FOOT_POOLS := {
 }
 ## Surface jobs (a landing site, m.site_key) pick from these.
 const SURFACE_POOLS := {"clear": ["fast", "unhurt"], "bounty": ["unhurt", "sweep"], "rescue": ["fast", "unhurt"], "salvage": ["fast", "unhurt", "sweep"],
-	"hunt": ["fast", "unhurt"], "survey": ["fast", "unhurt"]}
+	"hunt": ["fast", "unhurt"], "survey": ["fast", "unhurt"], "tail": ["fast", "unhurt"], "chase": ["fast"], "witness": ["vip", "unhurt"]}
 const FOOT_TEXT := {
 	"fast": "Bonus: finish inside %d min on site", "unhurt": "Bonus: keep your health above half",
 	"sweep": "Bonus: take down every hostile", "vip": "Bonus: keep the engineer above half health",
@@ -403,17 +403,17 @@ func roll_foot(m: Dictionary, rng: RandomNumberGenerator):
 
 ## "bonus" (still possible), "missed", or "met" (only once done); "" none.
 func foot_state(m: Dictionary, done := false) -> String:
-	var missed := false
+	var missed := int(m.get("stray", 0)) > 0      # you hit a bystander (planets/street_jobs.gd)
 	match str(m.get("bonus", "")):
 		"fast":
-			missed = float(m.get("site_s", 0.0)) / 60.0 > float(m.get("par", 10))
+			missed = missed or float(m.get("site_s", 0.0)) / 60.0 > float(m.get("par", 10))
 		"unhurt":
-			missed = float(m.get("hp_min", 1.0)) < HULL_LINE
+			missed = missed or float(m.get("hp_min", 1.0)) < HULL_LINE
 		"vip":
-			missed = float(m.get("vip_min", 1.0)) < HULL_LINE
+			missed = missed or float(m.get("vip_min", 1.0)) < HULL_LINE
 		"sweep":
 			if done:
-				missed = int(m.get("left", 1)) > 0
+				missed = missed or int(m.get("left", 1)) > 0
 		_:
 			return ""
 	if missed:
@@ -424,6 +424,8 @@ func foot_text(m: Dictionary) -> String:
 	var k := str(m.get("bonus", ""))
 	if not FOOT_TEXT.has(k):
 		return ""
+	if k == "vip" and str(m.get("type", "")) == "witness":
+		return "Bonus: keep the witness above half health"
 	return str(FOOT_TEXT[k]) % int(m.get("par", 10)) if k == "fast" else str(FOOT_TEXT[k])
 
 ## {text, state} for the Contracts app and the Suit HUD ({} when none).
