@@ -70,7 +70,8 @@ const CALLS := 2                 # times an officer calls, and how many come
 const CALL_N := 2
 const CALL_CD := 9.0
 const CALL_R := 340.0
-const CROWD := 9                 # no calling with this many still standing
+const CROWD := 9                 # no calling with this many still standing near it
+const PATIENCE := 6.0            # how long an officer hangs back before it comes itself
 const ACID := Color(0.62, 0.95, 0.2)
 
 var s                            # the scene
@@ -216,21 +217,21 @@ func act(e: Dictionary, tg: Dictionary, sp: float, dt: float) -> bool:
 			if see and l < 46.0 and float(e.next) <= 0.4:
 				e.next = 1.7
 				_go(e, "sweep")
-			elif see and int(e.calls) > 0 and l < CALL_R and float(e.get("call_t", 1.2)) <= 0.0 and _standing() < CROWD:
+			elif see and int(e.calls) > 0 and l < CALL_R and float(e.get("call_t", 1.2)) <= 0.0 and _standing(e.p) < CROWD:
 				e.calls = int(e.calls) - 1
 				e.call_t = CALL_CD
 				_go(e, "call")
 				_sound("brood_call", e.p, 0.0)
 			else:
 				e.call_t = float(e.get("call_t", 1.2)) - dt
-				if see and int(e.calls) > 0 and l < 210.0 and l > 80.0:        # it lets the others do the dying
+				if see and int(e.calls) > 0 and l < 210.0 and l > 80.0 and float(e.call_t) > -PATIENCE:        # it lets the others do the dying
 					e.face = s.turn(float(e.face), d.angle(), dt)
 				else:
 					s.chase(e, tp, sp, dt, see)
 	return true
 
-func _standing() -> int:
-	return s.enemies.filter(func(o): return not o.dead).size()
+func _standing(p: Vector2) -> int:
+	return s.enemies.filter(func(o): return not o.dead and o.p.distance_to(p) < CALL_R).size()
 
 ## Along the move it is in: its blows, and on to what follows it.
 func _move(e: Dictionary, tg: Dictionary, d: Vector2, dt: float):

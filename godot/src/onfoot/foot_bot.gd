@@ -176,7 +176,7 @@ func _process(dt: float):
 	if debug and int((t - dt) / 5.0) != int(t / 5.0):
 		var te := _target()
 		if not te.is_empty():
-			print("   target p=%s hp=%d state=%s dist=%d moving=%s floor=%s blocked=%s" % [str(te.p.round()), int(te.hp), str(te.state), int(te.p.distance_to(room.player.p)), str(te.moving), str(room.floor_at(te.p)), str(room.blocked(te.p, 6.0))])
+			print("   target %s p=%s hp=%d state=%s dist=%d moving=%s floor=%s blocked=%s" % [str(te.get("brood", "")), str(te.p.round()), int(te.hp), str(te.state), int(te.p.distance_to(room.player.p)), str(te.moving), str(room.floor_at(te.p)), str(room.blocked(te.p, 6.0))])
 		for h in room.hostages:
 			print("   hostage p=%s following=%s" % [str(h.p.round()), str(h.following)])
 		if room.get("fin") is Dictionary and not room.fin.is_empty():
@@ -487,6 +487,9 @@ func _think(dt: float):
 	var e := _target()
 	if room.mission.has("last") and room.ph in ["kneel", "ask", "out"]:
 		e = {}                 # nothing matters but the way out
+	var dry: bool = int(pl.ammo) <= 0 and float(pl.reload) <= 0.0 and room.has_method("spare_mags") and room.spare_mags() <= 0
+	if dry and not e.is_empty() and str(e.get("role", "")) == "turret" and e.p.distance_to(p) > 60.0:
+		e = {}                 # nothing to shoot it with: run past
 	if not e.is_empty():
 		var d: Vector2 = e.p - p
 		var dist := d.length()
@@ -498,7 +501,6 @@ func _think(dt: float):
 		aim_dir = Vector2.from_angle(d.angle() + aim_err)
 		var melee: bool = float(room.foe.rate) <= 0.0 and not e.get("ranged", false)
 		ads = dist > 150.0 and not melee
-		var dry: bool = int(pl.ammo) <= 0 and float(pl.reload) <= 0.0 and room.has_method("spare_mags") and room.spare_mags() <= 0
 		if dry and use_kit and dist > 26.0:
 			move_dir = _go(e.p, dt)          # nothing left to shoot: fists
 		elif melee and dist < 90.0:

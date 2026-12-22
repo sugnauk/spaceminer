@@ -198,6 +198,14 @@ func test_brood_moves():
 	e.stagger = 0.5
 	_run(room, e, 2.5)
 	ok(room.enemies.size() == 1, "knock it about and nobody comes")
+	# too many about to call more: it hangs back a while, then comes itself
+	q = _duel("officer", 150.0)
+	room = q[0]
+	e = q[1]
+	for i in range(Brood.CROWD):
+		room.spawn_enemy(e.p + Vector2(30, 0), 0, "").brood = ""
+	_run(room, e, Brood.PATIENCE + 6.0, func(): return e.p.distance_to(room.player.p) < 60.0)
+	ok(e.p.distance_to(room.player.p) < 60.0 and int(e.calls) == Brood.CALLS, "an officer with no room to call comes at you itself")
 	room.player.p = e.p + Vector2(-34, 0)
 	e.next = 0.0
 	seen = _run(room, e, 1.0)
