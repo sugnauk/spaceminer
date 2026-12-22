@@ -241,7 +241,7 @@ def dreadminer():
         c = 3.0
         m.prism([(x1, 19), (x1, 34.4 - c - (1.8 if x1 > 20 else 0)), (x1 - c, 34.4 - (1.8 if x1 > 20 else 0)), (x0 + c, 34.4), (x0, 34.4 - c), (x0, 19)],
                 4.5, 13.0, Yl, bevel=1.6, trim=Y2, tw=0.9)
-    m.prism([(-45, 19), (-45, 33), (-49, 34), (-53, 32), (-53, 19)], 4.5, 13, Yl, bevel=1.6, trim=Y2, tw=0.9)
+    m.prism([(-45, 19), (-45, 33), (-48.6, 33.4), (-53, 30.4), (-53, 19)], 4.5, 13, Yl, bevel=1.6, trim=Y2, tw=0.9)
     # skirt lamps under the slabs
     m.paint((np.abs(m.Z - 3.6) < 0.4) & (m.AY > 28) & (np.mod(np.floor(m.X / 2), 3) == 0) & (m.X < 22) & (m.X > -48), "window", only=(I2,))
     # slab dressing: hazard toes, tie-down wells, vents
