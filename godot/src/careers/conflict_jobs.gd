@@ -310,7 +310,8 @@ func candidates() -> Array:
 			out.append(_cand("col%d:%d:%s" % [si, int(col.stage), fac], "guard", fac, foe, si, why, {"csi": si, "cstage": int(col.stage)}))
 	out.append_array(occupation_cands())
 	out.append_array(relation_cands())
-	return out
+	var local: Dictionary = g.galaxy.local()
+	return out.filter(func(x): return local.has(int(x.si)))
 
 ## A cause that keeps posting while it lasts: its key changes every REPOST_T.
 func _round(base: String) -> String:
@@ -394,15 +395,11 @@ func nearest_of(f: String) -> int:
 			best = int(si)
 	return best
 
-## A known system within warning range (conflicts.MAX_JUMPS) of you.
+## A known system close to you (galaxy.LOCAL).
 func near(si: int) -> bool:
 	if g.galaxy.known(si) < 1:
 		return false
-	var here: int = g.db.system_of(int(g.S.current))
-	if si == here:
-		return true
-	var p: Array = g.galaxy.route(here, si, false)
-	return p.size() > 1 and p.size() - 1 <= g.conflicts.MAX_JUMPS
+	return g.galaxy.local().has(si)
 
 ## Who preys on a faction's colony supply: a faction at war with it, else
 ## the Gallows Rock pirates.
