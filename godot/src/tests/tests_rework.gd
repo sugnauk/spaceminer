@@ -8720,6 +8720,21 @@ func test_landings():
 	# --- the shuttle for capital hulls, on Selka with an M hull
 	g.S.hull_id = by_cls.XL
 	ok(L.begin(lz) and L.shuttle() and L.pad_model() == "vx_unit_shuttle", "capital ships ride the shuttle down")
+	var sh = g.sites.scene()
+	ok(sh != null and sh.ship_model == "vx_unit_shuttle", "the shuttle stands on the pad, not the capital ship")
+	if sh != null:
+		ok(sh.ship_len > 40.0 and sh.ship_len < sh.V * 160.0 * sh.ShipLayout.hull_k("S"), "the shuttle is small-ship sized (%d wu long)" % int(sh.ship_len))
+		ok(sh.ramp_p.distance_to(sh.ship_pad.c) < sh.ship_len and sh.exit_p == sh.ramp_p, "you board at the shuttle's ramp")
+		ok(sh.rover == null, "no rover rides the shuttle")
+		# a ship bought down here swaps with it, both ways
+		g.S.hull_id = by_cls.S
+		sh._replace_ship()
+		ok(sh.ship_model == "vx_ship_" + str(g.db.hull(by_cls.S).key) and not L.shuttle(), "a small ship bought on the ground takes the pad")
+		g.S.hull_id = by_cls.X
+		sh._replace_ship()
+		ok(sh.ship_model == "vx_unit_shuttle" and L.shuttle(), "a capital ship bought on the ground waits in orbit")
+		sh.leave()
+		ok(not L.landed() and not g.scenes.in_mode(), "launching by shuttle puts you back in space")
 	L.take_off()
 	g.S.hull_id = by_cls.S
 	var drop: String = L.sites_on("selka")[0].key

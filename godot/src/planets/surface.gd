@@ -888,12 +888,17 @@ func stand_card_update():
 	stand_card.position = Vector2(vs.x - stand_card.size.x - 12.0, clampf(76.0, 8.0, maxf(8.0, vs.y - stand_card.size.y - 40.0))).round()
 
 ## Your ship on its pad: the pad the tower gave you (1-based), else the
-## first that fits the hull.
+## first that fits the hull. XL and X hulls stay in orbit: the landing-zone
+## shuttle that brought you stands there instead.
 func _place_ship():
 	var h: Dictionary = g.db.hull(int(g.S.hull_id))
 	var cls := str(h.get("cls", "S"))
 	ship_model = "vx_ship_" + str(h.key)
 	ship_k = ShipLayout.hull_k(cls)
+	if g.get("landing") != null:
+		g.landing.sync_hull()
+		ship_model = g.landing.pad_model()
+		ship_k = g.landing.ground_scale()
 	var pads: Array = map.pads
 	var want := int(opts.get("pad", 0))
 	if pads.is_empty():
@@ -905,7 +910,7 @@ func _place_ship():
 	ship_pad = pads[0]
 	if want >= 1 and want <= pads.size():
 		ship_pad = pads[want - 1]
-	elif cls == "L" or cls == "XL" or cls == "X":
+	elif cls == "L":
 		for pd in pads:
 			if pd.big:
 				ship_pad = pd
@@ -919,6 +924,15 @@ func _place_ship():
 		solids.erase(ship_solid)
 	ship_solid = Rect2(c - Vector2(beam * 0.38, ship_len * 0.44), Vector2(beam * 0.76, ship_len * 0.86))
 	solids.append(ship_solid)
+
+## The tint your ship is drawn with: your paint job, never on the shuttle.
+func ship_paint() -> Color:
+	if by_shuttle() or Refit.paint_color(g.S, int(g.S.hull_id)).a <= 0.0:
+		return Color(0, 0, 0, 1)
+	return Color(float(Refit.PAINT_SLOT) / 255.0, 0, 0, 1)
+
+func by_shuttle() -> bool:
+	return ship_model == "vx_unit_shuttle"
 
 func _dev_spot(spot: String):
 	var p = null
@@ -1730,7 +1744,7 @@ func draw_room(v):
 	if pfly != null:
 		pfly.draw_ship(v)
 	elif visible_at(c0, ship_len):
-		var paint := Color(float(Refit.PAINT_SLOT) / 255.0, 0, 0, 1) if Refit.paint_color(g.S, int(g.S.hull_id)).a > 0.0 else Color(0, 0, 0, 1)
+		var paint := ship_paint()
 		v.put(ship_model, c0, -PI * 0.5, ship_k, paint, ground_lift(c0) + 3.0, c0.y + ship_len * 0.45)
 		Gear.draw(v, ship_model, c0, -PI * 0.5, ship_k, 1.0, 0.0, ground_lift(c0), c0.y + ship_len * 0.45, paint)
 		v.add_light(ramp_p, ground_lift(ramp_p) + 12.0, 70.0, Color(0.5, 0.9, 1.0), 0.8)
@@ -1900,7 +1914,7 @@ func feed_suit():
 			left += 1
 	if not salvage_pts.is_empty():
 		lines.append(["Salvage: %d to cut" % left if left > 0 else "Wreck stripped", Color("#8fe07a")])
-	lines.append(["Your ship: pad %d" % int(ship_pad.n) if not ship_pad.get("bare", false) else "Your ship is on the flats", Color("#7fd3ff")])
+	lines.append(["%s: pad %d" % ["Shuttle" if by_shuttle() else "Your ship", int(ship_pad.n)] if not ship_pad.get("bare", false) else "Your ship is on the flats", Color("#7fd3ff")])
 	if rover != null:
 		lines.append(rover.hud_line())
 	if str(wx.kind) != "":
