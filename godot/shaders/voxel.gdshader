@@ -450,8 +450,9 @@ void fragment() {
 		int li = int(vcol.r * 255.0 + 0.5);
 		int eng = atlas ? li / 64 : 0;         // engine state: 0 running, 1 idle, 2 off
 		if (atlas) li = li % 64;
-		if (atlas && li >= livery_from && (mat == 3 || mat == 4))
-			albedo = texelFetch(tints, ivec2(li, mat == 4 ? 1 : 0), 0).rgb;
+		// (and gas and dust, 167 and 168: art/voxel/pipeline/docking.py)
+		if (atlas && li >= livery_from && (mat == 3 || mat == 4 || mat == 167 || mat == 168))
+			albedo = texelFetch(tints, ivec2(li, mat == 4 || mat == 168 ? 1 : 0), 0).rgb;
 		// engine glows (engine, engine_rim, engine_hot, engine_ring, engine_halo,
 		// and the faction halo / ring pairs 108..113)
 		bool fring = mat >= 108 && mat <= 113 && mat % 2 == 1;
@@ -565,6 +566,12 @@ void fragment() {
 		float front = smoothstep(2.0, 8.0, rpx.y - xray_p.y);
 		float up = smoothstep(3.0, 7.0, hw);
 		alpha = mix(1.0, xray_min, near_k * front * up * xray_k);
+	}
+	if (atlas && (mat == 167 || mat == 168)) {
+		// gas and dust: thin, and lit from within rather than by every lamp,
+		// or a white base's vapour burns out to solid snow
+		col = min(col, albedo * 0.95);
+		alpha *= side ? 0.5 : 0.66;
 	}
 	COLOR = vec4(col, alpha);
 }

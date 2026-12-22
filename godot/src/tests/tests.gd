@@ -1798,6 +1798,7 @@ func test_exchange():
 func test_bay_exit(ex):
 	ok(ex.dock() and ex.in_hangar(), "docked again for the flown launch")
 	var hg = ex.node
+	test_landing_gear(hg.vox)
 	ok(not hg.can_fly(), "tests (and reduced motion) keep the plain hangar launch")
 	hg.start_launch()
 	hg.launch = hg.EXIT_K
@@ -1822,7 +1823,44 @@ func test_bay_exit(ex):
 	ok(run.crossed, "lined up, it crosses the atmosphere shield in the door")
 	ok(outside_seen, "and flies on out beyond the door")
 	ok(not ex.inside() and g.visible and not g.paused, "clear of the door, you are back in space")
+	var gp: Dictionary = {}
+	for q in ex.ports(int(g.S.current)):
+		if str(q.kind) == "exchange":
+			gp = q
+	if not gp.is_empty():
+		var was: Vector2 = g.S.player
+		ex.gates.clear()
+		g.S.player = gp.door + gp.dir * ex.LANE * 6.0
+		ok(ex.gate_k(gp) == 0.0, "a dock's blast gate is shut while you are far off")
+		g.S.player = gp.door + gp.dir * ex.LANE * 0.5
+		var t0: float = g.time
+		g.time = t0 + 0.5
+		var part: float = ex.gate_k(gp)
+		g.time = t0 + 3.0
+		ok(part > 0.0 and part < 1.0 and ex.gate_k(gp) == 1.0, "and slides open as you run in along its lane")
+		g.time = t0
+		g.S.player = was
 	test_bay_dock(ex)
+
+## Landing gear (art/landing_gear.gd): every hull gets four legs, two a side,
+## bow and stern, on its own flanks, and its engine bells are found.
+func test_landing_gear(v):
+	const Gear = preload("res://src/art/landing_gear.gd")
+	var bad: Array = []
+	for h in g.db.data.HULLS:
+		var m := "vx_ship_" + str(h.key)
+		if not v.has_sprite(m):
+			continue
+		var sp: Dictionary = Gear.spec(v, m)
+		var sz: Vector2 = v.size_of(m)
+		var corners := {}
+		for l in sp.legs:
+			corners[[signf(float(l[0])), signf(float(l[1]))]] = true
+			if absf(float(l[0])) > sz.x * 0.5 or absf(float(l[1])) > sz.y * 0.5:
+				bad.append(m)
+		if corners.size() != 4 or sp.engines.is_empty():
+			bad.append(m)
+	ok(bad.is_empty(), "every hull stands on four legs at its own flanks: " + str(bad))
 
 ## The flown docking (bay_fly.gd): the hangar opens with your hull out in
 ## space beyond your bay's door; you hold short of the door until lined up,
@@ -1839,6 +1877,8 @@ func test_bay_dock(ex):
 	var held := false
 	var hovered := false
 	var turned := false
+	var geared := false
+	var gear_up := true
 	var stepped := 0
 	for i in range(30 * 50):
 		hg._process(1.0 / 30.0)
@@ -1847,6 +1887,10 @@ func test_bay_dock(ex):
 			held = held or run.holding
 		elif run.stage == "approach":
 			run.auto = true         # E: auto-align
+		if run.stage == "approach":
+			gear_up = gear_up and run.gear <= 0.0
+		if run.stage == "settle":
+			geared = geared or (run.gear >= 1.0 and run.touched and run.clamp_k > 0.9)
 		if run.stage == "pad":
 			stepped += 1
 			if stepped < 60:
@@ -1860,6 +1904,8 @@ func test_bay_dock(ex):
 	ok(held, "off line, the ship holds short of the door")
 	ok(run.crossed, "lined up, it crosses the atmosphere shield into the bay")
 	ok(hovered, "off the pad, the ship holds a hover")
+	ok(gear_up, "out in space its landing gear stays folded")
+	ok(geared, "it comes down on its landing gear and the deck clamps shut on the feet")
 	ok(turned, "over the deck it turns round to park nose out")
 	ok(hg.fly == null and hg.arrive >= 0.85 or hg.arrive < 0.0, "over the pad, it sets down and the hangar's landing finishes")
 	for i in range(30 * 2):

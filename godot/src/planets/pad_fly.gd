@@ -17,6 +17,8 @@ extends Control
 const Style := preload("res://src/ui/ui_style.gd")
 const HudKit := preload("res://src/ui/hud_kit.gd")
 const Refit := preload("res://src/core/refit.gd")
+const Gear := preload("res://src/art/landing_gear.gd")
+const PortFx := preload("res://src/art/port_fx.gd")
 
 const START_Z := 420.0          # wu above the ground where the approach starts
 const HOVER_Z := 46.0           # the hull holds this high until it is over its pad
@@ -27,6 +29,9 @@ const WIDE := 0.5               # the camera pulls back this far while you fly
 const RISE_T := 1.4
 const CLIMB_T := 2.0
 const NOSE := -PI * 0.5         # parked nose north, as on the pad
+const PARK_Z := 3.0
+const GEAR_T := 1.6             # the landing gear folding out or away
+const DUST_SLOT := 56
 
 var room                        # surface.gd
 var g
@@ -47,7 +52,14 @@ var pad_r := 10.0
 var auto := false
 var idle_t := 0.0
 var steer_used := false
-var dust := 0.0
+var hover := HOVER_Z            # HOVER_Z, or higher on a big hull's longer legs
+var gear := 0.0                 # landing gear: 0 folded .. 1 down
+var jets := 0.0                 # hover thrusters 0..1
+var thrust := 0.0               # main engines 0..1.5
+var touched := false            # the feet are on the ground
+var wash_t := 0.0
+var puff_t := 0.0
+var port                        # dust and gas (art/port_fx.gd)
 var comms
 var say_t := 0.0
 var rng := RandomNumberGenerator.new()
@@ -61,6 +73,8 @@ func setup(r, how: String):
 	c = r.ship_pad.c
 	gz = r.ground_lift(c)
 	pad_r = maxf(8.0, r.ship_len * 0.12)
+	hover = maxf(HOVER_Z, PARK_Z + Gear.sink(r.vox, r.ship_model, r.ship_k) * 1.5)
+	port = PortFx.new(r.vox, dust_col(r), DUST_SLOT)
 	rng.seed = int(r.site.get("seed", 7)) + (3 if how == "in" else 5)
 	if g != null and g.get("ui") != null:
 		comms = HudKit.Card.new(g.ui, "report", 340.0)
@@ -86,15 +100,18 @@ func _start(s: String):
 			_play("launch", -6.0)
 			_tower_call()
 		"settle":
-			dust = 1.0
-			_play("tick")
+			_play("clamp")
+			# weight on: the struts breathe out
+			for l in Gear.stand(room.vox, room.ship_model, c, NOSE, room.ship_k):
+				port.vent(l[2], gz + 6.0, float(l[1]) + 0.9, 0.35 * room.ship_k, 0.8)
 		"rise":
 			p = c
-			z = 3.0
+			z = PARK_Z
 			yaw = NOSE
 			_play("launch")
 			_say(_tower() + " TOWER" if _tower() != "" else "NO TOWER", "Clear to lift. Safe flight." if _tower() != "" else "Engines up. Safe flight.", 4.0)
-			dust = 1.0
+			gear = 1.0
+			port.wash(c, gz, room.ship_len * 0.95, 1.7)
 		"climb":
 			pass
 
@@ -154,7 +171,7 @@ func step(dt: float):
 		say_t -= dt
 		if say_t <= 0.0 and comms != null:
 			comms.visible = false
-	dust = maxf(0.0, dust - dt * 1.2)
+	_step_fx(dt)
 	match stage:
 		"approach": _step_approach(dt)
 		"settle": _step_settle(dt)
@@ -180,7 +197,7 @@ func _step_approach(dt: float):
 		want = (to * 1.8).limit_length(STEER)
 	else:
 		idle_t += dt
-		if idle_t > 6.0 and z <= HOVER_Z + 1.0 and not over_pad():
+		if idle_t > 6.0 and z <= hover + 1.0 and not over_pad():
 			auto = true
 			_say(_tower() + " TOWER" if _tower() != "" else "AUTOPILOT", "Auto-land engaged.", 3.5)
 	var k := minf(1.0, dt * (2.2 if (dir.length() > 0.1 or auto) else 0.9))
@@ -188,28 +205,28 @@ func _step_approach(dt: float):
 	p += v * dt
 	yaw = move_toward(yaw, NOSE, dt * 0.5)
 	var over := over_pad()
-	if z > HOVER_Z:
-		z = maxf(HOVER_Z, z - DROP * dt * clampf((z - HOVER_Z) / 120.0 + 0.25, 0.25, 1.0))
+	var climb := 30.0 * hover / HOVER_Z
+	if z > hover:
+		z = maxf(hover, z - DROP * dt * clampf((z - hover) / 120.0 + 0.25, 0.25, 1.0))
 	elif over:
-		z = move_toward(z, 3.0, dt * 30.0)
+		# gently once the feet are down: the hull sinks onto its struts
+		z = move_toward(z, PARK_Z, dt * climb * (0.6 if touched else 1.0))
 	else:
-		z = move_toward(z, HOVER_Z, dt * 30.0)
-	if z < HOVER_Z * 0.7:
-		dust = maxf(dust, 0.5)
-	if over and z <= 3.01:
+		z = move_toward(z, hover, dt * climb)
+	if over and z <= PARK_Z + 0.01:
 		_start("settle")
 
 func _step_settle(dt: float):
 	p = p.lerp(c, minf(1.0, dt * 4.0))
 	yaw = NOSE
-	z = 3.0
+	z = PARK_Z
 	v = Vector2.ZERO
 	if st_t >= SETTLE_T and not done:
 		done = true
 		room.pad_fly_done()
 
 func _step_rise(dt: float):
-	z = lerpf(3.0, HOVER_Z * 1.4, smoothstep(0.0, RISE_T, st_t))
+	z = lerpf(PARK_Z, hover * 1.4, smoothstep(0.0, RISE_T, st_t))
 	if st_t >= RISE_T:
 		_start("climb")
 
@@ -222,6 +239,43 @@ func _step_climb(dt: float):
 		done = true
 		room.pad_fly_done()
 
+## The ground's own dust: pale on a paved pad, the land's colour off it.
+static func dust_col(r) -> Color:
+	var land: Color = r.look.get("haze", Color(0.7, 0.65, 0.55))
+	return land.lerp(Color(0.62, 0.47, 0.32), 0.45 if r.ship_pad.get("bare", false) else 0.7).darkened(0.08)
+
+## Gear, thrusters and the dust they raise, from what the ship is doing.
+func _step_fx(dt: float):
+	port.step(dt)
+	var was := gear
+	var down: bool = (stage == "approach" and z < 210.0) or stage == "settle" or (stage == "rise" and st_t < RISE_T * 0.55)
+	gear = move_toward(gear, 1.0 if down else 0.0, dt / GEAR_T)
+	if (was <= 0.0 and gear > 0.0) or (was >= 1.0 and gear < 1.0):
+		_play("clamp", -6.0)
+	jets = move_toward(jets, {"approach": 1.0, "rise": 1.0, "climb": 0.3}.get(stage, 0.0) as float, dt * 1.8)
+	thrust = move_toward(thrust, {"approach": 0.12, "rise": 0.3, "climb": 1.5}.get(stage, 0.0) as float, dt * 1.6)
+	if dt <= 0.0:
+		return
+	var sc: float = room.ship_k
+	var up := z - PARK_Z
+	# the jets blow dust out from under it, harder the lower it is
+	wash_t -= dt
+	if jets > 0.5 and up < hover * 1.5 and wash_t <= 0.0:
+		wash_t = 0.5
+		port.wash(p, gz, room.ship_len * lerpf(0.95, 0.7, clampf(up / hover, 0.0, 1.0)), 1.5, lerpf(0.25, 0.5, clampf(up / hover, 0.0, 1.0)))
+	var touch: bool = up <= Gear.sink(room.vox, room.ship_model, sc) + 0.01
+	if stage == "approach" and touch and not touched:
+		_play("clamp")
+		port.wash(p, gz, room.ship_len * 1.05, 1.7, 0.1)
+	touched = touch
+	# attitude jets, on the side away from the push
+	puff_t -= dt
+	if puff_t <= 0.0 and stage == "approach" and v.length() > 9.0:
+		puff_t = 0.18
+		for l in Gear.stand(room.vox, room.ship_model, p, yaw, sc):
+			if Vector2.from_angle(float(l[1])).dot(-v.normalized()) > 0.4:
+				port.vent(l[3], gz + z + 9.0 * sc, float(l[1]), 0.4 * sc, 0.45)
+
 # ---------------------------------------------------------------- draw
 
 ## The hull in the surface's voxel layer, with its engine glow on the ground.
@@ -229,6 +283,11 @@ func draw_ship(vx):
 	var paint := Color(float(Refit.PAINT_SLOT) / 255.0, 0, 0, 1) if Refit.paint_color(g.S, int(g.S.hull_id)).a > 0.0 else Color(0, 0, 0, 1)
 	var run := stage in ["approach", "rise", "climb"]
 	vx.put(room.ship_model, p, yaw, room.ship_k, vx.engines(paint, vx.ENGINES_RUN if run else vx.ENGINES_IDLE), gz + z, p.y + room.ship_len * 0.45)
+	var order: float = p.y + room.ship_len * 0.45
+	Gear.draw(vx, room.ship_model, p, yaw, room.ship_k, gear, z - PARK_Z, gz, order, paint)
+	Gear.jets(vx, room.ship_model, p, yaw, room.ship_k, z - PARK_Z, gz, order, jets, clock)
+	Gear.burn(vx, room.ship_model, p, yaw, room.ship_k, gz + z, order, thrust, clock)
+	port.draw(vx)
 	var a := clampf(1.0 - z / 260.0, 0.15, 1.0)
 	vx.add_light(p, gz + 6.0, room.ship_len * 0.9, Color(1.0, 0.6, 0.3), 1.2 * a)
 	vx.add_light(c, gz + 6.0, pad_r * 3.0, Color(0.35, 1.0, 0.6) if stage == "approach" else Color(1.0, 0.8, 0.5), 0.6)
@@ -259,10 +318,6 @@ func _draw():
 		return
 	var vs := size
 	var s: float = g.ui.ui_scale
-	if dust > 0.0:
-		var dc: Vector2 = _scr(p, gz)
-		var r: float = room.ship_len * (0.8 + (1.0 - dust) * 0.8) * room.world.scale.x
-		draw_circle(dc, r, Color(room.look.get("haze", Color(0.7, 0.65, 0.55)), 0.18 * dust))
 	if stage == "climb":
 		draw_rect(Rect2(Vector2.ZERO, vs), Color(0.92, 0.95, 1.0, clampf((st_t - CLIMB_T + 0.7) / 0.7, 0.0, 1.0)))
 	var title := "FINAL APPROACH" if mode == "in" else "LIFT-OFF"
@@ -288,7 +343,7 @@ func _draw():
 			var pc: Vector2 = _scr(c, gz)
 			draw_arc(pc, pad_r * room.world.scale.x * 1.6, 0.0, TAU, 40, Color(mc, 0.85), 2.0 * s)
 			_cross_at(_scr(p, gz), Color(mc, 0.95), 10.0 * s, 2.0 * s)
-			if not steer_used and not auto and z <= HOVER_Z + 1.0 and (comms == null or not comms.visible):
+			if not steer_used and not auto and z <= hover + 1.0 and (comms == null or not comms.visible):
 				_txt(Vector2(0, vs.y - 150.0 * s), "STEER OVER THE PAD TO SET DOWN  ·  " + g.controls.prompt("move"), 8, Color(Style.CYAN, 0.85), HORIZONTAL_ALIGNMENT_CENTER, vs.x)
 	else:
 		_txt(r.position + Vector2(12, 44) * s, "ALT %.0f m  ·  CLIMBING" % (z / room.T * 2.0), 8, mc)
@@ -307,10 +362,10 @@ func dev_stage(s: String, t := 0.0, hold := false):
 	match s:
 		"approach", "high":
 			_start("approach")
-			z = lerpf(START_Z, HOVER_Z, clampf(t / 3.0, 0.0, 1.0))
+			z = lerpf(START_Z, hover, clampf(t / 3.0, 0.0, 1.0))
 		"hover":
 			_start("approach")
-			z = HOVER_Z
+			z = hover
 			p = c + Vector2(1.5, 1.2) * room.T * clampf(1.0 - t / 3.0, 0.0, 1.0)
 			yaw = NOSE
 		"settle":
@@ -318,11 +373,14 @@ func dev_stage(s: String, t := 0.0, hold := false):
 		"rise":
 			_start("rise")
 			st_t = t
-			z = lerpf(3.0, HOVER_Z * 1.4, smoothstep(0.0, RISE_T, t))
+			z = lerpf(PARK_Z, hover * 1.4, smoothstep(0.0, RISE_T, t))
 		"climb":
 			_start("climb")
-			z = HOVER_Z * 1.4 + t * 200.0
+			z = hover * 1.4 + t * 200.0
 			p = c + Vector2(0, -t * 180.0)
+	gear = 1.0 if z < 210.0 and s != "climb" else 0.0
+	jets = 0.3 if s == "climb" else 1.0
+	thrust = 1.5 if s == "climb" else 0.12
 	freeze = hold
 	if comms != null:
 		comms.visible = s in ["approach", "high", "rise"]

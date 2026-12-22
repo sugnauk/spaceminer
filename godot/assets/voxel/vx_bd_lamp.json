@@ -1,0 +1,11 @@
+{
+ "name": "vx_bd_lamp",
+ "voxel": 1.5,
+ "w": 10,
+ "h": 8,
+ "pad": 1,
+ "depth": 4,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}
