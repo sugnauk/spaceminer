@@ -250,17 +250,17 @@ func stock(zone: String) -> Array:
 				if p.HELMETS[k].get("hat", false):
 					out.append({"kind": "helmet", "key": k})
 		"armour":
-			# v0.35: the suit kiosk (every piece) and five whole sets on
-			# mannequins, a different pick in each system
+			# the suit kiosk (every piece) and four whole sets on mannequins,
+			# each from another category, a different pick in each system
 			out.append({"kind": "suitshop", "key": "all"})
 			var si: int = g.db.system_of(int(g.S.current))
 			var ws: String = g.wranks.armour_here()      # a war fleet's own, for its officers
 			if ws != "":
 				out.append({"kind": "suitset", "key": ws})
-			for c in range(3):
-				var lo := c * Suits.PER_CLASS
-				out.append({"kind": "suitset", "key": str(Suits.SET_ORDER[lo + posmod(si + c, Suits.PER_CLASS)])})
-			out.append({"kind": "suitset", "key": str(Suits.SET_ORDER[posmod(si * 7 + 3, Suits.SET_ORDER.size())])})
+			var cats: Array = Suits.CATS.keys()
+			for n in range(4):
+				var of: Array = Suits.sets_in(cats[posmod(si + n, cats.size())])
+				out.append({"kind": "suitset", "key": str(of[posmod(si / cats.size() + n, of.size())])})
 			out.append({"kind": "pack", "key": str(Suits.PACK_ORDER[posmod(si, Suits.PACK_ORDER.size())])})
 		"helmets":
 			out.append({"kind": "suitshop", "key": "helmet"})
@@ -582,7 +582,7 @@ func info(item: Dictionary) -> Dictionary:
 			var sk := str(item.key)
 			var sd: Dictionary = Suits.SETS.get(sk, {})
 			d.name = "%s set (%s %s)" % [str(sd.get("name", sk)), Suits.CLASS_NAMES[int(sd.get("cls", 0))], Suits.TIER_NAMES[int(sd.get("tier", 1))]]
-			d.desc = "%s %s Helmet, core and legs: %s." % [str(sd.get("maker", "")), str(sd.get("desc", "")), Suits.piece_text("torso", sk)]
+			d.desc = "%s, by %s. %s Helmet, core and legs: %s." % [str(Suits.CATS.get(Suits.cat_of(sk), "")), str(sd.get("maker", "")), str(sd.get("desc", "")), Suits.piece_text("torso", sk)]
 			d.price = set_missing_price(sk) * markup("suitset")
 			d.owned = set_missing_price(sk) <= 0.0
 			d.model = "vx_chr_torso_" + sk

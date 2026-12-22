@@ -109,16 +109,17 @@ func test_carried():
 	vx.free()
 
 func test_catalogue():
-	ok(Suits.SET_ORDER.size() == 24 and Suits.SETS.size() == 24, "24 suit sets")
-	ok(range(24).all(func(i): return int(Suits.SETS[Suits.SET_ORDER[i]].cls) == i / Suits.PER_CLASS), "the order lists them class by class")
+	ok(Suits.SET_ORDER.size() == Suits.SETS.size() and Suits.SETS.keys().all(func(k): return Suits.SET_ORDER.has(k)), "the order lists every set once (%d)" % Suits.SETS.size())
+	var grouped: Array = []
+	for c in Suits.CATS:
+		grouped += Suits.sets_in(c)
+	ok(grouped == Suits.SET_ORDER and Suits.CATS.keys().all(func(c): return Suits.sets_in(c).size() >= 3), "category by category, three or more in each")
 	for c in range(3):
-		var n := 0
 		var tiers := {}
 		for k in Suits.SETS:
 			if int(Suits.SETS[k].cls) == c:
-				n += 1
 				tiers[int(Suits.SETS[k].tier)] = int(tiers.get(int(Suits.SETS[k].tier), 0)) + 1
-		ok(n == Suits.PER_CLASS and tiers.size() == 3 and tiers.values().all(func(x): return x >= 2), "%s: two or more sets in each of three tiers" % Suits.CLASS_NAMES[c])
+		ok(tiers.size() == 3 and tiers.values().all(func(x): return x >= 2), "%s: two or more sets in each of three tiers" % Suits.CLASS_NAMES[c])
 	var missing: Array = []
 	for k in Suits.SET_ORDER:
 		for nm in ["vx_chr_helmet_" + k, "vx_chr_torso_" + k]:
@@ -352,6 +353,8 @@ func test_shop():
 	var items = preload("res://src/stations/shop_items.gd").new(g)
 	var st: Array = items.stock("armour")
 	ok(st.size() <= 6 and str(st[0].kind) == "suitshop" and st.any(func(it): return str(it.kind) == "suitset"), "the armour shop has the suit kiosk and whole sets")
+	var on_show: Array = st.filter(func(it): return str(it.kind) == "suitset").map(func(it): return Suits.cat_of(str(it.key)))
+	ok(on_show.size() >= 4 and Suits.CATS.keys().filter(func(x): return on_show.has(x)).size() >= 4, "the mannequins wear four different categories")
 	g.S.credits = 1000000.0
 	var set_it: Dictionary = st.filter(func(it): return str(it.kind) == "suitset")[0]
 	var inf: Dictionary = items.info(set_it)
@@ -369,6 +372,10 @@ func test_creator():
 	g.S.credits = 100000.0
 	var c = Creator.new(g, room, "armour")
 	ok(c.tab == "armour" and c.tiles.size() == Suits.SET_ORDER.size(), "the armour shop opens on every whole set (%d)" % c.tiles.size())
+	c.cat = "stealth"
+	c.rebuild()
+	ok(c.tiles.size() == Suits.sets_in("stealth").size() and c.cells.size() == c.tiles.size() and c.tiles.all(func(x): return Suits.cat_of(str(x.o.key)) == "stealth"), "one category at a time (%d)" % c.tiles.size())
+	c.cat = ""
 	c.sect["armour"] = "helmet"
 	ok(c.options("helmet").all(func(x): return bool(x.owned)), "loose helmets are left to the helmet shop")
 	var hs = Creator.new(g, room, "helmets", "", "helmet")

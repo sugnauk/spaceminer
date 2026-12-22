@@ -1,6 +1,6 @@
 {
  "": {
-  "hip": 3,
+  "hip": 4,
   "pack": 0,
   "sling": 1,
   "sling2": 1
@@ -12,19 +12,25 @@
   "sling2": 3
  },
  "bastion": {
-  "hip": 2,
+  "hip": 3,
   "pack": 0,
   "sling": 8,
   "sling2": 8
  },
+ "blackout": {
+  "hip": 1,
+  "pack": 0,
+  "sling": 4,
+  "sling2": 4
+ },
  "blazer": {
-  "hip": 0,
+  "hip": 1,
   "pack": 0,
   "sling": 1,
   "sling2": 1
  },
  "bomber": {
-  "hip": 0,
+  "hip": 1,
   "pack": 0,
   "sling": 1,
   "sling2": 1
@@ -35,6 +41,12 @@
   "sling": 6,
   "sling2": 6
  },
+ "breacher": {
+  "hip": 1,
+  "pack": 0,
+  "sling": 5,
+  "sling2": 5
+ },
  "bull": {
   "hip": 3,
   "pack": 0,
@@ -42,28 +54,40 @@
   "sling2": 3
  },
  "bulwark": {
-  "hip": 2,
+  "hip": 3,
   "pack": 0,
   "sling": 8,
   "sling2": 8
  },
  "carapace": {
-  "hip": 2,
+  "hip": 3,
   "pack": 1,
   "sling": 5,
   "sling2": 5
  },
  "coat": {
-  "hip": 0,
+  "hip": 1,
   "pack": 0,
   "sling": 1,
   "sling2": 1
  },
- "colossus": {
+ "cobra": {
   "hip": 2,
+  "pack": 0,
+  "sling": 3,
+  "sling2": 3
+ },
+ "colossus": {
+  "hip": 3,
   "pack": 0,
   "sling": 8,
   "sling2": 8
+ },
+ "corvid": {
+  "hip": 1,
+  "pack": 1,
+  "sling": 3,
+  "sling2": 3
  },
  "courier": {
   "hip": 2,
@@ -78,13 +102,13 @@
   "sling2": 2
  },
  "dread": {
-  "hip": 2,
+  "hip": 3,
   "pack": 1,
   "sling": 5,
   "sling2": 5
  },
  "flannel": {
-  "hip": 0,
+  "hip": 1,
   "pack": 0,
   "sling": 1,
   "sling2": 1
@@ -164,14 +188,20 @@
   "sling": 2,
   "sling2": 2
  },
+ "foxfire": {
+  "hip": 3,
+  "pack": 0,
+  "sling": 13,
+  "sling2": 13
+ },
  "heavy": {
-  "hip": 2,
+  "hip": 3,
   "pack": 0,
   "sling": 4,
   "sling2": 4
  },
  "hoodie": {
-  "hip": 0,
+  "hip": 1,
   "pack": 0,
   "sling": 4,
   "sling2": 4
@@ -200,6 +230,24 @@
   "sling": 2,
   "sling2": 2
  },
+ "longwatch": {
+  "hip": 1,
+  "pack": 1,
+  "sling": 4,
+  "sling2": 4
+ },
+ "mako": {
+  "hip": 1,
+  "pack": 0,
+  "sling": 5,
+  "sling2": 5
+ },
+ "mantis": {
+  "hip": 2,
+  "pack": 0,
+  "sling": 3,
+  "sling2": 3
+ },
  "marine": {
   "hip": 2,
   "pack": 0,
@@ -212,8 +260,26 @@
   "sling": 3,
   "sling2": 3
  },
+ "mirage": {
+  "hip": 2,
+  "pack": 0,
+  "sling": 5,
+  "sling2": 5
+ },
+ "nightblade": {
+  "hip": 2,
+  "pack": 0,
+  "sling": 4,
+  "sling2": 4
+ },
+ "nightjar": {
+  "hip": 2,
+  "pack": 0,
+  "sling": 3,
+  "sling2": 3
+ },
  "oni": {
-  "hip": 1,
+  "hip": 2,
   "pack": 1,
   "sling": 4,
   "sling2": 4
@@ -245,19 +311,19 @@
   "sling2": 11
  },
  "poncho": {
-  "hip": 3,
+  "hip": 4,
   "pack": 0,
   "sling": 3,
   "sling2": 3
  },
  "puffer": {
-  "hip": 1,
+  "hip": 2,
   "pack": 0,
   "sling": 2,
   "sling2": 2
  },
  "racer": {
-  "hip": 0,
+  "hip": 1,
   "pack": 0,
   "sling": 1,
   "sling2": 1
@@ -267,6 +333,18 @@
   "pack": 0,
   "sling": 3,
   "sling2": 3
+ },
+ "revenant": {
+  "hip": 1,
+  "pack": 1,
+  "sling": 4,
+  "sling2": 4
+ },
+ "ronin": {
+  "hip": 2,
+  "pack": 0,
+  "sling": 5,
+  "sling2": 5
  },
  "scav": {
   "hip": 2,
@@ -281,13 +359,19 @@
   "sling2": 5
  },
  "shade": {
-  "hip": 1,
+  "hip": 2,
   "pack": 1,
-  "sling": 3,
-  "sling2": 3
+  "sling": 4,
+  "sling2": 4
+ },
+ "shinobi": {
+  "hip": 2,
+  "pack": 0,
+  "sling": 5,
+  "sling2": 5
  },
  "slagplate": {
-  "hip": 2,
+  "hip": 3,
   "pack": 0,
   "sling": 6,
   "sling2": 6
@@ -298,6 +382,12 @@
   "sling": 4,
   "sling2": 4
  },
+ "static": {
+  "hip": 2,
+  "pack": 0,
+  "sling": 4,
+  "sling2": 4
+ },
  "stealth": {
   "hip": 1,
   "pack": 0,
@@ -305,25 +395,37 @@
   "sling2": 1
  },
  "talon": {
-  "hip": 1,
+  "hip": 2,
   "pack": 0,
   "sling": 3,
   "sling2": 3
  },
  "vector": {
-  "hip": 1,
+  "hip": 2,
   "pack": 0,
   "sling": 6,
   "sling2": 6
  },
+ "vesper": {
+  "hip": 3,
+  "pack": 0,
+  "sling": 3,
+  "sling2": 3
+ },
  "warden": {
-  "hip": 1,
+  "hip": 2,
   "pack": 1,
   "sling": 2,
   "sling2": 2
  },
- "wisp": {
+ "widow": {
   "hip": 1,
+  "pack": 0,
+  "sling": 4,
+  "sling2": 4
+ },
+ "wisp": {
+  "hip": 2,
   "pack": 0,
   "sling": 5,
   "sling2": 5

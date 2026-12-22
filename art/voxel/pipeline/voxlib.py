@@ -253,6 +253,23 @@ MATERIALS = [
     ("neon_amber", "#ffae2e", 0.9, 0),
     ("neon_amber2", "#855016", 0.6, 0),
     ("neon_violet", "#9a5cff", 1.0, 0),
+    # stealth suits (stealth.py): matte darks blue enough to stay cold in warm light
+    ("st_ink", "#161d30", 0, 0),
+    ("st_ink2", "#0d1120", 0, 0),
+    ("st_ash", "#2b364f", 0, 0.05),
+    ("st_haze", "#6f84a2", 0, 0.1),        # the Mirage's plate
+    ("st_haze2", "#9fb4ce", 0, 0.1),
+    ("st_beetle", "#12332c", 0, 0.2),      # the Mantis's shell
+    ("st_beetle2", "#1f5443", 0, 0.2),
+    ("st_acid", "#9ad62c", 0.1, 0),
+    ("st_violet", "#7a34ff", 0.6, 0),
+    ("st_slate", "#202941", 0, 0),
+    ("st_moss", "#1d271c", 0, 0),
+    ("st_moss2", "#2b3725", 0, 0),
+    ("st_moss3", "#4c5530", 0, 0),
+    ("st_wine", "#5c1420", 0, 0),
+    ("st_teal", "#17555c", 0, 0),
+    ("st_teal2", "#0f3a42", 0, 0),
 ]
 TINT_VEIN = 240        # tinted by the rock's primary mineral
 TINT_CRYSTAL = 241     # tinted by the rock's mineral, glowing
