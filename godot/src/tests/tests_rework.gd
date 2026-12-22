@@ -4598,6 +4598,12 @@ func test_base_looks():
 			var p: Vector2 = room.at(room.first_room("core"), float(q[1]), float(q[2]))
 			var twin := Vector2(2.0 * mid.x - p.x, p.y)
 			ok(not room.props.any(func(pr): return str(pr[0]) == str(q[0]) and (pr[1] as Vector2).distance_to(twin) < room.T), "the hub's %s has no twin opposite" % str(q[0]))
+		var sides := {}                      # nor do the rooms either side of it show each other's pieces
+		for key in ["armoury", "workshop"]:
+			for q in Look.pieces(look, key):
+				if str(q[0]).begins_with("vx_bh_") or str(q[0]) == "vx_at_tree":
+					ok(not sides.has(str(q[0])), "the armoury and workshop don't share a %s" % str(q[0]))
+					sides[str(q[0])] = true
 		for s in room.stations:
 			ok(range(16).any(func(k): return not room.blocked(s.p + Vector2.from_angle(TAU * k / 16.0) * 10.0, 6.0) and room.floor_at(s.p + Vector2.from_angle(TAU * k / 16.0) * 10.0)), "you can stand at the %s" % str(s.kind))
 		room.free()
