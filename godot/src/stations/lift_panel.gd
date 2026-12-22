@@ -8,6 +8,7 @@ extends "res://src/stations/char_panels.gd".Base
 ## aren't on one of those floors. A label like "L2  MARKET" puts 2 on the key.
 
 const Look := preload("res://src/ui/ui_style.gd")
+const Keys := preload("res://src/ui/kiosk.gd")
 const ROW := 58.0
 const KEY_R := 19.0
 
@@ -95,7 +96,7 @@ func build_footer():
 		if b is Button and b.text == "Leave counter":
 			b.text = "Step away"
 	if not g.touch and g.controls.shown_device() != "pad":
-		footer.add_child(Kiosk.key_chip(g, Kiosk.key_for(g, "interact"), Style.WHITE))
+		footer.add_child(Keys.key_chip(g, Keys.key_for(g, "interact"), Style.WHITE))
 		footer.add_child(g.ui.lbl("Ride", 8, g.ui.C_DIM))
 
 func _process(dt: float):
