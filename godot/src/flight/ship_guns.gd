@@ -50,6 +50,7 @@ const FAC_GUN := {"vharr": "laser", "rust": "cannon", "concord": "laser", "pirat
 var g
 var store_key := "sguns"
 var cds: Array = []            # per hardpoint: seconds to the next shot (runtime)
+var shots := 0                 # rounds fired, to take twin barrels in turn (runtime)
 var charge := 0.0              # railgun charge, 0..charge time (runtime)
 
 func _init(game):
@@ -228,23 +229,30 @@ func fire(tgt: Dictionary, dps: float, dt: float) -> bool:
 		var share: float = float(g.ship.SIZE_DMG.get(str(sizes[i]), 1.0)) / maxf(0.01, total)
 		var per: float = dps * share * float(d.dps) * float(d.cad)
 		var spd := float(d.spd)
+		# out of the gun's own barrels, taken in turn; a set spot by the nose
+		# when the hull isn't drawn
+		var tips: Array = g.vworld.fit.tips("fit_gun", i) if g.get("vworld") != null and not hardpoints().is_empty() else []
+		var off := Vector2.from_angle(face + PI * 0.5) * (5.0 + 3.0 * int(i / 2.0)) * (1.0 if i % 2 == 0 else -1.0)
+		var from: Vector2 = tips[shots % tips.size()] if not tips.is_empty() else g.S.player + nose * 14.0 + off
 		var dir := nose
 		if not tgt.is_empty():
-			var to: Vector2 = df.lead(g.S.player, tgt.p, df.vel(tgt), spd, g.S.velocity) - g.S.player
-			if absf(wrapf(to.angle() - face, -PI, PI)) < df.GIMBAL:
-				dir = to.normalized()
-		var off := Vector2.from_angle(face + PI * 0.5) * (5.0 + 3.0 * int(i / 2.0)) * (1.0 if i % 2 == 0 else -1.0)
-		var from: Vector2 = g.S.player + nose * 14.0 + off
+			var at: Vector2 = df.lead(g.S.player, tgt.p, df.vel(tgt), spd, g.S.velocity)
+			if absf(wrapf((at - g.S.player).angle() - face, -PI, PI)) < df.GIMBAL:
+				# wide guns toe in on the target, unless it is right on the nose
+				dir = (at - (from if not tips.is_empty() and (at - from).dot(nose) > 40.0 else g.S.player)).normalized()
 		var life := float(d.rng) / spd
 		var kid := int(KIND_ID[k])
 		if d.has("pellets"):
 			var n := int(d.pellets)
 			for p in range(n):
 				var pd := dir.rotated(lerpf(-float(d.spread), float(d.spread), (p + df.rng.randf()) / n))
-				df.spawn(from, pd * spd * df.rng.randf_range(0.92, 1.05) + (g.S.velocity as Vector2), life, per / n, 0, "you", kid)
+				df.spawn(tips[p % tips.size()] if not tips.is_empty() else from, pd * spd * df.rng.randf_range(0.92, 1.05) + (g.S.velocity as Vector2), life, per / n, 0, "you", kid)
 		else:
 			df.spawn(from, dir * spd + (g.S.velocity as Vector2), life, per, 0, "you", kid)
 		g.cfx.muzzle(from, dir, 0, d.col, str(d.sfx), 1.8 if k == "rail" else 1.0)
+		shots += 1
+		if not tips.is_empty():
+			g.vworld.fit.fired(i)
 		cds[i] = float(d.cad)
 		if k == "rail":
 			charge = 0.0
