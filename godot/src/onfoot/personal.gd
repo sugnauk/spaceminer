@@ -834,8 +834,9 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 	var pk := str(lk.get("pack", ""))
 	if pk != "":
 		# facing the camera the pack is behind you: draw it under the body
-		v.put("vx_chr_pack_" + pk, p, face, 1.0, slot_tint(SLOT_TORSO), lift, order + (0.0015 if sin(face) <= 0.15 else -0.0003))
-	draw_guns(v, p, face, lift, order, guns, drawn)
+		var off := Vector2.from_angle(face) * -0.5 * float(Suits.BACK_DEPTH.get(tor, 0.0))
+		v.put("vx_chr_pack_" + pk, p + off, face, 1.0, slot_tint(SLOT_TORSO), lift, order + (0.0015 if sin(face) <= 0.15 else -0.0003))
+	draw_guns(v, p, face, lift, order, guns, drawn, pk)
 	if not act.is_empty():
 		Acts.put_tool(v, act, p, face, low, order)
 	draw_head(v, p, face, lift, order, lk, bare)
@@ -895,27 +896,39 @@ static func draw_head(v, p: Vector2, face: float, lift: float, order: float, lk:
 ## crossed over the first), the sidearm sits in its thigh holster. Painter's
 ## order by facing: what's behind the body (your back facing the camera,
 ## or the gun in your hands when you face away) draws under it.
-static func draw_guns(v, p: Vector2, face: float, lift: float, order: float, guns: Array, drawn: int):
+static func draw_guns(v, p: Vector2, face: float, lift: float, order: float, guns: Array, drawn: int, pack := ""):
 	if guns.is_empty():
 		return
 	var toward := sin(face)            # > 0: facing the camera (down the screen)
-	var back_o := order + (0.0035 if toward <= 0.15 else -0.0004)
 	var nb := 0
 	for i in range(guns.size()):
 		var key := str(guns[i].get("key", "pistol"))
 		var w: Dictionary = WEAPONS.get(key, WEAPONS.pistol)
-		var tn := Color(0, 0, 0, 1)
 		if i == drawn:
 			var hn := "vx_chr_gun_" + key
 			if v.has_sprite(hn):
-				v.put(hn, p, face, 1.0, tn, lift, order + (0.0036 if toward > -0.3 else -0.0005))
+				v.put(hn, p, face, 1.0, Color(0, 0, 0, 1), lift, order + (0.0036 if toward > -0.3 else -0.0005))
 		elif str(w.get("cls", "big")) == "big":
-			var bn := ("vx_chr_gunback_" if nb == 0 else "vx_chr_gunback2_") + key
+			put_slung(v, key, p, face, lift, order, nb, pack)
 			nb += 1
-			if v.has_sprite(bn):
-				v.put(bn, p, face, 1.0, tn, lift, back_o + 0.00005 * nb)
 		else:
-			var pn := "vx_chr_gunhip_" + key
-			if v.has_sprite(pn):
-				# the holster is on the right: drawn over the body when that side faces the camera
-				v.put(pn, p, face, 1.0, tn, lift, order + (0.0034 if sin(face - PI * 0.5) > -0.2 else -0.0004))
+			put_holstered(v, key, p, face, lift, order)
+
+## A big gun hung behind a shoulder (nb 0: the left, 1: the right), outside
+## a backpack if there is one. Over the body when that corner of the back is
+## the near one, under everything when it is the far one.
+static func put_slung(v, key: String, p: Vector2, face: float, lift: float, order: float, nb := 0, pack := "", sc := 1.0, tn := Color(0, 0, 0, 1)):
+	var nm := ("vx_chr_gunback_" if nb == 0 else "vx_chr_gunback2_") + key
+	if not v.has_sprite(nm):
+		return
+	var side := face + (-PI * 0.5 if nb == 0 else PI * 0.5)
+	var near := sin(side) * 5.0 - sin(face) * 6.0 > 1.0
+	if pack != "":
+		p += Vector2.from_angle(side) * 0.8 * sc
+	v.put(nm, p, face, sc, tn, lift, order + (0.0035 if near else -0.0004) + 0.00005 * nb)
+
+## A sidearm in its holster on the right thigh.
+static func put_holstered(v, key: String, p: Vector2, face: float, lift: float, order: float, sc := 1.0, tn := Color(0, 0, 0, 1)):
+	var nm := "vx_chr_gunhip_" + key
+	if v.has_sprite(nm):
+		v.put(nm, p, face, sc, tn, lift, order + (0.0034 if sin(face + PI * 0.5) > 0.1 else -0.0004))

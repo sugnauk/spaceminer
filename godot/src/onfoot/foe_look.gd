@@ -5,6 +5,7 @@ extends RefCounted
 ## FOES and derelict.gd ROLES, and nothing here rolls the site's dice.
 
 const Gait := preload("res://src/onfoot/gait.gd")
+const Personal := preload("res://src/onfoot/personal.gd")
 
 ## crew -> look -> the gun it carries ("" for claws). "" is the plain
 ## trooper (vx_chr_<crew>), the rest are vx_foe_<crew>_<look>. Heavies hold
@@ -55,6 +56,6 @@ static func draw(v, e: Dictionary, crew: String, sc: float, tn: Color, lift: flo
 	if str(e.state) == "fight":
 		v.put("vx_chr_gun_" + gun, e.p, face, sc, tn, lift, order + (0.0036 if toward > -0.3 else -0.0005))
 	elif v.has_sprite("vx_chr_gunback_" + gun):
-		v.put("vx_chr_gunback_" + gun, e.p, face, sc, tn, lift, order + (0.0035 if toward <= 0.15 else -0.0004))
-	elif v.has_sprite("vx_chr_gunhip_" + gun):
-		v.put("vx_chr_gunhip_" + gun, e.p, face, sc, tn, lift, order + (0.0034 if sin(face - PI * 0.5) > -0.2 else -0.0004))
+		Personal.put_slung(v, gun, e.p, face, lift, order, 0, "", sc, tn)
+	else:
+		Personal.put_holstered(v, gun, e.p, face, lift, order, sc, tn)
