@@ -456,7 +456,7 @@ func draw(v, e: Dictionary, z: float, tn: Color) -> bool:
 			v.add_light(e.p, z + 14.0, 60.0 if frame(e) in ["_c", "_a"] else 36.0, ACID, 0.9 if frame(e) in ["_c", "_a"] else 0.45)
 		"officer":
 			var on := str(e.get("mv", "")) == "call"
-			v.add_light(e.p, z + 24.0, 120.0 if on else 40.0, Color(1.0, 0.18, 0.22), 1.6 if on else 0.4)
+			v.add_light(e.p + Vector2.from_angle(float(e.face)) * 14.0 + Vector2(0, 10.0), z + 40.0, 120.0 if on else 76.0, Color(1.0, 0.18, 0.22) if on else Color(1.0, 0.62, 0.56), 1.6 if on else 0.9)
 		"gunner":
 			if frame(e) == "_a":
 				v.add_light(e.p + Vector2.from_angle(float(e.face)) * 18.0, z + 16.0, 60.0, Color(1.0, 0.2, 0.25), 1.0)

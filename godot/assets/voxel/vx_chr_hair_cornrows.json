@@ -1,15 +1,15 @@
 {
  "name": "vx_chr_hair_cornrows",
  "voxel": 1.5,
- "w": 32,
+ "w": 30,
  "h": 26,
  "pad": 1,
- "depth": 31,
+ "depth": 29,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
  "facing": "+x",
  "fine": 0.25,
  "true_shade": true,
- "base": 49
+ "base": 51
 }

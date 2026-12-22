@@ -1,10 +1,10 @@
 {
  "name": "vx_vh_officer_down",
  "voxel": 1.5,
- "w": 90,
- "h": 58,
+ "w": 106,
+ "h": 74,
  "pad": 1,
- "depth": 33,
+ "depth": 54,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
