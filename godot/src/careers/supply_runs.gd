@@ -161,14 +161,14 @@ func _poster_ok(f: String) -> bool:
 	var rp = g.get("reputation")
 	return rp == null or not rp.refuses_work(f)
 
-## A drop you can reach from a over open routes, with a station.
+## A drop close to a (galaxy.LOCAL) over open routes, with a station.
 func _reach(a: int, b: int) -> float:
 	if b == a or not g.progress.system_open(b) or g.galaxy.known(b) < 1:
 		return INF
 	if g.universe.station_planet(b) < 0 or not g.galaxy.reachable(b, a):
 		return INF
 	var h: float = g.market.hops(a, b)
-	return h if h <= g.market.MAX_HOPS else INF
+	return h if h <= g.galaxy.LOCAL else INF
 
 ## Every supply run station a can post, most urgent first: [{sup, fac,
 ## to, k, n, csi?, cstage?}].

@@ -194,16 +194,17 @@ func category(o: Dictionary) -> String:
 
 # ---------------------------------------------------------------- generation
 
-## Planets a mission can send you to: every planet you can travel to, away
-## from where you are. far=true prefers other star systems (bandit hunts).
+## Planets a mission can send you to: every open planet at most galaxy.LOCAL
+## jumps away, other than where you are. far=true prefers other star systems (bandit hunts).
 ## Falls back to your own planet only when nothing else is open yet.
 func site_worlds(far := false) -> Array:
 	var cur := int(g.S.current)
 	var si: int = g.db.system_of(cur)
 	var near: Array = []
 	var away: Array = []
+	var local: Dictionary = g.galaxy.local()
 	for i in range(mini(g.S.worlds.size(), g.db.planets.size())):
-		if i == cur or not g.galaxy.reach_open(i):
+		if i == cur or not local.has(g.db.system_of(i)) or not g.galaxy.reach_open(i):
 			continue
 		# home planets past how far you have flown stay out of reach of the
 		# old mission board (the station contract boards replace it)
@@ -222,9 +223,10 @@ func site_worlds(far := false) -> Array:
 
 ## v0.60: a planet for a mission of this tier. Missions are posted where
 ## their difficulty lives (universe.mission_band): Easy work in safe space,
-## Elite work out on the far Outer Rim. Charted planets first, then the
-## station planet of an uncharted system you can jump to, then the place
-## whose band comes closest (the tier is fitted to it by fit_tier).
+## Elite work out on the far Outer Rim. Only places close by count
+## (galaxy.LOCAL), so hard work is posted once you are out near it. Charted
+## planets first, then the station planet of an uncharted system, then the
+## place whose band comes closest (the tier is fitted to it by fit_tier).
 func site_for_tier(tier: int, far := false) -> int:
 	var worlds := site_worlds(far)
 	var fits: Array = worlds.filter(func(w): return band_has(int(w), tier))
@@ -257,19 +259,29 @@ func fit_tier(tier: int, wi: int) -> int:
 		return tier
 	return g.universe.fit_tier(tier, g.db.system_of(wi))
 
-## Station planets of systems you have not charted yet but can jump to, whose
-## band holds this tier: harder work pulls you out into new space.
+## Station planets of nearby systems you have not charted yet but can jump to,
+## whose band holds this tier: harder work pulls you out into new space.
 func uncharted_sites(tier: int) -> Array:
 	var out: Array = []
 	if g.get("galaxy") == null or g.get("universe") == null:
 		return out
-	for si in range(g.db.systems.size()):
+	for si in g.galaxy.local():
 		if g.progress.system_open(si) or g.galaxy.jump_lock(si) != "":
 			continue
 		var wi: int = g.universe.station_planet(si)
 		if wi >= 0 and wi < g.S.worlds.size() and band_has(wi, tier):
 			out.append(wi)
 	return out
+
+## Take the offers whose planet (wi) is not close to the station planet `from`
+## off a station's board: old saves kept far ones.
+func keep_local(list: Array, from: int):
+	if list.is_empty():
+		return
+	var local: Dictionary = g.galaxy.local(g.db.system_of(from))
+	for o in list.duplicate():
+		if not local.has(g.db.system_of(int(o.wi))):
+			list.erase(o)
 
 ## Jumps between two planets' systems (0 inside one system).
 func jumps(a: int, b: int) -> int:

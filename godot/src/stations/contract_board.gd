@@ -239,8 +239,9 @@ class Board extends "res://src/stations/char_panels.gd".Base:
 		var cat: Array = App.CATS[e.cat]
 		var card := VBoxContainer.new()
 		card.add_theme_constant_override("separation", 2)
-		# desktop: pinned above the bars; touch: at the end of the list (scrolls)
-		if g.touch:
+		# desktop: pinned above the bars; touch, and a run's long card: at the
+		# end of the list (scrolls)
+		if g.touch or e.has("run"):
 			box.add_child(card)
 		else:
 			actions.add_child(card)

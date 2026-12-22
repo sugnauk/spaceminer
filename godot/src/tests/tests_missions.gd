@@ -15,7 +15,7 @@ func _init(tests):
 
 func suites() -> Array:
 	return [test_board_posts, test_space_classic, test_convoy, test_blockade, test_mining_under_fire,
-		test_foot_types, test_foot_failures, test_merc, test_cargo, test_risk_trade, test_record, test_tiers, test_tiers_more, test_tier_places, test_playtest_fixes, test_contract_tabs, test_audit_board, test_contract_board, test_outlaw_port, test_story, test_story_dead_air, test_job_odds, test_story_forges, test_briefings, test_twists, test_foot_twists, test_deserted_power, test_dark_caves, test_facility_stealth, test_bunker_assault, test_site_depth, test_planet_jobs, test_hunting]
+		test_foot_types, test_foot_failures, test_merc, test_cargo, test_risk_trade, test_record, test_tiers, test_tiers_more, test_tier_places, test_local_contracts, test_playtest_fixes, test_contract_tabs, test_audit_board, test_contract_board, test_outlaw_port, test_story, test_story_dead_air, test_job_odds, test_story_forges, test_briefings, test_twists, test_foot_twists, test_deserted_power, test_dark_caves, test_facility_stealth, test_bunker_assault, test_site_depth, test_planet_jobs, test_hunting]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -892,6 +892,72 @@ func test_tier_places():
 	for j in g.plots.offers(int(g.S.current)):
 		plot_ok = plot_ok and int(j.tier) >= pb.x and int(j.tier) <= pb.y
 	ok(plot_ok, "plot contracts take this system's band")
+
+## Contracts stay within galaxy.LOCAL jumps of the board they are on, at every
+## station with the whole atlas charted; story steps may be anywhere.
+func test_local_contracts():
+	t.fresh()
+	g.S.unlocked = g.db.planets.size()
+	for si in range(g.db.systems.size()):
+		g.progress.open_system(si)
+	var far: Array = []
+	var seen := {}
+	var honest := true
+	var last := -1
+	for si in range(g.db.systems.size()):
+		var wi: int = g.universe.station_planet(si)
+		if wi < 0:
+			continue
+		# the board is not wiped between stops: what you left behind comes down
+		g.S.current = wi
+		g.S.player = Vector2(0, 60)
+		for st_ in [g.merc, g.merchant, g.roles]:
+			st_.st().offers.clear()
+		g.economy.step(1.0)
+		g.cjobs.sync()
+		var local: Dictionary = g.galaxy.local(si)
+		var rows: Array = []
+		for o in g.S.contracts.offers:
+			if o.has("story"):
+				continue
+			if o.has("client"):
+				rows.append(["ore order", int(o.client)])
+			elif int(o.planet) >= 0:
+				rows.append([str(o.kind), g.db.system_of(int(o.planet))])
+		for o in g.merc.offers(wi) + g.roles.offers(wi):
+			rows.append([str(o.get("kind", "rescue")), g.db.system_of(int(o.wi))])
+		for o in g.merchant.offers(si):
+			rows.append(["cargo", int(o.to)])
+			honest = honest and int(o.hops) == maxi(1, g.jobs.jumps(wi, g.universe.station_planet(int(o.to)))) and int(o.hops) <= g.galaxy.LOCAL
+		for r in rows:
+			seen[r[0]] = true
+			if not local.has(int(r[1])):
+				far.append([str(g.db.systems[si].name)] + r)
+		last = si
+	ok(far.is_empty(), "every contract is close to its board (far: %s)" % str(far.slice(0, 4)))
+	ok(seen.size() >= 10 and seen.has("cargo") and seen.has("rescue") and seen.has("bounty") and seen.has("combat"), "all the boards were read (%d kinds)" % seen.size())
+	ok(honest, "a cargo run's jumps are the jumps you fly")
+	# what old saves kept: far offers on a station's own boards come down
+	var out: Array = range(g.db.systems.size()).filter(func(s): return not g.galaxy.local(last).has(s) and g.universe.station_planet(s) >= 0)
+	var old := {"id": 99001, "wi": g.universe.station_planet(int(out[0])), "kind": "bounty"}
+	var list: Array = [old]
+	g.jobs.keep_local(list, g.universe.station_planet(last))
+	ok(list.is_empty(), "a far offer from an old save comes off the board")
+	# a story step stays, however far
+	g.S.contracts.offers = [{"id": 99002, "kind": "jumpers", "planet": old.wi, "story": "x"}, {"id": 99003, "kind": "jumpers", "planet": old.wi}]
+	g.economy.drop_far()
+	ok(g.S.contracts.offers.size() == 1 and g.S.contracts.offers[0].has("story"), "story missions stay on the board from any distance")
+	# the wanted list follows you, but not the warrants you took
+	g.outlaws.st().list.clear()
+	g.S.current = g.universe.station_planet(last)
+	var ro: Array = g.outlaws.roster()
+	for o in ro:
+		o.wi = old.wi
+	ro[0].hunted = true
+	g.outlaws._come_near()
+	var here: Dictionary = g.galaxy.local()
+	ok(int(ro[0].wi) == int(old.wi) and ro.slice(1).all(func(o): return here.has(g.db.system_of(int(o.wi)))), "outlaws on the wanted list are close by, and a warrant you hold stays put")
+	t.fresh()
 
 ## v0.60: the combat ladder, rescue calls and mining plot contracts on the
 ## same five tiers.

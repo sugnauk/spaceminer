@@ -2,6 +2,26 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.279.0 (2026-12-22)
+
+- Your base's sofas, chairs and decorations are arranged with a purpose: seats face a screen, the fire or the view and have a table by them, and nothing stands alone in the middle of a floor.
+- The jukebox, record player, guitar, anvil, skis and other old-Earth pieces are gone. In their place: a holo sound system, a star globe, a drinks machine, a heat column, a repair drone on its dock and a holo game table.
+- The hearth and the telescope have new, modern designs.
+- Everything in your home base can be used from any side, not just from below, and it lights up when you can use it
+- Click anything in your base to walk over and use it; small icons show what each room has to offer
+- New base menu (T, or D-pad up): open any service in your base from wherever you stand, with what needs your attention marked
+- New armour bench screen: every piece you own with its next upgrade, numbers before and after, and buttons to go straight to Mk III or upgrade your whole suit
+- The ship editor shows which systems you own spare parts for, and you can switch to the ship you are looking at
+- The prompts for the pilot seat, bunks and other things show again aboard your ship in its home bay
+- The Broodcrown, the Vharr's red mothership, now has both of its great prongs. The lower one used to be snapped off short.
+- Contracts stay close to home: every job on a board is now at most two jumps away. Before, some sent you up to eight. Story missions still go wherever the story does.
+- The space contract board follows you: jobs you left far behind come down and local ones go up when you change system.
+- Outlaws on the wanted list are always near you, unless you already took their warrant or know their hideout.
+- Cargo contracts now show the real number of jumps and pay for the jumps you fly. Many claimed, and paid for, several more than there were.
+- The ship workshop's hologram is now your real ship in 3D: it is laid down slice by slice under a scanning frame, its guns and radiators drop into place, and it turns over the table in a ring of light.
+- Your fitted parts lift out of the hologram one at a time with their names, then it breaks up and the next ship you own is built.
+- The ship editor shows the same 3D ship. Click a system on the hull to open it, or drag to turn the ship.
+
 ## v0.278.0 (2026-12-22)
 
 - Three new kinds of contract play out in the streets of the capital cities. They are offered only in the system the city is in.
