@@ -30,7 +30,8 @@ func stock(zone: String) -> Array:
 	if zone == "armour":
 		var own := {"kind": "suitset", "key": str(WarRanks.ARMOUR[fleet])}
 		out = out.filter(func(i): return i != own)
-		out.insert(mini(1, out.size()), own)
+		if not WarRanks.given(fleet):
+			out.insert(mini(1, out.size()), own)
 		return out.slice(0, 6)
 	if MENU.has(zone):
 		out = out.filter(func(i): return not (g.personal.FOODS[str(i.key)] as Dictionary).get("local", false))

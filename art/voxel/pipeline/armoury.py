@@ -50,7 +50,8 @@ BAYS = (-12, -4, 4, 12)
 BAY_SETS = {0: (), 1: (0,), 2: (-7, 7), 3: (-10, 0, 10), 4: BAYS}
 POD_LIFT = 2
 RARE_LIFT = 6
-NAMED = {"leech": "LEECH", "arc9": "ARC-9", "scatterhawk": "SCATTERHAWK", "caromel": "CAROMEL", "energy": "VOIDCASTER"}
+NAMED = {"leech": "LEECH", "arc9": "ARC-9", "scatterhawk": "SCATTERHAWK", "caromel": "CAROMEL", "energy": "VOIDCASTER", "lastrites": "LAST RITES", "turncoat": "TURNCOAT", "hushmoney": "HUSH MONEY",
+         "clearday": "CLEAR DAY", "firefly": "FIREFLY", "bitterroot": "BITTERROOT", "lullaby": "LULLABY"}
 
 
 def build_wall(n=4):

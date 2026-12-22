@@ -623,7 +623,7 @@ func gun_stats(gd: Dictionary) -> Dictionary:
 	var base: Dictionary = WEAPONS.get(str(gd.key), WEAPONS.pistol).duplicate()
 	var m: float = RARITY_MULT[clampi(int(gd.get("r", 0)), 0, 3)]
 	base.dmg = float(base.dmg) * m * dmg_mult()
-	base.power = float(gd.get("power", 1.0))      # how strong its trick is (gun_tricks.gd)
+	base.power = float(gd.get("power", base.get("power", 1.0)))      # how strong its trick is (gun_tricks.gd)
 	base.reload = float(base.reload) * (1.0 - boost("reload")) * (1.0 - perk("reload"))
 	base.spread = float(base.spread) * (1.0 - boost("spread")) * (1.0 - perk("spread"))
 	base.mag = int(round(float(base.mag) * (1.0 + (m - 1.0) * 0.5)))

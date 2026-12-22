@@ -31,6 +31,13 @@ const GUNS := {
 	"scatterhawk": {"n": 1, "gap": 0.0, "wide": 1.5, "mag": 8, "load": 2.6, "shot": "pellet", "pellets": 6},
 	"caromel": {"n": 3, "gap": 0.14, "wide": 0.8, "mag": 14, "load": 1.4, "shot": "tracer", "bounce": 2},
 	"energy": {"n": 2, "gap": 0.22, "wide": 0.7, "mag": 10, "load": 2.4, "shot": "plasma"},
+	"lastrites": {"n": 1, "gap": 0.0, "wide": 0.55, "mag": 6, "load": 2.6, "shot": "slug"},
+	"turncoat": {"n": 1, "gap": 0.0, "wide": 0.8, "mag": 5, "load": 2.4, "shot": "saw", "bounce": 3},
+	"hushmoney": {"n": 2, "gap": 0.16, "wide": 0.7, "mag": 12, "load": 1.2, "shot": "needle"},
+	"clearday": {"n": 1, "gap": 0.0, "wide": 0.3, "mag": 4, "load": 2.8, "shot": "beam"},
+	"firefly": {"n": 6, "gap": 0.08, "wide": 1.2, "mag": 48, "load": 1.4, "shot": "spine"},
+	"bitterroot": {"n": 2, "gap": 0.2, "wide": 0.9, "mag": 10, "load": 1.4, "shot": "glob"},
+	"lullaby": {"n": 7, "gap": 0.12, "wide": 1.4, "mag": 70, "load": 2.4, "shot": "glob"},
 	"lmg": {"n": 9, "gap": 0.085, "wide": 1.45, "mag": 45, "load": 3.2, "shot": "tracer"},
 }
 const BUSY := 0.88               # share of a fight spent not reloading: the bursts make up for it

@@ -504,7 +504,7 @@ func test_creator():
 	ok(c.tab == "armour" and c.tiles.size() == g.bosses.sold_sets().size(), "the armour shop opens on every whole set it may sell (%d)" % c.tiles.size())
 	c.cat = "stealth"
 	c.rebuild()
-	ok(c.tiles.size() == Suits.sets_in("stealth").size() and c.cells.size() == c.tiles.size() and c.tiles.all(func(x): return Suits.cat_of(str(x.o.key)) == "stealth"), "one category at a time (%d)" % c.tiles.size())
+	ok(c.tiles.size() == Suits.sets_in("stealth").filter(func(k): return not g.bosses.earned(k)).size() and c.cells.size() == c.tiles.size() and c.tiles.all(func(x): return Suits.cat_of(str(x.o.key)) == "stealth"), "one category at a time (%d)" % c.tiles.size())
 	c.cat = ""
 	c.sect["armour"] = "helmet"
 	ok(c.options("helmet").all(func(x): return bool(x.owned)), "loose helmets are left to the helmet shop")
