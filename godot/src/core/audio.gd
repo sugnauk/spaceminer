@@ -127,6 +127,8 @@ const LIMITS := {"collect": [3, 0.05], "break": [4, 0.06], "break_big": [3, 0.1]
 	"ab_charge": [1, 0.2], "ab_lance_charge": [1, 0.5], "ab_arc": [2, 0.2], "ab_emp": [1, 0.3], "ab_rockets": [2, 0.2], "ab_lance": [1, 0.3],
 	"ab_shield": [1, 0.3], "ab_dash": [2, 0.1], "ab_ready": [1, 0.3], "ab_deny": [1, 0.25], "ab_multi": [1, 0.3],
 	"beast_growl": [1, 1.5], "beast_roar": [2, 0.3], "beast_bite": [2, 0.1], "beast_hurt": [2, 0.12], "skin": [1, 0.3],
+	"brood_spine": [3, 0.06], "brood_hiss": [2, 0.5], "brood_fill": [2, 0.3], "brood_spit": [2, 0.15], "acid_splash": [2, 0.2], "brood_call": [1, 1.0],
+	"claw_swipe": [3, 0.08], "slam": [2, 0.15], "burrow": [2, 0.8], "wing": [2, 0.2],
 	"ult_charge": [2, 0.5], "ult_lance": [2, 0.3], "ult_ready": [1, 1.0],
 	"radio_crackle": [1, 0.5], "wash_tick": [4, 0.05], "wash_clunk": [2, 0.2], "wash_done": [1, 0.5]}
 const PRIORITY := {"discover_big": 10, "clear": 10, "achievement": 9, "discover": 8, "contract": 7, "research": 7, "upgrade": 6,
@@ -171,7 +173,9 @@ func _ready():
 		# big entrances (entrances.gd)
 		"radio_crackle",
 		# hunting (hunting.gd)
-		"beast_growl", "beast_roar", "beast_bite", "beast_hurt", "skin"]
+		"beast_growl", "beast_roar", "beast_bite", "beast_hurt", "skin",
+		# the Vharr's soldiers and the animals (onfoot/brood.gd, planets/beasts.gd)
+		"brood_spine", "brood_hiss", "brood_fill", "brood_spit", "acid_splash", "brood_call", "claw_swipe", "slam", "burrow", "wing"]
 	for n in names:
 		var path = "res://assets/sfx/" + n + ".wav"
 		if ResourceLoader.exists(path):

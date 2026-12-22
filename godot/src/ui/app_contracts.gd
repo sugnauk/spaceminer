@@ -555,6 +555,9 @@ func build(body: VBoxContainer, page: String):
 		head = den_hint()
 	body.add_child(ui.wrap_lbl(head, 8, Style.DIM, 600))
 	if page != "c_backroom":
+		var word: String = g.dilemmas.hub_text()      # what your answers on jobs did to your name
+		if word != "":
+			body.add_child(ui.wrap_lbl(word, 8, Style.WARN, 600))
 		_filter_row(body)
 	if page == "c_backroom" and not at_den() and g.get("universe") != null:
 		var dwi: int = g.universe.outlaw_wi()

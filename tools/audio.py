@@ -1379,6 +1379,53 @@ def animal_sfx():
     write_wav("skin", norm(sk, 0.4))
 
 
+def brood_sfx():
+    """The Vharr's own soldiers (brood.gd) and the animals that hunt you
+    (beasts.gd): spines let go, a hiss, a throat filling, acid landing, the
+    call, a blade through the air, a slab hitting the floor, the ground
+    grinding, a wing. Own random stream."""
+    r = np.random.default_rng(7171)
+
+    def nz(n):
+        return r.uniform(-1, 1, n)
+
+    n = int(SR * 0.22)
+    x = highpass(nz(n), 1500) * env(n, 0.0005, 0.014) + sine(np.linspace(520, 150, n), 0.22) * env(n, 0.001, 0.035) * 0.8
+    x += band(nz(n), 300, 1500) * env(n, 0.004, 0.07) * 0.7
+    write_wav("brood_spine", norm(x, 0.55))
+    n = int(SR * 0.7)
+    fl = 0.55 + 0.45 * square(34.0, 0.7, 0.5)
+    x = band(nz(n), 1800, 6200) * env(n, 0.05, 0.4, r=0.2) * fl + saw(np.linspace(210, 120, n), 0.7) * env(n, 0.05, 0.3, r=0.2) * 0.25
+    write_wav("brood_hiss", norm(x, 0.4))
+    n = int(SR * 0.7)
+    gl = np.clip(sine(np.linspace(9, 24, n), 0.7), 0, 1)
+    x = lp_fast(nz(n), 900) * gl * np.linspace(0.3, 1.0, n) + sine(np.linspace(90, 210, n), 0.7) * gl * 0.6
+    write_wav("brood_fill", norm(x * env(n, 0.03, 0.9, r=0.05), 0.5))
+    n = int(SR * 0.3)
+    x = lp_fast(nz(n), 1500) * env(n, 0.004, 0.07) * 1.2 + sine(np.linspace(260, 70, n), 0.3) * env(n, 0.003, 0.09)
+    write_wav("brood_spit", norm(x, 0.65))
+    n = int(SR * 0.9)
+    x = lp_fast(nz(n), 1200) * env(n, 0.002, 0.08) * 1.3 + highpass(nz(n), 3200) * env(n, 0.03, 0.4, r=0.3) * 0.5
+    write_wav("acid_splash", norm(x, 0.6))
+    n = int(SR * 1.7)
+    f = np.concatenate([np.linspace(180, 430, n // 4), np.linspace(430, 390, n // 4), np.linspace(390, 210, n - 2 * (n // 4))])
+    f = f * (1 + 0.03 * sine(11.0, 1.7)[:n])
+    x = saw(f, 1.7)[:n] * 0.5 + saw(f * 1.335, 1.7)[:n] * 0.35 + saw(f * 0.5, 1.7)[:n] * 0.5 + band(nz(n), 500, 2600) * 0.4
+    write_wav("brood_call", norm(lp_fast(x * (0.7 + 0.3 * square(27.0, 1.7, 0.6)[:n]), 2600) * env(n, 0.12, 1.1, r=0.5), 0.75))
+    n = int(SR * 0.24)
+    x = band(nz(n), 700, 3800) * np.exp(-((np.linspace(0, 1, n) - 0.4) / 0.2) ** 2)
+    write_wav("claw_swipe", norm(x, 0.4))
+    n = int(SR * 0.6)
+    x = sine(np.linspace(86, 32, n), 0.6) * env(n, 0.001, 0.16) * 1.4 + lp_fast(nz(n), 420) * env(n, 0.001, 0.1) + highpass(nz(n), 1300) * env(n, 0.01, 0.12) * 0.25
+    write_wav("slam", norm(x, 0.85))
+    n = int(SR * 1.3)
+    x = lp_fast(nz(n), 150, 2) * 3.0 + band(nz(n), 200, 900) * (0.4 + 0.6 * np.clip(sine(13.0, 1.3)[:n], 0, 1)) * 0.6
+    write_wav("burrow", norm(x * env(n, 0.3, 1.2, r=0.35), 0.7))
+    n = int(SR * 0.42)
+    x = lp_fast(nz(n), 700) * np.exp(-((np.linspace(0, 1, n) - 0.35) / 0.2) ** 2)
+    write_wav("wing", norm(x, 0.45))
+
+
 def ability_sfx():
     """Ship special abilities (abilities.gd, v0.192): the wind-ups, each
     ability's release, the ready chime, the deny buzz and the multi-kill
@@ -1686,6 +1733,9 @@ if __name__ == "__main__":
         attack_sfx()
         support_sfx()
         raise SystemExit
+    if "--brood" in sys.argv:
+        brood_sfx()
+        raise SystemExit
     if "--animals" in sys.argv:
         animal_sfx()
         raise SystemExit
@@ -1716,6 +1766,7 @@ if __name__ == "__main__":
     attack_sfx()
     support_sfx()
     animal_sfx()
+    brood_sfx()
     ult_sfx()
     entrance_sfx()
     wash_sfx()

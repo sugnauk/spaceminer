@@ -53,6 +53,10 @@ const LOOT := {
 	"meat": {"name": "Game meat", "size": 1, "stack": 6, "value": 25.0, "col": "#d9705a", "icon": "meat"},
 	"prime": {"name": "Prime hide", "size": 2, "stack": 2, "value": 420.0, "col": "#ffcf4a", "icon": "hide"},
 	"lumen": {"name": "Luminous organ", "size": 1, "stack": 3, "value": 600.0, "col": "#6ae8ff", "icon": "gem"},
+	"scute": {"name": "Burrower scute", "size": 2, "stack": 3, "value": 240.0, "col": "#b0653c", "icon": "shield"},
+	"rimepelt": {"name": "Rimeclaw pelt", "size": 2, "stack": 3, "value": 260.0, "col": "#cfe6ff", "icon": "hide"},
+	"barkhide": {"name": "Mirejaw barkhide", "size": 2, "stack": 3, "value": 240.0, "col": "#6f7f42", "icon": "hide"},
+	"wingskin": {"name": "Razorwing skin", "size": 2, "stack": 3, "value": 250.0, "col": "#c8703a", "icon": "hide"},
 	"trophy": {"name": "Alpha trophy", "size": 2, "stack": 1, "value": 1500.0, "col": "#ffb347", "icon": "horn"},
 }
 ## Slots a suit piece takes in the pack.

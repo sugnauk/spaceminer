@@ -685,13 +685,22 @@ for _k, (_b, _ramp, _cols) in NAMED.items():
         BLASTS[_k] = BLASTS[_b]
 
 
+# What grows its own shots (vharr_foot.py gunner): no gun, no magazine, so
+# where it comes out is measured here, off the pose it fires in.
+GROWN = {"vh_spine": [40.0, -5.7, 36.5]}
+GUNS["vh_spine"] = ("blood", (46, 36, 30), [("tongue", T((1, 0, 0), 24, 3.6)), ("needles", T(6, 26, 1.1, cone=0.8)), ("bits", T(5, 18, 1.8, ("ivory2", "red_dark"))), ("core", T(4))],
+                    (28, 10, 10, 1), [("slug", T(16, 1.8, ("ivory2", "ivory", "red2"))), ("streak", T(24, 1.1))],
+                    30, [("needles", T(9, 14, 1.1, back=0.8)), ("bits", T(6, 14, 2.0, ("ivory2", "red_dark"))), ("ball", T(6))])
+
+
 def gun(name):
     """All models of one gun: {model name: Model}."""
     ramp, mbox, mz, rbox, rd, hbox, ht = GUNS[name]
     ramps = ramp if isinstance(ramp, tuple) else (ramp,) * 3
     seed = sum(ord(c) * (i + 3) for i, c in enumerate(name))
     out = {}
-    out["vx_gfx_%s_mag" % name] = load(name)
+    if name not in GROWN:
+        out["vx_gfx_%s_mag" % name] = load(name)
     for k in range(FRAMES):
         out["vx_gfx_%s_m%d" % (name, k)] = build(mbox, mz, ramps[0], k / (FRAMES - 1.0), BACK, seed, k)
     n = BLASTS.get(name, FRAMES)
@@ -715,8 +724,10 @@ def tips():
     voxels: forward, left, up (guns.py held())."""
     import json
     import guns
-    out = {}
+    out = dict(GROWN)
     for key in GUNS:
+        if key in GROWN:
+            continue
         s = guns.GUNS[key]()
         at = guns.HOLDS[guns.hold_pose(key, False)][0]
         far = int(np.nonzero(s.g[:, :, s.barrel_z].any(axis=1))[0].max()) + 1

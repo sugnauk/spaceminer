@@ -71,7 +71,7 @@ const THE := {"concord": "the Concord", "rust": "the Clans", "vharr": "the Vharr
 
 ## What a job off the board is remembered as, and how big each deed is.
 const JOB_DEED := {"jumpers": "bounty", "combat": "bounty", "convoy": "convoy", "blockade": "blockade"}
-const WEIGHT := {"battle": 3.0, "stand": 2.0, "flagship": 4.0, "titan": 5.0, "mothership": 6.0, "story": 4.0, "outlaw": 2.0, "bounty": 1.2, "convoy": 1.2,
+const WEIGHT := {"choice": 1.5, "battle": 3.0, "stand": 2.0, "flagship": 4.0, "titan": 5.0, "mothership": 6.0, "story": 4.0, "outlaw": 2.0, "bounty": 1.2, "convoy": 1.2,
 	"blockade": 1.3, "rescue": 1.3, "work": 0.8, "sat_theft": 1.5, "murder": 2.0, "police_kill": 2.5, "piracy": 1.6}
 const CRIMES := ["sat_theft", "murder", "police_kill", "piracy"]
 
@@ -528,6 +528,8 @@ func gossip(si: int) -> Array:
 		var pool: Array = []
 		if str(d.k) == "story":
 			pool = STORY_TALK.get(str(d.a), [])
+		elif str(d.k) == "choice":
+			pool = g.dilemmas.talk(str(d.a))       # an offer you answered on a job (dilemmas.gd)
 		else:
 			var t: Dictionary = TALK.get(str(d.k), {})
 			pool = (t.get(tone, []) as Array) + ((t.get("any", []) as Array) if tone != "con" or not t.has("con") else [])
