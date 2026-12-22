@@ -1,0 +1,11 @@
+{
+ "name": "vx_sl_edge_atlas",
+ "voxel": 1.5,
+ "w": 50,
+ "h": 18,
+ "pad": 1,
+ "depth": 4,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

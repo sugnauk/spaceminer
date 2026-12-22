@@ -1,12 +1,13 @@
 {
  "name": "vx_rust_capital_brk_0",
  "voxel": 1.5,
- "w": 62,
- "h": 66,
+ "w": 100,
+ "h": 108,
  "pad": 1,
- "depth": 40,
+ "depth": 65,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
- "off": -66.0
+ "off": -66.96,
+ "fine": 0.62
 }

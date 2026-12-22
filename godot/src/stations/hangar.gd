@@ -1530,7 +1530,7 @@ func hull_dims(m: String) -> Vector2:
 	var s = vox.sprite(m) if vox != null else null
 	if s == null:
 		return Vector2(72, 40)
-	return Vector2(float(s.w), float(s.h))
+	return Voxel.dims(s)
 
 ## The hulls on the deck, for their shadows: [centre, half size, height].
 func hull_shades() -> Array:
