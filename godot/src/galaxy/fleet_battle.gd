@@ -340,6 +340,8 @@ func add(e: Dictionary, side: String, k: String, row: int, first: bool) -> Dicti
 	s.sh = g.combat.sh_cap(s)
 	s.ev = int(e.id)
 	s.ev_side = side
+	if e.has("story") and side == str(e.foe) and g.finale.foe_name(str(e.story)) != "":
+		s.band = g.finale.foe_name(str(e.story))
 	s.row = row
 	s.lat = rng.randf_range(-LAT[row], LAT[row]) * (SIEGE_LAT if g.titans.big(e) else 1.0)
 	s.cool = 1.0e9            # carriers: the waves are its fighters
@@ -411,6 +413,8 @@ func check(e: Dictionary):
 			return
 
 func fac(f: String) -> String:
+	if live(cur):
+		return g.gevents.side_name(cur, f)
 	return g.gevents.fac_short(f)
 
 func commander(f: String) -> String:

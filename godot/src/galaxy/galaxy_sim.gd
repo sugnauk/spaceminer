@@ -70,7 +70,8 @@ const PERSONA := {
 	"concord": {"mil": 0.45, "expand": 0.2, "aggr": 0.15},
 }
 ## Who fights whom is faction diplomacy (task 9.3, factions/diplomacy.gd):
-## at war, rivals (skirmish only with a big edge), or at peace.
+## at war, rivals (skirmish only with a big edge), or at peace. The Concord
+## and the Clans never fight: both only fight the Vharr.
 const STRENGTH_COST := 12.0                   # credits per point of garrison
 const UPKEEP := 0.004                         # credits per point per second
 const BATTLE_K := 0.05                        # losses per second per enemy point
@@ -803,14 +804,20 @@ func battles(dt: float, offline: bool):
 			var old := str(s.owner.get(k, ""))
 			if not s.sov.has(k):
 				s.sov[k] = old
-			s.owner[k] = str(c.att)
-			s.strength[k] = att
-			flip_sectors(si, old, str(c.att))
-			if g.get("influence") != null:
-				g.influence.on_flip(si, old, str(c.att), "liberated" if str(s.sov.get(k, "")) == str(c.att) else "taken", offline)
 			var sv := str(s.sov.get(k, ""))
+			# a neutral neighbour's system won back from its occupier is theirs
+			# again: the winning fleet stands guard as its garrison
+			var given: bool = sv != "" and g.diplomacy.neutral(sv, str(c.att))
+			var to := sv if given else str(c.att)
+			s.owner[k] = to
+			s.strength[k] = att
+			flip_sectors(si, old, to)
+			if g.get("influence") != null:
+				g.influence.on_flip(si, old, to, "liberated" if sv == to else "taken", offline)
 			var line := ""
-			if sv == str(c.att):
+			if given:
+				line = "%s drove the %s out of %s and gave it back to the %s" % [g.factions.def(str(c.att)).name, g.factions.def(old).short, g.db.systems[si].name, g.factions.def(sv).short]
+			elif sv == str(c.att):
 				line = "%s liberated %s from the %s" % [g.factions.def(sv).name, g.db.systems[si].name, g.factions.def(old).short]
 			else:
 				line = "%s took %s from the %s; %s law still applies" % [g.factions.def(str(c.att)).name, g.db.systems[si].name, g.factions.def(old).short, g.factions.def(sv).short if sv != "" else "the old"]

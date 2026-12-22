@@ -64,7 +64,7 @@ const FALLBACK_SITES := [
 	{"key": "drywell", "name": "Drywell outpost", "body": "selka", "kind": "outpost", "seed": 2101, "pads": 2, "max_cls": "M", "law": "system",
 		"desc": "A Halvorsen mining camp on Selka: local jobs, an ore buyer and fuel."},
 	{"key": "selka_camp", "name": "Relay mesa camp", "body": "selka", "kind": "camp", "seed": 2102, "pads": 1, "max_cls": "M", "law": "lawless",
-		"desc": "A Rustbanner gang dug in round an old relay. Turrets and a loot cache."},
+		"desc": "A gang of Clan outcasts dug in round an old relay. Turrets and a loot cache."},
 ]
 
 var moon_view                       # MoonView: Selka in space (voxel shader)

@@ -129,6 +129,10 @@ func ships(o: Dictionary) -> Array:
 			out.append(s)
 	return out
 
+## Who turned up, in a word.
+func _who(o: Dictionary, made: Array, fac: String) -> String:
+	return g.combat.whose(made[0]) if not made.is_empty() else str(g.factions.def(fac).get("short", "Hostile"))
+
 ## Raiders are pirates, unless the job is against the Clans themselves.
 func _ship(o: Dictionary, wi: int, fac: String, cls: String, p: Vector2) -> Dictionary:
 	return g.jobs._raider(o, wi, cls, p) if fac == "rust" else g.combat.spawn(wi, fac, cls, p)
@@ -187,13 +191,13 @@ func _fire(o: Dictionary, k: String, wi: int, pos: Vector2):
 		"reinforce":
 			var c := centre(o)
 			var at: Vector2 = c + (pos - c).normalized().rotated(randf_range(-1.2, 1.2)) * 650.0 if pos != c else c + Vector2(650, 0)
-			_spawn(o, wi, foe_fac(o), clampi(1 + tier / 2, 1, 3), at, true)
-			_alert("Reinforcements jumping in: %s ships on the scope" % g.factions.def(foe_fac(o)).get("short", "Hostile"))
+			var rs := _spawn(o, wi, foe_fac(o), clampi(1 + tier / 2, 1, 3), at, true)
+			_alert("Reinforcements jumping in: %s ships on the scope" % _who(o, rs, foe_fac(o)))
 		"rival":
 			var c2: Vector2 = o.get("site", pos)
-			_spawn(o, wi, rival_fac(o), 2 if tier < 3 else 3, c2 + Vector2.from_angle(randf() * TAU) * 420.0, false)
+			var rc := _spawn(o, wi, rival_fac(o), 2 if tier < 3 else 3, c2 + Vector2.from_angle(randf() * TAU) * 420.0, false)
 			var what := "stripping the wreck" if str(o.kind) == "salvage" else "after the same prize"
-			_alert("A rival %s crew has turned up, %s" % [g.factions.def(rival_fac(o)).get("short", "rival"), what])
+			_alert("A rival %s crew has turned up, %s" % [_who(o, rc, rival_fac(o)), what])
 		"flee":
 			var s: Dictionary = g.jobs.target_ship(o)
 			s.scripted = true      # moved here, not by the combat AI

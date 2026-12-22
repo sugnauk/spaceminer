@@ -1,13 +1,13 @@
 extends RefCounted
-## Contraband (rework milestone 4). The Rustbanner Clans run drug labs in
+## Contraband (rework milestone 4). Pirate gangs run drug labs in
 ## their hideouts and fly product through the frontier. Beat them, take the
 ## goods, and try to sell them where nobody asks questions.
 ##
 ##  * Goods: Starsalt (stimulant crystals), Driftmoss (narcotic spores),
 ##    Burnrush (combat stims) and Vharr spawnglass (alien biotech). Cindrite,
 ##    the restricted ore, belongs to plots (milestone 6) but sells here too.
-##  * Sources: a cleared Rustbanner hideout leaves its lab stash; a cleared
-##    Vharr nest leaves spawnglass; Rustbanner ships sometimes drop crates.
+##  * Sources: a cleared pirate hideout leaves its lab stash; a cleared
+##    Vharr nest leaves spawnglass; pirate ships sometimes drop crates.
 ##    Fly over a stash or crate to load it.
 ##  * Holds: a smuggler's hold (open: scans see it) and a shielded
 ##    compartment you buy at a station (scans miss it, except a deep scan).
@@ -41,7 +41,7 @@ var store_key := "contraband"
 ## risk pays at least as well as other careers); payscale.found_mult raises
 ## them with the ship you fly.
 const GOODS := {
-	"starsalt": {"name": "Starsalt", "price": 320.0, "col": Color("#e8f4ff"), "desc": "Stimulant crystals cooked in Clan labs."},
+	"starsalt": {"name": "Starsalt", "price": 320.0, "col": Color("#e8f4ff"), "desc": "Stimulant crystals cooked in pirate labs."},
 	"driftmoss": {"name": "Driftmoss", "price": 230.0, "col": Color("#8fe07a"), "desc": "Narcotic spores grown on hulls in the dark."},
 	"burnrush": {"name": "Burnrush", "price": 480.0, "col": Color("#ff7a3a"), "desc": "Combat stims. Banned in every Concord system."},
 	"spawnglass": {"name": "Vharr spawnglass", "price": 1250.0, "col": Color("#c08cff"), "desc": "Living alien glass. Researchers and cults pay well."},
@@ -165,7 +165,7 @@ func _on_contract(info: Dictionary):
 		g.notify("Spawnglass is growing in the dead nest", Color("#c08cff"))
 
 func _on_destroyed(info: Dictionary):
-	if str(info.get("who", "")) != "rust" or info.get("looted", false):
+	if str(info.get("crew", "")) != "pirate" or info.get("looted", false):
 		return
 	var cls := str(info.get("cls", ""))
 	if cls == "pdturret" or rng.randf() > 0.35:
@@ -229,7 +229,6 @@ func start_scan(from: Vector2, by: String):
 	# (declare, bribe or stay quiet); the countdown waits for your answer
 	if g.get("smuggling") != null and g.smuggling.open_hail(by, g.db.system_of(int(g.S.current)), "scan"):
 		return
-	g.notify("Scan in progress: hold your course", Color("#7fd3ff"))
 
 ## smuggling.gd: how the hail before this scan was answered.
 func hail_done(r: String):
@@ -240,8 +239,6 @@ func hail_done(r: String):
 			scan_t = -1.0
 		"refused":
 			resolve_scan()
-		_:
-			g.notify("Scan in progress: hold your course", Color("#7fd3ff"))
 
 ## Run the scan now: what it finds is confiscated and reported.
 func resolve_scan() -> Dictionary:
@@ -267,10 +264,13 @@ func resolve_scan() -> Dictionary:
 	g.bus.emit_event("scanned", {"by": scan_by, "wi": wi, "found": found})
 	if n > 0:
 		s.confiscated = int(s.confiscated) + n
-		g.law.report("contraband_heavy" if n >= HEAVY else "contraband", wi, g.S.player, {"witnessed": true, "amount": n})
-		g.combat.alert("Scan found %d units of contraband%s: confiscated" % [n, " (deep scan)" if deep else ""], Color("#ff5a4a"))
+		g.law.tell({"id": "seized", "icon": "scan", "col": Color("#ff5468"), "cap": "Scan complete", "title": "%d unit%s seized" % [n, "" if n == 1 else "s"],
+			"body": "A deep scan found your hidden cargo." if deep else "They found banned cargo in your hold.", "goods": found, "alarm": true, "secs": 5.0})
+		g.law.report("contraband_heavy" if n >= HEAVY else "contraband", wi, g.S.player, {"witnessed": true, "amount": n, "by": "the scan"})
 	else:
-		g.notify("Scan clear", Color("#8fe07a"))
+		var missed := illegal_total(si)
+		g.law.tell({"id": "clear", "icon": "scan", "col": Color("#7fe3b4"), "cap": "Scan complete", "title": "All clear",
+			"body": "They missed the %d unit%s you have hidden." % [missed, "" if missed == 1 else "s"] if missed > 0 else "Nothing banned aboard. You are free to go.", "secs": 3.0})
 	return found
 
 ## Move the goods banned in system si out of a hold into found.

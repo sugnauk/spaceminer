@@ -89,7 +89,7 @@ AUTHORITIES = {
         patrol=25, crime=35, protects=True),
     "clans": dict(
         name="Clan law", faction="rust",
-        line="The Clans cook the drugs and cut the cindrite themselves. Brawls are a fine; only Vharr glass and killing a clansman bring a warrant.",
+        line="The Clans keep their own law, and keep it short. They cook the drugs and cut the cindrite themselves. Brawls are a fine; only Vharr glass and killing a clansman bring a warrant.",
         illegal=["spawnglass"],
         laws=_code(assault=[0, 400], hunter_kill=LEGAL, reckless=LEGAL, illegal_mining=LEGAL,
                    restricted_ore=LEGAL, evade_scan=LEGAL, bribery=[0, 500], trespass=[0, 200], prison_escape=LEGAL),

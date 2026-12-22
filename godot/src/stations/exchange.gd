@@ -4,7 +4,8 @@ extends Node2D
 ##   L1 Concourse    the hangar lift, the contract hub and back room, the
 ##                   Concord Yards hull preview, the doors to the ship sales
 ##                   hall and a big contract board in the atrium.
-##   L2 Food court   cafes, noodle bars, ready food, a bar, dining tables
+##   L2 Consumables  a cafe, noodle bar, grill and bar, dining tables, combat
+##                   stims and field supplies (boosts.gd)
 ##                   and an arcade corner. Food heals and buffs you on foot.
 ##   L3 Outfitters   barber, clothes (wardrobe mirror), helmets, armour,
 ##                   guns and health shots.
@@ -51,6 +52,7 @@ const CraftWin := preload("res://src/ui/win_crafting.gd")
 const FStyle := preload("res://src/factions/faction_style.gd")
 const Creator := preload("res://src/stations/creator.gd")
 const Showroom := preload("res://src/stations/showroom.gd")
+const Terminal := preload("res://src/stations/shop_terminal.gd")
 const HallDepth := preload("res://src/stations/hall_depth.gd")
 const Oruun := preload("res://src/stations/oruun.gd")
 const OruunQuarter := preload("res://src/stations/oruun_quarter.gd")
@@ -85,7 +87,7 @@ const CHUNK := 16               # baked floor chunk width (tiles)
 const BASE_FLOORS := [
 	{"id": "lobby", "name": "CONCOURSE", "lv": 1, "w": 46, "stairs": [20, 40], "crowd": 32, "sub": "Hangar lift · contracts · hull showcase",
 		"isles": [["board", "seats"], ["globe", "terminals"], ["seats", "plants"]], "bays": [12, 28]},
-	{"id": "food", "name": "FOOD COURT", "lv": 2, "w": 48, "stairs": [14, 38], "crowd": 40, "sub": "Cafes · noodles · bar · arcade",
+	{"id": "food", "name": "CONSUMABLES", "lv": 2, "w": 48, "stairs": [14, 38], "crowd": 40, "sub": "Food · stims · field supplies · arcade",
 		"isles": [["dining", "dining"], ["plants", "dining"], ["dining", "dining"], ["vending", "dining"]], "bays": []},
 	{"id": "gear", "name": "OUTFITTERS", "lv": 3, "w": 46, "stairs": [14, 36], "crowd": 30, "sub": "Clothes · armour · helmets · guns",
 		"isles": [["armour", "seats"], ["globe", "weapons"], ["seats", "armour"]], "bays": []},
@@ -108,7 +110,7 @@ const SKIN_SLOTS := [54, 55]   # crowd skin tones (free livery slots; 62, 63 are
 const LAMP_COL := Color(1.0, 0.78, 0.5)
 ## v0.93: the shops open at Gallows Rock, the outlaw port. The rest stand
 ## shuttered behind cargo. Lawful stations have no Back Room ("hidden").
-const DEN_ZONES := ["hidden", "bar", "noodles", "rations", "guns", "armour", "pharmacy", "ordnance", "haulers", "cafe"]
+const DEN_ZONES := ["hidden", "bar", "noodles", "food2", "rations", "guns", "armour", "pharmacy", "ordnance", "haulers", "cafe"]
 const DEN_HALL := Color("#7a3a26")
 const DEN_LAMP := Color(1.0, 0.45, 0.3)
 
@@ -128,7 +130,7 @@ var crowd
 var modal = null                # wardrobe / contracts panel while open
 var t := 0.0
 var seated := false            # in the barber's chair (sit_in_chair)
-var player := {"p": Vector2(3.2 * T, 25.6 * T), "face": 0.0, "walk": 0.0, "moving": false}
+var player := {"p": Vector2(3.2 * T, 25.6 * T), "face": 0.0, "walk": 0.0, "moving": false, "down": false, "down_k": 0.0}
 var cam := Vector2.ZERO
 var fl := 0                     # the floor you are on
 var displays: Array = []        # {p, item, zone, fl, info, t, base, h, sc, spin}
@@ -144,6 +146,7 @@ var LIFTS: Array = []           # lift positions in tiles (older callers)
 var spots: Array = []           # per floor: crowd activity spots (station_crowd.gd)
 var queues: Array = []          # per floor: counter queues
 var signs: Array = []           # wayfinding pylons: {p, fl}
+var hub = null                  # the Contract Hub's own people and holograms (contract_hub.gd)
 var holos: Array = []           # spinning hulls on the shipworks platforms: {p, fl, key}
 var DECOR_SPOTS: Array = []     # {floor, kind, p, ang}: where seating and plants stand
 var talk                        # what they say about you (crowd_talk.gd)
@@ -909,7 +912,7 @@ func build_lounge(f: int):
 	add_prop("vx_int_pillar", at(f, 10.6, DECK_D + 1.4), HALL_SLOT, 0.0, Vector2(16, 16))
 	add_prop("vx_int_pillar", at(f, 7.2, ROW_S - 0.4), HALL_SLOT, 0.0, Vector2(16, 16))
 
-## The food court: the arcade corner (decor cabinets) and the dining terrace.
+## The consumables floor: the arcade corner (decor cabinets) and the dining terrace.
 func build_food(f: int):
 	for i in range(4):
 		var ap := at(f, 25.2 + i * 1.9, ROW_S + 3.4)
@@ -1315,13 +1318,14 @@ func walk(dt: float):
 	# v0.57 eased steps: the input ramps up and down over a beat (Gait)
 	var dir: Vector2 = Gait.ease_move(player, g.controls.move_vector(), dt)
 	player.moving = dir.length() > 0.02
+	Gait.heading(player, dir, dt)
 	if not player.moving:
 		return
 	var p: Vector2 = player.p
 	if on_stairs(p):
 		dir.x *= 0.3
 	player.face = lerp_angle(float(player.face), dir.angle(), minf(1.0, dt * 14.0))
-	var sp := SPEED * (0.75 if on_stairs(p) else 1.0)
+	var sp := SPEED * stair_slow(p)
 	var step: Vector2 = dir * sp * dt
 	if not blocked(p + Vector2(step.x, 0), 7.0):
 		p.x += step.x
@@ -1410,12 +1414,46 @@ func _unhandled_input(e: InputEvent):
 		items.toggle_dest()
 		g.audio.play("tick", Vector2.ZERO)
 		get_viewport().set_input_as_handled()
+	elif g.controls.hit(e, "shop_terminal") and open_terminal():
+		get_viewport().set_input_as_handled()
 	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and near != null:
 		interact()
 		get_viewport().set_input_as_handled()
 
+## The open shop you are standing in (an index in ZONES), or -1.
+func shop_at(p: Vector2) -> int:
+	for z in range(Items.ZONES.size()):
+		if zone_floor(z) == fl and zone_open(z) and shop_rect(z).has_point(p):
+			return z
+	return -1
+
+## That shop's name and colour, for the terminal prompt; [] outside one.
+func shop_here() -> Array:
+	var z := shop_at(player.p)
+	return [str(shop_sign(z)[0]), Items.livery(z)] if z >= 0 else []
+
+## The shop's terminal, from anywhere inside it (shop_terminal.gd).
+func open_terminal() -> bool:
+	var z := shop_at(player.p)
+	if z < 0 or leaving or modal != null:
+		return false
+	var d: Dictionary = Terminal.desk(self, z)
+	if not d.is_empty():
+		near = d
+		interact()
+		return true
+	var m = Terminal.panel_for(g, self, z)
+	if "on_bought" in m:
+		m.on_bought = func(item):
+			# the shelves restock with what's next, as when you buy off them
+			if str(item.kind) in ["hull", "unit", "insure", "spare"]:
+				restock(z)
+	open_modal(m)
+	return true
+
 func interact():
 	if near == null:
+		open_terminal()
 		return
 	var d: Dictionary = near
 	match str(d.get("kind", "")):
@@ -1435,7 +1473,7 @@ func interact():
 		open_modal(Creator.new(g, self))
 		return
 	if kind == "suitshop":
-		open_modal(Creator.new(g, self, "armour", "", "helmet" if str(d.item.key) == "helmet" else ""))
+		open_modal(Creator.new(g, self, "helmets", "", "helmet") if str(d.item.key) == "helmet" else Creator.new(g, self, "armour"))
 		return
 	if kind == "chair":
 		sit_in_chair(d)
@@ -1711,6 +1749,8 @@ func draw_room(v):
 		if int(k.fl) != fl or not visible_at(k.p, 30.0, float(k.z)):
 			continue
 		draw_keeper(v, k)
+	if hub != null:
+		hub.draw(v)
 	crowd.draw(v, fl)
 	depth.draw_drones(v)
 	if buddy != null:
@@ -1718,9 +1758,14 @@ func draw_room(v):
 	var pose := "idle" if not player.moving else Gait.pose(float(player.walk), true)
 	if seated:
 		pose = "sit"
-	if on_stairs(player.p) and player.moving:
-		pose = "climb" + str(int(player.walk / 9.0) % 2)
-	var pz := floor_z(player.p) + bounce(player.walk, player.moving)
+	var pz := floor_z(player.p)
+	if on_stairs(player.p):
+		var k := _stair_k(player.p)
+		if player.moving:
+			pose = Gait.down_pose(k) if player.down else "climb" + str(int(player.walk / 9.0) % 2)
+		pz += lerpf(bounce(player.walk, player.moving), Gait.down_lift(k), float(player.down_k))
+	else:
+		pz += bounce(player.walk, player.moving)
 	if g.get("personal") != null:
 		g.personal.draw(v, player.p, player.face, pz, char_order(player.p), pose)
 	else:
@@ -1750,6 +1795,12 @@ func frame(base: String, dist: float, moving: bool) -> String:
 	if not moving:
 		return base + "_idle"
 	return Gait.frame(base, dist, true, vox)
+
+## You take stairs slower than the floor, and slowest on the way down.
+func stair_slow(p: Vector2) -> float:
+	if not on_stairs(p):
+		return 1.0
+	return Gait.DOWN_SPEED if player.down else 0.75
 
 func bounce(dist: float, moving: bool) -> float:
 	return Gait.bounce(dist, moving)

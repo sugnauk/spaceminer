@@ -69,6 +69,7 @@ const GROUPS := {
 	"rework": "res://src/tests/tests_rework.gd",
 	"diplomacy": "res://src/tests/tests_diplomacy.gd",
 	"suits": "res://src/tests/tests_suits.gd",
+	"boosts": "res://src/tests/tests_boosts.gd",
 	"raids": "res://src/tests/tests_raids.gd",
 	"planets": "res://src/tests/tests_planets.gd",
 	"outposts": "res://src/tests/tests_outposts.gd",
@@ -88,6 +89,7 @@ const GROUPS := {
 	"legacy": "res://src/tests/tests_legacy.gd",
 	"station": "res://src/tests/tests_station.gd",
 	"msiege": "res://src/tests/tests_msiege.gd",
+	"war": "res://src/tests/tests_war.gd",
 	# run inside core (test_galaxy_stage6, test_goals); selectable on their own
 	"galaxy": "res://src/tests/tests_galaxy.gd",
 	"goals": "res://src/tests/tests_goals.gd",
@@ -1821,6 +1823,16 @@ func test_bay_exit(ex):
 	ok(run.door_hw > run.hb, "your hull fits the bay's real door")
 	var held := false
 	var outside_seen := false
+	ok(hg.through.get_index() > hg.vox.get_index() and not hg.through.show_behind_parent and hg.through.front_y == hg.DOOR_Y, "what is through a shield is drawn over it")
+	var low: Array = []
+	for h in g.db.data.HULLS:
+		var m := "vx_ship_" + str(h.key)
+		if str(h.cls) == hg.key_cls(hg.hull_key):
+			var cs: float = hg.ShipLayout.class_scale(str(h.cls))
+			if hg.door_z(m, hg.bay, cs) < hg.HOVER_Z * cs or hg.hull_run(m, hg.bay, 1.0)[1] != hg.door_z(m, hg.bay, cs):
+				low.append(m)
+	ok(low.is_empty(), "hulls rise to the middle of the door to go through it: " + str(low))
+	var through_z := 0.0
 	for i in range(30 * 25):
 		hg._process(1.0 / 30.0)
 		if run.stage == "line" and i < 30 * 9:
@@ -1828,12 +1840,15 @@ func test_bay_exit(ex):
 			held = held or run.holding
 		elif run.stage == "line":
 			run.auto = true         # E: auto-align
+		if run.stage == "veil" and through_z == 0.0:
+			through_z = run.z
 		if run.outside_k() >= 1.0:
 			outside_seen = true
 		if not ex.inside():
 			break
 	ok(held, "off line, the ship holds short of the door")
 	ok(run.crossed, "lined up, it crosses the atmosphere shield in the door")
+	ok(absf(through_z - run.door_z) < 1.0, "at the height of the door's middle, not along its sill")
 	ok(outside_seen, "and flies on out beyond the door")
 	ok(not ex.inside() and g.visible and not g.paused, "clear of the door, you are back in space")
 	var gp: Dictionary = {}
@@ -1959,7 +1974,54 @@ func test_mags():
 	lo.pack().append_array(pack0)
 	g.S.credits = cr0
 
+## The shop terminal opens from anywhere inside every shop, and an item in
+## reach still comes first (shop_terminal.gd).
+func test_shop_terminal(room):
+	var was: Vector2 = room.player.p
+	var was_fl: int = room.fl
+	var bad: Array = []
+	var n := 0
+	for z in range(room.Items.ZONES.size()):
+		if not room.zone_open(z):
+			continue
+		n += 1
+		var id := str(room.Items.ZONES[z].id)
+		var r: Rect2 = room.shop_rect(z)
+		room.fl = room.zone_floor(z)
+		for c in [r.position + Vector2(8, 8), r.get_center(), r.end - Vector2(8, 8)]:
+			room.player.p = c
+			room.near = null
+			room.interact()
+			var lst = room.modal.list() if room.modal != null and room.modal.has_method("list") else [1]
+			if room.modal == null or lst.is_empty():
+				bad.append(id)
+			if room.modal != null:
+				var m = room.modal
+				room.modal = null
+				m.free()
+	ok(n > 8 and bad.is_empty(), "every open shop's terminal opens from its corners and its middle (%d shops) %s" % [n, str(bad)])
+	# next to an item, the item has the interact key and the terminal its own
+	var gz: int = room.Items.zone_index("guns")
+	var gun: Dictionary = room.displays.filter(func(d): return int(d.zone) == gz and str(d.item.kind) == "gun")[0]
+	room.fl = room.zone_floor(gz)
+	room.player.p = gun.get("ap", gun.p + Vector2(0, 10))
+	room.update_near()
+	ok(room.near is Dictionary and room.near.has("item"), "standing at a gun, the gun is what you use")
+	ok(room.open_terminal() and room.modal.list().any(func(it): return str(it.kind) == "gun"), "and the terminal's own key still opens the shop's list")
+	var g0 = room.modal
+	room.modal = null
+	g0.free()
+	room.player.p = room.shop_front(gz) + Vector2(0, 60.0)
+	ok(room.shop_here().is_empty() and not room.open_terminal(), "out on the street there is no terminal")
+	var yard = room.Terminal.panel_for(g, room, room.Items.zone_index("yard"))
+	ok(yard.list().all(func(it): return str(it.kind) != "hull" or g.purchases.hull_sold_here(int(it.key)) or g.wranks.hulls(int(g.S.current)).has(int(it.key))), "a station yard's terminal lists only the ships it can sell")
+	yard.free()
+	room.fl = was_fl
+	room.player.p = was
+	room.update_near()
+
 func test_showroom(room):
+	test_shop_terminal(room)
 	var I = room.Items
 	var gz: int = I.zone_index("guns")
 	var az: int = I.zone_index("armour")
@@ -1982,7 +2044,7 @@ func test_showroom(room):
 	ok(mag_d.all(func(d): return str(d.base) == "ammo") and mag_d.size() == mini(3, g.loadout.carried_keys().size()), "the ammo wall sells magazines for the guns you carry (%d)" % mag_d.size())
 	test_mags()
 	# shops stage 4a: the rest of the outfitters floor
-	var want := {"barber": ["chair"], "helmets": ["bust"], "threads": ["garments", "dummy"], "pharmacy": ["cabinet", "crate"], "noodles": ["deli"], "bar": ["deli"], "rations": ["deli"]}
+	var want := {"barber": ["chair"], "helmets": ["bust"], "threads": ["garments", "dummy"], "pharmacy": ["cabinet"], "noodles": ["deli"], "bar": ["deli"], "food2": ["bench"], "rations": ["bench"]}
 	var laid := true
 	for zid in want:
 		var zz: int = I.zone_index(zid)
@@ -1990,7 +2052,7 @@ func test_showroom(room):
 		if ds.is_empty() or not ds.all(func(d): return want[zid].has(str(d.base))):
 			laid = false
 			print("  showroom %s: %s" % [zid, str(ds.map(func(d): return str(d.base)))])
-	ok(laid, "the barber has chairs, clothes hang on racks and mannequins, helmets on busts, health shots in a cabinet, grenades in a crate and all food at one counter")
+	ok(laid, "the barber has chairs, clothes hang on racks and mannequins, helmets on busts, health shots in a cabinet, stims and grenades on stands and all food at one counter")
 	# shops stages 4c and 4d: the Shipworks floor and the concourse, real parts on benches and stands
 	var SR = preload("res://src/stations/showroom.gd")
 	var ship_d: Array = []
@@ -2015,6 +2077,16 @@ func test_showroom(room):
 				print("  shipworks %s: %s on %s shows %s" % [zid, d.item, d.base, im])
 	ok(fitted2, "every Shipworks and concourse shop lays out its whole stock (%d displays)" % ship_d.size())
 	ok(held, "each stands on a fitting as a real model, no holograms")
+	# the Contract Hub: a look for every kind of station, every model in it built
+	var CH = preload("res://src/stations/contract_hub.gd")
+	var hub_ok: bool = room.hub != null and room.hub.people.size() >= 6
+	for k in preload("res://src/factions/faction_style.gd").STATIONS:
+		hub_ok = hub_ok and CH.LOOKS.has(k)
+	for m in ["wall_map", "wall_den", "wall_wanted", "table", "desk", "desk_low", "stand", "servers", "guns", "bench", "bike"] + CH.JOBS.map(func(j): return "holo_" + j):
+		hub_ok = hub_ok and room.vox.has_sprite("vx_ch_" + m)
+	for n in room.hub.people if room.hub != null else []:
+		hub_ok = hub_ok and (n.has("who") or room.vox.has_sprite("vx_chr_torso_" + str(n.set)))
+	ok(hub_ok, "the contract hub has its people, a look for every kind of station and all its models")
 	var desk: Array = room.displays.filter(func(d): return str(d.item.kind) == "lawdesk")
 	ok(desk.size() == 1 and room.props[0].any(func(pr): return str(pr[0]) == "vx_int_cell"), "the Security Office has its booking terminal and a holding cell")
 	ship_d.append_array(desk)

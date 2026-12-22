@@ -3,15 +3,18 @@ extends "res://src/stations/shop_items.gd"
 ## guns its soldiers carry, its own armour first on the stands and its own
 ## dish first on the menu. The rest, and all the prices, are the stations'.
 
+const StoryStops := preload("res://src/stations/story_stops.gd")
 const WarRanks := preload("res://src/factions/war_ranks.gd")
 const GUNS := {
 	"concord": ["pistol", "revolver", "smg", "rifle", "dmr"],
 	"rust": ["machpistol", "revolver", "shotgun", "lmg", "launcher"],
 	"vharr": ["pistol", "smg", "dmr", "launcher"]}
 const DISH := {"concord": "orbit_tea", "rust": "scrap_stew", "vharr": "hive_jelly"}
-const FOOD := ["cafe", "noodles", "grill", "bar", "food2", "rations"]
+## The one food place on its decks that cooks it.
+const MESS := {"concord": "cafe", "rust": "noodles", "vharr": "grill"}
 
 var fleet := "concord"
+var open: Array = []             # the shops on this deck (mother_deck.gd)
 
 func stock(zone: String) -> Array:
 	var out: Array = super(zone)
@@ -19,14 +22,17 @@ func stock(zone: String) -> Array:
 		var mags: Array = out.filter(func(i): return str(i.kind) == "mag")
 		out = GUNS[fleet].map(func(k): return {"kind": "gun", "key": k})
 		return out + mags
+	if zone == "pharmacy" and not open.has("rations"):
+		out.append({"kind": "grenade", "key": "grenade"})     # no field supplies shop on this deck
 	if zone == "armour":
 		var own := {"kind": "suitset", "key": str(WarRanks.ARMOUR[fleet])}
 		out = out.filter(func(i): return i != own)
 		out.insert(mini(1, out.size()), own)
 		return out.slice(0, 6)
-	if FOOD.has(zone):
+	if MENU.has(zone):
 		out = out.filter(func(i): return not (g.personal.FOODS[str(i.key)] as Dictionary).get("local", false))
-		out.push_front({"kind": "food", "key": DISH[fleet]})
+		if zone == MESS[fleet]:
+			out.push_front({"kind": "food", "key": DISH[fleet]})
 		return out.slice(0, 4)
 	return out
 
@@ -44,6 +50,8 @@ func info(item: Dictionary) -> Dictionary:
 			d.name = g.people.name_of(k)
 			d.desc = "%s. Your rank with this fleet: %s." % [g.people.title_of(k), g.wranks.name_of(fleet)]
 			d.verb = "Talk"
+		"story_stop":
+			d.merge(StoryStops.info(g, item.sp), true)
 		_:
 			return super(item)
 	return d

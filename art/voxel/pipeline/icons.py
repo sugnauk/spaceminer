@@ -633,6 +633,46 @@ def law():
     return b
 
 
+def cuffs():
+    """Open handcuffs on a short chain."""
+    b = B()
+    for s, z in ((-1, -2), (1, 2)):
+        b.ring((s * 7.4, 0, z), 5.0, 1.7, "y", "steel2")
+        b.box(s * 7.4 - 2.6, s * 7.4 + 2.6, -2.8, 2.8, z + 3.6, z + 8, "orange", 1).box(s * 7.4 - 0.6, s * 7.4 + 0.6, -3.4, 0, z + 5, z + 6.8, "dark")
+    b.ring((-1.3, 0, -0.8), 1.7, 0.7, "y", "gunmetal2").ring((1.3, 0, 0.8), 1.7, 0.7, "z", "gunmetal2")
+    return b
+
+
+def badge():
+    """A police star: one lit per wanted level."""
+    b = B()
+    b.face(star(5, 13.5, 6.2, c=(0, -1)), -2, 2.5, "orange", 2)
+    b.cyl((0, -2.4, -1), 4.2, 2.4, "y", "steel2").cyl((0, -3.4, -1), 2.6, 2, "y", "orange")
+    return b
+
+
+def scan():
+    """A crate in a scanner's brackets, the beam across it."""
+    b = B()
+    b.box(-6, 6, -3, 6, -6, 6, "gunmetal2", 1).box(-6.4, 6.4, -3.4, 6.4, -1.2, 0.2, "gunmetal")
+    b.box(-2, 2, -3.8, 0, 1.4, 4.4, "white")
+    for x in (-1, 1):
+        for z in (-1, 1):
+            b.box(min(x * 12, x * 5.5), max(x * 12, x * 5.5), -5, -3, min(z * 12, z * 10), max(z * 12, z * 10), "orange")
+            b.box(min(x * 12, x * 10), max(x * 12, x * 10), -5, -3, min(z * 12, z * 5.5), max(z * 12, z * 5.5), "orange")
+    return b.box(-12.5, 12.5, -6, -4.6, -0.7, 0.7, "cyan")
+
+
+def cell():
+    """A barred cell door with its lock."""
+    b = B()
+    b.box(-10.5, 10.5, -2, 2.5, -12.5, 12.5, "gunmetal", 1).fill((np.abs(X) < 8) & (np.abs(Z) < 10), None)
+    for x in (-6, -2, 2, 6):
+        b.cyl((x, 0, 0), 0.95, 21, "z", "steel2")
+    b.box(-8.5, 8.5, -1.4, 1.4, 4.4, 5.8, "steel2").box(-8.5, 8.5, -1.4, 1.4, -5.8, -4.4, "steel2")
+    return b.box(3.4, 9.4, -4, 2, -3.4, 3.4, "orange", 1).cyl((6.4, -4, 0.6), 1, 1.4, "y", "dark").box(6, 6.8, -4.6, -3, -1.8, 0.6, "dark")
+
+
 def play():
     return B().face([(-8, 11.5), (-8, -11.5), (11.5, 0)], -3, 3, "orange", 2)
 
@@ -662,7 +702,7 @@ NAMES = ["ship", "fleet", "industry", "research", "factions", "galaxy", "exchang
          "overlay", "home", "map", "inventory", "corp", "craft", "combat", "onfoot", "salvage", "backroom", "rescue", "gun",
          "armour", "helmet", "legs", "backpack", "food", "medpen", "grenade", "mag", "crate", "gem", "ore", "module",
          "coin", "hide", "horn", "meat", "drop", "cloud", "leaf", "canister", "ingot", "gear", "cloth", "chip",
-         "shield", "people", "news", "law", "play", "save", "power", "trophy"]
+         "shield", "people", "news", "law", "play", "save", "power", "trophy", "cuffs", "badge", "scan", "cell"]
 VIEW = {"galaxy": (52, -20), "map": (34, -24), "ship": (48, 0), "fleet": (48, 0), "gun": (14, -16), "salvage": (14, -14),
         "onfoot": (14, -20), "armour": (14, -20), "helmet": (14, -28), "people": (12, -22), "combat": (14, -24), "overlay": (14, -24),
         "ore": (28, -24), "crate": (30, -30), "inventory": (30, -30), "gem": (24, -14)}

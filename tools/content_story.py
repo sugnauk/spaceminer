@@ -13,6 +13,8 @@ system, so it plays the way the board already does:
   kind   jumpers (hunt a leader and escorts), convoy (escort freighters
          out to the rim), blockade (run supplies through a cordon)
   at     atlas key of the system it happens in
+  flagship.renegade  what the foe's fleet is called when its captain answers to
+         no faction any more: fighting them costs that faction nothing
   foe    who you fight: concord, rust, vharr or pirates (Gallows Rock gangs)
   tier   0-4 on the shared tier scale (tiers.gd); the board still asks for
          the ship that tier needs
@@ -33,6 +35,8 @@ A finale branch adds:
   news     the story the news carries (from you, so no delay)
   flag     a saved flag later content can read (story.flag())
   result   the one line the chain shows once it is closed
+
+Act 2 of the main story is in content_act2.py, with the fields it adds.
 
 Steps and choices of the main story (The Sixth Ship):
   gate     "guided": opens once the guided start is over, whatever your standing
@@ -99,9 +103,10 @@ Names are our own. Never reuse Star Citizen names. Tone: grounded, dry.
 
 LINES = ["hail", "forward", "open", "aboard", "vent", "bridge", "phase2", "phase3", "beaten", "destruct"]
 SIDE_LINES = ["brief", "launch", "aboard", "support", "late", "escape", "clear"]
-KINDS = ["jumpers", "convoy", "blockade", "salvage", "land", "talk", "patrol", "plunder", "repair", "satheft", "aboard"]
+KINDS = ["jumpers", "convoy", "blockade", "salvage", "land", "talk", "patrol", "plunder", "repair", "satheft", "aboard", "supply", "warbase"]
 FOES = ["concord", "rust", "vharr", "pirates", "hunter"]
 SIDES = ("concord", "rust", "vharr")
+MOTHERS = tuple("%s:%s" % (a, b) for a in ("ship", "base") for b in SIDES)
 HELPERS = SIDES + ("customs", "lantern", "marr")
 
 STORIES = {
@@ -241,20 +246,20 @@ STORIES = {
         ]),
     "warmaster": dict(
         name="The Red Anvil", who="holt", side="concord", org="", need=30,
-        pitch="Warmaster Teague is massing the Clan fleet for one big push. Admiral Holt means to end it on his own bridge.",
+        pitch="The Clans threw Halvard Teague out for wanting a war. He stole a fleet and came to start one anyway. Admiral Holt means to end it on his own bridge.",
         steps=[
-            dict(kind="jumpers", at="highbank", foe="rust", tier=1, name="Eyes of the Clan",
-                 text="Hunt the Clan scout leader counting hulls off %s",
-                 brief="Teague's scouts have been counting my hulls for a month. Take their leader before the numbers get home."),
+            dict(kind="jumpers", at="highbank", foe="rust", tier=1, name="Eyes of the outcast",
+                 text="Hunt the outcast scout leader counting hulls off %s",
+                 brief="The Clans have no quarrel with us. Halvard Teague does, and they cast him out for it. His scouts have been counting my hulls for a month. Take their leader before the numbers get home."),
             dict(kind="convoy", at="kepler", foe="rust", tier=2, name="Shells for the line",
                  text="Escort a %d-ship munitions convoy out of %s to the fleet (%d must get through)",
-                 brief="A fleet without shells is a parade. The Clans know this convoy's route. I would like it to arrive anyway."),
-            dict(kind="jumpers", at="crossroads", foe="rust", tier=2, name="The Warmaster's courier",
-                 text="Run down the Clan courier carrying Teague's battle orders off %s",
+                 brief="A fleet without shells is a parade. Teague knows this convoy's route. I would like it to arrive anyway."),
+            dict(kind="jumpers", at="crossroads", foe="rust", tier=2, name="The outcast's courier",
+                 text="Run down the outcast courier carrying Teague's battle orders off %s",
                  brief="One courier carries his battle orders. Bring me those and I will know where the Red Anvil stands in the line."),
         ],
         flagship=dict(
-            target="teague", foe="rust", ship="Red Anvil", model="vx_rust_capital", special="slam", fleet=[84, 92],
+            target="teague", foe="rust", renegade="Outcast", ship="Red Anvil", model="vx_rust_capital", special="slam", fleet=[84, 92],
             gun="maul", paint="war_anvil", title="Anvilbreaker",
             lines=dict(
                 hail="This is Teague, aboard the Red Anvil. Holt, you brought a miner to a war. I'll have the wreck made into a chair.",
@@ -268,7 +273,7 @@ STORIES = {
                 beaten="Hah... done. Finish it, or put me in irons. I'll not beg.",
                 destruct="Hear that? My crew just lit the reactor. Run, miner. Run!"),
             side=dict(
-                brief="The Clan fleet is at Crossroads and so are we. Break the Red Anvil's pylons and I will put you through her hull.",
+                brief="Teague has brought his stolen fleet to Crossroads and so are we. Break the Red Anvil's pylons and I will put you through her hull.",
                 launch="Boarding pod away. All guns, cover them!",
                 aboard="Three marines with you, and a breach we can hold six minutes. Find Teague. End this.",
                 support="Broadside! Hold on to something in there!",
@@ -276,31 +281,31 @@ STORIES = {
                 escape="Her reactor is going critical. Get back to that pod, now!",
                 clear="We have you. Look back, pilot. You don't see that twice.")),
         finale=[
-            dict(label="Teague in irons", stand={"concord": 14, "rust": -8}, credits=60000,
+            dict(label="Teague in irons", stand={"concord": 14, "rust": 6}, credits=60000,
                  deeds={"holt": "Took Warmaster Teague's surrender after the Red Anvil was boarded", "teague": "Taken in irons off his own bridge"},
-                 news="THE RED ANVIL IS GONE. Warmaster Halvard Teague taken alive on his own bridge by a single pilot and three marines. The Clan fleet is in full retreat.",
-                 flag="teague_captured", result="You brought Teague back in irons. The Clans have a new Warmaster and a smaller fleet."),
-            dict(label="Teague dead", stand={"concord": 8, "rust": -16}, credits=20000,
-                 deeds={"holt": "Broke the Clan fleet the day the Red Anvil burned", "teague": "Died on the bridge of the Red Anvil"},
-                 news="THE RED ANVIL IS GONE. Warmaster Halvard Teague killed on his own bridge as his flagship burned. The Clan fleet is in full retreat.",
-                 flag="teague_killed", result="Teague died with the Red Anvil. The Clans have a new Warmaster and a long memory."),
+                 news="THE RED ANVIL IS GONE. The outcast Halvard Teague taken alive on his own bridge by a single pilot and three marines. His stolen fleet has scattered, and Bannerhold wants its hulls back.",
+                 flag="teague_captured", result="You brought Teague back in irons. The Clans are quietly glad to see the back of him."),
+            dict(label="Teague dead", stand={"concord": 8, "rust": 2}, credits=20000,
+                 deeds={"holt": "Broke the outcast fleet the day the Red Anvil burned", "teague": "Died on the bridge of the Red Anvil"},
+                 news="THE RED ANVIL IS GONE. The outcast Halvard Teague killed on his own bridge as his flagship burned. His stolen fleet has scattered.",
+                 flag="teague_killed", result="Teague died with the Red Anvil. The Clans drank to him once, and hung no banner."),
         ]),
     "archivist": dict(
         name="The Reliquary", who="vosk", side="rust", org="", need=30, after=["cold_forges"],
-        pitch="The Concord's Archivist stole the Clans' oldest banner for his vaults. High Banner Vosk wants it back, and him with it.",
+        pitch="Archivist Sorrel stole the Clans' oldest banner for his vaults, and the Senate says it never gave the order. High Banner Vosk wants it back, and him with it.",
         steps=[
             dict(kind="convoy", at="clan_hold", foe="concord", tier=1, name="Hide the relics",
                  text="Escort a %d-ship reliquary train out of %s before the Archivist's people find it (%d must get through)",
-                 brief="Sorrel robs our dead and calls it study. Get what is left out of Bannerhold before his ships come back."),
+                 brief="I have no fight with the Concord. I have one with Sorrel, who robs our dead and calls it study. Get what is left out of Bannerhold before his ships come back."),
             dict(kind="blockade", at="foundry", foe="concord", tier=2, name="Shield keys",
-                 text="Run Kell's shield breakers past the Concord cordon to the outpost off %s",
+                 text="Run Kell's shield breakers past the Archivist's cordon to the outpost off %s",
                  brief="His ship wears relic shields. Kell has built something that cracks them. It has to get past his picket first."),
             dict(kind="jumpers", at="foundry", foe="concord", tier=2, name="The vault guard",
                  text="Break the Archivist's vault guard off %s",
                  brief="His vault guard flies ahead of him, always. Kill the guard and he has to come himself."),
         ],
         flagship=dict(
-            target="sorrel", foe="concord", ship="Reliquary", model="vx_concord_capital", special="lance", fleet=[84, 92],
+            target="sorrel", foe="concord", renegade="Relic Guard", ship="Reliquary", model="vx_concord_capital", special="lance", fleet=[84, 92],
             gun="reliquary", paint="war_relic", title="Vaultbreaker",
             lines=dict(
                 hail="Archivist Sorrel, aboard the Reliquary. You are about to damage things you cannot possibly understand.",
@@ -322,22 +327,24 @@ STORIES = {
                 escape="She's going to blow! Leave the trinkets. RUN!",
                 clear="Ha! Look at her burn. Drinks at Bannerhold, for as long as you live.")),
         finale=[
-            dict(label="Sorrel in chains", stand={"rust": 14, "concord": -8}, credits=60000,
+            dict(label="Sorrel in chains", stand={"rust": 14, "concord": 4}, credits=60000,
                  deeds={"vosk": "Took back the first banner, and the Archivist with it", "sorrel": "Taken in chains off the Reliquary"},
-                 news="THE RELIQUARY IS LOST. Archivist Benedek Sorrel taken alive from his own bridge by a Clan boarding party of four. The Concord fleet has fallen back from Foundry.",
+                 news="THE RELIQUARY IS LOST. Archivist Benedek Sorrel taken alive from his own bridge by a Clan boarding party of four. The Senate says he acted alone, and his Relic Guard has left Foundry.",
                  flag="sorrel_captured", result="You brought Sorrel back in chains. The Relic Order has a new Archivist, and the Clans have their banner."),
-            dict(label="Sorrel dead", stand={"rust": 8, "concord": -16}, credits=20000,
+            dict(label="Sorrel dead", stand={"rust": 8, "concord": -4}, credits=20000,
                  deeds={"vosk": "Took back the first banner from the wreck of the Reliquary", "sorrel": "Died on the bridge of the Reliquary"},
-                 news="THE RELIQUARY IS LOST. Archivist Benedek Sorrel killed on his own bridge as his flagship broke apart. The Concord fleet has fallen back from Foundry.",
+                 news="THE RELIQUARY IS LOST. Archivist Benedek Sorrel killed on his own bridge as his flagship broke apart. The Senate says he acted alone, and his Relic Guard has left Foundry.",
                  flag="sorrel_killed", result="Sorrel died with his relics. The Relic Order will not forget who did it."),
         ]),
 }
 
 
+from content_act2 import ACT2  # noqa: E402
 from content_side_stories import SIDE_STORIES  # noqa: E402
 
-assert not set(SIDE_STORIES) & set(STORIES)
-STORIES.update(SIDE_STORIES)
+for more in (ACT2, SIDE_STORIES):
+    assert not set(more) & set(STORIES)
+    STORIES.update(more)
 
 
 def validate_stories(people, orgs, contacts, commodities, sites):
@@ -355,6 +362,10 @@ def validate_stories(people, orgs, contacts, commodities, sites):
             assert p in people, (k, p)
     import content_atlas
     keys = {r[0] for r in content_atlas._S}
+    flags = set()
+    for s in STORIES.values():
+        asks = [st["ask"] for st in s["steps"] if "ask" in st]
+        flags |= {b["flag"] for b in s["finale"] + [o for a in asks for o in a["options"] + ([a["other"]] if "other" in a else [])]}
     for k, s in STORIES.items():
         assert s["name"] and s["pitch"], k
         assert s["who"] in people, (k, s["who"])
@@ -365,7 +376,8 @@ def validate_stories(people, orgs, contacts, commodities, sites):
         for a in s.get("after", []):
             assert a in STORIES and a != k, (k, a)
         assert 2 <= len(s["steps"]) <= 6, k
-        assert len(s["finale"]) == 2, k
+        wars = [b["war"] for b in s["finale"] if "war" in b]
+        assert len(s["finale"]) == (3 if wars else 2) and len(wars) in (0, 3) and set(wars) <= set(SIDES), k
         fs = s.get("flagship")
         if fs:
             assert fs["target"] in people and fs["foe"] in ("concord", "rust") and fs["foe"] != s["side"], k
@@ -375,7 +387,12 @@ def validate_stories(people, orgs, contacts, commodities, sites):
         end = s.get("ending")
         assert not (fs and end), k
         assert s.get("gate", "") in ("", "guided"), k
-        for st in s["steps"] + ([] if fs or end else s["finale"]):
+        steps = list(s["steps"])
+        for st in s["steps"]:
+            for f, other in st.get("alt", {}).items():
+                assert f in flags, (k, f)
+                steps.append({**st, **other})
+        for st in steps + ([] if fs or end else s["finale"]):
             assert st["kind"] in KINDS, (k, st["kind"])
             peaceful = st["kind"] in ("salvage", "land", "talk", "aboard")
             assert (st["foe"] == "") if peaceful else st["foe"] in FOES and (st["foe"] != st.get("poster", s["side"]) or st["foe"] == "pirates"), (k, st)
@@ -386,8 +403,23 @@ def validate_stories(people, orgs, contacts, commodities, sites):
             assert st["kind"] != "land" or (st["site"] in sites and st["job"]), (k, st["name"])
             assert st["kind"] != "aboard" or (st["place"] and st["job"]), (k, st["name"])
             assert st["kind"] != "talk" or (st["npc"] and st["npc_name"]), (k, st["name"])
+            assert st["kind"] not in ("supply", "warbase") or st["mother"] in MOTHERS, (k, st["name"])
+            assert st["kind"] != "warbase" or st["job"] == "sabotage" or len(st["hears"]) == 3, (k, st["name"])
+            assert not st.get("stops") or st["mother"] in MOTHERS, (k, st["name"])
+            for sp in st.get("stops", []):
+                assert sp["key"] and sp["name"] and sp["where"] and sp["lines"] and sp["fl"] in (0, 1) and len(sp["look"]) == 2, (k, sp)
+                assert set(sp.get("lines_if", {})) <= flags, (k, sp["key"])
+                for b in sp.get("ask", {}).get("options", []):
+                    assert b["label"] and b["text"] and b["say"] and b["vote"] in (0, 1), (k, sp["key"])
+                    check_outcome(k, b)
+            if "moot" in st:
+                assert set(st["moot"]["base"]) <= flags, k
+                for b in (st["moot"]["won"], st["moot"]["lost"]):
+                    assert b["flag"] and len(b["say"]) == 3, k
+                    check_outcome(k, b)
+            assert set(st.get("easier", {})) <= flags, (k, st["name"])
             assert not st.get("board") or (st["kind"] == "jumpers" and st["captain"]), (k, st["name"])
-            for ln in st.get("start", []) + st.get("done", []):
+            for ln in st.get("start", []) + st.get("done", []) + st.get("beats", []) + st.get("after", []):
                 assert len(ln) == 3 and all(ln), (k, ln)
             ask = st.get("ask")
             if ask:
@@ -397,7 +429,7 @@ def validate_stories(people, orgs, contacts, commodities, sites):
                     assert b["label"] and b["flag"], (k, b)
                     check_outcome(k, b)
         for st in s["steps"] + [b for b in s["finale"] if "at" in b]:
-            assert st["at"] in keys, (k, st["at"])
+            assert "mother" in st or st["at"] in keys, (k, st["name"])
         for b in s["finale"]:
             assert b["label"] and b["result"] and b["news"] and b["flag"], k
             assert not end or end.get("when", "") == "" or end["other"]["result"], k

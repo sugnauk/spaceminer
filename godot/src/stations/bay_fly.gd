@@ -46,6 +46,7 @@ const OUT_SPEED := 80.0         # wu/s cruising for the door on the way out
 const STEER := 70.0             # wu/s across at full stick
 const HOLD := 1.5               # tiles short of the door: off line, you hold here
 const FLY_Z := 16.0             # hover height (wu, times the class scale)
+# (through the door it flies at the height of the opening's middle: door_z)
 const PARK_Z := 1.0             # the hangar's parked height (hangar.gd draw_hull)
 const TURN := 1.3               # rad/s turning round over the deck
 const LIFT_T := 1.2
@@ -69,6 +70,7 @@ var c := Vector2.ZERO           # your pad's centre
 var hl := 40.0                  # hull half length (wu)
 var hb := 20.0                  # hull half beam (wu)
 var cs := 1.0                   # class scale (heights)
+var door_z := 16.0              # height it goes through the door at (hangar.gd door_z())
 var door_hw := 120.0            # door opening half width (wu)
 var tol := 20.0                 # lined up within this of the door's centre line
 var pad_r := 12.0
@@ -113,6 +115,7 @@ func setup(r, m: String, how: String):
 	hl = r.hull_len(m) * 0.5
 	hb = r.hull_dims(m).y * r.V * r.fit_scale(m) * 0.5
 	cs = r.ShipLayout.class_scale(r.key_cls(m.trim_prefix("vx_ship_")))
+	door_z = r.door_z(m, r.bay, cs)
 	door_hw = 80.0 * r.V * r.door_scale(r.bay)
 	tol = maxf(6.0, (door_hw - hb) * 0.45)
 	pad_r = maxf(8.0, minf(hb, hl) * 0.35)
@@ -158,7 +161,7 @@ func _start(s: String):
 		"approach":
 			off_x = (1.0 if rng.randf() < 0.5 else -1.0) * minf(tol * 2.4, door_hw * 0.8)
 			p = Vector2(c.x + off_x, room.DOOR_Y - hl - IN_START * room.T)
-			z = FLY_Z * cs
+			z = door_z
 			yaw = NOSE_IN
 			fwd = IN_SPEED
 			_play("launch", -6.0)
@@ -421,7 +424,12 @@ func _step_pad(dt: float):
 		_scrape(Vector2(p.x, p.y + (e.y if p.y > c.y else -e.y)))
 	var over := over_pad()
 	# gently once the feet are down: the hull sinks onto its struts
-	z = move_toward(z, PARK_Z * cs if over else FLY_Z * cs, dt * (FLY_Z * cs / 1.4) * ((0.6 if touched else 1.0) if over else 0.8))
+	if z > FLY_Z * cs:
+		# down from the door's height, once the tail is clear of it
+		if p.y - e.y > room.DOOR_Y:
+			z = maxf(FLY_Z * cs, z - dt * (door_z - FLY_Z * cs) / 1.3)
+	else:
+		z = move_toward(z, PARK_Z * cs if over else FLY_Z * cs, dt * (FLY_Z * cs / 1.4) * ((0.6 if touched else 1.0) if over else 0.8))
 	holding = not over
 	if over and z <= PARK_Z * cs + 0.01:
 		_start("settle")
@@ -453,6 +461,8 @@ func _step_line(dt: float):
 	var target := 0.0 if holding else OUT_SPEED
 	fwd = move_toward(fwd, target, dt * 90.0)
 	p.y = maxf(p.y - fwd * dt, hold_y)
+	# climbing to the middle of the door on the way there
+	z = maxf(z, lerpf(FLY_Z * cs, door_z, smoothstep(c.y, hold_y, p.y)))
 	if p.y <= hold_y + 2.0 and is_lined():
 		_start("veil")
 
@@ -494,6 +504,13 @@ func draw_front(v):
 	_put(v, room.DOOR_Y - 6.0 if k > 0.0 else p.y + e.y)
 	if stage in ["pad", "settle"]:
 		v.add_light(c, 4.0, 160.0, Color(1.0, 0.75, 0.3), 0.6 + 0.4 * sin(room.t * 6.0))
+
+## Over the shield (hangar.gd draw_through()): the part that is through it.
+func draw_through(v):
+	var e := ext()
+	if (mode == "out" or outside_k() < 1.0) and room.in_doorway(p, e.y, z, cs):
+		v.front_lift = z
+		_put(v, p.y + e.y)
 
 ## Behind the deck: the hull while all of it is out beyond the door.
 func draw_back(v):
@@ -610,12 +627,12 @@ func dev_stage(s: String, t := 0.0, hold := false):
 			_start("line")
 			p.x = c.x + off_x * 0.8
 			p.y = lerpf(c.y, room.DOOR_Y + HOLD * room.T + e.y, clampf(t / 3.0, 0.0, 1.0))
-			z = FLY_Z * cs
+			z = lerpf(FLY_Z * cs, door_z, clampf(t / 3.0, 0.0, 1.0))
 		"veil":
 			stage = "veil"
 			st_t = 0.0
 			p.x = c.x
-			z = FLY_Z * cs
+			z = door_z
 			if mode == "in":
 				yaw = NOSE_IN
 				p.y = room.DOOR_Y - e.y + clampf(t, 0.0, 1.0) * 2.0 * e.y * 0.6
@@ -638,7 +655,7 @@ func dev_stage(s: String, t := 0.0, hold := false):
 			yaw = NOSE_OUT
 			p.x = c.x
 			p.y = room.DOOR_Y - hl - 2.0 * room.T - t * 260.0
-			z = FLY_Z * cs + t * 20.0 * cs
+			z = door_z + t * 20.0 * cs
 		_:
 			_start(s)
 	gear = 1.0 if s in ["pad", "settle", "lift"] else 0.0

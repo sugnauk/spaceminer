@@ -430,6 +430,18 @@ func belt_grid(v: VBoxContainer, w: float):
 	for i in range(gr.POUCH_MAX):
 		ghosts.append("food")
 	var n := int(p.MEDPEN_MAX) + int(p.GRENADE_MAX) + int(gr.POUCH_MAX)
+	# stims, throwables and shield cells (boosts.gd) after them
+	var bo = g.boosts
+	var bx := n
+	n += int(bo.STIM_MAX) + int(bo.EACH_MAX) * bo.SUPPLIES.size()
+	for i in range(n - bx):
+		ghosts.append("medpen" if i < int(bo.STIM_MAX) else "grenade")
+	for k in bo.STIMS + bo.SUPPLIES:
+		if k == bo.SUPPLIES[0]:
+			bx = n - int(bo.EACH_MAX) * bo.SUPPLIES.size()
+		for j in range(bo.count(k)):
+			tiles.append({"key": "b%s%d" % [k, j], "kind": "boost", "k": "boost:" + k, "boost": k, "name": g.loadout.item_name("boost:" + k), "col": Color(str(bo.ITEMS[k].col)), "icon": "medpen", "tex": bo.tex(k), "x": bx, "y": 0})
+			bx += 1
 	# the medpens keep their own slots: place them by hand too
 	for i in range(tiles.size()):
 		if str(tiles[i].kind) == "med":
@@ -449,12 +461,19 @@ func belt_grid(v: VBoxContainer, w: float):
 		match str(t.kind):
 			"med":
 				acts.append(["Store 1 in the med station", func(): gr.med_to_ship(1), not at_ship or int(gr.st().medcab) >= int(gr.capacity().meds)])
+			"boost":
+				var bk: String = t.boost
+				if g.boosts.STIMS.has(bk):
+					var set_it: bool = g.boosts.ready_stim() == bk
+					acts.append(["Ready for " + g.controls.label("stim"), func(): p.st()["stim"] = bk, set_it])
+				elif bk != "cell":
+					acts.append(["Ready to throw", func(): p.st()["nade"] = bk, g.boosts.nade() == bk])
 			"food":
 				var fk: String = t.food
 				acts.append(["Eat", func(): gr.eat(fk), false])
 				acts.append(["To fridge", func(): gr.food_to_ship(fk, 1), not at_ship or gr.count(gr.st().fridge) >= int(gr.capacity().food)])
 		acts.append(["Drop", func(): g.dropped.drop(kk, 1), dl != "", dl])
-		return {"sub": str(t.name), "acts": acts}, after, w)
+		return {"sub": g.boosts.text(t.boost) if t.has("boost") else str(t.name), "acts": acts}, after, w)
 
 # --------------------------------------------------------------- backpack
 
@@ -709,7 +728,7 @@ func _accepts(target: String, d) -> bool:
 		"pack":
 			return src in ["ready", "armour", "floor", "loot"]
 		"belt":
-			return src in ["floor", "loot"] and kind in ["medpen", "grenade", "food"]
+			return src in ["floor", "loot"] and kind in ["medpen", "grenade", "food", "boost"]
 		"floor":
 			return src in ["ready", "spare", "pack", "belt", "armour"] and g.dropped.drop_lock() == "" and not (src == "armour" and g.loadout.at_ship())
 		"loot":

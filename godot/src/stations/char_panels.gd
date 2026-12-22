@@ -135,22 +135,24 @@ class Base extends Control:
 		if frame == null or not is_inside_tree():
 			return
 		var vs := get_viewport_rect().size
-		var w: float
+		var w := panel_w(vs)
 		var top: float
 		var bottom: float
 		if g.touch:
-			w = vs.x * Kiosk.TOUCH_SHARE
 			top = 8.0
 			bottom = 8.0
 		else:
-			w = clampf(maxf(vs.x * Kiosk.DESK_SHARE, want_w + 30.0), Kiosk.DESK_MIN, maxf(Kiosk.DESK_MIN, maxf(Kiosk.DESK_MAX, minf(want_w + 30.0, vs.x * 0.72))))
 			top = 64.0
 			bottom = 48.0    # clear of the on-foot Wristlink chip
-		w = minf(w, vs.x - 16.0)
 		frame.size = Vector2(w, maxf(200.0, vs.y - top - bottom))
 		frame.position = Vector2(vs.x - w - 10.0, top)
 		if foot_dev != dev_key():
 			build_footer()
+
+	func panel_w(vs: Vector2) -> float:
+		var w: float = vs.x * Kiosk.TOUCH_SHARE if g.touch else \
+			clampf(maxf(vs.x * Kiosk.DESK_SHARE, want_w + 30.0), Kiosk.DESK_MIN, maxf(Kiosk.DESK_MIN, maxf(Kiosk.DESK_MAX, minf(want_w + 30.0, vs.x * 0.72))))
+		return minf(w, vs.x - 16.0)
 
 	func dev_key() -> String:
 		return ("touch" if g.touch else g.controls.shown_device()) + str(kiosk_tabs().size() > 1)
@@ -371,18 +373,30 @@ class Missions extends Base:
 ## faction (law.gd, reputation.gd).
 ##
 ## v0.91.2: reads like the station shops (city_shop.gd, shop_card.gd). Two
-## tabs browsed with Q / E: RECORD is a status plate (clean, fines owed or a
-## warrant for arrest, with your crime stat as pips), then one picture-style
+## tabs browsed with Q / E: RECORD is your sheet (law_kit.gd: booking photo,
+## status, a badge per wanted level, what is at stake), then one picture-style
 ## row per system you owe in; the picked row gets a bill (stat sheet and the
 ## shop's price strip) and the pay bar. STANDING lists every faction with its
 ## rank, a progress bar to the next rank and this station's discount.
 class LawDesk extends Base:
 	const Card := preload("res://src/stations/shop_card.gd")
+	const Law := preload("res://src/ui/law_kit.gd")
+	var built_w := Kiosk.DESK_MIN
 	var tab := "record"
 	var sel := 0
 
 	func icon_name() -> String:
-		return "factions"
+		return "badge"
+
+	## The cards are cut to the panel's width, so they are built again when
+	## it changes.
+	func layout():
+		if frame != null and is_inside_tree():
+			var w := panel_w(get_viewport_rect().size)
+			if absf(w - built_w) > 1.0:
+				built_w = w
+				rebuild()
+		super.layout()
 
 	func standing() -> String:
 		return Kiosk.standing_text(g)
@@ -410,19 +424,6 @@ class LawDesk extends Base:
 		else:
 			_record()
 
-	## Crime stat as five pips, lit in the status colour.
-	func pips(n: int, col: Color) -> HBoxContainer:
-		var h := HBoxContainer.new()
-		h.add_theme_constant_override("separation", 3)
-		h.add_child(Kiosk.caps(g, "CRIME STAT", g.ui.C_DIM))
-		for i in range(5):
-			var cr := ColorRect.new()
-			cr.custom_minimum_size = Vector2(14, 8)
-			cr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			cr.color = col if i < n else Color(Style.STEEL.r, Style.STEEL.g, Style.STEEL.b, 0.6)
-			h.add_child(cr)
-		return h
-
 	func _record():
 		var lw = g.law
 		if not lw.desk_here():
@@ -432,11 +433,7 @@ class LawDesk extends Base:
 		var owed: Array = lw.owed_systems()
 		var wanted: int = lw.max_wanted()
 		var arrest: bool = wanted >= lw.PRISON_LEVEL
-		var col: Color = Style.BAD if arrest else (Style.GOLD if not owed.is_empty() else Style.GOOD)
-		var title := "WARRANT FOR ARREST" if arrest else ("FINES OWED" if not owed.is_empty() else "RECORD CLEAN")
-		var line := "Prison-level crimes can't be paid off. Turn yourself in for a sentence cut by a quarter, or keep running: hunters are on your trail." if arrest \
-			else ("Pay here to clear your record in every lawful system." if not owed.is_empty() else "Nothing on file. Keep it that way.")
-		box.add_child(plate(col, [Kiosk.caps(g, title, col, 16), para(line, g.ui.C_TEXT), pips(wanted, col)]))
+		box.add_child(Law.sheet(g, maxf(140.0, built_w - 44.0)))
 		if not owed.is_empty():
 			box.add_child(Kiosk.caps(g, "ON FILE", accent().lightened(0.35)))
 			sel = clampi(sel, 0, owed.size() - 1)
@@ -458,7 +455,7 @@ class LawDesk extends Base:
 		var tint := accent()
 		var b: Button = g.ui.btn("", cb, false, "", 8)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size.y = Kiosk.TOUCH_ROW_H + 10.0 if g.touch else 40.0
+		b.custom_minimum_size.y = Kiosk.TOUCH_ROW_H + 14.0 if g.touch else 48.0
 		b.add_theme_stylebox_override("normal", Kiosk.bar("sel" if selected else "line", tint))
 		b.add_theme_stylebox_override("hover", Kiosk.bar("sel", tint))
 		b.add_theme_stylebox_override("pressed", Kiosk.bar("sel", tint))
@@ -468,7 +465,8 @@ class LawDesk extends Base:
 		h.offset_right = -10
 		h.add_theme_constant_override("separation", 8)
 		h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var ic := Style.icon_rect("alert", 2, Style.GOLD if lw.wanted(si) <= 0 else Style.BAD)
+		var lvl: int = lw.wanted(si)
+		var ic := Style.icon_rect("coin" if lvl <= 0 else "law", 2, Law.col(lvl, true))
 		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		h.add_child(ic)
 		var nv := VBoxContainer.new()
@@ -479,12 +477,19 @@ class LawDesk extends Base:
 		nm.add_theme_font_override("font", g.ui.ui_bold)
 		nv.add_child(nm)
 		var parts: Array = []
-		if lw.fines(si) > 0.0:
-			parts.append("FINES")
-		if lw.wanted(si) > 0:
-			parts.append("WARRANT LV %d" % lw.wanted(si))
-		nv.add_child(Kiosk.caps(g, " · ".join(parts), tint.lightened(0.3)))
+		for e in Law.charges(g, si, 2):
+			parts.append(str(lw.CRIME_NAMES.get(str(e.kind), "")))
+		if parts.is_empty():
+			parts.append("Fines" if lw.fines(si) > 0.0 else "Warrant")
+		var pt: Label = g.ui.lbl(", ".join(parts), 8, g.ui.C_DIM)
+		pt.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		pt.clip_text = true
+		nv.add_child(pt)
 		h.add_child(nv)
+		if lvl > 0:
+			var bd := Law.badges(lvl, 1)
+			bd.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			h.add_child(bd)
 		var pl: Label = g.ui.lbl(g.fmt(lw.record_cost(si)) + " CR", 8, Style.GOLD)
 		pl.add_theme_font_override("font", g.ui.ui_bold)
 		pl.size_flags_vertical = Control.SIZE_SHRINK_CENTER

@@ -5,14 +5,13 @@ All original, synthesised here with numpy like the rest of tools/audio.py
 (needs numpy and ffmpeg with libvorbis). Run `python3 tools/score.py`, or
 `python3 tools/audio.py` which calls it. Writes godot/assets/music/*.ogg:
 
+  The clans' themes and all battle music are in score_epic.py; these are the
+  quieter beds they rest on.
   Space (the layered soundtrack that grows with your empire, audio.gd):
     pad, arp, bass, drums, explore   64 bars at 96 BPM (2:40), four sections
                                      (A, B, the theme, A'), all locked
                                      together. The pad stem carries the
                                      main theme's melody.
-  Combat (fades in over the space layers when hostiles close in):
-    combat_pad, combat_perc, combat_bass   64 bars at 120 BPM (2:08):
-                                     drive, lift, breakdown, return.
   Themes (crossfaded in by place, audio.gd music_place()):
     theme_station   station lounge in D major, 48 bars at 100 BPM (1:55)
     theme_planet    open-world D dorian, 40 bars at 76 BPM (2:06)
@@ -388,97 +387,6 @@ def space_explore():
     return A.norm(reverb(lp(out, 3600), 3.0, 0.45), 0.4)
 
 
-# ================================================================ COMBAT
-# 120 BPM, 64 bars. A minor: drive, lift, breakdown, return.
-CB = Song(120, 64)
-CB_PROG = ["Am", "F", "Dm", "E", "Am", "F", "Dm", "E",
-           "Dm", "Bb", "C", "A", "Dm", "Bb", "C", "A",
-           "Am", "Am", "F", "F", "G", "G", "E", "E",
-           "Am", "F", "Dm", "E", "Am", "F", "Dm", "E"]
-CB_VOX = {"Am": [57, 60, 64, 69], "F": [57, 60, 65, 69], "Dm": [57, 62, 65, 69], "E": [56, 59, 64, 68],
-          "Bb": [58, 62, 65, 70], "C": [55, 60, 64, 67], "A": [57, 61, 64, 69], "G": [55, 59, 62, 67]}
-CB_ROOT = {"Am": 33, "F": 29, "Dm": 26, "E": 28, "Bb": 34, "C": 36, "A": 33, "G": 31}
-# a hard four-bar motif over the lift and the return (transposed per chord)
-CB_MOTIF = [(0, 0.5, 0), (0.5, 0.5, 0), (1, 1, 3), (2, 1, 2), (3, 0.5, -2), (3.5, 0.5, 0), (4, 3, -5), (7, 1, -2)]
-
-def cb_chord(ci):
-    return CB_PROG[ci % len(CB_PROG)]
-
-def combat_pad():
-    out = CB.buf()
-    for ci in range(32):
-        ch = cb_chord(ci)
-        sec = ci // 8
-        n = CB.dur(8)
-        for m in CB_VOX[ch]:
-            put(out, i_strings(m - 12, n, att=0.3, rel=0.6), CB.at(ci * 8), 0.2 if sec != 2 else 0.26)
-        # brass stabs on the off-beats, except in the breakdown
-        if sec != 2:
-            for b in [0, 1.5, 3, 4.5, 6, 7]:
-                for m in CB_VOX[ch][:3]:
-                    put(out, i_brass_stab(m, CB.dur(0.4)), CB.at(ci * 8 + b), 0.12)
-    out = lp(out, 2400)
-    lead = CB.buf()
-    for ci in list(range(8, 16)) + list(range(24, 32)):
-        if ci % 2:
-            continue
-        root = CB_VOX[cb_chord(ci)][-1] + 12
-        melody(CB, lead, [(b, d, root + o) for b, d, o in CB_MOTIF], ci * 8, i_horn, 0.22, att=0.03, rel=0.2)
-    # breakdown: a slow high line
-    melody(CB, lead, [(0, 8, 76), (8, 8, 77), (16, 8, 74), (24, 8, 75), (32, 8, 74), (40, 8, 71), (48, 16, 68)], 128, i_lead, 0.2)
-    return A.norm(reverb(out + lead, 1.8, 0.25), 0.5)
-
-def combat_perc():
-    out = CB.buf()
-    for bar in range(64):
-        sec = bar // 16
-        b0 = bar * 4
-        last = bar % 16 == 15
-        for k in range(16):
-            beat = b0 + k * 0.25
-            if last and k >= 8:
-                put(out, d_tom([200, 170, 140, 110, 95, 85, 80, 75][k - 8], 0.6), CB.at(beat))
-                put(out, d_snare(0.3), CB.at(beat))
-                continue
-            if sec == 2:
-                # breakdown: half-time taiko and a ticking hat
-                if k == 0 and bar % 2 == 0:
-                    put(out, d_taiko(0.8), CB.at(beat))
-                if k == 8 and bar % 2 == 1:
-                    put(out, d_taiko(0.6), CB.at(beat))
-                if k % 4 == 2:
-                    put(out, d_hat(0.18), CB.at(beat))
-                continue
-            if k in (0, 6, 8, 11) or (sec == 3 and k == 14):
-                put(out, d_kick(0.9, 1.1), CB.at(beat))
-            if k in (4, 12):
-                put(out, d_snare(0.6), CB.at(beat))
-            put(out, d_hat(0.3 if k % 4 == 2 else 0.17, open_=(k == 14 and sec == 1)), CB.at(beat))
-        if bar % 16 == 0:
-            put(out, d_crash(0.3), CB.at(b0))
-            put(out, d_taiko(0.7), CB.at(b0))
-        if bar % 16 == 14:
-            put(out, swell(CB.dur(8), 0.25), CB.at(b0))
-    return A.norm(out, 0.6)
-
-def combat_bass():
-    out = CB.buf()
-    for ci in range(32):
-        ch = cb_chord(ci)
-        r = CB_ROOT[ch]
-        sec = ci // 8
-        for k in range(32 if sec != 2 else 8):
-            if sec == 2:
-                put(out, i_bass(r, CB.dur(0.95), saw_k=0.5, dec=0.6), CB.at(ci * 8 + k), 0.3)
-                continue
-            beat = ci * 8 + k * 0.25
-            if k % 2 == 1 and sec == 0:
-                continue
-            m = r + (12 if k % 8 == 6 else 0)
-            put(out, i_bass(m, CB.dur(0.22), saw_k=0.6, dec=0.12), CB.at(beat), 0.6 if k % 4 == 0 else 0.45)
-    return A.norm(lp(out, 480, 2), 0.6)
-
-
 # ================================================================ STATION
 # 100 BPM, 48 bars, D major lounge: electric piano, upright, brushes, vibes.
 ST = Song(100, 48)
@@ -606,7 +514,6 @@ def theme_planet():
 
 TRACKS = [
     ("pad", space_pad, 1), ("arp", space_arp, 0), ("bass", space_bass, 0), ("drums", space_drums, 0), ("explore", space_explore, 0),
-    ("combat_pad", combat_pad, 1), ("combat_perc", combat_perc, 0), ("combat_bass", combat_bass, 0),
     ("theme_station", theme_station, 2), ("theme_planet", theme_planet, 2),
 ]
 

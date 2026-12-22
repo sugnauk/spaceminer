@@ -46,8 +46,8 @@ SHOPS = {
     "hub": (["contracts", "hidden"], ["yard", "law"]),
     "food": (["cafe", "noodles", "grill", "bar"], ["food2", "rations"]),
     "gear": (["threads", "barber", "armour", "guns"], ["helmets", "pharmacy"]),
-    "ship": (["outfit", "outfit2", "gear"], ["fleet", "modules"]),
-    "yard": (["systems", "ordnance", "paint"], ["haulers", "bots", "decor"]),
+    "ship": (["outfit", "outfit2", "paint"], ["fleet", "modules"]),
+    "yard": (["systems", "ordnance", "gear"], ["haulers", "bots", "decor"]),
 }
 AISLE = 5                      # clear floor in front of a row of shops
 # what each district wants to stand by: a dock (index) or a landmark

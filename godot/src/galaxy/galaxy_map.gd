@@ -1089,7 +1089,7 @@ func draw_star(si: int, a: float, ov: String, here: int, t: float):
 		draw_crown(p + Vector2(0, -19), a)
 	if uncharted(si) == false:
 		var mi := 0
-		for m in g.mothers.in_system(si):
+		for m in g.mothers.known_in(si):
 			draw_mother(p + Vector2(-17, -11 + mi * 11), str(m.kind), g.factions.color(str(m.fac)), a)
 			mi += 1
 	if bool(sy.get("start", false)):
