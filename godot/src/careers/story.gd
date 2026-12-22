@@ -205,7 +205,7 @@ func beat(o: Dictionary, n: int):
 
 func _beats():
 	for o in g.S.contracts.active:
-		if str(o.get("kind", "")) != "jumpers" or not is_story(o) or not o.get("spawned", false) or int(o.get("beat", 0)) > 1:
+		if str(o.get("kind", "")) != "jumpers" or not is_story(o) or g.jobs.target_ship(o).is_empty() or int(o.get("beat", 0)) > 1:
 			continue
 		beat(o, 0)
 		var s: Dictionary = g.jobs.target_ship(o)
