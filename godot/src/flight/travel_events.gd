@@ -16,7 +16,7 @@ extends RefCounted
 ##    rescue (roles.gd: fly over them slowly, dock to deliver, paid by the
 ##    rescue formula, plus Concord standing) or it is a pirate trap.
 ##  * Pirate ambush: an interdiction drops you out of travel next to a
-##    Rustbanner group sized by the security level and your ship's tier. Fight
+##    pirate group sized by the security level and your ship's tier. Fight
 ##    them for a bounty (pilot.site_bounty) or spool the drive and try to
 ##    escape: the odds come from the hull's speed, stealth and engine power.
 ##  * Drifting derelict: a wreck to strip on contact (combat.salvage: credits,
@@ -361,7 +361,7 @@ func start():
 			ev.p = g.S.player
 			ev.ships = spawn_pirates(int(ev.wi), g.S.player, 520.0, sec)
 			_cue("alert")
-			g.combat.alert("Interdicted! %d Rustbanner raiders pulled you out of travel" % (ev.ships as Array).size(), COLORS.ambush)
+			g.combat.alert("Interdicted! %d %s pulled you out of travel" % [(ev.ships as Array).size(), raiders(int(ev.wi))], COLORS.ambush)
 		"derelict":
 			ev.p = spot(800.0, 1300.0)
 			ev.wreck = spawn_wreck(int(ev.wi), ev.p, sec)
@@ -380,7 +380,11 @@ func _cue(name: String):
 	if g.audio != null and not g.smoke:
 		g.audio.play(name, Vector2.ZERO)
 
-## A Rustbanner group round `at`, sized by the security level and the tier
+## Who jumps you here: pirates, or Clan gangs in the Clans' own space.
+func raiders(wi: int) -> String:
+	return "Rustbanner raiders" if g.combat.clan_space(wi) else "pirate raiders"
+
+## A group of raiders round `at`, sized by the security level and the tier
 ## of your ship.
 func group_size(sec: String) -> int:
 	var tier := int(g.db.hull(int(g.S.hull_id)).get("tier", 1))
@@ -394,7 +398,7 @@ func spawn_pirates(wi: int, at: Vector2, r: float, sec: String) -> Array:
 	var ids: Array = []
 	for i in range(n):
 		var p: Vector2 = at + Vector2.from_angle(a + TAU * i / float(n)) * r
-		var o: Dictionary = g.combat.spawn(wi, "rust", str(mix[i % mix.size()]), p)
+		var o: Dictionary = g.combat.spawn_pirate(wi, str(mix[i % mix.size()]), p)
 		o.aggro = true
 		o.ambush = true
 		o.home = p
@@ -439,7 +443,7 @@ func prompt() -> Dictionary:
 				out.no = "Ignore"
 			"ambush":
 				out.title = "INTERDICTED"
-				out.body = "%d Rustbanner raiders have you. Fight for the bounty, or spool the drive and run (%d%% chance)." % [pirates_left().size(), int(escape_chance(str(ev.sec)) * 100.0)]
+				out.body = "%d %s have you. Fight for the bounty, or spool the drive and run (%d%% chance)." % [pirates_left().size(), raiders(int(ev.wi)), int(escape_chance(str(ev.sec)) * 100.0)]
 				out.yes = "Fight"
 				out.no = "Escape"
 			"derelict":
@@ -641,6 +645,7 @@ func _step_storm(dt: float):
 			var at: Vector2 = (g.S.player as Vector2) + Vector2.from_angle(rng.randf() * TAU) * 60.0
 			g.combat.hit_player(g.combat.flag_max() * STORM_DMG, "", at)
 			g.fx_spark(g.S.player, COLORS.storm, 1.0)
+			g.ffx.struck(at)
 			g.shake(3.0)
 			ev.hits = int(ev.get("hits", 0)) + 1
 	if float(ev.t) >= float(EVENT_MAX.storm) - dt * 0.5:
@@ -734,12 +739,12 @@ func draw(dr, wi: int):
 	var pulse := 0.5 + 0.5 * sin(g.time * 4.0)
 	if kind == "storm":
 		var r := float(ev.get("r", STORM_R))
-		dr.ci.draw_circle(p, r, Color(col, 0.05 + 0.03 * pulse))
-		dr.ci.draw_arc(p, r, 0, TAU, 72, Color(col, 0.5), lw * 2.0)
+		dr.ci.draw_circle(p, r, Color(col, 0.03 + 0.015 * pulse))
+		dr.ci.draw_arc(p, r, 0, TAU, 72, Color(col, 0.3), lw * 2.0)
 		# falling streaks
 		var seed_t := int(g.time * 6.0)
 		var srng := RandomNumberGenerator.new()
-		for i in range(26):
+		for i in range(0 if g.ffx.on() else 26):
 			srng.seed = seed_t * 131 + i * 7
 			var q := p + Vector2.from_angle(srng.randf() * TAU) * sqrt(srng.randf()) * r
 			if dr.visible(q, 40):
@@ -749,9 +754,10 @@ func draw(dr, wi: int):
 		if kind != "ambush":
 			var s := 12.0 + 4.0 * pulse
 			var pts := PackedVector2Array([p + Vector2(0, -s), p + Vector2(s, 0), p + Vector2(0, s), p + Vector2(-s, 0), p + Vector2(0, -s)])
-			dr.ci.draw_polyline(pts, col, lw * 1.5)
+			if not (g.ffx.near() and kind == "distress"):
+				dr.ci.draw_polyline(pts, col, lw * 1.5)
 			dr.ci.draw_arc(p, ARRIVE_R, 0, TAU, 40, Color(col, 0.2 + 0.3 * pulse), lw)
-			dr.label(p + Vector2(0, -28), "DISTRESS BEACON" if kind == "distress" else "DERELICT", col, 9)
+			dr.label(p + Vector2(0, -44 if g.ffx.near() and kind == "distress" else -28), "DISTRESS BEACON" if kind == "distress" else "DERELICT", col, 9)
 	if kind == "ambush" or str(ev.stage) == "fight":
 		for o in pirates_left():
 			dr.ci.draw_arc(o.p, 26.0, 0, TAU, 16, Color(COLORS.ambush, 0.4 + 0.4 * pulse), lw)

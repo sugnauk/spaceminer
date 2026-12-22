@@ -4,3 +4,4 @@ bump: minor
 - Bigger crew quarters now have a mess table and a rug.
 - The hull and engines no longer cut across the rooms when you walk around inside your ship.
 - Ships you board have the same new interiors.
+- Landing gear stays folded away while you walk around inside your ship in space.

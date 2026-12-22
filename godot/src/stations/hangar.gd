@@ -51,6 +51,8 @@ const Armoury := preload("res://src/stations/armoury_wall.gd")
 const Sizes := preload("res://src/stations/hangar_sizes.gd")
 const Refit := preload("res://src/core/refit.gd")
 const HullFit := preload("res://src/art/hull_fit.gd")
+const Gear := preload("res://src/art/landing_gear.gd")
+const PortFx := preload("res://src/art/port_fx.gd")
 const DeckDepth := preload("res://src/stations/deck_depth.gd")
 const HullCut := preload("res://src/stations/hull_cut.gd")
 const Dock := preload("res://src/stations/exchange_dock.gd")
@@ -60,6 +62,7 @@ const CraftWin := preload("res://src/ui/win_crafting.gd")
 const Follow := preload("res://src/onfoot/companion_follow.gd")
 const DecorMode := preload("res://src/stations/decor_mode.gd")
 const Ops := preload("res://src/stations/hangar_ops.gd")
+const CargoFx := preload("res://src/art/cargo_fx.gd")
 const CargoPanel := preload("res://src/stations/cargo_panel.gd")
 
 const T := 24.0
@@ -124,9 +127,11 @@ var door_hold := -1.0           # dev: freeze your bay door here (--hg-door)
 var launch := -1.0              # launch 0..1 (-1: not launching)
 var view_rect := Rect2(0, 0, 4000, 4000)
 var baked_scale := Vector2.ZERO
+var port                        # gas and vapour round the bays (art/port_fx.gd)
 var outside                     # hides anything beyond the space doors
 var bots: Array = []            # loader robots: {p, home, path, job, carry, face, wait, k}
 var jobs: Array = []            # crates to move: {dir: "off"/"on", size}
+var dust := CargoFx.new()        # crates being set down
 var pile: Array = []            # crate sizes on the floor pile by your bay
 var poll_t := 0.0
 var modal = null                # inventory panel while open
@@ -209,6 +214,12 @@ func setup(game, o := {}):
 	if ship != null and not external:
 		cut = HullCut.new(vox, world)
 		cut.light(lmap, cabin)
+		cut.landed = not aboard
+		if not aboard and not external:
+			cut.clamp_tint = tint(SLOT)
+	port = PortFx.new(vox, Color(0.74, 0.78, 0.82))
+	if not external and not aboard:
+		world.add_child(BayDoor.Field.new(self))
 	outside = OutsideMask.new(self)
 	world.add_child(outside)
 	hud = Hud.new(self)
@@ -809,7 +820,29 @@ func step_doors(dt: float):
 		for ev in d.events:
 			if g != null and g.get("audio") != null:
 				g.audio.play("hangar_" + str(ev), Vector2.ZERO, 0.0 if b == bay else -12.0)
+			door_gas(b, str(ev))
 		d.events.clear()
+
+## The seals let go in jets of gas at the locks as the slats start, and
+## breathe out along the sill as they close.
+func door_gas(b: int, ev: String):
+	if ev == "klaxon" or port == null:
+		return
+	var c := bay_centre(b)
+	var ds := door_scale(b)
+	var hw := BayDoor.OPENING.x * V * ds
+	var shut: bool = not doors[b].want and doors[b].k <= 0.0
+	if ev == "seal" and not shut:
+		return
+	for s: float in [-1.0, 1.0]:
+		var way := PI * 0.5 + s * 1.05
+		if shut:
+			for i in range(3):
+				port.vent(Vector2(c.x + s * hw * (0.2 + 0.3 * i), DOOR_Y + 4.0), 4.0, PI * 0.5 + s * 0.2, 0.8 * ds, 0.7)
+		else:
+			for z: float in BayDoor.LOCKS:
+				port.vent(Vector2(c.x + s * hw, DOOR_Y + 5.0), z * V * ds, way, 1.1 * ds, 0.8)
+			port.vent(Vector2(c.x + s * hw, DOOR_Y + 5.0), 6.0 * ds, way, 1.5 * ds, 1.1)
 
 # ----------------------------------------------------------------- step
 
@@ -817,6 +850,7 @@ func _process(dt: float):
 	if g == null:
 		return
 	t += dt
+	port.step(dt)
 	if pod_flash is Array:
 		pod_flash[1] = float(pod_flash[1]) + dt / 0.7
 		if float(pod_flash[1]) >= 1.0:
@@ -1354,7 +1388,7 @@ func bot_home(i: int) -> Vector2:
 func pile_p() -> Vector2:
 	if external:
 		return Vector2((W * 0.5 + 4.2) * T, (lobby_y + 1.1) * T)
-	return Vector2(bay_centre(bay).x - 3.6 * T, (BAY_D - 3.5) * T)
+	return Vector2(bay_centre(bay).x - 3.6 * T, (BAY_D - 4.5) * T)
 
 func ramp_top() -> Vector2:
 	return ship.tile(ship.cc, ship.deck + 0.25) if ship != null else board_p()
@@ -1391,6 +1425,7 @@ func poll_bots(first := false):
 		ship.refresh_crates(g.hold)
 
 func step_bots(dt: float):
+	dust.step(dt)
 	if bots.is_empty():
 		return
 	poll_t -= dt
@@ -1399,6 +1434,12 @@ func step_bots(dt: float):
 		poll_bots()
 	for b in bots:
 		b.k = float(b.k) + dt
+		var set_down := CargoFx.step_bot(b, dt, float(b.wait) <= 0.0 and not (b.path as Array).is_empty())
+		if set_down != "" and bool(b.get("to_pile", false)):
+			pile.append(set_down)
+			while pile.size() > 18:
+				pile.pop_front()
+			dust.puff(b.from, 12.0)
 		if float(b.wait) > 0.0:
 			b.wait = float(b.wait) - dt
 			continue
@@ -1425,6 +1466,8 @@ func _next_leg(b: Dictionary):
 		return
 	var j: Dictionary = jobs.pop_front()
 	b.job = {"dir": j.dir, "size": j.size, "stage": "fetch"}
+	# not all through the hatch at once
+	b.wait = 0.8 * bots.filter(func(o): return o != b and str((o.job as Dictionary).get("stage", "")) == "fetch").size()
 	if j.dir == "off":
 		b.path = [ramp_low(), ramp_top()]
 	else:
@@ -1438,21 +1481,18 @@ func _arrived(b: Dictionary):
 		j.stage = "deliver"
 		b.wait = 0.5
 		if j.dir == "off":
-			b.carry = j.size
+			CargoFx.bot_take(b, j.size, b.p)
 			b.path = [ramp_low(), pile_p() + Vector2(10, 4)]
 		else:
-			var i := pile.find(j.size)
+			var i := pile.rfind(j.size)
+			CargoFx.bot_take(b, j.size, pile_at(i) if i >= 0 else b.p)
 			if i >= 0:
 				pile.remove_at(i)
-			b.carry = j.size
 			b.path = [ramp_low(), ramp_top()]
 	else:
 		b.wait = 0.4
-		if j.dir == "off":
-			pile.append(b.carry)
-			while pile.size() > 18:
-				pile.pop_front()
-		b.carry = ""
+		b.to_pile = j.dir == "off"
+		CargoFx.bot_put(b, pile_at(pile.size() % 6) if b.to_pile else b.p)
 		b.job = {}
 		b.path = [ramp_low(), b.home] if j.dir == "on" else [b.home]
 
@@ -1489,21 +1529,20 @@ func draw_crew(v, t: float):
 			"copilot":
 				v.add_light(e.p + Vector2(0, -8), fz + 10.0, 18.0, Color(1.0, 0.35, 0.3) if bool(e.busy) else Color(0.45, 0.95, 1.0), 0.45)
 
+## Where crate i of the pile stands: six to a layer.
+func pile_at(i: int) -> Vector2:
+	var q := i % 6
+	return pile_p() + Vector2(float(q % 3 - 1) * 21.0, float(q / 3) * 19.0)
+
 func draw_bots(v):
-	var pp := pile_p()
 	for i in range(pile.size()):
 		var lay := i / 6
-		var q := i % 6
-		var cp := pp + Vector2(float(q % 3 - 1) * 13.0, float(q / 3) * 13.0)
+		var cp := pile_at(i)
 		v.put("vx_int_crate_" + str(pile[i]), cp, 0.0, 0.85 if str(pile[i]) == "2x2" else 1.0, tint(SLOT), lay * 14.0, cp.y + lay * 0.5)
 	for b in bots:
-		if not visible_at(b.p, 30.0):
-			continue
-		var z := floor_z(b.p) + absf(sin(float(b.k) * 9.0)) * 0.4
-		v.put("vx_int_loader_bot", b.p, float(b.face), 1.0, tint(SLOT), z, b.p.y + 0.2)
-		if str(b.carry) != "":
-			v.put("vx_int_crate_" + str(b.carry), b.p, float(b.face), 0.8 if str(b.carry) == "2x2" else 1.0, tint(SLOT), z + 13.5, b.p.y + 0.3)
-		v.add_light(b.p + Vector2.from_angle(float(b.face)) * 8.0, z + 12.0, 24.0, Color(0.4, 0.95, 1.0), 0.5)
+		if visible_at(b.p, 30.0):
+			CargoFx.draw_bot(v, b, tint(SLOT), tint(SLOT), floor_z(b.p) + (absf(sin(float(b.k) * 9.0)) * 0.3 if not (b.path as Array).is_empty() else 0.0))
+	dust.draw(v)
 
 # ----------------------------------------------------------------- draw
 
@@ -1562,11 +1601,11 @@ func hull_len(m: String) -> float:
 ## The space door (vx_int_bay_door_tall): 11 tiles wide, its opening 160 x
 ## 88 voxels, scaled to its bay (door_scale), so every hull that fits the
 ## bay fits through its door.
-const HOVER_Z := 2.0
+const HOVER_Z := 15.0            # high enough to hang clear of its landing gear
 const DOOR_Y := -4.5
 
 ## A whole hull on a bay: k = 0 parked, 1 gone out through the door. It
-## lifts just off the deck and slides north through the door opening; from
+## lifts off its landing gear (art/landing_gear.gd), folds it away and slides north through the door opening; from
 ## the moment its nose meets the doorway the door frame and the atmosphere
 ## field are drawn over it, so it passes through, never over, the door.
 ## Moored outside (external), it backs away from the docking arm instead.
@@ -1588,6 +1627,7 @@ func draw_hull(v, m: String, b: int, k: float, _sc := 1.0, paint := Color(0, 0, 
 		ang = 0.0
 		p = c + Vector2(away * slide * (half * 2.0 + 30.0 * T), 0)
 	var z := lerpf(1.0, HOVER_Z, smoothstep(0.0, 0.3, k)) * cs
+	var up := z - cs
 	if k > 0.0:
 		for ex in [-1.6, 1.6]:
 			var ep := Vector2(-half, ex * T * cs) if external else Vector2(ex * T * cs, half)
@@ -1599,6 +1639,13 @@ func draw_hull(v, m: String, b: int, k: float, _sc := 1.0, paint := Color(0, 0, 
 	if visible_at(p, reach, z) and (external or p.y + half > DOOR_Y - 2.0 * T):
 		# parked ships idle on a pilot light; engines light up for launch
 		v.put(m, p, ang, fit_scale(m), v.engines(paint, v.ENGINES_IDLE if k <= 0.0 else v.ENGINES_RUN), z, order)
+		if not external:
+			var sc := fit_scale(m)
+			Gear.draw(v, m, p, ang, sc, 1.0 - smoothstep(0.3, 0.42, k), up, 0.0, order, paint)
+			if slide <= 0.0:
+				Gear.clamps(v, m, p, ang, sc, 1.0 - smoothstep(0.0, 0.06, k), 0.0, order, tint(SLOT))
+			Gear.jets(v, m, p, ang, sc, up, 0.0, order, smoothstep(0.02, 0.12, k) * (1.0 - smoothstep(0.42, 0.6, k)), t)
+			Gear.burn(v, m, p, ang, sc, z, order, 0.9 * smoothstep(0.3, 0.7, k), t)
 		# your own hull wears what you fitted to it (guns, turrets, radiators, mast)
 		if m == "vx_ship_" + hull_key and g != null and not g.S.is_empty():
 			var h: Dictionary = g.db.hull(int(g.S.hull_id))
@@ -1669,6 +1716,7 @@ func draw_room(v):
 			# mooring lights along the arm
 			for i in range(3):
 				v.add_light(Vector2(tube.get_center().x, tube.position.y + (0.5 + i) * T * 1.6), 20.0, 80.0, Color(1.0, 0.4, 0.3), 0.6 + 0.4 * sin(t * 3.0 + i))
+	port.draw(v)
 	for n in npcs:
 		if not visible_at(n.p, 30.0):
 			continue
@@ -1728,9 +1776,6 @@ class OutsideMask extends Node2D:
 		if room.external or room.aboard:
 			return
 		var vt: float = room.vox.view_tan
-		for b in range(room.BAYS):
-			var c: Vector2 = room.bay_centre(b)
-			room.doors[b].draw_fx(self, c.x, room.DOOR_Y, room.door_scale(b), vt)
 		if room.fly != null:
 			return              # flying through the door: open space out there, stars and your hull
 		var h: float = 90.0 * room.V * vt

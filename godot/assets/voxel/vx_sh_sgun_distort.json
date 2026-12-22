@@ -1,11 +1,19 @@
 {
  "name": "vx_sh_sgun_distort",
  "voxel": 1.5,
- "w": 26,
- "h": 14,
+ "w": 72,
+ "h": 34,
  "pad": 1,
- "depth": 9,
+ "depth": 22,
  "volume_atlas": true,
- "anchors": {},
- "parts": {}
+ "anchors": {
+  "tip": [
+   [
+    16.5,
+    0.0
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.4
 }

@@ -1,0 +1,19 @@
+{
+ "name": "vx_fit_gun_cannon_m",
+ "voxel": 1.5,
+ "w": 68,
+ "h": 32,
+ "pad": 1,
+ "depth": 20,
+ "volume_atlas": true,
+ "anchors": {
+  "tip": [
+   [
+    14.46,
+    -0.0
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.4
+}

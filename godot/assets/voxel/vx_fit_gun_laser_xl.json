@@ -1,0 +1,23 @@
+{
+ "name": "vx_fit_gun_laser_xl",
+ "voxel": 1.5,
+ "w": 98,
+ "h": 48,
+ "pad": 1,
+ "depth": 25,
+ "volume_atlas": true,
+ "anchors": {
+  "tip": [
+   [
+    22.53,
+    -2.89
+   ],
+   [
+    22.53,
+    2.89
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.4
+}

@@ -40,7 +40,7 @@ GUN_LEGS = ("", "walk0", "walk0h", "walk1", "walk1h")
 def split_pose(pose):
     """A body pose as (arm pose, leg pose): "rifle_walk0" -> rifle, walk0."""
     a, _, l = pose.partition("_")
-    return (a, l or "idle") if a in GUN_ARMS else (pose, pose)
+    return (a, l or "idle") if a in GUN_ARMS + F.ACT_ARMS or l in F.ACT_LEGS else (pose, pose)
 
 
 def body(pose):

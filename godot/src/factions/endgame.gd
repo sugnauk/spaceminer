@@ -132,6 +132,7 @@ func step_relic(wi: int, dt: float, ship_pos: Vector2):
 	r.prog = float(r.prog) + dt / RELIC_EXCAVATE
 	if float(r.prog) >= 1.0:
 		r.done = true
+		g.ffx.relic_won(relic_pos(wi))
 		g.earn(2000.0 + 500.0 * wi)
 		g.S.stats["relics"] = int(g.S.stats.get("relics", 0)) + 1
 		var f = g.get("ftech")
@@ -164,11 +165,13 @@ func draw(d, wi: int):
 	var ci: CanvasItem = d.ci
 	var pulse := 0.5 + 0.5 * sin(float(g.time) * 2.5)
 	var col := Color("#7fd6ff")
-	for i in range(6):
+	var solid: bool = g.ffx.near()
+	for i in range(0 if solid else 6):
 		var a := TAU * i / 6.0 + float(g.time) * 0.2
 		ci.draw_line(p + Vector2.from_angle(a) * 18.0, p + Vector2.from_angle(a) * 30.0, Color(col, 0.6), 3.0)
-	ci.draw_circle(p, 10.0 + pulse * 4.0, Color(col, 0.5))
+	if not solid:
+		ci.draw_circle(p, 10.0 + pulse * 4.0, Color(col, 0.5))
 	ci.draw_arc(p, RELIC_RANGE, 0.0, TAU, 48, Color(col, 0.18 + 0.1 * pulse), 1.5)
-	if float(r.prog) > 0.0:
+	if float(r.prog) > 0.0 and not solid:
 		ci.draw_arc(p, 40.0, -PI / 2.0, -PI / 2.0 + TAU * float(r.prog), 32, col, 4.0)
-	d.label(p + Vector2(0, -50), "CONCORD RELIC SITE" + ("  %d%%" % int(float(r.prog) * 100.0) if float(r.prog) > 0.0 else ""), col, 8)
+	d.label(p + Vector2(0, -132 if solid else -50), "CONCORD RELIC SITE" + ("  %d%%" % int(float(r.prog) * 100.0) if float(r.prog) > 0.0 else ""), col, 8)

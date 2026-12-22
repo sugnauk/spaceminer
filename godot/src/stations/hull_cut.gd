@@ -19,6 +19,7 @@ extends RefCounted
 ## themselves while whole() is true.
 
 const Voxel := preload("res://src/art/voxel.gd")
+const Gear := preload("res://src/art/landing_gear.gd")
 const ShipLayout := preload("res://src/stations/ship_layout.gd")
 ## Tiles from the deck's edge at which the hull opens up.
 const NEAR := 3.0
@@ -43,6 +44,8 @@ var scale := 1.0
 var lift := 0.0
 var tint := Color(0, 0, 0, 1)
 var order := 0.0
+var clamp_tint = null            # set: deck clamps hold the feet, trimmed in this tint
+var landed := true               # false in space: the landing gear is folded away
 var deck := Rect2()              # the walkable deck (world)
 var maps: Array = []             # [the hall's light map, the same with your cabin's own lights]
 var inside := false              # the live layer wears the second
@@ -202,4 +205,13 @@ func _draw_shade():
 func _draw_layer(v):
 	for l in live.lights:
 		v.add_light(l[0], l[1], l[2], l[3], l[4])
+	# on its landing gear, under the hull (the deck clamps where there are any)
+	if landed:
+		# (as the hull opens the legs step off the deck laid bare)
+		var c := deck.get_center().x
+		var half := deck.size.x * 0.5 * k
+		var clear := Rect2(c - half, deck.position.y, half * 2.0, deck.size.y)
+		Gear.draw(v, model, p, ang, scale, 1.0, 0.0, 0.0, order, Color(tint.r, 0, 0, 1), clear)
+		if clamp_tint is Color:
+			Gear.clamps(v, model, p, ang, scale, 1.0, 0.0, order, clamp_tint, clear)
 	v.put(model, p, ang, scale, Voxel.cut(tint, minf(slice(), 0.999)), lift, order)

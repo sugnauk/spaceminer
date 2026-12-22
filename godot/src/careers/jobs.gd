@@ -9,7 +9,9 @@ extends RefCounted
 ##             deliver after accepting (industry.deliver calls on_delivered).
 ##   jumpers   a named Vharr claim-jumper prowls your own sectors; drive it
 ##             off (any kill counts, yours or your fleet's)
-##   salvage   a wreck has drifted into your sectors; hold your drone over it
+##   salvage   a wreck has drifted into your sectors; hold your drone over it.
+##             With `sweep` it is a debris field instead (orbit_junk.gd): cut
+##             up every piece with the salvage beam
 ##   prospect  chart a signal on a charted planet (a discovery point)
 ##   combat    the combat ladder (ladder.gd): a raider group camps on a rim;
 ##             done when the whole group is gone
@@ -398,6 +400,10 @@ func make(o: Dictionary, reward: Dictionary, top: int) -> bool:
 			var part := int(comp[mini(comp.size() - 1, top / 3 + tier)])
 			reward.items = merge_items(reward.items, {str(part): 2 + tier * 2 + top / 2})
 			o.text = "Salvage a wrecked %s%s" % [o.hull, at]
+			if o.has("sweep"):
+				o.sweep = g.junk.JOB_PIECES[tier]
+				o.site = rim_pos(wi)
+				o.text = "Clear a debris field off the rim of %s: %d pieces to cut up (needs a ship with a hold)" % [place_name(wi), int(o.sweep)]
 		"prospect":
 			var opts: Array = []
 			for w2 in site_worlds():
@@ -467,6 +473,8 @@ func progress_of(o: Dictionary) -> float:
 		"extract":
 			return clampf(float(o.get("got", 0)) / maxf(1.0, float(o.n)), 0.0, 1.0)
 		"salvage":
+			if o.has("sweep"):
+				return 1.0 - float(g.junk.job_left(o).size()) / float(o.sweep)
 			return clampf(float(o.get("t", 0.0)) / maxf(1.0, float(o.get("time", 1.0))), 0.0, 1.0)
 		"jumpers", "bounty":
 			return 0.5 if not target_ship(o).is_empty() else 0.0
@@ -626,6 +634,8 @@ func target(o: Dictionary) -> Dictionary:
 				return {"planet": hw, "p": g.fleet.dropoff(g.S.worlds[hw], g.S.player if hw == int(g.S.current) else Vector2.ZERO).p, "label": "BRING THE %s HOME" % nm}
 			return {"planet": wi, "p": o.site, "label": "PRIZE ROCK: " + nm}
 		"salvage":
+			if o.has("sweep"):
+				return {"planet": wi, "p": g.junk.job_next(o), "label": "DEBRIS: %d LEFT" % g.junk.job_left(o).size()}
 			return {"planet": wi, "p": o.site, "label": "SALVAGE"}
 		"prospect":
 			return {"planet": wi, "p": o.site, "label": "PROSPECT"}
@@ -766,12 +776,19 @@ func spawn_jumper(o: Dictionary):
 		else:
 			g.notify("%s's claim-jumpers are camped on the outer rim. Hunt them down." % str(o.target), Color("#ff8a5c"))
 
-## A combat-ladder group: its leader and escorts camp on the rim, Rustbanner
-## colours, out for you from the start.
+## One raider of a combat job: a pirate, or a Clan ship when the job is
+## against the Clans themselves.
+func _raider(o: Dictionary, wi: int, k: String, p: Vector2) -> Dictionary:
+	if (o.has("ckey") or o.has("story")) and str(o.get("foe", "")) == "rust":
+		return g.combat.spawn(wi, "rust", k, p)
+	return g.combat.spawn_pirate(wi, k, p, true)
+
+## A combat-ladder group: its leader and escorts camp on the rim, out for you
+## from the start.
 func spawn_raiders(o: Dictionary):
 	var wi := int(o.planet)
 	var site: Vector2 = o.site
-	var s: Dictionary = g.combat.toughen(g.combat.spawn(wi, "rust", str(o.lead), site), int(o.get("tier", 0)))
+	var s: Dictionary = g.combat.toughen(_raider(o, wi, str(o.lead), site), int(o.get("tier", 0)))
 	s.home = site
 	s.aggro = true
 	s.bounty = int(o.id)
@@ -779,7 +796,7 @@ func spawn_raiders(o: Dictionary):
 	o.ship_id = int(s.id)
 	var esc: Array = o.get("escorts", [])
 	for k in range(esc.size()):
-		var e: Dictionary = g.combat.toughen(g.combat.spawn(wi, "rust", str(esc[k]), site + Vector2.from_angle(TAU * k / maxf(1.0, esc.size())) * 70.0), int(o.get("tier", 0)))
+		var e: Dictionary = g.combat.toughen(_raider(o, wi, str(esc[k]), site + Vector2.from_angle(TAU * k / maxf(1.0, esc.size())) * 70.0), int(o.get("tier", 0)))
 		e.home = site
 		e.aggro = true
 		e.guard = int(o.id)
@@ -854,7 +871,10 @@ func step(wi: int, pos: Vector2, dt: float):
 				g.S.contracts.active.erase(o)
 				g.notify("A hauling job was cancelled without penalty: missions are now about mining", Color("#9fb3c8"))
 			"salvage":
-				if int(o.planet) == wi and pos.distance_to(o.site) < SALVAGE_R and not g.combat.flag_down():
+				if o.has("sweep"):
+					if int(o.planet) == wi and g.junk.job_left(o).is_empty():
+						g.economy.complete(o)
+				elif int(o.planet) == wi and pos.distance_to(o.site) < SALVAGE_R and not g.combat.flag_down():
 					o.t = float(o.get("t", 0.0)) + dt
 					if not g.smoke and randf() < dt * 12.0:
 						g.fx_spark(o.site + Vector2(randf_range(-14, 14), randf_range(-10, 10)), Color("#ffd27a"), 0.6)
@@ -1027,6 +1047,8 @@ func spawn_cordon(o: Dictionary):
 		var a := face + (float(k) / float(n) - 0.5) * PI * 1.6
 		var p: Vector2 = o.site + Vector2.from_angle(a) * CORDON_R
 		var x: Dictionary = g.combat.spawn(wi, g.cjobs.ship_fac(o, "rust") if (o.has("ckey") or o.has("story")) and g.get("cjobs") != null else str(o.foe), CORDON_CLS[tier][k % 3], p)   # a run, not a fight: the cordon is not toughened
+		if str(o.foe) == g.conflicts.PIRATES:
+			x.crew = "pirate"
 		x.home = p
 		x.guard = int(o.id)
 		x.cordon = true
@@ -1082,7 +1104,7 @@ func spawn_harass(o: Dictionary, wi: int, r: Dictionary):
 	var tier := int(o.get("tier", 0))
 	var from: Vector2 = (r.p as Vector2) + Vector2.from_angle(randf() * TAU) * 750.0
 	for k in range(1 + tier + (1 if g.pay.rank() >= 3 else 0)):
-		var x: Dictionary = g.combat.toughen(g.combat.spawn(wi, "rust", ["fighter", "gunship", "fighter", "corvette"][k % 4], from + Vector2(40.0 * k, 25.0 * (k % 2))), int(o.get("tier", 0)), false)
+		var x: Dictionary = g.combat.toughen(g.combat.spawn_pirate(wi, ["fighter", "gunship", "fighter", "corvette"][k % 4], from + Vector2(40.0 * k, 25.0 * (k % 2))), int(o.get("tier", 0)), false)
 		x.aggro = true
 		x.harass = int(o.id)
 		x.home = r.p
@@ -1182,7 +1204,7 @@ func draw(d, wi: int):
 				ci.draw_arc(p, DOCK_R, 0, TAU, 48, Color(col, 0.35 + 0.3 * pulse2), 2.0 * k)
 				d.label(p + Vector2(0, -DOCK_R - 12.0 * k), str(t.label), col, 12)
 				continue
-			"salvage":
+			"salvage" when not o.has("sweep"):
 				var voxel: bool = g.vworld != null and g.vworld.layer.has_sprite(g.combat_view.salvage_model(o))
 				var rng := RandomNumberGenerator.new()
 				rng.seed = int(o.id) * 977

@@ -114,8 +114,9 @@ func own_bubble() -> float:
 func shield(p: Vector2, ang: float, r: float, col: Color, v := Vector2.ZERO) -> bool:
 	return add("shield", p, r, ang, col, v, LIFT, 0.32)
 
-func muzzle(p: Vector2, a: float, col: Color, k: float) -> bool:
-	return add("muzzle", p, 11.0 * k, a, col, Vector2.ZERO, LIFT, 0.09)
+## (z: the barrel's height, for guns mounted on top of a hull)
+func muzzle(p: Vector2, a: float, col: Color, k: float, z := 0.0) -> bool:
+	return add("muzzle", p, 11.0 * k, a, col, Vector2.ZERO, z if z > 0.0 else LIFT, 0.09)
 
 ## A rock of this size broke.
 func dust(p: Vector2, size: float) -> bool:
@@ -514,9 +515,18 @@ func _around(v, t: float, dt: float):
 			for i in range(mini(6, maxi(1, int(ship.st.mounts)))):
 				Energy.orb(v, ship.muzzle_world(i), 2.5 + 4.0 * c, v.energy(ship.beam_color()), t + i * 0.2, g.mfx.lift() + 2.0, me.y + 1.0)
 		if g.sguns.charge > 0.05:
-			# a railgun winding up at the nose
+			# a railgun winding up at its muzzle (the nose if it isn't drawn)
 			var c := clampf(float(g.sguns.charge) / float(g.sguns.t("rail").charge), 0.0, 1.0)
-			Energy.orb(v, me + Vector2.from_angle(float(g.S.facing)) * g.drawer.hull_half() * 0.9, 2.0 + 5.0 * c, v.energy(g.sguns.t("rail").col), t, LIFT, TOP)
+			var glow = v.energy(g.sguns.t("rail").col)
+			var shown := false
+			var fit: Array = g.sguns.fit()
+			for i in range(fit.size()):
+				if str(fit[i]) == "rail":
+					for tp in g.vworld.fit.tips("fit_gun", i):
+						Energy.orb(v, tp, 1.5 + 3.5 * c, glow, t + i * 0.2, g.vworld.fit.gun_lift(i), TOP)
+						shown = true
+			if not shown:
+				Energy.orb(v, me + Vector2.from_angle(float(g.S.facing)) * g.drawer.hull_half() * 0.9, 2.0 + 5.0 * c, glow, t, LIFT, TOP)
 		steam_t -= dt
 		if ship.overheated and steam_t <= 0.0 and dt > 0.0:
 			steam_t = 0.07
