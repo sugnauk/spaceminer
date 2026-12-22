@@ -26,7 +26,7 @@ const YARD_COLS := 2
 const BERTHS := 6                    # parked vehicles a plot holds
 const BERTH_PLOTS := 3
 const LOTS := 4
-const LAND_SINK := 34.0              # how far a landing ship drops into its bay
+const LAND_SINK := 22.0              # how far a landing ship drops into its bay
 
 var _sig := 0
 var _plan := {}
