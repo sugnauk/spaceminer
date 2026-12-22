@@ -1876,8 +1876,9 @@ func test_bay_exit(ex):
 		g.S.player = was
 	test_bay_dock(ex)
 
-## Landing gear (art/landing_gear.gd): every hull gets four legs, two a side,
-## bow and stern, on its own flanks, and its engine bells are found.
+## Landing gear (art/landing_gear.gd): every hull gets legs at its four
+## corners, on its own flanks, and a third pair amidships on the big classes,
+## in its maker's design with every frame drawn; its engine bells are found.
 func test_landing_gear(v):
 	const Gear = preload("res://src/art/landing_gear.gd")
 	var bad: Array = []
@@ -1892,9 +1893,18 @@ func test_landing_gear(v):
 			corners[[signf(float(l[0])), signf(float(l[1]))]] = true
 			if absf(float(l[0])) > sz.x * 0.5 or absf(float(l[1])) > sz.y * 0.5:
 				bad.append(m)
-		if corners.size() != 4 or sp.engines.is_empty():
+		if corners.size() != 4 or sp.engines.is_empty() or sp.legs.size() != (6 if str(h.cls) in Gear.HEAVY else 4):
 			bad.append(m)
-	ok(bad.is_empty(), "every hull stands on four legs at its own flanks: " + str(bad))
+		for w in Gear.STYLES:
+			if str(h.brand).to_lower().begins_with(w) and sp.style != Gear.STYLES[w]:
+				bad.append(m + " has the wrong maker's legs")
+	ok(bad.is_empty(), "every hull stands on its maker's legs at its own flanks, six under the big ones: " + str(bad))
+	var gone: Array = []
+	for st in Gear.STYLES.values():
+		for f in range(Gear.LOADED + 1):
+			if not v.has_sprite("vx_gear_%s_%d" % [st, f]):
+				gone.append("%s %d" % [st, f])
+	ok(gone.is_empty(), "every leg design has all its frames: " + str(gone))
 
 ## The flown docking (bay_fly.gd): the hangar opens with your hull out in
 ## space beyond your bay's door; you hold short of the door until lined up,
