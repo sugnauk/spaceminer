@@ -420,9 +420,12 @@ const CARS := ["vx_cd_car", "vx_cd_car_v2", "vx_cd_car_v3"]
 const LANES := {
 	"port": [[27.0, 128.0, 1, 150.0], [44.0, 150.0, -1, 170.0], [94.0, 120.0, 1, 140.0]],
 	"market": [[27.0, 118.0, 1, 130.0], [59.0, 140.0, -1, 150.0], [89.0, 120.0, 1, 125.0]],
-	"show": [[26.0, 130.0, 1, 140.0], [44.0, 150.0, -1, 160.0], [83.0, 120.0, 1, 130.0]]}
+	"show": [[26.0, 130.0, 1, 140.0], [44.0, 150.0, -1, 160.0], [83.0, 120.0, 1, 130.0]],
+	"": [[27.0, 128.0, 1, 150.0], [44.0, 150.0, -1, 170.0], [94.0, 120.0, 1, 140.0], [126.0, 128.0, -1, 155.0]]}     # the whole city
 const LANE_CARS := 2
+const LANE_CARS_CITY := 6
 const DRONES := 3
+const DRONES_CITY := 9
 const BARGE_ROW := 106.5
 const BARGES := 2
 const FISH := 3
@@ -434,8 +437,27 @@ var steam: Array = []             # where steam rises: [point, height, strength]
 var chans: Array = []             # channels, world rects
 var chunks_n := 0
 
+var whole := false                # all three districts at once (city_form.gd)
+var cars := LANE_CARS
+var drones := DRONES
+var fountain: Vector2             # what the holo fish swim round
+var fishy := false
+var run_x := Vector2.ZERO         # the barges' stretch of river, world units: in from, and turning south at (0: straight through)
+
 func _init(scene):
 	sc = scene
+	whole = bool(sc.map.get("whole", false))
+	fishy = sc.map.has("fountain")
+	if fishy:
+		fountain = sc.map.fountain
+	if whole:
+		cars = LANE_CARS_CITY
+		drones = DRONES_CITY
+		var ar: Array = sc.map.areas
+		for i in range(3):
+			if str(ar[i].d) == "market":
+				var r: Rect2i = ar[i].r
+				run_x = Vector2(0.0, float(r.end.x + 4) * T) if i == 0 else Vector2(Gen.W * T, float(r.position.x - 4) * T)
 	node = Node2D.new()
 
 ## Build the fixed shadows once the scene's props are placed.
@@ -565,9 +587,9 @@ func _cast_walls(by: Dictionary):
 # ----------------------------------------------------------------- moving
 
 func _lane_pos(li: int, k: int) -> Array:
-	var ln: Array = LANES[str(sc.map.district)][li]
+	var ln: Array = LANES[str(sc.map.get("district", ""))][li]
 	var run: float = Gen.W * T + 900.0
-	var u := fposmod(sc.t * float(ln[3]) + (float(k) + 0.37 * li) * run / LANE_CARS + sin(sc.t * 0.21 + k * 2.0) * 30.0, run) - 450.0
+	var u := fposmod(sc.t * float(ln[3]) + (float(k) + 0.37 * li) * run / cars + sin(sc.t * 0.21 + k * 2.0) * 30.0, run) - 450.0
 	return [Vector2(u if int(ln[2]) > 0 else Gen.W * T - u, float(ln[0]) * T), float(ln[1]) + sin(sc.t * 0.9 + k * 1.7 + li) * 3.0, int(ln[2])]
 
 func _drone_pos(i: int) -> Array:
@@ -579,13 +601,27 @@ func _drone_pos(i: int) -> Array:
 	return [p, 96.0 + sin(sc.t * 1.6 + i * 2.0) * 3.0, v.angle()]
 
 func _barge_pos(i: int) -> Vector2:
+	if whole:                 # in from the country, along the promenade, then south out of the city
+		var a: float = absf(run_x.y - run_x.x)
+		var b: float = Gen.H * T - BARGE_ROW * T
+		var u := fposmod(sc.t * 17.0 + i * (a + b) / BARGES + a * 0.55, a + b)
+		return Vector2(move_toward(run_x.x, run_x.y, u), BARGE_ROW * T) if u < a else Vector2(run_x.y, BARGE_ROW * T + u - a)
 	var run: float = Gen.W * T + 700.0
 	return Vector2(fposmod(sc.t * 17.0 + i * run / BARGES + 900.0, run) - 350.0, BARGE_ROW * T)
+
+func _barge_yaw(b: Vector2) -> float:
+	if not whole:
+		return 0.0
+	return PI * 0.5 if b.y > BARGE_ROW * T else (0.0 if run_x.y > run_x.x else PI)
+
+## Nothing sails on ice or lava, nor under the bridges' decks.
+func _afloat(b: Vector2) -> bool:
+	return not whole or (int(sc.map.get("liquid", 1)) != 5 and int(sc.map.surf[Gen.idx(int(b.x / T), int(b.y / T))]) == 7)
 
 func _fish_pos(i: int) -> Array:
 	var a: float = sc.t * 0.42 + i * TAU / FISH
 	var r := 84.0 + 14.0 * sin(sc.t * 0.7 + i * 2.0)
-	var p: Vector2 = sc.map.fountain + Vector2(cos(a) * r, sin(a) * r * 0.8)
+	var p: Vector2 = fountain + Vector2(cos(a) * r, sin(a) * r * 0.8)
 	return [p, 62.0 + 9.0 * sin(sc.t * 0.8 + i * 2.4), atan2(cos(a) * 0.8, -sin(a))]
 
 ## Height over the zero plane the traffic keeps: it doesn't follow the steps.
@@ -593,15 +629,15 @@ func _deck_z(row: float) -> float:
 	return sc.ground_lift(Vector2(Gen.W * T * 0.5, row * T))
 
 func draw(v):
-	for li in range((LANES[str(sc.map.district)] as Array).size()):
-		var gz := _deck_z(float(LANES[str(sc.map.district)][li][0]))
-		for k in range(LANE_CARS):
+	for li in range((LANES[str(sc.map.get("district", ""))] as Array).size()):
+		var gz := _deck_z(float(LANES[str(sc.map.get("district", ""))][li][0]))
+		for k in range(cars):
 			var c := _lane_pos(li, k)
 			var z: float = gz + float(c[1])
 			var at: Vector2 = c[0] - Vector2(0, z * v.view_tan)
 			if sc.visible_at(at, 50.0):
 				v.put(CARS[(li + k) % 3], c[0], 0.0 if int(c[2]) > 0 else PI, 1.5, Color(0, 0, 0, 1), z, c[0].y + 160.0)
-	for i in range(DRONES):
+	for i in range(drones):
 		var d := _drone_pos(i)
 		var gl: float = _deck_z(0.45 * Gen.H)
 		if sc.visible_at(d[0] - Vector2(0, (gl + d[1]) * v.view_tan), 40.0):
@@ -612,11 +648,11 @@ func draw(v):
 	for p in sc.map.get("globes", []):
 		if sc.visible_at(p, 90.0):
 			v.put("vx_cd_globe", p, fposmod(sc.t * 0.35, TAU), 1.0, Color(0, 0, 0, 1), sc.ground_lift(p) + 26.0 + sin(sc.t * 0.8) * 1.5, p.y + 0.5)
-	if str(sc.map.district) == "market":
+	if fishy:
 		for i in range(BARGES):
 			var b := _barge_pos(i)
-			if sc.visible_at(b, 120.0):
-				v.put("vx_cd_barge", b, 0.0, 1.25, Color(0, 0, 0, 1), 1.0 + sin(sc.t * 0.9 + i) * 0.6, b.y)
+			if sc.visible_at(b, 120.0) and _afloat(b):
+				v.put("vx_cd_barge", b, _barge_yaw(b), 1.25, Color(0, 0, 0, 1), 1.0 + sin(sc.t * 0.9 + i) * 0.6, b.y)
 		for i in range(FISH):
 			var f := _fish_pos(i)
 			if sc.visible_at(f[0], 70.0):
@@ -626,10 +662,10 @@ func draw(v):
 func shade(ci: CanvasItem):
 	var vt: float = sc.vox.view_tan
 	var tex: Texture2D = sc.blob()
-	for li in range((LANES[str(sc.map.district)] as Array).size()):
-		for k in range(LANE_CARS):
+	for li in range((LANES[str(sc.map.get("district", ""))] as Array).size()):
+		for k in range(cars):
 			_drop(ci, tex, _lane_pos(li, k)[0] + sun * 70.0, Vector2(38, 20), 0.95)
-	for i in range(DRONES):
+	for i in range(drones):
 		_drop(ci, tex, _drone_pos(i)[0] + sun * 50.0, Vector2(20, 14), 0.8)
 	for i in range(chans.size()):
 		var r: Rect2 = chans[i]
@@ -641,11 +677,11 @@ func shade(ci: CanvasItem):
 			if sc.visible_at(p, 70.0):
 				p.y -= sc.ground_lift(p) * vt
 				ci.draw_texture_rect(_glow(), Rect2(p - Vector2(56, 13), Vector2(112, 26)), false, Color(col.r, col.g, col.b, 0.3 * sin(u * PI)))
-	if str(sc.map.district) != "market":
+	if not fishy:
 		return
 	for i in range(BARGES):
 		var b := _barge_pos(i)
-		if sc.visible_at(b, 200.0):
+		if sc.visible_at(b, 200.0) and _afloat(b) and _barge_yaw(b) == 0.0:
 			ci.draw_texture_rect(tex, Rect2(b - Vector2(100, 24), Vector2(214, 72)), false, Color(1, 1, 1, 1))
 			for s in [-1.0, 1.0]:
 				for k in range(3):
