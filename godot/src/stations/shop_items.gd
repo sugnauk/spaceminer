@@ -113,6 +113,8 @@ static func zone_index(id: String) -> int:
 	return -1
 
 static func livery(z: int) -> Color:
+	if z < 0:
+		return Color("#8562bb")      # a place in the Oruun quarter (oruun_quarter.gd)
 	return SECTORS[int(ZONES[z].sector)].livery
 
 ## This system's culture (galaxy.culture), or {} when there is none.
@@ -817,6 +819,8 @@ func info(item: Dictionary) -> Dictionary:
 				d.lock = rf.paint_lock(hi, str(item.key))
 			d.model = "vx_ship_" + str(h.key)
 			d.scale = -16.0
+		"oruun":
+			preload("res://src/stations/oruun_quarter.gd").fill_info(d, item)
 		"shipdir":
 			# v0.85: says where the hulls this yard doesn't sell are sold
 			# (v0.91.1: medium and larger, on planets)

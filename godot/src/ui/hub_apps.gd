@@ -592,7 +592,7 @@ func _smuggling(body: VBoxContainer):
 ## Every hull on sale, by maker, with a route to the Sales Hall. Buying,
 ## renting and insuring happen there in person (proposal decision 2).
 func build_ships(body: VBoxContainer):
-	body.add_child(ui.wrap_lbl("Every hull on the market, bought in person. Station yards sell small ships; land at a capital city for medium and larger ones.", 8, Style.DIM, _w()))
+	body.add_child(ui.wrap_lbl("Every hull on the market, bought in person. Station yards sell small ships; land at a capital city for medium and larger ones. A few can't be bought, only earned.", 8, Style.DIM, _w()))
 	var by := {}
 	var order: Array = []
 	for i in range(g.db.data.HULLS.size()):
@@ -611,8 +611,8 @@ func build_ships(body: VBoxContainer):
 			var h: Dictionary = g.db.hull(i)
 			var own: bool = g.S.hull_owned.has(i)
 			var cls := str(h.get("cls", "S")).to_upper()
-			gr.add_child(_ship_card(i, Page.cell_w(gr), {"tag": "OWNED" if own else g.fmt(g.purchases.hull_cost(i)) + " CR", "tag_col": Style.GOOD if own else Style.GOLD,
-				"sub": str(h.get("role", "")), "tip": str(h.get("desc", "")),
+			gr.add_child(_ship_card(i, Page.cell_w(gr), {"tag": "OWNED" if own else g.laurels.tag(i) if g.laurels.earned_only(i) else g.fmt(g.purchases.hull_cost(i)) + " CR", "tag_col": Style.GOOD if own else Style.GOLD,
+				"sub": str(h.get("role", "")) if own or not h.has("earned") else str(h.earned), "tip": str(h.get("desc", "")) + ("" if own or g.hull_lock(i) == "" else "\n" + g.hull_lock(i)),
 				"chips": [[str(ui.w_ship.CLASS_NAMES.get(cls, cls)).capitalize(), Style.CYAN], ["Cargo %d" % int(h.get("cargo", 10)), Style.DIM], ["Speed %d" % int(200.0 * float(h.get("spd", 1.0))), Style.DIM]]}))
 
 # ----------------------------------------------------------------- craft
@@ -678,7 +678,7 @@ func _bp_card(grp: Array, w: float) -> PanelContainer:
 			next = b
 	var b0: Dictionary = best if not best.is_empty() else grp[0]
 	var kind := str(b0.kind)
-	var ic := str({"mod": BP_ICONS.get(str(b0.get("stat", "")), "module"), "weapon": "gun", "munition": "mag", "meal": "food"}.get(kind, "module"))
+	var ic := str({"mod": BP_ICONS.get(str(b0.get("stat", "")), "module"), "weapon": "gun", "munition": "mag", "hide": "hide", "meal": "food"}.get(kind, "module"))
 	var owned := not best.is_empty()
 	var d := {"icon": ic, "dim": not owned, "col": Style.CYAN if owned else Style.STEEL_LIGHT, "title": str(b0.name).get_slice(" Mk ", 0), "sub": str(b0.get("desc", ""))}
 	if grp.size() == 1:
@@ -691,7 +691,7 @@ func _bp_card(grp: Array, w: float) -> PanelContainer:
 		d.chips = chips
 	d.lines = []
 	if owned:
-		d.lines.append(["Needs " + (cr.ing_short(best) if kind == "meal" else cr.short_text(cr.mats_for(best))), Style.TEXT])
+		d.lines.append(["Needs " + (cr.ing_short(best) if kind in ["meal", "hide"] else cr.short_text(cr.mats_for(best))), Style.TEXT])
 	if not next.is_empty():
 		d.lines.append(["%s: %s" % ["Find it" if grp.size() == 1 else "Mk %s" % "I".repeat(int(next.mk)), cr.source_text(next)], Style.GOLD.darkened(0.15)])
 	return Page.card(ui, w, d)

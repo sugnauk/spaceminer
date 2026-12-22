@@ -1,11 +1,12 @@
 {
  "name": "vx_city_barrier",
  "voxel": 1.5,
- "w": 18,
- "h": 8,
+ "w": 34,
+ "h": 14,
  "pad": 1,
- "depth": 8,
+ "depth": 16,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

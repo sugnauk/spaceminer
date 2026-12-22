@@ -17,11 +17,11 @@ const VX_DIR := "res://assets/voxel/"
 ## interior, surface) loads when that mode is entered instead.
 const PLAN := ["vx_ship_", "vx_station", "vx_base_", "vx_crusher", "vx_refinery", "vx_drone_", "vx_unit_", "vx_struct_",
 	"vx_cargo", "vx_cs_", "vx_build_", "vx_hub_", "vx_link_", "vx_rust_", "vx_vharr_", "vx_concord_", "vx_war_",
-	"vx_wreck_", "vx_lm_", "vx_dec_", "vx_mega_"]
-const MODE_ART := {"station_interior": ["vx_int_", "vx_sh_", "vx_chr_", "vx_holo_", "vx_bot_"], "hangar": ["vx_int_", "vx_chr_", "vx_ship_", "vx_bot_"], "ship_aboard": ["vx_int_", "vx_chr_", "vx_ship_", "vx_bot_"]}
+	"vx_ore_", "vx_wreck_", "vx_lm_", "vx_dec_", "vx_mega_", "vx_veh_"]
+const MODE_ART := {"station_interior": ["vx_int_", "vx_sh_", "vx_chr_", "vx_folk_", "vx_holo_", "vx_bot_", "vx_emote_"], "hangar": ["vx_int_", "vx_chr_", "vx_folk_", "vx_ship_", "vx_bot_", "vx_emote_"], "ship_aboard": ["vx_int_", "vx_chr_", "vx_folk_", "vx_ship_", "vx_bot_", "vx_emote_"]}
 ## Rock images up to this size are cheap (about 2 ms) and are still built on
 ## the spot when a fragment appears; bigger ones always go through the loader.
-const SYNC_ROCK_N := 48
+const SYNC_ROCK_N := 56
 ## Rock images prepared before a planet is shown: those within this distance
 ## of the camera (the default play view is about 1,100 units across).
 const NEAR_ROCKS := 1000.0
@@ -119,12 +119,12 @@ static func list_sprites() -> Array:
 	return out
 
 func names_with(prefixes: Array) -> Array:
-	var out: Array = []
+	var out := {}
 	for p in prefixes:
 		for n in all_sprites:
-			if n.begins_with(p) and not n in out:
-				out.append(n)
-	return out
+			if n.begins_with(p):
+				out[n] = true
+	return out.keys()
 
 # ------------------------------------------------------------- requests
 
@@ -165,10 +165,11 @@ func want_space_art(wi := -1):
 	# the station ring and its furniture show on every planet (about 14 MB);
 	# faction ships and outposts come from what earlier visits learned
 	var base: Array = [vw.hull_name()] + names_with([vw.deck().hub_name(wi), "vx_base_deck_", "vx_base_lot_", "vx_base_bit_", "vx_base_plinth_", "vx_station_dish", "vx_crusher", "vx_cargo", "vx_refinery", "vx_drone_",
-		"vx_struct_", "vx_unit_", "vx_hub_", "vx_link_", "vx_dec_", "vx_mega_", "vx_fit_"])
+		"vx_struct_", "vx_hub_", "vx_link_", "vx_dec_", "vx_mega_", "vx_fit_", "vx_ore_"])
+	base.append_array(["vx_unit_freighter", "vx_unit_tanker_0"])      # trade traffic and the rescue tug
 	var w: Dictionary = g.S.worlds[wi]
 	for u in w.units:
-		base.append(vw.unit_name(str(g.db.unit(int(u.kind)).key)))
+		base.append_array(names_with([vw.unit_name(str(g.db.unit(int(u.kind)).key))]))      # with its frames and tools
 	for b in w.structures:
 		base.append(vw.struct_name(b))
 	base.append_array(learned.get("planet:" + str(wi), []))
@@ -209,11 +210,11 @@ func want_rocks(wi: int, at := Vector2.ZERO, radius := INF):
 			continue
 		var k: int = vw.variant(r)
 		if not vw.vols.has(k):
-			vw.volume(k)          # about 1 ms from the baked cache
+			vw.volume(k)          # a few ms from the baked cache
 		var vd: Dictionary = vw.vols[k]
-		var s: float = vw.rock_scale(r, vd)
-		var n := int(ceil(float(vd.s) * s)) + 2
-		want_rock(k, s, n)
+		for low in [false, true]:
+			var ft: Array = vw.rock_fit(float(r.size), vd, low)
+			want_rock(k, ft[1], ft[0])
 
 func want_rock(k: int, s: float, n: int):
 	var vw = g.vworld
@@ -229,7 +230,7 @@ func want_rock(k: int, s: float, n: int):
 		var id := WorkerThreadPool.add_task(func(): box[0] = vw.build_rock_image(vd, s, n), false, "rock image")
 		rock_wait[key] = {"id": id, "box": box}
 	else:
-		jobs.append(func(): vw.rock_cache[key] = ImageTexture.create_from_image(vw.build_rock_image(vd, s, n)); stats.rocks += 1)
+		jobs.append(func(): vw.keep_rock(key, vw.build_rock_image(vd, s, n)); stats.rocks += 1)
 
 # ---------------------------------------------------------------- shaders
 
@@ -321,7 +322,7 @@ func _process(dt: float):
 		rock_wait.erase(key)
 		var img = job.box[0]
 		if g.vworld and img is Image:
-			g.vworld.rock_cache[key] = ImageTexture.create_from_image(img)
+			g.vworld.keep_rock(key, img)
 			stats.rocks += 1
 		if Time.get_ticks_usec() - t0 > limit:
 			return

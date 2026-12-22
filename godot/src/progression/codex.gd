@@ -184,6 +184,10 @@ func visit_planet(wi: int):
 	else:
 		discover("sys_deep")
 
+## You walked into an Oruun quarter (oruun_quarter.gd).
+func meet_oruun():
+	discover("fac_oruun")
+
 func visit_site(kind: String):
 	discover("site_" + kind)
 	match kind:

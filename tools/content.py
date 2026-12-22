@@ -247,7 +247,15 @@ HULLS = [
  dict(key="gemini", name="Gemini", brand="WarTech Arms x Corvane Systems", cls="S", tier=1, role="Twin-fuselage heavy escort", price=55000, hp=1.7, shield=1.6, regen=1.1, cargo=8, spd=1.25, mass=11, thrust=1.7, turn=4.8, mining=0.6, tractor=1.0, scan=1.0, fuel=1.0, guns=["M", "M", "S"], turrets=[], mounts=3, drones=0, cool=1.0, energy=1.0, color="#c8323a", desc="Twin gun fuselages joined by a Corvane centre wing and cockpit pod."),
  dict(key="lancer", name="Lancer", brand="WarTech Arms", cls="M", tier=2, role="Heavy fighter", price=120000, hp=2.6, shield=2.4, regen=1.1, cargo=10, spd=1.2, mass=18, thrust=2.2, turn=4.2, mining=0.6, tractor=1.0, scan=0.9, fuel=0.9, guns=["L", "M", "M"], turrets=[], mounts=3, drones=0, cool=1.2, energy=1.25, gear="Missile racks and rocket pods", color="#c8323a", desc="WarTech armoured heavy fighter with a nose cannon and twin nacelles."),
  dict(key="nightjar", name="Nightjar", brand="Umbra Works", cls="M", tier=2, role="Stealth bomber", price=210000, hp=2.6, shield=2.2, regen=1.1, cargo=12, spd=1.15, mass=22, thrust=2.3, turn=3.4, mining=0.6, tractor=1.0, scan=1.1, fuel=1.2, guns=["M", "M", "L"], turrets=[], mounts=3, drones=0, cool=1.2, energy=1.25, gear="Bomb bay; low signature", stealth=True, color="#9a6cff", desc="Umbra flying-wing stealth bomber with buried engines and a bomb bay."),
- dict(key="skiff", name="Skiff", brand="Optimus Heavy Industries", cls="S", tier=1, role="Starter runabout", price=0, rebuy=5000, starter=True, hp=0.85, shield=0.85, regen=1.0, cargo=12, spd=1.05, mass=8, thrust=1.0, turn=4.6, mining=1.0, tractor=1.0, scan=1.0, fuel=0.9, guns=["S", "Sm"], turrets=[], mounts=2, drones=0, cool=1.0, energy=0.9, color="#f2c230", desc="Little Optimus ore runabout every new corporation is handed: a laser, a gun and a pocket-sized skip.")
+ dict(key="skiff", name="Skiff", brand="Optimus Heavy Industries", cls="S", tier=1, role="Starter runabout", price=0, rebuy=5000, starter=True, hp=0.85, shield=0.85, regen=1.0, cargo=12, spd=1.05, mass=8, thrust=1.0, turn=4.6, mining=1.0, tractor=1.0, scan=1.0, fuel=0.9, guns=["S", "Sm"], turrets=[], mounts=2, drones=0, cool=1.0, energy=0.9, color="#f2c230", desc="Little Optimus ore runabout every new corporation is handed: a laser, a gun and a pocket-sized skip."),
+ # v0.249 two small yards, and two hulls no yard sells: earned=(what the pilot
+ # is told) hands them out through careers/laurels.gd; `price` is their
+ # insured value. Values stay inside each class's old range (price_hulls).
+ dict(key="barnacle", name="Barnacle", brand="Tidewright Yards", cls="S", tier=1, role="Small salvager", price=23500, hp=1.5, shield=1.1, regen=1.0, cargo=26, spd=0.95, mass=14, thrust=1.3, turn=3.6, mining=0.8, tractor=1.3, scan=1.1, fuel=1.1, guns=["Sm"], turrets=[], mounts=1, drones=0, cool=1.1, energy=1.1, gear="Salvage claws", salvage=1.5, color="#2fa392", desc="Tidewright salvage boat with grabbing arms and a winch. The cheapest way into the wreck trade."),
+ dict(key="stevedore", name="Stevedore", brand="Tidewright Yards", cls="L", tier=3, role="Heavy hauler", price=371000, hp=4.6, shield=3.4, regen=0.9, cargo=320, spd=0.85, mass=52, thrust=2.7, turn=1.7, mining=0.6, tractor=1.3, scan=1.0, fuel=1.2, guns=["M", "M"], turrets=["M"], mounts=2, drones=0, cool=1.3, energy=1.5, gear="Six clamped freight drums", color="#2fa392", desc="Tidewright freighter: a bare spine whose ribs clutch six drums. The biggest hold short of a Leviathan."),
+ dict(key="sojourn", name="Sojourn", brand="Halcyon Coachworks", cls="L", tier=3, role="Luxury explorer", price=628500, hp=4.2, shield=4.4, regen=1.3, cargo=80, spd=1.2, mass=42, thrust=4.2, turn=2.4, mining=0.6, tractor=1.0, scan=1.7, fuel=2.2, guns=["M", "M"], turrets=["M"], mounts=2, drones=2, cool=1.6, energy=2.0, gear="Med bay and staterooms", medbay=True, color="#c23a3e", desc="Halcyon liner for one captain and a few guests: the longest legs of any ship, and a med bay on board."),
+ dict(key="outrider", name="Outrider", brand="System Security", cls="S", tier=1, role="Police interceptor", price=36000, earned="Finish 10 bounties, escorts or outlaw hunts", hp=1.4, shield=1.6, regen=1.3, cargo=6, spd=1.45, mass=10, thrust=1.6, turn=5.4, mining=0.6, tractor=0.9, scan=1.4, fuel=1.0, guns=["S", "S"], turrets=[], mounts=2, drones=0, cool=1.1, energy=1.15, gear="1 prisoner cell", cells=1, color="#4f8fe0", desc="A retired patrol interceptor, signed over by System Security to pilots who bring people in. Never sold."),
+ dict(key="gaff", name="Gaff", brand="Unregistered", cls="S", tier=1, role="Raider", price=33000, earned="Finish 10 raids, heists, prizes or smuggling runs", hp=1.7, shield=1.0, regen=1.0, cargo=18, spd=1.35, mass=11, thrust=1.7, turn=5.0, mining=0.6, tractor=1.4, scan=1.1, fuel=1.0, guns=["M", "S"], turrets=[], mounts=2, drones=0, cool=1.2, energy=1.15, gear="Boarding hook", color="#d8842c", desc="A pirate raider built from three wrecks and a grudge. Nobody sells one; the crews give it to their own.")
 ]
 
 # Fleet battles stage 1 (v0.196): ships are a long-term goal, priced by hours
@@ -643,6 +651,39 @@ CRAFT_MEALS = [
  dict(food="navbreakfast", name="Navigator's breakfast", tier=1, time=10, ing={"greens":1, "coffee":1, "bun":1}),
  dict(food="brawler", name="Brawler's feast", tier=2, time=15, ing={"greens":1, "burger":2}),
 ]
+# Animal parts (src/onfoot/loadout.gd LOOT; from src/planets/hunting.gd).
+# HUNT_VALUE has the same values and is checked against it by the tests.
+HUNT_VALUE = {"hide":60, "pelt":110, "chitin":90, "horn":80, "gland":120, "meat":25, "prime":420, "lumen":600, "trophy":1500}
+# Everyone knows these. item: suit:<slot>:<set> (suits.gd, personal.gd) or
+# medpen; ref: its shop price, 0 when it is never sold.
+CRAFT_HIDES = [
+ dict(key="med", item="medpen", n=2, name="Field medpens", ref=240, tier=1, time=8, loot={"gland":1},
+      desc="Two medpens, drawn from a bio gland."),
+ dict(key="pack", item="suit:pack:fieldpack", name="Field pack", ref=1800, tier=1, time=20, loot={"hide":10, "pelt":3, "horn":2},
+      desc="The same ten-slot pack the shops sell, sewn from hide."),
+ dict(key="ram_helmet", item="suit:helmet:ram", name="Ramhead helmet", ref=1440, tier=2, time=20, loot={"horn":6, "pelt":3},
+      desc="Medium helmet with great curled horns."),
+ dict(key="ram_torso", item="suit:torso:ram", name="Ramhead core", ref=3360, tier=2, time=30, loot={"pelt":8, "hide":8, "horn":4, "prime":1},
+      desc="Medium boarding mail under a thick fur ruff."),
+ dict(key="ram_legs", item="suit:legs:ram", name="Ramhead legs", ref=2160, tier=2, time=25, loot={"pelt":6, "hide":6, "horn":2},
+      desc="Medium leg mail lined with pelt."),
+ dict(key="stag_helmet", item="suit:helmet:stag", name="Wild Hunt helmet", ref=1380, tier=3, time=20, loot={"horn":3, "pelt":2, "prime":1},
+      desc="A light Mk III helmet under a stag skull and antlers."),
+ dict(key="stag_torso", item="suit:torso:stag", name="Wild Hunt core", ref=2750, tier=3, time=30, loot={"pelt":6, "hide":4, "prime":2},
+      desc="A light Mk III coat of pelts with a hunter's cape."),
+ dict(key="stag_legs", item="suit:legs:stag", name="Wild Hunt legs", ref=1930, tier=3, time=25, loot={"hide":6, "pelt":3, "prime":1},
+      desc="Light Mk III leg wraps."),
+ dict(key="hive_helmet", item="suit:helmet:carapace", name="Hive carapace helmet", ref=6600, tier=3, time=30, loot={"chitin":16, "horn":10, "lumen":2, "gland":4, "prime":1},
+      desc="A heavy Mk III helm of plated chitin."),
+ dict(key="hunter", item="suit:helmet:bounty", name="Hunter's helm", ref=0, tier=3, time=60, loot={"trophy":1, "prime":1, "horn":4},
+      desc="Never sold. The strongest shield of any helmet you can make, built round an alpha's skull."),
+ dict(key="weave", item="suit:torso:stealth", name="Shade weave", ref=0, tier=3, time=60, loot={"lumen":2, "prime":2, "gland":4},
+      desc="Never sold. A cloth that drinks light, spun from luminous organs: light, tough and quick on its feet."),
+]
+CRAFT_ROASTS = [
+ dict(food="huntroast", name="Hunter's roast", tier=1, time=12, loot={"meat":3}, ing={}),
+ dict(food="gamestew", name="Trapper's stew", tier=1, time=15, loot={"meat":2}, ing={"greens":1}),
+]
 CRAFT_STARTER = ["mod_speed_1", "mod_mining_1", "mun_missile", "meal_stirfry"]
 
 def build_crafting():
@@ -665,6 +706,12 @@ def build_crafting():
     for ml in CRAFT_MEALS:
         bps.append(dict(key="meal_" + ml["food"], kind="meal", food=ml["food"], name=ml["name"], desc="", tier=ml["tier"],
                         sources=["shop", "derelict", "mission"], price=400, mats={}, ing=ml["ing"], time=ml["time"]))
+    for h in CRAFT_HIDES:
+        bps.append(dict(key="hide_" + h["key"], kind="hide", item=h["item"], n=h.get("n", 1), ref=h["ref"], name=h["name"], desc=h["desc"], tier=h["tier"],
+                        sources=[], price=0, known=True, mats={}, loot=h["loot"], time=h["time"]))
+    for ml in CRAFT_ROASTS:
+        bps.append(dict(key="meal_" + ml["food"], kind="meal", food=ml["food"], name=ml["name"], desc="", tier=ml["tier"],
+                        sources=[], price=0, known=True, mats={}, loot=ml["loot"], ing=ml["ing"], time=ml["time"]))
     return dict(bps=bps, time_value=CRAFT_TIME_VALUE, mod_ref=MOD_REF, grade_k=MOD_GRADE_K, grade_ref=MOD_GRADE_REF,
                 slots=MOD_SLOTS, mat_scale=MOD_MAT_SCALE, starter=CRAFT_STARTER)
 
@@ -676,6 +723,7 @@ def craft_cost(bp, cls="S"):
     f = class_factor(cls) if bp["kind"] == "mod" else 1.0
     ms = MOD_MAT_SCALE[cls] if bp["kind"] == "mod" else 1.0
     v = sum(RES[int(k)][2] * -(-n * ms // 1) for k, n in bp["mats"].items())
+    v += sum(HUNT_VALUE[k] * n for k, n in bp.get("loot", {}).items())
     return v + bp["time"] * (f ** 0.5) * CRAFT_TIME_VALUE
 
 def shop_ref(bp, cls="S"):

@@ -2,7 +2,12 @@ extends SceneTree
 ## Dev tool (missions play item 7): lands on a planet surface job and saves
 ## a screenshot. Run under xvfb-run:
 ##   godot --path godot -s res://tools/planet_job_shot.gd -- out.png <job type> <spot> [night 0|1] [site kind]
-## job type: clear, bounty, rescue, salvage. spot:
+## job type: clear, bounty, rescue, salvage, or a hunt: hunt-alpha,
+## hunt-cull, hunt-hides (a sixth argument picks the biome). spot:
+##   prey      the quarry a little way off, waiting
+##   leap      a hunter crouched at you, one in the air, one dead
+##   skin      at a dead one, the prompt up
+##   loot      its loot screen
 ##   site      you beside your ship as you land
 ##   flare     a flare of yours burning ahead, guards in its light
 ##   theirs    a red flare of theirs over you
@@ -15,6 +20,7 @@ var game: Node
 var frame := 0
 var out := "/tmp/planet_job.png"
 var kind := "clear"
+var biome := ""
 var spot := "site"
 var night := true
 var site_kind := ""
@@ -28,7 +34,9 @@ func _initialize():
 	if args.size() >= 4:
 		night = args[3] != "0"
 	if args.size() >= 5:
-		site_kind = args[4]
+		site_kind = args[4] if args[4] != "-" else ""
+	if args.size() >= 6:
+		biome = args[5]
 	root.size = Vector2i(1600, 900)
 	var main: Node = load("res://main.tscn").instantiate()
 	root.add_child(main)
@@ -52,7 +60,7 @@ func _process(_dt: float) -> bool:
 				g.S.current = wi
 				for i in range(40):
 					var o: Dictionary = g.ground.surface_offer()
-					if not o.is_empty() and str(o.type) == kind and (site_kind == "" or str(g.sites.site(str(o.site_key)).kind) == site_kind):
+					if not o.is_empty() and _is_kind(g, o) and (site_kind == "" or str(g.sites.site(str(o.site_key)).kind) == site_kind):
 						m = o
 						break
 				if not m.is_empty():
@@ -83,11 +91,45 @@ func _process(_dt: float) -> bool:
 		return true
 	return false
 
+func _is_kind(g, o: Dictionary) -> bool:
+	if kind.begins_with("hunt-"):
+		return str(o.type) == "hunt" and str(o.hunt.mode) == kind.substr(5) and (biome == "" or load("res://src/planets/biomes.gd").key_of(g.sites.site(str(o.site_key))) == biome)
+	return str(o.type) == kind
+
+## Your quarry (hunting.gd) gathered in front of you.
+func _prey():
+	var h = sc.fauna.hunt
+	var q: Array = h.quarry()
+	if str(h.terms.mode) == "alpha":
+		q += sc.fauna.beasts.filter(func(a): return a.has("hp") and a.kind == h.terms.kind and not a.alpha)
+	var c: Vector2 = sc.clear_spot(sc.map.focus + Vector2(0, 280))
+	sc.player.p = c
+	sc.aim = Vector2(1, -0.25).normalized()
+	for i in range(mini(q.size(), 4)):
+		var a: Dictionary = q[i]
+		a.p = sc.clear_spot(c + [Vector2(120, -10), Vector2(80, -75), Vector2(95, 62), Vector2(190, -80)][i])
+		a.face = (c - a.p).angle()
+		a.wait = 99.0
+		a.merge({"st": "calm", "head": i == 2, "last": a.nm}, true)
+	if spot in ["leap", "skin", "loot"]:
+		q[0].merge({"st": "leap", "z": 7.0, "going": true, "walk": 1.0, "hp": q[0].max * 0.6}, true)
+		if q.size() > 1:
+			q[1].merge({"st": "wind", "head": true}, true)
+		for a in (q.slice(2, 4) if spot == "leap" else [q[0]]):
+			h.shot({"p": a.p - Vector2(30, 0), "v": Vector2(900, 0), "dmg": 9999.0, "life": 1.0, "from": c}, a.p + Vector2(10, 0))
+		if spot != "leap":
+			sc.player.p = sc.drops[-1].p + Vector2(-16, 14)
+			sc.aim = Vector2(1, -0.7).normalized()
+			sc.cam = sc.player.p
+	sc.calm = true
+
 func _set_up():
 	sc._dev_storm = 0.0           # clear weather for the shot
 	sc.player.p = sc.ramp_p + Vector2(0, -40)
 	sc.aim = Vector2(1, -0.4).normalized()
 	match spot:
+		"prey", "leap", "skin", "loot":
+			_prey()
 		"flare":
 			var p: Vector2 = sc.clear_spot(sc.map.focus + Vector2(0, 200))
 			sc.player.p = p
@@ -122,6 +164,8 @@ func _hold():
 	sc.player.hp = 9999.0
 	if spot in ["retreat", "spool"] and float(sc.xfil.get("qrf_t", -1.0)) > 0.05:
 		sc.xfil.qrf_t = 0.05          # their dropship now, not in 3.5 s
+	if spot == "loot" and frame == 130:
+		sc.open_drop(sc.drops[-1])
 	match spot:
 		"drop":
 			for d in sc.ships:

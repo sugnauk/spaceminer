@@ -3,11 +3,12 @@ extends SceneTree
 ## by personal.gd through the game's voxel shader at a near front-on angle.
 ##   godot --path godot -s res://tools/looks_sheet.gd -- out.png WHAT [face degrees]
 ## WHAT: hair, any part in personal.gd FACE (beard, head, nose, paint ...), hats,
-## clothes, legs, sets, or random (28 made-up faces in their own colours). Clothes and sets are drawn whole, the rest as a close-up.
+## clothes, legs, sets, oruun (the Oruun at work, dressed up, armoured and in robes), or random (28 made-up faces in their own colours). Clothes and sets are drawn whole, the rest as a close-up.
 
 const Voxel = preload("res://src/art/voxel.gd")
 const Personal = preload("res://src/onfoot/personal.gd")
 const Suits = preload("res://src/onfoot/suits.gd")
+const Oruun = preload("res://src/stations/oruun.gd")
 
 var out := "/tmp/looks.png"
 var what := "hair"
@@ -18,6 +19,7 @@ var per
 var cw := 24.0
 var ch := 24.0
 var cols := 6
+var layer_tints: Array = []
 
 func _initialize():
 	var a := OS.get_cmdline_user_args()
@@ -48,12 +50,22 @@ func _initialize():
 		"sets":
 			body = true
 			for k in Suits.SET_ORDER: add.call({"torso": k, "legs": k, "helmet": k})
+		"oruun":
+			body = true
+			for j in Oruun.JOBS: cells.append(Oruun.dressed(Oruun.JOBS[j].torso, Oruun.JOBS[j].legs, Oruun.JOBS[j].heads[0], 48 + cells.size() % 6, 54))
+			cells.append({"role": "singer", "head": "elder"})
+			for i in range(8): cells.append(Oruun.dressed(Oruun.TORSOS[i], Oruun.TROUSERS[i % 4], Oruun.FACES[i], 48 + i % 6, 54))
+			for i in range(6): cells.append(Oruun.dressed(Oruun.ARMOUR[i + 1], Oruun.ARMOUR[i + 1], (["warden"] + Oruun.FACES)[i], 48 + i, 54))
+			cells.append({"role": "kin", "head": "mauve"})
+			cells.append({"role": "tuner", "head": "tuner"})
+			for i in range(6): layer_tints.append([48 + i, ["#d03a8a", "#c8303a", "#d9a522", "#e0631c", "#1fa89a", "#3a8fd8"][i]])
+			layer_tints.append([54, "#5a6470"])
 		_:
 			for k in Personal.FACE[what]: add.call({what: k, "hair": "buzz" if what in ["ear", "jewel", "mark", "paint", "detail", "brow"] else "crop"})
 	if body:
 		ch = 48.0
 		cw = 32.0
-		cols = maxi(7, ceili(sqrt(cells.size() * 2.7)))
+		cols = 8 if what == "oruun" else maxi(7, ceili(sqrt(cells.size() * 2.7)))
 	else:
 		cw = 16.0
 		ch = 15.0
@@ -69,6 +81,8 @@ func _initialize():
 	root.add_child(layer)
 	for t in [[57, "#e8e8e8"], [58, "#e0b48e"], [59, "#6a4220"], [60, "#c8303a"], [61, "#c8303a"]]:
 		layer.set_tint(t[0], Color(t[1]), Personal.skin_shade(Color(t[1])) if t[0] == 58 else Color(0, 0, 0, 0))
+	for t in layer_tints:
+		layer.set_tint(t[0], Color(t[1]), Color(0, 0, 0, 0))
 	var rows := ceili(float(cells.size()) / cols)
 	var vs := root.get_visible_rect().size
 	var z := minf(vs.x / (cols * cw), vs.y / (rows * ch))
@@ -112,7 +126,9 @@ func _draw_all(v):
 		var p := Vector2((i % cols + 0.5) * cw, ((i / cols + 1) * ch - (4.0 if v.get_meta("body") else -15.0)) / sq)
 		var arg: Dictionary = cells[i]
 		var f := deg_to_rad(turn)
-		if v.get_meta("body"):
+		if what == "oruun":
+			Oruun.put(v, arg, "idle", p, f, 0.0, float(i))
+		elif v.get_meta("body"):
 			per.draw(v, p, f, 0.0, float(i), "idle", arg)
 		else:
 			Personal.draw_head(v, p, f, 0.0, float(i), arg)

@@ -1,0 +1,621 @@
+"""Galaxy at Large: FOLK, everyone on foot who isn't you or an enemy: crowds,
+shopkeepers, dock crew, engineers, medics, officers, prisoners. Run from the
+repo root:
+
+    python3 art/voxel/pipeline/folk.py [names or prefixes...]
+
+A person is three models, put together by godot/src/onfoot/folk.gd:
+  vx_folk_<job>_<legs>       boots to collar in one piece, no arms: idle, the
+                             four walk frames, sit, kneel
+  vx_folk_<job>_a_<arms>     the sleeves in one arm pose, with whatever the
+                             hands hold (mug, slate, box)
+  vx_folk_<job>_<fall1|down>  FALLERS, hurt: the whole person on the floor
+  vx_folk_head_<n>           a whole head: face, hair, beard, jewellery, hat
+
+So any arm pose goes with any legs, and heads turn on their own. Arms and
+heads are made standing; on a seat or a knee folk.gd lowers them.
+
+Colours: "orange" / "orange2" is each model's one live colour. On a body and
+its arms that is the cloth, on a head it is the skin, both picked from the
+wardrobe in folk.gd CLOTH and SKIN (voxel.gd cloth()), so one model does for
+many people.
+
+Dressing somebody else (another people, a new job): add a GARB entry, or call
+dress(job, legs) and sleeves(job, arms, hand="<material>") for the grids.
+The lists GARB, GROUPS and HEADS match folk.gd: test_folk checks them.
+"""
+import os
+import random
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import numpy as np  # noqa: E402
+
+import figure as F  # noqa: E402
+import heads as H  # noqa: E402
+import looks as L  # noqa: E402
+import suits as S  # noqa: E402
+import actions as A  # noqa: E402
+import voxlib as V  # noqa: E402
+from figure import X, Y, Z, figure, put  # noqa: E402
+
+M = V.M
+MASK = S.MASK
+AY = np.abs(Y)
+LEGS = ("idle", "walk0", "walk0h", "walk1", "walk1h", "sit", "kneel")
+BASE = ("idle", "walk0", "walk0h", "walk1", "walk1h", "sit")
+CHAT = ("talk0", "talk1", "fold", "hips", "drink0", "drink1", "slate0", "slate1", "lean")
+SERVE = ("wave0", "wave1", "point", "clasp")
+WORK = ("work0", "work1", "type0", "type1", "carry", "bound")
+
+# ----------------------------------------------------------------- the jobs
+# look: a garment and trousers from looks.py; else a garment of its own:
+#   shirt, sleeve (and its shade), cuff, hand: materials; legs: (main, shade);
+#   boots: (kind, main, cuff); roll: sleeves rolled to the elbow
+GARB = {
+    # townsfolk and travellers
+    "jacket": dict(look=("jacket", "jeans")),
+    "coat": dict(look=("coat", "slacks")),
+    "hoodie": dict(look=("hoodie", "cargos")),
+    "bomber": dict(look=("bomber", "track")),
+    "puffer": dict(look=("puffer", "jeans")),
+    "flannel": dict(look=("flannel", "cargos")),
+    "blazer": dict(look=("blazer", "slacks")),
+    "racer": dict(look=("racer", "track")),
+    "poncho": dict(look=("poncho", "cargos")),
+    "overalls": dict(look=("overalls", "jeans")),
+    "kaftan": dict(shirt="orange", sleeve=("orange", "orange2"), cuff="gold", hand="wood_warm2", legs=("gunmetal2", "dark"), boots=("cuff", "wood_warm2", "wood_warm")),
+    # people at work
+    "dockhand": dict(shirt="gunmetal", sleeve=("gunmetal", "gunmetal2"), cuff="hazard", hand="wood_warm2", legs=("opt_iron2", "dark"), boots=("cuff", "wood_warm2", "wood_warm")),
+    "engineer": dict(shirt="orange", sleeve=("orange", "orange2"), cuff="gunmetal2", hand="gunmetal2", legs=("orange", "orange2"), boots=("tall", "gunmetal2", "steel2")),
+    "medic": dict(shirt="helix_white", sleeve=("helix_white", "helix_white2"), cuff="helix_cyan", hand="helix_cyan", legs=("teal2", "gunmetal2"), boots=("tall", "helix_white2", "steel2")),
+    "chef": dict(shirt="white", sleeve=("white", "white2"), cuff="orange", hand="ivory2", legs=("gunmetal", "gunmetal2"), boots=("tall", "dark", "gunmetal")),
+    "barkeep": dict(shirt="ivory", sleeve=("ivory", "ivory2"), cuff="ivory2", hand="wood_warm2", legs=("gunmetal2", "dark"), boots=("cuff", "wood_warm2", "wood_warm"), roll=True),
+    "vendor": dict(shirt="fabric_oat", sleeve=("fabric_oat", "fabric_oat2"), cuff="fabric_oat2", hand="wood_warm2", legs=("bark", "bark2"), boots=("cuff", "wood_warm2", "wood_warm"), roll=True),
+    "armourer": dict(shirt="gunmetal", sleeve=("gunmetal", "gunmetal2"), cuff="wood_warm", hand="wood_warm2", legs=("gunmetal2", "dark"), boots=("tall", "gunmetal2", "brass")),
+    "clerk": dict(shirt="gunmetal2", sleeve=("gunmetal2", "dark"), cuff="orange", hand="white2", legs=("gunmetal2", "dark"), boots=("tall", "dark", "orange")),
+    "officer": dict(shirt="corv_navy", sleeve=("corv_navy", "corv_navy2"), cuff="teal", hand="dark", legs=("corv_navy2", "dark"), boots=("tall", "dark", "gunmetal")),
+    "pilot": dict(shirt="orange", sleeve=("orange", "orange2"), cuff="gunmetal2", hand="dark", legs=("orange", "orange2"), boots=("tall", "dark", "gunmetal")),
+    "inmate": dict(shirt="orange", sleeve=("orange", "orange2"), cuff="orange2", hand="bark", legs=("orange", "orange2"), boots=("flat", "gunmetal2", "gunmetal")),
+}
+# who can be hurt (your crew, marines, people you rescue), and who carries a gun
+FALLERS = ("dockhand", "engineer", "medic", "officer", "pilot")
+ARMED = ("officer", "pilot", "dockhand")
+# which arm poses each job is made in, on top of BASE and CHAT
+GROUPS = {
+    "dockhand": WORK, "engineer": WORK + SERVE, "medic": WORK + SERVE, "officer": WORK + SERVE, "pilot": WORK, "inmate": WORK,
+    "chef": SERVE + ("work0", "work1", "type0", "type1"), "barkeep": SERVE + ("type0", "type1"), "vendor": SERVE + ("type0", "type1", "carry"),
+    "armourer": SERVE + ("type0", "type1"), "clerk": SERVE + ("type0", "type1"),
+    "jacket": ("bound", "work1"), "hoodie": ("bound", "work1"), "flannel": ("bound", "work1"),
+    "coat": SERVE + ("type0", "type1"),             # keeps the shop nobody mentions
+}
+
+
+def poses(job):
+    return BASE + CHAT + GROUPS.get(job, ()) + (("rifle",) if job in ARMED else ())
+
+
+# ----------------------------------------------------------------- garments
+
+
+def _open(m, f, half, shirt, z0=15, z1=28):
+    """Open the top layer down the front to show a shirt."""
+    put(m, f.torso(z0, z1, g=2, x0=3) & (AY < half) & (X > 4), 0)
+    put(m, f.torso(z0, z1, g=1, x0=0) & (AY < half) & (X > 3) & (X < 4), shirt)
+
+
+def _apron(m, f, mat, edge, z0=4, top=24, w=4.5):
+    """An apron: a bib on straps, a skirt that hangs clear of the knees."""
+    fl = np.clip((15 - Z) / 11.0, 0, 1)
+    skirt = (X > 3.4 + 1.6 * fl) & (X < 4.6 + 1.6 * fl) & (AY < w + 1 + fl) & (Z > z0) & (Z < 15)
+    put(m, skirt, mat)
+    put(m, skirt & (Z < z0 + 1), edge)
+    put(m, f.torso(13, 17, g=1.99, x0=2.5) & (AY < w + 1.5), mat)
+    put(m, f.torso(16, top, g=2, x0=4, y0=-w, y1=w), mat)
+    put(m, f.torso(top - 1, top, g=2, x0=4, y0=-w, y1=w), edge)
+    put(m, f.torso(top, 28, g=1) & (np.abs(AY - 3.5) < 0.6), edge)
+    put(m, f.torso(15, 16, g=1), edge)
+    m.box(-6, -1, 14, -4, 2, 17, edge)                              # tied behind
+
+
+def _rope(m, f, mat):
+    put(m, f.torso(26, 28, g=1), mat)
+
+
+def _top(job, m, f):
+    """What goes over the shirt."""
+    T = f.torso
+    sym, box = S.sym, m.box
+    if job == "kaftan":
+        fl = np.clip((22 - Z) / 19.0, 0, 1)
+        hem = ((np.abs(X) / (4.4 + 2.4 * fl)) ** 3 + (AY / (6.0 + 1.8 * fl)) ** 3 < 1) & (Z > 3) & (Z < 22)
+        put(m, hem, "orange")
+        put(m, hem & (np.floor(np.arctan2(Y, X) * 6) % 3 == 0) & (Z < 14), "orange2")
+        put(m, hem & (Z < 5), "gold")
+        put(m, hem & (X > 2) & (AY < 1), "ivory")
+        put(m, T(20, 27, g=1), "orange")
+        S.sash(m, f, g=2, mat="ivory", mat2="ivory2")
+        shawl = ((np.abs(X) / 5.6) ** 3 + (AY / 7.6) ** 3 < 1) & (Z > 22 + AY * 0.35) & (Z < 28)
+        put(m, shawl, "ivory2")
+        put(m, shawl & (Z < 23.4 + AY * 0.35), "gold")
+        box(5, -1, 24, 7, 1, 26, "gold")
+        box(6, 0, 25, 7, 1, 26, "cyan_dim")
+    elif job == "dockhand":                      # hi-vis vest, radio, lashing straps
+        put(m, T(15, 27, g=1), "opt_yellow")
+        _open(m, f, 1.2, "gunmetal")
+        for z in (17, 22):
+            put(m, T(z, z + 1, g=1), "stencil", only_solid=True)
+        put(m, T(17, 27, g=1) & (np.abs(AY - 3.5) < 0.6), "stencil", only_solid=True)
+        S.belt(m, f, mat="wood_warm2", buckle="steel")
+        S.sash(m, f, mat="orange", mat2="orange2", z0=13, z1=14)
+        box(4, 3, 23, 6, 5, 26, "gunmetal2")
+        box(5, 4, 26, 6, 5, 29, "dark")
+        box(5, 3, 24, 7, 4, 25, "lamp_green")
+        S.seg(m, (5, -6, 13), (6, -7, 9), 1.0, "opt_iron")          # a cargo hook
+        S.seg(m, (6, -7, 9), (8, -7, 9), 0.9, "steel")
+    elif job == "engineer":                      # coveralls, harness, tools, a cable coil
+        put(m, T(14, 27, g=1), "orange")
+        put(m, T(16, 27, g=1, x0=4, y0=-0.6, y1=0.6), "gunmetal2")
+        put(m, T(17, 27, g=1) & (np.abs(AY - 4) < 1), "gunmetal")
+        put(m, T(21, 22, g=1), "stencil")
+        S.belt(m, f, mat="wood_warm2", buckle="steel")
+        box(5, 2, 9, 6, 3, 15, "steel")                             # spanner
+        box(5, 1, 8, 6, 4, 9, "steel")
+        box(5, -4, 10, 6, -3, 14, "hazard")                         # driver
+        S.rbox(m, -8, -4, 16, -5, 4, 26, "gunmetal")                # pack
+        box(-9, -3, 18, -8, 3, 24, "steel2")
+        r = np.hypot(Y, Z - 21)
+        put(m, (X < -8) & (X > -10) & (r < 3.4) & (r > 1.6), "copper")
+        box(-7, 3, 26, -6, 4, 32, "dark")
+        box(-7, 3, 32, -6, 4, 33, "lamp_amber")
+        box(5, 3, 23, 6, 5, 25, "cyan_dim")
+        S.collar(m, "orange2", "gunmetal2", z1=29)
+    elif job == "medic":                         # white coat, red cross, bag, scanner
+        put(m, T(14, 27, g=1), "helix_white")
+        S.tails(m, "helix_white", "helix_white2", z0=6)
+        _open(m, f, 1.6, "teal")
+        sym(m, 5, 1, 19, 5.9, 3, 27, "helix_white2")
+        for x0, x1 in ((5, 6), (-6, -5)):
+            c = 3.5 if x0 > 0 else 0.0
+            a = 1.6 if x0 > 0 else 3.0
+            put(m, (X > x0) & (X < x1) & (((np.abs(Y - c) < a) & (np.abs(Z - 23) < a / 3)) | ((np.abs(Y - c) < a / 3) & (np.abs(Z - 23) < a))), "war_red")
+        S.belt(m, f, mat="steel2", buckle="helix_cyan", pouches=False)
+        S.rbox(m, -2, -10, 10, 3, -7, 16, "helix_white2")           # the bag on their hip
+        box(0, -11, 12, 1, -10, 15, "war_red")
+        box(-1, -11, 13, 2, -10, 14, "war_red")
+        S.seg(m, (0, -7, 16), (0, 5, 28), 0.7, "steel2")
+        S.collar(m, "helix_white2", "teal", z1=29)
+        box(5, -5, 23, 6, -3, 25, "helix_glow")
+    elif job == "chef":                          # double-breasted whites, neckerchief, apron
+        put(m, T(14, 27, g=1), "white")
+        put(m, T(17, 27, g=1, x0=4, y0=-3.5, y1=-2.6), "white2")
+        _apron(m, f, "ivory", "orange", top=18, w=4.5)
+        for z in (20, 22, 24):
+            sym(m, 5, 1, z, 5.9, 2, z + 1, "gold")
+        _rope(m, f, "orange")
+        box(5, -1, 24, 6, 1, 27, "orange")
+        box(5, 3, 13, 7, 4, 18, "fabric_oat2")                      # a cloth over the string
+        S.seg(m, (3, -6.5, 15), (3, -7, 9), 0.8, "wood_warm")       # a spoon
+    elif job == "barkeep":                       # waistcoat, bow tie, bar apron
+        put(m, T(14, 25, g=1), "orange")
+        put(m, T(24, 27, g=1) & (AY > 2), "orange")
+        _open(m, f, 1.4, "ivory", z0=20)
+        put(m, T(15, 25, g=1, x1=-3), "gunmetal2")
+        for z in (16, 18):
+            box(5, 0, z, 5.9, 1, z + 1, "gold")
+        sym(m, 4, 0, 25, 6, 2, 27, "war_red2")
+        put(m, (X > 4.6) & (X < 5.8) & (np.abs(Y - 3 + (Z - 17) * 0.2) < 2) & (Z > 17) & (Z < 18), "gold")
+        fl = np.clip((14 - Z) / 9.0, 0, 1)
+        put(m, (X > 3.4 + fl) & (X < 4.6 + fl) & (AY < 6) & (Z > 5) & (Z < 15), "dark")
+        put(m, T(13, 15, g=1), "wood_warm2")
+        box(-6, 2, 10, -5, 5, 15, "ivory2")
+    elif job == "vendor":                        # shop apron with a full pocket
+        put(m, T(24, 27, g=1), "fabric_oat2")
+        _apron(m, f, "orange", "orange2")
+        put(m, T(17, 21, g=3, x0=4, y0=-3, y1=3), "orange2")
+        box(6, -2, 20, 7, -1, 23, "steel")
+        box(6, 0, 20, 7, 1, 24, "wood_warm")
+        box(6, 1, 20, 7, 2, 22, "lamp_amber")
+        S.collar(m, "fabric_oat", "fabric_oat2", z1=29)
+    elif job == "armourer":                      # hide apron, a plate shoulder, tools
+        put(m, T(22, 27, g=1), "gunmetal2")
+        _apron(m, f, "wood_warm2", "brass", z0=3, top=25, w=5)
+        for z in (18, 22):
+            sym(m, 6, 3, z, 6.9, 4, z + 1, "brass")
+        S.belt(m, f, mat="bark2", buckle="brass", g=2)
+        S.seg(m, (6, 5, 14), (6, 5.5, 8), 0.8, "wood_warm")         # hammer
+        box(5, 4, 14, 8, 8, 17, "steel2")
+        S.sash(m, f, g=2, mat="orange", mat2="orange2", z0=17, z1=18)
+    elif job == "clerk":                         # a rep's tunic, bright lapels, a badge
+        put(m, T(14, 27, g=1), "gunmetal2")
+        put(m, T(14, 27, g=1, x0=4, y0=-3, y1=-2), "orange")
+        put(m, T(13, 14, g=1), "orange")
+        S.tails(m, "gunmetal2", "orange", z0=10, z1=15, split=3)
+        _open(m, f, 1.2, "white", z0=22)
+        box(5, 0, 20, 5.9, 1, 26, "orange2")
+        sym(m, 4, 2, 24, 5.9, 4, 27, "orange")
+        S.collar(m, "gunmetal2", "orange", z1=30)
+        box(5, 3, 20, 6, 5, 23, "white")
+        box(5, 3, 22, 7, 5, 23, "helix_glow")
+        put(m, T(16, 17, g=1), "dark")
+        box(4, -1, 16, 5.9, 1, 17, "gold")
+    elif job == "officer":                       # station security, off the front line
+        put(m, T(14, 27, g=1), "corv_navy")
+        put(m, T(17, 26, g=2, x0=-9, gy=1), "gunmetal")
+        put(m, T(17, 26, g=2, gy=1) & (np.floor(Z) == 21), "gunmetal2")
+        put(m, T(25, 26, g=2, gy=1), "teal")
+        put(m, T(17, 26, g=2, x1=-4, y0=-4, y1=4) & (Z > 22) & (Z < 24), "ivory")
+        box(6, 2, 22, 7, 4, 25, "gold")
+        for y in (-4, -2):
+            box(6, y, 17, 8, y + 1.9, 20, "gunmetal2")
+        S.belt(m, f, mat="dark", buckle="steel")
+        box(-1, -9, 9, 3, -7, 16, "dark")                           # holster
+        box(-1, -9, 15, 1, -7, 18, "steel2")
+        box(3, 5, 25, 5, 7, 28, "dark")                             # shoulder mic
+        box(5, 5, 26, 6, 6, 27, "lamp_blue")
+        S.collar(m, "corv_navy2", "teal", z1=29)
+    elif job == "pilot":                         # flight suit, harness, hoses, neck ring
+        put(m, T(14, 27, g=1), "orange")
+        put(m, T(15, 27, g=1, x0=4, y0=-0.6, y1=0.6), "steel")
+        for z in range(15, 27):                                     # straps meeting at a round buckle
+            w = 1.0 + abs(z - 19) * 0.45
+            put(m, T(z, z + 1, g=2, gy=1) & (np.abs(AY - w) < 0.8) & (np.abs(X) > 4), "gunmetal2")
+        put(m, (X > 5) & (X < 7) & (np.hypot(Y, Z - 19.5) < 1.8), "brass")
+        put(m, T(26, 28, g=2), "steel2")
+        put(m, T(26, 27, g=2), "gunmetal")
+        S.seg(m, (5, 3, 26), (6.5, 4.5, 20), 0.8, "steel2")
+        S.seg(m, (6.5, 4.5, 20), (3, 6.5, 16), 0.8, "steel2")
+        box(5, -5, 22, 6, -3, 25, "ivory")
+        box(5, -5, 23, 6.4, -3, 24, "war_red")
+        F.emblem(m, 25, "ivory", face="back")
+        S.belt(m, f, mat="gunmetal2", buckle="steel")
+    elif job == "inmate":
+        put(m, T(14, 27, g=1), "orange")
+        put(m, T(16, 27, g=1, x0=4, y0=-0.6, y1=0.6), "orange2")
+        put(m, T(14, 15, g=1), "orange2")
+        put(m, T(21, 24, g=1, x0=4, y0=1.4, y1=5), "stencil")
+        for y in (2, 4):
+            box(5, y, 21.5, 5.9, y + 0.9, 23, "dark")
+        put(m, T(19, 25, g=1, x1=-4, y0=-4, y1=4), "stencil")
+        for y in (-3, -1, 1, 2):
+            box(-6, y, 20, -5, y + 0.9, 24, "dark")
+        S.collar(m, "orange2", "orange2", z1=28)
+
+
+_tops = {}
+
+
+def _solid(g):
+    return np.where(g == MASK, 0, g)
+
+
+def top(job):
+    """The trunk, dressed, standing."""
+    if job not in _tops:
+        d = GARB[job]
+        if "look" in d:
+            g = _solid(L.clothes(d["look"][0]).g)
+        else:
+            f, m = figure("idle"), F.model()
+            put(m, f.torso(13, 27), d["shirt"])
+            put(m, f.neck(), "ivory2" if d["shirt"] != "ivory" else "ivory")
+            _top(job, m, f)
+            g = S._finish(m, "folk_" + job, dapple=0.03).g
+        _tops[job] = g
+    return _tops[job]
+
+
+def dress(job, legs):
+    """Everything but the arms and the head."""
+    d = GARB[job]
+    f = figure(legs)
+    if "look" in d:
+        m = F.model()
+        m.g[:] = _solid(L.trousers(d["look"][1], legs).g)
+    else:
+        m, gap = F.model(), f.gap()
+        main, dark = d["legs"]
+        for l in f.legs:
+            put(m, l.band(0, 14.5) & gap, main)
+            put(m, l.band(8, 11, g=1) & gap, main)
+            put(m, l.band(8, 9, g=1) & gap, dark)
+            if job in ("engineer", "dockhand"):                     # knee pads
+                put(m, l.band(8, 10.6, g=1, u0=0) & gap, "gunmetal2" if job == "engineer" else "opt_iron")
+            elif job == "officer":
+                put(m, l.band(8, 14, g=1, w0=1) & gap & (np.abs(l.U) < 1), "teal2", only_solid=True)
+            elif job in ("clerk", "pilot", "inmate"):
+                put(m, l.band(8, 14, g=1, w0=1) & gap & (np.abs(l.U) < 1), "orange2", only_solid=True)
+        kind, boot, cuff = d["boots"]
+        S.boots(m, f, kind, boot, cuff)
+        put(m, f.torso(12.9, 15), main, only_empty=True)
+        m = S._finish(m, "folk_legs_" + job, dapple=0.03)
+    t = top(job)
+    if f.drop:                                                      # seated: the hips sit lower, long hems stay off the seat
+        low = np.zeros(t.shape, np.uint8)
+        low[:, :, :-f.drop] = t[:, :, f.drop:]
+        low[:, :, :13 - f.drop] = 0
+        t = low
+    m.g[t != 0] = t[t != 0]
+    return m
+
+
+# ------------------------------------------------------------- arms, hands
+
+
+def _held(m, pose):
+    """What the hands of a pose hold."""
+    hand = lambda side: F.Figure._act_arm(pose, side)[-1][1:4]  # noqa: E731
+    if pose.startswith("drink"):
+        x, y, z = hand(-1)
+        z = z + (1 if pose == "drink0" else 0)
+        m.box(int(x) + 1, int(y) - 2, int(z) - 2, int(x) + 4, int(y) + 1, int(z) + 2, "ivory")
+        m.box(int(x) + 1, int(y) - 2, int(z) - 1, int(x) + 4, int(y) + 1, int(z), "teal")
+        m.box(int(x) + 2, int(y) - 1, int(z) + 1, int(x) + 3, int(y), int(z) + 2, "bark2")
+    elif pose.startswith("slate"):
+        for i in range(9):                                          # tilted towards the face
+            z = 16 + i * 0.55
+            m.box(8 + i, -2, int(z), 9 + i, 5, int(z) + 1, "gunmetal2")
+            if 0 < i < 8:
+                m.box(8 + i, -1, int(z) + 1, 9 + i, 4, int(z) + 2, "engine_dim" if i % 3 else "cyan_dim")
+    elif pose == "carry":
+        S.rbox(m, 6, -6, 15, 15, 6, 23, "fabric_oat2")
+        m.box(6, -6, 18, 15, 6, 19, "orange", only_solid=True)
+        m.box(10, -6, 15, 11, 6, 23, "wood_warm", only_solid=True)
+        m.box(14, -3, 20, 15, 1, 22, "white", only_solid=True)
+
+
+def sleeves(job, pose, hand=None):
+    """The arms in this job's sleeves. hand: glove or skin material."""
+    d = GARB[job]
+    f = figure(pose)
+    if "look" in d:
+        m = L.sleeves(d["look"][0], pose)
+        if hand:
+            for l in f.arms:
+                put(m, l.band(9.9, 12.5) & (m.g != MASK), hand, only_solid=True)
+    else:
+        m = F.model()
+        main, dark = d["sleeve"]
+        g = hand or d["hand"]
+        for l in f.arms:
+            put(m, l.band(9.9, 26.1), main)
+            put(m, l.band(18.6, 19.6), dark)
+            put(m, l.band(9.9, 13), g)
+            if d.get("roll"):                                       # sleeves rolled over long gloves
+                put(m, l.band(12.9, 18), g)
+                put(m, l.band(17, 19.5, g=1), d["cuff"])
+            else:
+                put(m, l.band(12.5, 14.5, g=1), d["cuff"])
+            put(m, l.band(23.6, 26.1, g=1, w0=0), main)
+            if job == "medic":
+                put(m, l.band(20, 23, g=1), "helix_white2")
+                put(m, l.band(21, 22, g=1, w0=1), "war_red", only_solid=True)
+            elif job == "officer":
+                put(m, l.band(20, 23.5, g=1, w0=1) & (np.abs(l.U) < 1.6), "teal")
+                put(m, l.band(21, 22.5, g=1, w0=1) & (np.abs(l.U) < 1), "gold", only_solid=True)
+            elif job in ("engineer", "dockhand"):
+                put(m, l.band(20.5, 21.5, g=1, corner=False), "stencil")
+                put(m, l.band(17.5, 20, g=1, u1=0), "gunmetal2")
+            elif job == "pilot":
+                put(m, l.band(20, 23, g=1, w0=1) & (np.abs(l.U) < 1.6), "corv_navy")
+                put(m, l.band(21, 22, g=1, w0=1) & (np.abs(l.U) < 1), "white", only_solid=True)
+            elif job == "clerk":
+                put(m, l.band(24.8, 26.1, g=1, w0=0), "orange")
+            elif job == "kaftan":                                   # wide sleeves
+                put(m, l.band(14, 18.5, g=1), main)
+                put(m, l.band(14, 15.2, g=2, corner=True), "gold")
+            elif job == "barkeep":
+                put(m, l.band(21, 22, g=1), "orange2")
+            elif job == "inmate":
+                put(m, l.band(20, 21, g=1), "stencil")
+        if job == "armourer":
+            S._pad(m, f, 1, "plate", dict(main="steel2", main2="gunmetal2", trim="brass", cls=0))
+        m = S._finish(m, "folk_arm_" + job, dapple=0.02)
+        m = S.mask_body(m, pose, top(job))
+    if pose == "bound":
+        for l in f.arms:
+            put(m, l.band(11.5, 13.5, g=1), "steel")
+            put(m, l.band(12, 13, g=1.6), "cyan")
+    held = F.model()
+    _held(held, pose)
+    m.g[held.g != 0] = held.g[held.g != 0]
+    return m
+
+
+def crop(m):
+    """Cut the empty rim off a figure model (less to draw), feet and middle
+    kept where they were: "base" is the height of its lowest slice."""
+    ii, jj, kk = np.nonzero(m.g)
+    hx = int(max(F.SX // 2 - ii.min(), ii.max() + 1 - F.SX // 2))
+    hy = int(max(F.SY // 2 - jj.min(), jj.max() + 1 - F.SY // 2))
+    z0, z1 = int(kk.min()), int(kk.max()) + 1
+    out = V.Model(hx * 2, hy * 2, z1 - z0)
+    cx, cy = F.SX // 2, F.SY // 2
+    out.g = m.g[cx - hx:cx + hx, cy - hy:cy + hy, z0:z1].copy()
+    out.extra = dict(m.extra, base=z0)
+    return out
+
+
+# ------------------------------------------------------------------- heads
+
+HAIRS = {                         # a head's own hair colour and its shade
+    "black": ("umbra_black", "dark"), "dark": ("bark2", "umbra_black"), "brown": ("bark", "bark2"), "chestnut": ("wood_warm2", "bark"),
+    "ginger": ("rust2", "rusty"), "blond": ("ter_sand", "ter_path"), "straw": ("fabric_oat", "fabric_oat2"), "grey": ("ter_rego2", "ter_basalt"),
+    "white": ("ter_dust", "ter_rego1"), "teal": ("teal", "teal2"), "violet": ("umbra_violet", "corv_navy2"), "red": ("war_red2", "red_dark"),
+    "blue": ("blue2", "corv_navy"),
+}
+BARE = 40                         # heads without a hat: vx_folk_head_0 ..
+# job headgear, each on some faces of its own: vx_folk_head_<hat><n>
+HATS = {"hardhat": 6, "toque": 4, "peak": 5, "scrub": 4, "goggle": 5, "headset": 5, "cap": 4, "beanie": 3, "bandana": 3, "stetson": 2}
+HIS = ("buzz", "crop", "fade", "slick", "side", "curls", "afro", "undercut", "pomp", "mullet", "captain", "cornrows", "dreads", "topknot", "receding", "tonsure",
+       "flow", "twists", "viking", "")
+HERS = ("bob", "long", "bun", "braids", "pony", "waves", "curtains", "pixie", "shag", "hime", "spacebuns", "highpony", "halfup", "sidebraid", "ringlets", "crown",
+        "afro", "curls", "mohawk", "bigwave")
+SHORT = ("buzz", "crop", "fade", "bob", "long", "braids", "pony", "curtains", "")
+
+
+def person(seed, hat=""):
+    """One made-up face: the parts heads.py has, in likely combinations."""
+    r = random.Random("folk%s%d" % (hat, seed))
+    she = seed % 2 == 1
+    old = r.random() < 0.2
+    d = dict(
+        skin=r.choice(("slim", "oval", "heart", "round", "diamond") if she else ("round", "square", "long", "broad", "rugged", "chiselled", "heavy", "gaunt")),
+        lid=r.choice(("open", "almond", "lashes", "lashes", "wide") if she else ("open", "narrow", "stern", "sleepy", "open", "sad")),
+        eyes=r.choice(("brown", "dark", "hazel", "green", "blue", "grey", "brown", "honey", "ice")),
+        nose=r.choice(("straight", "button", "upturned", "sharp") if she else ("straight", "long", "broad", "hooked", "broken", "bulb")),
+        mouth=r.choice(("smile", "full", "level", "smirk") if she else ("level", "smile", "thin", "wide", "smirk", "frown")),
+        ear=r.choice(("round", "small", "round", "large")),
+        brow=r.choice(("arched", "thin", "straight") if she else ("straight", "heavy", "stern")),
+        hair=r.choice((SHORT if hat else HERS) if she else (SHORT if hat else HIS)),
+        colour=r.choice(("grey", "white")) if old else r.choice(("teal", "violet", "red", "blue") if r.random() < 0.14 else ("black", "black", "dark", "dark", "brown", "brown", "chestnut", "ginger", "blond", "straw")),
+    )
+    if she and d["hair"] in ("", "buzz", "fade"):
+        d["hair"] = "bob"
+    if not she and r.random() < 0.55:
+        d["beard"] = r.choice(("stubble", "tash", "goatee", "short", "full", "chops", "handlebar", "circle", "anchor", "braided"))
+    if old:
+        d["detail"] = "lines"
+    elif r.random() < 0.25:
+        d["detail"] = r.choice(("dimples", "moles", "weathered", "blush"))
+    if she and r.random() < 0.4:
+        d["paint"] = r.choice(("liner", "wing", "redlip", "plumlip", "azure"))
+    if r.random() < 0.22:
+        d["mark"] = r.choice(("scar", "freckles", "circuit", "plate", "tattoo", "star", "barcode"))
+    if r.random() < 0.3:
+        d["jewel"] = r.choice(("hoops", "stud", "cuffs", "nosering", "browring"))
+    if hat == "headset":
+        d["extra"] = "headset"
+    elif not hat and r.random() < 0.22:
+        d["extra"] = r.choice(("glasses", "shades", "optic", "monocle", "goggles", "patch"))
+    return d
+
+
+def _layer(m, part, to=None, keep=None):
+    g = np.where(part.g == MASK, 0, part.g)
+    if g.shape != m.g.shape:                                        # already cropped: back onto the full grid
+        full = np.zeros(m.g.shape, np.uint8)
+        ox, oy, oz = (H.SX - g.shape[0]) // 2, (H.SY - g.shape[1]) // 2, int(part.extra.get("base", 0))
+        full[ox:ox + g.shape[0], oy:oy + g.shape[1], oz:oz + g.shape[2]] = g
+        g = full
+    g = g.copy()
+    if to:
+        a, b = g == M["orange"], g == M["orange2"]
+        g[a], g[b] = M[to[0]], M[to[1]]
+    if keep is not None:
+        g[~keep] = 0
+    m.g[g != 0] = g[g != 0]
+
+
+def _hat(m, k):
+    """Work hats at the heads' own resolution. Returns where hair may show."""
+    P, box, crown = H.put, H.box, H.crown
+    r = np.hypot(H.X, H.Y)
+    if k == "hardhat":
+        s = crown(2.6, 71, 2.8)
+        P(m, s, "opt_yellow")
+        P(m, (((H.X - 1.5) / 13.0) ** 2 + (H.Y / 11.0) ** 2 < 1) & (H.Z > 70.4) & (H.Z < 72), "opt_yellow2")
+        P(m, crown(3.4, 72, 2.8) & (H.AY < 1.6), "stencil")
+        P(m, box(10, 13, -2, 2, 73, 77), "gunmetal2")
+        P(m, box(12, 14, -1, 1, 74, 76), "lamp_white")
+    elif k == "toque":
+        P(m, crown(1.8, 71, 3.0, top=75), "white2")
+        puff = (r < 8.6 + 0.8 * np.sin(np.arctan2(H.Y, H.X) * 7)) & (H.Z > 74) & (H.Z < 84 - (r > 8) * 1.5)
+        P(m, puff, "white")
+        P(m, puff & (np.floor(np.arctan2(H.Y, H.X) * 3.5) % 2 == 0) & (H.Z < 82), "white2")
+    elif k == "peak":
+        s = crown(2.0, 71, 3.0, top=77)
+        P(m, s, "corv_navy")
+        P(m, (((H.X + 0.8) / 9.8) ** 2 + (H.Y / 9.8) ** 2 < 1) & (H.Z > 76) & (H.Z < 78.6), "corv_navy")
+        P(m, crown(2.4, 71, 3.0, top=73.4), "teal")
+        P(m, ((H.X / 12.4) ** 2 + (H.Y / 8.4) ** 2 < 1) & (H.X > 7) & (H.Z > 70) & (H.Z < 71.4), "dark")
+        P(m, box(9, 12, -1.6, 1.6, 74, 78), "gold")
+    elif k == "scrub":
+        s = crown(1.7, 70.5, 3.0)
+        P(m, s, "teal")
+        P(m, s & (H.Z < 72), "teal2")
+        P(m, box(9, 11, -1, 1, 73, 76) | box(9, 11, -2, 2, 74, 75), "white")
+    elif k == "goggle":                                             # pushed up on the brow
+        band = H.skull(1.4) & ~H.skull(0.2) & (H.Z > 71) & (H.Z < 74)
+        P(m, band, "wood_warm2")
+        for y in (-3.4, 3.4):
+            q = np.hypot(H.Y - y, H.Z - 73)
+            P(m, (H.X > 6) & (H.X < 11.4) & (q < 3.3), "brass")
+            P(m, (H.X > 10) & (H.X < 11.4) & (q < 2.2), "cyan_dim")
+        P(m, box(8, 10.6, -1, 1, 72, 74), "gunmetal")
+        return None
+    return H.Z < 71
+
+
+HAT_CLOTH = {"cap": ("gunmetal", "gunmetal2"), "beanie": ("war_red2", "red_dark"), "bandana": ("teal2", "corv_navy"), "stetson": ("wood_warm2", "bark2")}
+
+
+def head(seed, hat=""):
+    d = person(seed, hat)
+    m = H.model()
+    skin, hair = None, HAIRS[d["colour"]]
+    _layer(m, H.skin(d["skin"]), skin)
+    for key, fn, col in (("ear", H.ear, skin), ("nose", H.nose_part, skin), ("mouth", H.mouth, skin), ("detail", H.skin_detail, skin), ("paint", H.paint, skin),
+                         ("mark", H.mark, skin), ("eyes", H.eyes, skin), ("lid", H.lid, skin), ("brow", H.brow, hair), ("beard", H.beard, hair)):
+        if d.get(key):
+            _layer(m, fn(d[key]), col)
+    show = None
+    if hat in ("hardhat", "toque", "peak", "scrub"):
+        show = H.Z < 71
+    elif hat in HAT_CLOTH:
+        show = H.Z < 72
+    if d["hair"]:
+        _layer(m, H.hair(d["hair"]), hair, show)
+    if d.get("jewel"):
+        _layer(m, H.jewel(d["jewel"]))
+    if d.get("extra") and not (hat and d["extra"] != "headset"):
+        _layer(m, H.extra(d["extra"]), ("gunmetal", "gunmetal2"))
+    if hat in HAT_CLOTH:
+        _layer(m, H.hat(hat), HAT_CLOTH[hat])
+    elif hat and hat != "headset":
+        _hat(m, hat)
+    if d["hair"] and (m.g[:, :, :52] != 0).any():                    # long hair: the back hides it from the front
+        t = H.trunk()
+        m.g[t & (m.g == 0)] = MASK
+        return H.crop(m, body=True)
+    return H.crop(m)
+
+
+def fallen(job, how):
+    """Somebody down, in one piece: the skin is baked, the cloth is not."""
+    pose, deg, sag = A.FALLS[how]
+    g = dress(job, pose).g.copy()
+    h = A._half(head(FALLERS.index(job)))
+    h = np.where(h == M["orange"], M["ter_path"], np.where(h == M["orange2"], M["wood_warm"], h))
+    for part in (_solid(sleeves(job, pose).g), h):
+        g[part != 0] = part[part != 0]
+    return A.tip(g, deg, sag)
+
+
+MODELS = {}
+for _j in GARB:
+    for _p in LEGS:
+        MODELS["vx_folk_%s_%s" % (_j, _p)] = (lambda j=_j, p=_p: crop(dress(j, p)))
+    for _p in poses(_j):
+        MODELS["vx_folk_%s_a_%s" % (_j, _p)] = (lambda j=_j, p=_p: crop(sleeves(j, p)))
+for _j in FALLERS:
+    for _p in ("fall1", "down"):
+        MODELS["vx_folk_%s_%s" % (_j, _p)] = (lambda j=_j, p=_p: fallen(j, p))
+for _i in range(BARE):
+    MODELS["vx_folk_head_%d" % _i] = (lambda i=_i: head(i))
+for _h, _n in HATS.items():
+    for _i in range(_n):
+        MODELS["vx_folk_head_%s%d" % (_h, _i)] = (lambda h=_h, i=_i: head(i, h))
+
+
+def main():
+    want = [a for a in sys.argv[1:] if not a.startswith("--")]
+    todo = [n for n in MODELS if not want or any(n.startswith(w) for w in want)]
+    for n in todo:
+        MODELS[n]().export(n, blend=False, preview=False)
+    print("built", len(todo))
+
+
+if __name__ == "__main__":
+    main()

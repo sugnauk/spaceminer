@@ -1,11 +1,13 @@
 {
  "name": "vx_cd_planter_v2",
  "voxel": 1.5,
- "w": 50,
- "h": 20,
+ "w": 98,
+ "h": 38,
  "pad": 1,
- "depth": 15,
+ "depth": 30,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5,
+ "true_shade": true
 }

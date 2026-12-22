@@ -1,11 +1,12 @@
 {
  "name": "vx_city_pipes_wall",
  "voxel": 1.5,
- "w": 50,
- "h": 8,
+ "w": 98,
+ "h": 16,
  "pad": 1,
- "depth": 22,
+ "depth": 43,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

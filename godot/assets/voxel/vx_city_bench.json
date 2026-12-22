@@ -1,11 +1,13 @@
 {
  "name": "vx_city_bench",
  "voxel": 1.5,
- "w": 30,
- "h": 12,
+ "w": 58,
+ "h": 26,
  "pad": 1,
- "depth": 8,
+ "depth": 20,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5,
+ "true_shade": true
 }

@@ -1,18 +1,19 @@
 {
  "name": "vx_sh_flares",
  "voxel": 1.5,
- "w": 20,
- "h": 14,
+ "w": 38,
+ "h": 28,
  "pad": 1,
- "depth": 12,
+ "depth": 25,
  "volume_atlas": true,
  "anchors": {
   "lights": [
    [
     0.75,
-    6.75
+    7.8
    ]
   ]
  },
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

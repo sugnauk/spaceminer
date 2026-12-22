@@ -1,0 +1,20 @@
+{
+ "name": "vx_sc_crv_seat",
+ "voxel": 1.5,
+ "w": 28,
+ "h": 30,
+ "pad": 1,
+ "depth": 36,
+ "volume_atlas": true,
+ "anchors": {
+  "seat": [
+   [
+    0.0,
+    -3.0
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.5,
+ "facing": "-y"
+}

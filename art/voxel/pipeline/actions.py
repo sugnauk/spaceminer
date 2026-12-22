@@ -10,7 +10,6 @@ People (on figure.py's ACT poses, so every outfit and armour set has them):
                                 manifest's "off" is how far behind their feet
                                 the middle of the model is (world units)
   vx_act_foe_<look>_<up|bound>  bosses: on their knees, hands up, then tied
-  vx_act_crew_<fall1|down>      your crew, hurt
 In the hands (same space as the figure, drawn on the person's own spot):
   vx_act_tool_<cutter|drill>, vx_act_low_<torch|blade>_<0|1>, vx_act_baton_<0|1>,
   vx_act_medpen, vx_act_snack, vx_act_slate, vx_act_cuffs
@@ -145,21 +144,6 @@ def _half(m):
     k = min(F.SZ, out.shape[2])
     big[ox:ox + out.shape[0], oy:oy + out.shape[1], :k] = out[:, :, :k]
     return big
-
-
-def crew(how):
-    """The crew member of gait.gd crew(), in one piece so they can fall."""
-    pose, deg, sag = FALLS[how]
-    g = np.zeros((F.SX, F.SY, F.SZ), np.uint8)
-    for part in (solid(C.body(pose)), solid(S.torso("dockhand")), solid(S.arms("dockhand", pose)), _half(H.head("round")), _half(H.hair("crop"))):
-        g = np.where(part != 0, part, g)
-    # one livery slot for all: skin and hair keep their own colours
-    skin = _half(H.head("round"))
-    g[(skin == M["orange"])] = M["ter_path"]
-    g[(skin == M["orange2"])] = M["wood_warm"]
-    hr = _half(H.hair("crop"))
-    g[hr != 0] = M["wood_warm2"]
-    return tip(g, deg, sag)
 
 
 def cuffs(m):
@@ -660,8 +644,6 @@ def _all():
         if k.endswith("_boss") and E.LOOKS[k]["hold"]:
             for h in ("up", "bound"):
                 out["vx_act_foe_%s_%s" % (k, h)] = lambda k=k, h=h: foe(k, h)
-    for h in ("fall1", "down"):
-        out["vx_act_crew_" + h] = lambda h=h: crew(h)
     out["vx_act_tool_cutter"] = tool_cutter
     for k in (0, 1):
         out["vx_act_tool_drill_%d" % k] = lambda k=k: tool_drill(k)

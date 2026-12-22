@@ -1,11 +1,12 @@
 {
  "name": "vx_cd_stack",
  "voxel": 1.5,
- "w": 58,
- "h": 28,
+ "w": 114,
+ "h": 54,
  "pad": 1,
- "depth": 43,
+ "depth": 85,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

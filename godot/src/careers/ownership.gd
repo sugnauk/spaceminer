@@ -50,7 +50,7 @@ func is_starter(i: int) -> bool:
 
 ## Whether you may own more than one of this hull.
 func multi(i: int) -> bool:
-	return MULTI.has(_cls(i)) and not is_starter(i)
+	return MULTI.has(_cls(i)) and not is_starter(i) and not g.laurels.earned_only(i)
 
 func spares(i: int) -> int:
 	return int(st().spares.get(str(i), 0))
@@ -85,6 +85,8 @@ func spare_lock(i: int) -> String:
 		return "Buy the first one"
 	if g.purchases.rentals.is_rented(i):
 		return "You are renting this one"
+	if g.laurels.earned_only(i):
+		return "Earned, not sold: one is all you get"
 	if not multi(i):
 		return "Large ships and capitals: one of each" if not is_starter(i) else "The starter is free: one is enough"
 	if copies(i) >= MAX_COPIES:

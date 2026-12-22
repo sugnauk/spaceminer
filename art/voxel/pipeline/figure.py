@@ -48,6 +48,11 @@ ARM_POSES = LEG_POSES + ("aim", "rifle")
 ACT_LEGS = ("kneel", "slide")
 LOW_ARMS = ("work0", "work1", "bound", "up")
 ACT_ARMS = LOW_ARMS + ("type0", "type1", "swing0", "swing1", "heal", "load", "loadp")
+# How people who aren't fighting stand about (folk.py builds them,
+# onfoot/folk.gd plays them): talking with the hands, arms folded, hands on
+# hips, a mug in the right hand, a slate in the left, a wave, showing you
+# something, a box in both arms, hands clasped, elbows on a rail.
+FOLK_ARMS = ("talk0", "talk1", "fold", "hips", "drink0", "drink1", "slate0", "slate1", "wave0", "wave1", "point", "carry", "clasp", "lean")
 LOW = ("sit",) + ACT_LEGS + LOW_ARMS             # everything above the hips is lower
 SIT_DROP = 6                     # seated, everything above the hips sits lower
 
@@ -171,7 +176,7 @@ class Figure:
         for side in (1, -1):
             y = 7.5 * side
             dz = -float(self.drop)
-            if pose in ACT_ARMS:
+            if pose in ACT_ARMS + FOLK_ARMS:
                 j = self._act_arm(pose, side)
             elif pose == "sit" or pose in ACT_LEGS:
                 j = [(26, 0, y, 20, 2, 1.5), (19, 0, y, 13, 2, 1.5), (10, 9, y, 11, 1.5, 1.5)]
@@ -210,6 +215,29 @@ class Figure:
             return arm((-3, 8, 19), (-5, 7.5, 12)) if side > 0 else arm((5, 6.5, 24), (15, 1.5, 21))
         if pose == "heal":
             return arm((0, 7.5, 19), (2, 7.5, 10)) if side > 0 else arm((4, 9.5, 21), (6, 3.5, 28))
+        rest = arm((-0.4, 7.5, 19), (1.0, 7.5, 10))
+        if pose == "talk0":
+            return arm((1, 8, 18), (8, 6, 17)) if side > 0 else arm((3, 8.5, 19), (9, 7.5, 24))
+        if pose == "talk1":
+            return arm((3, 9, 19), (8, 10, 23)) if side > 0 else arm((2, 8.5, 18), (9, 6, 19))
+        if pose == "fold":
+            return arm((3, 8.5, 18), (6, -2.5, 21)) if side > 0 else arm((3, 8.5, 18), (7, -2.5, 18.5))
+        if pose == "hips":
+            return arm((-2, 12, 19), (1.5, 7, 15))
+        if pose in ("drink0", "drink1"):
+            return rest if side > 0 else (arm((2, 8, 18), (9, 4.5, 19)) if pose == "drink0" else arm((4, 9.5, 21), (7, 3.5, 27)))
+        if pose in ("slate0", "slate1"):
+            return arm((2, 7.5, 18), (9, 3.5, 18)) if side > 0 else arm((2, 8, 19), (9, 0.5, 23) if pose == "slate0" else (10, 2.5, 21))
+        if pose in ("wave0", "wave1"):
+            return rest if side > 0 else arm((1, 11, 27), (1.5, 9 if pose == "wave0" else 14, 36))
+        if pose == "point":
+            return rest if side > 0 else arm((6, 8, 25), (15, 7.5, 24))
+        if pose == "carry":
+            return arm((2, 8.5, 17), (9, 6, 16))
+        if pose == "clasp":
+            return arm((1, 8, 18), (7, 1, 16))
+        if pose == "lean":
+            return arm((4, 8.5, 20), (12, 5, 19))
         if side > 0:                                      # load, loadp: at the belt
             return arm((-1, 8.5, 19), (3, 6.5, 13))
         if pose == "loadp":

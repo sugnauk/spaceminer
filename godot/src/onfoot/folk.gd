@@ -1,0 +1,183 @@
+extends RefCounted
+## Everyone on foot who isn't you or an enemy: how they are dressed, what
+## their hands are doing and where they look. Drawing only: scenes keep moving
+## their own people and pass them here.
+##
+##   var who := Folk.of(n, "vendor", 12)      # made once, kept on n as n.folk
+##   Folk.draw(v, who, p, face, lift, order, walked, moving, arms, legs, turn)
+##
+## Someone is {job, cloth, skin, head, seed}. Models are vx_folk_* from
+## art/voxel/pipeline/folk.py: body and legs, arms (any arm pose goes with any
+## legs), and a head that turns by itself. JOBS, HATTED and BARE match it
+## (test_folk). Colours are wardrobe.gd's, so no scene tint slots are used.
+##
+## doing() picks the hands for an activity from the clock and the person's
+## seed: people talk with their hands, sip, read a slate, fold their arms.
+## who.gun (a personal.gd WEAPONS key) puts a long gun in the hands of the
+## jobs in ARMED; FALLERS have models for lying hurt on the floor.
+
+const Wardrobe := preload("res://src/art/wardrobe.gd")
+
+const TOWN := ["jacket", "coat", "hoodie", "bomber", "puffer", "flannel", "blazer", "racer", "poncho", "overalls", "kaftan"]
+const JOBS := TOWN + ["dockhand", "engineer", "medic", "chef", "barkeep", "vendor", "armourer", "clerk", "officer", "pilot", "inmate"]
+const BARE := 40                   # heads without a hat
+## Work headgear, how many faces wear it, and who has it on (the rest of the
+## time they are bareheaded): job -> [headgear, share].
+const HATTED := {"hardhat": 6, "toque": 4, "peak": 5, "scrub": 4, "goggle": 5, "headset": 5, "cap": 4, "beanie": 3, "bandana": 3, "stetson": 2}
+const HATS := {"dockhand": ["hardhat", 0.8], "chef": ["toque", 1.0], "officer": ["peak", 0.8], "medic": ["scrub", 0.5], "engineer": ["goggle", 0.7],
+	"armourer": ["goggle", 0.6], "clerk": ["headset", 0.6], "pilot": ["headset", 0.6], "vendor": ["cap", 0.4], "barkeep": ["bandana", 0.3],
+	"hoodie": ["beanie", 0.3], "puffer": ["beanie", 0.3], "flannel": ["cap", 0.3], "racer": ["cap", 0.3], "poncho": ["stetson", 0.5], "jacket": ["bandana", 0.2]}
+## Cloth some jobs always wear.
+const UNIFORM := {"inmate": [Wardrobe.ORANGE], "engineer": [18, 6, 13, 1], "pilot": [4, 13, 14, 3], "chef": [0, 5, 7]}
+const FALLERS := ["dockhand", "engineer", "medic", "officer", "pilot"]
+const ARMED := ["officer", "pilot", "dockhand"]
+const LOW := ["sit", "work0", "work1", "bound", "up"]    # arm poses made low already
+const DROP := 4.5                  # seated or kneeling: arms and head this much lower (world units)
+const TURN_MAX := 1.0              # how far a head turns on its shoulders
+
+## Shopkeepers by shop (shop_items.gd ZONES id); anyone else is a vendor.
+const KEEPERS := {"contracts": "clerk", "hidden": "coat", "yard": "clerk", "law": "officer", "cafe": "barkeep", "noodles": "chef", "grill": "chef", "bar": "barkeep",
+	"food2": "chef", "barber": "barkeep", "threads": "clerk", "helmets": "armourer", "armour": "armourer", "guns": "armourer", "pharmacy": "medic",
+	"outfit": "engineer", "outfit2": "engineer", "gear": "engineer", "systems": "engineer", "ordnance": "armourer", "haulers": "clerk", "paint": "engineer"}
+
+static func make(job: String, seed_: int, cloth := -1) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([job, seed_])
+	if job == "town":
+		job = TOWN[rng.randi() % TOWN.size()]
+	var c := cloth
+	if c < 0:
+		var own: Array = UNIFORM.get(job, [])
+		c = int(own[rng.randi() % own.size()]) if not own.is_empty() else rng.randi() % 18
+	var head := str(rng.randi() % BARE)
+	if HATS.has(job) and rng.randf() < float(HATS[job][1]):
+		head = str(HATS[job][0]) + str(rng.randi() % int(HATTED[HATS[job][0]]))
+	return {"job": job, "cloth": c, "skin": rng.randi() % Wardrobe.SKIN.size(), "head": head, "seed": rng.randi() % 100000}
+
+## The person kept on n (made the first time they are asked for).
+static func of(n: Dictionary, job := "dockhand", seed_ := 0) -> Dictionary:
+	if not n.has("folk"):
+		n["folk"] = make(job, seed_)
+	return n.folk
+
+## The same with a rifle in their hands (ARMED jobs).
+static func armed(job: String, seed_: int, cloth := -1) -> Dictionary:
+	var who := make(job, seed_, cloth)
+	who["gun"] = "rifle"
+	return who
+
+## The wardrobe cloth nearest a colour (a shop's or a maker's own).
+static func near(c: Color) -> int:
+	var best := 0
+	var bd := INF
+	for i in range(Wardrobe.CLOTH.size()):
+		var w := Color(str(Wardrobe.CLOTH[i][0]))
+		var d := absf(angle_difference(w.h * TAU, c.h * TAU)) * minf(w.s, c.s) * 2.0 + absf(w.s - c.s) * 0.5 + absf(w.v - c.v) * 0.4
+		if d < bd:
+			bd = d
+			best = i
+	return best
+
+static func keeper_job(shop: String) -> String:
+	return str(KEEPERS.get(shop, "vendor"))
+
+# --------------------------------------------------------------- what they do
+
+## A steady random number 0..1 for a person at beat k.
+static func dice(who: Dictionary, k: int) -> float:
+	return float(posmod(hash([who.seed, k]), 10007)) / 10007.0
+
+## The arms for an activity at time t ("" leaves them at their sides).
+static func doing(who: Dictionary, what: String, t: float) -> String:
+	var tt := t + float(who.seed % 977) * 0.37
+	var spell := int(tt / 7.0)                       # they change their mind every 7 s
+	var r := dice(who, spell)
+	match what:
+		"talk":
+			# take turns: a spell of talking, a spell of listening
+			var beat := int(tt * 1.7)
+			if dice(who, int(tt / 3.5) + 500) < 0.55:
+				return "talk%d" % (int(dice(who, beat + 900) * 2.0))
+			return "fold" if r < 0.35 else ("hips" if r < 0.55 else "")
+		"sit":
+			if r < 0.4:
+				return _sip(tt)
+			return "talk%d" % (int(tt * 1.5) % 2) if r < 0.6 else ("slate%d" % (int(tt * 2.2) % 2) if r < 0.75 else "")
+		"lean":
+			return "lean" if r < 0.7 else _sip(tt)
+		"browse":
+			return "fold" if r < 0.3 else ("slate%d" % (int(tt * 2.2) % 2) if r < 0.5 else ("hips" if r < 0.65 else ""))
+		"watch":
+			return "fold" if r < 0.45 else ("hips" if r < 0.6 else (_sip(tt) if r < 0.75 else ""))
+		"queue":
+			return "slate%d" % (int(tt * 2.2) % 2) if r < 0.35 else ("fold" if r < 0.6 else "")
+		"serve":
+			return "type%d" % (int(tt * 4.0) % 2) if r < 0.35 else ("fold" if r < 0.55 else ("slate%d" % (int(tt * 2.2) % 2) if r < 0.75 else "clasp"))
+		"guard":
+			return "hips" if r < 0.4 else ("fold" if r < 0.6 else "")
+		"work":
+			return "type%d" % (int(tt * 5.0) % 2)
+		"idle":
+			return "hips" if r < 0.2 else ("fold" if r < 0.4 else ("slate%d" % (int(tt * 2.2) % 2) if r < 0.5 else ""))
+	return ""
+
+static func _sip(tt: float) -> String:
+	return "drink1" if fmod(tt, 5.0) < 1.1 else "drink0"
+
+## Looking about: a head angle that drifts from one thing to the next.
+static func glance(who: Dictionary, t: float) -> float:
+	var tt := t / 2.6 + float(who.seed % 613)
+	var k := int(tt)
+	return lerpf(_look(who, k), _look(who, k + 1), smoothstep(0.75, 1.0, tt - k))
+
+static func _look(who: Dictionary, k: int) -> float:
+	var r := dice(who, k + 3000)
+	return 0.0 if r < 0.45 else (r - 0.725) * 2.8
+
+## The head angle that looks at a place, as far as a neck goes.
+static func toward(p: Vector2, face: float, at: Vector2) -> float:
+	var a := angle_difference(face, (at - p).angle())
+	return clampf(a, -TURN_MAX, TURN_MAX) if absf(a) < 2.3 else 0.0
+
+# ------------------------------------------------------------------- drawing
+
+## dist and moving drive the walk; arms: a pose, or "" for the walk's own;
+## legs: "sit", "kneel", or "" to stand and walk; turn: the head's own angle.
+static func draw(v, who: Dictionary, p: Vector2, face: float, lift: float, order: float, dist := 0.0, moving := false, arms := "", legs := "", turn := 0.0, flash := 0.0, dip := 0.0):
+	var ps := legs if legs != "" else Gait.pose(dist, moving)
+	var base := "vx_folk_%s_" % who.job
+	var z := lift + (Gait.bounce(dist, moving) if legs == "" else 0.0)
+	var tn := Wardrobe.cloth(int(who.cloth), flash)
+	v.put(base + ps, p, face, 1.0, tn, z, order)
+	var low := legs == "sit" or legs == "kneel"
+	var gun := str(who.get("gun", "")) if legs == "" else ""
+	if gun != "" and arms == "":
+		arms = "rifle"
+		v.put("vx_chr_gun_" + gun, p, face, 1.0, Color(0, 0, flash, 1), z, order + (0.0036 if sin(face) > -0.3 else -0.0005))
+	var am := arms if arms != "" else ("sit" if low else ps)
+	if not v.has_sprite(base + "a_" + am):
+		am = "sit" if low else ps
+	# standing still, the shoulders rise and fall
+	var up := 0.0 if moving or gun != "" else 0.28 * sin(Time.get_ticks_msec() * 0.0019 + float(who.seed % 628) * 0.01)
+	var top := z + up - (DROP if low else 0.0)
+	v.put(base + "a_" + am, p, face, 1.0, tn, z + up if am in LOW else top, order + 0.0012)
+	v.put("vx_folk_head_" + str(who.head), p, face + turn, 1.0, Wardrobe.skin(int(who.skin), flash), top - dip, order + 0.002)
+
+## Someone behind a counter or by a ship they are selling: k has the state the
+## scene steps (idle, wave, bow, point), st (how long), and inside or close;
+## one with no state just minds the counter and talks to you when you are near.
+static func keeper(v, k: Dictionary, lift: float, order: float, t: float, you: Vector2):
+	var who: Dictionary = k.folk
+	var here: bool = k.get("inside", false) or k.get("close", false) or (not k.has("state") and (k.p as Vector2).distance_to(you) < 70.0)
+	var arms := doing(who, "talk" if here else "serve", t)
+	var dip := 0.0
+	match str(k.get("state", "idle")):
+		"wave":
+			arms = "wave%d" % (int(float(k.st) * 5.0) % 2)
+		"bow":
+			arms = "clasp"
+			dip = 1.6 * sin(clampf(float(k.st) / 0.9, 0.0, 1.0) * PI)
+		"point":
+			arms = "point"
+	var face := float(k.get("face", PI * 0.5))
+	draw(v, who, k.p, face, lift, order, 0.0, false, arms, "", toward(k.p, face, you) if here else glance(who, t), 0.0, dip)
