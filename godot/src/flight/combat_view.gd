@@ -125,7 +125,7 @@ func draw(d, wi: int):
 	for x in w.get("wrecks", []):
 		if d.visible(x.p, 40.0) and not d.behind(x.p):
 			if g.vworld != null and g.vworld.layer.has_sprite(wreck_model(x)):
-				if str(x.fac) != "you":
+				if str(x.fac) != "you" and not g.blasts.hulk_at(x.p):
 					d.label(x.p + Vector2(0, -22), "WRECK", Color(0.8, 0.8, 0.7, 0.8), 8)
 				continue
 			var c := Color(0.45, 0.42, 0.4)

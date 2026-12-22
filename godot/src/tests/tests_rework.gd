@@ -4260,6 +4260,11 @@ func test_home_base():
 	ok(room.can_launch() and room.ship != null and bool(room.player.seated) and room.player.p.distance_to(room.ship.seat_p) < 1.0, "you land at the helm, aboard")
 	ok(not bool(room.flown_bay().below) and bool(room.flown_bay().deck) and is_equal_approx(float(room.flown_bay().ang), -PI * 0.5), "the ship you fly stands nose north in its gallery bay, as its deck")
 	ok(room.bays.all(func(b): return is_equal_approx(float(b.ang), -PI * 0.5)), "every gallery ship stands nose north")
+	# v0.225 raised floors and trenches
+	var dk = room.depth
+	var isle: Rect2 = dk.isles[0]
+	ok(is_equal_approx(dk.rise(dk.dais), dk.ISLE_Z) and is_equal_approx(room.floor_z(isle.get_center()), dk.ISLE_Z) and is_zero_approx(dk.rise(isle.position - Vector2(40, 40))), "the command dais and the rooms' terraces stand a step up")
+	ok(dk.isles.all(func(r): return not room.room_at((r as Rect2).get_center()).is_empty()), "every terrace is inside a room (%d)" % dk.isles.size())
 	room.interact()
 	ok(not bool(room.player.seated) and room.ship.floor_z(room.player.p) > 0.0, "up out of the pilot seat, on the deck")
 	room.player.p = room.ship.seat_p + Vector2(0, 12)
@@ -4503,9 +4508,30 @@ func test_base_workshop():
 		room.player.seated = false
 		room.interact()
 		ok(room.modal != null and str(room.modal.mode) == k, "the %s opens its panel" % k)
+		if k == "workshop":
+			editor_checks(room.modal)
 		room.modal.close()
 		room.modal = null
 	leave_home_base()
+
+## The ship editor: every ship you own has a page, a part you own goes on
+## from its slot, and each of its tags opens.
+func editor_checks(ed):
+	var other: int = (int(g.S.hull_id) + 1) % g.db.data.HULLS.size()
+	g.S.hull_owned.append(other)
+	ok(ed.kiosk_tabs().size() == ed.Blueprint.ships(g).size() and ed.hull == int(g.S.hull_id), "the ship editor opens on the ship you fly")
+	ed.turn(1)
+	ok(ed.hull != int(g.S.hull_id) and ed.head_title.text == "SHIP EDITOR", "and turns to the next one you own")
+	for m in ed.MARKS:
+		ed.choose(m[0])
+	ed.choose("mods")
+	g.S.owned.engine.append(1)
+	ed.choose("engine")
+	var fit: Array = ed.box.find_children("*", "Button", true, false).filter(func(b): return b.text == "Fit it")
+	ok(fit.size() == 1, "a spare engine you own can be fitted (%d)" % fit.size())
+	fit[0].pressed.emit()
+	ok(int(g.S.equipment.engine) == 1, "one press fits it")
+	g.S.hull_owned.erase(other)
 
 ## v0.182 base revamp stage 6: the quarters' expansions south of your
 ## quarters: galley and garden, lounge and trophies, crew deck and the
