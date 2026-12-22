@@ -1,0 +1,11 @@
+{
+ "name": "vx_cb_furnace",
+ "voxel": 1.5,
+ "w": 118,
+ "h": 98,
+ "pad": 1,
+ "depth": 126,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

@@ -1,0 +1,11 @@
+{
+ "name": "vx_cb_block_ice_v5",
+ "voxel": 1.5,
+ "w": 80,
+ "h": 64,
+ "pad": 1,
+ "depth": 182,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}
