@@ -600,7 +600,7 @@ static func _city_shop(m: Dictionary, zone: String, x: float, top: float, w := 1
 static func _trading_post(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 	var r: Rect2i = m.post
 	var top := float(r.position.y) * T
-	var shops: Array = ["rations", "armour", "guns", "outfit"]
+	var shops: Array = ["noodles", "armour", "guns", "outfit"]
 	for i in range(shops.size()):
 		_city_shop(m, str(shops[i]), (float(r.position.x) + 2.8 + 5.6 * i) * T, top, 120.0)
 	# the local workshop: its own range of guns and ship weapons, under an

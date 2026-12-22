@@ -26,7 +26,7 @@ extends RefCounted
 ##   Helmets (HALO HELMS, front row): each helmet on a head on a bust.
 ##   Pharmacy (MEDI-SPARK, front row): health shots in a lit white cabinet,
 ##     grenades in an open crate.
-## Stage 4b, the food court (FOOD_SHOPS): every dish lies under the glass of
+## Stage 4b, the food places (FOOD_SHOPS): every dish lies under the glass of
 ## one long counter with the till at its end, the kitchen and its menu
 ## boards behind it (KITCHENS), tables to eat at in front.
 ## These shops (FITTED) have no generic counter; their models are in
@@ -70,13 +70,13 @@ const SHOPS := ["guns", "armour"]
 const FLOOR_SHOPS := ["barber", "threads", "helmets", "pharmacy", "cafe", "noodles", "grill", "bar", "food2", "rations",
 	"outfit", "outfit2", "gear", "systems", "ordnance", "paint", "fleet", "modules", "haulers", "bots", "decor",
 	"contracts", "hidden", "yard", "law"]
-const FOOD_SHOPS := ["cafe", "noodles", "grill", "bar", "food2", "rations"]
+const FOOD_SHOPS := ["cafe", "noodles", "grill", "bar"]
 const SHIP_SHOPS := ["outfit", "outfit2", "gear", "systems", "ordnance", "paint", "fleet", "modules", "haulers", "bots", "decor"]
 const LOBBY_SHOPS := ["contracts", "hidden", "yard", "law"]
 const FOOD_BED := 8.0
 ## Shops whose build_floor() also stands their own counter and keeper.
-const FITTED := ["barber", "threads", "cafe", "noodles", "grill", "bar", "food2", "rations"]
-const KITCHENS := {"noodles": "noodles", "grill": "grill", "cafe": "cafe", "bar": "bar", "food2": "noodles", "rations": "grill"}
+const FITTED := ["barber", "threads", "cafe", "noodles", "grill", "bar"]
+const KITCHENS := {"noodles": "noodles", "grill": "grill", "cafe": "cafe", "bar": "bar"}
 ## Kept in step with shops.py: where dishes lie on the food counter.
 const DELI_BED := 7.0
 const DELI_BAYS := [-26.0, -11.0, 4.0, 19.0]
@@ -299,13 +299,15 @@ static func build_floor(room, z: int, stock: Array, north: bool):
 		"threads":
 			_threads(room, z, items, at, browse, slot, fz, north)
 		"pharmacy":
-			for i in range(mini(2, items.size())):
-				var it: Dictionary = items[i]
+			for i in range(2):
+				var it: Dictionary = items[i % items.size()]     # health shots fill both cabinets
 				var p: Vector2 = at.call(2.4 + i * 3.2, 2.0)
 				var med := str(it.kind) == "medpen"
 				room.add_prop("vx_sh_med_cabinet" if med else "vx_sh_nade_crate", p, slot, 0.0, Vector2(24, 12) if med else Vector2(18, 12), fz, p.y)
 				room.add_display(p, it, z, "cabinet" if med else "crate", 0.0, 0.0, false, Vector2.ZERO)
 				browse.call(p)
+		"food2", "rations":
+			_supplies(room, z, items, at, browse, slot, fz, zid == "food2")
 	room.lamp(at.call(2.0, 2.4))
 	room.lamp(at.call(6.0, 2.4))
 	var lc: Color = Items.livery(z)
@@ -417,6 +419,18 @@ static func _food(room, z: int, items: Array, at: Callable, slot: int, fz: float
 	room.queues[room.zone_floor(z)].append(q)
 	for lx in [1.35, 4.0]:
 		_table(room, at.call(lx, 4.0), fz, lane)
+
+## The stim shop and field supplies: a stand for each thing they sell, with
+## stocked cabinets or open crates either side of the counter.
+static func _supplies(room, z: int, items: Array, at: Callable, browse: Callable, slot: int, fz: float, stims: bool):
+	for lx in [0.95, 7.05]:
+		var w: Vector2 = at.call(lx, 0.85)
+		room.add_prop("vx_sh_med_cabinet" if stims else "vx_sh_nade_crate", w, slot, 0.0, Vector2(24, 12) if stims else Vector2(18, 12), fz, w.y)
+	for i in range(mini(4, items.size())):
+		var p: Vector2 = at.call(1.3 + i * 1.8, 2.75)
+		room.add_prop("vx_sh_stand", p, slot, 0.0, Vector2(24, 14), fz, p.y)
+		room.add_display(p, items[i], z, "bench", 0.0, 0.0, false, Vector2.ZERO)
+		browse.call(p)
 
 ## The FITTINGS base an item of the Shipworks floor is shown on.
 static func fitting(item: Dictionary) -> String:
@@ -648,6 +662,7 @@ const STAND_FITTINGS := {
 const CITY_WALLS := {
 	"guns": ["vx_sh_ammo_wall", "vx_sh_ammo_wall"], "armour": ["vx_sh_helmet_wall", "vx_sh_helmet_wall"], "helmets": ["vx_sh_helmet_wall", "vx_sh_helmet_wall"],
 	"threads": ["vx_sh_clothes_rail", "vx_sh_clothes_rail"], "barber": ["vx_sh_barber", "vx_sh_barber"], "pharmacy": ["vx_sh_med_cabinet", "vx_sh_med_cabinet"],
+	"food2": ["vx_sh_med_cabinet", "vx_sh_med_cabinet"], "rations": ["vx_sh_shell_wall", "vx_sh_shell_wall"],
 	"ordnance": ["vx_sh_shell_wall", "vx_sh_shell_wall"], "paint": ["vx_sh_paint_wall", "vx_sh_paint_wall"], "decor": ["vx_decor_shelf", "vx_decor_tree_small"],
 	"law": ["vx_int_locker", "vx_int_locker"], "haulers": ["vx_int_crate_2x2", "vx_int_crate_2x2"],
 }
@@ -676,8 +691,6 @@ static func city_fitting(item: Dictionary) -> String:
 			return "plinth"
 		"medpen":
 			return "cabinet"
-		"grenade":
-			return "crate"
 		"food":
 			return "food"
 	return fitting(item)

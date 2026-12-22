@@ -24,7 +24,7 @@ extends RefCounted
 ##
 ## Container items (crates, bodies, body boxes) are [{k, n}] with keys:
 ##   LOOT keys, "suit:<slot>:<key>", "gun:<key>:<rarity>", "medpen", "grenade",
-##   "food:<key>", "cr" (credits) and "cargo:<hold item id>" (bulk, robots).
+##   "boost:<key>" (boosts.gd), "food:<key>", "cr" (credits) and "cargo:<hold item id>" (bulk, robots).
 ##
 ## State: S.loadout (store): {pack: [{k, n}], locker: {k: n}, boxes: [box]}
 ## box: {mid, site, wi, p: [x, y], items: [{k, n}], t}.
@@ -95,6 +95,8 @@ func item_name(k: String) -> String:
 			return "Health shot"
 		"grenade":
 			return "Frag grenade"
+		"boost":
+			return str(g.boosts.ITEMS.get(parts[1], {}).get("name", parts[1]))
 		"mag":
 			return mag_name(parts[1] if parts.size() > 1 else "")
 		"food":
@@ -121,6 +123,8 @@ func item_col(k: String) -> Color:
 			return Color("#8fe07a")
 		"grenade":
 			return Color("#ffb347")
+		"boost":
+			return Color(str(g.boosts.ITEMS.get(parts[1], {}).get("col", "#ffffff")))
 		"mag":
 			return Color("#d9a84a")
 	return Color(str(LOOT.get(k, {}).get("col", "#ffffff")))
@@ -546,6 +550,8 @@ func take_lock(k: String, n := 1) -> String:
 			return "" if int(p().st().medpens) < int(p().MEDPEN_MAX) else "Medpen belt full"
 		"grenade":
 			return "" if int(p().st().get("grenades", 0)) < int(p().GRENADE_MAX) else "Grenade belt full"
+		"boost":
+			return "" if g.boosts.room(k.split(":")[1]) > 0 else "You carry all of those you can"
 		"food":
 			return "" if g.gear.count(g.gear.st().pouch) < int(g.gear.POUCH_MAX) else "Food pouch full"
 	return "" if room_for(k) >= mini(n, 1) else "Inventory full (%d / %d slots)" % [used(), capacity()]
@@ -571,6 +577,8 @@ func take(entry: Dictionary, n := -1) -> int:
 		"grenade":
 			got = mini(want, int(p().GRENADE_MAX) - int(p().st().get("grenades", 0)))
 			p().st().grenades = int(p().st().get("grenades", 0)) + got
+		"boost":
+			got = g.boosts.add(k.split(":")[1], want)
 		"food":
 			got = mini(want, int(g.gear.POUCH_MAX) - g.gear.count(g.gear.st().pouch))
 			if got > 0:

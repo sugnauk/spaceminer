@@ -4,7 +4,8 @@ extends Node2D
 ##   L1 Concourse    the hangar lift, the contract hub and back room, the
 ##                   Concord Yards hull preview, the doors to the ship sales
 ##                   hall and a big contract board in the atrium.
-##   L2 Food court   cafes, noodle bars, ready food, a bar, dining tables
+##   L2 Consumables  a cafe, noodle bar, grill and bar, dining tables, combat
+##                   stims and field supplies (boosts.gd)
 ##                   and an arcade corner. Food heals and buffs you on foot.
 ##   L3 Outfitters   barber, clothes (wardrobe mirror), helmets, armour,
 ##                   guns and health shots.
@@ -82,7 +83,7 @@ const CHUNK := 16               # baked floor chunk width (tiles)
 const BASE_FLOORS := [
 	{"id": "lobby", "name": "CONCOURSE", "lv": 1, "w": 46, "stairs": [20, 40], "crowd": 32, "sub": "Hangar lift · contracts · hull showcase",
 		"isles": [["board", "seats"], ["globe", "terminals"], ["seats", "plants"]], "bays": [12, 28]},
-	{"id": "food", "name": "FOOD COURT", "lv": 2, "w": 48, "stairs": [14, 38], "crowd": 40, "sub": "Cafes · noodles · bar · arcade",
+	{"id": "food", "name": "CONSUMABLES", "lv": 2, "w": 48, "stairs": [14, 38], "crowd": 40, "sub": "Food · stims · field supplies · arcade",
 		"isles": [["dining", "dining"], ["plants", "dining"], ["dining", "dining"], ["vending", "dining"]], "bays": []},
 	{"id": "gear", "name": "OUTFITTERS", "lv": 3, "w": 46, "stairs": [14, 36], "crowd": 30, "sub": "Clothes · armour · helmets · guns",
 		"isles": [["armour", "seats"], ["globe", "weapons"], ["seats", "armour"]], "bays": []},
@@ -105,7 +106,7 @@ const SKIN_SLOTS := [54, 55]   # crowd skin tones (free livery slots; 62, 63 are
 const LAMP_COL := Color(1.0, 0.78, 0.5)
 ## v0.93: the shops open at Gallows Rock, the outlaw port. The rest stand
 ## shuttered behind cargo. Lawful stations have no Back Room ("hidden").
-const DEN_ZONES := ["hidden", "bar", "noodles", "rations", "guns", "armour", "pharmacy", "ordnance", "haulers", "cafe"]
+const DEN_ZONES := ["hidden", "bar", "noodles", "food2", "rations", "guns", "armour", "pharmacy", "ordnance", "haulers", "cafe"]
 const DEN_HALL := Color("#7a3a26")
 const DEN_LAMP := Color(1.0, 0.45, 0.3)
 
@@ -902,7 +903,7 @@ func build_lounge(f: int):
 	add_prop("vx_int_pillar", at(f, 10.6, DECK_D + 1.4), HALL_SLOT, 0.0, Vector2(16, 16))
 	add_prop("vx_int_pillar", at(f, 7.2, ROW_S - 0.4), HALL_SLOT, 0.0, Vector2(16, 16))
 
-## The food court: the arcade corner (decor cabinets) and the dining terrace.
+## The consumables floor: the arcade corner (decor cabinets) and the dining terrace.
 func build_food(f: int):
 	for i in range(4):
 		var ap := at(f, 25.2 + i * 1.9, ROW_S + 3.4)
@@ -1407,7 +1408,7 @@ func interact():
 		open_modal(Creator.new(g, self))
 		return
 	if kind == "suitshop":
-		open_modal(Creator.new(g, self, "armour", "", "helmet" if str(d.item.key) == "helmet" else ""))
+		open_modal(Creator.new(g, self, "helmets", "", "helmet") if str(d.item.key) == "helmet" else Creator.new(g, self, "armour"))
 		return
 	if kind == "chair":
 		sit_in_chair(d)

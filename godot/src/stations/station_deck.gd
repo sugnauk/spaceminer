@@ -29,7 +29,7 @@ const DOCK_SUBS := ["XL ships", "M and L ships", "S ships", "The Worldbreaker's 
 ## Each district's name, floor and what stands on its squares, by letter.
 const DISTRICTS := {
 	"a": {"name": "Civic quarter", "floor": "vx_int_dp_isle", "lane": "vx_int_floor_walk", "dress": [["board", "seats"], ["globe", "terminals"]]},
-	"b": {"name": "Food market", "floor": "vx_sd_floor_timber", "lane": "vx_sd_floor_tile", "dress": [["dining", "dining"], ["dining", "vending"]]},
+	"b": {"name": "Consumables market", "floor": "vx_sd_floor_timber", "lane": "vx_sd_floor_tile", "dress": [["dining", "dining"], ["dining", "vending"]]},
 	"c": {"name": "Outfitters' row", "floor": "vx_int_dp_isle", "lane": "vx_sd_floor_timber", "dress": [["armour", "seats"], ["seats", "weapons"]]},
 	"d": {"name": "Shipworks", "floor": "vx_sd_floor_works", "lane": "vx_int_floor_walk", "dress": [["ship_holo", "seats"], ["crates", "terminals"]]},
 	"e": {"name": "Yards", "floor": "vx_sd_floor_steel", "lane": "vx_sd_floor_works", "dress": [["crates", "vending"], ["ship_holo", "crates"]]},

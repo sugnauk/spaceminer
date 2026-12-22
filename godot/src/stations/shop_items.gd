@@ -12,8 +12,10 @@ extends RefCounted
 ## along its front (row "s"):
 ##   Concourse (lobby): hangar lift, contract hub, back room, Concord Yards
 ##     and the doors to the ship sales hall.
-##   Food court (food): cafes, noodle bars, ready food and a bar; food
-##     heals and gives on-foot fight buffs (personal.gd FOODS).
+##   Consumables (food): a cafe, a noodle bar, a grill and a bar (stamina and
+##     small on-foot buffs, personal.gd FOODS), then combat stims and field
+##     supplies (boosts.gd).
+##   No two shops that stand together sell the same goods (test_no_overlap).
 ##   Outfitters (gear): barber, clothes, armour, helmets, guns, health shots.
 ##   Shipworks (ship): ship upgrades, mining gear, systems, ordnance,
 ##     drones, base kits, hauler hire and BOLT & BEEP, the companion bot shop.
@@ -35,7 +37,7 @@ const Suits := preload("res://src/onfoot/suits.gd")
 const SECTORS := [
 	{"id": "style", "name": "STYLE QUARTER", "livery": Color("#d03a8a")},
 	{"id": "armoury", "name": "ARMOURY", "livery": Color("#c8303a")},
-	{"id": "food", "name": "FOOD COURT", "livery": Color("#d9a522")},
+	{"id": "food", "name": "CONSUMABLES", "livery": Color("#d9a522")},
 	{"id": "ship", "name": "SHIP WORKS", "livery": Color("#e0631c")},
 	{"id": "yard", "name": "YARDS & FLEETS", "livery": Color("#1fa89a")},
 	{"id": "services", "name": "SERVICES", "livery": Color("#3a8fd8")},
@@ -52,13 +54,13 @@ const ZONES := [
 	{"id": "yard", "name": "CONCORD YARDS", "sub": "Small ships · ship insurance", "sector": 4, "floor": "lobby", "row": "s", "col": 12, "front": "neon"},
 	# v0.26: pay fines, settle warrants, check your standing
 	{"id": "law", "name": "SECURITY OFFICE", "sub": "Fines · warrants · standing", "sector": 5, "floor": "lobby", "row": "s", "col": 28, "front": "pillars"},
-	# --- Food court
-	{"id": "cafe", "name": "LONG HAUL ROASTERS", "sub": "Coffee and buns", "sector": 2, "floor": "food", "row": "n", "col": 4, "front": "arch"},
-	{"id": "noodles", "name": "BELT NOODLES", "sub": "Hot noodles · broth", "sector": 2, "floor": "food", "row": "n", "col": 12, "front": "awning", "ctr": "noodlebar"},
-	{"id": "grill", "name": "GRAV-GRILL", "sub": "Skewers and tea", "sector": 2, "floor": "food", "row": "n", "col": 20, "front": "awning", "ctr": "noodlebar"},
-	{"id": "bar", "name": "THE SLAG PIT", "sub": "Bar · stout and fizz", "sector": 2, "floor": "food", "row": "n", "col": 28, "front": "neon", "ctr": "bar"},
-	{"id": "food2", "name": "DOCKSIDE CAFE", "sub": "Tea and noodles", "sector": 2, "floor": "food", "row": "s", "col": 8, "front": "awning", "ctr": "noodlebar"},
-	{"id": "rations", "name": "RATION RUN", "sub": "Ready food · burgers", "sector": 2, "floor": "food", "row": "s", "col": 16, "front": "neon"},
+	# --- Consumables: food, then stims and field supplies (boosts.gd)
+	{"id": "cafe", "name": "LONG HAUL ROASTERS", "sub": "Coffee, tea and buns", "sector": 2, "floor": "food", "row": "n", "col": 4, "front": "arch"},
+	{"id": "noodles", "name": "BELT NOODLES", "sub": "Noodles, hotpots and rations", "sector": 2, "floor": "food", "row": "n", "col": 12, "front": "awning", "ctr": "noodlebar"},
+	{"id": "grill", "name": "GRAV-GRILL", "sub": "Skewers, burgers and ribs", "sector": 2, "floor": "food", "row": "n", "col": 20, "front": "awning", "ctr": "noodlebar"},
+	{"id": "bar", "name": "THE SLAG PIT", "sub": "Bar · stout, fizz and sours", "sector": 2, "floor": "food", "row": "n", "col": 28, "front": "neon", "ctr": "bar"},
+	{"id": "food2", "name": "KICKSTART", "sub": "Combat stims", "sector": 2, "floor": "food", "row": "s", "col": 8, "front": "neon"},
+	{"id": "rations", "name": "LAST RESORT", "sub": "Field supplies · grenades and shield cells", "sector": 2, "floor": "food", "row": "s", "col": 16, "front": "pillars"},
 	# --- Outfitters
 	{"id": "barber", "name": "FADE & FLUX", "sub": "Barber · hair styles", "sector": 0, "floor": "gear", "row": "n", "col": 4, "front": "neon"},
 	{"id": "threads", "name": "NEBULA THREADS", "sub": "Clothes · wardrobe mirror", "sector": 0, "floor": "gear", "row": "n", "col": 12, "front": "arch"},
@@ -84,6 +86,9 @@ const ZONES := [
 ## The dish each food (personal.gd FOODS) shows on its display, its shop card
 ## and its slot in your pouch and fridge (food.py).
 const FOOD_MODEL := "vx_int_food_"
+## What each food place sells; a dish is on one menu only. The culture's own
+## dish joins the noodle bar (galaxy.culture).
+const MENU := {"cafe": ["coffee", "tea", "bun"], "noodles": ["noodles", "ration", "hotpot"], "grill": ["skewers", "burger", "ribs"], "bar": ["brew", "fizz", "sour"]}
 ## The real part each ship upgrade and gear slot shows (shipworks.py).
 const PART := "vx_sh_part_"
 const GEAR_SLOTS := ["weapon", "tractor", "scanner", "cargo", "engine", "reactor", "cooling", "aux", "bay"]
@@ -241,36 +246,16 @@ func stock(zone: String) -> Array:
 				out.append({"kind": "gun", "key": k})
 		"pharmacy":
 			out.append({"kind": "medpen", "key": "medpen"})
-			out.append({"kind": "grenade", "key": "grenade"})
-		"noodles":
-			out.append({"kind": "food", "key": "noodles"})
-			out.append({"kind": "food", "key": "tea"})
-			out.append({"kind": "food", "key": "skewers"})
-			out.append({"kind": "food", "key": "bun"})
-		"cafe":
-			out.append({"kind": "food", "key": "coffee"})
-			out.append({"kind": "food", "key": "bun"})
-			out.append({"kind": "food", "key": "tea"})
-			out.append({"kind": "food", "key": "fizz"})
+		"cafe", "noodles", "grill", "bar":
+			for k in MENU[zone]:
+				out.append({"kind": "food", "key": k})
+		"food2":
+			for k in g.boosts.STIMS:
+				out.append({"kind": "boost", "key": k})
 		"rations":
-			out.append({"kind": "food", "key": "ration"})
-			out.append({"kind": "food", "key": "burger"})
-			out.append({"kind": "food", "key": "bun"})
-			out.append({"kind": "food", "key": "coffee"})
-		"bar":
-			out.append({"kind": "food", "key": "brew"})
-			out.append({"kind": "food", "key": "fizz"})
-			out.append({"kind": "food", "key": "skewers"})
-			out.append({"kind": "food", "key": "burger"})
-		"grill", "food2":
-			out.append({"kind": "food", "key": "skewers"})
-			out.append({"kind": "food", "key": "tea"})
-			if zone == "food2":
-				out.append({"kind": "food", "key": "noodles"})
-				out.append({"kind": "food", "key": "coffee"})
-			else:
-				out.append({"kind": "food", "key": "burger"})
-				out.append({"kind": "food", "key": "fizz"})
+			out.append({"kind": "grenade", "key": "grenade"})
+			for k in g.boosts.SUPPLIES:
+				out.append({"kind": "boost", "key": k})
 		"contracts":
 			out.append({"kind": "missions", "key": "legal"})
 		"hidden":
@@ -480,7 +465,7 @@ func gear_index(slot: String) -> int:
 ## Price factor at this station (its culture's markup on personal goods).
 func markup(kind: String) -> float:
 	var cu := culture()
-	if kind in ["hair", "torso", "helmet", "legs", "pack", "suitset", "gun", "food", "medpen", "grenade", "mag"]:
+	if kind in ["hair", "torso", "helmet", "legs", "pack", "suitset", "gun", "food", "medpen", "grenade", "mag", "boost"]:
 		return float(cu.get("markup", 1.0))
 	return 1.0
 
@@ -561,7 +546,7 @@ func info(item: Dictionary) -> Dictionary:
 			d.scale = -15.0
 		"suitshop":
 			d.name = "Suit catalogue" if str(item.key) == "all" else "Helmet catalogue"
-			d.desc = "Every helmet, core, legs and backpack we stock: light, medium and heavy, three tiers each."
+			d.desc = "Every set, core, pair of legs and backpack we stock: light, medium and heavy, three tiers each. Helmets on their own are at Halo Helms." if str(item.key) == "all" else "Every helmet we stock: light, medium and heavy, three tiers each."
 			d.verb = "Browse"
 			d.model = ""
 		"suitset":
@@ -672,8 +657,17 @@ func info(item: Dictionary) -> Dictionary:
 			d.price = float(p.GRENADE_PRICE) * markup("grenade")
 			if int(p.st().get("grenades", 0)) >= p.GRENADE_MAX:
 				d.lock = "Belt full"
-			d.model = "vx_foot_grenade"
-			d.scale = -10.0
+			d.model = "vx_boost_frag"
+			d.scale = 1.0
+		"boost":
+			var bk := str(item.key)
+			d.name = str(g.boosts.ITEMS[bk].name) + (" stim" if str(g.boosts.ITEMS[bk].kind) == "stim" else "")
+			d.desc = g.boosts.card(bk)
+			d.price = float(g.boosts.ITEMS[bk].price) * markup("boost")
+			if g.boosts.room(bk) <= 0:
+				d.lock = "Belt full"
+			d.model = "vx_boost_" + bk
+			d.scale = 1.0
 		"food":
 			var f: Dictionary = p.FOODS.get(str(item.key), {})
 			d.name = str(f.get("name", item.key))
@@ -1165,6 +1159,8 @@ func _buy(item: Dictionary) -> bool:
 			return g.gear.buy_medpen() if g.get("gear") != null else p.buy_medpen()
 		"grenade":
 			return p.buy_grenade()
+		"boost":
+			return g.boosts.buy(str(item.key), float(g.boosts.ITEMS[str(item.key)].price) * markup("boost"))
 		"mag":
 			return g.loadout.buy_mag(str(item.key), 1, p.mag_price(str(item.key)) * markup("mag"))
 		"food":

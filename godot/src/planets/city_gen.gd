@@ -33,7 +33,7 @@ const NAMES := {"port": "Spaceport", "market": "Market Plaza", "show": "Ship Sho
 ## Shops by district (shop_items.gd ZONES ids), west to east.
 const MARKET_A := ["cafe", "noodles", "grill", "bar", "food2", "rations", "barber", "threads", "helmets"]
 const MARKET_B := ["armour", "guns", "pharmacy", "law", "bots", "decor", "modules", "haulers"]
-const SHOW_SHOPS := ["outfit", "outfit2", "gear", "systems", "ordnance", "fleet", "paint"]
+const SHOW_SHOPS := ["outfit", "outfit2", "paint", "systems", "ordnance", "gear", "fleet"]
 const SHOP_W := 8
 const SHOP_D := 5
 const TOWERS := ["vx_city_tower_0", "vx_city_tower_1", "vx_city_tower_2", "vx_city_tower_3"]

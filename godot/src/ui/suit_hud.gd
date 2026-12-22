@@ -397,7 +397,7 @@ func refresh():
 		elif float(fd.get("spd", 0.0)) != 0.0:
 			buff = " %+d%% SPEED" % int(round(float(fd.spd) * 100.0))
 		elif float(fd.get("cut", 0.0)) != 0.0:
-			buff = " -%d%% DAMAGE" % int(round(float(fd.cut) * 100.0))
+			buff = " %+d%% DAMAGE TAKEN" % -int(round(float(fd.cut) * 100.0))
 		parts.append("FED%s  %d MIN" % [buff, int(ceilf(float(p.st().fed) / 60.0))])
 	# out of a fight the belt only counts: its keys work in the field
 	var shots := int(p.st().get("medpens", 0))

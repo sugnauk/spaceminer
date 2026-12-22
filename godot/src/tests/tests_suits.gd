@@ -274,7 +274,12 @@ func test_creator():
 	g.S.credits = 100000.0
 	var c = Creator.new(g, room, "armour")
 	ok(c.tab == "armour" and c.tiles.size() == Suits.SET_ORDER.size(), "the armour shop opens on every whole set (%d)" % c.tiles.size())
-	for s in ["helmet", "torso", "legs", "pack"]:
+	c.sect["armour"] = "helmet"
+	ok(c.options("helmet").all(func(x): return bool(x.owned)), "loose helmets are left to the helmet shop")
+	var hs = Creator.new(g, room, "helmets", "", "helmet")
+	ok(hs.section() == "helmet" and hs.options("helmet").size() >= 6 and hs.options("sets").all(func(x): return bool(x.owned)), "which sells nothing else")
+	hs.free()
+	for s in ["torso", "legs", "pack"]:
 		c.sect["armour"] = s
 		c.rebuild()
 		ok(c.tiles.size() >= 6, "and lists single pieces: %s (%d)" % [s, c.tiles.size()])

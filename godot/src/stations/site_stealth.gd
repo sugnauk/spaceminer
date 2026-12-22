@@ -256,7 +256,7 @@ static func _cams(s, dt: float):
 			continue
 		var d: Vector2 = p - c.p
 		var want: float = float(c.base) + sin(s.t * CAM_RATE + float(c.ph)) * CAM_SWEEP
-		var see: bool = s.t > GRACE and d.length() < reach and absf(angle_difference(float(c.a), d.angle())) < CAM_HALF and s.los(c.p, p)
+		var see: bool = s.t > GRACE and d.length() < reach and absf(angle_difference(float(c.a), d.angle())) < CAM_HALF and s.los(c.p, p) and not s.smoked(c.p, p)
 		if see:
 			want = d.angle()
 			if not bool(c.see):

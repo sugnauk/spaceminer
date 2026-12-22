@@ -596,7 +596,7 @@ func feed_suit():
 		lines.append(["Drill veins for merits  ·  the commissary sells cutting charges  ·  the old workings are off limits", Color("#8a96a6")])
 	suit.set_objective("CUSTODY", lines)
 	suit.set_combat({"hp": player.hp, "max_hp": g.personal.max_hp(), "shield": player.shield, "max_shield": g.personal.max_shield(),
-		"gun": "Impounded", "gun_col": Color("#8a96a6"), "ammo": "", "tiles": hud_tiles().filter(func(d): return str(d.icon) != "grenade"),
+		"gun": "Impounded", "gun_col": Color("#8a96a6"), "ammo": "", "tiles": hud_tiles().filter(func(d): return str(d.icon) != "grenade" and not d.has("boost")),
 		"squad": "", "squad_col": Style.CYAN})
 	var at = null
 	if near is Dictionary:

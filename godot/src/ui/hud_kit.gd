@@ -347,7 +347,7 @@ class Icons:
 			"stamina":
 				ci.draw_colored_polygon(PackedVector2Array([c + Vector2(s * 0.25, -s * 0.9), c + Vector2(-s * 0.55, s * 0.15), c + Vector2(-s * 0.05, s * 0.15)]), col)
 				ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-s * 0.25, s * 0.9), c + Vector2(s * 0.55, -s * 0.15), c + Vector2(s * 0.05, -s * 0.15)]), col)
-			"medpen":
+			"medpen", "stim":
 				var ax := Vector2(0.707, -0.707)
 				var nx := Vector2(0.707, 0.707)
 				ci.draw_line(c - ax * s * 0.95, c - ax * s * 0.5, col.lightened(0.6), w)
