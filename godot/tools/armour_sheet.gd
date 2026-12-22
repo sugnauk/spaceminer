@@ -38,7 +38,7 @@ func _initialize():
 	layer.draw_fn = _draw_sheet
 	world.add_child(layer)
 	layer.set_tint(57, Color("#3b4049"))
-	layer.set_tint(58, Color("#e0b48e"))
+	layer.set_tint(58, Color("#e0b48e"), Personal.skin_shade(Color("#e0b48e")))
 	layer.set_tint(59, Color("#3a2416"))
 	layer.set_tint(60, Color("#e0631c"))
 	layer.set_tint(61, Color("#e0631c"))
@@ -57,6 +57,7 @@ func _wear(v, key: String, p: Vector2, face: float, pose: String, pk: String, gl
 	v.put(bname, p, face, 1.0, tint(57), 0.0, order)
 	v.put("vx_chr_legs_%s_%s" % [key, legs], p, face, 1.0, tint(61), 0.0, order + 0.0005)
 	v.put("vx_chr_torso_" + key, p, face, 1.0, tint(61), 0.0, order + 0.001)
+	Personal.put_arms(v, key, "rifle" if pose.begins_with("rifle") else pose, p, face, tint(61), 0.0, order + 0.0012)
 	if pk != "":
 		v.put("vx_chr_pack_" + pk, p, face, 1.0, tint(61), 0.0, order + (0.0015 if sin(face) <= 0.15 else -0.0003))
 	v.put("vx_chr_head_round", p, face, 1.0, tint(58), 0.0, order + 0.002)

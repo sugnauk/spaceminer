@@ -301,31 +301,6 @@ def build_lift_floor():
     return m
 
 
-def build_body_sit():
-    """Seated body: thighs forward, shins down, torso and arms 3 voxels
-    lower than standing (draw head, hair, helmet and torso layers at
-    lift - 3 voxels). Suit panels orange (suit colour slot)."""
-    s = dict(boot="gunmetal", shin="white2", thigh="orange", belt="gunmetal", torso="orange",
-             arm="orange", hand="gunmetal", pad="white")
-    m = C._model()
-    for (y0, y1) in ((1, 3), (-3, -1)):
-        m.box(-1, y0, 3, 4, y1, 5, s["thigh"])
-        m.box(3, y0, 1, 5, y1, 4, s["shin"])
-        m.box(3, y0, 0, 6, y1, 1, s["boot"])
-    m.box(-2, -3, 4, 2, 3, 5, s["belt"])
-    m.box(-2, -3, 5, 2, 3, 10, s["torso"])
-    m.box(1, -1, 6, 2, 1, 9, "white2")
-    m.box(-1, -1, 10, 1, 1, 11, "ivory2")
-    for (y0, y1) in ((3, 4), (-4, -3)):
-        m.box(-1, y0, 6, 1, y1, 10, s["arm"])
-        m.box(1, y0, 5, 3, y1, 7, s["arm"])
-        m.box(3, y0, 5, 4, y1, 6, s["hand"])
-    for yy in ((-4, -3), (3, 4)):
-        m.box(-1, yy[0], 9, 1, yy[1], 10, s["pad"])
-    m.extra["facing"] = "+x"
-    return m
-
-
 def build_service_bay():
     """Service bay 96 x 8 x 24 set into a mezzanine facade (stands on the
     ground, top flush with the deck): hazard frame, a half-raised shutter,
@@ -493,7 +468,6 @@ MODELS = {
     "vx_int_mission_board": build_mission_board,
     "vx_int_showroom_gate": build_showroom_gate,
     "vx_int_lift_floor": build_lift_floor,
-    "vx_chr_body_sit": C._finish_person(build_body_sit, seed=77),
     "vx_int_service_bay": build_service_bay,
     "vx_int_food_bowl": build_food_bowl,
     "vx_int_food_cup": build_food_cup,

@@ -64,7 +64,7 @@ func _initialize():
 	layer.draw_fn = _draw_all
 	root.add_child(layer)
 	for t in [[57, "#e8e8e8"], [58, "#e0b48e"], [59, "#6a4220"], [60, "#c8303a"], [61, "#c8303a"]]:
-		layer.set_tint(t[0], Color(t[1]))
+		layer.set_tint(t[0], Color(t[1]), Personal.skin_shade(Color(t[1])) if t[0] == 58 else Color(0, 0, 0, 0))
 	var rows := ceili(float(cells.size()) / cols)
 	var vs := root.get_visible_rect().size
 	var z := minf(vs.x / (cols * cw), vs.y / (rows * ch))

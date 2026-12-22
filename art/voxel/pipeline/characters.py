@@ -1,6 +1,7 @@
-"""Beltbreaker v0.23 CHARACTERS: the customisable player (body, helmet
-and older armour; faces, hair and clothes are in looks.py) as separate
-layers drawn on top of each other, and the on-foot enemies (bandits, rust clans, alien husks).
+"""Beltbreaker v0.23 CHARACTERS: the customisable player's flight suit (the
+body every other layer goes over: armour in suits.py, faces, hair and clothes
+in looks.py) and the on-foot enemies (bandits, rust clans, alien husks,
+Concord guards), all drawn on the shared figure (figure.py).
 
 Run from the repo root:
     python3 art/voxel/pipeline/characters.py [names...] [--fast]
@@ -18,240 +19,123 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import numpy as np  # noqa: E402
 
+import figure as F  # noqa: E402
 import interior as I  # noqa: E402
 import kit_int as KI  # noqa: E402
-import kit_rough as KR  # noqa: E402
 import kit_station as K  # noqa: E402
+import suits as S  # noqa: E402
 import voxlib as V  # noqa: E402
 
 M = V.M
-SX, SY, SZ = 14, 12, 22        # shared layer box (even, so pivots match)
 
-POSES = {
-    "idle": (0.0, 0.0, 0.0, 0.0),
-    "walk0": (2.0, -2.0, -1.5, 1.5),
-    "walk1": (-2.0, 2.0, 1.5, -1.5),
-    # v0.57 in-betweens: half strides between a contact pose and the
-    # passing (idle) pose, so the walk cycle runs 8 frames instead of 2
-    "walk0h": (1.0, -1.0, -0.75, 0.75),
-    "walk1h": (-1.0, 1.0, 0.75, -0.75),
-    "climb0": (0.0, 0.0, -1.5, 1.5),
-    "climb1": (0.0, 0.0, 1.5, -1.5),
-    "aim": (0.0, 0.0, 3.5, 3.5),
-}
+# Leg poses, and the weapon-up arm poses with each leg pose so you can walk
+# with your gun raised: "aim" (a pistol out in both hands), "rifle" (a long
+# gun at the right shoulder, left hand on the handguard). The gun itself is
+# its own layer (guns.py vx_chr_gun_*), drawn at the spot these hands make.
+POSES = F.LEG_POSES
+GUN_ARMS = ("aim", "rifle")
+GUN_LEGS = ("", "walk0", "walk0h", "walk1", "walk1h")
 
 
-def _model():
-    return V.Model(SX, SY, SZ)
+def split_pose(pose):
+    """A body pose as (arm pose, leg pose): "rifle_walk0" -> rifle, walk0."""
+    a, _, l = pose.partition("_")
+    return (a, l or "idle") if a in GUN_ARMS else (pose, pose)
 
 
-# Weapon-up arm poses, each with every leg pose so you can walk with your
-# gun raised: "aim" (a pistol out in both hands), "rifle" (a long gun at
-# the right shoulder, left hand on the handguard). The gun itself is its
-# own layer (guns.py vx_chr_gun_*), drawn at the spot these hands make.
-ARM_POSES = ("aim", "rifle")
-ARM_LEGS = ("walk0", "walk0h", "walk1", "walk1h")
+def body(pose):
+    """The flight suit without a head: a fitted suit in your colour, crossed
+    straps, a gold-buckled belt, gloves and tall cuffed boots."""
+    ap, lp = split_pose(pose)
+    m = F.model()
+    f, fa = F.figure(lp), F.figure(ap)
+    for l in f.legs:
+        F.put(m, l.band(0, 14.5) & f.gap(), "gunmetal2")
+        F.put(m, l.band(8, 14.5, w0=1.4) & f.gap(), "orange2")
+    S.boots(m, f, "flat", "wood_warm2", "wood_warm")
+    F.put(m, f.torso(13, 27), "orange")
+    F.put(m, f.neck(), "gunmetal2")
+    F.put(m, f.torso(16, 20), "orange2")
+    F.put(m, f.torso(15, 27, x0=2, y0=-1, y1=1), "gunmetal2")       # the front seam
+    F.put(m, f.torso(14, 16, g=1), "wood_warm2")
+    dz = f.drop
+    m.box(3, -1, 14 - dz, 4, 1, 16 - dz, "gold")
+    if not f.sit:
+        S.bandolier(m, f, 0)
+    F.put(m, f.torso(26, 27, g=0), "gunmetal")
+    for l in fa.arms:
+        F.put(m, l.band(9.9, 26.1), "orange")
+        F.put(m, l.band(17, 18.2), "orange2")
+        F.put(m, l.band(9.9, 13), "gunmetal2")
+        F.put(m, l.band(12.5, 14.4, g=1), "wood_warm2")               # cuffed gloves
+        F.put(m, l.band(24.8, 26.1), "gunmetal")
+    return S._finish(m, "body")
 
 
-def _segment(m, a, b, r, mat):
-    """A limb from point a to point b (body voxels, centred x/y, z up):
-    every cell whose centre lies within r of the segment."""
-    x, y, z = m._grid()
-    x, y, z = np.broadcast_arrays(x, y, z)
-    a = np.array(a, float)
-    b = np.array(b, float)
-    ab = b - a
-    p = np.stack([x, y, z], -1) - a
-    t = np.clip((p @ ab) / max(ab @ ab, 1e-6), 0.0, 1.0)
-    d = p - t[..., None] * ab
-    m.fill((d ** 2).sum(-1) <= r * r, mat)
-
-
-def _arms(m, kind, s):
-    """Both arms for a weapon-up pose, with gloved hands at the grip."""
-    if kind == "aim":
-        # both arms forward, a pistol out in front (hands at x 5..7)
-        for (y0, y1) in ((2, 3), (-3, -2)):
-            m.box(0, y0, 10, 5, y1, 12, s["arm"])
-        m.box(5, -2, 10, 7, 2, 12, s["hand"])
-        return
-    # rifle: the right hand on the grip under the right shoulder, the left
-    # reaching across to the handguard
-    _segment(m, (0.0, -3.5, 11.5), (0.8, -4.0, 9.6), 0.8, s["arm"])
-    _segment(m, (0.8, -4.0, 9.6), (3.0, -2.2, 10.4), 0.8, s["arm"])
-    m.box(2.5, -3, 9.5, 4.5, -1, 11.5, s["hand"])
-    _segment(m, (0.0, 3.5, 11.5), (3.6, 2.6, 10.4), 0.8, s["arm"])
-    _segment(m, (3.6, 2.6, 10.4), (7.2, -0.5, 11.0), 0.8, s["arm"])
-    m.box(6.5, -1.5, 10, 8.5, 0.5, 12, s["hand"])
-
-
-def body(pose, s=None):
-    """Flight-suit body without a head: legs, torso, arms. The suit's
-    panels are orange (suit colour slot); boots, belt and gloves gunmetal.
-    A weapon-up pose is "aim" / "rifle", optionally with a walk frame
-    ("rifle_walk0"): those arms over that pose's legs."""
-    s = s or dict(boot="gunmetal", shin="white2", thigh="orange", belt="gunmetal", torso="orange",
-                  arm="orange", hand="gunmetal", pad="white")
-    m = _model()
-    arms = ""
-    if pose.split("_")[0] in ARM_POSES:
-        arms, _, legs = pose.partition("_")
-        pose = legs or "idle"
-    fa, fb, aa, ab = POSES[pose]
-    climb = pose.startswith("climb")
-    if not climb:
-        for (y0, y1, f) in ((1, 3, fa), (-3, -1, fb)):
-            KI.limb(m, y0, y1, 2, 5, f, f * 0.5, 2, s["shin"])
-            KI.limb(m, y0, y1, 5, 8, f * 0.5, 0, 2, s["thigh"])
-            bx = int(round(f))
-            lift = 1 if f < -0.5 else 0
-            m.box(bx - 1, y0, lift, bx + 2, y1, 2, s["boot"])
-            if lift:
-                m.box(bx - 1, y0, 0, bx + 1, y1, 1, s["boot"])
-    else:
-        I._climb_legs(m, s, raised_a=(pose == "climb0"))
-    m.box(-2, -3, 7, 2, 3, 8, s["belt"])
-    m.box(-2, -3, 8, 2, 3, 13, s["torso"])
-    m.box(1, -1, 9, 2, 1, 12, "white2")                 # chest seam
-    m.box(-1, -1, 13, 1, 1, 14, "ivory2")              # neck
-    if arms:
-        _arms(m, arms, s)
-    else:
-        for (y0, y1, a) in ((3, 4, aa), (-4, -3, ab)):
-            KI.limb(m, y0, y1, 7, 12, a, 0, 2, s["arm"])
-            bx = int(round(a))
-            m.box(bx - 1, y0, 5, bx + 1, y1, 7, s["hand"])
-    for yy in ((-4, -3), (3, 4)):
-        m.box(-1, yy[0], 12, 1, yy[1], 13, s["pad"])
-    m.extra["facing"] = "+x"
-    return m
-
-
-def helmet(style):
-    """Helmets cover the head; orange is the helmet paint slot."""
-    m = _model()
-    if style == "classic":              # the original spacer's helmet and pack
-        KI.round_box(m, -3, -3, 14, 3, 3, 20, "white")
-        x, y, z = m._grid()
-        m.fill((z < 15) & (m.g == M["white"]), "gunmetal")
-        m.box(2, -2, 15, 3, 2, 18, "window")
-        m.box(2, -2, 17, 3, 2, 18, "lamp_amber")
-        m.box(1, -3, 15, 3, -2, 18, "window_dim", only_solid=True)
-        m.box(1, 2, 15, 3, 3, 18, "window_dim", only_solid=True)
-        m.paint_top(K.rect_mask(m, -3, -1, 3, 1), "orange")
-        m.box(-3, -1, 16, -2, 1, 18, "cyan_dim", only_solid=True)
-        # shoulder pads in the helmet's paint, the outer row one higher
-        for yy in ((-4, -2), (2, 4)):
-            m.box(-2, yy[0], 11, 2, yy[1], 14, "orange")
-            oy = yy[0] if yy[0] < 0 else yy[1] - 1
-            m.box(-2, oy, 14, 2, oy + 1, 15, "orange")
-        # life-support pack on the back
-        m.box(-3, -2, 8, -2, 2, 13, "gunmetal")
-        m.box(-3, -1, 10, -2, 1, 12, "cyan_dim")
-    elif style == "visor":                # open pilot's cap and visor band
-        m.box(-3, -4, 19, 3, 4, 21, "orange")
-        m.box(-4, -4, 17, -3, 4, 21, "orange")
-        m.box(2, -3, 17, 4, 3, 18, "window")
-        m.box(3, -3, 18, 4, 3, 19, "gunmetal")
-    elif style == "dome":               # sealed EVA dome (the classic look)
-        KI.round_box(m, -4, -4, 13, 4, 4, 21, "white")
-        x, y, z = m._grid()
-        m.fill((z < 14.5) & (m.g == M["white"]), "gunmetal")
-        m.box(3, -3, 15, 4, 3, 19, "window")
-        m.box(-4, -1, 16, -3, 1, 19, "cyan_dim", only_solid=True)
-        m.paint_top(K.rect_mask(m, -4, -1, 4, 1), "orange")
-    elif style == "combat":             # angular marine helmet, armoured jaw
-        m.box(-4, -4, 14, 4, 4, 21, "orange")
-        m.box(-4, -4, 20, 4, 4, 21, "orange2")
-        m.box(3, -3, 16, 5, 3, 18, "red_glow")
-        m.box(4, -2, 14, 5, 2, 16, "gunmetal")
-        m.box(-5, -2, 15, -4, 2, 20, "gunmetal")
-    elif style == "bounty":             # rare: T-visor hunter's helm with a fin
-        m.box(-4, -4, 14, 4, 4, 21, "orange")
-        m.box(3, -3, 17, 5, 3, 18, "dark")
-        m.box(3, -1, 14, 5, 1, 18, "dark")
-        m.box(-3, -1, 21, 3, 1, 23, "orange2")
-        m.box(-4, -4, 15, 4, -3, 20, "gunmetal")
-        m.box(-4, 3, 15, 4, 4, 20, "gunmetal")
-    elif style == "relic":              # relic: an alien crown-helm, glowing seams
-        KI.round_box(m, -4, -4, 14, 4, 4, 21, "orange")
-        for yy in (-4, 0, 3):
-            m.box(-1, yy, 21, 1, yy + 1, 23, "teal_glow")
-        m.box(3, -3, 16, 5, 3, 17, "teal_glow")
-        m.box(-4, -4, 18, 4, 4, 19, "teal_glow_dim", only_solid=True)
-    m.extra["facing"] = "+x"
-    return m
-
-
-def torso(style):
-    """The older armour over the suit's torso and shoulders. Orange is the
-    garment's colour slot."""
-    m = _model()
-    if style == "light":             # light rig: chest plate and pads
-        m.box(1, -3, 8, 3, 3, 13, "orange")
-        m.box(-3, -3, 9, -2, 3, 13, "gunmetal")
-        for yy in ((-5, -3), (3, 5)):
-            m.box(-2, yy[0], 11, 2, yy[1], 14, "orange2")
-    elif style == "medium":            # marine plate
-        m.box(-3, -4, 7, 3, 4, 14, "orange")
-        m.box(2, -2, 9, 4, 2, 13, "gunmetal")
-        for yy in ((-6, -4), (4, 6)):
-            m.box(-3, yy[0], 10, 3, yy[1], 15, "orange")
-            m.box(-3, yy[0], 14, 3, yy[1], 15, "orange2")
-        K.vox(m, 3.5, 0.5, 12, "cyan")
-    elif style == "heavy":             # juggernaut: big pauldrons, collar ring
-        m.box(-4, -5, 5, 4, 5, 15, "orange")
-        m.box(3, -3, 7, 5, 3, 14, "gunmetal")
-        for yy in ((-7, -5), (5, 7)):
-            KI.round_box(m, -4, yy[0], 10, 4, yy[1], 17, "orange")
-            m.box(-4, yy[0], 16, 4, yy[1], 17, "orange2")
-        m.box(-4, -3, 14, 4, 3, 16, "gunmetal2")
-        m.box(4, -2, 11, 5, 2, 12, "red_glow")
-    elif style == "stealth":           # shade weave: dark, close fitting, dim seams
-        m.box(-3, -4, 5, 3, 4, 14, "dark")
-        m.box(2, -3, 8, 3, 3, 13, "orange")
-        for yy in (-4, 3):
-            m.box(-3, yy, 6, 3, yy + 1, 13, "cyan_dim", only_solid=True)
-    m.extra["facing"] = "+x"
-    return m
-
-
+# On-foot enemies: outfits from the same wardrobe as yours (suits.py), so
+# they share its shapes. bandit: pirates in a coat and bandana; rust: the
+# scrap clans; guard: Concord security; husk: the Vharr brood.
 ENEMY = {
-    "bandit": dict(boot="gunmetal2", shin="rust2", thigh="rusty", belt="gunmetal2", torso="rust",
-                   arm="rusty", hand="gunmetal2", pad="gunmetal", head="bandana", glow="lamp_red"),
-    "rust": dict(boot="olive2", shin="olive", thigh="olive2", belt="ochre2", torso="olive",
-                 arm="olive", hand="gunmetal2", pad="ochre", head="rust", glow="green_glow"),
-    "husk": dict(boot="red_dark", shin="red2", thigh="red_dark", belt="red2", torso="red",
-                 arm="red2", hand="red_dark", pad="red_dark", head="husk", glow="red_glow"),
-    "guard": dict(boot="gunmetal2", shin="steel2", thigh="steel", belt="gunmetal2", torso="steel",
-                  arm="steel", hand="gunmetal2", pad="ivory", head="guard", glow="teal_glow"),
+    "bandit": dict(cls=0, tier=1, main="war_red2", main2="wood_warm2", trim="brass", glow="lamp_red_dim", cloth="gunmetal2", coat="umbra_black",
+                   chest="rig", wear=("tails", "cross"), pads=("plate", ""), legs="trousers", boots="cuff", sash="war_red"),
+    "rust": dict(cls=1, tier=1, main="rust2", main2="gunmetal", trim="ochre", glow="green_glow_dim", cloth="olive2", coat="olive",
+                 chest="ribs", wear=("belt2",), pads=("spike", "cap"), legs="plated", boots="cuff", sash="ochre2"),
+    "husk": dict(cls=1, tier=3, main="red2", main2="red_dark", trim="ivory2", glow="red_glow", cloth="umbra_black", coat="red_dark",
+                 chest="shell", wear=(), pads=("spike", "spike"), legs="plated", boots="claw", sash="red_dark"),
+    "guard": dict(cls=1, tier=2, main="ivory", main2="steel2", trim="teal", glow="teal_glow_dim", cloth="gunmetal2", coat="teal2",
+                  chest="plate", wear=("ring",), pads=("plate", "plate"), legs="plated", boots="tall", sash="teal2"),
 }
+
+
+def _enemy_head(m, kind):
+    if kind == "bandit":                 # skin, a skull bandana, a cloth over the face
+        S.shell(m, "fabric_oat2", jaw="gunmetal2", top=38)
+        m.box(-5, -5, 35, 5, 5, 38, "war_red2", only_solid=True)
+        S.rbox(m, -5, -5, 36, 5, 5, 40, "war_red2")
+        m.box(-7, -1, 34, -5, 2, 37, "war_red2")
+        m.box(-7, 0, 28, -6, 2, 35, "war_red")
+        m.box(4, -4, 28, 6, 4, 32, "gunmetal2")
+        S.sym(m, 4, 1, 33, 5, 3, 35, "white")
+        S.sym(m, 4, 1, 33, 5, 2, 35, "dark")
+        m.box(4, 1, 32, 6, 4, 36, "dark")                            # an eye patch
+        m.box(5, -1, 36, 6, 1, 38, "ivory")
+    elif kind == "rust":
+        S.shell(m, "rust2", jaw="gunmetal2")
+        m.box(4, -4, 31, 6, 4, 36, "gunmetal")
+        S.sym(m, 5, 1, 32, 7, 4, 35, "gunmetal2")
+        S.sym(m, 6, 1, 33, 7, 3, 34, "green_glow")
+        m.box(5, -2, 28, 8, 2, 31, "steel2")
+        for x in range(-5, 4, 2):
+            m.box(x, -1, 38, x + 1, 1, 42, "ochre")
+    elif kind == "husk":
+        S.shell(m, "red_dark", jaw="red2")
+        m.box(4, -4, 34, 6, 4, 38, "red2")
+        S.sym(m, 5, 1, 33, 6, 4, 34, "red_glow")
+        S.sym(m, 4, 2, 27, 7, 4, 30, "ivory2")
+        for sg in (1, -1):
+            S.seg(m, (0.0, 4.5 * sg, 37.0), (-3.0, 8.0 * sg, 41.0), 1.2, "ivory2")
+            S.seg(m, (-3.0, 8.0 * sg, 41.0), (-6.0, 8.0 * sg, 44.0), 0.8, "ivory2")
+    else:
+        S.shell(m, "ivory", jaw="steel2")
+        m.box(5, -4, 32, 6, 4, 36, "dark")
+        m.box(5, -4, 34, 6, 4, 35, "teal_glow")
+        m.box(5, -4, 36, 7, 4, 37, "teal")
+        S.sym(m, -1, 5, 31, 2, 6, 35, "teal")
 
 
 def enemy(kind, pose):
-    """On-foot enemies: one model with its own head and gear per pose."""
-    s = ENEMY[kind]
-    m = body(pose, s)
-    if s["head"] == "bandana":
-        KI.round_box(m, -3, -3, 14, 3, 3, 20, "ivory2")
-        m.box(-3, -3, 15, 3, 3, 17, "red")               # face wrap
-        m.box(-3, -3, 19, 3, 3, 20, "gunmetal2")
-        m.box(2, -2, 17, 3, 2, 18, "lamp_red")           # goggles
-    elif s["head"] == "rust":
-        m.box(-3, -3, 14, 3, 3, 20, "olive2")
-        m.box(2, -2, 16, 4, 2, 18, "green_glow")         # rebreather eyes
-        m.box(2, -1, 14, 4, 1, 16, "gunmetal")           # filter
-        m.box(-1, -1, 20, 1, 1, 22, "ochre")              # crest
-    elif s["head"] == "husk":
-        KI.round_box(m, -3, -3, 13, 4, 3, 21, "red_dark")
-        m.box(3, -2, 16, 4, 2, 17, "red_glow")
-        for yy in (-3, 2):
-            m.box(-2, yy, 20, 0, yy + 1, 23, "red2")      # horns
-    else:  # guard
-        KI.round_box(m, -3, -3, 14, 3, 3, 20, "ivory")
-        m.box(2, -3, 16, 3, 3, 18, "teal_glow")
-    # chest light in the faction's glow
-    K.vox(m, 2.5, 0.5, 11, s["glow"])
+    """One model per pose: legs, torso, arms and head in one."""
+    S.LOOSE[kind] = d = ENEMY[kind]
+    ap, lp = split_pose(pose)
+    m = S.legs(kind, lp)
+    for part in (S.torso(kind), S.arms(kind, ap)):
+        sel = (part.g != 0) & (part.g != S.MASK)
+        m.g[sel] = part.g[sel]
+    S.sash(m, F.figure("idle"), mat=d["sash"], mat2=d["sash"])
+    m.g[m.g == M["orange"]] = M[d["trim"]]
+    m.g[m.g == M["orange2"]] = M[d["trim"]]
+    _enemy_head(m, kind)
+    del S.LOOSE[kind]
     return m
 
 
@@ -389,39 +273,11 @@ def build_floor_shop():
 
 MODELS = {}
 MODELS["vx_int_floor_shop"] = build_floor_shop
-for _p in POSES:
-    if _p != "aim":
-        MODELS["vx_chr_body_" + _p] = (lambda p=_p: body(p))
-for _a in ARM_POSES:
-    for _l in ("",) + ARM_LEGS:
-        _n = _a + ("_" + _l if _l else "")
-        MODELS["vx_chr_body_" + _n] = (lambda p=_n: body(p))
-for _h in ("classic", "visor", "dome", "combat", "bounty", "relic"):
-    MODELS["vx_chr_helmet_" + _h] = (lambda h=_h: helmet(h))
-for _t in ("light", "medium", "heavy", "stealth"):
-    MODELS["vx_chr_torso_" + _t] = (lambda t=_t: torso(t))
+for _p in POSES + tuple(a + ("_" + l if l else "") for a in GUN_ARMS for l in GUN_LEGS):
+    MODELS["vx_chr_body_" + _p] = (lambda p=_p: body(p))
 for _e in ENEMY:
     for _p in ("idle", "walk0", "walk0h", "walk1", "walk1h", "aim"):
         MODELS["vx_chr_%s_%s" % (_e, _p)] = (lambda e=_e, p=_p: enemy(e, p))
-
-
-def _finish_person(build, seed, livery=0.34, dapple=0.28, bump=0.08):
-    """v0.35: suits, clothes, armour and enemies get the plants' surface:
-    the colour slot dappled with its own shade, two-tone metal and cloth,
-    the underside of every panel and fold a shade darker. Shapes and
-    colour schemes stay as designed."""
-    def b():
-        return KR.finish(build(), seed=seed, dapple=dapple, light=0.35, livery=livery, shade=0.7,
-                         keep=("dark", "ivory", "ivory2"), bump=bump)
-    return b
-
-
-for _n in list(MODELS):
-    if _n.startswith(("vx_chr_body_", "vx_chr_torso_", "vx_chr_helmet_")) or \
-            any(_n.startswith("vx_chr_%s_" % _e) for _e in ENEMY):
-        # an in-between shares its contact pose's seed, so the surface
-        # dapple doesn't shimmer from frame to frame
-        MODELS[_n] = _finish_person(MODELS[_n], seed=sum(map(ord, _n[:-1] if _n.endswith("h") else _n)))
 MODELS["vx_int_lift"] = build_lift
 for _s in ("arch", "awning", "neon", "pillars"):
     MODELS["vx_int_shopfront_" + _s] = (lambda s=_s: build_shopfront(s))
