@@ -1254,6 +1254,17 @@ func test_ship_guns():
 	g.pilot.st().sh_r = -1.0
 	cb.hit_player(10.0, "rust", g.S.player + Vector2(100, 0), sg.enemy_pierce("cannon"))
 	ok(cb.flag_hp() < cb.flag_max(), "an enemy cannon round reaches your hull through a full shield")
+	# every type has a model in every size, with barrels to fire from
+	var HF = preload("res://src/art/hull_fit.gd")
+	var bare := []
+	for k in sg.ORDER:
+		for sz in ["S", "M", "L", "XL"]:
+			for c in ([0.0, 0.3, 0.6, 1.0] if k == "rail" else [0.0]):
+				var path := "res://assets/voxel/%s.json" % HF.gun_model(k, sz, c)
+				var man = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+				if man == null or man.anchors.get("tip", []).is_empty():
+					bare.append(path)
+	ok(bare.is_empty(), "every ship gun has a model with barrel mouths: %s" % str(bare))
 	# the Ordnance Depot sells them
 	var shop = preload("res://src/stations/shop_items.gd").new(g)
 	var st: Array = shop.stock("ordnance")

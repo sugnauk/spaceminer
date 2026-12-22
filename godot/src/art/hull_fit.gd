@@ -2,13 +2,15 @@ extends RefCounted
 ## Fitted parts on the player's voxel hull: fixed combat guns, crewed
 ## turrets, radiator wings from the fitted cooling and a sensor mast from the
 ## fitted scanner (art/voxel/pipeline/hull_fittings.py builds the models and
-## each hull's mount points). Cargo pods (voxel_world.draw_cargo_pods) and
+## each hull's mount points; ship_guns.py there has a gun for each type and
+## size, and the railgun's charge frames). Cargo pods (voxel_world.draw_cargo_pods) and
 ## mining laser heads (mining_fx.gd) are drawn by their own modules. Visual
 ## only: it reads the ship and never changes it.
 ## Reached as g.vworld.fit.
 
-const GUN := {"S": "vx_fit_gun_s", "M": "vx_fit_gun_m", "L": "vx_fit_gun_l", "XL": "vx_fit_gun_xl"}
 const TURRET := {"S": "vx_fit_turret_s", "M": "vx_fit_turret_m", "L": "vx_fit_turret_l", "XL": "vx_fit_turret_xl"}
+const GUN_KICK := {"laser": 1.0, "cannon": 3.0, "scatter": 3.5, "rail": 4.5, "distort": 1.5}   # px a shot throws the gun back
+const BARREL_Z := 4.5            # height of a fixed gun's barrel over its mount (model px)
 const TURRET_RANGE := 320.0      # crewed turrets engage inside this (combat.step_player)
 const TURRET_ARC := 2.4          # radians either side of the nose a turret can traverse
 ## Radiator wings and masts are built at small-ship size; bigger hulls carry
@@ -18,6 +20,7 @@ const KIT_K := {"S": 1.0, "M": 1.15, "L": 1.4, "XL": 1.8, "X": 2.1}
 var g
 var aims: Array = []             # turret angles, relative to the hull's facing
 var kick: Array = []             # turret recoil 0..1, per turret
+var gun_kick: Array = []         # fixed guns' recoil 0..1, per hardpoint
 var last_t := -1.0
 var foe_p = null                 # Vector2 of the turrets' target this frame, or null
 
@@ -35,6 +38,21 @@ static func rad_model(S: Dictionary) -> String:
 static func dish_model(S: Dictionary) -> String:
 	return "vx_fit_dish_" + tier(int(S.get("equipment", {}).get("scanner", 0)))
 
+## The model of a fixed gun; charge 0..1 lights the railgun's cells.
+static func gun_model(kind: String, size: String, charge := 0.0) -> String:
+	var nm := "vx_fit_gun_%s_%s" % [kind, size.to_lower()]
+	if kind == "rail" and charge > 0.05:
+		nm += "_c%d" % clampi(ceili(charge * 3.0 - 0.05), 1, 3)
+	return nm
+
+## The gun type on each hardpoint of the hull you fly (ship_guns.gd fit()).
+static func kinds(S: Dictionary) -> Array:
+	return S.get("sguns", {}).get("fit", {}).get(str(int(S.get("hull_id", 0))), [])
+
+static func kind_at(ks: Array, i: int) -> String:
+	var k := str(ks[i]) if i < ks.size() else "laser"
+	return k if GUN_KICK.has(k) else "laser"
+
 ## Combat gun and turret sizes on a hull (mining mounts left out).
 static func sizes(h: Dictionary, key: String) -> Array:
 	var out: Array = []
@@ -51,22 +69,31 @@ static func mounts(v, hull: String, key: String) -> Array:
 ## Draw a hull's fittings. pos/ang/sc place the hull as it was drawn, lift is
 ## the hull's own height off the ground plane and order its sort key. aim:
 ## turret angles relative to the hull (empty = all facing forward). heat 0..1
-## warms the radiator fins.
+## warms the radiator fins. guns_back: each fixed gun's recoil; charge: the
+## railgun's, 0..1.
 static func draw_on(v, S: Dictionary, h: Dictionary, hull: String, pos: Vector2, ang: float, sc: float,
-		lift: float, order: float, tint: Color, aim: Array = [], recoil: Array = [], heat := 0.0, t := 0.0):
+		lift: float, order: float, tint: Color, aim: Array = [], recoil: Array = [], heat := 0.0, t := 0.0,
+		guns_back: Array = [], charge := 0.0):
 	var k := 0
-	for spec in [["fit_gun", sizes(h, "guns"), GUN], ["fit_turret", sizes(h, "turrets"), TURRET]]:
-		var ms: Array = mounts(v, hull, spec[0])
-		var szs: Array = spec[1]
+	var ks := kinds(S)
+	for key in ["fit_gun", "fit_turret"]:
+		var ms: Array = mounts(v, hull, key)
+		var szs: Array = sizes(h, "guns" if key == "fit_gun" else "turrets")
 		for i in range(mini(ms.size(), szs.size())):
 			var m: Array = ms[i]
 			var a := ang
 			var back := 0.0
-			if spec[0] == "fit_turret":
+			var model := ""
+			if key == "fit_gun":
+				var gk := kind_at(ks, i)
+				model = gun_model(gk, szs[i], charge)
+				back = float(guns_back[i]) * float(GUN_KICK[gk]) if i < guns_back.size() else 0.0
+			else:
+				model = str(TURRET.get(szs[i], TURRET["S"]))
 				a += float(aim[i]) if i < aim.size() else 0.0
 				back = float(recoil[i]) * 1.5 if i < recoil.size() else 0.0
 			var p: Vector2 = pos + (Vector2(m[0], m[1]) * sc).rotated(ang) - Vector2.from_angle(a) * back * sc
-			v.put(str(spec[2].get(szs[i], spec[2]["S"])), p, a, sc, tint, lift + float(m[2]) * sc, order + 1.0 + k * 0.01)
+			v.put(model, p, a, sc, tint, lift + float(m[2]) * sc, order + 1.0 + k * 0.01)
 			k += 1
 	var rad := rad_model(S)
 	var kk: float = sc * float(KIT_K.get(str(h.get("cls", "S")), 1.0))
@@ -107,6 +134,8 @@ func step():
 	var n: int = sizes(g.db.hull(int(g.S.hull_id)), "turrets").size()
 	aims.resize(n)
 	kick.resize(n)
+	for i in range(gun_kick.size()):
+		gun_kick[i] = maxf(0.0, float(gun_kick[i]) - dt * 6.0)
 	foe_p = _foe() if n > 0 else null
 	var face := float(g.S.facing)
 	for i in range(n):
@@ -122,41 +151,68 @@ func step():
 		aims[i] = lerp_angle(float(aims[i]), want, minf(1.0, dt * (7.0 if foe_p != null else 1.5)))
 		kick[i] = maxf(0.0, float(kick[i]) - dt * 7.0)
 
+## A fixed gun fired: throw it back on its mount.
+func fired(i: int):
+	while gun_kick.size() <= i:
+		gun_kick.append(0.0)
+	gun_kick[i] = 1.0
+
 func draw_voxel(v):
 	step()
 	var vw = g.vworld
 	var heat := clampf(float(g.S.get("heat", 0.0)) / maxf(1.0, float(g.ship.st.get("heat_cap", 1.0))), 0.0, 1.0)
 	draw_on(v, g.S, g.db.hull(int(g.S.hull_id)), vw.hull_name(), g.S.player, float(g.S.facing), vw.hull_scale(),
-		0.0, float(g.S.player.y), vw.paint_tint(), aims, kick, heat, g.time)
+		0.0, float(g.S.player.y), vw.paint_tint(), aims, kick, heat, g.time,
+		gun_kick, g.sguns.charge_frac() if g.get("sguns") != null else 0.0)
 
 ## Barrel mouth of the nearest turret to a target (ground plane), for the
 ## turrets' tracer lines; the hull centre when the hull has none.
 func turret_muzzle(to: Vector2) -> Vector2:
-	return _muzzle("fit_turret", "turrets", TURRET, to, true)
+	var out: Array = []
+	for i in range(sizes(g.db.hull(int(g.S.hull_id)), "turrets").size()):
+		out.append_array(tips("fit_turret", i))
+	return _nearest(out, to)
 
 ## Barrel mouth of the fixed gun nearest a target.
 func gun_muzzle(to: Vector2) -> Vector2:
-	return _muzzle("fit_gun", "guns", GUN, to, false)
+	var out: Array = []
+	for i in range(sizes(g.db.hull(int(g.S.hull_id)), "guns").size()):
+		out.append_array(tips("fit_gun", i))
+	return _nearest(out, to)
 
-func _muzzle(key: String, list: String, models: Dictionary, to: Vector2, turret: bool) -> Vector2:
-	var vw = g.vworld
-	if vw == null or not vw.ship_shown():
-		return g.S.player
-	var v = vw.layer
-	var ms: Array = mounts(v, vw.hull_name(), key)
-	var szs: Array = sizes(g.db.hull(int(g.S.hull_id)), list)
-	var sc: float = vw.hull_scale()
-	var ang := float(g.S.facing)
+func _nearest(pts: Array, to: Vector2) -> Vector2:
 	var best: Vector2 = g.S.player
 	var bd := INF
-	for i in range(mini(ms.size(), szs.size())):
-		var m: Array = ms[i]
-		var p: Vector2 = g.S.player + (Vector2(m[0], m[1]) * sc).rotated(ang)
-		var a := ang + (float(aims[i]) if turret and i < aims.size() and aims[i] != null else 0.0)
-		var tips: Array = v.anchor(str(models.get(szs[i], models["S"])), "tip", p, a, sc)
-		for tp in tips:
-			var d: float = (tp as Vector2).distance_squared_to(to)
-			if d < bd:
-				bd = d
-				best = tp
+	for p in pts:
+		var d: float = (p as Vector2).distance_squared_to(to)
+		if d < bd:
+			bd = d
+			best = p
 	return best
+
+## Height of gun i's barrel over the flight plane (world px), 0 if not drawn.
+func gun_lift(i: int) -> float:
+	var vw = g.vworld
+	if vw == null or not vw.ship_shown():
+		return 0.0
+	var ms: Array = mounts(vw.layer, vw.hull_name(), "fit_gun")
+	return (float(ms[i][2]) + BARREL_Z) * vw.hull_scale() if i < ms.size() else 0.0
+
+## World positions of the barrel mouths of gun or turret i on the hull you
+## fly ([] when it isn't drawn or has no such mount).
+func tips(key: String, i: int) -> Array:
+	var vw = g.vworld
+	if vw == null or not vw.ship_shown():
+		return []
+	var v = vw.layer
+	var ms: Array = mounts(v, vw.hull_name(), key)
+	var szs: Array = sizes(g.db.hull(int(g.S.hull_id)), "guns" if key == "fit_gun" else "turrets")
+	if i >= mini(ms.size(), szs.size()):
+		return []
+	var sc: float = vw.hull_scale()
+	var ang := float(g.S.facing)
+	var p: Vector2 = g.S.player + (Vector2(ms[i][0], ms[i][1]) * sc).rotated(ang)
+	if key == "fit_gun":
+		return v.anchor(gun_model(kind_at(kinds(g.S), i), szs[i]), "tip", p, ang, sc)
+	var a := ang + (float(aims[i]) if i < aims.size() and aims[i] != null else 0.0)
+	return v.anchor(str(TURRET.get(szs[i], TURRET["S"])), "tip", p, a, sc)

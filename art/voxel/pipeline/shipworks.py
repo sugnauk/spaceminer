@@ -34,7 +34,6 @@ vx_sh_job_wall      back wall: a corkboard of pinned contracts.
 vx_sh_stash_wall    back wall: the Back Room's shelves of unmarked goods.
 vx_sh_brief_desk    contract desk: a map under a lamp, folders and a mug.
 vx_sh_stash_table   the fence's table: scales, wrapped parcels, a lantern.
-vx_sh_sgun_*        a ship gun each: laser, cannon, scatter, rail, distort.
 """
 import os
 import sys
@@ -529,69 +528,6 @@ def part_cutter():
     return m
 
 
-# ----------------------------------------------------------- ship guns
-
-
-def _gun():
-    m = V.Model(24, 12, 9)
-    m.box(-9, -3, 0, -1, 3, 1, "gunmetal2")                       # mount
-    m.box(-7, -2, 1, -3, 2, 2, "steel2")
-    return m
-
-
-def sgun_laser():
-    m = _gun()
-    m.box(-10, -3, 2, 0, 3, 7, "steel")
-    m.box(-9, -3, 4, -1, -2.5, 5, "orange")
-    for y in (-1.8, 1.8):
-        m.cylinder((0, y, 4.5), 1.1, 9, "x", "bare_metal")
-        m.cylinder((9, y, 4.5), 1.0, 1.5, "x", "lamp_amber")
-    m.box(-7, -1, 7, -3, 1, 8, "gunmetal")
-    return m
-
-
-def sgun_cannon():
-    m = _gun()
-    m.box(-10, -4, 2, 0, 4, 8, "olive")
-    m.cylinder((0, 0, 5), 2.2, 9, "x", "gunmetal")
-    m.cylinder((8, 0, 5), 2.9, 3, "x", "steel2")
-    m.cylinder((10.6, 0, 5), 1.4, 1, "x", "dark")
-    m.box(-8, -5, 3, -3, -4, 7, "brass")
-    return m
-
-
-def sgun_scatter():
-    m = _gun()
-    m.box(-10, -4, 2, -1, 4, 7, "rust")
-    for y in (-3, 0, 3):
-        for z in (3.2, 6.0):
-            m.cylinder((-1, y, z), 1.2, 7, "x", "bare_metal")
-    m.box(2, -4.5, 2, 4, 4.5, 8, "gunmetal")
-    return m
-
-
-def sgun_rail():
-    m = _gun()
-    m.box(-11, -3, 2, -3, 3, 8, "white2")
-    for y in (-3, 1.5):
-        m.box(-3, y, 3, 11, y + 1.5, 6, "steel")
-    for x in range(-1, 10, 3):
-        m.box(x, -3.5, 2, x + 1, 3.5, 7, "copper")
-    m.box(-3, -0.5, 4, 10, 0.5, 5, "engine_rim")
-    return m
-
-
-def sgun_distort():
-    m = _gun()
-    m.box(-10, -3, 2, -2, 3, 7, "umbra_black")
-    m.box(-9, -3, 4, -3, -2.5, 5, "umbra_seam")
-    m.cylinder((-2, 0, 4.5), 1.6, 8, "x", "umbra_violet")
-    for x in (0, 3, 6):
-        m.cylinder((x, 0, 4.5), 3.4, 1.2, "x", "steel2")
-    m.cylinder((5.8, 0, 4.5), 1.8, 1.8, "x", "umbra_seam")
-    return m
-
-
 # ------------------------------------------------ stage 4d: concourse
 
 
@@ -772,11 +708,6 @@ MODELS = {
     "vx_sh_part_cooling": part_cooling,
     "vx_sh_part_aux": part_aux,
     "vx_sh_part_cutter": part_cutter,
-    "vx_sh_sgun_laser": sgun_laser,
-    "vx_sh_sgun_cannon": sgun_cannon,
-    "vx_sh_sgun_scatter": sgun_scatter,
-    "vx_sh_sgun_rail": sgun_rail,
-    "vx_sh_sgun_distort": sgun_distort,
 }
 
 
