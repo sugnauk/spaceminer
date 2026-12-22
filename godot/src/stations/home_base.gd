@@ -47,6 +47,7 @@ const Refit := preload("res://src/core/refit.gd")
 const CharPanels := preload("res://src/stations/char_panels.gd")
 const Panels := preload("res://src/stations/base_panels.gd")
 const ShipEditor := preload("res://src/stations/ship_editor.gd")
+const HoloShip := preload("res://src/stations/holo_ship.gd")
 const Follow := preload("res://src/onfoot/companion_follow.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 const CraftWin := preload("res://src/ui/win_crafting.gd")
@@ -59,17 +60,18 @@ const DeckDepth := preload("res://src/stations/deck_depth.gd")
 const BaseLook := preload("res://src/stations/base_look.gd")
 const HullCut := preload("res://src/stations/hull_cut.gd")
 const Gear := preload("res://src/art/landing_gear.gd")
+const BaseMenu := preload("res://src/stations/base_menu.gd")
+const Reach := preload("res://src/stations/base_reach.gd")
 const PortFx := preload("res://src/art/port_fx.gd")
 
 const T := 24.0
-const EDITOR_Z := 44.0          # how high the ship editor's outline stands
+const EDITOR_Z := 56.0          # how high the middle of the workshop's hologram stands
 const V := 1.5
 const CW := Home.CW
 const CH := Home.CH
 var VIEW_DEG := FootZoom.VIEW_DEG
 var ZOOM := 2.9
 const SPEED := 104.0
-const REACH := 28.0
 ## Tint slots. Only slots 48 and up swap a model's orange paint (see the
 ## voxel shader), so rooms share a few colour families.
 const WALL_SLOT := 0             # walls draw on their own themed layer
@@ -129,7 +131,9 @@ var arm_sig := 0
 var crate_spots: Array = []     # [pos, order]
 var holo_tables: Array = []     # room points for the ops holo
 var editor_at := Vector2.INF    # the ship editor's table
-var editor_holo                 # the outline over it (ship_editor.gd Hologram)
+var reach = Reach.new(self)       # using things from any side, by click, and walking there (base_reach.gd)
+var hover = null                # the station under the pointer
+var editor_holo                 # your ships over it (holo_ship.gd Hologram)
 var paint_spot: Array = []      # v0.181 paint bays: [booth centre, west arm, east arm]
 var obs_views: Array = []       # v0.182 observation decks' glass floors (world rects)
 var under: Node2D               # draws what you see through the glass (draw_under)
@@ -256,7 +260,7 @@ func setup(game, o := {}):
 	fx.draw.connect(draw_fx)
 	world.add_child(fx)
 	if editor_at != Vector2.INF:
-		editor_holo = ShipEditor.Hologram.new(g)
+		editor_holo = HoloShip.Hologram.new(g)
 		world.add_child(editor_holo)
 	hud = Panels.Hud.new(g, self)
 	add_child(hud)
@@ -538,6 +542,14 @@ func add_piece(nm: String, p: Vector2, slot: int):
 	if BaseLook.GLOW.has(nm):
 		var gl: Array = BaseLook.GLOW[nm]
 		cosy.append([p, T * float(gl[1]), gl[0], float(gl[2])])
+
+## A corner to sit in: two armchairs either side of a lit side table, facing
+## each other, or both facing north from a south wall.
+func seat_pair(r: Dictionary, x: float, y: float, north := false):
+	var rs := int(r.slot)
+	add_piece("vx_at_side", at(r, x, y), rs)
+	for sd in [-1.0, 1.0]:
+		add_piece("vx_at_chair_n" if north else ("vx_at_chair_e" if sd < 0.0 else "vx_at_chair_w"), at(r, x + sd * 0.86, y), rs)
 
 ## The loose pieces this base's location puts in a hub room.
 func dress(r: Dictionary):
@@ -973,8 +985,6 @@ func step_armoury():
 func build_armoury(r: Dictionary):
 	var rs := int(r.slot)
 	build_hall(r)
-	# the cosy corners: plants, a lamp by the range door, a seat to sit
-	# and look over the walls
 	var w := float((r.rect as Rect2i).size.x)
 	# v0.184 an aquarium between the west gun walls, a painting and a
 	# plant between the east ones, an olive tree in the far corner
@@ -982,6 +992,9 @@ func build_armoury(r: Dictionary):
 	cosy.append([at(r, 5.75, 0.9), T * 1.8, Color(0.45, 0.8, 1.0), 0.5])
 	add_prop("vx_at_art", at(r, w - 5.6, 0.05), rs, 0.0, Vector2.ZERO, 16.0)
 	dress(r)
+	# a sofa against the south wall by the way in: sit and look over the hall
+	add_prop("vx_at_sofa_n", at(r, 17.0, 7.2), rs, 0.0, Vector2(70, 24))
+	add_piece("vx_at_side", at(r, 18.9, 7.3), rs)
 	cosy.append([at(r, 11.0, 1.2), T * 3.0, Color(1.0, 0.42, 0.38), 0.45])
 
 ## v0.181 base revamp stage 5: a hub base's workshop. The upgrade bay's
@@ -998,19 +1011,20 @@ func build_workshop(r: Dictionary):
 	add_prop("vx_at_tool_cart", at(r, 19.9, 2.4), rs, 0.0, Vector2(28, 16))
 	suit_bench(at(r, 18.4, 4.3), r)
 	dress(r)
-	add_prop("vx_at_bookshelf", at(r, 12.3, 0.4), rs, 0.0, Vector2(48, 12))      # v0.184
+	add_prop("vx_int_rack", at(r, 12.5, 0.6), rs, 0.0, Vector2(26, 12))
+	seat_pair(r, 13.4, 7.2, true)      # a break from the bench, out of the way
 	npcs.append({"p": at(r, 13.0, 3.6), "model": "folk", "job": "engineer", "do": "work", "slot": rs, "face": PI, "t": 1.5})
 	cosy.append([at(r, 16.5, 1.4), T * 2.6, InteriorLight.WARM, 0.9])
 
 ## The armour bench: a suit on its stand, where what you own is raised to
-## Mk III (creator.gd "bench").
+## Mk III (armour_bench.gd).
 func suit_bench(p: Vector2, r: Dictionary):
 	add_prop("vx_arm_pod", p, int(r.slot), 0.0, Vector2(26, 16))
 	add_station("suitbench", p + Vector2(0, 20), r, "Armour bench: upgrade your armour")
 	cosy.append([p, T * 1.6, InteriorLight.WARM, 0.5])
 
-## The ship editor: a drafting table with your ships' outlines over it one
-## after another (ship_editor.gd Hologram), an engine and a reactor out on
+## The ship editor: a drafting table with your ships over it one after
+## another (holo_ship.gd Hologram), an engine and a reactor out on
 ## stands either side.
 func service_bay(c: Vector2, slot: int):
 	add_prop("vx_bd_drafting", c, slot, 0.0, Vector2(102, 44))
@@ -1045,7 +1059,7 @@ func build_paint(r: Dictionary):
 ## Each south room keeps the way through clear (room-local columns 3 to 6)
 ## and its four corner decor spots.
 ## Galley and garden: four planter beds you pick food packs from, a herb
-## counter that is a second galley, a seat in the green.
+## counter that is a second galley, two chairs in the green.
 func build_garden(r: Dictionary):
 	var rs := int(r.slot)
 	var beds: Array = BaseLook.pieces(look, "beds")
@@ -1056,14 +1070,12 @@ func build_garden(r: Dictionary):
 	add_prop("vx_int_counter", at(r, 1.6, 6.6), rs, 0.0, Vector2(52, 16))
 	add_station("galley", at(r, 1.6, 5.8), r, "Galley: cook meals from your greens")
 	add_prop("vx_at_planter", at(r, 1.9, 0.4), rs, 0.0, Vector2(48, 12))      # v0.184
-	add_prop("vx_at_ship_case" if look == "yard" else "vx_at_plant", at(r, 8.9, 0.5), rs, 0.0, Vector2(20, 12))
-	add_prop("vx_at_chair_w", at(r, 8.4, 6.2), rs, 0.0, Vector2(24, 22))
-	add_prop("vx_at_lamp", at(r, 7.2, 6.9), rs, 0.0, Vector2(10, 8))
-	cosy.append([at(r, 7.2, 6.9), T * 2.0, InteriorLight.WARM, 0.8])
-	npcs.append({"p": at(r, 6.6, 3.0), "model": "folk", "job": "vendor", "do": "browse", "slot": rs, "face": PI, "t": 0.5})
+	seat_pair(r, 8.45, 6.3)
+	npcs.append({"p": at(r, 7.35, 3.0), "model": "folk", "job": "vendor", "do": "browse", "slot": rs, "face": 0.0, "t": 0.5})
 
-## Lounge and trophies: the trophy pedestals down the west wall under two
-## banners, a sofa, coffee table and rug to the east.
+## Lounge and trophies: the trophy pedestals down the west wall under a
+## banner. To the east the seats are drawn up round the fire: a sofa facing
+## it, an armchair and a lit side table at the end, music along the sofa's back.
 func build_lounge(r: Dictionary):
 	var rs := int(r.slot)
 	add_prop("vx_int_banner", at(r, 1.2, 0.2), rs, 0.0, Vector2.ZERO, 14.0)
@@ -1075,14 +1087,14 @@ func build_lounge(r: Dictionary):
 		add_station("trophy", pp + Vector2(16, 6), r, "Trophy", k)
 		cosy.append([pp, T * 1.2, InteriorLight.WARM, 0.5])
 		k += 1
-	add_prop("vx_at_rug", at(r, 7.6, 3.8), FLOOR_SLOT, 0.0, Vector2.ZERO, 0.0, -9000.0 + at(r, 7.6, 3.8).y)
-	add_prop("vx_at_sofa_w", at(r, 9.3, 3.8), rs, 0.0, Vector2(24, 70))
-	add_prop("vx_at_coffee", at(r, 7.4, 3.8), rs, 0.0, Vector2(32, 18))
-	# v0.184 a stone hearth with its fire, music by the south wall
-	add_prop("vx_at_hearth", at(r, 8.2, 0.6), rs, 0.0, Vector2(48, 20))
-	cosy.append([at(r, 8.2, 1.0), T * 2.6, Color(1.0, 0.55, 0.25), 1.0])
-	add_prop("vx_at_lamp", at(r, 9.6, 2.0), rs, 0.0, Vector2(10, 8))
-	add_prop("vx_at_record_n", at(r, 8.0, 7.3), rs, 0.0, Vector2(38, 12))
+	add_prop("vx_at_hearth", at(r, 7.9, 0.7), rs, 0.0, Vector2(48, 20))
+	cosy.append([at(r, 7.9, 1.1), T * 2.6, Color(1.0, 0.55, 0.25), 1.0])
+	add_prop("vx_at_rug", at(r, 7.9, 3.4), FLOOR_SLOT, 0.0, Vector2.ZERO, 0.0, -9000.0 + at(r, 7.9, 3.4).y)
+	add_prop("vx_at_coffee", at(r, 7.7, 3.2), rs, 0.0, Vector2(32, 18))
+	add_prop("vx_at_chair_w", at(r, 9.4, 3.1), rs, 0.0, Vector2(24, 22))
+	add_piece("vx_at_side", at(r, 9.6, 4.2), rs)
+	add_prop("vx_at_sofa_n", at(r, 7.7, 4.8), rs, 0.0, Vector2(70, 24))
+	add_prop("vx_at_music", at(r, 7.7, 5.7), rs, 0.0, Vector2(50, 10))
 	dress(r)
 	cosy.append([at(r, 8.6, 3.0), T * 2.4, InteriorLight.WARM, 0.9])
 
@@ -1095,14 +1107,12 @@ func build_crew(r: Dictionary):
 	for bx in [0.7, 2.2]:
 		add_prop("vx_int_bunk", at(r, bx, 5.6), rs, 0.0, Vector2(22, 46), 0.0, at(r, bx, 5.6).y + 20.0)
 	dress(r)
-	npcs.append({"p": at(r, 7.0, 4.4), "model": "folk", "job": "pilot", "do": "talk", "slot": NPC_SLOT, "face": 0.2, "t": 2.0})
-	npcs.append({"p": at(r, 9.0, 3.4), "model": "folk", "job": "dockhand", "do": "talk", "slot": rs, "face": PI - 0.3, "t": 3.0})
+	npcs.append({"p": at(r, 7.0, 6.0), "model": "folk", "job": "pilot", "do": "talk", "slot": NPC_SLOT, "face": 0.0, "t": 2.0})
+	npcs.append({"p": at(r, 8.1, 6.0), "model": "folk", "job": "dockhand", "do": "talk", "slot": rs, "face": PI, "t": 3.0})
 	add_prop("vx_at_bookshelf", at(r, 8.0, 0.4), rs, 0.0, Vector2(48, 12))      # v0.184
 	cosy.append([at(r, 8.0, 4.0), T * 2.4, InteriorLight.WARM, 0.9])
 	cosy.append([at(r, 1.8, 1.3), T * 1.6, InteriorLight.WARM, 0.6])
 
-## Observation deck: a glass floor over open space (draw_under), chairs
-## and a sofa round it, plants and a lamp.
 ## v0.190 the cargo bay at the west end of the hangar row: its floor grid
 ## (floor_tile), the crates on it and the drones (cargo_scene.gd), the
 ## cargo control console by the open east side, a drone pad and racks.
@@ -1115,13 +1125,20 @@ func build_cargo(r: Dictionary):
 	cosy.append([at(r, ct.x, ct.y), T * 3.0, InteriorLight.CYAN, 0.45])
 	cargo = CargoScene.new(self, r)
 
+## Observation deck: a glass floor over open space (draw_under), a sofa and
+## a pair of chairs looking across it from either side.
 func build_obs(r: Dictionary):
 	var rs := int(r.slot)
 	var rr: Rect2i = r.rect
 	obs_views.append(Rect2(Vector2(rr.position + OBS_GLASS.position) * T, Vector2(OBS_GLASS.size) * T))
 	dress(r)
 	add_prop("vx_at_sofa_w", at(r, 9.3, 4.0), rs, 0.0, Vector2(24, 70))
-	add_prop("vx_at_telescope", at(r, 8.9, 1.4), rs, 0.0, Vector2(14, 12))      # v0.184
+	add_piece("vx_at_side", at(r, 9.5, 5.8), rs)
+	# across the glass, two chairs share a table
+	for yy in [3.0, 5.0]:
+		add_piece("vx_at_chair_e", at(r, 0.7, yy), rs)
+	add_piece("vx_at_side", at(r, 0.6, 4.0), rs)
+	add_prop("vx_at_telescope", at(r, 7.8, 1.0), rs, 0.0, Vector2(14, 12))      # v0.184
 	cosy.append([at(r, 5.0, 4.0), T * 3.0, Color(0.5, 0.7, 1.0), 0.4])
 
 ## What you see through an observation deck's glass: deep space, drifting
@@ -1169,7 +1186,7 @@ func draw_under():
 
 ## v0.178 the cosy quarters of a hub base: the kitchen and its dining
 ## table on the west side, the bed against the north wall to the east, a
-## sofa and coffee table on a rug, the wardrobe and its mirror. The way
+## sofa on a rug facing the holo screen, the wardrobe and its mirror. The way
 ## through from the hub's arch to the next room south stays clear
 ## (room-local columns 3 to 6).
 func build_quarters(r: Dictionary):
@@ -1186,11 +1203,14 @@ func build_quarters(r: Dictionary):
 	cosy.append([bp + Vector2(0, -12), T * 2.4, InteriorLight.WARM, 0.8])
 	add_prop("vx_at_wardrobe_e", at(r, 0.35, 6.0), rs, 0.0, Vector2(14, 34))
 	add_station("mirror", at(r, 1.2, 6.0), r, "Wardrobe mirror")
-	add_prop("vx_at_rug", at(r, 8.1, 5.8), FLOOR_SLOT, 0.0, Vector2.ZERO, 0.0, -9000.0 + at(r, 8.1, 5.8).y)
-	add_prop("vx_at_sofa_w", at(r, 9.45, 5.8), rs, 0.0, Vector2(24, 70))
-	add_prop("vx_at_coffee", at(r, 7.6, 5.8), rs, 0.0, Vector2(32, 18))
-	add_prop("vx_at_lamp", at(r, 9.55, 3.75), rs, 0.0, Vector2(10, 8))
-	cosy.append([at(r, 8.6, 4.6), T * 2.6, InteriorLight.WARM, 1.0])
+	# the sofa faces the holo screen at the foot of the bed
+	add_prop("vx_at_media", at(r, 8.3, 4.05), rs, 0.0, Vector2(39, 12))
+	cosy.append([at(r, 8.3, 4.5), T * 1.8, Color(0.45, 0.8, 1.0), 0.45])
+	add_prop("vx_at_rug", at(r, 7.9, 5.5), FLOOR_SLOT, 0.0, Vector2.ZERO, 0.0, -9000.0 + at(r, 7.9, 5.5).y)
+	add_prop("vx_at_coffee", at(r, 7.9, 5.3), rs, 0.0, Vector2(32, 18))
+	add_prop("vx_at_sofa_n", at(r, 7.9, 6.55), rs, 0.0, Vector2(70, 24))
+	add_piece("vx_at_side", at(r, 9.68, 6.5), rs)
+	cosy.append([at(r, 8.6, 5.2), T * 2.6, InteriorLight.WARM, 1.0])
 	dress(r)
 
 ## One floor tile, by room kind: plating, a carpet in the room's colour,
@@ -1464,7 +1484,8 @@ func blocked(p: Vector2, r: float) -> bool:
 func _process(dt: float):
 	if editor_holo != null:
 		editor_holo.visible = visible_at(editor_at, 160.0)
-		editor_holo.step(dt, editor_at - Vector2(0, (EDITOR_Z + depth.rise(editor_at)) * vox.view_tan), int(modal.hull) if modal is ShipEditor else -1)
+		editor_holo.step(dt, editor_at - Vector2(0, (EDITOR_Z + depth.rise(editor_at)) * vox.view_tan), (EDITOR_Z - 14.0) * vox.view_tan,
+			int(modal.hull) if modal is ShipEditor else -1, str(modal.pick) if modal is ShipEditor else "")
 	if g == null:
 		return
 	t += dt
@@ -1500,6 +1521,7 @@ func _process(dt: float):
 		start_launch()
 	step_range(dt)
 	update_near()
+	hover = pointed() if not g.smoke and not g.touch and modal == null and not in_range() and not in_ship() and g.controls.shown_device() != "pad" else null
 	var vs := get_viewport_rect().size
 	var sy := cos(deg_to_rad(VIEW_DEG))
 	var vt := tan(deg_to_rad(VIEW_DEG))
@@ -1540,7 +1562,9 @@ func _process(dt: float):
 	hud.refresh()
 
 func walk(dt: float):
-	var dir: Vector2 = g.controls.move_vector()
+	var dir: Vector2 = reach.steer(g.controls.move_vector(), dt)
+	if modal != null:
+		return                    # walked up to something and opened it
 	var mv: Vector2 = Gait.ease_move(player, dir, dt)    # v0.57 eased steps
 	player.moving = mv.length() > 0.02
 	if in_range():
@@ -1651,12 +1675,7 @@ func update_near():
 			near = sn
 			near["aboard"] = true
 			return
-	var best := REACH
-	for s in stations:
-		var d: float = (player.p as Vector2).distance_to(s.p)
-		if d < best:
-			best = d
-			near = s
+	near = reach.nearest(player.p, float(player.face))
 
 func _unhandled_input(e: InputEvent):
 	if g == null or leaving or bank.busy() or modal != null or arrive >= 0.0 or launch >= 0.0 or sleep_t >= 0.0:
@@ -1675,9 +1694,38 @@ func _unhandled_input(e: InputEvent):
 	elif not bool(player.seated) and g.controls.by_id.has("drop") and g.controls.hit(e, "drop"):
 		g.dropped.drop_drawn()
 		get_viewport().set_input_as_handled()
-	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and near != null and not in_range():
-		interact()
+	elif g.controls.hit(e, "shop_terminal") and open_terminal():
 		get_viewport().set_input_as_handled()
+	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and not in_range():
+		var s = pointed()
+		if s != null and not bool(player.seated):
+			if not reach.go(s):
+				g.notify("No clear way there from here", Color("#ff8a4a"))
+			get_viewport().set_input_as_handled()
+		elif near != null:
+			interact()
+			get_viewport().set_input_as_handled()
+
+## The station under the pointer, or null.
+func pointed():
+	return reach.under((get_viewport().get_mouse_position() - world.position) / world.scale)
+
+## The base menu's prompt and touch button (like a shop's, shop_terminal.gd).
+func shop_here() -> Array:
+	if g == null or bool(player.seated) or leaving or modal != null or arrive >= 0.0 or launch >= 0.0 or sleep_t >= 0.0:
+		return []
+	return ["Home base" if g.home.site < 0 else "Your station", Style.NEON]
+
+func shop_word() -> String:
+	return "Base menu"
+
+func open_terminal() -> bool:
+	if shop_here().is_empty() or bank.busy():
+		return false
+	reach.stop()
+	g.audio.play("tick", Vector2.ZERO)
+	open_modal(BaseMenu.new(g, self))
+	return true
 
 func interact():
 	if bool(player.seated):
@@ -1751,7 +1799,7 @@ func interact():
 		"mirror":
 			open_modal(preload("res://src/stations/creator.gd").new(g, self))
 		"suitbench":
-			open_modal(preload("res://src/stations/creator.gd").new(g, self, "bench"))
+			open_modal(preload("res://src/stations/armour_bench.gd").new(g, self))
 		"range":
 			open_modal(Panels.RangeDesk.new(g, self))
 		"ore":
@@ -2072,7 +2120,7 @@ func draw_room(v):
 	if editor_at != Vector2.INF:
 		v.add_light(editor_at, 26.0, 120.0, Color(0.36, 0.9, 1.0), 0.9)
 	if near is Dictionary:
-		v.add_light(near.p, 20.0, 60.0, Color(0.45, 0.95, 1.0), 1.0)
+		v.add_light(reach.centre(near) if near.has("room") else near.p, 20.0, 60.0, Color(0.45, 0.95, 1.0), 1.0)
 
 ## The hall of armour: a gun in each bay of the walls, a suit standing in
 ## each pod, your drawn gun as a hologram over the plinth.
@@ -2160,16 +2208,11 @@ func draw_decor(v):
 ## Holo map over the ops table, bullets and sparks (room space).
 func draw_fx():
 	var vt: float = vox.view_tan
+	reach.draw(fx, t)
 	if gantry != Vector3.ZERO:
 		draw_gantry(vt)
 	if hub_holo != Vector2.INF and visible_at(hub_holo, 120.0):
 		draw_hub_holo(hub_holo - Vector2(0, (30.0 + depth.rise(hub_holo)) * vt), vt)
-	if editor_at != Vector2.INF and visible_at(editor_at, 120.0):
-		# the table's beams up to the outline over it
-		var e: Vector2 = editor_at - Vector2(0, (14.0 + depth.rise(editor_at)) * vt)
-		var up: Vector2 = editor_holo.position
-		for sx in [-1.0, 1.0]:
-			fx.draw_colored_polygon(PackedVector2Array([e + Vector2(sx * 48, 6), e + Vector2(sx * 48, -14), up + Vector2(sx * 60, -26), up + Vector2(sx * 8, 26)]), Color(0.35, 0.9, 1.0, 0.05 + 0.01 * sin(t * 5.0)))
 	for hp in holo_tables:
 		if hp == hub_holo or not visible_at(hp, 80.0):
 			continue
