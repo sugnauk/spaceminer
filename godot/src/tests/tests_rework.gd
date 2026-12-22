@@ -4887,6 +4887,7 @@ func test_home_base():
 	room.player.p = room.ship.seat_p + Vector2(0, 12)
 	room.update_near()
 	ok(room.near != null and str(room.near.kind) == "seat" and bool(room.near.get("aboard", false)), "the pilot seat is there to use")
+	ok(room.station_label(room.near) == "Take the pilot seat", "and says so")
 	room.interact()
 	ok(bool(room.player.seated), "back in the seat")
 	room.player.p = room.ship.ramp_foot() + Vector2(0, 0.6 * room.T)

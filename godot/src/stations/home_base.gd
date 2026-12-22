@@ -562,12 +562,18 @@ func add_station(kind: String, p: Vector2, r: Dictionary, label: String, i := 0)
 
 ## The prompt at a station: gun bays and suit pods say what they'd do.
 func station_label(s: Dictionary) -> String:
+	var aboard := bool(s.get("aboard", false))      # your ship's own (ship_layout.gd near())
 	match str(s.kind):
 		"gun_bay":
-			return Armoury.bay_prompt(g, "base", int(s.i))
+			return Armoury.bay_prompt(g, "ship" if aboard else "base", int(s.i))
 		"pod":
 			return Armoury.pod_prompt(g, int(s.i))
-	return str(s.label)
+	if s.has("label"):
+		return str(s.label)
+	if str(s.get("what", "")) == "galley":
+		return "Galley: cook a meal"
+	return str({"seat": "Take the pilot seat", "bench": "Crafting bench", "cargo": "Cargo hold and crates", "storage": "Ship storage",
+		"bunk": "Rest in the bunk", "med_bed": "Med bay: heal up"}.get(str(s.kind), ""))
 
 func build():
 	if g.get("loadout") != null:

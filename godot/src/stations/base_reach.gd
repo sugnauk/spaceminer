@@ -30,7 +30,7 @@ const NO_BOX := ["gun_bay", "lift", "board"]
 const NO_PIN := ["gun_bay", "pod", "trophy", "utility"]
 const ICONS := {"ops": "jobs", "planner": "home", "map": "map", "hterm": "ship", "bay": "ship", "board": "ship", "lift": "ship",
 	"cargo": "crate", "storage": "module", "ore": "ore", "armoury": "gun", "suitbench": "armour", "workshop": "ship", "paint": "drop",
-	"craft": "craft", "galley": "food", "hydro": "leaf", "bunk": "medpen", "mirror": "cloth", "hire": "people", "range": "combat"}
+	"craft": "craft", "galley": "food", "hydro": "leaf", "bunk": "medpen", "mirror": "cloth", "hire": "people", "tank": "drop", "range": "combat"}
 
 var room
 var goal = null                 # the station you are walking to
