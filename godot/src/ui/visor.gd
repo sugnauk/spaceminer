@@ -182,7 +182,7 @@ class FrontBar extends Control:
 
 		if d.joined:
 			var b := int(d.bonus)
-			_t(Vector2(-160.0, 82.0), str(d.pod) if str(d.pod) != "" else "SAFE LINE: REPAIRING" if d.safe else ("Victory bonus %d%%" % b if b > 0 else "No victory bonus: you were shot down"), 320.0, fsize - 1, Color("#8fd8ff") if str(d.pod) != "" else Color("#6fe0a0") if d.safe else Style.DIM, HORIZONTAL_ALIGNMENT_CENTER)
+			_t(Vector2(-160.0, 82.0), str(d.pod) if str(d.pod) != "" else "SAFE LINE: REPAIRING" if d.safe else "IN COVER: HALF DAMAGE, NO MISSILE LOCKS" if d.get("cover", false) else ("Victory bonus %d%%" % b if b > 0 else "No victory bonus: you were shot down"), 320.0, fsize - 1, Color("#8fd8ff") if str(d.pod) != "" else Color("#6fe0a0") if d.safe else Style.DIM, HORIZONTAL_ALIGNMENT_CENTER)
 		# the objective (battle_goals.gd): what, how far along, its clock
 		var o: Dictionary = d.get("goal", {})
 		if not o.is_empty():

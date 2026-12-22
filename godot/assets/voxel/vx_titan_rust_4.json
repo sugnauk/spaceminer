@@ -1,0 +1,14 @@
+{
+ "name": "vx_titan_rust_4",
+ "voxel": 1.5,
+ "w": 122,
+ "h": 242,
+ "pad": 1,
+ "depth": 32,
+ "volume_atlas": true,
+ "fine": 1.6,
+ "piece": 4,
+ "pieces": 5,
+ "anchors": {},
+ "parts": {}
+}
