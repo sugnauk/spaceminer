@@ -238,6 +238,16 @@ func _events(v, wi: int, t: float, dt: float):
 		E.orb(v, ev.p, 8.0 if on_now else 4.0, v.energy(Color("#ff4a3a")), t, float(how[1]) + 34.0, ev.p.y + 3.0)
 		if on_now:
 			v.add_light(ev.p, 50.0, 110.0, Color(1.0, 0.25, 0.2), 2.4)
+	if up and g.travel_events.amb.snared():
+		# the snare: a taut line of force, and what it does to your drive
+		var from: Vector2 = g.travel_events.amb.snare().p
+		var me: Vector2 = g.S.player
+		var tint: Color = v.energy(Color("#ff3a4a"))
+		E.beam(v, from, me, tint, t, 5.0, 8.0)
+		E.bolt(v, from, me, tint, int(t * 9.0), 0.7, 8.0, 14.0)
+		if fmod(t, 1.1) < 0.22:
+			E.shell(v, me, 46.0, tint, t)      # it bites now and then
+		v.add_light(me, 30.0, 150.0, Color(1.0, 0.25, 0.3), 1.6)
 	if up and str(ev.kind) == "storm":
 		_storm(v, ev, t, dt)
 	var keep: Array = []

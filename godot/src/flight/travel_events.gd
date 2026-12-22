@@ -15,10 +15,10 @@ extends RefCounted
 ##  * Distress call: a beacon you may answer. A stranded pilot becomes a
 ##    rescue (roles.gd: fly over them slowly, dock to deliver, paid by the
 ##    rescue formula, plus Concord standing) or it is a pirate trap.
-##  * Pirate ambush: an interdiction drops you out of travel next to a
-##    pirate group sized by the security level and your ship's tier. Fight
-##    them for a bounty (pilot.site_bounty) or spool the drive and try to
-##    escape: the odds come from the hull's speed, stealth and engine power.
+##  * Pirate ambush (ambush.gd, `amb`): a snare ship drops you out of travel
+##    and a crew sized by the security level and your ship's tier jumps in.
+##    Fight for a bounty (pilot.site_bounty), pay the captain's toll, dump
+##    cargo as bait, or break the snare and jump.
 ##  * Drifting derelict: a wreck to strip on contact (combat.salvage: credits,
 ##    materials, black boxes, blueprints) with an extra component and a
 ##    blueprint chance, and a chance of a hazard (a reactor breach or a
@@ -38,7 +38,10 @@ extends RefCounted
 ## flagged "tev" and are cleared on load, and the event ends when you dock or
 ## leave the planet.
 
+const Ambush := preload("res://src/flight/ambush.gd")
+
 var g
+var amb                           # the pirate ambush (ambush.gd)
 var store_key := "travel_events"
 
 const KINDS := ["distress", "ambush", "derelict", "storm"]
@@ -51,10 +54,10 @@ const TABLE := {
 	"outer":    {"distress": 14, "derelict": 20, "ambush": 40, "storm": 26},
 }
 ## Chance that an eligible trip rolls an event at all.
-const TRIP_CHANCE := {"core": 0.2, "frontier": 0.3, "outer": 0.4}
+const TRIP_CHANCE := {"core": 0.2, "frontier": 0.4, "outer": 0.55}
 const CRUISE_SHARE := 0.5          # a cruise leg rolls at half the trip chance
 ## Rate limits.
-const COOLDOWN := 360.0            # travel seconds between events (6 minutes)
+const COOLDOWN := 240.0            # travel seconds between events (4 minutes)
 const MIN_TRIPS := 3               # trips (or cruise legs) between events
 const TRIP_CREDIT := {"lightspeed": 45.0, "jump": 90.0, "cruise": 0.0, "hop": 30.0}
 const HOP_SHARE := 0.6             # a lightspeed hop inside a planet's space rolls at this share (v0.68)
@@ -75,14 +78,11 @@ const EVENT_MAX := {"distress": 300.0, "ambush": 300.0, "derelict": 600.0, "stor
 const TRAP := {"core": 0.1, "frontier": 0.25, "outer": 0.45}
 const RESCUE_REP := 3.0            # Concord standing for answering a real call
 ## Ambushes.
-const GROUP := {"core": 2, "frontier": 3, "outer": 4}
+const GROUP := {"core": 2, "frontier": 3, "outer": 4}   # an ambush needs two: a captain and the snare ship
 const GROUP_MAX := 6
 const MIX := {"core": ["fighter", "gunship", "fighter"], "frontier": ["fighter", "gunship", "corvette", "fighter"],
 	"outer": ["gunship", "corvette", "frigate", "fighter", "corvette", "destroyer"]}
 const BOUNTY_SHARE := 0.75         # of pilot.site_bounty() for clearing an ambush
-const ESCAPE_BASE := {"core": 0.7, "frontier": 0.55, "outer": 0.4}
-const ESCAPE_FUEL := 6.0           # drive fuel burnt by an emergency spool (one lightspeed hop)
-const ESCAPE_FAIL_HIT := 0.15      # share of max hull the pirates strike for on a failed spool
 const BREAK_RANGE := 2400.0        # fly this far from every raider to break contact
 ## Derelicts.
 const WRECK := {"core": ["gunship", "corvette"], "frontier": ["corvette", "frigate"], "outer": ["frigate", "destroyer"]}
@@ -108,6 +108,7 @@ func _init(game):
 	g = game
 	rng.seed = 26105
 	auto = not g.smoke
+	amb = Ambush.new(g, self)
 
 func connect_bus():
 	g.bus.location_entered.connect(_on_enter)
@@ -117,7 +118,7 @@ func connect_bus():
 
 func store_default() -> Dictionary:
 	return {"clock": 0.0, "last": -COOLDOWN, "since": MIN_TRIPS, "rolls": 0, "fired": 0, "cruise": 0.0,
-		"by_kind": {}, "rescues": 0, "won": 0, "escaped": 0, "traps": 0, "storms": 0, "derelicts": 0, "earned": 0.0}
+		"by_kind": {}, "rescues": 0, "won": 0, "escaped": 0, "traps": 0, "storms": 0, "derelicts": 0, "earned": 0.0, "paid": 0, "grudge": {}}
 
 ## Loading a save: whatever an event had spawned is cleared (the event
 ## itself was runtime only and is gone).
@@ -141,6 +142,7 @@ func _sync():
 		bound = g.S
 		ev = {}
 		tick = 0.0
+		amb.clear()
 
 # --------------------------------------------------------------- the table
 
@@ -221,11 +223,27 @@ func roll_trip(sec: String, how: String) -> String:
 	if rng.randf() >= chance:
 		return ""
 	var kind := pick(sec, rng.randf())
+	count(kind)
+	return kind
+
+## An event is on its way: start the gap to the next one.
+func count(kind: String):
+	var s := st()
 	s.last = float(s.clock)
 	s.since = 0
 	s.fired = int(s.fired) + 1
 	s.by_kind[kind] = int(s.by_kind.get(kind, 0)) + 1
-	return kind
+
+## Pirates after the freight in your hold (merchant.gd step_interdict): an
+## ambush under the same limits as the rest. False when it is too soon.
+func freight_ambush() -> bool:
+	if lock() != "":
+		return false
+	count("ambush")
+	queue("ambush", int(g.S.current))
+	ev.freight = true
+	ev.wait = START_DELAY
+	return true
 
 func _on_enter(info: Dictionary):
 	var how := str(info.get("how", ""))
@@ -271,6 +289,7 @@ func step(dt: float):
 	if not dock and not g.combat.flag_down():
 		s.clock = float(s.clock) + dt
 		_cruise(dt)
+	amb.step_out(dt)
 	if ev.is_empty():
 		return
 	if int(g.S.current) != int(ev.wi):
@@ -279,6 +298,8 @@ func step(dt: float):
 			ev.t = float(ev.t) + dt
 			if float(ev.t) > PENDING_MAX:
 				ev = {}
+		elif amb.on():
+			amb.away("You jumped clear of the ambush")
 		else:
 			finish("left", 0.0, "Out of range: the %s is behind you" % str(NAMES[ev.kind]).to_lower())
 		return
@@ -304,7 +325,7 @@ func step(dt: float):
 	tick += dt
 	match str(ev.kind):
 		"distress": _step_distress()
-		"ambush": _step_ambush()
+		"ambush": _step_ambush(dt)
 		"derelict": _step_derelict()
 		"storm": _step_storm(dt)
 	if not ev.is_empty() and str(ev.stage) in ["active", "fight"] and str(ev.kind) != "storm" and float(ev.t) > float(EVENT_MAX[ev.kind]):
@@ -359,9 +380,8 @@ func start():
 			g.notify("Distress beacon picked up: a weak signal %d m out" % int(ev.p.distance_to(g.S.player)), COLORS.distress)
 		"ambush":
 			ev.p = g.S.player
-			ev.ships = spawn_pirates(int(ev.wi), g.S.player, 520.0, sec)
 			_cue("alert")
-			g.combat.alert("Interdicted! %d %s pulled you out of travel" % [(ev.ships as Array).size(), raiders(int(ev.wi))], COLORS.ambush)
+			amb.begin()
 		"derelict":
 			ev.p = spot(800.0, 1300.0)
 			ev.wreck = spawn_wreck(int(ev.wi), ev.p, sec)
@@ -379,9 +399,6 @@ func start():
 func _cue(name: String):
 	if g.audio != null and not g.smoke:
 		g.audio.play(name, Vector2.ZERO)
-
-func raiders(_wi: int) -> String:
-	return "pirate raiders"
 
 ## A group of raiders round `at`, sized by the security level and the tier
 ## of your ship.
@@ -409,7 +426,7 @@ func pirates_left() -> Array:
 	var out: Array = []
 	var w: Dictionary = g.S.worlds[int(ev.wi)]
 	for o in w.get("warships", []):
-		if o.get("tev", false) and float(o.hp) > 0.0 and int(o.id) in ev.get("ships", []):
+		if o.get("tev", false) and float(o.hp) > 0.0 and not o.get("disabled", false) and int(o.id) in ev.get("ships", []):
 			out.append(o)
 	return out
 
@@ -441,10 +458,7 @@ func prompt() -> Dictionary:
 				out.yes = "Answer"
 				out.no = "Ignore"
 			"ambush":
-				out.title = "INTERDICTED"
-				out.body = "%d %s have you. Fight for the bounty, or spool the drive and run (%d%% chance)." % [pirates_left().size(), raiders(int(ev.wi)), int(escape_chance(str(ev.sec)) * 100.0)]
-				out.yes = "Fight"
-				out.no = "Escape"
+				amb.prompt(out)
 			"derelict":
 				out.body = "A wreck is drifting %d m out. Salvage and maybe a blueprint, if it's safe." % d
 				out.yes = "Mark it"
@@ -458,7 +472,7 @@ func prompt() -> Dictionary:
 		"distress":
 			out.body = "Beacon %d m  ·  fly to the marker" % d
 		"ambush":
-			out.body = "%d raiders left  ·  fight, or fly %d m clear" % [pirates_left().size(), int(BREAK_RANGE)]
+			amb.prompt(out)
 		"derelict":
 			out.body = "Derelict %d m  ·  fly over it to strip it" % d
 		"storm":
@@ -467,7 +481,7 @@ func prompt() -> Dictionary:
 	return out
 
 ## Answer the prompt: yes = answer / fight / mark / ride it out,
-## no = ignore / escape / ignore / fly out.
+## no = ignore / pay / ignore / fly out.
 func answer(yes: bool) -> bool:
 	_sync()
 	if ev.is_empty() or str(ev.stage) != "prompt":
@@ -478,6 +492,12 @@ func answer(yes: bool) -> bool:
 			_remove_wreck()
 		finish("ignored", 0.0, "%s ignored" % str(NAMES[kind]))
 		return true
+	if kind == "ambush":
+		if yes or float(ev.toll) <= 0.0:
+			amb.fight("fight")
+		else:
+			amb.pay()
+		return true
 	ev.stage = "active"
 	if kind != "storm":
 		ev.t = 0.0     # a storm keeps its own clock
@@ -485,11 +505,6 @@ func answer(yes: bool) -> bool:
 		"distress", "derelict":
 			g.waypoint = ev.p
 			g.notify("Marker set: Q flies you there", COLORS[kind])
-		"ambush":
-			if yes:
-				g.notify("Weapons hot: clear the raiders for the bounty", COLORS.ambush)
-			else:
-				try_escape()
 		"storm":
 			if not yes:
 				var out_dir := (ev.p as Vector2).direction_to(g.S.player)
@@ -499,6 +514,11 @@ func answer(yes: bool) -> bool:
 				g.ship.autopilot = true
 				g.notify("Course plotted out of the storm", COLORS.storm)
 	return true
+
+## The third answer: throw cargo to the pirates.
+func answer_alt() -> bool:
+	_sync()
+	return amb.on() and amb.dump()
 
 # -------------------------------------------------------------- the events
 
@@ -526,15 +546,21 @@ func _step_distress():
 	g.waypoint = r.p
 	finish("rescue", 0.0, "%s found: fly over slowly to take them aboard, dock to deliver (%s CR)" % ["Escape pod" if pod else "Stranded pilot", g.fmt(float(r.pay))])
 
-func _step_ambush():
-	if str(ev.stage) == "prompt":
-		return
-	_step_fight()
+func _step_ambush(dt: float):
+	amb.step(dt)
+	if not ev.is_empty() and str(ev.stage) == "active":
+		_step_fight()
 
 ## A raider fight (an ambush, or a trap behind a beacon).
 func _step_fight():
 	var left := pirates_left()
 	var sec := str(ev.sec)
+	var far := left.all(func(o): return (o.p as Vector2).distance_to(g.S.player) >= BREAK_RANGE)
+	if not left.is_empty() and far and left.all(func(o): return o.get("flee", false)):
+		if amb.on():
+			amb.routed()
+		_remove_pirates()        # you beat them and the rest ran: that's a win
+		left = []
 	if left.is_empty():
 		var pay := roundf(g.pilot.site_bounty(sec) * BOUNTY_SHARE)
 		g.earn(pay)
@@ -544,47 +570,12 @@ func _step_fight():
 		_cue("contract")
 		finish("won", pay, "Raiders cleared: +%s CR bounty (strip the wrecks for salvage)" % g.fmt(pay))
 		return
-	var far := true
-	for o in left:
-		if (o.p as Vector2).distance_to(g.S.player) < BREAK_RANGE:
-			far = false
-			break
-	if far:
+	if far and amb.on():
+		amb.away("Broke contact: the raiders lost you")
+	elif far:
 		_remove_pirates()
 		st().escaped = int(st().escaped) + 1
 		finish("escaped", 0.0, "Broke contact: the raiders lost you")
-
-## Chance to slip an interdiction: speed, stealth and engine power help,
-## a bigger group and damaged engines hurt.
-func escape_chance(sec: String) -> float:
-	var h: Dictionary = g.db.hull(int(g.S.hull_id))
-	var c: float = float(ESCAPE_BASE.get(sec, 0.55))
-	c += clampf((float(h.get("spd", 1.0)) - 1.0) * 0.5, -0.15, 0.3)
-	c += (1.0 - float(g.pilot.signature())) * 0.4
-	c -= 0.04 * float(maxi(0, pirates_left().size() - 2)) if not ev.is_empty() else 0.0
-	c *= lerpf(0.5, 1.0, float(g.pilot.sub_factor("engines")))
-	return clampf(c, 0.1, 0.9)
-
-## Spool the drive: costs drive fuel either way; on a failure the raiders
-## get a free strike and the fight is on. roll < 0 rolls the dice.
-func try_escape(roll := -1.0) -> bool:
-	if ev.is_empty() or str(ev.kind) != "ambush":
-		return false
-	var u: Dictionary = g.universe.st()
-	u.drive = maxf(0.0, float(u.drive) - ESCAPE_FUEL)
-	var r := roll if roll >= 0.0 else rng.randf()
-	ev.stage = "active"
-	if r < escape_chance(str(ev.sec)):
-		_remove_pirates()
-		st().escaped = int(st().escaped) + 1
-		_cue("notify")
-		finish("escaped", 0.0, "Drive spooled: you slipped the interdiction (-%d drive fuel)" % int(ESCAPE_FUEL))
-		return true
-	var left := pirates_left()
-	var from: Vector2 = (left[0].p as Vector2) if not left.is_empty() else (g.S.player as Vector2) + Vector2(200, 0)
-	g.combat.hit_player(g.combat.flag_max() * ESCAPE_FAIL_HIT, "rust", from)
-	g.combat.alert("Spool failed: they have a lock on you. Fight!", COLORS.ambush)
-	return false
 
 func _step_derelict():
 	if str(ev.stage) != "active":
@@ -680,7 +671,7 @@ func _timeout():
 			else:
 				finish("lost", 0.0, "The distress beacon went silent")
 		"ambush":
-			_remove_pirates()
+			amb.depart()
 			finish("escaped", 0.0, "The raiders gave up and jumped out")
 		"derelict":
 			_remove_wreck()
@@ -690,8 +681,8 @@ func _timeout():
 func _remove_pirates():
 	var w: Dictionary = g.S.worlds[int(ev.wi)]
 	for o in w.get("warships", []).duplicate():
-		if o.get("tev", false) and int(o.id) in ev.get("ships", []):
-			w.warships.erase(o)
+		if o.get("tev", false) and not o.get("disabled", false) and int(o.id) in ev.get("ships", []):
+			w.warships.erase(o)      # one you crippled stays, to board
 
 func _remove_turrets():
 	var w: Dictionary = g.S.worlds[int(ev.wi)]
@@ -718,8 +709,8 @@ func finish(outcome: String, credits: float, text: String):
 			_remove_wreck()
 	if g.waypoint != null and ev.has("p") and outcome != "rescue" and (g.waypoint as Vector2).distance_to(ev.p) < 1.0:
 		g.waypoint = null
-	last_result = {"kind": kind, "outcome": outcome, "credits": credits}
-	g.notify(text, COLORS[kind] if outcome in ["won", "rescue", "salvaged", "passed", "escaped"] else Color("#ffb347"))
+	last_result = {"kind": kind, "outcome": outcome, "credits": credits, "text": text}
+	g.notify(text, COLORS[kind] if outcome in ["won", "rescue", "salvaged", "passed", "escaped", "paid", "dumped"] else Color("#ffb347"))
 	ev = {}
 
 func active() -> bool:
@@ -749,15 +740,17 @@ func draw(dr, wi: int):
 			if dr.visible(q, 40):
 				dr.ci.draw_line(q, q + Vector2(-18, 30), Color(1.0, 0.75, 0.45, 0.6), lw)
 		dr.label(p + Vector2(0, -r - 14), "METEOR STORM", col, 10)
-	elif kind != "ambush" or str(ev.stage) == "prompt":
-		if kind != "ambush":
-			var s := 12.0 + 4.0 * pulse
-			var pts := PackedVector2Array([p + Vector2(0, -s), p + Vector2(s, 0), p + Vector2(0, s), p + Vector2(-s, 0), p + Vector2(0, -s)])
-			if not (g.ffx.near() and kind == "distress"):
-				dr.ci.draw_polyline(pts, col, lw * 1.5)
-			dr.ci.draw_arc(p, ARRIVE_R, 0, TAU, 40, Color(col, 0.2 + 0.3 * pulse), lw)
-			dr.label(p + Vector2(0, -44 if g.ffx.near() and kind == "distress" else -28), "DISTRESS BEACON" if kind == "distress" else "DERELICT", col, 9)
-	if kind == "ambush" or str(ev.stage) == "fight":
+	elif kind != "ambush":
+		var s := 12.0 + 4.0 * pulse
+		var pts := PackedVector2Array([p + Vector2(0, -s), p + Vector2(s, 0), p + Vector2(0, s), p + Vector2(-s, 0), p + Vector2(0, -s)])
+		if not (g.ffx.near() and kind == "distress"):
+			dr.ci.draw_polyline(pts, col, lw * 1.5)
+		dr.ci.draw_arc(p, ARRIVE_R, 0, TAU, 40, Color(col, 0.2 + 0.3 * pulse), lw)
+		dr.label(p + Vector2(0, -44 if g.ffx.near() and kind == "distress" else -28), "DISTRESS BEACON" if kind == "distress" else "DERELICT", col, 9)
+	if kind == "ambush":
+		amb.draw(dr, lw, pulse)
+		return
+	if str(ev.stage) == "fight":
 		for o in pirates_left():
 			dr.ci.draw_arc(o.p, 26.0, 0, TAU, 16, Color(COLORS.ambush, 0.4 + 0.4 * pulse), lw)
 		return
@@ -771,5 +764,5 @@ func draw(dr, wi: int):
 
 func career_lines() -> Array:
 	var s := st()
-	return ["Travel events", "Answered calls %d (traps %d)  //  ambushes won %d, escaped %d  //  derelicts stripped %d  //  storms ridden %d" % [
-		int(s.rescues), int(s.traps), int(s.won), int(s.escaped), int(s.derelicts), int(s.storms)]]
+	return ["Travel events", "Answered calls %d (traps %d)  //  ambushes won %d, escaped %d, tolls paid %d  //  derelicts stripped %d  //  storms ridden %d" % [
+		int(s.rescues), int(s.traps), int(s.won), int(s.escaped), int(s.get("paid", 0)), int(s.derelicts), int(s.storms)]]
