@@ -63,6 +63,7 @@ const Acts := preload("res://src/onfoot/acts.gd")
 const GunFeel := preload("res://src/onfoot/gun_feel.gd")
 const FoeTactics := preload("res://src/onfoot/foe_tactics.gd")
 const GunTricks := preload("res://src/onfoot/gun_tricks.gd")
+const GunFx := preload("res://src/onfoot/gun_fx.gd")
 const GunData := preload("res://src/onfoot/gun_data.gd")
 const CargoFx := preload("res://src/art/cargo_fx.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
@@ -170,6 +171,7 @@ const LUNGE := {"r": 90.0, "t": 0.4, "k": 2.6, "cd": 2.2}   # husks: reach, burs
 const ALARM_DELAY := 6.0         # s after the alarm before the response team arrives
 const HEAR_R := 330.0
 const BULLET_SPEED := 900.0
+const Bosses := preload("res://src/onfoot/bosses.gd")
 const RUST_SLOT := 62
 const SITE_SLOT := 63
 const ALLY_DMG := 8.0
@@ -251,6 +253,7 @@ var near = null                 # {kind, ...}
 var acts = Acts.new(self)      # what people are doing, as voxel models (acts.gd)
 var feel = GunFeel.new(self)   # kick, hits, near misses and their sounds (gun_feel.gd)
 var tactics = FoeTactics.new(self)   # how soldiers fight together (foe_tactics.gd)
+var gfx = GunFx.new(self)   # each gun's own blast, round, hit and handling (gun_fx.gd)
 var tricks = GunTricks.new(self)   # what each gun of yours can do (gun_tricks.gd)
 var hurt_flash := 0.0
 var suit                          # the Suit HUD (src/ui/suit_hud.gd)
@@ -314,7 +317,7 @@ func setup(game, o := {}):
 	vox.material.set_shader_parameter("bands", 12.0)
 	vox.material.set_shader_parameter("grain", 0.16)
 	vox.set_tint(RUST_SLOT, Color("#6a4a36") if str(mission.foe) != "guard" else Color("#3a4a5a"))
-	var th0 := SiteLayout.theme_of(str(mission.type))
+	var th0 := site_theme()
 	if not ship_mode and THEME_TINT.has(th0) and str(mission.type) != "prison":
 		vox.set_tint(RUST_SLOT, THEME_TINT[th0])
 	vox.set_tint(SITE_SLOT, Color("#c8303a") if bool(mission.get("illegal", false)) else Color("#d9a522"))
@@ -407,10 +410,14 @@ func corridor(a: Vector2i, b: Vector2i):
 	var y1 := maxi(a.y, b.y)
 	carve(Rect2i(b.x - 1, y0 - 1, 3, y1 - y0 + 3))
 
+## The kind of place this job is in (a named boss picks their own).
+func site_theme() -> String:
+	return str(mission.get("theme", SiteLayout.theme_of(str(mission.type))))
+
 func generate():
 	# v0.56: a planned site (src/stations/site_layout.gd) themed by the job:
 	# derelict, corporate facility, bunker or outpost, bigger with the tier
-	plan = SiteBeam.plan(self) if SiteBeam.applies(self) else SiteLayout.plan(SiteLayout.theme_of(str(mission.type)), tier_n(), rng)
+	plan = SiteBeam.plan(self) if SiteBeam.applies(self) else SiteLayout.plan(site_theme(), tier_n(), rng)
 	mw = int(plan.w)
 	mh = int(plan.h)
 	for rm in plan.rooms:
@@ -711,6 +718,7 @@ func build():
 			b.max_hp = b.hp
 			b.dmg = float(foe.dmg) * 1.5
 			b.name = str(mission.get("boss", "The boss"))
+			g.bosses.fit(b, mission)
 		"raid", "strike":
 			# plant a charge on three relay cores: the goal room and two more
 			var spots: Array = [gp]
@@ -898,6 +906,7 @@ func _process(dt: float):
 	feel.step(dt)
 	tactics.step(dt)
 	tricks.step(dt)
+	gfx.step(dt)
 	SiteTwist.step(self, dt)
 	SiteBeam.step(self, dt)
 	SitePower.step(self, dt)
@@ -994,7 +1003,7 @@ func mouse_room() -> Vector2:
 func step_player(dt: float):
 	var p: Vector2 = player.p
 	player.since_hit = float(player.since_hit) + dt
-	if float(player.since_hit) > SHIELD_DELAY:
+	if float(player.since_hit) > SHIELD_DELAY - g.personal.perk("shield_wait"):
 		player.shield = minf(g.personal.max_shield(), float(player.shield) + SHIELD_RATE * dt)
 	player.roll_cd = maxf(0.0, float(player.roll_cd) - dt)
 	player.cool = maxf(0.0, float(player.cool) - dt)
@@ -1092,7 +1101,7 @@ func eat_food() -> bool:
 		return false
 	if not gr.eat(best):
 		return false
-	player.stam = minf(g.personal.STAMINA_MAX, float(player.get("stam", 0.0)) + float(g.personal.FOODS.get(best, {}).get("stam", 0.0)))
+	player.stam = minf(maxf(g.personal.STAMINA_MAX, g.personal.stamina_cap()), float(player.get("stam", 0.0)) + float(g.personal.FOODS.get(best, {}).get("stam", 0.0)))
 	sparks.append({"p": player.p, "t": 0.5, "col": Color(1.0, 0.75, 0.3)})
 	acts.healed(true)
 	return true
@@ -1272,7 +1281,7 @@ func medpen() -> bool:
 	if int(s.medpens) <= 0 or float(player.hp) >= g.personal.max_hp():
 		return false
 	s.medpens = int(s.medpens) - 1
-	player.hp = minf(g.personal.max_hp(), float(player.hp) + g.personal.MEDPEN_HEAL)
+	player.hp = minf(g.personal.max_hp(), float(player.hp) + g.personal.medpen_heal())
 	acts.healed()
 	g.audio.play("collect", Vector2.ZERO)
 	return true
@@ -1292,6 +1301,7 @@ func swapped():
 	player.spin = 0.0
 	player.burst_left = 0
 	tricks.swapped()
+	gfx.want(str(g.personal.gun().get("key", "")))
 	g.audio.play("equip", Vector2.ZERO, -10.0)
 
 ## Per-frame gun state: the rest of a burst, the LMG's spin winding down
@@ -1362,6 +1372,7 @@ func shoot(gs: Dictionary):
 	if not los(player.p, muzzle):
 		muzzle = player.p
 	var shot := str(gs.get("shot", "tracer"))
+	var gk := str(g.personal.gun().get("key", ""))
 	var speed := float(gs.get("speed", BULLET_SPEED))
 	var col := Color(gs.get("col", "#ffd27a"))
 	for k in range(int(gs.pellets)):
@@ -1369,7 +1380,7 @@ func shoot(gs: Dictionary):
 		var sp := speed * (rng.randf_range(0.86, 1.08) if shot == "pellet" else 1.0)
 		var life := float(gs.range) / sp * (rng.randf_range(0.7, 1.0) if shot == "pellet" else 1.0)
 		var b := {"p": muzzle, "o": muzzle, "v": Vector2.from_angle(a) * sp, "dmg": dmg, "player": true,
-			"life": life, "life0": life, "col": col, "shot": shot}
+			"life": life, "life0": life, "col": col, "shot": shot, "gun": gk}
 		if shot == "grenade" or gs.get("nade", false):
 			# lobbed: it lands at the cursor (or its range) and bursts there
 			var to: Vector2 = mouse_room() if bot == null and not g.smoke and g.controls.device != "pad" and not g.touch else player.p + aim * float(gs.range)
@@ -1387,7 +1398,9 @@ func shoot(gs: Dictionary):
 		tricks.arm(b, gs)
 		bullets.append(b)
 	tricks.after(gs)
-	flashes.append({"p": muzzle, "a": aim.angle(), "t": 0.07, "t0": 0.07, "size": float(gs.get("flash", 6.0)) * (1.0 + charged * 0.5 if gs.has("charge") else 1.0), "col": col, "shot": shot})
+	var big := 0.8 + charged * 0.4 if gs.has("charge") else 1.0
+	flashes.append({"p": muzzle, "a": aim.angle(), "t": GunFx.blast_time(gk), "t0": GunFx.blast_time(gk), "size": float(gs.get("flash", 6.0)) * big, "col": col, "shot": shot, "gun": gk, "k": big, "who": player.p})
+	gfx.fired(gk, big)
 	var cs := str(gs.get("casing", ""))
 	if cs != "" and casings.size() < 60:
 		var side := Vector2.from_angle(aim.angle() - PI * 0.5)
@@ -1507,7 +1520,7 @@ func step_nades(dt: float):
 	for b in blasts:
 		if not b.has("boom"):
 			b.boom = true
-			booms.append({"p": b.p, "r": float(b.r), "t": 0.0, "a": rng.randf() * TAU})
+			booms.append({"p": b.p, "r": float(b.r), "t": 0.0, "a": rng.randf() * TAU, "gun": b.get("gun", "")})
 		b.t = float(b.t) - dt
 	for b in booms:
 		b.t = float(b.t) + dt
@@ -1543,8 +1556,8 @@ func smoked(a: Vector2, b: Vector2) -> bool:
 			return true
 	return false
 
-func explode(p: Vector2, by_player: bool, r: float = NADE.r, dmg: float = NADE.dmg):
-	blasts.append({"p": p, "t": 0.45, "r": r})
+func explode(p: Vector2, by_player: bool, r: float = NADE.r, dmg: float = NADE.dmg, gun := ""):
+	blasts.append({"p": p, "t": 0.45, "r": r, "gun": gun})
 	for k in range(10):
 		sparks.append({"p": p + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.0, r * 0.7), "t": rng.randf_range(0.3, 0.6), "col": Color(1.0, rng.randf_range(0.4, 0.8), 0.2)})
 	g.audio.play("explode", Vector2.ZERO, -3.0)
@@ -1563,7 +1576,7 @@ func explode(p: Vector2, by_player: bool, r: float = NADE.r, dmg: float = NADE.d
 	wild_blast(p, r, dmg)
 	var pd: float = player.p.distance_to(p)
 	if pd < r and los(p, player.p):
-		hurt_player(dmg * (1.0 - 0.6 * pd / r) * (NADE_SELF if by_player else 0.6), p, true)
+		hurt_player(dmg * (1.0 - 0.6 * pd / r) * (NADE_SELF if by_player else 0.6) * (1.0 - g.personal.perk("blast")), p, true)
 	for a in allies:
 		if not a.down and a.p.distance_to(p) < r and los(p, a.p):
 			hurt_ally(a, dmg * 0.3, p)
@@ -1632,6 +1645,8 @@ func hurt_player(dmg: float, from: Vector2, air := false):
 	if g.get("devmode") != null and g.devmode.god():
 		return                     # developer mode god mode
 	dmg *= (1.0 if air else cover_mult(player.p, from)) * (1.0 - g.personal.damage_cut()) * (1.0 if air else tricks.guard(from))
+	if float(player.hp) < g.personal.max_hp() / 3.0:
+		dmg *= 1.0 - g.personal.perk("last")
 	player.since_hit = 0.0
 	var sh: float = minf(float(player.shield), dmg)
 	if sh > 0.0:
@@ -2096,6 +2111,8 @@ func shielded(e: Dictionary, from: Vector2) -> bool:
 
 ## mine: it was you who hit them (your crosshair answers).
 func hurt_enemy(e: Dictionary, dmg: float, from: Vector2, blast := false, mine := true):
+	if mine and (flies(e) or str(e.get("role", "")) == "turret"):
+		dmg *= 1.0 + g.personal.perk("bots")
 	var full := dmg
 	if not blast and shielded(e, from):
 		dmg *= SHIELD_PASS
@@ -2139,6 +2156,7 @@ func hurt_enemy(e: Dictionary, dmg: float, from: Vector2, blast := false, mine :
 		sparks.append({"p": e.p, "t": 0.6, "col": Color(1.0, 0.6, 0.3)})
 		# v0.35: what they carried stays on the body for you to search
 		var its := body_loot(e) if str(e.get("role", "")) != "turret" else []
+		its.append_array(g.bosses.spoils(e, mission))
 		if not its.is_empty():
 			drops.append({"p": e.p, "items": its, "kind": "body", "name": ("%s's body" % str(e.name)) if e.boss else (str(ROLES[e.role].name) if ROLES.has(str(e.get("role", ""))) else str(foe.name).trim_suffix("s"))})
 
@@ -2158,6 +2176,8 @@ func step_bullets(dt: float):
 	step_gun_fx(dt)
 	var frags: Array = []
 	for b in bullets:
+		if not b.has("o"):
+			b["o"] = b.p              # where it was fired from: a beam's trail starts there
 		if b.has("trick"):
 			tricks.steer(b, dt)
 		var np: Vector2 = b.p + b.v * dt
@@ -2175,7 +2195,7 @@ func step_bullets(dt: float):
 				continue
 			if float(b.life) <= 0.0 or hit_body or not los(b.p, np):
 				var at: Vector2 = b.p if not los(b.p, np) else np
-				explode(at, true, float(b.blast), float(b.dmg))
+				explode(at, true, float(b.blast), float(b.dmg), str(b.get("gun", "")))
 				tricks.burst(b, at)
 				b.life = -1.0
 				continue
@@ -2198,7 +2218,8 @@ func step_bullets(dt: float):
 				continue
 			b.life = -1.0
 			sparks.append({"p": b.p, "t": 0.2, "col": b.col})
-			acts.splash(b.p, (b.v as Vector2).angle(), GUN_H)
+			if not gfx.hit(str(b.get("gun", "")), b.p, (b.v as Vector2).angle(), GUN_H):
+				acts.splash(b.p, (b.v as Vector2).angle(), GUN_H)
 			feel.wall(b.p, b.v, GUN_H, str(b.get("shot", "tracer")))
 			continue
 		if b.player:
@@ -2210,7 +2231,8 @@ func step_bullets(dt: float):
 					if float(b.get("knock", 0.0)) > 0.0 and not e.dead and not flies(e):
 						e.p = move(e.p, (b.v as Vector2).normalized() * float(b.knock), 7.0)
 					sparks.append({"p": e.p, "t": 0.12, "col": b.col})
-					acts.splash(e.p - (b.v as Vector2).normalized() * 6.0, (b.v as Vector2).angle(), GUN_H)
+					if not gfx.hit(str(b.get("gun", "")), e.p - (b.v as Vector2).normalized() * 6.0, (b.v as Vector2).angle(), GUN_H):
+						acts.splash(e.p - (b.v as Vector2).normalized() * 6.0, (b.v as Vector2).angle(), GUN_H)
 					if float(b.get("leech", 0.0)) > 0.0:
 						player.hp = minf(g.personal.max_hp(), float(player.hp) + float(b.dmg) * float(b.leech))
 					# a charged Arc-9 slug punches through
@@ -2252,7 +2274,7 @@ func step_bullets(dt: float):
 	bullets.append_array(frags)
 	for b in bullets:
 		if float(b.life) <= 0.0 and str(b.get("shot", "")) == "beam":
-			trails.append({"a": b.o, "b": b.p, "t": 0.3, "col": b.col})
+			trails.append({"a": b.o, "b": b.p, "t": 0.3, "col": b.col, "gun": b.get("gun", "")})
 		if float(b.life) <= 0.0 and b.has("trick"):
 			tricks.landed(b)
 	bullets = bullets.filter(func(b): return float(b.life) > 0.0)
@@ -2823,18 +2845,22 @@ func open_crate(c: Dictionary):
 		save_crate(c)
 	acts.then(0.45 if t - float(c.get("lid_t", -9.0)) < 0.1 else 0.15, func(): open_loot("SUPPLY CRATE" if not c.rare else "VAULT CRATE", "Take what fits in your inventory.", c.items, func(): save_crate(c)))
 
+## Credits you turn up, with your armour's perk.
+func found_cr(n: int) -> int:
+	return int(round(float(n) * (1.0 + g.personal.perk("loot"))))
+
 ## v0.35: a crate's contents, rolled when it's first opened.
 func crate_loot(c: Dictionary) -> Array:
 	var tier := tier_n()
-	var its: Array = [{"k": "cr", "n": rng.randi_range(80, 300) * tier}]
+	var its: Array = [{"k": "cr", "n": found_cr(rng.randi_range(80, 300) * tier)}]
 	if rng.randf() < 0.4:
 		its.append({"k": "medpen", "n": 1})
 	if rng.randf() < 0.3:
 		its.append({"k": "grenade", "n": 1})
 	if rng.randf() < 0.35 or c.rare:
 		var keys: Array = LOOT_GUNS.get(str(mission.foe), ["pistol", "smg", "rifle", "shotgun"])
-		var rar := roll_rarity(2 if c.rare else 0)
-		var k: String = "energy" if rar >= 2 and rng.randf() < 0.4 else keys[rng.randi() % keys.size()]
+		var rar := mini(2, roll_rarity(2 if c.rare else 0))
+		var k: String = keys[rng.randi() % keys.size()]
 		its.append({"k": "gun:%s:%d" % [k, rar], "n": 1})
 	if rng.randf() < 0.3 or c.rare:
 		var pc := roll_piece(true)
@@ -2870,7 +2896,7 @@ func body_loot(e: Dictionary) -> Array:
 	var its: Array = []
 	if LOOT_GUNS.has(fk) and (rng.randf() < 0.45 or e.boss):
 		var gl: Array = LOOT_GUNS[fk]
-		its.append({"k": "gun:%s:%d" % [gl[rng.randi() % gl.size()], roll_rarity(1 if e.boss else 0)], "n": 1})
+		its.append({"k": "gun:%s:%d" % [gl[rng.randi() % gl.size()], mini(2, roll_rarity(1)) if e.boss else 0], "n": 1})
 	if rng.randf() < (0.6 if e.boss else 0.2):
 		var pc := roll_piece(false)
 		if pc != "":
@@ -2894,7 +2920,7 @@ func body_loot(e: Dictionary) -> Array:
 	if tier >= 3 and rng.randf() < 0.04 + (0.2 if e.boss else 0.0):
 		its.append({"k": "relic", "n": 1})
 	if rng.randf() < 0.5:
-		its.append({"k": "cr", "n": rng.randi_range(20, 60) * tier})
+		its.append({"k": "cr", "n": found_cr(rng.randi_range(20, 60) * tier)})
 	return its
 
 ## A suit piece fitting this site: what these foes wear (any maker's set
@@ -2907,11 +2933,13 @@ func roll_piece(any_maker: bool) -> String:
 		for k in Suits.SET_ORDER:
 			if int(Suits.SETS[k].tier) <= clampi(1 + tier / 2, 1, 3):
 				pool.append(k)
+	pool = pool.filter(func(k): return not Bosses.earned(k))
 	if pool.is_empty():
 		return ""
 	var sl: String = ["helmet", "torso", "legs", "legs", "helmet"][rng.randi() % 5]
 	if any_maker and rng.randf() < 0.15:
-		return "suit:pack:" + str(Suits.PACK_ORDER[mini(rng.randi() % 3, tier)])
+		var small: Array = Suits.PACK_ORDER.filter(func(k): return int(Suits.PACKS[k].cls) == 0 and float(Suits.PACKS[k].price) <= [400.0, 900.0, 1100.0][clampi(tier, 0, 2)])
+		return "suit:pack:" + str(small[rng.randi() % small.size()])
 	return "suit:%s:%s" % [sl, str(pool[rng.randi() % pool.size()])]
 
 static func merge(its: Array) -> Array:
@@ -3408,8 +3436,9 @@ func vault_loot() -> Array:
 	var pool := [["helmet", "bounty"], ["helmet", "relic"], ["torso", "stealth"]]
 	var pick: Array = pool[rng.randi() % pool.size()]
 	if g.personal.owns(pick[0], pick[1]):
-		its.append({"k": "gun:energy:3", "n": 1})
-		loot_log.append("Relic Voidcaster")
+		var gk: String = ["rifle", "smg", "shotgun", "machpistol"][rng.randi() % 4]
+		its.append({"k": "gun:%s:3" % gk, "n": 1})
+		loot_log.append("Relic " + str(g.personal.WEAPONS[gk].name))
 	else:
 		its.append({"k": "suit:%s:%s" % [pick[0], pick[1]], "n": 1})
 		loot_log.append(str(g.personal.info(pick[0], pick[1]).get("name", pick[1])))
@@ -3831,6 +3860,9 @@ func draw_enemy(v, e: Dictionary):
 		return
 	if acts.gave_up(v, e, tn, z):
 		return
+	if e.has("outfit"):
+		g.bosses.draw(v, e, z)       # a named boss, in the armour they carry (bosses.gd)
+		return
 	var sc := Acts.size_of(e)
 	var fk := FoeLook.crew_of(str(e.get("model", foe.model)))
 	FoeLook.draw(v, e, fk, sc, tn, z, e.p.y + 0.1)
@@ -3852,7 +3884,8 @@ func draw_booms(v):
 		if visible_at(b.p, float(b.r) * 1.5):
 			var u := float(b.t) / BOOM_T
 			var r := float(b.r) * 0.62
-			Blasts.fire(v, b.p, u, r, float(b.a), ground_lift(b.p) + r * (0.55 + 0.5 * u), b.p.y + r * 0.6)
+			if not gfx.draw_boom(v, b, u):
+				Blasts.fire(v, b.p, u, r, float(b.a), ground_lift(b.p) + r * (0.55 + 0.5 * u), b.p.y + r * 0.6)
 
 ## Smoke clouds, the shock grenade's burst and what it leaves on the
 ## stunned, a shield cell's flash.
@@ -3938,6 +3971,7 @@ func draw_fx():
 			var top: Vector2 = e.p + Vector2(-10, -40.0 * vox.view_tan - 6.0)
 			fx_node.draw_rect(Rect2(top, Vector2(20, 2.5)), Color(0, 0, 0, 0.6))
 			fx_node.draw_rect(Rect2(top, Vector2(20.0 * float(e.hp) / float(e.max_hp), 2.5)), Color(1.0, 0.3, 0.2))
+			g.bosses.name_tag(fx_node, e, top, t)
 
 ## Ship mode: a pulsing white ring round a captain
 ## who has surrendered.

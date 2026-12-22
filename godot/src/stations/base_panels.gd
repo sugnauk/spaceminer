@@ -62,7 +62,7 @@ class Hud extends Control:
 		for s in signs:
 			var r: Dictionary = s[1]
 			var top: Vector2 = (Vector2(r.rect.position) + Vector2(float(r.rect.size.x) * 0.5, 0.2)) * room.T
-			var sp: Vector2 = room.to_screen(top, 30.0)
+			var sp: Vector2 = room.to_screen(top, 62.0 if str(r.key) == "armoury" else 30.0)      # clear of the board
 			var c: Control = s[0]
 			c.visible = scr.has_point(sp)
 			c.position = (sp - Vector2(c.size.x * 0.5, c.size.y)).round()
@@ -489,6 +489,7 @@ class HangarTerm extends CharPanels.Base:
 ## Armoury and quarters locker: guns and armour.
 class Armoury extends CharPanels.Base:
 	var sel := {}
+	var fitted := false         # a new wall or pod: the room is built again on closing
 
 	func _init(game, r):
 		super(game, r)
@@ -501,7 +502,7 @@ class Armoury extends CharPanels.Base:
 		var hm = g.home
 		var p = g.personal
 		var acc := accent().lightened(0.4)
-		heading("ARMOURY", "Guns on the walls, armour on the stands. %d / %d gun slots." % [hm.guns().size(), hm.gun_cap()])
+		heading("ARMOURY", "Guns on the walls, armour on the stands.")
 		box.add_child(g.ui.lbl("ON YOU", 8, acc))
 		var gs: Array = p.st().guns
 		var on: Array = []
@@ -512,15 +513,12 @@ class Armoury extends CharPanels.Base:
 			var full: bool = hm.guns().size() >= hm.gun_cap()
 			return {"sub": "Ready (keys 1-3)", "acts": [["Hang up", func(): hm.gun_to_base(gi), gs.size() <= 1 or full,
 				"Your last weapon stays on you" if gs.size() <= 1 else ("The walls are full" if full else "")]]}, rebuild, 400.0)
-		box.add_child(g.ui.lbl("ON THE WALLS  %d / %d" % [hm.guns().size(), hm.gun_cap()], 8, acc))
+		box.add_child(g.ui.lbl("ON THE WALLS", 8, acc))
 		var wall: Array = []
 		for i in range(hm.guns().size()):
 			var gd: Dictionary = hm.guns()[i]
 			wall.append({"key": "w%d" % i, "i": i, "name": p.gun_name(gd), "col": Color(p.RARITY_COL[clampi(int(gd.get("r", 0)), 0, 3)]), "icon": "gun"})
-		var wg: Array = []
-		for i in range(hm.gun_cap()):
-			wg.append("gun")
-		SlotGrid.add(g, box, sel, "wall", {"cells": maxi(1, hm.gun_cap()), "tiles": wall, "ghosts": wg}, func(t):
+		SlotGrid.add(g, box, sel, "wall", {"cells": wall.size(), "tiles": wall}, func(t):
 			var gj: int = t.i
 			var fits: bool = g.loadout.can_carry(str(hm.guns()[gj].get("key", "pistol")))
 			return {"sub": "On the armoury wall", "acts": [["Take", func(): hm.gun_from_base(gj), not fits,
@@ -540,15 +538,13 @@ class Armoury extends CharPanels.Base:
 				by[ct] = []
 			by[ct].append({"key": "a%s:%s" % [sl, kk], "sl": sl, "k": kk, "name": str(p.info(sl, kk).get("name", kk)),
 				"col": Color(Suits.CLASS_COL[p.piece_class(sl, kk)]) if g.loadout.is_gear(sl, kk) else g.ui.C_TEXT, "icon": SlotGrid.icon_for("suit:" + sl)})
-		if by.is_empty():
-			by[""] = []
 		for ct in Suits.CATS.keys() + [""]:
 			if not by.has(ct):
 				continue
 			var pt: Array = by[ct]
 			if by.size() > 1 or ct != "":
 				box.add_child(g.ui.lbl(str(Suits.CATS.get(ct, "Clothes, packs and other")).to_upper(), 8, g.ui.C_DIM))
-			SlotGrid.add(g, box, sel, "stands" + ct, {"cells": maxi(SlotGrid.MAX_COLS, int(ceil(pt.size() / float(SlotGrid.MAX_COLS))) * SlotGrid.MAX_COLS), "tiles": pt}, func(t):
+			SlotGrid.add(g, box, sel, "stands" + ct, {"cells": pt.size(), "tiles": pt}, func(t):
 				var sl2: String = t.sl
 				var k2: String = t.k
 				return {"sub": "On the stands", "acts": [["Wear", func(): g.gear.wear_stored(sl2, k2), false]]}, rebuild, 400.0)
@@ -558,12 +554,29 @@ class Armoury extends CharPanels.Base:
 		box.add_child(g.ui.btn("Take off helmet", func():
 			g.gear.store_worn("helmet")
 			rebuild(), str(lk.helmet) == ""))
+		if hm.is_hub():
+			# room for more: another wall of guns, another pod
+			var row := HFlowContainer.new()
+			for k4 in Home.ARM_ORDER:
+				var fk: String = k4
+				var f: Dictionary = Home.ARM_FIT[fk]
+				if hm.arm_count(fk) >= int(f.max):
+					continue
+				var why: String = hm.fit_lock(fk)
+				row.add_child(g.ui.btn("Add a %s  ·  %s CR" % [str(f.name).to_lower(), g.fmt(float(f.cost))], func():
+					if hm.buy_fit(fk):
+						fitted = true
+						g.audio.play("upgrade", Vector2.ZERO)
+					rebuild(), why != "", str(f.desc) + ("" if why == "" else "\n" + why), 8))
+			box.add_child(row)
 		box.add_child(g.ui.btn("Done", close))
 
 	func close():
 		if room != null and room.get("vox") != null:
 			g.personal.apply_tints(room.vox)
 		super()
+		if fitted and room != null and room.has_method("relayout"):
+			room.relayout.call_deferred()
 
 ## Ship storage: spare ship equipment (and anything kept from older saves).
 class Storage extends CharPanels.Base:

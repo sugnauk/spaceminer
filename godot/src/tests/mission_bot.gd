@@ -156,7 +156,59 @@ func fight(s: Dictionary) -> Vector2:
 	g.ship.autopilot = false
 	return dv.normalized() * clampf(dv.length() / 50.0, 0.0, 1.0)
 
+## A pirate ambush (flight/ambush.gd), refused: kind "ambush" fights it out,
+## "snare" goes for the snare ship and hops away. Core for tier 0, frontier
+## for 1, the Outer Rim above. --mb-crew pack|guns|boarders picks the crew.
+func ambush(kind: String, tier: int) -> Dictionary:
+	setup(tier)
+	var te = g.travel_events
+	te.rng.seed = randi()
+	g.lightspeed.phase = ""
+	g.S.play_time = 100000.0
+	g.S.player = Vector2(0, -9000)
+	g.S.velocity = Vector2.ZERO
+	g.S.cargo[0] = 30
+	te.queue("ambush", int(g.S.current))
+	te.ev.sec = ["core", "frontier", "outer", "outer", "outer"][tier]
+	var ks: Array = te.amb.CREWS.keys()
+	for i in range(60):
+		var was: int = te.rng.state
+		if _arg("--mb-crew", "") in ["", str(ks[te.rng.randi() % ks.size()])]:
+			te.rng.state = was
+			break
+	te.start()
+	var crew := str(te.ev.crew)
+	var n: int = te.ev.ships.size()
+	te.last_result = {}
+	var c0 := float(g.S.credits)
+	var secs := 0.0
+	while secs < 240.0 and not te.ev.is_empty():
+		secs += DT
+		if secs > 6.0 and str(te.ev.stage) == "prompt":
+			te.answer(true)
+		var list: Array = te.pirates_left() if str(te.ev.get("stage", "")) == "active" else []
+		var s := nearest(list, g.S.player)
+		if kind == "snare" and not te.amb.snare().is_empty():
+			s = te.amb.snare()
+		g.input_dir = Vector2.ZERO
+		if kind == "snare" and str(te.ev.stage) == "active" and te.amb.drive_free():
+			if not g.lightspeed.busy():
+				g.lightspeed.press()
+		elif not s.is_empty():
+			g.input_dir = fight(s)
+			g.bot_fire = true
+		g.sim_step(DT)
+		if "--mb-trace" in OS.get_cmdline_user_args() and fmod(secs, 2.0) < DT and not te.ev.is_empty():
+			print("    %4.0f s  at %s going %d  " % [secs, (g.S.player as Vector2).round(), g.S.velocity.length()], te.pirates_left().map(func(o): return "%s %d%% %d m%s" % [o.cls, int(100.0 * float(o.hp) / g.combat.hp_cap(o)), int((o.p as Vector2).distance_to(g.S.player)), " runs" if o.get("flee", false) else ""]))
+		min_hull = minf(min_hull, g.combat.flag_hp() / g.combat.flag_max())
+	g.bot_fire = false
+	g.input_dir = Vector2.ZERO
+	return {"hull": str(g.db.hull(int(g.S.hull_id)).name), "result": str(te.last_result.get("outcome", "timeout")), "mins": secs / 60.0, "deaths": deaths, "min_hull": min_hull,
+		"pay": float(g.S.credits) - c0, "notes": "%s, %d ships, %s%s" % [crew, n, str(te.last_result.get("text", "")).left(40), ", cargo stolen" if int(g.S.cargo[0]) < 30 else ""]}
+
 func play(kind: String, tier: int) -> Dictionary:
+	if kind in ["ambush", "snare"]:
+		return ambush(kind, tier)
 	setup(tier)
 	if kind == "mine":
 		return mine(tier)

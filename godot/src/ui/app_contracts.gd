@@ -190,6 +190,7 @@ func _ground(out: Array):
 		e.tier = Tiers.idx_of(int(act.get("tier", 1)))
 		e.foot = true
 		e.gm = act
+		e.sig = act.has("named")
 		e.route = func(): _route(int(act.wi), gr.site_pos(act))
 		e.abandon = func(): gr.abandon()
 		out.append(e)
@@ -205,6 +206,7 @@ func _ground(out: Array):
 			e.tier = Tiers.idx_of(int(mm.get("tier", 1)))
 			e.foot = true
 			e.gm = mm
+			e.sig = mm.has("named")      # a named boss (onfoot/bosses.gd)
 			if gr.has_method("tier_lock") and gr.tier_lock(mm) != "":
 				e.lock = gr.tier_lock(mm)
 			elif not act.is_empty():
@@ -966,6 +968,10 @@ func _detail(e: Dictionary, w: float) -> VBoxContainer:
 	hv.add_child(tl)
 	if str(e.sub) != "":
 		hv.add_child(ui.lbl(str(e.sub), 8, Style.DIM))
+	# a named boss: who you are after, in the armour and with the gun
+	var pic: Control = g.bosses.portrait(e.gm, Vector2(w, 230)) if e.get("gm") is Dictionary else null
+	if pic != null:
+		v.add_child(pic)
 	if str(e.desc) != "":
 		v.add_child(ui.wrap_lbl(str(e.desc), 8, Style.TEXT, w))
 	_brief_block(v, e, w)

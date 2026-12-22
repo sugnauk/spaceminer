@@ -180,7 +180,7 @@ func reload():
 		_blow(c)
 
 func _blow(c: Dictionary):
-	s.explode(_at(c), true, float(c.r), float(c.dmg))
+	s.explode(_at(c), true, float(c.r), float(c.dmg), "sapper")
 
 func _at(c: Dictionary) -> Vector2:
 	return (c.e.p as Vector2) + (c.p as Vector2) if c.e != null else c.p
@@ -837,6 +837,7 @@ func _draw_ray(v):
 	var a: Vector2 = (s.player.p as Vector2) + (s.aim as Vector2) * 21.0
 	var b: Vector2 = ray.b
 	var z: float = s.ground_lift(a) + float(s.GUN_H) - 4.0
+	s.gfx.draw_end(v, b, (b - a).angle(), z)
 	match str(ray.kind):
 		"chain":
 			_bolt(v, a, b, 0.8)

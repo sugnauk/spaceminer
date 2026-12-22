@@ -335,6 +335,11 @@ func test_gun_feel():
 			ok(k == "" or feel.FOE_SFX.has(feel.kin(k)), "%s %s: its gun has a report" % [crew, look])
 	var W: Dictionary = Personal.WEAPONS
 	ok(feel.weight(W.shotgun) > feel.weight(W.rifle) and feel.weight(W.rifle) > feel.weight(W.pistol), "heavier guns kick harder")
+	# an enemy's beam that is never drawn (out of sight) still ends cleanly
+	room.bullets = [{"p": room.player.p + Vector2(4000, 0), "v": Vector2(100, 0), "dmg": 1.0, "player": false, "life": 0.001, "col": Color.RED, "shot": "beam"}]
+	var trails: int = room.trails.size()
+	room.step_bullets(0.02)
+	ok(room.bullets.is_empty() and room.trails.size() == trails + 1, "a beam fired out of sight leaves its trail")
 	# a shot kicks and shoves the view back
 	room.aim = Vector2.RIGHT
 	room.player.ammo = 5

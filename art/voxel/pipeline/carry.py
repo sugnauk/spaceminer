@@ -116,7 +116,7 @@ def strap(s, sgn):
     return m
 
 
-PACKS = {k: solid(S.pack(k)) for k in S.PACKS}
+PACKS = {k: solid(S.MODELS["vx_chr_pack_" + k]()) for k in list(S.PACKS) + S.PACK_STYLES}
 FAR = 9                       # the furthest a gun hangs off anyone's own back
 GUNS = {n: {k: solid(G.back(k, n == "sling2")) for k in BIG} for n in ("sling", "sling2")}
 HIPS = {k: solid(G.hip(k)) for k in SMALL}

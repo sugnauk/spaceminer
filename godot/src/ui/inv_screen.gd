@@ -374,6 +374,8 @@ func piece_line(sl: String, key: String) -> String:
 	if sl == "pack" and Suits.is_pack(key):
 		var pk: Dictionary = Suits.PACKS[key]
 		bits.append("%d slots, %d big gun%s" % [int(pk.get("slots", 0)), int(pk.get("guns", 1)), "" if int(pk.get("guns", 1)) == 1 else "s"])
+	if sl == "torso" and Suits.is_set(key):
+		bits.append(str(Suits.perk_of(key).name))
 	return ", ".join(bits) if not bits.is_empty() else "cosmetic"
 
 func armour_acts(sl: String) -> Array:
@@ -422,18 +424,18 @@ func belt_grid(v: VBoxContainer, w: float):
 		ghosts.append("medpen")
 		if i < meds:
 			tiles.append({"key": "m%d" % i, "kind": "med", "k": "medpen", "name": "Health shot", "col": Color("#8fe07a"), "icon": "medpen"})
-	for i in range(int(p.GRENADE_MAX)):
+	for i in range(int(p.grenade_max())):
 		ghosts.append("grenade")
 		if i < nades:
 			tiles.append({"key": "g%d" % i, "kind": "nade", "k": "grenade", "name": "Frag grenade", "col": Color("#f6e3a6"), "icon": "grenade", "x": int(p.MEDPEN_MAX) + i, "y": 0})
-	var fx := int(p.MEDPEN_MAX) + int(p.GRENADE_MAX)
+	var fx := int(p.MEDPEN_MAX) + int(p.grenade_max())
 	for k in pouch.keys():
 		for j in range(int(pouch[k])):
 			tiles.append({"key": "f%s%d" % [str(k), j], "kind": "food", "k": "food:" + str(k), "food": str(k), "name": str(p.FOODS.get(str(k), {}).get("name", k)), "col": Color("#f6e3a6"), "icon": "food", "tex": p.food_tex(str(k)), "x": fx, "y": 0})
 			fx += 1
 	for i in range(gr.POUCH_MAX):
 		ghosts.append("food")
-	var n := int(p.MEDPEN_MAX) + int(p.GRENADE_MAX) + int(gr.POUCH_MAX)
+	var n := int(p.MEDPEN_MAX) + int(p.grenade_max()) + int(gr.POUCH_MAX)
 	# stims, throwables and shield cells (boosts.gd) after them
 	var bo = g.boosts
 	var bx := n

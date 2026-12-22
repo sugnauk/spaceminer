@@ -1,0 +1,12 @@
+{
+ "name": "vx_gfx_warhound_m4",
+ "voxel": 1.5,
+ "w": 64,
+ "h": 52,
+ "pad": 1,
+ "depth": 30,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5
+}

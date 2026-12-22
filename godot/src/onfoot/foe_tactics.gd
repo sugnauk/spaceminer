@@ -25,6 +25,12 @@ const GUNS := {
 	"smg": {"n": 5, "gap": 0.07, "wide": 1.3, "mag": 25, "load": 1.8, "shot": "needle"},
 	"rifle": {"n": 3, "gap": 0.1, "wide": 1.0, "mag": 21, "load": 2.0, "shot": "tracer"},
 	"shotgun": {"n": 1, "gap": 0.0, "wide": 1.5, "mag": 5, "load": 2.4, "shot": "pellet", "pellets": 5, "near": 0.8},
+	# the named bosses' own (bosses.gd)
+	"leech": {"n": 8, "gap": 0.07, "wide": 1.3, "mag": 40, "load": 2.2, "shot": "needle"},
+	"arc9": {"n": 1, "gap": 0.0, "wide": 0.45, "mag": 4, "load": 2.6, "shot": "beam"},
+	"scatterhawk": {"n": 1, "gap": 0.0, "wide": 1.5, "mag": 8, "load": 2.6, "shot": "pellet", "pellets": 6},
+	"caromel": {"n": 3, "gap": 0.14, "wide": 0.8, "mag": 14, "load": 1.4, "shot": "tracer", "bounce": 2},
+	"energy": {"n": 2, "gap": 0.22, "wide": 0.7, "mag": 10, "load": 2.4, "shot": "plasma"},
 	"lmg": {"n": 9, "gap": 0.085, "wide": 1.45, "mag": 45, "load": 3.2, "shot": "tracer"},
 }
 const BUSY := 0.88               # share of a fight spent not reloading: the bursts make up for it
@@ -253,6 +259,8 @@ func _round(e: Dictionary, at: Vector2, gd: Dictionary, see: bool):
 		a = a0 + s.rng.randf_range(-wob, wob)
 		var bl := {"p": e.p + Vector2.from_angle(a) * 12.0, "v": Vector2.from_angle(a) * s.BULLET_SPEED * 0.6, "dmg": float(e.dmg) * (2.0 / pel if pel > 1 else 1.0), "player": false,
 			"life": life, "col": col, "shot": str(gd.shot)}
+		if gd.has("bounce"):
+			bl.bounce = int(gd.bounce)
 		if not s.twist.get("rivals", []).is_empty():
 			bl.rv = bool(e.get("rival", false))     # it can hit the other side (site_twist.gd)
 			bl.from = e.p
@@ -309,9 +317,14 @@ func lost(e: Dictionary):
 func shout(e: Dictionary, what: String):
 	if s.t - call_t < CALL_GAP or str(e.get("role", "")) in ["drone", "turret"] or float(e.get("rate", s.foe.rate)) <= 0.0 or e.p.distance_to(s.player.p) > CALL_R or s.dead:
 		return
+	if e.has("line"):
+		if e.get("spoke", false):
+			return                   # a named boss says one thing, once (bosses.gd)
+		e.spoke = true
+		e.quiet_t = s.t + CALL_T         # their name makes way for it
 	call_t = s.t
 	var l: Array = LINES[what]
-	calls = [{"e": e, "line": str(l[int(s.t * 7.0 + float(e.get("n", 0))) % l.size()]), "t": s.t}]
+	calls = [{"e": e, "line": str(e.line) if e.has("line") else str(l[int(s.t * 7.0 + float(e.get("n", 0))) % l.size()]), "t": s.t}]
 	s.feel.sound("radio_crackle", s.feel.far_db(e.p, -14.0))
 
 func draw_hud(ci: CanvasItem):
