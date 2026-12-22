@@ -9,6 +9,7 @@ const Refit = preload("res://src/core/refit.gd")
 const HullFit = preload("res://src/art/hull_fit.gd")
 const VOXEL := 1.5
 const ROCK_VARIANTS := 10
+const Energy = preload("res://src/art/energy.gd")
 const DECK := 6.0          # refinery deck height (voxels) that its moving parts stand on
 
 ## Vehicle kinds with voxel models (content.json UNITS keys).
@@ -199,6 +200,9 @@ func draw_layer(v):
 	step_debris()
 	draw_debris(v)
 	g.blasts.draw_voxel(v)
+	g.abfx.draw_voxel(v, w)
+	g.lightspeed.draw_voxel(v)
+	draw_streaks(v)
 	g.blasts.end_waves()
 	for u in w.units:
 		if float(u.get("transit", 0.0)) <= 0.0 and has_unit(u) and d.visible(u.p, 140) and not d.behind(u.p):
@@ -209,13 +213,18 @@ func draw_layer(v):
 	if far != null:
 		far.finish()
 	if ship_shown():
-		v.put(hull_name(), g.S.player, float(g.S.facing), hull_scale(), paint_tint())
-		# Decoy Holo (abilities.gd): a copy of your hull flies on
 		var ab = g.get("abilities")
+		# the Cloak (abilities.gd): the hull comes apart into a shimmer
+		var veil: float = ab.veil() if ab != null else 0.0
+		var tint: Color = v.energy(ab.def("cloak").col, -0.2, 0.93 * veil) if veil > 0.0 else paint_tint()
+		v.put(hull_name(), g.S.player, float(g.S.facing), hull_scale(), tint)
+		# Decoy Holo (abilities.gd): a hologram of your hull flies on
 		if ab != null and ab.decoy_on():
-			v.put(hull_name(), ab.decoy.p, float(ab.decoy.a), hull_scale(), paint_tint())
-		draw_cargo_pods(v)
-		fit.draw_voxel(v)
+			var flick := 0.5 + 0.5 * sin(float(g.time) * 31.0)
+			v.put(hull_name(), ab.decoy.p, float(ab.decoy.a), hull_scale(), v.energy(ab.def("decoy_holo").col, 0.0, 0.08 + 0.2 * flick))
+		if veil <= 0.0:
+			draw_cargo_pods(v)
+			fit.draw_voxel(v)
 		g.mfx.draw_voxel(v)
 		if g.get("damage") != null:
 			g.damage.draw_voxel(v)
@@ -1422,15 +1431,16 @@ func _defer_fx(method: String, args: Array) -> bool:
 		fx_q.append([method, args])
 	return true
 
-## Cruise (ship.gd): streaks of dust stream past, fixed in the world so they
+## Cruise (ship.gd): streaks of glowing dust stream past, fixed in the world so they
 ## slide by at the ship's real speed.
 const STREAK_CELL := 260.0
-func _draw_cruise_streaks():
+func draw_streaks(v):
 	var k: float = g.ship.cruise_k if g.get("ship") != null else 0.0
-	if k <= 0.02 or g.exchange.inside():
+	if k <= 0.02 or g.exchange.inside() or g.lightspeed.jumping():
 		return
-	var v: Vector2 = g.S.velocity
-	var tail := v * 0.07 * k
+	var ang := (g.S.velocity as Vector2).angle()
+	var sc := clampf((g.S.velocity as Vector2).length() / 900.0, 0.3, 1.3)
+	var tint: Color = v.energy(Color(0.4, 0.7, 1.0), -0.1, clampf(1.0 - k, 0.0, 0.95))
 	var pc: Vector2 = g.S.player
 	var cx := floori(pc.x / STREAK_CELL)
 	var cy := floori(pc.y / STREAK_CELL)
@@ -1440,7 +1450,8 @@ func _draw_cruise_streaks():
 			if h > 520:
 				continue
 			var p := Vector2((cx + i) + (h % 37) / 37.0, (cy + j) + (h % 23) / 23.0) * STREAK_CELL
-			fx.draw_line(p, p - tail, Color(0.7, 0.85, 1.0, 0.35 * k), 1.5)
+			if g.drawer.visible(p, 40.0):
+				Energy.mid(v, "vx_fx_round", p, float(h % 60) - 20.0, ang, sc * (0.6 + 0.5 * (h % 7) / 6.0), tint, p.y - 200.0)
 
 func _draw_fx():
 	var t: float = g.time
@@ -1515,7 +1526,6 @@ func _draw_fx():
 	# hub docking ring chase lights and crusher hazard strips
 	if has_station():
 		draw_settlement_fx(look(int(g.S.current)))
-	_draw_cruise_streaks()
 	if g.exchange != null:
 		g.exchange.draw_fx(fx)
 		if g.get("traffic") != null and not g.exchange.inside():
