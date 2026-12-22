@@ -5,13 +5,14 @@ extends "res://tools/cape_film.gd"
 ## sets: torsos by comma, "class0" to "class2", or "foes"; loads by comma:
 ## pack+gun+gun+pistol (see LOADS); headings in degrees (0: right, 90: towards
 ## the camera). A row a set, a column for each load and heading. "still": stood
-## still. "aim": the first gun in hand.
+## still. "aim" or "low": the first gun in hand, up or lowered.
 
 const Suits = preload("res://src/onfoot/suits.gd")
 const LOADS := "rifle+pistol,satchel+rifle+pistol,harness+rifle+lmg+pistol,sling+dmr+pistol,fieldpack+rifle+shotgun+pistol,mule+launcher+dmr+pistol"
 var png := ""
 var stand := false
 var aim := false
+var low := false
 var guns_of := {}
 
 func _initialize():
@@ -30,7 +31,8 @@ func _initialize():
 	var heads: Array = Array((a[3] if a.size() > 3 and a[3] != "" else "0,-55,180,60").split(","))
 	zoom = float(a[4]) if a.size() > 4 else 3.0
 	stand = a.has("still")
-	aim = a.has("aim")
+	aim = a.has("aim") or a.has("low")
+	low = a.has("low")
 	for s in sets:
 		for l in loads:
 			for h in heads:

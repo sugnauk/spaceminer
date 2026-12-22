@@ -159,7 +159,7 @@ static func draw(v, who: Dictionary, p: Vector2, face: float, lift: float, order
 	var gun := str(who.get("gun", "")) if legs == "" else ""
 	if gun != "" and arms == "":
 		arms = "rifle"
-		v.put("vx_chr_gun_" + gun, p, face, 1.0, Color(0, 0, flash, 1), z, order + (0.0036 if sin(face) > -0.3 else -0.0005))
+		v.put("vx_chr_gun_" + gun, p, face, 1.0, Color(0, 0, flash, 1), z, order + (0.0036 if sin(face) > -0.3 else 0.00145))
 	var am := arms if arms != "" else ("sit" if low else ps)
 	if not v.has_sprite(base + "a_" + am):
 		am = "sit" if low else ps

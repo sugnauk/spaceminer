@@ -4,7 +4,8 @@ extends SceneTree
 ##   xvfb-run godot --path godot -s res://tools/cape_film.gd -- OUT_DIR WHO [frames] [zoom] [WAY]
 ## WHO: what they wear, by comma, one person each: a torso (dread, coat, oni),
 ## a pack and guns to carry over it ("dread+fieldpack+rifle+lmg+pistol"), an
-## enemy ("foe:bandit:boss"), or a job in the crowd ("folk:coat").
+## then "aim" or "low" for the first gun in their hands, an enemy
+## ("foe:bandit:boss", "foe:bandit:boss:fight"), or a job in the crowd ("folk:coat").
 ## WAY: loop (default: right, down, left, up, then a stop, so every side
 ## shows), or a heading in degrees (they run that way, stop and turn round).
 ## 30 frames a second. crowd=N instead of a WAY times N of them walking.
@@ -107,7 +108,7 @@ func _draw_all(v):
 		if w.begins_with("foe:"):
 			var b := w.split(":")
 			var e: Dictionary = c.own
-			e.merge({"state": "idle", "boss": b.size() > 2 and b[2] == "boss", "role": b[2] if b.size() > 2 else "", "n": 1 if b.size() > 2 and b[2] == "b" else 0}, true)
+			e.merge({"state": "fight" if w.ends_with(":fight") else "idle", "boss": b.size() > 2 and b[2] == "boss", "role": b[2] if b.size() > 2 else "", "n": 1 if b.size() > 2 and b[2] == "b" else 0}, true)
 			e.p = p
 			e.face = c.face
 			e.walk = c.walk
@@ -121,12 +122,20 @@ func _draw_all(v):
 			var b := w.split("+")
 			var pk := ""
 			var gl: Array = []
+			var hold := "" if not get("aim") else ("low" if get("low") else "aim")
 			for x in b.slice(1):
 				if Personal.WEAPONS.has(x): gl.append({"key": x})
+				elif x in ["aim", "low"]: hold = x
 				elif x != "gun": pk = x
 			var key := [v.get_instance_id(), b[0]]
 			pers.cloth[key] = c.own
-			pers.draw(v, p, float(c.face), lift, o.y, ("aim" if Gait.pose(float(c.walk), bool(c.moving)) == "idle" else "aim_" + Gait.pose(float(c.walk), bool(c.moving))) if get("aim") else Gait.pose(float(c.walk), bool(c.moving)), _dress(c) if c.has("load") else _look(b[0], pk, b.has("gun"), gl))
+			var ps := Gait.pose(float(c.walk), bool(c.moving))
+			if hold != "":
+				ps = hold if ps == "idle" else hold + "_" + ps
+			var lk := _dress(c) if c.has("load") else _look(b[0], pk, b.has("gun"), gl)
+			if hold != "":
+				lk.gun = 0
+			pers.draw(v, p, float(c.face), lift, o.y, ps, lk)
 		for i in range(q0, v.queue.size()):
 			v.queue[i][2] -= keep
 

@@ -769,7 +769,8 @@ func food_tex(key: String) -> Texture2D:
 ## climb0, climb1, sit, or weapon up: "aim" standing or "aim_<walk pose>" moving
 ## (the gun overhaul's walk with your gun raised). Weapon up, the drawn
 ## gun's hold picks the arms: "rifle" at the shoulder or "aim" (a pistol in
-## both hands). Your guns are drawn too: the drawn one in your hands, big
+## both hands). "low" and "low_<walk pose>" are the same with the muzzle
+## dropped: in your hands, not aiming. Your guns are drawn too: the drawn one in your hands, big
 ## guns slung on your back, the sidearm on your thigh. A look passed in lk
 ## (a site dressing you in something else) carries no guns unless it has
 ## "guns": [{key}] and "gun" (the drawn index, -1 for none).
@@ -788,6 +789,7 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 		guns = lk.guns
 		drawn = int(lk.get("gun", -1))
 	var arms := ""
+	var low_gun := false
 	var legs := pose
 	var act: Dictionary = Acts.parse(pose)      # something you are doing (acts.gd)
 	if not act.is_empty():
@@ -799,11 +801,15 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 		pose = "aim"
 		legs = "idle"
 		drawn = -1
-	elif pose == "aim" or pose.begins_with("aim_"):
-		legs = "idle" if pose == "aim" else pose.substr(4)
+	elif pose.get_slice("_", 0) == "low" and (drawn < 0 or drawn >= guns.size()):
+		legs = pose.get_slice("_", 1) if pose.contains("_") else "idle"      # nothing to hold
+		pose = legs
+	elif pose.get_slice("_", 0) in ["aim", "low"]:
+		low_gun = pose.begins_with("low")
+		legs = "idle" if not pose.contains("_") else pose.get_slice("_", 1)
 		var hk := str(guns[drawn].get("key", "pistol")) if drawn >= 0 and drawn < guns.size() else "pistol"
 		arms = str(WEAPONS.get(hk, WEAPONS.pistol).get("hold", "pistol"))
-		arms = "aim" if arms == "pistol" else "rifle"
+		arms = ("lowp" if low_gun else "aim") if arms == "pistol" else ("low" if low_gun else "rifle")
 	else:
 		drawn = -1            # weapon down: everything on its strap
 	var bname := "vx_chr_body_" + (arms + ("" if legs == "idle" else "_" + legs) if arms != "" else pose)
@@ -841,7 +847,7 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 	var pk := str(lk.get("pack", ""))
 	if pk != "":
 		Carry.put_pack(v, pk, tor, p, face, slot_tint(SLOT_TORSO), lift, order)
-	Carry.put_guns(v, p, face, lift, order, guns, drawn, tor, pk, legs)
+	Carry.put_guns(v, p, face, lift, order, guns, drawn, tor, pk, legs, arms if act.is_empty() else str(act.arms))
 	if not act.is_empty():
 		Acts.put_tool(v, act, p, face, low, order)
 	draw_head(v, p, face, lift, order, lk, bare)

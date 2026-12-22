@@ -80,6 +80,7 @@ const ROLL_T := 0.32
 const ROLL_CD := 0.9
 const ROLL_SPEED := 300.0
 const STANCE_T := 2.0            # v0.83.1 the weapon stays up this long after a shot
+const OUT_T := 6.0               # and in your hands, muzzle down, this long after that
 const FIGHT_R := 460.0           # a hostile this close who has seen you keeps it up
 const STANCE_TURN := 22.0        # turn rate towards your aim with the weapon up
 const GUN_H := 21.0             # muzzle height (wu)
@@ -1086,6 +1087,16 @@ func in_stance() -> bool:
 			return true
 	return false
 
+## Your gun in your hands, muzzle down: not aiming, but hostiles are still
+## about here, or you had it up a moment ago. Otherwise it goes on your back.
+func gun_out() -> bool:
+	if t < float(player.get("out_till", -99.0)):
+		return true
+	for e in enemies:
+		if not e.dead and not e.get("down", false):
+			return true
+	return false
+
 ## Ease the body towards your aim (weapon up) or the way you walk (at ease).
 func face_toward(face: float, dir: Vector2, dt: float) -> float:
 	if player.get("stance", true):
@@ -1106,18 +1117,21 @@ func player_pose() -> String:
 	if act != "":
 		return act
 	var up: bool = player.get("stance", true) and float(player.roll) <= 0.0
+	if up:
+		player.out_till = t + OUT_T
+	var hold := "aim" if up else ("low" if float(player.roll) <= 0.0 and gun_out() else "")
 	if player.moving and float(player.roll) <= 0.0:
 		var ps := Gait.pose(float(player.walk), true)
 		# gun overhaul: weapon up, you walk with it raised
-		return ("aim" if ps == "idle" else "aim_" + ps) if up else ps
-	return "aim" if up else "idle"
+		return ps if hold == "" else (hold if ps == "idle" else hold + "_" + ps)
+	return "idle" if hold == "" else hold
 
 func player_bob(pose: String) -> float:
 	if float(player.roll) > 0.0:
 		return 0.0                    # a low slide (acts.gd)
 	if pose.begins_with("act:"):
 		return Gait.bounce(float(player.walk), true, 0.5) if player.moving else 0.0
-	if pose == "aim" or pose == "idle":
+	if pose in ["aim", "low", "idle"]:
 		return 0.0
 	if pose.begins_with("aim_"):
 		return Gait.bounce(float(player.walk), true, 0.5)

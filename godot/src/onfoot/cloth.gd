@@ -115,13 +115,15 @@ static func bare(v, model: String, who: String) -> String:
 	var b := "vx_bare_" + model.trim_prefix("vx_")
 	return b if v.has_sprite(b) else model
 
-## What people carry does to their cloth: a pack holds it flat down to a height
-## (voxels up from the floor, 99: no pack), and a gun behind a shoulder stops it
-## swinging out that way (left as a minus, right).
+## What people carry does to their cloth: a pack or a slung gun holds it flat
+## down to a height (voxels up from the floor, 99: nothing does). Then how far
+## it may swing out left (as a minus) and right.
 const FREE := Vector3(99, -6, 6)
 const PACK_LOW := {"satchel": 13.0, "harness": 13.0, "sling": 14.0, "fieldpack": 13.0, "mule": 9.0}
+const GUN_LOW := 15.0
 static func held(pack: String, slung: int) -> Vector3:
-	return Vector3(float(PACK_LOW.get(pack, 13.0)) if pack != "" else FREE.x, -0.6 if slung & 1 else FREE.y, 0.6 if slung & 2 else FREE.z)
+	var low := float(PACK_LOW.get(pack, 13.0)) if pack != "" else FREE.x
+	return Vector3(minf(low, GUN_LOW) if slung != 0 else low, FREE.y, FREE.z)
 
 ## A torso piece on someone alive, with whatever hangs from it swinging
 ## (Suits.put_torso() draws the same standing still, for stands and pictures).

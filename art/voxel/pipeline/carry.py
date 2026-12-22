@@ -10,18 +10,19 @@ It writes
                             (turbines, cranes, spines), for wearing a pack:
                             the pack goes where that was. Only where a pack
                             would run into it.
+    vx_strap_<torso>        the gun's strap round it (vx_strap2_: the second's)
     carry.json              for each wearer, in voxels:
-        left, right   how far a long gun behind that shoulder is moved out
-                      sideways, past a wide back and the cape
-        behind        and how far back, past a shield on the arm
+        sling, sling2  how far back a long gun slung across the back lies,
+                       and a second one
         pack   how far a pack is moved out
         hip    how far a holster is moved out sideways
-    and for each pack ("pack_<key>") the same left and right.
+    and for each pack ("pack_<key>") the same two.
 Coat tails and capes hang below a pack, and a cape under it lies flat
 (cloth.gd held()), so there they count as one layer of cloth.
 --check prints what still overlaps, for every torso with every load.
 """
 import json
+import math
 import os
 import sys
 
@@ -29,6 +30,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import numpy as np  # noqa: E402
 
+import characters as B  # noqa: E402
 import cloth as C  # noqa: E402
 import enemies as E  # noqa: E402
 import figure as F  # noqa: E402
@@ -38,6 +40,7 @@ import suits as S  # noqa: E402
 import voxlib as V  # noqa: E402
 
 N, H = 32, 60                    # a common box: x and y -N..N, z 0..H
+SLANT = math.radians(45.0)        # how a gun's strap crosses the chest
 FEW = 3                          # this many voxels touching is contact, not a clash
 BIG = [k for k in G.GUNS if "vx_chr_gunback_" + k in G.MODELS]
 SMALL = [k for k in G.GUNS if "vx_chr_gunhip_" + k in G.MODELS]
@@ -83,13 +86,39 @@ def linked(s):
         seen = more
 
 
-def beside(there):
-    """How far the guns behind each shoulder move out past there."""
-    return {side: max(clear(there, g, 1, 1 if side == "left" else -1, start=-1) for g in GUNS[side].values()) for side in GUNS}
+def onto(there, cloth=0):
+    """How far back a slung gun lies to rest on what is there: the first,
+    then the second over or beside it. cloth: a cape pressed flat between."""
+    out = {}
+    for n in GUNS:
+        out[n] = 1 + cloth + max((d for g in GUNS[n].values() for d in range(-4, 20) if (there & move(g, 0, -d)).sum() > FEW), default=-5)
+    if G.SLING[G.STYLE][3]:
+        out["sling2"] = max(out["sling2"], out["sling"])
+    return out
+
+
+def strap(s, sgn):
+    """A gun's strap: over one shoulder (sgn 1: the left), across the chest to
+    the other hip and round behind, one voxel proud of the trunk s, which
+    comes along as the invisible stand-in that hides the far side."""
+    proud = s.copy()
+    for ax in range(3):
+        for d in (1, -1):
+            proud |= np.roll(s, d, ax)
+    proud &= ~s
+    along = np.abs((PZ - 21.0) * math.cos(SLANT) - sgn * PY * math.sin(SLANT))
+    band = proud & (along < 1.6) & (PZ > 13) & (np.abs(PY) < 9)
+    m = F.model()
+    cut = (slice(N - F.SX // 2, N + F.SX // 2), slice(N - F.SY // 2, N + F.SY // 2), slice(0, F.SZ))
+    m.g[s[cut]] = S.MASK
+    m.g[band[cut]] = V.M["wood_warm"]
+    m.g[(band & (along > 0.9))[cut]] = V.M["wood_warm2"]
+    m.g[(band & (np.abs(PZ - 23.0) < 1) & (PX > 0))[cut]] = V.M["brass"]
+    return m
 
 
 PACKS = {k: solid(S.pack(k)) for k in S.PACKS}
-GUNS = {side: {k: solid(G.back(k, side == "right", clips=False)) for k in BIG} for side in ("left", "right")}
+GUNS = {n: {k: solid(G.back(k, n == "sling2")) for k in BIG} for n in ("sling", "sling2")}
 HIPS = {k: solid(G.hip(k)) for k in SMALL}
 
 
@@ -115,8 +144,8 @@ def packed(m, room):
 
 
 def wearers():
-    """name -> its builder, whole"""
-    out = {}
+    """name -> its builder, whole ("": just the flight suit)"""
+    out = {"": lambda: B.body("idle")}
     for k in list(S.SETS) + list(S.LOOSE):
         out[k] = lambda k=k: S.torso(k)
     for k in L.CLOTHES:
@@ -141,22 +170,22 @@ def main():
         legs = solid(S.legs(name, "idle")) if name in S.SETS else np.zeros_like(whole)
         row = {"pack": max([clear(under, p, 0, -1) for p in PACKS.values()] + [int(cape)]),
                "hip": max(clear(whole | legs, h, 1, -1) for h in HIPS.values())}
-        row.update(beside(solid(build()) & (PX < -3)))
-        if name in S.SETS:
-            arms = [solid(S.arms(name, p)) for p in ("idle", "walk0", "walk1", "rifle")]
-            row["behind"] = max(clear(a, move(g, 1, row[side] * (1 if side == "left" else -1)), 0, -1)
-                                for side in GUNS for g in GUNS[side].values() for a in arms)
+        row.update(onto(whole & (PX < -2), int(cape)))
+        if not check:
+            for sgn, side in ((-1, ""), (1, "2")):
+                strap(whole, sgn).export("vx_strap%s_%s" % (side, name or "suit"), blend=False, preview=False)
         table[name] = row
         if check:
             print("%-10s" % name, row, "cut" if cut is not None else "")
     for name, d in E.LOOKS.items():
         if d["hold"]:
-            behind = solid(E.enemy(name, "idle")) & (PX < -3)
-            table["foe_" + name] = {"hip": 2, **beside(behind)}
+            m, cape = bare(lambda: E.enemy(name, "idle"))
+            behind = solid(m) & (PX < -2)
+            table["foe_" + name] = {"hip": 2, **onto(behind, int(cape))}
             if check:
                 print("foe_%-12s" % name, table["foe_" + name])
     for p, s in PACKS.items():
-        table["pack_" + p] = beside(s)
+        table["pack_" + p] = onto(s)
         if check:
             print(p, table["pack_" + p])
     if check:

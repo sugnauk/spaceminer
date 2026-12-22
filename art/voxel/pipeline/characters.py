@@ -30,10 +30,11 @@ M = V.M
 
 # Leg poses, and the weapon-up arm poses with each leg pose so you can walk
 # with your gun raised: "aim" (a pistol out in both hands), "rifle" (a long
-# gun at the right shoulder, left hand on the handguard). The gun itself is
+# gun at the right shoulder, left hand on the handguard), "lowp" and "low"
+# (the same two with the muzzle down). The gun itself is
 # its own layer (guns.py vx_chr_gun_*), drawn at the spot these hands make.
 POSES = F.LEG_POSES
-GUN_ARMS = ("aim", "rifle")
+GUN_ARMS = F.GUN_ARMS
 GUN_LEGS = ("", "walk0", "walk0h", "walk1", "walk1h")
 
 

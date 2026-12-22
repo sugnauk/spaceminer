@@ -1,8 +1,8 @@
 extends SceneTree
 ## Gun review sheet (gun overhaul): every personal weapon through the
 ## game's voxel shader. Each row: the shop model, the pilot holding it at
-## four angles (standing and mid-stride), then weapon down with it on its
-## clips (big guns upright behind the shoulders, sidearms on the hip).
+## eight angles aiming, the same lowered, then with it on its clips (big
+## guns upright behind the shoulders, sidearms on the hip).
 ##   godot --path godot -s res://tools/gun_sheet.gd -- out.png [gun1,gun2] [zoom] [set]
 ## set: an armour set key to wear (suits.gd SETS), "" for the flight suit.
 
@@ -34,7 +34,7 @@ func _initialize():
 	if args.size() >= 4:
 		set_key = args[3]
 	vp = SubViewport.new()
-	vp.size = Vector2i(int(360.0 * zoom), int(37.5 * guns.size() * zoom) + 40)
+	vp.size = Vector2i(int(840.0 * zoom), int(37.5 * guns.size() * zoom) + 40)
 	vp.disable_3d = true
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(vp)
@@ -57,7 +57,7 @@ func _initialize():
 	layer.set_tint(61, Color("#3a8fd8"))
 	# straight from the files, so guns just exported need no import first
 	for k in guns + ["rifle", "shotgun"]:
-		for kind in ["vx_gun_", "vx_chr_gun_", "vx_chr_gunback_", "vx_chr_gunback2_", "vx_chr_gunhip_"]:
+		for kind in ["vx_gun_", "vx_chr_gun_", "vx_chr_gunlow_", "vx_chr_gunload_", "vx_chr_gunback_", "vx_chr_gunback2_", "vx_chr_gunhip_"]:
 			var f := ProjectSettings.globalize_path("res://assets/voxel/" + kind + str(k) + ".png")
 			if FileAccess.file_exists(f):
 				layer.adopt(kind + str(k), ImageTexture.create_from_image(Image.load_from_file(f)))
@@ -71,10 +71,11 @@ func _person(v, p: Vector2, face: float, pose: String, gl: Array, drawn: int, pk
 	var order := p.y
 	var arms := ""
 	var legs := pose
-	if pose == "aim" or pose.begins_with("aim_"):
-		legs = "idle" if pose == "aim" else pose.substr(4)
+	if pose.get_slice("_", 0) in ["aim", "low"]:
+		legs = pose.get_slice("_", 1) if pose.contains("_") else "idle"
 		var hk := str(gl[drawn].key)
-		arms = "aim" if str(Personal.WEAPONS[hk].get("hold", "pistol")) == "pistol" else "rifle"
+		var pistol := str(Personal.WEAPONS[hk].get("hold", "pistol")) == "pistol"
+		arms = ("lowp" if pistol else "low") if pose.begins_with("low") else ("aim" if pistol else "rifle")
 	else:
 		drawn = -1
 	var bname := "vx_chr_body_" + (arms + ("" if legs == "idle" else "_" + legs) if arms != "" else pose)
@@ -90,7 +91,7 @@ func _person(v, p: Vector2, face: float, pose: String, gl: Array, drawn: int, pk
 		v.put("vx_chr_helmet_" + set_key, p, face, 1.0, tint(60), 0.0, order + 0.003)
 	else:
 		v.put("vx_chr_hair_crop", p, face, 1.0, tint(59), 0.0, order + 0.003)
-	Personal.Carry.put_guns(v, p, face, 0.0, order, gl, drawn, set_key, pk, legs)
+	Personal.Carry.put_guns(v, p, face, 0.0, order, gl, drawn, set_key, pk, legs, arms)
 
 func _draw_sheet(v):
 	var span := 40.0
@@ -100,22 +101,23 @@ func _draw_sheet(v):
 		var big := str(Personal.WEAPONS[key].get("cls", "big")) == "big"
 		v.put("vx_gun_" + key, Vector2(0, cy), 0.0, 1.0, Color(0, 0, 0, 1), 0.0, cy)
 		var gl: Array = [{"key": key}]
-		var faces := [0.25, PI * 0.5 + 0.3, -PI * 0.5 + 0.35, PI - 0.3]
-		var poses := ["aim", "aim_walk0", "aim", "aim_walk1"]
-		for j in range(4):
-			_person(v, Vector2(span * (1.6 + j), cy), faces[j], poses[j], gl, 0)
+		for j in range(8):
+			var f := PI * 0.25 * j + 0.2
+			_person(v, Vector2(span * (1.4 + j), cy), f, "aim" if j % 2 == 0 else "aim_walk0", gl, 0)
+			_person(v, Vector2(span * (9.6 + j), cy), f, "low" if j % 2 == 0 else "low_walk0", gl, 0)
 		# weapon down: big guns behind the shoulders (with a rifle), the
 		# sidearm in its holster
 		var down: Array = [{"key": key}, {"key": "rifle" if key != "rifle" else "shotgun"}] if big else [{"key": "rifle"}, {"key": key}]
-		_person(v, Vector2(span * 6.0, cy), -PI * 0.5 + 0.4, "idle", down, -1, "fieldpack" if big else "")
-		_person(v, Vector2(span * 7.0, cy), PI * 0.5 - 0.5, "walk0", down, -1, "fieldpack" if big else "")
-		_person(v, Vector2(span * 8.0, cy), PI + 0.2, "idle", down, -1, "fieldpack" if big else "")
-		v.add_light(Vector2(span * 4.0, cy + span * 0.6), 40.0, span * 6.0, Color(1.0, 0.9, 0.8), 0.7)
+		_person(v, Vector2(span * 17.8, cy), -PI * 0.5 + 0.4, "idle", down, -1, "fieldpack" if big else "")
+		_person(v, Vector2(span * 18.8, cy), PI * 0.5 - 0.5, "walk0", down, -1, "fieldpack" if big else "")
+		_person(v, Vector2(span * 19.8, cy), PI + 0.2, "idle", down, -1, "fieldpack" if big else "")
+		for lx in [4.0, 12.0, 19.0]:
+			v.add_light(Vector2(span * lx, cy + span * 0.6), 40.0, span * 6.0, Color(1.0, 0.9, 0.8), 0.7)
 
 func _run():
 	var span := 40.0
 	var vs := Vector2(vp.size)
-	var c := Vector2(span * 4.0, float(guns.size() - 1) * span * 1.25 * 0.5)
+	var c := Vector2(span * 10.0, float(guns.size() - 1) * span * 1.25 * 0.5)
 	wnode.scale = Vector2(zoom, zoom * cos(deg_to_rad(42.0)))
 	wnode.position = vs * 0.5 - c * wnode.scale
 	layer.queue_redraw()

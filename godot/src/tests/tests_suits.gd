@@ -63,33 +63,37 @@ func test_cloth():
 	ok(through < 1.0, "they never swing through the body (%.1f)" % through)
 	ok(still < 1.5, "and hang still again a little after a stop (%.1f)" % still)
 
-## What you carry (onfoot/carry.gd): measured for every torso; long guns hang one
-## behind each shoulder, moved out past capes and packs.
+## What you carry (onfoot/carry.gd): measured for every torso; long guns lie
+## slung across the back, over capes and packs.
 func test_carried():
 	var Carry := preload("res://src/onfoot/carry.gd")
 	var Personal := preload("res://src/onfoot/personal.gd")
 	var vx = preload("res://src/art/voxel.gd").new(null)
 	var none: Array = []
 	for k in Suits.SET_ORDER + Personal.TORSO.keys():
-		if k != "" and not Carry.at(k).has("left"):
+		if k != "" and not Carry.at(k).has("sling"):
 			none.append(k)
 	for k in Suits.PACK_ORDER:
-		if not Carry.at("pack_" + k).has("left"):
+		if not Carry.at("pack_" + k).has("sling"):
 			none.append(k)
 	ok(none.is_empty(), "every torso and pack is measured (run carry.py) %s" % str(none.slice(0, 4)))
 	var two: Array = [{"key": "rifle"}, {"key": "pistol"}, {"key": "lmg"}]
+	var straps: Array = [vx.sprite("vx_strap_marine").tex, vx.sprite("vx_strap2_marine").tex]
 	var drew := func(guns: Array, drawn: int, who: String, pack: String) -> Array:
 		vx.queue.clear()
 		Carry.put_guns(vx, Vector2.ZERO, 0.0, 0.0, 0.0, guns, drawn, who, pack)
-		return vx.queue.map(func(q): return q[1])
+		return vx.queue.map(func(q): return q[1]).filter(func(x): return not x in straps)
 	var tex := func(n: String): return vx.sprite(n).tex
-	ok(drew.call([two[0]], -1, "marine", "") == [tex.call("vx_chr_gunback_rifle")], "one gun: behind the left shoulder")
-	ok(drew.call(two, -1, "marine", "mule") == [tex.call("vx_chr_gunback_rifle"), tex.call("vx_chr_gunhip_pistol"), tex.call("vx_chr_gunback2_lmg")], "two: one behind each shoulder, the pistol on the thigh")
+	ok(drew.call([two[0]], -1, "marine", "") == [tex.call("vx_chr_gunback_rifle")], "one gun: slung across the back")
+	ok(drew.call(two, -1, "marine", "mule") == [tex.call("vx_chr_gunback_rifle"), tex.call("vx_chr_gunhip_pistol"), tex.call("vx_chr_gunback2_lmg")], "two: crossed on the back, the pistol on the thigh")
 	ok(drew.call(two, 0, "marine", "mule").has(tex.call("vx_chr_gunback2_lmg")), "the second keeps its side while the first is in hand")
 	vx.queue.clear()
 	Carry.put_guns(vx, Vector2.ZERO, 0.0, 0.0, 0.0, [two[0]], -1, "talon", "")
 	Carry.put_guns(vx, Vector2.ZERO, 0.0, 0.0, 0.0, [two[0]], -1, "talon", "mule")
-	ok(vx.queue[1][2].y < vx.queue[0][2].y - 1.0, "a wide pack moves the gun further out")
+	ok(vx.queue[-1][2].x < vx.queue[0][2].x - 1.0, "a pack moves the gun further back")
+	vx.queue.clear()
+	Carry.put_guns(vx, Vector2.ZERO, 0.0, 0.0, 0.0, two, 0, "marine", "", "idle", "low")
+	ok(vx.queue.any(func(q): return q[1] == tex.call("vx_chr_gunlow_rifle")), "not aiming, the gun in hand is lowered")
 	vx.free()
 
 func test_catalogue():
@@ -121,7 +125,7 @@ func test_catalogue():
 	# every torso piece, armour or clothes, brings its arms in every pose
 	var Personal := preload("res://src/onfoot/personal.gd")
 	for k in Suits.SET_ORDER + Personal.TORSO.keys():
-		for pose in ["idle", "walk0", "walk0h", "walk1", "walk1h", "climb0", "climb1", "sit", "aim", "rifle"]:
+		for pose in ["idle", "walk0", "walk0h", "walk1", "walk1h", "climb0", "climb1", "sit", "aim", "rifle", "low", "lowp"]:
 			if k != "" and not FileAccess.file_exists("res://assets/voxel/vx_chr_arms_%s_%s.json" % [k, pose]):
 				missing.append(k + " arms " + pose)
 	for k in Personal.FOODS:
@@ -129,7 +133,7 @@ func test_catalogue():
 			missing.append("dish " + k)
 	for k in Personal.WEAPONS:
 		var big: bool = str(Personal.WEAPONS[k].cls) == "big"
-		for nm in ["vx_gun_", "vx_int_gun_", "vx_chr_gun_"] + (["vx_chr_gunback_", "vx_chr_gunback2_"] if big else ["vx_chr_gunhip_"]):
+		for nm in ["vx_gun_", "vx_int_gun_", "vx_chr_gun_", "vx_chr_gunlow_", "vx_chr_gunload_"] + (["vx_chr_gunback_", "vx_chr_gunback2_"] if big else ["vx_chr_gunhip_"]):
 			if not FileAccess.file_exists("res://assets/voxel/%s.json" % (nm + k)):
 				missing.append(nm + k)
 	ok(missing.is_empty(), "every helmet, core, legs pose, pack, gun and dish has a model %s" % str(missing.slice(0, 4)))
