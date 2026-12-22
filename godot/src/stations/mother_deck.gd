@@ -10,6 +10,7 @@ extends "res://src/stations/deck_room.gd"
 const Plans := preload("res://src/stations/mother_plans.gd")
 const Desk := preload("res://src/stations/mother_desk.gd")
 const MotherItems := preload("res://src/stations/mother_items.gd")
+const StoryStops := preload("res://src/stations/story_stops.gd")
 const PARK := 150.0             # a parked ship is drawn no longer than this
 const DAIS_Z := 6.0             # the admiral's step
 const DECK_TINT := Color(0, 0, 0, 1)
@@ -41,6 +42,7 @@ var tables: Array = []
 var admiral := Vector2.INF
 var greeted := false
 var alarm := 0.0                # seconds since the order to abandon ship (mother_siege.gd)
+var stops                       # people a story sends you to (story_stops.gd)
 var calm: Array = []            # the lamps before it: [colour, strength]
 
 func make_items():
@@ -239,6 +241,9 @@ func _process(dt: float):
 	super(dt)
 	if g == null or g.get("msiege") == null:
 		return
+	if stops == null:
+		stops = StoryStops.new(self)
+	stops.step(dt)
 	if g.msiege.countdown() < 0.0:
 		if g.msiege.jolt > 0.0 and calm.is_empty():
 			calm = [lamp_col, lamp_k]
@@ -273,6 +278,8 @@ func _draw_fires(v):
 func draw_more(v):
 	if alarm > 0.0:
 		_draw_fires(v)
+	if stops != null:
+		stops.draw(v)
 	var gl: Color = GLOW[fac]
 	var fs: Dictionary = FStyle.SHIPS[fac]
 	for pd in pads:
@@ -330,6 +337,9 @@ func enter_floor(f: int):
 func interact():
 	if near is Dictionary and near.has("item"):
 		match str(near.item.kind):
+			"story_stop":
+				stops.use(near)
+				return
 			"war_table":
 				open_modal(Desk.WarTable.new(g, self))
 				return

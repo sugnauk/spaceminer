@@ -270,6 +270,7 @@ var took := {}                    # ship mode: units your robots stowed {item id
 var layout = null                 # ship mode: the hull's ShipLayout floorplan
 var room_kind: Array = []         # ship mode: each room's section (bridge, hab, cargo...)
 var sdepth = null                 # height, layers and cast shadows (site_depth.gd)
+var raised := false               # its floors have heights of their own: floor_rise() (warbase_raid.gd)
 var deck_z := 0.0                 # ship mode: the deck slab's height (bodies stand on it)
 var view_deg := VIEW_DEG
 var nav_c := 24.0                 # nav grid: cell size and the offset of a cell's centre
@@ -893,7 +894,7 @@ func _process(dt: float):
 	var vs := get_viewport_rect().size
 	var sy := cos(deg_to_rad(view_deg))
 	var vt := tan(deg_to_rad(view_deg))
-	var focus: Vector2 = player.p - Vector2(0, GUN_H * vt) + (aim * 70.0 if player.aim else aim * 24.0)
+	var focus: Vector2 = player.p - Vector2(0, (GUN_H + floor_rise(player.p)) * vt) + (aim * 70.0 if player.aim else aim * 24.0)
 	cam = cam.lerp(focus, minf(1.0, dt * 6.0)) if dt > 0.0 else focus
 	var z := ZOOM * FootZoom.tick(dt) * (FootZoom.SHIP_ZOOM if ship_mode else 1.0)
 	if overview > 0.0:
@@ -3652,6 +3653,11 @@ func draw_room(v):
 			nb += 1
 	for f in flashes:
 		v.add_light(f.p, GUN_H + deck_z, float(f.size) * 9.0, f.col, 1.4 * float(f.t) / float(f.t0))
+
+## How high the floor itself is at p, where floors differ: everything the
+## voxel layer draws there is lifted by it (site_depth.gd rise()).
+func floor_rise(_p: Vector2) -> float:
+	return 0.0
 
 ## Height of the ground at p (flat in a station; terraces on a planet; a
 ## ship's deck slab in ship mode).

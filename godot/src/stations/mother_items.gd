@@ -3,6 +3,7 @@ extends "res://src/stations/shop_items.gd"
 ## guns its soldiers carry, its own armour first on the stands and its own
 ## dish first on the menu. The rest, and all the prices, are the stations'.
 
+const StoryStops := preload("res://src/stations/story_stops.gd")
 const WarRanks := preload("res://src/factions/war_ranks.gd")
 const GUNS := {
 	"concord": ["pistol", "revolver", "smg", "rifle", "dmr"],
@@ -44,6 +45,8 @@ func info(item: Dictionary) -> Dictionary:
 			d.name = g.people.name_of(k)
 			d.desc = "%s. Your rank with this fleet: %s." % [g.people.title_of(k), g.wranks.name_of(fleet)]
 			d.verb = "Talk"
+		"story_stop":
+			d.merge(StoryStops.info(g, item.sp), true)
 		_:
 			return super(item)
 	return d

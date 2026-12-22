@@ -1,0 +1,11 @@
+{
+ "name": "vx_wb_hatch_concord",
+ "voxel": 1.5,
+ "w": 98,
+ "h": 76,
+ "pad": 1,
+ "depth": 44,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

@@ -36,6 +36,8 @@ A finale branch adds:
   flag     a saved flag later content can read (story.flag())
   result   the one line the chain shows once it is closed
 
+Act 2 of the main story is in content_act2.py, with the fields it adds.
+
 Steps and choices of the main story (The Sixth Ship):
   gate     "guided": opens once the guided start is over, whatever your standing
   start    [[who, where, line]] said over the radio as you take the step
@@ -101,9 +103,10 @@ Names are our own. Never reuse Star Citizen names. Tone: grounded, dry.
 
 LINES = ["hail", "forward", "open", "aboard", "vent", "bridge", "phase2", "phase3", "beaten", "destruct"]
 SIDE_LINES = ["brief", "launch", "aboard", "support", "late", "escape", "clear"]
-KINDS = ["jumpers", "convoy", "blockade", "salvage", "land", "talk", "patrol", "plunder", "repair", "satheft", "aboard"]
+KINDS = ["jumpers", "convoy", "blockade", "salvage", "land", "talk", "patrol", "plunder", "repair", "satheft", "aboard", "supply", "warbase"]
 FOES = ["concord", "rust", "vharr", "pirates", "hunter"]
 SIDES = ("concord", "rust", "vharr")
+MOTHERS = tuple("%s:%s" % (a, b) for a in ("ship", "base") for b in SIDES)
 HELPERS = SIDES + ("customs", "lantern", "marr")
 
 STORIES = {
@@ -336,10 +339,12 @@ STORIES = {
 }
 
 
+from content_act2 import ACT2  # noqa: E402
 from content_side_stories import SIDE_STORIES  # noqa: E402
 
-assert not set(SIDE_STORIES) & set(STORIES)
-STORIES.update(SIDE_STORIES)
+for more in (ACT2, SIDE_STORIES):
+    assert not set(more) & set(STORIES)
+    STORIES.update(more)
 
 
 def validate_stories(people, orgs, contacts, commodities, sites):
@@ -357,6 +362,10 @@ def validate_stories(people, orgs, contacts, commodities, sites):
             assert p in people, (k, p)
     import content_atlas
     keys = {r[0] for r in content_atlas._S}
+    flags = set()
+    for s in STORIES.values():
+        asks = [st["ask"] for st in s["steps"] if "ask" in st]
+        flags |= {b["flag"] for b in s["finale"] + [o for a in asks for o in a["options"] + ([a["other"]] if "other" in a else [])]}
     for k, s in STORIES.items():
         assert s["name"] and s["pitch"], k
         assert s["who"] in people, (k, s["who"])
@@ -367,7 +376,8 @@ def validate_stories(people, orgs, contacts, commodities, sites):
         for a in s.get("after", []):
             assert a in STORIES and a != k, (k, a)
         assert 2 <= len(s["steps"]) <= 6, k
-        assert len(s["finale"]) == 2, k
+        wars = [b["war"] for b in s["finale"] if "war" in b]
+        assert len(s["finale"]) == (3 if wars else 2) and len(wars) in (0, 3) and set(wars) <= set(SIDES), k
         fs = s.get("flagship")
         if fs:
             assert fs["target"] in people and fs["foe"] in ("concord", "rust") and fs["foe"] != s["side"], k
@@ -377,7 +387,12 @@ def validate_stories(people, orgs, contacts, commodities, sites):
         end = s.get("ending")
         assert not (fs and end), k
         assert s.get("gate", "") in ("", "guided"), k
-        for st in s["steps"] + ([] if fs or end else s["finale"]):
+        steps = list(s["steps"])
+        for st in s["steps"]:
+            for f, other in st.get("alt", {}).items():
+                assert f in flags, (k, f)
+                steps.append({**st, **other})
+        for st in steps + ([] if fs or end else s["finale"]):
             assert st["kind"] in KINDS, (k, st["kind"])
             peaceful = st["kind"] in ("salvage", "land", "talk", "aboard")
             assert (st["foe"] == "") if peaceful else st["foe"] in FOES and (st["foe"] != st.get("poster", s["side"]) or st["foe"] == "pirates"), (k, st)
@@ -388,8 +403,23 @@ def validate_stories(people, orgs, contacts, commodities, sites):
             assert st["kind"] != "land" or (st["site"] in sites and st["job"]), (k, st["name"])
             assert st["kind"] != "aboard" or (st["place"] and st["job"]), (k, st["name"])
             assert st["kind"] != "talk" or (st["npc"] and st["npc_name"]), (k, st["name"])
+            assert st["kind"] not in ("supply", "warbase") or st["mother"] in MOTHERS, (k, st["name"])
+            assert st["kind"] != "warbase" or st["job"] == "sabotage" or len(st["hears"]) == 3, (k, st["name"])
+            assert not st.get("stops") or st["mother"] in MOTHERS, (k, st["name"])
+            for sp in st.get("stops", []):
+                assert sp["key"] and sp["name"] and sp["where"] and sp["lines"] and sp["fl"] in (0, 1) and len(sp["look"]) == 2, (k, sp)
+                assert set(sp.get("lines_if", {})) <= flags, (k, sp["key"])
+                for b in sp.get("ask", {}).get("options", []):
+                    assert b["label"] and b["text"] and b["say"] and b["vote"] in (0, 1), (k, sp["key"])
+                    check_outcome(k, b)
+            if "moot" in st:
+                assert set(st["moot"]["base"]) <= flags, k
+                for b in (st["moot"]["won"], st["moot"]["lost"]):
+                    assert b["flag"] and len(b["say"]) == 3, k
+                    check_outcome(k, b)
+            assert set(st.get("easier", {})) <= flags, (k, st["name"])
             assert not st.get("board") or (st["kind"] == "jumpers" and st["captain"]), (k, st["name"])
-            for ln in st.get("start", []) + st.get("done", []):
+            for ln in st.get("start", []) + st.get("done", []) + st.get("beats", []) + st.get("after", []):
                 assert len(ln) == 3 and all(ln), (k, ln)
             ask = st.get("ask")
             if ask:
@@ -399,7 +429,7 @@ def validate_stories(people, orgs, contacts, commodities, sites):
                     assert b["label"] and b["flag"], (k, b)
                     check_outcome(k, b)
         for st in s["steps"] + [b for b in s["finale"] if "at" in b]:
-            assert st["at"] in keys, (k, st["at"])
+            assert "mother" in st or st["at"] in keys, (k, st["name"])
         for b in s["finale"]:
             assert b["label"] and b["result"] and b["news"] and b["flag"], k
             assert not end or end.get("when", "") == "" or end["other"]["result"], k

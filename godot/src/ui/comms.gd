@@ -12,7 +12,7 @@ const HOLD := 2.4              # and how long a finished line stays
 const W := 524.0               # the width of the job panel over it on foot
 const H := 104.0
 const LINES := 3
-const MAX := 4                 # lines waiting
+const MAX := 6                 # lines waiting
 
 var g
 var queue: Array = []

@@ -102,6 +102,7 @@ func ensure_mode():
 	if sc != null and not sc.modes.has("derelict"):
 		var seq := "airlock" if sc.sequences.has("airlock") else "fade"
 		sc.register_mode("derelict", {"scene": "res://src/stations/derelict.gd", "sequence": seq, "exit_sequence": seq, "keep_sim": true})
+		sc.register_mode("warbase", {"scene": "res://src/stations/warbase_raid.gd", "sequence": seq, "exit_sequence": seq, "keep_sim": true})
 
 func store_default() -> Dictionary:
 	return {"offers": {"legal": [], "illegal": []}, "made": {"legal": -99999.0, "illegal": -99999.0}, "made_si": {"legal": -1, "illegal": -1},
@@ -370,6 +371,8 @@ func surface_pay(tier: int, mult := 1.0) -> float:
 
 ## Where the site of a contract is (world position at its planet).
 func site_pos(m: Dictionary) -> Vector2:
+	if m.has("warbase"):
+		return g.wjobs.hatch(int(m.wi))
 	var rg: Dictionary = g.rocks.ring(int(m.wi))
 	var a: float = g.rocks.base_angle() + PI + (float(int(m.seed) % 1000) / 1000.0 - 0.5) * 1.6
 	return (rg.c + Vector2.from_angle(a) * (float(rg.out) + 1400.0)).round()
@@ -560,7 +563,7 @@ func board() -> bool:
 	if m.is_empty() or m.has("site_key") or board_lock(m) != "":
 		return false
 	ensure_mode()
-	return g.scenes.enter("derelict", {"label": "BOARDING", "sub": str(m.site), "mission": m})
+	return g.scenes.enter("warbase" if m.has("warbase") else "derelict", {"label": "BOARDING", "sub": str(m.site), "mission": m})
 
 func hud_text() -> String:
 	var m := active()
@@ -585,6 +588,8 @@ func draw_voxel(v, wi: int):
 	var p := site_pos(m)
 	if not g.drawer.visible(p, 400):
 		return
+	if m.has("warbase"):
+		return                   # war_jobs.gd draws the way in
 	if v.has_sprite(WRECK_MODEL):
 		v.put(WRECK_MODEL, p + Vector2(60, 30), 0.7, 2.2, Color(0, 0, 0, 1))
 	if v.has_sprite(SITE_MODEL):

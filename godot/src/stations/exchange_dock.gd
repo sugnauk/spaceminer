@@ -788,6 +788,8 @@ func _swap(path: String, opts: Dictionary):
 	node = ps.instantiate()
 	stage.add_child(node)
 	node.setup(g, opts)
+	if opts.has("mother"):
+		g.wjobs.docked(str(opts.mother))
 	if first:
 		paused_before = g.paused
 		g.paused = true

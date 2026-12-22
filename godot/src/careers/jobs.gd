@@ -24,6 +24,7 @@ extends RefCounted
 ##             Since conflict contracts (conflict_jobs.gd) these are posted
 ##             only by real blockades and sieges, never at random.
 ##   patrol, plunder, repair, satheft   side_jobs.gd (g.sjobs) runs these
+##   supply, scout, warbase             war_jobs.gd (g.wjobs) runs these
 ##   land, talk, aboard   steps on foot of a story chain (story.gd)
 ## Mining under fire (v0.47): once you're past the starter ship (or on a
 ## Priority or Elite job), cutting a prize rock draws pirate waves. They
@@ -37,7 +38,7 @@ extends RefCounted
 
 var g
 
-const FIELD_KINDS := ["extract", "jumpers", "salvage", "prospect", "haul", "bounty", "combat", "convoy", "blockade", "land", "talk", "patrol", "plunder", "repair", "satheft", "aboard"]
+const FIELD_KINDS := ["extract", "jumpers", "salvage", "prospect", "haul", "bounty", "combat", "convoy", "blockade", "land", "talk", "patrol", "plunder", "repair", "satheft", "aboard", "supply", "scout", "warbase"]
 const MAX_ACTIVE := 5
 const SALVAGE_R := 95.0        # hold within this range to strip a wreck
 const Tiers := preload("res://src/careers/tiers.gd")
@@ -59,12 +60,13 @@ const RESPAWN := 45.0          # a lost prize rock or target returns after this
 const KIND_NAMES := {"deliver": "Ore order", "rare": "Rare ore", "clear": "Clearance", "build": "Expansion",
 	"extract": "Extraction", "jumpers": "Bounty", "salvage": "Salvage", "prospect": "Prospecting", "haul": "Hauling", "bounty": "Bounty", "combat": "Combat",
 	"convoy": "Convoy escort", "blockade": "Blockade run", "land": "Landing", "talk": "Meeting",
-	"patrol": "Ride along", "plunder": "Crew wanted", "repair": "Satellite repair", "satheft": "Satellite theft", "aboard": "Going aboard"}
+	"patrol": "Ride along", "plunder": "Crew wanted", "repair": "Satellite repair", "satheft": "Satellite theft", "aboard": "Going aboard",
+	"supply": "Mothership supply", "scout": "Find their mothership", "warbase": "War base sabotage"}
 const FILTERS := [["all", "All"], ["combat", "Combat ladder"], ["escort", "Convoys & blockades"], ["ore", "Ore orders"], ["extract", "Extraction"], ["jumpers", "Bounties"], ["field", "Salvage & prospecting"]]
 ## Minutes a player spends on each field mission before travel (payscale.gd
 ## turns tier x minutes into pay; travel_mult adds the trip).
 const MINUTES := {"extract": 7.0, "jumpers": 5.0, "salvage": 4.0, "prospect": 4.0, "convoy": 5.0, "blockade": 6.0, "land": 9.0, "talk": 3.0,
-	"patrol": 6.0, "plunder": 6.5, "repair": 5.5, "satheft": 6.0, "aboard": 8.0}   # convoy 7 before v0.86 (faster convoys)
+	"patrol": 6.0, "plunder": 6.5, "repair": 5.5, "satheft": 6.0, "aboard": 8.0, "supply": 6.0, "scout": 9.0, "warbase": 11.0}   # convoy 7 before v0.86 (faster convoys)
 ## v0.47 convoys and blockades
 const CONVOY_START := Vector2(0, 220)   # the freighters form up off the station
 const CONVOY_WAIT := 1400.0    # the convoy only moves with you this close (800 before v0.86)
@@ -159,6 +161,8 @@ func lock_text(o: Dictionary) -> String:
 		if g.get("story") != null and g.story.offer_lock(o) != "":
 			return g.story.offer_lock(o)
 		return Tiers.ship_lock(maxi(clampi(int(o.get("tier", 0)), 0, TOP), int(o.get("min_ship", 0))), g.pay.rank())
+	if g.wjobs.lock(o) != "":
+		return g.wjobs.lock(o)
 	var tier := clampi(int(o.get("tier", 0)), 0, TOP)
 	if tier > tier_unlocked(str(o.faction)):
 		return tier_need(str(o.faction), tier)
@@ -184,7 +188,7 @@ func category(o: Dictionary) -> String:
 			return "combat"
 		"convoy", "blockade":
 			return "escort"
-		"patrol", "plunder":
+		"patrol", "plunder", "supply", "scout", "warbase":
 			return "combat"
 	return "field"
 
@@ -487,6 +491,8 @@ func progress_of(o: Dictionary) -> float:
 	match str(o.kind):
 		"patrol", "plunder", "repair", "satheft":
 			return g.sjobs.progress(o)
+		"supply", "scout", "warbase":
+			return g.wjobs.progress(o)
 		"extract":
 			return clampf(float(o.get("got", 0)) / maxf(1.0, float(o.n)), 0.0, 1.0)
 		"salvage":
@@ -621,6 +627,8 @@ func target(o: Dictionary) -> Dictionary:
 	match str(o.kind):
 		"patrol", "plunder", "repair", "satheft":
 			return g.sjobs.target(o)
+		"supply", "scout", "warbase":
+			return g.wjobs.target(o)
 		"aboard":
 			return {"planet": wi, "p": g.ground.site_pos({"wi": wi, "id": "s%d" % int(o.id), "seed": int(o.id) * 97}), "label": "GO ABOARD: " + str(o.place).to_upper()}
 		"extract":
@@ -684,6 +692,9 @@ func target(o: Dictionary) -> Dictionary:
 		"land":
 			var ls: Dictionary = g.sites.site(str(o.site_key))
 			return {"planet": wi, "p": g.landing.corridor(str(ls.get("body", "")).to_lower(), wi), "label": "LAND: " + str(ls.get("name", "")).to_upper()}
+		"talk" when o.has("mother"):
+			var stop: Array = g.story.stops_aboard(str(o.mother)).filter(func(x): return bool(x.open))
+			return {"planet": wi, "p": g.wjobs.mouth(o), "label": "%s: %s" % [str(o.mname).to_upper(), str(stop[0].name if not stop.is_empty() else o.npc_name).to_upper()]}
 		"talk":
 			var ex: Array = exchange_at(wi)
 			return {"planet": wi, "p": ex[0] if not ex.is_empty() else Vector2.ZERO, "label": "MEET " + str(o.npc_name).to_upper()}
@@ -708,6 +719,8 @@ func on_accept(o: Dictionary):
 		g.brief.on_accept(o)
 	if g.get("twists") != null and is_field(o) and not o.get("board", false):
 		g.twists.on_accept(o)      # one hidden twist (twists.gd)
+	if g.wjobs.mine(o):
+		g.wjobs.on_accept(o)
 	if not is_field(o):
 		return
 	if int(o.planet) == int(g.S.current):
@@ -722,7 +735,7 @@ func track(o: Dictionary) -> bool:
 	return true
 
 func on_abandon(o: Dictionary):
-	if o.has("story") and g.get("story") != null:
+	if (o.has("story") or g.wjobs.mine(o)) and g.get("story") != null:
 		g.story.on_drop(o)
 	dismiss_help(o)
 	var wi := int(o.get("planet", -1))
@@ -730,6 +743,8 @@ func on_abandon(o: Dictionary):
 		return
 	if g.sjobs.mine(o):
 		g.sjobs.cleanup(o)
+	if g.wjobs.mine(o):
+		g.wjobs.cleanup(o)
 	var s := target_ship(o)
 	if not s.is_empty():
 		g.S.worlds[wi].warships.erase(s)
@@ -923,6 +938,8 @@ func step(wi: int, pos: Vector2, dt: float):
 		match str(o.kind):
 			"patrol", "plunder", "repair", "satheft":
 				g.sjobs.step(o, wi, pos, dt)
+			"supply", "scout", "warbase":
+				g.wjobs.step(o, wi, pos, dt)
 			"haul":
 				# crate hauling was retired: it fought the ore hold
 				g.S.contracts.active.erase(o)
@@ -1009,7 +1026,7 @@ const ORG_GRUDGE_AT := -100.0
 const HELP_CLS := {"concord": "vx_concord_fighter", "rust": "vx_rust_fighter", "vharr": "vx_vharr_fighter",
 	"customs": "vx_police_outrider", "lantern": "vx_pirate_gaff", "marr": "vx_hunter_headsman"}
 const HELP_NAMES := {"customs": "The police", "lantern": "The pirates of Gallows Rock", "marr": "Ysolde Marr"}
-const HELP_KINDS := ["jumpers", "convoy", "patrol", "plunder", "repair"]
+const HELP_KINDS := ["jumpers", "convoy", "patrol", "plunder", "repair", "supply"]
 const HELP_MAX := 3
 ## Who rides along on these whatever your standing.
 const CREW_OF := {"patrol": ["customs", 2], "plunder": ["lantern", 2]}
@@ -1030,6 +1047,8 @@ func helpers(o: Dictionary) -> Array:
 	_send(out, str(o.get("help", "")), 1)
 	if g.get("story") != null:
 		_send(out, g.story.ally_for(o), 1)
+	for a in g.war.helpers(o):
+		_send(out, str(a), 1)
 	if int(o.get("tier", 0)) > 0:
 		if g.factions.is_ai(f):
 			_send(out, f, HELP_AT.filter(func(at): return g.factions.standing(f) >= float(at)).size())
@@ -1066,7 +1085,7 @@ func odds_text(o: Dictionary) -> String:
 	for h in helpers(o):
 		var n := int(h[1])
 		bits.append("Ysolde Marr flies with you" if str(h[0]) == "marr" else "%s send%s %d ship%s with you" % [help_name(str(h[0])), "" if HELP_NAMES.has(str(h[0])) else "s", n, "" if n == 1 else "s"])
-	if str(o.get("kind", "")) in ["jumpers", "convoy", "patrol", "plunder", "repair", "satheft"] and grudge(o) > 0:
+	if str(o.get("kind", "")) in ["jumpers", "convoy", "patrol", "plunder", "repair", "satheft", "supply", "scout"] and grudge(o) > 0:
 		var who := grudge_org(str(o.foe))
 		bits.append("%s hold%s a grudge: expect more ships" % [help_name(who if who != "" else str(o.foe)), "" if who != "" else "s"])
 	return " · ".join(bits)
@@ -1243,6 +1262,7 @@ func step_blockade(o: Dictionary, wi: int, pos: Vector2):
 func _on_destroyed(info: Dictionary):
 	if str(info.get("who", "")) != "player":
 		return
+	g.wjobs.on_ship_lost()
 	for o in g.S.contracts.active.duplicate():
 		if str(o.get("kind", "")) == "blockade" and o.get("spawned", false):
 			fail(o, "the relief cargo went down with your ship")
@@ -1349,6 +1369,8 @@ func draw(d, wi: int):
 			if int(o.planet) == wi:
 				g.sjobs.draw(d, o, Color(TIER_COL[int(o.get("tier", 0))]), k)
 			continue
+		if g.wjobs.mine(o) and int(o.planet) == wi:
+			g.wjobs.draw(d, o, Color(TIER_COL[int(o.get("tier", 0))]), k)
 		var t := target(o)
 		if t.is_empty() or int(t.planet) != wi:
 			continue

@@ -150,7 +150,7 @@ func fill_galaxy_side(side: VBoxContainer):
 	if g.gsim.PERSONA.has(holder) and g.gsim.supply(si) < 0.995:
 		var sp: float = g.gsim.supply(si)
 		side.add_child(ui.lbl("Supply %d%%: war goods cut off or short, garrison thinning" % int(sp * 100.0), 8, ui.C_BAD if sp < 0.6 else ui.C_DIM))
-	for m in g.mothers.in_system(si):
+	for m in g.mothers.known_in(si):
 		side.add_child(ui.lbl("%s: %s" % ["Mothership" if str(m.kind) == "ship" else "War base", str(m.name)], 8, g.factions.color(str(m.fac))))
 	if gs.contested.has(str(si)):
 		var c: Dictionary = gs.contested[str(si)]
