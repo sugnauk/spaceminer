@@ -103,7 +103,7 @@ static func chart(shape_: String, dock: int, closed: Array, kit_ := "", homes_ :
 
 func make_plan() -> Dictionary:
 	shape = shape_of(g, region, int(opts.get("wi", g.S.current)))
-	ZOOM = 3.2                      # a step back: there is height to see here
+	ZOOM = 2.6                      # a step back: there is height to see here
 	homes = not OruunQuarter.floor_for(g, int(opts.get("wi", g.S.current)), bool(opts.get("home", false))).is_empty()
 	plan = Plans.PLANS[shape]
 	lift_hint = "at your dock: your ship; press M for the map"
@@ -113,7 +113,7 @@ func make_plan() -> Dictionary:
 	var gr := Grid.new(int(plan.size[0]), int(plan.size[1]))
 	var legend := {"O": {"tile": "vx_int_floor_walk" if kit == "hive" else "vx_int_floor_plaza", "place": "Tower hall"}, "=": {"tile": "vx_int_floor_walk", "place": "street"},
 		"-": {"tile": "vx_int_floor_walk", "place": "street"}, "+": {"tile": "vx_int_floor_hazard", "place": "dock"},
-		"B": {"z": WALK_Z}, "x": {"z": WALK_Z, "tile": "vx_sd_floor_steel"}, "M": {"z": WALK_Z, "place": "M"}}
+		"B": {"z": WALK_Z, "tile": "vx_sd_floor_steel"}, "x": {"z": WALK_Z, "tile": "vx_sd_floor_steel"}, "M": {"z": WALK_Z, "place": "M"}}
 	for k in DISTRICTS:
 		legend[k] = {"z": WALK_Z, "tile": _ground(k, "floor"), "place": k}
 	gr.from_mask(plan.rows, legend)
