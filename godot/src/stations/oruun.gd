@@ -27,7 +27,7 @@ const ARMOUR := ["scav", "wisp", "courier", "kestrel", "shade", "brace", "warden
 ## Dressed for a job: what they wear and whose head wears the right hat.
 const JOBS := {
 	"guard": {"torso": "warden", "legs": "warden", "heads": ["guard", "guard2"]},
-	"crew": {"torso": "dockhand", "legs": "dockhand", "heads": ["deck", "deck2"]},
+	"crew": {"torso": "overalls", "legs": "cargos", "heads": ["deck", "deck2"]},
 	"cook": {"torso": "flannel", "legs": "slacks", "heads": ["chef"]},
 	"medic": {"torso": "blazer", "legs": "slacks", "heads": ["comms2", "comms"]},
 	"fitter": {"torso": "overalls", "legs": "cargos", "heads": ["tuner", "tuner2"]},

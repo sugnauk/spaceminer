@@ -167,7 +167,7 @@ const HANGING := {"scav": ["cape"], "courier": ["tails"], "shade": ["cape"], "ni
 
 ## How far some armours stick out behind (fine voxels): a backpack sits that
 ## much further back, on top of what is there.
-const BACK_DEPTH := {"brace": 5.5, "bulwark": 4.5, "bastion": 4.0, "colossus": 4.0, "vector": 2.5, "slagplate": 2.5, "warden": 1.0, "kestrel": 1.0, "oni": 1.0,
+const BACK_DEPTH := {"brace": 3.0, "bulwark": 2.5, "bastion": 4.0, "colossus": 4.0, "vector": 2.5, "slagplate": 2.5, "warden": 1.0, "kestrel": 1.0, "oni": 1.0,
 	"stag": 1.0, "scav": 1.0, "aegis": 2.0, "carapace": 2.0, "dread": 2.0, "wisp": 1.5, "marine": 1.5, "scrapmail": 1.5}
 
 ## Draw a torso piece and whatever hangs from it. The hanging parts carry the
