@@ -1,15 +1,15 @@
 {
  "name": "vx_folk_head_peak0",
  "voxel": 1.5,
- "w": 16,
- "h": 14,
+ "w": 28,
+ "h": 24,
  "pad": 1,
- "depth": 14,
+ "depth": 27,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
  "facing": "+x",
- "fine": 0.5,
+ "fine": 0.25,
  "true_shade": true,
- "base": 26
+ "base": 52
 }

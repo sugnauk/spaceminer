@@ -270,9 +270,9 @@
  },
  "scav": {
   "hip": 2,
-  "pack": 1,
-  "sling": 9,
-  "sling2": 9
+  "pack": 0,
+  "sling": 7,
+  "sling2": 7
  },
  "scrapmail": {
   "hip": 2,

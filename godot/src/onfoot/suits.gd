@@ -43,7 +43,7 @@ const BASE_POCKETS := 4
 ## Sets: key -> {name, maker, cls, tier, desc}.
 const SETS := {
 	"dockhand": {"name": "Drifter", "maker": "Optimus", "cls": 0, "tier": 1, "desc": "Flight jacket, half a breastplate and a mirrored visor."},
-	"scav": {"name": "Scav rig", "maker": "Rustbanner", "cls": 0, "tier": 1, "desc": "Ragged hood, skull gas mask and a shoulder of tyre and rebar."},
+	"scav": {"name": "Scav rig", "maker": "Rustbanner", "cls": 0, "tier": 1, "desc": "Hull panels off three ships, a welder's mask and a day's salvage on your back."},
 	"wisp": {"name": "Wisp", "maker": "Helix", "cls": 0, "tier": 2, "desc": "Sleek runner's suit with a glass dome."},
 	"courier": {"name": "Courier", "maker": "Concord", "cls": 0, "tier": 2, "desc": "Clean white courier suit with gold trim."},
 	"shade": {"name": "Shade", "maker": "Umbra", "cls": 0, "tier": 3, "desc": "Black stealth weave with violet seams."},
@@ -138,7 +138,7 @@ static func set_price(key: String) -> float:
 
 ## What hangs from a torso piece (armour or clothes) and is a model of its own,
 ## vx_chr_<part>_<key>, so it can move by itself: suits.py hanging().
-const HANGING := {"scav": ["cape"], "courier": ["tails"], "shade": ["tails", "cape"], "kestrel": ["cape"], "imp": ["tails"], "stag": ["cape"], "warden": ["cape"], "talon": ["tails"], "oni": ["cape"], "aegis": ["cape"], "carapace": ["cape"], "dread": ["cape"], "stealth": ["tails"], "coat": ["tails"], "blazer": ["tails"]}
+const HANGING := {"courier": ["tails"], "shade": ["tails", "cape"], "kestrel": ["cape"], "imp": ["tails"], "stag": ["cape"], "warden": ["cape"], "talon": ["tails"], "oni": ["cape"], "aegis": ["cape"], "carapace": ["cape"], "dread": ["cape"], "stealth": ["tails"], "coat": ["tails"], "blazer": ["tails"]}
 
 ## Draw a torso piece and whatever hangs from it. The hanging parts carry the
 ## torso as an invisible stand-in, so they go over it from every side.

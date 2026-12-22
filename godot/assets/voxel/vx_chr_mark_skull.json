@@ -1,15 +1,15 @@
 {
  "name": "vx_chr_mark_skull",
  "voxel": 1.5,
- "w": 14,
- "h": 12,
+ "w": 24,
+ "h": 22,
  "pad": 1,
- "depth": 11,
+ "depth": 22,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
  "facing": "+x",
- "fine": 0.5,
+ "fine": 0.25,
  "true_shade": true,
- "base": 28
+ "base": 56
 }

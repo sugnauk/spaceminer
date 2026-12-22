@@ -1,15 +1,15 @@
 {
  "name": "vx_chr_oruun_head_comms",
  "voxel": 1.5,
- "w": 24,
- "h": 14,
+ "w": 46,
+ "h": 26,
  "pad": 1,
- "depth": 16,
+ "depth": 32,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
  "facing": "+x",
- "fine": 0.5,
+ "fine": 0.25,
  "true_shade": true,
- "base": 26
+ "base": 52
 }

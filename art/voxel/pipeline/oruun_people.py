@@ -233,15 +233,24 @@ def head(key):
     H.put(m, s, skin)
     fr = s & ~np.roll(s, -1, 0) & (x > 0)                # the outermost cells of the face
     skinned = s & (z < 74)
-    H.put(m, s & (z < 58) & (x < 6), shade)              # under the jaw
-    H.put(m, H.BB(-1, 0, 3, 4, 32, 34), shade)           # a small flat ear
-    # eyes: wide, gold, dark-rimmed, and a second, smaller pair on the brow
-    eyes = ["SO....OS", "PPP..PPP", "PGK..KGP", "PLL..LLP", "S......S"] if lids == "calm" else ["SO....OS", "PGP..PGP", "PGK..KGP", "PLL..LLP", "S......S"]
-    H.art(m, eyes, {"P": "oru_plum3", "G": "gold", "K": "umbra_black", "L": "oru_glow", "O": "oru_glow2", "S": shade}, 37)
+    H.put(m, s & (z < 57) & (x < 6), shade)              # under the jaw
+    H.put(m, fr & (ay > 4.6) & (z > 57) & (z < 61.5), shade)        # hollow of the cheek
+    H.put(m, s & (np.abs(x + 1) < 1.6) & (ay > 6.4) & (z > 63) & (z < 67), shade)      # a small flat ear
+    # eyes: wide, gold, dark-rimmed, a round pupil and a catch of light
+    hi = 68.0 if lids == "calm" else 69.0
+    H.put(m, fr & (ay > 1) & (ay < 7) & (z > 63) & (z < hi + 1) & ~((ay > 6) & (z > hi - 1)) & ~((ay < 2) & (z > hi)), "oru_plum3")
+    H.put(m, fr & (ay > 2) & (ay < 6) & (z > 64) & (z < hi), "gold")
+    H.put(m, fr & (ay > 3) & (ay < 5) & (z > 65) & (z < 67), "umbra_black")
+    H.put(m, fr & (ay > 2) & (ay < 6) & (z > 64) & (z < 65), "oru_glow")
+    H.put(m, fr & (((y > 4) & (y < 5)) | ((y > -4) & (y < -3))) & (z > 66) & (z < 67), "white")
+    H.put(m, fr & (ay > 1) & (ay < 3) & (z > 71) & (z < 72.4), "oru_glow2")             # the second pair
+    H.put(m, fr & (ay > 1) & (ay < 3) & (z > 70) & (z < 71), shade)
     # a low nose, and a mouth that turns up at the ends
-    H.put(m, H.B(4, 5, -1, 1, 31, 33), skin)
-    H.put(m, H.B(4, 5, -1, 1, 31, 32), shade)
-    H.art(m, [".P....P.", "..PPPP..", "...TT..."], {"P": "oru_plum3", "T": tip if tip != "gold" else shade}, 31)
+    H.put(m, H.box(7, 9, -1, 1, 61, 64), skin)
+    H.put(m, H.box(7, 8.6, -1, 1, 60.4, 61), shade)
+    H.put(m, fr & (ay < 2) & (z > 58) & (z < 59), "oru_plum3")
+    H.put(m, fr & (ay > 2) & (ay < 3.2) & (z > 59) & (z < 60), "oru_plum3")
+    H.put(m, fr & (ay < 2) & (z > 57) & (z < 58), tip if tip != "gold" else shade)
     if "freckles" in worn:
         for a, b in ((5.5, 62.5), (6.5, 61.5), (4.5, 61.5), (5.5, 70.5), (6.5, 71.5)):
             H.put(m, s & (x > 1) & (np.abs(ay - a) < .6) & (np.abs(z - b) < .6), tip)
@@ -286,7 +295,7 @@ def head(key):
         H.put(m, H.skull(1.0, "oval") & (z > 70) & (z < 74.5), "fabric_oat")
         H.put(m, H.skull(1.1, "oval") & (z > 71.6) & (z < 72.8), "fabric_rust")
         H.put(m, H.box(-4, 0, 8, 11, 69, 73) | H.box(-6, -3, 9, 10.6, 64, 70), "fabric_oat")
-    return H.blocks(m)
+    return H.crop(m)
 
 
 HANDS = {"lilac": "oru_lilac", "violet": "oru_lilac2", "plum": "oru_plum", "orchid": "oru_orchid", "pale": "oru_pale"}
