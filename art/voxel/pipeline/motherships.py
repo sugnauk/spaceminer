@@ -268,23 +268,19 @@ def vharr():
         b.top(q & (np.mod(x + y * s * 0.5, 13) < 3), "gunmetal2")
     for px, r in ((332, 27), (258, 29), (188, 30)):
         b.pad(px, 0, r, 9, "gunmetal2", "red", "red_glow_dim")
-    # the jaws: massive, plated, blunt; one has lost its tip
-    for s, cutoff in ((1, 1.0), (-1, 0.80)):
+    # the jaws: massive, plated, a matched pair, both whole
+    for s in (1, -1):
         dd, t = b.along([(p, q * s) for p, q in b.bend((110, 88), (300, 132), (452, 46), 50)])
         r = np.interp(t, [0, 0.3, 0.75, 1], [44, 38, 27, 9])
         side = (y * s > 44) | (x > 392)
-        q = (dd < r) & side & (t < cutoff + 0.02 * np.sin(y * 0.8)) & (t > 0.02)
-        zt = 14 + (36 if s > 0 else 27) * np.sqrt(np.clip(1 - (dd / np.maximum(r, 0.1)) ** 2, 0, 1)) * (1 - 0.35 * t)
+        q = (dd < r) & side & (t > 0.02)
+        zt = 14 + 36 * np.sqrt(np.clip(1 - (dd / np.maximum(r, 0.1)) ** 2, 0, 1)) * (1 - 0.35 * t)
         b.raise_to(q, 7, zt, "red_dark")
         sg = np.mod(t * 8 + (dd / 60.0), 1)
         b.on_top(q & (sg > 0.16) & (dd < r - 3), "red2", 3)
         b.on_top(q & (sg > 0.16) & (sg < 0.7) & (dd < r - 8) & (worn < 0.56), "red", 1)
         b.top(q & (sg > 0.16) & (sg < 0.2), "bare_metal")
         b.top(q & (dd < 1.2) & (sg > 0.4) & (sg < 0.8), "red_glow")
-        if cutoff < 1:
-            end = q & (t > cutoff - 0.05)
-            b.top(end, "gunmetal2")
-            b.top(end & (worn < 0.5), "ember")
         # cutting edge along the inside
         for k in range(8):
             tx = 176 + k * 25

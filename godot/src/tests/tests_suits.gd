@@ -89,6 +89,8 @@ func test_carried():
 		if not Carry.at("pack_" + k).has("sling"):
 			none.append(k)
 	ok(none.is_empty(), "every torso and pack is measured (run carry.py) %s" % str(none.slice(0, 4)))
+	var off: Array = Carry.table.keys().filter(func(k): return float(Carry.table[k].get("hip", 0.0)) > 1.0)
+	ok(off.is_empty(), "a holster lies against the thigh, not out in the air %s" % str(off.slice(0, 4)))
 	var two: Array = [{"key": "rifle"}, {"key": "pistol"}, {"key": "lmg"}]
 	var straps: Array = [vx.sprite("vx_strap_marine").tex, vx.sprite("vx_strap2_marine").tex]
 	var drew := func(guns: Array, drawn: int, who: String, pack: String) -> Array:
@@ -535,8 +537,9 @@ func test_creator():
 	var m = Creator.new(g, room, "mirror")
 	ok(ups.call(m).is_empty(), "a plain mirror doesn't")
 	m.free()
-	m = Creator.new(g, room, "bench")
-	ok(ups.call(m).size() >= 1 and m.options("sets").all(func(x): return bool(x.owned)), "the armour bench does, and sells nothing")
+	m = preload("res://src/stations/armour_bench.gd").new(g, room)
+	var raises: Array = m.find_children("*", "Button", true, false).filter(func(b): return b.has_meta("raise"))
+	ok(raises.size() >= 1 and m.pieces().all(func(x): return p.owns(x.slot, x.key)), "the armour bench does, and sells nothing")
 	m.free()
 	c.undo()
 	ok(str(p.look().torso) == was and p.owns("torso", str(o.key)), "undo goes back to your old look and keeps what you bought")

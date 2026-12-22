@@ -36,11 +36,15 @@ var pick := "engine"
 var plan: Plan
 var rig                          # the hull on its turntable (holo_ship.gd Rig)
 var bit                          # the picked system's part on another
+var fly_changed := false       # another ship flown: the gallery is laid out again on closing
 var free_yaw := false            # turned by hand: it stays there until you pick a system
 var built := 0.0                 # how long this ship has been on the page
 
 func _init(game, r, m := "workshop"):
 	hull = int(game.S.hull_id)
+	var sp := spares(game)
+	if not sp.is_empty():
+		pick = str(sp.keys()[0])          # open on something you can change
 	rig = Holo.Rig.new(game, Vector2i(860, 310))
 	rig.yaw = -0.45
 	rig.snug = true
@@ -57,6 +61,16 @@ func accent() -> Color:
 
 func icon_name() -> String:
 	return "ship"
+
+## Systems you own another part for: slot -> how many.
+static func spares(game) -> Dictionary:
+	var out := {}
+	for m in MARKS:
+		var cur := int(game.S.equipment.get(m[0], 0))
+		var n: int = game.S.owned.get(m[0], []).filter(func(i): return int(i) != cur).size()
+		if n > 0:
+			out[m[0]] = n
+	return out
 
 # ------------------------------------------------------------ browsing
 
@@ -84,6 +98,11 @@ func choose(k: String):
 	free_yaw = false
 	rebuild()
 
+func close():
+	super()
+	if fly_changed and room != null and room.has_method("relayout"):
+		room.relayout.call_deferred()
+
 # ------------------------------------------------------------- the page
 
 func rebuild():
@@ -109,12 +128,21 @@ func rebuild():
 	var tabs := [["mods", "Hull mods"]]
 	if mode == "all":
 		tabs.append(["paint", "Paint"])
-	var strip: Array = []
+	var strip := HFlowContainer.new()
 	for tb in tabs:
 		var b: Button = g.ui.btn(tb[1], func(): choose(tb[0]), false, "", 8)
 		b.add_theme_color_override("font_color", INK if pick == tb[0] else g.ui.C_DIM)
-		strip.append(b)
-	row(strip)
+		strip.add_child(b)
+	var sp := spares(g)
+	if not sp.is_empty():
+		strip.add_child(g.ui.lbl("  You own spares for:", 8, g.ui.C_DIM))
+		for m in MARKS:
+			if sp.has(m[0]):
+				var k: String = m[0]
+				var b2: Button = g.ui.btn("%s  %d" % [m[1], sp[k]], func(): choose(k), false, "Other parts you own for this system", 8)
+				b2.add_theme_color_override("font_color", INK if pick == k else Color.WHITE)
+				strip.add_child(b2)
+	box.add_child(strip)
 	match pick:
 		"mods":
 			mod_rows(hull)
@@ -124,11 +152,18 @@ func rebuild():
 			gun_rows()
 		_:
 			part_rows(pick)
+	if not flown:
+		action("Fly the %s" % str(h.name), func():
+			if g.select_hull(hull):
+				g.notify("%s readied: board it in its bay" % str(h.name), Color("#8fe07a"))
+			fly_changed = fly_changed or hull == int(g.S.hull_id)
+			rebuild(), false, "", false)
 	var rc: float = g.home.repair_cost()
-	action("Repair the %s: %s CR" % [str(g.db.hull(int(g.S.hull_id)).name), g.fmt(rc)] if rc > 0.0 else "Nothing to repair", func():
-		if g.home.repair():
-			g.notify("Repaired in your own workshop", Color("#8fe07a"))
-		rebuild(), rc <= 0.0 or float(g.S.credits) < rc)
+	if rc > 0.0:
+		action("Repair the %s: %s CR" % [str(g.db.hull(int(g.S.hull_id)).name), g.fmt(rc)], func():
+			if g.home.repair():
+				g.notify("Repaired in your own workshop", Color("#8fe07a"))
+			rebuild(), float(g.S.credits) < rc)
 
 func title(t: String, note: String):
 	box.add_child(Kiosk.caps(g, t, INK))

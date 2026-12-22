@@ -210,10 +210,10 @@ func run_pay(hops: int, k: String, n: int, risk: float, tr := 0) -> float:
 	return g.pay.tidy((run + n * unit * RUN_GOODS) * (RUN_BASE + RUN_RISK * risk) * (1.0 + RUN_TRUST * tr))
 
 ## Where contact k could send good kk from si: open stations where it is
-## banned, reachable, within the contact's tier.
+## banned, close by (galaxy.LOCAL), within the contact's tier.
 func _drops(k: String, si: int, kk: String) -> Array:
 	var out: Array = []
-	for s2 in range(g.db.systems.size()):
+	for s2 in g.galaxy.local(si):
 		if s2 == si or not g.progress.system_open(s2) or not g.authority.illegal_good(kk, s2):
 			continue
 		if not g.universe.has_station(g.universe.station_planet(s2)):

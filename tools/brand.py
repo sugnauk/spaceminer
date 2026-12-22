@@ -14,6 +14,9 @@
 A loading screen is a function in SCREENS that returns the picture and what
 the game draws over it: the bar (x, y, width) and its lit and unlit colours,
 the specks that drift by, and the pulse on the spots the render marked.
+"sides" is for a picture whose edges are plain sky: a wide window shows all of
+its height, with the edges mirrored to fill the sides. The others lose some of
+their foot in a wide window, never the title at the top.
 The game shows one at random.
 """
 import json
@@ -231,7 +234,7 @@ def belt():
 
 
 def maw():
-    """The Vharr mothership, head on."""
+    """The Vharr mothership, all of it, head on."""
     img = sky(SPACE)
     stars(img, 3300, 700, 5)
     glow(img, 960, 570, 840, 450, (150, 14, 30), 0.55)
@@ -240,7 +243,7 @@ def maw():
     img.alpha_composite(bloom(render("maw"), 0.8, (6, 21, 60), 0.7))
     img = vignette(img, 0.6)
     title(img, "red", 960, 39, 750, (10, 0, 4), (240, 215, 215), True, 0.95)
-    return img, {"bar": [540, 990, 840], "col": "#e12836", "dark": "#301016", "motes": "#ff6a5a", "drift": [0, -34], "glow_col": "#ff4a4a", "glow_r": 230}
+    return img, {"bar": [540, 990, 840], "col": "#e12836", "dark": "#301016", "motes": "#ff6a5a", "drift": [0, -34], "glow_col": "#ff4a4a", "glow_r": 160, "sides": True}
 
 
 SCREENS = {"camp": camp, "belt": belt, "maw": maw}
