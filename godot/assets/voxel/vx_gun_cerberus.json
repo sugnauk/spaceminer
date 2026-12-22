@@ -2,7 +2,7 @@
  "name": "vx_gun_cerberus",
  "voxel": 1.5,
  "w": 40,
- "h": 20,
+ "h": 18,
  "pad": 1,
  "depth": 12,
  "volume_atlas": true,
