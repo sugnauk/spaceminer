@@ -1,0 +1,29 @@
+{
+ "name": "vx_cut_warbase_rust_7",
+ "voxel": 1.5,
+ "w": 122,
+ "h": 442,
+ "pad": 1,
+ "depth": 24,
+ "volume_atlas": true,
+ "fine": 2.0,
+ "piece": 7,
+ "pieces": 8,
+ "anchors": {
+  "gun": [
+   [
+    -48.0,
+    -132.0
+   ],
+   [
+    -33.0,
+    -60.0
+   ],
+   [
+    -87.0,
+    -189.0
+   ]
+  ]
+ },
+ "parts": {}
+}

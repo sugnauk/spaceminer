@@ -35,6 +35,7 @@ const ARMOUR := {"concord": "aegis", "rust": "slagplate", "vharr": "carapace"}
 const ARMOUR_RANK := 3
 const WON := 10.0              # merit for a battle won with you in it
 const LOST := 4.0              # and lost
+const ORDER := 6.0             # and for an admiral's order carried out (mother_desk.gd)
 const ASSIST_K := 0.4
 const COL := Color("#ffd24a")
 
@@ -105,6 +106,8 @@ func bonus_mult(fac: String) -> float:
 ## Whose fleet a system's docks serve: the Swarm in its own space (where the
 ## Clans run the freeports), else who runs the station.
 func fleet_at(si: int) -> String:
+	if g.reputation.aboard() != "" and si == g.reputation.here():
+		return g.reputation.aboard()
 	if not g.db.is_home(si) and str(g.galaxy.sovereign(si)) == "vharr":
 		return "vharr"
 	return g.reputation.station_faction(si)

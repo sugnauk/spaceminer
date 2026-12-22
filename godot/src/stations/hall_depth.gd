@@ -169,7 +169,6 @@ func cast(f: int, nm: String, p: Vector2, foot: Vector2, z: float):
 
 ## Fixed shadows, drawn into a baked floor chunk (ci) covering rect.
 func draw_fixed(ci: CanvasItem, f: int, rect: Rect2):
-	var vt: float = room.vox.view_tan
 	var T: float = room.T
 	# the mezzanine and the terraces shade the floor at their foot
 	var dy: float = room.oy(f) + room.DECK_D * T + 6.0
@@ -181,6 +180,11 @@ func draw_fixed(ci: CanvasItem, f: int, rect: Rect2):
 		for k in range(3):
 			ci.draw_rect(Rect2(r.position.x + 3.0, r.end.y + 3.0, r.size.x + k * 1.5, 1.5 + k * 2.0), Color(0, 0, 0, 0.12))
 	shops.draw_fixed(ci, f, rect)
+	draw_casts(ci, f, rect)
+
+## What stands on the floor throws its shadow.
+func draw_casts(ci: CanvasItem, f: int, rect: Rect2):
+	var vt: float = room.vox.view_tan
 	for sh in shades[f]:
 		var p: Vector2 = sh[0] - Vector2(0, float(sh[3]) * vt)
 		if not rect.grow(70.0).has_point(p):

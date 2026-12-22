@@ -220,7 +220,12 @@ void fragment() {
 		vec3 amb = atmo > 0.5 ? vec3(0.32, 0.42, 0.6) : vec3(0.05, 0.055, 0.07);
 		col = alb * (amb * (0.55 + 0.45 * n.z) + vec3(1.0, 0.95, 0.86) * 1.25 * diff * shade);
 		if (sea) {
-			vec3 R = reflect(rd, n);
+			// waves, as long as the view can still show
+			float wl = max(px * 9.0, 0.25);
+			vec2 wq2 = q / wl;
+			float ph = time * 1.1;
+			vec2 swell = vec2(cos(wq2.x * 1.1 + wq2.y * 0.5 + 1.6 * sin(wq2.y * 0.4 + ph * 0.3) + ph), cos(wq2.y * 1.3 - wq2.x * 0.6 + 1.6 * sin(wq2.x * 0.3) - ph * 0.8));
+			vec3 R = reflect(rd, normalize(n + vec3(swell * 0.05, 0.0)));
 			float glint = pow(max(dot(R, L), 0.0), 120.0) * shade;
 			col += vec3(1.0, 0.92, 0.75) * glint * 1.6;
 			col += vec3(0.08, 0.16, 0.24) * pow(1.0 - max(dot(-rd, n), 0.0), 4.0);

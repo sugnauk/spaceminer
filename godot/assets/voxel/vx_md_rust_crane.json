@@ -1,0 +1,11 @@
+{
+ "name": "vx_md_rust_crane",
+ "voxel": 1.5,
+ "w": 60,
+ "h": 22,
+ "pad": 1,
+ "depth": 78,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

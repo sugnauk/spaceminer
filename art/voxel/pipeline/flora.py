@@ -820,10 +820,8 @@ def pond():
     m.fill((q < 1) & (Z >= 4) & (Z < 5.5), "steel2")
     m.fill((q < 1.0) & (q > 0.93) & (np.abs(Z - 2.2) < 0.3), "teal_glow_dim")
     m.fill((q < 0.80) & (Z > 3.4), 0)
-    n = noise(m, 3.0, 5)
     w = (q < 0.80) & (Z < 3.5) & (Z > 2.4)
-    m.fill(w, "blue2")
-    m.fill(w & (np.abs(n - 0.5) < 0.06), "teal")
+    m.fill(w, "liq_water")
     rnd = random.Random(12)
     for k in range(15):
         x, y, r = rnd.uniform(-22, 23), rnd.uniform(-12, 12), rnd.uniform(1.7, 3.1)

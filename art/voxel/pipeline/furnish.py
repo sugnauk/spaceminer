@@ -1193,9 +1193,7 @@ def crucible():
     for z in (22, 33):
         m.fill((q < 9.6 + (z - 18) * 0.22) & (Z >= z) & (Z < z + 2), "gunmetal")
     m.fill((q < 9.6) & (Z >= 34) & (Z < 36), 0)
-    disc(m, 0, 0, 9.6, 33, 35, "fire_orange")
-    for (x, y, r) in ((-3, 2, 3.4), (4, -2, 2.6)):
-        disc(m, x, y, r, 34, 35, "fire_yellow")
+    disc(m, 0, 0, 9.6, 33, 35, "liq_lava")
     m.box(-1.6, -13.4, 32, 1.6, -9, 35, "opt_iron2")
     m.box(-14, -13, 0, 14, 10, 4, "rock3")
     for k in range(4):                                                       # ingot moulds, cooling

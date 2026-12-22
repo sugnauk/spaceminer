@@ -1,0 +1,11 @@
+{
+ "name": "vx_md_concord_dais",
+ "voxel": 1.5,
+ "w": 58,
+ "h": 46,
+ "pad": 1,
+ "depth": 5,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

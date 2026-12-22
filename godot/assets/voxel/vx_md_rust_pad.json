@@ -1,0 +1,11 @@
+{
+ "name": "vx_md_rust_pad",
+ "voxel": 1.5,
+ "w": 110,
+ "h": 60,
+ "pad": 1,
+ "depth": 4,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}
