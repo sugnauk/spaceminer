@@ -1771,6 +1771,13 @@ func draw_fx():
 		var c1 := Color(fog.r, fog.g, fog.b, 0.0)
 		fx_node.draw_polygon(PackedVector2Array([Vector2(xa, y0), Vector2(xb, y0), Vector2(xb, y1), Vector2(xa, y1)]), PackedColorArray([c0, c0, c1, c1]))
 
+func hud_tiles() -> Array:
+	var out: Array = super()
+	if NightOps.on(self):
+		var n: int = NightOps.flares(self)
+		out.append({"icon": "flare", "name": "Flare", "col": Color("#ff7a4a"), "key": g.controls.label("foot_flare"), "count": str(n), "dim": n <= 0})
+	return out
+
 func feed_suit():
 	if suit == null:
 		return
@@ -1801,13 +1808,13 @@ func feed_suit():
 	suit.set_objective("CONTRACT" if not contract.is_empty() else "SITE", lines)
 	var gd: Dictionary = g.personal.gun()
 	var ammo := "DRIVING" if driving() else "LOCKED" if nofire else ("RELOADING" if float(player.reload) > 0.0 else "%d / %d  ·  %d MAG%s" % [int(player.ammo), int(stats().mag), spare_mags(), "" if spare_mags() == 1 else "S"])
-	var keys: String = g.controls.fill("{medpen} heal  ·  {eat} eat  ·  {sprint} sprint  ·  {grenade} grenade x%d  ·  {melee} strike  ·  {roll} roll  ·  {reload} reload  ·  {ads} aim  ·  " % grenades() + (("{foot_flare} flare x%d  ·  {suit_light} light  ·  " % NightOps.flares(self)) if NightOps.on(self) else "") + ("{gun_prev}/{gun_next} guns" if g.controls.shown_device() == "pad" else "1-5 guns"))
 	var squad := ""
 	if not allies.is_empty():
 		squad = "SQUAD  %d/%d STANDING" % [allies.size() - downed(), allies.size()]
 	suit.set_combat({"hp": player.hp, "max_hp": g.personal.max_hp(), "shield": player.shield, "max_shield": g.personal.max_shield(),
 		"stam": float(player.get("stam", -1.0)), "stam_cap": g.personal.stamina_cap(), "sprint": bool(player.get("sprint", false)),
-		"gun": g.personal.gun_name(gd), "gun_col": Color(g.personal.RARITY_COL[int(gd.get("r", 0))]), "ammo": ammo, "keys": keys,
+		"gun": g.personal.gun_name(gd), "gun_col": Color(g.personal.RARITY_COL[int(gd.get("r", 0))]), "ammo": ammo,
+		"load": -1.0 if driving() or nofire else ammo_load(), "hints": [] if driving() or nofire else hud_hints(), "guns": hud_guns(), "tiles": hud_tiles(),
 		"squad": squad, "squad_col": Style.CYAN if downed() == 0 else Color("#ffb347")})
 	var at = null
 	if near is Dictionary and near.has("at"):

@@ -7786,6 +7786,7 @@ func test_hud_v028():
 		ok(su != null and su.get_parent() == dr.hud, "derelict: the Suit HUD replaces the raw drawn HUD (under the scene's HUD for photo mode)")
 		ok(str(su.place_title.text) == str(dr.mission.name).to_upper() and su.objective.visible, "derelict: contract and objective top-left")
 		ok(su.weapon.visible and str(su.ammo_lbl.text).contains("/"), "derelict: weapon block with ammo")
+		ok(su.gun_row.get_child_count() == g.personal.st().guns.size() and su.tile_row.get_child_count() >= 4 and str(su.med_tile.v.count) == str(int(g.personal.st().medpens)), "derelict: a tile per gun, ability tiles and the health shots left")
 		ok(str(su.hp_lbl.text) == "%d / %d" % [int(dr.player.hp), int(g.personal.max_hp())], "derelict: vitals read the fight")
 		su.set_prompt("[E] Revive Ana  [R] Reload")
 		var pt: Array = _texts(su.prompt_line)

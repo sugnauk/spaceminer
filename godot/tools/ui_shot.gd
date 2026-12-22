@@ -124,6 +124,7 @@ func _process(_dt: float) -> bool:
 		m.type = "clear"
 		m.foe = "bandit"
 		m.wi = int(game.S.current)
+		game.personal.st().guns = [{"key": "smg", "r": 1}, {"key": "shotgun", "r": 2}, {"key": "pistol", "r": 0}]
 		gr.accept(str(m.id))
 		gr.board()
 		wait = 150

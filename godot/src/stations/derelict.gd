@@ -3768,6 +3768,46 @@ func draw_ally_fx(lift: Vector2):
 			fx_node.draw_rect(Rect2(top, Vector2(20, 2.5)), Color(0, 0, 0, 0.6))
 			fx_node.draw_rect(Rect2(top, Vector2(20.0 * float(a.hp) / float(a.max_hp), 2.5)), Color(0.4, 0.9, 1.0))
 
+## Suit HUD: how full the magazine is, or how far along the reload.
+func ammo_load() -> float:
+	var s: Dictionary = stats()
+	if float(player.reload) > 0.0:
+		return 1.0 - clampf(float(player.reload) / maxf(0.1, float(s.reload)), 0.0, 1.0)
+	return float(player.ammo) / maxf(1.0, float(s.mag))
+
+func hud_hints() -> Array:
+	return [[g.controls.label("reload"), "Reload"], [g.controls.label("ads"), "Aim"]]
+
+## A picture tile for every gun you carry, the drawn one lit.
+func hud_guns() -> Array:
+	var out: Array = []
+	var guns: Array = g.personal.st().guns
+	var pad: bool = g.controls.shown_device() == "pad"
+	for i in range(guns.size()):
+		var gd: Dictionary = guns[i]
+		var on: bool = gd == g.personal.gun()
+		var nm: String = str(g.personal.WEAPONS.get(str(gd.key), {}).get("name", "")).trim_prefix("Kessler ").get_slice(" ", 0)
+		var tex = g.vworld.thumb("vx_gun_" + str(gd.key), Vector2i(168, 72), 0.0, Color(0, 0, 0, 1), 0.0) if g.get("vworld") != null else null
+		out.append({"icon": "cannon", "tex": tex, "col": Color(g.personal.RARITY_COL[int(gd.get("r", 0))]), "hot": on, "dim": not on,
+			"name": nm.left(1).to_upper() + nm.substr(1),
+			"key": "" if guns.size() < 2 else g.controls.label("gun_next") if pad and not on else "" if pad else g.controls.label("gun_%d" % (i + 1))})
+	return out
+
+## What you can do besides shooting, with counts and cooldowns.
+func hud_tiles() -> Array:
+	var c = g.controls
+	var n := grenades()
+	var stam := float(player.get("stam", 999.0))
+	var out: Array = [
+		{"icon": "grenade", "name": "Grenade", "col": Color("#8fe07a"), "key": c.label("grenade"), "count": str(n), "dim": n <= 0},
+		{"icon": "melee", "name": "Strike", "col": Style.CYAN, "key": c.label("melee"), "cd": snappedf(melee_cd / float(MELEE.cd), 0.1)},
+		{"icon": "roll", "name": "Roll", "col": Style.CYAN, "key": c.label("roll"), "cd": snappedf(clampf(float(player.roll_cd) / ROLL_CD, 0.0, 1.0), 0.1), "dim": stam < g.personal.ROLL_STAMINA}]
+	if player.has("stam"):
+		out.append({"icon": "stamina", "name": "Sprint", "col": Color("#ffb347"), "key": c.label("sprint"), "hot": bool(player.get("sprint", false)), "dim": stam < 1.0})
+	if SiteDark.usable(self) and not dark.is_empty():
+		out.append({"icon": "light", "name": "Light", "col": Color("#ffe9b0"), "key": c.label("suit_light"), "hot": bool(dark.get("on", false)), "dim": not bool(dark.get("on", false))})
+	return out
+
 ## The Suit HUD's combat block: contract and objective top-left, vitals
 ## bottom-left, gun and ammo bottom-right, squad line, the world prompt.
 func feed_suit():
@@ -3791,8 +3831,6 @@ func feed_suit():
 	suit.set_objective(hdr, obj)
 	var gd: Dictionary = g.personal.gun()
 	var ammo := "RELOADING" if float(player.reload) > 0.0 else "%d / %d  ·  %d MAG%s" % [int(player.ammo), int(stats().mag), spare_mags(), "" if spare_mags() == 1 else "S"]
-	var ng: int = g.personal.st().guns.size()
-	var keys: String = g.controls.fill("{medpen} heal  ·  {eat} eat  ·  {sprint} sprint  ·  {grenade} grenade x%d  ·  {melee} strike  ·  {roll} roll  ·  {reload} reload  ·  {ads} aim  ·  " % grenades() + ("{suit_light} light  ·  " if SiteDark.usable(self) and not dark.is_empty() else "") + ("{gun_prev}/{gun_next} guns" if g.controls.shown_device() == "pad" else ("1-%d or {gun_prev}/{gun_next} guns" % ng if ng > 1 else "one gun drawn")))
 	if g.get("loadout") != null:
 		var lo = g.loadout
 		var inv_line: String = g.controls.fill("Inventory %d / %d slots  ·  {win_inventory} open" % [lo.used(), lo.capacity()]) + ("  ·  robots hauling %d" % hauling() if hauling() > 0 else "")
@@ -3803,7 +3841,8 @@ func feed_suit():
 		squad = "SQUAD  %d/%d STANDING" % [allies.size() - downed(), allies.size()]
 	suit.set_combat({"hp": player.hp, "max_hp": g.personal.max_hp(), "shield": player.shield, "max_shield": g.personal.max_shield(),
 		"stam": float(player.get("stam", -1.0)), "stam_cap": g.personal.stamina_cap(), "sprint": bool(player.get("sprint", false)),
-		"gun": g.personal.gun_name(gd), "gun_col": Color(g.personal.RARITY_COL[int(gd.get("r", 0))]), "ammo": ammo, "keys": keys,
+		"gun": g.personal.gun_name(gd), "gun_col": Color(g.personal.RARITY_COL[int(gd.get("r", 0))]), "ammo": ammo,
+		"load": ammo_load(), "hints": hud_hints(), "guns": hud_guns(), "tiles": hud_tiles(),
 		"squad": squad, "squad_col": Style.CYAN if downed() == 0 else Color("#ffb347"), "air": SiteBreach.air(self) if ship_mode else SitePower.air(self)})
 	var at = null
 	if near is Dictionary:

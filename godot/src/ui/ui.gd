@@ -563,6 +563,7 @@ func notify(text: String, col := C_TEXT, secs := 6.0):
 	row.add_child(l)
 	card.add_child(row)
 	card.set_meta("text", text)
+	card.set_meta("tint", tint)
 	card.set_meta("label", l)
 	notes.add_child(card)
 	if not g.settings.get("motion", false):

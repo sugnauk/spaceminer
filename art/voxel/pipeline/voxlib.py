@@ -174,10 +174,10 @@ MATERIALS = [
     # v0.29 planet surfaces (terrain.py; godot/shaders/terrain_gen.gdshader).
     # Keep these together: the voxel shader shows rock strata on the side
     # faces of ter_grass1 .. ter_sand (its strata_lo / strata_hi range).
-    ("ter_grass1", "#53893d", 0, 0),
-    ("ter_grass2", "#5d9443", 0, 0),
-    ("ter_grass3", "#487d37", 0, 0),
-    ("ter_tip", "#8fbf5c", 0, 0),
+    ("ter_grass1", "#5b7f43", 0, 0),
+    ("ter_grass2", "#678a49", 0, 0),
+    ("ter_grass3", "#4b7040", 0, 0),
+    ("ter_tip", "#98b068", 0, 0),
     ("ter_dirt", "#7a5c3d", 0, 0),
     ("ter_dirt2", "#5f4630", 0, 0),
     ("ter_gravel", "#898277", 0, 0),
@@ -192,7 +192,7 @@ MATERIALS = [
     ("ter_basalt", "#4e4d4b", 0, 0.1),
     ("ter_dust", "#c6c4bb", 0, 0),
     ("ter_scorch", "#2b2623", 0, 0.2),
-    ("ter_moss", "#6d8e40", 0, 0),
+    ("ter_moss", "#7d8a4a", 0, 0),
     ("ter_flower", "#e9d46b", 0, 0),
     ("ter_sand", "#c2a878", 0, 0),
     # surface props (terrain.py)

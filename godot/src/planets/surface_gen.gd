@@ -364,6 +364,8 @@ static func _content(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator
 		var r: Rect2i = pd.r
 		for c in [r.position, Vector2i(r.end.x - 1, r.position.y), Vector2i(r.position.x, r.end.y - 1), r.end - Vector2i.ONE]:
 			m.lamps.append(centre(c))
+	if str(m.kind) in ["lz", "outpost", "claim"]:
+		_dress_pads(m, site)
 	# where you stand on arrival: beside your ship's pad (set by the scene)
 	if m.pads.is_empty():
 		# v0.94 city districts without pads: you arrive by mag-train
@@ -377,6 +379,52 @@ static func _content(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator
 	m.focus = Vector2(cx, 40) * T
 	if m.has("train_p"):
 		m.focus = m.train_p
+
+## Ground crew gear round each marked pad: floodlight masts at the corners and
+## a few loads of freight, drums, hoses and cables along the east and west
+## sides, so a pad reads as a working place. It has its own random numbers, so
+## the rest of the site is laid out as it always was. The north side (the way
+## to the site) and the south side (the camera) stay open.
+const PAD_LOADS := [["vx_int_clut_barrels", Vector2(22, 14)], ["vx_int_crates", Vector2(24, 16)], ["vx_int_clut_canisters", Vector2(20, 12)],
+	["vx_int_cargo_box", Vector2(26, 16)], ["vx_int_clut_cables", Vector2.ZERO], ["vx_int_fuel_cart", Vector2(26, 16)], ["vx_int_clut_pipes", Vector2(46, 14)]]
+static func _dress_pads(m: Dictionary, site: Dictionary):
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(site.get("seed", 1)) + 4021
+	for pd in m.pads:
+		if pd.get("bare", false):
+			continue
+		var r := Rect2(Vector2(pd.r.position) * T, Vector2(pd.r.size) * T)
+		for c in [r.position + Vector2(-14, -8), Vector2(r.end.x + 14, r.position.y - 8), Vector2(r.position.x - 14, r.end.y + 10), r.end + Vector2(14, 10)]:
+			_pad_prop(m, "vx_ter_lamp", c, Vector2(6, 6))
+		for side in [-1.0, 1.0]:
+			var x: float = r.position.x - 34.0 if side < 0.0 else r.end.x + 34.0
+			var y: float = r.position.y + rng.randf_range(30.0, 60.0)
+			var last := -1
+			while y < r.end.y - 30.0:
+				# two or three things set down together, then a gap to walk through
+				for k in range(rng.randi_range(2, 3)):
+					last = (last + rng.randi_range(1, PAD_LOADS.size() - 1)) % PAD_LOADS.size()
+					var ld: Array = PAD_LOADS[last]
+					_pad_prop(m, str(ld[0]), Vector2(x + rng.randf_range(-8.0, 8.0), y), ld[1])
+					y += rng.randf_range(26.0, 34.0)
+				y += rng.randf_range(70.0, 130.0)
+
+## Set a prop down on open, level ground only, clear of everything placed.
+static func _pad_prop(m: Dictionary, model: String, p: Vector2, solid: Vector2):
+	var t := tile_of(p)
+	if t.x < EDGE + 1 or t.y < RIDGE + 2 or t.x >= W - EDGE - 1 or t.y >= H - EDGE - 1:
+		return
+	var i := idx(t.x, t.y)
+	if m.surf[i] != SURF_GROUND or m.ramp[i] != 0:
+		return
+	var box := Rect2(p - solid * 0.5, solid).grow(6.0)
+	for s in m.solids:
+		if s.intersects(box):
+			return
+	for k in m.kiosks:
+		if (k.p as Vector2).distance_to(p) < 60.0:
+			return
+	_prop(m, model, p, 0.0, 1.0, solid)
 
 static func _kiosk(m: Dictionary, kind: String, p: Vector2, label: String, model: String, solid := Vector2(16, 10)):
 	m.kiosks.append({"kind": kind, "p": p, "label": label, "model": model})
