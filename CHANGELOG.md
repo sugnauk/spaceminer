@@ -2,6 +2,14 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.257.0 (2026-12-22)
+
+- The ground rover is now a mech: an open orange work frame you stand in, in your own armour. If you owned the rover, you own the mech.
+- Its drill arm cuts ore five times as fast as the hand drill (the rover managed three) into a bin that holds four backpacks.
+- Its clamp pulls parts off crashed ships more than twice as fast as you can cut them by hand.
+- The Dreadminer, Forge, Scrapjaw, Packhorse, Lodestar and Harrow have a bay for it. Other large ships no longer carry one, so they can't set down at wild sites.
+- It walks half as fast again as you run, slower than the rover drove, and it is built for work: it has no weapons and no longer runs people over.
+
 ## v0.256.0 (2026-12-22)
 
 - New main story, Act 1: "Dead Air". A dead satellite over Terra is singing, and Archivist Yun Talbot wants to know who it sings to. It is open to every pilot once the guided start is done.
