@@ -15,7 +15,7 @@ func _init(tests):
 
 func suites() -> Array:
 	return [test_board_posts, test_space_classic, test_convoy, test_blockade, test_mining_under_fire,
-		test_foot_types, test_foot_failures, test_merc, test_cargo, test_risk_trade, test_record, test_tiers, test_tiers_more, test_tier_places, test_playtest_fixes, test_contract_tabs, test_audit_board, test_contract_board, test_outlaw_port, test_story, test_story_forges, test_briefings, test_twists, test_foot_twists, test_deserted_power, test_dark_caves, test_facility_stealth, test_bunker_assault, test_site_depth, test_planet_jobs, test_hunting]
+		test_foot_types, test_foot_failures, test_merc, test_cargo, test_risk_trade, test_record, test_tiers, test_tiers_more, test_tier_places, test_playtest_fixes, test_contract_tabs, test_audit_board, test_contract_board, test_outlaw_port, test_story, test_story_dead_air, test_job_odds, test_story_forges, test_briefings, test_twists, test_foot_twists, test_deserted_power, test_dark_caves, test_facility_stealth, test_bunker_assault, test_site_depth, test_planet_jobs, test_hunting]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -1300,6 +1300,116 @@ func test_story():
 
 ## Cold Forges: the Clan chain's ending fills the Keelyard's store, and the
 ## other branch sells Kell out to the Concord.
+## Act 1 of the main story (content_story.py "dead_air"): salvage, a boarding,
+## a landing and a meeting, each played to its end through its own system, with
+## a decision after them that moves standing and the next mission's odds.
+func test_story_dead_air():
+	t.fresh()
+	_space_setup()
+	var sy = g.story
+	var k := "dead_air"
+	sy.sync()
+	ok(sy.is_open(k) and _story_offers(k).size() == 1, "Dead Air opens whatever your standing")
+	# 1: the satellite
+	var o: Dictionary = _story_offers(k)[0]
+	ok(str(o.kind) == "salvage" and int(o.get("sweep", 0)) > 0 and not g.jobs.locked(o), "it starts with a debris field a starter ship can cut up")
+	ok(g.economy.accept(int(o.id)), "the first step can be taken")
+	g.economy.complete(o)
+	sy.sync()
+	var q: Dictionary = sy.pending(k)
+	ok(not q.is_empty() and str(q.key) == "talbot" and _story_offers(k).is_empty(), "a decision waits and holds the next step back")
+	ok(sy.entries(g.contracts_app).size() == 1, "the open decision is listed with your contracts")
+	var c0: float = g.factions.standing("concord")
+	var r0: float = g.factions.standing("rust")
+	ok(sy.effects(q.options[1]).any(func(e): return float(e[1]) < 0.0), "the card shows what an option costs you")
+	ok(sy.choose(k, 1), "an option can be taken")
+	ok(g.factions.standing("rust") > r0 and g.factions.standing("concord") < c0 and sy.flag("air_clans"), "letting the Clans listen wins them over and costs the Concord")
+	ok(sy.pending(k).is_empty() and not sy.choose(k, 0), "a decision is made once")
+	# 2: Sela Roake
+	o = _story_offers(k)[0]
+	ok(o.get("board", false) and str(o.help) == "rust" and g.jobs.helpers(o) == [["rust", 1]], "the Clans fly with you on the next job")
+	ok(g.economy.accept(int(o.id)), "the bounty can be taken")
+	ok(str(o.get("twist", "")) == "", "no twist gets in the way of the boarding")
+	g.S.current = int(o.planet)
+	g.S.player = o.site
+	g.jobs.step(int(g.S.current), g.S.player, 0.1)
+	var s: Dictionary = g.jobs.target_ship(o)
+	ok(not s.is_empty() and str(s.captain) == "Sela Roake" and s.get("boardjob", false), "her ship is out there")
+	ok(g.jobs.help_ships(o).size() == 1, "one Clan ship came along")
+	g.combat.hit(int(o.planet), s, 99999.0)
+	ok(s.get("disabled", false) and float(s.hp) > 0.0, "her ship is crippled, never blown up")
+	ok(g.boarding.boardable(s), "and it can be boarded")
+	g.jobs.step(int(g.S.current), g.S.player, 0.1)
+	ok(g.S.contracts.active.has(o), "crippling her is not enough")
+	sy.on_boarded(s, "")
+	ok(g.S.contracts.active.has(o), "leaving with the captain still fighting is not enough")
+	sy.on_boarded(s, "surrendered")
+	ok(not g.S.contracts.active.has(o) and int(sy.rec(k).step) == 2, "beating her on her bridge is")
+	ok(g.S.worlds[int(o.planet)].warships.all(func(x): return not x.has("ally_job")), "the Clan ship goes home")
+	ok(str(sy.pending(k).key) == "Sela Roake", "alive, she asks what she is worth")
+	ok(sy.choose(k, 1) and sy.flag("roake_free"), "she can be let go")
+	# 3: Choir Fall
+	o = _story_offers(k)[0]
+	ok(str(o.kind) == "land" and int(g.jobs.target(o).planet) == g.sites.planet_of(g.sites.site("choir_fall")), "the crash site is on Glasswater")
+	g.ground.st().active = g.ground.tutorial_contract()
+	ok(g.jobs.locked(o), "a landing waits while you have an on-foot contract")
+	g.ground.st().active = {}
+	ok(g.economy.accept(int(o.id)), "then it can be taken")
+	var m: Dictionary = g.ground.active()
+	ok(int(m.get("story_job", -1)) == int(o.id) and str(m.site_key) == "choir_fall" and int(m.beasts) == 2, "you land on its contract, with fewer hunters for a friend of the Clans")
+	g.ground.abandon()
+	ok(not g.S.contracts.active.has(o) and int(sy.rec(k).step) == 2, "dropping the landing drops the step")
+	sy.sync()
+	o = _story_offers(k)[0]
+	ok(g.economy.accept(int(o.id)), "it is posted again")
+	g.economy.abandon(int(o.id))
+	ok(g.ground.active().is_empty(), "dropping the step drops the landing")
+	sy.sync()
+	o = _story_offers(k)[0]
+	g.economy.accept(int(o.id))
+	var cr: float = g.S.credits
+	g.ground.complete("test")
+	ok(int(sy.rec(k).step) == 3 and g.S.credits > cr and g.ground.active().is_empty(), "cutting the recorder out finishes and pays it")
+	ok(sy.choose(k, 0) and sy.flag("fall_shared"), "the wreck can be shared")
+	# 4: the Oruun
+	o = _story_offers(k)[0]
+	ok(str(o.kind) == "talk" and int(g.jobs.target(o).planet) == g.db.capital_planet(g.db.system_by_key("crossroads")), "Singer Auren is at Crossroads")
+	g.economy.accept(int(o.id))
+	ok(not sy.on_talk("envoy") and sy.on_talk("story"), "only Auren can hear it")
+	ok(int(sy.pending(k).step) == -1 and not bool(sy.rec(k).closed), "the last decision ends the act")
+	ok(sy.choose(k, 0) and bool(sy.rec(k).closed) and sy.flag("song_shared"), "singing it aloud closes Dead Air")
+	ok(_story_offers(k).is_empty(), "nothing is left on the board")
+	# a dead captain decides for you
+	t.fresh()
+	_space_setup()
+	var r: Dictionary = sy.rec(k)
+	r.opened = true
+	r.step = 1
+	sy.sync()
+	o = _story_offers(k)[0]
+	g.economy.accept(int(o.id))
+	g.S.current = int(o.planet)
+	g.S.player = o.site
+	g.jobs.step(int(g.S.current), g.S.player, 0.1)
+	sy.on_boarded(g.jobs.target_ship(o), "dead")
+	ok(sy.flag("roake_dead") and sy.pending(k).is_empty(), "with Roake dead there is nothing to decide")
+	t.fresh()
+
+## Standing decides who flies with you and how many you face (jobs.gd helpers()).
+func test_job_odds():
+	t.fresh()
+	_space_setup()
+	var o := {"id": 1, "kind": "jumpers", "faction": "concord", "foe": "rust", "tier": 1, "planet": int(g.S.current)}
+	g.S.standing["concord"] = 0.0
+	g.S.standing["rust"] = 0.0
+	ok(g.jobs.helpers(o).is_empty() and g.jobs.grudge(o) == 0, "strangers get neither help nor grudges")
+	g.S.standing["concord"] = 20.0
+	g.S.standing["rust"] = -30.0
+	ok(g.jobs.helpers(o) == [["concord", 1]] and g.jobs.grudge(o) == 1, "a friend sends a ship, an enemy brings one more")
+	g.S.standing["concord"] = 60.0
+	ok(g.jobs.helpers(o) == [["concord", 2]] and g.jobs.odds_text(o).contains("2 ships"), "a trusted pilot gets two, and the card says so")
+	t.fresh()
+
 func test_story_forges():
 	t.fresh()
 	_space_setup()

@@ -144,7 +144,7 @@ func sites() -> Array:
 	for s0 in g.db.data.get("SITES", []):
 		if str(s0.kind) in ["lz", "outpost", "city"]:
 			taken[str(s0.body)] = true
-		else:
+		elif not s0.get("story", false):
 			wild[str(s0.body)] = true
 	for si in range(g.db.systems.size()):
 		var s := _city(si)

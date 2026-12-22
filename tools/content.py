@@ -885,6 +885,11 @@ SITES = [
     dict(key="glassfield", name="Glassfield", body="selka", planet="terra", kind="ore", seed=83003, pads=0, max_cls="S",
          law="system", biome="lunar", ore=5, foe="bandit", faction="",
          desc="Crystal outcrops across a crater basin on Selka. Hand-mine them, but watch for claim jumpers."),
+    # the main story, act 1 (content_story.py "dead_air")
+    # (`story`: on top of the world's own wild sites, and no random contract uses it)
+    dict(key="choir_fall", story=True, name="Choir Fall", body="glasswater", planet="glasswater", kind="crash", seed=94421, pads=1, max_cls="L",
+         law="lawless", biome="temperate", ore=0, foe="bandit", faction="",
+         desc="Something came down in Glasswater's jungle twenty years ago. On still nights the wreck hums."),
 ]
 
 def main():
@@ -903,7 +908,7 @@ def main():
     validate_atlas(SYSTEMS)
     validate_law(IDENTITY_AUTHORITIES)
     validate_people(ORGS, CONTACTS, ["crossroads", "outlaw_port", "free_port", "anvil", "vharr_gate", "farwatch"])
-    validate_stories(PEOPLE, ORGS, CONTACTS, COMMODITIES)
+    validate_stories(PEOPLE, ORGS, CONTACTS, COMMODITIES, {s["key"] for s in SITES})
     validate_market(IDENTITY, ECONOMIES, IDENTITY_GOODS)
     out = dict(
         RES=[dict(name=r[0], color=r[1], value=r[2], rarity=r[3], cat=r[4], source=r[5],

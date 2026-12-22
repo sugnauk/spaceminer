@@ -87,6 +87,8 @@ func boardable(o: Dictionary) -> bool:
 	if g.get("haul") == null or not walkable(o):
 		return false
 	# a bounty target with your prisoner cell aboard is taken by flying over it
+	if o.get("boardjob", false):
+		return true
 	if int(o.get("bounty", -1)) >= 0:
 		return false
 	return not g.haul.ship_items(o).is_empty()
@@ -179,6 +181,10 @@ func prompt() -> Dictionary:
 		out.body = why
 		return out
 	out.left = 1.0
+	if o.get("boardjob", false):
+		out.no = "Hold off"
+		out.body = "%s is aboard. Dock at the airlock, fight through on foot and take the bridge. %s" % [str(o.captain), who]
+		return out
 	out.body = "Dock at its airlock and fight through on foot: loot the hold with your loader robots and take the captain. %s Or crack the hold and let the cargo float free.%s" % [who, crime]
 	return out
 
@@ -186,6 +192,8 @@ func answer(yes: bool) -> bool:
 	var o := target()
 	if o.is_empty() or held_reason() != "":
 		return false
+	if not yes and o.get("boardjob", false):
+		return false         # the job is aboard: there is no quick route
 	return board(o) if yes else crack(o)
 
 ## The quick route: the hold breaks open (crates for your drones) and the
@@ -294,6 +302,8 @@ func on_leave(m: Dictionary, r: Dictionary) -> float:
 		keep.erase("lost")
 		o.board_breach = keep
 	g.bus.emit_event("contract", {"id": "board:%d" % int(o.id), "kind": "boarding", "state": "done", "wi": int(m.wi), "units": units})
+	if g.get("story") != null and not bool(r.get("died", false)):
+		g.story.on_boarded(o, cap)
 	if boom:
 		if not bool(r.get("died", false)):
 			g.notify("The %s blew apart behind you" % ship_name(o), Color("#ff6b4a"))

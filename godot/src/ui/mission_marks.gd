@@ -86,7 +86,10 @@ func _space(out: Array):
 			var tg: Dictionary = g.jobs.target(o)
 			if tg.is_empty():
 				continue
-			var at_home: bool = str(o.kind) == "extract" and (tg.p as Vector2) == Vector2.ZERO
+			var at_home: bool = str(o.kind) == "talk" or (str(o.kind) == "extract" and (tg.p as Vector2) == Vector2.ZERO)
+			if str(o.kind) == "land":
+				out.append(_t(key, title, col, int(tg.planet), tg.p, str(tg.label), "surface"))
+				continue
 			out.append(_t(key, title, col, int(tg.planet), tg.p, str(tg.label), "station" if at_home else "space"))
 			continue
 		# ore orders, clearances and expansions: a sector on a planet, or the station
@@ -108,7 +111,7 @@ func _ground(out: Array):
 	if gr == null:
 		return
 	var m: Dictionary = gr.active()
-	if m.is_empty():
+	if m.is_empty() or m.has("story_job"):
 		return
 	var col := _cat_col("backroom" if bool(m.get("illegal", false)) else "onfoot")
 	var wi := int(m.get("wi", -1))
