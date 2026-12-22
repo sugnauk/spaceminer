@@ -57,6 +57,7 @@ const CargoScene := preload("res://src/stations/cargo_scene.gd")
 const CargoPanel := preload("res://src/stations/cargo_panel.gd")
 const DeckDepth := preload("res://src/stations/deck_depth.gd")
 const BaseLook := preload("res://src/stations/base_look.gd")
+const FishTank := preload("res://src/stations/fish_tank.gd")
 const HullCut := preload("res://src/stations/hull_cut.gd")
 const Gear := preload("res://src/art/landing_gear.gd")
 const PortFx := preload("res://src/art/port_fx.gd")
@@ -165,6 +166,9 @@ var cut
 var ship_room := -1
 var cargo = null                # v0.190 the cargo bay's crates and drones (cargo_scene.gd)
 var cosy: Array = []           # v0.178 warm lamp pools: [pos, radius, colour, k]
+var tank = null                 # the fish tank in the armoury (fish_tank.gd)
+var tank_glow: Array = []       # its light on the room: an entry of cosy
+var close_up := 0.0            # 0..1: the camera leans in while you set the tank up
 var bed: Array = []            # the quarters bed: [prop index, where you stand, bed centre]
 var sleep_t := -1.0            # 0..1 while you sleep in it
 const SLEEP_T := 4.0
@@ -203,6 +207,7 @@ func setup(game, o := {}):
 	vox = Voxel.new(null)
 	vox.draw_fn = draw_room
 	style(vox, Color(1, 1, 1), 0.0)
+	vox.material.set_shader_parameter("livery_from", FishTank.SLOT_FROM)
 	# walls and floors draw with the theme's colours mixed into the palette
 	wvox = Voxel.new(null)
 	wvox.draw_fn = draw_walls
@@ -976,13 +981,26 @@ func build_armoury(r: Dictionary):
 	# the cosy corners: plants, a lamp by the range door, a seat to sit
 	# and look over the walls
 	var w := float((r.rect as Rect2i).size.x)
-	# v0.184 an aquarium between the west gun walls, a painting and a
+	# v0.184 a fish tank between the west gun walls, a painting and a
 	# plant between the east ones, an olive tree in the far corner
-	add_prop("vx_at_aquarium", at(r, 5.75, 0.5), rs, 0.0, Vector2(48, 14))
-	cosy.append([at(r, 5.75, 0.9), T * 1.8, Color(0.45, 0.8, 1.0), 0.5])
+	add_tank(at(r, 5.2, 0.55), r)
 	add_prop("vx_at_art", at(r, w - 5.6, 0.05), rs, 0.0, Vector2.ZERO, 16.0)
 	dress(r)
 	cosy.append([at(r, 11.0, 1.2), T * 3.0, Color(1.0, 0.42, 0.38), 0.45])
+
+## The fish tank (fish_tank.gd), its back to a north wall: one to a base.
+func add_tank(p: Vector2, r: Dictionary):
+	tank = FishTank.new(self, p)
+	add_prop("vx_ft_tank", p, FishTank.SLOT_WOOD, 0.0, FishTank.SIZE)
+	add_station("tank", p + Vector2(0, FishTank.SIZE.y * 0.5 + 13.0), r, "Fish tank: feed, stock and restyle")
+	tank_glow = [p + Vector2(0, 10), T * 2.2, tank.colour("water"), 0.55]
+	cosy.append(tank_glow)
+
+## The water changed colour, and so does the light it throws on the room.
+func tank_lit():
+	tank_glow[2] = tank.colour("water")
+	relight(g.home.theme())
+	baked_scale = Vector2.ZERO
 
 ## v0.181 base revamp stage 5: a hub base's workshop. The upgrade bay's
 ## terrace has ship parts out for service (repairs, fitting stored gear);
@@ -1473,6 +1491,8 @@ func _process(dt: float):
 	if cargo != null:
 		cargo.step(dt)
 	step_armoury()
+	if tank != null and visible_at(tank.p, 120.0):
+		tank.step(minf(dt, 0.1))
 	if pod_flash is Array:
 		pod_flash[1] = float(pod_flash[1]) + dt / 0.7
 		if float(pod_flash[1]) >= 1.0:
@@ -1511,9 +1531,16 @@ func _process(dt: float):
 	var fb = flown_bay()
 	if fb != null and (arrive >= 0.0 or launch >= 0.0):
 		focus = (fb.p as Vector2) - Vector2(0, 30.0 * vt)
-	cam = cam.lerp(focus, minf(1.0, dt * 5.0)) if dt > 0.0 else focus
+	if not modal is FishTank.TankPanel:
+		cam = cam.lerp(focus, minf(1.0, dt * 5.0)) if dt > 0.0 else focus
+	# setting up the fish tank: the camera leans in, clear of the panel
+	var lean := 1.0 if modal is FishTank.TankPanel else 0.0
+	close_up = move_toward(close_up, lean, dt * 2.2)
+	var z := ZOOM * lerpf(FootZoom.tick(dt), 1.75, smoothstep(0.0, 1.0, close_up))
+	if lean > 0.0:
+		var clear: float = modal.panel_w(vs) * 0.5 / z
+		cam = cam.lerp(tank.p + Vector2(clear, 14.0 - 26.0 * vt), minf(1.0, dt * 5.0))
 	# keep the base on screen: no wide margins of empty space
-	var z := ZOOM * FootZoom.tick(dt)
 	var hw := vs.x * 0.5 / z
 	var hh := vs.y * 0.5 / (z * sy)
 	var bx := bounds_w.grow(2.0 * T)
@@ -1528,7 +1555,7 @@ func _process(dt: float):
 	wvox.queue_redraw()
 	nvox.view_tan = vt
 	nvox.queue_redraw()
-	if FootZoom.needs_bake(baked_scale, world.scale, FootZoom.settled()):
+	if (close_up == lean or baked_scale == Vector2.ZERO) and FootZoom.needs_bake(baked_scale, world.scale, FootZoom.settled()):
 		baked_scale = world.scale
 		for lay in layers:
 			lay.bake(world.scale, vt)
@@ -1752,6 +1779,8 @@ func interact():
 			open_modal(preload("res://src/stations/creator.gd").new(g, self))
 		"suitbench":
 			open_modal(preload("res://src/stations/creator.gd").new(g, self, "bench"))
+		"tank":
+			open_modal(FishTank.TankPanel.new(g, self))
 		"range":
 			open_modal(Panels.RangeDesk.new(g, self))
 		"ore":
@@ -2022,6 +2051,8 @@ func draw_room(v):
 			v.add_light(pp, 30.0, 100.0, paint_col(), 0.7)
 	if cargo != null:
 		cargo.draw(v, t)
+	if tank != null and visible_at(tank.p, 120.0):
+		tank.draw(v)
 	draw_armoury(v)
 	draw_storage(v)
 	draw_trophies(v)
