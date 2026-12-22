@@ -1,0 +1,11 @@
+{
+ "name": "vx_fx_crown_6",
+ "voxel": 1.5,
+ "w": 124,
+ "h": 124,
+ "pad": 1,
+ "depth": 24,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

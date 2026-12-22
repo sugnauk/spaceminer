@@ -17,6 +17,7 @@ var draw_fn: Callable      # set by the owner: draws the frame's voxel objects
 var queue: Array = []     # pending draws, sorted far-to-near before drawing
 var view_tan := 0.0        # tan(camera angle from straight down)
 var tints_img: Image
+var energies := {"n": 0, "slot": {}, "key": {}}     # energy(): colour key -> slot on row 2 of the tints, and back
 var tints_tex: ImageTexture
 var rise: Callable         # optional: ground height at a point, added to every put() (raised platforms)
 var on_miss: Callable      # set by the loader: told of every sprite loaded mid-frame
@@ -50,6 +51,32 @@ static func cut(tint: Color, frac: float) -> Color:
 	tint.a = clampf(frac, 0.0, 1.0)
 	return tint
 
+## A tint that repaints a model's fire in any colour (row 2 of the tints; the
+## shader's energy state): soot goes dark, white hot stays white. Anything
+## else on the model turns into a hologram of that colour, so a hull put with
+## this is a ghost ship. heat (-1..1) shifts the whole ramp cooler or hotter;
+## melt (0..1) takes the model apart voxel by voxel. For volume atlases.
+func energy(col: Color, heat := 0.0, melt := 0.0) -> Color:
+	var ht := clampi(roundi(heat * 8.0), -8, 8)
+	var key := ((((col.r8 >> 3) << 10) | ((col.g8 >> 3) << 5) | (col.b8 >> 3)) << 5) | (ht + 8)
+	var at = energies.slot.get(key)
+	if at == null:
+		at = int(energies.n) % 64
+		energies.n = int(energies.n) + 1
+		energies.slot.erase(energies.key.get(at))     # the oldest makes room
+		energies.key[at] = key
+		energies.slot[key] = at
+		tints_img.set_pixel(at, 2, Color(col.r, col.g, col.b, 0.5 + ht / 16.0))
+		tints_tex.update(tints_img)
+	return Color((192.0 + int(at)) / 255.0, 0.0, clampf(melt, 0.0, 0.99), 1.0)
+
+## Draw with the tints of another layer (its liveries and energy colours).
+func share_tints(from):
+	tints_img = from.tints_img
+	tints_tex = from.tints_tex
+	energies = from.energies
+	material.set_shader_parameter("tints", tints_tex)
+
 func _init(game = null):
 	g = game
 	show_behind_parent = true
@@ -59,8 +86,9 @@ func _init(game = null):
 	material.set_shader_parameter("palette", load(DIR + "palette.png"))
 	# row 0: mineral colours and livery main colours; row 1: livery trim
 	# (the orange2 stripes; a darker shade of row 0 unless set_tint says);
-	# rows 2 and 3: what people wear and their skin (wardrobe.gd)
-	tints_img = Image.create(64, 4, false, Image.FORMAT_RGBA8)
+	# row 2: energy colours, with their heat in alpha (energy());
+	# rows 3 and 4: what people wear and their skin (wardrobe.gd)
+	tints_img = Image.create(64, 5, false, Image.FORMAT_RGBA8)
 	tints_img.fill(Color(0.9, 0.6, 0.2))
 	for i in range(64):
 		tints_img.set_pixel(i, 1, Color(0.9 * 0.74, 0.6 * 0.74, 0.2 * 0.74))
@@ -137,7 +165,10 @@ func put(name: String, pos: Vector2, angle: float, scale := 1.0, tint := Color(0
 	lift += float(s.get("base", 0)) * VOXEL * scale      # cropped model: its lowest slice is this high (heads.py)
 	var atlas: bool = s.get("volume_atlas", false)
 	if atlas:
-		tint.g = 1.0              # tells the shader the texture is a volume atlas
+		# tells the shader the texture is a volume atlas (and whether r is a
+		# wardrobe column)
+		if absf(tint.g - Wardrobe.WORN) > 0.01:
+			tint.g = 1.0
 	put_tex(s.tex, pos, angle, scale, tint, float(s.get("depth", 32)), lift, order, float(s.w) if atlas else -1.0)
 
 func put_tex(t: Texture2D, pos: Vector2, angle: float, scale := 1.0, tint := Color(0, 0, 0, 1), zmax := 32.0, lift := 0.0, order = null, map_w := -1.0):

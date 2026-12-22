@@ -21,17 +21,19 @@ const SKIN := [
 ]
 const ORANGE := 18              # a prisoner's jumpsuit
 
-## The tint for column i: its engine bits (r's top two) say "wardrobe".
+const WORN := 0.9               # green of a tint that means "r is a wardrobe column"
+const ROW := 3                  # first of the two rows (voxel.gd _init)
+
 static func cloth(i: int, flash := 0.0) -> Color:
-	return Color(float(192 + posmod(i, CLOTH.size())) / 255.0, 0.0, flash, 1.0)
+	return Color(float(posmod(i, CLOTH.size())) / 255.0, WORN, flash, 1.0)
 
 static func skin(i: int, flash := 0.0) -> Color:
-	return Color(float(192 + SKIN_AT + posmod(i, SKIN.size())) / 255.0, 0.0, flash, 1.0)
+	return Color(float(SKIN_AT + posmod(i, SKIN.size())) / 255.0, WORN, flash, 1.0)
 
-## Fill rows 2 and 3 of a voxel layer's tints image.
+## Fill the two rows of a voxel layer's tints image.
 static func fill(img: Image):
 	for y in range(2):
 		for i in range(CLOTH.size()):
-			img.set_pixel(i, 2 + y, Color(CLOTH[i][y]))
+			img.set_pixel(i, ROW + y, Color(CLOTH[i][y]))
 		for i in range(SKIN.size()):
-			img.set_pixel(SKIN_AT + i, 2 + y, Color(SKIN[i][y]))
+			img.set_pixel(SKIN_AT + i, ROW + y, Color(SKIN[i][y]))

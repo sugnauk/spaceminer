@@ -22,13 +22,16 @@ render_mode unshaded;
 // Draw with the source region enlarged by a margin on every side (see
 // voxel.gd) so tall columns can project outside the footprint. Per draw, the
 // modulate colour carries: r = primary tint index / 255, g = secondary tint
-// index / 255 (or 1 = volume atlas), b = depth bound / 255, a = 1 - flash / 2.
+// index / 255 (or 1 = volume atlas, 0.9 = one worn by a person: r is then a
+// column of the wardrobe, wardrobe.gd), b = depth bound / 255, a = 1 - flash / 2.
 // Volume atlases use r % 64 >= livery_from (48) as a livery slot (see voxel_world.gd) and
-// r / 64 as the engine state (voxel.gd ENGINES_*: running, idle, off; 3 = a
-// person, r % 64 is a column of the wardrobe, wardrobe.gd).
+// r / 64 as the engine state (voxel.gd ENGINES_*: running, idle, off).
+// State 3 is energy (voxel.gd energy()): r % 64 is a slot on row 2 of the
+// tints, the fire materials take that colour's ramp, the rest turns to
+// hologram, and the flash channel is how much of the model has melted away.
 
 uniform sampler2D palette : filter_nearest;     // 256 x 2: colour; (emit/4, metal)
-uniform sampler2D tints : filter_nearest;       // 64 x 4: mineral colours; row 1 livery trim; rows 2, 3 wardrobe
+uniform sampler2D tints : filter_nearest;       // 64 x 5: mineral colours; livery trim; energy colours; wardrobe (2 rows)
 uniform vec3 sun_dir = vec3(-0.55, -0.6, 0.58); // toward the sun; game axes (+y down)
 uniform vec3 sun_col : source_color = vec3(1.0, 0.945, 0.84);   // #FFF1D6, shared with the planet
 uniform float sun_power = 1.35;
@@ -188,13 +191,20 @@ void fragment() {
 	ivec2 tsize = textureSize(TEXTURE, 0);
 	float flash = (1.0 - vcol.a) * 2.0;
 	float zmax = max(vcol.b * 255.0, 1.0);
-	bool atlas = vcol.g > 0.998;
+	bool atlas = vcol.g > 0.8;
+	bool person = atlas && vcol.g < 0.98;
 	float cutz = 1e6;
 	if (vcol.a < 0.495) {
 		cutz = floor(vcol.a / 0.49 * zmax + 0.5);
 		flash = 0.0;
 	}
 	bool cutting = cutz < 1e5 || hole_on;
+	int energy = atlas ? int(vcol.r * 255.0 + 0.5) - 192 : -1;     // its slot, below 0 for everything else
+	float melt = 0.0;
+	if (energy >= 0) {
+		melt = flash;
+		flash = 0.0;
+	}
 	int depth = int(zmax + 0.5);
 	ivec2 size = atlas ? ivec2(tsize.x / (1 + depth), tsize.y) : tsize;   // data map size
 	vec2 p0 = UV * vec2(tsize);                 // ground-level texel position of this pixel
@@ -247,6 +257,7 @@ void fragment() {
 					int z = z0 - zz;
 					if (z < z1 || z < 0) break;
 					int m = vox(TEXTURE, c, z, size);
+					if (melt > 0.0 && m > 0 && hash(vec2(c) + float(z) * 7.31) < melt) m = 0;
 					if (cutting) {
 						bool ih = in_hole(c);
 						int w = ih ? wall(TEXTURE, c, size) : 0;
@@ -441,10 +452,9 @@ void fragment() {
 		int li = int(vcol.r * 255.0 + 0.5);
 		int eng = atlas ? li / 64 : 0;         // engine state: 0 running, 1 idle, 2 off
 		if (atlas) li = li % 64;
-		if (eng == 3) {
-			// no engine: a person, coloured from the wardrobe (wardrobe.gd)
+		if (person) {
 			if (mat == 3 || mat == 4)
-				albedo = texelFetch(tints, ivec2(li, mat == 4 ? 3 : 2), 0).rgb;
+				albedo = texelFetch(tints, ivec2(li, mat == 4 ? 4 : 3), 0).rgb;
 		} else if (atlas && li >= livery_from && (mat == 3 || mat == 4))
 			albedo = texelFetch(tints, ivec2(li, mat == 4 ? 1 : 0), 0).rgb;
 		// engine glows (engine, engine_rim, engine_hot, engine_ring, engine_halo,
@@ -470,6 +480,17 @@ void fragment() {
 				emit = 0.0;
 			}
 		}
+	}
+	if (energy >= 0) {
+		vec4 en = texelFetch(tints, ivec2(energy, 2), 0);
+		float ht = mat >= 154 && mat <= 161 ? float(161 - mat) / 7.0 : 0.12 + 0.75 * dot(albedo, vec3(0.3, 0.55, 0.15));
+		ht = clamp(ht + (en.a - 0.5) * 2.0, 0.0, 1.15);
+		// pale colours are pushed out, so blue plasma isn't just white
+		vec3 pure = clamp(mix(vec3(dot(en.rgb, vec3(0.33))), en.rgb, 1.75), 0.0, 1.0);
+		vec3 deep = pure * pure * 0.4;
+		albedo = ht < 0.72 ? mix(deep * 0.35, pure, smoothstep(0.0, 0.74, ht)) : mix(pure, vec3(1.0), smoothstep(0.7, 1.05, ht) * 0.9);
+		emit = 0.2 + 0.6 * ht;
+		metal = 0.0;
 	}
 	albedo *= 1.0 - grain * 0.5 + grain * hash(vec2(c) + float(mat));
 	if (side) {
