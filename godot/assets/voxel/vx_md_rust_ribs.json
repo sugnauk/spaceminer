@@ -1,0 +1,11 @@
+{
+ "name": "vx_md_rust_ribs",
+ "voxel": 1.5,
+ "w": 160,
+ "h": 64,
+ "pad": 1,
+ "depth": 46,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

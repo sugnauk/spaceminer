@@ -28,7 +28,7 @@ static func build(g, box: VBoxContainer, item: Dictionary, inf: Dictionary, zone
 	var tint: Color = Items.livery(zone) if zone >= 0 else Color("#d9a522")
 	var col: Color = tint.lightened(0.15)
 	var width := float(opts.get("width", 230.0 if g.touch else 300.0))
-	if bool(opts.get("brand", true)) and zone >= 0:
+	if bool(opts.get("brand", true)) and zone >= 0 and not inf.get("no_brand", false):
 		var z: Dictionary = Items.ZONES[zone]
 		var head := HBoxContainer.new()
 		head.add_theme_constant_override("separation", 8)

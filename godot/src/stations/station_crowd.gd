@@ -54,6 +54,7 @@ var floors: Array = []          # per floor: its people
 var tick := 0
 var cloth: Array = []           # tint slots for clothes
 var hair_slots: Array = []      # tint slots for hair
+var guard_model := ""            # everyone who keeps order here wears this (a model with a walk cycle)
 var drawn := 0                  # people drawn last frame (dev stats, tests)
 var stepped := 0                # people stepped last frame
 var mix: Dictionary = {}        # the station style's crowd mix
@@ -835,8 +836,8 @@ func draw(v, f: int):
 		var bz: float = z + (room.bounce(n.walk, true) if mv else nod(n))
 		var face: float = n.face
 		match str(n.style):
-			"guard" when int(n.id) % 5 < 2:      # some in full armour, the rest in uniform
-				v.put(room.frame("vx_chr_guard", n.walk, mv), p, face, 1.0, room.tint(room.HALL_SLOT), bz, order)
+			"guard" when guard_model != "" or int(n.id) % 5 < 2:      # some in full armour, the rest in uniform
+				v.put(room.frame(guard_model if guard_model != "" else "vx_chr_guard", n.walk, mv), p, face, 1.0, room.tint(room.HALL_SLOT), bz, order)
 			"oruun":
 				Oruun.put(v, n.look, Oruun.pose(float(n.walk), mv, sit), p, face, bz, order, SIT_DROP)
 			"human" when str(n.look.helmet) != "":

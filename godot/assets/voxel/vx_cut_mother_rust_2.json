@@ -1,0 +1,14 @@
+{
+ "name": "vx_cut_mother_rust_2",
+ "voxel": 1.5,
+ "w": 122,
+ "h": 442,
+ "pad": 1,
+ "depth": 21,
+ "volume_atlas": true,
+ "fine": 2.0,
+ "piece": 2,
+ "pieces": 8,
+ "anchors": {},
+ "parts": {}
+}
