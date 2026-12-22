@@ -89,6 +89,15 @@ func layout():
 	if foot_dev != dev_key():
 		build_footer()
 
+func build_footer():
+	super()
+	for b in footer.get_children():
+		if b is Button and b.text == "Leave counter":
+			b.text = "Step away"
+	if not g.touch and g.controls.shown_device() != "pad":
+		footer.add_child(Kiosk.key_chip(g, Kiosk.key_for(g, "interact"), Style.WHITE))
+		footer.add_child(g.ui.lbl("Ride", 8, g.ui.C_DIM))
+
 func _process(dt: float):
 	super(dt)
 	if rows.is_empty():
