@@ -1,0 +1,11 @@
+{
+ "name": "vx_bd_berm",
+ "voxel": 1.5,
+ "w": 48,
+ "h": 20,
+ "pad": 1,
+ "depth": 16,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

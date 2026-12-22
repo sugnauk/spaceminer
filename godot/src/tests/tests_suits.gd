@@ -297,6 +297,16 @@ func test_creator():
 	ok(p.look().beard == c.options("beard")[2].key, "a beard is free and goes straight on")
 	for t in c.TABS:
 		c.pick_tab(str(t[0]))
+	# saved looks: keep one, change your mind, go back
+	ok(p.face_of({"nose": "gone"}, "nose") == "straight", "an option that no longer exists falls back to the default")
+	var kept := str(p.look().beard)
+	ok(p.save_look() and p.wears_look(0), "a look can be saved")
+	p.look().beard = ""
+	p.look()["hair_col2"] = 3
+	ok(not p.wears_look(0), "changing something leaves the saved look")
+	c.pick_tab("saved")
+	c.pick(c.options("saved")[0])
+	ok(p.wears_look(0) and str(p.look().beard) == kept and int(p.look().hair_col2) == -1, "picking a saved look puts it back on")
 	c.surprise()
 	ok(p.HAIR.has(p.look().hair) and p.owns("hair", str(p.look().hair)), "surprise me only uses hair you own")
 	c.free()
@@ -312,7 +322,7 @@ func test_creator():
 	var missing: Array = []
 	for f in p.FACE:
 		for k in p.FACE[f]:
-			if k != "" and not vx.has_sprite("vx_chr_%s_%s" % [f, k]):
+			if k != "" and not vx.has_sprite("vx_chr_%s_%s" % [p.FACE_MODEL.get(f, f), k]):
 				missing.append(k)
 	for k in p.HAIR.keys() + []:
 		if k != "" and not vx.has_sprite("vx_chr_hair_" + k):

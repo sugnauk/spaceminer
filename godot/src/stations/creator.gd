@@ -27,27 +27,31 @@ const MODES := {
 	"armour": {"title": "SUIT CATALOGUE", "sub": "Whole sets or piece by piece. Your core decides the pack you can carry.", "tab": "armour", "col": "#c8303a", "sells": ["armour"]},
 	"mirror": {"title": "WARDROBE", "sub": "Everything you own. Shops sell more.", "tab": "armour", "col": "#d03a8a", "sells": []},
 }
-const TABS := [["armour", "Armour"], ["clothes", "Clothes"], ["hair", "Hair"], ["face", "Face"], ["detail", "Details"], ["colours", "Colours"]]
+const TABS := [["armour", "Armour"], ["clothes", "Clothes"], ["hair", "Hair"], ["face", "Face"], ["detail", "Details"], ["colours", "Colours"], ["saved", "Saved"]]
 ## Tab -> its sections: [what it lists, label]. What it lists is a look
 ## field, "sets", or "clothes:<slot>".
 const SECTIONS := {
 	"armour": [["sets", "Sets"], ["helmet", "Helmets"], ["torso", "Cores"], ["legs", "Legs"], ["pack", "Packs"]],
 	"clothes": [["clothes:torso", "Tops"], ["clothes:legs", "Trousers"], ["clothes:helmet", "Hats"]],
 	"hair": [["hair", "Style"], ["beard", "Beard"], ["brow", "Brows"]],
-	"face": [["head", "Face shape"], ["eyes", "Eyes"]],
-	"detail": [["mark", "Marks"], ["extra", "Extras"]],
+	"face": [["head", "Shape"], ["lid", "Eye shape"], ["eyes", "Eye colour"], ["eyes2", "Second eye"], ["nose", "Nose"], ["mouth", "Mouth"], ["ear", "Ears"]],
+	"detail": [["detail", "Skin"], ["paint", "Make-up"], ["mark", "Marks"], ["jewel", "Jewellery"], ["extra", "Extras"]],
 	"colours": [],
+	"saved": [["saved", "Saved looks"]],
 }
 ## Colour strips under a tab's pictures: [look field, label].
 const COLOURS := {
 	"armour": [["torso_col", "Armour colour"], ["helmet_col", "Helmet colour"]],
 	"clothes": [["torso_col", "Clothes colour"], ["helmet_col", "Hat colour"]],
-	"hair": [["hair_col", "Hair colour"]],
+	"hair": [["hair_col", "Hair colour"], ["hair_col2", "Second colour"]],
 	"face": [["skin", "Skin"]],
 	"detail": [["helmet_col", "Extras colour"]],
-	"colours": [["torso_col", "Armour and clothes"], ["helmet_col", "Helmet and extras"], ["suit_col", "Flight suit"], ["hair_col", "Hair"], ["skin", "Skin"]],
+	"colours": [["torso_col", "Armour and clothes"], ["helmet_col", "Helmet and extras"], ["suit_col", "Flight suit"], ["hair_col", "Hair"], ["hair_col2", "Hair, second colour"], ["skin", "Skin"]],
+	"saved": [],
 }
+const HEAD_TABS := ["hair", "face", "detail", "saved"]      # the view closes in on your face
 const CELL := 128              # sheet pixels a tile
+const HEAD_ROW := 1.6         # rows of heads stand this far apart, so long hair doesn't hang into the next tile
 
 var mode := "mirror"
 var tab := "armour"
@@ -134,7 +138,7 @@ func layout():
 func shown() -> Dictionary:
 	var d: Dictionary = g.personal.look().duplicate()
 	d.merge(try_on, true)
-	if tab in ["hair", "face", "detail"]:
+	if tab in HEAD_TABS:
 		d.helmet = ""             # nothing hides your face while you work on it
 		d.pack = ""
 	if tab == "clothes":
@@ -148,8 +152,8 @@ func shown() -> Dictionary:
 
 func dress():
 	stage.look = shown()
-	stage.chair = mode == "barber" and tab in ["hair", "face", "detail"]
-	stage.close = 1.0 if tab in ["hair", "face", "detail"] else 0.0
+	stage.chair = mode == "barber" and tab in HEAD_TABS
+	stage.close = 1.0 if tab in HEAD_TABS else 0.0
 
 # ---------------------------------------------------------------- options
 
@@ -173,6 +177,10 @@ func options(sc: String) -> Array:
 			var have: bool = Suits.SLOTS.all(func(sl): return p.owns(sl, k))
 			if have or sells("armour"):
 				out.append({"slot": "sets", "key": k, "name": str(Suits.SETS[k].name), "item": {"kind": "suitset", "key": k}, "owned": have})
+		return out
+	if sc == "saved":
+		for i in range(p.saved_looks().size()):
+			out.append({"slot": "saved", "key": str(i), "name": "Look %d" % (i + 1), "item": {}, "owned": true})
 		return out
 	if Personal.FACE.has(sc):
 		for k in Personal.FACE[sc]:
@@ -200,6 +208,8 @@ func worn(o: Dictionary) -> bool:
 	var lk: Dictionary = g.personal.look()
 	if str(o.slot) == "sets":
 		return Suits.SLOTS.all(func(sl): return str(lk.get(sl, "")) == str(o.key))
+	if str(o.slot) == "saved":
+		return g.personal.wears_look(int(o.key))
 	if Personal.FACE.has(o.slot):
 		return Personal.face_of(lk, str(o.slot)) == str(o.key)
 	return str(lk.get(o.slot, "")) == str(o.key)
@@ -212,7 +222,9 @@ func pick(o: Dictionary):
 	var p = g.personal
 	drop_try()
 	g.audio.play("tick", Vector2.ZERO)
-	if Personal.FACE.has(o.slot):
+	if str(o.slot) == "saved":
+		p.wear_look(int(o.key))
+	elif Personal.FACE.has(o.slot):
 		p.look()[o.slot] = str(o.key)
 	elif bool(o.owned):
 		if str(o.slot) == "sets":
@@ -256,6 +268,9 @@ func undo():
 	drop_try()
 	var p = g.personal
 	var lk: Dictionary = p.look()
+	for k in Personal.LOOK_FIELDS:
+		if not before.has(k):
+			lk.erase(k)               # a part you had never set
 	for k in before:
 		if not k in ["torso", "legs", "pack", "helmet"]:
 			lk[k] = before[k]
@@ -264,17 +279,21 @@ func undo():
 	g.audio.play("tick", Vector2.ZERO)
 	rebuild()
 
+## How often Surprise me picks something other than the plain option.
+const RARE := {"eyes2": 0.1, "detail": 0.35, "paint": 0.2, "mark": 0.3, "jewel": 0.35, "extra": 0.2, "ear": 0.3}
+
 func surprise():
 	drop_try()
 	var lk: Dictionary = g.personal.look()
 	for f in Personal.FACE:
 		var ks: Array = Personal.FACE[f].keys()
-		# marks and extras stay the exception
-		lk[f] = ks[randi() % ks.size()] if not f in ["mark", "extra"] or randf() < 0.35 else ""
+		# what most people don't have stays the exception
+		lk[f] = ks[randi() % ks.size()] if not RARE.has(f) or randf() < float(RARE[f]) else str(Personal.FACE_DEFAULT[f])
 	var hs: Array = g.personal.st().owned.get("hair", [""])
 	lk.hair = str(hs[randi() % hs.size()])
 	lk.skin = randi() % Personal.SKINS.size()
 	lk.hair_col = randi() % Personal.HAIR_COLOURS.size()
+	lk.hair_col2 = randi() % Personal.HAIR_COLOURS.size() if randf() < 0.25 else -1
 	g.audio.play("tick", Vector2.ZERO)
 	rebuild()
 
@@ -290,8 +309,9 @@ func rebuild():
 	tiles = []
 	var ss: Array = SECTIONS[tab]
 	if ss.size() > 1:
-		var h := HBoxContainer.new()
-		h.add_theme_constant_override("separation", 4)
+		var h := HFlowContainer.new()
+		h.add_theme_constant_override("h_separation", 4)
+		h.add_theme_constant_override("v_separation", 4)
 		for s in ss:
 			var id: String = str(s[0])
 			var b: Button = g.ui.btn(str(s[1]), func():
@@ -304,7 +324,9 @@ func rebuild():
 			b.add_theme_stylebox_override("hover", Kiosk.bar("sel", accent()))
 			h.add_child(b)
 		box.add_child(h)
-	if section() != "":
+	if tab == "saved":
+		_saved()
+	elif section() != "":
 		var os := options(section())
 		if os.filter(func(o): return str(o.key) != "").is_empty():
 			box.add_child(para("You don't own any suits yet. The armour shop sells them, and people you beat drop them." if tab == "armour" else "Nothing here yet. The clothes shop sells these.", g.ui.C_DIM))
@@ -320,6 +342,29 @@ func rebuild():
 	if tab == "armour":
 		stats(stat_rows(), "WITH THIS ON" if not try_on.is_empty() else "WEARING")
 	_buy_bar()
+
+## Looks you keep: your face, hair and colours, to switch between.
+func _saved():
+	var p = g.personal
+	var os := options("saved")
+	box.add_child(para("Keep a face, hair and colours, and switch back to them at any barber or mirror. Clothes and armour stay as they are.", g.ui.C_DIM))
+	if not os.is_empty():
+		_tiles(os)
+	var on := -1
+	for i in range(os.size()):
+		if p.wears_look(i):
+			on = i
+	if on < 0:
+		var full: bool = os.size() >= Personal.LOOKS_MAX
+		action("Save this look", func():
+			p.save_look()
+			g.audio.play("tick", Vector2.ZERO)
+			rebuild(), full, "All %d places are full. Pick one and delete it first." % Personal.LOOKS_MAX if full else "")
+	else:
+		action("Delete look %d" % (on + 1), func():
+			p.saved_looks().remove_at(on)
+			g.audio.play("tick", Vector2.ZERO)
+			rebuild())
 
 func _buy_bar():
 	if sel.is_empty():
@@ -357,7 +402,7 @@ func _numbers(lk: Dictionary) -> Array:
 # ----------------------------------------------------------------- colour
 
 static func palette(field: String) -> Array:
-	return {"skin": Personal.SKINS, "hair_col": Personal.HAIR_COLOURS}.get(field, Personal.COLOURS)
+	return {"skin": Personal.SKINS, "hair_col": Personal.HAIR_COLOURS, "hair_col2": Personal.HAIR_COLOURS}.get(field, Personal.COLOURS)
 
 func _swatches(field: String, label: String):
 	box.add_child(Kiosk.caps(g, label.to_upper(), accent().lightened(0.35)))
@@ -366,6 +411,14 @@ func _swatches(field: String, label: String):
 	h.add_theme_constant_override("v_separation", 4)
 	var cols := palette(field)
 	var cur := posmod(int(g.personal.look().get(field, 0)), cols.size())
+	if field == "hair_col2":
+		cur = int(g.personal.look().get(field, -1))
+		var no: Button = g.ui.btn("None", func():
+			g.personal.look()[field] = -1
+			g.audio.play("tick", Vector2.ZERO)
+			rebuild(), false, "One hair colour", 8)
+		no.add_theme_stylebox_override("normal", Kiosk.bar("sel" if cur < 0 else "line", accent()))
+		h.add_child(no)
 	for i in range(cols.size()):
 		var idx := i
 		var b := Button.new()
@@ -388,7 +441,7 @@ func _swatches(field: String, label: String):
 
 func _tiles(os: Array):
 	var w := clampf(g.get_viewport().get_visible_rect().size.x * Kiosk.TOUCH_SHARE - 60.0, 260.0, 610.0) if g.touch else 610.0
-	cell_body = not section() in ["hair", "beard", "brow", "head", "eyes", "mark", "extra", "helmet", "clothes:helmet"]
+	cell_body = not (Personal.FACE.has(section()) or section() in ["hair", "helmet", "clothes:helmet", "saved"])
 	var cols := clampi(int(w / (0.8 if g.touch else 1.0) / (118.0 if cell_body else 98.0)), 3, 6)
 	cells = []
 	var gr := GridContainer.new()
@@ -416,6 +469,9 @@ func _cell_look(o: Dictionary) -> Dictionary:
 		return lk
 	if slot != "helmet":
 		lk.helmet = ""
+	if slot == "saved":
+		lk.merge(g.personal.saved_looks()[int(o.key)], true)
+		return lk
 	if slot in ["torso", "legs"]:
 		lk.pack = ""
 		if section().begins_with("clothes"):
@@ -423,8 +479,12 @@ func _cell_look(o: Dictionary) -> Dictionary:
 			for sl in ["torso", "legs"]:
 				if not g.personal.is_clothes(sl, str(lk.get(sl, ""))):
 					lk[sl] = ""
-	if slot in ["mark", "eyes", "head", "brow"]:
+	if Personal.FACE.has(slot) and slot != "extra":
 		lk["extra"] = ""
+	if slot in ["nose", "mouth", "head"]:
+		lk["beard"] = ""
+	if slot == "ear" or (slot == "jewel" and str(o.key) in ["hoops", "bighoops", "stud", "cuffs", "chain"]):
+		lk["hair"] = "buzz" if str(lk.get("hair", "")) != "" else ""
 	lk[slot] = o.key
 	return lk
 
@@ -443,21 +503,22 @@ func _draw_sheet():
 	g.personal.apply_tints(sheet_vox)
 	cell_cols = mini(6, maxi(1, cells.size()))
 	var rows := ceili(float(cells.size()) / cell_cols)
-	var ch := int(CELL * (1.3 if cell_body else 1.05))
-	sheet.size = Vector2i(cell_cols * CELL, rows * ch)
+	sheet.size = Vector2i(cell_cols * CELL, rows * int(CELL * (1.3 if cell_body else HEAD_ROW)))
 	sheet.render_target_update_mode = SubViewport.UPDATE_ONCE
 	sheet_vox.queue_redraw()
 
 func cell_rect(i: int) -> Rect2:
 	var sz := Vector2(CELL, int(CELL * (1.3 if cell_body else 1.05)))
-	return Rect2(Vector2(i % cell_cols, i / cell_cols) * sz, sz)
+	var pitch := Vector2(CELL, sz.y if cell_body else float(int(CELL * HEAD_ROW)))
+	return Rect2(Vector2(i % cell_cols, i / cell_cols) * pitch + Vector2(0, floorf((pitch.y - sz.y) * 0.4)), sz)
 
 func _draw_cells(v):
 	var sq := cos(atan(Doll.VIEW_TAN))
 	var up: float = sq * Doll.VIEW_TAN
 	var ch := cell_rect(0).size.y
-	var near: bool = section() in ["eyes", "brow", "mark", "head", "extra"]
-	var span := 15.0 if near else 22.0      # how much of the head's height a tile shows
+	var near: bool = Personal.FACE.has(section()) and section() != "beard"
+	var turn: float = {"ear": 0.95, "jewel": 0.6, "nose": 0.6}.get(section(), 0.2 if near else 0.45)
+	var span := 12.5 if near and not section() in ["ear", "jewel", "extra", "head"] else (15.0 if near else 22.0)      # how much of the head's height a tile shows
 	var z: float = ch * 0.86 / (Doll.BODY_H * up) if cell_body else ch * 0.92 / (span * up)
 	v.scale = Vector2(z, z * sq)
 	for i in range(cells.size()):
@@ -468,7 +529,7 @@ func _draw_cells(v):
 			# a pack is worn on the back: show that side
 			g.personal.draw(v, p, (-PI * 0.5 + 0.5) if section() == "pack" else PI * 0.5 + 0.35, 0.0, float(i), "idle", cells[i])
 		else:
-			Personal.draw_head(v, p, PI * 0.5 + (0.2 if near else 0.45), 0.0, float(i), cells[i])
+			Personal.draw_head(v, p, PI * 0.5 + turn, 0.0, float(i), cells[i])
 
 ## One option: its picture, name and what it costs or whether it's on you.
 class Tile extends Button:
