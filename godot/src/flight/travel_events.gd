@@ -237,7 +237,7 @@ func count(kind: String):
 ## Pirates after the freight in your hold (merchant.gd step_interdict): an
 ## ambush under the same limits as the rest. False when it is too soon.
 func freight_ambush() -> bool:
-	if lock() != "":
+	if lock() != "" or g.dilemmas.truce(g.db.system_of(int(g.S.current))):
 		return false
 	count("ambush")
 	queue("ambush", int(g.S.current))
@@ -250,7 +250,7 @@ func _on_enter(info: Dictionary):
 	if not auto or not how in ["lightspeed", "jump"]:
 		return
 	var wi := int(info.get("wi", g.S.current))
-	var kind := roll_trip(_danger(wi), how)
+	var kind := _spared(roll_trip(_danger(wi), how), wi)
 	if kind != "":
 		queue(kind, wi)
 
@@ -260,11 +260,15 @@ func _on_enter(info: Dictionary):
 func roll_hop(wi: int) -> String:
 	if not auto:
 		return ""
-	var kind := roll_trip(_danger(wi), "hop")
+	var kind := _spared(roll_trip(_danger(wi), "hop"), wi)
 	if kind != "" and kind != "ambush":
 		queue(kind, wi)
 		ev.wait = START_DELAY
 	return kind
+
+## A gang you let go leaves you alone in its system for a while (dilemmas.gd).
+func _spared(kind: String, wi: int) -> String:
+	return "" if kind == "ambush" and g.dilemmas.truce(g.db.system_of(wi)) else kind
 
 func _on_destroyed(info: Dictionary):
 	if str(info.get("who", "")) == "player" and not ev.is_empty():

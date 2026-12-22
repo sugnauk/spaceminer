@@ -179,7 +179,7 @@ static func step(s, dt: float):
 	# the boss's back exit
 	if bool(d.run) and not bool(d.ran):
 		for e in s.enemies:
-			if e.boss and not e.dead and float(e.hp) < float(e.max_hp) * RUN_AT:
+			if e.boss and not e.dead and not e.get("surrendered", false) and float(e.hp) < float(e.max_hp) * RUN_AT:
 				d.ran = true
 				s.mission.cave_ran = true
 				SiteTwist.bolt(s, e)

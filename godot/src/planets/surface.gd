@@ -204,6 +204,7 @@ func setup(game, o := {}):
 		depth.build()
 	Dropships.setup(self)
 	NightOps.setup(self)
+	SiteOffer.setup(self)
 	SiteTwist.setup(self)            # the contract's twist, by dropship here (site_twist.gd)
 	terrain.lamps = []
 	if str(map.kind) == "city":
@@ -1229,6 +1230,7 @@ func _process(dt: float):
 	sparks = sparks.filter(func(s): return s.t > 0.0)
 	step_work(dt)
 	check_objective()
+	SiteOffer.step(self, dt)
 	SiteTwist.step(self, dt)      # the bonus objective's record (missions play item 1)
 	update_near()
 	stand_card_update()
@@ -1507,7 +1509,7 @@ func drill(o: Dictionary, secs: float) -> int:
 # ------------------------------------------------------------- objective
 
 func check_objective():
-	if objective.done:
+	if objective.done or SiteOffer.holds(self):
 		return
 	match str(objective.kind):
 		"clear":
@@ -1591,6 +1593,8 @@ func update_near():
 		near = keep
 		prompt = survey.prompt(keep.ref, true)
 		return
+	if SiteOffer.near(self):
+		return
 	if SiteTwist.near(self):
 		return            # a downed pilot (the distress twist)
 	if p.distance_to(ramp_p) < SHIP_R:
@@ -1602,7 +1606,7 @@ func update_near():
 		else:
 			prompt = g.controls.prompt("interact") + " Board and take off" + (" (finishes the contract)" if not contract.is_empty() and objective.done else "")
 		return
-	if mech != null and not mech.wrecked and p.distance_to(mech.p) < Mech.BOARD_R:
+	if mech != null and not mech.wrecked and not SiteOffer.laden(self) and p.distance_to(mech.p) < Mech.BOARD_R:
 		near = {"kind": "sf_mech", "at": mech.p}
 		prompt = g.controls.prompt("interact") + " Climb into the mech" + ("  ·  ore bin %s" % g.sites.kit.hopper_text() if g.sites.kit.hopper_units() > 0 else "")
 		return
@@ -1617,7 +1621,7 @@ func update_near():
 			near = {"kind": "sf_kiosk", "k": k, "at": k.p}
 			prompt = g.controls.prompt("interact") + " " + str(k.label)
 			return
-	if not crew.is_empty() and not crew.following and p.distance_to(crew.p) < 34.0:
+	if not crew.is_empty() and not crew.following and not crew.get("lame", false) and p.distance_to(crew.p) < 34.0:
 		near = {"kind": "sf_survivor", "at": crew.p}
 		prompt = g.controls.prompt("interact") + " Help the survivors up"
 		return
@@ -1629,7 +1633,7 @@ func update_near():
 	for d in drops:
 		if p.distance_to(d.p) < 32.0 and not (d.items as Array).is_empty():
 			near = {"kind": "drop", "d": d, "at": d.p}
-			prompt = g.controls.prompt("interact") + (" Open your body box" if d.kind == "box" else " Skin %s" % str(d.who) if d.has("an") else " Search the body")
+			prompt = g.controls.prompt("interact") + (" Open your body box" if d.kind == "box" else " Skin %s" % str(d.who) if d.has("an") else " Search them" if d.get("cuffed", false) else " Search the body")
 			return
 	var fl: Dictionary = g.dropped.in_reach() if g.get("dropped") != null else {}
 	if not fl.is_empty():
@@ -1657,6 +1661,7 @@ func update_near():
 			var room: int = g.sites.pack_room(int(o.res))
 			prompt = (g.controls.prompt("interact") + " Drill %s" % str(g.db.res(int(o.res)).name)) if room > 0 else "Backpack full: stow it in your ship"
 			return
+	SiteOffer.last(self)
 
 func interact():
 	if near == null:
@@ -1707,6 +1712,8 @@ func interact():
 				g.audio.play("clamp", Vector2.ZERO)
 		"sos":
 			SiteTwist.use(self)
+		"offer_cuff", "offer_lift", "offer_down":
+			SiteOffer.use(self, near)
 		"sf_survivor":
 			crew.following = true
 			g.notify("The survivors are following you: get them to your ship", Color("#8fe07a"))
@@ -1845,8 +1852,9 @@ func leave():
 	if leaving:
 		return
 	var note := ""
+	SiteOffer.leaving(self)
 	if g.get("roles") != null:
-		g.roles.squad_back(downed(), objective.done)
+		g.roles.squad_back(downed(true), objective.done)
 		g.roles.set_injury(g.personal.max_hp() - float(player.hp))
 	if g.sites.pack_units() > 0:
 		g.sites.stow()
@@ -1876,6 +1884,7 @@ func draw_room(v):
 	NightOps.lights(self, v)          # flares and the suit light first, so they get light slots
 	Dropships.draw(self, v)
 	SiteTwist.draw(self, v)
+	SiteOffer.draw(self, v)
 	var still: bool = g.settings.get("motion", false)      # reduced motion
 	for pr in _props_near():
 		var p: Vector2 = pr[1]
@@ -1965,7 +1974,7 @@ func draw_room(v):
 				continue
 			var nm2 := Gait.frame(base, float(n.walk), true, v) if n.moving else base + "_idle"
 			v.put(nm2, n.p, n.face, 1.0, Color(0, 0, 0, 1), ground_lift(n.p), n.p.y + 0.1)
-	if not crew.is_empty():
+	if not crew.is_empty() and not crew.get("carried", false):
 		acts.person(v, crew, ground_lift(crew.p), crew.p.y + 0.1, false, Color(0, 0, 0, 1), not crew.following)
 	for a in allies:
 		if visible_at(a.p, 30.0):
@@ -2084,7 +2093,7 @@ func draw_shade():
 	for a in allies:
 		if visible_at(a.p, 20.0):
 			_shadow(a.p, 11.0)
-	if not crew.is_empty():
+	if not crew.is_empty() and not crew.get("carried", false):
 		_shadow(crew.p, 11.0)
 	if mech != null and visible_at(mech.p, 60.0):
 		_shadow(mech.p, 28.0, 0.9)
@@ -2145,6 +2154,7 @@ func feed_suit():
 	var lines: Array = []
 	if not contract.is_empty():
 		lines.append([objective_text(), Style.GOLD if objective.done else Color("#a7e2d6")])
+		lines.append_array(SiteOffer.hud(self))
 		lines.append_array(SiteTwist.hud(self))
 		lines.append_array(Dropships.hud(self))
 		var nl: Array = NightOps.hud(self)

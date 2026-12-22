@@ -606,7 +606,7 @@ func lying(v, n: String, p: Vector2, fc: float, sc: float, lift: float, order: f
 
 ## An enemy who has given up. True if drawn.
 func gave_up(v, e: Dictionary, tint: Color, lift: float) -> bool:
-	if not e.get("surrendered", false):
+	if not e.get("surrendered", false) or e.has("pact"):      # (one you let go walks away)
 		return false
 	var n := "vx_act_foe_" + FoeLook.crew_of(str(e.get("model", s.foe.model))) + "_boss_up"
 	if not v.has_sprite(n):
