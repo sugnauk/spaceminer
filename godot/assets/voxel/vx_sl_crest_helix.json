@@ -1,0 +1,11 @@
+{
+ "name": "vx_sl_crest_helix",
+ "voxel": 1.5,
+ "w": 36,
+ "h": 7,
+ "pad": 1,
+ "depth": 38,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

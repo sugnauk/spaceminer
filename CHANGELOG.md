@@ -2,6 +2,16 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.237.0 (2026-12-22)
+
+- Every station shop is now a proper room: raised counters and stages, walls between neighbours, grated trenches with workings below, and lanterns, tools or cloth hung overhead. Each trade has its own floor.
+- City shops have the same stages, trenches and hanging goods.
+- The lounges on the upper decks of stations stand on raised terraces.
+- The Ship Sales Hall is rebuilt. Each of the six makers has its own floor, a back wall with a lit sign and emblem, and a showpiece from its own world: a drill in ore, stacked freight, an orrery, a turret, a helix column, a black monolith.
+- Ships stand on stepped, lit stands with floodlight masts behind them, and have proper spec lecterns.
+- The middle of the hall has an inlaid path between lamps, and a star set in the floor by the doors.
+- The flat hanging banners that covered the ships are gone.
+
 ## v0.236.0 (2026-12-22)
 
 - Ships now blow up according to their size: fighters pop in a flash of burning metal, frigates burn and snap in two, and battleships and flagships burn along the hull before their reactor goes in a ring of fire.

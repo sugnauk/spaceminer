@@ -10,6 +10,7 @@ extends RefCounted
 ## that move, under the voxel layer, each frame.
 
 const Vary := preload("res://src/art/vx_vary.gd")
+const ShopDepth := preload("res://src/stations/shop_depth.gd")
 
 const ISLE_Z := 6.0             # terrace height (4 voxels)
 const RAMP := 4.0               # how far out from its edge you start to step up
@@ -30,6 +31,7 @@ var isles: Array = []           # per floor: terrace Rect2s (room space)
 var shades: Array = []          # per floor: [ground point, footprint size, height, floor height]
 var centres: Array = []         # per floor: centrepiece points
 var flow: Color
+var shops                       # the shops' stages, trenches, walls and rails (shop_depth.gd)
 
 func _init(r):
 	room = r
@@ -38,6 +40,7 @@ func _init(r):
 		shades.append([])
 		centres.append([])
 		isles.append(_isles(f))
+	shops = ShopDepth.new(r)
 
 ## The terraces of floor f, on whole tiles.
 func _isles(f: int) -> Array:
@@ -172,6 +175,7 @@ func draw_fixed(ci: CanvasItem, f: int, rect: Rect2):
 	for r: Rect2 in isles[f]:
 		for k in range(3):
 			ci.draw_rect(Rect2(r.position.x + 3.0, r.end.y + 3.0, r.size.x + k * 1.5, 1.5 + k * 2.0), Color(0, 0, 0, 0.12))
+	shops.draw_fixed(ci, f, rect)
 	for sh in shades[f]:
 		var p: Vector2 = sh[0] - Vector2(0, float(sh[3]) * vt)
 		if not rect.grow(70.0).has_point(p):
