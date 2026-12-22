@@ -11,7 +11,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_finale_posting, test_finale_battle, test_finale_aboard, test_finale_outcomes, test_finale_retry, test_blast_models]
+	return [test_finale_posting, test_finale_battle, test_finale_aboard, test_finale_outcomes, test_finale_retry, test_blast_models, test_blast_levels]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -259,7 +259,7 @@ func test_blast_models():
 	var dir := "res://assets/voxel/"
 	var miss: Array = []
 	var want: Array = ["vx_fx_spark", "vx_fx_spark_cold"]
-	for q in [["vx_fx_blast_%d", B.FRAMES], ["vx_fx_flame_%d", B.FLAMES], ["vx_fx_plate_%d", B.PLATES]]:
+	for q in [["vx_fx_blast_%d", B.FRAMES], ["vx_fx_flame_%d", B.FLAMES], ["vx_fx_plate_%d", B.PLATES], ["vx_fx_pop_%d", B.KINDS.pop[1]], ["vx_fx_nova_%d", B.KINDS.nova[1]], ["vx_fx_ring_%d", B.KINDS.ring[1]]]:
 		for i in range(int(q[1])):
 			want.append(str(q[0]) % i)
 	for fac in ["you", "vharr", "rust", "concord"]:
@@ -275,3 +275,34 @@ func test_blast_models():
 			miss.append(n)
 	ok(miss.is_empty(), "every blast model is there %s" % [miss])
 	ok(not B.add(Vector2.ZERO, 20.0) and B.live.is_empty(), "nothing is queued without a voxel layer")
+
+## Every size of ship has its own level of explosion, each bigger than the
+## last, and any hull can be cut into pieces that add up to the whole.
+func test_blast_levels():
+	var B = g.blasts
+	for c in g.combat.CLASSES:
+		ok(B.LEVEL_OF.has(str(g.combat.SIZE.get(c, ""))), "%s has an explosion level" % c)
+	for h in g.db.data.HULLS:
+		ok(B.HULL_LEVEL.has(str(h.cls)), "your %s has one too" % h.key)
+	for i in range(1, B.LEVELS.size()):
+		var a: Dictionary = B.LEVELS[i - 1]
+		var b: Dictionary = B.LEVELS[i]
+		ok(float(b.hold) + float(b.drift) > float(a.hold) + float(a.drift) and float(b.shake) > float(a.shake) and int(b.scraps) > int(a.scraps), "level %d outdoes level %d" % [i, i - 1])
+	ok(not B.kill({"cls": "fighter", "fac": "vharr", "p": Vector2.ZERO, "a": 0.0}), "no explosion without a voxel layer")
+	# a solid 40 x 8 hull, 4 layers deep, in a volume atlas
+	var w := 40
+	var img := Image.create(w * 5, 8, false, Image.FORMAT_RGBA8)
+	img.fill_rect(Rect2i(0, 1, w * 5, 6), Color8(7, 7, 200, 255))
+	for n in [2, 3]:
+		var got: Array = B.slice(img, w, 8, 4, n, 11)
+		var solid := 0
+		var hot := 0
+		for q in got:
+			for y in range(8):
+				for x in range(int(q.w), q.img.get_width()):
+					var px: Color = q.img.get_pixel(x, y)
+					if px.a > 0.5:
+						solid += 1
+						hot += 1 if px.r8 != 7 else 0
+		ok(got.size() == n and solid == w * 6 * 4, "%d pieces hold every voxel of the hull once (%d)" % [n, solid])
+		ok(hot > 0 and hot < solid / 2, "only the torn ends glow (%d)" % hot)

@@ -1,0 +1,11 @@
+{
+ "name": "vx_bd_tanks",
+ "voxel": 1.5,
+ "w": 42,
+ "h": 24,
+ "pad": 1,
+ "depth": 24,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}
