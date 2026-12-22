@@ -301,7 +301,7 @@ def top(job):
             put(m, f.torso(13, 27), d["shirt"])
             put(m, f.neck(), "ivory2" if d["shirt"] != "ivory" else "ivory")
             _top(job, m, f)
-            g = S._finish(m, "folk_" + job, dapple=0.03).g
+            g = S._finish(m, "folk_" + job).g
         _tops[job] = g
     return _tops[job]
 
@@ -329,7 +329,7 @@ def dress(job, legs):
         kind, boot, cuff = d["boots"]
         S.boots(m, f, kind, boot, cuff)
         put(m, f.torso(12.9, 15), main, only_empty=True)
-        m = S._finish(m, "folk_legs_" + job, dapple=0.03)
+        m = S._finish(m, "folk_legs_" + job)
     t = top(job)
     if f.drop:                                                      # seated: the hips sit lower, long hems stay off the seat
         low = np.zeros(t.shape, np.uint8)
