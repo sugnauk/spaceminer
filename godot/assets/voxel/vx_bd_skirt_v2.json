@@ -1,0 +1,11 @@
+{
+ "name": "vx_bd_skirt_v2",
+ "voxel": 1.5,
+ "w": 18,
+ "h": 9,
+ "pad": 1,
+ "depth": 42,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

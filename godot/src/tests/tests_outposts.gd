@@ -337,6 +337,8 @@ func test_claim_map():
 	ok((m.ore as Array).size() == Outposts.SEAMS - 1, "undrilled seams are ore you can hand-mine")
 	ok((m.props as Array).any(func(p): return str(p[0]) == "vx_hs_drill"), "the drill stands on its seam")
 	ok((m.foes as Array).is_empty(), "no raiders without a raid")
+	var dr: Dictionary = (m.props as Array).filter(func(p): return str(p[0]) == "vx_hs_drill").map(func(p): return {"p": p[1]})[0]
+	ok(m.surf[Gen.idx(Gen.tile_of(dr.p).x, Gen.tile_of(dr.p).y)] == Gen.SURF_DAIS, "on a raised footing")
 	var reach: PackedByteArray = Gen.reach(m, Gen.tile_of(m.pads[0].c))
 	var term: Dictionary = (m.kiosks as Array).filter(func(k): return str(k.kind) == "sf_claim")[0]
 	var tt: Vector2i = Gen.tile_of(term.p)

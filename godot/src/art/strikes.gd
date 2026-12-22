@@ -94,10 +94,10 @@ func bubble(s: Dictionary, least: float) -> float:
 	if not on():
 		return least
 	var m: Array = g.blasts._hull(s)
-	return maxf(least, g.vworld.layer.size_of(str(m[0])).x * float(m[1]) * 0.56)
+	return maxf(least, g.vworld.layer.size_of(str(m[0])).x * float(m[1]) * 0.72)
 
 func own_bubble() -> float:
-	return maxf(30.0, g.vworld.layer.size_of(g.vworld.hull_name()).x * g.vworld.hull_scale() * 0.56) if on() and g.vworld.has_hull() else 30.0
+	return maxf(30.0, g.vworld.layer.size_of(g.vworld.hull_name()).x * g.vworld.hull_scale() * 0.72) if on() and g.vworld.has_hull() else 30.0
 
 ## A shield took a shot: ang is the struck side, r the bubble's radius.
 func shield(p: Vector2, ang: float, r: float, col: Color, v := Vector2.ZERO) -> bool:
