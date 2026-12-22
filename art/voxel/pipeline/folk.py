@@ -81,8 +81,9 @@ GARB = {
     "inmate": dict(shirt="orange", sleeve=("orange", "orange2"), cuff="orange2", hand="bark", legs=("orange", "orange2"), boots=("flat", "gunmetal2", "gunmetal")),
 }
 # who can be hurt (your crew, marines, people you rescue), and who carries a gun
-FALLERS = ("dockhand", "engineer", "medic", "officer", "pilot")
-ARMED = ("officer", "pilot", "dockhand")
+# (the town clothes in both lists are what a city's gangs wear: street_jobs.gd)
+FALLERS = ("dockhand", "engineer", "medic", "officer", "pilot", "jacket", "hoodie", "coat", "bomber", "racer")
+ARMED = ("officer", "pilot", "dockhand", "jacket", "hoodie", "coat", "bomber", "racer")
 # which arm poses each job is made in, on top of BASE and CHAT
 GROUPS = {
     "dockhand": WORK, "engineer": WORK + SERVE, "medic": WORK + SERVE, "officer": WORK + SERVE, "pilot": WORK, "inmate": WORK,

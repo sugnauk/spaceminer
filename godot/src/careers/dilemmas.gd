@@ -88,6 +88,11 @@ const TABLE := {
 		"ask": ["That black box you've just cut out? The owner scuttled that ship for the insurance. I'm the insurance. I'll pay you half as much again for it."],
 		"keep": {"label": "Return the box", "stand": 1.0, "terms": [[true, "Full pay and standing"]], "say": "A pity. He'll wipe it by morning."},
 		"take": {"label": "Sell it to the insurer", "mult": 1.5, "sold": true, "terms": [[true, "1.5 times the pay"], [false, "You break your word, and the client has less for you for a while"]], "say": "A pleasure. I'll send someone to your ship for it."}},
+	"contact": {"types": [], "surface": ["tail"], "not": [],
+		"ask": ["That was you up there with the recorder, wasn't it? It's me. I'm only passing on what they pay the dock crews. Please don't hand that over.", "I'd know that suit anywhere. Listen, I got into this for my sister's fare home. Give me an hour's start. Please."],
+		"keep": {"label": "Hand over the recording", "stand": 1.0, "terms": [[true, "Full pay and standing"], [false, "They won't forget it"]], "say": "I thought we knew each other."},
+		"take": {"label": "Warn them", "mult": 0.0, "sold": true, "terms": [[true, "The settlers will think the world of you"], [false, "No pay"], [false, "You break your word, and the client has less for you for a while"]],
+			"say": "I owe you. We all do. I'm already gone."}},
 	"hush": {"types": [], "surface": ["salvage"], "not": [],
 		"ask": ["You'll have seen my logs by now. I'd rather nobody else did. Forget what's on that box and there's more in it for you."],
 		"keep": {"label": "Report the fraud", "stand": 3.0, "terms": [[true, "Full pay and good standing"]], "say": "You'll regret being clever."},
@@ -113,6 +118,8 @@ const TALK := {
 	"friend:take": [["Went one room further for a stranger's friend, at {sys}.", "I'd want that one with me."]],
 	"ammo:take": [["Handed over their own magazines at {sys} and stood the last wave.", "And they're buying noodles like anybody else."]],
 	"insurer:take": [["Sold the black box from under the owner's nose!", "To the insurers. That's cold."]],
+	"contact:keep": [["They picked somebody up at {sys} last night. There was a recording.", "Somebody always talks. And somebody always listens."]],
+	"contact:take": [["Got a warning just in time, at {sys}. Clean away.", "Whoever warned them won't have been paid for it."]],
 	"hush:keep": [["That wreck was scuttled for the money. A salvager turned them in.", "Good. My premiums are bad enough."]],
 }
 
@@ -190,6 +197,8 @@ func speaker(k: String, m: Dictionary) -> Dictionary:
 			return {"name": _of(CREWS, m), "role": "", "side": "prospectors", "from": "Outpost crew"}
 		"insurer":
 			return {"name": _of(INSURERS, m), "role": "broker", "side": "charter", "from": "Halden Mutual"}
+		"contact":
+			return {"name": _of(CREWS, m), "role": "", "side": "frontier", "from": "Someone you know"}
 		"hush":
 			return {"name": _of(OWNERS, m), "role": "leader", "side": "charter", "from": "Your client"}
 	return {"name": "One of them", "role": "", "side": "frontier"}
@@ -237,12 +246,12 @@ func sell_out(m: Dictionary, loot_note := "") -> float:
 	g.ground.st().active = {}
 	g.ground._log(m, "failed")
 	after(m)
-	g.bus.emit_event("contract", {"id": "ground:%s" % str(m.get("id", "")), "kind": "ground", "state": "failed", "wi": int(m.wi), "illegal": bool(m.get("illegal", false)), "type": str(m.get("type", ""))})
+	g.bus.emit_event("contract", {"id": "ground:%s" % str(m.get("id", "")), "kind": "ground", "state": "failed", "paid": true, "wi": int(m.wi), "illegal": bool(m.get("illegal", false)), "type": str(m.get("type", ""))})
 	var who: Dictionary = speaker(str(m.dil), m)
 	if g.get("goals") != null:
 		g.goals.push_card({"kind": "debrief", "title": str(m.get("name", "Contract")), "from": str(who.name), "credits": p, "bonus": 0.0,
 			"lines": [debrief(m)], "thanks": str(answer_of(m).say)})
-	g.notify("Paid by %s: +%s CR%s" % [str(who.name), g.fmt(p), loot_note], Color("#f6e3a6"))
+	g.notify("Paid by %s: +%s CR%s" % [str(who.name), g.fmt(p), loot_note] if p > 0.0 else "%s got away, and nobody is paying you" % str(who.name), Color("#f6e3a6"))
 	return p
 
 ## The line for the debrief card ("" when nobody asked you anything).
@@ -279,6 +288,12 @@ func _syndicates(m: Dictionary, n: float, why: String):
 		if g.orgs.kind_of(k) == "syndicate":
 			g.orgs.change(k, n, why)
 
+## The people out here remember it: one of their two leagues, and any other here.
+func _settlers(m: Dictionary, why: String):
+	var town := "frontier" if absi(int(m.seed)) % 2 == 0 else "colonies"
+	for k in [town] + g.orgs.present(_si(m)).filter(func(x): return x != town and g.orgs.kind_of(x) == "settlement"):
+		g.orgs.change(k, 90.0, why)
+
 ## The job is over and paid: what your answer leaves behind. A lawful job
 ## done as agreed also goes some way to mending your word.
 func after(m: Dictionary):
@@ -310,9 +325,9 @@ func after(m: Dictionary):
 		"poison:take":
 			s.dark = now() + DARK_T
 			_syndicates(m, -30.0, "kept a core from its buyer")
-			var town := "frontier" if absi(int(m.seed)) % 2 == 0 else "colonies"
-			for k in [town] + g.orgs.present(si).filter(func(x): return x != town and g.orgs.kind_of(x) == "settlement"):
-				g.orgs.change(k, 90.0, "sent proof of the poisoning")
+			_settlers(m, "sent proof of the poisoning")
+		"contact:take":
+			_settlers(m, "warned one of their own")
 		"client:take":
 			var r := RandomNumberGenerator.new()
 			r.seed = hash("found:%d" % int(m.seed))

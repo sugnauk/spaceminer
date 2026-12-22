@@ -768,7 +768,7 @@ func step(dt: float, docked: bool):
 	# fly over a disabled ship to strip it (v0.48: one with a load and room
 	# to walk asks first: board it on foot or crack its hold, boarding.gd)
 	for o in w.get("warships", []).duplicate():
-		if o.get("disabled", false) and o.p.distance_to(g.S.player) < 50.0:
+		if o.get("disabled", false) and not o.get("pact", false) and o.p.distance_to(g.S.player) < 50.0:
 			if g.get("boarding") != null and g.boarding.boardable(o):
 				continue
 			loot(wi, o)

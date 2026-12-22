@@ -120,17 +120,32 @@ func progress() -> float:
 	# in the browser the page's download bar fills the first 75% in the same place
 	return 0.75 + 0.25 * p if OS.has_feature("web") else p
 
+## Where the picture and the bar go in a window of this size. The web page
+## (web/shell.html) lays them out the same way. The picture fills the window from
+## the top down, so the title always shows, and the bar keeps its distance from
+## the window's foot. A picture with "sides" always shows its whole height.
+func layout(size: Vector2) -> Dictionary:
+	var sc := size.y / REF.y if def.get("sides", false) else maxf(size.x / REF.x, size.y / REF.y)
+	var centred: bool = float(def.bar[0]) * 2.0 + float(def.bar[2]) == REF.x
+	var off := Vector2((size.x - REF.x * sc) * 0.5 if centred else 0.0, 0.0)
+	var x := maxf(off.x + float(def.bar[0]) * sc, 24.0 * sc)
+	var w := minf(float(def.bar[2]) * sc, size.x - 2.0 * x)
+	return {"sc": sc, "off": off, "bar": Rect2(x, size.y - (REF.y - float(def.bar[1])) * sc, w, 18.0 * sc)}
+
 func _draw_view():
 	var size := view.size
 	var a := 1.0 - fade
-	# cover-fit the splash so it matches the boot splash exactly
-	var sc := maxf(size.x / REF.x, size.y / REF.y)
-	var off := (size - REF * sc) * 0.5
+	var fit := layout(size)
+	var sc: float = fit.sc
+	var off: Vector2 = fit.off
 	var to := func(p: Vector2) -> Vector2: return off + p * sc
 	# the engine's own boot picture is dark, so the desktop fades in from it
 	var up := 1.0 if hold >= 0.0 or OS.has_feature("web") else clampf(t / 0.35, 0.0, 1.0)
 	view.draw_rect(Rect2(Vector2.ZERO, size), Color(0.027, 0.043, 0.082, a))
 	view.draw_texture_rect(tex, Rect2(off, REF * sc), false, Color(up, up, up, a))
+	if off.x > 0.0:
+		for x in [off.x - REF.x * sc, off.x + REF.x * sc]:
+			view.draw_texture_rect(tex, Rect2(Vector2(x, off.y), Vector2(-REF.x, REF.y) * sc), false, Color(up, up, up, a))
 	# whatever burns in the picture flickers
 	var pulse := 0.6 + 0.25 * sin(t * 3.1) + 0.15 * sin(t * 11.0) * sin(t * 4.7)
 	var gc := Color(str(def.glow_col))
@@ -144,7 +159,7 @@ func _draw_view():
 		view.draw_rect(Rect2(to.call(m.p), Vector2(px, px)), Color(mc, (0.25 + 0.35 * sin(t * 2.0 + float(m.ph))) * float(m.z) * a * up))
 	# progress: a row of voxel blocks that light up in the picture's colour, the
 	# newest still glowing. The web page draws the same row while it downloads.
-	var bar := Rect2(to.call(Vector2(float(def.bar[0]), float(def.bar[1]))), Vector2(float(def.bar[2]), 18.0) * sc)
+	var bar: Rect2 = fit.bar
 	view.draw_rect(bar.grow(4.0 * sc), Color(0.03, 0.043, 0.07, 0.9 * a * up))
 	var step := bar.size.x / BLOCKS
 	var full := progress() * BLOCKS

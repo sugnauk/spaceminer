@@ -195,6 +195,7 @@ func step(dt: float):
 	if dt <= 0.0:
 		return
 	t += dt
+	sc.music_heat = {"wake": 1.0, "fight": 3.0 if beast.changed else 2.0, "run": 1.0, "last": 3.0}.get(phase, 0.0)
 	if sc.dead or sc.leaving or sc.pfly != null:
 		_work(0.0)
 		beast.step(dt, true)

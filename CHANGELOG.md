@@ -2,6 +2,39 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.278.0 (2026-12-22)
+
+- Three new kinds of contract play out in the streets of the capital cities. They are offered only in the system the city is in.
+- Tail the mark: pick someone out of the market crowd by three clues, follow them without being noticed, and record who they meet. Be seen and it turns into a chase.
+- Run them down: a courier bolts through the market, pulling stalls over behind them. Jump off terraces to cut corners and tackle them before they reach their boat, car or ship.
+- Walk the witness: bring someone to the mag-train through the crowded market or up the quiet back stairs. Watch for an arm held inside a coat and stop them before the gun is out.
+- Weapons stay locked in cities until someone else shoots first, and lock again when the fight is over. People on the street run for cover. Hitting one is a crime, and the police come.
+- Jobs can go wrong in new ways: traps, look-alikes, a clumsy rival, friends on the stairs, a getaway ship, or a contact who turns out to be someone you know.
+- Walking up short flights of stairs no longer catches at low frame rates.
+- The top and bottom chairs at the dining table in your base now face the table instead of having their backs to it.
+- Fixed the holstered pistol floating beside you: it now sits against your thigh, tucked under your arm, in every armour and outfit. Enemies' pistols sit closer too.
+- The red loading screen shows the whole Vharr mothership, no longer cut off at the bottom.
+- Loading screens keep the title and the progress bar on screen in windows of any shape.
+- Ship upgrade and part descriptions now say what they really do: Beam focusing also strengthens your ship guns, Beam optics and the Overclock module only affect mining, and the Survey beacon no longer promises something every ship already shows.
+- The buyer's guide and the ship loadout page now send you to the shop that sells each upgrade.
+
+## v0.277.0 (2026-12-22)
+
+- Distress calls, storms and dead ships no longer stop you. Each is one line on the radio with a countdown: set a course, or fly on and it fades out.
+- Nothing new starts while you are fighting or close to one of your jobs, and your old course comes back afterwards.
+- Distress calls now have a clock: a pilot running out of air, a trader under fire, a crew to take off a ship whose reactor is going, or pirates faking it.
+- A fake call has no ship's registry on it. Look before you fly over.
+- Dead ships: answer a beacon nobody is speaking on, dock, and play the logs to find out what happened before the hull gives way.
+- Meteor storms only hit asteroid fields, and are forecast with time to get clear or get there. Rich ore comes down while they last.
+- Travel events are different every time you start the game.
+- Bounty hunters: rob or kill somebody and a hunter may come for you. Settle the debt, beat them, or run and see them again. Honest pilots never meet one.
+- Traders park by stations for a few minutes, marked on the radar: cheap goods, repairs and fuel on the spot, stims, and sealed crates.
+- Now and then a pirate ambush outside safe space is led by one of the named bosses. Cripple the ship, board it, and take them on for their gear.
+- Missions have their own music. It starts quiet, rises when things go wrong and settles when you get away. Derelicts and caves stay lonely.
+- Every named boss has their own version of the boss theme, on an instrument that suits them.
+- Planets have six new pieces to match the ground you land on, and each shape of capital city has its own.
+- Short calls play when a boss walks in, when someone makes you an offer, and when a job is done or lost.
+
 ## v0.276.2 (2026-12-22)
 
 - Redrew the mirejaw's legs: four heavy crocodile legs on webbed, clawed feet.

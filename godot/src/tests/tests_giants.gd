@@ -133,6 +133,8 @@ func test_giant_signs():
 	ok(h.phase == "wake" and q[2].st == "come", "set it, and it comes")
 	sc.player.p = h.slabs[0].p
 	var seen := _run(q, h.WAKE_T + 6.0, func(): return h.phase == "fight")
+	_run(q, 0.1)
+	ok(preload("res://src/core/score.gd").site_piece(sc) == "game" and float(sc.music_heat) == 2.0, "with the hunt's music")
 	ok(h.phase == "fight" and seen.has("path") and q[2].ate(), "it takes the bait out of the sand and the hunt is on")
 
 func test_worm_moves():
