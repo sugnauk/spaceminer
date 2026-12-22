@@ -43,7 +43,7 @@ const BASE_POCKETS := 4
 ## Sets: key -> {name, maker, cls, tier, desc}.
 const SETS := {
 	"dockhand": {"name": "Drifter", "maker": "Optimus", "cls": 0, "tier": 1, "desc": "Flight jacket, half a breastplate and a mirrored visor."},
-	"scav": {"name": "Scav rig", "maker": "Rustbanner", "cls": 0, "tier": 1, "desc": "Patched-together scavenger kit."},
+	"scav": {"name": "Scav rig", "maker": "Rustbanner", "cls": 0, "tier": 1, "desc": "Ragged hood, skull gas mask and a shoulder of tyre and rebar."},
 	"wisp": {"name": "Wisp", "maker": "Helix", "cls": 0, "tier": 2, "desc": "Sleek runner's suit with a glass dome."},
 	"courier": {"name": "Courier", "maker": "Concord", "cls": 0, "tier": 2, "desc": "Clean white courier suit with gold trim."},
 	"shade": {"name": "Shade", "maker": "Umbra", "cls": 0, "tier": 3, "desc": "Black stealth weave with violet seams."},
@@ -52,7 +52,7 @@ const SETS := {
 	"stag": {"name": "Wild Hunt", "maker": "Corvane", "cls": 0, "tier": 3, "desc": "Hunter's cape and pelts under a stag skull and antlers."},
 	"brace": {"name": "Brace", "maker": "Atlas", "cls": 1, "tier": 1, "desc": "Industrial plate for rough work."},
 	"scrapmail": {"name": "Scrapmail", "maker": "Rustbanner", "cls": 1, "tier": 1, "desc": "Rust-red plates riveted over mesh."},
-	"marine": {"name": "Marine", "maker": "WarTech", "cls": 1, "tier": 2, "desc": "Standard boarding armour with a T-visor."},
+	"marine": {"name": "Marine", "maker": "WarTech", "cls": 1, "tier": 2, "desc": "Boarding armour: an iron war mask with a burning T-visor."},
 	"warden": {"name": "Warden", "maker": "Concord", "cls": 1, "tier": 2, "desc": "Security plate in ivory and teal."},
 	"talon": {"name": "Talon", "maker": "Vharr", "cls": 1, "tier": 3, "desc": "Spined Vharr hunting armour."},
 	"vector": {"name": "Vector", "maker": "Helix", "cls": 1, "tier": 3, "desc": "Finned assault suit with glowing seams."},
@@ -143,7 +143,7 @@ const HANGING := {"scav": ["cape"], "courier": ["tails"], "shade": ["tails", "ca
 ## How far some armours stick out behind (fine voxels): a backpack sits that
 ## much further back, on top of what is there.
 const BACK_DEPTH := {"brace": 3.0, "bulwark": 2.5, "bastion": 4.0, "colossus": 4.0, "vector": 2.5, "slagplate": 2.5, "warden": 1.0, "kestrel": 1.0, "oni": 1.0,
-	"stag": 1.0, "scav": 1.0, "aegis": 2.0, "carapace": 2.0, "dread": 2.0, "wisp": 1.5, "marine": 1.5, "scrapmail": 1.5}
+	"stag": 1.0, "scav": 1.0, "aegis": 2.0, "carapace": 2.0, "dread": 2.0, "wisp": 1.5, "marine": 3.5, "scrapmail": 1.5}
 
 ## Draw a torso piece and whatever hangs from it. The hanging parts carry the
 ## torso as an invisible stand-in, so they go over it from every side.

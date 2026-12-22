@@ -62,7 +62,7 @@ SETS = {
     # light
     "dockhand": dict(cls=0, tier=1, main="wood_warm2", main2="gunmetal", trim="fabric_oat2", glow="lamp_amber", cloth="wood_warm2", coat="olive2",
                    helm="own", chest="own", wear=(), pads=("own", "own"), legs="trousers", boots="cuff"),
-    "scav": dict(cls=0, tier=1, main="wood_warm2", main2="gunmetal2", trim="ivory2", glow="green_glow_dim", cloth="umbra_black2", coat="umbra_black",
+    "scav": dict(cls=0, tier=1, main="bark", main2="gunmetal2", trim="ochre2", glow="lamp_amber", cloth="wood_warm2", coat="bark",
                  helm="own", chest="own", wear=("cape",), pads=("own", "own"), legs="trousers", boots="cuff"),
     "wisp": dict(cls=0, tier=2, main="helix_white", main2="helix_white2", trim="steel", glow="cyan_dim", cloth="gunmetal2", coat="helix_cyan",
                  helm="dome", chest="plate", wear=("ring", "fins"), pads=("cap", "cap"), legs="plated", boots="tall"),
@@ -82,7 +82,7 @@ SETS = {
     "scrapmail": dict(cls=1, tier=1, main="gunmetal", main2="rust2", trim="brass", glow="lamp_amber", cloth="steel2", coat="rust2",
                     helm="own", chest="own", wear=(), pads=("own", "own"), legs="plated", boots="cuff"),
     "marine": dict(cls=1, tier=2, main="gunmetal", main2="war_gun2", trim="war_red", glow="red_glow_dim", cloth="dark", coat="war_red2",
-                   helm="tee", chest="plate", wear=("ring", "chevron", "tank"), pads=("hull", "hull"), legs="plated", boots="cuff"),
+                   helm="own", chest="own", wear=(), pads=("own", "own"), legs="plated", boots="cuff"),
     "warden": dict(cls=1, tier=2, main="teal2", main2="ivory", trim="gold", glow="teal_glow_dim", cloth="gunmetal2", coat="ivory",
                  helm="own", chest="own", wear=("cape",), pads=("own", "own"), legs="plated", boots="tall"),
     "talon": dict(cls=1, tier=3, main="red2", main2="red_dark", trim="ivory2", glow="red_glow_dim", cloth="dark", coat="red_dark",
@@ -111,8 +111,6 @@ SETS = {
     "dread": dict(cls=2, tier=3, main="gunmetal2", main2="dark", trim="ember", glow="furnace", cloth="umbra_black", coat="red_dark",
                   helm="dread", chest="shell", wear=("cape", "skull"), pads=("horn", "horn"), legs="heavy", boots="claw"),
 }
-if os.environ.get("SCAV") == "b":
-    SETS["scav"].update(cloth="wood_warm2", coat="ochre2", trim="wood_warm", wear=())
 # Older loose pieces (before v0.35), torso and helmet only; their plates are
 # in the player's colour.
 LOOSE = {
@@ -547,6 +545,7 @@ def cuirass(m, kind, d, g):
 # down, ten letters across (y 5 to -5; over a half cape, moved to its middle).
 # M main, D its darker shade, T trim, G glow, K dark, I ivory, O gold, C coat.
 BACK_ART = {
+    "scav": (22, ("..........", ".RRR......", ".RRR..KKKK", ".RRR..KKKK", "......KKKK", "..LLLL....", "..LLLL.RR.", "..LLLL.RR.", ".......RR.")),
     "dockhand": (26, ("KKMMKKMMKK", "MKKMMKKMMK", "MMKKMMKKMM", "KMMKKMMKKM", "KKMMKKMMKK")),
     "courier": (25, ("T...TT...T", "TT.TTTT.TT", "TTTTGGTTTT", ".TTTTTTTT.", "..TTTTTT..", "...TTTT...", "....TT....")),
     "stag": (22, ("I.I....I.I", "III....III", ".II....II.", "..II..II..", "...IIII...", "...IIII...", "....II....", "....II....")),
@@ -569,7 +568,7 @@ def back_art(m, key, d):
     if key not in BACK_ART:
         return
     top, rows = BACK_ART[key]
-    mats = {"M": d["main"], "D": d["main2"], "T": "teal2" if key == "warden" else d["trim"], "G": d["glow"], "K": "dark", "I": "ivory", "O": "gold", "C": d["coat"], "S": "steel", "W": "white"}
+    mats = {"M": d["main"], "D": d["main2"], "T": "teal2" if key == "warden" else d["trim"], "G": d["glow"], "K": "dark", "I": "ivory", "O": "gold", "C": d["coat"], "S": "steel", "W": "white", "R": "rusty", "L": "fabric_oat2"}
     mid = 4 if "half" in d["wear"] else 0
     for r, row in enumerate(rows):
         for c, ch in enumerate(row):
