@@ -1,0 +1,101 @@
+extends SceneTree
+## Dev tool: several screenshots of one capital city in one run.
+##   xvfb-run godot --path godot -s res://tools/city_tour.gd -- out_dir SITE_KEY district:x:y [district:x:y ...]
+## District is port, market or show; x and y are tiles. Add "bench" to print
+## frame times, "nohud" to hide the HUD, "zoom=1.5" for a wider or closer view than the default.
+
+var game: Node
+var frame := 0
+var out := "/tmp"
+var key := "city_terra"
+var stops: Array = []
+var at := -1
+var since := 0
+var t0 := 0
+var bench := false
+var zoom := 0.0
+var here := ""
+var nohud := false
+
+func _initialize():
+	var args := OS.get_cmdline_user_args()
+	out = args[0]
+	key = args[1]
+	for a in args.slice(2):
+		if a == "bench":
+			bench = true
+		elif a == "nohud":
+			nohud = true
+		elif a.begins_with("zoom="):
+			zoom = float(a.trim_prefix("zoom="))
+		else:
+			var q := a.split(":")
+			stops.append([q[0], float(q[1]), float(q[2])])
+	root.size = Vector2i(1600, 900)
+	var main: Node = load("res://main.tscn").instantiate()
+	root.add_child(main)
+	game = main if main.get("S") != null else main.get_child(0)
+
+func _process(_dt: float) -> bool:
+	frame += 1
+	var g = game
+	if frame == 20:
+		if g.ui.get("front") != null:
+			g.ui.front.visible = false
+		g.ui.menu = false
+		g.ui.visible = false
+		g.S = g.new_state(true)
+		g.rebuild_all()
+		var st: Dictionary = g.landing.st()
+		st.site = key
+		st.pad = g.landing.assign_pad(key)
+		st.body = str(g.landing.site(key).body)
+		g.landing.resumed = true
+		_open(str(stops[0][0]))
+	if frame < 30 or g.scenes.busy():
+		return false
+	var sc = g.sites.scene()
+	if sc == null:
+		return false
+	if str(sc.map.get("district", "")) != here:      # the game put us back at the port
+		_open(here)
+		return false
+	if at >= 0:
+		since += 1
+		# the ground bakes one chunk a frame: wait for all of it
+		if not sc.terrain.ready_for(sc.view_rect, sc.vox.view_tan):
+			since = 0
+			t0 = 0
+			return false
+		if since < 4:
+			return false
+		if bench and since == 4:
+			t0 = Time.get_ticks_usec()
+		if bench and since < 24:
+			return false
+		var s: Array = stops[at]
+		if bench:
+			print("%s %d:%d  %.1f ms a frame, %d quads" % [s[0], int(s[1]), int(s[2]), (Time.get_ticks_usec() - t0) / 20000.0, sc.vox.drawn])
+		root.get_texture().get_image().save_png("%s/%s_%s_%d_%d.png" % [out, key, s[0], int(s[1]), int(s[2])])
+	if at + 1 >= stops.size():
+		OS.kill(OS.get_process_id())
+		return true
+	var n: Array = stops[at + 1]
+	if str(n[0]) != here:
+		_open(str(n[0]))
+		return false
+	at += 1
+	since = 0
+	if zoom > 0.0:
+		sc.zoom = zoom
+	sc.hud.visible = not nohud
+	sc.player.p = sc._free_spot(Vector2(n[1], n[2]) * sc.T)
+	sc.cam = sc.player.p
+	sc._process(0.0)
+	return false
+
+func _open(d: String):
+	here = d
+	if game.scenes.in_mode():
+		game.scenes.exit()
+	game.sites.enter(key, int(game.landing.st().pad), {"district": d})

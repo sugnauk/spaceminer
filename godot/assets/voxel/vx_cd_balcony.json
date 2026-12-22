@@ -1,0 +1,11 @@
+{
+ "name": "vx_cd_balcony",
+ "voxel": 1.5,
+ "w": 42,
+ "h": 18,
+ "pad": 1,
+ "depth": 28,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

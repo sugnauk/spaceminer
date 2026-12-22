@@ -1,0 +1,11 @@
+{
+ "name": "vx_cd_barge",
+ "voxel": 1.5,
+ "w": 110,
+ "h": 36,
+ "pad": 1,
+ "depth": 28,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

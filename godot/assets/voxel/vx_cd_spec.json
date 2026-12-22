@@ -1,0 +1,11 @@
+{
+ "name": "vx_cd_spec",
+ "voxel": 1.5,
+ "w": 28,
+ "h": 16,
+ "pad": 1,
+ "depth": 29,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

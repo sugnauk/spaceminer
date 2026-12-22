@@ -235,7 +235,9 @@ void fragment() {
 			float tout = min(tmax.x, tmax.y);
 			float tend = min(tout, len);
 			float zout = zmax - tend / k;
-			if (atlas) {
+			if (atlas && ((c.x < 0 && stp.x <= 0.0) || (c.y < 0 && stp.y <= 0.0) || (c.x >= size.x && stp.x >= 0.0) || (c.y >= size.y && stp.y >= 0.0))) {
+				break;                          // past the model and heading away: nothing left to hit
+			} else if (atlas) {
 				// exact voxels: the ray spans heights zout..zin inside this cell
 				int z0 = int(floor(zin - 1e-4));
 				int z1 = int(floor(max(zout, 0.0)));
@@ -312,11 +314,13 @@ void fragment() {
 		float seg = floor(gx / 52.0);
 		float hs = hash(vec2(seg, 3.0));
 		int walls[7] = int[](117, 45, 43, 44, 66, 68, 118);
+		int cap = mat;
 		mat = walls[int(hs * 6.99)];
 		float w = mod(dz, 22.0);
 		float wx = mod(gx, 13.0);
 		int tl = tiers == 1 ? int(floor((h - tier_base) / tier_h + 0.5)) : -1;
 		if (dz < 2.5) mat = 6;
+		else if ((cap == 7 || cap == 8) && dz < 18.0) mat = mod(gx, 16.0) < 1.5 ? 9 : 6;   // steel lips and bars: channels, kerbs, the river bank
 		else if (tl >= 5) {
 			// skyline: glass curtain wall, thin steel mullions, cool lit panes
 			int gl[3] = int[](10, 44, 90);

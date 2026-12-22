@@ -1,0 +1,11 @@
+{
+ "name": "vx_cd_drape_v3",
+ "voxel": 1.5,
+ "w": 22,
+ "h": 9,
+ "pad": 1,
+ "depth": 26,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}
