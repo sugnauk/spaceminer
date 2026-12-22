@@ -51,6 +51,7 @@ const Armoury := preload("res://src/stations/armoury_wall.gd")
 const Sizes := preload("res://src/stations/hangar_sizes.gd")
 const Refit := preload("res://src/core/refit.gd")
 const HullFit := preload("res://src/art/hull_fit.gd")
+const DeckDepth := preload("res://src/stations/deck_depth.gd")
 const HullCut := preload("res://src/stations/hull_cut.gd")
 const Dock := preload("res://src/stations/exchange_dock.gd")
 const Style := preload("res://src/ui/ui_style.gd")
@@ -94,6 +95,7 @@ var g
 var opts := {}
 var vox
 var floor_layer
+var hull_layer = null           # the hull below the south edge (deck_depth.gd)
 var world: Node2D
 var bg: ColorRect
 var stars: Node2D
@@ -153,6 +155,8 @@ var ops                         # v0.158: bay services terminal, ground crew, tr
 static func hangar_size_for(hull_index: int, db = null) -> String:
 	return Sizes.hangar_size_for(hull_index, db)
 
+var depth = null                # trenches, pillars, trusses, hull and shadows (deck_depth.gd); null aboard
+
 func setup(game, o := {}):
 	g = game
 	opts = o
@@ -194,7 +198,14 @@ func setup(game, o := {}):
 	floor_layer = Voxel.Baked.new(vox, Rect2(-40, -90, W * T + 80, H * T + 130), draw_statics)
 	floor_layer.calm = true
 	world.add_child(floor_layer)
+	if depth != null:
+		hull_layer = Voxel.Baked.new(vox, Rect2(-40, H * T, W * T + 80, 90), func(v): depth.draw_under(v, -1))
+		hull_layer.calm = true
+		world.add_child(hull_layer)
+		depth.add_layers(world)
 	world.add_child(vox)
+	if depth != null:
+		depth.add_over(world)
 	if ship != null and not external:
 		cut = HullCut.new(vox, world)
 	outside = OutsideMask.new(self)
@@ -381,6 +392,8 @@ func build():
 	solids.append(Rect2(rw, 0, 40, rh))
 	solids.append(Rect2(-40, rh, rw + 80, 40))
 	ops = Ops.new(self)
+	depth = DeckDepth.new(self)
+	depth.plan_hangar()
 	if external:
 		build_lobby()
 	else:
@@ -464,6 +477,8 @@ func build():
 			traffic.append({"bay": -1, "model": traffic_model(-1), "state": "empty", "k": 0.0,
 				"wait": rng.randf_range(2.0, 14.0) + i * 9.0, "lane": i})
 	ops.build()
+	depth.dress_hangar()
+	depth.bake_shadows()
 	setup_bots()
 	# ground crew and pilots
 	for n in range(3 if home else (10 if not external else 7)):
@@ -544,7 +559,7 @@ func build_bays():
 	var covered := {}
 	for y in range(H):
 		for x in range(W):
-			if covered.has(Vector2i(x, y)):
+			if covered.has(Vector2i(x, y)) or depth.open_at(Vector2i(x, y)):
 				continue
 			var p := Vector2((x + 0.5) * T, (y + 0.5) * T)
 			var nm := "vx_int_hangar_deck"
@@ -561,7 +576,7 @@ func build_bays():
 				elif b >= 0 and (bx == 0 or bx == bw - 1):
 					nm = "vx_int_bay_edge"
 					ang = -PI * 0.5 if bx == 0 else PI * 0.5
-				elif fk == 2 and b >= 0 and str(bays[b].cls) != "S" and bx % 2 == 1 and bx + 1 < bw - 1 and y % 2 == 0 and y + 1 < BAY_D - 1:
+				elif fk == 2 and b >= 0 and str(bays[b].cls) != "S" and bx % 2 == 1 and bx + 1 < bw - 1 and y % 2 == 0 and y + 1 < BAY_D - 1 and not depth.open_at(Vector2i(x, y + 1)) and not depth.open_at(Vector2i(x + 1, y)):
 					# big hangars: 2 x 2 tile deck plates
 					sc = 2.0
 					p += Vector2(0.5, 0.5) * T
@@ -896,7 +911,7 @@ func _process(dt: float):
 	var top := hh - 200.0 - (0.0 if external else 90.0 * V * vt * 0.35 * (max_door() - 1.0))
 	if (external and wide) or fly != null:
 		top = -INF
-	cam.y = clampf(cam.y, top, maxf(H * T - hh + 40.0, top))
+	cam.y = clampf(cam.y, top, maxf(H * T - hh + (95.0 if depth != null else 40.0), top))
 	world.scale = Vector2(zoom_now, zoom_now * sy)
 	world.position = (vs * 0.5 - cam * world.scale).round()
 	if fly != null and fly.shake > 0.0:
@@ -908,7 +923,11 @@ func _process(dt: float):
 	if FootZoom.needs_bake(baked_scale, world.scale, zoom_now == zt and view_deg == (FootZoom.SHIP_DEG if inside else VIEW_DEG)):
 		baked_scale = world.scale
 		floor_layer.bake(world.scale, vt)
+		if hull_layer != null:
+			hull_layer.bake(world.scale, vt)
 	vox.queue_redraw()
+	if depth != null:
+		depth.step(dt)
 	hud.queue_redraw()
 
 ## v0.191 whole ships until you walk aboard (hull_cut.gd): your parked hull,
@@ -1490,6 +1509,8 @@ func draw_bots(v):
 func draw_statics(v):
 	for st in statics:
 		v.put(st[0], st[1], st[2], float(st[6]) if st.size() > 6 else 1.0, tint(st[3]), st[4], st[5])
+	if depth != null:
+		depth.draw_under(v, 0)
 	if ship != null and arrive < 0.0 and launch < 0.0 and not exterior:
 		ship.draw_statics(v)
 	# the baked floor takes 12 lights: the lamps nearest your ship's ramp
@@ -1517,6 +1538,22 @@ func hull_dims(m: String) -> Vector2:
 	if s == null:
 		return Vector2(72, 40)
 	return Vector2(float(s.w), float(s.h))
+
+## The hulls on the deck, for their shadows: [centre, half size, height].
+func hull_shades() -> Array:
+	var out: Array = []
+	if external:
+		return out
+	for tr in traffic:
+		var k: float = {"launching": float(tr.k), "landing": 1.0 - float(tr.k), "parked": 0.0, "boarding": 0.0}.get(str(tr.state), 1.0)
+		if k < 0.5:
+			var d := hull_dims(str(tr.model)) * V * fit_scale(str(tr.model)) * 0.5
+			out.append([bay_centre(int(tr.bay)), Vector2(d.y, d.x), 0.0])
+	if fly == null and arrive < 0.0 and launch < 0.0 and (cut == null or cut.whole()):
+		var m := "vx_ship_" + hull_key
+		var d2 := hull_dims(m) * V * fit_scale(m) * 0.5
+		out.append([bay_centre(bay), Vector2(d2.y, d2.x), 0.0])
+	return out
 
 func hull_len(m: String) -> float:
 	return hull_dims(m).x * V * fit_scale(m)

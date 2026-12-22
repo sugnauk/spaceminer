@@ -46,8 +46,8 @@ const SURF_PAD := 2
 const SURF_PLAZA := 3
 const SURF_SCORCH := 5
 const SURF_FIELD := 6
-const SURF_CHANNEL := 8          # city: a sunken channel under a grate you walk on (7: the river)
-const SURF_DAIS := 9             # city: a raised terrace, DAIS_H voxels up (city_depth.gd)
+const SURF_CHANNEL := 8          # a sunken channel under a grate you walk on (7: the river)
+const SURF_DAIS := 9             # a raised terrace or footing, DAIS_H voxels up (city_depth.gd, claim_depth.gd)
 const DAIS_H := 4.0
 const DAIS_EDGE := 4.0           # world units over which you step up onto it
 
@@ -351,6 +351,11 @@ static func _path_tile(m: Dictionary, t: Vector2i):
 	if m.surf[i] == SURF_GROUND:
 		m.surf[i] = SURF_PATH
 
+## Footings, trenches and tall things for the working sites (loaded late:
+## claim_depth.gd builds on this file).
+static func site_depth():
+	return load("res://src/planets/claim_depth.gd")
+
 static func _content(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 	for st in m.stamps:
 		if int(st.surf) != SURF_GROUND:
@@ -361,10 +366,14 @@ static func _content(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator
 			city_gen().content(m, site, rng)
 		"lz":
 			_lz(m, rng)
+			site_depth().landing_zone(m, rng)
 		"outpost":
 			_outpost(m, site, rng)
+			site_depth().outpost(m, rng)
 		"claim":
 			_claim(m, site, rng)
+			site_depth().claim(m, site, CLAIM_MODELS)
+			site_depth().claim_edge(m, rng)
 		"camp":
 			_camp(m, rng)
 		"cave":

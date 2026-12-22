@@ -1,0 +1,11 @@
+{
+ "name": "vx_bd_hoist",
+ "voxel": 1.5,
+ "w": 28,
+ "h": 22,
+ "pad": 1,
+ "depth": 40,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}
