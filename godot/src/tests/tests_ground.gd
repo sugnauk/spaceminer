@@ -1,5 +1,5 @@
 extends RefCounted
-## v0.84 ground kit and surface weather: the rover your L hull carries down,
+## v0.84 ground kit and surface weather: the mech your ship carries down,
 ## handheld mining tools, and sandstorms, blizzards and ash fall. Run as part
 ## of the headless suite in tests.gd (dev: -- --smoke --group=ground).
 
@@ -18,7 +18,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_weather_cycle, test_storm_sight, test_hand_tools, test_rover_landing, test_rover_drive, test_machine_models, test_foe_looks, test_act_models]
+	return [test_weather_cycle, test_storm_sight, test_hand_tools, test_mech_landing, test_mech_walk, test_machine_models, test_foe_looks, test_act_models]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -34,11 +34,15 @@ func wild_with(kind: String) -> Dictionary:
 				best = s
 	return best
 
-func l_hull() -> int:
+func hull(key: String) -> int:
 	for i in range(g.db.data.HULLS.size()):
-		if str(g.db.hull(i).get("cls", "")) == "L" and str(g.db.hull(i).key) != "harrow":
+		if str(g.db.hull(i).key) == key:
 			return i
 	return -1
+
+## An L hull with a mech bay.
+func l_hull() -> int:
+	return hull("dreadminer")
 
 ## Fly to the site's planet with hull hid and land there on foot.
 func land(s: Dictionary, hid: int):
@@ -127,7 +131,7 @@ func test_hand_tools():
 	g.sites.st().backpack = {}
 	lift_off(sc)
 
-func test_rover_landing():
+func test_mech_landing():
 	var s := wild_with("blizzard")
 	var hid := l_hull()
 	ok(hid >= 0 and not s.is_empty(), "an L hull and a blizzard site")
@@ -135,16 +139,23 @@ func test_rover_landing():
 		return
 	ok(g.landing.size_lock(s, hid) != "", "an L hull alone can't set down at a wild site")
 	var si = preload("res://src/stations/shop_items.gd").new(g)
-	ok(si.stock("fleet").has({"kind": "groundkit", "key": "rover"}), "Drone Fleets sells the ground rover")
+	ok(si.stock("fleet").has({"kind": "groundkit", "key": "mech"}), "Drone Fleets sells the mech")
 	g.S.credits = 10.0
-	ok(not g.sites.kit.buy("rover"), "the rover isn't free")
+	ok(not g.sites.kit.buy("mech"), "the mech isn't free")
 	g.S.credits = 100000.0
-	ok(si.buy({"kind": "groundkit", "key": "rover"}) and g.sites.kit.has_rover(), "buy the rover")
-	ok(not si.stock("fleet").has({"kind": "groundkit", "key": "rover"}), "the shop stops offering it once you own one")
-	ok(g.landing.size_lock(s, hid) == "", "with a rover aboard, an L hull can set down at a wild site")
+	ok(si.buy({"kind": "groundkit", "key": "mech"}) and g.sites.kit.has_mech(), "buy the mech")
+	ok(not si.stock("fleet").has({"kind": "groundkit", "key": "mech"}), "the shop stops offering it once you own one")
+	ok(g.landing.size_lock(s, hid) == "", "with a mech aboard, an L hull can set down at a wild site")
 	ok(g.landing.size_lock(g.sites.site("drywell") if not g.sites.site("drywell").is_empty() else {"kind": "outpost", "max_cls": "M"}, hid) != "", "outposts still only take S and M hulls")
+	ok(g.landing.size_lock(s, hull("tender")) != "", "an L hull with no mech bay still can't")
+	var bays: Array = Kit.BAYS.filter(func(k): return hull(k) >= 0 and g.sites.kit.deploys(hull(k)))
+	ok(bays.size() == Kit.BAYS.size(), "every ship with a mech bay carries it (%s)" % g.sites.kit.bay_names())
 	g.S.hull_id = 0
-	ok(not g.sites.kit.deploys(), "a small hull leaves the rover behind")
+	ok(not g.sites.kit.deploys(), "a small hull leaves the mech behind")
+	# saves from the rover days: whoever owned the rover owns the mech
+	g.sites.st().rover = {"owned": true, "hp": 1.0, "wrecked": false, "hopper": {"0": 5}}
+	ok(g.sites.kit.has_mech() and g.sites.kit.hopper_units() == 5, "an old save's rover is now the mech, ore and all")
+	g.sites.st().rover.hopper = {}
 
 ## Every frame, load, tool and pose a robot or vehicle can ask for is built.
 func test_machine_models():
@@ -172,13 +183,13 @@ func test_machine_models():
 		for pose in ["", "walk", "look", "cheer", "work"]:
 			for i in range(120):
 				need.call(g.machines.bot_pose(m, pose, i * 0.1, i * 1.7))
-	for n in [["body", 4], ["wheel", 6], ["arm", 7], ["dust", 5]]:
+	for n in [["legs", 8], ["drill", 7], ["clamp", 7], ["dust", 5], ["back", 4]]:
 		for i in range(int(n[1])):
-			if str(n[0]) != "body" or i > 0:
-				need.call("vx_veh_rover_%s_%d" % [n[0], i])
-	need.call("vx_veh_rover_body")
-	need.call("vx_veh_rover_wreck")
-	ok(gone.is_empty(), "every robot and rover part has a model (missing: %s)" % ", ".join(gone))
+			if str(n[0]) != "back" or i > 0:
+				need.call("vx_veh_mech_%s_%d" % [n[0], i])
+	for n in ["", "_legs", "_back", "_cage_p", "_cage_s", "_top", "_wreck"]:
+		need.call("vx_veh_mech" + n)
+	ok(gone.is_empty(), "every robot and mech part has a model (missing: %s)" % ", ".join(gone))
 	# a machine shows its load and its work
 	var u: Dictionary = g.fleet.new_unit(0, Vector2.ZERO, 0, false)
 	for k in range(g.db.data.UNITS.size()):
@@ -189,7 +200,7 @@ func test_machine_models():
 	u.cargo[0] = int(g.fleet.capacity(u))
 	ok(empty == base2 + "_load0" and g.machines.unit_model(u, "hauler", base2) == base2, "a hauler's bed fills as it loads")
 
-func test_rover_drive():
+func test_mech_walk():
 	var s := wild_with("ashfall")
 	var hid := l_hull()
 	if s.is_empty() or hid < 0:
@@ -199,17 +210,17 @@ func test_rover_drive():
 	g.S.credits = 100000.0
 	land(s, hid)
 	var sc = g.sites.scene()
-	ok(sc != null and sc.rover != null, "the rover waits by your ramp at %s" % str(s.name))
-	if sc == null or sc.rover == null:
+	ok(sc != null and sc.mech != null, "the mech waits by your ramp at %s" % str(s.name))
+	if sc == null or sc.mech == null:
 		lift_off(sc)
 		return
-	var rv = sc.rover
+	var rv = sc.mech
 	sc.player.p = rv.p + Vector2(10, 0)
 	sc.update_near()
-	ok(sc.near != null and str(sc.near.kind) == "sf_rover", "walk up to it and it offers a drive (%s)" % sc.prompt)
+	ok(sc.near != null and str(sc.near.kind) == "sf_mech", "walk up to it and it lets you climb in (%s)" % sc.prompt)
 	sc.interact()
-	ok(sc.driving() and sc.player.p == rv.p, "climb in and drive")
-	# drive: a second at full stick, then let go
+	ok(sc.driving() and sc.player.p == rv.p, "strap in")
+	# walk: a second at full stick, then let go
 	var p0: Vector2 = rv.p
 	var top := 0.0
 	var far := 0.0
@@ -226,34 +237,56 @@ func test_rover_drive():
 			far = rv.p.distance_to(p0)
 			top = tp
 	sc.bot = null
-	ok(far > 120.0 and top > 112.0, "the rover drives off faster than you run (%d wu, top %d wu/s)" % [int(far), int(top)])
+	ok(far > 90.0 and top > 112.0, "the mech walks off faster than you run (%d wu, top %d wu/s)" % [int(far), int(top)])
 	ok(sc.player.p == rv.p, "you ride along")
 	for i in range(90):
 		rv.drive(1.0 / 60.0)
-	ok(rv.speed < 1.0, "let go and it rolls to a stop")
-	# the mining arm fills the hopper far faster than a backpack
+	ok(rv.speed < 1.0, "let go and it stands still")
+	# the drill arm fills the bin far faster than a backpack
 	if not sc.ore_nodes.is_empty():
 		var o: Dictionary = sc.ore_nodes[0]
 		o.n = 9999
 		var got: int = rv.arm(o, 10.0)
-		ok(got > g.sites.pack_cap(int(o.res)) / 3, "the arm cuts %d units into the hopper in 10 s" % got)
-		ok(g.sites.kit.hopper_cap(int(o.res)) == g.sites.pack_cap(int(o.res)) * Kit.HOPPER_PACKS, "the hopper holds %d backpacks" % Kit.HOPPER_PACKS)
-	# shots hit the rover, not you
+		ok(got > g.sites.pack_cap(int(o.res)) / 2, "the drill cuts %d units into the bin in 10 s" % got)
+		ok(g.sites.kit.hopper_cap(int(o.res)) == g.sites.pack_cap(int(o.res)) * Kit.HOPPER_PACKS, "the bin holds %d backpacks" % Kit.HOPPER_PACKS)
+	# the clamp frees a part the way you do on foot, only faster
+	rv.work = {}
+	var part := {"p": rv.arm_tip(), "kind": "part", "label": "Test part", "t": 0.0, "done": false}
+	sc.salvage_pts.append(part)
+	sc.update_near()
+	ok(sc.near != null and str(sc.near.kind) == "mech_part", "stop by a wreck and it offers to pull a part free (%s)" % sc.prompt)
+	var cut0: int = int(g.sites.st().salvaged)
+	sc.interact()
+	var secs := 0.0
+	while not rv.work.is_empty() and secs < 20.0:
+		rv.step_work(0.05)
+		secs += 0.05
+	ok(part.done and int(g.sites.st().salvaged) == cut0 + 1, "the clamp pulls it free onto your salvage rack")
+	ok(secs < sc.cut_time() * 0.6, "in well under the time by hand (%.1f s, %.1f s by hand)" % [secs, sc.cut_time()])
+	# it is a work machine: walking into people does them no harm
+	if not sc.enemies.is_empty():
+		var e: Dictionary = sc.enemies[0]
+		var ehp: float = e.hp
+		e.p = rv.p + Vector2(8, 0)
+		rv.speed = 160.0
+		rv.drive(0.05)
+		ok(float(e.hp) == ehp and e.p.distance_to(rv.p) > 8.0, "it nudges people aside unhurt")
+	# shots hit the mech, not you
 	var hp0: float = float(sc.player.hp)
 	var r0: float = rv.hp
 	sc.hurt_player(50.0, rv.p + Vector2(100, 0))
-	ok(float(sc.player.hp) == hp0 and rv.hp < r0, "shots at you hit the rover while you drive")
+	ok(float(sc.player.hp) == hp0 and rv.hp < r0, "shots at you hit the mech while you are in it")
 	sc.hurt_player(9999.0, rv.p + Vector2(100, 0))
-	ok(rv.wrecked and not sc.driving() and g.sites.kit.rv().wrecked, "a wrecked rover throws you out")
+	ok(rv.wrecked and not sc.driving() and g.sites.kit.rv().wrecked, "a wrecked mech throws you out")
 	sc.update_near()
-	ok(sc.near == null or str(sc.near.kind) != "sf_rover", "a wreck can't be driven")
-	# take off: the hopper goes in the hold and the wreck is patched for a fee
+	ok(sc.near == null or str(sc.near.kind) != "sf_mech", "a wreck can't be used")
+	# take off: the ore goes in the hold and the wreck is patched for a fee
 	var held: int = g.sites.kit.hopper_units()
 	var room: int = g.sites.hold_room()
 	var cargo0: int = g.total(g.S.cargo)
 	var cr0: float = float(g.S.credits)
 	lift_off(sc)
-	ok(g.total(g.S.cargo) - cargo0 == mini(held, room), "taking off unloads the hopper into the hold (%d units)" % mini(held, room))
+	ok(g.total(g.S.cargo) - cargo0 == mini(held, room), "taking off unloads the bin into the hold (%d units)" % mini(held, room))
 	ok(not g.sites.kit.rv().wrecked and float(g.S.credits) < cr0, "and the crew patch up the wreck for a fee")
 
 ## Every crew's troopers, heavy, sniper and boss have a model for every pose

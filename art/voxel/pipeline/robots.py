@@ -1,6 +1,6 @@
 """Galaxy at Large: ROBOTS AND VEHICLES in fine voxels: the working fleet in
-space (drones, diggers, haulers, the big industrial ships), the companion bots
-and the ground rover. Built with the ships' own kit (fine_kit.py shapes,
+space (drones, diggers, haulers, the big industrial ships), the companion bots.
+Built with the ships' own kit (fine_kit.py shapes,
 fine_wear.py years of use), so a drone and the ship it serves match.
 
 Run from the repo root:
@@ -21,7 +21,7 @@ Everything moves, in one of three ways (godot/src/art/machines.gd):
            up to the plain name (full).
 
 Wear goes on before the moving parts, so a frame never changes the paint.
-Companion bots: art/voxel/pipeline/companions.py. Rover: ground_vehicles.py.
+Companion bots: art/voxel/pipeline/companions.py. Mech: mech.py.
 """
 import math
 import os
