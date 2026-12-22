@@ -29,7 +29,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import numpy as np  # noqa: E402
 
-import interior as I  # noqa: E402
 import kit_int as KI  # noqa: E402
 import kit_lm as KL  # noqa: E402
 import kit_rough as KR  # noqa: E402
@@ -86,72 +85,6 @@ def build_ship_hall():
 
 
 # ================================================================ hull
-
-
-def _hull_wall(L, lamp=True):
-    """L long (x) hull wall, 4 thick, standing from the hangar floor. The -y
-    face is the hull exterior seen from the hangar (white with livery), the
-    +y face the interior; the cut top shows structure."""
-    m = V.Model(L, 6, WALL_H)
-    h = L // 2
-    m.box(-h, -3, 0, h, 3, WALL_H, "gunmetal2")
-    for j, outer in ((0, True), (5, False)):
-        if outer:
-            m.g[:, j, 1:WALL_H - 1] = M["white"]
-            m.g[:, j, 0] = M["dark"]
-            m.g[:, j, 3] = M["orange"]
-            m.g[:, j, 4] = M["orange2"]
-            m.g[:, j, WALL_H - 2] = M["white2"]
-        else:
-            m.g[:, j, DECK_H:WALL_H - 1] = M["gunmetal"]
-            m.g[:, j, DECK_H + 4] = M["steel2"]
-    X, _Y = K.xy(m)
-    # panel joints on the outer skin
-    for x in range(-h, h, 8):
-        i, _j = K.idx(m, x + 0.5, 0)
-        m.g[i, 0, 1:WALL_H - 2] = M["white2"]
-    # cut top: dark core between white skins, orange inner trim
-    m.g[:, 0, WALL_H - 1] = M["white"]
-    m.g[:, 1, WALL_H - 1] = M["white"]
-    m.g[:, 2, WALL_H - 1] = M["white2"]
-    m.g[:, 3, WALL_H - 1] = M["orange"]
-    m.g[:, 4, WALL_H - 1] = M["gunmetal"]
-    m.g[:, 5, WALL_H - 1] = M["gunmetal"]
-    if lamp:
-        for x in range(-h + 4, h, 8):
-            K.vox(m, x + 0.5, 2.5, DECK_H + 5, "cyan")
-            m.anchor("lights", x + 0.5, 2.5)
-    return m
-
-
-def build_hull_ew():
-    return _hull_wall(16)
-
-
-def build_hull_ew_fitted(kind, seed):
-    """v0.37: a hull wall section with one of the station wall fittings
-    (interior.WALL_FITTINGS) squeezed onto its room-facing skin."""
-    def b():
-        import random as _r
-        m = _hull_wall(16)
-        L = KL.Lights()
-        I._ZMAP[:] = [5.0, 0.5]
-        try:
-            I._wall_fitting(m, L, kind, _r.Random(seed))
-        finally:
-            I._ZMAP[:] = [6.0, 1.0]
-        L.finish(m, beacon=False)
-        return m
-    b.__doc__ = "Hull wall with a %s fitting (v0.37)." % kind
-    return b
-
-
-def build_hull_ns():
-    a = _hull_wall(16)
-    m = V.Model(6, 16, WALL_H)
-    m.g = np.ascontiguousarray(a.g.transpose(1, 0, 2))
-    m.anchors = {"lights": [[p[1], p[0]] for p in a.anchors.get("lights", [])]}
-    return m
 
 
 def build_bulkhead():
@@ -401,24 +334,6 @@ def build_craft_bench():
     L.add(m, 14.5, 4.5, 19, "lamp_amber")
     L.finish(m, beacon=False)
     m.anchor("use", 0, -10)
-    return m
-
-
-def build_bunk():
-    """Crew bunk and locker along a side wall (long in y)."""
-    m = V.Model(14, 30, 12)
-    L = KL.Lights()
-    m.box(-7, -15, 0, 7, 9, 4, "gunmetal2")
-    m.box(-6, -14, 4, 6, 8, 6, "white2")
-    m.box(-6, 4, 6, 6, 8, 7, "white")
-    m.box(-6, -14, 6, 6, -2, 7, "orange2")
-    m.box(-7, -15, 4, 7, -14, 7, "gunmetal")
-    # locker at the north end
-    m.box(-7, 9, 0, 7, 15, 12, "gunmetal")
-    m.box(-7, 9, 1, 7, 10, 11, "white")
-    m.box(-0.5, 9, 1, 0.5, 10, 11, "gunmetal2")
-    L.add(m, 3.5, 9.5, 8, "lamp_green")
-    L.finish(m, beacon=False)
     return m
 
 
@@ -715,8 +630,6 @@ MODELS = {
     "vx_int_ship_floor": build_ship_floor,
     "vx_int_ship_cargo": build_ship_cargo,
     "vx_int_ship_hall": build_ship_hall,
-    "vx_int_hull_ew": build_hull_ew,
-    "vx_int_hull_ns": build_hull_ns,
     "vx_int_bulkhead": build_bulkhead,
     "vx_int_ship_nose": build_ship_nose,
     "vx_int_ship_engine": build_ship_engine,
@@ -725,7 +638,6 @@ MODELS = {
     "vx_int_pilot_seat": KR.finished(build_pilot_seat, seed=35, dapple=0.18, nick=0.04, shade=0.5),
     "vx_int_crew_seat": KR.finished(build_crew_seat, seed=36, dapple=0.18, nick=0.04, shade=0.5),
     "vx_int_craft_bench": KR.finished(build_craft_bench, seed=37, dapple=0.16, nick=0.03, shade=0.5, grain=0.6),
-    "vx_int_bunk": KR.finished(build_bunk, seed=38, dapple=0.18, nick=0.04, shade=0.5),
     "vx_int_bay_floor": build_bay_floor,
     "vx_int_bay_edge": build_bay_edge,
     "vx_int_bay_door": build_bay_door,
@@ -735,9 +647,6 @@ MODELS = {
     "vx_int_clamp": build_clamp,
     "vx_int_tool_wall": KR.finished(build_tool_wall, seed=92, dapple=0.16, nick=0.04, shade=0.5),
 }
-for _k, _f in enumerate(I.WALL_FITTINGS):
-    MODELS["vx_int_hull_ew_v%d" % (_k + 2)] = KR.wrap(build_hull_ew_fitted(_f, 120 + _k), seed=130 + _k, grow_by=0,
-                                                      chip=0.0, bump=0.0, dapple=0.1, south=0.25, light=0.0)
 
 # v0.29 rough finish: worn, uneven deck plating with variants
 KR.add_floor_variants(MODELS, "vx_int_ship_floor", build_ship_floor, 31, plates=0, features=("hatch", "cable", "scuff"),

@@ -25,7 +25,7 @@ const CAT_ORDER := ["Combat", "Bounties & law", "Mining", "Trade & hauling", "Sa
 
 ## Every metric metric() understands (plus ladder_<rung>).
 const METRICS := ["warlords", "kills", "sites_cleared", "ground", "ground_illegal", "bounties", "escorts", "boarded", "hunters",
-	"served", "escapes", "rocks", "mined", "surveyed", "plot_mined", "hauls", "profit", "salvaged", "boxes", "charted", "signals",
+	"served", "escapes", "rocks", "mined", "surveyed", "plot_mined", "hauls", "profit", "salvaged", "satellites", "debris", "boxes", "charted", "signals",
 	"data_sold", "codex", "codex_left", "smuggled", "rescued", "crew_missions", "revives", "crafted", "cooked", "blueprints",
 	"base_modules", "base_kinds", "decor_placed", "companions", "rep_best", "rep_friends", "tev_rescues", "tev_won", "tev_escaped",
 	"tev_derelicts", "tev_storms", "tev_kinds", "ships", "ship_large", "ship_capital", "makers"]
@@ -121,6 +121,8 @@ func _metric(m: String) -> float:
 		"hauls": return _n(_store("merchant"), "delivered")
 		"profit": return _n(_store("merchant"), "profit")
 		"salvaged": return maxf(_stat("salvaged"), _n(_store("salvage"), "stripped"))
+		"satellites": return _n(_store("junk"), "sats")
+		"debris": return _n(_store("junk"), "bits")
 		"boxes": return _n(_store("salvage"), "boxes")
 		"charted": return _n(_store("explore"), "charted")
 		"signals": return _n(_store("explore"), "found")

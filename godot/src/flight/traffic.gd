@@ -63,24 +63,25 @@ const POOL := {
 	"miner": ["vx_ship_cutter", "vx_ship_prospector", "vx_ship_cutter", "vx_ship_forge"],
 	"miner_big": ["vx_ship_dreadminer", "vx_ship_bastion"],
 	"miner_wing": ["vx_ship_lodestar", "vx_ship_cutter", "vx_ship_prospector"],
-	"police": ["vx_ship_hound", "vx_ship_talon", "vx_ship_gemini", "vx_ship_halberd", "vx_ship_lancer"],
-	"bandit": ["vx_ship_ghostrunner", "vx_ship_scrapjaw", "vx_ship_wraith"],
-	"bandit_wing": ["vx_ship_kestrel", "vx_ship_vesper", "vx_ship_nightjar"],
+	"police": ["vx_police_outrider", "vx_police_outrider", "vx_police_exciseman"],
+	"bandit": ["vx_pirate_grapnel", "vx_pirate_marlinspike", "vx_ship_ghostrunner"],
+	"bandit_wing": ["vx_pirate_gaff", "vx_pirate_flenser"],
 	"patrol": ["vx_ship_halberd", "vx_ship_lancer"],
 	"refugee": ["vx_ship_pilgrim", "vx_ship_nomad", "vx_ship_mule", "vx_ship_lifeline", "vx_ship_packhorse"],
 	"salvager": ["vx_ship_cutter", "vx_ship_forge", "vx_ship_mule"],
 	"salvager_wing": ["vx_ship_cutter", "vx_ship_prospector"],
 }
 const FACTION_POOL := {
-	"concord": {"hauler": ["vx_concord_hauler"], "police": ["vx_concord_interceptor", "vx_concord_fighter", "vx_concord_raider"],
+	"concord": {"hauler": ["vx_concord_hauler"],
 		"patrol": ["vx_concord_interceptor", "vx_concord_fighter", "vx_concord_raider"]},
 	"rust": {"hauler": ["vx_rust_hauler"], "bandit": ["vx_rust_hauler", "vx_rust_raider"], "bandit_wing": ["vx_rust_fighter", "vx_rust_interceptor"],
 		"patrol": ["vx_rust_fighter", "vx_rust_raider", "vx_rust_interceptor"]},
-	"vharr": {"hauler": ["vx_vharr_hauler"], "bandit": ["vx_vharr_hauler", "vx_vharr_raider"], "bandit_wing": ["vx_vharr_fighter", "vx_vharr_interceptor"],
+	"vharr": {"hauler": ["vx_vharr_hauler"], "bandit": ["vx_vharr_hauler", "vx_vharr_raider"], "bandit_wing": ["vx_vharr_sliver", "vx_vharr_fighter", "vx_vharr_interceptor"],
 		"patrol": ["vx_vharr_fighter", "vx_vharr_raider", "vx_vharr_interceptor"]},
 }
 ## Hull classes for the scale of faction models (rework hulls use HULLS).
-const FACTION_CLS := {"hauler": "M", "raider": "M", "fighter": "S", "interceptor": "S"}
+const FACTION_CLS := {"hauler": "M", "raider": "M", "fighter": "S", "interceptor": "S",
+	"outrider": "S", "exciseman": "S", "gaff": "S", "flenser": "S", "grapnel": "M", "marlinspike": "M", "sliver": "S"}
 const SCALE := {"S": 0.7, "M": 0.9, "L": 1.15, "XL": 1.5, "X": 1.9}
 const TAGS := {"hauler": "Cargo haul", "courier": "Passenger run", "miner": "Mining team", "police": "Security patrol", "bandit": "Unregistered",
 	"patrol": "War patrol", "refugee": "Refugee ship", "salvager": "Salvage crew"}
@@ -186,6 +187,8 @@ func engage(a: Dictionary, wi: int):
 		o.aggro = true
 		o.home = o.p
 		o.a = float(w[1])
+		o.model = str(c.model)      # the same ship that was flying its beat
+		o.sc = float(c.sc)
 		o["npc"] = int(c.id)
 	for k in [lane_in, lane_out]:
 		if k.get(wi, -1) == int(a.id):

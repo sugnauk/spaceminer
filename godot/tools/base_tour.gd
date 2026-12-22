@@ -2,7 +2,8 @@ extends SceneTree
 ## Dev tool: many screenshots of your home base or a hangar in one run.
 ##   xvfb-run godot --path godot -s res://tools/base_tour.gd -- out_dir base full room:x:y:zoom ...
 ##   xvfb-run godot --path godot -s res://tools/base_tour.gd -- out_dir hangar HULL far:x:y:zoom ...
-## base: "full" buys every room first ("start" = a new base, "station" = a mining station you own); a stop is a
+## base: add "+SYSTEM" to stand in another location's base (full+2 the ice
+## one, +1 the clans', +20 the outlaws'). "full" buys every room first ("start" = a new base, "station" = a mining station you own); a stop is a
 ## room key and room tiles. hangar: HULL is a hull key ("-" = the starter)
 ## and x, y are deck tiles; add "home" to the hull (skiff+home) for your own
 ## hangar. claim: "own" is your own claim with every module on it, or give a
@@ -93,6 +94,10 @@ func enter():
 			o["home"] = true
 		g.exchange._swap(g.exchange.HANGAR, o)
 		return
+	var wh := what.split("+")
+	if wh.size() > 1 and mode == "base":
+		g.base.st().wi = g.universe.station_planet(int(wh[1]))
+		what = wh[0]
 	if what == "full":
 		g.S.credits = 1e6
 		for k in SHIPS:

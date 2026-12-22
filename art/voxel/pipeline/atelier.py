@@ -37,9 +37,7 @@ vx_at_paint_rack   shelves of paint tins in every colour, against a north wall
 vx_at_tool_cart    rolling tool cart: drawers, a toolbox, a cable reel
 (v0.184 the warm pass: the south wing in natural wood, more to live with)
 vx_at_floor_wood   a deck tile of warm wooden planks (normal voxels)
-vx_at_wall_wood / _window / _low / _low_side  wooden walls of the south
-                   wing: slatted panels over a dark wainscot, a window with
-                   a wooden frame and a sill of plants (normal voxels)
+(the wooden walls of the south wing are in walls.py)
 vx_at_bookshelf    tall wooden bookcase against a north wall: books, a
                    little plant, a model ship, a lamp
 vx_at_tree         an indoor olive tree in a big wooden planter
@@ -68,9 +66,6 @@ import kit_station as K  # noqa: E402
 import voxlib as V  # noqa: E402
 
 M = V.M
-TILE = 32           # fine voxels per deck tile
-
-
 def model(sx, sy, sz):
     m = V.Model(sx, sy, sz)
     m.extra["fine"] = 0.5
@@ -705,72 +700,6 @@ def build_floor_wood():
 # ------------------------------------------------------------ v0.184 warm pass
 
 
-def _wood_wall(m, h):
-    """Wooden wall face: a dark wainscot, slatted warm boards above, a cap."""
-    X, Y = K.xy(m)
-    m.box(-8, -2, 0, 8, 2, h - 1, "wood_warm2")
-    for i in range(m.sx):
-        x = X[i, 0]
-        mat = "wood_warm" if (int(math.floor(x + 8)) % 3) else "wood_warm2"
-        m.g[i, 0, min(h, 8):h] = M[mat]
-    m.g[:, 0, 0:min(h, 8)] = M["bark2"]
-    if h > 8:
-        m.g[:, 0, 7] = M["ochre2"]
-    m.g[:, :, h - 1] = M["bark"]
-
-
-def build_wall_wood():
-    m = V.Model(16, 4, 24)
-    _wood_wall(m, 24)
-    # a warm sconce in the middle of the tile
-    KI.face_cells(m, -1, 1, 15, 18, "lamp_amber")
-    KI.face_cells(m, -1.5, 1.5, 14, 15, "brass")
-    return m
-
-
-def build_wall_wood_window():
-    m = V.Model(16, 4, 24)
-    _wood_wall(m, 24)
-    X, _Y = K.xy(m)
-    cols = (X[:, 0] > -6) & (X[:, 0] < 6)
-    m.g[cols, 0:2, 9:20] = 0
-    rnd = random.Random(7)
-    for i in np.nonzero(cols)[0]:
-        for z in range(9, 20):
-            m.g[i, 2, z] = M["glass"] if ((z - 9) / 10.0 < 0.5 or rnd.random() < 0.3) else M["dark"]
-    for (x, z) in [(-4.5, 17), (-1.5, 13), (2.5, 18), (4.5, 12), (0.5, 16)]:
-        i, _j = K.idx(m, x, 0)
-        m.g[i, 2, z] = M["lamp_white"]
-    KI.face_cells(m, -1, 1, 9, 20, "wood_warm2", j=1)
-    KI.face_cells(m, -7, 7, 19, 20, "wood_warm2")
-    # the sill and its row of herbs
-    KI.face_cells(m, -7, 7, 8, 9, "wood_warm")
-    for x in (-5, -2, 1, 4):
-        i, _j = K.idx(m, x, 0)
-        m.g[i:i + 2, 0, 9] = M["ter_soil"]
-        m.g[i:i + 2, 0, 10] = M["leaf1" if x % 2 else "leaf2"]
-    return m
-
-
-def build_wall_wood_low():
-    m = V.Model(16, 4, 7)
-    m.box(-8, -2, 0, 8, 2, 6, "wood_warm2")
-    X, _Y = K.xy(m)
-    for i in range(m.sx):
-        if int(math.floor(X[i, 0] + 8)) % 3:
-            m.g[i, 0, 1:6] = M["wood_warm"]
-    m.g[:, :, 6] = M["bark"]
-    m.g[:, 0, 0] = M["bark2"]
-    return m
-
-
-def build_wall_wood_low_side():
-    a = build_wall_wood_low()
-    m = V.Model(4, 16, 7)
-    m.g = np.ascontiguousarray(a.g.transpose(1, 0, 2))
-    return m
-
-
 def build_bookshelf():
     """Tall wooden bookcase against a north wall, 2 tiles: four shelves of
     books in every colour, a trailing plant, a model ship, a reading lamp."""
@@ -1044,10 +973,6 @@ MODELS = {
     "vx_at_paint_arm_w": lambda: turn(build_paint_arm(), 3),
     "vx_at_paint_rack": build_paint_rack,
     "vx_at_tool_cart": build_tool_cart,
-    "vx_at_wall_wood": build_wall_wood,
-    "vx_at_wall_wood_window": build_wall_wood_window,
-    "vx_at_wall_wood_low": build_wall_wood_low,
-    "vx_at_wall_wood_low_side": build_wall_wood_low_side,
     "vx_at_bookshelf": build_bookshelf,
     "vx_at_tree": build_tree,
     "vx_at_planter": build_planter,

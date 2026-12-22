@@ -2,6 +2,36 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.249.0 (2026-12-22)
+
+- Every home base location now has its own character: Kepler Yard is brass, planting and star charts, Glacier Drift has heat pipes, frost and snowy pines, Ember Cut is riveted iron, gears and furnaces, and Gallows Rock is patched plates, neon and bottles.
+- Base rooms no longer mirror themselves. Corners, garden beds and lounges are dressed differently at each location, down to the timber of your quarters.
+- Base walls are rebuilt with real depth: lit coves, shelves, screens, planting, art, tool racks and windows, and low walls you can set things on.
+- Station, hangar and ship walls get the same treatment, with new vents, lamps, pipes, signs and screens.
+- All plants, furniture, lamps, posters and displays from the Decor shop are remade as finer voxel objects.
+
+## v0.248.0 (2026-12-22)
+
+- Police have their own ships: the Outrider, Exciseman, Bailiff, Truncheon and Magistrate, in white and blue with flashing beacons.
+- Pirates have their own ships: the Gaff, Flenser, Grapnel, Marlinspike, Undertow and Gallowglass. They ambush you, raid haulers and lead bounty gangs. In the Clans' own space you still meet Rustbanner raiders.
+- Bounty hunters who come for your head fly the Headsman, with its axe-blade bow.
+- Four new Vharr ships join the Swarm: the Sliver fighter, the blade-armed Shrike, the Mantle, which cloaks as it attacks, and the Cradle carrier.
+- The target card names these ships, they break up as themselves, and boarding one puts you on its own deck.
+
+## v0.247.0 (2026-12-22)
+
+- Each ship gun type has its own look on your hull, in every size: laser repeaters, autocannons with ammo drums, fanned scatterguns, coiled railguns and violet distortion cannons.
+- Guns kick back when they fire, and shots leave from the real barrels.
+- A railgun lights up from breech to muzzle as it charges.
+
+## v0.246.0 (2026-12-22)
+
+- Every planet now has debris fields: dead satellites among torn solar wings, spent engines, tanks, hull plates and pieces of station. Lawless space has the most.
+- Hold fire near a piece to cut it up with the salvage beam for metal, electronics and parts. Satellites hold their own components and sometimes a data core, and propellant tanks top up your thrusters.
+- A scanner ping charts debris fields on the minimap. One is always a short flight from the station.
+- New salvage contract: clear a debris field, and keep what you reclaim.
+- Working satellites now orbit near stations in patrolled space. You can steal one for better parts: hover beside it and keep holding fire. It is a crime, so check who is watching.
+
 ## v0.245.0 (2026-12-22)
 
 - Ships now blow up according to their size: fighters pop in a flash of burning metal, frigates burn and snap in two, and battleships and flagships burn along the hull before their reactor goes in a ring of fire.

@@ -1,11 +1,12 @@
 {
  "name": "vx_decor_chair_lounge",
  "voxel": 1.5,
- "w": 16,
- "h": 15,
+ "w": 34,
+ "h": 32,
  "pad": 1,
- "depth": 11,
+ "depth": 27,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

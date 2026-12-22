@@ -51,6 +51,30 @@ func styled(v, s: Dictionary) -> String:
 		name = FStyle.ship(str(s.fac), "frigate")
 	return name if v.has_sprite(name) else ""
 
+## Whose ship this is: "police", "pirate", "hunter", "vharr" (the Swarm's newer
+## broods) or "" for a fleet's.
+func crew(s: Dictionary) -> String:
+	if s.get("hunter", false):
+		return "hunter"
+	if s.get("police", false) and str(s.fac) == "concord":
+		return "police"          # the Clans and the Swarm police with their own ships
+	return "vharr" if str(s.fac) == "vharr" else str(s.get("crew", ""))
+
+## [model, scale] of a crew's own ship, or [] when it flies a fleet's.
+func crew_ship(v, s: Dictionary) -> Array:
+	var cs: Array = FStyle.crew_ship(crew(s), str(s.cls), int(s.get("id", 0)))
+	return cs if not cs.is_empty() and v.has_sprite(str(cs[0])) else []
+
+## What to call a ship: a crew's by its own name ("Grapnel"), else "".
+func crew_ship_name(s: Dictionary) -> String:
+	var cs: Array = FStyle.crew_ship(crew(s), str(s.cls), int(s.get("id", 0)))
+	return str(cs[0]).get_slice("_", 2).capitalize() if not cs.is_empty() else ""
+
+## Red and blue beacons on a police ship, one side then the other.
+func beacons(v, p: Vector2, a: float, r: float):
+	var port := fmod(float(g.time) * 2.2, 1.0) < 0.5
+	v.add_light(p + Vector2(0, r * (-0.3 if port else 0.3)).rotated(a), 16.0, 60.0, Color("#ff3b3b") if port else Color("#4aa8ff"), 1.1)
+
 ## Voxel pass (called from the voxel layer).
 func draw_voxel(v, wi: int):
 	var d = g.drawer
@@ -67,6 +91,7 @@ func draw_voxel(v, wi: int):
 			continue
 		var fac := str(s.fac)
 		var nm := styled(v, s)
+		var cs := crew_ship(v, s)
 		# a ship stunned by an ability rocks, spins and is knocked up off the
 		# plane (abilities.gd wobble, lift)
 		var sa: float = float(s.a) + (ab.wobble(s) if ab != null else 0.0)
@@ -77,6 +102,13 @@ func draw_voxel(v, wi: int):
 			if not s.get("disabled", false):
 				for e in v.anchor(str(s.model), "engine", s.p, sa, float(s.get("sc", 1.0))):
 					v.add_light(e - Vector2.from_angle(sa) * 6.0, 5.0, 40.0, glow(fac), 0.8)
+		elif not cs.is_empty():
+			v.put(str(cs[0]), s.p, sa, float(cs[1]), Color(0, 0, clampf(float(s.get("hit_t", 0.0)), 0.0, 1.0), 1), up)
+			var cd: Dictionary = FStyle.CREWS[crew(s)]
+			if not s.get("disabled", false):
+				g.vworld.crew_plumes(cd.plume, str(cs[0]), s.p, sa, 0.8, float(cs[1]))
+				if cd.get("beacons", false):
+					beacons(v, s.p, sa, v.size_of(str(cs[0])).y * float(cs[1]))
 		elif nm != "" and g.vworld.has_method("draw_ship"):
 			var hitf := clampf(float(s.get("hit_t", 0.0)), 0.0, 1.0)
 			g.vworld.draw_ship(v, fac, "turret" if str(s.cls) == "pdturret" else str(s.cls), s.p, sa, hitf, up)
@@ -100,7 +132,7 @@ func draw_voxel(v, wi: int):
 			v.put(wm, x.p, float(x.p.x) * 0.013, 1.0)
 	# job board salvage wrecks
 	for o in g.S.contracts.active:
-		if str(o.kind) == "salvage" and int(o.planet) == wi:
+		if str(o.kind) == "salvage" and int(o.planet) == wi and not o.has("sweep"):
 			var jm := salvage_model(o)
 			if d.visible(o.site, 80.0) and not d.behind(o.site) and v.has_sprite(jm):
 				v.put(jm, o.site, float(o.id) * 0.7, 1.4)
