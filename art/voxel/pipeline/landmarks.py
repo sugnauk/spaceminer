@@ -658,9 +658,8 @@ def build_forge():
         m.g[ch, D - 1] = M["gunmetal2"]
         m.g[ch & ~inner, D - 1] = M["ember"]
         m.g[ch & ~inner, D] = M["gunmetal2"]
-        m.g[inner, D - 2] = M["furnace"]
+        m.g[inner, D - 2] = M["liq_lava"]
         m.g[inner, D - 1] = 0
-        m.g[inner & (np.abs(across) < 0.8), D - 2] = M["molten"]
         return ch
     # molten channels: crucible -> casting beds, and a cross channel
     chs = channel((CX, CY), (34, 24)) | channel((CX, CY), (34, -20)) | channel((CX, CY), (-14, -34))
@@ -685,9 +684,8 @@ def build_forge():
     m.paint_top(K.disc_mask(m, CX, CY, 13.6) & ~K.disc_mask(m, CX, CY, 12.4), "orange")
     m.carve(K._cyl_mask(m, CX, CY, 10.6, 16, m.sz))
     pool = K.disc_mask(m, CX, CY, 10.6)
-    m.paint_top(pool, "furnace")
+    m.paint_top(pool, "liq_lava")
     Rr = np.hypot(X - CX, Y - CY)
-    m.paint_top(pool & (Rr < 7.5) & (np.sin(X * 0.9) + np.cos(Y * 1.1) > -0.6), "molten")
     m.paint_top(pool & (Rr > 9.5), "ember")
     # crust islands on the pool
     for (dx, dy) in ((-3, 2), (4, -3), (1, 5)):
