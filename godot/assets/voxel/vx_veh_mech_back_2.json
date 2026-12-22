@@ -2,7 +2,7 @@
  "name": "vx_veh_mech_back_2",
  "voxel": 1.5,
  "w": 84,
- "h": 52,
+ "h": 48,
  "pad": 2,
  "depth": 31,
  "volume_atlas": true,
