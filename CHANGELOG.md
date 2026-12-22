@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.255.1 (2026-12-22)
+
+- Waves show the Doppler effect: they bunch up ahead of whoever wades and stretch out behind, and pile up on the upstream side of stones in a stream.
+
 ## v0.255.0 (2026-12-22)
 
 - Walk around aboard the motherships and war bases: the lift from your berth now comes out on their own decks, laid out to match the ship you see from space.
