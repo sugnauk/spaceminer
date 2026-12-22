@@ -7,6 +7,7 @@ const Refit := preload("res://src/core/refit.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 const Page := preload("res://src/ui/page_kit.gd")
 const Kiosk := preload("res://src/ui/kiosk.gd")
+const Items := preload("res://src/stations/shop_items.gd")
 
 var ui: UI
 var g
@@ -25,7 +26,8 @@ func build_upgrades():
 	ui.body.add_child(ui.wrap_lbl("Upgrades improve your own ship and the whole fleet. Costs grow per level.", 8, ui.C_DIM, 600))
 	var remote: bool = ui.remote_shop()
 	if remote:
-		ui.body.add_child(ui.guide_note("outfit", "Upgrades"))
+		ui.body.add_child(ui.guide_note("outfit", "Engine, cargo, fuel, range and fleet power upgrades"))
+		ui.body.add_child(ui.guide_note("outfit2", "Mining, tractor, sales and drone upgrades"))
 	var grid := GridContainer.new()
 	grid.columns = 2 if ui.content_size().x > 760.0 else 1
 	grid.add_theme_constant_override("h_separation", 8)
@@ -64,7 +66,7 @@ func _upgrade_card(u: Dictionary, remote: bool, w: float) -> PanelContainer:
 	v.add_child(LevelPips.new(lvl, mx, col))
 	v.add_child(ui.wrap_lbl(str(u.desc), 8, ui.C_DIM, w - 90.0))
 	if not maxed:
-		var nx: Label = ui.lbl(("Next level: " if remote else "") + ptxt + (" at the Outfitter" if remote else ""), 8, ui.C_GOLD)
+		var nx: Label = ui.lbl(("Next level: " if remote else "") + ptxt + (" at " + g.exchange.zone_name(Items.upgrade_zone(str(u.key))) if remote and g.exchange != null else ""), 8, ui.C_GOLD)
 		if not remote:
 			var b := ui.btn("Buy  " + ptxt, func(): g.buy_upgrade(u.key), not g.industry.can_pay(cost, um), g.industry.missing_text(cost, um), 8)
 			v.add_child(b)

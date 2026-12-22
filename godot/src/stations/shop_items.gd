@@ -100,6 +100,11 @@ const SLOT_PART := {"weapon": "laser", "tractor": "tractor", "scanner": "range",
 const SLOT_NAME := {"weapon": "Mining tool", "tractor": "Tractor", "scanner": "Scanner", "cargo": "Cargo bay", "engine": "Engine",
 	"reactor": "Reactor", "cooling": "Cooling", "aux": "Auxiliary", "bay": "Drone bay"}
 const UP_FLIGHT := ["engine", "cargo", "fuel", "range", "fleetPower"]
+
+## The shop that sells a ship upgrade: flight ones at the Outfitter, the rest at Outfitter Mining.
+static func upgrade_zone(key: String) -> String:
+	return "outfit" if UP_FLIGHT.has(key) else "outfit2"
+
 ## Shops with a catalogue terminal, and the gear slots each one sells.
 const CATALOGUE := {"outfit": [], "outfit2": [], "gear": ["weapon", "tractor", "scanner"],
 	"systems": ["cargo", "engine", "reactor", "cooling", "aux", "bay"], "fleet": [], "modules": []}
@@ -407,7 +412,7 @@ func catalogue(zone: String) -> Array:
 	match zone:
 		"outfit", "outfit2":
 			for u in g.db.data.UP:
-				if UP_FLIGHT.has(str(u.key)) == (zone == "outfit"):
+				if upgrade_zone(str(u.key)) == zone:
 					out.append({"kind": "upgrade", "key": str(u.key)})
 		"gear", "systems":
 			for s in CATALOGUE[zone]:

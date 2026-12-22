@@ -81,6 +81,7 @@ const GROUPS := {
 	"ground": "res://src/tests/tests_ground.gd",
 	"missions": "res://src/tests/tests_missions.gd",
 	"offers": "res://src/tests/tests_offers.gd",
+	"streets": "res://src/tests/tests_streets.gd",
 	"side": "res://src/tests/tests_side.gd",
 	"marks": "res://src/tests/tests_marks.gd",
 	"flagship": "res://src/tests/tests_flagship.gd",
@@ -1775,6 +1776,12 @@ func test_exchange():
 	ok(not ex.can_buy(), "no buying away from an exchange")
 	var adv: Array = ex.advice()
 	ok(not adv.is_empty() and adv.size() <= 6 and str(adv[0].title) != "" and str(adv[0].shop) != "", "the buyer's guide has advice")
+	var Items := preload("res://src/stations/shop_items.gd")
+	for u in g.db.data.UP:
+		var zone: String = Items.upgrade_zone(str(u.key))
+		ok(Items.new(g).catalogue(zone).any(func(it): return str(it.key) == str(u.key)), "%s sells %s" % [zone, u.key])
+		for a in adv:
+			ok(not str(a.title).begins_with(str(u.name)) or str(a.zone) == zone, "the guide sends you to the shop that sells %s" % u.key)
 	ok(ex.route_to("yard") and g.ship.autopilot and g.waypoint.distance_to(ex.entry_of(ex.spots(0)[0])) < 1.0, "a buy button routes the autopilot to the exchange")
 	ok(ex.dock() and ex.inside() and ex.in_hangar() and not ex.can_buy(), "docking lands you in a hangar bay; no shopping there")
 	var hg = ex.node

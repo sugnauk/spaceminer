@@ -45,6 +45,7 @@ const Mech := preload("res://src/planets/mech.gd")
 const WEATHER_SHADER := preload("res://shaders/weather.gdshader")
 const PadFly := preload("res://src/planets/pad_fly.gd")
 const Gear := preload("res://src/art/landing_gear.gd")
+const StreetJobs := preload("res://src/planets/street_jobs.gd")
 var pfly = null                  # v0.181 the flown final approach or lift-off here (pad_fly.gd)
 
 const SF_ZOOM := 3.0             # a little further out than the stations (3.4)
@@ -102,6 +103,7 @@ var fauna = null                  # ... and lives here (wildlife.gd)
 var survey = null                 # a field survey's marks (survey.gd)
 var water = null                  # rivers, streams and puddles: what they mirror, who wades in them (art/liquid.gd)
 var keepers: Array = []           # v0.94 shopkeepers behind the city counters
+var street = null                 # a job in a city's streets: tail, chase, witness (street_jobs.gd)
 var night := {}                   # missions play item 7: a night job's flares and sight (night_ops.gd)
 var ships: Array = []             # ... dropships coming down, sitting, lifting off (dropships.gd)
 var xfil := {}                    # ... the way out: their reaction force, your engines spooling
@@ -202,6 +204,8 @@ func setup(game, o := {}):
 	if depth != null:
 		vox.view_tan = tan(deg_to_rad(VIEW_DEG))
 		depth.build()
+	if StreetJobs.wants(self):
+		street = StreetJobs.new(self)
 	Dropships.setup(self)
 	NightOps.setup(self)
 	SiteOffer.setup(self)
@@ -766,6 +770,8 @@ func generate():
 		# over the site's trouble spots, with the tier's share of heavies,
 		# snipers and drones
 		n_extra = tier * 2 + maxi(0, tier - 3) * 2     # Veteran and Elite bring a crowd
+	if StreetJobs.TYPES.has(str(contract.get("type", ""))):
+		hostile = false             # nobody has drawn a gun yet (street_jobs.gd)
 	if str(contract.get("type", "")) == "hunt":
 		hostile = false             # the animals have the place to themselves (hunting.gd)
 	if str(contract.get("type", "")) == "survey":
@@ -1156,7 +1162,12 @@ func step_ok(from: Vector2, to: Vector2, r: float) -> bool:
 
 ## On foot (everyone): a blizzard drags at your boots (weather.gd).
 func move(p: Vector2, step: Vector2, r: float) -> Vector2:
-	p = _move(p, step * Weather.walk_mult(str(wx.kind), float(wx.strength)), r)
+	step *= Weather.walk_mult(str(wx.kind), float(wx.strength))
+	# a long step (running at a low frame rate) is several short ones: taken
+	# whole it is too much of a climb for a short flight of stairs
+	var n := ceili(step.length() / 3.0)
+	for _k in range(n):
+		p = _move(p, step / n, r)
 	var q: Vector2 = flora.nudge(p, r)          # round the trunks
 	return q if q == p or (not blocked(q, r) and step_ok(p, q, r)) else p
 
@@ -1175,6 +1186,8 @@ func los(a: Vector2, b: Vector2) -> bool:
 	var top := maxf(elev(a), elev(b)) + SEE_OVER
 	var d := b - a
 	var n := int(d.length() / 8.0) + 1
+	if bool(map.get("whole", false)):
+		return _city_los(a, d, n, top)
 	for i in range(1, n):
 		var q := a + d * (float(i) / n)
 		if not floor_at(q) and Gen.tile_of(q).y >= Gen.H - Gen.EDGE:
@@ -1182,6 +1195,36 @@ func los(a: Vector2, b: Vector2) -> bool:
 		if elev(q) > top:
 			return false
 		for s in solids:
+			if s.has_point(q):
+				return false
+	return true
+
+## The same in a whole city, whose thousands of solids are filed by small
+## cells: only the ones along the line are looked at.
+const SIGHT_CELL := 96.0
+var sight_cells := {}
+var sight_n := -1
+
+func _city_los(a: Vector2, d: Vector2, n: int, top: float) -> bool:
+	if sight_n != solids.size():
+		sight_n = solids.size()
+		sight_cells = {}
+		for s: Rect2 in solids:
+			for y in range(floori(s.position.y / SIGHT_CELL), floori(s.end.y / SIGHT_CELL) + 1):
+				for x in range(floori(s.position.x / SIGHT_CELL), floori(s.end.x / SIGHT_CELL) + 1):
+					sight_cells.get_or_add(Vector2i(x, y), []).append(s)
+	var south := float(Gen.H - Gen.EDGE) * T
+	var cell := Vector2i(-9, -9)
+	var here: Array = []
+	for i in range(1, n):
+		var q := a + d * (float(i) / n)
+		if q.y >= south or elev(q) > top:
+			return false
+		var c := Vector2i(floori(q.x / SIGHT_CELL), floori(q.y / SIGHT_CELL))
+		if c != cell:
+			cell = c
+			here = sight_cells.get(c, [])
+		for s: Rect2 in here:
 			if s.has_point(q):
 				return false
 	return true
@@ -1203,7 +1246,7 @@ func _process(dt: float):
 			_ride_step(dt)
 		elif driving():
 			mech.drive(dt)
-		else:
+		elif street == null or not street.leaping(dt):
 			step_player(dt)
 	for e in enemies:
 		if not e.dead and not calm and pfly == null:
@@ -1212,6 +1255,8 @@ func _process(dt: float):
 	step_bullets(dt)
 	step_nades(dt)
 	step_npcs(dt)
+	if street != null and pfly == null:
+		street.step(dt)
 	if talk != null:
 		talk.step(dt, player.p, npcs, leaving or modal != null or pfly != null or driving() or near is Dictionary)
 	fauna.step(dt)
@@ -1296,6 +1341,8 @@ func step_npcs(dt: float):
 		n.moving = false
 		if whole and absf(n.p.x - player.p.x) > 1100.0:
 			continue                    # across the city, out of sight
+		if street != null and street.npc(n, dt):
+			continue                    # running for cover
 		n.wait = float(n.wait) - dt
 		if float(n.wait) <= 0.0:
 			n.to = map.focus + Vector2(rng.randf_range(-20, 20) * T, rng.randf_range(-6, 4) * T)
@@ -1326,6 +1373,8 @@ func fire() -> bool:
 	return super.fire()
 
 func wild_shot(b: Dictionary, q: Vector2):
+	if street != null:
+		street.shot(b, q)
 	if fauna.hunt != null:
 		fauna.hunt.shot(b, q)
 
@@ -1357,6 +1406,21 @@ func wild_blast(p: Vector2, r: float, dmg: float):
 	if fauna.hunt != null:
 		fauna.hunt.blast(p, r, dmg)
 
+func explode(p: Vector2, by_player: bool, r: float = NADE.r, dmg: float = NADE.dmg, gun := ""):
+	super(p, by_player, r, dmg, gun)
+	if street != null and by_player:
+		street.blast(p, r, dmg)
+
+func pace_mult() -> float:
+	return super() * (street.pace() if street != null else 1.0)
+
+## A street job's people know the whole city's streets (street_nav.gd).
+func path_to(a: Vector2, b: Vector2) -> Array:
+	if street == null:
+		return super(a, b)
+	var r: Array = street.nav.route(a, b)
+	return r if not r.is_empty() else [b]
+
 func grenade() -> bool:
 	if driving():
 		return false
@@ -1368,6 +1432,8 @@ func grenade() -> bool:
 func melee() -> bool:
 	if driving():
 		return false
+	if street != null and not dead and street.strike():
+		return true
 	if nofire:
 		fire()
 		return false
@@ -1426,6 +1492,12 @@ func roll():
 	if driving():
 		return
 	super()
+
+func draw_enemy(v, e: Dictionary):
+	if e.has("street") and street != null and not e.get("surrendered", false):
+		street.draw_foe(v, e)
+	else:
+		super(v, e)
 
 ## strapped into the mech, shots hit it instead of you.
 func hurt_player(dmg: float, from: Vector2, air := false):
@@ -1531,6 +1603,8 @@ func check_objective():
 	if objective.done or SiteOffer.holds(self):
 		return
 	match str(objective.kind):
+		"street":
+			return                  # it says when it is over (street_jobs.gd)
 		"clear":
 			objective.done = alive() == 0
 		"bounty":
@@ -1564,6 +1638,8 @@ func _box_done() -> bool:
 func objective_text() -> String:
 	if str(objective.kind) == "none":
 		return ""
+	if str(objective.kind) == "street":
+		return street.text()
 	if objective.done:
 		if bool(objective.get("raid", false)):
 			return ""
@@ -1613,6 +1689,8 @@ func update_near():
 		prompt = survey.prompt(keep.ref, true)
 		return
 	if SiteOffer.near(self):
+		return
+	if street != null and street.near():
 		return
 	if SiteTwist.near(self):
 		return            # a downed pilot (the distress twist)
@@ -1692,6 +1770,8 @@ func interact():
 		return
 	acts.used(near)
 	match str(near.kind):
+		"street":
+			street.use(near)
 		"sf_mech":
 			mech.board()
 		"sf_revive":
@@ -1972,6 +2052,8 @@ func draw_room(v):
 		survey.draw(v)
 	if mech != null:
 		mech.draw(v)
+	if street != null:
+		street.draw(v)
 	for e in enemies:
 		if not e.dead and visible_at(e.p, 30.0):
 			draw_enemy(v, e)
@@ -1983,6 +2065,8 @@ func draw_room(v):
 	draw_booms(v)
 	for n in npcs:
 		if visible_at(n.p, 30.0):
+			if street != null and street.draw_npc(v, n):
+				continue
 			var base := str(n.model)
 			if base == "folk":
 				var near_you: bool = player.p.distance_to(n.p) < 46.0
@@ -2000,7 +2084,7 @@ func draw_room(v):
 			acts.person(v, a, ground_lift(a.p), a.p.y + 0.1)
 	if not dead and not driving() and pfly == null and ride.is_empty():
 		var pose := player_pose()
-		var lift := ground_lift(player.p) + player_bob(pose)
+		var lift: float = ground_lift(player.p) + player_bob(pose) + (street.lift() if street != null else 0.0)
 		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, player.p.y + 0.1, pose, {}, feel.your_kick())
 	feel.draw(v)
 	acts.draw(v)
@@ -2114,6 +2198,8 @@ func draw_shade():
 			_shadow(a.p, 11.0)
 	if not crew.is_empty() and not crew.get("carried", false):
 		_shadow(crew.p, 11.0)
+	if street != null:
+		street.shade()
 	if mech != null and visible_at(mech.p, 60.0):
 		_shadow(mech.p, 28.0, 0.9)
 	Dropships.shade(self)
@@ -2142,6 +2228,8 @@ func draw_fx():
 			g.bosses.name_tag(fx_node, e, top, t)
 	if fauna.hunt != null:
 		fauna.hunt.bars(fx_node, vt)
+	if street != null:
+		street.fx()
 	if survey != null:
 		survey.draw_fx(fx_node, vt)
 	# the pad ring under your ship's ramp, so you can always find the way home
@@ -2173,6 +2261,8 @@ func feed_suit():
 	var lines: Array = []
 	if not contract.is_empty():
 		lines.append([objective_text(), Style.GOLD if objective.done else Color("#a7e2d6")])
+		if street != null:
+			lines.append_array(street.hud())
 		lines.append_array(SiteOffer.hud(self))
 		lines.append_array(SiteTwist.hud(self))
 		lines.append_array(Dropships.hud(self))
@@ -2219,6 +2309,8 @@ func feed_suit():
 ## way down the street (the exchange's neon signs, in the open air).
 func draw_hud():
 	super()
+	if street != null:
+		street.over_hud()
 	if (str(map.get("kind", "")) != "city" and not bool(map.get("shops", false))) or g.ui == null or g.ui.ui_caps == null:
 		return
 	var f: Font = g.ui.ui_caps

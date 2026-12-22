@@ -8,13 +8,22 @@ extends Node
 ## owner's, and yours takes over when a giant is about to go. In peace a
 ## theme plays PLAYS times and then rests, and audio.gd's older layered beds
 ## fill the gap; they duck by lead().
-## sting() plays one of the seven-second calls over everything.
+## Missions, planets and cities have music of their own (tools/score_places.py):
+##   * site_piece() picks a job's (MISSIONS, three loops like a clan's) or the
+##     ground's (LANDS, city_<shape>). A job's leads while you sneak and wait;
+##     clan soldiers bring their own theme once they fight, everyone else
+##     leaves it playing and it swells.
+##   * A named boss plays "named_<key>" over anything else.
+##   * A contract can ask for a piece with `music`, and a scene can raise the
+##     heat with `music_heat` (derelict.gd).
+##   * Planets and cities take turns with their owner's theme, as space does.
+## sting() plays one of the short calls over everything.
 ## The state is plain numbers, so tests read it with no sound device.
 
 const DIR := "res://assets/music/score/"
 const THEMES := ["you", "concord", "vharr", "rust", "oruun", "outlaw"]
 const PARTS := ["calm", "war", "peak"]
-const STINGS := ["concord", "vharr", "rust", "oruun", "outlaw", "you", "city", "victory", "defeat", "titan", "war_vharr", "war_concord", "war_rust"]
+const STINGS := ["concord", "vharr", "rust", "oruun", "outlaw", "you", "city", "victory", "defeat", "titan", "war_vharr", "war_concord", "war_rust", "boss", "offer", "done", "lost"]
 ## Pieces of the story, beside the clans' themes: the files of each one's
 ## parts, the first always heard. cue() says when they play.
 const STORY := {
@@ -40,6 +49,24 @@ const ADD := ["lanes", "heart", "sketh"]      # stage n plays parts 0 to n toget
 const STAGED := ["lanes", "eve", "crown", "heart", "sketh", "held", "home", "trap", "breakaway", "homecoming"]
 const ONCE := ["home", "trap", "breakaway", "homecoming"]     # played through once, then silence
 const NO_REST := ["brood", "escape", "choice", "hunters"]
+## Three locked loops each, like THEMES.
+const MISSIONS := ["followed", "runner", "rooflines", "cold", "pressure", "line", "game"]
+## The bosses' tune: the same three loops, with one more on their own instrument (bosses.gd TABLE).
+const BOSSES := ["ivy", "dax", "tinman", "vesna", "king", "keeper", "malo", "vale", "marshal", "greenwing", "thorn", "warden"]
+## A calm loop for each family of biomes (biomes.gd LANDS).
+const LANDS := {
+	"green": ["meadow", "woodland", "savanna", "marsh", "beach", "jungle", "oasis"], "desert": ["desert", "badlands", "ironwood"],
+	"fire": ["ashland", "emberwood", "fungal", "mire"], "ice": ["snowfield", "taiga", "tundra"], "glass": ["crystal", "glowwild"], "airless": ["barrens", "hollows"]}
+## Whose job plays what: by contract type first, then by the kind of place
+## (site_layout.gd themes, wilds.gd kinds). A safe chamber has no music.
+const JOB_MUSIC := {"tail": "followed", "witness": "followed", "chase": "runner", "rooftop": "rooflines", "defend": "line", "raid_defend": "line", "hunt": "game", "beam": ""}
+const SITE_MUSIC := {"derelict": "cold", "cave": "cold", "prison": "cold", "facility": "pressure", "bunker": "pressure", "outpost": "line"}
+const OVER := ["you", "escape", "hunters", "runner", "line", "game"]     # these take over a fight that is already playing
+const LAST_LEGS := 0.35        # a boss's health when their music goes to full force
+const BIG_GAME := 240.0        # health of an animal that gets the full force
+const GAME_R := 620.0          # one this close, and hunting you
+const CityForm := preload("res://src/planets/city_form.gd")
+const Biomes := preload("res://src/planets/biomes.gd")
 const DB := -1.5
 const OFF := -60.0
 const UP := 1.4                # heat gained a second
@@ -82,11 +109,26 @@ var duck := 1.0                # the themes stand back for a sting
 func _init(audio):
 	au = audio
 	g = audio.g
-	for k in THEMES + STORY.keys():
+	for k in THEMES + STORY.keys() + MISSIONS + BOSSES.map(func(b): return "named_" + b) + LANDS.keys().map(func(l): return "land_" + l) + CityForm.FORMS.keys().map(func(c): return "city_" + c):
 		mix[k] = 0.0
+
+## The files of a piece's parts.
+static func files_of(k: String) -> Array:
+	if STORY.has(k):
+		return STORY[k]
+	if k.begins_with("named_"):
+		return ["named_calm", "named_war", "named_peak", k]
+	if ground_piece(k):
+		return [k]
+	return PARTS.map(func(q): return "%s_%s" % [k, q])
+
+static func ground_piece(k: String) -> bool:
+	return k.begins_with("land_") or k.begins_with("city_")
 
 func _ready():
 	caller = player()
+	if g.get("bus") != null:
+		g.bus.contract.connect(on_contract)
 	for k in STINGS:
 		var path := DIR + "sting_%s.ogg" % k
 		if ResourceLoader.exists(path):
@@ -109,7 +151,7 @@ func player() -> AudioStreamPlayer:
 func theme_player(k: String) -> AudioStreamPlayer:
 	if not players.has(k):
 		var s := AudioStreamSynchronized.new()
-		var files: Array = STORY.get(k, PARTS.map(func(q): return "%s_%s" % [k, q]))
+		var files := files_of(k)
 		s.stream_count = files.size()
 		for i in range(files.size()):
 			var o = load(DIR + "%s.ogg" % files[i])
@@ -208,17 +250,26 @@ func on_foot(room) -> Dictionary:
 			return {"heat": 3.0, "foe": "escape"}
 		return {"heat": 2.0 if room.alarm else 0.0, "foe": "brood" if room.alarm else ""}
 	var me: Vector2 = room.player.p
+	var piece := site_piece(room)
+	var boss := {}
+	var runs := false
 	for e in room.enemies:
 		if e.dead:
 			continue
 		var h := 0.0
 		if str(e.state) == "fight":
 			h = 2.0
+			if str(e.get("named", "")) in BOSSES and not e.get("surrendered", false):
+				boss = e
+			runs = runs or e.get("vip", false) or e.get("runner", false)
 		elif str(e.state) == "patrol" and me.distance_to(e.p) < FOOT_R:
 			h = 1.0
 		out.heat = maxf(float(out.heat), h)
+	if not boss.is_empty():
+		return {"heat": 3.0 if float(boss.hp) < float(boss.max_hp) * LAST_LEGS else 2.0, "foe": "named_" + str(boss.named)}
 	if "fin" in room and not (room.fin as Dictionary).is_empty():
 		out.heat = 3.0
+	var fight := float(out.heat) >= 2.0
 	if float(out.heat) > 0.0:
 		var m = room.get("mission")
 		if m is Dictionary:
@@ -227,7 +278,70 @@ func on_foot(room) -> Dictionary:
 				out.foe = str(FOES.get(str(m.get("foe", "")), "outlaw"))
 		else:
 			out.foe = "outlaw"
+	if runs:
+		return {"heat": 3.0, "foe": "runner"}       # someone is making for the way out
+	if last_wave(room):
+		return {"heat": 3.0, "foe": "line"}
+	if not fight:
+		var beast := stalked(room)
+		if beast > 0.0:
+			return {"heat": beast, "foe": "game"}
+	if piece in MISSIONS:
+		var raised := float(room.get("music_heat")) if "music_heat" in room else 0.0
+		if "sec" in room and bool(room.sec.get("alarm", false)):
+			raised = maxf(raised, 2.0)
+		if raised > float(out.heat):
+			out.heat = raised
+		if float(out.heat) > 0.0 and (not fight or str(out.foe) == "outlaw"):
+			out.foe = piece
+			if fight and piece == "cold":
+				out.heat = 3.0          # its middle part is only a drum a long way off
 	return out
+
+## The last wave of a defence is on you.
+static func last_wave(room) -> bool:
+	var o = room.get("objective")
+	return o is Dictionary and str(o.get("kind", "")) == "defend" and int(o.get("wave", 0)) > 0 and int(o.wave) >= int(o.get("waves", 99)) and not bool(o.get("done", false)) and room.enemies.any(func(e): return not e.dead)
+
+## An animal is hunting you on a planet: 2, or 3 for a big one.
+static func stalked(room) -> float:
+	var fa = room.get("fauna")
+	if fa == null or fa.get("hunt") == null:
+		return 0.0
+	var h := 0.0
+	for a in fa.beasts:
+		if a.has("hp") and a.temper == "hunter" and not a.st in ["calm", "leave"] and (a.p as Vector2).distance_to(room.player.p) < GAME_R:
+			h = maxf(h, 3.0 if a.get("alpha", false) or float(a.max) >= BIG_GAME else 2.0)
+	return h
+
+## The music of an on-foot scene: its job's, else the ground's ("" for none).
+static func site_piece(room) -> String:
+	if not "enemies" in room or bool(room.get("ship_mode")):
+		return ""
+	var land: bool = "contract" in room and "site" in room
+	var m = room.get("contract") if land else room.get("mission")
+	if m is Dictionary:
+		var k := str(m.get("music", JOB_MUSIC.get(str(m.get("type", "")), "-")))
+		if k != "-":
+			return k
+	if not land:
+		var p = room.get("plan")
+		return str(SITE_MUSIC.get(str(p.get("theme", "")), "")) if p is Dictionary else ""
+	var o = room.get("objective")
+	if o is Dictionary and bool(o.get("raid", false)):
+		return "line"                 # they came for your land
+	var kind := str(room.map.get("kind", room.site.get("kind", "")))
+	if kind == "city":
+		return "city_" + CityForm.form_of(room.site)
+	if kind in ["cave", "bunker"]:
+		return str(SITE_MUSIC[kind])
+	return land_piece(Biomes.key_of(room.site))
+
+static func land_piece(biome: String) -> String:
+	for k in LANDS:
+		if biome in LANDS[k]:
+			return "land_" + k
+	return ""
 
 ## A fight of the story's with music of its own: running shells in to the
 ## Steadfast Accord, and the pack that came for the song.
@@ -260,8 +374,7 @@ func choosing() -> bool:
 	var q: Dictionary = g.story.waiting()
 	return not q.is_empty() and (q.options as Array).any(func(b): return b.has("war"))
 
-## Whose place this is: "" where the beds play alone (derelicts, bunkers and
-## other sites that are meant to be lonely).
+## Whose place this is: "" where the beds play alone.
 func place_theme() -> String:
 	if g.S.is_empty():
 		return ""
@@ -290,10 +403,7 @@ func place_theme() -> String:
 		var room = g.scenes.get("mode_node")
 		if room != null and is_instance_valid(room) and "fuse" in room and "squads" in room:
 			return "brood"
-		room = g.sites.scene()
-		if room != null and is_instance_valid(room):
-			return faction_theme(str(room.site.get("faction", "")))
-		return ""
+		return site_piece(room) if room != null and is_instance_valid(room) else ""
 	return "space"
 
 ## The theme for now: a fight's first, then the place's.
@@ -302,6 +412,10 @@ func cast() -> String:
 		return foe
 	if home == "space":
 		return space_theme()
+	if ground_piece(home) and turn % 2 == 1:
+		var room = g.sites.scene()
+		var own := faction_theme(str(room.site.get("faction", ""))) if room != null and is_instance_valid(room) else ""
+		return own if own != "" else home
 	return home
 
 ## In open space: near a mothership hers, else yours and the owner's by turns.
@@ -392,7 +506,7 @@ func step(dt: float):
 	if heat > 0.0:
 		rest = 0.0
 		played = 0.0
-	elif theme != "" and rest <= 0.0 and not theme in NO_REST:
+	elif theme != "" and rest <= 0.0 and not theme in NO_REST and not theme in MISSIONS:
 		played += dt
 		if played >= length(theme) * PLAYS - FADE:
 			rest = REST
@@ -409,7 +523,9 @@ func look(r: Dictionary, place: String):
 	want = float(r.heat)
 	if want >= 1.0:
 		# one fight, one theme: a mixed crowd doesn't make it jump about
-		if str(r.foe) != "" and (foe == "" or str(r.foe) in ["you", "escape", "hunters"] or (want >= 2.0 and hold <= 0.0)):
+		if str(r.foe) != "" and (foe == "" or str(r.foe) in OVER or str(r.foe).begins_with("named_") or (want >= 2.0 and hold <= 0.0)):
+			if str(r.foe).begins_with("named_") and foe != str(r.foe):
+				sting("boss")
 			foe = str(r.foe)
 		if want >= 2.0:
 			hold = HOLD
@@ -444,7 +560,7 @@ func _sound(k: String):
 		return                    # on its way out, as it was
 	var v := layers(k, stage_n, p.stream.stream_count) if k == on_stage else parts(heat)
 	for i in range(p.stream.stream_count):
-		p.stream.set_sync_stream_volume(i, maxf(OFF, au.lin(float(v[i]) if p.stream.stream_count > 1 else 1.0)))
+		p.stream.set_sync_stream_volume(i, maxf(OFF, au.lin(float(v[i]) if p.stream.stream_count > 1 and i < v.size() else 1.0)))
 
 ## One of STINGS over the music, which stands back for it.
 func sting(k: String):
@@ -454,3 +570,12 @@ func sting(k: String):
 	call_t = calls[k].get_length()
 	caller.stream = calls[k]
 	caller.play()
+
+## A job ended: a short call, unless another is playing or a scene has the music.
+func job(ok: bool):
+	if call_t <= 0.0 and on_stage == "":
+		sting("done" if ok else "lost")
+
+func on_contract(info: Dictionary):
+	if str(info.get("state", "")) in ["done", "failed"] and not info.get("hidden", false):
+		job(str(info.state) == "done" or bool(info.get("paid", false)))

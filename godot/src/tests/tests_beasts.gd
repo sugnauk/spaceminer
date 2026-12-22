@@ -361,6 +361,8 @@ func test_beasts_at_work():
 		var wild: Array = sc.fauna.beasts.filter(func(a): return a.has("hp") and a.temper == "hunter")
 		if not wild.is_empty():
 			came[how] += 1
+			if came[how] == 1:
+				_hunted_music(sc, wild[0])
 			if how == "hard" and not sc.enemies.is_empty():
 				both = [sc, wild[0]]
 				if tried.hard >= 6:
@@ -386,3 +388,19 @@ func test_beasts_at_work():
 	sc.fauna.hunt.grazed({"p": a.p - Vector2(20, 0), "v": Vector2(600, 0), "dmg": 5.0}, a.p + Vector2(20, 0))
 	ok(a.hp < hp0 and int(a.hits) == 0, "their rounds hurt it and don't spoil your hide")
 	g.scenes.exit({})
+
+## The ground's music, and the hunt's once something is after you (core/score.gd).
+func _hunted_music(sc, a: Dictionary):
+	var sr = g.audio.score
+	var k: String = sr.place_theme()
+	ok(k.begins_with("land_") or k in sr.MISSIONS, "the ground or the job has music (%s)" % k)
+	var old: Array = [a.p, a.st, sc.enemies]
+	sc.enemies = []
+	ok(sr.stalked(sc) == 0.0 or a.st != "calm", "a calm animal doesn't stir it")
+	a.p = sc.player.p + Vector2(100, 0)
+	a.st = "hunt"
+	var r: Dictionary = sr.read()
+	ok(str(r.foe) == "game" and float(r.heat) >= 2.0, "one that hunts you does (%s)" % str(r))
+	a.p = old[0]
+	a.st = old[1]
+	sc.enemies = old[2]
