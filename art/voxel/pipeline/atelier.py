@@ -44,7 +44,6 @@ vx_at_bookshelf    tall wooden bookcase against a north wall: books, a
                    little plant, a model ship, a lamp
 vx_at_tree         an indoor olive tree in a big wooden planter
 vx_at_planter      a long wooden planter of ferns and flowers
-vx_at_aquarium     a lit fish tank on a wooden cabinet
 vx_at_hearth       a dark hearth with a long bed of flame under a wooden mantel
 vx_at_media        a low console with its holo screen up, against a sofa's view
 vx_at_music        a music deck on a low console, to stand along a sofa's back
@@ -785,33 +784,6 @@ def build_planter():
     return m
 
 
-def build_aquarium():
-    """A lit fish tank, 2 tiles, on a wooden cabinet: blue water, sand,
-    weed and a few bright fish."""
-    m = model(64, 22, 54)
-    x, y, z = m._grid()
-    m.fill((np.abs(x) < 31) & (np.abs(y) < 10) & (z < 20), "wood_warm2")
-    m.fill((np.abs(x) < 30) & (y < -9) & (z >= 3) & (z < 18) & ((np.floor(x + 30) % 20) > 0), "wood_warm")
-    m.fill((np.abs(x) < 31) & (np.abs(y) < 10) & (z >= 19) & (z < 20), "bark")
-    tank = (np.abs(x) < 30) & (np.abs(y) < 9) & (z >= 20) & (z < 50)
-    m.fill(tank, "liq_lit")
-    m.fill(tank & (z < 24), "ter_sand")
-    m.fill(tank & (z >= 46), "glass")
-    rnd = random.Random(9)
-    for k in range(7):
-        wx = rnd.uniform(-26, 26)
-        for zz in range(24, 24 + rnd.randint(10, 20)):
-            m.fill((np.hypot(x - wx - math.sin(zz * 0.4) * 1.5, y - rnd.uniform(-3, 5)) < 1.2) & (z >= zz) & (z < zz + 1), "leaf2")
-    for k in range(6):
-        fx, fz = rnd.uniform(-24, 24), rnd.uniform(28, 42)
-        c = rnd.choice(("orange", "corv_gold", "red", "lamp_amber"))
-        m.ellipsoid((fx, -8.5, fz), (2.4, 1, 1.3), c)
-        m.box(fx + 2, -9, fz - 1, fx + 3, -8, fz + 1, c)
-    m.fill((np.abs(x) < 31) & (np.abs(y) < 10) & (z >= 50) & (z < 52), "bark")
-    m.fill((np.abs(x) < 20) & (np.abs(y) < 3) & (z >= 52) & (z < 53), "lamp_white")
-    return m
-
-
 def build_hearth():
     """A hearth against a north wall, 2.2 tiles: a dark breast with a wooden
     mantel and, behind a low glass rim, a long bed of slow flame."""
@@ -1050,7 +1022,6 @@ MODELS = {
     "vx_at_bookshelf": build_bookshelf,
     "vx_at_tree": build_tree,
     "vx_at_planter": build_planter,
-    "vx_at_aquarium": build_aquarium,
     "vx_at_hearth": build_hearth,
     "vx_at_media": build_media,
     "vx_at_music": build_music,

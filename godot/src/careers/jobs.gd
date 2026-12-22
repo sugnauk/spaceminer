@@ -703,7 +703,7 @@ func target(o: Dictionary) -> Dictionary:
 			return {"planet": wi, "p": o.site, "label": "BESIEGED OUTPOST"}
 		"land":
 			var ls: Dictionary = g.sites.site(str(o.site_key))
-			return {"planet": wi, "p": g.landing.corridor(str(ls.get("body", "")).to_lower(), wi), "label": "LAND: " + str(ls.get("name", "")).to_upper()}
+			return {"planet": wi, "p": g.landing.site_pos(str(o.site_key), wi), "label": "LAND: " + str(ls.get("name", "")).to_upper()}
 		"talk" when o.has("mother"):
 			var stop: Array = g.story.stops_aboard(str(o.mother)).filter(func(x): return bool(x.open))
 			return {"planet": wi, "p": g.wjobs.mouth(o), "label": "%s: %s" % [str(o.mname).to_upper(), str(stop[0].name if not stop.is_empty() else o.npc_name).to_upper()]}

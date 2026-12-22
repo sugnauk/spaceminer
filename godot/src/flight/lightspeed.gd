@@ -103,7 +103,7 @@ func targets() -> Array:
 		return out
 	var pl: Vector2 = g.S.player
 	if g.waypoint != null:
-		out.append({"key": "waypoint", "name": "Waypoint", "p": Vector2(g.waypoint), "gap": 0.0, "kind": "waypoint"})
+		out.append({"key": "waypoint", "name": _wp_name(), "p": Vector2(g.waypoint), "gap": 0.0, "kind": "waypoint"})
 	if g.get("exchange") != null:
 		for c in g.exchange.spots(wi):
 			out.append({"key": "exchange", "name": g.exchange.label(wi), "p": g.exchange.entry_of(c, wi), "gap": 0.0, "kind": "exchange"})
@@ -125,6 +125,8 @@ func targets() -> Array:
 	if g.get("landing") != null:
 		for b in g.landing.bodies(wi):
 			var key := str(b.key)
+			if g.waypoint != null and g.landing.corridor(key, wi).distance_to(g.waypoint) < 2.0:
+				continue                      # the waypoint already says so
 			out.append({"key": "land_" + key, "name": "Landing: " + str(b.name), "p": g.landing.corridor(key, wi),
 				"gap": g.landing.corridor_r(key) * 0.6, "kind": "land"})
 	var keep: Array = []
@@ -134,6 +136,11 @@ func targets() -> Array:
 			keep.append(o)
 	keep.sort_custom(func(a, b): return float(a.d) < float(b.d))
 	return keep
+
+## The waypoint goes by the landing site it stands on.
+func _wp_name() -> String:
+	var k: String = g.landing.beacons.aim() if g.get("landing") != null else ""
+	return str(g.landing.site(k).get("name", "Waypoint")) if k != "" else "Waypoint"
 
 func target_by_key(key: String) -> Dictionary:
 	for o in targets():

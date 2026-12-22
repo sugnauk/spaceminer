@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_outside, test_base_armoury, test_base_workshop, test_base_reach, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_outside, test_base_armoury, test_base_workshop, test_base_reach, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light, test_fish_tank]
 
 func run_all():
 	for s in suites():
@@ -5221,6 +5221,75 @@ func test_base_quarters():
 		ok(ResourceLoader.exists("res://assets/voxel/%s.png" % k) or not str(k).begins_with("vx_at_"), "the %s model is built" % k)
 	leave_home_base()
 
+## The fish tank: what you choose is kept with the base, bad saves are made
+## good, only so much fish fits, everything stays in the water, food is eaten.
+func test_fish_tank():
+	var Tank := preload("res://src/stations/fish_tank.gd")
+	var lay := {"tank": {"fish": {"ray": 99, "gone": 3, "koi": -2}, "plants": "nonsense", "water": "violet"}}
+	var s: Dictionary = Tank.saved(lay)
+	ok(s.plants == Tank.START.plants and s.water == "violet" and not s.fish.has("gone") and not s.fish.has("koi") and int(s.fish.ray) == Tank.ROOM / int(Tank.FISH.ray.room), "a broken tank save is made good, and what was right is kept")
+	for part in Tank.PARTS:
+		ok(Tank.PARTS[part].has(Tank.START[part]) and Tank.PART_NAMES.has(part), "the tank starts with a real %s" % part)
+		if Tank.COLOURS.has(part):
+			ok(Tank.PARTS[part].keys() == Tank.COLOURS[part].keys(), "every %s has its colour" % part)
+	var room = enter_home_base()
+	var tk = room.tank
+	ok(tk != null and room.stations.any(func(q): return str(q.kind) == "tank" and room.floor_at(q.p) and not room.blocked(q.p, 6.0)), "the armoury's fish tank can be walked up to")
+	var want := []
+	for k in Tank.FISH:
+		for b in Tank.FISH[k].beat:
+			want.append("%s_%d" % [k, b])
+	for set_ in Tank.PLANTING:
+		for q in Tank.PLANTING[set_]:
+			want.append_array(range(5).map(func(i): return "%s_%d" % [q[0], i]) if q[0] in Tank.SWAY else [q[0]])
+	want.append_array(Tank.PARTS.back.keys().map(func(k): return "back_" + k))
+	want.append_array(Tank.PARTS.piece.keys().filter(func(k): return k != "none").map(func(k): return "c_" + k))
+	want.append_array(["tank", "glass", "flake", "bubble_0", "bubble_1", "bubble_2", "c_chest_1"])
+	ok(want.all(func(n): return ResourceLoader.exists("res://assets/voxel/vx_ft_%s.png" % n)), "every fish, plant and piece has its model")
+	for k in tk.set_up.fish.keys():
+		while tk.stock(k, -1):
+			pass
+	ok(tk.fish.is_empty() and tk.used() == 0, "every fish can be taken out")
+	for k in Tank.FISH:
+		tk.stock(k, 1)
+	while tk.stock("guppy", 1):
+		pass
+	ok(tk.used() == Tank.ROOM and not tk.stock("ray", 1) and tk.fish.size() == tk.set_up.fish.values().reduce(func(a, b): return a + b, 0), "the tank fills up to its room and no further")
+	for part in Tank.PARTS:
+		for key in Tank.PARTS[part]:
+			ok(tk.choose(part, key), "the tank takes %s %s" % [part, key])
+			for i in range(4):
+				tk.step(0.05)
+	ok(not tk.choose("water", "lava"), "but nothing it doesn't know")
+	var from: Array = tk.fish.map(func(f): return f.p)
+	var inside := true
+	tk.feed()
+	var fed: int = tk.flakes.size()
+	for i in range(600):
+		tk.step(0.05)
+		for f in tk.fish:
+			inside = inside and absf(f.p.x) <= Tank.HALF.x and absf(f.p.y) <= Tank.HALF.y and f.p.z >= Tank.BED and f.p.z <= Tank.TOP
+	ok(inside and range(from.size()).all(func(i): return (from[i] as Vector3).distance_to(tk.fish[i].p) > 0.5), "every fish swims, and none leaves the water")
+	ok(fed > 0 and tk.flakes.is_empty(), "the food is eaten")
+	tk.choose("water", "rose")
+	room.tank_lit()
+	ok(room.tank_glow[2] == Color(Tank.COLOURS.water.rose), "the room takes the water's light")
+	for q in room.stations:
+		if str(q.kind) == "tank":
+			room.player.seated = false       # up from the helm you landed at
+			room.player.p = q.p
+	room.update_near()
+	room.interact()
+	ok(room.modal != null and room.modal.has_method("fish_row"), "using the tank opens its screen")
+	for tab in room.modal.kiosk_tabs():
+		room.modal.pick_tab(tab[0])
+		ok(room.modal.box.get_child_count() > 2, "the tank's %s page has its choices" % tab[1])
+	room.modal.close()
+	leave_home_base()
+	room = enter_home_base()
+	ok(room.tank.set_up.water == "rose" and room.tank.used() == Tank.ROOM, "the tank is as you left it when you come back")
+	leave_home_base()
+
 ## Each base location has its own walls and pieces, and no hub mirrors
 ## itself: nothing on its west side has the same piece opposite.
 func test_base_looks():
@@ -6364,8 +6433,8 @@ func test_guided_start():
 	ok(not gm.is_empty() and bool(gm.get("tutorial", false)) and str(gm.site_key) == str(site.key) and int(gm.tier) == 1, "guided: a tier-1 ground contract there is taken for you")
 	ok(str(gm.foe) == "bandit" and str(site.foe) == "bandit", "guided: the first ground fight is against bandits at a bandit-held site (the playtest's fair first fight)")
 	ok(gs.objective()[1].contains(str(site.name)) and gs.act_text("land") == "Land", "guided: the card names the site and offers to land")
-	ok(g.waypoint != null and (g.waypoint as Vector2).distance_to(g.landing.corridor(str(site.body))) < 1.0, "guided: the waypoint points at the descent corridor")
-	g.S.player = g.landing.corridor(str(site.body))
+	ok(g.waypoint != null and (g.waypoint as Vector2).distance_to(g.landing.site_pos(str(site.key))) < 1.0, "guided: the waypoint points at the site")
+	g.S.player = g.landing.site_pos(str(site.key))
 	g.S.credits = maxf(float(g.S.credits), 5000.0)
 	gs._act()                        # the card's Land button
 	gs.check(0.1)
@@ -9629,6 +9698,50 @@ func test_landings():
 	ok(L.in_corridor() != "terra", "outside the corridor there is no Terra prompt")
 	g.S.player = L.moon_pos(sel, terra) + Vector2(0, L.moon_radius(sel) * 0.5)
 	ok(L.in_corridor() == "selka", "flying over Selka puts you in its corridor")
+	# --- every site has its own spot, the same on the map, the globe and in flight
+	var far_ok := true
+	var over_ok := true
+	var terra_sites: Array = L.sites_on("terra").filter(func(s): return L.beacons.known(s))
+	for a in terra_sites:
+		for b in terra_sites:
+			if str(a.key) != str(b.key) and L.site_pos(str(a.key)).distance_to(L.site_pos(str(b.key))) < L.Beacons.R * 2.0:
+				far_ok = false
+		g.S.player = L.site_pos(str(a.key))
+		over_ok = over_ok and L.beacons.here() == str(a.key) and str(g.interact.current().get("site", "")) == str(a.key)
+		if g.planet_view != null and g.camera != null:
+			var cam: Vector2 = g.camera.position
+			g.camera.position = g.S.player
+			g.planet_view.set_planet(terra)
+			over_ok = over_ok and L.beacons.foot(str(a.key)).distance_to(g.S.player) < 4.0
+			g.camera.position = cam
+	ok(terra_sites.size() >= 3 and far_ok, "landing zones on a planet never overlap")
+	ok(over_ok, "over a site's light you land at that site, and its spot on the globe is right under you")
+	var click: Vector2 = L.site_pos(camp) + Vector2(40, 30)
+	# --- the end of a trip: a short countdown, then down
+	var B = L.beacons
+	g.S.player = L.site_pos(lz)
+	g.set_waypoint(L.site_pos(lz))
+	B.step(0.1)
+	ok(B.bound == lz, "the autopilot is bound for the site the waypoint stands on")
+	g.waypoint = null
+	g.ship.autopilot = false
+	B.step(0.1)
+	ok(B.land_t > 0.0 and not L.landed(), "arriving starts the countdown")
+	for _k in 40:
+		B.step(0.1)
+	ok(L.landed_site() == lz, "and lands you there")
+	L.take_off()
+	L.st().visited.erase(lz)
+	g.S.player = L.site_pos(lz)
+	B.step(5.0)
+	ok(not L.landed(), "flying over a site by hand never lands you")
+	g.set_waypoint(L.site_pos(lz))
+	B.step(0.1)
+	g.ship.autopilot = false
+	B.step(0.1)
+	ok(B.land_t < 0.0 and B.bound == "", "taking the stick on the way calls the landing off")
+	g.waypoint = null
+	ok(L.beacons.snap(click) == L.site_pos(camp) and L.beacons.snap(L.site_pos(camp) + Vector2(5000, 0)) != L.site_pos(camp), "a waypoint set near a site snaps to it")
 	# --- a landing: fee, landed state, hand-off, events off
 	g.S.player = L.corridor("terra", terra)
 	var cr := float(g.S.credits)

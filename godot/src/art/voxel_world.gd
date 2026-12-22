@@ -1537,6 +1537,8 @@ func burst_destroyed(alive: Dictionary):
 func draw_over():
 	if not g.S.is_empty() and g.get("damage") != null:
 		g.damage.draw_over(over, self)
+	if not g.S.is_empty() and g.get("landing") != null and not g.exchange.inside():
+		g.landing.beacons.draw_names(over)
 
 # ------------------------------------------------------------- additive fx
 

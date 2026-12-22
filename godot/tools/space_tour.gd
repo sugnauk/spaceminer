@@ -142,7 +142,7 @@ func _process(_dt: float) -> bool:
 			return true
 		var was := int(g.S.current)
 		wait = 24
-		if not place(SPOTS[names[i]]):
+		if not place(SPOTS.get(names[i], [])):
 			wait = 0
 			return false
 		if int(g.S.current) != was or i == 0:
@@ -151,7 +151,7 @@ func _process(_dt: float) -> bool:
 		if n.get_script() != null and str(n.get_script().resource_path).ends_with("reward_layer.gd"):
 			n.visible = false
 	g.exchange.zoom_before = 1.0                  # hold our own zoom by a station
-	place(SPOTS[names[i]])
+	place(SPOTS.get(names[i], []))
 	g.camera.position = g.S.player
 	wait -= 1
 	if wait == 0:

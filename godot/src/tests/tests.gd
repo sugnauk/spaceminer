@@ -2777,7 +2777,7 @@ func test_autoplay():
 			elif g.ups.level("cargo") < 2:
 				g.buy_upgrade("cargo")
 			# v0.23: no passive fleet; once a mining wing flies with you, keep
-			# flying a minute and check the run earns more with it
+			# flying three minutes and check the run earns more with it
 			# start the check out in the belt, not on a trip home: the wing
 			# only mines near you (fleet.gd), and since v0.67 home is far
 			var in_belt: bool = not full and g.rocks.query(0, g.S.player, 420.0).size() >= 3
@@ -2787,8 +2787,10 @@ func test_autoplay():
 		# v0.77: sales come in lumps as loads reach home, so sales alone
 		# measured whether a delivery happened to fall inside the minute (0.3
 		# to 18 CR/s on the same play); count the ore gained instead
-		if auto_check >= 0.0 and t - auto_check >= 60.0:
-			var rate: float = (float(worth.call()) - earned_at_check) / 60.0
+		# v0.280: over three minutes. One minute still swung from 6 to 26 CR/s
+		# with where the wing and the belt stood; three settle near 13 to 23
+		if auto_check >= 0.0 and t - auto_check >= 180.0:
+			var rate: float = (float(worth.call()) - earned_at_check) / 180.0
 			wing_rate = rate
 			print("    run with a wing earns %.1f CR/s" % rate)
 			if rate > 2.0:

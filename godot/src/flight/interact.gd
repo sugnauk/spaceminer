@@ -147,12 +147,15 @@ func _land() -> Dictionary:
 	if here == "":
 		return {}
 	var key: String = L.default_site(here)
-	var pos: Vector2 = L.corridor(here)
+	var pos: Vector2 = L.site_pos(key) if key != "" else L.corridor(here)
 	if key == "":
 		var bn := str(L.body(here).get("name", here))
 		return {"kind": "land", "text": "Choose a landing site on " + bn, "short": "LAND", "pos": pos, "held": "",
 			"run": _open_sites.bind(here)}
-	return {"kind": "land", "text": "Land at " + str(L.site(key).get("name", key)), "short": "LAND", "pos": pos,
+	var text := "Land at " + str(L.site(key).get("name", key))
+	if L.beacons.land_t > 0.0:
+		text += " now  ·  landing in %d, steer to stay up" % int(ceil(L.beacons.land_t))
+	return {"kind": "land", "text": text, "short": "LAND", "pos": pos,
 		"held": L.lock(key), "site": key, "run": func(): return L.begin(key)}
 
 func _haul() -> Dictionary:
@@ -190,8 +193,8 @@ func _resume() -> bool:
 
 # ------------------------------------------------------------- drawing
 
-## World overlay (voxel_world.gd's fx layer): every landing zone at this
-## planet as a ringed circle with its name, and the floating key chip over
+## World overlay (voxel_world.gd's fx layer): the landing sites of this
+## planet (planets/site_beacons.gd), and the floating key chip over
 ## the zone you are in.
 func draw_fx(fx: Node2D):
 	if g.S.is_empty() or (g.exchange != null and g.exchange.inside()):
@@ -199,25 +202,8 @@ func draw_fx(fx: Node2D):
 	var font := ThemeDB.fallback_font
 	var L = g.get("landing")
 	var pulse := 0.5 + 0.5 * sin(float(g.time) * 3.0)
-	if L != null and not L.landed():
-		var wi := int(g.S.current)
-		for b in L.bodies(wi):
-			var c: Vector2 = L.corridor(b.key, wi)
-			var r: float = L.corridor_r(b.key)
-			if not g.drawer.visible(c, r + 60.0):
-				continue
-			var inside: bool = g.S.player.distance_to(c) < r
-			var col := Color(0.5, 0.95, 1.0)
-			var a := 0.55 if inside else 0.3
-			# dashed ring: the zone's edge
-			var n := 36
-			for i in range(n):
-				if i % 2 == 1:
-					continue
-				var a0 := TAU * i / n + float(g.time) * 0.15
-				fx.draw_arc(c, r, a0, a0 + TAU / n, 4, Color(col, a + 0.2 * pulse), 2.0)
-			var tag := "LANDING ZONE  ·  " + str(b.name).to_upper()
-			fx.draw_string(font, c + Vector2(-140, -r - 12), tag, HORIZONTAL_ALIGNMENT_CENTER, 280, 10, Color(col, 0.85))
+	if L != null and not g.title_up():
+		L.beacons.draw_fx(fx)
 	var o := current()
 	if o.is_empty() or not str(o.kind) in ["dock", "recover", "board", "land", "haul"]:
 		return
