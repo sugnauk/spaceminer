@@ -1,0 +1,11 @@
+{
+ "name": "vx_int_dp_centre",
+ "voxel": 1.5,
+ "w": 36,
+ "h": 32,
+ "pad": 1,
+ "depth": 34,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

@@ -1,0 +1,11 @@
+{
+ "name": "vx_int_dp_channel_gilt",
+ "voxel": 1.5,
+ "w": 18,
+ "h": 18,
+ "pad": 1,
+ "depth": 14,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}
