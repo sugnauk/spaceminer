@@ -135,7 +135,7 @@ const KIOSKS := {
 	"fence": ["Black-market fence", "law"],
 	# v0.29 planet surfaces (planets/surface.gd): what you can use on foot
 	"sf_ship": ["Your landed ship (stow ore, take off)", "inventory"], "sf_kiosk": ["Landing-zone counter", "c_onfoot"],
-	"sf_ore": ["Ore node (hand drill)", "inventory"], "sf_salvage": ["Wreck salvage point", "c_salvage"],
+	"sf_ore": ["Ore node (hand drill)", "inventory"], "sf_salvage": ["Wreck salvage point", "c_salvage"], "sf_scan": ["Field survey mark", "c_onfoot"],
 	"sf_crate": ["Supply crate", "inventory"], "sf_survivor": ["Crash survivors", "c_onfoot"], "sf_revive": ["Downed crewmate", "crew"],
 	# the counters behind sf_kiosk (planets/surface.gd use_kiosk)
 	"sf_contracts": ["Surface contract board", "c_onfoot"], "sf_tower": ["Control tower desk", "local"],
