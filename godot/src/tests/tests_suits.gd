@@ -89,6 +89,8 @@ func test_carried():
 		if not Carry.at("pack_" + k).has("sling"):
 			none.append(k)
 	ok(none.is_empty(), "every torso and pack is measured (run carry.py) %s" % str(none.slice(0, 4)))
+	var off: Array = Carry.table.keys().filter(func(k): return float(Carry.table[k].get("hip", 0.0)) > 1.0)
+	ok(off.is_empty(), "a holster lies against the thigh, not out in the air %s" % str(off.slice(0, 4)))
 	var two: Array = [{"key": "rifle"}, {"key": "pistol"}, {"key": "lmg"}]
 	var straps: Array = [vx.sprite("vx_strap_marine").tex, vx.sprite("vx_strap2_marine").tex]
 	var drew := func(guns: Array, drawn: int, who: String, pack: String) -> Array:
