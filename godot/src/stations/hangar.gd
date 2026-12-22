@@ -39,6 +39,10 @@ extends Node2D
 ## your own hangar: no station traffic (your other hulls park in the other
 ## bays), a few of your ground crew, and the lift goes up into your base.
 ##
+## A hangar's floor, walls, doors and style are laid by hangar_kit.gd; a lift
+## stands at each end of the walkway (lift_car.gd). A new ship that does not
+## fit a bay (test_hangar_scale) needs a bigger bay in hangar_sizes.gd.
+##
 ## Room space: world units, +x east, +y south. Tiles are 16 voxels = 24 wu.
 
 const Folk := preload("res://src/onfoot/folk.gd")
@@ -65,6 +69,7 @@ const CraftWin := preload("res://src/ui/win_crafting.gd")
 const Follow := preload("res://src/onfoot/companion_follow.gd")
 const DecorMode := preload("res://src/stations/decor_mode.gd")
 const Ops := preload("res://src/stations/hangar_ops.gd")
+const Kit := preload("res://src/stations/hangar_kit.gd")
 const CargoFx := preload("res://src/art/cargo_fx.gd")
 const CargoPanel := preload("res://src/stations/cargo_panel.gd")
 
@@ -86,7 +91,10 @@ var H := 35                     # deck depth (tiles)
 var BAYS := 4
 var BAY_D := 26                 # bays run rows 0..BAY_D-1; walkway below
 var bays: Array = []            # [{x0, w, cls, cy}]
-var LIFT_P := Vector2(41.5, 31.0)   # concourse lift (tiles)
+var LIFT_P := Vector2(3.5, 26.5)    # where you stand to call the lift nearest your bay (tiles)
+var lift_at = null              # the one you're taking
+var lifts: Array = []           # LiftCar at each end of the walkway (lift_car.gd)
+var kit                         # the station's style: floors, walls, doors (hangar_kit.gd)
 var external := false           # moored outside a docking arm (class X)
 var lobby_y := 0                # external: first lobby row (tiles)
 var tube := Rect2()             # external: the gangway tube (wu)
@@ -152,6 +160,7 @@ var free_later := true          # scenes.gd: we may leave from inside our own ca
 const Flagship := preload("res://src/careers/flagship.gd")
 const FlightDeck := preload("res://src/stations/flight_deck.gd")
 const BayDoor := preload("res://src/stations/bay_door.gd")
+const LiftPanel := preload("res://src/stations/lift_panel.gd")
 const BayFly := preload("res://src/stations/bay_fly.gd")
 var fly = null                  # v0.181 the flown docking or launch in this hangar (bay_fly.gd)
 var doors: Array = []           # v0.62: one BayDoor per bay (the space doors)
@@ -250,8 +259,10 @@ func setup(game, o := {}):
 		if bool(o.get("at_bay", false)) and ship.carrier:
 			player.p = ship.deck_p + Vector2(0, 16)
 	elif bool(o.get("from_lift", false)):
-		player.p = LIFT_P * T + Vector2(0, 14)
-		player.face = -PI * 0.5
+		player.p = LIFT_P * T + Vector2(0, 8)
+		player.face = PI * 0.5
+		if not (g != null and g.get("smoke")):
+			lift_near(player.p).arrive(player)      # out through its doors
 	elif bool(o.get("at_ramp", false)):
 		# v0.62: walked down from your base: at the foot of your ship's ramp
 		player.p = board_p() + Vector2(0, 0.4 * T)
@@ -362,13 +373,26 @@ func pick_size():
 		if str(bays[i].cls) == str(spec.cls):
 			mine.append(i)
 	bay = int(mine[posmod(int(opts.get("bay", 1)), mine.size())]) if not mine.is_empty() else 0
-	LIFT_P = Vector2(W - 4.5, H - 4.0)
-	if size != "S_pad" and not external:
-		# big hangars: the lift stands on the walkway just past your bay
-		var b: Dictionary = bays[bay]
-		LIFT_P.x = clampf(float(b.x0) + float(b.w) + 2.5, 3.5, W - 4.5)
-	if external:
-		LIFT_P = Vector2(W * 0.5 + 9.5, H - 3.5)
+	kit = Kit.new(self, opts)
+
+## The columns where a wall stands between two bays.
+func edges() -> Array:
+	var out: Array = []
+	for b in bays:
+		out.append(int(b.x0))
+	out.append(int(bays[BAYS - 1].x0) + int(bays[BAYS - 1].w))
+	return out
+
+## The lift nearest a point.
+func lift_near(p: Vector2):
+	var best = null
+	for l in lifts:
+		if best == null or p.distance_to(l.p) < p.distance_to(best.p):
+			best = l
+	return best
+
+func lift_busy() -> bool:
+	return lifts.any(func(l): return l.busy())
 
 func key_cls(key: String) -> String:
 	if cls_of.has(key):
@@ -420,18 +444,13 @@ func build():
 	ops = Ops.new(self)
 	depth = DeckDepth.new(self)
 	depth.plan_hangar()
+	# a lift at each end of the walkway, then the bays between them
 	if external:
 		build_lobby()
 	else:
 		build_bays()
-	# walkway: the lift up to the concourse, benches and crates
-	var lp := LIFT_P * T
-	statics.append(["vx_int_floor_grate", lp, 0.0, SLOT, 0.0, -9000.0])
-	props.append(["vx_int_wall_corner", lp + Vector2(-14, -12), 0.0, SLOT, 0.0, lp.y - 12])
-	props.append(["vx_int_wall_corner", lp + Vector2(14, -12), 0.0, SLOT, 0.0, lp.y - 12])
-	props.append(["vx_int_terminal", lp + Vector2(-26, 0), PI, SLOT, 0.0, lp.y])
-	solids.append(Rect2(lp + Vector2(-32, -5), Vector2(12, 10)))
-	lamps.append(lp)
+	LIFT_P = lift_near(bay_centre(bay)).front() / T
+	# walkway: benches and crates
 	var k := 0
 	var x := 4.0
 	# v0.29 set dressing: chunky cargo piles against the south wall, odd
@@ -440,10 +459,10 @@ func build():
 		props.append([m, q, 0.0, SLOT, 0.0, q.y])
 		solids.append(Rect2(q - sz * 0.5, sz))
 	while x < W - 3.0:
-		if absf(x - LIFT_P.x) >= 4.5:
+		if true:
 			var cp := Vector2(x * T, (H - 1.6) * T)
 			if k % 2 == 0:
-				Clutter.pile(add, "cargo", cp + Vector2(0, 0.3 * T), 3)
+				Clutter.pile(add, "work" if home else "cargo", cp + Vector2(0, 0.3 * T), 3)
 			else:
 				props.append(["vx_int_bench", cp, 0.0, SLOT, 0.0, cp.y])
 				solids.append(Rect2(cp - Vector2(12, 8), Vector2(24, 16)))
@@ -451,8 +470,8 @@ func build():
 				lamps.append(cp + Vector2(0, -2 * T))
 			k += 1
 		var mx := x + 5.0
-		if mx < W - 3.0 and absf(mx - LIFT_P.x) >= 5.0:
-			Clutter.pile(add, ["work", "green", "cargo"][k % 3], Vector2(mx * T, (H - 1.1) * T), 2)
+		if mx < W - 3.0:
+			Clutter.pile(add, ["work", "green", "work" if home else "cargo"][k % 3], Vector2(mx * T, (H - 1.1) * T), 2)
 		x += 10.0
 	# your ship
 	if ShipLayout.has_interior(hull_key):
@@ -593,45 +612,13 @@ func ship_centre(dims: Vector2) -> Vector2:
 
 ## The bay floors, markings, doors' walls, dividers, clamps, carts and lamps.
 func build_bays():
-	var fk := int(spec.floor_k)
 	var lamp: Dictionary = spec.lamp
-	var covered := {}
-	for y in range(H):
-		for x in range(W):
-			if covered.has(Vector2i(x, y)) or depth.open_at(Vector2i(x, y)):
-				continue
-			var p := Vector2((x + 0.5) * T, (y + 0.5) * T)
-			var nm := "vx_int_hangar_deck"
-			var ang := 0.0
-			var sc := 1.0
-			if y < BAY_D:
-				nm = "vx_int_bay_floor"
-				var b := bay_at(x)
-				var bx := x - int(bays[b].x0) if b >= 0 else -1
-				var bw := int(bays[b].w) if b >= 0 else 0
-				if y == BAY_D - 1:
-					nm = "vx_int_floor_hazard"
-					ang = PI
-				elif b >= 0 and (bx == 0 or bx == bw - 1):
-					nm = "vx_int_bay_edge"
-					ang = -PI * 0.5 if bx == 0 else PI * 0.5
-				elif fk == 2 and b >= 0 and str(bays[b].cls) != "S" and bx % 2 == 1 and bx + 1 < bw - 1 and y % 2 == 0 and y + 1 < BAY_D - 1 and not depth.open_at(Vector2i(x, y + 1)) and not depth.open_at(Vector2i(x + 1, y)):
-					# big hangars: 2 x 2 tile deck plates
-					sc = 2.0
-					p += Vector2(0.5, 0.5) * T
-					for q in [Vector2i(x + 1, y), Vector2i(x, y + 1), Vector2i(x + 1, y + 1)]:
-						covered[q] = true
-			elif y == BAY_D + 2:
-				nm = "vx_int_hangar_line"
-			if sc == 1.0:
-				nm = Vary.tile(nm, x, y)
-			statics.append([nm, p, ang, SLOT, 0.0, -10000.0 + y * T, sc])
+	kit.build()
 	for b in range(BAYS):
 		var c := bay_centre(b)
 		var x0 := float(bays[b].x0)
 		var bw := float(bays[b].w)
-		var ps := ShipLayout.class_scale(str(bays[b].cls))
-		var cp := Vector2((x0 + 0.9) * T, (BAY_D - 1.5) * T)
+		var cp := Vector2((x0 + 1.2) * T, (BAY_D - 1.5) * T)
 		props.append(["vx_int_bay_console", cp, 0.0, SLOT, 0.0, cp.y])
 		solids.append(Rect2(cp - Vector2(6, 5), Vector2(12, 10)))
 		# ceiling lights down the bay, two rows in a wide one
@@ -641,31 +628,13 @@ func build_bays():
 			for lx in cols:
 				lamps.append(Vector2(c.x + float(lx) * T, y * T))
 			y += float(lamp.every)
-		if str(bays[b].cls) == "S" and size == "S_pad":
-			# landing pad marking under the ship
-			statics.append(["vx_int_platform", c, 0.0, SLOT, 0.0, -9500.0 + c.y, 2.2])
-		# docking clamps around the parked ship, a fuel cart by the walkway
-		var cx := bw * 0.5 - 0.5
-		var cy := (BAY_D - 2.0) * 0.25
-		for cl in [Vector2(-cx, -cy), Vector2(cx, -cy), Vector2(-cx, cy), Vector2(cx, cy)]:
-			props.append(["vx_int_clamp", c + cl * T, 0.0, SLOT, 0.0, c.y + cl.y * T, minf(ps, 2.5)])
+		# a fuel cart by the walkway
 		var fc := Vector2((x0 + bw - 1.1) * T, (BAY_D - 1.9) * T)
 		if b != bay:
 			props.append(["vx_int_fuel_cart", fc, 0.0, SLOT, 0.0, fc.y])
 			solids.append(Rect2(fc - Vector2(12, 7), Vector2(24, 14)))      # your bay's cart drives (hangar_ops.gd)
 	for x in [0, W - 1]:
 		props.append([Vary.tile("vx_int_wall_back", x, 0, 24), Vector2((x + 0.5) * T, -4.5), 0.0, SLOT, 0.0, -4.5])
-	# bay dividers: low walls with pillars, open at the walkway end
-	var edges: Array = []
-	for b in range(BAYS):
-		edges.append(int(bays[b].x0))
-	edges.append(int(bays[BAYS - 1].x0) + int(bays[BAYS - 1].w))
-	for e in edges:
-		var dx := float(e) * T
-		for y in range(1, BAY_D - 3):
-			props.append(["vx_int_wall_low_side", Vector2(dx, (y + 0.5) * T), 0.0, SLOT, 0.0, (y + 0.5) * T])
-		solids.append(Rect2(dx - 4, 0, 8, (BAY_D - 3) * T))
-		props.append(["vx_int_wall_corner", Vector2(dx, (BAY_D - 2.8) * T), 0.0, SLOT, 0.0, (BAY_D - 2.8) * T])
 
 ## External moorings: the airlock lobby (rows lobby_y..H-1) with a window
 ## wall on its north side; north of that is open space, where the ship lies
@@ -675,14 +644,16 @@ func build_lobby():
 	for y in range(lobby_y, H):
 		for x in range(W):
 			var p := Vector2((x + 0.5) * T, (y + 0.5) * T)
-			var nm := "vx_int_floor_dark"
-			if y == lobby_y + 3:
-				nm = "vx_int_floor_line"
-			statics.append([Vary.tile(nm, x, y, 7), p, 0.0, SLOT, 0.0, -10000.0 + y * T, 1.0])
+			var h := Vary.cell_hash(x, y, 5)
+			var nm: String = "line" if y == lobby_y + 4 else "walk" + ("_v2" if h % 19 == 0 else ("_v3" if h % 47 == 1 else ""))
+			statics.append([kit.nm(nm), p, 0.0, SLOT, 0.0, -10000.0 + y * T, 1.0])
+	vox.set_tint(SLOT, Color(str(Kit.TINT[kit.style])))
+	for s in [-1.0, 1.0]:
+		kit.lift_bank(Vector2((W * 0.5 + s * (W * 0.5 - 3.6)) * T, ly + 0.2 * T))
 	# window wall: a glass sill between tall mullions, open at the arm
 	var mid := W * 0.5
 	for x in range(W):
-		if absf(x + 0.5 - mid) < 2.0:
+		if absf(x + 0.5 - mid) < 2.0 or x < 7 or x >= W - 7:
 			continue
 		props.append(["vx_int_rail", Vector2((x + 0.5) * T, ly), 0.0, SLOT, 0.0, ly])
 		if x % 4 == 0:
@@ -700,7 +671,7 @@ func build_lobby():
 	# benches facing the windows, planters between
 	for i in range(int((W - 6) / 6)):
 		var bx := 5.0 + i * 6.0
-		if absf(bx - mid) < 4.0:
+		if absf(bx - mid) < 4.0 or bx < 8.0 or bx + 3.0 > W - 8.0:
 			continue
 		var bp := Vector2(bx * T, ly + 5.0 * T)
 		props.append(["vx_int_bench", bp, PI, SLOT, 0.0, bp.y])
@@ -919,7 +890,8 @@ func _process(dt: float):
 	if fixing:
 		player.moving = false
 		g.damage.step_fix(dt)
-	if arrive < 0.0 and launch < 0.0 and not player.seated and not busy and modal == null and not fixing:
+	step_lifts(dt)
+	if arrive < 0.0 and launch < 0.0 and not player.seated and not busy and modal == null and not fixing and not lift_busy():
 		walk(dt)
 	# hold thrust in the pilot seat to launch (controls audit)
 	if g.controls.seat_launch(dt, bool(player.seated) and arrive < 0.0 and launch < 0.0 and not busy and modal == null and not fixing and fly == null):
@@ -994,6 +966,68 @@ func _process(dt: float):
 	if depth != null:
 		depth.step(dt)
 	hud.queue_redraw()
+
+## The lifts at both ends: their doors, and you going in or coming out.
+func step_lifts(dt: float):
+	if lifts.is_empty():
+		return
+	if g != null and g.get("exchange") != null and g.exchange.covered():
+		return                    # the ride still hides the room
+	var others: Array = npcs.map(func(n): return n.p)
+	if ops != null:
+		others.append_array(ops.pilots.map(func(n): return n.p))
+	for l in lifts:
+		l.step(dt, player, others)
+		if l.sound != "" and g.get("audio") != null and l.p.distance_to(player.p) < 200.0:
+			g.audio.play(l.sound, Vector2.ZERO, -8.0)
+
+## Into a lift: up to the station's deck, or a panel of floors where it goes
+## to more than one (lift_panel.gd). At your base it only goes up into it.
+func take_lift(l):
+	lift_at = l
+	var to := lift_dests()
+	if to.size() > 1 and not g.smoke:
+		modal = LiftPanel.new(g, self)
+		add_child(modal)
+		modal.closed.connect(func(): modal = null)
+	else:
+		ride_to(int(to[0].to))
+
+## Where this hangar's lifts go: [{to, label, sub, trip}], trip being
+## exchange_dock.to_concourse()'s opts.
+func lift_dests() -> Array:
+	if room_is_plain():
+		return [{"to": 1, "label": "L1  MAIN DECK", "sub": "", "trip": {}}]
+	var Exchange = load("res://src/stations/exchange.gd")
+	var out: Array = []
+	if str(opts.get("style", "")) == "den":
+		for k in range(Exchange.BASE_FLOORS.size()):
+			var fd: Dictionary = Exchange.BASE_FLOORS[k]
+			out.append({"to": int(fd.lv), "label": "L%d  %s" % [int(fd.lv), str(fd.name)], "sub": str(fd.sub), "trip": {"floor": k}})
+		return out
+	out.append({"to": 1, "label": "L1  MAIN DECK", "sub": "Shops · contracts · trams", "trip": {}})
+	for fd in Exchange.floors_at(g, int(opts.get("wi", g.S.current))).slice(Exchange.BASE_FLOORS.size()):
+		out.append({"to": int(fd.lv), "label": "L%d  %s" % [int(fd.lv), str(fd.name)], "sub": str(fd.sub), "trip": {"quarter": true, "zone": ""}})
+	return out
+
+func room_is_plain() -> bool:
+	return bool(opts.get("home", false)) or opts.has("mother")
+
+func lift_here() -> String:
+	return "HANGAR"
+
+func ride_to(to: int) -> bool:
+	var host = g.get("exchange")
+	if host == null or not host.has_method("to_concourse"):
+		return false
+	var trip := {}
+	for d in lift_dests():
+		if int(d.to) == to:
+			trip = d.trip
+	if g.smoke or lift_at == null:
+		return host.to_concourse(trip)
+	lift_at.ride(func(): host.to_concourse(trip))
+	return true
 
 ## v0.191 whole ships until you walk aboard (hull_cut.gd): your parked hull,
 ## stern over the deck's stern as in ship_centre(), opens when you come
@@ -1121,8 +1155,9 @@ func update_near():
 				near = ds
 	elif player.p.distance_to(board_p()) < 30.0:
 		near = {"kind": "board", "p": board_p()}
-	if not aboard and player.p.distance_to(LIFT_P * T) < 26.0:
-		near = {"kind": "lift", "p": LIFT_P * T}
+	for l in lifts:
+		if player.p.distance_to(l.front()) < 26.0:
+			near = {"kind": "lift", "p": l.front(), "lift": l}
 	if ops != null and ops.term_p != Vector2.INF and player.p.distance_to(ops.term_p + Vector2(0, 10)) < 24.0:
 		near = {"kind": "terminal", "p": ops.term_p}
 	if not player.seated and g != null and g.get("dropped") != null:
@@ -1131,7 +1166,7 @@ func update_near():
 			near = {"kind": "floor", "i": -1, "it": fl, "p": g.dropped.pos(fl), "label": g.dropped.prompt(fl)}
 
 func _unhandled_input(e: InputEvent):
-	if g == null or arrive >= 0.0 or launch >= 0.0:
+	if g == null or arrive >= 0.0 or launch >= 0.0 or lift_busy():
 		return
 	if modal != null:
 		return
@@ -1199,9 +1234,7 @@ func interact():
 		"terminal":
 			open_ops()
 		"lift":
-			var host = g.get("exchange")
-			if host != null and host.has_method("to_concourse"):
-				host.to_concourse()
+			take_lift(near.get("lift"))
 
 ## Bunks and med beds aboard (v0.47): heal up; on a capital you'll also wake
 ## here if you go down while it's parked (flagship.gd).
@@ -1302,11 +1335,12 @@ func relight():
 	var lm := InteriorLight.Map.new(Rect2(-40, -90, W * T + 80, H * T + 130), 10.0)
 	var lamp: Dictionary = spec.lamp
 	var pr := clampf(float(lamp.r) * 0.55, 4.0 * T, 12.0 * T)
+	var dim := 0.68 if kit != null and kit.style == "white" else 1.0      # pale floors throw the light back
 	for l in lamps:
 		if not external and l.y < BAY_D * T:
-			lm.pool(l, pr, InteriorLight.SOFT, 0.9)
+			lm.pool(l, pr, InteriorLight.SOFT, 0.9 * dim)
 		else:
-			lm.pool(l, pr * 0.8, InteriorLight.WARM, 1.0)
+			lm.pool(l, pr * 0.8, InteriorLight.WARM, dim)
 	if not external and not aboard:
 		for b in bays:
 			var x0 := float(b.x0) * T
@@ -1752,6 +1786,10 @@ func draw_room(v):
 			doors[b].draw(v, c.x, DOOR_Y, door_scale(b), tint(SLOT), fly != null and b == bay)
 			if b == bay or visible_at(Vector2(c.x, DOOR_Y), 200.0, 60.0):
 				doors[b].lights(v, c.x, DOOR_Y, door_scale(b))
+	for l in lifts:
+		if visible_at(l.p, 120.0):
+			l.draw(v, tint(SLOT))
+			l.light(v)
 	for pr in props:
 		if visible_at(pr[1], 120.0, pr[4]):
 			v.put(pr[0], pr[1], pr[2], float(pr[6]) if pr.size() > 6 else 1.0, tint(pr[3]), pr[4], pr[5])
@@ -1972,7 +2010,7 @@ class Hud extends Control:
 		for b in range(room.BAYS):
 			if room.external or room.aboard:
 				break
-			var bp := Vector2((float(room.bays[b].x0) + 0.9) * room.T, (room.BAY_D - 4.3) * room.T)
+			var bp := Vector2((float(room.bays[b].x0) + 1.6) * room.T, (room.BAY_D - 2.6) * room.T)
 			var sp: Vector2 = room.to_screen(bp, 22.0)
 			var col := Color("#ffb347") if b == room.bay else Color(0.6, 0.75, 0.9)
 			var word := "PAD 0" if str(room.bays[b].cls) == "S" else "BAY 0"
@@ -1991,9 +2029,9 @@ class Hud extends Control:
 				draw_rect(Rect2(bx, Vector2(tw + 28.0, 26.0)), Color(0.02, 0.05, 0.07, 0.78 * a))
 				draw_rect(Rect2(bx, Vector2(3.0, 26.0)), Color(1.0, 0.7, 0.28, a))
 				draw_string(font, bx + Vector2(14.0, 18.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.86, 0.6, a))
-		var lp: Vector2 = room.to_screen(room.LIFT_P * room.T, 30.0)
-		if not room.aboard:
-			draw_string(font, lp + Vector2(-60, -10), "BASE LIFT" if room.home else "CONCOURSE LIFT", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.5, 0.95, 1.0))
+		for l in room.lifts:
+			var lp: Vector2 = room.to_screen(l.p, 112.0)
+			draw_string(font, lp + Vector2(-60, -8), "BASE LIFT" if room.home else "CONCOURSE LIFT", HORIZONTAL_ALIGNMENT_CENTER, 120, 13, Color(0.5, 0.95, 1.0))
 		if room.arrive >= 0.0:
 			return
 		if room.ship != null and room.launch < 0.0 and room.g != null and room.g.get("damage") != null:

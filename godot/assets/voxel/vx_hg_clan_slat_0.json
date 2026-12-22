@@ -1,0 +1,12 @@
+{
+ "name": "vx_hg_clan_slat_0",
+ "voxel": 1.5,
+ "w": 162,
+ "h": 9,
+ "pad": 1,
+ "depth": 25,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "base": -4
+}
