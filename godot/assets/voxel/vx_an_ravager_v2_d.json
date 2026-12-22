@@ -1,0 +1,13 @@
+{
+ "name": "vx_an_ravager_v2_d",
+ "voxel": 1.5,
+ "w": 112,
+ "h": 58,
+ "pad": 1,
+ "depth": 32,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5,
+ "true_shade": true
+}

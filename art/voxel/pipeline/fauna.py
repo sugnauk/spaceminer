@@ -5,14 +5,18 @@ Run from the repo root:
     python3 art/voxel/pipeline/fauna.py [names...] [--fast]
 
 Every animal faces +x. Walkers have `_w0`..`_w3` (a full stride), the bare
-name (standing) and `_e` (head down: grazing, pecking, basking). Flyers and
-swimmers have `_w0`..`_w3` only.
+name (standing) and `_e` (head down: grazing, pecking, basking, a hunter
+crouched to spring). Animals you can hunt also have `_d` (lying dead: on its
+side, `_d2` on the other, or on its back for the low armoured ones). Flyers and swimmers have
+`_w0`..`_w3` only.
 
 | Model | What |
 |---|---|
 | antler, loper, woolback, tapir | grazers: horned forest deer, long-necked plains runner, shaggy tundra ox, striped jungle browser |
 | hopper, hopper_v2 | long-eared hopper, brown and winter white |
 | lizard, crab, beetle, snail, frog, waddler | the small ones: desert lizard, shore crab, armoured beetle, crystal snail, marsh frog, ice waddler |
+| stalker, _v2, _v3 | lean pack hunter: tawny, winter white, and the black alpha |
+| ravager, ravager_v2 | big plated hunter with tusks, and its pale alpha |
 | cat, cat_v2 | city cats, ginger and black |
 | bird, bird_v2, bird_v3 | ground birds: gull, bright jungle bird, city pigeon |
 | fly_bird, _v2, _v3 | the same on the wing |
@@ -430,11 +434,101 @@ def fish(pose):
     return m
 
 
+def stalker(pose, v=0):
+    coat, belly, dark, spine, eye = (("ochre", "fabric_oat", "bark2", "bark2", "lamp_amber"), ("white", "helix_white", "steel", "heat_blue", "lamp_blue"),
+                                     ("umbra_black", "smoke_dark", "smoke_dark", "war_red", "lamp_red"))[v]
+    m, h, zb = beast(pose, 21, 7.6, 7.4, 7.6, (5.0, 2.4), (6.2, 4.0, 3.9), coat, belly, dark, step=3.4, lw=1.15, hump=1.4)
+    X, Y, Z = m._grid()
+    n = noise(m, 1.2, 9)
+    m.fill((m.g == V.M[coat]) & (Z > zb) & (np.mod(X + np.abs(Y) * 0.8, 4.2) < 1.1) & (n > 0.3), dark if v != 2 else spine)
+    low = pose == "_e"
+    dx, dz = (4.4, -0.8) if low else (5.2, -1.2)
+    m.bar((h[0] + 0.6, 0, h[2] - 1.6), (h[0] + dx, 0, h[2] + dz - 1.6), 1.25, belly, r2=0.8)       # the lower jaw, a little open
+    for sd in (-1, 1):
+        m.bar((h[0] + dx - 1.0, sd * 1.2, h[2] + dz + 0.6), (h[0] + dx - 0.6, sd * 1.3, h[2] + dz - 2.2), 0.46, "ivory", r2=0.36)
+        m.bar((h[0] - 0.6, sd * 1.4, h[2] + 1.4), (h[0] - 3.2, sd * 2.4, h[2] + 3.6), 0.95, coat, r2=0.4)      # ears laid back
+        m.dot(h[0] + 2.0, sd * 1.75, h[2] + 1.0, eye, 0.62)
+        for fx in (1, -1):
+            m.bar((fx * 21 * 0.31, sd * 2.4, zb + 0.5), (fx * 21 * 0.34, sd * 2.4, zb - 3.0), 2.1, coat, r2=1.4)      # shoulder and haunch
+    for k in range(8):                                                          # quills down the back
+        x = 7.4 - k * 2.0
+        t = 1.0 - abs(k - 2.5) / 7.0
+        m.bar((x, 0, zb + 3.6 + (1.2 if k < 5 else 0)), (x - 1.8, 0, zb + 4.6 + 3.2 * t), 0.62, spine, r2=0.36)
+    ph = stride(pose) or 0.0
+    p = (-9.6, 0, zb + 1.4)
+    for k in range(1, 9):
+        t = k / 8.0
+        q = (-9.6 - 11 * t, math.sin(ph + t * 3) * 1.8 * t, zb + 1.4 - 3.4 * math.sin(t * 2.4) + 3.0 * t * t)
+        m.bar(p, q, 1.05 - 0.55 * t, coat if k < 7 else spine)
+        p = q
+    return m
+
+
+def ravager(pose, pale=False):
+    hide, belly, dark, plate, rim, eye = (("fabric_oat", "ivory2", "smoke_dark", "ivory", "war_red", "lamp_red") if pale
+                                          else ("war_gun", "rust", "war_gun2", "opt_iron", "ember", "lamp_amber"))
+    m, h, zb = beast(pose, 29, 14.5, 13, 9.0, (6.8, 0.6), (8.0, 7.0, 6.6), hide, belly, dark, step=2.8, lw=2.1, hump=3.0)
+    X, Y, Z = m._grid()
+    for k in range(6):                                                          # overlapping back plates, the middle ones tallest
+        x = 10.0 - k * 4.2
+        w = 6.6 - abs(k - 1.5) * 0.9
+        top = zb + 6.4 + (3.0 - abs(k - 1) * 0.9 if k < 4 else 0.0)
+        d = ((X - x + (Z - zb - 4) * 0.35) / 2.3) ** 2 + (Y / w) ** 2 + ((Z - zb - 2.2) / max(3.0, top - zb - 2.2)) ** 2
+        m.fill((d < 1) & (Z > zb + 1.5), plate)
+        m.fill((d < 1) & (d > 0.72) & (Z > zb + 1.5) & (X < x - 0.6), rim)
+        for sd in (-1, 1):
+            m.bar((x, sd * w * 0.72, zb + 4.2), (x - 2.4, sd * (w * 0.72 + 2.6), zb + 6.6), 0.9, plate, r2=0.4)
+    low = pose == "_e"
+    ex, ez = (4.6, -2.2) if low else (6.6, -1.4)
+    for sd in (-1, 1):
+        a = (h[0] + ex - 1.8, sd * 2.6, h[2] + ez - 0.4)
+        b = (h[0] + ex + 1.2, sd * 4.6, h[2] + ez - 0.6)
+        m.bar(a, b, 1.0, "ivory2", r2=0.8)
+        m.bar(b, (h[0] + ex + 4.4, sd * 4.0, h[2] + ez + 3.0), 0.8, "ivory", r2=0.38)
+        m.bar((h[0] - 0.4, sd * 2.8, h[2] + 2.4), (h[0] - 3.8, sd * 5.0, h[2] + 5.2), 1.3, plate, r2=0.5)
+        m.dot(h[0] + 2.6, sd * 2.9, h[2] + 1.6, eye, 0.8)
+    m.bar((h[0] + 0.4, 0, h[2] - 2.6), (h[0] + ex, 0, h[2] + ez - 2.6), 2.2, belly, r2=1.5)
+    for k in range(5):
+        m.dot(h[0] + ex - 0.4 - k * 1.0, 1.7, h[2] + ez - 1.0, "ivory", 0.5)
+        m.dot(h[0] + ex - 0.4 - k * 1.0, -1.7, h[2] + ez - 1.0, "ivory", 0.5)
+    ph = stride(pose) or 0.0
+    p = (-13, 0, zb)
+    for k in range(1, 6):
+        t = k / 5.0
+        q = (-13 - 8.6 * t, math.sin(ph + t * 2) * 1.6 * t, zb - 3.4 * t)
+        m.bar(p, q, 2.6 - 1.7 * t, hide)
+        p = q
+    m.dot(p[0], p[1], p[2], plate, 1.7)
+    return m
+
+
+def lying(m, back=False, left=False):
+    """The same animal dead: rolled onto its side (left: the other one, for
+    a head to the west, so the legs never point at the camera), or its back."""
+    g = m.g
+    k = np.argwhere(g > 0)
+    (x0, y0, z0), (x1, y1, z1) = k.min(0), k.max(0) + 1
+    g = g[x0:x1, y0:y1, z0:z1]
+    g = g[:, ::-1, ::-1] if back else np.transpose(g, (0, 2, 1))[:, ::1 if left else -1, :]
+    sx, sy, sz = (n + 4 for n in g.shape)
+    out = V.Model(math.ceil(sx / 2), math.ceil(sy / 2), math.ceil(sz / 2))
+    ox, oy = (out.g.shape[0] - g.shape[0]) // 2, (out.g.shape[1] - g.shape[1]) // 2
+    out.g[ox:ox + g.shape[0], oy:oy + g.shape[1], 0:g.shape[2]] = g
+    # no lamps in a dead eye
+    for lamp in ("lamp_amber", "lamp_red", "lamp_blue", "lamp_green"):
+        out.g[out.g == V.M[lamp]] = V.M["dark"]
+    return out
+
+
 WALK, FLAP = POSES, POSES[2:]
+ON_BACK = ("crab", "beetle", "snail")
+ALIVE = ("cat", "cat_v2", "bird", "bird_v2", "bird_v3")           # never hunted
 MODELS = {
     "antler": (antler, WALK), "loper": (loper, WALK), "woolback": (woolback, WALK), "tapir": (tapir, WALK),
     "hopper": (hopper, WALK), "hopper_v2": (lambda p: hopper(p, True), WALK),
     "lizard": (lizard, WALK), "crab": (crab, WALK), "beetle": (beetle, WALK), "snail": (snail, WALK), "frog": (frog, WALK), "waddler": (waddler, WALK),
+    "stalker": (stalker, WALK), "stalker_v2": (lambda p: stalker(p, 1), WALK), "stalker_v3": (lambda p: stalker(p, 2), WALK),
+    "ravager": (ravager, WALK), "ravager_v2": (lambda p: ravager(p, True), WALK),
     "cat": (cat, WALK), "cat_v2": (lambda p: cat(p, True), WALK),
     "moth": (lambda p: moth(p, 0), FLAP), "moth_v2": (lambda p: moth(p, 1), FLAP), "jelly": (jelly, FLAP), "fish": (fish, FLAP),
 }
@@ -450,8 +544,8 @@ def main():
     for n, (make, poses) in MODELS.items():
         if args and n not in args:
             continue
-        for pose in poses:
-            m = make(pose)
+        for pose in poses + (() if poses is not WALK or n in ALIVE else ("_d",) if n.split("_")[0] in ON_BACK else ("_d", "_d2")):
+            m = lying(make(""), n.split("_")[0] in ON_BACK, pose == "_d2") if pose[:2] == "_d" else make(pose)
             m.extra["true_shade"] = True
             m.export("vx_an_" + n + pose, **kw)
         print(n, m.g.shape)
