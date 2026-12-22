@@ -1,0 +1,556 @@
+extends RefCounted
+## A hunt for one of the giant beasts, at the place it lives (surface.gd,
+## map kind "den"): the same seven steps for each of them.
+##   signs   read what it left behind: each tells you something you can use
+##   bait    choose the ground: set bait in one of three places
+##   wake    it comes, and the camera steps back
+##   fight   piece by piece, and past the middle it changes (the beast's own)
+##   run     hurt, it makes for its lair: follow, reload, patch yourself up
+##   last    it turns at bay
+##   dead    take its parts, then walk back to your ship
+##
+## The terms are in the contract's m.hunt and outlast a landing: {mode:
+## "giant", kind, name, read: [signs], tries, broken: [parts], gone}. Three
+## tries; what you broke stays broken. giants.gd deals the contracts and keeps
+## what you have killed. The beast itself is its own file (great_worm.gd); it
+## answers to: step, draw, shade, fx, shot, swing, blast, frac, pieces.
+
+const BEASTS := {"worm": preload("res://src/planets/giants/great_worm.gd")}
+const PIT := preload("res://shaders/sand_pit.gdshader")
+const Style := preload("res://src/ui/ui_style.gd")
+const T := 24.0
+const TRIES := 3
+const READ_T := 2.2              # s to read a sign
+const BAIT_T := 1.6
+const NEAR := 46.0
+const WAKE_T := 13.0             # s from the bait to the first blow
+const PULL_BACK := 0.74          # the camera's zoom once it is awake
+const SLAB := Vector2(78.0, 54.0) * 1.5          # a rock table's half size
+const SLAB_H := 8.0
+const RED := Color("#ff8a4a")
+const ICE := Color("#a7e2d6")
+
+var sc
+var g
+var terms: Dictionary
+var info: Dictionary             # giants.gd KINDS
+var rng := RandomNumberGenerator.new()
+var beast
+var phase := "signs"
+var t := 0.0                     # s in this phase
+var field: Rect2
+var signs: Array = []            # {p, key, label, say, t}
+var baits: Array = []            # {p, label, say, t}
+var slabs: Array = []            # {p, v, state, shake}
+var camp := Vector2.ZERO
+var refilled := false
+var lair := Vector2.ZERO
+var pit := {"p": Vector2.ZERO, "r": 180.0, "d": 0.0, "to": 0.0, "pull": 0.0}
+var pit_node: ColorRect
+var cam_k := 0.0
+var card := -9.0                 # when its name came up
+var bait_at := Vector2.ZERO
+var work := {}                   # {ref, t, need}: what you are reading or setting
+var bars_t := 0.0
+
+func _init(scene, at: Node):
+	sc = scene
+	g = sc.g
+	terms = sc.contract.hunt
+	info = g.giants.KINDS[str(terms.kind)]
+	rng.seed = int(sc.contract.get("seed", 1)) ^ 0x91a7
+	field = Rect2(Vector2(sc.map.field.position) * T, Vector2(sc.map.field.size) * T)
+	_lay()
+	pit_node = ColorRect.new()
+	pit_node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var m := ShaderMaterial.new()
+	m.shader = PIT
+	var pal: Dictionary = sc.map.land.get("pal", {})
+	m.set_shader_parameter("sand", Color(str(pal.get("ter_sand", "#d8c193"))))
+	m.set_shader_parameter("dark", Color(str(pal.get("ter_dirt", "#9c8259"))))
+	m.set_shader_parameter("sun_dir", sc.look.sun_dir)
+	m.set_shader_parameter("sun_col", sc.look.sun_col)
+	m.set_shader_parameter("amb", sc.look.amb_col)
+	pit_node.material = m
+	pit_node.visible = false
+	at.add_child(pit_node)
+	beast = BEASTS[str(terms.kind)].new(self)
+	if bool(terms.get("gone", false)):
+		phase = "gone"
+	elif bool(terms.get("done", false)):
+		phase = "dead"
+	elif (terms.get("read", []) as Array).size() >= signs.size():
+		phase = "bait"
+	sc.objective.p = _next()
+
+func _at(x: float, y: float, off := 0.0) -> Vector2:
+	return field.position + field.size * Vector2(x, y) + Vector2(rng.randf_range(-off, off), rng.randf_range(-off, off) * 0.5)
+
+## Where everything is, the same each time you land on this contract.
+func _lay():
+	var i := 0
+	for q in [[0.12, 0.3], [0.31, 0.77], [0.41, 0.2], [0.63, 0.79], [0.77, 0.27], [0.91, 0.72]]:
+		slabs.append({"p": _at(q[0], q[1], 26.0), "v": i % 2, "state": 0, "shake": 0.0})
+		i += 1
+	lair = _at(0.52, 0.5)
+	camp = _at(0.5, 0.94)
+	for s in info.signs:
+		signs.append({"p": _at(s.at[0], s.at[1], 20.0), "key": s.key, "label": s.label, "say": s.say, "t": 0.0, "model": s.model, "a": s.get("a", 0.0), "k": s.get("k", 1.0)})
+	for b in info.baits:
+		baits.append({"p": _at(b.at[0], b.at[1], 14.0), "label": b.label, "say": b.say, "key": b.key, "t": 0.0})
+
+func read(key: String) -> bool:
+	return (terms.get("read", []) as Array).has(key)
+
+func tier() -> int:
+	return clampi(sc.tier_n(), 3, 5)
+
+## A number for Hard, Veteran and Elite.
+func by_tier(a: Array) -> float:
+	return float(a[tier() - 3])
+
+func fighting() -> bool:
+	return phase in ["fight", "run", "last"]
+
+func awake() -> bool:
+	return fighting() or phase == "wake"
+
+func to(p: String):
+	phase = p
+	t = 0.0
+
+# --------------------------------------------------------------- the ground
+
+## Bare rock under p? Nothing comes up through it, and it hears no steps on it.
+func rock(p: Vector2, grow := 0.0) -> Dictionary:
+	for s in slabs:
+		if int(s.state) < 2 and ((p - s.p) / (SLAB * 0.96 + Vector2(grow, grow))).length_squared() < 1.0:
+			return s
+	return {}
+
+## How far the ground at p stands over the site's own: up on rock, down in the pit.
+func rise(p: Vector2) -> float:
+	var z := 0.0
+	for s in slabs:
+		if int(s.state) < 2:
+			var q: float = ((p - s.p) / SLAB).length()
+			if q < 1.0:
+				z = maxf(z, SLAB_H * smoothstep(1.0, 0.86, q))
+	if pit.d > 0.5:
+		var r: float = p.distance_to(pit.p) / float(pit.r)
+		if r < 1.0:
+			z -= float(pit.d) * pow(1.0 - r, 1.15)
+	return z
+
+## The height of the ground itself, for whatever comes up through it.
+func ground(p: Vector2) -> float:
+	return sc.ground_lift(p)
+
+func sand_near(p: Vector2, clear := 20.0) -> Vector2:
+	var s := rock(p, clear)
+	if s.is_empty():
+		return p
+	var d: Vector2 = p - s.p
+	d = d if d.length() > 1.0 else Vector2(0, 1)
+	var e := d / (SLAB + Vector2(clear, clear))
+	return s.p + d / maxf(e.length(), 0.01) * 1.02
+
+func inside(p: Vector2, edge := 60.0) -> Vector2:
+	var r := field.grow(-edge)
+	return Vector2(clampf(p.x, r.position.x, r.end.x), clampf(p.y, r.position.y, r.end.y))
+
+func open_pit(p: Vector2, r: float, d: float, pull: float):
+	if float(pit.d) < 1.0:
+		pit.p = p
+		pit.r = r
+	pit.to = d
+	pit.pull = pull
+
+func close_pit():
+	pit.to = 0.0
+	pit.pull = 0.0
+
+func quake(k: float, at: Vector2, reach := 520.0):
+	sc.shake = maxf(sc.shake, k * clampf(1.2 - sc.player.p.distance_to(at) / reach, 0.0, 1.0))
+
+func sound(n: String, db := -2.0):
+	g.audio.play(n, Vector2.ZERO, db)
+
+## Sand thrown up in a ring round p.
+func burst(p: Vector2, n: int, force := 1.0, size := 2.0):
+	var z := ground(p)
+	for i in range(n):
+		var v := Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(30.0, 150.0) * force
+		sc.acts.bit("", p + v * 0.12, z + 6.0, v, rng.randf_range(80.0, 240.0) * force, rng.randf_range(0.7, 1.5), size * rng.randf_range(0.4, 1.1), "vx_an_clod_%d" % (rng.randi() % 4))
+	for i in range(maxi(2, n / 6)):
+		sc.acts.smoke(p + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(10.0, 50.0) * force, 6.0, 1.5 * size * rng.randf_range(0.6, 1.1), true)
+
+# ----------------------------------------------------------------- stepping
+
+func step(dt: float):
+	if dt <= 0.0:
+		return
+	t += dt
+	if sc.dead or sc.leaving or sc.pfly != null:
+		_work(0.0)
+		beast.step(dt, true)
+		return
+	pit.d = move_toward(float(pit.d), float(pit.to), dt * (26.0 if pit.to > pit.d else 34.0))
+	for s in slabs:
+		s.shake = maxf(0.0, float(s.shake) - dt * 1.6)
+	cam_k = move_toward(cam_k, 1.0 if awake() else 0.0, dt * 0.45)
+	_work(dt)
+	match phase:
+		"signs":
+			if signs.all(func(s): return read(s.key)):
+				to("bait")
+				g.notify("You know its habits now. Choose the ground: set bait in one of the marked places", Color("#8fe07a"))
+		"wake":
+			if t > WAKE_T:
+				to("fight")
+		"gone":
+			sc.objective.done = false
+	beast.step(dt, false)
+	if pit.d > 1.0 and float(pit.pull) > 0.0:
+		_drag(dt)
+	sc.objective.p = _next()
+
+## The sand runs in and takes you with it. Rock holds.
+func _drag(dt: float):
+	for who in [sc.player] + sc.allies:
+		var d: Vector2 = pit.p - who.p
+		var r: float = d.length()
+		if r > float(pit.r) or r < 6.0 or not rock(who.p).is_empty() or (is_same(who, sc.player) and (sc.dead or float(sc.player.roll) > 0.0)):
+			continue
+		var k: float = float(pit.pull) * clampf(float(pit.d) / 40.0, 0.0, 1.0) * lerpf(1.0, 0.55, r / float(pit.r))
+		var dir := d / r
+		who.p = sc._move(who.p, (dir + dir.orthogonal() * 0.45) * k * dt, 5.0)
+
+func _work(dt: float):
+	if work.is_empty():
+		return
+	var ref: Dictionary = work.ref
+	if dt <= 0.0 or sc.player.p.distance_to(ref.p) > NEAR + 14.0 or bool(sc.player.moving) and work.t > 0.25:
+		work = {}
+		return
+	work.t += dt
+	if work.t < float(work.need):
+		return
+	work = {}
+	if ref.has("say") and signs.has(ref):
+		if not terms.has("read"):
+			terms.read = []
+		terms.read.append(ref.key)
+		sound("scan_done" if g.audio.streams.has("scan_done") else "collect", -4.0)
+		g.notify(str(ref.say), Color("#8fe07a"))
+	else:
+		_baited(ref)
+
+func _baited(b: Dictionary):
+	bait_at = b.p
+	b.set = true
+	terms.bait = b.key
+	to("wake")
+	beast.wake(b)
+	sound("machine_stop" if g.audio.streams.has("machine_stop") else "clamp", -2.0)
+	g.notify("The bait is set. Get clear of it", RED)
+
+## Its name, once it shows itself.
+func title():
+	card = t_all()
+
+func t_all() -> float:
+	return sc.t
+
+func hold() -> bool:
+	return beast.has_method("holds") and beast.holds()
+
+func fled(p: String):
+	to(p)
+
+func killed():
+	terms.done = true
+	to("dead")
+	close_pit()
+	g.giants.on_kill(sc.contract, terms)
+	g.notify("%s is dead" % str(terms.name), Color("#ffcf4a"))
+
+## You went down, or left while it was awake: that was one try.
+func lost():
+	if not awake() or bool(terms.get("done", false)):
+		return
+	terms.tries = int(terms.get("tries", 0)) + 1
+	terms.broken = beast.broken_parts()
+	if int(terms.tries) >= TRIES:
+		terms.gone = true
+
+func tries_left() -> int:
+	return TRIES - int(terms.get("tries", 0))
+
+func _next() -> Vector2:
+	var best := INF
+	var at: Vector2 = field.get_center()
+	var list: Array = []
+	match phase:
+		"signs":
+			list = signs.filter(func(s): return not read(s.key))
+		"bait":
+			list = baits
+		"wake", "fight", "run", "last", "dead":
+			return beast.marker()
+		"gone":
+			return sc.ramp_p
+	for s in list:
+		var d: float = sc.player.p.distance_to(s.p)
+		if d < best:
+			best = d
+			at = s.p
+	return at
+
+func text() -> String:
+	match phase:
+		"signs":
+			return "Read the signs %s left: %d of %d" % [terms.name, (terms.get("read", []) as Array).size(), signs.size()]
+		"bait":
+			return "Choose your ground: set bait in one of three places" + ("  ·  %d %s left" % [tries_left(), "try" if tries_left() == 1 else "tries"] if int(terms.get("tries", 0)) > 0 else "")
+		"wake":
+			return "%s is coming. Get clear of the bait" % terms.name
+		"gone":
+			return "%s has gone for good. Collect your gear and lift off" % terms.name
+		"dead":
+			return "Take what you need from %s, then walk back to your ship" % terms.name
+	return beast.text()
+
+func check() -> bool:
+	return bool(terms.get("done", false))
+
+# --------------------------------------------------------------- your hands
+
+## surface.update_near: true when it has found something.
+func near() -> bool:
+	var p: Vector2 = sc.player.p
+	var key: String = g.controls.prompt("interact")
+	if not work.is_empty():
+		sc.near = {"kind": "giant", "ref": work.ref, "at": work.ref.p}
+		sc.prompt = "%s... %d%%" % ["Reading" if signs.has(work.ref) else "Setting the bait", int(100.0 * work.t / work.need)]
+		return true
+	if phase == "signs":
+		for s in signs:
+			if not read(s.key) and p.distance_to(s.p) < NEAR:
+				sc.near = {"kind": "giant", "ref": s, "at": s.p, "need": READ_T}
+				sc.prompt = key + " " + str(s.label)
+				return true
+	if phase == "bait":
+		for b in baits:
+			if p.distance_to(b.p) < NEAR:
+				sc.near = {"kind": "giant", "ref": b, "at": b.p, "need": BAIT_T}
+				sc.prompt = "%s Set bait here. %s" % [key, str(b.label)]
+				return true
+	if p.distance_to(camp) < NEAR and not refilled and phase != "gone":
+		sc.near = {"kind": "giant", "camp": true, "at": camp}
+		sc.prompt = key + " Take the old hunter's ammunition and medpens"
+		return true
+	if phase == "dead" and not beast.loot_at().is_empty():
+		var l: Dictionary = beast.loot_at()
+		if p.distance_to(l.p) < 70.0:
+			sc.near = {"kind": "giant", "loot": true, "at": l.p}
+			sc.prompt = key + " Take your parts from %s" % str(terms.name)
+			return true
+	return false
+
+func use(n: Dictionary):
+	if n.has("camp"):
+		refilled = true
+		_refill()
+	elif n.has("loot"):
+		sc.acts.play("search", n.at)
+		sound("skin", -2.0)
+		sc.acts.then(0.4, func(): sc.open_loot(str(terms.name).to_upper(), "Every piece you broke gave up its own part", beast.loot()))
+	elif work.is_empty():
+		work = {"ref": n.ref, "t": 0.0, "need": float(n.need)}
+		sc.acts.play("search" if signs.has(n.ref) else "plant", n.ref.p)
+
+func _refill():
+	for k in ["ammo", "nades", "pens"]:
+		match k:
+			"ammo":
+				sc.player.ammo = int(sc.stats().mag)
+				g.loadout.restock(false)
+			"nades":
+				g.personal.st().grenades = maxi(int(g.personal.st().get("grenades", 0)), 3)
+			"pens":
+				g.personal.st().medpens = maxi(int(g.personal.st().get("medpens", 0)), 2)
+	sound("collect", -2.0)
+	g.notify("The old hunter left full magazines, grenades and medpens", Color("#8fe07a"))
+
+# ----------------------------------------------------------------- hitting
+
+func shot(b: Dictionary, q: Vector2):
+	if awake():
+		beast.shot(b, q)
+
+func swing(r: float, arc: float, dmg: float) -> bool:
+	return awake() and beast.swing(r, arc, dmg)
+
+func blast(p: Vector2, r: float, dmg: float):
+	if awake():
+		beast.blast(p, r, dmg)
+
+## A blow on everybody within r of p. k: share of what it hits for.
+func blow(p: Vector2, r: float, dmg: float) -> bool:
+	var hit := false
+	if not sc.dead and float(sc.player.roll) <= 0.0 and sc.player.p.distance_to(p) < r:
+		sc.hurt_player(dmg, p, true)
+		shove(sc.player, p, 26.0)
+		hit = true
+	for a in sc.allies:
+		if not a.down and a.p.distance_to(p) < r:
+			sc.hurt_ally(a, dmg * 0.6, p)
+	return hit
+
+func shove(who: Dictionary, from: Vector2, l: float):
+	var d: Vector2 = who.p - from
+	who.p = sc._move(who.p, (d.normalized() if d.length() > 0.5 else Vector2(0, 1)) * l, 6.0)
+
+# ------------------------------------------------------------------ camera
+
+func zoom() -> float:
+	return lerpf(1.0, PULL_BACK, smoothstep(0.0, 1.0, cam_k))
+
+func focus(home: Vector2) -> Vector2:
+	if cam_k <= 0.0:
+		return home
+	var b: Vector2 = beast.look_at()
+	var d: Vector2 = (b - home).limit_length(260.0)
+	return home + d * 0.42 * smoothstep(0.0, 1.0, cam_k)
+
+# ----------------------------------------------------------------- drawing
+
+func draw(v):
+	for s in slabs:
+		if sc.visible_at(s.p, 180.0):
+			var j: float = float(s.shake)
+			var off := Vector2(sin(sc.t * 61.0), cos(sc.t * 53.0)) * 2.0 * j
+			v.put("vx_gb_worm_slab_%d%s" % [int(s.v), ["", "_c", "_r"][int(s.state)]], s.p + off, 0.0, 1.0, Color(0, 0, 0, 1), sc.site_lift(s.p) - 1.0, s.p.y - SLAB.y - 24.0)
+	var gz := 0.0
+	for s in signs:
+		if sc.visible_at(s.p, 100.0):
+			gz = sc.ground_lift(s.p)
+			_sign(v, s, gz)
+	if phase in ["bait", "wake"]:
+		for b in baits:
+			if sc.visible_at(b.p, 60.0) and (phase == "bait" or (b.get("set", false) and not beast.ate())):
+				gz = sc.ground_lift(b.p)
+				if b.get("set", false):
+					v.put("vx_gb_worm_bait", b.p, 0.25 + sin(sc.t * 5.0) * 0.03, 1.0, Color(0, 0, 0, 1), gz, b.p.y)
+				else:
+					v.add_light(b.p, gz + 8.0, 70.0, Color(1.0, 0.6, 0.25), 0.55 + 0.25 * sin(sc.t * 3.0))
+					v.put("vx_act_stake" if v.has_sprite("vx_act_stake") else "vx_gb_worm_spine_1", b.p, 0.0, 1.6, Color(0, 0, 0, 1), gz, b.p.y)
+	if sc.visible_at(camp, 120.0):
+		gz = sc.ground_lift(camp)
+		v.put("vx_wd_tent", camp + Vector2(-46, -14), 0.0, 1.0, Color(0, 0, 0, 1), gz, camp.y - 14.0)
+		v.put("vx_wd_fire", camp + Vector2(30, 10), 0.0, 1.0, Color(0, 0, 0, 1), gz, camp.y + 10.0)
+		if not refilled:
+			v.put("vx_dec_crates", camp, 0.4, 1.0, Color(0, 0, 0.2, 1), gz, camp.y)
+			v.add_light(camp, gz + 12.0, 60.0, Color(1.0, 0.75, 0.3), 0.6)
+	beast.draw(v)
+
+func _sign(v, s: Dictionary, gz: float):
+	var done := read(s.key)
+	var hot := 0.0 if done or phase != "signs" else 0.10 + 0.08 * sin(sc.t * 3.0)
+	match str(s.model):
+		"spines":
+			for i in range(5):
+				var o := Vector2(-52 + i * 25, sin(i * 2.1) * 13.0)
+				v.put("vx_gb_worm_spine_%d" % (i % 2), s.p + o, 2.4 + i * 0.5, 1.5, Color(0, 0, hot, 1), gz - 1.0, s.p.y + o.y)
+			v.put("vx_gb_worm_shard_0", s.p + Vector2(8, 14), 0.6, 1.6, Color(0, 0, hot, 1), gz, s.p.y + 14.0)
+			v.put("vx_gb_worm_shard_1", s.p + Vector2(-34, 20), 2.0, 1.5, Color(0, 0, hot, 1), gz, s.p.y + 20.0)
+		"rock":
+			v.put("vx_gb_worm_shard_1", s.p, 1.1, 1.7, Color(0, 0, hot, 1), gz, s.p.y)
+			for i in range(4):
+				v.put("vx_gb_worm_stone", s.p + Vector2(-40 + i * 27, 10 - (i % 2) * 24), i * 1.3, 0.9 + 0.2 * (i % 3), Color(0, 0, hot, 1), gz - 3.0, s.p.y + 10 - (i % 2) * 24)
+		_:
+			v.put(str(s.model), s.p, float(s.a), float(s.k), Color(0, 0, hot, 1), gz, s.p.y + 8.0)
+	if not done and phase == "signs":
+		v.add_light(s.p, gz + 14.0, 90.0, Color(0.6, 0.9, 1.0), 0.5 + 0.2 * sin(sc.t * 3.0))
+
+func shade():
+	beast.shade()
+
+func fx(ci: CanvasItem, vt: float):
+	for m in beast.marks():
+		mark(ci, vt, m)
+
+## Where a blow will land: the ring it will fill, and how soon.
+func mark(ci: CanvasItem, vt: float, m: Dictionary):
+	var k := clampf(float(m.k), 0.0, 1.0)
+	var p: Vector2 = m.p - Vector2(0, sc.ground_lift(m.p) * vt)
+	var hot := Color(1.0, 0.42, 0.16)
+	if m.has("to"):                                   # a long blow, from p to there
+		var q: Vector2 = m.to - Vector2(0, sc.ground_lift(m.to) * vt)
+		var side: Vector2 = (q - p).normalized().orthogonal() * float(m.r)
+		var on := p.lerp(q, k)
+		ci.draw_colored_polygon(PackedVector2Array([p + side, on + side, on - side, p - side]), Color(hot, 0.16))
+		ci.draw_polyline(PackedVector2Array([p + side, q + side, q - side, p - side, p + side]), Color(hot, 0.3 + 0.5 * k), 1.6)
+		return
+	ci.draw_circle(p, float(m.r) * k, Color(hot, 0.15))
+	ci.draw_arc(p, float(m.r), 0.0, TAU, 56, Color(hot, 0.3 + 0.55 * k), 1.8)
+	for i in range(8):                                 # the ground splitting towards it
+		var a := i * TAU / 8 + float(m.p.x) * 0.1
+		var d := Vector2.from_angle(a)
+		ci.draw_line(p + d * float(m.r) * (1.0 - 0.75 * k), p + d.rotated(0.12) * float(m.r) * 0.98, Color(hot, 0.35 * k), 1.2)
+
+func place_pit(vt: float):
+	pit_node.visible = pit.d > 0.5 and sc.visible_at(pit.p, float(pit.r) * 1.3)
+	if not pit_node.visible:
+		return
+	var half: float = float(pit.r) * 1.16
+	pit_node.size = Vector2(half, half) * 2.0
+	pit_node.position = pit.p - Vector2(half, half + sc.site_lift(pit.p) * vt)
+	var m: ShaderMaterial = pit_node.material
+	m.set_shader_parameter("radius", float(pit.r))
+	m.set_shader_parameter("depth", float(pit.d))
+	m.set_shader_parameter("view_tan", vt)
+	m.set_shader_parameter("t", sc.t)
+	m.set_shader_parameter("spin", 1.0 if float(pit.pull) > 0.0 else 0.35)
+
+## Its name as it comes, and how it stands: health, and the pieces still on it.
+func hud(ci: Control):
+	var caps: Font = g.ui.ui_caps if g.ui != null else null
+	if caps == null:
+		return
+	var w: float = ci.size.x
+	var u: float = sc.t - card
+	if u >= 0.0 and u < 5.0:
+		var a := smoothstep(0.0, 0.7, u) * (1.0 - smoothstep(4.0, 5.0, u))
+		var y: float = ci.size.y * 0.24
+		var nm := str(terms.name).to_upper()
+		var nw := caps.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 46).x
+		ci.draw_rect(Rect2(0, y - 56.0, w, 96.0), Color(0.01, 0.02, 0.04, 0.55 * a))
+		ci.draw_string(caps, Vector2((w - nw) * 0.5, y), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 46, Color(0.93, 0.97, 1.0, a))
+		var sub := str(info.name)
+		var sw := caps.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+		ci.draw_string(caps, Vector2((w - sw) * 0.5, y + 26.0), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.65, 0.88, 0.95, a))
+	if fighting() and not sc.dead:
+		var bw := minf(520.0, w * 0.42)
+		var o := Vector2((w - bw) * 0.5, 58.0)
+		ci.draw_string(caps, o - Vector2(0, 7), str(terms.name), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.93, 0.97, 1.0, 0.95))
+		ci.draw_rect(Rect2(o - Vector2(2, 2), Vector2(bw + 4, 11)), Color(0.02, 0.04, 0.07, 0.75))
+		var f: float = clampf(beast.frac(), 0.0, 1.0)
+		ci.draw_rect(Rect2(o, Vector2(bw * f, 7)), Color("#e8f6ff") if beast.open() < 0.4 else Color("#ffd27a"))
+		for c in info.cuts:
+			ci.draw_rect(Rect2(o + Vector2(bw * float(c) - 1, 0), Vector2(2, 7)), Color(0.02, 0.04, 0.07, 0.9))
+		var x := o.x
+		for pc in beast.pieces():
+			var tx := str(pc.name)
+			var tw := caps.get_string_size(tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 26.0
+			var gone: bool = pc.gone
+			ci.draw_rect(Rect2(x, o.y + 14.0, tw - 6.0, 17.0), Color(0.02, 0.04, 0.07, 0.6))
+			if not gone:
+				ci.draw_rect(Rect2(x, o.y + 29.0, (tw - 6.0) * float(pc.k), 2.0), Color("#8fd8ea"))
+			ci.draw_string(caps, Vector2(x + 7.0, o.y + 27.0), tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 0.62, 0.4, 0.9) if gone else Color(0.8, 0.92, 0.97, 0.85))
+			if gone:
+				ci.draw_line(Vector2(x + 4.0, o.y + 22.5), Vector2(x + tw - 10.0, o.y + 22.5), Color(1, 0.62, 0.4, 0.8), 1.5)
+			x += tw
+	if beast.has_method("hud"):
+		beast.hud(ci, caps)

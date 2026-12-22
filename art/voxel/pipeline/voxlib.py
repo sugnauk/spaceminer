@@ -273,6 +273,12 @@ MATERIALS = [
     ("st_belly", "#7587a2", 0, 0),
     ("st_belly2", "#50607a", 0, 0),
     ("st_tooth", "#c9bfa4", 0.12, 0),      # keeps a hint of light, so teeth read in the shade of a snout
+    # the giant beasts (giant_worm.py): a few deep tones each, bone, one glow
+    ("gb_hide", "#54382c", 0, 0),
+    ("gb_hide2", "#402a23", 0, 0),
+    ("gb_rim", "#271a18", 0, 0),
+    ("gb_skin", "#b98a68", 0.06, 0),        # soft and pale: where it can be hurt
+    ("gb_gum", "#5c211d", 0.05, 0),
 ]
 TINT_VEIN = 240        # tinted by the rock's primary mineral
 TINT_CRYSTAL = 241     # tinted by the rock's mineral, glowing

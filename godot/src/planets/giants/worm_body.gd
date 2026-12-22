@@ -1,0 +1,112 @@
+extends RefCounted
+## The Great worm's body: a curve strung with lengths of shell, a head and
+## four jaws, every part turned live (art/limbs.gd). giants/great_worm.gd says
+## where the curve runs and what the mouth does; this only draws it. Models:
+## art/voxel/pipeline/giant_worm.py. Positions are (x, y, height), world units.
+
+const Limbs := preload("res://src/art/limbs.gd")
+const N := "vx_gb_worm_"
+const VOX := 1.5
+const STEP := 10.4                # voxels between two lengths: only shell shows
+const AXIS := 30.0                # the body's middle line, above a part's foot
+const JAW_Z := 4.0
+const HINGE := 20.5               # a jaw's hinge out from the middle line
+const R := 25.0 * VOX
+
+## A smooth curve through points, as evenly spaced as they are, `each` steps
+## between two of them.
+static func curve(pts: Array, each := 10) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for i in range(pts.size() - 1):
+		var a: Vector3 = pts[maxi(i - 1, 0)]
+		var b: Vector3 = pts[i]
+		var c: Vector3 = pts[i + 1]
+		var d: Vector3 = pts[mini(i + 2, pts.size() - 1)]
+		for k in range(each):
+			out.append(b.cubic_interpolate(c, a, d, float(k) / each))
+	out.append(pts[-1])
+	return out
+
+## The lengths along a curve that runs from the head back: [[position, way it
+## points (towards the head)], ...], `gap` voxels apart.
+static func places(line: PackedVector3Array, first: float, gap: float, n: int) -> Array:
+	var out: Array = []
+	var want := first * VOX
+	var gone := 0.0
+	for i in range(line.size() - 1):
+		var a := line[i]
+		var b := line[i + 1]
+		var l := a.distance_to(b)
+		while gone + l >= want and out.size() < n:
+			out.append([a.lerp(b, (want - gone) / maxf(l, 0.001)), (a - b).normalized()])
+			want += gap * VOX
+		gone += l
+		if out.size() >= n:
+			break
+	return out
+
+## Which way a part's back faces: up, and away from the way it is heading
+## when the body stands on end.
+static func back(d: Vector3, head: Vector2) -> Vector3:
+	var f := Vector3(head.x, head.y, 0)
+	return Vector3(0, 0, 1) * d.dot(f) - f * d.z
+
+## Draws it. line: from the head back. o: head (Vector2, which way it faces),
+## open (0 shut .. 1 wide), roll (the jaws' turn), stretch (1 tight .. 1.6
+## pulled apart, or a Callable of the length's number), n (lengths), tail,
+## broken {number: true}, jaws [false x 4], flash, ground (Callable of a
+## Vector2: the height it is buried to), scale.
+static func draw(v, line: PackedVector3Array, o: Dictionary):
+	var k: float = o.get("scale", 1.0)
+	var face: Vector2 = o.get("head", Vector2.RIGHT)
+	var ground: Callable = o.get("ground", Callable())
+	var flash: float = o.get("flash", 0.0)
+	var broken: Dictionary = o.get("broken", {})
+	var n: int = o.get("n", 20)
+	var at: Vector3 = line[0]
+	if bool(o.get("mouth", true)):
+		var d: Vector3 = o.get("look", (line[0] - line[mini(3, line.size() - 1)]).normalized())
+		head(v, at, d, face, o, k, ground, flash)
+	var gap: float = STEP * k * float(o.get("stretch", 1.0))
+	var spots := places(line, float(o.get("first", 9.0)) * k, gap, n)
+	var eye := Vector3(0, v.view_tan, 1).normalized()
+	for i in range(spots.size()):
+		var p: Vector3 = spots[i][0]
+		var last := i == spots.size() - 1 and bool(o.get("tail", false))
+		var s := k * (1.0 - 0.34 * smoothstep(0.45, 1.0, float(i) / maxf(1.0, n - 1)) if bool(o.get("tail", false)) else 1.0)
+		var w := Limbs.aim(spots[i][1], back(spots[i][1], face))
+		var low: float = ground.call(Vector2(p.x, p.y)) if ground.is_valid() else -INF
+		if last:
+			_part(v, "tail", p, w, Vector3(26, 0, AXIS), s, flash, low)
+		else:
+			_part(v, "ring_x" if broken.has(i) else ("ring_a" if i % 2 == 0 else "ring_b"), p, w, Vector3(0, 0, AXIS), s, flash, low,
+				# seen from behind, a length must not cover the lip that laps over its front
+				INF if i == 0 or (spots[i][1] as Vector3).dot(eye) > 0.25 else gap / s - 9.5)
+
+static func _part(v, what: String, p: Vector3, w: Basis, pivot: Vector3, s: float, flash: float, low: float, upto := INF):
+	v.put_limb(N + what, p, w, pivot, s, flash, p.y + (p.z - (low if low > -INF else 0.0)) / maxf(v.view_tan, 0.05), low, upto)
+
+## The head at `at` (where the body ends), looking along d.
+static func head(v, at: Vector3, d: Vector3, face: Vector2, o: Dictionary, k: float, ground: Callable, flash: float):
+	var w := Limbs.aim(d, back(d, face))
+	var low: float = ground.call(Vector2(at.x, at.y)) if ground.is_valid() else -INF
+	_part(v, "head", at, w, Vector3(-22, 0, AXIS), k, flash, low)
+	var open: float = clampf(float(o.get("open", 0.0)), 0.0, 1.0)
+	var bad: Array = o.get("jaws", [false, false, false, false])
+	var hot: float = o.get("glow", open)
+	if hot > 0.02:
+		var m := at + w.x * 40.0 * VOX * k
+		v.add_light(Vector2(m.x, m.y - m.z * v.view_tan), 20.0, 150.0 * k, Color(1.0, 0.55, 0.2), 0.9 * hot)
+	var sway: Callable = o.get("jaw", Callable())
+	for i in range(4):
+		var a := PI * 0.25 + i * PI * 0.5 + float(o.get("roll", 0.0))
+		var out := (w.z * cos(a) + w.y * sin(a)).normalized()
+		var swing := open * 1.12 + (float(sway.call(i)) if sway.is_valid() else 0.0)
+		var jx := (w.x * cos(swing) + out * sin(swing)).normalized()
+		var jz := (out * cos(swing) - w.x * sin(swing)).normalized()
+		var p := at + (w.x * 27.5 + out * HINGE) * VOX * k
+		var lw: float = ground.call(Vector2(p.x, p.y)) if ground.is_valid() else -INF
+		var tip := p + jx * 26.0 * VOX * k
+		var b := Basis(jx, jz.cross(jx), jz)
+		v.put_limb(N + ("jaw_x" if bool(bad[i]) else "jaw"), p, b, Vector3(-32, 0, HINGE + JAW_Z), k, flash,
+			tip.y + (tip.z - (lw if lw > -INF else 0.0)) / maxf(v.view_tan, 0.05), lw)
