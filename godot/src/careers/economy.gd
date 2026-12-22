@@ -212,7 +212,7 @@ func make_contract() -> Dictionary:
 const BODIES := {
 	"deliver": ["haulers", "halvorsen"], "extract": ["halvorsen", "kma"], "jumpers": ["kma", "haulers"],
 	"salvage": ["halvorsen", "meridian"], "prospect": ["meridian", "kma"], "clear": ["kma", "halvorsen"],
-	"build": ["kma", "halvorsen"], "convoy": ["haulers"], "rare": ["meridian", "halvorsen"],
+	"build": ["kma", "halvorsen"], "convoy": ["haulers"], "patrol": ["customs"], "repair": ["haulers", "meridian"], "rare": ["meridian", "halvorsen"],
 }
 
 func _make_contract() -> Dictionary:
@@ -220,7 +220,7 @@ func _make_contract() -> Dictionary:
 	var fac: Dictionary = {"key": "concord"}
 	var top := mini(int(g.S.unlocked), g.db.planets.size()) - 1
 	var scale := 1.0 + top * 0.6
-	var kinds := ["deliver", "deliver", "deliver", "extract", "extract", "extract", "jumpers", "jumpers", "salvage", "prospect", "clear", "build", "convoy", "convoy"]
+	var kinds := ["deliver", "deliver", "deliver", "extract", "extract", "extract", "jumpers", "jumpers", "salvage", "prospect", "clear", "build", "convoy", "convoy", "patrol", "repair"]
 	var kind: String = kinds[randi() % kinds.size()]
 	# the Rustbanner Clans and the Concord also post work in their territory
 	var ai: String = g.factions.contract_faction() if randf() < 0.35 else ""
@@ -243,10 +243,14 @@ func _make_contract() -> Dictionary:
 		tier = int(line.tier)
 	elif rp != null and rp.refuses_work(str(fac.key)):
 		return {}
+	# Gallows Rock looks for crew once you have been there
+	if ai == "" and line.is_empty() and g.sjobs.rock_hires() and randf() < 0.12:
+		fac = {"key": "lantern"}
+		kind = "plunder"
 	var o := {"id": int(c.get("next", 1)), "faction": fac.key, "kind": kind, "res": -1, "n": 0, "planet": -1, "sector": -1, "key": "", "tier": tier}
 	c.next = int(o.id) + 1
 	# work the AI factions don't post themselves comes from a Concord body
-	if ai == "" and line.is_empty():
+	if ai == "" and line.is_empty() and kind != "plunder":
 		var bodies: Array = BODIES.get(kind, ["kma"])
 		o.org = str(bodies[randi() % bodies.size()])
 	var reward := {"credits": 0.0, "items": {}, "rep": (10.0 + top * 2.0) * (1.0 + 0.5 * tier)}
@@ -419,6 +423,8 @@ func complete(o: Dictionary):
 	var extra: float = g.brief.on_complete(o) if g.get("brief") != null else 0.0
 	if g.get("twists") != null:
 		g.twists.cleanup(o)       # a rival crew or reinforcements pull out
+	if g.sjobs.mine(o):
+		g.sjobs.cleanup(o)
 	g.earn(float(r.credits) + extra)
 	for k in r.items:
 		g.S.stock[int(k)] = int(g.S.stock[int(k)]) + int(r.items[k])

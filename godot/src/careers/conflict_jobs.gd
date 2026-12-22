@@ -513,7 +513,7 @@ func sway_note(o: Dictionary) -> String:
 ## gang hulls, like every Gallows Rock raider).
 func ship_fac(o: Dictionary, dflt: String) -> String:
 	var f := str(o.get("foe", dflt))
-	if f == "" or f == g.conflicts.PIRATES:
+	if f in ["", "hunter", g.conflicts.PIRATES]:
 		return "rust"
 	return f
 
