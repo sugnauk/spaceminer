@@ -9,6 +9,13 @@
  "fine": 2.0,
  "piece": 4,
  "pieces": 8,
- "anchors": {},
+ "anchors": {
+  "gun": [
+   [
+    -45.0,
+    -195.0
+   ]
+  ]
+ },
  "parts": {}
 }
