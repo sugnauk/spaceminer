@@ -1,0 +1,25 @@
+{
+ "name": "vx_mother_concord_5",
+ "voxel": 1.5,
+ "w": 122,
+ "h": 442,
+ "pad": 1,
+ "depth": 51,
+ "volume_atlas": true,
+ "fine": 2.0,
+ "piece": 5,
+ "pieces": 8,
+ "anchors": {
+  "gun": [
+   [
+    15.0,
+    -141.0
+   ],
+   [
+    -15.0,
+    138.0
+   ]
+  ]
+ },
+ "parts": {}
+}

@@ -47,6 +47,8 @@ WU = V.VOXEL * FINE                          # world units per titan voxel
 
 class Big:
     """A voxel grid built from 2D masks, quick enough for a 600 long hull."""
+    fine = FINE                              # a bigger model overrides both
+    wu = WU
 
     def __init__(self, sx, sy, sz, seed):
         self.m = V.Model(sx, sy, sz)
@@ -60,7 +62,7 @@ class Big:
         z = int(self.h()[self.disc(cx, cy, r)].max())
         self.slab(self.disc(cx, cy, r + 2), max(0, z - 12), z, "gunmetal2")
         self.slab(self.disc(cx, cy, r), max(0, z - 12), z + 1, "gunmetal")
-        self.map[kind].append([round(cx * WU, 1), round(-cy * WU, 1), round((z + 1) * WU, 1)])
+        self.map[kind].append([round(cx * self.wu, 1), round(-cy * self.wu, 1), round((z + 1) * self.wu, 1)])
 
     def h(self):
         return self.m.heights()
@@ -152,7 +154,7 @@ class Big:
     def bells(self, x0, spots, dark, ring, hot):
         """Engine bells facing -x: a dark drum with a glowing bore."""
         gx, gy, gz = self.m._grid()
-        self.map["engines"] = [[round(-cy * WU, 1), round(cz * WU, 1), r] for cy, cz, r in spots]
+        self.map["engines"] = [[round(-cy * self.wu, 1), round(cz * self.wu, 1), r] for cy, cz, r in spots]
         for cy, cz, r in spots:
             d = np.hypot(gy - cy, gz - cz)
             for a, b, r0, r1, mat in ((0, 12, 0, 1, dark), (0, 5, 0, 0.8, ring), (0, 3, 0, 0.55, hot)):
@@ -185,15 +187,15 @@ class Big:
                 if here:
                     anchors[key] = here
             man = {"name": "%s_%d" % (name, k), "voxel": V.VOXEL, "w": W, "h": H, "pad": 1, "depth": depth,
-                   "volume_atlas": True, "fine": FINE, "piece": k, "pieces": n, "anchors": anchors, "parts": {}}
+                   "volume_atlas": True, "fine": self.fine, "piece": k, "pieces": n, "anchors": anchors, "parts": {}}
             with open(os.path.join(V.OUT, "%s_%d.json" % (name, k)), "w") as f:
                 json.dump(man, f, indent=1)
         print(name, self.g.shape, n, "pieces")
 
     def write_map(self, name, core, trench, half, deck):
         """trench: from its mouth at the bow to the reactor, voxels along x."""
-        out = dict(self.map, pieces=self.g.shape[0] // PIECE, piece=round(PIECE * WU, 1), core=[round(core * WU, 1), 0],
-                   trench=[round(trench * WU, 1), round(core * WU, 1)], half=round(half * WU, 1), deck=round(deck * WU, 1), length=round(self.g.shape[0] * WU, 1))
+        out = dict(self.map, pieces=self.g.shape[0] // PIECE, piece=round(PIECE * self.wu, 1), core=[round(core * self.wu, 1), 0],
+                   trench=[round(trench * self.wu, 1), round(core * self.wu, 1)], half=round(half * self.wu, 1), deck=round(deck * self.wu, 1), length=round(self.g.shape[0] * self.wu, 1))
         with open(os.path.join(V.OUT, name + ".json"), "w") as f:
             json.dump(out, f, indent=1)
 

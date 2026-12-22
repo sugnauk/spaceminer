@@ -1,0 +1,21 @@
+{
+ "name": "vx_mother_vharr_3",
+ "voxel": 1.5,
+ "w": 122,
+ "h": 442,
+ "pad": 1,
+ "depth": 111,
+ "volume_atlas": true,
+ "fine": 2.0,
+ "piece": 3,
+ "pieces": 8,
+ "anchors": {
+  "core": [
+   [
+    -54.0,
+    -93.0
+   ]
+  ]
+ },
+ "parts": {}
+}
