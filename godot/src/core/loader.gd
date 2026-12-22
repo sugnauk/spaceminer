@@ -155,6 +155,8 @@ func want_space_art(wi := -1):
 		for n in g.exchange.sprite_names(wi):
 			if n in all_sprites:
 				want_sprite(n)
+	for n in g.mothers.sprite_names(wi):
+		want_sprite(n)
 	if threads:
 		for n in names_with(PLAN):
 			want_sprite(n)

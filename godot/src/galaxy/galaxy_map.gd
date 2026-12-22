@@ -1087,6 +1087,11 @@ func draw_star(si: int, a: float, ov: String, here: int, t: float):
 		draw_circle(p, 2.2 * big, Color(1, 1, 1, a))
 	if cap:
 		draw_crown(p + Vector2(0, -19), a)
+	if uncharted(si) == false:
+		var mi := 0
+		for m in g.mothers.in_system(si):
+			draw_mother(p + Vector2(-17, -11 + mi * 11), str(m.kind), g.factions.color(str(m.fac)), a)
+			mi += 1
 	if bool(sy.get("start", false)):
 		draw_start_tag(p + Vector2(0, -21), a)
 	draw_glyph(p + Vector2(13, -11), str(sy.archetype), a)
@@ -1104,6 +1109,16 @@ func draw_star(si: int, a: float, ov: String, here: int, t: float):
 		name_col = Color(0.75, 0.8, 0.9, 0.75 * a)
 	if labels.has(si):
 		txt(labels[si], str(sy.name), name_col, 8, HORIZONTAL_ALIGNMENT_CENTER, 220)
+
+## A mothership (an arrowhead) or a war base (a six-sided rock) at a star.
+func draw_mother(p: Vector2, kind: String, col: Color, a: float):
+	var pts: PackedVector2Array
+	if kind == "ship":
+		pts = PackedVector2Array([p + Vector2(8, 0), p + Vector2(1, 4), p + Vector2(-7, 4), p + Vector2(-5, 0), p + Vector2(-7, -4), p + Vector2(1, -4)])
+	else:
+		pts = PackedVector2Array([p + Vector2(6, 0), p + Vector2(3, 5), p + Vector2(-3, 4), p + Vector2(-6, 1), p + Vector2(-4, -4), p + Vector2(2, -5)])
+	draw_colored_polygon(pts, Color(col.lightened(0.25), a))
+	draw_polyline(pts + PackedVector2Array([pts[0]]), Color(0.02, 0.03, 0.06, a), 1.5, true)
 
 ## Gold crown over a faction capital.
 func draw_crown(cp: Vector2, a: float):
@@ -1511,7 +1526,7 @@ func legend_items(ov: String) -> Array:
 			for d in g.factions.DEFS:
 				out.append([g.factions.color(d.key), str(d.short)])
 			out.append([C_FREE, "Unclaimed"])
-			out.append([Color(0.8, 0.85, 0.9), "Double ring = protected, crown = capital"])
+			out.append([Color(0.8, 0.85, 0.9), "Double ring = protected, crown = capital, arrowhead = mothership, rock = war base"])
 			out.append([C_DEST, "Your route"])
 			return out
 		"trade":

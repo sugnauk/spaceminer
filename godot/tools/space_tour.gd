@@ -4,7 +4,7 @@ extends SceneTree
 ##   godot --path godot -s res://tools/space_tour.gd -- out_dir [names] [hud]
 ## names: comma list from SPOTS (default all).
 
-## name -> [system key ("" = home, "#<n>" = system n), anchor ("exchange", "dock<i>", "base", "den", "planet"), offset, zoom]
+## name -> [system key ("" = home, "#<n>" = system n), anchor ("exchange", "dock<i>", "base", "den", "planet", a mothership's or war base's id), offset, zoom]
 const SPOTS := {
 	"station_wide": ["concord_prime", "exchange", Vector2.ZERO, 0.34],
 	"station_core": ["concord_prime", "exchange", Vector2(0, 40), 0.9],
@@ -34,6 +34,13 @@ const SPOTS := {
 	"frost_new": ["#2", "base", Vector2.ZERO, 1.1],
 	"forge_new": ["#1", "base", Vector2.ZERO, 1.1],
 	"rock_new": ["#20", "base", Vector2.ZERO, 1.1],
+	"mother_concord": ["", "ship:concord", Vector2.ZERO, 0.4],
+	"mother_vharr": ["", "ship:vharr", Vector2.ZERO, 0.4],
+	"mother_rust": ["", "ship:rust", Vector2.ZERO, 0.4],
+	"mother_dock": ["", "ship:concord", Vector2(1900, 0), 0.62],
+	"warbase_concord": ["", "base:concord", Vector2.ZERO, 0.4],
+	"warbase_vharr": ["", "base:vharr", Vector2.ZERO, 0.4],
+	"warbase_rust": ["", "base:rust", Vector2.ZERO, 0.4],
 	"den": ["", "den", Vector2.ZERO, 0.9],
 	"planet": ["", "planet", Vector2.ZERO, 0.4],
 }
@@ -68,6 +75,10 @@ func place(spot: Array) -> bool:
 	if what == "den":
 		wi = int(g.universe.outlaw_wi())
 		si = g.db.system_of(wi)
+	var big: Dictionary = g.mothers.by_id(what)
+	if not big.is_empty():
+		si = int(big.si)
+		wi = int(big.wi)
 	if int(g.S.current) != wi:
 		g.explore.chart(si)
 		g.travel(wi)
@@ -87,6 +98,8 @@ func place(spot: Array) -> bool:
 		p = sp[0]
 		if what != "exchange":
 			p = g.exchange.dock_port(sp[0], int(what.substr(4))).piece
+	elif not big.is_empty():
+		p = g.mothers.pos(wi, str(big.kind)) + Vector2(0, -60)
 	elif what == "den":
 		p = g.exchange.den_centre(wi)
 	elif what == "planet":
