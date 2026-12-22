@@ -1,9 +1,10 @@
 extends SceneTree
 ## Dev tool: screenshot a planet landing or lift-off at a stage, frozen there.
-##   godot --path godot -s res://tools/land_shot.gd -- out.png [site kind] [stage] [t]
+##   godot --path godot -s res://tools/land_shot.gd -- out.png [site kind] [stage] [t] [hull key]
 ## site kind: lz, outpost, city (its spaceport), wild... (the first such site).
 ## stage, flown in the surface scene itself (planets/pad_fly.gd): high, hover,
 ## settle (landing), rise, climb (lift-off), down (landed, no flight).
+## hull key: fly this ship (an XL or X one comes down by shuttle).
 ## descent:<stage> renders the descent scene instead (entry, clouds,
 ## approach: the old stand-in site). Run under xvfb-run for a real renderer.
 
@@ -13,6 +14,7 @@ var out := "/tmp/land.png"
 var kind := "lz"
 var stg := "hover"
 var at := 1.0
+var hull := ""
 var sc = null
 
 func _initialize():
@@ -21,6 +23,7 @@ func _initialize():
 	if args.size() >= 2: kind = args[1]
 	if args.size() >= 3: stg = args[2]
 	if args.size() >= 4: at = float(args[3])
+	if args.size() >= 5: hull = args[4]
 	root.size = Vector2i(1600, 900)
 	var main: Node = load("res://main.tscn").instantiate()
 	root.add_child(main)
@@ -34,6 +37,9 @@ func _process(_dt: float) -> bool:
 			g.ui.front.visible = false
 		g.ui.menu = false
 		g.S = g.new_state(true)
+		for i in range(g.db.data.HULLS.size()):
+			if str(g.db.hull(i).key) == hull:
+				g.S.hull_id = i
 		g.rebuild_all()
 		var key := ""
 		for s in g.sites.all():
@@ -48,6 +54,8 @@ func _process(_dt: float) -> bool:
 			return false
 		g.landing.st().site = key
 		g.landing.st().pad = g.landing.assign_pad(key)
+		g.landing.st().hull = int(g.S.hull_id)
+		g.landing.st().shuttle = g.landing.needs_shuttle()
 		g.landing.st().body = str(g.landing.site(key).body)
 		g.landing.resumed = true
 		g.landing.fly_in = stg in ["high", "hover", "settle"]
