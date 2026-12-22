@@ -8,8 +8,7 @@ extends RefCounted
 ##  * Hit markers round the ship you hit: blue ticks on its shield, white on
 ##    its hull, a red cross that holds when it dies. A shield hit ripples the
 ##    bubble on the side it was struck; a hull hit throws sparks and scraps.
-##  * Kills break the ship apart: voxel scraps from its hull, a few
-##    secondary blasts after the first, and a deep boom.
+##  * Kills break the ship apart by its size (art/blasts.gd kill()).
 ##  * Hits on your ship: a marker on the ring round your ship pointing at
 ##    where the shot came from (blue when the shield took it, red when the
 ##    hull did), a camera shake scaled to the hit, a thud, and a warning
@@ -94,18 +93,19 @@ func landed(s: Dictionary, at: Vector2, shield: bool, hull: bool, kill: bool, r:
 				"vz": randf_range(0, 30), "a": randf() * TAU, "av": randf_range(-10, 10), "m": [5, 7, 9][randi() % 3], "tint": 0.0,
 				"s": 1, "life": randf_range(0.7, 1.3), "max": 0.0, "ore": false, "hot": 0.25 if randf() < 0.5 else 0.0})
 
-## A warship died near you: break it apart. Scraps of its hull, hot
-## embers, a few secondary blasts, a deep boom; a kill marker if it was yours.
+## A warship died near you: a kill marker if it was yours, and it blows up the
+## way its size does (art/blasts.gd LEVELS). Without 3D models: scraps of its
+## hull, hot embers, a few secondary blasts and a deep boom.
 func break_up(s: Dictionary, r: float):
 	stats.kills = int(stats.kills) + 1
 	if s.get("by_player", false):
 		landed(s, s.p, false, true, true, r)
 	if not _vis():
 		return
+	if g.blasts.kill(s, _vel(s)):
+		return                     # by its size, in 3D (art/blasts.gd)
+	g.fx_explosion(s.p, 20.0 + sqrt(float(g.combat.cls(str(s.cls)).hp)), -1)
 	g.audio.play("ship_break", s.p, -2.0)
-	if g.blasts.break_ship(s, _vel(s)):
-		g.blasts.add(s.p, r * 2.6, 1.6, 20.0)
-		g.blasts.shock(s.p, r * 9.0, 1.6)
 	var n := clampi(int(r * 1.2), 10, 44)
 	if g.vworld != null:
 		for i in range(n):
