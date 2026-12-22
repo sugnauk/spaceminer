@@ -30,8 +30,9 @@ const HATS := {"dockhand": ["hardhat", 0.8], "chef": ["toque", 1.0], "officer": 
 	"hoodie": ["beanie", 0.3], "puffer": ["beanie", 0.3], "flannel": ["cap", 0.3], "racer": ["cap", 0.3], "poncho": ["stetson", 0.5], "jacket": ["bandana", 0.2]}
 ## Cloth some jobs always wear.
 const UNIFORM := {"inmate": [Wardrobe.ORANGE], "engineer": [18, 6, 13, 1], "pilot": [4, 13, 14, 3], "chef": [0, 5, 7]}
-const FALLERS := ["dockhand", "engineer", "medic", "officer", "pilot"]
-const ARMED := ["officer", "pilot", "dockhand"]
+const GANG := ["jacket", "hoodie", "coat", "bomber", "racer"]       # what a city's gangs wear
+const FALLERS := ["dockhand", "engineer", "medic", "officer", "pilot"] + GANG
+const ARMED := ["officer", "pilot", "dockhand"] + GANG
 const LOW := ["sit", "work0", "work1", "bound", "up"]    # arm poses made low already
 const DROP := 4.5                  # seated or kneeling: arms and head this much lower (world units)
 const TURN_MAX := 1.0              # how far a head turns on its shoulders

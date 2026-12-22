@@ -157,6 +157,7 @@ func zone_name(zone: String) -> String:
 ## first, each {zone, shop, title, why, price}. Read-only; buying happens at
 ## the exchange (route_to(zone) gets you there).
 func advice() -> Array:
+	var Items := preload("res://src/stations/shop_items.gd")
 	var out: Array = []
 	var cr := float(g.S.credits)
 	var wi := int(g.S.current)
@@ -176,7 +177,7 @@ func advice() -> Array:
 		var sc: float = float(weight.get(u.key, 0.5)) * (1.0 + 0.5 / (1.0 + lvl)) / sqrt(maxf(price, 1.0) / 100.0)
 		if u.key == "droneTech" and g.progress.units_total() < 3:
 			sc *= 0.3
-		add.call("outfit", "%s (Lv %d)" % [u.name, lvl + 1], why_up.get(u.key, str(u.desc)), price, sc)
+		add.call(Items.upgrade_zone(str(u.key)), "%s (Lv %d)" % [u.name, lvl + 1], why_up.get(u.key, str(u.desc)), price, sc)
 	# the next mining tool when it is within reach
 	var wl: Array = g.db.data.EQUIPMENT.weapon
 	for i in range(wl.size()):
