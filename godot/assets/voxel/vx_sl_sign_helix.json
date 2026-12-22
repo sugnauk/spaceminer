@@ -1,0 +1,11 @@
+{
+ "name": "vx_sl_sign_helix",
+ "voxel": 1.5,
+ "w": 126,
+ "h": 14,
+ "pad": 1,
+ "depth": 50,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}
