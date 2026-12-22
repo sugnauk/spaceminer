@@ -54,6 +54,7 @@ extends RefCounted
 ## walls (city_walls()) and fittings (city_fitting(), draw_stand()) round
 ## the four display stands surface.gd fills in each shop.
 
+const Personal := preload("res://src/onfoot/personal.gd")
 const Items := preload("res://src/stations/shop_items.gd")
 const Refit := preload("res://src/core/refit.gd")
 
@@ -546,6 +547,7 @@ static func draw(room, v, d: Dictionary, inf: Dictionary, dz: float, hl: bool):
 			if v.has_sprite("vx_chr_legs_%s_idle" % key):
 				v.put("vx_chr_legs_%s_idle" % key, p, PI * 0.5, 1.0, Color(ts / 255.0, 0, fl2, 1), l, p.y + 0.105)
 			v.put("vx_chr_torso_" + key, p, PI * 0.5, 1.0, Color(ts / 255.0, 0, fl2, 1), l, p.y + 0.11)
+			Personal.put_arms(v, key, "idle", p, PI * 0.5, Color(ts / 255.0, 0, fl2, 1), l, p.y + 0.112)
 			v.put("vx_chr_helmet_" + key, p, PI * 0.5, 1.0, Color(hs / 255.0, 0, fl2, 1), l, p.y + 0.12)
 		"bust":
 			# a head on the bust wearing the hair style or the helmet
@@ -569,8 +571,7 @@ static func draw(room, v, d: Dictionary, inf: Dictionary, dz: float, hl: bool):
 			v.put("vx_chr_legs_%s_idle" % low, p, PI * 0.5, 1.0, ct if top == "" else tint, l2, p.y + 0.105)
 			if top != "":
 				v.put("vx_chr_torso_" + top, p, PI * 0.5, 1.0, ct, l2, p.y + 0.11)
-				if pl2.TORSO.get(top, {}).get("clothes", false) and not pl2.ARMLESS.has(top) and not pl2.SLEEVELESS.has(top):
-					v.put("vx_chr_sleeves_idle", p, PI * 0.5, 1.0, ct, l2, p.y + 0.112)
+				pl2.put_arms(v, top, "idle", p, PI * 0.5, ct, l2, p.y + 0.112)
 			v.put("vx_chr_head_round", p, PI * 0.5, 1.0, Color(pl2.SLOT_SKIN / 255.0, 0, fl2, 1), l2, p.y + 0.12)
 		"cabinet", "crate":
 			pass        # the cabinet and the crate are the display
