@@ -15,7 +15,7 @@ A crate shows what is in it, by kind:
 "orange" is the livery slot (goods blue, contraband magenta, else orange).
 
 vx_cb_<kind>_1x1 / 1x2 / 2x2    crates on the base cargo bay's floor grid
-vx_int_ore_1x1 / 1x2 / 2x2      ore crates in a ship's hold (half the size;
+vx_int_ore|black_1x1 / 1x2 / 2x2  ore and contraband crates in a ship's hold (half the size;
                                 the hold's other crates are in props.py)
 vx_cs_<kind>_0..7               a crate loose in space, an eighth of a turn
                                 about its long axis each: it really tumbles
@@ -448,8 +448,8 @@ MODELS = {}
 for _i, _kind in enumerate(KINDS):
     for _j, (_s, (_w, _d, _h)) in enumerate(CELLS.items()):
         MODELS["vx_cb_%s_%s" % (_kind, _s)] = lambda a=_kind, w=_w, d=_d, h=_h, q=_i * 5 + _j: crate(a, w * 32 - 1, d * 32 - 1, h, seed=q + 1)
-        if _kind == "ore":
-            MODELS["vx_int_ore_" + _s] = lambda w=_w, d=_d, h=_h, q=_j: crate("ore", w * 16, d * 16, 15 if h < 30 else 21, seed=q + 20)
+        if _kind != "crate":
+            MODELS["vx_int_%s_%s" % (_kind, _s)] = lambda a=_kind, w=_w, d=_d, h=_h, q=_j: crate(a, w * 16, d * 16, 15 if h < 30 else 21, seed=q + 20)
     for _k in range(8):
         MODELS["vx_cs_%s_%d" % (_kind, _k)] = lambda a=_kind, k=_k: tumble(a, k)
 for _k in range(4):

@@ -575,6 +575,9 @@ func _draw_live():
 			_drop(one.p, 12.0)
 	if not s.dead:
 		_drop(s.player.p, 12.0)
+	for b in s.bots:
+		if s.visible_at(b.p, 30.0):
+			_drop(b.p, 19.0)
 	if not s.beam_st.is_empty():       # cubes are carried about
 		for q in s.beam_st.st.cubes:
 			_drop(s.SiteBeam.at(q) + Vector2(4, 6), 25.0)

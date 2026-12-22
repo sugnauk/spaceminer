@@ -3205,7 +3205,7 @@ func bot_arrived(b: Dictionary):
 					g.merc.on_hauled(int(mission.job), put)
 		if put < int(j.n):
 			g.notify("Hold full: %d %s left on the dock" % [int(j.n) - put, nm], Color("#ff8a4a"))
-		CargoFx.bot_put(b, b.p)
+		CargoFx.bot_put(b, b.p + Vector2.from_angle(float(b.face)) * CargoFx.BOT_GRIP, float(b.face))
 		b.job = {}
 		b.stage = ""
 		b.wait = 0.4

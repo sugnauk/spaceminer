@@ -4,7 +4,8 @@ extends SceneTree
 ## what: bay (the base cargo bay: ramp, drones, crates set down), space (a
 ## cracked freighter, its crates loose and your loader drones at work),
 ## blown (a freighter's load scattered burning), hangar (the loader robots
-## at a station). first, every: which frames to take, in frames at 30 a
+## at a station), boarded (the robots carrying a load off a ship you boarded),
+## hold (your own ship's hold with ore, goods and contraband in it). first, every: which frames to take, in frames at 30 a
 ## second; zoom multiplies the view's own. Run under xvfb-run.
 
 var game: Node
@@ -80,6 +81,16 @@ func start(g):
 			for sz in ["2x2", "1x2", "1x1"]:
 				node.jobs.append({"dir": "off", "size": sz})
 			node.jobs.append({"dir": "on", "size": "2x2"})
+		"boarded":
+			g.boarding.dev_board("corvette")
+		"hold":
+			hull("packhorse")
+			g.S.cargo[0] = 12
+			g.S.cargo[4] = 12
+			g.S.cargo[5] = 6
+			g.hold.load_units("goods:" + str(goods[0]), 12)
+			g.hold.load_units("illicit:burnrush", 6)
+			g.aboard.enter({"at_bay": true})
 		_:
 			g.home.take_new()
 			g.home.cells()
@@ -100,7 +111,32 @@ func _process(_dt: float) -> bool:
 		node.player.p = node.at(node.first_room("cargo"), 18.6, 14.6)
 		node.player.seated = false
 		g.cbay.store_all("base")
-	if frame > 60 and node != null:
+	if frame == 60 and what in ["boarded", "hold"]:
+		# these fade in: hold the count until you're there
+		if g.scenes.busy() or g.scenes.mode_node == null:
+			frame = 59
+			return false
+		node = g.scenes.mode_node
+		if what == "boarded":
+			for e in node.enemies:
+				e.dead = true
+			for cg in node.cargo.slice(0, 3):
+				node.tag_cargo(cg)
+		else:
+			node.player.p = node.ship.tile(node.ship.cc, node.ship.first_row("cargo") + 1.5)
+	if frame > 60 and what == "boarded" and node != null:
+		# stay with the robot that is carrying, else the first one out
+		var b: Dictionary = node.bots[0]
+		for o in node.bots:
+			if str(o.carry) != "":
+				b = o
+				break
+		node.player.p = b.p + Vector2(0, 40)
+		node.cam = b.p
+	elif frame > 60 and what == "hold" and node != null:
+		node.player.seated = false
+		node.cam = node.player.p
+	elif frame > 60 and node != null:
 		node.hud.visible = false
 		if what == "bay":
 			node.cam = node.at(node.first_room("cargo"), 22.0, 7.0)
@@ -110,7 +146,7 @@ func _process(_dt: float) -> bool:
 			node.player.p = node.pile_p() + Vector2(-60, 40)
 			node.cam = node.pile_p().lerp(node.ramp_low(), 0.5) + Vector2(0, -10)
 			node.zoom = 2.9 * zoom
-	if frame > 41 and node == null:
+	if frame > 41 and node == null and not what in ["boarded", "hold"]:
 		g.ui.visible = false
 		g.S.velocity = Vector2.ZERO
 		g.S.fuel = 100.0

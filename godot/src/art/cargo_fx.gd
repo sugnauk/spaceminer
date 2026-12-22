@@ -36,7 +36,7 @@ static func ore_tints(v, db):
 	v.tints_tex.update(v.tints_img)
 
 static func hold_crate(id: String, size: String) -> String:
-	return ("vx_int_ore_" if kind(id) == "ore" else "vx_int_crate_") + size
+	return "vx_int_%s_%s" % [kind(id), size]
 
 ## A crate in space; roll is how far it has turned about its long axis.
 static func loose(v, id: String, p: Vector2, a: float, roll: float, sc: float, lift := 0.0, order = null):
@@ -61,14 +61,16 @@ static func step_bot(b: Dictionary, dt: float, moving: bool) -> String:
 static func bot_take(b: Dictionary, size: String, from: Vector2):
 	b.carry = size
 	b.from = from
+	b.turn = 0.0
 	b.lift = 0.0
 	b.look = (from - (b.p as Vector2)).angle() if from.distance_to(b.p) > 2.0 else float(b.face)
 
-## It lowers what it carries, to stand at `to`.
-static func bot_put(b: Dictionary, to: Vector2):
+## It lowers what it carries, to stand at `to`, turned to `turn`.
+static func bot_put(b: Dictionary, to: Vector2, turn := 0.0):
 	b.down = b.carry
 	b.carry = ""
 	b.from = to
+	b.turn = turn
 	b.look = (to - (b.p as Vector2)).angle() if to.distance_to(b.p) > 2.0 else float(b.face)
 
 static func draw_bot(v, b: Dictionary, paint: Color, load_paint: Color, z: float):
@@ -81,7 +83,7 @@ static func draw_bot(v, b: Dictionary, paint: Color, load_paint: Color, z: float
 		# off the ground first, then square on the forks
 		var k := clampf(up * 1.6, 0.0, 1.0)
 		var at: Vector2 = (b.get("from", p) as Vector2).lerp(p + ahead * BOT_GRIP, k)
-		v.put("vx_int_crate_" + size, at, lerp_angle(0.0, float(b.face), k), 0.8 if size == "2x2" else 1.0, load_paint, z + 1.0 + up * FORK_UP, maxf(at.y, p.y + 0.3) if ahead.y > -0.3 else at.y)
+		v.put("vx_int_crate_" + size, at, lerp_angle(float(b.get("turn", 0.0)), float(b.face), k), 0.8 if size == "2x2" else 1.0, load_paint, z + 1.0 + up * FORK_UP, maxf(at.y, p.y + 0.3) if ahead.y > -0.3 else at.y)
 	v.add_light(p + ahead * 10.0, z + 14.0, 24.0, Color(0.4, 0.95, 1.0), 0.5)
 
 # ------------------------------------------------------------------ dust
