@@ -1,18 +1,19 @@
 {
  "name": "vx_sh_stand",
  "voxel": 1.5,
- "w": 20,
- "h": 16,
+ "w": 38,
+ "h": 32,
  "pad": 1,
- "depth": 7,
+ "depth": 17,
  "volume_atlas": true,
  "anchors": {
   "lights": [
    [
     0.75,
-    9.75
+    10.5
    ]
   ]
  },
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

@@ -13,7 +13,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_capitals, test_city_sites, test_city_map, test_city_depth, test_city_landing, test_city_hall, test_station_hulls, test_city_shops, test_shops_sell_only, test_shop_stands, test_base_at_capital, test_lawless_base, test_outposts, test_outpost_map, test_outpost_shops, test_wilds, test_wild_maps, test_wild_land, test_wild_jobs]
+	return [test_capitals, test_city_sites, test_city_map, test_city_depth, test_city_landing, test_city_hall, test_station_hulls, test_city_shops, test_shops_sell_only, test_shop_stands, test_base_at_capital, test_lawless_base, test_outposts, test_outpost_map, test_outpost_shops, test_wilds, test_wild_maps, test_wild_land, test_wild_jobs, test_lively]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -564,3 +564,51 @@ func test_wild_jobs():
 		g.base.st().wi = fh
 		g.base.st().chosen = true
 		ok(gs.tutorial_site() != "", "an Ember start lands its tutorial fight locally (%s)" % gs.tutorial_site())
+
+## Scenery that moves: each shape and pose is a real model of one size, and a
+## plant's shape comes only from where it stands.
+func test_lively():
+	const Lively := preload("res://src/art/lively.gd")
+	Lively.setup()
+	var sets := {}
+	for nm in Lively.plants:
+		sets[nm] = [nm, nm + "_w0", nm + "_w1"]
+	for nm in Lively.FRAMES:
+		sets[nm] = [nm]
+		for k in range(1, int(Lively.FRAMES[nm][0])):
+			sets[nm].append("%s_f%d" % [nm, k])
+	var bad: Array = []
+	for nm in sets:
+		var size := []
+		for f in sets[nm]:
+			var path := "res://assets/voxel/%s.json" % f
+			var d = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+			if d == null:
+				bad.append(f)
+				continue
+			if size.is_empty():
+				size = [d.w, d.h]
+			elif size != [d.w, d.h]:
+				bad.append(f + " changes size")
+	ok(sets.size() > 8 and bad.is_empty(), "every plant pose and moving prop has its models %s" % str(bad))
+	for st in Lively.STONE:
+		for k in range(2):
+			var b := Lively.varied("vx_ter_boulder_%d" % k, Vector2.ZERO, st)
+			if not ResourceLoader.exists("res://assets/voxel/%s.png" % b):
+				bad.append(b)
+	ok(bad.is_empty(), "boulders have a model for sand, ash and snow %s" % str(bad))
+	var seen := {}
+	var same := true
+	for i in range(60):
+		var p := Vector2(i * 37, i * 91)
+		var a := Lively.varied("vx_ter_tree_0", p)
+		same = same and a == Lively.varied("vx_ter_tree_0", p)
+		seen[a] = true
+	ok(same and seen.size() == int(Lively.SHAPES["vx_ter_tree_0"]), "trees take every shape, and the same one each visit (%d)" % seen.size())
+	var v = preload("res://src/art/voxel.gd").new(null)
+	var poses := {}
+	for i in range(80):
+		Lively.last_load = -1
+		poses[Lively.pose(v, "vx_ter_tree_0", Vector2(100, 100), i * 0.2)] = true
+	ok(poses.size() == 3, "a tree leans both ways in the wind (%d poses)" % poses.size())
+	ok(Lively.pose(v, "vx_int_crate", Vector2.ZERO, 3.0) == "vx_int_crate", "other props stand still")

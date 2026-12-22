@@ -1,10 +1,10 @@
 {
  "name": "vx_ter_tanks",
  "voxel": 1.5,
- "w": 44,
- "h": 30,
+ "w": 88,
+ "h": 60,
  "pad": 1,
- "depth": 28,
+ "depth": 54,
  "volume_atlas": true,
  "anchors": {
   "lights": [
@@ -14,5 +14,6 @@
    ]
   ]
  },
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

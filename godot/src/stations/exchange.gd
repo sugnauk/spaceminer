@@ -33,6 +33,7 @@ extends Node2D
 const Voxel := preload("res://src/art/voxel.gd")
 const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
 const Vary := preload("res://src/art/vx_vary.gd")
+const Lively := preload("res://src/art/lively.gd")
 const Clutter := preload("res://src/art/clutter.gd")
 const Items := preload("res://src/stations/shop_items.gd")
 const ShopPanel := preload("res://src/stations/shop_panel.gd")
@@ -1550,9 +1551,10 @@ func visible_at(p: Vector2, r: float, h := 0.0) -> bool:
 
 func draw_room(v):
 	var t0 := t
+	var still: bool = g != null and g.settings.get("motion", false)      # reduced motion
 	for pr in props[fl]:
 		if visible_at(pr[1], 140.0, pr[4]):
-			v.put(pr[0], pr[1], pr[2], 1.0, tint(pr[3]), pr[4], pr[5])
+			v.put(pr[0] if still else Lively.pose(v, pr[0], pr[1], t), pr[1], pr[2], 1.0, tint(pr[3]), pr[4], pr[5])
 	# spinning hulls on the shipworks platforms
 	for hd in holos:
 		if int(hd.fl) != fl or not visible_at(hd.p, 80.0):
