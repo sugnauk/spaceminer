@@ -460,7 +460,7 @@ func build_fleet_tab():
 	ui.body.add_child(ui.btn("+ New fleet", func(): g.S.fleets.append({"name": "Fleet " + str(g.S.fleets.size() + 1), "sector": -1, "behavior": "balanced", "pref": -1}), g.S.fleets.size() >= 8, "", 8))
 	ui.body.add_child(ui.header("Build vehicles"))
 	var fpw: Vector2 = g.industry.power(wi)
-	ui.body.add_child(ui.wrap_lbl("Vehicles draw %d of this planet's %d power (grid demand %d). Each extra vehicle raises every vehicle's draw; an underpowered grid slows the fleet and cuts its mining. Prices climb steeply with each unit of a kind." % [int(g.industry.fleet_power(wi)), int(fpw.x), int(fpw.y)], 8, ui.C_BAD if fpw.x < fpw.y else ui.C_DIM, 600))
+	ui.body.add_child(ui.wrap_lbl("Vehicles draw %d of this planet's %d power (grid demand %d). An underpowered grid slows the whole fleet." % [int(g.industry.fleet_power(wi)), int(fpw.x), int(fpw.y)], 8, ui.C_BAD if fpw.x < fpw.y else ui.C_DIM, 600))
 	if ui.remote_shop():
 		ui.body.add_child(ui.guide_note("fleet", "Drones and vehicles"))
 	else:
