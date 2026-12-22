@@ -1,0 +1,15 @@
+{
+ "name": "vx_fx_dome_7",
+ "voxel": 1.5,
+ "w": 102,
+ "h": 102,
+ "pad": 1,
+ "depth": 50,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "disc": [
+  6.5,
+  51.8
+ ]
+}

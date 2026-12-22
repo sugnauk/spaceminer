@@ -24,7 +24,7 @@ const SHOP_W := 8               # a walk-in shop's width and the rows its stage 
 const SHOP_STAGE := 2
 const V := 1.5
 const WALL := 36.0              # one terrace level (Gen.LEVEL_H 24 voxels)
-const SUN := Vector2(0.32, 0.5)   # shadow offset per unit of height
+const SUN := Vector2(0.32, 0.5)   # shadow offset per unit of height in the streets
 const MAX_H := 60.0
 const SHADE := 0.4              # how dark a cast shadow is
 const SOFT := 5.0               # its soft edge
@@ -428,6 +428,7 @@ const BARGES := 2
 const FISH := 3
 
 var sc                            # the surface scene (surface.gd)
+var sun := SUN                    # shadow offset per unit of height, here
 var node: Node2D                  # holds one CanvasItem per map chunk
 var steam: Array = []             # where steam rises: [point, height, strength]
 var chans: Array = []             # channels, world rects
@@ -480,8 +481,8 @@ func _cast_prop(by: Dictionary, pr: Array):
 ## A block of this size, z0 over the ground at p and h tall, throws a soft
 ## shadow down-right on the ground it stands on (cut short at a brink).
 func _cast(by: Dictionary, p: Vector2, size: Vector2, z0: float, h: float):
-	var a: Vector2 = SUN * minf(z0, MAX_H)
-	var b: Vector2 = SUN * minf(z0 + h, MAX_H)
+	var a: Vector2 = sun * minf(z0, MAX_H)
+	var b: Vector2 = sun * minf(z0 + h, MAX_H)
 	var half := size * 0.5
 	var lv: float = floorf(sc.elev(p) + 0.01)
 	for k in range(6):
@@ -623,9 +624,9 @@ func shade(ci: CanvasItem):
 	var tex: Texture2D = sc.blob()
 	for li in range((LANES[str(sc.map.district)] as Array).size()):
 		for k in range(LANE_CARS):
-			_drop(ci, tex, _lane_pos(li, k)[0] + SUN * 70.0, Vector2(38, 20), 0.95)
+			_drop(ci, tex, _lane_pos(li, k)[0] + sun * 70.0, Vector2(38, 20), 0.95)
 	for i in range(DRONES):
-		_drop(ci, tex, _drone_pos(i)[0] + SUN * 50.0, Vector2(20, 14), 0.8)
+		_drop(ci, tex, _drone_pos(i)[0] + sun * 50.0, Vector2(20, 14), 0.8)
 	for i in range(chans.size()):
 		var r: Rect2 = chans[i]
 		var col := Color(0.35, 0.95, 1.0) if i % 2 == 0 else Color(1.0, 0.45, 0.85)

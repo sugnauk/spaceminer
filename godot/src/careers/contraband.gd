@@ -188,6 +188,7 @@ func pickup(wi: int):
 		if got > 0:
 			g.notify("Loaded %d units of contraband" % got, Color("#ffd27a"))
 		if left.is_empty():
+			g.ffx.taken("vx_sf_case_" + str(c.goods.keys()[0]), c.p)
 			crates.erase(c)
 		else:
 			c.goods = left
@@ -431,9 +432,11 @@ func draw(dr, wi: int):
 			continue
 		var k: String = c.goods.keys()[0]
 		var col: Color = GOODS[k].col
+		if g.ffx.near():
+			continue
 		dr.ci.draw_rect(Rect2(c.p - Vector2(6, 6), Vector2(12, 12)), Color(col, 0.85))
 		dr.ci.draw_rect(Rect2(c.p - Vector2(9, 9), Vector2(18, 18)), Color(col, 0.4 + 0.3 * sin(g.time * 4.0)), false, 1.5)
-	if scan_t >= 0.0:
+	if scan_t >= 0.0 and not g.ffx.on():
 		var r := lerpf(10.0, 60.0, 1.0 - scan_t / SCAN_TIME)
 		dr.ci.draw_arc(g.S.player, r, 0, TAU, 24, Color(0.5, 0.85, 1.0, 0.7), 1.5 / maxf(0.25, g.zoom))
 

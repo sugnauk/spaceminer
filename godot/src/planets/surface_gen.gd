@@ -13,6 +13,8 @@ extends RefCounted
 ##  * Ramps. A breadth-first walk from the landing spot marks every tile you
 ##    can reach; each terrace you can't reach gets a ramp (three tiles wide)
 ##    down from one you can, until every terrace is joined up.
+##  * The lie of the land (wild_depth.gd): shelves, gullies, outcrops and crags
+##    on the open ground, in `nat` (NAT_*), over the terraces.
 ##  * Prefabs by site kind on flattened ground: the landing-zone plaza and
 ##    numbered pads, the outpost, the Rustbanner camp, the crash site and
 ##    the ore field (see SITE_KINDS), then scatter (rocks, trees, grass).
@@ -51,6 +53,17 @@ const SURF_DAIS := 9             # a raised terrace or footing, DAIS_H voxels up
 const DAIS_H := 4.0
 const DAIS_EDGE := 4.0           # world units over which you step up onto it
 
+## The lie of open ground, on top of its terrace: m.nat holds one per tile.
+const NAT_SHELF := 1             # a low step up you can walk
+const NAT_GULLY := 2             # a stream, wash or crack you can wade
+const NAT_ROCK := 3              # an outcrop: blocked
+const NAT_CRAG := 4              # its tall heart: blocked
+const NAT_H := [0.0, 5.0, -6.0, 18.0, 36.0]     # voxels
+const LEVEL_WILD := 14.0         # terraces outside the cities
+
+static func wild_depth():
+	return load("res://src/planets/wild_depth.gd")
+
 ## Pad sizes in tiles (ships stand on them at true scale, ship_layout.gd).
 const PAD := 15
 const PAD_L := 24
@@ -77,7 +90,7 @@ static func generate(site: Dictionary) -> Dictionary:
 	H = dm.y
 	# a city is as tall as the ground can be: terrain heights cap at 250 texels
 	# (BASE_H + 5 levels, times RES 2), so 24 is the most a level can take
-	LEVEL_H = 24.0 if str(site.get("kind", "")) == "city" else 10.0
+	LEVEL_H = 24.0 if str(site.get("kind", "")) == "city" else LEVEL_WILD
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(site.get("seed", 1))
 	var m := {"w": W, "h": H, "district": str(site.get("district", "port")), "biome": biome_of(site), "style": style_of(site), "shops": bool(site.get("shops", false)), "kind": str(site.get("kind", "outpost")), "pads": [], "npc_zones": [], "props": [], "solids": [],
@@ -103,7 +116,11 @@ static func generate(site: Dictionary) -> Dictionary:
 	# 3. join every terrace up with ramps, then scatter on what's left
 	_edges(m)
 	_ramps(m, rng)
+	if str(m.kind) != "city":
+		wild_depth().land(m, site)
 	_scatter(m, site, rng)
+	if str(m.kind) != "city":
+		wild_depth().stand(m, site)
 	return m
 
 # ------------------------------------------------------------------ access
@@ -126,6 +143,8 @@ static func elev(m: Dictionary, p: Vector2) -> float:
 	var l := float(m.lv[i])
 	var r: int = m.ramp[i]
 	if r == 0:
+		if m.has("nat"):
+			l += nat_rise(m, p)
 		return l if m.surf[i] != SURF_DAIS else l + _dais_rise(m, p, t)
 	var f := (p - Vector2(t) * T) / T
 	var k := 0.0
@@ -139,6 +158,24 @@ static func elev(m: Dictionary, p: Vector2) -> float:
 		_:
 			k = f.y
 	return l + smoothstep(0.05, 0.95, k)
+
+static func _nat_tile(m: Dictionary, x: int, y: int) -> float:
+	return NAT_H[m.nat[idx(x, y)]]
+
+## How far the lie of the land lifts or sinks p, in levels: tile heights
+## joined by short banks (terrain_gen.gdshader nat_at() draws the same).
+static func nat_rise(m: Dictionary, p: Vector2) -> float:
+	var q := p / T - Vector2(0.5, 0.5)
+	var x := floori(q.x)
+	var y := floori(q.y)
+	var a := _nat_tile(m, x, y)
+	var b := _nat_tile(m, x + 1, y)
+	var c := _nat_tile(m, x, y + 1)
+	var d := _nat_tile(m, x + 1, y + 1)
+	if a == 0.0 and b == 0.0 and c == 0.0 and d == 0.0:
+		return 0.0
+	var fx := smoothstep(0.34, 0.66, q.x - x)
+	return lerpf(lerpf(a, b, fx), lerpf(c, d, fx), smoothstep(0.34, 0.66, q.y - y)) / LEVEL_H
 
 ## How far up a raised terrace p is, in levels: a short step at its edges.
 static func _dais_rise(m: Dictionary, p: Vector2, t: Vector2i) -> float:
@@ -376,14 +413,19 @@ static func _content(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator
 			site_depth().claim_edge(m, rng)
 		"camp":
 			_camp(m, rng)
+			wild_depth().camp(m, rng)
 		"cave":
 			_cave(m, site, rng)
+			wild_depth().cave(m, rng)
 		"bunker":
 			_bunker(m, rng)
+			wild_depth().bunker(m, rng)
 		"crash":
 			_crash(m, rng)
+			wild_depth().crash(m, rng)
 		_:
 			_orefield(m, site, rng)
+			wild_depth().ore(m, rng)
 	# lamps along the pads
 	for pd in m.pads:
 		if pd.get("bare", false):
@@ -976,7 +1018,7 @@ static func _free(m: Dictionary, p: Vector2, r: float) -> bool:
 	if blocked_tile(m, t) and t.y >= RIDGE + 2:
 		return false
 	var i := idx(t.x, t.y)
-	if m.ramp[i] != 0 or m.surf[i] != SURF_GROUND:
+	if m.ramp[i] != 0 or m.surf[i] != SURF_GROUND or not level_nat(m, t):
 		return false
 	for st in m.stamps:
 		if Rect2(Vector2(st.r.position) * T, Vector2(st.r.size) * T).grow(r).has_point(p):
@@ -990,6 +1032,16 @@ static func _free(m: Dictionary, p: Vector2, r: float) -> bool:
 	for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 		var j: int = idx(t.x + d.x, t.y + d.y)
 		if int(m.lv[j]) != l or m.ramp[j] != 0:
+			return false
+	return true
+
+## Is a tile clear of the banks of a shelf, gully or outcrop?
+static func level_nat(m: Dictionary, t: Vector2i) -> bool:
+	if not m.has("nat"):
+		return true
+	var k: int = m.nat[idx(t.x, t.y)]
+	for d in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		if m.nat[idx(t.x + d.x, t.y + d.y)] != k or k > NAT_SHELF:
 			return false
 	return true
 

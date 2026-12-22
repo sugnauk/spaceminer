@@ -1,0 +1,14 @@
+{
+ "name": "vx_act_foe_bandit_b_fall0",
+ "voxel": 1.5,
+ "w": 26,
+ "h": 34,
+ "pad": 1,
+ "depth": 43,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5,
+ "off": 6.0,
+ "facing": "+x"
+}

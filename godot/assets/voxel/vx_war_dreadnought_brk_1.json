@@ -1,12 +1,13 @@
 {
  "name": "vx_war_dreadnought_brk_1",
  "voxel": 1.5,
- "w": 73,
- "h": 74,
+ "w": 104,
+ "h": 110,
  "pad": 1,
- "depth": 40,
+ "depth": 59,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
- "off": 2.25
+ "off": 3.04,
+ "fine": 0.675
 }

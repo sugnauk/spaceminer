@@ -1,0 +1,15 @@
+{
+ "name": "vx_fx_spear_2",
+ "voxel": 1.5,
+ "w": 58,
+ "h": 58,
+ "pad": 1,
+ "depth": 34,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "disc": [
+  0.0,
+  27.7
+ ]
+}

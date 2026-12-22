@@ -19,17 +19,23 @@ extends RefCounted
 ## themselves while whole() is true.
 
 const Voxel := preload("res://src/art/voxel.gd")
+const Gear := preload("res://src/art/landing_gear.gd")
 const ShipLayout := preload("res://src/stations/ship_layout.gd")
 ## Tiles from the deck's edge at which the hull opens up.
 const NEAR := 3.0
 ## World units above the hull's base that the wall round the deck stands:
 ## a little over the old deck walls (13 voxels).
 const CUT_Z := 24.0
+## Tiles of the deck, in from the ramp, kept clear of the hull's stern wall.
+const RAMP_IN := 3.5
 ## Reveal speed (whole -> open per second).
 const SPEED := 2.4
 
 var live                         # the scene's live Voxel layer
 var layer                        # the cut hull's own Voxel layer
+var shade: Node2D                # shadows on the deck, under that layer
+var ship = null                  # whose deck it is (ship_layout.gd)
+var shade_sig := ""
 var k := 0.0                     # 0 whole, 1 cut open to the deck
 var model := ""
 var p := Vector2.ZERO
@@ -38,8 +44,10 @@ var scale := 1.0
 var lift := 0.0
 var tint := Color(0, 0, 0, 1)
 var order := 0.0
+var clamp_tint = null            # set: deck clamps hold the feet, trimmed in this tint
 var deck := Rect2()              # the walkable deck (world)
 var wall_z := 0.0                # the deck's wall height in model voxels
+var wall_w := 3                  # and its thickness: the same on a finer model
 var hole := Vector4.ZERO         # the deck in the model's texels (x0, y0, x1, y1)
 var door := Vector4.ZERO         # the ramp: a gap in the wall
 
@@ -52,6 +60,12 @@ func _init(live_vox, parent: Node):
 	layer.visible = false
 	parent.add_child(layer)
 	parent.move_child(layer, live.get_index())
+	shade = Node2D.new()
+	shade.visible = false
+	shade.show_behind_parent = live.show_behind_parent
+	shade.draw.connect(_draw_shade)
+	parent.add_child(shade)
+	parent.move_child(shade, layer.get_index())
 	restyle()
 
 ## Take the live layer's look (sun, palette, tints, light map); again each
@@ -62,10 +76,13 @@ func restyle():
 	layer.material.set_shader_parameter("hole_rect", hole)
 	layer.material.set_shader_parameter("door_rect", door)
 	layer.material.set_shader_parameter("wall_z", wall_z)
+	layer.material.set_shader_parameter("wall_w", wall_w)
 
 ## The hull standing over a deck: model at p, turned ang, drawn at scale and
 ## lift with tint (paint and engine state), and the deck it holds.
-func set_hull(m: String, at: Vector2, a: float, sc: float, z: float, col: Color, ship, ord := -1.0):
+func set_hull(m: String, at: Vector2, a: float, sc: float, z: float, col: Color, on, ord := -1.0):
+	ship = on
+	shade_sig = ""
 	model = m
 	p = at
 	ang = a
@@ -84,10 +101,13 @@ func set_hull(m: String, at: Vector2, a: float, sc: float, z: float, col: Color,
 	var u := Voxel.VOXEL * scale * float(s.get("fine", 1.0))
 	wall_z = maxf(2.0, roundf((CUT_Z - lift) / u))
 	layer.material.set_shader_parameter("wall_z", wall_z)
+	wall_w = maxi(3, roundi(3.0 / float(s.get("fine", 1.0))))
+	layer.material.set_shader_parameter("wall_w", wall_w)
 	# the deck in the model's own texels: the hollow the deck shows through,
 	# its wall just outside the deck's edge; the ramp a gap in the stern wall
-	hole = texels(deck.grow(u * 3.0), s, u)
-	var ramp := Rect2(ship.tile(ship.ramp_c0, ship.deck - 0.5), Vector2((ship.ramp_c1 - ship.ramp_c0 + 1) * ship.T, 3.0 * ship.T))
+	hole = texels(deck.grow(u * float(wall_w)), s, u)
+	# (it reaches RAMP_IN tiles into the deck: some sterns end short of its edge)
+	var ramp := Rect2(ship.tile(ship.ramp_c0, ship.deck - RAMP_IN), Vector2((ship.ramp_c1 - ship.ramp_c0 + 1) * ship.T, (RAMP_IN + 2.5) * ship.T))
 	door = texels(ramp, s, u)
 	layer.material.set_shader_parameter("hole_rect", hole)
 	layer.material.set_shader_parameter("door_rect", door)
@@ -118,6 +138,11 @@ func step(dt: float, open: bool):
 		restyle()
 	k = move_toward(k, 1.0 if open else 0.0, dt * SPEED) if dt > 0.0 else (1.0 if open else 0.0)
 	layer.visible = k > 0.0 and model != ""
+	shade.visible = layer.visible and ship != null and k > 0.5
+	shade.modulate.a = clampf(k * 2.0 - 1.0, 0.0, 1.0)
+	if shade.visible and shade_sig != "%s%d" % [ship.crate_sig, ship.crate_props.size()]:
+		shade_sig = "%s%d" % [ship.crate_sig, ship.crate_props.size()]
+		shade.queue_redraw()         # the hold's freight changed
 	if layer.visible:
 		layer.view_tan = live.view_tan
 		layer.xray_k = live.xray_k
@@ -130,7 +155,18 @@ func slice() -> float:
 	var e := k * k * (3.0 - 2.0 * k)
 	return lerpf(1.0, 0.002, e)
 
+func _draw_shade():
+	if ship == null:
+		return
+	var b: Array = ship.shadows(live)
+	if not (b[2] as PackedInt32Array).is_empty():
+		RenderingServer.canvas_item_add_triangle_array(shade.get_canvas_item(), b[2], b[0], b[1])
+
 func _draw_layer(v):
 	for l in live.lights:
 		v.add_light(l[0], l[1], l[2], l[3], l[4])
+	# on its landing gear, under the hull (the deck clamps where there are any)
+	Gear.draw(v, model, p, ang, scale, 1.0, 0.0, 0.0, order, Color(tint.r, 0, 0, 1))
+	if clamp_tint is Color:
+		Gear.clamps(v, model, p, ang, scale, 1.0, 0.0, order, clamp_tint)
 	v.put(model, p, ang, scale, Voxel.cut(tint, minf(slice(), 0.999)), lift, order)

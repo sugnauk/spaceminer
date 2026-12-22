@@ -10,6 +10,8 @@ extends RefCounted
 ##  * fire: voxel frames, lighting what is near them (KINDS): ball, pop
 ##    (needles of metal), nova (burning fingers) and ring (rolls out flat);
 ##  * shocks: a textured pressure wave on the flight plane (shaders/shock).
+##    wave() adds one for this frame only, for effects that keep their own time.
+## Everything here burns orange unless it is given a colour (Voxel.energy).
 ##
 ## Models: art/voxel/pipeline/wreckage.py. fire(), flame() and plate() only
 ## put a model, so the on-foot scenes (derelict.gd, surface.gd) use them too.
@@ -20,8 +22,10 @@ const PLATES := 4
 const BALL := 34.5             # world radius of a fireball model at scale 1
 ## kind: [model, frames, world radius at scale 1, how far the middle sits up]
 const KINDS := {"ball": ["vx_fx_blast_%d", FRAMES, BALL, BALL], "pop": ["vx_fx_pop_%d", 7, 27.0, 28.5],
-	"nova": ["vx_fx_nova_%d", 10, 52.0, 54.0], "ring": ["vx_fx_ring_%d", 8, 82.0, 9.0]}
+	"nova": ["vx_fx_nova_%d", 10, 52.0, 54.0], "ring": ["vx_fx_ring_%d", 8, 82.0, 9.0],
+	"dome": ["vx_fx_dome_%d", 8, 73.0, 0.0], "crown": ["vx_fx_crown_%d", 8, 86.0, 0.0]}     # art/energy.gd
 const MAX := 36                # fires at once: past this the smallest makes room
+const FIRE := Color(0, 0, 0, 1)  # a shock's own burning gas
 const MAX_SHOCKS := 8
 const MAX_RINGS := 3
 const MAX_HULKS := 40          # pieces of ships at once
@@ -59,6 +63,7 @@ var pieces := {}               # model|parts -> names of its pieces ([] = none)
 var deaths: Array = []         # times of the last kills (BUSY)
 var warm_t := 0.0
 var shocks: Array = []         # {p, r, t0, dur, seed}
+var waves: Array = []          # {p, r, u, seed, col}: this frame's (wave)
 var layer                      # Node2D the shocks draw on
 var last_t := -1.0
 var wi := -1                   # the planet these are at
@@ -88,10 +93,10 @@ func ready() -> bool:
 
 ## A fire of one of the KINDS at u (0 to 1) of its life, r world units at its
 ## widest. lift is the height of its middle.
-static func burn(v, kind: String, p: Vector2, u: float, r: float, a := 0.0, lift := 0.0, order = null):
+static func burn(v, kind: String, p: Vector2, u: float, r: float, a := 0.0, lift := 0.0, order = null, tint := Color(0, 0, 0, 1)):
 	var K: Array = KINDS[kind]
 	var sc := r / float(K[2])
-	v.put(str(K[0]) % clampi(int(u * int(K[1])), 0, int(K[1]) - 1), p, a, sc, Color(0, 0, 0, 1), lift - float(K[3]) * sc, order)
+	v.put(str(K[0]) % clampi(int(u * int(K[1])), 0, int(K[1]) - 1), p, a, sc, tint, lift - float(K[3]) * sc, order)
 
 static func fire(v, p: Vector2, u: float, r: float, a := 0.0, lift := 0.0, order = null):
 	burn(v, "ball", p, u, r, a, lift, order)
@@ -127,12 +132,26 @@ func add(p: Vector2, r: float, dur := 0.0, z := 0.0, kind := "ball", vel := Vect
 	live.append({"kind": kind, "p": p, "v": vel, "r": r, "z": z, "a": randf() * TAU, "t0": float(g.time), "dur": dur if dur > 0.0 else 0.5 + r * 0.007})
 	return true
 
-func shock(p: Vector2, r: float, dur := 0.9):
+func shock(p: Vector2, r: float, dur := 0.9, col := FIRE):
 	if not ready():
 		return
 	if shocks.size() >= MAX_SHOCKS:
 		shocks.pop_front()
-	shocks.append({"p": p, "r": r, "t0": float(g.time), "dur": dur, "seed": randf()})
+	shocks.append({"p": p, "r": r, "t0": float(g.time), "dur": dur, "seed": randf(), "col": col})
+
+## A shock at u (0 to 1) of its life, for this frame only.
+func wave(p: Vector2, r: float, u: float, col := FIRE, sd := 0.0):
+	if waves.size() < 40 and g.drawer.visible(p, r):
+		waves.append({"p": p, "r": r, "u": clampf(u, 0.0, 1.0), "seed": sd, "col": col})
+
+## voxel_world.gd, before and after the frame's effects.
+func begin_waves():
+	waves.clear()
+
+func end_waves():
+	if layer != null:
+		layer.visible = not shocks.is_empty() or not waves.is_empty()
+		layer.queue_redraw()
 
 ## A warship s dies: the level for its size. False if this can't draw it.
 func kill(s: Dictionary, vel := Vector2.ZERO) -> bool:
@@ -456,9 +475,6 @@ func draw_voxel(v):
 		burn(v, str(b.kind), b.p, u, float(b.r), float(b.a) + u * 0.5, float(b.z), b.p.y + (float(b.r) if str(b.kind) != "ring" else -float(b.r) * 0.3))
 		if float(b.r) > 10.0 and str(b.kind) != "ring":
 			v.add_light(b.p, float(b.z) + 12.0, float(b.r) * 4.0, Color(1.0, 0.7, 0.38), 2.2 * (1.0 - u))
-	if layer != null:
-		layer.visible = not shocks.is_empty()
-		layer.queue_redraw()
 
 # ---------------------------------------------------------------- shocks
 
@@ -467,7 +483,9 @@ func draw_voxel(v):
 func _draw_shocks():
 	var t: float = g.time
 	for s in shocks:
-		quad(layer, s.p, float(s.r), clampf((t - float(s.t0)) / float(s.dur), 0.0, 1.0), float(s.seed))
+		quad(layer, s.p, float(s.r), clampf((t - float(s.t0)) / float(s.dur), 0.0, 1.0), float(s.seed), s.col)
+	for s in waves:
+		quad(layer, s.p, float(s.r), float(s.u), float(s.seed), s.col)
 
 static var _mat: ShaderMaterial = null
 static var _white: Texture2D = null
@@ -482,9 +500,9 @@ static func shock_material() -> ShaderMaterial:
 		_mat.set_shader_parameter("noise", ImageTexture.create_from_image(n.get_seamless_image(128, 128)))
 	return _mat
 
-static func quad(ci: CanvasItem, p: Vector2, r: float, u: float, sd: float):
+static func quad(ci: CanvasItem, p: Vector2, r: float, u: float, sd: float, col := FIRE):
 	if _white == null:
 		var im := Image.create(2, 2, false, Image.FORMAT_RGBA8)
 		im.fill(Color.WHITE)
 		_white = ImageTexture.create_from_image(im)
-	ci.draw_texture_rect(_white, Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(u, sd, 0.0, 1.0))
+	ci.draw_texture_rect(_white, Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(u, sd, maxf(col.h, 0.004), minf(1.0, col.s * 1.5)) if col != FIRE else Color(u, sd, 0.0, 1.0))

@@ -11,7 +11,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_finale_posting, test_finale_battle, test_finale_aboard, test_finale_outcomes, test_finale_retry, test_blast_models, test_blast_levels]
+	return [test_finale_posting, test_finale_battle, test_finale_aboard, test_finale_outcomes, test_finale_retry, test_blast_models, test_blast_levels, test_strikes]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -275,6 +275,24 @@ func test_blast_models():
 			miss.append(n)
 	ok(miss.is_empty(), "every blast model is there %s" % [miss])
 	ok(not B.add(Vector2.ZERO, 20.0) and B.live.is_empty(), "nothing is queued without a voxel layer")
+
+## Weapon, mining and salvage effects (art/strikes.gd): the models are there,
+## and without a voxel layer the flat drawing takes over.
+func test_strikes():
+	t.fresh()
+	var K = g.strikes
+	var want: Array = ["vx_fx_round", "vx_fx_rocket"]
+	for q in K.ROUNDS.slice(1) + K.KINDS.values() + [["vx_fx_bite_%d", 6], ["vx_fx_grav_%d", 4], ["vx_fx_slag_%d", 3]]:
+		for i in range(int(q[1])):
+			want.append(str(q[0]) % i if "%d" in str(q[0]) else str(q[0]))
+	var miss: Array = want.filter(func(n): return not ResourceLoader.exists("res://assets/voxel/%s.png" % n))
+	ok(miss.is_empty(), "every weapon and mining model is there %s" % [miss])
+	ok(K.ROUNDS.size() == g.dogfight.KINDS.size(), "every gun type has a round")
+	ok(not K.spall(Vector2.ZERO, Vector2.RIGHT, 10.0) and not K.dust(Vector2.ZERO, 30.0) and K.live.is_empty(), "nothing is queued without a voxel layer")
+	ok(not K.takes([Vector2.ZERO, Vector2(50, 0), Color.RED, 2.0, "unit", false]), "and beams stay flat")
+	g.dogfight.spawn(Vector2.ZERO, Vector2(100, 0), 1.0, 1.0, 0, "you", 3)
+	ok(K.g.dogfight.round_col(g.dogfight.b_pos.size() - 1) == g.sguns.t("rail").col, "your rounds take the gun's colour")
+	g.dogfight.clear()
 
 ## Every size of ship has its own level of explosion, each bigger than the
 ## last, and any hull can be cut into pieces that add up to the whole.

@@ -16,6 +16,7 @@ var draw_fn: Callable      # set by the owner: draws the frame's voxel objects
 var queue: Array = []     # pending draws, sorted far-to-near before drawing
 var view_tan := 0.0        # tan(camera angle from straight down)
 var tints_img: Image
+var energies := {"n": 0, "slot": {}, "key": {}}     # energy(): colour key -> slot on row 2 of the tints, and back
 var tints_tex: ImageTexture
 var rise: Callable         # optional: ground height at a point, added to every put() (raised platforms)
 var on_miss: Callable      # set by the loader: told of every sprite loaded mid-frame
@@ -49,6 +50,32 @@ static func cut(tint: Color, frac: float) -> Color:
 	tint.a = clampf(frac, 0.0, 1.0)
 	return tint
 
+## A tint that repaints a model's fire in any colour (row 2 of the tints; the
+## shader's energy state): soot goes dark, white hot stays white. Anything
+## else on the model turns into a hologram of that colour, so a hull put with
+## this is a ghost ship. heat (-1..1) shifts the whole ramp cooler or hotter;
+## melt (0..1) takes the model apart voxel by voxel. For volume atlases.
+func energy(col: Color, heat := 0.0, melt := 0.0) -> Color:
+	var ht := clampi(roundi(heat * 8.0), -8, 8)
+	var key := ((((col.r8 >> 3) << 10) | ((col.g8 >> 3) << 5) | (col.b8 >> 3)) << 5) | (ht + 8)
+	var at = energies.slot.get(key)
+	if at == null:
+		at = int(energies.n) % 64
+		energies.n = int(energies.n) + 1
+		energies.slot.erase(energies.key.get(at))     # the oldest makes room
+		energies.key[at] = key
+		energies.slot[key] = at
+		tints_img.set_pixel(at, 2, Color(col.r, col.g, col.b, 0.5 + ht / 16.0))
+		tints_tex.update(tints_img)
+	return Color((192.0 + int(at)) / 255.0, 0.0, clampf(melt, 0.0, 0.99), 1.0)
+
+## Draw with the tints of another layer (its liveries and energy colours).
+func share_tints(from):
+	tints_img = from.tints_img
+	tints_tex = from.tints_tex
+	energies = from.energies
+	material.set_shader_parameter("tints", tints_tex)
+
 func _init(game = null):
 	g = game
 	show_behind_parent = true
@@ -57,8 +84,9 @@ func _init(game = null):
 	material.shader = SHADER
 	material.set_shader_parameter("palette", load(DIR + "palette.png"))
 	# row 0: mineral colours and livery main colours; row 1: livery trim
-	# (the orange2 stripes; a darker shade of row 0 unless set_tint says)
-	tints_img = Image.create(64, 2, false, Image.FORMAT_RGBA8)
+	# (the orange2 stripes; a darker shade of row 0 unless set_tint says);
+	# row 2: energy colours, with their heat in alpha (energy())
+	tints_img = Image.create(64, 3, false, Image.FORMAT_RGBA8)
 	tints_img.fill(Color(0.9, 0.6, 0.2))
 	for i in range(64):
 		tints_img.set_pixel(i, 1, Color(0.9 * 0.74, 0.6 * 0.74, 0.2 * 0.74))
@@ -109,7 +137,13 @@ func adopt(name: String, tex: Texture2D):
 ## World-space footprint of a sprite.
 func size_of(name: String) -> Vector2:
 	var s = sprite(name)
-	return Vector2(s.w, s.h) * VOXEL * float(s.get("fine", 1.0)) if s != null else Vector2.ZERO
+	return dims(s) * VOXEL if s != null else Vector2.ZERO
+
+## A model's footprint [length, beam] in world-grid voxels, from its manifest
+## (or sprite()): a finer-voxel model counts at the size it is drawn. Use this
+## rather than s.w / s.h for anything about how big a model is.
+static func dims(s: Dictionary) -> Vector2:
+	return Vector2(float(s.w), float(s.h)) * float(s.get("fine", 1.0))
 
 ## Queue a voxel sprite centred at pos (ground plane). tint: r/g = mineral
 ## tint indices (/255), b = heat flash (0..1). lift raises it (world units)
@@ -129,20 +163,20 @@ func put(name: String, pos: Vector2, angle: float, scale := 1.0, tint := Color(0
 	var atlas: bool = s.get("volume_atlas", false)
 	if atlas:
 		tint.g = 1.0              # tells the shader the texture is a volume atlas
-	put_tex(s.tex, pos, angle, scale, tint, float(s.get("depth", 32)), lift, order, float(s.w) if atlas else -1.0)
+	put_tex(s.tex, pos, angle, scale, tint, float(s.get("depth", 32)), lift, order, float(s.w) if atlas else -1.0, s.get("disc"))
 
-func put_tex(t: Texture2D, pos: Vector2, angle: float, scale := 1.0, tint := Color(0, 0, 0, 1), zmax := 32.0, lift := 0.0, order = null, map_w := -1.0):
+func put_tex(t: Texture2D, pos: Vector2, angle: float, scale := 1.0, tint := Color(0, 0, 0, 1), zmax := 32.0, lift := 0.0, order = null, map_w := -1.0, disc = null):
 	if pos.y < gone_y:
 		return
 	var p := pos - Vector2(0, lift * view_tan)
-	queue.append([float(order) if order != null else pos.y, t, p, angle, scale, tint, zmax, map_w])
+	queue.append([float(order) if order != null else pos.y, t, p, angle, scale, tint, zmax, map_w, disc])
 
 ## Ground pass: drawn before everything else, grouped by texture so quads
 ## that share a texture go out in one draw call. Used for rocks when zoomed
 ## out, where their exact overlap order cannot be seen.
 var ground: Array = []
 func put_ground(t: Texture2D, pos: Vector2, angle: float, tint: Color, zmax: float):
-	ground.append([t.get_rid().get_id(), t, pos, angle, 1.0, tint, zmax, -1.0])
+	ground.append([t.get_rid().get_id(), t, pos, angle, 1.0, tint, zmax, -1.0, null])
 
 var drawn := 0              # voxel quads drawn last frame (dev stats)
 var switches := 0           # texture changes between them (each one is a new draw call)
@@ -176,11 +210,37 @@ func _flush():
 		draw_set_transform(q[2], q[3])
 		# alpha: 1 - flash / 2, or under 0.495 a cut-open hull (cut())
 		var a := 1.0 - clampf(tint.b, 0.0, 1.0) * 0.5 if tint.a > 0.999 else clampf(tint.a, 0.0, 0.999) * 0.49
+		if q[8] != null:
+			_draw_disc(t, ts, q[8], zmax * view_tan, q[3], u, Color(tint.r, tint.g, zmax / 255.0, a))
+			continue
 		draw_texture_rect_region(t, Rect2((src.position - ts / 2.0) * u, src.size * u), src,
 			Color(tint.r, tint.g, zmax / 255.0, a))
 	draw_set_transform(Vector2.ZERO)
 	unique = seen.size()
 	queue.clear()
+
+## A big round effect (json "disc": inner and outer radius in texels): only
+## the ring its voxels can show in is drawn, not the square round it. Its
+## voxels show up to `reach` texels up the screen, so the ring sits half way
+## there and is half of that wider both ways.
+const DISC_N := 14
+func _draw_disc(t: Texture2D, ts: Vector2, disc: Array, reach: float, a: float, u: float, col: Color):
+	var c := ts * 0.5 + Vector2(-sin(a), -cos(a)) * reach * 0.5
+	var ro := (float(disc[1]) + reach * 0.5) / cos(PI / DISC_N)
+	var ri := maxf(0.0, float(disc[0]) - reach * 0.5)
+	var full := t.get_size()
+	var pts := PackedVector2Array()
+	var uvs := PackedVector2Array()
+	var idx := PackedInt32Array()
+	for i in range(DISC_N):
+		var d := Vector2.from_angle(TAU * i / DISC_N)
+		for p in [c + d * ro, c + d * ri]:
+			pts.append((p - ts * 0.5) * u)
+			uvs.append(p / full)
+		var o := i * 2
+		var n := (i + 1) % DISC_N * 2
+		idx.append_array([o, n, o + 1, n, n + 1, o + 1])
+	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), idx, pts, PackedColorArray([col]), uvs, PackedInt32Array(), PackedFloat32Array(), t.get_rid())
 
 ## Source region (texels) a quad must cover for a sprite with data map
 ## size ts drawn at angle a. The shader marches each pixel's ray from the

@@ -1,0 +1,11 @@
+{
+ "name": "vx_wd_mite",
+ "voxel": 1.5,
+ "w": 24,
+ "h": 22,
+ "pad": 1,
+ "depth": 34,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

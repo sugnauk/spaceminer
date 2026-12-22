@@ -22,6 +22,7 @@ extends RefCounted
 
 const MODELS := {"bandit": "vx_ship_scrapjaw", "rust": "vx_rust_frigate", "guard": "vx_ship_halberd"}
 const DROP_LEN := 110.0             # wu: a dropship's length on the ground
+const Gear := preload("res://src/art/landing_gear.gd")
 const HIGH := 560.0                 # wu up where it comes from
 const DOWN_T := 4.5                 # s coming down
 const SIT_T := 3.5                  # s on the ground once the squad's off
@@ -47,7 +48,7 @@ static func call_in(s, fk: String, n: int, at: Vector2, role := "?", fix := Call
 		"t": DOWN_T if model != "" else BURROW_T, "z": HIGH if model != "" else 0.0, "pickup": pickup, "squad": [], "solid": Rect2()}
 	if model != "":
 		var spr = s.vox.sprite(model)
-		var w := float(spr.w) if spr != null else 80.0
+		var w := float(spr.w) * float(spr.get("fine", 1.0)) if spr != null else 80.0
 		d.k = DROP_LEN / maxf(1.0, w * s.V)
 		d.len = DROP_LEN
 	s.ships.append(d)
@@ -276,6 +277,7 @@ static func draw(s, v):
 			continue
 		var gl: float = s.ground_lift(c)
 		v.put(str(d.model), c, -PI * 0.5, float(d.k), Color(0, 0, 0, 1), gl + 3.0 + float(d.z), c.y + l * 0.45)
+		Gear.fly_by(v, str(d.model), c, -PI * 0.5, float(d.k), float(d.z), gl, c.y + l * 0.45, str(d.state) != "sit" and float(d.z) > 0.5, s.t)
 		if str(d.state) != "sit":
 			v.add_light(c, gl + float(d.z), 150.0, Color(0.45, 0.75, 1.0), 1.3)
 		else:

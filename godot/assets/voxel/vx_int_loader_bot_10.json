@@ -1,0 +1,27 @@
+{
+ "name": "vx_int_loader_bot_10",
+ "voxel": 1.5,
+ "w": 50,
+ "h": 30,
+ "pad": 1,
+ "depth": 34,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    4.5,
+    1.5
+   ],
+   [
+    4.5,
+    -1.5
+   ],
+   [
+    -9.0,
+    -3.75
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.5
+}

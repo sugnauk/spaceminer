@@ -391,7 +391,7 @@ func _wind_fx():
 	for i in range(2):
 		var a := rng.randf() * TAU
 		var d := rng.randf_range(r * 1.6, r * 3.0)
-		g.part(g.S.player + Vector2.from_angle(a) * d, -Vector2.from_angle(a) * d * 2.6, 0.36, col.lightened(0.3), 2.4, 1)
+		g.abfx.spark(g.S.player + Vector2.from_angle(a) * d, -Vector2.from_angle(a) * d * 2.6, 0.36, col.lightened(0.3))
 
 # -------------------------------------------------- the commanders' lances
 
@@ -554,33 +554,15 @@ func _sfx(n: String, p: Vector2, db: float):
 
 # --------------------------------------------------------------- drawing
 
-## After abilities.draw in the same frame (its _pj and camera are set).
-func draw(ci: CanvasItem, w: Dictionary, lw: float):
+## What stays flat under and over the voxels of ability_fx.gd: the lane a lance
+## will take, so you can read it at a glance, and the warning.
+func draw(ci: CanvasItem, w: Dictionary, _lw: float):
 	var ab = g.abilities
 	var me: Vector2 = g.S.player
 	var zk := maxf(0.25, float(g.zoom))
-	if not wind.is_empty():
-		var k: String = wind.k
-		var col: Color = def(k).col
-		var f := 1.0 - float(wind.t) / float(wind.max)
-		var r: float = ab._me_r()
+	if not wind.is_empty() and str(wind.k) == "lance":
 		var nose := Vector2.from_angle(float(g.S.facing))
-		if k == "lance":
-			_lane(ci, me + nose * r * 0.9, me + nose * LANCE_LEN, col, f, false)
-		for i in range(4):
-			var rr := r * (3.2 - 2.0 * f) * (1.0 - i * 0.14)
-			ci.draw_arc(ab._pj(me, Vector3(0, 0, 4.0 + i * 9.0)), rr, clock * (2.0 + i), clock * (2.0 + i) + TAU * 0.8, 48, Color(col, (0.25 + 0.6 * f) * (1.0 - i * 0.18)), lw * 2.4)
-		var c := me + nose * r * (0.9 if k == "lance" else 0.0)
-		ci.draw_circle(c, r * (0.5 + 0.8 * f), Color(col, 0.1 + 0.15 * f))
-		ab._ball(ci, c, 10.0, r * (0.1 + 0.28 * f), col.lightened(0.3), 0.5 + 0.5 * f, lw)
-	if surging():
-		var col: Color = def("surge").col
-		var k := minf(1.0, surge_t / 0.6)
-		var r: float = ab._me_r()
-		ci.draw_circle(me, r * 1.3, Color(col, 0.1 * k))
-		for i in range(3):
-			var a := clock * 7.0 + TAU * i / 3.0
-			ci.draw_arc(ab._pj(me, Vector3(0, 0, 6.0)), r * 1.2, a, a + 1.2, 16, Color(col.lightened(0.3), 0.8 * k), lw * 2.4)
+		_lane(ci, me + nose * ab._me_r() * 0.9, me + nose * LANCE_LEN, def("lance").col, 1.0 - float(wind.t) / float(wind.max), false)
 	for id in cmd:
 		var m: Dictionary = cmd[id]
 		var s: Dictionary = g.combat.find(w, int(id))
@@ -592,60 +574,23 @@ func draw(ci: CanvasItem, w: Dictionary, lw: float):
 		var dir := Vector2.from_angle(float(m.aim))
 		var r: float = ab._r(s)
 		_lane(ci, (s.p as Vector2) + dir * r, (s.p as Vector2) + dir * CMD_REACH, col, f * (0.4 if mine else 1.0), float(m.t) <= CMD_LOCK and not mine)
-		ab._ball(ci, (s.p as Vector2) + dir * r, 10.0, 8.0 + 22.0 * f, col.lightened(0.2), 0.6 + 0.4 * f, lw)
-		for i in range(3):
-			ci.draw_arc(ab._pj(s.p, Vector3(0, 0, 4.0 + i * 8.0)), r * (3.2 - 1.8 * f) * (1.0 - i * 0.15), 0.0, TAU, 40, Color(col, 0.3 + 0.5 * f), lw * 2.0)
 		if not mine and ab.font != null:
 			var fs := int(13.0 / zk)
 			var p: Vector2 = (s.p as Vector2) + Vector2(-120.0 / zk, r * 1.3 + 30.0 / zk)
 			var txt := "⚠ SPINAL LANCE  %.1f" % float(m.t)
 			ci.draw_string_outline(ab.font, p, txt, HORIZONTAL_ALIGNMENT_CENTER, 240.0 / zk, fs, int(4.0 / zk), Color(0, 0, 0, 0.8))
 			ci.draw_string(ab.font, p, txt, HORIZONTAL_ALIGNMENT_CENTER, 240.0 / zk, fs, Color("#ff8a6a"))
-	g.bgoals.draw_fx(ci, lw)
-	for e in beams:
-		_draw_beam(ci, e)
 
-## Where a lance will go: a lane as wide as the beam, brighter as it nears.
+## A wash of light as wide as the beam, brighter as it nears, soft at its edges.
 func _lane(ci: CanvasItem, a: Vector2, b: Vector2, col: Color, f: float, locked: bool):
 	var n := (b - a).normalized().orthogonal() * LANCE_W
-	var al := 0.05 + 0.12 * f
+	var al := 0.06 + 0.12 * f
 	if locked:
-		al = 0.16 + 0.12 * sin(clock * 26.0)
-	ci.draw_colored_polygon(PackedVector2Array([a + n, b + n, b - n, a - n]), Color(col, al))
-	var lw := 1.5 / maxf(0.25, float(g.zoom))
+		al = 0.18 + 0.12 * sin(clock * 26.0)
+	var mid := Color(col, al)
+	var edge := Color(col, al * 0.35)
 	for sg in [1.0, -1.0]:
-		ci.draw_line(a + n * sg, b + n * sg, Color(col, 0.35 + 0.5 * f), lw * 1.4)
-	# chevrons running down the lane
-	var dir := (b - a).normalized()
-	var ln := a.distance_to(b)
-	for i in range(12):
-		var c := a + dir * fposmod(i * ln / 12.0 + clock * 420.0, ln)
-		ci.draw_polyline(PackedVector2Array([c - dir * 24.0 + n * 0.6, c, c - dir * 24.0 - n * 0.6]), Color(col, 0.2 + 0.4 * f), lw * 1.6)
-
-func _draw_beam(ci: CanvasItem, e: Dictionary):
-	var ab = g.abilities
-	var k := float(e.t) / float(e.max)
-	var col: Color = e.col
-	# full width at once, a flicker while it burns, then it thins out
-	var wd := LANCE_W * minf(1.0, k * 2.2) * (0.92 + 0.08 * sin(clock * 70.0))
-	var up := Vector3(0, 0, 10.0)
-	var a: Vector2 = ab._pj(e.a, up)
-	var b: Vector2 = ab._pj(e.b, up)
-	ci.draw_line(e.a, e.b, Color(col, 0.10 * k), wd * 4.5)
-	ci.draw_line(a, b, Color(col, 0.22 * minf(1.0, k * 2.0)), wd * 2.8)
-	ci.draw_line(a, b, Color(col, 0.6 * minf(1.0, k * 2.0)), wd * 1.7)
-	ci.draw_line(a, b, Color(col.lightened(0.75), minf(1.0, k * 2.5)), wd * 0.85)
-	# two strands of light wound round it
-	var dir := (b - a).normalized()
-	var n := dir.orthogonal()
-	var ln := a.distance_to(b)
-	for sg in [1.0, -1.0]:
-		var pts := PackedVector2Array()
-		for i in range(97):
-			var d := ln * i / 96.0
-			pts.append(a + dir * d + n * sin(d * 0.022 - clock * 34.0) * wd * 1.25 * sg)
-		ci.draw_polyline(pts, Color(col.lightened(0.5), 0.75 * k), maxf(2.0, wd * 0.12))
-	ci.draw_circle(a, wd * 1.5, Color(col.lightened(0.6), 0.6 * k))
+		ci.draw_polygon(PackedVector2Array([a, b, b + n * sg, a + n * sg]), PackedColorArray([mid, mid, edge, edge]))
 
 ## The charge bar under the ability tiles (visor.gd).
 func hud() -> Dictionary:

@@ -1,0 +1,15 @@
+{
+ "name": "vx_fx_halo_2",
+ "voxel": 1.5,
+ "w": 198,
+ "h": 198,
+ "pad": 1,
+ "depth": 16,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "disc": [
+  77.5,
+  95.6
+ ]
+}

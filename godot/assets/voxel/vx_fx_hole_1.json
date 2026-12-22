@@ -1,0 +1,15 @@
+{
+ "name": "vx_fx_hole_1",
+ "voxel": 1.5,
+ "w": 86,
+ "h": 86,
+ "pad": 1,
+ "depth": 34,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "disc": [
+  0.0,
+  41.9
+ ]
+}

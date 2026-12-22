@@ -29,6 +29,7 @@ const Voxel := preload("res://src/art/voxel.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 const HudKit := preload("res://src/ui/hud_kit.gd")
 const Refit := preload("res://src/core/refit.gd")
+const Gear := preload("res://src/art/landing_gear.gd")
 const SKY_SHADER := preload("res://shaders/descent_view.gdshader")
 const GROUND_SHADER := preload("res://shaders/site_ground.gdshader")
 
@@ -134,7 +135,7 @@ func setup(game, o := {}):
 		paint = Color(float(PAINT) / 255.0, 0, 0, 1)
 	var s = vox.sprite(model)
 	if s != null:
-		ship_len = float(s.w) * Voxel.VOXEL * mscale
+		ship_len = Voxel.dims(s).x * Voxel.VOXEL * mscale
 	_layout()
 	_hd_planet()
 	match phase:
@@ -627,9 +628,25 @@ func _draw_ship_persp(v):
 		"burn", "dust": thrust = 1.0
 		"climb": thrust = 1.0
 		"entry", "clouds": thrust = 0.25
-	if thrust > 0.0:
-		for e in v.anchor(model, "engine", Vector2.ZERO, a, mscale):
-			v.add_light(e - Vector2.from_angle(a) * 10.0, 8.0, 70.0, Color(0.35, 0.65, 1.0), thrust * 1.3)
+	Gear.burn(v, model, Vector2.ZERO, a, mscale, 0.0, 0.0, thrust * 1.3, clock)
+	if heat > 0.12:
+		_draw_plasma(v, a)
+
+## The burning shell that stands off the nose on entry and streams back past
+## the hull, and the chips it throws off (art/voxel/pipeline/docking.py).
+func _draw_plasma(v, a: float):
+	var hk := clampf((heat - 0.12) * 1.8, 0.0, 1.0)
+	var dir := Vector2.from_angle(a)
+	var beam: float = v.size_of(model).y * mscale
+	var ps := beam * 0.6 / 26.0 * (0.62 + 0.38 * hk)
+	var mid := dir * (ship_len * (0.5 + 0.1 * hk) - 49.5 * ps)
+	v.put("vx_fx_plasma_%d" % posmod(int(clock * 16.0), 6), mid, a, ps, Color(0, 0, 0, 1), beam * 0.2 - 33.75 * ps, 1.0)
+	for i in range(18):
+		var h1 := fposmod(sin(i * 12.9898) * 43758.5453, 1.0)
+		var h2 := fposmod(sin(i * 78.233) * 12543.123, 1.0)
+		var u := fposmod(h1 + clock * (1.1 + h2), 1.0)
+		var q := dir * (ship_len * (0.45 - u * 1.9)) + dir.orthogonal() * (h2 - 0.5) * beam * (1.1 + 0.9 * u)
+		v.put("vx_fx_spark", q, clock * 9.0 + i, ps * (1.0 - 0.7 * u) * hk, Color(0, 0, 0, 1), beam * 0.2 * h1, 2.0)
 
 # ---------------------------------------------------- approach and ground
 
@@ -791,41 +808,10 @@ func _draw_fx():
 		var a := _ship_angle_persp()
 		var nose := c + Vector2.from_angle(a) * ship_len * 0.5 * sc * Vector2(1.0, cos(atan(SHIP_TAN)))
 		if heat > 0.02:
-			# bow shock round the nose and plasma streaming past the hull
+			# the air round the bow shock glows; the fire itself is voxels (_draw_plasma)
 			var hk := clampf(heat * 1.6, 0.0, 1.0)
-			for i in range(18):
-				var t := float(i) / 17.0
-				var ang := a + (t - 0.5) * 2.9
-				var p := nose + Vector2.from_angle(ang) * ship_len * 0.3 * sc * (1.0 + 0.12 * sin(clock * 30.0 + i))
-				var s := ship_len * sc * (0.45 + 0.4 * (1.0 - absf(t - 0.5) * 2.0)) * (0.7 + 0.5 * hk)
-				fx.draw_texture_rect(glow_tex, Rect2(p - Vector2(s, s) * 0.5, Vector2(s, s)), false, Color(1.0, 0.42 + 0.35 * (1.0 - absf(t - 0.5)), 0.15, 0.55 * hk))
-			var core := ship_len * sc * (0.6 + 0.5 * hk)
-			fx.draw_texture_rect(glow_tex, Rect2(nose - Vector2(core, core) * 0.5 + Vector2(0, -core * 0.12), Vector2(core, core)), false, Color(1.0, 0.9, 0.7, 0.85 * hk))
-			var wide := ship_len * sc * 2.2
-			fx.draw_texture_rect(glow_tex, Rect2(nose - Vector2(wide, wide * 0.7) * 0.5, Vector2(wide, wide * 0.7)), false, Color(1.0, 0.45, 0.15, 0.3 * hk))
-			var rng := RandomNumberGenerator.new()
-			rng.seed = 91
-			for i in range(26):
-				var x := rng.randf_range(-0.6, 0.6) * ship_len * sc
-				var y0 := fposmod(rng.randf() + clock * rng.randf_range(1.5, 2.6), 1.0)
-				var p0 := nose + Vector2(x, -ship_len * sc * 0.1 + y0 * vs.y * 0.7)
-				fx.draw_line(p0, p0 + Vector2(0, vs.y * 0.08 * (0.5 + heat)), Color(1.0, 0.6, 0.25, 0.5 * heat * (1.0 - y0)), 1.5 + 2.5 * heat)
-		var thrust := 0.0
-		match stage:
-			"burn", "dust": thrust = 1.0
-			"climb": thrust = 1.0
-			"entry", "clouds": thrust = 0.3
-		if thrust > 0.0:
-			for e in svox.anchor(model, "engine", Vector2.ZERO, a, mscale):
-				var p2: Vector2 = c + Vector2(e.x, e.y) * shipview.scale
-				var back := -Vector2.from_angle(a) * Vector2(1.0, cos(atan(SHIP_TAN)))
-				var flick := 0.8 + 0.2 * sin(clock * 47.0 + e.x)
-				for j in range(6):
-					var q := p2 + back * float(j) * 9.0 * sc * thrust
-					var s2 := (26.0 - j * 3.0) * sc * thrust * flick
-					fx.draw_texture_rect(glow_tex, Rect2(q - Vector2(s2, s2) * 0.5, Vector2(s2, s2)), false, Color(0.4, 0.7, 1.0, 0.5 * thrust))
-				var s3 := 14.0 * sc * flick
-				fx.draw_texture_rect(glow_tex, Rect2(p2 - Vector2(s3, s3) * 0.5, Vector2(s3, s3)), false, Color(0.9, 0.97, 1.0, 0.9 * thrust))
+			var wide := ship_len * sc * 1.9
+			fx.draw_texture_rect(glow_tex, Rect2(nose - Vector2(wide, wide * 0.8) * 0.5, Vector2(wide, wide * 0.8)), false, Color(1.0, 0.45, 0.15, 0.28 * hk))
 	elif world.visible and stage in ["approach", "lift", "settle"]:
 		# engine wash under the ship, seen through the world's transform
 		var th := 1.0 if stage != "settle" else clampf(1.0 - st_t / SETTLE_T, 0.0, 1.0)
