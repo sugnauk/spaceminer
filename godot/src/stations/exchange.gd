@@ -37,6 +37,9 @@ const Vary := preload("res://src/art/vx_vary.gd")
 const Lively := preload("res://src/art/lively.gd")
 const Clutter := preload("res://src/art/clutter.gd")
 const Items := preload("res://src/stations/shop_items.gd")
+const LiftPanel := preload("res://src/stations/lift_panel.gd")
+const LiftBank := preload("res://src/stations/lift_bank.gd")
+const LiftCar := preload("res://src/stations/lift_car.gd")
 const ShopPanel := preload("res://src/stations/shop_panel.gd")
 const ContractBoard := preload("res://src/stations/contract_board.gd")
 const CharPanels := preload("res://src/stations/char_panels.gd")
@@ -137,6 +140,7 @@ var statics: Array = []         # per floor (baked): [model, pos, angle, tint sl
 var lamps: Array = []           # per floor: light positions (ground)
 var glows: Array = []           # per floor: coloured floor glows [pos, radius, colour]
 var keepers: Array = []         # {p, zone, fl, room: Rect2, face, state, st, inside, z}
+var bank                        # LiftBank: the lifts' doors and rides (lift_bank.gd)
 var lifts: Array = []           # one per floor: {p, fl, to = LIFT_ANY, dests (floors, -1 hangar), label}
 var LIFTS: Array = []           # lift positions in tiles (older callers)
 var spots: Array = []           # per floor: crowd activity spots (station_crowd.gd)
@@ -211,6 +215,7 @@ func setup(game, o := {}):
 		vox.set_tint(SKIN_SLOTS[i], Color(skins[i]))
 	if g.get("personal") != null:
 		g.personal.apply_tints(vox)
+	bank = LiftBank.new(g, LiftCar.kit_for(o))
 	build()
 	pools = Node2D.new()
 	var pm := CanvasItemMaterial.new()
@@ -260,6 +265,8 @@ func setup(game, o := {}):
 	if af > 0 and af < FLOORS.size():
 		player.p = lift_front(lift_on(af))
 		player.face = PI * 0.5
+	if zi < 0 and not g.smoke and args.find("--ex-floor") < 0:
+		bank.arrive(player, bank.nearest(player.p) if bank.nearest(player.p) != null and bank.nearest(player.p).front().distance_to(player.p) < 40.0 else null)
 	# dev: start on a floor (--ex-floor N), stand somewhere (--ex-xy, tiles
 	# on that floor), at a display (--ex-at)
 	var ef := args.find("--ex-floor")
@@ -697,7 +704,7 @@ func build_floor(f: int):
 		if k != f:
 			dests.append(k)
 	var lp := at(f, LIFT_X, LIFT_ROW)
-	add_prop("vx_int_lift", lp, HALL_SLOT, 0.0, Vector2(40, 22))
+	add_lift_car(lp)
 	lifts.append({"p": lp, "fl": f, "to": LIFT_ANY, "dests": dests, "label": "LIFT"})
 	lamp(lp + Vector2(0, 1.5 * T))
 	glow(lp + Vector2(0, 1.0 * T), 56.0, Color(0.35, 0.85, 1.0, 0.32))
@@ -1181,13 +1188,24 @@ func ride_to(to: int) -> bool:
 	if to == -1:
 		if fl != 0:
 			return false
-		leave()
+		bank.go(player, car_of(lift_on(fl)), leave)
 		return true
 	return ride(to)
 
+## The doors of a lift that stands at p (lift_car.gd), facing the room.
+func add_lift_car(p: Vector2):
+	var c = bank.add(p + Vector2(0, 10), floor_z(p))
+	solids.append(c.solid())
+	depth.cast(bf, "vx_lf_%s_front" % c.kit, p, Vector2(66, 40), floor_z(p))
+
+## The lift car at one of lifts, or null where the way out is a door.
+func car_of(l: Dictionary):
+	var c = bank.nearest(l.p)
+	return c if c != null and c.p.distance_to(l.p) < 24.0 else null
+
 ## Step into the lift: the floor picker (a kiosk over the room).
 func open_lift():
-	open_modal(CharPanels.LiftPicker.new(g, self))
+	open_modal(LiftPanel.new(g, self))
 
 func lift_front(l: Dictionary) -> Vector2:
 	return (l.p as Vector2) + Vector2(0, 1.4 * T)
@@ -1200,15 +1218,24 @@ func gate_point() -> Vector2:
 func ride(to: int) -> bool:
 	if to < 0 or to >= FLOORS.size() or to == fl:
 		return false
-	player.p = lift_front(lift_on(to))
-	player.face = PI * 0.5
-	fade = 1.0
+	if bank.busy():
+		return false
+	bank.floor_ride(player, bank.nearest(player.p), floor_name(to), int(FLOORS[to].lv) > int(FLOORS[fl].lv), _step_out.bind(to))
+	return true
+
+func _step_out(to: int):
+	var l: Dictionary = lift_on(to)
 	enter_floor(to)
+	player.p = lift_front(l)
+	player.face = PI * 0.5
+	bank.arrive(player, car_of(l))
+	if g.smoke:
+		player.p = lift_front(l)
+	cam = player.p
 	if buddy != null and buddy.has_method("place_near"):
 		buddy.place_near()
 	if g.get("audio") != null:
 		g.audio.play("tick", Vector2.ZERO)
-	return true
 
 ## Into the ship sales hall (another scene); a note until it opens.
 func showroom() -> bool:
@@ -1250,7 +1277,8 @@ func _process(dt: float):
 	t += dt
 	flash = maxf(0.0, flash - dt * 2.5)
 	fade = maxf(0.0, fade - dt * 2.2)
-	if not leaving and modal == null and not (g.get("scenes") != null and g.scenes.busy()):
+	bank.step(dt, player, crowd.floors[fl].map(func(n): return n.p))
+	if not leaving and modal == null and not bank.busy() and not (g.get("scenes") != null and g.scenes.busy()):
 		walk(dt)
 	var pf := floor_of(player.p)
 	if pf != fl:
@@ -1371,7 +1399,7 @@ func update_near():
 		near = {"kind": "lift", "p": gate_point() - Vector2(0, 0.9 * T), "to": -2, "label": "SHIP SALES HALL"}
 
 func _unhandled_input(e: InputEvent):
-	if g == null or leaving or modal != null:
+	if g == null or leaving or modal != null or bank.busy():
 		return
 	if g.controls.ui_captures(e):
 		return
@@ -1434,7 +1462,7 @@ func interact():
 			if to == LIFT_ANY:
 				open_lift()
 			elif to == -1:
-				leave()
+				bank.go(player, car_of(d), leave)
 			elif to == -2:
 				showroom()
 			else:
@@ -1753,6 +1781,8 @@ func draw_room(v):
 		if int(l.fl) == fl and nl < 2 and (l.p as Vector2).distance_to(player.p) < 300.0:
 			v.add_light(l.p, floor_z(l.p) + 30.0, 120.0, Color(0.35, 0.85, 1.0), pulse)
 			nl += 1
+	bank.draw(v, view_rect)
+	bank.light(v, player.p)
 	if near is Dictionary:
 		v.add_light(near.p, floor_z(near.p) + 16.0, 60.0, Color(0.45, 0.95, 1.0), 1.0 + flash)
 

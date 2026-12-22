@@ -52,6 +52,7 @@ var riding := -1                # the tram you are on
 var ride_end := 0
 var stops: Array = []           # {p, line, end, label}
 var tower := Vector2.ZERO
+var doorways: Array = []        # kept clear while the deck is dressed: before each lift
 var homes := false              # there is an Oruun quarter up the tower
 var place := ""                 # the district you are in
 var row_of: PackedStringArray = []
@@ -125,7 +126,7 @@ func make_plan() -> Dictionary:
 		if style_open(str(id)):
 			shops[id] = [0, int(s[0]), int(s[1])]
 	return {"floors": [{"id": "deck", "name": str(rs.name) if rs.has("name") else "CONCOURSE", "lv": 1, "crowd": 118, "sub": "Shops · trams · docks", "grid": gr}],
-		"shops": shops, "lifts": _ways_out(), "outside": {}}
+		"shops": shops, "lifts": _ways_out(gr), "outside": {}}
 
 ## Paving: a stone edge along the streets, lanes of another floor crossing each
 ## district, grated channels down the sides of the straight streets.
@@ -199,17 +200,90 @@ func dock_point(i: int, back: float) -> Vector2:
 	var d: Array = plan.docks[i]
 	return Vector2(d[0], d[1]) - Vector2.from_angle(deg_to_rad(float(d[2]))) * back
 
-func _ways_out() -> Array:
+func _ways_out(gr) -> Array:
 	var i := my_dock()
 	var p := dock_point(i, 2.6)
-	return [{"id": "dock", "fl": 0, "x": p.x, "y": p.y - 1.2, "to": -1, "label": "YOUR SHIP", "sign": "▼ YOUR SHIP · " + DOCK_NAMES[i]}]
+	var out: Array = []
+	for q in lift_spots(i, gr):
+		out.append({"id": "lift", "fl": 0, "x": q.x, "y": q.y, "to": -1, "label": "LIFT TO YOUR SHIP", "sign": "▼ LIFT · YOUR SHIP", "car": true})
+	out.append({"id": "dock", "fl": 0, "x": p.x, "y": p.y - 1.2, "to": -1, "label": "YOUR SHIP", "sign": "▼ YOUR SHIP · " + DOCK_NAMES[i]})
+	return out
+
+## Where dock i's lifts stand, in tiles: one on each side of its street, or
+## both on the far side of a street that runs across the screen (a lift
+## always opens toward you). Clear of the gate, the tram and the shops.
+func lift_spots(i: int, gr) -> Array:
+	var dk: Array = plan.docks[i]
+	var out := Vector2.from_angle(deg_to_rad(float(dk[2])))
+	var side := out.orthogonal()
+	var across := absf(out.x) > 0.8
+	if across and side.y > 0.0:
+		side = -side                   # up the screen
+	var found := [[], []]
+	for b in range(12, 32):
+		for o in range(-20, 21):
+			var off := o * 0.5
+			var q := dock_point(i, b * 0.5) + side * off
+			q = q.snapped(Vector2(0.5, 0.5))
+			if absf(off) < 2.0 or across and off < 0.0 or not _lift_fits(q, gr):
+				continue
+			found[0 if off > 0.0 else 1].append([b * 0.5 + absf(off) * 0.6, q])
+	for l in found:
+		l.sort_custom(func(m, n): return m[0] < n[0])
+	var spots: Array = []
+	if across:                         # a pair in line, if there is room for one
+		for c in found[0]:
+			for e in found[0]:
+				if e[1].y == c[1].y and absf(e[1].x - c[1].x) in [3.5, 4.0]:
+					return [c[1], e[1]]
+		return [found[0][0][1]] if not found[0].is_empty() else []
+	for l in found:
+		if not l.is_empty():
+			spots.append(l[0][1])
+	return spots
+
+func _lift_fits(q: Vector2, gr) -> bool:
+	var z := INF
+	for y in range(floori(q.y - 1.7), floori(q.y + 2.4) + 1):
+		for x in range(floori(q.x - 1.6), floori(q.x + 1.6) + 1):
+			var c := ch(x, y)
+			if gr.at(x, y) != Grid.FLOOR or not (c in ["=", "-", "O", "+"] or DISTRICTS.has(c)):
+				return false
+			var h: float = gr.height(Vector2(x + 0.5, y + 0.5))
+			if z != INF and absf(h - z) > 0.5:
+				return false
+			z = h
+	for id in plan.shops:
+		if Rect2(float(plan.shops[id][0]) - 1.0, float(plan.shops[id][1]) - 1.0, SHOP_W + 2.0, SHOP_D + 3.0).intersects(Rect2(q - Vector2(1.6, 1.7), Vector2(3.2, 4.0))):
+			return false
+	var need := Rect2(q - Vector2(2.0, 2.0), Vector2(4.0, 5.4))      # and room to walk up to it
+	for r in plan.marks:
+		if Rect2(r[1], r[2], r[3], r[4]).intersects(need):
+			return false
+	for r in plan.blocks + plan.squares:
+		if Rect2(r[0], r[1], r[2], r[3]).intersects(need):
+			return false
+	if absf(q.distance_to(tower) - 15.0) < 4.0:
+		return false
+	for pts0 in plan.trams:
+		var pts: Array = pts0.map(func(c): return Vector2(c[0], c[1]))
+		for k in range(pts.size() - 1):
+			if Geometry2D.get_closest_point_to_segment(q + Vector2(0, 0.5), pts[k], pts[k + 1]).distance_to(q + Vector2(0, 0.5)) < 3.4:
+				return false
+	return true
 
 func _add_lift(l: Dictionary):
 	bf = 0
 	var p := at(0, float(l.x), float(l.y))
+	if l.get("car", false):
+		add_lift_car(p)
+		doorways.append(Rect2(p + Vector2(-44, -8), Vector2(88, 88)))
+		lamp(p + Vector2(0, 1.5 * T))
 	lifts.append({"p": p, "fl": 0, "to": -1, "dests": [-1], "label": str(l.label), "sign": str(l.sign), "id": str(l.id)})
 
 func lift_front(l: Dictionary) -> Vector2:
+	if car_of(l) != null:
+		return super(l)
 	var d: Array = plan.docks[my_dock()]
 	return (l.p as Vector2) + Vector2(0, 1.2 * T) - Vector2.from_angle(deg_to_rad(float(d[2]))) * 1.6 * T
 
@@ -266,6 +340,7 @@ func furnish(f: int):
 			_shell(z)
 	_streets()
 	_fill()
+	doorways.clear()
 
 ## The wall a shop that opens south backs onto; the others have a ledge.
 func _shell(z: int):
@@ -709,6 +784,9 @@ func _process(dt: float):
 		vox.xray_p = me
 
 func blocked(p: Vector2, r: float) -> bool:
+	for d: Rect2 in doorways:
+		if d.grow(r).has_point(p):
+			return true
 	if super(p, r):
 		return true
 	for tr in trams:
@@ -750,7 +828,7 @@ func update_near():
 				near = {"kind": "tram", "p": s.p, "line": s.line, "end": s.end, "title": "TRAM",
 					"what": ("To the " + DOCK_NAMES[i].capitalize().to_lower()) if int(s.end) == 0 else "To the tower hall"}
 	if near is Dictionary and str(near.get("kind", "")) == "lift" and int(near.get("to", 0)) == -1:
-		near["title"] = DOCK_NAMES[my_dock()]
+		near["title"] = "LIFT" if car_of(near) != null else DOCK_NAMES[my_dock()]
 		near["what"] = "To your ship"
 	var pl := place_at(player.p)
 	if pl != "":
