@@ -432,7 +432,7 @@ func belt_grid(v: VBoxContainer, w: float):
 	var fx := int(p.MEDPEN_MAX) + int(p.GRENADE_MAX)
 	for k in pouch.keys():
 		for j in range(int(pouch[k])):
-			tiles.append({"key": "f%s%d" % [str(k), j], "kind": "food", "k": "food:" + str(k), "food": str(k), "name": str(p.FOODS.get(str(k), {}).get("name", k)), "col": Color("#ffb347"), "icon": "food", "x": fx, "y": 0})
+			tiles.append({"key": "f%s%d" % [str(k), j], "kind": "food", "k": "food:" + str(k), "food": str(k), "name": str(p.FOODS.get(str(k), {}).get("name", k)), "col": Color("#ffb347"), "icon": "food", "tex": p.food_tex(str(k)), "x": fx, "y": 0})
 			fx += 1
 	for i in range(gr.POUCH_MAX):
 		ghosts.append("food")

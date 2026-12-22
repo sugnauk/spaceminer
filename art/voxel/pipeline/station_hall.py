@@ -24,7 +24,6 @@ Models:
   vx_int_service_bay    service bay set into a mezzanine facade
   vx_int_shopfront_low  low open front for the atrium's front row of shops
   vx_int_floor_plaza/_walk  atrium plaza and walkway floor tiles
-  vx_int_food_*         small dishes for the food court displays
   vx_chr_body_sit       seated body for the crowd (same layer box as the
                         other body poses; draw head layers 3 voxels lower)
 """
@@ -337,80 +336,6 @@ def build_service_bay():
     return m
 
 
-def _food_base(m):
-    KI.disc_slab(m, 0, 0, 3.6, 0, 1, "white2")
-
-
-def build_food_bowl():
-    """Noodle bowl 8 x 8 x 6 with chopsticks."""
-    m = V.Model(8, 8, 7)
-    KI.disc_slab(m, 0, 0, 3.4, 0, 1, "red2")
-    KI.disc_slab(m, 0, 0, 3.8, 1, 4, "red")
-    KI.disc_layer(m, 0, 0, 0, 3.0, 3, "ochre")
-    K.vox(m, 1.5, 0.5, 4, "olive")
-    K.vox(m, -1.5, -0.5, 4, "white")
-    for z in range(3, 7):
-        K.vox(m, -1.5 + (z - 3) * 0.6, 1.5, z, "rusty")
-    return m
-
-
-def build_food_cup():
-    """Steaming cup 6 x 6 x 8."""
-    m = V.Model(6, 6, 9)
-    KI.disc_slab(m, 0, 0, 2.4, 0, 5, "white")
-    KI.disc_layer(m, 0, 0, 0, 1.6, 4, "rusty")
-    m.box(2, -1, 1, 3, 1, 4, "white2")
-    KI.disc_slab(m, 0, 0, 2.5, 2, 3, "orange")
-    for z, dx in ((6, 0), (7, 0.6), (8, -0.4)):
-        K.vox(m, dx + 0.5, 0.5, z, "white2")
-    return m
-
-
-def build_food_burger():
-    """Burger 8 x 8 x 6."""
-    m = V.Model(8, 8, 7)
-    KI.disc_slab(m, 0, 0, 3.2, 0, 1, "ochre")
-    KI.disc_slab(m, 0, 0, 3.4, 1, 2, "rust")
-    KI.disc_slab(m, 0, 0, 3.6, 2, 3, "olive")
-    KI.disc_slab(m, 0, 0, 3.3, 3, 4, "opt_yellow")
-    KI.disc_slab(m, 0, 0, 3.2, 4, 6, "ochre2")
-    K.vox(m, 0.5, 0.5, 6, "ivory")
-    return m
-
-
-def build_food_box():
-    """Ration box 10 x 8 x 5, lid open on hot food."""
-    m = V.Model(10, 8, 6)
-    m.box(-5, -3, 0, 5, 3, 3, "orange")
-    m.box(-4, -2, 2, 4, 2, 3, "dark")
-    m.box(-4, -2, 2, 0, 2, 3, "ochre")
-    m.box(0, -2, 2, 4, 0, 3, "olive2")
-    m.box(0, 0, 2, 4, 2, 3, "red2")
-    m.box(-5, 3, 2, 5, 4, 6, "orange2")
-    return m
-
-
-def build_food_skewer():
-    """Two grill skewers on a plate 10 x 6 x 4."""
-    m = V.Model(10, 6, 5)
-    m.box(-5, -3, 0, 5, 3, 1, "white2")
-    for y in (-1, 1):
-        m.box(-5, y, 1, 5, y + 1, 2, "steel2")
-        for x in (-3, 0, 3):
-            m.box(x - 1, y, 1, x + 1, y + 1, 3, "rust" if x else "olive")
-    return m
-
-
-def build_food_mug():
-    """Glowing pint 6 x 6 x 9."""
-    m = V.Model(6, 6, 10)
-    KI.disc_slab(m, 0, 0, 2.4, 0, 7, "glass")
-    KI.disc_slab(m, 0, 0, 1.8, 1, 6, "lamp_amber")
-    KI.disc_slab(m, 0, 0, 2.4, 7, 9, "white")
-    m.box(2, -1, 2, 3, 1, 6, "glass")
-    return m
-
-
 def _panels(m, a, b, seam="gunmetal2"):
     m.box(-8, -8, 0, 8, 8, 2, a)
     X, Y = K.xy(m)
@@ -469,12 +394,6 @@ MODELS = {
     "vx_int_showroom_gate": build_showroom_gate,
     "vx_int_lift_floor": build_lift_floor,
     "vx_int_service_bay": build_service_bay,
-    "vx_int_food_bowl": build_food_bowl,
-    "vx_int_food_cup": build_food_cup,
-    "vx_int_food_burger": build_food_burger,
-    "vx_int_food_box": build_food_box,
-    "vx_int_food_skewer": build_food_skewer,
-    "vx_int_food_mug": build_food_mug,
     "vx_int_floor_plaza": build_floor_plaza,
     "vx_int_floor_walk": build_floor_walk,
     "vx_int_shopfront_low": build_shopfront_low,
