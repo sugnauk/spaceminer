@@ -92,7 +92,7 @@ func draw_voxel(v, wi: int):
 		g.battle.draw_voxel(v)
 	for x in w.get("wrecks", []):
 		var wm := wreck_model(x)
-		if d.visible(x.p, 80.0) and not d.behind(x.p) and v.has_sprite(wm):
+		if d.visible(x.p, 80.0) and not d.behind(x.p) and v.has_sprite(wm) and not g.blasts.hulk_at(x.p):
 			v.put(wm, x.p, float(x.p.x) * 0.013, 1.0)
 	# job board salvage wrecks
 	for o in g.S.contracts.active:

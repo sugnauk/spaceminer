@@ -55,6 +55,7 @@ const SiteStealth := preload("res://src/stations/site_stealth.gd")
 const SiteBunker := preload("res://src/stations/site_bunker.gd")
 const SiteBreach := preload("res://src/stations/site_breach.gd")
 const SiteBeam := preload("res://src/stations/site_beam.gd")
+const Blasts := preload("res://src/art/blasts.gd")
 const SiteFinale := preload("res://src/stations/site_finale.gd")
 
 const T := 24.0
@@ -174,6 +175,7 @@ var vox
 var floor_layer
 var world: Node2D
 var fx_node: Node2D
+var shock_node: Node2D          # the textured pressure waves of blasts (art/blasts.gd)
 var bg: ColorRect
 var hud: Control
 var rng := RandomNumberGenerator.new()
@@ -236,6 +238,8 @@ var suit                          # the Suit HUD (src/ui/suit_hud.gd)
 var suit_t := 1.0
 var free_later := true            # scenes: we leave from inside our own calls
 var nades: Array = []             # grenades in flight or on the floor: {p0, p1, p, t, fly, fuse, player}
+var booms: Array = []             # the 3D fireballs of those blasts: {p, r, t, a}
+const BOOM_T := 0.75
 var blasts: Array = []            # explosion flashes: {p, t, r}
 var swipes: Array = []            # melee arcs: {p, a, t}
 var shake := 0.0
@@ -316,6 +320,10 @@ func setup(game, o := {}):
 	fx_node = Node2D.new()
 	fx_node.draw.connect(draw_fx)
 	world.add_child(fx_node)
+	shock_node = Node2D.new()
+	shock_node.material = Blasts.shock_material()
+	shock_node.draw.connect(draw_shocks)
+	world.add_child(shock_node)
 	hud = Control.new()
 	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -895,6 +903,7 @@ func _process(dt: float):
 		floor_layer.bake(world.scale, vt)
 	vox.queue_redraw()
 	fx_node.queue_redraw()
+	shock_node.queue_redraw()
 	hud.queue_redraw()
 	suit_t += dt
 	if suit_t >= 0.1:
@@ -1364,7 +1373,13 @@ func step_nades(dt: float):
 			nd.t = -1.0
 	nades = nades.filter(func(nd): return float(nd.t) >= 0.0)
 	for b in blasts:
+		if not b.has("boom"):
+			b.boom = true
+			booms.append({"p": b.p, "r": float(b.r), "t": 0.0, "a": rng.randf() * TAU})
 		b.t = float(b.t) - dt
+	for b in booms:
+		b.t = float(b.t) + dt
+	booms = booms.filter(func(b): return float(b.t) < BOOM_T)
 	blasts = blasts.filter(func(b): return float(b.t) > 0.0)
 	for w in swipes:
 		w.t = float(w.t) - dt
@@ -3553,6 +3568,7 @@ func draw_room(v):
 				v.add_light(nd.p, ground_lift(nd.p) + 4.0, 26.0, Color(1.0, 0.25, 0.15), 0.5 + 0.5 * float(int(t * 10.0) % 2))
 	for b in blasts:
 		v.add_light(b.p, ground_lift(b.p) + 16.0, float(b.r) * 2.2, Color(1.0, 0.65, 0.3), float(b.t) * 3.0)
+	draw_booms(v)
 	if not crew.is_empty():
 		Gait.crew(v, crew.p, crew.face, Color(0, 0, 0, 1), 0.0, crew.p.y + 0.1, float(crew.walk), bool(crew.get("moving", false)))
 	for a in allies:
@@ -3621,7 +3637,23 @@ func draw_enemy(v, e: Dictionary):
 		var mz: Vector2 = e.p + Vector2.from_angle(float(e.face)) * 10.0
 		v.add_light(mz, z + GUN_H, 18.0 + 30.0 * float(e.get("snipe", 0.0) > 0.0), Color(1.0, 0.2, 0.3), 0.5 + 0.5 * float(e.get("snipe", 0.0) > 0.0))
 
-## Grenade warnings, sniper lasers, blast rings and melee arcs, over the
+## Blasts as 3D fireballs standing on the floor, and their pressure waves.
+func draw_booms(v):
+	for s in sparks:
+		if visible_at(s.p, 20.0):
+			Blasts.spark(v, s.p, float(s.t), s.col, ground_lift(s.p) + GUN_H * 0.8)
+	for b in booms:
+		if visible_at(b.p, float(b.r) * 1.5):
+			var u := float(b.t) / BOOM_T
+			var r := float(b.r) * 0.62
+			Blasts.fire(v, b.p, u, r, float(b.a), ground_lift(b.p) + r * (0.55 + 0.5 * u), b.p.y + r * 0.6)
+
+func draw_shocks():
+	for b in booms:
+		if visible_at(b.p, float(b.r) * 2.0):
+			Blasts.quad(shock_node, b.p + Vector2(0, -ground_lift(b.p) * vox.view_tan), float(b.r) * 1.7, float(b.t) / BOOM_T, float(b.a) / TAU)
+
+## Grenade warnings, sniper lasers and melee arcs, over the
 ## voxels. lift(p) is how far up the screen gun height is at p.
 func draw_combat_fx(lift: Callable):
 	for e in enemies:
@@ -3642,11 +3674,6 @@ func draw_combat_fx(lift: Callable):
 			var urgency: float = clampf(float(nd.t) / float(nd.fuse), 0.0, 1.0)
 			var col := Color(1.0, 0.3, 0.2, 0.25 + 0.4 * urgency) if not bool(nd.player) else Color(1.0, 0.75, 0.3, 0.2 + 0.25 * urgency)
 			fx_node.draw_arc(gp, float(NADE.r), 0.0, TAU, 40, col, 1.2)
-	for b in blasts:
-		var k: float = 1.0 - float(b.t) / 0.45
-		var c: Vector2 = b.p + Vector2(0, -ground_lift(b.p) * vox.view_tan)
-		fx_node.draw_circle(c, float(b.r) * (0.3 + 0.7 * k), Color(1.0, 0.7, 0.3, 0.35 * (1.0 - k)))
-		fx_node.draw_arc(c, float(b.r) * (0.4 + 0.8 * k), 0.0, TAU, 40, Color(1.0, 0.85, 0.5, 0.8 * (1.0 - k)), 2.0)
 	for w in swipes:
 		var k2: float = 1.0 - float(w.t) / 0.16
 		var c2: Vector2 = (w.p as Vector2) + lift.call(w.p) * 0.7
@@ -3658,8 +3685,6 @@ func draw_combat_fx(lift: Callable):
 func draw_fx():
 	var lift := Vector2(0, -(GUN_H + deck_z) * vox.view_tan)
 	draw_gun_fx(lift)
-	for s in sparks:
-		fx_node.draw_circle(s.p + lift, 10.0 * (1.0 - s.t), Color(s.col.r, s.col.g, s.col.b, s.t))
 	draw_ally_fx(lift)
 	draw_combat_fx(func(_p): return lift)
 	draw_captain_fx()
