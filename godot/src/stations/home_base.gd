@@ -47,6 +47,7 @@ const Refit := preload("res://src/core/refit.gd")
 const CharPanels := preload("res://src/stations/char_panels.gd")
 const Panels := preload("res://src/stations/base_panels.gd")
 const ShipEditor := preload("res://src/stations/ship_editor.gd")
+const HoloShip := preload("res://src/stations/holo_ship.gd")
 const Follow := preload("res://src/onfoot/companion_follow.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 const CraftWin := preload("res://src/ui/win_crafting.gd")
@@ -62,7 +63,7 @@ const Gear := preload("res://src/art/landing_gear.gd")
 const PortFx := preload("res://src/art/port_fx.gd")
 
 const T := 24.0
-const EDITOR_Z := 44.0          # how high the ship editor's outline stands
+const EDITOR_Z := 56.0          # how high the middle of the workshop's hologram stands
 const V := 1.5
 const CW := Home.CW
 const CH := Home.CH
@@ -129,7 +130,7 @@ var arm_sig := 0
 var crate_spots: Array = []     # [pos, order]
 var holo_tables: Array = []     # room points for the ops holo
 var editor_at := Vector2.INF    # the ship editor's table
-var editor_holo                 # the outline over it (ship_editor.gd Hologram)
+var editor_holo                 # your ships over it (holo_ship.gd Hologram)
 var paint_spot: Array = []      # v0.181 paint bays: [booth centre, west arm, east arm]
 var obs_views: Array = []       # v0.182 observation decks' glass floors (world rects)
 var under: Node2D               # draws what you see through the glass (draw_under)
@@ -256,7 +257,7 @@ func setup(game, o := {}):
 	fx.draw.connect(draw_fx)
 	world.add_child(fx)
 	if editor_at != Vector2.INF:
-		editor_holo = ShipEditor.Hologram.new(g)
+		editor_holo = HoloShip.Hologram.new(g)
 		world.add_child(editor_holo)
 	hud = Panels.Hud.new(g, self)
 	add_child(hud)
@@ -1009,8 +1010,8 @@ func suit_bench(p: Vector2, r: Dictionary):
 	add_station("suitbench", p + Vector2(0, 20), r, "Armour bench: upgrade your armour")
 	cosy.append([p, T * 1.6, InteriorLight.WARM, 0.5])
 
-## The ship editor: a drafting table with your ships' outlines over it one
-## after another (ship_editor.gd Hologram), an engine and a reactor out on
+## The ship editor: a drafting table with your ships over it one after
+## another (holo_ship.gd Hologram), an engine and a reactor out on
 ## stands either side.
 func service_bay(c: Vector2, slot: int):
 	add_prop("vx_bd_drafting", c, slot, 0.0, Vector2(102, 44))
@@ -1464,7 +1465,8 @@ func blocked(p: Vector2, r: float) -> bool:
 func _process(dt: float):
 	if editor_holo != null:
 		editor_holo.visible = visible_at(editor_at, 160.0)
-		editor_holo.step(dt, editor_at - Vector2(0, (EDITOR_Z + depth.rise(editor_at)) * vox.view_tan), int(modal.hull) if modal is ShipEditor else -1)
+		editor_holo.step(dt, editor_at - Vector2(0, (EDITOR_Z + depth.rise(editor_at)) * vox.view_tan), (EDITOR_Z - 14.0) * vox.view_tan,
+			int(modal.hull) if modal is ShipEditor else -1, str(modal.pick) if modal is ShipEditor else "")
 	if g == null:
 		return
 	t += dt
@@ -2164,12 +2166,6 @@ func draw_fx():
 		draw_gantry(vt)
 	if hub_holo != Vector2.INF and visible_at(hub_holo, 120.0):
 		draw_hub_holo(hub_holo - Vector2(0, (30.0 + depth.rise(hub_holo)) * vt), vt)
-	if editor_at != Vector2.INF and visible_at(editor_at, 120.0):
-		# the table's beams up to the outline over it
-		var e: Vector2 = editor_at - Vector2(0, (14.0 + depth.rise(editor_at)) * vt)
-		var up: Vector2 = editor_holo.position
-		for sx in [-1.0, 1.0]:
-			fx.draw_colored_polygon(PackedVector2Array([e + Vector2(sx * 48, 6), e + Vector2(sx * 48, -14), up + Vector2(sx * 60, -26), up + Vector2(sx * 8, 26)]), Color(0.35, 0.9, 1.0, 0.05 + 0.01 * sin(t * 5.0)))
 	for hp in holo_tables:
 		if hp == hub_holo or not visible_at(hp, 80.0):
 			continue
