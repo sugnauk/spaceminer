@@ -189,6 +189,8 @@ func shadow(name: String, pos: Vector2, angle: float, scale: float, order: float
 
 const SHADE_G := 254.0 / 255.0
 
+## map_w: a volume atlas's data map width; minus the side of a rock's map
+## (voxel_world.gd build_rock_image); -1 for a plain column map.
 func put_tex(t: Texture2D, pos: Vector2, angle: float, scale := 1.0, tint := Color(0, 0, 0, 1), zmax := 32.0, lift := 0.0, order = null, map_w := -1.0, disc = null):
 	if pos.y < gone_y:
 		return
@@ -199,8 +201,8 @@ func put_tex(t: Texture2D, pos: Vector2, angle: float, scale := 1.0, tint := Col
 ## that share a texture go out in one draw call. Used for rocks when zoomed
 ## out, where their exact overlap order cannot be seen.
 var ground: Array = []
-func put_ground(t: Texture2D, pos: Vector2, angle: float, tint: Color, zmax: float):
-	ground.append([t.get_rid().get_id(), t, pos, angle, 1.0, tint, zmax, -1.0, null])
+func put_ground(t: Texture2D, pos: Vector2, angle: float, tint: Color, zmax: float, scale := 1.0, map_w := -1.0):
+	ground.append([t.get_rid().get_id(), t, pos, angle, scale, tint, zmax, map_w, null])
 
 var drawn := 0              # voxel quads drawn last frame (dev stats)
 var switches := 0           # texture changes between them (each one is a new draw call)
@@ -229,6 +231,8 @@ func _flush():
 		var ts := t.get_size()
 		if q[7] > 0.0:
 			ts.x = q[7]
+		elif q[7] < -1.0:
+			ts = Vector2(-q[7], -q[7])      # a rock: a second map follows its square one
 		var src := region(ts, zmax * view_tan, q[3])
 		if tint.g > 0.994 and tint.g < 0.998:
 			src = cast_region(ts, zmax, q[3])
