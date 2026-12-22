@@ -2,6 +2,12 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.250.0 (2026-12-22)
+
+- Mining drones, haulers and big mining machines are rebuilt as detailed, well-used voxel models: drills spin, crusher drums and bucket wheels turn, collectors open their jaws for ore, and haulers and freighters show how full they are.
+- The ground rover has turning, steering wheels, a mining arm that reaches out to cut, a hopper that fills with ore, dust behind it, and a burnt-out wreck.
+- Tink, Rollo and Glim walk, look around, cheer and work, and hold up voxel signs instead of flat icons.
+
 ## v0.249.0 (2026-12-22)
 
 - Every home base location now has its own character: Kepler Yard is brass, planting and star charts, Glacier Drift has heat pipes, frost and snowy pines, Ember Cut is riveted iron, gears and furnaces, and Gallows Rock is patched plates, neon and bottles.

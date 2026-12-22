@@ -1,0 +1,39 @@
+{
+ "name": "vx_drone_collector_2",
+ "voxel": 1.5,
+ "w": 70,
+ "h": 64,
+ "pad": 2,
+ "depth": 30,
+ "volume_atlas": true,
+ "anchors": {
+  "tractor": [
+   [
+    11.25,
+    0.0
+   ]
+  ],
+  "engine": [
+   [
+    -16.5,
+    0.0
+   ]
+  ],
+  "lights": [
+   [
+    -7.5,
+    -8.4
+   ],
+   [
+    -7.5,
+    8.4
+   ],
+   [
+    -12.0,
+    -0.0
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.4
+}

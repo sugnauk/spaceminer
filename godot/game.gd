@@ -220,6 +220,7 @@ var planet_view
 ## by voxel). Always on; only headless test runs skip building the voxel layer.
 var voxel := true
 var vworld                  # VoxelWorld when voxel is on
+var machines                # moving parts of robots, vehicles and companion bots (src/art/machines.gd)
 var mfx                     # mining laser heads, beam heat and fracture punch (mining_fx.gd)
 var exchange                # trade exchanges: docking and the walkable interior
 var traffic                 # NPC ships flying between stations (src/flight/traffic.gd)
@@ -323,6 +324,7 @@ func _ready():
 	rocks = Rocks.new(self)
 	ship = Ship.new(self)
 	mfx = preload("res://src/art/mining_fx.gd").new(self)
+	machines = preload("res://src/art/machines.gd").new(self)
 	fleet = Fleet.new(self)
 	fuel = Fuel.new(self)
 	claims = Claims.new(self)
