@@ -798,7 +798,7 @@ func need_text(to: int, k: String) -> String:
 		return ""
 	var nm: String = str(g.merchant.GOODS[k].name).to_lower() if g.merchant.GOODS.has(k) else k
 	var pct := int(roundf(100.0 * stock(to, k) / maxf(1.0, target(to, k))))
-	var why := "its store of %s is at %d%%" % [nm, pct]
+	var why := "its store of %s is at %d%%" % [nm, pct] if pct < 90 else "it gets through its %s fast and wants a reserve" % nm
 	if inbound(to, k) < 1.0 and stock(to, k) < target(to, k) * 0.5:
 		why += " and no supply is coming"
 	elif inbound(to, k) >= 1.0:

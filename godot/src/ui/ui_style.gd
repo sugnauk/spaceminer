@@ -330,6 +330,19 @@ const ICONS := {
 		"..OCCCCCCO..", ".GOOOOOOOOG.", "..GGGGGGGGG.", "...G.G.G.G..", "............", "............"],
 	"coin": ["............", "....OOOO....", "..OOWWWWOO..", "..OWOOOOOO..", ".OWOOOOOOOO.", ".OWOOOOOOOO.",
 		".OOOOOOOOOO.", ".OOOOOOOOGO.", "..OOOOOOGO..", "..OOGGGGOO..", "....OOOO....", "............"],
+	## v0.218 commodity and page icons (page_kit.gd cards)
+	"drop": ["............", ".....O......", ".....OO.....", "....OOO.....", "....OOOO....", "...OWOOO....", "...OWOOOO...", "..OOWOOOO...", "..OOOOOOO...", "...OOOOO....", "....OOO.....", "............"],
+	"cloud": ["............", "............", "....OOO.....", "...OWWOOO...", "..OOWOOOOO..", ".OOOOOOOOOO.", ".OOOOOOOOOO.", "..GGGGGGGG..", "............", "...G.G.G....", "..G.G.G.....", "............"],
+	"leaf": ["............", "........OOO.", "......OOOOO.", "....OOOWOO..", "...OOOWOOO..", "..OOOWOOOO..", "..OOWOOOO...", "..OWOOOO....", "...GOOO.....", "..G.........", ".G..........", "............"],
+	"canister": ["............", "....GGGG....", ".....GG.....", "...GGGGGG...", "...OOOOOO...", "...OWOOOO...", "...OWCCOO...", "...OWCCOO...", "...OWOOOO...", "...OOOOOO...", "...GGGGGG...", "............"],
+	"ingot": ["............", "............", "....OOOOO...", "...OWWWOO...", "...OOOOOO...", "............", ".OOOO.OOOOO.", ".OWWO.OWWWO.", "OOOOO.OOOOOO", "GGGGG.GGGGGG", "............", "............"],
+	"gear": ["............", ".....OO.....", "..O.OOOO.O..", "..OOOOOOOO..", "...OOGGOO...", ".OOOG..GOOO.", ".OOOG..GOOO.", "...OOGGOO...", "..OOOOOOOO..", "..O.OOOO.O..", ".....OO.....", "............"],
+	"cloth": ["............", "..OOOOOOO...", ".OWWWWWWOO..", ".OOOOOOOOG..", ".OOOOOOOOG..", ".OWOOWOOWG..", ".OOOOOOOOG..", ".OOWOOWOOG..", ".OOOOOOOOG..", ".OOOOOOOOG..", "..GGGGGGG...", "............"],
+	"chip": ["............", "...G.G.G.G..", "..OOOOOOOO..", ".GOCCCCCCOG.", "..OCWWWWCO..", ".GOCWOOWCOG.", "..OCWOOWCO..", ".GOCWWWWCOG.", "..OCCCCCCO..", ".GOOOOOOOOG.", "...G.G.G.G..", "............"],
+	"shield": ["............", "..OOOOOOOO..", "..OWWOOOOO..", "..OWOOOOOO..", "..OWOOOOOO..", "..OOOOOOOO..", "..OOOOOOOO..", "...OOOOOO...", "...OOOOOO...", "....OOOO....", ".....OO.....", "............"],
+	"people": ["............", "...OO..OO...", "...OO..OO...", "..WWW..WWW..", "..WWWWWWWW..", "..WW.OO.WW..", "....OOOO....", "....OOOO....", "...WWWWWW...", "...WWWWWW...", "...WWWWWW...", "............"],
+	"news": ["............", ".WWWWWWWWW..", ".WOOOOOOOW..", ".WWWWWWWWWG.", ".WGGG.OOOWG.", ".WWWW.OOOWG.", ".WGGG.OOOWG.", ".WWWWWWWWWG.", ".WGGGGGGGWG.", ".WWWWWWWWWG.", "..GGGGGGGGG.", "............"],
+	"law": ["............", ".....OO.....", "..OOOOOOOO..", ".O...OO...O.", ".O...OO...O.", "WWW..OO..WWW", "WWW..OO..WWW", ".W...OO...W.", ".....OO.....", ".....OO.....", "...GGGGGG...", "............"],
 }
 
 static var _icon_cache := {}
