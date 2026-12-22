@@ -1,10 +1,10 @@
 {
  "name": "vx_lm_bastion",
  "voxel": 1.5,
- "w": 106,
- "h": 106,
+ "w": 210,
+ "h": 210,
  "pad": 1,
- "depth": 36,
+ "depth": 72,
  "volume_atlas": true,
  "anchors": {
   "lights": [
@@ -133,5 +133,6 @@
   ]
  },
  "parts": {},
- "beacon_z": 35
+ "beacon_z": 35,
+ "fine": 0.5
 }

@@ -1,10 +1,10 @@
 {
  "name": "vx_lm_greenhouse",
  "voxel": 1.5,
- "w": 98,
- "h": 80,
+ "w": 194,
+ "h": 158,
  "pad": 1,
- "depth": 26,
+ "depth": 43,
  "volume_atlas": true,
  "anchors": {
   "lights": [
@@ -125,5 +125,6 @@
   ]
  },
  "parts": {},
- "beacon_z": 20
+ "beacon_z": 20,
+ "fine": 0.5
 }

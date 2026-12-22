@@ -1,10 +1,10 @@
 {
  "name": "vx_dec_antenna",
  "voxel": 1.5,
- "w": 24,
- "h": 24,
+ "w": 46,
+ "h": 46,
  "pad": 1,
- "depth": 20,
+ "depth": 40,
  "volume_atlas": true,
  "anchors": {
   "lights": [
@@ -26,5 +26,6 @@
    ]
   ]
  },
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

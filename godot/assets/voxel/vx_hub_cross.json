@@ -1,10 +1,10 @@
 {
  "name": "vx_hub_cross",
  "voxel": 1.5,
- "w": 74,
- "h": 74,
+ "w": 146,
+ "h": 146,
  "pad": 1,
- "depth": 40,
+ "depth": 80,
  "volume_atlas": true,
  "anchors": {
   "smoke": [
@@ -150,5 +150,6 @@
    "lift": 15.0
   }
  },
- "notes": "anchors: dock_lights (12, in order k*TAU/12 from +x, radius 31 voxels, same as vx_station), lights (blink), windows, beacon (mast top), smoke (stack mouths). parts: dish = vx_station_dish radar, spins about its centre; lift = mount height (game px)."
+ "notes": "anchors: dock_lights (12, in order k*TAU/12 from +x, radius 31 voxels, same as vx_station), lights (blink), windows, beacon (mast top), smoke (stack mouths). parts: dish = vx_station_dish radar, spins about its centre; lift = mount height (game px).",
+ "fine": 0.5
 }

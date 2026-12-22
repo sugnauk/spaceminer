@@ -1,10 +1,10 @@
 {
  "name": "vx_vharr_outpost",
  "voxel": 1.5,
- "w": 72,
- "h": 72,
+ "w": 142,
+ "h": 142,
  "pad": 1,
- "depth": 36,
+ "depth": 65,
  "volume_atlas": true,
  "anchors": {
   "core": [
@@ -42,5 +42,6 @@
    ]
   ]
  },
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

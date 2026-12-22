@@ -1,10 +1,10 @@
 {
  "name": "vx_dec_greenhouse",
  "voxel": 1.5,
- "w": 28,
- "h": 28,
+ "w": 54,
+ "h": 54,
  "pad": 1,
- "depth": 14,
+ "depth": 28,
  "volume_atlas": true,
  "anchors": {
   "lights": [
@@ -30,5 +30,6 @@
    ]
   ]
  },
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

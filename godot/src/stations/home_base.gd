@@ -1995,7 +1995,7 @@ func draw_trophies(v):
 		var s = v.sprite(m)
 		var sc := 1.0
 		if s != null:
-			sc = 14.0 / maxf(float(s.w), float(s.h))
+			sc = 14.0 / (maxf(float(s.w), float(s.h)) * float(s.get("fine", 1.0)))
 		v.put(m, ts.p, t * 0.7 + i, sc, Color(0, 0, 0.1, 1), 9.0 + sin(t * 2.0 + i) * 1.2, ts.p.y + 0.2)
 		v.add_light(ts.p, 18.0, 40.0, cols[clampi(int(tp.tier), 0, 3)], 0.8)
 

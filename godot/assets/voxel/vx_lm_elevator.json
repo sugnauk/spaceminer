@@ -1,10 +1,10 @@
 {
  "name": "vx_lm_elevator",
  "voxel": 1.5,
- "w": 90,
- "h": 90,
+ "w": 178,
+ "h": 178,
  "pad": 1,
- "depth": 40,
+ "depth": 80,
  "volume_atlas": true,
  "anchors": {
   "lights": [
@@ -145,5 +145,6 @@
   ]
  },
  "parts": {},
- "beacon_z": 39
+ "beacon_z": 39,
+ "fine": 0.5
 }
