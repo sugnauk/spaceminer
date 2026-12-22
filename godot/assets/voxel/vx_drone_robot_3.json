@@ -1,0 +1,53 @@
+{
+ "name": "vx_drone_robot_3",
+ "voxel": 1.5,
+ "w": 76,
+ "h": 76,
+ "pad": 2,
+ "depth": 38,
+ "volume_atlas": true,
+ "anchors": {
+  "engine": [
+   [
+    -17.4,
+    -3.3
+   ],
+   [
+    -17.4,
+    3.3
+   ]
+  ],
+  "arm": [
+   [
+    2.25,
+    -7.2
+   ],
+   [
+    2.25,
+    7.2
+   ]
+  ],
+  "lights": [
+   [
+    -9.6,
+    -5.1
+   ],
+   [
+    -9.6,
+    5.1
+   ],
+   [
+    -13.5,
+    -0.0
+   ]
+  ]
+ },
+ "parts": {
+  "arm": {
+   "sprite": "vx_drone_robot_arm",
+   "mounts": "arm",
+   "mirror_starboard": true
+  }
+ },
+ "fine": 0.42
+}

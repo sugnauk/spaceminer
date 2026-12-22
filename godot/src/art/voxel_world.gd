@@ -237,23 +237,7 @@ func rock_tone(tone: String) -> Color:
 
 func draw_unit(v, u: Dictionary):
 	var key := str(g.db.unit(int(u.kind)).key)
-	var name := unit_name(key)
-	var ang := float(u.angle)
-	v.put(name, u.p, ang)
-	if key == "robot":
-		var R: Dictionary = g.fleet.R(u)
-		var mounts: Array = v.anchor(name, "arm", u.p, ang)
-		var k := 0
-		for m in mounts:
-			var side := -1.0 if k == 0 else 1.0
-			var swing := 0.0
-			if u.state == "attached":
-				swing = sin(float(R.get("arm", 0.0)) * 3.0 + k) * 0.5
-			var a := ang + side * (0.35 + swing)
-			# the arm sprite's pivot is at its root; offset so the root sits on the mount
-			var piv: Vector2 = Vector2(10.5, 0).rotated(a)
-			v.put("vx_drone_robot_arm", m + piv, a, 1.0, Color(0, 0, 0, 1), 3.0, u.p.y + 0.1)
-			k += 1
+	g.machines.draw_unit(v, u, key, unit_name(key))      # frames, tools and loads (machines.gd)
 
 func draw_refinery(v, b: Dictionary):
 	var s = v.sprite("vx_refinery")
