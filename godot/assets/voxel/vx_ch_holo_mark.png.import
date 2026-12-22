@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://q583v5poqqoi"
-path="res://.godot/imported/vx_sh_job_wall.png-dcb8182bf688671019dfb049f40dd3ae.ctex"
+uid="uid://bid4ytetogvde"
+path="res://.godot/imported/vx_ch_holo_mark.png-0e84b0583d87d02834528e9e04748006.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/voxel/vx_sh_job_wall.png"
-dest_files=["res://.godot/imported/vx_sh_job_wall.png-dcb8182bf688671019dfb049f40dd3ae.ctex"]
+source_file="res://assets/voxel/vx_ch_holo_mark.png"
+dest_files=["res://.godot/imported/vx_ch_holo_mark.png-0e84b0583d87d02834528e9e04748006.ctex"]
 
 [params]
 

@@ -526,7 +526,10 @@ func _fill():
 				continue
 			if blocked(p, 40.0) or doors.any(func(q): return p.distance_to(q) < 84.0):
 				continue
-			_thing(SCATTER[k][Vary.cell_hash(x, y, 93) % (SCATTER[k] as Array).size()], p)
+			var kind := str(SCATTER[k][Vary.cell_hash(x, y, 93) % (SCATTER[k] as Array).size()])
+			if kind == "tree" and doors.any(func(q): return absf(p.x - q.x) < 120.0 and p.y > q.y and p.y < q.y + 170.0):
+				continue              # a crown there would hide the shop
+			_thing(kind, p)
 
 ## Something grown: a tree, or what the station grows instead.
 func _tree(p: Vector2):

@@ -36,7 +36,7 @@ const DROP := 4.5                  # seated or kneeling: arms and head this much
 const TURN_MAX := 1.0              # how far a head turns on its shoulders
 
 ## Shopkeepers by shop (shop_items.gd ZONES id); anyone else is a vendor.
-const KEEPERS := {"contracts": "clerk", "hidden": "coat", "yard": "clerk", "law": "officer", "cafe": "barkeep", "noodles": "chef", "grill": "chef", "bar": "barkeep",
+const KEEPERS := {"contracts": "coat", "hidden": "coat", "yard": "clerk", "law": "officer", "cafe": "barkeep", "noodles": "chef", "grill": "chef", "bar": "barkeep",
 	"food2": "medic", "rations": "armourer", "barber": "barkeep", "threads": "clerk", "helmets": "armourer", "armour": "armourer", "guns": "armourer", "pharmacy": "medic",
 	"outfit": "engineer", "outfit2": "engineer", "gear": "engineer", "systems": "engineer", "ordnance": "armourer", "haulers": "clerk", "paint": "engineer"}
 

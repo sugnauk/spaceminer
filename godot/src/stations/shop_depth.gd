@@ -28,7 +28,7 @@ const TRADE := {
 	"barber": "timber", "threads": "timber", "bar": "timber", "cafe": "timber",
 	"noodles": "tile", "grill": "tile", "food2": "tile", "rations": "steel", "pharmacy": "tile",
 	"guns": "steel", "armour": "steel", "helmets": "steel", "ordnance": "steel",
-	"decor": "stone", "contracts": "office", "hidden": "office", "law": "office", "yard": "office", "modules": "office", "haulers": "office"}
+	"decor": "stone", "contracts": "ops", "hidden": "office", "law": "office", "yard": "office", "modules": "office", "haulers": "office"}
 ## Stage depth in world units from the back wall, where the fittings need
 ## other than STAGE_D: it ends just past the counter, clear of the stock.
 const STAGE_D := 37.0
