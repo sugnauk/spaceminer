@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_ship_kits, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_armoury, test_base_workshop, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_armoury, test_base_workshop, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light]
 
 func run_all():
 	for s in suites():
@@ -3743,9 +3743,9 @@ func test_companions():
 		var hg = ex.node
 		ok(hg.buddy != null and hg.buddy.active() and hg.buddy.model == "vx_bot_tink", "your follower comes along in the hangar")
 		hg.player.seated = false
-		hg.player.p = hg.LIFT_P * hg.T + Vector2(-40, 0)
+		hg.player.p = hg.LIFT_P * hg.T + Vector2(40, 0)
 		hg.buddy.place_near()
-		hg.player.p += Vector2(-60, 0)
+		hg.player.p += Vector2(60, 0)
 		for i in range(90):
 			hg.buddy.step(1.0 / 30.0)
 		ok(hg.buddy.p.distance_to(hg.player.p) < 40.0, "the follower keeps up with you")
@@ -3821,6 +3821,51 @@ func _ship_way(lay) -> bool:
 				todo.append(n)
 	return false
 
+## A lift ride: the doors open, you walk in, turn and they shut on you; and
+## the way out again.
+func test_lift_car():
+	var l = preload("res://src/stations/lift_car.gd").new(Vector2(200, 100), "white")
+	var pl := {"p": Vector2(250, 170), "face": 0.0, "walk": 0.0, "moving": false, "seated": false}
+	for i in range(30):
+		l.step(0.05, pl)
+	ok(l.k == 0.0, "lift: its doors stay shut while nobody is near")
+	pl.p = l.front() + Vector2(12, 8)
+	for i in range(20):
+		l.step(0.05, pl)
+	ok(l.k == 1.0, "lift: its doors open as you come up to it")
+	var rode := [0]
+	l.ride(func(): rode[0] += 1)
+	for i in range(100):
+		l.step(0.05, pl)
+	ok(rode[0] == 1 and l.k == 0.0 and pl.p.distance_to(l.p + l.CAR) < 2.0, "lift: you walk in and it leaves once its doors have shut")
+	l.arrive(pl)
+	for i in range(100):
+		l.step(0.05, pl)
+	ok(not l.busy() and pl.p.y > l.front().y and not pl.moving, "lift: arriving, the doors open and you walk clear")
+	# the ride: nothing shows at either end, the old and new rooms swap in the dark
+	var Ride = preload("res://src/stations/lift_ride.gd")
+	ok(Ride.speed(0.0) == 0.0 and Ride.speed(1.0) == 0.0 and Ride.speed(0.5) > 0.95, "a ride sets off from rest, runs through the change of floor and stops")
+	ok(Ride.dark(0.5) == 1.0 and Ride.dark(1.0) == 0.0 and Ride.shown(0.5) == 1.0 and Ride.shown(0.93) == 0.0, "and hides the room until its doors open")
+	var bank = preload("res://src/stations/lift_bank.gd").new(g, "yard")
+	bank.add(Vector2(0, 0))
+	var far = bank.add(Vector2(400, 0))
+	var who := {"p": far.front(), "face": 0.0, "walk": 0.0, "moving": false}
+	ok(bank.nearest(who.p) == far, "a room knows the lift you stand at")
+	var went := [0]
+	g.smoke = false
+	bank.go(who, far, func(): went[0] += 1)
+	ok(bank.busy() and went[0] == 0, "you walk in before it goes")
+	for i in range(400):
+		far.step(1.0 / 60.0, who, [])
+		if went[0] > 0:
+			break
+	ok(went[0] == 1 and far.k <= 0.0, "it leaves once, with its doors shut")
+	bank.arrive(who, bank.cars[0])
+	for i in range(400):
+		bank.cars[0].step(1.0 / 60.0, who, [])
+	g.smoke = true
+	ok(not bank.busy() and who.p.y > bank.cars[0].p.y, "and you walk out of the one that arrives")
+
 func test_hangar_scale():
 	var SL = preload("res://src/stations/ship_layout.gd")
 	var HS = preload("res://src/stations/hangar_sizes.gd")
@@ -3894,6 +3939,8 @@ func test_hangar_scale():
 		ok(is_equal_approx(hg.fit_scale("vx_ship_" + key), SL.hull_k(c)), "hangar scale: the %s is drawn at %.1fx" % [key, SL.hull_k(c)])
 		deck_rows[c] = int(hg.ship.deck) * int(hg.ship.cols)
 		ok(_reach(hg, hg.ship.seat_p + Vector2(0, 14), hg.LIFT_P * hg.T, 20.0), "hangar scale: from the %s's pilot seat you can walk to the lift" % key)
+		ok(hg.lifts.size() == 2 and hg.lifts[0].p.x < hg.bay_centre(hg.bay).x and hg.lifts[1].p.x > hg.bay_centre(hg.bay).x \
+			and hg.lifts.all(func(l): return _reach(hg, hg.board_p(), l.front(), 20.0)), "hangar scale: a lift stands at each end of the %s hangar, both in reach" % hg.size)
 		ok(not hg.ship.has_bench or _reach(hg, hg.ship.seat_p + Vector2(0, 14), hg.ship.bench_p + Vector2(0, 14), 20.0), "hangar scale: the %s's crafting bench can be reached on foot" % key)
 		var bad := 0
 		for s in g.damage.layout_spots(hg.ship):
@@ -4257,13 +4304,13 @@ func test_station_floors():
 	ok(room.near is Dictionary and str(room.near.get("kind", "")) == "lift" and int(room.near.to) == room.LIFT_ANY, "stand at a lift to use it")
 	room.interact()
 	var pick = room.modal
-	ok(pick != null and pick.has_method("pick"), "the lift asks which floor")
+	ok(pick != null and pick.has_method("floors"), "the lift asks which floor")
 	var labels: Array = []
 	for d in room.lift_dests():
 		labels.append(str(d.label) + ("*" if d.here else ""))
 	ok(labels.size() == room.FLOORS.size() and str(labels[3]).ends_with("*") and not labels.any(func(s): return s.begins_with("HANGAR")), "every floor is on the list, this one marked (%s)" % ", ".join(labels))
 	if pick != null:
-		pick.pick(0)
+		pick.ride(range(pick.rows.size()).filter(func(k): return pick.rows[k].num == "1")[0])
 	ok(room.fl == 0 and room.modal == null, "and it rides back to the concourse")
 	ok(room.lift_dests()[0].to == -1, "from the concourse the lift also goes down to the hangar")
 	room.player.p = room.gate_point()
@@ -5626,7 +5673,7 @@ func test_audio_mix():
 		if hg.ship != null:
 			hg.player.p = hg.ship.tile(hg.ship.cc, 2.0)
 			ok(au.zone() == "ship", "walking the deck: ship interior")
-		hg.player.p = hg.LIFT_P * hg.T + Vector2(-40, 0)
+		hg.player.p = hg.LIFT_P * hg.T + Vector2(40, 0)
 		ok(au.zone() == "hangar", "on the hangar floor: hangar machinery")
 		for i in range(20):
 			au.step_ambience(0.2)
@@ -8655,9 +8702,9 @@ func test_touch_foot_v28():
 	ok(room.fl == fl0 and float(g.S.credits) == cr, "a thumb on the stick doesn't also click the lift")
 	# USE is the E key
 	ok(room.near is Dictionary and _tap_button(foot, "use"), "USE shows at a lift")
-	ok(room.modal != null and room.modal.has_method("pick"), "tapping USE opens the lift's floor list")
+	ok(room.modal != null and room.modal.has_method("floors"), "tapping USE opens the lift's floor list")
 	if room.modal != null:
-		room.modal.pick(1)
+		room.modal.ride(range(room.modal.rows.size()).filter(func(k): return not room.modal.rows[k].here)[0])
 	ok(room.fl != fl0, "and a floor rides the lift")
 	# the bar opens the Wristlink; the layout gets out of the way
 	var jobs: Array = []
@@ -8793,8 +8840,10 @@ func test_stage_lifts():
 		room.update_near()
 		ok(room.near is Dictionary and str(room.near.kind) == "stage_lift" and int(room.near.k) == k, "standing at stage lift %d selects it" % k)
 	room.interact()
-	ok(room.modal != null and room.modal.has_method("pick"), "E opens the floor picker")
-	ok(_press(room.modal, "L1"), "the picker has a button for the main deck")
+	ok(room.modal != null and room.modal.has_method("floors"), "E opens the floor picker")
+	var main: Array = range(room.modal.rows.size()).filter(func(i): return room.modal.rows[i].num == "1")
+	ok(main.size() == 1 and room.modal.keys.size() == room.modal.rows.size(), "the picker has a key for the main deck")
+	room.modal.keys[main[0]].pressed.emit()
 	var ex_room = ex.node
 	ok(ex_room != room and ex_room.has_method("tower_door") and ex_room.player.p.distance_to(ex_room.shop_entry(ex_room.Items.zone_index("yard"))) < 1.0, "riding down lands you at the shipyard on the main deck")
 	ok(g.sales_hall_enter(), "back into the sales hall")

@@ -52,7 +52,7 @@ func _process(_dt: float):
 	if view == null:
 		return
 	var on := shown()
-	view.visible = on
+	view.visible = on and not (g.get("exchange") != null and g.exchange.covered())
 	if not on:
 		return
 	var vs := get_viewport().get_visible_rect().size
