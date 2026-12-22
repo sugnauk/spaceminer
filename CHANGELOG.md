@@ -2,6 +2,17 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.239.0 (2026-12-22)
+
+- All 45 faction warships are redrawn with about twice the detail: Vharr, Rust Clan, Concord and your own faction, from fighters to flagships.
+- Each faction has its own shape: Vharr claws and glowing seams, Rust Clan patchwork and stolen cargo, Concord gold bands and rings, your faction's stepped white armour.
+- Destroyed flagships break into pieces that match their new look.
+- Every ship you can fly, from the Skiff to the Worldbreaker, is redrawn with about twice the detail and stronger shapes. Size, stats and prices are the same.
+- They look used, too: chipped paint, grime, rust streaks and soot, with pipes, hatches and machinery across their hulls.
+- The Mule is a new round-backed hauler with three cargo drums.
+- Fitted ship guns, turrets, radiators and sensor dishes are redrawn to match, on every ship.
+- The way in is always clear when a parked ship opens up: no more bits of stern left standing over the ramp.
+
 ## v0.238.0 (2026-12-22)
 
 - Planet surfaces have real relief: rock outcrops, shelves and gullies with streams, ice, lava, crystal or dry sand in them, plus spires, stone arches, fallen logs and steam vents to suit each ground.
