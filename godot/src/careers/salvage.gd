@@ -304,6 +304,7 @@ func scrape(h: Dictionary, i: int):
 	if hs.cut.is_empty() and g.get("law") != null:
 		g.law.report("salvage", int(g.S.current), g.S.player)
 	hs.cut.append(i)
+	g.strikes.reel(block_pos(h, i))
 	var b := blocks(str(h.model))
 	var s := st()
 	s.blocks = int(s.get("blocks", 0)) + 1
@@ -524,14 +525,16 @@ func draw(dr, wi: int):
 	var lw := 2.0 / maxf(0.25, g.zoom)
 	if beam_on:
 		var flick: float = 0.7 + 0.3 * sin(g.time * 40.0)
-		dr.ci.draw_line(g.S.player, beam_to, Color(1.0, 0.62, 0.25, 0.75 * flick), lw * 1.5)
-		dr.ci.draw_line(g.S.player, beam_to, Color(1.0, 0.95, 0.8, 0.9), lw * 0.5)
+		var solid: bool = g.strikes.on()     # the torch and its cut are models (art/strikes.gd)
+		if not solid:
+			dr.ci.draw_line(g.S.player, beam_to, Color(1.0, 0.62, 0.25, 0.75 * flick), lw * 1.5)
+			dr.ci.draw_line(g.S.player, beam_to, Color(1.0, 0.95, 0.8, 0.9), lw * 0.5)
 		var h := hulk(cut_id)
 		if not h.is_empty() and cut_block >= 0:
 			var vol := float(blocks(str(h.model)).list[cut_block].vol)
 			dr.ci.draw_arc(beam_to, 6.0, 0, TAU * clampf(cut_t / vol, 0.0, 1.0), 12, Color(1.0, 0.8, 0.4, 0.9), lw)
 		# sparks off the cut face
-		for k in range(4):
+		for k in range(0 if solid else 4):
 			var a: float = g.time * 13.0 + float(k) * 1.7
 			var d: float = fmod(g.time * 90.0 + float(k) * 9.0, 18.0)
 			dr.ci.draw_circle(beam_to + Vector2.from_angle(a) * d, 1.2, Color(1.0, 0.85, 0.4, 1.0 - d / 18.0))
