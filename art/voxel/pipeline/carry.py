@@ -15,7 +15,8 @@ It writes
         sling, sling2  how far back a long gun slung across the back lies,
                        and a second one
         pack   how far a pack is moved out
-        hip    how far a holster is moved out sideways
+        hip    how far a holster is moved out sideways, to lie against the
+               thigh (the arm hangs over it: carry.gd draws it under the arm)
     and for each pack ("pack_<key>") the same two.
 Coat tails and capes hang below a pack, and a cape under it lies flat
 (cloth.gd held()), so there they count as one layer of cloth.
@@ -42,6 +43,7 @@ import voxlib as V  # noqa: E402
 N, H = 32, 60                    # a common box: x and y -N..N, z 0..H
 SLANT = math.radians(45.0)        # how a gun's strap crosses the chest
 FEW = 3                          # this many voxels touching is contact, not a clash
+SNUG = 25                        # a holster presses into the thigh this much: any less and slim pistols hang in the air
 BIG = [k for k in G.GUNS if "vx_chr_gunback_" + k in G.MODELS]
 SMALL = [k for k in G.GUNS if "vx_chr_gunhip_" + k in G.MODELS]
 _ax = np.arange(2 * N) + 0.5 - N
@@ -156,6 +158,7 @@ def wearers():
 def main():
     check = "--check" in sys.argv
     table, n = {}, 0
+    thighs = solid(B.body("aim"))    # hands up in front, so only the legs are beside a holster
     for old in os.listdir(V.OUT):
         if not check and old.startswith("vx_packed_") and not old.endswith(".import"):
             os.remove(os.path.join(V.OUT, old))
@@ -168,8 +171,9 @@ def main():
             cut.export("vx_packed_chr_torso_" + name, blend=False, preview=False)
             n += 1
         legs = solid(S.legs(name, "idle")) if name in S.SETS else np.zeros_like(whole)
+        worn = whole if name else thighs     # the flight suit's own arms are part of it
         row = {"pack": max([clear(under, p, 0, -1) for p in PACKS.values()] + [int(cape)]),
-               "hip": max(clear(whole | legs, h, 1, -1) for h in HIPS.values())}
+               "hip": min(clear(worn | legs | thighs, h, 1, -1, few=SNUG) for h in HIPS.values())}
         row.update(onto(whole & (PX < -2), int(cape)))
         # tails standing off the back (Foxfire): the gun pushes in among them instead of hanging behind
         row.update({s: min(row[s], FAR) for s in ("sling", "sling2")})
@@ -183,7 +187,7 @@ def main():
         if d["hold"]:
             m, cape = bare(lambda: E.enemy(name, "idle"))
             behind = solid(m) & (PX < -2)
-            table["foe_" + name] = {"hip": 2, **onto(behind, int(cape))}
+            table["foe_" + name] = {"hip": 0, **onto(behind, int(cape))}
             if check:
                 print("foe_%-12s" % name, table["foe_" + name])
     for p, s in PACKS.items():
