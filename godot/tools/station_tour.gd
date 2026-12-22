@@ -1,8 +1,10 @@
 extends SceneTree
 ## Dev tool: several screenshots of one station in one run, much quicker
 ## than station_shot.gd once each.
-##   xvfb-run godot --path godot -s res://tools/station_tour.gd -- out_dir SYSTEM_KEY floor:x:y [floor:x:y ...]
-## x and y are tiles on that floor; floor:busy stands you in its thickest crowd. Add "bench" to print frame times too.
+##   xvfb-run godot --path godot -s res://tools/station_tour.gd -- out_dir SYSTEM_KEY floor:x:y[:zoom] ...
+## x and y are tiles on that floor (a station has one, 0); zoom 1 is what you see in
+## the game, 0.3 takes in
+## most of a station; floor:busy stands you in its thickest crowd. Add "bench" to print frame times too.
 
 var game: Node
 var frame := 0
@@ -13,6 +15,7 @@ var at := -1
 var since := 0
 var t0 := 0
 var bench := false
+var zoom0 := 0.0                # the station's own zoom
 
 func _initialize():
 	var args := OS.get_cmdline_user_args()
@@ -23,7 +26,8 @@ func _initialize():
 			bench = true
 		else:
 			var q := a.split(":")
-			stops.append([int(q[0]), -1.0, -1.0] if q[1] == "busy" else [int(q[0]), float(q[1]), float(q[2])])
+			var z := float(q[3]) if q.size() > 3 else 1.0
+			stops.append([int(q[0]), -1.0, -1.0, 1.0] if q[1] == "busy" else [int(q[0]), float(q[1]), float(q[2]), z])
 	root.size = Vector2i(320, 180)      # small until the first stop: docking is slow to draw
 	var main: Node = load("res://main.tscn").instantiate()
 	root.add_child(main)
@@ -43,7 +47,11 @@ func busiest(room) -> Vector2:
 
 func _process(_dt: float) -> bool:
 	frame += 1
+	if OS.has_environment("TOUR_LOG"):
+		print("f%d at%d %d" % [frame, at, Time.get_ticks_msec()])
 	var g = game
+	if frame == 3:
+		g.visible = false                   # space is slow to draw and not wanted
 	if frame == 20:
 		if g.ui.get("front") != null:
 			g.ui.front.visible = false
@@ -56,7 +64,8 @@ func _process(_dt: float) -> bool:
 		for q in g.exchange.ports(wi):
 			if str(q.kind) == "exchange":
 				g.S.player = q.entry
-				g.exchange.dock(q)
+				var o := {"wi": wi, "label": g.exchange.label(wi).to_upper(), "region": g.exchange.FStyle.station_key(g, g.galaxy.system_of(wi))}
+				g.exchange._swap(g.exchange.SCENE, o)      # straight in: the hangar is slow to draw
 				break
 	if frame < 40 or g.exchange.busy():
 		return false
@@ -88,4 +97,7 @@ func _process(_dt: float) -> bool:
 		room.enter_floor(n[0])
 	room.player.p = room.at(n[0], n[1], n[2]) if n[1] >= 0.0 else busiest(room)
 	room.cam = room.player.p
+	if zoom0 == 0.0:
+		zoom0 = room.ZOOM
+	room.ZOOM = zoom0 * float(n[3])
 	return false

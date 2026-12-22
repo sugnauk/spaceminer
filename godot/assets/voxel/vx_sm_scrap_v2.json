@@ -1,0 +1,12 @@
+{
+ "name": "vx_sm_scrap_v2",
+ "voxel": 1.5,
+ "w": 58,
+ "h": 44,
+ "pad": 1,
+ "depth": 28,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

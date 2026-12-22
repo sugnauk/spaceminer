@@ -1,0 +1,11 @@
+{
+ "name": "vx_sm_house_gilt",
+ "voxel": 1.5,
+ "w": 18,
+ "h": 8,
+ "pad": 1,
+ "depth": 32,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

@@ -3,7 +3,7 @@ extends RefCounted
 ## Wristlink's Map > Area page (src/ui/area_map_ui.gd) and the on-foot
 ## minimap (src/onfoot/foot_map.gd). Reached as g.area_map.
 ##
-## It reads the walkable scene that is mounted (exchange concourse, hangar
+## It reads the walkable scene that is mounted (station deck, mothership, hangar
 ## and your ship's interior, the ship sales hall, your home base, a derelict
 ## or a boarded ship, a planet site such as a capital city or an outpost)
 ## straight from its own layout data, duck-typed, so the scenes need no map
@@ -13,7 +13,7 @@ extends RefCounted
 ##    pois: [{p, name, kind, to}]}
 ## "to" on a lift or door is the id of the floor it leads to, which is how a
 ## route on another floor finds its way (take the lift to L3, the hangar
-## lift up to the concourse). A station's hangar and its exchange share one
+## lift up to the concourse). A station's hangar and its decks share one
 ## map, so you can pick a shop while your ship is still on the pad.
 ##
 ## Routes, like a mobiGlas-style nav marker: set_dest() pins a room, a point
@@ -27,6 +27,9 @@ const WU_M := 0.06              # metres per world unit (people: 0.09 m per 1.5 
 const MAX_PX := 360             # longest side of a floor image
 const ARRIVE := 34.0            # this close to a route's end and you're there
 const FOG_R := 9.0              # tiles you can see round you in an unmapped site
+
+const SHOP_W := 8.0             # exchange.gd's shops, in tiles
+const SHOP_D := 5.0
 
 ## Plan colours (the neon HUD palette: deep blue glass, cyan keylines).
 const C_FLOOR := Color(0.1, 0.16, 0.22)
@@ -74,16 +77,16 @@ func scene() -> Node:
 func kind_of(n: Node) -> String:
 	if n == null:
 		return ""
-	if n.has_method("make_plan"):
-		return "deck"          # walks on tile grids: stations/deck_room.gd
 	var s: Script = n.get_script()
 	var path := s.resource_path if s != null else ""
 	if path.ends_with("planets/surface.gd"):
 		return "surface"
 	if path.ends_with("stations/derelict.gd"):
 		return "derelict"
-	if path.ends_with("stations/exchange.gd"):
-		return "exchange"
+	if path.ends_with("stations/exchange.gd") or path.ends_with("stations/station_deck.gd") or path.ends_with("stations/oruun_deck.gd"):
+		return "exchange"      # shares its map with the hangar below
+	if n.has_method("make_plan"):
+		return "deck"          # walks on tile grids: stations/deck_room.gd
 	if path.ends_with("stations/hangar.gd"):
 		return "hangar"
 	if path.ends_with("stations/sales_hall.gd"):
@@ -144,7 +147,7 @@ func current() -> Dictionary:
 	info.fl = _floor_of(info, n, k)
 	info.kind = k
 	# how much of it the minimap shows: open sites and the big hall need more
-	info.span = {"surface": 1500.0, "sales_hall": 1200.0, "home": 1000.0}.get(k, 820.0)
+	info.span = {"surface": 1500.0, "sales_hall": 1200.0, "home": 1000.0}.get(k, 1200.0 if info.get("deck", false) else 820.0)
 	if info.get("fog", false):
 		_reveal(info)
 	return info
@@ -178,8 +181,9 @@ func floor_index(info: Dictionary, id: String) -> int:
 
 # --------------------------------------------------------------- station
 
-## A docked station: the exchange's four floors and, once you've walked it
-## this visit, the hangar your ship stands in (they share one map).
+## Where you're docked: the station's deck (_station_deck) or Gallows Rock's four floors (_exchange_floors) and, once
+## you've walked it this visit, the hangar your ship stands in (they share one
+## map).
 func _station(n: Node, k: String) -> Dictionary:
 	var aboard: bool = k == "hangar" and n.get("aboard") == true
 	var home: bool = bool(n.get("opts").get("home", false)) if n.get("opts") is Dictionary else false
@@ -193,8 +197,11 @@ func _station(n: Node, k: String) -> Dictionary:
 		m.title = str(n.opts.get("label", "")).to_upper()
 		m.sub = "Your berth: the lift goes up to her decks"
 		return m
-	var wi := int(n.get("opts").get("wi", g.S.current)) if n.get("opts") is Dictionary else int(g.S.current)
+	var o: Dictionary = n.get("opts") if n.get("opts") is Dictionary else {}
+	var wi := int(o.get("wi", g.S.current))
 	var venue := "station:%d" % wi
+	var den: bool = str(o.get("style", "")) == "den"
+	var homes: Dictionary = load("res://src/stations/oruun_quarter.gd").floor_for(g, wi, bool(o.get("home", false)))
 	var c: Dictionary = {}
 	for key in _cache:
 		if key == venue:
@@ -202,35 +209,98 @@ func _station(n: Node, k: String) -> Dictionary:
 	if c.is_empty():
 		_cache.clear()
 		_fog.clear()
-		c = {}
+		c = {"_up": []}
 		_cache[venue] = c
 	if k == "hangar" and not c.has("hangar"):
 		c["hangar"] = _hangar(n, false)
-	if k == "exchange" and not c.get("_live", false):
-		# rebuild the floors once from the live exchange (its props block too)
-		for f in _exchange_floors(n, wi):
-			c[f.id] = f
-		c["_live"] = true
-	elif not c.has("lobby"):
-		for f in _exchange_floors(null, wi):
-			c[f.id] = f
+	# the floors once from their plans and, up there, once more from the live
+	# scene (what stands about blocks the way too)
+	var live: bool = k == "exchange"
+	if (c._up as Array).is_empty() or live and not c.get("_live", false):
+		var ups: bool = str(n.FLOORS[0].id) == "quarter" if live else false     # up the tower
+		if den:
+			c["_up"] = _exchange_floors(n if live else null, wi)
+		else:
+			c["_up"] = [_station_deck(_chart(o, wi), n if live and not ups else null)]
+			if not homes.is_empty():
+				var qf: Dictionary = _exchange_floors(n if ups else null, wi, [homes])[0]
+				qf.pois[0].merge({"to": "deck", "tos": ["deck"], "name": "Lift to the main deck"}, true)
+				c._up.append(qf)
+		c["_live"] = live
 	var floors: Array = []
 	if c.has("hangar"):
+		for poi in c.hangar.pois:
+			if str(poi.get("tag", "")) == "L1":
+				poi["to"] = str(c._up[0].id)
 		floors.append(c.hangar)
-	for id in ["lobby", "food", "gear", "ship", "quarter"]:
-		if c.has(id):
-			floors.append(c[id])
-	var label: String = str(n.get("opts").get("label", "")) if n.get("opts") is Dictionary else ""
-	return {"venue": venue, "floors": floors, "fog": false, "title": label if label != "" else "STATION",
-		"sub": "Hangar and exchange: %s floors joined by lifts" % ("five" if c.has("quarter") else "four")}
+	floors.append_array(c._up)
+	var label: String = str(o.get("label", ""))
+	return {"venue": venue, "floors": floors, "fog": false, "title": label if label != "" else "STATION", "deck": not den,
+		"sub": "Hangar and exchange: %d floors joined by lifts" % c._up.size() if den else "One deck, a street to every dock"}
+
+## The plan of the station you're docked at (station_deck.gd chart()).
+func _chart(o: Dictionary, wi: int) -> Dictionary:
+	var Deck = load("res://src/stations/station_deck.gd")
+	var FS = load("res://src/factions/faction_style.gd")
+	var si: int = g.db.system_of(wi)
+	var style: String = str(o.get("region", FS.station_key(g, si)))
+	var rs: Dictionary = FS.station(style)
+	var closed: Array = (rs.get("closed", []) as Array).duplicate()
+	if g.universe.lawful(si):
+		closed.append("hidden")
+	var ex = g.get("exchange")
+	var cls: String = str(o.get("dock_cls", ""))
+	return Deck.chart(Deck.shape_of(g, style, wi), Deck.dock_of(cls if cls != "" or ex == null else ex.my_class()), closed, str(rs.get("kit", "")),
+		not load("res://src/stations/oruun_quarter.gd").floor_for(g, wi, bool(o.get("home", false))).is_empty())
+
+## A station's one deck: from its plan alone, or with what stands on it when
+## you're up there (n).
+func _station_deck(d: Dictionary, n) -> Dictionary:
+	var gr = d.grid
+	var rect := Rect2(Vector2.ZERO, Vector2(gr.w, gr.h) * T)
+	var r := Raster.new(rect)
+	_paint_grid(r, gr, Vector2.ZERO)
+	for b: Rect2 in (n.solids if n != null else d.blocks):
+		r.fill(b if n != null else Rect2(b.position * T, b.size * T), 3)
+	var rooms: Array = []
+	for z in range(Items.ZONES.size()):
+		var zd: Dictionary = Items.ZONES[z]
+		if d.shops.has(str(zd.id)) and (n == null or n.zone_open(z)):
+			var s: Array = d.shops[str(zd.id)]
+			rooms.append(_shop_room(zd, Rect2(Vector2(s[1], s[2]) * T, Vector2(SHOP_W, SHOP_D) * T)))
+	for rm in d.rooms:
+		rooms.append({"r": Rect2((rm.r as Rect2).position * T, (rm.r as Rect2).size * T), "name": rm.name, "sub": rm.sub, "col": Color("#e1cf82")})
+	var pois: Array = []
+	for poi in d.pois:
+		var q: Dictionary = poi.duplicate()
+		q.p = (poi.p as Vector2) * T
+		pois.append(q)
+	if n != null:
+		for st in n.stops:
+			pois.append({"p": st.p, "kind": "service", "name": "Tram stop", "minor": true})
+	return {"id": "deck", "name": "MAIN DECK", "label": "Main deck", "short": "Deck", "sub": "Shops · trams · docks",
+		"rect": rect, "cell": r.cell, "tex": r.texture(), "img": r.img, "rooms": rooms, "pois": pois}
+
+## A deck's tiles (deck_grid.gd): floor, raised floor and stairs.
+func _paint_grid(r: Raster, gr, o: Vector2):
+	for y in range(gr.h):
+		for x in range(gr.w):
+			var k: int = gr.at(x, y)
+			if k != gr.VOID:
+				r.fill(Rect2(Vector2(x, y) * T + o, Vector2(T, T)), 4 if k == gr.STAIR else (2 if gr.height(Vector2(x + 0.5, y + 0.5)) > 0.0 else 1))
+
+func _shop_room(zd: Dictionary, sr: Rect2) -> Dictionary:
+	var dock = g.get("exchange")
+	var nm: String = dock.zone_name(str(zd.id)) if dock != null and dock.has_method("zone_name") else str(zd.name).capitalize()
+	return {"r": sr, "name": nm, "sub": str(zd.sub), "col": SECTOR_COL[int(zd.sector) % SECTOR_COL.size()], "id": str(zd.id),
+		"entry": Vector2(sr.get_center().x, (sr.end.y - 0.8 * T) if zd.row == "n" else (sr.position.y + 0.8 * T))}
 
 ## The exchange's floors from its layout constants (exchange.gd). With the
 ## live scene its blockers are drawn too; without it, walls and railings.
-func _exchange_floors(n, wi: int) -> Array:
+func _exchange_floors(n, wi: int, only := []) -> Array:
 	var Ex = load("res://src/stations/exchange.gd")   # load, not preload: start-up stays light
 	var out: Array = []
-	var FL: Array = n.FLOORS if n != null else Ex.floors_at(g, wi)
-	var dock = g.get("exchange")
+	var FL: Array = only if not only.is_empty() else (n.FLOORS if n != null else Ex.floors_at(g, wi))
 	for f in range(FL.size()):
 		var fd: Dictionary = FL[f]
 		var o: float = float(f) * Ex.FSPAN * T
@@ -263,9 +333,7 @@ func _exchange_floors(n, wi: int) -> Array:
 				continue
 			var r0: int = Ex.ROW_N if zd.row == "n" else Ex.ROW_S
 			var sr := Rect2(float(zd.col) * T, o + r0 * T, Ex.SHOP_W * T, Ex.SHOP_D * T)
-			var nm: String = dock.zone_name(str(zd.id)) if dock != null and dock.has_method("zone_name") else str(zd.name).capitalize()
-			rooms.append({"r": sr, "name": nm, "sub": str(zd.sub), "col": SECTOR_COL[int(zd.sector) % SECTOR_COL.size()], "id": str(zd.id),
-				"entry": Vector2(sr.get_center().x, (sr.end.y - 0.8 * T) if zd.row == "n" else (sr.position.y + 0.8 * T))})
+			rooms.append(_shop_room(zd, sr))
 		if str(fd.id) == "quarter":
 			var Q = load("res://src/stations/oruun_quarter.gd")
 			for k in Q.PLACES:
@@ -308,11 +376,7 @@ func _deck_floor(n, f: int) -> Dictionary:
 	var o := Vector2(0, n.oy(f))
 	var rect := Rect2(Vector2(used.position) * T + o, Vector2(used.size) * T)
 	var r := Raster.new(rect)
-	for y in range(used.position.y, used.end.y):
-		for x in range(used.position.x, used.end.x):
-			var k: int = gr.at(x, y)
-			if k != gr.VOID:
-				r.fill(Rect2(Vector2(x, y) * T + o, Vector2(T, T)), 4 if k == gr.STAIR else (2 if gr.height(Vector2(x + 0.5, y + 0.5)) > 0.0 else 1))
+	_paint_grid(r, gr, o)
 	for s in n.solids:
 		if (s as Rect2).intersects(rect):
 			r.fill(s, 3)
