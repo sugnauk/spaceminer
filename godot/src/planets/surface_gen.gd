@@ -46,6 +46,10 @@ const SURF_PAD := 2
 const SURF_PLAZA := 3
 const SURF_SCORCH := 5
 const SURF_FIELD := 6
+const SURF_CHANNEL := 8          # city: a sunken channel under a grate you walk on (7: the river)
+const SURF_DAIS := 9             # city: a raised terrace, DAIS_H voxels up (city_depth.gd)
+const DAIS_H := 4.0
+const DAIS_EDGE := 4.0           # world units over which you step up onto it
 
 ## Pad sizes in tiles (ships stand on them at true scale, ship_layout.gd).
 const PAD := 15
@@ -122,7 +126,7 @@ static func elev(m: Dictionary, p: Vector2) -> float:
 	var l := float(m.lv[i])
 	var r: int = m.ramp[i]
 	if r == 0:
-		return l
+		return l if m.surf[i] != SURF_DAIS else l + _dais_rise(m, p, t)
 	var f := (p - Vector2(t) * T) / T
 	var k := 0.0
 	match r:
@@ -135,6 +139,20 @@ static func elev(m: Dictionary, p: Vector2) -> float:
 		_:
 			k = f.y
 	return l + smoothstep(0.05, 0.95, k)
+
+## How far up a raised terrace p is, in levels: a short step at its edges.
+static func _dais_rise(m: Dictionary, p: Vector2, t: Vector2i) -> float:
+	var d := DAIS_EDGE
+	var q := p - Vector2(t) * T
+	if m.surf[idx(t.x - 1, t.y)] != SURF_DAIS:
+		d = minf(d, q.x)
+	if m.surf[idx(t.x + 1, t.y)] != SURF_DAIS:
+		d = minf(d, T - q.x)
+	if m.surf[idx(t.x, t.y - 1)] != SURF_DAIS:
+		d = minf(d, q.y)
+	if m.surf[idx(t.x, t.y + 1)] != SURF_DAIS:
+		d = minf(d, T - q.y)
+	return DAIS_H / LEVEL_H * d / DAIS_EDGE
 
 ## Height of the ground above the zero plane in world units (props and
 ## people stand on it with this lift).

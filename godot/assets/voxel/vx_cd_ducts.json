@@ -1,0 +1,11 @@
+{
+ "name": "vx_cd_ducts",
+ "voxel": 1.5,
+ "w": 74,
+ "h": 30,
+ "pad": 1,
+ "depth": 17,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

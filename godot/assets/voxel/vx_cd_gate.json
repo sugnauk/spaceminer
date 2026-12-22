@@ -1,0 +1,11 @@
+{
+ "name": "vx_cd_gate",
+ "voxel": 1.5,
+ "w": 82,
+ "h": 16,
+ "pad": 1,
+ "depth": 58,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

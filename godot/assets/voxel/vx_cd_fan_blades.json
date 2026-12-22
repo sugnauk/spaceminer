@@ -1,0 +1,11 @@
+{
+ "name": "vx_cd_fan_blades",
+ "voxel": 1.5,
+ "w": 38,
+ "h": 38,
+ "pad": 1,
+ "depth": 5,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

@@ -22,6 +22,7 @@ extends RefCounted
 ## Static, called from surface_gen.gd with the map being built.
 
 const Gen := preload("res://src/planets/surface_gen.gd")
+const Depth := preload("res://src/planets/city_depth.gd")      # terraces, channels, walls, lights
 const T := 24.0
 const PORT_W := 192
 const PORT_H := 128
@@ -100,8 +101,10 @@ static func plan(m: Dictionary, site: Dictionary):
 		"show":
 			m.showroom = Rect2i(6, 24, W - 12, 58)
 			m.plaza = m.showroom
+			m.show_spots = show_spots()
 			_stamp(m, Rect2i(6, 17, W - 12, 7), Gen.SURF_PLAZA)
 			_stamp(m, m.showroom, Gen.SURF_FIELD)
+	Depth.plan(m)
 
 ## Terraces: each district steps down towards the camera in straight
 ## walls (y: the first row of the lower level), with stairs cut through
@@ -222,7 +225,7 @@ static func content(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator)
 			_market(m, site, rng)
 		"show":
 			_show(m, site, rng)
-	_undercity(m, rng)
+	Depth.undercity(m, rng)
 	_dress_walls(m, rng)
 	_fill(m, rng)
 	m.focus_city = true
@@ -354,34 +357,11 @@ static func _billboard(m: Dictionary, p: Vector2):
 	_prop(m, "vx_city_billboard", p, 1.0, Vector2(14, 10))
 	m.lamps.append(p)
 
-## The low undercity along the camera side: vents, pipes and barriers,
-## never tall enough to hide you.
-static func _undercity(m: Dictionary, rng: RandomNumberGenerator):
-	var W: int = Gen.W
-	var H: int = Gen.H
-	var y := float(H - 4) * T
-	var x := 4.0
-	while x < float(W) - 4.0:
-		_prop(m, "vx_city_vent", Vector2((x + rng.randf_range(-0.6, 0.6)) * T, y + rng.randf_range(-8.0, 8.0)), rng.randf_range(0.9, 1.1), Vector2(56, 30))
-		x += rng.randf_range(4.5, 7.0)
-
 ## The terrace walls: a yellow railing along every brink, rails down the
-## sides of each stair, and the wall foot dressed with doors, pipe runs,
-## neon signs, vending machines and street clutter, with lamps.
-const WALL_DRESS := [["vx_city_door", Vector2(30, 8)], ["vx_city_pipes_wall", Vector2(60, 8)], ["vx_city_sign_v", Vector2(12, 8)], ["vx_int_vending", Vector2(20, 12)],
-	["vx_int_clut_crates", Vector2(24, 18)], ["vx_int_clut_barrels", Vector2(20, 16)], ["vx_city_ac", Vector2(22, 12)], ["vx_city_door", Vector2(30, 8)],
-	["vx_int_clut_junk", Vector2.ZERO], ["vx_city_stall", Vector2(40, 22)], ["vx_int_clut_sacks", Vector2(18, 14)], ["vx_city_sign_v", Vector2(12, 8)]]
+## sides of each stair, and building fronts on the walls (city_depth.gd).
 static func _dress_walls(m: Dictionary, rng: RandomNumberGenerator):
 	var W: int = Gen.W
 	var H: int = Gen.H
-	var keep: Array = []
-	for k in m.kiosks:
-		keep.append(Rect2((k.p as Vector2) - Vector2(30, 30), Vector2(60, 60)))
-	var near_stair := func(x: int, y: int, pad: int) -> bool:
-		for sr in m.stairs:
-			if (sr as Rect2i).grow(pad).has_point(Vector2i(x, y)):
-				return true
-		return false
 	for y in range(Gen.RIDGE + 3, H - 1):
 		for x in range(1, W - 1):
 			var i := y * W + x
@@ -407,38 +387,21 @@ static func _dress_walls(m: Dictionary, rng: RandomNumberGenerator):
 						_prop(m, "vx_city_rail_y_side", Vector2((float(x) + 0.5 + 0.5 * sd.x) * T, (float(y) + 0.5) * T), 1.5)
 					else:
 						_prop(m, "vx_city_rail_y", Vector2((float(x) + 0.5) * T, (float(y) + (1.0 if sd.y > 0 else 0.0)) * T - 5.0), 1.5)
-	# the wall foot: doors, pipe runs, signs, vending and clutter
-	for y in range(Gen.RIDGE + 4, H - 2):
-		var dress_x := 3.0 + rng.randf() * 2.0
-		while dress_x < float(W) - 4.0:
-			var tx := int(dress_x)
-			var i2 := y * W + tx
-			if int(m.lv[i2 - W]) > int(m.lv[i2]) and m.ramp[i2] == 0 and not near_stair.call(tx, y, 2):
-				var p := Vector2(dress_x * T, float(y) * T + 9.0)
-				var blocked := false
-				for kr in keep:
-					if (kr as Rect2).has_point(p):
-						blocked = true
-				for s0 in m.solids:
-					if (s0 as Rect2).grow(6.0).has_point(p):
-						blocked = true
-				if not blocked:
-					var pick: Array = WALL_DRESS[rng.randi() % WALL_DRESS.size()]
-					var sz: Vector2 = pick[1]
-					_prop(m, str(pick[0]), p + Vector2(0, sz.y * 0.5 - 4.0), 1.0, sz)
-					if rng.randf() < 0.35:
-						m.lamps.append(p + Vector2(0, 10))
-				dress_x += rng.randf_range(2.2, 4.2)
-			else:
-				dress_x += 1.0
+	# the walls themselves: building fronts, bay by bay
+	Depth.walls(m, rng)
+	Depth.columns(m)
 
 ## Density: islands of street furniture and clutter over every open
 ## stretch of deck, clear of counters, stairs, pads and walkways' middles.
-const FILL := [["vx_int_planter_big", Vector2(30, 14), 1.0], ["vx_city_bench", Vector2(40, 10), 1.0], ["vx_int_vending", Vector2(20, 12), 1.0],
+const FILL := [["vx_int_planter_big", Vector2(30, 14), 1.0], ["vx_city_bench", Vector2(40, 10), 1.0], ["vx_cd_booth", Vector2(28, 24), 1.0],
 	["vx_int_clut_crates", Vector2(24, 18), 1.0], ["vx_int_clut_barrels", Vector2(20, 16), 1.0], ["vx_int_clut_canisters", Vector2(16, 12), 1.0],
-	["vx_city_stall", Vector2(40, 22), 1.0], ["vx_city_ac", Vector2(22, 12), 1.0], ["vx_city_glowtree", Vector2(18, 14), 1.0],
-	["vx_int_clut_sacks", Vector2(18, 14), 1.0], ["vx_int_clut_junk", Vector2.ZERO, 1.0], ["vx_city_sign_v", Vector2(12, 8), 1.0],
-	["vx_int_holo_globe", Vector2(20, 14), 1.0], ["vx_int_clut_cables", Vector2.ZERO, 1.0], ["vx_int_plant", Vector2(14, 12), 1.0]]
+	["vx_cd_planter", Vector2(72, 26), 1.0], ["vx_cd_steamer", Vector2(38, 26), 1.0], ["vx_cd_tree", Vector2(26, 24), 1.0], ["vx_cd_tree_v2", Vector2(26, 24), 1.0],
+	["vx_int_clut_sacks", Vector2(18, 14), 1.0], ["vx_int_clut_junk", Vector2.ZERO, 1.0], ["vx_cd_trolley", Vector2(40, 22), 1.0],
+	["vx_int_clut_cables", Vector2.ZERO, 1.0], ["vx_int_plant", Vector2(14, 12), 1.0]]
+## The apron and the cargo yard: working clutter, nothing planted.
+const FILL_APRON := [["vx_int_clut_crates", Vector2(24, 18), 1.0], ["vx_int_clut_barrels", Vector2(20, 16), 1.0], ["vx_int_clut_canisters", Vector2(16, 12), 1.0],
+	["vx_cd_trolley", Vector2(40, 22), 1.0], ["vx_cd_steamer", Vector2(38, 26), 1.0], ["vx_int_clut_cables", Vector2.ZERO, 1.0], ["vx_city_barrier", Vector2(24, 6), 1.0],
+	["vx_city_crawler", Vector2(50, 26), 1.0], ["vx_int_clut_junk", Vector2.ZERO, 1.0]]
 static func _fill(m: Dictionary, rng: RandomNumberGenerator):
 	var W: int = Gen.W
 	var H: int = Gen.H
@@ -463,13 +426,15 @@ static func _fill(m: Dictionary, rng: RandomNumberGenerator):
 	if m.has("showroom"):
 		var sr: Rect2i = m.showroom
 		avoid.append(Rect2(Vector2(sr.position + Vector2i(4, 1)) * T, Vector2(sr.size - Vector2i(8, 2)) * T))
-	var regions: Array = [[Rect2(5.0 * T, (float(Gen.RIDGE) + 6.0) * T, float(W - 10) * T, float(H - Gen.RIDGE - 11) * T), int(float(W * H) / 30.0)]]
+	for ds: Rect2i in m.get("daises", []):          # the raised terraces are already laid out
+		avoid.append(Rect2(Vector2(ds.position) * T, Vector2(ds.size) * T).grow(18.0))
+	var regions: Array = [[Rect2(5.0 * T, (float(Gen.RIDGE) + 6.0) * T, float(W - 10) * T, float(H - Gen.RIDGE - 11) * T), int(float(W * H) / 55.0)]]
 	if m.has("hall"):
 		var hr: Rect2i = m.hall
-		regions.append([Rect2(Vector2(hr.position) * T, Vector2(hr.size) * T), 260])
+		regions.append([Rect2(Vector2(hr.position) * T, Vector2(hr.size) * T), 110])
 	if m.has("streets"):
 		for st in m.streets:
-			regions.append([Rect2(Vector2((st as Rect2i).position) * T, Vector2((st as Rect2i).size) * T), 40])
+			regions.append([Rect2(Vector2((st as Rect2i).position) * T, Vector2((st as Rect2i).size) * T), 16])
 	for rg in regions:
 		var rr: Rect2 = rg[0]
 		for i in range(int(rg[1])):
@@ -480,13 +445,15 @@ static func _fill(m: Dictionary, rng: RandomNumberGenerator):
 const FILL_TIER := [
 	[["vx_int_clut_crates", Vector2(24, 18), 1.0], ["vx_int_clut_barrels", Vector2(20, 16), 1.0], ["vx_city_bench", Vector2(40, 10), 1.0], ["vx_int_clut_cables", Vector2.ZERO, 1.0], ["vx_city_neonpost", Vector2(6, 6), 1.0], ["vx_city_barrier", Vector2(24, 6), 1.0]],
 	[["vx_city_stall", Vector2(40, 22), 1.0], ["vx_int_clut_sacks", Vector2(18, 14), 1.0], ["vx_int_clut_junk", Vector2.ZERO, 1.0], ["vx_city_sign_v", Vector2(12, 8), 1.0], ["vx_city_foodcart", Vector2(44, 22), 1.0], ["vx_int_clut_crates", Vector2(24, 18), 1.0]],
-	[["vx_city_glowtree", Vector2(18, 14), 1.0], ["vx_city_bench", Vector2(40, 10), 1.0], ["vx_city_neonpost", Vector2(6, 6), 1.0], ["vx_int_holo_globe", Vector2(20, 14), 1.0], ["vx_city_sign_v", Vector2(12, 8), 1.0]],
-	[["vx_int_vending", Vector2(20, 12), 1.0], ["vx_int_holo_globe", Vector2(20, 14), 1.0], ["vx_city_ac", Vector2(22, 12), 1.0], ["vx_city_sign_v", Vector2(12, 8), 1.0], ["vx_int_clut_cables", Vector2.ZERO, 1.0]],
-	[["vx_int_clut_crates", Vector2(24, 18), 1.0], ["vx_int_clut_barrels", Vector2(20, 16), 1.0], ["vx_int_clut_canisters", Vector2(16, 12), 1.0], ["vx_city_crawler", Vector2(40, 24), 1.0], ["vx_city_ac", Vector2(22, 12), 1.0], ["vx_int_clut_cables", Vector2.ZERO, 1.0]],
-	[["vx_int_planter_big", Vector2(30, 14), 1.0], ["vx_int_plant", Vector2(14, 12), 1.0], ["vx_city_bench", Vector2(40, 10), 1.0], ["vx_int_holo_globe", Vector2(20, 14), 1.0], ["vx_city_glowtree", Vector2(18, 14), 1.0]]]
+	[["vx_cd_tree_v2", Vector2(26, 24), 1.0], ["vx_city_bench", Vector2(40, 10), 1.0], ["vx_city_neonpost", Vector2(6, 6), 1.0], ["vx_cd_planter", Vector2(72, 26), 1.0], ["vx_city_sign_v", Vector2(12, 8), 1.0]],
+	[["vx_int_vending", Vector2(20, 12), 1.0], ["vx_cd_booth", Vector2(28, 24), 1.0], ["vx_cd_steamer", Vector2(38, 26), 1.0], ["vx_city_sign_v", Vector2(12, 8), 1.0], ["vx_int_clut_cables", Vector2.ZERO, 1.0]],
+	[["vx_int_clut_crates", Vector2(24, 18), 1.0], ["vx_int_clut_barrels", Vector2(20, 16), 1.0], ["vx_int_clut_canisters", Vector2(16, 12), 1.0], ["vx_city_crawler", Vector2(40, 24), 1.0], ["vx_cd_steamer", Vector2(38, 26), 1.0], ["vx_int_clut_cables", Vector2.ZERO, 1.0]],
+	[["vx_int_planter_big", Vector2(30, 14), 1.0], ["vx_int_plant", Vector2(14, 12), 1.0], ["vx_city_bench", Vector2(40, 10), 1.0], ["vx_cd_planter_v2", Vector2(72, 26), 1.0], ["vx_cd_tree", Vector2(26, 24), 1.0]]]
 
 static func _fill_one(m: Dictionary, rng: RandomNumberGenerator, avoid: Array, p: Vector2):
 	var pool: Array = FILL
+	if str(m.get("district", "")) == "port" and p.y > 46.0 * T:
+		pool = FILL_APRON
 	if str(m.get("district", "")) == "market":
 		var pt := Gen.tile_of(p)
 		pool = FILL_TIER[clampi(int(m.lv[Gen.idx(clampi(pt.x, 0, Gen.W - 1), clampi(pt.y, 0, Gen.H - 1))]), 0, 5)]
@@ -511,7 +478,7 @@ static func _fill_one(m: Dictionary, rng: RandomNumberGenerator, avoid: Array, p
 	if int(m.lv[Gen.idx(t.x, t.y + 1)]) != lv0 or int(m.lv[Gen.idx(t.x, t.y - 1)]) != lv0 or int(m.lv[Gen.idx(t.x, t.y + 2)]) != lv0:
 		return
 	_prop(m, str(pick[0]), p, rng.randf_range(0.9, 1.15), sz)
-	if str(pick[0]) in ["vx_city_billboard", "vx_city_stall", "vx_int_vending", "vx_city_sign_v", "vx_city_neonpost", "vx_int_holo_globe", "vx_city_glowtree", "vx_city_foodcart"]:
+	if str(pick[0]) in ["vx_city_billboard", "vx_city_stall", "vx_int_vending", "vx_city_sign_v", "vx_city_neonpost", "vx_cd_booth", "vx_cd_tree", "vx_cd_tree_v2", "vx_city_foodcart"]:
 		m.lamps.append(p + Vector2(0, 12))
 
 static func _crowd(m: Dictionary, zone: Rect2, n: int, rng: RandomNumberGenerator):
@@ -542,16 +509,12 @@ static func _port(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 	for k in port:
 		Gen._kiosk(m, str(k[0]), Vector2(cx + float(k[4]) * T, htop + 5.0 * T), str(k[1]), str(k[2]), k[3])
 	# lounge seating west, cafe tables east, glow trees and adverts
-	for row in range(3):
-		for i in range(4):
-			var bp := Vector2(cx + (-44.0 + 7.0 * i) * T, htop + (15.0 + 3.0 * row) * T)
-			_prop(m, "vx_city_bench", bp, 1.0, Vector2(40, 10))
-	for i in range(4):
-		for row in range(2):
-			var tp := Vector2(cx + (24.0 + 6.0 * i) * T, htop + (16.0 + 4.0 * row) * T)
+	for i in range(3):
+		for row in range(1):
+			var tp := Vector2(cx + (30.0 + 8.0 * i) * T, htop + (20.4 + 4.0 * row) * T)
 			_prop(m, "vx_decor_table_round", tp, 1.0, Vector2(20, 16))
 	for i in range(6):
-		_prop(m, "vx_city_glowtree", Vector2(cx + (-60.0 + 24.0 * i) * T, htop + 25.0 * T), 1.0, Vector2(18, 14))
+		_prop(m, "vx_cd_tree" if i % 2 == 0 else "vx_cd_tree_v2", Vector2(cx + (-60.0 + 24.0 * i) * T, htop + 26.4 * T), 1.0, Vector2(26, 22))
 	for i in range(4):
 		_billboard(m, Vector2(cx + (-36.0 + 24.0 * i) * T, htop + 10.0 * T))
 	for i in range(2):
@@ -563,8 +526,7 @@ static func _port(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 	for i in range(8):
 		gates.append(22.0 + 20.5 * i)
 	for gx in gates:
-		_post(m, Vector2((float(gx) - 2.0) * T, gy))
-		_post(m, Vector2((float(gx) + 2.0) * T, gy))
+		Depth.gate(m, Vector2(float(gx) * T, gy - 8.0))
 	m.gates = gates
 	# the apron: lamps down the taxiways, the fuel depot by the large pads
 	m.lanes = []
@@ -577,14 +539,12 @@ static func _port(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 	_prop(m, "vx_city_fueltruck", Vector2(152.0 * T, 107.0 * T), 1.0, Vector2(50, 22))
 	# the cargo yard: low container stacks, loaders, crawlers parked
 	var cy: Rect2i = m.cargo
-	for i in range(18):
-		var p := Vector2((float(cy.position.x) + 3.0 + 7.5 * i) * T, (float(cy.position.y) + 3.0 + float(i % 2) * 6.0) * T)
-		_prop(m, ["vx_int_crates", "vx_ter_scrap_crate", "vx_int_crates"][i % 3], p, 1.8, Vector2(40, 30))
 	for i in range(4):
 		_prop(m, "vx_city_crawler", Vector2((float(cy.position.x) + 12.0 + 32.0 * i) * T, (float(cy.end.y) - 2.0) * T), 1.0, Vector2(50, 26))
 	for i in range(6):
 		_post(m, Vector2((10.0 + 27.0 * i) * T, (float(cy.position.y) - 1.0) * T))
 	_crowd(m, Rect2(Vector2(5, 47) * T, Vector2(144, 3) * T), 6, rng)
+	Depth.port(m, rng)
 
 # --------------------------------------------------------- the market plaza
 
@@ -618,7 +578,7 @@ static func _market(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator)
 		m.lamps.append(c + Vector2(mx, -2.5) * T)
 	for i in range(8):
 		var a2 := TAU * (float(i) + 0.5) / 8.0
-		_prop(m, "vx_city_glowtree", c + Vector2(cos(a2) * 6.5, sin(a2) * 4.6) * T, rng.randf_range(0.9, 1.15), Vector2(18, 14))
+		_prop(m, "vx_cd_tree" if i % 2 == 0 else "vx_cd_tree_v2", c + Vector2(cos(a2) * 6.5, sin(a2) * 4.6) * T, rng.randf_range(0.9, 1.15), Vector2(26, 22))
 	_crowd(m, Rect2(Vector2(pk.position) * T, Vector2(pk.size) * T), 10, rng)
 	Gen._kiosk(m, "sf_contracts", Vector2(44.0, 72.0) * T, "Contract board", "vx_int_mission_board", Vector2(60, 10))
 	Gen._kiosk(m, "sf_fab", Vector2(92.0, 70.0) * T, "Fabricator", "vx_int_craft_bench", Vector2(26, 14))
@@ -657,28 +617,39 @@ static func _market(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator)
 		px += 9.0
 	_crowd(m, Rect2(Vector2(pr.position) * T, Vector2(pr.size) * T - Vector2(0, 0.5 * T)), 18, rng)
 	_crowd(m, Rect2(Vector2(jt.position + Vector2i(1, 1)) * T, Vector2(jt.size - Vector2i(2, 2)) * T), 4, rng)
+	Depth.market(m, rng)
 
 # ------------------------------------------------------- the ship showroom
+
+const SHOW_HERO := Vector2i(64, 52)
+
+## Where the hulls stand (tiles): the hero, then the rows round it.
+static func show_spots() -> Array:
+	var out: Array = [SHOW_HERO]
+	for y in [34, 48, 62]:
+		for x in [16, 30, 44, 84, 98, 112]:
+			if y != 62 or not x in [44, 84]:
+				out.append(Vector2i(x, y))
+	return out
 
 static func _show(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 	var W: int = Gen.W
 	_shops_row(m, SHOW_SHOPS, 17.0, 8.0, 16.0)
 	var sr: Rect2i = m.showroom
-	var c := Vector2(float(W / 2), 52.0) * T
+	var c := Vector2(SHOW_HERO) * T
 	m.displays = []
 	_prop(m, "vx_int_platform_hero", c, 1.7, Vector2(150, 110))
 	m.displays.append({"p": c, "i": 0, "hero": true})
 	m.lamps.append(c + Vector2(0, 90))
 	var i := 1
-	for py in [34.0, 48.0, 62.0]:
-		for px in [16.0, 30.0, 44.0, 84.0, 98.0, 112.0]:
-			if py == 62.0 and (px == 44.0 or px == 84.0):
-				continue
-			var dp := Vector2(px, py) * T
-			_prop(m, "vx_int_platform_hero", dp, 0.85, Vector2(110, 64))
-			m.displays.append({"p": dp, "i": i})
-			m.lamps.append(dp + Vector2(0, 50))
-			i += 1
+	for spot in show_spots():
+		if spot == SHOW_HERO:
+			continue
+		var dp := Vector2(spot) * T
+		_prop(m, "vx_int_platform_hero", dp, 0.85, Vector2(110, 64))
+		m.displays.append({"p": dp, "i": i})
+		m.lamps.append(dp + Vector2(0, 50))
+		i += 1
 	var desk := Vector2(float(W / 2), 74.0) * T
 	m.kiosks.append({"kind": "sf_showroom", "zone": "yard", "p": desk, "label": str(site.get("maker", "Ship")) + " showroom · every hull for sale", "model": "vx_int_kiosk_brand"})
 	_prop(m, "vx_int_counter", desk, 1.6, Vector2(54, 12))
@@ -693,3 +664,4 @@ static func _show(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 		_post(m, Vector2((float(W) - 8.0) * T, y * T))
 	_crowd(m, Rect2(Vector2(sr.position) * T + Vector2(2.0 * T, 2.0 * T), Vector2(sr.size) * T - Vector2(4.0 * T, 6.0 * T)), 26, rng)
 	_crowd(m, Rect2(Vector2(6, 22) * T, Vector2(W - 12, 2) * T), 8, rng)
+	Depth.show(m, rng)
