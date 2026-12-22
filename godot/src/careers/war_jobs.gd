@@ -512,7 +512,7 @@ func draw_voxel(v, wi: int):
 			continue
 		match str(o.kind):
 			"supply":
-				if int(o.planet) == wi and not bool(o.loaded) and d.visible(site(o), 300.0):
+				if int(o.planet) == wi and d.visible(site(o), 300.0):
 					_barge(v, o, site(o))
 			"scout":
 				for c in o.cands:
@@ -528,7 +528,7 @@ func _barge(v, o: Dictionary, p: Vector2):
 	for i in range(3):
 		v.put("vx_int_crate_2x2", p + Vector2(-34.0 + 30.0 * i, 26.0), 0.25, 0.9, Color(0, 0, 0, 1), 6.0, p.y + 40.0)
 	v.add_light(p + Vector2(0, 30), 40.0, 170.0, Color(1.0, 0.75, 0.4), 0.8)
-	if float(o.t) > 0.0:
+	if float(o.t) > 0.0 and not bool(o.loaded):
 		var me: Vector2 = g.S.player
 		for i in range(3):
 			var f := fmod(float(o.t) * 0.7 + i / 3.0, 1.0)
