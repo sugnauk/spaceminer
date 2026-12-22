@@ -610,6 +610,13 @@ func test_liquids():
 		ok(w.bank_of(mid) <= mid.y, "%s: what stands in it is mirrored from the bank behind" % str(s.key))
 		if k == Liquid.WATER:
 			ok(w.stones.size() > 3 and w.stones.all(func(q): return w.at(q[0])), "%s: the stones in its streams make waves (%d)" % [str(s.key), w.stones.size()])
+	var below = Liquid.new(sc)
+	below.wet = PackedByteArray()
+	below.sink("vx_an_fish_w0", Vector2(40, 40), 0.0, 1.0, 1.0)
+	ok(below.swim.is_empty(), "no fish in a dry bed")
+	below.wet = PackedByteArray([1])
+	below.sink("vx_an_fish_w0", Vector2(40, 40), 0.0, 1.0, 1.0)
+	ok(below.swim.size() == 1 and below.deep == null, "a fish waits for the water layer, no layer is made before it is drawn")
 	ok(Liquid.doppler(Vector2(12.5, 0), 12.5).length() < 0.001, "drifting with the stream, waves are even all round")
 	ok(Liquid.doppler(Vector2.ZERO, 12.5).x < -0.2, "standing in it, they bunch up upstream")
 	var fast: Vector2 = Liquid.doppler(Vector2(0, 400), 0.0)
