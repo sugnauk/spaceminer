@@ -22,6 +22,8 @@ const Voxel := preload("res://src/art/voxel.gd")
 const Gen := preload("res://src/planets/surface_gen.gd")
 const GEN_SHADER := preload("res://shaders/terrain_gen.gdshader")
 
+const Liquid := preload("res://src/art/liquid.gd")
+
 const CHUNK := 16                       # tiles per chunk side
 ## v0.55 HD ground: voxel columns at twice the resolution of the station
 ## decks (0.75 wu each), so the meadow, rock and regolith read as fine HD
@@ -48,6 +50,7 @@ var rows := 0
 var baked_n := 0                        # dev stats
 var gen_n := 0
 var mats := {}
+var liquid: ShaderMaterial              # what draws the water in the baked ground (art/liquid.gd)
 var plants                              # the scene's Voxel: the look of the ground cover baked in (flora.gd)
 var cover := {}                         # Vector2i -> [[model, p, angle, scale]] of map.cover
 
@@ -218,8 +221,9 @@ func _make(c: Vector2i) -> Dictionary:
 		var nh: Array = Gen.NAT_H
 		var bed: Array = Gen.wild_depth().BED.get(str(map.style), [9, 9, 126, 0.1]) if not map.land.has("bed") else map.land.bed
 		mt.set_shader_parameter("nat_h", Vector4(nh[1], nh[2], nh[3], nh[4]))
-		mt.set_shader_parameter("m_bed", int(bed[0]))
-		mt.set_shader_parameter("m_bed2", int(bed[1]))
+		var run := Liquid.stream_kind(map)
+		mt.set_shader_parameter("m_bed", int(bed[0]) if run < 0 else Liquid.ROW0 + run)
+		mt.set_shader_parameter("m_bed2", int(bed[1]) if run < 0 else Liquid.ROW0 + run)
 		mt.set_shader_parameter("m_out", int(bed[2]))
 		mt.set_shader_parameter("bed_k", float(bed[3]))
 	# v0.94 cyberpunk capitals: metal deck, dark pads with glowing marks
@@ -265,6 +269,8 @@ func _bake(ch: Dictionary, world_scale: Vector2, vt: float):
 			for l in own_lamps:
 				v.add_light(l[0], l[1], l[2], l[3], l[4])
 		var b = Voxel.Baked.new(live, r, draw)
+		b.liquid = 1
+		b.material = liquid
 		ch.baked = b
 		add_child(b)
 		_order()

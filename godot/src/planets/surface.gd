@@ -28,6 +28,7 @@ const Flora := preload("res://src/planets/flora.gd")
 const Wildlife := preload("res://src/planets/wildlife.gd")
 const Hunting := preload("res://src/planets/hunting.gd")
 const Lively := preload("res://src/art/lively.gd")
+const Liquid := preload("res://src/art/liquid.gd")
 const Terrain := preload("res://src/planets/terrain.gd")
 const ShipLayout := preload("res://src/stations/ship_layout.gd")
 const Refit := preload("res://src/core/refit.gd")
@@ -94,6 +95,7 @@ var vehicles: Array = []          # v0.94 fuel trucks and cargo crawlers on the 
 var depth = null                  # cast shadows and what moves: city streets (city_depth.gd), every other site (wild_depth.gd)
 var flora = null                  # what grows here (flora.gd)
 var fauna = null                  # ... and lives here (wildlife.gd)
+var water = null                  # rivers, streams and puddles: what they mirror, who wades in them (art/liquid.gd)
 var keepers: Array = []           # v0.94 shopkeepers behind the city counters
 var night := {}                   # missions play item 7: a night job's flares and sight (night_ops.gd)
 var ships: Array = []             # ... dropships coming down, sitting, lifting off (dropships.gd)
@@ -184,6 +186,8 @@ func setup(game, o := {}):
 		vox.material.set_shader_parameter("livery_from", int(PAINT_SLOTS[0]))
 	generate()
 	flora.build()
+	water = Liquid.new(self)
+	terrain.liquid = water.mat
 	fauna = Wildlife.new(self)
 	if depth != null:
 		vox.view_tan = tan(deg_to_rad(VIEW_DEG))
@@ -1104,6 +1108,7 @@ func _process(dt: float):
 	vox.xray_k = FootZoom.xray(vox.xray_k, flora.hiding, dt)
 	vox.xray_p = player.p - Vector2(0, ground_lift(player.p) * vt)
 	_weather_step()
+	water.step(dt)
 	terrain.update(view_rect, world.scale, vt)
 	vox.queue_redraw()
 	shade.queue_redraw()
