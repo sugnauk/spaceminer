@@ -1,15 +1,15 @@
 {
  "name": "vx_chr_oruun_head_elder",
  "voxel": 1.5,
- "w": 60,
+ "w": 26,
  "h": 26,
  "pad": 1,
- "depth": 36,
+ "depth": 39,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
  "facing": "+x",
  "fine": 0.25,
  "true_shade": true,
- "base": 53
+ "base": 52
 }

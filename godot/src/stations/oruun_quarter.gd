@@ -132,7 +132,7 @@ func show(place: int, item: Dictionary, x: float, y: float, ax: float, ay: float
 func keeper(place: int, role: String, head: String, x: float, y: float, face: float, r: Array, sit := false):
 	var p := at(x, y)
 	room.keepers.append({"p": p, "zone": place, "fl": f, "room": Rect2(at(r[0], r[1]), Vector2(r[2], r[3]) * room.T), "face": face,
-		"state": "idle", "st": 0.0, "inside": false, "z": room.floor_z(p), "oruun": {"role": role, "head": head}, "sit": sit})
+		"state": "idle", "st": 0.0, "inside": false, "z": room.floor_z(p), "oruun": Oruun.dressed(Oruun.JOBS[role].torso, Oruun.JOBS[role].legs, head, room.HALL_SLOT) if Oruun.JOBS.has(role) else {"role": role, "head": head}, "sit": sit})
 	room.solids.append(Rect2(p - Vector2(8, 5), Vector2(16, 10)))
 
 func sign_over(k: String, x: float, y: float, up: float, col: Color):
@@ -203,7 +203,7 @@ func _kitchen():
 	var z := int(PLACES.kitchen.zone)
 	prop("vx_or_kitchen", 16.0, 15.2, Vector2(168, 30))
 	keeper(z, "kin", "dusk", 15.1, 16.45, PI * 0.5, PLACES.kitchen.r)
-	keeper(z, "kin", "orchid", 17.6, 16.4, PI * 0.5, PLACES.kitchen.r)
+	keeper(z, "cook", "chef", 17.6, 16.4, PI * 0.5, PLACES.kitchen.r)
 	prop("vx_or_counter", 16.0, 17.5, Vector2(168, 18))
 	block(12.0, 14.6, 12.5, 17.9)
 	block(19.5, 14.6, 20.0, 17.9)

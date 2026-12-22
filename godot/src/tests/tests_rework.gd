@@ -3744,13 +3744,23 @@ func test_oruun_quarter():
 	var O = preload("res://src/stations/oruun.gd")
 	var was: int = int(g.S.current)
 	var missing: Array = []
+	var people: Array = []
 	for role in O.ROLES:
-		for pose in O.POSES:
-			missing.append("vx_chr_oruun_%s_%s" % [role, pose])
 		for h in O.HEADS[role]:
-			missing.append("vx_chr_oruun_head_" + str(h))
-	missing = missing.filter(func(m): return not FileAccess.file_exists("res://assets/voxel/%s.json" % m))
-	ok(missing.is_empty(), "every Oruun role has a body in every pose, and heads %s" % str(missing.slice(0, 3)))
+			people.append({"role": role, "head": h})
+	for job in O.JOBS:
+		for h in O.JOBS[job].heads:
+			people.append(O.dressed(O.JOBS[job].torso, O.JOBS[job].legs, h))
+	for i in range(O.TORSOS.size()):
+		people.append(O.dressed(O.TORSOS[i], O.TROUSERS[i % O.TROUSERS.size()], O.FACES[i % O.FACES.size()]))
+	for k in O.ARMOUR:
+		people.append(O.dressed(k, k, "warden"))
+	for who in people:
+		for m in O.models(who):
+			if not FileAccess.file_exists("res://assets/voxel/%s.json" % m) and not missing.has(m):
+				missing.append(m)
+	ok(missing.is_empty(), "the Oruun have a model for every pose, in robes, work clothes, shop clothes and armour %s" % str(missing.slice(0, 3)))
+	ok(O.TORSOS.all(func(k): return g.personal.TORSO.has(k)) and O.ARMOUR.all(func(k): return preload("res://src/onfoot/suits.gd").SETS.has(k)) and O.TROUSERS.all(func(k): return g.personal.TROUSERS.has(k)), "and they buy from the same shelves as you")
 	var room = _station_at("crossroads")
 	ok(room != null and room.FLOORS.size() == 5 and room.quarter != null, "Crossroads station has a fifth deck")
 	if room == null or room.quarter == null:
@@ -3795,6 +3805,18 @@ func test_oruun_quarter():
 		if str(n.state) == "walk" and room.quarter.at(28.0, 19.3).distance_to(n.p) < 2.5 * room.T:
 			inside = false
 	ok(inside, "a minute later nobody is walking on the water")
+	# they stop to talk to each other, and to the humans
+	var talks := 0
+	var mixed := 0
+	var apart := 0
+	for _i in range(300):
+		room.crowd.step(0.2, f)
+		for n in room.crowd.floors[f]:
+			if str(n.state) == "talk" and n.talk != null and str(n.talk.state) == "talk":
+				talks += 1
+				mixed += 1 if str(n.style) != str(n.talk.style) else 0
+				apart += 1 if (n.p as Vector2).distance_to(n.talk.p) > 24.0 else 0
+	ok(talks > 0 and mixed > 0 and apart == 0, "people stand and talk, Oruun with humans too, close enough to hear (%d, %d mixed, %d too far)" % [talks, mixed, apart])
 	# the kitchen sells, the envoy has work, the rest talk
 	var by_key := {}
 	for d in room.displays:
@@ -3840,6 +3862,11 @@ func test_oruun_quarter():
 			var kept := 0
 			for k in other.keepers:
 				kept += 1 if k.has("oruun") else 0
+			var jobs := {}
+			for n in other.crowd.npcs:
+				if str(n.style) == "oruun":
+					jobs[str(n.look.get("job", "")) if n.look.has("wear") else str(n.look.role)] = true
+			ok(jobs.has("guard") == bool(q[1]) or jobs.has("crew") == bool(q[1]), "%s: Oruun at work and at leisure %s" % [q[0], str(jobs.keys())])
 			ok(other.FLOORS.size() == 4 and other.quarter == null and (n2 > 0) == bool(q[1]) and (kept > 0) == bool(q[1]), "%s: four floors, %d Oruun about, %d behind a counter" % [q[0], n2, kept])
 			_leave_station()
 		else:

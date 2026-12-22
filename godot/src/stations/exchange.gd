@@ -488,17 +488,17 @@ func build():
 	for f in range(FLOORS.size()):
 		build_floor(f)
 		dress_region(f)
-	var oruun_shop := Oruun.shop(int(opts.get("wi", 0)), float(rs.get("crowd", {}).get("oruun", 0.0)))
+	var oruun_shops: Dictionary = Oruun.shops(int(opts.get("wi", 0)), float(rs.get("crowd", {}).get("oruun", 0.0)))
 	for z in range(Items.ZONES.size()):
 		if zone_open(z):
 			var from: Dictionary = depth.shops.marks(zone_floor(z))
 			build_shop(z)
 			depth.shops.settle(z, from)
-			if str(Items.ZONES[z].id) == oruun_shop:
+			if oruun_shops.has(str(Items.ZONES[z].id)):
 				var or_rng := RandomNumberGenerator.new()
-				or_rng.seed = 91 + int(opts.get("wi", 0))
+				or_rng.seed = 91 + int(opts.get("wi", 0)) * 31 + z
 				for k in keepers.slice(int(from.keepers)):
-					k["oruun"] = Oruun.make("kin", or_rng)
+					k["oruun"] = Oruun.worker(str(oruun_shops[str(Items.ZONES[z].id)]), or_rng, ZONE_SLOT + int(Items.ZONES[z].sector))
 			depth.shops.build(z)
 		else:
 			build_shutter(z)

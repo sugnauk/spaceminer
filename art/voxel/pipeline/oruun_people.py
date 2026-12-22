@@ -1,19 +1,20 @@
-"""Galaxy at Large: THE ORUUN, a peaceful people who live among humans. Tall
-and calm, purple and gold, with a three-part crest swept back from a long
-skull and four golden eyes.
+"""Galaxy at Large: THE ORUUN, a peaceful people who live among humans:
+purple and gold, with a crest where humans have hair and four golden eyes.
 
 Run from the repo root:
     python3 art/voxel/pipeline/oruun_people.py [names...] [--fast]
 
-A person is two models, drawn like everyone else (station_crowd.gd):
-  vx_chr_oruun_<role>_<pose>   the clothed body, figure.py's body in fine
-                               voxels (0.5); poses BODY_POSES
-  vx_chr_oruun_head_<key>      head and crest at the heads' resolution
-                               (0.25, heads.py), cropped with a "base"
+  vx_chr_oruun_head_<key>          head, crest and what is worn on it, on the
+                                   skull heads.py uses (0.25, cropped)
+  vx_chr_oruun_hands_<tone>_<pose> bare hands. Most Oruun wear the clothes of
+                                   looks.py and the armour of suits.py over
+                                   the shared body; these go over the gloves
+  vx_chr_oruun_<role>_<pose>       robes and work dress of their own, body
+                                   and all (figure.py, 0.5)
 
 Roles: singer (elder or envoy, layered robes), kin (townsfolk, one long
-robe), tuner (engineer or shopkeeper, tools and apron), warden (pilot or
-escort, light armour). Any head fits any body.
+robe), tuner (engineer or shopkeeper, tools and apron), warden (escort,
+light armour). Any head fits any body. Drawn by godot/src/stations/oruun.gd.
 """
 import os
 import sys
@@ -24,6 +25,7 @@ import numpy as np  # noqa: E402
 
 import figure as F  # noqa: E402
 import heads as H  # noqa: E402
+import suits as S  # noqa: E402
 import voxlib as V  # noqa: E402
 
 M = V.M
@@ -31,15 +33,6 @@ X, Y, Z = F.X, F.Y, F.Z
 AY = np.abs(Y)
 BODY_POSES = ("idle", "walk0", "walk0h", "walk1", "walk1h", "sit", "aim")
 ROLES = ("singer", "kin", "tuner", "warden")
-# key: skin, its shade, crest tips, crest shape
-HEADS = {
-    "elder": ("oru_lilac", "oru_lilac2", "oru_pale", 0),
-    "tuner": ("oru_plum", "oru_plum2", "oru_orchid", 1),
-    "warden": ("oru_lilac2", "oru_plum", "gold", 2),
-    "dusk": ("oru_plum", "oru_plum2", "gold", 0),
-    "orchid": ("oru_lilac2", "oru_plum", "oru_orchid", 2),
-    "pale": ("oru_lilac", "oru_lilac2", "oru_orchid", 1),
-}
 
 
 # ------------------------------------------------------------------ bodies
@@ -79,6 +72,9 @@ def robe(m, f, z0, z1, cloth, fold, trim, flare, split=0.0, x0=4.5, y0=6.5):
     put(m, s, cloth)
     put(m, s & (np.mod(np.floor(np.arctan2(Y, X) * 7), 4) == 0) & (z < z1 - 5), fold)
     put(m, s & (Z < z0 + 1.1 if (z0 < 8 or not f.sit) else z < z0 + 1.1), trim)
+    if z1 - z0 > 15:              # a worked band above the hem: a wave, as on their instruments
+        a = np.floor(np.arctan2(Y, X) * 9)
+        put(m, s & (np.floor(Z - z0) == 2 + (np.mod(a, 4) < 2)), trim)
 
 
 def body(role, pose):
@@ -158,49 +154,167 @@ def body(role, pose):
 
 
 # ------------------------------------------------------------------- heads
+# Built on the skull every human face uses (heads.py), so hats, collars and
+# armour sit the same on both: a smooth brow, wide gold eyes under soft lids,
+# a small second pair above them, and a crest where humans have hair.
+
+
+def _crest(style):
+    """The crest's lobes: [(points, radius at the root, radius at the tip)]."""
+    def sides(pts, r0, r1):
+        return [(pts, r0, r1), ([(x, -y, z) for x, y, z in pts], r0, r1)]
+
+    if style == "swept":          # three lobes laid back, the common cut
+        return [([(1, 0, 73), (-6, 0, 78), (-13, 0, 80.5), (-19, 0, 80)], 5.6, 2.0)] + sides([(1, 5, 71), (-6, 7.6, 74), (-14, 9, 73.5)], 3.8, 1.5)
+    if style == "crown":          # carried upright, an elder's
+        return [([(1, 0, 73), (-4, 0, 81), (-9, 0, 89)], 5.6, 1.8)] + sides([(1, 5, 72), (-4, 8, 79), (-7, 10, 85)], 3.8, 1.4)
+    if style == "long":           # let down over the neck
+        return [([(1, 0, 73), (-7, 0, 77), (-12.5, 0, 72), (-13.5, 0, 62), (-12, 0, 53)], 5.4, 2.2)] + sides([(1, 5, 71), (-6, 8.6, 72), (-10, 9, 64), (-10.5, 8, 56)], 3.7, 1.6)
+    if style == "bound":          # gathered in rings behind the head
+        return [([(1, 0, 73), (-7, 0, 77), (-13, 0, 76), (-18, 0, 70), (-19, 0, 63)], 5.6, 1.9)] + sides([(1, 5, 71), (-6, 7, 73), (-12, 3.6, 74)], 3.7, 2.6)
+    if style == "short":          # young, or trimmed for a helmet
+        return [([(1, 0, 73), (-5, 0, 77), (-10, 0, 78)], 5.6, 3.0)] + sides([(1, 5, 71), (-4, 7.4, 73.5), (-8, 8.6, 74)], 3.8, 2.2)
+    return [([(3, 0, 74), (-2, 0, 79), (-9, 0, 82), (-15, 0, 80)], 4.4, 1.6)] + sides([(2, 5.4, 70), (-4, 8, 70), (-9, 9.4, 67)], 3.0, 1.4)     # "fan"
+
+
+# key: skin, its shade, tips and freckles, crest, lids, extras worn
+HEADS = {
+    "elder": ("oru_lilac", "oru_lilac2", "oru_pale", "crown", "calm", ("rings", "chain", "brow")),
+    "dusk": ("oru_plum", "oru_plum2", "oru_orchid", "swept", "open", ("rings",)),
+    "orchid": ("oru_orchid", "oru_plum", "oru_pale", "long", "open", ("rings", "stud")),
+    "pale": ("oru_pale", "oru_lilac", "oru_orchid", "bound", "open", ("rings", "chain")),
+    "violet": ("oru_lilac2", "oru_plum", "oru_pale", "short", "open", ("stud",)),
+    "ember": ("oru_plum", "oru_plum2", "gold", "fan", "calm", ("brow", "stud")),
+    "mauve": ("oru_lilac", "oru_lilac2", "oru_orchid", "swept", "calm", ("stud", "freckles")),
+    "young": ("oru_orchid", "oru_plum", "oru_lilac", "short", "open", ("freckles",)),
+    "deep": ("oru_plum", "oru_plum2", "oru_lilac", "long", "calm", ("rings", "freckles")),
+    "lilac": ("oru_lilac2", "oru_plum", "oru_orchid", "bound", "open", ("rings", "freckles")),
+    # dressed for work: the same people in what the job puts on their heads
+    "tuner": ("oru_plum", "oru_plum2", "oru_orchid", "bound", "open", ("goggles", "rings")),
+    "tuner2": ("oru_lilac", "oru_lilac2", "oru_pale", "short", "calm", ("goggles", "freckles")),
+    "deck": ("oru_lilac2", "oru_plum", "oru_pale", "long", "open", ("hardhat",)),
+    "deck2": ("oru_orchid", "oru_plum", "oru_pale", "short", "calm", ("hardhat",)),
+    "comms": ("oru_plum", "oru_plum2", "oru_lilac", "swept", "open", ("headset",)),
+    "comms2": ("oru_pale", "oru_lilac", "oru_orchid", "short", "open", ("headset", "stud")),
+    "guard": ("oru_lilac2", "oru_plum", "oru_pale", "swept", "calm", ("helm",)),
+    "guard2": ("oru_plum", "oru_plum2", "oru_orchid", "long", "calm", ("helm",)),
+    "warden": ("oru_lilac", "oru_lilac2", "gold", "swept", "calm", ("circlet", "rings")),
+    "chef": ("oru_orchid", "oru_plum", "oru_pale", "bound", "open", ("wrap",)),
+}
 
 
 def head(key):
-    skin, shade, tip, crest = HEADS[key]
+    skin, shade, tip, style, lids, worn = HEADS[key]
     m = H.model()
-    hx, hy, hz = H.X, H.Y, H.Z
-    ay = H.AY
-    k = np.clip((hz - 54) / 14, 0, 1)
-    hw = 3.2 + 5.0 * np.sin(k * np.pi / 2)
-    hw = np.where(hz > 70, 8.2 * np.sqrt(np.clip(1 - ((hz - 70) / 9) ** 2, 0, 1)), hw)
-    s = (np.abs((hx + .5) / (hw * 1.02 + .01)) ** 2.5 + np.abs(hy / (hw + .01)) ** 2.5 < 1) & (hz > 54) & (hz < 79)
-    H.put(m, (np.hypot(hx + 1, hy) < 3.4) & (hz > 53) & (hz < 60), shade)
-    mid = ([(-1, 0, 73), (-9, 0, 81), (-19, 0, 86), (-26, 0, 85)],
-           [(-1, 0, 74), (-7, 0, 86), (-11, 0, 97)],
-           [(-1, 0, 73), (-9, 0, 83), (-19, 0, 91), (-28, 0, 93)])[crest]
-    side = ([(0, 5, 72), (-9, 8, 77), (-18, 10, 78)],
-            [(0, 5, 72), (-6, 9, 82), (-8, 11, 90)],
-            [(0, 6, 71), (-10, 10, 74), (-20, 14, 75)])[crest]
-    for path, r in ((mid, 6.6), (side, 4.2), ([(x, -y, z) for x, y, z in side], 4.2)):
-        c = H.rod(path, r, 2.0 if r > 5 else 1.4)
+    x, y, z, ay = H.X, H.Y, H.Z, H.AY
+    s = H.skull(0.0, "oval")
+    H.put(m, (np.hypot(x + 1, y) < 3.6) & (z > 52) & (z < 58), shade)
+    # the crest, ribbed, with paler tips and a ridge along the middle lobe
+    for i, (pts, r0, r1) in enumerate(_crest(style)):
+        c = H.rod(pts, r0, r1)
+        p = np.array(pts, float)
+        along = np.zeros(x.shape)
+        best = np.full(x.shape, 1e9)
+        run = 0.0
+        for a, b in zip(p[:-1], p[1:]):
+            d = b - a
+            n = np.linalg.norm(d)
+            t = np.clip(((x - a[0]) * d[0] + (y - a[1]) * d[1] + (z - a[2]) * d[2]) / (n * n), 0, 1)
+            q = (x - a[0] - d[0] * t) ** 2 + (y - a[1] - d[1] * t) ** 2 + (z - a[2] - d[2] * t) ** 2
+            near = q < best
+            best[near] = q[near]
+            along[near] = (run + t * n)[near]
+            run += n
         H.put(m, c, skin)
-        e = path[-1]
-        d = np.sqrt((hx - e[0]) ** 2 + (hy - e[1]) ** 2 + (hz - e[2]) ** 2)
-        H.put(m, c & (d < 9), tip)
-        H.put(m, c & ((np.abs(d - 11) < 1) | (np.abs(d - 15) < 0.8)), shade)
+        H.put(m, c & (along > 6) & (along < run * .72) & (np.mod(along, 3.5) < 1.0), shade)
+        H.put(m, c & (along > run * .72), tip)
+        if "rings" in worn:
+            H.put(m, H.rod(pts, r0 + .5, r1 + .5) & (np.abs(along - run * .7) < .9), "gold")
     H.put(m, s, skin)
-    fr = s & ~np.roll(s, -1, 0) & (hx > 0)
-    H.put(m, fr & (hz < 60) & (ay > 1.5), shade)
-
-    def eye(a, b):
-        return fr & (((ay - 4.3) / a) ** 2 + ((hz - 65.8 + (ay - 4.3) * .3) / b) ** 2 < 1)
-
-    H.put(m, eye(3.6, 3.1), "oru_plum3")
-    H.put(m, eye(2.9, 2.2) & (hz < 67.6), "oru_glow")
-    H.put(m, eye(1.4, 1.2), "fire_white")
-    H.put(m, fr & (ay > 1.6) & (ay < 4) & (hz > 71.5) & (hz < 73.6), "oru_glow")          # the second pair
-    H.put(m, fr & (ay < .9) & (hz > 69) & (hz < 78), tip)
-    H.put(m, fr & (ay < 2.6) & (hz > 57.5) & (hz < 58.6), "oru_plum3")
-    H.put(m, fr & (ay > 5) & (ay < 7) & (hz > 60) & (hz < 61.5), tip)
+    fr = s & ~np.roll(s, -1, 0) & (x > 0)                # the outermost cells of the face
+    skinned = s & (z < 74)
+    H.put(m, s & (z < 57) & (x < 6), shade)              # under the jaw
+    H.put(m, fr & (ay > 4.6) & (z > 57) & (z < 61.5), shade)        # hollow of the cheek
+    H.put(m, s & (np.abs(x + 1) < 1.6) & (ay > 6.4) & (z > 63) & (z < 67), shade)      # a small flat ear
+    # eyes: wide, gold, dark-rimmed, a round pupil and a catch of light
+    hi = 68.0 if lids == "calm" else 69.0
+    H.put(m, fr & (ay > 1) & (ay < 7) & (z > 63) & (z < hi + 1) & ~((ay > 6) & (z > hi - 1)) & ~((ay < 2) & (z > hi)), "oru_plum3")
+    H.put(m, fr & (ay > 2) & (ay < 6) & (z > 64) & (z < hi), "gold")
+    H.put(m, fr & (ay > 3) & (ay < 5) & (z > 65) & (z < 67), "umbra_black")
+    H.put(m, fr & (ay > 2) & (ay < 6) & (z > 64) & (z < 65), "oru_glow")
+    H.put(m, fr & (((y > 4) & (y < 5)) | ((y > -4) & (y < -3))) & (z > 66) & (z < 67), "white")
+    H.put(m, fr & (ay > 1) & (ay < 3) & (z > 71) & (z < 72.4), "oru_glow2")             # the second pair
+    H.put(m, fr & (ay > 1) & (ay < 3) & (z > 70) & (z < 71), shade)
+    # a low nose, and a mouth that turns up at the ends
+    H.put(m, H.box(7, 9, -1, 1, 61, 64), skin)
+    H.put(m, H.box(7, 8.6, -1, 1, 60.4, 61), shade)
+    H.put(m, fr & (ay < 2) & (z > 58) & (z < 59), "oru_plum3")
+    H.put(m, fr & (ay > 2) & (ay < 3.2) & (z > 59) & (z < 60), "oru_plum3")
+    H.put(m, fr & (ay < 2) & (z > 57) & (z < 58), tip if tip != "gold" else shade)
+    if "freckles" in worn:
+        for a, b in ((5.5, 62.5), (6.5, 61.5), (4.5, 61.5), (5.5, 70.5), (6.5, 71.5)):
+            H.put(m, s & (x > 1) & (np.abs(ay - a) < .6) & (np.abs(z - b) < .6), tip)
+        H.put(m, skinned & (ay > 7) & (np.abs(x - 3) < 3) & (np.mod(np.floor(x) + np.floor(z), 3) == 0) & (z > 66), tip)
+    if "brow" in worn:
+        H.put(m, fr & (ay < 1) & (z > 69) & (z < 74), "gold")
+    if "stud" in worn:
+        H.put(m, H.both(-2, 0, 7, 9, 61, 63), "gold")
+    if "chain" in worn:                                   # ear to crest
+        for t in np.linspace(0, 1, 9):
+            H.put(m, H.both(-2 - 6 * t - .6, -2 - 6 * t + .6, 7.4, 9.4, 62 + 8 * t ** 2, 63.3 + 8 * t ** 2), "gold")
+    if "circlet" in worn:
+        H.put(m, H.skull(0.9, "oval") & (z > 72) & (z < 74) & (x > -4), "gold")
+        H.put(m, H.box(8, 10, -1, 1, 71.5, 74.5), "oru_glow")
+    if "goggles" in worn:                                 # pushed up on the brow
+        g = H.skull(1.0, "oval")
+        H.put(m, g & (z > 71.5) & (z < 74) & (x < 6), "wood_warm2")
+        H.put(m, H.both(5.5, 10, .6, 6.4, 70.5, 75.5), "brass")
+        H.put(m, H.both(9, 10.6, 1.6, 5.4, 71.5, 74.5), "cyan_dim")
+    if "headset" in worn:
+        H.put(m, H.skull(1.4, "oval") & (np.abs(x + 1) < 1.2) & (z > 66), "gunmetal")
+        H.put(m, H.both(-4, 2, 7, 10, 62, 68), "gunmetal2")
+        H.put(m, H.both(-2, 0, 10, 10.8, 64, 66), "oru_glow2")
+        H.put(m, H.rod([(0, 9, 62), (6, 8.6, 59), (9.4, 4, 58.4)], .8), "gunmetal")
+        H.put(m, H.ball((9.6, 3.4, 58.4), 1.3), "dark")
+    if "hardhat" in worn:                                 # split at the back for the crest
+        cut = ~((x < -2) & (ay < 5.5) & (z > 72))
+        H.put(m, H.skull(1.9, "oval") & (z > 70) & (x > -7) & cut, "opt_yellow")
+        H.put(m, H.skull(2.3, "oval") & (z > 72) & (ay < 1.5) & (x > -3), "opt_yellow2")
+        H.put(m, (((x - 1) / 12) ** 2 + (ay / 10.6) ** 2 < 1) & (z > 70) & (z < 71.2) & (x > 3), "opt_yellow2")
+        H.put(m, H.box(9, 11.6, -2, 2, 72.5, 76), "gunmetal")
+        H.put(m, H.box(11, 12.2, -1, 1, 73.4, 75.2), "lamp_white")
+    if "helm" in worn:                                    # station security, open at the face and the crest
+        cut = ~((x < -3) & (ay < 5.5) & (z > 73))
+        g = H.skull(1.8, "oval") & cut & (x > -9) & ~((x > 3) & (ay < 7.2) & (z < 70.4))
+        H.put(m, g & (z > 59), "white")
+        H.put(m, g & (z > 59) & (z < 61), "teal")
+        H.put(m, H.skull(2.4, "oval") & cut & (ay < 1.6) & (z > 72) & (x > -4), "teal")
+        H.put(m, H.skull(2.4, "oval") & (x > 3) & (z > 70) & (z < 73), "gunmetal2")
+        H.put(m, H.both(-3, 1, 9, 11, 63, 67), "gunmetal2")
+    if "wrap" in worn:                                    # a cook's headband, knotted at the side
+        H.put(m, H.skull(1.0, "oval") & (z > 70) & (z < 74.5), "fabric_oat")
+        H.put(m, H.skull(1.1, "oval") & (z > 71.6) & (z < 72.8), "fabric_rust")
+        H.put(m, H.box(-4, 0, 8, 11, 69, 73) | H.box(-6, -3, 9, 10.6, 64, 70), "fabric_oat")
     return H.crop(m)
 
 
+HANDS = {"lilac": "oru_lilac", "violet": "oru_lilac2", "plum": "oru_plum", "orchid": "oru_orchid", "pale": "oru_pale"}
+SHOWN = ("idle", "walk0", "walk0h", "walk1", "walk1h", "sit")
+
+
+def hands(tone, pose):
+    """Bare hands over the gloves a jacket or suit comes with."""
+    m = F.model()
+    f = F.figure(pose)
+    for l in f.arms:
+        put(m, l.band(9.9, 12.5), HANDS[tone])
+    return S.mask_body(m, pose)
+
+
 MODELS = {"vx_chr_oruun_head_" + _k: (lambda k=_k: head(k)) for _k in HEADS}
+for _t in HANDS:
+    for _p in SHOWN:
+        MODELS["vx_chr_oruun_hands_%s_%s" % (_t, _p)] = lambda t=_t, p=_p: hands(t, p)
 for _r in ROLES:
     for _p in BODY_POSES:
         MODELS["vx_chr_oruun_%s_%s" % (_r, _p)] = lambda r=_r, p=_p: body(r, p)
