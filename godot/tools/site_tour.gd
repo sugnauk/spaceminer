@@ -3,7 +3,8 @@ extends SceneTree
 ## much quicker than site_shot.gd once each.
 ##   xvfb-run godot --path godot -s res://tools/site_tour.gd -- out_dir JOB SEED [bench] SPOT ...
 ## JOB picks the theme (clear: derelict, raid: bunker, vault: facility,
-## defend: outpost, bounty: cave, beam: a puzzle chamber, SEED its index).
+## defend: outpost, bounty: cave, beam: a puzzle chamber, SEED its index),
+## or is a hull model (vx_ship_packhorse): that ship boarded, lawful if SEED is odd.
 ## SPOT is "map", a room index, "x:y" in tiles, or "hall" (the corridor tile
 ## farthest from every room). "power" throws a deserted station's breaker
 ## first; "quiet" removes the guards. "bench" prints frame times.
@@ -49,6 +50,12 @@ func _process(_dt: float) -> bool:
 		g.rebuild_all()
 		g.settings[g.devmode.KEY] = true          # god mode, not saved
 		g.settings[g.devmode.GOD] = true
+		if job.begins_with("vx_"):
+			g.S.player = Vector2(1600, 0)
+			var o: Dictionary = g.combat.spawn(int(g.S.current), "concord" if seed_n % 2 == 1 else "rust", "corvette", g.S.player + Vector2(40, 0))
+			o.merge({"model": job, "trader": true, "call": "KX-%d" % seed_n, "outlaw": seed_n % 2 == 0, "goods": {"parts": 12, "meds": 10}, "disabled": true, "hp": 1.0}, true)
+			g.boarding.board(o)
+			return false
 		var m: Dictionary = g.ground.make_offer(false, "beam") if job == "beam" else g.ground.make_offer(false)
 		if job == "beam":
 			m.chamber = seed_n

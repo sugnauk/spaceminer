@@ -1,0 +1,15 @@
+{
+ "name": "vx_fx_dust_4",
+ "voxel": 1.5,
+ "w": 54,
+ "h": 54,
+ "pad": 1,
+ "depth": 40,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "disc": [
+  0.0,
+  23.8
+ ]
+}

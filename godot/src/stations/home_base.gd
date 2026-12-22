@@ -600,7 +600,7 @@ func build_deck(r: Dictionary, hi: int, cpos: Vector2):
 	var dims := Vector2(72, 40)
 	var s = vox.sprite("vx_ship_" + key)
 	if s != null:
-		dims = Vector2(float(s.w), float(s.h))
+		dims = Voxel.dims(s)
 	var cls := str(hd.get("cls", "M"))
 	var sz := ShipLayout.size_for(dims, cls)
 	var len_t := dims.x * V * ShipLayout.hull_k(cls) / T
@@ -616,7 +616,7 @@ func gallery_spot(r: Dictionary, hi: int) -> Vector2:
 	var dims := Vector2(72, 40)
 	var s = vox.sprite("vx_ship_" + str(g.db.hull(hi).key))
 	if s != null:
-		dims = Vector2(float(s.w), float(s.h))
+		dims = Voxel.dims(s)
 	var fit := minf((rc.size.x - 1.0) * T / (dims.y * V), (rc.size.y - 2.5) * T / (dims.x * V))
 	var half := dims.x * V * minf(ShipLayout.hull_k(str(g.db.hull(hi).get("cls", "M"))), fit) * 0.5
 	var c := at(r, float(rc.size.x) * 0.5, float(rc.size.y) * 0.5)
@@ -669,7 +669,7 @@ func hull_shades() -> Array:
 		var s = vox.sprite(str(b.model))
 		if s == null or bool(b.get("below", false)) or (bool(b.get("deck", false)) and cut != null and not cut.whole() and lift_k() <= 0.0):
 			continue
-		var h := Vector2(float(s.w), float(s.h)) * V * float(b.scale) * 0.5
+		var h := Voxel.dims(s) * V * float(b.scale) * 0.5
 		var up := lift_k() * LIFT_H if int(b.hull) == int(g.S.hull_id) else 0.0
 		out.append([gallery_p(b) if hub else b.p, Vector2(h.y, h.x) if hub else h, up + (gallery_up(b) if hub else 0.0)])
 	return out
@@ -1326,7 +1326,7 @@ func build_room(r: Dictionary, berth: Dictionary):
 				var dims := Vector2(72, 40)
 				var s = vox.sprite(m)
 				if s != null:
-					dims = Vector2(float(s.w), float(s.h))
+					dims = Voxel.dims(s)
 				var fit := minf((w - 4.0) * T / (dims.x * V), (h - 2.0) * T / (dims.y * V))
 				var sc := minf(float(BAY_SCALE[cls]), fit)
 				var ang := 0.0
@@ -1929,7 +1929,7 @@ func draw_room(v):
 			var m2 := "vx_ship_" + str(g.db.hull(int(g.S.hull_id)).key)
 			var s2 = v.sprite(m2)
 			if s2 != null:
-				v.put(m2, pp, PI * 0.5 + sin(t * 0.25) * 0.5, minf(90.0 / (float(s2.w) * V), 1.0), tint(PAINT_SLOT), 8.0 + depth.rise(pp), pp.y + 0.5)
+				v.put(m2, pp, PI * 0.5 + sin(t * 0.25) * 0.5, minf(90.0 / (Voxel.dims(s2).x * V), 1.0), tint(PAINT_SLOT), 8.0 + depth.rise(pp), pp.y + 0.5)
 			v.add_light(pp, 30.0, 100.0, paint_col(), 0.7)
 	if cargo != null:
 		cargo.draw(v, t)
@@ -2044,7 +2044,7 @@ func draw_trophies(v):
 		var s = v.sprite(m)
 		var sc := 1.0
 		if s != null:
-			sc = 14.0 / maxf(float(s.w), float(s.h))
+			sc = 14.0 / maxf(Voxel.dims(s).x, Voxel.dims(s).y)
 		v.put(m, ts.p, t * 0.7 + i, sc, Color(0, 0, 0.1, 1), 9.0 + depth.rise(ts.p) + sin(t * 2.0 + i) * 1.2, ts.p.y + 0.2)
 		v.add_light(ts.p, 18.0, 40.0, cols[clampi(int(tp.tier), 0, 3)], 0.8)
 

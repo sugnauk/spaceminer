@@ -13,7 +13,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_capitals, test_city_sites, test_city_map, test_city_depth, test_city_landing, test_city_hall, test_station_hulls, test_city_shops, test_shops_sell_only, test_shop_stands, test_base_at_capital, test_lawless_base, test_outposts, test_outpost_map, test_outpost_shops, test_wilds, test_wild_maps, test_wild_jobs]
+	return [test_capitals, test_city_sites, test_city_map, test_city_depth, test_city_landing, test_city_hall, test_station_hulls, test_city_shops, test_shops_sell_only, test_shop_stands, test_base_at_capital, test_lawless_base, test_outposts, test_outpost_map, test_outpost_shops, test_wilds, test_wild_maps, test_wild_land, test_wild_jobs]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -497,6 +497,29 @@ func test_wilds():
 	for i in range(200):
 		g.sites.sites_in_system(i % g.db.systems.size())
 	ok(Time.get_ticks_usec() - t0 < 2000000, "looking up a system's sites stays quick (%d ms for 200)" % ((Time.get_ticks_usec() - t0) / 1000))
+
+## The shape of the open ground (planets/wild_depth.gd).
+func test_wild_land():
+	var seen := {}
+	for s in g.sites.all():
+		if not bool(s.get("wild", false)) or seen.has(str(s.kind)):
+			continue
+		seen[str(s.kind)] = true
+		var m: Dictionary = Gen.generate(s)
+		var count := [0, 0, 0, 0, 0]
+		var open_rock := 0
+		for i in range(m.nat.size()):
+			count[m.nat[i]] += 1
+			if m.nat[i] >= Gen.NAT_ROCK and m.block[i] == 0:
+				open_rock += 1
+		ok(count[Gen.NAT_GULLY] + count[Gen.NAT_ROCK] + count[Gen.NAT_CRAG] > 60 and open_rock == 0, "%s: gullies and outcrops shape the ground, no rock face to walk through (%s, %d open)" % [str(s.kind), str(count), open_rock])
+		ok(m.nat == Gen.generate(s).nat, "%s: the same ground every visit" % str(s.kind))
+		var gone := {}
+		for pr in m.props:
+			if str(pr[0]).begins_with("vx_wd_") and not FileAccess.file_exists("res://assets/voxel/%s.json" % str(pr[0])):
+				gone[str(pr[0])] = true
+		ok(gone.is_empty(), "%s: every landform has a model %s" % [str(s.kind), str(gone.keys())])
+	ok(seen.size() >= 4, "land checked on %d kinds of wild site" % seen.size())
 
 func test_wild_maps():
 	var seen_kinds := {}

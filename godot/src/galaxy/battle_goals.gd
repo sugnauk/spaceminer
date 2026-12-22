@@ -23,6 +23,7 @@ extends RefCounted
 ## thru, mine, to}; e.bt.duel = {left: pylons by side, mine, over}. Ship keys:
 ## goal ("bomb", "tender", "pylon"), slot (a pylon's place).
 
+const Energy = preload("res://src/art/energy.gd")
 const FIRST := 14.0            # seconds into the second phase
 const GAP := [28.0, 45.0]
 const PAY := {"bombers": 0.9, "tender": 0.8, "pylon": 0.25, "flagship": 1.5}    # minutes of tier pay
@@ -452,6 +453,8 @@ func draw_voxel(v):
 		var f := 1.0 - clampf(float(m.t) / TORP_T, 0.0, 1.0)
 		var p: Vector2 = (m.a as Vector2).lerp(s.p, f * f)
 		v.add_light(p, 8.0, 90.0, Color("#ffb35a"), 2.0)
+		if g.strikes.on():
+			g.strikes.torpedo(v, p, ((s.p as Vector2) - m.a).angle(), Color("#ff8a3a"))
 		g.part(p, Vector2.from_angle(rng.randf() * TAU) * 14.0, 0.5, Color("#ffb35a"), 3.4, 1)
 	if not g.battle.live(e):
 		return
@@ -466,6 +469,37 @@ func draw_voxel(v):
 	for s in all(e):
 		if str(s.get("goal", "")) == "pylon":
 			v.add_light(s.p, 30.0, 120.0, _glow(str(s.ev_side)), 1.4)
+	if g.strikes.on():
+		_links(v, e, t)
+
+## The shield a flagship's pylons hold up, and the tender's repair beams.
+func _links(v, e: Dictionary, t: float):
+	for side in [str(e.att), str(e.def)]:
+		var ps := pylons(e, side)
+		var f := flagship_of(e, side)
+		if f.is_empty() or ps.is_empty() or not g.drawer.visible(f.p, 500.0):
+			continue
+		var tint: Color = v.energy(_glow(side))
+		var r: float = g.strikes.bubble(f, g.abilities._r(f) * 1.7)
+		for s in ps:
+			var to: Vector2 = f.p + ((s.p as Vector2) - f.p).normalized() * r * 0.85
+			Energy.beam(v, s.p, to, tint, t, 6.0, 30.0, "beam", 90000.0)
+		Energy.shell(v, f.p, r, tint, t, 14.0, (f.p as Vector2).y - r)   # behind her, so she stays in view
+	for q in _mends(e):
+		Energy.beam(v, q[0], q[1], v.energy(Color("#7fe0a8")), t, 4.0, 8.0, "beam", 90000.0)
+
+## [tender, ship] pairs being repaired.
+func _mends(e: Dictionary) -> Array:
+	var out: Array = []
+	for s in all(e):
+		if str(s.get("goal", "")) != "tender":
+			continue
+		var n := 0
+		for o in g.battle.ships(e, str(s.ev_side)):
+			if o != s and n < 5 and (o.p as Vector2).distance_to(s.p) < TENDER_R * 0.6 and float(o.hp) < g.combat.hp_cap(o) * 0.999:
+				n += 1
+				out.append([s.p, o.p])
+	return out
 
 func _glow(side: String) -> Color:
 	return g.factions.def(side).get("glow", COL)

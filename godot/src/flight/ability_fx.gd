@@ -1,7 +1,6 @@
 extends RefCounted
 ## How ship abilities look: yours (abilities.gd), the enemy's
-## (foe_abilities.gd), the ultimates (ultimates.gd) and the flagship shields
-## of a fleet battle (battle_goals.gd), all as voxel models on the ships' own
+## (foe_abilities.gd) and the ultimates (ultimates.gd), all as voxel models on the ships' own
 ## layer. Those modules keep the rules, the clocks and the lists of effects;
 ## this file only turns them into models each frame (draw_voxel, called by
 ## art/voxel_world.gd). The models are the energy kit (art/energy.gd) and the
@@ -67,7 +66,6 @@ func draw_voxel(v, w: Dictionary):
 	_abilities(v, w)
 	_foes(v, w)
 	_ults(v, w)
-	_goals(v)
 	for e in ([] if lite else sparks):
 		if g.drawer.visible(e.p, 20.0):
 			var k := float(e.t) / float(e.max)
@@ -590,35 +588,3 @@ func _spinal(v, e: Dictionary):
 		var side := dir.orthogonal() * wd * (1.0 if (i + sd) % 2 else -1.0)
 		Energy.bolt(v, p - dir * 130.0 + side, p + dir * 130.0 - side, v.energy(col, 0.2, _melt(minf(1.0, k * 2.0))), sd + i * 3, 1.3, 20.0, wd, p.y + 8.0)
 		v.add_light(p, 24.0, 320.0, col, 2.0 * k)
-
-# -------------------------------------------------- fleet battle objectives
-
-## The pylons feeding a flagship's shield, the shield, and tenders at work.
-func _goals(v):
-	var bg = g.bgoals
-	var e: Dictionary = g.battle.cur
-	if not g.battle.live(e) or int(e.wi) != int(g.S.current):
-		return
-	var ab = g.abilities
-	var sd := int(clock * 10.0)
-	for side in [str(e.att), str(e.def)]:
-		var ps: Array = bg.pylons(e, side)
-		var f: Dictionary = bg.flagship_of(e, side)
-		if f.is_empty() or ps.is_empty():
-			continue
-		var col: Color = bg._glow(side)
-		var r: float = ab._r(f) * 1.7
-		for s in ps:
-			var hub: Vector2 = (f.p as Vector2) + ((s.p as Vector2) - f.p).normalized() * r * 0.8
-			if g.drawer.view.grow(60.0).intersects(Rect2(s.p, Vector2.ZERO).expand(hub)):
-				Energy.bolt(v, s.p, hub, v.energy(col, 0.05), sd + int(s.id), 1.0, 42.0, 0.0, maxf(s.p.y, hub.y) + 6.0, 20.0)
-		if g.drawer.visible(f.p, r):
-			Energy.shell(v, f.p, r, v.energy(col, -0.05, 0.4), clock * 0.5, 14.0, f.p.y + 6.0)
-	for s in bg.all(e):
-		if str(s.get("goal", "")) != "tender" or not g.drawer.visible(s.p, 400.0):
-			continue
-		var n := 0
-		for o in g.battle.ships(e, str(s.ev_side)):
-			if o != s and n < 5 and (o.p as Vector2).distance_to(s.p) < bg.TENDER_R * 0.6 and float(o.hp) < g.combat.hp_cap(o) * 0.999:
-				n += 1
-				_sight(v, s.p, o.p, v.energy(Color("#4fe08a"), 0.0), 36.0, 0.5, 160.0)
