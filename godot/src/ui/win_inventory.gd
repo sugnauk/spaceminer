@@ -312,12 +312,7 @@ class LootPanel extends Control:
 		dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(dim)
 		panel = PanelContainer.new()
-		var psb := StyleBoxFlat.new()
-		psb.bg_color = Color(0.03, 0.05, 0.08, 0.97)
-		psb.border_color = Color("#f6e3a6")
-		psb.set_border_width_all(2)
-		psb.set_corner_radius_all(6)
-		psb.set_content_margin_all(12)
+		var psb := Style.panel(Style.NEON, 12.0)
 		panel.add_theme_stylebox_override("panel", psb)
 		panel.custom_minimum_size = Vector2(pw, 0)
 		add_child(panel)

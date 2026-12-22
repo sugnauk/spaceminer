@@ -59,7 +59,15 @@ func _setup():
 	g.personal.st().grenades = 2
 	_corp()
 
-## A corporation under way: stock, installations and trade routes to look at.
+## Two trade routes under way.
+func _routes():
+	var g = game
+	for p in g.trade.ports().slice(0, 2):
+		var r: Dictionary = g.trade.open_route(int(g.S.current), int(p.wi), int(p.k))
+		if not r.is_empty():
+			r.merge({"t": 40.0, "trips": 7, "earned": 8400.0, "goods": 5}, true)
+
+## A corporation under way: stock, installations and freighters to look at.
 func _corp():
 	var g = game
 	for i in [1, 2, 9, 14, 15, 32, 33, 34, 37]:
@@ -69,10 +77,6 @@ func _corp():
 		g.world().structures.append({"key": k, "p": Vector2(400, 300), "recipe": "auto", "prog": 0.6, "busy": "", "status": "Refined iron, 60%" if k == "refinery" else "Idle", "built": 0.0})
 	g.S.unlocked = maxi(int(g.S.unlocked), 3)
 	g.trade.st().freighters = 4
-	for p in g.trade.ports().slice(0, 2):
-		var r: Dictionary = g.trade.open_route(int(g.S.current), int(p.wi), int(p.k))
-		if not r.is_empty():
-			r.merge({"t": 40.0, "trips": 7, "earned": 8400.0, "goods": 5}, true)
 
 func _process(_dt: float) -> bool:
 	frame += 1
@@ -134,6 +138,8 @@ func _process(_dt: float) -> bool:
 		wait = 40
 		return false
 	elif pg.begins_with("fac:"):
+		if pg == "fac:trade":
+			_routes()
 		ui.dip_page(pg.trim_prefix("fac:"))
 		ui.open("factions")
 	elif pg == "market":
