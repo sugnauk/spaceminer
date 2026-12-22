@@ -29,6 +29,11 @@ var sparks: Array = []       # {p, v, t, max, col}
 var puffs: Array = []        # {p, h, t, max, sc, col}: col null for plain smoke
 var last := -1.0
 var clock := 0.0
+## Zoomed far out, or with this many effects going at once, small parts are
+## left out: chips, smoke, the comets round a well, the cage of a wind-up.
+const LITE_ZOOM := 0.55
+const LITE_N := 26
+var lite := false
 
 func _init(game):
 	g = game
@@ -54,16 +59,20 @@ func draw_voxel(v, w: Dictionary):
 	var dt := clampf(now - last, 0.0, 0.1) if last >= 0.0 else 0.0
 	last = now
 	clock = now
+	var ab = g.abilities
+	var fe = g.foeab
+	lite = float(g.zoom) < LITE_ZOOM or ab.rings.size() + ab.domes.size() * 2 + ab.wells.size() * 2 + ab.arcs.size() / 3.0 \
+		+ fe.winding.size() + fe.flak.size() * 2 + fe.wells.size() * 2 + fe.shell.size() + fe.shots.size() / 2.0 > LITE_N
 	_step(dt)
 	_abilities(v, w)
 	_foes(v, w)
 	_ults(v, w)
 	_goals(v)
-	for e in sparks:
+	for e in ([] if lite else sparks):
 		if g.drawer.visible(e.p, 20.0):
 			var k := float(e.t) / float(e.max)
 			Energy.mid(v, "vx_fx_spark", e.p, 8.0 + 14.0 * sin(k * PI), k * 9.0 + e.p.x, 0.45 + 0.75 * k, v.energy(e.col, 0.0, 1.0 - k if k < 0.3 else 0.0), e.p.y + 8.0)
-	for e in puffs:
+	for e in ([] if lite else puffs):
 		if g.drawer.visible(e.p, 30.0):
 			Energy.puff(v, e.p, 1.0 - float(e.t) / float(e.max), float(e.sc), v.energy(e.col) if e.col != null else NONE, float(e.h), e.p.y - 2.0)
 
@@ -141,6 +150,9 @@ func _sight(v, a: Vector2, b: Vector2, tint: Color, gap := 60.0, sc := 0.8, spee
 ## Energy winding up on a hull of half length r at p: a cage of plasma closes
 ## in on it, lightning licks across, and a ball swells at c.
 func _wind(v, p: Vector2, r: float, c: Vector2, f: float, col: Color, ball: float, up := 0.0):
+	if lite and r < 60.0:
+		Energy.orb(v, c, maxf(ball, 5.0 + 6.0 * f), v.energy(col, 0.15 * f), clock, 9.0 + up, c.y + 4.0)
+		return
 	Energy.shell(v, p, r * (1.6 - 0.55 * f), v.energy(col, -0.15, 0.85 - 0.4 * f), clock * (1.0 + 2.0 * f), 6.0 + up, p.y + 2.0)
 	var sd := int(clock * 16.0)
 	for i in range(1 + int(f * 3.0)):
@@ -157,7 +169,7 @@ func _well(v, p: Vector2, r: float, u: float, col: Color):
 		return
 	var open := smoothstep(0.0, 0.12, u)
 	Energy.loop(v, "hole", p, 16.0, clock * (1.2 + 2.0 * u), (r * 0.62) / Energy.HOLE_R * open * (1.0 - 0.25 * u), clock, v.energy(col, -0.15), p.y - r)
-	for i in range(10):
+	for i in range(3 if lite else 10):
 		var k := fposmod(clock * (0.7 + 0.5 * u) + i * 0.1, 1.0)
 		var a := i * 2.399 + k * 3.0 + clock * 0.4
 		var rr := lerpf(r * 1.05, r * 0.2, k)
@@ -438,7 +450,7 @@ func _flak(v, p: Vector2, r: float, k: float, col: Color):
 	if not g.drawer.visible(p, r):
 		return
 	Energy.loop(v, "halo", p, 6.0, clock * 0.5, r / Energy.HALO_R, clock, v.energy(col, -0.05, 0.35 + 0.6 * (1.0 - k)), p.y - r)
-	for i in range(7):
+	for i in range(3 if lite else 7):
 		# each spot goes off three times a second, somewhere new each time
 		var n := clock * 2.8 + i / 7.0
 		var sd := hash(int(n) * 13 + i * 101)

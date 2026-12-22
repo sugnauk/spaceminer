@@ -250,9 +250,12 @@ void fragment() {
 				// exact voxels: the ray spans heights zout..zin inside this cell
 				int z0 = int(floor(zin - 1e-4));
 				int z1 = int(floor(max(zout, 0.0)));
+				// nothing in this column, or the ray passes over it: one look, not four
+				vec4 top = cutting ? vec4(1.0) : cell(TEXTURE, c, size);
+				bool over = top.a < 0.5 || (!cutting && float(z1) >= top.r * 255.0);
 				for (int zz = 0; zz < 4; zz++) {
 					int z = z0 - zz;
-					if (z < z1 || z < 0) break;
+					if (over || z < z1 || z < 0) break;
 					int m = vox(TEXTURE, c, z, size);
 					if (melt > 0.0 && m > 0 && hash(vec2(c) + float(z) * 7.31) < melt) m = 0;
 					if (cutting) {

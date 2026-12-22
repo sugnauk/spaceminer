@@ -157,20 +157,20 @@ func put(name: String, pos: Vector2, angle: float, scale := 1.0, tint := Color(0
 	var atlas: bool = s.get("volume_atlas", false)
 	if atlas:
 		tint.g = 1.0              # tells the shader the texture is a volume atlas
-	put_tex(s.tex, pos, angle, scale, tint, float(s.get("depth", 32)), lift, order, float(s.w) if atlas else -1.0)
+	put_tex(s.tex, pos, angle, scale, tint, float(s.get("depth", 32)), lift, order, float(s.w) if atlas else -1.0, s.get("disc"))
 
-func put_tex(t: Texture2D, pos: Vector2, angle: float, scale := 1.0, tint := Color(0, 0, 0, 1), zmax := 32.0, lift := 0.0, order = null, map_w := -1.0):
+func put_tex(t: Texture2D, pos: Vector2, angle: float, scale := 1.0, tint := Color(0, 0, 0, 1), zmax := 32.0, lift := 0.0, order = null, map_w := -1.0, disc = null):
 	if pos.y < gone_y:
 		return
 	var p := pos - Vector2(0, lift * view_tan)
-	queue.append([float(order) if order != null else pos.y, t, p, angle, scale, tint, zmax, map_w])
+	queue.append([float(order) if order != null else pos.y, t, p, angle, scale, tint, zmax, map_w, disc])
 
 ## Ground pass: drawn before everything else, grouped by texture so quads
 ## that share a texture go out in one draw call. Used for rocks when zoomed
 ## out, where their exact overlap order cannot be seen.
 var ground: Array = []
 func put_ground(t: Texture2D, pos: Vector2, angle: float, tint: Color, zmax: float):
-	ground.append([t.get_rid().get_id(), t, pos, angle, 1.0, tint, zmax, -1.0])
+	ground.append([t.get_rid().get_id(), t, pos, angle, 1.0, tint, zmax, -1.0, null])
 
 var drawn := 0              # voxel quads drawn last frame (dev stats)
 var switches := 0           # texture changes between them (each one is a new draw call)
@@ -204,11 +204,37 @@ func _flush():
 		draw_set_transform(q[2], q[3])
 		# alpha: 1 - flash / 2, or under 0.495 a cut-open hull (cut())
 		var a := 1.0 - clampf(tint.b, 0.0, 1.0) * 0.5 if tint.a > 0.999 else clampf(tint.a, 0.0, 0.999) * 0.49
+		if q[8] != null:
+			_draw_disc(t, ts, q[8], zmax * view_tan, q[3], u, Color(tint.r, tint.g, zmax / 255.0, a))
+			continue
 		draw_texture_rect_region(t, Rect2((src.position - ts / 2.0) * u, src.size * u), src,
 			Color(tint.r, tint.g, zmax / 255.0, a))
 	draw_set_transform(Vector2.ZERO)
 	unique = seen.size()
 	queue.clear()
+
+## A big round effect (json "disc": inner and outer radius in texels): only
+## the ring its voxels can show in is drawn, not the square round it. Its
+## voxels show up to `reach` texels up the screen, so the ring sits half way
+## there and is half of that wider both ways.
+const DISC_N := 14
+func _draw_disc(t: Texture2D, ts: Vector2, disc: Array, reach: float, a: float, u: float, col: Color):
+	var c := ts * 0.5 + Vector2(-sin(a), -cos(a)) * reach * 0.5
+	var ro := (float(disc[1]) + reach * 0.5) / cos(PI / DISC_N)
+	var ri := maxf(0.0, float(disc[0]) - reach * 0.5)
+	var full := t.get_size()
+	var pts := PackedVector2Array()
+	var uvs := PackedVector2Array()
+	var idx := PackedInt32Array()
+	for i in range(DISC_N):
+		var d := Vector2.from_angle(TAU * i / DISC_N)
+		for p in [c + d * ro, c + d * ri]:
+			pts.append((p - ts * 0.5) * u)
+			uvs.append(p / full)
+		var o := i * 2
+		var n := (i + 1) % DISC_N * 2
+		idx.append_array([o, n, o + 1, n, n + 1, o + 1])
+	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), idx, pts, PackedColorArray([col]), uvs, PackedInt32Array(), PackedFloat32Array(), t.get_rid())
 
 ## Source region (texels) a quad must cover for a sprite with data map
 ## size ts drawn at angle a. The shader marches each pixel's ray from the
