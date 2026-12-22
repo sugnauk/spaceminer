@@ -1851,6 +1851,32 @@ func test_orbit_junk():
 	g.S.play_time = float(g.S.play_time) + J.RESPAWN + 1.0
 	J.prune()
 	ok(J.left(f0) == f0.pieces.size(), "debris drifts back in later")
+	# a working satellite: held off at first, then theft
+	var up: Array = J.live(0)
+	ok(not up.is_empty() and J.in_service(up[0]), "a working satellite flies near the station")
+	var sid := str(up[0].id)
+	g.S.player = up[0].p + Vector2(0, 50)
+	g.S.velocity = Vector2(300, 0)
+	for i in range(120):
+		sv.step(1.0 / 30.0, true, false)
+	ok(J.in_service(up[0]), "firing as you fly past does nothing to it")
+	g.S.velocity = Vector2.ZERO
+	sv.step(0.0, false, false)
+	for i in range(int((J.GRACE - 0.5) * 30.0)):
+		sv.step(1.0 / 30.0, true, false)
+	ok(J.in_service(up[0]), "the beam holds off with a warning first")
+	var crimes: Array = []
+	var hear := func(c): crimes.append(str(c.kind))
+	g.bus.crime.connect(hear)
+	sv.st().rack = {}
+	for i in range(1200):
+		if not sv.stripped(sid):
+			sv.step(1.0 / 30.0, true, false)
+	g.bus.crime.disconnect(hear)
+	ok(sv.stripped(sid) and crimes == ["sat_theft"], "holding on steals it, one crime (%s)" % str(crimes))
+	ok(sv.st().rack.size() == 2, "it holds two good parts")
+	ok(int(g.authority.penalty("sat_theft", 0)[0]) == 1 and g.authority.penalty("sat_theft", g.universe.outlaw_si()).is_empty(), "wanted 1 under Concord law, legal at Gallows Rock")
+	g.law.set_wanted(0, 0)
 	# the clearance job
 	var o := {"id": 9950, "faction": "concord", "kind": "salvage", "res": -1, "n": 0, "planet": -1, "sector": -1, "key": "", "tier": 0, "sweep": 1}
 	var rw := {"credits": 0.0, "items": {}, "rep": 1.0}

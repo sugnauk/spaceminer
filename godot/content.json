@@ -6361,7 +6361,7 @@
   {
    "key": "sat10",
    "name": "Deorbiter",
-   "desc": "Cut up 10 dead satellites.",
+   "desc": "Cut up 10 satellites.",
    "cat": "Salvage & exploration",
    "tier": "bronze",
    "metric": "satellites",
@@ -11396,6 +11396,10 @@
      0,
      0
     ],
+    "sat_theft": [
+     1,
+     0
+    ],
     "trespass": [
      0,
      500
@@ -11474,6 +11478,10 @@
     ],
     "salvage": [
      0,
+     0
+    ],
+    "sat_theft": [
+     1,
      0
     ],
     "trespass": [
@@ -11557,6 +11565,10 @@
      0,
      0
     ],
+    "sat_theft": [
+     1,
+     0
+    ],
     "trespass": [
      0,
      300
@@ -11634,6 +11646,10 @@
     ],
     "salvage": [
      0,
+     0
+    ],
+    "sat_theft": [
+     1,
      0
     ],
     "trespass": [
@@ -11715,6 +11731,10 @@
      1,
      0
     ],
+    "sat_theft": [
+     1,
+     0
+    ],
     "trespass": [
      2,
      0
@@ -11792,6 +11812,10 @@
      0,
      0
     ],
+    "sat_theft": [
+     0,
+     0
+    ],
     "trespass": [
      0,
      0
@@ -11866,6 +11890,10 @@
      0
     ],
     "salvage": [
+     0,
+     0
+    ],
+    "sat_theft": [
      0,
      0
     ],

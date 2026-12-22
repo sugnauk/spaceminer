@@ -69,7 +69,7 @@ ACHIEVEMENTS_V27 = [
  # salvage and exploration
  _a("salvage10", "Scrap hand", "Strip 10 wrecks.", "Salvage & exploration", "bronze", "salvaged", 10),
  _a("salvage100", "Boneyard king", "Strip 100 wrecks.", "Salvage & exploration", "silver", "salvaged", 100),
- _a("sat10", "Deorbiter", "Cut up 10 dead satellites.", "Salvage & exploration", "bronze", "satellites", 10),
+ _a("sat10", "Deorbiter", "Cut up 10 satellites.", "Salvage & exploration", "bronze", "satellites", 10),
  _a("debris100", "Orbital janitor", "Cut up 100 satellites and pieces of orbital debris.", "Salvage & exploration", "silver", "debris", 100),
  _a("box1", "Last words", "Recover a black box.", "Salvage & exploration", "bronze", "boxes", 1),
  _a("box10", "Flight recorder", "Recover 10 black boxes.", "Salvage & exploration", "silver", "boxes", 10),

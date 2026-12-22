@@ -10,13 +10,17 @@ extends RefCounted
 ##    electronics and hold a component for the salvage rack, plates and
 ##    trusses are plain metal, a propellant tank tops up your thrusters.
 ##  * Working satellites, lights blinking, ride near the station in space
-##    somebody looks after. They are scenery: the beam leaves them alone.
+##    somebody looks after. The beam cuts them too, for better parts, but that
+##    is theft ("sat_theft", law.gd): it wants you hovering, and holds off for
+##    GRACE seconds with a warning first (may_cut). The owner puts up a new one
+##    after RESPAWN.
 ##  * Fields are charted by a scanner ping (explore.gd) or by flying close,
 ##    and then show on the minimap.
 ##  * Debris clearance: a salvage job (jobs.gd) with `sweep` set puts its own
 ##    field at the job's site; the job is done when every piece is cut up.
 ##
-## Hulk ids: "junk:<planet>:<field>:<piece>", or "junk:j<job id>:<piece>".
+## Hulk ids: "junk:<planet>:<field>:<piece>", "junk:j<job id>:<piece>",
+## or "junk:<planet>:live:<n>" for a working satellite.
 ## How far a piece is cut lives with the other hulks in S.salvage.hulks.
 ## State: S.junk {seen: {field id: true}, sats: satellites cut, bits: pieces cut}.
 ## Models: art/voxel/pipeline/orbital.py (vx_junk_*).
@@ -54,6 +58,14 @@ const KINDS := {
 	"hab": {"name": "Broken station module", "units": 3.0, "time": 7.0, "mix": PLATE},
 	"arc": {"name": "Station ring section", "units": 3.0, "time": 7.0, "mix": PLATE},
 }
+## Working satellites: nothing in them is broken yet.
+const LIVE_KINDS := {
+	"comms": {"name": "Comms satellite", "units": 5.0, "time": 12.0, "mix": WIRED, "parts": ["array", "cells"], "box": 0.5, "sat": true},
+	"eye": {"name": "Observation satellite", "units": 5.0, "time": 13.0, "mix": WIRED, "parts": ["sensor", "cells"], "box": 0.6, "sat": true},
+	"weather": {"name": "Weather satellite", "units": 4.5, "time": 11.0, "mix": WIRED, "parts": ["sensor", "cells"], "box": 0.4, "sat": true},
+}
+const GRACE := 2.5                # hold the beam this long before it bites a working one
+const HOVER := 60.0               # and fly slower than this
 const BITS := 6                   # vx_junk_bit_0..5
 const LIVE := ["comms", "eye", "weather"]
 ## Fields and working satellites per security level.
@@ -66,6 +78,9 @@ var cache_seed := -1
 var job_cache := {}               # job id -> its field
 var last_wi := -1
 var see_t := 0.0
+var grace := 0.0                  # how long the beam has been held on grace_id
+var grace_id := ""
+var warn_t := -99.0
 
 func _init(game):
 	g = game
@@ -98,11 +113,15 @@ func _world(wi: int) -> Dictionary:
 		cache[wi] = _make(wi)
 	return cache[wi]
 
+## What a kind of piece gives.
+func info(kind: String) -> Dictionary:
+	return LIVE_KINDS[kind] if LIVE_KINDS.has(kind) else KINDS[kind]
+
 ## The debris fields at a planet: [{id, p, r, pieces, bits}].
 func fields(wi: int) -> Array:
 	return _world(wi).fields
 
-## Working satellites at a planet: [{kind, p, a, av, t}].
+## Working satellites at a planet, as hulks with `live` set.
 func live(wi: int) -> Array:
 	return _world(wi).live
 
@@ -126,7 +145,9 @@ func _make(wi: int) -> Dictionary:
 		r.seed = wi * 4513 + i * 977 + 3301
 		var p := _spot(wi, r, taken, i < 2)
 		taken.append(p)
-		up.append({"kind": LIVE[(wi + i) % LIVE.size()], "p": p, "a": r.randf() * TAU, "av": r.randf_range(0.02, 0.05), "t": r.randf() * 2.0})
+		var kind: String = LIVE[(wi + i) % LIVE.size()]
+		up.append({"id": "junk:%d:live:%d" % [wi, i], "kind": kind, "name": str(LIVE_KINDS[kind].name), "model": "vx_junk_sat_%s_off" % kind, "deep": false,
+			"live": true, "p": p, "a": 0.0, "a0": r.randf() * TAU, "av": r.randf_range(0.02, 0.05), "t": r.randf() * 2.0})
 	return {"fields": out, "live": up}
 
 ## What already stands in this planet's space.
@@ -249,7 +270,39 @@ func hulks(wi: int) -> Array:
 		for h in f.pieces:
 			if not g.salvage.stripped(str(h.id)):
 				out.append(_turned(h))
+	for h in live(wi):
+		if not g.salvage.stripped(str(h.id)):
+			out.append(_turned(h))
 	return out
+
+## Is this a working satellite nobody has cut into yet?
+func in_service(h: Dictionary) -> bool:
+	return h.has("live") and (g.salvage.hulk_state(str(h.id)).cut as Array).is_empty() and not g.salvage.stripped(str(h.id))
+
+## What stealing a satellite here costs: "Wanted 1", "Legal"...
+func theft_text() -> String:
+	return g.authority.penalty_text("sat_theft", g.db.system_of(int(g.S.current)))
+
+## May the beam bite this hulk? A working satellite takes a steady hand and
+## GRACE seconds, so nobody becomes a thief by firing past one.
+func may_cut(h: Dictionary, dt: float) -> bool:
+	if h.is_empty() or not in_service(h):
+		grace = 0.0
+		return true
+	if (g.S.velocity as Vector2).length() > HOVER:
+		grace = 0.0
+		return false
+	if str(h.id) != grace_id:
+		grace_id = str(h.id)
+		grace = 0.0
+	grace += dt
+	if grace >= GRACE:
+		return true
+	if float(g.time) - warn_t > 8.0:
+		warn_t = float(g.time)
+		var law := theft_text()
+		g.notify("This satellite is in service. Keep holding to steal it%s" % ("" if law == "Legal" else " (%s if anyone sees)" % law), Color("#ffb347"))
+	return false
 
 ## The piece with this id, or {}.
 func piece(id: String) -> Dictionary:
@@ -264,6 +317,9 @@ func piece(id: String) -> Dictionary:
 		return f.pieces[int(a[2])] if not f.is_empty() and int(a[2]) < f.pieces.size() else {}
 	if a.size() != 4 or int(a[1]) < 0 or int(a[1]) >= g.db.planets.size():
 		return {}
+	if a[2] == "live":
+		var up := live(int(a[1]))
+		return up[int(a[3])] if int(a[3]) < up.size() else {}
 	var fs := fields(int(a[1]))
 	if int(a[2]) >= fs.size() or int(a[3]) >= fs[int(a[2])].pieces.size():
 		return {}
@@ -271,7 +327,7 @@ func piece(id: String) -> Dictionary:
 
 ## A piece is cut up (salvage.gd _stripped).
 func on_stripped(h: Dictionary):
-	var d: Dictionary = KINDS[h.kind]
+	var d := info(str(h.kind))
 	var s := st()
 	s.bits = int(s.bits) + 1
 	if d.has("sat"):
@@ -280,7 +336,7 @@ func on_stripped(h: Dictionary):
 			g.codex.discover("place_satellite")
 	elif g.get("codex") != null:
 		g.codex.discover("place_debris")
-	var msg := "%s cut up" % str(h.name)
+	var msg := "%s %s" % [str(h.name), "stolen for parts" if h.has("live") else "cut up"]
 	if d.has("fuel"):
 		g.S.fuel = minf(g.fuel.cap(), float(g.S.fuel) + g.fuel.cap() * float(d.fuel))
 		msg += ": what was left in it topped up your thrusters"
@@ -360,8 +416,12 @@ func draw_voxel(v, wi: int):
 	for s in live(wi):
 		if not d.visible(s.p, 90.0) or d.behind(s.p):
 			continue
+		if not in_service(s):
+			if not g.salvage.stripped(str(s.id)):
+				g.salvage.put_hulk(v, _turned(s))
+			continue
 		var on: bool = fmod(t + float(s.t), 2.0) < 0.25
-		v.put("vx_junk_sat_%s_%s" % [s.kind, "on" if on else "off"], s.p, float(s.a) + t * float(s.av), 1.0)
+		v.put("vx_junk_sat_%s_%s" % [s.kind, "on" if on else "off"], s.p, float(_turned(s).a), 1.0)
 		if on:
 			v.add_light(s.p, 24.0, 60.0, Color(1.0, 0.3, 0.25), 1.2)
 
@@ -371,5 +431,6 @@ func draw(dr, wi: int):
 		if float(g.zoom) < 0.55 and dr.visible(f.p, 200.0) and me.distance_to(f.p) > 400.0:
 			dr.label(f.p + Vector2(0, -float(f.r) - 20.0), "DEBRIS FIELD  //  %d TO CUT" % left(f), COL, 8)
 	for s in live(wi):
-		if dr.visible(s.p, 80.0) and me.distance_to(s.p) < 220.0:
-			dr.label(s.p + Vector2(0, 62), "SATELLITE  //  IN SERVICE", Color("#7fd3ff"), 8)
+		if dr.visible(s.p, 80.0) and me.distance_to(s.p) < 220.0 and in_service(s):
+			var law := theft_text()
+			dr.label(s.p + Vector2(0, 62), "%s  //  IN SERVICE%s" % [str(s.name).to_upper(), "" if law == "Legal" else "  //  THEFT: " + law.to_upper()], Color("#7fd3ff"), 8)

@@ -262,7 +262,7 @@ func components_left(id: String) -> int:
 
 ## What a hulk gives: {units, time, mix} and, for junk, its own parts.
 func def(id: String) -> Dictionary:
-	return g.junk.KINDS[g.junk.piece(id).kind] if g.junk.is_junk(id) and not g.junk.piece(id).is_empty() else HULL
+	return g.junk.info(str(g.junk.piece(id).kind)) if g.junk.is_junk(id) and not g.junk.piece(id).is_empty() else HULL
 
 func comps(id: String) -> int:
 	return (def(id).get("parts", []) as Array).size() if g.junk.is_junk(id) else COMPONENTS
@@ -319,6 +319,7 @@ func target_hulk() -> Dictionary:
 	var me: Vector2 = g.S.player
 	var best := {}
 	var bd := BEAM_RANGE
+	var spare := {}          # a working satellite, only when nothing else is in reach
 	for h in hulks(int(g.S.current)):
 		if me.distance_to(h.p) > BEAM_RANGE + 200.0 or stripped(str(h.id)):
 			continue
@@ -328,10 +329,12 @@ func target_hulk() -> Dictionary:
 		var d := me.distance_to(block_pos(h, i))
 		if d < BEAM_RANGE and str(h.id) == cut_id and beaming:
 			return h
-		if d < bd:
+		if d < BEAM_RANGE and g.junk.in_service(h):
+			spare = h
+		elif d < bd:
 			bd = d
 			best = h
-	return best
+	return best if not best.is_empty() else spare
 
 ## Voxels a second the scraper takes off a hulk with this hull.
 func scrape_rate(h: Dictionary) -> float:
@@ -352,7 +355,7 @@ func scrape(h: Dictionary, i: int):
 	# the system's authority (the Swarm owns every wreck in its space)
 	# (a clearance job comes with its licence)
 	if hs.cut.is_empty() and g.get("law") != null and not h.has("job"):
-		g.law.report("salvage", int(g.S.current), g.S.player)
+		g.law.report("sat_theft" if h.has("live") else "salvage", int(g.S.current), g.S.player)
 	hs.cut.append(i)
 	var b := blocks(str(h.model))
 	var s := st()
@@ -569,6 +572,8 @@ func step(dt: float, trigger: bool, docked: bool):
 			full_warned = float(g.time)
 			g.notify("Hold full: sell or unload reclaimed material to keep scraping", Color("#ffb347"))
 		h = {}
+	if not g.junk.may_cut(h, dt):
+		h = {}
 	if h.is_empty():
 		cut_t = 0.0
 		return
@@ -618,6 +623,8 @@ func _label_junk(dr, wi: int):
 	var best := {}
 	var bd := BEAM_RANGE + 100.0
 	for h in g.junk.hulks(wi):
+		if g.junk.in_service(h):
+			continue          # it has a label of its own
 		var d: float = me.distance_to(h.p) if not (beam_on and str(h.id) == cut_id) else 0.0
 		if d < bd:
 			bd = d
@@ -630,5 +637,5 @@ func career_lines() -> Array:
 	var s := st()
 	return ["Salvage", "Salvage rating of this ship: %s" % ("none" if not can_salvage() else "x%.1f" % rating()), "Hull blocks scraped %d  //  material reclaimed %d" % [int(s.get("blocks", 0)), int(s.get("reclaimed", 0))],
 		"Components stripped %d  //  rare tech %d  //  blueprints %d of %d" % [int(s.stripped), int(s.rare), s.bps.size(), gear_recipes().size()],
-		"Dead satellites cut up %d  //  pieces of debris %d" % [int(g.junk.st().sats), int(g.junk.st().bits) - int(g.junk.st().sats)],
+		"Satellites cut up %d  //  pieces of debris %d" % [int(g.junk.st().sats), int(g.junk.st().bits) - int(g.junk.st().sats)],
 		"In the rack: %s CR of parts and %d black boxes (sold when you dock)" % [g.fmt(rack_value() - BLACK_BOX_VALUE * int(s.boxes)), int(s.boxes)]]

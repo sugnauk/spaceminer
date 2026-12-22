@@ -3,7 +3,7 @@ extends SceneTree
 ## ship cutting it up, and a satellite still in service.
 ##   godot --path godot -s res://tools/junk_shot.gd -- out_dir [planet] [field] [zoom] [views]
 ## views: comma list of field, cut (the beam at work on the satellite), live
-## (a working satellite) and wide (zoomed out). Run under xvfb-run.
+## (a working satellite), steal (the beam on it) and wide (zoomed out). Run under xvfb-run.
 
 var game: Node
 var frame := 0
@@ -21,10 +21,10 @@ class Late extends Node:
 		tool.late()
 
 func late():
-	if views.is_empty() or views[0] != "cut" or n == 0:
+	if views.is_empty() or not views[0] in ["cut", "steal"] or n == 0:
 		return
 	var sv = game.salvage
-	var h: Dictionary = sv.hulk(str(game.junk.fields(wi)[fi].pieces[0].id))
+	var h: Dictionary = sv.hulk(str((game.junk.fields(wi)[fi].pieces[0] if views[0] == "cut" else game.junk.live(wi)[0]).id))
 	if h.is_empty():
 		return
 	var i: int = sv.nearest_block(h, game.S.player)
@@ -80,7 +80,7 @@ func _process(_dt: float) -> bool:
 		"cut":
 			g.S.player = f.pieces[0].p + Vector2(75, 75)
 			g.S.facing = -2.4
-		"live":
+		"live", "steal":
 			var up: Array = g.junk.live(wi)
 			if not up.is_empty():
 				g.S.player = up[0].p + Vector2(-60, 90)
