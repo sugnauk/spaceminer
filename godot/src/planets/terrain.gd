@@ -52,7 +52,7 @@ func _init(m: Dictionary, look: Dictionary):
 	map = m
 	# the bound is in texels (heights times RES; put_tex caps it at 255); the
 	# voxel shader marches up to 320 cells, enough for a city's lowest level
-	ZMAX = minf(255.0, maxf(64.0, Gen.BASE_H + Gen.MAX_LV * Gen.LEVEL_H + 8.0) * RES)
+	ZMAX = minf(255.0, maxf(64.0, Gen.BASE_H + Gen.MAX_LV * Gen.LEVEL_H + (43.0 if m.has("nat") else 8.0)) * RES)
 	cols = ceili(float(Gen.W) / CHUNK)
 	rows = ceili(float(Gen.H) / CHUNK)
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -63,7 +63,7 @@ func _init(m: Dictionary, look: Dictionary):
 	for y in range(Gen.H):
 		for x in range(Gen.W):
 			var i := y * Gen.W + x
-			img.set_pixel(x, y, Color8(int(m.lv[i]), int(m.ramp[i]), int(m.surf[i]), 255))
+			img.set_pixel(x, y, Color8(int(m.lv[i]), int(m.ramp[i]), int(m.surf[i]), 255 - int(m.nat[i]) if m.has("nat") else 255))
 	tiles_tex = ImageTexture.create_from_image(img)
 
 ## Material ids are the palette rows of voxlib.MATERIALS (art/voxel/pipeline).
@@ -177,6 +177,15 @@ func _make(c: Vector2i) -> Dictionary:
 		pr.append(Vector4.ZERO)
 	mt.set_shader_parameter("pads", pr)
 	mt.set_shader_parameter("pad_n", mini(16, (map.pads as Array).size()))
+	mt.set_shader_parameter("natural", 1 if map.has("nat") else 0)
+	if map.has("nat"):
+		var nh: Array = Gen.NAT_H
+		var bed: Array = Gen.wild_depth().BED.get(str(map.style), [9, 9, 126, 0.1])
+		mt.set_shader_parameter("nat_h", Vector4(nh[1], nh[2], nh[3], nh[4]))
+		mt.set_shader_parameter("m_bed", int(bed[0]))
+		mt.set_shader_parameter("m_bed2", int(bed[1]))
+		mt.set_shader_parameter("m_out", int(bed[2]))
+		mt.set_shader_parameter("bed_k", float(bed[3]))
 	# v0.94 cyberpunk capitals: metal deck, dark pads with glowing marks
 	var deck := str(map.get("kind", "")) == "city"
 	mt.set_shader_parameter("deck", 1 if deck else 0)

@@ -6,7 +6,8 @@ extends SceneTree
 ## room key and room tiles. hangar: HULL is a hull key ("-" = the starter)
 ## and x, y are deck tiles; add "home" to the hull (skiff+home) for your own
 ## hangar. claim: "own" is your own claim with every module on it, or give a
-## site key (drywell, greenfall); x and y are map tiles. zoom multiplies the on-foot zoom. Only the frames it saves are
+## site key (drywell, greenfall), or a wild site by kind and ground style
+## (camp+snow, cave+glass, ore+meadow); x and y are map tiles. zoom multiplies the on-foot zoom. Only the frames it saves are
 ## rendered, so a stop costs a few seconds on a software renderer.
 ## Add "bench" to print frame times.
 
@@ -63,6 +64,13 @@ func enter():
 					g.S.current = w
 					break
 			key = g.outposts.dev_full(int(g.S.current))
+		elif "+" in key:
+			var q := key.split("+")
+			for one in g.sites.all():
+				if bool(one.get("wild", false)) and str(one.kind) == q[0] and str(one.ground) == q[1]:
+					key = str(one.key)
+					break
+			g.S.current = g.sites.planet_of(g.sites.site(key))
 		g.sites.enter(key, 0, {"spot": "plot"} if what == "own" else {})
 		return
 	if mode == "hangar":
@@ -105,6 +113,8 @@ func _process(_dt: float) -> bool:
 			return false                # still loading
 		z0 = node.ZOOM if mode == "base" else node.zoom
 		node.hud.visible = false
+		if mode == "claim":
+			node._dev_storm = 0.0       # clear weather
 	since += 1
 	if at >= 0 and since == 4:
 		RenderingServer.render_loop_enabled = true
@@ -112,7 +122,7 @@ func _process(_dt: float) -> bool:
 	if at >= 0 and since < (27 if bench else (16 if mode == "claim" else 7)):
 		return false
 	if at >= 0:
-		var n: String = "%s_%s" % [mode, "_".join(stops[at])]
+		var n: String = "%s_%s" % [mode if mode != "claim" else what.replace("+", "_"), "_".join(stops[at])]
 		if bench:
 			print("%s  %.1f ms a frame, %d quads" % [n, (Time.get_ticks_usec() - t0) / 23000.0, node.vox.drawn])
 		root.get_texture().get_image().save_png("%s/%s.png" % [out, n])

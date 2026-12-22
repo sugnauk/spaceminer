@@ -1,0 +1,11 @@
+{
+ "name": "vx_wd_mouth",
+ "voxel": 1.5,
+ "w": 152,
+ "h": 36,
+ "pad": 1,
+ "depth": 66,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}
