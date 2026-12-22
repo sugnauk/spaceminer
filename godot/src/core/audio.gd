@@ -391,7 +391,7 @@ func zone() -> String:
 	var sc = g.get("scenes")
 	if sc != null and sc.in_mode():
 		# a derelict's life support is dead: it gets the hush of space
-		return "space" if str(sc.mode) == "derelict" else ""
+		return "space" if str(sc.mode) in ["derelict", "warbase"] else ""
 	return "space"
 
 func step_ambience(dt: float):

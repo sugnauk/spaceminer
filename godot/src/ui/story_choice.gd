@@ -1,6 +1,7 @@
 extends Node
 ## The card a story decision is made on (careers/story.gd pending() /
-## choose()): who is asking, what they say, and two options side by side, each
+## choose()): who is asking, what they say, and two options side by side (three when the question is
+## who to go to war with, careers/war_side.gd), each
 ## with everything it changes: standing with every faction, credits, and who
 ## flies with you next. It uses ui.modal, so the game waits while it is up and
 ## pads, Esc and the scale setting work as on the console card.
@@ -11,6 +12,7 @@ extends Node
 
 const Kit = preload("res://src/ui/page_kit.gd")
 const W := 330.0
+const W3 := 380.0                         # with three options
 const CALM := 1.2                         # seconds of quiet before it opens
 const SPACES := ["", "station_interior"]  # scenes it may open over by itself
 
@@ -23,7 +25,7 @@ func _init(game):
 	name = "StoryChoice"
 
 static func sig(q: Dictionary) -> String:
-	return "%s:%d" % [q.chain, int(q.step)]
+	return "%s:%d:%s" % [q.chain, int(q.step), str(q.get("stop", ""))]
 
 func calm() -> bool:
 	if g.smoke or g.paused or g.entrances.on() or g.ui == null or g.ui.blocking() or g.ui.win.visible or not (str(g.scenes.mode) in SPACES) or g.scenes.busy():
@@ -67,6 +69,8 @@ func open(q: Dictionary):
 	say.add_child(ui.lbl(str(q.who), 14, Kit.side_col(side)))
 	say.add_child(ui.lbl(str(q.from), 8, ui.C_DIM))
 	say.add_child(ui.wrap_lbl("\"%s\"" % str(q.line), 10, ui.C_TEXT, W * 2.0 - 96.0))
+	if str(q.get("note", "")) != "":
+		say.add_child(ui.lbl(str(q.note), 9, Color("#ffce69")))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	v.add_child(row)
@@ -80,20 +84,24 @@ func open(q: Dictionary):
 func _option(q: Dictionary, i: int) -> Control:
 	var ui = g.ui
 	var b: Dictionary = q.options[i]
+	var w := W if (q.options as Array).size() < 3 else W3
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", Kit.box(Color("#7fd0ff") if i == 0 else Color("#f6e3a6")))
+	p.add_theme_stylebox_override("panel", Kit.box(g.factions.color(str(b.war)) if b.has("war") else (Color("#7fd0ff") if i == 0 else Color("#f6e3a6"))))
 	p.size_flags_vertical = Control.SIZE_FILL
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
-	v.custom_minimum_size = Vector2(W, 0)
+	v.custom_minimum_size = Vector2(w, 0)
 	p.add_child(v)
 	v.add_child(ui.lbl(str(b.label), 12, Color.WHITE))
-	v.add_child(ui.wrap_lbl(str(b.text), 9, ui.C_TEXT, W))
+	v.add_child(ui.wrap_lbl(str(b.text), 9, ui.C_TEXT, w))
+	if b.has("war"):
+		for t in g.war.terms(str(b.war), b.get("stand", {})):
+			v.add_child(ui.wrap_lbl(("+  " if bool(t[1]) else "–  ") + str(t[0]), 9, Color("#8fe07a") if bool(t[1]) else Color("#ff8a7a"), w))
 	var gap := Control.new()
 	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(gap)
 	var chips := Kit.flow()
-	chips.custom_minimum_size.x = W
+	chips.custom_minimum_size.x = w
 	v.add_child(chips)
 	for e in g.story.effects(b):
 		chips.add_child(Kit.chip(ui, "%s %+d" % [e[0], int(e[1])], e[2]))

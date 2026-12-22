@@ -425,6 +425,8 @@ func complete(o: Dictionary):
 		g.twists.cleanup(o)       # a rival crew or reinforcements pull out
 	if g.sjobs.mine(o):
 		g.sjobs.cleanup(o)
+	if g.wjobs.mine(o):
+		g.wjobs.done(o)
 	g.earn(float(r.credits) + extra)
 	for k in r.items:
 		g.S.stock[int(k)] = int(g.S.stock[int(k)]) + int(r.items[k])

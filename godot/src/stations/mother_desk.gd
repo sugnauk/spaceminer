@@ -1,6 +1,7 @@
 extends RefCounted
 ## The counters aboard a mothership or a war base (mother_deck.gd):
-##   WarTable  the front and this fleet's own jobs, on the contract board
+##   WarTable  the front, this fleet's own jobs and the war room's contracts
+##             (careers/war_jobs.gd), on the contract board
 ##   Admiral   who commands her, your war rank, and orders that pay more and
 ##             come more often the higher it is
 ##   Harbour   quick repair, rearm and refuel of the ship in your berth
@@ -56,7 +57,7 @@ static func take(g, o: Dictionary) -> String:
 		return g.jobs.lock_text(o)
 	# the same work may be on the board: this order replaces it
 	for q in g.S.contracts.offers.duplicate():
-		if str(q.get("cbase", "")) == str(o.cbase):
+		if o.has("cbase") and str(q.get("cbase", "")) == str(o.cbase):
 			g.S.contracts.offers.erase(q)
 	g.S.contracts.offers.append(o)
 	return "" if g.economy.accept(int(o.id)) else "Not now"
@@ -64,7 +65,9 @@ static func take(g, o: Dictionary) -> String:
 # ------------------------------------------------------------------- panels
 
 class WarTable extends "res://src/stations/contract_board.gd".Board:
+	const Desk := preload("res://src/stations/mother_desk.gd")
 	var fac := ""
+	var war: Array = []
 
 	func _init(game, r):
 		fac = r.fac
@@ -77,12 +80,40 @@ class WarTable extends "res://src/stations/contract_board.gd".Board:
 		return "jobs"
 
 	func kiosk_tabs() -> Array:
-		return [["board", "THE FLEET'S WORK"], ["active", "ACTIVE"], ["front", "THE FRONT"]]
+		return [["board", "THE FLEET'S WORK"], ["war", "WAR ROOM"], ["active", "ACTIVE"], ["front", "THE FRONT"]]
 
 	func jobs() -> Array:
 		return super().filter(func(e): return str(e.get("fac", "")) == fac)
 
+	func war_room():
+		clear()
+		heading("WAR ROOM", str(room.info.name))
+		box.add_child(para("Work you won't find on any board. It pays %d%% more and it is harder than it sounds." % roundi((g.wjobs.PAY - 1.0) * 100.0), Style.DIM))
+		if war.is_empty():
+			war = g.wjobs.offers(fac)
+		if war.is_empty():
+			box.add_child(para("Nothing just now. Come back when the last job has settled.", Style.DIM))
+		for o in war:
+			var lock: String = g.jobs.lock_text(o)
+			box.add_child(section(str(o.cname).to_upper()))
+			box.add_child(para(str(o.text) + ".", Style.WHITE))
+			box.add_child(para(str(o.why), Style.DIM))
+			var bits: Array = [g.influence.sway_text(o, str(o.foe)), g.jobs.odds_text(o)].filter(func(x): return x != "")
+			if not bits.is_empty():
+				box.add_child(para(" · ".join(bits), Style.DIM))
+			action("Take it: %s" % g.ui.job_reward_text(o, true), func():
+				var why: String = Desk.take(g, o)
+				if why != "":
+					g.notify(why, Style.BAD)
+					return
+				g.audio.play("collect", Vector2.ZERO)
+				war.erase(o)
+				rebuild(), lock != "", lock, lock == "")
+
 	func rebuild():
+		if tab == "war":
+			war_room()
+			return
 		if tab != "front":
 			super()
 			heading("WAR TABLE", str(room.info.name))
@@ -101,6 +132,9 @@ class WarTable extends "res://src/stations/contract_board.gd".Board:
 			box.add_child(para("No fleet is on the move. It is quiet out there, for now.", Style.DIM))
 		box.add_child(section("WHERE THE GREAT SHIPS ARE"))
 		for m in g.mothers.all():
+			if g.wjobs.hidden(str(m.id)):
+				box.add_child(para("%s, %s: nobody knows. You are looking for her." % [m.name, m.sub], Style.DIM))
+				continue
 			box.add_child(para("%s, %s: %s" % [m.name, m.sub, g.conflicts.sname(int(m.si))], g.factions.color(str(m.fac)).lightened(0.3)))
 		for id in g.mothers.st().lost:
 			var f := str(id).get_slice(":", 1)
