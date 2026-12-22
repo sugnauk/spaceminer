@@ -1,11 +1,12 @@
 {
  "name": "vx_int_plant",
  "voxel": 1.5,
- "w": 10,
- "h": 10,
+ "w": 22,
+ "h": 22,
  "pad": 1,
- "depth": 13,
+ "depth": 30,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

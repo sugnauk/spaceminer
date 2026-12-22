@@ -1,11 +1,12 @@
 {
  "name": "vx_int_cover_barricade",
  "voxel": 1.5,
- "w": 26,
- "h": 8,
+ "w": 52,
+ "h": 19,
  "pad": 1,
- "depth": 14,
+ "depth": 29,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

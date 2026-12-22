@@ -422,23 +422,6 @@ def build_bunk():
     return m
 
 
-def build_cargo_box():
-    """One standard cargo container (12x12, 10 tall), livery-tinted orange."""
-    m = V.Model(14, 14, 11)
-    I._crate(m, -6, -6, 0, 6, 6, 10, "orange", edge="gunmetal2", top="orange2")
-    KI.face_cells(m, -4, 4, 3, 7, "white", j=1)
-    KI.face_cells(m, -3, 3, 4, 6, "dark", j=1)
-    m.paint_top(K.rect_mask(m, -2, -2, 2, 2), "gunmetal2")
-    return m
-
-
-def build_cargo_box_small():
-    m = V.Model(10, 10, 8)
-    I._crate(m, -4, -4, 0, 4, 4, 7, "white", edge="gunmetal2", top="white2")
-    KI.face_cells(m, -3, 3, 2, 3, "orange", j=1)
-    return m
-
-
 # ================================================================ hangar
 
 
@@ -601,89 +584,6 @@ def build_clamp():
     return m
 
 
-def build_bay_console():
-    """Bay control post with a holo bay number plate."""
-    m = V.Model(8, 8, 16)
-    L = KL.Lights()
-    m.box(-3, -3, 0, 3, 3, 2, "gunmetal2")
-    m.box(-1, -1, 2, 1, 2, 12, "gunmetal")
-    m.box(-4, -2, 12, 4, 2, 16, "gunmetal2")
-    m.box(-3, -2, 13, 3, -1, 15, "cyan")
-    m.paint_top(K.rect_mask(m, -4, -2, 4, 2), "orange")
-    L.add(m, 0.5, -1.5, 14, "cyan")
-    L.finish(m, beacon=False)
-    m.anchor("use", 0, -6)
-    return m
-
-
-def build_fuel_cart():
-    """Ground crew fuel cart with a hose reel."""
-    m = V.Model(16, 10, 9)
-    L = KL.Lights()
-    m.box(-7, -4, 1, 7, 4, 5, "orange")
-    m.box(-7, -4, 1, 7, -3, 2, "gunmetal2")
-    for x in (-5, 5):
-        for y in (-4, 4):
-            m.box(x - 1, y - 1, 0, x + 1, y, 2, "dark")
-    m.box(-6, -3, 5, 0, 3, 8, "white")
-    x, y, z = m._grid()
-    reel = (np.hypot(x - 4, z - 6) < 2.6) & (np.abs(y) < 2)
-    m.g[reel] = M["gunmetal"]
-    m.g[reel & (np.hypot(x - 4, z - 6) < 1.4)] = M["red"]
-    L.add(m, -6.5, -3.5, 7, "lamp_amber")
-    L.finish(m, beacon=False)
-    return m
-
-
-def build_hangar_terminal():
-    """v0.158 bay services terminal: a tall kiosk at the foot of your bay
-    (hangar_ops.gd). A slanted screen faces the walkway (-y) showing your
-    ship's outline over a cyan grid under an orange header; a card slot on
-    the post and an amber service beacon on top."""
-    m = V.Model(14, 8, 24)
-    L = KL.Lights()
-    m.box(-6, -3, 0, 6, 4, 2, "gunmetal2")
-    m.paint_top(K.ring_of_rect(m, -6, -3, 6, 4), "hazard")
-    K.hazard(m, K.ring_of_rect(m, -6, -3, 6, 4))
-    m.box(-4, 0, 2, 4, 3, 12, "gunmetal")
-    m.box(-4, -1, 2, 4, 0, 12, "white")
-    m.box(-4, -1, 7, 4, 0, 8, "orange")
-    m.box(1, -2, 9, 3, -1, 11, "gunmetal2")
-    K.vox(m, 2, -1.5, 10, "lamp_green")
-    # the head: a wide frame with a screen stepped back toward the top
-    m.box(-7, -2, 12, 7, 4, 22, "gunmetal")
-    m.box(-6, -3, 12, 6, -2, 17, "cyan_dim")
-    m.box(-6, -2, 17, 6, -1, 21, "cyan_dim")
-    m.box(-6, -1, 21, 6, 0, 22, "cyan_dim")
-    m.box(-6, -3, 16, 6, -2, 17, "orange")
-    X, Z = np.meshgrid(np.arange(m.sx) - m.sx / 2 + 0.5, np.arange(m.sz), indexing="ij")
-    j = 0
-    for i in range(m.sx):
-        for z in range(12, 16):
-            x = i - m.sx / 2 + 0.5
-            # grid lines and a ship outline (nose up the screen)
-            if (int(x) % 3 == 0 or z == 12) and abs(x) < 6:
-                m.g[i, j, z] = M["cyan"]
-            w = 3.5 - (z - 12) * 0.8
-            if abs(x) < w and abs(x) > w - 1.4:
-                m.g[i, j, z] = M["white"]
-    j = 1
-    for i in range(m.sx):
-        x = i - m.sx / 2 + 0.5
-        for z in range(17, 21):
-            if abs(x) < 6 and (z == 18 and abs(x) < 4 or z == 20 and abs(x) < 2.5):
-                m.g[i, j, z] = M["white"]
-            elif abs(x) < 6 and z == 19 and x < 1:
-                m.g[i, j, z] = M["green_glow"]
-    m.box(-7, -2, 22, 7, 4, 23, "gunmetal2")
-    m.box(-1, 0, 23, 1, 2, 24, "lamp_amber")
-    L.add(m, 0.5, 1, 23.5, "lamp_amber")
-    L.add(m, 0.5, -2.5, 14, "cyan")
-    L.finish(m, beacon=False)
-    m.anchor("use", 0, -8)
-    return m
-
-
 def build_tool_wall():
     """v0.158 ground crew service rack for the hangar walkway: a pegboard of
     tools over a red drawer chest, a hose reel and a parts shelf, an amber
@@ -826,8 +726,6 @@ MODELS = {
     "vx_int_crew_seat": KR.finished(build_crew_seat, seed=36, dapple=0.18, nick=0.04, shade=0.5),
     "vx_int_craft_bench": KR.finished(build_craft_bench, seed=37, dapple=0.16, nick=0.03, shade=0.5, grain=0.6),
     "vx_int_bunk": KR.finished(build_bunk, seed=38, dapple=0.18, nick=0.04, shade=0.5),
-    "vx_int_cargo_box": build_cargo_box,
-    "vx_int_cargo_box_small": build_cargo_box_small,
     "vx_int_bay_floor": build_bay_floor,
     "vx_int_bay_edge": build_bay_edge,
     "vx_int_bay_door": build_bay_door,
@@ -835,9 +733,6 @@ MODELS = {
     "vx_int_bay_door_tall": build_bay_door_tall,
     "vx_int_bay_door_tall_shut": build_bay_door_tall_shut,
     "vx_int_clamp": build_clamp,
-    "vx_int_bay_console": build_bay_console,
-    "vx_int_fuel_cart": build_fuel_cart,
-    "vx_int_hangar_terminal": KR.finished(build_hangar_terminal, seed=91, dapple=0.14, nick=0.03, shade=0.5),
     "vx_int_tool_wall": KR.finished(build_tool_wall, seed=92, dapple=0.16, nick=0.04, shade=0.5),
 }
 for _k, _f in enumerate(I.WALL_FITTINGS):

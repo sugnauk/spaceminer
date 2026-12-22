@@ -1,11 +1,12 @@
 {
  "name": "vx_int_food_burger",
  "voxel": 1.5,
- "w": 10,
- "h": 10,
+ "w": 24,
+ "h": 24,
  "pad": 1,
- "depth": 7,
+ "depth": 22,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

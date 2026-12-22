@@ -1,10 +1,10 @@
 {
  "name": "vx_int_gun_pistol",
  "voxel": 1.5,
- "w": 14,
+ "w": 16,
  "h": 14,
  "pad": 1,
- "depth": 13,
+ "depth": 15,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},

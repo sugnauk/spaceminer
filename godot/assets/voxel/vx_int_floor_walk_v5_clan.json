@@ -1,11 +1,12 @@
 {
  "name": "vx_int_floor_walk_v5_clan",
  "voxel": 1.5,
- "w": 18,
- "h": 18,
+ "w": 34,
+ "h": 34,
  "pad": 1,
- "depth": 4,
+ "depth": 8,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

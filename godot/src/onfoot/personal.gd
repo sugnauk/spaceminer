@@ -675,6 +675,12 @@ static func put_arms(v, tor: String, pose: String, p: Vector2, face: float, tint
 	if v.has_sprite(nm):
 		v.put(nm, p, face, 1.0, tint, lift, order)
 
+## A picture of a dish (food.py) for its slot in the pouch or fridge.
+func food_tex(key: String) -> Texture2D:
+	if g == null or g.get("vworld") == null:
+		return null
+	return g.vworld.thumb("vx_int_food_" + key, Vector2i(80, 80), -PI * 0.5 - 0.3)
+
 ## Draw the character's layers. pose: idle, walk0, walk0h, walk1, walk1h,
 ## climb0, climb1, sit, or weapon up: "aim" standing or "aim_<walk pose>" moving
 ## (the gun overhaul's walk with your gun raised). Weapon up, the drawn

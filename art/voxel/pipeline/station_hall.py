@@ -14,8 +14,6 @@ painted "orange"/"orange2" takes the prop's livery slot.
 Models:
   vx_int_wayfinder      standing wayfinding pylon (the game writes the text)
   vx_int_holo_globe     holo projector plinth with a slowly lit planet
-  vx_int_arcade         arcade cabinet, screen facing -y
-  vx_int_vending        vending machine, lit front facing -y
   vx_int_pillar         tall structural column, hazard foot, amber strips
   vx_int_bar            bar: counter facing -y, back shelf of lit bottles; "seats"
   vx_int_mission_board  big contract board on two legs
@@ -24,7 +22,6 @@ Models:
   vx_int_service_bay    service bay set into a mezzanine facade
   vx_int_shopfront_low  low open front for the atrium's front row of shops
   vx_int_floor_plaza/_walk  atrium plaza and walkway floor tiles
-  vx_int_food_*         small dishes for the food court displays
   vx_chr_body_sit       seated body for the crowd (same layer box as the
                         other body poses; draw head layers 3 voxels lower)
 """
@@ -102,58 +99,6 @@ def build_holo_globe():
         if zz % 2:
             K.vox(m, 0.5, 0.5, zz, "cyan_dim")
     L.add(m, 0.5, -6.5, 22, "cyan")
-    L.finish(m, beacon=False)
-    return m
-
-
-def build_arcade():
-    """Arcade cabinet 10 x 8 x 22: violet/teal neon body, a bright game
-    screen and control deck facing -y, marquee on top."""
-    m = V.Model(10, 8, 22)
-    L = KL.Lights()
-    m.box(-5, -2, 0, 5, 4, 20, "umbra_black")
-    m.box(-5, -2, 0, 5, -1, 8, "umbra_black2")
-    for x0 in (-5, 4):
-        m.box(x0, -2, 1, x0 + 1, 4, 20, "umbra_violet")
-    m.box(-4, -4, 8, 4, -1, 10, "gunmetal")                  # control deck
-    m.paint_top(K.rect_mask(m, -4, -4, 4, -1), "gunmetal2")
-    K.vox(m, -2.5, -2.5, 10, "red_glow")
-    K.vox(m, 1.5, -2.5, 10, "lamp_green")
-    K.vox(m, 2.5, -2.5, 10, "lamp_blue")
-    m.box(-4, -2, 10, 4, -1, 17, "dark")
-    rows = ["..cc..", ".c..m.", "..gg..", "m....c", ".hhhh."]
-    cmap = {"c": "helix_glow", "m": "red_glow", "g": "lamp_green", "h": "lamp_amber"}
-    KI.pixel_face(m, -3, 16, rows, cmap, j=2)
-    m.box(-5, -2, 17, 5, 3, 20, "umbra_violet")
-    KI.face_cells(m, -4, 4, 18, 19, "helix_glow", j=2)
-    m.box(-5, -2, 20, 5, 4, 22, "umbra_black2")
-    L.add(m, 0.5, -1.5, 18, "helix_glow")
-    L.add(m, -0.5, -1.5, 13, "helix_glow")
-    L.finish(m, beacon=False)
-    return m
-
-
-def build_vending():
-    """Vending machine 12 x 7 x 22: livery side panels, lit glass front
-    with rows of packs, a pickup slot."""
-    m = V.Model(12, 8, 22)
-    L = KL.Lights()
-    m.box(-6, -2, 0, 6, 4, 21, "gunmetal")
-    m.box(-6, -2, 21, 6, 4, 22, "gunmetal2")
-    for x0 in (-6, 5):
-        m.box(x0, -3, 0, x0 + 1, 4, 21, "orange")
-    m.box(-5, -3, 6, 5, -2, 20, "window_dim")
-    rnd = random.Random(4)
-    packs = ("red", "teal", "lamp_amber", "white", "orange2", "blue", "olive")
-    for z in (8, 11, 14, 17):
-        KI.face_cells(m, -5, 5, z - 1, z, "steel2", j=1)
-        for x in range(-4, 4, 2):
-            KI.face_cells(m, x, x + 1, z, z + 2, rnd.choice(packs), j=1)
-    m.box(-5, -3, 2, 5, -2, 5, "dark")
-    KI.face_cells(m, -3, 3, 3, 4, "gunmetal2", j=1)
-    KI.face_cells(m, -5, 5, 20, 21, "lamp_amber", j=1)
-    L.add(m, 0.5, -2.5, 20, "lamp_amber")
-    L.add(m, -0.5, -2.5, 12, "window")
     L.finish(m, beacon=False)
     return m
 
@@ -337,80 +282,6 @@ def build_service_bay():
     return m
 
 
-def _food_base(m):
-    KI.disc_slab(m, 0, 0, 3.6, 0, 1, "white2")
-
-
-def build_food_bowl():
-    """Noodle bowl 8 x 8 x 6 with chopsticks."""
-    m = V.Model(8, 8, 7)
-    KI.disc_slab(m, 0, 0, 3.4, 0, 1, "red2")
-    KI.disc_slab(m, 0, 0, 3.8, 1, 4, "red")
-    KI.disc_layer(m, 0, 0, 0, 3.0, 3, "ochre")
-    K.vox(m, 1.5, 0.5, 4, "olive")
-    K.vox(m, -1.5, -0.5, 4, "white")
-    for z in range(3, 7):
-        K.vox(m, -1.5 + (z - 3) * 0.6, 1.5, z, "rusty")
-    return m
-
-
-def build_food_cup():
-    """Steaming cup 6 x 6 x 8."""
-    m = V.Model(6, 6, 9)
-    KI.disc_slab(m, 0, 0, 2.4, 0, 5, "white")
-    KI.disc_layer(m, 0, 0, 0, 1.6, 4, "rusty")
-    m.box(2, -1, 1, 3, 1, 4, "white2")
-    KI.disc_slab(m, 0, 0, 2.5, 2, 3, "orange")
-    for z, dx in ((6, 0), (7, 0.6), (8, -0.4)):
-        K.vox(m, dx + 0.5, 0.5, z, "white2")
-    return m
-
-
-def build_food_burger():
-    """Burger 8 x 8 x 6."""
-    m = V.Model(8, 8, 7)
-    KI.disc_slab(m, 0, 0, 3.2, 0, 1, "ochre")
-    KI.disc_slab(m, 0, 0, 3.4, 1, 2, "rust")
-    KI.disc_slab(m, 0, 0, 3.6, 2, 3, "olive")
-    KI.disc_slab(m, 0, 0, 3.3, 3, 4, "opt_yellow")
-    KI.disc_slab(m, 0, 0, 3.2, 4, 6, "ochre2")
-    K.vox(m, 0.5, 0.5, 6, "ivory")
-    return m
-
-
-def build_food_box():
-    """Ration box 10 x 8 x 5, lid open on hot food."""
-    m = V.Model(10, 8, 6)
-    m.box(-5, -3, 0, 5, 3, 3, "orange")
-    m.box(-4, -2, 2, 4, 2, 3, "dark")
-    m.box(-4, -2, 2, 0, 2, 3, "ochre")
-    m.box(0, -2, 2, 4, 0, 3, "olive2")
-    m.box(0, 0, 2, 4, 2, 3, "red2")
-    m.box(-5, 3, 2, 5, 4, 6, "orange2")
-    return m
-
-
-def build_food_skewer():
-    """Two grill skewers on a plate 10 x 6 x 4."""
-    m = V.Model(10, 6, 5)
-    m.box(-5, -3, 0, 5, 3, 1, "white2")
-    for y in (-1, 1):
-        m.box(-5, y, 1, 5, y + 1, 2, "steel2")
-        for x in (-3, 0, 3):
-            m.box(x - 1, y, 1, x + 1, y + 1, 3, "rust" if x else "olive")
-    return m
-
-
-def build_food_mug():
-    """Glowing pint 6 x 6 x 9."""
-    m = V.Model(6, 6, 10)
-    KI.disc_slab(m, 0, 0, 2.4, 0, 7, "glass")
-    KI.disc_slab(m, 0, 0, 1.8, 1, 6, "lamp_amber")
-    KI.disc_slab(m, 0, 0, 2.4, 7, 9, "white")
-    m.box(2, -1, 2, 3, 1, 6, "glass")
-    return m
-
-
 def _panels(m, a, b, seam="gunmetal2"):
     m.box(-8, -8, 0, 8, 8, 2, a)
     X, Y = K.xy(m)
@@ -461,20 +332,12 @@ def build_shopfront_low():
 MODELS = {
     "vx_int_wayfinder": build_wayfinder,
     "vx_int_holo_globe": build_holo_globe,
-    "vx_int_arcade": build_arcade,
-    "vx_int_vending": build_vending,
     "vx_int_pillar": build_pillar,
     "vx_int_bar": build_bar,
     "vx_int_mission_board": build_mission_board,
     "vx_int_showroom_gate": build_showroom_gate,
     "vx_int_lift_floor": build_lift_floor,
     "vx_int_service_bay": build_service_bay,
-    "vx_int_food_bowl": build_food_bowl,
-    "vx_int_food_cup": build_food_cup,
-    "vx_int_food_burger": build_food_burger,
-    "vx_int_food_box": build_food_box,
-    "vx_int_food_skewer": build_food_skewer,
-    "vx_int_food_mug": build_food_mug,
     "vx_int_floor_plaza": build_floor_plaza,
     "vx_int_floor_walk": build_floor_walk,
     "vx_int_shopfront_low": build_shopfront_low,
