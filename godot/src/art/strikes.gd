@@ -319,22 +319,38 @@ func bite(v, p: Vector2, sc: float, t: float):
 
 # ---------------------------------------------------------------- salvage
 
-## The torch on a hulk: the beam, the cut, and blocks reeled in to the ship.
+## The torch on a hulk: a steady beam from the head on the nose, the cut, and
+## slag blown off ahead of it while there is hull to cut (salvage_beam.gd).
 func _salvage(v, dt: float):
 	var sv = g.salvage
 	if not sv.beam_on:
 		return
-	var me: Vector2 = g.S.player
-	var to: Vector2 = sv.beam_to
-	_beam(v, me, to, 3.4, TORCH, "plasma", 4.0, 16.0)
-	Energy.mid(v, "vx_fx_bite_%d" % posmod(int(g.time * 15.0), 6), to, 18.0, 0.0, 0.7, Energy.NONE, TOP + 30.0)
-	v.add_light(to, 16.0, 90.0, TORCH, 1.6 + 0.4 * sin(g.time * 31.0))
+	var jet = sv.jet
+	var from: Vector2 = jet.emitter()
+	var to: Vector2 = from.lerp(sv.beam_to, minf(1.0, 0.2 + jet.spool))
+	_beam(v, from, to, 3.0 + 0.8 * jet.bite, TORCH, "plasma", 6.0, jet.CUT_Z)
+	v.add_light(from, 8.0, 34.0, TORCH, 1.1 * jet.spool)
+	v.add_light(to, 16.0, 60.0 + 40.0 * jet.bite, TORCH, 0.7 + 0.9 * jet.bite)
+	if not jet.biting:
+		return
+	Energy.mid(v, "vx_fx_bite_%d" % posmod(int(g.time * 15.0), 6), to, jet.CUT_Z, 0.0, 0.75 * jet.bite, Energy.NONE, TOP + 30.0)
 	slag_t -= dt
 	if slag_t <= 0.0 and dt > 0.0:
-		slag_t = 0.09
-		var off := (to - me).normalized().rotated(randf_range(-1.6, 1.6))
-		g.vworld.add_debris({"p": to, "z": randf_range(8.0, 16.0), "v": -off * randf_range(25.0, 80.0), "vz": randf_range(5.0, 45.0), "a": randf() * TAU,
+		slag_t = 0.045
+		# it sprays on past the cut, away from you
+		var off := (to - from).normalized().rotated(randf_range(-0.9, 0.9))
+		g.vworld.add_debris({"p": to, "z": randf_range(8.0, 16.0), "v": off * randf_range(45.0, 130.0), "vz": randf_range(5.0, 45.0), "a": randf() * TAU,
 			"av": randf_range(-12.0, 12.0), "m": 49, "tint": 0.0, "s": 1, "life": randf_range(0.4, 0.9), "max": 0.0, "ore": false, "hot": 0.35})
+
+## A hulk washed clean: its bare frame lets go all at once.
+func fall_apart(p: Vector2, r: float):
+	if not on():
+		return
+	add("dust", p, r * 1.2, randf() * TAU)
+	for i in range(26):
+		var off := Vector2.from_angle(randf() * TAU)
+		g.vworld.add_debris({"p": p + off * randf() * r, "z": randf_range(2.0, 14.0), "v": off * randf_range(15.0, 70.0), "vz": randf_range(5.0, 40.0), "a": randf() * TAU,
+			"av": randf_range(-6.0, 6.0), "m": 7, "tint": 0.0, "s": 2, "life": randf_range(0.8, 1.6), "max": 0.0, "ore": false, "hot": 0.0})
 
 ## A block came off a hulk at p: it tumbles back along the beam to your hold.
 func reel(p: Vector2):

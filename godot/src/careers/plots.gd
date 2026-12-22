@@ -313,7 +313,7 @@ func spawn_raiders(j: Dictionary):
 	var a := randf() * TAU
 	for i in range(cls.size()):
 		var p: Vector2 = (g.S.player as Vector2) + Vector2.from_angle(a + i * 0.5) * 600.0
-		var o: Dictionary = g.combat.spawn(int(j.wi), "rust", str(cls[i]), p)
+		var o: Dictionary = g.combat.spawn_pirate(int(j.wi), str(cls[i]), p)
 		o.aggro = true
 		o.home = p
 	g.combat.alert("Claim raiders inbound: defend your contract plot", Color("#ff6a5a"))

@@ -636,6 +636,66 @@ def f_gamestew():
     return m
 
 
+def f_hotpot():
+    """Miner's hotpot: a copper pot on its burner, split down the middle
+    into red and pale broth, everything the shift had in it."""
+    m = model()
+    disc(m, 0, 0, 6, 0, 2, "gunmetal2")
+    put(m, (R < 6) & (R > 4.6) & (Z > 1) & (Z < 3) & (np.floor(TH * 12 / math.tau) % 2 == 0), "orange")
+    for z in range(3, 10):
+        disc(m, 0, 0, 7.6 + 0.24 * (z - 3), z, z + 1, "brass")
+    disc(m, 0, 0, 8, 8, 10, None)
+    disc(m, 0, 0, 8, 8, 9, "war_red")
+    put(m, (R < 8) & (Y > np.sin(X * 0.4) * 2) & (Z > 8) & (Z < 9), "atlas_cream")
+    put(m, (R < 8) & (np.abs(Y - np.sin(X * 0.4) * 2) < 0.7) & (Z > 8) & (Z < 10), "brass")
+    put(m, (R < 9.6) & (R > 8) & (Z > 9) & (Z < 11), "corv_gold")
+    for sg in (1, -1):
+        box(m, -2, 9 if sg > 0 else -11, 7, 2, 11 if sg > 0 else -9, 8, "wood_warm2", only_empty=True)
+    rnd = np.random.RandomState(5)
+    for i, c in enumerate(("fabric_rust", "leaf3", "white", "ochre", "leaf3", "fabric_rust", "orange", "white", "leaf1", "fabric_rust", "ochre", "leaf3")):
+        a, r = i * 2.4, 6.4 * math.sqrt((i + 0.6) / 12)
+        ball(m, r * math.cos(a), r * math.sin(a), 9.2, 1.2 + 0.5 * rnd.rand(), c)
+    egg(m, -4, 3.5, 10)
+    rod(m, (3, -3, 9), (8, -8, 17), 0.8, "steel")
+    return m
+
+
+def f_ribs():
+    """Smoked belt ribs: a glazed rack leaning on its board, the bones
+    showing, with a pot of sauce."""
+    m = model()
+    box(m, -8, -10, 0, 8, 10, 1, "wood_warm2")
+    box(m, -8, -10, 1, 8, 10, 2, "wood_warm")
+    for i, y in enumerate((-8, -5, -2, 1, 4)):
+        for a in np.linspace(0.0, 1.5, 14):
+            x, z = 5.5 - 10.5 * a / 1.5, 3 + 6.5 * math.sin(a * 2.0)
+            ball(m, x, y, z, 1.6, "rusty" if i % 2 else "rust")
+            ball(m, x, y + 1.5, z - 0.5, 1.0, "red_dark", only_empty=True)
+        rod(m, (-5, y, 4.4), (-8.6, y, 3.2), 1.0, "ivory")
+        put(m, (np.abs(Y - y) < 0.6) & (Z > 7) & (np.floor(X * 0.7) % 2 == 0), "orange2", only_solid=True)
+    disc(m, -3, 8, 2.6, 2, 5, "ivory")
+    disc(m, -3, 8, 1.7, 4, 5, "red_dark")
+    dots(m, ((5, 7), (6, 8), (4, 8)), 2, "leaf3", 2)
+    return m
+
+
+def f_sour():
+    """Void sour: a wide coupe of something violet with stars in it, foam on
+    top and a curl of peel."""
+    m = model()
+    disc(m, 0, 0, 5, 0, 1, "helix_white2")
+    disc(m, 0, 0, 1.2, 1, 8, "helix_white2")
+    for z in range(8, 15):
+        r = 2.4 + (z - 8) * 0.95
+        disc(m, 0, 0, r, z, z + 1, "umbra_violet" if z < 14 else "helix_white2")
+        put(m, (R < r) & (R > r - 1) & (Z > z) & (Z < z + 1) & ((np.floor(X * 1.3) * 7 + np.floor(Y * 1.3) * 5 + z * 3) % 13 == 0), "helix_white", only_solid=True)
+    disc(m, 0, 0, 7, 14, 15, "atlas_cream")
+    put(m, (R < 6.4) & (np.sin(TH * 2 + R) > 0.6) & (Z > 14) & (Z < 15), "umbra_violet")
+    for a in np.linspace(0.0, 4.6, 22):
+        ball(m, -5.5 + 1.8 * math.cos(a), 4 + 1.8 * math.sin(a), 14 + a * 1.1, 0.8, "opt_yellow")
+    return m
+
+
 FOODS = {k[2:]: f for k, f in list(globals().items()) if k.startswith("f_")}
 
 

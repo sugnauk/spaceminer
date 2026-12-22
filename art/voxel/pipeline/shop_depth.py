@@ -11,8 +11,8 @@ Same grid as interior.py: a floor tile is 16 x 16 voxels, x = east, +y voxel
 = NORTH, z = up; the camera sees top and SOUTH (-y) faces. "orange" and
 "orange2" take the shop's livery. Trades (TRADES): timber (barber, clothes,
 bar, cafe), tile (food, pharmacy), steel (guns, armour, helmets, ordnance),
-works (ship parts, drones, bots, paint), stone (plants), office (contracts,
-law, yards).
+works (ship parts, drones, bots, paint), stone (plants), office (law,
+yards), ops (the contract hub: dark plate with neon seams).
 
 | Model | Size | What |
 |---|---|---|
@@ -48,7 +48,7 @@ import voxlib as V  # noqa: E402
 M = V.M
 line3 = KL.line3
 vox = D.vox
-TRADES = ("timber", "tile", "steel", "works", "stone", "office")
+TRADES = ("timber", "tile", "steel", "works", "stone", "office", "ops")
 CH, BED = D.CH, D.BED
 
 
@@ -107,6 +107,15 @@ def build_floor(trade, v):
             m.g[(np.hypot(X - 2, Y + 1) < 2.4), 1] = M["grime"]                             # an old oil stain
     elif trade == "stone":
         _cobbles(m, rnd, ("rock2", "rock1", "rock3"), "ter_moss" if v else "leaf2")
+    elif trade == "ops":                                       # bevelled dark plates, studs of light in some
+        m.g[:, :, 1] = M["floor3"]
+        m.g[np.abs(X) + np.abs(Y) > 11.5, 1] = M["floor2"]
+        m.g[edge, 1] = M["umbra_black2"]
+        if v:
+            for x in (-5.5, 6.5):
+                for y in (-5.5, 6.5):
+                    vox(m, x, y, 1, "neon_cyan2")
+            m.g[(np.abs(X) < 4) & (np.floor(Y) % 3 == 0) & (np.abs(Y) < 4), 1] = M["umbra_black"]
     else:
         m.g[:, :, 1] = M["floor3"]
         m.g[edge, 1] = M["floor2"]
@@ -135,6 +144,10 @@ def build_stage(trade):
         _planks(m, rnd, ("wood_warm2", "bark"), "ter_soil")
     elif trade == "office":
         _planks(m, rnd, ("bark", "bark2"), "dark", w=8)
+    elif trade == "ops":                                       # a dark grating over lit cable
+        m.g[:, :, 1] = M["umbra_black"]
+        m.g[(np.floor(X) % 4 == 0) | (np.floor(Y) % 8 == 0), 1] = M["gunmetal"]
+        m.g[(np.floor(X) % 4 == 2) & (np.floor(Y) % 8 == 4), 1] = M["neon_pink2"]
     else:
         m.g[:, :, 1] = M["hdeck2" if trade == "works" else "floor3"]
         m.g[(X < -7) | (Y < -7), 1] = M["dark"]
@@ -205,6 +218,12 @@ def build_trench(trade, v):
         m.cylinder((x + 3, -2, BED + 2), 2.4, 1.5, "x", "steel2")
         vox(m, 6 - 11 * v, 0.6, BED + 1, "lamp_green")
         vox(m, 5 - 11 * v, 0.6, BED + 1, "lamp_amber")
+    elif trade == "ops":                                       # tubes of neon and coolant between cables
+        m.g[pit, 1:BED + 1] = M["umbra_black2"]
+        for y, c, r in ((-4.4, "gunmetal", 1.0), (-2, "neon_pink", 0.7), (0.4, "war_red2", 0.6), (2.6, "neon_cyan", 0.7), (4.6, "gunmetal", 1.0)):
+            m.cylinder((-8, y, BED + 1.5), r, 16, "x", c)
+        for x in (-5 + 8 * v, 4 - 8 * v):
+            m.box(x, -5.6, BED, x + 1.4, 5.6, BED + 3, "steel2")
     else:                                                      # cable runs and blinking racks
         m.g[pit, 1:BED + 1] = M["dark"]
         for k, c in enumerate(("blue2", "war_red2", "olive", "ochre2")):
@@ -306,6 +325,17 @@ def build_hang(trade):
             for _ in range(4):
                 D.vine(m, x + rnd.uniform(-3, 3), -1.6, rnd.randint(1, 6), z, rnd, "")
             vox(m, x, -2.5, z + 1, "ter_flower")
+    elif trade == "ops":                                       # a lit truss: neon tubes and looped cable
+        for x in np.arange(-h + 2, h - 2, 6):
+            m.box(x, 0, 18, x + 1, 1, 21, "gunmetal")
+        m.box(-h, 0, 17, h, 1, 18, "gunmetal2")
+        for k in range(6):
+            x = -h + 6 + k * 19
+            m.box(x, -1, 15, x + 13, 0, 16, "neon_pink" if k % 2 else "neon_cyan")
+            m.box(x - 1, -1, 15, x, 1, 18, "steel2")
+            m.box(x + 13, -1, 15, x + 14, 1, 18, "steel2")
+            for i in range(10):
+                vox(m, x + 9 + i, 0.5, int(16 - 4 * (1 - ((i - 4.5) / 4.5) ** 2)), "dark")
     else:                                                      # brass lamps and hung notice boards
         for k in range(7):
             x = -h + 11 + k * 16.3

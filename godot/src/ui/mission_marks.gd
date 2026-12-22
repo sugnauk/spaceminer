@@ -86,7 +86,7 @@ func _space(out: Array):
 			var tg: Dictionary = g.jobs.target(o)
 			if tg.is_empty():
 				continue
-			var at_home: bool = str(o.kind) == "talk" or (str(o.kind) == "extract" and (tg.p as Vector2) == Vector2.ZERO)
+			var at_home: bool = (str(o.kind) == "talk" and not o.has("mother")) or (str(o.kind) == "extract" and (tg.p as Vector2) == Vector2.ZERO)
 			if str(o.kind) == "land":
 				out.append(_t(key, title, col, int(tg.planet), tg.p, str(tg.label), "surface"))
 				continue

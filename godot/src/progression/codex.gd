@@ -217,7 +217,8 @@ func _on_destroyed(info: Dictionary):
 		discover("thr_hunters")
 	match who:
 		"rust", "bandits":
-			discover("fac_rust")
+			if not g.combat.independent(info):
+				discover("fac_rust")
 			if RUST_CLS.has(cls):
 				discover(RUST_CLS[cls])
 		"vharr":

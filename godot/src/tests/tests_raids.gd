@@ -392,6 +392,7 @@ func _disabled(cls: String, lawful: bool) -> Dictionary:
 		o.goods = {"meds": 6}
 	else:
 		o.outlaw = true
+		o.crew = "pirate"
 		o.raid = 1
 		o.drugs = {"starsalt": 8}
 		o.goods = {"parts": 10}

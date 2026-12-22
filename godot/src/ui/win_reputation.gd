@@ -6,6 +6,7 @@ extends RefCounted
 
 const Style := preload("res://src/ui/ui_style.gd")
 const Page := preload("res://src/ui/page_kit.gd")
+const Law := preload("res://src/ui/law_kit.gd")
 
 var ui
 var g
@@ -162,30 +163,9 @@ func build_record(body: VBoxContainer):
 	if lw.in_prison():
 		body.add_child(ui.lbl("Serving time in Gravelock: %d:%02d left." % [int(lw.sentence()) / 60, int(lw.sentence()) % 60], 8, ui.C_BAD))
 		return
-	var any := false
-	for k in lw.st().wanted:
-		any = true
-		var si := int(k)
-		var lvl: int = lw.local_wanted(si)
-		var what := "pay off %s CR at a Security office" % g.fmt(lw.record_cost(si)) if lvl < lw.PRISON_LEVEL else "warrant for arrest: prison if caught, docking here means arrest"
-		body.add_child(ui.lbl("%s: wanted %d  •  %s" % [str(g.galaxy.sys(si).name), lvl, what], 8, ui.C_BAD if lvl >= lw.PRISON_LEVEL else Color("#f6e3a6")))
-	for k in lw.st().fines:
-		if lw.st().wanted.has(k):
-			continue
-		any = true
-		body.add_child(ui.lbl("%s: fines %s CR (unpaid fines grow into a warrant)" % [str(g.galaxy.sys(int(k)).name), g.fmt(lw.fines(int(k)))], 8, Color("#f6e3a6")))
-	for ln in lw.wide_lines():
-		any = true
-		body.add_child(ui.wrap_lbl(str(ln[0]), 8, ui.C_BAD if ln[1] else Color("#f6e3a6"), 740))
-	if not any:
-		body.add_child(ui.lbl("Clean record. No fines, no warrants.", 8, ui.C_GOOD))
+	body.add_child(Law.sheet(g, maxf(360.0, ui.content_size().x - 26.0)))
+	if not Law.cases(g, body):
 		return
-	if lw.bounty_on_you() > 0.0:
-		var party: Array = lw.hunter_party()
-		var cls: Array = []
-		for e in party:
-			cls.append(str(g.combat.cls(str(e[0])).name))
-		body.add_child(ui.lbl("Bounty on you: %s CR  •  hunters send: %s%s" % [g.fmt(lw.bounty_on_you()), ", ".join(cls), "  •  a pack is tracking your last jump" if lw.pursuit_pending() else ""], 8, ui.C_BAD))
 	var acts := HBoxContainer.new()
 	var docked: bool = rp.docked()
 	var lk: String = lw.pay_lock() if docked else "Dock at a lawful station (or visit its Security office) to pay"

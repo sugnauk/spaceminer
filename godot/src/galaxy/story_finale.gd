@@ -23,8 +23,8 @@ extends RefCounted
 ## still there to try again; a flagship whose pylons are down stays open.
 ##
 ## What it changes (settle_story()): the branch's own outcome (story.apply),
-## the target's seat passes to a successor (people.oust), the enemy loses
-## FLEET_CUT of its fleets and GARRISON_CUT of its garrisons (never a system:
+## the target's seat passes to a successor (people.oust), an enemy faction
+## (not a renegade's crew, foe_name()) loses FLEET_CUT of its fleets and GARRISON_CUT of its garrisons (never a system:
 ## no faction is wiped out), a war with your side becomes a ceasefire, and
 ## you get PAY minutes of tier pay, the target's own gun, their colours for
 ## any hull, and a title.
@@ -68,6 +68,12 @@ func def(k: String) -> Dictionary:
 
 func side(k: String) -> String:
 	return str(g.story.def(k).get("side", ""))
+
+## What a renegade's fleet is called ("" when the foe is a faction's own
+## fleet). Fighting renegades costs their old faction nothing: no standing,
+## no fleets, no garrisons.
+func foe_name(k: String) -> String:
+	return str(def(k).get("renegade", ""))
 
 func target_name(e: Dictionary) -> String:
 	return g.people.name_of(str(def(str(e.story)).get("target", "")))
@@ -373,6 +379,7 @@ func blow(e: Dictionary):
 				g.blasts.add(f.p + ax * (i - 2.5) * 40.0 + ax.orthogonal() * rng.randf_range(-20.0, 20.0), rng.randf_range(36.0, 60.0), rng.randf_range(1.1, 1.9), rng.randf_range(10.0, 40.0))
 			g.blasts.scraps(f.p, 90.0, 40)
 			g.flash(Color("#fff2d8"), 0.9)
+			g.audio.score.sting("titan")
 			g.shake(22.0)
 			g.audio.play("ship_break", f.p)
 			g.audio.play("break_big", Vector2.ZERO)
@@ -391,10 +398,12 @@ func settle_story(k: String, outcome: int, e: Dictionary):
 	var foe := str(d.foe)
 	var mine := side(k)
 	var o := {"story": k, "sstep": g.story.steps(k).size(), "branch": outcome, "faction": mine, "tier": TIER, "planet": int(e.wi)}
-	g.story.settle(o, foe)
+	var gang := foe_name(k)
+	g.story.settle(o, "" if gang != "" else foe)
 	var old: String = g.people.name_of(str(d.target))
 	g.people.oust(str(d.target), [g.story.finale_si(k)], "%s %s aboard the %s." % [old, "taken prisoner" if outcome == 0 else "killed", str(d.ship)])
-	weaken(foe)
+	if gang == "":
+		weaken(foe)
 	if g.get("diplomacy") != null and g.diplomacy.rel_state(mine, foe) == "war":
 		g.diplomacy._rel_change(mine, foe, g.diplomacy.rel(mine, foe), "ceasefire", "The loss of the %s ends the fighting" % str(d.ship), false)
 	# and what you walk away with
@@ -455,6 +464,8 @@ func entries(app) -> Array:
 		en.tier = TIER
 		en.foot = true
 		g.gevents._battle_entry(en, wi, side(k), str(d.foe))
+		if foe_name(k) != "":
+			en.sway = "Helps %s · Hurts %s" % [g.gevents.fac_short(side(k)), foe_name(k)]
 		en.desc = "%s: \"%s\" Fight in the line until the flagships meet, break the %s's three pylons, then cross in a boarding pod and take %s on the bridge. Bring a gun, armour and medpens. If you go down, you can try again." % [
 			g.people.name_of(str(s.who)), str(d.side.brief), str(d.ship), g.people.name_of(str(d.target))]
 		en.route = func(): app._route(wi, g.battle.field_pos(wi))

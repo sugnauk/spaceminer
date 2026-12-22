@@ -3,7 +3,7 @@ extends "res://src/stations/derelict.gd"
 ## from its seed (src/planets/surface_gen.gd), under the same fixed 65° voxel
 ## camera as the stations, zoomed out a little for the open air. Your ship
 ## stands on its pad; walk out to shop, take contracts, hand-mine ore into
-## your backpack, cut salvage from a wreck or fight a Rustbanner camp, then
+## your backpack, cut salvage from a wreck or fight an outcast camp, then
 ## walk back aboard and take off.
 ##
 ## Built on the derelict scene (src/stations/derelict.gd): it inherits the
@@ -871,6 +871,8 @@ func _showcase():
 ## featured stock the way the station exchange fills its pedestals; walk up
 ## to one for the same shop card, and buy it there with the use key.
 const Showroom := preload("res://src/stations/showroom.gd")
+const Terminal := preload("res://src/stations/shop_terminal.gd")
+var term                         # the shop terminal prompt while you are in a shop
 ## The city showroom has no ore, so its paint shop borrows mineral slots.
 const PAINT_SLOTS := [42, 43, 44, 45]
 const STAND_SKIP := ["catalogue", "suitshop", "wardrobe", "paintshop", "decor_cat", "missions", "lawdesk", "fabricator", "shipdir", "hauler"]
@@ -954,6 +956,38 @@ func stand_dest() -> bool:
 	stand_key = ""
 	g.audio.play("tick", Vector2.ZERO)
 	return true
+
+## The counter of the shop you are standing in ({} outside one): its kiosk's
+## "room" is the shop's floor (city_gen.gd, surface_gen.gd).
+func shop_kiosk() -> Dictionary:
+	if driving() or pfly != null:
+		return {}
+	for k in kiosks:
+		if k.has("room") and (k.room as Rect2).has_point(player.p):
+			return k
+	return {}
+
+func shop_here() -> Array:
+	var k := shop_kiosk()
+	if k.is_empty():
+		return []
+	var zi := ShopItems.zone_index(str(k.zone))
+	return [str(k.label).split(" · ")[0], ShopItems.livery(zi) if zi >= 0 else Style.EXCHANGE]
+
+## The shop's terminal, from anywhere inside it (stations/shop_terminal.gd).
+func open_terminal() -> bool:
+	var k := shop_kiosk()
+	if k.is_empty() or leaving or modal != null or not work.is_empty():
+		return false
+	use_kiosk(k)
+	return true
+
+func term_update():
+	if term == null:
+		term = Terminal.Bar.new(g, func(): open_terminal())
+		hud.add_child(term)
+	var sh: Array = shop_here() if modal == null and not leaving else []
+	term.show_for(str(sh[0]) if not sh.is_empty() else "", sh[1] if not sh.is_empty() else Style.EXCHANGE)
 
 func stand_card_update():
 	var st = near.get("s") if near is Dictionary and str(near.get("kind", "")) == "sf_stand" else null
@@ -1191,6 +1225,7 @@ func _process(dt: float):
 	SiteTwist.step(self, dt)      # the bonus objective's record (missions play item 1)
 	update_near()
 	stand_card_update()
+	term_update()
 	_claim_changed()
 	# camera: low and fixed like the stations, clamped to the site; at the
 	# back the sky shows over the ridge
@@ -1288,7 +1323,7 @@ func wild_hit(p: Vector2, q: Vector2) -> bool:
 	return fauna.hunt != null and not fauna.hunt.on_line(p, q).is_empty()
 
 func wild_melee() -> bool:
-	return fauna.hunt != null and fauna.hunt.swing(float(MELEE.r), float(MELEE.arc), float(MELEE.dmg) * (1.0 + g.personal.food_buff("dmg")))
+	return fauna.hunt != null and fauna.hunt.swing(float(MELEE.r), float(MELEE.arc), float(MELEE.dmg) * g.personal.dmg_mult())
 
 func wild_blast(p: Vector2, r: float, dmg: float):
 	if fauna.hunt != null:
@@ -1617,6 +1652,8 @@ func update_near():
 			return
 
 func interact():
+	if near == null:
+		open_terminal()
 	if near == null or leaving or modal != null:
 		return
 	if str(near.kind).begins_with("mech_"):
@@ -1770,17 +1807,16 @@ func _claim_changed():
 	o.pad = int(ship_pad.get("n", 1))     # your ship stays on its pad
 	g.scenes.switch("surface", o)
 
-## Shops whose counter is the character screen (stations/creator.gd), and
-## the mode it opens in. Outposts keep their short list.
-const LOOK_SHOPS := {"barber": "barber", "threads": "threads", "armour": "armour", "helmets": "armour"}
-
 ## A capital city's shop counter (city_shop.gd), over the scene.
 func open_shop(zone: String, workshop := false, section := ""):
 	if modal != null:
 		modal.queue_free()
 	var m
-	if LOOK_SHOPS.has(zone) and not workshop and str(site.get("kind", "")) != "outpost":
-		m = preload("res://src/stations/creator.gd").new(g, self, str(LOOK_SHOPS[zone]), "", "helmet" if zone == "helmets" else section)
+	if Terminal.LOOK.has(zone) and not workshop and str(site.get("kind", "")) != "outpost":
+		var lk: Array = Terminal.LOOK[zone]
+		m = Terminal.Creator.new(g, self, str(lk[0]), "", str(lk[1]) if str(lk[1]) != "" else section)
+	elif zone == "law":
+		m = preload("res://src/stations/char_panels.gd").LawDesk.new(g, self)
 	else:
 		m = CityShop.new(g, self, zone, site, workshop)
 		m.on_bought = func(item):
@@ -1906,7 +1942,7 @@ func draw_room(v):
 			draw_enemy(v, e)
 	for nd in nades:
 		if visible_at(nd.p, 20.0):
-			v.put("vx_foot_grenade", nd.p, float(nd.t) * 9.0, 1.0, Color(0, 0, 0, 1), ground_lift(nd.p) + nade_z(nd), nd.p.y + 0.2)
+			v.put(Boosts.model(str(nd.kind)), nd.p, float(nd.t) * 9.0, 1.0, Color(0, 0, 0, 1), ground_lift(nd.p) + nade_z(nd), nd.p.y + 0.2)
 	for b in blasts:
 		v.add_light(b.p, ground_lift(b.p) + 16.0, float(b.r) * 2.2, Color(1.0, 0.65, 0.3), float(b.t) * 3.0)
 	draw_booms(v)

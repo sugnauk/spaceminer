@@ -347,12 +347,21 @@ func prompt() -> Dictionary:
 	var n := 0
 	for k in b:
 		n += int(b[k])
-	var body := "Stand by for a cargo scan. Declare anything banned under %s now and it is only seized. You carry %d unit%s that is banned here." % [g.authority.name_of(si), n, "" if n == 1 else "s"]
+	var body := "Stand by for a cargo scan. You carry %d unit%s banned under %s." % [n, "" if n == 1 else "s", g.authority.name_of(si)]
 	var out := {"title": who.to_upper() + " HAIL", "col": Color("#7fd3ff"), "yes": "Declare", "no": "Stay quiet",
 		"left": float(hail.t), "src": "customs", "max": HAIL_TIME}
 	if float(hail.bribe) > 0.0:
 		out.alt = "Bribe %s CR" % g.fmt(float(hail.bribe))
-		body += " Or slip them %s CR: %s." % [g.fmt(float(hail.bribe)), odds_text(float(hail.odds))]
+	# what each answer leads to, one line each (event_prompt.gd draws them)
+	var open := 0
+	for k in b:
+		open += int(g.contraband.st().hold.get(k, 0))
+	var pen: Array = g.law.penalty("contraband_heavy" if open >= int(g.contraband.HEAVY) else "contraband", si)
+	out.goods = b
+	out.ways = [["crate", "Declare", "They take it all. Nothing on your record."],
+		["scan", "Stay quiet", "It is shielded: most scans miss it." if open <= 0 else ("They will find it and put %d on your wanted level." % int(pen[0]) if not pen.is_empty() and int(pen[0]) > 0 else "They will find it and take it.")]]
+	if out.has("alt"):
+		out.ways.append(["coin", "Bribe", odds_text(float(hail.odds)).left(1).to_upper() + odds_text(float(hail.odds)).substr(1) + ". Refused, it is one more crime."])
 	out.body = body
 	return out
 
@@ -383,12 +392,11 @@ func choose(what: String) -> String:
 			if rng.randf() < float(h.odds):
 				g.S.credits = float(g.S.credits) - price
 				st().bribes = int(st().bribes) + 1
-				g.notify("The officer pockets %s CR and waves you through" % g.fmt(price), Color("#c79bff"))
+				g.law.tell({"id": "clear", "icon": "coin", "col": Color("#7fe3b4"), "cap": "Bribe taken", "title": "Waved through", "body": "The officer pockets %s CR and looks away." % g.fmt(price), "secs": 4.0})
 				r = "bribed"
 			else:
 				st().refused = int(st().refused) + 1
 				g.law.report("bribery", -1, Vector2.INF, {"witnessed": true, "by": "a customs officer"})
-				g.combat.alert("Bribe refused and reported: the scan runs now", Color("#ff5a4a"))
 				r = "refused"
 	hail = {}
 	_done(str(h.ctx), r)
@@ -416,7 +424,7 @@ func declare(si: int, by := "customs") -> Dictionary:
 	if g.get("orgs") != null:
 		g.orgs.on_declare(si, found)
 	g.bus.emit_event("scanned", {"by": by, "wi": int(g.S.current), "found": found, "declared": true})
-	g.notify("Declared %d unit%s: seized, nothing on your record" % [n, "" if n == 1 else "s"], Color("#7fd3ff"))
+	g.law.tell({"id": "seized", "icon": "crate", "col": Color("#6fb4ff"), "cap": "Declared", "title": "%d unit%s handed over" % [n, "" if n == 1 else "s"], "body": "Nothing goes on your record.", "goods": found, "secs": 4.0})
 	return found
 
 func step(dt: float):

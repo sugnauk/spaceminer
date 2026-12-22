@@ -10,6 +10,7 @@ extends "res://src/stations/deck_room.gd"
 const Plans := preload("res://src/stations/mother_plans.gd")
 const Desk := preload("res://src/stations/mother_desk.gd")
 const MotherItems := preload("res://src/stations/mother_items.gd")
+const StoryStops := preload("res://src/stations/story_stops.gd")
 const PARK := 150.0             # a parked ship is drawn no longer than this
 const DAIS_Z := 6.0             # the admiral's step
 const DECK_TINT := Color(0, 0, 0, 1)
@@ -19,10 +20,10 @@ const ALARM := Color("#ff2a1a")
 ## Shops aboard trade under the fleet's own names.
 const SIGNS := {
 	"concord": {"guns": ["FLEET ARMOURY", "Service weapons"], "armour": ["THE QUARTERMASTER", "Concord plate"], "cafe": ["OFFICERS' TEA ROOM", "Orbit tea and buns"],
-		"pharmacy": ["SICK BAY", "Medpens"], "yard": ["FLEET YARD", "Small ships · insurance"], "rations": ["CREW MESS", "Hot food"], "haulers": ["SUPPLY OFFICE", "Haulers and crews"]},
+		"pharmacy": ["SICK BAY", "Medpens"], "yard": ["FLEET YARD", "Small ships · insurance"], "rations": ["BATTLE STORES", "Grenades · shield cells"], "haulers": ["SUPPLY OFFICE", "Haulers and crews"]},
 	"vharr": {"guns": ["THE FANG RACK", "Guns outsiders may hold"], "grill": ["FEEDING POOL", "Hive jelly and skewers"], "ordnance": ["SPITTER GLANDS", "Ship guns · missiles"],
 		"armour": ["SHED SKINS", "Carapace and plate"], "pharmacy": ["SALVE SACS", "Medpens"], "fleet": ["DRONE CRADLE", "Drones and fleet craft"]},
-	"rust": {"guns": ["BANG & SONS", "Guns, mostly safe"], "bar": ["THE BILGE", "Stout and stew"], "armour": ["PLATES FROM PLATES", "Armour off old hulls"], "noodles": ["BOILER NOODLES", "Stew and noodles"],
+	"rust": {"guns": ["BANG & SONS", "Guns, mostly safe"], "bar": ["THE BILGE", "Stout, fizz and sours"], "armour": ["PLATES FROM PLATES", "Armour off old hulls"], "noodles": ["BOILER NOODLES", "Stew and noodles"],
 		"bots": ["SPARE HANDS", "Companion bots"], "yard": ["CLAN SLIPWAY", "Small ships · insurance"], "haulers": ["TOW & HAUL", "Haulers and crews"]}}
 const KEEPERS := {"concord": "", "vharr": "vx_chr_husk", "rust": "vx_chr_rust"}
 const GUARDS := {"concord": "", "vharr": "vx_chr_husk", "rust": "vx_chr_rust"}
@@ -41,6 +42,7 @@ var tables: Array = []
 var admiral := Vector2.INF
 var greeted := false
 var alarm := 0.0                # seconds since the order to abandon ship (mother_siege.gd)
+var stops                       # people a story sends you to (story_stops.gd)
 var calm: Array = []            # the lamps before it: [colour, strength]
 
 func make_items():
@@ -58,7 +60,9 @@ func pick_region(o: Dictionary, args: Array):
 	rs["sub"] = str(o.get("sub", ""))
 
 func make_plan() -> Dictionary:
-	return Plans.plan(str(opts.get("mother", "ship:concord")))
+	var p: Dictionary = Plans.plan(str(opts.get("mother", "ship:concord")))
+	items.open = p.shops.keys()
+	return p
 
 func make_crowd(seed_: int):
 	var c = super(seed_)
@@ -239,6 +243,9 @@ func _process(dt: float):
 	super(dt)
 	if g == null or g.get("msiege") == null:
 		return
+	if stops == null:
+		stops = StoryStops.new(self)
+	stops.step(dt)
 	if g.msiege.countdown() < 0.0:
 		if g.msiege.jolt > 0.0 and calm.is_empty():
 			calm = [lamp_col, lamp_k]
@@ -273,6 +280,8 @@ func _draw_fires(v):
 func draw_more(v):
 	if alarm > 0.0:
 		_draw_fires(v)
+	if stops != null:
+		stops.draw(v)
 	var gl: Color = GLOW[fac]
 	var fs: Dictionary = FStyle.SHIPS[fac]
 	for pd in pads:
@@ -330,6 +339,9 @@ func enter_floor(f: int):
 func interact():
 	if near is Dictionary and near.has("item"):
 		match str(near.item.kind):
+			"story_stop":
+				stops.use(near)
+				return
 			"war_table":
 				open_modal(Desk.WarTable.new(g, self))
 				return

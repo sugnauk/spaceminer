@@ -127,7 +127,7 @@ var zoom_to := 1.5
 var fz_seen := FootZoom.level     # pinches arrive through FootZoom (touch, trackpad)
 var sy := cos(deg_to_rad(VIEW_DEG))
 var vt := tan(deg_to_rad(VIEW_DEG))
-var player := {"p": Vector2.ZERO, "face": -PI * 0.5, "walk": 0.0, "moving": false}
+var player := {"p": Vector2.ZERO, "face": -PI * 0.5, "walk": 0.0, "moving": false, "down": false, "down_k": 0.0}
 var cam := Vector2.ZERO
 var displays: Array = []        # {kind: ship/holo/capital, hull, model, p, ang, sc, lift, ...}
 var solids: Array = []          # Rect2 blockers
@@ -877,13 +877,14 @@ func walk(dt: float):
 	# v0.57 eased steps: the input ramps up and down over a beat (Gait)
 	var dir: Vector2 = Gait.ease_move(player, g.controls.move_vector(), dt)
 	player.moving = dir.length() > 0.02
+	Gait.heading(player, dir, dt)
 	if not player.moving:
 		return
 	var p: Vector2 = player.p
 	if on_stairs(p):
 		dir.x *= 0.3
 	player.face = lerp_angle(float(player.face), dir.angle(), minf(1.0, dt * 14.0))
-	var step: Vector2 = dir * SPEED * (0.75 if on_stairs(p) else 1.0) * dt
+	var step: Vector2 = dir * SPEED * stair_slow(p) * dt
 	if not blocked(p + Vector2(step.x, 0), 7.0):
 		p.x += step.x
 	if not blocked(p + Vector2(0, step.y), 7.0):
@@ -1073,12 +1074,26 @@ func _unhandled_input(e: InputEvent):
 	if g.controls.hit(e, "interact") or g.controls.hit(e, "interact_alt"):
 		interact()
 		get_viewport().set_input_as_handled()
+	elif g.controls.hit(e, "shop_terminal") and open_terminal():
+		get_viewport().set_input_as_handled()
 	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and near != null:
 		interact()
 		get_viewport().set_input_as_handled()
 
+## The whole hall is one shop: its terminal is the sales desk's list
+## (shop_terminal.gd).
+func shop_here() -> Array:
+	return ["Ship Sales Hall", Color("#1fa89a")]
+
+func open_terminal() -> bool:
+	if leaving or modal != null:
+		return false
+	open_modal(SalesUI.Desk.new(g, self))
+	return true
+
 func interact():
 	if near == null:
+		open_terminal()
 		return
 	var d: Dictionary = near
 	match str(d.kind):
@@ -1160,6 +1175,12 @@ func frame(base: String, dist: float, moving: bool) -> String:
 		return base + "_idle"
 	return Gait.frame(base, dist, true, vox)
 
+## You take stairs slower than the floor, and slowest on the way down.
+func stair_slow(p: Vector2) -> float:
+	if not on_stairs(p):
+		return 1.0
+	return Gait.DOWN_SPEED if player.down else 0.75
+
 func bounce(dist: float, moving: bool) -> float:
 	return Gait.bounce(dist, moving)
 
@@ -1196,9 +1217,14 @@ func draw_room(v):
 	if buddy != null:
 		buddy.draw(v)
 	var pose := "idle" if not player.moving else Gait.pose(float(player.walk), true)
-	if on_stairs(player.p) and player.moving:
-		pose = "climb" + str(int(player.walk / 9.0) % 2)
-	var pz := floor_z(player.p) + bounce(player.walk, player.moving)
+	var pz := floor_z(player.p)
+	if on_stairs(player.p):
+		var k := floor_z(player.p) / DECK_Z
+		if player.moving:
+			pose = Gait.down_pose(k) if player.down else "climb" + str(int(player.walk / 9.0) % 2)
+		pz += lerpf(bounce(player.walk, player.moving), Gait.down_lift(k), float(player.down_k))
+	else:
+		pz += bounce(player.walk, player.moving)
 	if g.get("personal") != null:
 		g.personal.draw(v, player.p, player.face, pz, char_order(player.p), pose)
 	else:

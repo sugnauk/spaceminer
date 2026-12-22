@@ -29,7 +29,7 @@ const DOCK_SUBS := ["XL ships", "M and L ships", "S ships", "The Worldbreaker's 
 ## Each district's name, floor and what stands on its squares, by letter.
 const DISTRICTS := {
 	"a": {"name": "Civic quarter", "floor": "vx_int_dp_isle", "lane": "vx_int_floor_walk", "dress": [["board", "seats"], ["globe", "terminals"]]},
-	"b": {"name": "Food market", "floor": "vx_sd_floor_timber", "lane": "vx_sd_floor_tile", "dress": [["dining", "dining"], ["dining", "vending"]]},
+	"b": {"name": "Consumables market", "floor": "vx_sd_floor_timber", "lane": "vx_sd_floor_tile", "dress": [["dining", "dining"], ["dining", "vending"]]},
 	"c": {"name": "Outfitters' row", "floor": "vx_int_dp_isle", "lane": "vx_sd_floor_timber", "dress": [["armour", "seats"], ["seats", "weapons"]]},
 	"d": {"name": "Shipworks", "floor": "vx_sd_floor_works", "lane": "vx_int_floor_walk", "dress": [["ship_holo", "seats"], ["crates", "terminals"]]},
 	"e": {"name": "Yards", "floor": "vx_sd_floor_steel", "lane": "vx_sd_floor_works", "dress": [["crates", "vending"], ["ship_holo", "crates"]]},
@@ -526,7 +526,10 @@ func _fill():
 				continue
 			if blocked(p, 40.0) or doors.any(func(q): return p.distance_to(q) < 84.0):
 				continue
-			_thing(SCATTER[k][Vary.cell_hash(x, y, 93) % (SCATTER[k] as Array).size()], p)
+			var kind := str(SCATTER[k][Vary.cell_hash(x, y, 93) % (SCATTER[k] as Array).size()])
+			if kind == "tree" and doors.any(func(q): return absf(p.x - q.x) < 120.0 and p.y > q.y and p.y < q.y + 170.0):
+				continue              # a crown there would hide the shop
+			_thing(kind, p)
 
 ## Something grown: a tree, or what the station grows instead.
 func _tree(p: Vector2):
