@@ -319,28 +319,7 @@ def berm(v):
     return KR.finish(m, seed=v + 3, dapple=0.35, light=0.45, nick=0.04)
 
 
-def drafting():
-    """The ship editor's table: a dark glass top ruled like drafting paper
-    between two projector rails, on a pedestal, with a key deck in front."""
-    m = V.Model(74, 40, 20)
-    m.box(-22, -8, 0, 22, 10, 7, "steel2")
-    m.box(-18, -9, 2, 18, -8, 5, "dark")
-    m.box(-32, -12, 7, 32, 14, 9, "gunmetal2")
-    m.box(-30, -10, 9, 30, 12, 10, "dark")
-    for x in range(-28, 30, 7):
-        m.box(x, -10, 9, x + 1, 12, 10, "teal_glow_dim")
-    for y in range(-7, 12, 6):
-        m.box(-30, y, 9, 30, y + 1, 10, "teal_glow_dim")
-    for x in (-34, 31):
-        m.box(x, -12, 5, x + 3, 14, 12, "steel2")
-        m.box(x + 1, -9, 12, x + 2, 11, 13, "teal_glow_dim")
-    m.box(-16, -17, 6, 16, -12, 8, "steel2")
-    for x in range(-14, 14, 4):
-        m.box(x, -16, 8, x + 2, -14, 9, "red_glow_dim" if x % 3 == 0 else "teal_glow_dim")
-    return KR.finish(m, seed=11, dapple=0.15, light=0.3)
-
-
-MODELS = {"vx_bd_drafting": drafting, "vx_bd_dais": dais, "vx_bd_arch": arch, "vx_bd_beam": beam, "vx_bd_pilaster": pilaster, "vx_bd_pillar": pillar,
+MODELS = {"vx_bd_dais": dais, "vx_bd_arch": arch, "vx_bd_beam": beam, "vx_bd_pilaster": pilaster, "vx_bd_pillar": pillar,
           "vx_bd_hoist": hoist, "vx_bd_curb": curb, "vx_bd_mast": mast, "vx_bd_tanks": tanks}
 for _v in range(4):
     MODELS["vx_bd_skirt" + ("_v%d" % (_v + 1) if _v else "")] = lambda v=_v: skirt(v)

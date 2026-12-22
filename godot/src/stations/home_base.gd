@@ -1010,11 +1010,11 @@ func suit_bench(p: Vector2, r: Dictionary):
 	add_station("suitbench", p + Vector2(0, 20), r, "Armour bench: upgrade your armour")
 	cosy.append([p, T * 1.6, InteriorLight.WARM, 0.5])
 
-## The ship editor: a drafting table with your ships over it one after
+## The ship editor: a projector with your ships over it one after
 ## another (holo_ship.gd Hologram), an engine and a reactor out on
 ## stands either side.
 func service_bay(c: Vector2, slot: int):
-	add_prop("vx_bd_drafting", c, slot, 0.0, Vector2(102, 44))
+	add_prop("vx_at_projector", c, slot, 0.0, Vector2(102, 44))
 	editor_at = c
 	for q in [[-76.0, "vx_sh_part_engine"], [76.0, "vx_sh_part_reactor"]]:
 		var p := c + Vector2(q[0], 4)
