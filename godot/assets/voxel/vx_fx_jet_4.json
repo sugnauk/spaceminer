@@ -1,0 +1,11 @@
+{
+ "name": "vx_fx_jet_4",
+ "voxel": 1.5,
+ "w": 34,
+ "h": 26,
+ "pad": 1,
+ "depth": 24,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

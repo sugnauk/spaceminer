@@ -1,0 +1,11 @@
+{
+ "name": "vx_fx_wing",
+ "voxel": 1.5,
+ "w": 30,
+ "h": 30,
+ "pad": 1,
+ "depth": 12,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

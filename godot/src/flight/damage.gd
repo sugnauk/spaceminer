@@ -425,6 +425,8 @@ func step(dt: float):
 ## Voxel layer (after the hull): fires light the plating from inside.
 func draw_voxel(v):
 	var w := wear()
+	if not g.combat.flag_down():
+		g.strikes.damage(v, puffs, hot_points(), w)
 	if w <= 0.35:
 		return
 	var t := float(g.time)
@@ -450,7 +452,7 @@ func draw_over(ci: CanvasItem, vw):
 			var c: Vector2 = (g.S.player as Vector2) + (Vector2(s.x, s.y) * hs).rotated(a)
 			var r := s.z * minf(hs.x, hs.y) * (0.6 + 0.4 * amt)
 			ci.draw_texture_rect(tex, Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(0.06, 0.05, 0.05, 0.42 * amt))
-	for pf in puffs:
+	for pf in ([] if g.strikes.on() else puffs):
 		if int(pf.k) != 0:
 			continue
 		var f := clampf(float(pf.life) / float(pf.max), 0.0, 1.0)
@@ -465,7 +467,7 @@ const SOOT := [Vector3(-0.3, 0.25, 0.55), Vector3(0.15, -0.3, 0.5), Vector3(-0.6
 ## Additive layer: sparks and embers.
 func draw_fx(vw):
 	var ci: CanvasItem = vw.fx
-	for pf in puffs:
+	for pf in ([] if g.strikes.on() else puffs):
 		var f := clampf(float(pf.life) / float(pf.max), 0.0, 1.0)
 		match int(pf.k):
 			1:
