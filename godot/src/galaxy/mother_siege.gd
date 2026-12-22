@@ -111,6 +111,16 @@ func alive(e: Dictionary, side: String) -> bool:
 func failing(e: Dictionary, side: String) -> bool:
 	return alive(e, side) and float(giants(e)[side].crit) >= 0.0
 
+## One is failing, or breaking up, where you are.
+func breaking(wi: int) -> bool:
+	var e: Dictionary = g.battle.cur
+	if not g.battle.live(e) or int(e.wi) != wi:
+		return false
+	for side in giants(e):
+		if failing(e, side):
+			return true
+	return false
+
 ## The battle a mothership or war base is in: [event, side], [] for none.
 func fight(id: String) -> Array:
 	if g.get("gevents") == null:

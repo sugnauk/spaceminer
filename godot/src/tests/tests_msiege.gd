@@ -164,7 +164,9 @@ func test_loss():
 	var m = g.mothers
 	ok(m.war_k("vharr") == 1.0, "a faction with both is at full strength")
 	var e := _siege()
+	g.S.player = m.pos(int(e.wi), "ship")
 	g.msiege.fail(e, "vharr", true)
+	ok(g.msiege.breaking(int(e.wi)) and g.entrances.due().is_empty(), "no big entrance plays while one is about to blow")
 	g.battle.pause(e)
 	ok(m.lost("ship:vharr") and m.all().size() == 5 and m.war_k("vharr") < 1.0, "left behind while failing, it is lost all the same, and the Vharr are weaker")
 	g.gevents.close(e, "concord")

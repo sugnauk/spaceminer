@@ -39,6 +39,7 @@ func fresh():
 		g.titans.clear()
 		g.msiege.clear()
 	g.mothers.clear()
+	g.entrances.clear()
 	if g.get("finale") != null:
 		g.finale.clear()
 		g.comms.clear()
