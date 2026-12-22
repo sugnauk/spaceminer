@@ -1,0 +1,11 @@
+{
+ "name": "vx_lb_glass_ns",
+ "voxel": 1.5,
+ "w": 10,
+ "h": 34,
+ "pad": 1,
+ "depth": 26,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

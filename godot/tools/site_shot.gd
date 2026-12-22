@@ -56,6 +56,11 @@ func _process(_dt: float) -> bool:
 		m.tier = tier
 		m.seed = seed_n
 		m.wi = int(g.S.current)
+		if kind == "beam":
+			# field engineering: seed is the chamber index (puzzles/beam_chambers.gd)
+			m = gr.make_offer(false, "beam")
+			m.chamber = seed_n
+			m.wi = int(g.S.current)
 		gr.st().active = m
 		gr.board()
 	if frame > 40 and frame < 200 and not hushed and spot in ["camera", "terminal", "lock"] and g.scenes.mode == "derelict" and g.scenes.mode_node != null:
@@ -79,6 +84,8 @@ func _process(_dt: float) -> bool:
 			elif spot == "turret" and not room.power.turrets.is_empty():
 				room.SitePower.restore(room, true)
 				room.player.p = room.clear_spot(room.power.turrets[0].p + Vector2(0, room.T * 3.0))
+		elif spot in ["start", "half", "solved"] and not room.beam_st.is_empty():
+			_beam(room)
 		elif spot in ["camera", "terminal", "lock", "alarm", "card"] and not room.sec.is_empty():
 			_facility(room)
 		elif spot in ["nest", "breach", "blown", "relay", "locker"] and not room.bunker.is_empty():
@@ -176,3 +183,30 @@ func _bunker(room):
 		"locker":
 			if not bk.locker.is_empty():
 				room.player.p = SB._front(bk.locker.p) + Vector2(room.T * 2.2, room.T * 1.4)
+
+## A Beam Relay chamber (stations/site_beam.gd): at the start, halfway
+## through its stored solution, or solved and stood by the console.
+func _beam(room):
+	var b: Dictionary = room.beam_st
+	var steps: Array = b.ch.solution
+	var n := 0 if spot == "start" else (steps.size() / 2 if spot == "half" else steps.size())
+	var Beam = room.SiteBeam.Beam
+	var stand: Vector2i = b.c.start
+	for i in range(n):
+		var s: Array = steps[i]
+		var q := Vector2i(int(s[1][0]), int(s[1][1]))
+		var sv: Array = s[3] if str(s[0]) == "place" else s[2]
+		stand = Vector2i(int(sv[0]), int(sv[1]))
+		match str(s[0]):
+			"pick": Beam.pick(b.st, q)
+			"place": Beam.place(b.c, b.st, q, int(s[2]))
+			"turn": Beam.turn(b.st, q)
+	b.moves = n
+	if spot == "solved":
+		for d in [Vector2i(0, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1)]:
+			var q2: Vector2i = b.c.console + d
+			if Beam.walkable(b.c, b.st, q2, false):
+				stand = q2
+				break
+	room.player.p = room.SiteBeam.at(stand) + Vector2(0, 6)
+	room.overview = zoom

@@ -41,6 +41,8 @@ const TYPES := {
 	"hostage": {"name": "Hostage rescue", "desc": "%s are holding hostages in a cave hideout dug into an asteroid. Cut every one loose and walk them out alive.", "legal": true, "foes": ["bandit", "rust"], "pay": 1.4},
 	"escort": {"name": "Escort the engineer", "desc": "An engineer has to fix a relay deep in a station held by %s, then get back out. Keep them alive.", "legal": true, "foes": ["bandit", "rust", "husk"], "pay": 1.3},
 	"strike": {"name": "Strike and board", "desc": "%s guard their bunker with a picket of ships. Break the picket in space, then board and plant the charges.", "legal": true, "foes": ["rust", "bandit"], "pay": 1.6},
+	# field engineering: a safe on-foot laser mirror chamber (stations/site_beam.gd)
+	"beam": {"name": "Realign the relay", "desc": "A relay station's beam deck is out of true. Walk the chamber, set its mirrors and cubes, and bring the beam home. No one's shooting.", "legal": true, "foes": ["bandit"], "pay": 1.1},
 	"assassin": {"name": "Assassination", "desc": "Hidden sources want a corporate fixer dead. %s protect them. If the fixer reaches the escape pod, the job's off.", "legal": false, "foes": ["guard"], "pay": 2.3},
 }
 ## v0.47 strike and board: the picket in space before you can board.
@@ -140,6 +142,8 @@ func offers(key: String) -> Array:
 		var out: Array = []
 		for i in range(3):
 			out.append(make_offer(key == "illegal"))
+		if key == "legal" and rng.randf() < 0.5 and not out.any(func(o): return str(o.type) == "beam"):
+			out[1] = make_beam_offer()   # field engineering turns up on most boards
 		if key == "legal":
 			var so := surface_offer()
 			if not so.is_empty():
@@ -147,13 +151,15 @@ func offers(key: String) -> Array:
 		s.offers[key] = out
 	return s.offers[key]
 
-func make_offer(illegal: bool) -> Dictionary:
+func make_offer(illegal: bool, force := "") -> Dictionary:
 	var cu: Dictionary = g.galaxy.culture(system_here()) if g.get("galaxy") != null else {}
 	var keys: Array = []
 	for k in TYPES:
 		if bool(TYPES[k].legal) != illegal:
 			keys.append(k)
 	var ty: String = keys[rng.randi() % keys.size()]
+	if force != "":
+		ty = force
 	var td: Dictionary = TYPES[ty]
 	var foe: String = td.foes[rng.randi() % td.foes.size()]
 	# local trouble: the culture decides who holds the derelicts round here
@@ -171,7 +177,14 @@ func make_offer(illegal: bool) -> Dictionary:
 	var site: String = SITE_NAMES[rng.randi() % SITE_NAMES.size()]
 	var m := {"id": "g%d" % int(s.seq), "type": ty, "illegal": illegal, "foe": foe, "tier": tier, "wi": wi,
 		"reward": g.pay.tidy(minf(MAX_PAY, base_pay * float(td.pay) * (float(cu.get("illegal", 1.0)) if illegal else 1.0))), "seed": rng.randi(), "site": site,
-		"name": "%s: %s" % [str(td.name), site], "desc": str(td.desc) % str(FOES[foe].name)}
+		"name": "%s: %s" % [str(td.name), site], "desc": str(td.desc) % str(FOES[foe].name) if "%s" in str(td.desc) else str(td.desc)}
+	if ty == "beam":
+		var bc := preload("res://src/puzzles/beam_chambers.gd")
+		m["chamber"] = bc.pick(tier, int(m.seed))
+		var ch: Dictionary = bc.get_chamber(int(m.chamber))
+		m.name = "%s: %s" % [str(td.name), site]
+		m.desc = "The beam deck at %s is out of true. Walk the \"%s\" chamber, set its mirrors and cubes, and bring the beam home. Safe work, no one's shooting. Tidy pay at %d moves." % [site, str(ch.name), int(ch.par)]
+		return m
 	if ty == "bounty":
 		m["boss"] = BOSS_NAMES[rng.randi() % BOSS_NAMES.size()]
 		m.desc = "%s is hiding with %s in a cave hideout at %s. Take them down." % [m.boss, str(FOES[foe].name).to_lower(), site]
@@ -180,6 +193,10 @@ func make_offer(illegal: bool) -> Dictionary:
 		m.desc = "Hidden sources want %s dead. %s protect them at %s. If they reach the escape pod, the job's off." % [m.boss, str(FOES[foe].name), site]
 	extras(m)
 	return m
+
+## A field engineering contract (Beam Relay), whatever the board rolled.
+func make_beam_offer() -> Dictionary:
+	return make_offer(false, "beam")
 
 ## Missions play item 1: a bonus objective (briefing.gd) and a hidden twist
 ## (twists.gd), rolled from the contract's own seed so the board's offers

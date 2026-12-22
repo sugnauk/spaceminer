@@ -1,0 +1,11 @@
+{
+ "name": "vx_lb_recv_w",
+ "voxel": 1.5,
+ "w": 28,
+ "h": 28,
+ "pad": 1,
+ "depth": 24,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

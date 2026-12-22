@@ -54,6 +54,7 @@ const SiteDark := preload("res://src/stations/site_dark.gd")
 const SiteStealth := preload("res://src/stations/site_stealth.gd")
 const SiteBunker := preload("res://src/stations/site_bunker.gd")
 const SiteBreach := preload("res://src/stations/site_breach.gd")
+const SiteBeam := preload("res://src/stations/site_beam.gd")
 
 const T := 24.0
 const V := 1.5
@@ -209,6 +210,7 @@ var power := {}                 # missions play item 2: a deserted station's pow
 var dark := {}                  # missions play item 3: the suit light, cave lanterns and ambushes (site_dark.gd)
 var sec := {}                   # missions play item 4: facility cameras, alarm panels, keycard doors (site_stealth.gd)
 var breach := {}                # missions play item 6: pressure doors, venting, the self-destruct (site_breach.gd)
+var beam_st := {}               # field engineering: a Beam Relay laser mirror chamber (site_beam.gd)
 var bunker := {}                # missions play item 5: gun nests, breach charges, the comms relay (site_bunker.gd)
 const HOSTAGE_NAMES := ["Pell Arno", "Dessa Wynn", "Corin Tal", "Mags Oduya", "Lio Brandt", "Suri Kaye"]
 const VIP_HP := 90.0
@@ -295,6 +297,7 @@ func setup(game, o := {}):
 		generate_ship()
 	else:
 		generate()
+	SiteBeam.setup(self)
 	SitePower.setup(self)
 	SiteStealth.setup(self)
 	SiteBunker.setup(self)
@@ -368,7 +371,7 @@ func corridor(a: Vector2i, b: Vector2i):
 func generate():
 	# v0.56: a planned site (src/stations/site_layout.gd) themed by the job:
 	# derelict, corporate facility, bunker or outpost, bigger with the tier
-	plan = SiteLayout.plan(SiteLayout.theme_of(str(mission.type)), tier_n(), rng)
+	plan = SiteBeam.plan(self) if SiteBeam.applies(self) else SiteLayout.plan(SiteLayout.theme_of(str(mission.type)), tier_n(), rng)
 	mw = int(plan.w)
 	mh = int(plan.h)
 	for rm in plan.rooms:
@@ -380,7 +383,7 @@ func generate():
 	var gk: String = {"vault": "vault", "core": "server", "assassin": "office", "raid": "command", "strike": "command"}.get(str(mission.type), "")
 	if gk != "":
 		plan.rooms[goal_room].kind = gk
-	exit_p = room_centre(start_room)
+	exit_p = room_centre(start_room) if not plan.has("exit") else plan.exit
 	player.p = exit_p + Vector2(0, T)
 	build()
 	if str(plan.theme) == "cave":
@@ -576,6 +579,8 @@ func build():
 	# airlock
 	props.append(["vx_int_bulkhead", exit_p + Vector2(0, -T * 1.2), 0.0, SITE_SLOT, 0.0, exit_p.y - T])
 	lamps.append(exit_p)
+	if str(plan.get("theme", "")) == "lab":
+		return          # a Beam Relay chamber: its pieces are site_beam.gd's, and no one is here
 	# every room: cover, junk, a lamp and its guards
 	var tier := tier_n()
 	var share := {}
@@ -796,7 +801,7 @@ func blocked(p: Vector2, r: float) -> bool:
 	for s in covers:
 		if s.intersects(box):
 			return true
-	return false
+	return SiteBeam.blocks(self, box)
 
 ## Clear line between two points (walls and big props block it; cover does not).
 func los(a: Vector2, b: Vector2) -> bool:
@@ -848,6 +853,7 @@ func _process(dt: float):
 	step_crew(dt)
 	step_mission(dt)
 	SiteTwist.step(self, dt)
+	SiteBeam.step(self, dt)
 	SitePower.step(self, dt)
 	SiteDark.step(self, dt)
 	SiteStealth.step(self, dt)
@@ -1095,7 +1101,8 @@ func _unhandled_input(e: InputEvent):
 	if c.hit(e, "roll"):
 		roll()
 	elif c.hit(e, "reload"):
-		reload()
+		if not SiteBeam.turn(self):
+			reload()
 	elif c.hit(e, "medpen"):
 		medpen()
 	elif c.by_id.has("eat") and c.hit(e, "eat"):
@@ -2302,7 +2309,7 @@ func check_objective():
 			for e in enemies:
 				if e.boss and e.dead:
 					objective.done = true
-		"core", "vault":
+		"core", "vault", "beam":
 			objective.done = objective.taken
 		"rescue":
 			objective.done = crew.following and crew.p.distance_to(exit_p) < 60.0
@@ -2347,6 +2354,8 @@ func objective_text() -> String:
 	elif done:
 		return "Done: return to the airlock (E) to finish the contract"
 	match str(objective.kind):
+		"beam":
+			return SiteBeam.objective_text(self)
 		"clear":
 			return "Clear the station: %d hostiles left" % alive()
 		"bounty":
@@ -2449,6 +2458,8 @@ func update_near():
 		near = {"kind": "crew"}
 		prompt = g.controls.prompt("interact") + " Free the crew"
 		return
+	if SiteBeam.near(self):
+		return
 	if SiteTwist.near(self):
 		return
 	if SitePower.near(self):
@@ -2523,6 +2534,8 @@ func interact():
 			SiteBunker.use(self, near)
 		"br_door", "br_vent", "br_abort":
 			SiteBreach.use(self, near)
+		"beam_pick", "beam_place", "beam_turn", "beam_reset", "beam_console":
+			SiteBeam.use(self, near)
 
 ## Ship mode: march a surrendered outlaw captain to your prisoner cell.
 func take_captain() -> bool:
@@ -2896,6 +2909,8 @@ func gen_cargo():
 	if ship_mode:
 		gen_ship_cargo()
 		return
+	if SiteBeam.applies(self):
+		return
 	var cr := RandomNumberGenerator.new()
 	cr.seed = int(mission.seed) * 31 + 7
 	var tier := tier_n()
@@ -3250,11 +3265,11 @@ func relight():
 ## (site_layout.gd) picks the mood: a deserted station is cold and nearly
 ## dark, a corporate facility clean and bright, a bunker low and harsh, an
 ## outpost floodlit, a cave hideout black rock under strung lanterns.
-const THEME_MOOD := {"derelict": "deserted", "facility": "facility", "bunker": "bunker", "outpost": "outpost", "cave": "cave"}
+const THEME_MOOD := {"derelict": "deserted", "facility": "facility", "bunker": "bunker", "outpost": "outpost", "cave": "cave", "lab": "atelier"}
 ## Wall and fitting tint per theme (the rust slot): rust-brown wrecks, pale
 ## corporate panels, olive military, frontier orange-grey, dark rock.
 const THEME_TINT := {"derelict": Color("#5a4a40"), "facility": Color("#8c96a4"), "bunker": Color("#4d5238"),
-	"outpost": Color("#6e5a48"), "cave": Color("#4a3f38")}
+	"outpost": Color("#6e5a48"), "cave": Color("#4a3f38"), "lab": Color("#8a7a66")}
 
 func theme() -> String:
 	return "ship" if ship_mode else str(plan.get("theme", "derelict"))
@@ -3358,6 +3373,8 @@ func paint_light(lm):
 			for dc in plan.get("doors", []):
 				var p := (Vector2(dc) + Vector2(0.5, 0.5)) * T
 				lm.pool(p, T * 1.6, InteriorLight.RED, 0.5)
+		"lab":
+			SiteBeam.paint(self, lm)
 		"facility", "cave":
 			SiteStealth.paint(self, lm)
 			# corridors: lit ceiling strips (facility), a lantern every few
@@ -3499,6 +3516,7 @@ func draw_room(v):
 		v.put("vx_chr_crew", vip.p, float(vip.face), 1.0, Color(0, 0, 0.6 * float(vip.get("hurt", 0.0)), 1), 0.0, vip.p.y + 0.1)
 		v.add_light(vip.p, 20.0, 40.0, Color(1.0, 0.8, 0.3), 0.5)
 	SiteTwist.draw(self, v)
+	SiteBeam.draw(self, v)
 	SitePower.draw(self, v)
 	SiteBreach.draw(self, v)
 	SiteStealth.draw(self, v)
@@ -3621,6 +3639,7 @@ func draw_fx():
 	draw_ally_fx(lift)
 	draw_combat_fx(func(_p): return lift)
 	draw_captain_fx()
+	SiteBeam.draw_fx(self)
 	for cg in cargo:
 		if cg.tagged and not cg.gone and visible_at(cg.p, 20.0):
 			var c: Vector2 = cg.p + Vector2(0, -26.0 * vox.view_tan - 4.0 + sin(t * 4.0) * 2.0)
@@ -3732,10 +3751,13 @@ func feed_suit():
 	var legal := "weapons free" if not bool(mission.get("illegal", false)) else "illegal boarding"
 	if ship_mode:
 		legal = "outlaw crew: weapons free" if bool(mission.get("outlaw", false)) else "piracy: the law knows"
+	elif SiteBeam.applies(self):
+		legal = "field engineering: a safe site"
 	suit.set_place(str(mission.name), "%s  ·  %s" % [str(mission.get("site", "Derelict")), legal])
 	var hdr := "BOARDING" if ship_mode else "CONTRACT"
 	var obj: Array = [[objective_text(), Style.GOLD if objective.done else Color("#a7e2d6")]]
 	obj.append_array(SiteTwist.hud(self))
+	obj.append_array(SiteBeam.hud(self))
 	obj.append_array(SitePower.hud(self))
 	obj.append_array(SiteStealth.hud(self))
 	obj.append_array(SiteBunker.hud(self))
