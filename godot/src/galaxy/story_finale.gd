@@ -419,14 +419,14 @@ func settle_story(k: String, outcome: int, e: Dictionary):
 		g.progress.show_banner(str(d.title).to_upper(), "They will know you by it now", COL, 6)
 
 ## A beaten faction's fleets and garrisons shrink. It keeps every system.
-func weaken(fac: String):
+func weaken(fac: String, fleets := FLEET_CUT, garrisons := GARRISON_CUT):
 	var s: Dictionary = g.galaxy.state()
 	for fl in s.get("fleets", []):
 		if str(fl.get("fac", "")) == fac:
-			fl.strength = float(fl.strength) * (1.0 - FLEET_CUT)
+			fl.strength = float(fl.strength) * (1.0 - fleets)
 	for k in s.owner:
 		if str(s.owner[k]) == fac and s.strength.has(k):
-			s.strength[k] = float(s.strength[k]) * (1.0 - GARRISON_CUT)
+			s.strength[k] = float(s.strength[k]) * (1.0 - garrisons)
 
 func titles() -> Array:
 	var s: Dictionary = g.story.st()
