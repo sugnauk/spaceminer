@@ -37,6 +37,7 @@ import numpy as np  # noqa: E402
 import figure as F  # noqa: E402
 import kit_int as KI  # noqa: E402
 import kit_rough as KR  # noqa: E402
+import stealth as ST  # noqa: E402
 import voxlib as V  # noqa: E402
 from figure import SX, SY, SZ, X, Y, Z, figure, put  # noqa: E402,F401
 
@@ -111,6 +112,7 @@ SETS = {
     "dread": dict(cls=2, tier=3, main="gunmetal2", main2="dark", trim="ember", glow="furnace", cloth="umbra_black", coat="red_dark",
                   helm="dread", chest="shell", wear=("cape", "skull"), pads=("horn", "horn"), legs="heavy", boots="claw"),
 }
+SETS.update(ST.SETS)               # the sneaking sets: stealth.py draws them
 # Older loose pieces (before v0.35), torso and helmet only; their plates are
 # in the player's colour.
 LOOSE = {
@@ -211,6 +213,9 @@ def legs(key, pose):
     d = spec(key)
     f = figure(pose)
     m = _model()
+    if key in ST.SETS:
+        ST.hose(m, f, key, d)
+        return _finish(m, "legs_" + key)
     main, main2, trim, cls = d["main"], d["main2"], d["trim"], d["cls"]
     gap = f.gap()
     for l in f.legs:
@@ -341,6 +346,9 @@ def arms(key, pose):
     d = spec(key)
     f = figure(pose)
     m = _model()
+    if key in ST.SETS:
+        ST.sleeves(m, f, key, d)
+        return mask_body(_finish(m, "arms_" + key), pose, torso_grid(key))
     main, main2, trim, cls = d["main"], d["main2"], d["trim"], d["cls"]
     coat = "tails" in d["wear"] and d["chest"] == "rig"
     for l in f.arms:
@@ -585,6 +593,9 @@ def torso(key):
     wear, ch = d["wear"], d["chest"]
     f = figure("idle")
     m = _model()
+    if key in ST.SETS:
+        ST.dress(m, f, key, d, LEFT_OFF)
+        return _finish(m, "torso_" + key)
     put(m, f.torso(13, 27) | f.neck(), cloth)
     g = 1 + (cls == 2)                    # how far the front of the chest stands out
     if ch == "rig":                       # a jacket with a harness over it
@@ -935,6 +946,9 @@ def helmet(key):
     d = SETS[key]
     main, main2, trim, glow, cloth, coat = d["main"], d["main2"], d["trim"], d["glow"], d["cloth"], d["coat"]
     m = _model()
+    if key in ST.SETS:
+        ST.helm(m, key, d)
+        return _finish(m, "helmet_" + key)
     h = d["helm"]
     stripe = True
     if h == "hardhat":                     # a loader's hard hat: lamps, ear cups, a cage bar
