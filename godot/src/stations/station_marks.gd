@@ -257,7 +257,7 @@ func _court(r: Rect2, _salt: int):
 func _breakers(r: Rect2, salt: int):
 	var T: float = room.T
 	var c := r.get_center()
-	_grime(r, "vx_int_floor_dark", "vx_int_floor_grate")
+	_grime(r, "vx_sd_floor_steel", "vx_sd_floor_works")
 	# a beaten Vharr warship, cut in two, and what has come off it
 	for w in [["vx_vharr_capital_brk_0", Vector2(-0.12, -0.24), 0.35], ["vx_vharr_capital_brk_2", Vector2(0.1, 0.12), 2.5]]:
 		var p: Vector2 = c + (w[1] as Vector2) * r.size
@@ -285,7 +285,7 @@ func _grime(r: Rect2, a: String, b: String):
 
 func _hatchery(r: Rect2, salt: int):
 	var T: float = room.T
-	_grime(r, "vx_int_floor_dark", "vx_int_floor_dark")
+	_grime(r, "vx_int_floor_walk", "vx_int_floor_walk")
 	for j in range(int(r.size.y / (3.6 * T))):
 		for i in range(int(r.size.x / (4.4 * T))):
 			var p := r.position + Vector2((i + 0.5) * 4.6 + 0.4 + (j % 2) * 0.7, (j + 0.5) * 3.6) * T

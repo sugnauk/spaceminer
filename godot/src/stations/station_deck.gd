@@ -37,7 +37,7 @@ const NAMES := {
 	"hive": {"a": "Speaking hollow", "b": "Feeding pools", "c": "Shell terraces", "d": "Growing sheds", "e": "Drone ways", "q": "The burrows"},
 	"gilt": {"a": "Exchange court", "b": "Lantern market", "c": "Silk row", "d": "Chandlers' quay", "e": "Free yards", "q": "The lofts"},
 	"": {"a": "Town square", "b": "Mess row", "c": "Stores", "d": "Shipworks", "e": "Workshops", "q": "Habs"}}
-const SCATTER := {"a": ["planter", "bench", "vend", "tree"], "b": ["planter", "stall", "vend", "cart_food", "table"], "c": ["planter", "bench", "plant", "stall"],
+const SCATTER := {"a": ["planter", "bench", "vend", "tree", "planter", "bench", "tree"], "b": ["planter", "stall", "cart_food", "table", "bench", "vend", "planter"], "c": ["planter", "bench", "plant", "stall"],
 	"d": ["cargo", "cart", "barrels", "rack"], "e": ["cargo", "loader", "barrels", "rack", "cases"], "q": ["planter", "bench", "green", "tree", "table"]}
 
 var shape := "colony"
@@ -51,13 +51,51 @@ var tower := Vector2.ZERO
 var place := ""                 # the district you are in
 var row_of: PackedStringArray = []
 
+## The plan of the station in this style at planet wi.
+static func shape_of(g_, style: String, wi: int) -> String:
+	if style in ["concord", "clans", "swarm", "free_port"]:
+		return style
+	var ex = g_.get("exchange")
+	var sh: String = ex.shape(wi) if ex != null else "colony"
+	return sh if sh.begins_with("colony") else "colony"
+
+## The dock a hull of this class berths at (exchange_dock.gd DOCKS order).
+static func dock_of(cls: String) -> int:
+	return {"XL": 0, "M": 1, "L": 1, "S": 2, "X": 3}.get(cls, 1)
+
+## The deck as its map needs it (area_map.gd), without the scene: you can look
+## it up from the hangar below.
+static func chart(shape_: String, dock: int, closed: Array, kit_ := "") -> Dictionary:
+	var pl: Dictionary = Plans.PLANS[shape_]
+	var gr := Grid.new(int(pl.size[0]), int(pl.size[1]))
+	var legend := {"O": {"place": "Tower hall"}, "=": {}, "-": {}, "+": {}, "B": {"z": WALK_Z}, "M": {"z": WALK_Z}}
+	for k in DISTRICTS:
+		legend[k] = {"z": WALK_Z, "place": NAMES.get(kit_, {}).get(k, DISTRICTS[k].name)}
+	gr.from_mask(pl.rows, legend)
+	var shops := {}
+	for id in pl.shops:
+		if not closed.has(id):
+			shops[id] = [0, int(pl.shops[id][0]), int(pl.shops[id][1])]
+	var c := Vector2(pl.tower[0], pl.tower[1])
+	var rooms: Array = [{"r": Rect2(c - Vector2(5, 5), Vector2(10, 10)), "name": "Tower hall", "sub": "Contract board"}]
+	for m in pl.marks:
+		rooms.append({"r": Rect2(m[1], m[2], m[3], m[4]), "name": str(Marks.NAMES[m[0]]).capitalize(), "sub": "Landmark"})
+	var pois: Array = []
+	for i in range(pl.docks.size()):
+		var d: Array = pl.docks[i]
+		var p := Vector2(d[0], d[1]) - Vector2.from_angle(deg_to_rad(float(d[2]))) * 2.6
+		var poi := {"p": p, "kind": "exit" if i == dock else "door", "name": str(DOCK_NAMES[i]).capitalize(), "sub": "Your ship" if i == dock else str(DOCK_SUBS[i])}
+		if i == dock:
+			poi["to"] = "hangar"
+			poi["tag"] = "SHIP"
+		pois.append(poi)
+	var blocks: Array = []
+	for b in pl.blocks:
+		blocks.append(Rect2(b[0], b[1], b[2], b[3]))
+	return {"grid": gr, "shops": shops, "rooms": rooms, "pois": pois, "blocks": blocks}
+
 func make_plan() -> Dictionary:
-	var ex = g.get("exchange")
-	shape = {"concord": "concord", "clans": "clans", "swarm": "swarm", "free_port": "free_port"}.get(region, "")
-	if shape == "":
-		shape = ex.shape(int(opts.get("wi", g.S.current))) if ex != null else "colony"
-		if not shape.begins_with("colony"):
-			shape = "colony"
+	shape = shape_of(g, region, int(opts.get("wi", g.S.current)))
 	plan = Plans.PLANS[shape]
 	for r in plan.rows:
 		row_of.append(r)
@@ -67,7 +105,7 @@ func make_plan() -> Dictionary:
 		"-": {"tile": "vx_int_floor_walk", "place": "street"}, "+": {"tile": "vx_int_floor_hazard", "place": "dock"},
 		"B": {"z": WALK_Z}, "M": {"z": WALK_Z, "place": "M"}}
 	for k in DISTRICTS:
-		legend[k] = {"z": WALK_Z, "tile": DISTRICTS[k].floor, "place": k}
+		legend[k] = {"z": WALK_Z, "tile": _ground(k, "floor"), "place": k}
 	gr.from_mask(plan.rows, legend)
 	_pave(gr)
 	_terrace(gr)
@@ -100,7 +138,14 @@ func _pave(gr):
 				if edge:
 					gr.put(x, y, WALK_Z, "vx_int_dp_isle")
 				elif x % 11 < 2 or y % 9 == 4:
-					gr.put(x, y, WALK_Z, DISTRICTS[k].lane)
+					gr.put(x, y, WALK_Z, _ground(k, "lane"))
+
+## A district's floor, or its lanes'. The Clans' kerb stone is as rusty as
+## their timber, so there the two change places where both would meet.
+func _ground(k: String, what: String) -> String:
+	if kit == "clan" and k in ["a", "c"]:
+		what = "lane" if what == "floor" else "floor"
+	return DISTRICTS[k][what]
 
 func _raised(x: int, y: int) -> bool:
 	return DISTRICTS.has(ch(x, y))
@@ -136,7 +181,7 @@ func my_dock() -> int:
 	var cls := str(opts.get("dock_cls", ""))
 	if cls == "" and g.get("exchange") != null:
 		cls = g.exchange.my_class()
-	return {"XL": 0, "M": 1, "L": 1, "S": 2, "X": 3}.get(cls, 1)
+	return dock_of(cls)
 
 ## A point on the street before dock i, `back` tiles in from the station's edge.
 func dock_point(i: int, back: float) -> Vector2:
@@ -330,6 +375,8 @@ func _streets():
 					if not blocked(q, 14.0) and place_at(q) == "street":
 						add_prop("vx_int_dp_column", q, HALL_SLOT, 0.0, Vector2(20, 14))
 						lamp(q + Vector2(0, 14))
+						if str(rs.get("dress", "")) == "banners" and u % 2 == 0:
+							add_prop("vx_int_banner", q + Vector2(0, 9), ZONE_SLOT + 6)
 				if absf(side.x) > 0.8:
 					add_prop("vx_int_dp_festoon", p, HALL_SLOT, 0.0, Vector2.ZERO, 36.0, p.y + 0.5)
 		var w := PackedVector2Array()
