@@ -21,6 +21,7 @@ extends RefCounted
 ## ui.gd keeps forwarders with the same names, so callers use g.ui as before.
 
 const UI := preload("res://src/ui/ui.gd")
+const Law := preload("res://src/ui/law_kit.gd")
 const Kit := preload("res://src/ui/hud_kit.gd")
 const Visor := preload("res://src/ui/visor.gd")
 const Style := preload("res://src/ui/ui_style.gd")
@@ -689,17 +690,7 @@ func place_top():
 
 ## Crimestat: wanted level pips plus the most useful number beside them.
 func update_crime():
-	var lw = g.law
-	var n: int = mini(5, lw.wanted())
-	var extra := ""
-	if lw.in_prison():
-		extra = "GRAVELOCK %d:%02d  %s" % [int(lw.sentence()) / 60, int(lw.sentence()) % 60, g.controls.prompt(act(["comms_yes"]))]
-		n = maxi(n, lw.PRISON_LEVEL)
-	elif lw.bounty_on_you() > 0.0:
-		extra = "BOUNTY " + g.fmt(lw.bounty_on_you())
-	elif lw.fines() > 0.0:
-		extra = "FINES " + g.fmt(lw.fines())
-	crime.set_level(n, extra)
+	Law.feed_chip(g, crime, g.controls.prompt(act(["comms_yes"])))
 
 func refresh_hud():
 	var S: Dictionary = g.S
@@ -808,6 +799,7 @@ func refresh_hud():
 	ui.claim_box.visible = claim and not title_up and not g.battle.pod_on()     # the pod has its own label
 	if claim:
 		_put(ui.claim_lbl, "Your cargo is lost. You woke in the med bay at %s.\nYour next ship is prepped in %d s." % [str(g.db.planets[int(S.current)].name), int(float(S.get("relaunch", 0.0)))])
+		ui.claim_lbl.show()
 		ui.claim_btn.text = "Expedite claim: %s CR" % g.fmt(pl.expedite_fee())
 	var fu: float = g.fuel.frac()
 	var low: bool = float(S.fuel) < g.ship.fuel_to_home() and g.fuel.pump_dist() > g.fuel.DOCK_R * 3.0
@@ -1059,6 +1051,7 @@ func _fill_prison():
 	else:
 		t = "%d:%02d left. You serve on foot in the cell block: drill the tunnels, every ore is a merit (-%ds).\nMerits so far: %d%s" % [int(lw.sentence()) / 60, int(lw.sentence()) % 60, int(lw.MERIT_SECONDS), int(pr.get("merits", 0)), "  ·  you have a cutting charge" if pr.get("kit", false) else ""]
 	_put(ui.prison_lbl, t)
+	ui.prison_lbl.show()
 	ui.prison_btn.visible = pr.get("kit", false) and not lw.breaking()
 	rest_b.visible = not lw.breaking()
 	var rt: String = "Back to the yard work" if pr.get("rest", false) else "Rest in cell"

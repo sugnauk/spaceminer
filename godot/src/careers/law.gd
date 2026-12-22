@@ -75,6 +75,8 @@ extends RefCounted
 var g
 var store_key := "law"
 
+const LawKit := preload("res://src/ui/law_kit.gd")
+
 const MAX_WANTED := 5
 const FINE_GRACE := 1800.0         # unpaid fines become wanted 1 after this
 const DECAY_1 := 900.0             # wanted 1 clears after this long clean
@@ -227,6 +229,33 @@ func bounty_on_you() -> float:
 
 # ----------------------------------------------------------------- crimes
 
+## Put a law notice on screen (ui/law_card.gd has the fields).
+func tell(d: Dictionary):
+	if d.get("alarm", false):
+		g.S.stats["alerts"] = int(g.S.stats.get("alerts", 0)) + 1
+	if g.get("law_card") != null:
+		g.law_card.push(d)
+
+func sys_name(si: int) -> String:
+	return str(g.galaxy.sys(si).name)
+
+## Notice facts for wanted level n in system si: what happens to you now.
+func level_facts(n: int, si: int) -> Array:
+	var who := responder_name(si)
+	if n >= PRISON_LEVEL:
+		return [["badge", "%s attack on sight%s" % [who, ". Docking here means arrest" if g.universe.lawful(si) else ""]], ["cell", "Caught: about %d minutes in Gravelock" % int(round(SENTENCE_PER_LEVEL * n / 60.0))],
+			["combat", "Hunters want the %s CR on your head" % g.fmt(bounty_on_you())]]
+	if n == 2:
+		return [["badge", "%s attack on sight in this system" % who], ["coin", "Pay %s CR at a Security office to clear it" % g.fmt(record_cost(si))]]
+	return [["scan", "%s will scan you when they can" % who], ["coin", "Pay %s CR at a Security office, or stay clean for %d minutes" % [g.fmt(record_cost(si)), int(DECAY_1 / 60.0)]]]
+
+## A new wanted level: the badges light up from the old one.
+func tell_wanted(si: int, before: int, icon: String, body: String):
+	var n := wanted(si)
+	tell({"id": "wanted", "icon": icon, "col": Color("#ff5468") if n >= 2 else Color("#ffe14d"), "cap": sys_name(si),
+		"title": "Warrant for arrest" if n >= PRISON_LEVEL else "Wanted level %d" % n, "body": body, "from": before, "to": n,
+		"facts": level_facts(n, si), "secs": 7.0, "alarm": true})
+
 ## Would anyone report a crime at planet wi, position p?
 func witnessed(wi: int, p: Vector2) -> bool:
 	return witness(wi, p) != ""
@@ -301,12 +330,11 @@ func on_crime(info: Dictionary):
 		if kind == "assault" and before >= 1:
 			add = 0
 		set_wanted(si, maxi(local_wanted(si), before + add))
-		queue_spread(si)
 		if g.get("reputation") != null:
 			g.reputation.on_crime(kind, si, str(info.get("victim", "")), wanted(si) - before)
 		if wanted(si) > before:
-			var tail := ": pay it off at a station's Security office" if wanted(si) < PRISON_LEVEL else ": prison if you are caught"
-			g.combat.alert("%s reported: wanted level %d in %s%s" % [CRIME_NAMES[kind], wanted(si), g.galaxy.sys(si).name, tail], Color("#ff5a4a"))
+			tell_wanted(si, before, LawKit.crime_icon(kind), "%s, reported by %s." % [CRIME_NAMES[kind], by])
+		queue_spread(si)
 	else:
 		if g.get("reputation") != null:
 			g.reputation.on_crime(kind, si, str(info.get("victim", "")), 0)
@@ -314,7 +342,9 @@ func on_crime(info: Dictionary):
 		var f: Dictionary = st().fines.get(str(si), {"amount": 0.0, "since": float(g.S.play_time)})
 		f.amount = float(f.amount) + amt
 		st().fines[str(si)] = f
-		g.notify("%s: fined %s CR (pay at a station's Security office)" % [CRIME_NAMES[kind], g.fmt(amt)], Color("#ffb347"))
+		tell({"id": "fine", "icon": LawKit.crime_icon(kind), "col": Color("#f6e3a6"), "cap": sys_name(si), "title": "Fined %s CR" % g.fmt(amt),
+			"body": "%s, reported by %s." % [CRIME_NAMES[kind], by], "facts": [["coin", "You owe %s CR here. Pay at a station's Security office" % g.fmt(float(f.amount))],
+			["alert", "Unpaid, it becomes a warrant in %d minutes" % maxi(1, int(ceil((float(f.since) + FINE_GRACE - float(g.S.play_time)) / 60.0)))]]})
 
 ## [wanted, fine] for an act in system si under its authority; [] if legal.
 func penalty(kind: String, si: int) -> Array:
@@ -344,8 +374,8 @@ func on_dock():
 		return
 	if not dock_noted and record_total() > 0.0:
 		dock_noted = true
-		var where := "at the Security office on the concourse" if desk_here() else "at any lawful station's Security office"
-		g.notify("You owe %s CR in fines and settlements: pay %s" % [g.fmt(record_total()), where], Color("#ffd27a"))
+		tell({"id": "owe", "icon": "coin", "col": Color("#f6e3a6"), "cap": "Security office", "title": "You owe %s CR" % g.fmt(record_total()),
+			"body": "Pay at the Security office on the concourse." if desk_here() else "Pay at any lawful station's Security office."})
 
 ## Settling a wanted level at a security desk, per level (wanted 1-2).
 func settle_fee() -> float:
@@ -448,14 +478,14 @@ func pay_record(si := -1) -> bool:
 	st().paid = float(st().get("paid", 0.0)) + total
 	if g.get("orgs") != null and total > 0.0:
 		g.orgs.on_fines(list)
-	g.notify("Record cleared: paid %s CR in fines and settlements" % g.fmt(total), Color("#8fe07a"))
+	tell({"id": "clear", "icon": "law", "col": Color("#7fe3b4"), "cap": "Security office", "title": "Record cleared" if record_total() <= 0.0 and max_wanted() == 0 else "Case closed",
+		"body": "Paid %s CR in fines and settlements." % g.fmt(total), "secs": 4.0})
 	return true
 
 ## Station security takes you in (wanted 3+ docking in their jurisdiction).
 func arrest():
 	st().arrests = int(st().get("arrests", 0)) + 1
-	g.combat.alert("Station security arrested you on the pad", Color("#ff6b4a"))
-	imprison()
+	imprison(1.0, "Station security arrested you on the pad.")
 
 func surrender_lock() -> String:
 	if in_prison():
@@ -503,9 +533,12 @@ func on_player_death(_by: String) -> bool:
 	imprison()
 	return true
 
-func imprison(mult := 1.0):
+func imprison(mult := 1.0, how := ""):
+	if g.get("law_card") != null:
+		g.law_card.clear()      # what they were chasing you for is settled now
 	var lvl := maxi(1, max_wanted())
 	var s := st()
+	var crimes: Array = LawKit.charges(g, -1, 6)
 	var secs := SENTENCE_PER_LEVEL * float(lvl) * mult
 	s.prison = {"on": true, "left": secs, "full": secs, "kit": false, "merits": 0, "rest": false}
 	s.wanted = {}
@@ -516,25 +549,36 @@ func imprison(mult := 1.0):
 	resp = {}
 	clear_hunters()
 	g.S.relaunch = 0.0
-	var seized := impound_hold()
+	var ore: int = g.total(g.S.cargo)
+	var taken := {}
+	impound_hold(taken)
 	var pw := prison_wi()
 	if int(g.S.current) != pw:
 		g.travel(pw)
 	g.S.player = yard()
 	g.S.velocity = Vector2.ZERO
-	g.combat.alert("Sentenced to %d minutes in Gravelock prison. Drill the tunnels to earn merits" % int(ceil(sentence() / 60.0)), Color("#ff6b4a"))
-	if seized != "":
-		g.notify(seized, Color("#ff6b4a"))
+	if how == "":
+		how = "You turned yourself in: a quarter off the sentence." if mult < 1.0 else "You were caught."
+	var facts: Array = [["ore", "Every ore you drill cuts %d seconds. Sleep and time runs %d times faster" % [int(MERIT_SECONDS), int(REST_SPEED)]],
+		["cell", "%d merits buy a cutting charge, if you would rather leave early" % KIT_MERITS]]
+	if ore > 0:
+		facts.push_front(["crate", "%d ore impounded" % ore])
+	tell({"id": "booked", "icon": "cuffs", "photo": true, "plate": "GR %04d" % (1000 + rng_plate()), "col": Color("#ff5468"), "cap": "Gravelock prison  ·  booked", "title": "%d minutes" % int(ceil(sentence() / 60.0)),
+		"body": how, "crimes": crimes, "goods": taken, "goods_cap": "Seized", "facts": facts, "from": lvl, "to": lvl, "secs": 12.0, "hold": true, "alarm": true})
+
+## The inmate number on the booking photo: the same for the same record.
+func rng_plate() -> int:
+	return (int(st().arrests) * 37 + int(st().served) * 113 + int(st().escapes) * 271) % 9000
 
 ## Intake: the ore already in your hold is impounded (only ore mined in the
 ## yard earns merits; a full hold used to buy your way out at once), and
 ## goods banned under Concord law in the open hold are confiscated. A
-## smuggler's hidden compartment goes unsearched. Returns a note, or "".
-func impound_hold() -> String:
+## smuggler's hidden compartment goes unsearched. Returns a note, or "";
+## found takes what was confiscated.
+func impound_hold(found := {}) -> String:
 	var ore: int = g.total(g.S.cargo)
 	for i in range(g.S.cargo.size()):
 		g.S.cargo[i] = 0
-	var found := {}
 	if g.get("contraband") != null:
 		g.contraband._take_illegal(g.contraband.st().hold, found, PRISON_SYSTEM)
 	var n := 0
@@ -564,7 +608,7 @@ func release(escaped: bool):
 	else:
 		s.served = int(s.served) + 1
 		g.S.player = Vector2(0, 60)
-		g.notify("Sentence served: the gate opens, your ship is out of the impound and your record is clean", Color("#8fe07a"))
+		tell({"id": "clear", "icon": "cell", "col": Color("#7fe3b4"), "cap": "Gravelock prison", "title": "Sentence served", "body": "Your ship is out of the impound and your record is clean."})
 		if g.get("reputation") != null:
 			g.reputation.change(g.reputation.law_faction(PRISON_SYSTEM), 2.0, "served your sentence")
 	g.S.velocity = Vector2.ZERO
@@ -638,7 +682,7 @@ func start_break() -> bool:
 		o.prison_guard = true
 		o.home = o.p
 	g.set_waypoint(to)
-	g.combat.alert("You're out of the impound! Reach the marked exit in %d seconds before the guards bring you down" % int(BREAK_TIME), Color("#ffb347"))
+	tell({"id": "break", "icon": "cell", "col": Color("#ffe14d"), "cap": "Gravelock prison", "title": "Breakout", "body": "Reach the marked exit in %d seconds, before the guards bring you down." % int(BREAK_TIME), "alarm": true})
 	return true
 
 func remove_guards():
@@ -656,7 +700,7 @@ func finish_break(ok: bool, why := ""):
 		return
 	if ok:
 		release(true)
-		g.combat.alert("You broke out of Gravelock! Every guard in the system is looking for you", Color("#ffb347"))
+		tell({"id": "free", "icon": "cell", "col": Color("#ffe14d"), "cap": "Gravelock prison", "title": "You broke out", "body": "Every guard in the system is looking for you."})
 		return
 	recapture(why)
 
@@ -675,7 +719,7 @@ func recapture(why := ""):
 	g.S.player = yard()
 	g.S.velocity = Vector2.ZERO
 	g.waypoint = null
-	g.combat.alert("Recaptured%s: sentence extended to %d minutes" % [(" (" + why + ")") if why != "" else "", int(ceil(sentence() / 60.0))], Color("#ff6b4a"))
+	tell({"id": "caught", "icon": "cuffs", "col": Color("#ff5468"), "cap": "Gravelock prison", "title": "Recaptured", "body": "%sYour sentence is now %d minutes." % [(why.left(1).to_upper() + why.substr(1) + ". ") if why != "" else "", int(ceil(sentence() / 60.0))], "alarm": true})
 
 func set_rest(on: bool):
 	if not in_prison() or breaking():
@@ -793,7 +837,8 @@ func queue_spread(si: int):
 		return
 	var d := spread_delay(si)
 	sp[k] = {"lvl": lvl, "from": si, "at": float(g.S.play_time) + d}
-	g.notify("%s records will flag you across %s space in about %d minutes unless you settle it here" % [law_title(k), law_title(k), maxi(1, int(round(d / 60.0)))], Color("#ff8a4a"))
+	tell({"id": "spread", "icon": "news", "col": Color("#ffe14d"), "cap": "%s space" % law_title(k), "title": "Word is spreading",
+		"body": "All %s space will know in about %d minutes unless you settle it here first." % [law_title(k), maxi(1, int(round(d / 60.0)))]})
 
 func spread_left(si := -1) -> float:
 	var k := wide_key(here() if si < 0 else si)
@@ -813,7 +858,8 @@ func step_spread(dt1: float):
 		if int(wide.get(k, {}).get("lvl", 0)) >= int(e.lvl):
 			continue
 		wide[k] = {"lvl": int(e.lvl), "from": int(e.from), "since": float(g.S.play_time)}
-		g.combat.alert("Your warrant has reached all %d %s systems: wanted %d across %s space" % [wide_systems(k).size(), law_title(k), int(e.lvl), law_title(k)], Color("#ff5a4a"))
+		tell({"id": "wide", "icon": "galaxy", "col": Color("#ff5468") if int(e.lvl) >= 2 else Color("#ffe14d"), "cap": "%s space" % law_title(k), "title": "Wanted everywhere",
+			"body": "Your warrant has reached all %d %s systems." % [wide_systems(k).size(), law_title(k)], "from": int(e.lvl), "to": int(e.lvl), "alarm": true})
 	# a faction-wide wanted 1 fades like a local one
 	var wide2: Dictionary = st().wide
 	for k in wide2.keys():
@@ -875,7 +921,8 @@ func dispatch(wi: int):
 	var si: int = g.db.system_of(wi)
 	var eta := response_eta(wi, g.S.player)
 	resp = {"wi": wi, "t": eta, "eta": eta, "warned": eta <= RESP_WARN, "fac": responder_fac(si)}
-	g.combat.alert("%s dispatched: arriving in about %d seconds (wanted %d)" % [responder_name(si), int(ceil(eta)), wanted(si)], Color("#7fd3ff"))
+	tell({"id": "police", "icon": "badge", "col": Color("#6fb4ff"), "cap": sys_name(si), "title": "%s on the way" % responder_name(si),
+		"body": "They reach you in about %d seconds. Leave the system or get ready to fight." % int(ceil(eta)), "alarm": true, "secs": 5.0})
 
 func response_left() -> float:
 	return float(resp.t) if not resp.is_empty() else -1.0
@@ -901,7 +948,7 @@ func step_response(dt1: float, wi: int, si: int, w: Dictionary):
 	resp.t = float(resp.t) - dt1
 	if not resp.warned and float(resp.t) <= RESP_WARN:
 		resp.warned = true
-		g.combat.alert("%s arriving in %d seconds" % [responder_name(si), maxi(1, int(ceil(float(resp.t))))], Color("#ffb347"))
+		g.notify("%s arriving in %d seconds" % [responder_name(si), maxi(1, int(ceil(float(resp.t))))], Color("#ffe14d"))
 	if float(resp.t) <= 0.0:
 		var fac := str(resp.fac)
 		resp = {}
@@ -924,7 +971,7 @@ func spawn_police(wi: int, n: int, fac := "concord"):
 		o.police = true
 		o.aggro = true
 		o.home = o.p
-	g.combat.alert("%s on intercept: wanted level %d" % [responder_name(si), lvl], Color("#7fd3ff"))
+	tell({"id": "police", "icon": "badge", "col": Color("#6fb4ff"), "cap": sys_name(si), "title": "%s are here" % responder_name(si), "body": "They will open fire: wanted level %d." % lvl, "alarm": true, "secs": 4.0})
 
 # ---------------------------------------------------------- bounty hunters
 
@@ -964,8 +1011,11 @@ func spawn_hunters(wi: int, party: Array = [], hops := 0) -> Array:
 		licensed = licensed or bool(e[2])
 		out.append(o)
 	st().hunter_packs = int(st().get("hunter_packs", 0)) + 1
-	var who := "Licensed bounty hunters" if licensed else ("A bounty hunter" if party.size() == 1 else "Bounty hunters")
-	g.combat.alert("%s after the %s CR on your head" % [who, g.fmt(bounty_on_you())], Color("#ff6a5a"))
+	var facts: Array = [["ship", LawKit.party_text(self, party)]]
+	if licensed and g.universe.lawful(g.db.system_of(wi)):
+		facts.append(["law", "Licensed: killing them here is a crime"])
+	tell({"id": "hunters", "icon": "combat", "col": Color("#ff5468"), "cap": "%s CR on your head" % g.fmt(bounty_on_you()), "title": "A bounty hunter" if party.size() == 1 else "Bounty hunters",
+		"body": "They followed your jump." if hops > 0 else "They have found you.", "facts": facts, "alarm": true, "secs": 5.0})
 	return out
 
 func clear_hunters():
@@ -1001,7 +1051,8 @@ func _on_enter(info: Dictionary):
 		g.notify("The bounty hunters lost your trail", Color("#8fe07a"))
 		return
 	st().pursuit = {"party": party, "at": float(g.S.play_time) + PURSUIT_DELAY, "hops": hops + 1}
-	g.notify("%d bounty hunter%s tracked your jump: they will arrive in about %d seconds" % [party.size(), "" if party.size() == 1 else "s", int(PURSUIT_DELAY)], Color("#ffb347"))
+	tell({"id": "hunters", "icon": "combat", "col": Color("#ffe14d"), "cap": "%s CR on your head" % g.fmt(bounty_on_you()), "title": "They tracked your jump",
+		"body": "%d bounty hunter%s will be here in about %d seconds." % [party.size(), "" if party.size() == 1 else "s", int(PURSUIT_DELAY)], "secs": 5.0})
 
 func pursuit_pending() -> bool:
 	return not st().get("pursuit", {}).is_empty()
@@ -1069,7 +1120,7 @@ func step(dt: float, docked: bool):
 		var near: bool = (g.S.player as Vector2).distance_to(g.fuel.pump().p) < 600.0 and str(g.fuel.pump().key) in ["station", "hub"]
 		if near and not warned_arrest:
 			warned_arrest = true
-			g.combat.alert("Station security will arrest you if you dock (wanted %d here)" % wanted(si), Color("#ff8a4a"))
+			tell({"id": "warn", "icon": "cuffs", "col": Color("#ff5468"), "cap": sys_name(si), "title": "Dock and you are arrested", "body": "You are wanted at level %d here. Station security is waiting." % wanted(si), "alarm": true})
 		elif not near:
 			warned_arrest = false
 	# clean time per jurisdiction; wanted 1 fades
@@ -1083,8 +1134,9 @@ func step(dt: float, docked: bool):
 		if float(g.S.play_time) - float(s.fines[k].since) > FINE_GRACE:
 			s.fines[k].since = float(g.S.play_time)
 			if wanted(int(k)) < MAX_FINE_WANTED:
-				set_wanted(int(k), wanted(int(k)) + 1)
-				g.notify("Unpaid fines: you are now wanted level %d in %s" % [wanted(int(k)), g.galaxy.sys(int(k)).name], Color("#ff8a4a"))
+				var before := wanted(int(k))
+				set_wanted(int(k), before + 1)
+				tell_wanted(int(k), before, "coin", "Your fines went unpaid for too long.")
 	# 6.4: warrants spread through their law's space
 	step_spread(dt1)
 	# the local force responds at wanted 2+, with a warning before it arrives
@@ -1105,7 +1157,7 @@ func step(dt: float, docked: bool):
 			if sk != "" and st().spread.has(sk) and int(st().spread[sk].from) == si:
 				st().spread[sk].at = float(st().spread[sk].at) + SPREAD_TIME
 			g.authority.refresh()
-			g.notify("Records hacked at %s: wanted level %d. The relay is down for 5 minutes" % [str(site.name), wanted(si)], Color("#ffd27a"))
+			tell({"id": "hacked", "icon": "chip", "col": Color("#7fd9e6"), "cap": str(site.name), "title": "Records wiped", "body": "One level off your record. The relay is down for 5 minutes.", "from": wanted(si), "to": wanted(si)})
 			report("trespass", wi, g.S.player, {"witnessed": false})
 	else:
 		hack_t = 0.0
