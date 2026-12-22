@@ -244,7 +244,7 @@ func hulk_state(id: String, make := false) -> Dictionary:
 	if all.has(id):
 		var hs: Dictionary = all[id]
 		if g.junk.is_junk(id):
-			if not id.begins_with("junk:j") and g.junk.expired(hs):
+			if g.junk.returns(id) and g.junk.expired(hs):
 				all.erase(id)
 				tex_cache.erase(id)
 		elif not id.begins_with("deep:") and int(hs.get("comps", 0)) >= COMPONENTS and float(g.S.play_time) - float(hs.get("t", 0.0)) > RESPAWN:

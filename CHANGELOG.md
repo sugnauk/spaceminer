@@ -2,6 +2,13 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.262.0 (2026-12-22)
+
+- Wreckage stays where you fought: a hard fight leaves broken ships drifting for hours, and a fleet battlefield stays for good, with a dead titan in it if one fell. Fly back to see it, or cut it up for salvage.
+- People in stations and cities talk about what you have done as you walk by. Word takes time to travel, and what they say depends on whose side they are on.
+- Factions you have helped come when you are losing: a Concord or Clan wing jumps in beside you if you are Friendly with them and near their space.
+- In a losing fleet battle, a friendly third fleet can join your side's line.
+
 ## v0.261.0 (2026-12-22)
 
 - Every capital is now one city you can walk end to end. The spaceport, the market canyon and the ship showroom stand side by side, joined by streets and alleys, with housing packed round them.
