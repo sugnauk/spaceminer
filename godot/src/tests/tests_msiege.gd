@@ -42,6 +42,8 @@ func _event(si: int, att: String, def: String, join := true, giants = null) -> D
 	g.S.current = int(e.wi)
 	g.S.player = e.p
 	g.gevents.step(0.05)      # they form up
+	for x in g.msiege.giants(e).values():
+		x["in"] = 9.0             # past the jump in
 	g.gevents.step(0.05)      # and the giants' parts are put out
 	return e
 

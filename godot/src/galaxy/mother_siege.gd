@@ -59,6 +59,9 @@ const SHELL_GAP := 2.4
 const BLAST_R := 700.0                 # this near its hull when it goes, you are hurt
 const BLAST_HIT := 0.35                # of your hull, never the last of it
 const POD_T := 9.0
+const CHUNKS := [[0, 1, 2], [3, 4, 5], [6, 7]]      # how a hull breaks
+const BREAKS := [2, 3, 5, 6]
+const SPARK_T := 0.55
 const RATE := 1.0 / 560.0              # share of its opening strength a side loses a second while you are aboard
 const THUD := [14.0, 30.0]             # between hits you feel aboard
 const COL := Color("#ffd24a")
@@ -68,7 +71,7 @@ var g
 var rng := RandomNumberGenerator.new()
 var salvo_t := {}
 var shell_t := 0.0
-var flash := {}                        # side -> its shields were just hit (1..0)
+var sparks: Array = []                 # shells stopped by a shield: {p, a, t, side}
 var pops := 0.0
 var slow_t := 0.0
 var leaving: Array = []                # jumping out: {m, p, t}
@@ -85,7 +88,7 @@ func _init(game):
 func clear():
 	rng.seed = 9393
 	salvo_t.clear()
-	flash.clear()
+	sparks.clear()
 	leaving.clear()
 	slow_t = 0.0
 	jolt = 0.0
@@ -285,19 +288,21 @@ func step(e: Dictionary, dt: float):
 	for m in leaving:
 		m.t = float(m.t) + dt
 	leaving = leaving.filter(func(m): return float(m.t) < JUMP_T)
+	for m in sparks:
+		m.t = float(m.t) + dt
+	sparks = sparks.filter(func(m): return float(m.t) < SPARK_T)
 	for side in giants(e):
 		var s: Dictionary = giants(e)[side]
 		if bool(s.dead):
 			continue
 		s["in"] = float(s["in"]) + dt
-		flash[side] = maxf(0.0, float(flash.get(side, 0.0)) - dt * 1.4)
 		if float(s.crit) >= 0.0:
 			s.crit = float(s.crit) + dt
 			_burning(e, side, dt)
 			if float(s.crit) >= float(s.t):
 				kill(e, side)
 			continue
-		if str(e.bt.over) != "":
+		if str(e.bt.over) != "" or float(s["in"]) < JUMP_T:
 			continue
 		_seat_parts(e, side)
 		_broadside(e, side, dt)
@@ -392,7 +397,7 @@ func landed(e: Dictionary, m: Dictionary):
 	if not alive(e, foe):
 		return
 	if not failing(e, foe) and left(e, foe, "s") > 0:
-		flash[foe] = 1.0
+		sparks.append({"p": m.b, "a": ((m.a as Vector2) - (m.b as Vector2)).angle(), "t": 0.0, "side": foe})
 
 func _shell(e: Dictionary, dt: float):
 	shell_t -= dt
@@ -631,6 +636,9 @@ func countdown() -> float:
 ## out in the large here (exchange_dock._process).
 func aboard(dt: float):
 	jolt = maxf(0.0, jolt - dt)
+	if on_deck() == "":
+		return
+	_mood()
 	var f := fight(on_deck())
 	if f.is_empty():
 		return
@@ -669,6 +677,18 @@ func aboard(dt: float):
 	g.battle.check(e)
 	if str(b.over) == "" and float(b.t) > g.battle.LIVE_MAX:
 		g.battle.rout(e, side if g.battle.frac(e, side) <= g.battle.frac(e, foe) else foe)
+
+## The light aboard: a dip at every hit, red and beating once it is failing.
+func _mood():
+	var k := 1.0 - 0.35 * clampf(jolt, 0.0, 1.0)
+	var c := Color(k, k, k)
+	if countdown() >= 0.0:
+		var beat := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.005)
+		c = Color(0.95, 0.42, 0.36) * (0.62 + 0.38 * beat) * k
+		c.a = 1.0
+	var w = g.exchange.node.get("world")      # the decks, not the HUD over them
+	if w is CanvasItem:
+		w.modulate = c
 
 ## Hits on the hull: you feel them, and it loses parts.
 func _thuds(e: Dictionary, side: String, dt: float):
@@ -796,8 +816,8 @@ func draw_giant(v, m: Dictionary, c: Vector2):
 				continue
 			if int(flags[i]) == 1 and not bad:
 				if goal == "mshd":
-					var hit := float(flash.get(side, 0.0))
-					Energy.shell(v, p, 330.0 + 16.0 * hit, v.energy(glow.lerp(Color.WHITE, 0.45 * hit)), t + i, 40.0, -7.0e5 + p.y)
+					Energy.shell(v, p, 112.0 + 5.0 * sin(t * 2.0 + i), v.energy(glow), t + i, 40.0, -7.0e5 + p.y)
+					v.add_light(p, 60.0, 420.0, glow, 1.3 + 0.2 * sin(t * 2.0 + i))
 				elif goal == "mvent" and left(e, side, "s") > 0:
 					v.put("vx_tpart_%s_core" % fl, p, 0.0, 0.8, Color(0, 0, 0, 1), 0.0, -8.0e5 + p.y)
 				continue
@@ -807,6 +827,9 @@ func draw_giant(v, m: Dictionary, c: Vector2):
 				var o := p + Vector2((j - 1) * 34.0, 8.0 * (j % 2))
 				Blasts.flame(v, o, t + j * 0.27 + i * 0.4, 1.7 + 0.4 * sin(t * 2.6 + j * 2.0 + i), j * 1.7, 8.0, -7.0e5 + o.y)
 			v.add_light(p, 40.0, 220.0, Color(1.0, 0.55, 0.2), 1.4 + 0.3 * sin(t * 11.0 + i))
+	for x in sparks:
+		if str(x.side) == side and g.drawer.visible(x.p, 200.0):
+			Energy.impact(v, (x.p as Vector2) - Vector2.from_angle(float(x.a)) * 150.0, 170.0, float(x.a), float(x.t) / SPARK_T, v.energy(glow.lerp(Color.WHITE, 0.3)), 60.0, -6.5e5 + (x.p as Vector2).y)
 	var hurt := int((1.0 - g.battle.frac(e, side)) * 10.0) + int(k * 26.0) + (6 if bad else 0)
 	for i in range(hurt):
 		var o := c + Vector2(fposmod(i * 997.0 + 310.0, 2560.0) - 1280.0, (fposmod(i * 0.618, 1.0) - 0.5) * 540.0)
@@ -839,23 +862,29 @@ func draw_wreck(v, w: Dictionary):
 	var spread := 1.0 - exp(-age / 16.0)
 	var hot := clampf(1.0 - age / 420.0, 0.25, 1.0)
 	var t := float(g.time)
-	var n := int(l.pieces)
-	for k in range(n):
-		var mid := k - (n - 1) * 0.5
-		var q := Vector2(mid * (float(l.piece) + 92.0 * spread), [46.0, -70.0, 30.0, -34.0, 88.0, -52.0, 64.0, -26.0][k % 8] * spread)
-		var turn: float = [0.13, -0.08, 0.05, 0.1, -0.12, 0.07, -0.05, 0.16][k % 8] * spread + 0.004 * sin(t * 0.1 + k)
-		var p := c + q
-		if not g.drawer.visible(p, 460.0):
-			continue
-		var sink := [30.0, 8.0, 46.0, 16.0, 38.0, 12.0, 26.0, 40.0][k % 8] * spread as float
-		v.put("%s_brk_%d" % [w.model, k], p, turn, 1.0, Color(0, 0, 0, 1), -float(l.harbour.deck) - sink, g.mothers.ORDER + k)
-		for side in [-1.0, 1.0]:
-			if (k == 0 and side < 0.0) or (k == n - 1 and side > 0.0):
+	var piece := float(l.piece)
+	var mid := (int(l.pieces) - 1) * 0.5
+	# three lengths of hull, turning away from each other; the pieces at a
+	# break are the torn ones
+	for h in range(CHUNKS.size()):
+		var ks: Array = CHUNKS[h]
+		var m := (float(ks[0]) + float(ks[-1])) * 0.5
+		var turn: float = [-0.2, 0.1, 0.34][h] * spread + 0.01 * sin(t * 0.07 + h * 2.0)
+		var hub := c + Vector2((m - mid) * piece + (h - 1) * 330.0 * spread, [120.0, -80.0, 210.0][h] * spread)
+		var sink: float = [34.0, 6.0, 48.0][h] * spread
+		for k in ks:
+			var p := hub + Vector2((k - m) * piece, 0.0).rotated(turn)
+			if not g.drawer.visible(p, 460.0):
 				continue
-			for i in range(int(round(5.0 * hot))):
-				var o := p + Vector2(side * float(l.piece) * 0.46, (i - 2) * 84.0).rotated(turn)
+			var torn: bool = k in BREAKS
+			v.put("%s_%s%d" % [w.model, "brk_" if torn else "", k], p, turn, 1.0, Color(0, 0, 0, 1), -float(l.harbour.deck) - sink, g.mothers.ORDER + k)
+			for i in range(int(round((5.0 if torn else 2.0) * hot))):
+				# at the torn end, or here and there on the plating
+				var x := piece * 0.46 * (1.0 if k == ks[-1] else -1.0) if torn else (fposmod(i * 0.618 + k * 0.37, 1.0) - 0.5) * piece * 0.8
+				var o: Vector2 = p + Vector2(x, (i - 2) * 88.0 if torn else (fposmod(i * 0.41 + k * 0.23, 1.0) - 0.5) * 400.0).rotated(turn)
 				Blasts.flame(v, o, t + i * 0.21 + k * 0.37, (1.6 + 0.6 * sin(t * 3.0 + i * 2.0 + k)) * hot, i * 1.9, -20.0, -9.0e5 + o.y)
-			v.add_light(p + Vector2(side * 150.0, 0), 40.0, 300.0, Color(1.0, 0.5, 0.2), 1.6 * hot)
+			if torn:
+				v.add_light(p, 40.0, 360.0, Color(1.0, 0.5, 0.2), 1.6 * hot)
 	for i in range(40):
 		var ba := i * 2.399
 		var o := c + Vector2(cos(ba) * (300.0 + i * 34.0), sin(ba) * (180.0 + i * 17.0)) * (0.35 + 0.65 * spread)
@@ -909,5 +938,5 @@ func draw_veil(ci: Control):
 	ci.draw_rect(bx, Color(RED, 0.5 + 0.5 * beat), false, 2.0)
 	ci.draw_string(font, bx.position + Vector2(0, 21), "ABANDON SHIP", HORIZONTAL_ALIGNMENT_CENTER, bx.size.x, 15, Color(1.0, 0.72, 0.62))
 	ci.draw_string(font, bx.position + Vector2(0, 49), "%d:%02d" % [ceili(left_t) / 60, ceili(left_t) % 60], HORIZONTAL_ALIGNMENT_CENTER, bx.size.x, 26, Color.WHITE if left_t > 15.0 or beat > 0.5 else RED)
-	var where := "Board your ship and launch" if g.exchange.in_hangar() else "Take the lift marked YOUR BERTH, then launch"
+	var where := "Board your ship and launch" if g.exchange.in_hangar() else "Take the lift to the hangar, then launch"
 	ci.draw_string(font, bx.position + Vector2(0, 67), where, HORIZONTAL_ALIGNMENT_CENTER, bx.size.x, 11, Color(1.0, 0.85, 0.8))

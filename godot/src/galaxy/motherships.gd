@@ -489,7 +489,7 @@ func sprite_names(wi: int) -> Array:
 	for w in st().wrecks:
 		if int(w.wi) == wi:
 			for k in range(int(layout(str(w.model)).pieces)):
-				out.append("%s_brk_%d" % [w.model, k])
+				out.append("%s_%s%d" % [w.model, "brk_" if k in g.msiege.BREAKS else "", k])
 	return out
 
 func draw_voxel(v, wi: int):

@@ -246,9 +246,9 @@ func _process(dt: float):
 			# a hit outside: the lamps dip
 			lamp_k = float(calm[1]) * (1.0 - 0.6 * clampf(g.msiege.jolt, 0.0, 1.0))
 		return
+	if calm.is_empty():
+		calm = [lamp_col, lamp_k]
 	if alarm == 0.0:
-		if calm.is_empty():
-			calm = [lamp_col, lamp_k]
 		for n in crowd.npcs:
 			n.speed = float(n.speed) * 2.2       # everyone runs for the pods
 			if str(n.state) in ["act", "talk"]:
