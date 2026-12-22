@@ -38,6 +38,8 @@ func fresh():
 		g.titans.rng.seed = 7171
 		g.titans.clear()
 	g.mothers.clear()
+	g.legacy.rng.seed = 5505     # crowd talk
+	g.legacy.clear()
 	if g.get("finale") != null:
 		g.finale.clear()
 		g.comms.clear()
@@ -80,6 +82,7 @@ const GROUPS := {
 	"puzzles": "res://src/tests/tests_puzzles.gd",
 	"finale": "res://src/tests/tests_finale.gd",
 	"aboard": "res://src/tests/tests_aboard.gd",
+	"legacy": "res://src/tests/tests_legacy.gd",
 	# run inside core (test_galaxy_stage6, test_goals); selectable on their own
 	"galaxy": "res://src/tests/tests_galaxy.gd",
 	"goals": "res://src/tests/tests_goals.gd",

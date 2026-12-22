@@ -417,6 +417,9 @@ func commander(f: String) -> String:
 func rout(e: Dictionary, side: String):
 	e.bt.over = other(e, side)
 	e.bt.end = ROUT_T
+	e.bt.lost = 0          # ships gone on both sides: the wrecks left here (legacy.gd)
+	for f in e.bt.n:
+		e.bt.lost += int(float(e.bt.n[f]) * (1.0 - frac(e, str(f))))
 	g.bgoals.on_rout(e)
 	g.titans.on_rout(e, side)
 	for s in ships(e, side):

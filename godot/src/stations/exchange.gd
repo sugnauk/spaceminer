@@ -41,6 +41,7 @@ const ContractBoard := preload("res://src/stations/contract_board.gd")
 const CharPanels := preload("res://src/stations/char_panels.gd")
 const Follow := preload("res://src/onfoot/companion_follow.gd")
 const Crowd := preload("res://src/stations/station_crowd.gd")
+const CrowdTalk := preload("res://src/stations/crowd_talk.gd")
 const DecorShop := preload("res://src/stations/decor_shop.gd")
 const PaintShop := preload("res://src/stations/paint_shop.gd")
 const CraftWin := preload("res://src/ui/win_crafting.gd")
@@ -141,6 +142,7 @@ var queues: Array = []          # per floor: counter queues
 var signs: Array = []           # wayfinding pylons: {p, fl}
 var holos: Array = []           # spinning hulls on the shipworks platforms: {p, fl, key}
 var DECOR_SPOTS: Array = []     # {floor, kind, p, ang}: where seating and plants stand
+var talk                        # what they say about you (crowd_talk.gd)
 var npcs: Array = []            # the crowd (crowd.npcs; kept for older callers)
 var door := Vector2.ZERO        # the hangar lift
 var near = null                 # display, or {"kind": "lift", "p", ...}
@@ -235,6 +237,8 @@ func setup(game, o := {}):
 	shade.draw.connect(func(): depth.draw_live(shade))
 	world.add_child(shade)
 	world.add_child(vox)
+	talk = CrowdTalk.new(g, g.db.system_of(int(o.get("wi", g.S.current))), func(p): return to_screen(p, floor_z(p) + 34.0))
+	add_child(talk)
 	panel = ShopPanel.new(g, self)
 	add_child(panel)
 	crowd = make_crowd(777 + int(o.get("wi", 0)))
@@ -1244,6 +1248,7 @@ func _process(dt: float):
 	if pf != fl:
 		enter_floor(pf)
 	crowd.step(dt, fl)
+	talk.step(dt, player.p, crowd.floors[fl], leaving or modal != null or near is Dictionary)
 	update_near()
 	for k in keepers:
 		if int(k.fl) == fl:

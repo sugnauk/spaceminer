@@ -99,6 +99,15 @@ Peaceful purple aliens who live among humans (stage 1 of 4: people and their fir
 - Display kind `oruun` is something to listen to or look at (`TALK`); it is never for sale. The three dishes are normal `personal.gd FOODS`.
 - Test: `tools/test.sh rework.test_oruun_quarter`. Shots: `station_tour.gd -- out crossroads 4:28:17`, and every kind of dress with `looks_sheet.gd -- out.png oruun`.
 
+### What the galaxy remembers
+
+`galaxy/legacy.gd` (`g.legacy`, store `S.legacy`, tests `legacy`, pictures `godot/tools/legacy_shot.gd`):
+
+- Wreck fields: `leave(wi, p, kind, name, n, a, b)` with kind `fight`, `battle` or `titan`. Four ships lost near you within two minutes leave one (`_on_destroyed`), and so does a fleet battle you fought in (`on_battle`, from `galaxy_events.close`). The save holds about 150 bytes a field, at most 4 a planet and 20 in all; hulls (`finds_fx.halves`), scraps and salvage pieces are built from the id when you are there. The pieces are `orbit_junk.gd` hulks `junk:w<field>:<piece>`, gone for good once cut (`f.cut` bits). Small fights fade after 3 h of play.
+- Deeds: `deed(kind, si, for, against, n, name)`. Hooks: board jobs (`economy.complete`), battles, story decisions (`story.outcome`), outlaws, rescues, crimes that went on your record. A new kind needs lines in `TALK` and a `WEIGHT`; a new story flag needs lines in `STORY_TALK` (tested). `gossip(si)` gives what people there would say: word travels 45 s a jump, fades with time and distance, and is proud, bitter or neutral by who holds the system.
+- `stations/crowd_talk.gd` puts it over people's heads in `exchange.gd` (so every deck room too) and in cities (`surface.gd`), with an answer from whoever is beside them.
+- Friends: `friend(f)` is standing 15 and three jobs for them, or standing 35. Hull under 35% with enemies near and their space within three jumps: `send_wing()`, 2 ships (3 at Trusted), once in 25 min of play per faction, never against police or their own. In a fleet battle your side is losing (`_relief()`), a friendly third fleet adds a fifth of your side's strength, once.
+
 ### Suit HUD and landing pads
 
 - `ui/suit_hud.gd` shows gun, ability and belt `IconTile`s. A scene feeds `set_combat()` with `hud_guns()`, `hud_tiles()`, `hud_hints()` and `ammo_load()` from `stations/derelict.gd`, and overrides `hud_tiles()` to add its own, as `planets/surface.gd` does for flares.
