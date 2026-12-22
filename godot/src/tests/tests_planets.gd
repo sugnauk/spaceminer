@@ -605,7 +605,7 @@ func test_lively():
 		same = same and a == Lively.varied("vx_ter_tree_0", p)
 		seen[a] = true
 	ok(same and seen.size() == int(Lively.SHAPES["vx_ter_tree_0"]), "trees take every shape, and the same one each visit (%d)" % seen.size())
-	var v := Voxel.new()
+	var v = preload("res://src/art/voxel.gd").new(null)
 	var poses := {}
 	for i in range(80):
 		Lively.last_load = -1

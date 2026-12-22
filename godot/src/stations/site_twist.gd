@@ -256,7 +256,7 @@ static func draw(s, v):
 	if sos.is_empty() or not s.visible_at(sos.p, 30.0):
 		return
 	var gl: float = s.ground_lift(sos.p)
-	v.put("vx_chr_crew", sos.p, PI * 0.5, 1.0, Color(0, 0, 0, 1), gl, sos.p.y + 0.1)
+	s.acts.person(v, {"p": sos.p, "face": PI * 0.5, "down": true, "down_t": -9.0}, gl, sos.p.y + 0.1)
 	v.add_light(sos.p, 14.0 + gl, 60.0, Color(1.0, 0.82, 0.4), 0.55 + 0.35 * sin(float(s.t) * 5.0))
 
 # ----------------------------------------------------------- read-outs

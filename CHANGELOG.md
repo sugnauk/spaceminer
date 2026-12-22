@@ -2,6 +2,30 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.244.0 (2026-12-22)
+
+- Every ship now has landing gear that folds out as it comes in, takes the weight on touchdown and folds away on launch.
+- Hangar doors are heavy segmented doors: lock pins draw back, cogs turn, warning beacons sweep, and gas blows from the seals before the blue atmosphere shield shows behind them.
+- Deck clamps swing in to hold a docked ship and let go on launch.
+- Landing thrusters and engines burn with solid voxel flames, and raise dust on a planet or vapour on a deck.
+- Your base opens a mechanical roof iris for arrivals and launches.
+- Entering an atmosphere wraps the ship in a sheet of plasma.
+
+## v0.243.0 (2026-12-22)
+
+- On-foot actions are now full 3D voxel animations: you kneel and work with your hands to loot, plant charges, patch people up and cut hostages free, with the right tool in hand.
+- Hostages and prisoners are bound on their knees, their cuffs drop off, and they get to their feet before they follow you.
+- Salvage torches, door cutting and mining throw sparks, slag, chips and smoke, and hacking opens a hologram that fills in as you work.
+- Enemies fall and stay where they drop, crates swing open, and gunfire, casings, magazines, strikes and healing are all voxel models.
+
+## v0.242.0 (2026-12-22)
+
+- Cargo rebuilt as detailed 3D crates that show what is inside: open hoppers of coloured ore, ribbed goods containers and strapped black contraband cases
+- Loose crates in space really tumble, and burn when a ship is blown apart; loader drones close their jaws on them and drop them into cargo pods that slide open
+- Your base's cargo drones now fly down, grab crates off your ship's ramp and set them down in a puff of dust, with moving shadows
+- Loader robots in hangars and on boarded ships lift crates on real forks
+- The cargo control screen shows the same crates instead of flat coloured squares
+
 ## v0.241.0 (2026-12-22)
 
 - Things you find in open space are now real 3D objects: smuggled goods, escape pods, stranded pilots, signal caches, crystal veins, wrecks, smuggler hideouts and void rifts

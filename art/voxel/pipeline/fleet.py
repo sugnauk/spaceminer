@@ -74,38 +74,6 @@ def drone_collector():
     return m
 
 
-# ------------------------------------------------------------ loader (v0.38)
-
-
-def drone_loader():
-    """Cargo-raid loader drone: a stubby tug with a fork clamp at the nose.
-    It flies loose cargo pods back to your hull (godot/src/flight/haul.gd
-    draws the pod between the forks)."""
-    m = V.Model(18, 14, 8)
-    # tug body: white armour over a gunmetal chassis, orange safety panel
-    blk(m, -7, 1, -4, 4, 0, 2, "gunmetal")
-    H.armour(m, -7, 1, -4, 4, 2, 6, under=None)
-    H.panel(m, -5, 0, -2, 2, "orange", trim=None)
-    H.hazard_edge(m, -6, -4, -3, 3)
-    m.paint_top(rect(m, -1, 1, -0.6, 0.6), "white2")
-    K.paint(m, 0.5, 1.5, "lamp_blue")
-    K.paint(m, 0.5, -1.5, "engine_dim")
-    # fork clamp: two gunmetal arms with steel jaws and cyan clamp pads
-    for s in (1, -1):
-        blk(m, 1, 8, *sym(s, 4, 6), 0, 3, "gunmetal2")
-        m.paint_top(rect(m, 1, 8, *sym(s, 4, 6)) & H.grid_mod(m, "x", 2), "steel2")
-        blk(m, 7, 9, *sym(s, 3, 6), 0, 2, "steel")
-        K.v(m, 7.5, 3.5 * s, 2, "tractor")
-        K.v(m, 4.5, 4.5 * s, 3, "orange")
-    # cross brace behind the jaws
-    blk(m, 1, 2, -4, 4, 0, 2, "gunmetal")
-    # twin thrusters and nav lamps
-    F.engines(m, -9, [(2.0, 2, 1.4), (-2.0, 2, 1.4)], length=2)
-    F.nav(m, -4.5, 4.5, -4.5, 0)
-    m.anchor("tractor", 7.5, 0)
-    return m
-
-
 # ---------------------------------------------------------------- robot
 
 
@@ -976,7 +944,6 @@ def platform():
 
 MODELS = {
     "vx_drone_collector": drone_collector,
-    "vx_drone_loader": drone_loader,
     "vx_drone_robot": drone_robot,
     "vx_drone_robot_arm": drone_robot_arm,
     "vx_unit_tanker": tanker,
