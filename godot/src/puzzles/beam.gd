@@ -6,23 +6,28 @@ extends RefCounted
 ## A chamber is a grid of cells (beam_chambers.gd): walls, floor, glass
 ## (beams pass, you don't), fields (you and beams pass, a carried cube
 ## doesn't), emitters, receivers, fixed mirrors you turn where they stand,
-## mirror cubes you pick up, carry and set down, splitters, colour filters,
-## pressure plates and doors. A door opens while every source it lists is
+## mirror cubes and splitter cubes you pick up, carry and set down, fixed
+## splitters, colour filters, pressure plates and doors. White light through
+## a filter comes out the filter's colour; coloured light only passes its own. A door opens while every source it lists is
 ## live: a receiver hit by exactly the colours it needs, or a plate with you
-## or a cube on it. Your suit stops a beam, so where you stand matters.
+## or a cube on it; a two-tone receiver ("rb") needs red and blue at once. A
+## field gives a cube no way through: you can't carry one in, or pick one up
+## while you stand in it. Your suit stops a beam, so where you stand matters.
 ## The uplink console 'U' sits behind the last door: reach it and the job's
 ## done.
 ##
 ## Mirrors: o 0 is '/', 1 is '\' (y grows down the map). A cube is a mirror
-## you carry.
+## you carry (map 'c' and 'k'); o 2 and 3 are the same two ways round for a
+## splitter cube (map 'p' and 'q'), which turns half the beam and lets the
+## rest straight on.
 ##
 ## The state (new_state()) is plain data: {mir: {cell: o}, cubes: {cell: o},
 ## held: -1 or the carried cube's o, doors: {cell: open}}.
 
 const DIRS := {"n": Vector2i(0, -1), "s": Vector2i(0, 1), "e": Vector2i(1, 0), "w": Vector2i(-1, 0)}
 const STEPS := [Vector2i(0, -1), Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0)]
-## Beam colours: white, red, blue.
-const COLS := {"w": Color(1.0, 0.92, 0.75), "r": Color(1.0, 0.32, 0.26), "b": Color(0.35, 0.6, 1.0)}
+## Beam colours: white, red, blue; "br" is a two-tone receiver's glow.
+const COLS := {"w": Color(1.0, 0.92, 0.75), "r": Color(1.0, 0.32, 0.26), "b": Color(0.35, 0.6, 1.0), "br": Color(0.82, 0.42, 1.0)}
 
 ## A chamber's map and parts read into cells. ch: {map: [rows], parts:
 ## {letter: {k, ...}}}.
@@ -58,6 +63,10 @@ static func parse(ch: Dictionary) -> Dictionary:
 					c.cube[q] = 0
 				"k":
 					c.cube[q] = 1
+				"p":
+					c.cube[q] = 2
+				"q":
+					c.cube[q] = 3
 				".":
 					pass
 				_:
@@ -144,7 +153,13 @@ static func trace(c: Dictionary, st: Dictionary, pq: Vector2i) -> Dictionary:
 			if st.doors.has(q) and not bool(st.doors[q]):
 				break
 			if c.filt.has(q):
-				if str(c.filt[q]) != col:
+				var fc := str(c.filt[q])
+				if col == "w":
+					# white comes out the filter's colour: a new segment from here
+					segs.append([a, q, col, "turn"])
+					a = q
+					col = fc
+				elif fc != col:
 					end = "filter"
 					break
 				continue
@@ -160,6 +175,11 @@ static func trace(c: Dictionary, st: Dictionary, pq: Vector2i) -> Dictionary:
 				o = int(st.mir[q])
 			elif st.cubes.has(q):
 				o = int(st.cubes[q])
+			if o >= 2:
+				# a splitter cube: the same half mirror, standing where you put it
+				if int(c.bounce) == 0 or b + 1 <= int(c.bounce):
+					queue.append([q, reflect(d, o - 2), col, b + 1])
+				continue
 			if o >= 0:
 				d = reflect(d, o)
 				b += 1
@@ -234,6 +254,10 @@ static func can_place(c: Dictionary, st: Dictionary, q: Vector2i) -> bool:
 		return false
 	return true
 
+## Can you pick a cube up from where you stand? Not in a field.
+static func can_pick(c: Dictionary, pq: Vector2i) -> bool:
+	return str(c.cell.get(pq, "#")) != "f"
+
 static func pick(st: Dictionary, q: Vector2i) -> bool:
 	if int(st.held) >= 0 or not st.cubes.has(q):
 		return false
@@ -253,13 +277,13 @@ static func turn(st: Dictionary, q) -> bool:
 	if q == null:
 		if int(st.held) < 0:
 			return false
-		st.held = 1 - int(st.held)
+		st.held = int(st.held) ^ 1
 		return true
 	if st.mir.has(q):
 		st.mir[q] = 1 - int(st.mir[q])
 		return true
 	if st.cubes.has(q):
-		st.cubes[q] = 1 - int(st.cubes[q])
+		st.cubes[q] = int(st.cubes[q]) ^ 1
 		return true
 	return false
 
@@ -330,7 +354,7 @@ static func play(ch: Dictionary, steps: Array) -> String:
 		var okk := true
 		match kind:
 			"pick":
-				okk = pick(st, q)
+				okk = can_pick(c, pq) and pick(st, q)
 			"place":
 				okk = place(c, st, q, int(s[2]))
 			"turn":

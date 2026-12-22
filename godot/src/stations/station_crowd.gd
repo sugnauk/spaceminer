@@ -14,6 +14,7 @@ extends RefCounted
 ## screen tick at a quarter rate, and only people on screen are animated
 ## and drawn. No sound here (the ambience pass owns audio).
 
+const Personal := preload("res://src/onfoot/personal.gd")
 const BOTS := ["vx_bot_glim", "vx_bot_tink", "vx_bot_rollo"]
 const TORSOS := ["", "", "jacket", "coat", "hoodie", "light", "jacket", "medium"]
 const HAIRS := ["buzz", "crop", "mohawk", "long", "bun", "braids", ""]
@@ -695,6 +696,7 @@ func draw(v, f: int):
 				v.put("vx_chr_body_" + pose, p, face, 1.0, room.tint(int(lk.suit)), bz, order)
 				if str(lk.torso) != "":
 					v.put("vx_chr_torso_" + str(lk.torso), p, face, 1.0, room.tint(int(lk.torso_col)), hz, order + 0.001)
+					Personal.put_arms(v, str(lk.torso), pose, p, face, room.tint(int(lk.torso_col)), bz, order + 0.0012)
 				v.put("vx_chr_head_" + str(lk.head), p, face, 1.0, room.tint(int(lk.skin)), hz, order + 0.002)
 				if str(lk.helmet) != "":
 					v.put("vx_chr_helmet_" + str(lk.helmet), p, face, 1.0, room.tint(int(lk.torso_col)), hz, order + 0.003)

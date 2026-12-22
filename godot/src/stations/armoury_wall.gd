@@ -266,6 +266,7 @@ static func draw_pod(v, p: Vector2, e: Dictionary, tint: Color, lift: float, ord
 		var tr := str(e.get("torso", ""))
 		if tr != "":
 			v.put("vx_chr_torso_" + tr, p, PI * 0.5, 1.0, Color(61.0 / 255.0, 0, 0, 1), l, order + 0.01)
+			Personal.put_arms(v, tr, "idle", p, PI * 0.5, Color(61.0 / 255.0, 0, 0, 1), l, order + 0.012)
 		var hl := str(e.get("helmet", ""))
 		if hl != "":
 			v.put("vx_chr_helmet_" + hl, p, PI * 0.5, 1.0, Color(60.0 / 255.0, 0, 0, 1), l, order + 0.02)
