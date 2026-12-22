@@ -27,6 +27,7 @@ const WildDepth := preload("res://src/planets/wild_depth.gd")
 const Biomes := preload("res://src/planets/biomes.gd")
 const Flora := preload("res://src/planets/flora.gd")
 const Wildlife := preload("res://src/planets/wildlife.gd")
+const GiantHunt := preload("res://src/planets/giants/giant_hunt.gd")
 const Hunting := preload("res://src/planets/hunting.gd")
 const Survey := preload("res://src/planets/survey.gd")
 const Lively := preload("res://src/art/lively.gd")
@@ -100,6 +101,7 @@ var traffic: Array = []           # v0.94 city spaceport: ships landing, parked,
 var vehicles: Array = []          # v0.94 fuel trucks and cargo crawlers on the taxiways
 var depth = null                  # cast shadows and what moves: city streets (city_depth.gd), every other site (wild_depth.gd)
 var flora = null                  # what grows here (flora.gd)
+var giant = null                  # a giant beast's hunt (giants/giant_hunt.gd)
 var fauna = null                  # ... and lives here (wildlife.gd)
 var survey = null                 # a field survey's marks (survey.gd)
 var water = null                  # rivers, streams and puddles: what they mirror, who wades in them (art/liquid.gd)
@@ -121,15 +123,18 @@ func setup(game, o := {}):
 		gsite = site.duplicate()
 		if bool(o.get("alone", false)):
 			gsite.district = district_for(o)
-	map = Gen.generate(gsite)
-	map.seed = int(site.seed)
-	nofire = str(site.get("law", "")) == "nofire"
 	# a ground contract for this site, or the site's own trouble
 	var act: Dictionary = g.ground.active() if g.get("ground") != null else {}
 	if str(act.get("site_key", "")) == str(site.key):
 		contract = act
 		mission = act
-	else:
+	if giant_job():
+		gsite = site.duplicate()
+		gsite.kind = "den"
+	map = Gen.generate(gsite)
+	map.seed = int(site.seed)
+	nofire = str(site.get("law", "")) == "nofire"
+	if contract.is_empty():
 		var tier := 1 + mini(3, g.pay.rank() / 2)
 		mission = {"type": "none", "foe": str(site.get("foe", "")) if str(site.get("foe", "")) != "" else "bandit", "tier": tier, "seed": int(site.seed),
 			"illegal": false, "name": str(site.name), "site": str(site.name), "wi": g.sites.planet_of(site), "reward": 0}
@@ -167,6 +172,8 @@ func setup(game, o := {}):
 		depth = WildDepth.new(self)
 	if depth != null:
 		world.add_child(depth.node)
+	var low := Node2D.new()          # sunk into the ground: a giant beast's pit
+	world.add_child(low)
 	shade = Node2D.new()
 	shade.draw.connect(draw_shade)
 	world.add_child(shade)
@@ -200,6 +207,8 @@ func setup(game, o := {}):
 	water = Liquid.new(self)
 	terrain.liquid = water.mat
 	fauna = Wildlife.new(self)
+	if giant_job():
+		giant = GiantHunt.new(self, low)
 	if str(contract.get("type", "")) == "survey":
 		survey = Survey.new(self)
 	if depth != null:
@@ -580,6 +589,10 @@ func _city_look() -> Dictionary:
 ## gloom with lanterns at the mouth, a crash under a smoky red sky with the
 ## wreck still burning. Airless worlds keep their black sky.
 const MISSION_LOOKS := {
+	# a giant's den late in the day: long shadows, warm air, dust on the skyline
+	"den": {"sun_dir": Vector3(-0.72, 0.3, 0.63), "sun_col": Color(1.0, 0.84, 0.62), "sun_power": 0.95, "amb_col": Color(0.24, 0.21, 0.25),
+		"fill_col": Color(0.36, 0.32, 0.36), "rim_col": Color(1.0, 0.72, 0.42), "zenith": Color(0.32, 0.34, 0.5), "haze": Color(0.96, 0.72, 0.5),
+		"ranges": Color(0.5, 0.35, 0.3), "fog": Color(0.95, 0.7, 0.48, 0.5), "lamp": Color(1.0, 0.65, 0.3), "lamp_k": 0.7, "lamp_r": 140.0},
 	"camp": {"sun_dir": Vector3(-0.86, 0.12, 0.5), "sun_col": Color(1.0, 0.56, 0.32), "sun_power": 0.55, "amb_col": Color(0.12, 0.1, 0.16),
 		"fill_col": Color(0.25, 0.2, 0.28), "rim_col": Color(1.0, 0.5, 0.25), "zenith": Color(0.16, 0.12, 0.3), "haze": Color(0.95, 0.52, 0.3),
 		"ranges": Color(0.3, 0.2, 0.25), "fog": Color(0.9, 0.5, 0.3, 0.4), "lamp": Color(1.0, 0.55, 0.2), "lamp_k": 1.0, "lamp_r": 170.0},
@@ -1147,7 +1160,14 @@ func elev(p: Vector2) -> float:
 	return Gen.elev(map, p)
 
 func ground_lift(p: Vector2) -> float:
+	return Gen.lift_at(map, p) if giant == null else Gen.lift_at(map, p) + giant.rise(p)
+
+## The site's own ground, whatever a giant beast has made of it.
+func site_lift(p: Vector2) -> float:
 	return Gen.lift_at(map, p)
+
+func giant_job() -> bool:
+	return contract.get("hunt") is Dictionary and str(contract.hunt.get("mode", "")) == "giant"
 
 ## Walking: terraces are cliffs, ramps are slopes. A step may climb at most
 ## STEP_UP, and nowhere within the body's radius may drop or rise past it.
@@ -1261,6 +1281,8 @@ func _process(dt: float):
 	if talk != null:
 		talk.step(dt, player.p, npcs, leaving or modal != null or pfly != null or driving() or near is Dictionary)
 	fauna.step(dt)
+	if giant != null:
+		giant.step(dt)
 	if not calm:
 		_traffic_step(dt)
 	step_crew(dt)
@@ -1296,8 +1318,10 @@ func _process(dt: float):
 	var ent = g.get("entrances")
 	if ent != null:
 		focus = ent.city_focus(self, focus)
+	if giant != null and pfly == null:
+		focus = giant.focus(focus)
 	cam = cam.lerp(focus, minf(1.0, dt * 6.0)) if dt > 0.0 else focus
-	world.scale = Vector2(zoom, zoom * sy) * (pfly.zoom_k() if pfly != null else 1.0) * (ent.city_zoom(self) if ent != null else 1.0)
+	world.scale = Vector2(zoom, zoom * sy) * (pfly.zoom_k() if pfly != null else 1.0) * (ent.city_zoom(self) if ent != null else 1.0) * (giant.zoom() if giant != null else 1.0)
 	var half := vs / world.scale * 0.5
 	ridge_y = -(Gen.BASE_H + Gen.MAX_LV * Gen.LEVEL_H) * Gen.VOX * vt
 	var x0 := float(Gen.EDGE) * T + half.x
@@ -1318,6 +1342,8 @@ func _process(dt: float):
 	vox.xray_k = FootZoom.xray(vox.xray_k, flora.hiding, dt)
 	vox.xray_p = player.p - Vector2(0, ground_lift(player.p) * vt)
 	_weather_step()
+	if giant != null:
+		giant.place_pit(vt)
 	water.step(dt)
 	terrain.update(ent.city_bake(self, view_rect) if ent != null else view_rect, world.scale, vt)
 	vox.queue_redraw()
@@ -1374,13 +1400,15 @@ func fire() -> bool:
 	return super.fire()
 
 func wild_shot(b: Dictionary, q: Vector2):
+	if giant != null:
+		giant.shot(b, q)
 	if street != null:
 		street.shot(b, q)
-	if fauna.hunt != null:
+	if fauna.hunt != null and float(b.life) > 0.0:
 		fauna.hunt.shot(b, q)
 
 func wild_hit(p: Vector2, q: Vector2) -> bool:
-	return fauna.hunt != null and not fauna.hunt.on_line(p, q).is_empty()
+	return (giant != null and giant.on_line(p, q)) or (fauna.hunt != null and not fauna.hunt.on_line(p, q).is_empty())
 
 func wild_foe(b: Dictionary, q: Vector2) -> bool:
 	return fauna.hunt != null and fauna.hunt.grazed(b, q)
@@ -1401,9 +1429,13 @@ func target_of(e: Dictionary) -> Dictionary:
 	return best
 
 func wild_melee() -> bool:
+	if giant != null and giant.swing(float(MELEE.r), float(MELEE.arc), float(MELEE.dmg) * g.personal.dmg_mult()):
+		return true
 	return fauna.hunt != null and fauna.hunt.swing(float(MELEE.r), float(MELEE.arc), float(MELEE.dmg) * g.personal.dmg_mult())
 
 func wild_blast(p: Vector2, r: float, dmg: float):
+	if giant != null:
+		giant.blast(p, r, dmg)
 	if fauna.hunt != null:
 		fauna.hunt.blast(p, r, dmg)
 
@@ -1621,7 +1653,7 @@ func check_objective():
 					left += 1
 			objective.done = left <= 1 and _box_done()
 		"hunt":
-			objective.done = fauna.hunt.check()
+			objective.done = giant.check() if giant != null else fauna.hunt.check()
 		"survey":
 			objective.done = survey.check()
 	if objective.done:
@@ -1639,6 +1671,8 @@ func _box_done() -> bool:
 func objective_text() -> String:
 	if str(objective.kind) == "none":
 		return ""
+	if giant != null and str(objective.kind) == "hunt":
+		return giant.text()
 	if str(objective.kind) == "street":
 		return street.text()
 	if objective.done:
@@ -1688,6 +1722,8 @@ func update_near():
 	if keep != null and str(keep.kind) == "sf_scan" and p.distance_to(keep.ref.p) < survey.reach(keep.ref) + 10.0:
 		near = keep
 		prompt = survey.prompt(keep.ref, true)
+		return
+	if giant != null and giant.near():
 		return
 	if SiteOffer.near(self):
 		return
@@ -1771,6 +1807,8 @@ func interact():
 		return
 	acts.used(near)
 	match str(near.kind):
+		"giant":
+			giant.use(near)
 		"street":
 			street.use(near)
 		"sf_mech":
@@ -1967,13 +2005,18 @@ func leave():
 		var rn: String = g.sites.kit.recover()
 		if rn != "":
 			g.notify(rn, Color("#a7e2d6"))
-	if str(contract.get("type", "")) == "hunt" and objective.done and not fauna.hunt.hand_over():
+	if str(contract.get("type", "")) == "hunt" and objective.done and giant == null and not fauna.hunt.hand_over():
 		objective.done = false        # sold or dropped some of the hides since
 	if not contract.is_empty() and objective.done:
 		if not loot_log.is_empty():
 			note = " · loot: " + ", ".join(loot_log.slice(0, 4))
 		g.ground.complete(note)
+	if giant != null:
+		giant.lost()
 	leaving = true
+	if giant != null and bool(contract.hunt.get("gone", false)) and not objective.done:
+		g.ground.fail("%s has gone" % str(contract.hunt.name))
+		g.notify("Contract lost: %s has gone somewhere nobody will follow" % str(mission.hunt.name), Color("#ff8a4a"))
 	var ld = g.get("landing")
 	if can_pad_fly() and ld.landed():
 		start_pad_fly("out")      # v0.181 lift off from the real pad, then the climb
@@ -2054,6 +2097,8 @@ func draw_room(v):
 		depth.draw(v)
 	flora.draw(v)
 	fauna.draw(v)
+	if giant != null:
+		giant.draw(v)
 	if survey != null:
 		survey.draw(v)
 	if mech != null:
@@ -2186,6 +2231,8 @@ func draw_shade():
 	if depth != null:
 		depth.shade(shade)
 	fauna.shade()
+	if giant != null:
+		giant.shade()
 	for o in ore_nodes:
 		if visible_at(o.p, 30.0):
 			_shadow(o.p, 22.0 if o.big else 15.0, 0.7)
@@ -2232,6 +2279,8 @@ func draw_fx():
 			fx_node.draw_rect(Rect2(top, Vector2(20, 2.5)), Color(0, 0, 0, 0.6))
 			fx_node.draw_rect(Rect2(top, Vector2(20.0 * float(e.hp) / float(e.max_hp), 2.5)), Color(1.0, 0.3, 0.2))
 			g.bosses.name_tag(fx_node, e, top, t)
+	if giant != null:
+		giant.fx(fx_node, vt)
 	if fauna.hunt != null:
 		fauna.hunt.bars(fx_node, vt)
 	if street != null:
@@ -2313,8 +2362,15 @@ func feed_suit():
 
 ## v0.48: shop names over a capital city's counters, so you can find your
 ## way down the street (the exchange's neon signs, in the open air).
+func die():
+	if giant != null and not dead:
+		giant.lost()
+	super()
+
 func draw_hud():
 	super()
+	if giant != null:
+		giant.hud(hud)
 	if street != null:
 		street.over_hud()
 	if (str(map.get("kind", "")) != "city" and not bool(map.get("shops", false))) or g.ui == null or g.ui.ui_caps == null:

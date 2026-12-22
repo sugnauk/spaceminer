@@ -1246,6 +1246,9 @@ func trophies() -> Array:
 	for a in g.db.data.get("ACHIEVEMENTS", []):
 		if g.S.achievements.get(str(a.key), false):
 			out.append({"name": str(a.name), "desc": str(a.get("desc", "")), "tier": 0, "kind": "achievement"})
+	if g.get("giants") != null:
+		for h in g.giants.heads():
+			out.push_front({"name": str(h.name), "desc": g.giants.about(h), "tier": 3, "kind": "giant"})
 	var kills := int(g.pilot.st().get("kills", 0))
 	for m in [[10, 1], [50, 2], [200, 3]]:
 		if kills >= int(m[0]):
