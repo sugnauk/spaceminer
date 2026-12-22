@@ -918,3 +918,31 @@ HOUSES = {
     "volt": g_volt, "echo": g_echo, "frostline": g_frostline, "prism": g_prism, "coilstorm": g_coilstorm,
     "magistrate": g_magistrate, "verdict": g_verdict, "gavel": g_gavel, "nightjar": g_nightjar,
 }
+
+
+# The guns only a named outlaw carries (onfoot/bosses.gd): one of a kind
+# versions of a house's gun in their own finish. {key: (the gun, new inks for
+# its profile's letters)}.
+NAMED = {
+    # the Gravekeeper: black coffin wood, brass and a pale blue light
+    "lastrites": ("gravedigger", dict(W=("umbra_black", 5), w=("dark", 3), K=("umbra_black2", 5), S=("brass", 3), s=("gold2", 3), R=("neon_cyan", 7), I=("ivory2", 7), b=("bare_metal", 1), y=("gold2", 3))),
+    # Rask Malo: a coat of Concord cream over the clan's rust
+    "turncoat": ("flywheel", dict(W=("atlas_cream", 5), w=("rust2", 3), H=("corv_navy", 7, "dark", 3), h=("rusty", 5), K=("rust2", 7), n=("atlas_cream", 7), u=("war_red", 9))),
+    # Orrin Vale: gunmetal and somebody else's gold
+    "hushmoney": ("whisper", dict(N=("gunmetal", 5), n=("gold2", 3), x=("oru_glow", 5), v=("gold", 3), k=("umbra_black", 5))),
+    # the Glass Marshal: white, chrome and ice
+    "clearday": ("longbow", dict(O=("helix_white", 5), o=("steel2", 3), G=("gunmetal2", 5), c=("neon_cyan", 7), z=("neon_cyan", 1), S=("bare_metal", 3), J=("steel", 9), j=("steel2", 7))),
+    # Greenwing: leaf green shell and amber light
+    "firefly": ("gazer", dict(V=("atlas_green", 5), v=("atlas_green2", 3), z=("fire_orange", 5), x=("fire_yellow", 5), J=("gold2", 7), j=("gold", 3), i=("ivory2", 5))),
+    # Thornmother: bark, bone and a sour yellow sac
+    "bitterroot": ("spitter", dict(V=("wood_warm2", 5), v=("wood_warm", 3), z=("fire_deep", 5), x=("fire_yellow", 5), i=("ivory", 5), j=("ivory", 3))),
+    # the Brood Warden: pale bone round a violet throat
+    "lullaby": ("maw", dict(V=("ivory2", 7), v=("umbra_violet", 5), J=("umbra_black", 9), i=("umbra_black", 7), k=("umbra_violet", 7), z=("neon_violet", 7), x=("umbra_seam", 7))),
+}
+
+
+def _named(base, inks):
+    return lambda draw: HOUSES[base](lambda *a, **k: draw(*a, **dict(k, **inks)))
+
+
+HOUSES.update({_k: _named(*_v) for _k, _v in NAMED.items()})

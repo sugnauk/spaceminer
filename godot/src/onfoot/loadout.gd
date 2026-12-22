@@ -146,7 +146,7 @@ func value_of(k: String) -> float:
 		return float(LOOT[k].value) * (g.pay.found_mult() if g.get("pay") != null else 1.0)
 	if k.begins_with("suit:"):
 		var parts := k.split(":")
-		return float(p().info(parts[1], parts[2]).get("price", 0.0)) * 0.35
+		return float(p().catalogue(parts[1]).get(parts[2], {}).get("price", 0.0)) * 0.35      # upgrades stay yours, so they aren't sold
 	return 0.0
 
 # ------------------------------------------------------------------- pack
@@ -559,7 +559,7 @@ func take_lock(k: String, n := 1) -> String:
 		"medpen":
 			return "" if int(p().st().medpens) < int(p().MEDPEN_MAX) else "Medpen belt full"
 		"grenade":
-			return "" if int(p().st().get("grenades", 0)) < int(p().GRENADE_MAX) else "Grenade belt full"
+			return "" if int(p().st().get("grenades", 0)) < p().grenade_max() else "Grenade belt full"
 		"boost":
 			return "" if g.boosts.room(k.split(":")[1]) > 0 else "You carry all of those you can"
 		"food":
@@ -585,7 +585,7 @@ func take(entry: Dictionary, n := -1) -> int:
 			got = mini(want, int(p().MEDPEN_MAX) - int(p().st().medpens))
 			p().st().medpens = int(p().st().medpens) + got
 		"grenade":
-			got = mini(want, int(p().GRENADE_MAX) - int(p().st().get("grenades", 0)))
+			got = maxi(0, mini(want, p().grenade_max() - int(p().st().get("grenades", 0))))
 			p().st().grenades = int(p().st().get("grenades", 0)) + got
 		"boost":
 			got = g.boosts.add(k.split(":")[1], want)

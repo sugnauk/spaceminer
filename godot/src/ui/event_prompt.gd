@@ -7,12 +7,13 @@ extends CanvasLayer
 ##
 ## The answers are rebindable actions (Settings > Controls > Flight):
 ##   comms_yes  Enter / pad B   answer, fight, mark it, ride it out
-##   comms_no   Backspace       ignore, escape, fly out
+##   comms_no   Backspace       ignore, pay, fly out
+##   comms_alt  Z               dump cargo (an ambush), bribe (customs)
 ## With no event asking, comms_yes opens what the visor offers instead (the
 ## black market or the prison card: hud.gd comms_target()).
 ## Pad B is the only pad button free in flight, so comms_no has no pad
 ## default: on a pad B takes the choice the timer would not make (answer a
-## beacon or mark a wreck; escape an interdiction or fly out of a storm),
+## beacon or mark a wreck; pay a pirate's toll or fly out of a storm),
 ## and letting the timer run out takes the other. Bind a pad button to
 ## comms_no and B goes back to plain "yes".
 ## The rules live in src/flight/travel_events.gd (g.travel_events.prompt()).
@@ -56,9 +57,9 @@ func register_actions():
 	if not g.controls.by_id.has(YES):
 		g.controls.register(YES, "Comms: answer / fight / accept (travel events, black market, prison)", "Flight", "flight", [KEY_ENTER, KEY_KP_ENTER], [JOY_BUTTON_B])
 	if not g.controls.by_id.has(NO):
-		g.controls.register(NO, "Comms: ignore / escape / fly out (travel events)", "Flight", "flight", [KEY_BACKSPACE], [], {"pad": YES})
+		g.controls.register(NO, "Comms: ignore / pay / fly out (travel events)", "Flight", "flight", [KEY_BACKSPACE], [], {"pad": YES})
 	if not g.controls.by_id.has(ALT):
-		g.controls.register(ALT, "Comms: bribe the official (customs hail)", "Flight", "flight", [KEY_Z], [], {"pad": YES})
+		g.controls.register(ALT, "Comms: third answer (bribe an official, dump cargo)", "Flight", "flight", [KEY_Z], [], {"pad": YES})
 
 func _ready():
 	register_actions()
@@ -104,6 +105,8 @@ func _answer(yes: bool):
 
 func _bribe():
 	if src == "customs" and g.get("smuggling") != null and g.smuggling.choose("bribe") != "" and g.audio != null:
+		g.audio.play("tick", Vector2.ZERO)
+	elif src == "" and g.travel_events.answer_alt() and g.audio != null:
 		g.audio.play("tick", Vector2.ZERO)
 
 ## "[Enter]" / "[B]" for an answer, or "" when it has no key on this device.

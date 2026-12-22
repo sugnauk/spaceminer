@@ -350,7 +350,58 @@ func catalogue(slot: String) -> Dictionary:
 
 ## One piece's entry ({} when unknown).
 func info(slot: String, key: String) -> Dictionary:
-	return catalogue(slot).get(key, {})
+	var it: Dictionary = catalogue(slot).get(key, {})
+	var mk := int(marks().get(slot + ":" + key, 0))
+	if mk <= int(it.get("tier", 0)) or not Suits.is_set(key):
+		return it
+	var pc: Dictionary = Suits.piece(slot, key, mk)
+	it = it.duplicate()
+	for k in ["name", "price", "hp", "cut", "shield", "tier"]:
+		it[k] = pc[k]
+	return it
+
+# Armour upgrades: any helmet, core or legs of a set can be raised to Mk III
+# for the difference in price; it keeps its look. What you paid for belongs
+# to that piece's design for good (st().mk, "slot:set" -> Mk), so losing the
+# piece in the field and finding or buying it again keeps its Mk. The shop
+# price and what a piece sells for stay those of the Mk it's sold at.
+
+func marks() -> Dictionary:
+	return st().get("mk", {}) if g != null else {}
+
+func mk_of(slot: String, key: String) -> int:
+	return int(info(slot, key).get("tier", 0)) if Suits.is_set(key) else 0
+
+## What the next Mk costs (0 when it can't go higher).
+func upgrade_price(slot: String, key: String) -> float:
+	var mk := mk_of(slot, key)
+	if mk <= 0 or mk >= Suits.MK_MAX:
+		return 0.0
+	return float(Suits.piece(slot, key, mk + 1).price) - float(Suits.piece(slot, key, mk).price)
+
+func upgrade(slot: String, key: String) -> bool:
+	var price := upgrade_price(slot, key)
+	if price <= 0.0 or not owns(slot, key):
+		return false
+	if float(g.S.credits) < price:
+		g.notify("Not enough credits", Color("#ff8a4a"))
+		return false
+	g.S.credits = float(g.S.credits) - price
+	if not st().get("mk") is Dictionary:
+		st()["mk"] = {}
+	st().mk[slot + ":" + key] = mk_of(slot, key) + 1
+	g.notify("Upgraded: %s" % str(info(slot, key).name), Color("#8fe07a"))
+	return true
+
+## What the perk of the torso you wear adds to a stat (suits.gd PERKS), else 0.
+func perk(stat: String) -> float:
+	return float(Suits.perk_of(str(look().get("torso", ""))).get(stat, 0.0))
+
+func grenade_max() -> int:
+	return GRENADE_MAX + int(perk("nades"))
+
+func medpen_heal() -> float:
+	return MEDPEN_HEAL * (1.0 + perk("heal"))
 
 ## A worn or stored piece's class (0 light, 1 medium, 2 heavy). Clothes,
 ## the flight suit and cosmetic helmets count as light.
@@ -399,7 +450,7 @@ func buy(slot: String, key: String) -> bool:
 	if owns(slot, key):
 		return wear(slot, key)
 	var it: Dictionary = catalogue(slot).get(key, {})
-	if it.is_empty() or it.get("rare", false):
+	if it.is_empty() or it.get("rare", false) or g.bosses.earned(key):
 		return false
 	var price := float(it.price)
 	if float(g.S.credits) < price:
@@ -541,7 +592,7 @@ func armour_stat(stat: String) -> float:
 	return t
 
 func max_hp() -> float:
-	return BASE_HP + armour_stat("hp")
+	return (BASE_HP + armour_stat("hp")) * (1.0 + perk("hp"))
 
 ## Armour alone (no food buff), shown in the inventory.
 func armour_cut() -> float:
@@ -560,7 +611,7 @@ func suit_speed() -> float:
 		if Suits.is_set(k) or Suits.is_pack(k):
 			w += float(piece_class(sl, k)) * float(Suits.WEIGHT[sl])
 	var legacy := float(TORSO.get(str(lk.get("torso", "")), {}).get("speed", 1.0))
-	return (Suits.SPEED_BASE - Suits.SPEED_PER * w) * legacy
+	return (Suits.SPEED_BASE - Suits.SPEED_PER * w) * legacy * (1.0 + perk("spd"))
 
 func speed_mult() -> float:
 	return suit_speed() * (1.0 + food_buff("spd")) * (1.0 + boost("spd"))
@@ -571,9 +622,9 @@ func pack_slots() -> int:
 	var lk := look()
 	var n := 0
 	var t := str(lk.get("torso", ""))
-	n += int(Suits.piece("torso", t).pockets) if Suits.is_set(t) else Suits.BASE_POCKETS + (2 * piece_class("torso", t) if TORSO.has(t) and t != "" and not bool(TORSO[t].get("clothes", false)) else 0)
+	n += int(Suits.piece("torso", t, mk_of("torso", t)).pockets) + int(perk("slots")) if Suits.is_set(t) else Suits.BASE_POCKETS + (2 * piece_class("torso", t) if TORSO.has(t) and t != "" and not bool(TORSO[t].get("clothes", false)) else 0)
 	var l := str(lk.get("legs", ""))
-	n += int(Suits.piece("legs", l).pockets) if Suits.is_set(l) else 0
+	n += int(Suits.piece("legs", l, mk_of("legs", l)).pockets) if Suits.is_set(l) else 0
 	var pk := str(lk.get("pack", ""))
 	n += int(Suits.piece("pack", pk).pockets) if Suits.is_pack(pk) else 0
 	return n
@@ -616,13 +667,13 @@ func apply_food(key: String):
 
 ## Stamina fills to this while fed, less when not.
 func stamina_cap() -> float:
-	return STAMINA_MAX if float(st().get("fed", 0.0)) > 0.0 else STAMINA_HUNGRY
+	return (STAMINA_MAX if float(st().get("fed", 0.0)) > 0.0 else STAMINA_HUNGRY) * (1.0 + perk("stam"))
 
 func stamina_regen() -> float:
-	return STAMINA_REGEN if float(st().get("fed", 0.0)) > 0.0 else STAMINA_REGEN_HUNGRY
+	return (STAMINA_REGEN if float(st().get("fed", 0.0)) > 0.0 else STAMINA_REGEN_HUNGRY) * (1.0 + perk("stam_rate"))
 
 func max_shield() -> float:
-	return float(info("helmet", str(look().get("helmet", ""))).get("shield", 0.0))
+	return float(info("helmet", str(look().get("helmet", ""))).get("shield", 0.0)) * (1.0 + perk("shield"))
 
 func gun() -> Dictionary:
 	var gs: Array = st().guns
@@ -635,9 +686,9 @@ func gun_stats(gd: Dictionary) -> Dictionary:
 	var base: Dictionary = WEAPONS.get(str(gd.key), WEAPONS.pistol).duplicate()
 	var m: float = RARITY_MULT[clampi(int(gd.get("r", 0)), 0, 3)]
 	base.dmg = float(base.dmg) * m * dmg_mult()
-	base.power = float(gd.get("power", 1.0))      # how strong its trick is (gun_tricks.gd)
-	base.reload = float(base.reload) * (1.0 - boost("reload"))
-	base.spread = float(base.spread) * (1.0 - boost("spread"))
+	base.power = float(gd.get("power", base.get("power", 1.0)))      # how strong its trick is (gun_tricks.gd)
+	base.reload = float(base.reload) * (1.0 - boost("reload")) * (1.0 - perk("reload"))
+	base.spread = float(base.spread) * (1.0 - boost("spread")) * (1.0 - perk("spread"))
 	base.mag = int(round(float(base.mag) * (1.0 + (m - 1.0) * 0.5)))
 	# v0.55 local makes: an outpost workshop's traits (src/planets/local_makes.gd)
 	var mk := str(gd.get("make", ""))
@@ -649,6 +700,8 @@ func gun_stats(gd: Dictionary) -> Dictionary:
 		base.reload = float(base.reload) * LM.mult(mk, "reload")
 		base.range = float(base.range) * LM.mult(mk, "range")
 		base.spread = float(base.spread) * LM.mult(mk, "spread")
+	if int(base.mag) >= 5:               # a couple of rounds a load stays a couple
+		base.mag = ceili(float(base.mag) * (1.0 + perk("mag")))
 	return base
 
 func gun_name(gd: Dictionary) -> String:
@@ -718,7 +771,7 @@ func mag_price(key: String) -> float:
 	return maxf(25.0, roundf(float(w.price) * 0.04 / 5.0) * 5.0)
 
 func buy_grenade() -> bool:
-	if int(st().get("grenades", 0)) >= GRENADE_MAX or float(g.S.credits) < GRENADE_PRICE:
+	if int(st().get("grenades", 0)) >= grenade_max() or float(g.S.credits) < GRENADE_PRICE:
 		return false
 	g.S.credits = float(g.S.credits) - GRENADE_PRICE
 	st().grenades = int(st().get("grenades", 0)) + 1
@@ -782,7 +835,7 @@ func food_tex(key: String) -> Texture2D:
 ## (a site dressing you in something else) carries no guns unless it has
 ## "guns": [{key}] and "gun" (the drawn index, -1 for none). kick: how far
 ## the drawn gun has jumped back in your hands (gun_feel.gd), 0..1.
-func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle", lk := {}, kick := 0.0):
+func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle", lk := {}, kick = 0.0):
 	if lk.is_empty() and g != null and g.get("photo") != null and g.photo.hiding_self():
 		return    # photo mode: hide yourself
 	var guns: Array = []

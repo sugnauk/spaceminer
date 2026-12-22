@@ -2,6 +2,69 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.273.0 (2026-12-22)
+
+- Seven more named bosses carry gear you can only win: the Gravekeeper in the Graveyard, Rask "Two-Coat" Malo in clan space, Orrin Vale in the free ports, the Glass Marshal in Concord space, Greenwing near the South Dust Bank, Thornmother in Vharr space and the Brood Warden.
+- Each holds a one of a kind gun with its own finish and a stronger ability: Last Rites, Turncoat, Hush Money, Clear Day, Firefly, Bitterroot and Lullaby.
+- The Brood Warden is inside the Vharr war base. Slip in at its tail, find her in the hatchery, and get out once the alarm goes.
+- Thornmother hunts with a pack of animals.
+- The Revenant, Minotaur, Shade, Mirage, Mantis, Talon and Hive carapace armours are no longer sold. Pieces you already own stay yours.
+- Vharr war officers are now given the Hive carapace instead of the right to buy it. If you already hold the rank, it comes with your next battle for them.
+
+## v0.272.1 (2026-12-22)
+
+- Behind the scenes: the automatic test run before each release has more time, so growing tests do not hold up updates.
+
+## v0.272.0 (2026-12-22)
+
+- Any helmet, core or legs can now be upgraded to Mk III, so the armour you like is never outgrown. Do it at an armour shop or the new armour bench in your base workshop.
+- Every armour set has its own perk, from faster reloads to deeper pockets. Your core carries it, so helmets and legs mix freely.
+- The Minotaur is now a Mk III set.
+- Fifteen new backpacks: a style each for stealth, explorer, scavenger, battle and beast armour, in small, medium and large.
+- Any style goes with any armour. The size decides how much it holds, how many big guns you can carry and how heavy your armour must be.
+- Trying on a backpack turns you round, so you can see it.
+- Every gun now has its own muzzle blast, projectile and impact, built from real 3D voxels like the ship explosions.
+- Every gun moves in its own way: it kicks, climbs and settles differently, and you see it pumped, bolted or cooled between shots.
+- Reloads show what goes in: magazines, drums, cells, shells and speed loaders, a different one for every gun.
+- Five named bosses now carry the rarest gear, and you can only win it by beating them: Ivy Sorrow in The Veil, Dax Hollow in The Narrows, the Tinman in the Crucible, Vesna Kroll in the Eastern Gulf and the Crownless King in the Maelstrom.
+- Each boss fights in the armour and with the gun you can win. A win may drop one armour piece you don't have, the gun, both or nothing.
+- Their contracts appear on boards in their own region once you have finished enough on-foot jobs, with a picture of who you are after, and keep coming back at a new place.
+- The Oni, Vector, Colossus, Kestrel and Dread King armours are no longer sold. Pieces you already own stay yours.
+- The Umbra Leech, Arc-9, Scatterhawk, Caromel and Voidcaster now come only from their bosses. Blueprints you already have still work.
+- Ordinary enemies now drop Common guns, crates and ordinary bosses up to Epic, and vaults Relic.
+- Your base armoury is now a collection wall: bosses' guns hang flat on a lit board in the middle with their names on brass plates, and their armour stands on raised plinths in front.
+- The armoury shows only what you own. Walls and suits close up as your collection changes, so there are no more empty bays, outlines or price tags. More gun walls and suit pods are bought at the armoury console.
+- Gun walls aboard ships close up round your guns the same way.
+- Pirate ambushes are rebuilt. A snare ship holds your drive with a red beam, the crew jumps in round you, and their captain names a price over the radio.
+- You choose: fight, pay the toll, or dump part of your cargo and jump while they pick it up.
+- Destroy the snare ship, or get clear of it, and your drive works again. The old dice roll to escape is gone.
+- Three kinds of crew: a fast pack, a gun crew round one heavy ship, and boarders who steal cargo when your shields are down. Catch the thief to get it back.
+- Captains remember you. One who got away, or whom you paid or ran from, can come back.
+- Travel events are now rare in safe space and common in the Outer Rim, with at least four minutes between them.
+
+## v0.271.0 (2026-12-22)
+
+- Every armour set is tidied up, with a proper back of its own and a full cape where it has one.
+- Marine, Warden, Vector, Brace, Aegis, Bulwark, Scrapmail, Slagplate, Bastion, Colossus and the Scav rig are redesigned from head to toe. Kestrel, Imp and Oni are redrawn.
+- New light set, the Drifter: a flight jacket, half a breastplate and a mirrored visor. It replaces the Dockhand suit, so if you owned that you now own this.
+- The holstered pistol now shows on the correct side.
+- Your suit colour sits in a different place on each set.
+- 41 new guns. Every station's gun shop now sells its own range: Kessler Arms on the frontier, Atlas Armoury in the Concord, Rustbanner Scrapworks, the Vharr Brood Pit, the Gilded Barrel at free ports and Umbra at Gallows Rock.
+- Capital cities sell the range of their own maker: WarTech, Optimus, Helix, Corvane, Atlas or Umbra, never the same as the station above.
+- Every gun has an ability of its own, with no extra button: fan the hammer, chain a curse, pin people with bolts, get your saw blades back, freeze them, stick charges to walls, and more. The shop and inventory cards say what each one does.
+- Vharr guns are alive: they regrow their ammo and never need magazines.
+- New sounds, shots and effects for all of them, and enemies now carry some of the new guns.
+- Concord stations keep heavy guns behind the counter until they trust you.
+- Capes, coat tails and scarf ends now move: they trail behind you as you run, swing round when you turn and settle when you stop.
+- Pirate captains, snipers, guard officers, the brood's leaders and people in long coats on stations have them too.
+- Putting on a backpack takes the turbine, crane or spines off the back of your armour, so the pack has room.
+- Guns are held properly: right hand on the grip, left hand under the barrel, the stock at your shoulder, and pistols in both hands. Enemies too.
+- With enemies still about you carry your gun lowered when you are not aiming, and sling it once the place is quiet.
+- Long guns are slung across your back on a strap, tight over your cape or backpack, instead of floating beside you.
+- Hat feathers, helmet plumes and the flag on the Mule pack sway as you move.
+- Nineteen stealth combat suits. Six human fighters: Ronin, Shinobi, Blackout, Longwatch, Breacher and Vesper. Tiburon the shark, and twelve more: Shade (redrawn, black on black), Revenant, Nightblade, Mantis, Nightjar, Mirage, Corvid, Cobra, Foxfire, Mako, Static and Widow.
+- Armour now comes in categories: Stealth, Explorer, Scavenger, Battle, and Beasts and demons. The armour shop, your armoury and the character screen group suits by them.
+
 ## v0.270.0 (2026-12-22)
 
 - The main story has its ending for those who chose war with the Vharr: The Sixth Ship, three missions with two endings.

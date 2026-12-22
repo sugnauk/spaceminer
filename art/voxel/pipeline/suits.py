@@ -134,6 +134,8 @@ PACKS = {
     "fieldpack": (1, "atlas_green", "atlas_green2", "wood_warm2"),
     "mule": (2, "steel2", "gunmetal", "hazard"),
 }
+# the packs drawn in pack_styles.py: a style and a size
+PACK_STYLES = [a + "_" + b for a in ("stealth", "explorer", "scavenger", "battle", "beast") for b in "sml"]
 
 
 def _model():
@@ -1489,6 +1491,12 @@ def pack(key):
     return _finish(m, "pack_" + key)
 
 
+def styled_pack(key):
+    """A pack in a style (it draws with this module's tools)."""
+    import pack_styles
+    return pack_styles.build(key)
+
+
 # --------------------------------------------------------------- loot props
 
 
@@ -1535,6 +1543,8 @@ for _k in SETS:
         MODELS["vx_chr_legs_%s_%s" % (_k, _p)] = (lambda k=_k, p=_p: legs(k, p))
 for _k in PACKS:
     MODELS["vx_chr_pack_" + _k] = (lambda k=_k: pack(k))
+for _k in PACK_STYLES:
+    MODELS["vx_chr_pack_" + _k] = (lambda k=_k: styled_pack(k))
 MODELS["vx_int_body_box"] = body_box
 MODELS["vx_int_loot_drop"] = loot_drop
 

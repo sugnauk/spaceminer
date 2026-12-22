@@ -80,7 +80,7 @@ const SETS := {
 	"stag": {"name": "Wild Hunt", "maker": "Corvane", "cat": "beasts", "cls": 0, "tier": 3, "desc": "Hunter's cape and pelts under a stag skull and antlers."},
 	"ram": {"name": "Ramhead", "maker": "Rustbanner", "cat": "beasts", "cls": 1, "tier": 2, "desc": "Boarding mail with great curled horns and a fur ruff."},
 	"oni": {"name": "Oni", "maker": "Umbra", "cat": "beasts", "cls": 1, "tier": 3, "desc": "Red lacquer demon mask, gold horns and a white mane."},
-	"bull": {"name": "Minotaur", "maker": "Rustbanner", "cat": "beasts", "cls": 2, "tier": 2, "desc": "Bull-horned breaker's plate with a ring through the snout."},
+	"bull": {"name": "Minotaur", "maker": "Rustbanner", "cat": "beasts", "cls": 2, "tier": 3, "desc": "Bull-horned breaker's plate with a ring through the snout."},
 	"dread": {"name": "Dread King", "maker": "Vharr", "cat": "beasts", "cls": 2, "tier": 3, "desc": "Black iron, a burning skull and a crown of six horns."},
 	"talon": {"name": "Talon", "maker": "Vharr", "cat": "beasts", "cls": 1, "tier": 3, "desc": "Spined Vharr hunting armour."},
 	"carapace": {"name": "Hive carapace", "maker": "Vharr", "cat": "beasts", "cls": 2, "tier": 3, "desc": "Horned Vharr war shell."},
@@ -98,16 +98,68 @@ const SET_ORDER := [
 	"imp", "stag", "ram", "oni", "bull", "dread", "talon", "carapace",
 ]
 
+## Armour perks: every set has one, and no two sets of a class
+## share one, so each is its own thing to wear. Your TORSO carries it: the
+## helmet and legs are free to match or not. key -> {name, text, the stats
+## it changes}. personal.perk(stat) reads them.
+const PERKS := {
+	"reload": {"name": "Quick hands", "text": "reload 10% faster", "reload": 0.10},
+	"steady": {"name": "Steady aim", "text": "shots spread 10% less", "spread": 0.10},
+	"mags": {"name": "Big magazines", "text": "magazines hold 10% more", "mag": 0.10},
+	"nades": {"name": "Grenadier", "text": "carry one more frag grenade", "nades": 1.0},
+	"bots": {"name": "Bot breaker", "text": "10% more damage to drones and turrets", "bots": 0.10},
+	"fleet": {"name": "Fleet foot", "text": "move 5% faster", "spd": 0.05},
+	"lungs": {"name": "Deep lungs", "text": "20% more stamina", "stam": 0.20},
+	"wind": {"name": "Second wind", "text": "stamina returns 20% faster", "stam_rate": 0.20},
+	"shield": {"name": "Big shield", "text": "shield 20% stronger", "shield": 0.20},
+	"quick": {"name": "Quick shield", "text": "shield recharges 1 second sooner", "shield_wait": 1.0},
+	"tough": {"name": "Tough", "text": "10% more health", "hp": 0.10},
+	"last": {"name": "Last stand", "text": "15% less damage when under a third of your health", "last": 0.15},
+	"padding": {"name": "Blast padding", "text": "25% less damage from explosions", "blast": 0.25},
+	"medic": {"name": "Field medic", "text": "health shots heal 20% more", "heal": 0.20},
+	"pockets": {"name": "Deep pockets", "text": "3 more slots", "slots": 3.0},
+	"scav": {"name": "Scavenger", "text": "10% more credits from bodies and crates", "loot": 0.10},
+}
+## Set -> its perk.
+const SET_PERK := {
+	"vesper": "reload", "longwatch": "steady", "nightjar": "mags", "imp": "nades", "static": "bots", "wisp": "fleet", "stag": "lungs", "shinobi": "wind",
+	"kestrel": "shield", "foxfire": "quick", "dockhand": "tough", "shade": "last", "nightblade": "padding", "corvid": "medic", "courier": "pockets", "scav": "scav",
+	"blackout": "reload", "vector": "steady", "marine": "mags", "cobra": "nades", "brace": "bots", "talon": "fleet", "mako": "lungs", "mantis": "wind",
+	"mirage": "shield", "warden": "quick", "ram": "tough", "revenant": "last", "oni": "padding", "widow": "medic", "ronin": "pockets", "scrapmail": "scav",
+	"bastion": "reload", "colossus": "mags", "breacher": "nades", "bull": "lungs", "aegis": "shield", "carapace": "tough", "dread": "last", "bulwark": "padding",
+	"tiburon": "wind", "slagplate": "scav",
+}
+const MK_MAX := 3
+
 ## Backpacks: key -> {name, cls, slots, price, guns}. guns: big guns you
-## can carry slung on your back (2 for a pack with a weapon mount).
+## can carry slung on your back (2 for a pack with a weapon mount). The ones
+## named <style>_<size> come in a style per kind of armour (CATS); a style is
+## only a look, the size sets the slots, guns, price and weight.
 const PACKS := {
 	"satchel": {"name": "Runner satchel", "cls": 0, "slots": 6, "price": 400.0, "guns": 1},
 	"harness": {"name": "Gunrunner harness", "cls": 0, "slots": 3, "price": 900.0, "guns": 2},
 	"sling": {"name": "Courier sling", "cls": 0, "slots": 8, "price": 1100.0, "guns": 1},
 	"fieldpack": {"name": "Field pack", "cls": 1, "slots": 10, "price": 1800.0, "guns": 2},
 	"mule": {"name": "Mule frame", "cls": 2, "slots": 16, "price": 4200.0, "guns": 2},
+	"stealth_s": {"name": "Shadow pack S", "cls": 0, "slots": 6, "price": 400.0, "guns": 1},
+	"stealth_m": {"name": "Shadow pack M", "cls": 1, "slots": 10, "price": 1800.0, "guns": 2},
+	"stealth_l": {"name": "Shadow pack L", "cls": 2, "slots": 16, "price": 4200.0, "guns": 2},
+	"explorer_s": {"name": "Trail pack S", "cls": 0, "slots": 6, "price": 400.0, "guns": 1},
+	"explorer_m": {"name": "Trail pack M", "cls": 1, "slots": 10, "price": 1800.0, "guns": 2},
+	"explorer_l": {"name": "Trail pack L", "cls": 2, "slots": 16, "price": 4200.0, "guns": 2},
+	"scavenger_s": {"name": "Salvage pack S", "cls": 0, "slots": 6, "price": 400.0, "guns": 1},
+	"scavenger_m": {"name": "Salvage pack M", "cls": 1, "slots": 10, "price": 1800.0, "guns": 2},
+	"scavenger_l": {"name": "Salvage pack L", "cls": 2, "slots": 16, "price": 4200.0, "guns": 2},
+	"battle_s": {"name": "Assault pack S", "cls": 0, "slots": 6, "price": 400.0, "guns": 1},
+	"battle_m": {"name": "Assault pack M", "cls": 1, "slots": 10, "price": 1800.0, "guns": 2},
+	"battle_l": {"name": "Assault pack L", "cls": 2, "slots": 16, "price": 4200.0, "guns": 2},
+	"beast_s": {"name": "Ribcage pack S", "cls": 0, "slots": 6, "price": 400.0, "guns": 1},
+	"beast_m": {"name": "Ribcage pack M", "cls": 1, "slots": 10, "price": 1800.0, "guns": 2},
+	"beast_l": {"name": "Ribcage pack L", "cls": 2, "slots": 16, "price": 4200.0, "guns": 2},
 }
-const PACK_ORDER := ["satchel", "harness", "sling", "fieldpack", "mule"]
+const PACK_ORDER := ["satchel", "harness", "sling", "fieldpack", "mule",
+	"stealth_s", "stealth_m", "stealth_l", "explorer_s", "explorer_m", "explorer_l", "scavenger_s", "scavenger_m", "scavenger_l",
+	"battle_s", "battle_m", "battle_l", "beast_s", "beast_m", "beast_l"]
 
 ## Older armour (before v0.35) keeps working as torso / helmet pieces with
 ## a class: key -> class.
@@ -139,8 +191,9 @@ static func slot_index(slot: String) -> int:
 	return SLOTS.find(slot)
 
 ## A suit piece's stats: {name, cls, tier, hp, cut, pockets, shield, price}.
-## {} for keys that aren't suit pieces.
-static func piece(slot: String, key: String) -> Dictionary:
+## {} for keys that aren't suit pieces. mk: the piece as upgraded to that Mk
+## (0: as sold). Any set can be raised to Mk III (personal.upgrade()).
+static func piece(slot: String, key: String, mk := 0) -> Dictionary:
 	if slot == "pack":
 		if not PACKS.has(key):
 			return {}
@@ -154,7 +207,7 @@ static func piece(slot: String, key: String) -> Dictionary:
 		return {}
 	var s: Dictionary = SETS[key]
 	var c := int(s.cls)
-	var t := int(s.tier)
+	var t := clampi(maxi(int(s.tier), mk), 1, MK_MAX)
 	var noun: String = {"helmet": "helmet", "torso": "core", "legs": "legs"}[slot]
 	return {"name": "%s %s %s" % [str(s.name), noun, TIER_NAMES[t]], "cls": c, "tier": t,
 		"hp": float(HP[c][si]) * float(TIER_MULT[t]), "cut": float(CUT[c][si]) * float(TIER_MULT[t]),
@@ -180,9 +233,17 @@ static func put_torso(v, key: String, p: Vector2, face: float, col: Color, lift:
 	for part in HANGING.get(key, []):
 		v.put("vx_chr_%s_%s" % [part, key], p, face, 1.0, col, lift, order + 0.0001)
 
+## A set's perk ({} when it has none) and its line: "Quick hands: reload 10% faster".
+static func perk_of(key: String) -> Dictionary:
+	return PERKS.get(str(SET_PERK.get(key, "")), {})
+
+static func perk_text(key: String) -> String:
+	var k := perk_of(key)
+	return "" if k.is_empty() else "%s: %s" % [str(k.name), str(k.text)]
+
 ## One-line stats for a piece: "Medium · +26 health · 10% armour · 6 slots".
-static func piece_text(slot: String, key: String) -> String:
-	var p := piece(slot, key)
+static func piece_text(slot: String, key: String, mk := 0) -> String:
+	var p := piece(slot, key, mk)
 	if p.is_empty():
 		return ""
 	var parts: Array = [CLASS_NAMES[int(p.cls)]]

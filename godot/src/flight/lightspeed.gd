@@ -209,6 +209,8 @@ func block(o: Dictionary) -> String:
 		return "docked"
 	if g.get("landing") != null and (g.landing.landed() or g.landing.busy()):
 		return "landing"
+	if g.travel_events.amb.snared():
+		return "a snare ship is holding your drive"
 	if g.universe.cooldown() > 0.0:
 		return "recharging (%ds)" % int(ceil(g.universe.cooldown()))
 	var d: float = g.S.player.distance_to(o.p)
@@ -217,7 +219,7 @@ func block(o: Dictionary) -> String:
 	if g.universe.drive() + 0.001 < cost(d):
 		return "drive fuel low (%.1f needed)" % cost(d)
 	var cb: String = g.ship.cruise_block(Vector2.ZERO)
-	if cb != "":
+	if cb != "" and not (cb == "hostiles near" and g.travel_events.amb.drive_free()):
 		return cb
 	return ""
 

@@ -114,7 +114,7 @@ const HUB_PRICE := {"range": 15000, "storage": 4000, "ore": 18000, "hydro": 8000
 const HUB_NAME := {"storage": "Equipment racks", "ore": "Ore refinery", "hydro": "Galley and garden",
 	"trophy": "Lounge and trophies", "hire": "Crew deck"}
 ## The west wing's fittings, bought one at a time from the planner or at
-## the armoury's empty slots: each gun wall holds WALL_BAYS guns, each
+## the armoury console: each gun wall holds WALL_BAYS guns, each
 ## suit pod one armour set. A new base starts with one of each.
 const ARM_FIT := {
 	"wall": {"name": "Gun wall", "cost": 6000, "max": 4, "desc": "Four more lit gun bays on the armoury's back wall."},

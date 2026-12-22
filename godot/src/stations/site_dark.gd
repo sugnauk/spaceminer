@@ -84,7 +84,7 @@ static func setup(s):
 	_ambushes(s, r)
 	# the boss's back exit: the flee twist always uses it; otherwise a coin
 	var m: Dictionary = s.mission
-	if str(m.get("type", "")) == "bounty" and str(m.get("mtwist", "")) != "flee" and not s.dark.pockets.is_empty():
+	if str(m.get("type", "")) == "bounty" and str(m.get("mtwist", "")) != "flee" and not m.has("named") and not s.dark.pockets.is_empty():
 		s.dark.run = r.randf() < CAVE_RUN and not bool(m.get("cave_ran", false))
 
 ## Dark caverns other than the start and the goal, those with one way in

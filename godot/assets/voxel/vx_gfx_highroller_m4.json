@@ -1,0 +1,12 @@
+{
+ "name": "vx_gfx_highroller_m4",
+ "voxel": 1.5,
+ "w": 58,
+ "h": 48,
+ "pad": 1,
+ "depth": 38,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5
+}

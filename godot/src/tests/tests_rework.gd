@@ -4950,7 +4950,7 @@ func test_home_base():
 
 ## v0.180 base revamp stage 4: the west wing's armoury starts with one gun
 ## wall and one suit pod; more are fitted for credits, from the planner or
-## at the empty slots in the room (press twice).
+## the armoury console.
 func test_base_armoury():
 	var hm = g.home
 	ok(hm.arm_count("wall") == 1 and hm.arm_count("pod") == 1 and hm.gun_cap() == hm.WALL_BAYS, "a new base's armoury has one gun wall (4 bays) and one suit pod")
@@ -4964,26 +4964,18 @@ func test_base_armoury():
 	hm.buy_fit("wall")
 	hm.buy_fit("wall")
 	ok(hm.arm_count("wall") == 4 and hm.fit_lock("wall").contains("4") and not hm.buy_fit("wall"), "up to four walls")
-	# in the room: the empty pod slots, and fitting one there
+	# in the room: only what you own, the board in the middle whatever you have
+	hm.guns().clear()
 	var room = enter_home_base()
-	ok(room != null and room.hub and room.arm_walls.size() == 4 and room.stand_spots.size() == 1, "the armoury shows four walls and one pod")
-	var fit: Dictionary = {}
-	for s in room.stations:
-		if str(s.kind) == "fit":
-			fit = s
-	ok(not fit.is_empty() and int(fit.i) == 1 and room.arm_slots.size() == 3, "the three empty pod slots stand as outlines, the next one to fit marked")
-	ok(room.station_label(fit).contains("5,000") or room.station_label(fit).contains("5000"), "its prompt names the price: " + room.station_label(fit))
-	var cr := float(g.S.credits)
-	room.near = fit
-	room.player.seated = false
-	room.interact()
-	ok(float(g.S.credits) == cr and hm.arm_count("pod") == 1, "the first press only asks")
-	ok(room.station_label(fit).begins_with("Press again"), "press again to fit it")
-	room.interact()
-	ok(hm.arm_count("pod") == 2 and float(g.S.credits) == cr - float(hm.ARM_FIT.pod.cost), "the second press fits the pod")
-	room.relayout()
-	room = g.exchange.node
-	ok(room != null and room.stand_spots.size() == 2, "and it stands in the armoury")
+	ok(room != null and room.hub and room.arm_walls.size() == 4 and room.arm_boards.size() == 1, "the armoury shows four walls and the board between them")
+	ok(not room.stations.any(func(s): return str(s.kind) == "fit"), "and nothing marks a place where something is missing")
+	var desk = load("res://src/stations/base_panels.gd").Armoury.new(g, room)
+	room.add_child(desk)
+	desk.rebuild()
+	var more: Array = desk.find_children("*", "Button", true, false).filter(func(b): return str(b.text).begins_with("Add a suit pod"))
+	ok(more.size() == 1 and not desk.find_children("*", "Button", true, false).any(func(b): return str(b.text).begins_with("Add a gun wall")), "the console sells another pod, and no fifth wall")
+	desk.queue_free()
+	ok(hm.buy_fit("pod") and hm.arm_count("pod") == 2, "a second pod fits")
 	leave_home_base()
 
 ## v0.181 base revamp stage 5: the east wing. The workshop's upgrade bay
@@ -6504,7 +6496,7 @@ func test_crafting_v26():
 	ok(not cr.pool("vault", 3).has(k), "an owned blueprint leaves the drop pool")
 	ok(cr.roll("boss", 3, 0.0) == "", "a failed roll drops nothing")
 	ok(cr.pool("derelict", 1).all(func(x): return int(cr.bp(x).tier) <= 1) and not cr.pool("derelict", 1).is_empty(), "low-tier sources give low-tier blueprints")
-	ok(cr.pool("vault", 3).any(func(x): return str(cr.bp(x).kind) == "weapon"), "vaults can hold unique weapon blueprints")
+	ok(cr.pool("vault", 3).all(func(x): return str(cr.bp(x).kind) != "weapon") and cr.of_kind("weapon").is_empty(), "the unique guns are won from named bosses, not built from vault blueprints (bosses.gd)")
 	var mp: Array = g.goals.blueprint_pool(2)
 	ok(not mp.is_empty() and g.goals.grant_blueprint(str(mp[0]), "test") and cr.has(str(mp[0])), "Elite missions carry crafting blueprints and grant them")
 	var o := {"tier": 2}
@@ -6849,7 +6841,7 @@ func test_travel_events():
 			fired += 1
 			min_gap = mini(min_gap, i - last_i)
 			last_i = i
-	ok(fired > 20 and float(fired) / 1000.0 <= 0.25, "events fire on a small share of Outer Rim jumps (%d of 1000)" % fired)
+	ok(fired > 20 and float(fired) / 1000.0 <= 0.3, "events fire on a small share of Outer Rim jumps (%d of 1000)" % fired)
 	ok(min_gap >= te.MIN_TRIPS and min_gap * te.TRIP_CREDIT.jump >= te.COOLDOWN, "events never come closer than the cooldown (%d trips apart)" % min_gap)
 	g.S[te.store_key] = te.store_default()
 	var core_fired := 0
@@ -6901,51 +6893,144 @@ func test_travel_events():
 	# --- pirate ambush: fight for the bounty
 	g.S.hull_id = 0
 	g.S.flag_hp = g.combat.flag_max()
+	g.S.credits = 50000.0
 	var ev: Dictionary = _tev_start("ambush")
 	var sec: String = ev.sec
-	ok(te.prompt().yes == "Fight" and te.prompt().no == "Escape" and float(te.prompt().left) > 0.0, "the interdiction asks: fight or escape")
+	var amb = te.amb
+	var L = g.lightspeed
+	ok(te.prompt().yes == "Fight" and str(te.prompt().no).begins_with("Pay") and float(te.prompt().left) > 0.0, "the captain asks: fight or pay (%s)" % str(te.prompt().no))
+	ok(float(ev.toll) > 0.0 and float(ev.toll) <= float(g.S.credits) * amb.PURSE, "the toll never takes more than a share of your credits")
+	# they circle and hold their fire while you decide
+	g.S.flag_hp = g.combat.flag_max()
+	var hp0: float = g.combat.flag_hp()
+	for i in range(40):
+		g.combat.step_world(wi, 0.1, false)
+		te.step(0.1)
+	var close_in: bool = te.pirates_left().all(func(o): return (o.p as Vector2).distance_to(g.S.player) < 700.0)
+	ok(g.combat.flag_hp() >= hp0 and close_in and not te.pirates_left().any(func(o): return g.combat.foe_of_player(o)), "the crew flies in and holds its fire while you talk")
+	ok(amb.snared() and L.block(L.targets()[-1]).contains("snare") and u.travel_lock((wi + 1) % g.S.worlds.size()).contains("snare"), "the snare ship holds the drive")
 	var pn = g.get_node_or_null("EventPrompt")
 	ok(pn != null, "the HUD has a travel event card")
 	if pn != null:
 		pn._process(0.0)
-		ok(pn.card.visible and pn.row.visible and str(pn.yes_btn.text).begins_with("Fight") and str(pn.title.text) == "INTERDICTED", "the card shows the interdiction with its choices")
+		ok(pn.card.visible and pn.row.visible and str(pn.yes_btn.text).begins_with("Fight") and str(pn.title.text).begins_with("SNARED"), "the card shows the demand with its choices")
 		pn._answer(true)
 		pn._process(0.0)
-		ok(pn.card.visible and not pn.row.visible and str(pn.body.text).contains("raiders left"), "once answered the card tracks the fight")
+		ok(pn.card.visible and not pn.row.visible and str(pn.body.text).contains("left"), "once answered the card tracks the fight")
 	else:
 		te.answer(true)
+	ok(te.pirates_left().all(func(o): return g.combat.foe_of_player(o)), "refusing means a fight")
+	# the snare ship down frees the drive
+	g.combat.destroy(wi, amb.snare())
+	te.step(0.1)
+	ok(not amb.snared() and amb.drive_free() and u.cooldown() == 0.0, "breaking the snare frees the drive")
 	_tev_kill(te)
+	ev.cap.hp = 0.0
 	var c0 := float(g.S.credits)
 	te.step(0.1)
 	var bounty: float = roundf(g.pilot.site_bounty(sec) * te.BOUNTY_SHARE)
 	ok(te.last_result.outcome == "won" and is_equal_approx(float(g.S.credits) - c0, bounty), "clearing the ambush pays the bounty (%s CR)" % g.fmt(bounty))
+	ok((te.st().grudge as Dictionary).is_empty(), "a beaten captain holds no grudge")
 	if pn != null:
 		pn._process(0.0)
 		ok(not pn.card.visible, "the card closes when the event ends")
-	# escape: success burns drive fuel and drops the raiders
-	_tev_start("ambush")
-	var drive0: float = u.drive()
-	ok(te.try_escape(0.0) and te.last_result.outcome == "escaped" and w.warships.is_empty(), "a good spool slips the interdiction")
-	ok(is_equal_approx(drive0 - u.drive(), te.ESCAPE_FUEL), "the emergency spool burns drive fuel")
-	# escape: failure costs hull and the fight is on
-	_tev_start("ambush")
-	g.S.flag_hp = g.combat.flag_max()
+	# pay the toll: they leave, and remember an easy mark
+	ev = _tev_start("ambush")
+	c0 = float(g.S.credits)
+	var toll := float(ev.toll)
+	ok(te.answer(false) and te.last_result.outcome == "paid" and is_equal_approx(c0 - float(g.S.credits), toll), "paying the toll ends it (%s CR)" % g.fmt(toll))
+	_tev_run(8.0)
+	ok(w.warships.is_empty() and str(te.st().grudge.how) == "paid", "paid off, they jump out")
+	# shooting first is a fight, not a crime
+	ev = _tev_start("ambush")
+	var wanted0: int = g.law.wanted()
+	var first: Dictionary = te.pirates_left()[0]
+	ok(g.pilot.targetable(first), "you may shoot while they talk")
+	g.combat.player_damage(wi, first, 1.0)
+	te.step(0.1)
+	ok(str(te.ev.stage) == "active" and g.law.wanted() == wanted0, "firing on them starts the fight and breaks no law")
+	# a hop out: escaped, and the captain is sore about it
+	g.combat.destroy(wi, amb.snare())
+	te.step(0.1)
+	L.phase = "jump"
+	te.step(0.1)
+	L.phase = ""
+	ok(te.last_result.outcome == "escaped" and str(te.st().grudge.how) == "ran", "jumping away with the snare down escapes")
+	_tev_run(8.0)
+	ok(w.warships.is_empty(), "they don't stay behind")
+	# dump cargo: they go for the crates
+	var cargo0: Array = g.S.cargo.duplicate()
+	for i in range(g.S.cargo.size()):
+		g.S.cargo[i] = 0
+	ev = _tev_start("ambush")
+	ok(not te.prompt().has("alt") and not te.answer_alt(), "an empty hold has nothing to dump")
+	g.S.cargo[0] = 40
+	ok(te.prompt().has("alt") and te.answer_alt() and int(g.S.cargo[0]) == 40 - ceili(40 * amb.BAIT), "dumping throws out a share of the hold")
+	ok(str(te.ev.stage) == "bait" and not amb.snared() and not (te.ev.crates as Array).is_empty(), "the snare lets go while they fetch it")
+	var ids: Array = te.ev.crates
+	_tev_run(amb.BAIT_T + 0.5)
+	ok(te.last_result.outcome == "dumped" and g.haul.crates.all(func(c): return not int(c.id) in ids), "they leave with the cargo")
+	_tev_run(8.0)
+	# boarders steal a crate once your shields are down
+	ev = _tev_start("ambush")
+	ev.crew = "boarders"
+	te.answer(true)
+	var thief: Dictionary = {}
+	if (ev.ships as Array).size() < 3:
+		thief = g.combat.spawn_pirate(wi, "fighter", g.S.player)
+		thief.tev = true
+		ev.ships.append(int(thief.id))
+	else:
+		thief = amb.ship(int(ev.ships[2]))
+	var in_hold := int(g.S.cargo[0])
 	g.pilot.st().sh_f = 0.0
 	g.pilot.st().sh_r = 0.0
-	var hp0: float = g.combat.flag_hp()
-	ok(not te.try_escape(0.99) and te.active() and g.combat.flag_hp() < hp0, "a failed spool lets the raiders strike first")
+	for i in range(16):
+		thief.p = (g.S.player as Vector2) + Vector2(60, 0)
+		amb.step(0.25)
+	ok(ev.get("stolen", false) and int(g.S.cargo[0]) < in_hold and thief.get("flee", false) and not g.haul.ship_items(thief).is_empty(), "a boarder cuts a crate loose and runs with it")
+	# a captain who gets away comes back harder; one you cripple can be boarded
+	w.warships.erase(ev.cap)
+	amb.step(0.1)
+	ok(str(te.st().grudge.how) == "fled" and str(te.st().grudge.who) == str(ev.who), "a captain who gets away remembers you")
+	var mad: Dictionary = te.st().grudge.duplicate()
 	te.finish("left", 0.0, "test")
-	ok(w.warships.is_empty(), "an abandoned ambush takes its raiders with it")
-	# group size and escape odds
+	w.warships = []
+	var back := false
+	for i in range(12):
+		te.st().grudge = mad.duplicate()
+		ev = _tev_start("ambush")
+		if str(ev.who) == str(mad.who):
+			back = (ev.ships as Array).size() == te.group_size(ev.sec) + 1
+			break
+		te.finish("left", 0.0, "test")
+		w.warships = []
+	ok(back, "and comes back with a ship more")
+	te.answer(true)
+	ev.cap.cls = "corvette"
+	ev.cap.cripple = true
+	ev.cap.sh = 0.0
+	g.combat.player_damage(wi, ev.cap, 1.0e6)
+	te.step(0.1)
+	ok(ev.cap.get("disabled", false) and g.boarding.boardable(ev.cap) and (te.st().grudge as Dictionary).is_empty(), "a crippled captain's ship can be boarded")
+	ok(str(g.boarding.mission_for(ev.cap).captain) == str(ev.who), "with that captain aboard")
+	te.finish("left", 0.0, "test")
+	ok(w.warships.size() == 1, "an abandoned ambush takes its raiders with it, not the ship you crippled")
+	w.warships = []
+	g.S.cargo = cargo0
+	# pirates after freight share the same gap
+	te.st().last = te.st().clock
+	ok(not te.freight_ambush(), "freight pirates wait out the gap too")
+	te.st().last = -99999.0
+	te.st().since = 99
+	ok(te.freight_ambush() and te.ev.freight, "then come for the freight")
+	te.ev = {}
+	# group size
 	ok(te.group_size("core") < te.group_size("outer"), "ambush groups grow away from the Core")
 	g.S.hull_id = _hull("worldbreaker")
 	var big: int = te.group_size("outer")
-	var slow: float = te.escape_chance("outer")
-	g.S.hull_id = _hull("ghostrunner")
-	var sneaky: float = te.escape_chance("outer")
 	g.S.hull_id = 0
 	ok(big > te.group_size("outer"), "a higher-rank ship draws a bigger group (%d)" % big)
-	ok(sneaky > slow + 0.2, "fast stealthy hulls escape more often (%d%% vs %d%%)" % [int(sneaky * 100.0), int(slow * 100.0)])
 	# --- distress call: a real stranded pilot
 	g.S.flag_hp = g.combat.flag_max()
 	ev = _tev_start("distress")

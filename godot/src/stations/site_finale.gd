@@ -308,7 +308,7 @@ static func _hazards(s, dt: float):
 		for i in range(8):
 			s.sparks.append({"p": (h.p as Vector2) + Vector2.from_angle(s.rng.randf() * TAU) * s.rng.randf_range(0.0, float(h.r)), "t": s.rng.randf_range(0.3, 0.6), "col": Color(1.0, 0.55, 0.2)})
 		if s.player.p.distance_to(h.p) < float(h.r) + 4.0:
-			s.hurt_player(float(h.dmg), h.p, true)
+			s.hurt_player(float(h.dmg) * (1.0 - s.g.personal.perk("blast")), h.p, true)
 		for al in s.allies:
 			if not al.down and al.p.distance_to(h.p) < float(h.r):
 				s.hurt_ally(al, float(h.dmg) * 0.5, h.p)

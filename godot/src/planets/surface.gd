@@ -790,6 +790,7 @@ func generate():
 			b.max_hp = b.hp
 			b.dmg = float(foe.dmg) * 1.5
 			b.name = str(contract.get("boss", "The boss"))
+			g.bosses.fit(b, contract)
 		"rescue":
 			var sp: Vector2 = map.survivors[0] if not (map.survivors as Array).is_empty() else map.boss_p
 			objective = {"kind": "rescue", "p": sp, "done": false, "taken": false}
@@ -1220,6 +1221,7 @@ func _process(dt: float):
 	feel.step(dt)
 	tactics.step(dt)
 	tricks.step(dt)
+	gfx.step(dt)
 	Dropships.step(self, dt)
 	NightOps.step(self, dt)
 	for s in sparks:
@@ -2109,6 +2111,7 @@ func draw_fx():
 			var top: Vector2 = e.p + Vector2(-10, -(40.0 + ground_lift(e.p)) * vt - 6.0)
 			fx_node.draw_rect(Rect2(top, Vector2(20, 2.5)), Color(0, 0, 0, 0.6))
 			fx_node.draw_rect(Rect2(top, Vector2(20.0 * float(e.hp) / float(e.max_hp), 2.5)), Color(1.0, 0.3, 0.2))
+			g.bosses.name_tag(fx_node, e, top, t)
 	if fauna.hunt != null:
 		fauna.hunt.bars(fx_node, vt)
 	if survey != null:

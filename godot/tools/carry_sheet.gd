@@ -4,7 +4,8 @@ extends "res://tools/cape_film.gd"
 ##   xvfb-run godot --path godot -s res://tools/carry_sheet.gd -- OUT.png [sets] [loads] [headings] [zoom] [still]
 ## sets: torsos by comma, "class0" to "class2", or "foes"; loads by comma:
 ## pack+gun+gun+pistol (see LOADS); headings in degrees (0: right, 90: towards
-## the camera). A row a set, a column for each load and heading. "still": stood
+## the camera). "shade=stealth" in sets puts "stealth" where a load has a "*", so
+## shade=stealth,dread=beast with *_s,*_m shows each its own packs. A row a set, a column for each load and heading. "still": stood
 ## still. "aim" or "low": the first gun in hand, up or lowered.
 
 const Suits = preload("res://src/onfoot/suits.gd")
@@ -36,7 +37,7 @@ func _initialize():
 	for s in sets:
 		for l in loads:
 			for h in heads:
-				cast.append({"i": cast.size(), "who": s, "load": l, "p": Vector2.ZERO, "face": deg_to_rad(float(h)), "head": deg_to_rad(float(h)), "walk": 0.0, "moving": false, "own": {}, "ease": Vector2.ZERO, "t0": 0.0})
+				cast.append({"i": cast.size(), "who": str(s).get_slice("=", 0), "load": str(l).replace("*", str(s).get_slice("=", 1)), "p": Vector2.ZERO, "face": deg_to_rad(float(h)), "head": deg_to_rad(float(h)), "walk": 0.0, "moving": false, "own": {}, "ease": Vector2.ZERO, "t0": 0.0})
 	pers = Personal.new(null)
 	cols = loads.size() * heads.size()
 	cell = Vector2(40, 66)

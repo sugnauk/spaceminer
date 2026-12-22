@@ -774,16 +774,19 @@ func draw_storage(v, room):
 	var lit_kind := str(nr.get("kind", "")) if nr is Dictionary else ""
 	var lit_i := int(nr.get("i", -1)) if nr is Dictionary else -1
 	var tint := Color(56.0 / 255.0, 0, 0, 1)
+	var racks: Array = Armoury.split(guns.size(), maxi(1, count("wall")))
+	var wi := 0
 	var gi := 0
 	var si := 0
 	for e in storage:
 		var vis: bool = room.visible_at(e.p, 80.0, DECK_Z)
 		match str(e.kind):
 			"wall":
+				var n: int = racks[wi]
 				if vis:
-					var lit := lit_i - gi if lit_kind == "gun_bay" and lit_i >= gi and lit_i < gi + Armoury.BAYS else -1
-					Armoury.draw_wall(v, e.p, guns, gi, tint, DECK_Z, e.order, lit)
-				gi += e.slots.size()
+					Armoury.draw_wall(v, e.p, guns.slice(gi, gi + n), tint, DECK_Z, e.order, lit_i - gi if lit_kind == "gun_bay" else -1)
+				gi += n
+				wi += 1
 			"stand":
 				if vis:
 					Armoury.draw_pod(v, e.p, pods[si] if si < pods.size() else {}, tint, DECK_Z, e.order, lit_kind == "pod" and lit_i == si)
@@ -838,7 +841,8 @@ func _ramp_zone(p: Vector2) -> bool:
 	var q := (p - o) / T
 	return q.x >= ramp_c0 and q.x <= ramp_c1 + 1 and q.y >= deck - 1.0 and q.y <= deck + 2.5
 
-func near(p: Vector2, seated: bool):
+## What you're beside on the deck. guns: how many are in the ship's rack.
+func near(p: Vector2, seated: bool, guns := 0):
 	if seated:
 		return null
 	if p.distance_to(seat_p + Vector2(0, 12)) < 18.0:
@@ -851,17 +855,23 @@ func near(p: Vector2, seated: bool):
 		for bs in bay_ships:
 			if p.distance_to(bs[1]) < float(bs[2]) * 0.5 + 10.0:
 				return {"kind": "flight_deck", "p": bs[1]}
+	var racks: Array = Armoury.split(guns, maxi(1, count("wall")))
+	var wi := 0
 	var gi := 0
 	var si := 0
 	for e in storage:
 		# the gun wall's bays and the suit pods are used one by one
 		if str(e.kind) == "wall":
+			var n: int = racks[wi]
 			var dx: float = p.x - float(e.p.x)
 			var dy: float = p.y - float(e.p.y)
 			if absf(dx) < 26.0 and dy > 0.0 and dy < 30.0:
-				var k := clampi(int(floor(dx / (8.0 * V) + 2.0)), 0, Armoury.BAYS - 1)
-				return {"kind": "gun_bay", "i": gi + k, "p": Armoury.bay_pos(e.p, k)}
-			gi += e.slots.size()
+				var k: int = Armoury.bay_at(dx, n)
+				if k < n:
+					return {"kind": "gun_bay", "i": gi + k, "p": Armoury.bay_pos(e.p, k, n)}
+				return {"kind": "gun_bay", "i": guns, "p": e.p + Vector2(Armoury.HANG_X * V, 3.0)}
+			gi += n
+			wi += 1
 			continue
 		if str(e.kind) == "stand":
 			if p.distance_to(e.use) < 16.0 or p.distance_to(e.p) < 20.0:

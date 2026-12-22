@@ -381,7 +381,7 @@ func refresh():
 	var stam := float(combat.get("stam", -1.0))
 	st_bar.get_parent().visible = stam >= 0.0
 	if stam >= 0.0:
-		st_bar.value = clampf(stam / p.STAMINA_MAX, 0.0, 1.0)
+		st_bar.value = clampf(stam / maxf(p.STAMINA_MAX, p.stamina_cap()), 0.0, 1.0)
 		st_bar.queue_redraw()
 		var cap := float(combat.get("stam_cap", p.STAMINA_MAX))
 		_put(st_lbl, ("sprint %d" if combat.get("sprint", false) else "stamina %d") % int(stam) + ("" if cap >= p.STAMINA_MAX else "  hungry"))

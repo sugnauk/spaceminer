@@ -180,7 +180,7 @@ func reload():
 		_blow(c)
 
 func _blow(c: Dictionary):
-	s.explode(_at(c), true, float(c.r), float(c.dmg))
+	s.explode(_at(c), true, float(c.r), float(c.dmg), "sapper")
 
 func _at(c: Dictionary) -> Vector2:
 	return (c.e.p as Vector2) + (c.p as Vector2) if c.e != null else c.p
@@ -445,6 +445,7 @@ func hit(b: Dictionary, e: Dictionary) -> float:
 					sound("gun_lucky", -14.0)
 		"rail":
 			_sparkle(e.p, b.col)
+			b.dmg = float(b.dmg) * (1.0 + 0.5 * maxf(0.0, pw - 1.0))      # Clear Day: harder with every body
 		"stagger":
 			if (b.o as Vector2).distance_to(e.p) < CLOSE:
 				e.stagger = maxf(float(e.get("stagger", 0.0)), 0.55 * pw * (0.5 if e.boss else 1.0))
@@ -625,7 +626,7 @@ func killed(e: Dictionary, mine: bool):
 	var gs := gun()
 	match trick(gs):
 		"refill":
-			_give_back(1)
+			_give_back(maxi(1, roundi(power(gs))))
 			sound("mag_in", -8.0)
 		"reload2":
 			_give_back(2)
@@ -837,6 +838,7 @@ func _draw_ray(v):
 	var a: Vector2 = (s.player.p as Vector2) + (s.aim as Vector2) * 21.0
 	var b: Vector2 = ray.b
 	var z: float = s.ground_lift(a) + float(s.GUN_H) - 4.0
+	s.gfx.draw_end(v, b, (b - a).angle(), z)
 	match str(ray.kind):
 		"chain":
 			_bolt(v, a, b, 0.8)

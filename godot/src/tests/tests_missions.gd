@@ -603,11 +603,15 @@ func test_risk_trade():
 		g.S.player = Vector2(4000, 0)
 		m.st().hold = {"meds": 60}
 		m.interdict_cd = 0.0
-		g.pilot.ambush_t = -1.0
+		var te = g.travel_events
+		te.ev = {}
+		te.st().last = -99999.0
+		te.st().since = 99
+		g.S.play_time = 100000.0
 		m.step_interdict(100000.0)
-		ok(g.pilot.ambush_t > 0.0, "hauling freight through lawless space draws pirates")
+		ok(str(te.ev.get("kind", "")) == "ambush" and te.ev.get("freight", false), "hauling freight through lawless space draws pirates")
 		m.st().hold = {}
-		g.pilot.ambush_t = -1.0
+		te.ev = {}
 		g.S.current = cur
 
 # ------------------------------------------------------------- the record
