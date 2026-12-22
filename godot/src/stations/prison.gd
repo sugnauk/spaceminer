@@ -540,6 +540,8 @@ func update_near():
 func interact():
 	if near == null or dead:
 		return
+	if str(near.kind) != "hatch" or (not objective.planted and not objective.open and law().st().prison.get("kit", false)):
+		acts.used(near)
 	var lw = law()
 	match str(near.kind):
 		"bunk":

@@ -1,0 +1,11 @@
+{
+ "name": "vx_bd_frame",
+ "voxel": 1.5,
+ "w": 178,
+ "h": 14,
+ "pad": 1,
+ "depth": 90,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

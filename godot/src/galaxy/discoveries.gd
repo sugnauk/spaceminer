@@ -124,6 +124,7 @@ func step(wi: int, pos: Vector2):
 
 func claim(wi: int, p: Dictionary):
 	found(wi).append(int(p.id))
+	g.ffx.claimed(wi, p)
 	if str(p.kind) in ["derelict", "warwreck"] and g.get("finds") != null:
 		g.finds.on_salvage(wi)
 	if g.get("goals") != null:
@@ -204,13 +205,17 @@ func second_rarest(list: Array, not_t: int) -> int:
 			best = int(t)
 	return best if best >= 0 else not_t
 
-## World view: a pulsing beacon on each open point of interest in view.
+## World view: the name of each open point of interest in view, over its
+## model (art/finds_fx.gd), or a pulsing beacon from too far out to see one.
 func draw(d, wi: int):
 	var ci = d.ci
 	for p in shown(wi):
 		if not d.visible(p.p, 60):
 			continue
 		var col := Color(KINDS[p.kind].col)
+		if g.ffx.near():
+			d.label(p.p + Vector2(0, -g.ffx.tall(str(p.kind))), KINDS[p.kind].name.to_upper(), col, 9)
+			continue
 		# sized in screen pixels so the beacon reads at any zoom
 		var k := 1.0 / maxf(0.3, g.zoom)
 		var s := (12.0 + sin(g.time * 3.0 + float(p.id)) * 2.5) * k
