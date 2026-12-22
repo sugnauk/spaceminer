@@ -5,8 +5,10 @@ extends RefCounted
 ## stations/bay_fly.gd, stations/home_base.gd, planets/pad_fly.gd,
 ## planets/surface.gd, planets/dropships.gd, planets/descent.gd).
 ##
-##  * draw()   four legs that fold out from the flanks and take the weight:
-##             the hull sinks onto them over the last sink() of its descent;
+##  * draw()   legs that fold out from the flanks and take the weight: the
+##             hull sinks onto them over the last sink() of its descent. Each
+##             ship maker has its own design (STYLES), and the big classes
+##             (HEAVY) stand on six legs instead of four;
 ##  * clamps() the deck's own clamps shutting on the feet;
 ##  * jets()   hover thrusters under the legs' roots;
 ##  * burn()   the main engines.
@@ -14,7 +16,8 @@ extends RefCounted
 ## Nothing is needed per ship: spec() finds the flanks and the engine bells
 ## in the hull's own voxels once and keeps them, so a redrawn hull just works.
 ## A model can still say where its legs go with a "gear" anchor list
-## ([x, y, height], like fit_gun). Models: art/voxel/pipeline/docking.py.
+## ([x, y, height], like fit_gun). Models: art/voxel/pipeline/gear_legs.py
+## (legs), docking.py (clamps, fire).
 
 const Voxel := preload("res://src/art/voxel.gd")
 
@@ -28,16 +31,40 @@ const CLAMP_F := 6
 const SPLAY := 0.32              # radians the feet turn out to bow and stern
 const ENGINE_MATS := [12, 13, 98, 99, 100, 108, 109, 110, 111, 112, 113]
 
-static var specs := {}           # model -> {legs, engines, k}
+## A maker's word in content.json `brand` -> its leg design; the lead maker's
+## on a joint ship. DEFAULT for a hull of nobody's in particular.
+const STYLES := {"optimus": "opt", "wartech": "war", "helix": "hlx", "atlas": "atl", "corvane": "crv", "umbra": "umb",
+	"tidewright": "tid", "halcyon": "hal", "security": "sec", "unregistered": "gaf"}
+const DEFAULT := "opt"
+const HEAVY := ["L", "XL", "X"]  # size classes on six legs
+const SPANS := [Vector2(0.12, 0.27), Vector2(-0.34, -0.16)]      # bow and stern pairs, shares of the length
+const SPANS_HEAVY := [Vector2(0.14, 0.27), Vector2(-0.07, 0.03), Vector2(-0.36, -0.24)]     # and a pair amidships
+
+static var specs := {}           # model -> {legs, engines, k, style}
+static var hulls := {"vx_rust_frigate": {"style": "gaf", "heavy": false}}  # model -> its design and size
+
+## Who made each hull (content.json HULLS), told once by core/db.gd.
+static func learn(table: Array):
+	for h in table:
+		hulls["vx_ship_" + str(h.key)] = {"style": style_of(str(h.get("brand", ""))), "heavy": str(h.get("cls", "S")) in HEAVY}
+
+static func style_of(brand: String) -> String:
+	var lead := brand.to_lower().get_slice(" x ", 0)
+	for w in STYLES:
+		if lead.contains(w):
+			return STYLES[w]
+	return DEFAULT
 
 ## Where a hull's legs and engines are: legs [x, y, height], engines
-## [x, y, height, radius], all in world units at scale 1; k the legs' size.
+## [x, y, height, radius], all in world units at scale 1; k the legs' size;
+## style their design.
 static func spec(v, model: String) -> Dictionary:
 	if specs.has(model):
 		return specs[model]
+	var made: Dictionary = hulls.get(model, {"style": DEFAULT, "heavy": false})
 	var s = v.sprite(model)
 	if s == null:
-		return {"legs": [], "engines": [], "k": 1.0}
+		return {"legs": [], "engines": [], "k": 1.0, "style": made.style}
 	var sz: Vector2 = v.size_of(model)
 	var u: float = Voxel.VOXEL * float(s.get("fine", 1.0))
 	var k := clampf(sz.y / (84.0 * Voxel.VOXEL), 0.45, 0.8)
@@ -48,10 +75,10 @@ static func spec(v, model: String) -> Dictionary:
 	for m in s.anchors.get("gear", []):
 		legs.append([float(m[0]), float(m[1]), float(m[2]) if m.size() > 2 else 8.0])
 	if legs.is_empty():
-		for span in [Vector2(0.12, 0.27), Vector2(-0.34, -0.16)]:
+		for span in SPANS_HEAVY if made.heavy else SPANS:
 			for side: float in [-1.0, 1.0]:
 				legs.append(_flank(img, s, u, span, side, sz))
-	var out := {"legs": legs, "engines": _bells(img, s, u, sz), "k": k}
+	var out := {"legs": legs, "engines": _bells(img, s, u, sz), "k": k, "style": made.style}
 	specs[model] = out
 	return out
 
@@ -131,7 +158,8 @@ static func stand(v, model: String, pos: Vector2, ang: float, sc: float, clear :
 	var out: Array = []
 	for l in sp.legs:
 		var side := signf(float(l[1]))
-		var a: float = ang + side * PI * 0.5 - side * signf(float(l[0])) * SPLAY
+		var end := signf(float(l[0])) if absf(float(l[0])) > v.size_of(model).x * 0.1 else 0.0     # a middle leg points straight out
+		var a: float = ang + side * PI * 0.5 - side * end * SPLAY
 		var root: Vector2 = pos + (Vector2(l[0], l[1]) * sc).rotated(ang)
 		var mid := root - Vector2.from_angle(a) * (SHOULDER.x + 5.0) * u
 		if clear.has_area():
@@ -147,9 +175,11 @@ static func stand(v, model: String, pos: Vector2, ang: float, sc: float, clear :
 ## The legs. k: 0 folded away .. 1 down. up: how high the hull is over where
 ## it stands when parked; base: the ground there; order: the hull's own.
 static func draw(v, model: String, pos: Vector2, ang: float, sc: float, k: float, up: float, base: float, order: float, tint := Color(0, 0, 0, 1), clear := Rect2()):
-	if k <= 0.02 or not v.has_sprite("vx_gear_leg_0"):
+	var sp := spec(v, model)
+	var leg := "vx_gear_%s_%%d" % sp.style
+	if k <= 0.02 or not v.has_sprite(leg % 0):
 		return
-	var sc_l: float = sc * float(spec(v, model).k)
+	var sc_l: float = sc * float(sp.k)
 	var s := sink(v, model, sc)
 	var f := clampi(int(round(k * DOWN)), 0, DOWN)
 	var load := 0.0
@@ -160,7 +190,7 @@ static func draw(v, model: String, pos: Vector2, ang: float, sc: float, k: float
 	var lift := base + maxf(0.0, up - s * (1.0 - load))
 	for l in stand(v, model, pos, ang, sc, clear):
 		var out := Vector2.from_angle(float(l[1]))
-		v.put("vx_gear_leg_%d" % f, l[0], float(l[1]), sc_l, tint, lift, order + (0.4 if out.y > 0.5 else -0.4))
+		v.put(leg % f, l[0], float(l[1]), sc_l, tint, lift, order + (0.4 if out.y > 0.5 else -0.4))
 
 ## The deck clamps on the feet: k 0 open (flush in the deck) .. 1 shut.
 static func clamps(v, model: String, pos: Vector2, ang: float, sc: float, k: float, base: float, order: float, tint := Color(0, 0, 0, 1), clear := Rect2()):
