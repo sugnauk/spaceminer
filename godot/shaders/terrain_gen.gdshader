@@ -86,6 +86,7 @@ float level_at(vec2 gt, out float surf) {
 		return lv + smoothstep(0.05, 0.95, k);
 	}
 	if (surf > 1.5 && surf < 3.5) return lv;          // pads and plazas keep square edges
+	if (surf > 7.5) return lv;                        // so do trenches and footings
 	if (deck == 1) return lv;                         // the city's terraces are straight walls
 	// organic terrace outlines: look the level up at a warped position
 	vec2 w = vec2(fbm(gt * 0.045 + 3.1), fbm(gt * 0.045 + 11.7)) - 0.5;
@@ -93,7 +94,7 @@ float level_at(vec2 gt, out float surf) {
 	vec4 d1 = tile_at(t1);
 	if (d1.g > 0.002) return lv;                      // never warp into a ramp
 	float s1 = floor(d1.b * 255.0 + 0.5);
-	if (s1 > 1.5 && s1 < 3.5) return lv;
+	if ((s1 > 1.5 && s1 < 3.5) || s1 > 7.5) return lv;
 	return floor(d1.r * 255.0 + 0.5);
 }
 
@@ -124,7 +125,7 @@ float craters(vec2 gt, out float rimk) {
 
 float surf_relief(vec2 gt, float surf, out float rimk) {
 	rimk = 0.0;
-	if (deck == 1 || (surf > 1.5 && surf < 3.5)) return 0.0;     // city deck, pad, plaza
+	if (deck == 1 || (surf > 1.5 && surf < 3.5) || surf > 7.5) return 0.0;     // city deck, pad, plaza, trench, footing
 	float n = fbm(gt * 0.06);
 	if (biome == 1) {
 		float r = (n - 0.5) * 3.0 + (fbm(gt * 0.2) - 0.5) * 1.2;
@@ -521,6 +522,38 @@ void fragment() {
 			} else if (pd + fr < 50.0 && surf < 0.5 && biome != 1 && hs > 0.4) {
 				mat = m_moss;
 			}
+		}
+	}
+	if (deck == 0 && surf > 7.5) {
+		// a working site (claim_depth.gd): a service trench under a grate
+		// with a pipe and a cable run in it, or a poured footing a step up
+		float in_d = 16.0;
+		vec2 q2 = fract(gt / tt) * tt;
+		ivec2 t2 = ivec2(floor(gt / tt));
+		float me = surf / 255.0;
+		if (abs(tile_at(t2 + ivec2(-1, 0)).b - me) > 0.002) in_d = min(in_d, q2.x);
+		if (abs(tile_at(t2 + ivec2(1, 0)).b - me) > 0.002) in_d = min(in_d, tt - q2.x);
+		if (abs(tile_at(t2 + ivec2(0, -1)).b - me) > 0.002) in_d = min(in_d, q2.y);
+		if (abs(tile_at(t2 + ivec2(0, 1)).b - me) > 0.002) in_d = min(in_d, tt - q2.y);
+		h = base_h + lv * level_h;
+		if (surf < 8.5) {
+			if (in_d < 1.5) { mat = m_conc2; h += 0.6; }
+			else if (fract(gt.x / 8.0) < 0.16) { mat = 8; }
+			else {
+				h = max(h - 7.0, 1.0);
+				mat = 9;
+				if (abs(q2.y - 6.0) < 1.8) { mat = fract(gt.x / 48.0) < 0.06 ? 6 : 22; h += 2.5; }
+				else if (abs(q2.y - 11.0) < 1.0) { mat = 4; h += 1.2; }
+				else if (in_d < 3.0) mat = fract(gt.x / 32.0) < 0.12 ? 46 : 6;
+			}
+		} else {
+			h += 4.0;
+			vec2 bf = fract(gt / 24.0);
+			bool sm = bf.x < 0.05 || bf.y < 0.05;
+			float st = fbm(gt * 0.06 + 19.0);
+			mat = sm || st > 0.62 || h21(floor(gt / 24.0) + 5.0) > 0.82 ? m_conc2 : m_conc;
+			if (sm) h -= 0.4;
+			if (in_d < 2.0) { mat = fract((gt.x + gt.y) / 10.0) < 0.5 ? m_haz : m_hazk; h = base_h + lv * level_h + 4.0; }
 		}
 	}
 	// ambient occlusion from the ground round about
