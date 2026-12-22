@@ -22,7 +22,7 @@ const NightOps := preload("res://src/planets/night_ops.gd")
 const Dropships := preload("res://src/planets/dropships.gd")
 const CityGen := preload("res://src/planets/city_gen.gd")
 const CityDepth := preload("res://src/planets/city_depth.gd")
-const ClaimDepth := preload("res://src/planets/claim_depth.gd")
+const WildDepth := preload("res://src/planets/wild_depth.gd")
 const Terrain := preload("res://src/planets/terrain.gd")
 const ShipLayout := preload("res://src/stations/ship_layout.gd")
 const Refit := preload("res://src/core/refit.gd")
@@ -85,7 +85,7 @@ var veil: ColorRect               # the storm drawn over the world
 var rover = null                  # your ground rover here (rover.gd, v0.84), or null
 var traffic: Array = []           # v0.94 city spaceport: ships landing, parked, lifting off
 var vehicles: Array = []          # v0.94 fuel trucks and cargo crawlers on the taxiways
-var depth = null                  # cast shadows and what moves: city streets (city_depth.gd), claims, outposts and landing zones (claim_depth.gd); or null
+var depth = null                  # cast shadows and what moves: city streets (city_depth.gd), every other site (wild_depth.gd)
 var keepers: Array = []           # v0.94 shopkeepers behind the city counters
 var night := {}                   # missions play item 7: a night job's flares and sight (night_ops.gd)
 var ships: Array = []             # ... dropships coming down, sitting, lifting off (dropships.gd)
@@ -142,8 +142,8 @@ func setup(game, o := {}):
 	world.add_child(terrain)
 	if str(map.kind) == "city":
 		depth = CityDepth.new(self)
-	elif str(map.kind) in ClaimDepth.KINDS:
-		depth = ClaimDepth.new(self)
+	else:
+		depth = WildDepth.new(self)
 	if depth != null:
 		world.add_child(depth.node)
 	shade = Node2D.new()
@@ -308,7 +308,7 @@ func _traffic_pick(tr: Dictionary):
 	tr.model = "vx_ship_" + str(pool[rng.randi() % pool.size()])
 	var pd: Dictionary = tr.pad
 	var spr = vox.sprite(tr.model)
-	var w: float = float(spr.w) if spr != null else 80.0
+	var w: float = Voxel.dims(spr).x if spr != null else 80.0
 	tr.k = minf(ShipLayout.hull_k("L" if bool(pd.big) else "M"), float(pd.size) * T * 0.8 / maxf(1.0, w * V))
 	tr.len = w * V * float(tr.k)
 
@@ -731,7 +731,7 @@ func _showcase():
 		var h2: Dictionary = g.db.hull(int(pick[j]))
 		var model := "vx_ship_" + str(h2.key)
 		var spr = vox.sprite(model)
-		var w: float = float(spr.w) if spr != null else 80.0
+		var w: float = Voxel.dims(spr).x if spr != null else 80.0
 		var fit := 230.0 if bool(map.displays[j].get("hero", false)) else 118.0
 		var k: float = minf(ShipLayout.hull_k(str(h2.get("cls", "S"))) * (1.4 if fit > 200.0 else 1.0), fit / maxf(1.0, w * V))
 		showcase.append({"p": map.displays[j].p, "model": model, "k": k, "name": str(h2.name)})
@@ -874,7 +874,7 @@ func _place_ship():
 			if pd.big:
 				ship_pad = pd
 	var s = vox.sprite(ship_model)
-	var dims := Vector2(s.w, s.h) if s != null else Vector2(80, 44)
+	var dims := Voxel.dims(s) if s != null else Vector2(80, 44)
 	ship_len = dims.x * V * ship_k
 	var beam := dims.y * V * ship_k
 	var c: Vector2 = ship_pad.c
@@ -1718,10 +1718,6 @@ func _shadow(p: Vector2, r: float, a := 1.0):
 func draw_shade():
 	if depth != null:
 		depth.shade(shade)
-	for pr in props if depth == null else []:
-		var p: Vector2 = pr[1]
-		if visible_at(p, 60.0) and pr[5] != Vector2.ZERO:
-			_shadow(p, maxf(pr[5].x, pr[5].y) * 0.65, 0.8)
 	for o in ore_nodes:
 		if visible_at(o.p, 30.0):
 			_shadow(o.p, 22.0 if o.big else 15.0, 0.7)

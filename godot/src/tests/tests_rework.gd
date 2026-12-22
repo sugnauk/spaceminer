@@ -3293,7 +3293,7 @@ func test_damage_model():
 			var jd = JSON.parse_string(jf.get_as_text())
 			jf.close()
 			if jd is Dictionary:
-				dims = Vector2(float(jd.get("w", 72)), float(jd.get("h", 40)))
+				dims = Vector2(float(jd.get("w", 72)), float(jd.get("h", 40))) * float(jd.get("fine", 1.0))
 		var lay = preload("res://src/stations/ship_layout.gd").new(key, Vector2(600, 300), dims, h)
 		lay.build(null)
 		var ls: Array = dm.layout_spots(lay)
@@ -3648,7 +3648,7 @@ func _hull_dims(key: String) -> Vector2:
 		return Vector2(72, 40)
 	var jd = JSON.parse_string(jf.get_as_text())
 	jf.close()
-	return Vector2(float(jd.get("w", 72)), float(jd.get("h", 40))) if jd is Dictionary else Vector2(72, 40)
+	return Vector2(float(jd.get("w", 72)), float(jd.get("h", 40))) * float(jd.get("fine", 1.0)) if jd is Dictionary else Vector2(72, 40)
 
 ## Best-first walk on an 8 wu grid (big hangars are too big to flood).
 func _reach(hg, from: Vector2, to: Vector2, r: float) -> bool:
@@ -4061,6 +4061,30 @@ func test_sales_hall():
 	ok(seen.size() == g.db.data.HULLS.size(), "every hull is on show (%d of %d)" % [seen.size(), g.db.data.HULLS.size()])
 	ok(full >= 10 and true_ok, "full-size displays are S and M hulls at true scale (%d)" % full)
 	ok(room.zone_rect(0).size.x > 60 * room.T and room.ZONES.size() == 6, "six brand zones")
+	ok(is_equal_approx(room.floor_z(room.zone_rect(0).get_center()), room.depth.STEP_Z) and room.depth.shades.size() > 40, "the makers' zones are raised platforms and things cast shadows (%d)" % room.depth.shades.size())
+	var signs := 0
+	var gone: Array = []
+	for pr in room.props:
+		if str(pr[0]).begins_with("vx_sl_sign_"):
+			signs += 1
+		if room.vox.sprite(pr[0]) == null:
+			gone.append(pr[0])
+	for ch in room.tile_chunks:
+		for tl in ch.tiles:
+			if room.vox.sprite(tl[0]) == null:
+				gone.append(tl[0])
+	ok(signs == 6 and gone.is_empty(), "every maker has its sign and every piece of the hall has a model %s" % [gone])
+	var shut := 0
+	for d in room.displays:
+		if room.blocked(room.stand_spot(d), 7.0):
+			shut += 1
+	ok(shut == 0, "you can walk up to every ship and hologram (%d shut in)" % shut)
+	var spots: Array = room.depth.ring_spots(200.0, 100.0, 24.0)
+	var even := true
+	for k in range(spots.size()):
+		var gap: float = (spots[k][0] as Vector2).distance_to(spots[(k + 1) % spots.size()][0])
+		even = even and gap > 18.0 and gap < 26.0
+	ok(even, "a stand's blocks are laid evenly round it (%d)" % spots.size())
 	# walk-up deal panel: buy and insure
 	var mule: Dictionary = room.display_of(1)
 	ok(not mule.is_empty(), "the Mule has a display")
@@ -4654,8 +4678,11 @@ func test_base_cargo():
 	cb.store("base", "ore:6", 24)
 	rm.cargo.step(0.5)
 	ok(rm.cargo.busy() and rm.cargo.crates.any(func(c): return not bool(c.shown)), "new crates wait for the drones")
+	var crowd := false
 	for i in range(200):
 		rm.cargo.step(0.1)
+		crowd = crowd or rm.cargo.drones.filter(func(d): return bool(d.ramp)).size() > 1
+	ok(not crowd, "one drone at a time works the ramp")
 	ok(not rm.cargo.busy() and rm.cargo.crates.all(func(c): return bool(c.shown)), "the drones carry them into place")
 	rm.player.p = away
 	for st in rm.stations:

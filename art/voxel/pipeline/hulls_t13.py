@@ -780,7 +780,7 @@ def seeker():
     return m
 
 
-# v0.24: every hull here is superseded by the brand_*.py scripts (see BRANDS.md).
+# v0.24: every hull here is superseded by the fine_*.py scripts (see BRANDS.md).
 # The builders are kept for reference; nothing is exported from this file.
 MODELS = {}
 

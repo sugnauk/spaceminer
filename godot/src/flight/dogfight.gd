@@ -465,6 +465,10 @@ func player_hit(wi: int, s: Dictionary, dmg: float, at: Vector2, kind := "laser"
 	if not killed:
 		g.cfx.landed(s, at, had > 0.0, float(s.get("hp", 0.0)) < hp0, false, HIT_R.get(size_of(s), 14.0))
 
+## The colour of round i: yours by gun type, theirs by faction.
+func round_col(i: int) -> Color:
+	return g.sguns.t(KINDS[b_kind[i]]).col if b_own[i] == 0 else bolt_col(b_fac[i])
+
 ## Bolt colour: yours warm gold, the enemy's in its faction's glow.
 func bolt_col(fac: String) -> Color:
 	if fac == "you":
@@ -482,19 +486,25 @@ func draw(dr, wi: int):
 	# stage 2: each gun type has its own look (yours in the type's colour,
 	# the enemy's in its faction's): railgun slugs leave a long streak,
 	# cannon rounds are short heavy tracers, pellets are small
+	# the rounds themselves are models (art/strikes.gd): then only the soft
+	# streak behind each is drawn here
 	var cols := {}
+	var solid: bool = g.strikes.on()
 	for i in range(b_pos.size()):
 		var f: String = b_fac[i]
 		var mine := b_own[i] == 0
 		var kd: int = b_kind[i]
 		var ck := f + str(kd)
 		if not cols.has(ck):
-			cols[ck] = g.sguns.t(KINDS[kd]).col if mine else bolt_col(f)
+			cols[ck] = round_col(i)
 		var col: Color = cols[ck]
 		var dir: Vector2 = b_vel[i].normalized()
 		var tl: float = [26.0, 14.0, 9.0, 70.0, 22.0][kd] if mine else [18.0, 12.0, 9.0, 48.0, 18.0][kd]
 		var tail: Vector2 = b_pos[i] - dir * tl
 		var w: float = lw * (1.0 if mine else 1.15) * [1.0, 1.35, 0.6, 0.9, 1.1][kd]
+		if solid:
+			ci.draw_line(tail - Vector2(0, g.strikes.rise()), b_pos[i] - Vector2(0, g.strikes.rise()), Color(col, 0.16), w * 5.0)
+			continue
 		if kd == 4:
 			# distortion: a wavering violet bolt
 			tail += Vector2(-dir.y, dir.x) * sin(g.time * 40.0 + i) * 3.0
@@ -514,8 +524,8 @@ func draw(dr, wi: int):
 	for id in bubble:
 		var s: Dictionary = g.combat.find(w, int(id))
 		if not s.is_empty():
-			var r: float = HIT_R.get(size_of(s), 14.0) * 1.5
-			ci.draw_arc(s.p, r, 0.0, TAU, 24, Color(0.55, 0.88, 1.0, float(bubble[id]) * 0.7), lw * 1.6)
+			var r: float = g.strikes.bubble(s, HIT_R.get(size_of(s), 14.0) * 1.5)
+			ci.draw_arc(s.p, r, 0.0, TAU, 24, Color(0.55, 0.88, 1.0, float(bubble[id]) * (0.2 if solid else 0.7)), lw * 1.6)
 	# lead marker: where to put the nose to hit the ship your guns are on
 	var t: Dictionary = g.combat.find(w, target_id)
 	if not t.is_empty() and in_fight():
@@ -531,7 +541,7 @@ func draw(dr, wi: int):
 		ci.draw_polyline(PackedVector2Array([p + Vector2(0, -k), p + Vector2(k, 0), p + Vector2(0, k), p + Vector2(-k, 0), p + Vector2(0, -k)]), col, lw * 1.4)
 		if on:
 			ci.draw_circle(p, k * 0.3, col)
-	if dash_vis > 0.0:
+	if dash_vis > 0.0 and not solid:       # else the engines flare (art/strikes.gd)
 		var v: Vector2 = g.S.velocity
 		if v.length() > 1.0:
 			for j in range(3):

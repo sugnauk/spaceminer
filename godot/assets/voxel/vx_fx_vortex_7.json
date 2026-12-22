@@ -1,0 +1,11 @@
+{
+ "name": "vx_fx_vortex_7",
+ "voxel": 1.5,
+ "w": 120,
+ "h": 120,
+ "pad": 1,
+ "depth": 28,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

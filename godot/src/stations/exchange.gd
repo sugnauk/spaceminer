@@ -88,6 +88,7 @@ const DECOR_MODEL := {"table": "vx_decor_table_round", "bench": "vx_decor_bench"
 var decor_model := DECOR_MODEL.duplicate()   # this station's (DECOR_MODEL + its style's decor)
 var VIEW_DEG := FootZoom.VIEW_DEG   # fixed on-foot camera, degrees from straight down
 var ZOOM := 4.2
+const STEP := 8.0                # heights this close are one floor (a stage is a step, not a storey)
 const REACH := 24.0             # how close you must stand to a display
 const SPEED := 104.0            # walking speed (wu/s)
 const ZONE_SLOT := 48           # sector livery slots: 48 + sector index
@@ -336,9 +337,11 @@ func floor_z(p: Vector2) -> float:
 	var k := _stair_k(p)
 	if k >= 0.0:
 		return DECK_Z * k
+	var f := floor_of(p)
+	var step: float = depth.shops.rise(f, p) if depth != null else 0.0
 	if is_up(p):
-		return DECK_Z
-	return depth.rise(floor_of(p), p) if depth != null else 0.0
+		return DECK_Z + step
+	return depth.rise(f, p) + step if depth != null else 0.0
 
 func on_stairs(p: Vector2) -> bool:
 	var z := floor_z(p)
@@ -463,7 +466,10 @@ func build():
 		dress_region(f)
 	for z in range(Items.ZONES.size()):
 		if zone_open(z):
+			var from: Dictionary = depth.shops.marks(zone_floor(z))
 			build_shop(z)
+			depth.shops.settle(z, from)
+			depth.shops.build(z)
 		else:
 			build_shutter(z)
 	for l in lifts:
@@ -518,11 +524,11 @@ func build_floor(f: int):
 		var r := shop_rect(z)
 		for yy in range(int((r.position.y - o) / T), int((r.end.y - o) / T)):
 			for xx in range(int(r.position.x / T), int(r.end.x / T)):
-				carpet[Vector2i(xx, yy)] = int(Items.ZONES[z].sector)
+				carpet[Vector2i(xx, yy)] = z
 	if fd.id == "food":
 		for yy in range(ROW_S, ROW_S + SHOP_D + 1):
 			for xx in range(24, 32):
-				carpet[Vector2i(xx, yy)] = 0     # arcade corner
+				carpet[Vector2i(xx, yy)] = -1    # arcade corner
 	var ais := aisles(f)
 	for y in range(H):
 		var up := y < DECK_D
@@ -532,7 +538,10 @@ func build_floor(f: int):
 			var ord := (-9000.0 if up else -10000.0) + y * T
 			var key := Vector2i(x, y)
 			if carpet.has(key):
-				add_static("vx_int_floor_shop", p, ZONE_SLOT + int(carpet[key]), 0.0, lz, ord)
+				if int(carpet[key]) < 0:
+					add_static("vx_int_floor_shop", p, ZONE_SLOT, 0.0, lz, ord)
+				else:
+					depth.shops.floor_tile(int(carpet[key]), f, x, y, lz, ord)
 				continue
 			var nm := "vx_int_floor_walk"
 			if up:
@@ -642,6 +651,7 @@ func build_floor(f: int):
 			build_gear(f)
 		"ship":
 			build_ship(f)
+	depth.shops.build_lounge(f)
 	fill_rows(f)
 	depth.build(f)
 
@@ -1188,7 +1198,7 @@ func walk(dt: float):
 ## you, point at the display you're looking at, bow when you buy.
 func step_keeper(k: Dictionary, dt: float):
 	k.st += dt
-	var inside: bool = k.room.has_point(player.p) and absf(floor_z(player.p) - float(k.z)) < 4.0
+	var inside: bool = k.room.has_point(player.p) and absf(floor_z(player.p) - float(k.z)) < STEP
 	if inside and not k.inside and k.state != "bow":
 		k.state = "wave"
 		k.st = 0.0
@@ -1236,7 +1246,7 @@ func update_near():
 	var best := REACH
 	var pz := floor_z(player.p)
 	for d in displays:
-		if int(d.fl) != fl or absf(floor_z(d.p) - pz) > 4.0 or d.get("gone", false):
+		if int(d.fl) != fl or absf(floor_z(d.p) - pz) > STEP or d.get("gone", false):
 			continue
 		var dist: float = player.p.distance_to(d.get("ap", d.p + Vector2(0, 10)))
 		if dist < best:
@@ -1246,7 +1256,7 @@ func update_near():
 		if int(l.fl) != fl:
 			continue
 		var q: Vector2 = (l.p as Vector2) + Vector2(0, 1.2 * T)
-		if player.p.distance_to(q) < 26.0 and absf(floor_z(q) - pz) < 4.0:
+		if player.p.distance_to(q) < 26.0 and absf(floor_z(q) - pz) < STEP:
 			near = {"kind": "lift", "p": l.p, "to": LIFT_ANY, "label": l.label}
 	if fl == 0 and player.p.distance_to(gate_point()) < 34.0 and has_hall():
 		near = {"kind": "lift", "p": gate_point() - Vector2(0, 0.9 * T), "to": -2, "label": "SHIP SALES HALL"}
@@ -1499,7 +1509,7 @@ func draw_room(v):
 		var m: String = "vx_ship_" + str(g.db.hull(hk).key)
 		if v.has_sprite(m):
 			var s = v.sprite(m)
-			v.put(m, hd.p, t0 * 0.35, 36.0 / maxf(float(s.w), float(s.h)), Color(0, 0, 0, 1), 4.0 * V + sin(t0 * 1.3) * 1.5, hd.p.y + 0.3)
+			v.put(m, hd.p, t0 * 0.35, 36.0 / maxf(Voxel.dims(s).x, Voxel.dims(s).y), Color(0, 0, 0, 1), 4.0 * V + sin(t0 * 1.3) * 1.5, hd.p.y + 0.3)
 	# displays
 	for d in displays:
 		if int(d.fl) != fl or not visible_at(d.p, 60.0, floor_z(d.p)):

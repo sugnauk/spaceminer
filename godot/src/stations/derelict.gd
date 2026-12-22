@@ -58,6 +58,7 @@ const SiteBreach := preload("res://src/stations/site_breach.gd")
 const SiteBeam := preload("res://src/stations/site_beam.gd")
 const Blasts := preload("res://src/art/blasts.gd")
 const Acts := preload("res://src/onfoot/acts.gd")
+const CargoFx := preload("res://src/art/cargo_fx.gd")
 const SiteFinale := preload("res://src/stations/site_finale.gd")
 const SiteDepth := preload("res://src/stations/site_depth.gd")
 
@@ -3165,6 +3166,7 @@ func hauling() -> int:
 func step_bots(dt: float):
 	for b in bots:
 		b.k = float(b.k) + dt
+		CargoFx.step_bot(b, dt, float(b.wait) <= 0.0 and not (b.path as Array).is_empty())
 		if float(b.wait) > 0.0:
 			b.wait = float(b.wait) - dt
 			continue
@@ -3196,7 +3198,7 @@ func bot_arrived(b: Dictionary):
 	if b.stage == "fetch":
 		# lift the crate onto its back and head for the airlock
 		b.stage = "deliver"
-		b.carry = str(j.size)
+		CargoFx.bot_take(b, str(j.size), j.p)
 		b.wait = 0.5
 		j.gone = true
 		for i in range(covers.size() - 1, -1, -1):
@@ -3222,7 +3224,7 @@ func bot_arrived(b: Dictionary):
 					g.merc.on_hauled(int(mission.job), put)
 		if put < int(j.n):
 			g.notify("Hold full: %d %s left on the dock" % [int(j.n) - put, nm], Color("#ff8a4a"))
-		b.carry = ""
+		CargoFx.bot_put(b, b.p + Vector2.from_angle(float(b.face)) * CargoFx.BOT_GRIP, float(b.face))
 		b.job = {}
 		b.stage = ""
 		b.wait = 0.4
@@ -3536,11 +3538,8 @@ func draw_room(v):
 				v.add_light(cg.p, 18.0, 40.0, Color(0.35, 0.9, 1.0), 0.7)
 	for b in bots:
 		if visible_at(b.p, 30.0):
-			var z := absf(sin(float(b.k) * 9.0)) * 0.4 + deck_z
-			v.put("vx_int_loader_bot", b.p, float(b.face), 1.0, Color(float(SITE_SLOT) / 255.0, 0, 0, 1), z, b.p.y + 0.2)
-			if str(b.carry) != "":
-				v.put("vx_int_crate_" + str(b.carry), b.p, float(b.face), 0.8 if str(b.carry) == "2x2" else 1.0, Color(float(RUST_SLOT) / 255.0, 0, 0, 1), z + 13.5, b.p.y + 0.3)
-			v.add_light(b.p + Vector2.from_angle(float(b.face)) * 8.0, z + 12.0, 24.0, Color(0.4, 0.95, 1.0), 0.5)
+			CargoFx.draw_bot(v, b, Color(float(SITE_SLOT) / 255.0, 0, 0, 1), Color(float(RUST_SLOT) / 255.0, 0, 0, 1),
+				deck_z + (absf(sin(float(b.k) * 9.0)) * 0.3 if not (b.path as Array).is_empty() else 0.0))
 	for c in crates:
 		if visible_at(c.p, 40.0):
 			v.put(acts.crate_model(c), c.p, 0.0, 1.0 if not c.rare else 1.4, Color(0, 0, 0.3 if near is Dictionary and near.get("c") == c else 0.0, 1), deck_z, c.p.y)
