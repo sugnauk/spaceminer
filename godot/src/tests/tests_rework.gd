@@ -8612,10 +8612,9 @@ func test_stage_lifts():
 		ok(room.near is Dictionary and str(room.near.kind) == "stage_lift" and int(room.near.k) == k, "standing at stage lift %d selects it" % k)
 	room.interact()
 	ok(room.modal != null and room.modal.has_method("pick"), "E opens the floor picker")
-	ok(_press(room.modal, "L3"), "the picker has a button for L3")
+	ok(_press(room.modal, "L1"), "the picker has a button for the main deck")
 	var ex_room = ex.node
-	ok(ex_room != room and ex_room.has_method("ride") and int(ex_room.fl) == 2 and ex_room.floor_of(ex_room.player.p) == 2, "riding to L3 lands you on the Outfitters floor")
-	ok(int(ex_room.opts.get("floor", -1)) == -1, "the floor choice is used once")
+	ok(ex_room != room and ex_room.has_method("tower_door") and ex_room.player.p.distance_to(ex_room.shop_entry(ex_room.Items.zone_index("yard"))) < 1.0, "riding down lands you at the shipyard on the main deck")
 	ok(g.sales_hall_enter(), "back into the sales hall")
 	ok(ex.node.ride_to(-1) and ex.in_hangar(), "and its lift can take you down to the hangar")
 	ex.node.start_launch()
