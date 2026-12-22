@@ -1,0 +1,11 @@
+{
+ "name": "vx_or_plinth",
+ "voxel": 1.5,
+ "w": 18,
+ "h": 16,
+ "pad": 1,
+ "depth": 11,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

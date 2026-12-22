@@ -15,6 +15,13 @@ extends RefCounted
 ## and drawn. No sound here (the ambience pass owns audio).
 
 const Personal := preload("res://src/onfoot/personal.gd")
+const Oruun := preload("res://src/stations/oruun.gd")
+const OruunQuarter := preload("res://src/stations/oruun_quarter.gd")
+const CHAT := 0.16              # how often someone stops to talk instead
+const CHAT_GAP := 14.0          # how far apart two people talk
+const CHAT_FAR := 260.0         # how far someone will cross the floor for a word
+const SHARE_TABLE := 0.6        # how often someone picks a seat across from company
+const GLIMMER := "vx_or_glimmer"   # an Oruun's companion floats beside them
 const BOTS := ["vx_bot_glim", "vx_bot_tink", "vx_bot_rollo"]
 const TORSOS := ["", "", "jacket", "coat", "hoodie", "light", "jacket", "medium"]
 const HAIRS := ["buzz", "crop", "mohawk", "long", "bun", "braids", ""]
@@ -27,6 +34,7 @@ const PLANS := {
 	"food": {"sit": 0.52, "queue": 0.18, "browse": 0.08, "lean": 0.08, "watch": 0.05, "lift": 0.04, "wander": 0.05},
 	"gear": {"browse": 0.34, "queue": 0.14, "sit": 0.1, "lean": 0.12, "watch": 0.1, "lift": 0.1, "wander": 0.1},
 	"ship": {"browse": 0.3, "queue": 0.14, "sit": 0.08, "lean": 0.1, "watch": 0.18, "lift": 0.1, "wander": 0.1},
+	"quarter": {"sit": 0.36, "watch": 0.12, "lean": 0.12, "queue": 0.08, "browse": 0.08, "lift": 0.06, "wander": 0.18},
 }
 ## Walking feel.
 const RADIUS := 5.5             # a person's footprint (wu); two never overlap closer than 2x
@@ -39,6 +47,7 @@ const STAY := {"sit": [25.0, 60.0], "browse": [5.0, 12.0], "lean": [10.0, 25.0],
 
 var room
 var rng := RandomNumberGenerator.new()
+var or_rng := RandomNumberGenerator.new()   # who is Oruun: its own dice, so the rest of the crowd stays as it was
 var npcs: Array = []            # everyone, every floor
 var floors: Array = []          # per floor: its people
 var tick := 0
@@ -51,6 +60,7 @@ var mix: Dictionary = {}        # the station style's crowd mix
 func _init(r, seed_ := 777):
 	room = r
 	rng.seed = seed_
+	or_rng.seed = seed_ + 40961
 	_pick_slots()
 	# task 5.7: the station's style sets who is about (faction_style.gd
 	# STATIONS crowd): a Swarm station is quieter and sealed-suited, a Clan
@@ -63,6 +73,7 @@ func _init(r, seed_ := 777):
 			floors[f].append(n)
 			npcs.append(n)
 			_start(n)
+		_start_chats(f)
 
 ## Crowd colours. The voxel shader only recolours livery paint for tint
 ## slots 48..63, and the hall uses most of them, so: clothes come in the
@@ -96,10 +107,19 @@ func make_npc(f: int) -> Dictionary:
 		"hair_col": hair_slots[rng.randi() % hair_slots.size()],
 		"helmet": HELMETS[rng.randi() % HELMETS.size()] if rng.randf() < float(mix.get("helmet", 0.15)) else "",
 	}
+	var bot: String = BOTS[rng.randi() % BOTS.size()] if style == "human" and rng.randf() < float(mix.get("bot", 0.1)) else ""
+	var share := float(mix.get("oruun", 0.0))
+	if room.has_method("is_quarter") and room.is_quarter(f):
+		share = OruunQuarter.SHARE
+	if or_rng.randf() < share:
+		# they do the same jobs as everyone: a guard stays a guard
+		look = Oruun.worker(style, or_rng, room.HALL_SLOT) if style in ["guard", "crew"] else Oruun.passer(or_rng, cloth, share > 0.5)
+		style = "oruun"
+		bot = GLIMMER if not look.has("job") and or_rng.randf() < 0.14 else ""
 	return {"id": npcs.size(), "p": Vector2.ZERO, "fl": f, "path": [], "state": "idle", "t": 0.0, "spot": {}, "q": {}, "qi": -1,
 		"face": rng.randf() * TAU, "walk": rng.randf() * 10.0, "speed": rng.randf_range(34.0, 54.0) * (1.15 if style == "guard" else 1.0),
 		"lofs": rng.randf_range(-14.0, 14.0), "style": style, "look": look, "lane": 1, "moving": false, "vis": false,
-		"bot": BOTS[rng.randi() % BOTS.size()] if style == "human" and rng.randf() < float(mix.get("bot", 0.1)) else "", "bot_p": Vector2.ZERO, "slot": room.HALL_SLOT,
+		"bot": bot, "bot_p": Vector2.ZERO, "slot": room.HALL_SLOT,
 		"v": Vector2.ZERO, "sep": Vector2.ZERO, "pause": 0.0, "gaze": 0.0, "home": Vector2.INF, "pace": rng.randf() * TAU}
 
 ## Put someone somewhere to begin with: mostly already busy at a spot, the
@@ -242,6 +262,8 @@ func step_npc(n: Dictionary, dt: float):
 			elif float(n.t) <= 0.0:
 				_leave(n)
 				choose(n)
+		"talk":
+			_talk(n, dt)
 		"gone":
 			n.t = float(n.t) - dt
 			if float(n.t) <= 0.0:
@@ -376,6 +398,13 @@ func _move(n: Dictionary, dt: float):
 
 func _arrive(n: Dictionary):
 	n.moving = false
+	if n.get("talk") != null:
+		n.v = Vector2.ZERO
+		n.home = n.p
+		n.state = "talk"
+		n.talk.t = maxf(float(n.t), 8.0)
+		n.t = n.talk.t
+		return
 	var s: Dictionary = n.spot
 	n.v = Vector2.ZERO
 	n.home = n.p
@@ -465,7 +494,7 @@ func _leave(n: Dictionary):
 ## What someone feels like doing, by the floor's plan.
 func _pick(n: Dictionary) -> String:
 	var plan: Dictionary = PLANS.get(str(room.FLOORS[int(n.fl)].id), PLANS.gear)
-	if str(n.style) == "guard":
+	if str(n.style) == "guard" or str(n.look.get("job", "")) == "guard":
 		plan = {"wander": 0.6, "lean": 0.2, "watch": 0.1, "lift": 0.1}
 	var roll := rng.randf() * _sum(plan)
 	for k in plan:
@@ -508,6 +537,8 @@ func _join_queue(n: Dictionary, place: bool) -> bool:
 ## Pick what to do next and set off.
 func choose(n: Dictionary):
 	var f: int = n.fl
+	if or_rng.randf() < CHAT and _chat(n):
+		return
 	var want := _pick(n)
 	var pre: Array = n.path.duplicate()
 	var from: Vector2 = pre.back() if not pre.is_empty() else n.p
@@ -547,11 +578,119 @@ func _free_spot(f: int, kind: String) -> Dictionary:
 	var list: Array = room.spots[f]
 	if list.is_empty():
 		return {}
+	if kind == "sit" and or_rng.randf() < SHARE_TABLE:
+		var at := or_rng.randi() % list.size()
+		for i in range(list.size()):
+			var c: Dictionary = list[(at + i) % list.size()]
+			if str(c.kind) == "sit" and c.taken == null and _across(f, c) != null:
+				return c
 	for _try in range(24):
 		var s: Dictionary = list[rng.randi() % list.size()]
 		if str(s.kind) == kind and (s.taken == null or str(s.kind) == "lift"):
 			return s
 	return {}
+
+# ------------------------------------------------------------- company
+
+## Who is sitting across the table (or beside you on the bench), or null.
+func _across(f: int, s: Dictionary):
+	for o in room.spots[f]:
+		if o.taken == null or str(o.kind) != "sit" or is_same(o, s):
+			continue
+		var d2 := (o.p as Vector2).distance_squared_to(s.p)
+		if d2 < 400.0 or (d2 < 3100.0 and cos(float(o.face) - float(s.face)) < -0.7):      # the quarter's tables are wide
+			return o.taken
+	return null
+
+func _free_to_talk(n: Dictionary) -> bool:
+	return str(n.state) == "idle" and n.spot.is_empty() and n.q.is_empty() and n.path.is_empty() and n.get("talk") == null
+
+## Go and have a word with someone standing about: they wait, and the two
+## face each other a while. Oruun and humans seek each other out first.
+func _chat(n: Dictionary) -> bool:
+	if not n.q.is_empty() or n.get("talk") != null:
+		return false
+	var f: int = n.fl
+	var best = null
+	var bd := CHAT_FAR
+	for m in floors[f]:
+		if is_same(m, n) or not _free_to_talk(m):
+			continue
+		var d: float = (m.p as Vector2).distance_to(n.p) * (0.4 if (str(m.style) == "oruun") != (str(n.style) == "oruun") else 1.0)
+		if d < bd and _beside(m.p, n.p) != Vector2.INF:
+			bd = d
+			best = m
+	if best == null:
+		return false
+	var to := _beside(best.p, n.p)
+	var pre: Array = n.path.duplicate()
+	var from: Vector2 = pre.back() if not pre.is_empty() else n.p
+	n.path = pull(f, n.p, pre + route(f, int(n.lane), from.x, int(best.lane), to.x, n.lofs)) + [to]
+	n.lane = int(best.lane)
+	n.spot = {}
+	n.state = "walk"
+	_pair(n, best, 60.0)        # they wait this long at most
+	n.t = or_rng.randf_range(12.0, 30.0)
+	return true
+
+func _pair(n: Dictionary, m: Dictionary, t: float):
+	n["talk"] = m
+	m["talk"] = n
+	m.state = "talk"
+	m.home = m.p
+	m.moving = false
+	m.t = t
+
+## Where to stand to talk to someone at p, coming from `from`: clear floor.
+func _beside(p: Vector2, from: Vector2) -> Vector2:
+	var side := 1.0 if from.x >= p.x else -1.0
+	for a in [0.0, 0.5, -0.5, PI, PI - 0.5, PI + 0.5]:
+		var q := p + Vector2.from_angle(a) * CHAT_GAP * Vector2(side, 1.0)
+		if not room.blocked(q, 6.0) and room._stair_k(q) < 0.0:
+			return q
+	return Vector2.INF
+
+func _talk(n: Dictionary, dt: float):
+	var m = n.get("talk")
+	n.t = float(n.t) - dt
+	if m == null or not is_same(m.get("talk"), n) or float(n.t) <= 0.0:
+		n["talk"] = null
+		if m != null and is_same(m.get("talk"), n):
+			m["talk"] = null
+			if str(m.state) == "talk":
+				m.state = "idle"
+				m.t = or_rng.randf_range(0.5, 2.0)
+		n.state = "idle"
+		n.t = or_rng.randf_range(0.5, 2.0)
+		return
+	_settle(n, dt)
+	n.face = _turn(float(n.face), ((m.p as Vector2) - (n.p as Vector2)).angle(), dt, 6.0)
+
+## People already deep in conversation when you arrive.
+func _start_chats(f: int):
+	var free: Array = floors[f].filter(_free_to_talk)
+	for i in range(0, free.size() - 1, 2):
+		var a: Dictionary = free[i]
+		var b: Dictionary = free[i + 1]
+		var to := _beside(a.p, b.p)
+		if to == Vector2.INF:
+			continue
+		b.p = to
+		b.home = to
+		b.lane = a.lane
+		b.bot_p = to + Vector2(6, 6)
+		_pair(b, a, or_rng.randf_range(6.0, 40.0))
+		b.state = "talk"
+		b.t = a.t
+		a.face = (to - (a.p as Vector2)).angle()
+		b.face = float(a.face) + PI
+
+## A nod now and then, out of step with whoever you are talking to.
+func nod(n: Dictionary) -> float:
+	if str(n.state) != "talk" or not n.path.is_empty():
+		return 0.0
+	var u := fposmod(room.t * 0.45 + float(n.pace), 2.0)
+	return -absf(sin(u * PI * 3.0)) * 0.9 if u < 0.67 else 0.0
 
 ## Straighten a route: skip any waypoint you can see past, so people cut
 ## diagonally across open floor instead of walking the lane grid's right
@@ -680,13 +819,15 @@ func draw(v, f: int):
 		var order: float = room.char_order(p)
 		var mv: bool = n.moving and str(n.state) == "walk"
 		var sit: bool = str(n.state) == "act" and not n.spot.is_empty() and str(n.spot.kind) == "sit"
-		var bz: float = z + (room.bounce(n.walk, true) if mv else 0.0)
+		var bz: float = z + (room.bounce(n.walk, true) if mv else nod(n))
 		var face: float = n.face
 		match str(n.style):
 			"guard":
 				v.put(room.frame("vx_chr_guard", n.walk, mv), p, face, 1.0, room.tint(room.HALL_SLOT), bz, order)
 			"crew":
 				Gait.crew(v, p, face, room.tint(int(n.look.suit)), z, order, float(n.walk), mv)
+			"oruun":
+				Oruun.put(v, n.look, Oruun.pose(float(n.walk), mv, sit), p, face, bz, order, SIT_DROP)
 			_:
 				var lk: Dictionary = n.look
 				var pose := "idle"
@@ -706,5 +847,8 @@ func draw(v, f: int):
 					v.put("vx_chr_hair_" + str(lk.hair), p, face, 1.0, room.tint(int(lk.hair_col)), hz, order + 0.003)
 		if str(n.bot) != "":
 			var bp: Vector2 = n.bot_p
+			if str(n.bot) == GLIMMER:
+				v.put(GLIMMER, bp, face, 0.55, Color(0, 0, 0, 1), room.floor_z(bp) + 17.0 + sin(room.t * 2.0 + float(n.pace)) * 1.5, room.char_order(bp))
+				continue
 			var hov := 5.0 + sin(float(n.pace) + bp.x * 0.05) if str(n.bot) == "vx_bot_glim" else 0.0
 			v.put(room.g.machines.bot_pose(str(n.bot), "walk" if mv else "", float(room.g.time) + float(n.pace), float(n.get("bot_gone", 0.0))), bp, (p - bp).angle(), 0.55, Color(0, 0, 0, 1), room.floor_z(bp) + hov, room.char_order(bp))

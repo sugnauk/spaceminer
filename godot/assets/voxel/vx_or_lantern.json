@@ -1,0 +1,11 @@
+{
+ "name": "vx_or_lantern",
+ "voxel": 1.5,
+ "w": 26,
+ "h": 14,
+ "pad": 1,
+ "depth": 42,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

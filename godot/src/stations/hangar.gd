@@ -53,6 +53,8 @@ const Refit := preload("res://src/core/refit.gd")
 const HullFit := preload("res://src/art/hull_fit.gd")
 const Gear := preload("res://src/art/landing_gear.gd")
 const PortFx := preload("res://src/art/port_fx.gd")
+const Oruun := preload("res://src/stations/oruun.gd")
+const FactionStyle := preload("res://src/factions/faction_style.gd")
 const DeckDepth := preload("res://src/stations/deck_depth.gd")
 const HullCut := preload("res://src/stations/hull_cut.gd")
 const Dock := preload("res://src/stations/exchange_dock.gd")
@@ -496,6 +498,19 @@ func build():
 	for n in range(3 if home else (10 if not external else 7)):
 		npcs.append({"p": rand_spot(), "to": rand_spot(), "wait": rng.randf_range(0.0, 3.0),
 			"model": "crew" if n % 3 else "pilot", "speed": rng.randf_range(34.0, 56.0), "face": 0.0, "walk": rng.randf() * 10.0})
+	_oruun_hands()
+
+## Some of a friendly station's deck crew and pilots are Oruun (oruun.gd).
+func _oruun_hands():
+	if home or g == null or g.get("S") == null:
+		return
+	var si := int(g.db.system_of(int(g.S.current)))
+	var share := float(FactionStyle.station(FactionStyle.station_key(g, si)).get("crowd", {}).get("oruun", 0.0))
+	var r := RandomNumberGenerator.new()
+	r.seed = 4177 + int(g.S.current)
+	for n in npcs:
+		if r.randf() < share * 2.0:      # they like ships
+			n["oruun"] = Oruun.worker("pilot" if n.model == "pilot" else "crew", r, SLOT)
 
 ## v0.62 home hangar: the other hulls you own (keys), to fill the other bays.
 func home_fleet() -> Array:
@@ -1718,6 +1733,10 @@ func draw_room(v):
 	port.draw(v)
 	for n in npcs:
 		if not visible_at(n.p, 30.0):
+			continue
+		if n.has("oruun"):
+			var go: bool = n.wait <= 0.0
+			Oruun.put(v, n.oruun, Oruun.pose(float(n.walk), go, false), n.p, n.face, floor_z(n.p) + bounce(n.walk, go), n.p.y + 0.1)
 			continue
 		if n.model != "pilot":
 			Gait.crew(v, n.p, n.face, tint(SLOT), floor_z(n.p), n.p.y + 0.1, float(n.walk), n.wait <= 0.0)

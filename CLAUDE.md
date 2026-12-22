@@ -14,6 +14,7 @@ Galaxy at Large (repo `spaceminer`, old name Beltbreaker): a top-down voxel spac
 | `godot/tools/` | Dev and screenshot scripts (`*_shot.gd` incl. `ui_shot.gd` for any window, `prop_sheet.gd` for small props, `port_film.gd` for frames of a docking or landing, `machine_shot.gd` for robots and the rover, `*_sheet.gd`, `ui_sweep.gd`, `plan_sheet.gd`); usage in `docs/SYSTEMS.md` |
 | `tools/` | `content.py` (data), `release.py` (CI release), `audio.py`, `brand*.py`, `test.sh` |
 | `changes/` | Patch-note fragments (one per PR) |
+| The Oruun | `art/voxel/pipeline/oruun_people.py` (people) + `oruun.py` (their quarter); `godot/src/stations/oruun.gd`, `oruun_quarter.gd` (fifth deck at Crossroads), crowd life in `station_crowd.gd` |
 | `DEVELOPMENT_ROADMAP.md`, `docs/galaxy/` | Design history per stage; galaxy plan (tick `GALAXY_PROGRESS.md` in galaxy PRs) |
 
 ## Systems (`godot/src/`)
