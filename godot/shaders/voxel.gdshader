@@ -292,7 +292,7 @@ void fragment() {
 			else { tmax.y += tdel.y; c.y += int(stp.y); axis = 1; }
 		}
 	}
-	if (!hit || vmat == 239) discard;         // 239: an invisible stand-in for the body under a layer (looks.py MASK)
+	if (!hit || vmat == 239) discard;         // 239: an invisible stand-in for the body under a layer (heads.py MASK)
 	if (clip_on && (float(c.x) < hit_clip.x || float(c.y) < hit_clip.y || float(c.x) >= hit_clip.z || float(c.y) >= hit_clip.w)) discard;
 
 	vec4 d = cell(TEXTURE, c, size);
@@ -480,7 +480,14 @@ void fragment() {
 		q += lt * 0.6;
 		float rise = hz + slope * 0.6 * float(i);
 		float hq = cutting ? hgt_cut(TEXTURE, ivec2(floor(q)), size, cutz) : hgt(TEXTURE, ivec2(floor(q)), size);
-		if (hq > rise + 0.05) { shadow = shade_min; break; }
+		if (hq > rise + 0.05) {
+			// a model that asks for it (voxlib "true_shade": red in its empty
+			// corner texel) is only shaded where a voxel really is in the way,
+			// so a nose or a hat brim doesn't grey out everything below it
+			if (atlas && !cutting && texelFetch(TEXTURE, ivec2(0), 0).r > 0.5 && vox(TEXTURE, ivec2(floor(q)), int(floor(rise)), size) == 0) continue;
+			shadow = shade_min;
+			break;
+		}
 	}
 	float lit = floor(diff * shadow * bands + 0.5) / bands;
 	float hs = 0.82 + 0.18 * clamp(hz / 12.0, 0.0, 1.0);

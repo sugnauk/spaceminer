@@ -1,0 +1,25 @@
+{
+ "name": "vx_titan_concord_1",
+ "voxel": 1.5,
+ "w": 122,
+ "h": 222,
+ "pad": 1,
+ "depth": 77,
+ "volume_atlas": true,
+ "fine": 1.6,
+ "piece": 1,
+ "pieces": 5,
+ "anchors": {
+  "gun": [
+   [
+    -9.0,
+    -57.0
+   ],
+   [
+    -9.0,
+    57.0
+   ]
+  ]
+ },
+ "parts": {}
+}

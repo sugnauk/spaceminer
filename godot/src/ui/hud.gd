@@ -772,6 +772,8 @@ func refresh_hud():
 		_put(ui.pilot_lbl, pl.hud_line())
 	# a fleet battle's front bar (fleet_battle.gd)
 	front.d = g.battle.front() if g.get("scenes") != null and not g.scenes.in_mode() and ui.left_col.visible else {}
+	if g.progress.banner.has("time"):
+		front.d.erase("goal")      # the banner is in its place
 	front.visible = not front.d.is_empty()
 	for l in [ui.title, ui.title_sub, danger_lbl]:
 		l.visible = not front.visible      # the bar takes the place name's spot

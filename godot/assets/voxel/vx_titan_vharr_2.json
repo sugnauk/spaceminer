@@ -1,0 +1,25 @@
+{
+ "name": "vx_titan_vharr_2",
+ "voxel": 1.5,
+ "w": 122,
+ "h": 242,
+ "pad": 1,
+ "depth": 80,
+ "volume_atlas": true,
+ "fine": 1.6,
+ "piece": 2,
+ "pieces": 5,
+ "anchors": {
+  "gun": [
+   [
+    -21.0,
+    -54.0
+   ],
+   [
+    -21.0,
+    54.0
+   ]
+  ]
+ },
+ "parts": {}
+}

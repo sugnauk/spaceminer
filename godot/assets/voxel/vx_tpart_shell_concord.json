@@ -1,0 +1,12 @@
+{
+ "name": "vx_tpart_shell_concord",
+ "voxel": 1.5,
+ "w": 32,
+ "h": 9,
+ "pad": 1,
+ "depth": 7,
+ "volume_atlas": true,
+ "fine": 1.6,
+ "anchors": {},
+ "parts": {}
+}

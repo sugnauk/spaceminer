@@ -1,0 +1,25 @@
+{
+ "name": "vx_titan_rust_3",
+ "voxel": 1.5,
+ "w": 122,
+ "h": 242,
+ "pad": 1,
+ "depth": 60,
+ "volume_atlas": true,
+ "fine": 1.6,
+ "piece": 3,
+ "pieces": 5,
+ "anchors": {
+  "gun": [
+   [
+    78.0,
+    -45.0
+   ],
+   [
+    78.0,
+    45.0
+   ]
+  ]
+ },
+ "parts": {}
+}
