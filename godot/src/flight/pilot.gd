@@ -223,7 +223,8 @@ func expedite_fee() -> float:
 ## you docked at, and the insurer replaces the hull after the claim wait.
 func die(by: String):
 	var s := st()
-	g.fx_explosion(g.S.player, 40.0, -1)
+	if not g.blasts.kill_player():
+		g.fx_explosion(g.S.player, 40.0, -1)
 	for i in range(g.S.cargo.size()):
 		g.S.cargo[i] = 0
 	if g.get("jobs") != null:
