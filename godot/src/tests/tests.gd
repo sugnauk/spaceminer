@@ -2014,6 +2014,16 @@ func test_showroom(room):
 				print("  shipworks %s: %s on %s shows %s" % [zid, d.item, d.base, im])
 	ok(fitted2, "every Shipworks and concourse shop lays out its whole stock (%d displays)" % ship_d.size())
 	ok(held, "each stands on a fitting as a real model, no holograms")
+	# the Contract Hub: a look for every kind of station, every model in it built
+	var CH = preload("res://src/stations/contract_hub.gd")
+	var hub_ok: bool = room.hub != null and room.hub.people.size() >= 6
+	for k in preload("res://src/factions/faction_style.gd").STATIONS:
+		hub_ok = hub_ok and CH.LOOKS.has(k)
+	for m in ["wall_map", "wall_den", "wall_wanted", "table", "desk", "desk_low", "stand", "servers", "guns", "bench", "bike"] + CH.JOBS.map(func(j): return "holo_" + j):
+		hub_ok = hub_ok and room.vox.has_sprite("vx_ch_" + m)
+	for n in room.hub.people if room.hub != null else []:
+		hub_ok = hub_ok and (n.has("who") or room.vox.has_sprite("vx_chr_torso_" + str(n.set)))
+	ok(hub_ok, "the contract hub has its people, a look for every kind of station and all its models")
 	var desk: Array = room.displays.filter(func(d): return str(d.item.kind) == "lawdesk")
 	ok(desk.size() == 1 and room.props[0].any(func(pr): return str(pr[0]) == "vx_int_cell"), "the Security Office has its booking terminal and a holding cell")
 	ship_d.append_array(desk)

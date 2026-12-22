@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bqfi5sirpibk1"
-path="res://.godot/imported/vx_sh_brief_desk.png-d882b77d3e73639bd69e43c83834e5db.ctex"
+uid="uid://cudq0ts0ptgml"
+path="res://.godot/imported/vx_ch_wall_wanted.png-3160d17c69a3539c6d6f8a89dc52eb05.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/voxel/vx_sh_brief_desk.png"
-dest_files=["res://.godot/imported/vx_sh_brief_desk.png-d882b77d3e73639bd69e43c83834e5db.ctex"]
+source_file="res://assets/voxel/vx_ch_wall_wanted.png"
+dest_files=["res://.godot/imported/vx_ch_wall_wanted.png-3160d17c69a3539c6d6f8a89dc52eb05.ctex"]
 
 [params]
 

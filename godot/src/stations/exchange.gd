@@ -140,6 +140,7 @@ var LIFTS: Array = []           # lift positions in tiles (older callers)
 var spots: Array = []           # per floor: crowd activity spots (station_crowd.gd)
 var queues: Array = []          # per floor: counter queues
 var signs: Array = []           # wayfinding pylons: {p, fl}
+var hub = null                  # the Contract Hub's own people and holograms (contract_hub.gd)
 var holos: Array = []           # spinning hulls on the shipworks platforms: {p, fl, key}
 var DECOR_SPOTS: Array = []     # {floor, kind, p, ang}: where seating and plants stand
 var talk                        # what they say about you (crowd_talk.gd)
@@ -1683,6 +1684,8 @@ func draw_room(v):
 		if int(k.fl) != fl or not visible_at(k.p, 30.0, float(k.z)):
 			continue
 		draw_keeper(v, k)
+	if hub != null:
+		hub.draw(v)
 	crowd.draw(v, fl)
 	depth.draw_drones(v)
 	if buddy != null:
