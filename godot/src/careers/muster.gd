@@ -26,6 +26,8 @@ const WEB_SLOW := 3.0
 const SHIPS := 2                 # that come through a lane
 const FAR := 900.0               # from where they come in
 const LAST := ["destroyer", "gunship", "fighter", "fighter", "corvette"]
+const FRIEND := 5.0              # how much tougher than a hired interceptor they are
+const MEND := 0.35              # of your hull, from each friend who comes through
 const GOOD := Color("#8fe07a")
 const RED := Color("#ff5a4a")
 
@@ -131,12 +133,17 @@ func _open(o: Dictionary, wi: int, i: int):
 		for k in range(force(who)):
 			var p := at + out * 260.0 + out.orthogonal() * (k - (force(who) - 1) * 0.5) * 90.0
 			var s: Dictionary = g.combat.toughen(g.combat.spawn(wi, "you", "interceptor", p), int(o.tier), false)
+			s.tough = float(s.tough) * FRIEND    # they came to stay
+			s.hp = g.combat.hp_cap(s)
+			s.sh = g.combat.sh_cap(s)
 			s.ally_job = int(o.id)
 			s.scripted = true
 			s.from = "ally"
 			s.model = g.jobs.HELP_CLS[who]
 			s.a = (-out).angle()
 			_ring(p)
+		# their repair drones reach you too
+		g.S.flag_hp = minf(g.combat.flag_max(), g.combat.flag_hp() + g.combat.flag_max() * MEND)
 	g.story.speak([(sd.came if l.came else sd.alone)[who]])
 	if not g.smoke:
 		g.blasts.add(at, 90.0, 1.4, 26.0)
@@ -148,10 +155,10 @@ func _open(o: Dictionary, wi: int, i: int):
 	o.wave = n
 	var less := 1 if g.story.flag("hunt_fleet") else 0
 	if n < 3:
-		_answer(o, wi, site(o) - out * FAR * 0.6, maxi(1, 2 + int(o.tier) + n - 1 - less))
+		_answer(o, wi, site(o) - out * FAR * 0.6, maxi(1, int(o.tier) + n - less))
 		return
 	o.last = true
-	_answer(o, wi, site(o) + Vector2(0, FAR), maxi(3, LAST.size() + int(o.tier) - 1 - less), LAST)
+	_answer(o, wi, site(o) + Vector2(0, FAR), maxi(3, LAST.size() + int(o.tier) - 2 - less), LAST)
 	g.combat.alert("Every lane is open. Here comes all they have left", RED, true, "Their last force")
 
 ## The strands between the spires that stand burn you and hold you back.

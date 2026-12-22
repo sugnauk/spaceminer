@@ -47,6 +47,7 @@ const BERTH := Vector2(0, -400)  # beside your side's mothership
 const HUNTERS := 5
 const HUNT_R := 170.0
 const HUNT_DPS := 0.007          # of her hull, from each of them in reach
+const HUNT_GAP := 6.0            # s before another takes the place of one you shot down
 const FLOOR := 0.25              # she never goes under this
 const HULL_R := 90.0
 # lure
@@ -404,10 +405,14 @@ func _home(e: Dictionary, x: Dictionary, dt: float):
 	var v := FLY_V * clampf(d.length() / 160.0, 0.25, 1.0) * clampf((float(x.t) - TEAR) / 3.0, 0.1, 1.0)
 	x.a = lerp_angle(float(x.a), d.angle(), minf(1.0, dt * 0.8))
 	x.p = p + d.normalized() * minf(d.length(), v * dt)
-	# five of their fighters are always after her
+	# five of their fighters are after her at most
 	var on := hunters(e)
-	if on.size() < HUNTERS:
-		var pool: Array = g.battle.ships(e, str(e.foe)).filter(func(s): return int(s.get("row", 0)) == 0 and not s.get("song", false) and not s.has("inb") and not s.has("duel"))
+	if on.size() < int(x.get("on", 0)):
+		x.gap = HUNT_GAP                    # you got one: a moment of peace
+	x.gap = maxf(0.0, float(x.get("gap", 0.0)) - dt)
+	x.on = on.size()
+	if on.size() < HUNTERS and float(x.gap) <= 0.0:
+		var pool: Array = g.battle.ships(e, str(e.foe)).filter(func(s): return str(s.cls) in ["fighter", "interceptor"] and not s.get("song", false) and not s.has("inb") and not s.has("duel"))
 		pool.sort_custom(func(a, b): return (a.p as Vector2).distance_to(p) < (b.p as Vector2).distance_to(p))
 		if not pool.is_empty():
 			pool[0].song = true

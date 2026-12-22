@@ -206,8 +206,14 @@ func _finish(q: Dictionary):
 		sketh_kneel()
 	else:
 		say("cut%d" % cuts())
+		_mags()
 		_wave(int(WAVE[cuts() - 1]) + tier_n() / 3, q.p)
 	_keep()
+
+## Your people hand you what they carry.
+func _mags():
+	if g.loadout.restock(false) > 0:
+		g.notify("Your squad hands you fresh magazines", Color("#8fe07a"))
 
 ## The roots let go: a note goes through the whole ship.
 func _freed(q: Dictionary):
@@ -337,6 +343,7 @@ func hurt_enemy(e: Dictionary, dmg: float, from: Vector2, blast := false):
 func _stage(n: int):
 	stage = n
 	calm = CALM
+	_mags()
 	spec = 1.8
 	say("stage%d" % n)
 	shake = 1.2

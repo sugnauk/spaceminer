@@ -360,6 +360,25 @@ func step_enemy(e: Dictionary, dt: float):
 	if str(e.state) == "patrol" and float(e.wait) > 1.9 and not bool(e.moving):
 		e.to = _in_place(int(e.room)) if rng.randf() < 0.02 else e.to
 
+## You can see over the edge of a deck but not walk over it: whoever stands
+## below you takes the stairs.
+func chase(e: Dictionary, to: Vector2, sp: float, dt: float, see := false):
+	e.way_t = float(e.get("way_t", 0.0)) - dt
+	if float(e.way_t) <= 0.0:
+		e.way_t = 0.4
+		e.way = _straight(e.p, to)
+	if bool(e.get("way", true)):
+		super(e, to, sp, dt, see)
+	else:
+		walk_path(e, to, sp, dt)
+
+func _straight(a: Vector2, b: Vector2) -> bool:
+	var n := ceili(a.distance_to(b) / 6.0)
+	for i in range(1, n):
+		if blocked(a.lerp(b, float(i) / n), 5.0):
+			return false
+	return true
+
 ## Someone who has been fighting you long enough calls it in.
 func _step_alarm(dt: float):
 	if not alarm:

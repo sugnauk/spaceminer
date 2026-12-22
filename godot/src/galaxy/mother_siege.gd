@@ -44,6 +44,7 @@ const UP := Vector2(0, -620)           # a siege with giants is fought this far 
 const ROOM := 2700.0                   # extra flight space beyond a war base under siege
 const TOUGH := {"mgun": 0.15, "mshd": 0.2, "mvent": 0.24}      # of a line ship's
 const LINE_K := 0.13
+const LAST_K := 1.7               # shield projectors in the last battle of a story (war_finale.gd)
 const PART_W := {"mgun": 2.0, "mshd": 4.0, "mvent": 5.0}       # ship weight a part takes off its side
 const PAY := {"mgun": 0.25, "mshd": 0.4, "mvent": 0.6, "giant": 3.5}   # minutes of tier pay
 const MERIT := {"mgun": 2.0, "mshd": 4.0, "mvent": 5.0, "giant": 25.0}
@@ -334,7 +335,7 @@ func _seat_parts(e: Dictionary, side: String):
 				continue
 			var p: Dictionary = have.get(goal + str(i), {})
 			if p.is_empty():
-				p = g.bgoals._spawn(e, side, g.bgoals.PYLON_CLS, goal, 2, TOUGH[goal])
+				p = g.bgoals._spawn(e, side, g.bgoals.PYLON_CLS, goal, 2, float(TOUGH[goal]) * (LAST_K if e.has("last") and goal == "mshd" else 1.0))
 				p.slot = i
 				p.hit_as = "heavy" if goal == "mgun" else "capital"
 				p.model = {"mgun": "vx_tpart_%s_gun", "mshd": "vx_war_pylon_%s", "mvent": "vx_tpart_%s_core"}[goal] % f
