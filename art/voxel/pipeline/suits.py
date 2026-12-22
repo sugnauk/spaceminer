@@ -341,7 +341,7 @@ def mask_body(m, pose, over=None):
         g = over != 0
         if f.drop:
             g = np.concatenate([g[:, :, f.drop:], np.zeros((SX, SY, f.drop), bool)], 2)
-        s |= g & (np.abs(Y) < 6) & (Z + f.drop > 13)
+        s |= g & ((np.abs(Y) < 6) | ((np.abs(Y) < 7) & (X > 4))) & (Z + f.drop > 13)
     for l in f.legs:
         s |= l.band(8, 14.5)
     m.g[s & (m.g == 0)] = MASK
@@ -380,12 +380,15 @@ def sash(m, f, g=1, mat="orange", mat2="orange2", z0=16, z1=18):
     m.box(x1 - 1, -6, 10, x1 + 1, -4, 11, mat2)
 
 
-def bandolier(m, f, g, mat="wood_warm2", shot="brass", flip=1):
-    """A strap from one shoulder to the other hip, with rounds in it."""
+def bandolier(m, f, g, mat="wood_warm2", shot="brass", flip=1, over=None):
+    """A strap from one shoulder to the other hip, with rounds in it. over:
+    how far the breastplate it crosses stands out."""
     k = Y * flip * 1.0 + 21.5 - Z
     strap = np.abs(k) < 1.6
     zone = f.torso(16, 27, g=g + 1, gy=g) & ~f.torso(16, 27, g=g, gy=g + 5, corner=False)
     s = strap & zone & (np.abs(X) > 3)
+    if over is not None:                  # up and over the breastplate
+        s |= strap & (X > 3 + g) & (X < 5 + over) & (np.abs(Y) < 6) & (Z > 19) & (Z < 26)
     put(m, s, mat)
     put(m, s & (X > 0) & (np.floor(Z) % 2 == 0) & (np.abs(k) < 1.1), shot)
 
@@ -428,6 +431,44 @@ def scarf(m, mat, mat2):
     put(m, s & (np.floor(X + Y + Z) % 4 == 0), mat2)
     m.box(-7, 1, 17, -5, 4, 28, mat)                               # the end flying behind
     m.box(-7, 1, 17, -5, 4, 18, mat2)
+
+
+def cuirass(m, kind, d, g):
+    """The breastplate proper, standing proud of the chest it is worn on:
+    wider than the ribs, two voxels deep, framed in the trim and riveted.
+    kind is the set's chest; g how far the plating under it stands out."""
+    main, main2, trim = d["main"], d["main2"], d["trim"]
+    ay = np.abs(Y)
+    x0, x1 = 3 + g, 5 + g + (d["cls"] == 2)         # sunk into the chest, and its face
+    front = (X > x0) & (X < x1)
+    face = front & (X > x1 - 1)
+    if kind == "rig":                               # a scout's half plate, strapped on
+        s = front & (X < x1) & (ay < 4) & (Z > 21) & (Z < 26) & ~((ay > 3) & (Z < 22))
+        put(m, s, main2 if main2 != "dark" else "gunmetal")
+        put(m, s & (Z > 25), trim)
+        put(m, face & s & (ay > 3) & (Z < 23), trim)
+        return
+    low = {"plate": 19.0, "ribs": 20.0, "slab": 18.0}.get(kind, 19.0)
+    point = np.where(ay < 2, 0.0, np.where(ay < 4, 1.0, 2.0)) if kind != "slab" else 0.0
+    s = front & (ay < 7) & (Z > low + point) & (Z < 27) & ~((ay > 6) & ((Z > 26) | (Z < 22)))
+    s &= ~(face & ((ay > 6) | (Z > 26)))            # bevelled at the sides and the neck
+    put(m, s, main)
+    if "skull" not in d["wear"]:                    # its lower edge; a painted skull fills the plate instead
+        put(m, s & (Z < low + point + 1), trim)
+    else:
+        put(m, s & ((ay > 5) | (Z < low + point + 1)), main2)
+    put(m, face & s & (Z > 25) & (ay < 5), trim)    # and the lip at the neck
+    put(m, face & s & (ay < 5) & (Z < 25) & (Z > 24) & (ay > 3), "steel" if "skull" not in d["wear"] else main)   # rivets
+    if kind == "plate":
+        put(m, face & s & (ay < 1) & (Z < 25), main2)
+        put(m, face & s & (ay > 5), main2)
+    elif kind == "ribs":
+        put(m, face & s & (np.floor(Z) % 2 == 0) & (Z < 25) & (Z > low + point + 1), main2)
+    elif kind == "slab":
+        put(m, face & s & (ay > 5), main2)
+        put(m, face & s & (ay > 3) & (ay < 5) & (Z < low + 2), "steel")
+    else:                                           # shell: a ridged carapace
+        put(m, face & s & (np.abs(Z - 22 - ay * 0.5) < 0.6), main2)
 
 
 def torso(key):
@@ -475,6 +516,13 @@ def torso(key):
         m.box(4 + g - 1, -1, 23, 4 + g, 1, 26, glow)
         for z0 in (18, 21, 24):
             m.box(-6 - g, -1, z0, -3 - g, 1, z0 + 1, trim)          # spines down the back
+    cuirass(m, ch, d, g)
+    gf = g + 1 + (cls == 2)               # the plate's own face: what is worn over it starts here
+    if ch == "slab":
+        for z0 in (20, 22):
+            m.box(3 + gf, -3, z0, 4 + gf, 3, z0 + 1, "dark")
+    if ch in ("slab", "plate", "shell") and "skull" not in wear:
+        m.box(3 + gf, 2, 23, 4 + gf, 4, 24, glow)
     if "hivis" in wear:
         put(m, f.torso(18, 19, g=1), "white", only_solid=True)
         put(m, f.torso(24, 25, g=1), "white", only_solid=True)
@@ -483,10 +531,10 @@ def torso(key):
         F.emblem(m, 27, "ivory" if main != "ivory" else "gold", eyes="dark" if main != "ivory" else "corv_navy2")
     # straps, belt and sash
     if "belt2" in wear or "cross" in wear:
-        bandolier(m, f, g, "wood_warm2", "brass" if trim != "umbra_violet" else "umbra_violet")
+        bandolier(m, f, g, "wood_warm2", "brass" if trim != "umbra_violet" else "umbra_violet", over=gf)
     if "cross" in wear:
-        bandolier(m, f, g, "wood_warm2", "brass" if trim != "umbra_violet" else "umbra_violet", flip=-1)
-        m.box(4 + g, -1, 21, 5 + g, 1, 23, trim)
+        bandolier(m, f, g, "wood_warm2", "brass" if trim != "umbra_violet" else "umbra_violet", flip=-1, over=gf)
+        m.box(4 + gf, -1, 21, 5 + gf, 1, 23, trim)
     if "tails" in wear:
         tails(m, coat, trim)
     belt(m, f, "wood_warm2" if cls < 2 else "gunmetal2", "gold" if trim not in ("steel", "teal") else trim, g=1 if cls < 2 else 2)
