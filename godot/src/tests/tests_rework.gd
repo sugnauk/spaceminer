@@ -1895,6 +1895,14 @@ func _wash(sv, h: Dictionary, hulk: Dictionary):
 	g.S.player = hulk.p + Vector2(float(bl.w) * 0.75 + 60.0, 0)
 	g.S.facing = PI
 
+## The ship's nose follows the salvage laser, as ship.gd turns it in flight.
+func _swing_ship(dt: float):
+	var jet = g.salvage.jet
+	var face = jet.face()
+	if face != null:
+		var rate: float = jet.turn_rate(INF) * dt
+		g.S.facing = float(g.S.facing) + clampf(wrapf(float(face) - float(g.S.facing), -PI, PI), -rate, rate)
+
 ## Satellites and orbital debris (orbit_junk.gd): every planet has fields, a
 ## piece is cut up like a small hulk, and a clearance job counts them.
 func test_orbit_junk():
@@ -1939,6 +1947,7 @@ func test_orbit_junk():
 	var t := 0.0
 	while not sv.stripped(id) and t < 60.0:
 		sv.step(1.0 / 30.0, true, false)
+		_swing_ship(1.0 / 30.0)
 		t += 1.0 / 30.0
 	ok(sv.stripped(id) and t > 3.0 and t < 50.0, "holding the beam cuts it up in %.1f s" % t)
 	ok(g.total(g.S.cargo) >= 1, "its metal is in the hold (%d)" % g.total(g.S.cargo))
@@ -1974,6 +1983,7 @@ func test_orbit_junk():
 	for i in range(1500):
 		if not sv.stripped(sid):
 			sv.step(1.0 / 30.0, true, false)
+			_swing_ship(1.0 / 30.0)
 	g.bus.crime.disconnect(hear)
 	ok(sv.stripped(sid) and crimes == ["sat_theft"], "holding on steals it, one crime (%s)" % str(crimes))
 	ok(sv.st().rack.size() == 2, "it holds two good parts")
@@ -1992,6 +2002,7 @@ func test_orbit_junk():
 		var took := 0.0
 		while not sv.stripped(str(s.id)) and took < 60.0:
 			sv.step(1.0 / 30.0, true, false)
+			_swing_ship(1.0 / 30.0)
 			took += 1.0 / 30.0
 		slow = maxf(slow, took)
 	g.time = clock
