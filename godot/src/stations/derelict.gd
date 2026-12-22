@@ -61,6 +61,7 @@ const Energy := preload("res://src/art/energy.gd")
 const Boosts := preload("res://src/onfoot/boosts.gd")
 const Acts := preload("res://src/onfoot/acts.gd")
 const GunFeel := preload("res://src/onfoot/gun_feel.gd")
+const FoeTactics := preload("res://src/onfoot/foe_tactics.gd")
 const CargoFx := preload("res://src/art/cargo_fx.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
 const SiteFinale := preload("res://src/stations/site_finale.gd")
@@ -243,6 +244,7 @@ var prompt := ""
 var near = null                 # {kind, ...}
 var acts = Acts.new(self)      # what people are doing, as voxel models (acts.gd)
 var feel = GunFeel.new(self)   # kick, hits, near misses and their sounds (gun_feel.gd)
+var tactics = FoeTactics.new(self)   # how soldiers fight together (foe_tactics.gd)
 var hurt_flash := 0.0
 var suit                          # the Suit HUD (src/ui/suit_hud.gd)
 var suit_t := 1.0
@@ -886,6 +888,7 @@ func _process(dt: float):
 	step_mission(dt)
 	acts.step(dt)
 	feel.step(dt)
+	tactics.step(dt)
 	SiteTwist.step(self, dt)
 	SiteBeam.step(self, dt)
 	SitePower.step(self, dt)
@@ -1740,7 +1743,12 @@ func step_enemy(e: Dictionary, dt: float):
 			e.lunge = LUNGE.t
 		if float(e.lunge) > 0.0:
 			sp *= float(LUNGE.k)
-		chase(e, tp, sp, dt, see)      # out of sight, wave hunters walk the corridors to you
+		var go := tp
+		if see and d.length() > 90.0:
+			go = tp - d.normalized().rotated(0.55 * float(int(e.get("n", 0)) % 3 - 1)) * 60.0      # a pack comes at you from more than one side
+			if not los(e.p, go) or blocked(go, 6.0):
+				go = tp
+		chase(e, go, sp, dt, see)      # out of sight, wave hunters walk the corridors to you
 		if role == "heavy" and see:
 			e.face = turn_slow(float(e.face), d.angle(), dt)
 		if d.length() < float(e.get("range", foe.range)) + 6.0 and float(e.cool) <= 0.0:
@@ -1761,38 +1769,7 @@ func step_enemy(e: Dictionary, dt: float):
 		"sniper":
 			step_sniper(e, tg, dt)
 			return
-	e.flank = float(e.flank) - dt
-	if role == "heavy":
-		# push straight at you behind the shield
-		if see:
-			e.to = tp - d.normalized() * 100.0 if d.length() > 110.0 else e.p
-	elif float(e.flank) <= 0.0 or e.to.distance_to(e.p) < 4.0 and not see:
-		# pick a spot: behind cover from you, or a flank now and then
-		e.flank = rng.randf_range(5.0, 9.0)
-		e.to = flank_spot(e) if rng.randf() < 0.35 else cover_spot(e)
-	var aimed := role != "heavy" or absf(angle_difference(float(e.face), d.angle())) < 0.5
-	if see and float(e.cool) <= 0.0 and d.length() < float(e.get("range", foe.range)) and aimed:
-		e.cool = 1.0 / float(e.get("rate", foe.rate)) * rng.randf_range(0.8, 1.4)
-		if role != "heavy":
-			e.face = d.angle()
-		var a := d.angle() + rng.randf_range(-float(td().spread), float(td().spread))
-		var bl := {"p": e.p + Vector2.from_angle(a) * 12.0, "v": Vector2.from_angle(a) * BULLET_SPEED * 0.6, "dmg": float(e.dmg), "player": false,
-			"life": float(e.get("range", foe.range)) / (BULLET_SPEED * 0.6), "col": Color("#ff5a3a")}
-		if not twist.get("rivals", []).is_empty():
-			bl.rv = bool(e.get("rival", false))     # it can hit the other side (site_twist.gd)
-			bl.from = e.p
-		bullets.append(bl)
-		feel.other_shot(e, a, feel.foe_gun(e), bl.col)
-		maybe_foe_nade(e, tp)
-	elif not see and e.get("hunt", false):
-		e.to = player.p      # wave attackers hunt you down the corridors
-	elif not see and e.has("goal"):
-		e.to = e.goal if e.p.distance_to(e.goal) > 40.0 else player.p     # a rival crew heads for the prize
-	elif not see:
-		e.to = player.p if e.to.distance_to(e.p) < 6.0 else e.to
-	chase(e, e.to, sp, dt, see)
-	if see:
-		e.face = turn_slow(float(e.face), d.angle(), dt) if role == "heavy" else d.angle()
+	tactics.act(e, tg, sp, dt)
 
 ## A heavy behind its shield swings round slowly.
 func turn_slow(face: float, to: float, dt: float) -> float:
@@ -1874,6 +1851,7 @@ func maybe_foe_nade(e: Dictionary, tp: Vector2):
 	if dist < 110.0 or dist > 260.0 or cover_mult(player.p, e.p) >= 1.0 or rng.randf() > 0.25:
 		return
 	foe_nade_t = t
+	tactics.shout(e, "nade")
 	throw_nade(e.p, tp + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.0, 26.0), false)
 
 # ------------------------------------------------------------- hired crew
@@ -2006,7 +1984,8 @@ func walk_to(e: Dictionary, to: Vector2, sp: float, dt: float):
 	if v.length() < 2.0:
 		return
 	var np := move(e.p, v * dt, 6.0)
-	if want != Vector2.ZERO and np.distance_to(e.p) < sp * dt * 0.3:
+	# up against something (not just setting off): try another way
+	if want != Vector2.ZERO and v.length() > sp * 0.5 and np.distance_to(e.p) < sp * dt * 0.3:
 		e.to = e.p + Vector2.from_angle(rng.randf() * TAU) * 40.0
 	e.walk = float(e.walk) + np.distance_to(e.p)
 	e.face = turn(float(e.face), v.angle(), dt)
@@ -2062,7 +2041,7 @@ func cover_spot(e: Dictionary) -> Vector2:
 		if dd < bd:
 			var away: Vector2 = (cc - player.p).normalized()
 			var spot: Vector2 = cc + away * (maxf(c.size.x, c.size.y) * 0.5 + 12.0)
-			if not blocked(spot, 6.0):
+			if not blocked(spot, 6.0) and not tactics.taken(e, spot):
 				bd = dd
 				best = spot
 	return best
@@ -2111,6 +2090,7 @@ func hurt_enemy(e: Dictionary, dmg: float, from: Vector2, blast := false, mine :
 	if float(e.hp) <= 0.0:
 		e.dead = true
 		acts.fell(e, from, taken)
+		tactics.lost(e)
 		g.audio.play("break", Vector2.ZERO)
 		if e.get("captain", false):
 			captain_down(e)
@@ -2194,6 +2174,7 @@ func step_bullets(dt: float):
 						b.life = -1.0
 					break
 			if float(b.life) > 0.0:
+				tactics.scare(b.p, np)
 				wild_shot(b, np)
 		else:
 			if b.has("rv"):
@@ -4059,6 +4040,7 @@ func draw_hud():
 	var m := get_viewport().get_mouse_position()
 	hud.draw_arc(m, 8.0, 0.0, TAU, 20, Color(1, 1, 1, 0.8), 1.5)
 	feel.draw_hud(hud, m)
+	tactics.draw_hud(hud)
 	if hurt_flash > 0.0:
 		hud.draw_rect(Rect2(Vector2.ZERO, vs), Color(1, 0, 0, 0.18 * hurt_flash))
 

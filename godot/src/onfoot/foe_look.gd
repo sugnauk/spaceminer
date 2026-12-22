@@ -49,6 +49,8 @@ static func draw(v, e: Dictionary, crew: String, sc: float, tn: Color, lift: flo
 	# rocked by a hit, and the gun jumping in their hands (gun_feel.gd)
 	var p: Vector2 = (e.p as Vector2) + (e.get("flinch", Vector2.ZERO) as Vector2)
 	var k := float(e.get("kick", 0.0))
+	if float(e.get("scared", 0.0)) > 0.0:
+		lift -= 4.0                         # head down (foe_tactics.gd)
 	v.put(base(crew, look) + "_" + pose(e, "claws" if gun == "" else look), p, face, sc, tn, lift, order)
 	if e.has("gun"):
 		gun = str(e.gun)                    # their own (site_finale.gd)
