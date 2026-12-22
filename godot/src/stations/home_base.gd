@@ -1020,7 +1020,7 @@ func build_armoury(r: Dictionary):
 ## v0.181 base revamp stage 5: a hub base's workshop. The upgrade bay's
 ## terrace has ship parts out for service (repairs, fitting stored gear);
 ## the workbench is the crafting bench; amber work lights. Paint and
-## hull mods moved next door to the paint and mods bay (build_paint).
+## hull mods moved next door to the paint bay (build_paint).
 func build_workshop(r: Dictionary):
 	var rs := int(r.slot)
 	var pc := at(r, 8.0, 3.8)
@@ -1060,7 +1060,7 @@ func service_bay(c: Vector2, slot: int):
 		add_prop(q[1], p, slot, 0.0, Vector2.ZERO, 7.0, p.y + 1.0)
 	cosy.append([c, T * 3.0, InteriorLight.WARM, 0.8])
 
-## v0.181 the paint and mods bay: a spray booth with your ship's hologram
+## v0.181 the paint bay: a spray booth with your ship's hologram
 ## between two paint robots, the paint shelves, the bay's console.
 func build_paint(r: Dictionary):
 	var rs := int(r.slot)
@@ -1075,7 +1075,7 @@ func build_paint(r: Dictionary):
 	coat(PAINT_SLOT, int(g.S.hull_id))
 	add_prop("vx_at_paint_rack", at(r, 6.2, 0.55), rs, 0.0, Vector2(60, 14))
 	add_prop("vx_at_console", at(r, 2.2, 0.9), rs, 0.0, Vector2(30, 16))
-	add_station("paint", at(r, 2.2, 1.8), r, "Paint and mods bay: repaint, hull mods")
+	add_station("paint", at(r, 2.2, 1.8), r, "Paint bay: repaint your ship")
 	add_prop("vx_at_tool_cart", at(r, 5.0, 6.7), rs, 0.0, Vector2(28, 16))
 	add_prop("vx_at_ship_case", at(r, 8.8, 0.9), rs, 0.0, Vector2(22, 14))      # v0.184
 	cosy.append([c, T * 2.4, Color(1.0, 0.6, 0.75), 0.5])

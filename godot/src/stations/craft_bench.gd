@@ -1,6 +1,7 @@
 extends RefCounted
-## The crafting bench in your home workshop: two robot arms weld the job at
-## the head of the queue (careers/crafting.gd) together. The piece is the
+## The crafting bench in your home workshop: robot arms weld the job at the
+## head of the queue (careers/crafting.gd) together, one arm to start with
+## and one more for each bench upgrade (bench_level()). The piece is the
 ## item's own model: a hologram of all of it, and as much of it solid, from
 ## the bottom up, as the job is done. The last pieces made lie on the tray.
 ## Looks only. Models: art/voxel/pipeline/workbench.py.
@@ -14,6 +15,7 @@ const BED := 12.5
 const TRAY := Vector2(27, 4)
 const TRAY_Z := 11.5
 const ARM := Vector2(13, -2)
+const TOP_ARM := Vector2(0, -5)
 const FOLD := 4
 const LOOP := 12
 const FPS := 7.0                 # arm frames a second
@@ -46,13 +48,16 @@ func draw(v, t: float, lift: float, tint: Color):
 	if on >= 1.0:
 		ph += dt * FPS
 	var k := frame()
-	for sd in ["l", "r"]:
+	var arms: int = cr.bench_level()
+	for sd in ["l", "r"].slice(0, arms):
 		var x := -ARM.x if sd == "l" else ARM.x
 		v.put("vx_wb_arm_%s_%d" % [sd, k], p + Vector2(x, ARM.y) * V, 0.0, 1.0, tint, lift, p.y + 0.4)
+	if arms >= 3:
+		v.put("vx_wb_arm_t_%d" % k, p + TOP_ARM * V, 0.0, 1.0, tint, lift, p.y + 0.1)
 	if not job.is_empty():
 		_piece(v, cr.bp(str(cr.st().queue[0].key)), float(job.frac), lift + BED * V)
 		if on >= 1.0:
-			_sparks(v, t, lift)
+			_sparks(v, t, lift, arms)
 	var made: Array = cr.tray()
 	for i in range(made.size()):
 		var at := p + (TRAY + Vector2(-3.4 + 6.8 * i, 0)) * V
@@ -100,8 +105,8 @@ func _item(v, b: Dictionary, at: Vector2, ang: float, side: float, z: float, ord
 			Armoury.draw_suit(v, at, e, z - float(WORN.get(e.keys()[0], 0.0)), order)
 
 ## A crackle of slivers where each torch meets the piece.
-func _sparks(v, t: float, lift: float):
-	for sd in [-1.0, 1.0]:
+func _sparks(v, t: float, lift: float, arms: int):
+	for sd in [-1.0, 1.0].slice(0, arms):
 		if fmod(t * 0.7 + sd * 0.21, 1.0) > 0.62:
 			continue                      # the torch lifts off now and then
 		var a := (float(int(ph) % LOOP)) * TAU / LOOP

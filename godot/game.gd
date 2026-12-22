@@ -98,6 +98,7 @@ var ults                  # war charge and ultimates (src/flight/ultimates.gd)
 var abfx                  # how all of those look, as voxels (src/flight/ability_fx.gd)
 var foeab                 # enemy ship abilities, aces and bosses (src/flight/foe_abilities.gd)
 var law
+var ups                     # ship upgrades: marks per hull, prices, who fits them (src/core/upgrades.gd)
 var law_card                   # pop-up notices for fines, warrants, scans, arrest (ui/law_card.gd)
 var smuggling                  # galaxy 6.5: customs hail, contacts, run pay (careers/smuggling.gd)
 var authority                  # galaxy 6.1: who rules each system and its laws (careers/authority.gd)
@@ -386,6 +387,8 @@ func _ready():
 	ults = preload("res://src/flight/ultimates.gd").new(self)
 	ults.connect_bus()
 	abfx = preload("res://src/flight/ability_fx.gd").new(self)
+	ups = preload("res://src/core/upgrades.gd").new(self)
+	stores.register(ups)
 	law = Law.new(self)
 	stores.register(law)
 	law.connect_bus()
@@ -662,6 +665,7 @@ func _ready():
 			guided.on_begin(loaded)
 		if not smoke:
 			ui.notify(("Welcome back to Galaxy at Large " if loaded else "Welcome to Galaxy at Large ") + version_label(), UI.C_ACC, 15.0)
+			ups.tell_refund()
 		if float(S.get("plans_refund", 0.0)) > 0.0:
 			# v0.66: a save from before research was removed
 			ui.notify("Research is gone: gear and plans are now sold in shops. Your research and blueprint points were refunded: +%s CR" % fmt(float(S.plans_refund)), UI.C_GOLD, 20.0)
@@ -1065,7 +1069,7 @@ func demo():
 	S.hull_owned = [0, 2, 9]
 	S.hull_id = 9
 	S.equipment.weapon = 1
-	S.upgrades.laser = 4
+	ups.set_level("laser", 4)
 	var w: Dictionary = world()
 	for k in ["refinery", "power", "lab", "depot", "factory", "dronefab"]:
 		industry.build(k, 0)
@@ -1173,7 +1177,8 @@ func new_state(gen: bool) -> Dictionary:
 		s.market.mult.append(1.0)
 		s.market.sold.append(0.0)
 	for u in db.data.UP:
-		s.upgrades[u.key] = 0
+		if not u.has("ship"):       # a ship's own marks: core/upgrades.gd
+			s.upgrades[u.key] = 0
 	for slot in db.slots:
 		s.equipment[slot] = 0
 		s.owned[slot] = [0]

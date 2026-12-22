@@ -637,7 +637,7 @@ func step_jobs():
 ## The bus contract event for a run (a supply run names its faction poster).
 func _event(j: Dictionary, state: String) -> Dictionary:
 	var e := {"id": "haul:%d" % int(j.id), "kind": "haul", "state": state, "hidden": state == "done" and str(j.twist) == "hidden",
-		"org": str(j.get("org", "")), "contact": str(j.get("contact", ""))}
+		"org": str(j.get("org", "")), "contact": str(j.get("contact", "")), "grade": tier_of(j)}
 	if j.has("sup"):
 		e.tier = tier_of(j)
 		e.fac = str(j.get("fac", ""))

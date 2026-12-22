@@ -429,15 +429,16 @@ class Deal extends CharPanels.Base:
 	func build_upgrade(i: int, st: String):
 		var UI = g.ui
 		note("Upgrades and equipment are fitted on the concourse: the OUTFITTER shops on Industrial Row (the lower street) for flight and mining upgrades, RUSTBANNER WORKS and SYSTEMS for tools, engines and holds. Your Wristlink's Ship app lists them too.", UI.C_TEXT)
-		if st == "active":
+		if st == "rented":
+			note("Rented ships can't be upgraded. Your company upgrades (sales, drones, fleet power) still count.")
+		elif st == "":
+			note("A new ship starts with no marks: its upgrades are bought and kept per ship.")
+		else:
 			var parts: Array = []
 			for u in g.db.data.UP:
-				parts.append("%s %d/%d" % [str(u.name), int(g.S.upgrades.get(u.key, 0)), int(u.max)])
-			note("Fitted now: " + ", ".join(parts))
-		elif st == "rented":
-			note("Upgrades are corp-wide, so they work on a rented ship too.")
-		else:
-			note("Your upgrades are corp-wide: they carry over to any ship you buy.")
+				if u.has("ship"):
+					parts.append("%s %d/%d" % [str(u.name), g.ups.level(u.key, i), int(u.max)])
+			note("Fitted to this ship: " + ", ".join(parts))
 
 	## v0.196: another copy of a small or medium ship you own.
 	func build_spare(i: int):
@@ -483,10 +484,10 @@ class Deal extends CharPanels.Base:
 		var UI = g.ui
 		var rf = g.purchases.refit
 		if st == "rented":
-			note("Rented ships stay in the hire firm's colours: no paint or mods.", UI.C_BAD)
+			note("Rented ships stay in the hire firm's colours: no paint.", UI.C_BAD)
 			return
 		if st == "":
-			note("Buy it first, then paint it and fit small mods here.", UI.C_GOLD)
+			note("Buy it first, then paint it here.", UI.C_GOLD)
 			return
 		box.add_child(UI.lbl("PAINT", 8, accent().lightened(0.4)))
 		var cur: String = rf.paint_of(g.S, i)
@@ -498,15 +499,9 @@ class Deal extends CharPanels.Base:
 			var key := str(p.key)
 			var price: float = 0.0 if rf.paints_owned(i).has(key) else rf.paint_price(i, key)
 			grid.add_child(paint_btn(i, key, str(p.name), p, cur == key, price))
-		box.add_child(UI.lbl("MODS (one of each per ship · %s CR each)" % g.fmt(rf.mod_price(i)), 8, accent().lightened(0.4)))
-		for m in rf.MODS:
-			var key2 := str(m.key)
-			var have: bool = rf.mods_of(g.S, i).has(key2)
-			var b: Button = UI.btn(("✓ " if have else "") + "%s · %s" % [str(m.name), str(m.desc)], func():
-				if rf.buy_mod(i, key2):
-					done("%s fitted" % str(m.name)), have or float(g.S.credits) < rf.mod_price(i))
-			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			box.add_child(b)
+		var kept: Array = rf.mods_of(g.S, i).map(func(k): return "%s (%s)" % [rf.mod_def(str(k)).name, rf.mod_def(str(k)).desc])
+		if not kept.is_empty():
+			note("Mods fitted: " + ", ".join(kept))
 
 	func paint_btn(i: int, key: String, nm: String, p: Dictionary, on: bool, price: float) -> Control:
 		var UI = g.ui

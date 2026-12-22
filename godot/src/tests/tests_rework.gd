@@ -92,7 +92,7 @@ func test_fixtures():
 		g.rebuild_all()
 		ok(int(g.S.version) == g.saver.VERSION, "fixture %s migrates to v%d" % [name, g.saver.VERSION])
 		ok(g.base.chosen() and g.base.base_wi() == 0 and g.base.has_hub(0), "fixture %s keeps its base at Terra" % name)
-		ok(float(g.S.credits) == credits + float(g.S.get("plans_refund", 0.0)), "fixture %s keeps its credits (plus the v0.66 research refund)" % name)
+		ok(float(g.S.credits) == credits + float(g.S.get("plans_refund", 0.0)) + float(g.S.ship_ups.refund), "fixture %s keeps its credits (plus the research and upgrade refunds)" % name)
 		ok(g.S.hull_owned == hulls + ([] if hulls.has(g.db.starter) else [g.db.starter]), "fixture %s keeps its hulls (plus the v0.87 Skiff starter)" % name)
 		var units2 := 0
 		for w in g.S.worlds:
@@ -3247,9 +3247,11 @@ func test_showroom_v24():
 	g.ship.compute()
 	var top0 := float(g.ship.st.top)
 	var dps0: float = g.ship.gun_dps(["M"], "frigate")
-	ok(rf.buy_mod(hal, "thrusters") and is_equal_approx(float(g.ship.st.top), top0 * 1.04), "tuned thrusters add 4% top speed")
-	ok(not rf.buy_mod(hal, "thrusters"), "one of each mod per ship")
-	ok(rf.buy_mod(hal, "capacitors") and is_equal_approx(g.ship.gun_dps(["M"], "frigate"), dps0 * 1.03), "gun capacitors add 3% gun damage")
+	# the old shop mods are no longer sold, but the ones a ship has still work
+	g.S.mods = {str(hal): ["thrusters", "capacitors"]}
+	g.ship.compute()
+	ok(is_equal_approx(float(g.ship.st.top), top0 * 1.04), "tuned thrusters add 4% top speed")
+	ok(is_equal_approx(g.ship.gun_dps(["M"], "frigate"), dps0 * 1.03), "gun capacitors add 3% gun damage")
 	g.select_hull(0)
 	g.ship.compute()
 	ok(is_equal_approx(g.ship.gun_dps(["M"], "frigate"), dps0), "mods stay on their own ship")
@@ -3568,7 +3570,7 @@ func test_save_migration():
 		g.rebuild_all()
 		g.ship.compute()
 		ok(int(g.S.version) == g.saver.VERSION, "v0.23.1 fixture %s migrates to v%d" % [name, g.saver.VERSION])
-		ok(float(g.S.credits) == credits + float(g.S.get("plans_refund", 0.0)) and g.S.hull_owned == hulls + ([] if hulls.has(g.db.starter) else [g.db.starter]) and int(g.S.hull_id) == hid, "v0.23.1 fixture %s keeps its credits and hulls" % name)
+		ok(float(g.S.credits) == credits + float(g.S.get("plans_refund", 0.0)) + float(g.S.ship_ups.refund) and g.S.hull_owned == hulls + ([] if hulls.has(g.db.starter) else [g.db.starter]) and int(g.S.hull_id) == hid, "v0.23.1 fixture %s keeps its credits and hulls" % name)
 		ok(g.S.hold is Dictionary and g.S.hold.hidden is Dictionary and g.S.gear.rack is Array and g.S.roles.squad is Array and g.S.has("damage"), "v0.23.1 fixture %s gains the hold, gear, roles and damage stores" % name)
 		ok(g.S.paint == {} and g.S.paints == {} and g.S.mods == {} and g.S.insured == [], "v0.23.1 fixture %s starts with factory paint, no mods and no extra insurance" % name)
 		ok(g.purchases.insured(g.db.starter) and g.ship.Refit.mult(g.S, hid, "hull") == 1.0, "v0.23.1 fixture %s: the starter is insured and no mod applies" % name)
@@ -4623,7 +4625,7 @@ func test_sales_hall():
 	cr = float(g.S.credits)
 	ok(rent.rent(hal, 2) and int(g.S.hull_id) == hal and rent.is_rented(hal) and is_equal_approx(float(g.S.credits), cr - rent.fee(hal, 2)), "renting puts you in the ship for the fee")
 	ok(int(rent.active().prev) == 1 and g.S.hull_owned.has(hal), "the rental remembers your previous ship")
-	ok(not g.purchases.insure(hal) and not g.purchases.refit.apply_paint(hal, "glacier") and not g.purchases.refit.can_mod(hal, "thrusters"), "a rented ship can't be insured or customised")
+	ok(not g.purchases.insure(hal) and not g.purchases.refit.apply_paint(hal, "glacier") and g.ups.lock("laser") != "", "a rented ship can't be insured or customised")
 	ok(rent.lock(9, 1) != "", "one rental at a time")
 	var until := float(rent.active().until)
 	ok(rent.rent(hal, 1) and is_equal_approx(float(rent.active().until), until + rent.HOUR_S), "renting it again extends the rental")
@@ -5104,7 +5106,7 @@ func test_base_workshop():
 	var pid: int = hm.buy("paint")
 	var ws: Dictionary = hm.cells_of("workshop")[0]
 	ok(pid > 0 and float(g.S.credits) == 90000.0 and str(hm.cell(pid).wing) == "east" and int(hm.cell(pid).x) > int(ws.x), "the paint and mods bay costs 10,000 and joins the east wing past the workshop")
-	ok(hm.can_paint(), "and you can paint and mod at home")
+	ok(hm.can_paint(), "and you can paint at home")
 	ok(hm.cost_of("storage") == 4000.0 and hm.cost_of("ore") == 18000.0, "racks 4,000, the refinery 18,000")
 	var cr := float(g.S.credits)
 	hm.buy("storage")
@@ -6796,7 +6798,8 @@ func test_crafting_v26():
 		parts1 += int(g.S.stock[i])
 	ok(parts1 > parts0, "hulks and wrecks give parts for the bench")
 	# selling: basic blueprints only, at station fabricators
-	cr.st().bps.erase("mod_rate_1")
+	for n in [1, 2, 3]:
+		cr.st().bps.erase("mod_rate_%d" % n)
 	g.S.credits = 1000000.0
 	ok(cr.buy_lock("mod_rate_1", "workshop") != "", "blueprints are sold at station fabricators only")
 	ok(cr.buy("mod_rate_1", "station") and cr.has("mod_rate_1") and float(g.S.credits) < 1000000.0, "buy a basic blueprint at a fabricator")
@@ -6810,8 +6813,24 @@ func test_crafting_v26():
 	g.S.mods = {}
 	g.ship.compute()
 	var top0 := float(g.ship.st.top)
+	# the bench starts at Mk I, and a Mk II goes onto the Mk I that is fitted
+	cr.st().bench = 1
+	for n in [1, 2, 3]:
+		cr.st().bps.erase("mod_speed_%d" % n)
 	cr.unlock("mod_speed_2")
+	ok(cr.has("mod_speed_1") and not cr.has("mod_speed_3"), "a Mk II blueprint teaches the Mk I it is built on")
+	craft_fill(cr, cr.bp("mod_speed_1"))
+	ok(cr.craft("mod_speed_1", "ship"), "a ship's bench makes a Mk I")
+	cr.step(1000.0)
 	var b2: Dictionary = cr.bp("mod_speed_2")
+	craft_fill(cr, b2)
+	ok(cr.mk_cap("ship") == 1 and cr.mk_cap("station") == 2 and cr.lock("mod_speed_2", "ship") != "" and cr.lock("mod_speed_2", "station") == "" and cr.lock("mod_speed_2", "workshop").contains("arm"), "a ship's bench stops at Mk I, a fabricator at Mk II, your bench needs a second arm")
+	var arm: Dictionary = cr.bench_next()
+	for r in arm.mats:
+		g.S.stock[int(r)] = int(arm.mats[r])
+	g.S.credits = float(arm.cost)
+	ok(cr.bench_upgrade() and cr.bench_level() == 2 and float(g.S.credits) == 0.0 and int(g.S.stock[int(arm.mats.keys()[0])]) == 0, "a second arm costs credits and materials")
+	ok(not cr.bench_upgrade(), "no third arm without paying for it")
 	craft_fill(cr, b2)
 	ok(cr.lock("mod_speed_2", "galley") != "", "mods aren't made at a galley")
 	ok(cr.craft("mod_speed_2", "workshop"), "craft a speed mod at the workshop")
@@ -6819,36 +6838,52 @@ func test_crafting_v26():
 	for r in cr.mats_for(b2):
 		used = used and int(g.S.stock[int(r)]) == 0
 	ok(used, "crafting uses the materials")
-	ok(cr.mod_mk(hid, "speed") == 0 and not cr.current_job().is_empty(), "it takes bench time")
+	ok(cr.mod_mk(hid, "speed") == 1 and not cr.current_job().is_empty(), "it takes bench time")
 	cr.step(cr.craft_time(b2) + 0.5)
 	ok(cr.mod_mk(hid, "speed") == 2 and cr.current_job().is_empty(), "the mod is fitted when the job is done")
-	ok(absf(float(g.ship.st.top) / top0 - 1.04) < 0.001, "Mk II adds 4%% top speed (%.3f)" % (float(g.ship.st.top) / top0))
+	ok(absf(float(g.ship.st.top) / top0 - 1.08) < 0.001, "Mk II adds 8%% top speed (%.3f)" % (float(g.ship.st.top) / top0))
 	ok(cr.lock("mod_speed_1", "workshop").contains("already"), "a lower grade can't replace a better one")
 	cr.unlock("mod_speed_3")
 	craft_fill(cr, cr.bp("mod_speed_3"))
-	ok(cr.craft("mod_speed_3", "station"), "upgrade to Mk III at a station fabricator")
+	ok(not cr.craft("mod_speed_3", "station") and not cr.craft("mod_speed_3", "workshop"), "Mk III needs a bench with three arms")
+	cr.st().bench = 3
+	ok(cr.craft("mod_speed_3", "workshop"), "build it up to Mk III at home")
 	cr.step(1000.0)
-	ok(absf(Refit.mult(g.S, hid, "speed") - 1.05) < 0.0001, "Mk III is the best: +5%")
+	ok(absf(Refit.mult(g.S, hid, "speed") - 1.12) < 0.0001, "Mk III is the best: +12%")
 	g.S.mods = {str(hid): ["thrusters"]}
-	ok(absf(Refit.mult(g.S, hid, "speed") - 1.05) < 0.0001, "a bought refit mod and a crafted one don't stack")
+	ok(absf(Refit.mult(g.S, hid, "speed") - 1.12) < 0.0001, "a bought refit mod and a crafted one don't stack")
 	g.S.mods = {}
+	# the finish: a metal of your choice, and a second one for the metal alone
+	ok(cr.mod_fin(hid, "speed") == "titanium" and absf(Refit.mult(g.S, hid, "hull") - 1.04) < 0.0001, "titanium adds 4% hull to a Mk III")
+	ok(cr.lock("mod_speed_3", "workshop").contains("already"), "the same finish twice does nothing")
+	cr.pick_fin("cobalt")
+	var fm: Dictionary = cr.mats_for(cr.bp("mod_speed_3"))
+	ok(fm.size() == 1 and fm.has(cr.res_index("Cobalt")), "a new finish takes only its metal")
+	craft_fill(cr, cr.bp("mod_speed_3"))
+	ok(cr.craft("mod_speed_3", "workshop") and cr.remove_lock(hid, "speed") != "", "a mod on the bench can't be taken apart")
+	cr.step(1000.0)
+	ok(Refit.mult(g.S, hid, "hull") == 1.0 and absf(Refit.mult(g.S, hid, "turn") - 1.04) < 0.0001 and absf(Refit.mult(g.S, hid, "speed") - 1.12) < 0.0001, "cobalt swaps the hull for agility")
+	cr.pick_fin("titanium")
 	# slots: class S has two
 	craft_fill(cr, cr.bp("mod_mining_1"))
 	ok(cr.craft("mod_mining_1", "workshop"), "a second mod on another stat")
 	cr.step(1000.0)
 	craft_fill(cr, cr.bp("mod_rate_1"))
 	ok(cr.slots(hid) == 2 and cr.lock("mod_rate_1", "workshop").contains("slots"), "slots are limited: no third mod on a small hull")
-	ok(cr.remove_mod(hid, "mining") and cr.lock("mod_rate_1", "workshop") == "", "scrapping a mod frees its slot")
+	var steel0 := int(g.S.stock[cr.res_index("Steel")])
+	ok(cr.remove_mod(hid, "mining") and cr.lock("mod_rate_1", "workshop") == "", "taking a mod apart frees its slot")
+	ok(int(g.S.stock[cr.res_index("Steel")]) == steel0 + 2, "and gives back half of what it took")
 	var dps0: float = g.ship.gun_dps(g.ship.guns(), "fighter")
 	var cap0 := int(g.ship.st.cap)
 	ok(cr.craft("mod_rate_1", "workshop"), "craft a fire-control tune")
 	cr.step(1000.0)
-	ok(absf(g.ship.gun_dps(g.ship.guns(), "fighter") / maxf(0.001, dps0) - 1.03) < 0.001, "Mk I fire rate: +3% gun output")
+	ok(absf(g.ship.gun_dps(g.ship.guns(), "fighter") / maxf(0.001, dps0) - 1.05) < 0.001, "Mk I fire rate: +5% gun output")
 	ok(int(g.ship.st.cap) == cap0, "a stat you didn't mod stays put")
 	var capped := true
 	for stat in ["rate", "speed", "turn", "regen", "cargo", "mining", "hull", "guns"]:
-		capped = capped and Refit.mult(g.S, hid, stat) <= 1.0501
-	ok(capped, "no stat goes past +5% from mods")
+		capped = capped and Refit.mult(g.S, hid, stat) <= 1.1601
+	ok(capped, "no stat goes past +12% from a mod and what finishes add")
+	ok(["speed", "cargo", "guns", "rate", "mining"].all(func(s): return Refit.finish_k(g.S, hid, s) == 0.0), "finishes only touch hull, agility and shields: the rest multiplies with ship upgrades")
 	var big := -1
 	for i in range(g.db.data.HULLS.size()):
 		if str(g.db.hull(i).get("cls", "")) == "L":
@@ -6864,16 +6899,40 @@ func test_crafting_v26():
 	var n_checks := 0
 	for b in cr.bps():
 		for c in by_cls:
-			var sp: float = cr.shop_price(b, int(by_cls[c]))
+			var sp: float = cr.shop_price(b)
 			if sp <= 0.0:
 				continue
 			n_checks += 1
 			var r: float = cr.cost_ratio(b, int(by_cls[c]))
 			if r < 0.6 or r > 0.9:
 				bad.append("%s %s %.2f" % [str(b.key), c, r])
-	ok(n_checks >= 100 and bad.is_empty(), "making costs 60-90%% of buying (%d checks) %s" % [n_checks, str(bad)])
-	ok(absf(cr.shop_price(cr.bp("mod_speed_2"), hid) - g.purchases.refit.mod_price(hid)) < 0.01 and cr.shop_price(cr.bp("mun_missile")) == 2.0 * g.pilot.MISSILE_PRICE, "shop equivalents are the refit mod and missile prices")
+	ok(n_checks >= 50 and bad.is_empty(), "making costs 60-90%% of buying (%d checks) %s" % [n_checks, str(bad)])
+	ok(cr.shop_price(cr.bp("mod_speed_2")) == 0.0 and cr.shop_price(cr.bp("mun_missile")) == 2.0 * g.pilot.MISSILE_PRICE, "nobody sells mods; missiles compare with the shop's price")
 	ok(cr.of_kind("weapon").all(func(b): return cr.shop_price(b) == 0.0 and g.personal.WEAPONS[str(b.gun)].get("rare", false)), "unique weapons are craft-only")
+	# an older save: mods without a finish keep their grade, and the bench theirs
+	var olds := {"credits": 1.0, "worlds": g.S.worlds, "crafting": {"bps": {}, "fitted": {"0": {"speed": 3}}, "queue": []}}
+	g.stores.migrate(olds, 9)
+	ok(int(olds.crafting.bench) == 3 and int(olds.crafting.fitted["0"].speed) == 3, "an older save with a Mk III keeps a bench that makes them")
+	# ---- taking gear apart
+	g.gear.rack().clear()
+	g.gear.rack().append_array([{"key": "rifle", "r": 2}, {"key": "arc9", "r": 0}])
+	g.personal.grant("legs", "marine")
+	g.personal.grant("helmet", "ram")
+	var ids: Array = cr.apart.items("ship").map(func(q): return str(q.id))
+	ok(ids.has("gun:ship:0") and not ids.has("gun:ship:1") and ids.has("suit:legs:marine"), "spare guns and armour can go in, a boss's gun can't")
+	var worth_bad := []
+	for q in cr.apart.items("ship"):
+		var v := 0.0
+		for r in q.back:
+			v += float(g.db.res(int(r)).value) * int(q.back[r])
+		if not q.suit.is_empty() and v > maxf(60.0, 0.31 * float(g.personal.catalogue(str(q.suit.keys()[0]))[q.suit.values()[0]].price)):
+			worth_bad.append(q.id)
+	ok(worth_bad.is_empty(), "armour never gives back more than a share of its price %s" % str(worth_bad))
+	var mach := int(g.S.stock[cr.res_index("Machinery")])
+	ok(cr.apart.take("gun:ship:0", "ship") and g.gear.rack().size() == 1 and int(g.S.stock[cr.res_index("Machinery")]) > mach, "taking a gun apart uses it up and gives materials")
+	var horns: int = cr.loot_have("horn")
+	ok(cr.apart.take("suit:helmet:ram", "ship") and not g.personal.owns("helmet", "ram") and cr.loot_have("horn") == horns + 3, "hide armour gives half its hides back")
+	g.gear.rack().clear()
 	# ---- unique weapons
 	cr.unlock("gun_caromel")
 	craft_fill(cr, cr.bp("gun_caromel"))
@@ -7037,6 +7096,9 @@ func test_crafting_v26():
 	var tabs_ok := true
 	for tb in bench.kiosk_tabs():
 		bench.pick_tab(str(tb[0]))
+		if str(tb[0]) == "apart":
+			g.gear.rack().append({"key": "smg", "r": 0})
+			bench.rebuild()
 		var shown: Array = bench.box.find_children("*", "Button", true, false).filter(func(q): return q.has_meta("bp"))
 		tabs_ok = tabs_ok and not shown.is_empty() and bench.view != null and bench.pick != ""
 	ok(tabs_ok and bench.kiosk_tabs().size() >= 4, "every page of the bench shows cards and the piece in the middle")

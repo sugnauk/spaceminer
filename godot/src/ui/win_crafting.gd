@@ -3,6 +3,8 @@ extends RefCounted
 ## galley, ship's bench, station or city fabricator). Blueprints on the left
 ## as picture cards, the piece turning in the middle with what it changes,
 ## its materials and BUILD on the right, the queue along the bottom.
+## Mods also have their finish metal to pick, and your own bench's next arm
+## to buy. The Take apart page lists spare guns and armour instead.
 ## Blueprints you don't have are listed too, dimmed, with where they come
 ## from (and a price at a fabricator). The data and rules are in
 ## src/careers/crafting.gd.
@@ -16,7 +18,7 @@ const Refit := preload("res://src/core/refit.gd")
 
 const STAT_NAMES := {"rate": "Gun fire rate", "speed": "Top speed", "turn": "Agility", "regen": "Shield recharge", "cargo": "Cargo space", "mining": "Mining power", "hull": "Hull strength"}
 const MK := ["", "Mk I", "Mk II", "Mk III"]
-const BAR_FULL := 0.06           # the bonus that fills a mod's bar
+const BAR_FULL := 0.12           # the bonus that fills a mod's bar
 
 class Bench extends CharPanels.Base:
 	var ctx := "workshop"
@@ -26,6 +28,7 @@ class Bench extends CharPanels.Base:
 	var jobs := []                # live queue tiles: [label, bar]
 	var queue_n := -1
 	var view = null
+	var sure := ""                # what a second press takes apart
 
 	func _init(game, r, c := "workshop"):
 		ctx = c
@@ -58,6 +61,7 @@ class Bench extends CharPanels.Base:
 	func pick_tab(id: String):
 		picks[tab] = pick
 		tab = id
+		sure = ""
 		pick = str(picks.get(id, ""))
 		rebuild()
 
@@ -129,7 +133,7 @@ class Bench extends CharPanels.Base:
 	func state_of(b: Dictionary) -> Array:
 		var key := str(b.key)
 		if str(b.kind) == "mod" and cr().mod_mk(int(g.S.hull_id), str(b.stat)) >= int(b.mk):
-			return ["Fitted", Style.CYAN]
+			return ["Fitted  ·  " + _fin_name(b), Style.CYAN] if cr().mod_mk(int(g.S.hull_id), str(b.stat)) == int(b.mk) and _fin_name(b) != "" else ["Fitted", Style.CYAN]
 		if cr().queued(key) and str(b.kind) != "munition" and str(b.kind) != "meal":
 			return ["Building", Style.CYAN]
 		if not cr().has(key):
@@ -139,12 +143,26 @@ class Bench extends CharPanels.Base:
 			return ["Ready", Style.GOOD]
 		if lock.begins_with("Short of") or lock.begins_with("Needs"):
 			return ["Needs ingredients" if str(b.kind) == "meal" else "Needs materials", Style.BAD]
+		if str(b.kind) == "mod" and int(b.mk) > cr().mk_cap(ctx):
+			return ["Needs another arm" if ctx == "workshop" else "Not at this bench", Style.WARN]
+		if lock.contains("slots are full"):
+			return ["No free slot", Style.WARN]
 		return ["Owned" if lock.contains("already") or lock.begins_with("Already") else "Locked", Style.DIM]
 
+	## The metal of the mod that is on for a stat ("" with none).
+	func _fin_name(b: Dictionary) -> String:
+		return str(Refit.FINISHES.get(cr().mod_fin(int(g.S.hull_id), str(b.stat)), {}).get("name", ""))
+
 	func card(b: Dictionary, w: float) -> Button:
+		var st := state_of(b)
+		var sub: String = MK[int(b.mk)] + "  ·  " if str(b.kind) == "mod" else ""
+		return tile(str(b.key), title_of(b), sub + str(st[0]), st[1], picture(b, _pic_px()), cr().has(str(b.key)), w)
+
+	func _pic_px() -> Vector2:
+		return Vector2(44, 44) if g.touch else Vector2(64, 50)
+
+	func tile(key: String, title: String, sub: String, sub_col: Color, pic: Control, owned: bool, w: float) -> Button:
 		var ui = g.ui
-		var key := str(b.key)
-		var owned: bool = cr().has(key)
 		var c := Button.new()
 		c.focus_mode = Control.FOCUS_NONE
 		c.custom_minimum_size = Vector2(w, 58)
@@ -153,13 +171,13 @@ class Bench extends CharPanels.Base:
 			c.add_theme_stylebox_override(k, Kiosk.bar("sel" if on or k != "normal" else "line", Style.ACCENT if on else Style.NEON))
 		c.pressed.connect(func():
 			pick = key
+			sure = ""
 			g.audio.play("tick", Vector2.ZERO)
 			rebuild())
 		var h := HBoxContainer.new()
 		h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 4)
 		h.add_theme_constant_override("separation", 8)
 		h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var pic := picture(b, Vector2(44, 44) if g.touch else Vector2(64, 50))
 		if not owned:
 			pic.modulate = Color(0.45, 0.6, 0.7, 0.45)
 		h.add_child(pic)
@@ -168,14 +186,12 @@ class Bench extends CharPanels.Base:
 		v.alignment = BoxContainer.ALIGNMENT_CENTER
 		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var nm: Label = ui.lbl(title_of(b), 8, Style.WHITE if owned else Style.DIM)
+		var nm: Label = ui.lbl(title, 8, Style.WHITE if owned else Style.DIM)
 		nm.add_theme_font_override("font", ui.ui_bold)
 		nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		nm.clip_text = true
-		var st := state_of(b)
-		var sub: String = MK[int(b.mk)] + "  ·  " if str(b.kind) == "mod" else ""
 		v.add_child(nm)
-		v.add_child(ui.lbl(sub + str(st[0]), 8, st[1]))
+		v.add_child(ui.lbl(sub, 8, sub_col))
 		h.add_child(v)
 		c.add_child(h)
 		c.set_meta("bp", key)
@@ -183,9 +199,13 @@ class Bench extends CharPanels.Base:
 
 	## A still picture of a blueprint's item.
 	func picture(b: Dictionary, px: Vector2) -> Control:
-		var m: String = cr().model(b)
-		if m == "" and not cr().suit_of(b).is_empty():
-			return ItemView.new(g, "", cr().suit_of(b), px, false)
+		return still(cr().model(b), cr().suit_of(b), px)
+
+	func still(m: String, suit: Dictionary, px: Vector2) -> Control:
+		if m == "" and not suit.is_empty():
+			return ItemView.new(g, "", suit, px, false)
+		if m.begins_with("vx_gun_") and Style.gun_pic(m.trim_prefix("vx_gun_")) != null:
+			return g.ui.vicon(Style.gun_pic(m.trim_prefix("vx_gun_")), px)
 		if m != "" and g.get("vworld") != null and g.vworld != null:
 			return g.ui.vicon(g.vworld.thumb(m, Vector2i(int(px.x), int(px.y)), -0.4), px)
 		var ic: TextureRect = Style.icon_rect("inventory", 3, Style.CYAN)
@@ -200,17 +220,17 @@ class Bench extends CharPanels.Base:
 		view = null
 		queue_n = cr().st().queue.size()
 		heading("GALLEY" if ctx == "galley" else "CRAFTING BENCH", "%s  ·  %s  ·  %s CR" % [str(cr().CTX_NAMES.get(ctx, ctx)), str(g.db.hull(int(g.S.hull_id)).name), g.fmt(float(g.S.credits))])
+		if tab == "apart":
+			build_apart()
+			build_queue()
+			return
 		var list := cards()
 		var b: Dictionary = cr().bp(pick)
 		if b.is_empty() or str(cr().KIND_TAB.get(str(b.kind), "")) != tab:
 			b = list[0] if not list.is_empty() else {}
 			pick = str(b.get("key", ""))
-		var side := clampf(g.get_viewport().get_visible_rect().size.x * 0.25, 150.0, 300.0)
-		var cols := HBoxContainer.new()
-		cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		cols.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		cols.add_theme_constant_override("separation", 12)
-		box.add_child(cols)
+		var side := _side()
+		var cols := _cols()
 		var left := _column(cols, side)
 		for c in list:
 			var cd := card(c, side - 14.0)
@@ -222,16 +242,40 @@ class Bench extends CharPanels.Base:
 			var hidden: int = cr().parts().size() - list.size()
 			if hidden > 0:
 				left.add_child(g.ui.wrap_lbl("%d more need materials you haven't found yet" % hidden, 8, Style.DIM, side - 20.0))
-		var mid := VBoxContainer.new()
-		mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		mid.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		cols.add_child(mid)
+		var mid := _mid(cols)
 		if b.is_empty():
 			mid.add_child(g.ui.lbl("Nothing to make here yet.", 8, Style.DIM))
 		else:
 			build_piece(mid, b)
-			build_side(_column(cols, side), b, side - 14.0)
+			var right := _column(cols, side)
+			build_side(right, b, side - 14.0)
+			if tab == "mods" and ctx == "workshop":
+				bench_box(right, side - 14.0)
 		build_queue()
+
+	func _side() -> float:
+		return clampf(g.get_viewport().get_visible_rect().size.x * 0.25, 150.0, 300.0)
+
+	func _cols() -> HBoxContainer:
+		var cols := HBoxContainer.new()
+		cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		cols.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cols.add_theme_constant_override("separation", 12)
+		box.add_child(cols)
+		return cols
+
+	func _mid(cols: HBoxContainer) -> VBoxContainer:
+		var mid := VBoxContainer.new()
+		mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		mid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		cols.add_child(mid)
+		return mid
+
+	func _view(m: String, suit: Dictionary):
+		view = ItemView.new(g, m, suit, Vector2(80, 50) if g.touch else Vector2(120, 90))
+		view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		return view
 
 	## A column that scrolls by itself.
 	func _column(host: Control, w: float) -> VBoxContainer:
@@ -256,13 +300,11 @@ class Bench extends CharPanels.Base:
 		if str(b.kind) == "meal":
 			var fd: Dictionary = g.personal.FOODS.get(str(b.food), {})
 			desc = g.personal.food_text(fd) + " on foot for %d minutes." % int(fd.get("mins", 0))
-		v.add_child(para(desc, Style.DIM))
+		if str(b.kind) != "mod" or not g.touch:      # the bars say it
+			v.add_child(para(desc, Style.DIM))
 		if str(b.kind) == "mod":
 			v.add_child(grades(b))
-		view = ItemView.new(g, cr().model(b), cr().suit_of(b) if cr().model(b) == "" else {}, Vector2(80, 50) if g.touch else Vector2(120, 90))
-		view.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		v.add_child(view)
+		v.add_child(_view(cr().model(b), cr().suit_of(b) if cr().model(b) == "" else {}))
 		match str(b.kind):
 			"mod":
 				mod_stats(v, b)
@@ -287,18 +329,16 @@ class Bench extends CharPanels.Base:
 			var txt: String = MK[int(q.mk)] + ("  fitted" if int(q.mk) == on else "")
 			var bt: Button = g.ui.btn(txt, func():
 				pick = key
+				sure = ""
 				rebuild(), false, "" if cr().has(key) else "No blueprint yet", 8)
 			bt.add_theme_stylebox_override("normal", Style.tab_line(Style.ACCENT, key == pick))
 			bt.add_theme_color_override("font_color", Style.ink_on(Style.ACCENT) if key == pick else (Style.TEXT if cr().has(key) else Style.DIM))
 			h.add_child(bt)
 		return h
 
-	func mod_stats(v: VBoxContainer, b: Dictionary):
+	## One stat of your ship from its mods: now, and with this mod on.
+	func gain_row(stat: String, now: float, then: float) -> HBoxContainer:
 		var ui = g.ui
-		var hid := int(g.S.hull_id)
-		var stat := str(b.stat)
-		var now := Refit.mult(g.S, hid, stat) - 1.0
-		var then := float(Refit.CRAFT_GRADES[int(b.mk)])
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 10)
 		var nm: Label = ui.lbl(str(STAT_NAMES.get(stat, stat)), 8, Style.TEXT)
@@ -306,25 +346,82 @@ class Bench extends CharPanels.Base:
 		h.add_child(nm)
 		var bar := Gain.new()
 		bar.now = now / BAR_FULL
-		bar.then = then / BAR_FULL
+		bar.then = maxf(then, now) / BAR_FULL
 		bar.custom_minimum_size = Vector2(60, 9)
 		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		h.add_child(bar)
-		h.add_child(ui.lbl("+%d%%  to  " % roundi(now * 100.0) if now > 0.0 and then > now else "", 8, Style.DIM))
-		h.add_child(ui.lbl("+%d%%" % roundi(maxf(then, now) * 100.0), 8, Style.GOOD if then > now else Style.TEXT))
-		v.add_child(h)
-		if then <= now and cr().mod_mk(hid, stat) < int(b.mk):
-			v.add_child(para("The mod you bought already gives +%d%%. The two don't stack, so this one would add nothing." % roundi(now * 100.0), Style.WARN))
+		var same := absf(then - now) < 0.0005
+		h.add_child(ui.lbl("" if now <= 0.0 or same else "+%d%%  to  " % roundi(now * 100.0), 8, Style.DIM))
+		h.add_child(ui.lbl("+%d%%" % roundi(then * 100.0), 8, Style.TEXT if same else (Style.GOOD if then > now else Style.BAD)))
+		return h
+
+	func mod_stats(v: VBoxContainer, b: Dictionary):
+		var ui = g.ui
+		var hid := int(g.S.hull_id)
+		var stat := str(b.stat)
+		var was: int = cr().mod_mk(hid, stat)
+		# the ship's mods with this one on, in the finish that is picked
+		var on: bool = was > int(b.mk)
+		var S2 := {"mods": g.S.get("mods", {}), "crafting": {"fitted": (cr().st().fitted as Dictionary).duplicate(true), "finish": (cr().st().finish as Dictionary).duplicate(true)}}
+		if not on:
+			for k in [["fitted", int(b.mk)], ["finish", cr().fin()]]:
+				if not S2.crafting[k[0]].has(str(hid)):
+					S2.crafting[k[0]][str(hid)] = {}
+				S2.crafting[k[0]][str(hid)][stat] = k[1]
+		var rows: Array = [stat]
+		for f in Refit.FINISHES:
+			var fs := str(Refit.FINISHES[f].stat)
+			if not rows.has(fs) and (absf(Refit.mult(g.S, hid, fs) - Refit.mult(S2, hid, fs)) > 0.0005):
+				rows.append(fs)
+		for s in rows:
+			v.add_child(gain_row(str(s), Refit.mult(g.S, hid, str(s)) - 1.0, Refit.mult(S2, hid, str(s)) - 1.0))
+		if on:
+			v.add_child(para("A better one is fitted already.", Style.DIM))
+		else:
+			finishes(v, b)
+			if was < int(b.mk) and Refit.mult(S2, hid, stat) <= Refit.mult(g.S, hid, stat) + 0.0005:
+				v.add_child(para("A mod you bought long ago already gives as much here. The two don't stack.", Style.WARN))
 		# the craft slots of the ship you fly
 		var fit: Dictionary = cr().fitted(hid)
 		var f := Page.flow()
 		f.add_child(ui.lbl("Mod slots on your %s  %d / %d" % [str(g.db.hull(hid).name), fit.size(), cr().slots(hid)], 8, Style.CYAN))
 		for s in fit:
 			var s2: String = s
-			f.add_child(ui.btn("%s %s   ×" % [str(STAT_NAMES.get(s2, s2)), MK[int(fit[s2])]], func():
-				cr().remove_mod(hid, s2)
-				rebuild(), false, "Scrap it to free the slot. Nothing comes back.", 8))
+			var id := "mod:" + s2
+			var no: String = cr().remove_lock(hid, s2)
+			var bt: Button = ui.btn("Press again to take it apart" if sure == id else "%s %s   ×" % [str(STAT_NAMES.get(s2, s2)), MK[int(fit[s2])]], func():
+				if sure == id:
+					sure = ""
+					cr().remove_mod(hid, s2)
+				else:
+					sure = id
+				rebuild(), no != "", no if no != "" else "Take it apart to free the slot. You get back " + cr().apart.text(cr().apart.mod_yield(hid, s2)), 8)
+			if sure == id:
+				bt.add_theme_color_override("font_color", Style.WARN)
+			f.add_child(bt)
+		v.add_child(f)
+
+	## The metal the mod is finished in: three buttons, the picked one lit.
+	func finishes(v: VBoxContainer, b: Dictionary):
+		var ui = g.ui
+		var hid := int(g.S.hull_id)
+		var f := Page.flow()
+		f.add_child(ui.lbl("Finish: ", 8, Style.CYAN))
+		for k in Refit.FINISHES:
+			var key: String = k
+			var d: Dictionary = Refit.FINISHES[key]
+			var on: bool = key == cr().fin()
+			var need: int = cr().finish_n(key, int(b.mk), hid)
+			var have: int = cr().have(cr().res_index(str(d.res)))
+			var bt: Button = ui.btn(str(d.name) if g.touch else "%s  +%d%% %s" % [str(d.name), roundi(float(Refit.FINISH_GRADES[int(b.mk)]) * 100.0), str(d.what)], func():
+				cr().pick_fin(key)
+				g.audio.play("tick", Vector2.ZERO)
+				rebuild(), false, "Takes %d %s, you have %s. It does this on any mod." % [need, str(d.res), g.fmt(float(have))], 8)
+			bt.set_meta("finish", key)
+			bt.add_theme_stylebox_override("normal", Style.tab_line(Style.ACCENT, on))
+			bt.add_theme_color_override("font_color", Style.ink_on(Style.ACCENT) if on else (Style.TEXT if have >= need else Style.DIM))
+			f.add_child(bt)
 		v.add_child(f)
 
 	## What the racks and guns hold, and what fires next.
@@ -402,7 +499,12 @@ class Bench extends CharPanels.Base:
 					v.add_child(ui.wrap_lbl(bl, 8, Style.DIM, w))
 			return
 		var lock: String = c.lock(key, ctx)
-		var go := Kiosk.action_bar(g, "Cook it" if str(b.kind) == "meal" else "Build it", func():
+		var word := "Cook it" if str(b.kind) == "meal" else "Build it"
+		if c.refinish(b, int(g.S.hull_id)):
+			word = "Change the finish"
+		elif str(b.kind) == "mod" and int(b.mk) > 1:
+			word = "Build onto your " + MK[int(b.mk) - 1]
+		var go := Kiosk.action_bar(g, word, func():
 			c.craft(key, ctx)
 			rebuild(), Style.ACCENT, Kiosk.key_for(g, "accept") if lock == "" else "", true, lock != "", lock)
 		go.set_meta("lit", true)
@@ -427,6 +529,81 @@ class Bench extends CharPanels.Base:
 			v.add_child(ui.btn("Have my plants make the parts", func():
 				g.goals.set_goal("gear:" + key, true)
 				g.notify("Your plants on Auto now work towards the %s." % str(b.name), Style.GOLD), false, "Plants on Auto refine what is missing", 8))
+
+	## Your own bench: what it builds up to and the next arm.
+	func bench_box(v: VBoxContainer, w: float):
+		var c = cr()
+		var ui = g.ui
+		var next: Dictionary = c.bench_next()
+		v.add_child(ui.spacer(4))
+		v.add_child(ui.header("Your bench"))
+		v.add_child(ui.wrap_lbl("%d arm%s: builds up to %s mods." % [c.bench_level(), "" if c.bench_level() == 1 else "s", MK[c.bench_level()]], 8, Style.TEXT, w))
+		if next.is_empty():
+			return
+		for r in next.mats:
+			v.add_child(mat_row(Page.res_pic(g, int(r), 24.0), str(g.db.res(int(r)).name), c.have(int(r)), int(next.mats[r]), w))
+		var no: String = c.bench_lock()
+		var bt := Kiosk.action_bar(g, "Fit another arm  %s CR" % g.fmt(float(next.cost)), func():
+			c.bench_upgrade()
+			rebuild(), Style.ACCENT, "", true, no != "", no if no != "" else "Opens %s mods" % MK[c.bench_level() + 1])
+		bt.set_meta("arm", true)
+		v.add_child(bt)
+		v.add_child(ui.wrap_lbl(no if no != "" else "Opens %s mods" % MK[c.bench_level() + 1], 8, Style.DIM, w))
+
+	# ------------------------------------------------------------ take apart
+
+	func build_apart():
+		var ui = g.ui
+		var ap = cr().apart
+		var side := _side()
+		var cols := _cols()
+		var left := _column(cols, side)
+		var list: Array = ap.items(ctx)
+		var it := {}
+		for q in list:
+			if str(q.id) == pick:
+				it = q
+		if it.is_empty() and not list.is_empty():
+			it = list[0]
+		pick = str(it.get("id", ""))
+		for q in list:
+			left.add_child(tile(str(q.id), str(q.name), str(q.where), Style.DIM, still(str(q.model), q.suit, _pic_px()), true, side - 14.0))
+		var mid := _mid(cols)
+		if it.is_empty():
+			mid.add_child(para("You have no spare guns or armour to take apart. What you wear or carry ready is safe, and so is anything won from a named boss.", Style.DIM))
+			return
+		var nm: Label = ui.lbl(str(it.name), 16, Color.WHITE)
+		nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		mid.add_child(nm)
+		mid.add_child(para("%s. Taking it apart is for good." % str(it.where), Style.DIM))
+		mid.add_child(_view(str(it.model), it.suit))
+		var w := side - 14.0
+		var v := _column(cols, side)
+		v.add_child(ui.header("You get back"))
+		for k in it.loot:
+			v.add_child(gain_mat(Style.icon_rect(str(g.loadout.LOOT.get(str(k), {}).get("icon", "gem")), 2, Style.CYAN), g.loadout.item_name(str(k)), int(it.loot[k]), w))
+		for r in it.back:
+			v.add_child(gain_mat(Page.res_pic(g, int(r), 24.0), str(g.db.res(int(r)).name), int(it.back[r]), w))
+		v.add_child(ui.spacer(4))
+		var id := str(it.id)
+		var again := sure == id
+		var go := Kiosk.action_bar(g, "Sure? Press again" if again else "Take it apart", func():
+			if sure == id:
+				sure = ""
+				ap.take(id, ctx)
+			else:
+				sure = id
+			rebuild(), Style.WARN if again else Style.ACCENT, Kiosk.key_for(g, "accept"), true, false, "")
+		go.set_meta("lit", true)
+		go.set_meta("apart", true)
+		build_btn = go
+		v.add_child(go)
+		v.add_child(ui.wrap_lbl("Fitted ship mods come apart on the Ship mods page.", 8, Style.DIM, w))
+
+	func gain_mat(pic: Control, nm: String, n: int, w: float) -> HBoxContainer:
+		var h := mat_row(pic, nm, 1, 1, w)
+		(h.get_child(2) as Label).text = "+%d" % n
+		return h
 
 	var build_btn: Button = null
 
