@@ -72,7 +72,7 @@ func _init(game, r):
 	hint = HBoxContainer.new()
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint.add_theme_constant_override("separation", 6)
-	for part in [["move", "walk"], ["interact", "buy or use"], ["LIFTS", "west end of every floor: other floors and the hangar"] if room.FLOORS.size() > 1 else ["LIFTS", "at your dock: your ship"]]:
+	for part in [["move", "walk"], ["interact", "buy or use"], ["LIFTS", str(room.lift_hint) if "lift_hint" in room else "west end of every floor: other floors and the hangar"]]:
 		var kc := key_chip(part[0], Style.NEON)
 		if part[0] != "LIFTS":
 			kc.set_meta("action", part[0])

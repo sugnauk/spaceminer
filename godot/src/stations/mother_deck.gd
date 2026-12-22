@@ -11,6 +11,7 @@ const Plans := preload("res://src/stations/mother_plans.gd")
 const Desk := preload("res://src/stations/mother_desk.gd")
 const MotherItems := preload("res://src/stations/mother_items.gd")
 const PARK := 150.0             # a parked ship is drawn no longer than this
+const DAIS_Z := 6.0             # the admiral's step
 const DECK_TINT := Color(0, 0, 0, 1)
 
 ## Shops aboard trade under the fleet's own names.
@@ -27,6 +28,7 @@ const GUARDS := {"concord": "vx_chr_guard", "vharr": "vx_chr_husk", "rust": "vx_
 const MIX := {"concord": {"guard": 0.34, "crew": 0.3, "helmet": 0.05, "bot": 0.1, "size": 1.0},
 	"vharr": {"guard": 0.78, "crew": 0.02, "helmet": 0.7, "bot": 0.0, "size": 1.0},
 	"rust": {"guard": 0.3, "crew": 0.36, "helmet": 0.25, "bot": 0.06, "size": 1.0}}
+const LAMP_K := {"concord": 0.9, "vharr": 1.0, "rust": 0.72}
 const GLOW := {"concord": Color(0.3, 0.9, 1.0), "vharr": Color(1.0, 0.18, 0.28), "rust": Color(1.0, 0.5, 0.15)}
 
 var fac := "concord"
@@ -48,6 +50,7 @@ func pick_region(o: Dictionary, args: Array):
 	super(o, args)
 	rs = rs.duplicate()
 	rs["crowd"] = MIX[fac]
+	lamp_k *= float(LAMP_K[fac])
 	rs["sub"] = str(o.get("sub", ""))
 
 func make_plan() -> Dictionary:
@@ -202,18 +205,26 @@ func _place(kind: String, p: Vector2, k):
 		"map":
 			add_prop("vx_int_screen", p + Vector2(0, -4), HALL_SLOT, 0.0, Vector2.ZERO)
 		"helm":
-			add_prop(md("helm"), p, HALL_SLOT, PI * 0.5, Vector2(24, 46))
+			add_prop(md("helm"), p, HALL_SLOT, 0.0, Vector2(24, 46))
 			glow(p, 60.0, Color(gl.r, gl.g, gl.b, 0.3))
 			add_spot("watch", p + Vector2(-22, 0), 0.0, 1)
 		"admiral":
-			add_prop(md("dais"), p, HALL_SLOT, 0.0)
+			add_static(md("dais"), p, HALL_SLOT, 0.0, 0.5, -8000.0)
 			add_prop(md("chair"), p + Vector2(-16, 0), HALL_SLOT, 0.0, Vector2(18, 18), DAIS_Z)
-			admiral = p + Vector2(10, 4)
+			admiral = p + Vector2(17, 8)
 			solids.append(Rect2(admiral - Vector2(7, 6), Vector2(14, 12)))
 			add_display(admiral + Vector2(0, 12), {"kind": "admiral", "key": ""}, 0, "none", 0.0, 0.0, false, Vector2.ZERO)
 			lamp(p + Vector2(0, 26))
 
-const DAIS_Z := 6.0
+const MAP := {"table": ["desk", "War table"], "admiral": ["desk", "The admiral"], "harbour": ["desk", "Harbour master"], "board": ["desk", "Job board"],
+	"core": ["service", "Engine core"], "rail_gun": ["service", "Broadside gun"]}
+
+func map_pois(f: int) -> Array:
+	var out: Array = []
+	for m in deck.marks:
+		if int(m[1]) == f and MAP.has(m[0]):
+			out.append({"p": at(f, m[2], m[3]) + Vector2(0, T), "kind": MAP[m[0]][0], "name": MAP[m[0]][1], "minor": MAP[m[0]][0] == "service"})
+	return out
 
 # ------------------------------------------------------------------- moving
 
@@ -242,7 +253,7 @@ func draw_more(v):
 	if admiral != Vector2.INF and visible_at(admiral, 60.0):
 		var d: Vector2 = player.p - admiral
 		var face := d.angle() if d.length() < 90.0 else 0.0
-		v.put(_admiral_model(), admiral, face, 1.08, tint(HALL_SLOT), DAIS_Z, admiral.y + 0.2)
+		v.put(_admiral_model(), admiral, face, 1.3, tint(HALL_SLOT), DAIS_Z, admiral.y + 0.2)
 
 func _admiral_model() -> String:
 	return {"concord": "vx_foe_guard_boss_idle", "vharr": "vx_foe_husk_boss_idle", "rust": "vx_foe_rust_boss_idle"}[fac]

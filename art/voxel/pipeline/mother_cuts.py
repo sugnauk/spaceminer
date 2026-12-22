@@ -17,8 +17,14 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import numpy as np  # noqa: E402
 
+import voxlib as V  # noqa: E402
+
 DECK = 9                 # the harbour deck, in the models' voxels
 SQUASH = 0.14
+# under the deck lamps the citadel's ivory burns out, so its hull is
+# a tone down; so is the hive's red, which would shout over the street
+DULL = {"concord": {"ivory": "ter_conc", "ivory2": "ore_grey", "gold": "brass"},
+        "vharr": {"red": "war_red2"}}
 
 
 def cut(kind, f):
@@ -44,6 +50,8 @@ def cut(kind, f):
         out[:, :, z][last] = roof[last]
     low = (h > 0) & (h <= DECK)
     out[:, :, DECK - 1][low & (h == DECK)] = roof[low & (h == DECK)]
+    for x, y in DULL.get(f, {}).items():
+        out[out == V.M[x]] = V.M[y]
     b.g[:] = out
     b.export("vx_cut_%s_%s" % (kind, f))
     print(kind, f, "done, top", top)

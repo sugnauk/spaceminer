@@ -1,0 +1,11 @@
+{
+ "name": "vx_md_vharr_holo",
+ "voxel": 1.5,
+ "w": 58,
+ "h": 32,
+ "pad": 1,
+ "depth": 18,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

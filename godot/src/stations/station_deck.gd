@@ -97,6 +97,7 @@ static func chart(shape_: String, dock: int, closed: Array, kit_ := "") -> Dicti
 func make_plan() -> Dictionary:
 	shape = shape_of(g, region, int(opts.get("wi", g.S.current)))
 	plan = Plans.PLANS[shape]
+	lift_hint = "at your dock: your ship; press M for the map"
 	for r in plan.rows:
 		row_of.append(r)
 	tower = Vector2(plan.tower[0], plan.tower[1])

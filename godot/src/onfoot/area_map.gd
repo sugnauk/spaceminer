@@ -84,7 +84,9 @@ func kind_of(n: Node) -> String:
 	if path.ends_with("stations/derelict.gd"):
 		return "derelict"
 	if path.ends_with("stations/exchange.gd") or path.ends_with("stations/station_deck.gd"):
-		return "exchange"
+		return "exchange"      # shares its map with the hangar below
+	if n.has_method("make_plan"):
+		return "deck"          # walks on tile grids: stations/deck_room.gd
 	if path.ends_with("stations/hangar.gd"):
 		return "hangar"
 	if path.ends_with("stations/sales_hall.gd"):
@@ -111,6 +113,14 @@ func current() -> Dictionary:
 	match k:
 		"exchange", "hangar":
 			info = _station(n, k)
+		"deck":
+			info = _one(n, "deck", func(): return {})
+			if (info.floors[0] as Dictionary).is_empty():
+				info.floors.clear()
+				for f in range(n.FLOORS.size()):
+					info.floors.append(_deck_floor(n, f))
+			info.title = str(n.opts.get("label", "STATION")).to_upper()
+			info.sub = str(n.opts.get("sub", n.rs.get("sub", "")))
 		"sales_hall":
 			info = _one(n, "sales_hall", func(): return _sales_hall(n))
 			info.title = "SHIP SALES HALL"
@@ -154,7 +164,7 @@ func _floor_of(info: Dictionary, n: Node, k: String) -> int:
 	var fs: Array = info.floors
 	var want := ""
 	match k:
-		"exchange":
+		"exchange", "deck":
 			want = str(n.FLOORS[int(n.fl)].id)
 		"hangar":
 			want = "hangar"
@@ -182,6 +192,11 @@ func _station(n: Node, k: String) -> Dictionary:
 		v.title = str(g.db.hull(int(g.S.hull_id)).name).to_upper()
 		v.sub = "Your ship"
 		return v
+	if n.get("opts") is Dictionary and n.opts.has("mother"):
+		var m := _one(n, "berth", func(): return _hangar(n, false))
+		m.title = str(n.opts.get("label", "")).to_upper()
+		m.sub = "Your berth: the lift goes up to her decks"
+		return m
 	var o: Dictionary = n.get("opts") if n.get("opts") is Dictionary else {}
 	var wi := int(o.get("wi", g.S.current))
 	var venue := "station:%d" % wi
@@ -331,6 +346,39 @@ func _exchange_floors(n) -> Array:
 		out.append({"id": str(fd.id), "name": "L%d %s" % [int(fd.lv), fname], "label": "L%d %s" % [int(fd.lv), fname.capitalize()], "short": "L%d" % int(fd.lv), "sub": str(fd.sub),
 			"rect": rect, "cell": r.cell, "tex": r.texture(), "img": r.img, "rooms": rooms, "pois": pois})
 	return out
+
+## One floor of a deck_room.gd scene, from its tile grid.
+func _deck_floor(n, f: int) -> Dictionary:
+	var fd: Dictionary = n.FLOORS[f]
+	var gr = fd.grid
+	var used := Rect2i()
+	for y in range(gr.h):
+		for x in range(gr.w):
+			if gr.at(x, y) != gr.VOID:
+				used = Rect2i(x, y, 1, 1) if used.size == Vector2i.ZERO else used.merge(Rect2i(x, y, 1, 1))
+	used = used.grow(1)
+	var o := Vector2(0, n.oy(f))
+	var rect := Rect2(Vector2(used.position) * T + o, Vector2(used.size) * T)
+	var r := Raster.new(rect)
+	_paint_grid(r, gr, o)
+	for s in n.solids:
+		if (s as Rect2).intersects(rect):
+			r.fill(s, 3)
+	var rooms: Array = []
+	for z in range(Items.ZONES.size()):
+		if n.zone_open(z) and n.zone_floor(z) == f:
+			var sr: Rect2 = n.shop_rect(z)
+			var zd: Dictionary = Items.ZONES[z]
+			var sg: Array = n.shop_sign(z)
+			rooms.append({"r": sr, "name": str(sg[0]).capitalize(), "sub": str(sg[1]), "col": SECTOR_COL[int(zd.sector) % SECTOR_COL.size()], "id": str(zd.id),
+				"entry": Vector2(sr.get_center().x, (sr.end.y - 0.8 * T) if zd.row == "n" else (sr.position.y + 0.8 * T))})
+	var pois: Array = []
+	for l in n.deck.lifts:
+		if int(l.fl) == f:
+			pois.append({"p": n.at(f, float(l.x), float(l.y)) + Vector2(0, T), "kind": "lift", "to": "" if int(l.to) < 0 else str(n.FLOORS[int(l.to)].id), "tag": "LIFT", "name": str(l.label).capitalize()})
+	pois.append_array(n.map_pois(f))
+	return {"id": str(fd.id), "name": "L%d %s" % [int(fd.lv), str(fd.name)], "label": "L%d %s" % [int(fd.lv), str(fd.name).capitalize()], "short": "L%d" % int(fd.lv), "sub": str(fd.sub),
+		"rect": rect, "cell": r.cell, "tex": r.texture(), "img": r.img, "rooms": rooms, "pois": pois}
 
 ## A hangar deck and the walkable interior of your ship on it (or just the
 ## ship, walked in open space or at your base).

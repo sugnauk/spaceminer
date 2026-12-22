@@ -1,0 +1,11 @@
+{
+ "name": "vx_md_rust_war_table",
+ "voxel": 1.5,
+ "w": 74,
+ "h": 44,
+ "pad": 1,
+ "depth": 18,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

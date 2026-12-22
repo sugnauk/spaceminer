@@ -1,0 +1,11 @@
+{
+ "name": "vx_md_vharr_glass_side",
+ "voxel": 1.5,
+ "w": 6,
+ "h": 18,
+ "pad": 1,
+ "depth": 13,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}
