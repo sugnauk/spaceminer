@@ -54,8 +54,11 @@ func _process(_dt: float) -> bool:
 		if keys.is_empty() or keys[0] == "all":
 			keys = game.bosses.TABLE.keys()
 	if frame < 41:
+		RenderingServer.render_loop_enabled = false
 		return false
 	var f := (frame - 41) % 330
+	# only the moments kept are drawn: software rendering is the slow part
+	RenderingServer.render_loop_enabled = f in range(150, 159) or f in range(238, 246) or f >= 318
 	if f == 0:
 		if n >= keys.size():
 			OS.kill(OS.get_process_id())
@@ -91,6 +94,7 @@ func _process(_dt: float) -> bool:
 		var m: Dictionary = g.bosses.make(key, int(g.regions.systems_in(str(g.bosses.TABLE[key].region))[0]))
 		g.ground.st().merge({"offers": {"legal": [m], "illegal": []}, "made": {"legal": g.time, "illegal": g.time}, "made_si": {"legal": g.ground.system_here(), "illegal": -1}}, true)
 		g.contracts_app.sel = "ground:" + str(m.id)
+		g.contracts_app.show_locked = true
 		g.ui.open("contracts")
 	if f == 326:
 		snap("card")

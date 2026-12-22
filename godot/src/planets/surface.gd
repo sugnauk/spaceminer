@@ -2108,7 +2108,7 @@ func draw_fx():
 			var top: Vector2 = e.p + Vector2(-10, -(40.0 + ground_lift(e.p)) * vt - 6.0)
 			fx_node.draw_rect(Rect2(top, Vector2(20, 2.5)), Color(0, 0, 0, 0.6))
 			fx_node.draw_rect(Rect2(top, Vector2(20.0 * float(e.hp) / float(e.max_hp), 2.5)), Color(1.0, 0.3, 0.2))
-			g.bosses.name_tag(fx_node, e, top)
+			g.bosses.name_tag(fx_node, e, top, t)
 	if fauna.hunt != null:
 		fauna.hunt.bars(fx_node, vt)
 	if survey != null:

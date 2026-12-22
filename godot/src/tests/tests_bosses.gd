@@ -155,6 +155,9 @@ func test_boss_landing():
 	var them: Array = room.enemies.filter(func(x): return x.has("named"))
 	ok(them.size() == 1 and str(them[0].outfit.torso) == "kestrel" and str(them[0].gun) == "caromel", "she's there in the Kestrel suit")
 	room.leave()
+	if g.scenes.in_mode():
+		g.scenes.exit()
+	g.landing.st().site = ""
 	g.ground.abandon()
 
 func test_not_for_sale():

@@ -321,6 +321,7 @@ func shout(e: Dictionary, what: String):
 		if e.get("spoke", false):
 			return                   # a named boss says one thing, once (bosses.gd)
 		e.spoke = true
+		e.quiet_t = s.t + CALL_T         # their name makes way for it
 	call_t = s.t
 	var l: Array = LINES[what]
 	calls = [{"e": e, "line": str(e.line) if e.has("line") else str(l[int(s.t * 7.0 + float(e.get("n", 0))) % l.size()]), "t": s.t}]

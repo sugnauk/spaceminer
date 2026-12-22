@@ -245,7 +245,7 @@ func draw(v, e: Dictionary, lift: float):
 			v.set_tint(int(s), Color(str(COLS[s])))
 	# a light of their own, so the armour reads in a dark cave
 	var col := Color(str(g.personal.WEAPONS[e.gun].get("col", "#ffffff")))
-	v.add_light((e.p as Vector2) + Vector2(0, 26), lift + 34.0, 80.0, Color(1.0, 0.94, 0.86), 1.1)
+	v.add_light((e.p as Vector2) + Vector2(0, 26), lift + 34.0, 80.0, Color(1.0, 0.94, 0.86), 0.8)
 	v.add_light((e.p as Vector2) + Vector2(0, -14), lift + 30.0, 70.0, col, 0.8)
 	var pen := Pen.new()
 	pen.v = v
@@ -256,8 +256,8 @@ func draw(v, e: Dictionary, lift: float):
 	g.personal.draw(pen, pen.at, float(e.face), lift, (e.p as Vector2).y + 0.1, pose, e.outfit, float(e.get("kick", 0.0)))
 
 ## Their name over the health bar, once the fight is on.
-func name_tag(ci: CanvasItem, e: Dictionary, top: Vector2):
-	if not e.has("named") or str(e.state) != "fight":
+func name_tag(ci: CanvasItem, e: Dictionary, top: Vector2, now: float):
+	if not e.has("named") or str(e.state) != "fight" or now < float(e.get("quiet_t", 0.0)):
 		return
 	var f: Font = g.ui.ui_bold if g.get("ui") != null and g.ui.get("ui_bold") != null else ThemeDB.fallback_font
 	# set four times the size and drawn small, so it stays sharp zoomed in
