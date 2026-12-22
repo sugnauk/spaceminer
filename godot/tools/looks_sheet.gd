@@ -2,8 +2,8 @@ extends SceneTree
 ## Looks review sheet (art/voxel/pipeline/heads.py, looks.py): one look a cell, drawn
 ## by personal.gd through the game's voxel shader at a near front-on angle.
 ##   godot --path godot -s res://tools/looks_sheet.gd -- out.png WHAT [face degrees]
-## WHAT: hair, beard, head, eyes, brow, mark, extra, hats, clothes, legs,
-## sets. Clothes and sets are drawn whole, the rest as a close-up.
+## WHAT: hair, any part in personal.gd FACE (beard, head, nose, paint ...), hats,
+## clothes, legs, sets, or random (28 made-up faces in their own colours). Clothes and sets are drawn whole, the rest as a close-up.
 
 const Voxel = preload("res://src/art/voxel.gd")
 const Personal = preload("res://src/onfoot/personal.gd")
@@ -32,6 +32,9 @@ func _initialize():
 		cells.append(d)
 	var body := false
 	match what:
+		"random":
+			seed(int(a[3]) if a.size() > 3 else 4)
+			for i in range(28): cells.append(_made_up())
 		"hair":
 			for k in Personal.HAIR: add.call({"hair": k})
 		"hats":
@@ -46,7 +49,7 @@ func _initialize():
 			body = true
 			for k in Suits.SET_ORDER: add.call({"torso": k, "legs": k, "helmet": k})
 		_:
-			for k in Personal.FACE[what]: add.call({what: k})
+			for k in Personal.FACE[what]: add.call({what: k, "hair": "buzz" if what in ["ear", "jewel", "mark", "paint", "detail", "brow"] else "crop"})
 	if body:
 		ch = 48.0
 		cw = 32.0
@@ -73,7 +76,34 @@ func _initialize():
 	layer.scale = Vector2(z, z * sq)
 	layer.set_meta("sq", sq)
 	layer.set_meta("body", body)
+	if what == "random":                 # colours belong to a layer: one layer a face
+		layer.draw_fn = func(_v): pass
+		for i in range(cells.size()):
+			var l = Voxel.new(null)
+			l.material = layer.material.duplicate()
+			l.material.set_shader_parameter("tints", l.tints_tex)
+			l.view_tan = 2.4
+			l.scale = layer.scale
+			var sk: Color = Color(Personal.SKINS[int(cells[i].skin)])
+			var h1: Color = Color(Personal.HAIR_COLOURS[int(cells[i].hair_col)])
+			var h2: Color = Color(Personal.HAIR_COLOURS[int(cells[i].hair_col2)]) if int(cells[i].hair_col2) >= 0 else Color(0, 0, 0, 0)
+			for t in [[58, sk, Personal.skin_shade(sk)], [59, h1, h2], [60, Color("#c8303a"), Color(0, 0, 0, 0)]]:
+				l.set_tint(t[0], t[1], t[2])
+			l.draw_fn = _draw_one.bind(i, sq)
+			root.add_child(l)
 	_run.call_deferred()
+
+func _made_up() -> Dictionary:
+	var d := {"hair": Personal.HAIR.keys().pick_random(), "skin": randi() % Personal.SKINS.size(), "hair_col": randi() % Personal.HAIR_COLOURS.size(),
+		"hair_col2": randi() % Personal.HAIR_COLOURS.size() if randf() < 0.3 else -1}
+	for f in Personal.FACE:
+		var rare: float = {"eyes2": 0.15, "detail": 0.3, "paint": 0.3, "mark": 0.3, "jewel": 0.4, "extra": 0.25, "ear": 0.35, "beard": 0.45}.get(f, 1.0)
+		d[f] = Personal.FACE[f].keys().pick_random() if randf() < rare else Personal.FACE_DEFAULT[f]
+	return d
+
+func _draw_one(v, i: int, sq: float):
+	v.material.set_shader_parameter("sun_dir", Vector3(-0.45, 0.6, 0.65))
+	Personal.draw_head(v, Vector2((i % cols + 0.5) * cw, ((i / cols + 1) * ch + 15.0) / sq), deg_to_rad(turn), 0.0, 0.0, cells[i])
 
 func _draw_all(v):
 	var sq: float = v.get_meta("sq")

@@ -58,6 +58,7 @@ const SiteBreach := preload("res://src/stations/site_breach.gd")
 const SiteBeam := preload("res://src/stations/site_beam.gd")
 const Blasts := preload("res://src/art/blasts.gd")
 const SiteFinale := preload("res://src/stations/site_finale.gd")
+const SiteDepth := preload("res://src/stations/site_depth.gd")
 
 const T := 24.0
 const V := 1.5
@@ -265,6 +266,7 @@ var plan := {}                    # v0.56 the site plan (site_layout.gd), {} in 
 var took := {}                    # ship mode: units your robots stowed {item id: n}
 var layout = null                 # ship mode: the hull's ShipLayout floorplan
 var room_kind: Array = []         # ship mode: each room's section (bridge, hab, cargo...)
+var sdepth = null                 # height, layers and cast shadows (site_depth.gd)
 var deck_z := 0.0                 # ship mode: the deck slab's height (bodies stand on it)
 var view_deg := VIEW_DEG
 var nav_c := 24.0                 # nav grid: cell size and the offset of a cell's centre
@@ -313,11 +315,13 @@ func setup(game, o := {}):
 	setup_loot()
 	SiteTwist.setup(self)
 	SiteDark.setup(self)
+	sdepth = SiteDepth.new(self)
 	relight()
 	floor_layer = Voxel.Baked.new(vox, Rect2(-40, -60, mw * T + 80, mh * T + 100), draw_statics)
 	floor_layer.calm = true
 	world.add_child(floor_layer)
 	world.add_child(vox)
+	sdepth.attach(world, vox, self)
 	fx_node = Node2D.new()
 	fx_node.draw.connect(draw_fx)
 	world.add_child(fx_node)
@@ -903,6 +907,8 @@ func _process(dt: float):
 		baked_scale = world.scale
 		floor_layer.bake(world.scale, vt)
 	vox.queue_redraw()
+	if sdepth != null:
+		sdepth.step()
 	fx_node.queue_redraw()
 	shock_node.queue_redraw()
 	hud.queue_redraw()
@@ -3292,6 +3298,8 @@ func relight():
 				var along := Vector2(-d.y, d.x) * T * 0.5
 				lm.strip(e - along, e + along, T * 0.55, ec[0], float(ec[1]))
 	paint_light(lm)
+	if sdepth != null:
+		sdepth.paint(lm)
 	if layout != null:
 		layout.lit = true
 	lmap = lm
@@ -3463,6 +3471,8 @@ func tint(slot: int) -> Color:
 func draw_statics(v):
 	if layout != null:
 		layout.draw_statics(v)
+	if sdepth != null:
+		sdepth.draw_fixed(v)
 	for st in statics:
 		v.put(st[0], st[1], st[2], 1.0, tint(st[3]), st[4], st[5])
 

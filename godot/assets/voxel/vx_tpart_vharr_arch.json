@@ -1,0 +1,12 @@
+{
+ "name": "vx_tpart_vharr_arch",
+ "voxel": 1.5,
+ "w": 16,
+ "h": 48,
+ "pad": 1,
+ "depth": 34,
+ "volume_atlas": true,
+ "fine": 1.6,
+ "anchors": {},
+ "parts": {}
+}

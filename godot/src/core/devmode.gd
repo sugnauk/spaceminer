@@ -179,6 +179,32 @@ func toggle_god():
 # ------------------------------------------------------------------- panel
 
 ## Settings > Developer.
+## A full siege of the system you are in (galaxy/titans.gd), its owner against
+## the Vharr, or the Rustbanners against the Vharr.
+func start_siege() -> Dictionary:
+	var si: int = g.db.system_of(int(g.S.current))
+	var gs: Dictionary = g.galaxy.state()
+	var def := str(gs.owner.get(str(si), ""))
+	if def == "" or def == "none":
+		def = "concord"
+	if gs.contested.has(str(si)):
+		g.notify("Dev: there is a battle here already", COL)
+		return {}
+	gs.owner[str(si)] = def
+	gs.strength[str(si)] = 125.0
+	gs.known[str(si)] = 1
+	gs.contested[str(si)] = {"att": "rust" if def == "vharr" else "vharr", "def": def, "s": 130.0, "from": si, "t": 0.0}
+	var e: Dictionary = g.gevents.open(si)
+	if e.is_empty():
+		gs.contested.erase(str(si))
+		g.notify("Dev: no room for a battle in this system", COL)
+		return {}
+	e.siege = true
+	g.gevents.join(int(e.id), def)
+	g.set_waypoint(e.p)
+	g.notify("Dev: full siege by %s, waypoint set" % str(g.db.planets[int(e.wi)].name), COL)
+	return e
+
 func build(ui):
 	var b: VBoxContainer = ui.body
 	b.add_child(ui.setting_row("Developer mode", "Opens up the game for testing: cheats below, F8 opens this page, F9 and F10 run the galaxy dev tools. Cheats change your save like play does.", ui.switch(on(), func():
@@ -220,6 +246,9 @@ func build(ui):
 		names.append(str(g.db.systems[si].name))
 	pick_si = clampi(pick_si, 0, maxi(0, names.size() - 1))
 	var sopt: OptionButton = ui.option(names, pick_si, func(k): pick_si = k)
+	row.call("Full siege", "Starts a war battle in this system with the giant warships in it, and joins you to the defenders", [ui.btn("Start it", func():
+		start_siege()
+		ui.refresh(), false, "", 8)])
 	var lock := jump_lock()
 	row.call("Jump anywhere", lock if lock != "" else "Instant and free: no fuel, toll, gate or spool", [sopt, ui.btn("Jump", func():
 		teleport(pick_si)

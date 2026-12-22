@@ -1,0 +1,15 @@
+{
+ "name": "vx_chr_extra_scarf",
+ "voxel": 1.5,
+ "w": 30,
+ "h": 24,
+ "pad": 1,
+ "depth": 33,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "facing": "+x",
+ "fine": 0.25,
+ "true_shade": true,
+ "base": 45
+}

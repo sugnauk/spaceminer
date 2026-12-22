@@ -1,0 +1,12 @@
+{
+ "name": "vx_tpart_rust_bay",
+ "voxel": 1.5,
+ "w": 50,
+ "h": 42,
+ "pad": 1,
+ "depth": 22,
+ "volume_atlas": true,
+ "fine": 1.6,
+ "anchors": {},
+ "parts": {}
+}
