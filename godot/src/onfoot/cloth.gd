@@ -14,15 +14,14 @@ extends RefCounted
 ## coat, in world space: gravity, air that pushes back harder the faster you
 ## go, and the wearer's own back, legs and the floor in the way. So it trails
 ## as you run, swings through when you stop, and swings wide when you turn.
-## Whatever is slung over it (a pack, a long gun: hold) keeps it flat as far
-## down as that reaches.
+## A pack over it keeps it flat as far down as that reaches, and it swings
+## between the guns behind the shoulders (hold).
 ##
 ## The chains are written to a small table, a few texels for every voxel row,
 ## and the voxel shader reads each row of the cape from where its cloth has
 ## swung to (voxel.gdshader cloth_vox). One quad a piece, whatever it does.
 
 const DIR := "res://assets/voxel/"
-const Carry = preload("res://src/onfoot/carry.gd")
 const KINDS := ["cape", "tails", "scarf"]
 const SEGS := {"cape": 4, "tails": 3, "scarf": 3}
 const FINE := 0.75                # world units a voxel of these models (voxel.gd VOXEL, fine 0.5)
@@ -116,18 +115,13 @@ static func bare(v, model: String, who: String) -> String:
 	var b := "vx_bare_" + model.trim_prefix("vx_")
 	return b if v.has_sprite(b) else model
 
-## What slung things do to the cloth under them: how far down they hold it, on
-## the left and on the right (voxels up from the floor, 99: nothing there), and
-## how far it can still swing sideways.
-const FREE := Vector3(99, 99, 6)
+## What people carry does to their cloth: a pack holds it flat down to a height
+## (voxels up from the floor, 99: no pack), and a gun behind a shoulder stops it
+## swinging out that way (left as a minus, right).
+const FREE := Vector3(99, -6, 6)
 const PACK_LOW := {"satchel": 13.0, "harness": 13.0, "sling": 14.0, "fieldpack": 13.0, "mule": 9.0}
-static func held(pack: String, slung: int, who := "") -> Vector3:
-	if pack != "":
-		var z := float(PACK_LOW.get(pack, 13.0))
-		return Vector3(z, z, 1.0 if slung > 0 else 6.0)
-	if Carry.flat(who, pack, slung):
-		return Vector3(20, 10, 6)          # it runs from the left shoulder to the right hip
-	return Vector3(99, 99, 1) if slung > 0 else FREE
+static func held(pack: String, slung: int) -> Vector3:
+	return Vector3(float(PACK_LOW.get(pack, 13.0)) if pack != "" else FREE.x, -0.6 if slung & 1 else FREE.y, 0.6 if slung & 2 else FREE.z)
 
 ## A torso piece on someone alive, with whatever hangs from it swinging
 ## (Suits.put_torso() draws the same standing still, for stands and pictures).
@@ -288,8 +282,8 @@ class Hang extends RefCounted:
 					most = minf(0.2, leg + 0.3 + (14.0 - z) * 0.12)
 					y2 = clampf(y, -3.0 if side < 0.0 else -0.3, 0.3 if side < 0.0 else 3.0)
 				else:
-					y2 = clampf(y, -hold.z, hold.z)
-				if z > (hold.x if side < 0.0 else hold.y):                  # under a pack or a gun
+					y2 = clampf(y, hold.y, hold.z)
+				if z > hold.x:                  # under a pack
 					most = 0.0
 					x2 = maxf(x, -0.4)
 					y2 = clampf(y, -0.6, 0.6)

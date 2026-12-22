@@ -96,7 +96,7 @@ const HAIR := {
 ## Styles too tall for a hat: they show as a buzz cut under one.
 const TALL_HAIR := ["mohawk", "afro", "spikes", "topknot", "curls", "fade", "undercut", "side", "pomp", "liberty", "spacebuns", "highpony", "halfup", "fauxhawk", "twists", "bigwave", "crown", "warhawk", "viking"]
 ## Headgear that leaves your face showing.
-const OPEN_HELMETS := ["visor", "cap", "beanie", "bandana", "stetson", "tricorn", "cavalier", "dockhand"]
+const OPEN_HELMETS := ["visor", "cap", "beanie", "bandana", "stetson", "tricorn", "cavalier"]
 const HELMETS := {
 	"": {"name": "No helmet", "price": 0, "shield": 0.0},
 	# v0.28: the original white spacer's helmet and life-support pack, the
@@ -833,7 +833,7 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 			if cloth.size() > 40:
 				cloth.clear()                     # views long closed
 			cloth[ck] = {}
-		Cloth.torso(v, cloth[ck], tor, p, face, slot_tint(SLOT_TORSO), lift, order, legs, Cloth.held(str(lk.get("pack", "")), Carry.slung(v, guns, drawn), tor), low, str(lk.get("pack", "")) != "")
+		Cloth.torso(v, cloth[ck], tor, p, face, slot_tint(SLOT_TORSO), lift, order, legs, Cloth.held(str(lk.get("pack", "")), Carry.slung(v, guns, drawn)), low, str(lk.get("pack", "")) != "")
 		if act.is_empty():
 			put_arms(v, tor, arms if arms != "" else legs, p, face, slot_tint(SLOT_TORSO), low, order + 0.0012)
 		else:

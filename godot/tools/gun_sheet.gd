@@ -2,7 +2,7 @@ extends SceneTree
 ## Gun review sheet (gun overhaul): every personal weapon through the
 ## game's voxel shader. Each row: the shop model, the pilot holding it at
 ## four angles (standing and mid-stride), then weapon down with it on its
-## strap (big guns crossed with a rifle on the back, sidearms on the hip).
+## clips (big guns upright behind the shoulders, sidearms on the hip).
 ##   godot --path godot -s res://tools/gun_sheet.gd -- out.png [gun1,gun2] [zoom] [set]
 ## set: an armour set key to wear (suits.gd SETS), "" for the flight suit.
 
@@ -57,7 +57,7 @@ func _initialize():
 	layer.set_tint(61, Color("#3a8fd8"))
 	# straight from the files, so guns just exported need no import first
 	for k in guns + ["rifle", "shotgun"]:
-		for kind in ["vx_gun_", "vx_chr_gun_", "vx_chr_gunback_", "vx_chr_gunside_", "vx_chr_gunside2_", "vx_chr_gunhip_"]:
+		for kind in ["vx_gun_", "vx_chr_gun_", "vx_chr_gunback_", "vx_chr_gunback2_", "vx_chr_gunhip_"]:
 			var f := ProjectSettings.globalize_path("res://assets/voxel/" + kind + str(k) + ".png")
 			if FileAccess.file_exists(f):
 				layer.adopt(kind + str(k), ImageTexture.create_from_image(Image.load_from_file(f)))
@@ -104,7 +104,7 @@ func _draw_sheet(v):
 		var poses := ["aim", "aim_walk0", "aim", "aim_walk1"]
 		for j in range(4):
 			_person(v, Vector2(span * (1.6 + j), cy), faces[j], poses[j], gl, 0)
-		# weapon down: big guns on the back (crossed with a rifle), the
+		# weapon down: big guns behind the shoulders (with a rifle), the
 		# sidearm in its holster
 		var down: Array = [{"key": key}, {"key": "rifle" if key != "rifle" else "shotgun"}] if big else [{"key": "rifle"}, {"key": key}]
 		_person(v, Vector2(span * 6.0, cy), -PI * 0.5 + 0.4, "idle", down, -1, "fieldpack" if big else "")

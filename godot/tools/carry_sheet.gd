@@ -74,7 +74,7 @@ func _run():
 			for c in cast:
 				if not str(c.who).begins_with("foe:"):
 					var lk := _dress(c)
-					Cloth.wear(layer, c.own, str(lk.torso), c.p, float(c.face), 1.0, Color(0, 0, 0, 1), 0.0, 0.0, Gait.pose(float(c.walk), bool(c.moving)), Cloth.held(str(lk.pack), Personal.Carry.slung(layer, lk.guns, int(lk.gun)), str(lk.torso)))
+					Cloth.wear(layer, c.own, str(lk.torso), _spot(c) + (c.p as Vector2), float(c.face), 1.0, Color(0, 0, 0, 1), 0.0, 0.0, Gait.pose(float(c.walk), bool(c.moving)), Cloth.held(str(lk.pack), Personal.Carry.slung(layer, lk.guns, int(lk.gun))))
 			layer.queue.clear()
 	layer.queue_redraw()
 	for k in range(3):

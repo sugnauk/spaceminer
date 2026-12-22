@@ -3,7 +3,7 @@ extends SceneTree
 ## by personal.gd through the game's voxel shader at a near front-on angle.
 ##   godot --path godot -s res://tools/looks_sheet.gd -- out.png WHAT [face degrees]
 ## WHAT: hair, any part in personal.gd FACE (beard, head, nose, paint ...), hats,
-## fit (every haircut on one look: `fit 70 hair torso=colossus pack=mule helmet=cap`; or beard, helmet, extra, or torso for all armour and clothes), clothes, legs, sets, page0 to page2 (all the sets head to foot, eight at a time), helmets (every helmet up close, any side), gear and gear2 (the sets with their helmets off), oruun (the Oruun at work, dressed up, armoured and in robes), or random (28 made-up faces in their own colours). Clothes and sets are drawn whole, the rest as a close-up.
+## fit (every haircut on one look: `fit 70 hair torso=colossus pack=mule helmet=cap`; or beard, helmet, extra, or torso for all armour and clothes), clothes, legs, sets, page0 to page2 (all the sets head to foot, eight at a time; add "guns=rifle,shotgun,pistol pack=mule" for what they carry), helmets (every helmet up close, any side), gear and gear2 (the sets with their helmets off), oruun (the Oruun at work, dressed up, armoured and in robes), or random (28 made-up faces in their own colours). Clothes and sets are drawn whole, the rest as a close-up.
 
 const Voxel = preload("res://src/art/voxel.gd")
 const Personal = preload("res://src/onfoot/personal.gd")
@@ -52,7 +52,7 @@ func _initialize():
 			for k in Suits.SET_ORDER: add.call({"torso": k, "legs": k, "helmet": k})
 		"page0", "page1", "page2":                   # eight sets at a time, head to foot
 			body = true
-			for k in Suits.SET_ORDER.slice(int(what[4]) * 8, int(what[4]) * 8 + 8): add.call({"torso": k, "legs": k, "helmet": k})
+			for k in Suits.SET_ORDER.slice(int(what[4]) * 8, int(what[4]) * 8 + 8): add.call(_kitted({"torso": k, "legs": k, "helmet": k}, a[3] if a.size() > 3 else ""))
 		"helmets":                                   # every set's helmet and shoulders, big: turn it round with the angle
 			body = true
 			for k in Suits.SET_ORDER: add.call({"torso": k, "legs": k, "helmet": k})
@@ -138,6 +138,13 @@ func _initialize():
 			l.draw_fn = _draw_one.bind(i, sq)
 			root.add_child(l)
 	_run.call_deferred()
+
+## What they carry: "guns=rifle,shotgun,pistol pack=mule" (the first two go on the back).
+func _kitted(d: Dictionary, kit: String) -> Dictionary:
+	for w in kit.split(" ", false):
+		var v := w.get_slice("=", 1)
+		d[w.get_slice("=", 0)] = Array(v.split(",")).map(func(k): return {"key": k}) if w.begins_with("guns") else v
+	return d
 
 func _made_up() -> Dictionary:
 	var d := {"hair": Personal.HAIR.keys().pick_random(), "skin": randi() % Personal.SKINS.size(), "hair_col": randi() % Personal.HAIR_COLOURS.size(),

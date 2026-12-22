@@ -92,9 +92,12 @@ func _look(torso: String, pack: String, gun: bool, gl: Array = []) -> Dictionary
 func _dress(_c: Dictionary) -> Dictionary:
 	return {}
 
+func _spot(c: Dictionary) -> Vector2:
+	return Vector2((c.i % cols + 0.5) * cell.x, (floorf(float(c.i) / cols) + 0.8) * cell.y)
+
 func _draw_all(v):
 	for c in cast:
-		var o: Vector2 = Vector2((c.i % cols + 0.5) * cell.x, (floorf(float(c.i) / cols) + 0.8) * cell.y)
+		var o := _spot(c)
 		# they stay in the middle of their patch: the camera goes with them
 		var p: Vector2 = o + (c.p as Vector2)
 		var keep: Vector2 = c.p

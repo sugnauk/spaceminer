@@ -56,5 +56,5 @@ static func draw(v, e: Dictionary, crew: String, sc: float, tn: Color, lift: flo
 	var up := str(e.state) == "fight"
 	var legs := ps.trim_prefix("rifle_").trim_prefix("aim_")
 	var guns: Array = [{"key": gun}] if gun != "" else []
-	Cloth.wear(v, e, who, e.p, face, sc, tn, lift, order, legs, Cloth.held("", 0 if up else Carry.slung(v, guns, -1), who))
+	Cloth.wear(v, e, who, e.p, face, sc, tn, lift, order, legs, Cloth.held("", 0 if up else Carry.slung(v, guns, -1)))
 	Carry.put_guns(v, e.p, face, lift, order, guns, 0 if up else -1, who, "", legs, sc, tn)
