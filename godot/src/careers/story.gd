@@ -322,7 +322,15 @@ func length(k: String) -> int:
 ## The faction a story job hurts ("" for the pirates).
 func rival(o: Dictionary) -> String:
 	var f := str(o.get("foe", ""))
+	if renegade(o) != "":
+		return ""
 	return f if g.factions.is_ai(f) else ""
+
+## The crew a job fights when they answer to no faction any more, although they
+## fly one's ships ("" for anyone else): the chain's flagship captain's.
+func renegade(o: Dictionary) -> String:
+	var fs: Dictionary = def(str(o.get("story", ""))).get("flagship", {})
+	return str(fs.get("renegade", "")) if str(o.get("foe", "")) == str(fs.get("foe", "-")) else ""
 
 ## The card line under the title: whose story and what they said.
 func card_desc(o: Dictionary) -> String:

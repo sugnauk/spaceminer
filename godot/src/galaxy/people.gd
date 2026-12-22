@@ -66,10 +66,31 @@ func _init(game):
 # ------------------------------------------------------------------ store
 
 func store_default() -> Dictionary:
-	return {"p": {}, "hunt": {"t": HUNT_EVERY.x, "id": -1, "at": 0.0}, "trade_t": TRADE_EVERY.x, "score": {"you": 0, "marr": 0}}
+	return {"outcast": true, "p": {}, "hunt": {"t": HUNT_EVERY.x, "id": -1, "at": 0.0}, "trade_t": TRADE_EVERY.x, "score": {"you": 0, "marr": 0}}
 
-func store_migrate(_s: Dictionary, _from_version: int):
-	pass
+## The Clans turned neutral: Teague, their Warmaster in older saves, is an
+## outcast now. Whoever held his post (a successor, if he had lost it) is the
+## Warmaster, and Teague is himself again, unless his story is over.
+func store_migrate(s: Dictionary, _from_version: int):
+	var me = s.get(store_key)
+	if not me is Dictionary or me.get("outcast", false):
+		return
+	me.outcast = true
+	var p = me.get("p")
+	if not p is Dictionary or not p.get("teague") is Dictionary:
+		return
+	var r: Dictionary = p.teague
+	var ch = s.get("story", {}).get("chains", {}).get("warmaster", {})
+	var done: bool = ch is Dictionary and bool(ch.get("closed", false))
+	if int(r.get("gen", 0)) > 0:
+		p.haldane = r
+	p.erase("teague")
+	if done:
+		rec_from(p, "teague", str(g.db.data.SUCCESSORS.teague[0]), 1)
+
+## A fresh record under another name, for a seat that has already changed hands.
+func rec_from(p: Dictionary, k: String, nm: String, gen: int):
+	p[k] = {"name": nm, "status": "active", "met": false, "deeds": [], "losses": [], "wins": 0, "gen": gen, "past": [str(def(k).name)], "sales": 0}
 
 func st() -> Dictionary:
 	var s: Dictionary = g.stores.section(self)

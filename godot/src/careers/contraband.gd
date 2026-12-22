@@ -1,13 +1,13 @@
 extends RefCounted
-## Contraband (rework milestone 4). The Rustbanner Clans run drug labs in
+## Contraband (rework milestone 4). Pirate gangs run drug labs in
 ## their hideouts and fly product through the frontier. Beat them, take the
 ## goods, and try to sell them where nobody asks questions.
 ##
 ##  * Goods: Starsalt (stimulant crystals), Driftmoss (narcotic spores),
 ##    Burnrush (combat stims) and Vharr spawnglass (alien biotech). Cindrite,
 ##    the restricted ore, belongs to plots (milestone 6) but sells here too.
-##  * Sources: a cleared Rustbanner hideout leaves its lab stash; a cleared
-##    Vharr nest leaves spawnglass; Rustbanner ships sometimes drop crates.
+##  * Sources: a cleared pirate hideout leaves its lab stash; a cleared
+##    Vharr nest leaves spawnglass; pirate ships sometimes drop crates.
 ##    Fly over a stash or crate to load it.
 ##  * Holds: a smuggler's hold (open: scans see it) and a shielded
 ##    compartment you buy at a station (scans miss it, except a deep scan).
@@ -41,7 +41,7 @@ var store_key := "contraband"
 ## risk pays at least as well as other careers); payscale.found_mult raises
 ## them with the ship you fly.
 const GOODS := {
-	"starsalt": {"name": "Starsalt", "price": 320.0, "col": Color("#e8f4ff"), "desc": "Stimulant crystals cooked in Clan labs."},
+	"starsalt": {"name": "Starsalt", "price": 320.0, "col": Color("#e8f4ff"), "desc": "Stimulant crystals cooked in pirate labs."},
 	"driftmoss": {"name": "Driftmoss", "price": 230.0, "col": Color("#8fe07a"), "desc": "Narcotic spores grown on hulls in the dark."},
 	"burnrush": {"name": "Burnrush", "price": 480.0, "col": Color("#ff7a3a"), "desc": "Combat stims. Banned in every Concord system."},
 	"spawnglass": {"name": "Vharr spawnglass", "price": 1250.0, "col": Color("#c08cff"), "desc": "Living alien glass. Researchers and cults pay well."},
@@ -165,7 +165,7 @@ func _on_contract(info: Dictionary):
 		g.notify("Spawnglass is growing in the dead nest", Color("#c08cff"))
 
 func _on_destroyed(info: Dictionary):
-	if str(info.get("who", "")) != "rust" or info.get("looted", false):
+	if str(info.get("crew", "")) != "pirate" or info.get("looted", false):
 		return
 	var cls := str(info.get("cls", ""))
 	if cls == "pdturret" or rng.randf() > 0.35:

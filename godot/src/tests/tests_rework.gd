@@ -6047,7 +6047,7 @@ func test_reputation_v26():
 	var gov0: float = g.factions.standing("concord")
 	var rust0: float = g.factions.standing("rust")
 	g.bus.emit_event("contract", {"id": "merc:1", "kind": "escort", "state": "done", "wi": 0})
-	ok(g.factions.standing("concord") > gov0 and g.factions.standing("rust") < rust0, "an escort raises the station owner's rep and costs the Clans'")
+	ok(g.factions.standing("concord") > gov0 and g.factions.standing("rust") == rust0, "an escort raises the station owner's rep; the pirates it beats are not Clan ships")
 	gov0 = g.factions.standing("concord")
 	g.bus.emit_event("contract", {"id": "merc:2", "kind": "escort", "state": "failed", "wi": 0})
 	ok(g.factions.standing("concord") < gov0, "a failed contract costs rep")
@@ -6057,7 +6057,7 @@ func test_reputation_v26():
 	ok(g.factions.standing("rust") > rust0 and g.factions.standing("concord") == gov0, "a smuggling run earns Clan rep; the law minds only what it catches (6.6)")
 	rust0 = g.factions.standing("rust")
 	g.bus.emit_event("contract", {"id": "ground:g1", "kind": "ground", "state": "done", "wi": 0, "illegal": false, "foe": "rust"})
-	ok(g.factions.standing("rust") < rust0, "an on-foot job against Clan gangs costs Clan rep")
+	ok(g.factions.standing("rust") == rust0, "an on-foot job against Clan outcasts costs no Clan rep")
 	ok(not rp.st().log.is_empty(), "rep changes are logged for the Reputation panel")
 	# job lines and tier unlocks
 	g.S.standing["concord"] = 20.0

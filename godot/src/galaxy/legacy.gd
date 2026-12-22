@@ -629,7 +629,7 @@ func _rescue():
 	var si: int = g.db.system_of(int(g.S.current))
 	var best := ""
 	for f in WINGS:
-		if not friend(f) or not aid_ready(f) or foes.any(func(x): return str(x.fac) == f and str(x.get("crew", "")) != "pirate") or (f == "concord" and g.law.wanted(si) > 0) or not in_reach(f, si):
+		if not friend(f) or not aid_ready(f) or foes.any(func(x): return str(x.fac) == f and not g.combat.independent(x)) or (f == "concord" and g.law.wanted(si) > 0) or not in_reach(f, si):
 			continue
 		if best == "" or g.factions.standing(f) > g.factions.standing(best):
 			best = f

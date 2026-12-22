@@ -26,7 +26,8 @@ extends RefCounted
 ##
 ## Crimestat: boarding a lawful ship is piracy (once per ship, whichever
 ## route), and killing a lawful captain who has surrendered is murder.
-## Bandit runners and Rustbanner ships are fair game.
+## Pirates and bandit runners are fair game; a Clan ship only when it is
+## out for you.
 ##
 ## Leave by the airlock and the ship keeps what you didn't take: its
 ## remaining load, the crew still standing and the captain. Board again, or
@@ -128,7 +129,9 @@ func walkable(o: Dictionary) -> bool:
 
 ## True for a ship whose crew answers to the law: robbing it is piracy.
 func lawful(o: Dictionary) -> bool:
-	return not (o.get("outlaw", false) or str(o.fac) == "rust" or (g.get("combat") != null and g.combat.hostile(str(o.fac), "you")))
+	if o.get("outlaw", false) or g.combat.independent(o) or o.has("band") or (str(o.fac) == "rust" and o.get("aggro", false)):
+		return false
+	return not (g.get("combat") != null and g.combat.hostile(str(o.fac), "you"))
 
 ## The boardable ship you are alongside, or {}.
 func target() -> Dictionary:
@@ -210,13 +213,13 @@ func mission_for(o: Dictionary) -> Dictionary:
 	var sp := layout_spec(o)
 	var hc := str(sp.hull.get("cls", "M"))
 	var outlaw := not lawful(o)
-	# lawful crews hire security; bandit runners are bandits; a Rustbanner
-	# convoy is crewed by the clan
+	# lawful crews hire security; pirates are bandits; a hostile Clan ship is
+	# crewed by the clan
 	var foe := "guard"
 	if str(o.get("crew", "")) == "police":
 		outlaw = false           # a story's police ship: officers, and nobody pays for their captain
 	elif outlaw:
-		foe = "rust" if str(o.fac) == "rust" and int(o.get("raid", -1)) < 0 else "bandit"
+		foe = "rust" if str(o.fac) == "rust" and not g.combat.independent(o) else "bandit"
 	if not o.has("captain"):
 		o.captain = CAPTAINS[(int(o.id) * 7 + wi) % CAPTAINS.size()]
 	return {"ship": true, "type": "ship", "id": "", "foe": foe, "tier": int(TIER.get(hc, 2)), "seed": int(o.id) * 7919 + wi * 31 + 5,
@@ -352,6 +355,7 @@ func dev_board(cls := "corvette", lawful_ship := false):
 	o.call = "KX-%d" % (100 + int(o.id) % 900)
 	if not lawful_ship:
 		o.outlaw = true
+		o.crew = "pirate"
 		o.drugs = {"starsalt": 10}
 		o.goods = {"parts": 12}
 	else:

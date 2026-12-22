@@ -275,17 +275,30 @@ func spawn(wi: int, fac: String, k: String, p: Vector2) -> Dictionary:
 	w.warships.append(s)
 	return s
 
-## A pirate: a Clan-side raider (standing, loot and rules as ever) in one of
-## the pirates' own ships. In the Clans' own space raiders are Clan gangs and
-## fly Clan ships, unless `anywhere` (jobs that name pirates).
-func spawn_pirate(wi: int, k: String, p: Vector2, anywhere := false) -> Dictionary:
+## A pirate: the Clans' ship stats and loot, in one of the pirates' own ships.
+## Nothing a pirate does or suffers counts as the Clans' (is_pirate()).
+func spawn_pirate(wi: int, k: String, p: Vector2) -> Dictionary:
 	var s := spawn(wi, "rust", k, p)
-	if anywhere or not clan_space(wi):
-		s.crew = "pirate"
+	s.crew = "pirate"
 	return s
 
-func clan_space(wi: int) -> bool:
-	return g.get("galaxy") != null and str(g.galaxy.culture_key(g.db.system_of(wi))) == "rust"
+func is_pirate(s: Dictionary) -> bool:
+	return str(s.get("crew", "")) == "pirate"
+
+## Pirates and freelance bounty hunters: their own crews, in ships with the
+## Clans' stats (fac "rust"). Takes a ship or a ship_destroyed event.
+func independent(s: Dictionary) -> bool:
+	return str(s.get("crew", "")) in ["pirate", "hunter"]
+
+## Whose ship this is, in a word: "Pirates", a renegade's crew, or a faction.
+func whose(s: Dictionary) -> String:
+	if s.has("band"):
+		return str(s.band)
+	if is_pirate(s):
+		return "Pirate"
+	if str(s.get("crew", "")) == "hunter":
+		return "Bounty hunter"
+	return str(g.factions.def(str(s.fac)).get("short", str(s.fac)))
 
 func max_hp(fac: String, k: String) -> float:
 	return float(cls(k).hp) * (1.15 if fac == "vharr" else 1.0)
@@ -348,12 +361,12 @@ func hostile(a: String, b: String) -> bool:
 	return (a == "vharr") != (b == "vharr")  # everyone fights the Vharr
 
 ## True for a warship that fights your own ship: its faction is hostile to
-## you, or it is an aggressive site defender or ambusher (Rustbanner gangs
-## shoot at everyone, whatever their Clan's standing).
+## you, or it is an aggressive site defender or ambusher (pirates shoot at
+## everyone; they are nobody's faction, so your Clan standing means nothing).
 func foe_of_player(o: Dictionary) -> bool:
 	if str(o.fac) == "you" or o.get("pact", false):
 		return false         # yours, or on your side of a fleet battle
-	return o.get("aggro", false) or o.get("outlaw", false) or hostile(str(o.fac), "you")
+	return o.get("aggro", false) or o.get("outlaw", false) or is_pirate(o) or hostile(str(o.fac), "you")
 
 func _foes(a: Dictionary, b: Dictionary) -> bool:
 	# the two sides of a galaxy event fight each other whatever their factions
@@ -495,11 +508,11 @@ func destroy(wi: int, s: Dictionary):
 	# a fleet battle leaves its bigger wrecks, not two hundred of them
 	var line: bool = s.has("row")
 	if str(s.cls) != "pdturret" and not s.has("ally_job") and not (line and (w.wrecks.size() >= 14 or SIZE[str(s.cls)] in ["small", "light"])):
-		w.wrecks.append({"p": s.p, "fac": str(s.fac), "cls": str(s.cls), "t": 0.0})
+		w.wrecks.append({"p": s.p, "fac": str(s.fac), "cls": str(s.cls), "t": 0.0, "whose": whose(s)})
 	if not line or s.get("by_player", false):
 		g.S.stats["ships_lost" if str(s.fac) == "you" else "ships_destroyed"] = int(g.S.stats.get("ships_lost" if str(s.fac) == "you" else "ships_destroyed", 0)) + 1
 	if g.get("bus") != null and not s.get("looted", false):
-		g.bus.emit_event("ship_destroyed", {"who": str(s.fac), "cls": str(s.cls), "p": s.p, "wi": wi, "by": "you" if s.get("by_player", false) else "", "site": str(s.get("site", "")), "hunter": s.get("hunter", false), "licensed": s.get("licensed", false),
+		g.bus.emit_event("ship_destroyed", {"who": str(s.fac), "crew": str(s.get("crew", "")), "cls": str(s.cls), "p": s.p, "wi": wi, "by": "you" if s.get("by_player", false) else "", "site": str(s.get("site", "")), "hunter": s.get("hunter", false), "licensed": s.get("licensed", false),
 			"ev": int(s.get("ev", -1)), "side": str(s.get("ev_side", "")), "cmdr": s.get("cmdr", false), "goal": str(s.get("goal", "")), "assist": line and g.battle.assisted(s), "ulted": s.get("ulted", false), "outlaw": int(s.get("outlaw_id", -1)), "wing_of": int(s.get("wing_of", -1)), "wing_name": str(s.get("wing_name", ""))})
 	if wi == int(g.S.current):
 		if g.get("cfx") != null:
@@ -1021,10 +1034,10 @@ func salvage(wi: int, x: Dictionary):
 	var gain := 2 if SIZE[str(x.cls)] in ["heavy", "capital"] else 1
 	if _ftech() != null:
 		_ftech().add_salvage(fac, gain)
-		g.notify("Salvaged a %s %s: parts and %s goods recovered" % [g.factions.def(fac).short, c.name, g.factions.def(fac).short], g.factions.color(fac))
+		g.notify("Salvaged a %s %s: parts and %s goods recovered" % [str(x.get("whose", g.factions.def(fac).short)), c.name, g.factions.def(fac).short], g.factions.color(fac))
 		return
 	n2.frag[fac] = int(n2.frag.get(fac, 0)) + gain
-	g.notify("Salvaged a %s %s: parts recovered, +%d %s tech fragment%s" % [g.factions.def(fac).short, c.name, gain, g.factions.def(fac).short, "" if gain == 1 else "s"], g.factions.color(fac))
+	g.notify("Salvaged a %s %s: parts recovered, +%d %s tech fragment%s" % [str(x.get("whose", g.factions.def(fac).short)), c.name, gain, g.factions.def(fac).short, "" if gain == 1 else "s"], g.factions.color(fac))
 	check_fragments(fac)
 
 ## Four fragments of a faction unlock its next technology.

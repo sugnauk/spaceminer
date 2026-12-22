@@ -1189,7 +1189,7 @@ func _update_target():
 		target.name_t = "ACE " + str(t.ace).to_upper() + "  ·  " + target.name_t
 	if t.get("flee", false) and g.get("tactics") != null:
 		target.name_t += "  ·  " + ("DRIVE DOWN" if g.combat.esub(t, "engines") < g.tactics.SPOOL_ENGINES else "JUMP %d%%" % int(g.tactics.spool_frac(t) * 100.0))
-	target.sub_t = "%s  ·  %s" % [str(g.combat_view.FStyle.CREWS[crew].name) if ship != "" else str(fd.get("name", fac.capitalize())), _dist(float((t.p as Vector2).distance_to(g.S.player)))]
+	target.sub_t = "%s  ·  %s" % [str(g.combat_view.FStyle.CREWS[crew].name) if ship != "" else str(t.get("band", "Pirates" if g.combat.is_pirate(t) else fd.get("name", fac.capitalize()))), _dist(float((t.p as Vector2).distance_to(g.S.player)))]
 	var mh: float = g.combat.max_hp(fac, str(t.get("cls", "")))
 	var ms: float = g.combat.max_sh(fac, str(t.get("cls", "")))
 	target.hull = float(t.hp) / maxf(1.0, mh)
