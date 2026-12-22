@@ -157,7 +157,7 @@ static func stat_card(ui, w: float, icon: String, col: Color, title: String, lin
 
 const SIDE_COL := {"concord": "#7fb2ff", "customs": "#7fb2ff", "rust": "#ff8a4a", "vharr": "#c77bff", "charter": "#5fe0c0",
 	"toll_line": "#d9b36a", "colonies": "#8fe07a", "frontier": "#9fd0c0", "prospectors": "#ffce69", "wreckwrights": "#ff9a4a",
-	"lantern": "#ffcf5a", "cinder_hand": "#ff5a4a"}
+	"lantern": "#ffcf5a", "cinder_hand": "#ff5a4a", "oruun": "#b48cff"}
 const SKIN := ["#f0c8a4", "#dca67c", "#b97d55", "#8d5a3b", "#6a4029", "#e6b48e"]
 const HAIR := ["#2a2224", "#4a3024", "#7a4a2a", "#b98a4a", "#8a8f98", "#d8dce2", "#a8442a"]
 const HATCH := ["#8a5fb8", "#5f7fb0", "#a85f8a"]          # Vharr chitin
@@ -225,6 +225,20 @@ static func _face_svg(who: String, role: String, side: String, px: int) -> Strin
 		for e in [Vector2i(7, 8), Vector2i(8, 8), Vector2i(11, 8), Vector2i(12, 8), Vector2i(8, 10), Vector2i(11, 10)]:
 			cells[e] = eye
 		fill.call(9, 12, 10, 13, ch.darkened(0.55))
+	elif side == "oruun":
+		# purple and gold: a swept crest where humans have hair, four gold eyes
+		var ok := Color("#8a68c8").lightened(rng.randf() * 0.15)
+		fill.call(8, 13, 11, 15, ok.darkened(0.3))
+		fill.call(6, 5, 13, 12, ok)
+		fill.call(7, 13, 12, 13, ok.darkened(0.12))
+		fill.call(13, 5, 13, 12, ok.darkened(0.2))
+		for k in range(4):
+			fill.call(6 + k, 4 - k, 14 + k, 4 - k, ok.darkened(0.35 - 0.08 * k))
+			fill.call(14, 5 + k, 16 - k / 2, 5 + k, ok.darkened(0.3))
+		fill.call(9, 1, 10, 6, gold.darkened(0.1))
+		for e in [Vector2i(7, 9), Vector2i(8, 9), Vector2i(11, 9), Vector2i(12, 9), Vector2i(8, 7), Vector2i(11, 7)]:
+			cells[e] = gold.lightened(0.25)
+		fill.call(9, 12, 10, 12, ok.darkened(0.45))
 	else:
 		var sk := Color(SKIN[rng.randi() % SKIN.size()])
 		var hr := Color(HAIR[rng.randi() % HAIR.size()])

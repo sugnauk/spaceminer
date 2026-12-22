@@ -3,12 +3,15 @@ extends SceneTree
 ##   godot --path godot -s res://tools/machine_shot.gd -- out.png <what> [seconds] [zoom] [frames]
 ## what:
 ##   small | big   your fleet's small machines or its big ships in a belt, mining
-##   drive | arm | park | wreck   the ground rover at speed, cutting ore, waiting, burnt out
+##   drive[:deg] | arm[:deg] | pull | park[:deg] | wreck   the mech walking, drilling ore, on a wreck, waiting, burnt out
+##     (deg: which way it faces, 90 is towards you)
 ##   tink | rollo | glim[:walk|look|cheer|work]   a companion bot with you in the hangar
 ## frames: how many shots to take, 0.12 s apart (out_1.png, out_2.png, ...).
 
 const SMALL := ["drone", "drone", "collector", "robot", "deeprobot", "titan", "tanker", "shuttle"]
 const BIG := ["barge", "freighter", "hauler", "crusher", "refinery", "excavator", "carrier", "platform"]
+
+const GROUND := ["drive", "arm", "pull", "park", "wreck"]
 
 var g: Node
 var frame := 0
@@ -49,7 +52,7 @@ func _process(dt: float) -> bool:
 		g.rebuild_all()
 		if what in ["small", "big"]:
 			_belt()
-		elif what in ["drive", "arm", "park", "wreck"]:
+		elif what.get_slice(":", 0) in GROUND:
 			_ground()
 		else:
 			_hangar()
@@ -57,9 +60,9 @@ func _process(dt: float) -> bool:
 		return false
 	if t0 < 0.0:
 		t0 = 0.0
-		if what in ["drive", "arm", "park", "wreck"]:
+		if what.get_slice(":", 0) in GROUND:
 			sc = g.sites.scene()
-			_rover()
+			_mech()
 	t0 += dt
 	_hold()
 	if t0 >= secs + next:
@@ -110,44 +113,56 @@ func _ground():
 					g.sites.enter(str(o.site_key), 0, {})
 					return
 
-func _rover():
+func _mech():
 	sc._dev_storm = 0.0
 	sc.zoom = zoom
 	sc.hud.visible = false
 	sc.enemies.clear()
-	var R := preload("res://src/planets/rover.gd")
+	var R := preload("res://src/planets/mech.gd")
 	g.sites.kit.rv().owned = true
 	g.sites.kit.rv().wrecked = false
-	sc.rover = R.new(sc, sc._free_spot(sc.ramp_p + Vector2(-20.0, 130.0)), 0.5)
-	if what == "arm":
+	sc.mech = R.new(sc, sc._free_spot(sc.ramp_p + Vector2(-20.0, 130.0)), 0.5)
+	if what.begins_with("arm") or what == "pull":
 		if sc.ore_nodes.is_empty():
-			sc.ore_nodes.append({"p": sc.rover.p, "res": 0, "n": 40, "max": 40, "big": true, "v": 0})
+			sc.ore_nodes.append({"p": sc.mech.p, "res": 0, "n": 40, "max": 40, "big": true, "v": 0})
 		var o: Dictionary = sc.ore_nodes[0]
 		o.n = o.max
-		sc.rover.ang = _clear_way()
-		o.p = sc.rover.p + Vector2.from_angle(sc.rover.ang) * 48.0
-		sc.rover.ang -= 0.4
+		sc.mech.ang = _clear_way()
+		o.p = sc.mech.p + Vector2.from_angle(sc.mech.ang) * 48.0
+		if what.contains(":"):
+			sc.mech.ang = deg_to_rad(float(what.get_slice(":", 1)))
+			o.p = sc.mech.p + Vector2.from_angle(sc.mech.ang) * 48.0
+		else:
+			sc.mech.ang -= 0.4
 		g.sites.kit.rv().hopper = {str(int(o.res)): 30}
-		sc.rover.board()
-		sc.rover.start_arm(o)
-	elif what == "drive":
-		sc.rover.board()
-		way = _clear_way()
+		sc.mech.board()
+		if what == "pull":
+			sc.salvage_pts.append({"p": o.p, "kind": "part", "label": "Part", "t": -999.0, "done": false})
+			o.p += Vector2(900, 0)
+			sc.props.append(["vx_wreck_medium", o.p - Vector2(900, 30), 0.3, 1.0, 0])
+			sc.mech.start_clamp(sc.salvage_pts[-1])
+		else:
+			sc.mech.start_arm(o)
+	elif what.begins_with("drive"):
+		sc.mech.board()
+		way = deg_to_rad(float(what.get_slice(":", 1))) if what.contains(":") else _clear_way()
 	elif what == "wreck":
-		sc.rover.driving = true
-		sc.rover.wreck()
-		sc.player.p = sc._free_spot(sc.rover.p + Vector2(60, 20))
+		sc.mech.driving = true
+		sc.mech.wreck()
+		sc.player.p = sc._free_spot(sc.mech.p + Vector2(60, 20))
 	else:
-		sc.player.p = sc._free_spot(sc.rover.p + Vector2(44, 10))
+		if what.contains(":"):
+			sc.mech.ang = deg_to_rad(float(what.get_slice(":", 1)))
+		sc.player.p = sc._free_spot(sc.mech.p + Vector2(60, 10))
 
-## The heading with the longest open run from the rover.
+## The heading with the longest open run from the mech.
 func _clear_way() -> float:
 	var best := 0.0
 	var far := -1.0
 	for i in range(24):
 		var a := TAU * i / 24.0
 		var d := 0.0
-		while d < 900.0 and sc._move(sc.rover.p + Vector2.from_angle(a) * d, Vector2.from_angle(a) * 10.0, 13.0).distance_to(sc.rover.p + Vector2.from_angle(a) * (d + 10.0)) < 1.0:
+		while d < 900.0 and sc._move(sc.mech.p + Vector2.from_angle(a) * d, Vector2.from_angle(a) * 10.0, 13.0).distance_to(sc.mech.p + Vector2.from_angle(a) * (d + 10.0)) < 1.0:
 			d += 10.0
 		if d > far:
 			far = d
@@ -187,14 +202,12 @@ func _hold():
 			if str(g.db.unit(int(u.kind)).key) == "robot":
 				u.state = "attached"
 			r.ore = {"p": u.p + Vector2(20, 0), "n": 5}
-	elif what == "drive" and sc != null:
+	elif what.begins_with("drive") and sc != null:
 		# full throttle, weaving down the clearest line
-		var rv = sc.rover
-		rv.speed = 260.0
+		var rv = sc.mech
+		rv.speed = 170.0
 		rv.ang = way + 0.35 * sin(t0 * 2.2)
-		rv.walk += 260.0 / 60.0
-		if frame % 4 == 0 and rv.has_method("kick_dust"):
-			rv.kick_dust()
+		rv.walk += 170.0 / 60.0
 	elif sc != null and sc.get("buddy") != null and sc.buddy != null:
 		var pose := what.get_slice(":", 1) if what.contains(":") else ""
 		sc.player.face = PI * 0.5

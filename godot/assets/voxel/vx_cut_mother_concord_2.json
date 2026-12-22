@@ -1,0 +1,21 @@
+{
+ "name": "vx_cut_mother_concord_2",
+ "voxel": 1.5,
+ "w": 122,
+ "h": 442,
+ "pad": 1,
+ "depth": 26,
+ "volume_atlas": true,
+ "fine": 2.0,
+ "piece": 2,
+ "pieces": 8,
+ "anchors": {
+  "core": [
+   [
+    -30.0,
+    0.0
+   ]
+  ]
+ },
+ "parts": {}
+}

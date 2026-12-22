@@ -1,0 +1,25 @@
+{
+ "name": "vx_cut_warbase_concord_5",
+ "voxel": 1.5,
+ "w": 122,
+ "h": 442,
+ "pad": 1,
+ "depth": 20,
+ "volume_atlas": true,
+ "fine": 2.0,
+ "piece": 5,
+ "pieces": 8,
+ "anchors": {
+  "gun": [
+   [
+    -15.0,
+    -102.0
+   ],
+   [
+    -15.0,
+    132.0
+   ]
+  ]
+ },
+ "parts": {}
+}

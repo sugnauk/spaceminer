@@ -2,6 +2,7 @@ extends RefCounted
 ## v0.48 capital planets and capital cities, run as part of the headless
 ## suite in tests.gd (dev: -- --smoke --planets-only).
 
+const Liquid := preload("res://src/art/liquid.gd")
 const Gen := preload("res://src/planets/surface_gen.gd")
 const CityShop := preload("res://src/planets/city_shop.gd")
 
@@ -13,7 +14,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_capitals, test_city_sites, test_city_map, test_city_depth, test_city_landing, test_city_hall, test_station_hulls, test_city_shops, test_shops_sell_only, test_shop_stands, test_base_at_capital, test_lawless_base, test_outposts, test_outpost_map, test_outpost_shops, test_wilds, test_wild_maps, test_wild_land, test_wild_jobs, test_lively, test_biomes, test_flora, test_wildlife]
+	return [test_capitals, test_city_sites, test_city_map, test_city_depth, test_city_landing, test_city_hall, test_station_hulls, test_city_shops, test_shops_sell_only, test_shop_stands, test_base_at_capital, test_lawless_base, test_outposts, test_outpost_map, test_outpost_shops, test_wilds, test_wild_maps, test_wild_land, test_wild_jobs, test_lively, test_biomes, test_flora, test_wildlife, test_liquids]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -182,6 +183,11 @@ func test_city_hall():
 	ok(sc != null, "land at Anvilgate for the hall")
 	if sc == null:
 		return
+	sc.t = 1.0
+	var big: Dictionary = g.entrances.city_due(sc)
+	ok(str(big.get("name", "")) == "Anvilgate", "the city makes an entrance the first time")
+	g.entrances.start(big)
+	ok(g.entrances.city_due(sc).is_empty(), "and only then")
 	var pad: int = int(sc.ship_pad.n)
 	var rides: Array = sc.kiosks.filter(func(k): return str(k.kind) == "sf_train" and str(k.to) == "show")
 	ok(rides.size() == 1, "the spaceport's mag-train goes to the showroom")
@@ -499,6 +505,52 @@ func test_wilds():
 	ok(Time.get_ticks_usec() - t0 < 2000000, "looking up a system's sites stays quick (%d ms for 200)" % ((Time.get_ticks_usec() - t0) / 1000))
 
 ## The shape of the open ground (planets/wild_depth.gd).
+## A stand-in ground scene for art/liquid.gd: just the map and its look.
+class WetScene extends Node2D:
+	const VIEW_DEG := 42.0
+	var map: Dictionary
+	var look := {"zenith": Color(0.3, 0.4, 0.6), "haze": Color(0.6, 0.7, 0.8)}
+
+func test_liquids():
+	# rows the shaders count on (voxlib.LIQUIDS, liquid.gdshaderinc)
+	var pal: Image = load("res://assets/voxel/palette.png").get_image()
+	var blank := 0
+	for i in range(10):
+		if pal.get_pixel(Liquid.ROW0 + i, 0).a < 0.5:
+			blank += 1
+	ok(blank == 0, "every liquid has its palette row")
+	var kinds := {}
+	var sc = WetScene.new()
+	for s in g.sites.all():
+		if str(s.kind) == "city" or kinds.size() >= 5:
+			continue
+		var m: Dictionary = Gen.generate(s)
+		var k := Liquid.stream_kind(m)
+		if kinds.has(k) or m.get("gullies", []).is_empty():
+			continue
+		kinds[k] = true
+		sc.map = m
+		var w = Liquid.new(sc)
+		var run: Array = m.gullies[0]
+		var mid := (Vector2(run[run.size() / 2]) + Vector2(0.5, 0.5)) * Gen.T
+		ok(w.at(mid) == (k >= 0), "%s: its streams are %s" % [str(s.key), "liquid" if k >= 0 else "dry"])
+		if k < 0:
+			continue
+		var up := mid
+		while w.at(up):
+			up.y -= Gen.T
+		var e: float = w.bank_of(up)
+		ok(e > up.y and e - up.y < 2.5 * Gen.T, "%s: what stands on the bank is mirrored from its edge" % str(s.key))
+		ok(w.bank_of(mid) <= mid.y, "%s: what stands in it is mirrored from the bank behind" % str(s.key))
+		if k == Liquid.WATER:
+			ok(w.stones.size() > 3 and w.stones.all(func(q): return w.at(q[0])), "%s: the stones in its streams make waves (%d)" % [str(s.key), w.stones.size()])
+	ok(Liquid.doppler(Vector2(12.5, 0), 12.5).length() < 0.001, "drifting with the stream, waves are even all round")
+	ok(Liquid.doppler(Vector2.ZERO, 12.5).x < -0.2, "standing in it, they bunch up upstream")
+	var fast: Vector2 = Liquid.doppler(Vector2(0, 400), 0.0)
+	ok(fast.y > Liquid.doppler(Vector2(0, 40), 0.0).y and fast.length() < 0.9, "the faster you wade the closer they are ahead, but you never outrun them")
+	ok(kinds.size() >= 3, "several liquids among the sites %s" % str(kinds.keys()))
+	sc.free()
+
 func test_wild_land():
 	var seen := {}
 	for s in g.sites.all():

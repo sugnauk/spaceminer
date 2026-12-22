@@ -62,7 +62,7 @@ func entries() -> Array:
 	_cargo(out)
 	_plots(out)
 	_merc(out)
-	for m in ["outlaws", "finale", "gevents"]:
+	for m in ["outlaws", "story", "finale", "gevents"]:
 		if g.get(m) != null:
 			out.append_array(g.get(m).entries(self))
 	_rescue(out)
@@ -173,13 +173,16 @@ func _sway(e: Dictionary, o: Dictionary):
 		var gv: String = g.people.giver(o) if g.get("people") != null else ""
 		if e.sway != "" and gv != "":
 			e.sway += "  ·  For " + gv
+	var od: String = g.jobs.odds_text(o) if g.get("jobs") != null else ""
+	if od != "":
+		e.sway += ("  ·  " if e.sway != "" else "") + od
 
 func _ground(out: Array):
 	var gr = g.get("ground")
 	if gr == null:
 		return
 	var act: Dictionary = gr.active()
-	if not act.is_empty():
+	if not act.is_empty() and not act.has("story_job"):    # a story's landing is its board job's row
 		var e := _e("ground:" + str(act.id), "backroom" if bool(act.illegal) else "onfoot", str(act.name), g.fmt(float(act.reward)) + " CR", gr.place_name(act), true)
 		e.desc = str(act.desc)
 		e.where = gr.where_text(act)

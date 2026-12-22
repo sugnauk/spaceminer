@@ -113,7 +113,7 @@ const BY_TYPE := {
 	"crystalline": ["crystal"], "anomalous": ["glowwild"], "magnetic": ["hollows", "barrens"], "rogue": ["barrens", "hollows"]}
 const AIRLESS := ["barrens", "hollows"]
 ## Hand-placed sites (content.json) and the home capital keep their look.
-const FIXED := {"greenfall": "meadow", "redcut": "savanna", "hollow_fall": "woodland", "drywell": "barrens", "glassfield": "hollows", "city_terra": "meadow"}
+const FIXED := {"greenfall": "meadow", "redcut": "savanna", "hollow_fall": "woodland", "drywell": "barrens", "glassfield": "hollows", "city_terra": "meadow", "choir_fall": "jungle"}
 
 static var pals := {}
 

@@ -273,8 +273,7 @@ def build_chan(st, v):
     if st == "cv":                                           # a stream with glowing growth on its banks
         m.g[pit, 1:BED + 1] = M["rock3"]
         run = pit & (np.abs(Y - w) < 3)
-        m.g[run, BED] = M["blue2"]
-        m.g[run & (np.random.RandomState(v + 3).rand(16, 16) < 0.05), BED] = M["teal_glow_dim"]
+        m.g[run, BED] = M["liq_water"]
         for _ in range(5):
             x, y = rnd.uniform(-7, 7), rnd.choice((-4.6, 4.8))
             m.ellipsoid((x, y, BED + 1), (1.7, 1.2, 1.8), rnd.choice(("rock1", "rock2")))
@@ -282,8 +281,7 @@ def build_chan(st, v):
                 vox(m, x, y - 0.6, BED + 3, "teal_glow")
     elif st == "bk":                                         # standing water in a drain
         m.g[pit, 1:BED] = M["bark2"]
-        m.g[pit & (np.abs(Y - w) < 4), BED - 1] = M["dark"]
-        m.g[pit & (np.sin(X * 0.9 + Y * 2.1 + v) > 0.8), BED - 1] = M["heat_blue"]
+        m.g[pit & (np.abs(Y - w) < 4), BED - 1] = M["liq_murk"]
         for _ in range(4):
             m.ellipsoid((rnd.uniform(-7, 7), rnd.choice((-5, 5)), BED), (1.8, 1.2, 1.6), rnd.choice(("ter_gravel", "ter_dirt2")))
     elif st == "ds":                                         # burst plumbing, dead cable
@@ -294,8 +292,7 @@ def build_chan(st, v):
             line3(m, (0 if v else 2, y - 1, BED), (7.9, y, BED), mat)
         vox(m, 3.5, 3, BED + 1, "lamp_red_dim")
     elif st == "fc":                                         # coolant under glass-bright strips
-        m.g[pit, 1:BED + 1] = M["corv_navy2"]
-        m.g[pit & (np.abs(Y) < 1.2), BED] = M["cyan_dim"]
+        m.g[pit, 1:BED + 1] = M["liq_coolant"]
         for y in (-4, 4):
             m.cylinder((-8, y, BED + 1), 1.4, 16, "x", "white2")
         m.box(2 - 6 * v, -6, BED, 4 - 6 * v, 6, BED + 3, "steel2")

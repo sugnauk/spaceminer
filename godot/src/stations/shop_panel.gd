@@ -72,7 +72,7 @@ func _init(game, r):
 	hint = HBoxContainer.new()
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint.add_theme_constant_override("separation", 6)
-	for part in [["move", "walk"], ["interact", "buy or use"], ["LIFTS", "west end of every floor: other floors and the hangar"]]:
+	for part in [["move", "walk"], ["interact", "buy or use"], ["LIFTS", str(room.lift_hint) if "lift_hint" in room else "west end of every floor: other floors and the hangar"]]:
 		var kc := key_chip(part[0], Style.NEON)
 		if part[0] != "LIFTS":
 			kc.set_meta("action", part[0])
@@ -95,12 +95,13 @@ func _init(game, r):
 		sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var l := VBoxContainer.new()
 		l.add_theme_constant_override("separation", 0)
-		var nm: Label = UI.lbl(z.name, 16, zl.lightened(0.45))
+		var st: Array = room.shop_sign(zi) if room.has_method("shop_sign") else [z.name, z.sub]
+		var nm: Label = UI.lbl(str(st[0]), 16, zl.lightened(0.45))
 		nm.add_theme_font_override("font", UI.ui_caps)
 		glow(nm, zl)
 		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.add_child(nm)
-		var sub: Label = UI.lbl(z.sub, 8, UI.C_TEXT)
+		var sub: Label = UI.lbl(str(st[1]), 8, UI.C_TEXT)
 		sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.add_child(sub)
 		sign.add_child(l)
@@ -113,7 +114,7 @@ func _init(game, r):
 		var ls := PanelContainer.new()
 		ls.add_theme_stylebox_override("panel", Style.glass(Color(0.02, 0.10, 0.14, 0.8) if hangar else Color(0.12, 0.07, 0.02, 0.8), Color(0.01, 0.05, 0.08, 0.9), col, col, 10, 8.0, 3))
 		ls.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var ll: Label = UI.lbl("▲▼ LIFT · HANGAR + ALL FLOORS" if hangar else "▲▼ LIFT · ALL FLOORS", 8, col.lightened(0.5))
+		var ll: Label = UI.lbl(str(l.get("sign", "▲▼ LIFT · HANGAR + ALL FLOORS" if hangar else "▲▼ LIFT · ALL FLOORS")), 8, col.lightened(0.5))
 		ll.add_theme_font_override("font", UI.ui_caps)
 		glow(ll, col, 6)
 		ls.add_child(ll)

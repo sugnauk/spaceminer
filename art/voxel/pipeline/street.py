@@ -101,30 +101,23 @@ def build_fountain(f=0):
     m.col((r <= 45) & (r > 41.5) & ~slot, 3.5, 4.5, "steel2")             # coping stones
     m.col((r <= 46.6) & (r > 45.6) & ~slot, 1.0, 2.0, "cyan_dim")
     m.col(r <= 41, 0, 2, "corv_navy2")
-    # the pool: rings running outward, brighter near the jets
-    wave = np.sin(r * 1.05 - ph * TAU + 0.5 * np.sin(a * 8))
+    # the pool: still here, the shader ripples and mirrors it
     pool = (r <= 41) & (r > 28)
-    m.col(pool, 1.5, 2.5, "engine_halo")
-    m.col(pool & (wave > 0.2), 2.0, 3.0, "engine_rim")
-    m.col(pool & (wave > 0.86), 2.5, 3.0, "cyan_dim")
+    m.col(pool, 1.5, 3.0, "liq_lit")
     # middle basin
     m.col((r <= 30) & (r > 26), 0, 6, "gunmetal")
     m.col((r <= 30.5) & (r > 26.5) & ~slot, 6, 7, "steel2")
     m.col((r <= 29.9) & (r > 29.2) & (np.mod(a / TAU * 24, 1) < 0.45), 2.5, 5, "dark")
     m.col(r <= 26, 0, 4.5, "corv_navy2")
-    w2 = np.sin(r * 1.3 - ph * TAU)
-    m.col((r <= 26) & (r > 12), 4, 5, "engine_halo")
-    m.col((r <= 26) & (r > 12) & (w2 > 0.2), 4.5, 5.5, "engine_rim")
-    m.col((r <= 26) & (r > 12) & (w2 > 0.9), 5, 5.5, "cyan_dim")
+    m.col(r <= 26, 4, 5.5, "liq_lit")
     # the upper bowl on its foot, water sheeting off the rim
     m.cylinder((0, 0, 4), 6, 7, "z", "gunmetal2", r2=4.5)
     for k in range(6):
         m.col((r <= 6.5 + k * 1.1) & (r > 4 + k), 10 + k * 0.6, 11.5 + k * 0.6, "gunmetal")
     m.col((r <= 12.4) & (r > 10.8), 13, 14.5, "steel2")
-    m.col(r <= 10.8, 11.5, 13.8, "engine_rim")
-    m.col((r <= 10.8) & (np.sin(r * 2 - ph * TAU) > 0.6), 13.5, 14.3, "cyan_dim")
+    m.col(r <= 10.8, 11.5, 14.0, "liq_lit")
     fall = (r > 12.4) & (r <= 13.2) & (np.mod(a / TAU * 40 + 0.13 * f, 1) < 0.55)
-    m.col(fall, 5, 13.5, "engine_dim")
+    m.col(fall, 5, 13.5, "liq_water")
     m.col(fall & (np.mod(a / TAU * 40 + 0.13 * f, 1) < 0.2), 5, 13.5, "cyan_dim")
     # jets: arcs from the middle basin out into the pool
     for k in range(8):
