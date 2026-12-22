@@ -31,6 +31,8 @@ vx_at_dining       round dining table for four, a fruit bowl and a candle
 vx_at_wardrobe_e   wardrobe with a full-length mirror, facing east
 vx_at_workbench    (v0.181 workshop) a white bench against a north wall,
                    a lit pegboard of tools over it, a parts tray
+vx_at_projector    the workshop's hologram projector: a low oval drum, a dark
+                   glass well with a stepped lens, a key deck in front
 vx_at_paint_arm_e/_w  robot paint arm on a round white base, its spray
                    head held out east / west
 vx_at_paint_rack   shelves of paint tins in every colour, against a north wall
@@ -61,6 +63,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import numpy as np  # noqa: E402
 
+import finer as F  # noqa: E402
 import kit_int as KI  # noqa: E402
 import kit_station as K  # noqa: E402
 import voxlib as V  # noqa: E402
@@ -975,6 +978,50 @@ def build_art():
     return m
 
 
+def build_projector():
+    """What the workshop's ship hologram stands on (holo_ship.gd). Dark and
+    plain on top, so the ship over it is what you see: the light comes only
+    from the lens in the middle and a thin line under the rim."""
+    m = F.Model(76, 46, 16)
+    m.soft = False
+    X, Y, Z = m._grid()
+    Y = Y - 2
+    a = np.mod(np.arctan2(Y * 1.75, X) / (2 * math.pi), 1)
+    r = np.hypot(X, Y * 1.75)            # an oval, measured along its length
+    m.fill((r < 31) & (Z < 1.5), "gunmetal2")
+    m.fill((r < 28) & (Z > 1.5) & (Z < 7), "gunmetal")
+    seg = np.mod(a * 20, 1)
+    m.fill((r > 27) & (r < 29) & (seg > 0.12) & (seg < 0.88) & (Z > 2) & (Z < 6.5), "ivory2")
+    m.fill((r > 28.2) & (r < 29.4) & (np.mod(a * 20, 5) < 1) & (seg > 0.3) & (seg < 0.7) & (Z > 3) & (Z < 5.5), "gunmetal2")
+    m.fill((r < 31.5) & (Z > 7) & (Z < 7.5), "neon_cyan2")          # a line of light under the rim
+    m.fill((r < 34) & (Z > 7.5) & (Z < 10), "steel2")
+    m.fill((r < 34) & (r > 33) & (Z > 9.5) & (Z < 10), "gunmetal")
+    m.fill((r > 30) & (r < 32.6) & (Z > 9.5) & (Z < 10) & (np.mod(a * 12, 1) < 0.04), "gunmetal2")
+    m.fill((r < 29.5) & (Z > 8), 0)                                  # the well, stepping down to the lens
+    m.fill((r < 29.5) & (Z > 7.5) & (Z < 8.5), "umbra_black2")
+    m.fill((np.abs(r - 28.8) < 0.7) & (Z > 8.5) & (Z < 9), "gunmetal2")
+    m.fill((r < 21) & (r > 19.6) & (Z > 8.5) & (Z < 9), "gunmetal2")
+    rr = np.hypot(X, Y)
+    m.fill((rr < 7.5) & (Z > 8.5) & (Z < 9.5), "gunmetal")
+    m.fill((rr < 6) & (Z > 9) & (Z < 10), "steel2")
+    m.fill((rr < 4.6) & (Z > 9) & (Z < 10), "neon_cyan2")
+    m.fill((rr < 2.4) & (Z > 9.5) & (Z < 10.5), "neon_cyan")
+    for i in range(6):                   # small emitters round the well
+        t = (i + 0.5) / 6 * 2 * math.pi
+        ex, ey = 24.6 * math.cos(t), 24.6 * math.sin(t) / 1.75
+        q = np.hypot(X - ex, Y - ey)
+        m.fill((q < 1.8) & (Z > 8.5) & (Z < 9.5), "steel2")
+        m.fill((q < 0.9) & (Z > 9) & (Z < 10), "neon_cyan")
+    # the key deck in front
+    yy = Y + 2
+    m.fill((np.abs(X) < 15) & (yy < -15.5) & (yy > -22) & (Z > 5) & (Z < 8 + (yy + 22) * 0.2), "gunmetal2")
+    top = m.g.copy()
+    deck = (np.abs(X) < 13.5) & (yy < -17) & (yy > -21) & (Z > 7.5) & (Z < 9.5) & (top > 0)
+    m.fill(deck & (np.mod(X, 3) > 0.6) & (np.mod(yy, 2) > 0.6), "steel2")
+    m.fill(deck & (np.abs(X - 9) < 2.4) & (np.mod(X, 3) > 0.6) & (np.mod(yy, 2) > 0.6), "neon_cyan2")
+    return m
+
+
 MODELS = {
     "vx_at_holo_table": build_holo_table,
     "vx_at_console": build_console,
@@ -995,6 +1042,7 @@ MODELS = {
     "vx_at_wardrobe_e": lambda: turn(build_wardrobe(), 1),
     "vx_at_workbench": build_workbench,
     "vx_at_floor_wood": build_floor_wood,
+    "vx_at_projector": build_projector,
     "vx_at_paint_arm_e": lambda: turn(build_paint_arm(), 1),
     "vx_at_paint_arm_w": lambda: turn(build_paint_arm(), 3),
     "vx_at_paint_rack": build_paint_rack,

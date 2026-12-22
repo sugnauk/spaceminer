@@ -10,7 +10,7 @@ extends "res://src/stations/base_panels.gd".Workshop
 ## ship's own.
 ##
 ## The hull is the live model of holo_ship.gd, which also stands over the
-## drafting table in the room: drag to turn it, click a mark on it (or its
+## projector in the room: drag to turn it, click a mark on it (or its
 ## tag) to open that system.
 
 const Holo := preload("res://src/stations/holo_ship.gd")
@@ -355,13 +355,9 @@ class Plan extends Control:
 		queue_redraw()
 		under.queue_redraw()
 
-	## Ruled paper and the ring of light the ship turns on.
+	## Dark glass and the ring of light the ship turns on.
 	func draw_under():
 		under.draw_rect(Rect2(Vector2.ZERO, size), Color(0.01, 0.05, 0.08, 0.75))
-		for i in range(1, int(size.x / 20.0) + 1):
-			under.draw_line(Vector2(i * 20.0, 0), Vector2(i * 20.0, size.y), Color(INK, 0.05), 1.0)
-		for i in range(1, int(size.y / 20.0) + 1):
-			under.draw_line(Vector2(0, i * 20.0), Vector2(size.x, i * 20.0), Color(INK, 0.05), 1.0)
 		var r: float = ed.rig.dim.x * 0.52 * ed.rig.fit * pic.size.x / float(ed.rig.size.x)
 		Holo.Kit.ring(under, on_page(Vector3.ZERO) + Vector2(0, 8), r, ed.rig.squash(), t0, 0.8)
 
