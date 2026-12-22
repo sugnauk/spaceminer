@@ -163,20 +163,38 @@ func put(name: String, pos: Vector2, angle: float, scale := 1.0, tint := Color(0
 	var atlas: bool = s.get("volume_atlas", false)
 	if atlas:
 		tint.g = 1.0              # tells the shader the texture is a volume atlas
-	put_tex(s.tex, pos, angle, scale, tint, float(s.get("depth", 32)), lift, order, float(s.w) if atlas else -1.0)
+	put_tex(s.tex, pos, angle, scale, tint, float(s.get("depth", 32)), lift, order, float(s.w) if atlas else -1.0, s.get("disc"))
 
-func put_tex(t: Texture2D, pos: Vector2, angle: float, scale := 1.0, tint := Color(0, 0, 0, 1), zmax := 32.0, lift := 0.0, order = null, map_w := -1.0):
+## The shade a volume-atlas model throws on the flat deck it stands on: the
+## model's own voxels against the sun, so a crane's shadow looks like the
+## crane. Put it with an order between the deck and what stands there. lift is
+## the deck's height, drop how far above it the model floats; between keeps
+## the shade within the model's own width (a crane over a dock with walls).
+const SUN := Vector3(-0.55, -0.6, 0.58)      # shaders/voxel.gdshader sun_dir
+func shadow(name: String, pos: Vector2, angle: float, scale: float, order: float, lift := 0.0, drop := 0.0, between := false):
+	var s = sprite(name)
+	if s == null or not s.get("volume_atlas", false):
+		return
+	scale *= float(s.get("fine", 1.0))
+	drop += float(s.get("base", 0)) * VOXEL * scale
+	var off := Vector2(SUN.x, SUN.y) * (-drop / SUN.z)
+	var p := pos + off - Vector2(0, lift * view_tan)
+	queue.append([order, s.tex, p, angle, scale, Color(0, SHADE_G, 0, 1), float(s.get("depth", 32)), float(s.w), null, off.rotated(-angle).y / (VOXEL * scale) if between else INF])
+
+const SHADE_G := 254.0 / 255.0
+
+func put_tex(t: Texture2D, pos: Vector2, angle: float, scale := 1.0, tint := Color(0, 0, 0, 1), zmax := 32.0, lift := 0.0, order = null, map_w := -1.0, disc = null):
 	if pos.y < gone_y:
 		return
 	var p := pos - Vector2(0, lift * view_tan)
-	queue.append([float(order) if order != null else pos.y, t, p, angle, scale, tint, zmax, map_w])
+	queue.append([float(order) if order != null else pos.y, t, p, angle, scale, tint, zmax, map_w, disc])
 
 ## Ground pass: drawn before everything else, grouped by texture so quads
 ## that share a texture go out in one draw call. Used for rocks when zoomed
 ## out, where their exact overlap order cannot be seen.
 var ground: Array = []
 func put_ground(t: Texture2D, pos: Vector2, angle: float, tint: Color, zmax: float):
-	ground.append([t.get_rid().get_id(), t, pos, angle, 1.0, tint, zmax, -1.0])
+	ground.append([t.get_rid().get_id(), t, pos, angle, 1.0, tint, zmax, -1.0, null])
 
 var drawn := 0              # voxel quads drawn last frame (dev stats)
 var switches := 0           # texture changes between them (each one is a new draw call)
@@ -206,15 +224,47 @@ func _flush():
 		if q[7] > 0.0:
 			ts.x = q[7]
 		var src := region(ts, zmax * view_tan, q[3])
+		if tint.g > 0.994 and tint.g < 0.998:
+			src = cast_region(ts, zmax, q[3])
+			if q[9] != INF:
+				src = src.intersection(Rect2(src.position.x, -q[9], src.size.x, ts.y))
+				if not src.has_area():
+					continue
 		var u := VOXEL * scale
 		draw_set_transform(q[2], q[3])
 		# alpha: 1 - flash / 2, or under 0.495 a cut-open hull (cut())
 		var a := 1.0 - clampf(tint.b, 0.0, 1.0) * 0.5 if tint.a > 0.999 else clampf(tint.a, 0.0, 0.999) * 0.49
+		if q[8] != null:
+			_draw_disc(t, ts, q[8], zmax * view_tan, q[3], u, Color(tint.r, tint.g, zmax / 255.0, a))
+			continue
 		draw_texture_rect_region(t, Rect2((src.position - ts / 2.0) * u, src.size * u), src,
 			Color(tint.r, tint.g, zmax / 255.0, a))
 	draw_set_transform(Vector2.ZERO)
 	unique = seen.size()
 	queue.clear()
+
+## A big round effect (json "disc": inner and outer radius in texels): only
+## the ring its voxels can show in is drawn, not the square round it. Its
+## voxels show up to `reach` texels up the screen, so the ring sits half way
+## there and is half of that wider both ways.
+const DISC_N := 14
+func _draw_disc(t: Texture2D, ts: Vector2, disc: Array, reach: float, a: float, u: float, col: Color):
+	var c := ts * 0.5 + Vector2(-sin(a), -cos(a)) * reach * 0.5
+	var ro := (float(disc[1]) + reach * 0.5) / cos(PI / DISC_N)
+	var ri := maxf(0.0, float(disc[0]) - reach * 0.5)
+	var full := t.get_size()
+	var pts := PackedVector2Array()
+	var uvs := PackedVector2Array()
+	var idx := PackedInt32Array()
+	for i in range(DISC_N):
+		var d := Vector2.from_angle(TAU * i / DISC_N)
+		for p in [c + d * ro, c + d * ri]:
+			pts.append((p - ts * 0.5) * u)
+			uvs.append(p / full)
+		var o := i * 2
+		var n := (i + 1) % DISC_N * 2
+		idx.append_array([o, n, o + 1, n, n + 1, o + 1])
+	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), idx, pts, PackedColorArray([col]), uvs, PackedInt32Array(), PackedFloat32Array(), t.get_rid())
 
 ## Source region (texels) a quad must cover for a sprite with data map
 ## size ts drawn at angle a. The shader marches each pixel's ray from the
@@ -235,6 +285,17 @@ static func region(ts: Vector2, reach: float, a: float) -> Rect2:
 	# not 0) from adding a texel the spare one already covers
 	var lo := (Vector2(minf(0.0, up.x), minf(0.0, up.y)) - Vector2.ONE + Vector2(1e-4, 1e-4)).floor()
 	var hi := (ts + Vector2(maxf(0.0, up.x), maxf(0.0, up.y)) + Vector2.ONE - Vector2(1e-4, 1e-4)).ceil()
+	return Rect2(lo, hi - lo)
+
+## The same for a cast shadow: the footprint stretched away from the sun as
+## far as the tallest voxel throws. The sun is fixed on the screen, and the
+## screen squashes the world (tilt), so the way there is worked out in that.
+func cast_region(ts: Vector2, zmax: float, a: float) -> Rect2:
+	var sq := cos(atan(view_tan))
+	var sun := Vector2(SUN.x, SUN.y / sq).normalized().rotated(-a)
+	var far := -sun * minf(zmax * Vector2(SUN.x, SUN.y).length() / SUN.z, 150.0)
+	var lo := (Vector2(minf(0.0, far.x), minf(0.0, far.y)) - Vector2.ONE).floor()
+	var hi := (ts + Vector2(maxf(0.0, far.x), maxf(0.0, far.y)) + Vector2.ONE).ceil()
 	return Rect2(lo, hi - lo)
 
 ## Anchor points of a sprite in world space.

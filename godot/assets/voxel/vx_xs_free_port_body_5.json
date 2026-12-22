@@ -1,0 +1,30 @@
+{
+ "name": "vx_xs_free_port_body_5",
+ "voxel": 1.5,
+ "w": 151,
+ "h": 130,
+ "pad": 1,
+ "depth": 44,
+ "volume_atlas": true,
+ "fine": 0.61538,
+ "anchors": {
+  "lights": [
+   [
+    -20.91,
+    -35.96
+   ],
+   [
+    23.65,
+    -10.51
+   ]
+  ],
+  "blink": [
+   [
+    49.35,
+    -44.97,
+    15.23
+   ]
+  ]
+ },
+ "parts": {}
+}

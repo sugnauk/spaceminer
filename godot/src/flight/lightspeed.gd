@@ -24,6 +24,12 @@ extends RefCounted
 ## far markers with distances (visor.gd FarMarkers) and the minimap pins the
 ## ones past its edge.
 ##
+## Look (draw_voxel, called by art/voxel_world.gd): while the drive spools,
+## plasma closes in on the hull and lightning crawls over it; it leaves in a
+## burst with its own ghosts strung out behind; in the jump a bow wave of
+## plasma rides ahead of the ship and comets stream past; it comes out in
+## another burst (red if it was interdicted). Models: art/energy.gd.
+##
 ## State is runtime only: a save made mid-hop loads with the ship where the
 ## hop had got to.
 
@@ -38,6 +44,11 @@ const ARRIVE_SPEED := 0.6       # share of top speed you come out at
 const FIELDS := 3               # belt fields offered as targets
 const FIELD_SECTORS := 24
 const FIELD_REFRESH := 5.0      # seconds between field surveys
+const COL := Color(0.3, 0.62, 1.0)
+const COL2 := Color(0.62, 0.36, 1.0)
+const RED := Color(1.0, 0.25, 0.15)
+const Energy = preload("res://src/art/energy.gd")
+const Blasts = preload("res://src/art/blasts.gd")
 const TURN := 2.4               # radians a second the ship swings while spooling
 
 var phase := ""                 # "" | "spool" | "jump"
@@ -52,6 +63,7 @@ var stop_at := 1.0              # 0..1 along the line where the hop ends (< 1: i
 var auto_hop := true            # the autopilot hops long legs (off in smoke tests unless a test turns it on)
 var auto_tried = null           # the waypoint the autopilot last tried to hop to
 var hops := 0                   # hops made this session
+var marks: Array = []           # bursts left where a hop began or ended: {p, a, t0, dur, col, r}
 var _fields: Array = []
 var _fields_t := -99.0
 var _fields_wi := -1
@@ -94,7 +106,7 @@ func targets() -> Array:
 		out.append({"key": "waypoint", "name": "Waypoint", "p": Vector2(g.waypoint), "gap": 0.0, "kind": "waypoint"})
 	if g.get("exchange") != null:
 		for c in g.exchange.spots(wi):
-			out.append({"key": "exchange", "name": g.exchange.label(wi), "p": g.exchange.entry_of(c), "gap": 0.0, "kind": "exchange"})
+			out.append({"key": "exchange", "name": g.exchange.label(wi), "p": g.exchange.entry_of(c, wi), "gap": 0.0, "kind": "exchange"})
 		var dp: Dictionary = g.exchange.den_port(wi) if g.exchange.has_method("den_port") else {}
 		if not dp.is_empty():
 			out.append({"key": "den", "name": g.exchange.port_label(dp), "p": dp.entry, "gap": 0.0, "kind": "exchange"})
@@ -292,6 +304,7 @@ func _depart():
 	g.S.facing = dir.angle()
 	g.ship.autopilot = false
 	g.ship.cruise_k = 1.0
+	_mark(p, dir.angle(), COL, 1.0)
 	if g.get("audio") != null and not g.smoke:
 		g.audio.play("warp", p)
 	# the hop is a trip: an ambush interdicts it partway, anything else
@@ -346,6 +359,7 @@ func _arrive():
 	phase = ""
 	spool = 0.0
 	var interdicted := stop_at < 1.0
+	_mark(g.S.player, dir.angle(), RED if interdicted else COL, 1.35 if interdicted else 1.0)
 	if interdicted:
 		g.S.velocity = dir * top * 0.2
 		g.notify("Interdicted! Pirates pulled you out of lightspeed", Color("#ff5a4a"))
@@ -383,3 +397,93 @@ func console() -> Array:
 
 func _km(d: float) -> String:
 	return "%.1f km" % (d / 1000.0) if d >= 1000.0 else "%d m" % int(d)
+
+# --------------------------------------------------------------- the look
+
+func _mark(p: Vector2, a: float, col: Color, k: float):
+	if g.smoke:
+		return
+	marks.append({"p": p, "a": a, "t0": float(g.time), "dur": 0.9 * k, "col": col, "r": 190.0 * k})
+	g.shake(7.0 * k)
+	g.flash(col.lightened(0.5), 0.3)
+
+func draw_voxel(v):
+	var now := float(g.time)
+	for i in range(marks.size() - 1, -1, -1):
+		var m: Dictionary = marks[i]
+		var u := (now - float(m.t0)) / float(m.dur)
+		if u >= 1.0 or u < 0.0:
+			marks.remove_at(i)
+			continue
+		var p: Vector2 = m.p
+		var r := float(m.r)
+		if not g.drawer.visible(p, r * 1.6):
+			continue
+		Blasts.burn(v, "crown", p, u, r, m.a, 0.0, p.y - r * 0.4, v.energy(m.col))
+		Blasts.burn(v, "nova", p, minf(1.0, u * 1.4), r * 0.45, m.a, 0.0, p.y - 3.0, v.energy(m.col, 0.1))
+		g.blasts.wave(p, r * 1.7, u, m.col, float(m.t0))
+		v.add_light(p, 30.0, r * 3.0, m.col, 2.4 * (1.0 - u))
+	if phase == "" or not g.vworld.ship_shown():
+		return
+	var me: Vector2 = g.S.player
+	var face := float(g.S.facing)
+	var nose := Vector2.from_angle(face)
+	var hull: String = g.vworld.hull_name()
+	var hsc: float = g.vworld.hull_scale()
+	var half := maxf(30.0, float(g.vworld.hull_half_length()))
+	var ports: Array = v.anchor(hull, "engine", me, face, hsc)
+	if phase == "spool":
+		_draw_spool(v, me, nose, half, ports, now)
+	else:
+		_draw_jump(v, me, nose, half, ports, hull, hsc, now)
+
+## The drive winding up round the hull.
+func _draw_spool(v, me: Vector2, nose: Vector2, half: float, ports: Array, now: float):
+	var f := spool_frac()
+	var a := nose.angle()
+	Energy.loop(v, "halo", me, 6.0, now * (0.8 + 4.0 * f), half * (3.4 - 2.0 * f) / Energy.HALO_R, now, v.energy(COL2, 0.0, 0.8 - 0.7 * f), me.y - half)
+	Energy.shell(v, me, half * (1.75 - 0.6 * f), v.energy(COL, 0.0, 0.85 - 0.6 * f), now * (1.0 + 2.0 * f), 6.0, me.y + 2.0)
+	# the light it is folding: it falls in from ahead
+	var tip := me + nose * half * 1.05
+	for i in range(12):
+		var k := fposmod(now * (0.6 + 1.2 * f) + i / 12.0, 1.0)
+		var b := a + (float(i % 6) - 2.5) * 0.42 * (1.0 - 0.6 * k)
+		var q := tip + Vector2.from_angle(b) * lerpf(half * 4.5, 0.0, k)
+		Energy.loop(v, "comet", q, 9.0, b + PI, 1.2 - 0.6 * k, now + i, v.energy(COL if i % 2 else COL2, 0.0, clampf(1.0 - f * 1.4 - k * 0.3, 0.0, 0.9)), q.y - 2.0)
+	Energy.orb(v, tip, 4.0 + half * 0.3 * f, v.energy(COL, 0.2 * f), now, 9.0, tip.y + 4.0)
+	var sd := int(now * 16.0)
+	for i in range(int(f * 5.0)):
+		var o := Vector2.from_angle(float(hash(sd * 7 + i) % 628) * 0.01) * half * 1.25
+		Energy.bolt(v, me + o, me + o.rotated(1.1) * 0.8, v.energy(COL2, 0.15), sd + i, 0.5 + 0.4 * f, 8.0, 18.0, me.y + 4.0)
+	for i in range(mini(4, ports.size())):
+		Energy.exhaust(v, ports[i], a, 0.9 + 1.6 * f + 0.15 * sin(now * 40.0 + i), now + i * 0.1, v.energy(COL, 0.1), 8.0, me.y - 1.0)
+	v.add_light(tip, 16.0, half * (2.0 + 4.0 * f), COL, 0.6 + 1.8 * f)
+
+## At lightspeed: the ship behind its bow wave.
+func _draw_jump(v, me: Vector2, nose: Vector2, half: float, ports: Array, hull: String, hsc: float, now: float):
+	var a := nose.angle()
+	var side := nose.orthogonal()
+	var k := clampf(t / maxf(0.01, dur), 0.0, 1.0)
+	var full := clampf(minf(t, dur - t) / 0.5, 0.0, 1.0)         # in and out of speed
+	Energy.loop(v, "spear", me + nose * half * 0.5, 8.0, a, half / 21.0, now, v.energy(COL, 0.05, 0.95 - 0.8 * full), me.y + 3.0)
+	# its own image, strung out behind
+	for i in range(1, 5):
+		v.put(hull, me - nose * half * 0.9 * i * full, a, hsc, v.energy(COL if i % 2 else COL2, -0.1, 0.4 + 0.13 * i), 0.0, me.y - 3.0 - i)
+	for i in range(mini(4, ports.size())):
+		var p: Vector2 = ports[i]
+		Energy.exhaust(v, p, a, 2.4 + 0.3 * sin(now * 40.0 + i), now + i * 0.1, v.energy(COL, 0.15), 8.0, me.y - 1.0)
+		Energy.beam(v, p - nose * 24.0, p - nose * (60.0 + 520.0 * full), v.energy(COL2, -0.05, 0.25), now + i, 7.0, 8.0, "jet", me.y - 9.0)
+	# what it flies past
+	for i in range(34):
+		var lane := (float((i * 53) % 34) / 33.0 - 0.5) * 2.0
+		var away := absf(lane)
+		var x := lerpf(1100.0, -1100.0, fposmod(now * (1.5 + 0.8 * float(i % 5) / 4.0) + i * 0.618, 1.0))
+		var q := me + nose * x + side * (lane * 620.0 + signf(lane) * half * 1.6)
+		if g.drawer.visible(q, 90.0):
+			Energy.loop(v, "comet", q, float((i * 37) % 80) - 30.0, a, 1.6 + 1.8 * away, now + i, v.energy(COL if i % 3 else COL2, -0.05, 0.95 - 0.9 * full), q.y - 300.0)
+	var sd := int(now * 16.0)
+	for i in range(2):
+		var s := 1.0 if i else -1.0
+		Energy.bolt(v, me + nose * half * 1.3, me - nose * half * (1.0 + float(hash(sd + i) % 100) * 0.01) + side * s * half * 1.1, v.energy(COL2, 0.15), sd + i, 0.6, 9.0, 12.0, me.y + 4.0)
+	v.add_light(me + nose * half, 20.0, half * 6.0, COL, 1.6 * full)
+	v.add_light(me - nose * half, 20.0, half * 5.0, COL2, 1.2 * full * (1.0 - 0.3 * k))

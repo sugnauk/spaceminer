@@ -1,10 +1,10 @@
 {
  "name": "vx_rust_outpost",
  "voxel": 1.5,
- "w": 72,
- "h": 66,
+ "w": 142,
+ "h": 130,
  "pad": 1,
- "depth": 32,
+ "depth": 63,
  "volume_atlas": true,
  "anchors": {
   "dock": [
@@ -52,5 +52,6 @@
    ]
   ]
  },
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

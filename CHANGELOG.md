@@ -2,6 +2,32 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.246.0 (2026-12-22)
+
+- Every planet now has debris fields: dead satellites among torn solar wings, spent engines, tanks, hull plates and pieces of station. Lawless space has the most.
+- Hold fire near a piece to cut it up with the salvage beam for metal, electronics and parts. Satellites hold their own components and sometimes a data core, and propellant tanks top up your thrusters.
+- A scanner ping charts debris fields on the minimap. One is always a short flight from the station.
+- New salvage contract: clear a debris field, and keep what you reclaim.
+- Working satellites now orbit near stations in patrolled space. You can steal one for better parts: hover beside it and keep holding fire. It is a crime, so check who is watching.
+
+## v0.245.0 (2026-12-22)
+
+- Ships now blow up according to their size: fighters pop in a flash of burning metal, frigates burn and snap in two, and battleships and flagships burn along the hull before their reactor goes in a ring of fire.
+- Every ship breaks into pieces of its own hull, which drift off burning and then go up. Your own ship does too.
+- All 24 ship abilities, the enemy's abilities and the ultimates are now 3D voxel effects like the new ship explosions: lightning, plasma domes, burning beams, black holes, rockets, drones and mines.
+- Gate portals, the jump tunnel and lightspeed hops are rebuilt the same way: a swirling plasma well, hoops of plasma and comets, a drive that winds up round your hull and a bow wave at speed.
+- Big battles draw a little faster: the empty space in and around voxel models costs less.
+- The Cloak takes your hull apart into a shimmer, and the Decoy Holo is now a hologram of your ship.
+
+## v0.244.0 (2026-12-22)
+
+- Every ship now has landing gear that folds out as it comes in, takes the weight on touchdown and folds away on launch.
+- Hangar doors are heavy segmented doors: lock pins draw back, cogs turn, warning beacons sweep, and gas blows from the seals before the blue atmosphere shield shows behind them.
+- Deck clamps swing in to hold a docked ship and let go on launch.
+- Landing thrusters and engines burn with solid voxel flames, and raise dust on a planet or vapour on a deck.
+- Your base opens a mechanical roof iris for arrivals and launches.
+- Entering an atmosphere wraps the ship in a sheet of plasma.
+
 ## v0.243.0 (2026-12-22)
 
 - On-foot actions are now full 3D voxel animations: you kneel and work with your hands to loot, plant charges, patch people up and cut hostages free, with the right tool in hand.

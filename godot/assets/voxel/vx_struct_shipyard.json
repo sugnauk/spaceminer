@@ -1,10 +1,10 @@
 {
  "name": "vx_struct_shipyard",
  "voxel": 1.5,
- "w": 86,
- "h": 62,
+ "w": 170,
+ "h": 122,
  "pad": 1,
- "depth": 34,
+ "depth": 65,
  "volume_atlas": true,
  "anchors": {
   "berth": [
@@ -101,5 +101,6 @@
   ]
  },
  "parts": {},
- "notes": "anchors: berth (dry-dock centre: draw the ship under construction here, below the gantries), sparks (welding heads), lights, windows."
+ "notes": "anchors: berth (dry-dock centre: draw the ship under construction here, below the gantries), sparks (welding heads), lights, windows.",
+ "fine": 0.5
 }

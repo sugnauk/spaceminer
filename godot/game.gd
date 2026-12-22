@@ -95,6 +95,7 @@ var sguns                 # ship gun types per hardpoint (src/flight/ship_guns.g
 var tactics               # enemy wing tactics, running, aces (src/flight/tactics.gd)
 var abilities             # ship special abilities on keys 1-3 (src/flight/abilities.gd)
 var ults                  # war charge and ultimates (src/flight/ultimates.gd)
+var abfx                  # how all of those look, as voxels (src/flight/ability_fx.gd)
 var foeab                 # enemy ship abilities, aces and bosses (src/flight/foe_abilities.gd)
 var law
 var smuggling                  # galaxy 6.5: customs hail, contacts, run pay (careers/smuggling.gd)
@@ -115,6 +116,7 @@ var contraband
 var merchant
 var plots
 var salvage
+var junk                    # satellites and orbital debris to salvage (src/careers/orbit_junk.gd)
 var explore
 var merc
 var haul                    # v0.38 loader drones and loose cargo in space
@@ -362,6 +364,7 @@ func _ready():
 	foeab = preload("res://src/flight/foe_abilities.gd").new(self)
 	ults = preload("res://src/flight/ultimates.gd").new(self)
 	ults.connect_bus()
+	abfx = preload("res://src/flight/ability_fx.gd").new(self)
 	law = Law.new(self)
 	stores.register(law)
 	law.connect_bus()
@@ -406,6 +409,8 @@ func _ready():
 	stores.register(plots)
 	salvage = Salvage.new(self)
 	stores.register(salvage)
+	junk = preload("res://src/careers/orbit_junk.gd").new(self)
+	stores.register(junk)
 	explore = Explore.new(self)
 	stores.register(explore)
 	merc = Merc.new(self)

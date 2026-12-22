@@ -1,10 +1,10 @@
 {
  "name": "vx_rust_shipyard",
  "voxel": 1.5,
- "w": 94,
- "h": 74,
+ "w": 186,
+ "h": 146,
  "pad": 1,
- "depth": 36,
+ "depth": 71,
  "volume_atlas": true,
  "anchors": {
   "sparks": [
@@ -70,5 +70,6 @@
    ]
   ]
  },
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

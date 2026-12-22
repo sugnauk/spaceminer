@@ -1,0 +1,25 @@
+{
+ "name": "vx_xs_colony_gantry_xl",
+ "voxel": 1.5,
+ "w": 28,
+ "h": 252,
+ "pad": 1,
+ "depth": 18,
+ "volume_atlas": true,
+ "fine": 0.51282,
+ "anchors": {
+  "blink": [
+   [
+    0.0,
+    -93.08,
+    10.38
+   ],
+   [
+    0.0,
+    93.08,
+    10.38
+   ]
+  ]
+ },
+ "parts": {}
+}

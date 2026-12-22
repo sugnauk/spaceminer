@@ -1,10 +1,10 @@
 {
  "name": "vx_lm_megadish",
  "voxel": 1.5,
- "w": 82,
- "h": 82,
+ "w": 162,
+ "h": 162,
  "pad": 1,
- "depth": 40,
+ "depth": 77,
  "volume_atlas": true,
  "anchors": {
   "lights": [
@@ -69,5 +69,6 @@
   ]
  },
  "parts": {},
- "beacon_z": 37
+ "beacon_z": 37,
+ "fine": 0.5
 }

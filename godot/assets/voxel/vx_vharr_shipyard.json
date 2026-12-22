@@ -1,10 +1,10 @@
 {
  "name": "vx_vharr_shipyard",
  "voxel": 1.5,
- "w": 92,
- "h": 72,
+ "w": 182,
+ "h": 142,
  "pad": 1,
- "depth": 32,
+ "depth": 53,
  "volume_atlas": true,
  "anchors": {
   "berth": [
@@ -62,5 +62,6 @@
    ]
   ]
  },
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

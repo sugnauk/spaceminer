@@ -79,6 +79,13 @@ uniform bool flush_edges = false;
 // so anything overhanging shades all below it; the character portraits
 // raise this so a nose doesn't grey out the chin.
 uniform float shade_min = 0.25;
+// How far a cast shadow is followed, in texels. Models seen from space
+// (stations, bases) stand tall in many fine voxels, so the space layer
+// raises it and a tower throws its whole shadow.
+uniform float shade_reach = 9.7;
+// Cast shadow quads (voxel.gd shadow(), modulate g = 254 / 255): only the
+// shade a model throws on the flat ground it stands on.
+uniform float cast_dark = 0.5;
 // v0.153 cosy interiors (src/art/interior_light.gd): a soft light map over
 // the room in world space, painted once from every ceiling lamp, wall strip
 // and console glow, so a whole deck has pools of warm light and cool accents
@@ -190,7 +197,8 @@ void fragment() {
 	ivec2 tsize = textureSize(TEXTURE, 0);
 	float flash = (1.0 - vcol.a) * 2.0;
 	float zmax = max(vcol.b * 255.0, 1.0);
-	bool atlas = vcol.g > 0.998;
+	bool casting = vcol.g > 0.994 && vcol.g < 0.998;
+	bool atlas = vcol.g > 0.994;
 	float cutz = 1e6;
 	if (vcol.a < 0.495) {
 		cutz = floor(vcol.a / 0.49 * zmax + 0.5);
@@ -214,6 +222,21 @@ void fragment() {
 	mat2 Jw = mat2(dFdx(world_pos), dFdy(world_pos));   // screen -> world
 	int vmat = -1;                              // material at a hit inside the volume
 
+	if (casting) {
+		// a voxel between this spot on the ground and the sun: shade
+		vec2 to_sun = normalize(J * normalize(sun_dir.xy));
+		float up = sun_dir.z / max(length(sun_dir.xy), 1e-3);
+		vec2 at = p0;
+		bool shade = false;
+		for (int i = 1; i <= 150; i++) {
+			float z = up * float(i);
+			if (z > zmax) break;
+			at += to_sun;
+			if (vox(TEXTURE, ivec2(floor(at)), int(z), size) > 0) { shade = true; break; }
+		}
+		if (!shade) discard;
+	}
+
 	// ---- ray through the height field ---------------------------------
 	// A point at height z seen at this pixel lies on the ground at p0 + dn * z * tan.
 	vec2 dn = normalize(J * vec2(0.0, 1.0));    // texel direction of "toward the camera"
@@ -224,7 +247,9 @@ void fragment() {
 	float hz = 0.0;                             // hit height (voxels)
 	vec2 sn = vec2(0.0);                        // side face normal (texel space)
 	ivec2 c = ivec2(floor(p0));
-	if (k < 1e-3) {
+	if (casting) {
+		hit = true;                             // settled above
+	} else if (k < 1e-3) {
 		float h0 = cutting ? hgt_cut(TEXTURE, c, size, cutz) : hgt(TEXTURE, c, size);
 		hit = h0 > 0.0;
 		hz = h0;
@@ -251,9 +276,12 @@ void fragment() {
 				// exact voxels: the ray spans heights zout..zin inside this cell
 				int z0 = int(floor(zin - 1e-4));
 				int z1 = int(floor(max(zout, 0.0)));
+				// nothing in this column, or the ray passes over it: one look, not four
+				vec4 top = cutting ? vec4(1.0) : cell(TEXTURE, c, size);
+				bool over = top.a < 0.5 || (!cutting && float(z1) >= top.r * 255.0);
 				for (int zz = 0; zz < 4; zz++) {
 					int z = z0 - zz;
-					if (z < z1 || z < 0) break;
+					if (over || z < z1 || z < 0) break;
 					int m = vox(TEXTURE, c, z, size);
 					if (melt > 0.0 && m > 0 && hash(vec2(c) + float(z) * 7.31) < melt) m = 0;
 					if (cutting) {
@@ -450,8 +478,9 @@ void fragment() {
 		int li = int(vcol.r * 255.0 + 0.5);
 		int eng = atlas ? li / 64 : 0;         // engine state: 0 running, 1 idle, 2 off
 		if (atlas) li = li % 64;
-		if (atlas && li >= livery_from && (mat == 3 || mat == 4))
-			albedo = texelFetch(tints, ivec2(li, mat == 4 ? 1 : 0), 0).rgb;
+		// (and gas and dust, 167 and 168: art/voxel/pipeline/docking.py)
+		if (atlas && li >= livery_from && (mat == 3 || mat == 4 || mat == 167 || mat == 168))
+			albedo = texelFetch(tints, ivec2(li, mat == 4 || mat == 168 ? 1 : 0), 0).rgb;
 		// engine glows (engine, engine_rim, engine_hot, engine_ring, engine_halo,
 		// and the faction halo / ring pairs 108..113)
 		bool fring = mat >= 108 && mat <= 113 && mat % 2 == 1;
@@ -481,9 +510,9 @@ void fragment() {
 		float ht = mat >= 154 && mat <= 161 ? float(161 - mat) / 7.0 : 0.12 + 0.75 * dot(albedo, vec3(0.3, 0.55, 0.15));
 		ht = clamp(ht + (en.a - 0.5) * 2.0, 0.0, 1.15);
 		// pale colours are pushed out, so blue plasma isn't just white
-		vec3 pure = clamp(mix(vec3(dot(en.rgb, vec3(0.33))), en.rgb, 1.75), 0.0, 1.0);
-		vec3 deep = pure * pure * 0.4;
-		albedo = ht < 0.72 ? mix(deep * 0.35, pure, smoothstep(0.0, 0.74, ht)) : mix(pure, vec3(1.0), smoothstep(0.7, 1.05, ht) * 0.9);
+		vec3 pure = clamp(mix(vec3(dot(en.rgb, vec3(0.33))), en.rgb, 1.4), 0.0, 1.0);
+		vec3 deep = pow(pure, vec3(2.4)) * 0.45;
+		albedo = ht < 0.45 ? mix(deep * 0.25, deep * 1.7, ht / 0.45) : ht < 0.72 ? mix(deep * 1.7, pure, (ht - 0.45) / 0.27) : mix(pure, vec3(1.0), smoothstep(0.72, 1.12, ht) * 0.9);
 		emit = 0.2 + 0.6 * ht;
 		metal = 0.0;
 	}
@@ -498,9 +527,10 @@ void fragment() {
 	float diff = max(dot(n, L), 0.0);
 	float shadow = 1.0;
 	vec2 q = hp + (side ? sn * 0.05 : vec2(0.0));
-	for (int i = 1; i <= 16; i++) {
+	for (int i = 1; i <= 120; i++) {
 		q += lt * 0.6;
 		float rise = hz + slope * 0.6 * float(i);
+		if (casting || rise > zmax || 0.6 * float(i) > shade_reach) break;
 		float hq = cutting ? hgt_cut(TEXTURE, ivec2(floor(q)), size, cutz) : hgt(TEXTURE, ivec2(floor(q)), size);
 		if (hq > rise + 0.05) {
 			// a model that asks for it (voxlib "true_shade": red in its empty
@@ -537,7 +567,7 @@ void fragment() {
 		float att = clamp(1.0 - dist / lp.w, 0.0, 1.0);
 		att *= att;
 		float ld = max(dot(nW, Lv / max(dist, 1e-3)), 0.0);
-		col += albedo * light_col[i].rgb * light_col[i].a * ld * att * 2.0;
+		col += albedo * light_col[i].rgb * light_col[i].a * ld * att * (energy >= 0 ? 0.3 : 2.0);      // energy is its own light
 	}
 	if (lightmap_k > 0.0) {
 		vec2 luv = (rp - lightmap_rect.xy) / lightmap_rect.zw;
@@ -566,5 +596,11 @@ void fragment() {
 		float up = smoothstep(3.0, 7.0, hw);
 		alpha = mix(1.0, xray_min, near_k * front * up * xray_k);
 	}
-	COLOR = vec4(col, alpha);
+	if (atlas && (mat == 167 || mat == 168)) {
+		// gas and dust: thin, and lit from within rather than by every lamp,
+		// or a white base's vapour burns out to solid snow
+		col = min(col, albedo * 0.95);
+		alpha *= side ? 0.5 : 0.66;
+	}
+	COLOR = casting ? vec4(0.0, 0.004, 0.02, cast_dark) : vec4(col, alpha);
 }

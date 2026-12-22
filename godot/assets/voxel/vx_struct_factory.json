@@ -1,10 +1,10 @@
 {
  "name": "vx_struct_factory",
  "voxel": 1.5,
- "w": 74,
- "h": 58,
+ "w": 146,
+ "h": 114,
  "pad": 1,
- "depth": 36,
+ "depth": 71,
  "volume_atlas": true,
  "anchors": {
   "lights": [
@@ -129,5 +129,6 @@
   ]
  },
  "parts": {},
- "notes": "anchors: lights (blink), windows, smoke (stack tops), furnace (forge mouth glow)."
+ "notes": "anchors: lights (blink), windows, smoke (stack tops), furnace (forge mouth glow).",
+ "fine": 0.5
 }

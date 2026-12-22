@@ -123,14 +123,14 @@ func _draw_inner():
 		# edge pointer back to the station
 		var hp := c + (hub - c).normalized() * (R - 6.0)
 		ci.draw_circle(hp, 3.0, Color("#75d8c2"), true, -1.0, true)
-	# trade exchanges at their real size: the ring, tower and docks
+	# trade exchanges at their real size and shape: the body, tower and docks
 	if g.get("exchange") != null:
 		for xc in g.exchange.spots(wi):
 			var xm := to_map(xc)
 			var xr: float = g.exchange.RING_R * s
-			if xm.distance_to(c) < R + xr + 4.0:
-				ci.draw_arc(xm, xr, 0, TAU, 48, Color("#ffd27a", 0.85), maxf(1.5, 90.0 * s), true)
-				ci.draw_circle(xm, maxf(2.5, 250.0 * s), Color("#ffd27a"), true, -1.0, true)
+			if xm.distance_to(c) < R - xr * 0.5:
+				for q in g.exchange.Shapes.SHAPES[g.exchange.shape(wi)].solid:
+					ci.draw_circle(to_map(xc + Vector2(q[0], q[1])), maxf(1.5, float(q[2]) * s), Color("#ffd27a"), true, -1.0, true)
 				for pt in g.exchange.all_ports(wi):
 					ci.draw_circle(to_map(pt.piece), maxf(1.5, 120.0 * s), Color("#ffb347"), true, -1.0, true)
 	for b in w.structures:
@@ -158,6 +158,11 @@ func _draw_inner():
 			q = c + (q - c).normalized() * (R - 5.0)
 			pc2.a = 0.55
 		ci.draw_polyline(PackedVector2Array([q + Vector2(0, -3), q + Vector2(3, 0), q + Vector2(0, 3), q + Vector2(-3, 0), q + Vector2(0, -3)]), pc2, 1.0, true)
+	# charted debris fields (orbit_junk.gd): small hollow squares
+	for f in g.junk.marks(wi):
+		var fq := to_map(f.p)
+		if inside(fq):
+			ci.draw_rect(Rect2(fq - Vector2(2, 2), Vector2(4, 4)), g.junk.COL, false, 1.0)
 	# active jobs (every board): diamonds, edge pips when off the map; the
 	# tracked one is bigger, pulses and has a line from you (mission_marks.gd)
 	var MM = preload("res://src/ui/mission_marks.gd")

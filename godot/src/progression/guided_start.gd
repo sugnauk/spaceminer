@@ -72,7 +72,7 @@ const TUTORIAL_FOE := "bandit"
 const CAREERS := [
 	["mining", "Mining", "Cut belt rocks with your laser, then dock and sell the ore at a station hangar.", "market"],
 	["trade", "Trade", "Buy low, sell high. The best margins run through dangerous space.", "trade"],
-	["salvage", "Salvage", "Scrape derelict hulks block by block for reclaimed metal and parts; rescue calls pay too.", "c_salvage"],
+	["salvage", "Salvage", "Cut up dead satellites, orbital debris and derelict hulks for reclaimed metal and parts; rescue calls pay too.", "c_salvage"],
 	["explore", "Exploration", "Ping your scanner (%s) for signals, derelicts and hidden caves, chart new systems, sell the data.", "system"],
 ]
 
