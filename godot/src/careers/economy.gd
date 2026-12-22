@@ -431,6 +431,7 @@ func complete(o: Dictionary):
 	else:
 		g.factions.change(str(o.faction), 6.0 * (1.0 + 0.5 * int(o.get("tier", 0))), "contract")
 	g.ladder.on_complete(o)
+	g.legacy.on_job(o)
 	if g.get("reputation") != null:
 		g.reputation.on_board_mission(o, true)
 	g.S.contracts.done = int(g.S.contracts.get("done", 0)) + 1

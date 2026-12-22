@@ -402,6 +402,7 @@ func taken(o: Dictionary, alive: bool):
 	g.notify("%s %s: +%s CR%s" % [title(o), "captured" if alive else "destroyed", g.fmt(pay), "" if o.hunted else " (no warrant: half the bounty)"], Color("#8fe07a"))
 	if g.get("people") != null:
 		g.people.on_outlaw_taken(o)
+	g.legacy.on_outlaw(title(o), int(g.S.current))
 
 ## A rival hunter (people.gd) brought them in: off the list, nothing paid,
 ## and a warrant you held fails.

@@ -396,6 +396,7 @@ func outcome(k: String, b: Dictionary, si: int) -> Dictionary:
 			g.people.deed(str(p), str(dd[p]))
 			g.people.rec(str(p)).met = true
 	st().flags[str(b.flag)] = true
+	g.legacy.on_story(str(b.flag), si)
 	if str(b.get("help", "")) != "":
 		rec(k).help = str(b.help)
 	return out
