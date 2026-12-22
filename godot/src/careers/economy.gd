@@ -384,6 +384,8 @@ func abandon(id: int):
 			g.jobs.on_abandon(o)
 			g.jobs.record(o, "abandoned")
 			g.S.contracts.active.erase(o)
+			if o.has("run"):
+				g.runs.put_back(o)
 			return
 
 func progress_of(o: Dictionary) -> float:
@@ -453,3 +455,5 @@ func complete(o: Dictionary):
 		g.goals.toast("contract", "Mission complete", "+" + g.fmt(float(r.credits)) + " CR · +" + str(int(xp)) + " XP", Color("#7be07b"))
 	if int(g.S.contracts.done) >= 10:
 		g.progress.unlock_achievement("contracts10")
+	if o.has("run"):
+		g.runs.on_space(o, true, float(r.credits) + extra)

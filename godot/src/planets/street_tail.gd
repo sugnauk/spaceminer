@@ -232,6 +232,7 @@ func _worry(x: float):
 ## Made: now it's a foot race.
 func _bolt():
 	stage = "done"
+	h.m.made = true               # for a run (careers/runs.gd)
 	h.m.reward = h.g.pay.tidy(float(h.m.reward) * SPOOK_PAY)
 	h.g.notify("They've seen you: they're running! Catch them for part of the pay", h.WARN)
 	mark.erase("eyes")

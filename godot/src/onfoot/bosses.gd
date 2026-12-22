@@ -169,7 +169,7 @@ func homes(key: String) -> Array:
 
 ## The board in system si has changed: a named boss's contract, or {}.
 func offer(si: int) -> Dictionary:
-	var keys := here(si).filter(func(k): return int(g.ground.st().done) >= int(TABLE[k].need) and str(g.ground.active().get("named", "")) != k)
+	var keys := here(si).filter(func(k): return int(g.ground.st().done) >= int(TABLE[k].need) and str(g.ground.active().get("named", "")) != k and g.runs.current() != k)
 	if keys.is_empty():
 		return {}
 	var key: String = keys[rng.randi() % keys.size()]
