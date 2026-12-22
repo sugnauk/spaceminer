@@ -7780,7 +7780,7 @@ func test_no_home_customs():
 
 ## #98: the UI kit. One palette (ui_style.gd tokens, aliased by ui.gd), the
 ## Sheet frame, type roles, the prompt chip, notifications, cards and the
-## 12px icon set for every app and contract type.
+## icon set for every app and contract type.
 func test_ui_kit():
 	var Kit = preload("res://src/ui/ui_kit.gd")
 	var Style = preload("res://src/ui/ui_style.gd")
@@ -7790,7 +7790,7 @@ func test_ui_kit():
 	var same := true
 	for k in pal:
 		same = same and k == pal[k]
-	ok(same and Kit.PALETTE.orange == Color("#f39a2b") and Kit.PALETTE.danger == Style.BAD, "palette lock: ui.gd's colours are ui_style.gd's tokens")
+	ok(same and Kit.PALETTE.ice == Style.ACCENT and Kit.PALETTE.danger == Style.BAD, "palette lock: ui.gd's colours are ui_style.gd's tokens")
 	var s1: StyleBox = Kit.sheet(true)
 	ok(s1 == Kit.sheet(true) and s1 != Kit.sheet(false) and Kit.sheet(false, Style.EXCHANGE) != Kit.sheet(false), "the Sheet frame is cached, with a focused and a brand-tinted look")
 	var head: Label = Kit.text(ui, "heading", "cargo", Style.ACCENT)
@@ -7806,11 +7806,8 @@ func test_ui_kit():
 	ok(str(cd.get_meta("card")) == "danger" and cd.get_child_count() == 3, "one card frame with variants")
 	var icons_ok := true
 	for k in ["home", "jobs", "map", "inventory", "ship", "corp", "factions", "exchange", "craft", "records", "combat", "onfoot", "salvage", "backroom", "rescue", "race"]:
-		var rows: Array = Style.ICONS.get(k, [])
-		icons_ok = icons_ok and rows.size() == 12
-		for r in rows:
-			icons_ok = icons_ok and str(r).length() == 12
-	ok(icons_ok, "12x12 voxel icons for every app and contract type")
+		icons_ok = icons_ok and Style.has_icon(k)
+	ok(icons_ok, "voxel icons for every app and contract type")
 	for x in [head, body, big, chip, n, cd]:
 		x.free()
 

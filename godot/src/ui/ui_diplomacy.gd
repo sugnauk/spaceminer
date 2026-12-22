@@ -5,6 +5,7 @@ extends RefCounted
 ## a physical shop counter.
 
 const Page := preload("res://src/ui/page_kit.gd")
+const Style := preload("res://src/ui/ui_style.gd")
 
 var ui
 var g
@@ -21,7 +22,9 @@ func build_factions(body: VBoxContainer):
 	for p in PAGES:
 		var b: Button = ui.btn(p[1], func(): page = p[0], false, "", 8)
 		if p[0] == page:
-			b.add_theme_stylebox_override("normal", ui.theme_res.get_stylebox("pressed", "Button"))
+			b.add_theme_stylebox_override("normal", Style.tab_line(Style.ACCENT, true))
+			b.add_theme_color_override("font_color", Style.INK)
+			b.add_theme_color_override("font_hover_color", Style.INK)
 		row.add_child(b)
 	body.add_child(row)
 	match page:
@@ -182,62 +185,92 @@ func build_colonies(body: VBoxContainer):
 
 func build_trade(body: VBoxContainer):
 	var tr = g.trade
-	body.add_child(ui.wrap_lbl("Freighters carry goods from your stock to a faction port and come back with goods only that faction sells. The Clans pay best for common raw ore, the Concord for refined goods. Sales wait in your station account at the route's home planet until you dock there, and after %d unclaimed trips the freighters wait at port. Escort a convoy yourself and it can't be raided, pays %d%% more on arrival and earns double standing. Routes stand still while you are offline. Unescorted routes into Vharr space can be raided: mercenaries, a Vharr truce and alliances cut the risk." % [tr.HOLD_TRIPS, roundi(tr.CONVOY_BONUS * 100.0)], 8, ui.C_DIM, 760))
-	var fl: String = tr.freighter_lock()
-	var top: HBoxContainer = ui.hbox([ui.lbl("Freighters: %d  (%d idle)" % [int(tr.st().freighters), tr.idle()], 16, ui.C_TEXT),
-		ui.btn("Build freighter  " + g.fmt(tr.freighter_cost()) + " CR + " + g.db.mats_text(tr.FREIGHTER_MATS), func(): tr.buy_freighter(), fl != "", fl if fl != "" else "Each freighter carries %d units a trip." % tr.CAP, 8)])
+	body.add_child(Page.intro(ui, "Freighters carry goods from your stock to a faction port and come back with goods only that faction sells. The Clans pay best for common raw ore, the Concord for refined goods. Sales wait in your station account at the route's home planet until you dock there, and after %d unclaimed trips the freighters wait at port. Escort a convoy yourself and it can't be raided, pays %d%% more on arrival and earns double standing. Routes stand still while you are offline. Unescorted routes into Vharr space can be raided: mercenaries, a Vharr truce and alliances cut the risk." % [tr.HOLD_TRIPS, roundi(tr.CONVOY_BONUS * 100.0)]))
+	var top := Page.grid(ui, 270.0, 3)
 	body.add_child(top)
+	var cw := Page.cell_w(top)
+	var fl: String = tr.freighter_lock()
+	top.add_child(Page.card(ui, cw, {"pic": _freighter(), "px": Vector2(104, 60), "title": "Freighters", "tag": str(int(tr.st().freighters)), "tag_col": Color.WHITE,
+		"sub": "%d idle, %d units a trip" % [tr.idle(), tr.CAP],
+		"acts": [ui.btn("Build one", func(): tr.buy_freighter(), fl != "", fl if fl != "" else "Each freighter carries %d units a trip." % tr.CAP, 8)],
+		"lines": [[g.fmt(tr.freighter_cost()) + " CR + " + g.db.mats_text(tr.FREIGHTER_MATS), ui.C_GOLD]]}))
+	top.add_child(Page.card(ui, cw, {"icon": "coin", "col": ui.C_GOLD, "px": Vector2(60, 60), "title": "Route income", "tag": "%s CR a minute" % g.fmt(tr.income_rate() * 60.0), "sub": "Paid into each route's home station account"}))
 	var gd: Array = []
 	for f in g.ftech.GOODS:
-		gd.append("%d %s" % [g.ftech.goods_of(f), g.ftech.GOODS[f].name])
-	body.add_child(ui.lbl("Faction goods in store: " + "  •  ".join(gd) + "  •  route income about " + g.fmt(tr.income_rate() * 60.0) + " CR a minute", 8, ui.C_DIM))
+		gd.append(["%d %s" % [g.ftech.goods_of(f), g.ftech.GOODS[f].name], g.ftech.GOODS[f].col])
+	top.add_child(Page.card(ui, cw, {"icon": "crate", "px": Vector2(60, 60), "title": "Faction goods in store", "chips": gd}))
 	body.add_child(ui.header("ROUTES (%d of %d)" % [tr.routes().size(), tr.MAX_ROUTES]))
 	if tr.routes().is_empty():
 		body.add_child(ui.lbl("No routes yet. Build a freighter, then open a route to a port below.", 8, ui.C_DIM))
+	var rg := Page.grid(ui, 460.0, 2)
+	body.add_child(rg)
 	for r in tr.routes():
-		var id := int(r.id)
-		var fac := str(r.fac)
-		var rk: Dictionary = tr.risk(r)
-		var tt: float = tr.trip_time(r)
-		var head: Label = ui.lbl("%s  →  %s" % [g.db.planets[int(r.from)].name, tr.port_name(int(r.to), int(r.sec))], 8, g.factions.color(fac))
-		head.custom_minimum_size.x = 330
-		var fl2: Label = ui.lbl("%d freighter%s%s" % [int(r.freighters), "" if int(r.freighters) == 1 else "s", ", %d in repair" % int(r.down) if int(r.down) > 0 else ""], 8, ui.C_TEXT)
-		var minus: Button = ui.btn("-", func(): tr.set_freighters(id, int(r.freighters) - 1), int(r.freighters) <= 1, "Take a freighter off this route", 8)
-		var plus: Button = ui.btn("+", func(): tr.set_freighters(id, int(r.freighters) + 1), tr.idle() < 1 or int(r.freighters) >= tr.MAX_PER_ROUTE, "Assign an idle freighter", 8)
-		var why: String = (" (" + ", ".join(rk.why) + ")") if not rk.why.is_empty() else ""
-		var stat: Label = ui.lbl("", 8, ui.C_DIM)
-		ui.add_live(stat, func(): return ("waiting at port, %d trips unclaimed" % int(r.get("unclaimed", 0)) if tr.waiting(r) else "trip %ds, next in %ds" % [int(tt), int(maxf(0.0, tt - float(r.t)))]) + "  •  raid risk %d%%%s" % [roundi(float(rk.risk) * 100.0), why])
-		stat.text = "…"
-		body.add_child(ui.hbox([head, fl2, minus, plus, stat]))
-		var items: Array = ["Auto: best price"]
-		var idx: Array = [-1]
-		for i in range(g.db.res_count):
-			if int(g.S.stock[i]) > 0 or int(r.export) == i:
-				items.append("%s (%d, %s CR each)" % [g.db.res(i).name, int(g.S.stock[i]), str(snappedf(tr.unit_price(fac, i), 0.1))])
-				idx.append(i)
-		var sel: OptionButton = ui.option(items, maxi(0, idx.find(int(r.export))), func(i): r.export = int(idx[i]))
-		var mo: bool = tr.merc_ok()
-		var merc: Button = ui.btn(("✓ Mercenaries" if bool(r.mercs) else "Hire mercenaries") + "  (%d%% of sales)" % roundi(tr.merc_share() * 100.0), func(): r.mercs = not bool(r.mercs), not mo and not bool(r.mercs),
-			"Rustbanner mercenaries escort the freighters: raids are about a third as likely." if mo else "The Clans hire out mercenaries at standing 0 or better, or with the Mercenary charter.", 8)
-		var close: Button = ui.btn("Close route", func(): tr.close_route(id), false, "The freighters return to idle.", 8)
-		var cl: String = tr.convoy_lock(r)
-		var convoy: Button = ui.btn("Escort convoy  ~%s CR" % g.fmt(tr.convoy_value(r)), func(): tr.start_convoy(id), cl != "",
-			cl if cl != "" else "Fly with the next freighter to the %s. Raiders will come for it. Delivered, it pays %d%% more, straight to you." % ["port" if int(r.from) == int(r.to) else "jump point", roundi(tr.CONVOY_BONUS * 100.0)], 8)
-		body.add_child(ui.hbox([ui.lbl("   Export:", 8, ui.C_DIM), sel, merc, convoy, close]))
-		body.add_child(ui.lbl("   %d trips  •  earned %s CR  •  +%d %s  •  %d raids, %d units stolen  •  last: %s" % [int(r.trips), g.fmt(float(r.earned)), int(r.goods), g.ftech.GOODS[fac].name, int(r.raids), int(r.stolen), str(r.last) if str(r.last) != "" else "-"], 8, ui.C_DIM))
+		rg.add_child(_route_card(r, Page.cell_w(rg)))
 	body.add_child(ui.header("OPEN A ROUTE FROM " + str(g.db.planets[int(g.S.current)].name).to_upper()))
 	var ports: Array = tr.ports()
 	if ports.is_empty():
 		body.add_child(ui.lbl("No faction ports on the planets you have charted. The Clans keep a port on the second planet of this system.", 8, ui.C_DIM))
+	var pg := Page.grid(ui, 300.0, 3)
+	body.add_child(pg)
 	for p in ports:
 		var wi := int(p.wi)
 		var k := int(p.k)
 		var lock: String = tr.open_lock(int(g.S.current), wi, k)
 		var probe := {"from": int(g.S.current), "to": wi, "sec": k, "fac": p.fac, "mercs": false}
 		var rk2: Dictionary = tr.risk(probe)
-		var wants := "wants common raw ore" if p.fac == "rust" else "wants refined goods"
-		body.add_child(ui.hbox([ui.lbl("%s  •  %s  •  trip %ds  •  raid risk %d%%" % [tr.port_name(wi, k), wants, int(tr.trip_time(probe)), roundi(float(rk2.risk) * 100.0)], 8, g.factions.color(str(p.fac))),
-			ui.btn("Open route", func(): tr.open_route(int(g.S.current), wi, k), lock != "", lock if lock != "" else "Assign one idle freighter to this route.", 8)]))
+		pg.add_child(Page.card(ui, Page.cell_w(pg), {"icon": "exchange", "col": g.factions.color(str(p.fac)), "px": Vector2(60, 60), "title": tr.port_name(wi, k), "dim": lock != "",
+			"sub": "Wants common raw ore" if p.fac == "rust" else "Wants refined goods",
+			"chips": [["Trip %ds" % int(tr.trip_time(probe)), ui.C_CYAN], _risk_chip(float(rk2.risk))],
+			"acts": [ui.btn("Open route", func(): tr.open_route(int(g.S.current), wi, k), lock != "", lock if lock != "" else "Assign one idle freighter to this route.", 8)]}))
+
+func _freighter() -> Control:
+	return ui.vicon(g.vworld.thumb("vx_unit_freighter", Vector2i(144, 80), -0.5) if g.vworld else null, Vector2(96, 54))
+
+func _risk_chip(risk: float) -> Array:
+	return ["Raid risk %d%%" % roundi(risk * 100.0), ui.C_GOOD if risk < 0.05 else (Style.WARN if risk < 0.2 else ui.C_BAD)]
+
+## One trade route: the freighters on it, how far along the trip is, what it
+## exports and what it has earned.
+func _route_card(r: Dictionary, w: float) -> Control:
+	var tr = g.trade
+	var id := int(r.id)
+	var fac := str(r.fac)
+	var rk: Dictionary = tr.risk(r)
+	var tt: float = tr.trip_time(r)
+	var n := int(r.freighters)
+	var trip := func(): return 1.0 if tr.waiting(r) else clampf(float(r.t) / maxf(1.0, tt), 0.0, 1.0)
+	var text := func(): return "Waiting at port, %d trips unclaimed" % int(r.get("unclaimed", 0)) if tr.waiting(r) else "Trip %ds, next in %ds" % [int(tt), int(maxf(0.0, tt - float(r.t)))]
+	var items: Array = ["Auto: best price"]
+	var idx: Array = [-1]
+	for i in range(g.db.res_count):
+		if int(g.S.stock[i]) > 0 or int(r.export) == i:
+			items.append("%s (%d, %s CR each)" % [g.db.res(i).name, int(g.S.stock[i]), str(snappedf(tr.unit_price(fac, i), 0.1))])
+			idx.append(i)
+	var sel: OptionButton = ui.option(items, maxi(0, idx.find(int(r.export))), func(i): r.export = int(idx[i]))
+	sel.tooltip_text = "What the freighters export"
+	var mo: bool = tr.merc_ok()
+	var merc: Button = ui.btn(("✓ Mercenaries" if bool(r.mercs) else "Hire mercenaries") + "  (%d%% of sales)" % roundi(tr.merc_share() * 100.0), func(): r.mercs = not bool(r.mercs), not mo and not bool(r.mercs),
+		"Rustbanner mercenaries escort the freighters: raids are about a third as likely." if mo else "The Clans hire out mercenaries at standing 0 or better, or with the Mercenary charter.", 8)
+	var cl: String = tr.convoy_lock(r)
+	var convoy: Button = ui.btn("Escort convoy  ~%s CR" % g.fmt(tr.convoy_value(r)), func(): tr.start_convoy(id), cl != "",
+		cl if cl != "" else "Fly with the next freighter to the %s. Raiders will come for it. Delivered, it pays %d%% more, straight to you." % ["port" if int(r.from) == int(r.to) else "jump point", roundi(tr.CONVOY_BONUS * 100.0)], 8)
+	var chips: Array = [_risk_chip(float(rk.risk)), ["%d trips" % int(r.trips), ui.C_CYAN], ["Earned %s CR" % g.fmt(float(r.earned)), ui.C_GOLD], ["+%d %s" % [int(r.goods), g.ftech.GOODS[fac].short], g.ftech.GOODS[fac].col]]
+	if int(r.raids) > 0:
+		chips.append(["%d raids, %d units stolen" % [int(r.raids), int(r.stolen)], ui.C_BAD])
+	var lines: Array = []
+	if str(r.last) != "":
+		lines.append(["Last: " + str(r.last), ui.C_DIM])
+	if not rk.why.is_empty():
+		lines.append(["Raid risk: " + ", ".join(rk.why), ui.C_DIM])
+	var card := Page.card(ui, w, {"pic": _freighter(), "px": Vector2(104, 60), "col": g.factions.color(fac), "title": "%s  →  %s" % [g.db.planets[int(r.from)].name, tr.port_name(int(r.to), int(r.sec))],
+		"tag": "%d freighter%s%s" % [n, "" if n == 1 else "s", ", %d in repair" % int(r.down) if int(r.down) > 0 else ""], "tag_col": Color.WHITE,
+		"sub": text.call(), "bar": trip.call(), "bar_col": Style.ACCENT, "chips": chips, "lines": lines,
+		"acts": [ui.btn("-", func(): tr.set_freighters(id, n - 1), n <= 1, "Take a freighter off this route", 8),
+			ui.btn("+", func(): tr.set_freighters(id, n + 1), tr.idle() < 1 or n >= tr.MAX_PER_ROUTE, "Assign an idle freighter", 8),
+			sel, merc, convoy, ui.btn("Close route", func(): tr.close_route(id), false, "The freighters return to idle.", 8)]})
+	ui.add_live(card.get_meta("sub"), text)
+	ui.add_live(card.get_meta("bar"), trip)
+	return card
 
 # ---------------------------------------------------------- foreign tech
 

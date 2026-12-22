@@ -258,7 +258,7 @@ func build_companions(body: VBoxContainer):
 		fn = str(cm.active().name)
 	body.add_child(ui.btn("Stop following (%s)" % fn, func(): cm.set_active(-1); ui.refresh(), cm.active().is_empty(), "No bot follows you on foot", 8))
 
-const GRADE_COL := {"A": Color("#ffce69"), "B": Color("#8fe07a"), "C": Color("#7fb2ff"), "D": Color("#9fb4c8")}
+const GRADE_COL := {"A": Color("#f6e3a6"), "B": Color("#8fe07a"), "C": Color("#7fb2ff"), "D": Color("#9fb4c8")}
 
 func _bot_pic(kind: String) -> Control:
 	return g.ui.vicon(g.vworld.thumb("vx_bot_" + kind, Vector2i(64, 64), 0.0) if g.vworld else null, Vector2(54, 54))

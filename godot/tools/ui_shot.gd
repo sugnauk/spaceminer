@@ -6,6 +6,7 @@ extends SceneTree
 ## "hud" (flying, no window), "hud_fight" (weapons free, toasts piled up), or "set:<page>" for a settings page
 ## (audio, display, access, controls, game), "loot" for a searched body
 ## (the loot panel), "fac:<page>" for a Factions page (rep, standing, trade, tech). "<page>@<px>" scrolls the window down first.
+## "title", "pause" and "loading" are the front menus and loading screen.
 ## "creator:<mode>[:<tab>[:<section>[:<n>]]]" is the character screen,
 ## "zone:<shop id>" a station shop's floor, "city:<shop id>" a capital's.
 ## Saves out_dir/<page>.png.
@@ -56,6 +57,26 @@ func _setup():
 	g.loadout.pack_add("cell", 2)
 	g.loadout.pack_add("suit:helmet:scav", 1)
 	g.personal.st().grenades = 2
+	_corp()
+
+## Two trade routes under way.
+func _routes():
+	var g = game
+	for p in g.trade.ports().slice(0, 2):
+		var r: Dictionary = g.trade.open_route(int(g.S.current), int(p.wi), int(p.k))
+		if not r.is_empty():
+			r.merge({"t": 40.0, "trips": 7, "earned": 8400.0, "goods": 5}, true)
+
+## A corporation under way: stock, installations and freighters to look at.
+func _corp():
+	var g = game
+	for i in [1, 2, 9, 14, 15, 32, 33, 34, 37]:
+		g.S.stock[i] = 12 + i * 3
+		g.S.discovered[str(i)] = true
+	for k in ["depot", "refinery", "factory", "power"]:
+		g.world().structures.append({"key": k, "p": Vector2(400, 300), "recipe": "auto", "prog": 0.6, "busy": "", "status": "Refined iron, 60%" if k == "refinery" else "Idle", "built": 0.0})
+	g.S.unlocked = maxi(int(g.S.unlocked), 3)
+	g.trade.st().freighters = 4
 
 func _process(_dt: float) -> bool:
 	frame += 1
@@ -89,13 +110,36 @@ func _process(_dt: float) -> bool:
 	var pg: String = pages[step]
 	var ui = game.ui
 	ui.close()
+	if root.has_node("LoadingScreen"):
+		root.get_node("LoadingScreen").free()
 	var scroll := 0
 	if pg.contains("@"):
 		scroll = int(pg.get_slice("@", 1))
 		pg = pg.get_slice("@", 0)
 	if pg == "hud":
 		pass
+	elif pg == "title" or pg == "pause":
+		# the title screen over the live world, and the pause card
+		ui.front.modulate.a = 1.0
+		if pg == "title":
+			ui.front.show_title(func(): pass)
+		else:
+			ui.front._hide_hud(false)
+			ui.front.show_pause()
+		wait = 40
+		return false
+	elif pg.begins_with("loading"):
+		# the loading screen, held part of the way through (loading:maw for one of them)
+		var ls = load("res://src/ui/loading_screen.gd").new(game)
+		ls.hold = 0.62
+		if ":" in pg:
+			ls.show_screen(pg.get_slice(":", 1))
+		root.add_child(ls)
+		wait = 40
+		return false
 	elif pg.begins_with("fac:"):
+		if pg == "fac:trade":
+			_routes()
 		ui.dip_page(pg.trim_prefix("fac:"))
 		ui.open("factions")
 	elif pg == "market":

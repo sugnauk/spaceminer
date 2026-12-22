@@ -145,14 +145,12 @@ func _redo():
 		after.call_deferred()
 	g.ui.refresh()
 
-## A panel with an accent edge on top.
+## A glass panel; hot lights its keyline.
 func _card_box(col: Color, hot := false) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.05, 0.08, 0.13, 0.92) if not hot else Color(0.08, 0.12, 0.19, 0.95)
-	sb.border_color = Color(col.r, col.g, col.b, 0.9 if hot else 0.5)
+	sb.bg_color = Color(0.063, 0.161, 0.227, 0.6) if not hot else Color(0.1, 0.24, 0.32, 0.8)
+	sb.border_color = Style.ACCENT if hot else Color(Style.NEON.lerp(col, 0.5), 0.55)
 	sb.set_border_width_all(1)
-	sb.border_width_top = 3
-	sb.set_corner_radius_all(4)
 	sb.set_content_margin_all(8)
 	return sb
 
@@ -245,11 +243,6 @@ func gun_bars(v: VBoxContainer, gd: Dictionary, w: float):
 		gc.add_child(vl)
 	v.add_child(gc)
 
-func gun_tex(key: String, size := Vector2i(360, 90)) -> Texture2D:
-	if g.get("vworld") == null or g.vworld == null:
-		return null
-	return g.vworld.thumb("vx_gun_" + key, size, 0.0)
-
 func gun_card(i: int, gd: Dictionary, w: float) -> Control:
 	var p = g.personal
 	var lo = g.loadout
@@ -274,9 +267,9 @@ func gun_card(i: int, gd: Dictionary, w: float) -> Control:
 	v.add_child(top)
 	var rname: String = ["Common", "Rare", "Epic", "Relic"][r]
 	v.add_child(ui.lbl("%s  ·  %s  ·  %s" % [str(wp.get("maker", "")), rname, "big gun" if str(wp.get("cls", "big")) == "big" else "sidearm"], 8, col))
-	var tex := gun_tex(key)
+	var tex := Style.gun_pic(key)
 	var tr := TextureRect.new()
-	tr.custom_minimum_size = Vector2(w - 20.0, 84)
+	tr.custom_minimum_size = Vector2(w - 20.0, 104)
 	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	tr.texture = tex if tex != null else Style.icon("gun", col, 4)
@@ -428,11 +421,11 @@ func belt_grid(v: VBoxContainer, w: float):
 	for i in range(int(p.GRENADE_MAX)):
 		ghosts.append("grenade")
 		if i < nades:
-			tiles.append({"key": "g%d" % i, "kind": "nade", "k": "grenade", "name": "Frag grenade", "col": Color("#ffb347"), "icon": "grenade", "x": int(p.MEDPEN_MAX) + i, "y": 0})
+			tiles.append({"key": "g%d" % i, "kind": "nade", "k": "grenade", "name": "Frag grenade", "col": Color("#f6e3a6"), "icon": "grenade", "x": int(p.MEDPEN_MAX) + i, "y": 0})
 	var fx := int(p.MEDPEN_MAX) + int(p.GRENADE_MAX)
 	for k in pouch.keys():
 		for j in range(int(pouch[k])):
-			tiles.append({"key": "f%s%d" % [str(k), j], "kind": "food", "k": "food:" + str(k), "food": str(k), "name": str(p.FOODS.get(str(k), {}).get("name", k)), "col": Color("#ffb347"), "icon": "food", "tex": p.food_tex(str(k)), "x": fx, "y": 0})
+			tiles.append({"key": "f%s%d" % [str(k), j], "kind": "food", "k": "food:" + str(k), "food": str(k), "name": str(p.FOODS.get(str(k), {}).get("name", k)), "col": Color("#f6e3a6"), "icon": "food", "tex": p.food_tex(str(k)), "x": fx, "y": 0})
 			fx += 1
 	for i in range(gr.POUCH_MAX):
 		ghosts.append("food")
@@ -476,7 +469,7 @@ func pack_tiles() -> Array:
 		var r := clampi(int(gd.get("r", 0)), 0, 3)
 		var sh: Vector2i = GUN_SHAPE.get(p.gun_cls(key), Vector2i(2, 1))
 		out.append({"key": "s%d" % i, "i": i, "k": "gun:%s:%d" % [key, r], "spare": true, "name": p.gun_name(gd), "col": Color(p.RARITY_COL[r]),
-			"icon": "gun", "tex": gun_tex(key, Vector2i(sh.x * 92, sh.y * 92)), "w": sh.x, "h": sh.y, "tip": "Spare gun · %d slots" % lo.gun_slots(key)})
+			"icon": "gun", "tex": Style.gun_pic(key), "w": sh.x, "h": sh.y, "tip": "Spare gun · %d slots" % lo.gun_slots(key)})
 	for t in SlotGrid.item_tiles(lo, lo.pack()):
 		var sz: int = int(t.w)
 		var sh2: Vector2i = SHAPE.get(sz, Vector2i(sz, 1))
@@ -620,7 +613,7 @@ func container_strip(v: VBoxContainer, w: float):
 	var items: Array = loot.get("items", [])
 	var opts: Dictionary = loot.get("opts", {})
 	lo.tidy(items)
-	var accent := Color("#ffc457")
+	var accent := Color("#f6e3a6")
 	v.add_child(_cap(str(loot.get("title", "CONTAINER")), str(loot.get("sub", ""))))
 	var zone := _zone("loot", w, accent)
 	zone.custom_minimum_size = Vector2(w, 0)
@@ -647,7 +640,7 @@ func container_strip(v: VBoxContainer, w: float):
 		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var gt: Texture2D = gun_tex(k.split(":")[1], Vector2i(320, 112)) if lo.kind_of(k) == "gun" and k.split(":").size() > 1 else null
+		var gt: Texture2D = Style.gun_pic(k.split(":")[1]) if lo.kind_of(k) == "gun" and k.split(":").size() > 1 else null
 		art.texture = gt if gt != null else Style.icon(SlotGrid.icon_for(k), ic, 4)
 		cv.add_child(art)
 		var nm: String = ("%d CR" % n) if k == "cr" else lo.item_name(k) + (" x%d" % n if n > 1 else "")
@@ -685,7 +678,7 @@ func container_strip(v: VBoxContainer, w: float):
 		var got: Array = lo.take_all(items)
 		if not got.is_empty():
 			g.audio.play("collect", Vector2.ZERO)
-			g.notify("Took: " + ", ".join(got.slice(0, 5)), Color("#ffcf4a")), items.is_empty()))
+			g.notify("Took: " + ", ".join(got.slice(0, 5)), Color("#f6e3a6")), items.is_empty()))
 	col.add_child(ui.hbox(row))
 	v.add_child(zone)
 

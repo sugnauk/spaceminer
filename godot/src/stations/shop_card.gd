@@ -351,7 +351,7 @@ static func price_strip(g, inf: Dictionary, discount := 0.0) -> HBoxContainer:
 static func preview(g, model: String, size: Vector2i, tint: Color) -> Control:
 	if model == "" or g.get("vworld") == null or g.vworld == null:
 		return null
-	var tex: Texture2D = g.vworld.thumb(model, size, -0.55 if model.begins_with("vx_ship_") else (0.0 if model.begins_with("vx_gun_") else -0.35))
+	var tex: Texture2D = Style.gun_pic(model.trim_prefix("vx_gun_")) if model.begins_with("vx_gun_") else g.vworld.thumb(model, size, -0.55 if model.begins_with("vx_ship_") else -0.35)
 	if tex == null:
 		return null
 	var p := PanelContainer.new()

@@ -1,28 +1,32 @@
 extends CanvasLayer
-## Animated start-up screen. It picks up where the engine's static boot splash
-## leaves off (same picture), brings it to life (the Vharr capital's beam
-## pulses, sparks fly off the Concord hull it hits, the star glints) and shows real progress while the loader
-## warms shaders and streams the first planet's art. The world stays hidden
-## until nothing is left to load, is drawn once underneath, then the screen
-## fades out, so the first frames of play are already smooth.
+## Animated start-up screen. One of the pictures in assets/brand/web is shown,
+## a different one each start, with its glowing spots pulsing and specks drifting
+## by, over real progress while the loader warms shaders and streams the first
+## planet's art. On the web the page picks the picture and shows it while the
+## game downloads; this screen carries on with the same one. The world stays
+## hidden until nothing is left to load, is drawn once underneath, then the
+## screen fades out, so the first frames of play are already smooth.
 
-const SPLASH := "res://assets/brand/splash.png"
+const SCREENS := "res://assets/brand/splash.json"   # written by tools/brand.py
+const PICTURE := "res://assets/brand/web/splash-%s.jpg"
+const SEEN := "user://splash.txt"         # the last screen shown
 const REF := Vector2(1920, 1080)          # splash picture coordinates
-const POINTS := "res://assets/brand/splash.json"   # written by tools/brand.py
-var EMITTER := Vector2(1237, 408)         # where the beam leaves the Vharr capital
-var IMPACT := Vector2(525, 569)           # where it hits the Concord capital
-var STAR := Vector2(1331, 128)            # the glint after the logo
+const BLOCKS := 40                        # voxels along the progress bar
 const MAX_WAIT := 12.0                    # never hold the player longer than this (x2.5 in the browser)
 const TIPS := ["Charging the weapons", "Compiling shaders", "Charting the galaxy", "Plotting jump routes"]
 
+var screens: Dictionary
+var pick := ""                # which screen is up
+var def: Dictionary
 var g
 var t := 0.0
 var fade := 0.0               # 0 while loading, then rises to 1
 var total := 1
+var hold := -1.0              # screenshots: stay up at this much progress
 var shown_world := 0          # frames drawn with the world visible underneath
 var view: Control
 var tex: Texture2D
-var sparks: Array = []
+var motes: Array = []
 var rng := RandomNumberGenerator.new()
 
 func _init(game):
@@ -30,31 +34,37 @@ func _init(game):
 	layer = 120
 	name = "LoadingScreen"
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	tex = load(SPLASH)
-	_load_points()
+	rng.randomize()
+	screens = JSON.parse_string(FileAccess.get_file_as_string(SCREENS))
+	show_screen(_choose())
 	view = Control.new()
 	view.set_anchors_preset(Control.PRESET_FULL_RECT)
 	view.mouse_filter = Control.MOUSE_FILTER_STOP     # swallow clicks while loading
 	view.draw.connect(_draw_view)
 	add_child(view)
-	rng.seed = 5
 
-## The splash's animated spots move whenever the art is re-rendered, so read
-## them from the file the brand tool writes next to the picture.
-func _load_points():
-	if not FileAccess.file_exists(POINTS):
-		return
-	var d = JSON.parse_string(FileAccess.get_file_as_string(POINTS))
-	if typeof(d) != TYPE_DICTIONARY:
-		return
-	for k in ["emitter", "impact", "star"]:
-		var v = d.get(k)
-		if v is Array and v.size() == 2:
-			var p := Vector2(float(v[0]), float(v[1]))
-			match k:
-				"emitter": EMITTER = p
-				"impact": IMPACT = p
-				"star": STAR = p
+## The page's own pick on the web, otherwise any but the last one shown.
+func _choose() -> String:
+	if OS.has_feature("web"):
+		var web := str(JavaScriptBridge.eval("window.bbSplash || ''", true))
+		if screens.has(web):
+			return web
+	var names: Array = screens.keys()
+	var last := FileAccess.get_file_as_string(SEEN) if FileAccess.file_exists(SEEN) else ""
+	names.erase(last)
+	var n: String = names[rng.randi() % names.size()]
+	var f := FileAccess.open(SEEN, FileAccess.WRITE)
+	if f:
+		f.store_string(n)
+	return n
+
+func show_screen(n: String):
+	pick = n
+	def = screens[n]
+	tex = load(PICTURE % n)
+	motes.clear()
+	for i in range(46):
+		motes.append({"p": Vector2(rng.randf() * REF.x, rng.randf() * REF.y), "z": rng.randf_range(0.35, 1.0), "ph": rng.randf() * TAU})
 
 func _ready():
 	g.visible = false
@@ -67,6 +77,9 @@ func done() -> bool:
 
 func _process(dt: float):
 	t += dt
+	if hold >= 0.0:
+		_animate(dt)
+		return
 	var ld = g.loader
 	var loading: bool = ld != null and ld.busy() and t < MAX_WAIT * (2.5 if OS.has_feature("web") else 1.0)
 	if ld:
@@ -92,19 +105,14 @@ func _process(dt: float):
 	_animate(dt)
 
 func _animate(dt: float):
-	# ore sparks thrown off the impact
-	if fade < 1.0 and rng.randf() < 0.7:
-		var a := rng.randf_range(PI * 0.55, PI * 1.45)
-		sparks.append({"p": IMPACT, "v": Vector2.from_angle(a) * rng.randf_range(80, 260), "life": rng.randf_range(0.4, 0.9),
-			"c": Color("#ff5a4a") if rng.randf() < 0.6 else Color("#ffd0a0")})
-	for s in sparks:
-		s.life = float(s.life) - dt
-		s.p = s.p + s.v * dt
-		s.v = s.v * 0.97 + Vector2(0, 40) * dt
-	sparks = sparks.filter(func(s): return float(s.life) > 0.0)
+	var drift := Vector2(float(def.drift[0]), float(def.drift[1]))
+	for m in motes:
+		m.p = (m.p + drift * float(m.z) * dt + Vector2(sin(t * 1.3 + float(m.ph)) * 6.0 * dt, 0)).posmodv(REF)
 	view.queue_redraw()
 
 func progress() -> float:
+	if hold >= 0.0:
+		return hold
 	var ld = g.loader
 	if ld == null:
 		return 1.0
@@ -119,43 +127,43 @@ func _draw_view():
 	var sc := maxf(size.x / REF.x, size.y / REF.y)
 	var off := (size - REF * sc) * 0.5
 	var to := func(p: Vector2) -> Vector2: return off + p * sc
-	view.draw_rect(Rect2(Vector2.ZERO, size), Color(0.035, 0.055, 0.086, a))
-	if tex:
-		view.draw_texture_rect(tex, Rect2(off, REF * sc), false, Color(1, 1, 1, a))
-	# the beam pulses
-	var pulse := 0.6 + 0.4 * sin(t * 18.0) * sin(t * 7.3)
-	view.draw_line(to.call(EMITTER), to.call(IMPACT), Color(1.0, 0.25, 0.28, 0.55 * pulse * a), maxf(2.0, 7.0 * sc))
-	view.draw_line(to.call(EMITTER), to.call(IMPACT), Color(1.0, 0.85, 0.85, 0.8 * pulse * a), maxf(1.0, 2.5 * sc))
-	var glow: Vector2 = to.call(IMPACT)
-	view.draw_circle(glow, 38.0 * sc * (0.8 + 0.3 * pulse), Color(1.0, 0.3, 0.25, 0.22 * a))
-	view.draw_circle(glow, 16.0 * sc * (0.8 + 0.4 * pulse), Color(1.0, 0.85, 0.75, 0.55 * a))
-	for s in sparks:
-		var k := clampf(float(s.life) / 0.9, 0.0, 1.0)
-		var p: Vector2 = to.call(s.p)
-		view.draw_rect(Rect2(p - Vector2(2, 2) * sc * 2.0, Vector2(4, 4) * sc * 2.0), Color(s.c, k * a))
-	# the star glints
-	var tw := pow(0.5 + 0.5 * sin(t * 2.6), 6.0)
-	var sp: Vector2 = to.call(STAR)
-	var arm := (30.0 + 50.0 * tw) * sc
-	view.draw_line(sp - Vector2(arm, 0), sp + Vector2(arm, 0), Color(1, 1, 1, 0.7 * tw * a), maxf(1.0, 3.0 * sc))
-	view.draw_line(sp - Vector2(0, arm), sp + Vector2(0, arm), Color(1, 1, 1, 0.7 * tw * a), maxf(1.0, 3.0 * sc))
-	# progress: a hazard-striped bar along the bottom rule of the splash
-	var bar := Rect2(to.call(Vector2(76, 1010)), Vector2(1768, 14) * sc)
-	view.draw_rect(bar, Color(0.1, 0.14, 0.2, 0.9 * a))
-	var fill := bar
-	fill.size.x *= progress()
-	view.draw_rect(fill, Color(1.0, 0.55, 0.12, 0.95 * a))
-	var stripe := 22.0 * sc
-	var shift := fmod(t * 60.0 * sc, stripe * 2.0)
-	var x := fill.position.x - stripe * 2.0 + shift
-	while x < fill.end.x:
-		var x0 := maxf(x, fill.position.x)
-		var x1 := minf(x + stripe, fill.end.x)
-		if x1 > x0:
-			view.draw_rect(Rect2(x0, fill.position.y, x1 - x0, fill.size.y), Color(0.12, 0.08, 0.04, 0.35 * a))
-		x += stripe * 2.0
+	# the engine's own boot picture is dark, so the desktop fades in from it
+	var up := 1.0 if hold >= 0.0 or OS.has_feature("web") else clampf(t / 0.35, 0.0, 1.0)
+	view.draw_rect(Rect2(Vector2.ZERO, size), Color(0.027, 0.043, 0.082, a))
+	view.draw_texture_rect(tex, Rect2(off, REF * sc), false, Color(up, up, up, a))
+	# whatever burns in the picture flickers
+	var pulse := 0.6 + 0.25 * sin(t * 3.1) + 0.15 * sin(t * 11.0) * sin(t * 4.7)
+	var gc := Color(str(def.glow_col))
+	for p in def.glow:
+		var c: Vector2 = to.call(Vector2(float(p[0]), float(p[1])))
+		for i in range(6):
+			view.draw_circle(c, float(def.glow_r) * sc * (1.0 - i * 0.16) * (0.85 + 0.2 * pulse), Color(gc, 0.045 * pulse * a * up))
+	var mc := Color(str(def.motes))
+	for m in motes:
+		var px := roundf(5.0 * float(m.z)) * sc
+		view.draw_rect(Rect2(to.call(m.p), Vector2(px, px)), Color(mc, (0.25 + 0.35 * sin(t * 2.0 + float(m.ph))) * float(m.z) * a * up))
+	# progress: a row of voxel blocks that light up in the picture's colour, the
+	# newest still glowing. The web page draws the same row while it downloads.
+	var bar := Rect2(to.call(Vector2(float(def.bar[0]), float(def.bar[1]))), Vector2(float(def.bar[2]), 18.0) * sc)
+	view.draw_rect(bar.grow(4.0 * sc), Color(0.03, 0.043, 0.07, 0.9 * a * up))
+	var step := bar.size.x / BLOCKS
+	var full := progress() * BLOCKS
+	for i in range(BLOCKS):
+		var k := clampf(full - i, 0.0, 1.0)
+		var hot := clampf(1.0 - (full - i - 1.0) / 4.0, 0.0, 1.0) * (0.75 + 0.25 * sin(t * 6.0)) * k
+		var c := Color(str(def.dark)).lerp(Color(str(def.col)), k).lerp(Color.WHITE, hot * 0.45)
+		_block(Rect2(bar.position + Vector2(i * step, 0), Vector2(step - 4.5 * sc, bar.size.y)), c, 3.0 * sc, a * up, 0.15 + 0.35 * k)
 	if g.ui and g.ui.get("ui_bold"):
 		var tip: String = TIPS[int(t / 1.4) % TIPS.size()] if g.loader and g.loader.busy() else "Ready"
 		var dots := ".".repeat(1 + int(t * 3.0) % 3)
-		view.draw_string(g.ui.ui_bold, bar.position + Vector2(0, -10 * sc - 6), tip.to_upper() + (dots if tip != "Ready" else ""),
-			HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(10, int(26 * sc)), Color(0.75, 0.82, 0.9, 0.9 * a))
+		var at := bar.position + Vector2(0, -16 * sc)
+		var line := tip.to_upper() + (dots if tip != "Ready" else "")
+		var fs := maxi(10, int(26 * sc))
+		view.draw_string(g.ui.ui_bold, at + Vector2(1, 2), line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0, 0, 0, 0.6 * a * up))
+		view.draw_string(g.ui.ui_bold, at, line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.92, 0.96, 1.0, a * up))
+
+## One voxel of the progress bar: a lit top edge and a dark foot.
+func _block(r: Rect2, c: Color, e: float, a: float, lit: float):
+	view.draw_rect(r, Color(c, a))
+	view.draw_rect(Rect2(r.position + Vector2(0, r.size.y - e), Vector2(r.size.x, e)), Color(c.darkened(0.5), a))
+	view.draw_rect(Rect2(r.position, Vector2(r.size.x, e)), Color(c.lightened(lit), a))

@@ -99,7 +99,7 @@ static func _site_row(ui, g, L, s: Dictionary, in_corr: bool, w: float) -> Contr
 	# v0.84 surface weather: the forecast at the site (src/planets/weather.gd)
 	if Weather.kind_of(s) != "":
 		var ws: Dictionary = Weather.state(s, float(g.S.get("play_time", 0.0)))
-		v.add_child(ui.lbl("Weather: " + Weather.forecast(s, float(g.S.get("play_time", 0.0))), 8, Color("#ffb347") if float(ws.strength) > 0.0 else Style.DIM))
+		v.add_child(ui.lbl("Weather: " + Weather.forecast(s, float(g.S.get("play_time", 0.0))), 8, Color("#f6e3a6") if float(ws.strength) > 0.0 else Style.DIM))
 	v.add_child(ui.wrap_lbl(str(s.get("desc", "")), 8, Style.TEXT, w - 40.0))
 	var why: String = L.lock(key)
 	var label: String = "Land here" if in_corr else "Fly to the landing zone"
