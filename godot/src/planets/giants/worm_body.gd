@@ -79,7 +79,10 @@ static func draw(v, line: PackedVector3Array, o: Dictionary):
 		if last:
 			_part(v, "tail", p, w, Vector3(26, 0, AXIS), s, flash, low)
 		else:
-			_part(v, "ring_x" if broken.has(i) else ("ring_a" if i % 2 == 0 else "ring_b"), p, w, Vector3(0, 0, AXIS), s, flash, low,
+			# at a sharp bend you would see into a length: that one has domed ends
+			# (not when it is stretched: the skin between is where it can be hurt)
+			var bend: bool = float(o.get("stretch", 1.0)) < 1.25 and (i > 0 and (spots[i][1] as Vector3).angle_to(spots[i - 1][1]) > 0.3 or i < spots.size() - 1 and (spots[i][1] as Vector3).angle_to(spots[i + 1][1]) > 0.3)
+			_part(v, "ring_x" if broken.has(i) else "ring_k" if bend else ("ring_a" if i % 2 == 0 else "ring_b"), p, w, Vector3(0, 0, AXIS), s, flash, low,
 				# seen from behind, a length must not cover the lip that laps over its front
 				INF if i == 0 or (spots[i][1] as Vector3).dot(eye) > 0.25 else gap / s - 9.5)
 

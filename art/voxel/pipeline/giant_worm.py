@@ -9,6 +9,7 @@ its back at +z, and its joint at the height PIVOT below.
                      Packed close (STEP) only shell shows; pull them apart
                      and the core comes out between: that is where it hurts.
     ring_x           the same with its shell shot away
+    ring_k           the same with domed ends, for a sharp bend
     head             the collar and the gullet, teeth in rings, a hot throat
     jaw, jaw_x       one of four; the four close to a point. jaw_x: broken
     tail             the last length, a fork of bone
@@ -81,7 +82,7 @@ def spine(m, x, a, r, k, lean=1.0):
 
 
 def ring(kind):
-    m = V.Model(37, 64, 72)
+    m = V.Model(37 if kind != "k" else 56, 64, 72)
     X, A, R = polar(m)
     core(m, -17, 11, 20.5, 3)
     B = np.abs(A)
@@ -110,6 +111,13 @@ def ring(kind):
         for s in (-1, 1):
             spine(m, -2, s * 0.52, 23.5, 0.62)
             spine(m, -3, s * 1.66, 23, 0.8)
+    elif kind == "k":                                                  # at a sharp bend: both ends are domes of shell, no way in
+        D = np.sqrt(np.where(X > 0, X, np.minimum(X + 6, 0) * 1.35) ** 2 + R ** 2)
+        dome = (D < 23.4) & (D > 19)
+        hide(m, dome, A, 5)
+        for d in (7.0, 14.5):                                          # two more lips lapping over it
+            m.fill(dome & (D > 22) & (np.abs(X - d) < 0.9), BONE)
+            m.fill(dome & (D > 22) & (X >= d + 0.9) & (X < d + 2.0), RIM)
     else:                                                              # shot away: jagged stumps round raw flesh
         n = noise3(m.g.shape, 8, 21)
         gone = (B < 1.75 + (n - 0.5) * 0.9) & (R > 20.6 + (n - 0.5) * 1.5)
@@ -453,7 +461,7 @@ def carcass():
     return m
 
 
-PARTS = {"ring_a": lambda: ring("a"), "ring_b": lambda: ring("b"), "ring_x": lambda: ring("x"), "head": head,
+PARTS = {"ring_a": lambda: ring("a"), "ring_b": lambda: ring("b"), "ring_x": lambda: ring("x"), "ring_k": lambda: ring("k"), "head": head,
          "jaw": jaw, "jaw_x": lambda: jaw(True), "tail": tail, "spine_0": lambda: loose_spine(0), "spine_1": lambda: loose_spine(1)}
 PARTS.update({"lip": lip, "wake": wake, "stone": stone, "blot": blot, "mount": mount, "bait": bait, "carcass": carcass})
 for _k in range(2):

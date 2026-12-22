@@ -26,10 +26,10 @@ const R := Body.R                                   # half its thickness, world 
 const N := 26                                       # lengths of shell behind the head
 const LONG := N * Body.STEP * V
 const DEEP := 150.0                                 # under the sand
-const HP := [4200.0, 6800.0, 10800.0]
+const HP := [4900.0, 7600.0, 10800.0]
 const WARN := [1.2, 1.0, 0.8]
 const OPEN := [1.0, 0.9, 0.75]                      # how long openings last
-const BITE := [62.0, 84.0, 112.0]                   # its biggest blow, before armour
+const BITE := [80.0, 135.0, 175.0]                   # its biggest blow, before armour
 const PACE := [150.0, 165.0, 185.0]
 const TURN := 0.6                                   # health at which it changes
 const FLEE := 0.25                                  # ... and at which it runs
@@ -94,6 +94,8 @@ var rumble_t := 0.0
 var spots: Array = []                               # this frame's lengths for hits: [place on the gun plane, piece, height]
 var mouth := Vector2.INF
 var calm_t := 0.0
+var way: Array = []                                 # where it runs, by way of
+var wary := false                                   # it has just hurt itself on rock: something else first
 var seen := false
 
 func _init(hunt):
@@ -296,7 +298,9 @@ func _st_hunt(dt: float):
 		return
 	var rock: Dictionary = h.rock(heard) if fresh < 7.0 else {}
 	if fresh < 1.6 and not rock.is_empty():
-		if p.distance_to(heard) < 330.0:
+		if wary and calm_t > 1.6:
+			_choose()
+		elif not wary and p.distance_to(heard) < 330.0:
 			_leap()
 		return
 	if fresh < 1.2 and l < 70.0 and last != "breach2":
@@ -318,6 +322,7 @@ func _choose():
 		bag.shuffle()
 	var k: String = bag.pop_back()
 	calm_t = 0.0
+	wary = false
 	if k == "spit" and broken("collar") or k == "pit" and broken("belly") or k == "tail" and broken("back"):
 		k = "coil" if changed else "breach"        # what is broken off, it can't do any more
 	last = k
@@ -518,6 +523,7 @@ func _landed():
 	var at := aimp
 	h.blow(at, 74.0, bite())
 	var r: Dictionary = h.rock(at)
+	wary = true
 	if not r.is_empty():
 		r.state = int(r.state) + 1
 		r.shake = 1.0
@@ -799,11 +805,17 @@ func _change():
 
 func _run():
 	h.fled("run")
+	h.refilled = false                                # there was a second box at the camp
 	tail = {}
-	to = h.lair
+	# the long way round: off to the far end, across it, and home
+	var c: Vector2 = h.field.get_center()
+	var x: float = h.field.size.x * (0.36 if sc.player.p.x < c.x else -0.36)
+	var y: float = h.field.size.y * (0.3 if sc.player.p.y < c.y else -0.3)
+	way = [h.sand_near(c + Vector2(x, -y), 30.0), h.sand_near(c + Vector2(x * 0.7, y), 30.0), h.lair]
+	to = way[0]
 	_to("run")
 	h.sound("giant_hurt", 1.0)
-	sc.g.notify("It's had enough. It's running for its lair: reload, patch yourself up, follow the blood", Color("#8fe07a"))
+	sc.g.notify("It's had enough. It's running for its lair: reload, take the second box at the camp, follow the blood", Color("#8fe07a"))
 
 func _st_run(dt: float):
 	line = PackedVector3Array()
@@ -812,6 +824,11 @@ func _st_run(dt: float):
 	_swim(dt, to, 168.0 if far < 380.0 else 40.0)
 	if wounds.is_empty() or (wounds[-1].p as Vector2).distance_to(p) > 34.0:
 		wounds.append({"p": p + Vector2(rng.randf_range(-9, 9), rng.randf_range(-6, 6)), "t": 0.0, "k": rng.randf_range(0.7, 1.3), "a": rng.randf() * TAU})
+	if p.distance_to(to) < 30.0 and way.size() > 1:
+		way.pop_front()
+		to = way[0]
+		_erupt(p, 0.45)                                # its back breaks the sand as it turns
+		h.sound("giant_hurt", -4.0)
 	if p.distance_to(to) < 8.0:
 		show_wake = move_toward(show_wake, 0.0, dt * 2.0)
 		if sc.player.p.distance_to(to) < 330.0:
@@ -870,8 +887,8 @@ func _st_last(dt: float):
 				up = lerpf(up, top_h + 26.0, minf(1.0, dt * 5.0))
 				lean = lean.lerp(-d * 40.0, minf(1.0, dt * 6.0))
 				look = look.lerp(Vector3(d.x, d.y, 0.1).normalized(), minf(1.0, dt * 6.0))
-				want_gape = 0.8
-				stretch = 1.12
+				want_gape = 0.32
+				stretch = 1.1
 			elif t < w + 1.5:
 				var u := t - w
 				var k := smoothstep(0.0, 0.2, u) * (1.0 - smoothstep(0.85, 1.5, u))
@@ -1107,12 +1124,14 @@ func _strike(i: int, dmg: float) -> float:
 	var key := _piece(i)
 	var k := SHELL
 	if i == -2:
-		k = 1.15
+		k = 1.15 if h.phase != "last" or reel > 0.0 else 0.6
 		key = "jaws"
 	elif i == -1:
 		k = maxf(SHELL * 2.0, 0.35 * gape) if not broken("jaws") else 0.5
 	else:
 		k = maxf(RAW if broken(key) else SHELL, open())
+		if h.phase == "last" and reel <= 0.0:
+			k *= 0.65                                    # at bay it holds itself tight
 	if h.phase == "wake":
 		k = minf(k, 0.05)
 	if k > 0.3:
@@ -1130,7 +1149,7 @@ func _wound(dmg: float, _c: Color):
 		dmg = maxf(0.0, hp - top * 0.02)               # it dies at its lair, not before
 	if h.phase == "run":
 		dmg *= 0.2
-		hp = maxf(top * 0.12, hp - dmg)
+		hp = maxf(top * 0.2, hp - dmg)
 		return
 	hp -= dmg
 	if hp <= 0.0 and st != "dying" and st != "dead":

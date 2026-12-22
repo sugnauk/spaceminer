@@ -22,6 +22,7 @@ func fresh():
 	seed(1234)
 	g.ground.rng.seed = 1234      # on-foot offers (and so derelict layouts) too
 	g.bosses.rng.seed = 4545      # named bosses: their contracts and drops
+	g.giants.rng.seed = 2626      # giant beasts: which one, and where
 	g.smuggling.rng.seed = 6565   # bribes and contact runs
 	g.people.rng.seed = 1003      # rival hunts and freight runs (10.3)
 	if g.get("tactics") != null:
@@ -72,6 +73,7 @@ const GROUPS := {
 	"diplomacy": "res://src/tests/tests_diplomacy.gd",
 	"suits": "res://src/tests/tests_suits.gd",
 	"beasts": "res://src/tests/tests_beasts.gd",
+	"giants": "res://src/tests/tests_giants.gd",
 	"boosts": "res://src/tests/tests_boosts.gd",
 	"bosses": "res://src/tests/tests_bosses.gd",
 	"guns": "res://src/tests/tests_guns.gd",
@@ -154,6 +156,10 @@ func run():
 		return
 	if "--loops" in OS.get_cmdline_user_args():
 		preload("res://src/tests/loop_probe.gd").new(g, self).run()
+		g.get_tree().quit(0)
+		return
+	if "--giant-bot" in OS.get_cmdline_user_args():
+		preload("res://src/tests/giant_probe.gd").new(g, self).run()
 		g.get_tree().quit(0)
 		return
 	if "--mission-bot" in OS.get_cmdline_user_args():

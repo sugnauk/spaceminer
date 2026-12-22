@@ -22,8 +22,7 @@ var strip: Array = []
 var room
 var w                      # the worm
 var spot := Vector2.ZERO
-var cost := 0.0
-var n := 0
+var cost := 0                                       # when the last frame began, usec
 
 func _initialize():
 	var a := OS.get_cmdline_user_args()
@@ -164,13 +163,16 @@ func _process(dt: float) -> bool:
 		w._swallow()
 	if what == "death" and f == 130:
 		w._die()
+	var now := Time.get_ticks_usec()
 	if times.has(f - 1):
+		print("picture %d: %.0f ms, %d draws" % [f - 1, (now - cost) / 1000.0, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
 		var im := root.get_texture().get_image()
 		if full:
 			im.save_png(out.trim_suffix(".png") + "_%d.png" % (f - 1))
 			strip.append(null)
 		else:
 			strip.append(im)
+	cost = Time.get_ticks_usec()
 	if strip.size() == times.size():
 		if not full:
 			var iw: int = strip[0].get_width()
