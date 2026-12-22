@@ -1,0 +1,11 @@
+{
+ "name": "vx_sd_bk_stand",
+ "voxel": 1.5,
+ "w": 26,
+ "h": 22,
+ "pad": 1,
+ "depth": 39,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}
