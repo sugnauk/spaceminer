@@ -884,6 +884,7 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 	if not v.has_sprite(bname):
 		v.put("vx_chr_player_idle", p, face, 1.0, Color(0, 0, 0, 1), lift, order)
 		return
+	v.begin_group()
 	v.put(bname, p, face, 1.0, slot_tint(SLOT_SUIT), lift, order)
 	var low := lift             # legs and arms are posed with the body
 	if pose == "sit" or act.get("low", false):
@@ -917,6 +918,7 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 	if not act.is_empty():
 		Acts.put_tool(v, act, p, face, low, order)
 	draw_head(v, p, face, lift, order, lk, bare, own)
+	v.end_group()
 
 var cloth := {}                    # [voxel layer, what you wear] -> your loose cloth there (cloth.gd)
 
