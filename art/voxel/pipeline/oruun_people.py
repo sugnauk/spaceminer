@@ -154,7 +154,7 @@ def body(role, pose):
 
 
 # ------------------------------------------------------------------- heads
-# Built on the skull every human face uses (heads.py), so hats, collars and
+# Built on skull() in heads.py, so hats, collars and
 # armour sit the same on both: a smooth brow, wide gold eyes under soft lids,
 # a small second pair above them, and a crest where humans have hair.
 

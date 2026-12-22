@@ -2,14 +2,14 @@
  "name": "vx_chr_hair_afro",
  "voxel": 1.5,
  "w": 34,
- "h": 32,
+ "h": 34,
  "pad": 1,
- "depth": 24,
+ "depth": 28,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
  "facing": "+x",
  "fine": 0.25,
  "true_shade": true,
- "base": 65
+ "base": 60
 }

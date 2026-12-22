@@ -1,8 +1,8 @@
 {
  "name": "vx_chr_helmet_stetson",
  "voxel": 1.5,
- "w": 40,
- "h": 34,
+ "w": 50,
+ "h": 42,
  "pad": 1,
  "depth": 17,
  "volume_atlas": true,
@@ -11,5 +11,5 @@
  "facing": "+x",
  "fine": 0.25,
  "true_shade": true,
- "base": 70
+ "base": 73
 }

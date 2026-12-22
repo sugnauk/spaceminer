@@ -1,15 +1,15 @@
 {
  "name": "vx_folk_head_hardhat4",
  "voxel": 1.5,
- "w": 32,
- "h": 26,
+ "w": 38,
+ "h": 32,
  "pad": 1,
- "depth": 27,
+ "depth": 43,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
  "facing": "+x",
  "fine": 0.25,
  "true_shade": true,
- "base": 52
+ "base": 39
 }

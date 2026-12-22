@@ -32,7 +32,7 @@ import numpy as np  # noqa: E402
 import enemies as E  # noqa: E402
 import figure as F  # noqa: E402
 import folk  # noqa: E402
-import heads as HD  # noqa: E402
+import faces as P  # noqa: E402
 import looks as L  # noqa: E402
 import suits as S  # noqa: E402
 import voxlib as V  # noqa: E402
@@ -42,7 +42,7 @@ KINDS = ("cape", "tails", "scarf")
 # held all along its pole (upright: True).
 PLUMES = {
     "helm_aegis": (1, 6, 41), "helm_kestrel": (1, 0, 39), "helm_courier": (-8, 0, 39),
-    "helm_oni": (-7, 0, 34), "helm_cavalier": (2, 6, 39), "pack_mule": (-7.5, 7, 46),
+    "helm_oni": (-7, 0, 34), "helm_cavalier": (3, 6.6, 40), "pack_mule": (-7.5, 7, 46),
     "foe_bandit_boss": (-3, 5, 40), "foe_bandit_sniper": (-3, 4.5, 38),
 }
 FLAGS = ("pack_mule",)
@@ -155,7 +155,7 @@ def main():
             build = lambda k=key: E.enemy(k, "idle")
         else:
             name = "chr_%s_%s" % ("helmet" if kind == "helm" else kind, key)
-            build = HD.MODELS["vx_" + name] if "vx_" + name in HD.MODELS else (lambda k=key: S.helmet(k)) if kind == "helm" else (lambda k=key: S.pack(k))
+            build = P.MODELS["vx_" + name] if "vx_" + name in P.MODELS else (lambda k=key: S.helmet(k)) if kind == "helm" else (lambda k=key: S.pack(k))
         bare = S.without({"plume"}, build)
         p = plume(owner, S.without(set(), build), bare)
         assert p is not None, owner

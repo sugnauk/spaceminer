@@ -2,7 +2,7 @@
  "name": "vx_chr_ear_chrome",
  "voxel": 1.5,
  "w": 24,
- "h": 24,
+ "h": 28,
  "pad": 1,
  "depth": 15,
  "volume_atlas": true,

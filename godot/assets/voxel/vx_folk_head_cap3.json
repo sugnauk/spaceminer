@@ -1,10 +1,10 @@
 {
  "name": "vx_folk_head_cap3",
  "voxel": 1.5,
- "w": 40,
- "h": 28,
+ "w": 46,
+ "h": 32,
  "pad": 1,
- "depth": 41,
+ "depth": 46,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
