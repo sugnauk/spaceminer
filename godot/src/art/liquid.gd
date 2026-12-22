@@ -168,6 +168,7 @@ func step(dt: float):
 	var fresh: bool = seen and tick % 2 == 1
 	sc.vox.mirrored = _pick if fresh else Callable()
 	mat.set_shader_parameter("mirror_k", 1.0 if seen else 0.0)
+	mat.set_shader_parameter("dance", 0.7 if seen and kind != ICE and kind != LAVA else 0.0)
 	if not seen:
 		if vp != null:
 			vp.render_target_update_mode = SubViewport.UPDATE_DISABLED

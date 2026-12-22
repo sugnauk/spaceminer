@@ -16,6 +16,9 @@ const vec3 LIQ_FOAM[10] = vec3[](vec3(0.88, 0.97, 1.0), vec3(0.45, 0.80, 0.95), 
 // own light, how much it mirrors, how fast it runs, how rough it is
 const vec4 LIQ_PRM[10] = vec4[](vec4(0.0, 0.62, 1.0, 1.0), vec4(0.05, 0.80, 0.7, 0.9), vec4(0.0, 0.42, 0.3, 0.6), vec4(0.45, 0.25, 0.45, 0.8), vec4(0.55, 0.35, 0.7, 0.9), vec4(1.0, 0.0, 0.22, 1.0), vec4(0.0, 0.42, 0.0, 0.0), vec4(0.5, 0.35, 0.35, 0.8), vec4(0.4, 0.35, 1.2, 0.9), vec4(0.0, 0.85, 0.12, 0.25));
 
+// caustics: how strongly sunlight, bent by the ripples, draws its web on the bed
+const float LIQ_WEB[10] = float[](1.0, 0.55, 0.22, 0.5, 0.85, 0.0, 0.0, 0.7, 0.8, 0.0);
+
 float liq_hash(vec2 p) {
 	vec3 q = fract(vec3(p.xyx) * 0.1031);
 	q += dot(q, q.yzx + 33.33);
@@ -44,10 +47,42 @@ vec4 liq_wave(int kind, vec2 w, float t) {
 	return vec4(vec2(b.x * 0.6 + b.y * 0.4 - h, c.x * 0.6 + c.y * 0.4 - h) * pr.w, h, a.y);
 }
 
+// One sheet of light: a net of bright lines between cells that wander and
+// swap places. 0..1.
+float liq_net(vec2 p, float t) {
+	vec2 i = floor(p), f = p - i;
+	float a = 9.0, b = 9.0;
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			vec2 o = vec2(float(x), float(y));
+			float h = liq_hash(i + o);
+			vec2 to = abs(fract(t * (0.11 + 0.10 * h) + vec2(h, h * 57.0)) * 2.0 - 1.0);     // there and back
+			vec2 d = o + 0.08 + 0.84 * to * to * (3.0 - 2.0 * to) - f;
+			float q = dot(d, d);
+			b = min(b, max(a, q));
+			a = min(a, q);
+		}
+	}
+	float line = 1.0 - smoothstep(0.0, 0.24, sqrt(b) - sqrt(a));
+	return line * line;
+}
+
+// Caustics: the web of light that ripples throw on whatever is under the
+// water, or stands beside it. w in voxels (a cell is about 13 across), 0..1.
+// Two nets slide over each other, brightest where they cross.
+float liq_caustic(vec2 w, float t) {
+	// the lines bend and swell with the water over them
+	w += (vec2(liq_noise(w * 0.06 + t * 0.21), liq_noise(w * 0.06 + 19.0 - t * 0.17)) - 0.5) * 13.0;
+	float a = liq_net(w * 0.075 + vec2(-t * 0.10, t * 0.03), t);
+	float b = liq_net(w * vec2(0.095, 0.11) + vec2(t * 0.07, 7.3 - t * 0.09), t * 1.2);
+	return floor(clamp(a * 0.55 + b * 0.35 + a * b * 1.2, 0.0, 1.0) * 6.0 + 0.5) / 6.0;
+}
+
 // Its colour. shore: voxels to the nearest bank; lum: how bright the light
 // is here; refl: what it mirrors (rgb, how much of it is there); sky: what
-// it mirrors where nothing stands.
-vec3 liq_color(int kind, vec2 w, vec4 wv, float shore, float lum, vec4 refl, vec3 sky, float t) {
+// it mirrors where nothing stands; cw: where on the bed the light falls
+// (w, pushed about by the waves, scaled up in small basins).
+vec3 liq_color(int kind, vec2 w, vec2 cw, vec4 wv, float shore, float lum, vec4 refl, vec3 sky, float t) {
 	vec4 pr = LIQ_PRM[kind];
 	float edge = 1.0 - smoothstep(0.0, 15.0, shore + (wv.z - 0.5) * 9.0);
 	if (kind == 5) {
@@ -69,13 +104,18 @@ vec3 liq_color(int kind, vec2 w, vec4 wv, float shore, float lum, vec4 refl, vec
 		c *= 0.9 + 0.2 * liq_noise(w * 0.3);
 	} else {
 		c *= 0.80 + 0.4 * floor(wv.z * 6.0) / 6.0;
-		// light focused on the bed where it is shallow
-		c += LIQ_EDGE[kind] * (1.0 - smoothstep(0.0, 0.10, abs(wv.w - 0.5))) * edge * 0.45;
 	}
 	vec3 lit = c * mix(lum, 1.0, pr.x) + LIQ_EDGE[kind] * pr.x * 0.35 * wv.z;
 	// more of a mirror where the surface tips away from the camera
 	float k = pr.y * clamp(0.62 + wv.y * 2.2, 0.25, 1.0) * (1.0 - edge * 0.35);
 	lit = mix(lit, mix(sky, refl.rgb, refl.a), k * mix(0.62, 1.0, refl.a));
+	if (LIQ_WEB[kind] > 0.0) {
+		// light focused on the bed: clear in the shallows, faint far down.
+		// It needs light to focus, so it goes out in shadow and at night
+		// unless the liquid glows
+		float web = liq_caustic(cw, t) * LIQ_WEB[kind] * mix(0.5, 1.0, edge) * mix(clamp(lum, 0.0, 1.3), 1.0, pr.x);
+		lit += mix(LIQ_EDGE[kind], LIQ_FOAM[kind], 0.45) * web * (0.65 + 0.35 * edge);
+	}
 	if (kind != 6) {
 		// a lip of foam that laps at the bank, and sparks on the crests
 		float lap = shore + sin(t * 1.4 + w.x * 0.13 + wv.z * 5.0) * 1.3 + (wv.w - 0.5) * 5.0;

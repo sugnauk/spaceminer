@@ -782,7 +782,7 @@ void fragment() {
 					}
 				}
 				vec3 over = mix(amb_col * 1.3, sun_col, 0.25) * clamp(lum, 0.3, 1.0);
-				col = liq_color(kind, w, wv, shore + 1.5, min(lum, 1.6), refl, over, TIME);
+				col = liq_color(kind, w, w * 1.7 + wv.xy * 8.0, wv, shore + 1.5, min(lum, 1.6), refl, over, TIME);
 			}
 		}
 	}
