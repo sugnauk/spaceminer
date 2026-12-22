@@ -2909,6 +2909,14 @@ func test_no_pixel_art():
 			if c.a > 0.95:
 				cols[c.to_rgba32() >> 12] = true
 	ok(soft > 40 and cols.size() > 60, "map planets are smooth and anti-aliased (%d soft edge pixels, %d shades)" % [soft, cols.size()])
+	var HD = preload("res://src/galaxy/planet_hd.gd")
+	var still := true
+	for t in HD.KINDS:
+		var d: Dictionary = HD.describe({"type": t, "seed": 77})
+		var b: Basis = d.pose
+		still = still and b.is_equal_approx(b.orthonormalized()) and is_equal_approx(b.determinant(), 1.0) and d.pal.size() >= 8
+		still = still and (t == "gas" or d.turning == 0.0)
+	ok(still, "every planet type has a pose and a palette, and only gas giants turn under you")
 	var VW = preload("res://src/art/voxel_world.gd")
 	var vw = VW.new(g)
 	g.vworld = vw
