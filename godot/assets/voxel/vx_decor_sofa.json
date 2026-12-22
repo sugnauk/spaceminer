@@ -1,10 +1,10 @@
 {
  "name": "vx_decor_sofa",
  "voxel": 1.5,
- "w": 32,
- "h": 16,
+ "w": 66,
+ "h": 34,
  "pad": 1,
- "depth": 11,
+ "depth": 29,
  "volume_atlas": true,
  "anchors": {
   "seats": [
@@ -22,5 +22,6 @@
    ]
   ]
  },
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

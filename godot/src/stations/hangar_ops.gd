@@ -102,6 +102,9 @@ func repair_cost() -> float:
 
 ## What a full rearm costs (missiles and flares you can afford).
 func rearm_cost() -> float:
+	return rearm_price(g)
+
+static func rearm_price(g) -> float:
 	if g.get("pilot") == null:
 		return 0.0
 	var pl = g.pilot
@@ -110,6 +113,10 @@ func rearm_cost() -> float:
 	return maxi(0, pl.missiles_max() - int(s.missiles)) * pl.MISSILE_PRICE + maxi(0, pl.flares_max() - int(s.flares)) * pl.FLARE_PRICE + rounds
 
 func fuel_cost() -> float:
+	return fuel_price(g)
+
+## Filling the drive tank here (-1: no fuel sold).
+static func fuel_price(g) -> float:
 	var u = g.get("universe")
 	if u == null or g.get("fuel") == null:
 		return 0.0

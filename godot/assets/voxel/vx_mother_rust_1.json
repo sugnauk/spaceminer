@@ -1,0 +1,25 @@
+{
+ "name": "vx_mother_rust_1",
+ "voxel": 1.5,
+ "w": 122,
+ "h": 442,
+ "pad": 1,
+ "depth": 107,
+ "volume_atlas": true,
+ "fine": 2.0,
+ "piece": 1,
+ "pieces": 8,
+ "anchors": {
+  "engine": [
+   [
+    -66.0,
+    141.0
+   ],
+   [
+    -66.0,
+    195.0
+   ]
+  ]
+ },
+ "parts": {}
+}

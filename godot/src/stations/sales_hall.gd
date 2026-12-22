@@ -722,8 +722,8 @@ func lift_dests() -> Array:
 	var out: Array = []
 	var ex = g.get("exchange")
 	if ex != null and ex.get("node") == self:
-		for f in range(Exchange.FLOORS.size()):
-			var fd: Dictionary = Exchange.FLOORS[f]
+		for f in range(Exchange.FLOOR_PLAN.size()):
+			var fd: Dictionary = Exchange.FLOOR_PLAN[f]
 			out.append({"to": f, "label": "L%d  %s" % [int(fd.lv), str(fd.name)], "sub": str(fd.sub)})
 		out.append({"to": -1, "label": "HANGAR", "sub": "Down to your ship's bay"})
 	else:
@@ -745,7 +745,7 @@ func ride_to(to: int) -> bool:
 		leaving = ex.to_hangar()
 	elif to == 0:
 		leaving = ex.to_concourse({"zone": "yard", "arrive": false, "from_lift": false})
-	elif to > 0 and to < Exchange.FLOORS.size():
+	elif to > 0 and to < Exchange.FLOOR_PLAN.size():
 		leaving = ex.to_concourse({"zone": "", "floor": to, "arrive": false, "from_lift": true})
 	return leaving
 

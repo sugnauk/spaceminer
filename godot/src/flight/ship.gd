@@ -424,6 +424,7 @@ func bodies(wi: int) -> Array:
 		out.append([Vector2.ZERO, g.industry.HUB_BODY_R])
 	if g.get("exchange") != null:
 		out.append_array(g.exchange.bodies(wi))
+	out.append_array(g.mothers.bodies(wi))
 	for b in g.S.worlds[wi].structures:
 		out.append([b.p, 30.0 if g.db.struct_by_key.get(b.key, {}).has("field") else 36.0])
 	return out

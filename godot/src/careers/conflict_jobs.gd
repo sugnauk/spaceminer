@@ -534,6 +534,8 @@ func settle(o: Dictionary, hurt: String) -> Dictionary:
 	var amt: float = g.influence.weight(str(o.get("faction", ""))) * (1.0 + g.influence.TIER_STEP * clampi(int(o.get("tier", 0)), 0, 4))
 	var out: Dictionary = g.influence.push(str(o.get("faction", "")), hurt, g.influence.mission_si(o), int(o.get("tier", 0)),
 		str(o.get("cname", "Conflict job")), role in FORCE_ROLES)
+	if o.get("order", false):
+		g.wranks.add(str(o.faction), g.wranks.ORDER)
 	if ENDS.has(role) and o.has("cid"):
 		out.ended = g.conflicts.resolve(int(o.cid), str(ENDS[role]))
 	if LOYAL_ROLES.has(role) and o.has("lsi") and live(o):

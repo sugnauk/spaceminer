@@ -1,0 +1,19 @@
+{
+ "name": "vx_bh_stove",
+ "voxel": 1.5,
+ "w": 50,
+ "h": 34,
+ "pad": 1,
+ "depth": 67,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    -3.0,
+    6.75
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.5
+}

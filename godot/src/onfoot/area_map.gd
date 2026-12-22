@@ -214,7 +214,7 @@ func _station(n: Node, k: String) -> Dictionary:
 func _exchange_floors(n) -> Array:
 	var Ex = load("res://src/stations/exchange.gd")   # load, not preload: start-up stays light
 	var out: Array = []
-	var FL: Array = Ex.FLOORS
+	var FL: Array = Ex.FLOOR_PLAN
 	var dock = g.get("exchange")
 	for f in range(FL.size()):
 		var fd: Dictionary = FL[f]

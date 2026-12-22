@@ -138,9 +138,9 @@ static func _counter(room, z: int, model: String, ly: float) -> Vector2:
 	var f: int = room.zone_floor(z)
 	var r: Rect2 = room.shop_rect(z)
 	var till := _at(room, z, 4.0, ly)
-	room.add_prop(model, till, _slot(room, z), 0.0, Vector2(52, 18), room.DECK_Z, till.y)
+	room.add_prop(model, till, _slot(room, z), 0.0, Vector2(52, 18), room.shop_z(z), till.y)
 	var kp := till + Vector2(0, -0.95 * room.T)
-	room.keepers.append({"p": kp, "zone": z, "fl": f, "room": r.grow(-2.0), "face": PI * 0.5, "state": "idle", "st": 0.0, "inside": false, "z": room.DECK_Z})
+	room.keepers.append({"p": kp, "zone": z, "fl": f, "room": r.grow(-2.0), "face": PI * 0.5, "state": "idle", "st": 0.0, "inside": false, "z": room.shop_z(z)})
 	room.solids.append(Rect2(kp - Vector2(10, 6), Vector2(20, 12)))
 	# close the gaps beside the counter so nobody walks round behind it
 	room.solids.append(Rect2(r.position.x, till.y - 9.0, till.x - 26.0 - r.position.x, 18.0))
@@ -175,17 +175,17 @@ static func _guns(room, z: int, stock: Array):
 	bigs.sort_custom(func(a, b): return float(room.g.personal.WEAPONS[str(a.key)].price) < float(room.g.personal.WEAPONS[str(b.key)].price))
 	# back wall: the rack (west), the counter (middle), the ammo wall (east)
 	var rack := _at(room, z, 1.4, 0.0) + Vector2(0, 4.5)
-	room.add_prop("vx_sh_gunrack", rack, slot, 0.0, Vector2.ZERO, room.DECK_Z, rack.y)
+	room.add_prop("vx_sh_gunrack", rack, slot, 0.0, Vector2.ZERO, room.shop_z(z), rack.y)
 	room.solids.append(Rect2(rack.x - 24.0, rack.y - 5.0, 48.0, 10.0))
 	var ammo := _at(room, z, 6.6, 0.0) + Vector2(0, 4.5)
-	room.add_prop("vx_sh_ammo_wall", ammo, slot, 0.0, Vector2.ZERO, room.DECK_Z, ammo.y)
+	room.add_prop("vx_sh_ammo_wall", ammo, slot, 0.0, Vector2.ZERO, room.shop_z(z), ammo.y)
 	room.solids.append(Rect2(ammo.x - 24.0, ammo.y - 5.0, 48.0, 10.0))
 	for i in range(mini(3, mags.size())):
 		var p := ammo + Vector2(float(BAYS[i]) * V, 10.0)
 		room.add_display(p, mags[i], z, "ammo", 0.0, 0.0, false, Vector2(14, 8))
 		_browse(room, p)
 	var till := _counter(room, z, "vx_sh_counter", 1.6)
-	room.add_prop("vx_sh_counter_lid", till, slot, 0.0, Vector2.ZERO, room.DECK_Z, till.y + 0.4)
+	room.add_prop("vx_sh_counter_lid", till, slot, 0.0, Vector2.ZERO, room.shop_z(z), till.y + 0.4)
 	for i in range(mini(3, sides.size())):
 		var p := till + Vector2(float(BAYS[i]) * V, 0)
 		room.add_display(p, sides[i], z, "counter", COUNTER_BED, 0.0, false, Vector2.ZERO)
@@ -200,8 +200,8 @@ static func _guns(room, z: int, stock: Array):
 	var spots := [Vector2(1.6, 2.9), Vector2(6.4, 2.9), Vector2(4.0, 3.9)]
 	for i in range(mini(3, in_case.size())):
 		var p := _at(room, z, spots[i].x, spots[i].y)
-		room.add_prop("vx_sh_case", p, slot, 0.0, Vector2(40, 20), room.DECK_Z, p.y)
-		room.add_prop("vx_sh_case_lid", p, slot, 0.0, Vector2.ZERO, room.DECK_Z, p.y + 0.4)
+		room.add_prop("vx_sh_case", p, slot, 0.0, Vector2(40, 20), room.shop_z(z), p.y)
+		room.add_prop("vx_sh_case_lid", p, slot, 0.0, Vector2.ZERO, room.shop_z(z), p.y + 0.4)
 		room.add_display(p, in_case[i], z, "case", CASE_BED + 8.0, 0.0, false, Vector2.ZERO)
 		room.lamp(p)
 		_browse(room, p)
@@ -219,7 +219,7 @@ static func _armour(room, z: int, stock: Array):
 	var slot := _slot(room, z)
 	for lx in [1.4, 6.6]:
 		var w := _at(room, z, lx, 0.0) + Vector2(0, 4.5)
-		room.add_prop("vx_sh_helmet_wall", w, slot, 0.0, Vector2.ZERO, room.DECK_Z, w.y)
+		room.add_prop("vx_sh_helmet_wall", w, slot, 0.0, Vector2.ZERO, room.shop_z(z), w.y)
 		room.solids.append(Rect2(w.x - 24.0, w.y - 5.0, 48.0, 10.0))
 	var till := _counter(room, z, "vx_int_counter", 1.75)
 	var sets: Array = []
@@ -237,12 +237,12 @@ static func _armour(room, z: int, stock: Array):
 	for i in range(n):
 		var lx := 4.0 + (float(i) - (n - 1) * 0.5) * 1.8
 		var p := _at(room, z, lx, 3.3)
-		room.add_prop("vx_sh_mannequin", p, slot, 0.0, Vector2(20, 14), room.DECK_Z, p.y)
+		room.add_prop("vx_sh_mannequin", p, slot, 0.0, Vector2(20, 14), room.shop_z(z), p.y)
 		room.add_display(p, sets[i], z, "mannequin", MANNEQUIN_LIFT + 22.0, 0.0, false, Vector2.ZERO)
 		_browse(room, p)
 	for i in range(mini(2, small.size())):
 		var p := _at(room, z, 0.8 if i == 0 else 7.2, 2.0)
-		room.add_prop("vx_sh_plinth", p, slot, 0.0, Vector2(16, 14), room.DECK_Z, p.y)
+		room.add_prop("vx_sh_plinth", p, slot, 0.0, Vector2(16, 14), room.shop_z(z), p.y)
 		room.add_display(p, small[i], z, "plinth", 6.0, 0.0, false, Vector2.ZERO)
 	room.lamp(_at(room, z, 2.0, 2.6))
 	room.lamp(_at(room, z, 6.0, 2.6))
@@ -256,7 +256,7 @@ static func _armour(room, z: int, stock: Array):
 ## front-row shop seen from behind (back at the bottom, floor at 0).
 static func build_floor(room, z: int, stock: Array, north: bool):
 	var slot := _slot(room, z)
-	var fz: float = room.DECK_Z if north else 0.0
+	var fz: float = room.shop_z(z)
 	var lane := 0 if north else 3
 	var r: Rect2 = room.shop_rect(z)
 	# ly counts tiles in from the shop's back wall (the top of a mezzanine

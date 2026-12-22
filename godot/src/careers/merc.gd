@@ -3,7 +3,7 @@ extends RefCounted
 ##
 ## Mercenary (legal):
 ##  * Escort contracts: a freighter leaves the station for one of the
-##    planet's orbital sites; Rustbanner raiders come for it on the way. It
+##    planet's orbital sites; pirate raiders come for it on the way. It
 ##    must arrive with some hull left.
 ##  * Bounty contracts: a named outlaw ace waits at a planet in the cluster.
 ##    Your scanner picks the ace up at TRACK_RANGE times the hull's scan
@@ -129,7 +129,7 @@ func offers(wi: int) -> Array:
 				var tw: int = targets[rng.randi() % targets.size()] if not targets.is_empty() else wi
 				tier = g.universe.fit_tier(tier, g.db.system_of(tw))
 				var rg: Dictionary = g.rocks.ring(tw)
-				var p: Vector2 = (rg.c + Vector2.from_angle(rng.randf() * TAU) * (float(rg.out) + 1300.0)).round()
+				var p: Vector2 = g.mothers.clear_spot(tw, (rg.c + Vector2.from_angle(rng.randf() * TAU) * (float(rg.out) + 1300.0)).round())
 				list.append({"id": id, "kind": "bounty", "wi": tw, "p": p, "name": NAMES[rng.randi() % NAMES.size()],
 					"tier": tier, "pay": tier_pay(tier, BOUNTY_MIN * (1.0 + 0.05 * minf(10.0, g.db.rank(tw))))})
 		var ro := raid_offer(wi)
@@ -357,7 +357,7 @@ func step_escort(j: Dictionary, dt: float):
 		var cls: Array = ESCORT_CLS[t]
 		var n: int = int(ESCORT_RAIDERS[t]) if j.has("tier") else 2 + int(g.db.rank(wi) > 3)
 		for i in range(n):
-			var r: Dictionary = g.combat.spawn(wi, "rust", str(cls[i % cls.size()]), f.p + Vector2.from_angle(rng.randf() * TAU) * 600.0)
+			var r: Dictionary = g.combat.spawn_pirate(wi, str(cls[i % cls.size()]), f.p + Vector2.from_angle(rng.randf() * TAU) * 600.0)
 			r.aggro = true
 			r.prey = int(f.id)
 		g.combat.alert("Raiders closing on your convoy", Color("#ff6a5a"))
@@ -409,13 +409,13 @@ func step_bounty(j: Dictionary):
 		if (g.S.player as Vector2).distance_to(j.p) < track_range():
 			j.spawned = true
 			var t := tier_of(j)
-			var a: Dictionary = g.combat.spawn(wi, "rust", str(ACE_CLASS[t]), j.p)
+			var a: Dictionary = g.combat.spawn_pirate(wi, str(ACE_CLASS[t]), j.p)
 			a.aggro = true
 			a.bounty = int(j.id)
 			a.home = j.p
 			a.hp = float(a.hp) * float(ACE_HP[t])
 			for i in range(int(ACE_ESCORTS[t])):
-				var e: Dictionary = g.combat.spawn(wi, "rust", str(ACE_ESCORT_CLS[t]), j.p + Vector2.from_angle(TAU * i / float(ACE_ESCORTS[t])) * 70.0)
+				var e: Dictionary = g.combat.spawn_pirate(wi, str(ACE_ESCORT_CLS[t]), j.p + Vector2.from_angle(TAU * i / float(ACE_ESCORTS[t])) * 70.0)
 				e.aggro = true
 				e.home = j.p
 			g.combat.alert("%s spotted. Take them down" % str(j.name), Color("#ff6a5a"))
@@ -434,7 +434,7 @@ func cz_here() -> bool:
 
 func start_cz(wi: int):
 	var rg: Dictionary = g.rocks.ring(wi)
-	var p: Vector2 = (rg.c + Vector2.from_angle(rng.randf() * TAU) * (float(rg.out) + 1800.0)).round()
+	var p: Vector2 = g.mothers.clear_spot(wi, (rg.c + Vector2.from_angle(rng.randf() * TAU) * (float(rg.out) + 1800.0)).round())
 	st().cz = {"wi": wi, "p": p, "until": float(g.S.play_time) + CZ_TIME}
 	if wi == int(g.S.current):
 		spawn_cz()
