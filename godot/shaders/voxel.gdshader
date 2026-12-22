@@ -26,6 +26,7 @@ render_mode unshaded;
 // column of the wardrobe, wardrobe.gd), b = depth bound / 255, a = 1 - flash / 2.
 // Volume atlases use r % 64 >= livery_from (48) as a livery slot (see voxel_world.gd) and
 // r / 64 as the engine state (voxel.gd ENGINES_*: running, idle, off).
+// Material 234 is the see-through water of a glass tank (fish_tank.gd).
 // Materials 224..233 are liquids (liquid.gdshaderinc): they move and mirror.
 // State 3 is energy (voxel.gd energy()): r % 64 is a slot on row 2 of the
 // tints, the fire materials take that colour's ramp, the rest turns to
@@ -640,7 +641,7 @@ void fragment() {
 		if (person) {
 			if (mat == 3 || mat == 4)
 				albedo = texelFetch(tints, ivec2(li, mat == 4 ? 4 : 3), 0).rgb;
-		} else if (atlas && li >= livery_from && (mat == 3 || mat == 4 || mat == 167 || mat == 168))
+		} else if (atlas && li >= livery_from && (mat == 3 || mat == 4 || mat == 167 || mat == 168 || mat == 234))
 			albedo = texelFetch(tints, ivec2(li, mat == 4 || mat == 168 ? 1 : 0), 0).rgb;
 		// engine glows (engine, engine_rim, engine_hot, engine_ring, engine_halo,
 		// and the faction halo / ring pairs 108..113)
@@ -805,6 +806,26 @@ void fragment() {
 		// or a white base's vapour burns out to solid snow
 		col = min(col, albedo * 0.95);
 		alpha *= side ? 0.5 : 0.66;
+	}
+	if (atlas && mat == 234) {
+		// the water in a fish tank: you look through it at what swims there.
+		// Nets of light drift over it, shafts lean down the front, and the
+		// glass catches the room along two slanting streaks.
+		vec2 w = side ? vec2(float(c.x), floor(hz)) : vec2(c);
+		float a1 = sin(w.x * 0.31 + TIME * 0.9 + 1.7 * sin(w.y * 0.27 + TIME * 0.6));
+		float a2 = sin(w.y * 0.44 - TIME * 0.7 + 1.9 * sin(w.x * 0.21 - TIME * 0.5));
+		float net = smoothstep(0.8, 1.0, 1.0 - min(abs(a1), abs(a2)));
+		if (side) {
+			float deep = clamp(1.0 - hz / zmax, 0.0, 1.0);
+			float shaft = smoothstep(0.55, 1.0, sin((w.x + w.y * 0.45) * 0.16 + 0.8 * sin(TIME * 0.35))) * (1.0 - deep);
+			float slant = mod(w.x - w.y * 0.8, 74.0);
+			float shine = (slant > 5.0 && slant < 9.0) || (slant > 11.0 && slant < 12.5) ? 0.13 : 0.0;
+			col = albedo * (1.1 - 0.75 * deep) + vec3(0.5, 0.6, 0.6) * (shaft * 0.5 + net * 0.25 + shine * 2.0);
+			alpha *= 0.2 + 0.2 * deep + 0.12 * shaft + shine;
+		} else {
+			col = albedo * 1.15 + vec3(0.45, 0.55, 0.55) * net;
+			alpha *= 0.24 + 0.16 * net;
+		}
 	}
 	COLOR = casting ? vec4(0.0, 0.004, 0.02, cast_dark) : vec4(col, alpha);
 	}

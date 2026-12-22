@@ -27,7 +27,7 @@ const FOOT := {
 	"vx_at_plant": Vector2(16, 14), "vx_at_tree": Vector2(20, 14), "vx_at_lamp": Vector2(10, 8),
 	"vx_at_chair_e": Vector2(24, 22), "vx_at_chair_w": Vector2(24, 22), "vx_at_chair_n": Vector2(22, 24),
 	"vx_at_planter": Vector2(48, 12), "vx_at_ship_case": Vector2(22, 14), "vx_at_side": Vector2(12, 12),
-	"vx_at_bookshelf": Vector2(48, 12), "vx_at_aquarium": Vector2(48, 14), "vx_at_dining": Vector2(40, 34),
+	"vx_at_bookshelf": Vector2(48, 12), "vx_at_dining": Vector2(40, 34),
 	"vx_int_planter_big": Vector2(30, 24),
 	"vx_bh_globe": Vector2(24, 22), "vx_bh_drinks": Vector2(28, 16), "vx_bh_heater": Vector2(24, 22), "vx_bh_pine": Vector2(16, 14),
 	"vx_bh_drone": Vector2(30, 22), "vx_bh_crucible": Vector2(36, 22), "vx_bh_gears": Vector2(32, 12),
@@ -37,7 +37,7 @@ const FOOT := {
 ## The light a piece gives off: [colour, reach in tiles, strength].
 const WARM := Color(1.0, 0.8, 0.52)
 const GLOW := {
-	"vx_at_lamp": [WARM, 2.1, 0.8], "vx_at_aquarium": [Color(0.45, 0.8, 1.0), 1.8, 0.5],
+	"vx_at_lamp": [WARM, 2.1, 0.8], 
 	"vx_at_side": [WARM, 2.0, 0.8],
 	"vx_bh_heater": [Color(1.0, 0.6, 0.3), 2.6, 1.0], "vx_bh_crucible": [Color(1.0, 0.52, 0.22), 2.6, 1.0],
 	"vx_bh_sound": [Color(0.72, 0.55, 1.0), 2.0, 0.6], "vx_bh_drone": [Color(0.45, 0.95, 0.9), 1.6, 0.5],
