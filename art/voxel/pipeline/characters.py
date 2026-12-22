@@ -33,7 +33,7 @@ M = V.M
 # gun at the right shoulder, left hand on the handguard), "lowp" and "low"
 # (the same two with the muzzle down). The gun itself is
 # its own layer (guns.py vx_chr_gun_*), drawn at the spot these hands make.
-POSES = F.LEG_POSES
+POSES = F.LEG_POSES + F.DOWN_POSES
 GUN_ARMS = F.GUN_ARMS
 GUN_LEGS = ("", "walk0", "walk0h", "walk1", "walk1h")
 

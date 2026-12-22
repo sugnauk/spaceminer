@@ -243,6 +243,16 @@ MATERIALS = [
     ("oru_stone3", "#6d617a", 0, 0),
     ("oru_glow", "#ffd873", 0.95, 0),      # low emission, so it stays gold instead of burning out to white
     ("oru_glow2", "#b8842a", 0.6, 0),
+    # neon tube for the contract hub (contract_hub.py); low emission keeps the colour
+    ("neon_pink", "#ff3f9e", 1.0, 0),
+    ("neon_pink2", "#8c2260", 0.7, 0),
+    ("neon_cyan", "#2fd0ff", 1.0, 0),
+    ("neon_cyan2", "#175f86", 0.7, 0),
+    ("neon_red", "#ff3038", 1.0, 0),
+    ("neon_red2", "#8a1a26", 0.7, 0),
+    ("neon_amber", "#ffae2e", 0.9, 0),
+    ("neon_amber2", "#855016", 0.6, 0),
+    ("neon_violet", "#9a5cff", 1.0, 0),
 ]
 TINT_VEIN = 240        # tinted by the rock's primary mineral
 TINT_CRYSTAL = 241     # tinted by the rock's mineral, glowing

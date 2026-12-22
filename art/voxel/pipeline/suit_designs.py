@@ -9,18 +9,17 @@ z up, head x, y -5..5, z 28..39, shoulders z 26, belt z 14..16, back x -5.
     drifter (key dockhand)  a freelancer's flight jacket and mirrored visor
     warden     a winged sentinel behind two tower shields
     vector     a jet: fin, intakes, swept wings and nozzles
-    brace      a forklift you wear, crate and all
+    brace      an iron mask with a press for a jaw, plate held up by girders and rams
     aegis      an admiral: gold bearded mask, plumed tricorn, a round shield
-    bulwark    a snapping turtle
-    scrapmail  a junkyard knight: saw blades, mail and a road sign
+    bulwark    slab on slab, white-edged, with a tusked skull of a helm
+    scrapmail  a junkyard knight: saw blades, mail and welded plate
     slagplate  a walking crucible, brimming with molten metal
-    scav       a bone picker: vulture mask, feather ruff, finery made of finds
+    scav       a wasteland wanderer: ragged hood, skull gas mask, tyre and rebar
+    marine     a boarding marine: iron war mask, a T of red light, jets behind
     colossus   a mine: drill, crusher rollers, one great lamp
 
 "orange" is the player's colour on every piece.
 """
-import os
-
 import numpy as np
 
 import suits as S
@@ -43,12 +42,25 @@ def egg(c, r):
 
 
 def rows(m, x0, x1, top, art, mats, y0=None):
-    """Paint a picture on a face looking along x: letters run from y left to right."""
+    """Paint a picture on a face looking along x: letters run from y left to right
+    (an even number of them, or give y0)."""
     for r, row in enumerate(art):
         left = len(row) / 2 if y0 is None else y0
         for c, ch in enumerate(row):
             if ch != ".":
                 put(m, b(x0, x1, left - c - 1, left - c, top - r - 1, top - r), mats[ch])
+
+
+def horn(m, sg, pts, r0, r1, mat, tip=None):
+    """A horn or tusk through pts (x, y, z), tapering from r0 to r1."""
+    n = len(pts) - 1
+    for i in range(n):
+        for k in range(6):
+            t = k / 6
+            c = [pts[i][a] + (pts[i + 1][a] - pts[i][a]) * t for a in range(3)]
+            u = (i + t) / n
+            q = np.sqrt((X - c[0]) ** 2 + (Y - c[1] * sg) ** 2 + (Z - c[2]) ** 2) < r0 + (r1 - r0) * u
+            put(m, q, tip if tip and u > 0.62 else mat)
 
 
 # ----------------------------------------------------------------- drifter
@@ -237,63 +249,85 @@ def vector_pad(m, y, z, side, d):
 
 
 def brace_helm(m, d):
-    S.rbox(m, -5, -5, 28, 5, 5, 38, "blue2")
-    put(m, b(-4, 4, -3, 3, 37, 39), "orange")
-    put(m, b(4, 7, -5, 5, 29, 38) & ~((X > 6) & ((AY > 4) | (Z > 37))), "gunmetal")
-    put(m, b(6, 8, -4, 4, 31, 37), "atlas_cream")                      # one wide lit window
-    put(m, b(6, 8, -3, 3, 32, 36), "window")
-    put(m, b(7, 8, -3, 3, 33.9, 34.6) | b(7, 8, -0.5, 0.5, 32, 36), "gunmetal2")
-    put(m, bb(5, 7, 1, 4, 28, 30), "dark")
-    for sg in (1, -1):                                                  # a roll cage
-        y0, y1 = sorted((5 * sg, 6.5 * sg))
-        for q in (b(-7, 8, y0, y1, 39, 40.5), b(6.6, 8, y0, y1, 30, 40), b(-7, -5.6, y0, y1, 28, 40), b(-7, 8, y0, y1, 29, 30.2)):
-            put(m, q, "atlas_cream")
-    for x in (-7, -1, 6.6):
-        put(m, b(x, x + 1.4, -6, 6, 39, 40.5), "atlas_cream")
-    put(m, b(-6.5, -4, -4, 4, 29, 36), "gunmetal")
-    for z in (30, 32, 34):
-        put(m, b(-7, -6, -3, 3, z, z + 1), "dark")
+    """An iron mask: a press for a jaw, eyes under a heavy brow, cut-off steel horns."""
+    r = np.maximum(np.maximum(np.abs(X + 0.2), AY), (np.abs(X + 0.2) + AY) * 0.71)
+    dome = np.interp(Z, (27, 34, 38, 40.4), (5.8, 6.0, 5.0, 2.8))
+    s = (r < dome) & (Z > 27.6) & (Z < 40.4)
+    put(m, s, "opt_iron")
+    put(m, s & (AY > 1.4) & (AY < 3) & (Z > 34), "blue2")
+    put(m, (r < dome + 0.6) & (AY < 1.4) & (Z > 34) & (Z < 41), "orange")
+    v = 34.2 + np.minimum(AY, 6) * 0.45                                              # the brow, a V
+    put(m, (r < dome + 1.5) & (X > 1) & (Z > v) & (Z < v + 2.2), "atlas_cream")
+    put(m, (r < dome + 1.6) & (X > 1) & (Z > v) & (Z < v + 0.7), "atlas_cream2")
+    put(m, (r < dome + 0.3) & (X > 3) & (Z > 31.6) & (Z < v), "umbra_black")
+    put(m, (r < dome + 0.9) & (X > 4) & (AY > 1.2) & (AY < 4) & (Z > 32.7 + (AY - 1.2) * 0.35) & (Z < 33.9 + (AY - 1.2) * 0.4), "lamp_amber")
+    jaw = (X > 1) & (r < dome + 1.7) & (Z > 27.4) & (Z < 31.9) & (AY < 5.2)
+    put(m, jaw, "steel2")                                                            # two rows of steel teeth
+    put(m, jaw & (r > dome + 0.6) & (Z > 29.4) & (Z < 30), "umbra_black")
+    put(m, jaw & (r > dome + 0.6) & (Z > 28.2) & (Z < 31.2) & (FY % 2 == 0), "umbra_black")
+    put(m, jaw & (Z > 31), "atlas_cream")
+    put(m, jaw & (Z < 28.2), "atlas_cream")
+    for sg in (1, -1):
+        horn(m, sg, [(-0.5, 5.6, 35.6), (-0.8, 8, 36.4), (-0.2, 9.2, 38.6), (0.4, 9.2, 41)], 1.9, 1.3, "steel", "bare_metal")
+        put(m, (np.hypot(X + 0.6, Z - 35.8) < 2.6) & (np.abs(Y - 6.4 * sg) < 0.9), "gunmetal2")
+        put(m, (np.hypot(Y - 5.9 * sg, X - 2.4 - (32 - Z) * 0.5) < 1.1) & (Z > 28) & (Z < 34), "steel")   # the rams that close it
+    for i, z in enumerate((28, 30.6, 33.2)):
+        q = (r < 7 - i * 0.4) & (X < -1.6) & (Z > z) & (Z < z + 2.6)
+        put(m, q, "opt_iron2")
+        put(m, q & (Z < z + 0.9), "blue2")
 
 
 def brace_body(m, d, f, g):
-    put(m, f.torso(15, 27, g=1), "blue2")
-    put(m, f.torso(15, 27, g=1) & (FZ % 4 == 0), "corv_navy")
-    fr = "atlas_cream"
-    put(m, bb(3, 6.5, 3.6, 5.6, 13, 27), fr)                            # the frame, uprights and yoke
-    put(m, b(3, 6.5, -6, 6, 24, 26.5), fr)
-    put(m, b(4, 6.5, -6, 6, 17, 18.6), "gunmetal")
-    for y in (4.6, -4.6):
-        for z in (15, 21, 25):
-            put(m, (np.hypot(Y - y, Z - z - 0.3) < 0.9) & (X > 5) & (X < 7.5), "gunmetal")
-    q = np.hypot(Y, Z - 21.2)
-    put(m, (q < 2.9) & (X > 4) & (X < 7), "gunmetal")                   # a load dial
-    put(m, (q < 2.1) & (X > 5) & (X < 8), "stencil")
-    put(m, b(6, 8.5, -0.5, 0.5, 21, 23) | b(6, 8.5, -0.5, 1.5, 20.6, 21.6), "war_red")
-    for sg in (1, -1):                                                  # the mast, its tines and a crate
-        y0, y1 = sorted((3.5 * sg, 5.5 * sg))
-        put(m, b(-8, -5, y0, y1, 11, 38), fr)
-        put(m, b(-9, -7, y0 + 0.5, y1 - 0.5, 11, 38), "gunmetal")
-        put(m, b(-14, -7, y0, y1, 14, 15.5), "steel")
-        put(m, (np.hypot(X + 6.5, Y - 4.5 * sg) < 1.6) & (Z > 37.5) & (Z < 40), "lamp_amber" if sg > 0 else "gunmetal")
-    put(m, b(-8, -5, -5, 5, 34, 36) | b(-8, -5, -5, 5, 25, 26.5), fr)
-    cr = b(-13, -8, -6, 6, 15, 24)
-    put(m, cr, "wood_warm")
-    edge = ((X < -12) | (X > -9)).astype(int) + (AY > 5) + ((Z < 16) | (Z > 23))
-    put(m, cr & (edge > 1), "wood_warm2")
-    put(m, cr & (np.abs(AY - 3) < 0.6), "orange")
-    rows(m, -13, -12, 22, (".II.", "IIII", ".II.", ".II."), {"I": "stencil"})
+    put(m, f.torso(14, 27, g=2), "opt_iron2")
+    for i, z in enumerate((14.4, 17.2)):
+        q = b(3, 6.8, -5.8, 5.8, z, z + 2.8)
+        put(m, q, "blue2")
+        put(m, q & (Z < z + 0.9), "steel2")
+    ch = b(3, 8.4, -7.2, 7.2, 19.4, 28) & (Z > 18.4 + AY * 0.42) & ~((X > 7.2) & (AY > 6))
+    put(m, ch, "blue2")                                                              # two great plates
+    put(m, ch & ((AY > 6) | (Z < 19.8 + AY * 0.42)), "atlas_cream")
+    put(m, ch & (AY > 3) & (AY < 4) & (Z > 22), "corv_navy")
+    for sg in (1, -1):
+        q = np.abs(Y * sg - 5.2 + (28 - Z) * 0.42)                                  # girders down to the belt
+        put(m, (q < 1.1) & (X > 6) & (X < 9.6) & (Z > 15) & (Z < 28.4), "opt_iron")
+        put(m, (q < 0.45) & (X > 9) & (X < 10.2) & (FZ % 3 == 0) & (Z > 16) & (Z < 28), "bare_metal")
+    rows(m, 8, 9.4, 27.2, ("..II..", ".IIII.", "IDIIDI", ".IIII.", ".DIID."), {"I": "steel", "D": "umbra_black"})   # an iron skull between them
+    q = np.hypot(Y, Z - 19)
+    put(m, (q < 2.3) & (X > 5) & (X < 9), "gunmetal2")                             # the ram that drives it all
+    put(m, (q < 1.5) & (X > 6) & (X < 9.8), "orange")
+    r = np.maximum(np.abs(X), AY - 1.2)
+    put(m, (r < 6.4) & (r > 4.8) & (Z > 26.6) & (Z < 29) & (X < 5), "steel2")
+    # the back: a cylinder block between two girders
+    for i, z in enumerate((14, 18.4, 22.8)):
+        q = b(-7.2 - i * 0.5, -4, -6.6, 6.6, z, z + 4.6)
+        put(m, q, "blue2")
+        put(m, q & (Z < z + 1), "atlas_cream")
+    for y in (-2.4, 0, 2.4):
+        q = np.hypot(X + 8.4, Y - y)
+        put(m, (q < 1.3) & (Z > 16) & (Z < 26), "gunmetal2")
+        put(m, (q < 0.9) & (Z > 25) & (Z < 29.6), "steel")
+        put(m, (q < 1.5) & (((Z > 16) & (Z < 17)) | ((Z > 25) & (Z < 26.2))), "atlas_cream")
+    put(m, bb(-9.4, -5, 4.6, 6.4, 13.4, 31), "opt_iron")
+    put(m, bb(-10, -9, 5.1, 5.9, 14, 31) & (FZ % 3 == 0), "bare_metal")
+    put(m, b(-10, -5, -6.4, 6.4, 29.4, 31.4), "opt_iron")
+    put(m, b(-10.4, -9, -1.6, 1.6, 29.8, 31), "orange")
 
 
 def brace_pad(m, y, z, side, d):
-    put(m, (np.abs(X) < 3) & (y > 5) & (y < 10) & (z > 24) & (z < 28), "blue2")
-    q = np.hypot(X, z - 26)
-    put(m, (q < 3.6) & (y > 9) & (y < 11), "atlas_cream")                 # a gear and a ram down the arm
-    put(m, (q > 2.7) & (q < 4.4) & (y > 9) & (y < 11) & (np.floor(np.arctan2(z - 26, X) * 8 / np.pi) % 2 == 0), "atlas_cream")
-    put(m, (q < 1.6) & (y > 10) & (y < 12), "orange" if side > 0 else "gunmetal")
-    r = np.hypot(X, y - 11.2)
-    put(m, (r < 1.1) & (z > 13) & (z < 24), "steel")
-    put(m, (r < 1.8) & (z > 17) & (z < 23), "gunmetal")
-    put(m, (np.abs(X) < 2) & (y > 9) & (y < 12) & (z > 12.5) & (z < 14.5), "atlas_cream")
+    for i, (z0, out, half) in enumerate(((19, 11, 4.6), (22.4, 12.4, 5.6))):        # layered plate
+        q = (np.abs(X) < half) & (y > 5) & (y < out) & (z > z0) & (z < z0 + 4.4) & ~((np.abs(X) > half - 1) & (y > out - 1))
+        put(m, q, "blue2")
+        put(m, q & (z < z0 + 1.1), "atlas_cream")
+        put(m, q & (np.abs(np.abs(X) - half + 1.6) < 0.5) & (np.abs(z - z0 - 2.6) < 0.5) & (y > out - 1), "bare_metal")
+    top = (np.abs(X) < 5.6 - np.maximum(0, z - 28) * 0.9) & (y > 4.8) & (y < 12.4 - np.maximum(0, z - 28) * 1.4) & (z > 26.8) & (z < 30.4)
+    put(m, top, "opt_iron")
+    put(m, top & (np.abs(X) < 1.2), "orange" if side > 0 else "blue2")
+    horn(m, side, [(0, 11, 29), (0, 13, 30.4), (0, 13.6, 33)], 1.7, 0.8, "steel", "bare_metal")
+    for x in (-2.4, 2.4):                                                            # rams down the arm
+        r = np.hypot(X - x, y - 10.8)
+        put(m, (r < 1.4) & (z > 16) & (z < 21), "gunmetal2")
+        put(m, (r < 0.8) & (z > 12.4) & (z < 17), "steel")
+    put(m, (np.abs(X) < 4) & (y > 9) & (y < 12) & (z > 11.4) & (z < 13.2), "opt_iron")
 
 
 # ------------------------------------------------------------------- aegis
@@ -365,54 +399,71 @@ def aegis_pad(m, y, z, side, d):
 
 
 def bulwark_helm(m, d):
-    e = egg((-0.5, 0, 33), (6.2, 5.8, 5.6))
-    s = (e < 1) & (Z > 27)
-    put(m, s, "atlas_green2")
-    put(m, s & (Z > 35.5), "atlas_green")
-    top = np.interp(X, (4, 9), (35.5, 32.5))                            # a snapping beak
-    put(m, (X > 3) & (X < 9) & (AY < np.interp(X, (4, 9), (4.2, 1.2))) & (Z > 31) & (Z < top), "atlas_cream")
-    put(m, b(8, 9.5, -1, 1, 29, 33), "atlas_cream")
-    put(m, (X > 3) & (X < 7.5) & (AY < np.interp(X, (4, 8), (4, 2))) & (Z > 28) & (Z < 30), "atlas_cream2")
-    put(m, (X > 3) & (X < 7) & (AY < 3.6) & (Z > 30) & (Z < 31), "dark")
-    for sg in (1, -1):
-        put(m, (egg((3.6, 3.6 * sg, 36), (2.6, 1.9, 1.7)) < 1), "atlas_green")   # hooded eyes
-        put(m, (egg((4.8, 3.8 * sg, 35.4), (1.7, 1.4, 1.1)) < 1), "lamp_amber")
-        put(m, b(5.4, 7, min(3 * sg, 5 * sg), max(3 * sg, 5 * sg), 36, 37), "atlas_green2")
-    put(m, s & (AY < 1) & (Z > 36), "orange")
-    for i, z in enumerate((38, 35, 32)):
-        put(m, b(-7.6 + (i == 0) * 1.6, -5 + (i == 0) * 2, -1, 1, z - 1, z + 1.4), "atlas_cream")
-    for i in range(3):                                                   # folds of the neck
-        put(m, (np.maximum(np.abs(X), AY) < 5.5) & (Z > 26 + i) & (Z < 26.9 + i) & (X < 3), "olive2" if i % 2 else "atlas_green2")
+    r = np.maximum(np.maximum(np.abs(X + 0.2), AY), (np.abs(X + 0.2) + AY) * 0.72)
+    dome = np.interp(Z, (27, 35, 38, 40), (6.0, 6.0, 4.8, 2.6))
+    s = (r < dome) & (Z > 27.6) & (Z < 40)
+    put(m, s, "atlas_green")
+    put(m, s & (AY > 1.6) & (AY < 2.6) & (Z > 35), "atlas_green2")                 # ribs over the crown
+    put(m, s & (AY < 0.9) & (Z > 35), "orange")
+    put(m, (r < dome + 0.7) & (Z > 34.6) & (Z < 36.2), "atlas_cream")              # the band
+    f = (r < dome + 0.9) & (X > 2.4) & (Z > 28) & (Z < 36)                          # a skull of a face plate
+    put(m, f & (AY < 4.6), "atlas_cream")
+    put(m, f & (AY < 4.6) & (Z < 31) & (AY > 3.2 - (31 - Z) * 0.4), "atlas_green")
+    eye = (AY > 0.9) & (AY < 4.3) & (Z > 32 + (AY - 1) * 0.35) & (Z < 34.4 + (AY - 1) * 0.12)
+    put(m, f & eye & (X > 3), "umbra_black")
+    put(m, (r < dome + 0.9) & (X > 4) & (AY > 1.9) & (AY < 3.1) & (Z > 32.9) & (Z < 33.9), "furnace")
+    put(m, f & (AY < 0.8) & (Z > 30.6) & (Z < 32), "umbra_black")
+    for y in (0.0, 1.8):
+        put(m, f & (np.abs(AY - y) < 0.45) & (Z < 30.2), "umbra_black")
+    for sg in (1, -1):                                                              # tusks off the jaw, a stud at the hinge
+        horn(m, sg, [(4.6, 4.4, 29), (7, 5.8, 29.6), (8, 6.2, 32), (7.6, 5.8, 35)], 1.4, 0.5, "atlas_cream", "atlas_cream2")
+        put(m, (np.hypot(X, Z - 31.8) < 2.2) & (np.abs(Y - 6.2 * sg) < 1), "atlas_cream2")
+        put(m, (np.hypot(X, Z - 31.8) < 1.1) & (np.abs(Y - 6.6 * sg) < 1), "gunmetal")
+    for i, z in enumerate((28, 30.4, 32.8)):                                       # lames down the neck
+        q = (r < 7.2 - i * 0.4) & (X < -1.4) & (Z > z) & (Z < z + 2.4)
+        put(m, q, "atlas_green2")
+        put(m, q & (Z < z + 0.9), "atlas_cream")
 
 
 def bulwark_body(m, d, f, g):
     put(m, f.torso(14, 27, g=2), "atlas_green2")
-    pl = b(3, 7, -6, 6, 15, 27) & ~((X > 6) & (AY > 5))                   # the pale belly plates
-    put(m, pl, "atlas_cream")
-    put(m, pl & ((AY < 0.6) | (FZ % 4 == 2)), "atlas_cream2")
-    put(m, pl & (AY < 0.6) & (FZ % 4 == 2), "olive2")
-    put(m, bb(4, 7, 5, 7, 15, 27), "atlas_green")
-    e = egg((-3.5, 0, 21), (8.6, 10.2, 10.6))                             # the shell
-    s = (e < 1) & (X < -3)
-    put(m, s, "atlas_green")
-    r = np.sqrt((Y / 10.2) ** 2 + ((Z - 21) / 10.6) ** 2)
-    th = np.arctan2(Z - 21, Y)
-    seam = (np.abs(r - 0.4) < 0.06) | ((r > 0.4) & (r < 0.84) & (np.abs(((th / (np.pi / 3)) % 1) - 0.5) < 0.07 / np.maximum(r, 0.3)))
-    shell_ = s & (egg((-3.5, 0, 21), (7.2, 8.8, 9.2)) > 1)
-    put(m, shell_ & seam, "olive2")
-    put(m, s & (r > 0.84), "atlas_cream")                                 # its rim
-    put(m, (r < 0.16) & (X < -9) & (e < 1.2), "orange")                   # a boss in the middle
+    r = np.maximum(np.abs(X), AY - 1.2)
+    for i, z in enumerate((14.4, 17, 19.6)):                                       # slabs over the belly, each under the next
+        q = b(3, 6.6 + i * 0.5, -5.6 - i * 0.5, 5.6 + i * 0.5, z, z + 3) & ~((X > 6) & (AY > 4.6 + i * 0.5))
+        put(m, q, "atlas_green")
+        put(m, q & (Z < z + 1), "atlas_cream")
+    ch = b(3, 9, -7.2, 7.2, 20.6, 28) & ~((X > 7.4) & (AY > 5.4)) & (Z > 20.6 + np.maximum(0, AY - 4) * 0.5)
+    put(m, ch, "atlas_green")                                                       # the great breastplate
+    put(m, ch & ((Z < 21.8 + np.maximum(0, AY - 4) * 0.5) | (Z > 27) | (AY > 6.2)), "atlas_cream")
+    put(m, ch & (AY > 5.2) & (AY < 6) & (np.abs(Z - 24.5) < 0.6), "gunmetal")
+    put(m, b(8, 9.9, -4, 4, 23, 24) | b(8, 9.9, -1, 1, 22.4, 26.4), "atlas_cream")   # its cross
+    put(m, (r < 6.4) & (r > 4.8) & (Z > 26.6) & (Z < 29.2) & (X < 5.4), "atlas_green2")   # a high collar
+    put(m, (r < 6.4) & (r > 4.8) & (Z > 28.4) & (Z < 29.4) & (X < 5.4), "atlas_cream")
+    for i, z in enumerate((14.4, 18, 21.6, 25)):                                   # the back: slabs again, and a spine of spikes
+        w = 5.6 + (i > 0) * 1.0 + (i > 1) * 0.6
+        q = b(-7.4 - i * 0.5, -3, -w, w, z, z + 4) & ~((X < -6.6 - i * 0.5) & (AY > w - 1))
+        put(m, q, "atlas_green")
+        put(m, q & (Z < z + 1), "atlas_cream")
+        put(m, q & (AY > w - 1.6) & (AY < w - 0.8) & (np.abs(Z - z - 2.4) < 0.5), "gunmetal")
+    for z, h in ((17, 2.2), (20.6, 2.8), (24.2, 3.2), (27.6, 3)):
+        q = np.maximum(AY, np.abs(Z - z - (-X - 7.5) * 0.45))
+        put(m, (X < -6) & (X > -8.4 - h) & (q < np.interp(X, (-8.4 - h, -7), (0.5, 1.7))), "atlas_cream")
 
 
 def bulwark_pad(m, y, z, side, d):
-    e = (X / 5.8) ** 2 + ((y - 8) / 4.8) ** 2 + ((z - 24.5) / 5.4) ** 2
-    s = (e < 1) & (z > 21) & (y > 4.5)
-    put(m, s, "atlas_green")
-    put(m, s & (z < 22.5), "atlas_cream")
-    put(m, s & (np.abs(X) > 2) & (np.abs(X) < 3) & (z > 22.5), "atlas_green2")
-    for x, h in ((0, 32.5),):
-        put(m, (np.hypot(X - x, y - 8.5) < np.interp(z, (28, h), (2.2, 0.6))) & (z > 27) & (z < h), "atlas_cream")
-    put(m, s & (np.abs(X) < 1) & (y > 11), "orange")
+    for i, (z0, out, half) in enumerate(((17.6, 10.6, 4.4), (20.6, 11.8, 5.2), (23.6, 12.8, 6.0))):    # three lames
+        q = (np.abs(X) < half) & (y > 5) & (y < out) & (z > z0) & (z < z0 + 4) & ~((np.abs(X) > half - 1) & (y > out - 1))
+        put(m, q, "atlas_green")
+        put(m, q & (z < z0 + 1.1), "atlas_cream")
+        put(m, q & (np.abs(np.abs(X) - half + 1.8) < 0.5) & (np.abs(z - z0 - 2.2) < 0.5) & (y > out - 1), "gunmetal")
+    top = (np.abs(X) < 5.6 - np.maximum(0, z - 27)) & (y > 4.6) & (y < 12.4 - np.maximum(0, z - 27) * 1.2) & (z > 27) & (z < 30)
+    put(m, top, "atlas_green2")
+    if side > 0:
+        put(m, (np.abs(X) < 1.2) & (y > 11) & (y < 13.2) & (z > 24.7) & (z < 27.6), "orange")
+    else:
+        put(m, top & (np.abs(X) < 1.2), "orange")
+    for x, h in ((-3, 33), (0.2, 35), (3.4, 33)):                                  # spikes along the ridge
+        put(m, (np.hypot(X - x, y - 9.4 - (z - 29) * 0.25) < np.interp(z, (28, h), (1.7, 0.4))) & (z > 28) & (z < h), "atlas_cream")
 
 
 # --------------------------------------------------------------- scrapmail
@@ -451,13 +502,22 @@ def scrapmail_body(m, d, f, g):
     put(m, t, "steel2")
     put(m, t & ((FX + FY + FZ) % 2 == 0), "gunmetal")
     put(m, t & (Z < 12) & (FY % 2 == 0), "brass")
-    q = np.maximum(np.maximum(AY, np.abs(Z - 21.5)), (AY + np.abs(Z - 21.5)) * 0.72)
-    put(m, (q < 5.6) & (X > 3) & (X < 6), "stencil")                          # a road sign for a breastplate
-    put(m, (q < 4.7) & (X > 4) & (X < 6.5), "war_red")
-    put(m, b(5, 7, -3.4, 3.4, 20.7, 22.3), "stencil")
-    for sg in (1, -1):
-        S.seg(m, (4.5, 5 * sg, 26), (4.5, 6 * sg, 28), 0.8, "steel")
-        put(m, bb(5, 7, 3, 4, 24.4, 25.4), "gunmetal2")
+    # a breastplate welded out of whatever was lying about: (y0, y1, z0, z1, how far out, metal, weld)
+    for y0, y1, z0, z1, o, mat, edge in ((-7, 1, 14.6, 20, 6.4, "opt_iron", "gunmetal2"), (0, 7, 15.4, 21, 7.0, "rust2", "wood_warm2"), (-7, -1.6, 19, 27.6, 7.6, "rusty", "rust2"),
+                                         (-2.4, 3.4, 20, 27, 8.4, "steel2", "gunmetal2"), (2.6, 7.2, 20.4, 28, 7.6, "opt_iron", "gunmetal2")):
+        lean = (Y - (y0 + y1) / 2) * 0.16
+        q = (X > 3) & (X < o) & (Y > y0) & (Y < y1) & (Z > z0 + lean) & (Z < z1 + lean)
+        put(m, q, mat)
+        rim = np.minimum(np.minimum(Y - y0, y1 - Y), np.minimum(Z - z0 - lean, z1 + lean - Z))
+        put(m, q & (rim < 0.8) & (X > o - 1.4), edge)
+        for y in (y0 + 1.6, y1 - 1.6):                                             # rivets
+            put(m, (np.hypot(Y - y, Z - (z1 + (y - (y0 + y1) / 2) * 0.16 - 1.7)) < 0.6) & (X > 3) & (X < o + 0.7), "brass")
+    for k in range(9):                                                             # hot weld beads down two seams
+        put(m, (np.hypot(Y + 2.0 - 0.3 * (k % 2), Z - 19.6 - k * 0.85) < 0.5) & (X > 7) & (X < 8.8), "ember")
+        put(m, (np.hypot(Y - 3.0 + 0.3 * (k % 2), Z - 20 - k * 0.8) < 0.5) & (X > 7) & (X < 8.8), "ember")
+    put(m, b(7, 9, -1.6, 2.6, 23.2, 24.1) | b(7, 9, -1.2, 2.2, 21.6, 22.4), "umbra_black")               # vents cut in the middle plate
+    for y in (-5.4, -2.6, 0.4, 3.4, 5.8):                                         # its torn lower edge
+        put(m, (np.abs(Y - y) < (Z - 12.4) * 0.6) & (Z > 12.4) & (Z < 15.4) & (X > 4) & (X < 6.6), "steel2")
     S.rbox(m, -7, -5, 17, -4, 5, 27, "rust2")                                 # a hatch on the back, chained shut
     put(m, b(-7, -4, -5, 5, 21.5, 22.5) | b(-7, -4, -5, 5, 17, 18), "brass")
     for sg in (1, -1):
@@ -618,141 +678,188 @@ def colossus_pad(m, y, z, side, d):
 # -------------------------------------------------------------------- scav
 
 
-def picker_helm(m, d):
-    s = (egg((-0.5, 0, 33.6), (5.6, 5.4, 6.0)) < 1) & (Z > 27.5)
-    put(m, s, "wood_warm")                                               # a stitched leather hood, bald as a vulture
-    put(m, s & (AY < 0.6) & (Z > 35) & (FX % 2 == 0), "atlas_cream2")
-    put(m, s & (Z < 30), "wood_warm2")
-    put(m, s & (np.abs(Z - 34) < 1.1), "rusty")
-    top = np.interp(X, (3, 7, 10, 13), (35.4, 34.4, 32.6, 29.6))          # the great hooked beak, a bone mask
-    low = np.interp(X, (3, 7, 10, 11, 13), (29.4, 30, 29.4, 27, 25.6))
-    wide = np.interp(X, (3, 7, 10, 13), (3.4, 2.2, 1.6, 0.9))
-    k = (X > 3) & (X < 13) & (Z < top) & (Z > low) & (AY < wide)
-    put(m, k, "ivory")
-    put(m, k & (X > 10), "gunmetal2")
-    put(m, k & (np.abs(Z - np.interp(X, (3, 10), (31, 30.6))) < 0.5) & (X < 10), "wood_warm2")
-    put(m, k & (X > 6) & (X < 8) & (Z > 32) & (AY > 1), "dark")
-    for sg in (1, -1):                                                     # goggles
-        q = np.hypot(Y - 3.4 * sg, Z - 34.6)
-        put(m, (q < 2.5) & (X > 2) & (X < 6.4), "brass")
-        put(m, (q < 1.7) & (X > 5) & (X < 7.2), "green_glow_dim")
-        put(m, (q < 2.7) & (Z > 36) & (X > 3) & (X < 7), "rusty")
-    for i, (x, z, h) in enumerate(((-1, 38, 44), (-3, 37, 43.5), (-5, 35.5, 41)) if "plume" not in S.LEFT_OFF else ()):   # three feathers in the strap
-        S.seg(m, (x, 1.5 - i * 1.5, z), (x - 3.5, 2.2 - i * 2.2, h), 0.9, ("orange", "umbra_black", "ivory2")[i])
-
-
-def picker_body(m, d, f, g):
-    put(m, f.torso(15, 27, g=1), "wood_warm2")
-    put(m, f.torso(15, 27, g=1) & (X > 0) & (Y > 1) & (Z < 22), "rusty")
-    put(m, f.torso(15, 27, g=1) & (X > 3) & (np.abs(Y - 1) < 0.6), "atlas_cream2")
-    for z in (17, 19, 21):                                                 # bones laced across the chest
-        put(m, b(4, 6, -4, 4, z, z + 1), "ivory")
-        put(m, bb(4, 6.5, 4, 5, z - 0.5, z + 1.5), "ivory")
-    lock = np.floor((X + Y) / 2) % 3                                        # the ruff
-    e = ((X + 0.8) / 7.4) ** 2 + (Y / 7.8) ** 2
-    q = (e < 1) & (e > 0.42) & (Z > np.where(X > 2, 23.4, 24.5) + lock * 0.8) & (Z < 29.4 - np.clip(X, 0, 9) * 0.35)
-    put(m, q, "atlas_cream")
-    put(m, q & (lock == 1), "fabric_oat2")
-    put(m, q & (Z < 25.6 + lock * 0.8), "atlas_cream2")
-    for y, z, c in ((-5, 14.5, "brass"), (-3, 12.5, "steel"), (3, 13, "teal"), (5, 14, "copper")):   # finds hung off the belt
-        put(m, b(4.5, 5.5, y - 0.4, y + 0.4, z, 16), "dark")
-        put(m, (np.hypot(Y - y, Z - z) < 1.5) & (X > 4.4) & (X < 6), c)
-        put(m, (np.hypot(Y - y, Z - z) < 0.6) & (X > 4.4) & (X < 6.2), "dark")
-    put(m, bb(-1, 2, 6, 8.4, 10, 15), "wood_warm")                          # a bag on each hip
-    put(m, bb(-1, 2, 6, 8.6, 13.4, 15), "wood_warm2")
-
-
-def picker_pad(m, y, z, side, d):
-    for i in range(3):                                                      # black wing feathers down the shoulder
-        tip = 24 - i * 2.4 + (np.floor(X / 2) % 2) * 1.3
-        q = (np.abs(X + 0.5) < 5) & (y > 5 + i) & (y < 8.6 + i) & (z > tip) & (z < 29 - i * 1.6)
-        put(m, q, "umbra_black" if i % 2 else "gunmetal2")
-        put(m, q & (z < tip + 1), "gunmetal")
-    if side > 0:                                                            # a beast's skull on one
-        e = (X / 3.4) ** 2 + ((y - 9) / 3.2) ** 2 + ((z - 28.4) / 2.8) ** 2
-        put(m, e < 1, "ivory")
-        put(m, (np.abs(X - 3.6) < 1.8) & (np.abs(y - 9) < 1.6) & (z > 26) & (z < 28.6), "ivory2")
-        put(m, (e < 1.1) & (X > 1.4) & (np.abs(np.abs(y - 9) - 1.5) < 0.7) & (z > 28.2) & (z < 30), "dark")
-    else:
-        put(m, (np.abs(X) < 1) & (y > 8) & (y < 11.2) & (z > 22) & (z < 25), "orange")
-
-
 def wanderer_helm(m, d):
-    s = (egg((0, 0, 33.8), (5.6, 5.6, 6.2)) < 1) & (Z > 27.5)
-    put(m, s, "fabric_oat2")                                                # rags wound round the head
-    w = np.floor(Z + Y * 0.35 + X * 0.2) % 3
-    put(m, s & (w == 0), "ochre2")
-    put(m, s & (w == 1) & (Z > 36), "atlas_cream2")
-    put(m, b(3, 6, -4.4, 4.4, 28.4, 36) & (egg((0, 0, 33), (6.6, 5.4, 6.4)) < 1), "dark")
-    for sg in (1, -1):                                                       # round lenses, a filter each side
-        q = np.hypot(Y - 2.4 * sg, Z - 34)
-        put(m, (q < 2.4) & (X > 4) & (X < 7), "steel2")
-        put(m, (q < 1.6) & (X > 6) & (X < 7.6), "lamp_amber")
-        q = np.hypot(X - 6.4, Z - 29.4)
-        put(m, (q < 2.0) & (Y * sg > 2) & (Y * sg < 5.6), "gunmetal")
-        put(m, (q < 2.0) & (Y * sg > 4.6) & (Y * sg < 5.6), "brass")
-    put(m, b(5, 8.4, -1.6, 1.6, 28, 32), "gunmetal")
-    put(m, b(7.4, 9, -1, 1, 28.8, 30.8), "steel")
-    put(m, (np.maximum(np.abs(X), AY) < 6) & (Z > 35.6) & (Z < 37) & (egg((0, 0, 33.8), (6.4, 6.4, 7)) < 1), "orange")
-    put(m, b(-8, -5, 1, 3, 26, 37), "orange")                                # the headband's tail
+    """A deep ragged hood over a gas mask painted like a skull."""
+    e = egg((-0.8, 0, 34), (7.0, 6.8, 7.4))
+    hood = (e < 1) & (Z > 27.4) & (Z < 41.5)
+    peak = (np.abs(Y) < np.interp(Z, (36, 41), (5.6, 1.6))) & (X > 0) & (X < np.interp(Z, (34, 37.5, 41), (6.6, 8.6, 6.4))) & (Z > 34) & (Z < 41)
+    hood |= peak | ((np.maximum(np.abs(X + 0.6), AY) < 7.2) & ((np.abs(X + 0.6) + AY) < 11.4) & (Z > 26.4) & (Z < 31) & (X < 4.4))
+    put(m, hood, "bark")
+    put(m, hood & (np.floor(Z + Y * 0.4 + 40) % 5 == 0), "ochre2")                     # folds in the cloth
+    put(m, hood & (Y > 2) & (Y < 5) & (Z > 34.4) & (Z < 38) & (X < 1), "rusty")               # a patch, stitched on
+    put(m, hood & (np.abs(Y - 3.5) < 1.6) & (np.abs(Z - 38) < 0.6) & (X < 1) & (FX % 2 == 0), "atlas_cream2")
+    open_ = (X > 1.4) & (AY < 4.8) & (Z > 27) & (Z < 37.4 - np.maximum(0, AY - 2.6) * 0.9)
+    m.g[open_ & (X > 3)] = 0
+    put(m, open_ & (X < 4.6), "umbra_black")
+    lip = (X > 5) & (X < 9) & hood & ~open_ & (((Z > 36) & (Z < 38.4)) | (AY > 4.6))
+    put(m, lip, "wood_warm2")                                                                # its bound edge
+    mask = (egg((2.2, 0, 32.2), (4.8, 4.2, 4.6)) < 1) & (X > 2)
+    put(m, mask, "gunmetal2")
+    put(m, (egg((2.4, 0, 32.2), (4.9, 4.2, 4.6)) < 1) & (X > 4.4) & (Z < 31.6) & (AY < 3.4), "ivory")   # teeth over the filter
+    put(m, (egg((2.6, 0, 32.2), (4.9, 4.2, 4.6)) < 1) & (X > 4.4) & (Z < 31) & (Z > 28.6) & (AY < 3.4) & (FY % 2 == 0), "umbra_black")
+    for sg in (1, -1):
+        q = np.hypot(Y - 2.3 * sg, Z - 34)
+        put(m, (q < 2.3) & (X > 4) & (X < 7), "brass")
+        put(m, (q < 1.6) & (X > 6) & (X < 7.6), "furnace")
+        q = np.hypot(X - 5, Z - 29.6)                                                          # a can each side
+        put(m, (q < 2.1) & (Y * sg > 3) & (Y * sg < 6.4), "gunmetal")
+        put(m, (q < 2.1) & (Y * sg > 5.4) & (Y * sg < 6.4), "steel2")
+        put(m, (q < 1.0) & (Y * sg > 5.6) & (Y * sg < 6.8), "umbra_black")
+    if "plume" in S.LEFT_OFF:                                                                 # the aerial sways by itself (cloth.py)
+        return
+    put(m, (np.hypot(X + 5, Y + 4.6) < 0.7) & (Z > 34) & (Z < 47), "steel2")                 # a whip aerial with a rag on it
+    put(m, b(-8.6, -5, -5.2, -4, 42.4, 45.4) & (X > -8.6 + np.abs(Z - 44)), "orange")
 
 
 def wanderer_body(m, d, f, g):
-    put(m, f.torso(15, 27, g=1), "wood_warm2")
-    r = np.hypot(X, Y * 0.92)                                                # a ragged poncho
-    hem = 16.5 + np.floor((np.arctan2(Y, X) + 4) * 4) % 3 - np.clip(X, 0, 8) * 0.25
-    q = (r < np.interp(Z, (15, 22, 28), (8.2, 7.4, 5.4))) & (Z > hem) & (Z < 28.4) & (AY < 6.6)
-    put(m, q, "ochre2")
-    put(m, q & (Z < hem + 1.2), "wood_warm2")
-    put(m, q & (np.floor(Z) == 23), "fabric_oat2")
-    put(m, q & (Y > 1) & (Y < 5) & (Z > 18.5) & (Z < 22) & (X > 0), "teal2")   # patches
-    put(m, q & (Y > -5) & (Y < -2) & (Z > 24) & (Z < 27) & (X > 0), "rusty")
-    a, c = np.abs(X) - 5.6, AY - 5.6
-    put(m, (a < 0) & (c < 0) & ~((a > -1) & (c > -1)) & (Z > 26.4) & (Z < 29.4), "fabric_oat2")
-    for sg in (1, -1):
-        put(m, bb(3, 8, 3.4, 5, 16, 28) & (r < 8.8) & (Y * sg > 0), "wood_warm2")
-    # the pack: everything worth keeping, tied to a frame
-    put(m, b(-7, -5, -6, 6, 13, 34), "wood_warm2")
-    S.rbox(m, -13, -6, 14, -6, 6, 24, "olive")
-    put(m, b(-14, -12, -4, 4, 15, 20), "olive2")
-    put(m, b(-14, -6, -6.4, 6.4, 22, 23), "wood_warm")
-    put(m, b(-13, -6, -7, 5, 24, 31), "rusty")                               # a battered crate
-    put(m, b(-14, -6, -7, 5, 24, 25) | b(-14, -6, -7, 5, 30, 31), "steel2")
-    put(m, b(-14, -12, -3, 1, 26, 29), "stencil")
-    q = np.hypot(X + 9.6, Z - 33.4)                                          # a bedroll on top
-    put(m, (q < 2.8) & (AY < 7.4), "atlas_cream2")
-    put(m, (q < 1.4) & (AY < 7.6), "ochre2")
-    put(m, (q < 3.1) & (np.abs(AY - 4) < 0.7), "wood_warm2")
-    q = np.hypot(X + 9.5, Y - 7.4)                                            # a lantern, a pan, a mast with a flag
-    put(m, (q < 1.8) & (Z > 24) & (Z < 29), "window")
-    put(m, (q < 2.2) & (((Z > 23) & (Z < 24.4)) | ((Z > 28.4) & (Z < 29.8))), "gunmetal")
-    q = np.hypot(X + 9.5, Z - 19)
-    put(m, (q < 3.4) & (Y < -6) & (Y > -7.6), "gunmetal")
-    put(m, (q < 2.2) & (Y < -7) & (Y > -7.7), "steel")
-    put(m, b(-10, -9, -7.8, -6.6, 22, 29), "steel2")
-    put(m, b(-8, -7, -6, -5, 24, 48), "steel2")
-    fl = b(-8, -7, -5, 3, 41, 47)
-    put(m, fl & (Y < 3 - np.abs(Z - 44) * 0.7), "orange")
-    put(m, fl & (np.hypot(Y + 1.6, Z - 44) < 1.5), "ivory")
+    put(m, f.torso(13, 27, g=1), "wood_warm2")
+    put(m, f.torso(13, 17, g=1), "ochre2")
+    t = np.arctan2(Y, X)
+    wrap = (np.hypot(X * 1.02, Y * 0.94) < np.interp(Z, (19, 24, 29), (8.0, 7.6, 5.8))) & (Z < 29.2) & (AY < 7) & (X > -6)
+    wrap &= Z > 21.4 + np.floor((t + 4) * 5) % 3 * 1.1 - np.clip(X - 3, 0, 4) * 0.5        # a torn shawl
+    put(m, wrap, "bark")
+    put(m, wrap & (np.floor(Z - Y * 0.5 + 40) % 4 == 0), "ochre2")
+    neck = (np.maximum(np.abs(X), AY - 0.6) < 5.6) & (np.abs(X) + AY < 9.4) & (Z > 26) & (Z < 29.4)
+    put(m, neck, "orange")                                                                   # a scarf in your colour, one end loose
+    put(m, neck & (np.floor(X + Y + Z) % 3 == 0), "orange2")
+    put(m, (X > 4) & (X < 7.6) & (np.abs(Y + 1 + (28 - Z) * 0.55) < 1.7) & (Z > 21 + np.floor(Y + 20) % 2) & (Z < 28), "orange")
+    pl = b(3, 6.6, -1, 5.4, 16, 23.6) & ~((Y > 4.4) & (Z > 22.6))                            # a hull plate on straps, a tally cut in it
+    put(m, pl, "steel2")
+    put(m, pl & ((Z < 17) | (Y > 4.4)), "rusty")
+    for y in (0.4, 1.4, 2.4, 3.4):
+        put(m, b(6, 7, y - 0.3 - 0.2, y + 0.3, 18.6, 21.4), "umbra_black")
+    put(m, (np.abs(Z - 20.2 + (Y - 1.4) * 0.42) < 0.55) & (X > 6) & (X < 7) & (Y > -0.6) & (Y < 4), "umbra_black")
+    k = np.abs(Z - 21 - Y * 0.9)                                                              # shells on a strap
+    put(m, f.torso(14, 27, g=3) & (k < 1.6) & (X > 2) & (Y < 0.4), "wood_warm")
+    put(m, f.torso(14, 27, g=4) & (k < 1.1) & (X > 3) & (Y < 0.4) & (FY % 2 == 0), "brass")
+    sk = np.hypot(np.hypot(X - 6.4, (Y - 5.2) * 1.05), Z - 13)                               # a skull at the hip
+    put(m, sk < 2.3, "ivory")
+    put(m, b(5, 7.8, 4, 6.4, 9.6, 11.6), "ivory2")
+    put(m, (X > 7.2) & (sk < 2.7) & (np.abs(np.abs(Y - 5.2) - 1) < 0.55) & (Z > 12.4) & (Z < 14), "umbra_black")
+    put(m, b(3, 6.6, -7, -3.6, 9.6, 14), "wood_warm")                                        # and a pouch
+    put(m, b(3, 6.8, -7, -3.6, 12.4, 14), "wood_warm2")
+    # a bedroll and salvage lashed across the shoulders, above the cloak
+    q = np.hypot(X + 8.6, Z - 29.6)
+    put(m, (q < 3.0) & (AY < 6.8), "ochre2")
+    put(m, (q < 3.0) & (AY > 5.8) & (AY < 6.8) & (np.floor(q) % 2 == 0), "bark")
+    put(m, (q < 3.4) & (np.abs(AY - 3.4) < 0.8), "wood_warm2")
+    put(m, (np.hypot(X + 9, Z - 33) < 1.1) & (AY < 6), "rusty")                               # a length of pipe
+    put(m, b(-8, -4, -5, 5, 24, 28), "wood_warm2")
 
 
 def wanderer_pad(m, y, z, side, d):
-    if side > 0:
-        q = (np.abs(X) < 4) & (y > 5) & (y < 10.4) & (z > 21.6) & (z < 28)
-        put(m, q, "steel2")
-        put(m, q & (z < 23), "rusty")
-        put(m, q & (y > 9.4) & (np.abs(X) < 3) & (np.floor(X + z) % 4 < 2), "hazard")
+    if side > 0:                                                                              # half a tyre, spiked with rebar
+        r = np.hypot(X, (z - 21.4) * 0.9)
+        q = (r < 7) & (r > 3.4) & (y > 5) & (y < 11.6) & (z > 21.4)
+        put(m, q, "umbra_black2")
+        put(m, (r < 7.6) & (r > 5.6) & (y > 5) & (y < 11.6) & (z > 21.4) & ((np.floor(np.arctan2(z - 21.4, X) * 5) + np.floor(y / 2)) % 2 == 0), "gunmetal")
+        put(m, (r < 4.6) & (r > 3.4) & (y > 10.6) & (y < 12) & (z > 21.4), "rusty")
+        for x, lean in ((-3.6, -0.35), (0, 0.0), (3.6, 0.35)):
+            put(m, (np.hypot(X - x - (z - 26) * lean, y - 8.6 - (z - 27) * 0.2) < np.interp(z, (26, 34.5), (1.1, 0.5))) & (z > 26) & (z < 34.5 - abs(x) * 0.5), "bare_metal")
+    else:                                                                                     # rags, bound with cord
+        q = (np.abs(X) < 4.6) & (y > 5) & (y < 10.6) & (z > 19.4 + np.floor(X + 20) % 3) & (z < 28.4) & ~((np.abs(X) > 3.6) & (y > 9.6))
+        put(m, q, "bark")
+        put(m, q & (np.floor(z + X * 0.5 + 20) % 3 == 0), "ochre2")
+        put(m, q & (np.abs(z - 23.4) < 0.6), "wood_warm2")
+
+
+# ------------------------------------------------------------------ marine
+
+
+def marine_helm(m, d):
+    """The boarding marine: a black iron war mask, a T of red light."""
+    r = np.maximum(np.maximum(np.abs(X + 0.3), AY), (np.abs(X + 0.3) + AY) * 0.72)
+    dome = np.interp(Z, (27, 34, 37.6, 40.4), (5.7, 6.0, 5.2, 2.8))
+    s = (r < dome) & (Z > 27.6) & (Z < 40.4)
+    put(m, s, "gunmetal")
+    put(m, s & (AY > 2.4) & (AY < 3.4) & (Z > 35), "war_gun2")
+    put(m, s & (np.abs(Z - 35.4) < 0.5) & (X < 2), "war_red2")
+    crest = (AY < 1.2) & (X > -7) & (X < 6.4) & (np.hypot((X + 0.4) * 0.92, Z - 33.4) < 8.2) & (np.hypot((X + 0.4) * 0.92, Z - 33.4) > 5) & (Z > 33)
+    put(m, crest, "orange")
+    put(m, crest & (FX % 3 == 0), "orange2")
+    v = 34.6 + AY * 0.5
+    brow = (r < dome + 1.7) & (X > 0.6) & (Z > v) & (Z < v + 2)
+    put(m, brow, "war_gun2")
+    put(m, brow & (Z < v + 0.8), "war_red")
+    f = (r < dome + 0.9) & (X > 2) & (Z > 27.6) & (Z < v)
+    put(m, f, "war_gun2")
+    put(m, (r < dome + 1.0) & (X > 4) & (AY < 4.2) & (Z > 32.6 + AY * 0.42) & (Z < 34.5 + AY * 0.42), "red_glow_dim")       # the T
+    put(m, (r < dome + 1.0) & (X > 4) & (AY < 1) & (Z > 28.4) & (Z < 34), "red_glow_dim")
+    for sg in (1, -1):                                                                          # cheek plates like fangs
+        c = (Y * sg > 1.4) & (Y * sg < 5.6) & (X > 1) & (r < dome + 2) & (Z > 26.4 + np.abs(Y * sg - 2.6) * 0.9) & (Z < 32.2)
+        put(m, c, "gunmetal")
+        put(m, c & (Y * sg < 2.4), "steel2")
+        put(m, c & (np.abs(Z - 29.8) < 0.45) & (Y * sg > 2.8), "dark")
+        put(m, (np.hypot(X + 0.6, Z - 32.6) < 2.7) & (np.abs(Y - 6.3 * sg) < 1.1), "war_gun2")
+        put(m, (np.hypot(X + 0.6, Z - 32.6) < 1.5) & (np.abs(Y - 6.9 * sg) < 1), "war_red")
+        put(m, b(-2, 0.8, *sorted((6 * sg, 7.4 * sg)), 34, 39.4) & (X < 0.8 - (Z - 34) * 0.3), "gunmetal")     # swept fins
+        put(m, b(-2, 0.8, *sorted((6 * sg, 7.4 * sg)), 38, 39.4) & (X < 0.8 - (Z - 34) * 0.3), "war_red")
+    for i, z in enumerate((28, 30.6, 33.2)):
+        q = (r < 7 - i * 0.4) & (X < -1.6) & (Z > z) & (Z < z + 2.6)
+        put(m, q, "gunmetal")
+        put(m, q & (Z < z + 0.9), "war_red")
+
+
+def marine_body(m, d, f, g):
+    put(m, f.torso(14, 27, g=2), "war_gun2")
+    for i, z in enumerate((14.4, 16.6, 18.8)):                                                 # ribs of plate over the belly
+        q = b(3, 6 + i * 0.5, -4.6 - i * 0.5, 4.6 + i * 0.5, z, z + 2)
+        put(m, q, "gunmetal")
+        put(m, q & (Z < z + 0.8), "dark")
+        put(m, q & (AY < 1) & (Z > z + 0.8), "war_red2")
+    ch = b(3, 8.4, -7.2, 7.2, 19, 28) & (Z > 19.6 + np.maximum(0, AY - 1) * 0.55) & ~((X > 7.2) & (AY > 5.8))
+    put(m, ch, "gunmetal")                                                                      # two chest plates round a core
+    put(m, ch & (Z < 20.9 + np.maximum(0, AY - 1) * 0.55), "war_red")
+    put(m, ch & (Z > 27), "war_red2")
+    put(m, ch & (np.abs(AY - 4.4) < 0.5) & (Z > 23) & (X > 7), "war_gun2")
+    put(m, b(7, 9, 3, 6, 25, 26.2) , "ivory")                                                   # a name strip
+    q = np.maximum(AY, np.abs(Z - 23.6) * 0.8) + np.minimum(AY, np.abs(Z - 23.6)) * 0.4
+    put(m, (q < 2.9) & (X > 6) & (X < 9), "war_gun2")
+    put(m, (q < 1.8) & (X > 7) & (X < 9.6), "red_glow_dim")
+    for i in range(3):                                                                          # grenades on the ribs
+        y = -5.6 + i * 1.9
+        put(m, (np.hypot(X - 7, Y - y) < 0.95) & (Z > 15.6) & (Z < 19), "olive2")
+        put(m, (np.hypot(X - 7, Y - y) < 0.95) & (Z > 18.2) & (Z < 19.4), "steel")
+    r = np.maximum(np.abs(X), AY - 1.2)
+    put(m, (r < 6.4) & (r > 4.8) & (Z > 26.6) & (Z < 29.4) & (X < 5), "gunmetal")
+    put(m, (r < 6.4) & (r > 4.8) & (Z > 28.4) & (Z < 29.4) & (X < 5), "war_red")
+    # the back: a boarding jet, two nozzles round a spine
+    bp = b(-8, -4, -6.6, 6.6, 17, 28) & ~((X < -7) & (AY > 5.6))
+    put(m, bp, "gunmetal")
+    put(m, bp & ((Z < 18.2) | (Z > 27)), "war_red")
+    for sg in (1, -1):
+        q = np.hypot(X + 9, Y - 3.2 * sg)
+        put(m, (q < 2.7) & (Z > 17) & (Z < 28.6), "war_gun2")
+        put(m, (q < 2.9) & (((Z > 25.6) & (Z < 26.8)) | ((Z > 19) & (Z < 20))), "war_red")
+        put(m, (q < np.interp(Z, (13, 17.4), (3.1, 2.0))) & (Z > 13.4) & (Z < 17.4), "steel2")
+        put(m, (q < 1.8) & (Z > 13.4) & (Z < 14.6), "furnace")
+        put(m, (q < np.interp(Z, (28, 31), (2.7, 1))) & (Z > 28) & (Z < 31), "gunmetal")
+    put(m, b(-9.6, -6, -1, 1, 15.4, 29), "steel2")
+    put(m, b(-10, -9, -1, 1, 16, 29) & (FZ % 2 == 0), "war_red")
+
+
+def marine_pad(m, y, z, side, d):
+    for i, (z0, out, half) in enumerate(((17.8, 10.8, 4.4), (20.8, 12, 5.2), (23.8, 13, 6))):
+        slope = np.maximum(0, y - 9) * 0.5                                                      # three lames, swept down
+        q = (np.abs(X) < half) & (y > 5) & (y < out) & (z > z0 - slope) & (z < z0 + 4 - slope) & ~((np.abs(X) > half - 1) & (y > out - 1))
+        put(m, q, "gunmetal")
+        put(m, q & (z < z0 + 1 - slope), "war_red")
+    top = (np.abs(X) < 5.4 - np.maximum(0, z - 27)) & (y > 4.8) & (y < 11.6 - np.maximum(0, z - 27) * 1.3) & (z > 26.4) & (z < 30)
+    put(m, top, "war_gun2")
+    face = (y > 11.6) & (y < 13.4) & (z > 21) & (z < 27) & (np.abs(X) < 5)
+    if side > 0:                                                                                # a skull on one, bars on the other
+        r_ = np.hypot(X, z - 25)
+        put(m, face & (r_ < 2.4), "ivory")
+        put(m, face & (np.abs(X) < 1.5) & (z > 21.8) & (z < 23.6), "ivory")
+        put(m, face & (np.abs(np.abs(X) - 1) < 0.55) & (z > 24) & (z < 25.6), "umbra_black")
     else:
-        q = (np.abs(X) < 3.6) & (y > 5) & (y < 9.6) & (z > 20 + np.floor(X) % 2) & (z < 28)
-        put(m, q, "fabric_oat2")
-        put(m, q & (np.floor(z + X) % 3 == 0), "ochre2")
+        for x in (-2.4, 0, 2.4):
+            put(m, face & (np.abs(X - x) < 0.7) & (z > 22.4) & (z < 26.4), "orange")
 
 
-HELM = {"scav": picker_helm, "dockhand": drifter_helm, "warden": warden_helm, "vector": vector_helm, "brace": brace_helm, "aegis": aegis_helm,
+HELM = {"marine": marine_helm, "scav": wanderer_helm, "dockhand": drifter_helm, "warden": warden_helm, "vector": vector_helm, "brace": brace_helm, "aegis": aegis_helm,
         "bulwark": bulwark_helm, "scrapmail": scrapmail_helm, "slagplate": slagplate_helm, "colossus": colossus_helm}
-BODY = {"scav": picker_body, "dockhand": drifter_body, "warden": warden_body, "vector": vector_body, "brace": brace_body, "aegis": aegis_body,
+BODY = {"marine": marine_body, "scav": wanderer_body, "dockhand": drifter_body, "warden": warden_body, "vector": vector_body, "brace": brace_body, "aegis": aegis_body,
         "bulwark": bulwark_body, "scrapmail": scrapmail_body, "slagplate": slagplate_body, "colossus": colossus_body}
-PAD = {"scav": picker_pad, "dockhand": drifter_pad, "warden": warden_pad, "vector": vector_pad, "brace": brace_pad, "aegis": aegis_pad,
+PAD = {"marine": marine_pad, "scav": wanderer_pad, "dockhand": drifter_pad, "warden": warden_pad, "vector": vector_pad, "brace": brace_pad, "aegis": aegis_pad,
        "bulwark": bulwark_pad, "scrapmail": scrapmail_pad, "slagplate": slagplate_pad, "colossus": colossus_pad}
-if os.environ.get("SCAV") == "b":        # the other design on offer
-    HELM["scav"], BODY["scav"], PAD["scav"] = wanderer_helm, wanderer_body, wanderer_pad

@@ -84,12 +84,13 @@ const ROLES := {
 	"patrol": {"kind": "jumpers", "name": "Pacification patrol"},
 	"aid": {"kind": "convoy", "name": "Occupation aid convoy"},
 	"envoy": {"kind": "convoy", "name": "Envoy escort"},
-	"proof": {"kind": "blockade", "name": "Proof of a clash"},
+	"proof": {"kind": "blockade", "name": "Proof of a clash"},   # DISPUTE's name between neutrals
 }
 ## Occupation roles: +1 raises loyalty to the legal owner, -1 wears it down.
 const LOYAL_ROLES := {"sabotage": 1, "smuggle": 1, "patrol": -1, "aid": -1}
 ## Relation roles and the states each can be posted in.
-const REL_ROLES := {"envoy": ["war", "ceasefire", "tension"], "proof": ["ceasefire", "tension", "peace"]}
+const REL_ROLES := {"envoy": ["war", "ceasefire", "tension", "neutral"], "proof": ["ceasefire", "tension", "peace", "neutral"]}
+const DISPUTE := "Evidence in a trade dispute"
 ## Roles whose hurt lands on the attacking fleet, not the foe's garrisons.
 const FORCE_ROLES := ["defend", "relief"]
 ## Roles that end their conflict when done.
@@ -164,6 +165,28 @@ func sync():
 		c.offers.append(o)
 		posted[str(cand.key)] = _now()
 		n += 1
+
+## Two sides stopped fighting for good (diplomacy._settle): offers against
+## either go, and work you already took is against pirates instead.
+func on_settled(a: String, b: String):
+	if not g.S.has("contracts"):
+		return
+	var c: Dictionary = g.S.contracts
+	c.offers = (c.offers as Array).filter(func(o): return not _between(o, a, b))
+	for o in c.get("active", []):
+		if not _between(o, a, b):
+			continue
+		var was: String = g.conflicts.who(str(o.foe))
+		o.foe = g.conflicts.PIRATES
+		o.text = str(o.get("text", "")).replace("the " + was, "the pirate").replace(was, "pirate").replace("Clan blockade", "pirate blockade")
+
+func _between(o: Dictionary, a: String, b: String) -> bool:
+	if o.has("story"):
+		return false
+	var f := str(o.get("foe", ""))
+	if o.has("ckey"):
+		return f in [a, b] and str(o.get("faction", "")) in [a, b]
+	return f == "rust" and str(o.get("kind", "")) == "blockade"
 
 ## Whether an offer's cause is still on.
 func live(o: Dictionary) -> bool:
@@ -324,7 +347,8 @@ func occupation_cands() -> Array:
 ## Envoy and proof work for every faction pair whose relation can move
 ## (plan step 4). The weaker side wants talks, the stronger a pretext. The
 ## job runs to the nearest system near you held by the other side (envoy)
-## or by the poster's own border (proof).
+## or by the poster's own border (proof). Neutral pairs (the Concord and the
+## Clans) only argue over trade: pirates are who gets in the way of that work.
 func relation_cands() -> Array:
 	var out: Array = []
 	var dp = g.get("diplomacy")
@@ -340,19 +364,20 @@ func relation_cands() -> Array:
 		var weak := a if g.gsim.total_strength(a) <= g.gsim.total_strength(b) else b
 		var strong := b if weak == a else a
 		var x := {"ra": a, "rb": b}
+		var quarrel: bool = dp.neutral(a, b)
 		var head := "%s and %s: %s, tension %d." % [g.influence.short(a), g.influence.short(b), dp.rel_name(st_key), t]
 		if st_key in REL_ROLES.envoy and poster_ok(weak):
 			var si := nearest_of(strong)
 			if si >= 0:
 				var why := head + " Talks would ease it" + (" and bring a ceasefire sooner." if st_key == "war" else ".")
 				var base := "rel%s:envoy" % pk
-				out.append(_cand(_round(base), "envoy", weak, strong, si, why, x.merged({"base": base})))
+				out.append(_cand(_round(base), "envoy", weak, g.conflicts.PIRATES if quarrel else strong, si, why, x.merged({"base": base})))
 		if st_key in REL_ROLES.proof and poster_ok(strong):
 			var si := nearest_of(strong)
 			if si >= 0:
-				var why := head + " Proof of a clash would raise it."
+				var why := head + (" Evidence of smuggling would raise it and could stop trade between them." if quarrel else " Proof of a clash would raise it.")
 				var base := "rel%s:proof" % pk
-				out.append(_cand(_round(base), "proof", strong, weak, si, why, x.merged({"base": base})))
+				out.append(_cand(_round(base), "proof", strong, g.conflicts.PIRATES if quarrel else weak, si, why, x.merged({"base": base})))
 	return out
 
 ## The nearest known system near you that faction f holds (-1 if none).
@@ -420,7 +445,7 @@ func make(cand: Dictionary) -> Dictionary:
 	o.foe = str(cand.foe)
 	o.ckey = str(cand.key)
 	o.role = str(cand.role)
-	o.cname = str(role.name)
+	o.cname = DISPUTE if str(cand.role) == "proof" and str(cand.foe) == g.conflicts.PIRATES else str(role.name)
 	o.why = str(cand.why)
 	o.cbase = str(cand.get("base", cand.key))
 	for k in ["cid", "csi", "cstage", "lsi"]:
@@ -492,8 +517,12 @@ func job_text(o: Dictionary, who: String, place: String) -> String:
 		"aid":
 			return "Escort a %d-ship %s aid convoy to %s to win over its people (%d must get through)" % [int(o.n), cf.who(str(o.faction)), cf.sname(int(o.lsi)), int(o.need)]
 		"envoy":
+			if str(o.foe) == cf.PIRATES:
+				return "Escort a %s envoy's %d-ship party to %s for trade talks, past %s (%d must get through)" % [cf.who(str(o.faction)), int(o.n), place, who, int(o.need)]
 			return "Escort a %s envoy's %d-ship party to %s for talks, past %s hardliners (%d must get through)" % [cf.who(str(o.faction)), int(o.n), place, who, int(o.need)]
 		"proof":
+			if str(o.foe) == cf.PIRATES:
+				return "Carry the %s evidence in a trade dispute with the %s past %s to %s" % [cf.who(str(o.faction)), cf.who(str(o.rb) if str(o.ra) == str(o.faction) else str(o.ra)), who, place]
 			return "Carry proof of a %s border clash past their patrols to %s" % [who, place]
 	return str(o.get("text", ""))
 
@@ -509,8 +538,8 @@ func sway_note(o: Dictionary) -> String:
 
 # ------------------------------------------------------------------- jobs
 
-## The warship faction a conflict job's enemies fly (the pirates fly Clan
-## gang hulls, like every Gallows Rock raider).
+## The warship faction a conflict job's enemies are spawned as. Pirates share
+## the Clans' ship stats and carry crew "pirate" (combat.spawn_pirate).
 func ship_fac(o: Dictionary, dflt: String) -> String:
 	var f := str(o.get("foe", dflt))
 	if f in ["", "hunter", g.conflicts.PIRATES]:

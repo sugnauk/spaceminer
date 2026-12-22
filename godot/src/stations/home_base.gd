@@ -35,6 +35,8 @@ extends Node2D
 ## base tile (x, y) is grid cell (x / CW, y / CH).
 
 const Folk := preload("res://src/onfoot/folk.gd")
+const LiftBank := preload("res://src/stations/lift_bank.gd")
+const LiftCar := preload("res://src/stations/lift_car.gd")
 const Voxel := preload("res://src/art/voxel.gd")
 const InteriorLight := preload("res://src/art/interior_light.gd")
 const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
@@ -105,6 +107,7 @@ var tiles := {}                 # Vector2i -> room id
 var lit                         # InteriorLight.Map of the base (relight())
 var cabin                       # the same with your ship's own lights over its deck
 var solids: Array = []
+var bank                        # LiftBank: the lifts (lift_bank.gd)
 var props: Array = []           # [model, pos, ang, slot, lift, order, scale]
 var walls: Array = []           # [model, pos, order, angle] on the themed wall layer
 var stations: Array = []        # {kind, p, room, label, i}
@@ -212,6 +215,7 @@ func setup(game, o := {}):
 	if look != "yard":
 		for v in [nvox, nfvox]:
 			v.material.set_shader_parameter("palette", timber_palette(BaseLook.TIMBER[look]))
+	bank = LiftBank.new(g, LiftCar.kit_for({}))
 	apply_theme()
 	build()
 	relight(th)
@@ -297,6 +301,10 @@ func setup(game, o := {}):
 	if g.get("companions") != null:
 		buddy = Follow.new(g, self)
 		add_child(buddy)
+	if not g.smoke and arrive < 0.0 and not bool(player.seated) and bool(o.get("at_bay", false)):
+		var lc = bank.nearest(player.p)
+		if lc != null and lc.front().distance_to(player.p) < 40.0:
+			bank.arrive(player, lc)
 	cam = player.p
 	var refund := float(g.home.st().get("refund", 0.0))
 	if g.home.site < 0 and refund > 0.0:
@@ -517,6 +525,10 @@ func add_prop(nm: String, p: Vector2, slot: int, ang := 0.0, solid := Vector2.ZE
 	props.append([nm, p, ang, slot, lift, p.y if order == null else float(order), sc])
 	if solid != Vector2.ZERO:
 		solids.append(Rect2(p - solid * 0.5, solid))
+
+## A lift you walk into, its sill at p (lift_car.gd).
+func add_lift(p: Vector2):
+	solids.append(bank.add(p, depth.rise(p) if depth != null else 0.0).solid())
 
 ## One of a location's own pieces (base_look.gd), with its floor and glow.
 func add_piece(nm: String, p: Vector2, slot: int):
@@ -849,7 +861,7 @@ func build_hub(r: Dictionary, berth: Dictionary):
 	dress(r)
 	if not berth.values().has(int(g.S.hull_id)):
 		# the ship you fly has no bay big enough: it waits on the pad below
-		add_prop("vx_int_lift", at(r, 7.6, 5.4), TRIM_SLOT, 0.0, Vector2(40, 24))
+		add_lift(at(r, 7.6, 5.4) + Vector2(0, 10))
 		add_station("lift", at(r, 7.6, 6.6), r, "Lift down to the landing pad")
 	# the galaxy over the table: every system on a disc, the open lanes
 	holo_stars.clear()
@@ -1036,8 +1048,6 @@ func build_cargo(r: Dictionary):
 	add_prop("vx_int_rack", at(r, 18.8, 16.6), FLOOR_SLOT, 0.0, Vector2(26, 12))
 	add_prop("vx_int_fuel_cart", at(r, 2.2, 16.0), FLOOR_SLOT, 0.0, Vector2(26, 16))
 	cosy.append([at(r, ct.x, ct.y), T * 3.0, InteriorLight.CYAN, 0.45])
-	for s in [[6.5, "vx_cd_stack"], [11.5, "vx_cd_stack_v3"]]:
-		add_prop(str(s[1]), at(r, float(s[0]), 16.6), 0, 0.0, Vector2(84, 34))
 	cargo = CargoScene.new(self, r)
 
 func build_obs(r: Dictionary):
@@ -1201,7 +1211,7 @@ func build_room(r: Dictionary, berth: Dictionary):
 		"core":
 			if not berth.values().has(int(g.S.hull_id)):
 				# the ship you fly has no bay big enough: it waits on the pad below
-				add_prop("vx_int_lift", at(r, 2.5, 1.1), TRIM_SLOT, 0.0, Vector2(46, 26))
+				add_lift(at(r, 2.5, 1.1) + Vector2(0, 14))
 				add_station("lift", at(r, 2.5, 2.6), r, "Lift down to the landing pad")
 			add_prop("vx_int_terminal", at(r, 7.5, 1.0), rs, 0.0, Vector2(12, 10))
 			add_station("planner", at(r, 7.5, 1.9), r, "Base planner: build, sell, theme")
@@ -1353,7 +1363,7 @@ func build_room(r: Dictionary, berth: Dictionary):
 			elif flown:
 				# the ship you fly waits below in your hangar (hangar.gd, home
 				# mode): its bay here holds the lift down to it, not the hull
-				add_prop("vx_int_lift", cpos, TRIM_SLOT, 0.0, Vector2(54, 30), 0.0, null, 1.2)
+				add_lift(cpos + Vector2(0, 14))
 				add_station("board", cpos + Vector2(0, 1.3 * T), r, "Lift down to your hangar")
 			if berth.has(int(r.id)):
 				var hi: int = int(berth[int(r.id)])
@@ -1441,7 +1451,8 @@ func _process(dt: float):
 				host.launch_done()
 	step_lift(dt)
 	step_sleep(dt)
-	if not leaving and modal == null and not busy and not g.smoke and arrive < 0.0 and launch < 0.0 and sleep_t < 0.0 and not bool(player.seated):
+	bank.step(dt, player)
+	if not leaving and not bank.busy() and modal == null and not busy and not g.smoke and arrive < 0.0 and launch < 0.0 and sleep_t < 0.0 and not bool(player.seated):
 		walk(dt)
 	# hold thrust in the pilot seat to launch (controls audit)
 	if g.controls.seat_launch(dt, bool(player.seated) and not leaving and modal == null and not busy and arrive < 0.0 and launch < 0.0):
@@ -1607,7 +1618,7 @@ func update_near():
 			near = s
 
 func _unhandled_input(e: InputEvent):
-	if g == null or leaving or modal != null or arrive >= 0.0 or launch >= 0.0 or sleep_t >= 0.0:
+	if g == null or leaving or bank.busy() or modal != null or arrive >= 0.0 or launch >= 0.0 or sleep_t >= 0.0:
 		return
 	if g.controls.ui_captures(e):
 		return
@@ -1646,13 +1657,13 @@ func interact():
 	g.audio.play("tick", Vector2.ZERO)
 	match str(s.kind):
 		"lift":
-			leave()
+			bank.go(player, bank.nearest(player.p), leave)
 		"planner":
 			open_modal(Panels.Planner.new(g, self))
 		"bay":
 			open_modal(Panels.Bay.new(g, self, int(s.room)))
 		"board":
-			board(false)
+			bank.go(player, bank.nearest(player.p), func(): board(false))
 		"hterm":
 			open_modal(Panels.HangarTerm.new(g, self))
 		"cargo":
@@ -2020,6 +2031,8 @@ func draw_room(v):
 			pz = floor_z(player.p) + 3.0
 			order = player.p.y - 1.0
 		g.personal.draw(v, player.p, player.face, pz, order, pose)
+	bank.draw(v, view_rect)
+	bank.light(v, player.p)
 	# lights: the nearest lamps, the spot you're at, the lift, the holo tables
 	for l in nearest_lamps(6):
 		v.add_light(l, 50.0, 210.0, Color(1.0, 0.9, 0.75), 0.75)

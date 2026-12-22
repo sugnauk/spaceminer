@@ -356,10 +356,10 @@ func raise_alarm():
 	g.audio.play("alert", Vector2.ZERO)
 	law().st().prison.alarms = int(law().st().prison.get("alarms", 0)) + 1
 
-func hurt_enemy(e: Dictionary, dmg: float, from: Vector2, blast := false):
+func hurt_enemy(e: Dictionary, dmg: float, from: Vector2, blast := false, mine := true):
 	if not alarm:
 		caught("You struck a guard")
-	super.hurt_enemy(e, dmg, from, blast)
+	super.hurt_enemy(e, dmg, from, blast, mine)
 
 func fire() -> bool:
 	if t - warn_t > 2.0:
@@ -596,7 +596,7 @@ func feed_suit():
 		lines.append(["Drill veins for merits  ·  the commissary sells cutting charges  ·  the old workings are off limits", Color("#8a96a6")])
 	suit.set_objective("CUSTODY", lines)
 	suit.set_combat({"hp": player.hp, "max_hp": g.personal.max_hp(), "shield": player.shield, "max_shield": g.personal.max_shield(),
-		"gun": "Impounded", "gun_col": Color("#8a96a6"), "ammo": "", "tiles": hud_tiles().filter(func(d): return str(d.icon) != "grenade"),
+		"gun": "Impounded", "gun_col": Color("#8a96a6"), "ammo": "", "tiles": hud_tiles().filter(func(d): return str(d.icon) != "grenade" and not d.has("boost")),
 		"squad": "", "squad_col": Style.CYAN})
 	var at = null
 	if near is Dictionary:

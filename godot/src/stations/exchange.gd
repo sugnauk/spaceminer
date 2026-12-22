@@ -4,7 +4,8 @@ extends Node2D
 ##   L1 Concourse    the hangar lift, the contract hub and back room, the
 ##                   Concord Yards hull preview, the doors to the ship sales
 ##                   hall and a big contract board in the atrium.
-##   L2 Food court   cafes, noodle bars, ready food, a bar, dining tables
+##   L2 Consumables  a cafe, noodle bar, grill and bar, dining tables, combat
+##                   stims and field supplies (boosts.gd)
 ##                   and an arcade corner. Food heals and buffs you on foot.
 ##   L3 Outfitters   barber, clothes (wardrobe mirror), helmets, armour,
 ##                   guns and health shots.
@@ -36,6 +37,9 @@ const Vary := preload("res://src/art/vx_vary.gd")
 const Lively := preload("res://src/art/lively.gd")
 const Clutter := preload("res://src/art/clutter.gd")
 const Items := preload("res://src/stations/shop_items.gd")
+const LiftPanel := preload("res://src/stations/lift_panel.gd")
+const LiftBank := preload("res://src/stations/lift_bank.gd")
+const LiftCar := preload("res://src/stations/lift_car.gd")
 const ShopPanel := preload("res://src/stations/shop_panel.gd")
 const ContractBoard := preload("res://src/stations/contract_board.gd")
 const CharPanels := preload("res://src/stations/char_panels.gd")
@@ -48,6 +52,7 @@ const CraftWin := preload("res://src/ui/win_crafting.gd")
 const FStyle := preload("res://src/factions/faction_style.gd")
 const Creator := preload("res://src/stations/creator.gd")
 const Showroom := preload("res://src/stations/showroom.gd")
+const Terminal := preload("res://src/stations/shop_terminal.gd")
 const HallDepth := preload("res://src/stations/hall_depth.gd")
 const Oruun := preload("res://src/stations/oruun.gd")
 const OruunQuarter := preload("res://src/stations/oruun_quarter.gd")
@@ -82,7 +87,7 @@ const CHUNK := 16               # baked floor chunk width (tiles)
 const BASE_FLOORS := [
 	{"id": "lobby", "name": "CONCOURSE", "lv": 1, "w": 46, "stairs": [20, 40], "crowd": 32, "sub": "Hangar lift · contracts · hull showcase",
 		"isles": [["board", "seats"], ["globe", "terminals"], ["seats", "plants"]], "bays": [12, 28]},
-	{"id": "food", "name": "FOOD COURT", "lv": 2, "w": 48, "stairs": [14, 38], "crowd": 40, "sub": "Cafes · noodles · bar · arcade",
+	{"id": "food", "name": "CONSUMABLES", "lv": 2, "w": 48, "stairs": [14, 38], "crowd": 40, "sub": "Food · stims · field supplies · arcade",
 		"isles": [["dining", "dining"], ["plants", "dining"], ["dining", "dining"], ["vending", "dining"]], "bays": []},
 	{"id": "gear", "name": "OUTFITTERS", "lv": 3, "w": 46, "stairs": [14, 36], "crowd": 30, "sub": "Clothes · armour · helmets · guns",
 		"isles": [["armour", "seats"], ["globe", "weapons"], ["seats", "armour"]], "bays": []},
@@ -105,7 +110,7 @@ const SKIN_SLOTS := [54, 55]   # crowd skin tones (free livery slots; 62, 63 are
 const LAMP_COL := Color(1.0, 0.78, 0.5)
 ## v0.93: the shops open at Gallows Rock, the outlaw port. The rest stand
 ## shuttered behind cargo. Lawful stations have no Back Room ("hidden").
-const DEN_ZONES := ["hidden", "bar", "noodles", "rations", "guns", "armour", "pharmacy", "ordnance", "haulers", "cafe"]
+const DEN_ZONES := ["hidden", "bar", "noodles", "food2", "rations", "guns", "armour", "pharmacy", "ordnance", "haulers", "cafe"]
 const DEN_HALL := Color("#7a3a26")
 const DEN_LAMP := Color(1.0, 0.45, 0.3)
 
@@ -125,7 +130,7 @@ var crowd
 var modal = null                # wardrobe / contracts panel while open
 var t := 0.0
 var seated := false            # in the barber's chair (sit_in_chair)
-var player := {"p": Vector2(3.2 * T, 25.6 * T), "face": 0.0, "walk": 0.0, "moving": false}
+var player := {"p": Vector2(3.2 * T, 25.6 * T), "face": 0.0, "walk": 0.0, "moving": false, "down": false, "down_k": 0.0}
 var cam := Vector2.ZERO
 var fl := 0                     # the floor you are on
 var displays: Array = []        # {p, item, zone, fl, info, t, base, h, sc, spin}
@@ -135,11 +140,13 @@ var statics: Array = []         # per floor (baked): [model, pos, angle, tint sl
 var lamps: Array = []           # per floor: light positions (ground)
 var glows: Array = []           # per floor: coloured floor glows [pos, radius, colour]
 var keepers: Array = []         # {p, zone, fl, room: Rect2, face, state, st, inside, z}
+var bank                        # LiftBank: the lifts' doors and rides (lift_bank.gd)
 var lifts: Array = []           # one per floor: {p, fl, to = LIFT_ANY, dests (floors, -1 hangar), label}
 var LIFTS: Array = []           # lift positions in tiles (older callers)
 var spots: Array = []           # per floor: crowd activity spots (station_crowd.gd)
 var queues: Array = []          # per floor: counter queues
 var signs: Array = []           # wayfinding pylons: {p, fl}
+var hub = null                  # the Contract Hub's own people and holograms (contract_hub.gd)
 var holos: Array = []           # spinning hulls on the shipworks platforms: {p, fl, key}
 var DECOR_SPOTS: Array = []     # {floor, kind, p, ang}: where seating and plants stand
 var talk                        # what they say about you (crowd_talk.gd)
@@ -208,6 +215,7 @@ func setup(game, o := {}):
 		vox.set_tint(SKIN_SLOTS[i], Color(skins[i]))
 	if g.get("personal") != null:
 		g.personal.apply_tints(vox)
+	bank = LiftBank.new(g, LiftCar.kit_for(o))
 	build()
 	pools = Node2D.new()
 	var pm := CanvasItemMaterial.new()
@@ -257,6 +265,8 @@ func setup(game, o := {}):
 	if af > 0 and af < FLOORS.size():
 		player.p = lift_front(lift_on(af))
 		player.face = PI * 0.5
+	if zi < 0 and not g.smoke and args.find("--ex-floor") < 0:
+		bank.arrive(player, bank.nearest(player.p) if bank.nearest(player.p) != null and bank.nearest(player.p).front().distance_to(player.p) < 40.0 else null)
 	# dev: start on a floor (--ex-floor N), stand somewhere (--ex-xy, tiles
 	# on that floor), at a display (--ex-at)
 	var ef := args.find("--ex-floor")
@@ -694,7 +704,7 @@ func build_floor(f: int):
 		if k != f:
 			dests.append(k)
 	var lp := at(f, LIFT_X, LIFT_ROW)
-	add_prop("vx_int_lift", lp, HALL_SLOT, 0.0, Vector2(40, 22))
+	add_lift_car(lp)
 	lifts.append({"p": lp, "fl": f, "to": LIFT_ANY, "dests": dests, "label": "LIFT"})
 	lamp(lp + Vector2(0, 1.5 * T))
 	glow(lp + Vector2(0, 1.0 * T), 56.0, Color(0.35, 0.85, 1.0, 0.32))
@@ -902,7 +912,7 @@ func build_lounge(f: int):
 	add_prop("vx_int_pillar", at(f, 10.6, DECK_D + 1.4), HALL_SLOT, 0.0, Vector2(16, 16))
 	add_prop("vx_int_pillar", at(f, 7.2, ROW_S - 0.4), HALL_SLOT, 0.0, Vector2(16, 16))
 
-## The food court: the arcade corner (decor cabinets) and the dining terrace.
+## The consumables floor: the arcade corner (decor cabinets) and the dining terrace.
 func build_food(f: int):
 	for i in range(4):
 		var ap := at(f, 25.2 + i * 1.9, ROW_S + 3.4)
@@ -1178,13 +1188,24 @@ func ride_to(to: int) -> bool:
 	if to == -1:
 		if fl != 0:
 			return false
-		leave()
+		bank.go(player, car_of(lift_on(fl)), leave)
 		return true
 	return ride(to)
 
+## The doors of a lift that stands at p (lift_car.gd), facing the room.
+func add_lift_car(p: Vector2):
+	var c = bank.add(p + Vector2(0, 10), floor_z(p))
+	solids.append(c.solid())
+	depth.cast(bf, "vx_lf_%s_front" % c.kit, p, Vector2(66, 40), floor_z(p))
+
+## The lift car at one of lifts, or null where the way out is a door.
+func car_of(l: Dictionary):
+	var c = bank.nearest(l.p)
+	return c if c != null and c.p.distance_to(l.p) < 24.0 else null
+
 ## Step into the lift: the floor picker (a kiosk over the room).
 func open_lift():
-	open_modal(CharPanels.LiftPicker.new(g, self))
+	open_modal(LiftPanel.new(g, self))
 
 func lift_front(l: Dictionary) -> Vector2:
 	return (l.p as Vector2) + Vector2(0, 1.4 * T)
@@ -1197,15 +1218,24 @@ func gate_point() -> Vector2:
 func ride(to: int) -> bool:
 	if to < 0 or to >= FLOORS.size() or to == fl:
 		return false
-	player.p = lift_front(lift_on(to))
-	player.face = PI * 0.5
-	fade = 1.0
+	if bank.busy():
+		return false
+	bank.floor_ride(player, bank.nearest(player.p), floor_name(to), int(FLOORS[to].lv) > int(FLOORS[fl].lv), _step_out.bind(to))
+	return true
+
+func _step_out(to: int):
+	var l: Dictionary = lift_on(to)
 	enter_floor(to)
+	player.p = lift_front(l)
+	player.face = PI * 0.5
+	bank.arrive(player, car_of(l))
+	if g.smoke:
+		player.p = lift_front(l)
+	cam = player.p
 	if buddy != null and buddy.has_method("place_near"):
 		buddy.place_near()
 	if g.get("audio") != null:
 		g.audio.play("tick", Vector2.ZERO)
-	return true
 
 ## Into the ship sales hall (another scene); a note until it opens.
 func showroom() -> bool:
@@ -1247,7 +1277,8 @@ func _process(dt: float):
 	t += dt
 	flash = maxf(0.0, flash - dt * 2.5)
 	fade = maxf(0.0, fade - dt * 2.2)
-	if not leaving and modal == null and not (g.get("scenes") != null and g.scenes.busy()):
+	bank.step(dt, player, crowd.floors[fl].map(func(n): return n.p))
+	if not leaving and modal == null and not bank.busy() and not (g.get("scenes") != null and g.scenes.busy()):
 		walk(dt)
 	var pf := floor_of(player.p)
 	if pf != fl:
@@ -1287,13 +1318,14 @@ func walk(dt: float):
 	# v0.57 eased steps: the input ramps up and down over a beat (Gait)
 	var dir: Vector2 = Gait.ease_move(player, g.controls.move_vector(), dt)
 	player.moving = dir.length() > 0.02
+	Gait.heading(player, dir, dt)
 	if not player.moving:
 		return
 	var p: Vector2 = player.p
 	if on_stairs(p):
 		dir.x *= 0.3
 	player.face = lerp_angle(float(player.face), dir.angle(), minf(1.0, dt * 14.0))
-	var sp := SPEED * (0.75 if on_stairs(p) else 1.0)
+	var sp := SPEED * stair_slow(p)
 	var step: Vector2 = dir * sp * dt
 	if not blocked(p + Vector2(step.x, 0), 7.0):
 		p.x += step.x
@@ -1367,7 +1399,7 @@ func update_near():
 		near = {"kind": "lift", "p": gate_point() - Vector2(0, 0.9 * T), "to": -2, "label": "SHIP SALES HALL"}
 
 func _unhandled_input(e: InputEvent):
-	if g == null or leaving or modal != null:
+	if g == null or leaving or modal != null or bank.busy():
 		return
 	if g.controls.ui_captures(e):
 		return
@@ -1382,12 +1414,46 @@ func _unhandled_input(e: InputEvent):
 		items.toggle_dest()
 		g.audio.play("tick", Vector2.ZERO)
 		get_viewport().set_input_as_handled()
+	elif g.controls.hit(e, "shop_terminal") and open_terminal():
+		get_viewport().set_input_as_handled()
 	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and near != null:
 		interact()
 		get_viewport().set_input_as_handled()
 
+## The open shop you are standing in (an index in ZONES), or -1.
+func shop_at(p: Vector2) -> int:
+	for z in range(Items.ZONES.size()):
+		if zone_floor(z) == fl and zone_open(z) and shop_rect(z).has_point(p):
+			return z
+	return -1
+
+## That shop's name and colour, for the terminal prompt; [] outside one.
+func shop_here() -> Array:
+	var z := shop_at(player.p)
+	return [str(shop_sign(z)[0]), Items.livery(z)] if z >= 0 else []
+
+## The shop's terminal, from anywhere inside it (shop_terminal.gd).
+func open_terminal() -> bool:
+	var z := shop_at(player.p)
+	if z < 0 or leaving or modal != null:
+		return false
+	var d: Dictionary = Terminal.desk(self, z)
+	if not d.is_empty():
+		near = d
+		interact()
+		return true
+	var m = Terminal.panel_for(g, self, z)
+	if "on_bought" in m:
+		m.on_bought = func(item):
+			# the shelves restock with what's next, as when you buy off them
+			if str(item.kind) in ["hull", "unit", "insure", "spare"]:
+				restock(z)
+	open_modal(m)
+	return true
+
 func interact():
 	if near == null:
+		open_terminal()
 		return
 	var d: Dictionary = near
 	match str(d.get("kind", "")):
@@ -1396,7 +1462,7 @@ func interact():
 			if to == LIFT_ANY:
 				open_lift()
 			elif to == -1:
-				leave()
+				bank.go(player, car_of(d), leave)
 			elif to == -2:
 				showroom()
 			else:
@@ -1407,7 +1473,7 @@ func interact():
 		open_modal(Creator.new(g, self))
 		return
 	if kind == "suitshop":
-		open_modal(Creator.new(g, self, "armour", "", "helmet" if str(d.item.key) == "helmet" else ""))
+		open_modal(Creator.new(g, self, "helmets", "", "helmet") if str(d.item.key) == "helmet" else Creator.new(g, self, "armour"))
 		return
 	if kind == "chair":
 		sit_in_chair(d)
@@ -1683,6 +1749,8 @@ func draw_room(v):
 		if int(k.fl) != fl or not visible_at(k.p, 30.0, float(k.z)):
 			continue
 		draw_keeper(v, k)
+	if hub != null:
+		hub.draw(v)
 	crowd.draw(v, fl)
 	depth.draw_drones(v)
 	if buddy != null:
@@ -1690,9 +1758,14 @@ func draw_room(v):
 	var pose := "idle" if not player.moving else Gait.pose(float(player.walk), true)
 	if seated:
 		pose = "sit"
-	if on_stairs(player.p) and player.moving:
-		pose = "climb" + str(int(player.walk / 9.0) % 2)
-	var pz := floor_z(player.p) + bounce(player.walk, player.moving)
+	var pz := floor_z(player.p)
+	if on_stairs(player.p):
+		var k := _stair_k(player.p)
+		if player.moving:
+			pose = Gait.down_pose(k) if player.down else "climb" + str(int(player.walk / 9.0) % 2)
+		pz += lerpf(bounce(player.walk, player.moving), Gait.down_lift(k), float(player.down_k))
+	else:
+		pz += bounce(player.walk, player.moving)
 	if g.get("personal") != null:
 		g.personal.draw(v, player.p, player.face, pz, char_order(player.p), pose)
 	else:
@@ -1708,6 +1781,8 @@ func draw_room(v):
 		if int(l.fl) == fl and nl < 2 and (l.p as Vector2).distance_to(player.p) < 300.0:
 			v.add_light(l.p, floor_z(l.p) + 30.0, 120.0, Color(0.35, 0.85, 1.0), pulse)
 			nl += 1
+	bank.draw(v, view_rect)
+	bank.light(v, player.p)
 	if near is Dictionary:
 		v.add_light(near.p, floor_z(near.p) + 16.0, 60.0, Color(0.45, 0.95, 1.0), 1.0 + flash)
 
@@ -1720,6 +1795,12 @@ func frame(base: String, dist: float, moving: bool) -> String:
 	if not moving:
 		return base + "_idle"
 	return Gait.frame(base, dist, true, vox)
+
+## You take stairs slower than the floor, and slowest on the way down.
+func stair_slow(p: Vector2) -> float:
+	if not on_stairs(p):
+		return 1.0
+	return Gait.DOWN_SPEED if player.down else 0.75
 
 func bounce(dist: float, moving: bool) -> float:
 	return Gait.bounce(dist, moving)

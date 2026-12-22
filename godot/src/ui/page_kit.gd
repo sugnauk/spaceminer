@@ -55,7 +55,7 @@ static func chip(ui, text: String, col: Color) -> Label:
 
 ## One card, w wide. d: icon (ui_style.gd icon name) or pic (a control) with px,
 ## col, title, tag + tag_col (right of the title), sub, lines [[text, colour]],
-## bar (0..1) + bar_col, chips [[text, colour]], acts [controls], tip, dim.
+## extra [controls], bar (0..1) + bar_col, chips [[text, colour]], acts [controls], tip, dim.
 static func card(ui, w: float, d: Dictionary) -> PanelContainer:
 	var dim: bool = d.get("dim", false)
 	var col: Color = d.get("col", Style.CYAN)
@@ -100,6 +100,8 @@ static func card(ui, w: float, d: Dictionary) -> PanelContainer:
 		var sub: Label = ui.wrap_lbl(str(d.sub), 8, Style.DIM, tw)
 		c.set_meta("sub", sub)        # for ui.add_live
 		v.add_child(sub)
+	for x in d.get("extra", []):
+		v.add_child(x)
 	if d.has("bar"):
 		var b: Control = ui.bar(tw, 6, d.get("bar_col", col))
 		b.value = clampf(float(d.bar), 0.0, 1.0)

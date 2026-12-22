@@ -4,6 +4,9 @@ extends Node
 ## fleets never become a wall of noise, looping weapon/engine/machinery beds
 ## and a layered soundtrack that grows with the industrial empire.
 ##
+## The clans' themes and their battle versions lead the music (score.gd,
+## g.audio.score); the layered score below is the bed they rest on.
+##
 ## v0.80: the soundtrack is composed (tools/score.py): 2-3 minute tracks in
 ## sections instead of short loops, plus station and planet themes that
 ## crossfade in by place (music_place()).
@@ -23,6 +26,8 @@ var last := {}            # name -> time last played
 var playing := {}         # name -> count currently playing
 var loops := {}
 var stems := {}
+var bed_on := false            # the layers are playing (silent ones cost time too)
+var bed_pos := 0.0
 var layer_vol := {"pad": 1.0, "arp": 0.0, "bass": 0.0, "drums": 0.0, "explore": 0.8}
 
 # ---- ambience per place: quiet filtered-noise beds plus sparse accents
@@ -82,19 +87,12 @@ const CLASS_PITCH := {"S": 1.12, "M": 1.0, "L": 0.86, "XL": 0.74, "X": 0.64}
 var engine_streams := {}       # brand -> stream
 var engine_brand := ""         # brand whose loop is on the engine player
 
-# ---- combat music
-const COMBAT_HOLD := 6.0       # seconds the layer stays after the last threat
-const COMBAT_IN := 1.5         # fade in (s)
-const COMBAT_OUT := 6.0        # fade out (s)
+const Score := preload("res://src/core/score.gd")
 const COMBAT_R := 650.0        # a hostile this close counts as combat
-var combat_stems := {}         # name -> player
-var combat_on := false
-var combat_mix := 0.0
-var combat_hold := 0.0
-var combat_poll := 0.0
+var score                      # the clans' themes (score.gd)
 
 # ---- themes by place (v0.80, tools/score.py): the layered space soundtrack
-# and the combat layer play in space; walking a station (its hangar and
+# plays in space; walking a station (its hangar and
 # high street, the ship sales hall or a capital city) crossfades to the
 # station theme, a planet's surface to the planet theme.
 const THEMES := {"station": "theme_station", "planet": "theme_planet"}
@@ -111,18 +109,22 @@ const LIMITS := {"collect": [3, 0.05], "break": [4, 0.06], "break_big": [3, 0.1]
 	"hangar_klaxon": [2, 0.5], "hangar_door": [2, 0.5], "hangar_seal": [2, 0.3],
 	"gun_light": [4, 0.03], "gun_smg": [5, 0.03], "gun_rifle": [4, 0.04], "gun_heavy": [2, 0.12], "gun_shotgun": [2, 0.2],
 	"gun_lmg": [5, 0.03], "gun_dmr": [2, 0.2], "gun_thump": [2, 0.2], "gun_plasma": [3, 0.08], "pump": [1, 0.2],
+	"foe_light": [3, 0.05], "foe_smg": [3, 0.05], "foe_rifle": [3, 0.05], "foe_shotgun": [2, 0.1], "foe_dmr": [2, 0.15],
+	"foot_hit": [2, 0.05], "foot_squelch": [2, 0.05], "foot_kill": [2, 0.08], "foot_ward": [2, 0.06], "foot_hurt": [2, 0.09],
+	"foot_wall": [2, 0.07], "foot_ricochet": [1, 0.35], "foot_whizz": [2, 0.09], "mag_out": [1, 0.1], "mag_in": [1, 0.1], "bolt": [1, 0.1], "dry": [1, 0.05],
 	"sw_laser": [3, 0.06], "sw_enemy": [4, 0.05], "hit_shield": [3, 0.06], "hit_hull": [3, 0.05], "hit_take": [2, 0.08],
 	"ship_break": [3, 0.1], "hull_alarm": [1, 2.5], "sw_cannon": [3, 0.08], "sw_scatter": [2, 0.12], "sw_rail": [2, 0.2], "sw_distort": [3, 0.06],
 	"ab_charge": [1, 0.2], "ab_lance_charge": [1, 0.5], "ab_arc": [2, 0.2], "ab_emp": [1, 0.3], "ab_rockets": [2, 0.2], "ab_lance": [1, 0.3],
 	"ab_shield": [1, 0.3], "ab_dash": [2, 0.1], "ab_ready": [1, 0.3], "ab_deny": [1, 0.25], "ab_multi": [1, 0.3],
 	"beast_growl": [1, 1.5], "beast_roar": [2, 0.3], "beast_bite": [2, 0.1], "beast_hurt": [2, 0.12], "skin": [1, 0.3],
 	"ult_charge": [2, 0.5], "ult_lance": [2, 0.3], "ult_ready": [1, 1.0],
-	"radio_crackle": [1, 0.5], "ent_concord": [1, 2.0], "ent_vharr": [1, 2.0], "ent_rust": [1, 2.0], "ent_city": [1, 2.0]}
-const PRIORITY := {"discover_big": 10, "clear": 10, "ent_concord": 10, "ent_vharr": 10, "ent_rust": 10, "ent_city": 10, "achievement": 9, "discover": 8, "contract": 7, "research": 7, "upgrade": 6,
-	"overheat": 6, "warp": 6, "hull_alarm": 6, "ship_break": 5, "hit_take": 4, "deliver": 5, "break_big": 4, "explode": 4, "break": 3, "launch": 3, "collect": 2, "pulse": 1, "fracture": 5, "laser_spool": 3}
+	"radio_crackle": [1, 0.5], "wash_tick": [4, 0.05], "wash_clunk": [2, 0.2], "wash_done": [1, 0.5]}
+const PRIORITY := {"discover_big": 10, "clear": 10, "achievement": 9, "discover": 8, "contract": 7, "research": 7, "upgrade": 6,
+	"overheat": 6, "warp": 6, "hull_alarm": 6, "ship_break": 5, "hit_take": 4, "deliver": 5, "break_big": 4, "explode": 4, "break": 3, "launch": 3, "collect": 2, "pulse": 1, "fracture": 5, "laser_spool": 3, "foot_kill": 4, "foot_hurt": 4, "foe_dmr": 3, "foot_wall": 0, "foot_ricochet": 0, "foot_whizz": 1, "wash_done": 6, "wash_clunk": 4}
 
 func _init(game):
 	g = game
+	score = Score.new(self)
 
 func _ready():
 	for bus in ["Music", "Ambience", "SFX"]:
@@ -137,6 +139,9 @@ func _ready():
 		"hangar_klaxon", "hangar_door", "hangar_seal",
 		# gun overhaul: a report per kind of gun (personal.gd WEAPONS sfx)
 		"gun_light", "gun_smg", "gun_rifle", "gun_heavy", "gun_shotgun", "gun_lmg", "gun_dmr", "gun_thump", "gun_plasma", "pump",
+		# on-foot fights (onfoot/gun_feel.gd)
+		"foe_light", "foe_smg", "foe_rifle", "foe_shotgun", "foe_dmr", "foot_hit", "foot_squelch", "foot_kill", "foot_ward", "foot_hurt",
+		"foot_wall", "foot_ricochet", "foot_whizz", "mag_out", "mag_in", "bolt", "dry",
 		# space combat overhaul: ship guns and hit feedback (dogfight.gd)
 		"sw_laser", "sw_enemy", "hit_shield", "hit_hull", "hit_take", "ship_break", "hull_alarm",
 		"sw_cannon", "sw_scatter", "sw_rail", "sw_distort",
@@ -148,7 +153,7 @@ func _ready():
 		# ultimates (ultimates.gd)
 		"ult_charge", "ult_lance", "ult_ready",
 		# big entrances (entrances.gd)
-		"radio_crackle", "ent_concord", "ent_vharr", "ent_rust", "ent_city",
+		"radio_crackle",
 		# hunting (hunting.gd)
 		"beast_growl", "beast_roar", "beast_bite", "beast_hurt", "skin"]
 	for n in names:
@@ -163,13 +168,13 @@ func _ready():
 		p.finished.connect(_done.bind(p))
 		add_child(p)
 		pool2d.append(p)
-	for i in range(6):
+	for i in range(14):              # a gunfight on foot plays all of its sounds here
 		var p := AudioStreamPlayer.new()
 		p.bus = "SFX"
 		p.finished.connect(_done.bind(p))
 		add_child(p)
 		pool_ui.append(p)
-	for n in ["laser_loop", "engine_loop", "machine_loop"]:
+	for n in ["laser_loop", "engine_loop", "machine_loop", "wash_loop"]:
 		var path = "res://assets/sfx/" + n + ".wav"
 		if ResourceLoader.exists(path):
 			var s: AudioStreamWAV = load(path)
@@ -187,36 +192,22 @@ func _ready():
 		if ResourceLoader.exists(path):
 			var s = load(path)
 			s.loop = true
-			var p := AudioStreamPlayer.new()
+			var p: AudioStreamPlayer = Score.voice()
 			p.stream = s
-			p.bus = "Music"
 			p.volume_db = -80.0
 			add_child(p)
 			stems[n] = p
-	for n in ["combat_pad", "combat_perc", "combat_bass"]:
-		var path = "res://assets/music/" + n + ".ogg"
-		if ResourceLoader.exists(path):
-			var s = load(path)
-			s.loop = true
-			var p := AudioStreamPlayer.new()
-			p.stream = s
-			p.bus = "Music"
-			p.volume_db = -80.0
-			add_child(p)
-			combat_stems[n] = p
 	for k in THEMES:
 		var path := "res://assets/music/%s.ogg" % str(THEMES[k])
 		if ResourceLoader.exists(path):
 			var s = load(path)
 			s.loop = true
-			var p := AudioStreamPlayer.new()
+			var p: AudioStreamPlayer = Score.voice()
 			p.stream = s
-			p.bus = "Music"
 			p.volume_db = -80.0
 			add_child(p)
 			theme_players[k] = p
-	for n in stems:
-		stems[n].play()
+	add_child(score)
 	_setup_ambience()
 	_setup_engines()
 	# menus muffle the soundtrack behind them, like a helmet visor closing
@@ -256,7 +247,7 @@ func apply_volumes():
 			AudioServer.set_bus_volume_db(i, lin(float(s.get(pair[1], 0.7))))
 
 ## Play a one-shot. pos == Vector2.ZERO means a non-spatial interface sound.
-func play(name: String, pos: Vector2, db := 0.0):
+func play(name: String, pos: Vector2, db := 0.0, pitch := 0.0):
 	if not streams.has(name):
 		return
 	var lim: Array = LIMITS.get(name, [4, 0.03])
@@ -290,7 +281,7 @@ func play(name: String, pos: Vector2, db := 0.0):
 	p.set_meta("name", name)
 	p.stream = streams[name]
 	p.volume_db = db
-	p.pitch_scale = randf_range(0.94, 1.06)
+	p.pitch_scale = pitch if pitch > 0.0 else randf_range(0.94, 1.06)
 	if spatial:
 		p.global_position = pos
 	p.play()
@@ -305,6 +296,13 @@ func tick(dt: float):
 		var sp: float = g.mfx.spool if g.mfx != null else 1.0
 		lp.volume_db = lerpf(lp.volume_db, -16.0 + 7.0 * sp if firing else -80.0, minf(1.0, dt * 12))
 		lp.pitch_scale = {"plasma": 0.7, "lance": 1.4, "graviton": 0.55, "chain": 1.25, "wide": 0.85}.get(str(g.ship.st.get("kind", "")), 1.0) * (0.75 + 0.25 * sp)
+	if loops.has("wash_loop"):
+		# the salvage laser: a full roar on hull, a thin hiss over bare frame
+		var wp: AudioStreamPlayer = loops.wash_loop
+		var jet = g.salvage.jet
+		var wash: bool = g.salvage.beam_on
+		wp.volume_db = lerpf(wp.volume_db, -19.0 + 7.0 * float(jet.bite) if wash else -80.0, minf(1.0, dt * (12.0 if wash else 7.0)))
+		wp.pitch_scale = lerpf(1.45, 0.95, float(jet.bite)) * (0.7 + 0.3 * float(jet.spool))
 	if loops.has("engine_loop"):
 		var ep: AudioStreamPlayer = loops.engine_loop
 		var prof: Dictionary = engine_profile(g.db.hull(int(g.S.hull_id)))
@@ -384,7 +382,7 @@ func zone() -> String:
 	var sc = g.get("scenes")
 	if sc != null and sc.in_mode():
 		# a derelict's life support is dead: it gets the hush of space
-		return "space" if str(sc.mode) == "derelict" else ""
+		return "space" if str(sc.mode) in ["derelict", "warbase"] else ""
 	return "space"
 
 func step_ambience(dt: float):
@@ -543,30 +541,6 @@ func combat_now() -> bool:
 			return true
 	return false
 
-## Move the combat layer: it fades in fast when engaged, holds through short
-## lulls, then fades out slowly back to the exploration layer.
-func step_combat(dt: float, engaged: bool):
-	if engaged:
-		combat_hold = COMBAT_HOLD
-		if not combat_on:
-			combat_on = true
-			if combat_mix <= 0.0:
-				# start on the downbeat together
-				for n in combat_stems:
-					combat_stems[n].play()
-	else:
-		combat_hold = maxf(0.0, combat_hold - dt)
-		if combat_hold <= 0.0:
-			combat_on = false
-	combat_mix = move_toward(combat_mix, 1.0 if combat_on else 0.0, dt / (COMBAT_IN if combat_on else COMBAT_OUT))
-	for n in combat_stems:
-		var p: AudioStreamPlayer = combat_stems[n]
-		# percussion trails the pad and bass in, so the entrance builds
-		var v := clampf(combat_mix * 1.4 - 0.4, 0.0, 1.0) if n == "combat_perc" else combat_mix
-		p.volume_db = lin(v) - 5.0
-		if combat_mix <= 0.0 and p.playing:
-			p.stop()
-
 ## Where the soundtrack is: "station" (a station's hangar, decks and high
 ## street, the ship sales hall, a capital city), "planet" (a planet's
 ## surface) or "space" (flying, and everywhere else).
@@ -595,18 +569,16 @@ func step_place(dt: float, to: String):
 	for k in theme_players:
 		var p: AudioStreamPlayer = theme_players[k]
 		var m := float(place_mix[k])
-		p.volume_db = lin(sin(m * PI * 0.5)) - 5.0
-		if m > 0.0 and not p.playing:
+		var v: float = sin(m * PI * 0.5) * (1.0 - score.lead())
+		p.volume_db = lin(v) - 5.0
+		if v > 0.0 and not p.playing:
 			p.play(float(theme_pos.get(k, 0.0)))
-		elif m <= 0.0 and p.playing:
+		elif v <= 0.0 and p.playing:
 			theme_pos[k] = p.get_playback_position()
 			p.stop()
 
 func step_music(dt: float):
-	combat_poll -= dt
-	if combat_poll <= 0.0:
-		combat_poll = 0.25
-		step_combat(0.25, combat_now())
+	score.step(dt)
 	step_place(dt, music_place())
 	# soundtrack layers: isolation early, rhythm and industry as the empire grows
 	var units: int = g.progress.units_total() if g.get("progress") != null else 0
@@ -621,14 +593,25 @@ func step_music(dt: float):
 	var lean: Dictionary = MOODS.get(str(sys_moods().music), {})
 	for n in lean:
 		target[n] = clampf(float(target[n]) + float(lean[n]), 0.0, 1.0)
-	# combat ducks the exploration layers almost out; stations and planets
-	# have their own themes
-	var duck := (1.0 - 0.9 * combat_mix) * sin(float(place_mix.space) * PI * 0.5)
+	# the layers rest while a clan's theme leads; stations and planets have
+	# their own beds
+	var duck: float = (1.0 - score.lead()) * sin(float(place_mix.space) * PI * 0.5)
 	for n in stems:
 		layer_vol[n] = lerpf(float(layer_vol[n]), float(target[n]), minf(1.0, dt * 0.2))
 		stems[n].volume_db = lin(float(layer_vol[n]) * duck) - 6.0
+	if duck > 0.0 and not bed_on:
+		# together, in one mix step, so the layers stay locked
+		AudioServer.lock()
+		for n in stems:
+			stems[n].play(bed_pos)
+		AudioServer.unlock()
+	elif duck <= 0.0 and bed_on:
+		bed_pos = stems.pad.get_playback_position() if stems.has("pad") else 0.0
+		for n in stems:
+			stems[n].stop()
+	bed_on = duck > 0.0
 	# engines and beams fall silent once you step off the ship
 	if zone() != "space":
-		for n in ["engine_loop", "laser_loop"]:
+		for n in ["engine_loop", "laser_loop", "wash_loop"]:
 			if loops.has(n):
 				loops[n].volume_db = lerpf(loops[n].volume_db, -80.0, minf(1.0, dt * 3.0))

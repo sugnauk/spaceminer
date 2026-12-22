@@ -9,8 +9,6 @@ extends RefCounted
 ##    purchases.insure, customising refit.gd's paint and mods, renting
 ##    rentals.gd. Upgrades are fitted on the concourse, so that tab points
 ##    there.
-##  * LiftPicker: the floor picker of the two lifts beside the capital
-##    stage: every floor of the station, or the hangar.
 ##  * Desk: the sales desk's catalogue of every hull, by maker, and your
 ##    rental (return it early here).
 
@@ -103,7 +101,7 @@ class Overlay extends Control:
 		hint = HBoxContainer.new()
 		hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		hint.add_theme_constant_override("separation", 6)
-		for part in [["move", "walk"], ["interact", "deal: buy, rent, insure, customise"], ["zoom_in", "zoom"], ["LIFT", "by the grand stair: any floor · by the doors: concourse"]]:
+		for part in [["move", "walk"], ["interact", "deal: buy, rent, insure, customise"], ["shop_terminal", "every ship for sale"], ["zoom_in", "zoom"], ["LIFT", "by the grand stair: any floor · by the doors: concourse"]]:
 			var kc := chip(part[0], Style.NEON)
 			if part[0] != "LIFT":
 				kc.set_meta("action", part[0])
@@ -524,14 +522,6 @@ class Deal extends CharPanels.Base:
 		return UI.hbox([sw, b])
 
 # --------------------------------------------------------------- desk
-
-## The sales desk: your rental and the catalogue of every hull, by maker.
-# --------------------------------------------------------------- lift
-
-## The floor picker of a stage lift: one button per floor (the hall itself
-## marked as here), the hangar, or back to your ship outside a station.
-class LiftPicker extends CharPanels.LiftPicker:
-	pass
 
 ## The sales desk: your rental and the catalogue of every hull, by maker.
 ## v0.28: a kiosk with one tab per maker (Q / E) and your rental on top.

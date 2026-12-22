@@ -11,7 +11,7 @@ extends RefCounted
 ##    is hit and work worse until repaired at a station.
 ##  * Missiles lock on over 1.5 s and home in; flares spoof incoming ones.
 ##    Enemy gunships and heavier fire missiles at you.
-##  * Hostile orbital sites (Rustbanner hideouts, Vharr nests) send defenders
+##  * Hostile orbital sites (pirate hideouts, Vharr nests) send defenders
 ##    when you come close. Clear them all for a bounty; they return in 20 min.
 ##  * Arriving by lightspeed can drop you into an ambush away from core space.
 ##  * Badly hurt enemy ships can be disabled instead of destroyed; fly over a
@@ -621,7 +621,13 @@ func site_cleared(id: String) -> bool:
 
 func site_fac(site: Dictionary) -> String:
 	var f := str(g.universe.SITES[site.kind].fac)
-	return "rust" if f == "bandits" else f
+	return "rust" if f == "bandits" else f      # pirates (_defender())
+
+## One defender of a site: a pirate at a hideout, else the holder's ship.
+func _defender(wi: int, site: Dictionary, k: String, p: Vector2) -> Dictionary:
+	if str(g.universe.SITES[site.kind].fac) == "bandits":
+		return g.combat.spawn_pirate(wi, k, p)
+	return g.combat.spawn(wi, site_fac(site), k, p)
 
 ## Launch a site's defenders.
 func spawn_defenders(wi: int, site: Dictionary):
@@ -631,12 +637,12 @@ func spawn_defenders(wi: int, site: Dictionary):
 	var mix: Array = ["fighter", "gunship", "fighter", "corvette", "gunship", "frigate"] if fac == "rust" else ["fighter", "fighter", "corvette", "fighter", "destroyer", "fighter"]
 	for i in range(mini(n, 6)):
 		var p: Vector2 = site.p + Vector2.from_angle(TAU * i / float(n)) * 90.0
-		var o: Dictionary = g.combat.spawn(wi, fac, mix[i % mix.size()], p)
+		var o: Dictionary = _defender(wi, site, mix[i % mix.size()], p)
 		o.site = str(site.id)
 		o.aggro = true
 		o.home = site.p
 	# a turret on the site itself
-	var tur: Dictionary = g.combat.spawn(wi, fac, "pdturret", site.p + Vector2(0, -30))
+	var tur: Dictionary = _defender(wi, site, "pdturret", site.p + Vector2(0, -30))
 	tur.site = str(site.id)
 	tur.aggro = true
 	tur.home = site.p
@@ -691,7 +697,7 @@ func spring_ambush(wi: int):
 		o.aggro = true
 		o.ambush = true
 		o.home = p
-	g.combat.alert("Interdicted! %s raiders dropping in" % ("Rustbanner" if g.combat.clan_space(wi) else "Pirate"), Color("#ff6a5a"))
+	g.combat.alert("Interdicted! %s raiders dropping in" % "Pirate", Color("#ff6a5a"))
 
 # ------------------------------------------------------------ disable/loot
 
@@ -706,7 +712,7 @@ func loot(wi: int, o: Dictionary):
 	var pay := roundf(float(c.cost) * rng.randf_range(0.08, 0.16) * g.pay.found_mult())
 	g.earn(pay)
 	g.notify("Stripped the disabled %s: +%s CR in components" % [str(c.name).to_lower(), g.fmt(pay)], Color("#ffd27a"))
-	g.bus.emit_event("ship_destroyed", {"who": str(o.fac), "cls": str(o.cls), "p": o.p, "wi": wi, "by": "you", "looted": true})
+	g.bus.emit_event("ship_destroyed", {"who": str(o.fac), "crew": str(o.get("crew", "")), "cls": str(o.cls), "p": o.p, "wi": wi, "by": "you", "looted": true})
 	o.looted = true
 	g.combat.destroy(wi, o)
 

@@ -143,6 +143,16 @@ uniform vec4 door_rect = vec4(0.0);             // no wall here: the way in (the
 // only mark it (floor channels in models).
 uniform int liquid_bake = 0;
 
+// Only what stands in front of an upright plane is drawn (voxel.gd front_y):
+// a ship halfway through a hangar's shield, over the shield. Room units: the
+// plane's ground line, and how far down the screen to draw at all. While it
+// is on, alpha carries each draw's own lift (no heat flash then), and energy,
+// which needs its alpha, uses front_lift.
+uniform bool front_on = false;
+uniform float front_y = 0.0;
+uniform float front_end = 1e6;
+uniform float front_lift = 0.0;
+
 varying vec2 world_pos;
 varying vec2 room_pos;
 varying vec4 vcol;
@@ -296,6 +306,14 @@ void fragment() {
 	}
 	bool cutting = cutz < 1e5 || hole_on;
 	int energy = atlas ? int(vcol.r * 255.0 + 0.5) - 192 : -1;     // its slot, below 0 for everything else
+	float lift = front_lift;
+	if (front_on) {
+		if (room_pos.y > front_end) discard;
+		if (energy < 0) {
+			lift = (vcol.a - 0.5) * 2.0 * 512.0;                   // voxel.gd LIFT_MAX
+			flash = 0.0;
+		}
+	}
 	float melt = 0.0;
 	if (energy >= 0) {
 		melt = flash;
@@ -436,6 +454,10 @@ void fragment() {
 	}
 	if (!hit || vmat == 239) discard;         // 239: an invisible stand-in for the body under a layer (heads.py MASK)
 	if (clip_on && (float(c.x) < hit_clip.x || float(c.y) < hit_clip.y || float(c.x) >= hit_clip.z || float(c.y) >= hit_clip.w)) discard;
+
+	// where the hit stands on the ground, in room units (its lift aside)
+	vec2 rp = room_pos + mat2(dFdx(room_pos), dFdy(room_pos)) * (Ji * (hp - p0));
+	if (front_on && rp.y + lift * view_tan < front_y) discard;
 
 	vec4 d = cell(TEXTURE, c, size);
 	float h = d.r * 255.0;
@@ -693,7 +715,6 @@ void fragment() {
 
 	// local lights (mining impacts, engines, furnaces) in world space
 	vec2 wp = world_pos + Jw * (Ji * (hp - p0));        // world ground position of the hit
-	vec2 rp = room_pos + mat2(dFdx(room_pos), dFdy(room_pos)) * (Ji * (hp - p0));
 	if (room_lights) wp = rp;
 	vec2 nw = length(n.xy) > 1e-4 ? normalize(Jw * (Ji * n.xy)) * length(n.xy) : vec2(0.0);
 	vec3 nW = normalize(vec3(nw, n.z));

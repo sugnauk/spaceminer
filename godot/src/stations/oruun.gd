@@ -28,7 +28,7 @@ const ARMOUR := ["scav", "wisp", "courier", "kestrel", "shade", "brace", "warden
 ## Dressed for a job: what they wear and whose head wears the right hat.
 const JOBS := {
 	"guard": {"torso": "warden", "legs": "warden", "heads": ["guard", "guard2"]},
-	"crew": {"torso": "dockhand", "legs": "dockhand", "heads": ["deck", "deck2"]},
+	"crew": {"torso": "overalls", "legs": "cargos", "heads": ["deck", "deck2"]},
 	"cook": {"torso": "flannel", "legs": "slacks", "heads": ["chef"]},
 	"medic": {"torso": "blazer", "legs": "slacks", "heads": ["comms2", "comms"]},
 	"fitter": {"torso": "overalls", "legs": "cargos", "heads": ["tuner", "tuner2"]},
@@ -36,7 +36,7 @@ const JOBS := {
 	"pilot": {"torso": "racer", "legs": "track", "heads": ["comms", "comms2", "violet"]},
 }
 ## Shops an Oruun may keep in a human station, and what they wear there.
-const SHOPS := {"cafe": "cook", "decor": "clerk", "pharmacy": "medic", "food2": "cook", "helmets": "clerk", "noodles": "cook", "outfit2": "fitter", "bots": "fitter", "threads": "clerk", "systems": "fitter"}
+const SHOPS := {"cafe": "cook", "decor": "clerk", "pharmacy": "medic", "food2": "medic", "helmets": "clerk", "noodles": "cook", "outfit2": "fitter", "bots": "fitter", "threads": "clerk", "systems": "fitter"}
 const SHOP_SHARE := 0.05        # stations with fewer Oruun than this in the crowd have none behind a counter
 const SHOP_MOST := 3
 

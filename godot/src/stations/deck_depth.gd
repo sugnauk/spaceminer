@@ -156,7 +156,7 @@ func truss(x0: float, x1: float, y: float):
 	var n := maxi(1, int(round((x1 - x0) / 48.0)))
 	for i in range(n):
 		var p := Vector2(x0 + 24.0 + 48.0 * i, y)
-		trusses.append(["vx_bd_truss" + ["", "_v2", "_v3"][i % 3], p])
+		trusses.append([(room.kit.nm("truss") if room.get("kit") != null else "vx_bd_truss") + ["", "_v2", "_v3"][i % 3], p])
 
 # ------------------------------------------------------------- a home base
 
@@ -292,15 +292,14 @@ func _arches():
 # --------------------------------------------------------------- a hangar
 
 func plan_hangar():
-	kit = ""
+	var st: String = room.kit.style
+	kit = "_" + st if st in ["white", "clan", "hive", "gilt"] else ""
 	glow_col = Color(1.0, 0.72, 0.35, 0.24)
 	var w: float = room.W * T
 	var h: float = room.H * T
 	if not room.external:
-		trench(Rect2(0, room.BAY_D * T, w, T))
-		for b in room.bays:
-			for x in [int(b.x0) + 1, int(b.x0) + int(b.w) - 2]:
-				trench(Rect2(x * T, 2.0 * T, T, (room.BAY_D - 6) * T))
+		var sd := float(room.spec.side) * T
+		trench(Rect2(sd, room.BAY_D * T, w - sd * 2.0, T))
 	layer = -1
 	for x in range(room.W):
 		skirt(Vector2((x + 0.5) * T, h))
@@ -321,10 +320,11 @@ func dress_hangar():
 			xs[int(b.x0) + int(b.w)] = true
 		for x in xs:
 			var p := Vector2(clampf(float(x) * T, 14.0, room.W * T - 14.0), y)
-			room.props.append(["vx_bd_pillar", p, 0.0, room.SLOT, 0.0, p.y])
+			room.props.append([room.kit.nm("pillar"), p, 0.0, room.SLOT, 0.0, p.y])
 			room.solids.append(Rect2(p - Vector2(12, 9), Vector2(24, 18)))
-		truss(0.0, room.W * T, y)
-		rail = Vector3(3.0 * T, (room.W - 3.0) * T, y)
+		var sd := float(room.spec.side)
+		truss(sd * T, (room.W - sd) * T, y)
+		rail = Vector3((sd + 2.0) * T, (room.W - sd - 2.0) * T, y)
 	for pr in room.props:
 		cast(pr[0], pr[1], pr[2], float(pr[6]) if pr.size() > 6 else 1.0, float(pr[4]))
 	for tr in trusses:

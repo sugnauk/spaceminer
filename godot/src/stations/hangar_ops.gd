@@ -67,14 +67,11 @@ func build():
 	var home_p := Vector2((float(b.x0) + bw - 1.1) * T, (by - 1.9) * T)
 	cart = {"p": home_p, "home": home_p, "path": [], "face": 0.0}
 	# a service rack at the walkway end of each bay divider, facing the deck
-	var edges: Array = []
-	for i in range(room.BAYS):
-		edges.append(int(room.bays[i].x0))
-	edges.append(int(room.bays[room.BAYS - 1].x0) + int(room.bays[room.BAYS - 1].w))
+	var edges: Array = room.edges()
 	var k := 0
 	for e in edges:
 		var x := float(e)
-		if x < 2.0 or x > room.W - 2.0 or absf(x - room.LIFT_P.x) < 3.5:
+		if x < room.spec.side + 1.0 or x > room.W - room.spec.side - 1.0:
 			continue
 		var q := Vector2(x * T, (by + 0.7) * T)
 		if term_p.distance_to(q) < 2.5 * T:
@@ -216,7 +213,7 @@ func board(tr: Dictionary):
 		return
 	var c: Vector2 = room.bay_centre(int(tr.bay))
 	var foot := Vector2(c.x + 0.6 * T, (room.BAY_D - 3.2) * T)
-	var lp: Vector2 = room.LIFT_P * room.T + Vector2(0, -0.4 * T)
+	var lp: Vector2 = room.lift_near(c).front()
 	tr.state = "boarding"
 	pilots.append({"p": lp, "path": [Vector2(lp.x, (room.BAY_D + 1.6) * T), Vector2(foot.x, (room.BAY_D + 1.6) * T), foot],
 		"face": -PI * 0.5, "walk": 0.0, "tr": tr, "board": true, "t": 0.0})
@@ -227,7 +224,7 @@ func landed(tr: Dictionary):
 		return
 	var c: Vector2 = room.bay_centre(int(tr.bay))
 	var foot := Vector2(c.x - 0.6 * T, (room.BAY_D - 3.2) * T)
-	var lp: Vector2 = room.LIFT_P * room.T + Vector2(0, -0.4 * T)
+	var lp: Vector2 = room.lift_near(c).front()
 	pilots.append({"p": foot, "path": [Vector2(foot.x, (room.BAY_D + 1.6) * T), Vector2(lp.x, (room.BAY_D + 1.6) * T), lp],
 		"face": PI * 0.5, "walk": 0.0, "tr": null, "board": false, "t": 0.0})
 	var spot := Vector2(c.x + 1.4 * T, (room.BAY_D - 3.0) * T)

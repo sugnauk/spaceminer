@@ -339,7 +339,7 @@ for _k in CLOTHES:
     for _p in F.ARM_POSES:
         MODELS["vx_chr_arms_%s_%s" % (_k, _p)] = (lambda k=_k, p=_p: sleeves(k, p))
 for _k in TROUSERS:
-    for _p in S.LEG_POSES:
+    for _p in S.LEG_POSES + F.DOWN_POSES:
         MODELS["vx_chr_legs_%s_%s" % (_k, _p)] = (lambda k=_k, p=_p: trousers(k, p))
 
 

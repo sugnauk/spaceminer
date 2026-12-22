@@ -18,7 +18,7 @@ extends RefCounted
 ##  * Traders cross lawful systems. Interdict one (key 9, close by) to pull it
 ##    out of its run, then disable it with weapons free and fly over to board:
 ##    its freight lands in your hold. Piracy is reported like any crime.
-##  * Rustbanner supply convoys carry drugs; raiding them is legal.
+##  * Pirate smugglers carry drugs; raiding them is legal.
 ##
 ## Every ship here is an ordinary warship from combat.gd with extra flags:
 ## scripted (moved by this module), prey (who raiders go for), trader,
@@ -468,14 +468,15 @@ func spawn_trader(wi: int):
 	var keys: Array = g.merchant.ORDER
 	t.goods = {keys[rng.randi() % keys.size()]: rng.randi_range(8, 20)}
 	if g.universe.security_of_planet(wi) != "core" and rng.randf() < 0.3:
-		# a Rustbanner supply runner: drugs, and fair game
+		# a pirate smuggling run: drugs, and fair game
 		t.fac = "rust"
+		t.crew = "pirate"
 		t.convoy_rust = true
 		t.outlaw = true
 		t.goods = {}
 		t.drugs = {["starsalt", "driftmoss", "burnrush"][rng.randi() % 3]: rng.randi_range(6, 12)}
 		for i in range(2):
-			var e: Dictionary = g.combat.spawn(wi, "rust", "fighter", from + Vector2(30 * (i * 2 - 1), 30))
+			var e: Dictionary = g.combat.spawn_pirate(wi, "fighter", from + Vector2(30 * (i * 2 - 1), 30))
 			e.escort_of = int(t.id)
 			e.home = from
 			e.outlaw = true
@@ -506,9 +507,9 @@ func interdict() -> bool:
 	best.scripted = false
 	best.interdicted = true
 	best.tid = -1
-	if str(best.fac) != "rust":
+	if not best.get("outlaw", false):
 		g.law.report("piracy", wi, g.S.player, {"victim": "concord"})
-	g.combat.alert("Interdicted a %s. Disable it and fly over to board" % ("Rustbanner runner" if str(best.fac) == "rust" else "trader"), Color("#ffb347"))
+	g.combat.alert("Interdicted a %s. Disable it and fly over to board" % ("smuggler" if best.get("outlaw", false) else "trader"), Color("#ffb347"))
 	return true
 
 ## Pull a traffic ship out of its run (traffic.ambush). Robbing a hauler or
@@ -545,9 +546,10 @@ func board(o: Dictionary) -> bool:
 	o.erase("goods")
 	o.erase("drugs")
 	o.spilled = true
-	st()["raids" if str(o.fac) == "rust" else "boarded"] = int(st()["raids" if str(o.fac) == "rust" else "boarded"]) + 1
+	var kind := "raids" if str(o.fac) == "rust" else "boarded"
+	st()[kind] = int(st()[kind]) + 1
 	# boarding it first already logged the piracy (boarding.gd)
-	if str(o.fac) != "rust" and not o.get("outlaw", false) and not o.get("pirated", false):
+	if (g.get("boarding") == null or g.boarding.lawful(o)) and not o.get("pirated", false):
 		o.pirated = true
 		g.law.report("piracy", int(g.S.current), o.p, {"victim": str(o.fac)})
 	g.notify(g.controls.fill("Hold cracked open: %d crate%s adrift. {use} sends your loader drones" % [made, "" if made == 1 else "s"]), Color("#ffb347"))

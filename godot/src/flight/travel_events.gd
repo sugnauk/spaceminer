@@ -380,9 +380,8 @@ func _cue(name: String):
 	if g.audio != null and not g.smoke:
 		g.audio.play(name, Vector2.ZERO)
 
-## Who jumps you here: pirates, or Clan gangs in the Clans' own space.
-func raiders(wi: int) -> String:
-	return "Rustbanner raiders" if g.combat.clan_space(wi) else "pirate raiders"
+func raiders(_wi: int) -> String:
+	return "pirate raiders"
 
 ## A group of raiders round `at`, sized by the security level and the tier
 ## of your ship.
@@ -602,7 +601,7 @@ func _step_derelict():
 			if g.get("codex") != null:
 				g.codex.on_hazard("reactor")
 		else:
-			var tur: Dictionary = g.combat.spawn(int(ev.wi), "rust", "pdturret", (ev.p as Vector2) + Vector2(0, -40))
+			var tur: Dictionary = g.combat.spawn_pirate(int(ev.wi), "pdturret", (ev.p as Vector2) + Vector2(0, -40))
 			tur.aggro = true
 			tur.home = ev.p
 			tur.tev = true

@@ -446,7 +446,7 @@ static func turret(s, e: Dictionary, dt: float):
 			cands.append({"p": a.p})
 	for c in cands:
 		var d: float = e.p.distance_to(c.p)
-		if d < bd and in_arc(e, c.p) and s.los(e.p, c.p):
+		if d < bd and in_arc(e, c.p) and s.los(e.p, c.p) and not s.smoked(e.p, c.p):
 			bd = d
 			best = c
 	if best.is_empty():
@@ -467,7 +467,7 @@ static func turret(s, e: Dictionary, dt: float):
 	var v := Vector2.from_angle(a)
 	s.bullets.append({"p": e.p + v * 18.0, "v": v * s.BULLET_SPEED * 0.8, "dmg": float(e.dmg), "player": false,
 		"life": float(e.range) / (s.BULLET_SPEED * 0.8), "col": Color("#ffb347")})
-	s.g.audio.play("gun_lmg", Vector2.ZERO, -12.0)
+	s.feel.other_shot(e, a, "lmg", Color("#ffb347"))
 	e.shots = int(e.shots) + 1
 	if int(e.shots) >= int(GUN.burst):
 		e.shots = 0

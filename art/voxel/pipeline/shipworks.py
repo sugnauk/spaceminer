@@ -30,9 +30,7 @@ Stage 4d, the concourse:
 vx_sh_berth         a ship cradle on a deck plate, clamps and guide lamps
                     (BERTH_BED), for the hulls at the yard.
 vx_sh_directory     the ship directory: a lit star chart on a timber stand.
-vx_sh_job_wall      back wall: a corkboard of pinned contracts.
 vx_sh_stash_wall    back wall: the Back Room's shelves of unmarked goods.
-vx_sh_brief_desk    contract desk: a map under a lamp, folders and a mug.
 vx_sh_stash_table   the fence's table: scales, wrapped parcels, a lantern.
 """
 import math
@@ -914,40 +912,6 @@ def build_directory():
     return m
 
 
-def build_job_wall():
-    """A corkboard of contracts: pinned sheets, photos, string between."""
-    m = wall("wood_warm2", slats=False)
-    m.box(-14.4, -0.6, 3.6, 14.4, 0, 22.4, "bark")
-    m.box(-13.8, -0.8, 4.2, 13.8, 0, 21.8, "fabric_oat2")
-    rnd = random.Random(17)
-    for _ in range(120):
-        x, z = rnd.uniform(-13.6, 13.2), rnd.uniform(4.4, 21.4)
-        m.box(x, -0.81, z, x + 0.4, -0.3, z + 0.4, "fabric_oat", only_solid=True)
-    pins = []
-    for z0 in (4.8, 10.4, 16):
-        x = -13.2
-        while x < 10.4:
-            w, h, up = rnd.uniform(3, 4.6), rnd.uniform(3.6, 4.8), rnd.uniform(0, 0.8)
-            c = rnd.choice(("stencil", "ivory", "ivory", "fabric_oat", "opt_yellow"))
-            m.box(x, -1.3, z0 + up, x + w, -0.8, z0 + up + h, c)
-            m.box(x + w - 0.8, -1.3, z0 + up, x + w, -0.8, z0 + up + 0.8, 0)            # a curled corner
-            text(m, x + 0.5, x + w - 0.5, z0 + up + h - 1.4, -1.6, "war_red" if rnd.random() < 0.4 else "gunmetal", int(x * 9 + z0), 0.6)
-            if rnd.random() < 0.45:
-                m.box(x + 0.6, -1.5, z0 + up + 0.6, x + w - 1, -1.2, z0 + up + h - 2, rnd.choice(("corv_navy", "gunmetal2", "rust2")))
-                m.dot(x + w / 2, -1.5, z0 + up + 1.6, "ochre", 0.6)
-            else:
-                for k in range(3):
-                    text(m, x + 0.5, x + w - 0.7, z0 + up + h - 2.3 - k * 0.8, -1.5, "steel2", int(x * 9 + z0 + k), 0.35)
-            p = (x + w / 2, -1.6, z0 + up + h - 0.4)
-            m.dot(p[0], p[1], p[2], rnd.choice(("war_red", "corv_gold", "teal", "blue")), 0.55)
-            pins.append(p)
-            x += w + 0.7
-    for a, b in ((1, 7), (7, 9), (9, 13)):
-        if b < len(pins):
-            m.bar(pins[a], pins[b], 0.22, "war_red")
-    return _header(m)
-
-
 def _parcel(m, x0, y0, z0, x1, y1, z1, mat, string="fabric_oat"):
     """Wrapped goods: folded ends, string both ways, a knot."""
     m.box(x0, y0, z0, x1, y1, z1, mat)
@@ -1011,64 +975,6 @@ def _desk(top="wood_warm"):
     return m
 
 
-def _lamp(m, x, y, z, shade="atlas_green"):
-    """A banker's lamp."""
-    m.cylinder((x, y, z), 1.5, 0.6, "z", "corv_gold2")
-    m.bar((x, y, z), (x, y, z + 6.2), 0.4, "corv_gold")
-    m.bar((x, y, z + 6.2), (x - 1.6, y - 0.8, z + 7), 0.35, "corv_gold")
-    X, Y, Z = m._grid()
-    cx, cy = x - 2.4, y - 1.2
-    q = np.hypot((Y - cy) / 2.0, (Z - z - 5.6) / 2.2)
-    m.fill((q < 1) & (Z > z + 5.6) & (np.abs(X - cx) < 3.4), shade)
-    m.fill((q < 0.72) & (Z > z + 5.6) & (Z < z + 6.4) & (np.abs(X - cx) < 3), "lamp_amber")
-    m.box(cx - 3.4, cy - 2, z + 5.4, cx + 3.4, cy - 1.6, z + 5.9, "corv_gold2")
-
-
-def build_brief_desk():
-    """The contract desk: a chart with a pinned route, folders, a steaming
-    mug, a pen, a banker's lamp."""
-    m = _desk()
-    L = KL.Lights()
-    m.box(-8, -6, 8, 7, 5, 8.4, "fabric_oat")
-    m.box(-8, -6, 8, 7, 5, 8.4, "fabric_oat")
-    for (x0, y0, x1, y1) in ((-8, -6, 7, -5.6), (-8, 4.6, 7, 5), (-8, -6, -7.6, 5), (6.6, -6, 7, 5)):
-        m.box(x0, y0, 8, x1, y1, 8.4, "ivory2")
-    X, Y, Z = m._grid()
-    sheet = (X > -7.4) & (X < 6.4) & (Y > -5.4) & (Y < 4.4) & (Z > 8) & (Z < 8.5)
-    h = np.sin(X * 0.6) + np.sin(Y * 0.8 + X * 0.3)
-    m.fill(sheet & (h > 0.7), "fabric_sage")
-    m.fill(sheet & (np.abs(h - 0.7) < 0.12), "bark2")
-    m.fill(sheet & (np.mod(X + 40, 3) < 0.3), "fabric_oat2")
-    m.fill(sheet & (np.mod(Y + 40, 3) < 0.3), "fabric_oat2")
-    pts = ((-6, -4), (-4, -2.6), (-2.6, -0.6), (-0.4, 0.4), (2, 0.6), (4.4, 2.6))
-    for p, q in zip(pts, pts[1:]):
-        m.bar((p[0], p[1], 8.5), (q[0], q[1], 8.5), 0.35, "war_red")
-    for p, c in ((pts[0], "corv_gold"), (pts[-1], "war_red"), (pts[3], "blue")):
-        m.bar((p[0], p[1], 8.4), (p[0], p[1], 9.8), 0.25, "bare_metal")
-        m.dot(p[0], p[1], 10, c, 0.6)
-    m.box(-17.4, -5, 8, -11, 0, 8.8, "fabric_rust")
-    m.box(-16.8, -4.6, 8.8, -10.8, 0.6, 9.2, "ivory")
-    m.box(-16.6, -4, 9.2, -10.6, 1.2, 9.9, "corv_navy")
-    m.box(-15, -2.4, 9.9, -12.4, -0.6, 10.2, "stencil")
-    for q in (-14.6, -13.6):
-        m.box(q, -2, 10, q + 0.6, -1, 10.4, "gunmetal")
-    m.cylinder((10.6, -4, 8), 1.4, 2.6, "z", "ivory")
-    m.cylinder((10.6, -4, 10.2), 1.0, 0.6, "z", 0)
-    m.cylinder((10.6, -4, 9.8), 1.1, 0.4, "z", "bark")
-    m.bar((12, -4.6, 8.8), (12.8, -5, 9.4), 0.3, "ivory")
-    m.bar((8.2, -5.6, 8.4), (9, -2, 8.4), 0.3, "corv_gold")
-    m.cylinder((-15, 4.6, 8), 1.2, 3, "z", "bark2")                              # rolled charts
-    for k, c in enumerate(("ivory", "fabric_oat", "ivory2")):
-        m.bar((-15.5 + k * 0.6, 4.6, 9), (-16.2 + k * 1.2, 4.8, 13 + k % 2), 0.45, c)
-    _lamp(m, 15.6, 4.6, 8)
-    m.extra["true_shade"] = True
-    L.add(m, 13.5, 2.5, 13, "lamp_amber")
-    L.pts[-1] = (13.5, 3.5, 13)
-    m.box(13, 3, 13, 14, 4, 14, "lamp_amber")
-    L.finish(m, beacon=False)
-    return m
-
-
 def build_stash_table():
     """The fence's table: a fringed cloth, brass scales with a crystal on
     one pan, wrapped parcels, coins, a lantern."""
@@ -1113,9 +1019,7 @@ def build_stash_table():
 MODELS = {
     "vx_sh_berth": build_berth,
     "vx_sh_directory": build_directory,
-    "vx_sh_job_wall": build_job_wall,
     "vx_sh_stash_wall": build_stash_wall,
-    "vx_sh_brief_desk": build_brief_desk,
     "vx_sh_stash_table": build_stash_table,
     "vx_sh_stand": build_stand,
     "vx_sh_pad": build_pad,

@@ -41,7 +41,7 @@ KINDS = ("cape", "tails", "scarf")
 # owner -> where its plume is held (x, y, z in the wearer's voxels). A flag is
 # held all along its pole (upright: True).
 PLUMES = {
-    "helm_aegis": (1, 6, 41), "helm_scav": (-3, 0, 37), "helm_kestrel": (1, 0, 39), "helm_courier": (-8, 0, 39),
+    "helm_aegis": (1, 6, 41), "helm_kestrel": (1, 0, 39), "helm_courier": (-8, 0, 39),
     "helm_oni": (-7, 0, 34), "helm_cavalier": (2, 6, 39), "pack_mule": (-7.5, 7, 46),
     "foe_bandit_boss": (-3, 5, 40), "foe_bandit_sniper": (-3, 4.5, 38),
 }

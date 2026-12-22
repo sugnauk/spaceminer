@@ -12,10 +12,12 @@ const Items := preload("res://src/stations/shop_items.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 const Kiosk := preload("res://src/ui/kiosk.gd")
 const Card := preload("res://src/stations/shop_card.gd")
+const Terminal := preload("res://src/stations/shop_terminal.gd")
 
 var g
 var room
 var card: PanelContainer
+var term                        # the shop terminal prompt while you are in a shop
 var card_box: VBoxContainer
 var header: PanelContainer
 var credits: Label
@@ -166,6 +168,8 @@ func _init(game, r):
 	card.add_child(card_box)
 	card.visible = false
 	add_child(card)
+	term = Terminal.Bar.new(g, func(): room.open_terminal())
+	add_child(term)
 	veil = ColorRect.new()
 	veil.color = Color(0, 0, 0, 0)
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -283,6 +287,8 @@ func refresh():
 		lift_arrow.position = Vector2(14.0 if left else vs.x - lift_arrow.size.x - 14.0, clampf(tgt.y, 150.0, vs.y - 60.0))
 		lift_arrow.modulate.a = pulse
 	price_tags(vs)
+	var sh: Array = room.shop_here() if room.modal == null and not room.leaving else []
+	term.show_for(str(sh[0]) if not sh.is_empty() else "", sh[1] if not sh.is_empty() else Style.EXCHANGE)
 	var n = room.near
 	if n == null:
 		card.visible = false

@@ -32,8 +32,8 @@
  "brace": {
   "hip": 2,
   "pack": 0,
-  "sling": 9,
-  "sling2": 9
+  "sling": 6,
+  "sling2": 6
  },
  "bull": {
   "hip": 3,
@@ -44,8 +44,8 @@
  "bulwark": {
   "hip": 2,
   "pack": 0,
-  "sling": 9,
-  "sling2": 9
+  "sling": 8,
+  "sling2": 8
  },
  "carapace": {
   "hip": 2,
@@ -203,8 +203,8 @@
  "marine": {
   "hip": 2,
   "pack": 0,
-  "sling": 5,
-  "sling2": 5
+  "sling": 8,
+  "sling2": 8
  },
  "medium": {
   "hip": 1,
@@ -225,16 +225,16 @@
   "sling2": 1
  },
  "pack_fieldpack": {
-  "sling": 13,
-  "sling2": 13
+  "sling": 12,
+  "sling2": 12
  },
  "pack_harness": {
-  "sling": 7,
-  "sling2": 7
+  "sling": 6,
+  "sling2": 6
  },
  "pack_mule": {
-  "sling": 14,
-  "sling2": 14
+  "sling": 13,
+  "sling2": 13
  },
  "pack_satchel": {
   "sling": 9,
@@ -269,10 +269,10 @@
   "sling2": 3
  },
  "scav": {
-  "hip": 3,
+  "hip": 2,
   "pack": 1,
-  "sling": 5,
-  "sling2": 5
+  "sling": 9,
+  "sling2": 9
  },
  "scrapmail": {
   "hip": 2,

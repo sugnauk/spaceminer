@@ -300,7 +300,7 @@ def flash(hue, k):
 def round_(kind, hue):
     """A shot in flight, flying +x, its nose at the model's front."""
     hot, mid, dim = HUES[hue]
-    n = {"tracer": 26, "needle": 26, "slug": 18, "pellet": 8, "beam": 40, "bolt": 34, "plasma": 18}[kind]
+    n = {"tracer": 40, "needle": 30, "slug": 26, "pellet": 14, "beam": 40, "bolt": 34, "plasma": 18}[kind]
     m = fine(n, 12, 12)
     x, y, z = np.broadcast_arrays(*m._grid())
     x = x + n / 2.0                                # 0 at the tail
@@ -308,21 +308,23 @@ def round_(kind, hue):
     r = np.hypot(y, z)
     u = x / n
     if kind == "tracer":
-        m.fill(r < 0.5 + 1.5 * u, dim)
-        m.fill((r < 1.6) & (u > 0.45), mid)
-        m.fill((r < 1.3) & (u > 0.72), hot)
+        # a long thin streak: embers at the tail, white at the nose
+        m.fill((np.maximum(abs(y), abs(z)) < 1) & ((u > 0.3) | (np.floor(x) % 4 < 2)), dim)
+        m.fill((r < 1.6) & (u > 0.5) & (u < 0.97), mid)
+        m.fill((r < 1.3) & (u > 0.68), hot)
     elif kind == "needle":
         m.fill((np.maximum(abs(y), abs(z)) < 1) & (np.floor(x) % 5 > 0), dim)
         m.fill((np.maximum(abs(y), abs(z)) < 1) & (u > 0.5), mid)
         m.fill((np.maximum(abs(y), abs(z)) < 1) & (u > 0.8), hot)
     elif kind == "slug":
-        m.fill(r < 3.4 * np.sqrt(np.clip(1.05 - np.abs(u - 0.62) * 1.9, 0, 1)), dim)
-        m.fill((r < 2.8) & (u > 0.35) & (u < 0.95), mid)
-        m.fill((r < 1.8) & (u > 0.5) & (u < 1), hot)
-        m.fill((r < 3.2) & (np.abs(u - 0.5) < 0.06), "copper")
+        m.fill(r < 2.5 * np.sqrt(np.clip(u * 1.4, 0, 1)) * (u < 0.92), dim)
+        m.fill((r < 2.1) & (u > 0.45) & (u < 0.96), mid)
+        m.fill((r < 1.5) & (u > 0.62), hot)
+        m.fill((r < 2.5) & (np.abs(u - 0.6) < 0.05), "copper")
     elif kind == "pellet":
-        m.fill(np.hypot(r, (x - 4) * 0.6) < 1.9, mid)
-        m.fill(np.hypot(r, x - 5) < 1.4, hot)
+        m.fill(np.maximum(abs(y), abs(z)) < 1, dim)
+        m.fill((np.maximum(abs(y), abs(z)) < 1) & (u > 0.4), mid)
+        m.fill((r < 1.3) & (u > 0.7), hot)
     elif kind == "beam":
         a = x / 40 * 2 * np.pi
         for q in (0, np.pi):
@@ -562,6 +564,20 @@ def small(kind):
         m = fine(6, 6, 6)
         m.ellipsoid((0, 0, 3), (2.7, 2.4, 2.4), "rock2")
         m.box(-1, -2, 3, 2, 1, 5, "rock4")
+    elif kind == "pock":                           # a bullet hole: blown out paint round a dark pit
+        m = fine(8, 4, 8)
+        m.box(-2, -1, 2, 2, 0, 5, "steel")
+        m.box(-1, -1, 1, 1, 0, 6, "steel2")
+        m.box(-1, 0, 2, 1, 1, 5, "gunmetal2")
+        m.box(-2, 0, 3, 2, 1, 4, "gunmetal")
+    elif kind == "plate":                          # armour, chipped off
+        m = fine(5, 5, 3)
+        m.box(-2, -1, 0, 1, 2, 1, "steel2")
+        m.box(-1, -2, 1, 2, 1, 2, "gunmetal")
+    elif kind == "ichor":                          # what husks have instead of blood
+        m = fine(4, 4, 4)
+        m.ellipsoid((0, 0, 2), (1.8, 1.4, 1.6), "umbra_violet")
+        m.box(0, -1, 2, 1, 1, 3, "umbra_seam")
     else:                                          # part: a component cut free
         m = fine(18, 14, 14)
         m.box(-7, -5, 1, 7, 5, 10, "steel2")
@@ -670,7 +686,7 @@ def _all():
         out["vx_act_arc_%d" % k] = lambda k=k: arc(k)
     for k in ("plus", "cross", "tag", "bit", "bit_ok"):
         out["vx_act_" + k] = lambda k=k: sign(k)
-    for k in ("mag", "casing", "shell", "cuff", "pin", "chip", "stone", "part", "spark", "spark_cold"):
+    for k in ("mag", "casing", "shell", "cuff", "pin", "chip", "stone", "part", "spark", "spark_cold", "pock", "plate", "ichor"):
         out["vx_act_" + k] = lambda k=k: small(k)
     for r in (False, True):
         for n, d in (("half", 48), ("open", 104)):

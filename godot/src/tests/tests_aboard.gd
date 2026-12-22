@@ -146,7 +146,7 @@ func test_shops():
 		var fac := str(room.fac)
 		var guns: Array = room.items.stock("guns").filter(func(i): return i.kind == "gun").map(func(i): return i.key)
 		ok(guns == room.items.GUNS[fac] and guns.all(func(k): return g.personal.WEAPONS.has(k)), "%s sells its soldiers' guns" % fac)
-		var food: Array = room.items.stock("bar")
+		var food: Array = room.items.stock(room.items.MESS[fac])
 		ok(food[0].key == room.items.DISH[fac] and g.personal.FOODS.has(food[0].key), "%s cooks its own dish" % fac)
 		var a: Array = room.items.stock("armour")
 		ok(a.any(func(i): return i.kind == "suitset" and i.key == g.wranks.ARMOUR[fac]), "%s shows its own armour" % fac)

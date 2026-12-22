@@ -30,6 +30,13 @@ var xray_p := Vector2.ZERO
 ## Nothing standing above this line is drawn: the floor there has fallen away
 ## (stations/site_finale.gd). In this node's units.
 var gone_y := -INF
+## Draw only what stands in front of an upright plane on this ground line (a
+## ship halfway through a hangar's shield, drawn again over the shield), and
+## nothing further down the screen than front_end. INF: draw everything.
+var front_y := INF
+var front_end := INF
+var front_lift := 0.0       # the lift of its energy draws (flames), which can't carry their own
+const LIFT_MAX := 512.0      # shaders/voxel.gdshader: the most lift a front_y layer can tell it
 var mirrored: Callable     # given each frame's sorted draws, for the water to mirror (art/liquid.gd)
 
 ## Engine states for ship models, carried in the draw tint (see engines()).
@@ -210,7 +217,7 @@ func put_tex(t: Texture2D, pos: Vector2, angle: float, scale := 1.0, tint := Col
 	if pos.y < gone_y:
 		return
 	var p := pos - Vector2(0, lift * view_tan)
-	queue.append([float(order) if order != null else pos.y, t, p, angle, scale, tint, zmax, map_w, disc])
+	queue.append([float(order) if order != null else pos.y, t, p, angle, scale, tint, zmax, map_w, disc, lift])
 
 ## A ready-made picture of a model (planets/flora.gd draws its plants once
 ## each), in with the models by the same order. rect: where it goes, world
@@ -280,6 +287,8 @@ func _flush():
 			continue
 		# alpha: 1 - flash / 2, or under 0.495 a cut-open hull (cut())
 		var a := 1.0 - clampf(tint.b, 0.0, 1.0) * 0.5 if tint.a > 0.999 else clampf(tint.a, 0.0, 0.999) * 0.49
+		if front_y != INF and int(round(tint.r * 255.0)) < 192:
+			a = 0.5 + 0.5 * clampf(q[9] / LIFT_MAX, 0.0, 1.0)
 		if q[8] != null:
 			_draw_disc(t, ts, q[8], zmax * view_tan, q[3], u, Color(tint.r, tint.g, zmax / 255.0, a))
 			continue
@@ -381,7 +390,12 @@ func _draw():
 		lc.append(Vector4.ZERO)
 	material.set_shader_parameter("xray_k", xray_k)
 	material.set_shader_parameter("xray_p", xray_p)
-	if material.get_shader_parameter("room_lights") == true or xray_k > 0.0:
+	if front_y != INF:
+		material.set_shader_parameter("front_on", true)
+		material.set_shader_parameter("front_y", front_y)
+		material.set_shader_parameter("front_end", front_end)
+		material.set_shader_parameter("front_lift", front_lift)
+	if material.get_shader_parameter("room_lights") == true or xray_k > 0.0 or front_y != INF:
 		# the room light map (interior_light.gd) is in this node's own units
 		var inv := get_global_transform().affine_inverse()
 		material.set_shader_parameter("room_inv_basis", Vector4(inv.x.x, inv.x.y, inv.y.x, inv.y.y))

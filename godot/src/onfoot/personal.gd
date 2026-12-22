@@ -10,6 +10,7 @@ extends RefCounted
 ## State: S.char (store).
 
 const Suits := preload("res://src/onfoot/suits.gd")
+const GunFeel := preload("res://src/onfoot/gun_feel.gd")
 const Acts := preload("res://src/onfoot/acts.gd")
 const Cloth := preload("res://src/onfoot/cloth.gd")
 const Carry := preload("res://src/onfoot/carry.gd")
@@ -210,7 +211,7 @@ const WEAPONS := {
 		"fire": "auto", "shot": "needle", "speed": 1000.0, "kick": 0.08, "shake": 0.03, "flash": 5.0, "casing": "brass", "sfx": "gun_smg", "desc": "Every hit drains a little health back to you."},
 	# one of a kind: taken off the target of a story's finale (story_finale.gd)
 	"maul": {"name": "Teague's Maul", "maker": "Rustbanner", "cls": "big", "hold": "rifle", "price": 0, "dmg": 13.0, "rate": 1.9, "spread": 0.2, "mag": 10, "reload": 2.2, "range": 300.0, "pellets": 9, "rare": true, "unique": true, "knock": 16.0, "col": "#ff6a3a",
-		"fire": "auto", "shot": "pellet", "speed": 900.0, "kick": 0.05, "shake": 0.4, "flash": 16.0, "casing": "shell", "sfx": "gun_shotgun", "desc": "The Warmaster's own twin-drum shotgun. It fires as fast as you can hold on, and nobody stays standing."},
+		"fire": "auto", "shot": "pellet", "speed": 900.0, "kick": 0.05, "shake": 0.4, "flash": 16.0, "casing": "shell", "sfx": "gun_shotgun", "desc": "The outcast Warmaster's own twin-drum shotgun. It fires as fast as you can hold on, and nobody stays standing."},
 	"reliquary": {"name": "The Reliquary Lance", "maker": "Relic", "cls": "big", "hold": "rifle", "price": 0, "dmg": 46.0, "rate": 1.9, "spread": 0.006, "mag": 12, "reload": 2.0, "range": 900.0, "pellets": 1, "rare": true, "unique": true, "pierce": 4, "leech": 0.05, "col": "#c9a0ff",
 		"fire": "semi", "shot": "beam", "speed": 2600.0, "kick": 0.3, "shake": 0.16, "flash": 12.0, "casing": "", "sfx": "gun_plasma", "laser": true, "desc": "The Archivist's relic lance. One beam goes through everyone in the room and gives a little of it back to you."},
 }
@@ -232,11 +233,14 @@ const FOODS := {
 	"tea": {"name": "Spice tea", "price": 15, "stam": 20.0, "mins": 20.0, "cut": 0.03},
 	"coffee": {"name": "Long-haul coffee", "price": 20, "stam": 20.0, "mins": 15.0, "spd": 0.10},
 	"bun": {"name": "Hab-bakery bun", "price": 18, "stam": 30.0, "mins": 15.0, "heal": 20.0},
+	"hotpot": {"name": "Miner's hotpot", "price": 55, "stam": 90.0, "mins": 18.0, "cut": 0.04},
+	"ribs": {"name": "Smoked belt ribs", "price": 60, "stam": 70.0, "mins": 12.0, "dmg": 0.10},
+	"sour": {"name": "Void sour", "price": 40, "stam": 15.0, "mins": 8.0, "spd": 0.14, "cut": -0.05},
 	"ration": {"name": "Hot ration box", "price": 35, "stam": 75.0, "mins": 15.0, "cut": 0.05},
 	"burger": {"name": "Mass-driver burger", "price": 45, "stam": 60.0, "mins": 12.0, "dmg": 0.08},
 	"brew": {"name": "Slag-pit stout", "price": 30, "stam": 25.0, "mins": 10.0, "dmg": 0.12, "spd": -0.05},
 	"fizz": {"name": "Ion fizz", "price": 18, "stam": 20.0, "mins": 10.0, "spd": 0.08},
-	# local dishes: only in their culture's food courts
+	# local dishes: only at their culture's noodle bars
 	"orbit_tea": {"name": "Concord orbit tea", "price": 60, "stam": 45.0, "mins": 30.0, "local": true, "cut": 0.05},
 	"scrap_stew": {"name": "Rustbanner scrap stew", "price": 20, "stam": 75.0, "mins": 8.0, "local": true, "heal": 40.0},
 	"hive_jelly": {"name": "Vharr hive jelly", "price": 90, "stam": 100.0, "mins": 15.0, "local": true, "spd": 0.06},
@@ -554,7 +558,7 @@ func armour_cut() -> float:
 	return minf(0.6, armour_stat("cut"))
 
 func damage_cut() -> float:
-	return minf(0.6, armour_stat("cut") + food_buff("cut"))
+	return 1.0 - (1.0 - minf(0.6, armour_stat("cut") + food_buff("cut"))) * (1.0 - boost("cut"))
 
 ## v0.35: speed follows the weight of everything worn. Older armour keeps
 ## its own speed on top of its class weight being zero.
@@ -569,7 +573,7 @@ func suit_speed() -> float:
 	return (Suits.SPEED_BASE - Suits.SPEED_PER * w) * legacy
 
 func speed_mult() -> float:
-	return suit_speed() * (1.0 + food_buff("spd"))
+	return suit_speed() * (1.0 + food_buff("spd")) * (1.0 + boost("spd"))
 
 ## Inventory slots: the flight suit's pockets (or the core's), the legs'
 ## pockets and the backpack.
@@ -590,6 +594,14 @@ func food_buff(stat: String) -> float:
 		return 0.0
 	return float(FOODS.get(str(st().get("fed_key", "")), {}).get(stat, 0.0))
 
+## What a running stim adds (boosts.gd), else 0.
+func boost(stat: String) -> float:
+	return g.boosts.buff(stat) if g != null and g.get("boosts") != null else 0.0
+
+## Everything adding to the damage you do: your meal and a stim.
+func dmg_mult() -> float:
+	return 1.0 + food_buff("dmg") + boost("dmg")
+
 ## A dish's effect as a short line: "+40 stamina, +10% speed".
 static func food_text(f: Dictionary) -> String:
 	var parts: Array = ["+%d stamina" % int(f.get("stam", 0))]
@@ -598,7 +610,7 @@ static func food_text(f: Dictionary) -> String:
 	if float(f.get("spd", 0.0)) != 0.0:
 		parts.append("%+d%% speed" % int(round(float(f.spd) * 100.0)))
 	if float(f.get("cut", 0.0)) != 0.0:
-		parts.append("%d%% less damage" % int(round(float(f.cut) * 100.0)))
+		parts.append("%d%% %s damage taken" % [absi(int(round(float(f.cut) * 100.0))), "less" if float(f.cut) > 0.0 else "more"])
 	return ", ".join(parts)
 
 ## Eat a dish now: its buff for its minutes (a scene on foot refills your
@@ -632,7 +644,9 @@ func gun() -> Dictionary:
 func gun_stats(gd: Dictionary) -> Dictionary:
 	var base: Dictionary = WEAPONS.get(str(gd.key), WEAPONS.pistol).duplicate()
 	var m: float = RARITY_MULT[clampi(int(gd.get("r", 0)), 0, 3)]
-	base.dmg = float(base.dmg) * m * (1.0 + food_buff("dmg"))
+	base.dmg = float(base.dmg) * m * dmg_mult()
+	base.reload = float(base.reload) * (1.0 - boost("reload"))
+	base.spread = float(base.spread) * (1.0 - boost("spread"))
 	base.mag = int(round(float(base.mag) * (1.0 + (m - 1.0) * 0.5)))
 	# v0.55 local makes: an outpost workshop's traits (src/planets/local_makes.gd)
 	var mk := str(gd.get("make", ""))
@@ -766,15 +780,16 @@ func food_tex(key: String) -> Texture2D:
 	return g.vworld.thumb("vx_int_food_" + key, Vector2i(80, 80), -PI * 0.5 - 0.3)
 
 ## Draw the character's layers. pose: idle, walk0, walk0h, walk1, walk1h,
-## climb0, climb1, sit, or weapon up: "aim" standing or "aim_<walk pose>" moving
+## climb0, climb1, down0p ... down1 (gait.gd down_pose), sit, or weapon up: "aim" standing or "aim_<walk pose>" moving
 ## (the gun overhaul's walk with your gun raised). Weapon up, the drawn
 ## gun's hold picks the arms: "rifle" at the shoulder or "aim" (a pistol in
 ## both hands). "low" and "low_<walk pose>" are the same with the muzzle
 ## dropped: in your hands, not aiming. Your guns are drawn too: the drawn one in your hands, big
 ## guns slung on your back, the sidearm on your thigh. A look passed in lk
 ## (a site dressing you in something else) carries no guns unless it has
-## "guns": [{key}] and "gun" (the drawn index, -1 for none).
-func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle", lk := {}):
+## "guns": [{key}] and "gun" (the drawn index, -1 for none). kick: how far
+## the drawn gun has jumped back in your hands (gun_feel.gd), 0..1.
+func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle", lk := {}, kick := 0.0):
 	if lk.is_empty() and g != null and g.get("photo") != null and g.photo.hiding_self():
 		return    # photo mode: hide yourself
 	var guns: Array = []
@@ -845,13 +860,13 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 			cloth[ck] = {}
 		Cloth.torso(v, cloth[ck], tor, p, face, slot_tint(SLOT_TORSO), lift, order, legs, Cloth.held(str(lk.get("pack", "")), Carry.slung(v, guns, drawn)), low, str(lk.get("pack", "")) != "")
 		if act.is_empty():
-			put_arms(v, tor, arms if arms != "" else legs, p, face, slot_tint(SLOT_TORSO), low, order + 0.0012)
+			put_arms(v, tor, arms if arms != "" else Gait.arms_of(legs), p, face, slot_tint(SLOT_TORSO), low, order + 0.0012)
 		else:
 			v.put(Acts.arms_model(act, tor), p, face, 1.0, slot_tint(SLOT_TORSO), low, order + 0.0012)
 	var pk := str(lk.get("pack", ""))
 	if pk != "":
 		Carry.put_pack(v, pk, tor, p, face, slot_tint(SLOT_TORSO), lift, order, 1.0, own)
-	Carry.put_guns(v, p, face, lift, order, guns, drawn, tor, pk, legs, arms if act.is_empty() else str(act.arms))
+	Carry.put_guns(v, p, face, lift, order, guns, drawn, tor, pk, legs, arms if act.is_empty() else str(act.arms), 1.0, Color(0, 0, 0, 1), kick)
 	if not act.is_empty():
 		Acts.put_tool(v, act, p, face, low, order)
 	draw_head(v, p, face, lift, order, lk, bare, own)

@@ -520,14 +520,17 @@ func diagnose(wi: int) -> String:
 var note_items: Array = []
 const NOTE_LOG_MAX := 80
 
+func log_note(text: String, col: Color):
+	note_log.append([float(g.S.get("play_time", 0.0)) if not g.S.is_empty() else 0.0, text, col])
+	if note_log.size() > NOTE_LOG_MAX:
+		note_log.pop_front()
+
 ## Event toast: a slim glass card with a colour-coded edge, sliding in from
 ## the left. Repeats of the newest toast stack into "×N" instead of piling up.
 func notify(text: String, col := C_TEXT, secs := 6.0):
 	col = Style.cool(col)
 	var tint: Color = col if col != C_TEXT else C_CYAN
-	note_log.append([float(g.S.get("play_time", 0.0)) if not g.S.is_empty() else 0.0, text, col])
-	if note_log.size() > NOTE_LOG_MAX:
-		note_log.pop_front()
+	log_note(text, col)
 	if g.audio and not g.smoke:
 		g.audio.play("alert" if col == C_BAD else "notify", Vector2.ZERO, -6.0)
 	if not note_items.is_empty():

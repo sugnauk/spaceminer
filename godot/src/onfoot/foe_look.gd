@@ -48,13 +48,15 @@ static func draw(v, e: Dictionary, crew: String, sc: float, tn: Color, lift: flo
 	var look := look_of(e, crew)
 	var gun := str(LOOKS.get(crew, {}).get(look, ""))
 	var face := float(e.face)
+	# rocked by a hit, and the gun jumping in their hands (gun_feel.gd)
+	var p: Vector2 = (e.p as Vector2) + (e.get("flinch", Vector2.ZERO) as Vector2)
 	var ps := pose(e, "claws" if gun == "" else look)
 	var who := "foe_" + crew + ("" if look == "" else "_" + look)
-	v.put(Cloth.bare(v, base(crew, look) + "_" + ps, who), e.p, face, sc, tn, lift, order)
+	v.put(Cloth.bare(v, base(crew, look) + "_" + ps, who), p, face, sc, tn, lift, order)
 	if e.has("gun"):
 		gun = str(e.gun)                    # their own (site_finale.gd)
 	var up := str(e.state) == "fight"
 	var legs := ps.trim_prefix("rifle_").trim_prefix("aim_")
 	var guns: Array = [{"key": gun}] if gun != "" else []
-	Cloth.wear(v, e, who, e.p, face, sc, tn, lift, order, legs, Cloth.held("", 0 if up else Carry.slung(v, guns, -1)))
-	Carry.put_guns(v, e.p, face, lift, order, guns, 0 if up else -1, who, "", legs, "", sc, tn)
+	Cloth.wear(v, e, who, p, face, sc, tn, lift, order, legs, Cloth.held("", 0 if up else Carry.slung(v, guns, -1)))
+	Carry.put_guns(v, p, face, lift, order, guns, 0 if up else -1, who, "", legs, "", sc, tn, float(e.get("kick", 0.0)))

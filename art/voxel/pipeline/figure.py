@@ -43,6 +43,16 @@ LEG_POSES = ("idle", "walk0", "walk0h", "walk1", "walk1h", "climb0", "climb1", "
 # the same two lowered, the muzzle down, for when you aren't aiming.
 GUN_ARMS = ("aim", "rifle", "lowp", "low")
 ARM_POSES = LEG_POSES + GUN_ARMS
+# Down a flight of stairs, two treads a step (onfoot/gait.gd plays them).
+# 0 is the left foot's step, 1 the right's: p, that leg swings past the one
+# you stand on; r, it reaches down as the other knee bends; then it lands,
+# the other heel still up on the tread behind. The arms are the walk's.
+DOWN_POSES = tuple("down%d%s" % (s, k) for s in (0, 1) for k in ("p", "r", ""))
+DOWN_LEGS = {                                    # (leading leg, the other)
+    "p": ([(14, 0, 14), (9, 3.5, 10.5), (8, 3.5, 9.5), (0, 1, 4)], [(14, 0, 14), (9, 0.5, 9), (4, 0, 4), (0, 0, 0)]),
+    "r": ([(14, 0, 14), (9, 4, 10.5), (4, 5, 6), (0, 5, 2)], [(14, 0, 14), (9, 4, 10.5), (8, 4, 9.5), (0, -1, 4)]),
+    "": ([(14, 0, 14), (9, 3, 9.5), (4, 4.5, 4), (0, 5, 0)], [(14, 0, 14), (9, 4, 11.5), (8, 4, 10.5), (0, -2, 6)]),
+}
 # What people do with their hands (actions.py builds them, onfoot/acts.gd
 # plays them). On one knee: working at something low, hands tied behind,
 # hands on the head. On your feet: at a panel, a strike or a throw (drawn
@@ -148,6 +158,9 @@ class Figure:
                 j = [(14, -1, y, 7, 2, 2.5), (8, 6, y, 5, 2, 2.5), (0, 12, y, 2, 2, 2.5)]
             elif pose == "slide":
                 j = [(14, -1, y, 7, 2, 2.5), (9, 6, y, 5, 2, 2.5), (8, 6, y, 2, 2, 2.5), (0, -1, y, 2, 2, 2.5)]
+            elif pose in DOWN_POSES:
+                lead = (side > 0) == (pose[4] == "0")
+                j = [(q, x, y, z, 3 if q == 14 else 2, 2.5) for (q, x, z) in DOWN_LEGS[pose[5:]][0 if lead else 1]]
             elif raised:
                 j = [(14, 0, y, 15, 2, 2.5), (9, 6, y, 16, 2, 2.5), (8, 6, y, 15, 2, 2.5), (0, 6, y, 6, 2, 2.5)]
             else:
@@ -171,7 +184,7 @@ class Figure:
 
     def gap(self):
         """Keep daylight between the legs."""
-        return np.abs(Y) > (0.0 if self.pose.startswith("climb") else 1.0)
+        return np.abs(Y) > (0.0 if self.pose.startswith(("climb", "down")) else 1.0)
 
     # ---------------------------------------------------------- arms
     def _arms(self, pose):
@@ -196,7 +209,8 @@ class Figure:
             elif pose == "low":
                 j = [(26, 0, y, 26, 2, 1.5), (19, 4, 7.5, 18, 2, 1.5), (10, 16, -1.5, 14.5, 1.5, 1.5)]
             else:
-                a = {"walk0": -3.0, "walk0h": -1.5, "walk1": 3.0, "walk1h": 1.5, "climb0": -3.0, "climb1": 3.0}.get(pose, 0.0) * side
+                a = {"walk0": -3.0, "walk0h": -1.5, "walk1": 3.0, "walk1h": 1.5, "climb0": -3.0, "climb1": 3.0,
+                     "down0r": -1.5, "down0": -3.0, "down1r": 1.5, "down1": 3.0}.get(pose, 0.0) * side
                 j = [(26, 0, y, 26, 2, 1.5), (19, a * 0.45 - 0.4, y, 19, 2, 1.5), (10, a * 1.25 + 1.0, y, 10 + abs(a) * 0.2, 2, 1.5)]
             l = Limb(side, j)
             l.up = pose in GUN_ARMS + ("type0", "type1", "heal", "load", "loadp")

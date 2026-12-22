@@ -38,7 +38,7 @@ const TRIP_PER_ORBIT := 10.0       # ...plus this per orbit crossed
 const TRIP_MAX := 35.0           # v0.191: the longest trip (Angus: 50 s was too long)
 
 ## Orbital site kinds. weight: per security level [core, frontier, outer].
-## fac: who holds it ("bandits" = Rustbanner gangs, "vharr", "concord",
+## fac: who holds it ("bandits" = pirate gangs, "vharr", "concord",
 ## "police", "" = nobody). hostile: its defenders attack on sight.
 const SITES := {
 	"relay": {"name": "Comms relay", "model": "vx_struct_terminal", "deco": "vx_dec_antenna", "w": [3, 2, 1], "fac": "police", "hostile": false,
@@ -49,8 +49,8 @@ const SITES := {
 		"desc": "Claim office and ore drop for the plots round this planet."},
 	"derelict": {"name": "Derelict hulk", "model": "vx_wreck_large", "deco": "", "w": [1, 2, 3], "fac": "", "hostile": false,
 		"desc": "An abandoned ship section. Salvage, black boxes and sometimes rare tech."},
-	"hideout": {"name": "Rustbanner hideout", "model": "vx_rust_outpost", "deco": "vx_dec_crates", "w": [0, 2, 4], "fac": "bandits", "hostile": true,
-		"desc": "A hollowed rock where a Clan gang runs a drug lab. Turrets and raiders guard it."},
+	"hideout": {"name": "Pirate hideout", "model": "vx_rust_outpost", "deco": "vx_dec_crates", "w": [0, 2, 4], "fac": "bandits", "hostile": true,
+		"desc": "A hollowed rock where a pirate gang runs a drug lab. Turrets and raiders guard it."},
 	"research": {"name": "Research platform", "model": "vx_concord_outpost", "deco": "vx_dec_radiator", "w": [3, 1, 0], "fac": "concord", "hostile": false,
 		"desc": "A Concord science post. Escorts, samples and relic leads."},
 	"fuel": {"name": "Fuel stop", "model": "vx_struct_power", "deco": "vx_dec_tanks", "w": [2, 2, 2], "fac": "", "hostile": false,

@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_ship_kits, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_armoury, test_base_workshop, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_armoury, test_base_workshop, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light]
 
 func run_all():
 	for s in suites():
@@ -1365,6 +1365,45 @@ func test_law():
 		g.S.worlds[int(relay.wi)].warships = []
 		g.travel(0)
 
+## The law's notices (ui/law_card.gd) and pages (ui/law_kit.gd).
+func test_law_cards():
+	var lw = g.law
+	var lc = g.law_card
+	var si: int = lw.here()
+	var keep: Dictionary = lw.st().duplicate(true)
+	var hold: Dictionary = g.contraband.st().hold.duplicate()
+	for k in ["wanted", "fines", "wide", "spread"]:
+		lw.st()[k] = {}
+	lc.clear()
+	var ids := func(): return lc.queue.map(func(d): return str(d.id))
+	lw.report("trespass", -1, g.S.player, {"witnessed": true, "by": "gate cameras"})
+	ok(ids.call() == ["fine"] and str(lc.queue[0].body).contains("gate cameras"), "a fine puts up a card that says who saw it")
+	lc.clear()
+	lw.report("piracy", -1, g.S.player, {"witnessed": true, "victim": "concord"})
+	var w: Array = lc.queue.filter(func(d): return str(d.id) == "wanted")
+	ok(w.size() == 1 and int(w[0].from) == 0 and int(w[0].to) == 2 and ids.call()[0] == "wanted", "a crime lights up the wanted badges, before any other news")
+	lc.push({"id": "wanted", "icon": "law", "col": Color.WHITE, "title": "again"})
+	ok(ids.call().count("wanted") == 1, "a newer card replaces the one waiting")
+	lc.clear()
+	g.contraband.st().hold = {"starsalt": 3}
+	g.contraband.resolve_scan()
+	ok(ids.call()[0] == "seized" and int(lc.queue[0].goods.get("starsalt", 0)) == 3, "a scan shows what it took, then the charge")
+	g.contraband.st().hold = {"starsalt": 3}
+	g.smuggling.open_hail("police", si, "scan")
+	ok(g.smuggling.prompt().ways.size() >= 2, "a customs hail says what each answer leads to")
+	g.smuggling.hail = {}
+	var Kit2 = preload("res://src/ui/law_kit.gd")
+	for lvl in [0, 1, 2, 4]:
+		lw.set_wanted(si, lvl)
+		var box := VBoxContainer.new()
+		g.ui.apps.build_law(box)
+		ok(box.get_child_count() > 4 and int(Kit2.status(g).n) == lvl, "the Law page builds at wanted %d" % lvl)
+		box.free()
+	lc.clear()
+	for k in keep:
+		lw.st()[k] = keep[k]
+	g.contraband.st().hold = hold
+
 func test_prison():
 	var law = g.law
 	law.set_wanted(0, 3)
@@ -1776,16 +1815,19 @@ func test_salvage():
 	ok(sv.block_pos(h, first).x > hulk.p.x, "the beam bites the side you're on")
 	var steel: int = g.crafting.res_index("Steel")
 	g.S.cargo[steel] = 0
+	g.S.facing = PI
 	var cargo0: int = g.total(g.S.cargo)
 	for i in range(100):
 		sv.step(0.25, true, false)
 	var hs: Dictionary = sv.hulk_state(hid)
-	ok(hs.cut.size() >= 2 and hs.cut.has(first), "holding the beam scrapes blocks off one by one (%d)" % hs.cut.size())
+	ok(hs.cut.size() >= 2, "holding the beam scrapes blocks off one by one (%d)" % hs.cut.size())
 	ok(sv.hull_left(hid) < 1.0 and sv.hulk_tex(h) != null, "the hull wears away where it's scraped")
 	ok(g.total(g.S.cargo) > cargo0, "scraped blocks become reclaimed material in the hold")
 	var n0: int = hs.cut.size()
 	sv.step(0.5, false, false)
-	ok(sv.hulk_state(hid).cut.size() == n0 and sv.cut_t == 0.0, "letting go stops the beam")
+	ok(sv.hulk_state(hid).cut.size() == n0 and not sv.beam_on, "letting go stops the beam")
+	_wash(sv, h, hulk)
+	n0 = sv.hulk_state(hid).cut.size()
 	# a full hold stops the scraper
 	var cap: int = int(g.ship.st.get("cap", 0))
 	g.S.cargo[steel] = int(g.S.cargo[steel]) + maxi(0, cap - g.total(g.S.cargo))
@@ -1805,6 +1847,61 @@ func test_salvage():
 	ok(v > 0.0 and is_equal_approx(float(g.S.credits), cr + v) and sv.rack_value() == 0.0, "docking sells the salvage rack")
 	ok(sv.career_lines().size() >= 2, "the pilot record lists salvage")
 	g.travel(0)
+
+## The salvage laser (salvage_beam.gd): a steady beam from the nose that turns
+## slowly, goes where you point and leaves a clean path.
+func _wash(sv, h: Dictionary, hulk: Dictionary):
+	var J = sv.jet
+	var hid := str(h.id)
+	var bl: Dictionary = sv.blocks(str(h.model))
+	var dt := 1.0 / 60.0
+	for k in ["wash_loop", "wash_tick", "wash_clunk", "wash_done"]:
+		ok(ResourceLoader.exists("res://assets/sfx/%s.wav" % k), "%s is there" % k)
+	g.S.cargo.fill(0)
+	sv.strip_reset(hid)
+	g.S.player = hulk.p + Vector2(0, float(bl.h) * 0.75 + 80.0)
+	g.S.facing = -PI / 2.0
+	# by itself: no jumps, no snapping round
+	var jump := 0.0
+	var spin := 0.0
+	var was = null
+	for i in range(60 * 12):
+		sv.step(dt, true, false)
+		if sv.beam_on and was != null:
+			jump = maxf(jump, (was[0] as Vector2).distance_to(sv.beam_to))
+			spin = maxf(spin, absf(wrapf(J.ang - was[1], -PI, PI)) / dt)
+		was = [sv.beam_to, J.ang] if sv.beam_on else null
+	ok(jump > 0.0 and jump < 2.0, "the spot never jumps (%.2f a frame at most)" % jump)
+	ok(spin <= J.TURN_ON + 0.01, "the burning beam turns slowly (%.2f rad/s)" % spin)
+	ok(J.emitter().distance_to(g.S.player + Vector2(0, -40)) < 40.0, "it leaves the ship at the nose")
+	ok(sv.hulk_state(hid).cut.size() >= 2, "sweeping by itself it clears patches (%d)" % sv.hulk_state(hid).cut.size())
+	# by hand: along a line, back and forth, and only that path is clean
+	sv.step(dt, false, false)
+	sv.strip_reset(hid)
+	for i in range(60 * 20):
+		var x := pingpong(float(i) * 0.4, 60.0) - 30.0
+		sv.step(dt, true, false, hulk.p + Vector2(x, 10.0))
+	var off := 0.0
+	for i in sv.hulk_state(hid).cut:
+		off = maxf(off, absf(sv.block_pos(h, int(i)).y - hulk.p.y - 10.0))
+	ok(sv.hulk_state(hid).cut.size() >= 3 and off <= J.brush() + 6.0, "pointing washes a path where you sweep (%d patches, %.0f off the line)" % [sv.hulk_state(hid).cut.size(), off])
+	ok(J.left(h) < sv.hull_left(hid) and sv.hulk_tex(h) != null, "half worn patches show and count")
+	# pointing behind you, the head takes its time
+	var a0: float = J.ang
+	for i in range(30):
+		sv.step(dt, true, false, g.S.player + Vector2(10, 100))
+	ok(absf(wrapf(J.ang - a0, -PI, PI)) < 0.5, "it can't whip round")
+	sv.step(dt, false, false)
+	g.S.player = hulk.p + Vector2(float(bl.w) * 0.75 + 60.0, 0)
+	g.S.facing = PI
+
+## The ship's nose follows the salvage laser, as ship.gd turns it in flight.
+func _swing_ship(dt: float):
+	var jet = g.salvage.jet
+	var face = jet.face()
+	if face != null:
+		var rate: float = jet.turn_rate(INF) * dt
+		g.S.facing = float(g.S.facing) + clampf(wrapf(float(face) - float(g.S.facing), -PI, PI), -rate, rate)
 
 ## Satellites and orbital debris (orbit_junk.gd): every planet has fields, a
 ## piece is cut up like a small hulk, and a clearance job counts them.
@@ -1844,13 +1941,15 @@ func test_orbit_junk():
 		g.S.cargo[i] = 0
 	sv.st().rack = {}
 	g.S.player = h.p + Vector2(0, 60)
+	g.S.facing = -PI / 2.0
 	ok(str(sv.target_hulk().get("id", "")) == id, "the piece nearest you is the target")
 	var sats: int = int(J.st().sats)
 	var t := 0.0
 	while not sv.stripped(id) and t < 60.0:
 		sv.step(1.0 / 30.0, true, false)
+		_swing_ship(1.0 / 30.0)
 		t += 1.0 / 30.0
-	ok(sv.stripped(id) and t > 3.0 and t < 40.0, "holding the beam cuts it up in %.1f s" % t)
+	ok(sv.stripped(id) and t > 3.0 and t < 50.0, "holding the beam cuts it up in %.1f s" % t)
 	ok(g.total(g.S.cargo) >= 1, "its metal is in the hold (%d)" % g.total(g.S.cargo))
 	ok(sv.st().rack.size() >= 1 and sv.rack_value() > 0.0, "its parts are on the salvage rack")
 	ok(int(J.st().sats) == sats + 1 and (sv.hulk_state(id).cut as Array).is_empty(), "it is counted, and the save keeps no list of blocks")
@@ -1867,6 +1966,7 @@ func test_orbit_junk():
 	ok(not up.is_empty() and J.in_service(up[0]), "a working satellite flies near the station")
 	var sid := str(up[0].id)
 	g.S.player = up[0].p + Vector2(0, 50)
+	g.S.facing = -PI / 2.0
 	g.S.velocity = Vector2(300, 0)
 	for i in range(120):
 		sv.step(1.0 / 30.0, true, false)
@@ -1880,14 +1980,34 @@ func test_orbit_junk():
 	var hear := func(c): crimes.append(str(c.kind))
 	g.bus.crime.connect(hear)
 	sv.st().rack = {}
-	for i in range(1200):
+	for i in range(1500):
 		if not sv.stripped(sid):
 			sv.step(1.0 / 30.0, true, false)
+			_swing_ship(1.0 / 30.0)
 	g.bus.crime.disconnect(hear)
 	ok(sv.stripped(sid) and crimes == ["sat_theft"], "holding on steals it, one crime (%s)" % str(crimes))
 	ok(sv.st().rack.size() == 2, "it holds two good parts")
 	ok(int(g.authority.penalty("sat_theft", 0)[0]) == 1 and g.authority.penalty("sat_theft", g.universe.outlaw_si()).is_empty(), "wanted 1 under Concord law, legal at Gallows Rock")
 	g.law.set_wanted(0, 0)
+	# close in, whichever way it has turned, the sweep never gets stuck
+	var clock := float(g.time)
+	var slow := 0.0
+	for i in range(6):
+		g.time = 100.0 + i * 17.0
+		var s: Dictionary = up[i % up.size()]
+		sv.strip_reset(str(s.id))
+		g.S.cargo.fill(0)
+		g.S.player = s.p + Vector2(0, 50)
+		sv.step(0.0, false, false)
+		var took := 0.0
+		while not sv.stripped(str(s.id)) and took < 60.0:
+			sv.step(1.0 / 30.0, true, false)
+			_swing_ship(1.0 / 30.0)
+			took += 1.0 / 30.0
+		slow = maxf(slow, took)
+	g.time = clock
+	g.law.set_wanted(0, 0)
+	ok(slow < 45.0, "a satellite comes apart however it has turned (%.0f s at most)" % slow)
 	# the clearance job
 	var o := {"id": 9950, "faction": "concord", "kind": "salvage", "res": -1, "n": 0, "planet": -1, "sector": -1, "key": "", "tier": 0, "sweep": 1}
 	var rw := {"credits": 0.0, "items": {}, "rep": 1.0}
@@ -3623,9 +3743,9 @@ func test_companions():
 		var hg = ex.node
 		ok(hg.buddy != null and hg.buddy.active() and hg.buddy.model == "vx_bot_tink", "your follower comes along in the hangar")
 		hg.player.seated = false
-		hg.player.p = hg.LIFT_P * hg.T + Vector2(-40, 0)
+		hg.player.p = hg.LIFT_P * hg.T + Vector2(40, 0)
 		hg.buddy.place_near()
-		hg.player.p += Vector2(-60, 0)
+		hg.player.p += Vector2(60, 0)
 		for i in range(90):
 			hg.buddy.step(1.0 / 30.0)
 		ok(hg.buddy.p.distance_to(hg.player.p) < 40.0, "the follower keeps up with you")
@@ -3701,6 +3821,51 @@ func _ship_way(lay) -> bool:
 				todo.append(n)
 	return false
 
+## A lift ride: the doors open, you walk in, turn and they shut on you; and
+## the way out again.
+func test_lift_car():
+	var l = preload("res://src/stations/lift_car.gd").new(Vector2(200, 100), "white")
+	var pl := {"p": Vector2(250, 170), "face": 0.0, "walk": 0.0, "moving": false, "seated": false}
+	for i in range(30):
+		l.step(0.05, pl)
+	ok(l.k == 0.0, "lift: its doors stay shut while nobody is near")
+	pl.p = l.front() + Vector2(12, 8)
+	for i in range(20):
+		l.step(0.05, pl)
+	ok(l.k == 1.0, "lift: its doors open as you come up to it")
+	var rode := [0]
+	l.ride(func(): rode[0] += 1)
+	for i in range(100):
+		l.step(0.05, pl)
+	ok(rode[0] == 1 and l.k == 0.0 and pl.p.distance_to(l.p + l.CAR) < 2.0, "lift: you walk in and it leaves once its doors have shut")
+	l.arrive(pl)
+	for i in range(100):
+		l.step(0.05, pl)
+	ok(not l.busy() and pl.p.y > l.front().y and not pl.moving, "lift: arriving, the doors open and you walk clear")
+	# the ride: nothing shows at either end, the old and new rooms swap in the dark
+	var Ride = preload("res://src/stations/lift_ride.gd")
+	ok(Ride.speed(0.0) == 0.0 and Ride.speed(1.0) == 0.0 and Ride.speed(0.5) > 0.95, "a ride sets off from rest, runs through the change of floor and stops")
+	ok(Ride.dark(0.5) == 1.0 and Ride.dark(1.0) == 0.0 and Ride.shown(0.5) == 1.0 and Ride.shown(0.93) == 0.0, "and hides the room until its doors open")
+	var bank = preload("res://src/stations/lift_bank.gd").new(g, "yard")
+	bank.add(Vector2(0, 0))
+	var far = bank.add(Vector2(400, 0))
+	var who := {"p": far.front(), "face": 0.0, "walk": 0.0, "moving": false}
+	ok(bank.nearest(who.p) == far, "a room knows the lift you stand at")
+	var went := [0]
+	g.smoke = false
+	bank.go(who, far, func(): went[0] += 1)
+	ok(bank.busy() and went[0] == 0, "you walk in before it goes")
+	for i in range(400):
+		far.step(1.0 / 60.0, who, [])
+		if went[0] > 0:
+			break
+	ok(went[0] == 1 and far.k <= 0.0, "it leaves once, with its doors shut")
+	bank.arrive(who, bank.cars[0])
+	for i in range(400):
+		bank.cars[0].step(1.0 / 60.0, who, [])
+	g.smoke = true
+	ok(not bank.busy() and who.p.y > bank.cars[0].p.y, "and you walk out of the one that arrives")
+
 func test_hangar_scale():
 	var SL = preload("res://src/stations/ship_layout.gd")
 	var HS = preload("res://src/stations/hangar_sizes.gd")
@@ -3774,6 +3939,8 @@ func test_hangar_scale():
 		ok(is_equal_approx(hg.fit_scale("vx_ship_" + key), SL.hull_k(c)), "hangar scale: the %s is drawn at %.1fx" % [key, SL.hull_k(c)])
 		deck_rows[c] = int(hg.ship.deck) * int(hg.ship.cols)
 		ok(_reach(hg, hg.ship.seat_p + Vector2(0, 14), hg.LIFT_P * hg.T, 20.0), "hangar scale: from the %s's pilot seat you can walk to the lift" % key)
+		ok(hg.lifts.size() == 2 and hg.lifts[0].p.x < hg.bay_centre(hg.bay).x and hg.lifts[1].p.x > hg.bay_centre(hg.bay).x \
+			and hg.lifts.all(func(l): return _reach(hg, hg.board_p(), l.front(), 20.0)), "hangar scale: a lift stands at each end of the %s hangar, both in reach" % hg.size)
 		ok(not hg.ship.has_bench or _reach(hg, hg.ship.seat_p + Vector2(0, 14), hg.ship.bench_p + Vector2(0, 14), 20.0), "hangar scale: the %s's crafting bench can be reached on foot" % key)
 		var bad := 0
 		for s in g.damage.layout_spots(hg.ship):
@@ -4077,7 +4244,7 @@ func test_station_floors():
 	var ids: Array = []
 	for f in room.FLOORS:
 		ids.append(str(f.id))
-	ok(ids == ["lobby", "food", "gear", "ship"], "four floors: concourse, food court, outfitters, shipworks")
+	ok(ids == ["lobby", "food", "gear", "ship"], "four floors: concourse, consumables, outfitters, shipworks")
 	ok(room.fl == 0 and room.player.p.distance_to(room.lift_front(room.hangar_lift())) < 1.0, "you arrive on the concourse at the hangar lift")
 	var linked := true
 	for f in range(room.FLOORS.size()):
@@ -4096,7 +4263,7 @@ func test_station_floors():
 			inside = false
 		where[str(I.ZONES[z].id)] = str(room.FLOORS[f].id)
 	ok(inside, "every shop sits inside its floor")
-	ok(where.noodles == "food" and where.grill == "food" and where.cafe == "food" and where.bar == "food" and where.rations == "food", "cafes, noodle bars, ready food and the bar are on the food floor")
+	ok(where.noodles == "food" and where.grill == "food" and where.cafe == "food" and where.bar == "food" and where.rations == "food", "food, stims and field supplies share a floor")
 	ok(where.armour == "gear" and where.threads == "gear" and where.helmets == "gear" and where.guns == "gear" and where.pharmacy == "gear", "clothes, armour, helmets, guns and health shots share a floor")
 	ok(where.outfit == "ship" and where.gear == "ship" and where.fleet == "ship" and where.modules == "ship" and where.haulers == "ship" and where.bots == "ship", "upgrades, mining gear, drones, base kits, haulers and BOLT & BEEP are on the shipworks floor")
 	ok(where.contracts == "lobby", "the contract hub is on the concourse")
@@ -4104,9 +4271,9 @@ func test_station_floors():
 	for z in range(I.ZONES.size()):
 		if where[str(I.ZONES[z].id)] == "food":
 			for it in room.items.stock(str(I.ZONES[z].id)):
-				if str(it.kind) != "food":
+				if not str(it.kind) in ["food", "boost", "grenade"]:
 					food_only = false
-	ok(food_only, "food floor shops sell food")
+	ok(food_only, "that floor sells only things you use up")
 	var board := false
 	for d in room.displays:
 		if int(d.fl) == 0 and str(d.item.kind) == "missions" and str(d.base) == "none":
@@ -4137,13 +4304,13 @@ func test_station_floors():
 	ok(room.near is Dictionary and str(room.near.get("kind", "")) == "lift" and int(room.near.to) == room.LIFT_ANY, "stand at a lift to use it")
 	room.interact()
 	var pick = room.modal
-	ok(pick != null and pick.has_method("pick"), "the lift asks which floor")
+	ok(pick != null and pick.has_method("floors"), "the lift asks which floor")
 	var labels: Array = []
 	for d in room.lift_dests():
 		labels.append(str(d.label) + ("*" if d.here else ""))
 	ok(labels.size() == room.FLOORS.size() and str(labels[3]).ends_with("*") and not labels.any(func(s): return s.begins_with("HANGAR")), "every floor is on the list, this one marked (%s)" % ", ".join(labels))
 	if pick != null:
-		pick.pick(0)
+		pick.ride(range(pick.rows.size()).filter(func(k): return pick.rows[k].num == "1")[0])
 	ok(room.fl == 0 and room.modal == null, "and it rides back to the concourse")
 	ok(room.lift_dests()[0].to == -1, "from the concourse the lift also goes down to the hangar")
 	room.player.p = room.gate_point()
@@ -4201,12 +4368,12 @@ func test_crowds():
 	for n in cr.floors[1]:
 		if str(n.state) == "act":
 			busy += 1
-	ok(busy >= cr.floors[1].size() / 3, "the food court starts busy (%d of %d at a table, counter or display)" % [busy, cr.floors[1].size()])
+	ok(busy >= cr.floors[1].size() / 3, "the consumables floor starts busy (%d of %d at a table, counter or display)" % [busy, cr.floors[1].size()])
 	var looks := {}
 	for n in cr.floors[1]:
 		looks[str(n.look)] = true
 	ok(looks.size() >= cr.floors[1].size() * 0.7, "people look different from one another")
-	# simulate the food court for a minute
+	# simulate the consumables floor for a minute
 	room.ride(1)
 	var before0: Array = []
 	for n in cr.floors[0]:
@@ -5410,6 +5577,98 @@ func test_decor():
 	d.st().placed = []
 	d.st().inv = {}
 
+## The clans' themes (core/score.gd): locked loops, whose theme plays, how it
+## swells with a fight and rests in peace, and the calls over it.
+func test_score():
+	var au = g.audio
+	var sc = au.score
+	var size := 0
+	for k in sc.THEMES:
+		var st: AudioStreamSynchronized = sc.theme_player(k).stream
+		var ln: Array = []
+		for i in range(3):
+			var o = st.get_sync_stream(i)
+			ln.append(o.get_length())
+			ok(o.loop, "%s %s loops" % [k, sc.PARTS[i]])
+			size += FileAccess.get_file_as_bytes(o.resource_path).size()
+		ok(is_equal_approx(ln[0], ln[1]) and is_equal_approx(ln[1], ln[2]) and ln[0] > 60.0, "%s's three loops are the same length (%.1f s)" % [k, ln[0]])
+		ok(sc.theme_player(k).playback_type == AudioServer.PLAYBACK_TYPE_STREAM, "and are streamed")
+	for k in sc.STINGS:
+		ok(sc.calls.has(k), "the %s call is loaded" % k)
+		size += FileAccess.get_file_as_bytes(sc.calls[k].resource_path).size()
+	ok(size < 12000000, "the clans' themes stay under 12 MB (%d KB)" % (size / 1024))
+	ok(sc.parts(0.0) == [1.0, 0.0, 0.0] and sc.parts(3.0)[2] == 1.0 and sc.parts(2.0)[1] == 1.0 and sc.parts(2.0)[2] == 0.0, "calm, then war, then the full force")
+	# whose music
+	ok(sc.theme_of({"fac": "vharr"}) == "vharr" and sc.theme_of({"fac": "rust", "crew": "pirate"}) == "outlaw" and sc.theme_of({"fac": "rust", "police": true}) == "concord", "each crew brings its own theme")
+	var wi := int(g.S.current)
+	var w: Dictionary = g.S.worlds[wi]
+	var old_ws: Array = w.get("warships", [])
+	w.warships = []
+	sc.reset()
+	sc.step(0.1)
+	ok(sc.theme == "you" and sc.heat <= 0.0, "alone in space your own theme plays")
+	var foe: Dictionary = g.combat.spawn(wi, "vharr", "corvette", g.S.player + Vector2(1200, 0))
+	ok(sc.read() == {"heat": 1.0, "foe": "vharr"}, "a hostile in sight is trouble, not a fight yet (%s)" % str(sc.read()))
+	foe.p = g.S.player + Vector2(200, 0)
+	for i in range(30):
+		foe.p = g.S.player + Vector2(200, 0)
+		sc.step(0.1)
+	ok(sc.theme == "vharr" and is_equal_approx(sc.heat, 2.0) and float(sc.mix.vharr) >= 1.0 and float(sc.mix.you) <= 0.0, "a fight plays your enemy's battle music")
+	w.warships = []
+	for i in range(40):
+		sc.step(0.1)
+	ok(sc.heat >= 1.9 and sc.theme == "vharr", "it holds through a lull")
+	for i in range(150):
+		sc.step(0.1)
+	ok(sc.heat <= 0.0 and sc.theme == "you", "then your own theme comes back")
+	# peace: twice through, then a rest with the beds
+	var t := 0.0
+	while sc.rest <= 0.0 and t < 400.0:
+		sc.step(0.5)
+		t += 0.5
+	ok(t > sc.length("you") and t <= sc.length("you") * sc.PLAYS + 1.0, "in peace a theme rests after playing twice (%.0f s)" % t)
+	for i in range(10):
+		sc.step(0.5)
+	ok(sc.lead() <= 0.0, "and the older score has the room to itself")
+	sc.look({"heat": 0.0, "foe": ""}, "concord")
+	sc.poll = 9.0
+	sc.step(0.1)
+	ok(sc.theme == "concord" and sc.rest <= 0.0, "a new place starts its owner's theme at once")
+	# a call over the top
+	sc.sting("victory")
+	for i in range(10):
+		sc.poll = 9.0
+		sc.step(0.1)
+	ok(sc.call_t > 5.0 and sc.duck < 0.3, "everything stands back for a call")
+	# a scene takes the music
+	sc.stage("lanes")
+	for i in range(20):
+		sc.step(0.1)
+	ok(sc.theme == "lanes" and float(sc.mix.lanes) >= 1.0 and float(sc.mix.concord) <= 0.0, "a scene can stage a piece")
+	sc.stage("lanes", 2)
+	for i in range(40):
+		sc.step(0.1)
+	ok(is_equal_approx(sc.stage_n, 2.0) and sc.layers("lanes", 2.0, 4) == [1.0, 1.0, 1.0, 0.0], "its layers come in one by one")
+	ok(sc.layers("crown", 1.0, 2) == [0.0, 1.0], "or one part gives way to the next")
+	ok(absf(sc.length("breakaway") - 90.0) < 0.1 and not sc.theme_player("breakaway").stream.get_sync_stream(0).loop, "the last escape plays once and lasts 90 seconds")
+	g.S.current = (wi + 1) % g.S.worlds.size()
+	sc.step(0.1)
+	ok(sc.on_stage == "", "leaving gives the music back")
+	g.S.current = wi
+	# on foot
+	var room = load("res://src/stations/derelict.gd").new()
+	room.player = {"p": Vector2.ZERO}
+	room.enemies = [{"dead": false, "state": "ambush", "p": Vector2(40, 0)}]
+	ok(float(sc.on_foot(room).heat) == 0.0, "music never gives an ambush away")
+	room.enemies.append({"dead": false, "state": "patrol", "p": Vector2(300, 0)})
+	ok(float(sc.on_foot(room).heat) == 1.0, "a guard who has not seen you is trouble")
+	room.enemies[1].state = "fight"
+	room.mission = {"foe": "guard"}
+	ok(sc.on_foot(room) == {"heat": 2.0, "foe": "concord"}, "a gunfight is a fight")
+	room.free()
+	w.warships = old_ws
+	sc.reset()
+
 func test_audio_mix():
 	var au = g.audio
 	# ambience zones
@@ -5429,7 +5688,7 @@ func test_audio_mix():
 		if hg.ship != null:
 			hg.player.p = hg.ship.tile(hg.ship.cc, 2.0)
 			ok(au.zone() == "ship", "walking the deck: ship interior")
-		hg.player.p = hg.LIFT_P * hg.T + Vector2(-40, 0)
+		hg.player.p = hg.LIFT_P * hg.T + Vector2(40, 0)
 		ok(au.zone() == "hangar", "on the hangar floor: hangar machinery")
 		for i in range(20):
 			au.step_ambience(0.2)
@@ -5471,20 +5730,7 @@ func test_audio_mix():
 	g.S.hull_id = 0
 	au.tick(0.1)
 	ok(au.engine_brand == au.engine_profile(g.db.hull(0)).brand or not au.loops.has("engine_loop"), "the engine player carries your hull's maker")
-	# combat music
-	ok(au.combat_stems.size() == 3 and au.stems.has("explore"), "combat stems and the calm exploration layer are loaded")
-	au.combat_on = false
-	au.combat_mix = 0.0
-	au.combat_hold = 0.0
-	for i in range(8):
-		au.step_combat(0.25, true)
-	ok(au.combat_on and au.combat_mix > 0.99, "the combat layer fades in when enemies engage")
-	for i in range(12):
-		au.step_combat(0.25, false)
-	ok(au.combat_on, "and holds through a short lull")
-	for i in range(80):
-		au.step_combat(0.25, false)
-	ok(not au.combat_on and au.combat_mix <= 0.0, "then fades out after combat ends")
+	# combat music (the rest of it is test_score)
 	var wi := int(g.S.current)
 	var w: Dictionary = g.S.worlds[wi]
 	var old_ws: Array = w.get("warships", [])
@@ -5529,7 +5775,7 @@ func test_audio_mix():
 	# v0.80 score: long composed tracks, themes by place, a web budget
 	var mus := 0
 	var long_ok := true
-	for n in ["pad", "arp", "bass", "drums", "explore", "combat_pad", "combat_perc", "combat_bass", "theme_station", "theme_planet"]:
+	for n in ["pad", "arp", "bass", "drums", "explore", "theme_station", "theme_planet"]:
 		var path := "res://assets/music/%s.ogg" % n
 		var fa2 := FileAccess.open(path, FileAccess.READ)
 		if fa2 != null:
@@ -5548,6 +5794,7 @@ func test_audio_mix():
 	ok(au.music_place() == "space", "in space the layered soundtrack plays")
 	for k in au.place_mix:
 		au.place_mix[k] = 1.0 if k == "space" else 0.0
+	au.score.reset()
 	au.step_place(1.0, "station")
 	ok(float(au.place_mix.station) > 0.0 and float(au.place_mix.station) < 1.0 and float(au.place_mix.space) > 0.0, "arriving at a station crossfades to its theme")
 	for i in range(10):
@@ -5977,7 +6224,7 @@ func test_reputation_v26():
 	var gov0: float = g.factions.standing("concord")
 	var rust0: float = g.factions.standing("rust")
 	g.bus.emit_event("contract", {"id": "merc:1", "kind": "escort", "state": "done", "wi": 0})
-	ok(g.factions.standing("concord") > gov0 and g.factions.standing("rust") < rust0, "an escort raises the station owner's rep and costs the Clans'")
+	ok(g.factions.standing("concord") > gov0 and g.factions.standing("rust") == rust0, "an escort raises the station owner's rep; the pirates it beats are not Clan ships")
 	gov0 = g.factions.standing("concord")
 	g.bus.emit_event("contract", {"id": "merc:2", "kind": "escort", "state": "failed", "wi": 0})
 	ok(g.factions.standing("concord") < gov0, "a failed contract costs rep")
@@ -5987,7 +6234,7 @@ func test_reputation_v26():
 	ok(g.factions.standing("rust") > rust0 and g.factions.standing("concord") == gov0, "a smuggling run earns Clan rep; the law minds only what it catches (6.6)")
 	rust0 = g.factions.standing("rust")
 	g.bus.emit_event("contract", {"id": "ground:g1", "kind": "ground", "state": "done", "wi": 0, "illegal": false, "foe": "rust"})
-	ok(g.factions.standing("rust") < rust0, "an on-foot job against Clan gangs costs Clan rep")
+	ok(g.factions.standing("rust") == rust0, "an on-foot job against Clan outcasts costs no Clan rep")
 	ok(not rp.st().log.is_empty(), "rep changes are logged for the Reputation panel")
 	# job lines and tier unlocks
 	g.S.standing["concord"] = 20.0
@@ -8470,9 +8717,9 @@ func test_touch_foot_v28():
 	ok(room.fl == fl0 and float(g.S.credits) == cr, "a thumb on the stick doesn't also click the lift")
 	# USE is the E key
 	ok(room.near is Dictionary and _tap_button(foot, "use"), "USE shows at a lift")
-	ok(room.modal != null and room.modal.has_method("pick"), "tapping USE opens the lift's floor list")
+	ok(room.modal != null and room.modal.has_method("floors"), "tapping USE opens the lift's floor list")
 	if room.modal != null:
-		room.modal.pick(1)
+		room.modal.ride(range(room.modal.rows.size()).filter(func(k): return not room.modal.rows[k].here)[0])
 	ok(room.fl != fl0, "and a floor rides the lift")
 	# the bar opens the Wristlink; the layout gets out of the way
 	var jobs: Array = []
@@ -8608,8 +8855,10 @@ func test_stage_lifts():
 		room.update_near()
 		ok(room.near is Dictionary and str(room.near.kind) == "stage_lift" and int(room.near.k) == k, "standing at stage lift %d selects it" % k)
 	room.interact()
-	ok(room.modal != null and room.modal.has_method("pick"), "E opens the floor picker")
-	ok(_press(room.modal, "L1"), "the picker has a button for the main deck")
+	ok(room.modal != null and room.modal.has_method("floors"), "E opens the floor picker")
+	var main: Array = range(room.modal.rows.size()).filter(func(i): return room.modal.rows[i].num == "1")
+	ok(main.size() == 1 and room.modal.keys.size() == room.modal.rows.size(), "the picker has a key for the main deck")
+	room.modal.keys[main[0]].pressed.emit()
 	var ex_room = ex.node
 	ok(ex_room != room and ex_room.has_method("tower_door") and ex_room.player.p.distance_to(ex_room.shop_entry(ex_room.Items.zone_index("yard"))) < 1.0, "riding down lands you at the shipyard on the main deck")
 	ok(g.sales_hall_enter(), "back into the sales hall")

@@ -1,0 +1,11 @@
+{
+ "name": "vx_wb_knot",
+ "voxel": 1.5,
+ "w": 36,
+ "h": 30,
+ "pad": 1,
+ "depth": 40,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}
