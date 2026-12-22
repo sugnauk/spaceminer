@@ -1050,6 +1050,7 @@ func _process(dt: float):
 	var busy: bool = g.get("scenes") != null and g.scenes.busy()
 	if pfly != null:
 		pfly.step(dt)             # aboard and flying in or out: the site holds still
+	busy = busy or (g.get("entrances") != null and g.entrances.on())      # looking out over a new city
 	if pfly == null and not dead and not leaving and not busy and modal == null:
 		if driving():
 			rover.drive(dt)
@@ -1086,8 +1087,11 @@ func _process(dt: float):
 	var focus: Vector2 = player.p - Vector2(0, (GUN_H + ground_lift(player.p)) * vt) + (aim * 70.0 if player.aim else aim * 24.0)
 	if pfly != null:
 		focus = pfly.focus()
+	var ent = g.get("entrances")
+	if ent != null:
+		focus = ent.city_focus(self, focus)
 	cam = cam.lerp(focus, minf(1.0, dt * 6.0)) if dt > 0.0 else focus
-	world.scale = Vector2(zoom, zoom * sy) * (pfly.zoom_k() if pfly != null else 1.0)
+	world.scale = Vector2(zoom, zoom * sy) * (pfly.zoom_k() if pfly != null else 1.0) * (ent.city_zoom(self) if ent != null else 1.0)
 	var half := vs / world.scale * 0.5
 	ridge_y = -(Gen.BASE_H + Gen.MAX_LV * Gen.LEVEL_H) * Gen.VOX * vt
 	var x0 := float(Gen.EDGE) * T + half.x
