@@ -23,6 +23,10 @@ const Dropships := preload("res://src/planets/dropships.gd")
 const CityGen := preload("res://src/planets/city_gen.gd")
 const CityDepth := preload("res://src/planets/city_depth.gd")
 const WildDepth := preload("res://src/planets/wild_depth.gd")
+const Biomes := preload("res://src/planets/biomes.gd")
+const Flora := preload("res://src/planets/flora.gd")
+const Wildlife := preload("res://src/planets/wildlife.gd")
+const Hunting := preload("res://src/planets/hunting.gd")
 const Lively := preload("res://src/art/lively.gd")
 const Terrain := preload("res://src/planets/terrain.gd")
 const ShipLayout := preload("res://src/stations/ship_layout.gd")
@@ -88,6 +92,8 @@ var rover = null                  # your ground rover here (rover.gd, v0.84), or
 var traffic: Array = []           # v0.94 city spaceport: ships landing, parked, lifting off
 var vehicles: Array = []          # v0.94 fuel trucks and cargo crawlers on the taxiways
 var depth = null                  # cast shadows and what moves: city streets (city_depth.gd), every other site (wild_depth.gd)
+var flora = null                  # what grows here (flora.gd)
+var fauna = null                  # ... and lives here (wildlife.gd)
 var keepers: Array = []           # v0.94 shopkeepers behind the city counters
 var night := {}                   # missions play item 7: a night job's flares and sight (night_ops.gd)
 var ships: Array = []             # ... dropships coming down, sitting, lifting off (dropships.gd)
@@ -141,6 +147,8 @@ func setup(game, o := {}):
 	add_child(world)
 	map.mat_swap = g.sites.capitals.STYLE_MATS.get(str(map.get("style", "meadow")), {}) if g.get("sites") != null else {}
 	terrain = Terrain.new(map, look)
+	flora = Flora.new(self)
+	terrain.live.material.set_shader_parameter("palette", Biomes.palette(map.land))
 	world.add_child(terrain)
 	if str(map.kind) == "city":
 		depth = CityDepth.new(self)
@@ -154,6 +162,8 @@ func setup(game, o := {}):
 	vox = Voxel.new(null)
 	vox.show_behind_parent = false
 	vox.draw_fn = draw_room
+	vox.material.set_shader_parameter("palette", Biomes.palette(map.land))
+	terrain.plants = vox
 	vox.material.set_shader_parameter("sun_dir", look.sun_dir)
 	vox.material.set_shader_parameter("sun_col", look.sun_col)
 	vox.material.set_shader_parameter("sun_power", float(look.sun_power))
@@ -173,6 +183,8 @@ func setup(game, o := {}):
 	if str(map.get("district", "")) == "show":
 		vox.material.set_shader_parameter("livery_from", int(PAINT_SLOTS[0]))
 	generate()
+	flora.build()
+	fauna = Wildlife.new(self)
 	if depth != null:
 		vox.view_tan = tan(deg_to_rad(VIEW_DEG))
 		depth.build()
@@ -225,6 +237,10 @@ func setup(game, o := {}):
 	calm = "--surface-calm" in args
 	cam = player.p
 	started = true
+	# your gear, if you went down here on this contract
+	if g.get("loadout") != null and str(mission.get("id", "")) != "":
+		for b in g.loadout.boxes_for(str(mission.id)):
+			drops.append({"p": Vector2(float(b.p[0]), float(b.p[1])), "items": b.items, "kind": "box", "box": b, "name": "Body box"})
 	# v0.181 down through the clouds: fly the final approach onto your pad here
 	var ld = g.get("landing")
 	if ld != null and bool(ld.get("fly_in")):
@@ -438,6 +454,7 @@ func site_look() -> Dictionary:
 		"anomalous": {"zenith": Color(0.08, 0.01, 0.08), "haze": Color(0.26, 0.08, 0.22), "rock_tint": Color(0.98, 0.84, 1.04)},
 	}
 	lk.merge(tints.get(str(site.get("ptype", "")), {}), true)
+	lk.merge(map.land.get("look", {}), true)
 	return lk
 
 ## v0.153 cosy lighting in the capitals (src/art/interior_light.gd): every
@@ -667,6 +684,8 @@ func generate():
 		# over the site's trouble spots, with the tier's share of heavies,
 		# snipers and drones
 		n_extra = tier * 2 + maxi(0, tier - 3) * 2     # Veteran and Elite bring a crowd
+	if str(contract.get("type", "")) == "hunt":
+		hostile = false             # the animals have the place to themselves (hunting.gd)
 	if hostile:
 		for f in map.foes:
 			spawn_enemy(f.p, int(f.room), "?" if not contract.is_empty() else "")
@@ -695,6 +714,8 @@ func generate():
 				s.done = false
 		"clear":
 			objective = {"kind": "clear", "p": map.focus, "done": false, "taken": false}
+		"hunt":
+			objective = {"kind": "hunt", "p": map.focus, "done": false, "taken": false}
 		_:
 			objective = {"kind": "none", "p": map.focus, "done": true, "taken": false}
 	# v0.83 your outpost: raiders on the plot are the fight
@@ -985,7 +1006,9 @@ func step_ok(from: Vector2, to: Vector2, r: float) -> bool:
 
 ## On foot (everyone): a blizzard drags at your boots (weather.gd).
 func move(p: Vector2, step: Vector2, r: float) -> Vector2:
-	return _move(p, step * Weather.walk_mult(str(wx.kind), float(wx.strength)), r)
+	p = _move(p, step * Weather.walk_mult(str(wx.kind), float(wx.strength)), r)
+	var q: Vector2 = flora.nudge(p, r)          # round the trunks
+	return q if q == p or (not blocked(q, r) and step_ok(p, q, r)) else p
 
 func _move(p: Vector2, step: Vector2, r: float) -> Vector2:
 	var nx := p + Vector2(step.x, 0)
@@ -1035,6 +1058,7 @@ func _process(dt: float):
 	step_bullets(dt)
 	step_nades(dt)
 	step_npcs(dt)
+	fauna.step(dt)
 	if not calm:
 		_traffic_step(dt)
 	step_crew(dt)
@@ -1076,6 +1100,9 @@ func _process(dt: float):
 	sm.set_shader_parameter("cam_x", cam.x)
 	sm.set_shader_parameter("t", t)
 	vox.view_tan = vt
+	# a crown between you and the camera thins out
+	vox.xray_k = FootZoom.xray(vox.xray_k, flora.hiding, dt)
+	vox.xray_p = player.p - Vector2(0, ground_lift(player.p) * vt)
 	_weather_step()
 	terrain.update(view_rect, world.scale, vt)
 	vox.queue_redraw()
@@ -1125,6 +1152,20 @@ func fire() -> bool:
 			g.notify("%s is a no-fire zone: weapons are locked" % str(site.name), Color("#ffb347"))
 		return false
 	return super.fire()
+
+func wild_shot(b: Dictionary, q: Vector2):
+	if fauna.hunt != null:
+		fauna.hunt.shot(b, q)
+
+func wild_hit(p: Vector2, q: Vector2) -> bool:
+	return fauna.hunt != null and not fauna.hunt.on_line(p, q).is_empty()
+
+func wild_melee() -> bool:
+	return fauna.hunt != null and fauna.hunt.swing(float(MELEE.r), float(MELEE.arc), float(MELEE.dmg) * (1.0 + g.personal.food_buff("dmg")))
+
+func wild_blast(p: Vector2, r: float, dmg: float):
+	if fauna.hunt != null:
+		fauna.hunt.blast(p, r, dmg)
 
 func grenade() -> bool:
 	if driving():
@@ -1311,6 +1352,8 @@ func check_objective():
 				if not s.done:
 					left += 1
 			objective.done = left <= 1 and _box_done()
+		"hunt":
+			objective.done = fauna.hunt.check()
 	if objective.done:
 		g.audio.play("contract", Vector2.ZERO)
 		if bool(objective.get("raid", false)) and claim_wi >= 0:
@@ -1337,6 +1380,8 @@ func objective_text() -> String:
 			return "Clear %s: %d hostiles left" % [str(site.name), alive()]
 		"bounty":
 			return "Take down %s" % str(contract.get("boss", "the boss"))
+		"hunt":
+			return fauna.hunt.text()
 		"rescue":
 			return "Walk the survivors back to your ship" if crew.following else "Find the survivors (%s to help them up)" % g.controls.prompt("interact")
 		"salvage":
@@ -1394,6 +1439,11 @@ func update_near():
 		near = {"kind": "sf_survivor", "at": crew.p}
 		prompt = g.controls.prompt("interact") + " Help the survivors up"
 		return
+	for d in drops:
+		if p.distance_to(d.p) < 32.0 and not (d.items as Array).is_empty():
+			near = {"kind": "drop", "d": d, "at": d.p}
+			prompt = g.controls.prompt("interact") + (" Open your body box" if d.kind == "box" else " Skin %s" % str(d.who) if d.has("an") else " Search the body")
+			return
 	var fl: Dictionary = g.dropped.in_reach() if g.get("dropped") != null else {}
 	if not fl.is_empty():
 		near = {"kind": "floor", "it": fl, "at": g.dropped.pos(fl)}
@@ -1436,6 +1486,11 @@ func interact():
 			use_stand(near.s)
 		"sf_crate":
 			open_crate(near.c)
+		"drop":
+			var dr: Dictionary = near.d
+			if dr.has("an"):
+				g.audio.play("skin", Vector2.ZERO)
+			acts.then(0.35, func(): open_drop(dr))
 		"floor":
 			if g.dropped.take(near.it) > 0 and str(near.it.k).begins_with("gun:"):
 				swapped()
@@ -1595,6 +1650,8 @@ func leave():
 		var rn: String = g.sites.kit.recover()
 		if rn != "":
 			g.notify(rn, Color("#a7e2d6"))
+	if str(contract.get("type", "")) == "hunt" and objective.done and not fauna.hunt.hand_over():
+		objective.done = false        # sold or dropped some of the hides since
 	if not contract.is_empty() and objective.done:
 		if not loot_log.is_empty():
 			note = " · loot: " + ", ".join(loot_log.slice(0, 4))
@@ -1635,6 +1692,18 @@ func draw_room(v):
 			v.add_light(s.p, 10.0 + ground_lift(s.p), 50.0, Color(1.0, 0.75, 0.3) if str(s.kind) == "part" else Color(1.0, 0.3, 0.2), 0.5 + 0.3 * sin(t * 4.0))
 	if g.get("dropped") != null:
 		g.dropped.draw(v, floor_area(), ground_lift, near.get("it") if near is Dictionary else null, visible_at)
+	for d in drops:
+		if visible_at(d.p, 40.0):
+			var lit: bool = near is Dictionary and near.has("d") and is_same(near.d, d)
+			if d.has("an"):
+				Hunting.draw_body(self, v, d, lit)
+			elif not (d.items as Array).is_empty():
+				var gz := ground_lift(d.p)
+				if d.kind == "box":
+					v.put("vx_int_body_box", d.p, 0.0, 1.0, Color(0, 0, 0.3 if lit else 0.0, 1), gz, d.p.y)
+				else:
+					v.put("vx_int_loot_drop", d.p + Vector2(10, 7), 0.5, 0.65, Color(0, 0, 0.3 if lit else 0.0, 1), gz, d.p.y - 2.0)
+				v.add_light(d.p, 12.0 + gz, 40.0, Color(0.3, 1.0, 0.9) if d.kind == "box" else Color(1.0, 0.75, 0.3), 0.5)
 	for c in crates:
 		if visible_at(c.p, 40.0):
 			v.put(acts.crate_model(c), c.p, 0.0, 1.0 if not c.rare else 1.3, Color(0, 0, 0.3 if near is Dictionary and near.get("c") == c else 0.0, 1), ground_lift(c.p), c.p.y)
@@ -1663,6 +1732,8 @@ func draw_room(v):
 	_traffic_draw(v)
 	if depth != null:
 		depth.draw(v)
+	flora.draw(v)
+	fauna.draw(v)
 	if rover != null:
 		rover.draw(v)
 	for e in enemies:
@@ -1735,6 +1806,7 @@ func _shadow(p: Vector2, r: float, a := 1.0):
 func draw_shade():
 	if depth != null:
 		depth.shade(shade)
+	fauna.shade()
 	for o in ore_nodes:
 		if visible_at(o.p, 30.0):
 			_shadow(o.p, 22.0 if o.big else 15.0, 0.7)
@@ -1778,6 +1850,8 @@ func draw_fx():
 			var top: Vector2 = e.p + Vector2(-10, -(40.0 + ground_lift(e.p)) * vt - 6.0)
 			fx_node.draw_rect(Rect2(top, Vector2(20, 2.5)), Color(0, 0, 0, 0.6))
 			fx_node.draw_rect(Rect2(top, Vector2(20.0 * float(e.hp) / float(e.max_hp), 2.5)), Color(1.0, 0.3, 0.2))
+	if fauna.hunt != null:
+		fauna.hunt.bars(fx_node, vt)
 	# the pad ring under your ship's ramp, so you can always find the way home
 	var rl := Vector2(0, -ground_lift(ramp_p) * vt)
 	fx_node.draw_arc(ramp_p + rl, 16.0 + sin(t * 3.0) * 1.5, 0.0, TAU, 40, Color(0.45, 0.9, 1.0, 0.55), 1.2)

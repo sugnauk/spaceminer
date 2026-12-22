@@ -197,6 +197,12 @@ func put_tex(t: Texture2D, pos: Vector2, angle: float, scale := 1.0, tint := Col
 	var p := pos - Vector2(0, lift * view_tan)
 	queue.append([float(order) if order != null else pos.y, t, p, angle, scale, tint, zmax, map_w, disc])
 
+## A ready-made picture of a model (planets/flora.gd draws its plants once
+## each), in with the models by the same order. rect: where it goes, world
+## units; src: its texels in t; front: it may hide the player (xray_*).
+func put_picture(t: Texture2D, rect: Rect2, src: Rect2, order: float, front := false):
+	queue.append([order, t, rect, 0.0, 1.0, Color(1.0 if front else 0.0, 0, 0, 1), 0.0, -1.0, src])
+
 ## Ground pass: drawn before everything else, grouped by texture so quads
 ## that share a texture go out in one draw call. Used for rocks when zoomed
 ## out, where their exact overlap order cannot be seen.
@@ -225,8 +231,12 @@ func _flush():
 		if t != last:
 			switches += 1
 			last = t
-		var scale: float = q[4]
 		var tint: Color = q[5]
+		if q[2] is Rect2:
+			draw_set_transform(Vector2.ZERO)
+			draw_texture_rect_region(t, q[2], q[8], tint)
+			continue
+		var scale: float = q[4]
 		var zmax: float = minf(q[6], 255.0)
 		var ts := t.get_size()
 		if q[7] > 0.0:

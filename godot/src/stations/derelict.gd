@@ -1426,6 +1426,7 @@ func explode(p: Vector2, by_player: bool, r: float = NADE.r, dmg: float = NADE.d
 			if e.state == "patrol":
 				e.state = "fight"
 			hurt_enemy(e, dmg * (1.0 - 0.6 * dd / r) * (1.0 if by_player else 0.5), p, true)
+	wild_blast(p, r, dmg)
 	var pd: float = player.p.distance_to(p)
 	if pd < r and los(p, player.p):
 		hurt_player(dmg * (1.0 - 0.6 * pd / r) * (NADE_SELF if by_player else 0.6), p, true)
@@ -1433,6 +1434,20 @@ func explode(p: Vector2, by_player: bool, r: float = NADE.r, dmg: float = NADE.d
 		if not a.down and a.p.distance_to(p) < r and los(p, a.p):
 			hurt_ally(a, dmg * 0.3, p)
 	alert_near(p, hear_r() * 1.3)
+
+## Animals on open ground (planets/hunting.gd through surface.gd): a shot of
+## yours crossing one, a round that should burst on one, a strike, a blast.
+func wild_shot(_b: Dictionary, _q: Vector2):
+	pass
+
+func wild_hit(_p: Vector2, _q: Vector2) -> bool:
+	return false
+
+func wild_melee() -> bool:
+	return false
+
+func wild_blast(_p: Vector2, _r: float, _dmg: float):
+	pass
 
 ## A quick strike in front of you.
 func melee() -> bool:
@@ -1459,6 +1474,7 @@ func melee() -> bool:
 		e.p = move(e.p, d.normalized() * float(MELEE.push), 6.0) if not flies(e) else fly(e.p, d.normalized() * float(MELEE.push))
 		hurt_enemy(e, dmg, player.p, true)
 		sparks.append({"p": e.p, "t": 0.25, "col": Color(1.0, 0.9, 0.6)})
+	hit = wild_melee() or hit
 	acts.struck(aim.angle(), hit)
 	if hit:
 		shake = maxf(shake, 0.35)
@@ -2006,6 +2022,7 @@ func step_bullets(dt: float):
 				if not e.dead and Geometry2D.get_closest_point_to_segment(e.p, b.p, np).distance_to(e.p) < 10.0:
 					hit_body = true
 					break
+			hit_body = hit_body or wild_hit(b.p, np)
 			if float(b.life) <= 0.0 or hit_body or not los(b.p, np):
 				explode(b.p if not los(b.p, np) else np, true, float(b.blast), float(b.dmg))
 				b.life = -1.0
@@ -2059,6 +2076,8 @@ func step_bullets(dt: float):
 					else:
 						b.life = -1.0
 					break
+			if float(b.life) > 0.0:
+				wild_shot(b, np)
 		else:
 			if b.has("rv"):
 				for e2 in enemies:
@@ -2768,7 +2787,7 @@ func open_drop(d: Dictionary):
 	if d.kind == "box":
 		open_loot("YOUR BODY BOX", "Everything you had on you when you went down. Put it back on, or take it piece by piece.", d.items, Callable(), {"box": d.box})
 	else:
-		open_loot(str(d.get("name", "Body")).to_upper(), "Search them for anything useful.", d.items)
+		open_loot(str(d.get("name", "Body")).to_upper(), str(d.get("hint", "Search them for anything useful.")), d.items)
 
 func open_loot(title: String, sub: String, items: Array, on_close := Callable(), o := {}):
 	close_loot()

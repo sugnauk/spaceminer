@@ -592,6 +592,50 @@ def f_sunroot_cakes():
     return m
 
 
+def f_huntroast():
+    """Hunter's roast: a haunch on the bone, carved, on a wooden board."""
+    m = model()
+    disc(m, 0, 0, 10.4, 0, 1.6, "wood_warm")
+    put(m, (rad(0, 0) < 10.4) & (rad(0, 0) > 9.2) & (Z < 1.6), "bark2")
+    ball(m, 1.0, -1.0, 5.4, 5.6, "fabric_rust", h=4.2)
+    ball(m, -1.6, 2.0, 5.0, 4.4, "rust", h=3.6)
+    put(m, (np.hypot(X - 1.0, Y + 1.0) < 5.4) & (Z > 7.6) & (np.floor(X + Y) % 3 == 0), "wood_warm2", only_solid=True)
+    rod(m, (3.6, -4.4, 6.0), (7.6, -8.4, 9.6), 1.0, "ivory")
+    ball(m, 8.0, -9.2, 10.2, 1.4, "ivory")
+    ball(m, 8.8, -8.0, 10.0, 1.3, "ivory")
+    for k in range(3):                                      # slices fallen from the cut end
+        y = 5.4 + k * 1.5
+        d = np.hypot(X + 3.0, (Z - 3.2) * 1.2)
+        put(m, (d < 3.0) & (np.abs(Y - y) < 0.55), "rust2")
+        put(m, (d < 2.2) & (np.abs(Y - y) < 0.55), "fabric_rust")
+    for x, y in ((-7, -3), (-6, -6), (7, 4), (5, 7)):
+        ball(m, x, y, 2.6, 1.5, "ochre2")
+        ball(m, x + 1.2, y - 1.4, 2.2, 1.0, "leaf3")
+    return m
+
+
+def f_gamestew():
+    """Trapper's stew: an iron camp pot on its legs, dark gravy and roots."""
+    m = model()
+    for z in range(2, 11):
+        r = 8.6 * math.sqrt(max(0.1, 1 - ((z - 6.6) / 8.2) ** 2))
+        disc(m, 0, 0, r, z, z + 1, "war_gun2")
+    disc(m, 0, 0, 7.2, 9, 11, None)
+    disc(m, 0, 0, 7.2, 9, 10, "wood_warm2")
+    put(m, (rad(0, 0) < 8.9) & (rad(0, 0) > 7.2) & (Z > 10) & (Z < 12), "war_gun")
+    for a in (0.6, 2.7, 4.8):
+        rod(m, (6.0 * math.cos(a), 6.0 * math.sin(a), 3), (7.6 * math.cos(a), 7.6 * math.sin(a), 0), 0.9, "war_gun")
+    rnd = np.random.RandomState(11)
+    cols = ("fabric_rust", "orange", "rust", "ochre2", "leaf3", "fabric_rust")
+    for i in range(22):
+        a, r = rnd.rand() * math.tau, 6.0 * math.sqrt(rnd.rand())
+        ball(m, r * math.cos(a), r * math.sin(a), 10.0, 1.1 + 0.4 * rnd.rand(), cols[i % len(cols)])
+    for k in range(13):                                     # the bail handle
+        a = math.pi * k / 12
+        ball(m, 0, 8.6 * math.cos(a), 11 + 6.4 * math.sin(a), 0.8, "steel")
+    return m
+
+
 FOODS = {k[2:]: f for k, f in list(globals().items()) if k.startswith("f_")}
 
 

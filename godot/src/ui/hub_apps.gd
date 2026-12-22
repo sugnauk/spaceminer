@@ -678,7 +678,7 @@ func _bp_card(grp: Array, w: float) -> PanelContainer:
 			next = b
 	var b0: Dictionary = best if not best.is_empty() else grp[0]
 	var kind := str(b0.kind)
-	var ic := str({"mod": BP_ICONS.get(str(b0.get("stat", "")), "module"), "weapon": "gun", "munition": "mag", "meal": "food"}.get(kind, "module"))
+	var ic := str({"mod": BP_ICONS.get(str(b0.get("stat", "")), "module"), "weapon": "gun", "munition": "mag", "hide": "hide", "meal": "food"}.get(kind, "module"))
 	var owned := not best.is_empty()
 	var d := {"icon": ic, "dim": not owned, "col": Style.CYAN if owned else Style.STEEL_LIGHT, "title": str(b0.name).get_slice(" Mk ", 0), "sub": str(b0.get("desc", ""))}
 	if grp.size() == 1:
@@ -691,7 +691,7 @@ func _bp_card(grp: Array, w: float) -> PanelContainer:
 		d.chips = chips
 	d.lines = []
 	if owned:
-		d.lines.append(["Needs " + (cr.ing_short(best) if kind == "meal" else cr.short_text(cr.mats_for(best))), Style.TEXT])
+		d.lines.append(["Needs " + (cr.ing_short(best) if kind in ["meal", "hide"] else cr.short_text(cr.mats_for(best))), Style.TEXT])
 	if not next.is_empty():
 		d.lines.append(["%s: %s" % ["Find it" if grp.size() == 1 else "Mk %s" % "I".repeat(int(next.mk)), cr.source_text(next)], Style.GOLD.darkened(0.15)])
 	return Page.card(ui, w, d)
