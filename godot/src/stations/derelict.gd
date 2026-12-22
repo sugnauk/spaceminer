@@ -1232,6 +1232,7 @@ func roll():
 ## when the reload ends, a part-used magazine kept for the next one. With
 ## nothing left the gun runs dry.
 func reload():
+	tricks.reload()
 	if float(player.reload) > 0.0 or int(player.ammo) >= int(stats().mag) or stats().has("regrow"):
 		return
 	var gk := str(g.personal.gun().get("key", ""))
@@ -1630,7 +1631,7 @@ func hurt_player(dmg: float, from: Vector2, air := false):
 		return
 	if g.get("devmode") != null and g.devmode.god():
 		return                     # developer mode god mode
-	dmg *= (1.0 if air else cover_mult(player.p, from)) * (1.0 - g.personal.damage_cut()) * tricks.guard()
+	dmg *= (1.0 if air else cover_mult(player.p, from)) * (1.0 - g.personal.damage_cut()) * (1.0 if air else tricks.guard(from))
 	player.since_hit = 0.0
 	var sh: float = minf(float(player.shield), dmg)
 	if sh > 0.0:
@@ -1711,6 +1712,8 @@ func target_of(e: Dictionary) -> Dictionary:
 
 func step_enemy(e: Dictionary, dt: float):
 	e.hit = maxf(0.0, float(e.hit) - dt * 4.0)
+	if tricks.frozen(e):
+		return                                 # frozen solid (gun_tricks.gd counts it down)
 	if float(e.get("shocked", 0.0)) > 0.0:
 		e.shocked = float(e.shocked) - dt      # a shock grenade: stunned, turrets too
 		e.snipe = 0.0

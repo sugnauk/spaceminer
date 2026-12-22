@@ -1,10 +1,10 @@
 {
  "name": "vx_chr_gunback2_sapper",
  "voxel": 1.5,
- "w": 58,
+ "w": 34,
  "h": 42,
  "pad": 1,
- "depth": 56,
+ "depth": 52,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},

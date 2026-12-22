@@ -116,6 +116,9 @@ const LIMITS := {"collect": [3, 0.05], "break": [4, 0.06], "break_big": [3, 0.1]
 	"gun_jade": [4, 0.04], "gun_odds": [2, 0.2], "gun_dragon": [2, 0.2], "gun_hush": [3, 0.05], "gun_patter": [5, 0.03], "gun_hex": [2, 0.08],
 	"gun_bow": [2, 0.1], "gun_night": [2, 0.08], "gun_lucky": [2, 0.05], "gun_catch": [2, 0.05], "gun_clang": [2, 0.08], "gun_mark": [2, 0.1],
 	"gun_nail": [2, 0.08], "gun_pop": [2, 0.06], "gun_gulp": [1, 0.2], "gun_fade": [1, 0.3], "gun_curse": [2, 0.12],
+	"gun_knuckle": [3, 0.06], "gun_warhound": [4, 0.05], "gun_ironclad": [2, 0.2], "gun_rockets": [2, 0.2], "gun_weld": [3, 0.1], "gun_ram": [2, 0.2],
+	"gun_wind": [1, 0.3], "gun_sapper": [2, 0.1], "gun_volt": [4, 0.04], "gun_echo": [4, 0.05], "gun_frost": [3, 0.12], "gun_prism": [2, 0.15],
+	"gun_coil": [3, 0.08], "gun_duel": [2, 0.1], "gun_verdict": [4, 0.04], "gun_gavel": [2, 0.2], "gun_jar": [4, 0.04], "gun_ice": [2, 0.15],
 	"foe_light": [3, 0.05], "foe_smg": [3, 0.05], "foe_rifle": [3, 0.05], "foe_shotgun": [2, 0.1], "foe_dmr": [2, 0.15],
 	"foot_hit": [2, 0.05], "foot_squelch": [2, 0.05], "foot_kill": [2, 0.08], "foot_ward": [2, 0.06], "foot_hurt": [2, 0.09],
 	"foot_wall": [2, 0.07], "foot_ricochet": [1, 0.35], "foot_whizz": [2, 0.09], "mag_out": [1, 0.1], "mag_in": [1, 0.1], "bolt": [1, 0.1], "dry": [1, 0.05],
@@ -150,6 +153,8 @@ func _ready():
 		"gun_spit", "gun_needle", "gun_bone", "gun_grub", "gun_maw", "gun_royal", "gun_king", "gun_kings", "gun_jade", "gun_odds", "gun_dragon",
 		"gun_hush", "gun_patter", "gun_hex", "gun_bow", "gun_night",
 		"gun_lucky", "gun_catch", "gun_clang", "gun_mark", "gun_nail", "gun_pop", "gun_gulp", "gun_fade", "gun_curse",
+		"gun_knuckle", "gun_warhound", "gun_ironclad", "gun_rockets", "gun_weld", "gun_ram", "gun_wind", "gun_sapper",
+		"gun_volt", "gun_echo", "gun_frost", "gun_prism", "gun_coil", "gun_duel", "gun_verdict", "gun_gavel", "gun_jar", "gun_ice",
 		# on-foot fights (onfoot/gun_feel.gd)
 		"foe_light", "foe_smg", "foe_rifle", "foe_shotgun", "foe_dmr", "foot_hit", "foot_squelch", "foot_kill", "foot_ward", "foot_hurt",
 		"foot_wall", "foot_ricochet", "foot_whizz", "mag_out", "mag_in", "bolt", "dry",
