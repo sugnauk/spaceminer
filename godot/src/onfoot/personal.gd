@@ -248,6 +248,9 @@ const FOODS := {
 	"habstew": {"name": "Hab stew", "price": 0, "stam": 100.0, "mins": 40.0, "local": true, "meal": true, "heal": 60.0, "cut": 0.10},
 	"navbreakfast": {"name": "Navigator's breakfast", "price": 0, "stam": 50.0, "mins": 35.0, "local": true, "meal": true, "spd": 0.15},
 	"brawler": {"name": "Brawler's feast", "price": 0, "stam": 100.0, "mins": 30.0, "local": true, "meal": true, "dmg": 0.15},
+	# ... from game meat (src/planets/hunting.gd)
+	"huntroast": {"name": "Hunter's roast", "price": 0, "stam": 100.0, "mins": 40.0, "local": true, "meal": true, "dmg": 0.12, "heal": 50.0},
+	"gamestew": {"name": "Trapper's stew", "price": 0, "stam": 90.0, "mins": 45.0, "local": true, "meal": true, "cut": 0.08, "spd": 0.06},
 }
 ## Shops stage 3: stamina on foot. Sprinting and dodge rolls spend it and
 ## it comes back on its own: to STAMINA_MAX and quickly while you're fed,

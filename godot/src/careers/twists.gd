@@ -42,6 +42,7 @@ const FOOT := {
 const SURFACE := {
 	"clear": ["reinforce", "rival", "distress"], "bounty": ["flee", "reinforce", "rival"],
 	"rescue": ["reinforce", "rival", "distress"], "salvage": ["rival", "reinforce", "distress"],
+	"hunt": ["rival", "distress"],
 }
 const NAMES := {"reinforce": "Reinforcements", "rival": "Rival crew", "flee": "The target ran", "distress": "Distress call"}
 

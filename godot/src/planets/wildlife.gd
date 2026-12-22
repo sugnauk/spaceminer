@@ -6,15 +6,17 @@ extends RefCounted
 ## swim the streams; cats walk the capitals. Which animals live where is the
 ## biome's (biomes.gd: herds, birds, air, fish).
 ##
-## Nothing here can be shot, hunted or looted, blocks anyone's way or touches
-## a save. Own random numbers. Only what is near the view moves, and reduced
-## motion leaves out what flies and drifts.
+## Out in the wild they are game too: hunting.gd gives them health, a temper
+## and a body to search. Nothing here blocks anyone's way or touches a save.
+## Own random numbers. Only what is near the view moves, and reduced motion
+## leaves out what flies and drifts.
 ##
 ## Models: art/voxel/pipeline/fauna.py: vx_an_<name> standing, _e head down,
-## _w0.._w3 walking or flapping.
+## _w0.._w3 walking or flapping, _d dead.
 
 const Gen := preload("res://src/planets/surface_gen.gd")
 const Lively := preload("res://src/art/lively.gd")
+const Hunting := preload("res://src/planets/hunting.gd")
 const T := 24.0
 ## walk and run speed (world units a second), how close you get before it
 ## bolts, world units a walk frame, shadow radius, hop height, body radius
@@ -23,6 +25,7 @@ const SPEC := {
 	"tapir": [15.0, 95.0, 95.0, 5.0, 14.0, 0.0, 9.0], "hopper": [26.0, 125.0, 95.0, 5.0, 6.0, 6.0, 4.0], "lizard": [22.0, 115.0, 75.0, 3.5, 6.0, 0.0, 4.0],
 	"crab": [16.0, 80.0, 70.0, 3.0, 6.0, 0.0, 4.0], "beetle": [12.0, 55.0, 55.0, 3.0, 8.0, 0.0, 5.0], "snail": [4.0, 6.0, 20.0, 2.0, 7.0, 0.0, 4.0],
 	"frog": [20.0, 95.0, 65.0, 5.0, 5.0, 9.0, 3.0], "waddler": [11.0, 34.0, 50.0, 3.0, 7.0, 0.0, 4.0], "cat": [22.0, 110.0, 24.0, 4.0, 6.0, 0.0, 4.0],
+	"stalker": [26.0, 142.0, 0.0, 7.0, 13.0, 0.0, 8.0], "ravager": [18.0, 116.0, 0.0, 7.0, 20.0, 0.0, 13.0],
 	"bird": [9.0, 9.0, 72.0, 2.5, 4.0, 0.0, 3.0]}
 ## Drawn this big (1 = as modelled).
 const SIZE := {"beetle": 0.62, "frog": 0.6, "crab": 0.62, "waddler": 0.7, "lizard": 0.8, "snail": 0.7, "bird": 0.8, "hopper": 0.85, "moth": 0.7, "jelly": 0.85, "fish": 0.75}
@@ -41,6 +44,7 @@ var fish: Array = []             # {run, u, v, ph}
 var flock := {}                  # birds passing high overhead
 var threats: Array = []          # this frame: [point, reach]
 var shots := 0
+var hunt = null                  # hunting.gd, null where weapons are locked
 
 func _init(scene):
 	sc = scene
@@ -50,6 +54,8 @@ func _init(scene):
 		_city()
 	else:
 		_country()
+		if not sc.nofire:
+			hunt = Hunting.new(self)
 
 func _country():
 	for h in land.herds:
@@ -138,7 +144,7 @@ func step(dt: float):
 	for b in sc.blasts:
 		threats.append([b.p, NOISE * 1.6])
 	for a in beasts:
-		if sc.visible_at(a.p, KEEP):
+		if sc.visible_at(a.p, KEEP) and (hunt == null or not hunt.step(a, minf(dt, 0.1))):
 			_step(a, minf(dt, 0.1))
 
 func _scare(a: Dictionary, reach: float) -> Vector2:
@@ -154,7 +160,7 @@ func _step(a: Dictionary, dt: float):
 	if float(a.fly) > 0.0:
 		_fly(a, dt)
 		return
-	var away := _scare(a, sp[2])
+	var away := _scare(a, sp[2]) if a.get("temper", "") != "hunter" else Vector2.ZERO
 	if away != Vector2.ZERO:
 		if a.kind == "bird":
 			a.fly = rng.randf_range(7.0, 13.0)
@@ -266,7 +272,9 @@ func draw(v):
 		if sc.visible_at(a.p, 40.0 + a.z):
 			var hop: float = absf(sin(a.walk * PI * 0.5)) * SPEC[a.kind][5] if a.going else 0.0
 			var gz: float = sc.ground_lift(a.p)
-			v.put(_ready(v, frame(a), a), a.p, a.face, a.k, Color(0, 0, 0, 1), gz + hop + a.z, a.p.y + 0.05 + a.z)
+			v.put(_ready(v, frame(a), a), a.p, a.face, a.k, Color(0, 0, 0.45 * a.get("flash", 0.0), 1), gz + hop + a.z, a.p.y + 0.05 + a.z)
+			if a.get("alpha", false):
+				v.add_light(a.p, gz + 16.0, 60.0, Color(1.0, 0.7, 0.3), 0.45)
 	for f in fish:
 		var at := _swim(f)
 		if sc.visible_at(at[0], 30.0):

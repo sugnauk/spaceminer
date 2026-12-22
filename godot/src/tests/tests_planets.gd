@@ -692,6 +692,7 @@ class Meadow extends RefCounted:
 	var pfly = null
 	var dead := false
 	var calm := false
+	var nofire := true
 	var t := 0.0
 	func visible_at(_p, _r): return true
 	func blocked(p, _r): return Gen.blocked_tile(map, Gen.tile_of(p))
