@@ -924,6 +924,7 @@ func fail(o: Dictionary, why: String):
 	g.S.contracts.failed = int(g.S.contracts.get("failed", 0)) + 1
 	if g.get("brief") != null:
 		g.brief.on_fail(o, why)
+	g.audio.score.job(false)
 	g.notify("Mission failed for %s: %s" % [g.economy.poster_name(o), why], Color("#ff6b4a"))
 
 ## Every frame on the current planet, with the player's position.
