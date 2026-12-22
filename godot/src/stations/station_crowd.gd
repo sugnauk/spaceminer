@@ -895,4 +895,4 @@ func _draw_suited(v, n: Dictionary, p: Vector2, face: float, bz: float, order: f
 		Cloth.torso(v, lk, str(lk.torso), p, face, tn, hz, order, pose, Cloth.FREE, bz)
 		Personal.put_arms(v, str(lk.torso), pose, p, face, tn, bz, order + 0.0012)
 	v.put("vx_chr_head_" + str(lk.head), p, face, 1.0, room.tint(int(lk.skin)), hz, order + 0.002)
-	v.put("vx_chr_helmet_" + str(lk.helmet), p, face, 1.0, tn, hz, order + 0.003)
+	Cloth.topped(v, lk, "vx_chr_helmet_" + str(lk.helmet), "helm_" + str(lk.helmet), p, face, tn, hz, order + 0.003)

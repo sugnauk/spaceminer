@@ -87,7 +87,7 @@ func _step(c: Dictionary, t: float, dt: float):
 
 func _look(torso: String, pack: String, gun: bool, gl: Array = []) -> Dictionary:
 	var suit: bool = Personal.Suits.SETS.has(torso)
-	return {"torso": torso, "legs": torso if suit else "slacks", "helmet": torso if suit else "", "pack": pack, "head": "round", "hair": "", "guns": [{"key": "rifle"}] if gun else gl, "gun": -1, "suit_col": 0}
+	return {"torso": torso, "legs": torso if suit else "slacks", "helmet": torso if suit else ("cavalier" if torso == "coat" else ""), "pack": pack, "head": "round", "hair": "", "guns": [{"key": "rifle"}] if gun else gl, "gun": -1, "suit_col": 0}
 
 ## What someone on a carry_sheet.gd has on.
 func _dress(_c: Dictionary) -> Dictionary:

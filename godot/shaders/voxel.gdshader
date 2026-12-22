@@ -180,8 +180,31 @@ int vox(sampler2D tex, ivec2 c, int z, ivec2 size) {
 // cape hangs now. Table: depth, side edges, split; ripple phase, ripple
 // width, the way down the screen; then for every z two texels: shift back at either edge, shift across
 // at either edge; source row, ripple height, reach to the row below.
+//
+// Split 2: a feather or a flag, held at one end, bending more the further out.
+// ripple width is then its flutter, and the next two texels are where it is
+// held and one over its length, then how far its tip has bent and whether it
+// is held at a point (1) or all along an upright pole (0).
+int plume_vox(sampler2D tex, ivec2 c, int z, ivec2 size, int row, vec4 h1) {
+	int still = vox(tex, c, z, size);
+	if (still == 239) return still;                    // what it is on, in the way
+	vec4 at = texelFetch(cloths, ivec2(2, row), 0);
+	vec4 bend = texelFetch(cloths, ivec2(3, row), 0);
+	vec3 p = vec3(vec2(c), float(z)) + 0.5;
+	vec3 q = p;
+	for (int i = 0; i < 2; i++) {
+		float s = clamp(length((q - at.xyz) * vec3(1.0, 1.0, bend.w)) * at.w, 0.0, 1.0);
+		vec3 d = bend.xyz * s * sqrt(s);
+		d.y += h1.y * s * sin(h1.x - s * 4.5);
+		q = p - d;
+	}
+	int m = vox(tex, ivec2(floor(q.xy)), int(floor(q.z)), size);
+	return m == 239 ? 0 : m;
+}
+
 int cloth_vox(sampler2D tex, ivec2 c, int z, ivec2 size, int row, vec4 h0, vec4 h1) {
 	if (z < 0 || z >= int(h0.x) || abs(c.x) > 128 || abs(c.y) > 128) return 0;
+	if (h0.w > 1.5) return plume_vox(tex, c, z, size, row, h1);
 	vec4 b = texelFetch(cloths, ivec2(3 + z * 2, row), 0);
 	if (b.x < 0.0) return 0;
 	vec4 a = texelFetch(cloths, ivec2(2 + z * 2, row), 0);
@@ -429,7 +452,7 @@ void fragment() {
 			h = max(hz, 1.0);
 			// the folds: light on the crests, dark in the hollows
 			vec4 cb = texelFetch(cloths, ivec2(3 + clamp(int(hz - 0.01), 0, int(zmax) - 1) * 2, crow), 0);
-			ao = 0.72 - 0.26 * min(cb.y, 1.0) * sin((float(c.y) + 0.5) * c1.y + c1.x - cb.x * 0.35);
+			ao = c0.w > 1.5 ? 0.9 : 0.72 - 0.26 * min(cb.y, 1.0) * sin((float(c.y) + 0.5) * c1.y + c1.x - cb.x * 0.35);
 		} else if (hz < h - 0.5) { h = hz; ao *= 0.8; }     // a lower top, under an overhang
 	} else if (side && ((mat >= 33 && mat <= 38) || (mat >= 240 && mat != 244 && !blocky && hz < h - 3.0))) {
 		// rock sides: strata from the rock tones, under any ore at the top

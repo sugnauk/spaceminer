@@ -319,7 +319,7 @@ def aegis_helm(m, d):
     put(m, (q < 2.2) & (X > 4) & (X < 7), "orange")                     # a cockade
     put(m, (q < 1) & (X > 5) & (X < 8), "gold")
     pts = ((1, 6, 41), (-2, 7.5, 46), (-7, 7.5, 48), (-12, 6.5, 45), (-14, 6, 40))   # an ostrich plume
-    for i, (p, q_) in enumerate(zip(pts, pts[1:])):
+    for i, (p, q_) in enumerate(zip(pts, pts[1:]) if "plume" not in S.LEFT_OFF else ()):
         S.seg(m, p, q_, (1.4, 2.2, 2.3, 1.6)[i], "war_red")
         S.seg(m, (p[0], p[1], p[2] + 0.8), (q_[0], q_[1], q_[2] + 0.8), 0.9, "red")
     put(m, b(-8, -5, -1, 1, 24, 36), "ivory")                           # the queue in its bow
@@ -637,7 +637,7 @@ def picker_helm(m, d):
         put(m, (q < 2.5) & (X > 2) & (X < 6.4), "brass")
         put(m, (q < 1.7) & (X > 5) & (X < 7.2), "green_glow_dim")
         put(m, (q < 2.7) & (Z > 36) & (X > 3) & (X < 7), "rusty")
-    for i, (x, z, h) in enumerate(((-1, 38, 44), (-3, 37, 43.5), (-5, 35.5, 41))):   # three feathers in the strap
+    for i, (x, z, h) in enumerate(((-1, 38, 44), (-3, 37, 43.5), (-5, 35.5, 41)) if "plume" not in S.LEFT_OFF else ()):   # three feathers in the strap
         S.seg(m, (x, 1.5 - i * 1.5, z), (x - 3.5, 2.2 - i * 2.2, h), 0.9, ("orange", "umbra_black", "ivory2")[i])
 
 

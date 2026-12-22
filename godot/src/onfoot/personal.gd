@@ -833,6 +833,10 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 		if v.has_sprite(lname):
 			v.put(lname, p, face, 1.0, slot_tint(SLOT_TORSO), low, order + 0.0005)
 	var tor := str(lk.get("torso", ""))
+	var tk := [v.get_instance_id(), "tops"]        # the feathers on your hat, the flag on your pack
+	if not cloth.has(tk):
+		cloth[tk] = {"you": true}
+	var own: Dictionary = cloth[tk]
 	if tor != "":
 		var ck := [v.get_instance_id(), tor]      # its cape or coat tails, swinging in this view
 		if not cloth.has(ck):
@@ -846,11 +850,11 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 			v.put(Acts.arms_model(act, tor), p, face, 1.0, slot_tint(SLOT_TORSO), low, order + 0.0012)
 	var pk := str(lk.get("pack", ""))
 	if pk != "":
-		Carry.put_pack(v, pk, tor, p, face, slot_tint(SLOT_TORSO), lift, order)
+		Carry.put_pack(v, pk, tor, p, face, slot_tint(SLOT_TORSO), lift, order, 1.0, own)
 	Carry.put_guns(v, p, face, lift, order, guns, drawn, tor, pk, legs, arms if act.is_empty() else str(act.arms))
 	if not act.is_empty():
 		Acts.put_tool(v, act, p, face, low, order)
-	draw_head(v, p, face, lift, order, lk, bare)
+	draw_head(v, p, face, lift, order, lk, bare, own)
 
 var cloth := {}                    # [voxel layer, what you wear] -> your loose cloth there (cloth.gd)
 
@@ -860,12 +864,12 @@ const SIT_DROP := 4.5
 ## The head: face, hair and whatever is on it. bare: leave the helmet off.
 ## Every layer carries the skull as an invisible stand-in (heads.py MASK),
 ## so they stack in one order whichever way you face.
-static func draw_head(v, p: Vector2, face: float, lift: float, order: float, lk: Dictionary, bare := false):
+static func draw_head(v, p: Vector2, face: float, lift: float, order: float, lk: Dictionary, bare := false, own := {}):
 	var hc := slot_tint(SLOT_HAIR)
 	var hel := "" if bare else str(lk.get("helmet", ""))
 	if hel != "" and not OPEN_HELMETS.has(hel):
 		v.put("vx_chr_skin_" + face_of(lk, "head"), p, face, 1.0, slot_tint(SLOT_SKIN), lift, order + 0.0002)
-		v.put("vx_chr_helmet_" + hel, p, face, 1.0, slot_tint(SLOT_HELMET), lift, order + 0.003)
+		Cloth.topped(v, own, "vx_chr_helmet_" + hel, "helm_" + hel, p, face, slot_tint(SLOT_HELMET), lift, order + 0.003)
 		return
 	var z := order + 0.002
 	var set_key := str(lk.get("torso", ""))
@@ -876,7 +880,7 @@ static func draw_head(v, p: Vector2, face: float, lift: float, order: float, lk:
 			v.put("vx_chr_gear_" + set_key, p, face, 1.0, slot_tint(SLOT_HELMET), lift, z + 0.00005)
 		v.put("vx_chr_herohair_" + hero, p, face, 1.0, hc, lift, z + 0.0001)
 		if hel != "":
-			v.put("vx_chr_helmet_" + hel, p, face, 1.0, slot_tint(SLOT_HELMET), lift, order + 0.003)
+			Cloth.topped(v, own, "vx_chr_helmet_" + hel, "helm_" + hel, p, face, slot_tint(SLOT_HELMET), lift, order + 0.003)
 		return
 	for l in FACE_LAYERS:
 		var k := face_of(lk, str(l[0]))
@@ -899,6 +903,6 @@ static func draw_head(v, p: Vector2, face: float, lift: float, order: float, lk:
 		v.put("vx_chr_jewel_" + jw, p, face, 1.0, slot_tint(0), lift, order + 0.00275)
 	var ex := face_of(lk, "extra")
 	if hel != "":
-		v.put("vx_chr_helmet_" + hel, p, face, 1.0, slot_tint(SLOT_HELMET), lift, order + 0.003)
+		Cloth.topped(v, own, "vx_chr_helmet_" + hel, "helm_" + hel, p, face, slot_tint(SLOT_HELMET), lift, order + 0.003)
 	if ex != "":
 		v.put("vx_chr_extra_" + ex, p, face, 1.0, slot_tint(SLOT_HELMET), lift, order + (0.0028 if hel != "" else 0.0031))

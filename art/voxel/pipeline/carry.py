@@ -92,8 +92,7 @@ def onto(there, cloth=0):
     out = {}
     for n in GUNS:
         out[n] = 1 + cloth + max((d for g in GUNS[n].values() for d in range(-4, 20) if (there & move(g, 0, -d)).sum() > FEW), default=-5)
-    if G.SLING[G.STYLE][3]:
-        out["sling2"] = max(out["sling2"], out["sling"])
+    out["sling2"] = max(out["sling2"], out["sling"])
     return out
 
 

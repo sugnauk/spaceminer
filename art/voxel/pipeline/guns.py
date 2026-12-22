@@ -560,11 +560,7 @@ def held(key, low=False, load=False):
     return _stand_in(_finish(_place(s, HOLD_BOX, origin, ax, ay, az), "h" + key), pose)
 
 
-# How a long gun lies on your back: how far it leans, where its middle is
-# (y towards the shoulder its butt is at, z), and how much further out the
-# second lies.
-SLING = {"cross": (42.0, 0.0, 20.0, 2), "side": (14.0, 4.0, 21.0, 0)}
-STYLE = os.environ.get("SLING", "cross")
+SLING_LEAN = 42.0            # how a long gun lies across your back, degrees off upright
 
 
 def back(key, second=False):
@@ -572,14 +568,13 @@ def back(key, second=False):
     its butt behind the right shoulder, the second the other way. The game
     moves it back onto whatever you wear there (carry.py)."""
     s = GUNS[key]()
-    lean, y, z, more = SLING[STYLE]
     sgn = 1.0 if second else -1.0                        # the side its butt is on
-    a = math.radians(lean)
+    a = math.radians(SLING_LEAN)
     ax = np.array([0.0, -sgn * math.sin(a), -math.cos(a)])
-    az = np.array([0.0, sgn * math.cos(a), -math.sin(a)]) * (1.0 if STYLE == "side" else -1.0)
+    az = np.array([0.0, -sgn * math.cos(a), math.sin(a)])
     ay = np.cross(az, ax)
     thick = np.ptp(np.nonzero(s.g)[1]) + 1                # flat against you, however thick
-    centre = np.array([-4.5 - thick / 2.0 - (more if second else 0), sgn * y, z])
+    centre = np.array([-4.5 - thick / 2.0 - (2 if second else 0), 0.0, 20.0])
     # long ones: clear of the floor
     centre[2] += max(0.0, 3.0 - (centre[2] - s.L / 2.0 * math.cos(a)))
     origin = centre - (s.L / 2.0 * ax + s.H / 2.0 * az)

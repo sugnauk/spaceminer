@@ -14,6 +14,7 @@ extends RefCounted
 ## art/voxel/pipeline/carry.py. Rerun that when a torso, pack or gun changes
 ## shape.
 
+const Cloth := preload("res://src/onfoot/cloth.gd")
 const FINE := 0.75                # world units a voxel of these models
 const HELD := {"low": "vx_chr_gunlow_", "lowp": "vx_chr_gunlow_", "load": "vx_chr_gunload_", "loadp": "vx_chr_gunload_"}   # by the arms holding it
 const STRIDE := {"walk0": -1.0, "walk0h": -0.5, "walk1": 1.0, "walk1h": 0.5}   # where the right thigh is
@@ -41,10 +42,10 @@ static func slung(v, guns: Array, drawn: int) -> int:
 	return sides
 
 ## The backpack, on what is under it.
-static func put_pack(v, pack: String, who: String, p: Vector2, face: float, tint: Color, lift: float, order: float, sc := 1.0):
+static func put_pack(v, pack: String, who: String, p: Vector2, face: float, tint: Color, lift: float, order: float, sc := 1.0, own := {}):
 	var q := p - Vector2.from_angle(face) * float(at(who).get("pack", 0.0)) * FINE * sc
 	# facing the camera the pack is behind you: draw it under the body
-	v.put("vx_chr_pack_" + pack, q, face, sc, tint, lift, order + (0.0015 if sin(face) <= 0.15 else -0.0003))
+	Cloth.topped(v, own, "vx_chr_pack_" + pack, "pack_" + pack, q, face, tint, lift, order + (0.0015 if sin(face) <= 0.15 else -0.0003), sc)
 
 ## Every gun on someone. guns: [{key}], drawn: index in their hands (-1: weapon
 ## down), who: what they wear (a torso, or "foe_<look>"), legs and arms: the pose.

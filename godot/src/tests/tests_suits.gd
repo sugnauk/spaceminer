@@ -56,6 +56,18 @@ func test_cloth():
 				if i == 239:
 					still = maxf(still, absf(x))
 			far["%s %d" % [who, hold.x]] = most
+	# a feather bends back at a run and stands up again when you stop
+	var hat := {"you": true}
+	var bent := 0.0
+	var at := Vector2.ZERO
+	for i in range(240):
+		Cloth.clock += 1.0 / 60.0
+		if i < 90:
+			at.x += 104.0 / 60.0
+		Cloth.topped(vx, hat, "vx_chr_helmet_aegis", "helm_aegis", at, 0.0, Color(0, 0, 0, 1), 0.0, 0.0)
+		if i == 89:
+			bent = -hat.helm_aegis._cloth.hang[0].tip.x
+	ok(bent > 1.0 and hat.helm_aegis._cloth.hang[0].tip.length() < 0.2, "a plume bends back at a run and settles after (%.1f)" % bent)
 	Cloth.clock = -1.0
 	vx.free()
 	ok(far["dread 99"] > 8.0 and far["coat 99"] > 3.0, "a cape and coat tails trail behind a runner %s" % str(far))

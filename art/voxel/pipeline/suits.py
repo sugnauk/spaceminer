@@ -456,7 +456,7 @@ LEFT_OFF = set()
 
 
 def without(parts, build):
-    """build() with these hanging pieces ("cape", "tails") left off."""
+    """build() with these loose pieces ("cape", "tails", "scarf", "plume") left off."""
     LEFT_OFF.update(parts)
     try:
         return build()
@@ -959,7 +959,7 @@ def helmet_back(m, key):
         put(m, back(-9, -7, 1, 27, 30), trim)
     if extra == "plume":                  # horsehair from a gold socket
         put(m, back(-7, -4, 1, 37, 40), "gold")
-        for i, z in enumerate(range(38, 26, -1)):
+        for i, z in enumerate(range(38, 26, -1) if "plume" not in LEFT_OFF else ()):
             put(m, back(-9 + (i < 2), -7 + (i < 2), 1 + (2 < i < 9), z, z + 1), coat if i % 3 else "teal")
     elif extra == "queue":                # an admiral's powdered tail in a bow
         put(m, back(-8, -5, 1, 25, 37), "ivory")
@@ -977,6 +977,8 @@ def helmet_back(m, key):
         put(m, back(-7, -6, 1, 35, 37), "war_red")
         for sg in (1, -1):                # the bow's loops, then its two ends
             put(m, (X > -8) & (X < -6) & (Y * sg > 0) & (Y * sg < 3) & (Z > 33) & (Z < 35), "war_red")
+            if "plume" in LEFT_OFF:
+                continue
             put(m, (X > -8) & (X < -7) & (Y * sg > 1) & (Y * sg < 2) & (Z > 28) & (Z < 34), "war_red")
             put(m, (X > -9) & (X < -7) & (Y * sg > 1) & (Y * sg < 2) & (Z > 27) & (Z < 29), trim)
 
@@ -1054,9 +1056,9 @@ def helmet(key):
         m.box(7, -1, 30, 9, 1, 34, trim)
         m.box(8, -1, 29, 9, 1, 31, "dark")
         m.box(5, -2, 31, 7, 2, 33, "corv_gold2")
-        for y, z0, x1, c in ((3.0, 38.4, -8, "blue2"), (0, 39.6, -10, main)):   # three long feathers off the crown
+        m.box(-6, -1, 38, 3, 1, 40, main)
+        for y, z0, x1, c in ((3.0, 38.4, -8, "blue2"), (0, 39.6, -10, main)) if "plume" not in LEFT_OFF else ():   # three long feathers off the crown
             for sg in ((1,) if not y else (1, -1)):
-                m.box(-6, -1, 38, 3, 1, 40, main)
                 seg(m, (1, y * sg, z0), (x1, y * sg * 1.3, z0 + 3.5), 1.2, c)
                 seg(m, (x1 + 1.5, y * sg * 1.3, z0 + 3.1), (x1 - 1, y * sg * 1.35, z0 + 4), 0.8, trim)
     elif h == "welder":
@@ -1468,7 +1470,7 @@ def pack(key):
         lantern(m, -16, -9, 24)
         m.box(-8, 6, 35, -7, 7, 50, "steel2")                       # the flag
         flag = ("#########", "###iii###", "##iiiii##", "##ioioi##", "##iiiii#.", "###ioi##.", "#######..")
-        for r, row in enumerate(flag):
+        for r, row in enumerate(flag if "plume" not in LEFT_OFF else ()):
             for c, ch in enumerate(row):
                 if ch != ".":
                     m.box(-8, 7 + c, 49 - r, -7, 8 + c, 50 - r, "ivory" if ch == "i" else "umbra_black")

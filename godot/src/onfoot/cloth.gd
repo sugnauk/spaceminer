@@ -22,8 +22,8 @@ extends RefCounted
 ## swung to (voxel.gdshader cloth_vox). One quad a piece, whatever it does.
 
 const DIR := "res://assets/voxel/"
-const KINDS := ["cape", "tails", "scarf"]
-const SEGS := {"cape": 4, "tails": 3, "scarf": 3}
+const KINDS := ["cape", "tails", "scarf", "plume"]
+const SEGS := {"cape": 4, "tails": 3, "scarf": 3, "plume": 1}
 const FINE := 0.75                # world units a voxel of these models (voxel.gd VOXEL, fine 0.5)
 const G := 420.0                  # world units a second squared (a person stands 30 tall)
 const AIR := 0.9                  # air drag: this much of the speed ...
@@ -104,6 +104,8 @@ static func pieces(who: String) -> Array:
 			c.model = m
 			c.w = float(d.w)
 			c.h = float(d.h)
+			c.base = float(d.get("base", 0))
+			c.depth = float(d.depth)
 			out.append(c)
 	known[who] = out
 	return out
@@ -142,7 +144,7 @@ static func wear(v, owner: Dictionary, who: String, p: Vector2, face: float, sca
 	if not (all is Dictionary) or str(all.who) != who:
 		all = {"who": who, "hang": []}
 		for c in ps:
-			all.hang.append(Hang.new(c))
+			all.hang.append(Plume.new(c) if str(c.kind) == "plume" else Hang.new(c))
 		owner["_cloth"] = all
 	var now := clock if clock >= 0.0 else Time.get_ticks_usec() * 1e-6
 	var toward := sin(face)                 # > 0: facing the camera
@@ -152,9 +154,21 @@ static func wear(v, owner: Dictionary, who: String, p: Vector2, face: float, sca
 		match str(h.c.kind):
 			"cape": o += 0.0014 if toward <= 0.15 else -0.0002
 			"tails": o += 0.0011 if toward <= 0.15 else -0.00015
+			"plume": o += 0.0034 if who.begins_with("foe_") else 0.00002
 			"scarf": o += 0.00145 if toward <= 0.15 else -0.0001
-		v.put_cloth(str(h.c.model), p, face, scale, tint, lift, o, _keep(h), h.box)
+		v.put_cloth(str(h.c.model), p, face, scale, tint, lift + float(h.c.get("base", 0)) * FINE * scale, o, _keep(h), h.box)
 
+
+## A hat, helmet or pack, with the feathers or the flag on it swinging. who: its
+## name in cloth.py PLUMES ("helm_aegis"); owner: as in wear().
+static func topped(v, owner: Dictionary, model: String, who: String, p: Vector2, face: float, tint: Color, lift: float, order: float, sc := 1.0):
+	if pieces(who).is_empty() or owner.is_empty():
+		v.put(model, p, face, sc, tint, lift, order)
+		return
+	v.put(bare(v, model, who), p, face, sc, tint, lift, order)
+	if not owner.has(who):
+		owner[who] = {}
+	wear(v, owner[who], who, p, face, sc, tint, lift, order)
 
 ## One piece of cloth on one person.
 class Hang extends RefCounted:
@@ -370,4 +384,82 @@ class Hang extends RefCounted:
 		var lo := Vector2(floorf(a0 + x_lo) - 1.0 + cx, floorf(float(c.y0) + y_lo) - 1.0 + cy)
 		var hi := Vector2(ceilf(a1 + x_hi) + 1.0 + cx, ceilf(float(c.y1) + y_hi) + 1.0 + cy)
 		box = Rect2(lo, hi - lo)
+		return buf
+
+
+## A feather, a plume or a flag: a springy tip, held at the other end. It bends
+## back as you go, whips when you turn or stop and bobs with your step.
+class Plume extends Hang:
+	const STIFF := 330.0               # about three swings a second
+	const LOSS := 7.5                  # dying away in as many
+	const DRAG := 10.0
+	const FAR := 0.42                  # the most the tip bends, of its length
+	var tip := Vector3.ZERO            # how far it has bent, world units
+	var vel := Vector3.ZERO
+	var held := Vector3.ZERO           # where its root was
+	var going := Vector3.ZERO          # and how fast that went
+
+	func _hold(p: Vector2, face: float, lift: float) -> Vector3:
+		var q := p + Vector2(float(c.root[0]), float(c.root[1])).rotated(face) * u
+		return Vector3(q.x, q.y, lift + (float(c.root[2]) + float(c.base)) * u)
+
+	func move(now: float, p: Vector2, face: float, unit: float, lift: float, _legs: String, _hold_: Vector3, _floor_z: float):
+		var dt := now - t
+		if dt <= 0.0005 and at == p and t >= 0.0:
+			return
+		var fresh: bool = t < 0.0 or dt > 0.4 or dt < 0.0 or p.distance_to(at) > JUMP or absf(unit - u) > 0.01 or absf(lift - up) > 24.0
+		u = unit
+		at = p
+		turn = face
+		up = lift
+		t = now
+		var q := _hold(p, face, lift)
+		if fresh:
+			held = q
+			tip = Vector3.ZERO
+			vel = Vector3.ZERO
+			going = Vector3.ZERO
+			left = 0.0
+			return
+		left += dt
+		var steps := mini(int(left / STEP), 6)
+		if steps <= 0:
+			return
+		var over := steps * STEP
+		left = fmod(left, STEP)
+		var v := (q - held) / over
+		held = q
+		speed = lerpf(speed, Vector2(v.x, v.y).length(), minf(1.0, over * 10.0))
+		wave = fmod(wave + over * (2.0 + speed * 0.14), TAU * 8.0)
+		var most := float(c.len) * u * FAR
+		for i in range(steps):
+			var was_going := going
+			going = going.lerp(v, 0.35)              # a jolt is felt over a few steps
+			vel += (-tip * STIFF - vel * LOSS - going * DRAG) * STEP - (going - was_going) * 0.5
+			tip += vel * STEP
+			if tip.length() > most:
+				tip = tip.normalized() * most
+				vel *= 0.6
+
+	func write() -> PackedFloat32Array:
+		var buf := PackedFloat32Array()
+		buf.resize(WIDE * 4)
+		var f := Vector2.from_angle(turn)
+		var b := Vector2(tip.x, tip.y) / u
+		buf[0] = float(c.depth)
+		buf[3] = 2.0
+		buf[4] = wave
+		buf[5] = (0.25 + 1.1 * clampf(speed / 110.0, 0.0, 1.0)) * (1.6 if c.flag else 1.0)
+		buf[6] = sin(turn)
+		buf[7] = cos(turn)
+		buf[8] = float(c.root[0]) + float(c.w) * 0.5
+		buf[9] = float(c.root[1]) + float(c.h) * 0.5
+		buf[10] = float(c.root[2])
+		buf[11] = 1.0 / maxf(1.0, float(c.len))
+		buf[12] = b.dot(f)
+		buf[13] = b.dot(Vector2(-f.y, f.x))
+		buf[14] = tip.z / u
+		buf[15] = 0.0 if c.flag else 1.0
+		var far := ceilf(b.length()) + 2.0
+		box = Rect2(-far, -far, float(c.w) + far * 2.0, float(c.h) + far * 2.0)
 		return buf
