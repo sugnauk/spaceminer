@@ -156,6 +156,8 @@ static func _ready(s, o: Dictionary, m: Dictionary) -> bool:
 			return false
 		"insurer", "hush":
 			return s.has_method("_box_done") and s._box_done()
+		"contact":
+			return s.get("street") != null and str(s.street.job.get("stage")) == "told"
 	return false
 
 ## The boss or the fixer, on their knees.
@@ -757,6 +759,8 @@ static func speaker_p(s) -> Vector2:
 			return s.offer.who.p
 		"friend":
 			return s.vip.p
+		"contact":
+			return s.street.job.contact.p if s.get("street") != null else Vector2.INF
 		"yield":
 			var best := Vector2.INF
 			for e in s.offer.get("gave", []):
