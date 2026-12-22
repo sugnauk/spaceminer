@@ -2,6 +2,15 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.245.0 (2026-12-22)
+
+- Ships now blow up according to their size: fighters pop in a flash of burning metal, frigates burn and snap in two, and battleships and flagships burn along the hull before their reactor goes in a ring of fire.
+- Every ship breaks into pieces of its own hull, which drift off burning and then go up. Your own ship does too.
+- All 24 ship abilities, the enemy's abilities and the ultimates are now 3D voxel effects like the new ship explosions: lightning, plasma domes, burning beams, black holes, rockets, drones and mines.
+- Gate portals, the jump tunnel and lightspeed hops are rebuilt the same way: a swirling plasma well, hoops of plasma and comets, a drive that winds up round your hull and a bow wave at speed.
+- Big battles draw a little faster: the empty space in and around voxel models costs less.
+- The Cloak takes your hull apart into a shimmer, and the Decoy Holo is now a hologram of your ship.
+
 ## v0.244.0 (2026-12-22)
 
 - Every ship now has landing gear that folds out as it comes in, takes the weight on touchdown and folds away on launch.
