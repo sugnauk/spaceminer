@@ -404,8 +404,8 @@ func draw(v):
 func shade(ci: CanvasItem):
 	super.shade(ci)
 	var col: Color = sc.map.land.get("glint", GLINT.get(str(sc.map.get("style", "")), Color(0, 0, 0, 0)))
-	if col.a <= 0.0:
-		return
+	if col.a <= 0.0 or not (sc.water.kind in sc.water.GLOWS or sc.water.kind < 0):
+		return          # only what glows lights its banks
 	var runs: Array = sc.map.gullies
 	for i in range(runs.size()):
 		var r: Array = runs[i]

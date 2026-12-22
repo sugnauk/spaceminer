@@ -357,10 +357,9 @@ def basin():
     b.put((lobe < 0.90) & (lobe > 0.875) & (z < 7), "gold")
     pool = lobe < 0.875
     b.put(pool & (z > 3), 0)
-    b.put(pool & (z < 3), "oru_indigo2")
-    # standing waves spreading from the chime: rings of light on dark water
+    b.put(pool & (z < 3), "liq_puddle")
+    # standing waves spreading from the chime: rings of light on moving water
     r = np.sqrt(x ** 2 + (y * 1.45) ** 2)
-    b.put(pool & (z > 2) & (z < 3) & (np.mod(r, 13) < 5), "oru_indigo")
     b.put(pool & (z > 2) & (z < 3) & (np.mod(r, 13) < 1.3), "oru_plum")
     b.put(pool & (z > 2) & (z < 3) & (np.mod(r, 26) < 1.1) & (np.mod(a * 16, 2) < 1.3), "oru_glow2")
     rnd = random.Random(5)

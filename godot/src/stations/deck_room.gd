@@ -435,7 +435,7 @@ func _bake_piece(k: Vector2i, r: Rect2):
 	bakes.append(b)
 
 ## One piece of floor with the hull under it, and the lamps round it.
-func draw_statics_chunk(v, f: int, r: Rect2):
+func draw_statics_chunk(v, f: int, r: Rect2, _pool := false):
 	var vt: float = v.view_tan
 	_draw_outside(v, f, r)
 	# a tile at height z is drawn z * vt further up
