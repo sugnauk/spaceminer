@@ -86,12 +86,12 @@ def linked(s):
         seen = more
 
 
-def onto(there, cloth=0):
+def onto(there, cloth=0, few=FEW):
     """How far back a slung gun lies to rest on what is there: the first,
     then the second over or beside it. cloth: a cape pressed flat between."""
     out = {}
     for n in GUNS:
-        out[n] = 1 + cloth + max((d for g in GUNS[n].values() for d in range(-4, 20) if (there & move(g, 0, -d)).sum() > FEW), default=-5)
+        out[n] = 1 + cloth + max((d for g in GUNS[n].values() for d in range(-4, 20) if (there & move(g, 0, -d)).sum() > few), default=-5)
     out["sling2"] = max(out["sling2"], out["sling"])
     return out
 
@@ -184,7 +184,7 @@ def main():
             if check:
                 print("foe_%-12s" % name, table["foe_" + name])
     for p, s in PACKS.items():
-        table["pack_" + p] = onto(s)
+        table["pack_" + p] = onto(s, few=25)     # pressed into its pouches a little
         if check:
             print(p, table["pack_" + p])
     if check:
