@@ -17,7 +17,9 @@ extends SceneTree
 ## the ship you fly in its gallery bay), seat (at its helm), launch (lifting
 ## out through the roof iris), cargo (the cargo bay with crates stored),
 ## cargo_move (drones carrying crates in from your ship), cargo_panel (the
-## cargo control console open); zoom: the on-foot zoom
+## cargo control console open), reach (north of the drafting table, with its
+## prompt and the room's pins), menu (the base menu), editor (the ship editor
+## open), suitbench (the armour bench open); zoom: the on-foot zoom
 ## level ("-" = a default for the view); theme: a base theme key to try
 ## (home.gd THEMES); hull: the ship you fly (default nomad; e.g. skiff, the
 ## starter). Run under xvfb-run.
@@ -136,6 +138,31 @@ func _process(_dt: float) -> bool:
 				if what == "sleep":
 					node.player.p = node.bed[1]
 					node.sleep_t = 0.0
+			"reach", "menu", "suitbench", "editor":
+				var wr: Dictionary = node.first_room("workshop")
+				node.player.p = node.at(wr, 9.5, 2.4)
+				node.player.face = PI * 0.5
+				g.S.credits = 4000.0
+				if what == "menu":
+					node.open_terminal()
+				for sk in ["armour" if what == "suitbench" else "", "engine" if what == "editor" else ""]:
+					if sk == "armour":
+						var SU = load("res://src/onfoot/suits.gd")
+						var low: Array = SU.SET_ORDER.filter(func(k): return int(SU.SETS[k].tier) == 1)
+						g.personal.st().mk = {}
+						for pr in [["torso", 0], ["helmet", 1], ["legs", 0], ["torso", 3], ["legs", 5], ["helmet", 7], ["torso", 6]]:
+							var key: String = low[pr[1] % low.size()]
+							if not g.personal.owns(pr[0], key):
+								g.personal.st().owned[pr[0]].append(key)
+							if pr[1] < 2:
+								g.personal.wear(pr[0], key)
+					elif sk == "engine":
+						g.S.owned.engine = [0, 1, 2]
+				if what in ["suitbench", "editor"]:
+					for s in node.stations:
+						if str(s.kind) == ("suitbench" if what == "suitbench" else "workshop"):
+							node.near = s
+					node.interact()
 			"cargo", "cargo_move", "cargo_panel":
 				var cr: Dictionary = node.first_room("cargo")
 				node.player.p = node.at(cr, 18.6, 14.6)
@@ -184,7 +211,7 @@ func _process(_dt: float) -> bool:
 			node.cam = node.at(node.first_room("obs"), 5.0, 3.8)
 		if SOUTH_ROOM.has(what):
 			node.cam = node.at(node.first_room(SOUTH_ROOM[what]), 5.0, 3.8)
-		if what == "workshop":
+		if what in ["workshop", "reach"]:
 			node.cam = node.at(node.first_room("workshop"), 14.0, 3.6)
 		if what == "paint":
 			node.cam = node.at(node.first_room("paint"), 5.0, 3.6)

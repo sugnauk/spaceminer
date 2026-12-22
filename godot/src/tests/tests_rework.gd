@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_armoury, test_base_workshop, test_base_quarters, test_fish_tank, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_armoury, test_base_workshop, test_base_reach, test_base_quarters, test_fish_tank, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light]
 
 func run_all():
 	for s in suites():
@@ -4725,6 +4725,113 @@ func test_station_walk():
 	ok(g.home.site == -1 and g.home.cells().size() == g.home.st().cells.size(), "leaving puts the planner back on your home base")
 	g.travel(bw)
 
+## Base things answer from every side, can be walked to with a click and are
+## all in the base menu (stations/base_reach.gd, base_menu.gd, armour_bench.gd).
+func test_base_reach():
+	g.S.hull_owned = [0]
+	g.S.hull_id = 0
+	g.home.dev_full()
+	var room = enter_home_base()
+	room.player.seated = false
+	var rc = room.reach
+	# from each side of its furniture with floor to stand on, whichever way in
+	var bad := []
+	var one_side := []
+	for s in room.stations:
+		var b = rc.box(s)
+		if b == null:
+			continue
+		var r: Rect2 = b
+		var open := 0
+		for d in [Vector2(0, -1), Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0)]:
+			var p: Vector2 = r.get_center() + d * (r.size * 0.5 + Vector2(12, 12))
+			if room.blocked(p, 7.0) or int(room.room_at(p).get("id", -2)) != int(s.room):
+				continue
+			open += 1
+			var n = rc.nearest(p, (-d as Vector2).angle())
+			if n == null or rc.box(n) != b:
+				bad.append("%s %s" % [s.kind, d])
+		if open < 2:
+			one_side.append(s.kind)
+	ok(bad.is_empty(), "furniture answers from every open side %s" % str(bad))
+	print("  open on one side only: ", one_side)
+	var ed = room.stations.filter(func(s): return str(s.kind) == "workshop")[0]
+	var tb: Rect2 = rc.box(ed)
+	var north := Vector2(tb.get_center().x, tb.position.y - 8.0)
+	room.player.p = north
+	room.player.face = PI * 0.5
+	room.update_near()
+	ok(room.near != null and str(room.near.kind) == "workshop", "the ship workshop opens from behind its table")
+	ok(rc.nearest(north - Vector2(0, 200), PI * 0.5) != ed, "but not from across the room")
+	ok(rc.under(tb.get_center()) == ed, "the pointer finds it")
+	# every station can be walked to from the hub
+	var lost := []
+	var hub_p: Vector2 = room.at(room.first_room("core"), 5.0, 6.6)
+	var t0 := Time.get_ticks_msec()
+	for s in room.stations:
+		if rc.way(hub_p, s).is_empty() and rc.far(s, hub_p) >= 0.9:
+			lost.append(s.kind)
+	print("  %d ways found in %d ms" % [room.stations.size(), Time.get_ticks_msec() - t0])
+	ok(lost.is_empty(), "there is a way from the hub to every station %s" % str(lost))
+	# a click walks over and uses it
+	var bench = room.stations.filter(func(s): return str(s.kind) == "suitbench")[0]
+	room.player.p = hub_p
+	ok(rc.go(bench) and rc.goal != null, "a click on something far sets off towards it")
+	var steps := 0
+	while room.modal == null and rc.goal != null and steps < 3000:
+		room.walk(1.0 / 60.0)
+		steps += 1
+	ok(room.modal != null and room.modal.get("page") != null, "and opens it on arrival (%d frames)" % steps)
+	var ab = room.modal
+	# the armour bench: pieces you don't wear too, one Mk, the top, or the lot
+	var p = g.personal
+	var Suits := preload("res://src/onfoot/suits.gd")
+	var low: Array = Suits.SET_ORDER.filter(func(k): return int(Suits.SETS[k].tier) == 1)
+	if ab != null:
+		for sl in Suits.SLOTS:
+			for k in low.slice(0, 2):
+				if not p.owns(sl, k):
+					p.st().owned[sl].append(k)
+			p.st().get_or_add("mk", {}).erase(sl + ":" + low[0])
+			p.st().mk.erase(sl + ":" + low[1])
+			p.wear(sl, low[0])
+		g.S.credits = 1.0e6
+		ab.pick_tab("all")
+		var o: Array = ab.pieces().filter(func(q): return q.slot == "torso" and q.key == low[1])
+		ok(o.size() == 1, "armour you own but don't wear is on the bench")
+		ab.pick(o[0])
+		ok(str(p.look().torso) == low[0] and ab.try_on.get("torso", "") == low[1], "picking it shows it on you without changing clothes")
+		var c1: float = p.upgrade_price("torso", low[1])
+		ok(ab.raise([["torso", low[1]]], 2) and p.mk_of("torso", low[1]) == 2 and is_equal_approx(g.S.credits, 1.0e6 - c1), "one Mk up costs the difference")
+		ab.pick_tab("worn")
+		var list: Array = Suits.SLOTS.map(func(sl): return [sl, low[0]])
+		var whole := 0.0
+		for e in list:
+			whole += ab.price_to(e[0], e[1], 3)
+		g.S.credits = whole - 1.0
+		ok(not ab.raise(list, 3) and p.mk_of("torso", low[0]) == 1, "too poor: nothing is half done")
+		g.S.credits = whole
+		ok(ab.raise(list, 3) and is_zero_approx(g.S.credits) and Suits.SLOTS.all(func(sl): return p.mk_of(sl, low[0]) == 3), "the whole suit goes to Mk III in one press")
+		ab.close()
+		room.modal = null
+	# the base menu: every service, opened from where you stand
+	ok(room.open_terminal() and room.modal != null, "the base menu opens anywhere in the base")
+	var rows := {}
+	for b in room.modal.find_children("*", "Button", true, false):
+		if b.has_meta("service"):
+			rows[b.get_meta("service")] = true
+	var want := {}
+	for s in room.stations:
+		if not str(s.kind) in ["gun_bay", "pod", "trophy", "bay", "lift", "board", "utility"]:
+			want[str(s.kind)] = true
+	ok(want.keys().all(func(k): return rows.has(k)), "it lists every service the base has %s" % str(want.keys().filter(func(k): return not rows.has(k))))
+	room.modal.use("workshop")
+	ok(room.modal != null and room.modal.get("plan") != null, "and opens one from across the base")
+	if room.modal != null:
+		room.modal.close()
+		room.modal = null
+	leave_home_base()
+
 ## #88 #93: the walkable base, its rooms and how you get in and out.
 func test_home_base():
 	var hm = g.home
@@ -4780,6 +4887,7 @@ func test_home_base():
 	room.player.p = room.ship.seat_p + Vector2(0, 12)
 	room.update_near()
 	ok(room.near != null and str(room.near.kind) == "seat" and bool(room.near.get("aboard", false)), "the pilot seat is there to use")
+	ok(room.station_label(room.near) == "Take the pilot seat", "and says so")
 	room.interact()
 	ok(bool(room.player.seated), "back in the seat")
 	room.player.p = room.ship.ramp_foot() + Vector2(0, 0.6 * room.T)
@@ -5015,18 +5123,47 @@ func test_base_workshop():
 			editor_checks(room.modal)
 		room.modal.close()
 		room.modal = null
+	hologram_checks()
 	leave_home_base()
+
+## The workshop's hologram: each ship is laid down, shows three fitted parts
+## and makes way for the next one you own; the editor holds it on its ship.
+func hologram_checks():
+	var other: int = (int(g.S.hull_id) + 1) % g.db.data.HULLS.size()
+	g.S.hull_owned.append(other)
+	var h = load("res://src/stations/holo_ship.gd").Hologram.new(g)
+	g.add_child(h)
+	var seen := {}
+	var parts := {}
+	for i in range(int((h.stay() + h.FADE) * 2.0 / 0.1) + 4):
+		h.step(0.1, Vector2.ZERO, 30.0)
+		seen[h.hull] = true
+		if h.part != "":
+			parts[h.part] = true
+	ok(seen.size() == 2 and seen.has(other), "the hologram goes through the ships you own (%d)" % seen.size())
+	ok(parts.size() == h.SHOWN * 2, "and lifts other parts out each time (%d)" % parts.size())
+	for i in range(60):
+		h.step(0.1, Vector2.ZERO, 30.0, other, "reactor")
+	ok(h.hull == other and h.part == "reactor" and h.out > 0.99, "it follows the ship editor")
+	h.queue_free()
+	g.S.hull_owned.erase(other)
 
 ## The ship editor: every ship you own has a page, a part you own goes on
 ## from its slot, and each of its tags opens.
 func editor_checks(ed):
 	var other: int = (int(g.S.hull_id) + 1) % g.db.data.HULLS.size()
 	g.S.hull_owned.append(other)
-	ok(ed.kiosk_tabs().size() == ed.Blueprint.ships(g).size() and ed.hull == int(g.S.hull_id), "the ship editor opens on the ship you fly")
+	ok(ed.kiosk_tabs().size() == ed.Holo.Kit.ships(g).size() and ed.hull == int(g.S.hull_id), "the ship editor opens on the ship you fly")
 	ed.turn(1)
 	ok(ed.hull != int(g.S.hull_id) and ed.head_title.text == "SHIP EDITOR", "and turns to the next one you own")
 	for m in ed.MARKS:
 		ed.choose(m[0])
+		ed.plan.size = ed.plan.custom_minimum_size
+		ed.plan.place()
+		var at: Vector2 = ed.plan.mark(m[0])
+		ok(Rect2(ed.plan.pic.position, ed.plan.pic.size).has_point(at), "its mark is on the picture (%s)" % m[0])
+	var spots: Array = ed.MARKS.map(func(m): return ed.plan.mark(m[0]))
+	ok(range(spots.size()).all(func(i): return ed.plan.mark_at(spots[i]) == ed.MARKS[i][0]), "and a click on a mark finds its system")
 	ed.choose("mods")
 	g.S.owned.engine.append(1)
 	ed.choose("engine")
