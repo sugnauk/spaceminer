@@ -290,6 +290,7 @@ var ship_mode := false            # v0.48 boarding a disabled ship
 var hold_rooms: Array = []        # ship mode: the cargo hold compartments
 var captain := {}                 # ship mode: the captain (an enemy dict)
 var overview := 0.0               # dev: --foot-overview zoom for layout review shots
+var music_heat := 0.0             # how tense the job is, 0..3, beyond what the enemies show (core/score.gd)
 var plan := {}                    # v0.56 the site plan (site_layout.gd), {} in ship mode
 var took := {}                    # ship mode: units your robots stowed {item id: n}
 var layout = null                 # ship mode: the hull's ShipLayout floorplan
