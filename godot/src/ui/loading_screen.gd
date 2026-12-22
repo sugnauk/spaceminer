@@ -12,6 +12,7 @@ const POINTS := "res://assets/brand/splash.json"   # written by tools/brand.py
 var EMITTER := Vector2(1237, 408)         # where the beam leaves the Vharr capital
 var IMPACT := Vector2(525, 569)           # where it hits the Concord capital
 var STAR := Vector2(1331, 128)            # the glint after the logo
+const BLOCKS := 64                        # voxels along the progress bar
 const MAX_WAIT := 12.0                    # never hold the player longer than this (x2.5 in the browser)
 const TIPS := ["Charging the weapons", "Compiling shaders", "Charting the galaxy", "Plotting jump routes"]
 
@@ -19,6 +20,7 @@ var g
 var t := 0.0
 var fade := 0.0               # 0 while loading, then rises to 1
 var total := 1
+var hold := -1.0              # screenshots: stay up at this much progress
 var shown_world := 0          # frames drawn with the world visible underneath
 var view: Control
 var tex: Texture2D
@@ -67,6 +69,9 @@ func done() -> bool:
 
 func _process(dt: float):
 	t += dt
+	if hold >= 0.0:
+		_animate(dt)
+		return
 	var ld = g.loader
 	var loading: bool = ld != null and ld.busy() and t < MAX_WAIT * (2.5 if OS.has_feature("web") else 1.0)
 	if ld:
@@ -105,6 +110,8 @@ func _animate(dt: float):
 	view.queue_redraw()
 
 func progress() -> float:
+	if hold >= 0.0:
+		return hold
 	var ld = g.loader
 	if ld == null:
 		return 1.0
@@ -127,8 +134,8 @@ func _draw_view():
 	view.draw_line(to.call(EMITTER), to.call(IMPACT), Color(1.0, 0.25, 0.28, 0.55 * pulse * a), maxf(2.0, 7.0 * sc))
 	view.draw_line(to.call(EMITTER), to.call(IMPACT), Color(1.0, 0.85, 0.85, 0.8 * pulse * a), maxf(1.0, 2.5 * sc))
 	var glow: Vector2 = to.call(IMPACT)
-	view.draw_circle(glow, 38.0 * sc * (0.8 + 0.3 * pulse), Color(1.0, 0.3, 0.25, 0.22 * a))
-	view.draw_circle(glow, 16.0 * sc * (0.8 + 0.4 * pulse), Color(1.0, 0.85, 0.75, 0.55 * a))
+	view.draw_circle(glow, 38.0 * sc * (0.8 + 0.3 * pulse), Color(1.0, 0.45, 0.2, 0.14 * a))
+	view.draw_circle(glow, 16.0 * sc * (0.8 + 0.4 * pulse), Color(1.0, 0.85, 0.6, 0.22 * a))
 	for s in sparks:
 		var k := clampf(float(s.life) / 0.9, 0.0, 1.0)
 		var p: Vector2 = to.call(s.p)
@@ -139,23 +146,32 @@ func _draw_view():
 	var arm := (30.0 + 50.0 * tw) * sc
 	view.draw_line(sp - Vector2(arm, 0), sp + Vector2(arm, 0), Color(1, 1, 1, 0.7 * tw * a), maxf(1.0, 3.0 * sc))
 	view.draw_line(sp - Vector2(0, arm), sp + Vector2(0, arm), Color(1, 1, 1, 0.7 * tw * a), maxf(1.0, 3.0 * sc))
-	# progress: a hazard-striped bar along the bottom rule of the splash
-	var bar := Rect2(to.call(Vector2(76, 1010)), Vector2(1768, 14) * sc)
-	view.draw_rect(bar, Color(0.1, 0.14, 0.2, 0.9 * a))
-	var fill := bar
-	fill.size.x *= progress()
-	view.draw_rect(fill, Color(1.0, 0.55, 0.12, 0.95 * a))
-	var stripe := 22.0 * sc
-	var shift := fmod(t * 60.0 * sc, stripe * 2.0)
-	var x := fill.position.x - stripe * 2.0 + shift
-	while x < fill.end.x:
-		var x0 := maxf(x, fill.position.x)
-		var x1 := minf(x + stripe, fill.end.x)
-		if x1 > x0:
-			view.draw_rect(Rect2(x0, fill.position.y, x1 - x0, fill.size.y), Color(0.12, 0.08, 0.04, 0.35 * a))
-		x += stripe * 2.0
+	# progress: a trough along the bottom rule of the splash that fills with
+	# voxel blocks, each lit from the top left; the newest one still glows
+	var bar := Rect2(to.call(Vector2(76, 1000)), Vector2(1768, 26) * sc)
+	view.draw_rect(bar.grow(3.0 * sc), Color(0.16, 0.19, 0.24, 0.95 * a))
+	view.draw_rect(bar, Color(0.03, 0.045, 0.07, 0.95 * a))
+	view.draw_rect(Rect2(bar.position, Vector2(bar.size.x, 4.0 * sc)), Color(0, 0, 0, 0.55 * a))
+	var step := bar.size.x / BLOCKS
+	var full := progress() * BLOCKS
+	for i in range(BLOCKS):
+		var k := clampf(full - i, 0.0, 1.0)
+		if k <= 0.0:
+			break
+		var hot := clampf(1.0 - (full - i - 1.0) / 5.0, 0.0, 1.0) * (0.75 + 0.25 * sin(t * 6.0))
+		var c := Color("#ff8c1f") if i % 8 < 6 else Color("#c9620f")
+		c = c.lerp(Color("#ffe2a8"), hot * 0.6)
+		_block(Rect2(bar.position + Vector2(i * step + 1.5 * sc, 3.0 * sc), Vector2(step - 3.0 * sc, bar.size.y - 6.0 * sc)), c, 4.0 * sc, k * a)
 	if g.ui and g.ui.get("ui_bold"):
 		var tip: String = TIPS[int(t / 1.4) % TIPS.size()] if g.loader and g.loader.busy() else "Ready"
 		var dots := ".".repeat(1 + int(t * 3.0) % 3)
 		view.draw_string(g.ui.ui_bold, bar.position + Vector2(0, -10 * sc - 6), tip.to_upper() + (dots if tip != "Ready" else ""),
 			HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(10, int(26 * sc)), Color(0.75, 0.82, 0.9, 0.9 * a))
+
+## One voxel of the progress bar: a lit top and left edge, a dark right and foot.
+func _block(r: Rect2, c: Color, e: float, a: float):
+	view.draw_rect(r, Color(c, a))
+	view.draw_rect(Rect2(r.position + Vector2(0, r.size.y - e), Vector2(r.size.x, e)), Color(c.darkened(0.5), a))
+	view.draw_rect(Rect2(r.position + Vector2(r.size.x - e, 0), Vector2(e, r.size.y)), Color(c.darkened(0.35), a))
+	view.draw_rect(Rect2(r.position, Vector2(e, r.size.y - e)), Color(c.lightened(0.2), a))
+	view.draw_rect(Rect2(r.position, Vector2(r.size.x - e, e)), Color(c.lightened(0.5), a))

@@ -289,7 +289,7 @@ def key_art(W, H, scene="battle"):
     pts = {k: (v[0] * sc + off[0], v[1] * sc + off[1]) for k, v in meta.items()}
     ix, iy = pts["impact"]
     fl = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    ImageDraw.Draw(fl).ellipse([ix - 40, iy - 40, ix + 40, iy + 40], fill=(255, 90, 80, 170))
+    ImageDraw.Draw(fl).ellipse([ix - 40, iy - 40, ix + 40, iy + 40], fill=(255, 120, 60, 70))
     img.alpha_composite(fl.filter(ImageFilter.GaussianBlur(20)))
     return img, pts
 
@@ -339,16 +339,59 @@ def chamfer_mask(S, c=0.16):
     return m
 
 
-def badge_frame(img, S):
-    """Orange safety rim and hazard ticks on a chamfered badge."""
-    c = S * 0.16
-    w = max(2, int(S * 0.034))
-    d = ImageDraw.Draw(img)
-    inset = [(c + w * 0.4, w), (S - 1 - w, w), (S - 1 - w, S - 1 - c - w * 0.4), (S - 1 - c - w * 0.4, S - 1 - w), (w, S - 1 - w), (w, c + w * 0.4)]
-    d.line(inset + [inset[0]], fill=ORANGE + (255,), width=w, joint="curve")
-    for i in range(4):
-        x = S * 0.12 + i * S * 0.07
-        d.polygon([(x, S * 0.87), (x + S * 0.04, S * 0.87), (x + S * 0.015, S * 0.92), (x - S * 0.025, S * 0.92)], fill=AMBER + (255,))
+def badge_frame(img, S, n=64):
+    """The badge's rim, built from voxels like the ships: a gunmetal bed with
+    a raised orange rail (lit from the top left) and hazard blocks. n cells
+    across."""
+    c = n * 0.16
+    ys, xs = np.mgrid[0:n, 0:n]
+    # cells in from the chamfered outline
+    d = np.minimum.reduce([xs, ys, n - 1 - xs, n - 1 - ys,
+                           np.floor((xs + ys - c) / 1.414), np.floor(((n - 1 - xs) + (n - 1 - ys) - c) / 1.414)]).astype(int)
+    hgt = np.full((n, n), -1)          # how proud each cell stands; -1 is open
+    hgt[(d >= 0) & (d <= 4)] = 0
+    hgt[(d >= 1) & (d <= 3)] = 2
+    col = np.zeros((n, n, 3))
+    col[:] = GUN
+    col[hgt == 2] = ORANGE
+    lamp = (hgt == 2) & (d == 2) & ((xs + ys) % 16 < 2)
+    col[lamp] = (255, 226, 160)
+    for i in range(4):                 # hazard blocks, bottom left
+        for y in range(4):
+            x0 = 11 + i * 5 - y
+            hgt[n - 10 + y, x0:x0 + 3] = 1
+            col[n - 10 + y, x0:x0 + 3] = AMBER
+    px = S // n
+    out = np.zeros((n * px, n * px, 4), np.uint8)
+    pad = np.pad(hgt, 1, constant_values=-1)
+    rng = np.random.default_rng(4)
+    for y, x in zip(*np.nonzero(hgt >= 0)):
+        h = hgt[y, x]
+        k = 1.0 + rng.uniform(-0.04, 0.04) + (0.1 if h == 2 and not lamp[y, x] else 0) - 0.18 * (x + y) / (2 * n)
+        cell = np.empty((px, px, 3))
+        cell[:] = col[y, x] * k
+        e = max(1, px // 5)
+        if pad[y, x + 1] < h:
+            cell[:e] = cell[:e] * 0.55 + 115
+        if pad[y + 1, x] < h:
+            cell[:, :e] = cell[:, :e] * 0.7 + 70
+        if pad[y + 2, x + 1] < h:
+            cell[-e:] *= 0.45
+        if pad[y + 1, x + 2] < h:
+            cell[:, -e:] *= 0.6
+        out[y * px:(y + 1) * px, x * px:(x + 1) * px, :3] = np.clip(cell, 0, 255)
+        out[y * px:(y + 1) * px, x * px:(x + 1) * px, 3] = 255
+    fr = Image.fromarray(out, "RGBA")
+    sh = Image.new("RGBA", fr.size, (0, 0, 0, 0))
+    sh.paste((0, 0, 0, 150), (0, 0), fr.getchannel("A"))
+    sh = sh.filter(ImageFilter.GaussianBlur(px * 0.6))
+    img.alpha_composite(sh.crop((0, 0, S - px // 2, S - px // 2)), (px // 2, px // 2))
+    img.alpha_composite(fr)
+    # clear of the chamfered corners
+    a = np.asarray(img).copy()
+    big = np.kron(d < 0, np.ones((px, px), bool))
+    a[:big.shape[0], :big.shape[1]][big] = 0
+    img.paste(Image.fromarray(a, "RGBA"))
 
 
 def icon_art(S=1024):

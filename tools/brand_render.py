@@ -48,6 +48,17 @@ SCALE = {"prospector": 0.18, "sparrow": 0.18, "kestrel": 0.18, "swift": 0.18, "c
 # ------------------------------------------------------------------ scene
 
 
+def manifest(name):
+    p = os.path.join(ROOT, "godot", "assets", "voxel", name + ".json")
+    return json.load(open(p)) if os.path.exists(p) else {}
+
+
+def fine(name):
+    """Fine models have more, smaller voxels: this shrinks them back, so a
+    scene's scales mean the same thing whatever a model is built from."""
+    return float(manifest(name).get("fine", 1.0))
+
+
 def reset(res, samples):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     import addon_utils
@@ -87,7 +98,9 @@ def material_boost(glow=2.0):
                 c = p.inputs["Base Color"].default_value
                 p.inputs["Base Color"].default_value = (c[0] * 1.25, c[1] * 1.22, c[2] * 1.2, 1)
                 p.inputs["Roughness"].default_value = 0.85
-        if p.inputs["Emission Strength"].default_value > 0:
+        if 0 <= idx < len(V.MATERIALS) and V.MATERIALS[idx][0].startswith("fire"):
+            p.inputs["Emission Strength"].default_value *= 0.55    # keep the fire's colours
+        elif p.inputs["Emission Strength"].default_value > 0:
             # tinted crystals and ore cores are big glowing areas: keep them softer
             p.inputs["Emission Strength"].default_value *= 1.0 if idx >= 240 else glow
 
@@ -100,6 +113,7 @@ def load(name, loc=(0, 0, 0), rot=(0, 0, 0), scale=None, centre=True):
         ob.data.transform(__import__("mathutils").Matrix.Translation((0, 0, -g.shape[2] / 2.0)))
     key = name.replace("vx_ship_", "")
     s = scale if scale is not None else SCALE.get(key, 0.5)
+    s *= fine(name)
     ob.scale = (s, s, s)
     ob.location = loc
     ob.rotation_euler = Euler([math.radians(a) for a in rot], "XYZ")
@@ -107,6 +121,71 @@ def load(name, loc=(0, 0, 0), rot=(0, 0, 0), scale=None, centre=True):
         if mod.type == "BEVEL":
             mod.width = 0.14
     bpy.context.view_layer.update()   # so matrix_world is current for anchors
+    return ob
+
+
+def fast_mesh(g, name):
+    """VB.build_mesh for models of a million voxels: numpy faces, no bevel."""
+    occ = np.pad(g != 0, 1)
+    verts, mats = [], []
+    for ax in range(3):
+        for way in (1, -1):
+            open_ = ~np.roll(occ, -way, ax)[1:-1, 1:-1, 1:-1] & (g != 0)
+            p = np.argwhere(open_)
+            q = np.zeros((len(p), 4, 3))
+            u, v = (ax + 1) % 3, (ax + 2) % 3
+            ring = [(0, 0), (1, 0), (1, 1), (0, 1)]
+            for k, (a, b) in enumerate(ring if way > 0 else ring[::-1]):
+                q[:, k] = p
+                q[:, k, ax] += way > 0
+                q[:, k, u] += a
+                q[:, k, v] += b
+            verts.append(q)
+            mats.append(g[open_])
+    q = np.concatenate(verts).reshape(-1, 3) - np.array(g.shape) / 2.0
+    mats = np.concatenate(mats)
+    n = len(mats)
+    me = bpy.data.meshes.new(name)
+    me.vertices.add(n * 4)
+    me.vertices.foreach_set("co", q.astype(np.float32).ravel())
+    me.loops.add(n * 4)
+    me.loops.foreach_set("vertex_index", np.arange(n * 4, dtype=np.int32))
+    me.polygons.add(n)
+    me.polygons.foreach_set("loop_start", np.arange(0, n * 4, 4, dtype=np.int32))
+    used, slot = np.unique(mats, return_inverse=True)
+    for m in used:
+        me.materials.append(VB._material(int(m)))
+    me.polygons.foreach_set("material_index", slot.astype(np.int32))
+    me.update(calc_edges=True)
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(ob)
+    return ob
+
+
+def mothership(fleet, loc, rot, scale):
+    """A faction's mothership (art/voxel/pipeline/motherships.py), built fresh:
+    its voxels are never saved as .vox."""
+    import motherships as MS
+    got = {}
+    keep = MS.Mother.write
+    MS.Mother.write = lambda b, name, harbour: got.update(g=b.g.copy())
+    try:
+        getattr(MS, fleet)()
+    finally:
+        MS.Mother.write = keep
+    ob = fast_mesh(got["g"], "mother_" + fleet)
+    ob.scale = (scale,) * 3
+    ob.location = loc
+    ob.rotation_euler = Euler([math.radians(a) for a in rot], "XYZ")
+    bpy.context.view_layer.update()
+    return ob
+
+
+def blast(k, loc, scale, rot=(0, 0, 0)):
+    """A frame of the game's voxel ship explosion, lighting what is round it."""
+    ob = load("vx_fx_blast_%d" % k, loc=loc, rot=rot, scale=scale)
+    ob.visible_shadow = False
+    light_point(loc, scale * scale * 6e4, (1.0, 0.5, 0.18), scale * 12, "blast")
     return ob
 
 
@@ -203,8 +282,8 @@ def lasers(ship, muzzles, hit, radius=0.3):
 def anchors(name, key):
     """A model's anchors from its game manifest, in mesh coordinates (voxels,
     centred: game px / voxel size, y flipped)."""
-    d = json.load(open(os.path.join(ROOT, "godot", "assets", "voxel", name + ".json")))
-    v = float(d.get("voxel", 1.5))
+    d = manifest(name)
+    v = float(d.get("voxel", 1.5)) * fine(name)
     return [(a[0] / v, -a[1] / v, 0.0) for a in d["anchors"].get(key, [])]
 
 
@@ -425,11 +504,11 @@ def scene_icon():
     engines lit. Transparent: tools/brand.py puts an HD planet behind it."""
     reset((1024, 1024), 160)
     nj = load("vx_ship_nightjar", loc=(0, 0, 0), rot=(-14, 10, 214), scale=0.3)
-    engines(nj, "vx_ship_nightjar", 30, 0.8, (0.7, 0.4, 1.0), 1.6)
-    light_area((10, -30, 40), (0, 0, 0), 30, 1.2e5, (0.85, 0.85, 1.0), "nj_key")
+    engines(nj, "vx_ship_nightjar", 26, 0.8, (0.42, 0.2, 1.0), 2.2)
+    light_area((10, -30, 40), (0, 0, 0), 30, 2.6e5, (0.85, 0.85, 1.0), "nj_key")
     light_sun((40, 0, -60), 5.0, (1.0, 0.95, 0.88), 2.5, "key")
     light_sun((70, 0, 150), 2.0, (0.45, 0.65, 1.0), 8, "rim")
-    camera((-6, -58, 34), (2, 2, -1), lens=50)
+    camera((-6, -58, 34), (1, 0.5, 0), lens=66)
     render("icon", {"centre": to_px(nj.location)})
 
 
@@ -511,50 +590,50 @@ def scene_word(style):
 
 
 def scene_battle():
-    """Loading screen, Galaxy at Large: an Umbra Nightjar stealth bomber
-    banks across the foreground with two fighters on its tail, while a Concord
-    capital and a Vharr capital trade fire behind. Transparent: tools/brand.py
-    puts the HD planets (tools/brand_planet.gd) and stars behind it. The top
-    third stays clear for the title."""
+    """Loading screen, Galaxy at Large: an Umbra Nightjar stealth bomber banks
+    across the foreground with two fighters on its tail, between the Concord
+    and Vharr motherships trading fire. Transparent: tools/brand.py puts the
+    HD planets (tools/brand_planet.gd) and stars behind it. The top third
+    stays clear for the title."""
     reset((1920, 1080), 160)
-    # foreground: the bomber diving left toward camera, engines toward the far side
-    nj = load("vx_ship_nightjar", loc=(-20, 74, 7), rot=(-16, 6, 205), scale=0.42)
-    light_area((-10, 44, 50), (-20, 74, 7), 30, 1.5e5, (0.85, 0.85, 1.0), "nj_key")
-    engines(nj, "vx_ship_nightjar", 30, 0.8, (0.7, 0.4, 1.0), 1.6)
+    nj = load("vx_ship_nightjar", loc=(-20, 74, 5), rot=(-16, 6, 205), scale=0.42)
+    light_area((-10, 44, 50), (-20, 74, 7), 30, 1.9e5, (0.85, 0.85, 1.0), "nj_key")
+    engines(nj, "vx_ship_nightjar", 26, 0.8, (0.42, 0.2, 1.0), 2.2)
     # pursuers: WarTech Talon and Kestrel, guns hot
-    ta = load("vx_ship_talon", loc=(34, 92, 6), rot=(-20, 4, 212), scale=0.2)
-    engines(ta, "vx_ship_talon", 30, 0.7, (0.35, 0.7, 1.0), 2.2)
-    ke = load("vx_ship_kestrel", loc=(40, 150, 26), rot=(-16, 0, 208), scale=0.2)
-    engines(ke, "vx_ship_kestrel", 30, 0.6, (0.35, 0.7, 1.0), 2.2)
+    ta = load("vx_ship_talon", loc=(35, 92, 4), rot=(-20, 4, 212), scale=0.2)
+    engines(ta, "vx_ship_talon", 24, 0.6, (0.12, 0.42, 1.0), 2.6)
+    ke = load("vx_ship_kestrel", loc=(8, 170, -12), rot=(-16, 0, 208), scale=0.2)
+    engines(ke, "vx_ship_kestrel", 24, 0.5, (0.12, 0.42, 1.0), 2.6)
     for ship, nm in ((ta, "vx_ship_talon"), (ke, "vx_ship_kestrel")):
         fwd = (ship.matrix_world.to_3x3() @ Vector((1, 0, 0))).normalized()
         for k, m in enumerate(anchors(nm, "muzzle")[:2]):
             p = ship.matrix_world @ Vector(m)
             for j in range(2):
-                bolt(p + fwd * (10 + j * 16 + k * 4), fwd, 6, 0.35, (1.0, 0.55, 0.2), 9, "%s_b%d%d" % (nm, k, j))
-    # midground: capitals trading fire
-    cc = load("vx_concord_capital", loc=(-150, 520, -40), rot=(4, 6, 18), scale=1.5)
-    engines(cc, "vx_concord_capital", 60, 2.4, (0.3, 0.95, 0.9), 3)
-    vc = load("vx_vharr_capital", loc=(190, 600, -10), rot=(-4, -8, 196), scale=1.5)
-    engines(vc, "vx_vharr_capital", 60, 2.4, (1.0, 0.25, 0.3), 3)
-    wb = load("vx_war_battleship", loc=(-330, 700, -60), rot=(2, 4, 24), scale=1.2)
-    engines(wb, "vx_war_battleship", 50, 2.0, (0.35, 0.7, 1.0), 3)
-    # beams between the capitals
+                bolt(p + fwd * (10 + j * 16 + k * 4), fwd, 6, 0.35, (1.0, 0.32, 0.05), 5, "%s_b%d%d" % (nm, k, j))
+    # the two motherships, bow to bow
+    cc = mothership("concord", (-215, 560, -46), (13, 3, 14), 0.42)
+    vc = mothership("vharr", (262, 660, -26), (-34, 4, 192), 0.42)
     hits = []
     for k in range(3):
-        a = vc.matrix_world @ Vector((60 - k * 30, 10 - k * 8, 6))
-        b = cc.matrix_world @ Vector((20 + k * 26, -6 + k * 5, 4))
-        beam(a, b, 0.7, (1.0, 0.2, 0.25), 7, "vbeam%d" % k)
+        a = vc.matrix_world @ Vector((400 - k * 40, 60 - k * 60, 0))
+        b = cc.matrix_world @ Vector((250 - k * 120, -50 + k * 50, 24))
+        beam(a, b, 0.8, (1.0, 0.05, 0.08), 3.2, "vbeam%d" % k)
         hits.append((a, b))
-    for k in range(2):
-        a = cc.matrix_world @ Vector((50 - k * 40, -8, 8))
-        b = vc.matrix_world @ Vector((-10 + k * 40, 6, 4))
-        bolt(a + (b - a) * (0.35 + k * 0.25), b - a, 18, 0.9, (0.3, 1.0, 0.9), 8, "cbolt%d" % k)
-    # far traffic for depth
-    for k, (nm, loc) in enumerate((("vx_ship_vesper", (-60, 330, 10)), ("vx_ship_swift", (40, 380, 30)),
-                                   ("vx_rust_raider", (230, 420, -50)), ("vx_ship_wraith", (-170, 260, -40)))):
-        sh = load(nm, loc=loc, rot=(0, 0, 200 if k % 2 else 20), scale=0.25)
-        engines(sh, nm, 20, 0.6, (0.35, 0.7, 1.0), 2.2)
+        blast(3 + k, b, (0.7, 0.42, 0.55)[k], (20 * k, 40, 70 * k))
+    for k in range(4):
+        a = cc.matrix_world @ Vector((330 - k * 60, -60 + k * 30, 40))
+        b = vc.matrix_world @ Vector((120 - k * 90, 40, 40))
+        bolt(a + (b - a) * (0.2 + k * 0.2), b - a, 20, 0.9, (0.05, 0.9, 0.8), 4, "cbolt%d" % k)
+    blast(5, vc.matrix_world @ Vector((60, 70, 10)), 0.6)
+    blast(3, vc.matrix_world @ Vector((-190, 90, 10)), 0.4, (50, 10, 0))
+    # a raider breaking up, and escorts for scale
+    blast(6, (112, 250, -34), 0.62, (0, 30, 10))
+    for k, (nm, loc, sc, col) in enumerate((
+            ("vx_concord_frigate", (-70, 330, 2), 0.24, (0.1, 0.8, 0.75)), ("vx_concord_fighter", (-30, 260, -16), 0.24, (0.1, 0.8, 0.75)),
+            ("vx_vharr_fighter", (22, 300, -30), 0.24, (1.0, 0.08, 0.12)),
+            ("vx_vharr_interceptor", (128, 252, -26), 0.24, (1.0, 0.08, 0.12)))):
+        sh = load(nm, loc=loc, rot=(-14, 0, 200 if "vharr" in nm else 20), scale=sc)
+        engines(sh, nm, 16, 0.6, col, 2.6)
     light_sun((40, 0, -60), 5.0, (1.0, 0.95, 0.88), 2.5, "key")      # sun from the right
     light_sun((70, 0, 150), 1.6, (0.45, 0.65, 1.0), 8, "rim")
     light_sun((130, 0, -20), 0.6, (0.4, 0.6, 1.0), 20, "planetshine")

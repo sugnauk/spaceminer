@@ -6,6 +6,7 @@ extends SceneTree
 ## "hud" (flying, no window), "hud_fight" (weapons free, toasts piled up), or "set:<page>" for a settings page
 ## (audio, display, access, controls, game), "loot" for a searched body
 ## (the loot panel), "fac:<page>" for a Factions page (rep, standing, trade, tech). "<page>@<px>" scrolls the window down first.
+## "title", "pause" and "loading" are the front menus and loading screen.
 ## "creator:<mode>[:<tab>[:<section>[:<n>]]]" is the character screen,
 ## "zone:<shop id>" a station shop's floor, "city:<shop id>" a capital's.
 ## Saves out_dir/<page>.png.
@@ -89,12 +90,31 @@ func _process(_dt: float) -> bool:
 	var pg: String = pages[step]
 	var ui = game.ui
 	ui.close()
+	if root.has_node("LoadingScreen"):
+		root.get_node("LoadingScreen").free()
 	var scroll := 0
 	if pg.contains("@"):
 		scroll = int(pg.get_slice("@", 1))
 		pg = pg.get_slice("@", 0)
 	if pg == "hud":
 		pass
+	elif pg == "title" or pg == "pause":
+		# the title screen over the live world, and the pause card
+		ui.front.modulate.a = 1.0
+		if pg == "title":
+			ui.front.show_title(func(): pass)
+		else:
+			ui.front._hide_hud(false)
+			ui.front.show_pause()
+		wait = 40
+		return false
+	elif pg.begins_with("loading"):
+		# the loading screen, held part of the way through
+		var ls = load("res://src/ui/loading_screen.gd").new(game)
+		ls.hold = 0.62
+		root.add_child(ls)
+		wait = 40
+		return false
 	elif pg.begins_with("fac:"):
 		ui.dip_page(pg.trim_prefix("fac:"))
 		ui.open("factions")

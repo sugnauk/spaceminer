@@ -6,6 +6,7 @@ extends Control
 ## the normal command window and return here when closed.
 
 const Style = preload("res://src/ui/ui_style.gd")
+const Page = preload("res://src/ui/page_kit.gd")
 
 var g
 var ui
@@ -157,20 +158,21 @@ func _build_title():
 	add_child(holder)
 	var logo: TextureRect = ui.logo_rect(420)
 	holder.add_child(logo)
-	var tag: Label = ui.lbl("INDUSTRIAL ASTEROID MINING", 8, ui.C_CYAN)
+	var tag: Label = ui.lbl("EXPLORE  //  TRADE  //  FIGHT  //  GO ROGUE", 8, ui.C_CYAN)
 	tag.add_theme_font_override("font", ui.ui_caps)
 	holder.add_child(tag)
-	holder.add_child(ui.spacer(22))
+	holder.add_child(ui.spacer(14))
 	var has_save: bool = FileAccess.file_exists(g.saver.PATH)
 	focus_first = null
 	if has_save:
-		holder.add_child(_menu_btn("CONTINUE", _save_summary(), func(): _start(), true))
-		holder.add_child(_menu_btn("NEW GAME", "Back up this save and start fresh", func(): ui.confirm_fresh()))
+		holder.add_child(_ship_card(Vector2(150, 84)))
+		holder.add_child(_menu_btn("CONTINUE", "ship", "", func(): _start(), true))
+		holder.add_child(_menu_btn("NEW GAME", "race", "Back up this save and start fresh", func(): ui.confirm_fresh()))
 	else:
-		holder.add_child(_menu_btn("START", "Your corporation's first prospecting licence", func(): _start(), true))
-	holder.add_child(_menu_btn("SETTINGS", "Audio, display, accessibility and controls", func(): open_window("settings")))
+		holder.add_child(_menu_btn("START", "ship", "Your corporation's first prospecting licence", func(): _start(), true))
+	holder.add_child(_menu_btn("SETTINGS", "gear", "Audio, display, accessibility and controls", func(): open_window("settings")))
 	if OS.get_name() != "Web":
-		holder.add_child(_menu_btn("QUIT", "", func(): get_tree().quit()))
+		holder.add_child(_menu_btn("QUIT", "home", "", func(): get_tree().quit()))
 	holder.add_child(ui.spacer(26))
 	var hint: Label = ui.lbl(("A to continue  •  Start for settings" if g.controls.shown_device() == "pad" else "Enter to continue  •  Esc for settings") if not g.touch else "Tap a button to begin", 8, ui.C_DIM)
 	holder.add_child(hint)
@@ -202,18 +204,18 @@ func _build_pause():
 	var logo: TextureRect = ui.logo_rect(270)
 	logo.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	holder.add_child(logo)
-	holder.add_child(ui.spacer(6))
+	holder.add_child(_ship_card(Vector2(110, 62)))
 	focus_first = null
-	holder.add_child(_menu_btn("RESUME", "", func(): resume(), true))
-	holder.add_child(_menu_btn("SETTINGS", "", func(): open_window("settings")))
-	holder.add_child(_menu_btn("ACHIEVEMENTS", "", func(): open_window("achievements")))
-	holder.add_child(_menu_btn("START FRESH", "", func(): ui.confirm_fresh()))
-	holder.add_child(_menu_btn("SAVE GAME", "", func():
+	holder.add_child(_menu_btn("RESUME", "ship", "", func(): resume(), true))
+	holder.add_child(_menu_btn("SETTINGS", "gear", "", func(): open_window("settings")))
+	holder.add_child(_menu_btn("ACHIEVEMENTS", "records", "", func(): open_window("achievements")))
+	holder.add_child(_menu_btn("START FRESH", "race", "", func(): ui.confirm_fresh()))
+	holder.add_child(_menu_btn("SAVE GAME", "chip", "", func():
 		g.save_now()
 		g.notify("Game saved", ui.C_GOOD)
 		resume()))
 	if OS.get_name() != "Web":
-		holder.add_child(_menu_btn("SAVE AND QUIT", "", func():
+		holder.add_child(_menu_btn("SAVE AND QUIT", "home", "", func():
 			g.save_now()
 			get_tree().quit()))
 	holder.add_child(ui.spacer(8))
@@ -233,12 +235,31 @@ func _build_pause():
 	ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	holder.add_child(ver)
 
-## Big neon menu button: caps label on the left, an optional dim subtitle on
+## Your ship as it flies today, on a lit plate beside its name and your
+## career so far.
+func _ship_card(px: Vector2) -> Control:
+	var hull: Dictionary = g.db.hull(int(g.S.hull_id))
+	var bits := _save_summary().split("  •  ")
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	var thumb: Texture2D = g.vworld.hull_thumb(int(g.S.hull_id), Vector2i(px * 1.5)) if g.vworld else null
+	row.add_child(Page.plate(ui.vicon(thumb, px), ui.C_ACC, px + Vector2(8, 8)))
+	var who: Label = ui.title_lbl(str(hull.get("name", bits[0])).to_upper(), 13, ui.C_TEXT)
+	var where: Label = ui.lbl(str(g.db.planets[int(g.S.current)].name), 8, ui.C_CYAN)
+	var what: Label = ui.lbl("%s  •  %s" % [bits[1], bits[2]], 8, ui.C_GOLD)
+	var col: VBoxContainer = ui.vbox([who, where, what])
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_child(col)
+	return row
+
+## Big neon menu button: voxel icon and caps label on the left, an optional dim subtitle on
 ## the right, orange keyline when hovered or focused.
-func _menu_btn(text: String, sub: String, cb: Callable, first := false) -> Button:
+func _menu_btn(text: String, icon: String, sub: String, cb: Callable, first := false) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.icon = Style.icon(icon, ui.C_ACC, 2)
+	b.add_theme_constant_override("h_separation", 12)
 	b.custom_minimum_size = Vector2(0, 44 if mode == "title" else 36)
 	b.add_theme_font_override("font", ui.ui_caps)
 	b.add_theme_font_size_override("font_size", ui.fs(16) - (2 if mode == "title" else 5))
