@@ -1,0 +1,18 @@
+{
+ "name": "vx_sixth_ship_grown",
+ "voxel": 1.5,
+ "w": 302,
+ "h": 106,
+ "pad": 1,
+ "depth": 46,
+ "volume_atlas": true,
+ "anchors": {
+  "engine": [
+   [
+    -220.5,
+    0.0
+   ]
+  ]
+ },
+ "parts": {}
+}
