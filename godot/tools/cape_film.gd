@@ -3,7 +3,7 @@ extends SceneTree
 ## walk, sprint, turn on the spot and stop, seen by the game's own camera.
 ##   xvfb-run godot --path godot -s res://tools/cape_film.gd -- OUT_DIR WHO [frames] [zoom] [WAY]
 ## WHO: what they wear, by comma, one person each: a torso (dread, coat, oni),
-## "+pack" and "+gun" to sling things over it ("dread+fieldpack+gun"), an
+## a pack and guns to carry over it ("dread+fieldpack+rifle+lmg+pistol"), an
 ## enemy ("foe:bandit:boss"), or a job in the crowd ("folk:coat").
 ## WAY: loop (default: right, down, left, up, then a stop, so every side
 ## shows), or a heading in degrees (they run that way, stop and turn round).
@@ -43,6 +43,9 @@ func _initialize():
 		cast.append({"i": i, "who": str(who[i % who.size()]), "p": Vector2.ZERO, "face": 0.0, "walk": 0.0, "moving": false, "own": {}, "ease": Vector2.ZERO, "t0": float(i) * 0.13 if crowd else 0.0})
 	cols = 10 if crowd else mini(cast.size(), 3)
 	if crowd: cell = Vector2(24, 40)
+	_stage()
+
+func _stage():
 	var sq := cos(deg_to_rad(42.0))
 	var size := Vector2i(int(cell.x * cols * zoom), int(cell.y * ceilf(float(cast.size()) / cols) * zoom * sq))
 	root.size = size
@@ -81,9 +84,13 @@ func _step(c: Dictionary, t: float, dt: float):
 		c.walk = float(c.walk) + v.length() * dt
 		c.face = Gait.turn(float(c.face), v.angle(), dt)
 
-func _look(torso: String, pack: String, gun: bool) -> Dictionary:
+func _look(torso: String, pack: String, gun: bool, gl: Array = []) -> Dictionary:
 	var suit: bool = Personal.Suits.SETS.has(torso)
-	return {"torso": torso, "legs": torso if suit else "slacks", "helmet": torso if suit else "", "pack": pack, "head": "round", "hair": "", "guns": [{"key": "rifle"}] if gun else [], "gun": -1, "suit_col": 0}
+	return {"torso": torso, "legs": torso if suit else "slacks", "helmet": torso if suit else "", "pack": pack, "head": "round", "hair": "", "guns": [{"key": "rifle"}] if gun else gl, "gun": -1, "suit_col": 0}
+
+## What someone on a carry_sheet.gd has on.
+func _dress(_c: Dictionary) -> Dictionary:
+	return {}
 
 func _draw_all(v):
 	for c in cast:
@@ -110,19 +117,24 @@ func _draw_all(v):
 		else:
 			var b := w.split("+")
 			var pk := ""
+			var gl: Array = []
 			for x in b.slice(1):
-				if x != "gun": pk = x
+				if Personal.WEAPONS.has(x): gl.append({"key": x})
+				elif x != "gun": pk = x
 			var key := [v.get_instance_id(), b[0]]
 			pers.cloth[key] = c.own
-			pers.draw(v, p, float(c.face), lift, o.y, Gait.pose(float(c.walk), bool(c.moving)), _look(b[0], pk, b.has("gun")))
+			pers.draw(v, p, float(c.face), lift, o.y, ("aim" if Gait.pose(float(c.walk), bool(c.moving)) == "idle" else "aim_" + Gait.pose(float(c.walk), bool(c.moving))) if get("aim") else Gait.pose(float(c.walk), bool(c.moving)), _dress(c) if c.has("load") else _look(b[0], pk, b.has("gun"), gl))
 		for i in range(q0, v.queue.size()):
 			v.queue[i][2] -= keep
 
-func _run():
+func _tints():
 	layer.set_tint(Personal.SLOT_SUIT, Color("#3b4049"))
 	layer.set_tint(Personal.SLOT_SKIN, Color("#e0b48e"), Personal.skin_shade(Color("#e0b48e")))
 	layer.set_tint(Personal.SLOT_HELMET, Color("#7a2f2a"))
 	layer.set_tint(Personal.SLOT_TORSO, Color("#7a2f2a"))
+
+func _run():
+	_tints()
 	var t := 0.0
 	for f in range(frames):
 		for c in cast:

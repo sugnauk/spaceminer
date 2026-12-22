@@ -21,7 +21,8 @@ From that one shape:
                          here): rifle hold at the right shoulder, or a
                          pistol held out in both hands
   vx_chr_gunback_<key>   a big gun slung diagonally across your back
-  vx_chr_gunback2_<key>  the second big gun, slung the other way (crossed)
+  vx_chr_gunside_<key>   a big gun strapped upright to the left side of a pack
+  vx_chr_gunside2_<key>  the second one, on its right side
   vx_chr_gunhip_<key>    a sidearm in the holster on your right thigh
 
 Every model faces +x and shares the character pivot (model centre, feet at
@@ -509,22 +510,48 @@ def held(key):
     return _place(s, HOLD_BOX, origin, (1, 0, 0), (0, 1, 0), (0, 0, 1))
 
 
-def back(key, second=False):
+def back(key):
     """Slung across the back, flat against it: muzzle up over one shoulder,
-    butt down at the other hip, the profile facing backwards. A second big
-    gun crosses it the other way."""
+    butt down at the other hip, the profile facing backwards. The game
+    moves it out to lie on what is under it (carry.py)."""
     s = GUNS[key]()
     a = math.radians(52.0)
-    sgn = -1.0 if second else 1.0
     # length runs up the back towards the left shoulder (y+), height points
     # out of the back (-x) so the profile lies flat on it
-    ax = np.array([0.0, sgn * math.cos(a), math.sin(a)])      # gun x (length)
-    az = np.array([0.0, -sgn * math.sin(a), math.cos(a)])     # gun z (height), in the back plane
+    ax = np.array([0.0, math.cos(a), math.sin(a)])      # gun x (length)
+    az = np.array([0.0, -math.sin(a), math.cos(a)])     # gun z (height), in the back plane
     ay = np.cross(az, ax)                                     # gun width out of the back
-    centre = np.array([-8.0 - (2.0 if second else 0.0), 0.0, 22.0])
+    centre = np.array([-8.0, 0.0, 22.0])
     mid = np.array([s.L / 2.0, 0.0, s.barrel_z])
     origin = centre - (mid[0] * ax + mid[2] * az)
     return _place(s, BACK_BOX, origin, ax, ay, az)
+
+
+SIDE_BOX = (56, 46, 52)
+SIDE_Y = 9                   # the widest a pack is to either side (suits.py pack())
+
+
+def side(key, second=False):
+    """Strapped upright to the side of a backpack, muzzle up, the sights
+    towards the front: what you carry behind you stays in sight, and nothing
+    runs through anything. The first gun goes on the left."""
+    s = GUNS[key]()
+    i, j, k = np.nonzero(s.g)
+    sg = -1.0 if second else 1.0
+    ax, az = (0.0, 0.0, 1.0), (1.0, 0.0, 0.0)
+    ay = (0.0, -1.0, 0.0)
+    y = SIDE_Y + (j.max() - GC + 0.5 if sg > 0 else GC - j.min() + 0.5)
+    low = min(max(6, round(23 - (i.max() + 1) / 2.0)), 43 - i.max())
+    m = _place(s, SIDE_BOX, (-6.0 - (k.max() + 1), sg * y, float(max(low, 4))), ax, ay, az)
+    for z in (16, 25):                                          # two straps round it
+        g = m.g[:, :, z] != 0
+        if not g.any():
+            continue
+        fat = np.zeros_like(g)
+        for dx, dy in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)):
+            fat |= np.roll(g, (dx, dy), (0, 1))
+        m.g[:, :, z][fat & ~g & (np.abs(m._grid()[1].reshape(1, -1)) > SIDE_Y)] = M["wood_warm2"]
+    return m
 
 
 def hip(key):
@@ -585,7 +612,8 @@ for _k, _f in GUNS.items():
         MODELS["vx_chr_gunhip_" + _k] = (lambda k=_k: _finish(hip(k), "p" + k))
     else:
         MODELS["vx_chr_gunback_" + _k] = (lambda k=_k: _finish(back(k), "b" + k))
-        MODELS["vx_chr_gunback2_" + _k] = (lambda k=_k: _finish(back(k, True), "c" + k))
+        MODELS["vx_chr_gunside_" + _k] = (lambda k=_k: _finish(side(k), "s" + k))
+        MODELS["vx_chr_gunside2_" + _k] = (lambda k=_k: _finish(side(k, True), "t" + k))
 
 
 def main():

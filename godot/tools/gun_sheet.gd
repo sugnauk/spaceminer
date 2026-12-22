@@ -57,7 +57,7 @@ func _initialize():
 	layer.set_tint(61, Color("#3a8fd8"))
 	# straight from the files, so guns just exported need no import first
 	for k in guns + ["rifle", "shotgun"]:
-		for kind in ["vx_gun_", "vx_chr_gun_", "vx_chr_gunback_", "vx_chr_gunback2_", "vx_chr_gunhip_"]:
+		for kind in ["vx_gun_", "vx_chr_gun_", "vx_chr_gunback_", "vx_chr_gunside_", "vx_chr_gunside2_", "vx_chr_gunhip_"]:
 			var f := ProjectSettings.globalize_path("res://assets/voxel/" + kind + str(k) + ".png")
 			if FileAccess.file_exists(f):
 				layer.adopt(kind + str(k), ImageTexture.create_from_image(Image.load_from_file(f)))
@@ -84,13 +84,13 @@ func _person(v, p: Vector2, face: float, pose: String, gl: Array, drawn: int, pk
 		Suits.put_torso(v, set_key, p, face, tint(61), 0.0, order + 0.001)
 		Personal.put_arms(v, set_key, arms if arms != "" else pose, p, face, tint(61), 0.0, order + 0.0012)
 	if pk != "":
-		v.put("vx_chr_pack_" + pk, p, face, 1.0, tint(61), 0.0, order + (0.0015 if sin(face) <= 0.15 else -0.0003))
+		Personal.Carry.put_pack(v, pk, set_key, p, face, tint(61), 0.0, order)
 	v.put("vx_chr_head_round", p, face, 1.0, tint(58), 0.0, order + 0.002)
 	if set_key != "":
 		v.put("vx_chr_helmet_" + set_key, p, face, 1.0, tint(60), 0.0, order + 0.003)
 	else:
 		v.put("vx_chr_hair_crop", p, face, 1.0, tint(59), 0.0, order + 0.003)
-	Personal.draw_guns(v, p, face, 0.0, order, gl, drawn)
+	Personal.Carry.put_guns(v, p, face, 0.0, order, gl, drawn, set_key, pk, legs)
 
 func _draw_sheet(v):
 	var span := 40.0

@@ -22,6 +22,7 @@ extends RefCounted
 ## swung to (voxel.gdshader cloth_vox). One quad a piece, whatever it does.
 
 const DIR := "res://assets/voxel/"
+const Carry = preload("res://src/onfoot/carry.gd")
 const KINDS := ["cape", "tails", "scarf"]
 const SEGS := {"cape": 4, "tails": 3, "scarf": 3}
 const FINE := 0.75                # world units a voxel of these models (voxel.gd VOXEL, fine 0.5)
@@ -115,21 +116,29 @@ static func bare(v, model: String, who: String) -> String:
 	var b := "vx_bare_" + model.trim_prefix("vx_")
 	return b if v.has_sprite(b) else model
 
-## How far down the back something slung over the cloth holds it (voxels up
-## from the floor, 99 for nothing).
+## What slung things do to the cloth under them: how far down they hold it, on
+## the left and on the right (voxels up from the floor, 99: nothing there), and
+## how far it can still swing sideways.
+const FREE := Vector3(99, 99, 6)
 const PACK_LOW := {"satchel": 13.0, "harness": 13.0, "sling": 14.0, "fieldpack": 13.0, "mule": 9.0}
-static func held(pack: String, slung: bool) -> float:
-	return minf(float(PACK_LOW.get(pack, 13.0)) if pack != "" else 99.0, 15.0 if slung else 99.0)
+static func held(pack: String, slung: int, who := "") -> Vector3:
+	if pack != "":
+		var z := float(PACK_LOW.get(pack, 13.0))
+		return Vector3(z, z, 1.0 if slung > 0 else 6.0)
+	if Carry.flat(who, pack, slung):
+		return Vector3(20, 10, 6)          # it runs from the left shoulder to the right hip
+	return Vector3(99, 99, 1) if slung > 0 else FREE
 
 ## A torso piece on someone alive, with whatever hangs from it swinging
 ## (Suits.put_torso() draws the same standing still, for stands and pictures).
-static func torso(v, owner: Dictionary, key: String, p: Vector2, face: float, tint: Color, lift: float, order: float, legs := "idle", hold := 99.0, floor_z := INF):
-	v.put(bare(v, "vx_chr_torso_" + key, key), p, face, 1.0, tint, lift, order + 0.001)
+static func torso(v, owner: Dictionary, key: String, p: Vector2, face: float, tint: Color, lift: float, order: float, legs := "idle", hold := FREE, floor_z := INF, pack := false):
+	var cut := "vx_packed_chr_torso_" + key       # without what a pack takes the place of (carry.py)
+	v.put(cut if pack and v.has_sprite(cut) else bare(v, "vx_chr_torso_" + key, key), p, face, 1.0, tint, lift, order + 0.001)
 	wear(v, owner, key, p, face, 1.0, tint, lift, order, legs, hold, floor_z)
 
 ## Move and draw everything loose on someone. legs: their leg pose; hold: see
 ## held(); floor_z: the height they stand at, when lift isn't it (seated).
-static func wear(v, owner: Dictionary, who: String, p: Vector2, face: float, scale: float, tint: Color, lift: float, order: float, legs := "idle", hold := 99.0, floor_z := INF):
+static func wear(v, owner: Dictionary, who: String, p: Vector2, face: float, scale: float, tint: Color, lift: float, order: float, legs := "idle", hold := FREE, floor_z := INF):
 	var ps := pieces(who)
 	if ps.is_empty():
 		return
@@ -192,7 +201,7 @@ class Hang extends RefCounted:
 		speed = 0.0
 		left = 0.0
 
-	func move(now: float, p: Vector2, face: float, unit: float, lift: float, legs: String, hold: float, floor_z: float):
+	func move(now: float, p: Vector2, face: float, unit: float, lift: float, legs: String, hold: Vector3, floor_z: float):
 		var dt := now - t
 		if dt <= 0.0005 and at == p and t >= 0.0:
 			return                       # drawn twice in one frame
@@ -231,7 +240,7 @@ class Hang extends RefCounted:
 			var q := p + f * float(c.x) * u + f.orthogonal() * -_side(k) * u
 			root[k] = Vector3(q.x, q.y, lift + float(c.z1) * u)
 
-	func _step(old: PackedVector3Array, a: float, p: Vector2, lift: float, legs: String, hold: float, floor_z: float):
+	func _step(old: PackedVector3Array, a: float, p: Vector2, lift: float, legs: String, hold: Vector3, floor_z: float):
 		var f := Vector3(cos(a), sin(a), 0.0)
 		var r := Vector3(-f.y, f.x, 0.0)             # to the right (down the screen facing right)
 		var mid := Vector3(p.x, p.y, lift)
@@ -279,8 +288,8 @@ class Hang extends RefCounted:
 					most = minf(0.2, leg + 0.3 + (14.0 - z) * 0.12)
 					y2 = clampf(y, -3.0 if side < 0.0 else -0.3, 0.3 if side < 0.0 else 3.0)
 				else:
-					y2 = clampf(y, -6.0, 6.0)
-				if z > hold:                    # under a pack or a gun
+					y2 = clampf(y, -hold.z, hold.z)
+				if z > (hold.x if side < 0.0 else hold.y):                  # under a pack or a gun
 					most = 0.0
 					x2 = maxf(x, -0.4)
 					y2 = clampf(y, -0.6, 0.6)

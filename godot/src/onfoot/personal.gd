@@ -12,6 +12,7 @@ extends RefCounted
 const Suits := preload("res://src/onfoot/suits.gd")
 const Acts := preload("res://src/onfoot/acts.gd")
 const Cloth := preload("res://src/onfoot/cloth.gd")
+const Carry := preload("res://src/onfoot/carry.gd")
 
 var g
 var store_key := "char"
@@ -832,28 +833,20 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 			if cloth.size() > 40:
 				cloth.clear()                     # views long closed
 			cloth[ck] = {}
-		Cloth.torso(v, cloth[ck], tor, p, face, slot_tint(SLOT_TORSO), lift, order, legs, Cloth.held(str(lk.get("pack", "")), _slung(guns, drawn)), low)
+		Cloth.torso(v, cloth[ck], tor, p, face, slot_tint(SLOT_TORSO), lift, order, legs, Cloth.held(str(lk.get("pack", "")), Carry.slung(v, guns, drawn), tor), low, str(lk.get("pack", "")) != "")
 		if act.is_empty():
 			put_arms(v, tor, arms if arms != "" else legs, p, face, slot_tint(SLOT_TORSO), low, order + 0.0012)
 		else:
 			v.put(Acts.arms_model(act, tor), p, face, 1.0, slot_tint(SLOT_TORSO), low, order + 0.0012)
 	var pk := str(lk.get("pack", ""))
 	if pk != "":
-		# facing the camera the pack is behind you: draw it under the body
-		v.put("vx_chr_pack_" + pk, p, face, 1.0, slot_tint(SLOT_TORSO), lift, order + (0.0015 if sin(face) <= 0.15 else -0.0003))
-	draw_guns(v, p, face, lift, order, guns, drawn)
+		Carry.put_pack(v, pk, tor, p, face, slot_tint(SLOT_TORSO), lift, order)
+	Carry.put_guns(v, p, face, lift, order, guns, drawn, tor, pk, legs)
 	if not act.is_empty():
 		Acts.put_tool(v, act, p, face, low, order)
 	draw_head(v, p, face, lift, order, lk, bare)
 
 var cloth := {}                    # [voxel layer, what you wear] -> your loose cloth there (cloth.gd)
-
-## Is a long gun on your back?
-static func _slung(guns: Array, drawn: int) -> bool:
-	for i in range(guns.size()):
-		if i != drawn and str(WEAPONS.get(str(guns[i].get("key", "")), WEAPONS.pistol).get("cls", "big")) == "big":
-			return true
-	return false
 
 ## Seated, everything above the hips sits this much lower (world units).
 const SIT_DROP := 4.5
@@ -903,34 +896,3 @@ static func draw_head(v, p: Vector2, face: float, lift: float, order: float, lk:
 		v.put("vx_chr_helmet_" + hel, p, face, 1.0, slot_tint(SLOT_HELMET), lift, order + 0.003)
 	if ex != "":
 		v.put("vx_chr_extra_" + ex, p, face, 1.0, slot_tint(SLOT_HELMET), lift, order + (0.0028 if hel != "" else 0.0031))
-
-## Guns on a character (the gun models are at twice the body's voxel
-## resolution; voxel.gd draws them at half scale from their manifest). guns: [{key}], drawn: index in your hands (-1 weapon
-## down). Big guns not in your hands sling across your back (the second
-## crossed over the first), the sidearm sits in its thigh holster. Painter's
-## order by facing: what's behind the body (your back facing the camera,
-## or the gun in your hands when you face away) draws under it.
-static func draw_guns(v, p: Vector2, face: float, lift: float, order: float, guns: Array, drawn: int):
-	if guns.is_empty():
-		return
-	var toward := sin(face)            # > 0: facing the camera (down the screen)
-	var back_o := order + (0.0035 if toward <= 0.15 else -0.0004)
-	var nb := 0
-	for i in range(guns.size()):
-		var key := str(guns[i].get("key", "pistol"))
-		var w: Dictionary = WEAPONS.get(key, WEAPONS.pistol)
-		var tn := Color(0, 0, 0, 1)
-		if i == drawn:
-			var hn := "vx_chr_gun_" + key
-			if v.has_sprite(hn):
-				v.put(hn, p, face, 1.0, tn, lift, order + (0.0036 if toward > -0.3 else -0.0005))
-		elif str(w.get("cls", "big")) == "big":
-			var bn := ("vx_chr_gunback_" if nb == 0 else "vx_chr_gunback2_") + key
-			nb += 1
-			if v.has_sprite(bn):
-				v.put(bn, p, face, 1.0, tn, lift, back_o + 0.00005 * nb)
-		else:
-			var pn := "vx_chr_gunhip_" + key
-			if v.has_sprite(pn):
-				# the holster is on the right: drawn over the body when that side faces the camera
-				v.put(pn, p, face, 1.0, tn, lift, order + (0.0034 if sin(face - PI * 0.5) > -0.2 else -0.0004))

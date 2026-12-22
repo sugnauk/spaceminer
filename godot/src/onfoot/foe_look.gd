@@ -5,6 +5,7 @@ extends RefCounted
 ## FOES and derelict.gd ROLES, and nothing here rolls the site's dice.
 
 const Cloth := preload("res://src/onfoot/cloth.gd")
+const Carry := preload("res://src/onfoot/carry.gd")
 const Gait := preload("res://src/onfoot/gait.gd")
 
 ## crew -> look -> the gun it carries ("" for claws). "" is the plain
@@ -50,15 +51,10 @@ static func draw(v, e: Dictionary, crew: String, sc: float, tn: Color, lift: flo
 	var ps := pose(e, "claws" if gun == "" else look)
 	var who := "foe_" + crew + ("" if look == "" else "_" + look)
 	v.put(Cloth.bare(v, base(crew, look) + "_" + ps, who), e.p, face, sc, tn, lift, order)
-	Cloth.wear(v, e, who, e.p, face, sc, tn, lift, order, ps.trim_prefix("rifle_").trim_prefix("aim_"), 15.0 if gun != "" and str(e.state) != "fight" else 99.0)
 	if e.has("gun"):
 		gun = str(e.gun)                    # their own (site_finale.gd)
-	if gun == "":
-		return
-	var toward := sin(face)                 # > 0: facing the camera
-	if str(e.state) == "fight":
-		v.put("vx_chr_gun_" + gun, e.p, face, sc, tn, lift, order + (0.0036 if toward > -0.3 else -0.0005))
-	elif v.has_sprite("vx_chr_gunback_" + gun):
-		v.put("vx_chr_gunback_" + gun, e.p, face, sc, tn, lift, order + (0.0035 if toward <= 0.15 else -0.0004))
-	elif v.has_sprite("vx_chr_gunhip_" + gun):
-		v.put("vx_chr_gunhip_" + gun, e.p, face, sc, tn, lift, order + (0.0034 if sin(face - PI * 0.5) > -0.2 else -0.0004))
+	var up := str(e.state) == "fight"
+	var legs := ps.trim_prefix("rifle_").trim_prefix("aim_")
+	var guns: Array = [{"key": gun}] if gun != "" else []
+	Cloth.wear(v, e, who, e.p, face, sc, tn, lift, order, legs, Cloth.held("", 0 if up else Carry.slung(v, guns, -1), who))
+	Carry.put_guns(v, e.p, face, lift, order, guns, 0 if up else -1, who, "", legs, sc, tn)

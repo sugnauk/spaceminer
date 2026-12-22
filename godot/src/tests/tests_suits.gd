@@ -12,7 +12,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_catalogue, test_classes, test_carry, test_pack, test_site_loot, test_body_box, test_robots, test_shop, test_creator, test_shop_dest, test_inventory_ui, test_slot_grid, test_inventory_screen, test_floor_drops, test_gait, test_cloth, test_folk, test_armoury_wall]
+	return [test_catalogue, test_classes, test_carry, test_pack, test_site_loot, test_body_box, test_robots, test_shop, test_creator, test_shop_dest, test_inventory_ui, test_slot_grid, test_inventory_screen, test_floor_drops, test_gait, test_cloth, test_carried, test_folk, test_armoury_wall]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -36,7 +36,7 @@ func test_cloth():
 	var through := 0.0
 	var still := 0.0
 	for who in ["dread", "coat"]:
-		for hold in [99.0, 13.0]:
+		for hold in [Cloth.FREE, Cloth.held("fieldpack", 0)]:
 			var own := {}
 			Cloth.clock = 100.0
 			var p := Vector2.ZERO
@@ -55,13 +55,39 @@ func test_cloth():
 					most = maxf(most, -x)
 				if i == 239:
 					still = maxf(still, absf(x))
-			far["%s %d" % [who, hold]] = most
+			far["%s %d" % [who, hold.x]] = most
 	Cloth.clock = -1.0
 	vx.free()
 	ok(far["dread 99"] > 8.0 and far["coat 99"] > 3.0, "a cape and coat tails trail behind a runner %s" % str(far))
 	ok(far["dread 13"] < far["dread 99"], "a pack holds the top of the cape down")
 	ok(through < 1.0, "they never swing through the body (%.1f)" % through)
 	ok(still < 1.5, "and hang still again a little after a stop (%.1f)" % still)
+
+## What you carry (onfoot/carry.gd): measured for every torso, a gun lies flat
+## on a flat back and goes to the side of a pack, the second on the other side.
+func test_carried():
+	var Carry := preload("res://src/onfoot/carry.gd")
+	var Personal := preload("res://src/onfoot/personal.gd")
+	var vx = preload("res://src/art/voxel.gd").new(null)
+	var none: Array = []
+	for k in Suits.SET_ORDER + Personal.TORSO.keys():
+		if k != "" and not Carry.at(k).has("hip"):
+			none.append(k)
+	for k in Suits.PACK_ORDER:
+		if not Carry.at("pack_" + k).has("left"):
+			none.append(k)
+	ok(none.is_empty(), "every torso and pack is measured (run carry.py) %s" % str(none.slice(0, 4)))
+	var two: Array = [{"key": "rifle"}, {"key": "pistol"}, {"key": "lmg"}]
+	var drew := func(guns: Array, drawn: int, who: String, pack: String) -> Array:
+		vx.queue.clear()
+		Carry.put_guns(vx, Vector2.ZERO, 0.0, 0.0, 0.0, guns, drawn, who, pack)
+		return vx.queue.map(func(q): return q[1])
+	var tex := func(n: String): return vx.sprite(n).tex
+	ok(drew.call([two[0]], -1, "marine", "") == [tex.call("vx_chr_gunback_rifle")], "one gun, no pack: flat on the back")
+	ok(drew.call([two[0]], -1, "colossus", "") == [tex.call("vx_chr_gunside_rifle")], "a turbine on the back: at the side")
+	ok(drew.call(two, -1, "marine", "mule") == [tex.call("vx_chr_gunside_rifle"), tex.call("vx_chr_gunhip_pistol"), tex.call("vx_chr_gunside2_lmg")], "with a pack: one each side of it, the pistol on the thigh")
+	ok(drew.call(two, 0, "marine", "mule").has(tex.call("vx_chr_gunside2_lmg")), "the second keeps its side while the first is in hand")
+	vx.free()
 
 func test_catalogue():
 	ok(Suits.SET_ORDER.size() == 24 and Suits.SETS.size() == 24, "24 suit sets")
@@ -100,7 +126,7 @@ func test_catalogue():
 			missing.append("dish " + k)
 	for k in Personal.WEAPONS:
 		var big: bool = str(Personal.WEAPONS[k].cls) == "big"
-		for nm in ["vx_gun_", "vx_int_gun_", "vx_chr_gun_"] + (["vx_chr_gunback_", "vx_chr_gunback2_"] if big else ["vx_chr_gunhip_"]):
+		for nm in ["vx_gun_", "vx_int_gun_", "vx_chr_gun_"] + (["vx_chr_gunback_", "vx_chr_gunside_", "vx_chr_gunside2_"] if big else ["vx_chr_gunhip_"]):
 			if not FileAccess.file_exists("res://assets/voxel/%s.json" % (nm + k)):
 				missing.append(nm + k)
 	ok(missing.is_empty(), "every helmet, core, legs pose, pack, gun and dish has a model %s" % str(missing.slice(0, 4)))

@@ -1,0 +1,877 @@
+{
+ "aegis": {
+  "back": {
+   "arc9": 2,
+   "dmr": 2,
+   "energy": 2,
+   "launcher": 2,
+   "leech": 2,
+   "lmg": 2,
+   "maul": 2,
+   "reliquary": 2,
+   "rifle": 2,
+   "scatterhawk": 2,
+   "shotgun": 2,
+   "smg": 2
+  },
+  "hip": 3,
+  "pack": 1
+ },
+ "bastion": {
+  "hip": 2,
+  "pack": 0
+ },
+ "blazer": {
+  "back": {
+   "arc9": -1,
+   "dmr": -1,
+   "energy": 1,
+   "launcher": 1,
+   "leech": 1,
+   "lmg": 0,
+   "maul": 0,
+   "reliquary": 0,
+   "rifle": 0,
+   "scatterhawk": 0,
+   "shotgun": 0,
+   "smg": 0
+  },
+  "hip": 0,
+  "pack": 0
+ },
+ "bomber": {
+  "back": {
+   "arc9": -1,
+   "dmr": -1,
+   "energy": 1,
+   "launcher": 1,
+   "leech": 1,
+   "lmg": 0,
+   "maul": 0,
+   "reliquary": 0,
+   "rifle": 0,
+   "scatterhawk": 0,
+   "shotgun": 0,
+   "smg": 0
+  },
+  "hip": 0,
+  "pack": 0
+ },
+ "brace": {
+  "back": {
+   "arc9": 2,
+   "dmr": 2,
+   "energy": 3,
+   "launcher": 3,
+   "leech": 3,
+   "lmg": 2,
+   "maul": 2,
+   "reliquary": 2,
+   "rifle": 2,
+   "scatterhawk": 2,
+   "shotgun": 2,
+   "smg": 2
+  },
+  "hip": 2,
+  "pack": 0
+ },
+ "bull": {
+  "back": {
+   "arc9": 1,
+   "dmr": 1,
+   "energy": 3,
+   "launcher": 3,
+   "leech": 2,
+   "lmg": 2,
+   "maul": 2,
+   "reliquary": 2,
+   "rifle": 2,
+   "scatterhawk": 2,
+   "shotgun": 2,
+   "smg": 2
+  },
+  "hip": 3,
+  "pack": 0
+ },
+ "bulwark": {
+  "back": {
+   "arc9": 3,
+   "dmr": 3,
+   "energy": 4,
+   "launcher": 4,
+   "leech": 4,
+   "lmg": 3,
+   "maul": 3,
+   "reliquary": 3,
+   "rifle": 3,
+   "scatterhawk": 3,
+   "shotgun": 3,
+   "smg": 3
+  },
+  "hip": 3,
+  "pack": 0
+ },
+ "carapace": {
+  "back": {
+   "arc9": 2,
+   "dmr": 2,
+   "energy": 2,
+   "launcher": 2,
+   "leech": 2,
+   "lmg": 2,
+   "maul": 2,
+   "reliquary": 2,
+   "rifle": 2,
+   "scatterhawk": 2,
+   "shotgun": 2,
+   "smg": 2
+  },
+  "hip": 2,
+  "pack": 1
+ },
+ "coat": {
+  "back": {
+   "arc9": -1,
+   "dmr": -1,
+   "energy": 1,
+   "launcher": 1,
+   "leech": 1,
+   "lmg": 0,
+   "maul": 0,
+   "reliquary": 0,
+   "rifle": 0,
+   "scatterhawk": 0,
+   "shotgun": 0,
+   "smg": 0
+  },
+  "hip": 0,
+  "pack": 0
+ },
+ "colossus": {
+  "hip": 2,
+  "pack": 0
+ },
+ "courier": {
+  "back": {
+   "arc9": 0,
+   "dmr": 0,
+   "energy": 1,
+   "launcher": 1,
+   "leech": 1,
+   "lmg": 1,
+   "maul": 1,
+   "reliquary": 0,
+   "rifle": 1,
+   "scatterhawk": 1,
+   "shotgun": 1,
+   "smg": 1
+  },
+  "hip": 2,
+  "pack": 0
+ },
+ "dockhand": {
+  "back": {
+   "arc9": -1,
+   "dmr": -1,
+   "energy": 0,
+   "launcher": 1,
+   "leech": 1,
+   "lmg": 0,
+   "maul": 0,
+   "reliquary": 0,
+   "rifle": 0,
+   "scatterhawk": 0,
+   "shotgun": 0,
+   "smg": 0
+  },
+  "hip": 2,
+  "pack": 0
+ },
+ "dread": {
+  "back": {
+   "arc9": 2,
+   "dmr": 2,
+   "energy": 2,
+   "launcher": 2,
+   "leech": 2,
+   "lmg": 2,
+   "maul": 2,
+   "reliquary": 2,
+   "rifle": 2,
+   "scatterhawk": 2,
+   "shotgun": 2,
+   "smg": 2
+  },
+  "hip": 2,
+  "pack": 1
+ },
+ "flannel": {
+  "back": {
+   "arc9": -1,
+   "dmr": -1,
+   "energy": 1,
+   "launcher": 1,
+   "leech": 1,
+   "lmg": 0,
+   "maul": 0,
+   "reliquary": 0,
+   "rifle": 0,
+   "scatterhawk": 0,
+   "shotgun": 0,
+   "smg": 0
+  },
+  "hip": 0,
+  "pack": 0
+ },
+ "foe_bandit": {
+  "back": {
+   "arc9": 0,
+   "dmr": 0,
+   "energy": 2,
+   "launcher": 2,
+   "leech": 1,
+   "lmg": 1,
+   "maul": 1,
+   "reliquary": 1,
+   "rifle": 1,
+   "scatterhawk": 2,
+   "shotgun": 1,
+   "smg": 1
+  },
+  "hip": 2
+ },
+ "foe_bandit_b": {
+  "back": {
+   "arc9": 2,
+   "dmr": 2,
+   "energy": 3,
+   "launcher": 3,
+   "leech": 3,
+   "lmg": 2,
+   "maul": 2,
+   "reliquary": 2,
+   "rifle": 2,
+   "scatterhawk": 2,
+   "shotgun": 2,
+   "smg": 2
+  },
+  "hip": 2
+ },
+ "foe_bandit_boss": {
+  "back": {
+   "arc9": 2,
+   "dmr": 2,
+   "energy": 2,
+   "launcher": 2,
+   "leech": 2,
+   "lmg": 2,
+   "maul": 2,
+   "reliquary": 2,
+   "rifle": 2,
+   "scatterhawk": 2,
+   "shotgun": 2,
+   "smg": 2
+  },
+  "hip": 2
+ },
+ "foe_bandit_heavy": {
+  "back": {
+   "arc9": 3,
+   "dmr": 3,
+   "energy": 4,
+   "launcher": 4,
+   "leech": 4,
+   "lmg": 3,
+   "maul": 3,
+   "reliquary": 3,
+   "rifle": 3,
+   "scatterhawk": 3,
+   "shotgun": 3,
+   "smg": 3
+  },
+  "hip": 2
+ },
+ "foe_bandit_sniper": {
+  "back": {
+   "arc9": 2,
+   "dmr": 2,
+   "energy": 2,
+   "launcher": 2,
+   "leech": 2,
+   "lmg": 2,
+   "maul": 2,
+   "reliquary": 2,
+   "rifle": 2,
+   "scatterhawk": 2,
+   "shotgun": 2,
+   "smg": 2
+  },
+  "hip": 2
+ },
+ "foe_guard": {
+  "back": {
+   "arc9": 2,
+   "dmr": 2,
+   "energy": 3,
+   "launcher": 3,
+   "leech": 3,
+   "lmg": 2,
+   "maul": 2,
+   "reliquary": 2,
+   "rifle": 2,
+   "scatterhawk": 2,
+   "shotgun": 2,
+   "smg": 2
+  },
+  "hip": 2
+ },
+ "foe_guard_b": {
+  "back": {
+   "arc9": 2,
+   "dmr": 2,
+   "energy": 3,
+   "launcher": 3,
+   "leech": 3,
+   "lmg": 2,
+   "maul": 2,
+   "reliquary": 2,
+   "rifle": 2,
+   "scatterhawk": 2,
+   "shotgun": 2,
+   "smg": 2
+  },
+  "hip": 2
+ },
+ "foe_guard_boss": {
+  "back": {
+   "arc9": 2,
+   "dmr": 2,
+   "energy": 4,
+   "launcher": 4,
+   "leech": 3,
+   "lmg": 3,
+   "maul": 3,
+   "reliquary": 2,
+   "rifle": 2,
+   "scatterhawk": 4,
+   "shotgun": 3,
+   "smg": 3
+  },
+  "hip": 2
+ },
+ "foe_guard_heavy": {
+  "hip": 2
+ },
+ "foe_guard_sniper": {
+  "back": {
+   "arc9": 3,
+   "dmr": 3,
+   "energy": 4,
+   "launcher": 4,
+   "leech": 3,
+   "lmg": 3,
+   "maul": 3,
+   "reliquary": 3,
+   "rifle": 3,
+   "scatterhawk": 4,
+   "shotgun": 3,
+   "smg": 3
+  },
+  "hip": 2
+ },
+ "foe_rust": {
+  "back": {
+   "arc9": 2,
+   "dmr": 2,
+   "energy": 3,
+   "launcher": 3,
+   "leech": 3,
+   "lmg": 2,
+   "maul": 2,
+   "reliquary": 2,
+   "rifle": 2,
+   "scatterhawk": 2,
+   "shotgun": 2,
+   "smg": 2
+  },
+  "hip": 2
+ },
+ "foe_rust_b": {
+  "back": {
+   "arc9": 3,
+   "dmr": 3,
+   "energy": 4,
+   "launcher": 4,
+   "leech": 3,
+   "lmg": 4,
+   "maul": 4,
+   "reliquary": 3,
+   "rifle": 3,
+   "scatterhawk": 4,
+   "shotgun": 3,
+   "smg": 3
+  },
+  "hip": 2
+ },
+ "foe_rust_boss": {
+  "hip": 2
+ },
+ "foe_rust_heavy": {
+  "hip": 2
+ },
+ "foe_rust_sniper": {
+  "back": {
+   "arc9": 0,
+   "dmr": 0,
+   "energy": 1,
+   "launcher": 2,
+   "leech": 1,
+   "lmg": 1,
+   "maul": 1,
+   "reliquary": 1,
+   "rifle": 1,
+   "scatterhawk": 1,
+   "shotgun": 1,
+   "smg": 1
+  },
+  "hip": 2
+ },
+ "heavy": {
+  "back": {
+   "arc9": 3,
+   "dmr": 3,
+   "energy": 4,
+   "launcher": 4,
+   "leech": 4,
+   "lmg": 3,
+   "maul": 3,
+   "reliquary": 3,
+   "rifle": 3,
+   "scatterhawk": 3,
+   "shotgun": 3,
+   "smg": 3
+  },
+  "hip": 2,
+  "pack": 0
+ },
+ "hoodie": {
+  "back": {
+   "arc9": 2,
+   "dmr": 2,
+   "energy": 3,
+   "launcher": 3,
+   "leech": 3,
+   "lmg": 2,
+   "maul": 3,
+   "reliquary": 2,
+   "rifle": 2,
+   "scatterhawk": 3,
+   "shotgun": 2,
+   "smg": 2
+  },
+  "hip": 0,
+  "pack": 0
+ },
+ "imp": {
+  "back": {
+   "arc9": 2,
+   "dmr": 3,
+   "energy": 3,
+   "launcher": 4,
+   "leech": 3,
+   "lmg": 4,
+   "maul": 4,
+   "reliquary": 3,
+   "rifle": 2,
+   "scatterhawk": 4,
+   "shotgun": 3,
+   "smg": 2
+  },
+  "hip": 2,
+  "pack": 0
+ },
+ "jacket": {
+  "back": {
+   "arc9": 0,
+   "dmr": 0,
+   "energy": 1,
+   "launcher": 1,
+   "leech": 1,
+   "lmg": 1,
+   "maul": 1,
+   "reliquary": 0,
+   "rifle": 1,
+   "scatterhawk": 1,
+   "shotgun": 1,
+   "smg": 1
+  },
+  "hip": 1,
+  "pack": 0
+ },
+ "kestrel": {
+  "back": {
+   "arc9": 2,
+   "dmr": 2,
+   "energy": 2,
+   "launcher": 2,
+   "leech": 2,
+   "lmg": 2,
+   "maul": 2,
+   "reliquary": 2,
+   "rifle": 2,
+   "scatterhawk": 2,
+   "shotgun": 2,
+   "smg": 2
+  },
+  "hip": 2,
+  "pack": 1
+ },
+ "light": {
+  "back": {
+   "arc9": 0,
+   "dmr": 0,
+   "energy": 1,
+   "launcher": 1,
+   "leech": 1,
+   "lmg": 1,
+   "maul": 1,
+   "reliquary": 0,
+   "rifle": 1,
+   "scatterhawk": 1,
+   "shotgun": 1,
+   "smg": 1
+  },
+  "hip": 1,
+  "pack": 0
+ },
+ "marine": {
+  "back": {
+   "arc9": 3,
+   "dmr": 3,
+   "energy": 4,
+   "launcher": 4,
+   "leech": 3,
+   "lmg": 4,
+   "maul": 4,
+   "reliquary": 3,
+   "rifle": 3,
+   "scatterhawk": 4,
+   "shotgun": 3,
+   "smg": 3
+  },
+  "hip": 2,
+  "pack": 0
+ },
+ "medium": {
+  "back": {
+   "arc9": 2,
+   "dmr": 2,
+   "energy": 3,
+   "launcher": 3,
+   "leech": 3,
+   "lmg": 2,
+   "maul": 2,
+   "reliquary": 2,
+   "rifle": 2,
+   "scatterhawk": 2,
+   "shotgun": 2,
+   "smg": 2
+  },
+  "hip": 1,
+  "pack": 0
+ },
+ "oni": {
+  "back": {
+   "arc9": 2,
+   "dmr": 2,
+   "energy": 2,
+   "launcher": 2,
+   "leech": 2,
+   "lmg": 2,
+   "maul": 2,
+   "reliquary": 2,
+   "rifle": 2,
+   "scatterhawk": 2,
+   "shotgun": 2,
+   "smg": 2
+  },
+  "hip": 1,
+  "pack": 1
+ },
+ "overalls": {
+  "back": {
+   "arc9": -1,
+   "dmr": -1,
+   "energy": 0,
+   "launcher": 1,
+   "leech": 1,
+   "lmg": 0,
+   "maul": 0,
+   "reliquary": 0,
+   "rifle": 0,
+   "scatterhawk": 0,
+   "shotgun": 0,
+   "smg": 0
+  },
+  "hip": 1,
+  "pack": 0
+ },
+ "pack_fieldpack": {
+  "left": 0,
+  "right": 1
+ },
+ "pack_harness": {
+  "left": 0,
+  "right": 0
+ },
+ "pack_mule": {
+  "left": 0,
+  "right": 2
+ },
+ "pack_satchel": {
+  "left": -1,
+  "right": -2
+ },
+ "pack_sling": {
+  "left": -1,
+  "right": -2
+ },
+ "poncho": {
+  "back": {
+   "arc9": 1,
+   "dmr": 1,
+   "energy": 2,
+   "launcher": 3,
+   "leech": 2,
+   "lmg": 3,
+   "maul": 3,
+   "reliquary": 2,
+   "rifle": 2,
+   "scatterhawk": 2,
+   "shotgun": 2,
+   "smg": 2
+  },
+  "hip": 3,
+  "pack": 0
+ },
+ "puffer": {
+  "back": {
+   "arc9": 0,
+   "dmr": 0,
+   "energy": 1,
+   "launcher": 2,
+   "leech": 1,
+   "lmg": 1,
+   "maul": 1,
+   "reliquary": 1,
+   "rifle": 0,
+   "scatterhawk": 1,
+   "shotgun": 0,
+   "smg": 0
+  },
+  "hip": 1,
+  "pack": 0
+ },
+ "racer": {
+  "back": {
+   "arc9": -1,
+   "dmr": -1,
+   "energy": 0,
+   "launcher": 1,
+   "leech": 1,
+   "lmg": 0,
+   "maul": 0,
+   "reliquary": 0,
+   "rifle": 0,
+   "scatterhawk": 0,
+   "shotgun": 0,
+   "smg": 0
+  },
+  "hip": 0,
+  "pack": 0
+ },
+ "ram": {
+  "back": {
+   "arc9": 1,
+   "dmr": 1,
+   "energy": 3,
+   "launcher": 3,
+   "leech": 2,
+   "lmg": 2,
+   "maul": 2,
+   "reliquary": 2,
+   "rifle": 2,
+   "scatterhawk": 2,
+   "shotgun": 2,
+   "smg": 2
+  },
+  "hip": 2,
+  "pack": 0
+ },
+ "scav": {
+  "hip": 2,
+  "pack": 0
+ },
+ "scrapmail": {
+  "back": {
+   "arc9": 2,
+   "dmr": 2,
+   "energy": 3,
+   "launcher": 3,
+   "leech": 3,
+   "lmg": 2,
+   "maul": 2,
+   "reliquary": 2,
+   "rifle": 2,
+   "scatterhawk": 2,
+   "shotgun": 2,
+   "smg": 2
+  },
+  "hip": 2,
+  "pack": 0
+ },
+ "shade": {
+  "back": {
+   "arc9": 2,
+   "dmr": 2,
+   "energy": 2,
+   "launcher": 2,
+   "leech": 2,
+   "lmg": 2,
+   "maul": 2,
+   "reliquary": 2,
+   "rifle": 2,
+   "scatterhawk": 2,
+   "shotgun": 2,
+   "smg": 2
+  },
+  "hip": 1,
+  "pack": 1
+ },
+ "slagplate": {
+  "back": {
+   "arc9": 3,
+   "dmr": 3,
+   "energy": 4,
+   "launcher": 4,
+   "leech": 4,
+   "lmg": 3,
+   "maul": 3,
+   "reliquary": 3,
+   "rifle": 3,
+   "scatterhawk": 3,
+   "shotgun": 3,
+   "smg": 3
+  },
+  "hip": 2,
+  "pack": 0
+ },
+ "stag": {
+  "back": {
+   "arc9": 2,
+   "dmr": 2,
+   "energy": 3,
+   "launcher": 3,
+   "leech": 2,
+   "lmg": 2,
+   "maul": 2,
+   "reliquary": 2,
+   "rifle": 2,
+   "scatterhawk": 2,
+   "shotgun": 2,
+   "smg": 2
+  },
+  "hip": 2,
+  "pack": 1
+ },
+ "stealth": {
+  "back": {
+   "arc9": -1,
+   "dmr": -1,
+   "energy": 1,
+   "launcher": 1,
+   "leech": 1,
+   "lmg": 0,
+   "maul": 0,
+   "reliquary": 0,
+   "rifle": 0,
+   "scatterhawk": 0,
+   "shotgun": 0,
+   "smg": 0
+  },
+  "hip": 1,
+  "pack": 0
+ },
+ "talon": {
+  "back": {
+   "arc9": 0,
+   "dmr": 0,
+   "energy": 2,
+   "launcher": 2,
+   "leech": 2,
+   "lmg": 1,
+   "maul": 1,
+   "reliquary": 1,
+   "rifle": 1,
+   "scatterhawk": 1,
+   "shotgun": 1,
+   "smg": 1
+  },
+  "hip": 1,
+  "pack": 0
+ },
+ "vector": {
+  "back": {
+   "arc9": 3,
+   "dmr": 3,
+   "energy": 4,
+   "launcher": 4,
+   "leech": 3,
+   "lmg": 3,
+   "maul": 3,
+   "reliquary": 3,
+   "rifle": 3,
+   "scatterhawk": 4,
+   "shotgun": 3,
+   "smg": 3
+  },
+  "hip": 1,
+  "pack": 0
+ },
+ "warden": {
+  "back": {
+   "arc9": 2,
+   "dmr": 2,
+   "energy": 2,
+   "launcher": 2,
+   "leech": 2,
+   "lmg": 2,
+   "maul": 2,
+   "reliquary": 2,
+   "rifle": 2,
+   "scatterhawk": 2,
+   "shotgun": 2,
+   "smg": 2
+  },
+  "hip": 1,
+  "pack": 1
+ },
+ "wisp": {
+  "back": {
+   "arc9": 3,
+   "dmr": 3,
+   "energy": 4,
+   "launcher": 4,
+   "leech": 3,
+   "lmg": 3,
+   "maul": 3,
+   "reliquary": 3,
+   "rifle": 3,
+   "scatterhawk": 4,
+   "shotgun": 3,
+   "smg": 3
+  },
+  "hip": 1,
+  "pack": 0
+ }
+}
