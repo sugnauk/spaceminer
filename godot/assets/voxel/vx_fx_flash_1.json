@@ -1,0 +1,11 @@
+{
+ "name": "vx_fx_flash_1",
+ "voxel": 1.5,
+ "w": 24,
+ "h": 18,
+ "pad": 1,
+ "depth": 16,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

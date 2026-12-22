@@ -138,6 +138,7 @@ func draw_layer(v):
 	if g.S.is_empty():
 		return
 	fx_q.clear()
+	g.blasts.begin_waves()
 	carve_left = CARVE_PER_FRAME
 	var d = g.drawer
 	var wi := int(g.S.current)
@@ -198,6 +199,7 @@ func draw_layer(v):
 	step_debris()
 	draw_debris(v)
 	g.blasts.draw_voxel(v)
+	g.blasts.end_waves()
 	for u in w.units:
 		if float(u.get("transit", 0.0)) <= 0.0 and has_unit(u) and d.visible(u.p, 140) and not d.behind(u.p):
 			if lod and far.z() < FAR_UNIT_ZOOM:

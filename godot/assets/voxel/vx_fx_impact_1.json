@@ -1,0 +1,12 @@
+{
+ "name": "vx_fx_impact_1",
+ "voxel": 1.5,
+ "w": 24,
+ "h": 54,
+ "pad": 1,
+ "depth": 44,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "off": 28.5
+}
