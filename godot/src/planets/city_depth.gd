@@ -18,7 +18,10 @@ extends RefCounted
 ## [6] its sort row and [7] how high it hangs above the ground (world units).
 
 const Gen := preload("res://src/planets/surface_gen.gd")
+const ShopDepth := preload("res://src/stations/shop_depth.gd")
 const T := 24.0
+const SHOP_W := 8               # a walk-in shop's width and the rows its stage takes up (tiles)
+const SHOP_STAGE := 2
 const V := 1.5
 const WALL := 36.0              # one terrace level (Gen.LEVEL_H 24 voxels)
 const SUN := Vector2(0.32, 0.5)   # shadow offset per unit of height in the streets
@@ -56,10 +59,40 @@ static func plan(m: Dictionary):
 		for c in m.show_spots:
 			var e: Array = SHOW_HERO if c == m.show_spots[0] else SHOW_ISLE
 			_stamp(m, [c.x - e[0], c.y - e[1], e[0] * 2, e[1] + e[2]], Gen.SURF_DAIS)
+	for c in shop_corners(d):
+		_stamp(m, [c.x, c.y, SHOP_W, SHOP_STAGE], Gen.SURF_DAIS)
 	m.daises = []
 	for s in DAISES.get(d, []):
 		_stamp(m, s, Gen.SURF_DAIS)
 		m.daises.append(Rect2i(s[0], s[1], s[2], s[3]))
+
+## The north-west tile of every walk-in shop in district d.
+static func shop_corners(d: String) -> Array:
+	var City = load("res://src/planets/city_gen.gd")
+	var out: Array = []
+	if d == "market":
+		for lvl in range(City.CANYON_SHOPS.size()):
+			for sh in City.CANYON_SHOPS[lvl]:
+				out.append(Vector2i(int(sh[1]), City._canyon_top(lvl, City._seg_of(int(sh[1])))))
+	elif d == "show":
+		for i in range(City.SHOW_SHOPS.size()):
+			out.append(Vector2i(8 + 16 * i, 17))
+	return out
+
+## The inside of a walk-in shop at r: its trade's floor with the stage at the
+## back (plan() raises the ground there to match) and the trench across the
+## entrance, and what hangs overhead. The stations' look (shop_depth.gd).
+static func shop_room(m: Dictionary, zone: String, r: Rect2, slot: int):
+	var tr: String = ShopDepth.trade(zone)
+	var c := r.get_center()
+	_prop(m, "vx_sd_room_" + tr, c, Vector2.ZERO, 1.0, slot)
+	m.props[-1].append(r.position.y + 0.1)
+	m.props[-1].append(ShopDepth.TRENCH_LIFT)
+	var food: bool = load("res://src/stations/showroom.gd").FOOD_SHOPS.has(zone)
+	var row := r.position.y + (112.0 if food else 20.0)
+	_prop(m, "vx_sd_hang_" + tr, Vector2(c.x, row), Vector2.ZERO, 1.0, slot)
+	m.props[-1].append(row)
+	m.props[-1].append(ShopDepth.HANG_LIFT - (0.0 if food else ShopDepth.STAGE_Z))
 
 static func _stamp(m: Dictionary, r: Array, s: int):
 	m.stamps.append({"r": Rect2i(r[0], r[1], r[2], r[3]), "lv": 2, "surf": s})
@@ -377,7 +410,9 @@ const CAST := {
 	"vx_city_billboard": [[Vector2.ZERO, Vector2(50, 6), 46.0, 14.0], [Vector2.ZERO, Vector2(12, 10), 0.0, 40.0]],
 	"vx_city_departures": [[Vector2.ZERO, Vector2(118, 8), 33.0, 26.0]],
 	"vx_city_canopy": [[Vector2.ZERO, Vector2(144, 34), 44.0, 6.0]],
-	"vx_cd_festoon": [], "vx_cd_festoon_v2": [], "vx_city_shop_shell": [], "vx_city_rail": [], "vx_city_rail_y": [], "vx_city_rail_y_side": [],
+	"vx_cd_festoon": [], "vx_cd_festoon_v2": [], "vx_city_shop_shell": [],
+	"vx_sd_room_timber": [], "vx_sd_room_tile": [], "vx_sd_room_steel": [], "vx_sd_room_works": [], "vx_sd_room_stone": [], "vx_sd_room_office": [],
+	"vx_sd_hang_timber": [], "vx_sd_hang_tile": [], "vx_sd_hang_steel": [], "vx_sd_hang_works": [], "vx_sd_hang_stone": [], "vx_sd_hang_office": [], "vx_city_rail": [], "vx_city_rail_y": [], "vx_city_rail_y_side": [],
 	"vx_city_train": [], "vx_int_shopfront_low": [], "vx_cd_drape": [], "vx_cd_drape_v2": [], "vx_cd_drape_v3": []}
 
 const CARS := ["vx_cd_car", "vx_cd_car_v2", "vx_cd_car_v3"]

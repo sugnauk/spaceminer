@@ -1,0 +1,11 @@
+{
+ "name": "vx_sd_trench_office_v2",
+ "voxel": 1.5,
+ "w": 18,
+ "h": 18,
+ "pad": 1,
+ "depth": 14,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

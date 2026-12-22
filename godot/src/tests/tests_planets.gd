@@ -112,6 +112,11 @@ func test_city_depth():
 	for d in ["port", "market", "show"]:
 		var m: Dictionary = Gen.generate(_site_of("city_terra", d))
 		ok((m.daises as Array).size() > 0 and m.surf.has(Gen.SURF_CHANNEL), "%s: raised terraces and channels" % d)
+		# walk-in shops: a raised stage behind the counter, their trade's floor
+		var rooms_n: int = m.props.filter(func(pr): return str(pr[0]).begins_with("vx_sd_room_")).size()
+		var shells: int = m.props.filter(func(pr): return str(pr[0]) == "vx_city_shop_shell").size()
+		var low: Array = m.get("keepers", []).filter(func(k): return m.surf[Gen.idx(Gen.tile_of(k.p).x, Gen.tile_of(k.p).y)] != Gen.SURF_DAIS)
+		ok(rooms_n == shells and low.is_empty(), "%s: %d shops laid out in depth, keepers on the stage" % [d, rooms_n])
 		var r: Rect2i = m.daises[0]
 		var mid := Vector2(r.get_center()) * Gen.T
 		var out := Vector2(float(r.position.x) - 0.5, float(r.get_center().y)) * Gen.T
