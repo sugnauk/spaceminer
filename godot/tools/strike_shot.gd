@@ -4,8 +4,9 @@ extends SceneTree
 ## what: guns (every gun type side by side, theirs under yours), hits (hull
 ## and shield), missiles, mine (each kind of mining beam in turn, or
 ## mine:lance for one), break (a rock going), salvage, tractor, war (warship
-## beams). Saves `frames` (3) frames 0.12 s apart of each and prints the
-## frame time.
+## beams), fly (engines, wing, dash), hurt (battle damage), parts (sparks and
+## a blast), around (scan pulse, charge, overheat, hose, tow, border).
+## Saves `frames` (3) frames 0.12 s apart of each and prints the frame time.
 
 const KINDS := ["beam", "plasma", "lance", "pierce", "graviton", "chain"]
 
@@ -169,3 +170,23 @@ func stage(what: String, sub: String, k: int):
 				if i < ws.size():
 					ws[i].fx_t = t
 					ws[i].fx_to = me + Vector2(210, -100 + i * 90)
+		"fly":
+			g.ship.thrust_vis = 1.0
+			g.dogfight.dash_vis = 1.0 if k > 56 else 0.0
+			if k == 1:
+				foe("gunship", me + Vector2(-60, -130))
+				foe("frigate", me + Vector2(220, 110), "rust")
+		"hurt":
+			g.S.flag_hp = g.combat.flag_max() * 0.12
+		"parts":
+			if k % 12 == 0:
+				g.effects.fx_explosion(me + Vector2(110, -50), 26.0, 0)
+				g.effects.fx_explosion(me + Vector2(-130, 40), 26.0, 0, true)
+		"around":
+			g.explore.ping_at = me
+			g.explore.ping_fx = 1.0 - fmod(k * 0.03, 1.0)
+			g.ship.firing = true
+			g.ship.fire_time = 0.2
+			g.ship.overheated = true
+			g.ship.border_hit = 1.0
+			g.fuel.rescue = {"phase": "tow", "p": me + Vector2(120, -60)}
