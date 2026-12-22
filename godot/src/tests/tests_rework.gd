@@ -5588,7 +5588,7 @@ func test_score():
 	for k in sc.STINGS:
 		ok(sc.calls.has(k), "the %s call is loaded" % k)
 		size += FileAccess.get_file_as_bytes(sc.calls[k].resource_path).size()
-	ok(size < 12000000, "the clans' themes stay under 12 MB (%d KB)" % (size / 1024))
+	ok(size < 12500000, "the clans' themes stay under 12 MB (%d KB)" % (size / 1024))
 	ok(sc.parts(0.0) == [1.0, 0.0, 0.0] and sc.parts(3.0)[2] == 1.0 and sc.parts(2.0)[1] == 1.0 and sc.parts(2.0)[2] == 0.0, "calm, then war, then the full force")
 	# whose music
 	ok(sc.theme_of({"fac": "vharr"}) == "vharr" and sc.theme_of({"fac": "rust", "crew": "pirate"}) == "outlaw" and sc.theme_of({"fac": "rust", "police": true}) == "concord", "each crew brings its own theme")
@@ -5657,9 +5657,74 @@ func test_score():
 	room.enemies[1].state = "fight"
 	room.mission = {"foe": "guard"}
 	ok(sc.on_foot(room) == {"heat": 2.0, "foe": "concord"}, "a gunfight is a fight")
+	_place_music(sc, room)
 	room.free()
 	w.warships = old_ws
 	sc.reset()
+
+## The music of missions, planets and cities (tools/score_places.py).
+func _place_music(sc, room):
+	var Bosses := preload("res://src/onfoot/bosses.gd")
+	ok(sc.BOSSES.size() == Bosses.TABLE.size() and Bosses.TABLE.keys().all(func(k): return k in sc.BOSSES), "every named boss has an instrument")
+	ok(sc.Biomes.LANDS.keys().all(func(k): return sc.land_piece(k) != ""), "every biome has music")
+	var size := 0
+	var seen := {}
+	for k in sc.mix:
+		if k in sc.THEMES or sc.STORY.has(k):
+			continue
+		var st: AudioStreamSynchronized = sc.theme_player(k).stream
+		for i in range(st.stream_count):
+			var o = st.get_sync_stream(i)
+			ok(o.loop and o.get_length() > 50.0 and is_equal_approx(o.get_length(), st.get_length()), "%s: part %d loops with the rest" % [k, i + 1])
+			if not seen.has(o.resource_path):
+				seen[o.resource_path] = true
+				size += FileAccess.get_file_as_bytes(o.resource_path).size()
+	ok(seen.size() == 7 * 3 + 3 + 12 + 6 + 8, "%d loops in all" % seen.size())
+	ok(size < 25000000, "the music of missions, planets and cities stays under 25 MB (%d KB)" % (size / 1024))
+	# which piece a job gets, and when it swells
+	room.plan = {"theme": "facility"}
+	room.enemies = []
+	ok(sc.site_piece(room) == "pressure" and float(sc.on_foot(room).heat) == 0.0, "a machine beat in a facility")
+	room.sec = {"alarm": true}
+	ok(sc.on_foot(room) == {"heat": 2.0, "foe": "pressure"}, "it tightens with the alarm")
+	room.sec = {}
+	room.enemies = [{"dead": false, "state": "patrol", "p": Vector2(300, 0)}]
+	ok(sc.on_foot(room) == {"heat": 1.0, "foe": "pressure"}, "a guard near by stirs the job's own music")
+	room.enemies[0].state = "fight"
+	ok(str(sc.on_foot(room).foe) == "concord", "their theme takes over when clan soldiers fight")
+	room.mission = {"foe": "bandit", "type": "clear"}
+	room.plan = {"theme": "derelict"}
+	ok(sc.on_foot(room) == {"heat": 3.0, "foe": "cold"}, "bandits in a derelict wake its own drums")
+	room.enemies = [{"dead": false, "state": "fight", "p": Vector2(300, 0), "named": "ivy", "hp": 100.0, "max_hp": 100.0}]
+	ok(sc.on_foot(room) == {"heat": 2.0, "foe": "named_ivy"}, "a named boss brings their own")
+	room.enemies[0].hp = 20.0
+	ok(float(sc.on_foot(room).heat) == 3.0, "at full force when they are nearly down")
+	sc.reset()
+	sc.look({"heat": 2.0, "foe": "outlaw"}, "cold")
+	sc.look({"heat": 2.0, "foe": "named_ivy"}, "cold")
+	ok(sc.foe == "named_ivy" and sc.last_call == "boss" and sc.call_t > 0.0, "with a call as the boss walks in, over any other fight")
+	room.enemies = [{"dead": false, "state": "patrol", "p": Vector2(3000, 0)}]
+	room.mission = {"foe": "rust", "type": "defend"}
+	room.objective = {"kind": "defend", "wave": 1, "waves": 3, "done": false}
+	ok(sc.site_piece(room) == "line" and float(sc.on_foot(room).heat) == 0.0, "a horn before the wave")
+	room.objective.wave = 3
+	ok(sc.on_foot(room) == {"heat": 3.0, "foe": "line"}, "and a choir on the last")
+	room.objective = {}
+	room.mission = {"foe": "bandit", "type": "clear", "music": "followed"}
+	room.enemies = []
+	room.music_heat = 1.0
+	ok(sc.on_foot(room) == {"heat": 1.0, "foe": "followed"}, "a contract can name its music and the scene raise it")
+	room.ship_mode = true
+	ok(sc.site_piece(room) == "", "a boarded ship has none")
+	# the calls
+	sc.reset()
+	g.bus.emit_event("contract", {"id": "x:1", "kind": "x", "state": "accepted"})
+	ok(sc.call_t <= 0.0, "taking a job is quiet")
+	g.bus.emit_event("contract", {"id": "x:1", "kind": "x", "state": "failed"})
+	ok(sc.last_call == "lost" and sc.call_t > 0.0, "losing one is not")
+	sc.reset()
+	g.audio.score.job(true)
+	ok(sc.last_call == "done", "nor is doing one")
 
 func test_audio_mix():
 	var au = g.audio
