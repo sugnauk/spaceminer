@@ -2,7 +2,7 @@
  "name": "vx_gun_coilstorm",
  "voxel": 1.5,
  "w": 44,
- "h": 18,
+ "h": 20,
  "pad": 1,
  "depth": 12,
  "volume_atlas": true,
