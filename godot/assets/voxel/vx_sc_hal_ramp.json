@@ -1,0 +1,26 @@
+{
+ "name": "vx_sc_hal_ramp",
+ "voxel": 1.5,
+ "w": 98,
+ "h": 66,
+ "pad": 1,
+ "depth": 21,
+ "volume_atlas": true,
+ "anchors": {
+  "top": [
+   [
+    0.0,
+    42.0
+   ]
+  ],
+  "bottom": [
+   [
+    0.0,
+    -42.0
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.5,
+ "rise": 6
+}
