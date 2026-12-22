@@ -317,25 +317,26 @@ def vortex(k):
 
 
 def halo(k):
-    n, h, f = 128, 18, 6
+    n, h, f = 196, 16, 6
     m = V.Model(n, n, h)
     p = centred(m)
     a = np.arctan2(p[..., 1], p[..., 0])
     r = np.hypot(p[..., 0], p[..., 1])
     t = TAU * k / f
-    way = np.stack([np.cos(a) * 5 + 20, np.sin(a) * 5 + 20, np.zeros_like(a) + 9], -1)
-    puff = fbm(way + np.stack([r / 6, p[..., 2] / 5, np.zeros_like(a)], -1) + np.array([np.cos(t), np.sin(t), 0]) * 0.6, 221, 3)
-    mid = 53.0
-    q = np.hypot(r - mid, p[..., 2])
-    # flames lean outward off a hot, thin hoop; two strands wind round it
-    solid = (q < 2.0) | ((q < 3.0 + 9.0 * np.clip(puff - 0.4, 0, 1)) & (puff > 0.42))
-    heat = 0.92 - 0.1 * q + 1.3 * (puff - 0.55)
-    for s in (0, np.pi):
-        w = a * 12 + s - t
-        d = np.hypot(r - mid - 6.2 * np.cos(w), p[..., 2] - 6.2 * np.sin(w))
-        strand = d < 1.25
-        heat = np.where(strand & ~solid, 0.45, heat)
-        solid |= strand
+    mid = 85.0
+    # plasma combed round the hoop: long along it, fine across it
+    way = np.stack([np.cos(a) * 4.5 + 20, np.sin(a) * 4.5 + 20 + (r - mid) / 3.6, p[..., 2] / 3.6 + 9], -1)
+    puff = fbm(way + np.array([np.cos(t), np.sin(t), 0]) * 0.45, 221, 3)
+    lump = fbm(np.stack([np.cos(a) * 2.2 + 40, np.sin(a) * 2.2 + 40, np.zeros_like(a)], -1), 223, 2)
+    q = np.hypot((r - mid) * np.where(r > mid, 0.6, 1.0), p[..., 2])
+    solid = (q < 1.3 + 8.5 * np.clip(puff - 0.42, 0, 1) * (0.4 + 1.2 * lump)) & ((puff > 0.4) | (q < 1.2))
+    heat = 0.98 - 0.13 * q + 1.7 * (puff - 0.56)
+    # one thin strand wound round it
+    w = a * 14 - t
+    d = np.hypot(r - mid - 5.6 * np.cos(w), p[..., 2] - 5.6 * np.sin(w))
+    strand = (d < 0.95) & (lump > 0.4)
+    heat = np.where(strand & ~solid, 0.6, heat)
+    solid |= strand
     paint_heat(m, solid, heat)
     return m
 
