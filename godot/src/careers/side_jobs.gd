@@ -1,0 +1,526 @@
+extends RefCounted
+## Four kinds of space job that came with the side stories (content_story.py
+## "deputy", "black_flag", "headhunter", "clean_skies") and also post on the
+## mission board. Reached as g.sjobs. jobs.gd hands every call for these kinds
+## over (mine()), so they track, abandon, pay and save like any board job.
+##
+##   patrol   ride along with the police: fly up to each suspect ship and hold
+##            beside it while your scanner reads its hold. Honest ones fly on;
+##            a smuggler bolts, with guns. Stop at least one before it jumps.
+##   plunder  crew wanted: with two pirate ships, cripple enough freighters of
+##            a guarded convoy before they reach their jump point. Freighters
+##            can't be blown up, and each hulk keeps its load to board or crack.
+##   repair   hold beside each dead satellite while your drone mends it. It
+##            stops while scavengers are close. A mended one stays lit for good.
+##   satheft  strip working satellites. The patrol circles them and comes for
+##            you once it sees you; a low signature gets you closer.
+##
+## Job fields: spots [{p, k (model), t, st (state), ship, ...}], made on
+## arrival (setup()); got, need. Their ships carry sjob = the job's id.
+## State: S.sjobs = {lit: {planet: [[x, y, kind]]}}.
+
+var g
+var store_key := "sjobs"
+
+const KINDS := ["patrol", "plunder", "repair", "satheft"]
+const NAMES := {"patrol": "Ride along", "plunder": "Crew wanted", "repair": "Satellite repair", "satheft": "Satellite theft"}
+const MINUTES := {"patrol": 6.0, "plunder": 6.5, "repair": 5.5, "satheft": 6.0}
+const STOPS := [3, 3, 4, 4, 5]        # suspects on a patrol, by tier
+const FREIGHT := [3, 4, 5, 5, 6]      # freighters in a raided convoy
+const TAKE := [1, 2, 3, 3, 4]         # ... and how many you must stop
+const SATS := [1, 2, 3, 3, 4]         # satellites to mend or strip
+const SCAN_R := 230.0
+const SCAN_T := 3.5
+const SCAN_V := 190.0                 # slower than this beside a suspect
+const RUN_T := 50.0                   # s before a smuggler jumps out
+const WORK_R := 95.0
+const WORK_V := 70.0
+const FIX_T := 11.0
+const STRIP_T := 8.0
+const JAM_R := 330.0                  # a raider this close stops the repair
+const SPOT_R := 250.0                 # a patrol sees you this close (times your signature)
+const ROUND_R := 330.0                # how wide the patrol circles
+const START_R := 1500.0               # the convoy gets going when you are this close
+const LANE := 5200.0
+const LIT_MAX := 5
+const SAT_KINDS := ["comms", "eye", "weather"]
+const SUSPECT := ["vx_ship_mule", "vx_ship_packhorse", "vx_ship_pilgrim", "vx_ship_nomad", "vx_ship_stevedore"]
+const FREIGHTER := "vx_concord_hauler"
+const HARD := Color("#ff6a5a")
+const GOOD := Color("#8fe07a")
+const COL := Color("#7fd3ff")
+
+func _init(game):
+	g = game
+
+func store_default() -> Dictionary:
+	return {"lit": {}}
+
+func store_migrate(_s: Dictionary, _from_version: int):
+	pass
+
+func st() -> Dictionary:
+	return g.stores.section(self)
+
+func mine(o: Dictionary) -> bool:
+	return str(o.get("kind", "")) in KINDS
+
+# ------------------------------------------------------------------ posting
+
+## Do the pirates of Gallows Rock have work for you?
+func rock_hires() -> bool:
+	return g.progress.system_open(int(g.db.system_by_key("outlaw_port"))) and g.orgs.value("lantern") > g.jobs.ORG_GRUDGE_AT
+
+## Can this kind be posted at planet wi? Police patrol Concord space only.
+func fits(kind: String, wi: int) -> bool:
+	return kind != "patrol" or g.galaxy.sovereign(g.db.system_of(wi)) == "concord"
+
+## jobs.make(): the rest of an offer whose planet and tier are set.
+func make(o: Dictionary, reward: Dictionary):
+	var tier := int(o.tier)
+	o.site = g.jobs.rim_pos(int(o.planet))
+	reward.credits = g.pay.job_pay(tier, float(MINUTES[o.kind]) * g.jobs.travel_mult(int(o.planet)))
+	size(o)
+	var at: String = g.jobs.place_name(int(o.planet))
+	match str(o.kind):
+		"patrol":
+			o.foe = "pirates"
+			o.text = "Ride along with the police off %s and check %d suspect ships" % [at, int(o.n)]
+		"plunder":
+			o.foe = "concord"
+			o.text = "Crew wanted: stop %d of %d freighters off %s and split the haul" % [int(o.need), int(o.n), at]
+		"repair":
+			o.foe = "pirates"
+			o.text = "Mend %s off %s before the scavengers get to %s" % [_sats(int(o.n)), at, "it" if int(o.n) == 1 else "them"]
+		"satheft":
+			o.foe = "concord"
+			o.text = "Strip %s off %s under the patrol's nose" % [_sats(int(o.n)), at]
+
+func _sats(n: int) -> String:
+	return "a satellite" if n == 1 else "%d satellites" % n
+
+## How many of everything, by tier.
+func size(o: Dictionary):
+	var tier := clampi(int(o.get("tier", 0)), 0, 4)
+	o.got = 0
+	match str(o.kind):
+		"patrol":
+			o.n = STOPS[tier]
+			o.need = 1
+		"plunder":
+			o.n = FREIGHT[tier]
+			o.need = TAKE[tier]
+		_:
+			o.n = SATS[tier]
+			o.need = o.n
+
+# ------------------------------------------------------------------ set-up
+
+func _rng(o: Dictionary) -> RandomNumberGenerator:
+	var r := RandomNumberGenerator.new()
+	r.seed = int(o.id) * 7717 + 31
+	return r
+
+## Everything the job needs at its planet, once, as you arrive.
+func setup(o: Dictionary):
+	var wi := int(o.planet)
+	var r := _rng(o)
+	var tier := int(o.get("tier", 0))
+	var site: Vector2 = o.site
+	o.spots = []
+	match str(o.kind):
+		"patrol":
+			# one smuggler at the least, and never the first ship you stop
+			var bad := maxi(1, int(o.n) / 2)
+			for i in range(int(o.n)):
+				var p: Vector2 = g.mothers.clear_spot(wi, site + Vector2.from_angle(TAU * i / float(o.n) + r.randf() * 0.7) * r.randf_range(500.0, 850.0))
+				var s := _ship(o, "concord", "corvette", p, "")
+				s.model = SUSPECT[r.randi() % SUSPECT.size()]
+				s.scripted = true
+				s.cripple = true
+				s.convoy = true
+				s.a = r.randf() * TAU
+				o.spots.append({"p": p, "t": 0.0, "st": "wait", "ship": int(s.id), "bad": i >= int(o.n) - bad})
+		"plunder":
+			var out := (site - _middle(wi)).normalized()
+			var lane := out.orthogonal() * (1.0 if r.randf() < 0.5 else -1.0)
+			o.dest = site + lane * LANE
+			for i in range(int(o.n)):
+				var p := site + lane * (i * -95.0) + out * (28.0 * (i % 2))
+				var s := _ship(o, "concord", "frigate", p, "")
+				s.model = FREIGHTER
+				s.scripted = true
+				s.cripple = true
+				s.aggro = true                 # fair game for your guns: the crime is charged once, on the first one you stop
+				s.a = lane.angle()
+				s.goods = {"parts": 4 + 2 * tier}
+				o.spots.append({"p": p, "t": 0.0, "st": "wait", "ship": int(s.id)})
+			for i in range(1 + tier + extra(o)):
+				var s := _ship(o, "concord", ["fighter", "gunship", "corvette"][i % 3], site + lane * (120.0 - 170.0 * i) + out * (110.0 if i % 2 == 0 else -110.0), "police")
+				s.home = s.p
+				s.watch = true
+				s.scripted = true
+		_:
+			var steal := str(o.kind) == "satheft"
+			for i in range(int(o.n)):
+				var p: Vector2 = site if i == 0 else g.mothers.clear_spot(wi, site + Vector2.from_angle(TAU * i / float(o.n) + r.randf()) * r.randf_range(620.0, 900.0))
+				o.spots.append({"p": p.round(), "k": SAT_KINDS[(int(o.id) + i) % SAT_KINDS.size()], "t": 0.0, "st": "wait", "wave": false})
+			if steal:
+				for i in range(1 + tier + extra(o)):
+					var c: Vector2 = o.spots[i % o.spots.size()].p
+					var a := TAU * r.randf()
+					var s := _ship(o, "concord" if str(o.get("foe", "")) == "concord" else "rust", ["fighter", "gunship", "fighter", "corvette"][i % 4], c + Vector2.from_angle(a) * ROUND_R,
+						"police" if str(o.get("foe", "")) == "concord" else "pirate")
+					s.home = c
+					s.turn = a
+					s.watch = true
+					s.scripted = true
+	o.spawned = true
+	if not g.smoke:
+		g.notify({"patrol": "The patrol is with you. Pull up beside each marked ship and let the scanner work",
+			"plunder": "There's the convoy. Your crew moves when you do",
+			"repair": "Dead satellite ahead. Stop beside it and your repair drone gets to work",
+			"satheft": "Working satellites ahead, and a patrol. Wait for it to pass, then stop beside one"}[str(o.kind)], COL)
+
+func _middle(wi: int) -> Vector2:
+	return g.rocks.ring(wi).c
+
+## One more guard when the other side holds a grudge.
+func extra(o: Dictionary) -> int:
+	return g.jobs.grudge(o)
+
+func _ship(o: Dictionary, fac: String, cls: String, p: Vector2, crew: String) -> Dictionary:
+	var s: Dictionary = g.combat.toughen(g.combat.spawn(int(o.planet), fac, cls, p), int(o.get("tier", 0)), false)
+	s.sjob = int(o.id)
+	if crew != "":
+		s.crew = crew
+	return s
+
+func ships(o: Dictionary) -> Array:
+	var wi := int(o.get("planet", -1))
+	if not g.jobs.world_ok(wi):
+		return []
+	return (g.S.worlds[wi].get("warships", []) as Array).filter(func(x): return int(x.get("sjob", -1)) == int(o.id))
+
+## The job is over: its ships go, except hulks you may still want to board.
+func cleanup(o: Dictionary):
+	for s in ships(o):
+		if s.get("disabled", false) and str(o.kind) in ["patrol", "plunder"] and g.S.contracts.active.has(o) == false:
+			s.erase("sjob")
+		else:
+			g.S.worlds[int(o.planet)].warships.erase(s)
+
+# -------------------------------------------------------------------- step
+
+func step(o: Dictionary, wi: int, pos: Vector2, dt: float):
+	if int(o.planet) != wi:
+		return
+	g.jobs.send_help(o)
+	if not o.get("spawned", false):
+		setup(o)
+		return
+	match str(o.kind):
+		"patrol":
+			_patrol(o, wi, pos, dt)
+		"plunder":
+			_plunder(o, wi, pos, dt)
+		"repair":
+			_repair(o, wi, pos, dt)
+		"satheft":
+			_steal(o, wi, pos, dt)
+
+func _slow(v: float) -> bool:
+	return (g.S.velocity as Vector2).length() < v and not g.combat.flag_down()
+
+func _patrol(o: Dictionary, wi: int, pos: Vector2, dt: float):
+	var w: Dictionary = g.S.worlds[wi]
+	var scanning := false
+	for sp in o.spots:
+		if str(sp.st) in ["clean", "caught", "gone"]:
+			continue
+		var s: Dictionary = g.combat.find(w, int(sp.ship))
+		if s.is_empty() or s.get("disabled", false):
+			# shot before anyone read its hold: an honest crew is no arrest
+			sp.st = "caught" if bool(sp.bad) else "gone"
+			if bool(sp.bad):
+				o.got = int(o.got) + 1
+				_say("Smuggler stopped. That one won't run again", GOOD)
+			continue
+		sp.p = s.p
+		if str(sp.st) == "wait":
+			if not scanning and pos.distance_to(s.p) < SCAN_R and _slow(SCAN_V):
+				scanning = true
+				sp.t = float(sp.t) + dt
+				_beam(pos, s.p, COL, dt)
+				if float(sp.t) >= SCAN_T:
+					_read(o, wi, sp, s)
+			continue
+		# running for it
+		sp.t = float(sp.t) - dt
+		g.combat.fly(s, s.away, dt, 0.85)
+		if float(sp.t) <= 0.0:
+			w.warships.erase(s)
+			sp.st = "gone"
+			_say("The smuggler jumped out", HARD)
+	if o.spots.all(func(sp): return str(sp.st) in ["clean", "caught", "gone"]):
+		if int(o.got) >= int(o.need):
+			g.economy.complete(o)
+		else:
+			g.jobs.fail(o, "every smuggler got away")
+
+## The scanner has read a suspect's hold.
+func _read(o: Dictionary, wi: int, sp: Dictionary, s: Dictionary):
+	if not bool(sp.bad):
+		sp.st = "clean"
+		s.erase("sjob")
+		s.erase("cripple")
+		g.S.worlds[wi].warships.erase(s)
+		if not g.smoke:
+			g.fx_spark(s.p, COL, 1.0)
+		_say("Papers in order. You wave them on", GOOD)
+		return
+	sp.st = "run"
+	sp.t = RUN_T
+	s.away = (s.p as Vector2) + ((s.p as Vector2) - (g.S.player as Vector2)).normalized() * 20000.0
+	s.outlaw = true                       # a proven smuggler: nobody minds your guns now
+	s.aggro = true
+	s.goods = {"parts": 5}
+	for i in range(1 + int(o.get("tier", 0)) / 2 + extra(o)):
+		var e := _ship(o, "rust", "fighter", (s.p as Vector2) + Vector2.from_angle(TAU * i / 3.0) * 240.0, "pirate")
+		e.aggro = true
+		e.home = s.p
+	g.combat.alert("Contraband! It's running: cripple it before it jumps", HARD)
+
+func _plunder(o: Dictionary, wi: int, pos: Vector2, dt: float):
+	var w: Dictionary = g.S.worlds[wi]
+	var left := 0
+	for sp in o.spots:
+		if str(sp.st) in ["caught", "gone"]:
+			continue
+		var s: Dictionary = g.combat.find(w, int(sp.ship))
+		if s.is_empty() or s.get("disabled", false):
+			sp.st = "caught"
+			o.got = int(o.got) + 1
+			if not o.get("charged", false) and g.get("law") != null:
+				o.charged = true
+				g.law.report("piracy", wi, sp.p, {"victim": "concord"})
+			_say("Freighter stopped: %d of %d" % [int(o.got), int(o.need)], GOOD)
+			continue
+		if not o.get("moving", false) and pos.distance_to(s.p) < START_R:
+			o.moving = true
+		if o.get("moving", false):
+			g.combat.fly(s, o.dest, dt, 0.8)
+		sp.p = s.p
+		if (s.p as Vector2).distance_to(o.dest) < 90.0:
+			w.warships.erase(s)
+			sp.st = "gone"
+			_say("A freighter jumped out", HARD)
+			continue
+		left += 1
+	var lead: Array = o.spots.filter(func(sp): return str(sp.st) == "wait")
+	for s in ships(o):
+		if s.get("watch", false) and not s.get("disabled", false):
+			if pos.distance_to(s.p) < 620.0 or float(s.hp) < g.combat.hp_cap(s) or int(o.got) > 0:
+				_wake(o, "The escort has seen you")
+			elif not lead.is_empty() and o.get("moving", false):
+				g.combat.fly(s, (lead[int(s.id) % lead.size()].p as Vector2) + Vector2.from_angle(float(int(s.id) % 6)) * 130.0, dt, 0.9)
+	if int(o.got) >= int(o.need):
+		g.economy.complete(o)
+	elif left + int(o.got) < int(o.need):
+		g.jobs.fail(o, "too many freighters got away")
+
+## The guards stop circling and come for you.
+func _wake(o: Dictionary, why: String):
+	var any := false
+	for s in ships(o):
+		if s.get("watch", false):
+			s.watch = false
+			s.scripted = false
+			s.aggro = true
+			any = true
+	if any:
+		o.spotted = true
+		g.combat.alert(why, HARD)
+
+func _repair(o: Dictionary, wi: int, pos: Vector2, dt: float):
+	for sp in o.spots:
+		if str(sp.st) == "done" or pos.distance_to(sp.p) > WORK_R:
+			continue
+		if not bool(sp.wave) and float(sp.t) > FIX_T * 0.3:
+			sp.wave = true
+			_scavengers(o, sp)
+		o.jam = _raider_near(wi, sp.p)
+		if o.jam or not _slow(WORK_V):
+			continue
+		sp.t = float(sp.t) + dt
+		_beam(pos, sp.p, Color("#7fffd0"), dt)
+		if float(sp.t) >= FIX_T:
+			sp.st = "done"
+			o.got = int(o.got) + 1
+			_keep(wi, sp)
+			if not g.smoke:
+				g.audio.play("contract", Vector2.ZERO)
+			_say("It's transmitting again: %d of %d" % [int(o.got), int(o.need)], GOOD)
+	if int(o.got) >= int(o.need):
+		g.economy.complete(o)
+
+func _raider_near(wi: int, p: Vector2) -> bool:
+	for x in g.S.worlds[wi].get("warships", []):
+		if g.combat.foe_of_player(x) and not x.get("disabled", false) and (x.p as Vector2).distance_to(p) < JAM_R:
+			return true
+	return false
+
+func _scavengers(o: Dictionary, sp: Dictionary):
+	var a := _rng(o).randf() * TAU + float(o.got)
+	for i in range(1 + int(o.get("tier", 0)) + extra(o)):
+		var s := _ship(o, "rust", ["fighter", "fighter", "gunship", "corvette"][i % 4], (sp.p as Vector2) + Vector2.from_angle(a + i * 0.35) * 760.0, "pirate")
+		s.aggro = true
+		s.home = sp.p
+	g.combat.alert("Scavengers want that satellite: keep them off it", HARD)
+
+func _steal(o: Dictionary, wi: int, pos: Vector2, dt: float):
+	var see: float = SPOT_R * (g.pilot.signature() if g.get("pilot") != null else 1.0)
+	for s in ships(o):
+		if not s.get("watch", false) or s.get("disabled", false):
+			continue
+		s.turn = float(s.turn) + dt * 0.22
+		g.combat.fly(s, (s.home as Vector2) + Vector2.from_angle(float(s.turn)) * ROUND_R, dt, 0.9)
+		if (s.p as Vector2).distance_to(pos) < see or float(s.hp) < g.combat.hp_cap(s):
+			_wake(o, "The patrol has seen you")
+	for sp in o.spots:
+		if str(sp.st) == "done" or pos.distance_to(sp.p) > WORK_R or not _slow(WORK_V):
+			continue
+		sp.t = float(sp.t) + dt
+		_beam(pos, sp.p, Color("#ffb35a"), dt)
+		if float(sp.t) >= STRIP_T:
+			sp.st = "done"
+			o.got = int(o.got) + 1
+			if not o.get("charged", false) and g.get("law") != null and str(o.get("foe", "")) == "concord":
+				o.charged = true
+				g.law.report("sat_theft", wi, sp.p, {"victim": "concord"})
+			if not g.smoke:
+				g.blasts.scraps(sp.p, 16.0, 10)
+			_say("Stripped: %d of %d" % [int(o.got), int(o.need)], GOOD)
+	if int(o.got) >= int(o.need):
+		g.economy.complete(o)
+
+func _beam(a: Vector2, b: Vector2, col: Color, dt: float):
+	if g.smoke or randf() > dt * 30.0:
+		return
+	g.add_beam(a, b, col, 1.5, "unit")
+	g.fx_spark(b + Vector2(randf_range(-12, 12), randf_range(-9, 9)), col, 0.6)
+
+func _say(text: String, col: Color):
+	if not g.smoke:
+		g.notify(text, col)
+
+# --------------------------------------------------------- mended for good
+
+func _keep(wi: int, sp: Dictionary):
+	var lit: Dictionary = st().lit
+	var a: Array = lit.get(str(wi), [])
+	a.append([(sp.p as Vector2).x, (sp.p as Vector2).y, str(sp.k)])
+	lit[str(wi)] = a.slice(maxi(0, a.size() - LIT_MAX))
+
+# -------------------------------------------------------- where, what, how
+
+## The spot that wants you next, or {}.
+func next(o: Dictionary) -> Dictionary:
+	var best := {}
+	var bd := INF
+	for sp in o.get("spots", []):
+		if str(sp.st) in ["done", "clean", "caught", "gone"]:
+			continue
+		var d: float = (g.S.player as Vector2).distance_to(sp.p) - (90000.0 if str(sp.st) == "run" else 0.0)
+		if d < bd:
+			bd = d
+			best = sp
+	return best
+
+func target(o: Dictionary) -> Dictionary:
+	var sp := next(o) if int(o.planet) == int(g.S.current) else {}
+	var p: Vector2 = sp.p if not sp.is_empty() else o.site
+	var lb := ""
+	match str(o.kind):
+		"patrol":
+			lb = "SMUGGLER RUNNING" if str(sp.get("st", "")) == "run" else "SUSPECT SHIP"
+		"plunder":
+			lb = "CONVOY: %d OF %d STOPPED" % [int(o.got), int(o.need)]
+		"repair":
+			lb = "DEAD SATELLITE"
+		"satheft":
+			lb = "WORKING SATELLITE"
+	return {"planet": int(o.planet), "p": p, "label": lb}
+
+func progress(o: Dictionary) -> float:
+	if str(o.kind) == "patrol":
+		var done := 0
+		for sp in o.get("spots", []):
+			done += 1 if str(sp.st) in ["clean", "caught", "gone"] else 0
+		return float(done) / maxf(1.0, float(o.n))
+	return clampf(float(o.get("got", 0)) / maxf(1.0, float(o.need)), 0.0, 1.0)
+
+## briefing.objectives(): [text, done] in order.
+func steps(o: Dictionary, here: bool, go: String) -> Array:
+	var got := int(o.get("got", 0))
+	var on: bool = here or got > 0
+	match str(o.kind):
+		"patrol":
+			var done := roundi(progress(o) * int(o.n))
+			return [[go, on], ["Hold beside each suspect ship  %d/%d" % [done, int(o.n)], done >= int(o.n)], ["Stop a smuggler before it jumps  %d caught" % got, got > 0]]
+		"plunder":
+			return [[go, on], ["Cripple %d freighters  %d/%d" % [int(o.need), got, int(o.need)], got >= int(o.need)]]
+		"repair":
+			return [[go, on], ["Stop beside each dead satellite  %d/%d" % [got, int(o.need)], got >= int(o.need)]]
+	return [[go, on], ["Slip past the patrol and strip them  %d/%d" % [got, int(o.need)], got >= int(o.need)]]
+
+# ----------------------------------------------------------------- drawing
+
+func _put_sat(v, p: Vector2, k: String, live: bool, seedv: float):
+	if not live:
+		v.put("vx_junk_sat_" + k, p, seedv + g.time * 0.08, 1.0)
+		return
+	var on: bool = fmod(g.time + seedv, 2.0) < 0.25
+	v.put("vx_junk_sat_%s_%s" % [k, "on" if on else "off"], p, seedv + g.time * 0.03, 1.0)
+	if on:
+		v.add_light(p, 24.0, 60.0, Color(1.0, 0.3, 0.25), 1.2)
+
+func draw_voxel(v, wi: int):
+	var d = g.drawer
+	for e in st().lit.get(str(wi), []):
+		var p := Vector2(float(e[0]), float(e[1]))
+		if d.visible(p, 90.0) and not d.behind(p):
+			_put_sat(v, p, str(e[2]), true, p.x * 0.01)
+	for o in g.S.contracts.active:
+		if not str(o.kind) in ["repair", "satheft"] or int(o.planet) != wi:
+			continue
+		for sp in o.get("spots", []):
+			if (str(o.kind) == "repair" and str(sp.st) == "done") or not d.visible(sp.p, 90.0) or d.behind(sp.p):
+				continue
+			_put_sat(v, sp.p, str(sp.k), str(o.kind) == "satheft" and str(sp.st) != "done", (sp.p as Vector2).x * 0.01)
+
+## The ring you work inside and how far along you are.
+func draw(d, o: Dictionary, col: Color, k: float):
+	for sp in o.get("spots", []):
+		if str(sp.st) in ["done", "clean", "caught", "gone"] or not d.visible(sp.p, 260.0):
+			continue
+		var r := SCAN_R * 0.45 if str(o.kind) == "patrol" else WORK_R
+		var full := {"patrol": SCAN_T, "repair": FIX_T, "satheft": STRIP_T}.get(str(o.kind), 0.0) as float
+		var run := str(sp.st) == "run"
+		var c := HARD if run or str(o.kind) == "plunder" else col
+		if str(o.kind) == "plunder":
+			r = 46.0
+		d.ci.draw_arc(sp.p, r, 0, TAU, 40, Color(c, 0.4), 1.5 * k)
+		if full > 0.0 and not run and float(sp.t) > 0.0:
+			d.ci.draw_arc(sp.p, r, -PI / 2, -PI / 2 + TAU * clampf(float(sp.t) / full, 0.0, 1.0), 40, c, 3.5 * k)
+		var tx := ""
+		match str(o.kind):
+			"patrol":
+				tx = "RUNNING  %d s" % int(ceil(float(sp.t))) if run else ("SCANNING  %d%%" % int(100.0 * float(sp.t) / SCAN_T) if float(sp.t) > 0.0 else "SUSPECT")
+			"plunder":
+				tx = "FREIGHTER"
+			"repair":
+				tx = "RAIDERS TOO CLOSE" if o.get("jam", false) and (g.S.player as Vector2).distance_to(sp.p) < WORK_R else "REPAIRING  %d%%" % int(100.0 * float(sp.t) / FIX_T)
+			"satheft":
+				tx = "STRIPPING  %d%%" % int(100.0 * float(sp.t) / STRIP_T) if float(sp.t) > 0.0 else "IN SERVICE"
+		d.label(sp.p + Vector2(0, -r - 10.0 * k), tx, c, 11)

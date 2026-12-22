@@ -56,6 +56,7 @@ const LEAP_V := 300.0
 const MAD_T := 7.0               # s a stout animal keeps after you once hurt
 const CLEAN := 4                 # shots or fewer for a clean kill (more for the big ones)
 const MAX_BODIES := 16
+const DRIVEN := 0.4              # health at which a "drive" hunt's quarry gives up and runs
 
 var sc
 var fauna
@@ -132,7 +133,7 @@ func _herd(kind: String, skin: String, n: int, clear: float, alpha := false, nm 
 # ---------------------------------------------------------------- contracts
 
 ## The terms of a hunt at a site: {mode, kind, ...}. "alpha": kill the named
-## one. "cull": kill n of the pack. "hides": carry n of an item back.
+## one. "drive": hurt it until it runs for good (story.gd). "cull": kill n of the pack. "hides": carry n of an item back.
 static func terms_for(site: Dictionary, tier: int, r: RandomNumberGenerator) -> Dictionary:
 	var h: Array = HUNTERS.get(Biomes.key_of(site), ["", ""])
 	var modes: Array = ["alpha", "cull", "hides"] if h[0] != "" else ["hides"]
@@ -161,9 +162,18 @@ static func brief(h: Dictionary, place: String, body: String, item: String) -> S
 func _stock():
 	var pre: Array = fauna.beasts.filter(func(a): return a.kind == str(terms.kind).trim_suffix("_v2"))
 	match str(terms.mode):
-		"alpha":
+		"alpha", "drive":
 			if not bool(terms.get("done", false)):
-				_pack(1 + (sc.tier_n() if terms.kind == "stalker" else 0), true, str(terms.name))
+				var q: Array
+				if str(terms.kind) == _hunter()[0]:
+					q = _pack(1 + (sc.tier_n() if terms.kind == "stalker" else 0), true, str(terms.name))
+				else:
+					q = _herd(str(terms.kind), "", 1, 560.0, true, str(terms.name))      # a stranger to this country
+				var big: Dictionary = q[0]
+				big.max *= float(terms.get("weak", 1.0))      # poisoned bait: a story's choice
+				big.hp = big.max
+				if int(terms.get("pack", 0)) > 0:
+					_pack(int(terms.pack))
 		"cull":
 			var left := int(terms.n) - int(terms.got)
 			while left > 0:
@@ -175,12 +185,12 @@ func _stock():
 				short -= maxi(1, _herd(kind.trim_suffix("_v2"), "_v2" if kind.ends_with("_v2") else "", mini(short, 4), 240.0).size())
 
 func quarry() -> Array:
-	return fauna.beasts.filter(func(a): return a.has("hp") and a.kind == str(terms.kind).trim_suffix("_v2") and (terms.mode != "alpha" or a.alpha))
+	return fauna.beasts.filter(func(a): return a.has("hp") and a.kind == str(terms.kind).trim_suffix("_v2") and (not terms.mode in ["alpha", "drive"] or a.alpha))
 
 ## Done yet? Also keeps the objective marker on the nearest of them.
 func check() -> bool:
 	match str(terms.mode):
-		"alpha":
+		"alpha", "drive":
 			if bool(terms.get("done", false)):
 				return true
 		"cull":
@@ -203,6 +213,10 @@ func text() -> String:
 	match str(terms.mode):
 		"alpha":
 			return "Hunt %s: %s" % [terms.name, way]
+		"drive":
+			var q := quarry()
+			var hp: float = float(q[0].hp) / float(q[0].max) if not q.is_empty() else 1.0
+			return "Drive %s off, don't kill it: %s%s" % [terms.name, way, "  (%d%% of its nerve left)" % int(100.0 * clampf((hp - DRIVEN) / (1.0 - DRIVEN), 0.0, 1.0)) if hp < 1.0 else ""]
 		"cull":
 			return "%ss killed: %d of %d. Nearest: %s" % [title(terms.kind).capitalize(), int(terms.got), int(terms.n), way]
 	return "%s in your pack: %d of %d. Nearest %s: %s" % [sc.g.loadout.item_name(str(terms.item)), sc.g.loadout.pack_count(str(terms.item)), int(terms.n), title(terms.kind), way]
@@ -269,6 +283,15 @@ func hurt(a: Dictionary, dmg: float, from: Vector2):
 	a.hp -= dmg
 	a.flash = 1.0
 	sc.acts.chips(a.p, (a.p - from).normalized(), 2, 10.0, "vx_act_spark", 0.5)
+	if a.st == "leave":
+		a.hp = maxf(1.0, a.hp)
+		return
+	if a.alpha and str(terms.get("mode", "")) == "drive" and a.hp < a.max * DRIVEN:
+		a.hp = maxf(1.0, a.hp)
+		terms.done = true
+		_leave(a)
+		sc.g.notify("%s has had enough. It's running for the high ground" % str(a.name), Color("#8fe07a"))
+		return
 	if a.hp <= 0.0:
 		_die(a, from)
 		return
@@ -283,6 +306,33 @@ func hurt(a: Dictionary, dmg: float, from: Vector2):
 			if a.st == "calm":
 				a.st = "hunt"
 				a.cd = 0.4
+
+## It runs from you and is gone once out of sight.
+func _leave(a: Dictionary, wait := 0.0):
+	a.st = "leave"
+	a.t = 14.0
+	a.look = wait
+	a.z = 0.0
+	sc.g.audio.play("beast_roar", Vector2.ZERO, -3.0)
+
+## A named hunter shows itself, looks you over and goes.
+func visit(nm: String):
+	var p: Vector2 = sc.player.p
+	var at := Vector2.ZERO
+	for k in range(24):
+		var q: Vector2 = p + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(190.0, 250.0)
+		if fauna._ok(q, 14.0):
+			at = q
+			break
+	if at == Vector2.ZERO:
+		return
+	fauna._add("ravager", "", at, 1.0)
+	var a: Dictionary = fauna.beasts[-1]
+	arm(a)
+	crown(a, nm)
+	a.face = (p - (a.p as Vector2)).angle()
+	_leave(a, 3.2)
+	sc.g.notify("%s is watching you" % nm, Color("#ff8a4a"))
 
 func _rouse(a: Dictionary):
 	a.st = "hunt"
@@ -359,6 +409,16 @@ func step(a: Dictionary, dt: float) -> bool:
 	a.head = false
 	a.going = false
 	match a.st:
+		"leave":
+			if a.look > 0.0:
+				a.look -= dt
+				a.head = true
+				a.face = rotate_toward(a.face, d.angle(), dt * 5.0)
+				return true
+			a.t -= dt
+			_go(a, -d.normalized(), float(fauna.SPEC[a.kind][1]) * 1.3, dt)
+			if a.t <= 0.0 or (far > 200.0 and not sc.visible_at(a.p, 60.0)):
+				fauna.beasts = fauna.beasts.filter(func(o): return not is_same(o, a))
 		"hunt":
 			a.mad -= dt
 			if off or (a.temper == "stout" and a.mad <= 0.0) or (a.temper == "hunter" and far > GIVE_UP):

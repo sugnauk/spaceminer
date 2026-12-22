@@ -516,6 +516,7 @@ func draw_voxel(v, wi: int):
 		if h.deep and g.drawer.visible(h.p, 220):
 			put_hulk(v, h)
 	g.junk.draw_voxel(v, wi)
+	g.sjobs.draw_voxel(v, wi)
 
 ## Warship wrecks (combat.salvage calls this).
 func on_wreck(_x: Dictionary):
