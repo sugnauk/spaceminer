@@ -1,10 +1,10 @@
 {
  "name": "vx_int_gun_caromel",
  "voxel": 1.5,
- "w": 16,
+ "w": 18,
  "h": 14,
  "pad": 1,
- "depth": 15,
+ "depth": 17,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
