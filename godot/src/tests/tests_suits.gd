@@ -38,6 +38,12 @@ func test_catalogue():
 	for k in Suits.PACK_ORDER:
 		if not FileAccess.file_exists("res://assets/voxel/vx_chr_pack_%s.json" % k):
 			missing.append(k)
+	# every torso piece, armour or clothes, brings its arms in every pose
+	var Personal := preload("res://src/onfoot/personal.gd")
+	for k in Suits.SET_ORDER + Personal.TORSO.keys():
+		for pose in ["idle", "walk0", "walk0h", "walk1", "walk1h", "climb0", "climb1", "sit", "aim", "rifle"]:
+			if k != "" and not FileAccess.file_exists("res://assets/voxel/vx_chr_arms_%s_%s.json" % [k, pose]):
+				missing.append(k + " arms " + pose)
 	ok(missing.is_empty(), "every helmet, core, legs pose and pack has a model %s" % str(missing.slice(0, 4)))
 	var a := Suits.piece("torso", "dockhand")
 	var b := Suits.piece("torso", "colossus")

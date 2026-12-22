@@ -182,14 +182,19 @@ static func near(s) -> bool:
 			s.prompt = key + " Set the cube down  ·  " + tkey + " turn it"
 		else:
 			s.near = {"kind": "beam_none"}
-			s.prompt = "Carrying a mirror cube: face a clear floor cell to set it down  ·  " + tkey + " turn it"
+			s.prompt = "Carrying a %s cube: face a clear floor cell to set it down  ·  " % ("splitter" if int(st.held) >= 2 else "mirror") + tkey + " turn it"
 		return true
 	var q = _pick_near(s, (st.cubes as Dictionary).keys() + (st.mir as Dictionary).keys())
 	if q == null:
 		return false
 	if st.cubes.has(q):
-		s.near = {"kind": "beam_pick", "q": q}
-		s.prompt = key + " Pick up the mirror cube  ·  " + tkey + " turn it"
+		var what := "splitter" if int(st.cubes[q]) >= 2 else "mirror"
+		if Beam.can_pick(c, cell_of(s.player.p)):
+			s.near = {"kind": "beam_pick", "q": q}
+			s.prompt = key + " Pick up the %s cube  ·  " % what + tkey + " turn it"
+		else:
+			s.near = {"kind": "beam_none"}
+			s.prompt = "Step out of the field to pick up the %s cube" % what
 	else:
 		s.near = {"kind": "beam_turn", "q": q}
 		s.prompt = key + " Turn the mirror"
@@ -206,7 +211,7 @@ static func use(s, nr: Dictionary):
 	var st: Dictionary = b.st
 	match str(nr.kind):
 		"beam_pick":
-			if Beam.pick(st, nr.q):
+			if Beam.can_pick(c, cell_of(s.player.p)) and Beam.pick(st, nr.q):
 				b.moves = int(b.moves) + 1
 				s.g.audio.play("clamp", Vector2.ZERO)
 		"beam_place":
@@ -272,6 +277,12 @@ static func hud(s) -> Array:
 	out.append(["Receivers lit: %d of %d" % [n, (c.recv as Dictionary).size()], Color("#ffd27a")])
 	out.append(["Moves: %d%s" % [int(b.moves), ("  ·  par %d" % int(b.par)) if int(b.par) > 0 else ""], Color("#a7e2d6")])
 	out.append([s.g.controls.fill("{interact} pick up, set down, turn mirrors  ·  {reload} turn a cube  ·  your suit blocks beams"), Color("#8d99a8")])
+	if not (c.filt as Dictionary).is_empty():
+		out.append(["White light takes a filter's colour", Color("#8d99a8")])
+	for k in c.recv:
+		if _need(c, k) == "br":
+			out.append(["A two-tone crystal needs red and blue together", Color("#8d99a8")])
+			break
 	return out
 
 static func _need(c: Dictionary, k: String) -> String:
@@ -279,9 +290,12 @@ static func _need(c: Dictionary, k: String) -> String:
 	return nd if nd in ["w", "r", "b"] else "br"
 
 ## A mirror's angle: '/' runs bottom-left to top-right. The models are
-## built on the '/' diagonal.
+## built on the '/' diagonal. Splitter cubes (2, 3) turn the same way.
 static func _ang(o: int) -> float:
-	return 0.0 if o == 0 else PI * 0.5
+	return 0.0 if o % 2 == 0 else PI * 0.5
+
+static func _cube_model(o: int) -> String:
+	return "vx_lb_cube_split" if o >= 2 else "vx_lb_cube"
 
 static func draw(s, v):
 	if not on(s):
@@ -314,10 +328,10 @@ static func draw(s, v):
 		var rq: Vector2i = c.recv[k].q
 		var lit := lv.has(k) or bool(b.done)
 		var nd := _need(c, k)
-		var nm := "vx_lb_recv_%s%s" % ["w" if nd == "w" else ("r" if nd == "r" else "b"), "_on" if lit else ""]
+		var nm := "vx_lb_recv_%s%s" % [nd, "_on" if lit else ""]
 		v.put(nm, at(rq), 0.0, 1.0, none, 0.0, at(rq).y)
 		if lit:
-			v.add_light(at(rq), 26.0, 70.0, Beam.COLS.get(nd if nd != "br" else "b", Beam.COLS.w), 0.9)
+			v.add_light(at(rq), 26.0, 70.0, Beam.COLS.get(nd, Beam.COLS.w), 0.9)
 	for q in c.plate_at:
 		var pressed: bool = lv.has(str(c.plate_at[q]))
 		v.put("vx_lb_plate_on" if pressed else "vx_lb_plate", at(q), 0.0, 1.0, none, 0.0, -8000.0 + at(q).y)
@@ -330,10 +344,10 @@ static func draw(s, v):
 		v.put("vx_lb_mirror", at(q), _ang(int(st.mir[q])), 1.0, Color(0, 0, hl, 1), 0.0, at(q).y)
 	for q in st.cubes:
 		var hl2 := 0.35 if nq == q else 0.0
-		v.put("vx_lb_cube", at(q), _ang(int(st.cubes[q])), 1.0, Color(0, 0, hl2, 1), 0.0, at(q).y)
+		v.put(_cube_model(int(st.cubes[q])), at(q), _ang(int(st.cubes[q])), 1.0, Color(0, 0, hl2, 1), 0.0, at(q).y)
 	if int(st.held) >= 0:
 		var hp: Vector2 = s.player.p + Vector2.from_angle(float(s.player.face)) * 10.0
-		v.put("vx_lb_cube", hp, _ang(int(st.held)), 0.6, none, 18.0, s.player.p.y + 0.3)
+		v.put(_cube_model(int(st.held)), hp, _ang(int(st.held)), 0.6, none, 18.0, s.player.p.y + 0.3)
 	if s.near is Dictionary and str(s.near.get("kind", "")) == "beam_place":
 		var gp := at(s.near.q)
 		v.add_light(gp, 4.0, 30.0, Color(1.0, 0.7, 0.3), 0.6)
@@ -359,7 +373,7 @@ static func draw(s, v):
 		var col: Color = Beam.COLS.get(str(sg[2]), Beam.COLS.w)
 		var steps := maxi(1, int(a.distance_to(e2) / (T * 2.0)))
 		for i in range(steps + 1):
-			if n > 60:
+			if n > 90:
 				break
 			v.add_light(a.lerp(e2, float(i) / steps), 6.0, 34.0, col, 0.35)
 			n += 1
@@ -394,7 +408,7 @@ static func paint(s, lm):
 		return
 	var c: Dictionary = s.beam_st.c
 	for k in c.recv:
-		lm.pool(at(c.recv[k].q), T * 1.6, Beam.COLS.get(_need(c, k) if _need(c, k) != "br" else "b", Beam.COLS.w), 0.4)
+		lm.pool(at(c.recv[k].q), T * 1.6, Beam.COLS.get(_need(c, k), Beam.COLS.w), 0.4)
 	lm.pool(at(c.console), T * 2.2, Color(0.3, 1.0, 0.85), 0.5)
 	for e in c.emit:
 		lm.pool(at(e.q), T * 1.4, Color(1.0, 0.7, 0.4), 0.5)

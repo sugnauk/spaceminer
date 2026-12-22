@@ -1,0 +1,233 @@
+"""Galaxy at Large: THE FIGURE. One shared human shape that every person,
+suit, outfit and on-foot enemy is built on, so clothes and armour always sit
+on the same shoulders, waist, arms and boots.
+
+Fine voxels (half a body voxel; the manifest's "fine": 0.5), feet at z = 0,
+facing +x, y left. Standing landmarks:
+  boots  z 0..4, shins to 8, knees 8..10, thighs to 14
+  hips   z 13..16 (y +-5), waist to 20 (y +-5), chest 20..27 (y +-6)
+  arms   y +-6..9 from the shoulder (z 26) past the elbow (19) to the
+         glove (10..13)
+  head   x, y -4..4, z 28..38 (looks.py)
+
+Limbs carry their own coordinates, so one rule paints a boot cuff or a
+gauntlet in every pose:
+  Q  height along the limb as if standing (legs 0..14, arms 10..26)
+  U  forward of the limb's middle (the knee side, the back of the hand)
+  W  outward, away from the body
+
+    f = figure("walk0")
+    for l in f.legs:
+        m.g[l.band(6, 8, g=1)] = M["rust"]         # a cuff round the shin
+        m.g[l.band(8, 11, g=1, u0=1)] = M["steel"] # a knee cap
+
+suits.py (armour), looks.py (clothes) and characters.py (body, enemies) all
+draw on it.
+"""
+import functools
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import numpy as np  # noqa: E402
+
+import voxlib as V  # noqa: E402
+
+M = V.M
+SX, SY, SZ = 36, 32, 52
+FAR = 99.0
+
+LEG_POSES = ("idle", "walk0", "walk0h", "walk1", "walk1h", "climb0", "climb1", "sit")
+ARM_POSES = LEG_POSES + ("aim", "rifle")
+SIT_DROP = 6                     # seated, everything above the hips sits lower
+
+_x = np.arange(SX) + 0.5 - SX / 2.0
+_y = np.arange(SY) + 0.5 - SY / 2.0
+_z = np.arange(SZ) + 0.5
+X, Y, Z = np.meshgrid(_x, _y, _z, indexing="ij")
+
+
+def model():
+    m = V.Model(SX, SY, SZ)
+    m.extra["facing"] = "+x"
+    m.extra["fine"] = 0.5
+    return m
+
+
+def _snap(c, hw):
+    """The middle nearest c that puts the edges c +- hw on whole voxels."""
+    return np.floor(c - hw + 0.5) + hw
+
+
+class Limb:
+    """A chain of joints [(q, x, y, z, hu, hw)]: q the standing height at
+    the joint, hu / hw the half depth and half width there."""
+
+    def __init__(self, side, joints, front_up=False):
+        self.side = side
+        best = np.full(X.shape, FAR)
+        self.Q, self.U, self.W = (np.full(X.shape, FAR) for _ in range(3))
+        self.hu, self.hw = np.ones(X.shape), np.ones(X.shape)
+        n = len(joints) - 1
+        for i in range(n):
+            q0, x0, y0, z0, u0, w0 = joints[i]
+            q1, x1, y1, z1, u1, w1 = joints[i + 1]
+            up = abs(z1 - z0) >= abs(x1 - x0)
+            t = (Z - z0) / (z1 - z0) if up else (X - x0) / (x1 - x0)
+            slack = 1.6 / max(abs(z1 - z0) if up else abs(x1 - x0), 1.0)
+            lo, hi = (-0.01 if i == 0 else -slack), (1.01 if i == n - 1 else 1 + slack)
+            tc = np.clip(t, 0.0, 1.0)
+            hu = np.where(tc < 0.5, u0, u1)
+            hw = np.where(tc < 0.5, w0, w1)
+            cy = _snap(y0 + (y1 - y0) * tc, hw)
+            if up:
+                U = X - _snap(x0 + (x1 - x0) * tc, hu)
+            else:
+                U = Z - _snap(z0 + (z1 - z0) * tc, hu)
+            W = (Y - cy) * side
+            over = np.maximum(np.maximum(-t, t - 1.0), 0.0) * 4.0
+            d = np.maximum(np.abs(U) - hu, np.abs(W) - hw) + over
+            sel = (t >= lo) & (t <= hi) & (d < best)
+            best[sel] = d[sel]
+            for (a, b) in ((self.Q, q0 + (q1 - q0) * tc), (self.U, U), (self.W, W), (self.hu, hu), (self.hw, hw)):
+                a[sel] = b[sel]
+        self.toe = None
+
+    def band(self, q0, q1, g=0, u0=-FAR, u1=FAR, w0=-FAR, w1=FAR, corner=True):
+        """Cells of the limb between standing heights q0 and q1, grown by g
+        voxels all round, limited to a side (u: front, w: outward).
+        corner: knock the long edges off, so limbs read round."""
+        a, b = np.abs(self.U) - self.hu, np.abs(self.W) - self.hw
+        s = (self.Q > q0) & (self.Q < q1) & (a < g) & (b < g)
+        if corner:
+            s &= ~((a > g - 1) & (b > g - 1))
+        return s & (self.U > u0) & (self.U < u1) & (self.W > w0) & (self.W < w1)
+
+
+class Figure:
+    def __init__(self, pose):
+        self.pose = pose
+        self.sit = pose == "sit"
+        self.drop = SIT_DROP if self.sit else 0
+        self.legs = self._legs(pose)
+        self.arms = self._arms(pose)
+
+    # ---------------------------------------------------------- legs
+    def _legs(self, pose):
+        out = []
+        for side in (1, -1):
+            y = 3.5 * side
+            raised = pose == ("climb0" if side > 0 else "climb1")
+            if pose == "sit":
+                j = [(14, -1, y, 8, 2, 2.5), (9, 8, y, 8, 2, 2.5), (8, 9, y, 7, 2, 2.5), (0, 9, y, 0, 2, 2.5)]
+            elif raised:
+                j = [(14, 0, y, 15, 2, 2.5), (9, 6, y, 16, 2, 2.5), (8, 6, y, 15, 2, 2.5), (0, 6, y, 6, 2, 2.5)]
+            else:
+                f = {"walk0": 1.0, "walk0h": 0.5, "walk1": -1.0, "walk1h": -0.5}.get(pose, 0.0) * side
+                lift = 1.0 if f < -0.4 else 0.0
+                j = [(14, 0, y, 14, 3, 2.5), (9, 1.8 * f + 0.5 * abs(f), y, 9, 2, 2.5), (4, 3.4 * f, y, 4, 2, 2.5), (0, 4.0 * f, y, lift, 2, 2.5)]
+            l = Limb(side, j)
+            fx, fz = j[-1][1], j[-1][3]
+            l.foot = (_snap(fx, 2), y, fz)
+            out.append(l)
+        return out
+
+    def boot(self, l, g=0, toe=2, h=4):
+        """The foot: a block round the ankle with a toe out in front."""
+        x, y, z = l.foot
+        a = (X > x - 2 - g) & (X < x + 2 + toe + (g > 0)) & (np.abs(Y - y) < 2.5 + g) & (Z > z)
+        s = a & (Z < z + h) & ~((X > x + 2 + g) & (Z > z + 2 + (g > 0)))
+        s &= ~((X > x + 1 + toe + (g > 0)) & (np.abs(Y - y) > 1.5 + g))
+        s &= ~((X < x - 1 - g) & (np.abs(Y - y) > 1.5 + g))
+        return s & self.gap()
+
+    def gap(self):
+        """Keep daylight between the legs."""
+        return np.abs(Y) > (0.0 if self.pose.startswith("climb") else 1.0)
+
+    # ---------------------------------------------------------- arms
+    def _arms(self, pose):
+        out = []
+        for side in (1, -1):
+            y = 7.5 * side
+            dz = -float(self.drop)
+            if pose == "sit":
+                j = [(26, 0, y, 20, 2, 1.5), (19, 0, y, 13, 2, 1.5), (10, 9, y, 11, 1.5, 1.5)]
+            elif pose == "aim":
+                j = [(26, 0, y, 25, 2, 1.5), (19, 4, 6.5 * side, 22, 2, 1.5), (10, 14, 1.5 * side, 22, 1.5, 1.5)]
+            elif pose == "rifle" and side < 0:
+                j = [(26, 0, y, 26, 2, 1.5), (19, 0.5, -8.5, 19, 2, 1.5), (10, 9, -4, 21, 1.5, 1.5)]
+            elif pose == "rifle":
+                j = [(26, 0, y, 26, 2, 1.5), (19, 5, 6.5, 20, 2, 1.5), (10, 17, -1, 22, 1.5, 1.5)]
+            else:
+                a = {"walk0": -3.0, "walk0h": -1.5, "walk1": 3.0, "walk1h": 1.5, "climb0": -3.0, "climb1": 3.0}.get(pose, 0.0) * side
+                j = [(26, 0, y, 26, 2, 1.5), (19, a * 0.45 - 0.4, y, 19, 2, 1.5), (10, a * 1.25 + 1.0, y, 10 + abs(a) * 0.2, 2, 1.5)]
+            l = Limb(side, j)
+            l.up = pose in ("aim", "rifle")
+            out.append(l)
+        return out
+
+    # --------------------------------------------------------- torso
+    def torso(self, z0, z1, g=0, x0=-FAR, x1=FAR, y0=-FAR, y1=FAR, gy=None, corner=True):
+        """The trunk between two heights grown by g (gy: a different growth
+        sideways): hips, a narrower waist, a broad chest, sloped shoulders."""
+        z = Z + self.drop
+        gy = g if gy is None else gy
+        hx = np.select([z < 16, z < 20, z < 27], [3, 3, 4], 3)
+        hy = np.select([z < 20, z < 22, z < 26], [5, 5, 6], 5)
+        a, b = np.abs(X) - hx, np.abs(Y) - hy
+        s = (z > z0) & (z < z1) & (a < g) & (b < gy)
+        if corner:
+            s &= ~((a > g - 1) & (b > gy - 1))
+        return s & (X > x0) & (X < x1) & (Y > y0) & (Y < y1)
+
+    def neck(self):
+        z = Z + self.drop
+        return (np.abs(X) < 2) & (np.abs(Y) < 2) & (z > 26) & (z < 29)
+
+
+@functools.lru_cache(maxsize=None)
+def figure(pose):
+    return Figure(pose)
+
+
+def put(m, sel, mat, only_solid=False, only_empty=False):
+    if only_solid:
+        sel = sel & (m.g != 0)
+    if only_empty:
+        sel = sel & (m.g == 0)
+    m.g[sel] = 0 if mat in (0, None) else (M[mat] if isinstance(mat, str) else mat)
+
+
+def solid(pose, legs=True, arms=True, torso=True):
+    """The bare figure's volume (for masks)."""
+    f = figure(pose)
+    s = np.zeros(X.shape, bool)
+    if torso:
+        s |= f.torso(13, 27) | f.neck()
+    if legs:
+        for l in f.legs:
+            s |= (l.band(0, 14.5) & f.gap()) | f.boot(l)
+    if arms:
+        for l in f.arms:
+            s |= l.band(9.9, 26.1)
+    return s
+
+
+# the pirate mark, 8 x 7 (rows top down): # bone, o sockets and teeth gaps
+SKULL = (".######.", "########", "#oo##oo#", "#oo##oo#", "###oo###", ".######.", ".#o##o#.")
+
+
+def emblem(m, z, mat="ivory", face="front", eyes="dark", y=0, rows=SKULL):
+    """Paint a skull on the outermost voxels of the chest or back, its top
+    row at height z."""
+    n = len(rows[0])
+    for r, row in enumerate(rows):
+        for c, ch in enumerate(row):
+            j = int(SY / 2 + y - n // 2 + c)
+            k = z - r - 1
+            col = np.nonzero(m.g[:, j, k])[0]
+            if len(col) and ch != ".":
+                i = col[-1] if face == "front" else col[0]
+                m.g[i, j, k] = M[mat if ch == "#" else eyes]

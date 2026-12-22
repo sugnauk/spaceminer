@@ -17,7 +17,7 @@ ray there and draws nothing). So hair falling down your back is hidden by
 your face when you face the camera, whichever way you turn.
 
 Fine-scale landmarks (x forward, y left, z up, centred): head x -4..4,
-y -4..4, z 28..38; torso x -4..4, y -6..6, z 14..28; arms y +-6..8.
+y -4..4, z 28..38; the rest of the body is the shared figure (figure.py).
 Every head shares the skull above z 32, so any hair fits any face.
 
 vx_chr_head_<shape>      HEADS
@@ -29,8 +29,7 @@ vx_chr_mark_<key>        MARKS: scars, paint, tattoos, implants
 vx_chr_extra_<key>       EXTRAS: glasses, a patch, a headset ...
 vx_chr_helmet_<hat>      HATS (they sit in the helmet slot)
 vx_chr_torso_<key>       CLOTHES over the torso
-vx_chr_sleeves_<pose>    the arms again, a half voxel thicker, for clothes
-                         with sleeves (every arm pose)
+vx_chr_arms_<key>_<pose> the sleeves that go with them (every arm pose)
 vx_chr_legs_<key>_<pose> TROUSERS
 """
 import os
@@ -40,10 +39,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import numpy as np  # noqa: E402
 
-import characters as C  # noqa: E402
-import kit_rough as KR  # noqa: E402
+import figure as F  # noqa: E402
 import suits as S  # noqa: E402
 import voxlib as V  # noqa: E402
+from figure import X, Y, Z, figure  # noqa: E402
 
 M = V.M
 MASK = 239                       # kept in step with voxel.gdshader MASK
@@ -59,7 +58,7 @@ HAIR = ("buzz", "crop", "mohawk", "long", "bun", "braids", "fade", "slick", "sid
 BEARDS = ("stubble", "tash", "goatee", "chops", "short", "full", "long")
 MARKS = ("scar", "freckles", "warpaint", "stripes", "tattoo", "circuit", "plate")
 EXTRAS = ("glasses", "shades", "patch", "optic", "headset", "respirator")
-HATS = ("cap", "beanie", "bandana", "stetson")
+HATS = ("cap", "beanie", "bandana", "stetson", "tricorn")
 CLOTHES = ("jacket", "coat", "hoodie", "bomber", "puffer", "flannel", "overalls", "blazer", "racer", "poncho")
 TROUSERS = ("jeans", "cargos", "track", "slacks")
 
@@ -85,8 +84,8 @@ def _skull(m, mat, jaw="round"):
     if jaw == "square":
         m.box(-4, -4, 28, 4, 4, 32, mat)
     elif jaw == "long":
-        m.box(-3, -4, 30, 4, 4, 32, mat)
-        m.box(-3, -3, 28, 4, 3, 30, mat)
+        m.box(-4, -4, 30, 4, 4, 32, mat)
+        m.box(-3, -3, 27, 4, 3, 30, mat)
     elif jaw == "slim":
         m.box(-3, -3, 30, 4, 3, 32, mat)
         m.box(-2, -2, 28, 4, 2, 30, mat)
@@ -96,10 +95,10 @@ def _skull(m, mat, jaw="round"):
         sym(m, -2, 4, 29, 3, 5, 32, mat)
     elif jaw == "rugged":
         m.box(-4, -4, 29, 4, 4, 32, mat)
-        m.box(-3, -3, 28, 5, 3, 30, mat)
+        m.box(-4, -3, 28, 4, 3, 30, mat)
     else:
-        m.box(-4, -4, 30, 4, 4, 32, mat)
-        m.box(-3, -3, 28, 4, 3, 30, mat)
+        m.box(-4, -4, 29, 4, 4, 32, mat)
+        m.box(-3, -3, 28, 4, 3, 29, mat)
     m.box(-2, -2, 26, 2, 2, 28, mat)                                # neck
 
 
@@ -109,7 +108,7 @@ def _mask(m, head=True, torso=False):
     if head:
         _skull(t, "orange")
     if torso:
-        t.box(-4, -6, 14, 4, 6, 26, "orange")
+        F.put(t, figure("idle").torso(13, 27), "orange")
     m.g[(t.g != 0) & (m.g == 0)] = MASK
     return m
 
@@ -134,22 +133,22 @@ def head(shape):
     # recolours it) on the inside
     _face2(m, 2, 3, 33, 35, "white")
     _face2(m, 1, 2, 33, 35, "dark")
-    m.box(4, -1, 32, 5, 1, 34, "orange")                            # nose
-    m.box(4, -1, 32, 5, 1, 33, "orange2")
+    # features are painted, not built out: a voxel nose throws a shadow
+    # that reads as a grey beard
+    _face(m, -1, 1, 32, 33, "orange2")                              # nose
     _face(m, -1, 1, 30, 31, "orange2")                              # mouth
     sym(m, -1, 4, 32, 1, 5, 35, "orange2")                          # ears
     if shape == "rugged":
-        m.box(4, -3, 35, 5, 3, 36, "orange")                        # brow ridge
-        m.box(4, -2, 28, 5, 2, 30, "orange")
+        _face2(m, 1, 4, 35, 36, "orange2")                          # brow ridge
+        _face(m, -1, 1, 28, 29, "orange2")                          # a cleft chin
     elif shape == "square":
         _face(m, -2, 2, 30, 31, "orange2")
     elif shape == "slim":
-        sym(m, 3, 3, 31, 4, 4, 32, "orange2")                       # cheekbones
+        _face2(m, 3, 4, 31, 32, "orange2")                          # cheekbones
     elif shape == "long":
-        m.box(4, -1, 28, 5, 1, 29, "orange")                        # chin
+        _face(m, -1, 1, 32, 34, "orange2")                          # a long nose
     elif shape == "broad":
-        m.box(4, -1, 32, 5, 1, 33, "orange")
-        sym(m, 4, 1, 32, 5, 2, 33, "orange")                        # wide nose
+        _face(m, -2, 2, 32, 33, "orange2")                          # wide nose
     # a shade under the jaw
     m.box(-3, -3, 27, 3, 3, 28, "orange2", only_solid=True)
     return m
@@ -469,7 +468,8 @@ def hat(k):
     elif k == "bandana":
         rbox(m, -5, -5, 36, 5, 5, 40, "orange")
         X, Y, Z = _grid(m)
-        m.g[(m.g != 0) & ((np.floor(X) * 2 + np.floor(Y)) % 5 == 0) & (Z > 37)] = M["white"]
+        m.g[(m.g != 0) & ((np.floor(X) * 2 + np.floor(Y)) % 5 == 0) & (Z > 37) & (X < 3)] = M["white"]
+        F.emblem(m, 40, "white", rows=(".####.", "#o##o#", "##oo##", ".#oo#."))
         m.box(-7, -1, 35, -5, 1, 38, "orange2")                     # knot and tails
         m.box(-8, -2, 29, -6, 0, 36, "orange2")
         m.box(-8, 1, 31, -6, 2, 36, "orange2")
@@ -481,228 +481,215 @@ def hat(k):
         m.box(-5, -4, 37, 5, 4, 39, "dark", only_solid=True)        # band
         m.box(5, -4, 37, 5.6, 4, 39, "dark")
         m.box(4, 1, 37, 5, 2, 39, "gold")
+    elif k == "tricorn":              # a captain's three-cornered hat
+        S.tricorn(m, "orange", "gold", z=37)
     return _mask(m)
 
 
 # ---------------------------------------------------------------- clothes
+# Clothes are drawn on the shared figure (figure.py), one voxel over the
+# body, in the same wardrobe as the armour (suits.py): belts, sashes,
+# bandoliers, coat tails, collars. SLEEVE says what the arms wear with each.
+
+# key: (sleeve, cuff, cuff length in voxels, epaulettes, glove)
+SLEEVE = {
+    "jacket": ("orange", "orange2", 2, False, "gunmetal2"),
+    "coat": ("orange", "gold", 4, True, "wood_warm2"),
+    "hoodie": ("orange", "orange2", 2, False, "gunmetal2"),
+    "bomber": ("orange", "gunmetal2", 2, False, "gunmetal2"),
+    "flannel": ("ivory", "orange", 5, False, "wood_warm2"),
+    "overalls": ("ivory2", "wood_warm2", 4, False, "wood_warm2"),
+    "puffer": ("ivory2", "wood_warm2", 4, False, "gunmetal2"),
+    "racer": ("orange", "white", 2, False, "gunmetal2"),
+    "poncho": ("orange2", "wood_warm2", 4, False, "wood_warm2"),
+    "blazer": ("orange", "gold", 3, True, "white"),
+}
 
 
-def _shell(m, z0, z1, mat, t=1):
-    """A garment: the torso box grown by t (y grows half: arms hang there)."""
-    m.box(-4 - t, -6, z0, 4 + t, 6, z1, mat)
-
-
-def _open(m, z0, z1, w, shirt):
-    """An open front: a shirt showing between the two sides."""
-    m.box(4, -w, z0, 6, w, z1, 0)
-    m.box(3, -w, z0, 4, w, z1, 0)
-    m.box(3, -w, z0, 4.0, w, z1, shirt)
+def _front(m, f, z0, z1, w, shirt, w1=None):
+    """An open front showing the shirt, wider at the top (w1) than below."""
+    w1 = w if w1 is None else w1
+    half = w + (w1 - w) * np.clip((Z - z0) / max(z1 - z0, 1), 0, 1)
+    F.put(m, f.torso(z0, z1, g=3, x0=2.9) & (np.abs(Y) < half) & (X > 3), 0)
+    F.put(m, f.torso(z0, z1, x0=0) & (np.abs(Y) < half), shirt)
 
 
 def clothes(k):
+    f = figure("idle")
     m = _model()
-    X, Y, Z = _grid(m)
-    if k == "jacket":                 # leather: lapels, zip, belt, a white tee
-        _shell(m, 15, 27, "orange")
-        _open(m, 15, 28, 2, "white")
-        sym(m, 5, 2, 22, 6, 4, 27, "orange2")                       # lapels
-        sym(m, 4, 2, 15, 5, 3, 22, "steel")                         # the zip
-        m.box(-5, -6, 14, 5, 6, 16, "gunmetal2", only_empty=True)
-        m.box(-5, -6, 14, 5, 6, 15, "gunmetal2")
-        m.box(-5, -4, 26, -3, 4, 29, "orange2")                     # collar
-        sym(m, -3, 3, 26, 3, 5, 29, "orange2")
-        sym(m, -3, 6, 25, 3, 7, 27, "orange2")                      # epaulettes
-        sym(m, 5, 4, 17, 6, 6, 18, "steel")                         # pocket zips
-    elif k == "coat":                 # long coat: belted, brass buttons, split tails
-        _shell(m, 5, 27, "orange")
-        m.box(3, -1, 4, 6, 1, 14, 0)
-        m.box(-6, -1, 4, -3, 1, 12, 0)
-        m.box(-3, -5, 4, 3, 5, 14, 0)                               # hollow round the legs
-        _open(m, 22, 28, 2, "ivory")
-        m.box(4, -1, 22, 4.6, 1, 27, "war_red2")                    # scarf
-        sym(m, 5, 2, 21, 6, 5, 27, "orange2")
-        m.box(-5, -6, 14, 5, 6, 16, "gunmetal2", only_solid=True)
-        m.box(5, -1, 14, 6, 1, 16, "gold")
-        for z in (17, 19):
-            sym(m, 5, 1, z, 6, 2, z + 1, "gold")
-        m.box(-6, -5, 25, -3, 5, 31, "orange2")                     # stood-up collar
-        sym(m, -4, 4, 26, 2, 6, 30, "orange2")
-        m.box(-6, -6, 5, 6, 6, 6, "orange2", only_solid=True)
-    elif k == "hoodie":               # hood down, drawstrings, pouch
-        _shell(m, 14, 27, "orange")
-        m.box(-5, -6, 14, 5, 6, 16, "orange2", only_solid=True)
-        m.box(5, -4, 16, 6, 4, 20, "orange2")
-        m.box(5, -3, 17, 6, 3, 20, "orange")
-        rbox(m, -8, -5, 24, -3, 5, 32, "orange")
-        m.box(-6, -3, 28, -3, 3, 32, "orange2")                     # inside of the hood
-        sym(m, -3, 4, 26, 4, 6, 29, "orange")
-        m.box(3, -4, 26, 5, 4, 28, "orange2")
-        sym(m, 5, 1, 22, 6, 2, 27, "white")
-    elif k == "bomber":               # flight jacket: ribbed collar and hem, patch
-        _shell(m, 15, 27, "orange")
-        m.box(-5, -6, 14, 5, 6, 17, "gunmetal2")
-        rbox(m, -5, -5, 26, 5, 5, 29, "gunmetal2")
-        m.box(5, -1, 17, 6, 1, 27, "gunmetal2")
-        m.box(5, 0, 17, 6, 0.9, 27, "gold2")
-        m.box(5, 2, 23, 6, 5, 25, "opt_yellow")                     # name patch
-        m.box(-6, -3, 19, -5, 3, 25, "white")                       # back print
-        m.box(-6, -1, 20, -5, 1, 24, "war_red")
-    elif k == "puffer":               # quilted, sleeveless, tall collar
-        for i, z in enumerate(range(14, 26, 3)):
-            _shell(m, z, z + 3, "orange")
-            m.box(-6, -6, z + 1, 6, 6, z + 3, "orange")
-            m.box(-6, -6, z, 6, 6, z + 1, "orange2", only_solid=True)
-        m.box(-5, -5, 26, 5, 5, 31, "orange")
-        m.box(-3, -4, 26, 3, 4, 31, 0)
-        m.box(2, -2, 26, 6, 2, 31, 0)
-        m.box(5, -1, 14, 6, 1, 26, "gunmetal2")
-        m.box(-5, -5, 28, 5, 5, 29, "orange2", only_solid=True)
-    elif k == "flannel":              # checked shirt, open over a tee
-        _shell(m, 12, 27, "orange")
-        a = np.floor(Y + 60) % 4 < 2
-        b = np.floor(Z) % 4 < 2
-        bx = np.floor(X + 60) % 4 < 2
-        flat = np.abs(X) > 4.0
-        cross = np.where(flat, a & b, bx & b)
-        line = np.where(flat, a ^ b, bx ^ b)
-        sol = m.g != 0
-        m.g[sol & line] = M["orange2"]
-        m.g[sol & cross] = M["umbra_black2"]
-        _open(m, 12, 28, 1.6, "ivory")
-        m.box(-4, -5, 14, 4, 5, 12, 0)
-        sym(m, 3, 2, 25, 6, 4, 28, "orange")
-        m.box(-5, -4, 26, -3, 4, 28, "orange")
-    elif k == "overalls":             # denim bib and straps over a work shirt
-        _shell(m, 14, 27, "orange")
-        m.box(-5, -6, 14, 5, 6, 19, "corv_navy")
-        m.box(5, -4, 14, 6, 4, 24, "corv_navy")
-        m.box(-6, -3, 14, -5, 3, 21, "corv_navy")
-        sym(m, 5, 2, 24, 6, 4, 27, "corv_navy")
-        sym(m, -5, 2, 26, 5, 4, 28, "corv_navy")
-        for z in range(19, 27):
-            y = 1 + (z - 19) * 0.3
-            sym(m, -6, y - 1, z, -5, y + 1, z + 1, "corv_navy")
-        sym(m, 6, 2, 23, 6.9, 3.9, 24, "gold")
-        m.box(6, -2, 19, 7, 2, 22, "corv_navy2")
-        m.box(6, 1, 21, 7, 2, 24, "steel")                          # a spanner in the bib
-    elif k == "blazer":               # sharp: lapels, white shirt, dark tie
-        _shell(m, 13, 27, "orange")
-        _open(m, 18, 28, 2, "white")
-        m.box(4, -0.9, 18, 4.9, 0.9, 27, "umbra_black")
-        sym(m, 5, 2, 20, 6, 4, 27, "orange2")
-        sym(m, 5, 1, 18, 6, 3, 21, "orange2")
-        m.box(5, -1, 16, 6, 0, 17, "gold")
-        m.box(5, 4, 23, 6, 6, 24, "white")                          # pocket square
-        rbox(m, -4, -4, 26, 4, 4, 29, "white")
-        m.box(-5, -4, 26, -4, 4, 29, "orange2")
-    elif k == "racer":                # race suit top: chest bands, a number
-        _shell(m, 14, 27, "orange")
-        m.box(-5, -6, 21, 5, 6, 24, "white", only_solid=True)
-        m.box(-5, -6, 22, 5, 6, 23, "dark", only_solid=True)
-        rbox(m, -5, -5, 26, 5, 5, 29, "white")
-        m.box(5, -0.9, 14, 6, 0.9, 27, "gunmetal")
-        m.box(5, 2, 17, 6, 5, 20, "opt_yellow")
-        m.box(5, -5, 18, 6, -2, 19, "cyan")
-        m.box(-6, -3, 15, -5, 3, 21, "white")
-        for (y, z) in ((1, 16), (1, 17), (1, 18), (1, 19), (0, 19), (-1, 16), (0, 16), (-2, 16), (-2, 17), (-2, 18), (-2, 19), (-1, 19)):
-            m.box(-7, y, z, -6, y + 1, z + 1, "dark")
-    elif k == "poncho":               # a striped blanket over the shoulders
-        for z in range(9, 28):
-            f = (27 - z) / 18.0
-            hx, hy = 5.0 + 2.0 * f, 6.0 + 3.0 * min(1.0, f * 2.0)
-            if z > 25:
-                hx, hy = 5.0, 6.5
-            cut = np.abs(X) / hx + np.abs(Y) / hy
-            band = "orange2" if z in (11, 12, 17) else ("ivory2" if z in (14, 15) else "orange")
-            zb = 9 + np.maximum(0, np.abs(Y) - 3) * 1.0
-            m.fill((np.abs(X) <= hx) & (np.abs(Y) <= hy) & (cut < 1.75) & (Z > z) & (Z < z + 1) & (Z > zb), band)
-        m.box(-3, -5, 9, 3, 5, 14, 0)
-        rbox(m, -5, -5, 26, 5, 5, 30, "orange2")                    # rolled scarf
-        m.box(4, 1, 22, 6.5, 3, 28, "orange2")
-    m = KR.finish(m, seed=_seed(k), dapple=0.1, light=0.35, livery=0.12, shade=0.4, bump=0.0,
-                  keep=("white", "ivory", "gold", "dark", "opt_yellow", "cyan"))
+    body = f.torso(13, 27)
+    F.put(m, body, "orange")
+    F.put(m, f.neck(), "ivory2")
+    if k not in ("poncho",):
+        F.put(m, f.torso(14, 27, g=1), "orange")
+        F.put(m, f.torso(14, 15, g=1), "orange2")
+    if k == "jacket":                 # raider: cropped leather, wide lapels, a bandolier
+        F.put(m, f.torso(13, 17, g=1), 0)
+        F.put(m, f.torso(13, 17), "ivory2")
+        _front(m, f, 15, 28, 1.6, "ivory", 3)
+        sym(m, 4, 3, 21, 5.9, 4, 27, "orange2")
+        sym(m, 4, 2, 18, 5.9, 3, 22, "orange2")
+        F.put(m, f.torso(17, 18, g=1), "orange2", only_solid=True)
+        S.collar(m, "orange2", "orange2", z1=30)
+        S.bandolier(m, f, 1)
+        S.belt(m, f)
+    elif k == "coat":                 # captain: gold-edged greatcoat, sash, high collar
+        _front(m, f, 14, 28, 1.6, "ivory", 2.6)
+        F.put(m, (np.abs(np.abs(Y) - 2.5) < 0.6) & (X > 4) & (Z > 17) & (Z < 27), "gold", only_solid=True)
+        for z in (18, 21, 24):
+            sym(m, 5, 3, z, 5.9, 5, z + 1, "gold")
+        m.box(3, -1, 23, 5, 1, 27, "white")                         # cravat
+        m.box(4, -1, 22, 5, 1, 23, "white")
+        S.tails(m, "orange", "gold", z0=4)
+        S.belt(m, f, pouches=False)
+        S.sash(m, f, mat="war_red", mat2="war_red2")
+        S.collar(m, "orange", "gold", z1=32)
+        F.put(m, (Z > 31) & (Z < 32), "gold", only_solid=True)
+    elif k == "hoodie":               # smuggler: hood down, pouch, one strap
+        F.put(m, f.torso(16, 19, g=2, gy=1, x0=0, y0=-4, y1=4), "orange2")
+        a, b = np.abs(X + 1) - 5, np.abs(Y) - 5
+        s = (a < 0) & (b < 0) & ~((a > -1) & (b > -1)) & (Z > 26) & (Z < 30 - (X > 0) * 1.5)
+        F.put(m, s & ((a > -2) | (b > -2) | (Z < 27)), "orange")
+        F.put(m, s & (Z > 28) & (X < 3), "orange2")
+        rbox(m, -8, -4, 23, -4, 4, 29, "orange")                    # the hood behind
+        sym(m, 5, 1, 22, 5.9, 2, 26, "ivory")
+        S.bandolier(m, f, 1, shot="wood_warm2")
+        F.put(m, f.torso(14, 15, g=1), "orange2", only_solid=True)
+    elif k == "bomber":               # void-runner: fleece collar, a skull on the back
+        F.put(m, f.torso(14, 16, g=1), "gunmetal2")
+        F.put(m, f.torso(16, 27, g=1, x0=4, y0=-1, y1=1), "gunmetal2")
+        F.put(m, f.torso(16, 27, g=1, x0=4, y0=-1, y1=0), "gold2")
+        sym(m, 4, 3, 22, 5.9, 5, 24, "orange2")
+        m.box(4, 3, 23, 5.9, 5, 25, "gold")                         # squadron patch
+        S.collar(m, "fabric_oat", "fabric_oat2", z1=30)
+        F.put(m, (m.g == M["fabric_oat"]) & (np.floor(X + 2 * Y + Z) % 3 == 0), "fabric_oat2")
+        F.emblem(m, 25, "ivory", face="back")
+    elif k == "puffer":               # corsair's quilted vest over a loose shirt
+        for z in range(15, 27, 3):
+            F.put(m, f.torso(z, z + 1, g=1), "orange2")
+        _front(m, f, 16, 28, 1, "ivory2", 2.4)
+        F.put(m, (np.abs(np.abs(Y) - 2.5) < 0.6) & (X > 4) & (Z > 16) & (Z < 27), "wood_warm2", only_solid=True)
+        S.belt(m, f)
+        S.sash(m, f, mat="war_red2", mat2="red_dark")
+    elif k == "flannel":              # deckhand: a striped jersey under an open shirt
+        _front(m, f, 14, 28, 2.4, "ivory", 3.4)
+        st = f.torso(14, 27, x0=0) & (np.floor(Z) % 2 == 0) & (np.abs(Y) < 4)
+        F.put(m, st & (m.g == M["ivory"]), "corv_navy")
+        S.scarf(m, "war_red2", "war_red2")
+        m.box(-7, 1, 17, -5, 4, 26, 0)
+        S.belt(m, f, pouches=False)
+        S.sash(m, f, mat="orange", mat2="orange2")
+    elif k == "overalls":             # gunner: a leather apron and tool belt
+        F.put(m, f.torso(13, 27, g=1), "ivory2")
+        F.put(m, f.torso(13, 18, g=1), "orange")
+        F.put(m, f.torso(16, 24, g=1, x0=2, y0=-4, y1=4), "orange")
+        F.put(m, f.torso(16, 22, g=1, x1=-2, y0=-3, y1=3), "orange")
+        F.put(m, f.torso(22, 27, g=1) & (np.abs(np.abs(Y) - 3) < 1), "wood_warm2")
+        sym(m, 4, 2, 22, 5.9, 4, 23.9, "gold2")
+        m.box(4, -2, 19, 5.9, 2, 21, "orange2")
+        m.box(5, 0, 19, 6.9, 1, 24, "steel")                        # a spanner in the bib
+        S.belt(m, f)
+    elif k == "blazer":               # senate frock: gold frogging, cravat, short tails
+        _front(m, f, 20, 28, 1.6, "white", 2.6)
+        for z in (17, 19, 21):
+            m.box(5, -3, z, 5.9, 3, z + 1, "gold") if z < 20 else sym(m, 4, 2, z, 5.9, 4, z + 1, "gold")
+        m.box(3, -1, 22, 5, 1, 27, "white")
+        S.tails(m, "orange", "orange2", z0=9)
+        S.collar(m, "orange2", "gold", z1=30)
+        S.belt(m, f, pouches=False)
+    elif k == "racer":                # circuit top: chest bands, a number on the back
+        F.put(m, f.torso(20, 24, g=1), "white", only_solid=True)
+        F.put(m, f.torso(21, 23, g=1), "dark", only_solid=True)
+        F.put(m, f.torso(15, 27, g=1, x0=4, y0=-1, y1=1), "gunmetal")
+        a, b = np.abs(X) - 4, np.abs(Y) - 5
+        F.put(m, (a < 0) & (b < 0) & ~((a > -1) & (b > -1)) & (Z > 26) & (Z < 28), "white")
+        F.emblem(m, 25, "ivory", face="back")
+        S.belt(m, f, mat="gunmetal2", buckle="steel", pouches=False)
+    elif k == "poncho":               # drifter: a striped blanket off the shoulders
+        for z in range(11, 27):
+            t = (26 - z) / 15.0
+            hx, hy = 4.8 + 2.6 * t, 8.6 + 2.0 * min(1.0, t * 2.4)
+            zb = 11 + np.maximum(0, np.abs(Y) - 3) * 0.8
+            r = (np.abs(X) / hx) ** 3 + (np.abs(Y) / hy) ** 3
+            band = "ivory2" if z in (15, 16) else ("orange2" if z in (13, 18) else "orange")
+            F.put(m, (r < 1) & (Z > z) & (Z < z + 1) & (Z > zb), band)
+        F.put(m, (np.abs(X) < 3) & (np.abs(Y) < 5) & (Z < 14), 0)
+        S.scarf(m, "orange2", "orange")
+        S.bandolier(m, f, 2)
+    m = S._finish(m, k, dapple=0.03)
     return _mask(m, torso=True)
 
 
-def _arm_cells(pose):
-    """The body's sleeves (not the gloves) for a pose at fine scale."""
-    if pose == "sit":
-        m = C._model()
-        for (y0, y1) in ((3, 4), (-4, -3)):
-            m.box(-1, y0, 6, 1, y1, 10, "hazard")
-            m.box(1, y0, 5, 3, y1, 7, "hazard")
-        body = __import__("station_hall").build_body_sit()
-    else:
-        pal = dict(boot="gunmetal", shin="white2", thigh="orange", belt="gunmetal", torso="orange", arm="hazard", hand="gunmetal", pad="hazard")
-        m = C.body(pose, pal)
-        body = m
-
-    def up(g):
-        g = g.repeat(2, 0).repeat(2, 1).repeat(2, 2)
-        out = np.zeros((SX, SY, SZ), bool)
-        oi, oj = (SX - g.shape[0]) // 2, (SY - g.shape[1]) // 2
-        out[oi:oi + g.shape[0], oj:oj + g.shape[1], :g.shape[2]] = g
-        return out
-    return up(m.g == M["hazard"]), up(body.g != 0)
+_garment = {}
 
 
-def sleeves(pose):
-    arm, body = _arm_cells(pose)
+def sleeves(k, pose):
+    """The arms in this garment's sleeves, for one arm pose."""
+    if k not in _garment:
+        g = clothes(k).g.copy()
+        g[g == MASK] = 0
+        _garment[k] = g
+    sl, cuff, n, gold, hand = SLEEVE[k]
+    f = figure(pose)
     m = _model()
-    X, Y, Z = _grid(m)
-    fat = S._dilate(arm, dx=(1, 1), dy=(0, 0)) | arm
-    out = np.where(Y > 0, S._dilate(arm, dx=(0, 0), dy=(0, 1)), S._dilate(arm, dx=(0, 0), dy=(1, 0)))
-    fat |= out
-    m.g[fat & (~body | arm)] = M["orange"]
-    if pose != "sit":
-        # a cuff where each sleeve meets its glove
-        lo = _dn(fat) & (m.g != 0)
-        m.g[lo] = M["orange2"]
-    m.g[body & (m.g == 0)] = MASK
+    for l in f.arms:
+        F.put(m, l.band(9.9, 26.1), sl)
+        F.put(m, l.band(18.6, 19.6), "orange2" if sl == "orange" else sl)
+        F.put(m, l.band(9.9, 13), hand)
+        F.put(m, l.band(12.5, 12.5 + n, g=1), cuff if not gold else sl)
+        if gold:
+            F.put(m, l.band(12.5 + n - 1, 12.5 + n, g=1), cuff)
+        if k != "poncho":
+            F.put(m, l.band(23.6, 26.1, g=1, w0=0), sl if sl != "ivory2" else "ivory2")
+    if gold:
+        d = dict(main="orange", main2="orange2", trim="gold", cls=0)
+        for side in (1, -1):
+            S._pad(m, f, side, "gold", d)
+    m = S._finish(m, "sleeve_" + k, dapple=0.02)
+    over = _garment[k]
+    m = S.mask_body(m, pose, over)
+    if k == "poncho":                 # the blanket hides all but raised arms
+        g = over != 0
+        if f.drop:
+            g = np.concatenate([g[:, :, f.drop:], np.zeros((SX, SY, f.drop), bool)], 2)
+        m.g[g] = MASK
     return m
 
 
-def _dn(mask):
-    out = np.zeros(mask.shape, bool)
-    out[:, :, 1:] = mask[:, :, 1:] & ~mask[:, :, :-1]
-    return out
+TROUSER = {                           # main, shade, boot, cuff, boot style
+    "jeans": ("blue2", "corv_navy", "wood_warm2", "wood_warm", "cuff"),
+    "cargos": ("olive", "olive2", "gunmetal2", "wood_warm2", "tall"),
+    "track": ("umbra_black2", "dark", "gunmetal2", "orange", "tall"),
+    "slacks": ("gunmetal", "gunmetal2", "dark", "gold2", "cuff"),
+}
 
 
 def trousers(k, pose):
-    legm, hip = S._leg_mask(pose)
+    """Trousers tucked into tall boots."""
+    main, dark, boot, cuff, kind = TROUSER[k]
+    f = figure(pose)
     m = _model()
-    X, Y, Z = _grid(m)
-    sit = pose == "sit"
-    boot = Z < (2.0 if sit else 4.0)
-    shell = (S._dilate(legm & ~boot, dx=(1, 1), dy=(1, 1)) | legm) & ~boot & (Z < hip)
-    shell &= ~((np.abs(Y) < 1.0) & (Z > 2.0) & (Z < hip - 2))
-    main, dark, trim = {"jeans": ("blue2", "corv_navy", "ochre"), "cargos": ("olive", "olive2", "gunmetal"),
-                        "track": ("umbra_black2", "umbra_black", "white"), "slacks": ("gunmetal", "gunmetal2", "gunmetal2")}[k]
-    m.g[shell] = M[main]
-    outer = shell & (np.abs(Y) > 5.0)
-    if k == "track":
-        m.g[outer & (np.abs(X) < 6)] = M["orange"]
-        cuff = shell & (Z < 5.0) & (not sit)
-        m.g[cuff] = M[dark]
-    elif k == "jeans":
-        m.g[shell & (Z < 5.0) & (Z > 3.0) & (not sit)] = M["helix_white2"]       # turn-ups
-        m.g[outer & (np.floor(X) == 0)] = M[dark]
-    elif k == "cargos" and not sit:
-        pk = S._dilate(shell & (np.abs(Y) > 5.0) & (Z > 7.0) & (Z < 11.0), dy=(1, 1), dx=(0, 0)) & ~shell & ~legm & (np.abs(Y) > 5.0)
-        m.g[pk] = M[dark]
-        m.g[pk & (Z > 10.0)] = M[trim]
-        m.g[shell & (Z < 5.0)] = M[dark]
-    elif k == "slacks":
-        m.g[shell & (X > 0) & (np.floor(np.abs(Y)) == 3)] = M["steel2"]          # the crease
-    m.box(-5, -6, hip - 2, 5, 6, hip + 1, main, only_empty=True)
-    m.box(-5, -6, hip, 5, 6, hip + 1, 0)
-    m.box(-5, -6, hip, 5, 6, hip + 1, "wood_warm2" if k in ("jeans", "slacks") else "dark")
-    m.box(4, -1, hip, 5.9, 1, hip + 1, "gold" if k in ("jeans", "slacks") else "steel")
-    m.box(-4, -6, hip, 4, 6, hip + 1, 0)
-    m = KR.finish(m, seed=_seed(k + pose.rstrip("h")), dapple=0.12, livery=0.1, shade=0.4, bump=0.0, keep=("gold", "white", "orange"))
-    t = _model()                                                    # the torso stands on them
-    t.box(-4, -6, hip, 4, 6, hip + 12, "orange")
-    m.g[(legm | (t.g != 0)) & (m.g == 0)] = MASK
+    for l in f.legs:
+        F.put(m, l.band(0, 14.5) & f.gap(), main)
+        F.put(m, l.band(8, 11, g=1) & f.gap(), main)                # bloused over the boot
+        F.put(m, l.band(8, 9, g=1) & f.gap(), dark)
+        if k == "jeans":
+            F.put(m, l.band(9.5, 11, g=1, u0=1) & f.gap(), dark)     # worn knees
+        elif k == "cargos":
+            F.put(m, l.band(9.5, 12.5, g=1, w0=1) & f.gap(), dark)
+            F.put(m, l.band(11.5, 12.5, g=1, w0=1) & f.gap(), "gunmetal")
+        elif k == "track":
+            F.put(m, l.band(8, 14, g=1, w0=1) & f.gap() & (np.abs(l.U) < 1), "orange", only_solid=True)
+        elif k == "slacks":
+            F.put(m, l.band(8, 14, g=1, w0=1) & f.gap() & (np.abs(l.U) < 1), "gold2", only_solid=True)
+    S.boots(m, f, kind, boot, cuff)
+    F.put(m, f.torso(12.9, 15), main, only_empty=True)
+    F.put(m, f.torso(14, 15, g=1), "wood_warm2")
+    dz = f.drop
+    m.box(3, -1, 14 - dz, 4, 1, 15 - dz, "gold")
+    m = S._finish(m, k, dapple=0.03)
+    t = f.torso(15, 27)                                              # the torso stands on them
+    m.g[t & (m.g == 0)] = MASK
     return m
 
 
@@ -725,8 +712,8 @@ for _k in HATS:
     MODELS["vx_chr_helmet_" + _k] = (lambda k=_k: hat(k))
 for _k in CLOTHES:
     MODELS["vx_chr_torso_" + _k] = (lambda k=_k: clothes(k))
-for _k in ["sit"] + [p for p in C.POSES if p != "aim"] + [a + ("_" + b if b else "") for a in C.ARM_POSES for b in ("",) + C.ARM_LEGS]:
-    MODELS["vx_chr_sleeves_" + _k] = (lambda k=_k: sleeves(k))
+    for _p in F.ARM_POSES:
+        MODELS["vx_chr_arms_%s_%s" % (_k, _p)] = (lambda k=_k, p=_p: sleeves(k, p))
 for _k in TROUSERS:
     for _p in S.LEG_POSES:
         MODELS["vx_chr_legs_%s_%s" % (_k, _p)] = (lambda k=_k, p=_p: trousers(k, p))
