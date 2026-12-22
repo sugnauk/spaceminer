@@ -1,0 +1,11 @@
+{
+ "name": "vx_sd_hang_ops",
+ "voxel": 1.5,
+ "w": 122,
+ "h": 9,
+ "pad": 1,
+ "depth": 24,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

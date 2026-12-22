@@ -2,6 +2,68 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.267.0 (2026-12-22)
+
+- Hangars are rebuilt for the new ships: wider, deeper bays and bigger space doors, so the Nightjar, Stevedore, Sojourn, Bastion and Monarch fit through with room to spare.
+- Every kind of station has its own hangar: Concord, Rustbanner Clans, Vharr, free ports, colonies, and the Syndicate and frontier.
+- New lit landing pads and landing beds, pipe-lined bay walls, service scaffolds and tank lanes.
+- A lift now stands at each end of the hangar. Its doors slide open as you walk up, and you step in and out of it.
+- Lifts are new everywhere: at station docks, in Gallows Rock, the Ship Sales Hall, motherships, war bases and your base. You walk in, the doors shut, and you step out where you arrive.
+- You see the ride: your platform runs up or down the shaft past the floors, with other lifts passing. Hold E to hurry it along.
+- A new lift panel shows the building cut open, with a round key for every floor. Press a floor's number, use the arrows, or click it.
+- The hangar lift can take you straight to the Oruun Quarter at Crossroads, or to any floor at Gallows Rock.
+
+## v0.266.0 (2026-12-22)
+
+- Act 2 of the story has its own music: the song of the sixth ship, the moot on Old Thunder, a sleeping war base that wakes when the alarm goes, an 80-second escape and a held breath before you choose your war.
+- The Vharr who hunt you for the song bring it with them, trapped inside their battle music.
+- Each war you can choose starts with its own musical call.
+- Fixed: Talbot and the hunters now speak during the fight at Crossroads.
+
+## v0.265.0 (2026-12-22)
+
+- Removed the decorative container stacks from your base cargo bay, so every crate you see there is really yours.
+- New music for orchestra and synths: you, the Concord, the Vharr, the Rustbanner Clans, the Oruun and the outlaws each have their own theme.
+- The music now swells with the moment, from drifting, to trouble in sight, to a fight, to a choir and full brass when a titan or mothership is about to go.
+- Gunfights on foot have battle music too. It never gives an ambush away.
+- Big entrances, won and lost battles and exploding titans each have their own short musical call.
+- Music uses less memory in the browser version.
+- The food court is now a consumables floor, with combat stims, grenades and shield cells sold next to the food.
+- Kickstart sells four stims for fights on foot: Rush (speed), Redline (damage), Ironskin (armour) and Steadyhand (reload and aim).
+- Last Resort sells frag, shock and smoke grenades and shield cells. Shock stuns enemies, smoke hides you from them, their turrets and cameras.
+- New keys on foot: N takes a stim, U uses a shield cell, Y changes grenade. On a gamepad they are in the quick menu.
+- Every food place has its own menu, with three new dishes: hotpot, ribs and sours.
+- Shops next to each other no longer sell the same goods. Loose helmets are only at the helmet shop, and the pharmacy sticks to medpens.
+- The Contract Hub is rebuilt as a cyberpunk mission hub, and the sofas are gone: a war room round a turning hologram at Concord stations and colonies, a fixer's neon den at free ports, and a bounty hunters' ready room at Clan and frontier stations.
+- Fixers, crews planning a job and bounty hunters in full armour now fill the hub, and the Back Room has shadier company of its own.
+- Trees no longer grow in front of station shops and hide them.
+- Your criminal record is now a picture page: booking photo, a badge for each wanted level, what you owe, the bounty on you, and a card for each open case with its clock running
+- Fines, warrants, police, bounty hunters, scans and arrests pop up as clear cards that say what happened, who saw it and what to do next, instead of long red banners
+- The crime chip counts down to police arriving, hunters catching up and word of your crime spreading
+- A customs hail shows what you carry and what each answer leads to
+- The Security office and the local law list are easier to read at a glance
+- The prison and insurance claim cards show their details again
+- The Rustbanner Clans are now a neutral third party. They live by their own freer law, argue with the Concord over tolls and cargo, and never go to war with it. They still fight the Vharr, and you, if you turn them against you.
+- Pirates and freelance bounty hunters are their own crews now, and the drug labs belong to the pirates. Beating pirates no longer costs you standing with the Clans, and robbing a peaceful Clan ship is piracy.
+- Blockades and raids on Concord space come from the Vharr or pirates.
+- Clan fleets that drive the Vharr out of a Concord system hand it back.
+- The Red Anvil is now commanded by Halvard Teague, an outcast with a stolen fleet. Bryn Haldane leads the Clans' warriors. The Archivist of the Reliquary acts alone.
+- Older saves: a war between the Concord and the Clans ends when you load, and each side gets its systems back.
+- Salvaging now feels like pressure washing: sweep the laser over a wreck with the mouse or aim stick and the hull wears down to clean bare frame where you have been.
+- The salvage laser is a steady beam from the nose of your ship. It no longer jumps around, and it turns slowly, slower still while it burns.
+- Hold the mining key instead and the laser sweeps the hull in tidy rows by itself.
+- Each clean patch rings a note that climbs as you keep going, missed patches glint near the end, and a finished wreck falls apart.
+- Open a shop's terminal from anywhere inside it: press E when no item is in reach, or T (D-pad up, SHOP on touch) even next to one. Works in station, mothership, city and outpost shops and the Ship Sales Hall.
+- The Security Office counter in capital cities now opens the security terminal.
+- New story: Act 2 of The Sixth Ship, "The Hunt". Five missions that take you aboard the Steadfast Accord, Old Thunder and the Vharr war base.
+- It ends in a choice: who do you go to war with? The Vharr, the Concord or the Clans. You see who stands with you before you decide, and you can buy your way out later.
+- Walk the war bases as an intruder: slip past patrols, watch what they can see, and get out before the alarm brings squads.
+- Three new contracts at the war table: run shells to a mothership under fire, find the enemy's mothership, and blow up a war base's guns from inside.
+- Your decisions count: win over the Clan moot, be Sketh's guest or break in, warn both fleets or sell your silence.
+- Docking and launching at stations: ships now fly through the middle of the hangar forcefield and come out in front of it, instead of sliding underneath.
+- Walking down stairs looks right: you reach for each step and your feet land on it, instead of sliding down in a climbing pose.
+- The hanging lamps at the foot of the Ship Sales Hall's grand stair no longer hide you.
+
 ## v0.264.0 (2026-12-22)
 
 - Five new side stories, each three or four missions long and ending in a choice: The Deputy (police), Black Flag (pirates), Headhunter (Ysolde Marr), The White Ravager (a hunt on Whitewake) and Clean Skies (an old satellite network). Find them in Contracts as you travel.

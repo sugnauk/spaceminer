@@ -128,8 +128,8 @@ func city_name(si: int) -> String:
 ## is sold nowhere else (local_makes.gd), so the right outpost is worth a
 ## detour.
 const OUTPOST_FORMS := ["%s Outpost", "%s Depot", "Fort %s", "%s Waypoint", "%s Rest", "Camp %s"]
-const OUTPOST_SHOPS := ["rations", "armour", "guns", "outfit"]
-const OUTPOST_SHELF := {"rations": 3, "armour": 3, "guns": 3, "outfit": 2}
+const OUTPOST_SHOPS := ["noodles", "armour", "guns", "outfit"]
+const OUTPOST_SHELF := {"noodles": 3, "armour": 3, "guns": 3, "outfit": 2}
 const LocalMakes := preload("res://src/planets/local_makes.gd")
 
 ## Capital cities and outposts, built from the galaxy (cached per seed / size).

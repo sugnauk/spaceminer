@@ -995,7 +995,7 @@ func ambush(a: Dictionary, wi: int, job := -1) -> Dictionary:
 	if w[0] == null:
 		return {}
 	var bandit := str(a.role) == "bandit"
-	var o: Dictionary = g.combat.spawn(wi, "rust" if bandit else "concord", str(RAID_CLS.get(str(a.role), "corvette")), w[0])
+	var o: Dictionary = _raided(wi, bandit, str(RAID_CLS.get(str(a.role), "corvette")), w[0])
 	o.a = float(w[1])
 	o.model = str(a.model)
 	o.sc = float(a.sc)
@@ -1015,7 +1015,7 @@ func ambush(a: Dictionary, wi: int, job := -1) -> Dictionary:
 		var ww := where(wa) if not wa.is_empty() else [null, 0.0]
 		if ww[0] == null:
 			continue
-		var e: Dictionary = g.combat.spawn(wi, "rust" if bandit else "concord", "fighter", ww[0])
+		var e: Dictionary = _raided(wi, bandit, "fighter", ww[0])
 		e.a = float(ww[1])
 		e.model = str(wa.model)
 		e.sc = float(wa.sc)
@@ -1027,6 +1027,9 @@ func ambush(a: Dictionary, wi: int, job := -1) -> Dictionary:
 			e.aggro = true
 	remove(a)
 	return o
+
+func _raided(wi: int, bandit: bool, k: String, p: Vector2) -> Dictionary:
+	return g.combat.spawn_pirate(wi, k, p) if bandit else g.combat.spawn(wi, "concord", k, p)
 
 ## Take a ship and its wingmen out of the traffic for good. Its lot of
 ## freight (task 8.3) is lost to the economy: a raid holds it now, or nothing.

@@ -16,7 +16,7 @@ extends RefCounted
 ## closes (left()).
 ##
 ## Items use loadout.gd's container keys ("gun:<key>:<r>", "suit:<slot>:<key>",
-## LOOT keys, "medpen", "grenade", "food:<key>"); a gun keeps its whole record
+## LOOT keys, "medpen", "grenade", "boost:<key>", "food:<key>"); a gun keeps its whole record
 ## in "gd" (maker and all). An item: {k, n, gd?, p: [x, y], a: angle}.
 ##
 ## State: S.floor (store): {"keep": {area: [item]}}; transient areas live in
@@ -138,6 +138,9 @@ func drop(k: String, n := 1, src := {}) -> bool:
 		"grenade":
 			n = mini(n, int(p.st().get("grenades", 0)))
 			p.st().grenades = int(p.st().get("grenades", 0)) - n
+			it.n = n
+		"boost":
+			n = -g.boosts.add(k.split(":")[1], -n)
 			it.n = n
 		"food":
 			var fk := k.split(":")[1] if k.split(":").size() > 1 else ""

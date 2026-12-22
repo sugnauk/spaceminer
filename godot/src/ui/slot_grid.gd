@@ -65,6 +65,8 @@ static func icon_for(k: String) -> String:
 			return "medpen"
 		"grenade":
 			return "grenade"
+		"boost":
+			return "grenade" if p.size() > 1 and p[1] in ["shock", "smoke"] else "medpen"
 		"mag":
 			return "mag"
 		"food":

@@ -16,7 +16,7 @@ extends RefCounted
 ##  * The lie of the land (wild_depth.gd): shelves, gullies, outcrops and crags
 ##    on the open ground, in `nat` (NAT_*), over the terraces.
 ##  * Prefabs by site kind on flattened ground: the landing-zone plaza and
-##    numbered pads, the outpost, the Rustbanner camp, the crash site and
+##    numbered pads, the outpost, the outcast camp, the crash site and
 ##    the ore field (see SITE_KINDS), then scatter (rocks, trees, grass).
 ##
 ## The result is a plain Dictionary (see generate()); src/planets/terrain.gd
@@ -584,7 +584,7 @@ static func _city_shop(m: Dictionary, zone: String, x: float, top: float, w := 1
 	var ctr := "vx_int_counter"
 	if str(z.get("ctr", "")) == "noodlebar" or str(z.get("ctr", "")) == "bar":
 		ctr = "vx_int_galley"
-	m.kiosks.append({"kind": "sf_shop", "zone": zone, "p": Vector2(x, top + 30.0), "label": str(z.name).capitalize() + " · " + str(z.sub), "model": ctr})
+	m.kiosks.append({"kind": "sf_shop", "zone": zone, "p": Vector2(x, top + 30.0), "label": str(z.name).capitalize() + " · " + str(z.sub), "model": ctr, "room": Rect2(x - w * 0.5, top, w, 100.0)})
 	_prop(m, ctr, Vector2(x, top + 30.0), 0.0, 1.0, Vector2(30, 10))
 	m.lamps.append(Vector2(x, top + 40.0))
 	# v0.85: two display stands on the pavement either side of the counter,
@@ -600,14 +600,14 @@ static func _city_shop(m: Dictionary, zone: String, x: float, top: float, w := 1
 static func _trading_post(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 	var r: Rect2i = m.post
 	var top := float(r.position.y) * T
-	var shops: Array = ["rations", "armour", "guns", "outfit"]
+	var shops: Array = ["noodles", "armour", "guns", "outfit"]
 	for i in range(shops.size()):
 		_city_shop(m, str(shops[i]), (float(r.position.x) + 2.8 + 5.6 * i) * T, top, 120.0)
 	# the local workshop: its own range of guns and ship weapons, under an
 	# awning at the east end (local_makes.gd)
 	var sp := Vector2((float(r.position.x) + 2.8 + 5.6 * 4) * T, top)
 	_prop(m, "vx_int_shopfront_awning", sp + Vector2(0, 6.0), 0.0, 0.62, Vector2.ZERO, sector_slot(2))
-	m.kiosks.append({"kind": "sf_workshop", "zone": "guns", "p": sp + Vector2(0, 30.0), "label": str(site.get("workshop", "Local workshop")) + " · local makes, sold only here", "model": "vx_int_kiosk_brand"})
+	m.kiosks.append({"kind": "sf_workshop", "zone": "guns", "p": sp + Vector2(0, 30.0), "label": str(site.get("workshop", "Local workshop")) + " · local makes, sold only here", "model": "vx_int_kiosk_brand", "room": Rect2(sp.x - 60.0, top, 120.0, 100.0)})
 	_prop(m, "vx_int_kiosk_brand", sp + Vector2(0, 30.0), 0.0, 1.0, Vector2(16, 10))
 	m.lamps.append(sp + Vector2(0, 40.0))
 	for i in range(3):

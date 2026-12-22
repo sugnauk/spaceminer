@@ -6575,7 +6575,7 @@
   {
    "key": "warlord_all",
    "name": "Five crowns",
-   "desc": "Bring down all five Rustbanner warlords.",
+   "desc": "Bring down all five pirate warlords.",
    "cat": "Combat",
    "tier": "gold",
    "metric": "warlords",
@@ -7295,7 +7295,7 @@
    "key": "fac_rust",
    "cat": "factions",
    "title": "Rustbanner Clans",
-   "text": "Human salvagers, haulers and raiders, sworn to a dozen feuding clan banners. They buy scrap, sell guns and raid anyone who crosses them. A Clan deal is honoured to the letter, and only to the letter.",
+   "text": "Human salvagers and haulers, sworn to a dozen feuding clan banners. They want no war with the Concord and none of its rules: their own law is short, and most things are allowed. They fight the Vharr, and whoever crosses them. A Clan deal is honoured to the letter, and only to the letter.",
    "hint": "Cross paths with the Rustbanner Clans."
   },
   {
@@ -7938,9 +7938,9 @@
   {
    "key": "site_hideout",
    "cat": "places",
-   "title": "Rustbanner hideouts",
-   "text": "Hollowed rocks where Clan gangs run drug labs behind turrets and raiders. Clearing one pays well. Being caught near one by its owners pays nothing.",
-   "hint": "Find a Rustbanner hideout."
+   "title": "Pirate hideouts",
+   "text": "Hollowed rocks where pirate gangs run drug labs behind turrets and raiders. Clearing one pays well. Being caught near one by its owners pays nothing.",
+   "hint": "Find a pirate hideout."
   },
   {
    "key": "site_research",
@@ -8022,36 +8022,36 @@
   {
    "key": "thr_rust_fighter",
    "cat": "threats",
-   "title": "Clan raider fighters",
+   "title": "Raider fighters",
    "text": "Cheap, fast and flown by pilots with something to prove. Raider fighters harass miners on the rim and scatter when the odds turn.",
-   "hint": "Destroy a Rustbanner fighter."
+   "hint": "Destroy a pirate fighter."
   },
   {
    "key": "thr_rust_gunship",
    "cat": "threats",
-   "title": "Clan gunships",
+   "title": "Raider gunships",
    "text": "Heavy cannons on a slow frame. A gunship anchors a raider group; kill it and the fighters lose their nerve.",
-   "hint": "Destroy a Rustbanner gunship."
+   "hint": "Destroy a pirate gunship."
   },
   {
    "key": "thr_rust_corvette",
    "cat": "threats",
-   "title": "Clan corvettes",
+   "title": "Raider corvettes",
    "text": "Patrol and raiding ships that hold their own against a lone fighter. Corvette captains wear their kill tallies on the hull.",
-   "hint": "Destroy a Rustbanner corvette."
+   "hint": "Destroy a pirate corvette."
   },
   {
    "key": "thr_rust_frigate",
    "cat": "threats",
-   "title": "Clan frigates",
+   "title": "Raider frigates",
    "text": "Support ships that shield and patch up everything near them. Ignore a frigate and the fight never ends.",
-   "hint": "Destroy a Rustbanner frigate."
+   "hint": "Destroy a pirate frigate."
   },
   {
    "key": "thr_rust_destroyer",
    "cat": "threats",
    "title": "Warlord destroyers",
-   "text": "The flagships of the Clan warlords: capital-killing guns, a battle group on station and a captain who answers to nobody. The hardest contract in space.",
+   "text": "The flagships of the pirate warlords: capital-killing guns, a battle group on station and a captain who answers to nobody. The hardest contract in space.",
    "hint": "Destroy a destroyer."
   },
   {
@@ -8148,9 +8148,9 @@
   {
    "key": "thr_foe_rust",
    "cat": "threats",
-   "title": "Clan boarders",
-   "text": "Armoured Rustbanner fighters who hold derelicts as forward bases. Slower than bandits, much harder to put down.",
-   "hint": "Fight Clan boarders on foot."
+   "title": "Clan outcasts",
+   "text": "Fighters whose banners the Clans struck down, still in Clan armour, who hold derelicts as forward bases. Slower than bandits, much harder to put down.",
+   "hint": "Fight Clan outcasts on foot."
   },
   {
    "key": "thr_foe_husk",
@@ -8444,8 +8444,8 @@
    "biome": "temperate",
    "ore": 0,
    "foe": "rust",
-   "faction": "Rustbanner",
-   "desc": "A Rustbanner camp dug into the terraces east of Greenfall. Turrets, cover and a loot cache."
+   "faction": "Outcasts",
+   "desc": "An outcast camp dug into the terraces east of Greenfall. Turrets, cover and a loot cache."
   },
   {
    "key": "hollow_fall",
@@ -12194,7 +12194,7 @@
   "clans": {
    "name": "Clan law",
    "faction": "rust",
-   "line": "The Clans cook the drugs and cut the cindrite themselves. Brawls are a fine; only Vharr glass and killing a clansman bring a warrant.",
+   "line": "The Clans keep their own law, and keep it short. They cook the drugs and cut the cindrite themselves. Brawls are a fine; only Vharr glass and killing a clansman bring a warrant.",
    "illegal": [
     "spawnglass"
    ],
@@ -13025,13 +13025,13 @@
    "title": "High Banner of the Clans",
    "line": "Won the banner in a duel at Bannerhold. Pays debts, collects them, and enjoys both."
   },
-  "teague": {
-   "name": "Warmaster Halvard Teague",
+  "haldane": {
+   "name": "Warmaster Bryn Haldane",
    "role": "admiral",
    "side": "rust",
    "home": "anvil",
    "title": "Warmaster",
-   "line": "Leads the Clan raiding fleets out of Smeltgate. Loud, lucky and hard to replace."
+   "line": "Commands the Clan fleets out of Smeltgate and points them at the Swarm. Took the post when the war council threw Teague out of it."
   },
   "kell": {
    "name": "Forgemistress Ada Kell",
@@ -13040,6 +13040,14 @@
    "home": "foundry",
    "title": "Forgemistress of the Keelyard",
    "line": "Every Clan hull plate passes her inspection. Cut her supply and she sends the Warmaster."
+  },
+  "teague": {
+   "name": "Halvard Teague",
+   "role": "leader",
+   "side": "",
+   "home": "ember",
+   "title": "Captain of the outcasts",
+   "line": "Was Warmaster until he asked the clans for a war with the Concord. They struck his banner; he took the Red Anvil and forty hulls and left."
   },
   "voice": {
    "name": "The Thousandth Voice",
@@ -13703,16 +13711,16 @@
    "side": "concord",
    "org": "",
    "need": 30,
-   "pitch": "Warmaster Teague is massing the Clan fleet for one big push. Admiral Holt means to end it on his own bridge.",
+   "pitch": "The Clans threw Halvard Teague out for wanting a war. He stole a fleet and came to start one anyway. Admiral Holt means to end it on his own bridge.",
    "steps": [
     {
      "kind": "jumpers",
      "at": "highbank",
      "foe": "rust",
      "tier": 1,
-     "name": "Eyes of the Clan",
-     "text": "Hunt the Clan scout leader counting hulls off %s",
-     "brief": "Teague's scouts have been counting my hulls for a month. Take their leader before the numbers get home."
+     "name": "Eyes of the outcast",
+     "text": "Hunt the outcast scout leader counting hulls off %s",
+     "brief": "The Clans have no quarrel with us. Halvard Teague does, and they cast him out for it. His scouts have been counting my hulls for a month. Take their leader before the numbers get home."
     },
     {
      "kind": "convoy",
@@ -13721,21 +13729,22 @@
      "tier": 2,
      "name": "Shells for the line",
      "text": "Escort a %d-ship munitions convoy out of %s to the fleet (%d must get through)",
-     "brief": "A fleet without shells is a parade. The Clans know this convoy's route. I would like it to arrive anyway."
+     "brief": "A fleet without shells is a parade. Teague knows this convoy's route. I would like it to arrive anyway."
     },
     {
      "kind": "jumpers",
      "at": "crossroads",
      "foe": "rust",
      "tier": 2,
-     "name": "The Warmaster's courier",
-     "text": "Run down the Clan courier carrying Teague's battle orders off %s",
+     "name": "The outcast's courier",
+     "text": "Run down the outcast courier carrying Teague's battle orders off %s",
      "brief": "One courier carries his battle orders. Bring me those and I will know where the Red Anvil stands in the line."
     }
    ],
    "flagship": {
     "target": "teague",
     "foe": "rust",
+    "renegade": "Outcast",
     "ship": "Red Anvil",
     "model": "vx_rust_capital",
     "special": "slam",
@@ -13759,7 +13768,7 @@
      "destruct": "Hear that? My crew just lit the reactor. Run, miner. Run!"
     },
     "side": {
-     "brief": "The Clan fleet is at Crossroads and so are we. Break the Red Anvil's pylons and I will put you through her hull.",
+     "brief": "Teague has brought his stolen fleet to Crossroads and so are we. Break the Red Anvil's pylons and I will put you through her hull.",
      "launch": "Boarding pod away. All guns, cover them!",
      "aboard": "Three marines with you, and a breach we can hold six minutes. Find Teague. End this.",
      "support": "Broadside! Hold on to something in there!",
@@ -13773,31 +13782,31 @@
      "label": "Teague in irons",
      "stand": {
       "concord": 14,
-      "rust": -8
+      "rust": 6
      },
      "credits": 60000,
      "deeds": {
       "holt": "Took Warmaster Teague's surrender after the Red Anvil was boarded",
       "teague": "Taken in irons off his own bridge"
      },
-     "news": "THE RED ANVIL IS GONE. Warmaster Halvard Teague taken alive on his own bridge by a single pilot and three marines. The Clan fleet is in full retreat.",
+     "news": "THE RED ANVIL IS GONE. The outcast Halvard Teague taken alive on his own bridge by a single pilot and three marines. His stolen fleet has scattered, and Bannerhold wants its hulls back.",
      "flag": "teague_captured",
-     "result": "You brought Teague back in irons. The Clans have a new Warmaster and a smaller fleet."
+     "result": "You brought Teague back in irons. The Clans are quietly glad to see the back of him."
     },
     {
      "label": "Teague dead",
      "stand": {
       "concord": 8,
-      "rust": -16
+      "rust": 2
      },
      "credits": 20000,
      "deeds": {
-      "holt": "Broke the Clan fleet the day the Red Anvil burned",
+      "holt": "Broke the outcast fleet the day the Red Anvil burned",
       "teague": "Died on the bridge of the Red Anvil"
      },
-     "news": "THE RED ANVIL IS GONE. Warmaster Halvard Teague killed on his own bridge as his flagship burned. The Clan fleet is in full retreat.",
+     "news": "THE RED ANVIL IS GONE. The outcast Halvard Teague killed on his own bridge as his flagship burned. His stolen fleet has scattered.",
      "flag": "teague_killed",
-     "result": "Teague died with the Red Anvil. The Clans have a new Warmaster and a long memory."
+     "result": "Teague died with the Red Anvil. The Clans drank to him once, and hung no banner."
     }
    ]
   },
@@ -13810,7 +13819,7 @@
    "after": [
     "cold_forges"
    ],
-   "pitch": "The Concord's Archivist stole the Clans' oldest banner for his vaults. High Banner Vosk wants it back, and him with it.",
+   "pitch": "Archivist Sorrel stole the Clans' oldest banner for his vaults, and the Senate says it never gave the order. High Banner Vosk wants it back, and him with it.",
    "steps": [
     {
      "kind": "convoy",
@@ -13819,7 +13828,7 @@
      "tier": 1,
      "name": "Hide the relics",
      "text": "Escort a %d-ship reliquary train out of %s before the Archivist's people find it (%d must get through)",
-     "brief": "Sorrel robs our dead and calls it study. Get what is left out of Bannerhold before his ships come back."
+     "brief": "I have no fight with the Concord. I have one with Sorrel, who robs our dead and calls it study. Get what is left out of Bannerhold before his ships come back."
     },
     {
      "kind": "blockade",
@@ -13827,7 +13836,7 @@
      "foe": "concord",
      "tier": 2,
      "name": "Shield keys",
-     "text": "Run Kell's shield breakers past the Concord cordon to the outpost off %s",
+     "text": "Run Kell's shield breakers past the Archivist's cordon to the outpost off %s",
      "brief": "His ship wears relic shields. Kell has built something that cracks them. It has to get past his picket first."
     },
     {
@@ -13843,6 +13852,7 @@
    "flagship": {
     "target": "sorrel",
     "foe": "concord",
+    "renegade": "Relic Guard",
     "ship": "Reliquary",
     "model": "vx_concord_capital",
     "special": "lance",
@@ -13880,14 +13890,14 @@
      "label": "Sorrel in chains",
      "stand": {
       "rust": 14,
-      "concord": -8
+      "concord": 4
      },
      "credits": 60000,
      "deeds": {
       "vosk": "Took back the first banner, and the Archivist with it",
       "sorrel": "Taken in chains off the Reliquary"
      },
-     "news": "THE RELIQUARY IS LOST. Archivist Benedek Sorrel taken alive from his own bridge by a Clan boarding party of four. The Concord fleet has fallen back from Foundry.",
+     "news": "THE RELIQUARY IS LOST. Archivist Benedek Sorrel taken alive from his own bridge by a Clan boarding party of four. The Senate says he acted alone, and his Relic Guard has left Foundry.",
      "flag": "sorrel_captured",
      "result": "You brought Sorrel back in chains. The Relic Order has a new Archivist, and the Clans have their banner."
     },
@@ -13895,16 +13905,693 @@
      "label": "Sorrel dead",
      "stand": {
       "rust": 8,
-      "concord": -16
+      "concord": -4
      },
      "credits": 20000,
      "deeds": {
       "vosk": "Took back the first banner from the wreck of the Reliquary",
       "sorrel": "Died on the bridge of the Reliquary"
      },
-     "news": "THE RELIQUARY IS LOST. Archivist Benedek Sorrel killed on his own bridge as his flagship broke apart. The Concord fleet has fallen back from Foundry.",
+     "news": "THE RELIQUARY IS LOST. Archivist Benedek Sorrel killed on his own bridge as his flagship broke apart. The Senate says he acted alone, and his Relic Guard has left Foundry.",
      "flag": "sorrel_killed",
      "result": "Sorrel died with his relics. The Relic Order will not forget who did it."
+    }
+   ]
+  },
+  "the_hunt": {
+   "name": "The Hunt",
+   "who": "talbot",
+   "side": "concord",
+   "org": "",
+   "need": -100,
+   "after": [
+    "dead_air"
+   ],
+   "pitch": "The Vharr mothership steers by forty stolen voices. Two fleets could go after it, and neither trusts the other. They might trust you.",
+   "steps": [
+    {
+     "kind": "supply",
+     "mother": "ship:concord",
+     "foe": "vharr",
+     "tier": 1,
+     "name": "The front door",
+     "text": "Load shells from the supply barge off %s, then dock with the Steadfast Accord under fire",
+     "brief": "Admiral Holt will see you. She is also being shot at. Bring her shells, she says, and use the front door.",
+     "start": [
+      [
+       "talbot",
+       "Farwatch",
+       "I told her what the recording is. She said nothing for a while. Then she asked what ship you fly."
+      ],
+      [
+       "talbot",
+       "Farwatch",
+       "I have been listening to it at night. All forty of them breathe at the same moment. I wish I had not noticed that."
+      ]
+     ],
+     "beats": [
+      [
+       "Barge Six",
+       "Supply barge",
+       "That's the lot, pilot. My last two runners didn't make the harbour. No pressure."
+      ],
+      [
+       "holt",
+       "Steadfast Accord",
+       "I have you on my scope. Turret nine has eleven rounds left, and I would like it to have more. Keep flying."
+      ]
+     ],
+     "done": [
+      [
+       "holt",
+       "Steadfast Accord",
+       "Shells aboard, and half the Swarm behind you. That is one way to knock."
+      ],
+      [
+       "holt",
+       "Steadfast Accord",
+       "There is an Oruun in my war room, and nobody here knows where to look. Come up to the command deck, pilot. Bring your recorder."
+      ]
+     ]
+    },
+    {
+     "kind": "talk",
+     "mother": "ship:concord",
+     "foe": "",
+     "tier": 1,
+     "name": "The admiral and the envoy",
+     "npc": "holt",
+     "npc_name": "Admiral Holt",
+     "text": "Go aboard the Steadfast Accord, take the lift to the command deck and hear out Envoy Solune and Admiral Holt",
+     "brief": "The Oruun have sent an envoy to sit at a human war table. That has never happened. Be there.",
+     "start": [
+      [
+       "talbot",
+       "Farwatch",
+       "Envoy Solune asked for you by name. She has brought a boy with her from the quarter. Be kind to him. You will hear why."
+      ]
+     ],
+     "done": [
+      [
+       "Envoy Solune",
+       "War room",
+       "Whatever you choose, choose it where we can hear. We have had enough of silence."
+      ]
+     ],
+     "stops": [
+      {
+       "key": "ilu",
+       "name": "Ilu",
+       "fl": 0,
+       "x": 58.0,
+       "y": 28.4,
+       "look": [
+        "oruun",
+        "singer"
+       ],
+       "where": "Harbour deck",
+       "lines": [
+        "Are you the pilot with the song? They said I should wait upstairs. I wanted to see the ship you brought it in.",
+        "The third voice, the low one. That is my grandmother. I was not born when they left. I know her because my mother hums the same way when she cooks.",
+        "Everyone upstairs talks about guns. Could you tell them she is still singing? They forget that part."
+       ]
+      },
+      {
+       "key": "solune",
+       "name": "Envoy Solune",
+       "fl": 1,
+       "x": 33.4,
+       "y": 29.6,
+       "look": [
+        "oruun",
+        "clerk"
+       ],
+       "where": "War room",
+       "after": 1,
+       "lines": [
+        "You are the one who carried the song. We share stations with the Concord. We share water. We have never asked them to die for us.",
+        "Nine ships left our world. Five arrived. We sang for the four, and closed the song, and taught our children it was closed.",
+        "Now there are forty of ours inside that beast, alive, and it uses their voices to find its way. If the admiral burns it, she burns them. Please remember that when she speaks."
+       ]
+      },
+      {
+       "key": "holt",
+       "name": "Admiral Holt",
+       "fl": 1,
+       "x": 47.4,
+       "y": 27.4,
+       "look": [
+        "none",
+        ""
+       ],
+       "where": "Bridge",
+       "after": 2,
+       "lines": [
+        "I have heard the recording. I have also written nine hundred letters to families this year. Both of those are on my desk.",
+        "I have one mothership and so do they. To win I need to know where the Broodcrown will be before it gets there.",
+        "The voices in your recorder change before every jump. My gunners could learn to hear that."
+       ]
+      }
+     ],
+     "ask": {
+      "who": "holt",
+      "frm": "Steadfast Accord, bridge",
+      "line": "Leave the recorder with my gunners and the Swarm will never surprise this ship again. Or keep it. But the Vharr know who carries it, and they will come and take it.",
+      "options": [
+       {
+        "label": "Leave it with the Accord",
+        "text": "The fleet hears the Swarm coming. Fewer hunters get through to you. The Clans will hear that you gave it away.",
+        "stand": {
+         "concord": 6,
+         "rust": -4
+        },
+        "flag": "hunt_fleet"
+       },
+       {
+        "label": "Keep it in your own hold",
+        "text": "It is nobody's weapon but yours. The Clans respect that, and it counts at their table. More hunters come for you.",
+        "stand": {
+         "rust": 5,
+         "concord": -3
+        },
+        "flag": "hunt_kept"
+       }
+      ]
+     }
+    },
+    {
+     "kind": "talk",
+     "mother": "ship:rust",
+     "poster": "rust",
+     "foe": "",
+     "tier": 1,
+     "name": "The moot on Old Thunder",
+     "npc": "haldane",
+     "npc_name": "Warmaster Haldane",
+     "text": "Go aboard Old Thunder and win over the Clan moot. Three people have a say: Kell in the foundry, Brack in the dry dock and Warmaster Haldane on the bridge",
+     "brief": "The Clans do not take orders and they do not take sides. They hold a moot, and they shout. Go and be shouted at. Two voices out of three is a pledge.",
+     "start": [
+      [
+       "haldane",
+       "Old Thunder",
+       "So you're the one Holt sends when she wants a favour and won't ask. Come aboard. Leave the salute at the airlock."
+      ],
+      [
+       "haldane",
+       "Old Thunder",
+       "Nobody gives orders on this ship, me included. Talk to Kell. Talk to Brack. If they shout, that's good. It's when they go quiet you've lost them."
+      ]
+     ],
+     "stops": [
+      {
+       "key": "kell",
+       "name": "Forgemistress Kell",
+       "fl": 0,
+       "x": 26.4,
+       "y": 29.6,
+       "look": [
+        "person",
+        "engineer"
+       ],
+       "where": "The Foundry",
+       "lines": [
+        "Mind your sleeves. So you're the one with the singing box. Everybody wants my guns this week.",
+        "See this one? My brother cast the barrel. It was on the Long Tom when the Swarm took her. We cut it out of a hive two years on, and it still fires.",
+        "The dockers played your song down here last night. Forty hammers stopped at once. I've never heard this foundry quiet before. I didn't like it."
+       ],
+       "ask": {
+        "who": "kell",
+        "frm": "Old Thunder, foundry",
+        "line": "They say you work for whoever pays. If I put guns on your friends' ships, who gets the first shot?",
+        "options": [
+         {
+          "label": "The Swarm, and nobody else",
+          "text": "She wants to hear a line you won't cross. It wins her voice, and the Swarm hears about it.",
+          "vote": 1,
+          "stand": {
+           "vharr": -5
+          },
+          "say": "Good. A gun should know its own mind, and so should you."
+         },
+         {
+          "label": "Whoever I'm paid to shoot",
+          "text": "Honest. She laughs and gives you work money, but not her voice.",
+          "vote": 0,
+          "credits": 2500,
+          "say": "Ha! At least you say it out loud. Here, that's for the honesty. You don't get my vote for it."
+         }
+        ]
+       }
+      },
+      {
+       "key": "brack",
+       "name": "Dagny Brack",
+       "fl": 0,
+       "x": 43.6,
+       "y": 42.6,
+       "look": [
+        "person",
+        "dockhand"
+       ],
+       "where": "Dry dock",
+       "lines": [
+        "Glasswater. I remember. We drank to the ones the stalkers got.",
+        "I've pulled people out of wrecks for thirty years. You know what they all say first? They ask what year it is. Forty times, somebody will have to answer that."
+       ],
+       "lines_if": {
+        "fall_shared": [
+         "There they are! Fair shares at Choir Fall, and I've told everyone on this deck. You've a voice here already."
+        ],
+        "fall_claimed": [
+         "You. You took Choir Fall for the Concord with my crew's blood still on the ground. I've told everyone on this deck."
+        ]
+       },
+       "ask": {
+        "who": "Dagny Brack",
+        "frm": "Old Thunder, dry dock",
+        "side": "rust",
+        "line": "Clan law says first hands on a wreck own it. Now there's a wreck with forty people singing in it. So whose is it?",
+        "options": [
+         {
+          "label": "First hands. Clan law holds",
+          "text": "Her crew cheers. The Concord will not like hearing it.",
+          "vote": 1,
+          "stand": {
+           "rust": 4,
+           "concord": -4
+          },
+          "say": "Then we'll be there first, and we'll hand your singers out the door ourselves."
+         },
+         {
+          "label": "It belongs to the people inside",
+          "text": "The Oruun and the Concord hear of it, and are glad. Brack calls it a pretty thought.",
+          "vote": 0,
+          "stand": {
+           "concord": 5
+          },
+          "say": "Pretty. You can't weld with pretty. I'll think on it."
+         }
+        ]
+       }
+      },
+      {
+       "key": "haldane",
+       "name": "Warmaster Haldane",
+       "fl": 1,
+       "x": 68.8,
+       "y": 24.8,
+       "look": [
+        "none",
+        ""
+       ],
+       "where": "The Wheelhouse",
+       "after": 2,
+       "lines": [
+        "I've had both of them up here already, shouting. Kell broke a cup.",
+        "People think we're loud because we like a fight. We're loud because everyone here ran from somewhere they weren't allowed to be. The Swarm doesn't argue. That's what frightens me about it."
+       ],
+       "ask": {
+        "who": "haldane",
+        "frm": "Old Thunder, the Wheelhouse",
+        "line": "Holt wants my ships on her left, under her flag. Say it plain, pilot. Do we fly under the Concord, or beside it?",
+        "options": [
+         {
+          "label": "Beside it. Your own flag",
+          "text": "It wins her voice. Admiral Holt wanted one chain of command.",
+          "vote": 1,
+          "stand": {
+           "concord": -4
+          },
+          "say": "Beside. I can sell beside."
+         },
+         {
+          "label": "Under one flag, or you all lose",
+          "text": "Holt will thank you for trying. Haldane won't.",
+          "vote": 0,
+          "stand": {
+           "concord": 5
+          },
+          "say": "You may even be right. Say it more quietly on the way out."
+         }
+        ]
+       }
+      }
+     ],
+     "moot": {
+      "need": 2,
+      "base": {
+       "fall_shared": 1,
+       "hunt_kept": 1,
+       "fall_claimed": -1
+      },
+      "won": {
+       "stand": {
+        "rust": 8
+       },
+       "help": "rust",
+       "flag": "clans_pledged",
+       "say": [
+        "haldane",
+        "Old Thunder",
+        "The moot has spoken, and for once it only said one thing. Our guns are with you against the Swarm."
+       ]
+      },
+      "lost": {
+       "stand": {
+        "rust": -2
+       },
+       "flag": "clans_wait",
+       "say": [
+        "haldane",
+        "Old Thunder",
+        "The moot says wait. You'll fly the next one without us. Come back with something better than words."
+       ]
+      }
+     }
+    },
+    {
+     "kind": "jumpers",
+     "at": "crossroads",
+     "foe": "vharr",
+     "tier": 1,
+     "name": "They come for the song",
+     "cls": "corvette",
+     "escorts": 3,
+     "easier": {
+      "hunt_fleet": 1
+     },
+     "target": "The Listening Pack",
+     "text": "A Vharr hunter pack has followed the recording to %s. Break it before it finds you docked",
+     "brief": "Four of their hunters have jumped into Crossroads and they are listening. They know the song is yours. Meet them in the open.",
+     "start": [
+      [
+       "voice",
+       "Open channel",
+       "You carry a stolen voice. We will take it out of you."
+      ]
+     ],
+     "beats": [
+      [
+       "talbot",
+       "Farwatch",
+       "They are holding still. Four warships, holding still at Crossroads to listen. They can hear the recorder in your hold, pilot."
+      ],
+      [
+       "voice",
+       "Open channel",
+       "You do not know what it says. You carry it, and you do not know."
+      ]
+     ],
+     "done": [
+      [
+       "sketh",
+       "Open channel",
+       "Enough. I am Sketh, and those were my best. I would rather talk to you than keep feeding you hunters."
+      ]
+     ],
+     "ask": {
+      "who": "sketh",
+      "frm": "Open channel",
+      "line": "Come to the Hollow Brood as a guest. No tooth will touch you. Walk among us, then say whether we are the monster. Or stay away, and be prey.",
+      "options": [
+       {
+        "label": "Go as a guest",
+        "text": "You walk in by the front door, under Sketh's word. The Swarm thinks better of you. Admiral Holt does not.",
+        "stand": {
+         "vharr": 14,
+         "concord": -6
+        },
+        "flag": "hunt_guest"
+       },
+       {
+        "label": "Refuse. You will get in anyway",
+        "text": "No one owes anyone. You go in by the drains, on foot, and the fleet backs you.",
+        "stand": {
+         "concord": 5,
+         "rust": 3,
+         "vharr": -4
+        },
+        "flag": "hunt_force"
+       }
+      ]
+     }
+    },
+    {
+     "kind": "warbase",
+     "mother": "base:vharr",
+     "foe": "vharr",
+     "tier": 1,
+     "name": "Under the Hollow Brood",
+     "job": "listen",
+     "text": "Slip into the Vharr war base off %s through its drive glands, and listen at three nerve knots to learn where the Broodcrown goes next",
+     "brief": "The whole base is one animal, pilot, and it talks to itself. Put the recorder to its nerves and it will tell us where the Broodcrown goes. Try not to wake it.",
+     "start": [
+      [
+       "sketh",
+       "Open channel",
+       "No guest, then. I will have the floors watched. I would think less of you if you did not come."
+      ],
+      [
+       "talbot",
+       "Farwatch",
+       "Come at it from behind. Its guns can't see its own tail. Then in through the drains, I'm sorry to say."
+      ]
+     ],
+     "hears": [
+      "...the Crown is fed. The Crown wakes...",
+      "...it follows the song to where all roads cross...",
+      "...when it opens its mouth there, the five ships will sing as the sixth does..."
+     ],
+     "done": [
+      [
+       "talbot",
+       "Farwatch",
+       "Where all roads cross. Oh no. It is going to Crossroads. It wants the other five ships."
+      ],
+      [
+       "Ilu",
+       "Crossroads",
+       "The archivist let me hear it. My grandmother changed one note. We have a word for that note. It means: come closer. Or it means: run. I'm sorry. I'm only eleven."
+      ]
+     ],
+     "alt": {
+      "hunt_guest": {
+       "kind": "talk",
+       "foe": "",
+       "name": "A guest of the Hollow Brood",
+       "npc": "knots",
+       "npc_name": "the nerve knots",
+       "text": "Dock at the Hollow Brood as Sketh's guest, and quietly put the recorder to three of its nerve knots to learn where the Broodcrown goes next",
+       "brief": "You are a guest, so walk like one. The base is one animal and it talks to itself through its nerves. Put the recorder to three of them when nobody is standing close.",
+       "start": [
+        [
+         "sketh",
+         "The Hollow Brood",
+         "The maw is open to you, guest. Look at anything. Touch nothing. I will be by the heart, if you have questions. Your kind always has questions."
+        ],
+        [
+         "talbot",
+         "Farwatch",
+         "I would ask them. I would also keep the recorder in your sleeve."
+        ]
+       ],
+       "stops": [
+        {
+         "key": "sketh",
+         "name": "Brood-Marshal Sketh",
+         "fl": 0,
+         "x": 31.0,
+         "y": 27.6,
+         "look": [
+          "vharr",
+          ""
+         ],
+         "where": "Feeding cavern",
+         "lines": [
+          "You think we killed your sixth ship. We found it cold, with its lights out, between two stars. We were starving too.",
+          "The brood grew round it to keep the cold off. They sang. We had never heard anyone sing. We have not been lost since.",
+          "You ask me to give them back. I ask you what a blind thing should do when you ask for its eyes. Now walk. I must be seen to turn my back on you."
+         ]
+        },
+        {
+         "key": "heart",
+         "name": "Nerve knot by the heart",
+         "fl": 0,
+         "x": 36.6,
+         "y": 23.0,
+         "look": [
+          "knot",
+          ""
+         ],
+         "quiet": true,
+         "where": "Feeding cavern",
+         "lines": [
+          "...the Crown is fed. The Crown wakes..."
+         ]
+        },
+        {
+         "key": "hatch",
+         "name": "Nerve knot in the hatchery",
+         "fl": 0,
+         "x": 34.6,
+         "y": 40.4,
+         "look": [
+          "knot",
+          ""
+         ],
+         "quiet": true,
+         "where": "Hatchery",
+         "lines": [
+          "...it follows the song to where all roads cross..."
+         ]
+        },
+        {
+         "key": "eye",
+         "name": "Nerve knot under the Eye",
+         "fl": 1,
+         "x": 63.4,
+         "y": 28.2,
+         "look": [
+          "knot",
+          ""
+         ],
+         "quiet": true,
+         "where": "The Eye",
+         "after": 3,
+         "lines": [
+          "...when it opens its mouth there, the five ships will sing as the sixth does..."
+         ]
+        }
+       ]
+      }
+     },
+     "ask": {
+      "who": "talbot",
+      "frm": "Farwatch",
+      "line": "The Broodcrown is going to Crossroads for the five ships that lived. We know, and they don't know we know. Who do we tell? The Swarm would pay a great deal for us to tell nobody.",
+      "options": [
+       {
+        "label": "Warn both fleets",
+        "text": "The Accord and Old Thunder start moving, and Crossroads gets ready. The Swarm learns who talked.",
+        "stand": {
+         "concord": 6,
+         "rust": 6,
+         "vharr": -10
+        },
+        "flag": "crown_warned"
+       },
+       {
+        "label": "Sell the Swarm your silence",
+        "text": "Sketh pays well, and remembers it. When the Broodcrown comes, nobody will be ready.",
+        "stand": {
+         "vharr": 12,
+         "concord": -8,
+         "rust": -5
+        },
+        "credits": 20000,
+        "flag": "crown_silent"
+       }
+      ]
+     }
+    }
+   ],
+   "ending": {
+    "who": "talbot",
+    "frm": "Farwatch",
+    "line": "There is a war coming, and everyone in it wants you. You don't have to choose today. You can fly for wages as long as you like. But when it starts, who are you against?"
+   },
+   "finale": [
+    {
+     "label": "War on the Vharr",
+     "war": "vharr",
+     "text": "Stop the Broodcrown and bring forty voices home. The Oruun, the Concord and the Clans are all behind this one.",
+     "stand": {
+      "concord": 8,
+      "rust": 6
+     },
+     "deeds": {
+      "talbot": "Found the sixth ship's road, and the pilot who would follow it"
+     },
+     "news": "WAR ON THE SWARM. The freelancer who found the sixth ship says so out loud, and the Oruun sing it down every corridor at Crossroads.",
+     "after": [
+      [
+       "Envoy Solune",
+       "Crossroads",
+       "Then we open the song again. Every deck, every shift, until they are home."
+      ],
+      [
+       "haldane",
+       "Old Thunder",
+       "One enemy, one round for every barrel. The moot's already drinking to you."
+      ],
+      [
+       "sketh",
+       "Open channel",
+       "So. You heard all of it, and you chose. I will meet you where the roads cross."
+      ]
+     ],
+     "flag": "war_vharr",
+     "result": "You are at war with the Vharr Swarm."
+    },
+    {
+     "label": "War on the Concord",
+     "war": "concord",
+     "text": "Break the biggest fleet there is. It also costs you the Oruun, who live among them. Home is Concord space, and they will refuse you there.",
+     "stand": {
+      "vharr": 12,
+      "lantern": 60,
+      "customs": -60
+     },
+     "deeds": {
+      "talbot": "Asked a pilot who they were against, and did not like the answer"
+     },
+     "news": "A freelancer everyone knows turns on the Concord. The Oruun close their doors to them.",
+     "after": [
+      [
+       "holt",
+       "Steadfast Accord",
+       "I put your name on the list myself. I left the shells on the manifest. You did fly them well."
+      ],
+      [
+       "Ilu",
+       "Crossroads",
+       "They took your picture down in the quarter. I kept mine."
+      ],
+      [
+       "sketh",
+       "The Hollow Brood",
+       "A strange thing, to be chosen. The maw stays open."
+      ]
+     ],
+     "flag": "war_concord",
+     "result": "You are at war with the Aurelian Concord."
+    },
+    {
+     "label": "War on the Clans",
+     "war": "rust",
+     "text": "Take Old Thunder and everything lashed to it. Bannerhold never forgets, and no Clan port will have you.",
+     "stand": {
+      "vharr": 8,
+      "lantern": 40
+     },
+     "deeds": {
+      "talbot": "Watched a pilot pick a fight with people who had never asked for one"
+     },
+     "news": "A freelancer everyone knows declares war on the Rustbanner Clans. Bannerhold nails the name to the door.",
+     "after": [
+      [
+       "haldane",
+       "Old Thunder",
+       "You drank our beer and you stood on my deck. I'll remember your voice, pilot. Everyone here will."
+      ],
+      [
+       "Dagny Brack",
+       "Old Thunder",
+       "First hands on a wreck. When it's yours, I'll be there early."
+      ]
+     ],
+     "flag": "war_rust",
+     "result": "You are at war with the Rustbanner Clans."
     }
    ]
   },
@@ -14986,9 +15673,13 @@
    "Admiral Celine Darrow",
    "Admiral Ruben Achterberg"
   ],
+  "teague": [
+   "Osk Rennick",
+   "Hild Corrow"
+  ],
   "rust": [
-   "Warmaster Bryn Haldane",
-   "Warmaster Osk Rennick",
+   "Warmaster Ragna Thole",
+   "Warmaster Eskil Varn",
    "Warmaster Tova Grieve",
    "Warmaster Jory Blackmoor"
   ],

@@ -212,6 +212,22 @@ func test_city_landing():
 		sc.open_shop("guns")
 		ok(sc.modal != null and sc.modal.list().size() > 0, "the gun shop's counter lists its stock")
 		sc.modal.close()
+		sc.modal = null
+		# the shop terminal, from anywhere inside each shop (shop_terminal.gd)
+		var here: Vector2 = sc.player.p
+		var shut: Array = []
+		for k in sc.kiosks.filter(func(k): return k.has("room")):
+			sc.player.p = (k.room as Rect2).position + Vector2(12, 60)
+			sc.near = null
+			sc.interact()
+			if sc.modal == null:
+				shut.append(str(k.zone))
+			else:
+				sc.modal.close()
+				sc.modal = null
+		ok(shut.is_empty(), "every city shop's terminal opens from its corner %s" % str(shut))
+		sc.player.p = here
+		ok(sc.shop_here().is_empty() and not sc.open_terminal(), "there is no shop terminal out on the pads")
 		sc.leave()
 	if g.get("scenes") != null and g.scenes.in_mode():
 		g.scenes.exit()
@@ -387,6 +403,7 @@ func test_shop_stands():
 		built = built and vx.has_sprite("vx_sh_kitchen_" + str(SR.KITCHENS[z]))
 	vx.free()
 	ok(built, "every city shop's walls and stand fittings are built")
+	ok(shops.all(func(k): return k.has("room") and (k.room as Rect2).has_point(k.p) and selling.all(func(s): return s == k or not (s.room as Rect2).intersects(k.room))), "every city shop knows its own floor, so its terminal opens anywhere on it")
 	var sh = CityShop.new(g, null, "guns")
 	var rows := 0
 	for c in sh.box.get_children():
@@ -463,6 +480,7 @@ func test_outpost_map():
 			if seen[tt.y * Gen.W + tt.x] == 0:
 				lost.append(str(k.label))
 		ok(lost.is_empty(), "%s: every counter can be walked to %s" % [key, str(lost)])
+		ok((m.kiosks as Array).all(func(k): return not str(k.kind) in ["sf_shop", "sf_workshop"] or (k.has("room") and (k.room as Rect2).has_point(k.p))), "%s: each counter has the floor its terminal opens from" % key)
 	var dw: Dictionary = Gen.generate(g.sites.site("drywell"))
 	ok(not dw.has("post"), "Drywell keeps its hand-made layout")
 

@@ -1515,7 +1515,7 @@ for _k in ("classic", "visor", "dome", "combat", "bounty", "relic"):
     MODELS["vx_chr_helmet_" + _k] = (lambda k=_k: loose_helmet(k))
 for _k in SETS:
     MODELS["vx_chr_helmet_" + _k] = (lambda k=_k: helmet(k))
-    for _p in LEG_POSES:
+    for _p in LEG_POSES + F.DOWN_POSES:
         MODELS["vx_chr_legs_%s_%s" % (_k, _p)] = (lambda k=_k, p=_p: legs(k, p))
 for _k in PACKS:
     MODELS["vx_chr_pack_" + _k] = (lambda k=_k: pack(k))

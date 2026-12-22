@@ -19,7 +19,7 @@ func ok(c: bool, what: String):
 
 func suites() -> Array:
 	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_authority, test_security, test_danger, test_records, test_smuggling, test_orgs, test_intel, test_finds, test_brokers, test_map_notes, test_inventories, test_production, test_freight, test_ore_regions, test_contract_sources, test_concessions, test_showcase, test_archetype_effects, test_levels,
-		test_aggregate_conservation, test_strategy, test_sovereignty, test_supply, test_diplomacy, test_conflicts, test_colonies, test_influence, test_conflict_jobs, test_supply_runs, test_loyalty_jobs, test_show_why, test_news, test_people, test_purpose_traffic, test_soak, test_offline_safe, test_devtools, test_save, test_borders, test_map_controls, test_map_panel, test_motherships, test_entrances, test_benchmark]
+		test_aggregate_conservation, test_strategy, test_sovereignty, test_supply, test_diplomacy, test_neutral_clans, test_conflicts, test_colonies, test_influence, test_conflict_jobs, test_supply_runs, test_loyalty_jobs, test_show_why, test_news, test_people, test_purpose_traffic, test_soak, test_offline_safe, test_devtools, test_save, test_borders, test_map_controls, test_map_panel, test_motherships, test_entrances, test_benchmark]
 
 func run_all():
 	for s in suites():
@@ -2559,7 +2559,7 @@ func test_diplomacy():
 	var sim = g.gsim
 	t.fresh()
 	var s: Dictionary = g.galaxy.state()
-	ok(sim.at_war("rust", "vharr") and sim.at_war("vharr", "concord") and sim.rivals("concord", "rust") and not sim.at_war("concord", "rust"), "the factions start as the lore has them: the Swarm at war with both, the Concord and Clans rivals")
+	ok(sim.at_war("rust", "vharr") and sim.at_war("vharr", "concord") and dp.rel_state("concord", "rust") == "neutral" and not sim.rivals("concord", "rust") and not sim.at_war("concord", "rust"), "the factions start as the lore has them: the Swarm at war with both, the Concord and Clans at an uneasy peace")
 	ok(dp.rel_log().is_empty(), "with nothing logged yet")
 	# no random flips: a galaxy held still settles once and never flickers
 	for i in range(360):
@@ -2574,14 +2574,14 @@ func test_diplomacy():
 	# the whole sim is deterministic, and every change has its reason
 	t.fresh()
 	_sup_run(10800, 60.0)
-	var log1 := str(dp.rel_log())
-	var why: bool = not dp.rel_log().is_empty()
+	var log1 := str(dp.rel_log()) + str(g.galaxy.state().owner) + str(g.galaxy.state().strength)
+	var why := true
 	for e in dp.rel_log():
 		why = why and str(e.why).length() > 12
 	ok(why, "three hours of the live sim log %d changes, each with its reason" % dp.rel_log().size())
 	t.fresh()
 	_sup_run(10800, 60.0)
-	ok(str(dp.rel_log()) == log1, "the same galaxy run again makes exactly the same changes")
+	ok(str(dp.rel_log()) + str(g.galaxy.state().owner) + str(g.galaxy.state().strength) == log1, "the same galaxy run again makes exactly the same changes")
 	# war weariness: losses end a war in a ceasefire, but not before it has run an hour
 	t.fresh()
 	s = g.galaxy.state()
@@ -2626,33 +2626,13 @@ func test_diplomacy():
 	cv.weary = 50.0
 	dp.relations_step(60.0, true)
 	ok(str(cv.state) == "ceasefire" and not dp.embargo("concord", "vharr"), "the Swarm never makes peace or embargoes: Vharr Gate keeps trading")
-	# occupations push rivals to an embargo, then war
+	# the neutral pair: a dispute shuts their trade, never more
 	t.fresh()
 	s = g.galaxy.state()
 	var cr: Dictionary = dp.rel("concord", "rust")
-	var occ: Array = []
-	var fight := -1
-	for k in s.sov.keys():
-		if str(s.sov[k]) != "concord" or str(s.owner.get(k, "")) != "concord":
-			continue
-		if occ.size() < 2:
-			s.owner[k] = "rust"
-			occ.append(int(k))
-	if not occ.is_empty():
-		fight = occ[0]
-		s.contested[str(fight)] = {"att": "concord", "def": "rust", "s": 1.0e4, "from": occ[0], "t": 0.0}
-	var tg0: float = dp.rel_causes("concord", "rust").target
-	ok(occ.size() == 2 and tg0 >= 93.0, "Clan armies occupy two Concord systems and the Concord fights back (tension heads for %d)" % int(tg0))
-	var emb_at := -1
-	mins = 0
-	while str(cr.state) == "tension" and mins < 240:
-		dp.relations_step(60.0, true)
-		mins += 1
-		if emb_at < 0 and bool(cr.embargo):
-			emb_at = mins
-	ok(emb_at > 0 and emb_at < mins, "tension rises to an embargo first (%d min)" % emb_at)
-	ok(str(cr.state) == "war" and "occupation of" in str(cr.why) and str(g.db.systems[occ[0]].name) in str(cr.why), "then to war over the occupation (%d min): \"%s\"" % [mins, str(cr.why)])
-	ok(sim.at_war("concord", "rust") and dp.embargo("concord", "rust"), "the sim now fights it, and no trade runs between them")
+	cr.tension = 95.0
+	dp.relations_step(60.0, true)
+	ok(bool(cr.embargo) and str(cr.state) == "neutral" and not sim.at_war("concord", "rust") and not sim.rivals("concord", "rust"), "a bad quarrel between the Concord and the Clans brings an embargo, not a war")
 	var csys := -1
 	var rsys := -1
 	for k in s.sov:
@@ -2661,35 +2641,11 @@ func test_diplomacy():
 		if str(s.sov[k]) == "rust" and rsys < 0:
 			rsys = int(k)
 	ok(dp.trade_blocked(csys, rsys) and not dp.trade_blocked(csys, csys), "freight between Concord and Clan systems is blocked")
-	g.market.st().freight.clear()
-	_sup_run(3600, 60.0)
-	var cross := 0
-	for f in g.market.freight():
-		if dp.trade_blocked(int(f.from), int(f.to)):
-			cross += 1
-	ok(cross == 0 and not g.market.freight().is_empty(), "an hour of trade ships %d lots, none across the embargo" % g.market.freight().size())
-	# a strong common enemy: rivals at peace ally, and allies share war goods
-	t.fresh()
-	s = g.galaxy.state()
-	cr = dp.rel("concord", "rust")
-	cr.state = "peace"
-	cr.since = -1.0e6
-	cr.tension = 5.0
-	for k in s.owner:
-		if str(s.owner[k]) == "vharr":
-			s.strength[k] = float(s.strength.get(k, 0.0)) * 6.0
-	ok(float(dp.rel_causes("concord", "rust").pressure) >= dp.ALLY_PRESSURE, "the Swarm's fleets rival the Concord and Clans combined")
-	var share0: float = sim.works_share("concord", foundry, "parts")
-	dp.relations_step(60.0, true)
-	ok(str(cr.state) == "alliance" and "Vharr" in str(cr.why), "so the old rivals ally: \"%s\"" % str(cr.why))
-	ok(share0 == 0.0 and sim.works_share("concord", foundry, "parts") == sim.TRADE_SHARE, "and Foundry's works now supply Concord garrisons in part")
-	dp.rel("concord", "vharr").state = "ceasefire"
-	dp.rel("rust", "vharr").state = "ceasefire"
 	mins = 0
-	while str(cr.state) == "alliance" and mins < 240:
+	while bool(cr.embargo) and mins < 600:
 		dp.relations_step(60.0, true)
 		mins += 1
-	ok(str(cr.state) == "peace" and "grievances" in str(cr.why), "with no common war, the alliance lapses after %d min" % mins)
+	ok(not bool(cr.embargo) and str(cr.state) == "neutral" and not dp.trade_blocked(csys, rsys), "it blows over by itself (%d min) and trade starts again" % mins)
 	# the Factions window shows how they stand and why
 	var dui = preload("res://src/ui/ui_diplomacy.gd").new(g.ui)
 	var box := VBoxContainer.new()
@@ -2698,11 +2654,108 @@ func test_diplomacy():
 	for c in box.find_children("*", "Label", true, false):
 		txt += str(c.text) + "\n"
 	box.free()
-	ok("BETWEEN THE FACTIONS" in txt and "Allied" in txt and "grievances" in txt, "the Factions window lists each relation with its reason and the latest changes")
+	ok("BETWEEN THE FACTIONS" in txt and "Uneasy peace" in txt and "their own law" in txt, "the Factions window lists each relation with its reason and the latest changes")
 	# an older save has no relations: they start from the lore
 	s.erase("rel")
 	s.erase("dlog")
-	ok(dp.rel_state("concord", "rust") == "tension" and dp.rel_log().is_empty(), "an older save starts its relations fresh")
+	ok(dp.rel_state("concord", "rust") == "neutral" and dp.rel_log().is_empty(), "an older save starts its relations fresh")
+
+## The Clans are a neutral third party: they and the Concord never fight or
+## hold each other's systems, a save from when they did settles, pirates are
+## not Clan ships, and only you can still make an enemy of the Clans.
+func test_neutral_clans():
+	var dp = g.diplomacy
+	var sim = g.gsim
+	t.fresh()
+	var s: Dictionary = g.galaxy.state()
+	var bad := 0
+	for i in range(540):    # nine hours of the live galaxy
+		_sup_run(60, 60.0)
+		for k in s.contested:
+			bad += int(dp.neutral(str(s.contested[k].att), str(s.contested[k].def)))
+		for k in s.owner:
+			bad += int(dp.neutral(str(s.owner[k]), str(s.sov.get(k, ""))))
+	ok(bad == 0 and dp.rel_state("concord", "rust") == "neutral", "nine hours of the live galaxy: no battle or occupation between the Concord and the Clans (%d)" % bad)
+	# the Clans free a Concord system from the Swarm: it goes back to the Concord
+	t.fresh()
+	s = g.galaxy.state()
+	var cr: int = g.db.system_by_key("crossroads")
+	var k := str(cr)
+	_sov_settle(cr)
+	_sov_conquer(cr, "vharr")
+	ok(g.galaxy.owner(cr) == "vharr", "the Swarm holds Crossroads")
+	_sov_conquer(cr, "rust")
+	ok(g.galaxy.owner(cr) == "concord" and not g.galaxy.occupied(cr), "the Clans drive it out and hand Crossroads back")
+	# an old save, mid-war: occupied systems, a battle, a fleet and a siege by the Swarm
+	t.fresh()
+	s = g.galaxy.state()
+	var rs := ""
+	var cs: Array = []
+	for q in s.owner:
+		if str(s.owner[q]) == "concord" and str(s.sov.get(q, "")) == "concord":
+			cs.append(q)
+		elif str(s.owner[q]) == "rust" and rs == "":
+			rs = q
+	for q in g.db.systems.size():    # a bigger Concord, as in a long game
+		if cs.size() < 3 and str(s.owner.get(str(q), "")) == "":
+			s.owner[str(q)] = "concord"
+			s.sov[str(q)] = "concord"
+			cs.append(str(q))
+	ok(cs.size() >= 3 and rs != "", "both have systems to fight over")
+	s.owner[cs[0]] = "rust"
+	s.contested[cs[0]] = {"att": "vharr", "def": "rust", "s": 5.0, "from": 0, "t": 0.0}
+	s.contested[cs[1]] = {"att": "rust", "def": "concord", "s": 40.0, "from": int(rs), "t": 0.0, "ev": 1}
+	s.fleets = [{"fac": "concord", "from": int(cs[2]), "to": int(rs), "strength": 25.0, "eta": 30.0, "total": 60.0}]
+	var r: Dictionary = dp.rel("concord", "rust")
+	r.state = "war"
+	r.tension = 90.0
+	r.embargo = true
+	var home_r := float(s.strength.get(rs, 0.0))
+	var home_c := float(s.strength.get(cs[2], 0.0))
+	var c: Dictionary = g.S.contracts
+	c.offers.append({"id": 9001, "kind": "jumpers", "ckey": "x", "faction": "concord", "foe": "rust", "text": ""})
+	c.active.append({"id": 9002, "kind": "blockade", "faction": "concord", "foe": "rust", "planet": 0, "text": "Break the Clan blockade."})
+	ok(dp.rel_state("concord", "rust") == "neutral" and not dp.embargo("concord", "rust"), "an old save's Concord and Clan war ends on loading")
+	ok(str(s.owner[cs[0]]) == "concord" and str(s.contested[cs[0]].def) == "concord", "the occupied system goes back, still under the Swarm's siege")
+	ok(not s.contested.has(cs[1]) and s.fleets.is_empty() and is_equal_approx(float(s.strength[rs]), home_r + 40.0) and is_equal_approx(float(s.strength[cs[2]]), home_c + 25.0), "battles between them break off and the fleets go home")
+	ok(str(dp.rel_log().back().to) == "neutral", "the log says why")
+	ok(c.offers.filter(func(o): return int(o.id) == 9001).is_empty(), "a war job against the Clans leaves the board")
+	var act: Dictionary = c.active.filter(func(o): return int(o.id) == 9002)[0]
+	ok(str(act.foe) == "pirates" and not "Clan" in str(act.text), "one you already took is against pirates now: %s" % str(act.text))
+	# the people: Teague's seat goes to Haldane, and he is an outcast
+	t.fresh()
+	var old := {"people": {"p": {"teague": {"name": "Warmaster Orsa Grieve", "gen": 1}}}, "story": {"chains": {}}}
+	g.people.store_migrate({}, 0)
+	var sv := {}
+	sv[g.people.store_key] = old.people
+	sv.story = old.story
+	g.people.store_migrate(sv, 0)
+	ok(str(old.people.p.haldane.name) == "Warmaster Orsa Grieve" and not old.people.p.has("teague"), "an old save keeps the Warmaster it had, and Teague is his own man")
+	sv = {"story": {"chains": {"warmaster": {"closed": true}}}}
+	sv[g.people.store_key] = {"p": {"teague": {"name": "Warmaster Orsa Grieve", "gen": 1}}}
+	g.people.store_migrate(sv, 0)
+	ok(str(sv[g.people.store_key].p.teague.name) == str(g.db.data.SUCCESSORS.teague[0]), "if you already beat him, his outcasts have a new captain")
+	# pirates are nobody's: shooting them costs no Clan standing
+	t.fresh()
+	var p: Dictionary = g.combat.spawn_pirate(0, "fighter", g.S.player + Vector2(300, 0))
+	var clan: Dictionary = g.combat.spawn(0, "rust", "fighter", g.S.player + Vector2(-300, 0))
+	ok(g.combat.is_pirate(p) and not g.combat.is_pirate(clan) and not g.boarding.lawful(p) and g.boarding.lawful(clan), "pirates are fair game; a Clan ship is not")
+	ok(not g.combat.hostile("rust", "you"), "the Clans leave you alone")
+	var hu: Dictionary = g.law.spawn_hunters(0, [["fighter", "rust", false]])[0]
+	ok(g.combat.independent(hu) and g.combat.foe_of_player(hu) and not g.boarding.lawful(hu) and g.combat.whose(hu) == "Bounty hunter", "a freelance bounty hunter is nobody's ship either")
+	var cb = g.contraband
+	cb.crates.clear()
+	for i in range(60):
+		cb._on_destroyed({"who": "rust", "crew": "", "cls": "fighter", "wi": 0})
+		cb._on_destroyed({"who": "rust", "crew": "hunter", "cls": "fighter", "wi": 0})
+	ok(cb.crates.is_empty(), "Clan ships and hunters drop no drugs")
+	for i in range(60):
+		cb._on_destroyed({"who": "rust", "crew": "pirate", "cls": "fighter", "wi": 0})
+	ok(not cb.crates.is_empty(), "pirates do")
+	cb.crates.clear()
+	g.S.standing["rust"] = -80.0
+	ok(g.combat.hostile("rust", "you") and not g.boarding.lawful(clan), "unless you make war on them: then they come for you")
+	g.S.standing["rust"] = 0.0
 
 func _sov_conquer(si: int, by: String):
 	var s: Dictionary = g.galaxy.state()
@@ -2730,9 +2783,9 @@ func test_sovereignty():
 	ok(gx.sovereign(hb) == "concord" and not gx.occupied(hb) and is_equal_approx(gx.loyalty(hb), 100.0), "Crossroads starts as Concord space, loyal")
 	var crime0: float = au.base_numbers(hb).crime
 	var inc0: float = sim.income(hb)
-	_sov_conquer(hb, "rust")
+	_sov_conquer(hb, "vharr")
 	au.refresh()
-	ok(gx.owner(hb) == "rust" and gx.sovereign(hb) == "concord" and gx.occupied(hb), "a Clan victory takes control, not sovereignty")
+	ok(gx.owner(hb) == "vharr" and gx.sovereign(hb) == "concord" and gx.occupied(hb), "a Vharr victory takes control, not sovereignty")
 	ok(au.key_of(hb) == "concord", "the occupied system keeps Concord law")
 	ok(not g.galaxy.occupied(g.db.system_by_key("highbank")), "nothing else is occupied")
 	ok(float(au.base_numbers(hb).crime) > crime0, "occupation brings unrest")
@@ -2742,7 +2795,7 @@ func test_sovereignty():
 	ok(gx.sovereign(hb) == "concord" and gx.loyalty(hb) > 0.0 and gx.loyalty(hb) < 100.0, "half an hour later: still Concord by law, loyalty %d%%" % int(gx.loyalty(hb)))
 	# the Concord fighting to take it back stops the clock
 	var l0: float = gx.loyalty(hb)
-	s.contested[k] = {"att": "concord", "def": "rust", "s": 10.0, "from": 0, "t": 0.0}
+	s.contested[k] = {"att": "concord", "def": "vharr", "s": 10.0, "from": 0, "t": 0.0}
 	for i in range(30):
 		sim.sovereignty(60.0, true)
 	ok(is_equal_approx(gx.loyalty(hb), l0), "loyalty holds while the sovereign fights for it")
@@ -2753,11 +2806,11 @@ func test_sovereignty():
 		mins += 1
 	au.refresh()
 	ok(mins >= 55 and mins <= 65, "the law changes after about an hour of sustained control (%d min)" % mins)
-	ok(gx.sovereign(hb) == "rust" and au.key_of(hb) == "clans" and not gx.occupied(hb), "after an hour of sustained control it is Clan space under Clan law")
+	ok(gx.sovereign(hb) == "vharr" and au.key_of(hb) == "swarm" and not gx.occupied(hb), "after an hour of sustained control it is Vharr space under their law")
 	ok(gx.loyalty(hb) < 30.0, "a new sovereign starts with little loyalty")
 	# liberation: the Concord retakes it and its new loyalty wears fast
 	_sov_conquer(hb, "concord")
-	ok(gx.owner(hb) == "concord" and gx.sovereign(hb) == "rust" and au.key_of(hb) == "clans", "retaken by the Concord: Clan law until the Clans' hold fades")
+	ok(gx.owner(hb) == "concord" and gx.sovereign(hb) == "vharr" and au.key_of(hb) == "swarm", "retaken by the Concord: the Swarm's law until its hold fades")
 	for i in range(15):
 		sim.sovereignty(60.0, true)
 	au.refresh()
@@ -2766,7 +2819,7 @@ func test_sovereignty():
 	t.fresh()
 	s = gx.state()
 	_sov_settle(hb)
-	_sov_conquer(hb, "rust")
+	_sov_conquer(hb, "vharr")
 	s.strength[k] = cap * 0.1
 	for i in range(65):
 		sim.sovereignty(60.0, true)
@@ -2775,7 +2828,7 @@ func test_sovereignty():
 	var path := "user://test_sov.save"
 	var loy: float = gx.loyalty(hb)
 	ok(g.saver.save(path) and g.saver.load_game(path), "save and load")
-	ok(gx.sovereign(hb) == "concord" and gx.owner(hb) == "rust" and absf(gx.loyalty(hb) - loy) < 0.01, "sovereignty, control and loyalty survive a save")
+	ok(gx.sovereign(hb) == "concord" and gx.owner(hb) == "vharr" and absf(gx.loyalty(hb) - loy) < 0.01, "sovereignty, control and loyalty survive a save")
 	# peaceful claims and older saves: no record means the holder rules it
 	s = gx.state()
 	s.sov.erase(k)
@@ -3135,25 +3188,25 @@ func test_show_why():
 	var k := str(cr)
 	_sov_settle(cr)
 	# a battle you did nothing in is not your doing
-	_sov_conquer(cr, "rust")
+	_sov_conquer(cr, "vharr")
 	ok(inf.st().flips.is_empty(), "a system taken without you is not on your list")
 	_sov_conquer(cr, "concord")
 	_sov_settle(cr)
 	# work against its holder there, then it falls: partly your doing
-	inf.touch(cr, "rust", "concord", "Sabotage run")
-	_sov_conquer(cr, "rust")
+	inf.touch(cr, "vharr", "concord", "Sabotage run")
+	_sov_conquer(cr, "vharr")
 	ok(inf.st().flips.size() == 1 and str(inf.st().flips[0].kind) == "taken", "a system taken after your work there is recorded")
 	var line: String = inf.flips(5)[0] if not inf.flips(5).is_empty() else ""
-	ok("Crossroads" in line and "Sabotage run" in line and "Rustbanner" in line, "the Factions window names it and how: %s" % line)
+	ok("Crossroads" in line and "Sabotage run" in line and "Vharr" in line, "the Factions window names it and how: %s" % line)
 	# the law countdown
 	var eta: float = sim.law_eta(cr)
 	ok(eta > 3000.0 and eta <= sim.SOV_HOLD + 1.0, "under occupation the law changes in about an hour (%d min)" % int(eta / 60.0))
 	ok("law in about" in g.ui.w_galaxy.sovereign_text(cr), "the map panel says when: %s" % g.ui.w_galaxy.sovereign_text(cr))
-	s.contested[k] = {"att": "concord", "def": "rust", "s": 10.0, "from": 0, "t": 0.0}
+	s.contested[k] = {"att": "concord", "def": "vharr", "s": 10.0, "from": 0, "t": 0.0}
 	ok(sim.law_eta(cr) == -2.0 and "clock stopped" in g.ui.w_galaxy.sovereign_text(cr), "the clock stops while the legal owner fights for it")
 	s.contested.erase(k)
 	ok(sim.law_eta(g.db.system_by_key("highbank")) == -1.0, "an unoccupied system has no law clock")
-	inf.touch(cr, "rust", "concord", "Patrol")
+	inf.touch(cr, "vharr", "concord", "Patrol")
 	var mins := 0
 	var warned_at := -1.0
 	while g.galaxy.sovereign(cr) == "concord" and mins < 120:
@@ -3162,7 +3215,7 @@ func test_show_why():
 			warned_at = sim.law_eta(cr)
 		mins += 1
 	ok(warned_at >= 0.0 and warned_at <= sim.LAW_WARN, "the handover is announced about %d min ahead (%.0f s)" % [int(sim.LAW_WARN / 60.0), warned_at])
-	ok(g.galaxy.sovereign(cr) == "rust" and not sim._law_warned().has(k), "then the law changes and the warning clears")
+	ok(g.galaxy.sovereign(cr) == "vharr" and not sim._law_warned().has(k), "then the law changes and the warning clears")
 	ok(str(inf.st().flips.back().kind) == "law" and "Patrol" in inf.flips(1)[0], "a law handover after your pacification work is yours too: %s" % inf.flips(1)[0])
 	# conflict warnings say why
 	t.fresh()
@@ -3255,13 +3308,14 @@ func test_news():
 	t.fresh()
 	nw = g.news
 	g.galaxy.state().rel_t = float(g.galaxy.state().get("rel_t", 0.0))
-	g.diplomacy._rel_change("concord", "rust", g.diplomacy.rel("concord", "rust"), "war", "Test war.", true)
+	g.diplomacy._rel_change("concord", "vharr", g.diplomacy.rel("concord", "vharr"), "ceasefire", "Test truce.", true)
+	g.diplomacy._rel_change("concord", "vharr", g.diplomacy.rel("concord", "vharr"), "war", "Test war.", true)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 9
 	g.conflicts.plan_blockade("concord", rng, true)
 	var cr: int = g.db.system_by_key("crossroads")
 	_sov_settle(cr)
-	_sov_conquer(cr, "rust")
+	_sov_conquer(cr, "vharr")
 	_news_wait(3600.0)
 	for x in nw.st().items:
 		for si in x.sis:
@@ -3421,9 +3475,9 @@ func test_people():
 	var holt: String = pp.name_of("holt")
 	for i in range(pp.OUST_LOSSES):
 		_sov_settle(cr)
-		_sov_conquer(cr, "rust")
+		_sov_conquer(cr, "vharr")
 	var terr: Array = (nw.st().items as Array).filter(func(x): return str(x.kind) == "territory" and x.has("who"))
-	ok(not terr.is_empty() and str(terr[0].who) == "teague", "a conquest names the winning admiral: %s" % (str(terr[0].get("who_name", "")) if not terr.is_empty() else "none"))
+	ok(not terr.is_empty() and str(terr[0].who) == g.people.admiral_of("vharr"), "a conquest names the winning admiral: %s" % (str(terr[0].get("who_name", "")) if not terr.is_empty() else "none"))
 	ok(pp.name_of("holt") != holt and (pp.rec("holt").past as Array).has(holt), "after %d lost systems %s is replaced by %s" % [pp.OUST_LOSSES, holt, pp.name_of("holt")])
 	var ousted: Array = (nw.st().hist as Array).filter(func(x): return str(x.kind) == "people" and holt in str(x.text))
 	ok(ousted.size() == 1, "the change of command is in the history log: %s" % (str(ousted[0].text) if not ousted.is_empty() else "none"))
@@ -3549,7 +3603,6 @@ func test_loyalty_jobs():
 	c.offers = []
 	cj.st().posted = {}
 	var r: Dictionary = g.diplomacy.rel("concord", "rust")
-	r.state = "tension"
 	r.tension = 50.0
 	cj.sync()
 	var env := {}
@@ -3560,7 +3613,7 @@ func test_loyalty_jobs():
 				env = o
 			elif str(o.role) == "proof":
 				prf = o
-	ok(not env.is_empty() and not prf.is_empty(), "Concord-Clan rivalry posts an envoy and a proof job")
+	ok(not env.is_empty() and not prf.is_empty(), "the uneasy peace posts an envoy and a proof job")
 	if not env.is_empty():
 		ok(g.reputation.rival_of(env) == "" and "tension down" in g.influence.sway_text(env, ""), "the envoy hurts nobody: %s" % g.influence.sway_text(env, ""))
 		g.economy.accept(int(env.id))
@@ -3570,7 +3623,7 @@ func test_loyalty_jobs():
 	if not prf.is_empty():
 		g.economy.accept(int(prf.id))
 		g.economy.complete(prf)
-		ok(float(r.tension) > t1 and g.reputation.rival_of(prf) != "", "carrying proof raises it (%.1f) and works against the other side" % float(r.tension))
+		ok(float(r.tension) > t1 and str(prf.get("foe", "")) == g.conflicts.PIRATES, "carrying proof raises it (%.1f), with pirates after you, not the other side" % float(r.tension))
 	# a war: an envoy adds weariness too
 	c.offers = []
 	cj.st().posted = {}

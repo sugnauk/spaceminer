@@ -33,8 +33,8 @@ func late():
 		i = sv.nearest_block(h, game.S.player)
 	sv.beam_on = true
 	sv.cut_id = str(h.id)
-	sv.cut_block = i
 	sv.beam_to = sv.block_pos(h, i)
+	sv.jet.show_at(sv.beam_to)
 
 func _initialize():
 	var a := OS.get_cmdline_user_args()

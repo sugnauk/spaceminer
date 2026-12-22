@@ -187,7 +187,7 @@ func make_ace(s: Dictionary):
 	stats.aces = int(stats.aces) + 1
 	if not g.smoke:
 		g.float_text(s.p + Vector2(0, -34), "ACE: " + str(s.ace).to_upper(), Color("#ff9a4a"))
-	g.notify("Ace pilot %s is flying with the %s" % [str(s.ace), str(g.factions.def(str(s.fac)).get("short", s.fac))], Color("#ff9a4a"))
+	g.notify("Ace pilot %s is flying with the %s" % [str(s.ace), {"Pirate": "pirates"}.get(g.combat.whose(s), g.combat.whose(s))], Color("#ff9a4a"))
 
 func turn_k(s: Dictionary) -> float:
 	return ACE_TURN if s.has("ace") else 1.0

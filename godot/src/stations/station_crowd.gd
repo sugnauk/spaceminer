@@ -834,17 +834,22 @@ func draw(v, f: int):
 		var order: float = room.char_order(p)
 		var mv: bool = n.moving and str(n.state) == "walk"
 		var sit: bool = str(n.state) == "act" and not n.spot.is_empty() and str(n.spot.kind) == "sit"
-		var bz: float = z + (room.bounce(n.walk, true) if mv else nod(n))
+		var walk := float(n.walk)
+		var k: float = room._stair_k(p) if mv and sin(float(n.face)) > 0.3 else -1.0
+		if k >= 0.0:                    # down a flight: feet on its treads
+			z += Gait.down_lift(k)
+			walk = Gait.down_dist(k)
+		var bz: float = z + (room.bounce(walk, true) if mv else nod(n))
 		var face: float = n.face
 		match str(n.style):
 			"guard" when guard_model != "" or int(n.id) % 5 < 2:      # some in full armour, the rest in uniform
-				v.put(room.frame(guard_model if guard_model != "" else "vx_chr_guard", n.walk, mv), p, face, 1.0, room.tint(room.HALL_SLOT), bz, order)
+				v.put(room.frame(guard_model if guard_model != "" else "vx_chr_guard", walk, mv), p, face, 1.0, room.tint(room.HALL_SLOT), bz, order)
 			"oruun":
-				Oruun.put(v, n.look, Oruun.pose(float(n.walk), mv, sit), p, face, bz, order, SIT_DROP)
+				Oruun.put(v, n.look, Oruun.pose(walk, mv, sit), p, face, bz, order, SIT_DROP)
 			"human" when str(n.look.helmet) != "":
-				_draw_suited(v, n, p, face, bz, order, mv, sit)
+				_draw_suited(v, n, p, face, bz, order, mv, sit, walk)
 			_:
-				Folk.draw(v, n.folk, p, face, z if mv else z + nod(n), order, float(n.walk), mv, _hands(n, mv), "sit" if sit else "", _gaze(n, mv))
+				Folk.draw(v, n.folk, p, face, z if mv else z + nod(n), order, walk, mv, _hands(n, mv), "sit" if sit else "", _gaze(n, mv))
 		if str(n.bot) != "":
 			var bp: Vector2 = n.bot_p
 			if str(n.bot) == GLIMMER:
@@ -885,9 +890,9 @@ func _gaze(n: Dictionary, mv: bool) -> float:
 
 ## Sealed up for space: a helmet and a suit over the flight suit, in the
 ## station's colours.
-func _draw_suited(v, n: Dictionary, p: Vector2, face: float, bz: float, order: float, mv: bool, sit: bool):
+func _draw_suited(v, n: Dictionary, p: Vector2, face: float, bz: float, order: float, mv: bool, sit: bool, walk: float):
 	var lk: Dictionary = n.look
-	var pose := "sit" if sit else (Gait.pose(float(n.walk), true) if mv else "idle")
+	var pose := "sit" if sit else (Gait.pose(walk, true) if mv else "idle")
 	var hz: float = bz - (SIT_DROP if sit else 0.0)
 	var tn: Color = room.tint(int(lk.torso_col))
 	v.put("vx_chr_body_" + pose, p, face, 1.0, room.tint(int(lk.suit)), bz, order)

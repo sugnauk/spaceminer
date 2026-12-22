@@ -13,6 +13,7 @@ const Style := preload("res://src/ui/ui_style.gd")
 const Kit := preload("res://src/ui/ui_kit.gd")
 const Routes := preload("res://src/ui/routes.gd")
 const Page := preload("res://src/ui/page_kit.gd")
+const Law := preload("res://src/ui/law_kit.gd")
 
 var ui
 var g
@@ -492,68 +493,29 @@ func _hm(t: float) -> String:
 ## Security office kiosk is this page with Pay and Turn in switched on.
 func build_law(body: VBoxContainer):
 	var law = g.law
-	if law.in_prison():
-		body.add_child(ui.header("Prison"))
-		body.add_child(ui.wrap_lbl(str(law.hud_text()) if law.has_method("hud_text") else "You are serving a sentence.", 8, Style.BAD, _w()))
-	body.add_child(ui.header("Record"))
-	var lw: int = law.max_wanted()
-	var owed := 0.0
-	for k in law.st().fines:
-		owed += float(law.st().fines[k].amount)
-	body.add_child(Page.tiles(ui, [["CRIME", "%d of 5" % lw, float(lw) / 5.0, Style.BAD if lw > 0 else Style.GOOD],
-		["FINES", g.fmt(owed) + " CR", -1.0, Style.GOLD if owed > 0.0 else Style.DIM],
-		["BOUNTY ON YOU", g.fmt(law.bounty_on_you()) + " CR", -1.0, Style.BAD if law.bounty_on_you() > 0.0 else Style.DIM],
-		["SENTENCES", str(int(law.st().served)), -1.0, Style.TEXT], ["ESCAPES", str(int(law.st().escapes)), -1.0, Style.TEXT]], 130.0))
-	var any := false
-	for k in law.st().wanted:
-		any = true
-		body.add_child(ui.lbl("Wanted %d in %s" % [int(law.st().wanted[k]), g.galaxy.sys(int(k)).name], 8, Style.BAD))
-	for k in law.st().fines:
-		any = true
-		body.add_child(ui.lbl("Fines %s CR in %s (paid when you dock there)" % [g.fmt(float(law.st().fines[k].amount)), g.galaxy.sys(int(k)).name], 8, Style.GOLD))
-	# 6.4: faction-wide records, and reports on their way
-	for ln in law.wide_lines():
-		any = true
-		body.add_child(ui.wrap_lbl(str(ln[0]), 8, Style.BAD if ln[1] else Style.GOLD, _w()))
-	if law.response_left() >= 0.0:
-		body.add_child(ui.lbl("%s on the way: %d s" % [law.responder_name(law.here()), int(ceil(law.response_left()))], 8, Style.BAD))
-	if not any:
-		body.add_child(ui.lbl("Clean record.", 8, Style.GOOD))
-	if law.bounty_on_you() > 0.0:
-		body.add_child(ui.lbl("Bounty on your head: %s CR. Hunters will come." % g.fmt(law.bounty_on_you()), 8, Style.BAD))
-	if g.get("authority") != null:
-		# galaxy 6.1: whose law you are under here and what it costs
-		var si: int = g.db.system_of(int(g.S.current))
-		body.add_child(ui.header("Local law: %s" % g.authority.name_of(si)))
-		body.add_child(ui.wrap_lbl(str(g.authority.of(si).get("line", "")), 8, Style.DIM, _w()))
-		body.add_child(ui.lbl("Banned goods: %s" % g.authority.goods_text(si), 8, Style.TEXT))
-		# 6.2: how well this law is watched here
-		body.add_child(ui.wrap_lbl("Security: %s" % g.authority.security_text(si), 8, Style.TEXT, _w()))
-		# 6.3: what that means for you, from your standing and record
-		body.add_child(ui.wrap_lbl("Danger to you: %s" % g.authority.danger_text(si), 8, g.authority.danger_col(si), _w()))
-		var why := str(g.authority.post_of(si).get("why", ""))
-		if why != "":
-			body.add_child(ui.wrap_lbl(why + ".", 8, Style.DIM, _w()))
-		var fl := Page.flow()
-		for row in g.authority.law_rows(si):
-			var pen := str(row[1])
-			fl.add_child(Page.chip(ui, "%s: %s" % [str(row[0]), pen], Style.GOOD if pen == "Legal" else (Style.BAD if pen.begins_with("Wanted") else Style.GOLD)))
-		body.add_child(fl)
-	var cb = g.contraband
-	if cb != null and cb.total() > 0:
-		body.add_child(ui.header("Contraband"))
-		for where in ["hold", "hidden", "ghost"]:
-			for k in cb.st()[where]:
-				body.add_child(ui.lbl("%s x%d  (%s)%s" % [str(cb.GOODS[k].name), int(cb.st()[where][k]), {"hidden": "shielded", "ghost": "hidden hold"}.get(where, "open hold"),
-					"  illegal here" if cb.illegal_here(k) else "  legal here"], 8, Style.BAD if cb.illegal_here(k) else Style.TEXT))
-		body.add_child(ui.lbl("Sell at a black market: Gallows Rock or a Clan station.", 8, Style.DIM))
-	_smuggling(body)
-	body.add_child(ui.header("Settle up"))
-	body.add_child(ui.wrap_lbl("Pay fines, settle warrants and check your standing in person at a Security office on any exchange concourse.", 8, Style.DIM, _w()))
-	if g.exchange != null:
-		var rb: Button = ui.btn("Route to the Security office", func(): g.exchange.route_to("law"); ui.close(), g.exchange.can_buy(), "", 8)
+	var si: int = law.here()
+	body.add_child(Law.sheet(g, _w()))
+	if not law.in_prison() and (law.record_total() > 0.0 or law.max_wanted() > 0) and g.exchange != null:
+		var rb: Button = ui.btn("Route to the Security office", func(): g.exchange.route_to("law"); ui.close(), g.exchange.can_buy(), "Pay fines, settle warrants or turn yourself in", 8)
 		rb.add_theme_color_override("font_color", Style.CYAN)
 		body.add_child(_left(rb))
+	Law.cases(g, body)
+	var cb = g.contraband
+	if cb != null and cb.total() > 0:
+		body.add_child(ui.header("Contraband aboard"))
+		var gr := Page.grid(ui, 330.0, 3)
+		for where in ["hold", "hidden", "ghost"]:
+			for k in cb.st()[where]:
+				var bad: bool = cb.illegal_here(k)
+				gr.add_child(Page.card(ui, Page.cell_w(gr), {"icon": "crate", "col": Color(cb.GOODS[k].col), "title": "%s ×%d" % [str(cb.GOODS[k].name), int(cb.st()[where][k])],
+					"tag": "BANNED HERE" if bad else "LEGAL HERE", "tag_col": Style.BAD if bad else Style.GOOD,
+					"sub": {"hidden": "Shielded compartment: most scans miss it", "ghost": "Hidden hold: most scans miss it"}.get(where, "Open hold: any scan finds it")}))
+		body.add_child(gr)
+		body.add_child(ui.lbl("Sells at a black market: Gallows Rock or a Clan station.", 8, Style.DIM))
+	if g.get("authority") != null:
+		Law.code(g, body, si)
+	Law.history(g, body)
+	_smuggling(body)
 	body.add_child(_left(ui.btn("Reputation and faction ranks", func():
 		if ui.dip_ui != null:
 			ui.dip_ui.page = "rep"

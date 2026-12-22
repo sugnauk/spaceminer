@@ -159,6 +159,10 @@ func name_of(id: String) -> String:
 	var again := n / names.size()
 	return str(names[n % names.size()]) + ("" if again == 0 else " " + "I".repeat(again + 1) if again < 3 else " %d" % (again + 1))
 
+## The ones the maps may name: not one you are searching for (war_jobs.gd).
+func known_in(si: int) -> Array:
+	return in_system(si).filter(func(m): return not g.wjobs.hidden(str(m.id)))
+
 func in_system(si: int) -> Array:
 	return all().filter(func(m): return int(m.si) == si)
 
@@ -261,6 +265,10 @@ func refusal(m: Dictionary) -> String:
 			return "You are fighting %s" % str(m.name)
 		if bool(f[0].joined):
 			return ""          # its captain has no time for old grudges
+	if g.story.guest(str(m.id)):
+		return ""              # someone aboard has given their word for you
+	if g.wjobs.spying(str(m.id)):
+		return "%s has seen you" % str(m.name)
 	if g.reputation.hostile(str(m.fac)):
 		return "%s won't let you aboard (Hostile)" % g.reputation.name_of(str(m.fac))
 	return ""
@@ -310,7 +318,7 @@ func strategy(offline := false):
 	var now: float = g.news.now()
 	_build()
 	for f in FLEETS:
-		if not s.ship.has(f) or s.lost.has("ship:" + f) or not g.msiege.fight("ship:" + f).is_empty():
+		if not s.ship.has(f) or s.lost.has("ship:" + f) or not g.msiege.fight("ship:" + f).is_empty() or g.wjobs.hunted("ship:" + f):
 			continue
 		var cur := int(s.ship[f].si)
 		var mine: Array = g.gsim.systems_of(f)
@@ -385,6 +393,8 @@ func war_k(f: String) -> float:
 	for kind in WEAK:
 		if st().lost.has(kind + ":" + f):
 			k *= float(WEAK[kind])
+	if g.wjobs.quiet("base:" + f):
+		k *= g.wjobs.QUIET_K
 	return k
 
 ## The shipyards at work: slower for a faction with little left.
@@ -440,7 +450,7 @@ func step(dt: float):
 		if d < HAIL_R and not hailed.has(id):
 			hailed[id] = true
 			g.comms.say(str(m.name), str(m.sub).to_upper(), str((WARNS if foe else HAILS)[m.fac]), g.factions.color(str(m.fac)), foe)
-		if foe and d < GUN_R and not m.war:
+		if foe and d < GUN_R and not m.war and not g.wjobs.quiet(id) and not g.wjobs.blind(m, pl):
 			close = true
 			warm += dt
 			if warm > GRACE:
@@ -464,6 +474,15 @@ func _guns(m: Dictionary, dt: float):
 	if not g.smoke:
 		g.audio.play("sw_cannon", a, -3.0)
 
+## Its guns fire at ship `id`, for `hit` of its hull and shields (war_jobs.gd).
+func shell(m: Dictionary, at: Vector2, id: int, hit: float):
+	var bl: Array = layout(str(m.model)).blink
+	var q: Array = bl[rng.randi() % bl.size()]
+	var a: Vector2 = m.p + Vector2(q[0], q[1])
+	shots.append({"a": a, "b": at, "t": 0.0, "dur": clampf(a.distance_to(at) / (SHELL_V * 2.2), 0.4, 1.6), "fac": str(m.fac), "ship": id, "hit": hit})
+	if not g.smoke:
+		g.audio.play("sw_cannon", a, -6.0)
+
 func _step_shots(dt: float):
 	var keep: Array = []
 	for m in shots:
@@ -474,6 +493,12 @@ func _step_shots(dt: float):
 		if not g.smoke:
 			g.blasts.add(m.b, SHELL_BLAST, 0.0, 6.0)
 			g.audio.play("explode", m.b, -8.0)
+		if m.has("ship"):
+			var wi := int(g.S.current)
+			var s: Dictionary = g.combat.find(g.S.worlds[wi], int(m.ship))
+			if not s.is_empty() and g.combat.hit(wi, s, (g.combat.hp_cap(s) + g.combat.sh_cap(s)) * float(m.hit)):
+				g.combat.destroy(wi, s)
+			continue
 		if not g.combat.flag_down() and (g.S.player as Vector2).distance_to(m.b) < SHELL_BLAST + 12.0:
 			g.pilot.take_hit((g.combat.flag_max() + g.pilot.shield_max()) * SHELL_HIT, m.a, str(m.fac))
 	shots = keep

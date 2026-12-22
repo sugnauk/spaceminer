@@ -35,7 +35,7 @@ const JOBS := {
 	"pilot": {"torso": "racer", "legs": "track", "heads": ["comms", "comms2", "violet"]},
 }
 ## Shops an Oruun may keep in a human station, and what they wear there.
-const SHOPS := {"cafe": "cook", "decor": "clerk", "pharmacy": "medic", "food2": "cook", "helmets": "clerk", "noodles": "cook", "outfit2": "fitter", "bots": "fitter", "threads": "clerk", "systems": "fitter"}
+const SHOPS := {"cafe": "cook", "decor": "clerk", "pharmacy": "medic", "food2": "medic", "helmets": "clerk", "noodles": "cook", "outfit2": "fitter", "bots": "fitter", "threads": "clerk", "systems": "fitter"}
 const SHOP_SHARE := 0.05        # stations with fewer Oruun than this in the crowd have none behind a counter
 const SHOP_MOST := 3
 

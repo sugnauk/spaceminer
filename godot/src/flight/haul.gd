@@ -570,7 +570,7 @@ func dev_demo(mode: String):
 		g.merc.st().jobs.append(j)
 		a.mark = 7777
 		return
-	var o: Dictionary = g.combat.spawn(wi, "rust", "corvette", at + Vector2(-190, -30))
+	var o: Dictionary = g.combat.spawn_pirate(wi, "corvette", at + Vector2(-190, -30))
 	o.model = "vx_rust_hauler" if g.vworld != null and g.vworld.layer.has_sprite("vx_rust_hauler") else ""
 	if str(o.model) == "":
 		o.erase("model")

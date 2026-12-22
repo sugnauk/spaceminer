@@ -86,7 +86,7 @@ func kind_of(n: Node) -> String:
 	var path := s.resource_path if s != null else ""
 	if path.ends_with("planets/surface.gd"):
 		return "surface"
-	if path.ends_with("stations/derelict.gd"):
+	if path.ends_with("stations/derelict.gd") or path.ends_with("stations/warbase_raid.gd"):
 		return "derelict"
 	if path.ends_with("stations/exchange.gd") or path.ends_with("stations/station_deck.gd") or path.ends_with("stations/oruun_deck.gd"):
 		return "exchange"      # shares its map with the hangar below
@@ -137,7 +137,7 @@ func current() -> Dictionary:
 		"derelict":
 			info = _one(n, "derelict", func(): return _tiles_floor(n))
 			var ship: bool = n.get("ship_mode") == true
-			info.title = "BOARDED SHIP" if ship else "DERELICT"
+			info.title = "BOARDED SHIP" if ship else (str(n.mission.site).to_upper() if n.get("raised") == true else "DERELICT")
 			info.sub = "Mapped as you explore"
 			info.fog = true
 		"surface":
@@ -426,8 +426,8 @@ func _hangar(n: Node, ship_only: bool) -> Dictionary:
 				"col": Color("#8fe07a") if bi == int(n.bay) else Color("#e1cf82"), "minor": bi != int(n.bay)})
 		for s in n.solids:
 			r.fill(s, 3)
-		var lp: Vector2 = n.LIFT_P * T
-		pois.append({"p": lp, "kind": "lift", "to": "lobby", "name": "Lift to the concourse", "tag": "L1"})
+		for l in n.lifts:
+			pois.append({"p": l.front(), "kind": "lift", "to": "lobby", "name": "Lift to the concourse", "tag": "L1"})
 	if ship != null:
 		# the ship's walkable deck rows, its ramp, and its rooms by kind
 		var rows: Array = ship.rows
@@ -529,14 +529,16 @@ func _tiles_floor(n: Node) -> Dictionary:
 	for i in range((n.rooms as Array).size()):
 		var ri: Rect2i = n.rooms[i]
 		var nm := ""
-		if i == int(n.start_room):
+		if n.get("raised") == true:
+			nm = str(n.plan.rooms[i].kind)        # a war base: its places have names
+		elif i == int(n.start_room):
 			nm = "Airlock"
 		elif ship and (n.get("hold_rooms") as Array).has(i):
 			nm = "Hold"
 		elif ship and i == int(n.goal_room):
 			nm = "Bridge"
 		rooms.append({"r": Rect2(Vector2(ri.position) * T, Vector2(ri.size) * T), "name": nm, "sub": "", "col": Color("#56d8ff"), "minor": nm == ""})
-	var pois: Array = [{"p": n.exit_p, "kind": "exit", "name": "Airlock (leave)"}]
+	var pois: Array = [{"p": n.exit_p, "kind": "exit", "name": "Way out" if n.get("raised") == true else "Airlock (leave)"}]
 	var ob: Dictionary = n.get("objective") if n.get("objective") is Dictionary else {}
 	if ob.has("p") and str(ob.get("kind", "none")) != "none":
 		pois.append({"p": ob.p, "kind": "objective", "name": "Objective", "live": true})

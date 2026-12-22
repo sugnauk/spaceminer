@@ -26,7 +26,7 @@ const SiteDark := preload("res://src/stations/site_dark.gd")
 const SiteFurnish := preload("res://src/stations/site_furnish.gd")
 const T := 24.0
 const V := 1.5
-const LOOKS := {"derelict": "ds", "facility": "fc", "bunker": "bk", "cave": "cv", "prison": "cv", "outpost": "op", "lab": "lb"}
+const LOOKS := {"derelict": "ds", "facility": "fc", "bunker": "bk", "cave": "cv", "prison": "cv", "outpost": "op", "lab": "lb", "citadel": "fc", "hive": "cv", "pit": "cv"}
 const TOP := 28                 # a mass tile's top, in voxels
 const RISE := {                 # height of the mass by distance from the floor (voxels)
 	"ds": [13, 13, 19], "fc": [13, 17, 17, 21, 21], "bk": [13, 18, 22, 25, 26], "cv": [14, 20, 25, 27, 27], "op": [12, 16, 21, 24, 26], "lb": [13, 18, 18], "sh": [14, 17, 13]}
@@ -86,6 +86,9 @@ func _init(site):
 	elif look != "":
 		prison = str(s.plan.theme) == "prison"
 		_mass()
+		if s.raised:
+			_casts()
+			return              # a war base brings its own decks and columns (warbase_raid.gd)
 		if look != "lb":
 			if not prison:
 				_isles()
@@ -301,6 +304,8 @@ func _isle(c: Rect2i):
 
 ## How far a point stands above the floor (world units).
 func rise(p: Vector2) -> float:
+	if s.raised:
+		return s.floor_rise(p)
 	for r: Rect2 in isles:
 		if r.grow(RAMP).has_point(p):
 			var out := maxf(maxf(r.position.x - p.x, p.x - r.end.x), maxf(r.position.y - p.y, p.y - r.end.y))
@@ -536,7 +541,7 @@ func _cast(nm: String, p: Vector2):
 
 ## The layers this draws on, under the voxels: call once both are in place.
 func attach(world: Node2D, vox: Node2D, root: Node):
-	vox.rise = rise if not isles.is_empty() else Callable()
+	vox.rise = rise if s.raised or not isles.is_empty() else Callable()
 	shade = Node2D.new()
 	live = Node2D.new()
 	var b := _mesh()

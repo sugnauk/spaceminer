@@ -41,10 +41,13 @@ PEOPLE = {
     # --- the Rustbanner Clans
     "vosk": dict(name="High Banner Grenna Vosk", role="leader", side="rust", home="clan_hold", title="High Banner of the Clans",
                  line="Won the banner in a duel at Bannerhold. Pays debts, collects them, and enjoys both."),
-    "teague": dict(name="Warmaster Halvard Teague", role="admiral", side="rust", home="anvil", title="Warmaster",
-                   line="Leads the Clan raiding fleets out of Smeltgate. Loud, lucky and hard to replace."),
+    "haldane": dict(name="Warmaster Bryn Haldane", role="admiral", side="rust", home="anvil", title="Warmaster",
+                    line="Commands the Clan fleets out of Smeltgate and points them at the Swarm. Took the post when the war council threw Teague out of it."),
     "kell": dict(name="Forgemistress Ada Kell", role="leader", side="rust", home="foundry", title="Forgemistress of the Keelyard",
                  line="Every Clan hull plate passes her inspection. Cut her supply and she sends the Warmaster."),
+    # an outcast: he answers to nobody, so his standing with you is his own
+    "teague": dict(name="Halvard Teague", role="leader", side="", home="ember", title="Captain of the outcasts",
+                   line="Was Warmaster until he asked the clans for a war with the Concord. They struck his banner; he took the Red Anvil and forty hulls and left."),
     # --- the Vharr Swarm
     "voice": dict(name="The Thousandth Voice", role="leader", side="vharr", home="vharr_hive", title="Voice of the Hive",
                   line="What the Swarm calls its mind. Heard only in intercepts, and never twice the same."),
@@ -108,7 +111,8 @@ PEOPLE = {
 SUCCESSORS = {
     "sorrel": ["Archivist Maren Holloway", "Archivist Tobias Renn"],
     "concord": ["Admiral Petra Lindqvist", "Admiral Matthias Ober", "Admiral Celine Darrow", "Admiral Ruben Achterberg"],
-    "rust": ["Warmaster Bryn Haldane", "Warmaster Osk Rennick", "Warmaster Tova Grieve", "Warmaster Jory Blackmoor"],
+    "teague": ["Osk Rennick", "Hild Corrow"],
+    "rust": ["Warmaster Ragna Thole", "Warmaster Eskil Varn", "Warmaster Tova Grieve", "Warmaster Jory Blackmoor"],
     "vharr": ["Brood-Marshal Thexa", "Brood-Marshal Ussk", "Brood-Marshal Kiriv", "Brood-Marshal Vael"],
     "marr": ["Corso Lund", "Petra Vane", "Hollis Grey"],
 }

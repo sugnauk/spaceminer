@@ -22,7 +22,7 @@ const DEFS := [
 		"floor": -100.0, "ceil": -16.0, "sells": false},
 	{"key": "rust", "name": "Rustbanner Clans", "short": "Rustbanner", "role": "Neutral", "start": 0.0,
 		"col": Color("#8a9a3c"), "dark": Color("#3a2c18"), "glow": Color("#4dff9a"),
-		"desc": "Human salvagers and haulers. They buy scrap and ore, sell salvage and mercenaries, and raid those who cross them.",
+		"desc": "Human salvagers and haulers who live by their own, looser law and take no side but their own. They don't fight the Concord, and they don't take its orders either. They buy scrap and ore, sell salvage and mercenaries, and defend what is theirs against the Vharr.",
 		"floor": -100.0, "ceil": 100.0, "sells": true},
 	{"key": "concord", "name": "Aurelian Concord", "short": "Concord", "role": "Friendly", "start": 20.0,
 		"col": Color("#e8dcc0"), "dark": Color("#6b5424"), "glow": Color("#3ee8d8"),

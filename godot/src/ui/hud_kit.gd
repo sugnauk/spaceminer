@@ -144,52 +144,91 @@ class PromptLine extends VBoxContainer:
 			var cb: Callable = it[2] if it.size() > 2 and it[2] is Callable else Callable()
 			row.add_child(PromptItem.new(ui, str(it[0]), str(it[1]), cb))
 
-## Crimestat chip: CRIME and five pips (wanted level), with an optional note
-## (fines, bounty, prison time). Hidden at zero.
+## Crimestat chip: a badge per wanted level with an optional note (fines,
+## bounty, prison time), and under it any clock that is running (police on the
+## way, hunters). Hidden at zero. law_kit.gd feed_chip() fills it.
 class CrimeChip extends PanelContainer:
-	var pips: Array = []
+	var ui
+	var badges: Array = []
 	var note: Label
+	var live_row: HBoxContainer
+	var live_sig := ""
 	var level := -1
 
-	func _init(ui):
+	func _init(owner_ui):
+		ui = owner_ui
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_theme_stylebox_override("panel", Kit.neon_box(Style.BAD, true, 0.7, 7.0))
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", 1)
+		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(v)
 		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 3)
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.add_theme_constant_override("separation", 2)
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(row)
-		var l := Kit.caps(ui, "CRIME", Style.DIM)
-		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_child(l)
-		row.add_child(_gap(5))
+		v.add_child(row)
 		for i in range(5):
-			var p := ColorRect.new()
-			p.custom_minimum_size = Vector2(10, 10)
+			var p := Style.icon_rect("badge", 1)
+			p.custom_minimum_size = Vector2(17, 17)
 			p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			row.add_child(p)
-			pips.append(p)
-		note = ui.lbl("", 8, Style.BAD.lerp(Color.WHITE, 0.3))
+			badges.append(p)
+		note = ui.lbl("", 8, Style.TEXT)
+		if ui.ui_bold != null:
+			note.add_theme_font_override("font", ui.ui_bold)
 		note.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_child(_gap(4))
+		var gap := Control.new()
+		gap.custom_minimum_size.x = 4
+		gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(gap)
 		row.add_child(note)
+		live_row = HBoxContainer.new()
+		live_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		live_row.add_theme_constant_override("separation", 12)
+		live_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		live_row.hide()
+		v.add_child(live_row)
 		set_level(0, "")
-
-	func _gap(w: float) -> Control:
-		var c := Control.new()
-		c.custom_minimum_size.x = w
-		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		return c
 
 	func set_level(n: int, extra: String):
 		visible = n > 0 or extra != ""
 		if n != level:
 			level = n
-			for i in range(pips.size()):
-				(pips[i] as ColorRect).color = Style.BAD if i < n else Color(0.24, 0.28, 0.34, 0.9)
+			var c: Color = Style.BAD if n >= 2 else (Style.WARN if n == 1 else Style.GOLD)
+			add_theme_stylebox_override("panel", Kit.neon_box(c, true, 0.7, 7.0))
+			for i in range(badges.size()):
+				var r: TextureRect = badges[i]
+				r.texture = Style.icon("badge", c if i < n else Style.STEEL, 2)
+				r.modulate = Color.WHITE if i < n else Color(1, 1, 1, 0.35)
 		if note.text != extra:
 			note.text = extra
 		note.visible = extra != ""
+
+	## Running clocks: [[icon, text, colour], ...].
+	func set_live(items: Array):
+		if not items.is_empty():
+			visible = true
+		live_row.visible = not items.is_empty()
+		var sig := "|".join(items.map(func(i): return str(i[0])))
+		if sig != live_sig:
+			live_sig = sig
+			for c in live_row.get_children():
+				live_row.remove_child(c)
+				c.queue_free()
+			for it in items:
+				var h := HBoxContainer.new()
+				h.add_theme_constant_override("separation", 4)
+				h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				var ic := Style.icon_rect(str(it[0]), 1, it[2])
+				ic.custom_minimum_size = Vector2(16, 16)
+				ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+				h.add_child(ic)
+				h.add_child(ui.lbl("", 8, (it[2] as Color).lerp(Color.WHITE, 0.3)))
+				live_row.add_child(h)
+		for i in range(items.size()):
+			var l: Label = live_row.get_child(i).get_child(1)
+			if l.text != str(items[i][1]):
+				l.text = str(items[i][1])
 
 ## One card frame for the big moments, in four variants:
 ## danger (ship destroyed, out of fuel, prison), reward (level-up, recipe,
@@ -347,7 +386,7 @@ class Icons:
 			"stamina":
 				ci.draw_colored_polygon(PackedVector2Array([c + Vector2(s * 0.25, -s * 0.9), c + Vector2(-s * 0.55, s * 0.15), c + Vector2(-s * 0.05, s * 0.15)]), col)
 				ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-s * 0.25, s * 0.9), c + Vector2(s * 0.55, -s * 0.15), c + Vector2(s * 0.05, -s * 0.15)]), col)
-			"medpen":
+			"medpen", "stim":
 				var ax := Vector2(0.707, -0.707)
 				var nx := Vector2(0.707, 0.707)
 				ci.draw_line(c - ax * s * 0.95, c - ax * s * 0.5, col.lightened(0.6), w)

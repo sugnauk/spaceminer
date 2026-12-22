@@ -87,6 +87,7 @@ Steering and the hold buttons work at the same time, so you can fly with one thu
 | `godot/src/` | One module per system (rocks, ship, fleet, industry, economy, progress, save, art, audio, UI, tests); see `godot/README.md` |
 | `tools/content.py` | Generates and validates `godot/content.json` (resources, equipment, hulls, vehicles, plans, planets) |
 | `tools/audio.py` | Synthesizes the sound effects and music stems |
+| `tools/score_epic.py` | Composes the clans' orchestral themes. Orchestra sounds: FluidR3 GM soundfont by Frank Wen (MIT licence) |
 | `tests/fixtures/` | Old save files the test suite upgrades |
 | `DEVELOPMENT_ROADMAP.md` | The original 50 overhaul objectives (a historical record; `CHANGELOG.md` is the current source) |
 

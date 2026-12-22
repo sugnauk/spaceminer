@@ -210,7 +210,7 @@ func spawn_guard(r: Dictionary):
 	var cls: Array = RESCUE_GUARD[tier_of(r)]
 	for i in range(cls.size()):
 		var p: Vector2 = (r.p as Vector2) + Vector2.from_angle(TAU * i / float(cls.size())) * 160.0
-		var o: Dictionary = g.combat.spawn(int(r.wi), "rust", str(cls[i]), p)
+		var o: Dictionary = g.combat.spawn_pirate(int(r.wi), str(cls[i]), p)
 		o.aggro = true
 		o.home = r.p
 	if not cls.is_empty():

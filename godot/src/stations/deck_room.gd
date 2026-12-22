@@ -119,7 +119,7 @@ func build():
 func _add_lift(l: Dictionary):
 	bf = int(l.fl)
 	var p := at(bf, float(l.x), float(l.y))
-	add_prop(str(l.get("model", "vx_int_lift")), p, HALL_SLOT, 0.0, Vector2(40, 22))
+	add_lift_car(p)
 	lifts.append({"p": p, "fl": bf, "to": int(l.to), "dests": [int(l.to)], "label": str(l.get("label", "LIFT")), "sign": str(l.get("sign", "▲▼ LIFT")), "id": str(l.get("id", ""))})
 	lamp(p + Vector2(0, 1.5 * T))
 	glow(p + Vector2(0, T), 56.0, Color(0.35, 0.85, 1.0, 0.32))

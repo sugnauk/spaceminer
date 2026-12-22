@@ -189,6 +189,13 @@ func objectives(o: Dictionary) -> Array:
 			steps = [[go, here], ["Get past the cordon", close], ["Dock at the outpost", false]]
 		"patrol", "plunder", "repair", "satheft":
 			steps = g.sjobs.steps(o, here, go)
+		"supply", "scout", "warbase":
+			steps = g.wjobs.steps(o, here, go)
+		"talk" when o.has("mother"):
+			steps = [[go, here], ["Dock with %s" % str(o.mname), not (o.get("seen", []) as Array).is_empty()]]
+			var left: Array = g.story.stops_aboard(str(o.mother))
+			for sp in g.story.step_def(o).get("stops", []):
+				steps.append(["%s, %s" % [str(sp.name), str(sp.where)], not left.any(func(x): return str(x.key) == str(sp.key))])
 		"aboard":
 			steps = [[go, here], ["Fly to %s and go aboard" % str(o.place), false], ["Do the job and get back to your ship", false]]
 		"land":
