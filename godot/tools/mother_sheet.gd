@@ -1,7 +1,7 @@
 extends SceneTree
-## Dev tool: a mothership (art/voxel/pipeline/motherships.py) through the
+## Dev tool: a mothership or a war base (motherships.py, warbases.py) through the
 ## game's voxel shader.
-##   godot --path godot -s res://tools/mother_sheet.gd -- out.png concord|vharr|rust [zoom] [x] [y] [ships|scale]
+##   godot --path godot -s res://tools/mother_sheet.gd -- out.png mother_concord|mother_vharr|mother_rust|warbase_... [zoom] [x] [y] [ships|scale]
 ## x, y: where to look, in world units from its middle. ships: park a few of
 ## the player's hulls in its harbour. scale: its fleet's titan alongside too. Run under xvfb-run.
 
@@ -27,16 +27,16 @@ func _initialize():
 	world.add_child(layer)
 
 func _sheet(v):
-	var f := arg(1, "concord")
-	var m: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/voxel/vx_mother_%s.json" % f))
+	var f := arg(1, "mother_concord")
+	var m: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/voxel/vx_%s.json" % f))
 	for k in range(int(m.pieces)):
-		v.put("vx_mother_%s_%d" % [f, k], Vector2((k - (float(m.pieces) - 1.0) / 2.0) * float(m.piece), 0), 0.0, 1.0, Color(0, 0, 0, 1), 0.0, -1e6)
+		v.put("vx_%s_%d" % [f, k], Vector2((k - (float(m.pieces) - 1.0) / 2.0) * float(m.piece), 0), 0.0, 1.0, Color(0, 0, 0, 1), 0.0, -1e6)
 	if arg(5, "") == "":
 		return
 	if arg(5, "") == "scale":
-		var t: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/voxel/vx_titan_%s.json" % f))
+		var t: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/voxel/vx_titan_%s.json" % f.get_slice("_", 1)))
 		for k in range(int(t.pieces)):
-			v.put("vx_titan_%s_%d" % [f, k], Vector2((k - (float(t.pieces) - 1.0) / 2.0) * float(t.piece) - 500.0, 980), 0.0, 1.0, Color(0, 0, 0, 1), 0.0, -1e6)
+			v.put("vx_titan_%s_%d" % [f.get_slice("_", 1), k], Vector2((k - (float(t.pieces) - 1.0) / 2.0) * float(t.piece) - 500.0, 980), 0.0, 1.0, Color(0, 0, 0, 1), 0.0, -1e6)
 		v.put("vx_ship_leviathan", Vector2(620, 980), 0.0)
 		v.put("vx_ship_prospector", Vector2(1050, 980), 0.0)
 	var h: Dictionary = m.harbour

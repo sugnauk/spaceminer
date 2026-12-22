@@ -1,18 +1,14 @@
-"""Motherships (voxel): one per war faction, a class above the titans. They
-are war fortresses built on asteroids that barely move: you fly into their
-harbour, park and walk aboard. Never sold and never flown by the player. Run from the repo root:
+"""Motherships (voxel): one capital ship per war faction, a class above the
+titans, that fights in the big sieges and carries a town. You fly into its
+harbour, park and walk aboard. Never sold and never flown by the player. Run
+from the repo root:
 
     python3 art/voxel/pipeline/motherships.py [concord vharr rust]
 
 vx_mother_<fleet>_0..7  the ship in pieces side by side, bow at +x
 vx_mother_<fleet>.json  where things are, in world units from its centre
-                        (y down): harbour (mouth, berth, half width), core,
-                        lamps, engines
-
-Built with titans.py's Big, at a coarser voxel (FINE) so the textures stay
-inside the web build's limits.
+                        (y down): harbour (mouth, berth, half width), engines
 """
-import json
 import os
 import sys
 
@@ -21,556 +17,169 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np  # noqa: E402
 
 import voxlib as V  # noqa: E402
-from titans import Big, PIECE, RUS  # noqa: E402
-
-FINE = 2.0
-WU = V.VOXEL * FINE
+from warbases import RUS, Mother, smooth  # noqa: E402,F401
 
 
-def smooth(rng, shape, n, octaves=3):
-    """Rolling 0..1 noise with lumps about n across."""
-    out = np.zeros(shape)
-    total = 0.0
-    for k in range(octaves):
-        c = max(2, n >> k)
-        big = rng.random((shape[0] // c + 3, shape[1] // c + 3))
-        i = np.arange(shape[0]) / c
-        j = np.arange(shape[1]) / c
-        a, b = i.astype(int), j.astype(int)
-        u, v = (i - a)[:, None], (j - b)[None, :]
-        u, v = u * u * (3 - 2 * u), v * v * (3 - 2 * v)
-        q = (big[a][:, b] * (1 - u) * (1 - v) + big[a + 1][:, b] * u * (1 - v)
-             + big[a][:, b + 1] * (1 - u) * v + big[a + 1][:, b + 1] * u * v)
-        out += q * 0.5 ** k
-        total += 0.5 ** k
-    return out / total
-
-
-class Mother(Big):
-    fine = FINE
-    wu = WU
-
-    def __init__(self, seed, sz=130):
-        super().__init__(PIECE * 8, 440, sz, seed)
-        self.map = {"lamps": []}
-
-    # ------------------------------------------------------------ shapes
-
-    def raise_to(self, mask, z0, top, mat):
-        """A solid whose roof follows a height field (domes, shells, rock)."""
-        i, j = np.nonzero(mask)
-        t = np.clip(np.broadcast_to(top, mask.shape)[i, j], 0, self.g.shape[2]).astype(int)
-        z = np.arange(self.g.shape[2])[None, :]
-        cols = self.g[i, j]
-        cols[(z >= z0) & (z < t[:, None])] = V.M[mat]
-        self.g[i, j] = cols
-
-    def patches(self, mask, n, size, mats):
-        """Patchwork plating: n plates of size (w0, w1, d0, d1) inside mask."""
-        paint = np.zeros(mask.shape, np.uint8)
-        i, j = np.nonzero(mask)
-        for k in range(n):
-            q = self.rng.integers(len(i))
-            a, c = self.rng.integers(size[0], size[1]), self.rng.integers(size[2], size[3])
-            paint[i[q]:i[q] + a, j[q]:j[q] + c] = V.M[mats[k % len(mats)]]
-        h = self.h()
-        i, j = np.nonzero(mask & (paint > 0) & (h > 0))
-        self.g[i, j, h[i, j] - 1] = paint[i, j]
-
-    def on_top(self, mask, mat, n=1):
-        """Add n layers of a material on whatever stands there."""
-        h = self.h()
-        i, j = np.nonzero(mask & (h > 0) & (h + n <= self.g.shape[2]))
-        for q in range(n):
-            self.g[i, j, h[i, j] + q] = V.M[mat]
-
-    def block(self, cx, cy, w, d, z0, z1, hull, trim, a=0.0):
-        """A building; a turns it. Returns its footprint."""
-        c, s = np.cos(a), np.sin(a)
-        u = (self.x - cx) * c + (self.y - cy) * s
-        v = -(self.x - cx) * s + (self.y - cy) * c
-        m = (np.abs(u) < w / 2.0) & (np.abs(v) < d / 2.0)
-        self.slab(m, z0, z1, hull, rim=trim)
-        return m
-
-    def town(self, mask, z0, step, tall, hulls, trims, lit, a=0.0, gap=3, skip=0.12):
-        """Streets of buildings on a deck: tall(x, y) is how high they go."""
-        x0, x1 = self.x[mask].min(), self.x[mask].max()
-        y0, y1 = self.y[mask].min(), self.y[mask].max()
-        inner = self.inset(mask, 2)
-        cy = y0
-        while cy < y1:
-            d = int(self.rng.integers(step - 3, step + 4))
-            cx = x0 - self.rng.uniform(0, step)
-            while cx < x1:
-                w = int(self.rng.integers(step - 3, step + 7))
-                m = self.rect(cx, cx + w - gap, cy, cy + d - gap)
-                if m.any() and inner[m].all() and self.rng.random() > skip:
-                    k = int(self.rng.integers(len(hulls)))
-                    t = max(3, tall(cx + w / 2.0, cy + d / 2.0) * self.rng.uniform(0.6, 1.15))
-                    top = min(z0 + int(t), self.g.shape[2] - 4)
-                    self.slab(m, z0, top, hulls[k], rim=trims[k % len(trims)])
-                    # a roof: a smaller storey, a lit skylight or a tank
-                    r = self.rect(cx + 2, cx + w - gap - 2, cy + 2, cy + d - gap - 2)
-                    pick = self.rng.random()
-                    if pick < 0.45:
-                        self.slab(r, top, top + int(self.rng.integers(2, 6)), hulls[(k + 1) % len(hulls)], rim=trims[0])
-                    elif pick < 0.62:
-                        self.slab(r & (np.mod(self.x - cx, 3) < 1), top, top + 1, lit)
-                    elif pick < 0.8:
-                        self.slab(self.disc(cx + w / 2.0 - 1, cy + d / 2.0 - 1, 1.1), top, top + int(self.rng.integers(5, 12)), "steel2")
-                cx += w
-            cy += d
-
-    def strip(self, pts, r, z0, z1, mat, **kw):
-        """A band along a line of points."""
-        d = self.along(pts)[0]
-        return self.slab(d < r, z0, z1, mat, **kw)
-
-    def along(self, pts):
-        """Distance from a polyline, and how far along it (0..1)."""
-        d = np.full(self.x.shape, 1e9)
-        t = np.zeros(self.x.shape)
-        n = len(pts) - 1
-        for k in range(n):
-            (ax, ay), (bx, by) = pts[k], pts[k + 1]
-            dx, dy = bx - ax, by - ay
-            u = np.clip(((self.x - ax) * dx + (self.y - ay) * dy) / max(1e-6, dx * dx + dy * dy), 0, 1)
-            q = np.hypot(self.x - ax - u * dx, self.y - ay - u * dy)
-            near = q < d
-            d[near] = q[near]
-            t[near] = (k + u[near]) / n
-        return d, t
-
-    @staticmethod
-    def bend(a, c, b, n=40):
-        t = np.linspace(0, 1, n)
-        return [((1 - u) ** 2 * a[0] + 2 * u * (1 - u) * c[0] + u * u * b[0],
-                 (1 - u) ** 2 * a[1] + 2 * u * (1 - u) * c[1] + u * u * b[1]) for u in t]
-
-    def arch(self, x0, x1, y0, y1, z0, z1, thick, mat, rim, lit):
-        """A square-shouldered gantry across the harbour, standing on z0."""
-        m = self.rect(x0, x1, y0, y1)
-        leg = m & ((self.y < y0 + thick) | (self.y > y1 - thick))
-        self.slab(leg, z0, z1, mat)
-        self.slab(m, z1 - 5, z1, mat, rim=rim)
-        self.slab(m & (np.abs(self.x - (x0 + x1) / 2.0) < 0.8) & (np.mod(self.y, 6) < 3), z1, z1 + 1, lit)
-
-    def pad(self, cx, cy, r, z, deck, mark, lit):
-        """A landing pad: ring, cross marks and lamps."""
-        d = np.hypot(self.x - cx, self.y - cy)
-        a = np.arctan2(self.y - cy, self.x - cx)
-        self.top((d < r), deck)
-        self.top((d < r) & (d > r - 1.6), mark)
-        self.top((d < r * 0.62) & (d > r * 0.62 - 1.2) & (np.mod(a * 4 / np.pi, 2) < 1), mark)
-        self.top((np.abs(self.x - cx) < 1) & (np.abs(self.y - cy) < r * 0.25), mark)
-        self.top((d < r + 1.6) & (d > r) & (np.mod(a * 6 / np.pi, 2) < 0.4), lit)
-
-    # ------------------------------------------------- rock and fortress
-
-    def rock(self, lumps, rough=30, warp=46, tones=("rock2", "rock3", "rock4", "rock1")):
-        """One craggy mass out of overlapping lumps (cx, cy, rx, ry, height):
-        ledges, strata down the cliffs, patchy tops. Returns its mask."""
-        n1, n2 = smooth(self.rng, self.x.shape, 70, 4) - 0.5, smooth(self.rng, self.x.shape, 70, 4) - 0.5
-        f = np.zeros(self.x.shape)
-        for cx, cy, rx, ry, ht in lumps:
-            d = np.hypot((self.x + n1 * warp * 2 - cx) / rx, (self.y + n2 * warp * 2 - cy) / ry)
-            f = np.maximum(f, np.clip(1 - d ** 2.6, 0, 1) ** 0.55 * ht)
-        m = f > 1.5
-        n = smooth(self.rng, self.x.shape, 34, 4) - 0.5
-        top = 12 + f * 1.3 + n * rough * 1.25
-        # broken into ledges, with loose ground between them
-        ledge = np.floor(top / 6.0) * 6 + np.clip(np.mod(top, 6) - 4, 0, 2) * 1.5
-        top = np.clip(np.where(smooth(self.rng, self.x.shape, 60) > 0.42, ledge, top), 9, 100)
-        self.raise_to(self.inset(m, 6), 0, np.minimum(top, 5), tones[1])
-        self.raise_to(self.inset(m, 2), 4, np.minimum(top, 12), tones[1])
-        self.raise_to(m, 8, top, tones[0])
-        sway = smooth(self.rng, self.x.shape, 90)
-        own = V.M[tones[0]]
-        for z in range(8, 100):
-            band = np.mod(z + sway * 26, 13)
-            q = self.g[:, :, z]
-            if z < 26:                          # the undersides fall away into the dark
-                q[(q == own) & (band < 9 - (z - 8) * 0.4)] = V.M["ter_basalt"]
-            q[(q == own) & (band < 3)] = V.M[tones[1]]
-            q[(q == own) & (band > 10.5)] = V.M[tones[2]]
-        s = smooth(self.rng, self.x.shape, 18, 3)
-        self.top(m & (s > 0.56), tones[2])
-        self.top(m & (s < 0.41), tones[1])
-        self.top(m & (s < 0.31), tones[3])
-        return m
-
-    def craters(self, mask, n, r0, r1, floor="rock3", lip="rock4"):
-        i, j = np.nonzero(self.inset(mask, 8))
-        for k in range(n):
-            q = self.rng.integers(len(i))
-            cx, cy = self.x[i[q], j[q]], self.y[i[q], j[q]]
-            r = self.rng.uniform(r0, r1)
-            d = np.hypot(self.x - cx, self.y - cy)
-            m = (d < r) & mask
-            h = self.h()
-            z = int(np.median(h[m]))
-            self.g[m & (d < r * 0.85), max(6, z - int(r * 0.35)):] = 0
-            self.g[m & (d < r * 0.5), max(6, z - int(r * 0.55)):] = 0
-            self.top(m & (d < r * 0.85), floor)
-            self.top(m & (d >= r * 0.85), lip)
-
-    def level(self, mask, z, fill, top):
-        """Cut or build the ground up to one flat level."""
-        self.g[mask, z:] = 0
-        h = self.h()
-        i, j = np.nonzero(mask & (h < z))
-        zz = np.arange(self.g.shape[2])[None, :]
-        cols = self.g[i, j]
-        cols[(zz >= np.maximum(h[i, j], 4)[:, None]) & (zz < z)] = V.M[fill]
-        self.g[i, j] = cols
-        self.top(mask, top)
-        rim = mask & ~self.inset(mask, 1)
-        self.top(rim, fill)
-
-    def scatter(self, mask, tries, size, tall, hulls, trims, lit, align=None, flat=1):
-        """Buildings wherever the ground is level enough, turned as align
-        says; no two share ground."""
-        ok = np.argwhere(mask)
-        h = self.h()
-        free = mask.copy()
-        put = 0
-        for _ in range(tries):
-            i, j = ok[self.rng.integers(len(ok))]
-            if not free[i, j]:
-                continue
-            cx, cy = self.x[i, j], self.y[i, j]
-            w, d = self.rng.integers(size[0], size[1], 2)
-            a = align(cx, cy) if align else 0.0
-            R = int(max(w, d)) + 3
-            s = np.s_[max(0, i - R):i + R, max(0, j - R):j + R]
-            u = (self.x[s] - cx) * np.cos(a) + (self.y[s] - cy) * np.sin(a)
-            v = -(self.x[s] - cx) * np.sin(a) + (self.y[s] - cy) * np.cos(a)
-            m = (np.abs(u) < w / 2.0) & (np.abs(v) < d / 2.0)
-            if not free[s][m].all() or np.ptp(h[s][m]) > flat:
-                continue
-            z = int(h[s][m].min())
-            t = min(122, z + max(3, int(tall(cx, cy) * self.rng.uniform(0.55, 1.2))))
-            k = int(self.rng.integers(len(hulls)))
-            g = self.g[s]
-            g[m, z:t] = V.M[hulls[k]]
-            edge = m & ((np.abs(u) > w / 2.0 - 1.1) | (np.abs(v) > d / 2.0 - 1.1))
-            g[edge, t - 1] = V.M[trims[k % len(trims)]]
-            in_ = (np.abs(u) < w / 2.0 - 2) & (np.abs(v) < d / 2.0 - 2)
-            pick = self.rng.random()
-            if pick < 0.4:
-                g[in_, t:t + int(self.rng.integers(2, 6))] = V.M[hulls[(k + 1) % len(hulls)]]
-            elif pick < 0.5:
-                g[in_ & (np.mod(u + 40, 3) < 1), t] = V.M[lit]
-            elif pick < 0.68:
-                g[(np.abs(u) < 1) & (np.abs(v) < 1), t:min(129, t + int(self.rng.integers(4, 11)))] = V.M["steel2"]
-            free[s] &= ~((np.abs(u) < w / 2.0 + 1.6) & (np.abs(v) < d / 2.0 + 1.6))
-            put += 1
-        return put
-
-    def bulwark(self, pts, r, up, hull, top, trim, lit, tower=5, slits=True):
-        """A thick curtain wall riding over the rock: footings, a walkway,
-        buttresses and squat towers at its corners."""
-        d, t = self.along(pts)
-        h = self.h()
-        m = d < r
-        z = np.zeros(self.x.shape)
-        n = len(pts) - 1
-        for k in range(n):                      # each stretch keeps one height
-            q = m & (t >= k / n) & (t <= (k + 1) / n)
-            if q.any():
-                z[q] = np.clip(np.percentile(h[q], 80) + up, 34, 104)
-        # the ground is made up to its foot, so no wall stands on nothing
-        foot = (d < r + 26) & (h < 14)
-        self.raise_to(foot & (smooth(self.rng, d.shape, 22) * 34 + 6 > d), 6, 16 + smooth(self.rng, d.shape, 16) * 12, "rock3")
-        self.raise_to(m, 5, z, hull)
-        self.top(m, top)
-        self.top(m & (d > r - 1.3), trim)
-        self.top(m & (d < 0.8) & (np.mod(t * n * 9, 1) < 0.25), lit)
-        run = t * sum(np.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(pts, pts[1:]))
-        butt = (d >= r) & (d < r + 4) & (np.mod(run, 17) < 5)
-        near = np.zeros(self.x.shape)
-        for k in range(n):
-            q = (t >= k / n) & (t <= (k + 1) / n)
-            if (m & q).any():
-                near[q] = z[m & q].max()
-        self.raise_to(butt & (h > 0), 6, near - 7, hull)
-        for k, (cx, cy) in enumerate(pts):
-            b = np.maximum(np.abs(self.x - cx), np.abs(self.y - cy)) + 0.35 * np.minimum(np.abs(self.x - cx), np.abs(self.y - cy))
-            zt = float(near[self.disc(cx, cy, 3)].max()) + tower
-            self.raise_to(b < r + 6, 5, np.full(self.x.shape, zt), hull)
-            self.top(b < r + 6, top)
-            self.top((b < r + 6) & (b > r + 4.4), trim)
-            self.raise_to(b < r + 1, 5, np.full(self.x.shape, zt + 5), hull)
-            self.top((b < r + 1) & (b > r - 0.6), trim)
-
-    def scar(self, cx, cy, r, hot=True):
-        """A hit that went through the plating: torn decks, soot, a glow."""
-        a = np.arctan2(self.y - cy, self.x - cx)
-        d = np.hypot(self.x - cx, self.y - cy) / (r * (1 + 0.25 * np.sin(a * 5 + cx) + 0.16 * np.sin(a * 9 + cy)))
-        h = self.h()
-        z = int(np.median(h[(d < 1) & (h > 0)]))
-        self.top((d < 1.7) & (self.rng.random(d.shape) < 0.62 * np.clip(1.8 - d, 0, 1)) & ~self.lit_top(), "soot")
-        for f, dz, mat in ((1.0, 4, "gunmetal2"), (0.75, 9, "opt_iron2"), (0.45, 14, "dark")):
-            m = (d < f) & (h > 0)
-            self.g[m, max(7, z - dz):] = 0
-            self.top(m, mat)
-            self.top(m & (np.mod(self.x + self.y * 0.3, 7) < 1.2), "steel2")
-        if hot:
-            self.top((d < 1.0) & (d > 0.86) & (self.rng.random(d.shape) < 0.3), "ember")
-
-    def prune(self):
-        """Drop every crumb that is not joined to the main mass."""
-        full = self.g.any(axis=2)
-        half = full[::2, ::2]
-        i, j = np.nonzero(half)
-        k = np.argmin(np.hypot(i - half.shape[0] // 2, j - half.shape[1] // 2))
-        got = np.zeros(half.shape, bool)
-        got[i[k], j[k]] = True
-        count = 0
-        while got.sum() != count:
-            count = got.sum()
-            for _ in range(12):
-                p = np.pad(got, 1)
-                got = half & (p[1:-1, 1:-1] | p[2:, 1:-1] | p[:-2, 1:-1] | p[1:-1, 2:] | p[1:-1, :-2])
-        keep = np.repeat(np.repeat(got, 2, 0), 2, 1)
-        keep = ~self.inset(~keep, 1)
-        self.g[~keep] = 0
-
-    def gun(self, cx, cy, r, look, a):
-        if self.h()[self.disc(cx, cy, r)].min() > 12:    # only where there is ground
-            super().gun(cx, cy, r, look, a)
-
-    def cliff_lights(self, mats, lit, z0, z1, amount):
-        """Dug-in quarters: short rows of windows in the cliff faces."""
-        solid = self.g > 0
-        dens = smooth(self.rng, self.x.shape, 40) > 1 - amount
-        run = np.mod(self.x, 4) < 2
-        for z in range(z0, z1, 5):
-            side = np.zeros(self.x.shape, bool)
-            side[:, 1:] = solid[:, 1:, z] & ~solid[:, :-1, z]
-            m = side & dens & run & np.isin(self.g[:, :, z], [V.M[k] for k in mats]) & (self.rng.random(side.shape) < 0.75)
-            self.g[m, z] = V.M[lit]
-
-    def girder(self, a, b, r, z0, z1, mat, trim):
-        """An open lattice beam from a to b."""
-        d, t = self.along([a, b])
-        run = t * np.hypot(b[0] - a[0], b[1] - a[1])
-        m = d < r
-        rail = m & (d > r - 2.4)
-        web = m & (np.minimum(np.mod(run + (d * 2), 14), np.mod(run - (d * 2), 14)) < 2.4)
-        for z in (z0, z1 - 2):
-            self.g[rail | web, z:z + 2] = V.M[mat]
-        self.g[rail & (np.mod(run, 14) < 3), z0:z1] = V.M[mat]
-        self.g[rail & (np.mod(run, 28) < 3) & (t > 0) & (t < 1), z1 - 1] = V.M[trim]
-
-    def slipway(self, x0, x1, y0, half, wall, deck, plates, edge, line, lit, low):
-        """A harbour cut into the rock from x0 (its head) out to x1: sheer
-        lined walls, a worn deck. South of it nothing stands above low, so
-        ships inside stay in sight."""
-        x, yy = self.x, self.y - y0
-        cut = (np.abs(yy) < half) & (x > x0)
-        self.g[(yy < 0) & (yy > -half - 40) & (x > x0 - 6), low:] = 0
-        line_m = (np.abs(yy) < half + 5) & (np.abs(yy) >= half) & (x > x0) & (x < x1)
-        h = self.h()
-        self.raise_to(line_m, 5, np.maximum(np.minimum(h, 58), 22) + 1, wall)
-        self.top(line_m, edge)
-        self.g[line_m & (np.mod(x, 23) < 3), 9:60] = np.where(self.g[line_m & (np.mod(x, 23) < 3), 9:60] > 0, V.M[edge], 0)
-        self.g[cut] = 0
-        d = cut & (x < x1)
-        self.slab(self.inset(d, 4), 0, 5, "gunmetal2")
-        self.slab(d, 4, 9, "gunmetal", top=deck)
-        self.plates(d, plates[0], "gunmetal2", 17, 13)
-        self.patches(self.inset(d, 2), 90, (6, 24, 5, 13), plates)
-        self.top(d & (x > x1 - 6), "hazard")
-        self.top(d & (x > x1 - 6) & (np.mod(self.y + 300, 8) < 4), "hazard_k")
-        self.top(d & (np.abs(yy) < 0.8) & (np.mod(x, 14) < 8), line)
-        self.top(d & (np.abs(np.abs(yy) - half + 3) < 0.8) & (np.mod(x, 10) < 4), lit)
-        # the great door at its head
-        door = (np.abs(yy) < half - 5) & (x > x0 - 9) & (x <= x0 + 1)
-        self.g[door, 9:30] = 0
-        self.g[door & (x < x0 - 6), 9:30] = V.M[lit]
-        self.g[(np.abs(np.abs(yy) - half + 3) < 2.5) & (x > x0 - 5) & (x < x0 + 5), 5:36] = V.M[edge]
-        return d
-
-    def thruster(self, x0, cy, r, z, house, trim, ring, hot):
-        """A tug's drive bolted on where it fitted: housing, straps, bell."""
-        m = (self.x > x0 + 8) & (self.x < x0 + 52) & (np.abs(self.y - cy) < r + 5)
-        self.raise_to(m, max(2, z - r - 4), z + r + 5 - 0.10 * np.abs(self.y - cy) ** 1.4, house)
-        self.top(m & (np.mod(self.x - x0, 15) < 3), trim)
-        self.bells(x0, [(cy, z, r)], "opt_iron2", ring, hot)
-
-    # -------------------------------------------------------------- wear
-
-    def grime(self, dirt, chip, amount=1.0):
-        """Years of service: dirt that runs off edges and down the walls,
-        paint chipped along them. Lit and dark things keep their colour."""
-        keep = np.isin(self.g, [V.M[m] for m in ("empty",) + LIT])
-        h = self.h()
-        big = smooth(self.rng, h.shape, 46)
-        fine = self.rng.random(h.shape)
-        # on the flat it lies in smears along the hull, not as single specks
-        smear = np.repeat(self.rng.random((h.shape[0] // 7 + 1, h.shape[1])), 7, axis=0)[:h.shape[0]]
-        i, j = np.nonzero((h > 0) & (big > 0.55) & (smear < 0.13 * amount) & (fine < 0.8))
-        ok = ~keep[i, j, h[i, j] - 1]
-        self.g[i[ok], j[ok], h[i, j][ok] - 1] = V.M[dirt]
-        # streaks down every wall: whole columns, longer where it is dirty
-        long = (self.rng.random(h.shape) ** 3 * 16 * (0.35 + big)).astype(int)
-        run = self.rng.random(h.shape) < 0.16 * amount
-        for z in range(self.g.shape[2]):
-            m = run & (h - z > 1) & (h - z < long + 1) & ~keep[:, :, z]
-            self.g[m, z] = V.M[dirt]
-        edge = np.zeros(h.shape, bool)
-        edge[:, 1:] |= h[:, 1:] > h[:, :-1] + 1
-        edge[:-1] |= h[:-1] > h[1:] + 1
-        i, j = np.nonzero(edge & (fine > 1 - 0.13 * amount))
-        ok = ~keep[i, j, h[i, j] - 1]
-        self.g[i[ok], j[ok], h[i, j][ok] - 1] = V.M[chip]
-
-    def soot(self, cx, cy, r):
-        """Burnt plating round a vent or a drive."""
-        m = (np.hypot(self.x - cx, (self.y - cy) * 1.4) < r * (0.5 + self.rng.random(self.x.shape) * 0.6)) & (self.rng.random(self.x.shape) < 0.6)
-        self.top(m & ~self.lit_top(), "soot")
-
-    def lit_top(self):
-        h = self.h()
-        i, j = np.nonzero(h)
-        m = np.zeros(h.shape, bool)
-        m[i, j] = np.isin(self.g[i, j, h[i, j] - 1], [V.M[k] for k in LIT])
-        return m
-
-    def write(self, name, harbour):
-        """harbour: mouth and berth along x, its middle in y, half width, deck."""
-        x0, x1, y, half, z = harbour
-        w = self.wu
-        out = dict(self.map, pieces=8, piece=round(PIECE * w, 1), length=round(self.g.shape[0] * w, 1), fine=FINE,
-                   harbour={"mouth": [round(x0 * w, 1), round(-y * w, 1)], "berth": [round(x1 * w, 1), round(-y * w, 1)],
-                            "half": round(half * w, 1), "deck": round(z * w, 1)})
-        with open(os.path.join(V.OUT, name + ".json"), "w") as f:
-            json.dump(out, f, indent=1)
-
-
-LIT = ("teal_glow", "teal_glow_dim", "red_glow", "red_glow_dim", "green_glow", "green_glow_dim", "lamp_white", "lamp_amber", "window", "window_dim",
-       "concord_ring", "vharr_ring", "rust_ring", "engine_hot", "ember", "furnace", "molten", "lamp_red", "glass")
+def biggun(b, cx, cy, r, a, look, barrels=2):
+    """A siege battery: a barbette, a wedge of armour and long thick barrels."""
+    hull, dark, trim, glow = look
+    d = b.disc(cx, cy, r + 3)
+    z = int(np.percentile(b.h()[d], 80))
+    if z < 13:
+        return
+    x, y = b.x - cx, b.y - cy
+    u, v = x * np.cos(a) + y * np.sin(a), -x * np.sin(a) + y * np.cos(a)
+    b.g[d, z:] = 0
+    b.slab(d, max(4, z - 9), z + 2, dark, rim=trim)
+    house = (u > -r) & (u < r * 0.8) & (np.abs(v) < r * (0.92 - 0.22 * np.clip(u / r, 0, 1)))
+    b.raise_to(house, z + 2, z + 4 + r * 0.55 - np.clip(u, 0, r) * 0.25, hull)
+    b.top(house & ~b.inset(house, 1), trim)
+    b.top(b.inset(house, 2) & (u < -r * 0.45), dark)
+    n = barrels
+    for k in range(n):
+        o = (k - (n - 1) / 2.0) * r * (0.9 if n == 2 else 0.58)
+        w = np.abs(v - o)
+        zb = z + 3 + int(r * 0.15)
+        t = max(3, int(r * 0.34))
+        b.slab((w < r * 0.2) & (u > r * 0.6) & (u < r * 3.1), zb, zb + t, dark)
+        b.slab((w < r * 0.29) & (u > r * 0.6) & (u < r * 1.4), zb, zb + t + 1, hull, top=trim)
+        b.slab((w < r * 0.29) & (u > r * 2.75) & (u < r * 3.1), zb - 1, zb + t + 1, dark)
+        b.slab((w < r * 0.14) & (u > r * 3.0) & (u < r * 3.14), zb, zb + t, glow)
 
 
 # ------------------------------------------------------------------ Concord
 
 
 def concord():
-    """The Concord's: a mined-out asteroid fortified for a long siege. A
-    stained citadel sits on terraces cut in its crown, curtain walls ride
-    over the crags, and a harbour is quarried into its flank. It moves, when
-    it must, on tugs' engines strapped to the back."""
-    b = Mother(21)
+    """The Concord's: an old siege carrier, dark iron under rows of chipped
+    ivory armour. Two blunt bow prongs hold the launch canyon, superfiring
+    batteries climb to a citadel, and broadsides line both flanks."""
+    b = Mother(61)
     x, y = b.x, b.y
-    hy = -14.0
-    m = b.rock([(-140, 18, 285, 172, 56), (150, 88, 215, 92, 44), (-300, -40, 130, 128, 44), (70, -128, 250, 62, 30), (300, 70, 110, 74, 34)])
-    b.craters(m & (y > 60), 9, 7, 17)
-    b.craters(m & (x < -230), 7, 7, 15)
-    CON_W = ["ter_conc2", "steel2", "ivory2", "ter_conc", "gunmetal", "opt_iron"]
-    # the citadel's terraces, not round, each cut or built to one level
-    cx, cy = -150.0, 52.0
-    a = np.arctan2(y - cy, x - cx)
-    wob = 1 + 0.10 * np.sin(a * 3 + 0.6) + 0.06 * np.sin(a * 5 + 2)
-    d = np.maximum(np.abs(x - cx) * 0.80, np.abs(y - cy) * 1.12) * 0.55 + np.hypot((x - cx) * 0.80, (y - cy) * 1.12) * 0.52
-    d = d / wob
-    for r, z in ((118, 62), (92, 74), (64, 87)):
-        t = (d < r) & m
-        b.level(t, z, "ter_conc2", "ter_rego2")
-        b.patches(b.inset(t, 2), 170, (4, 18, 4, 14), ["ter_conc2", "gunmetal", "ter_rego3", "steel2", "opt_iron"])
-        rim = t & ~b.inset(t, 4)
-        b.slab(rim, z - 8, z + 4, "ter_conc2", top="ter_conc")
-        b.top(rim & (np.mod(a * 26, 1) < 0.35), "gunmetal")
-    h = b.h()
-    turn = lambda px, py: np.arctan2(py - cy, px - cx)
-    street = np.abs(np.mod(a * 7 / (2 * np.pi) + 0.2, 1) - 0.5) * d < 2.6
-    lift = lambda px, py: 5 + 13 * np.exp(-(np.hypot(px - cx, py - cy) / 90.0) ** 2)
-    b.scatter(b.inset((d < 116) & (d > 34) & m, 5) & ~street, 12000, (6, 14), lift, ["ivory2", "ter_conc2", "ivory", "steel2", "ivory2", "ter_conc", "gunmetal"],
-              ["steel2", "gold2", "gunmetal"], "teal_glow_dim", turn)
-    b.top(street & (d < 116) & (d > 34) & (np.abs(np.mod(d, 9)) < 1.2) & m, "window_dim")
-    # the keep: a squat stepped block with four drum towers, no spire
-    for w, z0, z1, mat in ((58, 84, 100, "ter_conc2"), (44, 100, 111, "ivory2"), (24, 111, 119, "ter_conc2")):
-        b.block(cx, cy, w, w * 0.84, z0, z1, mat, "gold2")
-    for sx in (1, -1):
-        for sy in (1, -1):
-            q = b.disc(cx + 28 * sx, cy + 24 * sy, 9)
-            b.slab(q, 80, 108, "ter_conc", rim="gunmetal")
-            b.slab(b.disc(cx + 28 * sx, cy + 24 * sy, 6), 108, 113, "gunmetal", rim="gold2")
-    b.greeble(b.rect(cx - 20, cx + 20, cy - 17, cy + 17) & (b.h() < 114), 24, ["gunmetal", "steel2"], "teal_glow", size=(3, 8), tall=5)
-    b.slab(b.disc(cx + 5, cy + 2, 1.4), 119, 129, "steel2")
-    b.m.anchor("core", cx, cy)
-    # the crater wood: the one green place aboard, under a half-patched roof
-    gx, gy, r = -262.0, -62.0, 40.0
-    dg = np.hypot(x - gx, (y - gy) * 1.08) * (1 + 0.05 * np.sin(np.arctan2(y - gy, x - gx) * 5))
-    b.level(dg < r + 6, 42, "ter_conc2", "ter_conc2")
-    b.g[dg < r, 32:] = 0
-    b.slab(dg < r, 29, 32, "ter_grass3")
-    n = smooth(b.rng, x.shape, 12)
-    b.top((dg < r) & (n > 0.52), "ter_grass1")
-    b.top((dg < r) & (np.abs(n - 0.42) < 0.035), "ter_path")
-    for k in range(90):
-        q, w = b.rng.uniform(0, 6.28), r * 0.88 * np.sqrt(b.rng.random())
-        zt = int(b.rng.integers(5, 11))
-        b.slab(b.disc(gx + np.cos(q) * w, gy + np.sin(q) * w, b.rng.uniform(1.6, 3.4)), 32 + zt // 2, 32 + zt, ["leaf1", "leaf2", "leaf3"][k % 3])
-    ag = np.arctan2(y - gy, x - gx)
-    ribs = (np.abs(np.mod(ag * 5 / np.pi, 1) - 0.5) * dg < 1.7) | (np.abs(dg - r * 0.55) < 1.0)
-    gone = (ag > -2.2) & (ag < -0.9) & (dg > r * 0.3)
-    roof = 43 + np.sqrt(np.clip(1 - (dg / r) ** 2, 0, 1)) * r * 0.42
-    i, j = np.nonzero(ribs & (dg < r) & ~gone)
-    for q in range(2):
-        b.g[i, j, roof[i, j].astype(int) + q] = V.M["steel2"]
-    pane = (dg < r) & ~ribs & (np.floor(ag * 5 / np.pi + 0.5) % 5 == 1) & ~gone
-    i, j = np.nonzero(pane)
-    b.g[i, j, roof[i, j].astype(int)] = V.M["ter_conc2"]
-    # the harbour, quarried in from the east
-    b.slipway(44, 330, hy, 44, "ter_conc2", "hdeck2", ["hdeck", "opt_iron", "hdeck3", "gunmetal", "rust_streak"], "steel2", "lamp_white", "teal_glow_dim", 32)
-    for px, r in ((284, 28), (208, 30), (128, 31)):
-        b.pad(px, hy, r, 9, "hdeck2", "gold2", "lamp_white")
-    b.block(18, hy + 6, 42, 96, 30, 52, "ter_conc2", "steel2")
-    b.block(14, hy + 14, 30, 66, 52, 62, "ivory2", "gold2")
-    b.slab(b.rect(27, 30, hy - 14, hy + 42), 55, 59, "teal_glow_dim")
-    b.greeble(b.rect(4, 36, hy - 40, hy - 20), 12, ["gunmetal", "steel2"], "teal_glow", size=(4, 9), tall=6)
-    # gate towers, one of them being rebuilt after a hit
-    for ty, z in ((hy + 66, 74), (hy - 64, 40)):
-        b.block(308, ty, 46, 38, 6, z, "ter_conc2", "steel2")
-        b.block(308, ty, 34, 28, z, z + 10, "steel2", "gold2")
-        b.slab(b.rect(329, 332, ty - 14, ty + 14), z - 8, z - 4, "teal_glow_dim")
-    for px in range(286, 334, 8):
-        b.slab(b.rect(px, px + 1.6, hy - 87, hy - 85), 8, 58, "ochre2")
-    for z in (30, 42, 54):
-        b.g[b.rect(284, 334, hy - 88, hy - 84.5), z:z + 2] = V.M["wood_warm2"]
-    # old cargo bridges across the harbour, high enough to fly under
-    for gx0, z in ((92, 58), (168, 54), (246, 50)):
-        b.girder((gx0, hy - 60), (gx0, hy + 58), 6, z, z + 8, "opt_iron", "lamp_white")
-        b.block(gx0, hy - 58, 20, 16, 8, z + 4, "ter_conc2", "steel2")
-        b.block(gx0 + 1, hy + 12, 15, 11, z - 9, z + 11, "ochre2", "gunmetal")
-    # curtain walls over the crags
-    for pts in ([(-410, -60), (-372, -128), (-280, -166), (-170, -178), (-60, -170)], [(-60, -170), (60, -176), (180, -170), (262, -130)],
-                [(-330, 128), (-240, 176), (-110, 184), (30, 166)], [(30, 166), (150, 166), (270, 140), (366, 96)]):
-        b.bulwark(pts, 8, 7, "ter_conc2", "steel2", "gunmetal", "teal_glow_dim")
-    # plating spread over the weak ground: sheets of every age
-    ground = m & np.isin(b.g[np.arange(b.g.shape[0])[:, None], np.arange(b.g.shape[1])[None, :], np.maximum(b.h() - 1, 0)], [V.M[k] for k in ("rock1", "rock2", "rock3", "rock4")])
-    clad = ground & (smooth(b.rng, x.shape, 70) > 0.54)
-    h = b.h()
-    zc = (np.floor(h / 9.0) * 9 + 7).astype(int)
-    b.raise_to(clad, 8, zc, "steel2")
-    b.patches(clad, 420, (7, 26, 6, 18), ["ter_conc2", "ivory2", "steel2", "opt_iron", "gunmetal", "rust_streak", "ter_conc"])
-    b.greeble(b.inset(clad, 3), 520, ["gunmetal", "steel2", "opt_iron", "ter_conc2"], "teal_glow_dim", size=(2, 9), tall=6)
-    b.scatter(ground & ~clad, 1500, (8, 15), lambda px, py: 7, ["ter_conc2", "gunmetal", "steel2"], ["steel2"], "teal_glow_dim", lambda px, py: b.rng.uniform(0, 3), flat=5)
-    # engines off a dozen tugs, wherever there was rock to bolt them to
-    for x0, ey, er in ((-446, -22, 13), (-452, 14, 16), (-428, 52, 11), (-404, -84, 11), (-396, 88, 10)):
-        b.thruster(x0, ey, er, 24, "opt_iron", "ter_conc2", "concord_ring", "teal_glow")
-    for px, py, r in ((-40, -140, 15), (196, 118, 17), (-336, 60, 12), (100, -146, 11), (20, 118, 12)):
-        b.scar(px, py, r, px != 100)
-    for px, py in ((366, 96), (270, 140), (150, 166), (-110, 184), (-240, 176), (262, -130), (180, -170), (60, -176), (-170, -178), (-372, -128)):
-        b.gun(px, py, 7, ("ter_conc2", "gunmetal", "gold2", "teal_glow"), 0.6 * np.sign(py))
-    b.ports([13, 19, 25, 31, 37, 43, 49, 55, 60, 66, 71, 76, 80, 87, 91], ("ter_conc2", "ivory2", "ter_conc", "steel2"), "window", "window_dim", every=5)
-    b.cliff_lights(("rock2", "rock3", "rock4"), "window", 14, 60, 0.42)
+    hy, ay = 0.0, np.abs(y)
+    LOOK = ("ivory2", "gunmetal", "gold2", "teal_glow")
+    w = np.interp(x, [-420, -392, -300, -150, -30, 60, 150, 250, 360, 424], [86, 106, 128, 134, 112, 116, 122, 114, 92, 62])
+    hull = (x > -420) & (x < 424) & (ay < w)
+    slip = (ay < 43) & (x > 118)
+    b.slab(b.inset(hull, 9), 0, 6, "gunmetal2")
+    b.slab(b.inset(hull, 4), 5, 14, "opt_iron2")
+    b.slab(hull, 12, 32, "gunmetal", top="opt_iron", rim="steel2")
+    b.patches(b.inset(hull, 2), 260, (8, 28, 5, 14), ["gunmetal", "opt_iron", "steel2", "opt_iron2", "grime"])
+    # belt armour: big ivory plates in one even row down each side
+    for k, x0 in enumerate(range(-404, 400, 46)):
+        for s in (1, -1):
+            v = w - y * s
+            q = (x > x0) & (x < x0 + 42) & (v > -7) & (v < 25) & (y * s > 0)
+            q &= ~((x - x0 < 7) & (v < 0)) & ~((x - x0 > 35) & (v < 0))
+            if x0 > 380:
+                continue
+            miss = (k, s) in ((5, -1), (13, 1))
+            b.raise_to(q, 8, 40 - np.clip(6 - v, 0, 13) * 1.1, "gunmetal2" if miss else "ivory2")
+            if miss:
+                b.greeble(q, 26, ["opt_iron", "copper", "steel2"], "ember", size=(3, 9), tall=4)
+                continue
+            b.top(b.inset(q, 1) & (v > 4), "ivory")
+            b.patches(b.inset(q, 3), 5, (6, 16, 5, 11), ["ivory2", "ter_conc", "steel2", "ivory2"])
+            b.top(q & (v > 19) & (v < 22), "gold2")
+            b.top(q & (np.mod(x - x0, 9) < 1.6) & (v > 7) & (v < 9), "bare_metal")
+    # the upper works between the belts
+    up = (ay < w - 34) & (x > -372) & (x < 392) & ~slip
+    b.slab(up, 32, 42, "opt_iron", top="gunmetal", rim="steel2")
+    b.greeble(b.inset(up, 1), 760, ["gunmetal", "steel2", "opt_iron", "gunmetal2", "ivory2"], "teal_glow_dim", size=(3, 13), tall=7)
+    # sponsons: armoured shoulders that carry the broadside clear of the hull
+    for gx in (-303, -139, 25):
+        for s in (1, -1):
+            e = float(np.interp(gx, [-420, -392, -300, -150, -30, 60], [86, 106, 128, 134, 112, 116]))
+            u, v = np.abs(x - gx), y * s - e
+            q = (u < 33) & (v > -46) & (v < 21) & (u + np.maximum(v, 0) * 1.1 < 41)
+            b.raise_to(q, 7, 52 - np.clip(v, 0, 30) * 0.7, "ivory2")
+            b.top(b.inset(q, 2), "ivory")
+            b.patches(b.inset(q, 3), 9, (6, 16, 5, 12), ["ivory2", "ter_conc", "steel2"])
+            b.top(b.inset(q, 4) & ~b.inset(q, 6), "gold2")
+            b.top(q & (np.mod(x - gx + 200, 16) < 1.2), "steel")
+    # a second storey of works either side of the citadel
+    up2 = (ay < w - 52) & (ay > 50) & (x > -340) & (x < 96)
+    b.slab(up2, 42, 54, "gunmetal", top="opt_iron", rim="ivory2")
+    b.greeble(b.inset(up2, 1), 260, ["gunmetal", "steel2", "ivory2", "gunmetal2", "copper"], "teal_glow", size=(4, 14), tall=11)
+    # ribs: heavy hoops over the whole hull, the strength of the ship
+    for rx in (-344, -262, -180, -98, -16, 70):
+        q = (np.abs(x - rx) < 7) & (ay < w + 5)
+        b.raise_to(q, 10, 42 + 28 * np.sqrt(np.clip(1 - (ay / (w + 6)) ** 2, 0, 1)), "ivory2")
+        b.top(q & (np.abs(x - rx) < 4), "ivory")
+        b.top(q & (np.abs(x - rx) < 1), "gold2")
+        b.top(q & (np.mod(ay, 24) < 2), "gunmetal")
+    # the citadel along the spine, stepping up from the bow
+    for x0, x1, hw, z0, z1, mat in ((-318, 74, 50, 42, 56, "ivory2"), (-298, 4, 40, 56, 68, "ivory2"), (-276, -70, 31, 68, 80, "ivory"), (-252, -138, 23, 80, 93, "ivory2"), (-236, -164, 16, 93, 104, "ivory")):
+        q = (x > x0) & (x < x1) & (ay < hw) & (ay < hw - (x - x1 + hw * 0.6) * 0.9) & (ay < hw + (x - x0 - hw * 0.4) * 0.9)
+        b.slab(q, z0, z1, mat, rim="gold2")
+        b.top(b.inset(q, 3) & (np.mod(x, 23) < 1.2), "steel")
+        b.patches(b.inset(q, 2), 26, (7, 20, 5, 12), ["ivory2", "ter_conc", "steel2", "gunmetal"])
+        b.greeble(b.inset(q, 3) & (ay > hw - 11), 40, ["gunmetal", "steel2", "ivory2"], "teal_glow", size=(3, 9), tall=4)
+    b.slab((np.abs(x + 163) < 2) & (ay < 13), 97, 101, "teal_glow")
+    for px, py, z in ((-206, 0, 128), (-222, 9, 120), (-190, -8, 117)):
+        b.slab(b.disc(px, py, 1.8), 104, z, "steel2")
+        b.slab(b.disc(px, py, 4), z - 9, z - 7, "gunmetal")
+    b.m.anchor("core", -200, 0)
+    for gx, r in ((44, 16), (-34, 15), (-104, 12)):
+        biggun(b, gx, 0, r, 0.0, LOOK, 3)
+    # the launch canyon between the prongs
+    b.g[slip] = 0
+    d = slip & (x < 402)
+    b.slab(b.inset(d, 4), 0, 5, "gunmetal2")
+    b.slab(d, 4, 9, "gunmetal", top="hdeck2")
+    b.plates(d, "hdeck", "gunmetal2", 17, 13)
+    b.patches(b.inset(d, 2), 80, (6, 24, 5, 13), ["hdeck", "opt_iron", "hdeck3", "gunmetal", "rust_streak"])
+    b.top(d & (x > 396), "hazard")
+    b.top(d & (x > 396) & (np.mod(y + 300, 8) < 4), "hazard_k")
+    b.top(d & (ay < 0.8) & (np.mod(x, 14) < 8), "lamp_white")
+    b.top(d & (np.abs(ay - 39.5) < 0.9), "teal_glow_dim")
+    for px, r in ((350, 28), (270, 30), (186, 31)):
+        b.pad(px, 0, r, 9, "hdeck2", "gold", "lamp_white")
+    b.g[(ay < 37) & (x > 104) & (x < 120), 9:30] = 0
+    b.g[(ay < 37) & (x > 104) & (x < 108), 9:30] = V.M["teal_glow_dim"]
+    b.g[(np.abs(ay - 40) < 3) & (x > 112) & (x < 124), 5:46] = V.M["gold2"]
+    b.slab((ay < 48) & (x > 96) & (x < 121), 32, 52, "ivory2", rim="gold2")
+    # the prongs: armoured rams, each with its own battery and braces
+    for s in (1, -1):
+        yy = y * s
+        lip = (yy > 42) & (yy < 53) & (x > 122) & (x < 410)
+        b.slab(lip, 8, 46 if s > 0 else 38, "gunmetal", top="steel2", rim="gold2")
+        b.top(lip & (np.mod(x, 23) < 3), "opt_iron2")
+        ram = (x > 366) & (x < 446) & (yy > 45) & (yy < np.interp(x, [372, 420, 446], [100, 84, 66]))
+        b.raise_to(ram, 6, np.minimum(52 - np.clip(x - 392, 0, 60) * 0.42, 34 + (x - 366) * 0.9), "ivory2")
+        b.top(b.inset(ram, 3), "ivory")
+        b.patches(b.inset(ram, 3), 12, (6, 16, 5, 11), ["ivory2", "ter_conc", "steel2"])
+        b.top(ram & (np.mod(x, 25) < 2), "gunmetal")
+        b.top(ram & ~b.inset(ram, 2) & (x > 410), "gold")
+        biggun(b, 318, 78 * s, 13, 0.10 * s, LOOK)
+        biggun(b, 212, 82 * s, 13, 0.16 * s, LOOK)
+        for gx in (-303, -221, -139, -57, 25, 112):       # the broadside
+            biggun(b, gx, (112 if gx in (-303, -139, 25) else 88) * s, 12 if gx in (-303, -139, 25) else 8, 0.8 * s, LOOK)
+        # flank launch bays, low in the belt
+        for bx in (-221, -57):
+            edge = np.interp(bx, [-420, -392, -300, -150, -30, 60, 150], [86, 106, 128, 134, 112, 116, 122])
+            q = (np.abs(x - bx) < 25) & (yy > edge - 16) & (yy < edge + 12)
+            b.g[q, 12:28] = 0
+            b.g[q & (yy < edge - 11), 12:28] = V.M["teal_glow_dim"]
+    # drives
+    for cy, r, x1 in ((92, 11, -384), (-92, 11, -384), (52, 20, -366), (-52, 20, -366), (0, 24, -352)):
+        t = np.abs(y - cy) / (r + 2.0)
+        q = (x > -454) & (x < x1) & (t < 1)
+        flare = np.interp(x, [-454, -430, -400, x1], [1.0, 0.94, 0.86, 0.6])
+        b.raise_to(q & (t < flare), 5, 24 + (r + 7) * flare * np.sqrt(np.clip(1 - (t / flare) ** 2, 0, 1)), "opt_iron")
+        for px in (-448, -418):
+            b.top(q & (t < flare) & (np.abs(x - px) < 4), "ivory2")
+        b.top(q & (np.abs(t - 0.5) < 0.06) & (x > -412), "gunmetal2")
+    b.bells(-464, [(0, 26, 22), (52, 24, 18), (-52, 24, 18), (92, 20, 9), (-92, 20, 9)], "opt_iron2", "concord_ring", "engine_hot")
+    for px, py, r in ((-140, 112, 15), (300, -86, 12), (-300, -70, 13), (60, 84, 11)):
+        b.scar(px, py, r)
+    b.ports([15, 21, 27, 45, 50, 60, 64, 72, 77, 85, 90, 97], ("ivory2", "ivory", "gunmetal"), "window", "window_dim", every=6)
     b.grime("grime", "bare_metal", 1.0)
     b.grime("rust_streak", "soot", 0.5)
+    for cy in (0, 52, -52):
+        b.soot(-446, cy, 24)
     b.prune()
-    b.write("vx_mother_concord", (330, 128, hy, 44, 9))
+    b.write("vx_mother_concord", (402, 186, 0, 43, 9))
     return b
 
 
@@ -578,148 +187,151 @@ def concord():
 
 
 def vharr():
-    """The Vharr's: a hive that has eaten its way through a dead moonlet.
-    Chitin has crept over half the rock, thick roots hold it together, squat
-    mounds smoke on its back, and the way in is a cave between two lobes."""
-    b = Mother(33)
+    """The Vharr's: a war beast grown round stolen hulls. Thick banded armour
+    like a beetle's, blunt jaws forward round the launch maw, a ridge of
+    broken horns and rows of brood hatches along its flanks."""
+    b = Mother(73)
     x, y = b.x, b.y
-    m = b.rock([(-90, 14, 270, 176, 54), (-310, -10, 120, 116, 42), (196, 104, 170, 82, 46), (190, -108, 176, 74, 28), (-140, -110, 150, 84, 36)],
-               rough=34, tones=("ter_basalt", "rock3", "rock2", "rock4"))
-    b.craters(m, 13, 7, 18, "red_dark", "rock2")
-    hive = (-150.0, 46.0)
-    dh = np.hypot(x - hive[0], (y - hive[1]) * 1.1)
-    # chitin: thick by the hive, in creeping tongues further out
-    creep = smooth(b.rng, x.shape, 58, 4) + 0.42 * np.exp(-(dh / 130.0) ** 2) + 0.12 * np.exp(-((x - 120) / 90.0) ** 2 - (y / 70.0) ** 2)
-    skin = m & (creep > 0.58)
-    b.on_top(skin, "red_dark", 2)
-    b.on_top(b.inset(skin, 2), "red2", 2)
-    ang = np.arctan2(y - hive[1], x - hive[0])
-    row = np.floor(dh / 13.0)
-    seg = np.mod(ang * np.maximum(row, 1) * 13.0 / 20.0 + (row % 2) * 0.5, 1)
-    v = np.mod(dh, 13) / 13.0
-    plate = b.inset(skin, 3) & (v > 0.10 + 0.5 * np.abs(seg - 0.5)) & (np.abs(seg - 0.5) < 0.44)
+    ay = np.abs(y)
+    LOOK = ("red2", "gunmetal2", "red_dark", "red_glow")
     worn = smooth(b.rng, x.shape, 26, 3)
-    plate &= worn < 0.60
-    b.on_top(plate, "red2", 1)
-    b.on_top(plate & (v < 0.72) & (worn < 0.5), "red", 1)
-    b.top(plate & (worn > 0.54), "red_dark")
-    # roots: they grip the moonlet and split as they go
-    def root(p0, p1, bow, r0, seed):
-        q = np.array(p1, float) - np.array(p0, float)
-        side = np.array([-q[1], q[0]]) * bow
-        mid = (np.array(p0) + np.array(p1)) / 2.0 + side
-        d, t = b.along(b.bend(p0, mid, p1, 26))
-        r = r0 * (1 - 0.72 * t) * (1 + 0.16 * np.sin(t * 46 + seed))
-        on = (d < r) & m
-        h = b.h()
-        b.raise_to(on, 8, np.minimum(h + np.sqrt(np.clip(1 - (d / np.maximum(r, 0.1)) ** 2, 0, 1)) * r * 0.9 + 1, 114), "red_dark")
-        b.top(on & (np.mod(t * 24, 1) > 0.3) & (d < r * 0.7), "red2")
-        b.top(on & (d < 0.9) & (np.mod(t * 24, 1) > 0.72), "red_glow_dim")
-    for k, (px, py, bow, r0) in enumerate(((90, 170, -0.16, 12), (-60, 190, 0.12, 10), (-330, 100, 0.18, 11), (-410, 10, -0.12, 12), (-350, -110, 0.16, 11), (-230, -180, -0.14, 10),
-                                           (-60, -186, 0.12, 12), (120, -150, 0.18, 12), (20, 70, -0.2, 13), (330, 130, -0.12, 12), (-250, 170, -0.1, 9))):
-        root(hive, (px, py), bow, r0, k)
-    for p0, p1, bow, r0 in (((110, 150), (340, 80), 0.16, 9), ((60, -130), (330, -126), -0.10, 9), ((-300, -60), (-390, -70), 0.2, 7), ((200, 130), (260, 180), 0.2, 6), ((180, -140), (230, -176), 0.2, 6)):
-        root(p0, p1, bow, r0, p0[0])
-    # the cave: harbour deck between the lobes, half roofed by the hive
-    b.slipway(24, 318, 0.0, 44, "red_dark", "hdeck2", ["gunmetal2", "opt_iron2", "gunmetal", "red_dark"], "red2", "red_glow_dim", "red_glow_dim", 30)
-    for px, r in ((270, 27), (196, 29), (124, 30)):
-        b.pad(px, 0, r, 9, "gunmetal2", "red", "red_glow_dim")
-    for k, (x0, hw, lift) in enumerate(((-34, 86, 0), (-4, 76, 5), (26, 66, 10))):
-        jag = 6 * np.sin(y * 0.42 + k) + 4 * np.sin(y * 0.19 + k * 2)
-        u = (x - x0 + (y / 13.0) ** 2 + jag * 0.6) / 40.0
-        q = (u > 0) & (u < 1) & (np.abs(y) < hw)
-        b.raise_to(q, 36, 46 + lift + 14 * np.sqrt(np.clip(1 - (y / hw) ** 2, 0, 1)) - 8 * np.clip(u, 0, 1) ** 2 + (worn - 0.5) * 12, "red2")
-        b.top(q & (worn > 0.52), "red_dark")
-        b.top(q & (u > 0.84), "red_dark")
-        b.top(q & (u < 0.8) & (worn < 0.42), "red")
-    for fy, ln in ((-40, 30), (-31, 17), (33, 21), (41, 34), (26, 12)):      # stubby worn teeth
-        t = (x - 62) / float(ln)
-        q = (t > 0) & (t < 1) & (np.abs(y - fy) < 4.6 * (1 - t * 0.7))
-        b.raise_to(q, 14, 44 - 12 * np.clip(t, 0, 1), "ivory2")
-        b.top(q & (t < 0.3), "red_dark")
-    # sinew bridges slung over the harbour
-    for sx, z in ((122, 60), (206, 56), (276, 50)):
-        dd, t = b.along(b.bend((sx, -56), (sx + 16, 0), (sx - 6, 58)))
-        q = dd < 3.4 + 3.4 * np.abs(2 * t - 1) ** 2
-        i, j = np.nonzero(q)
-        zb = (z - 10 * (1 - (2 * t[i, j] - 1) ** 2)).astype(int)
-        for k in range(6):
-            b.g[i, j, zb + k] = V.M["red2" if k > 3 else "red_dark"]
-        b.raise_to(np.hypot(x - sx, y + 56) < 10, 8, np.full(x.shape, z + 5), "red_dark")
-    # rib buttresses along the harbour's north wall
-    for rx in range(110, 316, 34):
-        q = (np.abs(x - rx) < 4) & (y > 38) & (y < 62)
-        b.raise_to(q, 9, 60 - (62 - y) * 0.8, "red2")
-        b.top(q & (np.abs(x - rx) < 1), "red_dark")
-    # two blunt mandibles off the lobes; the southern one broke long ago
-    for pts, r0, cut in (([(286, 128), (400, 150), (436, 62)], 27, 1.0), ([(300, -116), (400, -140), (440, -70)], 23, 0.55)):
-        d, t = b.along(b.bend(*pts))
-        r = r0 * (1 - t) ** 0.55 + 3 + 1.4 * np.sin(t * 40)
-        q = (d < r) & (t < cut + 0.03 * np.sin(y * 0.9))
-        b.raise_to(q, 8, 14 + 30 * np.sqrt(np.clip(1 - (d / np.maximum(r, 0.1)) ** 2, 0, 1)) * (1 - 0.45 * t), "red_dark")
-        sg = np.mod(t * 9 + d / r0 * 0.4, 1)
-        b.on_top(q & (sg > 0.2) & (worn < 0.60), "red2", 2)
-        b.on_top(q & (sg > 0.2) & (sg < 0.6) & (worn < 0.5), "red", 1)
-        if cut < 1:
-            b.top(q & (t > cut - 0.10), "ivory2")
-            b.top(q & (t > cut - 0.05) & (d < r * 0.6), "red_dark")
-    # mounds: squat, lumpy, open at the top, smoking red inside
+    w = np.interp(x, [-392, -340, -240, -100, 40, 130, 178], [52, 92, 128, 142, 130, 108, 78])
+    body = (x > -392) & (x < 178) & (ay < w)
+    b.slab(b.inset(body, 9), 0, 6, "dark")
+    b.slab(b.inset(body, 3), 5, 14, "gunmetal2")
+    b.slab(body, 12, 22, "red_dark")
+    # the guts between the bands: machinery, pipes, a dull glow
+    b.greeble(body, 500, ["gunmetal2", "opt_iron2", "dark", "gunmetal"], "red_glow_dim", size=(3, 10), tall=5)
+    f = np.clip(ay / np.maximum(w, 1), 0, 1)
+    dome = np.sqrt(np.clip(1 - f ** 2.4, 0, 1))
+    # nine bands, each lapping the next, swept back at the edges
+    n = 10
+    for k in range(n):
+        x0 = 178 - 57 * (k + 1)
+        u = (x - x0 + (f ** 2) * 34 + 3 * np.sin(y * 0.16 + k * 2)) / 64.0
+        q = (u > 0) & (u < 1) & (ay < w + 6 * (1 - u)) & (x > -396)
+        # the ridge plate, then two flank plates a side with gaps between
+        part = np.digitize(f, [0.30, 0.66])
+        gap = (np.abs(f - 0.30) < 0.018) | (np.abs(f - 0.66) < 0.016)
+        lost = (k, 1) in ((2, 1), (6, 1)) and True
+        q &= ~gap
+        if lost:
+            q &= ~((part == 1) & (y * (1 if k == 2 else -1) > 0))
+        z = 24 + dome * 40 + np.clip(1 - u, 0, 1) * 13 - part * 2.0
+        b.raise_to(q, 14, z, "red_dark")
+        inn = b.inset(q, 2)
+        b.on_top(inn, "red2", 2)
+        b.on_top(b.inset(q, 6) & (worn < 0.56), "red", 1)
+        b.top(inn & (worn > 0.62), "gunmetal2")
+        b.top(q & (u < 0.07), "bare_metal")
+        b.top(inn & (u > 0.2) & (np.mod(y + k * 7, 19) < 1.6) & (worn < 0.5), "red_dark")
+        b.top(b.inset(q, 8) & (np.abs(u - 0.62) < 0.02) & (part == 1), "red_glow_dim")
+    # a ridge of blunt horns, some snapped
     h = b.h()
-    for cx, cy, r, tall in ((-150, 46, 46, 50), (-92, 84, 27, 32), (-208, 88, 28, 34), (-214, 20, 25, 28), (-104, 6, 23, 26), (-150, 112, 20, 24), (-266, 56, 18, 20), (-46, 60, 17, 18),
-                            (170, 118, 24, 26), (214, 96, 15, 16), (-330, -30, 21, 22), (-60, -110, 18, 20)):
+    for k, hx in enumerate(range(-330, 120, 42)):
+        s = 1 if k % 2 else -1
+        ln = 30 if k not in (3, 8) else 12
+        t = (hx + 14 - x) / float(ln)
+        q = (t > 0) & (t < 1) & (np.abs(y - s * 9) < 8.5 * (1 - t * 0.75))
+        zz = float(np.median(h[b.disc(hx, s * 9, 4)]))
+        b.raise_to(q, 20, np.minimum(zz + 6 + 22 * t, 122), "red_dark")
+        b.top(q & (t > 0.55), "ivory2" if ln < 20 else "red2")
+    # the hive: low mounds crowded behind the brow, off to one side
+    for cx, cy, r, tall in ((-190, 50, 34, 38), (-136, 72, 22, 26), (-236, 26, 21, 24), (-242, 72, 18, 20), (-150, 28, 17, 18)):
         a = np.arctan2(y - cy, x - cx)
-        d = np.hypot(x - cx, y - cy) / (1 + 0.12 * np.sin(a * 5 + cx) + 0.07 * np.sin(a * 11 + cy))
+        d = np.hypot(x - cx, y - cy) / (1 + 0.12 * np.sin(a * 5 + cx))
         z0 = int(np.median(h[d < r]))
-        t = np.clip(d / r, 0, 1)
-        prof = z0 + tall * 1.2 * (1 - t) ** 0.75 + (np.mod(d, 5) < 2) * 1.6 - 2
         q = d < r
-        b.raise_to(q, 10, np.minimum(prof, 122), "red2")
+        b.raise_to(q, 14, np.minimum(z0 + tall * 1.2 * (1 - np.clip(d / r, 0, 1)) ** 0.75 + (np.mod(d, 5) < 2) * 1.6 - 2, 124), "red2")
         b.top(q & (np.mod(d, 5) < 2), "red_dark")
-        b.top(q & (np.mod(a * 7 / np.pi, 1) < 0.18), "red_dark")
-        b.top(q & (np.mod(d, 10) > 7) & (np.mod(a * 9 / np.pi + cx, 1) < 0.22), "red_glow_dim")
+        b.top(q & (np.mod(d, 10) > 7) & (np.mod(a * 9 / np.pi + cx, 1) < 0.25), "red_glow_dim")
         zt = int(min(118, z0 + tall * 0.95))
         b.g[d < r * 0.26, zt - 7:] = 0
         b.top(d < r * 0.26, "red_glow_dim")
         b.top(d < r * 0.12, "red_glow")
-    b.m.anchor("core", *hive)
-    # brood cells in the southern slope, many sealed or dead
-    h = b.h()
-    for k in range(-7, 8):
-        for l in range(-4, 5):
-            cx, cy = -190 + k * 17 + (l % 2) * 8.5, -112 + l * 14.5
-            if np.hypot((cx + 190) / 1.8, cy + 112) > 50 + 9 * np.sin(k * 1.7 + l):
-                continue
-            dx, dy = np.abs(x - cx), np.abs(y - cy)
-            hexa = np.maximum(dx * 0.87 + dy * 0.5, dy)
-            z = int(np.median(h[hexa < 6]))
-            b.slab(hexa < 8.2, max(12, z - 9), z + 2, "red_dark", rim="red2")
-            st = b.rng.random()
-            if st < 0.24:
-                b.slab(hexa < 5.6, z, z + 3, "red2", rim="red_dark")
-                continue
-            b.g[hexa < 5.8, z - 7:] = 0
-            b.top(hexa < 5.8, "red_glow_dim" if st > 0.6 else "dark")
-            if st > 0.8:
-                b.top(hexa < 2.4, "red_glow")
-    # captured wreckage grown into the shell: grey hull ribs and plates
-    for px, py, a, ln in ((250, 128, 0.5, 60), (-20, 140, -0.3, 74), (110, -128, 0.12, 80), (-350, 60, 1.0, 50)):
-        u, w = (x - px) * np.cos(a) + (y - py) * np.sin(a), -(x - px) * np.sin(a) + (y - py) * np.cos(a)
-        q = (np.abs(u) < ln / 2) & (np.abs(w) < 13 - np.abs(u) * 0.12) & m
-        zz = h + 8 - np.abs(w) * 0.5
-        b.raise_to(q & ((np.mod(u, 11) < 3) | (worn > 0.5)), 10, np.minimum(zz, 100), "gunmetal")
-        b.top(q & (np.mod(u, 11) < 3), "steel2")
-        b.top(q & (worn > 0.56), "rust_streak")
-    for x0, ey, er in ((-440, 22, 16), (-446, -20, 13), (-420, -62, 11), (-410, 62, 10)):
-        b.thruster(x0, ey, er, 22, "red_dark", "red2", "vharr_ring", "red_glow")
-    for px, py, r in ((40, 128, 15), (270, -120, 13), (-280, -96, 14)):
-        b.scar(px, py, r, px == 270)
-    for px, py in ((120, 160), (326, 110), (0, 170), (40, -160), (210, -150), (-300, 126), (-380, -50), (-120, -176)):
-        b.gun(px, py, 7, ("red2", "gunmetal2", "red_dark", "red_glow"), 0.6 * np.sign(py))
-    b.cliff_lights(("ter_basalt", "rock3", "rock2"), "red_glow_dim", 14, 60, 0.40)
-    b.grime("grime", "bare_metal", 0.8)
-    b.grime("dark", "red_dark", 0.5)
+    b.m.anchor("core", -190, 50)
+    # the launch maw: a deck run out between the jaws
+    cut = (ay < 43) & (x > 74)
+    b.g[cut & (x < 150), 9:46] = 0
+    b.g[cut & (x >= 150)] = 0
+    d = (ay < 43) & (x > 70) & (x < 384 - (y / 14.0) ** 2)
+    b.slab(b.inset(d, 4), 0, 5, "dark")
+    b.slab(d, 4, 9, "gunmetal2", top="hdeck2")
+    b.plates(d, "gunmetal2", "dark", 15, 13)
+    b.patches(b.inset(d, 2), 80, (6, 20, 5, 13), ["opt_iron2", "gunmetal", "red_dark", "gunmetal2"])
+    b.top(d & (np.abs(ay - 39) < 1.0), "red_glow_dim")
+    b.top(d & (ay < 0.9) & (np.mod(x, 12) < 6), "red_glow")
+    b.g[(ay < 38) & (x > 74) & (x < 79), 10:40] = V.M["red_glow_dim"]
+    for s in (1, -1):                       # gums: the deck is rooted in the jaws
+        q = (y * s > 42) & (y * s < 74) & (x > 120) & (x < 392 - (y * s - 42) * 0.5)
+        b.raise_to(q, 5, 17 + (y * s - 42) * 0.45 + 2 * np.sin(x * 0.35), "red_dark")
+        b.top(q & (np.mod(x + y * s * 0.5, 13) < 3), "gunmetal2")
+    for px, r in ((332, 27), (258, 29), (188, 30)):
+        b.pad(px, 0, r, 9, "gunmetal2", "red", "red_glow_dim")
+    # the jaws: massive, plated, blunt; one has lost its tip
+    for s, cutoff in ((1, 1.0), (-1, 0.80)):
+        dd, t = b.along([(p, q * s) for p, q in b.bend((110, 88), (300, 132), (452, 46), 50)])
+        r = np.interp(t, [0, 0.3, 0.75, 1], [44, 38, 27, 9])
+        side = (y * s > 44) | (x > 392)
+        q = (dd < r) & side & (t < cutoff + 0.02 * np.sin(y * 0.8)) & (t > 0.02)
+        zt = 14 + (36 if s > 0 else 27) * np.sqrt(np.clip(1 - (dd / np.maximum(r, 0.1)) ** 2, 0, 1)) * (1 - 0.35 * t)
+        b.raise_to(q, 7, zt, "red_dark")
+        sg = np.mod(t * 8 + (dd / 60.0), 1)
+        b.on_top(q & (sg > 0.16) & (dd < r - 3), "red2", 3)
+        b.on_top(q & (sg > 0.16) & (sg < 0.7) & (dd < r - 8) & (worn < 0.56), "red", 1)
+        b.top(q & (sg > 0.16) & (sg < 0.2), "bare_metal")
+        b.top(q & (dd < 1.2) & (sg > 0.4) & (sg < 0.8), "red_glow")
+        if cutoff < 1:
+            end = q & (t > cutoff - 0.05)
+            b.top(end, "gunmetal2")
+            b.top(end & (worn < 0.5), "ember")
+        # cutting edge along the inside
+        for k in range(8):
+            tx = 176 + k * 25
+            tt = (y * s - 40 + 0.0) / -17.0
+            fang = (tt > 0) & (tt < 1) & (np.abs(x - tx - tt * 7) < 5.5 * (1 - tt * 0.8))
+            b.raise_to(fang & (k % 3 != 1), 16, 34 - 12 * np.clip(tt, 0, 1), "ivory2")
+    # brood hatches: a double row down each flank, launch slots for its swarm
+    for s in (1, -1):
+        for k, bx in enumerate(range(-296, 60, 32)):
+            e = float(np.interp(bx, [-392, -340, -240, -100, 40, 130, 178], [52, 92, 128, 142, 130, 108, 78])) - 12
+            q = np.maximum(np.abs(x - bx) * 0.87 + np.abs(y - e * s) * 0.5, np.abs(y - e * s))
+            z = int(np.median(b.h()[q < 8]))
+            b.slab(q < 12, max(8, z - 12), z + 4, "gunmetal2", rim="bare_metal")
+            b.g[q < 8.4, max(10, z - 8):] = 0
+            b.top(q < 8.4, "red_glow_dim" if k % 4 else "dark")
+            b.top(q < 3.6, "red_glow" if k % 4 else "gunmetal2")
+        for px, a, r in ((-250, 0.8, 11), (-120, 0.7, 12), (20, 0.5, 12)):
+            biggun(b, px, 82 * s, r, a * s, LOOK)
+        biggun(b, 214, 84 * s, 12, 0.12 * s, LOOK)
+    biggun(b, 92, 0, 17, 0.0, LOOK, 3)
+    # what it has eaten: rock and other people's hulls, grown into the shell
+    rk = b.rock([(-330, -70, 54, 40, 34), (60, 112, 46, 30, 34)], rough=22, tones=("ter_basalt", "rock3", "rock2", "rock4"))
+    b.top(rk & (worn > 0.6), "red_dark")
+    for px, py, a, ln, mat in ((-40, -84, 0.2, 84, "ivory2"), (-290, 60, -0.35, 66, "olive")):
+        u, v = (x - px) * np.cos(a) + (y - py) * np.sin(a), -(x - px) * np.sin(a) + (y - py) * np.cos(a)
+        q = (np.abs(u) < ln / 2) & (np.abs(v) < 15 - np.abs(u) * 0.14)
+        zz = float(np.median(b.h()[q])) + 4
+        b.raise_to(q & ((np.mod(u, 12) < 3) | (worn > 0.42)), 16, zz + 5 - np.abs(v) * 0.4, mat)
+        b.top(q & (np.mod(u, 12) < 3), "gunmetal")
+        b.top(q & (worn > 0.6), "rust_streak")
+    for cy, r, x1 in ((76, 11, -330), (-76, 11, -330), (44, 17, -336), (-44, 17, -336), (0, 24, -336)):
+        flare = np.interp(x, [-450, -432, -396, x1], [1.0, 0.92, 0.78, 0.9])
+        t = np.abs(y - cy) / ((r + 4.0) * flare)
+        q = (x > -450 + (r == 11) * 14) & (x < x1) & (t < 1)
+        zt = 23 + (r + 7) * flare * np.sqrt(np.clip(1 - t ** 2, 0, 1))
+        q &= zt > b.h()
+        b.raise_to(q, 6, zt, "gunmetal2")
+        sg = np.mod((x + 450) / 24.0 + t * 0.5, 1)
+        b.on_top(q & (sg > 0.3) & (x > -434), "red2", 2)
+        b.top(q & (sg > 0.3) & (sg < 0.36) & (x > -434), "bare_metal")
+    b.bells(-458, [(0, 26, 21), (44, 23, 15), (-44, 23, 15), (76, 19, 9), (-76, 19, 9)], "gunmetal2", "vharr_ring", "red_glow")
+    for px, py, r in ((-60, 60, 13), (300, 96, 12), (-180, -90, 12)):
+        b.scar(px, py, r)
+    b.grime("dark", "bare_metal", 0.8)
+    b.grime("grime", "red_dark", 0.5)
     b.prune()
-    b.write("vx_mother_vharr", (318, 124, 0, 44, 9))
+    b.write("vx_mother_vharr", (384, 188, 0, 43, 9))
     return b
 
 
@@ -727,168 +339,198 @@ def vharr():
 
 
 def rust():
-    """The Clans': four asteroids chained in a clump, with wrecked hulls
-    jammed between them for good. A pit town goes down in rings to a lake of
-    slag, a foundry smokes on the rock behind, and the dry dock is bitten
-    into the southern cliff."""
+    """The Clans': a town welded onto anything that would fly. An armoured
+    asteroid for a ram with siege guns sunk in it, more rock jammed between
+    three old hulls, a foundry, a shanty town and a dry dock down one flank."""
     b = Mother(47)
     x, y = b.x, b.y
-    # hulls first: the rocks close over their ends
-    dy = -116.0
-    barge = b.rect(60, 330, 20, 96)
-    freighter = b.rect(-330, -90, -92, -30) & ~((x < -300) & (y < -70))
-    liner = (np.abs((x + 210) * 0.96 + (y - 140) * 0.26) < 130) & (np.abs(-(x + 210) * 0.26 + (y - 140) * 0.96) < 26)
-    P1 = ["olive", "rusty", "ochre2", "gunmetal", "olive2", "rust_streak", "opt_iron", "steel2"]
-    for q, z, hc, tc in ((barge, 34, "olive2", "olive"), (freighter, 30, "rusty", "ochre2"), (liner, 40, "steel2", "opt_iron")):
-        b.slab(b.inset(q, 5), 2, 8, "gunmetal2")
-        b.slab(q, 7, z, hc, top=tc, rim="hazard_k")
-        b.patches(b.inset(q, 2), 320, (6, 28, 5, 16), P1)
-        b.greeble(q & (np.mod(x, 60) < 26), 170, ["gunmetal", "rusty", "opt_iron", "ochre2"], "green_glow_dim", size=(2, 10), tall=7)
-    # the rocks: mother lode, the fist, the anvil and a small one
-    big = b.rock([(-60, 26, 172, 146, 60), (40, -40, 120, 70, 34)], rough=30)
-    fist = b.rock([(330, 70, 118, 112, 66), (276, -6, 96, 66, 44), (180, -34, 80, 46, 34)], rough=34)
-    anvil = b.rock([(-328, 20, 122, 128, 48), (-222, -30, 60, 46, 26)], rough=30)
-    small = b.rock([(154, 158, 74, 48, 40), (-150, -160, 66, 40, 22), (-250, -136, 100, 50, 14), (-160, 176, 60, 30, 26)], rough=26)
-    m = big | fist | anvil | small
-    b.craters(fist, 7, 7, 15)
-    b.craters(small | (big & (y > 100)), 6, 5, 11)
-    # ore showing in the broken faces
+    # hull 1, the spine: a long ore barge
+    spine = (x > -430) & (x < 250) & (y > -52) & (y < 58)
+    # hull 2, to port: a shorter freighter stacked with containers
+    port = (x > -330) & (x < 160) & (y > 62) & (y < 150) & ~((x > 110) & (y - 62 > (160 - x) * 1.76)) & ~((x < -300) & (y > 130))
+    ties = np.zeros(x.shape, bool)
+    for tx in (-290, -210, -120, -40, 50, 120):
+        ties |= b.rect(tx, tx + 16, 50, 72)
+    b.slab(ties, 6, 30, "opt_iron", rim="hazard_k")
+    for m, hullc, topc in ((spine, "olive2", "olive"), (port, "rusty", "ochre2")):
+        b.slab(b.inset(m, 6), 0, 6, "gunmetal2")
+        b.slab(b.inset(m, 2), 5, 12, "gunmetal")
+        b.slab(m, 11, 30, hullc, top=topc, rim="hazard_k")
+        b.patches(b.inset(m, 2), 520, (8, 32, 6, 18), ["olive", "rusty", "ochre2", "gunmetal", "olive2", "rust_streak", "opt_iron", "steel2"])
+    # ram: a captured asteroid, plated, drilled and chained on
+    c = (326.0, 26.0)
+    rock = b.rock([(322, 34, 118, 118, 62), (286, -52, 86, 62, 44), (238, 116, 70, 48, 40)], rough=32)
+    b.craters(rock, 9, 6, 14)
+    # and more of it wedged between the hulls, for armour and for ore
+    rock2 = b.rock([(-286, 118, 78, 58, 52), (-352, 62, 60, 50, 40), (30, 142, 66, 40, 38), (-372, -64, 62, 44, 34)], rough=28)
+    b.craters(rock2, 6, 5, 11)
     vein = np.abs(smooth(b.rng, x.shape, 64, 3) - 0.5) < 0.012
-    b.top(m & vein, "copper")
-    # the pit: rings of shanties going down to the slag
-    px0, py0 = -62.0, 40.0
-    a = np.arctan2(y - py0, x - px0)
-    dp = np.hypot((x - px0) * 0.86, (y - py0) * 1.12) / (1 + 0.07 * np.sin(a * 3 + 1) + 0.05 * np.sin(a * 7))
-    rings = ((112, 74), (88, 61), (66, 48), (45, 35), (25, 22))
-    for r, z in rings:
-        q = (dp < r) & big
-        b.level(q, z, "rock3", "ter_dirt2")
-        b.patches(b.inset(q, 2), 120, (4, 17, 4, 12), ["ter_dirt", "opt_iron", "rusty", "ter_gravel", "gunmetal", "wood_warm2"])
-        lip = q & ~b.inset(q, 3)
-        b.top(lip, "wood_warm2")
-        b.top(lip & (np.mod(a * r / 5.0, 1) < 0.16), "lamp_amber")
-    b.slab(dp < 17, 14, 22, "ember")
-    b.top((dp < 17) & (smooth(b.rng, x.shape, 9) > 0.5), "furnace")
-    ramp = np.abs(np.mod(a / (2 * np.pi) - dp / 300.0, 0.5) - 0.25) * dp < 1.1
-    turn = lambda px, py: np.arctan2(py - py0, px - px0)
-    b.scatter(b.inset((dp < 110) & (dp > 26) & big, 3) & ~ramp, 12000, (5, 12), lambda px, py: 9,
-              ["rusty", "olive", "ochre2", "opt_iron", "olive2", "rust_streak", "red2", "teal2", "wood_warm2"], ["ochre", "hazard_k", "steel2", "ochre2"], "lamp_amber", turn)
-    # catwalks slung over it, with the moot hall hanging in the middle
-    for p, q, z in (((-172, 40), (54, 40), 80), ((-62, 128), (-62, -46), 86)):
-        b.girder(p, q, 5, z, z + 6, "opt_iron", "lamp_amber")
-    b.block(px0, py0, 34, 28, 74, 100, "olive2", "ochre")
-    b.block(px0, py0, 24, 18, 100, 109, "rusty", "ochre")
-    b.slab(b.disc(px0 - 6, py0, 1.6), 109, 129, "steel2")
-    b.g[(np.abs(y - py0) < 1.0) & (x < px0 - 6) & (x > px0 - 40), 114:128] = V.M["banner"]
-    b.g[(np.abs(y - py0) < 1.0) & (x < px0 - 18) & (x > px0 - 28), 118:124] = V.M["stencil"]
-    b.m.anchor("core", px0, py0)
-    # the fist: ram plates over its brow, adits, a gun battery dug in
-    for k, an in enumerate(np.linspace(-0.95, 1.15, 9)):
-        qx, qy = 338 + np.cos(an) * 90, 66 + np.sin(an) * 92
-        u, v = (x - qx) * np.cos(an) + (y - qy) * np.sin(an), -(x - qx) * np.sin(an) + (y - qy) * np.cos(an)
-        q = (np.abs(u) < 23 + 5 * (k % 3)) & (np.abs(v) < 15) & (x < 474)
-        b.raise_to(q, 6, 44 + (k % 2) * 5 - u * 0.55, ["opt_iron", "rusty", "gunmetal", "ochre2"][k % 4])
-        b.top(q & (np.abs(np.abs(v) - 12.5) < 1) & (np.mod(u, 6) < 2), "bare_metal")
-        b.top(q & (u > 18) & (k % 3 != 1), "hazard")
-        b.top(q & (u > 18) & (k % 3 != 1) & (np.mod(v, 7) < 3.5), "hazard_k")
-    for cx, cy, r in ((300, 104, 9), (350, 52, 10), (318, 20, 7), (-300, 60, 8), (154, 160, 9), (-14, 146, 7)):
-        z = int(np.median(b.h()[b.disc(cx, cy, r)]))
+    b.top((rock | rock2) & vein, "copper")
+    # ram plates over its brow, bolted in overlapping sheets
+    for k, ang in enumerate(np.linspace(-1.05, 1.0, 9)):
+        px, py = c[0] + np.cos(ang) * 98, c[1] + np.sin(ang) * 104
+        ca, sa = np.cos(ang), np.sin(ang)
+        u, v = (x - px) * ca + (y - py) * sa, -(x - px) * sa + (y - py) * ca
+        m = (np.abs(u) < 25) & (np.abs(v) < 14.5) & (x < 474)
+        z = 34 + (k % 2) * 4
+        b.raise_to(m, 6, z + 6 - u * 0.5, ["opt_iron", "rusty", "ochre2", "gunmetal"][k % 4])
+        b.top(m & ((np.abs(np.abs(v) - 12) < 1) & (np.mod(u, 6) < 2)), "bare_metal")
+        b.top(m & (u > 20), "hazard")
+        b.top(m & (u > 20) & (np.mod(v, 7) < 3.5), "hazard_k")
+    # mine workings: lit adits, rails and a head-frame on the rock
+    for cx, cy, r in ((286, 62, 8), (352, 8, 9), (330, 84, 7), (300, -26, 7)):
+        z = int(b.h()[b.disc(cx, cy, r)].mean())
         b.slab(b.disc(cx, cy, r + 3), z - 8, z + 4, "opt_iron", rim="hazard")
         b.g[b.disc(cx, cy, r), z - 6:] = 0
         b.top(b.disc(cx, cy, r), "ember")
         b.top(b.disc(cx, cy, r * 0.5), "furnace")
-    b.scatter(m & ~(dp < 116), 5200, (6, 13), lambda px, py: 8, ["rusty", "olive2", "opt_iron", "ochre2", "gunmetal", "wood_warm2"], ["ochre", "hazard_k", "steel2"], "lamp_amber",
-              lambda px, py: b.rng.uniform(0, 3.1), flat=3)
-    # the anvil: a foundry bedded in the rock
-    fd = b.rect(-388, -282, -26, 48) & anvil
-    b.level(fd, 46, "opt_iron", "opt_iron")
-    b.patches(b.inset(fd, 1), 90, (5, 20, 4, 13), ["gunmetal", "rusty", "opt_iron2", "grime", "hazard_k"])
-    pour = np.hypot(x + 330, y - 8)
-    b.slab((pour < 23) & (pour > 17), 44, 62, "gunmetal", top="hazard_k")
-    b.g[pour < 17, 40:] = 0
-    b.slab(pour < 17, 38, 50, "ember")
-    b.top((pour < 17) & (smooth(b.rng, x.shape, 9) > 0.5), "furnace")
-    for pts in ([(-310, 8), (-284, 8), (-262, -10), (-222, 6), (-172, 24)], [(-346, -4), (-372, -30), (-380, -60)]):
+    for pts in ([(286, 62), (316, 46), (352, 8)], [(330, 84), (316, 46), (268, 20), (240, 10)], [(300, -26), (280, 0), (240, 10)]):
         dd, t = b.along(pts)
-        h = b.h()
-        b.raise_to(dd < 4, 30, np.maximum(50 - t * 4, 30), "gunmetal")
-        b.top(dd < 2.4, "ember")
-        b.top((dd < 1.0) & (np.mod(t * 19, 1) < 0.7), "furnace")
-    for cx, cy, r, z in ((-372, 40, 11, 108), (-394, 22, 8, 92), (-346, 50, 8, 96), (-300, 44, 7, 82), (-362, -22, 9, 94), (-388, -10, 6, 78), (-296, -22, 6, 74)):
-        b.slab(b.disc(cx, cy, r + 3), 24, 58, "gunmetal", rim="ochre2")
+        b.on_top((dd < 3) & rock & ~b.lit_top(), "opt_iron", 1)
+        b.top((dd < 0.8) & rock & ~b.lit_top(), "ochre")
+    # three siege guns run out through the ram
+    gx, gy, gz = b.m._grid()
+    for cy, cz, r0, x1 in ((66, 44, 10, 470), (22, 54, 12, 478), (-26, 42, 10, 462)):
+        rr = np.hypot(gy - cy, gz - cz)
+        for p0, p1, r1, mat in ((330, 404, r0 + 5, "opt_iron"), (400, x1, r0 - 3, "gunmetal"), (412, 420, r0, "ochre2"), (436, 443, r0 - 1, "ochre2"), (x1 - 14, x1, r0, "hazard_k")):
+            b.g[np.broadcast_to((gx > p0) & (gx < p1) & (rr < r1), b.g.shape)] = V.M[mat]
+        b.g[np.broadcast_to((gx > x1 - 5) & (gx < x1 + 1) & (rr < r0 - 5), b.g.shape)] = V.M["ember"]
+    b.scatter(rock | rock2, 2600, (6, 13), lambda px, py: 8, ["rusty", "olive2", "opt_iron", "ochre2", "gunmetal"], ["ochre", "hazard_k", "steel2"], "lamp_amber",
+              lambda px, py: b.rng.uniform(0, 3.1), flat=3)
+    # chains from rock to hulls
+    for y0, y1 in ((-46, -58), (-20, -22), (30, 34), (90, 110), (54, 70)):
+        dd, t = b.along([(196, y0), (274, y1)])
+        lk = np.mod(t * 9, 1)
+        b.g[(dd < np.where(lk < 0.55, 4.6, 2.2)), 30:36] = V.M["opt_iron"]
+        b.top((dd < 1.4) & (lk < 0.55), "bare_metal")
+    # the spine's upper deck: the foundry aft, the town amidships
+    up = b.inset(spine, 7) & (x < 188)
+    b.slab(up, 30, 38, "olive2", top="opt_iron", rim="ochre2")
+    b.greeble(spine & ~up & (x < 250), 420, ["gunmetal", "rusty", "opt_iron", "ochre2"], "green_glow_dim", size=(2, 9), tall=6)
+    b.patches(b.inset(up, 1), 420, (5, 26, 4, 13), ["gunmetal", "rusty", "olive2", "opt_iron2", "grime", "rust_streak", "ochre2"])
+    main = (np.abs(y - 2) < 4) & (x > -210) & (x < 190)
+    town = up & (x > -206) & (x < 176) & ~main
+    b.town(town, 38, 12, lambda px, py: 8 + 26 * np.exp(-((px + 60) / 80.0) ** 2 - ((py - 28) / 34.0) ** 2) + 5 * np.sin(px * 0.2) ** 2,
+           ["rusty", "olive", "ochre2", "opt_iron", "olive2", "rust_streak", "red2", "teal2"], ["ochre", "hazard_k", "steel2", "ochre2"], "lamp_amber", gap=2, skip=0.08)
+    b.top(main, "ter_dirt2")
+    b.top(main & (np.abs(np.abs(y - 2) - 3.4) < 0.7) & (np.mod(x, 9) < 2), "lamp_amber")
+    for k, lx in enumerate(range(-196, 176, 17)):        # washing lines and awnings over the street
+        b.slab(b.rect(lx, lx + 5, -5, 9), 47 + k % 3 * 2, 48 + k % 3 * 2, ["banner", "red2", "ochre", "rusty"][k % 4])
+    # the big hall, with its banner mast
+    for w, dp, z0, z1, m in ((56, 34, 38, 62, "olive2"), (46, 28, 62, 72, "rusty"), (30, 20, 72, 82, "olive2")):
+        b.block(-58, 32, w, dp, z0, z1, m, "ochre")
+    b.slab(b.disc(-66, 34, 1.8), 82, 111, "steel2")
+    b.g[(np.abs(y - 34) < 1.0) & (x < -66) & (x > -104), 92:109] = V.M["banner"]
+    b.g[(np.abs(y - 34) < 1.0) & (x < -80) & (x > -90), 97:104] = V.M["stencil"]
+    b.m.anchor("core", -58, 32)
+    # foundry: casting floor, crucible, chimneys
+    fd = up & (x < -214)
+    b.slab(b.inset(fd, 2) & (x > -392), 38, 46, "opt_iron", rim="hazard")
+    b.patches(b.inset(fd, 4) & (x > -388), 150, (5, 24, 4, 13), ["gunmetal", "rusty", "opt_iron2", "grime", "rust_streak", "hazard_k"])
+    pour = np.hypot(x + 300, (y - 4))
+    b.g[pour < 24, 36:] = 0
+    b.slab((pour < 27) & (pour > 21), 38, 56, "gunmetal", top="hazard")
+    b.top((pour < 27) & (pour > 21) & (np.mod(np.arctan2(y - 4, x + 300) * 10 / np.pi, 2) < 1), "hazard_k")
+    b.slab(pour < 21, 36, 44, "ember")
+    b.top((pour < 21) & (smooth(b.rng, x.shape, 10) > 0.5), "furnace")
+    for pts in ([(-276, 4), (-250, 4), (-236, -30)], [(-300, -18), (-300, -44)], [(-322, 4), (-370, 4), (-384, 30)]):
+        dd, t = b.along(pts)
+        b.slab((dd < 4) & fd, 44, 48, "gunmetal")
+        b.g[(dd < 2.6) & fd, 46:] = 0
+        b.top((dd < 2.6) & fd, "ember")
+        b.top((dd < 1.1) & fd & (np.mod(t * 17, 1) < 0.7), "furnace")
+    for cx, cy, r, z in ((-346, 36, 10, 106), (-372, 34, 8, 92), (-322, 40, 7, 88), (-350, -34, 9, 98), (-384, -30, 7, 80), (-256, 38, 6, 78), (-250, -38, 5, 70)):
+        b.slab(b.disc(cx, cy, r + 3), 38, 52, "gunmetal", rim="ochre2")
         b.slab(b.disc(cx, cy, r), 38, z, "rusty")
-        for q in range(62, z, 11):
+        for q in range(58, z, 11):
             b.g[b.disc(cx, cy, r + 0.9), q:q + 2] = V.M["ochre2"]
         b.slab(b.disc(cx, cy, r + 1.2) & ~b.disc(cx, cy, r - 2.4), z - 3, z + 1, "hazard_k")
         b.g[b.disc(cx, cy, r - 2.4), z - 7:] = 0
         b.slab(b.disc(cx, cy, r - 2.4), z - 9, z - 7, "ember", top="furnace")
-    # containers piled on the barge's open deck
+    # hull 2: container stacks in rows, its own old bridge at the bow
     cols = ["red2", "ochre", "teal2", "olive", "steel2", "banner", "rusty", "blue2", "ochre2"]
-    h = b.h()
-    for i, cx in enumerate(range(96, 246, 27)):
-        for cy in range(26, 92, 11):
-            q = b.rect(cx, cx + 25, cy, cy + 9)
-            if (m & q).any() or b.rng.random() < 0.15:
+    for i, cx in enumerate(range(-200, 0, 30)):
+        for j, cy in enumerate(range(72, 142, 11)):
+            if (rock2 & b.rect(cx, cx + 27, cy, cy + 9)).any():
                 continue
-            for k in range(int(b.rng.integers(1, 5))):
-                b.slab(q, 34 + k * 8, 41 + k * 8, cols[int(b.rng.integers(len(cols)))])
-                b.top(q & (np.mod(x - cx, 4) < 1), "hazard_k")
-    # what holds it together: chains as thick as houses, and girders
-    for p, q in (((36, 122), (120, 158)), ((190, 160), (268, 134)), ((30, -8), (262, 10)), ((24, 6), (258, 24)), ((-190, 96), (-270, 90)), ((-196, -8), (-250, -4)), ((-180, -92), (-280, -70))):
-        dd, t = b.along([p, q])
-        ln = np.hypot(q[0] - p[0], q[1] - p[1])
-        lk = np.mod(t * ln / 17.0, 1)
-        on = dd < np.where(lk < 0.6, 5.4, 2.4)
-        hole = (dd < 2.2) & (lk > 0.14) & (lk < 0.46)
-        b.g[on & ~hole, 38:45] = V.M["opt_iron"]
-        b.top(on & ~hole & (dd > 3.6), "bare_metal")
-    for p, q, z in (((60, 108), (262, 108), 40), ((-200, 132), (-296, 74), 48), ((-128, -60), (-290, -40), 34)):
-        b.girder(p, q, 7, z, z + 9, "ochre2", "lamp_amber")
-    # the dry dock, bitten into the cliff
-    b.slipway(-104, 196, dy, 44, "opt_iron", "hdeck2", ["hdeck2", "rusty", "opt_iron", "hdeck3", "rust_streak", "ochre2"], "hazard_k", "lamp_white", "window_dim", 26)
-    for px, r in ((150, 29), (74, 31), (-2, 31)):
-        b.pad(px, dy, r, 9, "opt_iron", "hazard", "green_glow_dim")
-    b.slab(b.rect(-120, 196, dy - 54, dy - 45), 4, 22, "olive2", top="rusty", rim="hazard_k")
-    b.greeble(b.rect(-120, 196, dy - 54, dy - 45), 120, ["rusty", "gunmetal", "ochre2"], "green_glow_dim", size=(3, 9), tall=6)
-    for cx, reach in ((-60, 60), (40, 70), (128, 56)):
-        b.slab(b.rect(cx - 6, cx + 6, dy + 45, dy + 58), 20, 76, "ochre2", rim="hazard_k")
-        jib = b.rect(cx - 3, cx + 3, dy + 50 - reach, dy + 60)
-        b.slab(jib, 74, 79, "ochre", rim="hazard_k")
-        b.g[jib & (np.mod(y, 9) < 4) & (np.abs(x - cx) < 2), 75:79] = 0
-        b.slab(b.rect(cx - 0.8, cx + 0.8, dy + 53 - reach, dy + 55 - reach), 42, 74, "dark")
-        b.slab(b.rect(cx - 5, cx + 5, dy + 49 - reach, dy + 59 - reach), 36, 42, "red2", top="hazard_k")
-    shelf = b.rect(-318, -140, -164, -98)
-    b.level(shelf, 14, "opt_iron", "hdeck2")
-    b.patches(b.inset(shelf, 1), 60, (6, 20, 5, 12), ["rusty", "opt_iron", "hdeck3", "ochre2"])
-    # a half-built hull in the slip west of it, propped on the small rock
-    for k in range(10):
-        rx = -300 + k * 15
-        w = 25 * np.sin(np.pi * np.clip((k + 1.5) / 11.5, 0, 1)) ** 0.6
-        q = (np.abs(x - rx) < 2) & (np.abs(y + 130) < w)
-        b.raise_to(q, 13, 20 + 24 * (np.abs(y + 130) / max(w, 1)) ** 2.2, "ochre")
-        b.g[q & (np.abs(y + 130) < w - 6), 13:15] = 0
-    b.slab(b.rect(-306, -154, -133, -127), 14, 21, "opt_iron", top="ochre2")
-    b.girder((-306, -104), (-110, -104), 4, 24, 30, "opt_iron", "lamp_amber")
-    # banners down the cliffs
-    for bx, by, z0, z1, cloth in ((-10, 58, 30, 60, "red2"), (250, 20, 12, 40, "banner"), (120, -171.5, 6, 21, "red2"), (-30, -171.5, 6, 21, "banner")):
-        if by < 0:
-            q = (np.abs(x - bx) < 11) & (np.abs(y - by) < 1.3)
-            b.g[q, z0:z1] = V.M[cloth]
-            b.g[q & (np.abs(x - bx) < 4), z0 + 5:z1 - 4] = V.M["stencil"]
-    for x0, ey, er in ((-458, 14, 17), (-448, -26, 13), (-440, 54, 12), (-366, 150, 11), (-372, -58, 9)):
-        b.thruster(x0, ey, er, 24, "opt_iron", "hazard_k", "rust_ring", "green_glow")
-    for px, py, r in ((-240, 150, 13), (200, 40, 10), (396, 118, 13), (-240, -60, 11)):
+            hi = int(b.rng.integers(0, 5)) if b.rng.random() > 0.1 else 0
+            for k in range(hi):
+                m = b.rect(cx, cx + 27, cy, cy + 9)
+                b.slab(m, 30 + k * 8, 37 + k * 8, cols[int(b.rng.integers(len(cols)))])
+                b.top(m & (np.mod(x - cx, 4) < 1), "hazard_k")
+    for w, dp, z0, z1, m in ((44, 50, 30, 48, "rusty"), (34, 42, 48, 58, "olive2"), (24, 34, 58, 66, "rusty")):
+        b.block(88, 98, w, dp, z0, z1, m, "ochre")
+    b.slab(b.rect(99, 101, 84, 112), 59, 64, "lamp_amber")
+    # gantry crane straddling the stacks
+    for cx in (-176, 6):
+        b.arch(cx - 5, cx + 5, 62, 152, 28, 84, 6, "ochre", "hazard_k", "lamp_amber")
+        b.slab(b.rect(cx - 9, cx + 9, 96, 112), 76, 88, "opt_iron", rim="ochre")
+        b.slab(b.rect(cx - 0.8, cx + 0.8, 103, 105), 62, 76, "dark")
+    # the dry dock to starboard: your way in, open to space at the bow end
+    dy = -112.0
+    dock = (x > -330) & (x < 206) & (y < -56) & (y > -168)
+    b.slab(b.inset(dock, 5), 0, 4, "gunmetal2")
+    b.slab(dock, 3, 9, "gunmetal", top="hdeck2")
+    b.plates(dock, "hdeck2", "gunmetal2", 17, 13)
+    b.patches(b.inset(dock, 2), 150, (6, 22, 5, 13), ["rusty", "opt_iron", "hdeck3", "rust_streak", "ochre2"])
+    wall = dock & (y < -156)
+    b.slab(wall, 9, 24, "olive2", top="rusty", rim="hazard_k")
+    b.greeble(wall, 170, ["rusty", "gunmetal", "ochre2"], "green_glow_dim", size=(3, 10), tall=7)
+    b.top(dock & (x > 200), "hazard")
+    b.top(dock & (x > 200) & (np.mod(y + 300, 8) < 4), "hazard_k")
+    b.top(dock & (np.abs(y - dy + 0) < 0.8) & (x > -60) & (np.mod(x, 14) < 8), "lamp_white")
+    for px, r in ((160, 30), (84, 32), (4, 32)):
+        b.pad(px, dy, r, 9, "opt_iron", "hazard", "green_glow")
+    # a ship on the slip: keel, ribs and the first plates
+    for k in range(17):
+        rx = -314 + k * 13
+        w = 34 * np.sin(np.pi * np.clip((k + 1.5) / 18.5, 0, 1)) ** 0.6
+        m = (np.abs(x - rx) < 1.8) & (np.abs(y - dy) < w)
+        zt = 14 + 26 * (np.abs(y - dy) / max(w, 1)) ** 2.4
+        b.raise_to(m, 9, zt + 4, "ochre")
+        b.g[m & (np.abs(y - dy) < w - 6), 9:11] = 0
+    b.slab((np.abs(y - dy) < 3) & (x > -318) & (x < -100), 10, 18, "opt_iron", top="ochre2")
+    sk = np.abs(y - dy) / np.maximum(34 * np.sin(np.pi * np.clip((x + 334) / 240.0, 0.001, 1)) ** 0.6, 1)
+    skin = (sk > 0.72) & (sk < 1.0) & (x > -316) & (x < -196)
+    b.raise_to(skin, 12, 36, "steel2")
+    b.top(skin & (np.mod(x, 13) < 1), "gunmetal")
+    b.top(skin & (x > -200), "furnace")
+    # jib cranes over it, and tunnel mouths into the spine
+    for cx, reach in ((-268, 70), (-150, 84), (52, 58)):
+        b.slab(b.rect(cx - 6, cx + 6, -66, -54), 28, 74, "ochre2", rim="hazard_k")
+        jib = b.rect(cx - 3, cx + 3, -60 - reach, -50)
+        b.slab(jib, 72, 77, "ochre", rim="hazard_k")
+        b.g[jib & (np.mod(y, 9) < 4) & (np.abs(x - cx) < 2), 73:77] = 0
+        b.slab(b.rect(cx - 0.8, cx + 0.8, -58 - reach, -56 - reach), 40, 72, "dark")
+        b.slab(b.rect(cx - 5, cx + 5, -62 - reach, -52 - reach), 34, 40, "red2", top="hazard_k")
+    for tx in (-84, 4, 92, 164):
+        b.g[b.rect(tx - 15, tx + 15, -58, -46), 9:27] = 0
+        b.g[b.rect(tx - 15, tx + 15, -48, -45), 9:27] = V.M["window_dim"]
+        b.g[b.rect(tx - 18, tx - 15, -58, -46), 9:30] = V.M["hazard"]
+        b.g[b.rect(tx + 15, tx + 18, -58, -46), 9:30] = V.M["hazard"]
+    # draped clan banners on the outer walls
+    for bx, by, z0, z1, cloth in ((-250, -168.5, 7, 24, "banner"), (-40, -168.5, 7, 24, "red2"), (120, -168.5, 7, 24, "banner"), (-186, -53, 12, 38, "red2"), (130, -53, 12, 38, "banner")):
+        b.g[(np.abs(x - bx) < 11) & (np.abs(y - by) < 1.3), z0:z1] = V.M[cloth]
+        b.g[(np.abs(x - bx) < 4) & (np.abs(y - by) < 1.3), z0 + 6:z1 - 6] = V.M["stencil"]
+    # drives: no two alike
+    for cy, w, x0 in ((6, 96, -446), (106, 70, -352)):
+        b.slab(b.rect(x0, x0 + 40, cy - w / 2.0, cy + w / 2.0), 6, 40, "opt_iron", rim="hazard")
+        b.greeble(b.rect(x0 + 2, x0 + 38, cy - w / 2.0 + 2, cy + w / 2.0 - 2), 60, ["rusty", "gunmetal", "copper"], "green_glow_dim", size=(3, 9), tall=6)
+    b.bells(-460, [(28, 23, 20), (-20, 22, 17), (-44, 12, 7)], "hazard_k", "rust_ring", "green_glow")
+    b.bells(-366, [(90, 22, 13), (122, 21, 14)], "hazard_k", "rust_ring", "green_glow")
+    b.bells(-344, [(-94, 6, 6), (-130, 6, 6)], "hazard_k", "rust_ring", "green_glow")
+    for px, py, r, t in ((300, 96, 13, 0.35), (288, -52, 13, -0.35), (-286, 122, 13, 0.7), (30, 144, 11, 0.5), (-250, -162, 9, -0.7), (-60, -162, 9, -0.7), (150, -162, 9, -0.6)):
+        biggun(b, px, py, r, t, ("olive", "opt_iron", "ochre", "green_glow"))
+    for px, py, r in ((120, 118, 13), (-196, -20, 11), (376, -30, 12)):
         b.scar(px, py, r)
-    for px, py in ((388, 88), (398, 40), (362, 126), (296, 146), (30, 130), (-120, 158), (-392, 74), (150, 174), (180, -166), (60, -166)):
-        b.gun(px, py, 8, RUS, 0.7 * np.sign(py))
-    b.ports([12, 17, 22, 27, 33, 38, 44, 48, 53, 57, 62, 67, 72, 82], ("olive2", "rusty", "olive", "ochre2", "wood_warm2", "steel2"), "lamp_amber", "window_dim", every=4)
-    b.cliff_lights(("rock2", "rock3", "rock4"), "window", 14, 66, 0.45)
+    b.ports([8, 14, 17, 21, 25, 33, 36, 42, 45, 50, 54, 58, 65, 69, 76], ("olive2", "rusty", "olive", "ochre2", "rust_streak"), "lamp_amber", "window_dim", every=4)
+    b.cliff_lights(("rock2", "rock3", "rock4"), "window", 14, 60, 0.42)
     b.grime("rust_streak", "bare_metal", 1.0)
-    b.grime("grime", "soot", 0.7)
-    for cx, cy in ((-436, 10), (-330, 10), (-370, 36)):
-        b.soot(cx, cy, 34)
+    b.grime("grime", "soot", 0.6)
+    for cx, cy in ((-436, 6), (-344, 106), (-300, 4)):
+        b.soot(cx, cy, 40)
     b.prune()
-    b.write("vx_mother_rust", (196, 74, dy, 44, 9))
+    b.write("vx_mother_rust", (206, 84, dy, 44, 9))
     return b
 
 

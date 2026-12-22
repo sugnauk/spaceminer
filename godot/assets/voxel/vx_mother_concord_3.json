@@ -4,18 +4,11 @@
  "w": 122,
  "h": 442,
  "pad": 1,
- "depth": 113,
+ "depth": 90,
  "volume_atlas": true,
  "fine": 2.0,
  "piece": 3,
  "pieces": 8,
- "anchors": {
-  "gun": [
-   [
-    -75.0,
-    -276.0
-   ]
-  ]
- },
+ "anchors": {},
  "parts": {}
 }
