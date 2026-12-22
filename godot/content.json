@@ -7117,7 +7117,7 @@
   {
    "key": "tev_derelict",
    "name": "Drifter's luck",
-   "desc": "Strip a drifting derelict.",
+   "desc": "Search or strip a dead ship you heard on the radio.",
    "cat": "Travel",
    "tier": "bronze",
    "metric": "tev_derelicts",
@@ -7126,7 +7126,7 @@
   {
    "key": "tev_storm",
    "name": "Weather the storm",
-   "desc": "Ride out a meteor storm.",
+   "desc": "Sit through a meteor storm over an asteroid field.",
    "cat": "Travel",
    "tier": "bronze",
    "metric": "tev_storms",
@@ -8357,7 +8357,7 @@
    "key": "guide_travel",
    "cat": "guide",
    "title": "Travel events",
-   "text": "Long trips are rarely quiet: distress calls, pirate ambushes, drifting derelicts and meteor storms all happen out there. The further from Concord space, the rougher it gets. An ambush starts with a snare ship that holds your drive: pay the captain, throw them some cargo, or fight. Break the snare ship and you can jump away. Captains remember you.",
+   "text": "Long trips are rarely quiet: distress calls, pirate ambushes, dead ships and meteor storms all happen out there. The further from Concord space, the rougher it gets. A call comes in on the radio with a clock on it. Set a course, or fly on: nobody will ask twice. An honest ship gives its registry. A call without one is a trap, or a ship with nobody left aboard. An ambush starts with a snare ship that holds your drive: pay the captain, throw them some cargo, or fight. Break the snare ship and you can jump away. Captains remember you.",
    "hint": "Run into a travel event."
   },
   {

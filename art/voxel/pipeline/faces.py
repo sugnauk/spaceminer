@@ -1,6 +1,6 @@
 """Galaxy at Large: FACES. Everything on a person from the neck up, in one
 plain style that goes with the armour: one smooth skull for everyone, so every
-hairstyle, beard and mark fits every face; hair in a few broad locks; clear
+hairstyle, beard and mark fits every face; hair in separate tufts; clear
 eyes, a strong brow; and few, bold marks.
 
     python3 art/voxel/pipeline/faces.py [names...] [--fast]
@@ -86,6 +86,30 @@ def tips(sel, z, wide=2.2, by=1.0, along=None):
     return sel & (Z > z + by * (np.floor((along + 20) / wide) % 2))
 
 
+def clumps(paths, r=1.25, end=0.5):
+    """Hair in separate tufts: each a path of points, thick at the root and
+    thin at the tip. Every third one is in shade, and the gaps between them
+    show the close-cut hair beneath, so it never reads as one solid lump."""
+    lit, dim = np.zeros(X.shape, bool), np.zeros(X.shape, bool)
+    for i, pts in enumerate(paths):
+        t = rod(pts, r, end)
+        if i % 3 == 1:
+            dim |= t
+        else:
+            lit |= t
+    return [(dim, SH), (lit, SK)]
+
+
+def under(line=36.8, z=31.5, front=0.6):
+    """The hair close to the head, in shade, under the tufts."""
+    return (rb(-5, 5, -5, 5, 29, 39.5, 1.6) & ~window(line, front) & (Z > z + (X > -3) * 1.5), SH)
+
+
+def clear(parts, line=35.6, side=1.2):
+    """Keep the face free: nothing below the line in front of the ears."""
+    return [(q & ~((X > np.where(AY > 4.6, side + 1.4, side)) & (Z < line)), c) for q, c in parts]
+
+
 def window(line=36.6, side=0.8, low=None, ear=True, slant=0.0):
     """Where the face shows: below the hairline, in front of the sideburns."""
     s = (X > np.where(Z < 33, side if low is None else low, side)) & (Z < line + slant * Y)
@@ -102,14 +126,31 @@ CAP = rb(-5, 5, -5, 5, 30, 39.5, 1.6)
 
 
 def mane():
-    s = locks([(25.5, 0, -7.6, 4.2), (28, 0, -7.4, 5.2), (33, 3, -6.4, 5.6), (36.4, 5.4, -5.9, 5.6), (38.6, 6, -5.4, 5.3), (40, 5.6, -4.4, 4.5), (41, 4.6, -2.5, 3.4)], along=Y)
-    return [((s | CAP) & ~window(36.6, 0.8, -1.2), SK)]
+    """Pushed back off the forehead and down to the shoulders, loose ends."""
+    back = loft([(27.4, -2.4, -6.2, 4.6), (32, -1, -5.8, 5), (37, 0, -5.4, 5)], 2)
+    p = []
+    for y, h, z1 in ((-3.8, 39.6, 26.8), (3.8, 39.8, 25.8), (0, 41, 25.2), (-1.9, 40.6, 24.6), (1.9, 40.8, 26.4)):
+        p.append([(4.4, y * 0.95, 37.8), (2.6, y * 1.05, h), (-1.6, y * 1.1, h), (-5, y * 1.1, 37), (-5.7, y * 1.15, 32), (-6.4, y * 1.1, z1)])
+    for sg, a, c in ((1, 26.6, 27.4), (-1, 28, 26)):
+        p.append([(3.4, 4 * sg, 38), (0.6, 5 * sg, 36.8), (-1.8, 5.4 * sg, 33), (-2, 5.6 * sg, a)])
+        p.append([(1.6, 4.4 * sg, 38.6), (-2.4, 5 * sg, 36.4), (-4.2, 5.2 * sg, 32), (-4.8, 5.4 * sg, c)])
+    p.append([(4.6, 2.4, 37.8), (5.5, 3.6, 36.8), (5, 4.8, 34.8)])          # one that got loose
+    return [(back & (X < 0), SH), under(z=30)] + clumps(p, 1.55, 1.0)
 
 
 def bob():
-    s = locks([(26.8, 2.8, -4.8, 5), (28.6, 3.4, -5.6, 5.8), (30, 3.8, -6, 6.2), (33, 4.4, -6.2, 6), (36.5, 5.8, -5.9, 5.5), (39, 5.6, -5, 4.9), (40.2, 4.6, -3.8, 3.9), (41, 3, -2.4, 2.6)], 2.2, 2.4)
-    s = tips(s | CAP, 26.8, 2.4)
-    return [(s & ~((X > np.where(AY > 4.4, 2.6, 0)) & (Z < 36.2 + 0.3 * Y)), SK)]
+    """Parted on one side, swept over and cut roughly at the jaw."""
+    back = loft([(30, 0, -5.4, 4.9), (34, 1, -5.6, 5.1), (38, 1, -5.2, 5)], 2)
+    p = []
+    for x, z1, k in ((2.4, 31.2, 1.4), (-0.2, 29.2, 0.6), (-2.8, 28.6, -0.6)):
+        p.append([(x, -1.8, 40), (x, 2, 40.6), (x * 1.05, 4.6, 38.2), (x + k * 0.2, 5.5, 34), (x + k, 5.6, z1)])
+    for x, z1, k in ((1.6, 32.2, 1), (-1, 29.6, 0.6), (-3.4, 28.8, -0.4)):
+        p.append([(x, -2.2, 39.8), (x, -4.2, 38.6), (x, -5.2, 35.6), (x + k, -5.4, z1)])
+    for y, z1 in ((-2.9, 28.6), (0, 27.8), (2.9, 28.8)):
+        p.append([(-1, y * 0.6, 40.2), (-4.4, y, 38.4), (-5.5, y * 1.1, 34), (-5.6, y * 1.1, z1)])
+    p += [[(4, -1.8, 39.2), (5.3, 0.8, 38), (5.5, 3.2, 36.6), (4.4, 4.9, 34.4)], [(3.4, -2, 39.6), (4.9, 1.8, 39), (4.8, 4.2, 37.2), (3.4, 5.4, 33)],
+          [(4.2, -2.2, 38.8), (5, -3.6, 37.2), (4, -4.9, 35.2)]]
+    return [(back & ~((X > 0.6) & (Z < 36.8)), SH), under(z=31)] + clumps(p, 1.4, 1.0)
 
 
 SHORT = [(30, 3, -5.2, 4.9), (34, 4.4, -5.6, 5.3), (37, 5.6, -5.6, 5.4), (39.3, 5.4, -5, 4.8), (40.4, 4.2, -3.8, 3.7)]
@@ -120,17 +161,27 @@ def short(rows=None, line=36.8, slant=0.0, wide=2.2, along=None):
 
 
 def buzz():
-    return [(rb(-4.9, 4.9, -4.9, 4.9, 31, 39.4, 1.6) & ~window(37, 0.6) & (Z > 31 + (X > -3) * 2), SK)]
+    """Clipped to the scalp, closer still at the sides, a line cut in."""
+    s = rb(-4.8, 4.8, -4.8, 4.8, 31, 39.3, 1.6) & ~window(37.4 - 0.5 * (AY < 1), 0.4) & (Z > 32.5 + (X > -3) * 1.5)
+    cut = (AY > 4.4) & (np.abs(Z - 36.3 - X * 0.25) < 0.3) & (X > -2.5)
+    return [(s & ~cut, SH), (s & (Z > 38.7) & (np.maximum(np.abs(X), AY) < 3.9), SK)]
 
 
 def crew():
-    return [(rb(-4.9, 4.9, -4.9, 4.9, 31, 39.4, 1.6) & ~window(37, 0.6) & (Z > 31 + (X > -3) * 2), SH),
-            (locks([(37.6, 5.2, -4.9, 4.4), (39.6, 5.4, -4.9, 4.4), (40.6, 5.2, -4.4, 4)], 1.2, 2.2, Y), SK)]
+    """High and tight: skin at the sides, a stiff brush on top."""
+    side = rb(-4.7, 4.7, -4.7, 4.7, 31, 39.3, 1.6) & ~window(37.6, 0.2) & (Z > 35.6)
+    p = [[(x, y, 38.6), (x + 0.5, y * 1.04, 40.4 + 0.22 * x + (0.3 if (i + j) % 2 else 0))] for i, x in enumerate((-3.6, -1.6, 0.4, 2.4, 4)) for j, y in enumerate((-2.9, -1, 1, 2.9))]
+    return [(side, SH)] + clumps(p, 1.15, 0.85)
 
 
 def swept():
-    """Combed straight back, a high front."""
-    return [(short([(29, 1, -6, 4.6), (33, 3, -6.2, 5.2), (36.6, 5, -6, 5.3), (38.8, 5.8, -5.6, 5), (40.4, 5.6, -4.6, 4.2), (41.4, 4.4, -2.6, 3.2)], along=Y), SK)]
+    """Combed back in heavy locks, longer at the neck."""
+    p = []
+    for y, h, z1 in ((-3.6, 39.2, 31.4), (3.6, 39.2, 30.8), (-1.8, 40.4, 30), (1.8, 40.4, 30.4), (0, 40.9, 29.4)):
+        p.append([(4.3, y * 0.95, 37.8), (3.4, y, h), (-1.4, y * 1.05, h - 0.2), (-4.6, y * 1.05, 37), (-5.2, y, 33), (-5.8, y, z1)])
+    for sg in (1, -1):
+        p.append([(2.6, 4.2 * sg, 37.4), (-0.8, 4.8 * sg, 36.4), (-3.8, 4.7 * sg, 33.8), (-4.8, 4.2 * sg, 31)])
+    return [under(z=30.5)] + clumps(p, 1.45, 1.0)
 
 
 def parted():
@@ -139,10 +190,15 @@ def parted():
 
 
 def shag():
-    s = locks([(27.5, 1.6, -6.4, 5.2), (30, 2.6, -6.6, 6), (34, 4.6, -6.4, 6.2), (37, 6.2, -6, 6), (39.4, 5.8, -5.2, 5.2), (40.8, 4.6, -3.8, 4), (41.5, 3, -2, 2.4)], 2.0, 1.9, depth=0.7)
-    s = tips(s | CAP, 27.5, 1.9, 1.5)
-    front = (X > np.where(AY > 4.4, 1.6, 0)) & (Z < 36 + 0.9 * (np.floor((Y + 20) / 1.9) % 2))
-    return [(s & ~front, SK)]
+    """Never combed: tufts every way, some of it in the eyes."""
+    back = loft([(29.4, 0, -5.6, 4.9), (34, 1, -5.6, 5.1), (38, 1, -5.2, 5)], 2)
+    p = [[(1, 0.5, 39.6), (3.8, 2, 40), (5.4, 2.8, 38), (5.2, 3.4, 35.8)], [(1, 0, 40), (4, -0.2, 40.2), (5.6, 0.2, 38.2), (5.4, 0.9, 36.4)], [(1, -1, 39.8), (3.8, -2.4, 39.6), (5.4, -2.8, 37.8), (5, -3.8, 35.4)]]
+    for sg, d in ((1, 0), (-1, 0.8)):
+        p += [[(1.4, 2 * sg, 40), (1.8, 4.6 * sg, 38.4), (1.4, 5.3 * sg, 35), (2, 5.7 * sg, 32.4 - d)], [(-2, 2 * sg, 40.4), (-2.2, 4.8 * sg, 38), (-3, 5.4 * sg, 33.6), (-3.2, 6.4 * sg, 29 + d)]]
+    for y, z1, k in ((-2.9, 28, -0.6), (0, 27, 0.3), (2.9, 27.8, 0.6)):
+        p.append([(-1, y * 0.6, 40.6), (-4.6, y, 38.4), (-5.6, y * 1.1, 33.4), (-6.8, y * 1.1 + k, z1)])
+    p += [[(0, 1, 40), (-1.6, 2.6, 41.4), (-3.6, 3.2, 41)], [(1, -1, 40), (0.2, -2.4, 41.4), (-1.4, -3.6, 41)]]
+    return [(back & ~((X > 0) & (Z < 36.8)), SH), under(z=30)] + clumps(p, 1.6, 0.9)
 
 
 def mohawk():
@@ -202,15 +258,16 @@ def dreads():
 
 
 def pigtails():
-    p = [(short([(30, 1.4, -5.2, 4.7), (34, 3.8, -5.5, 5.2), (37, 5.6, -5.5, 5.4), (39.2, 5.4, -5, 4.8), (40.4, 4.2, -3.8, 3.7)], 36.4, along=Y) & ~((AY < 0.35) & (Z > 38)), SK)]
+    """Parted down the middle, a thick bunch tied up on each side."""
+    p, ties = [], []
     for sg in (1, -1):
-        for i in range(5):
-            x = -1.6 + (0.4 if i % 2 else -0.4)
-            y0, y1 = sorted((4.6 * sg, 7.2 * sg))
-            p.append((rb(x - 1.5, x + 1.5, y0, y1, 31.4 - i * 2, 34 - i * 2, 1), SK))
-        y0, y1 = sorted((4.8 * sg, 7 * sg))
-        p += [(rb(-2.8, -0.4, y0, y1, 22.4, 23.6, 0.4), "teal"), (rb(-2.4, -0.8, y0, y1, 20.6, 22.6, 0.6), SK)]
-    return p
+        for x0 in (3.4, 1, -1.6, -3.8):
+            p.append([(x0, 0.9 * sg, 39.4), (x0 * 0.9, 3 * sg, 39.6), (x0 * 0.55 - 0.6, 4.6 * sg, 37.8), (-1.4, 5.2 * sg, 36.6)])
+        p.append([(4.2, 1.2 * sg, 38.6), (5, 3 * sg, 37.4), (4, 4.6 * sg, 35.6), (2.6, 5.1 * sg, 33.4)])                 # the fringe
+        ties.append((rb(-2.8, -0.4, *sorted((5 * sg, 6.6 * sg)), 35.8, 38.2, 0.6), "teal"))
+        for dx, dy, z1 in ((1.1, 0, 29.4), (-1.1, 0.2, 28.4), (0, 1.1, 27.2)):
+            p.append([(-1.6 + dx * 0.3, 6.4 * sg, 37.2), (-1.6 + dx, (8 + dy) * sg, 37), (-1.6 + dx * 1.3, (8.6 + dy) * sg, 33.4), (-1.6 + dx * 0.8, (8 + dy * 0.6) * sg, z1)])
+    return [under(36.8, 31.5)] + clumps(p, 1.35, 0.75) + ties
 
 
 def undercut():
@@ -222,9 +279,11 @@ def undercut():
 
 
 def pompadour():
-    roll = np.sqrt(((X - 3.6) / 3.8) ** 2 + ((Z - 40.6) / 3.2) ** 2) < 1
-    s = short([(31, 2.6, -5.3, 4.9), (34, 4, -5.6, 5.2), (37, 5.2, -5.6, 5.2), (39.4, 5.2, -5.2, 4.7), (40.8, 3.6, -4.4, 3.8)], 37, along=Y)
-    return [(s, SK), (roll & (AY < 4.2 - 0.4 * (np.floor((Y + 20.7) / 1.5) % 2)) & ~((AY > 3.4) & (Z > 42.4)), SK)]
+    """Close sides, the top rolled up and back off the forehead."""
+    p = []
+    for y, h in ((-3, 41.4), (-1, 42.4), (1, 42.6), (3, 41.6)):
+        p.append([(4, y, 37.8), (5.6, y * 1.02, 39.8), (4.2, y * 1.02, h), (0.8, y, h - 0.8), (-2.8, y, 39.8), (-4.9, y, 36.8), (-5, y, 33.6)])
+    return [(SHAVED, SH)] + clumps(p, 1.3, 0.95)
 
 
 def straight():
@@ -235,8 +294,12 @@ def straight():
 
 
 def pixie():
-    s = short([(30.4, 2.6, -5.2, 4.8), (34, 4.4, -5.8, 5.4), (37, 5.9, -5.8, 5.5), (39.4, 5.6, -5, 4.9), (40.8, 4.2, -3.4, 3.6)], 36.4, 0.35, 1.9, X)
-    return [(s | (b(0.6, 2.4, 4.2, 5.4, 32, 37) | b(0.6, 2.4, -5.4, -4.2, 32, 37)), SK)]
+    """Short and choppy, brushed forward over one brow."""
+    p = [[(-1.6, y0, 40), (1.6, y0 * 1.1, 40.4), (4.4, y0 + 0.7, 39), (5.3, y0 + 1.3, z1)] for y0, z1 in ((-3.2, 36.8), (-1.5, 36.4), (0.2, 36), (1.9, 35.4))]
+    for sg in (1, -1):
+        p += [[(1, 2.8 * sg, 39.8), (1.4, 4.7 * sg, 37.4), (1.8, 4.9 * sg, 34)], [(-2, 2.8 * sg, 39.8), (-2.6, 4.7 * sg, 37), (-3, 4.8 * sg, 33.6)]]
+    p += [[(-2, y, 40), (-4.6, y * 1.1, 37.6), (-4.9, y * 1.1, z1)] for y, z1 in ((-2.4, 32.4), (0, 31.8), (2.4, 32.4))]
+    return [under(z=31.5)] + clumps(p, 1.35, 0.9)
 
 
 def curls():
@@ -265,25 +328,38 @@ def flat_top():
 
 
 def spikes():
-    p = [(short(along=Y), SK)]
-    for i, (x, y) in enumerate([(a, c) for a in (4, 1.6, -1, -3.6) for c in (-3, 0, 3)]):
-        p.append((rod([(x * 0.9, y * 0.9, 38.5), (x * 1.25 + 0.6, y * 1.35, 43.4 + (i % 2) * 1.3)], 1.5, 0.45), SK))
-    return p
+    """Short and rough, pushed up at the front."""
+    p = []
+    for i, (x, h) in enumerate(((4, 1.5), (2, 1.6), (-0.2, 1.3), (-2.4, 1), (-4, 0.7))):
+        for j, y in enumerate((-3, -1, 1, 3) if i % 2 == 0 else (-2.4, 0, 2.4)):
+            d = 0.5 if (i + j) % 2 else -0.2
+            p.append([(x * 0.95, y, 38.2), (x + 0.4, y * 1.1, 39.8), (x + 1.3 - i * 0.5, y * 1.2 + d, 39.4 + h + d)])
+    return [(SHAVED, SH)] + clumps(p, 1.3, 0.75)
 
 
 def faux():
-    """A low crest, short sides."""
-    s = locks([(37, 5.8, -5.6, 2.6), (39.5, 6.2, -5.4, 2.4), (41.8, 6, -4.4, 1.9), (43, 4.8, -2.6, 1.2)], 1.0, 1.7, X, 0.6)
-    return [(SHAVED, SH), (s & ~window(37.2, 0.8), SK), (rb(-5.8, -4, -1.6, 1.6, 32.5, 39, 0.8), SK)]
+    """A short, rough strip down the middle, the sides cut close."""
+    p = []
+    for i, (x, z, a) in enumerate(((4.4, 37.6, 60), (3, 38.8, 72), (1.4, 39.2, 84), (-0.4, 39.2, 98), (-2.2, 38.8, 112), (-3.8, 37.8, 132), (-4.6, 36, 158), (-4.8, 34, 172))):
+        a, h = np.radians(a), 2.2 if i < 5 else 1.5
+        for y in ((-0.9, 0.9) if i % 2 else (-1.4, 0, 1.4)):
+            p.append([(x, y, z), (x + np.cos(a) * h, y * 1.1, z + np.sin(a) * h)])
+    return [(SHAVED, SH)] + clumps(p, 0.95, 0.6)
 
 
 def rows():
-    """Cornrows: tight plaits front to back, tied at the neck."""
-    s = CAP & ~window(36.8, 0.6) & (Z > 30.5 + (X > -3) * 1.5)
-    row = np.floor((np.where(Z > 38, Y, np.where(AY > np.abs(X), np.sign(Y) * (4.6 + (39 - Z)), Y)) + 30.75) / 1.5) % 2 == 0
-    p = [(s, SH), ((s | (rb(-5.4, 5.2, -5.4, 5.4, 30, 40, 1.6) & ~window(36.8, 0.6) & (Z > 30.5 + (X > -3) * 1.5))) & row, SK)]
-    for y, z in ((-2.6, 27), (-0.9, 25.6), (0.9, 26.4), (2.6, 27.4)):
-        p += [(rod([(-5, y, 32), (-6, y, z)], 0.8), SK), (rod([(-6, y, z + 0.6), (-6, y, z)], 0.95), "gold")]
+    """Cornrows: tight plaits front to back with the scalp between them,
+    tied at the neck."""
+    p = []
+    for i, y in enumerate((-3.5, -2.1, -0.7, 0.7, 2.1, 3.5)):
+        path = [(4.2, y, 37.4), (3.4, y, 38.9), (0, y, 39.3), (-3.4, y, 38.9), (-4.6, y, 37.2), (-4.8, y * 0.95, 33), (-5.2, y * 0.8, 30)]
+        p.append((rod(path, 0.55), SK))
+        if i in (0, 2, 3, 5):
+            z1 = (27.6, 0, 26.4, 27, 0, 26.8)[i]
+            p += [(rod([(-5.2, y * 0.8, 30), (-5.6, y * 0.8, z1)], 0.7), SK), (rod([(-5.6, y * 0.8, z1 + 0.5), (-5.6, y * 0.8, z1)], 0.85), "gold")]
+    for sg in (1, -1):
+        for x, z in ((2.4, 37.2), (1.4, 35.6)):
+            p.append((rod([(x, 4.6 * sg, z), (-1.6, 4.75 * sg, z - 0.6), (-4.2, 4.5 * sg, z - 2.4)], 0.6), SK))
     return p
 
 
@@ -362,8 +438,8 @@ def _beard(st):
     if st == "goatee":
         return [(rb(3.6, 6, -1.8, 1.8, 25.6, 30, 0.9) & ~MOUTH | b(4, 5.4, -1.9, 1.9, 30.7, 31.5), SK)]
     if st == "tash":
-        s = rod([(5, -3.6, 32), (5.4, -3, 30.6), (5.5, -1.4, 31.1), (5.6, 0, 31.4), (5.5, 1.4, 31.1), (5.4, 3, 30.6), (5, 3.6, 32)], 0.85, 0.85)
-        return [(s, SK)]
+        s = rod([(4.7, 0, 31.3), (4.8, 1.4, 31.1), (4.7, 2.6, 30.6)], 0.62, 0.35)
+        return [(s | s[:, ::-1], SK)]
     if st == "chops":
         s = locks([(27.8, 5, 0.6, 5), (30, 5.6, 0.2, 5.5), (32, 5, 0.2, 5.5), (35, 1.6, 0.2, 5.3)], 1.2, 1.8, X)
         return [(s & (AY > 2) & ~((X > 1.6) & (Z > 32)), SK), (b(4, 5.8, -3, 3, 30.7, 31.8), SK)]
@@ -539,6 +615,20 @@ def mark(k):
     if k == "plate":                                    # a steel plate over the right of the crown
         q = rb(-4.7, 4.7, -4.7, 4.7, 28.5, 39.2, 1.6) & (Y < -0.8) & (Z > 35.8)
         return masked(layer([(q, "steel2"), (q & (Y > -1.3), "gunmetal2"), (q & (Z < 36.3), "gunmetal2")]))
+    if k == "cyborg":                                   # the right half rebuilt: plates, a lens, a hinged jaw, cables
+        q = rb(-4.8, 4.8, -4.8, 4.8, 28.4, 39.3, 1.6) & (Y < -0.3) & (Z > 28.6)
+        eye = np.hypot(Y + 2.4, Z - 33.6)
+        p = [(q, "steel2"), (q & (Y > -0.8), "gunmetal2"), (q & (Z > 36.2) & (Z < 36.7), "gunmetal2"), (q & (Z < 31.4) & (Z > 30.9), "gunmetal2"),
+             (q & (Z < 30.9), "gunmetal"), (q & (X > 4) & (Z < 30.9) & (np.floor(Y * 2 + 40) % 2 == 0) & (Z > 29.4), "umbra_black2"),
+             (q & (np.abs(X - 0.4) < 0.3) & (Z > 34), "gunmetal2"), (q & (np.abs(X + 2.4) < 0.3) & (Z < 36.2), "gunmetal2"),
+             (rb(4, 5.4, -4.6, -0.6, 35, 36.1, 0.3), "gunmetal2"),
+             (b(4, 5.1, -4.4, -0.4, 31.6, 35.4) & (eye < 2), "umbra_black"), (b(4, 5.2, -5, 0, 31, 36) & (eye < 1.1), "neon_red2"),
+             ((np.hypot(X - 0.2, Z - 33.4) < 1.9) & (Y < -4) & (Y > -5.7), "gunmetal2"), ((np.hypot(X - 0.2, Z - 33.4) < 1.0) & (Y < -5) & (Y > -6), "war_red")]
+        for d in (0, 1.3):
+            p.append((rod([(-1.4, -5.1, 34.4 - d), (-4.4, -4.8 + d * 0.5, 34 - d), (-5.4, -3 + d, 31 - d), (-4, -2 + d, 27)], 0.5), "umbra_black" if d else "war_red2"))
+        for x, z in ((2.6, 37.9), (-2, 37.9), (3.4, 32)):
+            p.append(((np.hypot(X - x, Z - z) < 0.6) & (Y < -4.4) & (Y > -5.2), "brass"))
+        return masked(layer(p))
     return paint_on(MARKS[k])
 
 
@@ -582,26 +672,37 @@ def extra(k):
     """Worn on the face. "orange" is the colour you pick for extras."""
     m = H.model()
     strap = rb(-5.1, 5.1, -5.1, 5.1, 30, 40, 1.8)
-    if k in ("glasses", "shades"):
+    if k == "shades":
         for sg in (1, -1):
             ring = np.maximum(np.abs(Y - 2.3 * sg), np.abs(Z - 33.6))
-            if k == "shades":
-                put(m, (ring < 1.9) & (X > 4.6) & (X < 5.6), "umbra_black")
-            put(m, (ring > 1.4) & (ring < 1.95) & (X > 4.6) & (X < 5.6) & ((Z > 34.9) | (k == "glasses")), SK)
+            put(m, (ring < 1.9) & (X > 4.6) & (X < 5.6), "umbra_black")
+            put(m, (ring > 1.4) & (ring < 1.95) & (X > 4.6) & (X < 5.6) & (Z > 34.9), SK)
             put(m, (np.abs(Y - 4.8 * sg) < 0.4) & (X > -1) & (X < 5.6) & (np.abs(Z - 34.6) < 0.3), SK)
         put(m, b(4.6, 5.6, -0.6, 0.6, 33.8, 34.3), SK)
+    elif k == "glasses":                                # thin dark wire, half a block proud of the face
+        for sg in (1, -1):
+            dy, dz = np.abs(Y - 2.4 * sg), np.abs(Z - 33.6)
+            rim = (np.maximum(dy, dz) < 2) & (dy + dz < 3.2)
+            put(m, rim & ~((np.maximum(dy, dz) < 1.5) & (dy + dz < 2.6)) & (X > 4.5) & (X < 5.1), "gunmetal2")
+            put(m, (np.abs(Y - 4.8 * sg) < 0.3) & (X > -0.5) & (X < 5.1) & (Z > 34) & (Z < 34.5), "gunmetal2")
+        put(m, b(4.5, 5.1, -0.6, 0.6, 34, 34.5), "gunmetal2")
     elif k == "patch":
         put(m, rb(4, 5.5, -3.8, -0.9, 32, 35, 0.4), "umbra_black")
         put(m, strap & (np.abs(Z - 35.2 - Y * 0.18) < 0.5) & ~b(4, 9, -3.8, -0.9, 32, 35), "umbra_black")
     elif k == "optic":                                  # one bar of light across both eyes
         put(m, rb(-1.5, 5.8, -5.4, 5.4, 32, 35.2, 0.6), SK)
         put(m, b(5, 6.2, -4.2, 4.2, 33.1, 34.1), "cyan_dim")
-    elif k == "goggles":                                # pushed up over the hairline
-        put(m, rb(-6, 6, -6, 6, 30, 40.6, 2) & (np.abs(Z - 37.6) < 0.7), "umbra_black2")
+    elif k == "goggles":                                # pushed up onto the hair, the strap round the back
+        put(m, loft([(35, 6, -6, 5.9), (40.4, 5.6, -5.6, 5.5)], 2.2) & ~loft([(34, 5.4, -5.4, 5.3), (41, 5, -5, 4.9)], 2.2) & (np.abs(Z - 38.4 - X * 0.22) < 0.6) & (X < 4.6), "wood_warm2")
+        u, w = (X - 4.8) * 0.77 + (Z - 39.6) * 0.64, (Z - 39.6) * 0.77 - (X - 4.8) * 0.64        # out of the lens, and up it
         for sg in (1, -1):
-            q = np.hypot(Y - 2.2 * sg, Z - 37.7)
-            put(m, (q < 2.1) & (X > 5) & (X < 7.4), SK)
-            put(m, (q < 1.3) & (X > 6) & (X < 7.5), "teal_glow_dim")
+            q = np.hypot(Y - 1.95 * sg, w)
+            put(m, (q < 1.8) & (u > -0.8) & (u < 1.3), "gunmetal2")
+            put(m, (q < 1.8) & (u > 0.7) & (u < 1.3), "brass")
+            put(m, (q < 1.2) & (u > 0.6) & (u < 1.1), "teal2")
+            put(m, (np.abs(Y - 1.6 * sg) < 0.35) & (np.abs(w - 0.5) < 0.35) & (u > 0.6) & (u < 1.2), "helix_white")
+            put(m, (q > 1.2) & (q < 1.8) & (u > 1.1) & (u < 1.4), "brass")
+        put(m, (np.abs(Y) < 0.5) & (np.abs(w) < 0.5) & (u > 0) & (u < 1), "gunmetal2")
     elif k == "headset":
         for sg in (1, -1):
             put(m, (np.hypot(X, Z - 33.6) < 2.2) & (Y * sg > 5) & (Y * sg < 6.8), SK)
@@ -618,12 +719,18 @@ def extra(k):
             put(m, (q < 1.5) & (Y * sg > 2.6) & (Y * sg < 5), "gunmetal2")
             put(m, (q < 0.8) & (Y * sg > 4) & (Y * sg < 5.2), "steel")
         put(m, b(5.4, 6.4, -1.2, 1.2, 29.2, 31) & (np.floor(H.Z) % 2 == 0), "umbra_black")
-    elif k == "lens":                                   # a targeting eye
-        q = np.hypot(Y + 2.3, Z - 33.6)
-        put(m, (q < 2.1) & (X > 4) & (X < 5.4), "steel2")
-        put(m, (q < 1.3) & (X > 4) & (X < 6), "gunmetal2")
-        put(m, (q < 0.8) & (X > 5) & (X < 6.1), "red_glow")
-        put(m, bb(-1, 4.8, 4, 5, 33.2, 34) & (Y < 0), "steel2")
+    elif k == "lens":                                   # a gunsight over one eye, strapped on and wired to the ear
+        put(m, loft([(30, 5.1, -5.1, 5.1), (41, 5.1, -5.1, 5.1)], 1.8) & ~BONE["round"] & (np.abs(Z - 35.6 - Y * 0.28) < 0.55), "umbra_black2")
+        q = np.hypot(Y + 2.4, Z - 33.7)
+        put(m, (q < 2.3) & (X > 4) & (X < 5.1), "gunmetal2")
+        put(m, (q < 1.9) & (X > 4.6) & (X < 5.6), "steel2")
+        put(m, (q < 1.4) & (X > 4.6) & (X < 5.6), "umbra_black")
+        put(m, (q < 0.8) & (X > 4.6) & (X < 5.6), "neon_red2")
+        for a in (45, 135, 225, 315):
+            put(m, (np.hypot(Y + 2.4 - 1.9 * np.cos(np.radians(a)), Z - 33.7 - 1.9 * np.sin(np.radians(a))) < 0.4) & (X > 4.6) & (X < 5.6), "brass")
+        put(m, (np.hypot(X, Z - 33.4) < 1.6) & (Y < -4.4) & (Y > -5.7), "gunmetal2")
+        put(m, (np.hypot(X, Z - 33.4) < 0.8) & (Y < -5.2) & (Y > -6), "brass")
+        put(m, rod([(0, -5.4, 33.4), (3, -5.1, 33.6), (4.6, -4.6, 33.6)], 0.4), "steel2")
     elif k == "scarf":                                  # pulled up over the nose
         s = rb(-5.6, 5.4, -5.4, 5.4, 25.5, 32.6, 1.4) & (Z < 32.4 - np.clip(-X, 0, 9) * 0.25)
         put(m, s, SK)
@@ -708,7 +815,7 @@ def hat(k):
 HATS = ("cap", "beanie", "bandana", "stetson", "tricorn", "cavalier")
 PARTS = (("skin", SHAPES, skin), ("neck", ("bare",), neck), ("head", SHAPES, head), ("eyes", EYES, eyes), ("eyer", [k for k in EYES if k != "odd"], eye_right), ("lid", [k for k in LIDS if k != "open"], lid),
          ("nose", NOSES, nose_part), ("mouth", MOUTHS, mouth), ("ear", ("round", "pointed", "chrome"), ear), ("brow", BROWS, brow), ("beard", BEARDS, beard),
-         ("detail", DETAILS, skin_detail), ("paint", PAINTS, paint), ("mark", tuple(MARKS) + ("plate",), mark), ("jewel", ("hoops", "stud", "nosering", "browring", "tusks"), jewel),
+         ("detail", DETAILS, skin_detail), ("paint", PAINTS, paint), ("mark", tuple(MARKS) + ("plate", "cyborg"), mark), ("jewel", ("hoops", "stud", "nosering", "browring", "tusks"), jewel),
          ("extra", EXTRAS, extra), ("hair", HAIR, hair), ("helmet", HATS, hat))
 MODELS = {}
 for _name, _keys, _fn in PARTS:

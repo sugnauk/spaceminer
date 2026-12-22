@@ -247,6 +247,7 @@ func test_city_hall():
 	if sc == null:
 		return
 	sc.t = 1.0
+	ok(g.audio.score.place_theme() == "city_crater", "the furnace city's own music plays (%s)" % g.audio.score.place_theme())
 	var big: Dictionary = g.entrances.city_due(sc)
 	ok(str(big.get("name", "")) == "Anvilgate", "the city makes an entrance the first time")
 	g.entrances.start(big)

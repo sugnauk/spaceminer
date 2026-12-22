@@ -8,7 +8,7 @@ Run from the repo root:
 |---|---|
 | burrower | deserts: a plated worm that comes up under you, jaws in four |
 | rimeclaw | snow: a shaggy long-armed hunter, ice grown through its back |
-| mirejaw | swamps: six legs, a long flat jaw, a back like a drifting log |
+| mirejaw | swamps: four heavy sprawled legs on webbed feet, a long flat jaw, a back like a drifting log |
 | razorwing | high rock and jungle: a wide-winged diver with a barbed tail |
 
 Every animal faces +x. Every move has its own frames; planets/beasts.gd plays
@@ -192,7 +192,7 @@ def furrow(pose):
 
 
 def rimeclaw(pose):
-    m = V.Model(58, 50, 42)
+    m = V.Model(66, 56, 46)
     X, Y, Z = m._grid()
     up = pose in ("_a", "_s1", "_r")
     low = pose == "_e"
@@ -219,8 +219,8 @@ def rimeclaw(pose):
         m.bar(a, b, 3.1, fur, r2=2.3)
         m.bar(b, c, 2.0, skin, r2=1.6)
         for k in (-1, 0, 1):
-            m.bar((c[0] + 1.0, c[1] + k * 1.2, c[2] - 0.2), (c[0] + 4.0, c[1] + k * 1.6, c[2] - 0.6), 0.75, "fabric_oat2", r2=0.4)
-        # long arms, bare from the elbow, with hooked claws
+            chain(m, [(c[0] + 1.0, c[1] + k * 1.4, c[2] + 0.4, 1.1), (c[0] + 3.0, c[1] + k * 1.7, c[2] + 0.6, 0.85), (c[0] + 4.8, c[1] + k * 1.9, c[2] - 0.8, 0.35)], skin, "rock_ice")
+        # long arms, furred to the wrist
         s = (sh[0] + 0.6, sd * 6.4, sh[2] - 0.6)
         if not up:
             fx = (2.2 if sd > 0 else -0.6) if not walk else 1.0
@@ -239,22 +239,32 @@ def rimeclaw(pose):
             e, h = (6.4, 11.6, 24.4), (12.8, 11.4, 30.6)
         else:
             e, h = (6.0, -11.0, 17.0), (14.0, -8.0, 17.4)
-        m.bar(s, e, 3.3, fur, r2=2.5)
-        m.bar(e, h, 2.1, skin, r2=2.0)
-        m.dot(h[0], h[1], h[2], skin, 2.3)
-        m.bar((e[0], e[1], e[2] + 0.6), (e[0] - 2.8, e[1] + sd * 1.2, e[2] + 1.8), 1.2, "rock_ice", r2=0.4)
-        w = np.array(h) - np.array(e)
+        w = np.array(h, float) - np.array(e)
         w = w / np.linalg.norm(w)
-        for k in range(4):
-            y = (k - 1.5) * 1.15
-            p = np.array(h) + np.array((0.8, y, 0))
-            if up or pose == "_s2":
-                q = p + w * 3.0 + np.array((0.6, y * 0.3, 0.2))
-                m.bar(p, q, 0.75, "fabric_oat2", r2=0.6)
-                m.bar(q, q + np.array((2.2, 0, -2.4)), 0.6, "ivory2", r2=0.3)
-            else:
-                m.bar(p, p + np.array((3.0, y * 0.3, -0.6)), 0.75, "fabric_oat2", r2=0.6)
-                m.bar(p + np.array((3.0, y * 0.3, -0.6)), p + np.array((4.8, y * 0.4, -1.4)), 0.55, "ivory2", r2=0.3)
+        m.bar(s, e, 3.5, fur, r2=3.0)
+        m.bar(e, h, 3.0, fur, r2=2.7)
+        m.bar((e[0], e[1], e[2] + 0.6), (e[0] - 2.8, e[1] + sd * 1.2, e[2] + 1.8), 1.2, "rock_ice", r2=0.4)
+        planted = not up and pose != "_s2"
+        reach = np.array((1.0, 0, -0.15)) if planted or pose == "_s2" else w       # which way the paw points
+        reach = reach / np.linalg.norm(reach)
+        across = np.cross(reach, (0, 0, 1.0))
+        across = across / np.linalg.norm(across)
+        hook = np.cross(across, reach)                                              # the back of the paw
+        hook = hook if hook[2] > 0 else -hook
+        palm = np.array(h, float) + reach * 1.0
+        m.ellipsoid(palm, (2.9, 3.1, 2.4), skin)
+        m.bar(np.array(h, float) + hook * 0.9, palm + reach * 0.8 + hook * 1.1, 2.3, fur, r2=1.7)
+        for k in (-1, 0, 1):                                                        # up off the knuckle, then over and down
+            p = palm + across * k * 2.0 + reach * 1.4 + hook * 0.2
+            q = p + reach * 2.4 + across * k * 0.6 + hook * 1.1
+            t = q + reach * 3.6 + across * k * 0.5 - hook * 0.9
+            u = t + reach * 1.8 - hook * 3.2
+            if planted or pose == "_s2":
+                u[2] = max(u[2], 0.3)
+            m.bar(p, q, 1.15, skin, r2=0.95)
+            chain(m, [(*q, 0.95), (*t, 0.72), (*u, 0.2)], "rock_ice", "helix_white")
+        p = palm - across * sd * 2.4                                                # the thumb
+        m.bar(p, p + reach * 1.8 - across * sd * 1.4 - hook * 0.8, 0.8, "rock_ice", r2=0.35)
     # shag: hanging locks under the body and arms
     g0 = m.g == M[fur]
     left = np.where(g0, 7, 0)                                     # how much further a lock may hang
@@ -308,7 +318,7 @@ def rimeclaw(pose):
 
 
 def mirejaw(pose):
-    m = V.Model(70, 34 if pose[:2] != "_t" else 52, 26)
+    m = V.Model(70, 46 if pose[:2] != "_t" else 54, 26)
     X, Y, Z = m._grid()
     log = pose == "_l"
     gape = {"_a": 6.0, "_e": 2.6, "_t1": 2.0}.get(pose, 0.0 if pose == "_s1" else 0.7)
@@ -316,19 +326,44 @@ def mirejaw(pose):
     lunge = 3.0 if pose == "_s1" else 0.0
     hide, dark, belly = "olive2", "bark2", "olive"
     zb = 5.0 if not log else 1.4
-    # legs, three a side, sprawled
-    for i, x in enumerate((9.0, 0.6, -7.6)):
+    # legs: four, heavy, elbows out and bent like a crocodile's, on webbed feet
+    for front, x in ((True, 8.0), (False, -9.0)):
         for sd in (-1, 1):
-            f = (1.4, -0.8, 0.6)[i] * sd
-            dx, dz = stride(pose, (0.5 if (sd > 0) == (i % 2 == 0) else 0.0))
-            f, dz = f + dx * 2.6, dz * 2.6
-            a, b, c = (x, sd * 4.4, zb), (x + 1.2 + f, sd * 9.4, zb + 2.0 + dz * 0.5), (x + 2.0 + f, sd * 11.4, 1.0 + dz)
+            dx, dz = stride(pose, 0.5 if (sd > 0) == front else 0.0)
+            dx, dz = dx * 3.4, dz * 2.6
+            hip = (x, sd * 4.0, zb + 0.6)
             if log:                                            # folded in against it
-                a, b, c = (x, sd * 4.4, 2.0), (x - 4.0, sd * 6.4, 1.6), (x - 7.0, sd * 6.0, 0.6)
-            m.bar(a, b, 2.2, hide, r2=1.7)
-            m.bar(b, c, 1.5, dark, r2=1.2)
-            for k in (-1, 0, 1):
-                m.bar(c, (c[0] + 2.8, c[1] + k * 1.5, c[2] - 0.4), 0.75, "fabric_oat2", r2=0.35)
+                knee, foot, d = (x - 4.4, sd * 7.0, 2.4), (x - 8.6, sd * 6.6, 0.8), (-1.0, 0.0)
+            elif front:
+                if pose in ("_e", "_a"):                       # braced, chest down
+                    dx = 1.6
+                knee, foot, d = (x - 3.0 + dx * 0.5, sd * 10.4, zb + 1.8 + dz * 0.6), (x + 2.2 + dx, sd * 13.0, 0.9 + dz), (0.86, sd * 0.5)
+            else:
+                if pose in ("_a", "_s1"):                      # pushed out behind the lunge
+                    dx = -2.4
+                knee, foot, d = (x + 3.6 + dx * 0.5, sd * 10.6, zb + 2.6 + dz * 0.6), (x - 2.0 + dx, sd * 13.0, 0.9 + dz), (0.8, sd * 0.6)
+            m.bar(hip, knee, 3.4, hide, r2=2.5)                # thigh
+            m.bar(knee, foot, 2.3, hide, r2=1.5)
+            m.bar((knee[0], knee[1], knee[2] + 1.0), (knee[0] - 1.8, knee[1] + sd * 1.6, knee[2] + 2.4), 1.2, "bark", r2=0.4)       # a knob on the elbow
+            for t in (0.3, 0.7):                               # scutes down the thigh
+                q = [u + (v - u) * t for u, v in zip(hip, knee)]
+                m.bar((q[0], q[1], q[2] + 2.4), (q[0] - 1.4, q[1] + sd * 0.4, q[2] + 3.6), 1.1, dark, r2=0.4)
+            a0 = math.atan2(d[1], d[0])
+            toes = []
+            for k in range(4):
+                a = a0 + (k - 1.5) * 0.5
+                toes.append((foot[0] + math.cos(a) * 5.0, foot[1] + math.sin(a) * 5.0, max(0.7, foot[2] - 0.3)))
+            for p, q in zip(toes, toes[1:]):                   # the web, cut back between the toes
+                for t in np.linspace(0, 1, 9):
+                    cut = 0.92 - 0.3 * math.sin(t * math.pi)
+                    m.bar((foot[0], foot[1], foot[2]), tuple(f + (u + (v - u) * t - f) * cut for f, u, v in zip(foot, p, q)), 0.5, belly)
+            for q in toes:
+                m.bar(foot, q, 1.05, hide, r2=0.8)
+                if log:                                        # nothing pale to give it away
+                    continue
+                v = np.array(q) - np.array(foot)
+                v = v / np.linalg.norm(v)
+                chain(m, [(*q, 0.8), (q[0] + v[0] * 1.5, q[1] + v[1] * 1.5, q[2] + 0.5, 0.65), (q[0] + v[0] * 2.8, q[1] + v[1] * 2.8, max(0.3, q[2] - 0.5), 0.3)], "ivory2", "ivory2")
     # a long low body and tail
     spine = [(12.0, 0, zb + 0.8), (4.0, 0, zb + 1.2), (-5.0, 0, zb + 1.0), (-12.0, 0, zb), (-20.0, 1.6, 3.4), (-27.0, 5.0, 2.4), (-32.0, 9.6, 1.8)]
     tail = {"_l": [(-20.0, 0.2, 1.2), (-27.0, 0.6, 1.0), (-33.0, 0.2, 0.8)], "_t0": [(-19.0, 6.0, 5.0), (-23.0, 13.6, 6.0), (-22.0, 21.0, 6.6)],

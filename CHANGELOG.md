@@ -2,6 +2,33 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.277.0 (2026-12-22)
+
+- Distress calls, storms and dead ships no longer stop you. Each is one line on the radio with a countdown: set a course, or fly on and it fades out.
+- Nothing new starts while you are fighting or close to one of your jobs, and your old course comes back afterwards.
+- Distress calls now have a clock: a pilot running out of air, a trader under fire, a crew to take off a ship whose reactor is going, or pirates faking it.
+- A fake call has no ship's registry on it. Look before you fly over.
+- Dead ships: answer a beacon nobody is speaking on, dock, and play the logs to find out what happened before the hull gives way.
+- Meteor storms only hit asteroid fields, and are forecast with time to get clear or get there. Rich ore comes down while they last.
+- Travel events are different every time you start the game.
+- Bounty hunters: rob or kill somebody and a hunter may come for you. Settle the debt, beat them, or run and see them again. Honest pilots never meet one.
+- Traders park by stations for a few minutes, marked on the radar: cheap goods, repairs and fuel on the spot, stims, and sealed crates.
+- Now and then a pirate ambush outside safe space is led by one of the named bosses. Cripple the ship, board it, and take them on for their gear.
+- Missions have their own music. It starts quiet, rises when things go wrong and settles when you get away. Derelicts and caves stay lonely.
+- Every named boss has their own version of the boss theme, on an instrument that suits them.
+- Planets have six new pieces to match the ground you land on, and each shape of capital city has its own.
+- Short calls play when a boss walks in, when someone makes you an offer, and when a job is done or lost.
+
+## v0.276.2 (2026-12-22)
+
+- Redrew the mirejaw's legs: four heavy crocodile legs on webbed, clawed feet.
+- The brood officer is easy to read now: a pale mask under two great horns, and a red cloak that opens into wings when it calls the brood.
+- The rimeclaw has thick furred arms and three big hooked ice claws on each paw.
+- Hair is made of separate tufts with shade between them, not one solid lump: long, bob, slicked back, shag, pixie, crop, buzz cut, pompadour, spikes, low mohawk, cornrows and pigtails are redrawn.
+- The Bruiser is a proper cyborg now: half the face is machine. Wear it on any face as the "Half machine" mark.
+- New goggles, glasses, moustache and targeting eye.
+- The Reaver, Medic and Cutter have new haircuts.
+
 ## v0.276.1 (2026-12-22)
 
 - The shark suit is redrawn from scratch: open jaws round the visor, a pale ribbed belly and broad shoulder fins
