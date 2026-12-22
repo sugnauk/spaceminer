@@ -1,7 +1,7 @@
 """Galaxy at Large: HEADS kit, everything from the neck up that the character
 creator (godot/src/stations/creator.gd) changes about you: faces, eyes,
-brows, hair, beards, face marks, accessories and hats, and the pieces a set
-of armour adds round a bare head (GEAR).
+brows, hair, beards, face marks, accessories and hats, and the neck
+guard a set of armour adds round a bare head (GEAR).
 
 Run from the repo root:
     python3 art/voxel/pipeline/heads.py [names...] [--fast]
@@ -39,8 +39,7 @@ vx_chr_mouth_<key>  MOUTHS    vx_chr_ear_<key>     EARS
 vx_chr_detail_<key> SKINS     vx_chr_paint_<key>   PAINTS, make-up
 vx_chr_jewel_<key>  JEWELS
 
-vx_chr_gear_<set>, vx_chr_band_<set>: GEAR, what each armour adds to a head
-with its helmet off (neck guard, jaw and ears; the band over the brow).
+vx_chr_gear_<set>   GEAR, the neck guard each armour adds round a bare head
 """
 import functools
 import itertools
@@ -1121,174 +1120,28 @@ def extra(k):
 
 
 # ------------------------------------------------- what armour adds to a head
-# Each set brings its own frame for a bare head: a raised neck guard, cheek or
-# jaw plates and ear pieces ("gear"), and a band over the brow ("band", left
-# off under a hat and over tall hair). Colours come from suits.py SETS.
+# A raised neck guard in the set's colours (suits.py SETS). The face stays
+# clear: whatever covers it comes off with the helmet.
 
-GEAR = {                          # set: (neck, cheeks or jaw, ears, band)
-    "dockhand": ("low", "strap", "muffs", "lamp"), "scav": ("low", "wrap", "", "goggles"), "wisp": ("ring", "mic", "disc", "visor"),
-    "courier": ("ring", "mic", "disc", "circlet"), "shade": ("low", "mask", "", "wrap"), "kestrel": ("ring", "cheek", "fin", "beak"),
-    "imp": ("low", "grin", "", "horns"), "stag": ("low", "cheek", "", "antlers"),
-    "brace": ("ring", "cheek", "muffs", "visor"), "scrapmail": ("ring", "grille", "", "rivets"), "marine": ("ring", "cheek", "disc", "crest"),
-    "warden": ("ring", "strap", "disc", "visor"), "talon": ("ring", "teeth", "stud", "bone"), "vector": ("ring", "mic", "fin", "circlet"),
-    "ram": ("ring", "cheek", "curl", "rivets"), "oni": ("ring", "fangs", "", "horns"),
-    "bulwark": ("high", "cheek", "muffs", "rivets"), "slagplate": ("high", "grille", "", "crest"), "bastion": ("high", "breather", "muffs", "crest"),
-    "aegis": ("high", "cheek", "wing", "crest"), "colossus": ("high", "breather", "muffs", "lamp"), "carapace": ("high", "fangs", "stud", "horns"),
-    "bull": ("high", "ring", "", "horns"), "dread": ("high", "teeth", "", "crown"),
+GEAR = {                          # how high the neck guard stands
+    "low": ("dockhand", "scav", "shade", "imp", "stag"),
+    "ring": ("wisp", "courier", "kestrel", "brace", "scrapmail", "marine", "warden", "talon", "vector", "ram", "oni"),
+    "high": ("bulwark", "slagplate", "bastion", "aegis", "colossus", "carapace", "bull", "dread"),
 }
 
 
-def _set(key):
-    import suits                  # it draws on figure.py too; only needed here
-    return suits.SETS[key]
-
-
 def gear(key):
-    d = _set(key)
-    main, main2, trim, glow, cloth = d["main"], d["main2"], d["trim"], d["glow"], d["cloth"]
-    main2 = "gunmetal2" if main2 == "dark" else main2
-    kneck, jaw, ear_, _ = GEAR[key]
+    """The neck guard, open at the throat and higher behind. Nothing goes over the face or hair."""
+    import suits                  # it draws on figure.py too; only needed here
+    d = suits.SETS[key]
+    kind = next(k for k in GEAR if key in GEAR[k])
     m = model()
-    P = lambda s, c: put(m, s, c)
-    # the neck guard: open at the throat, higher behind
-    hi = {"low": 28, "ring": 29, "high": 30}[kneck]
-    r = (B(-6, 5, -5, 5, 26, hi)) & ~BB(4, 5, 4, 5, 26, hi) & ~BB(-6, -5, 4, 5, 26, hi) & ~B(-4, 4, -4, 4, 26, hi)
+    hi = {"low": 28, "ring": 29, "high": 30}[kind]
+    r = B(-6, 5, -5, 5, 26, hi) & ~BB(4, 5, 4, 5, 26, hi) & ~BB(-6, -5, 4, 5, 26, hi) & ~B(-4, 4, -4, 4, 26, hi)
     r &= (X < 2) | (Z < 54)
-    P(r, cloth if kneck == "low" else main)
-    P(r & (((X < 2) & (Z > hi * 2 - 2)) | ((X > 2) & (Z > 52))), trim)
-    if jaw in ("cheek", "teeth", "fangs"):
-        P(BB(1, 4, 4, 5, 29, 33) | BB(3, 5, 4, 5, 29, 32), main if jaw == "cheek" else main2)
-        P(BB(1, 4, 4, 5, 29, 30), trim)
-    if jaw == "teeth":            # a bone jaw over the mouth
-        bone, gap = ("ivory2", "ivory") if key != "dread" else ("steel2", "steel")
-        P(B(3, 5, -4, 4, 28, 32), bone)
-        P(B(4, 5, -3, 3, 30, 31), "dark" if key != "dread" else glow)
-        P(B(4, 5, -4, 4, 29, 32) & (np.floor(Y / 2) % 2 == 0), gap)
-    elif jaw == "fangs":          # a lacquered half mask with tusks
-        P(B(3, 5, -4, 4, 28, 32), "war_red" if key == "oni" else main)
-        P(B(4, 5, -3, 3, 30, 31), "umbra_black")
-        P(BB(5, 6, 1, 2, 29, 32) | BB(4, 5, 1, 2, 29, 31), "ivory")
-        P(B(4, 5, -4, 4, 28, 29), trim)
-    elif jaw == "grin":           # a dark half mask, a glowing grin
-        P(B(3, 5, -4, 4, 28, 32) | BB(1, 3, 4, 5, 29, 32), main)
-        P(B(4, 5, -2, 2, 29, 30) | BB(4, 5, 2, 3, 30, 31), glow)
-    elif jaw == "mask":           # a cloth half mask
-        P(B(3, 5, -4, 4, 28, 33) | BB(-3, 4, 4, 5, 29, 32), main2)
-        P(B(4, 5, -4, 4, 32, 33) | BB(-3, 4, 4, 5, 31, 32), main)
-        P(B(4, 5, -1, 1, 29, 30), trim)
-    elif jaw == "wrap":           # a red scarf round the chin
-        P(B(3, 5, -4, 4, 27, 30) | BB(-4, 4, 4, 5, 27, 30) | B(-5, -4, -4, 4, 27, 30), "war_red2")
-        P(B(3, 5, -4, 4, 28, 29) | BB(-4, 4, 4, 5, 28, 29), "war_red")
-        P(B(-7, -5, 0, 2, 22, 29), "war_red2")
-    elif jaw == "grille":         # riveted bars
-        P(B(3, 5, -4, 4, 28, 32) | BB(1, 4, 4, 5, 28, 33), main2)
-        P(BB(4, 5, 0, 1, 29, 31) | BB(4, 5, 2, 3, 29, 31), "dark" if glow != "ember" else glow)
-        P(B(4, 5, -4, 4, 31, 32), trim)
-    elif jaw == "breather":
-        P(B(3, 5, -3, 3, 28, 32) | BB(1, 4, 4, 5, 29, 32), main2)
-        P(B(5, 6, -1, 1, 28, 31), "gunmetal")
-        P(BB(4, 6, 2, 4, 28, 30), "steel2")
-        P(B(5, 6, -1, 1, 29, 30), glow)
-        P(B(4, 5, -3, 3, 31, 32), trim)
-    elif jaw == "ring":           # the bull's nose ring over iron cheeks
-        P(BB(1, 4, 4, 5, 28, 34) | BB(3, 5, 3, 5, 28, 31), main2)
-        P(BB(1, 4, 4, 5, 28, 29), trim)
-        P(B(5, 6, -2, 2, 30, 33) & ~B(5, 6, -1, 1, 31, 33), "gold")
-    elif jaw == "strap":
-        P(BB(0, 1, 4, 5, 28, 32) | BB(1, 3, 4, 5, 28, 29), "dark" if key == "dockhand" else main2)
-    elif jaw == "mic":
-        P(B(1, 5, -5, -4, 31, 32), main2)
-        P(B(4, 5, -5, -3, 30, 32), "gunmetal2")
-        P(B(5, 6, -4, -3, 30, 31), glow)
-    if ear_ == "muffs":
-        P(BB(-2, 2, 5, 6, 31, 36), main2)
-        P(BB(-1, 1, 6, 7, 32, 35), main)
-        P(BB(-1, 1, 6, 7, 33, 34), glow)
-    elif ear_ == "disc":
-        P(BB(-2, 1, 5, 6, 31, 36), main if key != "marine" else main2)
-        P(BB(-1, 0, 5, 6, 32, 35), trim if key != "marine" else glow)
-    elif ear_ == "stud":
-        P(BB(-1, 1, 5, 6, 32, 35), main)
-        P(BB(-1, 1, 6, 7, 34, 35), trim)
-    elif ear_ == "fin":
-        P(BB(-2, 1, 5, 6, 32, 35), main2)
-        P(BB(-4, -1, 5, 6, 35, 37) | BB(-6, -4, 5, 6, 36, 38), trim)
-    elif ear_ == "wing":
-        P(BB(-2, 1, 5, 6, 32, 35), main)
-        P(BB(-3, 0, 5, 6, 35, 40) | BB(-4, -2, 5, 6, 38, 42), trim)
-    elif ear_ == "curl":          # small ram's horns
-        P(BB(-3, 1, 5, 7, 35, 37) | BB(-4, -2, 5, 7, 32, 36) | BB(-3, 1, 5, 7, 31, 33) | BB(0, 2, 5, 7, 32, 34), "ivory2")
-        P(BB(0, 2, 5, 7, 33, 34) | BB(-4, -2, 5, 7, 34, 35), "fabric_oat2")
+    put(m, r, d["cloth"] if kind == "low" else d["main"])
+    put(m, r & (((X < 2) & (Z > hi * 2 - 2)) | ((X > 2) & (Z > 52))), d["trim"])
     return crop(mask(m, True), True)
-
-
-def band(key):
-    d = _set(key)
-    main, main2, trim, glow = d["main"], d["main2"], d["trim"], d["glow"]
-    main2 = "gunmetal2" if main2 == "dark" else main2
-    k = GEAR[key][3]
-    m = model()
-    P = lambda s, c: put(m, s, c)
-    ring = lambda z0, z1: (B(-5, 5, -5, 5, z0, z1) & ~B(-4, 4, -4, 4, z0, z1) & ~BB(-5, -4, 4, 5, z0, z1) & ~BB(4, 5, 4, 5, z0, z1))
-    if k == "crest":
-        P(ring(36, 37), main)
-        P(ring(36, 37) & (X > 8), trim)
-        P(B(4, 6, -1, 1, 36, 39 + (key == "aegis")), trim)
-    elif k == "rivets":
-        P(ring(36, 38), main if key != "ram" else main2)
-        P(ring(36, 37) & ((np.floor(Y / 2) % 3 == 0) | (AY > 8) & (np.floor(X / 2) % 3 == 0)), trim)
-        P(B(4, 6, -1, 1, 35, 38), trim)
-    elif k == "circlet":
-        P(ring(36, 37), trim)
-        P(B(4, 6, -1, 1, 36, 38), trim)
-        P(B(5, 6, -1, 1, 37, 38), glow)
-    elif k == "visor":            # pushed up on the brow
-        P(ring(36, 37), trim)
-        P(B(4, 6, -4, 4, 37, 40), main)
-        P(B(5, 6, -3, 3, 38, 39), glow)
-        P(BB(-1, 4, 4, 5, 37, 38), main2)
-    elif k == "lamp":
-        P(ring(36, 37), main2)
-        P(B(4, 6, -2, 2, 36, 39), "gunmetal")
-        P(B(5, 6, -1, 1, 37, 38), glow)
-    elif k == "goggles":
-        P(ring(36, 37), "wood_warm2")
-        P(BB(4, 6, 0, 4, 36, 39) & ~BB(4, 6, 0, 1, 38, 39), "brass")
-        P(BB(5, 6, 1, 3, 37, 38), glow)
-    elif k == "wrap":
-        P(ring(36, 38), main)
-        P(ring(36, 37), trim)
-        P(B(-7, -5, 0, 1, 31, 37) | B(-6, -5, -2, 0, 33, 37), main)
-    elif k == "beak":
-        P(ring(36, 37), main)
-        P(B(4, 6, -2, 2, 36, 38) | B(6, 7, -1, 1, 36, 37), trim)
-    elif k == "bone":
-        P(ring(36, 37) & (X > -4), "ivory2")
-        P(B(4, 6, -1, 1, 36, 38), "ivory")
-    elif k == "horns":
-        P(ring(36, 37), main if key != "oni" else trim)
-        big = key == "bull"
-        c0, c1 = {"imp": ("rust", "ivory"), "oni": ("gold", "ivory")}.get(key, ("ivory2", "ivory"))
-        if big:
-            P(BB(-1, 1, 5, 8, 36, 38) | BB(0, 2, 8, 9, 37, 41), c0)
-            P(BB(1, 2, 8, 9, 40, 42), c1)
-        else:
-            P(BB(4, 6, 2, 3, 36, 39) | BB(4, 5, 2, 4, 37, 39), c0)
-            P(BB(5, 6, 3, 4, 39, 42 if key != "carapace" else 43), c1)
-    elif k == "antlers":
-        P(ring(36, 37), "wood_warm2")
-        P(BB(0, 1, 5, 6, 36, 40) | BB(0, 1, 6, 7, 39, 43) | BB(1, 3, 6, 7, 41, 42), "wood_warm")
-        P(BB(0, 1, 6, 7, 43, 45) | BB(2, 3, 6, 7, 42, 44), "ivory")
-    elif k == "crown":
-        P(ring(36, 38), main)
-        P(ring(36, 37), glow)
-        for y in (0, 3):
-            P(BB(4, 5, y, y + 1, 38, 41 + (y == 0)), "dark")
-            P(BB(4, 5, y, y + 1, 40 + (y == 0), 41 + (y == 0)), glow)
-        P(BB(-1, 1, 4, 5, 38, 42), "dark")
-        P(BB(-1, 1, 4, 5, 41, 42), glow)
-    m.g[(m.g == 0) & (person() | (skull(1.6) & (Z > 74)))] = MASK
-    return crop(m)
 
 
 
@@ -1393,7 +1246,7 @@ def hat(k):
 MODELS = {}
 for _name, _keys, _fn in (("head", HEADS, head), ("eyes", EYES, eyes), ("brow", BROWS, brow), ("hair", HAIR, hair), ("beard", BEARDS, beard),
                           ("mark", MARKS, mark), ("extra", EXTRAS, extra), ("skin", HEADS, skin), ("lid", LIDS, lid), ("nose", NOSES, nose_part),
-                          ("mouth", MOUTHS, mouth), ("ear", EARS, ear), ("detail", SKINS, skin_detail), ("paint", PAINTS, paint), ("jewel", JEWELS, jewel), ("eyer", EYES, eye_right), ("gear", GEAR, gear), ("band", GEAR, band), ("helmet", HATS, hat)):
+                          ("mouth", MOUTHS, mouth), ("ear", EARS, ear), ("detail", SKINS, skin_detail), ("paint", PAINTS, paint), ("jewel", JEWELS, jewel), ("eyer", EYES, eye_right), ("gear", sum(GEAR.values(), ()), gear), ("helmet", HATS, hat)):
     for _k in _keys:
         MODELS["vx_chr_%s_%s" % (_name, _k)] = (lambda fn=_fn, k=_k: blocks(fn(k), need=2 if fn is hair else 3, tidy=fn is hair))
 

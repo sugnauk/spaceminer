@@ -141,7 +141,7 @@ func shown() -> Dictionary:
 	if tab in HEAD_TABS:
 		d.helmet = ""             # nothing hides your face while you work on it
 		d.pack = ""
-		d["no_gear"] = true       # nor do your armour's cheek plates
+		d["no_gear"] = true       # nor does your armour's neck guard
 	if tab == "clothes":
 		d.pack = ""
 		if not try_on.has("helmet") and not g.personal.is_clothes("helmet", str(d.helmet)):

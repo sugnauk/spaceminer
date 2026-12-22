@@ -2,7 +2,7 @@
  "name": "vx_chr_gear_carapace",
  "voxel": 1.5,
  "w": 16,
- "h": 18,
+ "h": 16,
  "pad": 1,
  "depth": 13,
  "volume_atlas": true,

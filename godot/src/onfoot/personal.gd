@@ -854,8 +854,13 @@ static func draw_head(v, p: Vector2, face: float, lift: float, order: float, lk:
 		v.put("vx_chr_helmet_" + hel, p, face, 1.0, slot_tint(SLOT_HELMET), lift, order + 0.003)
 		return
 	var z := order + 0.002
+	var set_key := str(lk.get("torso", ""))
 	for l in FACE_LAYERS:
 		var k := face_of(lk, str(l[0]))
+		# armour's neck guard (heads.py gear) goes under the beard and the hair, so they fall over it
+		if str(l[0]) == "beard" and Suits.SETS.has(set_key) and not bool(lk.get("no_gear", false)):
+			v.put("vx_chr_gear_" + set_key, p, face, 1.0, slot_tint(SLOT_HELMET), lift, z)
+			z += 0.00005
 		if k != "":
 			# ears that stand clear of the head poke out through the hair
 			var over: bool = str(l[0]) == "ear" and EARS_OVER.has(k)
@@ -866,12 +871,6 @@ static func draw_head(v, p: Vector2, face: float, lift: float, order: float, lk:
 		hr = "buzz"
 	if hr != "":
 		v.put("vx_chr_hair_" + hr, p, face, 1.0, hc, lift, order + 0.0027)
-	# with its helmet off, armour still frames the head (heads.py GEAR)
-	var set_key := str(lk.get("torso", ""))
-	if Suits.SETS.has(set_key) and not bool(lk.get("no_gear", false)):
-		v.put("vx_chr_gear_" + set_key, p, face, 1.0, slot_tint(SLOT_HELMET), lift, order + 0.00273)
-		if hel == "" and not TALL_HAIR.has(hr):
-			v.put("vx_chr_band_" + set_key, p, face, 1.0, slot_tint(SLOT_HELMET), lift, order + 0.00274)
 	var jw := face_of(lk, "jewel")
 	if jw != "":
 		v.put("vx_chr_jewel_" + jw, p, face, 1.0, slot_tint(0), lift, order + 0.00275)

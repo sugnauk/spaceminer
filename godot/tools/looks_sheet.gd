@@ -3,7 +3,7 @@ extends SceneTree
 ## by personal.gd through the game's voxel shader at a near front-on angle.
 ##   godot --path godot -s res://tools/looks_sheet.gd -- out.png WHAT [face degrees]
 ## WHAT: hair, any part in personal.gd FACE (beard, head, nose, paint ...), hats,
-## clothes, legs, sets, gear and gear2 (the sets with their helmets off), oruun (the Oruun at work, dressed up, armoured and in robes), or random (28 made-up faces in their own colours). Clothes and sets are drawn whole, the rest as a close-up.
+## fit (every haircut on one look: `fit 70 hair torso=colossus pack=mule helmet=cap`; or beard, helmet, extra, or torso for all armour and clothes), clothes, legs, sets, gear and gear2 (the sets with their helmets off), oruun (the Oruun at work, dressed up, armoured and in robes), or random (28 made-up faces in their own colours). Clothes and sets are drawn whole, the rest as a close-up.
 
 const Voxel = preload("res://src/art/voxel.gd")
 const Personal = preload("res://src/onfoot/personal.gd")
@@ -53,6 +53,17 @@ func _initialize():
 		"gear", "gear2":                            # every set with its helmet off
 			body = true
 			for k in Suits.SET_ORDER.slice(0, 12) if what == "gear" else Suits.SET_ORDER.slice(12): add.call({"torso": k, "legs": k, "hair": Personal.HAIR.keys()[(cells.size() * 3 + 1) % 20], "beard": ["", "short", "", "goatee", "full"][cells.size() % 5], "eyes": Personal.EYES.keys()[cells.size() % 12]})
+		"fit":                                      # do they go together: every option of one part, on the look given as part=key
+			body = true
+			var part := str(a[3]) if a.size() > 3 else "hair"
+			var opts: Array = Personal.HAIR.keys() if part == "hair" else Personal.HELMETS.keys() if part == "helmet" else Suits.SET_ORDER + Personal.TORSO.keys() if part == "torso" else Personal.FACE[part].keys()
+			for k in opts:
+				var d := {"torso": "warden"}
+				for w in a.slice(4):
+					d[w.get_slice("=", 0)] = w.get_slice("=", 1)
+				d[part] = k
+				d["legs"] = d.torso if Suits.SETS.has(d.torso) else ""
+				add.call(d)
 		"oruun":
 			body = true
 			for j in Oruun.JOBS: cells.append(Oruun.dressed(Oruun.JOBS[j].torso, Oruun.JOBS[j].legs, Oruun.JOBS[j].heads[0], 48 + cells.size() % 6, 54))
@@ -71,7 +82,10 @@ func _initialize():
 		if what.begins_with("gear"):          # down to the belt
 			ch = 34.0
 			cw = 26.0
-		cols = 8 if what == "oruun" else 6 if what.begins_with("gear") else maxi(7, ceili(sqrt(cells.size() * 2.7)))
+		if what == "fit":                     # head and shoulders
+			ch = 26.0
+			cw = 26.0
+		cols = 10 if what == "fit" else 8 if what == "oruun" else 6 if what.begins_with("gear") else maxi(7, ceili(sqrt(cells.size() * 2.7)))
 	else:
 		cw = 16.0
 		ch = 15.0
@@ -129,7 +143,7 @@ func _draw_all(v):
 	var sq: float = v.get_meta("sq")
 	v.material.set_shader_parameter("sun_dir", Vector3(-0.45, 0.6, 0.65))
 	for i in range(cells.size()):
-		var p := Vector2((i % cols + 0.5) * cw, ((i / cols + 1) * ch - ((-9.0 if what.begins_with("gear") else 4.0) if v.get_meta("body") else -15.0)) / sq)
+		var p := Vector2((i % cols + 0.5) * cw, ((i / cols + 1) * ch - ((-9.0 if what.begins_with("gear") else -18.0 if what == "fit" else 4.0) if v.get_meta("body") else -15.0)) / sq)
 		var arg: Dictionary = cells[i]
 		var f := deg_to_rad(turn)
 		if what == "oruun":
