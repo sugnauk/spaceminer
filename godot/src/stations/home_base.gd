@@ -1036,8 +1036,6 @@ func build_cargo(r: Dictionary):
 	add_prop("vx_int_rack", at(r, 18.8, 16.6), FLOOR_SLOT, 0.0, Vector2(26, 12))
 	add_prop("vx_int_fuel_cart", at(r, 2.2, 16.0), FLOOR_SLOT, 0.0, Vector2(26, 16))
 	cosy.append([at(r, ct.x, ct.y), T * 3.0, InteriorLight.CYAN, 0.45])
-	for s in [[6.5, "vx_cd_stack"], [11.5, "vx_cd_stack_v3"]]:
-		add_prop(str(s[1]), at(r, float(s[0]), 16.6), 0, 0.0, Vector2(84, 34))
 	cargo = CargoScene.new(self, r)
 
 func build_obs(r: Dictionary):
