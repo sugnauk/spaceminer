@@ -11,7 +11,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_finale_posting, test_finale_battle, test_finale_aboard, test_finale_outcomes, test_finale_retry]
+	return [test_finale_posting, test_finale_battle, test_finale_aboard, test_finale_outcomes, test_finale_retry, test_blast_models]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -251,3 +251,27 @@ func test_finale_retry():
 	s.SiteFinale.special(s, s.captain)
 	ok(str(s.fin.haz[0].kind) == "lance", "with a relic lance")
 	s.leave()
+
+## Every frame of the 3D explosions is there, and each fleet's flagship has
+## its three broken pieces, stern to bow (art/blasts.gd).
+func test_blast_models():
+	var B = g.blasts
+	var dir := "res://assets/voxel/"
+	var miss: Array = []
+	var want: Array = ["vx_fx_spark", "vx_fx_spark_cold"]
+	for q in [["vx_fx_blast_%d", B.FRAMES], ["vx_fx_flame_%d", B.FLAMES], ["vx_fx_plate_%d", B.PLATES]]:
+		for i in range(int(q[1])):
+			want.append(str(q[0]) % i)
+	for fac in ["you", "vharr", "rust", "concord"]:
+		var off := -INF
+		for k in range(3):
+			var n: String = "%s_brk_%d" % [B.FStyle.ship(fac, "dreadnought"), k]
+			want.append(n)
+			var man = JSON.parse_string(FileAccess.get_file_as_string(dir + n + ".json"))
+			ok(man is Dictionary and float(man.get("off", -INF)) > off, "%s sits ahead of the piece before it" % n)
+			off = float(man.off) if man is Dictionary else off
+	for n in want:
+		if not ResourceLoader.exists(dir + str(n) + ".png"):
+			miss.append(n)
+	ok(miss.is_empty(), "every blast model is there %s" % [miss])
+	ok(not B.add(Vector2.ZERO, 20.0) and B.live.is_empty(), "nothing is queued without a voxel layer")

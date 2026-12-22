@@ -10,7 +10,7 @@ Galaxy at Large (repo `spaceminer`, old name Beltbreaker): a top-down voxel spac
 | `godot/content.json` | Generated data. **Edit `tools/content*.py` and run `python3 tools/content.py`**; CI fails on drift. Early indices are saved as ints: never reorder |
 | `godot/src/<area>/` | One module per system (below) |
 | `godot/src/tests/` | Headless test suites and probes |
-| `art/voxel/pipeline/` | Voxel kits by place: `city`, `city_depth` (street depth), `deserted`, `facility`, `bunker`, `breach`, `prison`, `cargo` (base cargo bay), `gates`, `shield_pylon`, `showroom` + `shipworks` + `shops` (station shop fittings, ship parts; barber, clothes, food), `atelier` (hub base furniture), `lab` (field engineering puzzles), `depth` (station hall terraces, channels, columns), `armoury`, `guns` (every personal gun's models), `figure` (the one body shape every person, suit and outfit is drawn on), `suits`, `looks` (heads, hair, clothes) |
+| `art/voxel/pipeline/` | Voxel kits by place: `city`, `city_depth` (street depth), `deserted`, `facility`, `bunker`, `breach`, `prison`, `cargo` (base cargo bay), `gates`, `shield_pylon`, `wreckage` (fireballs, flames, broken flagships), `showroom` + `shipworks` + `shops` (station shop fittings, ship parts; barber, clothes, food), `atelier` (hub base furniture), `lab` (field engineering puzzles), `depth` (station hall terraces, channels, columns), `armoury`, `guns` (every personal gun's models), `figure` (the one body shape every person, suit and outfit is drawn on), `suits`, `looks` (heads, hair, clothes) |
 | `godot/tools/` | Dev and screenshot scripts (`*_shot.gd` incl. `ui_shot.gd` for any window, `*_sheet.gd`, `ui_sweep.gd`, `plan_sheet.gd`); usage in `docs/SYSTEMS.md` |
 | `tools/` | `content.py` (data), `release.py` (CI release), `audio.py`, `brand*.py`, `test.sh` |
 | `changes/` | Patch-note fragments (one per PR) |
@@ -33,7 +33,7 @@ Modules are `RefCounted` classes built with `.new(g)` and reached as `g.<name>`.
 | `puzzles/` | beam (Beam Relay rules, solver replay), beam_chambers (graded chambers); scene side in `stations/site_beam` | puzzles |
 | `progression/` | plans, goals, progress, feats, codex, guided_start → `guided` | core, goals, rework |
 | `ui/` | ui (theme, window frame), hud, hud_kit, ui_kit, page_kit (picture cards, stat tiles and portraits for Wristlink pages), ui_style, slot_grid, crate_grid (cargo crates), inv_screen + inv_doll (inventory and loot screen), routes (Wristlink apps), hub_apps, `win_*` windows, app_contracts, mission_marks → `marks`, reward_layer, minimap, touch, front_menu, loading_screen, kiosk, visor, suit_hud, comms (voice cards) | ui, rework, marks; also `godot/tools/ui_sweep.gd` |
-| `art/` | voxel + voxel_world, interior_light, draw, effects, mining_fx → `mfx`, hull_fit, clutter, storage | core |
+| `art/` | voxel + voxel_world, interior_light, draw, effects, blasts (3D explosions, broken ships, flames), mining_fx → `mfx`, hull_fit, clutter, storage | core |
 
 ## Testing
 

@@ -186,6 +186,10 @@ func setup(game, o := {}):
 	fx_node = Node2D.new()
 	fx_node.draw.connect(draw_fx)
 	world.add_child(fx_node)
+	shock_node = Node2D.new()
+	shock_node.material = Blasts.shock_material()
+	shock_node.draw.connect(draw_shocks)
+	world.add_child(shock_node)
 	_weather_setup()
 	_spawn_rover()
 	hud = Control.new()
@@ -1061,6 +1065,7 @@ func _process(dt: float):
 	vox.queue_redraw()
 	shade.queue_redraw()
 	fx_node.queue_redraw()
+	shock_node.queue_redraw()
 	hud.queue_redraw()
 	suit_t += dt
 	if suit_t >= 0.1:
@@ -1650,6 +1655,7 @@ func draw_room(v):
 			v.put("vx_foot_grenade", nd.p, float(nd.t) * 9.0, 1.0, Color(0, 0, 0, 1), ground_lift(nd.p) + nade_z(nd), nd.p.y + 0.2)
 	for b in blasts:
 		v.add_light(b.p, ground_lift(b.p) + 16.0, float(b.r) * 2.2, Color(1.0, 0.65, 0.3), float(b.t) * 3.0)
+	draw_booms(v)
 	for n in npcs:
 		if visible_at(n.p, 30.0):
 			var base := str(n.model)
@@ -1741,9 +1747,6 @@ func draw_fx():
 		var lift := Vector2(0, -(GUN_H + ground_lift(b.p)) * vt)
 		var tail: Vector2 = b.p - b.v.normalized() * 14.0
 		fx_node.draw_line(tail + lift, b.p + lift, b.col, 2.0)
-	for s in sparks:
-		var lift := Vector2(0, -(GUN_H * 0.6 + ground_lift(s.p)) * vt)
-		fx_node.draw_circle(s.p + lift, 10.0 * (1.0 - s.t), Color(s.col.r, s.col.g, s.col.b, s.t))
 	for a in allies:
 		if a.down and visible_at(a.p, 20.0):
 			var c: Vector2 = a.p - Vector2(0, (GUN_H * 0.5 + ground_lift(a.p)) * vt)

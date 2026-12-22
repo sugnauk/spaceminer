@@ -210,6 +210,16 @@ MATERIALS = [
     ("fabric_sage", "#7f9c7e", 0, 0),
     ("wood_warm", "#a8714a", 0, 0.05),
     ("wood_warm2", "#7c5034", 0, 0.05),
+    # explosions and fires (wreckage.py): a fire ramp that keeps its own
+    # colours lit, where the machine glows above burn out to flat yellow
+    ("fire_white", "#ffe9b0", 0.95, 0),
+    ("fire_yellow", "#ffb83a", 0.8, 0),
+    ("fire_orange", "#f47a1c", 0.75, 0),
+    ("fire_deep", "#cf4210", 0.7, 0),
+    ("fire_red", "#8e2209", 0.6, 0),
+    ("fire_dark", "#471309", 0.35, 0),
+    ("smoke_dark", "#2a2422", 0, 0),
+    ("smoke", "#443a36", 0, 0),
 ]
 TINT_VEIN = 240        # tinted by the rock's primary mineral
 TINT_CRYSTAL = 241     # tinted by the rock's mineral, glowing
