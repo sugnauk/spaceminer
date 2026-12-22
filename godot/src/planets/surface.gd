@@ -21,6 +21,7 @@ const Gen := preload("res://src/planets/surface_gen.gd")
 const NightOps := preload("res://src/planets/night_ops.gd")
 const Dropships := preload("res://src/planets/dropships.gd")
 const CityGen := preload("res://src/planets/city_gen.gd")
+const CityDepth := preload("res://src/planets/city_depth.gd")
 const Terrain := preload("res://src/planets/terrain.gd")
 const ShipLayout := preload("res://src/stations/ship_layout.gd")
 const Refit := preload("res://src/core/refit.gd")
@@ -83,6 +84,7 @@ var veil: ColorRect               # the storm drawn over the world
 var rover = null                  # your ground rover here (rover.gd, v0.84), or null
 var traffic: Array = []           # v0.94 city spaceport: ships landing, parked, lifting off
 var vehicles: Array = []          # v0.94 fuel trucks and cargo crawlers on the taxiways
+var depth = null                  # city streets: cast shadows and what moves (city_depth.gd), or null
 var keepers: Array = []           # v0.94 shopkeepers behind the city counters
 var night := {}                   # missions play item 7: a night job's flares and sight (night_ops.gd)
 var ships: Array = []             # ... dropships coming down, sitting, lifting off (dropships.gd)
@@ -137,6 +139,9 @@ func setup(game, o := {}):
 	map.mat_swap = g.sites.capitals.STYLE_MATS.get(str(map.get("style", "meadow")), {}) if g.get("sites") != null else {}
 	terrain = Terrain.new(map, look)
 	world.add_child(terrain)
+	if str(map.kind) == "city":
+		depth = CityDepth.new(self)
+		world.add_child(depth.node)
 	shade = Node2D.new()
 	shade.draw.connect(draw_shade)
 	world.add_child(shade)
@@ -162,6 +167,9 @@ func setup(game, o := {}):
 	if str(map.get("district", "")) == "show":
 		vox.material.set_shader_parameter("livery_from", int(PAINT_SLOTS[0]))
 	generate()
+	if depth != null:
+		vox.view_tan = tan(deg_to_rad(VIEW_DEG))
+		depth.build()
 	Dropships.setup(self)
 	NightOps.setup(self)
 	SiteTwist.setup(self)            # the contract's twist, by dropship here (site_twist.gd)
@@ -699,6 +707,9 @@ func _showcase():
 			break
 		if g.sites.capitals.maker_builds(mk, i) and not pick.has(i):
 			pick.append(i)
+	var own := pick.size()
+	while own > 0 and pick.size() < (map.displays as Array).size():
+		pick.append(pick[pick.size() - own])     # no empty rings: the line-up again
 	if not pick.is_empty() and bool((map.displays as Array)[0].get("hero", false)):
 		# v0.94: the hero ring in the middle of the city showroom shows the maker's biggest hull
 		var best := 0
@@ -1588,7 +1599,7 @@ func draw_room(v):
 			var fl := 0.0
 			if near is Dictionary and near.has("k") and near.k.p == p:
 				fl = 0.22
-			v.put(pr[0], p, pr[2], pr[3], Color(float(pr[4]) / 255.0, 0, fl, 1), ground_lift(p), pr[6] if pr.size() > 6 else p.y)
+			v.put(pr[0], p, pr[2], pr[3], Color(float(pr[4]) / 255.0, 0, fl, 1), ground_lift(p) + (float(pr[7]) if pr.size() > 7 else 0.0), pr[6] if pr.size() > 6 else p.y)
 	for o in ore_nodes:
 		if visible_at(o.p, 50.0):
 			var hl := 0.25 if near is Dictionary and near.get("ref") == o else 0.0
@@ -1627,6 +1638,8 @@ func draw_room(v):
 		v.put(ship_model, c0, -PI * 0.5, ship_k, paint, ground_lift(c0) + 3.0, c0.y + ship_len * 0.45)
 		v.add_light(ramp_p, ground_lift(ramp_p) + 12.0, 70.0, Color(0.5, 0.9, 1.0), 0.8)
 	_traffic_draw(v)
+	if depth != null:
+		depth.draw(v)
 	if rover != null:
 		rover.draw(v)
 	for e in enemies:
@@ -1690,7 +1703,9 @@ func _shadow(p: Vector2, r: float, a := 1.0):
 	shade.draw_texture_rect(blob(), Rect2(q - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(1, 1, 1, a))
 
 func draw_shade():
-	for pr in props:
+	if depth != null:
+		depth.shade(shade)
+	for pr in props if depth == null else []:
 		var p: Vector2 = pr[1]
 		if visible_at(p, 60.0) and pr[5] != Vector2.ZERO:
 			_shadow(p, maxf(pr[5].x, pr[5].y) * 0.65, 0.8)
@@ -1737,6 +1752,8 @@ func draw_fx():
 			fx_node.draw_line(c - Vector2(0, k), c + Vector2(0, k), Color(1.0, 0.3, 0.3), 2.0)
 	draw_combat_fx(func(p): return Vector2(0, -(GUN_H + ground_lift(p)) * vt))
 	Dropships.fx(self, vt)
+	if depth != null:
+		depth.fx(fx_node, vt)
 	NightOps.fx(self, vt)
 	if rover != null:
 		rover.draw_fx(fx_node, vt)

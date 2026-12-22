@@ -13,7 +13,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_capitals, test_city_sites, test_city_map, test_city_landing, test_city_hall, test_station_hulls, test_city_shops, test_shops_sell_only, test_shop_stands, test_base_at_capital, test_lawless_base, test_outposts, test_outpost_map, test_outpost_shops, test_wilds, test_wild_maps, test_wild_jobs]
+	return [test_capitals, test_city_sites, test_city_map, test_city_depth, test_city_landing, test_city_hall, test_station_hulls, test_city_shops, test_shops_sell_only, test_shop_stands, test_base_at_capital, test_lawless_base, test_outposts, test_outpost_map, test_outpost_shops, test_wilds, test_wild_maps, test_wild_jobs]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -105,6 +105,34 @@ func test_city_map():
 						break
 			ok(hit.is_empty(), "%s %s: nothing stands where you stand to use a counter %s" % [key, d, str(hit)])
 
+## Street depth (city_depth.gd): raised terraces, channels, fronts on the
+## walls and lines of lights, all built and none of it in the way.
+func test_city_depth():
+	var vx = preload("res://src/art/voxel.gd").new(null)
+	for d in ["port", "market", "show"]:
+		var m: Dictionary = Gen.generate(_site_of("city_terra", d))
+		ok((m.daises as Array).size() > 0 and m.surf.has(Gen.SURF_CHANNEL), "%s: raised terraces and channels" % d)
+		var r: Rect2i = m.daises[0]
+		var mid := Vector2(r.get_center()) * Gen.T
+		var out := Vector2(float(r.position.x) - 0.5, float(r.get_center().y)) * Gen.T
+		ok(absf(Gen.lift_at(m, mid) - Gen.lift_at(m, out) - Gen.DAIS_H * Gen.VOX) < 0.01, "%s: a terrace stands %d voxels up" % [d, int(Gen.DAIS_H)])
+		var missing := {}
+		var hung := 0
+		for pr in m.props:
+			if not vx.has_sprite(str(pr[0])):
+				missing[pr[0]] = true
+			if pr.size() > 7:
+				hung += 1
+		ok(missing.is_empty() and hung > 20, "%s: every prop is built, %d of them up on the walls or overhead %s" % [d, hung, str(missing.keys())])
+		var shut: Array = []
+		for sr: Rect2i in m.stairs:
+			var way := Rect2(Vector2(sr.position) * Gen.T, Vector2(sr.size) * Gen.T).grow_individual(-8.0, 14.0, -8.0, 14.0)
+			for s in m.solids:
+				if (s as Rect2).intersection(way).size.x > way.size.x * 0.5:
+					shut.append(sr)
+		ok(shut.is_empty(), "%s: every flight of stairs is open %s" % [d, str(shut)])
+	vx.free()
+
 func _site_of(key: String, d: String) -> Dictionary:
 	var s: Dictionary = g.sites.site(key).duplicate()
 	s.district = d
@@ -126,6 +154,7 @@ func test_city_landing():
 	if sc != null:
 		ok(str(sc.map.district) == "port", "you land at the spaceport")
 		ok(sc.ship_pad.n >= 1 and sc.ship_pad.n <= 14, "your ship stands on a numbered pad")
+		ok(sc.depth != null and sc.depth.chunks_n > 0, "everything in the city casts a shadow (%d chunks)" % (sc.depth.chunks_n if sc.depth != null else 0))
 		ok(sc.traffic.size() == 13, "the other thirteen pads see traffic (%d)" % sc.traffic.size())
 		sc.open_shop("guns")
 		ok(sc.modal != null and sc.modal.list().size() > 0, "the gun shop's counter lists its stock")
