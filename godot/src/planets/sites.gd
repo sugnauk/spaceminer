@@ -11,7 +11,7 @@ extends RefCounted
 ##
 ## Store "surface": {backpack: {res index (String): units}, stripped:
 ## {site key: time stripped}, visits: {site key: count}, mined, stowed,
-## salvaged, rover, tool}. rover and tool belong to the ground kit
+## salvaged, rover, tool}. rover (the mech) and tool belong to the ground kit
 ## (src/planets/ground_kit.gd, v0.84).
 
 const RESTOCK := 2400.0          # a stripped crash site has new salvage after this (s of play)
@@ -29,7 +29,7 @@ const GroundKit := preload("res://src/planets/ground_kit.gd")
 var g
 var store_key := "surface"
 var capitals                     # Capitals: capital planets and their cities (v0.48)
-var kit                          # GroundKit: your rover and hand mining tool (v0.84)
+var kit                          # GroundKit: your mech and hand mining tool
 
 func _init(game):
 	g = game
