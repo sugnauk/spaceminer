@@ -161,6 +161,7 @@ func draw_layer(v):
 	g.factions.draw_voxel(v, wi)
 	g.combat_view.draw_voxel(v, wi)
 	g.trade.draw_voxel(v, wi)
+	g.ffx.draw_voxel(v, wi)
 	if g.exchange != null:
 		g.exchange.draw_voxel(v, wi)
 	if g.get("traffic") != null:
