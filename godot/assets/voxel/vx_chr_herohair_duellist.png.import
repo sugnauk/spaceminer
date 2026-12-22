@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://yk7t864e73wo"
-path="res://.godot/imported/vx_chr_tails_bastion.png-153761635fe74f2294bc1ebd2dec7c5f.ctex"
+uid="uid://cq3mb5ni2c5qw"
+path="res://.godot/imported/vx_chr_herohair_duellist.png-c31ba87f0ef076427a4b33aca1a06142.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/voxel/vx_chr_tails_bastion.png"
-dest_files=["res://.godot/imported/vx_chr_tails_bastion.png-153761635fe74f2294bc1ebd2dec7c5f.ctex"]
+source_file="res://assets/voxel/vx_chr_herohair_duellist.png"
+dest_files=["res://.godot/imported/vx_chr_herohair_duellist.png-c31ba87f0ef076427a4b33aca1a06142.ctex"]
 
 [params]
 
