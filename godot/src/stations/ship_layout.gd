@@ -57,6 +57,7 @@ const MAX_ROWS := 64
 
 ## A maker's word in content.json `brand` -> its kit.
 const MAKERS := {"optimus": "opt", "wartech": "war", "helix": "hlx", "atlas": "atl", "corvane": "crv", "umbra": "umb",
+	"tidewright": "tid", "halcyon": "hal", "security": "hlx", "unregistered": "opt",
 	"rust": "opt", "vharr": "umb", "concord": "hlx"}   # faction ships: the kit nearest their own look
 ## Each maker's light: ceiling lamps [colour, strength], the strip under the
 ## wall lining [colour, strength].
@@ -67,6 +68,8 @@ const LAMPS := {
 	"atl": [Color(1.0, 0.76, 0.48), 0.9, Color(1.0, 0.7, 0.34), 0.3],
 	"crv": [Color(1.0, 0.8, 0.54), 0.95, Color(1.0, 0.72, 0.3), 0.36],
 	"umb": [Color(1.0, 0.78, 0.6), 0.75, Color(0.62, 0.3, 1.0), 0.5],
+	"tid": [Color(1.0, 0.76, 0.48), 0.92, Color(1.0, 0.62, 0.32), 0.34],
+	"hal": [Color(1.0, 0.78, 0.52), 0.92, Color(1.0, 0.74, 0.36), 0.42],
 }
 
 var maker := "opt"               # whose kit the bridge, hold and structure are

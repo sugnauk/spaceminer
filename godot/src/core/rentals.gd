@@ -75,6 +75,8 @@ func lock(i: int, hours: int) -> String:
 		return "You already own this ship"
 	if float(g.db.hull(i).get("price", 0)) <= 0.0:
 		return "Not for hire"
+	if g.hull_lock(i) != "" and not is_rented(i):
+		return "Not for hire"
 	if has_active() and not is_rented(i):
 		return "Return your %s first" % g.db.hull(int(active().hull)).name
 	if float(g.S.credits) < fee(i, hours):

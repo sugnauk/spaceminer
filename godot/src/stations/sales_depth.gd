@@ -14,18 +14,18 @@ const Vary := preload("res://src/art/vx_vary.gd")
 
 const STEP_Z := 6.0             # platform and stage height (4 voxels)
 const RAMP := 4.0
-const CHANNELS := [23, 32, 62, 70]             # nave rows sunk under a grate
+const CHANNELS := [23, 32, 62, 74, 88, 96]             # nave rows sunk under a grate
 const CHANNEL_LIFT := -18.0
-const COLUMN_ROWS := [16.5, 38.5, 64.5, 72.0]
+const COLUMN_ROWS := [16.5, 38.5, 64.5, 81.0, 98.0]
 const COLUMN_SC := 2.2
 const FEST_SC := 2.3
 const FEST_LIFT := 76.0
-const FEST_ROWS := [16.5, 38.5, 72.0]
-const AISLES := [[11, 14], [37, 40], [63, 66], [89, 92]]      # rows between the zones
+const FEST_ROWS := [16.5, 38.5, 81.0, 98.0]
+const AISLES := [[11, 14], [37, 40], [63, 66], [89, 92], [115, 118]]      # rows between the zones
 const LOUNGE := Vector2i(7, 3)  # a lounge's stage in tiles, from row 1
 const WALL_L := 72.0            # a back wall or floor block (3 tiles)
 const WALL_GAPS := [3, 6, 16]   # wall blocks left out as ways through
-const RUNNER_POSTS := [17.0, 21.0, 26.0, 30.0, 35.0, 39.0, 65.0, 68.0, 73.0]
+const RUNNER_POSTS := [17.0, 21.0, 26.0, 30.0, 35.0, 39.0, 65.0, 69.0, 77.0, 84.0, 91.0, 99.0]
 const RING_GAP := 24.0          # spacing of a stand's blocks
 const SUN := Vector2(0.29, 0.52)
 
@@ -102,12 +102,13 @@ func _zone(z: int):
 	var slot: int = hall.BRAND_SLOT + z
 	var west: bool = int(hall.ZONES[z].side) < 0
 	var y := r.position.y + 5.0
+	var sign_w: float = hall.Voxel.dims(hall.vox.sprite("vx_sl_sign_" + who)).x * hall.V
 	var mid := r.position.x + (33.5 if west else 29.5) * T
 	for k in range(int(r.size.x / WALL_L)):
-		if k in WALL_GAPS or absf(r.position.x + (k + 0.5) * WALL_L - mid) < 56.0:      # a way through, or behind the sign
+		if k in WALL_GAPS or absf(r.position.x + (k + 0.5) * WALL_L - mid) < sign_w * 0.5 - 37.0:      # a way through, or behind the sign
 			continue
 		hall.add_prop("vx_sl_wall_" + who, Vector2(r.position.x + (k + 0.5) * WALL_L, y), slot, 0.0, 1.0, Vector2(WALL_L, 8))
-	hall.add_prop("vx_sl_sign_" + who, Vector2(mid, y + 9.0), slot, 0.0, 1.0, Vector2(186, 14))
+	hall.add_prop("vx_sl_sign_" + who, Vector2(mid, y + 9.0), slot, 0.0, 1.0, Vector2(sign_w, 14))
 	hall.add_lamp(Vector2(mid, y + 50.0), 60.0, 170.0, Color(str(hall.ZONES[z].light)), 0.8)
 	# the showpiece: in front of the gap between the two ships
 	var show := Vector2(mid, r.position.y + 19.6 * T)
@@ -246,11 +247,11 @@ func chunks() -> Array:
 	# down both sides of every platform: by the nave and by the outer walls
 	for cols in [[0, 3], [hall.NAVE_X0 - 1, hall.NAVE_X0], [hall.NAVE_X1, hall.NAVE_X1 + 1], [hall.W - 3, hall.W]]:
 		var tg: Array = []
-		for y in range(AISLES[0][1], AISLES[3][0]):
+		for y in range(AISLES[0][1], AISLES[-1][0]):
 			for x in range(cols[0], cols[1]):
 				var p := Vector2((x + 0.5) * T, (y + 0.5) * T)
 				tg.append([stone(x, y), p, 0.0, -10000.0 + p.y])
-		out.append({"rect": Rect2(cols[0] * T, AISLES[0][1] * T - 2.0, (cols[1] - cols[0]) * T, (AISLES[3][0] - AISLES[0][1]) * T + 2.0), "tiles": tg})
+		out.append({"rect": Rect2(cols[0] * T, AISLES[0][1] * T - 2.0, (cols[1] - cols[0]) * T, (AISLES[-1][0] - AISLES[0][1]) * T + 2.0), "tiles": tg})
 	for z in range(hall.ZONES.size()):
 		var r: Rect2 = hall.zone_rect(z)
 		var slot: int = hall.BRAND_SLOT + z

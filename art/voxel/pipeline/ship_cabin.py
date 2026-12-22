@@ -15,6 +15,8 @@ Run from the repo root:
 | Atlas Haulage | atl | freight green and cream, wooden deck and counters, canvas and straps |
 | Corvane Systems | crv | navy panels rimmed in gold, a carpet down the aisle, dark wood |
 | Umbra Works | umb | matte black facets, thin violet seams, nothing left out |
+| Tidewright Yards | tid | a tug's cabin: rounded teal lockers, copper pipe and rims, ochre canvas |
+| Halcyon Coachworks | hal | a liner's: crimson lacquer edged in brass, ivory seats, parquet |
 
 Pieces: floor, floor_v2 (worn), hall (the aisle), hold, hold_v2, wall (a
 partition, facing south), wall_v2 (a screen), wall_v3 (stowage and a wall lamp),
@@ -72,6 +74,12 @@ S = {
     "umb": dict(a="umbra_black", a2="war_gun2", k="umbra_black", k2="umbra_black2", t="umbra_violet", t2="umbra_violet", light="umbra_seam",
                 glow="umbra_violet", cloth="gunmetal2", cloth2="umbra_black", bed="umbra_violet", bed2="gunmetal2", top="war_gun2", top2="umbra_violet",
                 f="floor", f2="umbra_black2", f3="floor3", h="floor2", h2="umbra_black2", shape="facet"),
+    "tid": dict(a="teal2", a2="gunmetal", k="gunmetal2", k2="dark", t="copper", t2="rusty", light="lamp_amber",
+                glow="window_dim", cloth="ochre", cloth2="bark2", bed="atlas_green2", bed2="copper", top="wood_warm2", top2="copper",
+                f="floor3", f2="floor2", f3="teal2", h="hdeck2", h2="floor2", shape="round"),
+    "hal": dict(a="red2", a2="ivory2", k="bark2", k2="dark", t="brass", t2="gold2", light="lamp_amber",
+                glow="window_dim", cloth="ivory", cloth2="ivory2", bed="red2", bed2="brass", top="wood_warm", top2="brass",
+                f="wood_warm2", f2="bark2", f3="wood_warm", h="floor3", h2="bark2", shape="round"),
 }
 
 
@@ -973,7 +981,7 @@ def plant(s):
     paint(m, np.hypot(X, Y) < 4.4, "bark2")
     for k in range(10, 26):
         m.fill((np.hypot(x - math.sin(k * 0.25), y) < 0.9) & (z >= k) & (z < k + 1), "bark")
-    n = {"opt": 1, "war": 2, "hlx": 3, "atl": 4, "crv": 5, "umb": 6}[[k for k in S if S[k] is s][0]]
+    n = {"opt": 1, "war": 2, "hlx": 3, "atl": 4, "crv": 5, "umb": 6, "tid": 7, "hal": 8}[[k for k in S if S[k] is s][0]]
     leaves(m, [((0, 0, 30), (6, 6, 5)), ((4, -3, 25), (4.6, 4, 3.4)), ((-5, 2, 24), (4, 4.6, 3.4)), ((0, 1, 35), (3.4, 3.4, 2.6))], n, holes=0.22)
     return m
 
