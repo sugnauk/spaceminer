@@ -121,7 +121,7 @@ const DEFS := [
 	["medpen", "Health shot", "Combat on foot", "combat", [KEY_C], [JOY_BUTTON_LEFT_SHOULDER], {}],
 	["grenade", "Throw grenade (at the cursor)", "Combat on foot", "combat", [KEY_Q], [JOY_BUTTON_RIGHT_SHOULDER], {}],
 	["nade_next", "Change grenade (frag, shock, smoke)", "Combat on foot", "combat", [KEY_Y], [], {"pad": "quick"}],
-	["stim", "Take a combat stim", "Combat on foot", "combat", [KEY_T], [], {"pad": "quick"}],
+	["stim", "Take a combat stim", "Combat on foot", "combat", [KEY_N], [], {"pad": "quick"}],
 	["shield_cell", "Use a shield cell", "Combat on foot", "combat", [KEY_U], [], {"pad": "quick"}],
 	["melee", "Melee strike", "Combat on foot", "combat", [KEY_V], [JOY_BUTTON_RIGHT_STICK], {}],
 	["sprint", "Sprint (hold; spends stamina. Pad: push the stick all the way)", "Combat on foot", "combat", [KEY_SHIFT], [], {"pad": "stick"}],
