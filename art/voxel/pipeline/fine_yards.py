@@ -46,6 +46,17 @@ def cargo(m, pts):
             m.anchor("cargo", x, y * s)
 
 
+def shrink(m, k):
+    """The same voxels, a little smaller: the hangar bays set how big a hull
+    may be (stations/hangar_sizes.gd fits())."""
+    m.f *= k
+    m.extra["fine"] = round(m.f, 4)
+    for a in ("X", "Y", "Z", "AY", "x2", "y2", "a2"):
+        setattr(m, a, getattr(m, a) * k)
+    m.anchors = {n: [[round(q * k, 2) for q in p] for p in pts] for n, pts in m.anchors.items()}
+    return m
+
+
 def barnacle():
     m = Hull(96, 66, 40)
     T, T2, C = "teal2", "teal", "copper"
@@ -165,7 +176,7 @@ def stevedore():
     m.anchor("tractor", 0, 0)
     cargo(m, [(-33, 17), (-10, 17), (13, 17)])
     settle(m)
-    return m
+    return shrink(m, 0.9)
 
 
 def sojourn():
@@ -233,7 +244,7 @@ def sojourn():
     m.anchor("tractor", 0, 0)
     cargo(m, [(-44, 10), (-28, 12), (4, 10)])
     settle(m)
-    return m
+    return shrink(m, 0.98)
 
 
 def outrider():
@@ -255,7 +266,7 @@ def gaff():
     m.anchor("tractor", 34, 0)
     cargo(m, [(-26, 6), (-14, 7)])
     settle(m)
-    return m
+    return shrink(m, 0.97)
 
 
 MODELS = {

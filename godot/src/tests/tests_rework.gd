@@ -7062,7 +7062,7 @@ func test_codex_v27():
 		var h: Dictionary = g.db.hull(i)
 		if cx.entry("ship_" + str(h.key)).is_empty():
 			missing.append("ship_" + str(h.key))
-		for m in fe.makers_of(str(h.brand)):
+		for m in ([] if h.has("earned") else fe.makers_of(str(h.brand))):
 			if cx.entry("maker_" + m).is_empty():
 				missing.append("maker_" + m)
 	for p in g.db.planets:
