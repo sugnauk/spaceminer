@@ -1,0 +1,108 @@
+extends SceneTree
+## Dev tool: stations, bases and planets as flown past in space, several
+## views in one run. Run under xvfb-run.
+##   godot --path godot -s res://tools/space_tour.gd -- out_dir [names] [hud]
+## names: comma list from SPOTS (default all).
+
+## name -> [system key ("" = home), anchor ("exchange", "dock<i>", "base", "den", "planet"), offset, zoom]
+const SPOTS := {
+	"station_wide": ["concord_prime", "exchange", Vector2.ZERO, 0.16],
+	"station_core": ["concord_prime", "exchange", Vector2(0, 40), 0.9],
+	"station_ring": ["concord_prime", "exchange", Vector2(-1250, 500), 0.9],
+	"station_docks": ["concord_prime", "dock0", Vector2(-120, 0), 0.75],
+	"station_hall": ["concord_prime", "dock1", Vector2.ZERO, 1.1],
+	"station_pads": ["concord_prime", "dock2", Vector2.ZERO, 1.1],
+	"station_arm": ["concord_prime", "dock3", Vector2.ZERO, 0.9],
+	"clan_core": ["clan_hold", "exchange", Vector2(0, 40), 0.9],
+	"clan_wide": ["clan_hold", "exchange", Vector2.ZERO, 0.16],
+	"vharr_core": ["vharr_hive", "exchange", Vector2(0, 40), 0.9],
+	"vharr_wide": ["vharr_hive", "exchange", Vector2.ZERO, 0.16],
+	"free_core": ["free_port", "exchange", Vector2(0, 40), 0.9],
+	"base": ["", "base", Vector2(0, 0), 1.1],
+	"base_wide": ["", "base", Vector2(0, -250), 0.45],
+	"den": ["", "den", Vector2.ZERO, 0.9],
+	"planet": ["", "planet", Vector2.ZERO, 0.4],
+}
+
+var game: Node
+var out_dir := "/tmp"
+var names: Array = []
+var i := -1
+var frame := 0
+var wait := 0
+var hud := false
+
+func _initialize():
+	var a := OS.get_cmdline_user_args()
+	if a.size() >= 1: out_dir = a[0]
+	names = Array(a[1].split(",")) if a.size() >= 2 and a[1] != "" else SPOTS.keys()
+	hud = a.size() >= 3 and a[2] == "hud"
+	root.size = Vector2i(1600, 900)
+	var main: Node = load("res://main.tscn").instantiate()
+	root.add_child(main)
+	game = main if main.get("S") != null else main.get_child(0)
+
+func place(spot: Array) -> bool:
+	var g = game
+	var si: int = g.db.system_by_key(str(spot[0])) if str(spot[0]) != "" else g.db.system_of(0)
+	var wi: int = g.universe.station_planet(si) if str(spot[0]) != "" else 0
+	var what := str(spot[1])
+	if what == "den":
+		wi = int(g.universe.outlaw_wi())
+		si = g.db.system_of(wi)
+	if int(g.S.current) != wi:
+		g.explore.chart(si)
+		g.travel(wi)
+	var p := Vector2.ZERO
+	if what == "exchange" or what.begins_with("dock"):
+		var sp: Array = g.exchange.spots(wi)
+		if sp.is_empty():
+			print("no exchange at ", spot[0])
+			return false
+		p = sp[0]
+		if what != "exchange":
+			p = g.exchange.dock_port(sp[0], int(what.substr(4))).piece
+	elif what == "den":
+		p = g.exchange.den_centre(wi)
+	elif what == "planet":
+		p = g.planet_view.ring_c
+	g.S.player = p + spot[2]
+	g.zoom = float(spot[3])
+	g.zoom_target = g.zoom
+	return true
+
+func _process(_dt: float) -> bool:
+	frame += 1
+	var g = game
+	if frame == 5:
+		g.settings["ui_v192_card"] = true         # the one-time controls card
+	if frame < 40:
+		return false
+	if frame == 40:
+		if g.ui.get("front") != null and g.ui.front != null:
+			g.ui.front.visible = false
+		g.ui.menu = false
+		g.ui.visible = hud
+		g.S = g.new_state(true)
+		g.rebuild_all()
+		g.S.credits = 42000.0
+	if wait <= 0:
+		i += 1
+		if i >= names.size():
+			OS.kill(OS.get_process_id())
+			return true
+		var was := int(g.S.current)
+		wait = 24
+		if not place(SPOTS[names[i]]):
+			wait = 0
+			return false
+		if int(g.S.current) != was or i == 0:
+			wait = 45                             # the planet bakes over some 20 frames
+	g.exchange.zoom_before = 1.0                  # hold our own zoom by a station
+	place(SPOTS[names[i]])
+	g.camera.position = g.S.player
+	wait -= 1
+	if wait == 0:
+		root.get_texture().get_image().save_png(out_dir + "/" + str(names[i]) + ".png")
+		print("saved ", names[i], " fps ", Engine.get_frames_per_second())
+	return false

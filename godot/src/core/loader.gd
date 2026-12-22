@@ -151,6 +151,10 @@ func want_sprite(name: String):
 func want_space_art(wi := -1):
 	if wi < 0:
 		wi = int(g.S.current)
+	if g.get("exchange") != null:
+		for n in g.exchange.sprite_names(wi):
+			if n in all_sprites:
+				want_sprite(n)
 	if threads:
 		for n in names_with(PLAN):
 			want_sprite(n)

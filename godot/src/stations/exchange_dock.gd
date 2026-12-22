@@ -801,42 +801,139 @@ const PARKED := {"vx_xs_hangar_xl": [["vx_ship_monarch", "vx_ship_leviathan", "v
 	"vx_xs_hangar_m": [["vx_ship_lodestar", "vx_ship_packhorse", "vx_ship_nomad", "vx_ship_forge", "vx_ship_seeker"], 0.9],
 	"vx_xs_pads": [["vx_ship_sparrow", "vx_ship_pilgrim", "vx_ship_cutter", "vx_ship_swift", "vx_ship_prospector"], 0.7]}
 
+## The outside of a station matches its halls (faction_style.gd STATIONS):
+## one kit of pieces per style, vx_xs_<style>_<piece>, built by
+## art/voxel/pipeline/spacedock.py. Styles with no kit of their own wear the
+## working colony's, in their own colours.
+const KITS := ["colony", "concord", "clans", "swarm", "free_port"]
+const PIECES := ["ring_a", "ring_b", "ring_c", "spoke", "core", "halo", "tower", "hangar_m", "hangar_xl", "gantry_m", "gantry_xl", "gate", "pads", "arm"]
+const RING_PLAN := "abacabc"  # which segments run round the ring (4 times over)
+const SPOKE_AT := 377.0       # first spoke length's centre, and the step to the next
+const SPOKE_STEP := 268.0
+const TOWER_LIFT := 68.0      # the plaza the tower stands on (spacedock.py TOWER_Z)
+const GANTRY_LIFT := 50.0     # crane rails along the tops of a dock's walls
+## Stations lie under every ship: only the tower and the cranes stand over
+## them. Pieces sort among themselves from here.
+const UNDER := -4.0e6
+
+func kit(wi: int) -> String:
+	var key := FStyle.station_key(g, int(g.db.system_of(wi)))
+	return key if key in KITS else "colony"
+
+## A piece's model in a planet's kit ("vx_xs_pads" or "pads").
+func piece_name(wi: int, piece: String) -> String:
+	return "vx_xs_%s_%s" % [kit(wi), piece.trim_prefix("vx_xs_")]
+
+## Models to have ready before the ship gets near (core/loader.gd).
+func sprite_names(wi: int) -> Array:
+	return [] if spots(wi).is_empty() else PIECES.map(func(p): return piece_name(wi, p))
+
 func draw_voxel(v, wi: int):
 	_draw_den(v, wi)
-	if not v.has_sprite("vx_xs_core"):
+	var here := spots(wi)
+	if here.is_empty() or not v.has_sprite(piece_name(wi, "core")):
 		return
 	v.set_tint(SLOT, livery(wi))
 	var tint := Color(float(SLOT) / 255.0, 0, 0, 1)
-	for c in spots(wi):
+	var pre := piece_name(wi, "")
+	var lamp := Color(str(FStyle.station(FStyle.station_key(g, int(g.db.system_of(wi)))).lamp))
+	for c in here:
 		if not g.drawer.visible(c, BODY_R + 200.0):
 			continue
-		# habitat ring and spokes
+		for a2 in SPOKES:
+			for k2 in range(4):
+				var p2: Vector2 = c + Vector2.from_angle(a2) * (SPOKE_AT + k2 * SPOKE_STEP)
+				if g.drawer.visible(p2, 180.0):
+					v.put(pre + "spoke", p2, a2, XS_K, tint, 0.0, UNDER + p2.y)
 		for k in range(RING_N):
 			var a := k * TAU / RING_N
 			var p: Vector2 = c + Vector2.from_angle(a) * RING_R
-			if g.drawer.visible(p, 220.0):
-				v.put("vx_xs_ring", p, a + PI * 0.5, XS_K, tint)
-		for a2 in SPOKES:
-			for k2 in range(4):
-				var p2: Vector2 = c + Vector2.from_angle(a2) * (459.0 + k2 * 224.0)
-				if g.drawer.visible(p2, 160.0):
-					v.put("vx_xs_spoke", p2, a2, XS_K, tint)
-		if g.drawer.visible(c, 420.0):
-			v.put("vx_xs_core", c, 0.0, CORE_K, tint)
-			for b in v.anchor("vx_xs_core", "beacon", c, 0.0, CORE_K):
-				v.add_light(b, 220.0, 360.0, Color(1.0, 0.85, 0.5), 0.7)
-			for l in v.anchor("vx_xs_core", "lights", c, 0.0, CORE_K).slice(0, 8):
-				v.add_light(l, 60.0, 160.0, Color(1.0, 0.8, 0.5), 0.5)
-		# docks, their lights and the ships parked in them
+			if g.drawer.visible(p, 260.0):
+				v.put(pre + "ring_" + RING_PLAN[k % RING_PLAN.length()], p, a + PI * 0.5, XS_K, tint, 0.0, UNDER * 0.75 + p.y)
+		if g.drawer.visible(c, 520.0):
+			v.put(pre + "core", c, 0.0, CORE_K, tint, 0.0, UNDER * 0.5)
+			v.put(pre + "halo", c, g.time * 0.05, CORE_K, tint, TOWER_LIFT, UNDER * 0.5 + 1.0)
+			v.put(pre + "tower", c, 0.0, CORE_K, tint, TOWER_LIFT)
+			for b in v.anchor(pre + "tower", "beacon", c, 0.0, CORE_K):
+				v.add_light(b, 300.0, 420.0, lamp, 0.6)
+			for l in v.anchor(pre + "tower", "lights", c, 0.0, CORE_K).slice(0, 6):
+				v.add_light(l, 110.0, 190.0, lamp, 0.45)
+		# docks, their lights, the ships parked in them and the cranes above
 		for i in range(DOCKS.size()):
 			var pt := dock_port(c, i)
-			if not g.drawer.visible(pt.piece, 340.0):
+			if not g.drawer.visible(pt.piece, 400.0):
 				continue
-			v.put(str(pt.model), pt.piece, float(pt.a), float(pt.k), tint)
-			var lts: Array = v.anchor(str(pt.model), "lights", pt.piece, float(pt.a), float(pt.k))
-			for li in range(0, lts.size(), maxi(1, lts.size() / 6)):
-				v.add_light(lts[li], 30.0, 150.0, Color(0.45, 0.85, 1.0), 0.6)
+			var nm := piece_name(wi, str(pt.model))
+			v.put(nm, pt.piece, float(pt.a), float(pt.k), tint, 0.0, UNDER * 0.25 + i)
+			var lts: Array = v.anchor(nm, "lights", pt.piece, float(pt.a), float(pt.k))
+			for li in range(0, lts.size(), maxi(1, ceili(lts.size() / 3.0))):
+				v.add_light(lts[li], 40.0, 170.0, lamp, 0.55)
 			_draw_parked(v, wi, pt)
+			_draw_gate(v, pre + "gate", pt, tint)
+			var gn := nm.replace("hangar", "gantry")
+			if gn != nm:
+				# two cranes work the deck, slowly, out of step
+				var dir: Vector2 = pt.dir
+				for q in range(2):
+					var f := lerpf(-0.12, 0.08, 0.5 + 0.5 * sin(g.time * 0.11 + i * 2.0 + q * 2.6)) + q * 0.3
+					var gp: Vector2 = pt.piece + dir * float(DOCKS[i].len) * f
+					v.put(gn, gp, float(pt.a), float(pt.k), tint, GANTRY_LIFT, pt.piece.y + 700.0 + q)
+
+## The blast gate at a hangar's mouth: three leaves a side that slide into
+## each other behind the pylons as the gate opens (gate_k: 0 shut, 1 open).
+const GATE_IN := 14.0         # how far inside the mouth it stands
+
+func _draw_gate(v, nm: String, pt: Dictionary, tint: Color):
+	if not str(pt.model).begins_with("vx_xs_hangar") or not v.has_sprite(nm):
+		return
+	var open: float = call("gate_k", pt) if has_method("gate_k") else 1.0
+	var k := float(pt.k) / XS_K
+	var half: float = GATE_HALF[str(pt.model)]
+	var sz := half / 3.0 / (27.0 * 2.0) * 1.02        # a leaf is 27 voxels of 2 units
+	var dir: Vector2 = pt.dir
+	var side := dir.orthogonal()
+	var at: Vector2 = pt.door - dir * GATE_IN * k
+	for sx in [-1.0, 1.0]:
+		for q in range(3):
+			var shut := half * (q + 0.5) / 3.0
+			var off := lerpf(shut, half * 0.985 + 2.0 * (2 - q), smoothstep(0.0, 1.0, open))
+			var p: Vector2 = at + side * sx * off - dir * (q * 5.0)
+			v.put(nm, p, float(pt.a), XS_K * sz, tint, 12.0, UNDER * 0.25 + 100.0 + p.y * 0.01)
+
+## Half the width a gate closes, wall to wall.
+const GATE_HALF := {"vx_xs_hangar_m": 140.0, "vx_xs_hangar_xl": 228.0}
+
+## Beacons on the towers, docks and ring: slow blinks, out of step.
+func _draw_blinks(wi: int):
+	var vw = g.get("vworld")
+	var nm := piece_name(wi, "")
+	if vw == null or not vw.layer.has_sprite(nm + "core"):
+		return
+	for c in spots(wi):
+		if g.drawer.visible(c, 520.0):
+			_blink(vw, nm + "tower", c, 0.0, CORE_K, TOWER_LIFT, 0)
+			_blink(vw, nm + "core", c, 0.0, CORE_K, 0.0, 3)
+		for k in range(RING_N):
+			var a := k * TAU / RING_N
+			var p: Vector2 = c + Vector2.from_angle(a) * RING_R
+			if g.drawer.visible(p, 200.0):
+				_blink(vw, nm + "ring_" + RING_PLAN[k % RING_PLAN.length()], p, a + PI * 0.5, XS_K, 0.0, k)
+		for i in range(DOCKS.size()):
+			var pt := dock_port(c, i)
+			if g.drawer.visible(pt.piece, 400.0):
+				_blink(vw, piece_name(wi, str(pt.model)), pt.piece, float(pt.a), float(pt.k), 0.0, i * 5)
+
+func _blink(vw, nm: String, p: Vector2, a: float, k: float, lift: float, phase: int):
+	var s = vw.layer.sprite(nm)
+	if s == null:
+		return
+	var i := phase
+	for q in s.anchors.get("blink", []):
+		i += 1
+		var f := fmod(g.time + i * 0.43, 2.4)
+		if f < 0.5:
+			var at := p + (Vector2(q[0], q[1]) * k).rotated(a) - Vector2(0, (float(q[2]) * k + lift) * vw.layer.view_tan)
+			vw.halo(at, 14.0, Color(1.0, 0.36, 0.26), 0.85 * sin(f / 0.5 * PI))
 
 ## Gallows Rock: the hollowed rock, a Clan hab bolted on top, scrap pads at
 ## the lane mouth, a billboard and point-defence mounts, red and amber lamps.
@@ -863,8 +960,9 @@ func _draw_parked(v, wi: int, pt: Dictionary):
 	var pk = PARKED.get(str(pt.model))
 	if pk == null:
 		return
-	var spots_l: Array = v.anchor(str(pt.model), "bays", pt.piece, float(pt.a), float(pt.k))
-	spots_l.append_array(v.anchor(str(pt.model), "pads", pt.piece, float(pt.a), float(pt.k)))
+	var nm := piece_name(wi, str(pt.model))
+	var spots_l: Array = v.anchor(nm, "bays", pt.piece, float(pt.a), float(pt.k))
+	spots_l.append_array(v.anchor(nm, "pads", pt.piece, float(pt.a), float(pt.k)))
 	var into: Vector2 = appr.path.back() if not appr.is_empty() and not (appr.path as Array).is_empty() else Vector2.INF
 	var pool: Array = pk[0]
 	for j in range(spots_l.size()):
@@ -895,6 +993,7 @@ func draw_fx(fx: Node2D):
 	var font := ThemeDB.fallback_font
 	if inside():
 		return
+	_draw_blinks(int(g.S.current))
 	for pt in ports(int(g.S.current)):
 		var e: Vector2 = pt.entry
 		var door: Vector2 = pt.door
