@@ -5122,18 +5122,47 @@ func test_base_workshop():
 			editor_checks(room.modal)
 		room.modal.close()
 		room.modal = null
+	hologram_checks()
 	leave_home_base()
+
+## The workshop's hologram: each ship is laid down, shows three fitted parts
+## and makes way for the next one you own; the editor holds it on its ship.
+func hologram_checks():
+	var other: int = (int(g.S.hull_id) + 1) % g.db.data.HULLS.size()
+	g.S.hull_owned.append(other)
+	var h = load("res://src/stations/holo_ship.gd").Hologram.new(g)
+	g.add_child(h)
+	var seen := {}
+	var parts := {}
+	for i in range(int((h.stay() + h.FADE) * 2.0 / 0.1) + 4):
+		h.step(0.1, Vector2.ZERO, 30.0)
+		seen[h.hull] = true
+		if h.part != "":
+			parts[h.part] = true
+	ok(seen.size() == 2 and seen.has(other), "the hologram goes through the ships you own (%d)" % seen.size())
+	ok(parts.size() == h.SHOWN * 2, "and lifts other parts out each time (%d)" % parts.size())
+	for i in range(60):
+		h.step(0.1, Vector2.ZERO, 30.0, other, "reactor")
+	ok(h.hull == other and h.part == "reactor" and h.out > 0.99, "it follows the ship editor")
+	h.queue_free()
+	g.S.hull_owned.erase(other)
 
 ## The ship editor: every ship you own has a page, a part you own goes on
 ## from its slot, and each of its tags opens.
 func editor_checks(ed):
 	var other: int = (int(g.S.hull_id) + 1) % g.db.data.HULLS.size()
 	g.S.hull_owned.append(other)
-	ok(ed.kiosk_tabs().size() == ed.Blueprint.ships(g).size() and ed.hull == int(g.S.hull_id), "the ship editor opens on the ship you fly")
+	ok(ed.kiosk_tabs().size() == ed.Holo.Kit.ships(g).size() and ed.hull == int(g.S.hull_id), "the ship editor opens on the ship you fly")
 	ed.turn(1)
 	ok(ed.hull != int(g.S.hull_id) and ed.head_title.text == "SHIP EDITOR", "and turns to the next one you own")
 	for m in ed.MARKS:
 		ed.choose(m[0])
+		ed.plan.size = ed.plan.custom_minimum_size
+		ed.plan.place()
+		var at: Vector2 = ed.plan.mark(m[0])
+		ok(Rect2(ed.plan.pic.position, ed.plan.pic.size).has_point(at), "its mark is on the picture (%s)" % m[0])
+	var spots: Array = ed.MARKS.map(func(m): return ed.plan.mark(m[0]))
+	ok(range(spots.size()).all(func(i): return ed.plan.mark_at(spots[i]) == ed.MARKS[i][0]), "and a click on a mark finds its system")
 	ed.choose("mods")
 	g.S.owned.engine.append(1)
 	ed.choose("engine")
