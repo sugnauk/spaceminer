@@ -435,6 +435,8 @@ func _hunt(dt: float):
 	var k := of_rival("hunter")
 	if k == "" or g.get("outlaws") == null:
 		return
+	if g.get("story") != null and (g.story.flag("marr_beaten") or g.story.flag("marr_partner") or g.story.flag("marr_dead")):
+		return        # beaten, or on your side (story.gd "headhunter"): she leaves your warrants alone
 	var h: Dictionary = st().hunt
 	if int(h.id) >= 0:
 		var o: Dictionary = g.outlaws.get_outlaw(int(h.id))
