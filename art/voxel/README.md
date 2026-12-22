@@ -25,7 +25,8 @@ rocks are mined.
 | `clutter.py` | helpers for coarse dressing used by `city.py` and `depth.py` |
 | `kit_rough.py` | v0.29 rough finish shared by the interior scripts: chips, bumps, tone dapple, lifted plates, floor tile variants (`_v2`...) picked per tile by `godot/src/art/vx_vary.gd` |
 | `homestead.py` | v0.83 planet outpost modules `vx_hs_*`: claim terminal, ore drill, silo, ground refinery, geothermal tap, life support, vehicle garage, turret, comms uplink |
-| `foot_combat.py` | v0.47 ground combat kit: the heavy's riot shield `vx_foot_riot_shield`, the hostile combat drone `vx_foot_drone` and the frag grenade `vx_foot_grenade` |
+| `foot_combat.py` | the frag grenade `vx_foot_grenade` |
+| `enemies.py` | on-foot enemies: every crew's troopers, heavies, snipers and bosses, riot shields `vx_foot_shield_*`, combat drone, sentry turret and bunker gun |
 | `lived_in.py` | lived-in pass run on every `vx_ship_*` hull before export: panel patchwork, chipped paint, soot, grime streaks and small fittings (hatches, vents, caps, antennas, stencils), tuned per maker |
 
 Review in the game shader:
