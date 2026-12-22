@@ -151,11 +151,13 @@ func set_injury(v: float):
 
 func offers(wi: int) -> Array:
 	var o: Dictionary = st().offers
+	g.jobs.keep_local(o.get(str(wi), []), wi)
 	if not o.has(str(wi)) or (o[str(wi)] as Array).is_empty():
 		var list: Array = []
 		var targets: Array = []
+		var local: Dictionary = g.galaxy.local(g.db.system_of(wi))
 		for w2 in range(g.db.home_planets):
-			if g.galaxy.reach_open(w2):
+			if local.has(g.db.system_of(w2)) and g.galaxy.reach_open(w2):
 				targets.append(w2)
 		if targets.is_empty():
 			targets.append(wi)
@@ -168,7 +170,7 @@ func offers(wi: int) -> Array:
 			# band, else the station of an uncharted one you can jump to
 			var fits: Array = []
 			for w2 in range(mini(g.S.worlds.size(), g.db.planets.size())):
-				if g.galaxy.reach_open(w2) and g.universe.fit_tier(tier, g.db.system_of(w2)) == tier:
+				if local.has(g.db.system_of(w2)) and g.galaxy.reach_open(w2) and g.universe.fit_tier(tier, g.db.system_of(w2)) == tier:
 					fits.append(w2)
 			if fits.is_empty():
 				fits = g.jobs.uncharted_sites(tier)

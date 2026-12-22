@@ -39,15 +39,15 @@ func region_si(si: int) -> float:
 			return ORE_GLUT + ORE_SPARE * g.market.factor(si, "bulkore")
 	return 1.0
 
-## Galaxy 8.5: the system whose works most need ore: of the systems you
-## can reach, the ore buyer paying the highest rate (its yard the
+## Galaxy 8.5: the system whose works most need ore: of the systems
+## close by (galaxy.LOCAL), the ore buyer paying the highest rate (its yard the
 ## shortest). -1 when none is open.
 func ore_client() -> int:
 	if g.get("market") == null or g.get("progress") == null:
 		return -1
 	var best := -1
 	var br := 0.0
-	for si in range(g.db.systems.size()):
+	for si in g.galaxy.local():
 		if not g.progress.system_open(si) or g.market.role(si, "bulkore") != "buy" or not g.galaxy.reachable(si):
 			continue
 		var r := region_si(si)
@@ -117,6 +117,23 @@ func sell(i: int, n: int, wi: int, player := false) -> float:
 	g.S.market.sold[i] = float(g.S.market.sold[i]) + n
 	return v
 
+## Offers on the board that are no longer close to you (galaxy.LOCAL) come
+## down, so the board you read is always about where you are. Story steps stay.
+func drop_far():
+	var local: Dictionary = g.galaxy.local()
+	for o in g.S.contracts.offers.duplicate():
+		if o.has("story"):
+			continue
+		var si := int(o.get("client", -1))
+		if si < 0 and int(o.get("planet", -1)) >= 0:
+			si = g.db.system_of(int(o.planet))
+		if si < 0 or local.has(si):
+			continue
+		g.S.contracts.offers.erase(o)
+		if o.has("ckey") and g.get("cjobs") != null:
+			g.cjobs.st().posted.erase(str(o.ckey))   # it may be posted again when you are back
+
+var board_si := -1            # the system the board was last read for
 var board_wait := 0.0         # seconds before trying to fill a short board again
 func step(dt: float):
 	var mk: Dictionary = g.S.market
@@ -135,6 +152,10 @@ func step(dt: float):
 	var c: Dictionary = g.S.contracts
 	c.refresh = float(c.get("refresh", 30.0)) - dt
 	var limit := offer_limit()
+	var here: int = g.db.system_of(int(g.S.current))
+	if here != board_si:
+		board_si = here
+		drop_far()
 	board_wait -= dt
 	if float(c.refresh) <= 0 or (board_wait <= 0.0 and board_count() < limit):
 		if float(c.refresh) <= 0:
@@ -288,8 +309,9 @@ func _make_contract() -> Dictionary:
 				o.text += " for the works at " + str(g.universe.station_name(client))
 		"clear":
 			var pi := -1
+			var local: Dictionary = g.galaxy.local()
 			for k in range(top, -1, -1):
-				if not g.S.worlds[k].done and not g.S.worlds[k].rocks.is_empty() and g.galaxy.reach_open(k):
+				if local.has(g.db.system_of(k)) and not g.S.worlds[k].done and not g.S.worlds[k].rocks.is_empty() and g.galaxy.reach_open(k):
 					pi = k
 					break
 			if pi < 0:
@@ -323,8 +345,9 @@ func _make_contract() -> Dictionary:
 			var b: Dictionary = opts[randi() % opts.size()]
 			# a charted planet you can fly to (your current one always is)
 			var spots: Array = []
+			var local: Dictionary = g.galaxy.local()
 			for k in range(top + 1):
-				if g.galaxy.reach_open(k):
+				if local.has(g.db.system_of(k)) and g.galaxy.reach_open(k):
 					spots.append(k)
 			var pi: int = int(spots[randi() % spots.size()]) if not spots.is_empty() else int(g.S.current)
 			o.key = b.key
