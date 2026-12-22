@@ -1,0 +1,21 @@
+{
+ "name": "vx_bot_rollo_walk1",
+ "voxel": 1.5,
+ "w": 36,
+ "h": 36,
+ "pad": 1,
+ "depth": 42,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    6.75,
+    0.0
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.5,
+ "facing": "+x",
+ "eye_z": 13
+}

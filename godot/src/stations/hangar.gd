@@ -1509,9 +1509,8 @@ func draw_crew(v, t: float):
 		var z := fz + (5.0 + sin(t * 2.2 + i) * 1.2 if hov else 0.0)
 		var ang: float = float(e.face)
 		if bool(e.busy):
-			z += absf(sin(t * 7.0 + i)) * 0.8
-			ang += sin(t * 3.0 + i) * 0.25
-		v.put(cm.model(b), e.p, ang, cm.DRAW_SCALE, Color(0, 0, 0, 1), z, e.p.y + 0.1)
+			ang += sin(t * 3.0 + i) * 0.12
+		v.put(g.machines.bot_pose(cm.model(b), "work" if bool(e.busy) else "", t + i * 1.7), e.p, ang, cm.DRAW_SCALE, Color(0, 0, 0, 1), z, e.p.y + 0.1)
 		match str(e.job):
 			"engineer":
 				if bool(e.busy):

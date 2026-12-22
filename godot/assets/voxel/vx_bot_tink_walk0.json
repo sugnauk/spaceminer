@@ -1,0 +1,21 @@
+{
+ "name": "vx_bot_tink_walk0",
+ "voxel": 1.5,
+ "w": 42,
+ "h": 42,
+ "pad": 1,
+ "depth": 42,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    6.75,
+    0.0
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.5,
+ "facing": "+x",
+ "eye_z": 14
+}
