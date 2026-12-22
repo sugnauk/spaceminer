@@ -1,15 +1,15 @@
 {
  "name": "vx_chr_hair_liberty",
  "voxel": 1.5,
- "w": 22,
- "h": 12,
+ "w": 40,
+ "h": 22,
  "pad": 1,
- "depth": 15,
+ "depth": 29,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
  "facing": "+x",
- "fine": 0.5,
+ "fine": 0.25,
  "true_shade": true,
- "base": 30
+ "base": 60
 }

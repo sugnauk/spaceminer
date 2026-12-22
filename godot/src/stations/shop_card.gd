@@ -30,14 +30,15 @@ static func build(g, box: VBoxContainer, item: Dictionary, inf: Dictionary, zone
 	var width := float(opts.get("width", 230.0 if g.touch else 300.0))
 	if bool(opts.get("brand", true)) and zone >= 0 and not inf.get("no_brand", false):
 		var z: Dictionary = Items.ZONES[zone]
+		var sg: Array = Items.title(g, zone)
 		var head := HBoxContainer.new()
 		head.add_theme_constant_override("separation", 8)
 		head.add_child(Style.icon_rect(zone_icon(str(z.id)), 2, tint))
 		var hv := VBoxContainer.new()
 		hv.add_theme_constant_override("separation", 0)
-		hv.add_child(Kiosk.caps(g, str(z.name), tint.lightened(0.45)))
+		hv.add_child(Kiosk.caps(g, str(sg[0]), tint.lightened(0.45)))
 		var st: String = Kiosk.standing_text(g)
-		hv.add_child(UI.lbl(str(z.sub) + (("  ·  " + st) if st != "" and not g.touch else ""), 8, UI.C_DIM))
+		hv.add_child(UI.lbl(str(sg[1]) + (("  ·  " + st) if st != "" and not g.touch else ""), 8, UI.C_DIM))
 		head.add_child(hv)
 		box.add_child(head)
 	if bool(opts.get("preview", true)) and not g.touch:
@@ -48,6 +49,8 @@ static func build(g, box: VBoxContainer, item: Dictionary, inf: Dictionary, zone
 	if tag != "":
 		box.add_child(Kiosk.caps(g, tag, tint.lightened(0.4)))
 	box.add_child(UI.title_lbl(str(inf.name).to_upper(), 16, Color.WHITE))
+	if str(inf.get("trick", "")) != "":
+		box.add_child(Kiosk.caps(g, "ABILITY  ·  " + str(inf.trick), Style.CYAN))
 	box.add_child(UI.wrap_lbl(str(inf.desc), 8, UI.C_DIM, width))
 	if inf.has("swatch"):
 		# paint schemes show their main and trim colours

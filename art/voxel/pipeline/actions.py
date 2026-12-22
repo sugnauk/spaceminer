@@ -132,14 +132,17 @@ def foe(look, how):
 
 
 def _half(m):
-    """A head (heads.py, folk.py) back on the figure's own grid."""
-    if m.extra.get("fine") != 0.5:
-        m = H.blocks(m)
+    """A head layer (four times the body's voxels) at the figure's own size."""
     g = solid(m)
+    sx, sy, sz = (s // 2 * 2 for s in g.shape)
+    g = g[:sx, :sy, :sz]
+    q = np.stack([g[a::2, b::2, c::2] for a in (0, 1) for b in (0, 1) for c in (0, 1)], -1)
+    full = (q != 0).sum(-1) >= 4
+    out = np.where(full, q.max(-1), 0)
     big = np.zeros((F.SX, F.SY, F.SZ), np.uint8)
-    ox, oy, oz = (F.SX - g.shape[0]) // 2, (F.SY - g.shape[1]) // 2, int(m.extra.get("base", 0))
-    k = min(F.SZ - oz, g.shape[2])
-    big[ox:ox + g.shape[0], oy:oy + g.shape[1], oz:oz + k] = g[:, :, :k]
+    ox, oy = (F.SX - out.shape[0]) // 2, (F.SY - out.shape[1]) // 2
+    k = min(F.SZ, out.shape[2])
+    big[ox:ox + out.shape[0], oy:oy + out.shape[1], :k] = out[:, :, :k]
     return big
 
 

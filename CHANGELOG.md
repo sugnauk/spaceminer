@@ -2,6 +2,39 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.271.0 (2026-12-22)
+
+- Every armour set is tidied up, with a proper back of its own and a full cape where it has one.
+- Marine, Warden, Vector, Brace, Aegis, Bulwark, Scrapmail, Slagplate, Bastion, Colossus and the Scav rig are redesigned from head to toe. Kestrel, Imp and Oni are redrawn.
+- New light set, the Drifter: a flight jacket, half a breastplate and a mirrored visor. It replaces the Dockhand suit, so if you owned that you now own this.
+- The holstered pistol now shows on the correct side.
+- Your suit colour sits in a different place on each set.
+- 41 new guns. Every station's gun shop now sells its own range: Kessler Arms on the frontier, Atlas Armoury in the Concord, Rustbanner Scrapworks, the Vharr Brood Pit, the Gilded Barrel at free ports and Umbra at Gallows Rock.
+- Capital cities sell the range of their own maker: WarTech, Optimus, Helix, Corvane, Atlas or Umbra, never the same as the station above.
+- Every gun has an ability of its own, with no extra button: fan the hammer, chain a curse, pin people with bolts, get your saw blades back, freeze them, stick charges to walls, and more. The shop and inventory cards say what each one does.
+- Vharr guns are alive: they regrow their ammo and never need magazines.
+- New sounds, shots and effects for all of them, and enemies now carry some of the new guns.
+- Concord stations keep heavy guns behind the counter until they trust you.
+- Capes, coat tails and scarf ends now move: they trail behind you as you run, swing round when you turn and settle when you stop.
+- Pirate captains, snipers, guard officers, the brood's leaders and people in long coats on stations have them too.
+- Putting on a backpack takes the turbine, crane or spines off the back of your armour, so the pack has room.
+- Guns are held properly: right hand on the grip, left hand under the barrel, the stock at your shoulder, and pistols in both hands. Enemies too.
+- With enemies still about you carry your gun lowered when you are not aiming, and sling it once the place is quiet.
+- Long guns are slung across your back on a strap, tight over your cape or backpack, instead of floating beside you.
+- Hat feathers, helmet plumes and the flag on the Mule pack sway as you move.
+- Nineteen stealth combat suits. Six human fighters: Ronin, Shinobi, Blackout, Longwatch, Breacher and Vesper. Tiburon the shark, and twelve more: Shade (redrawn, black on black), Revenant, Nightblade, Mantis, Nightjar, Mirage, Corvid, Cobra, Foxfire, Mako, Static and Widow.
+- Armour now comes in categories: Stealth, Explorer, Scavenger, Battle, and Beasts and demons. The armour shop, your armoury and the character screen group suits by them.
+
+## v0.270.0 (2026-12-22)
+
+- The main story has its ending for those who chose war with the Vharr: The Sixth Ship, three missions with two endings.
+- Break the spires that shut the jump lanes at Crossroads, and your friends come through to fight beside you.
+- Walk the flagship the night before, talk to the people who will fly with you, and choose the plan.
+- Fight the Broodcrown in the biggest battle of the story, then go inside it on foot, cut the lost Oruun ship free and face Brood-Marshal Sketh.
+- Choose how it ends: bring the ship and her crew home under your guard, or leave her singing and draw the whole Swarm fleet into your guns.
+- Both endings change what clans think of you, who flies with you, how many Vharr come after you, and who you meet in the Oruun quarter.
+- The choice card shows every one of those changes before you pick.
+
 ## v0.269.0 (2026-12-22)
 
 - Enemy soldiers shoot like the gun they carry: rifle bursts, submachine gun sprays, shotgun blasts. They also have to reload, which is your chance to move.

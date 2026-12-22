@@ -170,5 +170,5 @@ func _draw_suit(v, n: Dictionary, lift: float, turn: float):
 	v.put("vx_chr_legs_%s_idle" % n.set, p, face, 1.0, tn, lift, o + 0.0005)
 	Suits.put_torso(v, n.set, p, face, tn, up, o + 0.001)
 	Personal.put_arms(v, n.set, "idle", p, face, tn, up, o + 0.0012)
-	Personal.draw_guns(v, p, face, up, o, n.guns, -1)
+	Personal.Carry.put_guns(v, p, face, up, o, n.guns, -1, n.set)
 	v.put("vx_chr_helmet_" + n.set, p, face + turn, 1.0, tn, up, o + 0.003)

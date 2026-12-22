@@ -60,6 +60,8 @@ func _find() -> Dictionary:
 		return {}
 	var o: Dictionary = g.finale.prompt() if g.get("finale") != null else {}
 	if o.is_empty():
+		o = g.wfinale.prompt()
+	if o.is_empty():
 		o = _dock()
 	if o.is_empty():
 		o = _recover()

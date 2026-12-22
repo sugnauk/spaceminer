@@ -8,6 +8,7 @@ extends RefCounted
 ## same clothes and armour humans buy (looks.py, suits.py), over the shared
 ## body, with their own bare hands. Models: art/voxel/pipeline/oruun_people.py.
 
+const Cloth := preload("res://src/onfoot/cloth.gd")
 const Suits := preload("res://src/onfoot/suits.gd")
 const Gait := preload("res://src/onfoot/gait.gd")
 
@@ -94,7 +95,7 @@ static func put(v, who: Dictionary, pose_: String, p: Vector2, face: float, z: f
 		var col := Color(float(who.col) / 255.0, 0, 0, 1)
 		v.put("vx_chr_body_" + pose_, p, face, 1.0, Color(float(who.suit) / 255.0, 0, 0, 1), z, order)
 		v.put("vx_chr_legs_%s_%s" % [w.legs, pose_], p, face, 1.0, col, z, order + 0.0005)
-		Suits.put_torso(v, str(w.torso), p, face, col, up, order + 0.001)
+		Cloth.torso(v, who, str(w.torso), p, face, col, up, order, pose_, Cloth.FREE, z)
 		v.put("vx_chr_arms_%s_%s" % [w.torso, pose_], p, face, 1.0, col, z, order + 0.0012)
 		v.put("vx_chr_oruun_hands_%s_%s" % [who.tone, pose_], p, face, 1.0, none, z, order + 0.0014)
 	else:

@@ -48,6 +48,11 @@ extends RefCounted
 ## kinds of war_jobs.gd; and an ending with `war`, the choice of who to go to
 ## war with (war_side.gd).
 ##
+## A final chapter (tools/content_act3.py) belongs to the war you chose: `war`
+## opens it with one friend or more who will come, and a truce holds it, at no
+## cost, until you declare that war again (held()). A chain with a `lastwar` ends in
+## galaxy/war_finale.gd, which also asks its last question (asking()).
+##
 ## Offer fields on top of a board job: story (chain key), sstep (step index,
 ## the finale is steps.size()), branch (finale only), who (the person),
 ## cname (card title with progress), brief (the person's line).
@@ -156,12 +161,23 @@ func lock_text(k: String) -> String:
 			return str(w[2])
 	if (g.factions.standing(side) if g.factions.is_ai(side) else g.orgs.value(side)) < float(d.need):
 		return "Needs more standing with the %s" % side_name(side)
+	var f := str(d.get("war", ""))
+	if f != "":
+		if not g.war.at_war(f):
+			return "Only while you are at war with the %s" % side_name(f)
+		if not g.war.friends(f).any(func(a): return bool(a[1])):
+			return "Needs one friend who will fight the %s beside you" % side_name(f)
 	if g.get("people") != null and g.people.status(str(d.who)) == "exiled":
 		return "%s is in exile" % g.people.name_of(str(d.who))
 	return ""
 
 func side_name(k: String) -> String:
 	return str(g.factions.def(k).get("short", k)) if g.factions.is_ai(k) else str(g.orgs.name_of(k))
+
+## A final chapter waits while its war is off.
+func held(k: String) -> bool:
+	var f := str(def(k).get("war", ""))
+	return f != "" and not g.war.at_war(f)
 
 func is_open(k: String) -> bool:
 	var r := rec(k)
@@ -210,6 +226,9 @@ func sync():
 				continue
 			r.opened = true
 			_opened(k)
+		if held(k):
+			_hold(k)
+			continue
 		if not _on_board(k) and pending(k).is_empty():
 			for o in offers_for(k):
 				g.S.contracts.offers.push_front(o)
@@ -232,6 +251,17 @@ func follow():
 			elif int(o.planet) != int(m.wi) and str(o.kind) != "scout":
 				o.planet = int(m.wi)
 				g.wjobs.moved(o)
+
+## The war is off: its jobs come off the board and out of your hands.
+func _hold(k: String):
+	rec(k).erase("stop")
+	for list in [g.S.contracts.offers, g.S.contracts.active]:
+		for o in list.duplicate():
+			if str(o.get("story", "")) == k:
+				list.erase(o)
+				if is_same(list, g.S.contracts.active):
+					g.jobs.on_abandon(o)
+	g.wfinale.call_off(k)
 
 func _opened(k: String):
 	var d := def(k)
@@ -257,7 +287,7 @@ func offers_for(k: String) -> Array:
 	if i < s.size():
 		var o := make(k, i, step_at(k, i), -1)
 		return [] if o.is_empty() else [o]
-	if def(k).has("flagship") or def(k).has("ending"):
+	if def(k).has("flagship") or def(k).has("ending") or def(k).has("lastwar"):
 		return []
 	var out: Array = []
 	var fin: Array = def(k).get("finale", [])
@@ -272,6 +302,8 @@ func offers_for(k: String) -> Array:
 ## A board offer for one step ({} when it can't be posted).
 func make(k: String, i: int, sd: Dictionary, branch: int) -> Dictionary:
 	var d := def(k)
+	if sd.has("bring"):
+		g.mothers.bring(str(sd.bring[0]), _si(str(sd.bring[1])))
 	var si := step_si(sd) if sd.has("at") or sd.has("mother") else finale_si(k)
 	if si < 0 or si >= g.db.systems.size():
 		return {}
@@ -293,7 +325,7 @@ func make(k: String, i: int, sd: Dictionary, branch: int) -> Dictionary:
 		o.sweep = 0
 	if kind == "patrol":
 		o.step_of = k        # its place is the story's, wherever you are
-	if not kind in PLACES and not kind in g.wjobs.KINDS and not g.jobs.make(o, reward, top):
+	if not kind in PLACES and not g.wjobs.mine(o) and not g.jobs.make(o, reward, top):
 		return {}
 	c.next = int(o.id) + 1
 	if fac == str(d.side) and str(d.get("org", "")) != "":
@@ -342,7 +374,7 @@ func make(k: String, i: int, sd: Dictionary, branch: int) -> Dictionary:
 		"salvage":
 			o.sweep = g.junk.JOB_PIECES[tier]
 			o.text = str(sd.text) % place
-		"patrol", "plunder", "repair", "satheft", "supply":
+		"patrol", "plunder", "repair", "satheft", "supply", "muster":
 			o.text = str(sd.text) % place
 		"warbase":
 			o.text = str(sd.text) % place
@@ -386,6 +418,8 @@ func ally_for(o: Dictionary) -> String:
 		return "customs"
 	if a.get("lantern", false) and (foe == "concord" or str(o.get("faction", "")) == "lantern"):
 		return "lantern"
+	if a.get("oruun", false) and foe == "vharr":
+		return "oruun"
 	return ""
 
 func r_help(k: String) -> String:
@@ -471,9 +505,9 @@ func settle(o: Dictionary, hurt: String) -> Dictionary:
 		if not pending(k).is_empty():
 			return out
 		if not g.smoke:
-			g.notify("%s: step %d done. %s" % [str(d.name), int(r.step), "Next one on the board." if int(r.step) < steps(k).size() or not d.has("flagship") else "The fleets are gathering: see Contracts"], COL)
+			g.notify("%s: step %d done. %s" % [str(d.name), int(r.step), "Next one on the board." if int(r.step) < steps(k).size() or not (d.has("flagship") or d.has("lastwar")) else "The fleets are gathering: see Contracts"], COL)
 		return out
-	var b: Dictionary = d.finale[int(o.branch)]
+	var b: Dictionary = (g.wfinale.endings(k) if d.has("lastwar") else d.finale)[int(o.branch)]
 	speak(b.get("done", []))
 	r.branch = int(o.branch)
 	r.closed = true
@@ -508,7 +542,7 @@ func apply(k: String, b: Dictionary, o: Dictionary, hurt: String) -> Dictionary:
 		g.influence.push(str(o.get("faction", "")), hurt, si, int(o.get("tier", 0)), why)
 	out.merge(outcome(k, b, si), true)
 	if g.get("news") != null:
-		g.news.report("you", str(b.news), [si], {"mine": true, "who": str(d.who), "hist": d.has("flagship") or d.has("ending")})
+		g.news.report("you", str(b.news), [si], {"mine": true, "who": str(d.who), "hist": d.has("flagship") or d.has("ending") or d.has("lastwar")})
 	if not g.smoke:
 		g.notify("%s: %s" % [why, str(b.result)], COL)
 	return out
@@ -574,6 +608,8 @@ func pending(k: String) -> Dictionary:
 	var r := rec(k)
 	if bool(r.closed) or not bool(r.opened):
 		return {}
+	if held(k):
+		return {}
 	var d := def(k)
 	var a := int(r.get("ask", -1))
 	var q: Dictionary = {}
@@ -589,6 +625,9 @@ func pending(k: String) -> Dictionary:
 	elif d.has("ending") and int(r.step) >= steps(k).size():
 		q = d.ending
 		opts = d.finale
+	elif g.wfinale.asking(k):
+		q = d.lastwar.ask
+		opts = g.wfinale.endings(k)
 	if opts.is_empty():
 		return {}
 	return {"chain": k, "step": a, "stop": stop, "title": str(d.name), "who": speaker(str(q.who)), "key": str(q.who), "from": str(q.frm), "side": str(q.get("side", "")), "line": str(q.line), "options": opts, "note": _voices(k) if stop != "" else ""}
@@ -624,6 +663,9 @@ func choose(k: String, i: int) -> bool:
 		outcome(k, b, si)
 		if not g.smoke:
 			g.notify("%s: %s" % [str(q.title), effect_text(b)], COL)
+	elif def(k).has("lastwar"):
+		g.wfinale.chosen(i)
+		return true
 	else:
 		r.branch = i
 		r.closed = true
@@ -668,7 +710,7 @@ func promises(b: Dictionary) -> Array:
 		out.append("Wins this voice in the moot")
 	for a in b.get("ally", {}):
 		if bool(b.ally[a]):
-			out.append({"marr": "Marr flies with you on bounties from now on", "customs": "A police ship joins your Concord jobs from now on", "lantern": "A pirate ship joins your raids from now on"}[str(a)])
+			out.append({"marr": "Marr flies with you on bounties from now on", "customs": "A police ship joins your Concord jobs from now on", "lantern": "A pirate ship joins your raids from now on", "oruun": "An Oruun ship flies with you against the Vharr from now on"}[str(a)])
 	return out
 
 ## What a decision's points turn into: the ranks it takes you over, and what
@@ -712,6 +754,10 @@ func round_at(id: String) -> Dictionary:
 			return o
 	return {}
 
+## Everyone a round has you see. Some are only there while a friend is with you.
+func stops_of(o: Dictionary) -> Array:
+	return step_def(o).get("stops", []).filter(func(sp): return not sp.has("if_will") or g.war.will(str(sp.if_will)))
+
 ## The people you still have to see aboard `id`, each with `open`: you may now.
 func stops_aboard(id: String) -> Array:
 	var o := round_at(id)
@@ -719,7 +765,7 @@ func stops_aboard(id: String) -> Array:
 	if o.is_empty():
 		return out
 	var seen: Array = o.get("seen", [])
-	for sp in step_def(o).get("stops", []):
+	for sp in stops_of(o):
 		if not seen.has(str(sp.key)):
 			out.append(sp.merged({"name": _stop_name(sp), "open": seen.size() >= int(sp.get("after", 0))}, true))
 	return out
@@ -765,7 +811,7 @@ func _seen(k: String, key: String):
 		if str(o.get("story", "")) != k or str(o.kind) != "talk":
 			continue
 		o.seen = o.get("seen", []) + [key]
-		if o.seen.size() >= step_def(o).stops.size():
+		if stops_of(o).all(func(sp): return o.seen.has(str(sp.key))):
 			g.economy.complete(o)
 		elif not g.smoke:
 			g.audio.play("tick", Vector2.ZERO)
@@ -902,7 +948,7 @@ func rows() -> Array:
 			line = str(b.get("result", "Closed"))
 		elif bool(r.opened):
 			var n := steps(k).size()
-			line = "A decision is waiting: see Contracts" if not pending(k).is_empty() else ("Step %d of %d on the board" % [int(r.step) + 1, length(k)]) if int(r.step) < n else ("Finale in Contracts: board the %s" % str(d.flagship.ship) if d.has("flagship") else "Finale on the board: choose a side")
+			line = "Waits until you are at war with the %s again" % side_name(str(d.war)) if held(k) else "A decision is waiting: see Contracts" if not pending(k).is_empty() else ("Step %d of %d on the board" % [int(r.step) + 1, length(k)]) if int(r.step) < n else ("Finale in Contracts: board the %s" % str((d.flagship if d.has("flagship") else d.lastwar).ship) if d.has("flagship") or d.has("lastwar") else "Finale on the board: choose a side")
 		else:
 			line = lock_text(k)
 		out.append({"key": k, "name": str(d.name), "who": str(d.who), "open": is_open(k), "closed": bool(r.closed), "line": line, "pitch": str(d.pitch)})

@@ -39,7 +39,10 @@ SX, SY, SZ = 36, 32, 52
 FAR = 99.0
 
 LEG_POSES = ("idle", "walk0", "walk0h", "walk1", "walk1h", "climb0", "climb1", "sit")
-ARM_POSES = LEG_POSES + ("aim", "rifle")
+# A gun in your hands: a pistol out in both, a long gun at the shoulder; then
+# the same two lowered, the muzzle down, for when you aren't aiming.
+GUN_ARMS = ("aim", "rifle", "lowp", "low")
+ARM_POSES = LEG_POSES + GUN_ARMS
 # Down a flight of stairs, two treads a step (onfoot/gait.gd plays them).
 # 0 is the left foot's step, 1 the right's: p, that leg swings past the one
 # you stand on; r, it reaches down as the other knee bends; then it lands,
@@ -195,16 +198,22 @@ class Figure:
                 j = [(26, 0, y, 20, 2, 1.5), (19, 0, y, 13, 2, 1.5), (10, 9, y, 11, 1.5, 1.5)]
             elif pose == "aim":
                 j = [(26, 0, y, 25, 2, 1.5), (19, 4, 6.5 * side, 22, 2, 1.5), (10, 14, 1.5 * side, 22, 1.5, 1.5)]
+            elif pose == "lowp":
+                j = [(26, 0, y, 26, 2, 1.5), (19, 1, 7.5 * side, 18, 2, 1.5), (10, 11, 1.5 * side, 16, 1.5, 1.5)]
             elif pose == "rifle" and side < 0:
-                j = [(26, 0, y, 26, 2, 1.5), (19, 0.5, -8.5, 19, 2, 1.5), (10, 9, -4, 21, 1.5, 1.5)]
+                j = [(26, 0, y, 26, 2, 1.5), (19, 0.5, -8.5, 18.5, 2, 1.5), (10, 11, -5.5, 20.5, 1.5, 1.5)]
             elif pose == "rifle":
-                j = [(26, 0, y, 26, 2, 1.5), (19, 5, 6.5, 20, 2, 1.5), (10, 17, -1, 22, 1.5, 1.5)]
+                j = [(26, 0, y, 26, 2, 1.5), (19, 5, 6.5, 19.5, 2, 1.5), (10, 18, -4.5, 21.5, 1.5, 1.5)]
+            elif pose == "low" and side < 0:
+                j = [(26, 0, y, 26, 2, 1.5), (19, -0.5, -8.5, 18.5, 2, 1.5), (10, 9, -5.5, 17.5, 1.5, 1.5)]
+            elif pose == "low":
+                j = [(26, 0, y, 26, 2, 1.5), (19, 4, 7.5, 18, 2, 1.5), (10, 16, -1.5, 14.5, 1.5, 1.5)]
             else:
                 a = {"walk0": -3.0, "walk0h": -1.5, "walk1": 3.0, "walk1h": 1.5, "climb0": -3.0, "climb1": 3.0,
                      "down0r": -1.5, "down0": -3.0, "down1r": 1.5, "down1": 3.0}.get(pose, 0.0) * side
                 j = [(26, 0, y, 26, 2, 1.5), (19, a * 0.45 - 0.4, y, 19, 2, 1.5), (10, a * 1.25 + 1.0, y, 10 + abs(a) * 0.2, 2, 1.5)]
             l = Limb(side, j)
-            l.up = pose in ("aim", "rifle", "type0", "type1", "heal", "load", "loadp")
+            l.up = pose in GUN_ARMS + ("type0", "type1", "heal", "load", "loadp")
             out.append(l)
         return out
 
@@ -256,7 +265,7 @@ class Figure:
             return arm((-1, 8.5, 19), (3, 6.5, 13))
         if pose == "loadp":
             return arm((4, 6.5, 22), (14, 1.5, 22))
-        return [(26, 0, -7.5, 26, 2, 1.5), (19, 0.5, -8.5, 19, 2, 1.5), (10, 9, -4, 21, 1.5, 1.5)]
+        return [(26, 0, -7.5, 26, 2, 1.5), (19, 0.5, -8.5, 18.5, 2, 1.5), (10, 11, -5.5, 20.5, 1.5, 1.5)]
 
     # --------------------------------------------------------- torso
     def torso(self, z0, z1, g=0, x0=-FAR, x1=FAR, y0=-FAR, y1=FAR, gy=None, corner=True):

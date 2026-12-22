@@ -1,0 +1,24 @@
+{
+ "name": "vx_cloth_pack_mule_plume",
+ "voxel": 1.5,
+ "w": 38,
+ "h": 34,
+ "pad": 1,
+ "depth": 16,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "facing": "+x",
+ "fine": 0.5,
+ "base": 38,
+ "cloth": {
+  "kind": "plume",
+  "root": [
+   -7.5,
+   -7,
+   8
+  ],
+  "len": 8.5,
+  "flag": true
+ }
+}

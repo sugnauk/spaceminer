@@ -52,7 +52,7 @@ const SETS := {
 	"foxfire": {"name": "Foxfire", "maker": "Umbra", "cat": "stealth", "cls": 0, "tier": 3, "desc": "Shrine fox with three tails, prayer beads and cold flames."},
 	"static": {"name": "Static", "maker": "Helix", "cat": "stealth", "cls": 0, "tier": 3, "desc": "Signal thief: a dead screen in a hood, wired to a jammer."},
 	"cobra": {"name": "Cobra", "maker": "Optimus", "cat": "stealth", "cls": 1, "tier": 2, "desc": "Snake king's gold collar, a cobra reared on each shoulder."},
-	"mako": {"name": "Mako", "maker": "WarTech", "cat": "stealth", "cls": 1, "tier": 2, "desc": "Shark diver: black rubber, gills and fins, a jaw round the breather."},
+	"mako": {"name": "Mako", "maker": "WarTech", "cat": "stealth", "cls": 1, "tier": 2, "desc": "Combat diver: ribbed black rubber, an air set and one wide mask."},
 	"widow": {"name": "Widow", "maker": "Vharr", "cat": "stealth", "cls": 1, "tier": 3, "desc": "Black plate, a red hourglass and eight folded legs."},
 	"ronin": {"name": "Ronin", "maker": "Umbra", "cat": "stealth", "cls": 1, "tier": 3, "desc": "Black lacquer laced in red under a wide iron war hat."},
 	"shinobi": {"name": "Shinobi", "maker": "Umbra", "cat": "stealth", "cls": 0, "tier": 2, "desc": "Wrapped head to toe, a straight sword down the spine."},
@@ -60,11 +60,12 @@ const SETS := {
 	"longwatch": {"name": "Longwatch", "maker": "Corvane", "cat": "stealth", "cls": 0, "tier": 3, "desc": "A sniper's cloak of rags with one amber scope."},
 	"breacher": {"name": "Breacher", "maker": "WarTech", "cat": "stealth", "cls": 2, "tier": 2, "desc": "First through the door: matt slabs, a gas mask and charges."},
 	"vesper": {"name": "Vesper", "maker": "Halcyon", "cat": "stealth", "cls": 0, "tier": 3, "desc": "A duellist's long black coat, plated sleeves and a blank mask."},
+	"tiburon": {"name": "Tiburon", "maker": "WarTech", "cat": "stealth", "cls": 2, "tier": 3, "desc": "The shark: open jaws round the visor, gills, fins and a string of teeth."},
 	"dockhand": {"name": "Drifter", "maker": "Optimus", "cat": "explorer", "cls": 0, "tier": 1, "desc": "Flight jacket, half a breastplate and a mirrored visor."},
 	"wisp": {"name": "Wisp", "maker": "Helix", "cat": "explorer", "cls": 0, "tier": 2, "desc": "Sleek runner's suit with a glass dome."},
 	"courier": {"name": "Courier", "maker": "Concord", "cat": "explorer", "cls": 0, "tier": 2, "desc": "Clean white courier suit with gold trim."},
 	"kestrel": {"name": "Kestrel", "maker": "Corvane", "cat": "explorer", "cls": 0, "tier": 3, "desc": "Ranger's suit with twin optics and a relay mast."},
-	"scav": {"name": "Scav rig", "maker": "Rustbanner", "cat": "scavenger", "cls": 0, "tier": 1, "desc": "Ragged hood, skull gas mask and a shoulder of tyre and rebar."},
+	"scav": {"name": "Scav rig", "maker": "Rustbanner", "cat": "scavenger", "cls": 0, "tier": 1, "desc": "Hull panels off three ships, a welder's mask and a day's salvage on your back."},
 	"scrapmail": {"name": "Scrapmail", "maker": "Rustbanner", "cat": "scavenger", "cls": 1, "tier": 1, "desc": "Rust-red plates riveted over mesh."},
 	"slagplate": {"name": "Slagplate", "maker": "Rustbanner", "cat": "scavenger", "cls": 2, "tier": 1, "desc": "Furnace-scarred plate, riveted thick."},
 	"brace": {"name": "Brace", "maker": "Atlas", "cat": "battle", "cls": 1, "tier": 1, "desc": "Industrial plate for rough work."},
@@ -90,14 +91,14 @@ const CATS := {"stealth": "Stealth", "explorer": "Explorer", "scavenger": "Scave
 ## Every set, category by category.
 const SET_ORDER := [
 	"shade", "revenant", "nightblade", "mantis", "nightjar", "mirage", "corvid", "cobra", "foxfire", "mako", "static", "widow",
-	"ronin", "shinobi", "blackout", "longwatch", "breacher", "vesper",
+	"ronin", "shinobi", "blackout", "longwatch", "breacher", "vesper", "tiburon",
 	"dockhand", "wisp", "courier", "kestrel",
 	"scav", "scrapmail", "slagplate",
 	"brace", "marine", "warden", "vector", "bulwark", "bastion", "aegis", "colossus",
 	"imp", "stag", "ram", "oni", "bull", "dread", "talon", "carapace",
 ]
 
-## Armour perks (v0.27x): every set has one, and no two sets of a class
+## Armour perks: every set has one, and no two sets of a class
 ## share one, so each is its own thing to wear. Your TORSO carries it: the
 ## helmet and legs are free to match or not. key -> {name, text, the stats
 ## it changes}. personal.perk(stat) reads them.
@@ -126,7 +127,7 @@ const SET_PERK := {
 	"blackout": "reload", "vector": "steady", "marine": "mags", "cobra": "nades", "brace": "bots", "talon": "fleet", "mako": "lungs", "mantis": "wind",
 	"mirage": "shield", "warden": "quick", "ram": "tough", "revenant": "last", "oni": "padding", "widow": "medic", "ronin": "pockets", "scrapmail": "scav",
 	"bastion": "reload", "colossus": "mags", "breacher": "nades", "bull": "lungs", "aegis": "shield", "carapace": "tough", "dread": "last", "bulwark": "padding",
-	"slagplate": "scav",
+	"tiburon": "wind", "slagplate": "scav",
 }
 const MK_MAX := 3
 
@@ -204,12 +205,7 @@ static func set_price(key: String) -> float:
 
 ## What hangs from a torso piece (armour or clothes) and is a model of its own,
 ## vx_chr_<part>_<key>, so it can move by itself: suits.py hanging().
-const HANGING := {"scav": ["cape"], "courier": ["tails"], "shade": ["cape"], "nightblade": ["tails"], "revenant": ["cape"], "corvid": ["cape"], "foxfire": ["tails"], "longwatch": ["cape"], "vesper": ["tails"], "kestrel": ["cape"], "imp": ["tails"], "stag": ["cape"], "warden": ["cape"], "talon": ["tails"], "oni": ["cape"], "aegis": ["cape"], "carapace": ["cape"], "dread": ["cape"], "stealth": ["tails"], "coat": ["tails"], "blazer": ["tails"]}
-
-## How far some armours stick out behind (fine voxels): a backpack sits that
-## much further back, on top of what is there.
-const BACK_DEPTH := {"brace": 3.0, "bulwark": 2.5, "bastion": 4.0, "colossus": 4.0, "vector": 2.5, "slagplate": 2.5, "warden": 1.0, "kestrel": 1.0, "oni": 1.0,
-	"stag": 1.0, "scav": 1.0, "aegis": 2.0, "carapace": 2.0, "dread": 2.0, "wisp": 1.5, "marine": 3.5, "scrapmail": 1.5}
+const HANGING := {"courier": ["tails"], "shade": ["cape"], "nightblade": ["tails"], "revenant": ["cape"], "corvid": ["cape"], "foxfire": ["tails"], "longwatch": ["cape"], "vesper": ["tails"], "kestrel": ["cape"], "imp": ["tails"], "stag": ["cape"], "warden": ["cape"], "talon": ["tails"], "oni": ["cape"], "aegis": ["cape"], "carapace": ["cape"], "dread": ["cape"], "stealth": ["tails"], "coat": ["tails"], "blazer": ["tails"]}
 
 ## Draw a torso piece and whatever hangs from it. The hanging parts carry the
 ## torso as an invisible stand-in, so they go over it from every side.

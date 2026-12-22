@@ -63,8 +63,8 @@ SETS = {
     # light
     "dockhand": dict(cls=0, tier=1, main="wood_warm2", main2="gunmetal", trim="fabric_oat2", glow="lamp_amber", cloth="wood_warm2", coat="olive2",
                    helm="own", chest="own", wear=(), pads=("own", "own"), legs="trousers", boots="cuff"),
-    "scav": dict(cls=0, tier=1, main="bark", main2="gunmetal2", trim="ochre2", glow="lamp_amber", cloth="wood_warm2", coat="bark",
-                 helm="own", chest="own", wear=("cape",), pads=("own", "own"), legs="trousers", boots="cuff"),
+    "scav": dict(cls=0, tier=1, main="opt_iron", main2="gunmetal2", trim="rusty", glow="lamp_amber", cloth="umbra_black2", coat="bark2",
+                 helm="own", chest="own", wear=(), pads=("own", "own"), legs="plated", boots="cuff"),
     "wisp": dict(cls=0, tier=2, main="helix_white", main2="helix_white2", trim="steel", glow="cyan_dim", cloth="gunmetal2", coat="helix_cyan",
                  helm="dome", chest="plate", wear=("ring", "fins"), pads=("cap", "cap"), legs="plated", boots="tall"),
     "courier": dict(cls=0, tier=2, main="ivory", main2="ivory2", trim="gold", glow="teal_glow_dim", cloth="corv_navy2", coat="teal2",
@@ -82,7 +82,7 @@ SETS = {
                 helm="own", chest="own", wear=(), pads=("own", "own"), legs="plated", boots="cuff"),
     "scrapmail": dict(cls=1, tier=1, main="gunmetal", main2="rust2", trim="brass", glow="lamp_amber", cloth="steel2", coat="rust2",
                     helm="own", chest="own", wear=(), pads=("own", "own"), legs="plated", boots="cuff"),
-    "marine": dict(cls=1, tier=2, main="gunmetal", main2="war_gun2", trim="war_red", glow="red_glow_dim", cloth="dark", coat="war_red2",
+    "marine": dict(cls=1, tier=2, main="gunmetal", main2="war_gun2", trim="red_dark", glow="lamp_red_dim", cloth="dark", coat="red_dark",
                    helm="own", chest="own", wear=(), pads=("own", "own"), legs="plated", boots="cuff"),
     "warden": dict(cls=1, tier=2, main="teal2", main2="ivory", trim="gold", glow="teal_glow_dim", cloth="gunmetal2", coat="ivory",
                  helm="own", chest="own", wear=("cape",), pads=("own", "own"), legs="plated", boots="tall"),
@@ -456,12 +456,13 @@ def tails(m, mat, trim, z0=5, z1=15, split=2.5):
 
 
 # What hangs from a torso is a model of its own (vx_chr_cape_<key>,
-# vx_chr_tails_<key>; suits.gd HANGING, put_torso()), so it can move by itself.
+# vx_chr_tails_<key>; suits.gd HANGING, put_torso()). On people who move, the
+# pieces cloth.py makes of the same shapes swing instead (onfoot/cloth.gd).
 LEFT_OFF = set()
 
 
 def without(parts, build):
-    """build() with these hanging pieces ("cape", "tails") left off."""
+    """build() with these loose pieces ("cape", "tails", "scarf", "plume") left off."""
     LEFT_OFF.update(parts)
     try:
         return build()
@@ -507,8 +508,9 @@ def scarf(m, mat, mat2):
     s = (a < 0) & (b < 0) & ~((a > -1) & (b > -1)) & (Z > 26) & (Z < 29)
     put(m, s, mat)
     put(m, s & (np.floor(X + Y + Z) % 4 == 0), mat2)
-    m.box(-7, 1, 17, -5, 4, 28, mat)                               # the end flying behind
-    m.box(-7, 1, 17, -5, 4, 18, mat2)
+    if "scarf" not in LEFT_OFF:
+        m.box(-7, 1, 17, -5, 4, 28, mat)                           # the end flying behind
+        m.box(-7, 1, 17, -5, 4, 18, mat2)
 
 
 def cuirass(m, kind, d, g):
@@ -553,7 +555,6 @@ def cuirass(m, kind, d, g):
 # down, ten letters across (y 5 to -5; over a half cape, moved to its middle).
 # M main, D its darker shade, T trim, G glow, K dark, I ivory, O gold, C coat.
 BACK_ART = {
-    "scav": (22, ("..........", ".RRR......", ".RRR..KKKK", ".RRR..KKKK", "......KKKK", "..LLLL....", "..LLLL.RR.", "..LLLL.RR.", ".......RR.")),
     "dockhand": (26, ("KKMMKKMMKK", "MKKMMKKMMK", "MMKKMMKKMM", "KMMKKMMKKM", "KKMMKKMMKK")),
     "courier": (25, ("T...TT...T", "TT.TTTT.TT", "TTTTGGTTTT", ".TTTTTTTT.", "..TTTTTT..", "...TTTT...", "....TT....")),
     "stag": (22, ("I.I....I.I", "III....III", ".II....II.", "..II..II..", "...IIII...", "...IIII...", "....II....", "....II....")),
@@ -576,7 +577,7 @@ def back_art(m, key, d):
     if key not in BACK_ART:
         return
     top, rows = BACK_ART[key]
-    mats = {"M": d["main"], "D": d["main2"], "T": "teal2" if key == "warden" else d["trim"], "G": d["glow"], "K": "dark", "I": "ivory", "O": "gold", "C": d["coat"], "S": "steel", "W": "white", "R": "rusty", "L": "fabric_oat2"}
+    mats = {"M": d["main"], "D": d["main2"], "T": "teal2" if key == "warden" else d["trim"], "G": d["glow"], "K": "dark", "I": "ivory", "O": "gold", "C": d["coat"], "S": "steel", "W": "white"}
     mid = 4 if "half" in d["wear"] else 0
     for r, row in enumerate(rows):
         for c, ch in enumerate(row):
@@ -967,7 +968,7 @@ def helmet_back(m, key):
         put(m, back(-9, -7, 1, 27, 30), trim)
     if extra == "plume":                  # horsehair from a gold socket
         put(m, back(-7, -4, 1, 37, 40), "gold")
-        for i, z in enumerate(range(38, 26, -1)):
+        for i, z in enumerate(range(38, 26, -1) if "plume" not in LEFT_OFF else ()):
             put(m, back(-9 + (i < 2), -7 + (i < 2), 1 + (2 < i < 9), z, z + 1), coat if i % 3 else "teal")
     elif extra == "queue":                # an admiral's powdered tail in a bow
         put(m, back(-8, -5, 1, 25, 37), "ivory")
@@ -985,6 +986,8 @@ def helmet_back(m, key):
         put(m, back(-7, -6, 1, 35, 37), "war_red")
         for sg in (1, -1):                # the bow's loops, then its two ends
             put(m, (X > -8) & (X < -6) & (Y * sg > 0) & (Y * sg < 3) & (Z > 33) & (Z < 35), "war_red")
+            if "plume" in LEFT_OFF:
+                continue
             put(m, (X > -8) & (X < -7) & (Y * sg > 1) & (Y * sg < 2) & (Z > 28) & (Z < 34), "war_red")
             put(m, (X > -9) & (X < -7) & (Y * sg > 1) & (Y * sg < 2) & (Z > 27) & (Z < 29), trim)
 
@@ -1065,9 +1068,9 @@ def helmet(key):
         m.box(7, -1, 30, 9, 1, 34, trim)
         m.box(8, -1, 29, 9, 1, 31, "dark")
         m.box(5, -2, 31, 7, 2, 33, "corv_gold2")
-        for y, z0, x1, c in ((3.0, 38.4, -8, "blue2"), (0, 39.6, -10, main)):   # three long feathers off the crown
+        m.box(-6, -1, 38, 3, 1, 40, main)
+        for y, z0, x1, c in ((3.0, 38.4, -8, "blue2"), (0, 39.6, -10, main)) if "plume" not in LEFT_OFF else ():   # three long feathers off the crown
             for sg in ((1,) if not y else (1, -1)):
-                m.box(-6, -1, 38, 3, 1, 40, main)
                 seg(m, (1, y * sg, z0), (x1, y * sg * 1.3, z0 + 3.5), 1.2, c)
                 seg(m, (x1 + 1.5, y * sg * 1.3, z0 + 3.1), (x1 - 1, y * sg * 1.35, z0 + 4), 0.8, trim)
     elif h == "welder":
@@ -1479,7 +1482,7 @@ def pack(key):
         lantern(m, -16, -9, 24)
         m.box(-8, 6, 35, -7, 7, 50, "steel2")                       # the flag
         flag = ("#########", "###iii###", "##iiiii##", "##ioioi##", "##iiiii#.", "###ioi##.", "#######..")
-        for r, row in enumerate(flag):
+        for r, row in enumerate(flag if "plume" not in LEFT_OFF else ()):
             for c, ch in enumerate(row):
                 if ch != ".":
                     m.box(-8, 7 + c, 49 - r, -7, 8 + c, 50 - r, "ivory" if ch == "i" else "umbra_black")

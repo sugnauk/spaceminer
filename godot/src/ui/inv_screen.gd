@@ -22,6 +22,7 @@ extends RefCounted
 ## bodies on foot). build(box, after, width, loot) where loot is {} or the
 ## LootPanel's {title, sub, items, opts}.
 
+const GunTricks := preload("res://src/onfoot/gun_tricks.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 const Suits := preload("res://src/onfoot/suits.gd")
 const SlotGrid := preload("res://src/ui/slot_grid.gd")
@@ -267,6 +268,9 @@ func gun_card(i: int, gd: Dictionary, w: float) -> Control:
 	v.add_child(top)
 	var rname: String = ["Common", "Rare", "Epic", "Relic"][r]
 	v.add_child(ui.lbl("%s  ·  %s  ·  %s" % [str(wp.get("maker", "")), rname, "big gun" if str(wp.get("cls", "big")) == "big" else "sidearm"], 8, col))
+	var trick := str(GunTricks.TRICKS.get(str(wp.get("trick", "")), ""))
+	if trick != "":
+		v.add_child(ui.lbl(trick, 8, ui.C_CYAN))
 	var tex := Style.gun_pic(key)
 	var tr := TextureRect.new()
 	tr.custom_minimum_size = Vector2(w - 20.0, 104)

@@ -4,16 +4,17 @@ extends RefCounted
 ## and the pose for what it's doing. Looks only: stats are in ground.gd
 ## FOES and derelict.gd ROLES, and nothing here rolls the site's dice.
 
+const Cloth := preload("res://src/onfoot/cloth.gd")
+const Carry := preload("res://src/onfoot/carry.gd")
 const Gait := preload("res://src/onfoot/gait.gd")
-const Personal := preload("res://src/onfoot/personal.gd")
 
 ## crew -> look -> the gun it carries ("" for claws). "" is the plain
 ## trooper (vx_chr_<crew>), the rest are vx_foe_<crew>_<look>. Heavies hold
 ## a sidearm beside their shield.
 const LOOKS := {
-	"bandit": {"": "smg", "b": "shotgun", "heavy": "machpistol", "sniper": "dmr", "boss": "rifle"},
-	"rust": {"": "shotgun", "b": "rifle", "heavy": "pistol", "sniper": "dmr", "boss": "lmg"},
-	"guard": {"": "rifle", "b": "smg", "heavy": "machpistol", "sniper": "dmr", "boss": "rifle"},
+	"bandit": {"": "smg", "b": "shroud", "heavy": "machpistol", "sniper": "gravedigger", "boss": "rifle"},
+	"rust": {"": "shotgun", "b": "rivetdog", "heavy": "pistol", "sniper": "dmr", "boss": "lmg"},
+	"guard": {"": "rampart", "b": "rifle", "heavy": "oathkeeper", "sniper": "longbow", "boss": "rampart"},
 	"husk": {"": "", "b": "", "heavy": "", "boss": ""},
 }
 
@@ -49,18 +50,15 @@ static func draw(v, e: Dictionary, crew: String, sc: float, tn: Color, lift: flo
 	var face := float(e.face)
 	# rocked by a hit, and the gun jumping in their hands (gun_feel.gd)
 	var p: Vector2 = (e.p as Vector2) + (e.get("flinch", Vector2.ZERO) as Vector2)
-	var k := float(e.get("kick", 0.0))
 	if float(e.get("scared", 0.0)) > 0.0:
 		lift -= 4.0                         # head down (foe_tactics.gd)
-	v.put(base(crew, look) + "_" + pose(e, "claws" if gun == "" else look), p, face, sc, tn, lift, order)
+	var ps := pose(e, "claws" if gun == "" else look)
+	var who := "foe_" + crew + ("" if look == "" else "_" + look)
+	v.put(Cloth.bare(v, base(crew, look) + "_" + ps, who), p, face, sc, tn, lift, order)
 	if e.has("gun"):
 		gun = str(e.gun)                    # their own (site_finale.gd)
-	if gun == "":
-		return
-	var toward := sin(face)                 # > 0: facing the camera
-	if str(e.state) == "fight":
-		v.put("vx_chr_gun_" + gun, p - Vector2.from_angle(face) * 3.4 * k, face, sc, tn, lift + 1.6 * k, order + (0.0036 if toward > -0.3 else -0.0005))
-	elif v.has_sprite("vx_chr_gunback_" + gun):
-		Personal.put_slung(v, gun, p, face, lift, order, 0, "", sc, tn)
-	else:
-		Personal.put_holstered(v, gun, p, face, lift, order, sc, tn)
+	var up := str(e.state) == "fight"
+	var legs := ps.trim_prefix("rifle_").trim_prefix("aim_")
+	var guns: Array = [{"key": gun}] if gun != "" else []
+	Cloth.wear(v, e, who, p, face, sc, tn, lift, order, legs, Cloth.held("", 0 if up else Carry.slung(v, guns, -1)))
+	Carry.put_guns(v, p, face, lift, order, guns, 0 if up else -1, who, "", legs, "", sc, tn, float(e.get("kick", 0.0)))
