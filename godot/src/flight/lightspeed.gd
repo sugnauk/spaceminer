@@ -110,6 +110,8 @@ func targets() -> Array:
 		var dp: Dictionary = g.exchange.den_port(wi) if g.exchange.has_method("den_port") else {}
 		if not dp.is_empty():
 			out.append({"key": "den", "name": g.exchange.port_label(dp), "p": dp.entry, "gap": 0.0, "kind": "exchange"})
+		for pt in g.mothers.ports(wi):
+			out.append({"key": str(pt.mother), "name": g.exchange.port_label(pt), "p": pt.entry, "gap": 0.0, "kind": "exchange"})
 	var hub: String = g.base.hub_kind(wi) if g.get("base") != null else "station"
 	if hub != "none":
 		out.append({"key": "home", "name": "Your base" if hub == "hub" else "Station", "p": Vector2.ZERO, "gap": 450.0, "kind": "home"})

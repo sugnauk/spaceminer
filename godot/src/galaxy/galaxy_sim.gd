@@ -432,6 +432,8 @@ func strategy(dt: float, offline := false):
 	# 9.4: blockades, raids, sieges and liberations from what just happened
 	if g.get("conflicts") != null:
 		g.conflicts.step(dt, rng, offline)
+	if g.get("mothers") != null:
+		g.mothers.strategy(offline)
 	if g.get("news") != null:
 		g.news.scan(dt)
 

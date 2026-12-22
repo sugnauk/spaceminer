@@ -129,7 +129,7 @@ func offers(wi: int) -> Array:
 				var tw: int = targets[rng.randi() % targets.size()] if not targets.is_empty() else wi
 				tier = g.universe.fit_tier(tier, g.db.system_of(tw))
 				var rg: Dictionary = g.rocks.ring(tw)
-				var p: Vector2 = (rg.c + Vector2.from_angle(rng.randf() * TAU) * (float(rg.out) + 1300.0)).round()
+				var p: Vector2 = g.mothers.clear_spot(tw, (rg.c + Vector2.from_angle(rng.randf() * TAU) * (float(rg.out) + 1300.0)).round())
 				list.append({"id": id, "kind": "bounty", "wi": tw, "p": p, "name": NAMES[rng.randi() % NAMES.size()],
 					"tier": tier, "pay": tier_pay(tier, BOUNTY_MIN * (1.0 + 0.05 * minf(10.0, g.db.rank(tw))))})
 		var ro := raid_offer(wi)
@@ -434,7 +434,7 @@ func cz_here() -> bool:
 
 func start_cz(wi: int):
 	var rg: Dictionary = g.rocks.ring(wi)
-	var p: Vector2 = (rg.c + Vector2.from_angle(rng.randf() * TAU) * (float(rg.out) + 1800.0)).round()
+	var p: Vector2 = g.mothers.clear_spot(wi, (rg.c + Vector2.from_angle(rng.randf() * TAU) * (float(rg.out) + 1800.0)).round())
 	st().cz = {"wi": wi, "p": p, "until": float(g.S.play_time) + CZ_TIME}
 	if wi == int(g.S.current):
 		spawn_cz()

@@ -183,7 +183,7 @@ func _spot(wi: int, r: RandomNumberGenerator, taken: Array, near: bool) -> Vecto
 		else:
 			a = r.randf() * TAU
 			d = float(rg.out) + r.randf_range(500.0, 2300.0)
-		var p: Vector2 = ((rg.c as Vector2) + Vector2.from_angle(a) * d).round()
+		var p: Vector2 = g.mothers.clear_spot(wi, ((rg.c as Vector2) + Vector2.from_angle(a) * d).round())
 		var clear := INF
 		for q in taken:
 			clear = minf(clear, p.distance_to(q))

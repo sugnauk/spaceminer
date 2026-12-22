@@ -444,8 +444,42 @@ class Mother(Big):
         out = dict(self.map, pieces=8, piece=round(PIECE * w, 1), length=round(self.g.shape[0] * w, 1), fine=FINE,
                    harbour={"mouth": [round(x0 * w, 1), round(-y * w, 1)], "berth": [round(x1 * w, 1), round(-y * w, 1)],
                             "half": round(half * w, 1), "deck": round(z * w, 1)})
+        out["solid"] = self.solid(x0, x1, y, half, z)
+        out["blink"] = self.peaks(12)
         with open(os.path.join(V.OUT, name + ".json"), "w") as f:
-            json.dump(out, f, indent=1)
+            json.dump(out, f, separators=(",", ":"))
+
+    def solid(self, x0, x1, y, half, z, cell=8, most=64):
+        """Circles [x, y, r] over everything that stands above the harbour deck,
+        biggest first, with the harbour and the way into it left open."""
+        w = self.wu
+        full = (self.h() > z + 2) & ~((self.x > x1 - half) & (np.abs(self.y - y) < half))
+        nx, ny = full.shape[0] // cell, full.shape[1] // cell
+        on = full[:nx * cell, :ny * cell].reshape(nx, cell, ny, cell).mean(axis=(1, 3)) > 0.5
+        cx, cy = (np.arange(nx) + 0.5) * cell - self.g.shape[0] / 2, (np.arange(ny) + 0.5) * cell - self.g.shape[1] / 2
+        px, py = np.meshgrid(cx, cy, indexing="ij")
+        ex, ey = np.pad(px, 1, mode="reflect", reflect_type="odd"), np.pad(py, 1, mode="reflect", reflect_type="odd")
+        free = ~np.pad(on, 1)
+        gap = np.min(np.hypot(px[..., None] - ex[free], py[..., None] - ey[free]), axis=2) * on
+        left, out = on.copy(), []
+        while left.any() and len(out) < most:
+            # the circle that covers the most of what is still bare
+            i, j = np.unravel_index(np.argmax(gap * left), gap.shape)
+            r = gap[i, j]
+            out.append([round(float(px[i, j]) * w, 1), round(-float(py[i, j]) * w, 1), round(float(r) * w, 1)])
+            left &= np.hypot(px - px[i, j], py - py[i, j]) > r * 0.8
+        return out
+
+    def peaks(self, n, apart=70):
+        """The highest points, well apart: [x, y, z] of its warning lights."""
+        h, out = self.h().astype(float), []
+        for _ in range(n):
+            i, j = np.unravel_index(np.argmax(h), h.shape)
+            if h[i, j] <= 0:
+                break
+            out.append([round(float(v) * self.wu, 1) for v in (self.x[i, j], -self.y[i, j], h[i, j])])
+            h[np.hypot(self.x - self.x[i, j], self.y - self.y[i, j]) < apart] = 0
+        return out
 
 
 LIT = ("teal_glow", "teal_glow_dim", "red_glow", "red_glow_dim", "green_glow", "green_glow_dim", "lamp_white", "lamp_amber", "window", "window_dim",

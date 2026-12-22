@@ -150,7 +150,7 @@ func park_pos(wi: int) -> Vector2:
 	# ring() is geometry only: no need to generate the planet's belt (that
 	# filled saves with belts of planets the player never visits)
 	var rg: Dictionary = g.rocks.ring(wi)
-	return (rg.c + Vector2.from_angle(rng.randf() * TAU) * (float(rg.out) + 1100.0 + rng.randf() * 600.0)).round()
+	return g.mothers.clear_spot(wi, (rg.c + Vector2.from_angle(rng.randf() * TAU) * (float(rg.out) + 1100.0 + rng.randf() * 600.0)).round())
 
 # ---------------------------------------------------------------- outlaws
 

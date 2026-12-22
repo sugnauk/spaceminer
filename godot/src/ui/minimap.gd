@@ -133,6 +133,12 @@ func _draw_inner():
 					ci.draw_circle(to_map(xc + Vector2(q[0], q[1])), maxf(1.5, float(q[2]) * s), Color("#ffd27a"), true, -1.0, true)
 				for pt in g.exchange.all_ports(wi):
 					ci.draw_circle(to_map(pt.piece), maxf(1.5, 120.0 * s), Color("#ffb347"), true, -1.0, true)
+	# motherships and war bases, at their real size
+	for m in g.mothers.here(wi):
+		for q in g.mothers.layout(str(m.model)).solid.slice(0, 24):
+			var mq := to_map((m.p as Vector2) + Vector2(q[0], q[1]))
+			if inside(mq):
+				ci.draw_circle(mq, maxf(1.5, float(q[2]) * s), g.factions.color(str(m.fac)), true, -1.0, true)
 	for b in w.structures:
 		if not inside(to_map(b.p)):
 			continue

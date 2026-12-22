@@ -19,7 +19,7 @@ func ok(c: bool, what: String):
 
 func suites() -> Array:
 	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_authority, test_security, test_danger, test_records, test_smuggling, test_orgs, test_intel, test_finds, test_brokers, test_map_notes, test_inventories, test_production, test_freight, test_ore_regions, test_contract_sources, test_concessions, test_showcase, test_archetype_effects, test_levels,
-		test_aggregate_conservation, test_strategy, test_sovereignty, test_supply, test_diplomacy, test_conflicts, test_colonies, test_influence, test_conflict_jobs, test_supply_runs, test_loyalty_jobs, test_show_why, test_news, test_people, test_purpose_traffic, test_soak, test_offline_safe, test_devtools, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
+		test_aggregate_conservation, test_strategy, test_sovereignty, test_supply, test_diplomacy, test_conflicts, test_colonies, test_influence, test_conflict_jobs, test_supply_runs, test_loyalty_jobs, test_show_why, test_news, test_people, test_purpose_traffic, test_soak, test_offline_safe, test_devtools, test_save, test_borders, test_map_controls, test_map_panel, test_motherships, test_benchmark]
 
 func run_all():
 	for s in suites():
@@ -4951,3 +4951,81 @@ func test_contract_sources():
 	g.ship.st.cap = 40
 	g.travel(0)
 	g.S.player = Vector2(0, 60)
+
+# --------------------------------------------------- motherships, war bases
+
+func test_motherships():
+	var m = g.mothers
+	var ex = g.exchange
+	var list: Array = m.all()
+	ok(list.size() == 6, "each war faction has a mothership and a war base")
+	for x in list:
+		ok(g.galaxy.owner(int(x.si)) == str(x.fac), "%s starts in its faction's space" % x.name)
+		var wi := int(x.wi)
+		var rg: Dictionary = g.rocks.ring(wi)
+		var p: Vector2 = m.pos(wi, str(x.kind))
+		x["p"] = p
+		var pt: Dictionary = m.port(x)
+		var lim: float = float(rg.out) + g.ship.BORDER_MARGIN - 200.0
+		ok((pt.entry as Vector2).distance_to(rg.c) < lim and p.distance_to(rg.c) > float(rg.out) + 1000.0, "%s stands clear of the belt, its lane inside the border" % x.name)
+		ok(g.gates.of_system(int(x.si)).all(func(gt): return absf(gt.p.y - p.y) > 420.0 or absf(gt.p.x - p.x) > 1480.0), "and clear of the jump gates")
+		var hw: float = float(m.layout(str(x.model)).harbour.half)
+		var blocked := false
+		for f in range(11):
+			var q: Vector2 = (pt.entry as Vector2).lerp(pt.bay, f / 10.0)
+			for b in m.layout(str(x.model)).solid:
+				blocked = blocked or q.distance_to(p + Vector2(b[0], b[1])) < float(b[2]) + 20.0
+		ok(not blocked and hw > 100.0, "the way into its harbour is open")
+		for k in range(8):
+			ok(ResourceLoader.exists("res://assets/voxel/%s_%d.png" % [x.model, k]), "its model is there")
+	# docking: in by the lane, through its hangar and halls, out by its mouth
+	var rust: Dictionary = m.by_id("ship:rust")
+	g.S.current = int(rust.wi)
+	var pt: Dictionary = m.ports(int(rust.wi)).filter(func(q): return str(q.mother) == "ship:rust")[0]
+	g.S.player = pt.entry
+	ok(str(ex.port_here().get("mother", "")) == "ship:rust", "at its beacon you can dock")
+	ok(ex.dock(ex.port_here()) and ex.in_hangar() and str(ex.node.opts.region) == "clans", "you land in a Clan hangar")
+	ok(ex.to_concourse() and str(ex.node.opts.label) == "OLD THUNDER", "and its lift goes up into the ship")
+	ex.undock()
+	if ex.in_hangar():
+		ex.node.start_launch()
+		ex.launch_done()
+	ok(not ex.inside() and (g.S.player as Vector2).distance_to(pt.door) < 200.0, "you launch from its own mouth")
+	# following the front
+	g.S.current = 0
+	var s: Dictionary = g.gsim.gs()
+	var mine: Array = g.gsim.systems_of("rust").filter(func(q): return int(q) != int(rust.si))
+	var to := int(mine[0])
+	s.contested[str(to)] = {"att": "vharr", "def": "rust", "s": 90.0, "from": 0, "t": 0.0}
+	m.st().ship.rust.at = g.news.now() - 5000.0
+	var base0 := int(m.st().base.rust)
+	m.strategy()
+	ok(int(m.by_id("ship:rust").si) == to, "a mothership jumps to the system under attack")
+	ok(int(m.st().base.rust) == base0, "a war base never moves")
+	s.contested.erase(str(to))
+	m.strategy()
+	ok(int(m.by_id("ship:rust").si) == to, "and it stays put for a while after a jump")
+	m.st().ship.rust.at = g.news.now() - 5000.0
+	g.S.current = int(m.by_id("ship:rust").wi)
+	s.owner[str(to)] = "vharr"
+	m.strategy()
+	ok(int(m.by_id("ship:rust").si) == to, "it never leaves while you share its sky")
+	g.S.current = 0
+	m.strategy()
+	ok(int(m.by_id("ship:rust").si) != to, "it leaves a system its faction has lost")
+	# a hostile one
+	var vh: Dictionary = m.by_id("ship:vharr")
+	g.S.current = int(vh.wi)
+	g.reputation.change("vharr", -200.0)
+	ok(m.refusal(vh) != "", "a hostile faction refuses you")
+	pt = m.ports(int(vh.wi)).filter(func(q): return str(q.mother) == "ship:vharr")[0]
+	g.S.player = pt.entry
+	ok(not ex.dock(pt) and not ex.inside(), "so you can't dock")
+	for i in range(100):
+		m.step(0.1)
+	ok(not m.shots.is_empty(), "and its guns open up if you stay")
+	g.S.player = pt.entry + Vector2(9000, 0)
+	for i in range(100):
+		m.step(0.1)
+	ok(m.shots.is_empty() and m.warm < 1.0, "until you leave")
+	g.S.current = 0

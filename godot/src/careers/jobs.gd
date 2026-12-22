@@ -297,7 +297,7 @@ func rim_pos(wi: int) -> Vector2:
 	var rg: Dictionary = g.rocks.ring(wi)
 	var ang: float = g.rocks.base_angle() + randf_range(0.6, TAU - 0.6)
 	var r := randf_range(float(rg.out) + 300.0, float(rg.out) + g.ship.BORDER_MARGIN - 350.0)
-	return (rg.c + Vector2.from_angle(ang) * r).round()
+	return g.mothers.clear_spot(wi, (rg.c + Vector2.from_angle(ang) * r).round())
 
 ## A spot on a world's ring: `spread` radians either side of the station's
 ## arc (your home sectors) or anywhere round the ring when spread >= PI.
