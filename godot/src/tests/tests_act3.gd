@@ -267,6 +267,12 @@ func test_heart():
 	var q: Dictionary = g.story.pending(K)
 	ok(str(q.get("who", "")) == "Marune" and q.options.size() == 2, "two ways to end it")
 	ok(float(q.options[0].stand.concord) == 16.0 and float(q.options[1].stand.concord) == 1.0, "a promise kept or broken shows on the card (%s, %s)" % [q.options[0].stand, q.options[1].stand])
+	r.leave()
+	_drop(r)
+	r = _room(e)
+	ok(r.ph == "kneel" and r.enemies.size() > 0 and r.enemies.all(func(x): return float(x.shocked) > 100.0), "come back after beating him and nobody fights on")
+	_cut(r, 2)
+	_run(r, 4.0)
 	g.story.choose(K, 1)
 	ok(r.ph == "out" and r.lured() and r.fuse > 60.0, "a clock starts")
 	_run(r, 20.0)
@@ -357,6 +363,8 @@ func test_lines():
 	for k in d.lines:
 		var l: Array = d.lines[k]
 		ok(l.size() == 3 and str(l[2]).length() > 10 and not "—" in str(l[2]), "line %s" % k)
+	for p in [["lanes", 4], ["eve", 1], ["crown", 2], ["heart", 3], ["sketh", 2], ["held", 1], ["breakaway", 1], ["home", 1], ["trap", 1], ["homecoming", 1]]:
+		ok(g.audio.score.STORY.get(p[0], []).size() >= int(p[1]), "music: %s" % p[0])
 	for n in ["vx_sixth_ship", "vx_sixth_ship_grown", "vx_sixth_binding", "vx_sixth_binding_cut", "vx_sixth_veil", "vx_sixth_spike", "vx_oruun_skiff", "vx_lane_spire_vharr"]:
 		ok(ResourceLoader.exists("res://assets/voxel/%s.png" % n), n)
 	ok(not g.purchases.refit.paint_def("war_sixth").is_empty(), "the livery is in the paint shop")

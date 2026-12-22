@@ -629,15 +629,16 @@ func _act3_battle(k: String, pick: int):
 		t1 += DT
 	print("  mouth    %s after %d s" % ["reached" if not g.wfinale.prompt().is_empty() else "NOT REACHED", int(t1)])
 	# 3b: on foot, again if it goes down
-	for go in range(4 if not trace else 1):
+	for go in range(4):
 		if e.get("boarded", false):
 			break
-		if g.battle.cur.is_empty():
-			g.S.player = g.wfinale.mouth(e) + Vector2(200, 0)
-			g.gevents.step(0.2)
 		if go > 0:
-			g.S.player = g.wfinale.mouth(e)
+			# patched up and flown back out
+			g.S.current = int(e.wi)
 			g.S.flag_hp = g.combat.flag_max()
+			for i in range(10):
+				g.S.player = g.wfinale.mouth(e)
+				g.gevents.step(0.1)
 		if not g.wfinale.enter():
 			print("  heart    CAN'T ENTER (try %d): %s" % [go + 1, str(g.wfinale.prompt())])
 			break

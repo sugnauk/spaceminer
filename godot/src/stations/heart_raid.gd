@@ -146,7 +146,10 @@ func _guards():
 			for tries in range(30):
 				var p := _in_place(i)
 				if p.distance_to(player.p) > 230.0 and not blocked(p, 7.0):
-					spawn_enemy(p, i, "" if k == 0 else "?").notice = 0.0
+					var e := spawn_enemy(p, i, "" if k == 0 else "?")
+					e.notice = 0.0
+					if bool(mission.get("inside", {}).get("beaten", false)):
+						e.shocked = 9.0e5       # you beat their captain before you left
 					break
 
 ## Whoever you chose to ride with you.
@@ -365,11 +368,18 @@ func _beaten():
 	hazards.clear()
 	sketh_kneel()
 	for e in enemies:
-		if not e.dead and not is_same(e, sketh) and _heart_near(e.p):
-			e.shocked = 9.0e5
+		if not e.dead and not is_same(e, sketh):
+			e.shocked = 9.0e5             # their captain is down: they stand where they are
 	say("beaten")
 	_shut()
 	_keep()
+
+## The captain does not leave the heart, however far you run.
+func chase(e: Dictionary, to: Vector2, sp: float, dt: float, see := false):
+	if is_same(e, sketh) and not _heart_near(to):
+		to = goals[2].p + (to - (goals[2].p as Vector2)).limit_length(150.0)
+		see = false
+	super(e, to, sp, dt, see)
 
 func sketh_kneel():
 	if not sketh.is_empty():
