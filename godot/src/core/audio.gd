@@ -109,6 +109,9 @@ const LIMITS := {"collect": [3, 0.05], "break": [4, 0.06], "break_big": [3, 0.1]
 	"hangar_klaxon": [2, 0.5], "hangar_door": [2, 0.5], "hangar_seal": [2, 0.3],
 	"gun_light": [4, 0.03], "gun_smg": [5, 0.03], "gun_rifle": [4, 0.04], "gun_heavy": [2, 0.12], "gun_shotgun": [2, 0.2],
 	"gun_lmg": [5, 0.03], "gun_dmr": [2, 0.2], "gun_thump": [2, 0.2], "gun_plasma": [3, 0.08], "pump": [1, 0.2],
+	"foe_light": [3, 0.05], "foe_smg": [3, 0.05], "foe_rifle": [3, 0.05], "foe_shotgun": [2, 0.1], "foe_dmr": [2, 0.15],
+	"foot_hit": [2, 0.05], "foot_squelch": [2, 0.05], "foot_kill": [2, 0.08], "foot_ward": [2, 0.06], "foot_hurt": [2, 0.09],
+	"foot_wall": [2, 0.07], "foot_ricochet": [1, 0.35], "foot_whizz": [2, 0.09], "mag_out": [1, 0.1], "mag_in": [1, 0.1], "bolt": [1, 0.1], "dry": [1, 0.05],
 	"sw_laser": [3, 0.06], "sw_enemy": [4, 0.05], "hit_shield": [3, 0.06], "hit_hull": [3, 0.05], "hit_take": [2, 0.08],
 	"ship_break": [3, 0.1], "hull_alarm": [1, 2.5], "sw_cannon": [3, 0.08], "sw_scatter": [2, 0.12], "sw_rail": [2, 0.2], "sw_distort": [3, 0.06],
 	"ab_charge": [1, 0.2], "ab_lance_charge": [1, 0.5], "ab_arc": [2, 0.2], "ab_emp": [1, 0.3], "ab_rockets": [2, 0.2], "ab_lance": [1, 0.3],
@@ -117,7 +120,7 @@ const LIMITS := {"collect": [3, 0.05], "break": [4, 0.06], "break_big": [3, 0.1]
 	"ult_charge": [2, 0.5], "ult_lance": [2, 0.3], "ult_ready": [1, 1.0],
 	"radio_crackle": [1, 0.5], "wash_tick": [4, 0.05], "wash_clunk": [2, 0.2], "wash_done": [1, 0.5]}
 const PRIORITY := {"discover_big": 10, "clear": 10, "achievement": 9, "discover": 8, "contract": 7, "research": 7, "upgrade": 6,
-	"overheat": 6, "warp": 6, "hull_alarm": 6, "ship_break": 5, "hit_take": 4, "deliver": 5, "break_big": 4, "explode": 4, "break": 3, "launch": 3, "collect": 2, "pulse": 1, "fracture": 5, "laser_spool": 3, "wash_done": 6, "wash_clunk": 4}
+	"overheat": 6, "warp": 6, "hull_alarm": 6, "ship_break": 5, "hit_take": 4, "deliver": 5, "break_big": 4, "explode": 4, "break": 3, "launch": 3, "collect": 2, "pulse": 1, "fracture": 5, "laser_spool": 3, "foot_kill": 4, "foot_hurt": 4, "foe_dmr": 3, "foot_wall": 0, "foot_ricochet": 0, "foot_whizz": 1, "wash_done": 6, "wash_clunk": 4}
 
 func _init(game):
 	g = game
@@ -136,6 +139,9 @@ func _ready():
 		"hangar_klaxon", "hangar_door", "hangar_seal",
 		# gun overhaul: a report per kind of gun (personal.gd WEAPONS sfx)
 		"gun_light", "gun_smg", "gun_rifle", "gun_heavy", "gun_shotgun", "gun_lmg", "gun_dmr", "gun_thump", "gun_plasma", "pump",
+		# on-foot fights (onfoot/gun_feel.gd)
+		"foe_light", "foe_smg", "foe_rifle", "foe_shotgun", "foe_dmr", "foot_hit", "foot_squelch", "foot_kill", "foot_ward", "foot_hurt",
+		"foot_wall", "foot_ricochet", "foot_whizz", "mag_out", "mag_in", "bolt", "dry",
 		# space combat overhaul: ship guns and hit feedback (dogfight.gd)
 		"sw_laser", "sw_enemy", "hit_shield", "hit_hull", "hit_take", "ship_break", "hull_alarm",
 		"sw_cannon", "sw_scatter", "sw_rail", "sw_distort",
@@ -162,7 +168,7 @@ func _ready():
 		p.finished.connect(_done.bind(p))
 		add_child(p)
 		pool2d.append(p)
-	for i in range(6):
+	for i in range(14):              # a gunfight on foot plays all of its sounds here
 		var p := AudioStreamPlayer.new()
 		p.bus = "SFX"
 		p.finished.connect(_done.bind(p))

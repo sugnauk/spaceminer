@@ -356,10 +356,10 @@ func raise_alarm():
 	g.audio.play("alert", Vector2.ZERO)
 	law().st().prison.alarms = int(law().st().prison.get("alarms", 0)) + 1
 
-func hurt_enemy(e: Dictionary, dmg: float, from: Vector2, blast := false):
+func hurt_enemy(e: Dictionary, dmg: float, from: Vector2, blast := false, mine := true):
 	if not alarm:
 		caught("You struck a guard")
-	super.hurt_enemy(e, dmg, from, blast)
+	super.hurt_enemy(e, dmg, from, blast, mine)
 
 func fire() -> bool:
 	if t - warn_t > 2.0:

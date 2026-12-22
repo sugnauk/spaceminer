@@ -282,7 +282,8 @@ func struck(a: float, hit: bool):
 		splash(s.player.p + Vector2.from_angle(a) * 24.0, a, 14.0)
 
 ## Someone goes down, knocked away from where it came from.
-func fell(e: Dictionary, from: Vector2):
+## A hard hit throws them further.
+func fell(e: Dictionary, from: Vector2, dmg := 0.0):
 	g = s.g
 	var role := str(e.get("role", ""))
 	var d: Vector2 = from - e.p
@@ -303,7 +304,7 @@ func fell(e: Dictionary, from: Vector2):
 		return
 	if fallen.size() >= MAX_FALLEN:
 		fallen.pop_front()
-	fallen.append({"p": e.p, "a": a, "n": n, "sc": size_of(e), "t0": t(), "v": -d.normalized() * 34.0, "land": false})
+	fallen.append({"p": e.p, "a": a, "n": n, "sc": size_of(e), "t0": t(), "v": -d.normalized() * (28.0 + 60.0 * clampf(dmg / 90.0, 0.0, 1.0)), "land": false})
 	chips(e.p, -d.normalized(), 4, 16.0, "vx_act_spark")
 
 static func size_of(e: Dictionary) -> float:
@@ -690,7 +691,12 @@ static func hue(c: Color) -> String:
 		return "gold"
 	return "cyan" if c.h < 0.64 else "violet"
 
-const ROUND_LEN := {"tracer": 26, "needle": 26, "slug": 18, "pellet": 8, "beam": 40, "bolt": 34, "plasma": 18}
+const ROUND_LEN := {"tracer": 40, "needle": 30, "slug": 26, "pellet": 14, "beam": 40, "bolt": 34, "plasma": 18}
+
+## Where a gun in the hands really is: rounds and flashes leave from there
+## and climb to gun_h, the height everything is aimed at.
+const MUZZLE_Z := 14.5
+const CLIMB := 80.0
 
 func draw_shots(v, gun_h: float):
 	for b in s.bullets:
@@ -700,9 +706,12 @@ func draw_shots(v, gun_h: float):
 		if not ROUND_LEN.has(kind):
 			kind = "tracer"
 		var sc := 0.9
+		if not b.has("o"):
+			b["o"] = b.p
+		var h := lerpf(MUZZLE_Z, gun_h, clampf((b.p as Vector2).distance_to(b.o) / CLIMB, 0.0, 1.0))
 		var dir: Vector2 = (b.v as Vector2).normalized()
 		var p: Vector2 = (b.p as Vector2) - dir * float(ROUND_LEN[kind]) * 0.5 * PX * sc
-		v.put("vx_act_rnd_%s_%s" % [kind, hue(b.col)], p, dir.angle() if kind != "plasma" else t() * 9.0, sc, Color(0, 0, 0, 1), gun_h + s.ground_lift(b.p) - 6.0 * PX * sc, p.y + 8.0)
+		v.put("vx_act_rnd_%s_%s" % [kind, hue(b.col)], p, dir.angle() if kind != "plasma" else t() * 9.0, sc, Color(0, 0, 0, 1), h + s.ground_lift(b.p) - 6.0 * PX * sc, p.y + 8.0)
 	# what a beam leaves in the air, coming apart as it fades
 	for tr in s.trails:
 		var k: float = float(tr.t) / 0.3
@@ -716,7 +725,7 @@ func draw_shots(v, gun_h: float):
 		var u := 1.0 - float(f.t) / float(f.t0)
 		var sc := clampf(float(f.size) / 11.0, 0.4, 1.35)
 		var p: Vector2 = (f.p as Vector2) + Vector2.from_angle(float(f.a)) * 19.0 * PX * sc
-		v.put("vx_act_flash_%s_%d" % [hue(f.col), clampi(int(u * 3.0), 0, 2)], p, float(f.a), sc, Color(0, 0, 0, 1), gun_h + s.ground_lift(f.p) - 16.0 * PX * sc, p.y + 8.5)
+		v.put("vx_act_flash_%s_%d" % [hue(f.col), clampi(int(u * 3.0), 0, 2)], p, float(f.a), sc, Color(0, 0, 0, 1), MUZZLE_Z + s.ground_lift(f.p) - 16.0 * PX * sc, p.y + 8.5)
 	for c in s.casings:
 		if s.visible_at(c.p, 10.0):
 			v.put("vx_act_shell" if c.big else "vx_act_casing", c.p, float(c.spin), clampf(float(c.t) * 4.0, 0.2, 1.0), Color(0, 0, 0, 1), s.ground_lift(c.p) + float(c.z), (c.p as Vector2).y + 1.0)

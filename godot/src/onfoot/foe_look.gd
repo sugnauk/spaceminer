@@ -46,15 +46,18 @@ static func draw(v, e: Dictionary, crew: String, sc: float, tn: Color, lift: flo
 	var look := look_of(e, crew)
 	var gun := str(LOOKS.get(crew, {}).get(look, ""))
 	var face := float(e.face)
-	v.put(base(crew, look) + "_" + pose(e, "claws" if gun == "" else look), e.p, face, sc, tn, lift, order)
+	# rocked by a hit, and the gun jumping in their hands (gun_feel.gd)
+	var p: Vector2 = (e.p as Vector2) + (e.get("flinch", Vector2.ZERO) as Vector2)
+	var k := float(e.get("kick", 0.0))
+	v.put(base(crew, look) + "_" + pose(e, "claws" if gun == "" else look), p, face, sc, tn, lift, order)
 	if e.has("gun"):
 		gun = str(e.gun)                    # their own (site_finale.gd)
 	if gun == "":
 		return
 	var toward := sin(face)                 # > 0: facing the camera
 	if str(e.state) == "fight":
-		v.put("vx_chr_gun_" + gun, e.p, face, sc, tn, lift, order + (0.0036 if toward > -0.3 else -0.0005))
+		v.put("vx_chr_gun_" + gun, p - Vector2.from_angle(face) * 3.4 * k, face, sc, tn, lift + 1.6 * k, order + (0.0036 if toward > -0.3 else -0.0005))
 	elif v.has_sprite("vx_chr_gunback_" + gun):
-		v.put("vx_chr_gunback_" + gun, e.p, face, sc, tn, lift, order + (0.0035 if toward <= 0.15 else -0.0004))
+		v.put("vx_chr_gunback_" + gun, p, face, sc, tn, lift, order + (0.0035 if toward <= 0.15 else -0.0004))
 	elif v.has_sprite("vx_chr_gunhip_" + gun):
-		v.put("vx_chr_gunhip_" + gun, e.p, face, sc, tn, lift, order + (0.0034 if sin(face - PI * 0.5) > -0.2 else -0.0004))
+		v.put("vx_chr_gunhip_" + gun, p, face, sc, tn, lift, order + (0.0034 if sin(face - PI * 0.5) > -0.2 else -0.0004))

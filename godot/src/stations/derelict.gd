@@ -60,6 +60,7 @@ const Blasts := preload("res://src/art/blasts.gd")
 const Energy := preload("res://src/art/energy.gd")
 const Boosts := preload("res://src/onfoot/boosts.gd")
 const Acts := preload("res://src/onfoot/acts.gd")
+const GunFeel := preload("res://src/onfoot/gun_feel.gd")
 const CargoFx := preload("res://src/art/cargo_fx.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
 const SiteFinale := preload("res://src/stations/site_finale.gd")
@@ -241,6 +242,7 @@ var loot_log: Array = []
 var prompt := ""
 var near = null                 # {kind, ...}
 var acts = Acts.new(self)      # what people are doing, as voxel models (acts.gd)
+var feel = GunFeel.new(self)   # kick, hits, near misses and their sounds (gun_feel.gd)
 var hurt_flash := 0.0
 var suit                          # the Suit HUD (src/ui/suit_hud.gd)
 var suit_t := 1.0
@@ -866,6 +868,7 @@ func move(p: Vector2, step: Vector2, r: float) -> Vector2:
 func _process(dt: float):
 	if g == null:
 		return
+	dt = feel.slow(dt)
 	t += dt
 	hurt_flash = maxf(0.0, hurt_flash - dt * 3.0)
 	var busy: bool = g.get("scenes") != null and g.scenes.busy()
@@ -882,6 +885,7 @@ func _process(dt: float):
 	step_crew(dt)
 	step_mission(dt)
 	acts.step(dt)
+	feel.step(dt)
 	SiteTwist.step(self, dt)
 	SiteBeam.step(self, dt)
 	SitePower.step(self, dt)
@@ -1210,11 +1214,9 @@ func reload():
 	if lo != null and lo.reserve(gk, int(stats().mag)) <= 0:
 		if t - float(player.get("dry_warn", -9.0)) > 2.0:
 			player.dry_warn = t
-			g.audio.play("clamp", Vector2.ZERO, -14.0)
 			g.notify("Out of magazines for the %s: swap guns, loot spares or restock at your ship" % g.personal.gun_name(g.personal.gun()), Color("#ffb347"))
 		return
 	player.reload = float(stats().reload)
-	g.audio.play("clamp", Vector2.ZERO)
 
 ## The reload is done: the gun is topped up from your spare magazines.
 func finish_reload():
@@ -1289,6 +1291,7 @@ func fire() -> bool:
 		return false
 	var gs := stats()
 	if int(player.ammo) <= 0:
+		feel.dry()
 		reload()
 		return false
 	var rate := float(gs.rate)
@@ -1354,7 +1357,8 @@ func shoot(gs: Dictionary):
 		var side := Vector2.from_angle(aim.angle() - PI * 0.5)
 		casings.append({"p": player.p + aim * 6.0 + side * 3.0, "v": side * rng.randf_range(50.0, 85.0) - aim * rng.randf_range(5.0, 25.0),
 			"z": GUN_H - 2.0, "vz": rng.randf_range(40.0, 70.0), "t": 1.4, "col": Color("#d9a84a") if cs == "brass" else Color("#c8302a"), "spin": rng.randf() * TAU, "big": cs == "shell"})
-	shake = maxf(shake, float(gs.get("shake", 0.05)))
+	shake = maxf(shake, float(gs.get("shake", 0.05)) * 0.7)
+	feel.shot(gs, aim)
 	g.audio.play(str(gs.get("sfx", "pulse")) if g.audio.streams.has(str(gs.get("sfx", ""))) else "pulse", Vector2.ZERO, -6.0)
 	if str(gs.get("fire", "")) == "pump":
 		player.pump_t = t + 0.35        # racking the slide half a beat after the shot
@@ -1519,7 +1523,7 @@ func explode(p: Vector2, by_player: bool, r: float = NADE.r, dmg: float = NADE.d
 			e.shield_down = SHIELD_DOWN
 			if e.state == "patrol":
 				e.state = "fight"
-			hurt_enemy(e, dmg * (1.0 - 0.6 * dd / r) * (1.0 if by_player else 0.5), p, true)
+			hurt_enemy(e, dmg * (1.0 - 0.6 * dd / r) * (1.0 if by_player else 0.5), p, true, by_player)
 	wild_blast(p, r, dmg)
 	var pd: float = player.p.distance_to(p)
 	if pd < r and los(p, player.p):
@@ -1577,8 +1581,8 @@ func melee() -> bool:
 
 func shake_offset() -> Vector2:
 	if shake <= 0.0:
-		return Vector2.ZERO
-	return Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)) * 7.0 * shake * shake
+		return feel.offset()
+	return feel.offset() + Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)) * 7.0 * shake * shake
 
 func alert_near(p: Vector2, r: float, room := -1):
 	for e in enemies:
@@ -1598,7 +1602,8 @@ func hurt_player(dmg: float, from: Vector2, air := false):
 		acts.ward(player.p, (from - player.p).angle())
 	player.shield = float(player.shield) - sh
 	player.hp = float(player.hp) - (dmg - sh)
-	hurt_flash = 1.0
+	hurt_flash = 1.0 if sh < dmg else maxf(hurt_flash, 0.25)
+	feel.hurt(from, dmg, sh >= dmg)
 	if float(player.hp) <= 0.0:
 		die()
 
@@ -1741,7 +1746,7 @@ func step_enemy(e: Dictionary, dt: float):
 		if d.length() < float(e.get("range", foe.range)) + 6.0 and float(e.cool) <= 0.0:
 			e.cool = 0.8
 			if tg.has("foe"):
-				hurt_enemy(tg.foe, float(e.dmg), e.p)
+				hurt_enemy(tg.foe, float(e.dmg), e.p, false, false)
 			elif not tg.is_empty() and tg.get("vip", false):
 				hurt_vip(float(e.dmg), e.p)
 			elif not tg.is_empty() and tg.ally != null:
@@ -1777,6 +1782,7 @@ func step_enemy(e: Dictionary, dt: float):
 			bl.rv = bool(e.get("rival", false))     # it can hit the other side (site_twist.gd)
 			bl.from = e.p
 		bullets.append(bl)
+		feel.other_shot(e, a, feel.foe_gun(e), bl.col)
 		maybe_foe_nade(e, tp)
 	elif not see and e.get("hunt", false):
 		e.to = player.p      # wave attackers hunt you down the corridors
@@ -1815,6 +1821,7 @@ func step_drone(e: Dictionary, tg: Dictionary, dt: float):
 		var a := d.angle() + rng.randf_range(-float(td().spread) * 1.3, float(td().spread) * 1.3)
 		bullets.append({"p": e.p + Vector2.from_angle(a) * 8.0, "v": Vector2.from_angle(a) * BULLET_SPEED * 0.7, "dmg": float(e.dmg), "player": false,
 			"air": true, "life": float(e.range) / (BULLET_SPEED * 0.7), "col": Color("#ff8a3a")})
+		feel.other_shot(e, a, "", Color("#ff8a3a"))
 
 ## Flying: only walls stop a drone (it goes over crates and cover).
 func fly(p: Vector2, step: Vector2) -> Vector2:
@@ -1847,7 +1854,7 @@ func step_sniper(e: Dictionary, tg: Dictionary, dt: float):
 			var a: float = ((e.aim_at as Vector2) - e.p).angle()
 			bullets.append({"p": e.p + Vector2.from_angle(a) * 12.0, "v": Vector2.from_angle(a) * BULLET_SPEED * 1.5, "dmg": float(e.dmg), "player": false,
 				"life": float(e.range) / (BULLET_SPEED * 1.5), "col": Color("#ff2a5a"), "snipe": true})
-			g.audio.play("pulse", Vector2.ZERO, -2.0)
+			feel.other_shot(e, a, "dmr", Color("#ff2a5a"))
 		return
 	if d.length() < 220.0:
 		# too close: back off to a spot further away
@@ -1945,6 +1952,7 @@ func step_allies(dt: float):
 				var ang: float = (e.p - a.p).angle() + rng.randf_range(-0.1, 0.1)
 				bullets.append({"p": a.p + Vector2.from_angle(ang) * 12.0, "v": Vector2.from_angle(ang) * BULLET_SPEED, "dmg": ALLY_DMG, "player": true,
 					"from": a.p, "life": ALLY_RANGE / BULLET_SPEED, "col": Color("#8fd8ff")})
+				feel.other_shot(a, ang, "rifle", Color("#8fd8ff"))
 				if e.state == "patrol":
 					e.state = "fight"
 		else:
@@ -2071,7 +2079,9 @@ func shielded(e: Dictionary, from: Vector2) -> bool:
 	return str(e.get("role", "")) == "heavy" and float(e.get("shield_down", 0.0)) <= 0.0 and float(e.get("stagger", 0.0)) <= 0.0 \
 		and absf(angle_difference(float(e.face), (from - e.p).angle())) < SHIELD_ARC
 
-func hurt_enemy(e: Dictionary, dmg: float, from: Vector2, blast := false):
+## mine: it was you who hit them (your crosshair answers).
+func hurt_enemy(e: Dictionary, dmg: float, from: Vector2, blast := false, mine := true):
+	var full := dmg
 	if not blast and shielded(e, from):
 		dmg *= SHIELD_PASS
 		acts.ward(e.p, (from - e.p).angle())
@@ -2090,15 +2100,17 @@ func hurt_enemy(e: Dictionary, dmg: float, from: Vector2, blast := false):
 		if left <= float(e.max_hp) * 0.3 and not SiteBreach.stand(self, e):
 			e.hp = maxf(1.0, left)
 			e.hit = 1.0
+			feel.hit(e, from, taken, false, blast, mine)
 			surrender(e)
 			return
 	e.hp = float(e.hp) - taken
 	e.hit = 1.0
 	if e.state == "patrol":
 		e.state = "fight"
+	feel.hit(e, from, taken, taken < full * 0.6 and float(e.hp) > 0.0, blast, mine)
 	if float(e.hp) <= 0.0:
 		e.dead = true
-		acts.fell(e, from)
+		acts.fell(e, from, taken)
 		g.audio.play("break", Vector2.ZERO)
 		if e.get("captain", false):
 			captain_down(e)
@@ -2158,12 +2170,13 @@ func step_bullets(dt: float):
 			b.life = -1.0
 			sparks.append({"p": b.p, "t": 0.2, "col": b.col})
 			acts.splash(b.p, (b.v as Vector2).angle(), GUN_H)
+			feel.wall(b.p, b.v, GUN_H, str(b.get("shot", "tracer")))
 			continue
 		if b.player:
 			for ei in range(enemies.size()):
 				var e: Dictionary = enemies[ei]
 				if not e.dead and not (b.get("hits", []) as Array).has(ei) and Geometry2D.get_closest_point_to_segment(e.p, b.p, np).distance_to(e.p) < 10.0:
-					hurt_enemy(e, float(b.dmg), b.get("from", player.p))
+					hurt_enemy(e, float(b.dmg), b.get("from", player.p), false, not b.has("from"))
 					# shotgun pellets and heavy slugs shove the target back
 					if float(b.get("knock", 0.0)) > 0.0 and not e.dead and not flies(e):
 						e.p = move(e.p, (b.v as Vector2).normalized() * float(b.knock), 7.0)
@@ -2186,7 +2199,7 @@ func step_bullets(dt: float):
 			if b.has("rv"):
 				for e2 in enemies:
 					if not e2.dead and bool(e2.get("rival", false)) != bool(b.rv) and Geometry2D.get_closest_point_to_segment(e2.p, b.p, np).distance_to(e2.p) < 10.0:
-						hurt_enemy(e2, float(b.dmg), b.from)
+						hurt_enemy(e2, float(b.dmg), b.from, false, false)
 						b.life = -1.0
 						break
 				if float(b.life) <= 0.0:
@@ -2203,6 +2216,8 @@ func step_bullets(dt: float):
 			if float(b.life) > 0.0 and Geometry2D.get_closest_point_to_segment(player.p, b.p, np).distance_to(player.p) < 9.0:
 				hurt_player(float(b.dmg), b.p - b.v.normalized() * 200.0, bool(b.get("air", false)))
 				b.life = -1.0
+			if float(b.life) > 0.0:
+				feel.passing(b, b.p, np)
 		b.p = np
 	bullets.append_array(frags)
 	for b in bullets:
@@ -3728,9 +3743,10 @@ func draw_room(v):
 	if not dead:
 		var pose := player_pose()
 		var lift := deck_z + player_bob(pose)
-		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, player.p.y + 0.1, pose, player_look())
+		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, player.p.y + 0.1, pose, player_look(), feel.your_kick())
 	else:
 		g.personal.draw(v, player.p, float(player.face), deck_z, player.p.y + 0.1, "act:work1:kneel", player_look())
+	feel.draw(v)
 	acts.draw(v)
 	acts.draw_shots(v, GUN_H)
 	# lights (the lamps themselves are in the light map, relight(); a kind
@@ -4042,6 +4058,7 @@ func draw_hud():
 	# crosshair
 	var m := get_viewport().get_mouse_position()
 	hud.draw_arc(m, 8.0, 0.0, TAU, 20, Color(1, 1, 1, 0.8), 1.5)
+	feel.draw_hud(hud, m)
 	if hurt_flash > 0.0:
 		hud.draw_rect(Rect2(Vector2.ZERO, vs), Color(1, 0, 0, 0.18 * hurt_flash))
 
