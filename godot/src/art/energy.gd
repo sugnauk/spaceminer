@@ -47,8 +47,9 @@ static func once(v, kind: String, p: Vector2, h: float, a: float, sc: float, u: 
 	mid(v, "vx_fx_%s_%d" % [kind, clampi(int(u * n), 0, n - 1)], p, h, a, sc, tint, order)
 
 ## Lightning from a to b, struck afresh whenever sd changes. h: height of its
-## ends, arch: how far its middle stands above them, w: thickness.
-static func bolt(v, a: Vector2, b: Vector2, tint: Color, sd: int, w := 1.0, h := 8.0, arch := 0.0, order = null):
+## ends (h2 if b's differs), arch: how far its middle stands above them, w:
+## thickness.
+static func bolt(v, a: Vector2, b: Vector2, tint: Color, sd: int, w := 1.0, h := 8.0, arch := 0.0, order = null, h2 := INF):
 	var d := a.distance_to(b)
 	if d < 4.0:
 		return
@@ -63,7 +64,8 @@ static func bolt(v, a: Vector2, b: Vector2, tint: Color, sd: int, w := 1.0, h :=
 	for i in range(n):
 		var p: Vector2 = knots[i]
 		var q: Vector2 = knots[i + 1]
-		var up := h + arch * sin(PI * (i + 0.5) / n)
+		var k := (i + 0.5) / n
+		var up := lerpf(h, h2 if h2 != INF else h, k) + arch * sin(PI * k)
 		mid(v, "vx_fx_bolt_%d" % (absi(hash(sd + i * 7)) % BOLTS), (p + q) * 0.5, up, (q - p).angle(), p.distance_to(q) / BOLT_LEN, tint, order)
 
 ## A beam ("beam") or a lance of fire ("jet") from a to b, r world units in
