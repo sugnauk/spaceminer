@@ -94,7 +94,7 @@ const HAIR := {
 ## Styles too tall for a hat: they show as a buzz cut under one.
 const TALL_HAIR := ["mohawk", "afro", "spikes", "topknot", "curls", "fade", "undercut", "side", "pomp", "liberty", "spacebuns", "highpony", "halfup", "fauxhawk", "twists", "bigwave", "crown", "warhawk", "viking"]
 ## Headgear that leaves your face showing.
-const OPEN_HELMETS := ["visor", "cap", "beanie", "bandana", "stetson", "tricorn", "cavalier", "dockhand"]
+const OPEN_HELMETS := ["visor", "cap", "beanie", "bandana", "stetson", "tricorn", "cavalier"]
 const HELMETS := {
 	"": {"name": "No helmet", "price": 0, "shield": 0.0},
 	# v0.28: the original white spacer's helmet and life-support pack, the
@@ -863,11 +863,20 @@ static func draw_head(v, p: Vector2, face: float, lift: float, order: float, lk:
 	var hc := slot_tint(SLOT_HAIR)
 	var hel := "" if bare else str(lk.get("helmet", ""))
 	if hel != "" and not OPEN_HELMETS.has(hel):
-		v.put("vx_chr_skin_" + face_of(lk, "head"), p, face, 1.0, slot_tint(SLOT_SKIN), lift, order + 0.002)
+		v.put("vx_chr_skin_" + face_of(lk, "head"), p, face, 1.0, slot_tint(SLOT_SKIN), lift, order + 0.0002)
 		v.put("vx_chr_helmet_" + hel, p, face, 1.0, slot_tint(SLOT_HELMET), lift, order + 0.003)
 		return
 	var z := order + 0.002
 	var set_key := str(lk.get("torso", ""))
+	var hero := str(lk.get("hero", ""))
+	if hero != "":                             # a whole head made by hand (hero_heads.py): face, then hair and beard
+		v.put("vx_chr_hero_" + hero, p, face, 1.0, slot_tint(SLOT_SKIN), lift, z)
+		if Suits.SETS.has(set_key) and not bool(lk.get("no_gear", false)):
+			v.put("vx_chr_gear_" + set_key, p, face, 1.0, slot_tint(SLOT_HELMET), lift, z + 0.00005)
+		v.put("vx_chr_herohair_" + hero, p, face, 1.0, hc, lift, z + 0.0001)
+		if hel != "":
+			v.put("vx_chr_helmet_" + hel, p, face, 1.0, slot_tint(SLOT_HELMET), lift, order + 0.003)
+		return
 	for l in FACE_LAYERS:
 		var k := face_of(lk, str(l[0]))
 		# armour's neck guard (heads.py gear) goes under the beard and the hair, so they fall over it

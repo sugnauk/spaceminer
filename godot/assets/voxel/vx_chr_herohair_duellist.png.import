@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b20x55jcppj7v"
-path="res://.godot/imported/vx_chr_tails_scav.png-7a88085d183cc6667efbc7c9768f7856.ctex"
+uid="uid://cq3mb5ni2c5qw"
+path="res://.godot/imported/vx_chr_herohair_duellist.png-c31ba87f0ef076427a4b33aca1a06142.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/voxel/vx_chr_tails_scav.png"
-dest_files=["res://.godot/imported/vx_chr_tails_scav.png-7a88085d183cc6667efbc7c9768f7856.ctex"]
+source_file="res://assets/voxel/vx_chr_herohair_duellist.png"
+dest_files=["res://.godot/imported/vx_chr_herohair_duellist.png-c31ba87f0ef076427a4b33aca1a06142.ctex"]
 
 [params]
 
