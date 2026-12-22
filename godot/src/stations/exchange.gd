@@ -523,7 +523,7 @@ func aisles(f: int) -> Array:
 
 func build():
 	var qf := floor_index(OruunQuarter.ID)
-	if qf > 0:
+	if str(FLOORS[qf].id) == OruunQuarter.ID:
 		quarter = OruunQuarter.new(self, qf)
 	depth = make_depth()
 	for f in range(FLOORS.size()):
@@ -536,23 +536,28 @@ func build():
 	for f in range(FLOORS.size()):
 		build_floor(f)
 		dress_region(f)
-	var oruun_shops: Dictionary = Oruun.shops(int(opts.get("wi", 0)), float(rs.get("crowd", {}).get("oruun", 0.0)))
 	for z in range(Items.ZONES.size()):
 		if zone_open(z):
 			var from: Dictionary = depth.shops.marks(zone_floor(z))
 			build_shop(z)
 			depth.shops.settle(z, from)
-			if oruun_shops.has(str(Items.ZONES[z].id)):
-				var or_rng := RandomNumberGenerator.new()
-				or_rng.seed = 91 + int(opts.get("wi", 0)) * 31 + z
-				for k in keepers.slice(int(from.keepers)):
-					k["oruun"] = Oruun.worker(str(oruun_shops[str(Items.ZONES[z].id)]), or_rng, ZONE_SLOT + int(Items.ZONES[z].sector))
+			staff(z, int(from.keepers))
 			depth.shops.build(z)
-		else:
+		elif zone_floor(z) >= 0:
 			build_shutter(z)
 	for l in lifts:
 		LIFTS.append(l.p / T)
 	door = hangar_lift().p
+
+## Who keeps shop z (its keepers from number `first` on): an Oruun in some.
+func staff(z: int, first: int):
+	var who: Dictionary = Oruun.shops(int(opts.get("wi", 0)), float(rs.get("crowd", {}).get("oruun", 0.0)))
+	if not who.has(str(Items.ZONES[z].id)):
+		return
+	var or_rng := RandomNumberGenerator.new()
+	or_rng.seed = 91 + int(opts.get("wi", 0)) * 31 + z
+	for k in keepers.slice(first):
+		k["oruun"] = Oruun.worker(str(who[str(Items.ZONES[z].id)]), or_rng, ZONE_SLOT + int(Items.ZONES[z].sector))
 
 ## Task 5.7: the style's own set dressing. A Clan hold hangs war banners
 ## along the foot of the mezzanine, between the stairs and the service bays.
