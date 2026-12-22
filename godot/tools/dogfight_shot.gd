@@ -4,7 +4,8 @@ extends SceneTree
 ## saves a frame.
 ##   godot --path godot -s res://tools/dogfight_shot.gd -- out.png [mix] [secs] [zoom] [hull_key] [guns] [fac]
 ## guns: comma list of ship gun types for your hardpoints (ship_guns.gd);
-## fac: the enemy faction (default vharr).
+## fac: the enemy faction (default vharr), or police, pirate or hunter for
+## their own ships.
 ## mix: comma list of classes (default fighter,fighter,interceptor,gunship);
 ## a "cruiser" or "battleship" in it shows turret arcs. Run under xvfb-run.
 ## abil: ship abilities to fire, "slot@seconds" comma list (slot 1-3), e.g.
@@ -61,7 +62,9 @@ func _process(_dt: float) -> bool:
 		var cls_list := mix.split(",")
 		for i in range(cls_list.size()):
 			var p: Vector2 = g.S.player + Vector2.from_angle(TAU * i / cls_list.size() + 0.4) * (260.0 + 40.0 * i)
-			var s: Dictionary = g.combat.spawn(wi, fac, cls_list[i], p)
+			var s: Dictionary = g.combat.spawn(wi, {"police": "concord", "pirate": "rust", "hunter": "rust"}.get(fac, fac), cls_list[i], p)
+			if g.combat_view.FStyle.CREWS.has(fac):
+				s.crew = fac
 			s.aggro = true
 		g.zoom = zoom
 		if guns != "" and g.get("sguns") != null:

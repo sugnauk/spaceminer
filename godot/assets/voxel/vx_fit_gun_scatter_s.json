@@ -1,0 +1,27 @@
+{
+ "name": "vx_fit_gun_scatter_s",
+ "voxel": 1.5,
+ "w": 58,
+ "h": 28,
+ "pad": 1,
+ "depth": 20,
+ "volume_atlas": true,
+ "anchors": {
+  "tip": [
+   [
+    8.97,
+    -0.0
+   ],
+   [
+    7.92,
+    -3.3
+   ],
+   [
+    7.92,
+    3.3
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.4
+}

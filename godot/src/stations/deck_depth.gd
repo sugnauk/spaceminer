@@ -510,6 +510,9 @@ func draw_live():
 			blob(n.p + Vector2(2.5, 2), Vector2(12, 8.5), 0.5)
 	if not bool(room.player.get("seated", false)) and room.arrive < 0.0 and room.launch < 0.0:
 		blob(room.player.p + Vector2(2.5, 2), Vector2(12, 8.5), 0.55)
+	for b in (room.get("bots") if room.get("bots") != null else []):
+		if room.visible_at(b.p, 30.0):
+			blob(b.p + Vector2(3, 2), Vector2(17, 12), 0.5)
 	if over != null:
 		var p := Vector2(hoist_x(), trusses[0][1].y)
 		if room.visible_at(p, 60.0):

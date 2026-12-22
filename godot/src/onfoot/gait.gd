@@ -64,7 +64,11 @@ static func turn(face: float, to: float, dt: float, rate := TURN) -> float:
 ## cap of hair), all in the given tint, so their legs move like everyone
 ## else's. Falls back to the old model where the parts are missing.
 ## lift: the height the feet stand at; the walk bob is added here.
-static func crew(v, p: Vector2, face: float, tint: Color, lift: float, order: float, dist: float, moving: bool):
+## act: something they are doing instead (acts.gd pose names).
+static func crew(v, p: Vector2, face: float, tint: Color, lift: float, order: float, dist: float, moving: bool, act := ""):
+	if act != "":
+		crew_act(v, p, face, tint, lift, order, act)
+		return
 	var ps := pose(dist, moving)
 	var body := "vx_chr_body_" + ps
 	if not v.has_sprite(body) and ps.ends_with("h"):
@@ -80,3 +84,18 @@ static func crew(v, p: Vector2, face: float, tint: Color, lift: float, order: fl
 	var skin := Color(0, 0, tint.b, 1)
 	v.put("vx_chr_head_round", p, face, 1.0, skin, z, order + 0.002)
 	v.put("vx_chr_hair_crop", p, face, 1.0, skin, z, order + 0.003)
+
+static func crew_act(v, p: Vector2, face: float, tint: Color, lift: float, order: float, act: String):
+	var acts: GDScript = load("res://src/onfoot/acts.gd")
+	var a: Dictionary = acts.parse(act)
+	if a.is_empty() or not v.has_sprite(acts.body_model(a)):
+		crew(v, p, face, tint, lift, order, 0.0, false)
+		return
+	var top: float = lift - (acts.SIT_DROP if a.low else 0.0)
+	v.put(acts.body_model(a), p, face, 1.0, tint, lift, order)
+	v.put("vx_chr_torso_dockhand", p, face, 1.0, tint, top, order + 0.001)
+	v.put(acts.arms_model(a, "dockhand"), p, face, 1.0, tint, lift, order + 0.0012)
+	var skin := Color(0, 0, tint.b, 1)
+	v.put("vx_chr_head_round", p, face, 1.0, skin, top, order + 0.002)
+	v.put("vx_chr_hair_crop", p, face, 1.0, skin, top, order + 0.003)
+	acts.put_tool(v, a, p, face, lift, order)

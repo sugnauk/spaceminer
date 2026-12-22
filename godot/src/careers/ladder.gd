@@ -34,11 +34,11 @@ const RUNGS := [
 	{"key": "drone", "name": "Drone sweep", "lead": "fighter", "escorts": [], "tier": 0, "minutes": 3.0, "hull": 0,
 		"text": "Drone sweep: a pirate scout drone is harassing miners on the rim of %s"},
 	{"key": "wing", "name": "Wing patrol", "lead": "fighter", "escorts": ["fighter"], "tier": 1, "minutes": 3.5, "hull": 0,
-		"text": "Wing patrol: a pair of Rustbanner raiders hunts the rim of %s"},
+		"text": "Wing patrol: a pair of pirate raiders hunts the rim of %s"},
 	{"key": "gunship", "name": "Gunship escort", "lead": "gunship", "escorts": ["fighter", "fighter"], "tier": 1, "minutes": 4.5, "hull": 1,
 		"text": "Gunship escort: a raider gunship and its fighters camp past the rim of %s"},
 	{"key": "strike", "name": "Corvette strike", "lead": "corvette", "escorts": ["gunship", "fighter", "fighter"], "tier": 2, "minutes": 6.0, "hull": 2,
-		"text": "Corvette strike: break a Rustbanner corvette group off %s"},
+		"text": "Corvette strike: break a pirate corvette group off %s"},
 	{"key": "warlord", "name": "Warlord hunt", "lead": "destroyer", "escorts": ["corvette", "gunship", "gunship", "fighter"], "tier": 3, "minutes": 16.0, "hull": 3,
 		"text": "Warlord hunt: %s's destroyer battle group holds the rim of %s"},
 ]
