@@ -2,8 +2,9 @@
 fine_hulls.py. Units are old hull voxels, x forward, port +y.
 
   skiff, prospector, cutter   Optimus: yellow slabs over black iron
-  mule                        Atlas: a box truck with three containers
+  mule                        Atlas: a round-backed hauler, three drums in hoops
   sparrow                     Helix: a white teardrop with a cyan edge
+  pilgrim                     Corvane: a drone tender with two cradles
 """
 import numpy as np
 
@@ -174,95 +175,83 @@ def prospector():
     return m
 
 
-def box(m, x0, x1, w, z0, z1, body, trim, post, seed=0):
-    """Freight container: corner posts, ribbed sides, a hatch in its lid."""
-    m.prism([(x1, 0), (x1, w), (x0, w), (x0, 0)], z0, z1, body, bevel=0.6)
-    near = (m.X > x0) & (m.X < x1) & (m.AY > w - 1.6) & (m.Z < z1 - 1.6) & (m.Z > z0 + 1)
-    m.paint(near & (np.mod(np.floor(m.X / 1.0), 2) == 0), trim, only=(body,))
-    r = m.rect(x0, x1, -1, w)
-    e = r & ((m.x2 < x0 + 1.1) | (m.x2 > x1 - 1.1) | (m.a2 > w - 1.1))
-    m.ink(e, post)
-    m.paint((m.Z > z0) & (m.Z < z1) & ((np.abs(m.X - x0 - 0.7) < 0.8) | (np.abs(m.X - x1 + 0.7) < 0.8)) & (m.AY > w - 1.2) & (m.AY < w + 0.5), post)
-    for s in (1, -1):
-        for x in (x0 + 1, x1 - 1):
-            m.ink((np.abs(m.x2 - x) < 1.0) & (np.abs(m.y2 - s * (w - 1)) < 1.0), "steel")
+def drum(m, x0, x1, w, z0, zm, z1, body, dark, rib, yc=0.0):
+    """Fat round cargo drum lying along the hull: swollen middle, domed ends,
+    ribs round it."""
+    L = x1 - x0
+    near = (m.X > x0) & (m.X < x1) & (np.abs((m.AY if yc else m.Y) - yc) < w + 1) & (m.Z > zm - 3)
+    m.loft([(x0, w * 0.80, z0 + 2, zm, z1 - 3.2), (x0 + L * 0.16, w * 0.96, z0 + 0.4, zm, z1 - 0.7), (x0 + L * 0.5, w, z0, zm, z1),
+            (x0 + L * 0.84, w * 0.96, z0 + 0.4, zm, z1 - 0.7), (x1, w * 0.80, z0 + 2, zm, z1 - 3.2)], body, yc=yc, top=2.3, bot=2.6)
+    for q in (0.2, 0.8):
+        m.paint(near & (np.abs(m.X - x0 - L * q) < 0.6), rib, only=(body,))
+    m.paint(near & ((m.X < x0 + 1.4) | (m.X > x1 - 1.4)), dark, only=(body,))
 
 
 def mule():
-    """Box truck of the belt: a square cab with a big windscreen, three
-    clean containers on a low frame, a loading arm, four bells."""
+    """Pack animal of the belt: a rounded cab like a beetle's head, three fat
+    cargo drums on its back held by hoops, a tapering rump with four bells."""
     m = Hull(110, 58, 30, 0.5)
-    frame = [(31, 0), (31, 13), (-40, 16.5), (-51, 14.5), (-51, 0)]
-    m.prism(frame, 0.5, 6.0, "gunmetal2", bevel=0.8, under=1.5)
-    m.paint((np.abs(m.Z - 4) < 0.4) & (m.AY > 11) & (np.mod(np.floor(m.X / 1.5), 5) == 0) & (m.X < 28), "lamp_amber", only=("gunmetal2",))
-    # containers
-    for x0, x1, a, b in ((12.6, 30, C, C2), (-7.0, 10.8, C, C2), (-26.6, -8.8, C, C2)):
-        box(m, x0, x1, 16.6, 6, 24.0, a, b, G)
-    # lids: green loading hatch, hazard framed; owner's panel on the first
-    for x in (21.3, 1.9, -17.7):
-        h = m.rect(x - 5.4, x + 5.4, 4.4, 13.0)
-        m.ink(h, C2)
-        q = m.rect(x - 4.4, x + 4.4, 5.4, 12.0)
-        m.sheet(q, G, 1)
-        m.ink(m.rect(x - 3.4, x + 3.4, 6.4, 11.0), G2)
-        m.ink(m.rect(x - 0.5, x + 0.5, 6.4, 11.0), G)
-        m.ink(m.rect(x - 7.2, x + 7.2, 0, 2.2), C2)
-        m.sheet(m.rect(x - 7.2, x + 7.2, 0, 1.0), "steel2", 1)
-    m.sheet(m.rect(14.6, 28, 0, 2.4), "orange", 1)
-    m.ink(m.rect(20.8, 21.8, 0, 2.4), "orange2")
-    # straps between the boxes
-    for x in (11.7, -7.9):
-        m.prism([(x + 0.9, 0), (x + 0.9, 17.0), (x - 0.9, 17.0), (x - 0.9, 0)], 5, 22.4, "gunmetal")
-        m.ink((np.abs(m.x2 - x) < 0.9) & (np.mod(np.floor(m.a2 / 1.5), 2) == 0), "hazard")
-    # cab
-    cab = [(51.5, 0), (51.5, 8), (49, 11.2), (32.6, 11.2), (32.6, 0)]
-    m.prism(cab, 2.0, 13.0, G, bevel=0.8, under=1.0, trim=G2, tw=0.8)
-    m.prism([(48.6, 0), (48.6, 8), (47, 10.6), (32.6, 10.6), (32.6, 0)], 12, 21.0, C, bevel=1.4)
-    m.fill((m.X > 45.6) & (m.AY < 9.4) & (m.Z > 13.4) & (m.Z < 19.4) & (m.X > 45.6 + (m.Z - 13.4) * 0.25), "glass", only_solid=True)
-    m.paint((m.X > 37.5) & (m.X < 45) & (m.AY > 9.6) & (m.Z > 13.8) & (m.Z < 18.2), "glass", only=(C,))
-    m.paint((m.X > 45) & (m.Z > 13.4) & (m.Z < 19.6) & (np.abs(m.AY - 4.6) < 0.45), C2, only=("glass",))
-    m.paint((m.X > 45) & (m.Z > 16.6) & (m.Z < 17.8) & (m.Y > -4) & (m.Y < 3.4), "engine_dim", only=("glass",))
-    gl = [(47.4, 0), (47.4, 7.2), (46.6, 8.6), (42, 8.6), (42, 0)]
-    m.ink(m.dist(gl) > 0, "glass")
-    m.ink((m.dist(gl) > 0) & ((m.dist(gl) < 0.6) | (np.abs(m.a2 - 3.2) < 0.4)), C2)
-    m.ink((m.dist(gl) > 0.6) & (np.abs(m.x2 + m.y2 * 0.7 - 44.6) < 0.8), "engine_dim", only=("glass",))
-    m.sheet(m.dist([(41, 0), (41, 8.4), (34, 8.4), (34, 0)]), G, 1, trim=G2, tw=0.7)
-    m.vent(35.4, 39.6, 1, 6.6, slat="steel2", step=0.5, axis="x", depth=2)
-    for y in (2.4, 5.0, 7.6):
-        for s in (1, -1):
-            m.lamp(41.6, y * s, "lamp_amber", 0.5)
+    # belly: one smooth keel under everything
+    m.loft([(-50, 11, 1.5, 5, 9), (-38, 15.5, 0.6, 5, 11), (-10, 17.6, 0.4, 5, 11), (18, 16.4, 0.4, 5, 11), (34, 11.6, 1, 5, 10), (46, 8, 2, 5, 9)],
+           "gunmetal2", top=3.0, bot=2.2)
+    m.paint((np.abs(m.Z - 4.6) < 0.4) & (np.mod(np.floor(m.X / 1.5), 6) == 0) & (m.X < 26) & (m.X > -36), "lamp_amber", only=("gunmetal2",))
+    # drums, the middle one in green
+    for x0, x1, w, a, b, c in ((11.6, 29, 14.6, C, C2, G), (-7.4, 11.0, 16.6, G, G2, C), (-27, -8.0, 16.0, C, C2, G)):
+        drum(m, x0, x1, w, 4, 11.5, 24.4 if w > 16.2 else 23.4, a, b, c)
+        xm = (x0 + x1) / 2
+        m.sheet(np.where(np.hypot(m.x2 - xm, m.y2) < 4.6, 4.6 - np.hypot(m.x2 - xm, m.y2), -1.0), b, 1, trim="steel2", tw=0.8)
+        m.sheet(np.hypot(m.x2 - xm, m.y2) < 1.6, "steel", 1)
+        for y in (9.4,):
+            m.sheet(np.where((np.abs(m.x2 - xm) < 3.4) & (np.abs(m.a2 - y) < 1.9), 1.0, -1.0), c, 1)
+    m.ink((np.abs(m.x2 - 20.3) < 1.7) & (m.a2 > 5.4) & (m.a2 < 7.0), "orange")
+    m.ink((np.abs(m.x2 + 17.5) < 5.4) & (m.a2 > 5.2) & (m.a2 < 6.4), "orange")
+    # hoops that hold the drums down
+    for x, w, z in ((30.0, 13.6, 20.4), (11.3, 16.4, 23.4), (-7.7, 17.4, 24.6), (-27.6, 16.0, 22.6)):
+        e = ((m.AY / w) ** 2.3 + (np.maximum(m.Z - 7, 0) / (z - 7)) ** 2.3)
+        m.fill((np.abs(m.X - x) < 1.2) & (e < 1.0) & (e > 0.68) & (m.Z > 3), "steel2")
+        m.fill((np.abs(m.X - x) < 0.5) & (e < 1.06) & (e > 0.8) & (m.Z > 4), "steel")
+        m.ink((np.abs(m.x2 - x) < 1.2) & (np.abs(m.a2 - w * 0.72) < 1.6), "hazard")
+    # cab: a domed head with a wraparound screen and two lamp cheeks
+    m.loft([(29, 10.6, 2, 9, 18.4), (36, 11.4, 1.6, 9, 20), (43, 10.4, 1.6, 8.6, 18.4), (49, 7.4, 2, 7.6, 13), (52.6, 3.6, 3.4, 6.6, 9)], G, top=2.4, bot=2.6)
+    m.sheet(m.dist([(38, 0), (38, 6.4), (35, 8.6), (30.4, 8.2), (30.4, 0)]), C, 1, trim=C2, tw=0.7)
+    m.vent(32, 36, 1.4, 5.6, slat="steel2", step=0.5, depth=2)
+    m.canopy([(38, 7.0, 10, 14, 19.4), (42, 9.2, 9, 12.6, 19.8), (46.4, 8.0, 8, 10.6, 16.6), (50.4, 4.8, 6, 8.6, 11.6), (52.4, 2.0, 5, 7.6, 8.6)], C2, bows=(42.2,), rim=0.8)
     m.anchor("seat", 40, 0)
-    # bumper, grille and head lamps
-    m.prism([(54.4, 0), (54.4, 9.4), (52, 12), (49, 12), (49, 0)], 1.4, 5.0, "steel2", bevel=0.6)
-    m.chevrons(m.rect(49, 54.6, 0, 12), w=1.8)
-    m.fill((m.X > 50.6) & (m.AY < 5.4) & (m.Z > 6) & (m.Z < 11.4) & (np.mod(np.floor(m.Z / 0.5), 3) == 0), "dark", only_solid=True)
-    m.fill((m.X > 49.6) & (np.abs(m.AY - 8) < 1.5) & (m.Z > 7) & (m.Z < 10), "lamp_white", only_solid=True)
-    m.barrel(44, 54.5, 0, 14.0, 1.0, hot="laser")
-    # loading arm folded over the containers
-    m.tube((-29.5, 13, 8), (-29.5, 13, 25.6), 1.9, G2, yside=False)
-    m.tube((-29.5, 13, 25.4), (-6, 15.2, 26.6), 1.2, G, yside=False)
-    m.tube((-6, 13.4, 26.6), (-6, 17, 26.6), 1.6, "steel", yside=False)
-    m.tube((-6, 15.2, 26.6), (10, 14.4, 25.8), 0.9, "steel2", yside=False)
-    m.fill((np.abs(m.X - 11) < 1.6) & (np.abs(m.Y - 14.4) < 2) & (m.Z > 24) & (m.Z < 26.8), "hazard")
-    # engine deck
-    m.prism([(-28.6, 0), (-28.6, 14.6), (-44, 15.6), (-50.6, 13.6), (-50.6, 0)], 5, 17.5, G, bevel=1.4, trim=G2, tw=1.0)
-    m.vent(-45, -32, 2.0, 11.6, slat="steel2", step=1.0)
-    m.ink(m.rect(-49, -46.6, 0, 12.6), C)
-    m.ink(m.rect(-49, -46.6, 0, 12.6) & (np.mod(np.floor((m.x2 + m.a2) / 1.5), 2) == 0), G2)
-    # nacelles
-    m.prism([(-34, 14), (-35, 24), (-45, 24), (-46, 14)], 8, 11.6, "gunmetal", bevel=0.8)
-    pod(m, -49.4, -28.5, 24.0, 9.8, 4.2, C, "gunmetal2", bands=((-35.4, -33.4, G), (-47, -45.4, G)), nose=G)
+    for y in (3.0, 5.4):
+        for s in (1, -1):
+            m.lamp(37.2, y * s, "lamp_amber", 0.5)
+    # snout: round bumper, lamps, chin laser
+    m.loft([(44, 9.6, 1, 3.4, 6), (50, 8.6, 1, 3.4, 6), (54, 4.0, 1.6, 3.4, 5)], "steel2", top=2.6, bot=2.6)
+    m.paint((m.X > 45) & (m.Z > 1) & (m.Z < 6.2) & (np.mod(np.floor((m.AY + m.Z) / 1.8), 2) == 0), "hazard", only=("steel2",))
+    m.paint((m.X > 45) & (m.Z > 1) & (m.Z < 6.2), "hazard_k", only=("steel2",))
+    m.fill((np.hypot(m.AY - 8.6, m.Z - 8.4) < 1.8) & (m.X > 44) & (m.X < 48.4), "steel")
+    m.fill((np.hypot(m.AY - 8.6, m.Z - 8.4) < 1.2) & (m.X > 47.6) & (m.X < 48.8), "lamp_white")
+    m.barrel(46, 54.5, 0, 9.4, 1.0, hot="laser")
+    # loading arm folded along the port side
+    m.tube((-29.4, 13, 8), (-29.4, 13, 22.6), 1.9, G2, yside=False)
+    m.tube((-29.4, 13, 22.4), (-8, 14.6, 23.4), 1.2, "hazard", yside=False)
+    m.tube((-8, 12.8, 23.4), (-8, 16.4, 23.4), 1.6, "steel", yside=False)
+    m.tube((-8, 14.6, 23.4), (8, 13.8, 22.8), 0.9, "steel2", yside=False)
+    m.fill((np.hypot(m.X - 9, m.Y - 13.8) < 1.9) & (m.Z > 20.6) & (m.Z < 23.6), "hazard")
+    # rump: a green shell over the engines
+    m.loft([(-51.4, 9.8, 2, 8, 13.4), (-44, 13.4, 1.4, 8, 17), (-34, 15, 1.4, 8, 19), (-28.6, 14.4, 2, 8, 19)], G, top=2.5, bot=2.6)
+    m.sheet(m.dist([(-30, 0), (-30, 9.4), (-42, 8.4), (-46, 6), (-46, 0)]), C, 1, trim=C2, tw=0.8)
+    m.vent(-43, -32, 1.6, 6.6, slat="steel2", step=1.0)
+    m.ink((np.abs(m.x2 + 48.4) < 0.8) & (m.a2 < 9), C)
+    # nacelles on stubby arms
+    m.prism([(-33, 13), (-35, 24), (-43, 24), (-46, 12)], 7.4, 11.6, "gunmetal", bevel=1.2, under=1.0)
+    pod(m, -49.4, -27, 24.0, 9.8, 4.3, C, "gunmetal2", bands=((-35.4, -33.4, G), (-47, -45.4, G)), nose=G)
     m.vent(-43, -37.4, 22.6, 25.4, slat="steel2", step=0.5, depth=1)
     m.bell(-54, 24.0, 9.8, 4.2, 5.5, shell="gunmetal", band=G2)
-    m.bell(-54, 8.0, 9.0, 4.8, 5.5, shell="gunmetal", band=G2)
-    # door behind the cab, starboard
-    m.paint((np.abs(m.X - 34.8) < 1.8) & (m.AY > 10) & (m.Z > 4) & (m.Z < 12), "steel2", only=(G, G2))
-    m.lamp(33.4, -9.6, "lamp_amber", 0.5)
+    m.bell(-54, 8.0, 7.6, 4.8, 5.5, shell="gunmetal", band=G2)
+    # side door behind the cab
+    m.paint((np.abs(m.X - 33.4) < 1.8) & (m.AY > 9) & (m.Z > 4) & (m.Z < 12), "steel2", only=(G, G2))
+    m.lamp(33.4, -9.0, "lamp_amber", 0.5)
     m.anchor("door", 26, -15)
-    m.mast(33.6, 9.0, 5.0, "lamp_red")
-    m.edges({"gunmetal2": "gunmetal", G2: G, C2: C}, 1.0)
+    m.mast(31.4, 6.4, 5.0, "lamp_red")
+    m.edges({"gunmetal2": "gunmetal"}, 1.0)
     m.anchor("tractor", -8, 0)
-    m.nav(-32.5, 24, -49.6)
+    m.nav(-32.5, 24, -48.5)
     cargo(m, [(0, 22), (-18, 22), (30, 17)])
     return m
 
@@ -390,4 +379,68 @@ def sparrow():
     return m
 
 
-MODELS = {"vx_ship_skiff": skiff, "vx_ship_prospector": prospector, "vx_ship_mule": mule, "vx_ship_cutter": cutter, "vx_ship_sparrow": sparrow}
+def drone(m, x, y, z, L=9.0):
+    """A parked survey drone: white shell, gold band, one cold eye."""
+    m.loft([(x - L / 2, 0.9, z, z + 1.0, z + 2.0), (x - L * 0.1, 1.7, z - 0.3, z + 1.1, z + 2.8), (x + L * 0.3, 1.4, z, z + 1.0, z + 2.4),
+            (x + L / 2, 0.5, z + 0.5, z + 1.0, z + 1.6)], "white2", yc=y, top=2.2, bot=2.2)
+    m.prism([(x + 1.5, y - 3.4), (x + 0.2, y + 3.4), (x - 2.4, y + 3.4), (x - 2.4, y - 3.4)], z + 0.6, z + 1.5, "steel")
+    m.paint((np.abs(m.X - x + 1) < 0.5) & (np.abs(m.AY - y) < 2) & (m.Z > z + 0.8), "corv_gold", only=("white2",))
+    m.paint((m.X > x + L * 0.36) & (m.X < x + L * 0.56) & (np.abs(m.AY - y) < 1.4) & (m.Z > z) & (m.Z < z + 3), "helix_glow")
+
+
+def pilgrim():
+    """Drone tender: a stepped navy barge edged in gold with an open cradle
+    on each flank."""
+    N, N2, AU, AU2 = "corv_navy", "corv_navy2", "corv_gold", "corv_gold2"
+    m = Hull(94, 56, 28, 0.5)
+    # cradle arms and trays, a drone in each
+    m.prism([(2, 8), (-2, 18), (-18, 18), (-26, 8)], 5, 9, N2, bevel=1.0, trim=AU2, tw=0.7)
+    tray = [(0.6, 15), (0.6, 25.4), (-1.6, 27.4), (-15, 27.4), (-17.4, 25.4), (-17.4, 15)]
+    m.prism(tray, 3.4, 10.4, N, bevel=0.8, trim=AU, tw=1.4)
+    dt = m.dist(tray)
+    m.cut(dt > 2.0, 9, "gunmetal2")
+    m.ink((dt > 2.0) & (dt < 2.8) & (np.mod(np.floor((m.x2 + m.a2) / 1.5), 3) == 0), "teal_glow")
+    for x in (-13.5, -3.6):
+        m.fill((np.abs(m.X - x) < 0.8) & (np.abs(m.AY - 21.2) < 4.6) & (m.Z > 5) & (m.Z < 7.4), "steel")
+    drone(m, -8.6, 21.2, 7.6, 11)
+    m.bell(-27, 21.5, 6.6, 3.0, 7.0, band=AU2)
+    m.prism([(-17, 18), (-17, 25), (-21, 24.6), (-21, 18.4)], 3.6, 9.6, N2, bevel=0.8)
+    # hull
+    base = [(44, 0), (43, 5), (34, 9.6), (8, 12), (-30, 12), (-41, 9.6), (-41, 0)]
+    m.prism(base, 1, 9.0, N2, bevel=1.4, under=2.0, trim=AU2, tw=0.8)
+    m.paint((np.abs(m.Z - 5.4) < 0.4) & (m.AY > 7) & (np.mod(np.floor(m.X / 1.5), 4) < 2) & (m.X > -36) & (m.X < 30), "window", only=(N2,))
+    mid = [(40, 0), (39, 4), (32, 8), (6, 10), (-28, 10), (-36, 8), (-36, 0)]
+    m.prism(mid, 8, 13.6, N, bevel=1.6, trim=AU, tw=1.0)
+    # armour scales over the shoulders
+    for x in (2, -8, -18):
+        m.prism([(x + 1.5, 6.4), (x - 1, 11.2), (x - 8.4, 11.2), (x - 6, 6.4)], 8, 14.8, N, bevel=1.0, trim=AU2, tw=0.7)
+    # spine deck with a control cabin and grille
+    m.prism([(8, 0), (8, 3.4), (5, 5), (-29, 5), (-32, 3.4), (-32, 0)], 12, 17.6, N, bevel=1.2, trim=AU, tw=0.9)
+    m.vent(-27.6, -16, 0, 3.4, slat=N2, step=1.0)
+    m.sheet(m.rect(-13, -8, -1, 3.2), "orange", 1)
+    m.ink(m.rect(-10.9, -10.1, -1, 3.2), "orange2")
+    m.chevrons(m.rect(-5.4, 0.4, 0, 3.4), a=AU, b=N2, w=1.8)
+    m.tube((4, 0, 17), (4, 0, 20.4), 1.9, "steel2", yside=False)
+    m.tube((4, 0, 19.6), (4, 0, 21.2), 2.7, AU, yside=False)
+    m.tube((4, 0, 21), (4, 0, 21.8), 1.6, "teal_glow", yside=False)
+    # two-seat glasshouse
+    m.canopy([(9, 5.0, 10, 13, 17), (16, 6.6, 9, 12.4, 19.4), (26, 6.4, 8, 11.6, 18.4), (35, 4.4, 7, 9.6, 13.6), (41, 1.8, 5, 8, 9.6)], AU2, bows=(15.6, 24.4, 33), rim=0.9)
+    m.anchor("seat", 27.5, 0)
+    # nose guns
+    m.barrel(36, 47, 3.5, 5.6, 1.1, sleeve=AU2, hot="teal_glow")
+    # stern
+    m.prism([(-34, 0), (-34, 9), (-42, 10), (-43, 8.6), (-43, 0)], 2, 14.6, N2, bevel=1.4, under=1.0, trim=AU, tw=1.0)
+    m.fin([(-29, 13), (-38, 22), (-43, 22), (-42, 13)], 6.6, 0.24, 1.2, N, trim=AU2, tw=0.7, tip=AU, tiph=1.6)
+    m.bell(-47, 6.0, 7.6, 3.9, 5.0, band=AU2)
+    m.bell(-46, 0, 11.6, 2.0, 4.0, band=AU2)
+    m.paint((np.abs(m.X - 6) < 2) & (m.Y < -9) & (m.Z > 2.4) & (m.Z < 8), "steel2", only=(N2, N, AU2))
+    m.anchor("door", 6, -12.5)
+    m.mast(-31, 3.0, 5.0, "lamp_red")
+    m.edges({N2: N, AU2: AU}, 1.0)
+    m.anchor("tractor", 0, 0)
+    m.nav(-6.5, 26.4, -42)
+    cargo(m, [(-34, 15), (8, 15), (22, 13)])
+    return m
+
+
+MODELS = {"vx_ship_pilgrim": pilgrim, "vx_ship_skiff": skiff, "vx_ship_prospector": prospector, "vx_ship_mule": mule, "vx_ship_cutter": cutter, "vx_ship_sparrow": sparrow}

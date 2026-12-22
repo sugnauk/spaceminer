@@ -49,95 +49,6 @@ def gun(m, x0, x1, y, z, mat="steel", tip="dark", collar=GOLD2):
     return x1
 
 
-# ============================================================== pilgrim
-
-
-def pilgrim():
-    m = V.Model(94, 56, 28)
-    # Heights: keel 1, hull terraces 6 / 9 / 12 / 14, canopy 19, wings 3..5,
-    # cradles 5..11 with drones, fins 21, mast 24.
-    out = B.sympoly([(46, 1.5), (40, 5), (28, 9), (12, 11.5), (-22, 11.5), (-36, 10.5), (-43, 8.5), (-43, 0)])
-    hull = B.poly2d(m, out)
-    tr = B.terraces(m, hull, [(0, 6), (2, 9), (4, 12), (7, 14)], 0, seams=6)
-    x, y = m.xy()
-    # overlapping flank scales on the lowest terrace, white2 line on the 2nd
-    B.scale_plates(m, tr[0] & ~tr[1] & ~B.erode(~tr[0], 1), -40, 34, pitch=6)
-    m.paint_top(B.colmask(m, B.H.ring(tr[1]), 9) & (x > -30) & (x < 30) & ~H.grid_mod(m, "x", 6), "white2")
-    # --- wings carrying the drone cradles ---------------------------------
-    for s in (1, -1):
-        wing = B.poly2d(m, B.mir([(4, 10), (-6, 22), (-6, 27), (-24, 27), (-26, 22), (-30, 10)], s))
-        B.layers(m, wing & ~hull, 2, 3, "gunmetal2")
-        B.layers(m, wing & ~hull, 3, 5, NAVY)
-        x, y = m.xy()
-        wt = wing & ~hull
-        m.paint_top(H.ring(wing) & wt, GOLD2)
-        m.paint_top(wt & (s * y > 14) & (s * y < 16) & (x < -2) & (x > -27), NAVY2)
-        m.paint_top(wt & H.grid_mod(m, "x", 5) & (s * y < 20), NAVY2)
-        B.cradle(m, -15, 21.5 * s, 5, s, length=14, arm_to=None)
-        # wing-root intake vent and leading-edge lamp
-        K.vent(m, -27, min(11 * s, 15 * s), -20, max(11 * s, 15 * s), slat=NAVY2, gap="dark", axis="x")
-        K.paint(m, -2.5, 17.5 * s, "lamp_amber")
-        # small aft thruster on each cradle pod
-        H.bell(m, -27, 21.5 * s, 3.0, 1.6, length=3, housing=NAVY2)
-        m.anchor("engine", -27, 21.5 * s)
-    # --- spine plates, gold chevron nose --------------------------------
-    x, y = m.xy()
-    B.gold_chevron(m, 44, 4, 7)
-    B.gold_chevron(m, 39, 6, 9, mat=GOLD2, back=NAVY2, w=1.0)
-    B.plate(m, -34, -20, -4, 4)
-    B.plate(m, -18, -6, -3, 3, mat=NAVY2, trim=GOLD2)
-    K.vent(m, -33, -2.5, -22, 2.5, slat=NAVY2, gap="dark", axis="x")
-    for s in (1, -1):
-        B.plate(m, -4, 8, *sym(s, 3, 7), mat=NAVY, trim=NAVY2, rivet=GOLD2)
-        # repaint accent (player colour) on the shoulders
-        m.paint_top(B.colmask(m, rect(m, -14, -6, *sym(s, 5, 8)), 12), "orange")
-        m.paint_top(B.colmask(m, rect(m, -14, -6, *sym(s, 5, 8)), 12) & H.grid_mod(m, "x", 3), "orange2")
-    # --- tandem two-seat canopy ------------------------------------------
-    cmsk = B.canopy_poly(m, [(35, 1.5), (31, 6), (24, 7.5), (13, 7.5), (13, -7.5), (24, -7.5), (31, -6), (35, -1.5)],
-                         12, 18, bars_x=(23.5,))
-    for (hx_, hy_) in ((28.5, 0.5), (28.5, -0.5), (18.5, 0.5), (18.5, -0.5)):
-        K.paint(m, hx_, hy_, "dark")    # seat head-rests through the glass
-    K.paint(m, 31.5, 0.5, "teal_glow_dim")
-    K.paint(m, 31.5, -0.5, "teal_glow_dim")
-    K.paint(m, 21.5, 2.5, "teal_glow_dim")
-    m.anchor("seat", 27.5, 0)
-    # sensor hump and drone-control array behind the canopy
-    H.armour(m, 2, 12, -4, 4, 14, 16, mat=NAVY, trim=GOLD2, under=None)
-    K.dish(m, 6.5, 2.0, 16, r=1.6, mat="white2")
-    B.mast(m, 4.5, -2.0, 16, 6, lamp="teal_glow", bars=((2, 2), (4, 1)), mat=GOLD2)
-    for xx in (9.5, 10.5):
-        K.v(m, xx, 0.5, 16, "teal_glow_dim")
-    # --- twin tail fins (canted outward by a step) ------------------------
-    for s in (1, -1):
-        for k, (xa, xb) in enumerate(((-40, -27), (-40, -29), (-39, -31), (-38, -33), (-37, -34))):
-            yy = 6.5 + (0 if k < 3 else 1)
-            blk(m, xa, xb, *sym(s, yy - 0.5, yy + 0.5), 14 + k * 1.5, 15.5 + k * 1.5, NAVY)
-        blk(m, -40, -27, *sym(s, 6, 7), 12, 16, NAVY)
-        blk(m, -37, -34, *sym(s, 7, 8), 20, 21, GOLD)
-        H.walls(m, -41, -26, lambda xx, z, s=s: ("orange" if 15 <= z <= 16 and -38 < xx < -31 else
-                                                  (GOLD2 if z == 13 else None)), only=(NAVY,), sides=(s,), z0=12)
-    # --- weapons: twin chin cannons --------------------------------------
-    for s in (1, -1):
-        t = gun(m, 34, 47, 3.5 * s, 2)
-        m.anchor("muzzle", t, 3.5 * s)
-        K.v(m, 44.5, 3.5 * s, 3, GOLD2)
-    # nose sensor and landing lamps
-    K.paint(m, 45.5, 0.5, "lamp_white")
-    for s in (1, -1):
-        K.paint(m, 36.5, 6.5 * s, "lamp_amber")
-    # --- main engines -------------------------------------------------------
-    B.bells_corv(m, -47, [(6, 5, 3.4), (-6, 5, 3.4), (0, 10.5, 2.6, 1)], length=5)
-    # --- side walls, hatch -----------------------------------------------
-    B.walls_corv(m, -43, 44, 14, gold_row=5, lit_row=8, seams=5, seed=3)
-    B.walls_corv(m, -43, 44, 14, gold_row=None, lit_row=None, seams=5, only=(NAVY2,))
-    dx = B.door_hatch(m, 3, 9, 1, 2, 9)
-    m.anchor("door", dx, 12.5)
-    m.anchor("tractor", 0, 0)
-    B.nav_lamps(m, -6.5, 26.5, -42.5, 0)
-    cargo_points(m, [(-34, 15), (-34, -15), (8, 15), (8, -15), (22, 13), (22, -13)])
-    return m
-
-
 # =============================================================== tender
 
 
@@ -450,7 +361,6 @@ def ghostrunner():
 
 
 MODELS = {
-    "vx_ship_pilgrim": pilgrim,
     "vx_ship_tender": tender,
     "vx_ship_monarch": monarch,
     "vx_ship_wraith": wraith,
@@ -458,7 +368,6 @@ MODELS = {
 }
 
 SCALE = {
-    "vx_ship_pilgrim": 0.18,
     "vx_ship_tender": 0.45,
     "vx_ship_monarch": 0.72,
     "vx_ship_wraith": 0.27,

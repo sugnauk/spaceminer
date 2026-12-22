@@ -20,7 +20,7 @@ rocks are mined.
 | `asteroids.py` | 10 asteroid variants with interior veins, crystals and ore cores |
 | `gates.py` | jump gate portals: `vx_gate_frame` (plated torus, emitter nodes, fins, docking pylons) and the spinning coil ring `vx_gate_ring`, put at scale 2 by `galaxy/gates.gd` round its event horizon |
 | `laser_heads.py` | mining laser heads `vx_lhead_*` (one per weapon style), drawn on the hull's mining hardpoints |
-| `fine_hulls.py` + `fine_small.py` + `fine_kit.py` + `fine_wear.py` | player hulls in the fine style (manifest `"fine"`: about twice the voxels at the same size), listed in `fine_hulls.MODELS`. Coordinates are old hull units, so anchors and decks carry over. No `lived_in` pass: plates, trims and placed marks only |
+| `fine_hulls.py` + `fine_small.py` + `fine_fighters.py` + `fine_kit.py` + `fine_wear.py` | player hulls in the fine style (manifest `"fine"`: about twice the voxels at the same size), listed in `fine_hulls.MODELS`. Coordinates are old hull units, so anchors and decks carry over. No `lived_in` pass: plates, trims and placed marks only |
 | `hull_fittings.py` | hull fittings `vx_fit_*` (fixed guns and turrets by size, radiator wings and sensor masts by tier) and, with `--mounts`, each hull's `fit_*` mount points; rerun `--mounts [names]` after rebuilding a hull |
 | `props.py` | v0.224 small everyday props in fine voxels (`"fine": 0.5`): the clutter kit `vx_int_clut_*`, crates and cargo boxes, terminals and consoles, lockers, racks, vending, arcade, seats, tables, plants, cover, loot crates. Check with `godot/tools/prop_sheet.gd` |
 | `clutter.py` | helpers for coarse dressing used by `city.py` and `depth.py` |

@@ -8,7 +8,7 @@ hulls they replace. Run from the repo root:
   vx_ship_kestrel     WarTech fighter   (S)
   vx_ship_nomad       Helix explorer    (M)
   vx_ship_dreadminer  Optimus miner     (L)
-  small hulls         fine_small.py
+  small hulls         fine_small.py, fine_fighters.py
 """
 import os
 import sys
@@ -17,6 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import numpy as np  # noqa: E402
 
+import fine_fighters  # noqa: E402
 import fine_small  # noqa: E402
 import fine_wear  # noqa: E402
 from fine_kit import Hull, SKULL, pchip  # noqa: E402
@@ -357,14 +358,17 @@ def dreadminer():
     return m
 
 
-MODELS = {"vx_ship_kestrel": kestrel, "vx_ship_nomad": nomad, "vx_ship_dreadminer": dreadminer, **fine_small.MODELS}
+MODELS = {"vx_ship_kestrel": kestrel, "vx_ship_nomad": nomad, "vx_ship_dreadminer": dreadminer, **fine_small.MODELS, **fine_fighters.MODELS}
 # how used each ship looks (fine_wear.py): fittings, then wear() settings
 USED = {
     "kestrel": (80, dict(dirt=1.2, chips=1.3, rust=0.8)),
     "nomad": (130, dict(dirt=1.25, chips=1.1, rust=0.9)),
     "dreadminer": (150, dict(dirt=1.3, chips=1.3, rust=1.5)),
     "skiff": (40, dict(dirt=1.3, chips=1.3, rust=1.4)), "prospector": (70, dict(dirt=1.3, chips=1.3, rust=1.4)),
-    "mule": (80, dict(dirt=1.1, chips=1.1, rust=1.3)), "cutter": (80, dict(dirt=1.4, chips=1.4, rust=1.5)),
+    "mule": (80, dict(dirt=0.85, chips=0.9, rust=1.0)), "cutter": (80, dict(dirt=1.4, chips=1.4, rust=1.5)),
+    "hound": (60, dict(dirt=1.4, chips=1.5, rust=1.2)), "talon": (50, dict(dirt=1.1, chips=1.3, rust=0.7)),
+    "gemini": (70, dict(dirt=1.1, chips=1.2, rust=0.7)), "swift": (36, dict(dirt=1.0, chips=1.1, rust=0.4)),
+    "vesper": (26, dict(dirt=0.7, chips=0.8, rust=0.0)), "pilgrim": (70, dict(dirt=1.1, chips=1.1, rust=0.8)),
     "sparrow": (44, dict(dirt=1.1, chips=1.0, rust=0.6)),
 }
 

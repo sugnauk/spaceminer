@@ -55,83 +55,6 @@ def lines(m, mask, axis, period):
     W.lines(m, mask, axis, period)
 
 
-# --------------------------------------------------------------- hound
-
-
-def hound():
-    m = V.Model(78, 54, 28)
-    # Heights: keel 2, pod 11, brig 14, canopy ~16, booms r 4.2 at z 6,
-    # wings 4..7, tracking dish on a pylon to ~20, boom fins 17.
-    pod = wedge(m, [(-30, -8), (12, -8), (26, -6), (37, -2.5), (37, 2.5), (26, 6), (12, 8), (-30, 8)], 1, 11, bevel=2)
-    m.polygon([(-28, -6), (24, -6), (34, -2), (34, 2), (24, 6), (-28, 6)], 0, 1.9, "gunmetal2")
-    x, y = m.xy()
-    hm = np.minimum(11.0 - np.maximum(np.abs(y) - 4.5, 0) * 0.9, np.where(x > 20, 11.0 - (x - 20) * 0.38, 99))
-    cut_to(m, hm, pod)
-    W.lines(m, pod, "x", 5)
-    W.marks(m, pod & (np.abs(y) > 3), seed=11, density=0.04)
-    # hunter chevrons on the snout
-    sn = pod & (x > 27) & (x < 35)
-    i = np.floor(x + m.cx) - np.floor(np.abs(y)) * 1.0
-    m.paint_top(sn & (np.mod(i, 4) < 1.5), RED)
-    # --- chin gun pack: twin light guns ---------------------------------
-    blk(m, 14, 30, -5, 5, 0, 4, "gunmetal2")
-    m.paint_top(rect(m, 14, 30, -5, 5) & H.grid_mod(m, "x", 3), "dark")
-    for s in (1, -1):
-        t = W.gun(m, 22, 39, 3 * s, 2.5, r=0.8, shroud=5, rings=3)
-        m.anchor("muzzle", t - 0.5, 3 * s)
-        K.paint(m, 33.5, 4.5 * s, "lamp_white")                     # searchlights
-    # --- wings and booms ------------------------------------------------
-    for s in (1, -1):
-        wm = wedge(m, mir([(8, 7), (-2, 21), (-18, 21), (-24, 7)], s), 3, 7, bevel=1)
-        W.lines(m, wm, "y", 4)
-        m.paint_top(wm & (np.abs(y) > 9) & (np.abs(y) < 11) & (x > -16) & (x < 2), RED2)
-        win = wedge(m, mir([(-6, 20), (6, 26), (2, 27), (-14, 21)], s), 4, 6, bevel=1)
-        m.paint_top(win & (np.abs(y) > 25), "gunmetal2")
-        yb = 16.5 * s
-        m.cylinder((-34, yb, 6), 4.4, 46, "x", HULL)
-        m.cylinder((-20, yb, 6), 4.8, 1.0, "x", HULL2)
-        m.cylinder((-8, yb, 6), 4.8, 1.0, "x", "gunmetal2")
-        m.cylinder((12, yb, 6), 4.4, 4, "x", HULL2, r2=3.4)            # intake lip
-        m.cylinder((15, yb, 6), 3.0, 1.0, "x", "dark")
-        K.v(m, 15.5, yb, 6, "gunmetal")
-        bt = rect(m, -33, 12, yb - 2.5, yb + 2.5)
-        # tiger stripes and an orange repaint panel on the boom top
-        i = np.floor(x + m.cx) + np.floor(y + m.cy) * s
-        m.paint_top(bt & (x > -18) & (x < -6) & (np.mod(i, 5) < 1.5), RED)
-        m.paint_top(bt & (x > 2) & (x < 9) & (np.abs(y - yb) < 1.5), "orange")
-        m.paint_top(bt & (x > 2) & (x < 9) & (np.abs(y - yb) < 1.5) & H.grid_mod(m, "x", 3), "orange2")
-        m.paint_top(bt & (x > -32) & (x < -22) & H.grid_mod(m, "x", 2), "gunmetal2")
-        K.paint(m, 10.5, yb, "lamp_white")
-        # canted boom fin
-        W.fin(m, -36, -22, abs(yb) - 1, s, 9, 8, rake=0.7, cant=0.3, thick=2, cap=HULL2)
-    # --- canopy --------------------------------------------------------
-    W.canopy(m, 18, 0, 10, 11, 6.5, 5.6, bows=(14, 21), glint_seed=7)
-    m.anchor("seat", 17, 0)
-    # --- tracking dish on a dorsal pylon ----------------------------------
-    W.plate(m, -10, 4, -5, 5, 10, 13, under=None)
-    K.vent(m, -8, -3, -4, 3, slat=HULL2)
-    W.tracking_dish(m, -1, 0, 18, r=7.0, tilt=40, base_z=13)
-    # --- brig module (prisoner cell) -------------------------------------
-    W.plate(m, -28, -12, -5.5, 5.5, 10, 14, under=None)
-    brig = rect(m, -26, -14, -3.5, 3.5)
-    m.paint_top(brig, "gunmetal2")
-    m.paint_top(brig & H.grid_mod(m, "x", 2), RED2)
-    m.paint_top(H.ring(brig), "dark")
-    K.paint(m, -13.5, 4.5, "lamp_red")
-    K.paint(m, -13.5, -4.5, "lamp_red")
-    # --- engines -------------------------------------------------------
-    W.plate(m, -33, -26, -7, 7, 1, 11, under=None)
-    W.bank(m, -39, [(16.5, 6, 4.2), (-16.5, 6, 4.2), (0, 6, 3.0)], length=5)
-    W.walls(m, -30, 38, 11, seams=4, stripe=7, only=(HULL,), seed=12)
-    W.walls(m, -36, 16, 10, seams=6, stripe=None, low=2, only=(HULL,), seed=13, band=False)
-    W.wall_marks(m, -28, 30, seed=14)
-    m.anchor("tractor", 0, 0)
-    T.nav_lamps(m, 1.5, 25.0, -29.5, 0)
-    m.anchor("door", 6, 8.5)
-    T.cargo_points(m, [(-6, 12), (-6, -12), (6, 22), (6, -22), (-26, 12), (-26, -12)])
-    return m
-
-
 # ------------------------------------------------------------- halberd
 
 
@@ -489,13 +412,12 @@ def paragon():
 
 
 MODELS = {
-    "vx_ship_hound": hound,
     "vx_ship_halberd": halberd,
     "vx_ship_harrow": harrow,
     "vx_ship_paragon": paragon,
 }
 
-SCALE = {"vx_ship_hound": 0.18, "vx_ship_halberd": 0.27,
+SCALE = {"vx_ship_halberd": 0.27,
          "vx_ship_harrow": 0.45, "vx_ship_paragon": 0.45}
 
 

@@ -42,6 +42,8 @@ KNOWN = np.zeros(256, bool)
 KNOWN[[V.M[a] for a in DIRT]] = True
 METALS = ("steel2", "gunmetal", "pipe", "gunmetal2")
 PALE = ("radiator", "steel", "pipe", "steel2", "helix_white2")        # fittings on white and cream hulls
+DIM = ("gunmetal2", "war_gun2", "war_gun", "umbra_violet")             # and on Umbra black
+DIM_ON = [V.M[q] for q in ("umbra_black", "umbra_black2", "umbra_violet")]
 PALE_ON = [V.M[q] for q in ("helix_white", "helix_white2", "atlas_cream", "atlas_cream2")]
 
 
@@ -117,7 +119,7 @@ def busy(m, seed=1, n=60, tall=True):
         if z is None:
             continue
         base = int(m.g[i, j, z - 1])
-        mats = PALE if base in PALE_ON and rng.random() < 0.6 else METALS
+        mats = DIM if base in DIM_ON else PALE if base in PALE_ON and rng.random() < 0.6 else METALS
         metal = mats[rng.integers(len(mats))]
         lower = int(TABLE[0][base])
         if k == "pipe":
