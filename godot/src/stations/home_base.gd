@@ -59,6 +59,8 @@ const DeckDepth := preload("res://src/stations/deck_depth.gd")
 const BaseLook := preload("res://src/stations/base_look.gd")
 const HullCut := preload("res://src/stations/hull_cut.gd")
 const Gear := preload("res://src/art/landing_gear.gd")
+const BaseMenu := preload("res://src/stations/base_menu.gd")
+const Reach := preload("res://src/stations/base_reach.gd")
 const PortFx := preload("res://src/art/port_fx.gd")
 
 const T := 24.0
@@ -69,7 +71,6 @@ const CH := Home.CH
 var VIEW_DEG := FootZoom.VIEW_DEG
 var ZOOM := 2.9
 const SPEED := 104.0
-const REACH := 28.0
 ## Tint slots. Only slots 48 and up swap a model's orange paint (see the
 ## voxel shader), so rooms share a few colour families.
 const WALL_SLOT := 0             # walls draw on their own themed layer
@@ -129,6 +130,8 @@ var arm_sig := 0
 var crate_spots: Array = []     # [pos, order]
 var holo_tables: Array = []     # room points for the ops holo
 var editor_at := Vector2.INF    # the ship editor's table
+var reach = Reach.new(self)       # using things from any side, by click, and walking there (base_reach.gd)
+var hover = null                # the station under the pointer
 var editor_holo                 # the outline over it (ship_editor.gd Hologram)
 var paint_spot: Array = []      # v0.181 paint bays: [booth centre, west arm, east arm]
 var obs_views: Array = []       # v0.182 observation decks' glass floors (world rects)
@@ -1003,7 +1006,7 @@ func build_workshop(r: Dictionary):
 	cosy.append([at(r, 16.5, 1.4), T * 2.6, InteriorLight.WARM, 0.9])
 
 ## The armour bench: a suit on its stand, where what you own is raised to
-## Mk III (creator.gd "bench").
+## Mk III (armour_bench.gd).
 func suit_bench(p: Vector2, r: Dictionary):
 	add_prop("vx_arm_pod", p, int(r.slot), 0.0, Vector2(26, 16))
 	add_station("suitbench", p + Vector2(0, 20), r, "Armour bench: upgrade your armour")
@@ -1500,6 +1503,7 @@ func _process(dt: float):
 		start_launch()
 	step_range(dt)
 	update_near()
+	hover = pointed() if not g.smoke and not g.touch and modal == null and not in_range() and not in_ship() and g.controls.shown_device() != "pad" else null
 	var vs := get_viewport_rect().size
 	var sy := cos(deg_to_rad(VIEW_DEG))
 	var vt := tan(deg_to_rad(VIEW_DEG))
@@ -1540,7 +1544,9 @@ func _process(dt: float):
 	hud.refresh()
 
 func walk(dt: float):
-	var dir: Vector2 = g.controls.move_vector()
+	var dir: Vector2 = reach.steer(g.controls.move_vector(), dt)
+	if modal != null:
+		return                    # walked up to something and opened it
 	var mv: Vector2 = Gait.ease_move(player, dir, dt)    # v0.57 eased steps
 	player.moving = mv.length() > 0.02
 	if in_range():
@@ -1651,12 +1657,7 @@ func update_near():
 			near = sn
 			near["aboard"] = true
 			return
-	var best := REACH
-	for s in stations:
-		var d: float = (player.p as Vector2).distance_to(s.p)
-		if d < best:
-			best = d
-			near = s
+	near = reach.nearest(player.p, float(player.face))
 
 func _unhandled_input(e: InputEvent):
 	if g == null or leaving or bank.busy() or modal != null or arrive >= 0.0 or launch >= 0.0 or sleep_t >= 0.0:
@@ -1675,9 +1676,38 @@ func _unhandled_input(e: InputEvent):
 	elif not bool(player.seated) and g.controls.by_id.has("drop") and g.controls.hit(e, "drop"):
 		g.dropped.drop_drawn()
 		get_viewport().set_input_as_handled()
-	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and near != null and not in_range():
-		interact()
+	elif g.controls.hit(e, "shop_terminal") and open_terminal():
 		get_viewport().set_input_as_handled()
+	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and not in_range():
+		var s = pointed()
+		if s != null and not bool(player.seated):
+			if not reach.go(s):
+				g.notify("No clear way there from here", Color("#ff8a4a"))
+			get_viewport().set_input_as_handled()
+		elif near != null:
+			interact()
+			get_viewport().set_input_as_handled()
+
+## The station under the pointer, or null.
+func pointed():
+	return reach.under((get_viewport().get_mouse_position() - world.position) / world.scale)
+
+## The base menu's prompt and touch button (like a shop's, shop_terminal.gd).
+func shop_here() -> Array:
+	if g == null or bool(player.seated) or leaving or modal != null or arrive >= 0.0 or launch >= 0.0 or sleep_t >= 0.0:
+		return []
+	return ["Home base" if g.home.site < 0 else "Your station", Style.NEON]
+
+func shop_word() -> String:
+	return "Base menu"
+
+func open_terminal() -> bool:
+	if shop_here().is_empty() or bank.busy():
+		return false
+	reach.stop()
+	g.audio.play("tick", Vector2.ZERO)
+	open_modal(BaseMenu.new(g, self))
+	return true
 
 func interact():
 	if bool(player.seated):
@@ -1751,7 +1781,7 @@ func interact():
 		"mirror":
 			open_modal(preload("res://src/stations/creator.gd").new(g, self))
 		"suitbench":
-			open_modal(preload("res://src/stations/creator.gd").new(g, self, "bench"))
+			open_modal(preload("res://src/stations/armour_bench.gd").new(g, self))
 		"range":
 			open_modal(Panels.RangeDesk.new(g, self))
 		"ore":
@@ -2072,7 +2102,7 @@ func draw_room(v):
 	if editor_at != Vector2.INF:
 		v.add_light(editor_at, 26.0, 120.0, Color(0.36, 0.9, 1.0), 0.9)
 	if near is Dictionary:
-		v.add_light(near.p, 20.0, 60.0, Color(0.45, 0.95, 1.0), 1.0)
+		v.add_light(reach.centre(near) if near.has("room") else near.p, 20.0, 60.0, Color(0.45, 0.95, 1.0), 1.0)
 
 ## The hall of armour: a gun in each bay of the walls, a suit standing in
 ## each pod, your drawn gun as a hologram over the plinth.
@@ -2160,6 +2190,7 @@ func draw_decor(v):
 ## Holo map over the ops table, bullets and sparks (room space).
 func draw_fx():
 	var vt: float = vox.view_tan
+	reach.draw(fx, t)
 	if gantry != Vector3.ZERO:
 		draw_gantry(vt)
 	if hub_holo != Vector2.INF and visible_at(hub_holo, 120.0):

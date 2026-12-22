@@ -20,6 +20,8 @@ const Refit := preload("res://src/core/refit.gd")
 const InvWin := preload("res://src/ui/win_inventory.gd")
 const SlotGrid := preload("res://src/ui/slot_grid.gd")
 const Suits := preload("res://src/onfoot/suits.gd")
+const Reach := preload("res://src/stations/base_reach.gd")
+const Terminal := preload("res://src/stations/shop_terminal.gd")
 
 ## The scene's screen layer.
 class Hud extends Control:
@@ -28,6 +30,7 @@ class Hud extends Control:
 	var suit                     # the Suit HUD (src/ui/suit_hud.gd, v0.28)
 	var signs: Array = []        # [Label panel, room]
 	var score: Label
+	var bar                      # the base menu's prompt (shop_terminal.gd Bar)
 
 	func _init(game, r):
 		g = game
@@ -49,8 +52,11 @@ class Hud extends Control:
 			signs.append([sp, rm])
 		score = g.ui.title_lbl("", 16, Color("#8fe07a"))
 		add_child(score)
+		add_child(Reach.Pins.new(room))
 		suit = preload("res://src/ui/suit_hud.gd").new(g)
 		add_child(suit)
+		bar = Terminal.Bar.new(g, func(): room.open_terminal())
+		add_child(bar)
 
 	func refresh():
 		var vs := get_viewport_rect().size
@@ -68,9 +74,13 @@ class Hud extends Control:
 			c.position = (sp - Vector2(c.size.x * 0.5, c.size.y)).round()
 		var n = room.near
 		if n != null and room.modal == null:
-			suit.set_prompt(g.controls.prompt("interact") + " " + room.station_label(n), room.to_screen(n.p, 40.0))
+			suit.set_prompt(g.controls.prompt("interact") + " " + room.station_label(n), room.reach.tip(n) if n.has("room") else room.to_screen(n.p, 40.0))
+		elif room.hover != null and room.modal == null:
+			suit.set_prompt("[Click] " + room.station_label(room.hover), room.reach.tip(room.hover))
 		else:
 			suit.set_prompt("")
+		var sh: Array = room.shop_here()
+		bar.show_for(str(sh[0]) if not sh.is_empty() else "", sh[1] if not sh.is_empty() else Style.NEON, room.shop_word())
 		score.visible = room.in_range()
 		if score.visible:
 			score.text = "RANGE  %d hits  ·  best %d   (aim with the mouse, F or click to fire)" % [int(room.range_score), int(g.home.st().range_best)]
