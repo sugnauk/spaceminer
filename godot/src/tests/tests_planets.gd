@@ -13,7 +13,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_capitals, test_city_sites, test_city_map, test_city_depth, test_city_landing, test_city_hall, test_station_hulls, test_city_shops, test_shops_sell_only, test_shop_stands, test_base_at_capital, test_lawless_base, test_outposts, test_outpost_map, test_outpost_shops, test_wilds, test_wild_maps, test_wild_land, test_wild_jobs, test_lively]
+	return [test_capitals, test_city_sites, test_city_map, test_city_depth, test_city_landing, test_city_hall, test_station_hulls, test_city_shops, test_shops_sell_only, test_shop_stands, test_base_at_capital, test_lawless_base, test_outposts, test_outpost_map, test_outpost_shops, test_wilds, test_wild_maps, test_wild_land, test_wild_jobs, test_lively, test_biomes, test_flora, test_wildlife]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -612,3 +612,116 @@ func test_lively():
 		poses[Lively.pose(v, "vx_ter_tree_0", Vector2(100, 100), i * 0.2)] = true
 	ok(poses.size() == 3, "a tree leans both ways in the wind (%d poses)" % poses.size())
 	ok(Lively.pose(v, "vx_int_crate", Vector2.ZERO, 3.0) == "vx_int_crate", "other props stand still")
+
+func test_biomes():
+	const Biomes := preload("res://src/planets/biomes.gd")
+	const Wildlife := preload("res://src/planets/wildlife.gd")
+	var seen := {}
+	var type_bad: Array = []
+	for s in g.sites.all():
+		if str(s.kind) == "city":
+			continue
+		var k := Biomes.key_of(s)
+		seen[k] = true
+		if not Biomes.FIXED.has(str(s.key)) and Biomes.BY_TYPE.has(str(s.ptype)) and not k in Biomes.BY_TYPE[str(s.ptype)]:
+			type_bad.append(str(s.key))
+	var miss: Array = Biomes.LANDS.keys().filter(func(k): return not seen.has(k))
+	ok(miss.is_empty(), "every biome is somewhere you can land (%d) %s" % [seen.size(), str(miss)])
+	ok(type_bad.is_empty(), "and each on a planet that suits it %s" % str(type_bad))
+	var bad: Array = []
+	var need := func(nm: String):
+		if not ResourceLoader.exists("res://assets/voxel/%s.png" % nm):
+			bad.append(nm)
+	for k in Biomes.LANDS:
+		var l: Dictionary = Biomes.LANDS[k]
+		for e in l.trees + l.under:
+			need.call(Biomes.model(e[0]))
+		for c in l.cover:
+			need.call(Biomes.model(c))
+		for h in l.herds:
+			for pose in ["", "_e", "_w0", "_w1", "_w2", "_w3"]:
+				need.call("vx_an_" + str(h[0]) + pose)
+			if not Wildlife.SPEC.has(str(h[0]).trim_suffix("_v2")):
+				bad.append(h[0])
+		for c in l.pal:
+			if not Biomes.ROW.has(c):
+				bad.append(c)
+	ok(bad.is_empty(), "every plant, animal and colour a biome names is there %s" % str(bad))
+
+func test_flora():
+	const Biomes := preload("res://src/planets/biomes.gd")
+	var done := {}
+	var off: Array = []
+	var bare: Array = []
+	for s in g.sites.all():
+		var k := Biomes.key_of(s)
+		if str(s.kind) == "city" or done.has(k):
+			continue
+		done[k] = true
+		var m := Gen.generate(s)
+		if done.size() == 1:
+			ok(str(m.flora) == str(Gen.generate(s).flora) and str(m.cover) == str(Gen.generate(s).cover), "a site grows the same each visit")
+		if m.flora.size() + m.cover.size() < 60:
+			bare.append(k)
+		var pts: Array = Gen.wild_depth()._points(m)
+		for e in m.flora:
+			var c := Gen.tile_of(e[1])
+			if m.block[Gen.idx(c.x, c.y)] != 0 or m.ramp[Gen.idx(c.x, c.y)] != 0 or m.surf[Gen.idx(c.x, c.y)] != Gen.SURF_GROUND:
+				off.append([k, e[0]])
+			for p in pts:
+				if (p as Vector2).distance_to(e[1]) < 20.0:
+					off.append([k, e[0], "on a point"])
+	ok(bare.is_empty(), "something grows in every biome %s" % str(bare))
+	ok(off.is_empty(), "nothing grows on ramps, pads, paths or where people and loot are %s" % str(off.slice(0, 4)))
+	for d in ["port", "market", "show"]:
+		var cs: Dictionary = g.sites.site("city_terra").duplicate()
+		cs.district = d
+		var cm := Gen.generate(cs)
+		ok(cm.beds.size() > 20, "the %s has its planting (%d)" % [d, cm.beds.size()])
+
+## Enough of a surface scene for the animals: open ground on a real map.
+class Meadow extends RefCounted:
+	var g
+	var site
+	var map
+	var ramp_p := Vector2(-900, -900)
+	var player := {"p": Vector2(-900, -900)}
+	var enemies := []
+	var bullets := []
+	var blasts := []
+	var pfly = null
+	var dead := false
+	var calm := false
+	var t := 0.0
+	func visible_at(_p, _r): return true
+	func blocked(p, _r): return Gen.blocked_tile(map, Gen.tile_of(p))
+	func step_ok(a, b, _r): return absf(Gen.elev(map, a) - Gen.elev(map, b)) < 0.4
+	func _move(p, step, r): return p + step if not blocked(p + step, r) and step_ok(p, p + step, r) else p
+
+func test_wildlife():
+	const Wildlife := preload("res://src/planets/wildlife.gd")
+	var sc := Meadow.new()
+	sc.g = g
+	sc.site = g.sites.site("greenfall")
+	sc.map = Gen.generate(sc.site)
+	var w = Wildlife.new(sc)
+	ok(w.beasts.size() > 20 and w.drift.size() > 10 and not w.flock.is_empty(), "a meadow is alive (%d animals)" % w.beasts.size())
+	var at: Array = w.beasts.map(func(a): return a.p)
+	for i in range(300):
+		w.step(0.1)
+	var moved := 0
+	for i in range(at.size()):
+		if w.beasts[i].p.distance_to(at[i]) > 5.0:
+			moved += 1
+	ok(moved > at.size() / 2, "herds wander about (%d)" % moved)
+	for kind in ["antler", "bird"]:
+		var a: Dictionary = w.beasts.filter(func(q): return q.kind == kind and q.fly <= 0.0)[0]
+		sc.player.p = a.p + Vector2(40, 0)
+		w.step(0.05)
+		ok(a.run > 0.0 if kind == "antler" else a.fly > 0.0, "a startled %s is off" % kind)
+		sc.player.p = Vector2(-900, -900)
+	for i in range(300):
+		w.step(0.1)
+	var lost: Array = w.beasts.filter(func(a): return a.fly <= 0.0 and Gen.blocked_tile(sc.map, Gen.tile_of(a.p)))
+	ok(lost.is_empty(), "and nobody ends up inside a cliff (%d)" % lost.size())
+	ok(w.beasts.filter(func(a): return a.kind == "bird" and a.fly <= 0.0).size() > 0, "birds come down again")

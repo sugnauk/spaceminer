@@ -13,6 +13,7 @@ extends "res://src/planets/claim_depth.gd"
 ## Models: art/voxel/pipeline/wild_depth.py (vx_wd_*). Everything here has its
 ## own random numbers, so sites keep their old layout and spawns.
 
+const Flora := preload("res://src/planets/flora.gd")
 const ROCK_OF := {"meadow": "stone", "sand": "sand", "ash": "ash", "snow": "snow", "regolith": "moon", "glass": "glass"}
 ## Per ground style: what runs in the gullies and what crusts over it (palette
 ## rows), the bare rock on top of an outcrop (one of the strata rows, so its
@@ -365,8 +366,7 @@ const WCAST := {
 	"vx_wd_ribs": [[Vector2.ZERO, Vector2(80, 6), 40.0, 8.0]],
 	"vx_wd_tower": [[Vector2.ZERO, Vector2(34, 30), 0.0, 4.0], [Vector2.ZERO, Vector2(38, 34), 44.0, 16.0]],
 	"vx_wd_rig": [[Vector2.ZERO, Vector2(54, 44), 0.0, 8.0], [Vector2.ZERO, Vector2(18, 16), 0.0, 60.0]],
-	"vx_wd_mouth": [[Vector2(-80, 0), Vector2(62, 40), 0.0, 50.0], [Vector2(80, 0), Vector2(62, 40), 0.0, 50.0], [Vector2(0, -2), Vector2(120, 34), 40.0, 20.0]],
-	"vx_ter_tree": [[Vector2.ZERO, Vector2(10, 9), 0.0, 24.0], [Vector2.ZERO, Vector2(34, 30), 26.0, 18.0]]}
+	"vx_wd_mouth": [[Vector2(-80, 0), Vector2(62, 40), 0.0, 50.0], [Vector2(80, 0), Vector2(62, 40), 0.0, 50.0], [Vector2(0, -2), Vector2(120, 34), 40.0, 20.0]]}
 
 func _init(scene):
 	super(scene)
@@ -383,6 +383,8 @@ func build():
 
 func _cast_prop(by: Dictionary, pr: Array):
 	var nm: String = pr[0]
+	if Flora.shade_of(self, by, nm, pr[1], pr[3]):
+		return
 	for k in WCAST:
 		if nm.begins_with(k):
 			for c in WCAST[k]:
@@ -401,7 +403,7 @@ func draw(v):
 
 func shade(ci: CanvasItem):
 	super.shade(ci)
-	var col: Color = GLINT.get(str(sc.map.get("style", "")), Color(0, 0, 0, 0))
+	var col: Color = sc.map.land.get("glint", GLINT.get(str(sc.map.get("style", "")), Color(0, 0, 0, 0)))
 	if col.a <= 0.0:
 		return
 	var runs: Array = sc.map.gullies

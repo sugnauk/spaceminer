@@ -7,7 +7,8 @@ extends SceneTree
 ## and x, y are deck tiles; add "home" to the hull (skiff+home) for your own
 ## hangar. claim: "own" is your own claim with every module on it, or give a
 ## site key (drywell, greenfall), or a wild site by kind and ground style
-## (camp+snow, cave+glass, ore+meadow); x and y are map tiles. zoom multiplies the on-foot zoom. Only the frames it saves are
+## (camp+snow, cave+glass, ore+meadow), or a site of a biome (biome-jungle,
+## see src/planets/biomes.gd); x and y are map tiles. zoom multiplies the on-foot zoom. Only the frames it saves are
 ## rendered, so a stop costs a few seconds on a software renderer.
 ## In a base a fifth part opens the ship editor (workshop:9:6.8:.9:edit, or
 ## a system: engine, guns, mods; a sixth turns that many ships on).
@@ -67,6 +68,12 @@ func enter():
 					g.S.current = w
 					break
 			key = g.outposts.dev_full(int(g.S.current))
+		elif key.begins_with("biome-"):
+			for one in g.sites.all():
+				if str(one.kind) != "city" and load("res://src/planets/biomes.gd").key_of(one) == key.trim_prefix("biome-"):
+					key = str(one.key)
+					break
+			g.S.current = g.sites.planet_of(g.sites.site(key))
 		elif "+" in key:
 			var q := key.split("+")
 			for one in g.sites.all():

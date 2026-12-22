@@ -23,6 +23,9 @@ const Dropships := preload("res://src/planets/dropships.gd")
 const CityGen := preload("res://src/planets/city_gen.gd")
 const CityDepth := preload("res://src/planets/city_depth.gd")
 const WildDepth := preload("res://src/planets/wild_depth.gd")
+const Biomes := preload("res://src/planets/biomes.gd")
+const Flora := preload("res://src/planets/flora.gd")
+const Wildlife := preload("res://src/planets/wildlife.gd")
 const Lively := preload("res://src/art/lively.gd")
 const Terrain := preload("res://src/planets/terrain.gd")
 const ShipLayout := preload("res://src/stations/ship_layout.gd")
@@ -88,6 +91,8 @@ var rover = null                  # your ground rover here (rover.gd, v0.84), or
 var traffic: Array = []           # v0.94 city spaceport: ships landing, parked, lifting off
 var vehicles: Array = []          # v0.94 fuel trucks and cargo crawlers on the taxiways
 var depth = null                  # cast shadows and what moves: city streets (city_depth.gd), every other site (wild_depth.gd)
+var flora = null                  # what grows here (flora.gd)
+var fauna = null                  # ... and lives here (wildlife.gd)
 var keepers: Array = []           # v0.94 shopkeepers behind the city counters
 var night := {}                   # missions play item 7: a night job's flares and sight (night_ops.gd)
 var ships: Array = []             # ... dropships coming down, sitting, lifting off (dropships.gd)
@@ -141,6 +146,8 @@ func setup(game, o := {}):
 	add_child(world)
 	map.mat_swap = g.sites.capitals.STYLE_MATS.get(str(map.get("style", "meadow")), {}) if g.get("sites") != null else {}
 	terrain = Terrain.new(map, look)
+	flora = Flora.new(self)
+	terrain.live.material.set_shader_parameter("palette", Biomes.palette(map.land))
 	world.add_child(terrain)
 	if str(map.kind) == "city":
 		depth = CityDepth.new(self)
@@ -154,6 +161,8 @@ func setup(game, o := {}):
 	vox = Voxel.new(null)
 	vox.show_behind_parent = false
 	vox.draw_fn = draw_room
+	vox.material.set_shader_parameter("palette", Biomes.palette(map.land))
+	terrain.plants = vox
 	vox.material.set_shader_parameter("sun_dir", look.sun_dir)
 	vox.material.set_shader_parameter("sun_col", look.sun_col)
 	vox.material.set_shader_parameter("sun_power", float(look.sun_power))
@@ -173,6 +182,8 @@ func setup(game, o := {}):
 	if str(map.get("district", "")) == "show":
 		vox.material.set_shader_parameter("livery_from", int(PAINT_SLOTS[0]))
 	generate()
+	flora.build()
+	fauna = Wildlife.new(self)
 	if depth != null:
 		vox.view_tan = tan(deg_to_rad(VIEW_DEG))
 		depth.build()
@@ -436,6 +447,7 @@ func site_look() -> Dictionary:
 		"anomalous": {"zenith": Color(0.08, 0.01, 0.08), "haze": Color(0.26, 0.08, 0.22), "rock_tint": Color(0.98, 0.84, 1.04)},
 	}
 	lk.merge(tints.get(str(site.get("ptype", "")), {}), true)
+	lk.merge(map.land.get("look", {}), true)
 	return lk
 
 ## v0.153 cosy lighting in the capitals (src/art/interior_light.gd): every
@@ -981,7 +993,9 @@ func step_ok(from: Vector2, to: Vector2, r: float) -> bool:
 
 ## On foot (everyone): a blizzard drags at your boots (weather.gd).
 func move(p: Vector2, step: Vector2, r: float) -> Vector2:
-	return _move(p, step * Weather.walk_mult(str(wx.kind), float(wx.strength)), r)
+	p = _move(p, step * Weather.walk_mult(str(wx.kind), float(wx.strength)), r)
+	var q: Vector2 = flora.nudge(p, r)          # round the trunks
+	return q if q == p or (not blocked(q, r) and step_ok(p, q, r)) else p
 
 func _move(p: Vector2, step: Vector2, r: float) -> Vector2:
 	var nx := p + Vector2(step.x, 0)
@@ -1031,6 +1045,7 @@ func _process(dt: float):
 	step_bullets(dt)
 	step_nades(dt)
 	step_npcs(dt)
+	fauna.step(dt)
 	if not calm:
 		_traffic_step(dt)
 	step_crew(dt)
@@ -1072,6 +1087,9 @@ func _process(dt: float):
 	sm.set_shader_parameter("cam_x", cam.x)
 	sm.set_shader_parameter("t", t)
 	vox.view_tan = vt
+	# a crown between you and the camera thins out
+	vox.xray_k = FootZoom.xray(vox.xray_k, flora.hides(player.p), dt)
+	vox.xray_p = player.p - Vector2(0, ground_lift(player.p) * vt)
 	_weather_step()
 	terrain.update(view_rect, world.scale, vt)
 	vox.queue_redraw()
@@ -1659,6 +1677,8 @@ func draw_room(v):
 	_traffic_draw(v)
 	if depth != null:
 		depth.draw(v)
+	flora.draw(v)
+	fauna.draw(v)
 	if rover != null:
 		rover.draw(v)
 	for e in enemies:
@@ -1727,6 +1747,7 @@ func _shadow(p: Vector2, r: float, a := 1.0):
 func draw_shade():
 	if depth != null:
 		depth.shade(shade)
+	fauna.shade()
 	for o in ore_nodes:
 		if visible_at(o.p, 30.0):
 			_shadow(o.p, 22.0 if o.big else 15.0, 0.7)

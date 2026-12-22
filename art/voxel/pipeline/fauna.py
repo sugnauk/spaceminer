@@ -1,0 +1,461 @@
+"""Wild animals (vx_an_*), in fine voxels (see finer.py): godot/src/planets/
+wildlife.gd moves them, godot/src/planets/biomes.gd says which live where.
+
+Run from the repo root:
+    python3 art/voxel/pipeline/fauna.py [names...] [--fast]
+
+Every animal faces +x. Walkers have `_w0`..`_w3` (a full stride), the bare
+name (standing) and `_e` (head down: grazing, pecking, basking). Flyers and
+swimmers have `_w0`..`_w3` only.
+
+| Model | What |
+|---|---|
+| antler, loper, woolback, tapir | grazers: horned forest deer, long-necked plains runner, shaggy tundra ox, striped jungle browser |
+| hopper, hopper_v2 | long-eared hopper, brown and winter white |
+| lizard, crab, beetle, snail, frog, waddler | the small ones: desert lizard, shore crab, armoured beetle, crystal snail, marsh frog, ice waddler |
+| cat, cat_v2 | city cats, ginger and black |
+| bird, bird_v2, bird_v3 | ground birds: gull, bright jungle bird, city pigeon |
+| fly_bird, _v2, _v3 | the same on the wing |
+| moth, moth_v2 | butterfly, glowing moth |
+| jelly | a drifting air jelly |
+| fish | a stream fish |
+"""
+import math
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import numpy as np  # noqa: E402
+
+from finer import V  # noqa: E402
+from nature import noise, tops  # noqa: E402
+
+TAU = math.tau
+POSES = ("", "_e", "_w0", "_w1", "_w2", "_w3")
+
+
+def stride(pose):
+    return int(pose[2]) * TAU / 4 if pose.startswith("_w") else None
+
+
+def beast(pose, L, W, H, leg, neck, head, coat, belly, dark, step=2.6, lw=0.95, hump=0.0, shag=0.0, eat=None):
+    """A four-legged animal. L, W, H: body; leg: its height off the ground;
+    neck: (forward, up); head: (length, width, height). Returns the model and
+    where the head is."""
+    m = V.Model(L + 30, W + 14, leg + H + max(8, neck[1] + 9))
+    ph = stride(pose)
+    bob = 0.0 if ph is None else 0.5 * math.cos(ph * 2)
+    X, Y, Z = m._grid()
+    zb = leg + H / 2 + bob
+    for k, (fx, fy) in enumerate(((1, 1), (1, -1), (-1, 1), (-1, -1))):
+        a = 0.0 if ph is None else ph + (0 if fx * fy > 0 else math.pi)
+        dx = 0.0 if ph is None else math.sin(a) * step
+        dz = 0.0 if ph is None else max(0.0, math.cos(a)) * leg * 0.22
+        hip = (fx * L * 0.34, fy * W * 0.28, zb - H * 0.1)
+        knee = (hip[0] + dx * 0.55 - fx * 0.3, hip[1], leg * 0.52 + dz)
+        foot = (hip[0] + dx, hip[1], 0.5 + dz)
+        m.bar(hip, knee, lw * 1.5, coat, r2=lw)
+        m.bar(knee, foot, lw * 0.9, dark, r2=lw * 0.8)
+    n = noise(m, 1.4, 3)
+    d = (X / (L / 2)) ** 2 + (Y / (W / 2)) ** 2 + ((Z - zb - hump * np.clip(1 - np.abs(X - L * 0.2) / (L * 0.4), 0, 1)) / (H / 2)) ** 2
+    d = np.minimum(d, ((X - L * 0.27) / (L * 0.27)) ** 2 + (Y / (W * 0.52)) ** 2 + ((Z - zb - hump) / (H * 0.56)) ** 2)
+    on = d < 1 + (n - 0.5) * shag
+    m.fill(on, coat)
+    m.fill(on & (Z < zb - H * 0.22), belly)
+    if shag:
+        m.fill(on & (n > 0.58), belly)
+        m.fill((d < 1.25) & (Z < zb - H * 0.1) & (Z > leg * 0.35) & (n > 0.4), coat)
+    s = (L * 0.40, 0, zb + H * 0.18 + hump * 0.6)
+    down = pose == "_e"
+    if down:
+        h = eat or (s[0] + abs(neck[0]) * 0.9 + neck[1] * 0.35, 0, head[2] * 0.6 + 0.6)
+    else:
+        h = (s[0] + neck[0], 0, s[2] + neck[1])
+    m.bar(s, h, H * 0.27, coat, r2=head[2] * 0.42)
+    tip = (h[0] + head[0] * (0.62 if down else 0.92), 0, h[2] - head[0] * (0.36 if down else 0.16))
+    m.bar((h[0] - 0.4, 0, h[2]), tip, head[1] * 0.5, coat, r2=head[1] * 0.33)
+    m.dot(tip[0] + 0.5, 0, tip[2], dark, head[1] * 0.3)
+    for sd in (-1, 1):
+        m.dot(h[0] + head[0] * 0.28, sd * head[1] * 0.46, h[2] + 0.6, "dark", 0.45)
+    return m, h, zb
+
+
+def antler(pose):
+    m, h, zb = beast(pose, 20, 8, 8, 10, (4.5, 7.5), (5, 3.4, 3.6), "wood_warm", "fabric_oat", "bark2")
+    X, Y, Z = m._grid()
+    for sd in (-1, 1):
+        m.bar((h[0] - 0.5, sd * 1.4, h[2] + 0.6), (h[0] - 1.6, sd * 3.2, h[2] + 1.6), 0.7, "wood_warm2")
+        a, b = (h[0], sd * 0.8, h[2] + 1.4), (h[0] - 2.4, sd * 3.6, h[2] + 5.6)
+        m.bar(a, b, 0.55, "ivory2")
+        m.bar(b, (b[0] + 1.6, b[1] + sd * 0.8, b[2] + 2.6), 0.45, "ivory")
+        m.bar(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), (h[0] + 1.6, sd * 3.0, h[2] + 4.6), 0.42, "ivory")
+    m.fill((m.g == V.M["wood_warm"]) & (Z > zb + 1.5) & (np.abs(X) < 9) & (np.mod(X * 0.9 + np.abs(Y) * 1.7, 4.0) < 0.9), "ivory2")
+    m.ellipsoid((-10.4, 0, zb + 1.5), (1.4, 1.2, 1.9), "ivory")
+    return m
+
+
+def loper(pose):
+    m, h, zb = beast(pose, 19, 7.6, 8, 15, (5.5, 15), (5.4, 3.0, 3.2), "ochre", "fabric_oat", "wood_warm2", step=4.2, eat=(15.5, 0, 6))
+    X, Y, Z = m._grid()
+    n = noise(m, 2.0, 8)
+    m.fill((m.g == V.M["ochre"]) & (n > 0.6), "rusty")
+    s = (7.6, 0, zb + 2.5)
+    for k in range(9):                                      # a mane down the neck
+        t = k / 8.0
+        m.dot(s[0] + (h[0] - s[0]) * t - 1.6, 0, s[2] + (h[2] - s[2]) * t + 1.2, "bark2", 0.8)
+    for sd in (-1, 1):
+        m.bar((h[0], sd * 0.9, h[2] + 1), (h[0] - 0.6, sd * 1.1, h[2] + 3.4), 0.45, "wood_warm2")
+        m.dot(h[0] - 0.6, sd * 1.1, h[2] + 3.6, "dark", 0.65)
+    m.bar((-9, 0, zb + 1.5), (-11.6, 0, zb - 5), 0.55, "ochre")
+    m.dot(-11.7, 0, zb - 5.6, "bark2", 1.1)
+    return m
+
+
+def woolback(pose):
+    m, h, zb = beast(pose, 24, 13, 12, 6.5, (5.5, -0.5), (6, 5.4, 5.4), "wood_warm2", "bark", "ivory2", step=2.0, lw=1.5, hump=2.6, shag=0.5)
+    for sd in (-1, 1):
+        a = (h[0], sd * 2.2, h[2] + 1.8)
+        b = (h[0] + 0.6, sd * 5.6, h[2] + 0.8)
+        m.bar(a, b, 1.0, "ivory2", r2=0.8)
+        m.bar(b, (h[0] + 3.0, sd * 6.2, h[2] + 3.8), 0.75, "ivory", r2=0.4)
+    X, Y, Z = m._grid()
+    m.fill((m.g == V.M["wood_warm2"]) & tops(m.g > 0) & (noise(m, 1.5, 6) > 0.62) & (Z > zb), "fabric_oat2")
+    return m
+
+
+def tapir(pose):
+    m, h, zb = beast(pose, 19, 9.5, 9, 6, (4.5, 1), (5.5, 4.2, 4.2), "war_gun2", "war_gun2", "war_gun2", step=1.9, lw=1.25)
+    X, Y, Z = m._grid()
+    body = m.g == V.M["war_gun2"]
+    m.fill(body & (X < 2) & (X > -8) & (Z > zb - 3), "ivory2")
+    m.fill(body & (X < 2) & (X > -8) & (Z > zb - 3) & (np.mod(X, 3.2) < 1.1), "war_gun2")
+    m.bar((h[0] + 4, 0, h[2] - 0.6), (h[0] + 6.8, 0, h[2] - 3.0), 0.9, "war_gun", r2=0.6)
+    for sd in (-1, 1):
+        m.dot(h[0] - 0.6, sd * 1.8, h[2] + 2.0, "ivory2", 0.9)
+    return m
+
+
+def hopper(pose, white=False):
+    fur, pale, dark = ("white", "helix_white", "smoke") if white else ("fabric_oat2", "ivory", "wood_warm2")
+    m = V.Model(22, 11, 17)
+    ph = stride(pose)
+    z = 0.0 if ph is None else (0, 3.4, 4.4, 1.6)[int(pose[2])]
+    reach = 0.0 if ph is None else (0, 2.6, 1.0, -1.0)[int(pose[2])]
+    low = 1.6 if pose == "_e" else 0
+    m.ellipsoid((-2.4, 0, 4.0 + z), (4.3, 3.2, 3.6), fur)
+    m.ellipsoid((1.2, 0, 3.8 + z), (3.4, 2.5, 2.7), fur)
+    m.ellipsoid((-6.4, 0, 4.2 + z), (1.3, 1.3, 1.3), "helix_white")
+    m.ellipsoid((4.8, 0, 6.4 + z - low), (2.4, 1.9, 2.0), fur)
+    m.dot(7.0, 0, 6.0 + z - low, "fabric_rust", 0.5)
+    for sd in (-1, 1):
+        m.bar((4.0, sd * 0.9, 7.8 + z - low), (2.0, sd * 1.6, 12.6 + z - low), 0.8, fur, r2=0.55)
+        m.bar((4.3, sd * 0.9, 8.4 + z - low), (2.5, sd * 1.6, 11.8 + z - low), 0.4, "fabric_rust")
+        m.dot(5.7, sd * 1.6, 7.0 + z - low, "dark", 0.5)
+        m.bar((-3.2, sd * 2.2, 3 + z), (-1.6 - reach, sd * 2.5, 0.6 + z * 0.4), 1.1, fur, r2=0.8)
+        m.bar((2.0, sd * 1.4, 3 + z), (2.8 + reach, sd * 1.4, 0.5 + z * 0.5), 0.65, pale)
+    X, Y, Z = m._grid()
+    m.fill((m.g == V.M[fur]) & (Z < 2.4 + z) & (np.abs(Y) < 1.7), pale)
+    m.fill((m.g == V.M[fur]) & tops(m.g > 0) & (noise(m, 1.2, 4) > 0.66), dark if not white else pale)
+    return m
+
+
+def lizard(pose):
+    m = V.Model(30, 14, 7)
+    ph = stride(pose) or 0.0
+    p = None
+    for k in range(25):                                     # one long S from nose to tail
+        t = k / 24.0
+        x = 9 - 21 * t
+        y = math.sin(t * 6 - ph) * (0.4 + 1.8 * t)
+        r = 1.5 if t < 0.12 else (1.95 * math.sin(math.pi * min(1, 0.25 + t * 1.2)) + 0.35 if t < 0.62 else 1.35 * (1 - t) / 0.38 + 0.3)
+        q = (x, y, 1.6 + (0.9 if pose == "_e" and t < 0.25 else 0))
+        if p:
+            m.bar(p, q, r, "teal2" if k % 4 < 2 else "ochre", r2=r)
+        p = q
+    for k, (x, sd) in enumerate(((5, 1), (5, -1), (-1.5, 1), (-1.5, -1))):
+        a = math.sin(ph + (0 if k in (0, 3) else math.pi)) * 1.6
+        m.bar((x, sd * 1.2, 1.4), (x + a * 0.6, sd * 3.6, 1.6), 0.6, "ochre")
+        m.bar((x + a * 0.6, sd * 3.6, 1.6), (x + a + 0.8, sd * 4.6, 0.4), 0.5, "ochre2")
+    for sd in (-1, 1):
+        m.dot(8.6, sd * 1.2, 2.9, "dark", 0.5)
+    for k in range(8):
+        m.dot(5.5 - k * 1.6, math.sin((3.5 + k * 1.6) / 21 * 6 - ph) * 0.8, 3.4, "war_red", 0.5)
+    return m
+
+
+def crab(pose):
+    m = V.Model(20, 24, 9)
+    ph = stride(pose)
+    m.ellipsoid((0, 0, 3.4), (4.4, 6.0, 2.4), "fabric_rust")
+    m.ellipsoid((-0.6, 0, 4.6), (3.0, 4.2, 1.6), "rust")
+    X, Y, Z = m._grid()
+    m.fill((m.g > 0) & (Z < 2.6), "ivory2")
+    m.fill(tops(m.g > 0) & (noise(m, 0.9, 3) > 0.68), "ivory")
+    for sd in (-1, 1):
+        for k in range(3):
+            a = 0 if ph is None else math.sin(ph + k * 2.1 + (sd > 0) * math.pi) * 1.3
+            x = 1.4 - k * 2.0
+            m.bar((x, sd * 4.8, 3.2), (x + a * 0.5, sd * 8.0, 4.6), 0.6, "rust")
+            m.bar((x + a * 0.5, sd * 8.0, 4.6), (x + a, sd * 10.4, 0.3), 0.55, "fabric_rust", r2=0.36)
+        up = 2.4 if pose == "_e" else 0
+        m.bar((3, sd * 4.6, 3.2), (6.2, sd * 6.2, 3.6 + up * 0.5), 0.8, "rust")
+        m.ellipsoid((7.4, sd * 5.0, 3.8 + up), (2.2, 1.5, 1.5), "fabric_rust")
+        m.box(8.0, sd * 5.0 - 0.3, 3.4 + up, 10, sd * 5.0 + 0.3, 4.4 + up, 0)
+        m.bar((3.6, sd * 1.4, 4.4), (4.4, sd * 1.6, 6.8), 0.4, "rust")
+        m.dot(4.5, sd * 1.6, 7.0, "dark", 0.7)
+    return m
+
+
+def beetle(pose):
+    m = V.Model(26, 19, 11)
+    ph = stride(pose)
+    X, Y, Z = m._grid()
+    n = noise(m, 1.3, 5)
+    d = (X / 8.4) ** 2 + (Y / 5.6) ** 2 + ((Z - 2.6) / 5.8) ** 2
+    on = (d < 1) & (Z > 1.8)
+    m.fill(on, "opt_iron")
+    m.fill(on & (n > 0.55), "opt_iron2")
+    m.fill(on & (np.mod(X + np.abs(Y) * 0.6 + 20, 3.4) < 0.7), "rusty")
+    m.fill(on & (np.abs(Y) < 0.4), "ember")
+    m.ellipsoid((9.0, 0, 3.4), (2.6, 3.0, 2.0), "opt_iron2")
+    dz = -1.0 if pose == "_e" else 0.0
+    m.bar((10.6, 0, 3.6), (13, 0, 7.0 + dz * 3), 0.7, "copper", r2=0.4)
+    for sd in (-1, 1):
+        m.dot(10.6, sd * 1.8, 4.4, "lamp_amber", 0.5)
+        m.bar((10.8, sd * 1.2, 2.6), (12.8, sd * 0.6, 1.8), 0.55, "copper")
+        for k in range(3):
+            a = 0 if ph is None else math.sin(ph + k * math.pi + (sd > 0) * math.pi) * 1.5
+            x = 4.8 - k * 4.6
+            m.bar((x, sd * 4.4, 2.6), (x + a * 0.5, sd * 7.0, 3.8), 0.7, "war_gun")
+            m.bar((x + a * 0.5, sd * 7.0, 3.8), (x + a, sd * 8.6, 0.3), 0.6, "war_gun2", r2=0.4)
+    return m
+
+
+def snail(pose):
+    m = V.Model(28, 14, 17)
+    ph = stride(pose) or 0.0
+    X, Y, Z = m._grid()
+    s = 0.8 * math.sin(ph)
+    q = (np.abs(X + 0.5) / (10.0 + s)) ** 2 + (Y / 3.0) ** 2
+    foot = (q < 1) & (Z < 2.4 - 1.6 * q)
+    m.fill(foot, "helix_white2")
+    m.fill(foot & (Z < 0.8), "teal")
+    lo = 3 if pose == "_e" else 0
+    m.bar((7, 0, 1.6), (10.0, 0, 4.0 - lo * 0.4), 1.6, "helix_white2", r2=1.3)
+    for sd in (-1, 1):
+        m.bar((10, sd * 0.8, 4.6 - lo * 0.4), (11.8, sd * 1.7, 8.2 - lo), 0.4, "helix_white2")
+        m.dot(11.9, sd * 1.7, 8.5 - lo, "teal_glow", 0.7)
+    r = np.hypot(X + 1.6, Z - 6.8)
+    a = np.arctan2(Z - 6.8, X + 1.6)
+    on = (r < 6.0) & (np.abs(Y) < 3.9 * np.sqrt(np.clip(1 - (r / 6.2) ** 2, 0, 1)) + 0.4) & (Z > 1.2)
+    m.fill(on, "umbra_violet")
+    m.fill(on & (np.mod(r - a * 0.75, 2.4) < 0.8), "helix_cyan")
+    for k in range(6):                                      # crystals grown on its shell
+        b = 0.5 + k * 0.42
+        p = np.array((-1.6 + math.cos(b) * 5.4, (-1) ** k * 1.1, 6.8 + math.sin(b) * 5.4))
+        m.bar(p, p + np.array((math.cos(b), 0, math.sin(b))) * (2.2 + k % 2), 0.9, "blue2", r2=0.36)
+    return m
+
+
+def frog(pose):
+    m = V.Model(18, 15, 13)
+    k = int(pose[2]) if pose.startswith("_w") else 0
+    z = (0, 3.0, 4.2, 1.6)[k]
+    out = (0, 1, 1, 0)[k]
+    m.ellipsoid((-0.8, 0, 3.2 + z), (4.6, 3.4, 2.6), "atlas_green")
+    m.ellipsoid((3.2, 0, 4.0 + z), (2.8, 3.0, 2.0), "atlas_green")
+    X, Y, Z = m._grid()
+    m.fill((m.g > 0) & (Z < 2.8 + z), "atlas_cream")
+    if pose == "_e":
+        m.ellipsoid((4.6, 0, 2.6), (1.8, 2.2, 1.8), "atlas_cream")
+    for i in range(7):
+        m.dot(-4 + i * 1.2, (i % 3 - 1) * 1.8, 5.4 + z, "corv_gold", 0.7)
+    for sd in (-1, 1):
+        m.ellipsoid((3.8, sd * 1.9, 6.0 + z), (1.1, 1.0, 1.1), "atlas_green2")
+        m.dot(4.6, sd * 2.2, 6.3 + z, "corv_gold", 0.5)
+        if out:
+            m.bar((-3, sd * 2.6, 2.6 + z), (-7.4, sd * 4.0, 1.6 + z * 0.6), 0.9, "atlas_green2", r2=0.6)
+        else:
+            m.bar((-3, sd * 2.8, 2.6 + z), (0.2, sd * 5.0, 1.4 + z), 1.1, "atlas_green2")
+            m.bar((0.2, sd * 5.0, 1.2 + z), (-2.4, sd * 5.8, 0.5 + z), 0.7, "atlas_green2")
+        m.bar((2.8, sd * 2.4, 2.6 + z), (4.4 + out, sd * 3.6, 0.5 + z * 0.7), 0.65, "atlas_green2")
+    return m
+
+
+def waddler(pose):
+    m = V.Model(15, 17, 19)
+    ph = stride(pose)
+    s = 0 if ph is None else math.sin(ph)
+    X, Y, Z = m._grid()
+    ry = Y - s * 0.10 * Z
+    m.fill((X / 4.0) ** 2 + (ry / 4.3) ** 2 + ((Z - 7.4) / 6.8) ** 2 < 1, "corv_navy2")
+    m.fill(((X - 1.4) / 3.3) ** 2 + (ry / 3.3) ** 2 + ((Z - 6.8) / 5.8) ** 2 < 1, "white")
+    hy = s * 1.4
+    lo = 1.2 if pose == "_e" else 0
+    m.ellipsoid((0.9 + lo, hy, 14.6 - lo), (2.7, 2.6, 2.5), "corv_navy2")
+    m.bar((3, hy, 14.2 - lo), (5.6 + lo, hy, 13.6 - lo * 1.8), 0.8, "opt_yellow", r2=0.4)
+    for sd in (-1, 1):
+        m.dot(2.6 + lo, hy + sd * 1.7, 15.2 - lo, "white", 0.8)
+        m.dot(3.0 + lo, hy + sd * 1.8, 15.3 - lo, "dark", 0.4)
+        m.dot(1.4, sd * 3.6 + s, 12, "corv_gold", 0.9)
+        m.bar((0, sd * 3.8 + s * 0.8, 10.6), (-0.8 + s * sd, sd * (6.0 + (1 if ph is not None else 0)), 5), 1.0, "corv_navy", r2=0.6)
+        m.bar((0.4, sd * 1.9, 0.6 + max(0, s * sd) * 1.2), (2.9, sd * 2.2, 0.5 + max(0, s * sd) * 1.2), 1.0, "opt_yellow")
+    return m
+
+
+def cat(pose, black=False):
+    coat, pale, mark = ("umbra_black", "smoke_dark", "smoke_dark") if black else ("rust", "ivory", "rust2")
+    m, h, zb = beast(pose, 12.5, 5.0, 4.8, 4.6, (2.6, 2.6), (2.0, 3.4, 3.4), coat, coat, pale, step=1.8, lw=0.72)
+    X, Y, Z = m._grid()
+    m.ellipsoid((h[0] + 0.4, 0, h[2] + 0.4), (2.1, 2.1, 1.9), coat)
+    for sd in (-1, 1):
+        m.bar((h[0] - 0.2, sd * 1.3, h[2] + 1.6), (h[0] - 0.4, sd * 1.6, h[2] + 3.6), 0.85, coat, r2=0.36)
+        m.dot(h[0] + 2.1, sd * 1.0, h[2] + 0.8, "lamp_green" if black else "lamp_amber", 0.42)
+    m.fill((m.g == V.M[coat]) & (np.mod(X, 2.6) < 0.8) & (Z > zb), mark)
+    ph = stride(pose) or 0.0
+    p = (-6, 0, zb + 1)
+    for k in range(1, 9):
+        t = k / 8.0
+        q = (-6 - 4.5 * math.sin(t * 1.9), math.sin(ph + t * 3) * 1.4 * t, zb + 1 + 6.5 * t * t)
+        m.bar(p, q, 0.75, coat if k % 3 else mark)
+        p = q
+    m.dot(p[0], p[1], p[2], pale, 0.8)
+    return m
+
+
+BIRDS = [("white", "steel", "opt_yellow", "white"), ("helix_cyan", "war_red", "corv_gold", "blue"), ("bare_metal", "opt_iron", "fabric_rust", "teal2")]
+
+
+def bird(pose, v):
+    body, wing, beak, neck = BIRDS[v]
+    m = V.Model(16, 9, 12)
+    ph = stride(pose)
+    s = 0 if ph is None else math.sin(ph)
+    m.ellipsoid((-0.4, 0, 4.8), (3.8, 2.3, 2.2), body)
+    m.bar((-3, 0, 5), (-7.0, 0, 5.4 if v != 1 else 4.0), 1.2, wing, r2=0.7)
+    for sd in (-1, 1):
+        m.ellipsoid((-1.0, sd * 1.9, 5.2), (3.2, 0.9, 1.6), wing)
+        m.bar((0, sd * 1.0, 3), (sd * s * 1.4, sd * 1.0, 0.3), 0.4, beak)
+        m.bar((sd * s * 1.4, sd * 1.0, 0.3), (sd * s * 1.4 + 1.2, sd * 1.0, 0.3), 0.4, beak)
+    nod = 0 if ph is None else math.cos(ph * 2) * 0.7
+    h = (4.6, 0, 1.9) if pose == "_e" else (3.2 + nod, 0, 8.2)
+    m.bar((2.2, 0, 5.4), h, 1.3, neck, r2=1.1)
+    m.ellipsoid(h, (1.7, 1.5, 1.5), body)
+    m.bar((h[0] + 1.2, 0, h[2] - 0.1), (h[0] + 3.2, 0, h[2] - 0.6), 0.55, beak, r2=0.36)
+    for sd in (-1, 1):
+        m.dot(h[0] + 0.7, sd * 1.2, h[2] + 0.5, "dark", 0.42)
+    return m
+
+
+def fly_bird(pose, v):
+    body, wing, beak, neck = BIRDS[v]
+    m = V.Model(15, 26, 13)
+    X, Y, Z = m._grid()
+    up = (5.0, 1.0, -4.0, 0.5)[int(pose[2])]
+    z0 = 6.0
+    m.ellipsoid((0, 0, z0), (4.2, 1.7, 1.6), body)
+    m.bar((2.6, 0, z0 + 0.3), (4.9, 0, z0 + 0.7), 1.2, neck, r2=1.1)
+    m.bar((5.4, 0, z0 + 0.6), (7.0, 0, z0 + 0.3), 0.5, beak, r2=0.36)
+    m.fill((X < -3) & (X > -6.8) & (np.abs(Y) < (-X - 2) * 0.45) & (np.abs(Z - z0) < 0.5), wing)
+    a = np.abs(Y) / 11.8
+    z = z0 + 0.7 + up * a ** 1.4 - np.maximum(0, a - 0.5) * (1.2 if up > 0 else -1.0)
+    lead = 1.9 - 2.2 * np.maximum(0, a - 0.4)
+    on = (a < 1) & (X < lead) & (X > lead - 4.0 * (1 - a * 0.55)) & (np.abs(Z - z) < 0.62)
+    m.fill(on, body)
+    m.fill(on & (X < lead - 1.6), wing)
+    m.fill(on & (a > 0.84), "dark" if v != 1 else "corv_gold")
+    m.soft = False
+    return m
+
+
+def moth(pose, v):
+    wing, spot, glow = (("fabric_rust", "corv_gold", "ivory") if v == 0 else ("cyan_dim", "helix_cyan", "cyan"))
+    m = V.Model(9, 12, 9)
+    X, Y, Z = m._grid()
+    ang = (1.15, 0.35, -0.45, 0.35)[int(pose[2])]
+    m.bar((-1.6, 0, 4), (1.6, 0, 4), 0.55, "dark")
+    u = np.abs(Y) * math.cos(ang) + (Z - 4.2) * math.sin(ang)
+    w = -np.abs(Y) * math.sin(ang) + (Z - 4.2) * math.cos(ang)
+    fore = ((X - 0.9) / 1.9) ** 2 + ((u - 2.6) / 2.5) ** 2 < 1
+    hind = ((X + 1.5) / 1.6) ** 2 + ((u - 1.9) / 1.9) ** 2 < 1
+    on = (fore | hind) & (np.abs(w) < 0.4) & (u > 0)
+    m.fill(on, wing)
+    m.fill(on & hind & ~fore, spot)
+    m.fill(on & (((X - 1.0) ** 2 + (u - 3.2) ** 2) < 0.6), glow)
+    m.soft = False
+    return m
+
+
+def jelly(pose):
+    m = V.Model(18, 18, 26)
+    X, Y, Z = m._grid()
+    k = int(pose[2])
+    sq = (1.0, 0.86, 0.78, 0.92)[k]
+    R, H, zc = 7.6 * sq, 6.2 / sq ** 0.6, 15.5
+    q = np.hypot(X, Y)
+    a = np.arctan2(Y, X)
+    bell = ((q / R) ** 2 + ((Z - zc) / H) ** 2 < 1) & (Z > zc - 0.6)
+    core = ((q / (R * 0.74)) ** 2 + ((Z - zc) / (H * 0.72)) ** 2 < 1)
+    m.fill(bell & ~core, "umbra_violet")
+    m.fill(bell & ~core & (np.cos(a * 8) > 0.55), "helix_cyan")
+    m.fill(bell & (Z > zc + H * 0.78), "helix_cyan")
+    m.ellipsoid((0, 0, zc + 0.6), (2.4, 2.4, 2.0), "cyan_dim")
+    for i in range(8):
+        b = i * TAU / 8
+        x, y = math.cos(b) * R * 0.88, math.sin(b) * R * 0.88
+        p = (x, y, zc)
+        for j in range(1, 8):
+            t = j / 7.0
+            e = (x * (1 - 0.3 * t) + math.sin(t * 5 + k * TAU / 4 + i) * 1.0 * t, y * (1 - 0.3 * t), zc - (12 if i % 2 else 8) * t)
+            m.bar(p, e, 0.45, "umbra_violet" if j < 4 else "helix_cyan")
+            p = e
+        m.dot(p[0], p[1], p[2], "cyan", 0.55)
+    return m
+
+
+def fish(pose):
+    m = V.Model(18, 9, 5)
+    X, Y, Z = m._grid()
+    ph = stride(pose)
+    c = np.sin(ph - X * 0.42) * np.clip((4 - X) * 0.14, 0, 1.6)
+    w = np.where(X > -5, 2.0 * np.sqrt(np.clip(1 - ((X - 1.2) / 6.6) ** 2, 0, 1)), (-X - 4) * 0.75)
+    on = (np.abs(Y - c) < w) & (X > -7.8) & (np.abs(Z - 2) < np.where(X > -5, 1.6, 0.6))
+    m.fill(on, "heat_blue")
+    m.fill(on & (np.abs(Y - c) < w * 0.45), "steel")
+    m.fill(on & (X < -5), "fabric_rust")
+    for sd in (-1, 1):
+        m.fill((np.abs(X - 1.5 + np.abs(Y) * 0.6) < 0.9) & (sd * Y > 1.2) & (sd * Y < 3.6) & (np.abs(Z - 1.8) < 0.4), "fabric_rust")
+    m.soft = False
+    return m
+
+
+WALK, FLAP = POSES, POSES[2:]
+MODELS = {
+    "antler": (antler, WALK), "loper": (loper, WALK), "woolback": (woolback, WALK), "tapir": (tapir, WALK),
+    "hopper": (hopper, WALK), "hopper_v2": (lambda p: hopper(p, True), WALK),
+    "lizard": (lizard, WALK), "crab": (crab, WALK), "beetle": (beetle, WALK), "snail": (snail, WALK), "frog": (frog, WALK), "waddler": (waddler, WALK),
+    "cat": (cat, WALK), "cat_v2": (lambda p: cat(p, True), WALK),
+    "moth": (lambda p: moth(p, 0), FLAP), "moth_v2": (lambda p: moth(p, 1), FLAP), "jelly": (jelly, FLAP), "fish": (fish, FLAP),
+}
+for _v in range(3):
+    _t = "_v%d" % (_v + 1) if _v else ""
+    MODELS["bird" + _t] = (lambda p, v=_v: bird(p, v), WALK)
+    MODELS["fly_bird" + _t] = (lambda p, v=_v: fly_bird(p, v), FLAP)
+
+
+def main():
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    kw = dict(blend="--fast" not in sys.argv, preview="--fast" not in sys.argv)
+    for n, (make, poses) in MODELS.items():
+        if args and n not in args:
+            continue
+        for pose in poses:
+            m = make(pose)
+            m.extra["true_shade"] = True
+            m.export("vx_an_" + n + pose, **kw)
+        print(n, m.g.shape)
+
+
+if __name__ == "__main__":
+    main()

@@ -64,6 +64,12 @@ const LEVEL_WILD := 14.0         # terraces outside the cities
 static func wild_depth():
 	return load("res://src/planets/wild_depth.gd")
 
+static func flora():
+	return load("res://src/planets/flora.gd")
+
+static func biomes():
+	return load("res://src/planets/biomes.gd")
+
 ## Pad sizes in tiles (ships stand on them at true scale, ship_layout.gd).
 const PAD := 15
 const PAD_L := 24
@@ -96,6 +102,9 @@ static func generate(site: Dictionary) -> Dictionary:
 	var m := {"w": W, "h": H, "district": str(site.get("district", "port")), "biome": biome_of(site), "style": style_of(site), "shops": bool(site.get("shops", false)), "kind": str(site.get("kind", "outpost")), "pads": [], "npc_zones": [], "props": [], "solids": [],
 		"covers": [], "kiosks": [], "ore": [], "salvage": [], "lamps": [], "rooms": [], "foes": [], "crates": [], "npcs": [],
 		"survivors": [], "boss_p": Vector2.ZERO, "stamps": []}
+	m.land = biomes().of(site)
+	if str(m.kind) != "city":
+		m.style = str(m.land.get("style", m.style))
 	var lv := PackedByteArray()
 	lv.resize(W * H)
 	var ramp := PackedByteArray()
@@ -121,6 +130,9 @@ static func generate(site: Dictionary) -> Dictionary:
 	_scatter(m, site, rng)
 	if str(m.kind) != "city":
 		wild_depth().stand(m, site)
+		flora().grow(m, site)
+	else:
+		flora().greens(m, site, city_gen().keep_clear(m))
 	return m
 
 # ------------------------------------------------------------------ access

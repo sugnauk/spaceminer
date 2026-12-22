@@ -452,6 +452,8 @@ func build():
 	for st in sc.stands:
 		_cast(by, st.p, (st.solid as Rect2).size, 0.0, 22.0)
 	_cast_walls(by)
+	if sc.flora != null:
+		sc.flora.cast(self, by)
 	for c in by:
 		var ci := Node2D.new()
 		var b: Array = by[c]
@@ -466,6 +468,8 @@ func _cast_prop(by: Dictionary, pr: Array):
 	var nm: String = pr[0]
 	var z: float = pr[7] if pr.size() > 7 else 0.0
 	var k: float = pr[3]
+	if load("res://src/planets/flora.gd").shade_of(self, by, nm, pr[1], k, z):
+		return
 	if CAST.has(nm):
 		for c in CAST[nm]:
 			_cast(by, pr[1] + (c[0] as Vector2) * k, (c[1] as Vector2) * k, z + float(c[2]) * k, float(c[3]) * k)

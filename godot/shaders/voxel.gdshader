@@ -187,6 +187,14 @@ float hgt_cut(sampler2D tex, ivec2 c, ivec2 size, float cutz) {
 }
 
 void fragment() {
+	if (vcol.b < 0.001) {
+		// a picture of a model, already lit (voxel.gd put_picture()): only the
+		// see-through patch round the player is worked out here. vcol.r: it
+		// stands in front of them.
+		COLOR = texture(TEXTURE, UV);
+		vec2 off = (room_pos - (xray_p - vec2(0.0, xray_head * view_tan))) * vec2(1.0, inversesqrt(1.0 + view_tan * view_tan));
+		COLOR.a *= mix(1.0, xray_min, (1.0 - smoothstep(xray_r * 0.55, xray_r, length(off))) * vcol.r * xray_k);
+	} else {        // not indented further: everything below is the model's own ray march
 	ivec2 tsize = textureSize(TEXTURE, 0);
 	float flash = (1.0 - vcol.a) * 2.0;
 	float zmax = max(vcol.b * 255.0, 1.0);
@@ -577,4 +585,5 @@ void fragment() {
 		alpha *= side ? 0.5 : 0.66;
 	}
 	COLOR = vec4(col, alpha);
+	}
 }

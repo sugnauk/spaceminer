@@ -1,0 +1,13 @@
+{
+ "name": "vx_an_crab_w2",
+ "voxel": 1.5,
+ "w": 42,
+ "h": 50,
+ "pad": 1,
+ "depth": 16,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5,
+ "true_shade": true
+}
