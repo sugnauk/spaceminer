@@ -1,0 +1,12 @@
+{
+ "name": "vx_sm_bed_v4",
+ "voxel": 1.5,
+ "w": 54,
+ "h": 30,
+ "pad": 1,
+ "depth": 30,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

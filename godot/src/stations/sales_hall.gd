@@ -748,7 +748,10 @@ func lift_dests() -> Array:
 	return out
 
 func station_floors() -> Array:
-	return Exchange.floors_at(g, int(g.S.current))
+	var out: Array = [{"lv": 1, "name": "MAIN DECK", "sub": "Shops · trams · docks"}]
+	for f in Exchange.floors_at(g, int(g.S.current)).slice(Exchange.BASE_FLOORS.size()):
+		out.append(f)               # an Oruun quarter up the tower
+	return out
 
 func lift_here() -> String:
 	return "SHIP SALES HALL"
@@ -766,7 +769,7 @@ func ride_to(to: int) -> bool:
 	elif to == 0:
 		leaving = ex.to_concourse({"zone": "yard", "arrive": false, "from_lift": false})
 	elif to > 0 and to < station_floors().size():
-		leaving = ex.to_concourse({"zone": "", "floor": to, "arrive": false, "from_lift": true})
+		leaving = ex.to_concourse({"zone": "", "quarter": true, "arrive": false, "from_lift": true})
 	return leaving
 
 ## A free spot for a shopper (showroom floor or mezzanine).

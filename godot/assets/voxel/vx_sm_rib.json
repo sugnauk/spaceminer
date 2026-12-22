@@ -1,0 +1,12 @@
+{
+ "name": "vx_sm_rib",
+ "voxel": 1.5,
+ "w": 12,
+ "h": 32,
+ "pad": 1,
+ "depth": 60,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

@@ -3860,6 +3860,14 @@ func _station_room():
 		return null
 	return ex.node
 
+## Gallows Rock's kind of hall (exchange.gd): four floors joined by lifts.
+func _hall():
+	if _station_room() == null:
+		return null
+	var o: Dictionary = g.exchange.node.opts.duplicate()
+	g.exchange._swap(g.exchange.DEN, o)
+	return g.exchange.node
+
 func _leave_station():
 	var ex = g.exchange
 	ex.undock()
@@ -3903,7 +3911,7 @@ func _station_at(sys_key: String):
 			return ex.node if ex.dock(q) and ex.to_concourse() else null
 	return null
 
-## The Oruun: a fifth deck at Crossroads where they live, and their people
+## The Oruun: a deck up the tower at Crossroads where they live, and their people
 ## in the crowds of friendly stations (oruun_quarter.gd, oruun.gd).
 func test_oruun_quarter():
 	var Q = preload("res://src/stations/oruun_quarter.gd")
@@ -3928,8 +3936,20 @@ func test_oruun_quarter():
 	ok(missing.is_empty(), "the Oruun have a model for every pose, in robes, work clothes, shop clothes and armour %s" % str(missing.slice(0, 3)))
 	ok(O.TORSOS.all(func(k): return g.personal.TORSO.has(k)) and O.ARMOUR.all(func(k): return preload("res://src/onfoot/suits.gd").SETS.has(k)) and O.TROUSERS.all(func(k): return g.personal.TROUSERS.has(k)), "and they buy from the same shelves as you")
 	var room = _station_at("crossroads")
-	ok(room != null and room.FLOORS.size() == 5 and room.quarter != null, "Crossroads station has a fifth deck")
-	if room == null or room.quarter == null:
+	ok(room != null and room.homes, "Crossroads station has Oruun homes up its tower")
+	if room == null or not room.homes:
+		return
+	var hall: Color = room.lamp_col
+	var below := 0
+	for n in room.crowd.npcs:
+		below += 1 if str(n.style) == "oruun" else 0
+	room.player.p = room.tower_door()
+	room.update_near()
+	ok(room.near is Dictionary and str(room.near.get("title", "")) == "TOWER LIFT", "the tower's lift goes up there")
+	room.interact()
+	room = g.exchange.node
+	ok(room.quarter != null and g.area_map.current().floors[int(g.area_map.current().fl)].id == "quarter", "you step out in the quarter, and the map follows")
+	if room.quarter == null:
 		return
 	var f: int = room.quarter.f
 	var bare: Array = []
@@ -3937,9 +3957,7 @@ func test_oruun_quarter():
 		if not room.vox.has_sprite(str(pr[0])) and not bare.has(pr[0]):
 			bare.append(pr[0])
 	ok(bare.is_empty(), "everything in the quarter has a model %s" % str(bare))
-	ok(room.lift_dests().any(func(d): return str(d.label) == "L5  ORUUN QUARTER"), "the lift lists the quarter")
-	var hall: Color = room.lamp_col
-	ok(room.ride_to(f) and room.fl == f and room.lamp_col != hall, "ride up to it: it has its own light")
+	ok(room.lamp_col != hall, "it has its own light")
 	ok(g.codex.is_unlocked("fac_oruun"), "and the codex learns of the Oruun")
 	# every venue, seat and counter can be walked to
 	var seen: Dictionary = _walk_floor(room, room.player.p)
@@ -3959,11 +3977,7 @@ func test_oruun_quarter():
 	var here := 0
 	for n in room.crowd.floors[f]:
 		here += 1 if str(n.style) == "oruun" else 0
-	var below := 0
-	for k in range(4):
-		for n in room.crowd.floors[k]:
-			below += 1 if str(n.style) == "oruun" else 0
-	ok(here * 2 > (room.crowd.floors[f] as Array).size() and here < (room.crowd.floors[f] as Array).size() and below > 0, "most people in the quarter are Oruun, with human guests, and some Oruun are on the other decks (%d here, %d below)" % [here, below])
+	ok(here * 2 > (room.crowd.floors[f] as Array).size() and here < (room.crowd.floors[f] as Array).size() and below > 0, "most people in the quarter are Oruun, with human guests, and some Oruun are down on the main deck (%d here, %d below)" % [here, below])
 	var inside := true
 	for _i in range(600):
 		room.crowd.step(0.1, f)
@@ -4017,6 +4031,9 @@ func test_oruun_quarter():
 	room.near = by_key.chime
 	room.interact()
 	ok(is_equal_approx(room.quarter.rung, room.t), "anyone may ring the Great Chime")
+	room.player.p = room.lift_front(room.hangar_lift())
+	room.leave()
+	ok(g.exchange.node.has_method("tower_door") and g.exchange.node.player.p.distance_to(g.exchange.node.tower_door()) < 1.0, "the lift takes you back down to the tower's foot")
 	_leave_station()
 	# elsewhere: friends of the Concord, no quarter, none among the Swarm
 	for q in [["concord_prime", true], ["vharr_hive", false]]:
@@ -4033,7 +4050,7 @@ func test_oruun_quarter():
 				if str(n.style) == "oruun":
 					jobs[str(n.look.get("job", "")) if n.look.has("wear") else str(n.look.role)] = true
 			ok(jobs.has("guard") == bool(q[1]) or jobs.has("crew") == bool(q[1]), "%s: Oruun at work and at leisure %s" % [q[0], str(jobs.keys())])
-			ok(other.FLOORS.size() == 4 and other.quarter == null and (n2 > 0) == bool(q[1]) and (kept > 0) == bool(q[1]), "%s: four floors, %d Oruun about, %d behind a counter" % [q[0], n2, kept])
+			ok(not other.homes and other.quarter == null and (n2 > 0) == bool(q[1]) and (kept > 0) == bool(q[1]), "%s: no quarter, %d Oruun about, %d behind a counter" % [q[0], n2, kept])
 			_leave_station()
 		else:
 			ok(false, "dock at " + str(q[0]))
@@ -4052,7 +4069,7 @@ func test_oruun_quarter():
 	g.S.current = was
 
 func test_station_floors():
-	var room = _station_room()
+	var room = _hall()
 	ok(room != null and room.has_method("ride"), "the hangar lift takes you up into the station")
 	if room == null:
 		return
@@ -4169,7 +4186,7 @@ func test_station_floors():
 	_leave_station()
 
 func test_crowds():
-	var room = _station_room()
+	var room = _hall()
 	if room == null:
 		ok(false, "station room for the crowd")
 		return
@@ -8354,14 +8371,13 @@ func test_kiosk_v28():
 	g.S.credits = 3000000.0
 	var disp = null
 	for d in sr.displays:
-		if str(d.item.kind) == "equipment" and int(d.fl) == 3:
+		if str(d.item.kind) == "equipment":
 			var inf: Dictionary = sr.items.info(d.item)
 			if str(inf.lock) == "" and not inf.get("short", false) and float(inf.price) > 0.0:
 				disp = d
 				break
 	ok(disp != null, "the shipworks has equipment on display")
 	if disp != null:
-		sr.ride(3)
 		sr.player.p = disp.p + Vector2(0, 10)
 		sr.update_near()
 		sr.panel.refresh()
@@ -8425,8 +8441,8 @@ func test_touch_foot_v28():
 	ok(g.wristlink.is_open(), "in flight the WRIST square opens the Wristlink")
 	g.wristlink.close()
 	ok(not foot.active(), "the on-foot layout sleeps in flight")
-	# the concourse
-	var room = _station_room()
+	# a hall with lifts between its floors
+	var room = _hall()
 	if room == null:
 		return
 	ok(foot.active() and not tc.active(), "on foot the foot layout takes over from the flight one")
@@ -8596,10 +8612,9 @@ func test_stage_lifts():
 		ok(room.near is Dictionary and str(room.near.kind) == "stage_lift" and int(room.near.k) == k, "standing at stage lift %d selects it" % k)
 	room.interact()
 	ok(room.modal != null and room.modal.has_method("pick"), "E opens the floor picker")
-	ok(_press(room.modal, "L3"), "the picker has a button for L3")
+	ok(_press(room.modal, "L1"), "the picker has a button for the main deck")
 	var ex_room = ex.node
-	ok(ex_room != room and ex_room.has_method("ride") and int(ex_room.fl) == 2 and ex_room.floor_of(ex_room.player.p) == 2, "riding to L3 lands you on the Outfitters floor")
-	ok(int(ex_room.opts.get("floor", -1)) == -1, "the floor choice is used once")
+	ok(ex_room != room and ex_room.has_method("tower_door") and ex_room.player.p.distance_to(ex_room.shop_entry(ex_room.Items.zone_index("yard"))) < 1.0, "riding down lands you at the shipyard on the main deck")
 	ok(g.sales_hall_enter(), "back into the sales hall")
 	ok(ex.node.ride_to(-1) and ex.in_hangar(), "and its lift can take you down to the hangar")
 	ex.node.start_launch()
