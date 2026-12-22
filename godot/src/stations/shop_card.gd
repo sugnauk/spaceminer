@@ -403,13 +403,13 @@ static func kind_tag(g, item: Dictionary, inf: Dictionary) -> String:
 		"suitset":
 			return "ARMOUR SET"
 		"legs":
-			return "SUIT LEGS"
+			return "CLOTHES" if str(inf.desc).begins_with("Clothes") else "SUIT LEGS"
 		"pack":
 			return "BACKPACK"
 		"hair":
 			return "HAIR STYLE"
 		"helmet":
-			return "HELMET"
+			return "HAT" if str(inf.desc).begins_with("A hat") else "HELMET"
 		"torso":
 			return "CLOTHES" if str(inf.desc).begins_with("Clothes") else "ARMOUR"
 		"gun", "localgun":
@@ -450,6 +450,8 @@ static func kind_tag(g, item: Dictionary, inf: Dictionary) -> String:
 			return "CATALOGUE"
 		"shipdir":
 			return "WHERE TO BUY SHIPS"
+		"chair", "rack":
+			return "CHANGE YOUR LOOK"
 		"wardrobe", "lawdesk", "fabricator", "missions", "fence":
 			return "SERVICE"
 	return ""

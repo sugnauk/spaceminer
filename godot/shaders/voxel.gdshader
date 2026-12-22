@@ -72,6 +72,10 @@ uniform float step_min = 0.0;
 // flush with the next tile, so a tiled floor gets no bevel, slope shading or
 // warm rim along every tile edge (that drew a dark grid across the floor).
 uniform bool flush_edges = false;
+// How much sun a cast shadow lets through. Shadows march the height field,
+// so anything overhanging shades all below it; the character portraits
+// raise this so a nose doesn't grey out the chin.
+uniform float shade_min = 0.25;
 // v0.153 cosy interiors (src/art/interior_light.gd): a soft light map over
 // the room in world space, painted once from every ceiling lamp, wall strip
 // and console glow, so a whole deck has pools of warm light and cool accents
@@ -286,7 +290,7 @@ void fragment() {
 			else { tmax.y += tdel.y; c.y += int(stp.y); axis = 1; }
 		}
 	}
-	if (!hit) discard;
+	if (!hit || vmat == 239) discard;         // 239: an invisible stand-in for the body under a layer (looks.py MASK)
 	if (clip_on && (float(c.x) < hit_clip.x || float(c.y) < hit_clip.y || float(c.x) >= hit_clip.z || float(c.y) >= hit_clip.w)) discard;
 
 	vec4 d = cell(TEXTURE, c, size);
@@ -472,7 +476,7 @@ void fragment() {
 		q += lt * 0.6;
 		float rise = hz + slope * 0.6 * float(i);
 		float hq = cutting ? hgt_cut(TEXTURE, ivec2(floor(q)), size, cutz) : hgt(TEXTURE, ivec2(floor(q)), size);
-		if (hq > rise + 0.05) { shadow = 0.25; break; }
+		if (hq > rise + 0.05) { shadow = shade_min; break; }
 	}
 	float lit = floor(diff * shadow * bands + 0.5) / bands;
 	float hs = 0.82 + 0.18 * clamp(hz / 12.0, 0.0, 1.0);

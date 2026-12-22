@@ -1903,14 +1903,14 @@ func test_showroom(room):
 	ok(fitted, "sidearms lie under the glass counter, big guns stand in the rack or a vitrine")
 	var suits: Array = room.displays.filter(func(d): return int(d.zone) == az and str(d.item.kind) == "suitset")
 	ok(not suits.is_empty() and suits.all(func(d): return str(d.base) == "mannequin"), "suit sets stand on mannequins")
-	for m in ["vx_sh_gunrack", "vx_sh_case", "vx_sh_case_lid", "vx_sh_counter", "vx_sh_counter_lid", "vx_sh_mannequin", "vx_sh_helmet_wall", "vx_sh_plinth", "vx_sh_ammo_wall", "vx_sh_mag_box", "vx_sh_bust", "vx_sh_barber", "vx_sh_clothes_rail", "vx_sh_med_cabinet", "vx_sh_nade_crate", "vx_sh_food_case", "vx_sh_food_fridge"]:
+	for m in ["vx_sh_gunrack", "vx_sh_case", "vx_sh_case_lid", "vx_sh_counter", "vx_sh_counter_lid", "vx_sh_mannequin", "vx_sh_helmet_wall", "vx_sh_plinth", "vx_sh_ammo_wall", "vx_sh_mag_box", "vx_sh_bust", "vx_sh_barber", "vx_sh_clothes_rail", "vx_sh_med_cabinet", "vx_sh_nade_crate", "vx_sh_food_case", "vx_sh_food_fridge", "vx_sh_barber_chair", "vx_sh_barber_pole", "vx_sh_till", "vx_sh_rack_torso", "vx_sh_rack_legs", "vx_sh_rack_helmet", "vx_sh_fold_table", "vx_sh_fitting", "vx_sh_deli", "vx_sh_deli_lid"]:
 		if not room.vox.has_sprite(m):
 			ok(false, "showroom model %s is built" % m)
 	var mag_d: Array = guns.filter(func(d): return str(d.item.kind) == "mag")
 	ok(mag_d.all(func(d): return str(d.base) == "ammo") and mag_d.size() == mini(3, g.loadout.carried_keys().size()), "the ammo wall sells magazines for the guns you carry (%d)" % mag_d.size())
 	test_mags()
 	# shops stage 4a: the rest of the outfitters floor
-	var want := {"barber": ["bust"], "helmets": ["bust"], "threads": ["dummy"], "pharmacy": ["cabinet", "crate"], "noodles": ["food"], "bar": ["food"], "rations": ["food"]}
+	var want := {"barber": ["chair"], "helmets": ["bust"], "threads": ["garments", "dummy"], "pharmacy": ["cabinet", "crate"], "noodles": ["deli"], "bar": ["deli"], "rations": ["deli"]}
 	var laid := true
 	for zid in want:
 		var zz: int = I.zone_index(zid)
@@ -1918,7 +1918,7 @@ func test_showroom(room):
 		if ds.is_empty() or not ds.all(func(d): return want[zid].has(str(d.base))):
 			laid = false
 			print("  showroom %s: %s" % [zid, str(ds.map(func(d): return str(d.base)))])
-	ok(laid, "hair and helmets stand on busts, clothes on mannequins, health shots in a cabinet, grenades in a crate and dishes on warmers")
+	ok(laid, "the barber has chairs, clothes hang on racks and mannequins, helmets on busts, health shots in a cabinet, grenades in a crate and all food at one counter")
 	# shops stages 4c and 4d: the Shipworks floor and the concourse, real parts on benches and stands
 	var SR = preload("res://src/stations/showroom.gd")
 	var ship_d: Array = []
@@ -1953,10 +1953,11 @@ func test_showroom(room):
 			ok(false, "ship part model %s is built" % k)
 	# every display has a free spot within reach to stand on
 	var all_reach := true
-	for d in guns + ship_d + room.displays.filter(func(d): return int(d.zone) == az):
+	var fz_ids: Array = SR.FITTED.map(func(z): return I.zone_index(z))
+	for d in guns + ship_d + room.displays.filter(func(d): return int(d.zone) == az or fz_ids.has(int(d.zone))):
 		var found := false
 		for k in range(48):
-			var q: Vector2 = d.p + Vector2(0, 10) + Vector2.from_angle(k * TAU / 16.0) * (8.0 + 5.0 * (k / 16))
+			var q: Vector2 = d.get("ap", d.p + Vector2(0, 10)) + Vector2.from_angle(k * TAU / 16.0) * (8.0 + 5.0 * (k / 16))
 			if not room.blocked(q, 6.0):
 				found = true
 				break

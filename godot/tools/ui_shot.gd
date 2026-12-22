@@ -6,6 +6,8 @@ extends SceneTree
 ## "hud" (flying, no window), "hud_fight" (weapons free, toasts piled up), or "set:<page>" for a settings page
 ## (audio, display, access, controls, game), "loot" for a searched body
 ## (the loot panel). "<page>@<px>" scrolls the window down first.
+## "creator:<mode>[:<tab>[:<section>[:<n>]]]" is the character screen,
+## "zone:<shop id>" a station shop's floor.
 ## Saves out_dir/<page>.png.
 
 var game: Node
@@ -56,6 +58,9 @@ func _setup():
 
 func _process(_dt: float) -> bool:
 	frame += 1
+	# software renderers take seconds a frame: only draw the last few
+	# frames before a picture
+	RenderingServer.render_loop_enabled = wait > 0 and wait <= 4
 	if frame == 40:
 		_setup()
 		return false
@@ -72,9 +77,9 @@ func _process(_dt: float) -> bool:
 				game.dropped.drop("suit:helmet:scav", 1)
 				room.player.p += Vector2(14, 6)
 		if wait == 0:
-			var nm: String = str(pages[step]).replace(":", "_")
+			var nm: String = str(pages[step]).replace(":", "_").replace("/", "_")
 			root.get_texture().get_image().save_png("%s/%s.png" % [out, nm])
-			print("saved ", nm)
+			print("saved ", nm, " ", Time.get_ticks_msec())
 			step += 1
 			if step >= pages.size():
 				OS.kill(OS.get_process_id())
@@ -129,6 +134,58 @@ func _process(_dt: float) -> bool:
 		ui.root.add_child(lp)
 
 		pass
+	elif pg.begins_with("creator:") or pg.begins_with("zone:"):
+		# creator:<mode>[:<tab>[:<section>[:<n>]]] the character screen in a
+		# station (n: pick that option); zone:<shop id> a shop's whole floor
+		var ex2 = game.exchange
+		game.smoke = true        # cut straight there, no airlock ride
+		if not ex2.inside() or ex2.in_hangar():
+			if not ex2.inside():
+				ex2.dock()
+			else:
+				ex2.to_concourse()
+			wait = 0
+			return false
+		var room2 = ex2.node
+		if room2 == null or room2.get("displays") == null:
+			wait = 0
+			return false
+		game.smoke = false
+		if room2.modal != null:
+			room2.modal.close()
+		var bits := pg.split(":")      # a clothes section is written clothes/torso
+		if bits[0] == "zone":
+			var z2: int = room2.Items.zone_index(bits[1])
+			room2.player.p = room2.shop_front(z2) + Vector2(0, -16 if room2.Items.ZONES[z2].row == "n" else 16)
+			wait = 90
+			return false
+		var cr = room2.Creator.new(game, room2, bits[1], bits[2] if bits.size() > 2 else "", (bits[3] as String).replace("/", ":") if bits.size() > 3 else "")
+		room2.open_modal(cr)
+		if bits.size() > 4:
+			cr.pick(cr.options(cr.section())[int(bits[4])])
+		wait = 24
+		return false
+	elif pg.begins_with("city:"):
+		# city:<shop id>: that shop in the first capital's market district
+		var g = game
+		if str(g.scenes.mode) != "surface":
+			g.smoke = true
+			g.S.current = g.db.capital_planet(1)
+			var st: Dictionary = g.sites.site("city_terra").duplicate()
+			st.district = "market"
+			g.scenes.switch("surface", {"key": "city_terra", "wi": int(g.S.current), "site": st, "district": "market"})
+			g.smoke = false
+			wait = 0
+			return false
+		var sf = g.scenes.mode_node
+		if sf == null or sf.get("map") == null or (sf.map as Dictionary).is_empty():
+			return false
+		var ks: Array = sf.map.kiosks.filter(func(k): return str(k.get("zone", "")) == pg.get_slice(":", 1))
+		print("shops here: ", sf.map.kiosks.map(func(k): return str(k.get("zone", ""))))
+		if not ks.is_empty():
+			sf.player.p = Vector2(ks[0].p) + Vector2(-30, 90)
+		wait = 60
+		return false
 	elif pg.begins_with("shop_"):
 		# stand at a display in a station shop: shop_<zone id>_<display n>
 		var ex = game.exchange

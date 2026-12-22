@@ -1617,7 +1617,7 @@ func interact():
 			else:
 				sleep_t = 0.0              # into bed: the lights go down (step_sleep)
 		"mirror":
-			open_modal(CharPanels.Wardrobe.new(g, self))
+			open_modal(preload("res://src/stations/creator.gd").new(g, self))
 		"range":
 			open_modal(Panels.RangeDesk.new(g, self))
 		"ore":

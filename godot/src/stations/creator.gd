@@ -1,0 +1,523 @@
+extends "res://src/stations/char_panels.gd".Base
+## The character select screen: you stand on a lit stage on the left, every
+## option is a picture of itself on the right, and picking one puts it on.
+## One screen for every place that changes how you look; what it sells and
+## the tab it opens on depend on where you are (MODES):
+##   barber   the chair at the barber's: sells hair
+##   threads  a rack at the clothes shop: sells clothes, trousers and hats
+##   armour   the armour shop's and helmet shop's catalogue: sells suits
+##   mirror   the wardrobe mirror at home: what you own
+## Armour leads: it is the first tab everywhere, as whole sets, then piece
+## by piece. Faces, beards, marks and colours are free anywhere. Something
+## you don't own is tried on first (try_on) and bought with the action bar.
+##
+## The pictures: one Voxel layer in one SubViewport draws every tile's look
+## in a grid (the sheet) and each tile shows its cell of it.
+
+const Style := preload("res://src/ui/ui_style.gd")
+const Kiosk := preload("res://src/ui/kiosk.gd")
+const Doll := preload("res://src/ui/inv_doll.gd")
+const Voxel := preload("res://src/art/voxel.gd")
+const Personal := preload("res://src/onfoot/personal.gd")
+const Suits := preload("res://src/onfoot/suits.gd")
+
+const MODES := {
+	"barber": {"title": "FADE & FLUX", "sub": "Sit back. Change as much as you like.", "tab": "hair", "col": "#d03a8a", "sells": ["hair"]},
+	"threads": {"title": "NEBULA THREADS", "sub": "Try anything on before you buy it.", "tab": "clothes", "col": "#d03a8a", "sells": ["clothes"]},
+	"armour": {"title": "SUIT CATALOGUE", "sub": "Whole sets or piece by piece. Your core decides the pack you can carry.", "tab": "armour", "col": "#c8303a", "sells": ["armour"]},
+	"mirror": {"title": "WARDROBE", "sub": "Everything you own. Shops sell more.", "tab": "armour", "col": "#d03a8a", "sells": []},
+}
+const TABS := [["armour", "Armour"], ["clothes", "Clothes"], ["hair", "Hair"], ["face", "Face"], ["detail", "Details"], ["colours", "Colours"]]
+## Tab -> its sections: [what it lists, label]. What it lists is a look
+## field, "sets", or "clothes:<slot>".
+const SECTIONS := {
+	"armour": [["sets", "Sets"], ["helmet", "Helmets"], ["torso", "Cores"], ["legs", "Legs"], ["pack", "Packs"]],
+	"clothes": [["clothes:torso", "Tops"], ["clothes:legs", "Trousers"], ["clothes:helmet", "Hats"]],
+	"hair": [["hair", "Style"], ["beard", "Beard"], ["brow", "Brows"]],
+	"face": [["head", "Face shape"], ["eyes", "Eyes"]],
+	"detail": [["mark", "Marks"], ["extra", "Extras"]],
+	"colours": [],
+}
+## Colour strips under a tab's pictures: [look field, label].
+const COLOURS := {
+	"armour": [["torso_col", "Armour colour"], ["helmet_col", "Helmet colour"]],
+	"clothes": [["torso_col", "Clothes colour"], ["helmet_col", "Hat colour"]],
+	"hair": [["hair_col", "Hair colour"]],
+	"face": [["skin", "Skin"]],
+	"detail": [["helmet_col", "Extras colour"]],
+	"colours": [["torso_col", "Armour and clothes"], ["helmet_col", "Helmet and extras"], ["suit_col", "Flight suit"], ["hair_col", "Hair"], ["skin", "Skin"]],
+}
+const CELL := 128              # sheet pixels a tile
+
+var mode := "mirror"
+var tab := "armour"
+var sect := {}                 # tab -> chosen section
+var try_on := {}               # slot -> key you don't own, shown on the stage
+var sel := {}                  # the item try_on came from {kind, key}
+var before := {}               # your look when you sat down (Undo)
+var stage                      # the character
+var back: ColorRect
+var tools: HBoxContainer
+var sheet: SubViewport
+var sheet_vox
+var cells: Array = []          # looks on the sheet
+var cell_cols := 1
+var cell_body := true
+var tiles: Array = []
+
+func _init(game, r, m := "mirror", start := "", section := ""):
+	mode = m
+	tab = start if start != "" else str(MODES[m].tab)
+	if section != "":
+		sect[tab] = section
+	before = game.personal.look().duplicate(true)
+	super(game, r)
+	panel.custom_minimum_size = Vector2(610, 0)
+	mouse_filter = Control.MOUSE_FILTER_STOP     # the room behind is out of reach
+
+func accent() -> Color:
+	return Color(str(MODES[mode].col))
+
+func icon_name() -> String:
+	return "records"
+
+func kiosk_tabs() -> Array:
+	return TABS
+
+func kiosk_tab() -> String:
+	return tab
+
+func pick_tab(id: String):
+	tab = id
+	drop_try()
+	rebuild()
+	scroll.scroll_vertical = 0
+
+func section() -> String:
+	var ss: Array = SECTIONS[tab]
+	return str(sect.get(tab, ss[0][0])) if not ss.is_empty() else ""
+
+# ------------------------------------------------------------------ stage
+
+func _build_stage():
+	back = ColorRect.new()
+	back.color = Color(0.035, 0.045, 0.07, 0.97)
+	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(back)
+	move_child(back, 0)
+	stage = Doll.new(g, Vector2(200, 300))
+	stage.hold = true
+	add_child(stage)
+	move_child(stage, 1)
+	tools = HBoxContainer.new()
+	tools.alignment = BoxContainer.ALIGNMENT_CENTER
+	tools.add_theme_constant_override("separation", 8)
+	for t in [["◄", func(): stage.spin -= PI / 4.0, "Turn left"], ["►", func(): stage.spin += PI / 4.0, "Turn right"],
+			["Face / body", func(): stage.close = 0.0 if stage.close > 0.5 else 1.0, "Move the view in or out"],
+			["Undo", undo, "Go back to how you looked when you came in"], ["Surprise me", surprise, "A random face, hair and colours from what you own"]]:
+		var b: Button = g.ui.btn(str(t[0]), t[1], false, str(t[2]), 8)
+		tools.add_child(b)
+	add_child(tools)
+
+func layout():
+	super()
+	if frame == null or not is_inside_tree() or stage == null:
+		return
+	var vs := get_viewport_rect().size
+	back.size = vs
+	stage.position = Vector2(8, 8)
+	stage.size = Vector2(maxf(120.0, frame.position.x - 16.0), vs.y - 52.0)
+	tools.reset_size()
+	tools.position = Vector2(8.0 + (stage.size.x - tools.size.x) * 0.5, vs.y - tools.size.y - 8.0)
+
+## Your look with what you're trying on.
+func shown() -> Dictionary:
+	var d: Dictionary = g.personal.look().duplicate()
+	d.merge(try_on, true)
+	if tab in ["hair", "face", "detail"]:
+		d.helmet = ""             # nothing hides your face while you work on it
+		d.pack = ""
+	if tab == "clothes":
+		d.pack = ""
+		if not try_on.has("helmet") and not g.personal.is_clothes("helmet", str(d.helmet)):
+			d.helmet = ""
+	if tab == "armour" or tab == "colours":
+		d["guns"] = g.personal.st().guns
+		d["gun"] = -1
+	return d
+
+func dress():
+	stage.look = shown()
+	stage.chair = mode == "barber" and tab in ["hair", "face", "detail"]
+	stage.close = 1.0 if tab in ["hair", "face", "detail"] else 0.0
+
+# ---------------------------------------------------------------- options
+
+func sells(kind: String) -> bool:
+	return (MODES[mode].sells as Array).has(kind) and shop() != null
+
+## The shop's stock code (prices, discounts, buying), or null at home.
+func shop():
+	if room == null:
+		return null
+	if room.get("items") is RefCounted:
+		return room.get("items")
+	return room.get("stand_items")
+
+## The options a section shows: [{slot, key, name, item ({} when free), owned}].
+func options(sc: String) -> Array:
+	var p = g.personal
+	var out: Array = []
+	if sc == "sets":
+		for k in Suits.SET_ORDER:
+			var have: bool = Suits.SLOTS.all(func(sl): return p.owns(sl, k))
+			if have or sells("armour"):
+				out.append({"slot": "sets", "key": k, "name": str(Suits.SETS[k].name), "item": {"kind": "suitset", "key": k}, "owned": have})
+		return out
+	if Personal.FACE.has(sc):
+		for k in Personal.FACE[sc]:
+			out.append({"slot": sc, "key": k, "name": str(Personal.FACE[sc][k]), "item": {}, "owned": true})
+		return out
+	var clothes := sc.begins_with("clothes:")
+	var slot := sc.trim_prefix("clothes:")
+	var kind := "hair" if slot == "hair" else ("clothes" if clothes else "armour")
+	var cat: Dictionary = p.catalogue(slot)
+	for k in cat:
+		if k != "" and slot != "hair" and p.is_clothes(slot, k) != clothes:
+			continue
+		var own: bool = p.owns(slot, k)
+		# old and cosmetic pieces outside the suit range only show once owned
+		if not own and (not sells(kind) or bool(cat[k].get("rare", false)) or bool(cat[k].get("starter", false)) or (kind == "armour" and not cat[k].get("suit", false) and slot != "helmet")
+				or (kind == "armour" and slot == "torso" and Suits.LEGACY_TORSO.has(k))):
+			continue
+		var nm := str(cat[k].name)
+		if k == "" and slot != "hair":
+			nm = "Take off"
+		out.append({"slot": slot, "key": k, "name": nm, "item": {"kind": slot, "key": k}, "owned": own})
+	return out
+
+func worn(o: Dictionary) -> bool:
+	var lk: Dictionary = g.personal.look()
+	if str(o.slot) == "sets":
+		return Suits.SLOTS.all(func(sl): return str(lk.get(sl, "")) == str(o.key))
+	if Personal.FACE.has(o.slot):
+		return Personal.face_of(lk, str(o.slot)) == str(o.key)
+	return str(lk.get(o.slot, "")) == str(o.key)
+
+func picked(o: Dictionary) -> bool:
+	return not sel.is_empty() and not (o.item as Dictionary).is_empty() and str(sel.kind) == str(o.item.kind) and str(sel.key) == str(o.key)
+
+## Put an option on, or try it on when it isn't yours yet.
+func pick(o: Dictionary):
+	var p = g.personal
+	drop_try()
+	g.audio.play("tick", Vector2.ZERO)
+	if Personal.FACE.has(o.slot):
+		p.look()[o.slot] = str(o.key)
+	elif bool(o.owned):
+		if str(o.slot) == "sets":
+			for sl in ["torso", "legs", "helmet"]:
+				p.wear(sl, str(o.key))
+		else:
+			p.wear(str(o.slot), str(o.key))
+	else:
+		sel = (o.item as Dictionary).duplicate()
+		if str(o.slot) == "sets":
+			for sl in Suits.SLOTS:
+				try_on[sl] = str(o.key)
+		else:
+			try_on[str(o.slot)] = str(o.key)
+	rebuild()
+
+func drop_try():
+	try_on = {}
+	sel = {}
+
+## Buy what you're trying on and wear it. It always goes on you here,
+## whatever the shop card's delivery choice says.
+func buy():
+	var it = shop()
+	if it == null or sel.is_empty():
+		return
+	var d: Dictionary = sel
+	var pref: String = it.dest_pref()
+	it.set_dest("you")
+	var ok: bool = it.buy(d)
+	it.set_dest(pref)
+	if not ok:
+		g.audio.play("tick", Vector2.ZERO)
+		return
+	g.audio.play("purchase", Vector2.ZERO, -4.0)
+	drop_try()
+	rebuild()
+
+## Back to the look you came in with. Things you bought stay yours.
+func undo():
+	drop_try()
+	var p = g.personal
+	var lk: Dictionary = p.look()
+	for k in before:
+		if not k in ["torso", "legs", "pack", "helmet"]:
+			lk[k] = before[k]
+	for sl in ["torso", "legs", "helmet", "pack"]:
+		p.wear(sl, str(before.get(sl, "")))
+	g.audio.play("tick", Vector2.ZERO)
+	rebuild()
+
+func surprise():
+	drop_try()
+	var lk: Dictionary = g.personal.look()
+	for f in Personal.FACE:
+		var ks: Array = Personal.FACE[f].keys()
+		# marks and extras stay the exception
+		lk[f] = ks[randi() % ks.size()] if not f in ["mark", "extra"] or randf() < 0.35 else ""
+	var hs: Array = g.personal.st().owned.get("hair", [""])
+	lk.hair = str(hs[randi() % hs.size()])
+	lk.skin = randi() % Personal.SKINS.size()
+	lk.hair_col = randi() % Personal.HAIR_COLOURS.size()
+	g.audio.play("tick", Vector2.ZERO)
+	rebuild()
+
+# ------------------------------------------------------------------ build
+
+func rebuild():
+	if stage == null:
+		_build_stage()
+	clear()
+	heading(str(MODES[mode].title), str(MODES[mode].sub))
+	g.personal.apply_tints(room.vox if room != null and room.get("vox") != null else stage.vox)
+	dress()
+	tiles = []
+	var ss: Array = SECTIONS[tab]
+	if ss.size() > 1:
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 4)
+		for s in ss:
+			var id: String = str(s[0])
+			var b: Button = g.ui.btn(str(s[1]), func():
+				sect[tab] = id
+				drop_try()
+				rebuild(), false, "", 8)
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var on := id == section()
+			b.add_theme_stylebox_override("normal", Kiosk.bar("sel" if on else "line", accent()))
+			b.add_theme_stylebox_override("hover", Kiosk.bar("sel", accent()))
+			h.add_child(b)
+		box.add_child(h)
+	if section() != "":
+		var os := options(section())
+		if os.filter(func(o): return str(o.key) != "").is_empty():
+			box.add_child(para("You don't own any suits yet. The armour shop sells them, and people you beat drop them." if tab == "armour" else "Nothing here yet. The clothes shop sells these.", g.ui.C_DIM))
+		else:
+			_tiles(os)
+	for c in COLOURS[tab]:
+		_swatches(str(c[0]), str(c[1]))
+	if tab in ["armour", "colours"]:
+		var bare: bool = bool(g.personal.look().get("bare", false))
+		box.add_child(g.ui.btn("Helmet indoors: %s" % ("off" if bare else "on"), func():
+			g.personal.look()["bare"] = not bare
+			rebuild(), false, "Off: you go bareheaded on stations, at home and aboard your ship. It still counts, and it goes back on outside.", 8))
+	if tab == "armour":
+		stats(stat_rows(), "WITH THIS ON" if not try_on.is_empty() else "WEARING")
+	_buy_bar()
+
+func _buy_bar():
+	if sel.is_empty():
+		return
+	var it = shop()
+	var inf: Dictionary = it.info(sel)
+	var kids: Array = [Kiosk.caps(g, str(inf.name).to_upper(), Style.WHITE), para(str(inf.desc), g.ui.C_TEXT)]
+	actions.add_child(plate(accent(), kids))
+	var price := float(inf.price)
+	var lock := str(inf.lock)
+	if lock == "" and float(g.S.credits) < price:
+		lock = "You have %s CR" % g.fmt(float(g.S.credits))
+	action("Buy and wear: %s CR" % g.fmt(price), buy, lock != "", lock)
+
+## Your on-foot numbers with what's on the stage, against what you wear.
+func stat_rows() -> Array:
+	var now := _numbers(g.personal.look())
+	var then := _numbers(shown())
+	var rows: Array = []
+	for i in range(now.size()):
+		var d: float = float(then[i][1]) - float(now[i][1])
+		var u: String = str(now[i][2])
+		rows.append([now[i][0], "%d%s" % [int(round(then[i][1])), u], "" if absf(d) < 0.5 else "%+d%s" % [int(round(d)), u], d > 0.0])
+	return rows
+
+func _numbers(lk: Dictionary) -> Array:
+	var p = g.personal
+	var real: Dictionary = p.st().look
+	p.st().look = lk
+	var out := [["Health", p.max_hp(), ""], ["Armour", p.armour_cut() * 100.0, "%"], ["Shield", p.max_shield(), ""],
+		["Speed", p.suit_speed() * 100.0, "%"], ["Pack slots", float(p.pack_slots()), ""]]
+	p.st().look = real
+	return out
+
+# ----------------------------------------------------------------- colour
+
+static func palette(field: String) -> Array:
+	return {"skin": Personal.SKINS, "hair_col": Personal.HAIR_COLOURS}.get(field, Personal.COLOURS)
+
+func _swatches(field: String, label: String):
+	box.add_child(Kiosk.caps(g, label.to_upper(), accent().lightened(0.35)))
+	var h := HFlowContainer.new()
+	h.add_theme_constant_override("h_separation", 4)
+	h.add_theme_constant_override("v_separation", 4)
+	var cols := palette(field)
+	var cur := posmod(int(g.personal.look().get(field, 0)), cols.size())
+	for i in range(cols.size()):
+		var idx := i
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(38, 34) if g.touch else Vector2(30, 24)
+		b.tooltip_text = "%s %d" % [label, i + 1]
+		for st in ["normal", "hover", "pressed", "focus"]:
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color(str(cols[i]))
+			sb.set_border_width_all(3 if i == cur else 1)
+			sb.border_color = Style.WHITE if i == cur or st != "normal" else Color(0, 0, 0, 0.6)
+			b.add_theme_stylebox_override(st, sb)
+		b.pressed.connect(func():
+			g.personal.look()[field] = idx
+			g.audio.play("tick", Vector2.ZERO)
+			rebuild())
+		h.add_child(b)
+	box.add_child(h)
+
+# --------------------------------------------------------------- pictures
+
+func _tiles(os: Array):
+	var w := clampf(g.get_viewport().get_visible_rect().size.x * Kiosk.TOUCH_SHARE - 60.0, 260.0, 610.0) if g.touch else 610.0
+	cell_body = not section() in ["hair", "beard", "brow", "head", "eyes", "mark", "extra", "helmet", "clothes:helmet"]
+	var cols := clampi(int(w / (118.0 if cell_body else 98.0)), 3, 6)
+	cells = []
+	var gr := GridContainer.new()
+	gr.columns = cols
+	gr.add_theme_constant_override("h_separation", 5)
+	gr.add_theme_constant_override("v_separation", 5)
+	var tw := (w - 5.0 * (cols - 1)) / cols
+	for i in range(os.size()):
+		var o: Dictionary = os[i]
+		cells.append(_cell_look(o))
+		var t := Tile.new(self, o, i, Vector2(tw, tw * (1.3 if cell_body else 0.9) + 38.0))
+		gr.add_child(t)
+		tiles.append(t)
+	box.add_child(gr)
+	_draw_sheet()
+
+## What a tile's picture wears: you, bare of anything that would hide it.
+func _cell_look(o: Dictionary) -> Dictionary:
+	var lk: Dictionary = g.personal.look().duplicate()
+	var slot := str(o.slot)
+	if slot == "sets":
+		for sl in Suits.SLOTS:
+			lk[sl] = o.key
+		lk.pack = ""
+		return lk
+	if slot != "helmet":
+		lk.helmet = ""
+	if slot in ["torso", "legs"]:
+		lk.pack = ""
+		if section().begins_with("clothes"):
+			# plain clothes are pictured without armour round them
+			for sl in ["torso", "legs"]:
+				if not g.personal.is_clothes(sl, str(lk.get(sl, ""))):
+					lk[sl] = ""
+	if slot in ["mark", "eyes", "head", "brow"]:
+		lk["extra"] = ""
+	lk[slot] = o.key
+	return lk
+
+func _draw_sheet():
+	if sheet == null:
+		sheet = SubViewport.new()
+		sheet.transparent_bg = true
+		sheet.disable_3d = true
+		add_child(sheet)
+		sheet_vox = Voxel.new(null)
+		sheet_vox.material = stage.vox.material.duplicate()
+		sheet_vox.material.set_shader_parameter("tints", sheet_vox.tints_tex)
+		sheet_vox.view_tan = Doll.VIEW_TAN
+		sheet_vox.draw_fn = _draw_cells
+		sheet.add_child(sheet_vox)
+	g.personal.apply_tints(sheet_vox)
+	cell_cols = mini(6, maxi(1, cells.size()))
+	var rows := ceili(float(cells.size()) / cell_cols)
+	var ch := int(CELL * (1.3 if cell_body else 0.9))
+	sheet.size = Vector2i(cell_cols * CELL, rows * ch)
+	sheet.render_target_update_mode = SubViewport.UPDATE_ONCE
+	sheet_vox.queue_redraw()
+
+func cell_rect(i: int) -> Rect2:
+	var sz := Vector2(CELL, int(CELL * (1.3 if cell_body else 0.9)))
+	return Rect2(Vector2(i % cell_cols, i / cell_cols) * sz, sz)
+
+func _draw_cells(v):
+	var sq := cos(atan(Doll.VIEW_TAN))
+	var up: float = sq * Doll.VIEW_TAN
+	var ch := cell_rect(0).size.y
+	var z: float = ch * 0.86 / (Doll.BODY_H * up) if cell_body else ch * 0.92 / (17.0 * up)
+	v.scale = Vector2(z, z * sq)
+	for i in range(cells.size()):
+		var r := cell_rect(i)
+		var foot := r.end.y - ch * 0.07 if cell_body else r.position.y + ch * 0.5 + 26.0 * up * z
+		var p := Vector2(r.get_center().x / z, foot / (z * sq))
+		if cell_body:
+			# a pack is worn on the back: show that side
+			g.personal.draw(v, p, (-PI * 0.5 + 0.5) if section() == "pack" else PI * 0.5 + 0.35, 0.0, float(i), "idle", cells[i])
+		else:
+			Personal.draw_head(v, p, PI * 0.5 + 0.45, 0.0, float(i), cells[i])
+
+## One option: its picture, name and what it costs or whether it's on you.
+class Tile extends Button:
+	var own
+	var i := 0
+	var o: Dictionary
+
+	func _init(c, opt: Dictionary, idx: int, sz: Vector2):
+		own = c
+		o = opt
+		i = idx
+		custom_minimum_size = sz
+		tooltip_text = str(o.name)
+		clip_contents = true
+		var on: bool = own.picked(o) or (own.sel.is_empty() and own.worn(o))
+		var tint: Color = own.accent()
+		add_theme_stylebox_override("normal", Kiosk.bar("sel" if on else "line", tint))
+		add_theme_stylebox_override("hover", Kiosk.bar("sel", tint))
+		add_theme_stylebox_override("pressed", Kiosk.bar("sel", tint))
+		var g = own.g
+		var v := VBoxContainer.new()
+		v.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+		v.offset_top = -40
+		v.offset_bottom = -4
+		v.add_theme_constant_override("separation", -2)
+		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var state := ""
+		var col: Color = g.ui.C_DIM
+		if own.worn(o):
+			state = "On"
+			col = Style.GOOD
+		elif not bool(o.owned):
+			state = "%s CR" % g.fmt(float(own.shop().info(o.item).price))
+			col = Style.GOLD
+		elif not (o.item as Dictionary).is_empty() and str(o.key) != "":
+			state = "Yours"
+		for row in [[str(o.name), Style.WHITE], [state, col]]:
+			var l: Label = g.ui.lbl(str(row[0]), 7, row[1])
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			l.clip_text = true
+			l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			v.add_child(l)
+		add_child(v)
+		pressed.connect(func(): own.pick(o))
+
+	func _draw():
+		if own.sheet == null:
+			return
+		var src: Rect2 = own.cell_rect(i)
+		var room_h := size.y - 40.0
+		var k := minf((size.x - 6.0) / src.size.x, room_h / src.size.y)
+		var sz := src.size * k
+		draw_texture_rect_region(own.sheet.get_texture(), Rect2(Vector2((size.x - sz.x) * 0.5, 3.0 + (room_h - sz.y) * 0.5), sz), src)
