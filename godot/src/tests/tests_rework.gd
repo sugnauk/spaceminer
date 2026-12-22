@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_ship_kits, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_armoury, test_base_workshop, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_armoury, test_base_workshop, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light]
 
 func run_all():
 	for s in suites():
@@ -3623,9 +3623,9 @@ func test_companions():
 		var hg = ex.node
 		ok(hg.buddy != null and hg.buddy.active() and hg.buddy.model == "vx_bot_tink", "your follower comes along in the hangar")
 		hg.player.seated = false
-		hg.player.p = hg.LIFT_P * hg.T + Vector2(-40, 0)
+		hg.player.p = hg.LIFT_P * hg.T + Vector2(40, 0)
 		hg.buddy.place_near()
-		hg.player.p += Vector2(-60, 0)
+		hg.player.p += Vector2(60, 0)
 		for i in range(90):
 			hg.buddy.step(1.0 / 30.0)
 		ok(hg.buddy.p.distance_to(hg.player.p) < 40.0, "the follower keeps up with you")
@@ -3701,6 +3701,28 @@ func _ship_way(lay) -> bool:
 				todo.append(n)
 	return false
 
+## A lift ride: the doors open, you walk in, turn and they shut on you; and
+## the way out again.
+func test_lift_car():
+	var l = preload("res://src/stations/lift_car.gd").new(Vector2(200, 100), "white")
+	var pl := {"p": Vector2(250, 170), "face": 0.0, "walk": 0.0, "moving": false, "seated": false}
+	for i in range(30):
+		l.step(0.05, pl)
+	ok(l.k == 0.0, "lift: its doors stay shut while nobody is near")
+	pl.p = l.front() + Vector2(12, 8)
+	for i in range(20):
+		l.step(0.05, pl)
+	ok(l.k == 1.0, "lift: its doors open as you come up to it")
+	var rode := [0]
+	l.ride(func(): rode[0] += 1)
+	for i in range(100):
+		l.step(0.05, pl)
+	ok(rode[0] == 1 and l.k == 0.0 and pl.p.distance_to(l.p + l.CAR) < 2.0, "lift: you walk in and it leaves once its doors have shut")
+	l.arrive(pl)
+	for i in range(100):
+		l.step(0.05, pl)
+	ok(not l.busy() and pl.p.y > l.front().y and not pl.moving, "lift: arriving, the doors open and you walk clear")
+
 func test_hangar_scale():
 	var SL = preload("res://src/stations/ship_layout.gd")
 	var HS = preload("res://src/stations/hangar_sizes.gd")
@@ -3774,6 +3796,8 @@ func test_hangar_scale():
 		ok(is_equal_approx(hg.fit_scale("vx_ship_" + key), SL.hull_k(c)), "hangar scale: the %s is drawn at %.1fx" % [key, SL.hull_k(c)])
 		deck_rows[c] = int(hg.ship.deck) * int(hg.ship.cols)
 		ok(_reach(hg, hg.ship.seat_p + Vector2(0, 14), hg.LIFT_P * hg.T, 20.0), "hangar scale: from the %s's pilot seat you can walk to the lift" % key)
+		ok(hg.lifts.size() == 2 and hg.lifts[0].p.x < hg.bay_centre(hg.bay).x and hg.lifts[1].p.x > hg.bay_centre(hg.bay).x \
+			and hg.lifts.all(func(l): return _reach(hg, hg.board_p(), l.front(), 20.0)), "hangar scale: a lift stands at each end of the %s hangar, both in reach" % hg.size)
 		ok(not hg.ship.has_bench or _reach(hg, hg.ship.seat_p + Vector2(0, 14), hg.ship.bench_p + Vector2(0, 14), 20.0), "hangar scale: the %s's crafting bench can be reached on foot" % key)
 		var bad := 0
 		for s in g.damage.layout_spots(hg.ship):
@@ -5429,7 +5453,7 @@ func test_audio_mix():
 		if hg.ship != null:
 			hg.player.p = hg.ship.tile(hg.ship.cc, 2.0)
 			ok(au.zone() == "ship", "walking the deck: ship interior")
-		hg.player.p = hg.LIFT_P * hg.T + Vector2(-40, 0)
+		hg.player.p = hg.LIFT_P * hg.T + Vector2(40, 0)
 		ok(au.zone() == "hangar", "on the hangar floor: hangar machinery")
 		for i in range(20):
 			au.step_ambience(0.2)

@@ -426,8 +426,8 @@ func _hangar(n: Node, ship_only: bool) -> Dictionary:
 				"col": Color("#8fe07a") if bi == int(n.bay) else Color("#e1cf82"), "minor": bi != int(n.bay)})
 		for s in n.solids:
 			r.fill(s, 3)
-		var lp: Vector2 = n.LIFT_P * T
-		pois.append({"p": lp, "kind": "lift", "to": "lobby", "name": "Lift to the concourse", "tag": "L1"})
+		for l in n.lifts:
+			pois.append({"p": l.front(), "kind": "lift", "to": "lobby", "name": "Lift to the concourse", "tag": "L1"})
 	if ship != null:
 		# the ship's walkable deck rows, its ramp, and its rooms by kind
 		var rows: Array = ship.rows

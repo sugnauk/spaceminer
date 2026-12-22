@@ -1,0 +1,11 @@
+{
+ "name": "vx_hg_clan_truss_v2",
+ "voxel": 1.5,
+ "w": 34,
+ "h": 11,
+ "pad": 1,
+ "depth": 14,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

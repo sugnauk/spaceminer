@@ -32,6 +32,7 @@ const OPENING := Vector2(80.0, 85.0)   # half width, top of the opening (voxels)
 const AMBER := Color(1.0, 0.7, 0.25)
 const SHIELD := Color(0.35, 0.8, 1.0)
 
+var kit := "vx_bd_"              # whose frame and slats (hangar_kit.gd styles)
 var k := 0.0                     # 0 shut .. 1 open
 var want := false
 var warn := 0.0                  # time spent warning before the slats move
@@ -125,8 +126,8 @@ func draw(v, x: float, door_y: float, ds: float, tint: Color, see_through := fal
 	for i in range(SLATS):
 		var z := (SILL + SLAT_H * i + slat_rise(i)) * u
 		if z < (OPENING.y + 4.0) * u:
-			v.put("vx_bd_slat_%d" % i, p, 0.0, ds, tint, z, door_y - 0.2 + i * 0.01)
-	v.put("vx_bd_frame", p, 0.0, ds, tint, 0.0, door_y)
+			v.put(kit + "slat_%d" % i, p, 0.0, ds, tint, z, door_y - 0.2 + i * 0.01)
+	v.put(kit + "frame", p, 0.0, ds, tint, 0.0, door_y)
 	var turn := posmod(int(slat_rise(SLATS - 1) * 0.55), 4)
 	for s: float in [-1.0, 1.0]:
 		if lock > 0.02:

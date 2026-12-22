@@ -12,6 +12,8 @@ extends SceneTree
 ## "ore" opens it at another system's station with mined ore in the hold.
 ## "deck" stands you mid-deck aboard; "far" stands you a few strides off your ship's ramp (its whole hull) and
 ## "near" at the foot of it (the hull cut open to its deck, hull_cut.gd).
+## "--region clans" (any faction_style.gd STATIONS key) shows that station style.
+## "--nohud" hides the screen furniture.
 ## Run under xvfb-run for a real renderer.
 
 var game: Node
@@ -43,6 +45,7 @@ func _process(_dt: float) -> bool:
 	RenderingServer.render_loop_enabled = frame >= 40 + settle - 3
 	var g = game
 	if frame == 40:
+		var args := OS.get_cmdline_user_args()
 		if g.ui.get("front") != null and g.ui.front != null:
 			g.ui.front.visible = false
 		g.ui.menu = false
@@ -58,6 +61,9 @@ func _process(_dt: float) -> bool:
 			for i in [18, 11, 26, 1, 2]:
 				g.S.cargo[i] = 12
 		var opts := {"wi": int(g.S.current), "bay": 1, "label": "DEV HANGAR", "sub": ""}
+		var rg := args.find("--region")
+		if rg >= 0:
+			opts["region"] = args[rg + 1]     # any station style (faction_style.gd STATIONS)
 		if where in ["home"]:
 			opts["home"] = true
 		g.exchange._swap(g.exchange.HANGAR, opts)
@@ -97,6 +103,11 @@ func _process(_dt: float) -> bool:
 			node.ops.arrived()
 		else:
 			node.open_ops()
+	if frame == 41 and OS.get_cmdline_user_args().has("--nohud"):
+		node.hud.visible = false
+		for c in g.find_children("*", "CanvasLayer", true, false):
+			if not c.is_ancestor_of(node):
+				c.visible = false
 	if frame == 41 + settle:
 		if node.get("ops") != null:
 			print("PA ", node.ops.pa, " crew ", node.ops.crew.map(func(c): return [c.p / node.T, c.get("at_work", false)]), " ramp ", node.ramp_low() / node.T, " term ", node.ops.term_p / node.T, " cart ", node.ops.cart.get("p", Vector2.ZERO) / node.T)
