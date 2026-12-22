@@ -38,6 +38,7 @@ const GUNS := {
 	"firefly": {"n": 6, "gap": 0.08, "wide": 1.2, "mag": 48, "load": 1.4, "shot": "spine"},
 	"bitterroot": {"n": 2, "gap": 0.2, "wide": 0.9, "mag": 10, "load": 1.4, "shot": "glob"},
 	"lullaby": {"n": 7, "gap": 0.12, "wide": 1.4, "mag": 70, "load": 2.4, "shot": "glob"},
+	"brood": {"n": 4, "gap": 0.12, "wide": 1.0, "mag": 20, "load": 2.0, "shot": "spine"},      # grown, not made (brood.gd)
 	"lmg": {"n": 9, "gap": 0.085, "wide": 1.45, "mag": 45, "load": 3.2, "shot": "tracer"},
 }
 const BUSY := 0.88               # share of a fight spent not reloading: the bursts make up for it
@@ -277,7 +278,8 @@ func _round(e: Dictionary, at: Vector2, gd: Dictionary, see: bool):
 	if int(e.mag) <= 0:
 		e.load = float(gd.load)
 		e.volley = 0
-		s.acts.bit("mag", e.p, 14.0, Vector2.from_angle(a + 1.4) * 16.0, 6.0, 2.4)
+		if str(e.get("gun", "")) != "brood":
+			s.acts.bit("mag", e.p, 14.0, Vector2.from_angle(a + 1.4) * 16.0, 6.0, 2.4)
 		shout(e, "load")
 		if str(e.role) != "heavy":
 			e.to = s.cover_spot(e)
@@ -323,6 +325,9 @@ func lost(e: Dictionary):
 
 func shout(e: Dictionary, what: String):
 	if s.t - call_t < CALL_GAP or str(e.get("role", "")) in ["drone", "turret"] or float(e.get("rate", s.foe.rate)) <= 0.0 or e.p.distance_to(s.player.p) > CALL_R or s.dead:
+		return
+	if str(e.get("brood", "")) != "":
+		s.brood.hiss(e)
 		return
 	if e.has("line"):
 		if e.get("spoke", false):

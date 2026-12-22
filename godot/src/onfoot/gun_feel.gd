@@ -36,7 +36,7 @@ const FAR := 620.0               # beyond this their guns are barely heard
 const HOLD_HEAVY := 0.055        # s the picture holds on a heavy kill
 
 ## The report the other side's guns make, by the gun they hold.
-const FOE_SFX := {"pistol": "foe_light", "machpistol": "foe_light", "revolver": "foe_light", "smg": "foe_smg", "rifle": "foe_rifle", "lmg": "foe_rifle",
+const FOE_SFX := {"brood": "brood_spine", "pistol": "foe_light", "machpistol": "foe_light", "revolver": "foe_light", "smg": "foe_smg", "rifle": "foe_rifle", "lmg": "foe_rifle",
 	"shotgun": "foe_shotgun", "maul": "foe_shotgun", "dmr": "foe_dmr", "reliquary": "foe_dmr"}
 
 var s                            # the scene

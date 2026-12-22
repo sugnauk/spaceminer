@@ -62,6 +62,7 @@ const Boosts := preload("res://src/onfoot/boosts.gd")
 const Acts := preload("res://src/onfoot/acts.gd")
 const GunFeel := preload("res://src/onfoot/gun_feel.gd")
 const FoeTactics := preload("res://src/onfoot/foe_tactics.gd")
+const Brood := preload("res://src/onfoot/brood.gd")
 const GunTricks := preload("res://src/onfoot/gun_tricks.gd")
 const GunFx := preload("res://src/onfoot/gun_fx.gd")
 const GunData := preload("res://src/onfoot/gun_data.gd")
@@ -253,6 +254,7 @@ var near = null                 # {kind, ...}
 var acts = Acts.new(self)      # what people are doing, as voxel models (acts.gd)
 var feel = GunFeel.new(self)   # kick, hits, near misses and their sounds (gun_feel.gd)
 var tactics = FoeTactics.new(self)   # how soldiers fight together (foe_tactics.gd)
+var brood = Brood.new(self)          # the Vharr's own soldiers (brood.gd)
 var gfx = GunFx.new(self)   # each gun's own blast, round, hit and handling (gun_fx.gd)
 var tricks = GunTricks.new(self)   # what each gun of yours can do (gun_tricks.gd)
 var hurt_flash := 0.0
@@ -905,6 +907,7 @@ func _process(dt: float):
 	acts.step(dt)
 	feel.step(dt)
 	tactics.step(dt)
+	brood.step(dt)
 	tricks.step(dt)
 	gfx.step(dt)
 	SiteTwist.step(self, dt)
@@ -1590,6 +1593,13 @@ func wild_shot(_b: Dictionary, _q: Vector2):
 func wild_hit(_p: Vector2, _q: Vector2) -> bool:
 	return false
 
+## The same for a round, or a claw, of the site's own people.
+func wild_foe(_b: Dictionary, _q: Vector2) -> bool:
+	return false
+
+func wild_bite(_a: Dictionary, _dmg: float, _from: Vector2):
+	pass
+
 func wild_melee() -> bool:
 	return false
 
@@ -1727,6 +1737,7 @@ func target_of(e: Dictionary) -> Dictionary:
 
 func step_enemy(e: Dictionary, dt: float):
 	e.hit = maxf(0.0, float(e.hit) - dt * 4.0)
+	brood.kind(e)                              # settles which husks are soldiers
 	if tricks.frozen(e):
 		return                                 # frozen solid (gun_tricks.gd counts it down)
 	if float(e.get("shocked", 0.0)) > 0.0:
@@ -1786,6 +1797,8 @@ func step_enemy(e: Dictionary, dt: float):
 	var tp: Vector2 = tg.p if not tg.is_empty() else player.p
 	var d: Vector2 = tp - e.p
 	var see := not tg.is_empty()
+	if brood.act(e, tg, sp, dt):
+		return
 	if melee:
 		# husks close the last stretch in a lunge: roll aside or strike first
 		e.lunge = float(e.get("lunge", 0.0)) - dt
@@ -1805,6 +1818,8 @@ func step_enemy(e: Dictionary, dt: float):
 			e.cool = 0.8
 			if tg.has("foe"):
 				hurt_enemy(tg.foe, float(e.dmg), e.p, false, false)
+			elif tg.has("beast"):
+				wild_bite(tg.beast, float(e.dmg), e.p)
 			elif not tg.is_empty() and tg.get("vip", false):
 				hurt_vip(float(e.dmg), e.p)
 			elif not tg.is_empty() and tg.ally != null:
@@ -2113,6 +2128,7 @@ func shielded(e: Dictionary, from: Vector2) -> bool:
 func hurt_enemy(e: Dictionary, dmg: float, from: Vector2, blast := false, mine := true):
 	if mine and (flies(e) or str(e.get("role", "")) == "turret"):
 		dmg *= 1.0 + g.personal.perk("bots")
+	dmg = brood.hurt(e, dmg, from, blast)
 	var full := dmg
 	if not blast and shielded(e, from):
 		dmg *= SHIELD_PASS
@@ -2145,6 +2161,7 @@ func hurt_enemy(e: Dictionary, dmg: float, from: Vector2, blast := false, mine :
 		acts.fell(e, from, taken)
 		tricks.killed(e, mine)
 		tactics.lost(e)
+		brood.lost(e)
 		g.audio.play("break", Vector2.ZERO)
 		if e.get("captain", false):
 			captain_down(e)
@@ -2158,7 +2175,7 @@ func hurt_enemy(e: Dictionary, dmg: float, from: Vector2, blast := false, mine :
 		var its := body_loot(e) if str(e.get("role", "")) != "turret" else []
 		its.append_array(g.bosses.spoils(e, mission))
 		if not its.is_empty():
-			drops.append({"p": e.p, "items": its, "kind": "body", "name": ("%s's body" % str(e.name)) if e.boss else (str(ROLES[e.role].name) if ROLES.has(str(e.get("role", ""))) else str(foe.name).trim_suffix("s"))})
+			drops.append({"p": e.p, "items": its, "kind": "body", "name": ("%s's body" % str(e.name)) if e.boss else brood.title(e) if brood.title(e) != "" else (str(ROLES[e.role].name) if ROLES.has(str(e.get("role", ""))) else str(foe.name).trim_suffix("s"))})
 
 ## Turn a round back off the wall it is about to hit.
 func ricochet(b: Dictionary, dt: float):
@@ -2257,6 +2274,10 @@ func step_bullets(dt: float):
 				if float(b.life) <= 0.0:
 					b.p = np
 					continue
+			if wild_foe(b, np):
+				b.life = -1.0
+				b.p = np
+				continue
 			for a in allies:
 				if not a.down and Geometry2D.get_closest_point_to_segment(a.p, b.p, np).distance_to(a.p) < 9.0:
 					hurt_ally(a, float(b.dmg), b.p - b.v.normalized() * 200.0)
@@ -3860,6 +3881,9 @@ func draw_enemy(v, e: Dictionary):
 		return
 	if acts.gave_up(v, e, tn, z):
 		return
+	if brood.draw(v, e, z, tn):
+		return
+	z += brood.rise_z(e)
 	if e.has("outfit"):
 		g.bosses.draw(v, e, z)       # a named boss, in the armour they carry (bosses.gd)
 		return
@@ -3876,6 +3900,7 @@ func draw_enemy(v, e: Dictionary):
 
 ## Blasts as 3D fireballs standing on the floor, and their pressure waves.
 func draw_booms(v):
+	brood.draw_bits(v)
 	draw_boosts(v)
 	for s in sparks:
 		if visible_at(s.p, 20.0):
@@ -3936,6 +3961,7 @@ func draw_shocks():
 ## Grenade warnings and sniper lasers, over the
 ## voxels. lift(p) is how far up the screen gun height is at p.
 func draw_combat_fx(lift: Callable):
+	brood.draw_fx(fx_node)
 	for e in enemies:
 		if e.dead or float(e.get("snipe", 0.0)) <= 0.0:
 			continue

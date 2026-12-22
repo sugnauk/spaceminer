@@ -1220,6 +1220,7 @@ func _process(dt: float):
 	acts.step(dt)
 	feel.step(dt)
 	tactics.step(dt)
+	brood.step(dt)
 	tricks.step(dt)
 	gfx.step(dt)
 	Dropships.step(self, dt)
@@ -1328,6 +1329,24 @@ func wild_shot(b: Dictionary, q: Vector2):
 
 func wild_hit(p: Vector2, q: Vector2) -> bool:
 	return fauna.hunt != null and not fauna.hunt.on_line(p, q).is_empty()
+
+func wild_foe(b: Dictionary, q: Vector2) -> bool:
+	return fauna.hunt != null and fauna.hunt.grazed(b, q)
+
+func wild_bite(a: Dictionary, dmg: float, from: Vector2):
+	fauna.hunt.hurt(a, dmg, from, false)
+
+## The site's people turn on a beast that has come among them.
+func target_of(e: Dictionary) -> Dictionary:
+	var best := super(e)
+	if fauna.hunt == null or str(e.state) != "fight":
+		return best
+	var bd: float = minf(230.0, e.p.distance_to(best.p) if not best.is_empty() else INF)
+	for a in fauna.beasts:
+		if a.get("temper", "") == "hunter" and a.st != "calm" and not a.st == "leave" and not fauna.hunt.Beasts.safe(a) and e.p.distance_to(a.p) < bd and los(e.p, a.p):
+			bd = e.p.distance_to(a.p)
+			best = {"p": a.p, "ally": null, "beast": a}
+	return best
 
 func wild_melee() -> bool:
 	return fauna.hunt != null and fauna.hunt.swing(float(MELEE.r), float(MELEE.arc), float(MELEE.dmg) * g.personal.dmg_mult())

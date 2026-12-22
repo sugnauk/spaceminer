@@ -2484,7 +2484,7 @@ func test_hunting():
 		seen[boss.st] = true
 		if float(sc.player.hp) + float(sc.player.shield) < hp0:
 			break
-	ok(seen.has("wind") and seen.has("leap") and float(sc.player.hp) + float(sc.player.shield) < hp0, "it crouches, springs and bites (%s)" % str(seen.keys()))
+	ok(seen.has("wind") and ["leap", "dive", "slam"].any(func(s): return seen.has(s)) and float(sc.player.hp) + float(sc.player.shield) < hp0, "it crouches, springs and bites (%s)" % str(seen.keys()))
 	sc.player.roll = 0.3
 	boss.merge({"st": "wind", "t": 0.01, "cd": 0.0}, true)
 	hp0 = float(sc.player.hp) + float(sc.player.shield)

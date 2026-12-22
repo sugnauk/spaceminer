@@ -71,6 +71,7 @@ const GROUPS := {
 	"rework": "res://src/tests/tests_rework.gd",
 	"diplomacy": "res://src/tests/tests_diplomacy.gd",
 	"suits": "res://src/tests/tests_suits.gd",
+	"beasts": "res://src/tests/tests_beasts.gd",
 	"boosts": "res://src/tests/tests_boosts.gd",
 	"bosses": "res://src/tests/tests_bosses.gd",
 	"guns": "res://src/tests/tests_guns.gd",

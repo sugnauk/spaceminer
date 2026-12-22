@@ -76,6 +76,9 @@ func preload_models():
 	var lg := "_%s_" % str(g.personal.look().get("legs", ""))
 	for q in g.personal.st().guns:
 		s.gfx.want(str(q.get("key", "")))
+	if str(s.mission.get("foe", "")) == "husk":
+		for n in g.loader.names_with(["vx_vh_"]):
+			want(n)
 	for n in g.loader.names_with(["vx_act_"]):
 		var worn: bool = n.begins_with("vx_act_arms_") or n.begins_with("vx_act_legs_")
 		if not worn or (n.begins_with("vx_act_arms_") and tor in n) or (n.begins_with("vx_act_legs_") and lg in n):
@@ -305,6 +308,8 @@ func fell(e: Dictionary, from: Vector2, dmg := 0.0):
 	var n := "vx_act_foe_" + crew + ("" if look == "" else "_" + look)
 	if e.has("outfit"):
 		n = "vx_act_set_" + str(e.outfit.torso)      # a named boss (bosses.gd)
+	if str(e.get("brood", "")) != "":
+		n = "vx_vh_" + str(e.brood)      # a Vharr soldier (brood.gd)
 	if not s.vox.has_sprite(n + "_down"):
 		return
 	if fallen.size() >= MAX_FALLEN:
@@ -313,6 +318,8 @@ func fell(e: Dictionary, from: Vector2, dmg := 0.0):
 	chips(e.p, -d.normalized(), 4, 16.0, "vx_act_spark")
 
 static func size_of(e: Dictionary) -> float:
+	if str(e.get("brood", "")) != "":
+		return 1.0
 	return 1.25 if e.boss else (1.15 if str(e.get("role", "")) == "heavy" else 1.0)
 
 ## A captain in irons stays where they were taken.
