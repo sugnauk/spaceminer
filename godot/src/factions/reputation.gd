@@ -438,7 +438,8 @@ func buy_discounted(f: Callable, full_price: float) -> bool:
 func board_gain(o: Dictionary) -> float:
 	var fac := str(o.get("faction", ""))
 	if not is_ai(fac):
-		return 0.0
+		# a group that posts under its own name (Gallows Rock's crews)
+		return g.orgs.change(fac, float(o.get("reward", {}).get("rep", 0.0)), "mission") if g.get("orgs") != null and g.orgs.known(fac) else 0.0
 	var d := 6.0 * (1.0 + 0.5 * int(o.get("tier", 0)))
 	var org := str(o.get("org", ""))
 	if org != "" and g.get("orgs") != null and g.orgs.known(org):
@@ -490,6 +491,8 @@ func rival_of(o: Dictionary) -> String:
 			return "vharr" if int(o.get("tier", 0)) > 0 else ""
 		"blockade":
 			return str(o.get("foe", ""))
+		"plunder", "satheft":
+			return "concord"
 		"convoy":
 			return "rust"    # Clan raiders come for the freighters
 	return ""

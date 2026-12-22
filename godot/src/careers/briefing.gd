@@ -27,10 +27,12 @@ const PAR_SLACK := 1.6          # par time = the job's minutes x travel x this
 const POOLS := {
 	"extract": ["fast", "hull"], "jumpers": ["hull", "fast"], "salvage": ["fast", "hull"],
 	"prospect": ["fast"], "combat": ["hull", "fast"], "convoy": ["all", "hull"], "blockade": ["unseen", "hull"],
+	"patrol": ["fast", "hull"], "plunder": ["hull", "fast"], "repair": ["fast", "hull"], "satheft": ["ghost", "fast"],
 }
 const BONUS_TEXT := {
 	"fast": "Bonus: finish within %d min", "hull": "Bonus: keep your hull above half",
 	"all": "Bonus: every freighter gets through", "unseen": "Bonus: reach the outpost unseen",
+	"ghost": "Bonus: finish before the patrol sees you",
 }
 
 ## Contractor lines per kind; %s fields are filled by _fields().
@@ -58,6 +60,18 @@ const LINES := {
 	"combat": [
 		"A raider band has set up camp at {place}. They hit our haulers twice this week. Clear the whole group out.",
 		"Raiders at {place}, led by {target}. We want every one of them gone, not just chased off.",
+	],
+	"patrol": [
+		"Two of ours are going out to {place} to check ships, and they're short a third. {n} on the list. Pull up beside each one, let the scanner read its hold, and stop anything that runs.",
+		"Somebody is moving contraband past {place} in honest-looking hulls. Fly with our patrol and have a look inside {n} of them. Most people have nothing to hide.",
+	],
+	"plunder": [
+		"Convoy off {place}, {n} fat freighters and an escort that thinks it's enough. We need one more gun. Stop {need} of them before they jump. We split the haul.",
+		"No names on the radio. {place}, {n} freighters. Shoot the engines, not the cargo. Your share's waiting at the Rock.",
+	],
+	"repair": [
+		"{n} of our satellites went quiet off {place}. Park beside each one and your repair drone will do the rest. Scavengers listen for that drone, so keep a gun warm.",
+		"Haulers are flying blind past {place} because the relay's dead. Get it talking again before somebody sells it for parts.",
 	],
 	"convoy": [
 		"We've {n} freighters of {cargo} forming up off the station. Take them out to the rim of {place}: at least {need} must get through. Raiders know they're coming.",
@@ -173,6 +187,10 @@ func objectives(o: Dictionary) -> Array:
 		"blockade":
 			var close: bool = here and bool(o.get("spawned", false)) and g.S.player.distance_to(o.site) < jb.CORDON_R
 			steps = [[go, here], ["Get past the cordon", close], ["Dock at the outpost", false]]
+		"patrol", "plunder", "repair", "satheft":
+			steps = g.sjobs.steps(o, here, go)
+		"aboard":
+			steps = [[go, here], ["Fly to %s and go aboard" % str(o.place), false], ["Do the job and get back to your ship", false]]
 		"land":
 			steps = [[go, here], ["Land at %s" % str(g.sites.site(str(o.site_key)).get("name", "the site")), false], ["Do the job and take off again", false]]
 		"talk":
@@ -273,7 +291,7 @@ func bonus_state(o: Dictionary, done := false) -> String:
 		"all":
 			if bool(o.get("spawned", false)):
 				missed = int(o.get("got", 0)) + g.jobs.convoy(o).size() < int(o.get("n", 0))
-		"unseen":
+		"unseen", "ghost":
 			missed = bool(o.get("spotted", false))
 		_:
 			return ""
@@ -358,7 +376,7 @@ const FOOT_POOLS := {
 }
 ## Surface jobs (a landing site, m.site_key) pick from these.
 const SURFACE_POOLS := {"clear": ["fast", "unhurt"], "bounty": ["unhurt", "sweep"], "rescue": ["fast", "unhurt"], "salvage": ["fast", "unhurt", "sweep"],
-	"hunt": ["fast", "unhurt"]}
+	"hunt": ["fast", "unhurt"], "survey": ["fast", "unhurt"]}
 const FOOT_TEXT := {
 	"fast": "Bonus: finish inside %d min on site", "unhurt": "Bonus: keep your health above half",
 	"sweep": "Bonus: take down every hostile", "vip": "Bonus: keep the engineer above half health",

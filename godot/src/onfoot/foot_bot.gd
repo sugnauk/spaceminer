@@ -525,7 +525,7 @@ func _think(dt: float):
 		match k:
 			"objective", "crew", "sf_survivor", "revive", "sf_revive", "charge", "hostage", "breaker", "bk_locker":
 				want = true
-			"sf_salvage":
+			"sf_salvage", "sf_scan":
 				want = true
 			"breach":
 				want = room.near.get("lock") != null

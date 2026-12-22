@@ -351,7 +351,7 @@ func on_stripped(h: Dictionary):
 # ------------------------------------------------------------------ charting
 
 func seen(f: Dictionary) -> bool:
-	return st().seen.has(str(f.id)) or f.has("war")
+	return st().seen.has(str(f.id)) or f.has("war") or (g.get("story") != null and g.story.flag("network_up"))      # the old network charts them all (story.gd "clean_skies")
 
 func left(f: Dictionary) -> int:
 	return f.pieces.filter(func(h): return not g.salvage.stripped(str(h.id))).size()
