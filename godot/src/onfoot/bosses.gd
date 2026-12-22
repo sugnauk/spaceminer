@@ -161,7 +161,14 @@ func here(si: int) -> Array:
 	var rk: String = g.regions.key_of_system(si)
 	var cu: String = g.galaxy.culture_key(si)
 	var sy := str(g.galaxy.sys(si).get("key", ""))
-	return TABLE.keys().filter(func(k): return str(TABLE[k].get("region", "-")) == rk or (TABLE[k].get("culture", []) as Array).has(cu) or (TABLE[k].get("near", []) as Array).has(sy))
+	return TABLE.keys().filter(func(k): return _close(k, si) and ( str(TABLE[k].get("region", "-")) == rk or (TABLE[k].get("culture", []) as Array).has(cu) or (TABLE[k].get("near", []) as Array).has(sy)))
+
+## A boss inside a war base is posted only near that base (galaxy.LOCAL).
+func _close(key: String, si: int) -> bool:
+	if not TABLE[key].has("warbase"):
+		return true
+	var b: Dictionary = g.mothers.by_id("base:" + str(TABLE[key].warbase))
+	return not b.is_empty() and g.brokers.around(si, g.galaxy.LOCAL).has(int(b.si))
 
 ## Every system whose boards may post them.
 func homes(key: String) -> Array:
