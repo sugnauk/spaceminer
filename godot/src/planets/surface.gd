@@ -741,6 +741,8 @@ func _stands():
 		var zone := str(sd.zone)
 		if not per.has(zone):
 			var lst: Array = stand_items.stock(zone).filter(func(it): return not STAND_SKIP.has(str(it.kind)))
+			if not outpost:
+				lst = Showroom.floor_items(zone, lst)
 			if outpost:
 				lst = lst.slice(0, int(preload("res://src/planets/capitals.gd").OUTPOST_SHELF.get(zone, 3)))
 			per[zone] = lst
@@ -748,10 +750,11 @@ func _stands():
 		if int(sd.n) >= items_z.size():
 			continue
 		var p: Vector2 = sd.p
-		var base: String = Showroom.city_fitting(items_z[int(sd.n)])
+		var base: String = str(sd.get("base", Showroom.city_fitting(items_z[int(sd.n)])))
 		var ssz: Vector2 = Showroom.stand_solid(base)
 		var solid := Rect2(p - ssz * 0.5, ssz)
-		solids.append(solid)
+		if ssz != Vector2.ZERO:
+			solids.append(solid)
 		stands.append({"p": p, "zone": zone, "zi": ShopItems.zone_index(zone), "item": items_z[int(sd.n)], "info": {}, "t": -1.0, "solid": solid,
 			"base": base, "livery": Gen.sector_slot(int(ShopItems.ZONES[ShopItems.zone_index(zone)].sector))})
 		if base == "turntable":
@@ -767,6 +770,12 @@ func stand_info(st: Dictionary) -> Dictionary:
 ## Buy what's on a stand, through the station shop code.
 func use_stand(st: Dictionary):
 	var inf := stand_info(st)
+	if str(st.item.kind) == "chair":
+		open_shop(str(st.zone))
+		return
+	if str(st.item.kind) == "rack":
+		open_shop(str(st.zone), false, "clothes:" + str(st.item.key))
+		return
 	if str(inf.lock) != "" or inf.get("short", false):
 		g.notify(str(inf.lock) if str(inf.lock) != "" else "Not enough credits", Color("#ff8a4a"))
 		g.audio.play("tick", Vector2.ZERO)
@@ -1512,18 +1521,28 @@ func _claim_changed():
 	o.pad = int(ship_pad.get("n", 1))     # your ship stays on its pad
 	g.scenes.switch("surface", o)
 
+## Shops whose counter is the character screen (stations/creator.gd), and
+## the mode it opens in. Outposts keep their short list.
+const LOOK_SHOPS := {"barber": "barber", "threads": "threads", "armour": "armour", "helmets": "armour"}
+
 ## A capital city's shop counter (city_shop.gd), over the scene.
-func open_shop(zone: String, workshop := false):
+func open_shop(zone: String, workshop := false, section := ""):
 	if modal != null:
 		modal.queue_free()
-	var m = CityShop.new(g, self, zone, site, workshop)
-	m.on_bought = func(item):
-		if str(item.get("kind", "")) == "hull":
-			_replace_ship()
+	var m
+	if LOOK_SHOPS.has(zone) and not workshop and str(site.get("kind", "")) != "outpost":
+		m = preload("res://src/stations/creator.gd").new(g, self, str(LOOK_SHOPS[zone]), "", "helmet" if zone == "helmets" else section)
+	else:
+		m = CityShop.new(g, self, zone, site, workshop)
+		m.on_bought = func(item):
+			if str(item.get("kind", "")) == "hull":
+				_replace_ship()
 	modal = m
 	add_child(m)
 	g.audio.play("panel", Vector2.ZERO, -4.0)
-	m.closed.connect(func(): modal = null)
+	m.closed.connect(func():
+		modal = null
+		g.personal.apply_tints(vox))
 
 ## A new hull from the showroom stands on your pad at once.
 func _replace_ship():

@@ -209,6 +209,11 @@ func stock(zone: String) -> Array:
 			for k in p.TORSO if p != null else {}:
 				if k != "" and p.TORSO[k].get("clothes", false):
 					out.append({"kind": "torso", "key": k})
+			for k in p.TROUSERS if p != null else {}:
+				out.append({"kind": "legs", "key": k})
+			for k in p.HELMETS if p != null else {}:
+				if p.HELMETS[k].get("hat", false):
+					out.append({"kind": "helmet", "key": k})
 		"armour":
 			# v0.35: the suit kiosk (every piece) and five whole sets on
 			# mannequins, a different pick in each system
@@ -225,7 +230,7 @@ func stock(zone: String) -> Array:
 		"helmets":
 			out.append({"kind": "suitshop", "key": "helmet"})
 			for k in p.HELMETS if p != null else {}:
-				if k != "" and not p.HELMETS[k].get("rare", false) and not p.HELMETS[k].get("starter", false) and out.size() < 6:
+				if k != "" and not p.HELMETS[k].get("hat", false) and not p.HELMETS[k].get("rare", false) and not p.HELMETS[k].get("starter", false) and out.size() < 6:
 					out.append({"kind": "helmet", "key": k})
 		"guns":
 			for k in p.WEAPON_ORDER if p != null else []:
@@ -239,21 +244,32 @@ func stock(zone: String) -> Array:
 		"noodles":
 			out.append({"kind": "food", "key": "noodles"})
 			out.append({"kind": "food", "key": "tea"})
+			out.append({"kind": "food", "key": "skewers"})
+			out.append({"kind": "food", "key": "bun"})
 		"cafe":
 			out.append({"kind": "food", "key": "coffee"})
 			out.append({"kind": "food", "key": "bun"})
 			out.append({"kind": "food", "key": "tea"})
+			out.append({"kind": "food", "key": "fizz"})
 		"rations":
 			out.append({"kind": "food", "key": "ration"})
 			out.append({"kind": "food", "key": "burger"})
+			out.append({"kind": "food", "key": "bun"})
+			out.append({"kind": "food", "key": "coffee"})
 		"bar":
 			out.append({"kind": "food", "key": "brew"})
 			out.append({"kind": "food", "key": "fizz"})
+			out.append({"kind": "food", "key": "skewers"})
+			out.append({"kind": "food", "key": "burger"})
 		"grill", "food2":
 			out.append({"kind": "food", "key": "skewers"})
 			out.append({"kind": "food", "key": "tea"})
 			if zone == "food2":
 				out.append({"kind": "food", "key": "noodles"})
+				out.append({"kind": "food", "key": "coffee"})
+			else:
+				out.append({"kind": "food", "key": "burger"})
+				out.append({"kind": "food", "key": "fizz"})
 		"contracts":
 			out.append({"kind": "missions", "key": "legal"})
 		"hidden":
@@ -562,9 +578,12 @@ func info(item: Dictionary) -> Dictionary:
 				d.lock = "Wearing" if worn_set(sk) else ""
 		"legs", "pack":
 			var slot3 := str(item.kind)
-			var pc: Dictionary = Suits.piece(slot3, str(item.key))
+			var plain: bool = p.is_clothes(slot3, str(item.key))
+			var pc: Dictionary = p.catalogue(slot3)[str(item.key)] if plain else Suits.piece(slot3, str(item.key))
 			d.name = str(pc.get("name", item.key))
 			d.desc = Suits.piece_text(slot3, str(item.key)) + (". Needs a %s or heavier core." % Suits.CLASS_NAMES[int(pc.get("cls", 0))].to_lower() if slot3 == "pack" and int(pc.get("cls", 0)) > 0 else ".")
+			if plain:
+				d.desc = "Clothes: looks only."
 			d.price = float(pc.get("price", 0.0)) * markup(slot3)
 			d.owned = p.owns(slot3, str(item.key))
 			d.model = ("vx_chr_pack_" if slot3 == "pack" else "vx_chr_legs_%s_idle" % str(item.key)) + (str(item.key) if slot3 == "pack" else "")
@@ -582,11 +601,13 @@ func info(item: Dictionary) -> Dictionary:
 			d.owned = p.owns(slot2, str(item.key))
 			match slot2:
 				"hair":
-					d.desc = "A new hair style. Change colours at any wardrobe mirror."
+					d.desc = "A new hair style. Colours are free, here and at any mirror."
 					d.model = "vx_chr_hair_" + str(item.key)
 				"helmet":
 					d.desc = "Shield %d on foot (recharges in cover)." % int(it.get("shield", 0))
-					if Suits.is_set(str(item.key)):
+					if it.get("hat", false):
+						d.desc = "A hat: looks only, no shield."
+					elif Suits.is_set(str(item.key)):
 						d.desc = Suits.piece_text("helmet", str(item.key)) + "."
 					d.model = "vx_chr_helmet_" + str(item.key)
 				"torso":
@@ -663,9 +684,19 @@ func info(item: Dictionary) -> Dictionary:
 				d.verb = "Take away"
 			d.model = FOOD_MODEL.get(str(item.key), "vx_holo_refine")
 			d.scale = 1.0
+		"chair":
+			d.name = "Barber's chair"
+			d.desc = "Take a seat and change your look: hair, beard, brows, face, eyes, marks and colours."
+			d.verb = "Sit down"
+			d.model = "vx_sh_barber_chair"
+		"rack":
+			d.name = {"torso": "Jackets and tops", "legs": "Trousers", "helmet": "Hats"}.get(str(item.key), "Clothes")
+			d.desc = "Go through the rack and try anything on before you buy it."
+			d.verb = "Browse"
+			d.model = "vx_sh_rack_" + str(item.key)
 		"wardrobe":
-			d.name = "Wardrobe mirror"
-			d.desc = "Change your hair, skin, head, suit and clothes colours and what you wear."
+			d.name = "Fitting room"
+			d.desc = "Try things on in front of the mirror: armour, clothes, hair, face and colours."
 			d.verb = "Use"
 			d.model = ""
 		"missions":

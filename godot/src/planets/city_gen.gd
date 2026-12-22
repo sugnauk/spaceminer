@@ -310,23 +310,34 @@ static func _shop(m: Dictionary, zone: String, x0: float, y0: float):
 	_prop(m, "vx_int_shopfront_low", front, 1.0, Vector2.ZERO, 0.0, slot)
 	for sgn in [-1.0, 1.0]:
 		m.solids.append(Rect2(front + Vector2(sgn * 3.6 * T - 5.0, -5.0), Vector2(10, 10)))
-	var ctr := "vx_int_counter"
-	if str(z.get("ctr", "")) in ["noodlebar", "bar"]:
-		ctr = "vx_int_" + str(z.ctr)
-	var cw: float = {"vx_int_noodlebar": 60.0, "vx_int_bar": 72.0}.get(ctr, 50.0)
-	var till := Vector2(r.get_center().x, r.position.y + 1.3 * T)
-	m.kiosks.append({"kind": "sf_shop", "zone": zone, "p": till, "label": str(z.name).capitalize() + " · " + str(z.sub), "model": ctr})
+	var Show = load("res://src/stations/showroom.gd")
+	# food is all at one long counter, its till at the end (showroom.gd _food())
+	var food: bool = Show.FOOD_SHOPS.has(zone)
+	var ctr := "vx_sh_deli" if food else ("vx_sh_till" if Show.FITTED.has(zone) else "vx_int_counter")
+	var cw: float = {"vx_sh_deli": 112.0, "vx_sh_till": 30.0}.get(ctr, 50.0)
+	var till := Vector2(r.get_center().x, r.position.y + (2.2 if food else 1.3) * T)
+	m.kiosks.append({"kind": "sf_shop", "zone": zone, "p": till + Vector2(Show.DELI_TILL * Show.V if food else 0.0, 0), "label": str(z.name).capitalize() + " · " + str(z.sub), "model": ctr})
 	_prop(m, ctr, till, 1.0, Vector2(cw, 14), 0.0, slot)
+	if food:
+		_prop(m, "vx_sh_deli_lid", till, 1.0, Vector2.ZERO, 0.0, slot)
+		m.props[-1].append(till.y + 0.4)
 	m.keepers.append({"p": till + Vector2(0, -16), "zone": zone})
 	m.lamps.append(r.get_center())
 	m.shop_lamps = m.get("shop_lamps", []) + [r.get_center()]
 	if not m.has("shop_stands"):
 		m.shop_stands = []
 	# four stands, a clear way up the middle to the counter
-	for n in range(0 if zone == "law" else 4):      # the law sells nothing
+	for n in range(0 if zone == "law" else (2 if zone == "barber" else 4)):      # the law sells nothing
+		if food:
+			m.shop_stands.append({"p": till + Vector2(float(Show.DELI_BAYS[n]) * Show.V, 0), "zone": zone, "n": n, "base": "deli"})
+			continue
+		if zone == "barber":      # a chair before each mirror
+			m.shop_stands.append({"p": Vector2(r.get_center().x + (-2.65 if n == 0 else 2.65) * T, r.position.y + 1.75 * T), "zone": zone, "n": n})
+			continue
 		m.shop_stands.append({"p": Vector2(r.get_center().x + (-1.0 if n % 2 == 0 else 1.0) * (1.75 if n < 2 else 2.8) * T, r.position.y + (2.55 if n < 2 else 4.05) * T), "zone": zone, "n": n})
 	# the shop's wares along the back wall, either side of the counter
-	var Show = load("res://src/stations/showroom.gd")
+	if food:
+		_prop(m, "vx_sh_kitchen_" + str(Show.KITCHENS[zone]), Vector2(r.get_center().x, r.position.y + 17.0), 1.0, Vector2(114, 14), 0.0, slot)
 	var walls: Array = Show.city_walls(zone)
 	for n in range(2):
 		if str(walls[n]) != "":

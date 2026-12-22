@@ -1,6 +1,6 @@
-"""Beltbreaker v0.23 CHARACTERS: the customisable player (body, head,
-hair, helmet, clothes and armour as separate layers drawn on top of each
-other) and the on-foot enemies (bandits, rust clans, alien husks).
+"""Beltbreaker v0.23 CHARACTERS: the customisable player (body, helmet
+and older armour; faces, hair and clothes are in looks.py) as separate
+layers drawn on top of each other, and the on-foot enemies (bandits, rust clans, alien husks).
 
 Run from the repo root:
     python3 art/voxel/pipeline/characters.py [names...] [--fast]
@@ -127,85 +127,6 @@ def body(pose, s=None):
     return m
 
 
-def head(shape):
-    """Head with the skin painted orange (skin tone slot), eyes dark.
-    v0.28: a size smaller (4 x 4 x 5) so head plus hair fills the same
-    6 x 6 x 6 space as the original spacer's helmet."""
-    m = _model()
-    if shape == "round":
-        KI.round_box(m, -2, -2, 14, 2, 2, 19, "orange")
-    elif shape == "square":
-        m.box(-2, -2, 14, 2, 2, 19, "orange")
-    else:  # long
-        KI.round_box(m, -2, -2, 14, 2, 2, 20, "orange")
-        m.box(-2, -1, 14, 2, 1, 20, "orange")
-    for yy in (-1.5, 1.5):
-        i, j = K.idx(m, 1.5, yy)
-        m.g[i, j, 17] = M["dark"]
-    for yy in (0.5, -0.5):
-        i, j = K.idx(m, 1.5, yy)
-        m.g[i, j, 15] = M["orange2"]
-    # v0.35 depth: a nose one voxel proud, ears, a brow shadow over the eyes
-    K.vox(m, 2.5, 0.5, 16, "orange")
-    for yy in (-2.5, 2.5):
-        K.vox(m, -0.5, yy, 16, "orange2")
-    for yy in (-1.5, 1.5):
-        i, j = K.idx(m, 1.5, yy)
-        if m.g[i, j, 18]:
-            m.g[i, j, 18] = M["orange2"]
-    m.extra["facing"] = "+x"
-    return m
-
-
-def hair(style):
-    """Hair as a thin shell over the (v0.28 smaller) head, orange (hair
-    colour slot). Head plus hair stays inside the original helmet's
-    6 x 6 x 6 box, apart from the long styles down the back."""
-    m = _model()
-    if style == "buzz":
-        m.box(-2, -2, 19, 2, 2, 20, "orange")
-        m.box(-3, -2, 16, -2, 2, 19, "orange")
-    elif style == "crop":
-        m.box(-2, -3, 19, 2, 3, 20, "orange")
-        m.box(-3, -3, 16, -2, 3, 20, "orange")
-        m.box(-2, -3, 17, 1, -2, 19, "orange")
-        m.box(-2, 2, 17, 1, 3, 19, "orange")
-        m.box(1, -2, 19, 3, 2, 20, "orange")            # fringe
-    elif style == "mohawk":
-        m.box(-3, -1, 19, 2, 1, 21, "orange")
-        m.box(-3, -1, 15, -2, 1, 19, "orange")
-    elif style == "long":
-        m.box(-2, -3, 19, 2, 3, 20, "orange")
-        m.box(-4, -3, 11, -2, 3, 20, "orange")          # down the back
-        m.box(-2, -3, 14, 1, -2, 19, "orange")
-        m.box(-2, 2, 14, 1, 3, 19, "orange")
-    elif style == "bun":
-        m.box(-2, -2, 19, 2, 2, 20, "orange")
-        m.box(-3, -2, 16, -2, 2, 19, "orange")
-        KI.round_box(m, -5, -1, 17, -2, 1, 20, "orange")
-    elif style == "braids":
-        m.box(-2, -3, 19, 2, 3, 20, "orange")
-        for yy in (-3, 2):
-            m.box(-3, yy, 10, -1, yy + 1, 19, "orange")
-            for zz in range(11, 19, 3):
-                m.box(-3, yy, zz, -1, yy + 1, zz + 1, "orange2")
-    _strands(m, seed=sum(map(ord, style)))
-    m.extra["facing"] = "+x"
-    return m
-
-
-def _strands(m, seed=1, tuft=0.3):
-    """v0.35: hair reads as strands and tufts, not a painted cap: loose
-    voxels proud of the top, and the slot colour dappled with its shade."""
-    rnd = np.random.RandomState(seed)
-    h = m.heights()
-    for (i, j) in zip(*np.nonzero(h > 0)):
-        k = h[i, j]
-        if k < m.sz and m.g[i, j, k - 1] == M["orange"] and rnd.rand() < tuft:
-            m.g[i, j, k] = M["orange"] if rnd.rand() < 0.6 else M["orange2"]
-    KR.finish(m, seed=seed, dapple=0.0, livery=0.35, bump=0.12, zmin=12)
-
-
 def helmet(style):
     """Helmets cover the head; orange is the helmet paint slot."""
     m = _model()
@@ -263,22 +184,10 @@ def helmet(style):
 
 
 def torso(style):
-    """Clothes and armour over the suit's torso and shoulders. Orange is the
+    """The older armour over the suit's torso and shoulders. Orange is the
     garment's colour slot."""
     m = _model()
-    if style == "jacket":
-        m.box(-3, -4, 7, 3, 4, 13, "orange")
-        m.box(2, -1, 8, 3, 1, 13, "white2")              # open front
-        m.box(-3, -4, 12, 3, 4, 13, "orange2")           # collar
-    elif style == "coat":
-        m.box(-3, -4, 3, 3, 4, 13, "orange")
-        m.box(2, -1, 3, 3, 1, 13, "orange2")
-        m.box(-4, -4, 11, -3, 4, 14, "orange2")          # high collar
-    elif style == "hoodie":
-        m.box(-3, -4, 7, 3, 4, 13, "orange")
-        KI.round_box(m, -5, -3, 13, -2, 3, 18, "orange")  # hood down the back
-        m.box(2, -2, 9, 3, 2, 10, "orange2")             # pocket
-    elif style == "light":             # light rig: chest plate and pads
+    if style == "light":             # light rig: chest plate and pads
         m.box(1, -3, 8, 3, 3, 13, "orange")
         m.box(-3, -3, 9, -2, 3, 13, "gunmetal")
         for yy in ((-5, -3), (3, 5)):
@@ -487,13 +396,9 @@ for _a in ARM_POSES:
     for _l in ("",) + ARM_LEGS:
         _n = _a + ("_" + _l if _l else "")
         MODELS["vx_chr_body_" + _n] = (lambda p=_n: body(p))
-for _h in ("round", "square", "long"):
-    MODELS["vx_chr_head_" + _h] = (lambda h=_h: head(h))
-for _h in ("buzz", "crop", "mohawk", "long", "bun", "braids"):
-    MODELS["vx_chr_hair_" + _h] = (lambda h=_h: hair(h))
 for _h in ("classic", "visor", "dome", "combat", "bounty", "relic"):
     MODELS["vx_chr_helmet_" + _h] = (lambda h=_h: helmet(h))
-for _t in ("jacket", "coat", "hoodie", "light", "medium", "heavy", "stealth"):
+for _t in ("light", "medium", "heavy", "stealth"):
     MODELS["vx_chr_torso_" + _t] = (lambda t=_t: torso(t))
 for _e in ENEMY:
     for _p in ("idle", "walk0", "walk0h", "walk1", "walk1h", "aim"):

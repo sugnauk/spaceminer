@@ -12,7 +12,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_catalogue, test_classes, test_carry, test_pack, test_site_loot, test_body_box, test_robots, test_shop, test_shop_dest, test_inventory_ui, test_slot_grid, test_inventory_screen, test_floor_drops, test_gait, test_armoury_wall]
+	return [test_catalogue, test_classes, test_carry, test_pack, test_site_loot, test_body_box, test_robots, test_shop, test_creator, test_shop_dest, test_inventory_ui, test_slot_grid, test_inventory_screen, test_floor_drops, test_gait, test_armoury_wall]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -248,12 +248,73 @@ func test_shop():
 	ok(float(inf.price) > 0.0 and str(inf.model).begins_with("vx_chr_torso_"), "a set shows its price and model")
 	ok(items.buy(set_it) and items.worn_set(str(set_it.key)), "buy a whole set and wear it")
 	ok(g.personal.buy("legs", "kestrel") and str(g.personal.look().legs) == "kestrel", "buy single pieces and mix them")
-	var kiosk = preload("res://src/stations/char_panels.gd").SuitShop.new(g, null, "all")
-	ok(kiosk.box.get_child_count() > 20, "the suit catalogue lists the sets")
-	kiosk.tab = "torso"
-	kiosk.rebuild()
-	ok(kiosk.box.get_child_count() > 20, "and every core")
-	kiosk.free()
+
+## The character screen (stations/creator.gd) in each of its places.
+func test_creator():
+	var Creator = preload("res://src/stations/creator.gd")
+	var Suits = preload("res://src/onfoot/suits.gd")
+	var room := ShopRoom.new()
+	room.items = preload("res://src/stations/shop_items.gd").new(g)
+	var p = g.personal
+	g.S.credits = 100000.0
+	var c = Creator.new(g, room, "armour")
+	ok(c.tab == "armour" and c.tiles.size() == Suits.SET_ORDER.size(), "the armour shop opens on every whole set (%d)" % c.tiles.size())
+	for s in ["helmet", "torso", "legs", "pack"]:
+		c.sect["armour"] = s
+		c.rebuild()
+		ok(c.tiles.size() >= 6, "and lists single pieces: %s (%d)" % [s, c.tiles.size()])
+	# try on, then buy
+	c.sect["armour"] = "sets"
+	var o: Dictionary = c.options("sets").filter(func(x): return not bool(x.owned))[0]
+	var was := str(p.look().torso)
+	var cr := float(g.S.credits)
+	c.pick(o)
+	ok(str(c.stage.look.torso) == str(o.key) and str(p.look().torso) == was and float(g.S.credits) == cr, "a set you don't own is only tried on")
+	c.buy()
+	ok(str(p.look().torso) == str(o.key) and float(g.S.credits) < cr and c.sel.is_empty(), "buying it puts it on you")
+	c.undo()
+	ok(str(p.look().torso) == was and p.owns("torso", str(o.key)), "undo goes back to your old look and keeps what you bought")
+	c.free()
+	# the barber: hair is sold, faces are free
+	c = Creator.new(g, room, "barber")
+	ok(c.tab == "hair" and c.tiles.size() == p.HAIR.size(), "the barber shows every hair style")
+	c.pick(c.options("beard")[2])
+	ok(p.look().beard == c.options("beard")[2].key, "a beard is free and goes straight on")
+	for t in c.TABS:
+		c.pick_tab(str(t[0]))
+	c.surprise()
+	ok(p.HAIR.has(p.look().hair) and p.owns("hair", str(p.look().hair)), "surprise me only uses hair you own")
+	c.free()
+	# clothes: racks open on their own section
+	c = Creator.new(g, room, "threads", "", "clothes:legs")
+	ok(c.section() == "clothes:legs" and c.tiles.size() > p.TROUSERS.size() - 1, "the trouser rack opens on trousers")
+	c.free()
+	# at home nothing is for sale
+	c = Creator.new(g, null)
+	ok(c.options("sets").all(func(x): return bool(x.owned)) and c.options("hair").all(func(x): return bool(x.owned)), "the mirror at home lists only what you own")
+	c.free()
+	var vx = preload("res://src/art/voxel.gd").new(null)
+	var missing: Array = []
+	for f in p.FACE:
+		for k in p.FACE[f]:
+			if k != "" and not vx.has_sprite("vx_chr_%s_%s" % [f, k]):
+				missing.append(k)
+	for k in p.HAIR.keys() + []:
+		if k != "" and not vx.has_sprite("vx_chr_hair_" + k):
+			missing.append(k)
+	for k in p.TROUSERS:
+		if not vx.has_sprite("vx_chr_legs_%s_idle" % k):
+			missing.append(k)
+	for k in p.TORSO:
+		if k != "" and not vx.has_sprite("vx_chr_torso_" + k):
+			missing.append(k)
+	ok(missing.is_empty(), "every look option has its model %s" % str(missing))
+	vx.free()
+
+## Stands in for a shop scene: just its stock code.
+class ShopRoom extends RefCounted:
+	var items
+	var vox = null
 
 ## UI overhaul stage 3: what you buy goes on you or to your parked ship.
 func test_shop_dest():

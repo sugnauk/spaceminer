@@ -44,6 +44,7 @@ const DecorShop := preload("res://src/stations/decor_shop.gd")
 const PaintShop := preload("res://src/stations/paint_shop.gd")
 const CraftWin := preload("res://src/ui/win_crafting.gd")
 const FStyle := preload("res://src/factions/faction_style.gd")
+const Creator := preload("res://src/stations/creator.gd")
 const Showroom := preload("res://src/stations/showroom.gd")
 
 const T := 24.0                 # tile size (wu)
@@ -112,6 +113,7 @@ var items
 var crowd
 var modal = null                # wardrobe / contracts panel while open
 var t := 0.0
+var seated := false            # in the barber's chair (sit_in_chair)
 var player := {"p": Vector2(3.2 * T, 25.6 * T), "face": 0.0, "walk": 0.0, "moving": false}
 var cam := Vector2.ZERO
 var fl := 0                     # the floor you are on
@@ -909,6 +911,11 @@ func build_shop(z: int):
 	if Showroom.handles(str(zd.id), north):
 		Showroom.build(self, z, items.stock(str(zd.id)))
 		return
+	# the barber, the clothes shop and the food places have fittings of
+	# their own instead of the generic counter
+	if Showroom.FITTED.has(str(zd.id)):
+		Showroom.build_floor(self, z, items.stock(str(zd.id)), north)
+		return
 	# counter and keeper at the back of the shop
 	var back_y: float = r.position.y + 0.9 * T if north else r.end.y - 0.9 * T
 	var till := Vector2(r.get_center().x, back_y)
@@ -1201,7 +1208,7 @@ func update_near():
 	for d in displays:
 		if int(d.fl) != fl or absf(floor_z(d.p) - pz) > 4.0 or d.get("gone", false):
 			continue
-		var dist: float = player.p.distance_to(d.p + Vector2(0, 10))
+		var dist: float = player.p.distance_to(d.get("ap", d.p + Vector2(0, 10)))
 		if dist < best:
 			best = dist
 			near = d
@@ -1252,10 +1259,16 @@ func interact():
 			return
 	var kind := str(d.item.kind)
 	if kind == "wardrobe":
-		open_modal(CharPanels.Wardrobe.new(g, self))
+		open_modal(Creator.new(g, self))
 		return
 	if kind == "suitshop":
-		open_modal(CharPanels.SuitShop.new(g, self, str(d.item.key)))
+		open_modal(Creator.new(g, self, "armour", "", "helmet" if str(d.item.key) == "helmet" else ""))
+		return
+	if kind == "chair":
+		sit_in_chair(d)
+		return
+	if kind == "rack":
+		open_modal(Creator.new(g, self, "threads", "", "clothes:" + str(d.item.key)))
 		return
 	if kind == "decor_cat":
 		open_modal(DecorShop.new(g, self))
@@ -1322,6 +1335,20 @@ func interact():
 			restock(d.zone)
 	else:
 		panel.nope(d)
+
+## The barber's chair: you sit down facing the room and the character
+## screen opens on hair; closing it stands you back up beside the chair.
+func sit_in_chair(d: Dictionary):
+	var was: Vector2 = player.p
+	player.p = d.p + Vector2(0, 0.5)
+	player.face = PI * 0.5
+	player.moving = false
+	seated = true
+	var m = Creator.new(g, self, "barber")
+	open_modal(m)
+	m.closed.connect(func():
+		seated = false
+		player.p = was)
 
 func open_modal(m):
 	if modal != null:
@@ -1490,6 +1517,8 @@ func draw_room(v):
 	if buddy != null:
 		buddy.draw(v)
 	var pose := "idle" if not player.moving else Gait.pose(float(player.walk), true)
+	if seated:
+		pose = "sit"
 	if on_stairs(player.p) and player.moving:
 		pose = "climb" + str(int(player.walk / 9.0) % 2)
 	var pz := floor_z(player.p) + bounce(player.walk, player.moving)

@@ -25,14 +25,32 @@ const SKINS := ["#f1d3b8", "#e0b48e", "#c98e62", "#9a6440", "#6e4428", "#4a2c1a"
 const COLOURS := ["#e0631c", "#c8303a", "#d9a522", "#1fa89a", "#3a8fd8", "#8a4ad0", "#7cba2a", "#d03a8a",
 	"#e8e8e8", "#3b4049", "#16191f", "#b5653a", "#5d6236", "#2ab8d0"]
 const HAIR_COLOURS := ["#1a1410", "#3a2416", "#6a4220", "#b07a3a", "#e0c070", "#d8d8d8", "#a8301c", "#3a8fd8", "#d03a8a", "#7cba2a"]
-const HEADS := ["round", "square", "long"]
+const HEADS := ["round", "square", "long", "slim", "broad", "rugged"]
+## Free face options (art/voxel/pipeline/looks.py): look field -> {key: name}.
+## A field missing from an older save's look uses FACE_DEFAULT.
+const FACE := {
+	"head": {"round": "Round", "square": "Square", "long": "Long", "slim": "Slim", "broad": "Broad", "rugged": "Rugged"},
+	"eyes": {"brown": "Brown", "hazel": "Hazel", "green": "Green", "blue": "Blue", "grey": "Grey", "violet": "Violet", "amber": "Amber implant", "cyan": "Cyan implant", "red": "Red implant"},
+	"brow": {"straight": "Straight", "arched": "Arched", "heavy": "Heavy", "stern": "Stern", "": "None"},
+	"beard": {"": "Clean shaven", "stubble": "Stubble", "tash": "Moustache", "goatee": "Goatee", "chops": "Mutton chops", "short": "Short beard", "full": "Full beard", "long": "Long beard"},
+	"mark": {"": "None", "scar": "Scar", "freckles": "Freckles", "warpaint": "War paint", "stripes": "Clan stripes", "tattoo": "Ink", "circuit": "Circuit ink", "plate": "Jaw implant"},
+	"extra": {"": "None", "glasses": "Glasses", "shades": "Shades", "patch": "Eye patch", "optic": "Optic band", "headset": "Headset", "respirator": "Respirator"},
+}
+const FACE_DEFAULT := {"head": "round", "eyes": "brown", "brow": "straight", "beard": "", "mark": "", "extra": ""}
 
 ## Catalogues: key -> {name, price, ...}. "" is always owned (none).
 const HAIR := {
 	"": {"name": "Shaved", "price": 0}, "buzz": {"name": "Buzz cut", "price": 40}, "crop": {"name": "Crop", "price": 60},
 	"mohawk": {"name": "Mohawk", "price": 90}, "long": {"name": "Long", "price": 90}, "bun": {"name": "Bun", "price": 70},
-	"braids": {"name": "Braids", "price": 120},
+	"braids": {"name": "Braids", "price": 120}, "fade": {"name": "Flat top fade", "price": 80}, "slick": {"name": "Slicked back", "price": 80},
+	"side": {"name": "Side sweep", "price": 90}, "undercut": {"name": "Undercut", "price": 100}, "spikes": {"name": "Spikes", "price": 90},
+	"curls": {"name": "Curls", "price": 100}, "afro": {"name": "Afro", "price": 110}, "bob": {"name": "Bob", "price": 100},
+	"pony": {"name": "Ponytail", "price": 90}, "topknot": {"name": "Topknot", "price": 90}, "dreads": {"name": "Dreadlocks", "price": 130},
 }
+## Styles too tall for a hat: they show as a buzz cut under one.
+const TALL_HAIR := ["mohawk", "afro", "spikes", "topknot", "curls", "fade", "undercut", "side"]
+## Headgear that leaves your face showing.
+const OPEN_HELMETS := ["visor", "cap", "beanie", "bandana", "stetson", "dockhand"]
 const HELMETS := {
 	"": {"name": "No helmet", "price": 0, "shield": 0.0},
 	# v0.28: the original white spacer's helmet and life-support pack, the
@@ -43,6 +61,11 @@ const HELMETS := {
 	"combat": {"name": "Marine helmet", "price": 1800, "shield": 45.0},
 	"bounty": {"name": "Hunter's helm", "price": 0, "shield": 70.0, "rare": true},
 	"relic": {"name": "Voidcrown relic", "price": 0, "shield": 100.0, "rare": true},
+	# hats: looks only, from the clothes shop
+	"cap": {"name": "Dock cap", "price": 45, "shield": 0.0, "hat": true},
+	"beanie": {"name": "Beanie", "price": 40, "shield": 0.0, "hat": true},
+	"bandana": {"name": "Bandana", "price": 35, "shield": 0.0, "hat": true},
+	"stetson": {"name": "Frontier hat", "price": 160, "shield": 0.0, "hat": true},
 }
 ## Torso: clothes (looks only) and armour (health, damage cut, speed).
 const TORSO := {
@@ -50,11 +73,29 @@ const TORSO := {
 	"jacket": {"name": "Spacer jacket", "price": 120, "hp": 0.0, "cut": 0.0, "speed": 1.0, "clothes": true},
 	"coat": {"name": "Long coat", "price": 220, "hp": 0.0, "cut": 0.0, "speed": 1.0, "clothes": true},
 	"hoodie": {"name": "Dock hoodie", "price": 80, "hp": 0.0, "cut": 0.0, "speed": 1.0, "clothes": true},
+	"bomber": {"name": "Flight bomber", "price": 180, "hp": 0.0, "cut": 0.0, "speed": 1.0, "clothes": true},
+	"flannel": {"name": "Checked overshirt", "price": 90, "hp": 0.0, "cut": 0.0, "speed": 1.0, "clothes": true},
+	"overalls": {"name": "Mechanic's overalls", "price": 110, "hp": 0.0, "cut": 0.0, "speed": 1.0, "clothes": true},
+	"puffer": {"name": "Puffer vest", "price": 130, "hp": 0.0, "cut": 0.0, "speed": 1.0, "clothes": true},
+	"racer": {"name": "Circuit race top", "price": 210, "hp": 0.0, "cut": 0.0, "speed": 1.0, "clothes": true},
+	"poncho": {"name": "Frontier poncho", "price": 150, "hp": 0.0, "cut": 0.0, "speed": 1.0, "clothes": true},
+	"blazer": {"name": "Senate blazer", "price": 420, "hp": 0.0, "cut": 0.0, "speed": 1.0, "clothes": true},
 	"light": {"name": "Light rig", "price": 900, "hp": 25.0, "cut": 0.1, "speed": 1.0},
 	"medium": {"name": "Marine plate", "price": 3200, "hp": 50.0, "cut": 0.2, "speed": 0.93},
 	"heavy": {"name": "Juggernaut plate", "price": 8500, "hp": 90.0, "cut": 0.32, "speed": 0.82},
 	"stealth": {"name": "Shade weave", "price": 0, "hp": 30.0, "cut": 0.12, "speed": 1.1, "rare": true},
 }
+## Trousers (looks only), in the legs slot with the suit legs.
+const TROUSERS := {
+	"jeans": {"name": "Belt denims", "price": 70, "clothes": true},
+	"cargos": {"name": "Cargo trousers", "price": 85, "clothes": true},
+	"track": {"name": "Track bottoms", "price": 60, "clothes": true},
+	"slacks": {"name": "Pressed slacks", "price": 140, "clothes": true},
+}
+## Clothes that show your flight suit's own sleeves, and ones that cover
+## your arms altogether; the rest have sleeves in their own colour.
+const SLEEVELESS := ["puffer"]
+const ARMLESS := ["poncho"]
 ## Personal weapons (gun overhaul, v0.165). Every gun has its own voxel
 ## model (art/voxel/pipeline/guns.py: vx_gun_<key> on its side for shop
 ## cards, vx_chr_gun_<key> in your hands, vx_chr_gunback_<key> slung on
@@ -200,7 +241,7 @@ func _init(game):
 
 func store_default() -> Dictionary:
 	return {"look": {"head": "round", "skin": 1, "hair": "crop", "hair_col": 1, "suit_col": 8, "helmet": "classic", "helmet_col": 0, "torso": "", "torso_col": 9,
-			"legs": "", "pack": ""},
+			"legs": "", "pack": "", "eyes": "brown", "brow": "straight", "beard": "", "mark": "", "extra": "", "bare": false},
 		"owned": {"hair": ["", "buzz", "crop"], "helmet": ["", "classic", "dome"], "torso": [""], "legs": [""], "pack": [""]},
 		"guns": [{"key": "pistol", "r": 0}], "gun": 0, "stowed": [], "medpens": 2, "grenades": 2, "fed": 0.0, "fed_key": "", "carry": []}
 
@@ -278,6 +319,8 @@ func catalogue(slot: String) -> Dictionary:
 					d = TORSO.duplicate(true)
 				else:
 					d[""] = {"name": "None" if slot == "pack" else "Flight suit legs", "price": 0}
+					if slot == "legs":
+						d.merge(TROUSERS)
 				var keys: Array = Suits.PACK_ORDER if slot == "pack" else Suits.SET_ORDER
 				for k in keys:
 					var pc: Dictionary = Suits.piece(slot, k)
@@ -381,12 +424,29 @@ func wear(slot: String, key: String) -> bool:
 			g.loadout.fit_guns()
 	return true
 
+## A face field of a look (older looks lack the newer ones).
+static func face_of(lk: Dictionary, field: String) -> String:
+	return str(lk.get(field, FACE_DEFAULT[field]))
+
+## True when you go bareheaded here: look.bare ("helmet off indoors") and a
+## station, your base or your ship round you, not a site or a planet.
+func bareheaded() -> bool:
+	if not bool(look().get("bare", false)) or g == null or g.get("scenes") == null:
+		return false
+	return g.scenes.in_mode() and str(g.scenes.mode) in ["station_interior", "sales_hall", "ship_aboard"]
+
+## Is this piece looks only (clothes, trousers, a hat)?
+func is_clothes(slot: String, key: String) -> bool:
+	var it := info(slot, key)
+	return bool(it.get("clothes", false)) or bool(it.get("hat", false))
+
 ## Step through options for a look field (wardrobe arrows).
 func cycle(field: String, d: int):
 	var lk := look()
 	match field:
-		"head":
-			lk.head = HEADS[posmod(HEADS.find(str(lk.head)) + d, HEADS.size())]
+		"head", "eyes", "brow", "beard", "mark", "extra":
+			var ks: Array = FACE[field].keys()
+			lk[field] = ks[posmod(ks.find(face_of(lk, field)) + d, ks.size())]
 		"skin":
 			lk.skin = posmod(int(lk.skin) + d, SKINS.size())
 		"hair_col":
@@ -606,7 +666,7 @@ static func slot_tint(slot: int) -> Color:
 	return Color(float(slot) / 255.0, 0, 0, 1)
 
 ## Draw the character's layers. pose: idle, walk0, walk0h, walk1, walk1h,
-## climb0, climb1, or weapon up: "aim" standing or "aim_<walk pose>" moving
+## climb0, climb1, sit, or weapon up: "aim" standing or "aim_<walk pose>" moving
 ## (the gun overhaul's walk with your gun raised). Weapon up, the drawn
 ## gun's hold picks the arms: "rifle" at the shoulder or "aim" (a pistol in
 ## both hands). Your guns are drawn too: the drawn one in your hands, big
@@ -618,8 +678,10 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 		return    # photo mode: hide yourself
 	var guns: Array = []
 	var drawn := -1
+	var bare := false
 	if lk.is_empty():
 		lk = look()
+		bare = bareheaded()
 		guns = st().guns
 		drawn = clampi(int(st().gun), 0, guns.size() - 1) if not guns.is_empty() else -1
 	elif lk.get("guns") is Array:
@@ -648,26 +710,59 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 		v.put("vx_chr_player_idle", p, face, 1.0, Color(0, 0, 0, 1), lift, order)
 		return
 	v.put(bname, p, face, 1.0, slot_tint(SLOT_SUIT), lift, order)
+	var low := lift             # legs and sleeves are posed with the body
+	if pose == "sit":
+		lift -= SIT_DROP
 	# v0.35 suit legs follow the body's legs
 	var lg := str(lk.get("legs", ""))
 	if lg != "":
 		var lname := "vx_chr_legs_%s_%s" % [lg, legs]
 		if v.has_sprite(lname):
-			v.put(lname, p, face, 1.0, slot_tint(SLOT_TORSO), lift, order + 0.0005)
+			v.put(lname, p, face, 1.0, slot_tint(SLOT_TORSO), low, order + 0.0005)
 	var tor := str(lk.get("torso", ""))
 	if tor != "":
 		v.put("vx_chr_torso_" + tor, p, face, 1.0, slot_tint(SLOT_TORSO), lift, order + 0.001)
+	if tor != "" and TORSO.get(tor, {}).get("clothes", false) and not ARMLESS.has(tor):
+		# clothes: your arms again over them, in the sleeves' colour
+		var sn := "vx_chr_sleeves_" + bname.trim_prefix("vx_chr_body_")
+		if v.has_sprite(sn):
+			v.put(sn, p, face, 1.0, slot_tint(SLOT_SUIT if SLEEVELESS.has(tor) else SLOT_TORSO), low, order + 0.0012)
 	var pk := str(lk.get("pack", ""))
 	if pk != "":
 		# facing the camera the pack is behind you: draw it under the body
 		v.put("vx_chr_pack_" + pk, p, face, 1.0, slot_tint(SLOT_TORSO), lift, order + (0.0015 if sin(face) <= 0.15 else -0.0003))
 	draw_guns(v, p, face, lift, order, guns, drawn)
-	v.put("vx_chr_head_" + str(lk.get("head", "round")), p, face, 1.0, slot_tint(SLOT_SKIN), lift, order + 0.002)
-	var hel := str(lk.get("helmet", ""))
+	draw_head(v, p, face, lift, order, lk, bare)
+
+## Seated, everything above the hips sits this much lower (world units).
+const SIT_DROP := 4.5
+
+## The head: face, hair and whatever is on it. bare: leave the helmet off.
+## Every layer carries the skull as an invisible stand-in (looks.py MASK),
+## so they stack in one order whichever way you face.
+static func draw_head(v, p: Vector2, face: float, lift: float, order: float, lk: Dictionary, bare := false):
+	var skin := slot_tint(SLOT_SKIN)
+	var hc := slot_tint(SLOT_HAIR)
+	var none := Color(0, 0, 0, 1)
+	v.put("vx_chr_head_" + face_of(lk, "head"), p, face, 1.0, skin, lift, order + 0.002)
+	var hel := "" if bare else str(lk.get("helmet", ""))
+	if hel != "" and not OPEN_HELMETS.has(hel):
+		v.put("vx_chr_helmet_" + hel, p, face, 1.0, slot_tint(SLOT_HELMET), lift, order + 0.003)
+		return
+	for l in [["mark", "mark", none, 0.0021], ["eyes", "eyes", none, 0.0022], ["brow", "brow", hc, 0.0023], ["beard", "beard", hc, 0.0024]]:
+		var k := face_of(lk, str(l[0]))
+		if k != "":
+			v.put("vx_chr_%s_%s" % [l[1], k], p, face, 1.0, l[2], lift, order + float(l[3]))
+	var hr := str(lk.get("hair", ""))
+	if hel != "" and hr != "" and TALL_HAIR.has(hr):
+		hr = "buzz"
+	if hr != "":
+		v.put("vx_chr_hair_" + hr, p, face, 1.0, hc, lift, order + 0.0026)
+	var ex := face_of(lk, "extra")
 	if hel != "":
 		v.put("vx_chr_helmet_" + hel, p, face, 1.0, slot_tint(SLOT_HELMET), lift, order + 0.003)
-	elif str(lk.get("hair", "")) != "":
-		v.put("vx_chr_hair_" + str(lk.hair), p, face, 1.0, slot_tint(SLOT_HAIR), lift, order + 0.003)
+	if ex != "":
+		v.put("vx_chr_extra_" + ex, p, face, 1.0, slot_tint(SLOT_HELMET), lift, order + (0.0028 if hel != "" else 0.0031))
 
 ## Guns on a character (the gun models are at twice the body's voxel
 ## resolution; voxel.gd draws them at half scale from their manifest). guns: [{key}], drawn: index in your hands (-1 weapon

@@ -384,7 +384,7 @@ func refusal(si := -1) -> String:
 ## Shop display hook (shop_items.info): refusal and discount.
 func shop_adjust(d: Dictionary, item: Dictionary):
 	var k := str(item.get("kind", ""))
-	if k in ["wardrobe", "lawdesk"]:
+	if k in ["wardrobe", "chair", "rack", "lawdesk"]:
 		return
 	var why := refusal()
 	if why != "":

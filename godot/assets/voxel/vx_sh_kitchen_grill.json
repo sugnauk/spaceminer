@@ -1,0 +1,30 @@
+{
+ "name": "vx_sh_kitchen_grill",
+ "voxel": 1.5,
+ "w": 78,
+ "h": 12,
+ "pad": 1,
+ "depth": 40,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    -36.75,
+    1.5
+   ],
+   [
+    0.75,
+    1.5
+   ],
+   [
+    38.25,
+    1.5
+   ],
+   [
+    0.75,
+    3.0
+   ]
+  ]
+ },
+ "parts": {}
+}

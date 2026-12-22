@@ -35,12 +35,11 @@ vx_sh_ammo_wall     back-wall shelves of ammunition: crates, boxes of rounds,
 vx_sh_mag_box       (stage 2) an open ammo box at the ammo wall's foot with
                     a row of spare magazines standing in it, brass rounds on
                     top; the game hangs the gun they fit above it.
-Stage 4a, the rest of the outfitters floor:
+Stage 4a, the rest of the outfitters floor (the barber, clothes racks and
+food counters are in shops.py):
 vx_sh_bust          display bust: a lit pedestal BUST_TOP voxels tall with a
                     neck, for a head and its hair or helmet (character
                     layers, whose head starts at z = 14) drawn on top.
-vx_sh_barber        barber station against the back wall, 16 wide: a lit
-                    mirror, a shelf of bottles and a chair before it.
 vx_sh_clothes_rail  back-wall clothes rail, 32 wide: garments in many colours
                     on hangers under a lit header.
 vx_sh_med_cabinet   pharmacy cabinet, 16 wide: white with a green cross and
@@ -381,41 +380,6 @@ def build_bust():
     return m
 
 
-def build_barber():
-    """Barber station: a mirror with a ring of bulbs on the back wall, a
-    shelf of bottles under it, and a padded chair facing it."""
-    m = V.Model(16, 14, 26)
-    L = KL.Lights()
-    # back wall unit
-    m.box(-8, 4, 0, 8, 7, 26, "gunmetal2")
-    m.box(-6, 3, 9, 6, 4, 22, "steel")
-    m.box(-5, 2.5, 10, 5, 3, 21, "glass")
-    for bx in (-5.5, 5.5):
-        for bz in (11, 14, 17, 20):
-            K.vox(m, bx, 2.5, bz, "lamp_white")
-    for bx in (-4, 4):
-        K.vox(m, bx, 2.5, 21, "lamp_white")
-    m.box(-7, 1, 8, 7, 4, 9, "orange")
-    for i, bx in enumerate((-6, -4, -2, 2, 4, 6)):
-        mat = ("cyan", "red", "gold", "teal", "ivory", "green_glow")[i]
-        m.box(bx - 0.5, 1.5, 9, bx + 0.5, 2.5, 11 + (i % 2), mat)
-    # the chair: base, seat, back, arms
-    x, y, z = m._grid()
-    r = np.hypot(x, y + 3)
-    m.fill((r < 2.6) & (z < 1), "steel2")
-    m.box(-0.5, -3.5, 1, 0.5, -2.5, 5, "steel")
-    m.box(-3, -6, 5, 3, -1, 7, "dark")
-    m.box(-3, -1, 7, 3, 0, 14, "dark")
-    m.box(-2.5, -1.5, 8, 2.5, -1, 13, "red_dark")
-    m.box(-2.5, -5.5, 7, 2.5, -1.5, 7.5, "red_dark")
-    for ax in (-3.5, 2.5):
-        m.box(ax, -5, 7, ax + 1, -1, 9, "steel2")
-    m.box(-1, -7, 2, 1, -6, 3, "steel")
-    L.add(m, 0.5, 2.5, 15, "lamp_white")
-    L.finish(m, beacon=False)
-    return m
-
-
 def build_clothes_rail():
     """Clothes rail on the back wall: a steel bar, garments on hangers in
     many colours, a shelf of folded shirts above, a lit header."""
@@ -550,7 +514,6 @@ MODELS = {
     "vx_sh_food_case": build_food_case,
     "vx_sh_food_fridge": build_food_fridge,
     "vx_sh_bust": build_bust,
-    "vx_sh_barber": build_barber,
     "vx_sh_clothes_rail": build_clothes_rail,
     "vx_sh_med_cabinet": build_med_cabinet,
     "vx_sh_nade_crate": build_nade_crate,

@@ -278,9 +278,11 @@ func test_shop_stands():
 	var m: Dictionary = _district("city_terra", "market")
 	var shops: Array = (m.kiosks as Array).filter(func(k): return str(k.kind) == "sf_shop")
 	var selling := shops.filter(func(k): return str(k.zone) != "law")
-	ok(m.has("shop_stands") and (m.shop_stands as Array).size() == selling.size() * 4, "four display stands in every city shop (%d)" % (m.get("shop_stands", []) as Array).size())
+	ok(m.has("shop_stands") and selling.all(func(k): return (m.shop_stands as Array).filter(func(s): return str(s.zone) == str(k.zone)).size() == (2 if str(k.zone) == "barber" else 4)), "four display stands in every city shop, two chairs at the barber (%d)" % (m.get("shop_stands", []) as Array).size())
 	var blocked := 0
 	for st in m.shop_stands:
+		if str(st.get("base", "")) == "deli":
+			continue           # dishes lie on the counter itself
 		for r in m.solids:
 			if (r as Rect2).has_point(st.p):
 				blocked += 1
@@ -294,6 +296,8 @@ func test_shop_stands():
 	for b in SR.STAND_FITTINGS:
 		for w in SR.STAND_FITTINGS[b].slice(0, 2):
 			built = built and (str(w) == "" or vx.has_sprite(str(w)))
+	for z in SR.KITCHENS:
+		built = built and vx.has_sprite("vx_sh_kitchen_" + str(SR.KITCHENS[z]))
 	vx.free()
 	ok(built, "every city shop's walls and stand fittings are built")
 	var sh = CityShop.new(g, null, "guns")

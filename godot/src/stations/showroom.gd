@@ -17,16 +17,20 @@ extends RefCounted
 ## camera. Models: art/voxel/pipeline/showroom.py (vx_sh_*).
 ## Stage 4a, the rest of the outfitters floor (FLOOR_SHOPS: they keep the
 ## ordinary counter and keeper, build_floor() lays out the rest):
-##   Barber (FADE & FLUX): two barber stations on the back wall, each hair
-##     style on a head on a lit bust.
-##   Clothes (NEBULA THREADS): a clothes rail on the back wall, each outfit
-##     on a dressed mannequin, the wardrobe mirror by the door.
+##   Barber (FADE & FLUX): a chair before each mirror on the back wall, a
+##     till and a waiting bench. Sit in a chair and the character screen
+##     opens (creator.gd); hair styles are bought there, not off shelves.
+##   Clothes (NEBULA THREADS): racks of tops, trousers and hats to walk
+##     between, each opening the character screen on its section, a few
+##     dressed mannequins, fitting rooms and a table of folded shirts.
 ##   Helmets (HALO HELMS, front row): each helmet on a head on a bust.
 ##   Pharmacy (MEDI-SPARK, front row): health shots in a lit white cabinet,
 ##     grenades in an open crate.
-## Stage 4b, the food court (FOOD_SHOPS): each dish on its own lit warmer
-## in front of the bar, and a grab-and-go fridge of food to take away
-## against the back wall.
+## Stage 4b, the food court (FOOD_SHOPS): every dish lies under the glass of
+## one long counter with the till at its end, the kitchen and its menu
+## boards behind it (KITCHENS), tables to eat at in front.
+## These shops (FITTED) have no generic counter; their models are in
+## art/voxel/pipeline/shops.py.
 ## Stage 4c, the Shipworks floor (SHIP_SHOPS): real parts instead of
 ## holograms (models: art/voxel/pipeline/shipworks.py). _ship_shop() gives
 ## every item a fitting by its kind (fitting()):
@@ -69,6 +73,13 @@ const FOOD_SHOPS := ["cafe", "noodles", "grill", "bar", "food2", "rations"]
 const SHIP_SHOPS := ["outfit", "outfit2", "gear", "systems", "ordnance", "paint", "fleet", "modules", "haulers", "bots", "decor"]
 const LOBBY_SHOPS := ["contracts", "hidden", "yard", "law"]
 const FOOD_BED := 8.0
+## Shops whose build_floor() also stands their own counter and keeper.
+const FITTED := ["barber", "threads", "cafe", "noodles", "grill", "bar", "food2", "rations"]
+const KITCHENS := {"noodles": "noodles", "grill": "grill", "cafe": "cafe", "bar": "bar", "food2": "noodles", "rations": "grill"}
+## Kept in step with shops.py: where dishes lie on the food counter.
+const DELI_BED := 7.0
+const DELI_BAYS := [-26.0, -11.0, 4.0, 19.0]
+const DELI_TILL := 33.0
 ## Stage 4c fittings: base -> [model under the item, its bed (voxels up),
 ## how wide the item is shown (voxels; 0 = its own size), solid size].
 ## Kept in step with shipworks.py. "whole": the item is the fitting.
@@ -82,9 +93,11 @@ const FITTINGS := {
 	"berth": ["vx_sh_berth", 4.0, 30.0, Vector2(46, 26)],
 	"whole": ["", 0.0, 0.0, Vector2(26, 14)],
 	"desk": ["", 0.0, 0.0, Vector2(56, 24)],
+	"garments": ["", 0.0, 0.0, Vector2(46, 14)],
+	"chair": ["", 0.0, 0.0, Vector2(18, 14)],
 }
 const BASES := ["rack", "case", "counter", "mannequin", "plinth", "ammo", "bust", "dummy", "cabinet", "crate",
-	"bench", "pad", "table", "turntable", "dais", "dock", "berth", "whole", "desk"]
+	"bench", "pad", "table", "turntable", "dais", "dock", "berth", "whole", "desk", "garments", "chair", "deli"]
 ## A head layer starts this high on a character: busts are this tall.
 const BUST_TOP := 14.0
 
@@ -255,9 +268,10 @@ static func build_floor(room, z: int, stock: Array, north: bool):
 	for it in stock:
 		match str(it.kind):
 			"wardrobe":
-				var mp: Vector2 = at.call(7.0, 1.2)
-				room.add_prop("vx_int_mirror", mp, slot, 0.0, Vector2(18, 8), fz)
-				room.add_display(mp + Vector2(0, 6), it, z, "none", 0.0, 0.0, false, Vector2.ZERO)
+				# the clothes shop's fitting rooms: the open booth is the mirror
+				var mp: Vector2 = at.call(6.75, 0.0) + Vector2(0, 11)
+				room.add_prop("vx_sh_fitting", mp, slot, 0.0, Vector2(54, 20), fz, mp.y)
+				room.add_display(mp + Vector2(13, 8), it, z, "none", 0.0, 0.0, false, Vector2.ZERO)
 			"suitshop", "catalogue", "paintshop":
 				var tp: Vector2 = at.call(7.0, 3.6 if not north and not SHIP_SHOPS.has(str(Items.ZONES[z].id)) else 1.2)
 				room.add_prop("vx_int_terminal", tp, slot, 0.0, Vector2(14, 8), fz)
@@ -274,32 +288,13 @@ static func build_floor(room, z: int, stock: Array, north: bool):
 		_ship_shop(room, z, items, at, browse, slot, fz, north)
 	match zid:
 		"food":
-			var fp: Vector2 = at.call(7.25, 0.45)
-			room.add_prop("vx_sh_food_fridge", fp, slot, 0.0, Vector2(22, 10), fz, fp.y)
-			var n := mini(4, items.size())
-			for i in range(n):
-				var p: Vector2 = at.call(4.0 + (float(i) - (n - 1) * 0.5) * 1.9, 3.0)
-				room.add_prop("vx_sh_food_case", p, slot, 0.0, Vector2(18, 12), fz, p.y)
-				room.add_display(p, items[i], z, "food", FOOD_BED, 0.0, false, Vector2.ZERO)
-				browse.call(p)
+			_food(room, z, items, at, slot, fz, north)
 		"barber":
-			for lx in [1.2, 6.8]:
-				var bp: Vector2 = at.call(lx, 0.55)
-				room.add_prop("vx_sh_barber", bp, slot, 0.0, Vector2(24, 12), fz, bp.y)
-				room.add_spot("sit", bp + Vector2(0, -2), PI * 0.5, lane, bp.x)
-			_busts(room, z, items, at, browse, slot, fz, "bust", 2.9, 6)
+			_barber(room, z, items, at, slot, fz, north)
 		"helmets":
 			_busts(room, z, items, at, browse, slot, fz, "bust", 1.9, 6)
 		"threads":
-			var rp: Vector2 = at.call(2.2, 0.0) + Vector2(0, 4.5)
-			room.add_prop("vx_sh_clothes_rail", rp, slot, 0.0, Vector2.ZERO, fz, rp.y)
-			room.solids.append(Rect2(rp.x - 24.0, rp.y - 5.0, 48.0, 10.0))
-			var n := mini(4, items.size())
-			for i in range(n):
-				var p: Vector2 = at.call(4.0 + (float(i) - (n - 1) * 0.5) * 1.8, 3.2)
-				room.add_prop("vx_sh_mannequin", p, slot, 0.0, Vector2(20, 14), fz, p.y)
-				room.add_display(p, items[i], z, "dummy", MANNEQUIN_LIFT, 0.0, false, Vector2.ZERO)
-				browse.call(p)
+			_threads(room, z, items, at, browse, slot, fz, north)
 		"pharmacy":
 			for i in range(mini(2, items.size())):
 				var it: Dictionary = items[i]
@@ -312,6 +307,113 @@ static func build_floor(room, z: int, stock: Array, north: bool):
 	room.lamp(at.call(6.0, 2.4))
 	var lc: Color = Items.livery(z)
 	room.glow(at.call(4.0, 2.6), 120.0, Color(lc.r, lc.g, lc.b, 0.14))
+
+## What stands on a shop's floor for its stock: the barber sells from the
+## chair, the clothes shop from its racks (with a few outfits on show).
+static func floor_items(zone_id: String, stock: Array) -> Array:
+	if zone_id == "barber":
+		return [{"kind": "chair", "key": ""}, {"kind": "chair", "key": ""}]
+	if zone_id == "threads":
+		var out := ["torso", "legs", "helmet"].map(func(k): return {"kind": "rack", "key": k})
+		out.append_array(stock.filter(func(it): return str(it.kind) == "torso"))
+		return out
+	return stock
+
+## A keeper on their feet at p.
+static func _keeper(room, z: int, p: Vector2, face: float, fz: float):
+	room.keepers.append({"p": p, "zone": z, "fl": room.zone_floor(z), "room": room.shop_rect(z).grow(-2.0), "face": face, "state": "idle", "st": 0.0, "inside": false, "z": fz})
+	room.solids.append(Rect2(p - Vector2(8, 5), Vector2(16, 10)))
+
+## A table with a seat either side, for the crowd to eat or wait at.
+static func _table(room, p: Vector2, fz: float, lane: int):
+	room.add_prop("vx_decor_table_round", p, 0, 0.0, Vector2(18, 14), fz)
+	for sx in [-1.0, 1.0]:
+		var c := p + Vector2(sx * 17.0, 0)
+		var face := 0.0 if sx < 0.0 else PI
+		room.add_prop("vx_decor_chair_cafe", c, 0, face + PI * 0.5, Vector2(12, 10), fz)
+		room.add_spot("sit", c + Vector2(0, 1), face, lane)
+
+## The barber: three mirrors with a chair before each. The first chair has
+## a customer in it now and then; the other two are yours to sit in.
+static func _barber(room, z: int, items: Array, at: Callable, slot: int, fz: float, north: bool):
+	var lane := 0 if north else 3
+	var chairs := floor_items("barber", items)
+	for i in range(3):
+		var lx := 1.2 + i * 2.05
+		var w: Vector2 = at.call(lx, 0.0) + Vector2(0, 6.0 if north else -6.0)
+		room.add_prop("vx_sh_barber", w, slot, 0.0 if north else PI, Vector2(34, 10), fz, w.y)
+		var c: Vector2 = at.call(lx, 1.35)
+		if i == 0:
+			room.add_prop("vx_sh_barber_chair", c, slot, 0.0, Vector2(18, 14), fz, c.y - 1.0)
+			room.add_spot("sit", c + Vector2(0, 0.5), PI * 0.5, lane, c.x)
+		else:
+			room.add_display(c, chairs[i - 1], z, "chair", 0.0, 0.0, false, Vector2(18, 14))
+	_keeper(room, z, at.call(2.2, 1.35), PI, fz)
+	var till: Vector2 = at.call(7.05, 1.5)
+	room.add_prop("vx_sh_till", till, slot, 0.0 if north else PI, Vector2(30, 16), fz, till.y)
+	# somewhere to wait, and the pole by the door
+	var bp: Vector2 = at.call(1.3, 3.7)
+	room.add_prop("vx_decor_bench", bp, 0, 0.0, Vector2(46, 14), fz)
+	for k in [-1.0, 1.0]:
+		room.add_spot("sit", bp + Vector2(k * 9.0, 3.0), PI * 0.5, lane)
+	room.add_prop("vx_decor_fern", at.call(2.75, 3.65), 0, 0.0, Vector2(12, 10), fz)
+	room.add_prop("vx_sh_barber_pole", at.call(7.5, 4.3), slot, 0.0, Vector2(10, 8), fz)
+
+## The clothes shop: a rail on the wall, the till, the fitting rooms, then
+## racks across the floor and dressed mannequins in the window.
+static func _threads(room, z: int, items: Array, at: Callable, browse: Callable, slot: int, fz: float, north: bool):
+	var rp: Vector2 = at.call(1.3, 0.0) + Vector2(0, 4.5 if north else -4.5)
+	room.add_prop("vx_sh_clothes_rail", rp, slot, 0.0 if north else PI, Vector2.ZERO, fz, rp.y)
+	room.solids.append(Rect2(rp.x - 24.0, rp.y - 5.0, 48.0, 10.0))
+	var till: Vector2 = at.call(3.85, 1.15)
+	room.add_prop("vx_sh_till", till, slot, 0.0 if north else PI, Vector2(30, 16), fz, till.y)
+	_keeper(room, z, at.call(3.85, 0.45), PI * 0.5 if north else -PI * 0.5, fz)
+	var on_floor := floor_items("threads", items)
+	for i in range(3):
+		var p: Vector2 = at.call(1.35 + i * 2.65, 2.75)
+		room.add_display(p, on_floor[i], z, "garments", 0.0, 0.0, false, Vector2(46, 14))
+		browse.call(p)
+	var fits: Array = on_floor.slice(3)
+	var si: int = room.g.db.system_of(int(room.g.S.current))
+	for i in range(mini(3, fits.size())):
+		var p: Vector2 = at.call([0.7, 6.0, 7.3][i], 4.15)
+		room.add_prop("vx_sh_mannequin", p, slot, 0.0, Vector2(20, 14), fz, p.y)
+		var d: Dictionary = room.add_display(p, fits[posmod(si + i * 3, fits.size())], z, "dummy", MANNEQUIN_LIFT, 0.0, false, Vector2.ZERO)
+		d.cloth = room.ZONE_SLOT + (i * 2 + 1) % Items.SECTORS.size()     # each in a colour of its own
+	var tp: Vector2 = at.call(2.2, 4.15)
+	room.add_prop("vx_sh_fold_table", tp, slot, 0.0, Vector2(40, 18), fz, tp.y)
+
+## A food place: everything is ordered at one counter.
+static func _food(room, z: int, items: Array, at: Callable, slot: int, fz: float, north: bool):
+	var lane := 0 if north else 3
+	var dir := 1.0 if north else -1.0
+	var turn := 0.0 if north else PI
+	var zid := str(Items.ZONES[z].id)
+	if north:
+		var k: Vector2 = at.call(4.0, 0.0) + Vector2(0, 7.0)
+		room.add_prop("vx_sh_kitchen_" + str(KITCHENS[zid]), k, slot, 0.0, Vector2(114, 14), fz, k.y)
+	# take-away: the fridge stands at the counter's till end
+	var fp: Vector2 = at.call(7.45 if north else 0.55, 1.75)
+	room.add_prop("vx_sh_food_fridge", fp, slot, 0.0, Vector2(22, 12), fz, fp.y)
+	var c: Vector2 = at.call(4.0, 1.95)
+	room.add_prop("vx_sh_deli", c, slot, turn, Vector2(112, 20), fz, c.y)
+	room.add_prop("vx_sh_deli_lid", c, slot, turn, Vector2.ZERO, fz, c.y + (0.4 if north else 0.1))
+	# a plant closes the gap at the other end
+	room.add_prop("vx_decor_fern", at.call(0.65 if north else 7.35, 1.95), 0, 0.0, Vector2(34, 12), fz)
+	room.solids.append(Rect2((at.call(4.0, 1.95) as Vector2) - Vector2(4.0 * room.T, 5.0), Vector2(8.0 * room.T, 10.0)))
+	_keeper(room, z, at.call(4.6, 1.02), PI * 0.5 * dir, fz)
+	for i in range(mini(DELI_BAYS.size(), items.size())):
+		var p := c + Vector2(float(DELI_BAYS[i]) * V * dir, 0)
+		var d: Dictionary = room.add_display(p, items[i], z, "deli", DELI_BED, 0.0, false, Vector2.ZERO)
+		d.ap = p + Vector2(0, 20.0 * dir)
+	var till := c + Vector2(DELI_TILL * V * dir, 0)
+	var q := {"slots": [], "occ": [], "face": -PI * 0.5 * dir, "lane": lane, "zone": z}
+	for k in range(3):
+		q.slots.append(till + Vector2(0, dir * (19.0 + 13.0 * k)))
+		q.occ.append(null)
+	room.queues[room.zone_floor(z)].append(q)
+	for lx in [1.35, 4.0]:
+		_table(room, at.call(lx, 4.0), fz, lane)
 
 ## The FITTINGS base an item of the Shipworks floor is shown on.
 static func fitting(item: Dictionary) -> String:
@@ -332,6 +434,10 @@ static func fitting(item: Dictionary) -> String:
 			return "berth"
 		"missions", "fence":
 			return "desk"
+		"chair":
+			return "chair"
+		"rack":
+			return "garments"
 		"plan", "missile", "flare", "fabricator", "botchip", "shipdir":
 			return "whole"
 	return "bench"
@@ -453,19 +559,26 @@ static func draw(room, v, d: Dictionary, inf: Dictionary, dz: float, hl: bool):
 			elif kind == "hair" and key != "":
 				v.put("vx_chr_hair_" + key, p, face, 1.0, Color(pl.SLOT_HAIR / 255.0, 0, fl2, 1), l, p.y + 0.21)
 		"dummy":
-			# a dressed mannequin: the outfit on a plain body
+			# a dressed mannequin: the outfit on a plain body, trousers on
 			var pl2 = room.g.personal
-			var lk := {"head": "round", "torso": key, "guns": [], "gun": -1}
-			if str(d.item.kind) == "legs":
-				lk = {"head": "round", "legs": key, "guns": [], "gun": -1}
-			pl2.draw(v, p, PI * 0.5, dz + MANNEQUIN_LIFT * V, p.y + 0.1, "idle", lk)
+			var top := key if str(d.item.kind) == "torso" else ""
+			var low := key if str(d.item.kind) == "legs" else "slacks"
+			var ct := Color(float(d.get("cloth", pl2.SLOT_TORSO)) / 255.0, 0, fl2, 1)
+			var l2 := dz + MANNEQUIN_LIFT * V
+			v.put("vx_chr_body_idle", p, PI * 0.5, 1.0, tint, l2, p.y + 0.1)
+			v.put("vx_chr_legs_%s_idle" % low, p, PI * 0.5, 1.0, ct if top == "" else tint, l2, p.y + 0.105)
+			if top != "":
+				v.put("vx_chr_torso_" + top, p, PI * 0.5, 1.0, ct, l2, p.y + 0.11)
+				if pl2.TORSO.get(top, {}).get("clothes", false) and not pl2.ARMLESS.has(top) and not pl2.SLEEVELESS.has(top):
+					v.put("vx_chr_sleeves_idle", p, PI * 0.5, 1.0, ct, l2, p.y + 0.112)
+			v.put("vx_chr_head_round", p, PI * 0.5, 1.0, Color(pl2.SLOT_SKIN / 255.0, 0, fl2, 1), l2, p.y + 0.12)
 		"cabinet", "crate":
 			pass        # the cabinet and the crate are the display
-		"food":
+		"food", "deli":
 			var m2 := str(inf.get("model", ""))
 			if m2 != "" and v.has_sprite(m2):
-				v.put(m2, p, -PI * 0.5 + sin(t * 0.4 + p.x * 0.05) * 0.4, 1.25, Color(float(_livery(room, d)) / 255.0, 0, fl2, 1), dz + FOOD_BED * V, p.y + 0.2)
-		"bench", "pad", "table", "turntable", "dais", "dock", "berth", "whole", "desk":
+				v.put(m2, p, -PI * 0.5 + sin(t * 0.4 + p.x * 0.05) * 0.4, 1.25, Color(float(_livery(room, d)) / 255.0, 0, fl2, 1), dz + (FOOD_BED if str(d.base) == "food" else DELI_BED) * V, p.y + 0.2)
+		"bench", "pad", "table", "turntable", "dais", "dock", "berth", "whole", "desk", "garments", "chair":
 			_draw_fitted(room, v, d, inf, dz, fl2)
 		"plinth":
 			var m := str(inf.get("model", ""))
@@ -506,11 +619,11 @@ static func _draw_fitted(room, v, d: Dictionary, inf: Dictionary, dz: float, fla
 			ang = PI * 0.5 + sin(float(room.t) * 0.5 + d.p.x * 0.07) * 0.3
 	if d.has("slot"):
 		tint.r = float(d.slot) / 255.0
-	elif base == "whole" or base == "desk":
+	elif base in ["whole", "desk", "garments", "chair"]:
 		tint = Color(float(_livery(room, d)) / 255.0, 0, flash, 1)
 	if m.begins_with("vx_ship_"):
 		tint = v.engines(tint, v.ENGINES_IDLE)
-	v.put(m, d.p, ang, sc, tint, dz + float(ft[1]) * V, d.p.y + 0.2)
+	v.put(m, d.p, ang, sc, tint, dz + float(ft[1]) * V, d.p.y + (0.2 if base != "chair" else -1.0))
 
 # -------------------------------------------------- stage 5: city shops
 
@@ -526,6 +639,7 @@ const STAND_FITTINGS := {
 	"crate": ["vx_sh_nade_crate", "", Vector2(18, 12)],
 	"food": ["vx_sh_food_case", "", Vector2(18, 12)],
 	"ammo": ["", "", Vector2(16, 10)],
+	"deli": ["", "", Vector2.ZERO],
 }
 ## What stands against a city shop's back wall, either side of its counter.
 const CITY_WALLS := {
@@ -533,14 +647,13 @@ const CITY_WALLS := {
 	"threads": ["vx_sh_clothes_rail", "vx_sh_clothes_rail"], "barber": ["vx_sh_barber", "vx_sh_barber"], "pharmacy": ["vx_sh_med_cabinet", "vx_sh_med_cabinet"],
 	"ordnance": ["vx_sh_shell_wall", "vx_sh_shell_wall"], "paint": ["vx_sh_paint_wall", "vx_sh_paint_wall"], "decor": ["vx_decor_shelf", "vx_decor_tree_small"],
 	"law": ["vx_int_locker", "vx_int_locker"], "haulers": ["vx_int_crate_2x2", "vx_int_crate_2x2"],
-	"bar": ["vx_sh_food_fridge", ""], "food2": ["vx_sh_food_fridge", ""],
 }
 
 static func city_walls(zone_id: String) -> Array:
 	if CITY_WALLS.has(zone_id):
 		return CITY_WALLS[zone_id]
 	if FOOD_SHOPS.has(zone_id):
-		return ["vx_sh_food_fridge", "vx_sh_food_fridge"]
+		return ["", ""]          # the kitchen takes the whole wall
 	return ["vx_sh_parts_wall", "vx_sh_parts_wall"]
 
 ## The base a single stand shows an item on, whatever shop it is from.

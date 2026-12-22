@@ -111,7 +111,7 @@ const ACTIONS := {
 ## A kiosk is that page with its action buttons switched on (proposal 2.3).
 const KIOSKS := {
 	# exchange concourse and shops (stations/exchange.gd)
-	"shop": ["Shop counter", "guide"], "wardrobe": ["Wardrobe mirror", "career"], "decor_cat": ["Decor catalogue", "guide"], "catalogue": ["Shop catalogue", "guide"], "paintshop": ["Paint shop", "shipyard"],
+	"shop": ["Shop counter", "guide"], "wardrobe": ["Wardrobe mirror / fitting room", "career"], "chair": ["Barber's chair", "career"], "rack": ["Clothes rack", "career"], "decor_cat": ["Decor catalogue", "guide"], "catalogue": ["Shop catalogue", "guide"], "paintshop": ["Paint shop", "shipyard"],
 	"lawdesk": ["Security office", "law"], "fabricator": ["Station fabricator", "craft_bench"], "suitshop": ["Suit outfitter", "inventory"],
 	"missions": ["Contract Hub / Back Room", "c_onfoot"], "lift": ["Lift", "galaxy"], "stage_lift": ["Stage lift (any floor)", "galaxy"],
 	# home base (stations/home_base.gd)
