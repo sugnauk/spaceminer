@@ -1,0 +1,11 @@
+{
+ "name": "vx_wd_scrapgate",
+ "voxel": 1.5,
+ "w": 86,
+ "h": 14,
+ "pad": 1,
+ "depth": 52,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

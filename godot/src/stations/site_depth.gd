@@ -15,7 +15,9 @@ extends RefCounted
 ##     ones each frame.
 ##
 ## Models: art/voxel/pipeline/site_depth.py (vx_sd_<look>_*). A boarded ship
-## has its own hull and floorplan, so it only gets the shadows. A Beam Relay
+## (look "sh", ship_depth.py) has its own floorplan: its hull plating closes in
+## round the deck, frames curve in over it and big holds fill with freight; the
+## channels in its deck are ship_layout.gd's. A Beam Relay
 ## chamber keeps its floor clear: every cell of it is part of the puzzle.
 
 const Vary := preload("res://src/art/vx_vary.gd")
@@ -27,12 +29,13 @@ const V := 1.5
 const LOOKS := {"derelict": "ds", "facility": "fc", "bunker": "bk", "cave": "cv", "prison": "cv", "outpost": "op", "lab": "lb"}
 const TOP := 28                 # a mass tile's top, in voxels
 const RISE := {                 # height of the mass by distance from the floor (voxels)
-	"ds": [13, 13, 19], "fc": [13, 17, 17, 21, 21], "bk": [13, 18, 22, 25, 26], "cv": [14, 20, 25, 27, 27], "op": [12, 16, 21, 24, 26], "lb": [13, 18, 18]}
+	"ds": [13, 13, 19], "fc": [13, 17, 17, 21, 21], "bk": [13, 18, 22, 25, 26], "cv": [14, 20, 25, 27, 27], "op": [12, 16, 21, 24, 26], "lb": [13, 18, 18], "sh": [14, 17, 13]}
 const EARTH := ["bk", "cv", "op"]
-const SPACE := ["ds", "lb"]     # these float in the open: stars past the hull
+const SPACE := ["ds", "lb", "sh"]     # these float in the open: stars past the hull
 const ISLE_Z := 6.0
 const RAMP := 5.0
 const CHANNEL_LIFT := -18.0
+const PAD := 2                  # tiles round a boarded deck (derelict.gd generate_ship)
 const PIL_STEP := 4             # tiles between two pillars
 const PIL_TOP := 25.0           # a pillar's head (voxels)
 const SUN := Vector2(0.28, 0.5)
@@ -43,9 +46,9 @@ const STRUNG := {"fc": [InteriorLight.WHITE, 0.3], "bk": [InteriorLight.SODIUM, 
 	"op": [InteriorLight.SOFT, 0.45], "lb": [InteriorLight.WARM, 0.4]}
 ## Light that spills over the walls on to the mass: [colour, strength].
 const SPILL := {"ds": [InteriorLight.COLD, 0.1], "fc": [InteriorLight.WHITE, 0.3], "bk": [InteriorLight.SODIUM, 0.28],
-	"cv": [InteriorLight.LANTERN, 0.2], "op": [InteriorLight.SOFT, 0.32], "lb": [InteriorLight.WARM, 0.3]}
+	"cv": [InteriorLight.LANTERN, 0.2], "op": [InteriorLight.SOFT, 0.32], "lb": [InteriorLight.WARM, 0.3], "sh": [InteriorLight.COLD, 0.12]}
 ## The mass is always this much darker than the rooms, so they stand out.
-const SHADY := {"ds": 0.1, "fc": 0.5, "bk": 0.34, "cv": 0.0, "op": 0.25, "lb": 0.3}
+const SHADY := {"ds": 0.1, "fc": 0.5, "bk": 0.34, "cv": 0.0, "op": 0.25, "lb": 0.3, "sh": 0.12}
 const FLOW := {"fc": Color(0.4, 0.9, 1.0, 0.22), "cv": Color(0.3, 1.0, 0.85, 0.16), "op": Color(1.0, 0.7, 0.35, 0.16)}
 
 var s                           # the site scene (derelict.gd)
@@ -66,7 +69,7 @@ var blob: GradientTexture2D
 
 func _init(site):
 	s = site
-	look = "" if s.ship_mode else str(LOOKS.get(str(s.plan.get("theme", "")), ""))
+	look = "sh" if s.ship_mode and s.layout != null else str(LOOKS.get(str(s.plan.get("theme", "")), ""))
 	rng.seed = int(s.mission.get("seed", 7)) ^ 0xdee9
 	var gr := Gradient.new()
 	gr.set_color(0, Color(1, 1, 1, 1))
@@ -76,7 +79,11 @@ func _init(site):
 	blob.fill = GradientTexture2D.FILL_RADIAL
 	blob.fill_from = Vector2(0.5, 0.5)
 	blob.fill_to = Vector2(1.0, 0.5)
-	if look != "":
+	if look == "sh":
+		_mass()
+		_frames()
+		_freight()
+	elif look != "":
 		prison = str(s.plan.theme) == "prison"
 		_mass()
 		if look != "lb":
@@ -88,6 +95,8 @@ func _init(site):
 	_casts()
 
 func md(nm: String) -> String:
+	if look == "sh" and nm in ["top", "feat"]:
+		return "vx_sd_ds_" + nm        # the same plating as a station's hull
 	return "vx_sd_" + look + "_" + nm
 
 func variant(nm: String, k: int) -> String:
@@ -105,7 +114,7 @@ func _mass():
 		for q in ring:
 			for o in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 				var n: Vector2i = q + o
-				if away.has(n) or n.x < -1 or n.y < -2 or n.x > int(s.mw) or n.y > int(s.mh):
+				if away.has(n) or (look == "sh" and not _hull_row(n.y)) or n.x < -1 or n.y < -2 or n.x > int(s.mw) or n.y > int(s.mh):
 					continue
 				away[n] = d
 				next.append(n)
@@ -157,6 +166,70 @@ func _top_kind(q: Vector2i, k: int) -> int:
 	if Vary.cell_hash(q.y, 0, 23) % 3 == 0:
 		return 2
 	return 1 if k / 100 % 6 == 0 else 0
+
+# ---------------------------------------------------------- boarded ships
+
+## The rows of a boarded ship the hull closes in on: not past the nose glass,
+## nor over the engines at the stern.
+func _hull_row(y: int) -> bool:
+	var nose: int = s.layout.last_row("nose") + 1
+	return y >= PAD + nose and y < PAD + int(s.layout.deck) - 1
+
+## Hull frames down both sides of the big rooms, their arms over the deck.
+func _frames():
+	var L = s.layout
+	var feet: Array = []
+	for pr in L.props:
+		var nm := str(pr[0])
+		if _is_wall(nm):
+			if not nm.begins_with("vx_int_hull_ns"):
+				feet.append(Rect2(pr[1] - Vector2(12, 6), Vector2(24, 12)))
+			continue
+		var sp = s.vox.sprite(nm)
+		if sp != null:
+			feet.append(Rect2(pr[1] - Vector2(sp.w, sp.h) * V * 0.5, Vector2(sp.w, sp.h) * V))
+	for b in L.bay_ships:
+		feet.append(Rect2(b[1] - Vector2(b[3], b[2]) * 0.5, Vector2(b[3], b[2])))
+	for l in [s.breach.get("doors", []), s.crates, s.cargo]:
+		for d in l:
+			feet.append(Rect2(d.p - Vector2(26, 20), Vector2(52, 40)))
+	for r in range(L.rows.size()):
+		var sp: Array = L.rows[r]
+		if not str(sp[2]) in ["cargo", "bay", "crew", "hab", "engine"] or r % 3 != 1 or int(sp[1]) - int(sp[0]) < 6:
+			continue
+		for side in [0, 1]:
+			var p: Vector2 = L.tile(float(sp[0]) if side == 0 else float(sp[1]) + 1.0, r + 0.5) + Vector2(27.0 if side == 0 else -27.0, 0)
+			var box := Rect2(p - Vector2(25, 6), Vector2(50, 12))
+			if feet.any(func(f): return (f as Rect2).intersects(box)):
+				continue
+			s.props.append([variant("rib", r / 3 % 2), p, 0.0 if side == 0 else PI, s.RUST_SLOT, s.deck_z, p.y + 1.0])
+
+## Lashed freight in the big holds and bays, with room to walk all round it.
+func _freight():
+	var keep: Array = [s.player.p, s.exit_p, s.layout.cargo_p] + _fixtures()
+	for l in [s.enemies, s.crates, s.cargo, s.hostages, s.allies, s.drops]:
+		for e in l:
+			keep.append(e.p)
+	for d in s.breach.get("doors", []):
+		keep.append(d.p)
+	var aisle: float = s.layout.tile(s.layout.cc, 0).x
+	var sz := Vector2(52, 30)
+	var put := false
+	for i in range(s.rooms.size()):
+		var r: Rect2i = s.rooms[i]
+		if not s.room_kind[i] in ["cargo", "bay"] or r.size.x < 11 or r.size.y < 6 or i == s.goal_room:
+			continue
+		for k in range(clampi(r.get_area() / 26, 2, 9)):
+			for a in range(30):
+				var p := Vector2(rng.randf_range(r.position.x + 1.5, r.end.x - 1.5), rng.randf_range(r.position.y + 1.5, r.end.y - 1.5)) * T
+				if absf(p.x - aisle) < T * 2.6 or keep.any(func(q): return (q as Vector2).distance_to(p) < 52.0) or not SiteFurnish.clear(s, p, sz, [], T * 0.8):
+					continue
+				s.props.append([variant("stand", rng.randi() % 2), p, 0.0, s.RUST_SLOT, s.deck_z, p.y])
+				s.solids.append(Rect2(p - sz * 0.5, sz))
+				put = true
+				break
+	if put:
+		s.build_ship_nav()
 
 # -------------------------------------------------------------- platforms
 
@@ -447,6 +520,10 @@ func _casts():
 		if _is_wall(nm) and not nm.ends_with("_pil") and not "_stand" in nm:
 			continue
 		_cast(nm, pr[1])
+	if s.ship_mode and s.layout != null:
+		for pr in s.layout.props:
+			if not _is_wall(str(pr[0])) and s.layout.on_deck(pr[1]):
+				_cast(str(pr[0]), pr[1])
 	for c in s.crates:
 		_cast("vx_int_loot_crate_rare" if c.rare else "vx_int_loot_crate", c.p)
 
@@ -491,7 +568,7 @@ func _mesh() -> Array:
 				[_fade(q, 0, 0), _fade(q, 1, 0), _fade(q, 1, 1), _fade(q, 0, 1)])
 		for q: Vector2i in s.tiles:
 			# walls shade the floor at their foot
-			var o := Vector2(q) * T
+			var o := Vector2(q) * T - Vector2(0, float(s.deck_z) * vt)
 			var n: bool = not s.tiles.has(q + Vector2i(0, -1))
 			var w: bool = not s.tiles.has(q + Vector2i(-1, 0))
 			if n:
