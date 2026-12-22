@@ -14,11 +14,11 @@ Writes godot/src/stations/station_plans.gd: for each shape
     rows   one string per tile row: " " space, "#" hull wall, "O" the tower
            hall, "=" street, "-" the tram line down its middle, "+" a dock's
            threshold, "a".."e" district floor (DISTRICTS), "q" crew quarters,
-           "B" a housing block, "M" a landmark's footprint
+           "B" a housing block, "x" a yard between them, shut, "M" a landmark's footprint
     shops  zone id: [column, row, "n" (opens south) or "s" (opens north)]
     docks  in the order of exchange_dock.DOCKS: [x, y, bearing in degrees]
     marks  landmarks [kind, x, y, w, h] in tiles
-    blocks housing [x, y, w, h], squares [x, y, w, h, district], trams (the
+    blocks housing [x, y, w, h, storeys] (the ground its height hides included), squares [x, y, w, h, district], trams (the
            lines in tiles, from the tower out)
 """
 import json
@@ -35,7 +35,7 @@ import numpy as np  # noqa: E402
 import station_bodies as S  # noqa: E402
 import voxlib as V  # noqa: E402
 
-K = 8.0
+K = 5.5                        # the tower, streets and dry docks come out at a person's scale
 SW, SD = 8, 5                  # a shop's width and depth (exchange.gd SHOP_W, SHOP_D)
 HALL = 112.0                   # radius of the tower hall outside
 STREET = 22.0                  # half width of a street
@@ -49,7 +49,7 @@ SHOPS = {
     "ship": (["outfit", "outfit2", "gear"], ["fleet", "modules"]),
     "yard": (["systems", "ordnance", "paint"], ["haulers", "bots", "decor"]),
 }
-AISLE = 4                      # clear floor in front of a row of shops
+AISLE = 5                      # clear floor in front of a row of shops
 # what each district wants to stand by: a dock (index) or a landmark
 WANT = {
     "concord": dict(hub=1, food="f", gear=2, ship=0, yard="d"),
@@ -62,6 +62,17 @@ WANT = {
 # station_bodies.py stamps that read as a landmark from space
 MARKS = {"t": "garden", "d": "drydock", "e": "dish", "f": "court", "g": "breakers", "h": "hatchery", "i": "vats", "j": "cradle"}
 SKIP = {("clans", "d", 0), ("colony", "t", 0)}      # no room for it among the shops
+
+
+# what is built on free ground: [width, depth, storeys]; squares have none
+SQUARES = [(12, 8, 0), (9, 7, 0), (12, 8, 0), (9, 7, 0), (9, 6, 0), (8, 6, 0)]
+BLOCKS = [(18, 7, 5), (13, 8, 4), (11, 6, 5), (14, 6, 3), (9, 6, 4), (8, 5, 3), (6, 5, 4), (7, 4, 2), (5, 4, 3), (4, 3, 2), (4, 3, 1), (3, 3, 1)]
+
+
+def hidden(n):
+    """Tiles of floor a house n storeys high hides behind it (45 wu a storey,
+    seen from 42 degrees off the zenith)."""
+    return math.ceil(n * 34.0 / 24.0) if n else 0
 
 
 def grow(m, n=1):
@@ -100,6 +111,14 @@ def fits(bad, w, h):
     f = np.zeros((bad.shape[0] + 1, bad.shape[1] + 1), int)
     f[1:, 1:] = bad.cumsum(0).cumsum(1)
     return (f[h:, w:] - f[:-h, w:] - f[h:, :-w] + f[:-h, :-w]) == 0
+
+
+def fits_at(free, n):
+    """The tiles covered by some free n x n square."""
+    out = np.zeros_like(free)
+    for r, c in np.argwhere(fits(~free, n, n)):
+        out[r:r + n, c:c + n] = True
+    return out
 
 
 def stack(ids, cols):
@@ -180,7 +199,7 @@ def plan(shape):
             w = max(q[1] for q in at_) + SW
             for r, c in np.argwhere(fits(hard | walk, w, h)):
                 cx, cy = (c + w / 2) * K + x0, (r + h / 2) * K + y0
-                e = math.hypot(cx - wx, cy - wy) + 0.35 * math.hypot(cx - tx, cy - ty) + (h + w) * 3 + abs(h - w)
+                e = 0.5 * math.hypot(cx - wx, cy - wy) + 0.9 * math.hypot(cx - tx, cy - ty) + (h + w) * 3 + abs(h - w)
                 if best is None or e < best[0]:
                     best = (e, int(r), int(c), w, h, at_)
         if best is None:
@@ -223,20 +242,37 @@ def plan(shape):
     open_ = inner & ~walk & ~grow(unit | mark | walk, 2) & ~yard
     built = np.zeros_like(deck)
     rng = np.random.default_rng(d["seed"] * 101)
-    for w, h, kind in ((9, 6, "s"), (10, 7, "b"), (7, 9, "b"), (8, 6, "s"), (8, 5, "b"), (6, 7, "b"), (6, 5, "b"), (5, 4, "b"), (4, 4, "b")) * 3:
-        ok = np.argwhere(fits(~open_ | grow(built, 2), w, h))
-        if not len(ok):
-            continue
-        # squares by the streets, housing back against the hull
-        near = grow(walk, 5)
-        sc = [near[r:r + h, c:c + w].mean() * (-1 if kind == "s" else 1) + rng.random() * 0.2 for r, c in ok]
-        r, c = (int(v) for v in ok[int(np.argmin(sc))])
-        built[r:r + h, c:c + w] = True
-        if kind == "s":
+    # squares by the streets and the shops, a few houses among them, and on all
+    # the ground nobody needs the station's own mass: housing wall to wall,
+    # tallest against the hull. The hull is true, the way round it is short.
+    near = grow(walk | unit, 5)
+    for w, h, _ in SQUARES:
+        ok = np.argwhere(fits(~open_ | grow(built, 3), w, h))
+        if len(ok):
+            r, c = (int(v) for v in ok[int(np.argmin([rng.random() * 0.2 - near[r:r + h, c:c + w].mean() for r, c in ok]))])
+            built[r:r + h, c:c + w] = True
             squares.append([c, r, w, h, int(own[r + h // 2, c + w // 2])])
-        else:
-            blocks.append([c, r, w, h])
-            solid[r:r + h, c:c + w] = True
+    need = grow(walk, 4) | grow(unit, 4) | grow(mark, 3) | grow(built, 2) | yard
+    rim = grow(~inner, 9)
+    mass = np.zeros_like(deck)
+    for w, h, n in BLOCKS:
+        hh = h + hidden(n)
+        while True:
+            ok = np.argwhere(fits(~inner | need | mass, w, hh))
+            if not len(ok):
+                break
+            sc = [-rim[r:r + hh, c:c + w].mean() - 0.004 * r + rng.random() * 0.1 for r, c in ok]
+            r, c = (int(v) for v in ok[int(np.argmin(sc))])
+            mass[r:r + hh, c:c + w] = True
+            blocks.append([c, r, w, hh, n])
+    solid |= mass
+    # yards between them that lead nowhere are roofed over
+    walls = solid | ~inner
+    wide = fits_at(~walls, 3)
+    lane = inner & ~need & ~mass & ~wide
+    solid |= lane & grow(mass, 2)
+    if not reach(~solid, start)[~solid & need].all():
+        solid &= ~lane
     # everything you can stand on must be reached with room to pass
     free = ~grow_out(solid, 0)
     seen_ = reach(free, start)
@@ -254,7 +290,7 @@ def plan(shape):
     g[street] = "="
     g[hall] = "O"
     g[rail & street] = "-"
-    g[lost] = "#"
+    g[(lost | (lane & solid)) & (g != "#")] = "x"
     docks = []
     for deg, x, y in d["docks"]:
         cs, sn = math.cos(math.radians(deg)), math.sin(math.radians(deg))
@@ -263,7 +299,7 @@ def plan(shape):
         docks.append([round((x - x0) / K, 2), round((y - y0) / K, 2), deg])
     for q in marks:
         g[q[5]] = "M"
-    for c, r, w, h in blocks:
+    for c, r, w, h, _ in blocks:
         g[r:r + h, c:c + w] = "B"
     lines = [[[round((a - x0) / K, 2), round((b - y0) / K, 2)] for a, b in t] for t in trams]
     return {"size": [W, H], "at": [round(x0, 1), round(y0, 1)], "tower": [round((tx - x0) / K, 2), round((ty - y0) / K, 2)],
@@ -281,7 +317,7 @@ const DISTRICTS_KEYS := "abcde"
 const PLANS := {
 '''
 COL = {" ": (9, 12, 20), "#": (96, 110, 140), "O": (190, 200, 224), "=": (112, 122, 146), "-": (255, 214, 110), "+": (230, 190, 60),
-       "a": (40, 80, 120), "b": (120, 86, 30), "c": (120, 50, 80), "d": (120, 64, 34), "e": (34, 100, 80), "q": (44, 50, 70), "B": (20, 22, 34), "M": (150, 210, 150)}
+       "a": (40, 80, 120), "b": (120, 86, 30), "c": (120, 50, 80), "d": (120, 64, 34), "e": (34, 100, 80), "q": (44, 50, 70), "x": (60, 64, 80), "B": (20, 22, 34), "M": (150, 210, 150)}
 
 
 def png(shape, q, folder):

@@ -1,10 +1,10 @@
 {
  "name": "vx_sm_tram_gilt",
  "voxel": 1.5,
- "w": 74,
- "h": 26,
+ "w": 158,
+ "h": 40,
  "pad": 1,
- "depth": 28,
+ "depth": 46,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},

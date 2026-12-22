@@ -17,7 +17,11 @@ uniform vec3 sky : source_color = vec3(0.45, 0.6, 0.75);
 uniform vec3 cloud : source_color = vec3(0.8, 0.85, 0.9);
 uniform float neon = 0.0;                    // a city's lights down in the water
 uniform float bank = 6.0;                    // how much of the bank shows on screen (world units)
-uniform vec4 splash[8];                      // who is wading: x, y, strength
+// what makes waves (who is wading, stones in a stream): x, y, strength,
+// radius; and how fast it moves through the water, as a share of the waves'
+// own speed
+uniform vec4 splash[28];
+uniform vec2 splash_m[28];
 uniform int splash_n = 0;
 
 varying vec2 wp;
@@ -40,10 +44,19 @@ void fragment() {
 		vec2 w = floor(wp / 0.75);
 		vec4 wv = liq_wave(kind, w, TIME);
 		float ring = 0.0;
+		vec2 at = (w + 0.5) * 0.75;
 		for (int i = 0; i < splash_n; i++) {
-			vec2 o = (wp - splash[i].xy) * vec2(1.0, 1.25);
+			vec2 o = (at - splash[i].xy) * vec2(1.0, 1.25);
 			float r = length(o);
-			float s = sin(r * 0.75 - TIME * 9.0) * exp(-r * 0.055) * smoothstep(3.0, 7.0, r) * splash[i].z;
+			float far = r - splash[i].w;
+			if (far > 60.0) continue;
+			// Doppler: this wave left when its maker was back along its path,
+			// so waves crowd together ahead of it and stretch out behind
+			vec2 m = splash_m[i];
+			float om = dot(o, m);
+			float q = 1.0 - dot(m, m);
+			float gone = (om + sqrt(om * om + q * r * r)) / q;
+			float s = sin(gone * 0.62 - TIME * 9.0) * exp(-far * 0.055) * smoothstep(0.0, 4.0, far) * splash[i].z * (1.0 + 0.3 * om / max(r, 1.0));
 			wv.xy += o / max(r, 1.0) * s * 0.35;
 			ring = max(ring, s);
 		}

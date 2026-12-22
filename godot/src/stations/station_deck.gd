@@ -15,11 +15,14 @@ const Plans := preload("res://src/stations/station_plans.gd")
 const Marks := preload("res://src/stations/station_marks.gd")
 
 const WALK_Z := 6.0             # the districts stand this far over the streets
-const ROOF := 45.0              # height of the housing (vx_sm_house)
-const BEHIND := 34.0            # floor a housing block hides north of it
+const ROOF := 45.0              # height of a storey of housing (vx_sm_house)
+const BEHIND := 34.0            # floor a wall that high hides north of it
+const FOOT := 6.9               # tiles from the tower's middle to its lift doors
 const TRAM := 100               # a tram stop's "to": TRAM + line * 2 + end
-const TRAM_SPEED := 150.0       # wu/s; carrying you RIDE_SPEED
-const RIDE_SPEED := 620.0
+const TRAM_SPEED := 190.0       # wu/s; carrying you RIDE_SPEED
+const RIDE_SPEED := 900.0
+const TRAM_L := 117.0           # half a tram's length and width
+const TRAM_W := 28.0
 const TRAM_WAIT := 5.0
 const DOCK_NAMES := ["CAPITAL DOCK", "MAIN HANGAR", "SHUTTLE PADS", "MOORING ARM", "TRAFFIC HANGAR"]
 const DOCK_SUBS := ["XL ships", "M and L ships", "S ships", "The Worldbreaker's arm", "Freight and ferries"]
@@ -44,6 +47,7 @@ var shape := "colony"
 var plan: Dictionary = {}
 var marks
 var trams: Array = []           # {pts, len, at, dir, wait}
+var bigs: Array = []            # add_big: [model, p, angle, z, order, west, east, how far north it covers]
 var riding := -1                # the tram you are on
 var ride_end := 0
 var stops: Array = []           # {p, line, end, label}
@@ -99,6 +103,7 @@ static func chart(shape_: String, dock: int, closed: Array, kit_ := "", homes_ :
 
 func make_plan() -> Dictionary:
 	shape = shape_of(g, region, int(opts.get("wi", g.S.current)))
+	ZOOM = 2.6                      # a step back: there is height to see here
 	homes = not OruunQuarter.floor_for(g, int(opts.get("wi", g.S.current)), bool(opts.get("home", false))).is_empty()
 	plan = Plans.PLANS[shape]
 	lift_hint = "at your dock: your ship; press M for the map"
@@ -108,7 +113,7 @@ func make_plan() -> Dictionary:
 	var gr := Grid.new(int(plan.size[0]), int(plan.size[1]))
 	var legend := {"O": {"tile": "vx_int_floor_walk" if kit == "hive" else "vx_int_floor_plaza", "place": "Tower hall"}, "=": {"tile": "vx_int_floor_walk", "place": "street"},
 		"-": {"tile": "vx_int_floor_walk", "place": "street"}, "+": {"tile": "vx_int_floor_hazard", "place": "dock"},
-		"B": {"z": WALK_Z}, "M": {"z": WALK_Z, "place": "M"}}
+		"B": {"z": WALK_Z, "tile": "vx_sd_floor_steel"}, "x": {"z": WALK_Z, "tile": "vx_sd_floor_steel"}, "M": {"z": WALK_Z, "place": "M"}}
 	for k in DISTRICTS:
 		legend[k] = {"z": WALK_Z, "tile": _ground(k, "floor"), "place": k}
 	gr.from_mask(plan.rows, legend)
@@ -164,12 +169,12 @@ func _terrace(gr):
 				continue
 			var d := Vector2(x + 0.5, y + 0.5) - tower
 			var r := d.length()
-			if r < 8.6 or r > 11.9:
+			if r < 12.6 or r > 17.4:
 				continue
-			var clear := absf(d.x) > 1.6 or d.y < 0.0       # the way to the lift doors
+			var clear := absf(d.x) > 5.4 or d.y < 0.0       # the way to the lift doors
 			for dk in plan.docks:
 				var to := (Vector2(dk[0], dk[1]) - tower).normalized()
-				if d.dot(to) > 0.0 and absf(d.dot(to.orthogonal())) < 3.4:
+				if d.dot(to) > 0.0 and absf(d.dot(to.orthogonal())) < 4.8:
 					clear = false
 			if clear:
 				gr.put(x, y, WALK_Z, "vx_int_dp_isle", "Tower hall")
@@ -245,7 +250,7 @@ func furnish(f: int):
 		n += 1
 		marks.build(str(m[0]), Rect2(at(f, m[1], m[2]), Vector2(m[3], m[4]) * T), n + int(opts.get("wi", 0)), WALK_Z)
 	for b in plan.blocks:
-		_housing(Rect2i(b[0], b[1], b[2], b[3]))
+		_housing(Rect2i(b[0], b[1], b[2], b[3]), int(b[4]))
 	n = 0
 	for s in plan.squares:
 		n += 1
@@ -274,15 +279,23 @@ func _shell(z: int):
 ## The tower's foot, and round it the board, the globe and somewhere to sit.
 func _tower_hall():
 	var c := at(0, tower.x, tower.y)
-	add_prop("vx_sm_core", c, HALL_SLOT, 0.0, Vector2(120, 118), 0.0, c.y + 58.0)
+	add_big(["vx_sm_core_l", "vx_sm_core_m", "vx_sm_core_r"], c, 0.0, 0.0, 176.0, 176.0, c.y + 150.0)
+	for q in [[1.0, 0.42], [0.86, 0.74], [0.6, 0.94]]:             # round enough to walk round
+		var half := Vector2(q[0], q[1]) * 158.0
+		solids.append(Rect2(c - half, half * 2.0))
+	solids.append(Rect2(c + Vector2(-72, 0), Vector2(144, FOOT * T - 8.0)))
+	depth.shades[0].append([c, Vector2(260, 260), 100.0, 0.0])
+	depth.shades[0].append([c, Vector2(170, 170), 180.0, 0.0])
 	for x in [-1.0, 1.0]:
-		lamp(c + Vector2(x * 1.2 * T, 3.9 * T))
-		add_spot("lift", c + Vector2(x * 0.5 * T, 3.6 * T), -PI * 0.5, 0)
-	glow(c + Vector2(0, 3.2 * T), 80.0, Color(lamp_col.r, lamp_col.g, lamp_col.b, 0.3))
+		lamp(c + Vector2(x * 1.6 * T, (FOOT + 0.7) * T))
+		lamp(c + Vector2(x * 5.0 * T, (FOOT - 0.6) * T))
+		add_spot("lift", c + Vector2(x * 0.7 * T, (FOOT + 0.4) * T), -PI * 0.5, 0)
+		add_spot("lift", c + Vector2(x * 2.0 * T, (FOOT + 0.4) * T), -PI * 0.5, 0)
+	glow(c + Vector2(0, FOOT * T), 130.0, Color(lamp_col.r, lamp_col.g, lamp_col.b, 0.3))
 	var ring: Array = []
-	for k in range(24):
-		var a := k * TAU / 24.0
-		var q := tower + Vector2(cos(a), sin(a)) * 10.2
+	for k in range(40):
+		var a := k * TAU / 40.0
+		var q := tower + Vector2(cos(a), sin(a)) * 15.0
 		if FLOORS[0].grid.at(int(q.x), int(q.y)) == Grid.FLOOR and FLOORS[0].grid.height(q) > 1.0:
 			ring.append(at(0, q.x, q.y))
 	var i := 0
@@ -302,14 +315,14 @@ func _tower_hall():
 				add_prop("vx_int_dp_column", p, HALL_SLOT, 0.0, Vector2(20, 14))
 				lamp(p + Vector2(0, 12))
 	# the big board stands where everyone passes: south of the lift doors
-	var bp := c + Vector2(0, 6.9 * T)
+	var bp := c + Vector2(0, (FOOT + 3.2) * T)
 	add_prop("vx_int_mission_board", bp, ZONE_SLOT + 5, 0.0, Vector2(64, 10))
 	add_display(bp + Vector2(0, T), {"kind": "missions", "key": "legal"}, Items.zone_index("contracts"), "none", 0.0, 0.0, false, Vector2.ZERO)
 	lamp(bp + Vector2(0, T))
 	for s in [-1.6, 1.6]:
 		add_spot("watch", bp + Vector2(s * T, 1.4 * T), -PI * 0.5, 0)
 	for s in [-1.0, 1.0]:
-		var gp := c + Vector2(s * 6.6 * T, 0.6 * T)
+		var gp := c + Vector2(s * 9.4 * T, 4.6 * T)
 		add_prop("vx_int_holo_globe" if s < 0.0 else "vx_int_platform", gp, HALL_SLOT, 0.0, Vector2(30, 22) if s < 0.0 else Vector2(80, 44))
 		if s > 0.0:
 			holos.append({"p": gp, "fl": 0, "key": 0})
@@ -318,27 +331,79 @@ func _tower_hall():
 		add_spot("watch", gp + Vector2(-20, 34), -PI * 0.5, 0)
 		add_spot("watch", gp + Vector2(20, 34), -PI * 0.5, 0)
 	for a in [0.75, 2.4, 3.9, 5.5]:
-		_way_sign(c + Vector2(cos(a), sin(a)) * 7.6 * T)
+		_way_sign(c + Vector2(cos(a), sin(a)) * 10.6 * T)
+
+## Something taller than a house: it is seen from far below it, and what of it
+## stands between you and the camera thins out. More than one model: strips of
+## one, side by side. half, high: its reach east and west and up, world units.
+func add_big(nms: Array, p: Vector2, ang: float, z: float, half: float, high: float, order: float):
+	var s = vox.sprite(sk(nms[0]))
+	if s == null:
+		return
+	var w: float = (float(s.w) - 2.0 * float(s.pad)) * Voxel.VOXEL
+	for i in range(nms.size()):
+		var q := p + Vector2((i - (nms.size() - 1) * 0.5) * w, 0)
+		bigs.append([sk(nms[i]), q, ang, z, order, p.x - half, p.x + half, high * 1.5 * vox.view_tan])
 
 func _way_sign(p: Vector2):
 	add_prop("vx_int_wayfinder", p, HALL_SLOT, 0.0, Vector2(20, 8))
 	signs.append({"p": p, "fl": 0})
 
-## Homes: a front to the south, a roof you look down on.
-func _housing(b: Rect2i):
+## Homes, up to `n` storeys of them: a front to the south, a roof you look down
+## on and, behind it, the ground its height hides (part of b). A long one is
+## several houses, no two next to each other the same height or make.
+func _housing(b: Rect2i, n: int):
 	var o := at(0, b.position.x, b.position.y)
-	for x in range(b.size.x):
-		var h := Vary.cell_hash(b.position.x + x, b.position.y, 17)
-		add_static("vx_sm_house" + ["", "_v2", "_v3"][0 if x % 3 == 1 else 1 + h % 2], o + Vector2((x + 0.5) * T, b.size.y * T - 3.0), HALL_SLOT, 0.0, WALK_Z, -5000.0 + o.y)
-		for y in range(b.size.y):
-			var k := Vary.cell_hash(b.position.x + x, b.position.y + y, 23) % 11
-			var nm := "vx_sm_roof" + ("_v2" if k == 0 else ("_v3" if k < 3 else ("_v4" if k == 3 else "")))
-			add_static(nm, o + Vector2(x + 0.5, y + 0.5) * T, HALL_SLOT, 0.0, WALK_Z + ROOF, -4900.0 + o.y + y * T)
-	solids.append(Rect2(o - Vector2(0, BEHIND), Vector2(b.size) * T + Vector2(0, BEHIND)))
-	depth.shades[0].append([o + Vector2(b.size) * T * 0.5, Vector2(b.size) * T, ROOF, WALK_Z])
-	for x in range(1, b.size.x, 3):
-		lamp(o + Vector2((x + 0.5) * T, (b.size.y + 0.8) * T))
-		add_spot("watch", o + Vector2((x + 0.5) * T, (b.size.y + 0.5) * T), PI * 0.5, 0)
+	var deep := b.size.y - int(ceil(n * BEHIND / T))
+	var x := 0
+	var last := 0
+	while x < b.size.x:
+		var h := Vary.cell_hash(b.position.x + x, b.position.y, 41)
+		var w := 3 + h % 5
+		if b.size.x - x - w < 3:
+			w = b.size.x - x
+		var up := maxi(1, n - (h / 7) % 3)
+		if up == last:
+			up = up - 1 if up > 1 else mini(n, 2)
+		_house(Vector2(o.x + x * T, o.y + b.size.y * T), w, deep, up, h)
+		last = up
+		x += w
+	solids.append(Rect2(o, Vector2(b.size) * T))
+	for i in range(1, b.size.x, 3):
+		if ch(b.position.x + i, b.end.y) in ["a", "b", "c", "d", "e", "q", "=", "O"]:
+			lamp(o + Vector2((i + 0.5) * T, (b.size.y + 0.8) * T))
+			add_spot("watch", o + Vector2((i + 0.5) * T, (b.size.y + 0.5) * T), PI * 0.5, 0)
+
+## One house: foot is its south-west corner; w, deep in tiles.
+func _house(foot: Vector2, w: int, deep: int, n: int, salt: int):
+	var arcade := salt % 3 == 0
+	var pipe := (salt / 3) % w                                 # one run of pipes from roof to street
+	var sign_at := (salt / 11) % maxi(1, w - 1) if n > 2 and salt % 4 == 1 else -9
+	for x in range(w):
+		for k in range(n):
+			var h := Vary.cell_hash(int(foot.x / T) + x, int(foot.y / T) + k * 7, 17)
+			var v := 1 + h % 2 if (salt / 5) % 3 else 1 + (x + salt) % 2
+			if k == 0:
+				v = 4 if arcade else (0 if x % 3 == 1 else v)
+			if x == pipe and not (k == 0 and arcade):
+				v = 3
+			if (x == sign_at or x == sign_at + 1) and (k == n - 1 or k == n - 2):
+				v = 5
+			add_static("vx_sm_house" + ["", "_v2", "_v3", "_v4", "_v5", "_v6"][v], foot + Vector2((x + 0.5) * T, -3.0), HALL_SLOT, 0.0, WALK_Z + k * ROOF, -5000.0 + foot.y + k * 0.1)
+	var top := WALK_Z + ROOF * n
+	for y in range(deep):
+		for x in range(w):
+			var p := foot + Vector2(x + 0.5, y + 0.5 - deep) * T
+			var k := Vary.cell_hash(int(p.x / T), int(p.y / T), 23) % 13
+			if x == 0 or y == 0 or x == w - 1 or y == deep - 1:
+				k += 4                    # nothing big at the edge
+			add_static("vx_sm_roof" + str({0: "_v2", 1: "_v3", 2: "_v3", 3: "_v4", 4: "_v5"}.get(k, "")), p, HALL_SLOT, 0.0, top, -4999.0 + foot.y + y * 0.1)
+		for e in [0, 1]:
+			add_static("vx_sm_parapet", foot + Vector2(2.0 if e == 0 else w * T - 2.0, (y + 0.5 - deep) * T), HALL_SLOT, PI * 0.5 if e == 0 else -PI * 0.5, top + 3.0, -4993.0 + foot.y)
+	for x in range(w):
+		add_static("vx_sm_parapet", foot + Vector2((x + 0.5) * T, -1.0), HALL_SLOT, 0.0, top + 3.0, -4990.0 + foot.y)
+		add_static("vx_sm_parapet", foot + Vector2((x + 0.5) * T, 2.0 - deep * T), HALL_SLOT, 0.0, top + 3.0, -4999.0 + foot.y + 0.05)
+	depth.shades[0].append([foot + Vector2(w, -deep) * T * 0.5, Vector2(w, deep) * T, ROOF * n, WALK_Z])
 
 ## Rails down the streets, posts and strings of light along them, a gate at
 ## the end of each and a tram between it and the tower.
@@ -355,9 +420,9 @@ func _streets():
 			pts.reverse()
 		var i := _dock_of(pts[pts.size() - 1])
 		# from the hall's edge to the gate, only where there is deck all the way
-		pts[0] = tower + (pts[1] - tower).normalized() * 14.6
-		pts[pts.size() - 1] = dock_point(i, 5.4)
-		var ok := true
+		pts[0] = tower + (pts[1] - tower).normalized() * 25.6
+		pts[pts.size() - 1] = dock_point(i, 8.6)
+		var ok := (pts[0] - tower).dot(pts[pts.size() - 1] - pts[0]) > 0.0 and pts[0].distance_to(pts[pts.size() - 1]) > 8.0
 		for k in range(pts.size() - 1):
 			for u in range(0, 21):
 				var q := pts[k].lerp(pts[k + 1], u / 20.0)
@@ -377,7 +442,7 @@ func _streets():
 			for u in range(1, int(L / (7.0 * T)) + 1):
 				var p := a.lerp(b, minf(0.96, (u - 0.5) * 7.0 * T / L))
 				for s in [-1.0, 1.0]:
-					var q: Vector2 = p + side * s * 2.35 * T
+					var q: Vector2 = p + side * s * 3.45 * T
 					if not blocked(q, 14.0) and place_at(q) == "street":
 						add_prop("vx_int_dp_column", q, HALL_SLOT, 0.0, Vector2(20, 14))
 						lamp(q + Vector2(0, 14))
@@ -405,17 +470,17 @@ func _dock_of(p: Vector2) -> int:
 
 func _gate(i: int):
 	var a := deg_to_rad(float(plan.docks[i][2]))
-	var q := dock_point(i, 3.6)
+	var q := dock_point(i, 3.0)
 	var p := at(0, q.x, q.y)
 	var side := Vector2.from_angle(a).orthogonal()
 	add_prop("vx_sm_gate", p, HALL_SLOT, wrapf(a - PI * 0.5, -PI * 0.5, PI * 0.5), Vector2.ZERO, 0.0)
 	for s in [-1.0, 1.0]:
-		solids.append(Rect2(p + side * s * 66.0 - Vector2(10, 10), Vector2(20, 20)))
-		lamp(p + side * s * 40.0)
+		solids.append(Rect2(p + side * s * 120.0 - Vector2(13, 13), Vector2(26, 26)))
+		lamp(p + side * s * 70.0)
 	var o := dock_point(i, 1.4)
 	var op := at(0, o.x, o.y)
 	glow(op, 90.0, Color(0.35, 0.85, 1.0, 0.4) if i == my_dock() else Color(1.0, 0.7, 0.3, 0.2))
-	for s in [-0.8, 0.8]:
+	for s in [-2.4, -0.8, 0.8, 2.4]:
 		add_spot("lift", op + side * s * T, a, 0)
 
 ## Nobody is sent to stand where the deck has ended.
@@ -439,6 +504,13 @@ func _fill():
 	for y in range(1, gr.h - 1):
 		for x in range(1, gr.w - 1):
 			var k: String = gr.place(x, y)
+			if ch(x, y) == "x":           # a yard behind the houses: seen, not walked
+				solids.append(Rect2(at(0, x, y), Vector2(T, T)))
+				if Vary.cell_hash(x, y, 95) % 3 == 0:
+					add_prop(["vx_int_clut_barrels", "vx_int_crate_2x2"][Vary.cell_hash(x, y, 96) % 2], at(0, x + 0.5, y + 0.5), HALL_SLOT)
+				if Vary.cell_hash(x, y, 97) % 5 == 0:
+					lamp(at(0, x + 0.5, y + 0.5))
+				continue
 			if k == "" or gr.at(x, y) == Grid.VOID:
 				continue
 			var p := at(0, x + 0.5, y + 0.5)
@@ -576,7 +648,7 @@ func _step_trams(dt: float):
 		var here: Array = tram_at(tr, float(tr.at))
 		var fwd := Vector2.from_angle(float(here[1])) * float(tr.dir)
 		var d: Vector2 = (player.p as Vector2) - (here[0] as Vector2)
-		if d.dot(fwd) > 0.0 and d.dot(fwd) < 110.0 and absf(d.dot(fwd.orthogonal())) < 26.0:
+		if d.dot(fwd) > 0.0 and d.dot(fwd) < TRAM_L + 60.0 and absf(d.dot(fwd.orthogonal())) < TRAM_W + 8.0:
 			continue          # it waits for you to step off the rails
 		tr.at = float(tr.at) + float(tr.dir) * TRAM_SPEED * dt
 		if float(tr.at) <= 0.0 or float(tr.at) >= float(tr.len):
@@ -587,13 +659,13 @@ func _step_trams(dt: float):
 
 ## People on the rails step aside.
 func _make_way(p: Vector2, fwd: Vector2):
-	if not visible_at(p, 90.0):
+	if not visible_at(p, 150.0):
 		return
 	for n in crowd.floors[0]:
 		var d: Vector2 = (n.p as Vector2) - p
-		if absf(d.x) < 80.0 and absf(d.y) < 80.0 and d.dot(fwd) > -60.0 and d.dot(fwd) < 80.0:
+		if absf(d.x) < 150.0 and absf(d.y) < 150.0 and d.dot(fwd) > -TRAM_L and d.dot(fwd) < TRAM_L + 28.0:
 			var s := d.dot(fwd.orthogonal())
-			if absf(s) < 24.0:
+			if absf(s) < TRAM_W + 6.0:
 				crowd._nudge(n, fwd.orthogonal() * (3.0 if s >= 0.0 else -3.0))
 
 func ride_tram(line: int, from_end: int):
@@ -612,7 +684,7 @@ func _alight(tr: Dictionary):
 	tr.wait = TRAM_WAIT
 	tr.dir = 1.0 if ride_end == 0 else -1.0
 	var side := Vector2.from_angle(float(a[1])).orthogonal()
-	for s in [34.0, -34.0, 28.0, -28.0]:
+	for s in [46.0, -46.0, 40.0, -40.0]:
 		if not blocked((a[0] as Vector2) + side * s, 8.0):
 			player.p = (a[0] as Vector2) + side * s
 			break
@@ -628,6 +700,10 @@ func _process(dt: float):
 	if g != null and not leaving:
 		_step_trams(dt)
 	super(dt)
+	if vox != null and player != null:
+		var me: Vector2 = player.p
+		vox.xray_k = FootZoom.xray(vox.xray_k, bigs.any(func(b): return me.x > b[5] and me.x < b[6] and me.y < b[4] and me.y > b[4] - 330.0 - float(b[7])), dt)
+		vox.xray_p = me
 
 func blocked(p: Vector2, r: float) -> bool:
 	if super(p, r):
@@ -637,15 +713,15 @@ func blocked(p: Vector2, r: float) -> bool:
 			break
 		var a := tram_at(tr, float(tr.at))
 		var d: Vector2 = p - (a[0] as Vector2)
-		if absf(d.x) < 70.0 and absf(d.y) < 70.0 and r > 6.5:
+		if absf(d.x) < 135.0 and absf(d.y) < 135.0 and r > 6.5:
 			var f := Vector2.from_angle(float(a[1]))
-			if absf(d.dot(f)) < 54.0 and absf(d.dot(f.orthogonal())) < 19.0:
-				return absf(((player.p as Vector2) - (a[0] as Vector2)).dot(f.orthogonal())) >= 18.0
+			if absf(d.dot(f)) < TRAM_L and absf(d.dot(f.orthogonal())) < TRAM_W:
+				return absf(((player.p as Vector2) - (a[0] as Vector2)).dot(f.orthogonal())) >= TRAM_W - 1.0
 	return false
 
 ## Where you ride up the tower, on a station with Oruun homes in it.
 func tower_door() -> Vector2:
-	return at(0, tower.x, tower.y) + Vector2(0, 3.7 * T)
+	return at(0, tower.x, tower.y) + Vector2(0, (FOOT + 0.7) * T)
 
 func setup(game, o := {}):
 	super(game, o)
@@ -662,11 +738,11 @@ func update_near():
 		near = null
 		return
 	super()
-	if near == null and homes and (player.p as Vector2).distance_to(tower_door()) < 34.0:
+	if near == null and homes and (player.p as Vector2).distance_to(tower_door()) < 44.0:
 		near = {"kind": "tram", "p": tower_door(), "up": true, "title": "TOWER LIFT", "what": "Up to the Oruun Quarter"}
 	if near == null:
 		for s in stops:
-			if (player.p as Vector2).distance_to(s.p) < 46.0:
+			if (player.p as Vector2).distance_to(s.p) < 84.0:
 				var i: int = trams[int(s.line)].dock
 				near = {"kind": "tram", "p": s.p, "line": s.line, "end": s.end, "title": "TRAM",
 					"what": ("To the " + DOCK_NAMES[i].capitalize().to_lower()) if int(s.end) == 0 else "To the tower hall"}
@@ -704,12 +780,16 @@ func place_line() -> String:
 # ------------------------------------------------------------------ drawing
 
 func flyway(f: int) -> Vector2:
-	return at(f, tower.x, tower.y + 16.0)
+	return at(f, tower.x, tower.y + 22.0)
 
 func draw_more(v):
 	marks.draw(v)
+	for b in bigs:
+		var q: Vector2 = b[1]
+		if view_rect.position.x < b[6] + 40.0 and view_rect.end.x > b[5] - 40.0 and view_rect.position.y < q.y + 190.0 and view_rect.end.y > q.y - 190.0 - float(b[7]):
+			v.put(b[0], q, b[2], 1.0, tint(HALL_SLOT), b[3], b[4])
 	for i in range(trams.size()):
 		var a := tram_at(trams[i], float(trams[i].at))
-		if visible_at(a[0], 90.0):
-			v.put(sk("vx_sm_tram"), a[0], float(a[1]), 1.0, tint(HALL_SLOT), 2.0, (a[0] as Vector2).y + 16.0)
-			v.add_light(a[0], 30.0, 90.0, lamp_col, 0.6)
+		if visible_at(a[0], 180.0):
+			v.put(sk("vx_sm_tram"), a[0], float(a[1]), 1.0, tint(HALL_SLOT), 2.0, (a[0] as Vector2).y + 26.0)
+			v.add_light(a[0], 44.0, 150.0, lamp_col, 0.6)

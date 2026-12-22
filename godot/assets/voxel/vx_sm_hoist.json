@@ -1,10 +1,10 @@
 {
  "name": "vx_sm_hoist",
  "voxel": 1.5,
- "w": 20,
- "h": 18,
+ "w": 36,
+ "h": 32,
  "pad": 1,
- "depth": 44,
+ "depth": 70,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
