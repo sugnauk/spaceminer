@@ -336,6 +336,8 @@ func close(e: Dictionary, win := ""):
 			g.notify("%s is over" % name_of(e), COL)
 		return
 	g.legacy.on_battle(e, win)
+	if win != "":
+		g.audio.score.sting("victory" if held else "defeat")
 	if held:
 		var bonus: float = roundf(g.merc.tier_pay(int(e.tier), minf(8.0, 3.0 + 0.5 * float(e.kills) + 0.2 * float(e.get("assists", 0)))) * share * g.wranks.bonus_mult(str(e.ally)))
 		if bonus > 0.0:

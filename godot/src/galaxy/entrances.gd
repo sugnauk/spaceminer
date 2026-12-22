@@ -32,7 +32,6 @@ const CITY_Z := 0.45           # of the walking camera's zoom
 const BAKE_WAIT := 6.0         # seconds a city look waits for its ground at most
 const BAR := 0.1               # each black bar, of the screen's height
 
-const SOUND := {"concord": "ent_concord", "vharr": "ent_vharr", "rust": "ent_rust"}
 const FLEET_CALL := "Vharr on every scope. They came in force. Hold your nerve, pilot."
 const TITAN_CALL := "Titan on the field! All ships, that is the one we came for."
 const CITY_CALLS := {
@@ -85,7 +84,7 @@ func start(d: Dictionary):
 	wait = GAP
 	if g.smoke:
 		return                    # tests: only that it was due
-	cur = {"room": null, "line": "", "who": "", "from": "", "foe": false, "snd": "ent_city"}
+	cur = {"room": null, "line": "", "who": "", "from": "", "foe": false, "snd": "city"}
 	cur.merge(d, true)
 	cur["still"] = bool(g.settings.get("motion", false))
 	t = 0.0
@@ -162,7 +161,7 @@ func due() -> Dictionary:
 		if not seen(str(m.id)) and _near(m.p, g.mothers.REACH):
 			var p: Vector2 = m.p
 			# its own hail (motherships.gd) is the voice
-			return {"id": str(m.id), "name": str(m.name), "sub": str(m.sub), "col": g.factions.color(str(m.fac)), "snd": str(SOUND[m.fac]), "at": func(): return p, "r": g.mothers.REACH}
+			return {"id": str(m.id), "name": str(m.name), "sub": str(m.sub), "col": g.factions.color(str(m.fac)), "snd": str(m.fac), "at": func(): return p, "r": g.mothers.REACH}
 	var e: Dictionary = g.battle.cur
 	if not g.battle.live(e) or int(e.wi) != wi or str(e.bt.over) != "" or g.pilot.engaged():
 		return {}
@@ -170,7 +169,7 @@ func due() -> Dictionary:
 	var talk := {"who": g.battle.commander(ally), "from": "OPEN CHANNEL"}
 	for side in [str(e.att), str(e.def)]:
 		if side == "vharr" and not seen("fleet:vharr") and not g.battle.ships(e, side).is_empty() and _near(middle(e, side), 950.0):
-			var d := {"id": "fleet:vharr", "name": "The Vharr Swarm", "sub": "%d ships and more behind them" % g.battle.ships(e, side).size(), "col": g.factions.color(side), "snd": "ent_vharr",
+			var d := {"id": "fleet:vharr", "name": "The Vharr Swarm", "sub": "%d ships and more behind them" % g.battle.ships(e, side).size(), "col": g.factions.color(side), "snd": "vharr",
 				"at": func(): return middle(e, side), "r": 950.0}
 			if ally != "vharr":
 				d.merge(talk)
@@ -178,7 +177,7 @@ func due() -> Dictionary:
 			return d
 	var foe: String = g.battle.other(e, ally)
 	if not seen("titan") and g.titans.has(e) and g.titans.alive(e, foe) and _near(g.titans.pos(e, foe), 700.0):
-		var d := {"id": "titan", "name": "%s titan" % g.battle.fac(foe), "sub": "The heart of their fleet", "col": g.factions.color(foe), "snd": str(SOUND[g.titans.fleet(foe)]),
+		var d := {"id": "titan", "name": "%s titan" % g.battle.fac(foe), "sub": "The heart of their fleet", "col": g.factions.color(foe), "snd": g.titans.fleet(foe),
 			"at": func(): return g.titans.pos(e, foe), "r": 700.0, "line": TITAN_CALL}
 		d.merge(talk)
 		return d
@@ -293,7 +292,7 @@ func _process(dt: float):
 	t += minf(dt, 0.1)
 	if not named and t >= NAME_AT:
 		named = true
-		g.audio.play(str(cur.snd), Vector2.ZERO, -2.0)
+		g.audio.score.sting(str(cur.snd))
 		if cur.room == null:
 			g.effects.shake(7.0)
 		if str(cur.line) != "":

@@ -373,6 +373,7 @@ func blow(e: Dictionary):
 				g.blasts.add(f.p + ax * (i - 2.5) * 40.0 + ax.orthogonal() * rng.randf_range(-20.0, 20.0), rng.randf_range(36.0, 60.0), rng.randf_range(1.1, 1.9), rng.randf_range(10.0, 40.0))
 			g.blasts.scraps(f.p, 90.0, 40)
 			g.flash(Color("#fff2d8"), 0.9)
+			g.audio.score.sting("titan")
 			g.shake(22.0)
 			g.audio.play("ship_break", f.p)
 			g.audio.play("break_big", Vector2.ZERO)

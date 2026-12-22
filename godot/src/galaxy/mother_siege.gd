@@ -586,6 +586,7 @@ func _spectacle(c: Vector2, nm: String, side: String):
 	g.shake(24.0)
 	g.flash(Color("#fff0d0"), 0.9)
 	g.audio.play("ship_break", c, 4.0)
+	g.audio.score.sting("titan")
 	g.audio.play("break_big", Vector2.ZERO)
 	g.audio.play("explode", c, 4.0)
 	g.progress.show_banner("%s IS GONE" % nm.to_upper(), "The %s will need a long time to build another" % g.gevents.fac_short(side), g.factions.color(side), 6)
