@@ -19,7 +19,7 @@ var lay: Dictionary = {}
 var cell := 30.0
 var sel := ""
 var hover := ""
-var accent := Color("#ffb347")
+var accent := Color("#f6e3a6")
 var lock := ""                    # why nothing can be dropped here ("" when it can)
 
 const GAP := 2.0

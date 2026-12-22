@@ -85,7 +85,8 @@ func build_codex(parent: Container, width: float):
 			cx.ui_entry = "")
 		b.custom_minimum_size.x = 190
 		if key == cx.ui_cat:
-			b.add_theme_color_override("font_color", ui.C_GOLD)
+			b.add_theme_stylebox_override("normal", ui.theme_res.get_stylebox("pressed", "Button"))
+			b.add_theme_color_override("font_color", Style.INK)
 		left.add_child(b)
 	# entries of the category
 	var list: Array = cx.in_cat(cx.ui_cat)
@@ -108,7 +109,8 @@ func build_codex(parent: Container, width: float):
 		var b := _btn(label, func(): cx.ui_entry = key, "" if on else str(e.hint))
 		b.custom_minimum_size.x = 240
 		if key == cx.ui_entry:
-			b.add_theme_color_override("font_color", ui.C_GOLD)
+			b.add_theme_stylebox_override("normal", ui.theme_res.get_stylebox("pressed", "Button"))
+			b.add_theme_color_override("font_color", Style.INK)
 		elif not on:
 			b.add_theme_color_override("font_color", ui.C_DIM)
 		elif cx.is_new(key):
@@ -171,7 +173,8 @@ func build_achievements(parent: Container, width: float):
 		var key := str(c)
 		var b := _btn("All" if key == "" else key, func(): g.codex.ui_ach_cat = key)
 		if key == g.codex.ui_ach_cat:
-			b.add_theme_color_override("font_color", ui.C_GOLD)
+			b.add_theme_stylebox_override("normal", ui.theme_res.get_stylebox("pressed", "Button"))
+			b.add_theme_color_override("font_color", Style.INK)
 		chips.add_child(b)
 	parent.add_child(ui.spacer(6))
 	var grid := GridContainer.new()

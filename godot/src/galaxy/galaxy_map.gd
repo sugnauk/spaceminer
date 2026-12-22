@@ -23,7 +23,7 @@ const Tiers := preload("res://src/careers/tiers.gd")
 ## and threats are gone with the strategy layer).
 const OVERLAY_NAMES := {"territory": "Political", "geography": "Geography", "resources": "Resources", "discoveries": "Discoveries", "danger": "Danger", "security": "Security", "trade": "Trade", "colonies": "Your stations", "notes": "Your notes"}
 const C_DEST := Color("#5dffb4")   # your plotted route (task 2.3)
-const C_YOU := Color("#f39a2b")
+const C_YOU := Color("#dff2fa")
 const C_FREE := Color("#8d99a8")
 const GZ_MIN := 0.7
 const GZ_MAX := 4.0
@@ -146,11 +146,11 @@ const NEB_W := 384
 const NEB_H := 252
 const C_HIGHWAY := Color("#3fe3ff")
 const C_LANE := Color(0.86, 0.9, 1.0)
-const C_PASSAGE := Color("#ffd23f")
+const C_PASSAGE := Color("#ffe14d")
 const C_CORRIDOR := Color("#ff5a4a")
 const C_BLOCKED := Color("#ff4a6a")    # blockaded or closed route (routes.gd status)
-const C_GATE := Color("#ffc94a")
-const C_GOLD := Color("#ffc457")
+const C_GATE := Color("#f6e3a6")
+const C_GOLD := Color("#f6e3a6")
 ## Region tints in the nebula (atlas region keys, tools/content_atlas.py).
 const REGION_TINT := {
 	"crucible": Color("#9a5a22"), "veil": Color("#7a2ab0"), "gulf": Color("#2a3a8a"),
@@ -1281,19 +1281,19 @@ func draw_glyph(p: Vector2, arch: String, a: float):
 			draw_rect(Rect2(p - Vector2(3, 3), Vector2(6, 6)), col, false, 1.0)
 			draw_rect(Rect2(p - Vector2(1, 1), Vector2(2, 2)), col)
 		"junction":
-			draw_line(p + Vector2(-4, 0), p + Vector2(4, 0), Color("#ffc457", a), 2.0)
-			draw_line(p + Vector2(0, -4), p + Vector2(0, 4), Color("#ffc457", a), 2.0)
+			draw_line(p + Vector2(-4, 0), p + Vector2(4, 0), Color("#f6e3a6", a), 2.0)
+			draw_line(p + Vector2(0, -4), p + Vector2(0, 4), Color("#f6e3a6", a), 2.0)
 		"chokepoint":
 			draw_colored_polygon(PackedVector2Array([p + Vector2(-4, -4), p + Vector2(4, -4), p, ]), col)
 			draw_colored_polygon(PackedVector2Array([p + Vector2(-4, 4), p + Vector2(4, 4), p]), col)
 		"relic":
 			draw_colored_polygon(PackedVector2Array([p + Vector2(0, -5), p + Vector2(4, 0), p + Vector2(0, 5), p + Vector2(-4, 0)]), Color("#c77dff", a))
 		"stronghold":
-			draw_colored_polygon(PackedVector2Array([p + Vector2(-5, 4), p + Vector2(-3, -4), p + Vector2(0, 1), p + Vector2(3, -4), p + Vector2(5, 4)]), Color("#ff6b4a", a))
+			draw_colored_polygon(PackedVector2Array([p + Vector2(-5, 4), p + Vector2(-3, -4), p + Vector2(0, 1), p + Vector2(3, -4), p + Vector2(5, 4)]), Color("#ff5468", a))
 		"frontier":
 			draw_arc(p, 3.5, 0, TAU, 12, col, 1.0)
 		"commercial":
-			draw_circle(p, 4.0, Color("#ffc457", a))
+			draw_circle(p, 4.0, Color("#f6e3a6", a))
 			draw_circle(p, 2.0, Color(0.1, 0.08, 0.02, a))
 		"abandoned":
 			draw_line(p + Vector2(-4, -4), p + Vector2(4, 4), Color(0.7, 0.6, 0.45, a), 1.5)
@@ -1416,10 +1416,10 @@ func draw_overlay_over(a: float, ov: String, t: float):
 				var arch := str(g.db.systems[si].archetype)
 				if arch in ["junction", "commercial"]:
 					var p := sys_screen(si)
-					draw_arc(p, 14.0, 0, TAU, 32, Color("#ffc457", a), 2.0)
+					draw_arc(p, 14.0, 0, TAU, 32, Color("#f6e3a6", a), 2.0)
 					var b: float = g.galaxy.sell_bonus(int(g.db.systems[si].first))
 					if b > 0.0:
-						txt(p + Vector2(0, -16), "+%d%%" % int(b * 100), Color("#ffe08a", a), 8, HORIZONTAL_ALIGNMENT_CENTER, 60)
+						txt(p + Vector2(0, -16), "+%d%%" % int(b * 100), Color("#f6e3a6", a), 8, HORIZONTAL_ALIGNMENT_CENTER, 60)
 		"resources":
 			for si in range(g.db.systems.size()):
 				if not ov_shows(ov, si):
@@ -1530,7 +1530,7 @@ func legend_items(ov: String) -> Array:
 			out.append([C_DEST, "Your route"])
 			return out
 		"trade":
-			return [[Color("#ffc457"), "Junctions and free ports (+sale price)"], [Color(1.0, 0.78, 0.35), "Lane width = traffic through it"]]
+			return [[Color("#f6e3a6"), "Junctions and free ports (+sale price)"], [Color(1.0, 0.78, 0.35), "Lane width = traffic through it"]]
 		"resources":
 			var out3: Array = []
 			for r in range(6):

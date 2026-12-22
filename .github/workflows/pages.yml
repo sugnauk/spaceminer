@@ -46,7 +46,7 @@ jobs:
           test -s godot/build/web/index.html
           test -s godot/build/web/index.wasm
           test -s godot/build/web/index.pck
-          cp godot/assets/brand/web/*.png godot/build/web/
+          cp godot/assets/brand/web/*.png godot/assets/brand/web/*.jpg godot/build/web/
           touch godot/build/web/.nojekyll
       - name: Upload downloadable web build
         uses: actions/upload-artifact@v4

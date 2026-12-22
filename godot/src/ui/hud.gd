@@ -327,7 +327,7 @@ func _build_right():
 		card.size_flags_horizontal = Control.SIZE_SHRINK_END
 		var row2 := HBoxContainer.new()
 		row2.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var hz := ui.Style.hazard_rect(ui.C_ACC, 8)
+		var hz := ui.Style.hazard_rect(Style.WARN, 8)
 		row2.add_child(hz)
 		var al := ui.lbl("", 8, ui.C_TEXT)
 		al.custom_minimum_size.x = 250
@@ -553,16 +553,16 @@ func update_alerts():
 	# region hazard (region_fx.gd): warning and countdown, then a while after
 	var rl: String = g.rfx.alert_line() if g.get("rfx") != null and not g.combat.flag_down() else ""
 	if rl != "":
-		list.append([ui.C_ACC, rl])
+		list.append([Style.WARN, rl])
 	var low: bool = float(S.fuel) < g.ship.fuel_to_home() and g.fuel.pump_dist() > g.fuel.DOCK_R * 3.0
 	if low and not g.fuel.stranded():
-		list.append([ui.C_ACC, "BINGO FUEL  •  not enough to get home\n%s return now" % g.controls.prompt("return")])
+		list.append([Style.WARN, "BINGO FUEL  •  not enough to get home\n%s return now" % g.controls.prompt("return")])
 	elif g.fuel.frac() < 0.25 and not g.fuel.stranded():
-		list.append([ui.C_ACC, "FUEL %d%%  •  %s return to refuel" % [int(g.fuel.frac() * 100.0), g.controls.prompt("return")]])
+		list.append([Style.WARN, "FUEL %d%%  •  %s return to refuel" % [int(g.fuel.frac() * 100.0), g.controls.prompt("return")]])
 	if not g.fuel.courier.is_empty():
-		list.append([ui.C_ACC, "FUEL COURIER  •  arriving in %d s" % int(ceil(float(g.fuel.courier.t)))])
+		list.append([Style.WARN, "FUEL COURIER  •  arriving in %d s" % int(ceil(float(g.fuel.courier.t)))])
 	elif not g.fuel.sells(g.db.system_of(int(S.current))):
-		list.append([ui.C_ACC, "NO FUEL SOLD HERE  •  %d drive fuel left" % int(g.universe.drive())])
+		list.append([Style.WARN, "NO FUEL SOLD HERE  •  %d drive fuel left" % int(g.universe.drive())])
 	if float(S.credits) < 0.0:
 		list.append([ui.C_BAD, "IN DEBT  •  %s CR\nMining and sales pay it off" % g.fmt(-float(S.credits))])
 	for i in range(ui.alert_cards.size()):
@@ -821,19 +821,19 @@ func refresh_hud():
 	ui.set_bar("fuel", fu, ftxt)
 	var fb: UI.Bar = ui.bars.fuel[0]
 	var blink := (fu < 0.25 or low) and fmod(g.time, 0.8) < 0.4
-	fb.col = Color("#ff8a4a") if blink else Color("#9be37a")
+	fb.col = Color("#ff8a96") if blink else Color("#9be37a")
 	gauge_icons.fuel.set_icon("fuel", fb.col)
 	var full_c: bool = c >= int(st.cap) and int(st.cap) > 0
-	(ui.bars.cargo[0] as UI.Bar).col = Color("#ff8a4a") if full_c else Color("#ffb43c")
-	gauge_icons.cargo.set_icon("cargo", Color("#ff8a4a") if full_c else Color("#ffb43c"))
+	(ui.bars.cargo[0] as UI.Bar).col = Color("#ff8a96") if full_c else Color("#dff2fa")
+	gauge_icons.cargo.set_icon("cargo", Color("#ff8a96") if full_c else Color("#dff2fa"))
 	var uv = g.get("universe")
 	if uv != null and uv.has_method("drive"):
 		var dv: float = uv.drive()
 		var dmax: float = maxf(1.0, float(uv.DRIVE_TANK))
 		ui.set_bar("drive", dv / dmax, "%d/%d" % [int(dv), int(dmax)])
 		var dlow: bool = dv < dmax * 0.25
-		(ui.bars.drive[0] as UI.Bar).col = Color("#ff8a4a") if dlow else Color("#9fb8ff")
-		gauge_icons.drive.set_icon("drive", Color("#ff8a4a") if dlow else Color("#9fb8ff"))
+		(ui.bars.drive[0] as UI.Bar).col = Color("#ff8a96") if dlow else Color("#9fb8ff")
+		gauge_icons.drive.set_icon("drive", Color("#ff8a96") if dlow else Color("#9fb8ff"))
 	# stranded: offer the rescue tug
 	var str_on: bool = g.fuel.stranded()
 	ui.strand_box.visible = str_on and not title_up

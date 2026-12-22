@@ -75,7 +75,7 @@ func build_home(body: VBoxContainer):
 		body.add_child(ui.header("Alerts"))
 		for a in alerts:
 			var r := HBoxContainer.new()
-			r.add_child(Style.hazard_rect(Style.ACCENT, 8))
+			r.add_child(Style.hazard_rect(Style.WARN, 8))
 			r.add_child(ui.wrap_lbl(a.replace("\n", "  ·  "), 8, Style.TEXT, _w() - 20.0))
 			body.add_child(r)
 	# what you're working towards

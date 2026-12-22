@@ -1,8 +1,8 @@
 extends RefCounted
 ## UI kit widgets (v0.28, issue #98): the shared pieces every screen builds
 ## from, on top of the look defined in ui_style.gd. "Kit for hardware, neon
-## for light": panels, kiosks and the Wristlink use the chamfered Sheet;
-## holograms and the visor use ui_style's neon glass.
+## for light": panels, kiosks and the Wristlink use the Sheet;
+## holograms and the visor use ui_style's glass.
 ##
 ##   const Kit = preload("res://src/ui/ui_kit.gd")
 ##   panel.add_theme_stylebox_override("panel", Kit.sheet(true))     # focused frame
@@ -16,7 +16,7 @@ extends RefCounted
 const Style := preload("res://src/ui/ui_style.gd")
 
 const PALETTE := {
-	"orange": Style.ACCENT, "white": Style.WHITE, "gunmetal": Style.GUN, "steel": Style.STEEL,
+	"ice": Style.ACCENT, "warn": Style.WARN, "white": Style.WHITE, "gunmetal": Style.GUN, "steel": Style.STEEL,
 	"gold": Style.GOLD, "cyan": Style.CYAN, "good": Style.GOOD, "danger": Style.BAD, "exchange": Style.EXCHANGE,
 	"text": Style.TEXT, "dim": Style.DIM, "ink": Style.INK, "neon": Style.NEON,
 }
@@ -44,68 +44,32 @@ static var _cache := {}
 
 # ------------------------------------------------------------------ frame
 
-## The Sheet: one chamfered gunmetal plate (cut top-left and bottom-right),
-## a 2 px steel edge, an orange corner tab when focused and an optional
-## brand tint on the edge (kiosks). Cached per look.
+## The Sheet: the big glass pane a page sits on. focused brightens the
+## keyline; an optional brand tint colours it (kiosks). Cached per look.
 static func sheet(focused := false, tint: Color = Color(0, 0, 0, 0), margin := 10.0) -> StyleBoxTexture:
-	var edge: Color = tint if tint.a > 0.0 else Style.STEEL
+	var edge: Color = tint if tint.a > 0.0 else (Style.NEON if focused else Style.STEEL)
 	var key := "sheet%s%s%d" % [str(focused), edge.to_html(), int(margin)]
-	if _cache.has(key):
-		return _cache[key]
-	var n := 32
-	var cut := 7
-	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0, 0, 0, 0))
-	var top := Color(Style.GUN.r, Style.GUN.g, Style.GUN.b, 0.985)
-	var bot := Color(Style.GUN_DEEP.r, Style.GUN_DEEP.g, Style.GUN_DEEP.b, 0.99)
-	for y in range(n):
-		var fill := top.lerp(bot, float(y) / float(n - 1))
-		for x in range(n):
-			var a := x + y
-			var b := (n - 1 - x) + (n - 1 - y)
-			if a < cut or b < cut:
-				continue
-			# 2 px edge, including along the chamfers
-			var on_edge := x <= 1 or y <= 1 or x >= n - 2 or y >= n - 2 or a <= cut + 1 or b <= cut + 1
-			img.set_pixel(x, y, edge if on_edge else fill)
-	if focused:
-		# orange corner tab along the top-left chamfer and the top edge
-		for k in range(cut + 1):
-			for t in range(3):
-				var px := k + t
-				var py := cut - k
-				if px < n and py >= 0:
-					img.set_pixel(px, py, Style.ACCENT)
-		for x in range(cut, cut + 9):
-			for t in range(3):
-				img.set_pixel(x, t, Style.ACCENT)
-	var st := StyleBoxTexture.new()
-	st.texture = ImageTexture.create_from_image(img)
-	for s in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
-		st.set_texture_margin(s, 12)
-	st.content_margin_left = margin
-	st.content_margin_right = margin
-	st.content_margin_top = margin * 0.7
-	st.content_margin_bottom = margin * 0.7
-	_cache[key] = st
-	return st
+	if not _cache.has(key):
+		var st := Style.glass(Color(Style.GLASS_TOP, 0.965), Color(Style.GLASS_BOT, 0.975), edge, Color(0, 0, 0, 0), 13, margin)
+		st.content_margin_top = margin * 0.7
+		st.content_margin_bottom = margin * 0.7
+		_cache[key] = st
+	return _cache[key]
 
 ## Thin divider rail between a sheet's regions (the Wristlink's app rail).
 static func rail_line() -> StyleBoxFlat:
 	if not _cache.has("rail"):
 		var s := StyleBoxFlat.new()
-		s.bg_color = Color(Style.GUN_DEEP.r, Style.GUN_DEEP.g, Style.GUN_DEEP.b, 0.6)
-		s.border_color = Style.STEEL
-		s.border_width_right = 2
-		s.content_margin_left = 4
+		s.bg_color = Color(0, 0, 0, 0)
+		s.content_margin_left = 2
 		s.content_margin_right = 6
 		s.content_margin_top = 4
 		s.content_margin_bottom = 4
 		_cache["rail"] = s
 	return _cache["rail"]
 
-## App button face on the rail: lit (orange bar on the left, warm fill) or
-## plain. state: "normal", "hover", "lit".
+## App button face on the rail: lit (ice white, pair with INK text) or
+## plain glass. state: "normal", "hover", "lit".
 static func rail_button(state: String, margin := 8.0) -> StyleBoxFlat:
 	var key := "rb%s%d" % [state, int(margin)]
 	if _cache.has(key):
@@ -115,19 +79,19 @@ static func rail_button(state: String, margin := 8.0) -> StyleBoxFlat:
 	s.content_margin_right = margin
 	s.content_margin_top = margin * 0.6
 	s.content_margin_bottom = margin * 0.6
+	s.set_border_width_all(1)
 	match state:
 		"lit":
-			s.bg_color = Color(Style.ACCENT.r, Style.ACCENT.g, Style.ACCENT.b, 0.16)
-			s.border_color = Style.ACCENT
-			s.border_width_left = 4
+			s.bg_color = Color("#eaf6fc")
+			s.border_color = Color.WHITE
+			s.shadow_color = Color(0.75, 0.92, 1.0, 0.28)
+			s.shadow_size = 6
 		"hover":
-			s.bg_color = Color(1, 1, 1, 0.05)
-			s.border_color = Style.STEEL_LIGHT
-			s.border_width_left = 4
+			s.bg_color = Color(0.12, 0.28, 0.37, 0.8)
+			s.border_color = Style.ACCENT
 		_:
-			s.bg_color = Color(0, 0, 0, 0)
-			s.border_color = Color(0, 0, 0, 0)
-			s.border_width_left = 4
+			s.bg_color = Color(0.063, 0.161, 0.227, 0.6)
+			s.border_color = Color(Style.NEON, 0.45)
 	_cache[key] = s
 	return s
 
@@ -184,10 +148,11 @@ static func key_box() -> StyleBoxFlat:
 
 ## Notification card face: dark glass with a colour-coded left edge.
 static func notice_box(tint: Color) -> StyleBoxFlat:
+	tint = Style.cool(tint)
 	var k := "note" + tint.to_html()
 	if not _cache.has(k):
 		var st := StyleBoxFlat.new()
-		st.bg_color = Color(0.02, 0.04, 0.07, 0.82)
+		st.bg_color = Color(0.03, 0.075, 0.115, 0.86)
 		st.border_color = tint
 		st.border_width_left = 3
 		st.content_margin_left = 9
@@ -221,12 +186,12 @@ static func card(ui, variant: String, title: String, lines: Array, buttons: Arra
 	v.add_theme_constant_override("separation", 8)
 	v.set_meta("card", variant)
 	var head := HBoxContainer.new()
-	var hz := Style.hazard_rect(tint, 10)
-	hz.custom_minimum_size.y = 28
-	head.add_child(hz)
-	var t: Label = ui.title_lbl(title.to_upper(), 16, Style.INK)
+	if variant == "danger":
+		var hz := Style.hazard_rect(tint, 10)
+		hz.custom_minimum_size.y = 28
+		head.add_child(hz)
+	var t: Label = ui.title_lbl(title.to_upper(), 16, Color.WHITE)
 	t.add_theme_stylebox_override("normal", Style.title_plate(tint))
-	t.add_theme_color_override("font_shadow_color", Color(1, 1, 1, 0))
 	head.add_child(t)
 	v.add_child(head)
 	for s in lines:
@@ -240,6 +205,6 @@ static func card(ui, variant: String, title: String, lines: Array, buttons: Arra
 
 # --------------------------------------------------------------- icons
 
-## App and contract-type icons are 12x12 voxel pixels in Style.ICONS.
+## App and contract-type icons are voxel objects by name (ui_style.gd).
 static func icon_tex(name: String, tint: Color = Style.ACCENT, scale := 2) -> Texture2D:
 	return Style.icon(name, tint, scale)
