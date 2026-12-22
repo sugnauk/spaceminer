@@ -471,7 +471,8 @@ func damage(v, puffs: Array, spots: Array, wear: float):
 	for pf in puffs:
 		var k := clampf(float(pf.life) / float(pf.max), 0.0, 1.0)
 		if int(pf.k) == 0:
-			_smoke(v, pf.p, 1.0 - k, float(pf.s) * 1.9, top)
+			# behind the hull, so it never hides it
+			_smoke(v, pf.p, 1.0 - k, float(pf.s) * 1.5, g.S.player.y - 40.0)
 		else:
 			_cube(v, pf.p, FLARE if int(pf.k) == 1 else HOT, true, 1 if int(pf.k) == 1 else 2, 0.4 + 0.9 * k, k * 9.0, 9.0)
 	if wear > 0.35:
@@ -524,12 +525,16 @@ func _around(v, t: float, dt: float):
 	if hit > 0.01:
 		var bc: Vector2 = ship.border_centre()
 		var a0: float = (me - bc).angle()
-		for k in range(15):
-			var off := float(k - 7) / 7.0
-			var f := hit * (1.0 - absf(off)) * (0.7 + 0.3 * sin(t * 12.0 + k))
-			_cube(v, bc + Vector2.from_angle(a0 + off * 0.12) * ship.border(), SHIELD, true, 3, 0.3 + 1.4 * f, a0 + t, 4.0 + 6.0 * f)
+		# a wall of cubes where you touch it, thinning out along the line
+		var step := 13.0 / maxf(1.0, ship.border())
+		for k in range(-14, 15):
+			var f := hit * (1.0 - absf(k) / 15.0)
+			for row in range(3):
+				var w := f * (0.65 + 0.35 * sin(t * 9.0 + k * 1.7 + row * 2.1)) - row * 0.16
+				if w > 0.05:
+					_cube(v, bc + Vector2.from_angle(a0 + k * step) * (ship.border() + row * 7.0), SHIELD, true, 3, 0.4 + 1.5 * w, a0 + t * 0.6 + k, 3.0 + 9.0 * row + 5.0 * w)
 
-const SHIELD := Color("#5ce8ff")
+const SHIELD := Color("#2aa8e0")
 
 func _hose(v, a: Vector2, b: Vector2, t: float):
 	var m := (a + b) * 0.5 + (b - a).orthogonal().normalized() * 6.0 * sin(t * 3.0)

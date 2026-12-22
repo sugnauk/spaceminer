@@ -1090,11 +1090,14 @@ func beams_now(now: float) -> Array:
 		var w := where(a)
 		if w[0] == null or not g.drawer.visible(w[0], 60):
 			continue
-		var p: Vector2 = w[0]
+		var dir := Vector2.from_angle(float(w[1]))
+		var L = g.vworld.layer
+		var nose: float = L.size_of(str(a.model)).x * float(a.sc) * 0.42 if L != null and L.has_sprite(str(a.model)) else 12.0
+		var p: Vector2 = w[0] + dir * nose
 		if lg.has("salvage") and fmod(now * 0.8 + a.id * 0.27, 1.0) < 0.6:
-			out.append([p, p + Vector2.from_angle(float(w[1])) * 40.0 + Vector2(sin(now * 0.9 + a.id), cos(now * 0.6)) * 10.0, 3.0, Color(0.6, 0.85, 1.0), "jet"])
+			out.append([p, p + dir * 40.0 + Vector2(sin(now * 0.9 + a.id), cos(now * 0.6)) * 10.0, 3.0, Color(0.6, 0.85, 1.0), "jet"])
 		if lg.has("mine") and fmod(now * 0.6 + a.id * 0.31, 1.0) < 0.7:
-			out.append([p, p + Vector2.from_angle(float(w[1])) * 46.0 + Vector2(sin(now * 0.7 + a.id), cos(now * 0.5)) * 8.0, 3.0, Color(1.0, 0.55, 0.2), "jet"])
+			out.append([p, p + dir * 46.0 + Vector2(sin(now * 0.7 + a.id), cos(now * 0.5)) * 8.0, 3.0, Color(1.0, 0.55, 0.2), "jet"])
 	return out
 
 func draw_fx(fx: Node2D):

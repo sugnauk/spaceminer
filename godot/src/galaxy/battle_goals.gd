@@ -482,7 +482,7 @@ func _links(v, e: Dictionary, t: float):
 		for s in ps:
 			var to: Vector2 = f.p + ((s.p as Vector2) - f.p).normalized() * r * 0.85
 			Energy.beam(v, s.p, to, tint, t, 6.0, 30.0, "beam", 90000.0)
-		Energy.shell(v, f.p, r, tint, t, 14.0, (f.p as Vector2).y + r)
+		Energy.shell(v, f.p, r, tint, t, 14.0, (f.p as Vector2).y - r)   # behind her, so she stays in view
 	for q in _mends(e):
 		Energy.beam(v, q[0], q[1], v.energy(Color("#7fe0a8")), t, 4.0, 8.0, "beam", 90000.0)
 

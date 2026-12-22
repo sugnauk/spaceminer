@@ -1723,7 +1723,7 @@ func draw_ship(v, fac: String, cls: String, pos: Vector2, ang: float, flash := 0
 func ship_plumes(fac: String, name: String, pos: Vector2, ang: float, th: float):
 	if not fx_drawing and g.strikes.on():
 		var fp: Dictionary = FStyle.fx(fac).plume
-		var fk := clampf(layer.size_of(name).x / 70.0, 0.45, 2.0) * float(fp.len)
+		var fk := clampf(layer.size_of(name).x / 70.0, 0.45, 2.0) * float(fp.len) * 0.8
 		for p in layer.anchor(name, "engine", pos, ang):
 			g.strikes.plume(layer, p, Vector2.from_angle(ang + PI), th, fp.col, fk)
 	if _defer_fx("ship_plumes", [fac, name, pos, ang, th]):

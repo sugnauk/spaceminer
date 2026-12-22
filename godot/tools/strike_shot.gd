@@ -5,7 +5,8 @@ extends SceneTree
 ## and shield), missiles, mine (each kind of mining beam in turn, or
 ## mine:lance for one), break (a rock going), salvage, tractor, war (warship
 ## beams), fly (engines, wing, dash), hurt (battle damage), parts (sparks and
-## a blast), around (scan pulse, charge, overheat, hose, tow, border).
+## a blast), around (scan pulse, charge, overheat, tow),
+## border, traffic (torches and cutters of the local crews).
 ## Saves `frames` (3) frames 0.12 s apart of each and prints the frame time.
 
 const KINDS := ["beam", "plasma", "lance", "pierce", "graviton", "chain"]
@@ -190,3 +191,19 @@ func stage(what: String, sub: String, k: int):
 			g.ship.overheated = true
 			g.ship.border_hit = 1.0
 			g.fuel.rescue = {"phase": "tow", "p": me + Vector2(120, -60)}
+		"border":
+			g.S.player = g.ship.border_centre() + Vector2.from_angle(0.6) * (g.ship.border() - 30.0)
+			g.S.velocity = Vector2.ZERO
+			g.ship.border_hit = 1.0
+		"traffic":
+			g.contraband.scan_t = -1.0
+			for a in g.traffic.agents:
+				var lg: Dictionary = g.traffic.by_id.get(int(a.get("lead", a.id)), a).leg
+				if str(lg.k) == "work" and (lg.has("mine") or lg.has("salvage")):
+					if int(lg.wi) != int(g.S.current):
+						g.S.current = int(lg.wi)
+						g.rebuild_all()
+					var w: Array = g.traffic.where(a)
+					if w[0] != null:
+						g.S.player = w[0] + Vector2(-70, 60)
+						return
