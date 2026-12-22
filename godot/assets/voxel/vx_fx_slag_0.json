@@ -1,0 +1,11 @@
+{
+ "name": "vx_fx_slag_0",
+ "voxel": 1.5,
+ "w": 14,
+ "h": 14,
+ "pad": 1,
+ "depth": 8,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}
