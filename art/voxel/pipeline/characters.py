@@ -1,6 +1,6 @@
 """Beltbreaker v0.23 CHARACTERS: the customisable player's flight suit (the
 body every other layer goes over: armour in suits.py, faces, hair and clothes
-in looks.py), drawn on the shared figure (figure.py), and a few interior
+in heads.py and looks.py), drawn on the shared figure (figure.py), and a few interior
 props. The on-foot enemies are in enemies.py.
 
 Run from the repo root:

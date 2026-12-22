@@ -1,5 +1,5 @@
 extends SceneTree
-## Looks review sheet (art/voxel/pipeline/looks.py): one look a cell, drawn
+## Looks review sheet (art/voxel/pipeline/heads.py, looks.py): one look a cell, drawn
 ## by personal.gd through the game's voxel shader at a near front-on angle.
 ##   godot --path godot -s res://tools/looks_sheet.gd -- out.png WHAT [face degrees]
 ## WHAT: hair, beard, head, eyes, brow, mark, extra, hats, clothes, legs,
@@ -50,10 +50,11 @@ func _initialize():
 	if body:
 		ch = 48.0
 		cw = 32.0
-		cols = 7
+		cols = maxi(7, ceili(sqrt(cells.size() * 2.7)))
 	else:
-		cw = 22.0
-		ch = 22.0
+		cw = 16.0
+		ch = 15.0
+		cols = clampi(ceili(sqrt(cells.size() * 1.65)), 3, 9)
 	root.size = Vector2i(1600, 900)
 	var bg := ColorRect.new()
 	bg.color = Color(0.13, 0.15, 0.19)
@@ -78,7 +79,7 @@ func _draw_all(v):
 	var sq: float = v.get_meta("sq")
 	v.material.set_shader_parameter("sun_dir", Vector3(-0.45, 0.6, 0.65))
 	for i in range(cells.size()):
-		var p := Vector2((i % cols + 0.5) * cw, ((i / cols + 1) * ch - (4.0 if v.get_meta("body") else -14.0)) / sq)
+		var p := Vector2((i % cols + 0.5) * cw, ((i / cols + 1) * ch - (4.0 if v.get_meta("body") else -15.0)) / sq)
 		var arg: Dictionary = cells[i]
 		var f := deg_to_rad(turn)
 		if v.get_meta("body"):
