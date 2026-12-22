@@ -730,7 +730,7 @@ def mako_leg(m, f, l, gap):
 # The shark (its name in the game is Mako; the diver above is called Tiburon).
 # A great head thrown back with its jaws wide open round the wearer's visor, so
 # the teeth show from above; night blue over a pale ribbed belly; broad fins for
-# shoulders, a crescent tail. Dark red gums and gills are the only colour.
+# shoulders. Dark red gums and gills are the only colour.
 
 BELLY, BELLY2, TOOTH = "st_belly", "st_belly2", "st_tooth"
 
@@ -738,8 +738,8 @@ BELLY, BELLY2, TOOTH = "st_belly", "st_belly2", "st_tooth"
 def tiburon_helm(m, d):
     # From the real fish: a long cone of a snout, lifted in the bite; the mouth a U slung well back under it, its
     # corner below the eye; the lower jaw short and dropped at a slant, so the gape is a wedge; small teeth, close set.
-    w = np.interp(X, (-7, -4, 0, 3, 7, 13), (3.0, 5.4, 6.4, 6.2, 4.4, 0.8))
-    top = np.interp(X, (-7, -3, 2, 7, 13), (37.5, 41, 43, 43, 41.8))
+    w = np.interp(X, (-7, -4, 0, 3, 7, 13), (2.6, 4.8, 6.6, 6.2, 4.2, 0.8))
+    top = np.interp(X, (-7, -3, 2, 7, 13), (36.5, 40.6, 43.4, 43, 41.6))
     roof = np.interp(X, (-1.4, 7), (32, 36.6))                     # the line of the upper teeth
     floor = np.interp(X, (-1.4, 6.4), (31.4, 27.6))                 # and of the lower
     arch = 6.2 * np.sqrt(np.clip(1 - (np.clip(X + 1, 0, 9) / 8.4) ** 2.6, 0, 1))       # half the U, upper jaw
@@ -762,8 +762,10 @@ def tiburon_helm(m, d):
     put(m, gape & (AY < arch2 - 1.2) & (Z < floor) & jaw, "st_wine")                 # tongue
     put(m, gape & (X < 1) & (AY < 5.2) & (Z > floor) & (Z < roof), "st_wine")         # the corners
     put(m, (X > -2) & (X < 2) & (AY < 4) & (Z > 28) & (Z < 36), INK2)               # the wearer, deep in the throat
-    for sg in (1, -1):
-        put(m, (X > 1) & (X < 3) & (Y * sg > 1) & (Y * sg < 3) & (np.floor(Z) == 32), "neon_red")
+    for sg in (1, -1):                                            # the visor: two slits that slant in to a scowl
+        yy, zz = np.floor(Y * sg), np.floor(Z)
+        slit = ((yy == 1) & (zz == 31)) | ((yy == 2) & (zz >= 31) & (zz <= 32)) | ((yy == 3) & (zz == 32))
+        put(m, (X > 1) & (X < 3) & slit, "neon_red")
     # gums, and a close row of small teeth on each: one voxel points, a gap between
     for jawm, line, up in ((AY < arch, roof, -1), (AY < arch2, floor, 1)):
         plan = jawm & (X > -1.4) & (X < 7.4)
@@ -777,11 +779,13 @@ def tiburon_helm(m, d):
         side = head & ~np.roll(head, -sg, 1) & (Y * sg > 1.5)      # what the flank shows
         for i in range(2):                                        # the crease at the corner of the mouth
             put(m, side & (np.floor(X) == -2 - i) & (np.floor(Z) == 31 - i), "st_wine")
-        out = (Y * sg > 2.5) & head                               # eyes: big, round, black, over the corner of the mouth
-        eye = np.hypot(X - 3.5, Z - 39.6)
-        put(m, out & (eye < 1.8), INK2)
-        put(m, out & (np.floor(X) == 4) & (np.floor(Z) == 39), "neon_red")
-        put(m, (X > 1) & (X < 7) & (np.abs(Z - 42.2 + (X - 2) * 0.34) < 0.6) & (Y * sg < w - 0.4) & (Y * sg > 2), INK)      # a scowl of a brow
+        out = (Y * sg > 2.5) & head                               # eyes: round and black in a paler rim, one glint
+        eye = np.hypot(X - 3, Z - 40)
+        put(m, out & (eye < 2.9) & (Z < 41.4), ASH)
+        put(m, out & (eye < 1.6), INK2)
+        put(m, out & (np.floor(X) == 3) & (np.floor(Z) == 40), "neon_red")
+        ridge = out & (X > 0) & (X < 8) & (np.abs(Z - 42.4 + (X - 1) * 0.3) < 0.7)      # hooded by a dark ridge that runs to the snout
+        put(m, ridge, INK)
         for x0 in (-6, -4):                                       # gill slits, long, down the neck
             put(m, side & (np.floor(X) == x0) & (Z > 29.6) & (Z < 36.6), "st_wine")
         put(m, side & (np.floor(X) == 10) & (Z > 40.6), INK2)         # nostrils
@@ -819,11 +823,6 @@ def tiburon_body(m, f, d, hang):
     put(m, small & (np.roll(small, 1, 0) == 0), ASH)
     for y0 in (-3, -4):                                           # a rake of old scars, faint
         put(m, hump & (np.abs(Y - y0 - (Z - 19) * 0.5) < 0.5) & (Z > 16) & (Z < 21), ASH)
-    for a, b, rr in (((-5, 0, 15), (-9, 0, 11), 1.6), ((-9, 0, 11), (-11, 0, 10), 1.2), ((-10.4, 0, 10), (-13.4, 0, 14.6), 1.0),
-                     ((-10.4, 0, 10), (-13, 0, 5.4), 1.0), ((-10.4, 0, 9.4), (-11.8, 0, 6.6), 1.0)):       # the tail, a crescent on a short stock
-        straight(m, a, b, rr, SLATE)
-    straight(m, (-12.6, 0, 13.4), (-13.8, 0, 15.2), 0.8, INK)
-    straight(m, (-12.4, 0, 6.4), (-13.2, 0, 5), 0.8, INK)
 
 
 def tiburon_pad(m, f, y, z, sg, d):

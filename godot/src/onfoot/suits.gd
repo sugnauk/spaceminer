@@ -60,7 +60,7 @@ const SETS := {
 	"longwatch": {"name": "Longwatch", "maker": "Corvane", "cat": "stealth", "cls": 0, "tier": 3, "desc": "A sniper's cloak of rags with one amber scope."},
 	"breacher": {"name": "Breacher", "maker": "WarTech", "cat": "stealth", "cls": 2, "tier": 2, "desc": "First through the door: matt slabs, a gas mask and charges."},
 	"vesper": {"name": "Vesper", "maker": "Halcyon", "cat": "stealth", "cls": 0, "tier": 3, "desc": "A duellist's long black coat, plated sleeves and a blank mask."},
-	"tiburon": {"name": "Mako", "maker": "WarTech", "cat": "stealth", "cls": 2, "tier": 3, "desc": "Great white: open jaws round the visor, broad fins and a crescent tail."},
+	"tiburon": {"name": "Mako", "maker": "WarTech", "cat": "stealth", "cls": 2, "tier": 3, "desc": "Great white: open jaws round the visor and broad fins."},
 	"dockhand": {"name": "Drifter", "maker": "Optimus", "cat": "explorer", "cls": 0, "tier": 1, "desc": "Flight jacket, half a breastplate and a mirrored visor."},
 	"wisp": {"name": "Wisp", "maker": "Helix", "cat": "explorer", "cls": 0, "tier": 2, "desc": "Sleek runner's suit with a glass dome."},
 	"courier": {"name": "Courier", "maker": "Concord", "cat": "explorer", "cls": 0, "tier": 2, "desc": "Clean white courier suit with gold trim."},
