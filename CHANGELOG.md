@@ -2,6 +2,12 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.258.0 (2026-12-22)
+
+- Big entrances: the first time you meet a mothership, a war base, the Vharr fleet or a titan, the camera pulls back until your ship is a speck beside it, a horn sounds and a voice comes over the radio.
+- Setting foot in a capital city for the first time opens with a look out over it.
+- Each war fleet has its own horn. Press E or tap to skip, and Reduced motion keeps the camera still.
+
 ## v0.257.0 (2026-12-22)
 
 - The ground rover is now a mech: an open orange work frame you stand in, in your own armour. If you owned the rover, you own the mech.
