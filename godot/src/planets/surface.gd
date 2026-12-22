@@ -1088,7 +1088,7 @@ func _process(dt: float):
 	sm.set_shader_parameter("t", t)
 	vox.view_tan = vt
 	# a crown between you and the camera thins out
-	vox.xray_k = FootZoom.xray(vox.xray_k, flora.hides(player.p), dt)
+	vox.xray_k = FootZoom.xray(vox.xray_k, flora.hiding, dt)
 	vox.xray_p = player.p - Vector2(0, ground_lift(player.p) * vt)
 	_weather_step()
 	terrain.update(view_rect, world.scale, vt)

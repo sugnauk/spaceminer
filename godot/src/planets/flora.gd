@@ -21,7 +21,8 @@ const CHUNK := 16
 ## Undergrowth low enough to bake into the ground with the cover.
 const LOW := ["fern", "heath", "heath_v2", "lichen", "lichen_v2", "agave", "shards"]
 ## Shade under each kind: trunk radius, then the crown's radius, the height of
-## its underside and its thickness (world units). No crown: a plain post.
+## its underside and its thickness, in world-grid voxels (the trunk radius also
+## stops walkers, as world units). No crown: a plain post.
 const TREES := {
 	"vx_ter_tree_0": [6.0, 17.0, 26.0, 18.0], "vx_ter_tree_1": [5.0, 14.0, 10.0, 40.0], "vx_fl_birch": [4.0, 12.0, 24.0, 20.0], "vx_fl_acacia": [5.0, 24.0, 28.0, 8.0], "vx_fl_dead": [5.0, 7.0, 20.0, 18.0],
 	"vx_fl_willow": [6.0, 18.0, 16.0, 24.0], "vx_fl_palm": [4.0, 17.0, 34.0, 8.0], "vx_fl_jungle": [8.0, 21.0, 36.0, 20.0], "vx_fl_bamboo": [8.0, 9.0, 14.0, 34.0],
@@ -232,7 +233,8 @@ var land: Dictionary
 var by := {}                     # chunk -> [[model, p, cut, scale, lift]]
 var trunks := {}                 # tile -> [[p, radius]]
 var kinds := {}                  # the models among them
-var planted := 0
+var trees := {}                  # ... that are trees
+var hiding := false              # one stands between the camera and the player
 
 func _init(scene):
 	sc = scene
@@ -247,8 +249,9 @@ func build():
 			by[c] = []
 		by[c].append([e[0], p, e[3], e[2], sc.ground_lift(p)])
 		kinds[e[0]] = true
-		planted += 1
 		var t: Variant = kind_of(TREES, e[0])
+		if t != null:
+			trees[e[0]] = true
 		var r: float = t[0] * e[2] if t != null else float(HARD.get(str(e[0]).trim_prefix("vx_fl_").trim_suffix("_v2"), 0.0))
 		if r > 0.0:
 			var q := Gen.tile_of(p)
@@ -265,6 +268,7 @@ static func shade_of(depth, into: Dictionary, nm: String, p: Vector2, k: float, 
 	var t: Variant = kind_of(TREES, nm)
 	if t == null:
 		return false
+	k *= 1.45                    # voxels to world units, a little short of the outermost leaves
 	if t[1] <= 0.0:
 		depth._cast(into, p, Vector2(2.0, 1.7) * t[0] * k, z, t[3] * k)
 		return true
@@ -379,6 +383,8 @@ func draw(v):
 	var s := CHUNK * T
 	var still: bool = sc.g.settings.get("motion", false)
 	var feet: float = sc.player.p.y + 4.0
+	var body: Vector2 = sc.player.p - Vector2(0, (sc.ground_lift(sc.player.p) + 16.0) * v.view_tan)
+	hiding = false
 	for cy in range(floori(vr.position.y / s), floori(vr.end.y / s) + 1):
 		for cx in range(floori(vr.position.x / s), floori(vr.end.x / s) + 1):
 			for e in by.get(Vector2i(cx, cy), []):
@@ -388,17 +394,11 @@ func draw(v):
 				if not still:
 					nm = Lively.lean(nm, e[1], sc.t)
 				var cell: Array = cells[nm][e[2]]
-				v.put_picture(tex, Rect2(e[1] + cell[1] - Vector2(0, e[4] * v.view_tan), cell[2]), cell[0], e[1].y, e[1].y > feet)
-
-## Is a crown between the camera and someone at p?
-func hides(p: Vector2) -> bool:
-	for e in by.get(Vector2i(floori(p.x / (CHUNK * T)), floori((p.y + 30.0) / (CHUNK * T))), []):
-		var d: Vector2 = e[1] - p
-		if d.y > 2.0 and d.y < 74.0 and absf(d.x) < 34.0:
-			var t: Variant = kind_of(TREES, e[0])
-			if t != null and absf(d.x) < maxf(t[0], t[1]) * e[3] + 6.0 and d.y < (t[2] + t[3]) * e[3] * 1.1:
-				return true
-	return false
+				var at := Rect2(e[1] + cell[1] - Vector2(0, e[4] * v.view_tan), cell[2])
+				var front: bool = e[1].y > feet
+				v.put_picture(tex, at, cell[0], e[1].y, front)
+				if front and not hiding and at.grow(-6.0).has_point(body) and trees.has(e[0]):
+					hiding = true
 
 ## Trunks are round and give way: whoever walks into one slides past it.
 func nudge(p: Vector2, r: float) -> Vector2:
