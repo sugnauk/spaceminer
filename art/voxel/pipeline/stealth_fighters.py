@@ -732,63 +732,72 @@ def mako_leg(m, f, l, gap):
 # the teeth show from above; night blue over a pale ribbed belly; broad fins for
 # shoulders, a crescent tail. Dark red gums and gills are the only colour.
 
-BELLY, BELLY2 = "st_belly", "st_belly2"
+BELLY, BELLY2, TOOTH = "st_belly", "st_belly2", "st_tooth"
 
 
 def tiburon_helm(m, d):
     # the skull: a wedge from broad cheeks to a pointed snout, reaching out over the mouth
-    w = np.interp(X, (-7, -4, 0, 3, 7, 12), (3.0, 5.4, 6.4, 6.2, 4.0, 0.9))
-    top = np.interp(X, (-7, -3, 2, 6, 12), (37.5, 41, 42.6, 41.6, 38.4))
-    low = np.interp(X, (-7, -2, 1, 2, 12), (29, 28, 28, 36, 36.8))
+    w = np.interp(X, (-7, -4, 0, 3, 7, 12), (3.0, 5.4, 6.4, 6.4, 4.6, 0.9))
+    top = np.interp(X, (-7, -3, 2, 6, 12), (37.5, 41, 42.6, 41.8, 39))
+    low = np.interp(X, (-7, -2, 1, 2, 12), (29, 28, 28, 36, 37.2))
     r = np.clip(AY / w, 0, 2) ** 2.2
     head = (X > -7) & (X < 12) & (r < 1) & (Z < top - r * 3.0) & (Z > low)
     put(m, head, SLATE)
     skin = head & ~(np.roll(head, 1, 2) & np.roll(head, -1, 2))
     put(m, skin & (AY < 1.2) & (Z > 38), INK)                      # a dark stripe along the crown
-    put(m, head & (Z < 37.2) & (X > 2), BELLY)                    # white under the snout
+    put(m, head & (Z < 38.4 + (np.floor(X) % 2) * 0.6) & (X > 2), BELLY)      # a white upper lip, a ragged edge to the dark
     # the lower jaw, a shorter wedge, dropped open
-    jw = np.interp(X, (-3, 1, 5, 9), (6.2, 6.2, 4.6, 1.8))
-    jaw = (X > -3) & (X < 9) & (AY < jw) & (Z > 26.4) & (Z < 29.4)
-    put(m, jaw & ~((X > 0) & (X < 7.6) & (AY < jw - 1.5) & (Z > 28)), BELLY)
-    put(m, jaw & (Z < 27.4), BELLY2)
-    put(m, jaw & (Z > 28) & (X > 0) & (AY < jw - 1.4), "st_wine")
+    jw = np.interp(X, (-3, 1, 5, 9), (6.4, 6.4, 4.8, 1.8))
+    jaw = (X > -3) & (X < 9) & (AY < jw) & (Z > 26) & (Z < 29)
+    put(m, jaw & ~((X > 0) & (X < 7.6) & (AY < jw - 1.5) & (Z > 27.6)), BELLY)
+    put(m, jaw & (Z < 27), BELLY2)
+    put(m, jaw & (Z > 27.6) & (X > 0) & (AY < jw - 1.4), "st_wine")
     put(m, (X > -2) & (X < 3) & (AY < 4.6) & (Z > 28) & (Z < 36.6), INK2)       # the wearer, deep in the throat
     for sg in (1, -1):
-        put(m, (X > 1) & (X < 3) & (Y * sg > 4.4) & (Y * sg < 6.2) & (Z > 29) & (Z < 36.4), "st_wine")      # the hinge
-        put(m, (X > 1) & (X < 3) & (Y * sg > 5) & (Y * sg < 7) & (Z > 29) & (Z < 36.4), SLATE, only_solid=True)
-        put(m, (X > 2) & (X < 4) & (Y * sg > 1) & (Y * sg < 3) & (Z > 32) & (Z < 33), "neon_red")
-    # teeth: points two wide and three long, set round both rims
-    rows = (((3, 6), (5, 4.6), (7, 3), (9.4, 0.8)), 36.4, -1), (((3, 5.6), (6, 3.4), (8, 0.6)), 28.6, 1)
-    for spots, z0, up in rows:
-        for (x, y0) in spots:
-            for sg in (1, -1):
-                j, i = np.floor(y0), np.floor(x)
-                root = (np.floor(X) == i) & (np.floor(Y * sg) <= j) & (np.floor(Y * sg) >= j - 1)
-                tip = (np.floor(X) == i) & (np.floor(Y * sg) == j - (y0 > 1))
-                put(m, root & (np.abs(Z - z0 - up * 0.5) < 0.6), "ivory")
-                put(m, tip & (np.abs(Z - z0 - up * 1.6) < 1.1), "ivory")
-    for sg in (1, -1):
         side = head & ~np.roll(head, -sg, 1) & (Y * sg > 1.5)      # what the flank shows
-        eye = np.hypot(X - 5.5, Z - 38.9)                         # round, black and dead, one glint
-        put(m, side & (eye < 1.75), INK2)
-        put(m, side & (np.floor(X) == 5) & (np.floor(Z) == 39), "neon_red2")
-        for x0 in (-6, -4, -2):                                   # three clean gill slits
-            slit = side & (np.floor(X) == x0) & (Z > 30 + (x0 == -6)) & (Z < 36 + (x0 == -2))
-            put(m, slit, "st_wine")
-        put(m, side & (np.floor(X) == 9) & (Z > 38), INK2)          # nostrils
+        put(m, side & (X < 3) & (Z < 32.6 + (np.floor(X) % 3) * 0.9 - (X + 7) * 0.1), BELLY)      # pale throat, a ragged edge to the dark
+        put(m, (X > 1) & (X < 3) & (Y * sg > 4.4) & (Y * sg < 5.4) & (Z > 29) & (Z < 36.4), "st_wine")
+        # the corner of the mouth, drawn back and down the cheek the way a shark's is
+        for i in range(4):
+            slot = side & (np.floor(X) == 1 - i) & (Z > 33 - i) & (Z < 35.4 - i * 1.4)
+            put(m, slot, "st_wine")
+        # eyes: round, black and dead with a red glint, scowling under a heavy brow
+        out = (Y * sg > 2.5) & head
+        put(m, out & (np.abs(X - 5) < 2.1) & (Z > 38) & (Z < 41.4), INK2)
+        put(m, out & (np.floor(X) == 5) & (np.floor(Z) == 39), "neon_red")
+        brow = (X > 3) & (X < 9) & (np.abs(Z - 41.8 + (X - 3) * 0.5) < 0.6) & (Y * sg < w - 0.4) & (Y * sg > 2)
+        put(m, brow, INK)
+        for x0 in (-6, -4):                                       # gill slits, long, down the neck
+            put(m, side & (np.floor(X) == x0) & (Z > 29.6) & (Z < 36), "st_wine")
+        put(m, side & (np.floor(X) == 10) & (Z > 38), INK2)         # nostrils
+    for x0 in (8, 10):                                            # the snout wrinkled up in a snarl
+        put(m, skin & (np.floor(X + AY * 0.5) == x0) & (Z > 38.6), INK)
+    # teeth: long and uneven, big fangs and small, one knocked out
+    for up, z0, spots in ((-1, 36, ((3, 5, 3), (5, 4, 3), (7, 2, 3), (9, 0, 2))), (1, 28, ((3, 5, 2), (5, 4, 3), (7, 2, 2)))):
+        for (i, j, n) in spots:
+            for sg in (1, -1):
+                if (i, up, sg) == (7, 1, 1):
+                    continue                                      # one knocked out
+                yy, zz = np.floor(Y * sg), (Z - z0) * up
+                on = np.floor(X) == i
+                put(m, on & ((yy == j) | (yy == j - 1)) & (zz > 0) & (zz < 1), TOOTH)      # a broad root, one point
+                put(m, on & (yy == j) & (zz > 0) & (zz < n), TOOTH)
+    for sg in (1, -1):                                            # the visor's own eyes
+        put(m, (X > 2) & (X < 4) & (Y * sg > 1) & (Y * sg < 3) & (Z > 31) & (Z < 32), "neon_red")
     fin = (AY < 1) & (Z > 40) & (Z < 49) & (X < 1.6 - (Z - 41) * 0.62) & (X > -5.6 - np.clip(Z - 44, 0, 9) * 0.45 + np.clip(43 - Z, 0, 9) * 0.5)      # the fin, raked back
+    fin &= ~((X < -4.6) & (np.floor(Z) == 44)) & ~((X < -5.6) & (np.floor(Z) == 46))                # with bites out of it
     put(m, fin, SLATE)
     put(m, fin & (np.roll(fin, -1, 0) == 0), ASH)
+    put(m, fin & (Z > 46), INK)
     put(m, (AY < 1) & (X > -5) & (X < 0) & (Z > 41.9) & (Z < 43), "orange", only_solid=True)
 
 
 def tiburon_body(m, f, d, hang):
     put(m, f.torso(14, 27, g=1), SLATE)
-    belly = f.torso(14, 27, g=1) & (X > 2) & (AY < 3.8 + (Z - 14) * 0.16)
+    belly = f.torso(14, 27, g=1) & (X > 2) & (AY < 3.4 + (Z - 14) * 0.16 + (np.floor(Z) % 3) * 0.8)      # a ragged edge to the dark
     put(m, belly, BELLY)
-    for z in range(15, 27, 2):                                    # throat pleats, each lapping the last
-        put(m, (X > 3) & (X < 6) & (AY < 3.8 + (z - 14) * 0.16) & (Z > z) & (Z < z + 1), BELLY2)
-        put(m, (X > 5) & (X < 6.2) & (AY < 1.6 + (z - 14) * 0.14) & (Z > z + 1) & (Z < z + 2), BELLY)
+    for z in (16, 19, 22, 25):                                    # throat pleats
+        put(m, belly & (np.floor(Z) == z), BELLY2)
     art(m, "front", 27, mirror(("SSSS..", "SSSSS.", "SSSS..", "SSS...", "SSS...", "SS....", "SS....", "SS....", "S.....")), {"S": SLATE}, out=1)      # the dark back wraps round the ribs to it
     art(m, "front", 27, mirror(("...A..", ".....A", "....A.", "...A..", "...A..", "..A...", "..A...", "..A...", ".A....")), {"A": ASH})
     for sg in (1, -1):
@@ -812,8 +821,8 @@ def tiburon_body(m, f, d, hang):
     for a, b, rr in (((-5, 0, 15), (-9, 0, 11), 1.6), ((-9, 0, 11), (-11, 0, 10), 1.2), ((-10.4, 0, 10), (-13.4, 0, 14.6), 1.0),
                      ((-10.4, 0, 10), (-13, 0, 5.4), 1.0), ((-10.4, 0, 9.4), (-11.8, 0, 6.6), 1.0)):       # the tail, a crescent on a short stock
         straight(m, a, b, rr, SLATE)
-    straight(m, (-12.6, 0, 13.4), (-13.8, 0, 15.2), 0.7, ASH)
-    straight(m, (-12.4, 0, 6.4), (-13.2, 0, 5), 0.7, ASH)
+    straight(m, (-12.6, 0, 13.4), (-13.8, 0, 15.2), 0.8, INK)
+    straight(m, (-12.4, 0, 6.4), (-13.2, 0, 5), 0.8, INK)
 
 
 def tiburon_pad(m, f, y, z, sg, d):
@@ -827,6 +836,7 @@ def tiburon_pad(m, f, y, z, sg, d):
     put(m, fin & (z < zz - 0.2), BELLY2)
     lead = fin & ~np.roll(fin, -1, 0)
     put(m, lead, ASH)
+    put(m, fin & (y > 13), INK)                                  # black tips
     put(m, s, SLATE)
     put(m, s & (np.abs(X) < 0.99) & (z > 27), INK)
     put(m, s & (z < 24), ASH)
@@ -872,7 +882,7 @@ def tiburon_leg(m, f, l, gap):
     put(m, fin & (b2 > (l.Q - 2) * 0.62), ASH)
     put(m, f.boot(l, toe=2), INK)
     for w in (-1.6, 0, 1.6):
-        put(m, (X > x + 3) & (X < x + 5) & (np.abs(Y - y - w) < 0.6) & (Z > z + 0) & (Z < z + 1.4) & gap, ASH)
+        put(m, (X > x + 3) & (X < x + 5) & (np.abs(Y - y - w) < 0.6) & (Z > z) & (Z < z + 1.4) & gap, ASH)
 
 
 # ----------------------------------------------------------------- static

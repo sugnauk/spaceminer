@@ -272,6 +272,7 @@ MATERIALS = [
     ("st_teal2", "#0f3a42", 0, 0),
     ("st_belly", "#7587a2", 0, 0),
     ("st_belly2", "#50607a", 0, 0),
+    ("st_tooth", "#c9bfa4", 0.12, 0),      # keeps a hint of light, so teeth read in the shade of a snout
 ]
 TINT_VEIN = 240        # tinted by the rock's primary mineral
 TINT_CRYSTAL = 241     # tinted by the rock's mineral, glowing
