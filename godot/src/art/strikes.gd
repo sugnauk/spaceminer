@@ -16,7 +16,6 @@ extends RefCounted
 ## draw.gd, dogfight.gd and voxel_world.gd takes over.
 
 const Energy = preload("res://src/art/energy.gd")
-const Voxel = preload("res://src/art/voxel.gd")
 
 const FAR := 0.3               # zoom under which models are too small to see
 const MAX_ROUNDS := 220        # models per frame of each sort
@@ -128,32 +127,26 @@ func _one(v, b: Dictionary, u: float):
 	var r := float(b.r)
 	match str(b.kind):
 		"shield":
-			Energy.impact(v, b.p, float(b.a), u, r, b.col, float(b.z))
+			Energy.impact(v, b.p, r, float(b.a), u, v.energy(b.col), float(b.z), (b.p as Vector2).y + r)
 		"muzzle":
-			Energy.flash(v, b.p, float(b.a), u, r, b.col, float(b.z))
+			Energy.flash(v, b.p, float(b.a), u, r / 16.5, v.energy(b.col), float(b.z), TOP)
 			if u < 0.5:
 				v.add_light(b.p, 14.0, r * 6.0, b.col, 1.2)
 		"puff":
-			Energy.puff(v, b.p, u, r, float(b.a), float(b.z))
+			Energy.puff(v, b.p, u, r / 12.0, Energy.NONE, float(b.z))
 		"slag":
 			# tumbling, and swallowed by the hold at the end
-			_mid(v, "vx_fx_slag_%d" % int(float(b.sd) * 2.99), b.p, float(b.a) + u * 5.0, 1.0 if u < 0.7 else maxf(0.2, 1.0 - (u - 0.7) * 2.6), Color(0, 0, 0, 1), float(b.z) + sin(u * PI) * 10.0)
+			Energy.mid(v, "vx_fx_slag_%d" % int(float(b.sd) * 2.99), b.p, float(b.z) + sin(u * PI) * 10.0, float(b.a) + u * 5.0, 1.0 if u < 0.7 else maxf(0.2, 1.0 - (u - 0.7) * 2.6), Energy.NONE)
 		_:
 			var K: Array = KINDS[b.kind]
 			var sc := r / float(K[3])
 			var nm := str(K[0]) % clampi(int(u * int(K[1])), 0, int(K[1]) - 1)
-			v.put(nm, b.p, float(b.a), sc, _tint(v, b.col), float(b.z) - float(v.sprite(nm).depth) * 0.5 * Voxel.VOXEL * sc, (b.p as Vector2).y + r)
+			Energy.mid(v, nm, b.p, float(b.z), float(b.a), sc, _tint(v, b.col), (b.p as Vector2).y + r)
 			if str(b.kind) == "dust" and u < 0.4:
 				v.add_light(b.p, 20.0, r * 2.5, HOT, 1.8 * (1.0 - u * 2.5))
 
 static func _tint(v, col: Color) -> Color:
-	return Color(0, 0, 0, 1) if col == HOT else v.energy(col)
-
-## Puts a model whose middle is at height z.
-func _mid(v, nm: String, p: Vector2, a: float, sc: float, tint: Color, z: float, order = null):
-	var s = v.sprite(nm)
-	if s != null:
-		v.put(nm, p, a, sc, tint, z - float(s.depth) * 0.5 * Voxel.VOXEL * sc, order)
+	return Energy.NONE if col == HOT else v.energy(col)
 
 # ----------------------------------------------------------------- rounds
 
@@ -179,11 +172,11 @@ func _rounds(v, t: float):
 			tint[key][1] = v.energy(tint[key][0])
 		var a: float = (df.b_vel[i] as Vector2).angle()
 		if kd == 0:
-			Energy.round(v, p, a, 1.0 if mine else 0.9, tint[key][0], LIFT, TOP)
+			Energy.mid(v, "vx_fx_round", p, LIFT, a, 1.0 if mine else 0.9, tint[key][1], TOP)
 			continue
 		var R: Array = ROUNDS[kd]
 		var nm := str(R[0]) if int(R[1]) == 1 else str(R[0]) % posmod(int(t * 24.0) + i, int(R[1]))
-		_mid(v, nm, p, a, float(R[2]), tint[key][1], LIFT, TOP + kd)
+		Energy.mid(v, nm, p, LIFT, a, float(R[2]), tint[key][1], TOP + kd)
 
 ## Your missiles and theirs: a rocket on its exhaust, smoke hanging behind.
 func _missiles(v, t: float, dt: float):
@@ -199,8 +192,8 @@ func _missiles(v, t: float, dt: float):
 		var a: float = (pl.m_vel[i] as Vector2).angle()
 		var back := Vector2.from_angle(a)
 		var col: Color = Color("#ffb040") if pl.m_own[i] == 0 else Color("#ff4a3a")
-		Energy.rocket(v, p, a, 0.8, LIFT, TOP + 10.0)
-		Energy.exhaust(v, p - back * 10.0, a, t + i * 0.13, 0.8, col, LIFT, TOP + 9.0)
+		Energy.mid(v, "vx_fx_rocket", p, LIFT, a, 0.8, Energy.NONE, TOP + 10.0)
+		Energy.exhaust(v, p - back * 10.0, a, 0.8, t + i * 0.13, v.energy(col), LIFT, TOP + 9.0)
 		v.add_light(p - back * 14.0, 10.0, 60.0, col, 1.2)
 		if smoke:
 			add("puff", p - back * 16.0, 7.0, randf() * TAU, HOT, -back * 14.0, LIFT, 0.7)
@@ -208,7 +201,7 @@ func _missiles(v, t: float, dt: float):
 		var k: float = pl.FLARE_TIME - pl.flare_t
 		for j in range(4):
 			var fp: Vector2 = g.S.player - Vector2.from_angle(float(g.S.facing) + (j - 1.5) * 0.5) * (20.0 + k * 90.0)
-			_mid(v, "vx_fx_bite_%d" % posmod(int(t * 16.0) + j * 2, 6), fp, j * 1.7, 0.55 * clampf(pl.flare_t / 0.4, 0.2, 1.0), Color(0, 0, 0, 1), LIFT, TOP)
+			Energy.mid(v, "vx_fx_bite_%d" % posmod(int(t * 16.0) + j * 2, 6), fp, LIFT, j * 1.7, 0.55 * clampf(pl.flare_t / 0.4, 0.2, 1.0), Energy.NONE, TOP)
 			if j < 2:
 				v.add_light(fp, 12.0, 90.0, FLARE, 1.6)
 			if smoke:
@@ -222,14 +215,14 @@ func _shots(v, t: float):
 		if s.has("stuck"):
 			# clamped on and about to go: it swells and flickers
 			var k := 1.0 - clampf(float(s.fuse) / 0.8, 0.0, 1.0)
-			Energy.orb(v, s.p, t, 6.0 + 7.0 * k, Color("#ff5f3a") if fmod(t * (6.0 + 10.0 * k), 1.0) < 0.5 else FLARE, 14.0, TOP)
+			Energy.orb(v, s.p, 6.0 + 7.0 * k, v.energy(Color("#ff5f3a") if fmod(t * (6.0 + 10.0 * k), 1.0) < 0.5 else FLARE), t, 14.0, TOP)
 			continue
 		var r: Dictionary = g.rocks.by_id(int(g.S.current), int(s.t))
 		var a: float = 0.0 if r.is_empty() else (r.p - s.p).angle()
 		if s.kind == "charge":
-			_mid(v, "vx_fx_slug", s.p, a, 1.3, v.energy(s.col), LIFT, TOP + 1)
+			Energy.mid(v, "vx_fx_slug", s.p, LIFT, a, 1.3, v.energy(s.col), TOP + 1)
 		else:
-			Energy.round(v, s.p, a, 1.2 if s.get("crit", false) else 0.8, s.col, LIFT, TOP)
+			Energy.mid(v, "vx_fx_round", s.p, LIFT, a, 1.2 if s.get("crit", false) else 0.8, v.energy(s.col), TOP)
 
 # ------------------------------------------------------------------ beams
 
@@ -277,16 +270,16 @@ func _beam(v, a: Vector2, e: Vector2, w: float, col: Color, kind: String, za: fl
 	var to := a.lerp(e, k)
 	var zt := lerpf(za, ze, k)
 	if kind == "chain":
-		Energy.bolt(v, a, to, col, clampf(w * 0.16, 0.45, 1.1), za, zt, TOP)
+		Energy.bolt(v, a, to, v.energy(col), int(g.time * 18.0) + int(a.x), clampf(w * 0.16, 0.45, 1.1), (za + zt) * 0.5, 0.0, TOP)
 	else:
-		Energy.beam(v, a, to, col, clampf(w * 0.14, 0.32, 1.3), za, zt, TOP, kind)
+		Energy.beam(v, a, to, v.energy(col), g.time, clampf(w * 0.9, 3.0, 9.0), (za + zt) * 0.5, "jet" if kind in ["plasma", "lance"] else "beam", TOP)
 	if k < 1.0:
 		return
 	var t: float = g.time
 	if own and kind != "chain":
 		bite(v, e, clampf(0.55 + w * 0.07, 0.6, 1.15), col, t)
 	elif w >= 2.0:
-		_mid(v, "vx_fx_spall_%d" % posmod(int(t * 20.0) + int(a.x), 3), e, (a - e).angle(), clampf(0.3 + w * 0.08, 0.35, 0.8), v.energy(col), ze, TOP + 20.0)
+		Energy.mid(v, "vx_fx_spall_%d" % posmod(int(t * 20.0) + int(a.x), 3), e, ze, (a - e).angle(), clampf(0.3 + w * 0.08, 0.35, 0.8), v.energy(col), TOP + 20.0)
 
 ## Where a beam cuts: a crown of molten rock in the beam's own light.
 func bite(v, p: Vector2, sc: float, col: Color, t: float):
@@ -302,7 +295,7 @@ func _salvage(v, dt: float):
 	var me: Vector2 = g.S.player
 	var to: Vector2 = sv.beam_to
 	_beam(v, me, to, 3.4, TORCH, "plasma", 4.0, 16.0)
-	_mid(v, "vx_fx_bite_%d" % posmod(int(g.time * 15.0), 6), to, 0.0, 0.7, Color(0, 0, 0, 1), 18.0, TOP + 30.0)
+	Energy.mid(v, "vx_fx_bite_%d" % posmod(int(g.time * 15.0), 6), to, 18.0, 0.0, 0.7, Energy.NONE, TOP + 30.0)
 	v.add_light(to, 16.0, 90.0, TORCH, 1.6 + 0.4 * sin(g.time * 31.0))
 	slag_t -= dt
 	if slag_t <= 0.0 and dt > 0.0:
@@ -361,6 +354,6 @@ func grav(v, a: Vector2, b: Vector2, sd: float, k: float) -> bool:
 	var n := clampi(int(L / 26.0), 1, 5)
 	for j in range(n):
 		var f := 1.0 - fposmod(t * 1.5 + float(j) / n + sd * 0.37, 1.0)
-		_mid(v, "vx_fx_grav_%d" % posmod(int(t * 14.0) + j, 4), a.lerp(b, f), ang, (0.22 + 0.42 * f) * k, tint, 4.0 + 3.0 * (1.0 - f), a.lerp(b, f).y + 6.0)
+		Energy.mid(v, "vx_fx_grav_%d" % posmod(int(t * 14.0) + j, 4), a.lerp(b, f), 4.0 + 3.0 * (1.0 - f), ang, (0.22 + 0.42 * f) * k, tint, a.lerp(b, f).y + 6.0)
 	rings += n
 	return true

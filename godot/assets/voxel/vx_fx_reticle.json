@@ -1,0 +1,11 @@
+{
+ "name": "vx_fx_reticle",
+ "voxel": 1.5,
+ "w": 62,
+ "h": 62,
+ "pad": 1,
+ "depth": 6,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}
