@@ -17,6 +17,7 @@ var queue: Array = []     # pending draws, sorted far-to-near before drawing
 var view_tan := 0.0        # tan(camera angle from straight down)
 var tints_img: Image
 var tints_tex: ImageTexture
+var rise: Callable         # optional: ground height at a point, added to every put() (raised platforms)
 var on_miss: Callable      # set by the loader: told of every sprite loaded mid-frame
 ## v0.170 see-through walls (shaders/voxel.gdshader xray_*): 0 = off, up to 1
 ## where what stands between the camera and xray_p fades out. The scene sets
@@ -121,6 +122,8 @@ func put(name: String, pos: Vector2, angle: float, scale := 1.0, tint := Color(0
 	var s = sprite(name)
 	if s == null:
 		return
+	if rise.is_valid():
+		lift += rise.call(pos)
 	scale *= float(s.get("fine", 1.0))
 	lift += float(s.get("base", 0)) * VOXEL * scale      # cropped model: its lowest slice is this high (heads.py)
 	var atlas: bool = s.get("volume_atlas", false)

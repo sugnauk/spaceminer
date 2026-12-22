@@ -1,0 +1,11 @@
+{
+ "name": "vx_sd_cv_feat_v3",
+ "voxel": 1.5,
+ "w": 32,
+ "h": 28,
+ "pad": 1,
+ "depth": 19,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}
