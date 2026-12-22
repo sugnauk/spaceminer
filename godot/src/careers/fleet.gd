@@ -408,6 +408,7 @@ func mine_target(wi: int, w: Dictionary, u: Dictionary, dt: float, vis: bool, dm
 	var dmg := float(spec(u).dmg) * c_dm * dt * dmg_scale
 	var flags := 1 if role(u) in ["capital", "platform"] or spec(u).get("robot", "") == "deep" else 0
 	var before := int(t.amount)
+	r.cut = g.time               # its cutters turn (art/machines.gd)
 	if vis:
 		g.add_beam(g.drawer.unit_muzzle(u), t.p, Color(spec(u).color), clampf(log(dmg / dt + 1.0) * 0.4, 1.0, 6.0), "unit")
 	g.rocks.damage(wi, t, dmg, u.p, vis, flags)
@@ -710,6 +711,7 @@ func platform(wi: int, w: Dictionary, u: Dictionary, dt: float, vis: bool):
 	var r := R(u)
 	r.arm = fposmod(float(r.arm) + dt * 0.8, TAU)
 	r.th = 0.0
+	r.cut = g.time
 	var near: Array = g.rocks.query(wi, u.p, 280.0)
 	if near.is_empty():
 		u.state = "moving"

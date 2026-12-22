@@ -174,6 +174,8 @@ static func makers_of(brand: String) -> Array:
 func _makers_owned() -> Array:
 	var out: Array = []
 	for i in _owned():
+		if g.db.hull(i).has("earned"):
+			continue                 # no yard built it
 		for m in makers_of(str(g.db.hull(i).brand)):
 			if not out.has(m):
 				out.append(m)

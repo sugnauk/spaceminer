@@ -48,6 +48,7 @@ var riding := -1                # the tram you are on
 var ride_end := 0
 var stops: Array = []           # {p, line, end, label}
 var tower := Vector2.ZERO
+var homes := false              # there is an Oruun quarter up the tower
 var place := ""                 # the district you are in
 var row_of: PackedStringArray = []
 
@@ -65,7 +66,7 @@ static func dock_of(cls: String) -> int:
 
 ## The deck as its map needs it (area_map.gd), without the scene: you can look
 ## it up from the hangar below.
-static func chart(shape_: String, dock: int, closed: Array, kit_ := "") -> Dictionary:
+static func chart(shape_: String, dock: int, closed: Array, kit_ := "", homes_ := false) -> Dictionary:
 	var pl: Dictionary = Plans.PLANS[shape_]
 	var gr := Grid.new(int(pl.size[0]), int(pl.size[1]))
 	var legend := {"O": {"place": "Tower hall"}, "=": {}, "-": {}, "+": {}, "B": {"z": WALK_Z}, "M": {"z": WALK_Z}}
@@ -89,6 +90,8 @@ static func chart(shape_: String, dock: int, closed: Array, kit_ := "") -> Dicti
 			poi["to"] = "hangar"
 			poi["tag"] = "SHIP"
 		pois.append(poi)
+	if homes_:
+		pois.append({"p": c + Vector2(0, 3.7), "kind": "lift", "to": OruunQuarter.ID, "tag": "UP", "name": "Tower lift", "sub": "Up to the Oruun Quarter"})
 	var blocks: Array = []
 	for b in pl.blocks:
 		blocks.append(Rect2(b[0], b[1], b[2], b[3]))
@@ -96,6 +99,7 @@ static func chart(shape_: String, dock: int, closed: Array, kit_ := "") -> Dicti
 
 func make_plan() -> Dictionary:
 	shape = shape_of(g, region, int(opts.get("wi", g.S.current)))
+	homes = not OruunQuarter.floor_for(g, int(opts.get("wi", g.S.current)), bool(opts.get("home", false))).is_empty()
 	plan = Plans.PLANS[shape]
 	lift_hint = "at your dock: your ship; press M for the map"
 	for r in plan.rows:
@@ -505,6 +509,8 @@ func _thing(kind: String, p: Vector2):
 func way_lines(p: Vector2) -> Array:
 	var out: Array = []
 	var seen := {}
+	if homes:
+		out.append(["↑  Oruun Quarter · tower lift", false])
 	for i in range(plan.docks.size()):
 		var d := Vector2(plan.docks[i][0], plan.docks[i][1]) - tower
 		out.append([_arrow(d) + "  " + DOCK_NAMES[i].capitalize() + ("  · YOUR SHIP" if i == my_dock() else ""), i == my_dock()])
@@ -637,11 +643,27 @@ func blocked(p: Vector2, r: float) -> bool:
 				return absf(((player.p as Vector2) - (a[0] as Vector2)).dot(f.orthogonal())) >= 18.0
 	return false
 
+## Where you ride up the tower, on a station with Oruun homes in it.
+func tower_door() -> Vector2:
+	return at(0, tower.x, tower.y) + Vector2(0, 3.7 * T)
+
+func setup(game, o := {}):
+	super(game, o)
+	if o.get("from_quarter", false):
+		o.erase("from_quarter")
+		player.p = tower_door()
+		player.face = PI * 0.5
+		cam = player.p
+		if buddy != null and buddy.has_method("place_near"):
+			buddy.place_near()
+
 func update_near():
 	if riding >= 0:
 		near = null
 		return
 	super()
+	if near == null and homes and (player.p as Vector2).distance_to(tower_door()) < 34.0:
+		near = {"kind": "tram", "p": tower_door(), "up": true, "title": "TOWER LIFT", "what": "Up to the Oruun Quarter"}
 	if near == null:
 		for s in stops:
 			if (player.p as Vector2).distance_to(s.p) < 46.0:
@@ -656,6 +678,10 @@ func update_near():
 		place = pl
 
 func interact():
+	if near is Dictionary and near.get("up", false):
+		if g.get("exchange") != null:
+			leaving = g.exchange.to_concourse({"quarter": true, "zone": ""})
+		return
 	if near is Dictionary and str(near.get("kind", "")) == "tram":
 		ride_tram(int(near.line), int(near.end))
 		return

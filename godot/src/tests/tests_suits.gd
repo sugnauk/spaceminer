@@ -12,7 +12,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_catalogue, test_classes, test_carry, test_pack, test_site_loot, test_body_box, test_robots, test_shop, test_creator, test_shop_dest, test_inventory_ui, test_slot_grid, test_inventory_screen, test_floor_drops, test_gait, test_armoury_wall]
+	return [test_catalogue, test_classes, test_carry, test_pack, test_site_loot, test_body_box, test_robots, test_shop, test_creator, test_shop_dest, test_inventory_ui, test_slot_grid, test_inventory_screen, test_floor_drops, test_gait, test_folk, test_armoury_wall]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -583,6 +583,53 @@ func test_gait():
 	for i in range(3):
 		v2 = Gait.ease_move(body, Vector2.ZERO, 1.0 / 60.0)
 	ok(v2.x > 0.0 and v2.x < 1.0, "gait: and ease out when you let go")
+
+## Everyone who isn't you or an enemy (onfoot/folk.gd): a model for each
+## outfit, pose and head, and people who stay themselves.
+func test_folk():
+	var Folk := preload("res://src/onfoot/folk.gd")
+	var Wardrobe := preload("res://src/art/wardrobe.gd")
+	var ShopItems := preload("res://src/stations/shop_items.gd")
+	var has := func(n: String) -> bool: return FileAccess.file_exists("res://assets/voxel/%s.json" % n)
+	var missing := []
+	var serves: Array = Folk.KEEPERS.values() + ["vendor"]
+	for job in Folk.JOBS:
+		var who: Dictionary = Folk.make(job, 5)
+		var parts: Array = Gait.CYCLE + ["idle", "a_idle"] + Gait.CYCLE.map(func(p): return "a_" + p)
+		for what in ["talk", "browse", "watch", "queue", "guard", "idle"] + (["serve"] if job in serves else []):
+			for i in range(120):
+				var a: String = Folk.doing(who, what, i * 1.3)
+				if a != "" and not ("a_" + a) in parts:
+					parts.append("a_" + a)
+		if job in Folk.FALLERS:
+			parts += ["fall1", "down"]
+		if job in Folk.ARMED:
+			parts.append("a_rifle")
+		for q in parts:
+			if not has.call("vx_folk_%s_%s" % [job, q]):
+				missing.append("%s_%s" % [job, q])
+	for i in range(Folk.BARE):
+		if not has.call("vx_folk_head_%d" % i):
+			missing.append("head_%d" % i)
+	for h in Folk.HATTED:
+		for i in range(int(Folk.HATTED[h])):
+			if not has.call("vx_folk_head_%s%d" % [h, i]):
+				missing.append("head_%s%d" % [h, i])
+	ok(missing.is_empty(), "folk: a model for every outfit, pose and head, missing %s" % str(missing.slice(0, 12)))
+	var bad := []
+	for z in ShopItems.ZONES:
+		if not Folk.keeper_job(str(z.id)) in Folk.JOBS:
+			bad.append(z.id)
+	ok(bad.is_empty(), "folk: every shop's keeper has an outfit %s" % str(bad))
+	ok(Folk.make("town", 12) == Folk.make("town", 12), "folk: the same seed is the same person")
+	var looks := {}
+	for i in range(60):
+		var w: Dictionary = Folk.make("town", i)
+		looks["%s %d %s" % [w.job, w.cloth, w.head]] = true
+	ok(looks.size() >= 55, "folk: a crowd of 60 has few doubles (%d looks)" % looks.size())
+	ok(absf(Folk.toward(Vector2.ZERO, 0.0, Vector2(0, 50))) <= Folk.TURN_MAX and Folk.toward(Vector2.ZERO, 0.0, Vector2(-50, 0)) == 0.0,
+		"folk: a head turns only as far as a neck goes")
+	ok(Wardrobe.CLOTH.size() <= Wardrobe.SKIN_AT and Wardrobe.SKIN_AT + Wardrobe.SKIN.size() <= 64, "wardrobe: cloth and skin colours fit their row")
 
 ## The physical armoury (stations/armoury_wall.gd): gun bays and suit pods
 ## used in place, in your base and aboard every ship but the smallest.

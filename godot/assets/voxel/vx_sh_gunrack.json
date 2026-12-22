@@ -1,11 +1,27 @@
 {
  "name": "vx_sh_gunrack",
  "voxel": 1.5,
- "w": 34,
- "h": 8,
+ "w": 66,
+ "h": 14,
  "pad": 1,
- "depth": 28,
+ "depth": 57,
  "volume_atlas": true,
- "anchors": {},
- "parts": {}
+ "anchors": {
+  "lights": [
+   [
+    -15.0,
+    2.25
+   ],
+   [
+    0.75,
+    2.25
+   ],
+   [
+    16.5,
+    2.25
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.5
 }

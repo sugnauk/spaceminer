@@ -18,7 +18,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_weather_cycle, test_storm_sight, test_hand_tools, test_rover_landing, test_rover_drive, test_foe_looks, test_act_models]
+	return [test_weather_cycle, test_storm_sight, test_hand_tools, test_rover_landing, test_rover_drive, test_machine_models, test_foe_looks, test_act_models]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -145,6 +145,49 @@ func test_rover_landing():
 	ok(g.landing.size_lock(g.sites.site("drywell") if not g.sites.site("drywell").is_empty() else {"kind": "outpost", "max_cls": "M"}, hid) != "", "outposts still only take S and M hulls")
 	g.S.hull_id = 0
 	ok(not g.sites.kit.deploys(), "a small hull leaves the rover behind")
+
+## Every frame, load, tool and pose a robot or vehicle can ask for is built.
+func test_machine_models():
+	var dir := "res://assets/voxel/"         # no voxel layer in a headless run
+	var names: Dictionary = preload("res://src/art/voxel_world.gd").UNIT_SPRITES
+	var gone: Array = []
+	var need := func(nm: String):
+		if not ResourceLoader.exists(dir + nm + ".png"):
+			gone.append(nm)
+	for k in range(g.db.data.UNITS.size()):
+		var key := str(g.db.unit(k).key)
+		var base := str(names.get(key, "vx_unit_" + key))
+		need.call(base)
+		if g.machines.FRAMES.has(key):
+			for i in range(int(g.machines.FRAMES[key][0])):
+				need.call("%s_%d" % [base, i])
+		if g.machines.LOADS.has(key):
+			for i in range(int(g.machines.LOADS[key])):
+				need.call("%s_load%d" % [base, i])
+		var spr: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir + base + ".json"))
+		for tl in spr.get("tools", []):
+			for i in range(int(tl.frames)):
+				need.call("%s_%d" % [tl.sprite, i])
+	for m in g.machines.WALK:
+		for pose in ["", "walk", "look", "cheer", "work"]:
+			for i in range(120):
+				need.call(g.machines.bot_pose(m, pose, i * 0.1, i * 1.7))
+	for n in [["body", 4], ["wheel", 6], ["arm", 7], ["dust", 5]]:
+		for i in range(int(n[1])):
+			if str(n[0]) != "body" or i > 0:
+				need.call("vx_veh_rover_%s_%d" % [n[0], i])
+	need.call("vx_veh_rover_body")
+	need.call("vx_veh_rover_wreck")
+	ok(gone.is_empty(), "every robot and rover part has a model (missing: %s)" % ", ".join(gone))
+	# a machine shows its load and its work
+	var u: Dictionary = g.fleet.new_unit(0, Vector2.ZERO, 0, false)
+	for k in range(g.db.data.UNITS.size()):
+		if str(g.db.unit(k).key) == "hauler":
+			u = g.fleet.new_unit(k, Vector2.ZERO, 0, false)
+	var base2 := "vx_unit_hauler"
+	var empty: String = g.machines.unit_model(u, "hauler", base2)
+	u.cargo[0] = int(g.fleet.capacity(u))
+	ok(empty == base2 + "_load0" and g.machines.unit_model(u, "hauler", base2) == base2, "a hauler's bed fills as it loads")
 
 func test_rover_drive():
 	var s := wild_with("ashfall")

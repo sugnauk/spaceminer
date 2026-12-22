@@ -998,6 +998,38 @@ def ship_sfx():
     write_wav("sw_distort", norm(lp_fast(ds, 5000), 0.45))
 
 
+def animal_sfx():
+    """Hunting (hunting.gd): a hunter's growl, its roar as it springs, the
+    bite, an animal hurt, and a hide coming off. Own random stream so the
+    other sounds stay byte-identical."""
+    r = np.random.default_rng(4242)
+
+    def nz(n):
+        return r.uniform(-1, 1, n)
+
+    def throat(f0, f1, d, rasp, lp):
+        # a low buzz broken up by a slow flutter: vocal folds, near enough
+        n = int(SR * d)
+        f = np.linspace(f0, f1, n) * (1 + 0.05 * sine(7.0, d)) + lp_fast(nz(n), 30) * f0 * 0.6
+        x = saw(f, d) * 0.7 + saw(f * 1.51, d) * 0.3 + band(nz(n), 200, 1400) * rasp
+        return lp_fast(x * (0.62 + 0.38 * square(rasp * 26.0 + 14.0, d, 0.6)), lp, 2)
+
+    n = int(SR * 0.9)
+    write_wav("beast_growl", norm(throat(74, 58, 0.9, 0.8, 760) * env(n, 0.12, 0.6, r=0.3), 0.55))
+    n = int(SR * 0.6)
+    write_wav("beast_roar", norm(throat(150, 82, 0.6, 1.3, 1500) * env(n, 0.03, 0.3, r=0.2), 0.8))
+    n = int(SR * 0.2)
+    bt = highpass(nz(n), 1600) * env(n, 0.0005, 0.012) + lp_fast(nz(n), 700) * env(n, 0.001, 0.05) * 1.3 + sine(np.linspace(130, 60, n), 0.2) * env(n, 0.001, 0.05)
+    write_wav("beast_bite", norm(bt, 0.75))
+    n = int(SR * 0.32)
+    f = np.concatenate([np.linspace(420, 760, n // 3), np.linspace(760, 330, n - n // 3)])
+    yp = (saw(f, 0.32)[:n] * 0.5 + sine(f, 0.32)[:n] * 0.7) * env(n, 0.01, 0.12, r=0.1)
+    write_wav("beast_hurt", norm(lp_fast(yp, 1700), 0.45))
+    n = int(SR * 0.7)
+    sk = band(nz(n), 900, 4200) * (0.35 + 0.65 * np.clip(sine(6.5, 0.7), 0, 1)) * env(n, 0.03, 0.5, r=0.2)
+    write_wav("skin", norm(sk, 0.4))
+
+
 def ability_sfx():
     """Ship special abilities (abilities.gd, v0.192): the wind-ups, each
     ability's release, the ready chime, the deny buzz and the multi-kill
@@ -1286,6 +1318,9 @@ if __name__ == "__main__":
         attack_sfx()
         support_sfx()
         raise SystemExit
+    if "--animals" in sys.argv:
+        animal_sfx()
+        raise SystemExit
     if "--ults" in sys.argv:
         ult_sfx()
         raise SystemExit
@@ -1303,4 +1338,5 @@ if __name__ == "__main__":
     ability_sfx()
     attack_sfx()
     support_sfx()
+    animal_sfx()
     ult_sfx()

@@ -1,10 +1,10 @@
 {
  "name": "vx_sh_pad",
  "voxel": 1.5,
- "w": 30,
- "h": 30,
+ "w": 58,
+ "h": 58,
  "pad": 1,
- "depth": 2,
+ "depth": 6,
  "volume_atlas": true,
  "anchors": {
   "lights": [
@@ -34,5 +34,6 @@
    ]
   ]
  },
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

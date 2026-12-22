@@ -16,6 +16,7 @@ extends RefCounted
 ## out; the crew winch it aboard when you take off (ground_kit recover()).
 
 const Kit := preload("res://src/planets/ground_kit.gd")
+const Blasts := preload("res://src/art/blasts.gd")
 
 const MODEL := "vx_veh_rover"
 const MAX_SPEED := 330.0          # wu/s (you run at 112)
@@ -27,6 +28,15 @@ const RAM_SPEED := 150.0          # at this speed you run people down
 const BOARD_R := 38.0
 const RAMP_R := 80.0
 const ARMOUR := 0.8               # share of incoming damage the rover takes
+## Where its parts sit, in world units off its middle (art/voxel/pipeline/ground_vehicles.py).
+const WHEELS := [-15.75, -1.5, 12.75]
+const WHEEL_Y := 12.9
+const ARM_AT := Vector2(13.5, 4.8)
+const ARM_Z := 10.5
+const ARM_LEN := 25.0             # shoulder to cutter, reached out
+const SPOKE := 8.1                # ground covered as a wheel turns by one spoke
+const DUST_SLOT := 53             # the dust takes the ground's colour through this tint
+const DUST_T := 0.75
 
 var sc                            # the surface scene
 var g
@@ -40,6 +50,14 @@ var work := {}                    # the arm on an ore node: {ref, acc}
 var hit_t := 0.0
 var bump_t := 0.0
 var walk := 0.0
+var roll := 0.0                   # wheels turned, in world units
+var steer := 0.0
+var reach := 0.0                  # arm out: 0 folded, 1 at work
+var spin := 0.0
+var dust: Array = []              # {p, v, t, a}
+var drawn_t := -1.0
+var drawn_walk := 0.0
+var drawn_ang := 0.0
 
 func _init(scene, at: Vector2, facing := -PI * 0.5):
 	sc = scene
@@ -96,22 +114,33 @@ func drive(dt: float):
 				bump_t = 0.4
 				g.audio.play("clamp", Vector2.ZERO, -6.0)
 				for k in range(4):
-					sc.sparks.append({"p": p + Vector2.from_angle(ang) * R + Vector2(sc.rng.randf_range(-6, 6), sc.rng.randf_range(-6, 6)), "t": 0.3, "col": Color(1.0, 0.8, 0.4)})
+					sc.sparks.append({"p": p + Vector2.from_angle(ang) * 26.0 + Vector2(sc.rng.randf_range(-6, 6), sc.rng.randf_range(-9, 9)), "t": 0.3, "col": Color(1.0, 0.8, 0.4)})
 			speed *= 0.35
 		walk += np.distance_to(p)
 		p = np
 		if speed > 90.0 and sc.rng.randf() < dt * 14.0:
-			var back: Vector2 = p - Vector2.from_angle(ang) * 18.0 + Vector2(sc.rng.randf_range(-8, 8), sc.rng.randf_range(-6, 6))
-			sc.sparks.append({"p": back, "t": 0.5, "col": dust_col()})
+			kick_dust()
 	sc.player.p = p
 	sc.player.moving = false
 	sc.player.face = ang
 	ram()
 	step_arm(dt)
 
+## A clod thrown up behind a back wheel.
+func kick_dust():
+	if dust.size() >= 14:
+		dust.pop_front()
+	var side := 1.0 if sc.rng.randf() < 0.5 else -1.0
+	var back := Vector2.from_angle(ang)
+	dust.append({"p": p + Vector2(-21.0, WHEEL_Y * side).rotated(ang), "v": -back * sc.rng.randf_range(10.0, 34.0), "t": 0.0, "a": sc.rng.randf() * TAU})
+
+## The colour of the dirt under the wheels: what this ground style is made of.
 func dust_col() -> Color:
-	var hz: Color = sc.look.get("haze", Color(0.7, 0.65, 0.55))
-	return Color(hz.r * 0.9, hz.g * 0.85, hz.b * 0.75)
+	var dirt := {"sand": Color("#dcbc88"), "ash": Color("#8a827a"), "snow": Color("#e4eaf0"),
+		"regolith": Color("#bab8b4"), "glass": Color("#9a94a8")}
+	var c: Color = dirt.get(str(sc.map.get("style", "meadow")), Color("#b08c64"))
+	c *= sc.look.get("rock_tint", Color.WHITE) as Color
+	return c.lerp(Color(c.v, c.v, c.v), 0.35)       # dust hangs paler than the ground
 
 ## Run down whoever is in the way at speed.
 func ram():
@@ -240,42 +269,112 @@ func interact(n: Dictionary):
 
 # ------------------------------------------------------------- draw
 
+## Move the parts on to this frame. Looks only.
+func _animate():
+	var now := float(sc.t)
+	var dt := clampf(now - drawn_t, 0.0, 0.1) if drawn_t >= 0.0 else 0.0
+	drawn_t = now
+	# at speed the spokes would seem to run backwards: never turn more than a
+	# third of a spoke between two frames
+	roll = fposmod(roll + minf(walk - drawn_walk, SPOKE * 0.33), SPOKE * 5.0)
+	drawn_walk = walk
+	var turn := clampf(wrapf(ang - drawn_ang, -PI, PI) / maxf(dt, 0.004) / TURN, -1.0, 1.0) if dt > 0.0 else 0.0
+	drawn_ang = ang
+	steer = move_toward(steer, turn if speed > 4.0 or absf(turn) > 0.05 else 0.0, dt * 5.0)
+	reach = move_toward(reach, 1.0 if not work.is_empty() else 0.0, dt * 2.4)
+	spin += dt * (3.0 if reach >= 1.0 else 0.0)
+	for d in dust:
+		d.t = float(d.t) + dt
+		d.p = (d.p as Vector2) + (d.v as Vector2) * dt
+	dust = dust.filter(func(d): return float(d.t) < DUST_T)
+
 func draw(v):
+	_animate()
+	if not dust.is_empty():
+		var dc := dust_col()
+		v.set_tint(DUST_SLOT, dc, dc.darkened(0.22))
+	for d in dust:
+		var k := float(d.t) / DUST_T
+		v.put("vx_veh_rover_dust_%d" % clampi(int(k * 5.0), 0, 4), d.p, float(d.a) + k, 0.6 + 0.5 * k, Color(DUST_SLOT / 255.0, 0, 0, 1), sc.ground_lift(d.p) + 6.0 * k, d.p.y)
 	if not sc.visible_at(p, 50.0):
 		return
 	var lift: float = sc.ground_lift(p)
-	var bounce := 0.0
-	if speed > 30.0:
-		bounce = absf(sin(walk * 0.09)) * 0.8
+	if wrecked:
+		_draw_wreck(v, lift)
+		return
+	var fwd := Vector2.from_angle(ang)
+	# each wheel rides the ground on its own; the body follows, softer
+	var go := clampf(speed / 160.0, 0.0, 1.0)
+	var bounce := (1.1 + sin(walk * 0.085) + 0.5 * sin(walk * 0.21)) * go * 0.7
 	var hl := 0.25 if (sc.near is Dictionary and str(sc.near.get("kind", "")) == "sf_rover") else 0.0
 	if hit_t > 0.0:
 		hl = maxf(hl, hit_t * 0.5)
 	var tint := Color(0, 0, hl, 1)
-	if wrecked:
-		tint = Color(0, 0, 0, 1)
-	v.put(MODEL, p, ang, 1.0, tint, lift + bounce, p.y + 10.0)
+	var order := p.y + 10.0
+	var full: int = kit().hopper_units()
+	var load_n := 0
+	if full > 0:
+		load_n = clampi(ceili(3.0 * full / maxf(1.0, kit().hopper_cap(0))), 1, 3)
+	v.put(MODEL + "_body" + ("_%d" % load_n if load_n > 0 else ""), p, ang, 1.0, tint, lift + bounce, order)
+	var f := int(roll / SPOKE * 6.0) % 6
+	for i in range(WHEELS.size()):
+		for side in [-1.0, 1.0]:
+			var at := Vector2(WHEELS[i], WHEEL_Y * side).rotated(ang)
+			var hop := maxf(0.0, sin(walk * 0.12 + i * 1.9 + side)) * 1.6 * go
+			var a: float = ang + steer * [-0.28, 0.0, 0.42][i]
+			# port wheels face out to -y on screen; starboard ones are turned about
+			v.put(MODEL + "_wheel_%d" % (f if side < 0.0 else (6 - f) % 6), p + at, a + (PI if side > 0.0 else 0.0), 1.0, tint, lift + hop, order + at.y * 0.3)
+	_draw_arm(v, fwd, lift + bounce, order, tint)
 	if driving:
-		# you, in the seat under the roll cage
-		g.personal.draw(v, p - Vector2.from_angle(ang) * 2.5, ang, lift + bounce + 7.0, p.y + 10.1, "ride")
-	if not wrecked:
-		# headlamps: they carry through a storm
-		v.add_light(p + Vector2.from_angle(ang) * 46.0, lift + 10.0, 110.0 if driving else 60.0, Color(1.0, 0.92, 0.75), 0.7 if driving else 0.3)
-		if not work.is_empty():
-			v.add_light(work.ref.p, lift + 12.0, 60.0, Color(1.0, 0.45, 0.3), 0.8 + 0.3 * sin(sc.t * 20.0))
-	else:
-		v.add_light(p, lift + 12.0, 50.0, Color(1.0, 0.4, 0.15), 0.4 + 0.2 * sin(sc.t * 9.0))
+		# you, in the seat between the screen and the roll bar
+		g.personal.draw(v, p - fwd * 2.5, ang, lift + bounce + 7.0, order + 4.6, "ride")
+	# headlamps: they carry through a storm
+	v.add_light(p + fwd * 46.0, lift + 10.0, 110.0 if driving else 60.0, Color(1.0, 0.92, 0.75), 0.7 if driving else 0.3)
+	if hp < Kit.ROVER_HP * 0.35:
+		Blasts.flame(v, p - fwd * 14.0, float(sc.t), 0.3, 0.4, lift + bounce + 15.0, order + 5.0)
 
-## The arm's cutting beam over the voxels.
-func draw_fx(node: Node2D, vt: float):
-	if work.is_empty():
+func _draw_arm(v, fwd: Vector2, z: float, order: float, tint: Color):
+	var at := p + ARM_AT.rotated(ang)
+	var a := ang
+	if not work.is_empty():
+		a = ang + clampf(wrapf((work.ref.p - at).angle() - ang, -PI, PI), -1.3, 1.3) * reach
+	var k := int(reach * 3.0)
+	if reach >= 1.0:
+		k = 3 + int(spin * 4.0) % 4
+	v.put(MODEL + "_arm_%d" % k, at, a, 1.0, tint, z + ARM_Z, order + 4.5)
+	if work.is_empty() or reach < 1.0:
 		return
-	var o: Dictionary = work.ref
-	var a: Vector2 = arm_tip() - Vector2(0, (sc.ground_lift(p) + 15.0) * vt)
-	var b: Vector2 = o.p - Vector2(0, (sc.ground_lift(o.p) + 6.0) * vt)
+	# sparks and hot chips jump off the rock where the beam bites
+	var o: Vector2 = work.ref.p
+	var ol: float = sc.ground_lift(o)
+	for i in range(5):
+		var n := float(sc.t) * 1.9 + i * 0.2
+		var c := fposmod(n, 1.0)
+		var way := Vector2.from_angle(a + PI + sin(i * 2.4 + floorf(n) * 1.7) * 1.4)
+		v.put("vx_fx_spark", o + way * c * 26.0, n * 9.0, 0.5 * (1.0 - c) + 0.15, Color(0, 0, 0, 1), ol + 6.0 + 12.0 * sin(c * PI), o.y + 8.0)
+	v.add_light(o, ol + 12.0, 60.0, Color(1.0, 0.45, 0.3), 0.8 + 0.3 * sin(sc.t * 20.0))
+
+func _draw_wreck(v, lift: float):
+	v.put(MODEL + "_wreck", p, ang, 1.0, Color(0, 0, 0, 1), lift, p.y + 10.0)
+	var t := float(sc.t)
+	for e in [[Vector2(-15.0, 0.0), 0.62, 9.0], [Vector2(8.0, 4.0), 0.42, 9.0], [Vector2(-1.0, -7.0), 0.3, 6.0]]:
+		Blasts.flame(v, p + (e[0] as Vector2).rotated(ang), t + float(e[1]) * 3.0, float(e[1]), float(e[1]) * 9.0, lift + float(e[2]), p.y + 11.0)
+	v.add_light(p, lift + 14.0, 60.0, Color(1.0, 0.45, 0.15), 0.8 + 0.25 * sin(t * 9.0))
+
+## The arm's cutting beam, from its head to the rock.
+func draw_fx(node: Node2D, vt: float):
+	if work.is_empty() or reach < 1.0:
+		return
+	var o: Vector2 = work.ref.p
+	var at := p + ARM_AT.rotated(ang)
+	var way := (o - at).normalized()
+	var a: Vector2 = at + way * ARM_LEN - Vector2(0, (sc.ground_lift(p) + ARM_Z + 3.0) * vt)
+	var b: Vector2 = o - Vector2(0, (sc.ground_lift(o) + 6.0) * vt)
+	if at.distance_to(o) < ARM_LEN:
+		return                    # the cutter itself is in the rock
 	var w := 2.0 + sin(sc.t * 30.0)
 	node.draw_line(a, b, Color(1.0, 0.4, 0.25, 0.85), w)
 	node.draw_line(a, b, Color(1.0, 0.9, 0.7, 0.9), 1.0)
-	node.draw_circle(b, 5.0 + sin(sc.t * 25.0) * 1.5, Color(1.0, 0.6, 0.3, 0.7))
 
 func hud_line() -> Array:
 	var txt := "ROVER  %d%%" % int(round(100.0 * maxf(0.0, hp) / Kit.ROVER_HP))

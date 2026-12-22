@@ -6,12 +6,13 @@ and one long glass counter with the kitchen working behind it.
 Run from the repo root:
     python3 art/voxel/pipeline/shops.py [names...] [--fast]
 
-Same grid, axes, livery materials and glass trick as showroom.py.
+Same fine voxels, axes, livery materials and glass trick as showroom.py.
 
 vx_sh_barber         barber station on the back wall, 22 wide: a big mirror
                      in a ring of bulbs over a shelf of bottles and drawers.
 vx_sh_barber_chair   the chair, facing the camera; its seat is SEAT_Z up.
-vx_sh_barber_pole    striped pole on a foot, for the shopfront.
+vx_sh_barber_pole    striped pole on a foot, for the shopfront (_f1.._f3: the
+                     stripes a quarter of the way on, art/lively.gd turns it).
 vx_sh_till           a small sales desk with a till, 18 wide.
 vx_sh_rack_torso     free-standing double clothes rack: jackets and tops.
 vx_sh_rack_legs      the same for trousers, clipped on hangers.
@@ -24,128 +25,191 @@ vx_sh_deli_lid       (DELI_BED up) at x = DELI_BAYS, the till at its east
                      end; the lid (glass and frame) is drawn over them.
 vx_sh_kitchen_*      the kitchen on the back wall behind the counter, 72
                      wide, under three lit menu boards: noodles (steaming
-                     pots, lanterns), grill (a fire and skewers), cafe
+                     pots, lanterns), grill (a fire and skewers; _f1 and
+                     _f2 are its flames), cafe
                      (coffee machine, buns), bar (bottles and taps).
 """
+import math
 import os
+import random
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import numpy as np  # noqa: E402
 
-import kit_int as KI  # noqa: E402
-import kit_lm as KL  # noqa: E402
-import kit_station as K  # noqa: E402
-import voxlib as V  # noqa: E402
+from finer import K, KL, V  # noqa: E402
+from showroom import CLOTH, bottle, dark, fold, garment, glint, pack, plate  # noqa: E402
+from street import text  # noqa: E402
 
 SEAT_Z = 7
 DELI_BED = 7
 DELI_BAYS = (-26.0, -11.0, 4.0, 19.0)
-CLOTH = ("fabric_rust", "fabric_sage", "fabric_oat", "corv_navy", "war_red", "teal", "ivory", "olive", "umbra_violet", "ochre")
 DENIM = ("corv_navy", "fabric_oat", "olive", "gunmetal2", "steel2", "fabric_rust")
-
-
-def _face(m, x0, x1, z0, z1, mat, j=0):
-    """KI.face_cells, where a zero width or height means one cell."""
-    KI.face_cells(m, x0, x1 if x1 > x0 else x0 + 1, z0, max(z1, z0 + 1), mat, j=j)
+TAU = math.tau
 
 
 # ---------------------------------------------------------------- barber
 
 
 def build_barber():
-    m = V.Model(22, 8, 30)
+    """A mirror in a ring of bulbs, a shelf of tonics, combs and clippers, a
+    basin and drawers under it."""
+    m = V.Model(22, 9, 31)
     L = KL.Lights()
     m.box(-11, 2, 0, 11, 4, 30, "gunmetal2")
-    # tiled splash either side of the mirror
-    for z in range(10, 27, 3):
-        _face(m, -11, 11, z, z + 1, "gunmetal", j=6)
-    # mirror: steel frame, glass with a slanted glint, bulbs all round
-    m.box(-8, 1, 11, 8, 2, 26, "steel")
-    m.box(-7, 0.5, 12, 7, 1, 25, "glass")
-    for i in range(6):
-        for w in (0, 1, 4):
-            K.vox(m, -4 + i + w, 0.5, 14 + int(i * 1.6), "helix_glow")
-    for bz in range(12, 26, 3):
-        for bx in (-7.5, 7.5):
-            K.vox(m, bx, 0.5, bz, "lamp_white")
-    for bx in range(-5, 7, 3):
-        K.vox(m, bx, 0.5, 25, "lamp_white")
-    # shelf, bottles, drawers
-    m.box(-10, -2, 9, 10, 2, 10, "orange")
-    m.box(-10, -1, 2, 10, 2, 9, "white2")
-    for x0 in (-9.5, -3, 3.5):
-        _face(m, x0, x0 + 6, 3, 8, "white", j=3)
-        _face(m, x0 + 2, x0 + 4, 6, 7, "steel2", j=3)
-    m.box(-10, 0, 0, 10, 2, 2, "gunmetal")
-    for i, (bx, h) in enumerate(((-9, 3), (-7.5, 2), (-6, 4), (4, 2), (5.5, 3), (7, 2), (8.5, 4))):
-        mat = ("cyan", "red", "gold", "teal", "ivory", "green_glow", "umbra_violet")[i]
-        m.box(bx - 0.5, -1, 10, bx + 0.5, 0, 10 + h, mat)
-    m.box(-1.5, -1.5, 10, 1.5, 0.5, 11, "ivory")                 # folded towel
-    m.box(-11, 0, 27, 11, 2, 30, "orange")
-    _face(m, -11, 11, 28, 29, "lamp_white", j=4)
+    for z in np.arange(10, 27, 2):                                    # glazed tiles
+        for i, x in enumerate(np.arange(-11, 11, 2)):
+            m.box(x + 0.25, 1.7, z, x + 2, 2.2, z + 1.5, "gunmetal" if (i + int(z / 2)) % 5 else "teal2")
+    m.block(-8, 0.8, 11, 8, 2, 26, "steel", 0.4)
+    m.box(-7.5, 0.5, 11.5, 7.5, 1, 25.5, "bare_metal")
+    m.box(-6.5, 0.4, 12.5, 6.5, 1, 24.5, "glass")
+    for i in range(12):                                               # the glint across it
+        for w, c in ((0, "engine_dim"), (0.5, "helix_white"), (1, "engine_dim"), (3, "engine_dim")):
+            m.box(-4 + i * 0.5 + w, 0.3, 14 + i * 0.75, -3.5 + i * 0.5 + w, 0.8, 15 + i * 0.75, c)
+    for bz in np.arange(12, 26, 2.6):
+        for bx in (-7.2, 7.2):
+            m.dot(bx, 0.3, bz + 0.3, "lamp_white", 0.55)
+    for bx in np.arange(-4.8, 5, 2.4):
+        m.dot(bx, 0.3, 25.2, "lamp_white", 0.55)
+    m.box(-10, 0, 0, 10, 2, 1.5, "dark")
+    m.box(-10, -1.5, 1.5, 10, 2, 9, "white2")
+    for x0 in (-9.7, -3.1, 3.5):
+        for z0, z1 in ((2, 5), (5.4, 8.4)):
+            m.sink(x0, x0 + 6.2, z0, z1, -1.5, 0.5, "white")
+            m.box(x0 + 2.3, -1.8, z1 - 1, x0 + 3.9, -1.2, z1 - 0.5, "steel2")
+    m.block(-10.5, -2.5, 9, 10.5, 2, 10, "orange", 0.6)
+    m.box(-10.5, -2.7, 9, 10.5, -2.3, 9.5, "orange2")
+    m.block(-3, -2, 9.5, 3, 0.8, 10.2, "ivory", 1.0)                    # basin and tap
+    m.box(-2.2, -1.4, 9.5, 2.2, 0.2, 10.2, "engine_halo")
+    m.bar((0, 0.6, 10), (0, 0.6, 12), 0.35, "bare_metal")
+    m.bar((0, 0.6, 12), (0, -0.6, 11.8), 0.35, "bare_metal")
+    for (bx, h, c) in ((-9.4, 3.6, "teal"), (-7.9, 2.6, "war_red"), (-6.5, 4, "ochre"), (4.4, 2.6, "ivory"), (5.7, 3.8, "atlas_green")):
+        bottle(m, bx, -0.6, 10, h, 0.65, c, "brass")
+    m.cylinder((7.6, -0.8, 10), 0.8, 2.2, "z", "engine_halo")           # combs in blue water
+    for k in range(3):
+        m.bar((7.2 + k * 0.4, -0.8, 11), (7 + k * 0.6, -0.8, 13.6), 0.28, "dark")
+    m.box(-5.2, -2, 10, -3.4, -0.4, 11, "ivory")
+    m.box(-5.2, -2, 10.4, -3.4, -1.6, 10.7, "teal")
+    m.block(8.8, -1.6, 10, 10, -0.4, 10.8, "dark", 0.3)
+    m.block(-11, -0.4, 27, 11, 3, 30.5, "orange", 0.4)
+    m.box(-10.5, -0.8, 27.8, 10.5, -0.2, 28.3, "lamp_white")
+    m.box(-11, -0.8, 29.5, 11, -0.2, 30, "orange2")
+    m.soft = False
     L.add(m, 0.5, -0.5, 27, "lamp_white")
     L.finish(m, beacon=False)
     return m
 
 
 def build_barber_chair():
-    m = V.Model(16, 18, 20)
-    x, y, z = m._grid()
-    r = np.hypot(x, y)
-    m.fill((r < 5) & (z < 1), "steel2")
-    m.fill((r < 4) & (z < 1), "steel")
-    m.fill((r < 1.6) & (z >= 1) & (z < 5), "steel")
-    m.box(-4, -4, 5, 4, 4, SEAT_Z, "war_red")                  # seat
-    _face(m, -4, 4, 5, 6, "steel", j=5)
-    m.box(-4, 4, 6, 4, 6, 16, "war_red")                       # back
-    for sx in (-2, 0, 2):
-        _face(m, sx, sx, 8, 15, "dark", j=13)
-    m.box(-2.5, 4, 16, 2.5, 6, 19, "war_red")                  # headrest
-    for ax in (-6, 4):
-        m.box(ax, -3, 9, ax + 2, 4, 10, "dark")
-        m.box(ax + 0.5, -3, 5, ax + 1.5, -2, 9, "steel")
-        m.box(ax + 0.5, 3, 5, ax + 1.5, 4, 9, "steel")
-    m.box(-3, -7, 2, 3, -5, 3, "steel")                         # footrest
-    m.box(-0.5, -6, 2, 0.5, -4, 5, "steel2")
+    """A padded chair on a chromed column: piped cushions, arm pads, a
+    pump lever, a slotted footrest."""
+    m = V.Model(16, 19, 20)
+    X, Y, Z = m._grid()
+    m.cylinder((0, 0, 0), 5, 0.6, "z", "steel2")
+    m.cylinder((0, 0, 0.6), 4.4, 0.6, "z", "bare_metal", r2=3.4)
+    m.cylinder((0, 0, 1), 1.6, 1.4, "z", "gunmetal")
+    m.cylinder((0, 0, 2), 1.1, 3, "z", "bare_metal")
+    m.bar((1, 1, 1.6), (4.8, 3, 2.2), 0.4, "steel2")
+    m.dot(4.8, 3, 2.3, "dark", 0.6)
+    m.block(-4, -4, 4.5, 4, 4.5, 5.2, "steel2", 1.0)
+    m.block(-4.4, -4.6, 5, 4.4, 4, SEAT_Z, "war_red", 1.4)
+    m.box(-4.4, -4.8, 5.8, 4.4, 4, 6.2, "red_dark", only_solid=True)
+    for x in (-1.6, 1.4):
+        m.box(x, -4, 6.5, x + 0.3, 3.6, 7, "red_dark", only_solid=True)
+    # the back leans away from the seat
+    lean = 4 + (Z - 6) * 0.13
+    back = (np.abs(X) < 4.2 - np.clip(Z - 14.5, 0, 2) * 0.5) & (Z > 6) & (Z < 16) & (Y > lean) & (Y < lean + 2)
+    m.fill(back, "war_red")
+    m.fill(back & (Y > lean + 1.4), "gunmetal")
+    for x in (-2, 0, 2):
+        m.fill(back & (np.abs(X - x) < 0.3) & (Y < lean + 0.6), "red_dark")
+    for z in (9, 12):
+        for x in (-3, -1, 1, 3):
+            m.box(x - 0.25, 4 + (z - 6) * 0.13 - 0.3, z, x + 0.25, 4 + (z - 6) * 0.13 + 0.5, z + 0.5, "brass", only_solid=True)
+    for x in (-1, 1):
+        m.bar((x, 6, 15), (x, 6.2, 17), 0.35, "bare_metal")
+    m.block(-2.6, 5, 16.6, 2.6, 7, 19.4, "war_red", 0.8)
+    m.box(-2.6, 4.9, 17.8, 2.6, 7, 18.1, "red_dark", only_solid=True)
+    for s in (-1, 1):
+        x = s * 5.3
+        m.bar((x, -2.6, 5.4), (x, -2.6, 9.2), 0.45, "bare_metal")
+        m.bar((x, 3.4, 5.4), (x, 3.4, 9.2), 0.45, "bare_metal")
+        m.bar((s * 4, 0, 5.2), (x, -2.6, 5.4), 0.4, "steel2")
+        m.block(x - 1, -3.6, 9, x + 1, 4, 10, "dark", 0.7)
+        m.box(x - 1, -3.8, 9.3, x + 1, -3.3, 9.7, "brass")
+    m.bar((-2, -4, 5), (-2, -6.6, 2.6), 0.4, "bare_metal")
+    m.bar((2, -4, 5), (2, -6.6, 2.6), 0.4, "bare_metal")
+    m.block(-3, -8, 2, 3, -5.8, 2.8, "steel", 0.5)
+    for x in np.arange(-2.4, 2.4, 1):
+        m.box(x, -7.6, 2.5, x + 0.5, -6.2, 3, "dark")
+    m.soft = False
+    m.extra["true_shade"] = True
     return m
 
 
-def build_barber_pole():
-    m = V.Model(8, 8, 26)
+def build_barber_pole(f=0):
+    """A glass drum of slanting stripes between brass caps, a lamp on top.
+    f: how far it has turned, in quarters of a stripe set."""
+    m = V.Model(9, 9, 26)
     L = KL.Lights()
-    x, y, z = m._grid()
-    r = np.hypot(x, y)
-    m.fill((r < 3.6) & (z < 2), "gunmetal2")
-    m.fill((r < 1.2) & (z >= 2) & (z < 7), "steel")
-    m.fill((r < 3) & (z >= 7) & (z < 9), "steel")
-    body = (r < 2.6) & (z >= 9) & (z < 21)
-    m.fill(body, "white")
-    band = np.floor((np.arctan2(y, x) / (2 * np.pi) * 6 + z * 0.5)) % 6
-    m.fill(body & (band < 2), "war_red")
-    m.fill(body & (band == 3), "corv_navy")
-    m.fill((r < 3) & (z >= 21) & (z < 23), "steel")
-    m.fill((r < 2.2) & (z >= 23) & (z < 25), "lamp_white")
+    X, Y, Z = m._grid()
+    r = np.hypot(X, Y)
+    m.cylinder((0, 0, 0), 3.8, 0.8, "z", "dark")
+    m.cylinder((0, 0, 0.8), 3.4, 1.2, "z", "gunmetal", r2=1.6)
+    m.cylinder((0, 0, 2), 0.9, 5, "z", "steel2")
+    m.cylinder((0, 0, 4), 1.3, 0.8, "z", "corv_gold2")
+    m.cylinder((0, 0, 6.6), 2.0, 1, "z", "corv_gold2", r2=3.0)
+    m.cylinder((0, 0, 7.6), 3.1, 1.2, "z", "corv_gold")
+    body = (r < 2.5) & (Z >= 8.8) & (Z < 21)
+    m.fill(body, "helix_white")
+    band = np.mod(np.arctan2(Y, X) / TAU * 2 + Z * 0.16 - f / 4.0, 1)
+    m.fill(body & (band < 0.3), "war_red")
+    m.fill(body & (band > 0.5) & (band < 0.76), "corv_navy")
+    for z in (8.8, 20.6):
+        m.fill((r < 2.8) & (Z > z) & (Z < z + 0.6), "steel2")
+    m.cylinder((0, 0, 21), 3.1, 1.2, "z", "corv_gold")
+    m.cylinder((0, 0, 22.2), 2.8, 0.8, "z", "corv_gold2", r2=1.6)
+    m.ellipsoid((0, 0, 24), (1.7, 1.7, 1.6), "lamp_white")
+    m.soft = False
     L.add(m, 0.5, -0.5, 24, "lamp_white")
     L.finish(m, beacon=False)
     return m
 
 
 def build_till():
-    m = V.Model(20, 12, 14)
+    """A panelled sales desk: a till with keys and a drawer, a card reader,
+    a wrapped parcel, a bell."""
+    m = V.Model(20, 13, 15)
     L = KL.Lights()
-    m.box(-9, -4, 0, 9, 4, 1, "gunmetal2")
+    m.box(-8.5, -3.5, 0, 8.5, 4, 1, "dark")
     m.box(-9, -4, 1, 9, 4, 8, "wood_warm")
-    for px in range(-8, 9, 4):
-        _face(m, px, px, 2, 7, "wood_warm2", j=2)
-    _face(m, -9, 9, 6, 7, "orange", j=2)
-    m.box(-10, -5, 8, 10, 5, 9, "ivory")
-    m.box(1, -1, 9, 7, 3, 11, "gunmetal")
-    m.box(1.5, 1, 11, 6.5, 2, 14, "gunmetal2")
-    _face(m, 2, 6, 11, 13, "cyan_dim", j=7)
-    m.box(-7, -3, 9, -4, 0, 10, "orange2")                       # a wrapped parcel
-    L.add(m, 4.5, 0.5, 12, "cyan")
+    for px in np.arange(-8.6, 8.5, 1.5):
+        m.box(px + 1.1, -4.01, 1, px + 1.5, -3.5, 6, "wood_warm2", only_solid=True)
+    m.box(-9.3, -4.4, 6, 9.3, -3.8, 7, "orange")
+    m.box(-9.3, -4.4, 7, 9.3, -3.8, 7.5, "orange2")
+    m.block(-10, -5, 8, 10, 5, 9, "ivory", 0.8)
+    m.box(-10, -5.01, 8, 10, -4.6, 8.4, "ivory2", only_solid=True)
+    m.block(1, -1.5, 9, 7, 3, 10.4, "gunmetal", 0.5)
+    m.box(1.4, -1.8, 9.2, 6.6, -1.3, 10, "steel2")
+    m.box(3.5, -2, 9.5, 4.5, -1.6, 9.8, "dark")
+    for k in range(8):
+        m.box(1.8 + (k % 4) * 1.1, -0.8 + (k // 4) * 1.0, 10.4, 2.5 + (k % 4) * 1.1, -0.2 + (k // 4) * 1.0, 10.9, "ivory" if k % 3 else "war_red")
+    m.block(1.6, 1.4, 10.4, 6.4, 2.4, 14, "gunmetal2", 0.4)
+    m.box(2, 1.1, 11, 6, 1.6, 13.5, "cyan_dim")
+    text(m, 2.4, 5.6, 12.4, 0.9, "helix_glow", 3, 0.5)
+    text(m, 2.4, 5, 11.5, 0.9, "helix_glow", 4, 0.5)
+    m.block(8, -3, 9, 9.4, -1, 9.8, "dark", 0.3)
+    m.box(8.3, -2.6, 9.6, 9.1, -1.8, 10, "lamp_green_dim")
+    m.box(-7.5, -3, 9, -3.6, 0.5, 10.8, "orange2")
+    m.box(-5.8, -3.1, 9, -5.3, 0.6, 11, "ivory")
+    m.box(-7.6, -1.5, 9, -3.5, -1, 11, "ivory")
+    m.dot(-5.9, -1.2, 11.2, "ivory", 0.6)
+    m.dot(-5.1, -1.2, 11.2, "ivory", 0.6)
+    m.cylinder((-1.4, -2.6, 9), 0.9, 0.7, "z", "corv_gold", r2=0.5)
+    m.dot(-1.4, -2.6, 9.9, "corv_gold2", 0.35)
+    m.soft = False
+    L.add(m, 4.5, 1, 12, "cyan_dim")
     L.finish(m, beacon=False)
     return m
 
@@ -154,128 +218,192 @@ def build_till():
 
 
 def _rack_frame(m, w):
-    for px in (-w, w - 1):
-        m.box(px, -1, 1, px + 1, 1, 17, "steel")
-        m.box(px, -5, 0, px + 1, 5, 1, "gunmetal")
-    m.box(-w, -3, 16, w, -2, 17, "steel")
-    m.box(-w, 2, 16, w, 3, 17, "steel")
-    for px in (-w, w - 1):
-        m.box(px, -3, 16, px + 1, 3, 17, "steel")
-    m.box(-w, -4, 1, w, 4, 2, "gunmetal2")
-    # the livery ticket on top
-    m.box(-4, -1, 17, 4, 1, 21, "orange")
-    _face(m, -3, 3, 18, 20, "lamp_amber", j=5)
+    """Two chromed end frames on castors, twin rails, a slatted foot shelf
+    and the livery ticket on top."""
+    for px in (-w + 0.5, w - 0.5):
+        m.bar((px, 0, 1), (px, 0, 17), 0.6, "bare_metal")
+        m.box(px - 0.5, -5, 1, px + 0.5, 5, 1.8, "gunmetal")
+        m.bar((px, -2.6, 16.6), (px, 2.6, 16.6), 0.5, "bare_metal")
+        for y in (-4.4, 4.4):
+            m.dot(px, y, 0.6, "dark", 0.75)
+    for y in (-2.6, 2.6):
+        m.bar((-w + 0.5, y, 16.6), (w - 0.5, y, 16.6), 0.42, "bare_metal")
+    for y in np.arange(-3.6, 3.6, 1.5):
+        m.box(-w + 1, y, 1.2, w - 1, y + 1, 1.8, "gunmetal2")
+    m.bar((0, 0, 16), (0, 0, 18), 0.4, "steel2")
+    m.bar((0, -2.6, 16.6), (0, 2.6, 16.6), 0.4, "steel2")
+    m.block(-4, -0.8, 17.5, 4, 0.8, 21, "orange", 0.5)
+    m.box(-3.5, -1.1, 18, 3.5, -0.7, 20.5, "umbra_black")
+    text(m, -2.8, 2.8, 18.8, -1.3, "lamp_amber", 6, 1.0)
 
 
 def build_rack_torso():
-    """Two rails of jackets back to back, sleeves hanging, some with a
-    second colour at the hem and collar."""
-    m = V.Model(32, 12, 22)
+    """Two rails of jackets back to back, sleeves hanging, trims and tags."""
+    m = V.Model(32, 13, 22)
     _rack_frame(m, 15)
-    rnd = np.random.default_rng(4)
-    last = ""
-    for y0, y1 in ((2, 5), (-5, -2)):
-        x = -13.5
+    rnd = random.Random(4)
+    for y in (3, -3):
+        x, last = -13.4, ""
         while x < 12:
-            w = int(rnd.integers(2, 4))
-            mat = CLOTH[int(rnd.integers(0, len(CLOTH)))]
-            if mat == last:
-                continue
-            last = mat
-            low = 16 - int(rnd.integers(8, 12))
-            m.box(x, y0, low, x + w - 0.4, y1, 15, mat)
-            m.box(x, y0 + 0.5, 15, x + w - 0.4, y1 - 0.5, 16, mat)
-            if w == 3:
-                m.box(x + 1, y0, low, x + 2, y0 + 1, 15, CLOTH[int(rnd.integers(0, len(CLOTH)))])
-            x += w
+            c = rnd.choice([q for q in CLOTH if q != last])
+            last = c
+            w = rnd.choice((1.5, 2, 2, 2.5))
+            garment(m, x, w, y, 1.8, 15.4, rnd.uniform(8.5, 12), c, rnd.choice((None, None, "ivory", "brass", "war_red2")), 16.6)
+            if rnd.random() < 0.3:
+                m.box(x, y - 2.6, 12.5, x + 0.5, y - 2.2, 13.8, "stencil")
+            x += w + 0.4
+    m.soft = False
     return m
 
 
 def build_rack_legs():
-    m = V.Model(32, 12, 22)
+    """Trousers folded over hangers: waistband, crease, turn-ups, belts."""
+    m = V.Model(32, 13, 22)
     _rack_frame(m, 15)
-    rnd = np.random.default_rng(9)
-    for y0, y1 in ((2, 4), (-4, -2)):
-        x = -13.5
-        i = int(rnd.integers(0, 6))
-        while x < 11:
-            mat = DENIM[i % len(DENIM)]
-            low = 4 + int(rnd.integers(0, 2))
-            m.box(x, y0, 13, x + 3.4, y1, 15, mat)              # waist
-            m.box(x, y0, low, x + 1.2, y1, 13, mat)             # two legs
-            m.box(x + 2, y0, low, x + 3.4, y1, 13, mat)
-            m.box(x + 1, y0, 15, x + 2, y1, 16, "steel2")       # clip
-            x += 4.5
+    rnd = random.Random(9)
+    for y in (3, -3):
+        x, i = -13.4, rnd.randrange(6)
+        while x < 11.6:
+            c = DENIM[i % len(DENIM)]
+            low = 4 + rnd.random() * 1.5
+            m.box(x, y - 1.1, 13.4, x + 3, y + 1.1, 15, c)
+            m.box(x, y - 1.4, 14.2, x + 3, y - 0.9, 14.7, "bark" if i % 2 else dark(c))
+            m.box(x + 1.2, y - 1.5, 14.1, x + 1.8, y - 1.1, 14.8, "brass")
+            for s in (0, 1.6):
+                m.box(x + s, y - 1, low, x + s + 1.4, y + 1, 13.4, c)
+                m.box(x + s + 0.5, y - 1.2, low + 0.8, x + s + 0.9, y - 0.8, 13, dark(c))
+                m.box(x + s, y - 1.2, low, x + s + 1.4, y + 1.1, low + 0.8, dark(c))
+            for q in (0.3, 2.2):
+                m.box(x + q, y - 0.4, 15, x + q + 0.5, y + 0.4, 15.6, "bare_metal")
+            m.box(x + 0.2, y - 0.2, 15.4, x + 2.8, y + 0.2, 15.8, "bare_metal")
+            m.bar((x + 1.5, y, 15.6), (x + 1.5, y, 16.8), 0.3, "bare_metal")
+            x += 3.6
             i += 1
+    m.soft = False
     return m
 
 
 def _hat(m, cx, cy, z0, kind, mat):
-    x, y, z = m._grid()
-    r = np.hypot(x - cx, y - cy)
+    X, Y, Z = m._grid()
+    r = np.hypot(X - cx, Y - cy)
     if kind == "brim":
-        m.fill((r < 3.4) & (z >= z0) & (z < z0 + 1), mat)
-        m.fill((r < 2) & (z >= z0 + 1) & (z < z0 + 3), mat)
-        m.fill((r < 2.3) & (r >= 1.6) & (z >= z0 + 1) & (z < z0 + 2), "dark")
+        curl = z0 + 0.6 + np.where(np.abs(X - cx) > 1.8, (np.abs(X - cx) - 1.8) * 0.6, 0)
+        m.fill((r < 3.2) & (Z > curl - 0.5) & (Z < curl + 0.3), mat)
+        m.fill((r < 1.9 - np.clip(Z - z0 - 2, 0, 2) * 0.35) & (Z >= z0 + 0.5) & (Z < z0 + 3.4), mat)
+        m.fill((r < 2.1) & (r > 1.5) & (Z >= z0 + 1) & (Z < z0 + 1.7), dark(mat))
+        m.box(cx - 0.25, cy - 1.2, z0 + 2.9, cx + 0.25, cy + 1.2, z0 + 3.6, 0)
     elif kind == "cap":
-        m.fill((r < 2.3) & (z >= z0) & (z < z0 + 2), mat)
-        m.box(cx - 1.5, cy - 4, z0, cx + 1.5, cy - 2, z0 + 1, "dark")
+        dome = (r / 2.2) ** 2 + ((Z - z0) / 2.5) ** 2 < 1
+        m.fill(dome & (Z >= z0), mat)
+        m.fill(dome & (Z >= z0) & (np.abs(X - cx) < 0.25), dark(mat))
+        m.fill((np.hypot(X - cx, (Y - cy + 2.2) * 0.9) < 1.9) & (Y < cy - 1) & (Z >= z0) & (Z < z0 + 0.6), dark(mat))
+        m.box(cx - 0.7, cy - 2.3, z0 + 0.8, cx + 0.7, cy - 1.6, z0 + 1.7, "stencil", only_solid=True)
+        m.dot(cx, cy, z0 + 2.6, dark(mat), 0.4)
     else:
-        m.fill((r < 2.3) & (z >= z0) & (z < z0 + 3), mat)
-        m.fill((r < 2.6) & (z >= z0) & (z < z0 + 1), "ivory")
+        dome = (r / 2.2) ** 2 + ((Z - z0 - 0.4) / 2.9) ** 2 < 1
+        a = np.mod(np.arctan2(Y - cy, X - cx) / TAU * 14, 1)
+        m.fill(dome & (Z >= z0), mat)
+        m.fill(dome & (Z >= z0) & (a < 0.35), dark(mat))
+        m.fill((r < 2.5) & (Z >= z0) & (Z < z0 + 1.1), "ivory")
+        m.fill((r < 2.5) & (Z >= z0) & (Z < z0 + 1.1) & (a < 0.35), "ivory2")
+        m.dot(cx, cy, z0 + 3.6, "ivory", 0.8)
 
 
 def build_rack_helmet():
-    """Three steps of hats, tallest at the back."""
-    m = V.Model(28, 16, 22)
+    """Three timber steps of caps, beanies and wide brims on turned stands."""
+    m = V.Model(28, 17, 22)
     kinds = ("cap", "beanie", "brim")
     k = 0
     for row, (y0, h) in enumerate(((-7, 4), (-2, 9), (3, 14))):
-        m.box(-13, y0, 0, 13, y0 + 5, h, "wood_warm" if row % 2 == 0 else "wood_warm2")
-        _face(m, -13, 13, h - 1, h, "orange", j=int(y0 + 8))
+        c = "wood_warm" if row % 2 == 0 else "wood_warm2"
+        m.box(-13, y0, 0, 13, y0 + 5, h, c)
+        for x in np.arange(-13, 13, 2.6):
+            m.box(x, y0 - 0.01, max(0.5, h - 4.5), x + 0.4, y0 + 0.5, h - 1, dark("wood_warm"), only_solid=True)
+        m.box(-13.3, y0 - 0.4, h - 1, 13.3, y0 + 0.2, h, "orange")
+        m.box(-13.3, y0 - 0.4, h - 1, 13.3, y0 + 0.2, h - 0.6, "orange2")
         for i, cx in enumerate((-9, -3, 3, 9)):
-            _hat(m, cx, y0 + 2.5, h, kinds[(i + row) % 3], CLOTH[(k * 3 + row) % len(CLOTH)])
+            m.cylinder((cx, y0 + 2.6, h), 1.3, 0.5, "z", "dark")
+            _hat(m, cx, y0 + 2.6, h + 0.5, kinds[(i + row) % 3], CLOTH[(k * 3 + row) % len(CLOTH)])
+            m.box(cx - 1, y0 - 0.6, h - 0.9, cx + 1, y0 - 0.2, h - 0.3, "stencil")
             k += 1
+    m.soft = False
     return m
 
 
 def build_fold_table():
-    m = V.Model(28, 16, 14)
-    m.box(-13, -7, 7, 13, 7, 8, "wood_warm")
+    """A plank table of folded shirts in stacks, more on the shelf below, a
+    price card among them."""
+    m = V.Model(28, 17, 15)
+    for y in np.arange(-7, 7, 2.8):
+        m.box(-13, y, 7, 13, y + 2.6, 8, "wood_warm")
+        m.box(-13, y + 2.4, 7.5, 13, y + 2.8, 8, "wood_warm2")
+    m.box(-12.5, -6.5, 6, 12.5, 6.5, 7, "wood_warm2")
+    m.box(-13, -7.3, 7.2, 13, -6.9, 7.7, "orange")
     for px in (-12, 11):
         for py in (-6, 5):
-            m.box(px, py, 0, px + 1, py + 1, 7, "wood_warm2")
-    m.box(-11, -5, 3, 11, 5, 4, "wood_warm2")
-    rnd = np.random.default_rng(2)
+            m.box(px, py, 0, px + 1.2, py + 1.2, 7, "wood_warm2")
+            m.box(px - 0.2, py - 0.2, 0, px + 1.4, py + 1.4, 0.8, "brass")
+    for y in np.arange(-5, 5, 1.7):
+        m.box(-11, y, 3, 11, y + 1.3, 3.7, "wood_warm2")
+    rnd = random.Random(2)
     for cx in (-9, -3, 3, 9):
-        for cy in (-3, 3):
-            for k in range(int(rnd.integers(2, 5))):
-                m.box(cx - 2, cy - 2, 8 + k, cx + 2, cy + 2, 9 + k, CLOTH[int(rnd.integers(0, len(CLOTH)))])
-        for k in range(2):
-            m.box(cx - 2, -3, 4 + k, cx + 2, 3, 5 + k, CLOTH[int(rnd.integers(0, len(CLOTH)))])
+        for cy in (-3.4, 3.2):
+            fold(m, cx - 2.2, cy - 2.4, 8, cx + 2.2, cy + 2.2, [rnd.choice(CLOTH) for _ in range(4)], rnd.choice((2, 3, 4)))
+        fold(m, cx - 2.2, -4.5, 3.7, cx + 2.2, 2, [rnd.choice(CLOTH) for _ in range(3)], 2)
+    m.box(-1.4, -6.4, 8, 1.4, -5.9, 10, "umbra_black")
+    text(m, -1, 1.1, 8.8, -6.6, "stencil", 8, 0.5)
+    m.soft = False
     return m
 
 
 def build_fitting():
-    m = V.Model(36, 14, 30)
+    """Two fitting rooms under a livery fascia: one curtain drawn in folds
+    with boots showing under it, one tied back on a mirror and a stool."""
+    m = V.Model(36, 14, 31)
     L = KL.Lights()
+    X, Y, Z = m._grid()
     m.box(-18, 5, 0, 18, 7, 30, "gunmetal2")
+    for x in np.arange(-15.5, 16, 1.75):
+        m.box(x, 4.6, 1, x + 1.4, 5.1, 26, "wood_warm2")
+    m.box(-16, -5, 0, 16, 5, 0.8, "fabric_oat")
+    m.box(-16, -5, 0.3, 16, -4.5, 0.8, "fabric_oat2")
     for px in (-18, -1, 16):
-        m.box(px, -5, 0, px + 2, 7, 28, "wood_warm")
-    m.box(-18, -6, 26, 18, 7, 30, "orange")
-    _face(m, -18, 18, 27, 28, "lamp_white", j=1)
-    # west booth: the curtain is drawn, in folds
-    for i, px in enumerate(range(-16, -1)):
-        m.box(px, -4 + (i % 3 == 0), 2, px + 1, -3 + (i % 3 == 0), 26, "war_red" if i % 3 else "red_dark")
-    # east booth: open, its mirror and a stool inside, the curtain tied back
-    m.box(3, 4, 3, 14, 5, 24, "steel")
-    m.box(4, 3.5, 4, 13, 4, 23, "glass")
-    for i in range(6):
-        K.vox(m, 6 + i, 3.5, 9 + int(i * 1.7), "helix_glow")
-        K.vox(m, 7 + i, 3.5, 9 + int(i * 1.7), "helix_glow")
-    for px in (13, 14, 15):
-        m.box(px, -4 + (px % 2), 2, px + 1, -3 + (px % 2), 26, "war_red" if px % 2 else "red_dark")
-    m.box(1, -5, 0, 16, 5, 1, "fabric_oat")
+        m.box(px, -5, 0, px + 2, 7, 27, "wood_warm")
+        m.box(px, -5.2, 0, px + 2, -4.7, 1.5, "brass")
+        m.box(px + 0.4, -5.01, 3, px + 1.6, -4.5, 25, "wood_warm2", only_solid=True)
+    m.block(-18, -6, 26, 18, 7, 30, "orange", 0.5)
+    m.box(-17.5, -6.4, 27, 17.5, -5.9, 27.5, "lamp_white")
+    m.box(-18, -6.4, 29, 18, -5.9, 29.5, "orange2")
+    for cx, n in ((-8.5, 1), (8.5, 2)):                                  # booth numbers
+        m.block(cx - 2, -6.5, 27.8, cx + 2, -6, 29.8, "umbra_black", 0.4)
+        for k in range(n):
+            m.box(cx - n * 0.6 + k * 1.2 + 0.2, -6.8, 28.2, cx - n * 0.6 + k * 1.2 + 0.8, -6.4, 29.4, "lamp_amber")
+    for (x0, x1) in ((-16, -1), (1, 16)):
+        m.bar((x0, -3.4, 25.2), (x1, -3.4, 25.2), 0.4, "brass")
+    wave = -3.4 + 0.75 * np.sin(X * 2.1 + 0.25 * np.sin(Z * 0.3))
+    cur = (X > -15.8) & (X < -1.2) & (Z > 2.4) & (Z < 25) & (np.abs(Y - wave) < 0.6)
+    m.fill(cur, "war_red")
+    m.fill(cur & (np.sin(X * 2.1 + 0.25 * np.sin(Z * 0.3)) > 0.35), "red_dark")
+    m.fill(cur & (Z < 3.2), "corv_gold2")
+    for q in (-10.5, -8.4):                                             # someone is in there
+        m.box(q, -2.4, 0.8, q + 1.5, 0.6, 1.6, "dark")
+        m.box(q, -1.2, 0.8, q + 1.5, 0.6, 3.6, "bark")
+    side = 13.4 + 1.8 * np.sin(np.clip((Z - 8) / 17, 0, 1) * 1.6) * -1 + 0.9 * np.clip((8 - Z) / 6, 0, 1) * -1
+    tied = (X > side - 0.4 + 0.5 * np.sin(Y * 3)) & (X < 15.8) & (Z > 2.4) & (Z < 25) & (np.abs(Y + 3.2) < 1.3)
+    m.fill(tied, "war_red")
+    m.fill(tied & (np.mod(X + 0.3 * Z, 1.5) < 0.6), "red_dark")
+    m.box(12.6, -4.8, 8, 16, -1.8, 9, "corv_gold2", only_solid=True)
+    m.block(3, 4.2, 3, 13, 5, 24, "brass", 0.4)
+    m.box(3.7, 4, 3.8, 12.3, 4.5, 23.2, "glass")
+    for i in range(14):
+        for w, c in ((0, "engine_dim"), (0.5, "helix_white"), (1, "engine_dim"), (2.5, "engine_dim")):
+            m.box(5 + i * 0.4 + w, 3.8, 8 + i * 0.8, 5.5 + i * 0.4 + w, 4.3, 9 + i * 0.8, c)
+    m.cylinder((5.5, 0.5, 4), 2, 1, "z", "fabric_rust")                   # stool, hook with a coat
+    for a in range(3):
+        t = a * TAU / 3
+        m.bar((5.5 + math.cos(t) * 1.4, 0.5 + math.sin(t) * 1.4, 4), (5.5 + math.cos(t) * 1.8, 0.5 + math.sin(t) * 1.8, 0.8), 0.35, "wood_warm2")
+    m.soft = False
+    m.extra["true_shade"] = True
     L.add(m, 8.5, 0.5, 25, "lamp_white")
     L.finish(m, beacon=False)
     return m
@@ -283,205 +411,388 @@ def build_fitting():
 
 # ------------------------------------------------------------------ food
 
-DELI = (76, 16, 18)
+DELI = (76, 17, 17)
 
 
 def build_deli():
-    """The counter: a livery body with a tray rail, a lit bed the length of
-    it with a price plate before each dish, and the till at the east end."""
+    """The counter: a panelled livery body with a tray rail, a lit bed the
+    length of it, a card before each dish, and the till at the east end."""
     m = V.Model(*DELI)
+    m.soft = False
     L = KL.Lights()
-    m.box(-36, -5, 0, 36, 6, 1, "gunmetal2")
+    m.box(-35.5, -5, 0, 36, 6, 1, "dark")
     m.box(-36, -6, 1, 36, 6, DELI_BED, "white2")
-    for px in range(-35, 36, 5):
-        _face(m, px, px, 1, DELI_BED, "steel", j=2)
-    _face(m, -36, 36, 2, 3, "orange", j=2)
-    m.box(-36, -8, 5, 28, -7, 6, "steel")                       # tray rail
-    for px in range(-34, 28, 12):
-        m.box(px, -7, 5, px + 1, -6, 6, "steel2")
-    m.paint_top(K.rect_mask(m, -36, -6, 28, 6), "steel2")
-    m.paint_top(K.rect_mask(m, -35, -5, 27, 4), "ivory")
+    for px in np.arange(-36, 35, 6):
+        m.sink(px + 0.4, px + 5.6, 1.5, 4.2, -6, 0.5, "white")
+        m.box(px + 0.4, -6.01, 1.5, px + 5.6, -5.5, 1.9, "steel", only_solid=True)
+    m.box(-36, -6.4, 4.4, 36, -5.9, 5.2, "orange")
+    m.box(-36, -6.4, 5.2, 36, -5.9, 5.6, "orange2")
+    for y in (-8, -7):                                               # the tray rail: two bars
+        m.bar((-36, y, 5.6), (28, y, 5.6), 0.36, "bare_metal")
+    for px in range(-34, 28, 10):
+        m.box(px, -8.2, 4.8, px + 0.6, -6, 5.4, "steel2")
+    m.block(-30, -8.3, 6, -24, -6.4, 6.4, "war_red2", 0.3)                # a tray left on it
+    m.box(-36, -6, 6, 28, 6, DELI_BED, "steel2")
+    m.box(-35.5, -5.5, 6.4, 27.5, 4.6, DELI_BED, "bare_metal")
     for bx in DELI_BAYS:
-        m.paint_top(K.rect_mask(m, bx - 6, -4, bx + 6, 3), "white")
-        _face(m, bx - 3, bx + 3, 4, 6, "lamp_amber", j=2)
+        m.block(bx - 6.4, -4.4, 6.4, bx + 6.4, 3.6, DELI_BED, "ivory", 0.8)
+        m.block(bx - 5.8, -3.8, 6.4, bx + 5.8, 3, DELI_BED, "white", 0.8)
+        plate(m, bx, -7, 5.6, 6)
+        text(m, bx - 2.4, bx + 2.4, 6.4, -7.2, "stencil", int(bx) + 60, 0.4)
     for bx in (-18.5, -3.5, 11.5):
-        m.box(bx - 0.5, -5, DELI_BED, bx + 0.5, 4, DELI_BED + 1, "steel")
-    # the till end: a solid worktop with the till and a stack of cups
-    m.box(28, -6, DELI_BED, 37, 6, DELI_BED + 2, "wood_warm")
-    m.box(30, 0, DELI_BED + 2, 36, 4, DELI_BED + 4, "gunmetal")
-    m.box(30.5, 2, DELI_BED + 4, 35.5, 3, DELI_BED + 7, "gunmetal2")
-    _face(m, 31, 35, DELI_BED + 4, DELI_BED + 6, "cyan_dim", j=10)
-    m.box(29, -4, DELI_BED + 2, 31, -2, DELI_BED + 6, "ivory")
-    # back rail: the glass's posts stand on it
-    m.box(-36, 5, DELI_BED, 28, 6, DELI_BED + 7, "glass")
-    m.box(-36, 5, DELI_BED + 7, 28, 6, DELI_BED + 8, "steel")
-    L.add(m, 33.5, 1.5, DELI_BED + 6, "cyan")
+        m.box(bx - 0.25, -5.4, DELI_BED, bx + 0.25, 4.6, DELI_BED + 1.2, "steel")
+    for x in np.arange(-35, 27, 1.0):                                     # a cold line at the back
+        m.box(x, 3.9, 6.4, x + 0.5, 4.5, DELI_BED, "engine_halo")
+    m.block(28, -6, DELI_BED, 37, 6, DELI_BED + 1.5, "wood_warm", 0.6)
+    m.box(28, -6.2, DELI_BED, 37, -5.8, DELI_BED + 0.6, "wood_warm2")
+    z = DELI_BED + 1.5
+    m.block(30, 0, z, 36, 4, z + 1.6, "gunmetal", 0.4)
+    for k in range(10):
+        m.box(30.7 + (k % 5) * 1.0, 0.4 + (k // 5) * 0.9, z + 1.6, 31.3 + (k % 5) * 1.0, 0.9 + (k // 5) * 0.9, z + 2, "ivory" if k % 4 else "war_red")
+    m.block(30.5, 2.6, z + 1.6, 35.5, 3.6, z + 5.4, "gunmetal2", 0.4)
+    m.box(31, 2.3, z + 2.2, 35, 2.8, z + 4.9, "cyan_dim")
+    text(m, 31.5, 34.5, z + 3.8, 2.1, "helix_glow", 5, 0.5)
+    text(m, 31.5, 34, z + 2.8, 2.1, "helix_glow", 6, 0.5)
+    for k, x in enumerate((29.6, 31.4)):                                  # cups, napkins
+        m.cylinder((x, -3.4, z), 0.7, 3.4 - k, "z", "ivory", r2=0.85)
+        for q in np.arange(0.6, 3.2 - k, 0.8):
+            m.cylinder((x, -3.4, z + q), 0.9, 0.3, "z", "ivory2")
+    m.block(33.5, -4.6, z, 35.8, -2.8, z + 1.6, "steel", 0.3)
+    m.box(34, -4.2, z + 1.5, 35.3, -3.2, z + 2.2, "ivory")
+    m.box(-36, 5.4, DELI_BED, 28, 6, DELI_BED + 7, "glass")
+    m.box(-36, 5, DELI_BED + 7, 28, 6, DELI_BED + 7.5, "bare_metal")
     for bx in DELI_BAYS:
-        L.add(m, bx + 0.5, 4, DELI_BED + 7, "lamp_amber")
+        m.box(bx - 4, 4.4, DELI_BED + 7, bx + 4, 5, DELI_BED + 7.4, "lamp_amber")
+        L.add(m, bx + 0.5, 4.6, DELI_BED + 7, "lamp_amber")
+    L.add(m, 33.5, 2.5, DELI_BED + 5, "cyan_dim")
     L.finish(m, beacon=False)
     return m
 
 
 def build_deli_lid():
-    """The glass over the dishes: a top rail on posts with a warm light
-    line, glints between."""
+    """The glass over the dishes: a slim rail on posts with a warm light
+    line, short glints between."""
     m = V.Model(*DELI)
-    for px in (-36, -19, -4, 11, 27):
-        m.box(px, -6, DELI_BED, px + 1, -5, DELI_BED + 7, "steel2")
-    m.box(-36, -6, DELI_BED + 7, 28, -5, DELI_BED + 8, "steel")
-    m.box(-36, -6, DELI_BED, 28, -5.5, DELI_BED + 1, "steel")
-    for px in (-36, 27):
-        m.box(px, -6, DELI_BED + 7, px + 1, 6, DELI_BED + 8, "steel")
-    _face(m, -35, 27, DELI_BED + 7, DELI_BED + 8, "lamp_amber", j=2)
-    for gx in (-33, -15, 0, 15):
-        for i in range(3):
-            K.vox(m, gx + i, -5.5, DELI_BED + 2 + int(i * 1.5), "helix_glow")
+    m.soft = False
+    zt = DELI_BED + 7
+    for px in (-36, -18.75, -3.75, 11.25, 27.5):
+        m.box(px, -6, DELI_BED, px + 0.5, -5.5, zt, "bare_metal")
+        m.box(px - 0.25, -6, DELI_BED, px + 0.75, -5.2, DELI_BED + 0.7, "steel2")
+    m.box(-36, -6, zt, 28, -5.4, zt + 0.5, "bare_metal")
+    m.box(-35.5, -5.4, zt, 27.5, -5, zt + 0.4, "lamp_amber")
+    m.box(-36, -6, DELI_BED, 28, -5.5, DELI_BED + 0.4, "steel2")
+    for px in (-36, 27.5):
+        m.box(px, -6, zt, px + 0.5, 6, zt + 0.5, "bare_metal")
+    for gx, n in ((-34, 5), (-32.8, 3), (-16, 4), (0, 5), (1.2, 2), (14, 4), (24, 3)):
+        for k in range(n):
+            m.box(gx + k * 0.5, -6, DELI_BED + 2 + k * 0.7, gx + k * 0.5 + 0.5, -5.5, DELI_BED + 2.7 + k * 0.7, "helix_white")
     return m
 
 
-def _kitchen():
-    """The shell every kitchen shares: a tiled wall, a steel worktop, an
-    extractor and three lit menu boards over it."""
-    m = V.Model(76, 10, 40)
+def _dish(m, x, z, kind, c):
+    """A drawing of a dish on the menu board."""
+    y = -0.9
+    if kind == 0:                                                       # a bowl, steaming
+        m.box(x, y, z + 0.5, x + 5, y + 0.5, z + 2.2, "ivory")
+        m.box(x + 1, y, z, x + 4, y + 0.5, z + 0.6, "ivory2")
+        m.box(x + 0.4, y, z + 2.2, x + 4.6, y + 0.5, z + 2.8, c)
+        for q in (1.2, 2.6, 4):
+            m.box(x + q, y, z + 3.2, x + q + 0.4, y + 0.5, z + 4, "stencil")
+    elif kind == 1:                                                     # a skewer or roll
+        m.bar((x, y + 0.2, z + 0.6), (x + 5, y + 0.2, z + 3.6), 0.3, "wood_warm")
+        for q in range(4):
+            m.dot(x + 1 + q, y + 0.2, z + 1.2 + q * 0.6, c if q % 2 else "atlas_green", 0.75)
+    else:                                                               # a tall glass
+        m.box(x + 1.4, y, z, x + 3.8, y + 0.5, z + 3.4, c)
+        m.box(x + 1.4, y, z + 2.8, x + 3.8, y + 0.5, z + 3.6, "ivory")
+        m.bar((x + 3, y + 0.2, z + 2.6), (x + 3.8, y + 0.2, z + 4.4), 0.25, "war_red")
+
+
+def _kitchen(kinds=(0, 1)):
+    """The shell every kitchen shares: a tiled wall, a steel worktop with
+    doors and drawers, and three lit menu boards."""
+    m = V.Model(76, 11, 40)
+    m.soft = False
     L = KL.Lights()
-    m.box(-38, 3, 0, 38, 5, 40, "white2")
-    for z in range(11, 27, 3):
-        _face(m, -38, 38, z, z + 1, "ivory", j=8)
-    m.box(-38, -3, 0, 38, 3, 9, "steel2")
-    for x0 in range(-37, 37, 9):
-        _face(m, x0, x0 + 7, 1, 8, "steel", j=2)
-        _face(m, x0 + 2, x0 + 5, 6, 7, "gunmetal", j=2)
-    m.box(-38, -4, 9, 38, 3, 10, "steel")
-    # menu boards: a livery frame, a dark board, a picture and its lines
-    m.box(-38, 0, 27, 38, 3, 40, "orange")
-    pics = ("war_red", "gold", "lamp_green", "orange2", "teal", "ochre")
-    for b, x0 in enumerate((-36, -11, 14)):
-        m.box(x0, -0.5, 28, x0 + 22, 0, 39, "dark")
+    m.box(-38, 3, 0, 38, 5, 39, "white2")
+    for i, z in enumerate(np.arange(10.5, 27, 2)):                       # brick-laid tiles
+        for x in np.arange(-38 + (i % 2) * 1.5, 38, 3):
+            m.box(x + 0.25, 2.6, z + 0.25, x + 3, 3.1, z + 2, "ivory" if (int(x * 2) + i * 7) % 11 else "ivory2")
+    m.box(-38, -2.5, 0, 38, 3, 1, "dark")
+    m.box(-38, -3, 1, 38, 3, 9, "steel2")
+    for k, x0 in enumerate(np.arange(-37.6, 37, 7.6)):
+        if k % 3 == 1:
+            for z0 in (1.5, 4, 6.4):
+                m.sink(x0, x0 + 7, z0, z0 + 2.1, -3, 0.5, "steel")
+                m.box(x0 + 2, -3.4, z0 + 1.2, x0 + 5, -2.9, z0 + 1.6, "bare_metal")
+        else:
+            m.sink(x0, x0 + 7, 1.5, 8.5, -3, 0.5, "steel")
+            m.box(x0 + 5.8, -3.4, 4.5, x0 + 6.3, -2.9, 7, "bare_metal")
+            m.box(x0 + 1, -2.6, 2.4, x0 + 5, -2.1, 2.8, "steel2")
+    m.block(-38, -4, 9, 38, 3, 10, "bare_metal", 0.4)
+    m.box(-38, -4.01, 9, 38, -3.6, 9.4, "steel2", only_solid=True)
+    m.block(-38, -0.2, 27, 38, 5, 39, "orange", 0.5)
+    m.box(-38, -0.6, 27, 38, 0, 27.5, "orange2")
+    m.box(-38, -0.6, 38.4, 38, 0, 39, "orange2")
+    pics = ("war_red", "ochre", "leaf2", "fabric_rust", "teal", "opt_yellow")
+    for b, x0 in enumerate((-36.5, -11.5, 13.5)):
+        m.box(x0, -0.6, 28.2, x0 + 23, 0, 38, "umbra_black")
+        for (a0, z0, a1, z1) in ((x0, 28.2, x0 + 23, 28.7), (x0, 37.5, x0 + 23, 38), (x0, 28.2, x0 + 0.5, 38), (x0 + 22.5, 28.2, x0 + 23, 38)):
+            m.box(a0, -1, z0, a1, -0.4, z1, "steel2")
         for k in range(2):
-            px = x0 + 2 + k * 10
-            _face(m, px, px + 6, 33, 37, pics[(b * 2 + k) % 6], j=4)
-            _face(m, px + 1, px + 4, 34, 36, "ivory", j=4)
-            _face(m, px, px + 7, 31, 31, "lamp_white", j=4)
-            _face(m, px, px + 4, 29, 29, "lamp_amber", j=4)
-        L.add(m, x0 + 11.5, -1, 34, "lamp_white")
+            px = x0 + 1.6 + k * 10.6
+            _dish(m, px, 32.6, kinds[(b + k) % len(kinds)], pics[(b * 2 + k) % 6])
+            text(m, px + 5.8, px + 9.6, 35.4, -0.9, "lamp_amber", b * 9 + k, 0.8)
+            for r in range(3):
+                text(m, px + 5.8, px + 9.4, 34 - r * 1.1, -0.9, "stencil", b * 9 + k + r * 5 + 3, 0.5)
+            text(m, px, px + 7, 30.4, -0.9, "window_dim", b * 9 + k + 41, 1.0)
+            text(m, px + 1, px + 6, 29.3, -0.9, "stencil", b * 9 + k + 47, 0.5)
+        m.box(x0 + 2, -1.6, 38.4, x0 + 21, -0.9, 38.8, "lamp_white")
+        for q in (4, 18):
+            m.bar((x0 + q, 0, 38.6), (x0 + q, -1.4, 38.6), 0.3, "steel2")
+        L.add(m, x0 + 11.5, -0.7, 34, "umbra_black")
+        L.pts[-1] = (x0 + 11.5, -1.2, 38)
     return m, L
 
 
 def _shelf(m, x0, x1, z):
-    m.box(x0, 0, z, x1, 3, z + 1, "wood_warm")
+    m.box(x0, 0, z, x1, 3, z + 0.6, "wood_warm")
+    m.box(x0, -0.2, z, x1, 0.2, z + 0.6, "wood_warm2")
+    for x in (x0 + 1.5, x1 - 2):
+        m.bar((x, 0.6, z), (x, 2.6, z - 2), 0.35, "steel2")
 
 
 def _bottles(m, x0, x1, z, seed):
-    rnd = np.random.default_rng(seed)
-    cols = ("green_glow", "ochre", "red", "cyan", "ivory", "gold", "teal", "umbra_violet")
-    x = x0 + 1
+    rnd = random.Random(seed)
+    cols = ("atlas_green", "ochre", "war_red", "teal", "ivory", "corv_gold", "umbra_violet", "copper")
+    x = x0 + 1.2
     while x < x1 - 1:
-        h = int(rnd.integers(3, 6))
-        c = cols[int(rnd.integers(0, len(cols)))]
-        m.box(x, 1, z, x + 1.5, 2.5, z + h - 1, c)
-        K.vox(m, x + 0.5, 1.5, z + h - 1, c)
-        x += 2.5
+        r = rnd.uniform(0.6, 0.95)
+        bottle(m, x, 1.4, z, rnd.uniform(3, 4.9), r, rnd.choice(cols), rnd.choice(("brass", "steel", "dark")), rnd.choice(("stencil", "ivory", None)))
+        x += r * 2 + 0.35
 
 
-def _pot(m, cx, z0, rad, h, mat="steel"):
-    x, y, z = m._grid()
-    r = np.hypot(x - cx, y + 0.5)
-    m.fill((r < rad) & (z >= z0) & (z < z0 + h), mat)
-    m.fill((r < rad - 0.8) & (z >= z0 + h - 1) & (z < z0 + h), "ochre")
+def _pot(m, cx, z0, rad, h, mat="steel", broth="ochre"):
+    m.cylinder((cx, -0.5, z0), rad, h, "z", mat)
+    m.cylinder((cx, -0.5, z0 + h - 0.6), rad + 0.35, 0.6, "z", "bare_metal")
+    m.cylinder((cx, -0.5, z0 + h - 0.5), rad - 0.5, 0.7, "z", 0)
+    m.cylinder((cx, -0.5, z0 + h - 1), rad - 0.4, 0.6, "z", broth)
+    for k in range(6):
+        t = k * 2.4
+        m.dot(cx + math.cos(t) * rad * 0.55, -0.5 + math.sin(t) * rad * 0.5, z0 + h - 0.4, ("leaf3", "ivory", "war_red")[k % 3], 0.45)
+    for s in (-1, 1):
+        m.block(cx + s * (rad + 0.4) - 0.5, -1.4, z0 + h * 0.55, cx + s * (rad + 0.4) + 0.5, 0.4, z0 + h * 0.55 + 0.6, "dark", 0.2)
+    m.box(cx - rad, -0.5 - rad - 0.01, z0 + 0.8, cx + rad, -0.5, z0 + 1.2, "steel2", only_solid=True)
 
 
 def _crockery(m, x0, x1, z):
-    x = x0 + 2.5
-    k = 0
+    x, k = x0 + 1.9, 0
     while x < x1 - 1:
-        m.box(x - 1.5, 0.5, z, x + 1.5, 2.5, z + 2 + k % 3, ("ivory", "teal", "white")[k % 3])
-        x += 4.5
+        c = ("ivory", "teal", "white", "fabric_rust")[k % 4]
+        if k % 3 == 2:                                                  # mugs
+            for q in (-0.7, 0.8):
+                m.cylinder((x + q, 1.3, z), 0.6, 1.5, "z", c)
+                m.box(x + q + 0.4, 0.4, z + 0.4, x + q + 0.9, 0.9, z + 1.1, c)
+        else:
+            for q in range(2 + k % 3):                                    # stacked bowls or plates
+                m.cylinder((x, 1.4, z + q * 0.9), 0.9, 0.5, "z", dark(c), r2=1.2)
+                m.cylinder((x, 1.4, z + q * 0.9 + 0.4), 1.5, 0.5, "z", c)
+        x += 3.4
         k += 1
 
 
 def _hood(m, L, x0, x1):
-    m.box(x0, -3, 23, x1, 3, 27, "steel2")
-    m.box(x0 + 1, -3.5, 22, x1 - 1, 3, 23, "gunmetal")
-    _face(m, x0 + 2, x1 - 2, 24, 25, "orange", j=2)
+    X, Y, Z = m._grid()
+    m.fill((X > x0 + (Z - 23) * 0.5) & (X < x1 - (Z - 23) * 0.5) & (Y > -3 + (Z - 23) * 0.5) & (Y < 3) & (Z > 23) & (Z < 27), "steel2")
+    m.box(x0, -3.4, 22, x1, 3, 23.2, "bare_metal")
+    m.box(x0 + 0.6, -3.6, 22.4, x1 - 0.6, -3.2, 22.9, "orange")
+    for x in np.arange(x0 + 1, x1 - 1.5, 2):                              # filters
+        m.box(x, -2.4, 21.7, x + 1.5, 2, 22.2, "gunmetal")
+    for x in (x0 + 3, x1 - 4):
+        m.box(x, -3, 21.6, x + 1.5, -2.4, 22.1, "lamp_amber")
+    for x in np.arange(x0 + 3, x1 - 3, 3.4):                              # ladles and pans hang from it
+        m.bar((x, -2.8, 22), (x, -2.8, 19.4), 0.25, "bare_metal")
+        m.dot(x, -2.8, 18.9, "steel" if int(x) % 2 else "copper", 0.8)
     L.add(m, (x0 + x1) / 2 + 0.5, -2, 21, "lamp_amber")
 
 
+def _board(m, x, z, w, d=3.6):
+    m.block(x, -2.2, z, x + w, -2.2 + d, z + 0.6, "wood_warm", 0.4)
+    m.box(x + 0.4, -2.01, z + 0.3, x + 1, -1.4, z + 0.7, 0)
+
+
 def build_kitchen_noodles():
-    m, L = _kitchen()
+    """Three broth pots over flames, lanterns, noodle trays, bowls."""
+    m, L = _kitchen((0, 0, 2))
     _hood(m, L, -14, 14)
-    for cx in (-9, 0, 9):
-        m.box(cx - 3, -3, 10, cx + 3, 2, 11, "gunmetal2")
-        _face(m, cx - 2, cx + 2, 10, 10, "lamp_amber", j=2)
-        _pot(m, cx, 11, 3.4, 5)
+    for i, cx in enumerate((-9, 0, 9)):
+        m.block(cx - 3.8, -3.2, 10, cx + 3.8, 2.2, 11, "gunmetal2", 0.5)
+        for k in range(7):                                               # gas flames under the pot
+            t = k * TAU / 7
+            m.bar((cx + math.cos(t) * 2.8, -0.5 + math.sin(t) * 2.4, 11), (cx + math.cos(t) * 2.6, -0.5 + math.sin(t) * 2.2, 11.8), 0.4, "engine_rim")
+        m.cylinder((cx + 2.6, -3.6, 9.4), 0.5, 0.6, "y", "dark")
+        _pot(m, cx, 11.6, 3.1, 4.6, "steel" if i != 1 else "copper", ("ochre", "red2", "ochre2")[i])
+        m.bar((cx - 0.6, -0.5, 16), (cx + 2.2, 0.8, 19), 0.3, "wood_warm")
     for x0 in (-37, 16):
         _shelf(m, x0, x0 + 21, 18)
-        _crockery(m, x0, x0 + 21, 19)
-        m.box(x0 + 3, -2, 10, x0 + 11, 2, 12, "wood_warm")          # noodle trays
-        m.box(x0 + 3.5, -1.5, 12, x0 + 10.5, 1.5, 13, "ivory")
-        _pot(m, x0 + 16, 10, 2.5, 3, "red_dark")
+        _crockery(m, x0, x0 + 21, 18.6)
+        m.box(x0 + 2, -2.2, 10, x0 + 12, 2, 12, "wood_warm")               # a tray of noodle nests
+        m.box(x0 + 2.5, -1.7, 11, x0 + 11.5, 1.5, 12, 0)
+        for k in range(3):
+            for y in (-0.8, 0.8):
+                m.cylinder((x0 + 4 + k * 3, y, 11), 1.15, 0.9, "z", "ivory")
+                m.cylinder((x0 + 4 + k * 3, y, 11.6), 0.5, 0.5, "z", "ochre")
+        _pot(m, x0 + 16, 10, 2.2, 2.6, "red_dark", "leaf2")
+        m.sag((x0 + 1, -1.6, 26), (x0 + 20, -1.6, 26), 0.8, 0.25, "dark")    # lanterns
+        for q in (3, 10.5, 18):
+            m.ellipsoid((x0 + q, -1.6, 23.4), (1.3, 1.3, 1.5), "ember")
+            for z in (21.9, 24.7):
+                m.cylinder((x0 + q, -1.6, z), 0.7, 0.4, "z", "corv_gold2")
+            m.bar((x0 + q, -1.6, 21.8), (x0 + q, -1.6, 20.8), 0.3, "war_red")
     L.finish(m, beacon=False)
     return m
 
 
-def build_kitchen_grill():
-    m, L = _kitchen()
+def build_kitchen_grill(f=0):
+    """A long charcoal grill with skewers and steaks over live flames.
+    f picks one of three frames of the fire."""
+    m, L = _kitchen((1, 2))
     _hood(m, L, -18, 18)
-    m.box(-17, -3, 10, 17, 3, 12, "gunmetal2")
-    m.box(-16, -2, 12, 16, 2, 12.5, "lamp_amber")
-    for x0 in range(-15, 16, 3):
-        m.box(x0, -3, 13, x0 + 1, 3, 14, "steel")
-        if x0 % 2:
-            m.box(x0 - 0.5, -2, 14, x0 + 1.5, 1.5, 15.5, "fabric_rust")
+    X, Y, Z = m._grid()
+    m.block(-17, -3.4, 10, 17, 2.8, 12.4, "gunmetal2", 0.5)
+    m.box(-16.2, -2.7, 11, 16.2, 2.2, 12.6, 0)
+    rnd = random.Random(12)
+    for _ in range(130):                                                  # the coals
+        x, y = rnd.uniform(-16, 16), rnd.uniform(-2.5, 2)
+        m.dot(x, y, 11.1, rnd.choice(("ember", "dark", "dark", "furnace", "rust2")), rnd.uniform(0.5, 0.8))
+    for k in range(17):                                                   # tongues of flame
+        x = -15.4 + k * 1.92
+        h = 1.1 + 1.6 * abs(math.sin(k * 1.7 + f * TAU / 3)) + 0.5 * math.sin(k * 4.1 + f * 2.2)
+        y = -2 + (k * 7 % 4) * 1.1
+        lean = 0.5 * math.sin(k + f * TAU / 3)
+        m.bar((x, y, 11.2), (x + lean, y, 11.4 + h), 0.75, "fire_orange", r2=0.3)
+        m.bar((x, y - 0.3, 11.2), (x + lean * 0.5, y - 0.3, 11.2 + h * 0.5), 0.45, "fire_yellow", r2=0.25)
+    for x in np.arange(-16, 16.5, 1.5):
+        m.box(x, -3, 13, x + 0.4, 2.6, 13.4, "steel2")
+    for y in (-3, 2.4):
+        m.box(-16.4, y, 12.8, 16.4, y + 0.5, 13.4, "steel")
+    for k, x in enumerate(np.arange(-14, 14, 4)):
+        if k % 2:                                                         # a steak, grill marks
+            m.block(x - 1.4, -1.8, 13.4, x + 1.6, 1, 14.3, "fabric_rust", 0.9)
+            for q in (-0.8, 0.2, 1.1):
+                m.box(x + q, -1.8, 14, x + q + 0.3, 1, 14.5, "bark2", only_solid=True)
+        else:
+            for q in (-1, 0.6):
+                m.bar((x + q, -4, 13.8), (x + q, 2, 13.8), 0.25, "wood_warm")
+                for j in range(4):
+                    m.dot(x + q, -2.2 + j * 1.1, 13.9, ("fabric_rust", "leaf2", "ochre", "war_red")[(j + k) % 4], 0.7)
+    for x in np.arange(-15, 16, 5):
+        m.cylinder((x, -3.8, 11), 0.55, 0.6, "y", "bare_metal")
     for x0 in (-37, 20):
         _shelf(m, x0, x0 + 17, 18)
-        _crockery(m, x0, x0 + 17, 19)
-        m.box(x0 + 2, -2, 10, x0 + 14, 2, 11, "wood_warm")
-        for k in range(4):
-            m.box(x0 + 3 + k * 3, -1.5, 11, x0 + 4.5 + k * 3, 1.5, 12.5, ("war_red", "lamp_green", "ochre", "red")[k])
+        _crockery(m, x0, x0 + 17, 18.6)
+        _board(m, x0 + 1.5, 10, 13)
+        for k, c in enumerate(("war_red", "leaf2", "ochre", "red")):
+            for q in range(3):
+                m.ellipsoid((x0 + 4 + k * 2.9 + (q % 2) * 0.7, -1.2 + q * 0.9, 11.2), (0.8, 0.7, 0.7), c)
+                m.dot(x0 + 4 + k * 2.9 + (q % 2) * 0.7, -1.2 + q * 0.9, 11.9, "leaf1", 0.35)
+        m.box(x0 + 1, 2.2, 14.5, x0 + 15, 2.8, 15.2, "gunmetal")               # knives on a magnet
+        for k in range(6):
+            m.box(x0 + 2 + k * 2.2, 2, 12.2, x0 + 2.8 + k * 2.2, 2.5, 14.5, "bare_metal")
+            m.box(x0 + 2 + k * 2.2, 1.9, 14.5, x0 + 2.8 + k * 2.2, 2.4, 16, "bark2")
     L.finish(m, beacon=False)
     return m
 
 
 def build_kitchen_cafe():
-    m, L = _kitchen()
-    # the coffee machine: steel, a livery panel, two spouts and cups on top
-    m.box(-12, -3, 10, 12, 2, 20, "steel")
-    m.box(-11, -3.5, 16, 11, -3, 19, "orange")
-    _face(m, -10, 10, 11, 15, "dark", j=2)
+    """A two-group coffee machine, grinders, loaves on shelves, buns."""
+    m, L = _kitchen((2, 0))
+    m.block(-12, -2.8, 11, 12, 2, 19, "steel", 0.8)
+    for x in (-11, 9.6):
+        m.box(x, -2.4, 10, x + 1.4, 1.6, 11, "dark")
+    m.block(-12.3, -3.4, 16.2, 12.3, 2.2, 19.4, "orange", 0.8)
+    m.box(-11.5, -3.8, 18.4, 11.5, -3.3, 18.9, "orange2")
+    m.box(-11.5, -3, 11.4, 11.5, -2.5, 15.6, "gunmetal2")
+    m.block(-11.5, -4, 10.4, 11.5, -2, 11.2, "bare_metal", 0.4)
+    for x in np.arange(-11, 11, 1):
+        m.box(x, -3.8, 10.9, x + 0.5, -2.4, 11.3, "dark")
     for cx in (-6, 0, 6):
-        m.box(cx - 1, -4, 14, cx + 1, -3, 16, "steel2")
-        m.box(cx - 1, -4, 10, cx + 1, -2.5, 12, "ivory")
-    _crockery(m, -12, 12, 20)
+        m.cylinder((cx, -3.6, 15), 1.1, 1.4, "z", "bare_metal")
+        m.bar((cx, -3.9, 14.9), (cx + 1.8, -4.6, 14.5), 0.35, "bark2")
+        m.box(cx - 0.6, -3.8, 14.2, cx - 0.2, -3.4, 15, "steel2")
+        m.box(cx + 0.2, -3.8, 14.2, cx + 0.6, -3.4, 15, "steel2")
+        m.cylinder((cx, -3.4, 11.2), 0.7, 1.2, "z", "ivory", r2=0.95)
+        m.cylinder((cx, -3.4, 12), 0.6, 0.6, "z", "bark")
+        m.cylinder((cx + 2.6, -3.7, 17.5), 0.8, 0.5, "y", "ivory")           # gauges
+        m.box(cx + 2.5, -4.1, 17.4, cx + 2.8, -3.6, 18, "war_red")
+    m.box(-9, -3.9, 17.3, -7, -3.3, 17.8, "lamp_green_dim")
+    m.bar((11.6, -3.6, 15), (12.4, -4, 12), 0.3, "bare_metal")
+    _crockery(m, -11, 11.6, 19.4)
     for i, x0 in enumerate((-37, 15)):
         for z in (15, 21):
             _shelf(m, x0, x0 + 22, z)
-        for k in range(5):
-            m.box(x0 + 2 + k * 4, 0.5, 16, x0 + 5 + k * 4, 2.5, 18, "ochre" if k % 2 else "fabric_rust")   # loaves
-        _bottles(m, x0, x0 + 22, 22, 3 + i)
-        for k in range(4):
-            m.box(x0 + 3 + k * 4.5, -2, 10, x0 + 6 + k * 4.5, 1, 12, "ochre")                              # buns
+        for k in range(5):                                                 # slashed loaves
+            x = x0 + 3.4 + k * 4
+            c = "ochre" if k % 2 else "fabric_rust"
+            m.ellipsoid((x, 1.3, 16.5), (1.8, 1.2, 1.1), c)
+            for q in (-0.9, 0, 0.9):
+                m.box(x + q - 0.2, 0, 16.8, x + q + 0.2, 2.4, 17.8, "ivory2", only_solid=True)
+        _bottles(m, x0, x0 + 22, 21.6, 3 + i)
+        _board(m, x0 + 2, 10, 18)
+        for k in range(5):                                                 # glazed buns
+            x = x0 + 4 + k * 3.4
+            m.ellipsoid((x, -0.4, 10.9), (1.4, 1.3, 1.2), "ochre")
+            m.ellipsoid((x, -0.4, 11.5), (1.1, 1.0, 0.8), "bark" if k % 2 else "ivory")
+            m.dot(x, -0.4, 12.4, "war_red", 0.45)
+        gx = x0 + (20.4 if i == 0 else 1.2)                                  # a grinder with beans
+        m.block(gx - 1, -1.8, 10, gx + 1, 0.4, 13, "gunmetal", 0.5)
+        m.cylinder((gx, -0.7, 13), 0.7, 1.8, "z", "bark", r2=1.2)
+    m.soft = False
     L.add(m, 0.5, -3.5, 21, "lamp_amber")
+    L.pts[-1] = (0.5, -3.5, 18)
     L.finish(m, beacon=False)
     return m
 
 
 def build_kitchen_bar():
-    m, L = _kitchen()
-    for i, z in enumerate((13, 19)):
-        _shelf(m, -36, 36, z)
-        _face(m, -36, 36, z, z, "lamp_amber", j=5)
-        _bottles(m, -36, -12, z + 1, 20 + i)
-        _bottles(m, 12, 36, z + 1, 30 + i)
-    # the taps in the middle, over a keg
-    m.box(-9, -3, 10, 9, 2, 11, "gunmetal")
-    m.box(-8, -1, 17, 8, 1, 19, "gold")
-    for cx in (-6, -2, 2, 6):
-        m.box(cx - 0.5, -2, 14, cx + 0.5, -1, 18, "gold")
-        m.box(cx - 0.5, -2, 19, cx + 0.5, -1, 22, "red_dark")
-        m.box(cx - 1, -2.5, 11, cx + 1, -0.5, 13, "ochre")
-        K.vox(m, cx, -1.5, 13, "ivory")
-    for cx in (-24, 0, 24):
-        L.add(m, cx + 0.5, -1, 24, "lamp_amber")
+    """Lit shelves of bottles either side of a brass tap tower."""
+    m, L = _kitchen((2, 2, 1))
+    for (x0, x1) in ((-36, -11), (11, 36)):
+        m.box(x0, 2.4, 11, x1, 3, 26, "engine_halo")                        # a glowing back
+        m.box(x0, 2.2, 11, x0 + 0.6, 3, 26, "brass")
+        m.box(x1 - 0.6, 2.2, 11, x1, 3, 26, "brass")
+    for i, z in enumerate((12.4, 19)):
+        for (x0, x1, q) in ((-36, -11, 20), (11, 36, 30)):
+            _shelf(m, x0, x1, z)
+            m.box(x0 + 0.5, -0.3, z + 0.1, x1 - 0.5, 0, z + 0.4, "lamp_amber")
+            _bottles(m, x0, x1, z + 0.6, q + i)
+    m.block(-9.5, -3.2, 10, 9.5, 2, 10.8, "gunmetal", 0.4)
+    for x in np.arange(-9, 9, 1):
+        m.box(x, -3, 10.5, x + 0.5, -0.8, 11, "dark")
+    for x in (-6.5, 6.5):
+        m.cylinder((x, 0.4, 10.8), 1.1, 6.4, "z", "corv_gold")
+        m.cylinder((x, 0.4, 12), 1.4, 0.7, "z", "corv_gold2")
+    m.bar((-8.2, 0.4, 17.8), (8.2, 0.4, 17.8), 1.25, "corv_gold")
+    for x in (-8.4, 8.4):
+        m.dot(x, 0.4, 17.8, "corv_gold2", 1.5)
+    for k, cx in enumerate((-5, -1.7, 1.7, 5)):
+        m.bar((cx, -0.6, 17.2), (cx, -1.8, 16.6), 0.45, "brass")
+        m.bar((cx, -1.8, 16.6), (cx, -1.8, 15), 0.35, "brass")
+        m.bar((cx, -0.6, 18.6), (cx, -1.2, 21.6), 0.5, ("war_red", "atlas_green", "corv_navy", "umbra_violet")[k], r2=0.8)
+        m.dot(cx, -1.2, 22, "corv_gold", 0.6)
+        m.cylinder((cx, -1.8, 11), 0.9, 2.6, "z", "ochre")
+        m.cylinder((cx, -1.8, 13.4), 1.0, 0.8, "z", "ivory")
+        m.box(cx + 0.8, -2.2, 11.6, cx + 1.4, -1.5, 13, "helix_white2")
+    for x in np.arange(-8, 9, 1.8):                                         # glasses hang over the taps
+        m.bar((x, 1, 26.5), (x, 1, 25), 0.25, "bare_metal")
+        m.cylinder((x, 1, 23.6), 0.8, 1.5, "z", "steel", r2=0.5)
+    m.box(-9, 0.4, 26, 9, 1.6, 26.6, "wood_warm2")
+    m.block(-3, 1.6, 11, 3, 3, 15, "umbra_black", 0.6)
+    text(m, -2.2, 2.2, 12.4, 1.3, "umbra_seam", 9, 1.2)
+    for cx in (-24, 24):
+        L.add(m, cx + 0.5, -0.5, 26, "lamp_amber")
+    L.pts.append((0.5, -0.5, 17))
+    m.box(0, -1, 17, 1, 0, 18, "lamp_amber")
     L.finish(m, beacon=False)
     return m
 
@@ -490,6 +801,9 @@ MODELS = {
     "vx_sh_barber": build_barber,
     "vx_sh_barber_chair": build_barber_chair,
     "vx_sh_barber_pole": build_barber_pole,
+    "vx_sh_barber_pole_f1": lambda: build_barber_pole(1),
+    "vx_sh_barber_pole_f2": lambda: build_barber_pole(2),
+    "vx_sh_barber_pole_f3": lambda: build_barber_pole(3),
     "vx_sh_till": build_till,
     "vx_sh_rack_torso": build_rack_torso,
     "vx_sh_rack_legs": build_rack_legs,
@@ -500,6 +814,8 @@ MODELS = {
     "vx_sh_deli_lid": build_deli_lid,
     "vx_sh_kitchen_noodles": build_kitchen_noodles,
     "vx_sh_kitchen_grill": build_kitchen_grill,
+    "vx_sh_kitchen_grill_f1": lambda: build_kitchen_grill(1),
+    "vx_sh_kitchen_grill_f2": lambda: build_kitchen_grill(2),
     "vx_sh_kitchen_cafe": build_kitchen_cafe,
     "vx_sh_kitchen_bar": build_kitchen_bar,
 }

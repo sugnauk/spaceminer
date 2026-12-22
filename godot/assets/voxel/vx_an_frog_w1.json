@@ -1,0 +1,13 @@
+{
+ "name": "vx_an_frog_w1",
+ "voxel": 1.5,
+ "w": 38,
+ "h": 32,
+ "pad": 1,
+ "depth": 21,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5,
+ "true_shade": true
+}

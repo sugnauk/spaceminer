@@ -1,11 +1,13 @@
 {
  "name": "vx_ter_tree_0",
  "voxel": 1.5,
- "w": 38,
- "h": 38,
+ "w": 78,
+ "h": 78,
  "pad": 1,
- "depth": 46,
+ "depth": 83,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5,
+ "true_shade": true
 }

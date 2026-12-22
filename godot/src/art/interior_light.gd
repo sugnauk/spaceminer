@@ -45,9 +45,10 @@ const MOODS := {
 	# warmer (Angus: cosy everywhere): a warm key light, fill and ambient
 	"hangar": {"sun_col": Color(1.0, 0.9, 0.78), "sun_power": 0.55, "amb": Color(0.15, 0.13, 0.12),
 		"fill": Color(0.38, 0.33, 0.28), "rim": Color(1.0, 0.6, 0.3), "k": 1.25},
-	# your own ship: a dim cabin, warm lamps, cyan consoles
-	"ship": {"sun_col": Color(1.0, 0.84, 0.66), "sun_power": 0.4, "amb": Color(0.08, 0.1, 0.16),
-		"fill": Color(0.22, 0.27, 0.38), "rim": Color(1.0, 0.6, 0.3), "k": 1.05},
+	# your own ship: a dim cabin, warm lamps; the maker's lights are painted
+	# by stations/ship_layout.gd
+	"ship": {"sun_col": Color(1.0, 0.86, 0.7), "sun_power": 0.42, "amb": Color(0.1, 0.1, 0.13),
+		"fill": Color(0.27, 0.27, 0.32), "rim": Color(1.0, 0.62, 0.34), "k": 1.25},
 	# someone else's ship you board: cold, half-powered, emergency light
 	"boarded": {"sun_col": Color(0.85, 0.9, 1.0), "sun_power": 0.36, "amb": Color(0.08, 0.09, 0.13),
 		"fill": Color(0.2, 0.24, 0.32), "rim": Color(1.0, 0.45, 0.25), "k": 1.45},
@@ -158,6 +159,24 @@ class Map:
 				buf[i] += cr * f
 				buf[i + 1] += cg * f
 				buf[i + 2] += cb * f
+
+	## The same map again, to paint on without touching this one.
+	func copy() -> Map:
+		var m := Map.new(rect, cell)
+		m.buf = buf.duplicate()
+		return m
+
+	## Turn the light in a rect down to k of what it was: a deck under its own
+	## hull gets little of the hall's lamps.
+	func dim(r: Rect2, k: float):
+		var a := ((r.position - rect.position) / cell).round()
+		var b := ((r.end - rect.position) / cell).round()
+		for y in range(maxi(0, int(a.y)), mini(h, int(b.y))):
+			for x in range(maxi(0, int(a.x)), mini(w, int(b.x))):
+				var i := (y * w + x) * 3
+				buf[i] *= k
+				buf[i + 1] *= k
+				buf[i + 2] *= k
 
 	## Bake the painted light into a texture.
 	func texture() -> ImageTexture:

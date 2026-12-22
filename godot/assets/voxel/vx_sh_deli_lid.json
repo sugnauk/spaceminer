@@ -1,11 +1,12 @@
 {
  "name": "vx_sh_deli_lid",
  "voxel": 1.5,
- "w": 78,
- "h": 18,
+ "w": 154,
+ "h": 36,
  "pad": 1,
- "depth": 18,
+ "depth": 30,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

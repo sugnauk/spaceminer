@@ -1,7 +1,7 @@
 extends SceneTree
 ## Dev tool: several screenshots of the ship Sales Hall in one run.
 ##   xvfb-run godot --path godot -s res://tools/hall_tour.gd -- out_dir x:y [x:y ...]
-## x and y are tiles (the hall is 150 x 92). Add "bench" to print frame times.
+## x and y are tiles (the hall is 150 x 118). Add "bench" to print frame times.
 
 const SalesHall := preload("res://src/stations/sales_hall.gd")
 

@@ -5,6 +5,7 @@ extends Node2D
 ## art/voxel (godot/assets/voxel/<name>.png + .json).
 
 const SHADER := preload("res://shaders/voxel.gdshader")
+const Wardrobe := preload("res://src/art/wardrobe.gd")
 const VOXEL := 1.5
 const DIR := "res://assets/voxel/"
 const MAX_LIGHTS := 12
@@ -85,11 +86,13 @@ func _init(game = null):
 	material.set_shader_parameter("palette", load(DIR + "palette.png"))
 	# row 0: mineral colours and livery main colours; row 1: livery trim
 	# (the orange2 stripes; a darker shade of row 0 unless set_tint says);
-	# row 2: energy colours, with their heat in alpha (energy())
-	tints_img = Image.create(64, 3, false, Image.FORMAT_RGBA8)
+	# row 2: energy colours, with their heat in alpha (energy());
+	# rows 3 and 4: what people wear and their skin (wardrobe.gd)
+	tints_img = Image.create(64, 5, false, Image.FORMAT_RGBA8)
 	tints_img.fill(Color(0.9, 0.6, 0.2))
 	for i in range(64):
 		tints_img.set_pixel(i, 1, Color(0.9 * 0.74, 0.6 * 0.74, 0.2 * 0.74))
+	Wardrobe.fill(tints_img)
 	if g != null and g.db != null:
 		for i in range(mini(64, g.db.res_count)):
 			tints_img.set_pixel(i, 0, Color(g.db.res(i).color))
@@ -162,7 +165,10 @@ func put(name: String, pos: Vector2, angle: float, scale := 1.0, tint := Color(0
 	lift += float(s.get("base", 0)) * VOXEL * scale      # cropped model: its lowest slice is this high (heads.py)
 	var atlas: bool = s.get("volume_atlas", false)
 	if atlas:
-		tint.g = 1.0              # tells the shader the texture is a volume atlas
+		# tells the shader the texture is a volume atlas (and whether r is a
+		# wardrobe column)
+		if absf(tint.g - Wardrobe.WORN) > 0.01:
+			tint.g = 1.0
 	put_tex(s.tex, pos, angle, scale, tint, float(s.get("depth", 32)), lift, order, float(s.w) if atlas else -1.0, s.get("disc"))
 
 ## The shade a volume-atlas model throws on the flat deck it stands on: the
@@ -183,18 +189,26 @@ func shadow(name: String, pos: Vector2, angle: float, scale: float, order: float
 
 const SHADE_G := 254.0 / 255.0
 
+## map_w: a volume atlas's data map width; minus the side of a rock's map
+## (voxel_world.gd build_rock_image); -1 for a plain column map.
 func put_tex(t: Texture2D, pos: Vector2, angle: float, scale := 1.0, tint := Color(0, 0, 0, 1), zmax := 32.0, lift := 0.0, order = null, map_w := -1.0, disc = null):
 	if pos.y < gone_y:
 		return
 	var p := pos - Vector2(0, lift * view_tan)
 	queue.append([float(order) if order != null else pos.y, t, p, angle, scale, tint, zmax, map_w, disc])
 
+## A ready-made picture of a model (planets/flora.gd draws its plants once
+## each), in with the models by the same order. rect: where it goes, world
+## units; src: its texels in t; front: it may hide the player (xray_*).
+func put_picture(t: Texture2D, rect: Rect2, src: Rect2, order: float, front := false):
+	queue.append([order, t, rect, 0.0, 1.0, Color(1.0 if front else 0.0, 0, 0, 1), 0.0, -1.0, src])
+
 ## Ground pass: drawn before everything else, grouped by texture so quads
 ## that share a texture go out in one draw call. Used for rocks when zoomed
 ## out, where their exact overlap order cannot be seen.
 var ground: Array = []
-func put_ground(t: Texture2D, pos: Vector2, angle: float, tint: Color, zmax: float):
-	ground.append([t.get_rid().get_id(), t, pos, angle, 1.0, tint, zmax, -1.0, null])
+func put_ground(t: Texture2D, pos: Vector2, angle: float, tint: Color, zmax: float, scale := 1.0, map_w := -1.0):
+	ground.append([t.get_rid().get_id(), t, pos, angle, scale, tint, zmax, map_w, null])
 
 var drawn := 0              # voxel quads drawn last frame (dev stats)
 var switches := 0           # texture changes between them (each one is a new draw call)
@@ -217,12 +231,18 @@ func _flush():
 		if t != last:
 			switches += 1
 			last = t
-		var scale: float = q[4]
 		var tint: Color = q[5]
+		if q[2] is Rect2:
+			draw_set_transform(Vector2.ZERO)
+			draw_texture_rect_region(t, q[2], q[8], tint)
+			continue
+		var scale: float = q[4]
 		var zmax: float = minf(q[6], 255.0)
 		var ts := t.get_size()
 		if q[7] > 0.0:
 			ts.x = q[7]
+		elif q[7] < -1.0:
+			ts = Vector2(-q[7], -q[7])      # a rock: a second map follows its square one
 		var src := region(ts, zmax * view_tan, q[3])
 		if tint.g > 0.994 and tint.g < 0.998:
 			src = cast_region(ts, zmax, q[3])
@@ -366,6 +386,9 @@ class Baked extends Node2D:
 	## light instead of pixel-art banding and less grain, so a floor is one
 	## quiet HD surface under the characters and props.
 	var calm := false
+	## Last word on the bake's material (a floor lit by another light map than
+	## the live layer's, e.g. a ship's deck): called with it before each bake.
+	var tune := Callable()
 
 	func _init(live_vox: Node2D, r: Rect2, draw: Callable):
 		live = live_vox
@@ -400,6 +423,8 @@ class Baked extends Node2D:
 		vox.material.set_shader_parameter("xray_k", 0.0)   # a bake is never see-through
 		if calm:
 			calm_floor(vox.material)
+		if tune.is_valid():
+			tune.call(vox.material)
 		vp.size = Vector2i(ceili(rect.size.x * px.x), ceili(rect.size.y * px.y))
 		holder.scale = px
 		holder.position = -rect.position * px

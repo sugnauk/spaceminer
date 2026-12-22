@@ -239,6 +239,10 @@ const FOODS := {
 	"scrap_stew": {"name": "Rustbanner scrap stew", "price": 20, "stam": 75.0, "mins": 8.0, "local": true, "heal": 40.0},
 	"hive_jelly": {"name": "Vharr hive jelly", "price": 90, "stam": 100.0, "mins": 15.0, "local": true, "spd": 0.06},
 	"port_dumplings": {"name": "Free-port dumplings", "price": 35, "stam": 55.0, "mins": 14.0, "local": true, "dmg": 0.06},
+	# the Oruun kitchen (oruun_quarter.gd): long, gentle meals
+	"chime_bowl": {"name": "Chime-fruit bowl", "price": 45, "stam": 60.0, "mins": 25.0, "local": true, "spd": 0.05, "cut": 0.02},
+	"lownote_broth": {"name": "Low-note broth", "price": 55, "stam": 85.0, "mins": 25.0, "local": true, "cut": 0.05},
+	"sunroot_cakes": {"name": "Sunroot cakes", "price": 30, "stam": 50.0, "mins": 20.0, "local": true, "dmg": 0.05},
 	# v0.25: grown in your base's hydroponics garden, never sold
 	"greens": {"name": "Base-grown greens", "price": 0, "stam": 30.0, "mins": 15.0, "local": true},
 	# v0.26 galley meals: cooked from food packs (crafting.gd), never sold.
@@ -248,6 +252,9 @@ const FOODS := {
 	"habstew": {"name": "Hab stew", "price": 0, "stam": 100.0, "mins": 40.0, "local": true, "meal": true, "heal": 60.0, "cut": 0.10},
 	"navbreakfast": {"name": "Navigator's breakfast", "price": 0, "stam": 50.0, "mins": 35.0, "local": true, "meal": true, "spd": 0.15},
 	"brawler": {"name": "Brawler's feast", "price": 0, "stam": 100.0, "mins": 30.0, "local": true, "meal": true, "dmg": 0.15},
+	# ... from game meat (src/planets/hunting.gd)
+	"huntroast": {"name": "Hunter's roast", "price": 0, "stam": 100.0, "mins": 40.0, "local": true, "meal": true, "dmg": 0.12, "heal": 50.0},
+	"gamestew": {"name": "Trapper's stew", "price": 0, "stam": 90.0, "mins": 45.0, "local": true, "meal": true, "cut": 0.08, "spd": 0.06},
 }
 ## Shops stage 3: stamina on foot. Sprinting and dodge rolls spend it and
 ## it comes back on its own: to STAMINA_MAX and quickly while you're fed,

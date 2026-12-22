@@ -108,6 +108,7 @@ func build():
 			var from: Dictionary = depth.shops.marks(zone_floor(z))
 			build_shop(z)
 			depth.shops.settle(z, from)
+			staff(z, int(from.keepers))
 			depth.shops.build(z)
 	for f in range(FLOORS.size()):
 		bf = f
@@ -401,17 +402,19 @@ func _tend_floor():
 	# what stands high reaches up into the view from below it
 	var b := Vector2i(floori(see.end.x / c), floori((see.end.y - o + 60.0) / c))
 	var ahead := view_rect.grow(150.0)
+	var next := []                  # just out of sight: one a frame, after all that is in it
 	for y in range(a.y - 1, b.y + 2):
 		for x in range(a.x - 1, b.x + 2):
 			var k := Vector2i(x, y)
 			if shown.has(k):
 				continue
 			var r := Rect2(x * c, o + y * c, c, c)
-			var must: bool = x >= a.x and x <= b.x and y >= a.y and y <= b.y
-			if must or ahead.intersects(r):
+			if x >= a.x and x <= b.x and y >= a.y and y <= b.y:
 				_bake_piece(k, r)
-				if not must:
-					return
+			elif next.is_empty() and ahead.intersects(r):
+				next = [k, r]
+	if not next.is_empty():
+		_bake_piece(next[0], next[1])
 	for k in shown.keys():
 		if not view_rect.grow(KEEP).intersects(Rect2(k.x * c, o + k.y * c, c, c)):
 			shown[k].queue_free()

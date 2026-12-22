@@ -31,7 +31,7 @@ func stock(zone: String) -> Array:
 	return out
 
 func info(item: Dictionary) -> Dictionary:
-	var d := {"name": "", "desc": "", "price": 0.0, "lock": "", "owned": false, "model": "", "scale": 1.0, "verb": "Use"}
+	var d := {"name": "", "desc": "", "price": 0.0, "lock": "", "owned": false, "model": "", "scale": 1.0, "verb": "Use", "info_only": true, "no_brand": true}
 	match str(item.kind):
 		"war_table":
 			d.name = "War table"

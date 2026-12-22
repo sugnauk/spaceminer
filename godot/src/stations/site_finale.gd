@@ -139,7 +139,7 @@ static func spawn_marines(s):
 		var p: Vector2 = s.clear_spot(s.exit_p + Vector2(-36.0 + 36.0 * i, -T * 1.4))
 		var hp: float = s.g.roles.SQUAD_HP * 1.6
 		s.allies.append({"name": MARINES[i], "p": p, "hp": hp, "max_hp": hp, "face": -PI * 0.5, "walk": 0.0, "moving": false, "cool": 0.3 + 0.2 * i,
-			"to": p, "down": false, "slot": s.allies.size(), "marine": true})
+			"to": p, "down": false, "slot": s.allies.size(), "marine": true, "folk": s.Folk.armed("officer", i + 7, 6)})
 
 # -------------------------------------------------------------------- step
 
@@ -367,7 +367,7 @@ static func stage(s, n: int):
 	# the windows go
 	f.pull = PULL_T
 	s.breach.vac[s.goal_room] = true
-	s.layout.statics = s.layout.statics.filter(func(st): return str(st[0]) != "vx_int_ship_nose")
+	s.layout.statics = s.layout.statics.filter(func(st): return not s.ShipPlan.is_piece(str(st[0]), "nose"))
 	s.shake = 1.5
 	f.flash = 1.0
 	s.g.audio.play("break_big", Vector2.ZERO)

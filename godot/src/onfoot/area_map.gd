@@ -83,7 +83,7 @@ func kind_of(n: Node) -> String:
 		return "surface"
 	if path.ends_with("stations/derelict.gd"):
 		return "derelict"
-	if path.ends_with("stations/exchange.gd") or path.ends_with("stations/station_deck.gd"):
+	if path.ends_with("stations/exchange.gd") or path.ends_with("stations/station_deck.gd") or path.ends_with("stations/oruun_deck.gd"):
 		return "exchange"      # shares its map with the hangar below
 	if n.has_method("make_plan"):
 		return "deck"          # walks on tile grids: stations/deck_room.gd
@@ -201,6 +201,7 @@ func _station(n: Node, k: String) -> Dictionary:
 	var wi := int(o.get("wi", g.S.current))
 	var venue := "station:%d" % wi
 	var den: bool = str(o.get("style", "")) == "den"
+	var homes: Dictionary = load("res://src/stations/oruun_quarter.gd").floor_for(g, wi, bool(o.get("home", false)))
 	var c: Dictionary = {}
 	for key in _cache:
 		if key == venue:
@@ -216,7 +217,15 @@ func _station(n: Node, k: String) -> Dictionary:
 	# scene (what stands about blocks the way too)
 	var live: bool = k == "exchange"
 	if (c._up as Array).is_empty() or live and not c.get("_live", false):
-		c["_up"] = _exchange_floors(n if live else null) if den else [_station_deck(_chart(o, wi), n if live else null)]
+		var ups: bool = str(n.FLOORS[0].id) == "quarter" if live else false     # up the tower
+		if den:
+			c["_up"] = _exchange_floors(n if live else null, wi)
+		else:
+			c["_up"] = [_station_deck(_chart(o, wi), n if live and not ups else null)]
+			if not homes.is_empty():
+				var qf: Dictionary = _exchange_floors(n if ups else null, wi, [homes])[0]
+				qf.pois[0].merge({"to": "deck", "tos": ["deck"], "name": "Lift to the main deck"}, true)
+				c._up.append(qf)
 		c["_live"] = live
 	var floors: Array = []
 	if c.has("hangar"):
@@ -227,7 +236,7 @@ func _station(n: Node, k: String) -> Dictionary:
 	floors.append_array(c._up)
 	var label: String = str(o.get("label", ""))
 	return {"venue": venue, "floors": floors, "fog": false, "title": label if label != "" else "STATION", "deck": not den,
-		"sub": "Hangar and exchange: four floors joined by lifts" if den else "One deck, a street to every dock"}
+		"sub": "Hangar and exchange: %d floors joined by lifts" % c._up.size() if den else "One deck, a street to every dock"}
 
 ## The plan of the station you're docked at (station_deck.gd chart()).
 func _chart(o: Dictionary, wi: int) -> Dictionary:
@@ -241,7 +250,8 @@ func _chart(o: Dictionary, wi: int) -> Dictionary:
 		closed.append("hidden")
 	var ex = g.get("exchange")
 	var cls: String = str(o.get("dock_cls", ""))
-	return Deck.chart(Deck.shape_of(g, style, wi), Deck.dock_of(cls if cls != "" or ex == null else ex.my_class()), closed, str(rs.get("kit", "")))
+	return Deck.chart(Deck.shape_of(g, style, wi), Deck.dock_of(cls if cls != "" or ex == null else ex.my_class()), closed, str(rs.get("kit", "")),
+		not load("res://src/stations/oruun_quarter.gd").floor_for(g, wi, bool(o.get("home", false))).is_empty())
 
 ## A station's one deck: from its plan alone, or with what stands on it when
 ## you're up there (n).
@@ -287,10 +297,10 @@ func _shop_room(zd: Dictionary, sr: Rect2) -> Dictionary:
 
 ## The exchange's floors from its layout constants (exchange.gd). With the
 ## live scene its blockers are drawn too; without it, walls and railings.
-func _exchange_floors(n) -> Array:
+func _exchange_floors(n, wi: int, only := []) -> Array:
 	var Ex = load("res://src/stations/exchange.gd")   # load, not preload: start-up stays light
 	var out: Array = []
-	var FL: Array = Ex.FLOOR_PLAN
+	var FL: Array = only if not only.is_empty() else (n.FLOORS if n != null else Ex.floors_at(g, wi))
 	for f in range(FL.size()):
 		var fd: Dictionary = FL[f]
 		var o: float = float(f) * Ex.FSPAN * T
@@ -324,6 +334,12 @@ func _exchange_floors(n) -> Array:
 			var r0: int = Ex.ROW_N if zd.row == "n" else Ex.ROW_S
 			var sr := Rect2(float(zd.col) * T, o + r0 * T, Ex.SHOP_W * T, Ex.SHOP_D * T)
 			rooms.append(_shop_room(zd, sr))
+		if str(fd.id) == "quarter":
+			var Q = load("res://src/stations/oruun_quarter.gd")
+			for k in Q.PLACES:
+				var pl: Dictionary = Q.PLACES[k]
+				rooms.append({"r": Rect2(float(pl.r[0]) * T, o + float(pl.r[1]) * T, float(pl.r[2]) * T, float(pl.r[3]) * T), "name": str(pl.name), "sub": str(pl.sub), "col": Q.LILAC, "id": k,
+					"entry": Vector2(float(pl.entry[0]) * T, o + float(pl.entry[1]) * T)})
 		var pois: Array = []
 		var dests: Array = []
 		if f == 0:

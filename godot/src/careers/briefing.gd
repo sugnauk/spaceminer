@@ -352,7 +352,8 @@ const FOOT_POOLS := {
 	"escort": ["vip", "unhurt"], "assassin": ["fast", "unhurt"],
 }
 ## Surface jobs (a landing site, m.site_key) pick from these.
-const SURFACE_POOLS := {"clear": ["fast", "unhurt"], "bounty": ["unhurt", "sweep"], "rescue": ["fast", "unhurt"], "salvage": ["fast", "unhurt", "sweep"]}
+const SURFACE_POOLS := {"clear": ["fast", "unhurt"], "bounty": ["unhurt", "sweep"], "rescue": ["fast", "unhurt"], "salvage": ["fast", "unhurt", "sweep"],
+	"hunt": ["fast", "unhurt"]}
 const FOOT_TEXT := {
 	"fast": "Bonus: finish inside %d min on site", "unhurt": "Bonus: keep your health above half",
 	"sweep": "Bonus: take down every hostile", "vip": "Bonus: keep the engineer above half health",

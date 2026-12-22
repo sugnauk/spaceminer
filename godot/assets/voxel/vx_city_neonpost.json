@@ -1,18 +1,20 @@
 {
  "name": "vx_city_neonpost",
  "voxel": 1.5,
- "w": 12,
- "h": 12,
+ "w": 26,
+ "h": 26,
  "pad": 1,
- "depth": 40,
+ "depth": 79,
  "volume_atlas": true,
  "anchors": {
   "lights": [
    [
     0.0,
-    0.0
+    2.25
    ]
   ]
  },
- "parts": {}
+ "parts": {},
+ "fine": 0.5,
+ "true_shade": true
 }

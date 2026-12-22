@@ -43,6 +43,17 @@ const LOOT := {
 	"meds": {"name": "Med supplies", "size": 1, "stack": 5, "value": 110.0, "col": "#ff8a8a"},
 	"relic": {"name": "Relic shard", "size": 1, "stack": 3, "value": 1200.0, "col": "#ffcf4a"},
 	"husk": {"name": "Husk gland", "size": 1, "stack": 6, "value": 260.0, "col": "#ff5a4a"},
+	# from the animals you hunt (src/planets/hunting.gd): for the crafting
+	# bench and the galley (tools/content.py HUNT_VALUE keeps the same values)
+	"hide": {"name": "Animal hide", "size": 1, "stack": 5, "value": 60.0, "col": "#c58a52", "icon": "hide"},
+	"pelt": {"name": "Thick pelt", "size": 1, "stack": 5, "value": 110.0, "col": "#e0cfae", "icon": "hide"},
+	"chitin": {"name": "Chitin plate", "size": 1, "stack": 5, "value": 90.0, "col": "#7f93a8", "icon": "shield"},
+	"horn": {"name": "Horn and fang", "size": 1, "stack": 6, "value": 80.0, "col": "#f0e6cc", "icon": "horn"},
+	"gland": {"name": "Bio gland", "size": 1, "stack": 6, "value": 120.0, "col": "#8fe07a", "icon": "drop"},
+	"meat": {"name": "Game meat", "size": 1, "stack": 6, "value": 25.0, "col": "#d9705a", "icon": "meat"},
+	"prime": {"name": "Prime hide", "size": 2, "stack": 2, "value": 420.0, "col": "#ffcf4a", "icon": "hide"},
+	"lumen": {"name": "Luminous organ", "size": 1, "stack": 3, "value": 600.0, "col": "#6ae8ff", "icon": "gem"},
+	"trophy": {"name": "Alpha trophy", "size": 2, "stack": 1, "value": 1500.0, "col": "#ffb347", "icon": "horn"},
 }
 ## Slots a suit piece takes in the pack.
 const PIECE_SIZE := {"helmet": 2, "torso": 4, "legs": 3, "pack": 3}

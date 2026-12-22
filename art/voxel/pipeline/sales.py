@@ -9,14 +9,14 @@ Run from the repo root:
 Same grid as interior.py: a floor tile is 16 x 16 voxels, x = east, +y voxel
 = NORTH, z = up; the camera sees top and SOUTH (-y) faces. "orange" and
 "orange2" take the maker's colour. Makers (MAKERS): optimus, atlas, corvane,
-wartech, helix, umbra.
+wartech, helix, umbra, tidewright, halcyon.
 
 | Model | Size | What |
 |---|---|---|
 | vx_sl_floor_<maker>, _v2 | 48x48x4 | a maker's floor (3 x 3 tiles) |
 | vx_sl_edge_<maker> | 48x16x4 | its border strip (3 x 1 tiles) |
 | vx_sl_wall_<maker> | 48x5x13 | low back wall |
-| vx_sl_sign_<maker> | 124x12x50 | back wall with emblem and name |
+| vx_sl_sign_<maker> | 124x12x50 (wider for a long name) | back wall with emblem and name |
 | vx_sl_crest_<maker> | 32x5x34 | hanging emblem (lounges) |
 | vx_sl_show_<maker> | 48x32x40 | the maker's own showpiece |
 | vx_sl_step | 18x14x5 | outer step of a ship's stand (one block of the ring) |
@@ -59,11 +59,16 @@ MAKERS = {
     "wartech": ("war_gun", "war_gun2", "war_red", "lamp_red", "lamp_red_dim", "vharr_ring"),
     "helix": ("helix_white2", "steel2", "helix_cyan", "cyan", "cyan_dim", "concord_ring"),
     "umbra": ("umbra_black", "umbra_black2", "umbra_violet", "umbra_seam", "umbra_violet", "umbra_seam"),
+    "tidewright": ("teal2", "gunmetal2", "copper", "lamp_amber", "window_dim", "fire_white"),
+    "halcyon": ("red2", "bark2", "brass", "lamp_amber", "window_dim", "fire_yellow"),
 }
 
 FONT = {       # 5 x 7, rows from the top
     "A": ".###. #...# #...# ##### #...# #...# #...#",
     "C": ".#### #.... #.... #.... #.... #.... .####",
+    "D": "####. #...# #...# #...# #...# #...# ####.",
+    "G": ".#### #.... #.... #.### #...# #...# .####",
+    "Y": "#...# #...# .#.#. ..#.. ..#.. ..#.. ..#..",
     "E": "##### #.... #.... ####. #.... #.... #####",
     "H": "#...# #...# #...# ##### #...# #...# #...#",
     "B": "####. #...# #...# ####. #...# #...# ####.",
@@ -96,6 +101,12 @@ EMBLEMS = {
               "....##..##....", "..##########..", "..##......##..", "..##########..", "....##..##....", ".....####.....", "......##......"],
     "umbra": ["..............", ".....####.....", "...########...", "..###....###..", ".##...##...##.", "##...####...##", "#...######...#",
               "#...######...#", "##...####...##", ".##...##...##.", "..###....###..", "...########...", ".....####.....", ".............."],
+    # a stocked anchor over a wave
+    "tidewright": ["......##......", ".....#..#.....", "......##......", "..##########..", "......##......", "......##......", "#.....##.....#",
+                   "##....##....##", "###...##...###", ".###..##..###.", "..####..####..", "....######....", "##....##....##", "..####..####.."],
+    # a kingfisher, wings up, over the sun
+    "halcyon": ["##..........##", ".###......###.", ".####....####.", "..####..####..", "..##########..", "...########...", "....######....",
+                ".....####.....", "......##......", "....##..##....", "..##......##..", "..#...##...#..", ".....####.....", "......##......"],
 }
 
 
@@ -201,6 +212,31 @@ def _floor(who, v):
             c = min(range(len(pts)), key=lambda i: abs(pts[i][0]) + abs(pts[i][1]))
             edge = (near == c) & ((s[1] - s[0]) < 3.2) & ((s[1] - s[0]) >= 1.1)
             top[edge] = M["cyan_dim"]
+    elif who == "tidewright":                  # a slipway: wet iron plate, copper and teal tide lines
+        top[:] = M["gunmetal2"]
+        top[((fx // 24 + fy // 12) % 2 == 0)] = M["floor3"]
+        wave = fy + 2.2 * np.sin(fx * math.tau / 24)
+        top[np.abs((wave % 24) - 8) < 1.0] = M["teal2"]
+        top[np.abs((wave % 24) - 10.5) < 0.5] = M["copper"]
+        top[(fx % 24 == 0)] = M["dark"]
+        if v:                                  # a round bilge grate
+            r = np.hypot(X, Y)
+            top[r < 11] = M["dark"]
+            top[(r < 9) & (fx % 3 == 0)] = M["steel2"]
+            top[np.abs(r - 10.4) < 0.8] = M["copper"]
+    elif who == "halcyon":                     # herringbone parquet, a brass-edged crimson square let in
+        u, w = fx + fy, fx - fy
+        a = (u // 8) % 2 == 0
+        n = np.where(a, w // 4, w // 4 + 7) + u // 8 * 3
+        top[:] = M["bark"]
+        top[n % 3 == 0] = M["bark2"]
+        top[np.where(a, w % 4 == 0, False) | (u % 8 == 0)] = M["ter_soil"]
+        if v:
+            d = np.maximum(np.abs(X), np.abs(Y))
+            top[d < 15] = M["red2"]
+            top[np.abs(d - 14.5) < 0.6] = M["brass"]
+            lz = np.abs(X) + np.abs(Y)
+            top[np.abs(lz - 8.5) < 0.6] = M["brass"]
     else:                                      # black slats, a violet line of light sunk between
         top[:] = M["umbra_black"]
         top[fx % 8 < 1] = M["umbra_black2"]
@@ -255,6 +291,13 @@ def build_wall(who):
         elif who == "wartech":
             for i in range(9):
                 KI.face_cells(m, x + 4 + i, x + 5 + i, 3 + i // 3, 6 + i // 3, trim if i % 4 < 2 else dark, j=face)
+        elif who == "tidewright":              # a brass-rimmed porthole between ribs
+            KI.face_cells(m, x + 6, x + 12, 3, 8, trim, j=face)
+            KI.face_cells(m, x + 5, x + 13, 4, 7, trim, j=face)
+            KI.face_cells(m, x + 7, x + 11, 4, 7, dim, j=face)
+        elif who == "halcyon":                 # panelling framed in brass
+            KI.face_cells(m, x + 4, x + 14, 3, 8, trim, j=face)
+            KI.face_cells(m, x + 5, x + 13, 4, 7, body, j=face)
         elif who == "umbra":
             KI.face_cells(m, x + 8, x + 9, 3, 8, glow, j=face)
         else:
@@ -268,34 +311,37 @@ def build_sign(who):
     """The emblem on its own raised block, the name in raised letters beside
     it, lamps along the top washing down the face."""
     body, dark, trim, glow, dim, let = MAKERS[who]
-    m = V.Model(124, 12, 50)
-    m.box(-62, -2, 0, 62, 5, 32, body)
-    m.box(-62, -4, 0, 62, 5, 4, dark)
-    m.box(-62, -3, 30, 62, 5, 34, dark)
-    m.paint_top(K.rect_mask(m, -62, -3, 62, -2), trim)
-    KI.face_cells(m, -60, 60, 1, 2, dim, j=K.idx(m, 0, -3.5)[1])
-    face = K.idx(m, 0, -1.5)[1]
-    m.g[34:122, face, 7:27] = M[dark]                                         # the name's panel
-    for x in (-62, 60):
-        m.box(x, -4, 0, x + 2, 5, 36, dark)
-        vox(m, x + 0.5, -4, 33, glow)
     name = who.upper()
     w = text_w(name)
-    text(m, name, 16 - w // 2, 25, face - 1, let)
-    text(m, name, 16 - w // 2, 25, face, let)
-    KI.face_cells(m, 16 - w // 2, 16 + w // 2, 8, 9, dim, j=face - 1)
+    more = (max(0, w - 82) + 1) // 2                    # a long name widens the sign both ways
+    B = 62 + more
+    L, N = -more, 16                                    # the emblem moves out, the name grows round its middle
+    m = V.Model(2 * B, 12, 50)
+    m.box(-B, -2, 0, B, 5, 32, body)
+    m.box(-B, -4, 0, B, 5, 4, dark)
+    m.box(-B, -3, 30, B, 5, 34, dark)
+    m.paint_top(K.rect_mask(m, -B, -3, B, -2), trim)
+    KI.face_cells(m, -B + 2, B - 2, 1, 2, dim, j=K.idx(m, 0, -3.5)[1])
+    face = K.idx(m, 0, -1.5)[1]
+    m.g[34:2 * B - 2, face, 7:27] = M[dark]                                         # the name's panel
+    for x in (-B, B - 2):
+        m.box(x, -4, 0, x + 2, 5, 36, dark)
+        vox(m, x + 0.5, -4, 33, glow)
+    text(m, name, N - w // 2, 25, face - 1, let)
+    text(m, name, N - w // 2, 25, face, let)
+    KI.face_cells(m, N - w // 2, N + w // 2, 8, 9, dim, j=face - 1)
     # emblem block
-    m.box(-60, -3, 0, -24, 6, 44, dark)
-    m.box(-58, -4, 4, -26, 5, 42, body)
+    m.box(L - 60, -3, 0, L - 24, 6, 44, dark)
+    m.box(L - 58, -4, 4, L - 26, 5, 42, body)
     for z in (4, 41):
-        m.box(-59, -5, z, -25, 0, z + 1, trim)
-    for x in (-59, -26):
+        m.box(L - 59, -5, z, L - 25, 0, z + 1, trim)
+    for x in (L - 59, L - 26):
         m.box(x, -5, 4, x + 1, 0, 42, trim)
-    emblem(m, who, -42, 9, K.idx(m, 0, -4.5)[1], let)
-    emblem(m, who, -42, 9, K.idx(m, 0, -3.5)[1], let)
-    m.box(-54, -3, 44, -30, 3, 46, "gunmetal2")
+    emblem(m, who, L - 42, 9, K.idx(m, 0, -4.5)[1], let)
+    emblem(m, who, L - 42, 9, K.idx(m, 0, -3.5)[1], let)
+    m.box(L - 54, -3, 44, L - 30, 3, 46, "gunmetal2")
     # hooded lamps over the name
-    for x in range(-16, 58, 18):
+    for x in range(-16 - more, 58 + more, 18):
         m.box(x, -5, 34, x + 6, 2, 37, "gunmetal2")
         m.box(x + 1, -5, 34, x + 5, -3, 35, glow if who != "umbra" else "umbra_seam")
     return KR.finish(m, seed=8, dapple=0.06, light=0.3)
@@ -416,6 +462,55 @@ def build_show(who):
         for x in (-20, 17):
             m.box(x, -10, 4, x + 4, 2, 13, "helix_white2")
             KI.face_paint(m, x, x + 4, 7, 11, "cyan_dim")
+    elif who == "tidewright":                  # a great copper-banded anchor, its chain down to a winch
+        m.box(-22, -12, 4, -6, 2, 6, "wood_warm")
+        m.cylinder((-20, -5, 12), 5, 12, "x", "copper")
+        m.cylinder((-19, -5, 12), 6, 1.5, "x", "gunmetal2")
+        m.cylinder((-10, -5, 12), 6, 1.5, "x", "gunmetal2")
+        m.box(-21, -8, 4, -20, -2, 13, "gunmetal2")
+        m.box(-8, -8, 4, -7, -2, 13, "gunmetal2")
+        m.box(8.5, 1, 9, 12.5, 5, 35, "teal2")
+        for z in (12, 20, 28):
+            m.box(8, 0.5, z, 13, 5.5, z + 2, "copper")
+        m.box(1, 2, 30, 20, 4, 32.5, "gunmetal2")
+        for x in (0, 19):
+            m.ellipsoid((x + 1, 3, 31), (2, 2, 2), "copper")
+        for a in np.linspace(math.pi, math.tau, 60):      # the arms, and a fluke at each end
+            m.ellipsoid((10.5 + 11 * math.cos(a), 3, 17 + 11 * math.sin(a)), (1.8, 1.8, 1.8), "teal2")
+        for s in (-1, 1):
+            for k in range(6):
+                m.box(10.5 + s * 11 - 3 + k * 0.5, 1.5, 16 + k, 10.5 + s * 11 + 3 - k * 0.5, 4.5, 17 + k, "copper")
+        for a in np.linspace(0, math.tau, 60):
+            m.ellipsoid((10.5 + 3 * math.cos(a), 3, 38 - 1 + 3 * math.sin(a)), (0.9, 0.9, 0.9), "steel2")
+        for k in range(26):                     # chain, sagging from the ring to the drum
+            u = k / 25
+            x, y = 9 - 24 * u, 2 - 7 * u
+            z = 36 * (1 - u) + 17 * u - 14 * math.sin(math.pi * u)
+            m.box(x - 1, y - (1 if k % 2 else 0.5), z - 0.5, x + 1, y + (1 if k % 2 else 0.5), z + 0.9, "steel2" if k % 2 else "steel")
+        m.cylinder((-14, 9, 4), 4, 10, "z", "wood_warm2")
+        for z in (5, 11):
+            m.cylinder((-14, 9, z), 4.4, 1, "z", "copper")
+    elif who == "halcyon":                     # a brass telescope on its tripod, trunks packed for the voyage
+        for a in (0.3, 2.4, 4.5):
+            line3(m, (4, 0, 21), (4 + 10 * math.cos(a), 9 * math.sin(a), 4), "bark")
+            line3(m, (4.8, 0, 21), (4.8 + 10 * math.cos(a), 9 * math.sin(a), 4), "bark2")
+        m.cylinder((4.5, 0, 19), 2, 5, "z", "brass")
+        for k in range(60):
+            u = k / 59
+            r = 2.0 if u < 0.3 else 2.8 if u < 0.65 else 3.6
+            c = "brass" if (u < 0.3 or abs(u - 0.3) < 0.03 or abs(u - 0.65) < 0.03 or u > 0.96) else "red2"
+            m.ellipsoid((-9 + 28 * u, 0, 21 + 15 * u), (r, r, r), c)
+        m.ellipsoid((20, 0, 36.5), (2.4, 2.4, 2.4), "glass")
+        m.box(-22, -2, 4, -8, 10, 14, "red2")
+        m.box(-22, -2, 14, -8, 10, 15, "bark2")
+        m.box(-20, 0, 15, -10, 8, 21, "ivory")
+        for x in (-19, -12):
+            m.box(x, -2.6, 4, x + 1.5, 10, 15.5, "brass")
+        m.box(-15.5, -2.8, 11, -14, -2, 13, "brass")
+        m.box(-17, -0.8, 17, -13, 0, 18, "brass")
+        m.ellipsoid((-15, -10, 8), (4, 4, 4), "blue2")                 # a globe
+        for a in np.linspace(0, math.tau, 70):
+            vox(m, -15 + 4.8 * math.cos(a), -10, 8 + 4.8 * math.sin(a), "brass")
     else:                                      # a black monolith split by an eye of light
         for z in range(4, 40):
             w = 11 - 0.16 * z

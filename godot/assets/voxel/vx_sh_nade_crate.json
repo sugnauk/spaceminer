@@ -1,10 +1,10 @@
 {
  "name": "vx_sh_nade_crate",
  "voxel": 1.5,
- "w": 14,
- "h": 10,
+ "w": 26,
+ "h": 20,
  "pad": 1,
- "depth": 8,
+ "depth": 18,
  "volume_atlas": true,
  "anchors": {
   "lights": [
@@ -14,5 +14,6 @@
    ]
   ]
  },
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

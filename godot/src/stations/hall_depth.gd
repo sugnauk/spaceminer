@@ -47,6 +47,7 @@ func _isles(f: int) -> Array:
 	var T: float = room.T
 	var ais: Array = room.aisles(f)
 	var out: Array = []
+	var bands: Array = [[14, 25]] if room.is_quarter(f) else [[14, 19], [20, 25]]
 	for i in range(1, ais.size() - 1):
 		var x0 := -1
 		var x1 := -1
@@ -56,7 +57,7 @@ func _isles(f: int) -> Array:
 				x1 = x + 1
 		if x0 < 0:
 			continue
-		for rows in [[14, 19], [20, 25]]:
+		for rows in bands:
 			out.append(Rect2(x0 * T, room.oy(f) + rows[0] * T, (x1 - x0) * T, (rows[1] - rows[0]) * T))
 	return out
 
@@ -97,6 +98,8 @@ func _terraces(f: int):
 
 ## Is this atrium tile a grated channel (the lane between two terraces)?
 func channel(f: int, x: int, y: int) -> bool:
+	if room.is_quarter(f):
+		return room.quarter.stream(x, y)
 	if y != 19:
 		return false
 	var px: float = (x + 0.5) * room.T
@@ -111,6 +114,8 @@ func _columns(f: int):
 	for r: Rect2 in isles[f]:
 		if int(round((r.position.y - room.oy(f)) / T)) != 14:
 			continue
+		if room.is_quarter(f) and r.size.x < 10.0 * T:
+			continue          # the kitchen and the workshop stand against its back edge
 		var c := Vector2(r.get_center().x, r.position.y + 11.0)
 		if r.size.x < SPAN * 2.0 + 12.0:
 			room.add_prop("vx_int_dp_column", c, room.HALL_SLOT, 0.0, Vector2(20, 14))
@@ -218,6 +223,9 @@ func _blob(ci: CanvasItem, p: Vector2, r: float, a: float):
 ## Light drifting along the channels and playing round the centrepieces.
 func draw_flow(ci: CanvasItem):
 	var f: int = room.fl
+	if room.is_quarter(f):
+		room.quarter.draw_flow(ci, room.pool_tex)
+		return
 	for i in range(isles[f].size()):
 		var r: Rect2 = isles[f][i]
 		if i % 2 == 1:

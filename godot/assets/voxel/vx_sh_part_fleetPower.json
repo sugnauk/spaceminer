@@ -1,11 +1,12 @@
 {
  "name": "vx_sh_part_fleetPower",
  "voxel": 1.5,
- "w": 18,
- "h": 14,
+ "w": 36,
+ "h": 28,
  "pad": 1,
- "depth": 12,
+ "depth": 22,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

@@ -144,6 +144,9 @@ func _init(game, r):
 	# the sales hall doors
 	if room.has_hall():
 		add_extra("SHIP SALES HALL", "Every hull · walk in", Color("#1fa89a"), room.gate_point() - Vector2(0, 1.4 * room.T), room.DECK_Z + 70.0 * room.V, 0)
+	if room.get("quarter") != null:
+		for s in room.quarter.signs:
+			add_extra(s[0], s[1], s[2], s[3], s[4], room.quarter.f)
 	banner = UI.title_lbl("", 16, Color("#ffcf8a"))
 	banner.add_theme_font_override("font", UI.ui_caps)
 	glow(banner, Color("#ffb347"), 10)

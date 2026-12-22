@@ -56,6 +56,7 @@ const FIXERS := ["Orrin Vale", "Celia Marsh-Ko", "Dorian Pike", "Halvard Crane",
 ## needs ELITE_NEED Veteran (tier 4) jobs finished. What a tier means in the
 ## fight itself is derelict.gd's and surface.gd's tier table.
 const Tiers := preload("res://src/careers/tiers.gd")
+const Hunting := preload("res://src/planets/hunting.gd")
 const PAY_TIER := [0, 0, 1, 2, 3, 4]
 const MINUTES := [0.0, 6.0, 8.0, 10.0, 13.0, 18.0]
 const MAX_PAY := 400000.0       # top of the late-game band (issue #91)
@@ -74,6 +75,8 @@ const SURFACE_TYPES := {
 	"bounty": {"name": "Ground bounty", "desc": "%s is holed up with %s at %s on %s. Land and take them down.", "kinds": ["camp", "bunker"], "pay": 1.3},
 	"rescue": {"name": "Crash rescue", "desc": "Survivors are trapped at %s on %s, with %s closing in. Walk them back to your ship.", "kinds": ["crash"], "pay": 1.15},
 	"salvage": {"name": "Salvage the crash", "desc": "The owners want the black box and two parts cut from the wreck at %s on %s. %s are picking it over.", "kinds": ["crash"], "pay": 1.1},
+	# the animals of the place (src/planets/hunting.gd); the terms are in m.hunt
+	"hunt": {"name": "Hunt", "desc": "", "kinds": ["camp", "crash", "ore", "cave"], "pay": 1.0},
 }
 ## Share of surface jobs at each kind of site that go in at night.
 const NIGHT_ODDS := {"bunker": 1.0, "camp": 0.5, "ore": 0.5, "cave": 0.4, "crash": 0.4}
@@ -294,6 +297,14 @@ func surface_offer() -> Dictionary:
 		"reward": surface_pay(tier, float(td.pay)), "seed": rng.randi(), "site": str(site.name), "site_key": str(site.key),
 		"name": "%s: %s" % [str(td.name), str(site.name)]}
 	match ty:
+		"hunt":
+			var hr := RandomNumberGenerator.new()
+			hr.seed = int(m.seed) ^ 0x4a6e
+			m.hunt = Hunting.terms_for(site, tier, hr)
+			if (m.hunt as Dictionary).is_empty():
+				return {}
+			m.desc = Hunting.brief(m.hunt, str(site.name), body, g.loadout.item_name(str(m.hunt.get("item", ""))))
+			m.name = "Hunt: %s" % (str(m.hunt.name) if m.hunt.mode == "alpha" else str(site.name))
 		"clear":
 			m.desc = str(td.desc) % [fname, str(site.name), body]
 		"bounty":

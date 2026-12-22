@@ -1,18 +1,19 @@
 {
  "name": "vx_city_vent",
  "voxel": 1.5,
- "w": 42,
- "h": 26,
+ "w": 86,
+ "h": 54,
  "pad": 1,
- "depth": 14,
+ "depth": 28,
  "volume_atlas": true,
  "anchors": {
   "lights": [
    [
-    18.0,
-    12.0
+    25.5,
+    12.75
    ]
   ]
  },
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

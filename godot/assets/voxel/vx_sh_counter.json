@@ -1,10 +1,10 @@
 {
  "name": "vx_sh_counter",
  "voxel": 1.5,
- "w": 36,
- "h": 14,
+ "w": 70,
+ "h": 26,
  "pad": 1,
- "depth": 10,
+ "depth": 23,
  "volume_atlas": true,
  "anchors": {
   "lights": [
@@ -14,5 +14,6 @@
    ]
   ]
  },
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }
