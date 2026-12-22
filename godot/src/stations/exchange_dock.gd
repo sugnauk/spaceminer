@@ -793,6 +793,7 @@ func _unmount():
 		node.queue_free()
 		node = null
 	g.paused = paused_before
+	veil.queue_redraw()        # nothing of the inside stays on screen (mother_siege.gd draw_veil)
 	g.visible = true
 	g.ui.visible = true
 	_park()
