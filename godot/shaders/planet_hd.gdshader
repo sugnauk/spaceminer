@@ -287,7 +287,7 @@ void fragment() {
 		outc = vec4(ac * (1.0 + exp(-h * 9.0) * 0.6), g * 0.85 * side * min(atmo, 1.0));
 	}
 	bool vox = voxel_on > 0.5 && ready > 0.5;   // a gas giant's blocks are its cloud decks
-	float vamp = kind == 3 ? vox_amp * 0.4 : vox_amp;
+	float vamp = kind == 3 ? 0.0 : vox_amp;
 	// planet radius in screen pixels. Close in (the planet under your ship at
 	// play zoom), full relief would stand hundreds of pixels tall at the limb
 	// and the march could not cross it, so relief is capped in pixels
@@ -328,7 +328,18 @@ void fragment() {
 			nblk = nb_;
 			float nf = nb_ * 1.5;                 // columns per cube face edge
 			float hl = clamp(log2(max(F / nf, 1.0)), 0.0, 6.0);
-			int kind_hit = vox_march(to_planet(ot, ang), to_planet(dt, ang), nf, vamp, hl, cdir, fnp, hpp, vf2, vhk);
+			// a gas giant has no ground to stand up: its blocks are laid on the
+			// smooth sphere and only its light has relief, so nothing is marched
+			int kind_hit = 0;
+			if (kind == 3) {
+				vec2 guv;
+				hpp = s;
+				cdir = col_dir(col_id(s, nf, vf2, guv), nf);
+				fnp = cdir;
+				kind_hit = r <= 1.0 + aa ? 1 : 0;
+			} else {
+				kind_hit = vox_march(to_planet(ot, ang), to_planet(dt, ang), nf, vamp, hl, cdir, fnp, hpp, vf2, vhk);
+			}
 			vhit = kind_hit > 0;
 			bool fell_back = kind_hit == 4;   // no shadow: it sits under the block tops
 			kind_hit = min(kind_hit, 3);
@@ -372,7 +383,7 @@ void fragment() {
 			// a block top leans with the slope it stands on, so ranges and
 			// valleys catch the light as whole shapes and not only at the steps
 			vec3 slope = to_view(normalize(textureLod(nrm, auv, lod + 0.7).xyz * 2.0 - 1.0), ang);
-			nb = vside > 0.5 && kind != 3 ? vfn : normalize(mix(vfn, slope, 0.8));
+			nb = vside > 0.5 ? vfn : normalize(mix(vfn, slope, 0.8));
 			// hollows sit in shade and crests stand clear: height against the
 			// ground around it
 			float about = textureLod(misc, auv, lod + 3.0).a;
@@ -394,9 +405,6 @@ void fragment() {
 			if (vside > 0.5) {
 				float grey = dot(col, vec3(0.3, 0.5, 0.2));
 				vec3 cut = kind == 0 ? vec3(grey) * vec3(1.35, 1.02, 0.74) : (kind == 2 ? vec3(0.25, 0.55, 0.78) : col * 0.8);
-				if (kind == 3) {
-					cut = col * 1.04;       // cloud: soft edges, no dark banks
-				}
 				col = mix(col, cut, 0.55) * (vf2.y > 0.8 ? 1.2 : 0.95);
 			}
 			// cities show by day as well: pale streets and roofs
@@ -542,7 +550,7 @@ void fragment() {
 		float day = smoothstep(-0.2, 0.45, ndl_s);
 		lit = mix(lit, rim.rgb * mix(0.25, 1.0, day), clamp(limb * (0.15 + 0.6 * day) * atmo, 0.0, 0.8));
 		lit += rim.rgb * pow(1.0 - nv.z, 5.0) * day * 0.35 * atmo * (vox ? 0.35 : 1.0);
-		float body_a = vox ? (vhit ? 1.0 : 0.0) : 1.0 - smoothstep(1.0 - aa, 1.0 + aa, r);
+		float body_a = vox && kind != 3 ? (vhit ? 1.0 : 0.0) : 1.0 - smoothstep(1.0 - aa, 1.0 + aa, r);
 		body_a *= ready;
 		float oa = outc.a * (1.0 - body_a);
 		float ta = body_a + oa;
