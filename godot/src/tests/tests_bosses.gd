@@ -15,7 +15,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_boss_table, test_boss_contracts, test_boss_drops, test_boss_sites, test_boss_landing, test_not_for_sale]
+	return [test_boss_table, test_boss_contracts, test_boss_drops, test_boss_sites, test_boss_landing, test_not_for_sale, test_collection]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -202,3 +202,70 @@ func test_not_for_sale():
 	room.leave()
 	g.ground.abandon()
 	ok(range(40).all(func(_i): return not Bosses.earned_gun(str(g.crafting.bp(g.crafting.roll("vault", 5, 1.0)).get("gun", "")))), "no vault has their blueprints")
+
+## The armoury as a collection (stations/armoury_wall.gd, home_base.gd): every
+## gun and suit has one place, none is empty, and the bosses' stand apart.
+func test_collection():
+	var AW = load("res://src/stations/armoury_wall.gd")
+	var hm = g.home
+	var named: Array = Bosses.TABLE.values().map(func(b): return str(b.gun))
+	var bad: Array = []
+	for walls in range(1, 5):
+		for n in range(walls * 4 + 1):
+			for rare in range(n + 1):
+				var guns: Array = []
+				for i in range(n):
+					guns.append({"key": named[i % named.size()] if i < rare else "rifle", "r": 1})
+				var got: Dictionary = AW.arrange(guns, walls)
+				var seen: Array = []
+				for l in got.boards + got.walls:
+					seen.append_array(l)
+					if l.size() > 4:
+						bad.append("crowded %d/%d/%d" % [walls, n, rare])
+				seen.sort()
+				if seen != range(n) or got.boards.size() - 1 + got.walls.size() != walls:
+					bad.append("%d walls, %d guns, %d named" % [walls, n, rare])
+	ok(bad.is_empty(), "every gun has one place on the walls, however many there are %s" % str(bad.slice(0, 4)))
+	for k in range(4):
+		if not FileAccess.file_exists("res://assets/voxel/vx_arm_wall_%d.json" % k):
+			bad.append(k)
+	for k in named:
+		if not FileAccess.file_exists("res://assets/voxel/vx_arm_named_%s.json" % k):
+			bad.append(k)
+	ok(bad.is_empty(), "a wall for every number of guns, a brass plate for every boss's gun %s" % str(bad))
+	# in the room, and closing up when a gun or a suit goes
+	var st: Dictionary = hm.st()
+	var was: Array = [st.guns.duplicate(true), st.arm.duplicate(), g.personal.st().duplicate(true), g.gear.st().duplicate(true)]
+	st.arm = {"wall": 2, "pod": 1}
+	st.guns.clear()
+	for k in ["rifle", "arc9", "dmr", "smg"]:
+		st.guns.append({"key": k, "r": 1})
+	for sl in ["helmet", "torso", "legs"]:
+		g.personal.st().owned[sl] = ["marine", "dread", "courier"]
+		g.personal.wear(sl, "marine")
+	g.personal.st().guns = [{"key": "pistol", "r": 0}]
+	g.personal.st().gun = 0
+	g.exchange._swap(g.exchange.BASE, {"wi": g.base.base_wi(), "home": true, "bay": 1, "label": "HOME BASE", "sub": ""})
+	var room = g.exchange.node
+	ok(room.arm_boards.size() == 1 and room.arm_boards[0][2] == [1] and room.arm_walls.map(func(w): return w[2]) == [[0, 2], [3]], "the Arc-9 hangs in the middle, the rest share the two walls: %s" % str(room.arm_walls))
+	ok(room.stand_spots.size() == 2 and room.stand_spots[0][2].rare and str(room.stand_spots[0][2].e.key) == "dread" and not room.stand_spots[1][2].rare, "the Dread King stands on a plinth, the Courier in a pod")
+	var solids: int = room.solids.size()
+	for s in room.stations:
+		if str(s.kind) == "gun_bay" and int(s.i) == 1:
+			room.near = s
+	room.player.seated = false
+	room.interact()
+	room.step_armoury()
+	ok(g.personal.st().guns.any(func(x): return str(x.key) == "arc9") and room.arm_boards[0][2].is_empty() and st.guns.size() == 3, "you take it off the board, and the hall closes up")
+	st.guns.pop_back()
+	room.step_armoury()
+	ok(room.arm_walls.map(func(w): return w[2]) == [[0], [1]], "a gun fewer leaves no gap on a wall")
+	for sl in ["helmet", "torso", "legs"]:
+		g.personal.st().owned[sl].erase("courier")
+	room.step_armoury()
+	ok(room.stand_spots.size() == 1 and room.solids.size() == solids - 1, "nor does a suit fewer on the floor")
+	g.scenes.exit()
+	st.guns = was[0]
+	st.arm = was[1]
+	g.personal.st().merge(was[2], true)
+	g.gear.st().merge(was[3], true)

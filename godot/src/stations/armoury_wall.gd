@@ -11,15 +11,34 @@ extends RefCounted
 ## Guns stay in the base's list (home.gd guns()) or the ship's rack
 ## (gear.gd rack()); suits are the armour you own and aren't wearing,
 ## grouped by set, each kept on its own pod (S.gear.pods).
+##
+## The hall only ever shows what you own. A wall has as many bays as guns
+## (split(), BAY_SETS), so it is always full; a boss's gun hangs flat on the
+## lit board in the middle over a brass plate with its name (arrange()); a
+## boss's armour stands on a raised plinth, in the middle and in front of the
+## ordinary pods (stands()). No outlines, empty places or counts.
 ## Models: art/voxel/pipeline/armoury.py (vx_arm_*).
 
 const Suits := preload("res://src/onfoot/suits.gd")
 const Personal := preload("res://src/onfoot/personal.gd")
+const Bosses := preload("res://src/onfoot/bosses.gd")
 
 const V := 1.5
 ## Gun bays in a wall, voxels from its centre (vx_arm_wall).
 const BAY_X := [-12, -4, 4, 12]
 const BAYS := 4
+## The bays of a wall with 0 to 4 guns on it (vx_arm_wall_<n>).
+const BAY_SETS := [[], [0], [-7, 7], [-10, 0, 10], BAY_X]
+## Where you stand to hang one more: the wall's east end.
+const HANG_X := 19.0
+## Guns on the board in the middle, by how many: [x, z, scale] in voxels.
+const BOARD := [[], [[0.0, 10.0, 1.6]], [[0.0, 19.5, 1.1], [0.0, 6.5, 1.1]],
+	[[0.0, 19.5, 0.9], [-10.6, 7.0, 0.88], [10.6, 7.0, 0.88]],
+	[[-10.6, 20.0, 0.88], [10.6, 20.0, 0.88], [-10.6, 7.0, 0.88], [10.6, 7.0, 0.88]]]
+const ON_BOARD := 4
+const WARM := Color(1.0, 0.86, 0.62)
+## A boss's plinth is 6 voxels high.
+const RARE_LIFT := 9.0
 ## A pod's base is 2 voxels high: the suit stands on it.
 const POD_LIFT := 3.0
 const SLOTS := ["helmet", "torso", "legs"]
@@ -72,7 +91,7 @@ static func bay_prompt(g, where: String, i: int) -> String:
 		return "%s  ·  no room to carry it" % gun_name(key)
 	var eq: Array = g.loadout.equipped()
 	if eq.size() <= 1:
-		return "Empty bay  ·  your last gun stays with you"
+		return "Your last gun stays with you"
 	if st.size() >= cap(g, where):
 		return "Gun wall full"
 	return "Hang your %s here" % gun_name(_key(g.personal.gun()))
@@ -122,6 +141,60 @@ static func _use_bay(g, where: String, i: int) -> bool:
 	else:
 		g.notify("Gun wall full", Color("#ff8a4a"))
 	return ok
+
+# ------------------------------------------------------- the collection
+
+## n guns shared evenly over so many walls: [how many on each].
+static func split(n: int, walls: int) -> Array:
+	var out: Array = []
+	for w in range(walls):
+		out.append(clampi(n / walls + (1 if w < n % walls else 0), 0, BAYS))
+	return out
+
+## Which gun goes where: {"boards": [[index in guns, ...], ...], "walls":
+## [[index, ...], ...]}. The first board is the one in the middle, always
+## there; each one after it takes the place of a wall.
+static func arrange(guns: Array, walls: int) -> Dictionary:
+	var named: Array = []
+	var plain: Array = []
+	for i in range(guns.size()):
+		(named if Bosses.earned_gun(_key(guns[i])) else plain).append(i)
+	var boards: Array = [[]]
+	for i in range(named.size()):
+		if (boards.back() as Array).size() >= ON_BOARD:
+			if boards.size() > walls:
+				break
+			boards.append([])
+		boards.back().append(named[i])
+	var out: Array = []
+	var at := 0
+	for n in split(plain.size(), walls - boards.size() + 1):
+		out.append(plain.slice(at, at + int(n)))
+		at += int(n)
+	return {"boards": boards, "walls": out}
+
+## The suits that stand in the hall: [{i (its place in suits()), e, rare}],
+## the boss's armour first, then as many ordinary suits as there are pods.
+static func stands(g, pods: int) -> Array:
+	var list := suits(g)
+	var rare: Array = []
+	var plain: Array = []
+	for i in range(list.size()):
+		var e: Dictionary = list[i]
+		if e.is_empty():
+			continue
+		if Bosses.earned(str(e.key)):
+			rare.append({"i": i, "e": e, "rare": true})
+		elif plain.size() < pods:
+			plain.append({"i": i, "e": e, "rare": false})
+	return rare + plain
+
+## Changes when the hall has to be laid out again.
+static func signature(g) -> int:
+	var keys: Array = []
+	for gd in g.home.guns():
+		keys.append(_key(gd))
+	return hash([keys, suits(g)])
 
 # ------------------------------------------------------------------ suits
 
@@ -190,7 +263,7 @@ static func pod_prompt(g, i: int) -> String:
 	var list := suits(g)
 	var e: Dictionary = list[i] if i < list.size() else {}
 	if e.is_empty():
-		return "Step in: take your armour off" if not worn(g).is_empty() else "Empty suit pod"
+		return "Leave your armour here" if not worn(g).is_empty() else "Suit pod"
 	var parts: Array = []
 	for sl in SLOTS:
 		if str(e[sl]) != "":
@@ -238,39 +311,80 @@ static func _set_pod(pods: Array, i: int, key: String):
 
 # ---------------------------------------------------------------- drawing
 
-## World position of bay k in a wall drawn at p.
-static func bay_pos(p: Vector2, k: int) -> Vector2:
-	return p + Vector2(float(BAY_X[k]) * V, 3.0)
+## World position of bay k of n in a wall drawn at p.
+static func bay_pos(p: Vector2, k: int, n := BAYS) -> Vector2:
+	return p + Vector2(float(BAY_SETS[n][k]) * V, 3.0)
 
-## A gun wall at p (against a north wall) with guns[first..first+3] in its
-## bays. lit: the bay you're at (0-3), -1 for none.
-static func draw_wall(v, p: Vector2, guns: Array, first: int, tint: Color, lift: float, order: float, lit := -1):
-	v.put("vx_arm_wall", p, 0.0, 1.0, tint, lift, order)
-	for k in range(BAYS):
-		var gi := first + k
-		var bp := bay_pos(p, k)
-		if gi < guns.size():
-			v.put("vx_int_gun_" + str(guns[gi]), bp, 0.0, 1.0, tint, lift + 3.0, order + 1.0)
+## The bay of a wall with n guns you stand at, dx from its middle; n means
+## its east end, where the next gun goes.
+static func bay_at(dx: float, n: int) -> int:
+	var best := n
+	var d := absf(dx - HANG_X * V) if n < BAYS else INF
+	for k in range(n):
+		if absf(dx - float(BAY_SETS[n][k]) * V) < d:
+			d = absf(dx - float(BAY_SETS[n][k]) * V)
+			best = k
+	return best
+
+## A gun wall at p (against a north wall) with these guns (keys) in its bays.
+## lit: the bay you're at, -1 for none.
+static func draw_wall(v, p: Vector2, guns: Array, tint: Color, lift: float, order: float, lit := -1):
+	var n := mini(guns.size(), BAYS)
+	v.put("vx_arm_wall" if n == BAYS else "vx_arm_wall_%d" % n, p, 0.0, 1.0, tint, lift, order)
+	for k in range(n):
+		var bp := bay_pos(p, k, n)
+		v.put("vx_int_gun_" + str(guns[k]), bp, 0.0, 1.0, tint, lift + 3.0, order + 1.0)
 		if k == lit:
 			v.add_light(bp + Vector2(0, 4), lift + 18.0, 34.0, CYAN, 1.1)
 	v.add_light(p + Vector2(0, 8), lift + 30.0, 60.0, CYAN, 0.35)
 
+## World offset from the board of gun k of n on it.
+static func board_pos(p: Vector2, k: int, n: int) -> Vector2:
+	return p + Vector2(float(BOARD[n][k][0]) * V, 3.0)
+
+## The board in the middle: the bosses' guns lying flat over their names, or
+## a crest while you have none.
+static func draw_board(v, p: Vector2, guns: Array, tint: Color, lift: float, order: float, lit := -1):
+	v.put("vx_arm_feature", p, 0.0, 1.0, tint, lift, order)
+	var n := mini(guns.size(), ON_BOARD)
+	if n == 0:
+		v.put("vx_arm_crest", p + Vector2(0, 4), 0.0, 1.0, tint, lift + 8.5 * V, order + 1.0)
+	for k in range(n):
+		var b: Array = BOARD[n][k]
+		var m := "vx_arm_named_" + str(guns[k])
+		var up := lift + float(b[1]) * V
+		v.put(m if v.has_sprite(m) else "vx_int_gun_" + str(guns[k]), p + Vector2(float(b[0]) * V, 1.5 + 4.5 * float(b[2])), 0.0, float(b[2]), tint, up, order + 1.0 + 0.1 * k)
+		if k == lit:
+			v.add_light(p + Vector2(float(b[0]) * V, 14.0), up + 12.0, 34.0, WARM, 1.2)
+	for x in [-19.0, 19.0]:
+		v.add_light(p + Vector2(x, 16.0), lift + 46.0, 62.0, WARM, 0.8)
+
+## A boss's armour on its raised plinth, a lamp over it.
+static func draw_rare(v, p: Vector2, e: Dictionary, tint: Color, lift: float, order: float, lit := false):
+	v.put("vx_arm_rare", p, 0.0, 1.0, tint, lift, order)
+	draw_suit(v, p, e, lift + RARE_LIFT, order)
+	v.add_light(p + Vector2(0, 14), lift + 62.0, 54.0, WARM, 1.5 if lit else 1.0)
+	v.add_light(p, lift + 12.0, 26.0, WARM, 0.5)
+
 ## A suit pod at p with suit e standing in it ({} for empty).
 static func draw_pod(v, p: Vector2, e: Dictionary, tint: Color, lift: float, order: float, lit := false):
 	v.put("vx_arm_pod", p, 0.0, 1.0, tint, lift, order)
-	var l := lift + POD_LIFT
 	if not e.is_empty():
-		var lg := str(e.get("legs", ""))
-		if lg != "" and v.has_sprite("vx_chr_legs_%s_idle" % lg):
-			v.put("vx_chr_legs_%s_idle" % lg, p, PI * 0.5, 1.0, Color(61.0 / 255.0, 0, 0, 1), l, order + 0.005)
-		var tr := str(e.get("torso", ""))
-		if tr != "":
-			v.put("vx_chr_torso_" + tr, p, PI * 0.5, 1.0, Color(61.0 / 255.0, 0, 0, 1), l, order + 0.01)
-			Personal.put_arms(v, tr, "idle", p, PI * 0.5, Color(61.0 / 255.0, 0, 0, 1), l, order + 0.012)
-		var hl := str(e.get("helmet", ""))
-		if hl != "":
-			v.put("vx_chr_helmet_" + hl, p, PI * 0.5, 1.0, Color(60.0 / 255.0, 0, 0, 1), l, order + 0.02)
+		draw_suit(v, p, e, lift + POD_LIFT, order)
 	v.add_light(p + Vector2(0, 2), lift + 26.0, 30.0 if not lit else 44.0, CYAN, 0.55 if not lit else 1.2)
+
+## The pieces of suit e, standing at p with its feet l up.
+static func draw_suit(v, p: Vector2, e: Dictionary, l: float, order: float):
+	var lg := str(e.get("legs", ""))
+	if lg != "" and v.has_sprite("vx_chr_legs_%s_idle" % lg):
+		v.put("vx_chr_legs_%s_idle" % lg, p, PI * 0.5, 1.0, Color(61.0 / 255.0, 0, 0, 1), l, order + 0.005)
+	var tr := str(e.get("torso", ""))
+	if tr != "":
+		v.put("vx_chr_torso_" + tr, p, PI * 0.5, 1.0, Color(61.0 / 255.0, 0, 0, 1), l, order + 0.01)
+		Personal.put_arms(v, tr, "idle", p, PI * 0.5, Color(61.0 / 255.0, 0, 0, 1), l, order + 0.012)
+	var hl := str(e.get("helmet", ""))
+	if hl != "":
+		v.put("vx_chr_helmet_" + hl, p, PI * 0.5, 1.0, Color(60.0 / 255.0, 0, 0, 1), l, order + 0.02)
 
 ## The suit-up flash: a ring of light rising through the pod (k 0..1).
 static func draw_flash(v, p: Vector2, lift: float, k: float):

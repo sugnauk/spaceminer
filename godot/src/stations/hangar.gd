@@ -1147,7 +1147,7 @@ func update_near():
 	if arrive >= 0.0 or launch >= 0.0:
 		return
 	if ship != null:
-		near = ship.near(player.p, bool(player.seated))
+		near = ship.near(player.p, bool(player.seated), g.gear.rack().size() if g != null and g.get("gear") != null else 0)
 		# battle damage aboard takes priority over the fittings beside it
 		if not player.seated and g != null and g.get("damage") != null:
 			var ds = g.damage.near_spot(ship, player.p)

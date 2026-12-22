@@ -207,8 +207,8 @@ func dress_base():
 		cast(pr[0], pr[1], pr[2], float(pr[6]), float(pr[4]) - rise(pr[1]))
 	for w in room.arm_walls:
 		_block(w[0], Vector2(50, 8), 0.0, 40.0)
-	for s in room.stand_spots:
-		_block(s[0], Vector2(22, 18), 0.0, 40.0)
+	for w in room.arm_boards:
+		_block(w[0], Vector2(70, 8), 0.0, 52.0)
 	for q in room.tiles:
 		_wall_shade(q)
 
@@ -246,9 +246,6 @@ func _free(r: Rect2) -> bool:
 			return false
 	for s in room.stations:
 		if r.grow(12.0).has_point(s.p):
-			return false
-	for a in room.arm_slots:
-		if r.grow(20.0).has_point(a.p):
 			return false
 	return true
 
@@ -486,6 +483,24 @@ func bake_shadows():
 		for i in range(from, verts.size(), 2):
 			verts[i] = dais + (verts[i] - dais).normalized() * (DAIS_R + 1.0)
 		idx = _rim_only(idx, from)
+
+	mark = [verts.size(), cols.size(), idx.size()]
+	stand_shadows()
+
+## The suits' shadows, last in the mesh: done again when the armoury closes
+## up round what is in it (home_base.gd lay_armoury()).
+var mark: Array = []
+func stand_shadows():
+	if mark.is_empty():
+		return
+	verts.resize(mark[0])
+	cols.resize(mark[1])
+	idx.resize(mark[2])
+	if room.get("stand_spots") != null:
+		for s in room.stand_spots:
+			_block(s[0], Vector2(22, 18), 0.0, 44.0)
+	if fixed != null:
+		fixed.queue_redraw()
 
 ## Drop the fan inside a ring added at vertex `from`, keeping its soft edge.
 func _rim_only(ix: PackedInt32Array, from: int) -> PackedInt32Array:

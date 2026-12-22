@@ -720,7 +720,7 @@ func test_armoury_wall():
 	suits = AW.suits(g)
 	ok(vi < suits.size() and str(suits[vi].get("key", "")) == "marine", "armoury: what you wore goes up on that pod")
 	var empty := suits.size()
-	ok(AW.pod_prompt(g, empty).begins_with("Step in"), "armoury: an empty pod takes your armour off")
+	ok(AW.pod_prompt(g, empty).begins_with("Leave your armour"), "armoury: an empty pod takes your armour off")
 	ok(AW.use_pod(g, empty) and AW.worn(g).is_empty() and str(AW.suits(g)[empty].get("key", "")) == "vector", "armoury: stepping in leaves the suit standing there")
 	ok(AW.use_pod(g, empty) and str(p.look().torso) == "vector", "armoury: and you can suit back up from it")
 	# the ship deck: a bay and a pod are used one by one
@@ -728,8 +728,8 @@ func test_armoury_wall():
 	var hit := {}
 	for e in lay.storage:
 		if str(e.kind) == "wall":
-			var nr = lay.near(AW.bay_pos(e.p, 2) + Vector2(0, 20), false)
-			hit["bay"] = nr is Dictionary and str(nr.kind) == "gun_bay" and int(nr.i) % AW.BAYS == 2
+			var nr = lay.near(AW.bay_pos(e.p, 2, 3) + Vector2(0, 20), false, 3 * lay.count("wall"))
+			hit["bay"] = nr is Dictionary and str(nr.kind) == "gun_bay" and int(nr.i) % 3 == 2
 		if str(e.kind) == "stand":
 			var nr2 = lay.near(e.use, false)
 			hit["pod"] = nr2 is Dictionary and str(nr2.kind) == "pod"

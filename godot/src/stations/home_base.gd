@@ -118,12 +118,14 @@ var bullets: Array = []
 var sparks: Array = []
 var bays: Array = []            # {room, hull, p, scale, slot}
 var trophy_spots: Array = []    # {room, p, i}
-var arm_walls: Array = []       # gun walls: [pos, order], 4 bays each (armoury_wall.gd)
+var arm_walls: Array = []       # gun walls: [pos, order, [index in the base's guns]] (armoury_wall.gd)
 var stand_spots: Array = []     # suit pods: [pos, order]
 var holo_plinths: Array = []    # the armoury's holo plinth: your drawn gun turns over it
 var pod_flash = null            # [pod index, 0..1]: the suit-up flash
-var arm_slots: Array = []       # v0.180 a hub armoury's empty wall and pod slots: {kind, p, next}
-var fit_armed := ["", -10.0]    # [fitting, time]: press again to buy it
+var arm_boards: Array = []      # the bosses' guns: [pos, order, [index in the base's guns]]
+var arm_room := {}              # the hall, its solids and what was in it when last laid out
+var arm_solids: Array = []
+var arm_sig := 0
 var crate_spots: Array = []     # [pos, order]
 var holo_tables: Array = []     # room points for the ops holo
 var editor_at := Vector2.INF    # the ship editor's table
@@ -553,8 +555,6 @@ func station_label(s: Dictionary) -> String:
 			return Armoury.bay_prompt(g, "base", int(s.i))
 		"pod":
 			return Armoury.pod_prompt(g, int(s.i))
-		"fit":
-			return fit_label(str(Home.ARM_ORDER[int(s.i)]))
 	return str(s.label)
 
 func build():
@@ -879,43 +879,100 @@ func build_hub(r: Dictionary, berth: Dictionary):
 		if not bool(l.get("hidden", false)):
 			holo_lanes.append([int(l.ia), int(l.ib)])
 
-## v0.180 base revamp stage 4: a hub base's armoury. One gun wall and one
-## suit pod to start, either side of the holo plinth; the rest of the
-## slots stand empty as holo outlines (draw_arm_slots) until you fit them
-## from the planner or right there (the "fit" station: press twice to buy).
-## Wall slots fill from the plinth outwards along the back wall, pods along
-## the red runner in front of it.
-const ARM_WALL_X := [9.0, 13.0, 2.5, 20.1]
-const ARM_POD_X := [9.0, 13.0, 7.0, 15.0]
-func build_armoury(r: Dictionary):
-	var rs := int(r.slot)
-	var walls: int = g.home.arm_count("wall")
-	var pods: int = g.home.arm_count("pod")
-	for k in range(ARM_WALL_X.size()):
-		var wp := at(r, ARM_WALL_X[k], 0.6)
-		if k >= walls:
-			arm_slots.append({"kind": "wall", "p": wp, "next": k == walls})
-			if k == walls:
-				add_station("fit", wp + Vector2(0, 22), r, "", 0)
-			continue
-		solids.append(Rect2(wp - Vector2(25, 5), Vector2(50, 10)))
-		for b in range(Armoury.BAYS):
-			add_station("gun_bay", Armoury.bay_pos(wp, b) + Vector2(0, 22), r, "Gun bay", arm_walls.size() * Armoury.BAYS + b)
-		arm_walls.append([wp, wp.y])
-	for k in range(ARM_POD_X.size()):
-		var sp := at(r, ARM_POD_X[k], 5.0)
-		if k >= pods:
-			arm_slots.append({"kind": "pod", "p": sp, "next": k == pods})
-			if k == pods:
-				add_station("fit", sp + Vector2(0, 19), r, "", 1)
-			continue
-		add_station("pod", sp + Vector2(0, 19), r, "Suit pod", stand_spots.size())
-		stand_spots.append([sp, sp.y])
-		solids.append(Rect2(sp - Vector2(11, 9), Vector2(22, 18)))
-	var hp := at(r, 11.0, 3.0)
+## v0.180 base revamp stage 4, laid out again as a collection: the hall of
+## armour. The bosses' guns hang on the lit board in the middle of the back
+## wall with the gun walls either side, their armour stands in front in the
+## middle of the runner, ordinary suits either side of it. Only what you own
+## shows, and it closes up round what is there (lay_armoury), so the hall is
+## never half empty. More walls and pods are fitted at the console or from
+## the planner.
+const ARM_WALL_X := [8.5, 13.5, 2.5, 20.1]
+const ARM_BOARD_X := [11.0, 13.9, 8.1, 20.1]     # each board after the first takes a wall's place
+const ARM_MID := 11.0
+func build_hall(r: Dictionary):
+	arm_room = r
+	arm_sig = 0
+	lay_armoury()
+	var hp := at(r, 18.0, 3.1)
 	holo_plinths.append(hp)
 	solids.append(Rect2(hp - Vector2(10, 8), Vector2(20, 16)))
 	add_station("armoury", hp + Vector2(0, 18), r, "Armoury console: every gun and suit you own")
+
+## Put every gun and suit you keep here in its place. Runs again whenever
+## one comes or goes (step_armoury).
+func lay_armoury():
+	var r: Dictionary = arm_room
+	for s in arm_solids:
+		solids.erase(s)
+	arm_solids = []
+	stations = stations.filter(func(s): return not (int(s.room) == int(r.id) and str(s.kind) in ["gun_bay", "pod"]))
+	arm_walls = []
+	arm_boards = []
+	stand_spots = []
+	var walls: int = g.home.arm_count("wall")
+	var pods: int = g.home.arm_count("pod")
+	if not hub:
+		walls = ARM_WALL_X.size()
+		pods = 8
+	var got: Dictionary = Armoury.arrange(g.home.guns(), walls)
+	var free: Array = ARM_WALL_X.slice(0, walls)
+	for k in range(got.boards.size()):
+		var bp := at(r, ARM_BOARD_X[k], 0.6)
+		if k > 0:
+			free.erase([13.5, 8.5, 20.1][k - 1])
+		arm_boards.append([bp, bp.y, got.boards[k]])
+		arm_solids.append(Rect2(bp - Vector2(35, 6), Vector2(70, 12)))
+		# left to right along the board; the two on top answer from its ends
+		var row: Array = [[], [0], [0, 1], [1, 0, 2], [0, 2, 3, 1]][got.boards[k].size()]
+		for b in range(row.size()):
+			add_station("gun_bay", bp + Vector2((float(b) - float(row.size() - 1) * 0.5) * 15.0, 26), r, "Gun", int(got.boards[k][row[b]]))
+	for w in range(got.walls.size()):
+		var wp := at(r, free[w], 0.6)
+		var list: Array = got.walls[w]
+		arm_walls.append([wp, wp.y, list])
+		arm_solids.append(Rect2(wp - Vector2(25, 5), Vector2(50, 10)))
+		for k in range(list.size()):
+			add_station("gun_bay", Armoury.bay_pos(wp, k, list.size()) + Vector2(0, 22), r, "Gun bay", int(list[k]))
+		if list.size() < Armoury.BAYS:
+			add_station("gun_bay", wp + Vector2(Armoury.HANG_X * V if list.size() > 0 else 0.0, 25), r, "Gun bay", g.home.guns().size())
+	# suits: from the middle out, the bosses' first
+	var show: Array = Armoury.stands(g, pods)
+	var gap := clampf(19.0 / maxf(1.0, float(show.size() - 1)), 1.45, 2.0)
+	var xs: Array = []
+	for k in range(show.size()):
+		xs.append(ARM_MID + (float(k) - float(show.size() - 1) * 0.5) * gap)
+	xs.sort_custom(func(a, b): return absf(a - ARM_MID) < absf(b - ARM_MID) - 0.01 or (absf(absf(a - ARM_MID) - absf(b - ARM_MID)) <= 0.01 and a < b))
+	var plain := 0
+	for k in range(show.size()):
+		var e: Dictionary = show[k]
+		var sp := at(r, xs[k], 5.2 if e.rare else 4.8)
+		stand_spots.append([sp, sp.y, e])
+		add_station("pod", sp + Vector2(0, 22 if e.rare else 19), r, "Suit pod", int(e.i))
+		arm_solids.append(Rect2(sp - (Vector2(15, 12) if e.rare else Vector2(11, 9)), Vector2(30, 24) if e.rare else Vector2(22, 18)))
+		plain += 0 if e.rare else 1
+	# where the next suit goes: what you have on comes off there
+	if plain < pods:
+		var list: Array = Armoury.suits(g)
+		var gapi := list.find({})
+		add_station("pod", at(r, ARM_MID + float(show.size() + 1) * 0.5 * gap, 5.6), r, "Suit pod", gapi if gapi >= 0 else list.size())
+	solids.append_array(arm_solids)
+	if depth != null:
+		depth.stand_shadows()
+
+## A gun or suit came or went: close the hall up round what is left.
+func step_armoury():
+	if arm_room.is_empty():
+		return
+	var sig: int = Armoury.signature(g)
+	if sig != arm_sig:
+		if arm_sig != 0:
+			lay_armoury()
+			near = null
+		arm_sig = sig
+
+func build_armoury(r: Dictionary):
+	var rs := int(r.slot)
+	build_hall(r)
 	# the cosy corners: plants, a lamp by the range door, a seat to sit
 	# and look over the walls
 	var w := float((r.rect as Rect2i).size.x)
@@ -1101,16 +1158,6 @@ func draw_under():
 			var sp := rc.position + Vector2(u / 0.3 * rc.size.x, rc.size.y * 0.3)
 			under.draw_circle(sp, 1.5, Color(1.0, 0.8, 0.5))
 			under.draw_line(sp, sp - Vector2(10, 0), Color(1.0, 0.8, 0.5, 0.35), 1.0)
-
-## The prompt at an empty armoury slot.
-func fit_label(k: String) -> String:
-	var f: Dictionary = Home.ARM_FIT[k]
-	var lock: String = g.home.fit_lock(k)
-	if lock != "":
-		return "Empty %s slot  ·  %s" % [str(f.name).to_lower(), lock]
-	if str(fit_armed[0]) == k and t - float(fit_armed[1]) < 3.0:
-		return "Press again: fit a %s for %s CR" % [str(f.name).to_lower(), g.fmt(float(f.cost))]
-	return "Fit a %s here  ·  %s CR" % [str(f.name).to_lower(), g.fmt(float(f.cost))]
 
 ## v0.178 the cosy quarters of a hub base: the kitchen and its dining
 ## table on the west side, the bed against the north wall to the east, a
@@ -1312,23 +1359,7 @@ func build_room(r: Dictionary, berth: Dictionary):
 			add_prop("vx_int_cargo_box", at(r, 20.0, 1.4), FLOOR_SLOT, 0.0, Vector2(22, 22))
 			_clut(r, "cargo", 17.5, 6.6, 2)
 		"armoury":
-			# the hall of armour: gun walls along the back, a row of suit
-			# pods, the holo plinth between them (armoury_wall.gd)
-			for xx in [2.5, 9.0, 13.0, 20.1]:
-				var wp := at(r, xx, 0.6)
-				solids.append(Rect2(wp - Vector2(25, 5), Vector2(50, 10)))
-				for k in range(Armoury.BAYS):
-					add_station("gun_bay", Armoury.bay_pos(wp, k) + Vector2(0, 22), r, "Gun bay", arm_walls.size() * Armoury.BAYS + k)
-				arm_walls.append([wp, wp.y])
-			for xx in [3.0, 5.0, 7.0, 9.0, 13.0, 15.0, 17.0, 19.0]:
-				var sp := at(r, xx, 5.0)
-				add_station("pod", sp + Vector2(0, 19), r, "Suit pod", stand_spots.size())
-				stand_spots.append([sp, sp.y])
-				solids.append(Rect2(sp - Vector2(11, 9), Vector2(22, 18)))
-			var hp := at(r, 11.0, 3.2)
-			holo_plinths.append(hp)
-			solids.append(Rect2(hp - Vector2(10, 8), Vector2(20, 16)))
-			add_station("armoury", hp + Vector2(0, 18), r, "Armoury console: every gun and suit you own")
+			build_hall(r)
 		"workshop":
 			service_bay(at(r, 7.5, 4.0), rs)
 			add_station("workshop", at(r, 7.5, 6.3), r, "Ship editor: parts, guns, mods, paint, repairs")
@@ -1432,6 +1463,7 @@ func _process(dt: float):
 		step_gallery(dt)
 	if cargo != null:
 		cargo.step(dt)
+	step_armoury()
 	if pod_flash is Array:
 		pod_flash[1] = float(pod_flash[1]) + dt / 0.7
 		if float(pod_flash[1]) >= 1.0:
@@ -1605,7 +1637,7 @@ func update_near():
 	if ship != null:
 		if bool(player.seated):
 			return
-		var sn = ship.near(player.p, false)
+		var sn = ship.near(player.p, false, g.gear.rack().size())
 		if sn != null:
 			near = sn
 			near["aboard"] = true
@@ -1675,18 +1707,6 @@ func interact():
 		"pod":
 			if Armoury.use_pod(g, int(s.i)):
 				pod_flash = [int(s.i), 0.0]
-		"fit":
-			var fk := str(Home.ARM_ORDER[int(s.i)])
-			var lock: String = g.home.fit_lock(fk)
-			if lock != "":
-				g.notify(lock, Color("#ff8a4a"))
-			elif str(fit_armed[0]) == fk and t - float(fit_armed[1]) < 3.0:
-				g.home.buy_fit(fk)
-				g.notify("Fitted: " + str(Home.ARM_FIT[fk].name), Color("#8fe07a"))
-				g.audio.play("upgrade", Vector2.ZERO)
-				relayout.call_deferred()
-			else:
-				fit_armed = [fk, t]
 		"storage":
 			open_modal(Panels.Storage.new(g, self))
 		"workshop":
@@ -2051,21 +2071,25 @@ func draw_armoury(v):
 	var show: Dictionary = g.home.armoury_display()
 	var tn := tint(slot_of("armoury"))
 	var lit_kind := str(near.kind) if near != null else ""
-	var lit_i := int(near.i) if near != null else -1
-	for w in range(arm_walls.size()):
-		var wa: Array = arm_walls[w]
+	var lit_i := int(near.i) if near != null and near.has("i") else -1
+	var keys := func(list: Array) -> Array: return list.filter(func(i): return int(i) < show.guns.size()).map(func(i): return show.guns[int(i)])
+	for wa in arm_walls:
 		if visible_at(wa[0], 60.0, 30.0):
-			var first := w * Armoury.BAYS
-			var lit := lit_i - first if lit_kind == "gun_bay" and lit_i >= first and lit_i < first + Armoury.BAYS else -1
-			Armoury.draw_wall(v, wa[0], show.guns, first, tn, 0.0, wa[1], lit)
-	var suits: Array = Armoury.suits(g)
-	for i in range(stand_spots.size()):
-		var sp: Array = stand_spots[i]
+			Armoury.draw_wall(v, wa[0], keys.call(wa[2]), tn, 0.0, wa[1], wa[2].find(lit_i) if lit_kind == "gun_bay" else -1)
+	for ba in arm_boards:
+		if visible_at(ba[0], 80.0, 40.0):
+			Armoury.draw_board(v, ba[0], keys.call(ba[2]), tn, 0.0, ba[1], ba[2].find(lit_i) if lit_kind == "gun_bay" else -1)
+	for sp in stand_spots:
 		if not visible_at(sp[0], 40.0, 40.0):
 			continue
-		Armoury.draw_pod(v, sp[0], suits[i] if i < suits.size() else {}, tn, depth.rise(sp[0]), sp[1], lit_kind == "pod" and lit_i == i)
+		var i := int(sp[2].i)
+		var lift: float = depth.rise(sp[0])
+		if sp[2].rare:
+			Armoury.draw_rare(v, sp[0], sp[2].e, tn, lift, sp[1], lit_kind == "pod" and lit_i == i)
+		else:
+			Armoury.draw_pod(v, sp[0], sp[2].e, tn, lift, sp[1], lit_kind == "pod" and lit_i == i)
 		if pod_flash is Array and int(pod_flash[0]) == i:
-			Armoury.draw_flash(v, sp[0], depth.rise(sp[0]), float(pod_flash[1]))
+			Armoury.draw_flash(v, sp[0], lift, float(pod_flash[1]))
 	for hp in holo_plinths:
 		if not visible_at(hp, 60.0, 30.0):
 			continue
@@ -2157,8 +2181,6 @@ func draw_fx():
 			var pulse := 0.6 + 0.4 * sin(t * 3.0 + i)
 			fx.draw_circle(pts[i], 1.6, Color(0.6, 0.95, 1.0, pulse))
 		fx.draw_circle(pts[0], 3.0, Color(1.0, 0.75, 0.3, 0.5 + 0.5 * sin(t * 5.0)))
-	if not arm_slots.is_empty():
-		draw_arm_slots(vt)
 	for ps in paint_spot:
 		if visible_at(ps[0], 100.0):
 			draw_spray(ps, vt)
@@ -2203,37 +2225,6 @@ func draw_spray(ps: Array, vt: float):
 			var u := fmod(t * 1.7 + float(k) * 0.071 + float(side) * 0.37, 1.0)
 			var sp := Vector2(sin(float(k) * 12.9898) * 8.0, cos(float(k) * 78.233) * 6.0) * u
 			fx.draw_circle(a.lerp(c, u * 0.8) + sp, 1.0 + u * 2.2, Color(col, 0.45 * (1.0 - u)))
-
-## v0.180 the armoury's empty slots: a faint holo outline of the wall or
-## pod that could stand there, the next one to fit brighter, with its price.
-func draw_arm_slots(vt: float):
-	var cyan := Color(0.35, 0.9, 1.0)
-	var font: Font = g.ui.ui_bold if g.get("ui") != null and g.ui.get("ui_bold") != null else ThemeDB.fallback_font
-	for sl in arm_slots:
-		var p: Vector2 = sl.p - Vector2(0, depth.rise(sl.p) * vt)
-		if not visible_at(p, 60.0, 40.0):
-			continue
-		var a := (0.55 + 0.2 * sin(t * 2.4)) if bool(sl.next) else 0.22
-		var c := Color(cyan, a)
-		if str(sl.kind) == "wall":
-			var top := p - Vector2(0, 26.0 * vt)
-			var rc := Rect2(top - Vector2(24, 14), Vector2(48, 28))
-			fx.draw_rect(rc, Color(cyan, a * 0.12))
-			fx.draw_rect(rc, c, false, 1.0)
-			for k in range(Armoury.BAYS):
-				var bx := top.x + float(Armoury.BAY_X[k]) * V
-				fx.draw_line(Vector2(bx, rc.position.y + 4), Vector2(bx, rc.end.y - 4), Color(cyan, a * 0.6), 0.8)
-		else:
-			var base := p
-			fx.draw_arc(base, 10.0, 0.0, TAU, 28, c, 1.0)
-			var top2 := base - Vector2(0, 30.0 * vt)
-			fx.draw_line(base + Vector2(-10, 0), top2 + Vector2(-10, 0), Color(cyan, a * 0.5), 0.8)
-			fx.draw_line(base + Vector2(10, 0), top2 + Vector2(10, 0), Color(cyan, a * 0.5), 0.8)
-			fx.draw_arc(top2, 10.0, PI, TAU, 16, c, 1.0)
-		if bool(sl.next):
-			var f: Dictionary = Home.ARM_FIT[str(sl.kind)]
-			var txt := "+ %s CR" % g.fmt(float(f.cost))
-			fx.draw_string(font, p + Vector2(-18, 14), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color(cyan, minf(1.0, a + 0.2)))
 
 ## v0.179 the roof over your ship's bay irises open for a launch or a
 ## landing: ten blades swing back into their rim (vx_bd_iris_*, a voxel
