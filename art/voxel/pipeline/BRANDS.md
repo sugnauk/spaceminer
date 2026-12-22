@@ -12,6 +12,8 @@ Approved by Angus (the project owner). All names are our own; never use Star Cit
 | **Atlas Haulage** | Cargo, transport | Boxy, modular, practical. Container racks and cargo pods, big cargo doors, gantries, utility lights. | `atlas_green`/`atlas_green2`, `atlas_cream`/`atlas_cream2`, `steel`, `lamp_amber`, `hazard` on doors |
 | **Corvane Systems** | Drone carriers, fleet command | Layered armour plates, stately, launch bays and drone cradles on the flanks, command bridge, gold trim. | `corv_navy`/`corv_navy2`, `corv_gold`/`corv_gold2`, `white2`, `teal_glow` bay lights |
 | **Umbra Works** | Stealth (alien-derived) | Low-key and sleek. Faceted, flat, matte black, thin glowing violet seams, no clutter, hidden engines, small holds. | `umbra_black`/`umbra_black2`, `umbra_violet`, `umbra_seam` (thin lines only) |
+| **Tidewright Yards** | Salvage, heavy freight | A tug yard's ships: round pilothouses, ribs and claws worn on the outside, winches, fenders, drums. Never boxy. | `teal2`/`teal` plate, `gunmetal2` structure, `copper` bands, `ochre` arms, `lamp_amber` |
+| **Halcyon Coachworks** | Luxury long range | Long tapering liner hulls, crescent wings, domes and rows of lit windows, brass trim. | `red2`, `ivory`, `brass`, `glass`, `window` |
 
 Collab ships mix both brands' language: the lead brand sets the silhouette, the partner adds its signature parts and colours.
 
@@ -41,6 +43,9 @@ Hull ownership and brands:
 - **Atlas:** mule (small cargo), packhorse (M bulk hauler, most cargo per credit), lodestar (M ore-scooping collector with a big tractor ring, smaller hold), leviathan (XL transport).
 - **Corvane:** pilgrim (small two-seat drone tender), tender (L fleet command, drone cradles), monarch (XL carrier).
 - **Umbra:** wraith (M stealth miner), ghostrunner (M smuggler, hidden hold, quiet engines).
+- **Tidewright** (`fine_yards.py`): barnacle (small salvager), stevedore (L hauler, six drums in the ribs' claws).
+- **Halcyon** (`fine_yards.py`): sojourn (L explorer with a med bay).
+- **Earned, never sold** (`fine_yards.py`, from the crew ships in `fine_crews.py`): outrider (System Security), gaff (Unregistered).
 
 Every ship is fully flyable solo. Each one must read as unique at a glance: different silhouette, colours and signature parts. Mining ships look industrial; combat ships look military; stealth ships are low-key with small holds.
 

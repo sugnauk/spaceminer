@@ -1,9 +1,10 @@
 extends Node2D
 ## The Ship Sales Hall (v0.25, ticket #57): a huge walkable showroom where
-## every hull in the game is on show. Six brand zones line a central nave,
-## three a side (Optimus, Atlas and Corvane in warm amber light on the west,
-## WarTech, Helix and Umbra in cool light on the east). Each zone has its
-## maker's best S and M hulls at full size on lit display plinths, with spec
+## every hull a yard sells is on show. Eight brand zones line a central nave,
+## four a side (Optimus, Atlas, Corvane and Tidewright on the west, WarTech,
+## Helix, Umbra and Halcyon on the east). Each zone has its maker's best S and
+## M hulls at full size on lit display plinths (a maker of no M hull shows its
+## biggest L at the largest scale that fits), with spec
 ## terminals beside them, and holograms of the rest of its range on holo
 ## pads (collaborations show in both makers' zones). The capital ships (XL
 ## and X) are far too big for any hall, so they float as a giant cycling
@@ -51,7 +52,7 @@ const SCENE := "res://src/stations/sales_hall.tscn"
 const T := 24.0
 const V := 1.5
 const W := 150                  # hall width (tiles)
-const H := 92                   # hall depth (tiles)
+const H := 118                  # hall depth (tiles)
 const DECK_D := 11              # mezzanine: rows 0..10
 const DECK_Z := 36.0            # mezzanine height (24 voxels)
 ## Stairs up to the mezzanine: [west column, width in tiles] (2 per model).
@@ -66,9 +67,10 @@ const REACH := 30.0
 const CHAR_M := 0.09            # metres per voxel of the people
 const CLASS_M := {"S": 0.18, "M": 0.27, "L": 0.45, "XL": 0.72, "X": 1.08}
 const MAX_FULL := 31.0 * 24.0   # the longest hull shown at full size (wu)
+const MAX_BEAM := 13.0 * 24.0   # and the widest a big one is drawn on a stand
 const PLINTH_H := 9.0           # display plinth height (wu)
-const LIFT_P := Vector2(75.0, 90.6)
-const DESK_P := Vector2(75.0, 79.0)
+const LIFT_P := Vector2(75.0, 116.6)
+const DESK_P := Vector2(75.0, 105.0)
 const CAP_P := Vector2(75.0, 52.0)
 ## Two lifts built into the mezzanine wall at the head of the nave, one each
 ## side of the grand stair, on the capital stage's axis. Each goes to any
@@ -77,16 +79,16 @@ const STAGE_LIFTS := [Vector2(69.6, 11.9), Vector2(80.4, 11.9)]
 const LIFT_SC := 1.25
 const CAP_SCALE := 2.1          # vx_int_platform_hero under the capital hologram
 const CAP_LEN := 560.0          # capital hologram length (wu)
-const BRAND_SLOT := 48          # tint slots 48..53: the six makers
-const PAINT_SLOTS := [54, 62, 63]
-const HALL_SLOT := 55           # amber hall trim
+const BRAND_SLOT := 48          # tint slots 48..55: the eight makers
+const PAINT_SLOTS := [46, 62, 63]       # 46 and 47 are ore colours outdoors: no ore in here
+const HALL_SLOT := 47           # amber hall trim
 const COOL_SLOT := 56           # cool trim (holo pads, lift)
-const LOUNGES := [14.0, 36.0, 56.0, 94.0, 114.0, 136.0]   # the makers' lounges (x, tiles)
+const LOUNGES := [14.0, 36.0, 56.0, 94.0, 114.0, 136.0]   # the first six makers' lounges (x, tiles)
 const AMBER := Color(1.0, 0.74, 0.4)
 const COOL := Color(0.45, 0.82, 1.0)
 const HOLO := Color(0.35, 0.92, 1.0)
 
-## The six makers' zones. side -1: west of the nave, 1: east; row 0..2 north
+## The makers' zones. side -1: west of the nave, 1: east; row 0..3 north
 ## to south. col: house colour (content.json / BRANDS.md), light: the zone's
 ## lamps.
 const ZONES := [
@@ -96,6 +98,8 @@ const ZONES := [
 	{"brand": "WarTech Arms", "short": "WARTECH", "tag": "ARMS", "col": "#c8323a", "light": "#ff7464", "side": 1, "row": 0},
 	{"brand": "Helix Dynamics", "short": "HELIX", "tag": "DYNAMICS", "col": "#7fe6ff", "light": "#86e8ff", "side": 1, "row": 1},
 	{"brand": "Umbra Works", "short": "UMBRA", "tag": "WORKS", "col": "#9a6cff", "light": "#a986ff", "side": 1, "row": 2},
+	{"brand": "Tidewright Yards", "short": "TIDEWRIGHT", "tag": "YARDS", "col": "#2fa392", "light": "#ffbe86", "side": -1, "row": 3},
+	{"brand": "Halcyon Coachworks", "short": "HALCYON", "tag": "COACHWORKS", "col": "#c23a3e", "light": "#ffd0a0", "side": 1, "row": 3},
 ]
 
 var g
@@ -166,7 +170,7 @@ static func enter(game, o := {}) -> bool:
 	if not sc.modes.has("sales_hall"):
 		var seq := "airlock" if sc.sequences.has("airlock") else "fade"
 		sc.register_mode("sales_hall", {"scene": SCENE, "sequence": seq, "exit_sequence": seq, "keep_sim": true})
-	var od := {"label": "SHIP SALES HALL", "sub": "Every hull from all six makers", "wi": int(game.S.current)}
+	var od := {"label": "SHIP SALES HALL", "sub": "Every hull from all eight makers", "wi": int(game.S.current)}
 	od.merge(o, true)
 	# v0.77: from a capital city's showroom the hall replaces the city scene
 	if sc.in_mode() and sc.has_method("switch"):
@@ -258,6 +262,7 @@ func make_vox(fn: Callable, sun: float, amb: Color):
 	var v = Voxel.new(null)
 	v.show_behind_parent = false      # keep tree order with the 2D layers
 	v.draw_fn = fn
+	v.material.set_shader_parameter("livery_from", int(PAINT_SLOTS[0]))
 	v.material.set_shader_parameter("sun_dir", Vector3(-0.25, -0.45, 0.86))
 	v.material.set_shader_parameter("sun_power", sun)
 	v.material.set_shader_parameter("bands", 14.0)
@@ -387,7 +392,7 @@ func build_tiles():
 				else:
 					tl.append(depth.nave_tile(x, y))
 		if y1 == H:
-			tl.append(["vx_sl_medal", Vector2(75.0, 84.4) * T, 0.0, -7000.0])
+			tl.append(["vx_sl_medal", Vector2(75.0, 110.4) * T, 0.0, -7000.0])
 		tile_chunks.append({"rect": Rect2(NAVE_X0 * T - 8.0, y0 * T - 30.0, (NAVE_X1 - NAVE_X0) * T + 16.0, (y1 - y0) * T + 40.0), "tiles": tl})
 		y0 = y1
 	var mo := DECK_Z * vt
@@ -488,7 +493,7 @@ func build():
 	for i in range(5):
 		traffic.append({"m": names[i], "x": rng.randf_range(0.0, rw), "y": -rng.randf_range(260.0, 900.0), "v": rng.randf_range(10.0, 28.0) * (1.0 if i % 2 == 0 else -1.0), "sc": rng.randf_range(0.35, 0.7)})
 
-## The mezzanine: windows onto space, the six makers' lounges along the back
+## The mezzanine: windows onto space, six of the makers' lounges along the back
 ## wall, tables and planters, a railing over the showroom and three stairs.
 func build_mezzanine():
 	var dy := DECK_D * T
@@ -552,6 +557,11 @@ func build_zone(z: int):
 			hero_m = i
 		elif c == "S" and hero_s < 0 and full_len(i) <= MAX_FULL * 0.55:
 			hero_s = i
+	if hero_m < 0:
+		for i in mine:               # dearest first
+			if str(g.db.hull(i).get("cls", "S")) == "L":
+				hero_m = i
+				break
 	var heroes: Array = []
 	for i in [hero_m, hero_s]:
 		if i >= 0:
@@ -598,9 +608,12 @@ func add_ship(i: int, c: Vector2, z: int):
 	if s == null:
 		add_holo(i, c, z)
 		return
+	var dims: Vector2 = Voxel.dims(s) * V
 	var sc := true_scale(i)
-	var length := Voxel.dims(s).x * V * sc
-	var beam := Voxel.dims(s).y * V * sc
+	if str(g.db.hull(i).get("cls", "S")) == "L":
+		sc = minf(sc, minf(MAX_FULL / dims.x, MAX_BEAM / dims.y))
+	var length := dims.x * sc
+	var beam := dims.y * sc
 	var yaw := 0.16
 	var ang := yaw if side < 0 else PI - yaw
 	var rx := length * 0.5 + 34.0
@@ -673,6 +686,8 @@ func build_nave():
 	var caps: Array = []
 	for i in range(g.db.data.HULLS.size()):
 		var h: Dictionary = g.db.hull(i)
+		if g.laurels.earned_only(i):
+			continue
 		if capital(h) or main_brand(h) == "":
 			caps.append(i)
 	caps.sort_custom(func(a, b): return float(g.db.hull(a).price) < float(g.db.hull(b).price))
@@ -692,11 +707,11 @@ func build_nave():
 		for px in [NAVE_X0 - 0.5, NAVE_X1 + 0.5]:
 			var pp := Vector2(px * T, py * T)
 			add_lamp(pp + Vector2(0, 10), 80.0, 200.0, AMBER if px < 75.0 else COOL, 0.7)
-	for py2 in [26.0, 44.0, 60.0]:
+	for py2 in [26.0, 44.0, 60.0, 78.0, 93.0]:
 		for px2 in [NAVE_X0 + 1.4, NAVE_X1 - 1.4]:
 			add_prop("vx_int_bench", Vector2(px2 * T, py2 * T), HALL_SLOT, PI * 0.5, 1.0, Vector2(10, 30))
 	# runner lights down the nave
-	for k in range(9):
+	for k in range(12):
 		var y := (18.0 + k * 8.5) * T
 		pools.append([Vector2(75.0 * T, y), 150.0, AMBER if k % 2 == 0 else COOL, 0.08])
 
@@ -940,6 +955,10 @@ func step_npc(n: Dictionary, dt: float, sep := Vector2.ZERO):
 			side = -side
 		want += side * sp * (1.0 - tp.length() / 30.0) * 1.2
 	v = v.move_toward(want, 150.0 * dt)
+	# somebody slow just ahead: don't walk into their back
+	var away := sep.normalized()
+	if sep.length() > 0.2 and v.dot(away) < 0.0:
+		v -= away * v.dot(away)
 	var np: Vector2 = n.p + v * dt
 	if blocked(np, 5.0) or is_stair(np):
 		# curve round whatever is in the way: try bending left and right
@@ -1323,7 +1342,7 @@ func draw_frame(ci: CanvasItem):
 	ci.draw_rect(Rect2(sx, sy0 + 104, sw, 6), Color(1.0, 0.7, 0.3))
 	ci.draw_rect(Rect2(sx, sy0, sw, 4), Color(0.4, 0.85, 1.0))
 	ci.draw_string(font, Vector2(sx, sy0 + 62), "SHIP SALES HALL", HORIZONTAL_ALIGNMENT_CENTER, sw, 58, Color("#eaf6ff"))
-	ci.draw_string(font, Vector2(sx, sy0 + 94), "SIX MAKERS  ·  EVERY HULL  ·  BUY  ·  RENT  ·  INSURE", HORIZONTAL_ALIGNMENT_CENTER, sw, 22, Color(1.0, 0.75, 0.4))
+	ci.draw_string(font, Vector2(sx, sy0 + 94), "EIGHT MAKERS  ·  EVERY HULL  ·  BUY  ·  RENT  ·  INSURE", HORIZONTAL_ALIGNMENT_CENTER, sw, 22, Color(1.0, 0.75, 0.4))
 	ci.draw_set_transform(Vector2.ZERO)
 
 ## What shows under and past the baked voxel floors (build_tiles).

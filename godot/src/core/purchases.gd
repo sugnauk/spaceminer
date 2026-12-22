@@ -123,9 +123,10 @@ func hull_cost(i: int) -> float:
 	return c * (0.75 if g.mega_done("orbital_shipyard") else 1.0)
 
 
-## v0.24: every ship is for sale for credits alone, no parts.
-func hull_lock(_i: int) -> String:
-	return ""
+## v0.24: every ship is for sale for credits alone, no parts, but for the
+## few you can only earn (careers/laurels.gd).
+func hull_lock(i: int) -> String:
+	return g.laurels.lock(i)
 
 # ------------------------------------------------------------ insurance
 
@@ -191,7 +192,7 @@ func hull_sold_here(hid := -1) -> bool:
 
 ## Small work ships and light fighters a station yard may stock (hull keys).
 ## Only class S hulls: anything bigger is sold on planets.
-const WORKBOATS := ["prospector", "mule", "cutter", "pilgrim"]
+const WORKBOATS := ["prospector", "mule", "cutter", "pilgrim", "barnacle"]
 const FIGHTERS := ["sparrow", "kestrel", "hound", "talon", "swift", "vesper", "gemini"]
 ## How many of each a station stocks, by its system's security: Core yards
 ## lean to work boats, the Frontier and Outer Rim to fighters. Four in all,

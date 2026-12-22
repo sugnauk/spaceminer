@@ -2654,8 +2654,8 @@ func test_ships_v24():
 		if i != g.db.starter:
 			cheapest = minf(cheapest, float(h.price))
 			dearest = maxf(dearest, float(h.price))
-		ok(g.hull_lock(i) == "", "%s is for sale for credits alone" % h.name)
-	ok(keys.size() == 33 and keys.has("skiff") and keys.has("nightjar") and keys.has("halberd") and keys.has("lifeline") and keys.has("ghostrunner"), "33 hulls including the new ones, the fighters and the Skiff starter")
+		ok((g.hull_lock(i) == "") != h.has("earned"), "%s is for sale for credits alone, or only earned" % h.name)
+	ok(keys.size() == 38 and keys.has("skiff") and keys.has("nightjar") and keys.has("halberd") and keys.has("lifeline") and keys.has("ghostrunner"), "38 hulls including the new ones, the fighters and the Skiff starter")
 	ok(cheapest >= 10000.0 and dearest >= 3000000.0, "ships cost from 10k up to millions")
 	var old_hull := int(g.S.hull_id)
 	var old_cr := float(g.S.credits)
@@ -3032,7 +3032,7 @@ func test_showroom_v24():
 	var rf = g.purchases.refit
 	var ws = g.ui.w_ship
 	var solids: Array = rf.PAINTS.filter(func(pp): return str(pp.get("kind", "basic")) == "basic" and not pp.has("col2"))
-	ok(solids.size() >= 8 and solids.size() <= 12, "8 to 12 solid paint colours")
+	ok(solids.size() >= 8 and solids.size() <= 14, "8 to 14 solid paint colours")
 	var sig_makers := {}
 	var facs := {}
 	for pp in rf.PAINTS:
@@ -3040,7 +3040,7 @@ func test_showroom_v24():
 			sig_makers[str(pp.brand)] = true
 		if str(pp.get("kind", "")) == "faction":
 			facs[str(pp.faction)] = true
-	ok(sig_makers.size() == 6 and facs.size() >= 2, "a signature livery for each of the six makers (%d) and liveries for the factions you can befriend (%d)" % [sig_makers.size(), facs.size()])
+	ok(sig_makers.size() == 8 and facs.size() >= 2, "a signature livery for each of the eight makers (%d) and liveries for the factions you can befriend (%d)" % [sig_makers.size(), facs.size()])
 	for m in rf.MODS:
 		ok(float(m.k) >= 0.03 and float(m.k) <= 0.05, "%s is a minor tweak (3-5%%)" % m.name)
 	# every hull lands in exactly one class group and one brand group
@@ -3050,7 +3050,7 @@ func test_showroom_v24():
 		var h: Dictionary = g.db.hull(i)
 		if ws.CLASSES.has(str(h.cls)):
 			by_cls += 1
-		if ws.BRANDS.has(ws.main_brand(h)):
+		if (ws.EARNED_BRANDS if h.has("earned") else ws.BRANDS).has(ws.main_brand(h)):
 			by_brand += 1
 	ok(by_cls == g.db.data.HULLS.size() and by_brand == g.db.data.HULLS.size(), "every hull appear when browsing by class and by brand")
 	ok(ws.brand_match(g.db.hull(15), "WarTech Arms") and ws.brand_match(g.db.hull(15), "Optimus Heavy Industries"), "a collaboration shows under both makers")
@@ -4223,10 +4223,11 @@ func test_sales_hall():
 		if str(d.kind) == "ship":
 			full += 1
 			var h: Dictionary = g.db.hull(int(d.hull))
-			true_ok = true_ok and str(h.cls) in ["S", "M"] and is_equal_approx(float(d.sc), float(room.CLASS_M[str(h.cls)]) / room.CHAR_M)
-	ok(seen.size() == g.db.data.HULLS.size(), "every hull is on show (%d of %d)" % [seen.size(), g.db.data.HULLS.size()])
-	ok(full >= 10 and true_ok, "full-size displays are S and M hulls at true scale (%d)" % full)
-	ok(room.zone_rect(0).size.x > 60 * room.T and room.ZONES.size() == 6, "six brand zones")
+			true_ok = true_ok and (is_equal_approx(float(d.sc), room.true_scale(int(d.hull))) if str(h.cls) in ["S", "M"] else str(h.cls) == "L" and float(d.sc) < room.true_scale(int(d.hull)) and float(d.len) <= room.MAX_FULL + 0.1)
+	var sold: int = g.db.data.HULLS.filter(func(h2): return not h2.has("earned")).size()
+	ok(seen.size() == sold, "every hull for sale is on show, and no other (%d of %d)" % [seen.size(), sold])
+	ok(full >= 10 and true_ok, "full-size displays are S and M hulls at true scale, or a big one to fit (%d)" % full)
+	ok(room.zone_rect(0).size.x > 60 * room.T and room.ZONES.size() == 8, "eight brand zones")
 	ok(is_equal_approx(room.floor_z(room.zone_rect(0).get_center()), room.depth.STEP_Z) and room.depth.shades.size() > 40, "the makers' zones are raised platforms and things cast shadows (%d)" % room.depth.shades.size())
 	var signs := 0
 	var gone: Array = []
@@ -4239,7 +4240,7 @@ func test_sales_hall():
 		for tl in ch.tiles:
 			if room.vox.sprite(tl[0]) == null:
 				gone.append(tl[0])
-	ok(signs == 6 and gone.is_empty(), "every maker has its sign and every piece of the hall has a model %s" % [gone])
+	ok(signs == 8 and gone.is_empty(), "every maker has its sign and every piece of the hall has a model %s" % [gone])
 	var shut := 0
 	for d in room.displays:
 		if room.blocked(room.stand_spot(d), 7.0):
@@ -7156,7 +7157,7 @@ func test_codex_v27():
 		var h: Dictionary = g.db.hull(i)
 		if cx.entry("ship_" + str(h.key)).is_empty():
 			missing.append("ship_" + str(h.key))
-		for m in fe.makers_of(str(h.brand)):
+		for m in ([] if h.has("earned") else fe.makers_of(str(h.brand))):
 			if cx.entry("maker_" + m).is_empty():
 				missing.append("maker_" + m)
 	for p in g.db.planets:

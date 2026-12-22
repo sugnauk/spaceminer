@@ -94,7 +94,7 @@ class Overlay extends Control:
 		header.add_child(hb)
 		hb.add_child(g.ui.title_lbl("SHIP SALES HALL", 16, Color.WHITE))
 		var lab := str(room.opts.get("label", ""))
-		hb.add_child(g.ui.lbl((lab.capitalize() + " · " if lab != "" and lab != "SHIP SALES HALL" else "") + "all six makers · full-size displays", 8, g.ui.C_DIM))
+		hb.add_child(g.ui.lbl((lab.capitalize() + " · " if lab != "" and lab != "SHIP SALES HALL" else "") + "all eight makers · full-size displays", 8, g.ui.C_DIM))
 		credits = g.ui.title_lbl("", 16, g.ui.C_GOLD)
 		hb.add_child(credits)
 		rental = g.ui.lbl("", 8, Style.GOLD)
@@ -179,7 +179,7 @@ class Overlay extends Control:
 			"desk":
 				card.add_theme_stylebox_override("panel", Kiosk.frame(Style.ACCENT, 10.0))
 				card_box.add_child(UI.title_lbl("SHIP SALES", 16, Color.WHITE))
-				card_box.add_child(UI.wrap_lbl("Browse every hull from all six makers, and hand back a rental.", 8, UI.C_DIM, 240))
+				card_box.add_child(UI.wrap_lbl("Browse every hull from all eight makers, and hand back a rental.", 8, UI.C_DIM, 240))
 				card_box.add_child(UI.hbox([chip(g.controls.label("interact"), Style.ACCENT), UI.lbl("Talk to the salesperson", 8, UI.C_TEXT)]))
 				return
 		var i := int(d.hull)
@@ -567,7 +567,7 @@ class Desk extends CharPanels.Base:
 	func rebuild():
 		clear()
 		var UI = g.ui
-		heading("SHIP SALES", "Every hull from all six makers. Pick one for the deal sheet.")
+		heading("SHIP SALES", "Every hull from all eight makers. Pick one for the deal sheet.")
 		var cur := int(g.S.hull_id)
 		var rent = g.purchases.rentals
 		if rent.has_active():

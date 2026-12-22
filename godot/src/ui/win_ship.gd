@@ -131,7 +131,9 @@ func hull_stats(i: int) -> Dictionary:
 		"Mining x": float(h.get("mining", 1.0)), "Tractor x": float(h.get("tractor", 1.0)), "Scan x": float(h.get("scan", 1.0)),
 		"Fuel tank": 60.0 * sqrt(float(h.get("mass", 10)) / 10.0) * float(h.get("fuel", 1.0)), "Drones": float(h.get("drones", 0))}
 
-const BRANDS := ["Optimus Heavy Industries", "WarTech Arms", "Helix Dynamics", "Atlas Haulage", "Corvane Systems", "Umbra Works"]
+const BRANDS := ["Optimus Heavy Industries", "WarTech Arms", "Helix Dynamics", "Atlas Haulage", "Corvane Systems", "Umbra Works", "Tidewright Yards", "Halcyon Coachworks"]
+## Whose hulls no yard sells (careers/laurels.gd hands them out).
+const EARNED_BRANDS := ["System Security", "Unregistered"]
 const CLASSES := ["S", "M", "L", "XL", "X"]
 const CLASS_NAMES := {"S": "SMALL", "M": "MEDIUM", "L": "LARGE", "XL": "EXTRA LARGE", "X": "CAPITAL"}
 var yard_group := "class"      # "class" or "brand"
@@ -165,6 +167,8 @@ func yard_tag(i: int) -> String:
 		var n: int = g.ownership.copies(i)
 		var tag: String = ("ACTIVE" if i == int(g.S.hull_id) else "owned") + ((" ×%d" % n) if n > 1 else "")
 		return tag + (" · in claim" if g.ownership.ready_copies(i) <= 0 else "")
+	if g.laurels.earned_only(i):
+		return "earned"
 	return g.fmt(g.hull_cost(i)) + " CR"
 
 func build_shipyard():
@@ -184,7 +188,7 @@ func build_shipyard():
 		fnames.append(br)
 	list.add_child(ui.hbox([ui.option(["By class", "By brand"], 0 if yard_group == "class" else 1, func(k): yard_group = "class" if k == 0 else "brand"),
 		ui.option(fnames, yard_filter, func(k): yard_filter = k)]))
-	var groups: Array = CLASSES if yard_group == "class" else BRANDS
+	var groups: Array = CLASSES if yard_group == "class" else BRANDS + EARNED_BRANDS
 	for grp in groups:
 		var rows: Array = []
 		for i in range(g.db.data.HULLS.size()):
@@ -258,10 +262,12 @@ func build_shipyard():
 	var fee: float = g.purchases.insure_fee(sel)
 	var ins: bool = g.purchases.insured(sel)
 	var hrs := float(h.get("hours", 0.0))
-	var price_t: String = (("Owned ×%d" % g.ownership.copies(sel)) if owned2 else "Price " + g.fmt(g.hull_cost(sel)) + " CR" + g.purchases.bay_text(sel) + ("  (about %s h of play)" % str(hrs) if hrs > 0.0 else "")) + "  •  Insured: claim " + (g.fmt(fee) + " CR" if fee > 0.0 else "free")
+	var price_t: String = (("Owned ×%d" % g.ownership.copies(sel)) if owned2 else "Not for sale" if g.laurels.earned_only(sel) else "Price " + g.fmt(g.hull_cost(sel)) + " CR" + g.purchases.bay_text(sel) + ("  (about %s h of play)" % str(hrs) if hrs > 0.0 else "")) + "  •  Insured: claim " + (g.fmt(fee) + " CR" if fee > 0.0 else "free")
 	mid.add_child(ui.lbl(price_t, 8, ui.C_GOLD))
 	var acts := HBoxContainer.new()
-	if not owned2 and not g.purchases.hull_sold_here(sel):
+	if not owned2 and g.hull_lock(sel) != "":
+		mid.add_child(ui.wrap_lbl(g.hull_lock(sel) + ".", 8, ui.C_CYAN, 320))
+	elif not owned2 and not g.purchases.hull_sold_here(sel):
 		mid.add_child(ui.wrap_lbl(g.purchases.hull_market_note() + ".", 8, ui.C_CYAN, 320))
 	elif sel != int(g.S.hull_id):
 		var all_in: float = g.purchases.buy_cost(sel)
