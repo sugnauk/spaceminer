@@ -37,6 +37,10 @@ signal border_crossed(info: Dictionary)
 signal landmark_seen(info: Dictionary)
 ## A mining licence was bought for a faction-held plot: {wi, k, fac, fee} (careers/plots.gd).
 signal licence(info: Dictionary)
+## A mothership or war base was destroyed: {id, name, fac, by, wi, you, tag} (galaxy/mother_siege.gd).
+signal mothership_lost(info: Dictionary)
+## A battle a story started with g.msiege.begin() ended: {tag, win, won, wi, ev}.
+signal siege_over(info: Dictionary)
 
 var log_enabled := false
 var history: Array = []          # recent events (tests and debugging)
