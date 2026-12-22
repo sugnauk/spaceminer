@@ -1,0 +1,12 @@
+{
+ "name": "vx_sm_core_clan",
+ "voxel": 1.5,
+ "w": 102,
+ "h": 102,
+ "pad": 1,
+ "depth": 62,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

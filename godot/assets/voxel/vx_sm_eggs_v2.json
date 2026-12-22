@@ -1,0 +1,12 @@
+{
+ "name": "vx_sm_eggs_v2",
+ "voxel": 1.5,
+ "w": 48,
+ "h": 42,
+ "pad": 1,
+ "depth": 32,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

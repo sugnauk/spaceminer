@@ -1,0 +1,12 @@
+{
+ "name": "vx_sm_tram_hive",
+ "voxel": 1.5,
+ "w": 74,
+ "h": 26,
+ "pad": 1,
+ "depth": 28,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

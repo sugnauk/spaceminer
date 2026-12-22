@@ -1,0 +1,12 @@
+{
+ "name": "vx_sm_pond",
+ "voxel": 1.5,
+ "w": 62,
+ "h": 46,
+ "pad": 1,
+ "depth": 9,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}
