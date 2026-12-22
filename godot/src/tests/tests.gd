@@ -35,6 +35,9 @@ func fresh():
 		g.battle.gone.clear()
 		g.bgoals.rng.seed = 6666   # battle objectives
 		g.bgoals.clear()
+	if g.get("finale") != null:
+		g.finale.clear()
+		g.comms.clear()
 	if g.get("foeab") != null:
 		g.foeab.rng.seed = 6161  # enemy abilities: opening cooldowns
 		g.foeab.clear()
@@ -72,6 +75,7 @@ const GROUPS := {
 	"scenarios": "res://src/tests/tests_scenarios.gd",
 	"nav": "res://src/tests/tests_nav.gd",
 	"puzzles": "res://src/tests/tests_puzzles.gd",
+	"finale": "res://src/tests/tests_finale.gd",
 	# run inside core (test_galaxy_stage6, test_goals); selectable on their own
 	"galaxy": "res://src/tests/tests_galaxy.gd",
 	"goals": "res://src/tests/tests_goals.gd",

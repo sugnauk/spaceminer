@@ -687,7 +687,7 @@ static func _air(s, dt: float):
 		if str(br.warned) == "":
 			br.warned = "in"
 			s.g.notify("No air in this section: your suit is on its own supply (%d s)" % int(SitePower.AIR_MAX), Color("#7fd8ff"))
-		br.air = maxf(0.0, float(br.air) - dt)
+		br.air = maxf(0.0, float(br.air) - dt * float(br.get("air_k", 1.0)))
 		if float(br.air) < SitePower.AIR_LOW and str(br.warned) == "in":
 			br.warned = "low"
 			s.g.audio.play("alert", Vector2.ZERO, -4.0)

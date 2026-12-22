@@ -51,6 +51,9 @@ const PAINTS := [
 	{"key": "fac_corp", "name": "Halvorsen Ember", "col": "#e0631c", "col2": "#26282e", "brand": "", "kind": "faction", "faction": "concord", "k": 2.0},
 	{"key": "fac_sci", "name": "Meridian Lilac", "col": "#b88cf0", "col2": "#f2fbff", "brand": "", "kind": "faction", "faction": "concord", "k": 2.0},
 	{"key": "fac_guild", "name": "Guild Gold", "col": "#d9a522", "col2": "#1e1e24", "brand": "", "kind": "faction", "faction": "concord", "k": 2.0},
+	# a story's finale (galaxy/story_finale.gd): `story` is the flag that opens it, free on any hull
+	{"key": "war_anvil", "name": "Red Anvil", "col": "#a3231c", "col2": "#15120f", "brand": "", "kind": "story", "story": "paint_war_anvil", "from": "Taken from Warmaster Teague's flagship", "k": 0.0},
+	{"key": "war_relic", "name": "Reliquary Gilt", "col": "#e9e2cf", "col2": "#7a3fe0", "brand": "", "kind": "story", "story": "paint_war_relic", "from": "Taken from the Archivist's flagship", "k": 0.0},
 	# war colours: `war` is the rank they need in that faction's war fleet (war_ranks.gd)
 	{"key": "war_concord", "name": "Concord Line", "col": "#24406a", "col2": "#e8dcc0", "brand": "", "kind": "faction", "faction": "concord", "war": 2, "k": 2.0},
 	{"key": "war_rust", "name": "Warband Soot", "col": "#2c2a24", "col2": "#c8642a", "brand": "", "kind": "faction", "faction": "rust", "war": 2, "k": 2.0},
@@ -188,6 +191,8 @@ func paint_lock(i: int, key: String) -> String:
 	if key == "" or p.is_empty() or paints_owned(i).has(key):
 		return ""
 	match str(p.get("kind", "basic")):
+		"story":
+			return "" if g.get("story") != null and g.story.flag(str(p.story)) else str(p["from"])
 		"maker":
 			if not str(g.db.hull(i).get("brand", "")).contains(str(p.brand)):
 				return "Only on %s hulls" % str(p.brand)
@@ -211,7 +216,7 @@ func paint_lock(i: int, key: String) -> String:
 func paints_for(i: int) -> Array:
 	var out: Array = []
 	for p in PAINTS:
-		if str(p.get("kind", "basic")) == "maker" and paint_lock(i, str(p.key)) != "":
+		if str(p.get("kind", "basic")) in ["maker", "story"] and paint_lock(i, str(p.key)) != "":
 			continue
 		out.append(p)
 	return out

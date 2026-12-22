@@ -21,6 +21,9 @@ extends RefCounted
 ## the combat ladder) and only ask for the ship their tier needs: the chain
 ## itself is the reputation gate.
 ##
+## A chain with a `flagship` has no board finale: it ends in a fleet battle and
+## a boarding (galaxy/story_finale.gd), and its two branches are the outcomes.
+##
 ## Offer fields on top of a board job: story (chain key), sstep (step index,
 ## the finale is steps.size()), branch (finale only), who (the person),
 ## cname (card title with progress), brief (the person's line).
@@ -161,6 +164,8 @@ func offers_for(k: String) -> Array:
 	if i < s.size():
 		var o := make(k, i, s[i], -1)
 		return [] if o.is_empty() else [o]
+	if def(k).has("flagship"):
+		return []
 	var out: Array = []
 	var fin: Array = def(k).get("finale", [])
 	for b in range(fin.size()):
@@ -263,7 +268,7 @@ func settle(o: Dictionary, hurt: String) -> Dictionary:
 	r.step = int(r.step) + 1
 	if not o.has("branch"):
 		if not g.smoke:
-			g.notify("%s: step %d done. Next one on the board." % [str(d.name), int(r.step)], COL)
+			g.notify("%s: step %d done. %s" % [str(d.name), int(r.step), "Next one on the board." if int(r.step) < steps(k).size() or not d.has("flagship") else "The fleets are gathering: see Contracts"], COL)
 		return out
 	var b: Dictionary = d.finale[int(o.branch)]
 	r.branch = int(o.branch)
@@ -309,7 +314,7 @@ func apply(k: String, b: Dictionary, o: Dictionary, hurt: String) -> Dictionary:
 			g.people.deed(str(p), str(dd[p]))
 			g.people.rec(str(p)).met = true
 	if g.get("news") != null:
-		g.news.report("you", str(b.news), [si], {"mine": true, "who": str(d.who)})
+		g.news.report("you", str(b.news), [si], {"mine": true, "who": str(d.who), "hist": d.has("flagship")})
 	st().flags[str(b.flag)] = true
 	if not g.smoke:
 		g.notify("%s: %s" % [why, str(b.result)], COL)
@@ -339,7 +344,7 @@ func rows() -> Array:
 			line = str(d.finale[int(r.branch)].result) if int(r.branch) >= 0 else "Closed"
 		elif bool(r.opened):
 			var n := steps(k).size()
-			line = ("Step %d of %d on the board" % [int(r.step) + 1, n + 1]) if int(r.step) < n else "Finale on the board: choose a side"
+			line = ("Step %d of %d on the board" % [int(r.step) + 1, n + 1]) if int(r.step) < n else ("Finale in Contracts: board the %s" % str(d.flagship.ship) if d.has("flagship") else "Finale on the board: choose a side")
 		else:
 			line = lock_text(k)
 		out.append({"key": k, "name": str(d.name), "who": str(d.who), "open": is_open(k), "closed": bool(r.closed), "line": line, "pitch": str(d.pitch)})

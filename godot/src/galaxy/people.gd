@@ -361,11 +361,14 @@ func _lost(fac: String, e: Dictionary):
 	if ls.size() >= OUST_LOSSES:
 		oust(k, e.sis)
 
-## Relieve an admiral of command; a successor takes the seat.
-func oust(k: String, sis: Array = []) -> String:
+## Relieve an admiral of command; a successor takes the seat. `why`: what
+## the news says happened, when it wasn't the lost systems (a story's finale,
+## for anyone with SUCCESSORS).
+func oust(k: String, sis: Array = [], why := "") -> String:
 	var r := rec(k)
 	var side := str(def(k).side)
-	var pool: Array = g.db.data.get("SUCCESSORS", {}).get(side, [])
+	var succ: Dictionary = g.db.data.get("SUCCESSORS", {})
+	var pool: Array = succ.get(k, succ.get(side, []))
 	if pool.is_empty():
 		return ""
 	var old := name_of(k)
@@ -380,6 +383,8 @@ func oust(k: String, sis: Array = []) -> String:
 	r.deeds = []
 	r.met = false
 	var text := "%s relieved of command after %d lost systems; %s takes the %s fleet" % [old, OUST_LOSSES, nm, _fac_short(side)]
+	if why != "":
+		text = "%s %s takes over as %s" % [why, nm, title_of(k)]
 	if g.get("news") != null:
 		g.news.report("people", text, sis, {"hist": true, "who": k, "fac": side})
 	else:

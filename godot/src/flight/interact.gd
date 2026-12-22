@@ -58,7 +58,9 @@ func current() -> Dictionary:
 func _find() -> Dictionary:
 	if _blocked():
 		return {}
-	var o := _dock()
+	var o: Dictionary = g.finale.prompt() if g.get("finale") != null else {}
+	if o.is_empty():
+		o = _dock()
 	if o.is_empty():
 		o = _recover()
 	if o.is_empty():

@@ -118,6 +118,7 @@ func draw_world(node):
 	draw_rescue()
 	draw_border()
 	draw_effects()
+	g.finale.draw_wreck(self)
 	if g.tilt < 0.5:
 		draw_foreground(vs)
 		draw_near_rocks(vs)

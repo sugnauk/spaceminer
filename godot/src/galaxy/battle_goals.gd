@@ -331,7 +331,7 @@ func on_down(e: Dictionary, side: String, goal: String, yours: bool, assist: boo
 			d.mine = int(d.mine) + 1
 			reward(e, "pylon", 1.0 if yours else 0.5, "Shield pylon down")
 		if int(d.left[side]) == 0 and str(e.bt.over) == "":
-			_say("%s FLAGSHIP EXPOSED" % g.battle.fac(side).to_upper(), "Its shields are gone: hit it with everything" if theirs else "Your flagship's pylons are gone: keep them off it")
+			_say("%s FLAGSHIP EXPOSED" % g.battle.fac(side).to_upper(), ("Fire your boarding pod" if e.has("story") else "Its shields are gone: hit it with everything") if theirs else "Your flagship's pylons are gone: keep them off it")
 		return
 	var c: Dictionary = (e.bt.get("goals", {}) as Dictionary).get("cur", {})
 	if c.is_empty() or side != str(e.foe):
@@ -426,6 +426,8 @@ func hud(e: Dictionary) -> Dictionary:
 	if f.is_empty():
 		return {}
 	var left := int(e.bt.duel.left[str(e.foe)])
+	if left <= 0 and e.has("story"):
+		return g.finale.hud(e)
 	if left > 0:
 		return {"text": "BREAK THE SHIELD PYLONS", "sub": "%d of %d still shield %s's flagship" % [left, PYLONS, g.battle.commander(str(e.foe))], "f": float(left) / PYLONS}
 	return {"text": "DESTROY THE FLAGSHIP", "sub": "%s is exposed" % g.battle.commander(str(e.foe)), "f": clampf(float(f.hp) / g.combat.hp_cap(f), 0.0, 1.0)}

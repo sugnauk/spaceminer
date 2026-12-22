@@ -291,8 +291,8 @@ func fill(e: Dictionary, side: String, first := false) -> int:
 	var pool := reserve(e, side)
 	var n := 0
 	if have.is_empty() and first and bool(e.bt.cmd[side]):
-		# the commander's own ship, by the size of the fleet
-		var f := float(e.bt.n[side])
+		# the commander's own ship, by the size of the fleet (a story's is the biggest there is)
+		var f := float(e.bt.n[side]) if not e.has("story") else FORCE_MAX
 		var s := add(e, side, "dreadnought" if f >= 105.0 else ("battleship" if f >= 60.0 else "cruiser"), 2, first)
 		s.cmdr = true
 		s.lat = 0.0
@@ -383,6 +383,8 @@ func check(e: Dictionary):
 	if str(e.bt.over) != "":
 		return
 	for side in [str(e.att), str(e.def)]:
+		if g.finale.hold_line(e, side):
+			continue           # a story's flagship: they stand until you have been aboard
 		if frac(e, side) <= BREAK:
 			rout(e, side)
 			return
@@ -391,6 +393,8 @@ func fac(f: String) -> String:
 	return g.gevents.fac_short(f)
 
 func commander(f: String) -> String:
+	if live(cur) and cur.has("story") and f == str(cur.foe):
+		return g.finale.target_name(cur)
 	var pp = g.get("people")
 	var k: String = pp.admiral_of(f) if pp != null else ""
 	return str(pp.name_of(k)) if k != "" else fac(f) + " commander"
@@ -456,7 +460,7 @@ func step(e: Dictionary, dt: float):
 		return
 	var low := minf(frac(e, str(e.att)), frac(e, str(e.def)))
 	var ph := int(b.ph)
-	if ph < 2 and (float(b.t) > float(PH_T[ph]) or low < float(PH_S[ph])):
+	if ph < 2 and (float(b.t) > float(PH_T[ph]) * g.finale.pace(e) or low < float(PH_S[ph])):
 		b.ph = ph + 1
 		b.wave = 0.0
 		if not g.smoke:
@@ -477,7 +481,8 @@ func step(e: Dictionary, dt: float):
 	safe_step(e, dt)
 	g.bgoals.step(e, dt)
 	g.ults.step_cmd(e, dt)
-	if float(b.t) > LIVE_MAX and str(b.over) == "":
+	g.finale.step(e, dt)
+	if float(b.t) > LIVE_MAX and not e.has("story") and str(b.over) == "":
 		rout(e, str(e.att) if frac(e, str(e.att)) <= frac(e, str(e.def)) else str(e.def))
 
 func finish(e: Dictionary):
@@ -668,6 +673,9 @@ func pod_to() -> Vector2:
 
 ## Runs in place of the claim wait while the pod flies (combat.step_player).
 func step_pod(dt: float):
+	if pod.has("board"):
+		g.finale.step_pod(dt)      # the boarding pod of a story's finale
+		return
 	pod.t = float(pod.t) + dt
 	g.S.relaunch = maxf(float(g.S.relaunch) - dt, 0.05)
 	var k := clampf(float(pod.t) / float(pod.dur), 0.0, 1.0)
@@ -813,7 +821,7 @@ func front() -> Dictionary:
 		return {}
 	var l := str(cur.ally) if cur.joined else str(cur.def)
 	var out := {"phase": PHASES[int(cur.bt.ph)] if str(cur.bt.over) == "" else "%s ROUTED" % fac(other(cur, str(cur.bt.over))).to_upper(), "joined": bool(cur.joined),
-		"kills": int(cur.kills), "assists": int(cur.get("assists", 0)), "bonus": int(round(bonus_share(cur) * 100.0)), "safe": in_safe(cur), "pod": "" if not pod_on() else "ESCAPE POD: %s IN %d s" % ["ABOARD YOUR CAPITAL" if pod.home else "CLEAR", ceili(float(pod.dur) - float(pod.t))], "cr": g.fmt(float(cur.bonds)), "goal": g.bgoals.hud(cur), "sides": []}
+		"kills": int(cur.kills), "assists": int(cur.get("assists", 0)), "bonus": int(round(bonus_share(cur) * 100.0)), "safe": in_safe(cur), "pod": "" if not pod_on() else g.finale.pod_text() if pod.has("board") else "ESCAPE POD: %s IN %d s" % ["ABOARD YOUR CAPITAL" if pod.home else "CLEAR", ceili(float(pod.dur) - float(pod.t))], "cr": g.fmt(float(cur.bonds)), "goal": g.bgoals.hud(cur), "sides": []}
 	for side in [l, other(cur, l)]:
 		out.sides.append({"name": fac(side).to_upper(), "col": g.factions.color(side), "frac": clampf((frac(cur, side) - BREAK) / (1.0 - BREAK), 0.0, 1.0),
 			"ships": ships(cur, side).size(), "waves": waves(cur, side)})
@@ -826,6 +834,7 @@ func draw_voxel(v):
 		v.put("vx_cargo_pod", g.S.player, float(pod.a), 1.6, Color(0, 0, 0, 1), 0.0, g.S.player.y + 5000.0)     # over every ship
 		v.add_light(tail, 8.0, 70.0, Color("#ffb35a"), 1.6)
 	g.bgoals.draw_voxel(v)
+	g.finale.draw_voxel(v)
 	if not live(cur):
 		return
 	var t := float(g.time)
@@ -891,3 +900,4 @@ func draw(d):
 		ci.draw_colored_polygon(PackedVector2Array([top + Vector2(-k, -k), top + Vector2(k, -k), top + Vector2(0, k * 0.6)]), Color(col, 0.85))
 		if s.get("cmdr", false):
 			d.label(top + Vector2(0, -14.0 * px), "%s · FLAGSHIP" % commander(side).to_upper(), col, 10)
+	g.finale.draw(d)

@@ -39,6 +39,8 @@ var nav_h := 0
 var path: PackedVector2Array = PackedVector2Array()
 var path_goal := Vector2.INF
 var bunker_open := false        # a bunker's command doors (site_bunker.gd)
+var marks_t := {}               # a flagship's phases: [seconds, health, medpens left]
+var fin_doors := -1             # a flagship's pressure doors cut so far
 var doors_open := false          # a deserted station's blast doors (site_power.gd): new paths when they open
 var path_t := 0.0
 var stuck_t := 0.0
@@ -175,6 +177,8 @@ func _process(dt: float):
 			print("   target p=%s hp=%d state=%s dist=%d moving=%s floor=%s blocked=%s" % [str(te.p.round()), int(te.hp), str(te.state), int(te.p.distance_to(room.player.p)), str(te.moving), str(room.floor_at(te.p)), str(room.blocked(te.p, 6.0))])
 		for h in room.hostages:
 			print("   hostage p=%s following=%s" % [str(h.p.round()), str(h.following)])
+		if room.get("fin") is Dictionary and not room.fin.is_empty():
+			print("   king p=%s blocked=%s phase=%s" % [str(room.captain.p.round()), str(room.blocked(room.captain.p, 7.0)), str(room.fin.phase)])
 		print("BOT t=%d p=%s goal=%s path=%d near=%s hp=%d alive=%d obj=%s" % [int(t), str(room.player.p.round()), str(_goal().round()), path.size(), str(room.near.kind) if room.near != null else "-", int(room.player.hp), room.alive(), str(room.objective.kind)])
 
 var _done_flag := false
@@ -199,6 +203,11 @@ func _track():
 	if last_shield >= 0.0 and float(p.shield) < last_shield:
 		stats.shield_lost += last_shield - float(p.shield)
 		last_hit = t
+	var fin = room.get("fin")
+	if fin is Dictionary and not fin.is_empty():
+		var ph := "%s%d" % [str(fin.phase), int(fin.stage)]
+		if not marks_t.has(ph):
+			marks_t[ph] = [snappedf(t, 0.1), roundf(float(p.hp)), int(g.personal.st().medpens)]
 	last_hp = float(p.hp)
 	last_shield = float(p.shield)
 	stats.min_hp = minf(stats.min_hp, last_hp)
@@ -227,6 +236,8 @@ func _end(outcome: String):
 		"kills": kills, "foes": foes, "hp_lost": roundf(stats.hp_lost), "shield_lost": roundf(stats.shield_lost),
 		"min_hp": roundf(stats.min_hp), "medpens": stats.medpens, "nades": stats.nades, "strikes": stats.strikes, "shots": stats.shots, "hits": stats.hits, "rolls": stats.rolls,
 		"kit": _arg("--foot-kit", "starter")}
+	if not marks_t.is_empty():
+		rep["phases"] = marks_t
 	var line := JSON.stringify(rep)
 	print("FOOT_BOT ", line)
 	if out_path != "":
@@ -324,7 +335,7 @@ func _target() -> Dictionary:
 	var best := {}
 	var bd: float = float(room.stats().range) * 1.05
 	for e in room.enemies:
-		if e.dead:
+		if e.dead or e.get("surrendered", false):
 			continue
 		var d: float = e.p.distance_to(room.player.p)
 		if d < bd and room.los(room.player.p, e.p):
@@ -350,6 +361,16 @@ func _nearest_foe() -> Dictionary:
 func _goal() -> Vector2:
 	var ob: Dictionary = room.objective
 	var p: Vector2 = room.player.p
+	# an enemy flagship (site_finale.gd): the next sealed door, the target, out
+	var fin = room.get("fin")
+	if fin is Dictionary and not fin.is_empty():
+		if str(fin.phase) == "escape":
+			return room.exit_p
+		for i in range(room.breach.doors.size() - 1, -1, -1):
+			var dr: Dictionary = room.breach.doors[i]
+			if not bool(dr.open):
+				return dr.p + Vector2(0, room.T * 0.6)
+		return room.captain.p + Vector2(0, 10)
 	# a deserted station with sections sealed: the breaker first
 	var pw = room.get("power")
 	if pw is Dictionary and not pw.is_empty() and not bool(pw.on) and not (pw.seals as Array).is_empty() and pw.breaker != Vector2.INF:
@@ -425,6 +446,15 @@ func _think(dt: float):
 		bunker_open = bool(bk.open)
 		_build_nav()
 		path = PackedVector2Array()
+	var fin = room.get("fin")
+	if fin is Dictionary and not fin.is_empty():
+		var n_open: int = room.breach.doors.filter(func(x): return bool(x.open)).size()
+		if n_open != fin_doors:
+			fin_doors = n_open
+			_build_nav()
+			path = PackedVector2Array()
+		if not (room.breach.cutting as Dictionary).is_empty():
+			return             # on the torch
 	# health shot when low
 	if float(pl.hp) < g.personal.max_hp() * 0.4 and int(g.personal.st().medpens) > 0:
 		if room.medpen():
@@ -474,6 +504,7 @@ func _think(dt: float):
 			room.roll()
 			stats.rolls += 1
 		_unstick(dt, e.p)
+		_heed(fin)
 		return
 	# nobody in sight: top up the magazine and get on with the job; sprint
 	# while there's stamina to spare, eat when it's low
@@ -498,6 +529,10 @@ func _think(dt: float):
 				want = true
 			"breach":
 				want = room.near.get("lock") != null
+			"br_door":
+				want = fin is Dictionary and not fin.is_empty()
+			"fin_take":
+				want = true
 			"exit", "sf_ship":
 				want = bool(ob.done) or (str(ob.kind) in ["core", "vault"] and bool(ob.taken))
 		if want:
@@ -505,6 +540,27 @@ func _think(dt: float):
 			if k == "objective" and room.loot_ui != null:
 				room.close_loot()
 	_unstick(dt, goal)
+	_heed(fin)
+
+## On a flagship: out of whatever is marked on the deck, and once the decks go
+## nothing matters but the way out.
+func _heed(fin):
+	if not fin is Dictionary or fin.is_empty():
+		return
+	var p: Vector2 = room.player.p
+	if str(fin.phase) == "escape":
+		move_dir = _go(room.exit_p, 0.0)
+		sprint = true
+	for h in fin.haz:
+		if float(h.t) < 0.25:
+			continue           # it takes a moment to notice
+		if str(h.kind) == "lance":
+			var a: Vector2 = h.p
+			var q := Geometry2D.get_closest_point_to_segment(p, a, a + Vector2.from_angle(float(h.a)) * 420.0)
+			if p.distance_to(q) < 24.0:
+				move_dir = (p - q).normalized() if p.distance_to(q) > 1.0 else Vector2.from_angle(float(h.a)).orthogonal()
+		elif p.distance_to(h.p) < float(h.r) + 10.0 and str(h.kind) != "fire":
+			move_dir = (p - (h.p as Vector2)).normalized() if p.distance_to(h.p) > 1.0 else Vector2.DOWN
 
 ## Worth a grenade: a shield heavy facing you, or two or more bunched up.
 func _nade_worth(e: Dictionary) -> bool:

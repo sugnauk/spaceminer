@@ -145,6 +145,8 @@ var nav                     # semi-automatic course to the tracked mission (src/
 var outlaws                 # named outlaws: the persistent wanted list (src/careers/outlaws.gd)
 var battle                  # fleet battles: a siege fought out where you are (src/galaxy/fleet_battle.gd)
 var bgoals                  # battle objectives and the capital duel (src/galaxy/battle_goals.gd)
+var finale                  # a story chain's fleet battle, boarding and escape (src/galaxy/story_finale.gd)
+var comms: CanvasLayer      # voices over the radio (src/ui/comms.gd)
 var wranks                  # your rank in each faction's war fleet (src/factions/war_ranks.gd)
 var gevents                 # galaxy events: sim battles you can join (src/galaxy/galaxy_events.gd)
 var conflicts               # 9.4 conflict events: blockades, raids, sieges, liberations (src/galaxy/conflicts.gd)
@@ -409,6 +411,9 @@ func _ready():
 	bgoals = preload("res://src/galaxy/battle_goals.gd").new(self)
 	wranks = preload("res://src/factions/war_ranks.gd").new(self)
 	stores.register(wranks)
+	finale = preload("res://src/galaxy/story_finale.gd").new(self)
+	comms = preload("res://src/ui/comms.gd").new(self)
+	add_child(comms)
 	gevents = preload("res://src/galaxy/galaxy_events.gd").new(self)
 	stores.register(gevents)
 	gevents.connect_bus()
@@ -781,6 +786,9 @@ func _ready():
 			# (-- --board [gunship|corvette|frigate|cruiser] [lawful])
 			var bc: String = args[i + 1] if i + 1 < args.size() and not args[i + 1].begins_with("--") else "corvette"
 			boarding.dev_board.call_deferred(bc, "lawful" in args)
+		if args[i] == "--finale":
+			# dev: a story chain's flagship finale (-- --finale [warmaster|archivist] [open|aboard])
+			finale.dev_start.call_deferred("archivist" if "archivist" in args else "warmaster", "aboard" if "aboard" in args else ("open" if "open" in args else ""))
 		if args[i] == "--derelict":
 			# dev: straight into an on-foot site, for renders
 			var gm: Dictionary = ground.make_offer(false)
@@ -1352,10 +1360,10 @@ func _process(dt: float):
 	# the galaxy map's own keys (F focuses) must not run the tractor behind it
 	var gm = ui.get("galaxy_ctrl")
 	var unload: bool = Input.is_action_pressed("unload") and not (gm != null and is_instance_valid(gm) and gm.is_visible_in_tree())
-	sim_step(dt * mfx.time_scale(dt) * abilities.time_scale(dt), trigger, aim, aim_at, unload)
+	sim_step(dt * mfx.time_scale(dt) * abilities.time_scale(dt) * finale.time_scale(dt), trigger, aim, aim_at, unload)
 	if perf: pt = perf.zone("sim_step", pt)
 	mfx.step(dt)
-	update_camera(dt, S.velocity * 0.15)
+	update_camera(dt, S.velocity * 0.15 + finale.look())
 	save_t += dt
 	if save_t > 20.0:
 		save_t = 0.0

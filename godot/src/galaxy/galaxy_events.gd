@@ -81,6 +81,8 @@ func event_at(wi: int) -> Dictionary:
 	return {}
 
 func name_of(e: Dictionary) -> String:
+	if e.has("story"):
+		return g.finale.title(e)
 	return "%s at %s" % [str(KIND.get(str(e.att), "Battle")), str(g.db.systems[int(e.si)].name)]
 
 func fac_short(f: String) -> String:
@@ -159,13 +161,14 @@ func open(si: int) -> Dictionary:
 ## The war arc (factions/endgame.gd): a Vharr wave against one of your own
 ## planets as a fleet battle, the Concord line beside you. No siege in the
 ## sim stands behind it, so it waits for you and its strengths live on it.
-func open_arc(wi: int, str_v: float, str_c: float) -> Dictionary:
+## A story's finale (story_finale.gd) opens the same way, with its own sides.
+func open_arc(wi: int, str_v: float, str_c: float, att := "vharr", def := "concord") -> Dictionary:
 	var id := int(st().next_id)
 	st().next_id = id + 1
 	var si: int = g.db.system_of(wi)
-	var e := {"id": id, "si": si, "wi": wi, "p": g.battle.field_pos(wi), "att": "vharr", "def": "concord", "foe": "vharr", "ally": "concord",
+	var e := {"id": id, "si": si, "wi": wi, "p": g.battle.field_pos(wi), "att": att, "def": def, "foe": att, "ally": def,
 		"tier": clampi(Tiers.for_rank(g.pay.flying_rank()) + 1, 1, Tiers.COUNT - 1), "until": now() + EVENT_TIME, "start": now(), "kills": 0, "bonds": 0.0,
-		"joined": true, "arc": {"vharr": str_v, "concord": str_c}}
+		"joined": true, "arc": {att: str_v, def: str_c}}
 	st().list.append(e)
 	return e
 

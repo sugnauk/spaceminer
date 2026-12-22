@@ -435,6 +435,8 @@ func aimed_hit(t: Dictionary, amt: float, k: String) -> float:
 	return amt - through * (1.0 - AIM_HULL)
 
 func disable(t: Dictionary, why := ""):
+	if t.get("cmdr", false) and g.finale.holds(t):
+		return
 	t.disabled = true
 	t.tid = -1
 	t.sh = 0.0
@@ -459,6 +461,8 @@ func hit(wi: int, s: Dictionary, amt: float) -> bool:
 		s.sh = sh - a
 		amt -= a
 	s.hp = float(s.hp) - amt
+	if s.get("cmdr", false) and g.finale.holds(s):
+		s.hp = maxf(float(s.hp), hp_cap(s) * g.finale.FLOOR)      # you have to go aboard for this one
 	return float(s.hp) <= 0.0
 
 func destroy(wi: int, s: Dictionary):

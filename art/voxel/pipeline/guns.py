@@ -339,7 +339,49 @@ def g_leech():
     return s
 
 
+def g_maul():
+    """Teague's Maul: a brutal twin-drum shotgun in clan red and brass, with a
+    hammer head for a muzzle brake."""
+    s = Gun(31, 14, "rifle", grip=(9, 3), barrel_z=9)
+    s.box(0, 7, 6, 11, 3, "war_gun2")
+    s.box(0, 2, 5, 12, 5, "war_red2")          # butt plate
+    s.box(7, 19, 7, 12, 5, "war_red")
+    s.box(7, 19, 11, 12, 3, "war_gun")
+    s.box(9, 17, 12, 13, 1, "corv_gold")       # brass rib
+    s.box(11, 17, 1, 7, 9, "gunmetal2")        # twin drums, side by side
+    s.box(12, 16, 2, 6, 11, "corv_gold2")
+    s.box(12, 16, 0, 1, 7, "dark")
+    s.box(19, 28, 8, 11, 5, "gunmetal")
+    s.dots(20, 27, 2, 10, 11, 3, "lamp_amber") # heat slots
+    s.box(26, 31, 6, 13, 7, "war_gun")         # the hammer head
+    s.box(27, 30, 7, 12, 9, "war_red2")
+    s.box(30, 31, 8, 11, 5, "dark")
+    s.slant(8, 10, 2, 7, 3, "dark", 0.3)
+    return s
+
+
+def g_reliquary():
+    """The Reliquary Lance: a long ivory and gold relic rifle around an open
+    violet core."""
+    s = Gun(37, 13, "rifle", grip=(10, 3), barrel_z=8)
+    s.box(0, 9, 5, 10, 3, "helix_white")
+    s.box(0, 1, 4, 11, 3, "corv_gold")
+    s.box(3, 7, 7, 8, 5, "corv_gold2")
+    s.box(9, 21, 5, 11, 3, "helix_white2")
+    s.box(12, 20, 7, 10, 5, "umbra_violet")    # the core, open on both sides
+    s.dots(12, 21, 4, 5, 11, 5, "corv_gold")   # ribs that hold it
+    s.box(13, 19, 11, 12, 1, "umbra_violet")
+    s.box(21, 37, 8, 9, 1, "umbra_violet")     # the beam channel
+    s.box(21, 35, 9, 10, 3, "helix_white")     # two rails
+    s.box(21, 33, 7, 8, 3, "helix_white")
+    s.dots(24, 34, 4, 7, 10, 5, "corv_gold2")
+    s.box(35, 37, 10, 12, 1, "corv_gold")
+    s.slant(10, 12, 1, 5, 3, "steel2", 0.3)
+    return s
+
+
 GUNS = {
+    "maul": g_maul, "reliquary": g_reliquary,
     "pistol": g_pistol, "revolver": g_revolver, "machpistol": g_machpistol,
     "smg": g_smg, "rifle": g_rifle, "shotgun": g_shotgun, "dmr": g_dmr, "lmg": g_lmg, "launcher": g_launcher,
     "energy": g_energy, "caromel": g_caromel, "arc9": g_arc9, "scatterhawk": g_scatterhawk, "leech": g_leech,
