@@ -55,6 +55,7 @@ const SiteDark := preload("res://src/stations/site_dark.gd")
 const SiteStealth := preload("res://src/stations/site_stealth.gd")
 const SiteBunker := preload("res://src/stations/site_bunker.gd")
 const SiteBreach := preload("res://src/stations/site_breach.gd")
+const DeadShip := preload("res://src/stations/dead_ship.gd")
 const SiteBeam := preload("res://src/stations/site_beam.gd")
 const Blasts := preload("res://src/art/blasts.gd")
 const Energy := preload("res://src/art/energy.gd")
@@ -290,6 +291,7 @@ var ship_mode := false            # v0.48 boarding a disabled ship
 var hold_rooms: Array = []        # ship mode: the cargo hold compartments
 var captain := {}                 # ship mode: the captain (an enemy dict)
 var overview := 0.0               # dev: --foot-overview zoom for layout review shots
+var music_heat := 0.0             # how tense the job is, 0..3, beyond what the enemies show (core/score.gd)
 var plan := {}                    # v0.56 the site plan (site_layout.gd), {} in ship mode
 var took := {}                    # ship mode: units your robots stowed {item id: n}
 var layout = null                 # ship mode: the hull's ShipLayout floorplan
@@ -340,6 +342,7 @@ func setup(game, o := {}):
 	SiteStealth.setup(self)
 	SiteBunker.setup(self)
 	SiteBreach.setup(self)
+	DeadShip.setup(self)
 	SiteFinale.setup(self)
 	setup_loot()
 	SiteTwist.setup(self)
@@ -544,6 +547,9 @@ func generate_ship():
 ## Ship mode: the crew in its rooms, a stash or two, and the captain on the
 ## bridge. Nobody waits right at the hatch.
 func build_ship():
+	if DeadShip.applies(self):
+		DeadShip.build(self)
+		return
 	var tier := int(mission.tier)
 	var per := {"bridge": 1, "hab": 2, "crew": 2, "med": 1, "cell": 1, "hall": 1, "cargo": 2, "bay": 2, "engine": 1}
 	for i in range(rooms.size()):
@@ -575,6 +581,9 @@ func build_ship():
 		b.max_hp = b.hp
 		b.dmg = float(foe.dmg) * 1.3
 		b.name = "Captain " + str(mission.get("captain", ""))
+		if mission.has("named"):
+			g.bosses.fit(b, mission)       # led by a named boss: they never give up
+			b.name = str(mission.boss)
 		captain = b
 		if cs == "surrendered":
 			surrender(b, false)
@@ -920,6 +929,7 @@ func _process(dt: float):
 	SiteStealth.step(self, dt)
 	SiteBunker.step(self, dt)
 	SiteBreach.step(self, dt)
+	DeadShip.step(self, dt)
 	SiteFinale.step(self, dt)
 	SiteOffer.step(self, dt)
 	bump_bodies()
@@ -2159,7 +2169,7 @@ func hurt_enemy(e: Dictionary, dmg: float, from: Vector2, blast := false, mine :
 		feel.hit(e, from, taken, false, blast, mine)
 		return          # they give up rather than go down (site_offer.gd)
 	# v0.48: a beaten captain gives up before going down
-	if e.get("captain", false) and not e.get("king", false) and not e.get("surrendered", false):
+	if e.get("captain", false) and not e.get("king", false) and not e.has("named") and not e.get("surrendered", false):
 		var left := float(e.hp) - taken
 		# (unless they've armed the self-destruct: then it's to the end, site_breach.gd)
 		if left <= float(e.max_hp) * 0.3 and not SiteBreach.stand(self, e):
@@ -2629,6 +2639,8 @@ func objective_text() -> String:
 	var done: bool = objective.done or (str(objective.kind) in ["core", "vault"] and objective.taken)
 	if not fin.is_empty():
 		return SiteFinale.text(self)
+	if DeadShip.applies(self):
+		return DeadShip.text(self)
 	if ship_mode:
 		var hold := "hold empty" if stacks_left() == 0 else "%d cargo stack%s in the hold" % [stacks_left(), "" if stacks_left() == 1 else "s"]
 		if done:
@@ -2712,7 +2724,7 @@ func update_near():
 		return
 	# a pressure door, its vent panel or the helm's override beats the
 	# airlock beside it (site_breach.gd)
-	if SiteBreach.near(self):
+	if SiteBreach.near(self) or DeadShip.near(self):
 		return
 	# something you dropped beats the airlock it lies by (floor_items.gd)
 	var fl: Dictionary = g.dropped.in_reach() if g.get("dropped") != null else {}
@@ -2837,6 +2849,8 @@ func interact():
 			SiteFinale.use(self)
 		"br_door", "br_vent", "br_abort":
 			SiteBreach.use(self, near)
+		"dead_log":
+			DeadShip.use(self, int(near.i))
 		"offer_cuff", "offer_lift", "offer_down":
 			SiteOffer.use(self, near)
 		"beam_pick", "beam_place", "beam_turn", "beam_reset", "beam_console":
@@ -3594,6 +3608,8 @@ func theme() -> String:
 func light_mood() -> String:
 	if theme() == "derelict" and powered():
 		return "restored"        # the power's back: lamps lit (site_power.gd)
+	if DeadShip.applies(self):
+		return "deserted"
 	if ship_mode and (SiteBreach.alarmed(self) or SiteFinale.alarmed(self)):
 		return "lockdown"        # the self-destruct is counting down (site_breach.gd)
 	if theme() == "facility" and SiteStealth.alarmed(self):
@@ -3612,6 +3628,8 @@ func _dying(p: Vector2) -> bool:
 func lamp_light(i: int, p: Vector2) -> Array:
 	match theme():
 		"ship":
+			if DeadShip.applies(self):
+				return [InteriorLight.RED, 0.45, 2.6] if i % 4 == 2 else ([InteriorLight.COLD, 0.35, 2.6] if i % 2 == 0 else [])
 			# breaching: the ship's crew have hit the alarms
 			return [InteriorLight.RED, 0.8, 3.2] if i % 3 == 2 else [InteriorLight.WARM, 0.7, 3.2]
 		"derelict":
@@ -3833,6 +3851,7 @@ func draw_room(v):
 	SiteBeam.draw(self, v)
 	SitePower.draw(self, v)
 	SiteBreach.draw(self, v)
+	DeadShip.draw(self, v)
 	SiteFinale.draw(self, v)
 	SiteStealth.draw(self, v)
 	SiteBunker.draw(self, v)
@@ -4113,7 +4132,7 @@ func feed_suit():
 		return
 	var legal := "weapons free" if not bool(mission.get("illegal", false)) else "illegal boarding"
 	if ship_mode:
-		legal = "enemy flagship: weapons free" if not fin.is_empty() else "outlaw crew: weapons free" if bool(mission.get("outlaw", false)) else "piracy: the law knows"
+		legal = "nobody answers" if DeadShip.applies(self) else "enemy flagship: weapons free" if not fin.is_empty() else "outlaw crew: weapons free" if bool(mission.get("outlaw", false)) else "piracy: the law knows"
 	elif SiteBeam.applies(self):
 		legal = "field engineering: a safe site"
 	suit.set_place(str(mission.name), "%s  ·  %s" % [str(mission.get("site", "Derelict")), legal])
@@ -4125,7 +4144,7 @@ func feed_suit():
 	obj.append_array(SitePower.hud(self))
 	obj.append_array(SiteStealth.hud(self))
 	obj.append_array(SiteBunker.hud(self))
-	obj.append_array(SiteBreach.hud(self))
+	obj.append_array(DeadShip.hud(self) if DeadShip.applies(self) else SiteBreach.hud(self))
 	obj.append_array(SiteFinale.hud(self))
 	suit.set_objective(hdr, obj)
 	var gd: Dictionary = g.personal.gun()

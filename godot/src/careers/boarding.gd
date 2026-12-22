@@ -88,7 +88,7 @@ func boardable(o: Dictionary) -> bool:
 	if g.get("haul") == null or not walkable(o):
 		return false
 	# a bounty target with your prisoner cell aboard is taken by flying over it
-	if o.get("boardjob", false):
+	if o.get("boardjob", false) or o.has("ghost"):
 		return true
 	if int(o.get("bounty", -1)) >= 0:
 		return false
@@ -129,6 +129,8 @@ func walkable(o: Dictionary) -> bool:
 
 ## True for a ship whose crew answers to the law: robbing it is piracy.
 func lawful(o: Dictionary) -> bool:
+	if o.has("ghost"):
+		return false             # a dead ship (flight/calls.gd): nobody left to rob
 	if o.get("outlaw", false) or g.combat.independent(o) or o.has("band") or (str(o.fac) == "rust" and o.get("aggro", false)):
 		return false
 	return not (g.get("combat") != null and g.combat.hostile(str(o.fac), "you"))
@@ -184,6 +186,12 @@ func prompt() -> Dictionary:
 		out.body = why
 		return out
 	out.left = 1.0
+	if o.has("ghost"):
+		out.title = "NOBODY ANSWERS: %s" % str(o.call).to_upper()
+		out.col = g.travel_events.calls.DEAD_COL
+		out.no = "Strip it"
+		out.body = "The hatch is open and the lights are out. The hull will hold for a few minutes: go aboard and find out what happened, or strip it from out here."
+		return out
 	if o.get("boardjob", false):
 		out.no = "Hold off"
 		out.body = "%s is aboard. Dock at the airlock, fight through on foot and take the bridge. %s" % [str(o.captain), who]
@@ -222,11 +230,18 @@ func mission_for(o: Dictionary) -> Dictionary:
 		foe = "rust" if str(o.fac) == "rust" and not g.combat.independent(o) else "bandit"
 	if not o.has("captain"):
 		o.captain = CAPTAINS[(int(o.id) * 7 + wi) % CAPTAINS.size()]
-	return {"ship": true, "type": "ship", "id": "", "foe": foe, "tier": int(TIER.get(hc, 2)), "seed": int(o.id) * 7919 + wi * 31 + 5,
+	var m := {"ship": true, "type": "ship", "id": "", "foe": foe, "tier": int(TIER.get(hc, 2)), "seed": int(o.id) * 7919 + wi * 31 + 5,
 		"illegal": lawful(o) or str(o.get("crew", "")) == "police", "outlaw": outlaw, "name": "Boarding the %s" % ship_name(o), "site": ship_name(o), "wi": wi, "reward": 0,
 		"cls": str(o.cls), "model": str(sp.model), "hull": sp.hull, "dims": [sp.dims.x, sp.dims.y], "fac": str(o.fac), "items": g.haul.ship_items(o), "captain": str(o.captain), "captain_state": str(o.get("captain_state", "")),
 		"crew_left": int(o.get("crew_left", -1)), "crates": o.get("board_crates", {}), "job": int(o.get("job", -1)), "ship_id": int(o.id),
 		"breach": o.get("board_breach", {})}
+	if o.has("ghost"):
+		g.travel_events.calls.fill(m, o)
+	if o.has("boss_key"):            # a named boss's ship (flight/ambush.gd)
+		m.named = str(o.boss_key)
+		m.boss = str(o.captain)
+		m.tier = maxi(int(m.tier), int(g.bosses.TABLE[m.named].tier))
+	return m
 
 ## Dock and go aboard. Robbing a lawful ship is piracy.
 func board(o: Dictionary) -> bool:
@@ -299,6 +314,9 @@ func on_leave(m: Dictionary, r: Dictionary) -> float:
 		return pay
 	_take(o, took)
 	_take(o, br.get("lost", {}))         # cargo blown out of a vented hold
+	if m.has("dead"):
+		g.travel_events.calls.searched(m, bool(r.get("died", false)))
+		return pay
 	o.crew_left = int(r.get("crew_left", 0))
 	o.captain_state = cap
 	o.board_crates = r.get("crates", {})
