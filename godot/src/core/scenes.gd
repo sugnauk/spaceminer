@@ -102,8 +102,11 @@ func jumping() -> bool:
 func in_mode() -> bool:
 	return mode != ""
 
-## The simulation is held only by a mode registered with keep_sim false.
+## The simulation is held only by a mode registered with keep_sim false, or
+## one entered with hold_sim (a flagship you board in the middle of a battle).
 func sim_held() -> bool:
+	if in_mode() and bool(mode_opts.get("hold_sim", false)):
+		return true
 	return in_mode() and not bool(modes.get(mode, {}).get("keep_sim", true))
 
 ## Switch view inside the space game (no transition).

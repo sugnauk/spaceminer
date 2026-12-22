@@ -201,7 +201,9 @@ func _init(key: String, centre: Vector2, dims := Vector2(72, 40), h := {}):
 		ramp_c1 = 2
 	# sections: nose, bridge, then a hall (small jets) or hab + cargo
 	var nose := 1 if deck < 9 else 2
-	var bridge := 2 if deck < 9 else 3
+	# a story flagship's bridge is an arena (`arena`: rows, site_finale.gd)
+	var arena := int(h.get("arena", 0))
+	var bridge := arena if arena > 0 else (2 if deck < 9 else 3)
 	var rest := deck - nose - bridge
 	# rooms aft of the bridge, fore to aft: [kind, rows]
 	var rooms: Array = []
@@ -258,7 +260,10 @@ func _init(key: String, centre: Vector2, dims := Vector2(72, 40), h := {}):
 	for r in range(deck):
 		var kind: String = kinds[r]
 		var narrow := kind == "nose" or kind == "bridge"
-		rows.append([inset if narrow else 0, cols - 1 - (inset if narrow else 0), kind])
+		var ins := inset if narrow else 0
+		if arena > 0 and kind == "bridge":
+			ins = maxi(0, (cols - 15) / 2)
+		rows.append([ins, cols - 1 - ins, kind])
 	o = centre - Vector2(cc * T, (deck + 2) * 0.5 * T)
 
 func tile(c: float, r: float) -> Vector2:
@@ -320,6 +325,13 @@ func build(_room, fill := 0.5):
 				continue
 			props.append([Vary.tile("vx_int_hull_ew", c, wide0, 27), tile(c + 0.5, wide0), 0.0, 0.0, o.y + wide0 * T])
 			solids.append(Rect2(tile(c, wide0) - Vector2(0, 4), Vector2(T, 8)))
+	# a bridge wider than the nose glass (`arena`): plate either side of it
+	if wide0 > 0 and int(rows[wide0 - 1][0]) < int(rows[0][0]):
+		for c in range(int(rows[wide0 - 1][0]), int(rows[wide0 - 1][1]) + 1):
+			if c >= int(rows[0][0]) and c <= int(rows[0][1]):
+				continue
+			props.append([Vary.tile("vx_int_hull_ew", c, nose_rows, 27), tile(c + 0.5, nose_rows), 0.0, 0.0, o.y + nose_rows * T])
+			solids.append(Rect2(tile(c, nose_rows) - Vector2(0, 4), Vector2(T, 8)))
 	# the stern either side of the ramp
 	for c in range(cols):
 		if c >= ramp_c0 and c <= ramp_c1:
