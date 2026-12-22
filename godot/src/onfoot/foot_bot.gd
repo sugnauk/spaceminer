@@ -40,6 +40,8 @@ var path: PackedVector2Array = PackedVector2Array()
 var path_goal := Vector2.INF
 var bunker_open := false        # a bunker's command doors (site_bunker.gd)
 var marks_t := {}               # a flagship's phases: [seconds, health, medpens left]
+var heart_ph := ""             # heart_raid.gd: the part of it and the cuts, for new paths
+var pick := 0                   # the ending it chooses there
 var fin_doors := -1             # a flagship's pressure doors cut so far
 var doors_open := false          # a deserted station's blast doors (site_power.gd): new paths when they open
 var path_t := 0.0
@@ -361,6 +363,16 @@ func _nearest_foe() -> Dictionary:
 func _goal() -> Vector2:
 	var ob: Dictionary = room.objective
 	var p: Vector2 = room.player.p
+	# the heart of a mothership (heart_raid.gd): the nearest roots, their
+	# captain, the last roots, out
+	if room.mission.has("last"):
+		var left: Array = room.goals.filter(func(q): return not bool(q.done) and not bool(q.shut))
+		if room.ph in ["in", "kneel"] and not left.is_empty():
+			left.sort_custom(func(a, b): return p.distance_to(a.p) < p.distance_to(b.p))
+			return left[0].p + Vector2(0, 12)
+		if room.ph == "out":
+			return room.exit_p
+		return room.goals[2].p + Vector2(0, 60)
 	# an enemy flagship (site_finale.gd): the next sealed door, the target, out
 	var fin = room.get("fin")
 	if fin is Dictionary and not fin.is_empty():
@@ -455,6 +467,16 @@ func _think(dt: float):
 			path = PackedVector2Array()
 		if not (room.breach.cutting as Dictionary).is_empty():
 			return             # on the torch
+	if room.mission.has("last"):
+		var hk := "%s%d" % [room.ph, room.cuts()]
+		if hk != heart_ph:
+			marks_t[hk] = [snappedf(t, 0.1), roundf(float(pl.hp)), int(ps.medpens)]
+			heart_ph = hk
+			_build_nav()
+			path = PackedVector2Array()
+		if g.wfinale.asker != "":
+			g.story.choose(str(room.mission.last), pick)
+			return
 	# health shot when low
 	if float(pl.hp) < g.personal.max_hp() * 0.4 and int(g.personal.st().medpens) > 0:
 		if room.medpen():
@@ -463,6 +485,8 @@ func _think(dt: float):
 	if not (room.get("work") as Dictionary if room.get("work") != null else {}).is_empty() and t - last_hit > 0.6:
 		return
 	var e := _target()
+	if room.mission.has("last") and room.ph in ["kneel", "ask", "out"]:
+		e = {}                 # nothing matters but the way out
 	if not e.is_empty():
 		var d: Vector2 = e.p - p
 		var dist := d.length()
@@ -505,6 +529,7 @@ func _think(dt: float):
 			stats.rolls += 1
 		_unstick(dt, e.p)
 		_heed(fin)
+		_heed_heart()
 		return
 	# nobody in sight: top up the magazine and get on with the job; sprint
 	# while there's stamina to spare, eat when it's low
@@ -533,6 +558,8 @@ func _think(dt: float):
 				want = fin is Dictionary and not fin.is_empty()
 			"fin_take":
 				want = true
+			"warbase":
+				want = room.mission.has("last") and not bool(room.near.q.get("on", false))
 			"exit", "sf_ship":
 				want = bool(ob.done) or (str(ob.kind) in ["core", "vault"] and bool(ob.taken))
 		if want:
@@ -541,6 +568,7 @@ func _think(dt: float):
 				room.close_loot()
 	_unstick(dt, goal)
 	_heed(fin)
+	_heed_heart()
 
 ## On a flagship: out of whatever is marked on the deck, and once the decks go
 ## nothing matters but the way out.
@@ -561,6 +589,20 @@ func _heed(fin):
 				move_dir = (p - q).normalized() if p.distance_to(q) > 1.0 else Vector2.from_angle(float(h.a)).orthogonal()
 		elif p.distance_to(h.p) < float(h.r) + 10.0 and str(h.kind) != "fire":
 			move_dir = (p - (h.p as Vector2)).normalized() if p.distance_to(h.p) > 1.0 else Vector2.DOWN
+
+## Before a mothership's captain: off the marked floor, and roll through rings.
+func _heed_heart():
+	if not room.mission.has("last") or room.ph != "boss":
+		return
+	var p: Vector2 = room.player.p
+	for h in room.hazards:
+		var d := p.distance_to(h.p)
+		if str(h.k) == "root" and float(h.t) > -0.8 and d < float(h.r) + 10.0:
+			move_dir = (p - (h.p as Vector2)).normalized() if d > 1.0 else Vector2.DOWN
+		elif str(h.k) == "ring" and float(h.t) > 0.0 and absf(d - float(h.r)) < 30.0 and float(room.player.roll_cd) <= 0.0:
+			move_dir = ((h.p as Vector2) - p).normalized()
+			room.roll()
+			stats.rolls += 1
 
 ## Worth a grenade: a shield heavy facing you, or two or more bunched up.
 func _nade_worth(e: Dictionary) -> bool:

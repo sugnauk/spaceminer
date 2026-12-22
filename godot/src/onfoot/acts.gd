@@ -472,6 +472,8 @@ func _held():
 	elif wk is Dictionary and not wk.is_empty():
 		if str(wk.get("kind", "ore")) == "ore":
 			held = {"kind": "drill", "at": wk.ref.p, "u": 0.0, "res": int(wk.ref.res)}
+		elif str(wk.kind) == "cut":
+			held = {"kind": "cut", "at": wk.at, "u": float(wk.u), "half": float(wk.half)}      # heart_raid.gd
 		else:
 			held = {"kind": "weld", "at": wk.ref.p, "u": float(wk.ref.t) / s.cut_time(), "ref": wk.ref}
 	if held.is_empty() and not was.is_empty():

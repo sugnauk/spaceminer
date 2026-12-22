@@ -76,7 +76,7 @@ func open(q: Dictionary):
 	v.add_child(row)
 	for i in range((q.options as Array).size()):
 		row.add_child(_option(q, i))
-	v.add_child(ui.lbl("[B] decide later" if g.controls.device == "pad" else "Esc decides later. It waits for you in Contracts.", 8, ui.C_DIM))
+	v.add_child(ui.lbl(later(), 8, ui.C_DIM))
 	ui.modal.show()
 	g.controls.focus_idx = 0
 	g.controls.focus_surf = null
@@ -114,3 +114,10 @@ func _option(q: Dictionary, i: int) -> Control:
 		g.story.choose(str(q.chain), i), false, "", 10)
 	v.add_child(pick)
 	return p
+
+## What backing out of the card means, at its foot.
+func later() -> String:
+	var here: bool = g.wfinale.asker != ""      # face to face: they stand there and wait
+	if g.controls.device == "pad":
+		return "[B] decide later"
+	return "Esc decides later. They will wait here for your answer." if here else "Esc decides later. It waits for you in Contracts."

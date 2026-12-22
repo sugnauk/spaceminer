@@ -103,6 +103,7 @@ func ensure_mode():
 		var seq := "airlock" if sc.sequences.has("airlock") else "fade"
 		sc.register_mode("derelict", {"scene": "res://src/stations/derelict.gd", "sequence": seq, "exit_sequence": seq, "keep_sim": true})
 		sc.register_mode("warbase", {"scene": "res://src/stations/warbase_raid.gd", "sequence": seq, "exit_sequence": seq, "keep_sim": true})
+		sc.register_mode("heart", {"scene": "res://src/stations/heart_raid.gd", "sequence": seq, "exit_sequence": seq, "keep_sim": true})
 
 func store_default() -> Dictionary:
 	return {"offers": {"legal": [], "illegal": []}, "made": {"legal": -99999.0, "illegal": -99999.0}, "made_si": {"legal": -1, "illegal": -1},
