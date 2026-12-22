@@ -2,6 +2,28 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.240.0 (2026-12-22)
+
+- Gun rounds, missiles, ship beams, muzzle flashes, hull hits and shield hits are now 3D voxel effects in the style of the new explosions, with a different round for every gun type.
+- Mining beams, the molten cut and breaking rocks got the same treatment, and so did the salvage torch, which now reels cut blocks of hull back to your ship.
+- Tractor beams pull with turning gravity rings.
+- Engine flames on every ship, drone and ferry, sparks, smoke, rubble, battle damage and overheating are 3D voxels too, and your engines flare when you dash.
+- In fleet battles, shield pylons now hold a real energy shield round their flagship, and repair frigates mend ships with energy beams, and bombers launch real torpedoes.
+- Local mining and salvage crews, police scans, your scan pulse, tow chains, fuel hoses and the edge of controlled space match the new look.
+- Ships now blow up according to their size: fighters pop in a flash of burning metal, frigates burn and snap in two, and battleships and flagships burn along the hull before their reactor goes in a ring of fire.
+- Every ship breaks into pieces of its own hull, which drift off burning and then go up. Your own ship does too.
+
+## v0.239.0 (2026-12-22)
+
+- All 45 faction warships are redrawn with about twice the detail: Vharr, Rust Clan, Concord and your own faction, from fighters to flagships.
+- Each faction has its own shape: Vharr claws and glowing seams, Rust Clan patchwork and stolen cargo, Concord gold bands and rings, your faction's stepped white armour.
+- Destroyed flagships break into pieces that match their new look.
+- Every ship you can fly, from the Skiff to the Worldbreaker, is redrawn with about twice the detail and stronger shapes. Size, stats and prices are the same.
+- They look used, too: chipped paint, grime, rust streaks and soot, with pipes, hatches and machinery across their hulls.
+- The Mule is a new round-backed hauler with three cargo drums.
+- Fitted ship guns, turrets, radiators and sensor dishes are redrawn to match, on every ship.
+- The way in is always clear when a parked ship opens up: no more bits of stern left standing over the ramp.
+
 ## v0.238.0 (2026-12-22)
 
 - Planet surfaces have real relief: rock outcrops, shelves and gullies with streams, ice, lava, crystal or dry sand in them, plus spires, stone arches, fallen logs and steam vents to suit each ground.
