@@ -15,7 +15,6 @@ const HoloHull := preload("res://shaders/holo_hull.gdshader")
 const Kiosk := preload("res://src/ui/kiosk.gd")
 const Refit := preload("res://src/core/refit.gd")
 const TEX := Vector2i(440, 220)
-const PLAN_H := 270.0
 const INK := Color("#5ce6ff")
 ## slot, name, icon, where it sits on the hull (0..1, nose to the right),
 ## row its tag is in (0 above, 1 below).
@@ -143,7 +142,6 @@ func rebuild():
 	var same: bool = plan != null and is_instance_valid(plan) and plan.shown == hull
 	plan = Plan.new(g, self)
 	plan.quiet = same
-	plan.custom_minimum_size.y = PLAN_H      # room for the parts under it without scrolling
 	box.add_child(plan)
 	var tabs := [["mods", "Hull mods"]]
 	if mode == "all":
