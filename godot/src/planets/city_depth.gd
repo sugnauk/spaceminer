@@ -307,7 +307,7 @@ static func market(m: Dictionary, rng: RandomNumberGenerator):
 	lounges(m, rng)
 	var i := 0
 	for r: Rect2i in m.streets:
-		if r.size.x > 14:
+		if r.size.x > 14 and r.end.y < 95:      # the riverside has its own
 			lights(m, float(r.position.x) + 2.0, float(r.end.x) - 1.0, float(r.end.y) + 1.4, i)
 		i += 1
 	lights(m, 6.0, 52.0, 99.4, 0)
@@ -388,7 +388,7 @@ const LANES := {
 	"show": [[26.0, 130.0, 1, 140.0], [44.0, 150.0, -1, 160.0], [83.0, 120.0, 1, 130.0]]}
 const LANE_CARS := 2
 const DRONES := 3
-const BARGE_ROW := 108.0
+const BARGE_ROW := 106.5
 const BARGES := 2
 const FISH := 3
 

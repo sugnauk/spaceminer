@@ -16,6 +16,7 @@ var bench := false
 var zoom := 0.0
 var here := ""
 var nohud := false
+var seen = null
 
 func _initialize():
 	var args := OS.get_cmdline_user_args()
@@ -37,8 +38,10 @@ func _initialize():
 	game = main if main.get("S") != null else main.get_child(0)
 
 func _process(_dt: float) -> bool:
-	frame += 1
 	var g = game
+	if g.loading != null and is_instance_valid(g.loading):
+		return false                  # the start-up screen hides the world
+	frame += 1
 	if frame == 20:
 		if g.ui.get("front") != null:
 			g.ui.front.visible = false
@@ -53,18 +56,22 @@ func _process(_dt: float) -> bool:
 		g.landing.resumed = true
 		_open(str(stops[0][0]))
 	if frame < 30 or g.scenes.busy():
+		since = 0                     # the veil takes a few frames to clear
 		return false
 	var sc = g.sites.scene()
 	if sc == null:
+		_open(here)
 		return false
 	if str(sc.map.get("district", "")) != here:      # the game put us back at the port
 		_open(here)
 		return false
+	if at >= 0 and sc != seen:            # a fresh scene: go to the stop again
+		at -= 1
 	if at >= 0:
 		since += 1
 		# the ground bakes one chunk a frame: wait for all of it
 		if not sc.terrain.ready_for(sc.view_rect, sc.vox.view_tan):
-			since = 0
+			since = mini(since, 0)
 			t0 = 0
 			return false
 		if since < 4:
@@ -85,6 +92,7 @@ func _process(_dt: float) -> bool:
 		_open(str(n[0]))
 		return false
 	at += 1
+	seen = sc
 	since = 0
 	if zoom > 0.0:
 		sc.zoom = zoom
@@ -97,5 +105,8 @@ func _process(_dt: float) -> bool:
 func _open(d: String):
 	here = d
 	if game.scenes.in_mode():
-		game.scenes.exit()
-	game.sites.enter(key, int(game.landing.st().pad), {"district": d})
+		var o: Dictionary = game.scenes.mode_opts.duplicate()
+		o.district = d
+		game.scenes.switch("surface", o)
+	else:
+		game.sites.enter(key, int(game.landing.st().pad), {"district": d})
