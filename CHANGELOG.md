@@ -2,6 +2,33 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.272.0 (2026-12-22)
+
+- Any helmet, core or legs can now be upgraded to Mk III, so the armour you like is never outgrown. Do it at an armour shop or the new armour bench in your base workshop.
+- Every armour set has its own perk, from faster reloads to deeper pockets. Your core carries it, so helmets and legs mix freely.
+- The Minotaur is now a Mk III set.
+- Fifteen new backpacks: a style each for stealth, explorer, scavenger, battle and beast armour, in small, medium and large.
+- Any style goes with any armour. The size decides how much it holds, how many big guns you can carry and how heavy your armour must be.
+- Trying on a backpack turns you round, so you can see it.
+- Every gun now has its own muzzle blast, projectile and impact, built from real 3D voxels like the ship explosions.
+- Every gun moves in its own way: it kicks, climbs and settles differently, and you see it pumped, bolted or cooled between shots.
+- Reloads show what goes in: magazines, drums, cells, shells and speed loaders, a different one for every gun.
+- Five named bosses now carry the rarest gear, and you can only win it by beating them: Ivy Sorrow in The Veil, Dax Hollow in The Narrows, the Tinman in the Crucible, Vesna Kroll in the Eastern Gulf and the Crownless King in the Maelstrom.
+- Each boss fights in the armour and with the gun you can win. A win may drop one armour piece you don't have, the gun, both or nothing.
+- Their contracts appear on boards in their own region once you have finished enough on-foot jobs, with a picture of who you are after, and keep coming back at a new place.
+- The Oni, Vector, Colossus, Kestrel and Dread King armours are no longer sold. Pieces you already own stay yours.
+- The Umbra Leech, Arc-9, Scatterhawk, Caromel and Voidcaster now come only from their bosses. Blueprints you already have still work.
+- Ordinary enemies now drop Common guns, crates and ordinary bosses up to Epic, and vaults Relic.
+- Your base armoury is now a collection wall: bosses' guns hang flat on a lit board in the middle with their names on brass plates, and their armour stands on raised plinths in front.
+- The armoury shows only what you own. Walls and suits close up as your collection changes, so there are no more empty bays, outlines or price tags. More gun walls and suit pods are bought at the armoury console.
+- Gun walls aboard ships close up round your guns the same way.
+- Pirate ambushes are rebuilt. A snare ship holds your drive with a red beam, the crew jumps in round you, and their captain names a price over the radio.
+- You choose: fight, pay the toll, or dump part of your cargo and jump while they pick it up.
+- Destroy the snare ship, or get clear of it, and your drive works again. The old dice roll to escape is gone.
+- Three kinds of crew: a fast pack, a gun crew round one heavy ship, and boarders who steal cargo when your shields are down. Catch the thief to get it back.
+- Captains remember you. One who got away, or whom you paid or ran from, can come back.
+- Travel events are now rare in safe space and common in the Outer Rim, with at least four minutes between them.
+
 ## v0.271.0 (2026-12-22)
 
 - Every armour set is tidied up, with a proper back of its own and a full cape where it has one.
