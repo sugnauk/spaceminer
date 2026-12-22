@@ -308,7 +308,7 @@ func _traffic_pick(tr: Dictionary):
 	tr.model = "vx_ship_" + str(pool[rng.randi() % pool.size()])
 	var pd: Dictionary = tr.pad
 	var spr = vox.sprite(tr.model)
-	var w: float = float(spr.w) if spr != null else 80.0
+	var w: float = Voxel.dims(spr).x if spr != null else 80.0
 	tr.k = minf(ShipLayout.hull_k("L" if bool(pd.big) else "M"), float(pd.size) * T * 0.8 / maxf(1.0, w * V))
 	tr.len = w * V * float(tr.k)
 
@@ -731,7 +731,7 @@ func _showcase():
 		var h2: Dictionary = g.db.hull(int(pick[j]))
 		var model := "vx_ship_" + str(h2.key)
 		var spr = vox.sprite(model)
-		var w: float = float(spr.w) if spr != null else 80.0
+		var w: float = Voxel.dims(spr).x if spr != null else 80.0
 		var fit := 230.0 if bool(map.displays[j].get("hero", false)) else 118.0
 		var k: float = minf(ShipLayout.hull_k(str(h2.get("cls", "S"))) * (1.4 if fit > 200.0 else 1.0), fit / maxf(1.0, w * V))
 		showcase.append({"p": map.displays[j].p, "model": model, "k": k, "name": str(h2.name)})
@@ -874,7 +874,7 @@ func _place_ship():
 			if pd.big:
 				ship_pad = pd
 	var s = vox.sprite(ship_model)
-	var dims := Vector2(s.w, s.h) if s != null else Vector2(80, 44)
+	var dims := Voxel.dims(s) if s != null else Vector2(80, 44)
 	ship_len = dims.x * V * ship_k
 	var beam := dims.y * V * ship_k
 	var c: Vector2 = ship_pad.c
@@ -1027,6 +1027,7 @@ func _process(dt: float):
 	if not calm:
 		_traffic_step(dt)
 	step_crew(dt)
+	acts.step(dt)
 	Dropships.step(self, dt)
 	NightOps.step(self, dt)
 	for s in sparks:
@@ -1410,6 +1411,7 @@ func interact():
 	if str(near.kind).begins_with("rv_"):
 		rover.interact(near)
 		return
+	acts.used(near)
 	match str(near.kind):
 		"sf_rover":
 			rover.board()
@@ -1623,8 +1625,7 @@ func draw_room(v):
 		g.dropped.draw(v, floor_area(), ground_lift, near.get("it") if near is Dictionary else null, visible_at)
 	for c in crates:
 		if visible_at(c.p, 40.0):
-			var nm := "vx_int_loot_crate_rare" if c.rare else "vx_int_loot_crate"
-			v.put(nm, c.p, 0.0, 1.0 if not c.rare else 1.3, Color(0, 0, 0.3 if near is Dictionary and near.get("c") == c else 0.0, 1), ground_lift(c.p), c.p.y)
+			v.put(acts.crate_model(c), c.p, 0.0, 1.0 if not c.rare else 1.3, Color(0, 0, 0.3 if near is Dictionary and near.get("c") == c else 0.0, 1), ground_lift(c.p), c.p.y)
 	for st in stands:
 		if not visible_at(st.p, 50.0):
 			continue
@@ -1669,14 +1670,16 @@ func draw_room(v):
 			var nm2 := Gait.frame(base, float(n.walk), true, v) if n.moving else base + "_idle"
 			v.put(nm2, n.p, n.face, 1.0, Color(0, 0, 0, 1), ground_lift(n.p), n.p.y + 0.1)
 	if not crew.is_empty():
-		Gait.crew(v, crew.p, crew.face, Color(0, 0, 0, 1), ground_lift(crew.p), crew.p.y + 0.1, float(crew.walk), bool(crew.get("moving", false)))
+		acts.person(v, crew, ground_lift(crew.p), crew.p.y + 0.1, false, Color(0, 0, 0, 1), not crew.following)
 	for a in allies:
 		if visible_at(a.p, 30.0):
-			Gait.crew(v, a.p, float(a.face), Color(0, 0, 0.45 if a.down else 0.0, 1), ground_lift(a.p), a.p.y + 0.1, float(a.walk), bool(a.get("moving", false)) and not a.down)
+			acts.person(v, a, ground_lift(a.p), a.p.y + 0.1)
 	if not dead and not driving() and pfly == null:
 		var pose := player_pose()
 		var lift := ground_lift(player.p) + player_bob(pose)
-		g.personal.draw(v, player.p, float(player.face), lift, player.p.y + 0.1, pose)
+		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, player.p.y + 0.1, pose)
+	acts.draw(v)
+	acts.draw_shots(v, GUN_H)
 	# lights: the nearest lamps, your suit lamp, muzzle flashes
 	var ls: Array = (map.lamps as Array).duplicate() if lmap == null else []
 	ls.sort_custom(func(a, b): return a.distance_to(player.p) < b.distance_to(player.p))
@@ -1739,20 +1742,10 @@ func draw_shade():
 	if not dead and not driving():
 		_shadow(player.p, 11.0)
 
-## Bullets, sparks and marks over the voxels, lifted to gun height above the
+## Marks over the voxels, lifted to gun height above the
 ## ground they fly over; the haze that softens the back ridge into the sky.
 func draw_fx():
 	var vt: float = vox.view_tan
-	for b in bullets:
-		var lift := Vector2(0, -(GUN_H + ground_lift(b.p)) * vt)
-		var tail: Vector2 = b.p - b.v.normalized() * 14.0
-		fx_node.draw_line(tail + lift, b.p + lift, b.col, 2.0)
-	for a in allies:
-		if a.down and visible_at(a.p, 20.0):
-			var c: Vector2 = a.p - Vector2(0, (GUN_H * 0.5 + ground_lift(a.p)) * vt)
-			var k := 4.0 + sin(t * 6.0)
-			fx_node.draw_line(c - Vector2(k, 0), c + Vector2(k, 0), Color(1.0, 0.3, 0.3), 2.0)
-			fx_node.draw_line(c - Vector2(0, k), c + Vector2(0, k), Color(1.0, 0.3, 0.3), 2.0)
 	draw_combat_fx(func(p): return Vector2(0, -(GUN_H + ground_lift(p)) * vt))
 	Dropships.fx(self, vt)
 	if depth != null:
@@ -1760,15 +1753,6 @@ func draw_fx():
 	NightOps.fx(self, vt)
 	if rover != null:
 		rover.draw_fx(fx_node, vt)
-	# v0.84: a handheld mining beam (the pulse cutter and arc multitool)
-	if str(work.get("kind", "")) == "ore" and int(g.sites.kit.st().tool) > 0:
-		var o: Dictionary = work.ref
-		var a: Vector2 = player.p + Vector2.from_angle(float(player.face)) * 10.0 - Vector2(0, (GUN_H + ground_lift(player.p)) * vt)
-		var b: Vector2 = o.p - Vector2(0, (ground_lift(o.p) + 6.0) * vt)
-		var bc: Color = Color(g.db.res(int(o.res)).color)
-		fx_node.draw_line(a, b, Color(bc.r, bc.g, bc.b, 0.6), 2.0 + sin(t * 30.0))
-		fx_node.draw_line(a, b, Color(1, 1, 1, 0.8), 1.0)
-		fx_node.draw_circle(b, 3.5 + sin(t * 22.0), Color(bc.r, bc.g, bc.b, 0.8))
 	if player.aim and not dead:
 		var pl := Vector2(0, -(GUN_H + ground_lift(player.p)) * vt)
 		fx_node.draw_line(player.p + pl + aim * 14.0, player.p + pl + aim * 140.0, Color(1.0, 0.3, 0.2, 0.35), 1.0)
@@ -1842,6 +1826,9 @@ func feed_suit():
 		at = world.position + (np - Vector2(0, 30.0 + ground_lift(np) * vox.view_tan)) * world.scale
 	if pfly != null:
 		prompt = ""               # aboard, flying
+	if not acts.held.is_empty():
+		# clear of the work itself: under your feet
+		at = world.position + (player.p + Vector2(0, 46.0 - ground_lift(player.p) * vox.view_tan)) * world.scale
 	suit.set_prompt(prompt, at)
 
 ## v0.48: shop names over a capital city's counters, so you can find your

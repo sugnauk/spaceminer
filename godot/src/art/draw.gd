@@ -294,23 +294,26 @@ func draw_player_fx(pos: Vector2, ang: float):
 	var ship = g.ship
 	var half := hull_half()
 	# cargo door slides open while the tractor delivers ore
-	if float(ship.door) > 0.05:
+	if float(ship.door) > 0.05 and not g.strikes.on():
 		var back: Vector2 = pos + Vector2(-half * 0.6, 0).rotated(ang)
 		var open := float(ship.door) * 5.0
 		ci.draw_line(back + Vector2(0, -open).rotated(ang), back + Vector2(0, open).rotated(ang), Color(0.6, 0.9, 1.0, 0.8), 3.0)
 	# weapon charge-up glow at the muzzles
-	if ship.firing and float(ship.fire_time) < 0.4 or ship.charge_cd > 0.6:
+	var solid: bool = g.strikes.on()       # models (art/strikes.gd _around)
+	if not solid and ship.firing and float(ship.fire_time) < 0.4 or not solid and ship.charge_cd > 0.6:
 		for i in range(maxi(1, int(ship.st.mounts))):
 			var m: Vector2 = ship.muzzle_world(i)
 			var c := clampf(float(ship.fire_time) / 0.25, 0.0, 1.0)
 			ci.draw_circle(m, 2.0 + 5.0 * c, Color(ship.beam_color(), 0.35 + 0.4 * c))
-	if ship.overheated:
+	if ship.overheated and not solid:
 		ci.draw_arc(pos, half * 1.3, 0, TAU, 20, Color(1.0, 0.45, 0.2, 0.3 + 0.2 * sin(g.time * 10)), 2.0)
 	if not ship.transfer_to.is_empty():
 		g.add_transfer(pos, ship.transfer_to.p)
 
 ## Fuel hose from a refuelling drone to the ship, with fuel pulses flowing.
 func hose(a: Vector2, b: Vector2):
+	if g.strikes.on():
+		return
 	var mid := (a + b) * 0.5 + (b - a).orthogonal().normalized() * 6.0 * sin(g.time * 3.0)
 	ci.draw_polyline(PackedVector2Array([a, mid, b]), Color("#3d4a3a"), 3.0)
 	ci.draw_polyline(PackedVector2Array([a, mid, b]), Color("#6f8f5f"), 1.0)
@@ -343,7 +346,7 @@ func draw_rescue():
 	var pl: Vector2 = g.S.player
 	var tp: Vector2 = rs.p
 	var ang := (Vector2.ZERO - tp).angle() if rs.phase == "tow" else (pl - tp).angle()
-	if rs.phase == "tow":
+	if rs.phase == "tow" and not g.strikes.on():
 		var hook: Vector2 = tp - Vector2.from_angle(ang) * 18.0
 		ci.draw_line(hook, pl, Color("#2b2f36"), 3.0)
 		ci.draw_line(hook, pl, Color("#c9b98a"), 1.0)
@@ -381,7 +384,7 @@ func draw_rescue_voxel(v):
 ## it: then a short arc of field nodes shimmers around the contact point.
 func draw_border():
 	var hit: float = g.ship.border_hit
-	if hit <= 0.01:
+	if hit <= 0.01 or g.strikes.on():
 		return
 	var R: float = g.ship.border()
 	var bc: Vector2 = g.ship.border_centre()
@@ -417,6 +420,11 @@ func grav_beam(a: Vector2, b: Vector2, seed_v: float, strength := 1.0):
 	var d := b - a
 	var L := d.length()
 	if L < 3.0:
+		return
+	if g.strikes.on():
+		# the rings are models (art/strikes.gd); this is the haze they run in
+		ci.draw_line(a, b, Color(GRAV, 0.14 * strength), 6.0)
+		ci.draw_line(a, b, Color(GRAV.lightened(0.4), 0.3 * strength), 1.0)
 		return
 	var nrm := d.orthogonal() / L
 	var n := clampi(int(L / 6.0), 4, 28)
@@ -456,17 +464,15 @@ func draw_intake(w: Dictionary):
 				if em.is_empty():
 					continue
 				var at: Vector2 = vw.intake_screen(c)
-				var e: Vector2 = em[0]
-				for x in em:
-					if x.distance_squared_to(at) < e.distance_squared_to(at):
-						e = x
-				grav_beam(e, at, float(c.seed))
+				grav_beam(vw.mast_near(c), at, float(c.seed))
 
 func draw_transfer_links():
 	for t in g.transfers:
 		var a: Vector2 = t[0]
 		var b: Vector2 = t[1]
 		ci.draw_line(a, b, Color(1, 0.88, 0.54, 0.35), 1.5)
+		if g.strikes.on():
+			continue
 		for k in range(3):
 			var f := fmod(g.time * 2.0 + k / 3.0, 1.0)
 			ci.draw_rect(Rect2(a.lerp(b, f) - Vector2(1.5, 1.5), Vector2(3, 3)), Color("#ffe08a"))
@@ -490,6 +496,8 @@ func draw_beams():
 		var col: Color = b[2]
 		var w: float = b[3]
 		var kind: String = b[4]
+		if g.strikes.takes(b):
+			continue               # models (art/strikes.gd)
 		if own and kind in ["beam", "lance", "plasma", "pierce", "graviton"] or (own and kind == "wide" and col.a > 0.5):
 			if g.mfx != null and g.mfx.beams3d():
 				beam_glow(a, e, col, w, kind)   # the cubes themselves are in the voxel layer
@@ -605,6 +613,8 @@ func voxel_beam(a: Vector2, e: Vector2, col: Color, w: float, kind: String):
 			ci.draw_arc(a.lerp(e, f), 4.0 + f * 8.0, 0, TAU, 12, Color(col, 0.6 * (1.0 - f)), 1.5)
 
 func draw_shots():
+	if g.strikes.on():
+		return
 	for s in g.shots:
 		var col: Color = s.col
 		if s.has("stuck"):
@@ -619,7 +629,12 @@ func draw_shots():
 			ci.draw_line(s.p - dir * 10.0, s.p, Color(col, 0.9), 2.5 if s.get("crit", false) else 1.5)
 
 func draw_effects():
-	for p in g.parts:
+	# the newest are cubes and puffs in the voxel layer (art/strikes.gd)
+	var solid: bool = g.strikes.on()
+	for i in range(g.parts.size()):
+		if solid and g.strikes.part_on(i):
+			break
+		var p: Dictionary = g.parts[i]
 		var a := clampf(float(p.life) / float(p.max), 0.0, 1.0)
 		var s := float(p.s)
 		match int(p.get("k", 0)):

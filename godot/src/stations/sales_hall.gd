@@ -336,7 +336,7 @@ func true_scale(i: int) -> float:
 ## Length of a hull drawn at full size (wu); INF without a model.
 func full_len(i: int) -> float:
 	var s = vox.sprite(hull_model(i))
-	return float(s.w) * V * true_scale(i) if s != null else INF
+	return Voxel.dims(s).x * V * true_scale(i) if s != null else INF
 
 func is_stair(p: Vector2) -> bool:
 	for s in STAIRS:
@@ -599,8 +599,8 @@ func add_ship(i: int, c: Vector2, z: int):
 		add_holo(i, c, z)
 		return
 	var sc := true_scale(i)
-	var length := float(s.w) * V * sc
-	var beam := float(s.h) * V * sc
+	var length := Voxel.dims(s).x * V * sc
+	var beam := Voxel.dims(s).y * V * sc
 	var yaw := 0.16
 	var ang := yaw if side < 0 else PI - yaw
 	var rx := length * 0.5 + 34.0
@@ -632,7 +632,7 @@ func add_holo(i: int, p: Vector2, z: int):
 	var s = vox.sprite(hull_model(i))
 	var cls := str(g.db.hull(i).get("cls", "S"))
 	var want: float = {"S": 96.0, "M": 118.0, "L": 140.0, "XL": 150.0, "X": 160.0}.get(cls, 110.0)
-	var sc := want / (float(s.w) * V) if s != null else 1.0
+	var sc := want / (Voxel.dims(s).x * V) if s != null else 1.0
 	var d := {"kind": "holo", "hull": i, "model": hull_model(i), "p": p, "ang": 0.0, "sc": sc, "lift": 44.0 + SalesDepth.STEP_Z,
 		"zone": z, "t": -1.0, "phase": rng.randf() * TAU, "term": p + Vector2(0, 26)}
 	displays.append(d)
@@ -1213,7 +1213,7 @@ func draw_cap(v):
 		var s = v.sprite(d.model)
 		if s == null:
 			continue
-		var sc := CAP_LEN / (float(s.w) * V)
+		var sc := CAP_LEN / (Voxel.dims(s).x * V)
 		var age := t - float(d.t)
 		var grow := clampf(age * 2.5, 0.0, 1.0) if float(d.t) >= 0.0 else 1.0
 		v.put(d.model, d.p, -PI * 0.5 + 0.35 * sin(t * 0.25), sc * (0.6 + 0.4 * grow), Color(0, 0, 0, 1), float(d.lift) + sin(t * 0.8) * 4.0, d.p.y)

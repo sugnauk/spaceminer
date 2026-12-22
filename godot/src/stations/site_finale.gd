@@ -456,10 +456,12 @@ static func finish(s, outcome: int):
 	e.dead = true
 	e.captured = outcome == 0
 	if outcome == 0:
+		s.acts.bind(e)
 		s.g.audio.play("clamp", Vector2.ZERO)
 		s.g.notify("%s is in irons. Your marines have them" % str(e.name), Color("#8fe07a"))
 	else:
 		s.g.audio.play("break", Vector2.ZERO)
+		s.acts.fell(e, s.player.p)
 		s.sparks.append({"p": e.p, "t": 0.8, "col": Color(1.0, 0.5, 0.3)})
 	s.loot_log.append(str(e.name))
 	f.phase = "escape"

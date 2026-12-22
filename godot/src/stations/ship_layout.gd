@@ -30,6 +30,7 @@ extends RefCounted
 ## nose edge. The layout is centred on the given point.
 
 const Vary := preload("res://src/art/vx_vary.gd")
+const CargoFx := preload("res://src/art/cargo_fx.gd")
 const Armoury := preload("res://src/stations/armoury_wall.gd")
 const T := 24.0
 const InteriorLight := preload("res://src/art/interior_light.gd")
@@ -494,7 +495,7 @@ static func shuttle_dims(m: String) -> Vector2:
 	var d = JSON.parse_string(f.get_as_text())
 	f.close()
 	if d is Dictionary:
-		return Vector2(float(d.get("w", 70)), float(d.get("h", 50)))
+		return Vector2(float(d.get("w", 70)), float(d.get("h", 50))) * float(d.get("fine", 1.0))
 	return Vector2(70, 50)
 
 ## Rows of the cargo bay crates may use (ends a row short of the stern).
@@ -648,7 +649,7 @@ func refresh_crates(hold):
 				var bp := tile(cxy.x, cxy.y)
 				var ang := PI * 0.5 if str(c.size) == "1x2" and int(c.w) == 2 else 0.0
 				var lift := DECK_Z + layer * 15.0
-				crate_props.append(["vx_int_crate_" + str(c.size), bp, ang, lift, bp.y + layer * 0.5, Color(float(c.slot) / 255.0, 0, 0, 1)])
+				crate_props.append([CargoFx.hold_crate(str(c.id), str(c.size)), bp, ang, lift, bp.y + layer * 0.5, Color(float(c.slot) / 255.0, 0, 0, 1)])
 				if layer == 0:
 					var hs := Vector2(float(c.w), float(c.h)) * T * 0.25
 					crate_solids.append(Rect2(bp - hs, hs * 2.0))

@@ -373,8 +373,9 @@ func draw(dr, wi: int):
 	if ping_fx > 0.0:
 		var t := 1.0 - ping_fx
 		var r := ping_range() * minf(1.0, t * 1.15)
-		dr.ci.draw_arc(ping_at, r, 0, TAU, 96, Color(0.5, 0.85, 1.0, ping_fx * 0.7), lw * 3.0)
-		dr.ci.draw_arc(ping_at, r * 0.92, 0, TAU, 96, Color(0.5, 0.85, 1.0, ping_fx * 0.25), lw * 1.5)
+		if not g.strikes.on():           # else a 3D pulse
+			dr.ci.draw_arc(ping_at, r, 0, TAU, 96, Color(0.5, 0.85, 1.0, ping_fx * 0.7), lw * 3.0)
+			dr.ci.draw_arc(ping_at, r * 0.92, 0, TAU, 96, Color(0.5, 0.85, 1.0, ping_fx * 0.25), lw * 1.5)
 		dr.ci.draw_arc(ping_at, ping_range(), 0, TAU, 96, Color(0.5, 0.85, 1.0, ping_fx * 0.2), lw)
 	for s in signals(wi):
 		var id := str(s.id)

@@ -1,0 +1,11 @@
+{
+ "name": "vx_fx_grav_0",
+ "voxel": 1.5,
+ "w": 8,
+ "h": 24,
+ "pad": 1,
+ "depth": 22,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}
