@@ -61,90 +61,10 @@ def _crate(sx, sy, h):
     return m
 
 
-def build_crate_1x1():
-    return _crate(7, 7, 7)
-
-
-def build_crate_1x2():
-    return _crate(7, 15, 7)
-
-
-def build_crate_2x2():
-    return _crate(15, 15, 10)
-
-
 # ================================================================ loader robot
 
 
-def build_loader_bot():
-    """Loader robot: a low tracked chassis with a lift deck on top (a crate
-    rides on it, drawn by the game ~9 voxels up), a sensor head on the
-    front (+x) and hazard stripes. Faces +x."""
-    m = V.Model(14, 12, 12)
-    L = KL.Lights()
-    # tracks
-    for y0, y1 in ((-6, -3), (3, 6)):
-        KI.round_box(m, -6, y0, 0, 6, y1, 4, "dark")
-        for x in range(-5, 6, 2):
-            m.box(x, y0, 3, x + 1, y1, 4, "gunmetal2")
-    # chassis
-    m.box(-5, -3, 2, 5, 3, 7, "gunmetal")
-    KI.shell_paint(m, 4, 6, "hazard")
-    for x in range(-5, 6, 2):
-        m.box(x, -3, 4, x + 1, 3, 6, "hazard_k", only_solid=True)
-    # lift scissor and deck
-    m.box(-2, -2, 7, 2, 2, 8, "steel2")
-    m.box(-5, -4, 8, 5, 4, 9, "steel")
-    m.paint_top(K.rect_mask(m, -5, -4, 5, 4), "steel")
-    m.paint_top(K.ring_of_rect(m, -5, -4, 5, 4), "orange")
-    # sensor head at the front
-    m.box(5, -2, 5, 7, 2, 11, "white")
-    m.box(6, -2, 9, 7, 2, 10, "dark")
-    L.add(m, 6.5, -1.5, 9, "cyan")
-    L.add(m, 6.5, 1.5, 9, "cyan")
-    L.add(m, -5.5, 0.5, 7, "lamp_amber")
-    L.finish(m, beacon=False)
-    m.extra["facing"] = "+x"
-    m.extra["deck_z"] = 9
-    return m
-
-
 # ================================================================ storage
-
-
-def build_locker():
-    """Tall double locker against a wall (detailed face south)."""
-    m = V.Model(14, 8, 22)
-    L = KL.Lights()
-    m.box(-7, -4, 0, 7, 4, 22, "gunmetal")
-    m.box(-7, -4, 0, 7, 4, 1, "dark")
-    KI.face_cells(m, -6, -0.5, 1, 21, "white")
-    KI.face_cells(m, 0.5, 6, 1, 21, "white")
-    KI.face_cells(m, -0.5, 0.5, 1, 21, "gunmetal2")
-    for x0 in (-5, 2):
-        for z in (17, 15):
-            KI.face_cells(m, x0, x0 + 3, z, z + 1, "gunmetal2")
-        KI.face_cells(m, x0 + 2, x0 + 3, 9, 11, "steel2")
-    KI.face_cells(m, -6, 6, 2, 3, "orange")
-    m.paint_top(K.rect_mask(m, -7, -4, 7, 4), "gunmetal2")
-    L.add(m, -1.5, -3.5, 19, "lamp_green")
-    L.finish(m, beacon=False)
-    return m
-
-
-def build_locker_tiny():
-    """A fighter's tiny locker: one narrow door, a flight-kit shelf."""
-    m = V.Model(10, 7, 16)
-    L = KL.Lights()
-    m.box(-5, -3.5, 0, 5, 3.5, 16, "gunmetal")
-    KI.face_cells(m, -4, 4, 1, 15, "white")
-    for z in (12, 10):
-        KI.face_cells(m, -3, 3, z, z + 1, "gunmetal2")
-    KI.face_cells(m, 2, 3, 6, 8, "steel2")
-    KI.face_cells(m, -4, 4, 2, 3, "orange")
-    L.add(m, -2.5, -3, 14, "lamp_green")
-    L.finish(m, beacon=False)
-    return m
 
 
 def build_fridge(fill):
@@ -249,27 +169,6 @@ def build_galley():
     return m
 
 
-def build_med_station():
-    """Wall med station: a white cabinet with a green cross, medpen rack and
-    a diagnostic screen."""
-    m = V.Model(16, 7, 22)
-    L = KL.Lights()
-    m.box(-8, -2, 0, 8, 3.5, 22, "white")
-    m.box(-8, -3.5, 0, 8, 3.5, 2, "gunmetal")
-    KI.face_cells(m, -7, 7, 3, 4, "steel2")
-    # medpens on the shelf
-    for x in range(-6, 7, 2):
-        m.box(x, -3, 4, x + 1, -2, 8, "lamp_green_dim")
-    KI.face_cells(m, -7, 7, 9, 10, "steel2")
-    # green cross
-    KI.face_cells(m, -1.5, 1.5, 12, 20, "lamp_green")
-    KI.face_cells(m, -4.5, 4.5, 15, 17, "lamp_green")
-    L.add(m, 0.5, -1.5, 16, "lamp_green")
-    m.box(4, -2.5, 12, 7, -2, 19, "cyan_dim")
-    L.finish(m, beacon=False)
-    return m
-
-
 def build_med_bed():
     """Med bay bed (long in y) with a scanner arch over the pillow end."""
     m = V.Model(14, 28, 18)
@@ -339,16 +238,9 @@ def build_jump_seat():
 
 
 MODELS = {
-    "vx_int_crate_1x1": build_crate_1x1,
-    "vx_int_crate_1x2": build_crate_1x2,
-    "vx_int_crate_2x2": build_crate_2x2,
-    "vx_int_loader_bot": build_loader_bot,
-    "vx_int_locker": build_locker,
-    "vx_int_locker_tiny": build_locker_tiny,
     "vx_int_armour_stand": build_armour_stand,
     "vx_int_weapon_wall": build_weapon_wall,
     "vx_int_galley": build_galley,
-    "vx_int_med_station": build_med_station,
     "vx_int_med_bed": KR.finished(build_med_bed, seed=39, dapple=0.15, nick=0.03, shade=0.5),
     "vx_int_cell": build_cell,
     "vx_int_jump_seat": KR.finished(build_jump_seat, seed=40, dapple=0.18, nick=0.04, shade=0.5),

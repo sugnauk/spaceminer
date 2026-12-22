@@ -225,23 +225,6 @@ def build_palm():
     return m
 
 
-def build_succulents():
-    """Long concrete trough of succulents and a tiny flowering cactus (1 tile)."""
-    m = V.Model(16, 10, 8)
-    soil = pot_square(m, -7, -4, 7, 4, 3, body="white2", rim="white", soil="ochre2")
-    pebbles(m, K.rect_mask(m, -6, -3, 6, 3), soil + 1, seed=5, frac=0.25, mats=("white", "ore_grey"))
-    rosette(m, -4.2, -0.6, soil + 1, 2.8, "teal2", "teal", 4)
-    rosette(m, 0.6, 1.0, soil + 1, 2.4, "atlas_green", "olive", 3)
-    rosette(m, 3.8, -1.2, soil + 1, 2.2, "helix_cyan", "teal", 3)
-    rosette(m, 5.4, 2.0, soil + 1, 1.4, "umbra_violet", "war_red", 2)
-    rosette(m, -1.6, -2.4, soil + 1, 1.3, "olive", "atlas_green", 1)
-    # little columnar cactus with a pink bloom
-    K.column(m, -1.0, 2.3, soil + 1, soil + 6, "atlas_green2")
-    K.column(m, -0.0, 2.3, soil + 1, soil + 4, "atlas_green")
-    K.vox(m, -1.0, 2.3, soil + 6, "war_red")
-    return m
-
-
 def build_bonsai():
     """Bonsai: twisted juniper on a low glazed tray atop a little wooden
     stand (1 tile)."""
@@ -553,20 +536,6 @@ def build_flowers():
 # ================================================================ furniture
 
 
-def build_chair_cafe():
-    """Cafe chair: bent-steel frame, round seat, curved back (1 tile)."""
-    m = V.Model(10, 10, 12)
-    for (x, y) in ((-3.5, -3.5), (2.5, -3.5), (-3.5, 2.5), (2.5, 2.5)):
-        m.box(x, y, 0, x + 1, y + 1, 5, "steel2")
-    KI.disc_slab(m, 0, 0, 3.8, 5, 6, "orange")
-    KI.disc_slab(m, 0, 0, 3.8, 4, 5, "steel2", r0=3)
-    # back on the north (the camera sees the seat in front of it)
-    for z in range(6, 12):
-        m.box(-3, 2.5, z, 3, 3.5, z + 1, "orange" if z < 11 else "orange2")
-    m.box(-3, 2.5, 7, 3, 3.5, 9, "orange2")
-    return m
-
-
 def build_chair_lounge():
     """Lounge armchair: deep cushion, rolled arms, navy fabric, brass feet."""
     m = V.Model(14, 13, 11)
@@ -580,17 +549,6 @@ def build_chair_lounge():
     KI.round_box(m, -6.5, 3.5, 4, 6.5, 6, 11, "corv_navy", r=1)          # back
     m.box(-4, 3.5, 5, 4, 4.5, 10, "corv_navy2")
     KI.round_box(m, -2, 2.0, 5, 2, 3.5, 8, "corv_gold", r=0)             # cushion
-    return m
-
-
-def build_stool():
-    """Bar stool: chrome pole, foot ring, padded top (1 tile)."""
-    m = V.Model(8, 8, 11)
-    KI.disc_slab(m, 0, 0, 2.6, 0, 1, "gunmetal")
-    m.box(-0.5, -0.5, 1, 0.5, 0.5, 10, "steel")
-    KI.disc_slab(m, 0, 0, 2.4, 4, 5, "steel", r0=1.6)
-    KI.disc_slab(m, 0, 0, 3.0, 10, 11, "war_red")
-    KI.disc_slab(m, 0, 0, 3.0, 9, 10, "war_red2")
     return m
 
 
@@ -623,22 +581,6 @@ def build_bench():
     finish(m, seed=3, dapple=0.22, light=0.3, nick=0.05, shade=0.6, grain=0.8)
     m.anchor("seats", -7, 0)
     m.anchor("seats", 7, 0)
-    return m
-
-
-def build_table_round():
-    """Round cafe table: pedestal foot, steel top with a tea light, a cup
-    and a little bud vase (1 tile)."""
-    m = V.Model(12, 12, 10)
-    KI.disc_slab(m, 0, 0, 2.6, 0, 1, "gunmetal")
-    m.box(-0.5, -0.5, 1, 0.5, 0.5, 7, "steel2")
-    KI.disc_slab(m, 0, 0, 5.2, 7, 8, "white")
-    KI.disc_layer(m, 0, 0, 4.4, 5.2, 7, "white2")
-    K.vox(m, 0.5, 0.5, 8, "window")
-    K.vox(m, -2.5, -1.5, 8, "white2")
-    K.vox(m, 2.0, -2.0, 8, "teal")
-    K.vox(m, 2.0, -2.0, 9, "war_red")
-    m.anchor("lights", 0.5, 0.5)
     return m
 
 
@@ -1187,7 +1129,6 @@ MODELS = {
     # plants
     "vx_decor_fern": build_fern,
     "vx_decor_palm": build_palm,
-    "vx_decor_succulents": build_succulents,
     "vx_decor_bonsai": build_bonsai,
     "vx_decor_vines": build_vines,
     "vx_decor_shrub": build_shrub,
@@ -1199,11 +1140,8 @@ MODELS = {
     "vx_decor_tree_big": build_tree_big,
     "vx_decor_flowers": build_flowers,
     # furniture
-    "vx_decor_chair_cafe": finished(build_chair_cafe, seed=11, dapple=0.18, nick=0.04, shade=0.5, livery=0.12),
     "vx_decor_chair_lounge": finished(build_chair_lounge, seed=12, dapple=0.2, nick=0.06, shade=0.6),
-    "vx_decor_stool": finished(build_stool, seed=13, dapple=0.18, nick=0.04, shade=0.5),
     "vx_decor_bench": build_bench,
-    "vx_decor_table_round": finished(build_table_round, seed=14, dapple=0.14, nick=0.04, shade=0.5),
     "vx_decor_table_long": finished(build_table_long, seed=15, dapple=0.18, nick=0.04, shade=0.5, grain=0.6),
     "vx_decor_table_coffee": finished(build_table_coffee, seed=16, dapple=0.18, nick=0.04, shade=0.5, grain=0.6, livery=0.1),
     "vx_decor_table_bar": finished(build_table_bar, seed=17, dapple=0.18, nick=0.03, shade=0.5, grain=0.6),
