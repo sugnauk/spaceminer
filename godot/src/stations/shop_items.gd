@@ -101,7 +101,7 @@ const SLOT_NAME := {"weapon": "Mining tool", "tractor": "Tractor", "scanner": "S
 	"reactor": "Reactor", "cooling": "Cooling", "aux": "Auxiliary", "bay": "Drone bay"}
 const UP_FLIGHT := ["engine", "cargo", "fuel", "range", "fleetPower"]
 
-## The shop that sells a ship upgrade, and the one that sells a gear slot.
+## The shop that sells a ship upgrade: flight ones at the Outfitter, the rest at Outfitter Mining.
 static func upgrade_zone(key: String) -> String:
 	return "outfit" if UP_FLIGHT.has(key) else "outfit2"
 
