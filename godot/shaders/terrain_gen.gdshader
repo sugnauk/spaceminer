@@ -222,7 +222,7 @@ void fragment() {
 			mat = seam ? 9 : 6;
 			vec2 tl = fract(gt / tt);
 			if (abs(tl.x - 0.5) < 0.04 && abs(tl.y - 0.5) < 0.3) mat = 18;
-		} else if (surf > 6.5) {
+		} else if (surf > 6.5 && surf < 7.5) {
 			// the canyon river: dark water sunk below the deck, slow swirls
 			// of navy and glass, streaks of neon reflected from the signs
 			// above (cyan, teal, violet) and a steel lip along each bank
@@ -236,14 +236,14 @@ void fragment() {
 			float sa; float sb;
 			level_at(gt + vec2(0.0, -3.0), sa);
 			level_at(gt + vec2(0.0, 3.0), sb);
-			if (sa < 6.5 || sb < 6.5) { mat = 7; h = base_h + lv * level_h - 1.0; }
-		} else if (surf > 5.5) {
+			if (abs(sa - 7.0) > 0.5 || abs(sb - 7.0) > 0.5) { mat = 7; h = base_h + lv * level_h - 1.0; }
+		} else if (surf > 5.5 && surf < 6.5) {
 			vec2 gf = fract(gt / tt);
 			vec2 g4 = fract(gt / (tt * 4.0));
 			mat = (g4.x < 0.012 || g4.y < 0.012) ? 53 : ((gf.x < 0.04 || gf.y < 0.04) ? 6 : 10);
 		}
 		if (surf > 4.5 && surf < 5.5) mat = 9;
-		bool river = surf > 6.5;
+		bool river = surf > 6.5 && surf < 7.5;
 		float gth = 0.7;                               // grime threshold (lower = dirtier)
 		float pth = 0.79;                              // puddle threshold
 		if (tiers == 1 && !river && !stair) {
@@ -333,6 +333,46 @@ void fragment() {
 			float q = fract(k * 4.0);
 			mat = q > 0.86 ? 19 : (q < 0.12 ? 6 : 116);
 			h = base_h + lv * level_h;
+		} else if (surf > 7.5) {
+			// how far in from the edge of this channel or terrace (design units)
+			float in_d = 16.0;
+			vec2 q2 = fract(gt / tt) * tt;
+			ivec2 t2 = ivec2(floor(gt / tt));
+			float me = surf / 255.0;
+			if (abs(tile_at(t2 + ivec2(-1, 0)).b - me) > 0.002) in_d = min(in_d, q2.x);
+			if (abs(tile_at(t2 + ivec2(1, 0)).b - me) > 0.002) in_d = min(in_d, tt - q2.x);
+			if (abs(tile_at(t2 + ivec2(0, -1)).b - me) > 0.002) in_d = min(in_d, q2.y);
+			if (abs(tile_at(t2 + ivec2(0, 1)).b - me) > 0.002) in_d = min(in_d, tt - q2.y);
+			h = base_h + lv * level_h;
+			// each level of the canyon its own neon; elsewhere cyan, with
+			// amber in the terminal's lounge
+			int neon[6] = int[](64, 41, 58, 53, 46, 53);
+			int lvi = clamp(int(lv + 0.5), 0, 5);
+			int line = tiers == 1 ? neon[lvi] : (lvi == 3 ? 41 : 53);
+			if (surf < 8.5) {
+				// a channel: steel lips, grate bars level with the deck, and
+				// far down between them dark water with light in it
+				float bar = fract(gt.x / 8.0);
+				if (in_d < 1.5) { mat = 7; }
+				else if (bar < 0.16 || fract(gt.x / 64.0) < 0.05) { mat = 8; }
+				else {
+					h = max(h - 7.0, 1.0);
+					float fl = vnoise(vec2(gt.x * 0.05, gt.y * 0.35));
+					mat = fl > 0.6 ? line : (fl > 0.42 ? 10 : 9);
+					if (in_d < 3.0) mat = 6;
+				}
+			} else {
+				// a raised terrace: a steel kerb, a line of light, fine slabs
+				h += 4.0;
+				vec2 bf = fract(gt / 12.0);
+				bool sm = bf.x < 0.09 || bf.y < 0.09;
+				float bt = h21(floor(gt / 12.0) + 71.0);
+				mat = sm ? 9 : (bt > 0.6 ? 116 : (bt > 0.25 ? 118 : 119));
+				if (sm) h -= 0.3;
+				if (in_d < 1.0) { mat = 7; h = base_h + lv * level_h + 3.5; }
+				else if (in_d < 2.0) { mat = line; h = base_h + lv * level_h + 4.0; }
+				else if (in_d < 4.0) { mat = 6; h = base_h + lv * level_h + 4.0; }
+			}
 		}
 	} else if (surf > 1.5 && surf < 2.5) {
 		// landing pad: a raised slab with a hazard-striped edge, amber edge

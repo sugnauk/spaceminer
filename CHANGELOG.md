@@ -2,6 +2,21 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.225.0 (2026-12-22)
+
+- Explosions are now real 3D: voxel fireballs that go from white-hot to burning rolls to soot, light up the ships around them and push out a textured shockwave. This covers every ship, missile and grenade blast.
+- An enemy flagship now breaks into three pieces of its own hull, with torn, burning decks inside, that drift apart before they go up one by one.
+- Aboard a dying flagship the deck tears off along a glowing edge, plates tumble away behind you and the fires are 3D flames.
+- Sparks on foot are glowing 3D chips.
+
+## v0.224.0 (2026-12-22)
+
+- Capital cities have real depth: raised planted lounges, lit channels under grates, tall service columns, and shadows cast by everything
+- Building fronts line every terrace, with awnings, balconies, fire escapes, neon signs, vines and washing lines
+- Lantern strings, steaming food stalls and trees fill the Market Plaza, and holo koi circle the fountain
+- Hover cars, parcel drones and river barges move through the city
+- The spaceport has walk-through gates, floodlight masts and a full container yard; the ship showroom puts every hull on its own lit terrace, with no empty rings
+
 ## v0.223.0 (2026-12-22)
 
 - Stations have real depth now: raised terraces, grated channels running under the walkways, tall columns with lights strung between them, and planting that trails from the upper floor.
