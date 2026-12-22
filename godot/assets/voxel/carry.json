@@ -6,7 +6,7 @@
   "sling2": 1
  },
  "aegis": {
-  "hip": 3,
+  "hip": 4,
   "pack": 1,
   "sling": 3,
   "sling2": 3
@@ -18,7 +18,7 @@
   "sling2": 8
  },
  "blackout": {
-  "hip": 1,
+  "hip": 2,
   "pack": 0,
   "sling": 4,
   "sling2": 4
@@ -36,19 +36,19 @@
   "sling2": 1
  },
  "brace": {
-  "hip": 2,
+  "hip": 3,
   "pack": 0,
   "sling": 6,
   "sling2": 6
  },
  "breacher": {
-  "hip": 1,
+  "hip": 2,
   "pack": 0,
   "sling": 5,
   "sling2": 5
  },
  "bull": {
-  "hip": 3,
+  "hip": 4,
   "pack": 0,
   "sling": 3,
   "sling2": 3
@@ -84,19 +84,19 @@
   "sling2": 8
  },
  "corvid": {
-  "hip": 1,
+  "hip": 2,
   "pack": 1,
   "sling": 3,
   "sling2": 3
  },
  "courier": {
-  "hip": 2,
+  "hip": 3,
   "pack": 0,
   "sling": 2,
   "sling2": 2
  },
  "dockhand": {
-  "hip": 2,
+  "hip": 3,
   "pack": 0,
   "sling": 2,
   "sling2": 2
@@ -207,7 +207,7 @@
   "sling2": 4
  },
  "imp": {
-  "hip": 2,
+  "hip": 3,
   "pack": 0,
   "sling": 5,
   "sling2": 5
@@ -219,7 +219,7 @@
   "sling2": 2
  },
  "kestrel": {
-  "hip": 2,
+  "hip": 3,
   "pack": 1,
   "sling": 2,
   "sling2": 2
@@ -231,13 +231,13 @@
   "sling2": 2
  },
  "longwatch": {
-  "hip": 1,
+  "hip": 2,
   "pack": 1,
   "sling": 4,
   "sling2": 4
  },
  "mako": {
-  "hip": 1,
+  "hip": 2,
   "pack": 0,
   "sling": 5,
   "sling2": 5
@@ -249,7 +249,7 @@
   "sling2": 3
  },
  "marine": {
-  "hip": 2,
+  "hip": 3,
   "pack": 0,
   "sling": 8,
   "sling2": 8
@@ -273,7 +273,7 @@
   "sling2": 4
  },
  "nightjar": {
-  "hip": 2,
+  "hip": 3,
   "pack": 0,
   "sling": 3,
   "sling2": 3
@@ -329,13 +329,13 @@
   "sling2": 1
  },
  "ram": {
-  "hip": 2,
+  "hip": 3,
   "pack": 0,
   "sling": 3,
   "sling2": 3
  },
  "revenant": {
-  "hip": 1,
+  "hip": 2,
   "pack": 1,
   "sling": 4,
   "sling2": 4
@@ -347,13 +347,13 @@
   "sling2": 5
  },
  "scav": {
-  "hip": 2,
+  "hip": 3,
   "pack": 0,
   "sling": 7,
   "sling2": 7
  },
  "scrapmail": {
-  "hip": 2,
+  "hip": 3,
   "pack": 0,
   "sling": 5,
   "sling2": 5
@@ -377,7 +377,7 @@
   "sling2": 6
  },
  "stag": {
-  "hip": 2,
+  "hip": 3,
   "pack": 1,
   "sling": 4,
   "sling2": 4
@@ -400,6 +400,12 @@
   "sling": 3,
   "sling2": 3
  },
+ "tiburon": {
+  "hip": 2,
+  "pack": 0,
+  "sling": 5,
+  "sling2": 5
+ },
  "vector": {
   "hip": 2,
   "pack": 0,
@@ -419,7 +425,7 @@
   "sling2": 2
  },
  "widow": {
-  "hip": 1,
+  "hip": 2,
   "pack": 0,
   "sling": 4,
   "sling2": 4

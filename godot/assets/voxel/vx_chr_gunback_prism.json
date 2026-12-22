@@ -1,10 +1,10 @@
 {
  "name": "vx_chr_gunback_prism",
  "voxel": 1.5,
- "w": 34,
+ "w": 58,
  "h": 42,
  "pad": 1,
- "depth": 52,
+ "depth": 56,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},

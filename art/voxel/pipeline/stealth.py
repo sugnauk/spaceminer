@@ -44,6 +44,7 @@ SETS = {
     "cobra": dict(cls=1, tier=2, main="st_ink", main2="st_ash", trim="gold2", glow="neon_amber", cloth="st_ink2", coat="st_ink", wear=()),
     "mako": dict(cls=1, tier=2, main="st_slate", main2="st_ink", trim="st_ash", glow="jet_blue", cloth="st_ink2", coat="st_ink", wear=()),
     "widow": dict(cls=1, tier=3, main="st_ink", main2="st_ink2", trim="war_red2", glow="neon_red", cloth="st_ink2", coat="st_ink", wear=()),
+    "tiburon": dict(cls=2, tier=3, main="st_slate", main2="st_ink", trim="st_ash", glow="neon_red", cloth="st_ink2", coat="st_ink", wear=()),
     "ronin": dict(cls=1, tier=3, main="st_ink", main2="st_ink2", trim="st_wine", glow="neon_red2", cloth="st_ink2", coat="st_ink", wear=()),
     "shinobi": dict(cls=0, tier=2, main="st_ink", main2="st_ink2", trim="st_teal", glow="neon_cyan2", cloth="st_ink2", coat="st_ink", wear=()),
     "blackout": dict(cls=1, tier=2, main="st_slate", main2="st_ink", trim="st_ash", glow="helix_cyan", cloth="st_ink2", coat="st_ink", wear=()),

@@ -60,6 +60,7 @@ const SETS := {
 	"longwatch": {"name": "Longwatch", "maker": "Corvane", "cat": "stealth", "cls": 0, "tier": 3, "desc": "A sniper's cloak of rags with one amber scope."},
 	"breacher": {"name": "Breacher", "maker": "WarTech", "cat": "stealth", "cls": 2, "tier": 2, "desc": "First through the door: matt slabs, a gas mask and charges."},
 	"vesper": {"name": "Vesper", "maker": "Halcyon", "cat": "stealth", "cls": 0, "tier": 3, "desc": "A duellist's long black coat, plated sleeves and a blank mask."},
+	"tiburon": {"name": "Tiburon", "maker": "WarTech", "cat": "stealth", "cls": 2, "tier": 3, "desc": "The shark: open jaws round the visor, gills, fins and a string of teeth."},
 	"dockhand": {"name": "Drifter", "maker": "Optimus", "cat": "explorer", "cls": 0, "tier": 1, "desc": "Flight jacket, half a breastplate and a mirrored visor."},
 	"wisp": {"name": "Wisp", "maker": "Helix", "cat": "explorer", "cls": 0, "tier": 2, "desc": "Sleek runner's suit with a glass dome."},
 	"courier": {"name": "Courier", "maker": "Concord", "cat": "explorer", "cls": 0, "tier": 2, "desc": "Clean white courier suit with gold trim."},
@@ -90,7 +91,7 @@ const CATS := {"stealth": "Stealth", "explorer": "Explorer", "scavenger": "Scave
 ## Every set, category by category.
 const SET_ORDER := [
 	"shade", "revenant", "nightblade", "mantis", "nightjar", "mirage", "corvid", "cobra", "foxfire", "mako", "static", "widow",
-	"ronin", "shinobi", "blackout", "longwatch", "breacher", "vesper",
+	"ronin", "shinobi", "blackout", "longwatch", "breacher", "vesper", "tiburon",
 	"dockhand", "wisp", "courier", "kestrel",
 	"scav", "scrapmail", "slagplate",
 	"brace", "marine", "warden", "vector", "bulwark", "bastion", "aegis", "colossus",
