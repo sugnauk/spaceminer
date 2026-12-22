@@ -1,0 +1,11 @@
+{
+ "name": "vx_bd_pillar",
+ "voxel": 1.5,
+ "w": 20,
+ "h": 20,
+ "pad": 1,
+ "depth": 64,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}
