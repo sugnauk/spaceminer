@@ -1113,7 +1113,7 @@ func _process(dt: float):
 	vox.xray_p = player.p - Vector2(0, ground_lift(player.p) * vt)
 	_weather_step()
 	water.step(dt)
-	terrain.update(view_rect, world.scale, vt)
+	terrain.update(ent.city_bake(self, view_rect) if ent != null else view_rect, world.scale, vt)
 	vox.queue_redraw()
 	shade.queue_redraw()
 	fx_node.queue_redraw()

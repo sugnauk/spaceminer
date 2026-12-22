@@ -29,6 +29,7 @@ const CLOSE := 2000.0          # be this close (narrow screens)
 const GAP := 20.0              # seconds between two entrances
 const SETTLE := 1.5            # after you arrive somewhere
 const CITY_Z := 0.45           # of the walking camera's zoom
+const BAKE_WAIT := 6.0         # seconds a city look waits for its ground at most
 const BAR := 0.1               # each black bar, of the screen's height
 
 const SOUND := {"concord": "ent_concord", "vharr": "ent_vharr", "rust": "ent_rust"}
@@ -48,6 +49,7 @@ var t := 0.0
 var wait := SETTLE
 var last_wi := -1
 var named := false
+var bake_t := 0.0
 var view: Control
 var ui_was := true
 
@@ -189,15 +191,33 @@ func middle(e: Dictionary, side: String) -> Vector2:
 	return c / l.size()
 
 ## A capital you have not walked before, once you are down.
-func _city():
+func _city(dt: float):
 	if not cur.is_empty() or _card_up() or not g.scenes.in_mode() or g.scenes.busy():
 		return
 	var room = g.sites.scene()
 	if room == null or not is_instance_valid(room):
 		return
 	var d := city_due(room)
-	if not d.is_empty():
+	if d.is_empty():
+		bake_t = 0.0
+		return
+	# the ground bakes a piece a frame: have all of it before looking
+	bake_t += dt
+	if room.terrain.ready_for(city_view(room), room.vox.view_tan) or bake_t > BAKE_WAIT:
 		start(d)
+
+## The ground the look over a city takes in at its widest.
+func city_view(room) -> Rect2:
+	var size: Vector2 = get_viewport().get_visible_rect().size / (Vector2(room.zoom, room.zoom * cos(deg_to_rad(room.VIEW_DEG))) * CITY_Z)
+	return Rect2(city_lead(room) - size * 0.5, size)
+
+## What surface.gd should have baked: its view, and that look once it is due
+## (from the moment you fly in).
+func city_bake(room, seen_: Rect2) -> Rect2:
+	var playing: bool = not cur.is_empty() and cur.room == room and t < LAST and not bool(cur.still)
+	if not playing and (g.smoke or not bool(room.site.get("capital", false)) or seen(str(room.site.key)) or bool(g.settings.get("motion", false))):
+		return seen_
+	return seen_.merge(city_view(room))
 
 func city_due(room) -> Dictionary:
 	if not bool(room.site.get("capital", false)) or seen(str(room.site.key)) or not room.started or room.pfly != null or room.modal != null or room.dead or room.leaving or room.t < 0.4:
@@ -211,7 +231,7 @@ func city_due(room) -> Dictionary:
 ## Where the look over a city goes: from you towards its great hall or plaza.
 func city_lead(room) -> Vector2:
 	var mid := Vector2((room.map.plaza as Rect2i).get_center()) * float(room.T)
-	return (room.player.p as Vector2).lerp(mid, 0.7)
+	return (room.player.p as Vector2).lerp(mid, 0.9)
 
 # ------------------------------------------------------------- the camera
 
@@ -256,7 +276,7 @@ func _process(dt: float):
 	if g.S.is_empty() or g.smoke:
 		return
 	if cur.is_empty():
-		_city()
+		_city(dt)
 		return
 	# whatever takes the screen or your ship ends it
 	var lost: bool = not is_instance_valid(cur.room) if cur.room != null else g.scenes.in_mode()
