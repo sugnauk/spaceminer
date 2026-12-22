@@ -687,6 +687,13 @@ func test_roaming():
 			break
 	var saved: String = var_to_str(S.worlds[0].pois_found)
 	ok(str_to_var(saved).has(int(der.id)), "found discoveries are kept in the save")
+	# everything found in open space has its model (art/finds_fx.gd)
+	var want: Array = ["pod", "pod_on", "pilot", "pilot_on", "cache", "cache_lid", "vein", "deposit", "hideout", "buoy", "relic", "relic_spire", "relic_core"]
+	want.append_array(range(4).map(func(i): return "rock_%d" % i) + range(4).map(func(i): return "meteor_%d" % i))
+	want.append_array(g.contraband.GOODS.keys().map(func(k): return "case_" + str(k)))
+	ok(want.all(func(n): return ResourceLoader.exists("res://assets/voxel/vx_sf_%s.png" % n)), "every find has a voxel model")
+	ok(dsc.KINDS.keys().all(func(k): return g.ffx.TALL.has(k)), "and room for its name above it")
+	ok((g.ffx.WAR_HULLS + g.ffx.CIV_HULLS).all(func(n): return ResourceLoader.exists("res://assets/voxel/%s.png" % n)), "wrecks are cut from real hulls")
 	S.player = Vector2.ZERO
 	S.velocity = Vector2.ZERO
 	S.fuel = g.fuel.cap()
