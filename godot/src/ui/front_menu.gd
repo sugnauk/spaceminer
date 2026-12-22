@@ -5,7 +5,9 @@ extends Control
 ## pause card floats over a dimmed screen. Settings and Achievements open in
 ## the normal command window and return here when closed.
 
+const Kit := preload("res://src/ui/ui_kit.gd")
 const Style = preload("res://src/ui/ui_style.gd")
+const Page = preload("res://src/ui/page_kit.gd")
 
 var g
 var ui
@@ -142,12 +144,6 @@ func _build_title():
 	grad.stretch_mode = TextureRect.STRETCH_SCALE
 	grad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(grad)
-	# hazard keyline down the left edge
-	var hz := Style.hazard_rect(ui.C_ACC, 6)
-	hz.set_anchors_preset(Control.PRESET_LEFT_WIDE)
-	hz.offset_right = 6
-	hz.modulate.a = 0.8
-	add_child(hz)
 	holder = VBoxContainer.new()
 	holder.set_anchors_preset(Control.PRESET_LEFT_WIDE)
 	holder.offset_left = 64
@@ -157,20 +153,21 @@ func _build_title():
 	add_child(holder)
 	var logo: TextureRect = ui.logo_rect(420)
 	holder.add_child(logo)
-	var tag: Label = ui.lbl("INDUSTRIAL ASTEROID MINING", 8, ui.C_CYAN)
+	var tag: Label = ui.lbl("EXPLORE   ·   TRADE   ·   FIGHT   ·   GO ROGUE", 8, ui.C_CYAN)
 	tag.add_theme_font_override("font", ui.ui_caps)
 	holder.add_child(tag)
-	holder.add_child(ui.spacer(22))
+	holder.add_child(ui.spacer(14))
 	var has_save: bool = FileAccess.file_exists(g.saver.PATH)
 	focus_first = null
 	if has_save:
-		holder.add_child(_menu_btn("CONTINUE", _save_summary(), func(): _start(), true))
-		holder.add_child(_menu_btn("NEW GAME", "Back up this save and start fresh", func(): ui.confirm_fresh()))
+		holder.add_child(_ship_card(Vector2(150, 84)))
+		holder.add_child(_menu_btn("CONTINUE", "play", "", func(): _start(), true))
+		holder.add_child(_menu_btn("NEW GAME", "race", "Back up this save and start fresh", func(): ui.confirm_fresh()))
 	else:
-		holder.add_child(_menu_btn("START", "Your corporation's first prospecting licence", func(): _start(), true))
-	holder.add_child(_menu_btn("SETTINGS", "Audio, display, accessibility and controls", func(): open_window("settings")))
+		holder.add_child(_menu_btn("START", "play", "Your corporation's first prospecting licence", func(): _start(), true))
+	holder.add_child(_menu_btn("SETTINGS", "gear", "Audio, display, accessibility and controls", func(): open_window("settings")))
 	if OS.get_name() != "Web":
-		holder.add_child(_menu_btn("QUIT", "", func(): get_tree().quit()))
+		holder.add_child(_menu_btn("QUIT", "power", "", func(): get_tree().quit()))
 	holder.add_child(ui.spacer(26))
 	var hint: Label = ui.lbl(("A to continue  •  Start for settings" if g.controls.shown_device() == "pad" else "Enter to continue  •  Esc for settings") if not g.touch else "Tap a button to begin", 8, ui.C_DIM)
 	holder.add_child(hint)
@@ -181,73 +178,99 @@ func _build_title():
 	ver.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	add_child(ver)
 
-## Centred card over the dimmed game: logo, actions, session stats.
+## Centred glass pane over the dimmed game: actions on the left, your ship
+## and career so far on the right.
 func _build_pause():
-	shade.color = Color(0.0, 0.01, 0.03, 0.62)
+	shade.color = Color(0.0, 0.015, 0.04, 0.66)
 	var cc := CenterContainer.new()
 	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(cc)
 	var card := PanelContainer.new()
-	card.add_theme_stylebox_override("panel", Style.panel(ui.C_ACC, 22.0))
+	card.add_theme_stylebox_override("panel", Kit.sheet(true, Color(0, 0, 0, 0), 28.0))
 	cc.add_child(card)
+	var page := VBoxContainer.new()
+	page.add_theme_constant_override("separation", 14)
+	card.add_child(page)
+	page.add_child(ui.title_lbl("PAUSED", 32, Color.WHITE))
+	var cols := HBoxContainer.new()
+	cols.add_theme_constant_override("separation", 28)
+	page.add_child(cols)
 	holder = VBoxContainer.new()
-	holder.custom_minimum_size.x = 360
-	holder.add_theme_constant_override("separation", 6)
-	card.add_child(holder)
-	var plate: Label = ui.title_lbl("PAUSED", 16, Style.INK)
-	plate.add_theme_stylebox_override("normal", Style.title_plate(ui.C_ACC))
-	plate.add_theme_color_override("font_shadow_color", Color(1, 1, 1, 0))
-	plate.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	holder.add_child(plate)
-	var logo: TextureRect = ui.logo_rect(270)
-	logo.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	holder.add_child(logo)
-	holder.add_child(ui.spacer(6))
+	holder.custom_minimum_size.x = 320
+	holder.add_theme_constant_override("separation", 9)
+	cols.add_child(holder)
 	focus_first = null
-	holder.add_child(_menu_btn("RESUME", "", func(): resume(), true))
-	holder.add_child(_menu_btn("SETTINGS", "", func(): open_window("settings")))
-	holder.add_child(_menu_btn("ACHIEVEMENTS", "", func(): open_window("achievements")))
-	holder.add_child(_menu_btn("START FRESH", "", func(): ui.confirm_fresh()))
-	holder.add_child(_menu_btn("SAVE GAME", "", func():
+	holder.add_child(_menu_btn("RESUME", "play", "", func(): resume(), true))
+	holder.add_child(_menu_btn("SETTINGS", "gear", "", func(): open_window("settings")))
+	holder.add_child(_menu_btn("ACHIEVEMENTS", "trophy", "", func(): open_window("achievements")))
+	holder.add_child(_menu_btn("START FRESH", "race", "", func(): ui.confirm_fresh()))
+	holder.add_child(_menu_btn("SAVE GAME", "save", "", func():
 		g.save_now()
 		g.notify("Game saved", ui.C_GOOD)
 		resume()))
 	if OS.get_name() != "Web":
-		holder.add_child(_menu_btn("SAVE AND QUIT", "", func():
+		holder.add_child(_menu_btn("SAVE AND QUIT", "power", "", func():
 			g.save_now()
 			get_tree().quit()))
-	holder.add_child(ui.spacer(8))
+	var side := VBoxContainer.new()
+	side.add_theme_constant_override("separation", 4)
+	cols.add_child(side)
+	var px := Vector2(360, 196)
+	var thumb: Texture2D = g.vworld.hull_thumb(int(g.S.hull_id), Vector2i(px * 1.5)) if g.vworld else null
+	side.add_child(Page.plate(ui.vicon(thumb, px), Style.NEON, px + Vector2(8, 8)))
+	side.add_child(ui.spacer(4))
+	side.add_child(ui.title_lbl(str(g.db.hull(int(g.S.hull_id)).get("name", "")).to_upper(), 16, Color.WHITE))
+	side.add_child(ui.lbl(str(g.db.planets[int(g.S.current)].name), 8, ui.C_DIM))
+	side.add_child(ui.spacer(8))
 	var t := int(g.S.play_time)
 	var stats := HBoxContainer.new()
-	stats.alignment = BoxContainer.ALIGNMENT_CENTER
-	stats.add_theme_constant_override("separation", 18)
-	for s in [["PLAY TIME", "%dh %02dm" % [t / 3600, t / 60 % 60], ui.C_TEXT], ["EARNED", g.fmt(float(g.S.earned)) + " CR", ui.C_GOLD], ["ROCKS", str(int(g.S.stats.rocks)), ui.C_CYAN]]:
-		var k: Label = ui.lbl(s[0], 8, ui.C_DIM)
-		k.add_theme_font_override("font", ui.ui_caps)
-		k.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		var v: Label = ui.lbl(s[1], 8, s[2])
-		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		stats.add_child(ui.vbox([k, v]))
-	holder.add_child(stats)
-	var ver: Label = ui.lbl(g.version_label(), 8, Color(ui.C_DIM, 0.7))
-	ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	holder.add_child(ver)
+	stats.add_theme_constant_override("separation", 10)
+	for s in [["Credits", g.fmt(float(g.S.credits))], ["Play time", "%dh %02dm" % [t / 3600, t / 60 % 60]], ["Rocks mined", str(int(g.S.stats.rocks))]]:
+		var v: Label = ui.lbl(s[1], 16, Color.WHITE)
+		v.add_theme_font_override("font", ui.ui_bold)
+		var c: VBoxContainer = ui.vbox([ui.lbl(s[0], 8, ui.C_DIM), v])
+		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		stats.add_child(c)
+	side.add_child(stats)
+	var fill := Control.new()
+	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	side.add_child(fill)
+	side.add_child(ui.lbl(g.version_label(), 8, Color(ui.C_DIM, 0.7)))
 
-## Big neon menu button: caps label on the left, an optional dim subtitle on
-## the right, orange keyline when hovered or focused.
-func _menu_btn(text: String, sub: String, cb: Callable, first := false) -> Button:
+## Your ship as it flies today, on a lit plate beside its name and your
+## career so far.
+func _ship_card(px: Vector2) -> Control:
+	var hull: Dictionary = g.db.hull(int(g.S.hull_id))
+	var bits := _save_summary().split("  •  ")
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	var thumb: Texture2D = g.vworld.hull_thumb(int(g.S.hull_id), Vector2i(px * 1.5)) if g.vworld else null
+	row.add_child(Page.plate(ui.vicon(thumb, px), Style.NEON, px + Vector2(8, 8)))
+	var who: Label = ui.title_lbl(str(hull.get("name", bits[0])).to_upper(), 13, ui.C_TEXT)
+	var where: Label = ui.lbl(str(g.db.planets[int(g.S.current)].name), 8, ui.C_CYAN)
+	var what: Label = ui.lbl("%s  •  %s" % [bits[1], bits[2]], 8, ui.C_GOLD)
+	var col: VBoxContainer = ui.vbox([who, where, what])
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_child(col)
+	return row
+
+## Big menu button: voxel icon and caps label on the left, an optional dim
+## subtitle on the right, lit ice white when hovered or focused.
+func _menu_btn(text: String, icon: String, sub: String, cb: Callable, first := false) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.custom_minimum_size = Vector2(0, 44 if mode == "title" else 36)
+	b.icon = Style.icon(icon, ui.C_ACC, 2)
+	b.add_theme_constant_override("h_separation", 12)
+	b.custom_minimum_size = Vector2(0, 44)
 	b.add_theme_font_override("font", ui.ui_caps)
 	b.add_theme_font_size_override("font_size", ui.fs(16) - (2 if mode == "title" else 5))
 	b.add_theme_color_override("font_color", Color.WHITE)
-	b.add_theme_color_override("font_hover_color", ui.C_ACC)
-	b.add_theme_color_override("font_focus_color", ui.C_ACC)
+	for k in ["font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(k, Style.INK)
 	b.add_theme_stylebox_override("normal", Style.button("normal", ui.C_ACC, 16.0))
-	b.add_theme_stylebox_override("hover", Style.button("hover", ui.C_ACC, 16.0))
-	b.add_theme_stylebox_override("focus", Style.button("hover", ui.C_ACC, 16.0))
+	b.add_theme_stylebox_override("hover", Style.button("pressed", ui.C_ACC, 16.0))
+	b.add_theme_stylebox_override("focus", Style.button("pressed", ui.C_ACC, 16.0))
 	b.add_theme_stylebox_override("pressed", Style.button("pressed", ui.C_ACC, 16.0))
 	b.focus_mode = Control.FOCUS_ALL
 	if sub != "":
@@ -259,6 +282,8 @@ func _menu_btn(text: String, sub: String, cb: Callable, first := false) -> Butto
 		s.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		s.clip_text = true
 		s.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.focus_entered.connect(func(): ui.font_col(s, Style.STEEL))
+		b.focus_exited.connect(func(): ui.font_col(s, ui.C_DIM))
 		b.add_child(s)
 	b.pressed.connect(func():
 		g.audio.play("tick", Vector2.ZERO)

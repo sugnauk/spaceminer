@@ -43,10 +43,10 @@ class Gauges extends Control:
 	func _draw():
 		var r := radius
 		var cy := Style.CYAN
-		var hot := Color("#ff6a2a")
+		var hot := Color("#ff5468")
 		# left: shield outer, hull inner (angles round PI)
 		_arc(PI - SPAN, PI + SPAN, r + 9.0, v.shield, Style.BAD if warn.shield else cy, 3.0, true)
-		_arc(PI - SPAN, PI + SPAN, r, v.hull, Style.BAD if warn.hull else Color("#ff8a5a"), 3.0, true)
+		_arc(PI - SPAN, PI + SPAN, r, v.hull, Style.BAD if warn.hull else Color("#ff8a96"), 3.0, true)
 		# right: energy outer, heat inner (angles round 0)
 		_arc(-SPAN, SPAN, r + 9.0, v.energy, Style.BAD if warn.energy else cy, 3.0, false)
 		_arc(-SPAN, SPAN, r, v.heat, Style.BAD if warn.heat else hot, 3.0, false)
@@ -57,7 +57,7 @@ class Gauges extends Control:
 		var lx := (r + 18.0) * cos(SPAN)
 		var ly := (r + 18.0) * sin(SPAN)
 		_text(Vector2(-lx - 70.0, -ly), t.shield, Style.BAD if warn.shield else cy, HORIZONTAL_ALIGNMENT_RIGHT)
-		_text(Vector2(-lx - 70.0, ly + 12.0), t.hull, Style.BAD if warn.hull else Color("#ff8a5a"), HORIZONTAL_ALIGNMENT_RIGHT)
+		_text(Vector2(-lx - 70.0, ly + 12.0), t.hull, Style.BAD if warn.hull else Color("#ff8a96"), HORIZONTAL_ALIGNMENT_RIGHT)
 		_text(Vector2(lx, -ly), t.energy, Style.BAD if warn.energy else cy, HORIZONTAL_ALIGNMENT_LEFT)
 		_text(Vector2(lx, ly + 12.0), t.heat, Style.BAD if warn.heat else hot, HORIZONTAL_ALIGNMENT_LEFT)
 		# speed and assist above
@@ -118,7 +118,7 @@ class Gauges extends Control:
 		var w := 150.0
 		var rc := Rect2(-w * 0.5, y, w, 7.0)
 		var col: Color = ult.col
-		var gold := Color("#ffd24a")
+		var gold := Color("#ffe14d")
 		var beat := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.007)
 		draw_rect(rc.grow(2.0), Color(0.02, 0.04, 0.07, 0.72))
 		var full: bool = ult.full
@@ -177,7 +177,7 @@ class FrontBar extends Control:
 			_t(Vector2(rc.position.x, -9.0), s.name, W, fsize + 3, (s.col as Color).lightened(0.25), al)
 			_t(Vector2(rc.position.x, 30.0), "%d ships  ·  %s" % [int(s.ships), "last wave" if int(s.waves) <= 0 else "%d wave%s to come" % [int(s.waves), "" if int(s.waves) == 1 else "s"]], W, fsize, Style.DIM, al)
 		_t(Vector2(-MID, 11.0), "VS", MID * 2.0, fsize + 4, Style.CYAN, HORIZONTAL_ALIGNMENT_CENTER)
-		_t(Vector2(-160.0, 49.0), str(d.phase), 320.0, fsize + 1, Color("#ffb35a"), HORIZONTAL_ALIGNMENT_CENTER)
+		_t(Vector2(-160.0, 49.0), str(d.phase), 320.0, fsize + 1, Color("#f6e3a6"), HORIZONTAL_ALIGNMENT_CENTER)
 		_t(Vector2(-160.0, 66.0), ("%d kill%s  ·  %d assist%s  ·  %s CR banked" % [int(d.kills), "" if int(d.kills) == 1 else "s", int(d.assists), "" if int(d.assists) == 1 else "s", str(d.cr)]) if d.joined else "Fly close to a fleet and hail it to pick a side", 320.0, fsize, Style.CYAN, HORIZONTAL_ALIGNMENT_CENTER)
 
 		if d.joined:
@@ -186,7 +186,7 @@ class FrontBar extends Control:
 		# the objective (battle_goals.gd): what, how far along, its clock
 		var o: Dictionary = d.get("goal", {})
 		if not o.is_empty():
-			var gold := Color("#ffd24a")
+			var gold := Color("#ffe14d")
 			draw_rect(Rect2(-190.0, 92.0, 380.0, 40.0), Color(0.02, 0.04, 0.07, 0.92))
 			draw_rect(Rect2(-190.0, 92.0, 3.0, 40.0), gold)
 			_t(Vector2(-180.0, 107.0), str(o.text), 360.0, fsize + 1, gold, HORIZONTAL_ALIGNMENT_CENTER)
@@ -242,7 +242,7 @@ class TargetBox extends Control:
 		var w := 110.0
 		var y := -b + 32.0
 		draw_rect(Rect2(x, y, w, 5.0), Color(0, 0, 0, 0.55))
-		draw_rect(Rect2(x, y, w * clampf(hull, 0.0, 1.0), 5.0), Color("#ff8a5a"))
+		draw_rect(Rect2(x, y, w * clampf(hull, 0.0, 1.0), 5.0), Color("#ff8a96"))
 		draw_rect(Rect2(x, y, w, 5.0), Color(Style.CYAN, 0.35), false, 1.0)
 		if has_shield:
 			draw_rect(Rect2(x, y + 8.0, w, 3.0), Color(0, 0, 0, 0.55))
@@ -257,7 +257,7 @@ class TargetBox extends Control:
 				var tc: Color = Style.GOLD if on else (Style.BAD if v <= 0.0 else Style.DIM)
 				draw_string(font, Vector2(bx, y + 24.0), str(subs[i][0]), HORIZONTAL_ALIGNMENT_LEFT, -1, fsize - 3, tc)
 				draw_rect(Rect2(bx, y + 27.0, 34.0, 3.0), Color(0, 0, 0, 0.55))
-				draw_rect(Rect2(bx, y + 27.0, 34.0 * v, 3.0), Color("#ffd27a") if v > 0.35 else Color("#ff6a2a"))
+				draw_rect(Rect2(bx, y + 27.0, 34.0 * v, 3.0), Color("#f6e3a6") if v > 0.35 else Color("#ff5468"))
 				if on:
 					draw_rect(Rect2(bx - 2.0, y + 14.0, 38.0, 19.0), Style.GOLD, false, 1.0)
 			ly = y + 44.0
@@ -281,7 +281,7 @@ class TargetBox extends Control:
 ## at the 10 Hz text rate and screen points every frame.
 class FarMarkers extends Control:
 	const EDGE := 46.0
-	const KIND_COL := {"exchange": Color("#ffc457"), "home": Color("#8fe07a"), "field": Color("#b8a0ff"),
+	const KIND_COL := {"exchange": Color("#f6e3a6"), "home": Color("#8fe07a"), "field": Color("#b8a0ff"),
 		"land": Color("#7ad7ff"), "waypoint": Color("#e3e8ee"), "gate": Color("#c79bff")}
 	var font: Font
 	var fsize := 11

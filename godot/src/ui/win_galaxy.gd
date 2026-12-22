@@ -22,7 +22,7 @@ func build_galaxy():
 		var b := ui.btn(ui.Galaxy.OVERLAY_NAMES[o], func(): ui.gmap.overlay = ok, false, "Map overlay: " + ui.Galaxy.OVERLAY_NAMES[o], 8)
 		if o == cur_ov:
 			b.add_theme_stylebox_override("normal", ui.theme_res.get_stylebox("pressed", "Button"))
-			b.add_theme_color_override("font_color", ui.C_GOLD)
+			b.add_theme_color_override("font_color", Style.INK)
 		bar.add_child(b)
 	# search and "Go to" (task 2.3): typing glides to the best match, Enter
 	# keeps it; the list serves pads and touch
@@ -118,7 +118,7 @@ func fill_galaxy_side(side: VBoxContainer):
 	# shown before you jump in
 	var rk: String = g.regions.key_of_system(si)
 	if rk != "":
-		side.add_child(ui.wrap_lbl("⚠ " + g.regions.warning(rk) + "\n" + "  ·  ".join(g.regions.effect_lines(g.regions.mods(rk))), 8, ui.C_ACC, 280))
+		side.add_child(ui.wrap_lbl("⚠ " + g.regions.warning(rk) + "\n" + "  ·  ".join(g.regions.effect_lines(g.regions.mods(rk))), 8, ui.Style.WARN, 280))
 		side.add_child(ui.wrap_lbl("Counter: " + g.regions.counter(rk), 8, ui.C_DIM, 280))
 		if g.regions.finds(rk) != "":
 			side.add_child(ui.wrap_lbl("Finds: " + g.regions.finds(rk), 8, ui.C_GOLD, 280))
@@ -343,7 +343,7 @@ func _side_header(side: VBoxContainer, si: int, here: int, kn: int):
 	var fc: Color = g.factions.color(o) if o != "" and not g.factions.def(o).is_empty() else Style.DIM
 	var card := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(fc.r * 0.25, fc.g * 0.25, fc.b * 0.25, 0.55)
+	sb.bg_color = Style.GUN.lerp(fc, 0.06)
 	sb.border_color = fc
 	sb.border_width_left = 4
 	sb.border_width_bottom = 1
@@ -352,7 +352,7 @@ func _side_header(side: VBoxContainer, si: int, here: int, kn: int):
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 4)
 	card.add_child(v)
-	v.add_child(ui.title_lbl(str(s.name).to_upper(), 16, Color(s.star)))
+	v.add_child(ui.title_lbl(str(s.name).to_upper(), 16, Color.WHITE))
 	v.add_child(ui.lbl(owner_text(si), 8, fc.lightened(0.3)))
 	var grid := GridContainer.new()
 	grid.columns = 3

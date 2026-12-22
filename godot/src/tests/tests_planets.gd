@@ -4,6 +4,8 @@ extends RefCounted
 
 const Liquid := preload("res://src/art/liquid.gd")
 const Gen := preload("res://src/planets/surface_gen.gd")
+const CityForm := preload("res://src/planets/city_form.gd")
+const CityAir := preload("res://src/planets/city_air.gd")
 const CityShop := preload("res://src/planets/city_shop.gd")
 
 var t
@@ -14,7 +16,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_capitals, test_city_sites, test_city_map, test_city_depth, test_city_landing, test_city_hall, test_station_hulls, test_city_shops, test_shops_sell_only, test_shop_stands, test_base_at_capital, test_lawless_base, test_outposts, test_outpost_map, test_outpost_shops, test_wilds, test_wild_maps, test_wild_land, test_wild_jobs, test_lively, test_biomes, test_flora, test_wildlife, test_liquids]
+	return [test_capitals, test_city_sites, test_city_map, test_city_form, test_city_depth, test_city_landing, test_city_hall, test_station_hulls, test_city_shops, test_shops_sell_only, test_shop_stands, test_base_at_capital, test_lawless_base, test_outposts, test_outpost_map, test_outpost_shops, test_wilds, test_wild_maps, test_wild_land, test_wild_jobs, test_lively, test_biomes, test_flora, test_wildlife, test_liquids]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -106,6 +108,51 @@ func test_city_map():
 						break
 			ok(hit.is_empty(), "%s %s: nothing stands where you stand to use a counter %s" % [key, d, str(hit)])
 
+## One city, one shape (city_form.gd): every form holds the three districts,
+## every counter and pad can be walked to from your pad, nothing you walk on
+## lies outside the outline, and the picture from the air has the same shape.
+func test_city_form():
+	var base: Dictionary = g.sites.site("city_terra").duplicate()
+	base.key = "city_test"
+	var used := {}
+	for pt in CityForm.BY_TYPE:
+		used[CityForm.BY_TYPE[pt]] = pt
+	ok(used.size() == CityForm.FORMS.size(), "every city shape stands on some kind of planet")
+	for fk in used:
+		var s: Dictionary = base.duplicate()
+		s.ptype = used[fk]
+		var form: Dictionary = CityForm.FORMS[fk]
+		var m: Dictionary = Gen.generate(s)
+		var W := int(m.w)
+		ok(str(m.form) == fk and (m.areas as Array).size() == 3 and (m.pads as Array).size() == 14, "%s: three districts and fourteen pads in one city" % str(form.name))
+		var seen: PackedByteArray = Gen.reach(m, Gen.tile_of(m.spawn))
+		var lost: Array = []
+		for k in m.kiosks:
+			var tt: Vector2i = Gen.tile_of(k.p + Vector2(0, 16))
+			if seen[tt.y * W + tt.x] == 0:
+				lost.append(str(k.label))
+		for p in m.pads:
+			var tp: Vector2i = Gen.tile_of(p.c)
+			if seen[tp.y * W + tp.x] == 0:
+				lost.append("pad %d" % int(p.n))
+		ok(lost.is_empty(), "%s: every counter and pad can be walked to %s" % [str(form.name), str(lost)])
+		var ins := CityForm.mask(form, W)
+		var street := CityForm._streets(form, m.areas, ins, W)
+		var out := 0
+		for i in range(seen.size()):
+			if seen[i] == 1 and ins[i] == 0 and street[i] == 0 and not CityForm._in_area(m.areas, i % W, i / W):
+				out += 1
+		ok(out == 0, "%s: you never walk outside its outline (%d tiles)" % [str(form.name), out])
+		var air: Image = CityAir.paint(s)
+		var off := 0
+		for y in range(0, CityForm.H, 5):
+			for x in range(0, W, 5):
+				if ins[y * W + x] == 1 and air.get_pixel(x * CityAir.PX, y * CityAir.PX).a < 0.9:
+					off += 1
+		ok(off == 0, "%s: from the air it has the same outline (%d off)" % [str(form.name), off])
+		var tall: int = m.props.filter(func(pr): return str(pr[0]).begins_with("vx_cb_block_")).size()
+		ok(tall > 100, "%s: housing fills it (%d blocks)" % [str(form.name), tall])
+
 ## Street depth (city_depth.gd): raised terraces, channels, fronts on the
 ## walls and lines of lights, all built and none of it in the way.
 func test_city_depth():
@@ -158,7 +205,7 @@ func test_city_landing():
 	var sc = g.sites.scene()
 	ok(sc != null and str(sc.map.kind) == "city", "Anvilgate opens on foot")
 	if sc != null:
-		ok(str(sc.map.district) == "port", "you land at the spaceport")
+		ok(sc.district_now() == "port", "you land at the spaceport")
 		ok(sc.ship_pad.n >= 1 and sc.ship_pad.n <= 14, "your ship stands on a numbered pad")
 		ok(sc.depth != null and sc.depth.chunks_n > 0, "everything in the city casts a shadow (%d chunks)" % (sc.depth.chunks_n if sc.depth != null else 0))
 		ok(sc.traffic.size() == 13, "the other thirteen pads see traffic (%d)" % sc.traffic.size())
@@ -189,14 +236,14 @@ func test_city_hall():
 	g.entrances.start(big)
 	ok(g.entrances.city_due(sc).is_empty(), "and only then")
 	var pad: int = int(sc.ship_pad.n)
-	var rides: Array = sc.kiosks.filter(func(k): return str(k.kind) == "sf_train" and str(k.to) == "show")
-	ok(rides.size() == 1, "the spaceport's mag-train goes to the showroom")
+	var rides: Array = sc.kiosks.filter(func(k): return str(k.kind) == "sf_train" and str(k.to) == "show" and k.p.distance_to(sc.map.stops.port) < 400.0)
+	ok(rides.size() == 1 and sc.district_now() == "port", "the spaceport's mag-train goes to the showroom")
 	sc.use_kiosk(rides[0])
 	sc = g.sites.scene()
-	ok(sc != null and str(sc.map.district) == "show" and int(sc.ship_pad.n) == pad, "ride the mag-train to the showroom; your ship stays on its pad")
+	ok(sc != null and sc.district_now() == "show" and int(sc.ship_pad.n) == pad, "ride the mag-train to the showroom; your ship stays on its pad")
 	if sc == null:
 		return
-	ok(sc.showcase.size() >= 3 and sc.player.p.distance_to(sc.map.train_p) < 60.0, "step off the train among the hulls on display (%d)" % sc.showcase.size())
+	ok(sc.showcase.size() >= 3 and sc.player.p.distance_to(sc.map.stops.show) < 60.0, "step off the train among the hulls on display (%d)" % sc.showcase.size())
 	var doors: Array = sc.kiosks.filter(func(k): return str(k.kind) == "sf_hall")
 	ok(doors.size() == 1, "the city showroom has doors to the Ship Sales Hall")
 	if doors.is_empty():
@@ -206,12 +253,12 @@ func test_city_hall():
 	ok(g.purchases.hull_sold_here(), "every hull is for sale in the hall")
 	g.scenes.mode_node.leave()
 	var back = g.sites.scene()
-	ok(g.scenes.mode == "surface" and back != null and str(back.site_key_now()) == "city_forgeheart" and str(back.map.district) == "show", "the hall's doors lead back into the city showroom")
+	ok(g.scenes.mode == "surface" and back != null and str(back.site_key_now()) == "city_forgeheart" and back.district_now() == "show", "the hall's doors lead back into the city showroom")
 	if back != null:
 		var home: Array = back.kiosks.filter(func(k): return str(k.kind) == "sf_train" and str(k.to) == "port")
 		back.use_kiosk(home[0])
 		back = g.sites.scene()
-		ok(back != null and str(back.map.district) == "port" and int(back.ship_pad.n) == pad, "the mag-train takes you back to your ship")
+		ok(back != null and back.district_now() == "port" and int(back.ship_pad.n) == pad, "the mag-train takes you back to your ship")
 	if back != null:
 		back.leave()
 	if g.scenes.in_mode():

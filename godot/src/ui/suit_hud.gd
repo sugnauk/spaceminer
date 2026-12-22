@@ -170,11 +170,11 @@ func _build():
 	ar_lbl = ui.lbl("", 8, Style.DIM)
 	ar_lbl.custom_minimum_size.x = 70
 	vv.add_child(ui.hbox([Kit.Icon.new("armour", Style.CYAN, 14.0), ar_bar, ar_lbl]))
-	st_bar = ui.bar(200, 4, Color("#ffb347"))
+	st_bar = ui.bar(200, 4, Color("#f6e3a6"))
 	st_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	st_lbl = ui.lbl("", 8, Style.DIM)
 	st_lbl.custom_minimum_size.x = 70
-	vv.add_child(ui.hbox([Kit.Icon.new("stamina", Color("#ffb347"), 14.0), st_bar, st_lbl]))
+	vv.add_child(ui.hbox([Kit.Icon.new("stamina", Color("#f6e3a6"), 14.0), st_bar, st_lbl]))
 	vit_line = Kit.caps(ui, "", Style.GOOD)
 	vv.add_child(vit_line)
 	# bottom-right: weapon block and squad line (combat only)
@@ -407,7 +407,7 @@ func refresh():
 	food_tile.visible = g.get("gear") != null
 	if food_tile.visible:
 		var meals: int = g.gear.count(g.gear.st().pouch)
-		food_tile.set_state({"icon": "food", "col": Color("#ffb347"), "name": "Eat", "key": g.controls.label("eat") if field and stam >= 0.0 else "",
+		food_tile.set_state({"icon": "food", "col": Color("#f6e3a6"), "name": "Eat", "key": g.controls.label("eat") if field and stam >= 0.0 else "",
 			"count": str(meals), "dim": meals <= 0})
 	# a deserted station's airless sections (stations/site_power.gd)
 	var air: Array = combat.get("air", [])

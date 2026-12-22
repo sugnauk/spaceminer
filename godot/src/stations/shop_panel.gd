@@ -62,7 +62,7 @@ func _init(game, r):
 	if room.get("rs") is Dictionary and str(room.rs.get("sub", "")) != "" and not room.opts.get("home", false) and not room.get("den"):
 		sub_t = "%s · %s" % [str(room.rs.sub), "CAPITAL SHOPPING DISTRICT" if not cu.is_empty() and bool(cu.capital) else "station high street"]
 	hb.add_child(UI.lbl(sub_t, 8, UI.C_DIM))
-	floor_lbl = UI.lbl("", 8, Color("#ffcf8a"))
+	floor_lbl = UI.lbl("", 8, Color("#f6e3a6"))
 	floor_lbl.add_theme_font_override("font", UI.ui_caps)
 	hb.add_child(floor_lbl)
 	credits = UI.title_lbl("", 16, UI.C_GOLD)
@@ -112,7 +112,7 @@ func _init(game, r):
 		var hangar: bool = -1 in l.get("dests", [l.to])
 		var col: Color = Style.NEON
 		var ls := PanelContainer.new()
-		ls.add_theme_stylebox_override("panel", Style.glass(Color(0.02, 0.10, 0.14, 0.8) if hangar else Color(0.12, 0.07, 0.02, 0.8), Color(0.01, 0.05, 0.08, 0.9), col, col, 10, 8.0, 3))
+		ls.add_theme_stylebox_override("panel", Style.glass(Color(0.02, 0.10, 0.14, 0.8) if hangar else Color(0.04, 0.1, 0.15, 0.8), Color(0.01, 0.05, 0.08, 0.9), col, col, 10, 8.0, 3))
 		ls.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var ll: Label = UI.lbl(str(l.get("sign", "▲▼ LIFT · HANGAR + ALL FLOORS" if hangar else "▲▼ LIFT · ALL FLOORS")), 8, col.lightened(0.5))
 		ll.add_theme_font_override("font", UI.ui_caps)
@@ -123,7 +123,7 @@ func _init(game, r):
 	# wayfinding: every floor and what's on it, this one lit
 	for sg in room.signs:
 		var wp := PanelContainer.new()
-		wp.add_theme_stylebox_override("panel", Style.glass(Color(0.06, 0.05, 0.04, 0.82), Color(0.03, 0.03, 0.03, 0.9), Color("#ffb347"), Color(0, 0, 0, 0), 0, 6.0, 2))
+		wp.add_theme_stylebox_override("panel", Style.glass(Color(0.043, 0.102, 0.149, 0.85), Color(0.027, 0.067, 0.106, 0.9), Style.NEON, Color(0, 0, 0, 0), 0, 6.0, 2))
 		wp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var wb := VBoxContainer.new()
 		wb.add_theme_constant_override("separation", 0)
@@ -134,7 +134,7 @@ func _init(game, r):
 			var fd: Dictionary = room.FLOORS[k]
 			var here: bool = k == int(sg.fl)
 			var txt := "L%d  %s%s" % [int(fd.lv), _fname(k), "  · YOU ARE HERE" if here else ""]
-			var wl: Label = UI.lbl(txt, 8, Color("#ffcf8a") if here else UI.C_TEXT)
+			var wl: Label = UI.lbl(txt, 8, Color("#f6e3a6") if here else UI.C_TEXT)
 			if here:
 				wl.add_theme_font_override("font", UI.ui_caps)
 			wb.add_child(wl)
@@ -147,9 +147,9 @@ func _init(game, r):
 	if room.get("quarter") != null:
 		for s in room.quarter.signs:
 			add_extra(s[0], s[1], s[2], s[3], s[4], room.quarter.f)
-	banner = UI.title_lbl("", 16, Color("#ffcf8a"))
+	banner = UI.title_lbl("", 16, Color("#f6e3a6"))
 	banner.add_theme_font_override("font", UI.ui_caps)
-	glow(banner, Color("#ffb347"), 10)
+	glow(banner, Color("#f6e3a6"), 10)
 	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(banner)

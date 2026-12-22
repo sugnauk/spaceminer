@@ -215,7 +215,7 @@ func finish(skipped := false):
 	s.step = "done"
 	s.skipped = skipped
 	if skipped:
-		g.notify("Guided start skipped. Your first fight is waiting: a Drone sweep in the Wristlink's Contracts app (%s)." % key("win_contracts", "J"), Color("#ffd27a"))
+		g.notify("Guided start skipped. Your first fight is waiting: a Drone sweep in the Wristlink's Contracts app (%s)." % key("win_contracts", "J"), Color("#f6e3a6"))
 	else:
 		g.notify("Guided start complete. Every faction posts work in Contracts: the ones you work for grow, the ones you work against weaken.", Color("#8fe07a"))
 		g.progress.show_banner("TRAINING COMPLETE", "Pick a faction contract on the board", Color("#8fe07a"), 4)
@@ -785,7 +785,7 @@ func _act():
 	match step():
 		"contract":
 			if g.jobs.offer_first_combat(true).is_empty():
-				g.notify("Your mission list is full: finish or drop a mission first", Color("#ff6b4a"))
+				g.notify("Your mission list is full: finish or drop a mission first", Color("#ff5468"))
 		"land":
 			if str(st().site) != "":
 				g.landing.choose(str(st().site))

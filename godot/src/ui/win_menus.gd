@@ -38,7 +38,7 @@ func setting_row(name: String, desc: String, ctrl: Control) -> PanelContainer:
 	h.add_child(ctrl)
 	return row
 
-## ON/OFF switch: a lit accent pill when on, a dark steel one when off.
+## ON/OFF switch: a lit ice pill when on, dark glass when off.
 
 
 func switch(on: bool, cb: Callable) -> Button:
@@ -83,7 +83,7 @@ func check(name: String, key: String, tip := "", default := false) -> Control:
 
 func build_settings():
 	var tabs := HBoxContainer.new()
-	tabs.add_theme_constant_override("separation", 2)
+	tabs.add_theme_constant_override("separation", 6)
 	for p in ui.SETTINGS_PAGES:
 		var tb := ui.btn(p[1], func():
 			ui.settings_page = p[0]
@@ -92,7 +92,8 @@ func build_settings():
 		var on: bool = ui.settings_page == p[0]
 		tb.add_theme_stylebox_override("normal", ui.Style.tab_line(ui.C_ACC, on))
 		tb.add_theme_stylebox_override("hover", ui.Style.tab_line(ui.C_ACC if on else ui.C_STEEL_LIGHT, true))
-		tb.add_theme_color_override("font_color", Color.WHITE if on else ui.C_DIM)
+		tb.add_theme_color_override("font_color", ui.Style.INK if on else ui.C_TEXT)
+		tb.add_theme_color_override("font_hover_color", ui.Style.INK if on else Color.WHITE)
 		tabs.add_child(tb)
 	ui.body.add_child(tabs)
 	ui.body.add_child(ui.spacer(6))

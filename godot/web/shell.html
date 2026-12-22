@@ -47,9 +47,8 @@ body {
 	visibility: hidden;
 }
 
-/* Galaxy at Large: the boot splash, cover-fitted exactly as the in-game loading
-   screen draws it, brought to life while the game downloads. Positions are
-   percentages of the 1920 x 1080 splash picture. */
+/* Galaxy at Large: a loading screen, cover-fitted exactly as the in-game loading
+   screen draws it, while the game downloads. */
 #bb-stage {
 	position: absolute;
 	left: 50%;
@@ -66,68 +65,46 @@ body {
 	height: 100%;
 }
 
-#bb-impact {
-	position: absolute;
-	left: 27.33%;
-	top: 52.65%;
-	width: 4%;
-	aspect-ratio: 1;
-	transform: translate(-50%, -50%);
-	border-radius: 50%;
-	background: radial-gradient(circle, rgba(255, 225, 215, 0.95) 0%, rgba(255, 70, 60, 0.55) 35%, rgba(255, 40, 40, 0) 70%);
-	animation: bb-pulse 0.23s infinite alternate ease-in-out;
-}
-
-#bb-star {
-	position: absolute;
-	left: 67.30%;
-	top: 13.68%;
-	width: 6%;
-	aspect-ratio: 1;
-	transform: translate(-50%, -50%);
-	background:
-		linear-gradient(90deg, transparent 0%, #fff 50%, transparent 100%) center / 100% 3px no-repeat,
-		linear-gradient(0deg, transparent 0%, #fff 50%, transparent 100%) center / 3px 100% no-repeat;
-	animation: bb-glint 2.4s infinite ease-in-out;
-}
-
+/* a row of voxel blocks, 40 along the bar as in the game. Place and colours
+   come from the screen that is showing (SCREENS below). */
 #bb-bar {
 	position: absolute;
-	left: 3.96%;
-	width: 92.08%;
-	top: 93.5%;
-	height: 1.3%;
-	background: rgba(26, 36, 51, 0.9);
+	height: 1.67%;
+	background:
+		linear-gradient(180deg, transparent 0 83%, rgba(0, 0, 0, 0.5) 83%),
+		linear-gradient(90deg, var(--dark) 0 78.6%, #080b12 78.6%) 0 0 / 2.5% 100%;
+	box-shadow: 0 0 0 4px rgba(8, 11, 18, 0.9);
 }
 
 #bb-fill {
 	height: 100%;
-	width: 0%;
-	background: repeating-linear-gradient(-45deg, #ff8c1f 0 14px, #c9620f 14px 28px);
-	background-size: 40px 100%;
-	animation: bb-stripes 0.6s linear infinite;
-	transition: width 0.25s ease-out;
+	width: 100%;
+	clip-path: inset(0 100% 0 0);
+	background:
+		linear-gradient(90deg, transparent 0 78.6%, #080b12 78.6%) 0 0 / 2.5% 100%,
+		linear-gradient(180deg, rgba(255, 255, 255, 0.5) 0 17%, transparent 17% 83%, rgba(0, 0, 0, 0.5) 83%),
+		var(--lit);
+	animation: bb-glow 1s infinite alternate ease-in-out;
+	transition: clip-path 0.25s ease-out;
 }
 
 #bb-fill.indeterminate {
-	width: 100%;
-	opacity: 0.55;
+	clip-path: none;
+	opacity: 0.4;
 }
 
 #bb-text {
 	position: absolute;
-	left: 3.96%;
-	top: 89.3%;
-	color: #bfd0e6;
+	bottom: 10%;
+	color: #ebf5ff;
 	font: 600 clamp(10px, 1.35vw, 22px) 'Rajdhani', 'Segoe UI', Arial, sans-serif;
-	letter-spacing: 0.08em;
+	letter-spacing: 0.04em;
 	text-transform: uppercase;
+	text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
 }
 
-@keyframes bb-pulse { from { opacity: 0.55; transform: translate(-50%, -50%) scale(0.85); } to { opacity: 1; transform: translate(-50%, -50%) scale(1.15); } }
-@keyframes bb-glint { 0%, 70%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(0.4); } 85% { opacity: 0.9; transform: translate(-50%, -50%) scale(1); } }
-@keyframes bb-stripes { from { background-position: 0 0; } to { background-position: 40px 0; } }
-@media (prefers-reduced-motion: reduce) { #bb-impact, #bb-star, #bb-fill { animation: none; } }
+@keyframes bb-glow { from { filter: brightness(0.92); } to { filter: brightness(1.15); } }
+@media (prefers-reduced-motion: reduce) { #bb-fill { animation: none; } }
 
 #status-notice {
 	display: none;
@@ -159,15 +136,35 @@ body {
 
 		<div id="status">
 			<div id="bb-stage">
-				<img id="status-splash" src="$GODOT_SPLASH" alt="">
-				<div id="bb-impact"></div>
-				<div id="bb-star"></div>
+				<img id="status-splash" alt="">
 				<div id="bb-text">Downloading</div>
 				<div id="bb-bar"><div id="bb-fill" class="indeterminate"></div></div>
 			</div>
 			<div id="status-notice"></div>
 		</div>
 
+		<script>
+// The loading screens, written by tools/brand.py. One is picked at random, not
+// the same as last time, and the game carries on with it (window.bbSplash).
+(function () {
+	const SCREENS = {"camp": {"bar": [96, 990, 840], "col": "#82be8c", "dark": "#34383e", "motes": "#ffc070", "drift": [14, -60], "glow_col": "#ffb060", "glow_r": 110, "glow": [[227.9, 884.4]]}, "belt": {"bar": [96, 990, 840], "col": "#5ad7f0", "dark": "#162a3a", "motes": "#a8d4e0", "drift": [-26, 8], "glow_col": "#8ff0ff", "glow_r": 90, "glow": []}, "maw": {"bar": [540, 990, 840], "col": "#e12836", "dark": "#301016", "motes": "#ff6a5a", "drift": [0, -34], "glow_col": "#ff4a4a", "glow_r": 230, "glow": [[1007.0, 448.7]]}};
+	let last = '';
+	try { last = localStorage.getItem('bb_splash') || ''; } catch (e) { /* storage blocked */ }
+	const names = Object.keys(SCREENS).filter((n) => n !== last);
+	const pick = names[Math.floor(Math.random() * names.length)];
+	try { localStorage.setItem('bb_splash', pick); } catch (e) { /* storage blocked */ }
+	window.bbSplash = pick;
+	const s = SCREENS[pick];
+	document.getElementById('status-splash').src = 'splash-' + pick + '.jpg';
+	const bar = document.getElementById('bb-bar');
+	const text = document.getElementById('bb-text');
+	bar.style.left = text.style.left = (s.bar[0] / 19.2) + '%';
+	bar.style.top = (s.bar[1] / 10.8) + '%';
+	bar.style.width = (s.bar[2] / 19.2) + '%';
+	bar.style.setProperty('--dark', s.dark);
+	bar.style.setProperty('--lit', s.col);
+}());
+		</script>
 		<script src="$GODOT_URL"></script>
 		<script>
 const GODOT_CONFIG = $GODOT_CONFIG;
@@ -301,7 +298,7 @@ const engine = new Engine(GODOT_CONFIG);
 				// screen picks the bar up from there, in the same place
 				if (current > 0 && total > 0) {
 					statusFill.classList.remove('indeterminate');
-					statusFill.style.width = (75 * current / total).toFixed(1) + '%';
+					statusFill.style.clipPath = 'inset(0 ' + (100 - 75 * current / total).toFixed(1) + '% 0 0)';
 					const mb = (n) => (n / 1048576).toFixed(1);
 					statusText.textContent = current >= total
 						? 'Starting engine'

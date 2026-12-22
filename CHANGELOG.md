@@ -2,6 +2,31 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.263.0 (2026-12-22)
+
+- Every menu has a new look: dark blue ice glass with bright white highlights, and no orange. The title screen, pause menu, Wristlink, shops, inventory and settings all share it.
+- Three new loading screens take turns: a sunset camp, an asteroid belt and the Vharr mothership. The web version shows them while it downloads too.
+- New game icon: a fighter seen from above. The game's title is now carved from ice-white voxels.
+- Menu and app icons are small voxel models, and guns show as detailed models in the inventory, shops and loot.
+- Goals, Industry and Trade routes are now picture cards with progress bars, and the pause menu shows your ship and how you are doing.
+
+## v0.262.0 (2026-12-22)
+
+- Wreckage stays where you fought: a hard fight leaves broken ships drifting for hours, and a fleet battlefield stays for good, with a dead titan in it if one fell. Fly back to see it, or cut it up for salvage.
+- People in stations and cities talk about what you have done as you walk by. Word takes time to travel, and what they say depends on whose side they are on.
+- Factions you have helped come when you are losing: a Concord or Clan wing jumps in beside you if you are Friendly with them and near their space.
+- In a losing fleet battle, a friendly third fleet can join your side's line.
+
+## v0.261.0 (2026-12-22)
+
+- Every capital is now one city you can walk end to end. The spaceport, the market canyon and the ship showroom stand side by side, joined by streets and alleys, with housing packed round them.
+- Each city has a shape that fits its world: a river town, a round city inside a lava crater, heated domes on the ice, a six-sided city among giant crystals, a walled desert city, a harbour island, stilt islands in the mire, and domes on bare rock.
+- You see that shape from above on the way down to land, and it is the one you walk round.
+- Housing blocks stand three to eight storeys high with shops at street level, and skyline towers rise behind them.
+- The mag-train now carries you along its line between districts, with no loading screen.
+- The city map shows the outline, streets, pads, river and the three districts.
+- Storms are thinner inside a city than out in the open.
+
 ## v0.260.0 (2026-12-22)
 
 - Stations are the same shape inside as outside. Each one is now a single deck, cut to the outline you see from space.

@@ -2776,22 +2776,16 @@ func measure_clear(limit := 3.0 * 3600.0):
 
 func test_ui_kit():
 	var Style = preload("res://src/ui/ui_style.gd")
-	for k in Style.ICONS:
-		var rows: Array = Style.ICONS[k]
-		var ok_rows := rows.size() == 12
-		for r in rows:
-			ok_rows = ok_rows and String(r).length() == 12
-		ok(ok_rows, "UI icon %s is 12x12" % k)
 	var t: Texture2D = Style.icon("ship", Style.ACCENT, 3)
-	ok(t.get_width() == 36 and t.get_height() == 36, "UI icons scale by whole pixels")
+	ok(t.get_width() == 36 and t.get_height() == 36, "UI icons come at the size asked for")
 	ok(Style.icon("ship", Style.ACCENT, 3) == t, "UI icons are cached")
 	var base: Theme = g.ui.theme_res
 	var skin: Theme = Style.skin(base, Style.EXCHANGE)
 	ok(skin != base and skin.get_stylebox("panel", "PanelContainer") != base.get_stylebox("panel", "PanelContainer"), "Vendor skin re-tints panels without touching the base theme")
 	var icons_ok := true
 	for a in preload("res://src/ui/routes.gd").APPS:
-		icons_ok = icons_ok and Style.ICONS.has(str(a[2]))
-	ok(icons_ok, "Every Wristlink app has a 12px icon")
+		icons_ok = icons_ok and Style.has_icon(str(a[2]))
+	ok(icons_ok, "Every Wristlink app has an icon")
 
 ## Performance pass: baked caches stay in sync with the art, and the loader
 ## does its work and then goes idle.

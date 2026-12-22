@@ -86,12 +86,12 @@ func _country():
 					fish.append({"run": r, "u": rng.randf(), "v": rng.randf_range(0.6, 1.3), "ph": rng.randf() * TAU})
 
 func _city():
-	for i in range(6):
+	for i in range(6 if not bool(sc.map.get("whole", false)) else 16):
 		var home := _spot(70.0)
 		if home != Vector2.ZERO:
 			for k in range(rng.randi_range(3, 6)):
 				_add("bird", "_v3", home, 30.0)
-	for i in range(5):
+	for i in range(5 if not bool(sc.map.get("whole", false)) else 13):
 		var home := _spot(60.0)
 		if home != Vector2.ZERO:
 			_add("cat", "_v2" if rng.randf() < 0.5 else "", home, 4.0)

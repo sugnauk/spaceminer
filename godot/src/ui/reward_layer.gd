@@ -155,7 +155,7 @@ func show_debrief(c: Dictionary):
 
 func chip(big: String, small: String) -> Control:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", Style.glass(Color(0.3, 0.16, 0.04, 0.5), Color(0.15, 0.08, 0.02, 0.6), Style.ACCENT, Color(0, 0, 0, 0), 0, 6.0, 2))
+	p.add_theme_stylebox_override("panel", Style.glass(Color(0.07, 0.17, 0.24, 0.6), Color(0.05, 0.13, 0.19, 0.7), Style.ACCENT, Color(0, 0, 0, 0), 0, 6.0, 2))
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 0)
 	var a: Label = g.ui.lbl(big, 16, Color.WHITE)
