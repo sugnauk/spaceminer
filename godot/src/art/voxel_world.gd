@@ -1634,6 +1634,8 @@ func plume(p: Vector2, back: Vector2, th: float, col: Color, scale: float):
 	var k := maxf(idle, th)
 	var length := (6.0 + 26.0 * th) * scale * (0.9 + 0.1 * sin(g.time * 40.0 + p.x))
 	halo(p, 7.0 * scale * (0.7 + 0.5 * k), col, 0.55 * k)
+	if g.strikes.on():
+		return                 # the flame is a model (art/strikes.gd)
 	var steps := 6
 	for s in range(steps):
 		var f := float(s) / steps
@@ -1719,6 +1721,11 @@ func draw_ship(v, fac: String, cls: String, pos: Vector2, ang: float, flash := 0
 
 ## Engine plumes for a faction ship (fx layer).
 func ship_plumes(fac: String, name: String, pos: Vector2, ang: float, th: float):
+	if not fx_drawing and g.strikes.on():
+		var fp: Dictionary = FStyle.fx(fac).plume
+		var fk := clampf(layer.size_of(name).x / 70.0, 0.45, 2.0) * float(fp.len)
+		for p in layer.anchor(name, "engine", pos, ang):
+			g.strikes.plume(layer, p, Vector2.from_angle(ang + PI), th, fp.col, fk)
 	if _defer_fx("ship_plumes", [fac, name, pos, ang, th]):
 		return
 	var st: Dictionary = FStyle.fx(fac).plume

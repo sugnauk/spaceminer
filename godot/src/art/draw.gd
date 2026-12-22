@@ -299,18 +299,21 @@ func draw_player_fx(pos: Vector2, ang: float):
 		var open := float(ship.door) * 5.0
 		ci.draw_line(back + Vector2(0, -open).rotated(ang), back + Vector2(0, open).rotated(ang), Color(0.6, 0.9, 1.0, 0.8), 3.0)
 	# weapon charge-up glow at the muzzles
-	if ship.firing and float(ship.fire_time) < 0.4 or ship.charge_cd > 0.6:
+	var solid: bool = g.strikes.on()       # models (art/strikes.gd _around)
+	if not solid and ship.firing and float(ship.fire_time) < 0.4 or not solid and ship.charge_cd > 0.6:
 		for i in range(maxi(1, int(ship.st.mounts))):
 			var m: Vector2 = ship.muzzle_world(i)
 			var c := clampf(float(ship.fire_time) / 0.25, 0.0, 1.0)
 			ci.draw_circle(m, 2.0 + 5.0 * c, Color(ship.beam_color(), 0.35 + 0.4 * c))
-	if ship.overheated:
+	if ship.overheated and not solid:
 		ci.draw_arc(pos, half * 1.3, 0, TAU, 20, Color(1.0, 0.45, 0.2, 0.3 + 0.2 * sin(g.time * 10)), 2.0)
 	if not ship.transfer_to.is_empty():
 		g.add_transfer(pos, ship.transfer_to.p)
 
 ## Fuel hose from a refuelling drone to the ship, with fuel pulses flowing.
 func hose(a: Vector2, b: Vector2):
+	if g.strikes.on():
+		return
 	var mid := (a + b) * 0.5 + (b - a).orthogonal().normalized() * 6.0 * sin(g.time * 3.0)
 	ci.draw_polyline(PackedVector2Array([a, mid, b]), Color("#3d4a3a"), 3.0)
 	ci.draw_polyline(PackedVector2Array([a, mid, b]), Color("#6f8f5f"), 1.0)
@@ -343,7 +346,7 @@ func draw_rescue():
 	var pl: Vector2 = g.S.player
 	var tp: Vector2 = rs.p
 	var ang := (Vector2.ZERO - tp).angle() if rs.phase == "tow" else (pl - tp).angle()
-	if rs.phase == "tow":
+	if rs.phase == "tow" and not g.strikes.on():
 		var hook: Vector2 = tp - Vector2.from_angle(ang) * 18.0
 		ci.draw_line(hook, pl, Color("#2b2f36"), 3.0)
 		ci.draw_line(hook, pl, Color("#c9b98a"), 1.0)
@@ -381,7 +384,7 @@ func draw_rescue_voxel(v):
 ## it: then a short arc of field nodes shimmers around the contact point.
 func draw_border():
 	var hit: float = g.ship.border_hit
-	if hit <= 0.01:
+	if hit <= 0.01 or g.strikes.on():
 		return
 	var R: float = g.ship.border()
 	var bc: Vector2 = g.ship.border_centre()
@@ -626,7 +629,12 @@ func draw_shots():
 			ci.draw_line(s.p - dir * 10.0, s.p, Color(col, 0.9), 2.5 if s.get("crit", false) else 1.5)
 
 func draw_effects():
-	for p in g.parts:
+	# the newest are cubes and puffs in the voxel layer (art/strikes.gd)
+	var solid: bool = g.strikes.on()
+	for i in range(g.parts.size()):
+		if solid and g.strikes.part_on(i):
+			break
+		var p: Dictionary = g.parts[i]
 		var a := clampf(float(p.life) / float(p.max), 0.0, 1.0)
 		var s := float(p.s)
 		match int(p.get("k", 0)):

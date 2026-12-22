@@ -8,6 +8,9 @@ extends RefCounted
 ##    (g.beams, faction beams and salvage.gd), and the bite where one cuts;
 ##  * hits: metal thrown off a hull, the struck side of a shield, muzzle
 ##    flashes, rocks breaking into dust;
+##  * small stuff everywhere: engine exhaust, the sparks, chips and smoke of
+##    effects.gd part(), battle damage on your hull, traffic's beams, the scan
+##    pulse, fuel hoses and tow chains;
 ##  * gravity beams: rings running back along the pull (draw.gd grav_beam).
 ##
 ## Models: art/voxel/pipeline/strikes.py, and energy.py's (src/art/energy.gd)
@@ -22,6 +25,8 @@ const MAX_ROUNDS := 220        # models per frame of each sort
 const MAX_BEAMS := 20          # warships' beams; yours are never cut
 const MAX_UNIT_BEAMS := 12     # drones, turrets and the like
 const MAX_RINGS := 48
+const MAX_FLAMES := 140        # engine flames
+const MAX_PARTS := 170         # the newest of g.parts; older ones are drawn flat
 const MAX_LIVE := 90           # hits, flashes and puffs at once
 const LIFT := 7.0              # rounds fly at the height of a hull's middle
 const TOP := 100000.0          # sort key: over the ships
@@ -38,10 +43,15 @@ var g
 var live: Array = []           # {kind, p, v, a, r, z, t0, dur, col}
 var rings := 0                 # used this frame
 var beams := 0
+var flames := 0
 var planned := -1              # the frame takes() was worked out for
 var last_t := -1.0
 var puff_t := 0.0
 var slag_t := 0.0
+var steam_t := 0.0
+var glow_mats := {}            # colour -> palette material (mat_for)
+var dull_mats := {}
+var palette: Image
 var wi := -1
 
 func _init(game):
@@ -58,6 +68,7 @@ func ready() -> bool:
 func begin():
 	rings = 0
 	beams = 0
+	flames = 0
 
 ## True while the models are drawn, so the flat versions are not.
 func on() -> bool:
@@ -129,6 +140,10 @@ func draw_voxel(v):
 	_salvage(v, dt)
 	_pulls(v)
 	_transfers(v, t)
+	_engines(v, t)
+	_parts(v)
+	_traffic(v, t)
+	_around(v, t, dt)
 	for b in live:
 		b.p += (b.v as Vector2) * dt
 		_one(v, b, (t - float(b.t0)) / float(b.dur))
@@ -367,3 +382,159 @@ func grav(v, a: Vector2, b: Vector2, sd: float, k: float) -> bool:
 		Energy.mid(v, "vx_fx_grav_%d" % posmod(int(t * 14.0) + j, 4), a.lerp(b, f), 4.0 + 3.0 * (1.0 - f), ang, (0.34 + 0.55 * f) * k, tint, a.lerp(b, f).y + 6.0)
 	rings += n
 	return true
+
+# ------------------------------------------------- engines and small stuff
+
+## One engine's flame out of p along back. th is thrust (0 idles), k the size
+## of the ship (voxel_world.gd plume(), which adds the glow).
+func plume(v, p: Vector2, back: Vector2, th: float, col: Color, k: float, h := 4.0):
+	if flames >= MAX_FLAMES or not on():
+		return
+	flames += 1
+	var len := (9.0 + 30.0 * th) * k * (0.92 + 0.08 * sin(float(g.time) * 40.0 + p.x))
+	Energy.exhaust(v, p, back.angle() + PI, len / 27.0, float(g.time) + p.x * 0.07, v.energy(col), h)
+
+const ENGINE := Color("#4d9dff")
+func _engines(v, _t: float):
+	var vw = g.vworld
+	var L = vw.layer
+	if vw.ship_shown():
+		var th: float = float(g.ship.thrust_vis) * g.damage.sputter() + float(g.dogfight.dash_vis) * 0.9
+		var back := Vector2.from_angle(float(g.S.facing) + PI)
+		var k: float = clampf(L.size_of(vw.hull_name()).x * vw.hull_scale() / 78.0, 0.8, 2.4)
+		for p in L.anchor(vw.hull_name(), "engine", g.S.player, float(g.S.facing), vw.hull_scale()):
+			plume(v, p, back, th, ENGINE, k)
+	for u in g.world().units:
+		if flames < MAX_FLAMES and float(u.get("transit", 0.0)) <= 0.0 and g.drawer.visible(u.p, 140) and vw.has_unit(u):
+			var nm: String = vw.unit_name(str(g.db.unit(int(u.kind)).key))
+			for p in L.anchor(nm, "engine", u.p, float(u.angle)):
+				plume(v, p, Vector2.from_angle(float(u.angle) + PI), float(g.fleet.R(u).get("th", 0.0)), ENGINE, clampf(L.size_of(nm).x / 70.0, 0.45, 1.4))
+	for fe in vw.ferry_fx:
+		var b := Vector2.from_angle(float(fe[1]) + PI)
+		plume(v, fe[0] + b * 9.0, b, fe[2], ENGINE, 0.4, 0.0)
+
+## The palette material nearest to a colour, among those that glow or not.
+func mat_for(col: Color, glow: bool) -> int:
+	var memo := glow_mats if glow else dull_mats
+	var key := ((col.r8 >> 4) << 8) | ((col.g8 >> 4) << 4) | (col.b8 >> 4)
+	if memo.has(key):
+		return memo[key]
+	if palette == null:
+		palette = load("res://assets/voxel/palette.png").get_image()
+	var best := 157
+	var bd := INF
+	for m in range(1, 239):
+		var c := palette.get_pixel(m, 0)
+		var lit := palette.get_pixel(m, 1).r * 4.0
+		if c.a < 0.5 or (lit < 0.7 if glow else lit > 0.01):
+			continue
+		var d := Vector3(c.r - col.r, c.g - col.g, c.b - col.b).length_squared()
+		if d < bd:
+			bd = d
+			best = m
+	memo[key] = best
+	return best
+
+func _cube(v, p: Vector2, col: Color, glow: bool, size: int, sc: float, a: float, z: float):
+	v.put_tex(g.vworld.cube(mat_for(col, glow), size), p, a, sc, Energy.NONE, size + 1.0, z, TOP + 50.0)
+
+## True if particle i of g.parts is drawn here and not flat (draw.gd).
+func part_on(i: int) -> bool:
+	return i >= g.parts.size() - MAX_PARTS
+
+func _parts(v):
+	for i in range(maxi(0, g.parts.size() - MAX_PARTS), g.parts.size()):
+		var p: Dictionary = g.parts[i]
+		if not g.drawer.visible(p.p, 20.0):
+			continue
+		var k := clampf(float(p.life) / float(p.max), 0.0, 1.0)
+		var s := float(p.s)
+		match int(p.get("k", 0)):
+			2:
+				_smoke(v, p.p, 1.0 - k, s * 1.5)
+			0:
+				_cube(v, p.p, p.col, false, 1 if s < 2.6 else 2, 0.5 + 0.7 * k, i * 1.3 + k * 7.0, 3.0)
+			_:
+				# hot: it burns out as it goes
+				_cube(v, p.p, p.col, true, 1 if s < 3.0 else 2, 0.35 + 1.0 * k, i * 1.3 + k * 9.0, 4.0 + 6.0 * sin(k * PI))
+
+## Cold smoke: the puff's later frames, once its fire has gone.
+func _smoke(v, p: Vector2, u: float, r: float, order = null):
+	Energy.puff(v, p, 0.45 + 0.54 * u, r / 12.0, Energy.NONE, 6.0, order)
+
+## Battle damage on your hull (damage.gd draw_voxel): smoke, sparks, fires.
+func damage(v, puffs: Array, spots: Array, wear: float):
+	if not on():
+		return
+	var t: float = g.time
+	var top: float = g.S.player.y + 40.0
+	for pf in puffs:
+		var k := clampf(float(pf.life) / float(pf.max), 0.0, 1.0)
+		if int(pf.k) == 0:
+			_smoke(v, pf.p, 1.0 - k, float(pf.s) * 1.9, top)
+		else:
+			_cube(v, pf.p, FLARE if int(pf.k) == 1 else HOT, true, 1 if int(pf.k) == 1 else 2, 0.4 + 0.9 * k, k * 9.0, 9.0)
+	if wear > 0.35:
+		for i in range(spots.size()):
+			g.blasts.flame(v, spots[i], t + i * 0.23, (0.16 + 0.2 * wear) * (0.85 + 0.15 * sin(t * 5.0 + i)), i * 1.9, 9.0, top + 1.0)
+
+## Beams the ships of the local traffic use, and their engines (traffic.gd).
+func _traffic(v, t: float):
+	var tr = g.get("traffic")
+	if tr == null:
+		return
+	for x in tr.beams_now(t):
+		_beam(v, x[0], x[1], x[2], x[3], x[4], LIFT, LIFT)
+		if x[4] == "jet":
+			_mid_bite(v, x[1], t)
+
+func _mid_bite(v, p: Vector2, t: float):
+	Energy.mid(v, "vx_fx_bite_%d" % posmod(int(t * 15.0) + int(p.x), 6), p, LIFT, 0.0, 0.5, Energy.NONE, TOP + 30.0)
+
+## What goes on round your ship: guns charging, venting heat, the fuel hose
+## and tow chain, the scan pulse and the edge of controlled space.
+func _around(v, t: float, dt: float):
+	var ship = g.ship
+	var me: Vector2 = g.S.player
+	if g.vworld.ship_shown():
+		if ship.firing and float(ship.fire_time) < 0.4 or ship.charge_cd > 0.6:
+			var c := clampf(float(ship.fire_time) / 0.25, 0.0, 1.0)
+			for i in range(mini(6, maxi(1, int(ship.st.mounts)))):
+				Energy.orb(v, ship.muzzle_world(i), 2.5 + 4.0 * c, v.energy(ship.beam_color()), t + i * 0.2, g.mfx.lift() + 2.0, me.y + 1.0)
+		if g.sguns.charge > 0.05:
+			# a railgun winding up at the nose
+			var c := clampf(float(g.sguns.charge) / float(g.sguns.t("rail").charge), 0.0, 1.0)
+			Energy.orb(v, me + Vector2.from_angle(float(g.S.facing)) * g.drawer.hull_half() * 0.9, 2.0 + 5.0 * c, v.energy(g.sguns.t("rail").col), t, LIFT, TOP)
+		steam_t -= dt
+		if ship.overheated and steam_t <= 0.0 and dt > 0.0:
+			steam_t = 0.07
+			var side := 1.0 if randf() < 0.5 else -1.0
+			var out := Vector2.from_angle(float(g.S.facing) + side * PI * 0.5)
+			add("puff", me + out * 8.0, 6.0, 0.0, HOT, out * randf_range(20.0, 45.0) + (g.S.velocity as Vector2) * 0.8, 9.0, 0.6)
+	for u in g.world().units:
+		if str(g.db.unit(int(u.kind)).key) == "tanker" and g.fleet.R(u).get("hose", false) and g.drawer.visible(u.p, 140):
+			_hose(v, u.p + Vector2.from_angle(float(u.angle)) * 15.0, me, t)
+	var rs: Dictionary = g.fuel.rescue
+	if not rs.is_empty() and str(rs.phase) == "tow":
+		Energy.chain(v, (rs.p as Vector2) - Vector2.from_angle((-(rs.p as Vector2)).angle()) * 18.0, me, Energy.NONE, 7.0, 3.0)
+	var ex = g.get("explore")
+	if ex != null and float(ex.ping_fx) > 0.0:
+		g.blasts.wave(ex.ping_at, ex.ping_range(), 1.0 - float(ex.ping_fx), Color(0.4, 0.8, 1.0))
+	var hit: float = ship.border_hit
+	if hit > 0.01:
+		var bc: Vector2 = ship.border_centre()
+		var a0: float = (me - bc).angle()
+		for k in range(15):
+			var off := float(k - 7) / 7.0
+			var f := hit * (1.0 - absf(off)) * (0.7 + 0.3 * sin(t * 12.0 + k))
+			_cube(v, bc + Vector2.from_angle(a0 + off * 0.12) * ship.border(), SHIELD, true, 3, 0.3 + 1.4 * f, a0 + t, 4.0 + 6.0 * f)
+
+const SHIELD := Color("#5ce8ff")
+
+func _hose(v, a: Vector2, b: Vector2, t: float):
+	var m := (a + b) * 0.5 + (b - a).orthogonal().normalized() * 6.0 * sin(t * 3.0)
+	var n := clampi(int(a.distance_to(b) / 3.0), 4, 40)
+	for i in range(n + 1):
+		var f := float(i) / n
+		var lit := fposmod(f - t * 1.5, 0.33) < 0.07
+		_cube(v, a.lerp(m, f).lerp(m.lerp(b, f), f), Color("#9be37a") if lit else Color("#3d4a3a"), lit, 2, 1.2 if lit else 0.9, (b - a).angle(), 6.0)

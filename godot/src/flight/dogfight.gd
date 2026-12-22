@@ -541,7 +541,7 @@ func draw(dr, wi: int):
 		ci.draw_polyline(PackedVector2Array([p + Vector2(0, -k), p + Vector2(k, 0), p + Vector2(0, k), p + Vector2(-k, 0), p + Vector2(0, -k)]), col, lw * 1.4)
 		if on:
 			ci.draw_circle(p, k * 0.3, col)
-	if dash_vis > 0.0:
+	if dash_vis > 0.0 and not solid:       # else the engines flare (art/strikes.gd)
 		var v: Vector2 = g.S.velocity
 		if v.length() > 1.0:
 			for j in range(3):
