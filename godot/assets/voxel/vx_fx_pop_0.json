@@ -1,0 +1,11 @@
+{
+ "name": "vx_fx_pop_0",
+ "voxel": 1.5,
+ "w": 40,
+ "h": 40,
+ "pad": 1,
+ "depth": 38,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}
