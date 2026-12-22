@@ -60,10 +60,11 @@ const FORMS := {
 	"moon": {"name": "Pressure city", "order": ["market", "port", "show"], "gap": 32, "shape": "domes", "look": "neon", "edge": "dome", "every": 6, "liquid": 4,
 		"line": "three domes on bare rock, joined by the train"},
 }
-const BY_TYPE := {"temperate": "river", "ocean": "island", "desert": "fort", "volcanic": "crater", "metallic": "crater", "toxic": "isles", "frozen": "dome",
+const BY_TYPE := {"temperate": "river", "ocean": "island", "desert": "fort", "volcanic": "crater", "metallic": "fort", "toxic": "isles", "frozen": "dome",
 	"crystalline": "spire", "anomalous": "spire", "magnetic": "moon", "rogue": "moon"}
 ## Cities whose shape doesn't follow from their planet's type.
-const BY_CITY := {"city_forgeheart": "crater", "city_boreal": "dome", "city_lumen": "spire"}
+const BY_CITY := {"city_forgeheart": "crater", "city_boreal": "dome", "city_lumen": "spire", "city_mercato": "island",       # Port Mercato
+	"city_resinhold": "isles", "city_steadfast": "crater"}          # a Vharr city in its own mire; a mine town
 
 static func form_of(site: Dictionary) -> String:
 	return BY_CITY.get(str(site.get("key", "")), BY_TYPE.get(str(site.get("ptype", "")), "river"))

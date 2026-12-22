@@ -640,11 +640,15 @@ func _weather_setup():
 
 var _dev_storm := -1.0            # dev: --surface-storm 0..1 holds the storm at that strength
 
+const CITY_STORM := 0.25
+
 func _weather_step():
 	wx = Weather.state(site, float(g.S.get("play_time", 0.0)))
 	if _dev_storm >= 0.0 and str(wx.kind) != "":
 		wx.strength = _dev_storm
 		wx.phase = "storm" if _dev_storm > 0.0 else "calm"
+	if map.has("areas"):
+		wx.strength = float(wx.strength) * CITY_STORM      # the walls and towers of a capital break the storm
 	if veil == null:
 		return
 	var s := float(wx.strength)

@@ -23,6 +23,7 @@ extends RefCounted
 
 const Items := preload("res://src/stations/shop_items.gd")
 const CityForm := preload("res://src/planets/city_form.gd")
+const CityAir := preload("res://src/planets/city_air.gd")
 const T := 24.0
 const WU_M := 0.06              # metres per world unit (people: 0.09 m per 1.5 wu voxel)
 const MAX_PX := 360             # longest side of a floor image
@@ -572,6 +573,8 @@ func _surface(n: Node) -> Dictionary:
 			b = b.merge(a.r)
 		rect = Rect2(Vector2(b.position) * T, Vector2(b.size) * T).grow(5.0 * T).intersection(Rect2(0, 0, W * T, H * T))
 	var r := Raster.new(rect, CITY_PX if whole else MAX_PX)
+	if whole:
+		r.water = CityAir.LIQ.get(int(m.get("liquid", 0)), C_WATER).darkened(0.35)
 	var edge := 3
 	for y in range(H):
 		for x in range(W):
@@ -838,6 +841,8 @@ class Raster:
 		var c := codes[i]
 		return c != 0 and c != 3 and c != 7
 
+	var water := C_WATER           # what fills the river, moat or sea
+
 	func texture() -> ImageTexture:
 		var data := PackedByteArray()
 		data.resize(w * h * 4)
@@ -853,7 +858,7 @@ class Raster:
 					4: col = C_PATH
 					5: col = C_PAD
 					6: col = C_PLAZA
-					7: col = C_WATER
+					7: col = water
 				if c != 0 and c != 3 and c != 7:
 					col = col.lightened(float(lvl[i]) * 0.06)
 					var edge := false
