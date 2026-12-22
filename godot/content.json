@@ -8511,6 +8511,101 @@
    "foe": "bandit",
    "faction": "",
    "desc": "Something came down in Glasswater's jungle twenty years ago. On still nights the wreck hums."
+  },
+  {
+   "key": "jackdaw_landing",
+   "story": true,
+   "name": "Jackdaw Landing",
+   "body": "vulcan",
+   "planet": "vulcan",
+   "kind": "camp",
+   "seed": 70231,
+   "pads": 1,
+   "max_cls": "L",
+   "law": "lawless",
+   "biome": "temperate",
+   "ground": "ash",
+   "ptype": "volcanic",
+   "ore": 1,
+   "foe": "bandit",
+   "faction": "",
+   "desc": "A pirate landing among Vulcan's lava flows. It is on nobody's chart."
+  },
+  {
+   "key": "quittance",
+   "story": true,
+   "name": "Quittance",
+   "body": "tollgate",
+   "planet": "tollgate",
+   "kind": "camp",
+   "seed": 81177,
+   "pads": 1,
+   "max_cls": "L",
+   "law": "lawless",
+   "biome": "temperate",
+   "ground": "sand",
+   "ptype": "metallic",
+   "ore": 0,
+   "foe": "bandit",
+   "faction": "",
+   "desc": "Brannick Shaw's camp in the badlands of Tollgate, built out of other people's farms."
+  },
+  {
+   "key": "cold_shaft",
+   "story": true,
+   "name": "Cold Shaft",
+   "body": "whitewake",
+   "planet": "whitewake",
+   "kind": "camp",
+   "seed": 66012,
+   "pads": 1,
+   "max_cls": "L",
+   "law": "lawless",
+   "biome": "temperate",
+   "ground": "snow",
+   "ptype": "frozen",
+   "ore": 0,
+   "foe": "bandit",
+   "faction": "Halvorsen Heavy Industries",
+   "desc": "A mine head on the ice of Whitewake. The crew left in a hurry."
+  },
+  {
+   "key": "stormbreak",
+   "story": true,
+   "name": "Stormbreak",
+   "body": "whitewake",
+   "planet": "whitewake",
+   "kind": "crash",
+   "seed": 66931,
+   "pads": 1,
+   "max_cls": "L",
+   "law": "lawless",
+   "biome": "temperate",
+   "ground": "snow",
+   "ptype": "frozen",
+   "ore": 0,
+   "foe": "bandit",
+   "faction": "",
+   "desc": "A hunting party's ship lies on its back in the snow pines. The beacon is still going."
+  },
+  {
+   "key": "high_den",
+   "story": true,
+   "name": "The High Den",
+   "body": "whitewake",
+   "planet": "whitewake",
+   "kind": "cave",
+   "seed": 67418,
+   "pads": 1,
+   "max_cls": "L",
+   "law": "lawless",
+   "biome": "temperate",
+   "ground": "snow",
+   "ptype": "frozen",
+   "ore": 0,
+   "foe": "bandit",
+   "faction": "",
+   "desc": "High snowfields under the glacier. Nothing else hunts here."
   }
  ],
  "MOONS": [
@@ -13213,7 +13308,7 @@
         "text": "Commissioner Okafor files it, and sends a police ship with you on the next job.",
         "stand": {
          "concord": 5,
-         "customs": 6
+         "customs": 45
         },
         "help": "concord",
         "flag": "air_logged"
@@ -13270,8 +13365,8 @@
         "text": "Customs collects her and her ship. Gallows Rock remembers who made the call.",
         "stand": {
          "concord": 5,
-         "customs": 5,
-         "lantern": -8
+         "customs": 45,
+         "lantern": -60
         },
         "credits": 2500,
         "flag": "roake_jailed"
@@ -13280,8 +13375,8 @@
         "label": "Let her go",
         "text": "She limps home and owes you one. Customs finds the empty bridge.",
         "stand": {
-         "lantern": 8,
-         "customs": -5
+         "lantern": 60,
+         "customs": -40
         },
         "flag": "roake_free"
        }
@@ -13291,7 +13386,7 @@
        "text": "",
        "stand": {
         "concord": 2,
-        "lantern": -5
+        "lantern": -40
        },
        "flag": "roake_dead"
       }
@@ -13310,7 +13405,7 @@
      "easier": {
       "air_clans": 2
      },
-     "crew": 3,
+     "people": 3,
      "crew_says": [
       "Dagny Brack, Rustbanner salvage. No guns, no quarrel. We don't fight the Concord. We just don't ask it first.",
       "Two nights we've sat on this wreck. The stalkers come out of the bamboo in a pack. Keep something solid at your back.",
@@ -13469,7 +13564,7 @@
      "brief": "Dace Morrow. Lane warden, twenty years, and on the take for most of them. Take his guards apart. I will do the rest.",
      "push": 2,
      "stand": {
-      "customs": 12,
+      "customs": 100,
       "concord": 6
      },
      "trust": {
@@ -13493,7 +13588,8 @@
      "text": "Run Morrow's last cargo past the customs cordon to the outpost off %s",
      "brief": "(Morrow, on a private channel) Okafor pays in thanks. I pay in cash. One run past her cordon and we both forget your name.",
      "stand": {
-      "customs": -15
+      "customs": -110,
+      "lantern": 80
      },
      "trust": {
       "morrow": 2
@@ -13811,6 +13907,1072 @@
      "result": "Sorrel died with his relics. The Relic Order will not forget who did it."
     }
    ]
+  },
+  "deputy": {
+   "name": "The Deputy",
+   "who": "okafor",
+   "side": "concord",
+   "org": "customs",
+   "need": 5,
+   "gate": "guided",
+   "pitch": "The police are two ships short off Terra, and Commissioner Okafor would rather hire a stranger than a fool.",
+   "steps": [
+    {
+     "kind": "patrol",
+     "at": "kepler",
+     "foe": "pirates",
+     "tier": 0,
+     "name": "Ride along",
+     "text": "Fly with a police patrol off %s, pull up beside each suspect ship and stop whoever runs",
+     "brief": "You fly, my officers follow. Pull up beside each ship on the list and let the scanner read its hold. Most people have nothing to hide. Be polite until they run.",
+     "start": [
+      [
+       "okafor",
+       "Customs House",
+       "You are a deputy until lunch. That means you may stop ships. It does not mean you may enjoy it."
+      ]
+     ],
+     "done": [
+      [
+       "Tobin Ash",
+       "Open channel",
+       "Officer? Deputy? Whatever you are. Mine's the last ship on your list. Can we talk before you scan it?"
+      ]
+     ],
+     "ask": {
+      "who": "Tobin Ash",
+      "frm": "The last ship on the list",
+      "side": "colonies",
+      "line": "It's fever medicine for Drywell. The paper for it takes six weeks and the fever takes two. Read my hold if you like. I'm asking you not to.",
+      "options": [
+       {
+        "label": "Book him",
+        "text": "The law is the law. Okafor sends a police ship with you on the next space job. Drywell waits six weeks.",
+        "stand": {
+         "customs": 45,
+         "colonies": -45,
+         "concord": 3
+        },
+        "help": "customs",
+        "flag": "ash_booked"
+       },
+       {
+        "label": "Wave him on",
+        "text": "Your report says you found nothing. The settlers hear about it, and in time so does Okafor.",
+        "stand": {
+         "colonies": 50,
+         "customs": -30
+        },
+        "flag": "ash_waved"
+       }
+      ]
+     }
+    },
+    {
+     "kind": "land",
+     "at": "kepler",
+     "foe": "",
+     "tier": 1,
+     "name": "Jackdaw Landing",
+     "site": "jackdaw_landing",
+     "job": "clear",
+     "text": "Land at Jackdaw Landing on Vulcan and clear out the pirates who run stolen cargo through it",
+     "brief": "The ship you stopped was loading on Vulcan. There is a landing there that is on nobody's chart. Go in on foot, and look for whatever they write things down in.",
+     "start": [
+      [
+       "okafor",
+       "Customs House",
+       "They land by the lava because the heat hides an engine. Mind where you step."
+      ]
+     ],
+     "done": [
+      [
+       "okafor",
+       "Customs House",
+       "A ledger. Pirates who keep books. I nearly respect it. Read me the names."
+      ]
+     ],
+     "ask": {
+      "who": "okafor",
+      "frm": "Customs House",
+      "line": "You have gone quiet, deputy. There is a name in there you know, isn't there? One of mine. Send me the page.",
+      "options": [
+       {
+        "label": "Send her the page",
+        "text": "It is Sergeant Bram Ostler, who flew beside you this morning. Okafor deals with him herself.",
+        "stand": {
+         "customs": 60,
+         "lantern": -40
+        },
+        "help": "customs",
+        "flag": "ostler_exposed"
+       },
+       {
+        "label": "Sell the page to Gallows Rock",
+        "text": "The Lantern Syndicate pays well to keep its sergeant. Okafor gets a ledger with a page torn out.",
+        "stand": {
+         "lantern": 60,
+         "customs": -40
+        },
+        "credits": 4000,
+        "flag": "ostler_sold"
+       }
+      ]
+     }
+    },
+    {
+     "kind": "jumpers",
+     "at": "kepler",
+     "foe": "pirates",
+     "tier": 1,
+     "name": "The captain",
+     "board": true,
+     "captain": "Gil Corran",
+     "cls": "corvette",
+     "escorts": 2,
+     "text": "Cripple Gil Corran's ship off %s, go aboard and take the bridge",
+     "brief": "The ledger belongs to a Captain Gil Corran. Eleven robbed freighters, no bodies, very good manners. I want him in a chair in front of me.",
+     "start": [
+      [
+       "Gil Corran",
+       "Open channel",
+       "A deputy! They've run out of police, then. Come on over. I'll put the kettle on and the guns out."
+      ]
+     ]
+    }
+   ],
+   "ending": {
+    "who": "Gil Corran",
+    "frm": "His own bridge",
+    "side": "lantern",
+    "when": "alive",
+    "line": "Well, that's me beaten. Two ways this goes, deputy. Take me to Okafor and get a handshake. Or there's a strongbox under this deck, half of it's yours, and I was never here.",
+    "other": {
+     "stand": {
+      "customs": 30,
+      "lantern": -50
+     },
+     "flag": "corran_dead",
+     "news": "Pirate captain Gil Corran killed aboard his own ship off Terra. Customs calls it a pity and closes the file.",
+     "result": "Corran died on his bridge. Okafor wanted him alive, and Gallows Rock knows who boarded him."
+    }
+   },
+   "finale": [
+    {
+     "label": "Arrest him",
+     "text": "Corran goes to Gravelock. The police remember, and a patrol ship joins your Concord jobs from now on.",
+     "stand": {
+      "customs": 80,
+      "concord": 8,
+      "lantern": -80
+     },
+     "credits": 5000,
+     "ally": {
+      "customs": true,
+      "lantern": false
+     },
+     "trust": {
+      "crowe": -1
+     },
+     "deeds": {
+      "okafor": "Put Gil Corran in Gravelock, on your arrest"
+     },
+     "news": "Pirate captain Gil Corran arrested off Terra by a deputy hired for the day. Eleven freight lines ask for the name.",
+     "flag": "corran_jailed",
+     "result": "You arrested Gil Corran. A patrol ship joins your Concord jobs."
+    },
+    {
+     "label": "Let him go for a cut",
+     "text": "You take half the strongbox. Gallows Rock sends a ship along on your raids from now on. Okafor stops calling.",
+     "stand": {
+      "lantern": 90,
+      "customs": -60,
+      "concord": -4
+     },
+     "credits": 12000,
+     "ally": {
+      "lantern": true,
+      "customs": false
+     },
+     "trust": {
+      "crowe": 1
+     },
+     "deeds": {
+      "okafor": "Lost Gil Corran when a deputy looked the other way"
+     },
+     "news": "Pirate captain Gil Corran slips a police boarding off Terra. Customs has questions for its deputy.",
+     "flag": "corran_free",
+     "result": "You let Gil Corran go for half a strongbox. Gallows Rock flies with you now."
+    }
+   ]
+  },
+  "black_flag": {
+   "name": "Black Flag",
+   "who": "lamplighter",
+   "side": "lantern",
+   "org": "",
+   "need": 0,
+   "gate": "guided",
+   "charted": "outlaw_port",
+   "pitch": "Somebody at Gallows Rock wants a pilot no one there has seen before. Nobody will say who is asking.",
+   "steps": [
+    {
+     "kind": "satheft",
+     "at": "highbank",
+     "foe": "concord",
+     "tier": 1,
+     "name": "Put out their eyes",
+     "text": "Strip the police spy satellites off %s before the patrol circling them sees you",
+     "brief": "You will not see me. That is the arrangement. The police watch our road with little glass eyes. Take them down, quietly, and we shall see what you are.",
+     "start": [
+      [
+       "lamplighter",
+       "No picture",
+       "The patrol goes round and round, like a clock. Clocks have a gap in them. Be in the gap."
+      ]
+     ],
+     "done": [
+      [
+       "Vesna Crowe",
+       "Back stall",
+       "Lovely work. Hang on, there's something left in this one's memory. It isn't police. It's a mayday."
+      ]
+     ],
+     "ask": {
+      "who": "Vesna Crowe",
+      "frm": "Back stall",
+      "side": "lantern",
+      "line": "Six miners, air leak, out past Highbank. Two days old. The police eye recorded it and nobody ever listened. If you pass it on, somebody asks how you got it.",
+      "options": [
+       {
+        "label": "Pass the mayday on",
+        "text": "The Prospectors' Union gets to them in time and works out who called. The Lamplighter dislikes attention.",
+        "stand": {
+         "prospectors": 55,
+         "lantern": -20
+        },
+        "flag": "mayday_passed"
+       },
+       {
+        "label": "Wipe it",
+        "text": "No questions and a bonus for tidiness. Somebody will find those miners one day.",
+        "stand": {
+         "lantern": 40,
+         "prospectors": -40
+        },
+        "credits": 3000,
+        "help": "lantern",
+        "flag": "mayday_wiped"
+       }
+      ]
+     }
+    },
+    {
+     "kind": "plunder",
+     "at": "free_port",
+     "foe": "concord",
+     "tier": 1,
+     "name": "Crew wanted",
+     "text": "Raid a customs convoy off %s with a crew from Gallows Rock and cripple the freighters before they jump",
+     "brief": "They are moving everything they ever took from us, all in one convoy. Two of mine fly with you. Shoot the engines. I would like my things back in one piece.",
+     "start": [
+      [
+       "Vesna Crowe",
+       "Raid channel",
+       "Nobody starts till you start. After that everybody starts. Watch the police on the flanks."
+      ]
+     ],
+     "done": [
+      [
+       "Vesna Crowe",
+       "Raid channel",
+       "Look at it all. Ha! They'd even labelled it for us."
+      ]
+     ],
+     "ask": {
+      "who": "Vesna Crowe",
+      "frm": "The raid's afterparty",
+      "side": "lantern",
+      "line": "So, shares. Custom is even splits, crew and captain alike. Custom also says the captain does the counting, and nobody checks. You were the captain.",
+      "options": [
+       {
+        "label": "Even shares",
+        "text": "Everyone gets the same. They will fly with you again tomorrow.",
+        "stand": {
+         "lantern": 60
+        },
+        "credits": 2500,
+        "help": "lantern",
+        "flag": "shares_even"
+       },
+       {
+        "label": "Take the captain's cut",
+        "text": "You count it, and you count it well. Somebody checks.",
+        "stand": {
+         "lantern": -45
+        },
+        "credits": 11000,
+        "flag": "shares_skimmed"
+       }
+      ]
+     }
+    }
+   ],
+   "finale": [
+    {
+     "kind": "jumpers",
+     "at": "crossroads",
+     "foe": "concord",
+     "crew": "police",
+     "tier": 2,
+     "label": "Rob the police flagship",
+     "name": "The Magistrate",
+     "board": true,
+     "captain": "Superintendent Vance Halloran",
+     "cls": "cruiser",
+     "escorts": 2,
+     "text": "Cripple the police flagship Magistrate off %s, board it and take the bridge",
+     "brief": "Their flagship carries the evidence vault: every ledger, every name, mine included. I should like to stop being evidence. Nobody has ever boarded her.",
+     "start": [
+      [
+       "Superintendent Vance Halloran",
+       "Open channel",
+       "This is the police ship Magistrate. You are pointing guns at a courthouse. Think very carefully."
+      ]
+     ],
+     "done": [
+      [
+       "lamplighter",
+       "No picture",
+       "I am holding my own file. It is thinner than I hoped. Thank you, captain. That word is not given often here."
+      ]
+     ],
+     "stand": {
+      "lantern": 130,
+      "customs": -150,
+      "concord": -10
+     },
+     "credits": 25000,
+     "ally": {
+      "lantern": true,
+      "customs": false
+     },
+     "trust": {
+      "crowe": 2
+     },
+     "deeds": {
+      "lamplighter": "Emptied the evidence vault of the police flagship, with your help",
+      "okafor": "Lost the evidence vault of the Magistrate to pirates"
+     },
+     "news": "POLICE FLAGSHIP ROBBED. Pirates board the Magistrate off Crossroads and empty its evidence vault. Four hundred cases collapse overnight.",
+     "flag": "magistrate_robbed",
+     "result": "You robbed the police flagship. Gallows Rock calls you captain, and the police call you something else.",
+     "dead": {
+      "stand": {
+       "lantern": 110,
+       "customs": -220,
+       "concord": -18
+      },
+      "credits": 25000,
+      "ally": {
+       "lantern": true,
+       "customs": false
+      },
+      "trust": {
+       "crowe": 2
+      },
+      "deeds": {
+       "lamplighter": "Emptied the evidence vault of the police flagship, with your help",
+       "okafor": "Buried Superintendent Halloran, killed on his own bridge"
+      },
+      "news": "POLICE FLAGSHIP ROBBED. Superintendent Vance Halloran is dead and the evidence vault of the Magistrate is empty.",
+      "flag": "magistrate_robbed",
+      "result": "You robbed the police flagship and killed its superintendent. The police will not forget either."
+     }
+    },
+    {
+     "kind": "jumpers",
+     "at": "crossroads",
+     "foe": "pirates",
+     "tier": 2,
+     "label": "Sell out the crew",
+     "name": "Kings of nothing",
+     "poster": "customs",
+     "text": "Lead the police to the crew's meeting place off %s and break it up",
+     "brief": "(Commissioner Okafor, on a private channel) I know what is planned for the Magistrate, and I know you were asked. Take me to where they meet and your record goes in a very deep drawer.",
+     "start": [
+      [
+       "Vesna Crowe",
+       "Raid channel",
+       "You're early. Who's that behind you? ...Oh, you haven't. Tell me you haven't."
+      ]
+     ],
+     "stand": {
+      "customs": 130,
+      "concord": 8,
+      "lantern": -160
+     },
+     "credits": 9000,
+     "ally": {
+      "customs": true,
+      "lantern": false
+     },
+     "trust": {
+      "crowe": -3
+     },
+     "deeds": {
+      "okafor": "Broke the crew that meant to rob the Magistrate, on your word",
+      "lamplighter": "Lost a crew to a pilot who sold them out",
+      "crowe": "Got away from the police ambush off Crossroads, just"
+     },
+     "news": "Police break up a pirate crew off Crossroads the night before a raid. Gallows Rock is asking who talked.",
+     "flag": "crew_sold",
+     "result": "You sold out the crew. The police fly with you now, and Gallows Rock knows your name."
+    }
+   ]
+  },
+  "headhunter": {
+   "name": "Headhunter",
+   "who": "marr",
+   "side": "toll_line",
+   "org": "",
+   "need": 0,
+   "gate": "guided",
+   "charted": "crossroads",
+   "did": [
+    [
+     "space:jumpers",
+     2,
+     "After you finish two bounties"
+    ]
+   ],
+   "pitch": "Ysolde Marr has noticed you taking her warrants. She would like a word, and she has brought work.",
+   "steps": [
+    {
+     "kind": "jumpers",
+     "at": "crossroads",
+     "foe": "pirates",
+     "tier": 1,
+     "name": "A bad warrant",
+     "board": true,
+     "captain": "Idris Fenn",
+     "cls": "corvette",
+     "escorts": 1,
+     "text": "Cripple Idris Fenn's ship off %s, go aboard and bring him in alive if you can",
+     "brief": "You take my marks. Fine, you're quick. Let's see if you're any good. Idris Fenn, theft and sabotage. Alive pays more. Alive always pays more, remember that.",
+     "start": [
+      [
+       "marr",
+       "The Headsman",
+       "I'll be watching. I won't be helping. Off you go."
+      ]
+     ],
+     "done": [
+      [
+       "marr",
+       "The Headsman",
+       "Neat enough. You left fingerprints on everything, but neat."
+      ]
+     ],
+     "ask": {
+      "who": "Idris Fenn",
+      "frm": "His own bridge",
+      "side": "prospectors",
+      "when": "alive",
+      "line": "Theft and sabotage? I ran a shaft for the company that paid for that warrant. I took the air readings and showed the families. That's what I stole. Look in the locker.",
+      "options": [
+       {
+        "label": "Hand him over",
+        "text": "The readings look real. So does the warrant. The Wardens pay on the warrant.",
+        "stand": {
+         "toll_line": 45,
+         "prospectors": -45
+        },
+        "credits": 4500,
+        "flag": "fenn_handed"
+       },
+       {
+        "label": "Tear up the warrant",
+        "text": "Fenn goes free with his readings. The Wardens lose a fee. Marr says nothing, which is not like her.",
+        "stand": {
+         "prospectors": 55,
+         "toll_line": -30
+        },
+        "flag": "fenn_freed"
+       }
+      ],
+      "other": {
+       "label": "Fenn is dead",
+       "text": "",
+       "stand": {
+        "toll_line": 15,
+        "prospectors": -25
+       },
+       "flag": "fenn_dead"
+      }
+     }
+    },
+    {
+     "kind": "land",
+     "at": "narrows",
+     "foe": "",
+     "tier": 1,
+     "name": "Quittance",
+     "site": "quittance",
+     "job": "bounty",
+     "boss": "Brannick Shaw",
+     "text": "Land at Quittance on Tollgate and take down Brannick Shaw in his own camp",
+     "brief": "Brannick Shaw. Robs settlers, burns the farm after so nobody counts what's gone. No question about this warrant. I wrote it. He never leaves his camp, so you'll be walking.",
+     "start": [
+      [
+       "marr",
+       "The Headsman",
+       "He keeps hired hands round him. Half of them are farm kids with nowhere left to farm. Shaw's the one in the good coat."
+      ]
+     ],
+     "done": [
+      [
+       "marr",
+       "The Headsman",
+       "That's him done. Now look at what's left. The hands have thrown their guns down."
+      ]
+     ],
+     "ask": {
+      "who": "marr",
+      "frm": "The Headsman",
+      "line": "Nine of them. The Wardens pay by the head, any head. Or you can turn your back for a minute and count again. I've done it both ways. I sleep the same.",
+      "options": [
+       {
+        "label": "Let them walk",
+        "text": "Nine farm kids go home. The Wardens get one body and a short report.",
+        "stand": {
+         "colonies": 45,
+         "prospectors": 25,
+         "toll_line": -25
+        },
+        "flag": "hands_freed"
+       },
+       {
+        "label": "March them in",
+        "text": "Nine more names for Gravelock, and nine fees. The Wardens send a ship with you next time.",
+        "stand": {
+         "toll_line": 55,
+         "colonies": -45
+        },
+        "credits": 5500,
+        "flag": "hands_jailed"
+       }
+      ]
+     }
+    }
+   ],
+   "finale": [
+    {
+     "kind": "jumpers",
+     "at": "crossroads",
+     "foe": "hunter",
+     "tier": 2,
+     "label": "Duel Marr",
+     "name": "The Headsman",
+     "board": true,
+     "captain": "Ysolde Marr",
+     "cls": "corvette",
+     "escorts": 0,
+     "poster": "prospectors",
+     "text": "Beat Ysolde Marr ship to ship off %s, then go aboard and make her yield",
+     "brief": "(Tam Orrel, on a borrowed radio) I broke eleven miners out of Gravelock and I'd do it again. Marr has my warrant. She's never missed one. I've got nothing to pay you with, so I'm only asking.",
+     "start": [
+      [
+       "marr",
+       "The Headsman",
+       "You're between me and my mark. All right. I did wonder how this would go. No escorts, no tricks. Come on, then."
+      ]
+     ],
+     "stand": {
+      "prospectors": 130,
+      "toll_line": -80
+     },
+     "credits": 4000,
+     "deeds": {
+      "marr": "Yielded her ship to you in a duel off Crossroads, and tore up Tam Orrel's warrant"
+     },
+     "news": "Ysolde Marr beaten in a straight duel off Crossroads. The hunter confirms it: \"I missed one.\"",
+     "flag": "marr_beaten",
+     "result": "You beat Ysolde Marr. Tam Orrel is free, and she leaves your warrants alone.",
+     "dead": {
+      "stand": {
+       "prospectors": 110,
+       "toll_line": -130
+      },
+      "deeds": {},
+      "oust": {
+       "marr": "Ysolde Marr is dead, killed aboard her own ship off Crossroads."
+      },
+      "news": "Ysolde Marr is dead, killed on the bridge of the Headsman off Crossroads. She had never missed a warrant.",
+      "flag": "marr_dead",
+      "result": "Ysolde Marr died on her own bridge. Tam Orrel is free, and somebody else has already taken up her warrants."
+     }
+    },
+    {
+     "kind": "jumpers",
+     "at": "crossroads",
+     "foe": "pirates",
+     "tier": 2,
+     "label": "Fly as her partner",
+     "name": "The last warrant",
+     "poster": "toll_line",
+     "help": "marr",
+     "text": "Fly with Ysolde Marr off %s and break Tam Orrel's escort",
+     "brief": "Tam Orrel. Broke eleven people out of Gravelock and shot two guards doing it. You'll hear he's a hero. He's a hero with a warrant. Fly it with me and we split everything from here on.",
+     "start": [
+      [
+       "marr",
+       "On your wing",
+       "I take the left. You take whatever's left after that."
+      ]
+     ],
+     "done": [
+      [
+       "marr",
+       "On your wing",
+       "He asked me if it was worth it. They always ask. ...You fly well. I don't say that. Same time next week?"
+      ]
+     ],
+     "stand": {
+      "toll_line": 110,
+      "customs": 40,
+      "prospectors": -120
+     },
+     "credits": 8000,
+     "ally": {
+      "marr": true
+     },
+     "deeds": {
+      "marr": "Took you on as a partner. She has never had one before"
+     },
+     "news": "Gravelock breakout leader Tam Orrel taken off Crossroads by Ysolde Marr and a partner. Nobody knew she took partners.",
+     "flag": "marr_partner",
+     "result": "Ysolde Marr is your partner. She flies with you on bounties, and the miners' union spits when you walk past."
+    }
+   ]
+  },
+  "white_ravager": {
+   "name": "The White Ravager",
+   "who": "merriweather",
+   "side": "frontier",
+   "org": "",
+   "need": 0,
+   "gate": "guided",
+   "charted": "pale_reach",
+   "pitch": "Something white and very large has come down off the ice on Whitewake. Elder Merriweather has buried two people and wants to know why.",
+   "steps": [
+    {
+     "kind": "land",
+     "at": "pale_reach",
+     "foe": "",
+     "tier": 1,
+     "name": "Tracks in the snow",
+     "site": "cold_shaft",
+     "job": "survey",
+     "survey": {
+      "plants": 0,
+      "animals": 2,
+      "visit": "The White Ravager",
+      "clues": [
+       [
+        "A torn woolback",
+        "vx_an_woolback_d",
+        "Killed and not eaten. It isn't hungry"
+       ],
+       [
+        "Blast litter",
+        "vx_ter_debris_1",
+        "Mining charges, fresh ones. Somebody is blasting under its den"
+       ],
+       [
+        "The empty camp",
+        "vx_wd_tent",
+        "They ran. The tracks round the tent are as long as your arm"
+       ]
+      ]
+     },
+     "text": "Land at Cold Shaft on Whitewake and record the tracks, the kills and the animals that are left",
+     "brief": "I've lived beside that beast for forty years. It never troubled us and we never troubled it. Now it's killing, and it isn't eating what it kills. Go and read the ground for me. Bring a coat.",
+     "start": [
+      [
+       "merriweather",
+       "Pale Reach",
+       "Don't shoot the woolbacks, please. They've had a bad enough month."
+      ]
+     ],
+     "done": [
+      [
+       "merriweather",
+       "Pale Reach",
+       "It just stood there and looked at you? Then it's not mad. It's been woken up. By the shaft."
+      ]
+     ],
+     "ask": {
+      "who": "merriweather",
+      "frm": "Pale Reach",
+      "line": "Halvorsen pays for that shaft, and half my town lives on the wages. If I tell them to stop the blasting, they'll ask how I know. How do I know, pilot?",
+      "options": [
+       {
+        "label": "Tell them to stop blasting",
+        "text": "Show the town what you found. The shaft goes quiet, and fewer hunters come down off the ice. Halvorsen sends a bill.",
+        "stand": {
+         "frontier": 60,
+         "halvorsen": -45
+        },
+        "flag": "shaft_stopped"
+       },
+       {
+        "label": "Keep it to yourself",
+        "text": "Halvorsen pays you for a clean survey, and the wages keep coming. So do the animals.",
+        "stand": {
+         "halvorsen": 55,
+         "frontier": -35
+        },
+        "credits": 6000,
+        "flag": "shaft_hidden"
+       }
+      ]
+     }
+    },
+    {
+     "kind": "land",
+     "at": "pale_reach",
+     "foe": "",
+     "tier": 1,
+     "name": "The hunting party",
+     "site": "stormbreak",
+     "job": "rescue",
+     "beasts": 5,
+     "easier": {
+      "shaft_stopped": 3
+     },
+     "text": "Land at Stormbreak on Whitewake and bring back the hunters whose ship came down there, before the pack does",
+     "brief": "Four of our young people went up to kill it themselves. I told them not to. You were young once, I expect. The stalkers follow the ravager and finish what it leaves.",
+     "start": [
+      [
+       "merriweather",
+       "Pale Reach",
+       "Their beacon's still going, so somebody's there to wind it. Walk them out slowly. The pack takes whoever runs."
+      ]
+     ],
+     "done": [
+      [
+       "Hanne Voll",
+       "Your passenger seat",
+       "It turned our ship over like a dinner plate. We'd left bait out for it. Poison. It hadn't touched it yet."
+      ]
+     ],
+     "ask": {
+      "who": "Hanne Voll",
+      "frm": "Your passenger seat",
+      "side": "frontier",
+      "line": "The bait's still up there. The ravager will eat it by morning and be half dead by the time you find it. So will everything else that eats there. Leave it or burn it?",
+      "options": [
+       {
+        "label": "Leave the bait",
+        "text": "The ravager will be weaker when you meet it. The Meridian Institute will count the dead foxes and ask who did it.",
+        "stand": {
+         "frontier": 25,
+         "meridian": -55
+        },
+        "flag": "ravager_baited"
+       },
+       {
+        "label": "Burn it",
+        "text": "Whatever happens up there will be a fair fight, and a harder one.",
+        "stand": {
+         "meridian": 45
+        },
+        "flag": "bait_burned"
+       }
+      ]
+     }
+    }
+   ],
+   "finale": [
+    {
+     "kind": "land",
+     "at": "pale_reach",
+     "foe": "",
+     "tier": 2,
+     "label": "Kill it for the hide",
+     "name": "The White Ravager",
+     "site": "high_den",
+     "job": "hunt",
+     "hunt": {
+      "mode": "alpha",
+      "kind": "ravager",
+      "name": "The White Ravager"
+     },
+     "weaker": {
+      "ravager_baited": 0.65
+     },
+     "text": "Land at the High Den on Whitewake and kill the White Ravager. Its hide is yours",
+     "brief": "It's killed two of us. Forty years is a long time, but two is two. If you do it, do it clean, and bring the hide to town. People need to see that it's over.",
+     "start": [
+      [
+       "merriweather",
+       "Pale Reach",
+       "When it crouches, roll. My husband used to say that. He was right every time but one."
+      ]
+     ],
+     "done": [
+      [
+       "merriweather",
+       "Pale Reach",
+       "So that's all it was, in the end. An old animal. Thank you. I'd like to be by myself a while."
+      ]
+     ],
+     "stand": {
+      "frontier": 110,
+      "meridian": -90
+     },
+     "credits": 16000,
+     "deeds": {
+      "merriweather": "Buried the White Ravager's victims, and then hung its hide in the town hall"
+     },
+     "news": "The White Ravager of Whitewake is dead. Settlers at Pale Reach hang the hide in the town hall. The Meridian Institute calls it the last of its kind.",
+     "flag": "ravager_killed",
+     "result": "You killed the White Ravager. Pale Reach sleeps at night, and there will not be another."
+    },
+    {
+     "kind": "land",
+     "at": "pale_reach",
+     "foe": "",
+     "tier": 2,
+     "label": "Drive it off",
+     "name": "The high ground",
+     "site": "high_den",
+     "job": "hunt",
+     "poster": "meridian",
+     "hunt": {
+      "mode": "drive",
+      "kind": "ravager",
+      "name": "The White Ravager",
+      "pack": 2
+     },
+     "weaker": {
+      "ravager_baited": 0.8
+     },
+     "text": "Land at the High Den on Whitewake and hurt the White Ravager just enough that it goes back up the ice",
+     "brief": "(Meridian Research Institute) There is one of these animals on record. One. Hurt it until it leaves, and stop there. We appreciate that this is a strange thing to ask of someone with a rifle.",
+     "start": [
+      [
+       "merriweather",
+       "Pale Reach",
+       "The Institute rang me too. If you can turn it, turn it. I'd sooner have the neighbour I had."
+      ]
+     ],
+     "done": [
+      [
+       "merriweather",
+       "Pale Reach",
+       "I watched it go, from the wall. It stopped on the ridge and looked back. Forty years, and that's the first time it's looked at me."
+      ]
+     ],
+     "stand": {
+      "meridian": 120,
+      "frontier": 45
+     },
+     "credits": 7000,
+     "deeds": {
+      "merriweather": "Watched the White Ravager go back up the ice, alive"
+     },
+     "news": "The White Ravager of Whitewake has been driven back up the ice, alive. The Meridian Institute is putting up a fence, on the human side.",
+     "flag": "ravager_spared",
+     "result": "You drove the White Ravager back up the ice. It is still out there, and so far it has kept its side."
+    }
+   ]
+  },
+  "clean_skies": {
+   "name": "Clean Skies",
+   "who": "tarrant",
+   "side": "wreckwrights",
+   "org": "",
+   "need": 0,
+   "gate": "guided",
+   "did": [
+    [
+     "space:salvage",
+     1,
+     "After you finish a salvage job"
+    ]
+   ],
+   "pitch": "Guildmaster Tarrant has found the switch for a satellite network nobody has used in thirty years. Now he only needs the satellites.",
+   "steps": [
+    {
+     "kind": "salvage",
+     "at": "kepler",
+     "foe": "",
+     "tier": 0,
+     "name": "Sweep up",
+     "text": "Cut up the dead satellites choking the lanes off %s, and keep the parts with a blue stripe",
+     "brief": "Before the company went under it had its own satellites. Charted every rock and wreck from here to the Works. Half of them are junk now. Fetch me the junk with a blue stripe.",
+     "done": [
+      [
+       "tarrant",
+       "Lastshift",
+       "Blue stripe, relay board, good as new. Nobody knows what they had. Nobody ever does, that's my whole trade."
+      ]
+     ]
+    },
+    {
+     "kind": "repair",
+     "at": "free_port",
+     "foe": "pirates",
+     "tier": 1,
+     "name": "One small light",
+     "text": "Mend the old relay satellites off %s and keep the scavengers off them while your drone works",
+     "brief": "Two of them are nearly whole, out by the free port. Park beside one and let your repair drone at it. You'll have company. My trade's full of people with no manners.",
+     "start": [
+      [
+       "tarrant",
+       "Lastshift",
+       "The drone stops if anybody's shooting near it. Sensible drone. See to them first."
+      ]
+     ],
+     "done": [
+      [
+       "tarrant",
+       "Lastshift",
+       "Hear that hiss? That's thirty years of recordings coming down the line. Oh. Oh, that's interesting."
+      ]
+     ],
+     "ask": {
+      "who": "tarrant",
+      "frm": "Lastshift",
+      "line": "It's been filming the whole time. Free Haulers dumping reactor slag off the free port, night after night, hull numbers and all. That's worth something to somebody.",
+      "options": [
+       {
+        "label": "Send it to customs",
+        "text": "The dumping stops and there are fines. The haulers' guild finds out who sent it.",
+        "stand": {
+         "customs": 45,
+         "haulers": -45
+        },
+        "help": "customs",
+        "flag": "slag_reported"
+       },
+       {
+        "label": "Sell it back to the guild",
+        "text": "The haulers' guild pays for the only copy and remembers that you were reasonable.",
+        "stand": {
+         "haulers": 40,
+         "customs": -30
+        },
+        "credits": 6000,
+        "flag": "slag_sold"
+       }
+      ]
+     }
+    },
+    {
+     "kind": "aboard",
+     "at": "abandoned_works",
+     "foe": "",
+     "tier": 1,
+     "name": "Lastlight Control",
+     "job": "escort",
+     "place": "Lastlight Control",
+     "held": "bandit",
+     "text": "Go aboard the old control station off %s and get Tarrant's engineer to the main relay and back alive",
+     "brief": "The whole network answers to one room, and squatters live in it. My engineer Posy Lund can wake it up, if you keep her breathing. She talks. You'll get used to it.",
+     "start": [
+      [
+       "Posy Lund",
+       "Behind you",
+       "Hi! Tarrant says stay behind you and don't touch anything. I'm going to touch one thing. It's the thing we came for."
+      ]
+     ],
+     "done": [
+      [
+       "Posy Lund",
+       "Lastlight Control",
+       "It's on. It's ON. It's asking what we want it to do. Nobody's asked it anything in thirty years."
+      ]
+     ]
+    }
+   ],
+   "finale": [
+    {
+     "kind": "repair",
+     "at": "abandoned_works",
+     "foe": "pirates",
+     "tier": 2,
+     "label": "Repair the network",
+     "name": "Lights on",
+     "poster": "haulers",
+     "text": "Mend the last satellites off %s and bring the whole network back up",
+     "brief": "(Posy Lund) Three more and it's whole. Every wreck and every rock charted, for anybody with a radio. Tarrant says there's no money in that. He's right! Isn't it great?",
+     "start": [
+      [
+       "tarrant",
+       "Lastshift",
+       "I'll not stop you. I'll just stand here and think about the price of copper."
+      ]
+     ],
+     "done": [
+      [
+       "Posy Lund",
+       "Lastlight Control",
+       "All green! Look at your chart. Go on, look at it!"
+      ]
+     ],
+     "stand": {
+      "haulers": 90,
+      "colonies": 60,
+      "wreckwrights": -40
+     },
+     "credits": 5000,
+     "deeds": {
+      "tarrant": "Lost a fortune in copper when a pilot switched the old network back on"
+     },
+     "news": "A satellite network dead for thirty years comes back on. Every debris field in the lanes is suddenly on the chart, free, for everyone.",
+     "flag": "network_up",
+     "result": "The old network is up again. Every debris field shows on your chart as soon as you arrive."
+    },
+    {
+     "kind": "satheft",
+     "at": "abandoned_works",
+     "foe": "pirates",
+     "tier": 2,
+     "label": "Strip it for parts",
+     "name": "Copper",
+     "text": "Strip the working relays off %s while the scavengers circling them look the other way",
+     "brief": "Gold on the boards, copper in the mast, and nobody left alive who owns it. Some lads have moved in on the relays already. Get in round them. Halves, you and me.",
+     "start": [
+      [
+       "Posy Lund",
+       "Lastlight Control",
+       "You're pulling them down? But it's working. It said good morning to me."
+      ]
+     ],
+     "done": [
+      [
+       "tarrant",
+       "Lastshift",
+       "Beautiful. That's a year's wages for the whole yard. The girl's not speaking to me. She'll come round."
+      ]
+     ],
+     "stand": {
+      "wreckwrights": 130,
+      "haulers": -80,
+      "colonies": -45
+     },
+     "credits": 22000,
+     "deeds": {
+      "tarrant": "Paid his whole yard for a year out of one dead network, with your help"
+     },
+     "news": "Thieves strip the old company satellite network the week it came back on. The lanes go dark again.",
+     "flag": "network_stripped",
+     "result": "You stripped the old network for parts. The Wreckwrights owe you, and the lanes are dark again."
+    }
+   ]
   }
  },
  "SUCCESSORS": {
@@ -13835,6 +14997,11 @@
    "Brood-Marshal Ussk",
    "Brood-Marshal Kiriv",
    "Brood-Marshal Vael"
+  ],
+  "marr": [
+   "Corso Lund",
+   "Petra Vane",
+   "Hollis Grey"
   ]
  },
  "COMMODITIES": [

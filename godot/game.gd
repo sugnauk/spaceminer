@@ -191,6 +191,7 @@ var discoveries             # seeded points of interest round each ring
 var mlog                    # v0.47 mission record per type (src/careers/mission_log.gd)
 var jobs                    # job board: hauling, bounty and salvage jobs
 var brief                   # missions pass 1: briefings, objectives, bonus objectives, debriefs (src/careers/briefing.gd)
+var sjobs                   # police patrols, convoy raids, satellite repair and theft (src/careers/side_jobs.gd)
 var twists                  # missions play item 1: one hidden twist per mission (src/careers/twists.gd)
 var pay                     # pay scale: CR per minute by rank (src/careers/payscale.gd)
 var ladder                  # combat ladder contracts (src/careers/ladder.gd)
@@ -516,6 +517,8 @@ func _ready():
 	mlog = preload("res://src/careers/mission_log.gd").new(self)
 	stores.register(mlog)
 	jobs = Jobs.new(self)
+	sjobs = preload("res://src/careers/side_jobs.gd").new(self)
+	stores.register(sjobs)
 	brief = preload("res://src/careers/briefing.gd").new(self)
 	twists = preload("res://src/careers/twists.gd").new(self)
 	jobs.connect_bus()
