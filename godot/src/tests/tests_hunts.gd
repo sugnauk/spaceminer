@@ -607,7 +607,13 @@ func test_trench_run():
 	for i in range(2):
 		_wreck_part(e, foe, "tbay")
 	ok(q.bare(e, foe) and str(e.bt.over) == "", "trench: the reactor is bare with all six gone")
+	g.progress.banner = {}
 	ok(str(b.front().goal.text).contains("REACTOR"), "trench: the front bar says so")
+	var full: float = b.strength(e, foe)
+	b.set_strength(e, foe, float(e.bt.s0[foe]) * 0.1)
+	b.check(e)
+	ok(str(e.bt.over) == "", "trench: a beaten fleet stands by its open titan for a while")
+	b.set_strength(e, foe, full)
 	var m: Dictionary = q.layout(foe)
 	q._step_run(e)
 	ok(not q.run.is_empty(), "trench: a run starts at the mouth")

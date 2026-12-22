@@ -1,8 +1,8 @@
 {
  "name": "vx_tpart_concord_gate",
  "voxel": 1.5,
- "w": 8,
- "h": 34,
+ "w": 28,
+ "h": 36,
  "pad": 1,
  "depth": 22,
  "volume_atlas": true,

@@ -101,7 +101,7 @@ func _process(_dt: float) -> bool:
 				g.combat.destroy(int(e.wi), s)
 		var spot := Vector2(-120, 175)
 		if how == "trench":
-			spot = Vector2(330 - (float(g.time) - t0) * 34.0, 0)
+			spot = Vector2(500 - maxf(0.0, float(g.time) - t0 - 1.0) * 60.0, 0)
 		elif how == "blast":
 			spot = Vector2(-120, 60)
 			if not shot and float(g.time) - t0 >= float(arg(1, "8")):

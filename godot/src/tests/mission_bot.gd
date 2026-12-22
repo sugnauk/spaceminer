@@ -349,6 +349,7 @@ func battle(tier: int) -> Dictionary:
 	var lows: Array = []
 	var fr := [1.0, 1.0]
 	var was_down := false
+	var stick := -1
 	var hull := int(g.S.hull_id)
 	var first := -1.0
 	var us := Time.get_ticks_usec()
@@ -387,7 +388,11 @@ func battle(tier: int) -> Dictionary:
 			var near := nearest(foes().filter(func(s): return (g.battle.OUT).dot(s.p - e.p) < 350.0), g.S.player)
 			# the objective first, when it is in reach (battle_goals.gd)
 			if g.battle.live(e) and not "--mb-nogoals" in OS.get_cmdline_user_args():
-				var want := nearest(g.bgoals.wanted(e), g.S.player)
+				var opts: Array = g.bgoals.wanted(e)
+				var kept := opts.filter(func(s): return int(s.id) == stick)     # finish what you started
+				var timed := opts.filter(func(s): return not str(s.get("goal", "")) in g.titans.PARTS and g.titans.has(e))
+				var want := nearest(timed if not timed.is_empty() else kept if not kept.is_empty() else opts, g.S.player)
+				stick = int(want.get("id", -1))
 				if not want.is_empty() and (g.S.player.distance_to(want.p) < 1100.0 or g.titans.has(e)):
 					near = want
 			if near.is_empty():
@@ -405,7 +410,7 @@ func battle(tier: int) -> Dictionary:
 			if bay != Vector2.INF:
 				dir = steer_to(bay, 25.0)      # the trench run
 			if not reckless and g.battle.live(e):
-				if not back and hf < 0.5:
+				if not back and hf < 0.5 and g.titans.run.is_empty():
 					back = true
 					falls += 1
 				elif back and (hf > 0.85 or (hf > 0.78 and g.battle.in_safe(e))):

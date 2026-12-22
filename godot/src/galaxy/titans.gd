@@ -36,21 +36,23 @@ const ASIDE := 590.0                   # and out on its flank
 const CREEP := 9.0
 const LEAN := 0.05
 
-const TOUGH := {"tgun": 0.34, "tbay": 0.5}      # of a line ship's
+const TOUGH := {"tgun": 0.15, "tbay": 0.21}      # of a line ship's
 const LINE_K := 0.16                   # what the line's guns do to a part
-const PART_W := {"tgun": 4.0, "tbay": 6.0}      # ship weight a part takes off its side
-const KILL_W := 40.0                   # and the whole ship
+const PART_W := {"tgun": 3.0, "tbay": 5.0}      # ship weight a part takes off its side
+const KILL_W := 32.0                   # and the whole ship
 const BAY_AIR := 0.15                  # fewer of their ships in the air for each hangar gone
-const PAY := {"tgun": 0.35, "tbay": 0.45, "titan": 3.0}
+const PAY := {"tgun": 0.25, "tbay": 0.35, "titan": 2.2}
 const MERIT := {"tgun": 2.0, "tbay": 3.0, "titan": 15.0}
 const CHARGE := {"tgun": 5.0, "tbay": 6.0, "titan": 30.0}
+const STAND_AT := 3                    # parts of theirs you took: they stand by it
+const STAND := 120.0                   # this long after they would have broken
 const LEFT_OPEN := 110.0               # your side's bombers do it after this long
 
 const SHELL_R := 640.0                 # a battery fires on you from here
 const SHELL_V := 250.0
 const SHELL_GAP := 2.6                 # between rounds at you, from all of them
 const SHELL_BLAST := 34.0
-const SHELL_HIT := 0.085               # of your hull and shields
+const SHELL_HIT := 0.07               # of your hull and shields
 const SALVO := 2.4                     # between salvos at the other titan
 
 const MOUTH := 90.0                    # start a run this near the trench's mouth
@@ -58,6 +60,7 @@ const WALL := 34.0                     # you are out of it this far past its edg
 const GATE_T := 2.4
 const GATE_ON := 1.0
 const GATE_HIT := 0.12
+const GATE_AHEAD := 34.0               # its bars, on the bow side of the arch
 const DROP := 150.0                    # the bomb goes this far from the reactor
 const BOMB_T := 1.0
 const FUSE := 2.8                      # from the bomb to the break-up
@@ -145,6 +148,14 @@ func left(e: Dictionary, side: String, k: String) -> int:
 func bare(e: Dictionary, side: String) -> bool:
 	return alive(e, side) and left(e, side, "g") + left(e, side, "b") == 0
 
+## A beaten fleet stands by its titan a while longer once you have most of it
+## in pieces, so the run at the reactor is there to be flown.
+func holds(e: Dictionary, side: String) -> bool:
+	if not has(e) or not e.joined or side != str(e.foe) or not alive(e, side):
+		return false
+	var s := st(e, side)
+	return int(s.mine) >= STAND_AT and float(s.get("stand", 0.0)) < STAND
+
 ## Share of their usual number a side keeps in the air.
 func air_k(e: Dictionary, side: String) -> float:
 	return 1.0 if not has(e) else 1.0 - BAY_AIR * (2 - left(e, side, "b"))
@@ -178,6 +189,10 @@ func step(e: Dictionary, dt: float):
 			continue
 		if str(e.bt.over) == "":
 			_parts(e, side)
+			if g.battle.frac(e, side) <= g.battle.BREAK and holds(e, side):
+				s.stand = float(s.get("stand", 0.0)) + dt
+				if float(s.stand) >= STAND:
+					g.battle.check(e)
 			if bare(e, side):
 				s.open = float(s.open) + dt
 	_step_shots(e, dt)
@@ -379,7 +394,7 @@ func _step_run(e: Dictionary):
 		stats.out = int(stats.out) + 1
 		g.notify("You pulled out of the trench: start again at the bow", Color("#ff8a4a"))
 		return
-	while int(run.gate) < m.arches.size() and q.x < float(m.arches[int(run.gate)]):
+	while int(run.gate) < m.arches.size() and q.x < float(m.arches[int(run.gate)]) + GATE_AHEAD:
 		if gate_on(int(run.gate)):
 			stats.gates = int(stats.gates) + 1
 			_hurt(GATE_HIT, g.S.player + Vector2.from_angle(ang(e, side)) * 40.0, side)
@@ -626,7 +641,10 @@ func _draw_titan(v, e: Dictionary, side: String):
 			continue
 		v.put("vx_tpart_%s_arch" % f, p, a, 1.0, Color(0, 0, 0, 1), 0.0, p.y + 44.0)
 		if open and dead < 0.0 and (gate_on(i) or (gate_warn(i) and fposmod(t, 0.12) < 0.05)):
-			v.put("vx_tpart_%s_gate" % f, p, a, 1.0, Color(0, 0, 0, 1), 0.0, p.y + 2.0)
+			var q := p + Vector2(GATE_AHEAD, 0.0).rotated(a)
+			v.put("vx_tpart_%s_gate" % f, q, a, 1.0, Color(0, 0, 0, 1), 0.0, q.y + 46.0)
+			for k in [-22.0, 0.0, 22.0]:
+				g.vworld._defer_fx("halo", [q + Vector2(0.0, k).rotated(a), 34.0, g.combat_view.glow(side), 0.4])
 	# engines
 	for q in m.engines:
 		var p := c + Vector2(-float(m.length) * 0.5 + 8.0, float(q[0])).rotated(a) + Vector2(0, (deck - float(q[1])) * v.view_tan)
@@ -699,6 +717,6 @@ func bot_to(e: Dictionary) -> Vector2:
 		# round to the front first, then in
 		return on(e, side, Vector2(x0 + 230.0, 0.0)) if q.x < x0 + 60.0 or absf(q.y) > 30.0 and q.x < x0 + 170.0 else mouth(e, side)
 	var i := int(run.gate)
-	if i < m.arches.size() and float(run.x) - float(m.arches[i]) < 90.0 and (gate_on(i) or gate_warn(i)):
-		return on(e, side, Vector2(float(m.arches[i]) + 60.0, 0.0))     # wait for it
+	if i < m.arches.size() and float(run.x) - float(m.arches[i]) - GATE_AHEAD < 70.0 and (gate_on(i) or gate_warn(i)):
+		return on(e, side, Vector2(float(m.arches[i]) + GATE_AHEAD + 45.0, 0.0))     # wait for it
 	return on(e, side, Vector2(maxf(float(run.x) - 160.0, float(m.core[0])), 0.0))

@@ -399,7 +399,7 @@ func check(e: Dictionary):
 	for side in [str(e.att), str(e.def)]:
 		if g.finale.hold_line(e, side):
 			continue           # a story's flagship: they stand until you have been aboard
-		if frac(e, side) <= BREAK:
+		if frac(e, side) <= BREAK and not g.titans.holds(e, side):
 			rout(e, side)
 			return
 

@@ -704,10 +704,10 @@ def part_arch(f):
 def part_gate(f):
     """The bars of light across the trench under an arch."""
     glow = MATS[f][4]
-    b = Big(6, 32, 22, 10)
+    b = Big(26, 34, 22, 10)
     gx, gy, gz = b.m._grid()
-    for z in (4, 10, 16):
-        r = np.hypot(gx, gz - z)
+    for x, z in ((-9, 5), (-1, 11), (7, 17), (7, 5)):
+        r = np.hypot(gx - x, gz - z)
         b.g[np.broadcast_to(r < 1.9, b.g.shape)] = V.M[glow]
         b.g[np.broadcast_to(r < 0.9, b.g.shape)] = V.M["plasma"]
     return b
