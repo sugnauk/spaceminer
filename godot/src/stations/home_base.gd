@@ -939,10 +939,18 @@ func build_workshop(r: Dictionary):
 	add_prop("vx_at_workbench", at(r, 16.5, 0.85), rs, 0.0, Vector2(64, 20))
 	add_station("craft", at(r, 16.5, 2.1), r, "Crafting bench: ship mods, weapons, munitions")
 	add_prop("vx_at_tool_cart", at(r, 19.9, 2.4), rs, 0.0, Vector2(28, 16))
+	suit_bench(at(r, 18.4, 4.3), r)
 	dress(r)
 	add_prop("vx_at_bookshelf", at(r, 12.3, 0.4), rs, 0.0, Vector2(48, 12))      # v0.184
 	npcs.append({"p": at(r, 13.0, 3.6), "model": "folk", "job": "engineer", "do": "work", "slot": rs, "face": PI, "t": 1.5})
 	cosy.append([at(r, 16.5, 1.4), T * 2.6, InteriorLight.WARM, 0.9])
+
+## The armour bench: a suit on its stand, where what you own is raised to
+## Mk III (creator.gd "bench").
+func suit_bench(p: Vector2, r: Dictionary):
+	add_prop("vx_arm_pod", p, int(r.slot), 0.0, Vector2(26, 16))
+	add_station("suitbench", p + Vector2(0, 20), r, "Armour bench: upgrade your armour")
+	cosy.append([p, T * 1.6, InteriorLight.WARM, 0.5])
 
 ## The ship editor: a drafting table with your ships' outlines over it one
 ## after another (ship_editor.gd Hologram), an engine and a reactor out on
@@ -1336,6 +1344,7 @@ func build_room(r: Dictionary, berth: Dictionary):
 			add_station("craft", at(r, 17.0, 2.2), r, "Crafting bench: ship mods, weapons, munitions")
 			add_prop("vx_int_fuel_cart", at(r, 19.5, 5.6), FLOOR_SLOT, 0.0, Vector2(26, 16))
 			add_prop("vx_int_rack", at(r, 13.2, 0.6), FLOOR_SLOT, 0.0, Vector2(26, 12))
+			suit_bench(at(r, 17.0, 4.6), r)
 			npcs.append({"p": at(r, 14.5, 4.5), "model": "folk", "job": "engineer", "do": "work", "slot": int(r.slot), "face": PI, "t": 1.5})
 		"range":
 			for yy in [1.6, 4.0, 6.4]:
@@ -1721,6 +1730,8 @@ func interact():
 				sleep_t = 0.0              # into bed: the lights go down (step_sleep)
 		"mirror":
 			open_modal(preload("res://src/stations/creator.gd").new(g, self))
+		"suitbench":
+			open_modal(preload("res://src/stations/creator.gd").new(g, self, "bench"))
 		"range":
 			open_modal(Panels.RangeDesk.new(g, self))
 		"ore":

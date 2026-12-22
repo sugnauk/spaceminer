@@ -553,7 +553,7 @@ func info(item: Dictionary) -> Dictionary:
 			var sk := str(item.key)
 			var sd: Dictionary = Suits.SETS.get(sk, {})
 			d.name = "%s set (%s %s)" % [str(sd.get("name", sk)), Suits.CLASS_NAMES[int(sd.get("cls", 0))], Suits.TIER_NAMES[int(sd.get("tier", 1))]]
-			d.desc = "%s, by %s. %s Helmet, core and legs: %s." % [str(Suits.CATS.get(Suits.cat_of(sk), "")), str(sd.get("maker", "")), str(sd.get("desc", "")), Suits.piece_text("torso", sk)]
+			d.desc = "%s, by %s. %s Core: %s. Perk: %s." % [str(Suits.CATS.get(Suits.cat_of(sk), "")), str(sd.get("maker", "")), str(sd.get("desc", "")), Suits.piece_text("torso", sk, p.mk_of("torso", sk)), Suits.perk_text(sk)]
 			d.price = set_missing_price(sk) * markup("suitset")
 			d.owned = set_missing_price(sk) <= 0.0
 			d.model = "vx_chr_torso_" + sk
@@ -567,7 +567,7 @@ func info(item: Dictionary) -> Dictionary:
 			var plain: bool = p.is_clothes(slot3, str(item.key))
 			var pc: Dictionary = p.catalogue(slot3)[str(item.key)] if plain else Suits.piece(slot3, str(item.key))
 			d.name = str(pc.get("name", item.key))
-			d.desc = Suits.piece_text(slot3, str(item.key)) + (". Needs a %s or heavier core." % Suits.CLASS_NAMES[int(pc.get("cls", 0))].to_lower() if slot3 == "pack" and int(pc.get("cls", 0)) > 0 else ".")
+			d.desc = Suits.piece_text(slot3, str(item.key), p.mk_of(slot3, str(item.key))) + (". Needs a %s or heavier core." % Suits.CLASS_NAMES[int(pc.get("cls", 0))].to_lower() if slot3 == "pack" and int(pc.get("cls", 0)) > 0 else ".")
 			if plain:
 				d.desc = "Clothes: looks only."
 			d.price = float(pc.get("price", 0.0)) * markup(slot3)
@@ -594,11 +594,11 @@ func info(item: Dictionary) -> Dictionary:
 					if it.get("hat", false):
 						d.desc = "A hat: looks only, no shield."
 					elif Suits.is_set(str(item.key)):
-						d.desc = Suits.piece_text("helmet", str(item.key)) + "."
+						d.desc = Suits.piece_text("helmet", str(item.key), p.mk_of("helmet", str(item.key))) + "."
 					d.model = "vx_chr_helmet_" + str(item.key)
 				"torso":
 					if Suits.is_set(str(item.key)):
-						d.desc = "Suit core: " + Suits.piece_text("torso", str(item.key)) + "."
+						d.desc = "Suit core: %s. Perk: %s." % [Suits.piece_text("torso", str(item.key), p.mk_of("torso", str(item.key))), Suits.perk_text(str(item.key))]
 					elif it.get("clothes", false):
 						d.desc = "Clothes: looks only. Wear it over your flight suit."
 					else:
@@ -629,7 +629,7 @@ func info(item: Dictionary) -> Dictionary:
 			d.scale = -18.0 if big else -11.0
 		"medpen":
 			d.name = "Health shot"
-			d.desc = "Heals %d on foot (Q). You carry %d of %d." % [int(p.MEDPEN_HEAL), int(p.st().medpens), p.MEDPEN_MAX]
+			d.desc = "Heals %d on foot (Q). You carry %d of %d." % [int(p.medpen_heal()), int(p.st().medpens), p.MEDPEN_MAX]
 			d.price = float(p.MEDPEN_PRICE) * markup("medpen")
 			var gr = g.get("gear")
 			if gr != null and int(p.st().medpens) >= p.MEDPEN_MAX:
@@ -653,9 +653,9 @@ func info(item: Dictionary) -> Dictionary:
 			d.scale = -10.0
 		"grenade":
 			d.name = "Frag grenade"
-			d.desc = g.controls.fill("Thrown with {grenade}: hits through cover, staggers everyone in the blast and knocks shields aside. You carry %d of %d." % [int(p.st().get("grenades", 0)), p.GRENADE_MAX])
+			d.desc = g.controls.fill("Thrown with {grenade}: hits through cover, staggers everyone in the blast and knocks shields aside. You carry %d of %d." % [int(p.st().get("grenades", 0)), p.grenade_max()])
 			d.price = float(p.GRENADE_PRICE) * markup("grenade")
-			if int(p.st().get("grenades", 0)) >= p.GRENADE_MAX:
+			if int(p.st().get("grenades", 0)) >= p.grenade_max():
 				d.lock = "Belt full"
 			d.model = "vx_boost_frag"
 			d.scale = 1.0
