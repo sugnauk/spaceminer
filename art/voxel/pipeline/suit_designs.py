@@ -273,15 +273,15 @@ def brace_body(m, d, f, g):
         y0, y1 = sorted((3.5 * sg, 5.5 * sg))
         put(m, b(-8, -5, y0, y1, 11, 38), fr)
         put(m, b(-9, -7, y0 + 0.5, y1 - 0.5, 11, 38), "gunmetal")
-        put(m, b(-17, -7, y0, y1, 14, 15.5), "steel")
+        put(m, b(-14, -7, y0, y1, 14, 15.5), "steel")
         put(m, (np.hypot(X + 6.5, Y - 4.5 * sg) < 1.6) & (Z > 37.5) & (Z < 40), "lamp_amber" if sg > 0 else "gunmetal")
     put(m, b(-8, -5, -5, 5, 34, 36) | b(-8, -5, -5, 5, 25, 26.5), fr)
-    cr = b(-16, -9, -6, 6, 15, 24)
+    cr = b(-13, -8, -6, 6, 15, 24)
     put(m, cr, "wood_warm")
-    edge = ((X < -15) | (X > -10)).astype(int) + (AY > 5) + ((Z < 16) | (Z > 23))
+    edge = ((X < -12) | (X > -9)).astype(int) + (AY > 5) + ((Z < 16) | (Z > 23))
     put(m, cr & (edge > 1), "wood_warm2")
     put(m, cr & (np.abs(AY - 3) < 0.6), "orange")
-    rows(m, -16, -15, 22, (".II.", "IIII", ".II.", ".II."), {"I": "stencil"})
+    rows(m, -13, -12, 22, (".II.", "IIII", ".II.", ".II."), {"I": "stencil"})
 
 
 def brace_pad(m, y, z, side, d):

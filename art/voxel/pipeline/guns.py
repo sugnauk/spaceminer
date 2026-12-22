@@ -20,8 +20,8 @@ From that one shape:
                          fine scale (body box 14 x 12 x 22 is 28 x 24 x 44
                          here): rifle hold at the right shoulder, or a
                          pistol held out in both hands
-  vx_chr_gunback_<key>   a big gun slung diagonally across your back
-  vx_chr_gunback2_<key>  the second big gun, slung the other way (crossed)
+  vx_chr_gunback_<key>   a big gun hung upright behind your left shoulder
+  vx_chr_gunback2_<key>  the second big gun, behind the right shoulder
   vx_chr_gunhip_<key>    a sidearm in the holster on your right thigh
 
 Every model faces +x and shares the character pivot (model centre, feet at
@@ -45,7 +45,7 @@ GC = GW // 2
 
 # Character layer boxes at fine scale (all even so pivots line up).
 HOLD_BOX = (80, 24, 34)      # long guns reach well past the body
-BACK_BOX = (32, 40, 52)
+BACK_BOX = (56, 40, 56)
 HIP_BOX = (32, 32, 30)
 
 
@@ -510,21 +510,27 @@ def held(key):
 
 
 def back(key, second=False):
-    """Slung across the back, flat against it: muzzle up over one shoulder,
-    butt down at the other hip, the profile facing backwards. A second big
-    gun crosses it the other way."""
+    """Hung upright behind a shoulder, muzzle up and leaning a little outwards,
+    turned edge-on so it covers a strip at the side of the back and nothing
+    else: the cape, the armour's back or the backpack shows between two guns.
+    The first hangs on the left, the second on the right."""
     s = GUNS[key]()
-    a = math.radians(52.0)
     sgn = -1.0 if second else 1.0
-    # length runs up the back towards the left shoulder (y+), height points
-    # out of the back (-x) so the profile lies flat on it
-    ax = np.array([0.0, sgn * math.cos(a), math.sin(a)])      # gun x (length)
-    az = np.array([0.0, -sgn * math.sin(a), math.cos(a)])     # gun z (height), in the back plane
-    ay = np.cross(az, ax)                                     # gun width out of the back
-    centre = np.array([-8.0 - (2.0 if second else 0.0), 0.0, 22.0])
-    mid = np.array([s.L / 2.0, 0.0, s.barrel_z])
-    origin = centre - (mid[0] * ax + mid[2] * az)
-    return _place(s, BACK_BOX, origin, ax, ay, az)
+    lean, tip = math.radians(9.0), math.radians(2.0)
+    ax = np.array([-math.sin(tip), sgn * math.sin(lean), math.cos(lean)])     # gun x: up
+    ax /= np.linalg.norm(ax)
+    az = np.array([-1.0, 0.0, 0.0])                                            # its top faces backwards
+    az -= (az @ ax) * ax
+    az /= np.linalg.norm(az)
+    ay = np.cross(az, ax)
+    centre = np.array([-6.0 - s.H / 2.0, sgn * 9.5, 23.0])
+    origin = centre - (s.L / 2.0 * ax + s.H / 2.0 * az)
+    m = _place(s, BACK_BOX, origin, ax, ay, az)
+    x, y, z = np.broadcast_arrays(*m._grid())
+    mid = centre[1] + (z - 23.0) * ax[1]
+    for at in (17.0, 27.0):                                    # two clips hold it to the harness
+        m.g[(m.g == 0) & (x > -9) & (x < -4) & (np.abs(y - mid) < 1.6) & (np.abs(z - at) < 1.1)] = M["gunmetal2"]
+    return m
 
 
 def hip(key):
