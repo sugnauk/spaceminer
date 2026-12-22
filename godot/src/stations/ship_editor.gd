@@ -185,12 +185,9 @@ func gun_rows():
 
 func mod_rows(hi: int):
 	title("Hull mods", "Built into this hull for good.")
-	if not g.home.can_paint() and mode != "all":
-		for mk in Refit.mods_of(g.S, hi):
-			box.add_child(g.ui.lbl("✓ " + str(Refit.mod_def(mk).name), 8, INK))
-		box.add_child(para("To fit more, build a paint and mods bay in the east wing (base planner, %s CR), or use a station's paint shop." % g.fmt(g.home.cost_of("paint")), g.ui.C_DIM))
-		return
-	mod_btns(hi)
+	for mk in Refit.mods_of(g.S, hi):
+		box.add_child(g.ui.lbl("✓ " + str(Refit.mod_def(mk).name), 8, INK))
+	box.add_child(para("Craft mods at a crafting bench. A station's Outfitters fit this ship's upgrades.", g.ui.C_DIM))
 
 # ------------------------------------------------------- the blueprint
 

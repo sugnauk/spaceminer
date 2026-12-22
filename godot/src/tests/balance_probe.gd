@@ -50,7 +50,7 @@ func income():
 		if buy_t >= 1.0:
 			buy_t = 0.0
 			for k in ["laser", "cargo", "engine", "tractor"]:
-				if int(g.S.upgrades.get(k, 0)) < 8:
+				if g.ups.level(k) < 3:
 					g.buy_upgrade(k)
 			g.buy_unit([0, 0, 1, 2, 0, 3][g.world().units.size() % 6])
 		if tt >= marks[mi]:

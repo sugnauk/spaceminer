@@ -92,7 +92,7 @@ func test_fixtures():
 		g.rebuild_all()
 		ok(int(g.S.version) == g.saver.VERSION, "fixture %s migrates to v%d" % [name, g.saver.VERSION])
 		ok(g.base.chosen() and g.base.base_wi() == 0 and g.base.has_hub(0), "fixture %s keeps its base at Terra" % name)
-		ok(float(g.S.credits) == credits + float(g.S.get("plans_refund", 0.0)), "fixture %s keeps its credits (plus the v0.66 research refund)" % name)
+		ok(float(g.S.credits) == credits + float(g.S.get("plans_refund", 0.0)) + float(g.S.ship_ups.refund), "fixture %s keeps its credits (plus the research and upgrade refunds)" % name)
 		ok(g.S.hull_owned == hulls + ([] if hulls.has(g.db.starter) else [g.db.starter]), "fixture %s keeps its hulls (plus the v0.87 Skiff starter)" % name)
 		var units2 := 0
 		for w in g.S.worlds:
@@ -3247,9 +3247,11 @@ func test_showroom_v24():
 	g.ship.compute()
 	var top0 := float(g.ship.st.top)
 	var dps0: float = g.ship.gun_dps(["M"], "frigate")
-	ok(rf.buy_mod(hal, "thrusters") and is_equal_approx(float(g.ship.st.top), top0 * 1.04), "tuned thrusters add 4% top speed")
-	ok(not rf.buy_mod(hal, "thrusters"), "one of each mod per ship")
-	ok(rf.buy_mod(hal, "capacitors") and is_equal_approx(g.ship.gun_dps(["M"], "frigate"), dps0 * 1.03), "gun capacitors add 3% gun damage")
+	# the old shop mods are no longer sold, but the ones a ship has still work
+	g.S.mods = {str(hal): ["thrusters", "capacitors"]}
+	g.ship.compute()
+	ok(is_equal_approx(float(g.ship.st.top), top0 * 1.04), "tuned thrusters add 4% top speed")
+	ok(is_equal_approx(g.ship.gun_dps(["M"], "frigate"), dps0 * 1.03), "gun capacitors add 3% gun damage")
 	g.select_hull(0)
 	g.ship.compute()
 	ok(is_equal_approx(g.ship.gun_dps(["M"], "frigate"), dps0), "mods stay on their own ship")
@@ -3568,7 +3570,7 @@ func test_save_migration():
 		g.rebuild_all()
 		g.ship.compute()
 		ok(int(g.S.version) == g.saver.VERSION, "v0.23.1 fixture %s migrates to v%d" % [name, g.saver.VERSION])
-		ok(float(g.S.credits) == credits + float(g.S.get("plans_refund", 0.0)) and g.S.hull_owned == hulls + ([] if hulls.has(g.db.starter) else [g.db.starter]) and int(g.S.hull_id) == hid, "v0.23.1 fixture %s keeps its credits and hulls" % name)
+		ok(float(g.S.credits) == credits + float(g.S.get("plans_refund", 0.0)) + float(g.S.ship_ups.refund) and g.S.hull_owned == hulls + ([] if hulls.has(g.db.starter) else [g.db.starter]) and int(g.S.hull_id) == hid, "v0.23.1 fixture %s keeps its credits and hulls" % name)
 		ok(g.S.hold is Dictionary and g.S.hold.hidden is Dictionary and g.S.gear.rack is Array and g.S.roles.squad is Array and g.S.has("damage"), "v0.23.1 fixture %s gains the hold, gear, roles and damage stores" % name)
 		ok(g.S.paint == {} and g.S.paints == {} and g.S.mods == {} and g.S.insured == [], "v0.23.1 fixture %s starts with factory paint, no mods and no extra insurance" % name)
 		ok(g.purchases.insured(g.db.starter) and g.ship.Refit.mult(g.S, hid, "hull") == 1.0, "v0.23.1 fixture %s: the starter is insured and no mod applies" % name)
@@ -4623,7 +4625,7 @@ func test_sales_hall():
 	cr = float(g.S.credits)
 	ok(rent.rent(hal, 2) and int(g.S.hull_id) == hal and rent.is_rented(hal) and is_equal_approx(float(g.S.credits), cr - rent.fee(hal, 2)), "renting puts you in the ship for the fee")
 	ok(int(rent.active().prev) == 1 and g.S.hull_owned.has(hal), "the rental remembers your previous ship")
-	ok(not g.purchases.insure(hal) and not g.purchases.refit.apply_paint(hal, "glacier") and not g.purchases.refit.can_mod(hal, "thrusters"), "a rented ship can't be insured or customised")
+	ok(not g.purchases.insure(hal) and not g.purchases.refit.apply_paint(hal, "glacier") and g.ups.lock("laser") != "", "a rented ship can't be insured or customised")
 	ok(rent.lock(9, 1) != "", "one rental at a time")
 	var until := float(rent.active().until)
 	ok(rent.rent(hal, 1) and is_equal_approx(float(rent.active().until), until + rent.HOUR_S), "renting it again extends the rental")
@@ -4988,7 +4990,7 @@ func test_base_workshop():
 	var pid: int = hm.buy("paint")
 	var ws: Dictionary = hm.cells_of("workshop")[0]
 	ok(pid > 0 and float(g.S.credits) == 90000.0 and str(hm.cell(pid).wing) == "east" and int(hm.cell(pid).x) > int(ws.x), "the paint and mods bay costs 10,000 and joins the east wing past the workshop")
-	ok(hm.can_paint(), "and you can paint and mod at home")
+	ok(hm.can_paint(), "and you can paint at home")
 	ok(hm.cost_of("storage") == 4000.0 and hm.cost_of("ore") == 18000.0, "racks 4,000, the refinery 18,000")
 	var cr := float(g.S.credits)
 	hm.buy("storage")

@@ -263,6 +263,10 @@ func station_level(w: Dictionary) -> int:
 	var ups := 0
 	for k in g.S.upgrades:
 		ups += int(g.S.upgrades[k])
+	var marks: Dictionary = g.S.get("ship_ups", {}).get("marks", {})
+	for hid in marks:
+		for k in marks[hid]:
+			ups += int(marks[hid][k]) * 2
 	var n: int = w.structures.size() + ups / 8 + g.progress.units_total() / 25
 	return mini(3, n / 3)
 

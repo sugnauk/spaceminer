@@ -622,10 +622,8 @@ class Workshop extends CharPanels.Base:
 	func rebuild():
 		clear()
 		var hi := int(g.S.hull_id)
-		heading("PAINT AND MODS BAY", "Your %s in the spray booth: a new coat of paint, or a hull mod fitted." % str(g.db.hull(hi).name))
+		heading("PAINT BAY", "Your %s in the spray booth: pick a new coat of paint." % str(g.db.hull(hi).name))
 		paint_rows(hi)
-		box.add_child(g.ui.lbl("MODS  (%s CR each)" % g.fmt(g.purchases.refit.mod_price(hi)), 8, accent().lightened(0.4)))
-		mod_btns(hi)
 		box.add_child(g.ui.btn("Done", close))
 
 	func close():
@@ -648,15 +646,6 @@ class Workshop extends CharPanels.Base:
 			b.add_theme_color_override("font_color", Color(str(p.col)))
 			flow.add_child(g.ui.hbox([rf.swatch(p, Vector2(8, 14)), b]))
 		box.add_child(flow)
-
-	func mod_btns(hi: int):
-		var rf = g.purchases.refit
-		for m in rf.MODS:
-			var mk: String = str(m.key)
-			var has: bool = rf.mods_of(g.S, hi).has(mk)
-			box.add_child(g.ui.btn(("✓ " if has else "") + "%s  ·  %s" % [str(m.name), str(m.desc)], func():
-				rf.buy_mod(hi, mk)
-				rebuild(), has or not rf.can_mod(hi, mk)))
 
 ## The trophy room's pedestals.
 class Trophies extends CharPanels.Base:

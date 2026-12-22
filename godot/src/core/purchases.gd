@@ -17,21 +17,10 @@ func _init(game):
 	game.add_child(rentals)
 
 func buy_upgrade(key: String) -> bool:
-	for u in g.db.data.UP:
-		if u.key == key:
-			var lvl := int(g.S.upgrades[key])
-			if lvl >= int(u.max):
-				return false
-			if not g.industry.pay(g.price(u.base, u.grow, lvl), g.upgrade_mats(lvl)):
-				return false
-			g.S.upgrades[key] = lvl + 1
-			g.ship.compute()
-			g.audio.play("upgrade", g.S.player)
-			return true
-	return false
+	return g.ups.buy(key)
 
-## Ship upgrades cost credits plus crafting materials from level 2 on; the
-## material climbs the tiers as the level rises.
+## Company upgrades cost credits plus crafting materials from level 2 on; the
+## material climbs the tiers as the level rises (ship marks: core/upgrades.gd).
 
 
 func upgrade_mats(lvl: int) -> Dictionary:

@@ -19,30 +19,38 @@ func _init(owner_ui):
 ## v0.205 (UI overhaul stage 7): upgrades as cards in two columns: an icon
 ## tile, the name, level pips, what a level does, and the next level's price
 ## (the buy button only inside the Outfitter, the price shows anywhere).
-const UP_ICONS := {"laser": "gem", "engine": "ship", "cargo": "crate", "tractor": "ore", "range": "combat",
-	"refine": "coin", "droneTech": "fleet", "fleetPower": "industry", "fuel": "module"}
+const UP_ICONS := {"laser": "gem", "engine": "ship", "cargo": "crate", "tractor": "ore", "range": "map",
+	"refine": "coin", "droneTech": "fleet", "fleetPower": "industry", "fuel": "module", "guns": "combat"}
 
 func build_upgrades():
-	ui.body.add_child(ui.wrap_lbl("Upgrades improve your own ship and the whole fleet. Costs grow per level.", 8, ui.C_DIM, 600))
+	ui.body.add_child(ui.wrap_lbl("Marks are fitted to the ship you fly, your %s, and stay with it. Bigger ships cost more. Mark 4 needs Friendly standing with the station, mark 5 a hard contract done for them." % str(g.db.hull(int(g.S.hull_id)).name), 8, ui.C_DIM, 600))
 	var remote: bool = ui.remote_shop()
 	if remote:
-		ui.body.add_child(ui.guide_note("outfit", "Engine, cargo, fuel, range and fleet power upgrades"))
-		ui.body.add_child(ui.guide_note("outfit2", "Mining, tractor, sales and drone upgrades"))
+		ui.body.add_child(ui.guide_note("outfit", "Engine, cargo, fuel, gun and fleet power upgrades"))
+		ui.body.add_child(ui.guide_note("outfit2", "Mining beam, optics, tractor, sales and drone upgrades"))
 	var grid := GridContainer.new()
 	grid.columns = 2 if ui.content_size().x > 760.0 else 1
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 8)
 	ui.body.add_child(grid)
 	var cw: float = (ui.content_size().x - 30.0) / float(grid.columns)
-	for u in g.db.data.UP:
+	for u in g.db.data.UP.filter(func(x): return x.has("ship")):
 		grid.add_child(_upgrade_card(u, remote, cw))
+	ui.body.add_child(ui.lbl("WHOLE COMPANY", 8, ui.C_ACC))
+	var co := GridContainer.new()
+	co.columns = grid.columns
+	co.add_theme_constant_override("h_separation", 8)
+	co.add_theme_constant_override("v_separation", 8)
+	ui.body.add_child(co)
+	for u in g.db.data.UP.filter(func(x): return not x.has("ship")):
+		co.add_child(_upgrade_card(u, remote, cw))
 
 func _upgrade_card(u: Dictionary, remote: bool, w: float) -> PanelContainer:
-	var lvl := int(g.S.upgrades[u.key])
+	var lvl: int = g.ups.level(u.key)
 	var mx := int(u.max)
-	var cost: int = g.price(u.base, u.grow, lvl)
+	var cost: int = g.ups.cost(u.key)
 	var maxed := lvl >= mx
-	var um: Dictionary = g.upgrade_mats(lvl)
+	var um: Dictionary = g.ups.mats(u.key)
 	var ptxt: String = g.fmt(cost) + " CR" + ("" if um.is_empty() else " + " + g.db.mats_text(um))
 	var col: Color = ui.C_GOOD if maxed else (ui.C_ACC if lvl > 0 else ui.C_CYAN)
 	var card := PanelContainer.new()
@@ -58,17 +66,20 @@ func _upgrade_card(u: Dictionary, remote: bool, w: float) -> PanelContainer:
 	h.add_child(v)
 	var nm: Label = ui.lbl(str(u.name), 8, Color.WHITE)
 	nm.add_theme_font_override("font", ui.ui_bold)
-	var lv: Label = ui.lbl("MAX" if maxed else "Lv %d / %d" % [lvl, mx], 8, col)
+	var lv: Label = ui.lbl("MAX" if maxed else ("Mark %d / %d" if u.has("ship") else "Lv %d / %d") % [lvl, mx], 8, col)
 	lv.add_theme_font_override("font", ui.ui_caps)
 	lv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lv.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	v.add_child(ui.hbox([nm, lv]))
 	v.add_child(LevelPips.new(lvl, mx, col))
 	v.add_child(ui.wrap_lbl(str(u.desc), 8, ui.C_DIM, w - 90.0))
+	var why: String = g.ups.lock(u.key)
+	if not maxed and why != "":
+		v.add_child(ui.wrap_lbl(why, 8, ui.C_BAD, w - 90.0))
 	if not maxed:
-		var nx: Label = ui.lbl(("Next level: " if remote else "") + ptxt + (" at " + g.exchange.zone_name(Items.upgrade_zone(str(u.key))) if remote and g.exchange != null else ""), 8, ui.C_GOLD)
+		var nx: Label = ui.lbl(("Next: " if remote else "") + ptxt + (" at " + g.exchange.zone_name(Items.upgrade_zone(str(u.key))) if remote and g.exchange != null else ""), 8, ui.C_GOLD)
 		if not remote:
-			var b := ui.btn("Buy  " + ptxt, func(): g.buy_upgrade(u.key), not g.industry.can_pay(cost, um), g.industry.missing_text(cost, um), 8)
+			var b := ui.btn("Buy  " + ptxt, func(): g.buy_upgrade(u.key), why != "" or not g.industry.can_pay(cost, um), why if why != "" else g.industry.missing_text(cost, um), 8)
 			v.add_child(b)
 		else:
 			v.add_child(nx)
@@ -161,7 +172,7 @@ func build_shipyard():
 	if ui.sel_hull < 0 or (remote and not g.S.hull_owned.has(ui.sel_hull)):
 		ui.sel_hull = int(g.S.hull_id)
 	if remote:
-		ui.body.add_child(ui.wrap_lbl(g.purchases.hull_market_note() + ". Paint and mods are done at any exchange.", 8, ui.C_CYAN, 420))
+		ui.body.add_child(ui.wrap_lbl(g.purchases.hull_market_note() + ". Paint is done at any exchange.", 8, ui.C_CYAN, 420))
 	var cols := HBoxContainer.new()
 	ui.body.add_child(cols)
 	# hull list: grouped by class or maker, filtered to owned or one brand
@@ -318,18 +329,10 @@ func build_refit(box: VBoxContainer, i: int):
 			pb.add_theme_color_override("font_disabled_color", ui.C_GOLD)
 		pg.add_child(ui.hbox([sw, pb]))
 	box.add_child(pg)
-	box.add_child(ui.lbl("MODS  •  one of each per ship, " + g.fmt(rf.mod_price(i)) + " CR each", 8, ui.C_ACC))
-	var mg := GridContainer.new()
-	mg.columns = 2
-	for md in rf.MODS:
-		var key := str(md.key)
-		var fitted: bool = rf.mods_of(g.S, i).has(key)
-		var mb := ui.btn("Fitted" if fitted else ("At the yard" if remote else "Fit"), func(): rf.buy_mod(i, key), fitted or remote or float(g.S.credits) < rf.mod_price(i), str(md.desc), 8)
-		mb.custom_minimum_size.x = 64
-		var l := ui.lbl(str(md.name) + "  " + str(md.desc), 8, ui.C_GOOD if fitted else ui.C_TEXT)
-		l.custom_minimum_size.x = 210
-		mg.add_child(ui.hbox([l, mb]))
-	box.add_child(mg)
+	var kept: Array = rf.mods_of(g.S, i).map(func(k): return "%s  %s" % [rf.mod_def(str(k)).name, rf.mod_def(str(k)).desc])
+	if not kept.is_empty():
+		box.add_child(ui.lbl("MODS FITTED", 8, ui.C_ACC))
+		box.add_child(ui.wrap_lbl(", ".join(kept), 8, ui.C_GOOD, 420))
 
 
 func build_equipment(cols: HBoxContainer, remote: bool):
@@ -378,9 +381,11 @@ func build_equipment(cols: HBoxContainer, remote: bool):
 
 func eq_summary(slot: String, e: Dictionary) -> String:
 	match slot:
-		"weapon": return str(e.kind).to_upper() + " dmg x" + str(e.dmg) + " • range " + str(e.range) + " • " + str(e.energy) + " E/s • " + str(e.heat) + " heat/s"
+		"weapon": return str(e.kind).to_upper() + " dmg x" + str(e.dmg) + " • range " + str(e.range) + " • " + str(e.energy) + " E/s • " + str(e.heat) + " heat/s" + sustained_text(e)
 		"engine": return "thrust x" + str(e.thrust) + " • speed x" + str(e.speed) + " • turn x" + str(e.turn) + " • mass " + str(e.mass)
-		"cargo": return "+" + str(e.cap) + " cargo • mass " + str(e.mass)
+		"cargo":
+			var fits := mini(int(e.cap), int(g.ship.st.cells) * 3)
+			return "+%d cargo on this ship%s • mass %s" % [fits, "" if fits >= int(e.cap) else " (of %d)" % int(e.cap), str(e.mass)]
 		"reactor": return str(e.output) + " E/s • capacitor " + str(e.capacitor) + (" • +" + str(e.heat) + " heat/s" if int(e.heat) > 0 else "")
 		"scanner": return "range " + str(e.range) + " • rare +" + str(int(float(e.rare) * 100)) + "%"
 		"tractor": return "reach " + str(e.reach) + " • " + str(e.rate) + " ore/s • " + str(e.streams) + " streams"
@@ -388,6 +393,15 @@ func eq_summary(slot: String, e: Dictionary) -> String:
 		"cooling": return str(e.cool) + " cooling/s • buffer " + str(e.buffer)
 		"aux": return str(e.desc)
 	return ""
+
+
+## What a mining tool really does on the ship you fly (ship.sustained).
+func sustained_text(e: Dictionary) -> String:
+	var t: Dictionary = g.ship.sustained(e)
+	var s := " • this ship: %d damage/s" % roundi(float(t.peak))
+	if float(t.hold) < float(t.peak) * 0.99:
+		s += ", settles at %d (needs %s)" % [roundi(float(t.hold)), " and ".join(t.needs)]
+	return s
 
 
 func eq_delta(slot: String, a: Dictionary, b: Dictionary) -> String:

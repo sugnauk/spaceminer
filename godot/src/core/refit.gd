@@ -10,6 +10,7 @@ extends RefCounted
 ## hangar. Free in both (flight: 60 beam, 62 exchange, 63 livery; hangar:
 ## 56 room, 57-61 suit).
 const PAINT_SLOT := 54
+const Ups := preload("res://src/core/upgrades.gd")
 
 ## Named schemes (v0.80: liveries). col: main colour, on the hull's safety
 ## paint (orange); col2: trim colour, on its stripes and chevrons (orange2;
@@ -72,7 +73,9 @@ const PAINT_PRICE := {"S": 1500.0, "M": 4000.0, "L": 10000.0, "XL": 25000.0, "X"
 ## Standing rank (reputation.gd RANKS) a faction livery needs: Friendly.
 const FACTION_RANK := 3
 
-## Small mods: one of each per ship. stat is read by ship.gd.
+## Small mods: one of each per ship. stat is read by ship.gd. No longer sold
+## (crafted mods and per-ship upgrades took over); ones already fitted stay
+## and still work.
 const MODS := [
 	{"key": "thrusters", "name": "Tuned thrusters", "stat": "speed", "k": 0.04, "desc": "+4% top speed"},
 	{"key": "capacitors", "name": "Gun capacitors", "stat": "guns", "k": 0.03, "desc": "+3% gun damage"},
@@ -265,28 +268,9 @@ func apply_paint(i: int, key: String) -> bool:
 func rented(i: int) -> bool:
 	return g.get("purchases") != null and g.purchases.get("rentals") != null and g.purchases.rentals.is_rented(i)
 
-func can_mod(i: int, key: String) -> bool:
-	return g.S.hull_owned.has(i) and not rented(i) and not mod_def(key).is_empty() and not mods_of(g.S, i).has(key)
-
-func buy_mod(i: int, key: String) -> bool:
-	if not can_mod(i, key):
-		return false
-	var c := mod_price(i)
-	if float(g.S.credits) < c:
-		g.notify("Not enough credits for the mod", Color("#ff8a4a"))
-		return false
-	g.S.credits = float(g.S.credits) - c
-	if not g.S.has("mods"):
-		g.S.mods = {}
-	if not g.S.mods.has(str(i)):
-		g.S.mods[str(i)] = []
-	g.S.mods[str(i)].append(key)
-	g.ship.compute()
-	g.audio.play("upgrade", g.S.player)
-	return true
-
-## A lost hull takes its paint and mods with it.
+## A lost hull takes its paint, mods and upgrades with it.
 func strip(i: int):
+	Ups.strip(g.S, i)
 	for k in ["paint", "paints", "mods"]:
 		if g.S.has(k):
 			g.S[k].erase(str(i))
