@@ -18,6 +18,7 @@ vx_fx_plate_0..3     torn pieces of deck plate with their edges still glowing.
                      The manifest's "off" is where each piece sat (world
                      units along the hull).
 """
+import json
 import os
 import sys
 
@@ -257,22 +258,25 @@ def spark(cold):
 def break_ship(name):
     g = V.read_vox(os.path.join(V.SOURCE, name + ".vox"))
     sx, sy, sz = g.shape
+    with open(os.path.join(V.OUT, name + ".json")) as h:
+        f = float(json.load(h).get("fine", 1.0))
+    u = 1.0 / f                         # voxels to one old-size voxel
     base = V.Model(sx, sy, sz)
-    p = points(base)
+    p = points(base) * f
     x = np.arange(sx)[:, None, None] + 0.0
     xs = np.nonzero((g != 0).any(axis=(1, 2)))[0]
     lo, hi = xs[0], xs[-1]
     cuts = []
-    for i, f in enumerate((0.35, 0.67)):
-        c = lo + (hi - lo) * f
+    for i, at in enumerate((0.35, 0.67)):
+        c = lo + (hi - lo) * at
         q = np.stack([np.full((sy, sz), 5.0 + 9 * i), p[0, ..., 1] / 7.0 + 30, p[0, ..., 2] / 6.0], -1)
-        cuts.append(c + 20 * (fbm(q, 70 + i) - 0.5))
+        cuts.append(c + 20 * u * (fbm(q, 70 + i) - 0.5))
     for k in range(3):
         a = cuts[k - 1][None] if k > 0 else -99.0
         b = cuts[k][None] if k < 2 else sx + 99.0
         keep = (g != 0) & (x >= a) & (x < b)
         # distance in from the torn faces (only real cuts count)
-        inn = np.minimum(x - a, b - x)
+        inn = np.minimum(x - a, b - x) * f
         # inside the hull: solid all round for two voxels
         occ = g != 0
         inside = occ.copy()
@@ -281,7 +285,7 @@ def break_ship(name):
                 inside &= np.roll(occ, s, axis=ax)
         zz = np.arange(sz)[None, None, :]
         yy = np.arange(sy)[None, :, None]
-        deck = (zz % 6 == 0) | (yy % 13 == 0)
+        deck = (np.floor(zz * f * 1.5) % 9 == 0) | (np.floor(yy * f * 1.5) % 20 == 0)
         out = np.where(keep, g, 0)
         depth = 4 + 7 * fbm(p / 5.0 + 11, 80 + k, 2)
         room = keep & inside & ~deck & (inn < depth)
@@ -297,7 +301,9 @@ def break_ship(name):
         x0, x1 = used[0], used[-1] + 1
         m = V.Model(x1 - x0, sy, sz)
         m.g = out[x0:x1].astype(np.uint8)
-        m.extra["off"] = round(((x0 + x1) / 2.0 - sx / 2.0) * V.VOXEL, 2)
+        m.extra["off"] = round(((x0 + x1) / 2.0 - sx / 2.0) * V.VOXEL * f, 2)
+        if f != 1.0:
+            m.extra["fine"] = f
         m.export("%s_brk_%d" % (name, k), blend=False, preview=False)
 
 

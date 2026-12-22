@@ -56,7 +56,7 @@ func layout_for(hi: int):
 	if FileAccess.file_exists(path):
 		var j = JSON.parse_string(FileAccess.get_file_as_string(path))
 		if j is Dictionary:
-			dims = Vector2(float(j.get("w", 72)), float(j.get("h", 40)))
+			dims = Vector2(float(j.get("w", 72)), float(j.get("h", 40))) * float(j.get("fine", 1.0))
 	var lay = ShipLayout.new(str(h.key), Vector2.ZERO, dims, h)
 	lay.build(null, 0.0)
 	return lay
