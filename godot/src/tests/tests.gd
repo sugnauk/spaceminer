@@ -1958,7 +1958,54 @@ func test_mags():
 	lo.pack().append_array(pack0)
 	g.S.credits = cr0
 
+## The shop terminal opens from anywhere inside every shop, and an item in
+## reach still comes first (shop_terminal.gd).
+func test_shop_terminal(room):
+	var was: Vector2 = room.player.p
+	var was_fl: int = room.fl
+	var bad: Array = []
+	var n := 0
+	for z in range(room.Items.ZONES.size()):
+		if not room.zone_open(z):
+			continue
+		n += 1
+		var id := str(room.Items.ZONES[z].id)
+		var r: Rect2 = room.shop_rect(z)
+		room.fl = room.zone_floor(z)
+		for c in [r.position + Vector2(8, 8), r.get_center(), r.end - Vector2(8, 8)]:
+			room.player.p = c
+			room.near = null
+			room.interact()
+			var lst = room.modal.list() if room.modal != null and room.modal.has_method("list") else [1]
+			if room.modal == null or lst.is_empty():
+				bad.append(id)
+			if room.modal != null:
+				var m = room.modal
+				room.modal = null
+				m.free()
+	ok(n > 8 and bad.is_empty(), "every open shop's terminal opens from its corners and its middle (%d shops) %s" % [n, str(bad)])
+	# next to an item, the item has the interact key and the terminal its own
+	var gz: int = room.Items.zone_index("guns")
+	var gun: Dictionary = room.displays.filter(func(d): return int(d.zone) == gz and str(d.item.kind) == "gun")[0]
+	room.fl = room.zone_floor(gz)
+	room.player.p = gun.get("ap", gun.p + Vector2(0, 10))
+	room.update_near()
+	ok(room.near is Dictionary and room.near.has("item"), "standing at a gun, the gun is what you use")
+	ok(room.open_terminal() and room.modal.list().any(func(it): return str(it.kind) == "gun"), "and the terminal's own key still opens the shop's list")
+	var g0 = room.modal
+	room.modal = null
+	g0.free()
+	room.player.p = room.shop_front(gz) + Vector2(0, 60.0)
+	ok(room.shop_here().is_empty() and not room.open_terminal(), "out on the street there is no terminal")
+	var yard = room.Terminal.panel_for(g, room, room.Items.zone_index("yard"))
+	ok(yard.list().all(func(it): return str(it.kind) != "hull" or g.purchases.hull_sold_here(int(it.key)) or g.wranks.hulls(int(g.S.current)).has(int(it.key))), "a station yard's terminal lists only the ships it can sell")
+	yard.free()
+	room.fl = was_fl
+	room.player.p = was
+	room.update_near()
+
 func test_showroom(room):
+	test_shop_terminal(room)
 	var I = room.Items
 	var gz: int = I.zone_index("guns")
 	var az: int = I.zone_index("armour")

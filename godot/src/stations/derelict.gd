@@ -1144,6 +1144,8 @@ func _unhandled_input(e: InputEvent):
 		grenade()
 	elif c.by_id.has("melee") and c.hit(e, "melee"):
 		melee()
+	elif c.by_id.has("shop_terminal") and c.hit(e, "shop_terminal") and has_method("open_terminal") and call("open_terminal"):
+		pass
 	elif c.by_id.has("suit_light") and c.hit(e, "suit_light"):
 		SiteDark.toggle(self)
 	elif c.by_id.has("foot_flare") and c.hit(e, "foot_flare"):

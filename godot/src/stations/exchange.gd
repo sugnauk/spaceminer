@@ -48,6 +48,7 @@ const CraftWin := preload("res://src/ui/win_crafting.gd")
 const FStyle := preload("res://src/factions/faction_style.gd")
 const Creator := preload("res://src/stations/creator.gd")
 const Showroom := preload("res://src/stations/showroom.gd")
+const Terminal := preload("res://src/stations/shop_terminal.gd")
 const HallDepth := preload("res://src/stations/hall_depth.gd")
 const Oruun := preload("res://src/stations/oruun.gd")
 const OruunQuarter := preload("res://src/stations/oruun_quarter.gd")
@@ -1382,12 +1383,46 @@ func _unhandled_input(e: InputEvent):
 		items.toggle_dest()
 		g.audio.play("tick", Vector2.ZERO)
 		get_viewport().set_input_as_handled()
+	elif g.controls.hit(e, "shop_terminal") and open_terminal():
+		get_viewport().set_input_as_handled()
 	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and near != null:
 		interact()
 		get_viewport().set_input_as_handled()
 
+## The open shop you are standing in (an index in ZONES), or -1.
+func shop_at(p: Vector2) -> int:
+	for z in range(Items.ZONES.size()):
+		if zone_floor(z) == fl and zone_open(z) and shop_rect(z).has_point(p):
+			return z
+	return -1
+
+## That shop's name and colour, for the terminal prompt; [] outside one.
+func shop_here() -> Array:
+	var z := shop_at(player.p)
+	return [str(shop_sign(z)[0]), Items.livery(z)] if z >= 0 else []
+
+## The shop's terminal, from anywhere inside it (shop_terminal.gd).
+func open_terminal() -> bool:
+	var z := shop_at(player.p)
+	if z < 0 or leaving or modal != null:
+		return false
+	var d: Dictionary = Terminal.desk(self, z)
+	if not d.is_empty():
+		near = d
+		interact()
+		return true
+	var m = Terminal.panel_for(g, self, z)
+	if "on_bought" in m:
+		m.on_bought = func(item):
+			# the shelves restock with what's next, as when you buy off them
+			if str(item.kind) in ["hull", "unit", "insure", "spare"]:
+				restock(z)
+	open_modal(m)
+	return true
+
 func interact():
 	if near == null:
+		open_terminal()
 		return
 	var d: Dictionary = near
 	match str(d.get("kind", "")):
