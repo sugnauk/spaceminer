@@ -1,14 +1,11 @@
 """Docking, launch and landing (voxel): the parts that move and the fire,
 gas and dust they throw, as real 3D models played frame by frame. Drawn by
-godot/src/art/landing_gear.gd (legs and clamps), godot/src/art/port_fx.gd
+godot/src/art/landing_gear.gd (clamps; the legs are gear_legs.py), godot/src/art/port_fx.gd
 (fire, gas, dust), godot/src/stations/bay_door.gd (the space door) and
 home_base.gd (the roof iris). Run from the repo root:
 
-    python3 art/voxel/pipeline/docking.py [leg clamp plume hover thrust vent wash plasma door iris]
+    python3 art/voxel/pipeline/docking.py [clamp plume hover thrust vent wash plasma door iris]
 
-vx_gear_leg_0..11    one landing leg, reaching out along +x from the hull's
-                     flank: 0 folded, 7 down and hanging, 8..11 taking the
-                     ship's weight (its shoulder sinks by GEAR_SINK).
 vx_gear_clamp_0..5   the deck clamp that rises and shuts on a leg's foot.
 vx_fx_plume_0..5     a main engine's burn, along -x, with shock diamonds.
 vx_fx_hover_0..5     a hover jet pointing down, splashing out at its foot.
@@ -32,8 +29,6 @@ import numpy as np  # noqa: E402
 import voxlib as V  # noqa: E402
 from wreckage import fbm, paint_heat, points  # noqa: E402
 
-LEG_F, LEG_DOWN = 12, 8          # frames; the first 8 unfold it
-GEAR_SINK = 8                    # fine voxels the hull sinks onto its legs
 CLAMP_F, PLUME_F, HOVER_F, VENT_F, WASH_F, PLASMA_F, IRIS_F = 6, 6, 6, 8, 10, 6, 10
 
 JET = ["jet_dark", "jet_deep", "jet_blue", "jet_pale", "jet_white"]
@@ -63,58 +58,9 @@ def rod(m, a, b, r, mat, wide=1.0):
 
 # ------------------------------------------------------------- the ship
 
-def leg(k):
-    t = min(1.0, k / (LEG_DOWN - 1))
-    s = max(0.0, (k - LEG_DOWN + 1) / (LEG_F - LEG_DOWN))
-    m = V.Model(56, 18, 44)
-    # shoulder, knee, ankle: folded they lie up against the flank
-    sh = np.array([-18.0, 0, 16.0 + GEAR_SINK * (1 - s)])
-    up = np.interp(t, [0, 0.55, 1], [1.75, 1.0, 0.42]) - 0.30 * s
-    knee = sh + 17.0 * np.array([np.cos(up), 0, np.sin(up)])
-    foot = np.array([19.0 + 1.5 * s, 0, 4.0])
-    fold = sh + np.array([4.0, 0, 3.0])
-    e = smooth(0.15, 1.0, t)
-    ankle = fold * (1 - e) + foot * e + np.array([9.0, 0, 2.0]) * np.sin(np.pi * e) * 0.7
-    # hinge housing on the hull
-    m.box(-24, -6, sh[2] - 4, -15, 6, sh[2] + 4, "gunmetal")
-    m.box(-22, -7, sh[2] - 2, -17, 7, sh[2] + 2, "steel2")
-    m.box(-24, -6, sh[2] + 3, -15, 6, sh[2] + 4, "steel2")
-    m.box(-21, -6, sh[2] + 3, -19, 6, sh[2] + 4, "orange2")
-    # the piston under the arm, bright where it slides
-    mid = sh + (knee - sh) * 0.72
-    rod(m, sh + [2, 0, -4], mid + [0, 0, -2], 1.3, "bare_metal")
-    rod(m, sh + [2, 0, -4], sh * 0.45 + mid * 0.55 + [1, 0, -3], 2.0, "gunmetal2")
-    # upper arm: armoured, in the ship's paint
-    rod(m, sh, knee, 3.1, "steel2", 1.35)
-    rod(m, sh + (knee - sh) * 0.22 + [0, 0, 1.4], sh + (knee - sh) * 0.8 + [0, 0, 1.4], 2.6, "steel", 1.4)
-    rod(m, sh + (knee - sh) * 0.42 + [0, 0, 1.6], sh + (knee - sh) * 0.6 + [0, 0, 1.6], 2.7, "orange", 1.4)
-    # shin: a sleeve over a polished strut that shortens under load
-    rod(m, knee, ankle, 1.7, "bare_metal")
-    rod(m, knee, knee + (ankle - knee) * (0.55 + 0.2 * s), 2.6, "gunmetal")
-    ring = knee + (ankle - knee) * (0.5 + 0.2 * s)
-    rod(m, ring, ring + (ankle - knee) * 0.05, 3.1, "hazard")
-    m.ellipsoid(knee, (3.6, 4.6, 3.6), "steel")
-    m.ellipsoid(knee, (2.0, 5.4, 2.0), "hazard_k")
-    # foot: a disc that stays flat, folding small against the leg
-    p = points(m)
-    r = np.hypot(p[..., 0] - ankle[0], p[..., 1])
-    dz = p[..., 2] - ankle[2]
-    big = 4.0 + 4.2 * e
-    m.fill((r < big) & (dz > -4.0) & (dz < -2.0), "gunmetal2")
-    m.fill((r < big - 1.2) & (dz > -3.0) & (dz < -0.9), "steel2")
-    a = np.arctan2(p[..., 1], p[..., 0] - ankle[0])
-    m.fill((r < big) & (r > big - 1.6) & (dz > -3.0) & (dz < -1.9), "hazard")
-    m.fill((r < big) & (r > big - 1.6) & (dz > -3.0) & (dz < -1.9) & (np.floor((a + 3.1416) / 0.393) % 2 < 1), "hazard_k")
-    m.ellipsoid(ankle, (2.6, 2.6, 2.2), "steel")
-    # working light at the knee: amber while it moves, green with weight on it
-    q = knee + [1.5, 0, 3.6]
-    rod(m, q, q, 1.1, "lamp_green" if s >= 0.99 else "lamp_amber")
-    m.extra.update({"fine": 0.5, "sink": GEAR_SINK, "foot": [round(foot[0], 1), round(foot[2], 1)], "shoulder": [-18, 16]})
-    return m
-
-
 def clamp(k):
-    """Two jaws out of a round floor plate, shut over a foot 16 across."""
+    """Two slim jaws out of a round floor plate, shut on the rim of a foot 16
+    across, so each maker's own foot (gear_legs.py) shows between them."""
     t = k / (CLAMP_F - 1)
     m = V.Model(36, 36, 12)
     p = points(m)
@@ -126,19 +72,20 @@ def clamp(k):
     m.fill(flat & (r > 14.5) & (np.floor((a + 3.1416) / 0.3927) % 2 < 1), "hazard_k")
     m.fill(flat & (r < 5), "dark")
     if t > 0:
-        rise = 8.0 * smooth(0, 0.5, t)
-        gap = 15.5 - 5.0 * smooth(0.45, 1.0, t)
+        rise = 6.0 * smooth(0, 0.5, t)
+        gap = 15.5 - 4.4 * smooth(0.45, 1.0, t)
         z = p[..., 2]
         side = np.abs(p[..., 1])
-        jaw = (r > gap - 4.5) & (r < gap) & (side > 4.5) & (z < rise)
+        jaw = (r > gap - 2.6) & (r < gap) & (side > 6.4) & (z < rise)
         m.fill(jaw, "steel2")
-        m.fill(jaw & (z > rise - 1.5), "orange")
+        m.fill(jaw & (z > rise - 1.5), "steel")
+        m.fill(jaw & (z > rise - 1.5) & (np.abs(p[..., 0]) < 2.6), "orange")
         m.fill(jaw & (z > rise - 3) & (z <= rise - 1.5), "gunmetal")
-        lip = (r > gap - 7.0) & (r <= gap - 4.5) & (side > 5.5) & (z < rise) & (z > rise - 2)
+        lip = (r > gap - 4.4) & (r <= gap - 2.6) & (side > 6.4) & (np.abs(p[..., 0]) < 2.6) & (z < rise) & (z > rise - 2)
         if t > 0.45:
             m.fill(lip, "steel")
         for s in (-1, 1):
-            q = [0, s * (gap - 2.2), rise]
+            q = [0, s * (gap - 1.4), rise]
             rod(m, q, q, 1.3, "cyan" if t >= 1 else "lamp_amber")
     m.extra["fine"] = 0.5
     return m
@@ -442,7 +389,7 @@ def iris(k):
     return m
 
 
-MAKE = [("vx_gear_leg_%d", leg, LEG_F), ("vx_gear_clamp_%d", clamp, CLAMP_F), ("vx_fx_plume_%d", plume, PLUME_F),
+MAKE = [("vx_gear_clamp_%d", clamp, CLAMP_F), ("vx_fx_plume_%d", plume, PLUME_F),
         ("vx_fx_hover_%d", hover, HOVER_F), ("vx_fx_thrust_%d", lambda k: hover(k, False), HOVER_F), ("vx_fx_vent_%d", vent, VENT_F), ("vx_fx_wash_%d", wash, WASH_F),
         ("vx_fx_plasma_%d", plasma, PLASMA_F), ("vx_bd_slat_%d", slat, 4), ("vx_bd_gear_%d", cog, 4),
         ("vx_bd_beacon_%d", beacon, 9), ("vx_bd_iris_%d", iris, IRIS_F)]
