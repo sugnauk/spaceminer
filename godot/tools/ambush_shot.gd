@@ -39,6 +39,7 @@ func _process(_dt: float) -> bool:
 		if g.ui.get("front") != null and g.ui.front != null:
 			g.ui.front.visible = false
 		g.ui.menu = false
+		g.settings["ui_v192_card"] = true
 		g.S = g.new_state(true)
 		g.rebuild_all()
 		g.S.credits = 40000.0

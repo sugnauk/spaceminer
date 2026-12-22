@@ -406,6 +406,13 @@ func depart():
 		out.append({"wi": int(te.ev.wi), "s": o, "t": 1.4 + 0.5 * i})
 		i += 1
 
+## One ship (a trader you saved) turns away and jumps out after `t` seconds.
+func send_off(o: Dictionary, t: float):
+	o.parley = true
+	o.erase("scripted")
+	o.leave_a = ((o.p as Vector2) - (g.S.player as Vector2)).angle()
+	out.append({"wi": int(te.ev.wi), "s": o, "t": t})
+
 func step_out(dt: float):
 	for e in out.duplicate():
 		e.t = float(e.t) - dt
