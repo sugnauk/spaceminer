@@ -966,11 +966,12 @@ func raid_origin(wi: int, fac: String) -> Vector2:
 			return g.claims.centre(wi, k)
 	return g.claims.centre(wi, 6, float(g.rocks.ring(wi).w))
 
-## Urgent alerts stand apart from routine notices.
-func alert(text: String, col: Color, urgent := true):
+## Urgent alerts stand apart from routine notices. `big` is a shorter line for
+## the banner when the notice itself is long.
+func alert(text: String, col: Color, urgent := true, big := ""):
 	g.notify(("⚠ " if urgent else "") + text, col)
 	if urgent:
-		g.progress.show_banner(text.to_upper(), "Military alert", col, 4)
+		g.progress.show_banner((big if big != "" else text).to_upper(), "Military alert", col, 4)
 		g.S.stats["alerts"] = int(g.S.stats.get("alerts", 0)) + 1
 
 # ---------------------------------------------------------------- salvage

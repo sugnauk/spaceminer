@@ -32,6 +32,7 @@ const SATS := [1, 2, 3, 3, 4]         # satellites to mend or strip
 const SCAN_R := 230.0
 const SCAN_T := 3.5
 const SCAN_V := 190.0                 # slower than this beside a suspect
+const LEAVE_T := 14.0                 # s an honest ship takes to fly off
 const RUN_T := 50.0                   # s before a smuggler jumps out
 const WORK_R := 95.0
 const WORK_V := 70.0
@@ -237,6 +238,8 @@ func _patrol(o: Dictionary, wi: int, pos: Vector2, dt: float):
 	var scanning := false
 	for sp in o.spots:
 		if str(sp.st) in ["clean", "caught", "gone"]:
+			if str(sp.st) == "clean" and float(sp.t) > 0.0:
+				_wave_on(w, sp, dt)
 			continue
 		var s: Dictionary = g.combat.find(w, int(sp.ship))
 		if s.is_empty() or s.get("disabled", false):
@@ -268,15 +271,23 @@ func _patrol(o: Dictionary, wi: int, pos: Vector2, dt: float):
 		else:
 			g.jobs.fail(o, "every smuggler got away")
 
+## An honest ship flies on its way and is gone.
+func _wave_on(w: Dictionary, sp: Dictionary, dt: float):
+	var s: Dictionary = g.combat.find(w, int(sp.ship))
+	sp.t = float(sp.t) - dt
+	if s.is_empty() or s.get("disabled", false):
+		sp.t = 0.0
+		return
+	g.combat.fly(s, s.away, dt, 0.8)
+	if float(sp.t) <= 0.0:
+		w.warships.erase(s)
+
 ## The scanner has read a suspect's hold.
 func _read(o: Dictionary, wi: int, sp: Dictionary, s: Dictionary):
 	if not bool(sp.bad):
 		sp.st = "clean"
-		s.erase("sjob")
-		s.erase("cripple")
-		g.S.worlds[wi].warships.erase(s)
-		if not g.smoke:
-			g.fx_spark(s.p, COL, 1.0)
+		sp.t = LEAVE_T
+		s.away = (s.p as Vector2) + ((s.p as Vector2) - _middle(wi)).normalized() * 20000.0
 		_say("Papers in order. You wave them on", GOOD)
 		return
 	sp.st = "run"
@@ -289,7 +300,7 @@ func _read(o: Dictionary, wi: int, sp: Dictionary, s: Dictionary):
 		var e := _ship(o, "rust", "fighter", (s.p as Vector2) + Vector2.from_angle(TAU * i / 3.0) * 240.0, "pirate")
 		e.aggro = true
 		e.home = s.p
-	g.combat.alert("Contraband! It's running: cripple it before it jumps", HARD)
+	g.combat.alert("Contraband! It's running: cripple it before it jumps", HARD, true, "Contraband!")
 
 func _plunder(o: Dictionary, wi: int, pos: Vector2, dt: float):
 	var w: Dictionary = g.S.worlds[wi]
@@ -340,7 +351,7 @@ func _wake(o: Dictionary, why: String):
 			any = true
 	if any:
 		o.spotted = true
-		g.combat.alert(why, HARD)
+		g.combat.alert(why, HARD, true, "They've seen you")
 
 func _repair(o: Dictionary, wi: int, pos: Vector2, dt: float):
 	for sp in o.spots:
@@ -376,7 +387,7 @@ func _scavengers(o: Dictionary, sp: Dictionary):
 		var s := _ship(o, "rust", ["fighter", "fighter", "gunship", "corvette"][i % 4], (sp.p as Vector2) + Vector2.from_angle(a + i * 0.35) * 760.0, "pirate")
 		s.aggro = true
 		s.home = sp.p
-	g.combat.alert("Scavengers want that satellite: keep them off it", HARD)
+	g.combat.alert("Scavengers want that satellite: keep them off it", HARD, true, "Scavengers")
 
 func _steal(o: Dictionary, wi: int, pos: Vector2, dt: float):
 	var see: float = SPOT_R * (g.pilot.signature() if g.get("pilot") != null else 1.0)
