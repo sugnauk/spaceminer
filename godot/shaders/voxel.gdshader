@@ -22,7 +22,8 @@ render_mode unshaded;
 // Draw with the source region enlarged by a margin on every side (see
 // voxel.gd) so tall columns can project outside the footprint. Per draw, the
 // modulate colour carries: r = primary tint index / 255, g = secondary tint
-// index / 255 (or 1 = volume atlas), b = depth bound / 255, a = 1 - flash / 2.
+// index / 255 (or 1 = volume atlas, 0.9 = one worn by a person: r is then a
+// column of the wardrobe, wardrobe.gd), b = depth bound / 255, a = 1 - flash / 2.
 // Volume atlases use r % 64 >= livery_from (48) as a livery slot (see voxel_world.gd) and
 // r / 64 as the engine state (voxel.gd ENGINES_*: running, idle, off).
 // State 3 is energy (voxel.gd energy()): r % 64 is a slot on row 2 of the
@@ -30,7 +31,7 @@ render_mode unshaded;
 // hologram, and the flash channel is how much of the model has melted away.
 
 uniform sampler2D palette : filter_nearest;     // 256 x 2: colour; (emit/4, metal)
-uniform sampler2D tints : filter_nearest;       // 64 x 3: mineral colours; livery trim; energy colours
+uniform sampler2D tints : filter_nearest;       // 64 x 5: mineral colours; livery trim; energy colours; wardrobe (2 rows)
 uniform vec3 sun_dir = vec3(-0.55, -0.6, 0.58); // toward the sun; game axes (+y down)
 uniform vec3 sun_col : source_color = vec3(1.0, 0.945, 0.84);   // #FFF1D6, shared with the planet
 uniform float sun_power = 1.35;
@@ -196,7 +197,8 @@ void fragment() {
 	ivec2 tsize = textureSize(TEXTURE, 0);
 	float flash = (1.0 - vcol.a) * 2.0;
 	float zmax = max(vcol.b * 255.0, 1.0);
-	bool atlas = vcol.g > 0.998;
+	bool atlas = vcol.g > 0.8;
+	bool person = atlas && vcol.g < 0.98;
 	float cutz = 1e6;
 	if (vcol.a < 0.495) {
 		cutz = floor(vcol.a / 0.49 * zmax + 0.5);
@@ -460,7 +462,10 @@ void fragment() {
 		int eng = atlas ? li / 64 : 0;         // engine state: 0 running, 1 idle, 2 off
 		if (atlas) li = li % 64;
 		// (and gas and dust, 167 and 168: art/voxel/pipeline/docking.py)
-		if (atlas && li >= livery_from && (mat == 3 || mat == 4 || mat == 167 || mat == 168))
+		if (person) {
+			if (mat == 3 || mat == 4)
+				albedo = texelFetch(tints, ivec2(li, mat == 4 ? 4 : 3), 0).rgb;
+		} else if (atlas && li >= livery_from && (mat == 3 || mat == 4 || mat == 167 || mat == 168))
 			albedo = texelFetch(tints, ivec2(li, mat == 4 || mat == 168 ? 1 : 0), 0).rgb;
 		// engine glows (engine, engine_rim, engine_hot, engine_ring, engine_halo,
 		// and the faction halo / ring pairs 108..113)

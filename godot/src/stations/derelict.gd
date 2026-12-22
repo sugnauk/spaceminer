@@ -59,6 +59,7 @@ const SiteBeam := preload("res://src/stations/site_beam.gd")
 const Blasts := preload("res://src/art/blasts.gd")
 const Acts := preload("res://src/onfoot/acts.gd")
 const CargoFx := preload("res://src/art/cargo_fx.gd")
+const Folk := preload("res://src/onfoot/folk.gd")
 const SiteFinale := preload("res://src/stations/site_finale.gd")
 const SiteDepth := preload("res://src/stations/site_depth.gd")
 
@@ -682,7 +683,7 @@ func build():
 			solids.append(Rect2(gp - Vector2(16, 10), Vector2(32, 20)))
 		"rescue":
 			objective = {"kind": "rescue", "p": gp, "done": false, "taken": false}
-			crew = {"p": gp, "following": false, "face": 0.0, "walk": 0.0}
+			crew = {"p": gp, "following": false, "face": 0.0, "walk": 0.0, "folk": Folk.make("pilot", int(mission.seed))}
 		"bounty":
 			objective = {"kind": "bounty", "p": gp, "done": false, "taken": false}
 			var b := spawn_enemy(gp, goal_room, "")
@@ -712,6 +713,7 @@ func build():
 				hr.append(pool2.pop_at(rng.randi() % pool2.size()))
 			for k in range(hr.size()):
 				hostages.append({"p": clear_spot(room_centre(int(hr[k])) + Vector2(-T, T * 0.5)), "following": false, "face": 0.0, "walk": 0.0, "moving": false,
+					"folk": Folk.make(["clerk", "jacket", "engineer", "flannel", "medic", "hoodie"][(int(mission.seed) + k) % 6], int(mission.seed) + k),
 					"name": HOSTAGE_NAMES[(int(mission.seed) + k) % HOSTAGE_NAMES.size()]})
 			objective = {"kind": "hostage", "p": gp, "done": false, "taken": false}
 		"assassin":
@@ -730,7 +732,7 @@ func build():
 					pod_r = i
 			pod_p = room_centre(pod_r)
 		"escort":
-			vip = {"p": clear_spot(player.p + Vector2(T * 0.6, 0)), "hp": VIP_HP + 15.0 * tier, "max_hp": VIP_HP + 15.0 * tier, "face": 0.0, "walk": 0.0, "moving": false, "dead": false, "name": "the engineer"}
+			vip = {"p": clear_spot(player.p + Vector2(T * 0.6, 0)), "hp": VIP_HP + 15.0 * tier, "max_hp": VIP_HP + 15.0 * tier, "face": 0.0, "walk": 0.0, "moving": false, "dead": false, "name": "the engineer", "folk": Folk.make("engineer", int(mission.seed))}
 			objective = {"kind": "escort", "p": gp, "done": false, "taken": false, "failed": false, "stage": "lead", "work": 0.0, "need": 10.0 + 2.0 * tier}
 		_:
 			objective = {"kind": "clear", "p": gp, "done": false, "taken": false}
@@ -746,7 +748,7 @@ func spawn_allies():
 		if blocked(p, 6.0):
 			p = player.p
 		allies.append({"name": str(c.name), "p": p, "hp": g.roles.SQUAD_HP, "max_hp": g.roles.SQUAD_HP, "face": -PI * 0.5, "walk": 0.0,
-			"moving": false, "cool": rng.randf_range(0.2, 0.8), "to": p, "down": false, "slot": i})
+			"moving": false, "cool": rng.randf_range(0.2, 0.8), "to": p, "down": false, "slot": i, "folk": Folk.armed("pilot", hash(str(c.name)))})
 		i += 1
 
 ## role: "" a plain trooper, "heavy", "sniper", "drone", or "?" to roll

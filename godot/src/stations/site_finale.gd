@@ -139,7 +139,7 @@ static func spawn_marines(s):
 		var p: Vector2 = s.clear_spot(s.exit_p + Vector2(-36.0 + 36.0 * i, -T * 1.4))
 		var hp: float = s.g.roles.SQUAD_HP * 1.6
 		s.allies.append({"name": MARINES[i], "p": p, "hp": hp, "max_hp": hp, "face": -PI * 0.5, "walk": 0.0, "moving": false, "cool": 0.3 + 0.2 * i,
-			"to": p, "down": false, "slot": s.allies.size(), "marine": true})
+			"to": p, "down": false, "slot": s.allies.size(), "marine": true, "folk": s.Folk.armed("officer", i + 7, 6)})
 
 # -------------------------------------------------------------------- step
 

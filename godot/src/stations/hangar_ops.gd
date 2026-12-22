@@ -19,6 +19,7 @@ extends RefCounted
 ##
 ## Station and home hangars only (not moored outside, not aboard).
 
+const Folk := preload("res://src/onfoot/folk.gd")
 const Char := preload("res://src/stations/char_panels.gd")
 const Kiosk := preload("res://src/ui/kiosk.gd")
 const Style := preload("res://src/ui/ui_style.gd")
@@ -362,7 +363,14 @@ func draw(v, t: float):
 		if float(c.t) < 0.0 or not room.visible_at(c.p, 30.0):
 			continue
 		var working: bool = bool(c.get("at_work", false))
-		Gait.crew(v, c.p, float(c.face), room.tint(room.SLOT), room.floor_z(c.p), (c.p as Vector2).y + 0.1, float(c.walk), bool(c.get("moving", false)))
+		var who := Folk.of(c, "dockhand" if str(c.job) == "rearm" else "engineer", int(c.p.x) + int(float(c.t) * -10.0))
+		var beat := int(t * 6.0) % 2
+		var act := ""
+		if working:
+			act = {"repair": "act:work%d:kneel:low_torch_%d" % [beat, beat], "check": "act:slate%d:idle" % (int(t * 2.0) % 2)}.get(str(c.job), "act:type%d:idle" % beat)
+		elif str(c.job) == "rearm" and int(c.get("leg", 0)) < 2:
+			act = "act:carry:idle"         # the crate goes out to the ship and stays there
+		Gait.crew(v, c.p, float(c.face), Color(0, 0, 0, 1), room.floor_z(c.p), (c.p as Vector2).y + 0.1, float(c.walk), bool(c.get("moving", false)), act, who)
 		if working:
 			var hand: Vector2 = (c.p as Vector2) + Vector2.from_angle(float(c.face)) * 7.0
 			match str(c.job):
@@ -376,8 +384,7 @@ func draw(v, t: float):
 	for p in pilots:
 		if not room.visible_at(p.p, 30.0):
 			continue
-		var mdl: String = room.frame("vx_chr_player", float(p.walk), true)
-		v.put(mdl, p.p, float(p.face), 1.0, room.tint(room.SLOT), room.floor_z(p.p) + room.bounce(float(p.walk), true), (p.p as Vector2).y + 0.1)
+		Folk.draw(v, Folk.of(p, "pilot", int(p.p.x) + int(p.board)), p.p, float(p.face), room.floor_z(p.p), (p.p as Vector2).y + 0.1, float(p.walk), true)
 	if term_p != Vector2.INF and room.visible_at(term_p, 60.0):
 		v.add_light(term_p + Vector2(0, 6), 14.0, 26.0, Color(0.45, 0.95, 1.0), 0.55 + (0.25 * sin(t * 4.0) if busy() else 0.0))
 

@@ -2,7 +2,7 @@ extends SceneTree
 ## Dev tool: several screenshots of one station in one run, much quicker
 ## than station_shot.gd once each.
 ##   xvfb-run godot --path godot -s res://tools/station_tour.gd -- out_dir SYSTEM_KEY floor:x:y [floor:x:y ...]
-## x and y are tiles on that floor. Add "bench" to print frame times too.
+## x and y are tiles on that floor; floor:busy stands you in its thickest crowd. Add "bench" to print frame times too.
 
 var game: Node
 var frame := 0
@@ -23,11 +23,23 @@ func _initialize():
 			bench = true
 		else:
 			var q := a.split(":")
-			stops.append([int(q[0]), float(q[1]), float(q[2])])
+			stops.append([int(q[0]), -1.0, -1.0] if q[1] == "busy" else [int(q[0]), float(q[1]), float(q[2])])
 	root.size = Vector2i(320, 180)      # small until the first stop: docking is slow to draw
 	var main: Node = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	game = main if main.get("S") != null else main.get_child(0)
+
+## The spot with the most people round it on this floor.
+func busiest(room) -> Vector2:
+	var here: Array = room.crowd.npcs.filter(func(n): return int(n.fl) == int(room.fl))
+	var best := Vector2.ZERO
+	var most := -1
+	for a in here:
+		var k := here.filter(func(b): return absf(b.p.x - a.p.x) < 150.0 and absf(b.p.y - a.p.y) < 80.0).size()
+		if k > most:
+			most = k
+			best = a.p
+	return best + Vector2(0, 14)
 
 func _process(_dt: float) -> bool:
 	frame += 1
@@ -74,6 +86,6 @@ func _process(_dt: float) -> bool:
 	var n: Array = stops[at]
 	if n[0] != room.fl:
 		room.enter_floor(n[0])
-	room.player.p = room.at(n[0], n[1], n[2])
+	room.player.p = room.at(n[0], n[1], n[2]) if n[1] >= 0.0 else busiest(room)
 	room.cam = room.player.p
 	return false

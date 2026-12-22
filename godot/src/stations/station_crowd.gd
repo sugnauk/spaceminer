@@ -22,6 +22,7 @@ const CHAT_GAP := 14.0          # how far apart two people talk
 const CHAT_FAR := 260.0         # how far someone will cross the floor for a word
 const SHARE_TABLE := 0.6        # how often someone picks a seat across from company
 const GLIMMER := "vx_or_glimmer"   # an Oruun's companion floats beside them
+const Folk := preload("res://src/onfoot/folk.gd")
 const BOTS := ["vx_bot_glim", "vx_bot_tink", "vx_bot_rollo"]
 const TORSOS := ["", "", "jacket", "coat", "hoodie", "light", "jacket", "medium"]
 const HAIRS := ["buzz", "crop", "mohawk", "long", "bun", "braids", ""]
@@ -116,11 +117,23 @@ func make_npc(f: int) -> Dictionary:
 		look = Oruun.worker(style, or_rng, room.HALL_SLOT) if style in ["guard", "crew"] else Oruun.passer(or_rng, cloth, share > 0.5)
 		style = "oruun"
 		bot = GLIMMER if not look.has("job") and or_rng.randf() < 0.14 else ""
-	return {"id": npcs.size(), "p": Vector2.ZERO, "fl": f, "path": [], "state": "idle", "t": 0.0, "spot": {}, "q": {}, "qi": -1,
+	return {"id": npcs.size(), "folk": _folk(style), "p": Vector2.ZERO, "fl": f, "path": [], "state": "idle", "t": 0.0, "spot": {}, "q": {}, "qi": -1,
 		"face": rng.randf() * TAU, "walk": rng.randf() * 10.0, "speed": rng.randf_range(34.0, 54.0) * (1.15 if style == "guard" else 1.0),
 		"lofs": rng.randf_range(-14.0, 14.0), "style": style, "look": look, "lane": 1, "moving": false, "vis": false,
 		"bot": bot, "bot_p": Vector2.ZERO, "slot": room.HALL_SLOT,
 		"v": Vector2.ZERO, "sep": Vector2.ZERO, "pause": 0.0, "gaze": 0.0, "home": Vector2.INF, "pace": rng.randf() * TAU}
+
+## Who they are (folk.gd): seeded by their number, so the crowd's own dice
+## roll as they always did.
+func _folk(style: String) -> Dictionary:
+	var k := npcs.size()
+	var job := "town"
+	match style:
+		"guard":
+			job = "officer"
+		"crew":
+			job = ["dockhand", "engineer", "dockhand", "pilot", "medic", "engineer"][k % 6]
+	return Folk.make(job, rng.seed % 100003 + k * 31)
 
 ## Put someone somewhere to begin with: mostly already busy at a spot, the
 ## rest out on the lanes about to head somewhere.
@@ -822,29 +835,14 @@ func draw(v, f: int):
 		var bz: float = z + (room.bounce(n.walk, true) if mv else nod(n))
 		var face: float = n.face
 		match str(n.style):
-			"guard":
+			"guard" when int(n.id) % 5 < 2:      # some in full armour, the rest in uniform
 				v.put(room.frame("vx_chr_guard", n.walk, mv), p, face, 1.0, room.tint(room.HALL_SLOT), bz, order)
-			"crew":
-				Gait.crew(v, p, face, room.tint(int(n.look.suit)), z, order, float(n.walk), mv)
 			"oruun":
 				Oruun.put(v, n.look, Oruun.pose(float(n.walk), mv, sit), p, face, bz, order, SIT_DROP)
+			"human" when str(n.look.helmet) != "":
+				_draw_suited(v, n, p, face, bz, order, mv, sit)
 			_:
-				var lk: Dictionary = n.look
-				var pose := "idle"
-				if sit and v.has_sprite("vx_chr_body_sit"):
-					pose = "sit"
-				elif mv:
-					pose = Gait.pose(float(n.walk), true)
-				var hz: float = bz - (SIT_DROP if pose == "sit" else 0.0)
-				v.put("vx_chr_body_" + pose, p, face, 1.0, room.tint(int(lk.suit)), bz, order)
-				if str(lk.torso) != "":
-					v.put("vx_chr_torso_" + str(lk.torso), p, face, 1.0, room.tint(int(lk.torso_col)), hz, order + 0.001)
-					Personal.put_arms(v, str(lk.torso), pose, p, face, room.tint(int(lk.torso_col)), bz, order + 0.0012)
-				v.put("vx_chr_head_" + str(lk.head), p, face, 1.0, room.tint(int(lk.skin)), hz, order + 0.002)
-				if str(lk.helmet) != "":
-					v.put("vx_chr_helmet_" + str(lk.helmet), p, face, 1.0, room.tint(int(lk.torso_col)), hz, order + 0.003)
-				elif str(lk.hair) != "":
-					v.put("vx_chr_hair_" + str(lk.hair), p, face, 1.0, room.tint(int(lk.hair_col)), hz, order + 0.003)
+				Folk.draw(v, n.folk, p, face, z if mv else z + nod(n), order, float(n.walk), mv, _hands(n, mv), "sit" if sit else "", _gaze(n, mv))
 		if str(n.bot) != "":
 			var bp: Vector2 = n.bot_p
 			if str(n.bot) == GLIMMER:
@@ -852,3 +850,47 @@ func draw(v, f: int):
 				continue
 			var hov := 5.0 + sin(float(n.pace) + bp.x * 0.05) if str(n.bot) == "vx_bot_glim" else 0.0
 			v.put(room.g.machines.bot_pose(str(n.bot), "walk" if mv else "", float(room.g.time) + float(n.pace), float(n.get("bot_gone", 0.0))), bp, (p - bp).angle(), 0.55, Color(0, 0, 0, 1), room.floor_z(bp) + hov, room.char_order(bp))
+
+## What someone's hands are doing: their spot or queue, who they are talking
+## to (n.talk), or what they carry about.
+func _hands(n: Dictionary, mv: bool) -> String:
+	var who: Dictionary = n.folk
+	if mv:
+		var r := Folk.dice(who, 1)
+		if str(n.style) == "crew":
+			return "carry" if r < 0.3 else ("slate0" if r < 0.45 else "")
+		return "drink0" if r < 0.08 else ("slate0" if r < 0.16 else "")
+	if n.get("talk") != null:
+		return Folk.doing(who, "talk", room.t)
+	if str(n.style) == "guard":
+		return Folk.doing(who, "guard", room.t)
+	if str(n.state) == "act":
+		if not n.q.is_empty():
+			return Folk.doing(who, "talk" if int(n.qi) == 0 else "queue", room.t)
+		if not n.spot.is_empty():
+			return Folk.doing(who, str(n.spot.kind), room.t)
+	return Folk.doing(who, "idle", room.t)
+
+## Where they look: at you for a moment as you come by, else about them.
+func _gaze(n: Dictionary, mv: bool) -> float:
+	var g0 := Folk.glance(n.folk, room.t) * (0.5 if mv else 1.0)
+	if n.get("talk") != null:
+		return g0 * 0.3
+	var d := (room.player.p as Vector2).distance_to(n.p)
+	if d > 52.0 or Folk.dice(n.folk, 2) > 0.7:
+		return g0
+	return lerpf(g0, Folk.toward(n.p, float(n.face), room.player.p), clampf((52.0 - d) / 16.0, 0.0, 1.0))
+
+## Sealed up for space: a helmet and a suit over the flight suit, in the
+## station's colours.
+func _draw_suited(v, n: Dictionary, p: Vector2, face: float, bz: float, order: float, mv: bool, sit: bool):
+	var lk: Dictionary = n.look
+	var pose := "sit" if sit else (Gait.pose(float(n.walk), true) if mv else "idle")
+	var hz: float = bz - (SIT_DROP if sit else 0.0)
+	var tn: Color = room.tint(int(lk.torso_col))
+	v.put("vx_chr_body_" + pose, p, face, 1.0, room.tint(int(lk.suit)), bz, order)
+	if str(lk.torso) != "":
+		v.put("vx_chr_torso_" + str(lk.torso), p, face, 1.0, tn, hz, order + 0.001)
+		Personal.put_arms(v, str(lk.torso), pose, p, face, tn, bz, order + 0.0012)
+	v.put("vx_chr_head_" + str(lk.head), p, face, 1.0, room.tint(int(lk.skin)), hz, order + 0.002)
+	v.put("vx_chr_helmet_" + str(lk.helmet), p, face, 1.0, tn, hz, order + 0.003)

@@ -49,6 +49,7 @@ const Showroom := preload("res://src/stations/showroom.gd")
 const HallDepth := preload("res://src/stations/hall_depth.gd")
 const Oruun := preload("res://src/stations/oruun.gd")
 const OruunQuarter := preload("res://src/stations/oruun_quarter.gd")
+const Folk := preload("res://src/onfoot/folk.gd")
 
 const T := 24.0                 # tile size (wu)
 const V := 1.5                  # wu per voxel
@@ -1274,15 +1275,12 @@ func step_keeper(k: Dictionary, dt: float):
 		_:
 			k.state = "point" if inside and near is Dictionary and near.has("zone") and near.zone == k.zone else "idle"
 
-func keeper_frame(k: Dictionary) -> String:
-	match str(k.state):
-		"wave":
-			return "vx_chr_keeper_wave" + str(int(k.st * 5.0) % 2)
-		"bow":
-			return "vx_chr_keeper_bow"
-		"point":
-			return "vx_chr_keeper_point"
-	return "vx_chr_keeper_idle" + str(int((t + k.p.x * 0.01) * 1.4) % 2)
+## Who keeps this shop (folk.gd), dressed for the job in the sector's colour.
+func keeper_who(k: Dictionary) -> Dictionary:
+	if not k.has("folk"):
+		var z: Dictionary = Items.ZONES[k.zone]
+		k["folk"] = Folk.make(Folk.keeper_job(str(z.id)), int(opts.get("wi", 0)) * 97 + int(k.p.x), Folk.near(Items.SECTORS[int(z.sector)].livery))
+	return k.folk
 
 ## The nearest lift on your floor.
 func nearest_lift() -> Vector2:
@@ -1621,7 +1619,8 @@ func draw_room(v):
 		if k.has("oruun"):
 			OruunQuarter.draw_keeper(self, v, k)
 		else:
-			v.put(keeper_frame(k), k.p, k.face, 1.0, tint(ZONE_SLOT + int(Items.ZONES[k.zone].sector)), float(k.z), k.p.y + 0.1)
+			keeper_who(k)
+			Folk.keeper(v, k, float(k.z), k.p.y + 0.1, t, player.p)
 	crowd.draw(v, fl)
 	depth.draw_drones(v)
 	if buddy != null:

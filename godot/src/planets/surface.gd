@@ -385,7 +385,9 @@ func _traffic_draw(v):
 	for kp in keepers:
 		var p2: Vector2 = kp.p
 		if visible_at(p2, 30.0):
-			v.put("vx_chr_keeper_idle" + str(int((t + p2.x * 0.01) * 1.4) % 2), p2, PI * 0.5, 1.0, Color(0, 0, 0, 1), ground_lift(p2), p2.y)
+			if not kp.has("folk"):
+				kp["folk"] = Folk.make(Folk.keeper_job(str(ShopItems.ZONES[int(kp.zone)].id)) if kp.has("zone") else "vendor", int(p2.x + p2.y))
+			Folk.keeper(v, kp, ground_lift(p2), p2.y, t, player.p)
 
 ## v0.94 which part of a capital city the scene opens on: the district the
 ## mag-train brought you to, else the one a dev or Sales Hall spot is in,
@@ -630,13 +632,15 @@ func generate():
 		salvage_pts.append(d)
 	for c in map.crates:
 		crates.append({"p": c.p, "rare": c.rare, "open": false})
+	var town: bool = map.has("keepers")       # a capital city, not an outpost
 	for p in map.npcs:
 		var nd := {"p": p, "to": p, "face": rng.randf() * TAU, "walk": 0.0, "wait": rng.randf_range(0.0, 3.0), "moving": false,
-			"model": "vx_chr_guard" if npcs.size() % 2 == 0 else "vx_chr_crew"}
+			"model": "vx_chr_guard" if npcs.size() % 4 == 0 and not town else "folk"}
+		var nk := npcs.size()
+		nd["folk"] = Folk.make(("officer" if nk % 8 == 3 else "town") if town else ["officer", "engineer", "dockhand", "flannel", "medic", "engineer"][nk % 6], int(site.seed) % 100003 + nk * 31)
 		for z in map.get("npc_zones", []):
 			if (z as Rect2).grow(4.0).has_point(p):
 				nd.zone = z
-				nd.model = "vx_chr_guard" if npcs.size() % 4 == 0 else "vx_chr_crew"
 				break
 		npcs.append(nd)
 	_showcase()
@@ -1667,8 +1671,12 @@ func draw_room(v):
 	for n in npcs:
 		if visible_at(n.p, 30.0):
 			var base := str(n.model)
-			if base == "vx_chr_crew":
-				Gait.crew(v, n.p, n.face, Color(0, 0, 0, 1), ground_lift(n.p), n.p.y + 0.1, float(n.walk), n.moving)
+			if base == "folk":
+				var near_you: bool = player.p.distance_to(n.p) < 46.0
+				var r := Folk.dice(n.folk, 1)
+				var arms := ("drink0" if r < 0.1 else ("slate0" if r < 0.2 else ("carry" if r < 0.28 else ""))) if n.moving else Folk.doing(n.folk, "idle", t)
+				var turn := Folk.toward(n.p, float(n.face), player.p) if near_you else Folk.glance(n.folk, t) * (0.5 if n.moving else 1.0)
+				Folk.draw(v, n.folk, n.p, n.face, ground_lift(n.p), n.p.y + 0.1, float(n.walk), n.moving, arms, "", turn)
 				continue
 			var nm2 := Gait.frame(base, float(n.walk), true, v) if n.moving else base + "_idle"
 			v.put(nm2, n.p, n.face, 1.0, Color(0, 0, 0, 1), ground_lift(n.p), n.p.y + 0.1)

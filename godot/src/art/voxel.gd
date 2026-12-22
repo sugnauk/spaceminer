@@ -5,6 +5,7 @@ extends Node2D
 ## art/voxel (godot/assets/voxel/<name>.png + .json).
 
 const SHADER := preload("res://shaders/voxel.gdshader")
+const Wardrobe := preload("res://src/art/wardrobe.gd")
 const VOXEL := 1.5
 const DIR := "res://assets/voxel/"
 const MAX_LIGHTS := 12
@@ -85,11 +86,13 @@ func _init(game = null):
 	material.set_shader_parameter("palette", load(DIR + "palette.png"))
 	# row 0: mineral colours and livery main colours; row 1: livery trim
 	# (the orange2 stripes; a darker shade of row 0 unless set_tint says);
-	# row 2: energy colours, with their heat in alpha (energy())
-	tints_img = Image.create(64, 3, false, Image.FORMAT_RGBA8)
+	# row 2: energy colours, with their heat in alpha (energy());
+	# rows 3 and 4: what people wear and their skin (wardrobe.gd)
+	tints_img = Image.create(64, 5, false, Image.FORMAT_RGBA8)
 	tints_img.fill(Color(0.9, 0.6, 0.2))
 	for i in range(64):
 		tints_img.set_pixel(i, 1, Color(0.9 * 0.74, 0.6 * 0.74, 0.2 * 0.74))
+	Wardrobe.fill(tints_img)
 	if g != null and g.db != null:
 		for i in range(mini(64, g.db.res_count)):
 			tints_img.set_pixel(i, 0, Color(g.db.res(i).color))
@@ -162,7 +165,10 @@ func put(name: String, pos: Vector2, angle: float, scale := 1.0, tint := Color(0
 	lift += float(s.get("base", 0)) * VOXEL * scale      # cropped model: its lowest slice is this high (heads.py)
 	var atlas: bool = s.get("volume_atlas", false)
 	if atlas:
-		tint.g = 1.0              # tells the shader the texture is a volume atlas
+		# tells the shader the texture is a volume atlas (and whether r is a
+		# wardrobe column)
+		if absf(tint.g - Wardrobe.WORN) > 0.01:
+			tint.g = 1.0
 	put_tex(s.tex, pos, angle, scale, tint, float(s.get("depth", 32)), lift, order, float(s.w) if atlas else -1.0, s.get("disc"))
 
 func put_tex(t: Texture2D, pos: Vector2, angle: float, scale := 1.0, tint := Color(0, 0, 0, 1), zmax := 32.0, lift := 0.0, order = null, map_w := -1.0, disc = null):
