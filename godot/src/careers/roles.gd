@@ -272,7 +272,7 @@ func step_rescues(docked: bool):
 			g.earn(pay)
 			st().rescued = int(st().rescued) + int(r.n)
 			st().rescue_pay = float(st().rescue_pay) + pay
-			g.bus.emit_event("contract", {"id": "rescue:%d" % int(r.id), "kind": "rescue", "state": "done", "pay": pay})
+			g.bus.emit_event("contract", {"id": "rescue:%d" % int(r.id), "kind": "rescue", "state": "done", "pay": pay, "grade": tier_of(r)})
 			g.notify("Survivors delivered: +%s CR%s" % [g.fmt(pay), " (med bay bonus)" if pay > float(r.pay) else ""], Color("#8fe07a"))
 
 func _on_destroyed(info: Dictionary):

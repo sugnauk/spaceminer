@@ -2716,50 +2716,50 @@
   {
    "key": "laser",
    "name": "Beam focusing",
-   "desc": "+30% mining damage and +15% ship gun damage per level.",
-   "base": 60,
-   "grow": 1.7,
-   "max": 15
+   "desc": "+30% mining damage per mark.",
+   "ship": 1,
+   "max": 5
   },
   {
    "key": "engine",
    "name": "Thruster tuning",
-   "desc": "+9% thrust and top speed per level.",
-   "base": 80,
-   "grow": 1.6,
-   "max": 10
+   "desc": "+6% thrust and top speed per mark.",
+   "ship": 1,
+   "max": 5
   },
   {
    "key": "cargo",
    "name": "Cargo compression",
-   "desc": "+18 cargo capacity per level.",
-   "base": 55,
-   "grow": 1.6,
-   "max": 12
+   "desc": "+15% of this ship's own hold per mark.",
+   "ship": 1,
+   "max": 5
   },
   {
    "key": "tractor",
    "name": "Tractor emitters",
-   "desc": "+24 tractor reach and +15% pull throughput.",
-   "base": 100,
-   "grow": 1.65,
-   "max": 10
+   "desc": "+24 tractor reach and +15% pull per mark.",
+   "ship": 1,
+   "max": 5
   },
   {
    "key": "range",
    "name": "Beam optics",
-   "desc": "+24 mining range per level. Ship guns keep their own range.",
-   "base": 100,
-   "grow": 1.65,
-   "max": 10
+   "desc": "+24 mining range per mark. Ship guns keep their own range.",
+   "ship": 1,
+   "max": 5
   },
   {
    "key": "refine",
    "name": "Sales network",
-   "desc": "+8% sale revenue per level, fleet-wide.",
-   "base": 240,
-   "grow": 1.85,
-   "max": 12
+   "desc": "+4% sale revenue per level, for the whole company.",
+   "cost": [
+    5000,
+    15000,
+    40000,
+    90000,
+    150000
+   ],
+   "max": 5
   },
   {
    "key": "droneTech",
@@ -2780,12 +2780,75 @@
   {
    "key": "fuel",
    "name": "Fuel tanks",
-   "desc": "+40% fuel capacity per level. Refuel free at the station.",
-   "base": 70,
-   "grow": 1.6,
-   "max": 10
+   "desc": "+20% fuel capacity per mark. Refuel free at the station.",
+   "ship": 1,
+   "max": 5
+  },
+  {
+   "key": "guns",
+   "name": "Gun calibration",
+   "desc": "+10% damage from this ship's guns and turrets per mark.",
+   "ship": 1,
+   "max": 5
   }
  ],
+ "UP_PRICE": {
+  "S": [
+   1000,
+   2000,
+   4000,
+   7000,
+   11000
+  ],
+  "M": [
+   5000,
+   10000,
+   20000,
+   35000,
+   55000
+  ],
+  "L": [
+   15000,
+   30000,
+   60000,
+   105000,
+   165000
+  ],
+  "XL": [
+   40000,
+   80000,
+   160000,
+   280000,
+   440000
+  ],
+  "X": [
+   40000,
+   80000,
+   160000,
+   280000,
+   440000
+  ]
+ },
+ "UP_MATS": [
+  {},
+  {},
+  {
+   "32": 8
+  },
+  {
+   "33": 6
+  },
+  {
+   "35": 6
+  }
+ ],
+ "UP_MAT_SCALE": {
+  "S": 1,
+  "M": 2,
+  "L": 3,
+  "XL": 5,
+  "X": 6
+ },
  "EQUIPMENT": {
   "weapon": [
    {
@@ -2806,7 +2869,7 @@
     "range": 95,
     "energy": 8,
     "heat": 13,
-    "cost": 1000,
+    "cost": 2500,
     "mass": 4,
     "desc": "Short range, very high output, +40% versus large rocks. Runs hot."
    },
@@ -2817,7 +2880,7 @@
     "range": 210,
     "energy": 14,
     "heat": 6,
-    "cost": 2300,
+    "cost": 5750,
     "mass": 5,
     "desc": "Fires sticky charges that detonate after 1s, damaging every rock nearby. Best on clusters and fragments."
    },
@@ -2828,7 +2891,7 @@
     "range": 245,
     "energy": 16,
     "heat": 12,
-    "cost": 9000,
+    "cost": 22500,
     "mass": 6,
     "sold": "vharr",
     "mats": {
@@ -2843,7 +2906,7 @@
     "range": 175,
     "energy": 3.5,
     "heat": 4,
-    "cost": 700,
+    "cost": 1750,
     "mass": 2,
     "desc": "Rapid pulses. Each pulse may crack a weak point for double damage."
    },
@@ -2854,7 +2917,7 @@
     "range": 300,
     "energy": 7,
     "heat": 6,
-    "cost": 2800,
+    "cost": 7000,
     "mass": 4,
     "mats": {
      "32": 8
@@ -2868,7 +2931,7 @@
     "range": 160,
     "energy": 9,
     "heat": 8,
-    "cost": 4400,
+    "cost": 11000,
     "mass": 4,
     "mats": {
      "34": 10
@@ -2882,7 +2945,7 @@
     "range": 135,
     "energy": 15,
     "heat": 11,
-    "cost": 7200,
+    "cost": 18000,
     "mass": 8,
     "sold": "capital",
     "mats": {
@@ -2897,7 +2960,7 @@
     "range": 185,
     "energy": 7,
     "heat": 6,
-    "cost": 5200,
+    "cost": 13000,
     "mass": 5,
     "mats": {
      "33": 4,
@@ -2982,7 +3045,7 @@
     "turn": 1.1,
     "energy": 2,
     "mass": 3,
-    "cost": 700,
+    "cost": 1750,
     "desc": "Stronger acceleration."
    },
    {
@@ -2992,7 +3055,7 @@
     "turn": 1.0,
     "energy": 4,
     "mass": 4,
-    "cost": 3600,
+    "cost": 9000,
     "desc": "High top speed, hungry for power."
    },
    {
@@ -3002,7 +3065,7 @@
     "turn": 1.8,
     "energy": 2,
     "mass": 3,
-    "cost": 2150,
+    "cost": 5400,
     "desc": "Gimballed nozzles: superb turning and braking."
    },
    {
@@ -3012,7 +3075,7 @@
     "turn": 0.9,
     "energy": 5,
     "mass": 9,
-    "cost": 18000,
+    "cost": 45000,
     "sold": "concord",
     "mats": {
      "38": 2,
@@ -3027,7 +3090,7 @@
     "turn": 1.1,
     "energy": 2,
     "mass": 4,
-    "cost": 4800,
+    "cost": 12000,
     "sold": "capital",
     "mats": {
      "45": 6
@@ -3076,43 +3139,43 @@
     "cap": 40,
     "mass": 2,
     "energy": 1,
-    "cost": 900,
-    "desc": "+40 capacity."
+    "cost": 2250,
+    "desc": "+40 capacity, at most the ship's own hold again."
    },
    {
     "name": "Quantum hold",
     "cap": 140,
     "mass": 2,
     "energy": 3,
-    "cost": 4800,
-    "desc": "+140 capacity with little mass."
+    "cost": 12000,
+    "desc": "+140 capacity with little mass, at most the ship's own hold again."
    },
    {
     "name": "Bulk container racks",
     "cap": 220,
     "mass": 10,
     "energy": 0,
-    "cost": 3200,
+    "cost": 8000,
     "mats": {
      "33": 4
     },
-    "desc": "+220 capacity, very heavy."
+    "desc": "+220 capacity, at most the ship's own hold again. Very heavy."
    },
    {
     "name": "Ore compactor",
     "cap": 90,
     "mass": 3,
     "energy": 2,
-    "cost": 2200,
-    "desc": "+90 capacity; cargo weighs half as much."
+    "cost": 5500,
+    "desc": "+90 capacity, at most the ship's own hold again; cargo weighs half as much."
    },
    {
     "name": "Shielded hold",
     "cap": 60,
     "mass": 3,
     "energy": 1,
-    "cost": 3800,
-    "desc": "+60 capacity; uncommon and better minerals sell for +10%."
+    "cost": 9500,
+    "desc": "+60 capacity, at most the ship's own hold again; uncommon and better minerals sell for +10%."
    },
    {
     "name": "Dimensional hold",
@@ -3125,7 +3188,7 @@
      "42": 1
     },
     "craft": 1,
-    "desc": "+520 capacity folded into subspace."
+    "desc": "+520 capacity folded into subspace, at most the ship's own hold again."
    },
    {
     "name": "Titanium cargo pod",
@@ -3153,7 +3216,7 @@
     "capacitor": 90,
     "heat": 0,
     "mass": 4,
-    "cost": 1550,
+    "cost": 3900,
     "desc": "Reliable output for mid-sized ships."
    },
    {
@@ -3162,7 +3225,7 @@
     "capacitor": 140,
     "heat": 1,
     "mass": 4,
-    "cost": 6000,
+    "cost": 15000,
     "desc": "High output."
    },
    {
@@ -3171,7 +3234,7 @@
     "capacitor": 100,
     "heat": 5,
     "mass": 8,
-    "cost": 15500,
+    "cost": 38750,
     "sold": "concord",
     "mats": {
      "22": 10,
@@ -3186,7 +3249,7 @@
     "capacitor": 420,
     "heat": 0,
     "mass": 5,
-    "cost": 5200,
+    "cost": 13000,
     "mats": {
      "34": 12
     },
@@ -3250,7 +3313,7 @@
     "labels": 1,
     "energy": 1,
     "mass": 1,
-    "cost": 1300,
+    "cost": 3250,
     "desc": "Labels rocks with their composition."
    },
    {
@@ -3260,7 +3323,7 @@
     "labels": 2,
     "energy": 2,
     "mass": 2,
-    "cost": 4000,
+    "cost": 10000,
     "desc": "Shows ore quantities and rare cores; +15% rare finds."
    },
    {
@@ -3271,7 +3334,7 @@
     "shield": 1,
     "energy": 1,
     "mass": 2,
-    "cost": 3600,
+    "cost": 9000,
     "sold": "capital",
     "desc": "Immune to magnetic interference."
    },
@@ -3282,7 +3345,7 @@
     "labels": 2,
     "energy": 3,
     "mass": 3,
-    "cost": 19500,
+    "cost": 48750,
     "sold": "concord",
     "mats": {
      "37": 2,
@@ -3317,7 +3380,7 @@
     "fog": 0.75,
     "energy": 2,
     "mass": 1,
-    "cost": 7200,
+    "cost": 18000,
     "desc": "Cuts through sensor fog and dust: cancels three quarters of a region's scanner-range loss."
    }
   ],
@@ -3339,7 +3402,7 @@
     "streams": 4,
     "energy": 2,
     "mass": 2,
-    "cost": 600,
+    "cost": 1500,
     "desc": "Much wider reach."
    },
    {
@@ -3349,7 +3412,7 @@
     "streams": 6,
     "energy": 3,
     "mass": 3,
-    "cost": 3000,
+    "cost": 7500,
     "sold": "capital",
     "desc": "Fast, wide retrieval."
    },
@@ -3360,7 +3423,7 @@
     "streams": 10,
     "energy": 4,
     "mass": 4,
-    "cost": 5600,
+    "cost": 14000,
     "desc": "Short reach, enormous throughput."
    },
    {
@@ -3370,7 +3433,7 @@
     "streams": 3,
     "energy": 2,
     "mass": 2,
-    "cost": 3800,
+    "cost": 9500,
     "sold": "capital",
     "desc": "Pulls ore from very far away."
    },
@@ -3381,7 +3444,7 @@
     "streams": 14,
     "energy": 4,
     "mass": 3,
-    "cost": 22500,
+    "cost": 56250,
     "sold": "rust",
     "mats": {
      "44": 1
@@ -3421,7 +3484,7 @@
     ],
     "energy": 2,
     "mass": 2,
-    "cost": 1200,
+    "cost": 3000,
     "desc": "One mining drone escorts you."
    },
    {
@@ -3431,7 +3494,7 @@
     ],
     "energy": 2,
     "mass": 2,
-    "cost": 1700,
+    "cost": 4250,
     "desc": "One collector escorts you."
    },
    {
@@ -3442,7 +3505,7 @@
     ],
     "energy": 4,
     "mass": 4,
-    "cost": 3600,
+    "cost": 9000,
     "desc": "A miner and a collector."
    },
    {
@@ -3453,7 +3516,7 @@
     ],
     "energy": 4,
     "mass": 5,
-    "cost": 6400,
+    "cost": 16000,
     "sold": "capital",
     "desc": "Carries a mining robot and a drone."
    },
@@ -3465,7 +3528,7 @@
     ],
     "energy": 4,
     "mass": 6,
-    "cost": 8400,
+    "cost": 21000,
     "desc": "A companion shuttle you can unload into, plus a drone."
    },
    {
@@ -3479,7 +3542,7 @@
     ],
     "energy": 7,
     "mass": 7,
-    "cost": 27000,
+    "cost": 67500,
     "sold": "rust",
     "mats": {
      "44": 2
@@ -3503,7 +3566,7 @@
     "buffer": 170,
     "energy": 0,
     "mass": 3,
-    "cost": 1100,
+    "cost": 2750,
     "desc": "Large thermal buffer for bursts."
    },
    {
@@ -3512,7 +3575,7 @@
     "buffer": 110,
     "energy": 2,
     "mass": 2,
-    "cost": 2400,
+    "cost": 6000,
     "desc": "Pumped coolant for sustained mining."
    },
    {
@@ -3521,7 +3584,7 @@
     "buffer": 120,
     "energy": 6,
     "mass": 5,
-    "cost": 9600,
+    "cost": 24000,
     "sold": "capital",
     "mats": {
      "45": 10
@@ -3535,7 +3598,7 @@
     "recycle": 0.5,
     "energy": 0,
     "mass": 3,
-    "cost": 6800,
+    "cost": 17000,
     "desc": "Turns half of removed heat back into energy."
    },
    {
@@ -3567,7 +3630,7 @@
     "boost": 1.8,
     "energy": 0,
     "mass": 2,
-    "cost": 1450,
+    "cost": 3600,
     "desc": "Hold Shift to boost, draining 25 energy/s."
    },
    {
@@ -3575,7 +3638,7 @@
     "frost": 1,
     "energy": 1,
     "mass": 1,
-    "cost": 2150,
+    "cost": 5400,
     "desc": "Cancels frozen-planet acceleration loss; +15% cooling in heat."
    },
    {
@@ -3583,7 +3646,7 @@
     "drone_boost": 0.3,
     "energy": 2,
     "mass": 1,
-    "cost": 3200,
+    "cost": 8000,
     "desc": "+30% damage for every unit on this planet."
    },
    {
@@ -3591,7 +3654,7 @@
     "sale": 0.05,
     "energy": 1,
     "mass": 1,
-    "cost": 4400,
+    "cost": 11000,
     "sold": "traders",
     "desc": "+5% on your own deliveries."
    },
@@ -3600,7 +3663,7 @@
     "pump": 1,
     "energy": 1,
     "mass": 2,
-    "cost": 2600,
+    "cost": 6500,
     "desc": "Transfer cargo to haulers from 160 units away at triple speed."
    },
    {
@@ -3608,15 +3671,15 @@
     "rare_bonus": 0.2,
     "energy": 1,
     "mass": 1,
-    "cost": 5200,
-    "desc": "+20% better odds of relics and blueprints from rare cores."
+    "cost": 13000,
+    "desc": "Marks rare cores within scanner range on the minimap; +20% better odds of relics and blueprints from them."
    },
    {
     "name": "Overclock module",
     "overclock": 0.3,
     "energy": 2,
     "mass": 1,
-    "cost": 7600,
+    "cost": 19000,
     "sold": "rust",
     "desc": "+30% mining damage, +50% mining heat. Ship guns are unchanged."
    },
@@ -3659,7 +3722,7 @@
     "shielding": 0.7,
     "energy": 2,
     "mass": 3,
-    "cost": 7800,
+    "cost": 19500,
     "desc": "Deflector plating turns rock and dust aside: 70% less region hull wear and a third less speed loss in rock fields and dust banks."
    }
   ]

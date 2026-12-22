@@ -14,7 +14,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_split, test_material_trade, test_output_export, test_local_cost, test_bench, test_grid_match, test_craft_gear, test_upgrade_mats,
+	return [test_split, test_material_trade, test_output_export, test_local_cost, test_bench, test_grid_match, test_craft_gear, test_upgrade_mats, test_ship_marks, test_upgrade_refund, test_sustained,
 		test_goal_plan, test_make_it, test_corp_level, test_save_compat]
 
 func run_all():
@@ -272,8 +272,9 @@ func test_craft_gear():
 	var legendary := 0
 	for s in g.db.data.EQUIPMENT:
 		for e in g.db.data.EQUIPMENT[s]:
-			if float(e.get("cost", 0)) >= 36000.0:      # v0.26: top gear costs 3x (content.py EQ_TOP_SCALE)
+			if float(e.get("cost", 0)) >= 70000.0:      # above the dearest shop part (content.py EQ_SHOP_SCALE)
 				ok(int(e.get("craft", 0)) == 1, "%s is craft-only" % e.name)
+			if int(e.get("craft", 0)) == 1 and float(e.get("cost", 0)) >= 36000.0:
 				legendary += 1
 	ok(legendary >= 6, "legendary gear found (%d)" % legendary)
 	# hulls stay credit-only
@@ -282,14 +283,120 @@ func test_craft_gear():
 		hull_craft = hull_craft or h.get("craft", 0)
 	ok(not hull_craft, "ships are bought with credits")
 
+func _take_mats(key: String):
+	var need: Dictionary = g.ups.mats(key)
+	for k in need:
+		g.S.stock[int(k)] = int(need[k])
+
 func test_upgrade_mats():
+	var up = g.ups
 	g.S.credits = 1e9
-	ok(g.buy_upgrade("laser") and g.buy_upgrade("laser"), "first two upgrade levels need only credits")
-	ok(not g.upgrade_mats(2).is_empty(), "level 3 needs materials")
+	ok(g.buy_upgrade("laser") and g.buy_upgrade("laser") and is_equal_approx(1e9 - float(g.S.credits), 3000.0), "the first two marks need only credits, 3,000 on a small ship")
+	ok(not up.mats("laser").is_empty(), "mark 3 needs materials")
 	ok(not g.buy_upgrade("laser"), "blocked without materials")
-	for k in g.upgrade_mats(2):
-		g.S.stock[int(k)] = int(g.upgrade_mats(2)[k])
-	ok(g.buy_upgrade("laser") and int(g.S.upgrades.laser) == 3, "credits plus materials buy the upgrade")
+	_take_mats("laser")
+	ok(g.buy_upgrade("laser") and up.level("laser") == 3, "credits plus materials buy the mark")
+	# company upgrades keep their own ladder
+	ok(not g.upgrade_mats(2).is_empty() and up.cost("droneTech") == 300 and up.cost("refine") == 5000, "drone engineering keeps its price, the sales network starts at 5,000")
+
+## Marks belong to one ship, are priced by its class, and the last two are earned.
+func test_ship_marks():
+	var up = g.ups
+	var rp = g.reputation
+	g.S.credits = 1e9
+	var small: int = int(g.S.hull_id)
+	var big := -1
+	var mid := -1
+	for i in range(g.db.data.HULLS.size()):
+		match str(g.db.hull(i).cls):
+			"M": mid = i
+			"X": big = i
+	for h in [mid, big]:
+		g.S.hull_owned.append(h)
+	ok(up.cost("engine", small) == 1000 and up.cost("engine", mid) == 5000 and up.cost("engine", big) == 40000, "the first mark costs 1,000 on a small ship, 5,000 on a medium one, 40,000 on a capital")
+	# what mark 5 does, against none
+	g.ship.compute()
+	var st0: Dictionary = g.ship.st.duplicate()
+	var dps0: float = g.ship.gun_dps(["S"], "frigate")
+	for k in ["laser", "guns", "engine", "cargo", "tractor", "range", "fuel"]:
+		up.set_level(k, 5)
+	g.ship.compute()
+	var st: Dictionary = g.ship.st
+	ok(is_equal_approx(float(st.dmg), float(st0.dmg) * 2.5) and is_equal_approx(g.ship.gun_dps(["S"], "frigate"), dps0 * 1.5), "mark 5: mining 2.5 times, ship guns 1.5 times")
+	ok(is_equal_approx(float(st.top), float(st0.top) * 1.3) and is_equal_approx(float(st.fuel_cap), float(st0.fuel_cap) * 2.0) and int(st.cap) == int(int(st0.cap) * 1.75), "mark 5: engine +30%, fuel doubled, hold +75%")
+	ok(is_equal_approx(float(st.range), float(st0.range) + 120.0) and float(st.reach) > float(st0.reach) + 119.0, "mark 5: 120 more mining range and tractor reach")
+	g.S.hull_id = mid
+	g.ship.compute()
+	ok(up.level("laser") == 0, "another ship starts at mark 0")
+	# a cargo part adds at most the ship's own hold
+	g.S.hull_id = small
+	up.set_level("cargo", 0)
+	g.S.owned.cargo.append(3)
+	g.S.equipment.cargo = 3
+	g.ship.compute()
+	ok(int(g.ship.st.cap) == int(g.ship.st.cells) * 3 * 2, "container racks double a small hold at most")
+	g.S.equipment.cargo = 0
+	# mark 4: standing; mark 5: standing and a contract a tier above the ship
+	up.set_level("laser", 3)
+	var who: String = up.runner()
+	ok(who != "", "somebody runs the first station")
+	var full: float = g.factions.standing(who) if g.factions.is_ai(who) else 0.0
+	g.factions.change(who, -full, "test")
+	ok(up.lock("laser").contains("Trusted") and not g.buy_upgrade("laser"), "mark 4 waits for Trusted standing")
+	g.factions.change(who, 20.0, "test")
+	ok(up.lock("laser") != "", "Friendly isn't enough")
+	g.factions.change(who, 40.0, "test")
+	_take_mats("laser")
+	ok(up.lock("laser") == "" and g.buy_upgrade("laser") and up.level("laser") == 4, "Trusted pilots get mark 4")
+	ok(up.contract_tier(small) == 2 and up.contract_tier(mid) == 3 and up.contract_tier(big) == 4, "mark 5 asks for a Hard contract on a small ship, Veteran on a medium, Elite on a capital")
+	_take_mats("laser")
+	ok(up.lock("laser").contains("Hard contract") and not g.buy_upgrade("laser"), "mark 5 waits for a contract")
+	rp.on_board_mission({"kind": "salvage", "faction": who, "tier": 1}, true)
+	ok(up.lock("laser") != "", "a Standard contract isn't enough")
+	g.bus.emit_event("contract", {"id": "merc:9", "kind": "escort", "state": "failed", "grade": 4})
+	ok(up.lock("laser") != "", "nor is a failed one")
+	rp.on_board_mission({"kind": "salvage", "faction": who, "tier": 2}, true)
+	ok(g.buy_upgrade("laser") and up.maxed("laser") and not g.buy_upgrade("laser"), "a Hard contract opens mark 5, and that is the last")
+	rp.st().hardest = {}
+	g.bus.emit_event("contract", {"id": "merc:9", "kind": "escort", "state": "done", "grade": 4})
+	ok(rp.hardest(who) == 4, "contracts away from the board count too")
+
+## Every credit and material an older save put into its upgrades comes back.
+func test_upgrade_refund():
+	var s: Dictionary = g.new_state(true)
+	s.upgrades = {"laser": 4, "engine": 0, "cargo": 1, "tractor": 0, "range": 0, "refine": 1, "fuel": 0, "droneTech": 3, "fleetPower": 2}
+	s.version = g.saver.VERSION
+	s.erase("ship_ups")
+	s.credits = 100.0
+	var iron := -1
+	for i in range(g.db.res_count):
+		if str(g.db.res(i).name) == "Iron":
+			iron = i
+	var had: int = int(s.stock[iron])
+	s = g.saver.migrate(s)
+	var want: float = 100.0 + g.price(60, 1.7, 0) + g.price(60, 1.7, 1) + g.price(60, 1.7, 2) + g.price(60, 1.7, 3) + g.price(55, 1.6, 0) + g.price(240, 1.85, 0)
+	ok(is_equal_approx(float(s.credits), want) and int(s.stock[iron]) == had + 22, "old upgrades pay back their credits and materials (%d)" % int(s.credits))
+	ok(not s.upgrades.has("laser") and int(s.upgrades.refine) == 0 and int(s.upgrades.droneTech) == 3 and int(s.upgrades.fleetPower) == 2, "drone engineering and fleet power stay")
+	s = g.saver.migrate(s)
+	ok(is_equal_approx(float(s.credits), want), "and only once")
+
+## What a mining tool really holds on your ship, and what it lacks.
+func test_sustained():
+	g.ship.compute()
+	var w: Array = g.db.data.EQUIPMENT.weapon
+	var base: Dictionary = g.ship.sustained()
+	ok(is_equal_approx(float(base.hold), float(base.peak)) and base.needs.is_empty(), "the starter laser holds its full damage")
+	var lance: Dictionary = g.ship.sustained(w[3])
+	ok(float(lance.hold) < float(lance.peak) * 0.5 and lance.needs.size() == 2, "a void lance on starter parts settles far below its rating (%d of %d, needs %s)" % [int(lance.hold), int(lance.peak), str(lance.needs)])
+	for k in lance.needs.size():
+		var slot: String = ["reactor", "cooling"][k]
+		for i in range(g.db.data.EQUIPMENT[slot].size()):
+			if str(g.db.eq(slot, i).name) == str(lance.needs[k]):
+				g.S.equipment[slot] = i
+	g.S.equipment.weapon = 3
+	g.ship.compute()
+	var fixed: Dictionary = g.ship.sustained()
+	ok(is_equal_approx(float(fixed.hold), float(fixed.peak)), "the parts it names fix it (%d of %d)" % [int(fixed.hold), int(fixed.peak)])
 
 func test_goal_plan():
 	g.S.plans["steel"] = true

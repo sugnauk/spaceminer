@@ -109,7 +109,7 @@ func _draw_inner():
 		if r.has("layers"):
 			var p := to_map(r.p)
 			ci.draw_arc(p, 5.0, 0, TAU, 16, Color("#f6e3a6"), 2.0, true)
-		elif r.rare and (g.ship.st.get("reveal", false) or g.ship.spec("hunting") >= 2):
+		elif r.rare and (g.ship.st.get("reveal", false) or g.ship.spec("hunting") >= 2 or (g.ship.st.get("beacon", false) and g.S.player.distance_to(r.p) <= float(g.ship.st.scan))):
 			ci.draw_circle(to_map(r.p), 1.6, Color("#f6e3a6"), true, -1.0, true)
 	for o in w.ore:
 		var p := to_map(o.p)
