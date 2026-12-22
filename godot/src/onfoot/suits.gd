@@ -42,12 +42,18 @@ const BASE_POCKETS := 4
 
 ## Sets: key -> {name, maker, cat (CATS), cls, tier, desc}.
 const SETS := {
-	"shade": {"name": "Shade", "maker": "Umbra", "cat": "stealth", "cls": 0, "tier": 3, "desc": "Assassin's cowl, blade shoulders and a split cloak."},
+	"shade": {"name": "Shade", "maker": "Umbra", "cat": "stealth", "cls": 0, "tier": 3, "desc": "A white mask deep in the hood, and knives everywhere."},
 	"revenant": {"name": "Revenant", "maker": "Umbra", "cat": "stealth", "cls": 1, "tier": 3, "desc": "Bone plate under a ragged shroud, a skull on each shoulder."},
-	"nightblade": {"name": "Nightblade", "maker": "Umbra", "cat": "stealth", "cls": 0, "tier": 2, "desc": "Wrapped face, steel crescent and a short sword at the belt."},
-	"mantis": {"name": "Mantis", "maker": "Vharr", "cat": "stealth", "cls": 1, "tier": 3, "desc": "Beetle-green hunter with folding arm scythes and feelers."},
-	"nightjar": {"name": "Nightjar", "maker": "Corvane", "cat": "stealth", "cls": 0, "tier": 2, "desc": "Night operative's kit with four-lens goggles and a radio."},
-	"mirage": {"name": "Mirage", "maker": "Helix", "cat": "stealth", "cls": 1, "tier": 3, "desc": "Pale plate that breaks up into dark glass."},
+	"nightblade": {"name": "Nightblade", "maker": "Umbra", "cat": "stealth", "cls": 0, "tier": 2, "desc": "Crescents front and shoulders, a full moon behind."},
+	"mantis": {"name": "Mantis", "maker": "Vharr", "cat": "stealth", "cls": 1, "tier": 3, "desc": "Toothed scythes, a ringed belly and wings half open."},
+	"nightjar": {"name": "Nightjar", "maker": "Corvane", "cat": "stealth", "cls": 0, "tier": 2, "desc": "A night owl: four lit lenses, barred feathers and talons."},
+	"mirage": {"name": "Mirage", "maker": "Helix", "cat": "stealth", "cls": 1, "tier": 3, "desc": "Mirror plate caught coming apart, its splinters still in the air."},
+	"corvid": {"name": "Corvid", "maker": "Corvane", "cat": "stealth", "cls": 0, "tier": 2, "desc": "Plague raven: bone skulls, oily feathers and a belt of vials."},
+	"foxfire": {"name": "Foxfire", "maker": "Umbra", "cat": "stealth", "cls": 0, "tier": 3, "desc": "Shrine fox with three tails, prayer beads and cold flames."},
+	"static": {"name": "Static", "maker": "Helix", "cat": "stealth", "cls": 0, "tier": 3, "desc": "Loud: speakers on the shoulders, levels jumping on the chest."},
+	"cobra": {"name": "Cobra", "maker": "Optimus", "cat": "stealth", "cls": 1, "tier": 2, "desc": "Snake king's gold collar, a cobra reared on each shoulder."},
+	"mako": {"name": "Mako", "maker": "WarTech", "cat": "stealth", "cls": 1, "tier": 2, "desc": "Shark jaws across the chest and round each shoulder."},
+	"widow": {"name": "Widow", "maker": "Vharr", "cat": "stealth", "cls": 1, "tier": 3, "desc": "Silver web, a red hourglass and spiders on the shoulders."},
 	"dockhand": {"name": "Drifter", "maker": "Optimus", "cat": "explorer", "cls": 0, "tier": 1, "desc": "Flight jacket, half a breastplate and a mirrored visor."},
 	"wisp": {"name": "Wisp", "maker": "Helix", "cat": "explorer", "cls": 0, "tier": 2, "desc": "Sleek runner's suit with a glass dome."},
 	"courier": {"name": "Courier", "maker": "Concord", "cat": "explorer", "cls": 0, "tier": 2, "desc": "Clean white courier suit with gold trim."},
@@ -77,7 +83,7 @@ const SETS := {
 const CATS := {"stealth": "Stealth", "explorer": "Explorer", "scavenger": "Scavenger", "battle": "Battle", "beasts": "Beasts and demons"}
 ## Every set, category by category.
 const SET_ORDER := [
-	"shade", "revenant", "nightblade", "mantis", "nightjar", "mirage",
+	"shade", "revenant", "nightblade", "mantis", "nightjar", "mirage", "corvid", "cobra", "foxfire", "mako", "static", "widow",
 	"dockhand", "wisp", "courier", "kestrel",
 	"scav", "scrapmail", "slagplate",
 	"brace", "marine", "warden", "vector", "bulwark", "bastion", "aegis", "colossus",
@@ -157,7 +163,7 @@ static func set_price(key: String) -> float:
 
 ## What hangs from a torso piece (armour or clothes) and is a model of its own,
 ## vx_chr_<part>_<key>, so it can move by itself: suits.py hanging().
-const HANGING := {"scav": ["cape"], "courier": ["tails"], "shade": ["cape"], "nightblade": ["tails"], "revenant": ["cape"], "kestrel": ["cape"], "imp": ["tails"], "stag": ["cape"], "warden": ["cape"], "talon": ["tails"], "oni": ["cape"], "aegis": ["cape"], "carapace": ["cape"], "dread": ["cape"], "stealth": ["tails"], "coat": ["tails"], "blazer": ["tails"]}
+const HANGING := {"scav": ["cape"], "courier": ["tails"], "shade": ["cape"], "nightblade": ["tails"], "revenant": ["cape"], "corvid": ["cape"], "foxfire": ["tails"], "kestrel": ["cape"], "imp": ["tails"], "stag": ["cape"], "warden": ["cape"], "talon": ["tails"], "oni": ["cape"], "aegis": ["cape"], "carapace": ["cape"], "dread": ["cape"], "stealth": ["tails"], "coat": ["tails"], "blazer": ["tails"]}
 
 ## How far some armours stick out behind (fine voxels): a backpack sits that
 ## much further back, on top of what is there.

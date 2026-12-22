@@ -38,9 +38,6 @@ SETS = {
     "mirage": dict(cls=1, tier=3, main="st_haze", main2="st_ash", trim="helix_cyan", glow="neon_cyan", cloth="glass", coat="steel2", wear=()),
     "mantis": dict(cls=1, tier=3, main="st_beetle", main2="st_ink", trim="st_beetle2", glow="neon_pink2", cloth="st_ink2", coat="st_beetle2", wear=()),
     "revenant": dict(cls=1, tier=3, main="st_ink", main2="st_ink2", trim="ivory2", glow="neon_cyan", cloth="st_ink2", coat="st_ink", wear=("cape",)),
-}
-# Drawn and shown to Angus, waiting for a pick: only built with STEALTH_IDEAS=1.
-IDEAS = {
     "corvid": dict(cls=0, tier=2, main="st_ash", main2="st_ink", trim="brass", glow="window_dim", cloth="st_ink2", coat="st_ink", wear=("cape",)),
     "foxfire": dict(cls=0, tier=3, main="ivory", main2="ivory2", trim="teal2", glow="neon_cyan", cloth="st_ink2", coat="st_ash", wear=("tails",)),
     "static": dict(cls=0, tier=3, main="st_ink", main2="st_ash", trim="neon_pink2", glow="neon_cyan", cloth="st_ink2", coat="st_ink", wear=()),
@@ -48,8 +45,6 @@ IDEAS = {
     "mako": dict(cls=1, tier=2, main="st_ash", main2="st_ink", trim="st_haze2", glow="neon_red", cloth="st_ink2", coat="st_ash", wear=()),
     "widow": dict(cls=1, tier=3, main="st_ink", main2="st_ink2", trim="war_red2", glow="neon_red", cloth="st_ink2", coat="st_ink", wear=()),
 }
-if os.environ.get("STEALTH_IDEAS"):
-    SETS.update(IDEAS)
 for _d in SETS.values():
     _d.update(chest="stealth", pads=("", ""), legs="stealth", boots="stealth", helm="stealth")
 
