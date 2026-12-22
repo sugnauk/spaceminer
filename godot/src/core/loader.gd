@@ -15,7 +15,7 @@ extends Node
 const VX_DIR := "res://assets/voxel/"
 ## Sprite groups by first use, most urgent first. Mode-only art (the exchange
 ## interior, surface) loads when that mode is entered instead.
-const PLAN := ["vx_ship_", "vx_station", "vx_crusher", "vx_refinery", "vx_drone_", "vx_unit_", "vx_struct_",
+const PLAN := ["vx_ship_", "vx_station", "vx_base_", "vx_crusher", "vx_refinery", "vx_drone_", "vx_unit_", "vx_struct_",
 	"vx_cargo", "vx_cs_", "vx_build_", "vx_hub_", "vx_link_", "vx_rust_", "vx_vharr_", "vx_concord_", "vx_war_",
 	"vx_wreck_", "vx_lm_", "vx_dec_", "vx_mega_", "vx_veh_"]
 const MODE_ART := {"station_interior": ["vx_int_", "vx_sh_", "vx_chr_", "vx_folk_", "vx_holo_", "vx_bot_", "vx_emote_"], "hangar": ["vx_int_", "vx_chr_", "vx_folk_", "vx_ship_", "vx_bot_", "vx_emote_"], "ship_aboard": ["vx_int_", "vx_chr_", "vx_folk_", "vx_ship_", "vx_bot_", "vx_emote_"]}
@@ -151,6 +151,10 @@ func want_sprite(name: String):
 func want_space_art(wi := -1):
 	if wi < 0:
 		wi = int(g.S.current)
+	if g.get("exchange") != null:
+		for n in g.exchange.sprite_names(wi):
+			if n in all_sprites:
+				want_sprite(n)
 	if threads:
 		for n in names_with(PLAN):
 			want_sprite(n)
@@ -158,7 +162,7 @@ func want_space_art(wi := -1):
 	var vw = g.vworld
 	# the station ring and its furniture show on every planet (about 14 MB);
 	# faction ships and outposts come from what earlier visits learned
-	var base: Array = [vw.hull_name()] + names_with(["vx_station", "vx_crusher", "vx_cargo", "vx_refinery", "vx_drone_",
+	var base: Array = [vw.hull_name()] + names_with([vw.deck().hub_name(wi), "vx_base_deck_", "vx_base_lot_", "vx_base_bit_", "vx_base_plinth_", "vx_station_dish", "vx_crusher", "vx_cargo", "vx_refinery", "vx_drone_",
 		"vx_struct_", "vx_hub_", "vx_link_", "vx_dec_", "vx_mega_", "vx_fit_"])
 	base.append_array(["vx_unit_freighter", "vx_unit_tanker_0"])      # trade traffic and the rescue tug
 	var w: Dictionary = g.S.worlds[wi]

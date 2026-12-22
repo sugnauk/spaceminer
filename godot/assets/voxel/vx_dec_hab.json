@@ -1,10 +1,10 @@
 {
  "name": "vx_dec_hab",
  "voxel": 1.5,
- "w": 28,
- "h": 22,
+ "w": 54,
+ "h": 42,
  "pad": 1,
- "depth": 16,
+ "depth": 31,
  "volume_atlas": true,
  "anchors": {
   "lights": [
@@ -22,5 +22,6 @@
    ]
   ]
  },
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

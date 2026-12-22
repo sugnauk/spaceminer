@@ -1,10 +1,10 @@
 {
  "name": "vx_refinery",
  "voxel": 1.5,
- "w": 82,
- "h": 66,
+ "w": 162,
+ "h": 130,
  "pad": 1,
- "depth": 34,
+ "depth": 67,
  "volume_atlas": true,
  "anchors": {
   "intake": [
@@ -178,5 +178,6 @@
    "rpm": 60
   }
  },
- "notes": "parts: pos = pivot on the body (game px from body centre); pivot = pivot in the part sprite px from its centre; angle_deg clockwise from +x. Crane: parks at rest_deg (= angle_deg, along the rail, clear of the dock pad) and works between swing_deg [dock, hopper] (through 180). Conveyor frames loop, ore moves +x into the furnace mouth. Parts draw above the body. anchors: furnace (flicker light), windows, lights (blink), intake, smoke (stack tops), dock (pad centre)."
+ "notes": "parts: pos = pivot on the body (game px from body centre); pivot = pivot in the part sprite px from its centre; angle_deg clockwise from +x. Crane: parks at rest_deg (= angle_deg, along the rail, clear of the dock pad) and works between swing_deg [dock, hopper] (through 180). Conveyor frames loop, ore moves +x into the furnace mouth. Parts draw above the body. anchors: furnace (flicker light), windows, lights (blink), intake, smoke (stack tops), dock (pad centre).",
+ "fine": 0.5
 }

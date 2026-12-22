@@ -1,10 +1,10 @@
 {
  "name": "vx_struct_lab",
  "voxel": 1.5,
- "w": 58,
- "h": 50,
+ "w": 114,
+ "h": 98,
  "pad": 1,
- "depth": 34,
+ "depth": 47,
  "volume_atlas": true,
  "anchors": {
   "lights": [
@@ -86,5 +86,6 @@
    "lift": 22.5
   }
  },
- "notes": "anchors: lights (blink; blue tips on the sensor masts), windows (glass labs), telescope (observatory centre). parts: dish = sensor dish on the tower, spins slowly about its centre; lift = mount height (game px)."
+ "notes": "anchors: lights (blink; blue tips on the sensor masts), windows (glass labs), telescope (observatory centre). parts: dish = sensor dish on the tower, spins slowly about its centre; lift = mount height (game px).",
+ "fine": 0.5
 }

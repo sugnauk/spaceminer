@@ -1,10 +1,10 @@
 {
  "name": "vx_lm_habring",
  "voxel": 1.5,
- "w": 102,
- "h": 102,
+ "w": 202,
+ "h": 202,
  "pad": 1,
- "depth": 24,
+ "depth": 47,
  "volume_atlas": true,
  "anchors": {
   "lights": [
@@ -109,5 +109,6 @@
   ]
  },
  "parts": {},
- "beacon_z": 22
+ "beacon_z": 22,
+ "fine": 0.5
 }

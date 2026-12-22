@@ -1,11 +1,12 @@
 {
  "name": "vx_struct_lab_dish",
  "voxel": 1.5,
- "w": 14,
- "h": 14,
+ "w": 26,
+ "h": 26,
  "pad": 1,
- "depth": 9,
+ "depth": 18,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

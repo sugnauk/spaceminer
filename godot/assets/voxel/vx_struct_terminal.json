@@ -1,10 +1,10 @@
 {
  "name": "vx_struct_terminal",
  "voxel": 1.5,
- "w": 66,
- "h": 54,
+ "w": 130,
+ "h": 106,
  "pad": 1,
- "depth": 36,
+ "depth": 72,
  "volume_atlas": true,
  "anchors": {
   "pads": [
@@ -139,5 +139,6 @@
   ]
  },
  "parts": {},
- "notes": "anchors: pads (H pad centres, landing spots), lights (blink; pad corner lamps), windows."
+ "notes": "anchors: pads (H pad centres, landing spots), lights (blink; pad corner lamps), windows.",
+ "fine": 0.5
 }

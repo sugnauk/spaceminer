@@ -1,0 +1,12 @@
+{
+ "name": "vx_base_deck_colony_full6",
+ "voxel": 1.5,
+ "w": 34,
+ "h": 34,
+ "pad": 1,
+ "depth": 16,
+ "volume_atlas": true,
+ "fine": 1.33333,
+ "anchors": {},
+ "parts": {}
+}

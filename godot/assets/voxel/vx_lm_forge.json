@@ -1,10 +1,10 @@
 {
  "name": "vx_lm_forge",
  "voxel": 1.5,
- "w": 94,
- "h": 84,
+ "w": 186,
+ "h": 166,
  "pad": 1,
- "depth": 36,
+ "depth": 69,
  "volume_atlas": true,
  "anchors": {
   "smoke": [
@@ -83,5 +83,6 @@
   ]
  },
  "parts": {},
- "beacon_z": 33
+ "beacon_z": 33,
+ "fine": 0.5
 }

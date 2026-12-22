@@ -1,10 +1,10 @@
 {
  "name": "vx_lm_logihub",
  "voxel": 1.5,
- "w": 112,
- "h": 88,
+ "w": 222,
+ "h": 174,
  "pad": 1,
- "depth": 34,
+ "depth": 68,
  "volume_atlas": true,
  "anchors": {
   "lights": [
@@ -133,5 +133,6 @@
   ]
  },
  "parts": {},
- "beacon_z": 33
+ "beacon_z": 33,
+ "fine": 0.5
 }

@@ -80,6 +80,13 @@ uniform bool flush_edges = false;
 // so anything overhanging shades all below it; the character portraits
 // raise this so a nose doesn't grey out the chin.
 uniform float shade_min = 0.25;
+// How far a cast shadow is followed, in texels. Models seen from space
+// (stations, bases) stand tall in many fine voxels, so the space layer
+// raises it and a tower throws its whole shadow.
+uniform float shade_reach = 9.7;
+// Cast shadow quads (voxel.gd shadow(), modulate g = 254 / 255): only the
+// shade a model throws on the flat ground it stands on.
+uniform float cast_dark = 0.5;
 // v0.153 cosy interiors (src/art/interior_light.gd): a soft light map over
 // the room in world space, painted once from every ceiling lamp, wall strip
 // and console glow, so a whole deck has pools of warm light and cool accents
@@ -197,6 +204,7 @@ void fragment() {
 	ivec2 tsize = textureSize(TEXTURE, 0);
 	float flash = (1.0 - vcol.a) * 2.0;
 	float zmax = max(vcol.b * 255.0, 1.0);
+	bool casting = vcol.g > 0.994 && vcol.g < 0.998;
 	bool atlas = vcol.g > 0.8;
 	bool person = atlas && vcol.g < 0.98;
 	float cutz = 1e6;
@@ -222,6 +230,21 @@ void fragment() {
 	mat2 Jw = mat2(dFdx(world_pos), dFdy(world_pos));   // screen -> world
 	int vmat = -1;                              // material at a hit inside the volume
 
+	if (casting) {
+		// a voxel between this spot on the ground and the sun: shade
+		vec2 to_sun = normalize(J * normalize(sun_dir.xy));
+		float up = sun_dir.z / max(length(sun_dir.xy), 1e-3);
+		vec2 at = p0;
+		bool shade = false;
+		for (int i = 1; i <= 150; i++) {
+			float z = up * float(i);
+			if (z > zmax) break;
+			at += to_sun;
+			if (vox(TEXTURE, ivec2(floor(at)), int(z), size) > 0) { shade = true; break; }
+		}
+		if (!shade) discard;
+	}
+
 	// ---- ray through the height field ---------------------------------
 	// A point at height z seen at this pixel lies on the ground at p0 + dn * z * tan.
 	vec2 dn = normalize(J * vec2(0.0, 1.0));    // texel direction of "toward the camera"
@@ -232,7 +255,9 @@ void fragment() {
 	float hz = 0.0;                             // hit height (voxels)
 	vec2 sn = vec2(0.0);                        // side face normal (texel space)
 	ivec2 c = ivec2(floor(p0));
-	if (k < 1e-3) {
+	if (casting) {
+		hit = true;                             // settled above
+	} else if (k < 1e-3) {
 		float h0 = cutting ? hgt_cut(TEXTURE, c, size, cutz) : hgt(TEXTURE, c, size);
 		hit = h0 > 0.0;
 		hz = h0;
@@ -513,9 +538,10 @@ void fragment() {
 	float diff = max(dot(n, L), 0.0);
 	float shadow = 1.0;
 	vec2 q = hp + (side ? sn * 0.05 : vec2(0.0));
-	for (int i = 1; i <= 16; i++) {
+	for (int i = 1; i <= 120; i++) {
 		q += lt * 0.6;
 		float rise = hz + slope * 0.6 * float(i);
+		if (casting || rise > zmax || 0.6 * float(i) > shade_reach) break;
 		float hq = cutting ? hgt_cut(TEXTURE, ivec2(floor(q)), size, cutz) : hgt(TEXTURE, ivec2(floor(q)), size);
 		if (hq > rise + 0.05) {
 			// a model that asks for it (voxlib "true_shade": red in its empty
@@ -587,5 +613,5 @@ void fragment() {
 		col = min(col, albedo * 0.95);
 		alpha *= side ? 0.5 : 0.66;
 	}
-	COLOR = vec4(col, alpha);
+	COLOR = casting ? vec4(0.0, 0.004, 0.02, cast_dark) : vec4(col, alpha);
 }

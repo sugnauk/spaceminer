@@ -1,10 +1,10 @@
 {
  "name": "vx_crusher",
  "voxel": 1.5,
- "w": 48,
- "h": 36,
+ "w": 94,
+ "h": 70,
  "pad": 1,
- "depth": 24,
+ "depth": 39,
  "volume_atlas": true,
  "anchors": {
   "lights": [
@@ -196,5 +196,6 @@
  "rim_z": 15,
  "roll_z": 4,
  "belt_z": 4,
- "notes": "Ore grinder. parts: gear_l / gear_r grinding rolls (same sprite, counter-rotating) in the hopper throat; fly = drive flywheel; belt = 4 looping conveyor frames (gravel moves +x). anchors: mouth / nip (hopper centre, roll nip), belt_in / belt_out (conveyor ends), bin (receiving bin), emitters (gravity mast tops at emit_z voxels), strip (10 hazard lights, chase left to right), vent (exhaust), windows, lights."
+ "notes": "Ore grinder. parts: gear_l / gear_r grinding rolls (same sprite, counter-rotating) in the hopper throat; fly = drive flywheel; belt = 4 looping conveyor frames (gravel moves +x). anchors: mouth / nip (hopper centre, roll nip), belt_in / belt_out (conveyor ends), bin (receiving bin), emitters (gravity mast tops at emit_z voxels), strip (10 hazard lights, chase left to right), vent (exhaust), windows, lights.",
+ "fine": 0.5
 }
