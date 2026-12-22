@@ -45,6 +45,7 @@ const Vary := preload("res://src/art/vx_vary.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 const InvWin := preload("res://src/ui/win_inventory.gd")
 const Suits := preload("res://src/onfoot/suits.gd")
+const FoeLook := preload("res://src/onfoot/foe_look.gd")
 const SuitHud := preload("res://src/ui/suit_hud.gd")
 const SiteLayout := preload("res://src/stations/site_layout.gd")
 const SiteFurnish := preload("res://src/stations/site_furnish.gd")
@@ -757,7 +758,7 @@ func spawn_enemy(p: Vector2, room: int, role := "?") -> Dictionary:
 		"dmg": float(foe.dmg) * float(td().dmg) * float(rd.get("dmg", 1.0)), "state": "patrol", "to": p, "wait": rng.randf_range(0.5, 3.0), "cool": rng.randf_range(0.5, 1.5),
 		"flank": rng.randf_range(4.0, 8.0), "hit": 0.0, "boss": false, "name": "", "dead": false, "moving": false,
 		"role": role, "speed": float(foe.speed) * float(rd.get("speed", 1.0)), "rate": float(foe.rate) * float(rd.get("rate", 1.0)),
-		"range": float(foe.range) * float(rd.get("range", 1.0)), "stagger": 0.0, "shield_down": 0.0, "snipe": 0.0, "aim_at": p}
+		"range": float(foe.range) * float(rd.get("range", 1.0)), "stagger": 0.0, "shield_down": 0.0, "snipe": 0.0, "aim_at": p, "n": enemies.size()}
 	e.max_hp = e.hp
 	if role == "sniper":
 		e.range = SNIPER_R
@@ -3475,11 +3476,6 @@ func draw_statics(v):
 	for st in statics:
 		v.put(st[0], st[1], st[2], 1.0, tint(st[3]), st[4], st[5])
 
-func frame(base: String, e: Dictionary) -> String:
-	if not e.moving:
-		return base + "_aim" if e.state == "fight" else base + "_idle"
-	return Gait.frame(base, float(e.walk), true, vox)
-
 ## Ship mode: what the floorplan's draw_live wants of its room (no gear on
 ## show: it isn't your ship).
 class LayoutView:
@@ -3636,13 +3632,12 @@ func draw_enemy(v, e: Dictionary):
 		v.add_light(e.p, z + DRONE_Z - 2.0, 30.0, Color(1.0, 0.3, 0.2), 0.6)
 		return
 	var sc := 1.25 if e.boss else (1.15 if role == "heavy" else 1.0)
-	v.put(frame(str(e.get("model", foe.model)), e), e.p, e.face, sc, tn, z, e.p.y + 0.1)
-	if e.has("gun"):
-		v.put(str(e.gun), e.p, e.face, sc, tn, z, e.p.y + 0.14)      # their own (site_finale.gd)
-	if role == "heavy" and str(mission.foe) != "husk":
+	var fk := FoeLook.crew_of(str(e.get("model", foe.model)))
+	FoeLook.draw(v, e, fk, sc, tn, z, e.p.y + 0.1)
+	if role == "heavy" and fk != "husk":
 		var up: bool = float(e.get("shield_down", 0.0)) <= 0.0 and float(e.get("stagger", 0.0)) <= 0.0
 		var sp: Vector2 = e.p + Vector2.from_angle(float(e.face) + (0.0 if up else 1.2)) * 10.0
-		v.put("vx_foot_riot_shield", sp, float(e.face) + (0.0 if up else 1.2), 1.0, tn, z + (0.0 if up else 2.0), sp.y + 0.12 if up else e.p.y + 0.05)
+		v.put("vx_foot_shield_" + fk, sp, float(e.face) + (0.0 if up else 1.2), 1.0, tn, z + (0.0 if up else 2.0), sp.y + 0.12 if up else e.p.y + 0.05)
 	elif role == "sniper":
 		var mz: Vector2 = e.p + Vector2.from_angle(float(e.face)) * 10.0
 		v.add_light(mz, z + GUN_H, 18.0 + 30.0 * float(e.get("snipe", 0.0) > 0.0), Color(1.0, 0.2, 0.3), 0.5 + 0.5 * float(e.get("snipe", 0.0) > 0.0))

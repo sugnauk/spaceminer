@@ -1,7 +1,7 @@
 """Beltbreaker v0.23 CHARACTERS: the customisable player's flight suit (the
 body every other layer goes over: armour in suits.py, faces, hair and clothes
-in looks.py) and the on-foot enemies (bandits, rust clans, alien husks,
-Concord guards), all drawn on the shared figure (figure.py).
+in looks.py), drawn on the shared figure (figure.py), and a few interior
+props. The on-foot enemies are in enemies.py.
 
 Run from the repo root:
     python3 art/voxel/pipeline/characters.py [names...] [--fast]
@@ -70,73 +70,6 @@ def body(pose):
         F.put(m, l.band(12.5, 14.4, g=1), "wood_warm2")               # cuffed gloves
         F.put(m, l.band(24.8, 26.1), "gunmetal")
     return S._finish(m, "body")
-
-
-# On-foot enemies: outfits from the same wardrobe as yours (suits.py), so
-# they share its shapes. bandit: pirates in a coat and bandana; rust: the
-# scrap clans; guard: Concord security; husk: the Vharr brood.
-ENEMY = {
-    "bandit": dict(cls=0, tier=1, main="war_red2", main2="wood_warm2", trim="brass", glow="lamp_red_dim", cloth="gunmetal2", coat="umbra_black",
-                   chest="rig", wear=("tails", "cross"), pads=("plate", ""), legs="trousers", boots="cuff", sash="war_red"),
-    "rust": dict(cls=1, tier=1, main="rust2", main2="gunmetal", trim="ochre", glow="green_glow_dim", cloth="olive2", coat="olive",
-                 chest="ribs", wear=("belt2",), pads=("spike", "cap"), legs="plated", boots="cuff", sash="ochre2"),
-    "husk": dict(cls=1, tier=3, main="red2", main2="red_dark", trim="ivory2", glow="red_glow", cloth="umbra_black", coat="red_dark",
-                 chest="shell", wear=(), pads=("spike", "spike"), legs="plated", boots="claw", sash="red_dark"),
-    "guard": dict(cls=1, tier=2, main="ivory", main2="steel2", trim="teal", glow="teal_glow_dim", cloth="gunmetal2", coat="teal2",
-                  chest="plate", wear=("ring",), pads=("plate", "plate"), legs="plated", boots="tall", sash="teal2"),
-}
-
-
-def _enemy_head(m, kind):
-    if kind == "bandit":                 # skin, a skull bandana, a cloth over the face
-        S.shell(m, "fabric_oat2", jaw="gunmetal2", top=38)
-        m.box(-5, -5, 35, 5, 5, 38, "war_red2", only_solid=True)
-        S.rbox(m, -5, -5, 36, 5, 5, 40, "war_red2")
-        m.box(-7, -1, 34, -5, 2, 37, "war_red2")
-        m.box(-7, 0, 28, -6, 2, 35, "war_red")
-        m.box(4, -4, 28, 6, 4, 32, "gunmetal2")
-        S.sym(m, 4, 1, 33, 5, 3, 35, "white")
-        S.sym(m, 4, 1, 33, 5, 2, 35, "dark")
-        m.box(4, 1, 32, 6, 4, 36, "dark")                            # an eye patch
-        m.box(5, -1, 36, 6, 1, 38, "ivory")
-    elif kind == "rust":
-        S.shell(m, "rust2", jaw="gunmetal2")
-        m.box(4, -4, 31, 6, 4, 36, "gunmetal")
-        S.sym(m, 5, 1, 32, 7, 4, 35, "gunmetal2")
-        S.sym(m, 6, 1, 33, 7, 3, 34, "green_glow")
-        m.box(5, -2, 28, 8, 2, 31, "steel2")
-        for x in range(-5, 4, 2):
-            m.box(x, -1, 38, x + 1, 1, 42, "ochre")
-    elif kind == "husk":
-        S.shell(m, "red_dark", jaw="red2")
-        m.box(4, -4, 34, 6, 4, 38, "red2")
-        S.sym(m, 5, 1, 33, 6, 4, 34, "red_glow")
-        S.sym(m, 4, 2, 27, 7, 4, 30, "ivory2")
-        for sg in (1, -1):
-            S.seg(m, (0.0, 4.5 * sg, 37.0), (-3.0, 8.0 * sg, 41.0), 1.2, "ivory2")
-            S.seg(m, (-3.0, 8.0 * sg, 41.0), (-6.0, 8.0 * sg, 44.0), 0.8, "ivory2")
-    else:
-        S.shell(m, "ivory", jaw="steel2")
-        m.box(5, -4, 32, 6, 4, 36, "dark")
-        m.box(5, -4, 34, 6, 4, 35, "teal_glow")
-        m.box(5, -4, 36, 7, 4, 37, "teal")
-        S.sym(m, -1, 5, 31, 2, 6, 35, "teal")
-
-
-def enemy(kind, pose):
-    """One model per pose: legs, torso, arms and head in one."""
-    S.LOOSE[kind] = d = ENEMY[kind]
-    ap, lp = split_pose(pose)
-    m = S.legs(kind, lp)
-    for part in (S.torso(kind), S.arms(kind, ap)):
-        sel = (part.g != 0) & (part.g != S.MASK)
-        m.g[sel] = part.g[sel]
-    S.sash(m, F.figure("idle"), mat=d["sash"], mat2=d["sash"])
-    m.g[m.g == M["orange"]] = M[d["trim"]]
-    m.g[m.g == M["orange2"]] = M[d["trim"]]
-    _enemy_head(m, kind)
-    del S.LOOSE[kind]
-    return m
 
 
 def build_lift():
@@ -250,9 +183,6 @@ MODELS = {}
 MODELS["vx_int_floor_shop"] = build_floor_shop
 for _p in POSES + tuple(a + ("_" + l if l else "") for a in GUN_ARMS for l in GUN_LEGS):
     MODELS["vx_chr_body_" + _p] = (lambda p=_p: body(p))
-for _e in ENEMY:
-    for _p in ("idle", "walk0", "walk0h", "walk1", "walk1h", "aim"):
-        MODELS["vx_chr_%s_%s" % (_e, _p)] = (lambda e=_e, p=_p: enemy(e, p))
 MODELS["vx_int_lift"] = build_lift
 for _s in ("arch", "awning", "neon", "pillars"):
     MODELS["vx_int_shopfront_" + _s] = (lambda s=_s: build_shopfront(s))
