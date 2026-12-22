@@ -1,0 +1,24 @@
+{
+ "name": "vx_cloth_helm_aegis_plume",
+ "voxel": 1.5,
+ "w": 38,
+ "h": 34,
+ "pad": 1,
+ "depth": 20,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "facing": "+x",
+ "fine": 0.5,
+ "base": 34,
+ "cloth": {
+  "kind": "plume",
+  "root": [
+   1,
+   -6,
+   7
+  ],
+  "len": 15.6,
+  "flag": false
+ }
+}

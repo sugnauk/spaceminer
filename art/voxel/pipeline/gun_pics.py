@@ -8,7 +8,7 @@ scipy) then lights it like the menu icons.
     python3 art/voxel/pipeline/gun_pics.py [key ...]
 
 Writes godot/assets/ui/guns.png and guns.json (names in cell order). Naming
-some guns redraws only those.
+some guns redraws or adds only those.
 """
 import glob
 import json
@@ -114,11 +114,19 @@ def render(key):
 
 def main():
     from PIL import Image
-    names = sorted(os.path.basename(f)[7:-4] for f in glob.glob(os.path.join(V.SOURCE, "vx_gun_*.vox")))
-    want = [a for a in sys.argv[1:] if a in names] or names
-    size = (COLS * W, (len(names) + COLS - 1) // COLS * H)
+    built = sorted(os.path.basename(f)[7:-4] for f in glob.glob(os.path.join(V.SOURCE, "vx_gun_*.vox")))
+    want = [a for a in sys.argv[1:] if a in built]
     path = os.path.join(OUT, "guns.png")
-    sheet = Image.open(path).convert("RGBA") if len(want) < len(names) and os.path.exists(path) else Image.new("RGBA", size, (0, 0, 0, 0))
+    old = json.load(open(os.path.join(OUT, "guns.json")))["names"] if want else []
+    names = sorted(set(old) | set(want or built))
+    want = want or names
+    sheet = Image.new("RGBA", (COLS * W, (len(names) + COLS - 1) // COLS * H), (0, 0, 0, 0))
+    if old:                                      # the others keep their pictures, wherever they move to
+        was = Image.open(path).convert("RGBA")
+        for i, n in enumerate(old):
+            k = names.index(n)
+            x, y = i % COLS * W, i // COLS * H
+            sheet.paste(was.crop((x, y, x + W, y + H)), (k % COLS * W, k // COLS * H))
     for n in want:
         k = names.index(n)
         sheet.paste(render(n), (k % COLS * W, k // COLS * H))

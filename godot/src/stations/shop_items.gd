@@ -32,6 +32,8 @@ extends RefCounted
 
 const Refit := preload("res://src/core/refit.gd")
 const Suits := preload("res://src/onfoot/suits.gd")
+const GunData := preload("res://src/onfoot/gun_data.gd")
+const GunTricks := preload("res://src/onfoot/gun_tricks.gd")
 
 ## Sectors: name and the colour shops in it are carpeted and signed in.
 const SECTORS := [
@@ -66,7 +68,7 @@ const ZONES := [
 	{"id": "threads", "name": "NEBULA THREADS", "sub": "Clothes · wardrobe mirror", "sector": 0, "floor": "gear", "row": "n", "col": 12, "front": "arch"},
 	{"id": "helmets", "name": "HALO HELMS", "sub": "Helmets and visors", "sector": 1, "floor": "gear", "row": "s", "col": 8, "front": "neon"},
 	{"id": "armour", "name": "IRONHIDE", "sub": "Body armour", "sector": 1, "floor": "gear", "row": "n", "col": 28, "front": "pillars"},
-	{"id": "guns", "name": "KESSLER ARMS", "sub": "Personal weapons", "sector": 1, "floor": "gear", "row": "n", "col": 20, "front": "pillars"},
+	{"id": "guns", "name": "GUN SHOP", "sub": "Personal weapons", "sector": 1, "floor": "gear", "row": "n", "col": 20, "front": "pillars"},
 	{"id": "pharmacy", "name": "MEDI-SPARK", "sub": "Health shots", "sector": 1, "floor": "gear", "row": "s", "col": 24, "front": "arch"},
 	# --- Shipworks
 	{"id": "outfit", "name": "OUTFITTER", "sub": "Your corp's fitters · flight upgrades", "sector": 3, "floor": "ship", "row": "n", "col": 4, "front": "arch"},
@@ -106,6 +108,7 @@ const FLARE_PRICE := 60
 
 var g
 var city := false        # a capital city's counter (city_shop.gd): hulls sell here
+var outpost := false     # a trading post on open ground: it sells the station's range
 var fence := false       # task 5.7: this station's Back Room is a black market (exchange.gd)
 
 func _init(game):
@@ -128,6 +131,32 @@ func culture() -> Dictionary:
 	if gx != null and gx.has_method("culture"):
 		return gx.culture(g.db.system_of(int(g.S.current)))
 	return {}
+
+## Whose range the gun shop here sells (gun_data.gd HOUSES).
+func house() -> String:
+	var cu := culture()
+	var up := GunData.house_of(str(cu.get("key", "frontier")), g.get("exchange") != null and g.exchange.at_den() and not city)
+	if not city or outpost or g.get("sites") == null:
+		return up
+	return GunData.city_house(g.sites.capitals.maker(g.db.system_of(int(g.S.current))), up)
+
+## A shop's name and line on its sign, wherever you are now: the gun shop
+## trades under its house's name.
+static func title(game, z: int) -> Array:
+	var zd: Dictionary = ZONES[z]
+	if str(zd.id) != "guns" or game == null or game.get("db") == null:
+		return [str(zd.name), str(zd.sub)]
+	var room = game.scenes.mode_node if game.get("scenes") != null else null
+	if room == null and game.get("exchange") != null:
+		room = game.exchange.node
+	var it = room.get("items") if room != null else null
+	if it == null or not (it is Object) or not it.has_method("house"):
+		it = load("res://src/stations/shop_items.gd").new(game)
+		if room != null and room.get("site") is Dictionary and not (room.site as Dictionary).is_empty():
+			it.city = true
+			it.outpost = str(room.site.get("kind", "")) == "outpost"
+	var h: Dictionary = GunData.HOUSES[it.house()]
+	return [str(h.name), str(h.sub)]
 
 ## The item refs a shop shows, at most 6 (one per display).
 func stock(zone: String) -> Array:
@@ -221,17 +250,17 @@ func stock(zone: String) -> Array:
 				if p.HELMETS[k].get("hat", false):
 					out.append({"kind": "helmet", "key": k})
 		"armour":
-			# v0.35: the suit kiosk (every piece) and five whole sets on
-			# mannequins, a different pick in each system
+			# the suit kiosk (every piece) and four whole sets on mannequins,
+			# each from another category, a different pick in each system
 			out.append({"kind": "suitshop", "key": "all"})
 			var si: int = g.db.system_of(int(g.S.current))
 			var ws: String = g.wranks.armour_here()      # a war fleet's own, for its officers
 			if ws != "":
 				out.append({"kind": "suitset", "key": ws})
-			for c in range(3):
-				var lo := c * Suits.PER_CLASS
-				out.append({"kind": "suitset", "key": str(Suits.SET_ORDER[lo + posmod(si + c, Suits.PER_CLASS)])})
-			out.append({"kind": "suitset", "key": str(Suits.SET_ORDER[posmod(si * 7 + 3, Suits.SET_ORDER.size())])})
+			var cats: Array = Suits.CATS.keys()
+			for n in range(4):
+				var of: Array = Suits.sets_in(cats[posmod(si + n, cats.size())])
+				out.append({"kind": "suitset", "key": str(of[posmod(si / cats.size() + n, of.size())])})
 			out.append({"kind": "pack", "key": str(Suits.PACK_ORDER[posmod(si, Suits.PACK_ORDER.size())])})
 		"helmets":
 			out.append({"kind": "suitshop", "key": "helmet"})
@@ -239,9 +268,9 @@ func stock(zone: String) -> Array:
 				if k != "" and not p.HELMETS[k].get("hat", false) and not p.HELMETS[k].get("rare", false) and not p.HELMETS[k].get("starter", false) and out.size() < 6:
 					out.append({"kind": "helmet", "key": k})
 		"guns":
-			for k in p.WEAPON_ORDER if p != null else []:
-				# lawful core stations keep heavy weapons off the shelf
-				if str(cu.get("law", "")) == "strict" and (k == "shotgun" or p.WEAPONS[k].get("heavy", false)):
+			for k in GunData.guns_of(house()) if p != null else []:
+				# lawful stations keep heavy weapons for pilots they trust
+				if str(cu.get("law", "")) == "strict" and p.WEAPONS[k].get("heavy", false) and g.get("factions") != null and g.factions.standing("concord") < GunData.TRUSTED:
 					continue
 				out.append({"kind": "gun", "key": k})
 		"pharmacy":
@@ -301,7 +330,7 @@ func stock(zone: String) -> Array:
 	# shops stage 1: the gun shop is a showroom with room for every gun it
 	# sells (showroom.gd): three sidearms, three in the rack, three in cases
 	if zone == "guns":
-		cap = 9 if capital else 7
+		cap = 9
 	out = out.filter(func(it): return sellable(it)).slice(0, cap)
 	for extra in cu.get("extras", []):
 		if str(extra.get("zone", "")) == zone and not out.has(extra.item) and sellable(extra.item):
@@ -313,7 +342,7 @@ func stock(zone: String) -> Array:
 	# guns you carry, on top of its guns
 	var lo = g.get("loadout")
 	if zone == "guns" and lo != null:
-		for k in lo.carried_keys().slice(0, 3):
+		for k in lo.mag_keys().slice(0, 3):
 			out.append({"kind": "mag", "key": str(k)})
 	return out
 
@@ -553,7 +582,7 @@ func info(item: Dictionary) -> Dictionary:
 			var sk := str(item.key)
 			var sd: Dictionary = Suits.SETS.get(sk, {})
 			d.name = "%s set (%s %s)" % [str(sd.get("name", sk)), Suits.CLASS_NAMES[int(sd.get("cls", 0))], Suits.TIER_NAMES[int(sd.get("tier", 1))]]
-			d.desc = "%s %s Helmet, core and legs: %s." % [str(sd.get("maker", "")), str(sd.get("desc", "")), Suits.piece_text("torso", sk)]
+			d.desc = "%s, by %s. %s Helmet, core and legs: %s." % [str(Suits.CATS.get(Suits.cat_of(sk), "")), str(sd.get("maker", "")), str(sd.get("desc", "")), Suits.piece_text("torso", sk)]
 			d.price = set_missing_price(sk) * markup("suitset")
 			d.owned = set_missing_price(sk) <= 0.0
 			d.model = "vx_chr_torso_" + sk
@@ -617,6 +646,7 @@ func info(item: Dictionary) -> Dictionary:
 			d.desc = "%s %s by %s. %s %d damage%s, %s, %d rounds. Range %dm." % [("Big gun" if big else "Sidearm"),
 				("(slung on your back)" if big else "(thigh holster)"), str(w.get("maker", "Kessler Arms")), str(w.get("desc", "")),
 				int(w.dmg), (" x%d pellets" % int(w.pellets)) if int(w.pellets) > 1 else "", fire_text(w), int(w.mag), int(float(w.range) / 10.0)]
+			d.trick = str(GunTricks.TRICKS.get(str(w.get("trick", "")), ""))
 			d.price = float(w.get("price", 0)) * markup("gun")
 			for gd in p.st().guns:
 				if str(gd.key) == str(item.key):
@@ -643,7 +673,7 @@ func info(item: Dictionary) -> Dictionary:
 			var gk := str(item.key)
 			d.name = lo.mag_name(gk)
 			d.desc = "A spare %d-round magazine: reload (R) takes one from your pack. You carry %d (%d to an inventory slot). Your ship and base armoury top you up to %d free." % [
-				int(p.WEAPONS.get(gk, {}).get("mag", 0)), lo.mags(gk), int(p.MAG_STACK), int(p.MAG_FREE)]
+				int(p.WEAPONS.get(gk, {}).get("case", p.WEAPONS.get(gk, {}).get("mag", 0))), lo.mags(gk), int(p.MAG_STACK), int(p.MAG_FREE)]
 			d.price = p.mag_price(gk) * markup("mag")
 			if not lo.carried_keys().has(gk):
 				d.lock = "You don't carry one"

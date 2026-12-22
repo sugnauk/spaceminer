@@ -699,8 +699,9 @@ const MUZZLE_Z := 14.5
 const CLIMB := 80.0
 
 func draw_shots(v, gun_h: float):
+	s.tricks.draw(v)
 	for b in s.bullets:
-		if b.get("nade", false) or not s.visible_at(b.p, 30.0):
+		if s.tricks.OWN.has(str(b.get("shot", ""))) or not s.visible_at(b.p, 30.0):
 			continue
 		var kind := str(b.get("shot", "tracer"))
 		if not ROUND_LEN.has(kind):

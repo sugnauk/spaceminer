@@ -12,22 +12,114 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_catalogue, test_classes, test_carry, test_pack, test_site_loot, test_body_box, test_robots, test_shop, test_creator, test_shop_dest, test_inventory_ui, test_slot_grid, test_inventory_screen, test_floor_drops, test_gait, test_stairs, test_folk, test_armoury_wall]
+	return [test_catalogue, test_classes, test_carry, test_pack, test_site_loot, test_body_box, test_robots, test_shop, test_creator, test_shop_dest, test_inventory_ui, test_slot_grid, test_inventory_screen, test_floor_drops, test_gait, test_stairs, test_folk, test_armoury_wall, test_cloth, test_carried]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
 
+## Capes and coat tails (onfoot/cloth.gd): they trail as you run, swing back
+## and settle when you stop, never go through your back or legs, and stay flat
+## under a pack.
+func test_cloth():
+	var Cloth := preload("res://src/onfoot/cloth.gd")
+	var vx = preload("res://src/art/voxel.gd").new(null)
+	var bad: Array = []
+	for k in Suits.HANGING:
+		var kinds: Array = Cloth.pieces(k).map(func(c): return str(c.kind))
+		for part in Suits.HANGING[k]:
+			if not kinds.has(part):
+				bad.append("%s %s" % [k, part])
+			if part == "tails" and Cloth.bare(vx, "vx_chr_torso_" + k, k) == "vx_chr_torso_" + k:
+				bad.append(k + " bare")
+	ok(bad.is_empty(), "every cape and coat tail has its loose piece (run cloth.py) %s" % str(bad.slice(0, 4)))
+	var far := {}
+	var through := 0.0
+	var still := 0.0
+	for who in ["dread", "coat"]:
+		for hold in [Cloth.FREE, Cloth.held("fieldpack", 0)]:
+			var own := {}
+			Cloth.clock = 100.0
+			var p := Vector2.ZERO
+			var most := 0.0
+			for i in range(240):
+				Cloth.clock += 1.0 / 60.0
+				var run := i < 90
+				if run:
+					p.x += 104.0 / 60.0
+				Cloth.wear(vx, own, who, p, 0.0, 1.0, Color(0, 0, 0, 1), 0.0, 0.0, Gait.pose(p.x, run), hold)
+				var h = own._cloth.hang[0]
+				var tip: Vector3 = h.pos[h.n]
+				var x := (tip.x - p.x) / Cloth.FINE - float(h.c.x)     # how far out from where it hangs at rest
+				through = maxf(through, x)
+				if i > 60 and run:
+					most = maxf(most, -x)
+				if i == 239:
+					still = maxf(still, absf(x))
+			far["%s %d" % [who, hold.x]] = most
+	# a feather bends back at a run and stands up again when you stop
+	var hat := {"you": true}
+	var bent := 0.0
+	var at := Vector2.ZERO
+	for i in range(240):
+		Cloth.clock += 1.0 / 60.0
+		if i < 90:
+			at.x += 104.0 / 60.0
+		Cloth.topped(vx, hat, "vx_chr_helmet_aegis", "helm_aegis", at, 0.0, Color(0, 0, 0, 1), 0.0, 0.0)
+		if i == 89:
+			bent = -hat.helm_aegis._cloth.hang[0].tip.x
+	ok(bent > 1.0 and hat.helm_aegis._cloth.hang[0].tip.length() < 0.2, "a plume bends back at a run and settles after (%.1f)" % bent)
+	Cloth.clock = -1.0
+	vx.free()
+	ok(far["dread 99"] > 8.0 and far["coat 99"] > 3.0, "a cape and coat tails trail behind a runner %s" % str(far))
+	ok(far["dread 13"] < far["dread 99"], "a pack holds the top of the cape down")
+	ok(through < 1.0, "they never swing through the body (%.1f)" % through)
+	ok(still < 1.5, "and hang still again a little after a stop (%.1f)" % still)
+
+## What you carry (onfoot/carry.gd): measured for every torso; long guns lie
+## slung across the back, over capes and packs.
+func test_carried():
+	var Carry := preload("res://src/onfoot/carry.gd")
+	var Personal := preload("res://src/onfoot/personal.gd")
+	var vx = preload("res://src/art/voxel.gd").new(null)
+	var none: Array = []
+	for k in Suits.SET_ORDER + Personal.TORSO.keys():
+		if k != "" and not Carry.at(k).has("sling"):
+			none.append(k)
+	for k in Suits.PACK_ORDER:
+		if not Carry.at("pack_" + k).has("sling"):
+			none.append(k)
+	ok(none.is_empty(), "every torso and pack is measured (run carry.py) %s" % str(none.slice(0, 4)))
+	var two: Array = [{"key": "rifle"}, {"key": "pistol"}, {"key": "lmg"}]
+	var straps: Array = [vx.sprite("vx_strap_marine").tex, vx.sprite("vx_strap2_marine").tex]
+	var drew := func(guns: Array, drawn: int, who: String, pack: String) -> Array:
+		vx.queue.clear()
+		Carry.put_guns(vx, Vector2.ZERO, 0.0, 0.0, 0.0, guns, drawn, who, pack)
+		return vx.queue.map(func(q): return q[1]).filter(func(x): return not x in straps)
+	var tex := func(n: String): return vx.sprite(n).tex
+	ok(drew.call([two[0]], -1, "marine", "") == [tex.call("vx_chr_gunback_rifle")], "one gun: slung across the back")
+	ok(drew.call(two, -1, "marine", "mule") == [tex.call("vx_chr_gunback_rifle"), tex.call("vx_chr_gunhip_pistol"), tex.call("vx_chr_gunback2_lmg")], "two: crossed on the back, the pistol on the thigh")
+	ok(drew.call(two, 0, "marine", "mule").has(tex.call("vx_chr_gunback2_lmg")), "the second keeps its side while the first is in hand")
+	vx.queue.clear()
+	Carry.put_guns(vx, Vector2.ZERO, 0.0, 0.0, 0.0, [two[0]], -1, "talon", "")
+	Carry.put_guns(vx, Vector2.ZERO, 0.0, 0.0, 0.0, [two[0]], -1, "talon", "mule")
+	ok(vx.queue[-1][2].x < vx.queue[0][2].x - 1.0, "a pack moves the gun further back")
+	vx.queue.clear()
+	Carry.put_guns(vx, Vector2.ZERO, 0.0, 0.0, 0.0, two, 0, "marine", "", "idle", "low")
+	ok(vx.queue.any(func(q): return q[1] == tex.call("vx_chr_gunlow_rifle")), "not aiming, the gun in hand is lowered")
+	vx.free()
+
 func test_catalogue():
-	ok(Suits.SET_ORDER.size() == 24 and Suits.SETS.size() == 24, "24 suit sets")
-	ok(range(24).all(func(i): return int(Suits.SETS[Suits.SET_ORDER[i]].cls) == i / Suits.PER_CLASS), "the order lists them class by class")
+	ok(Suits.SET_ORDER.size() == Suits.SETS.size() and Suits.SETS.keys().all(func(k): return Suits.SET_ORDER.has(k)), "the order lists every set once (%d)" % Suits.SETS.size())
+	var grouped: Array = []
+	for c in Suits.CATS:
+		grouped += Suits.sets_in(c)
+	ok(grouped == Suits.SET_ORDER and Suits.CATS.keys().all(func(c): return Suits.sets_in(c).size() >= 3), "category by category, three or more in each")
 	for c in range(3):
-		var n := 0
 		var tiers := {}
 		for k in Suits.SETS:
 			if int(Suits.SETS[k].cls) == c:
-				n += 1
 				tiers[int(Suits.SETS[k].tier)] = int(tiers.get(int(Suits.SETS[k].tier), 0)) + 1
-		ok(n == Suits.PER_CLASS and tiers.size() == 3 and tiers.values().all(func(x): return x >= 2), "%s: two or more sets in each of three tiers" % Suits.CLASS_NAMES[c])
+		ok(tiers.size() == 3 and tiers.values().all(func(x): return x >= 2), "%s: two or more sets in each of three tiers" % Suits.CLASS_NAMES[c])
 	var missing: Array = []
 	for k in Suits.SET_ORDER:
 		for nm in ["vx_chr_helmet_" + k, "vx_chr_torso_" + k]:
@@ -36,13 +128,17 @@ func test_catalogue():
 		for pose in ["idle", "walk0", "walk0h", "walk1", "walk1h", "climb0", "climb1", "sit", "down0p", "down0r", "down0", "down1p", "down1r", "down1"]:
 			if not FileAccess.file_exists("res://assets/voxel/vx_chr_legs_%s_%s.json" % [k, pose]):
 				missing.append(k + " legs " + pose)
+	for k in Suits.HANGING:                    # capes and coat tails are pieces of their own
+		for part in Suits.HANGING[k]:
+			if not FileAccess.file_exists("res://assets/voxel/vx_chr_%s_%s.json" % [part, k]):
+				missing.append(k + " " + part)
 	for k in Suits.PACK_ORDER:
 		if not FileAccess.file_exists("res://assets/voxel/vx_chr_pack_%s.json" % k):
 			missing.append(k)
 	# every torso piece, armour or clothes, brings its arms in every pose
 	var Personal := preload("res://src/onfoot/personal.gd")
 	for k in Suits.SET_ORDER + Personal.TORSO.keys():
-		for pose in ["idle", "walk0", "walk0h", "walk1", "walk1h", "climb0", "climb1", "sit", "aim", "rifle"]:
+		for pose in ["idle", "walk0", "walk0h", "walk1", "walk1h", "climb0", "climb1", "sit", "aim", "rifle", "low", "lowp"]:
 			if k != "" and not FileAccess.file_exists("res://assets/voxel/vx_chr_arms_%s_%s.json" % [k, pose]):
 				missing.append(k + " arms " + pose)
 	for k in Personal.FOODS:
@@ -50,7 +146,7 @@ func test_catalogue():
 			missing.append("dish " + k)
 	for k in Personal.WEAPONS:
 		var big: bool = str(Personal.WEAPONS[k].cls) == "big"
-		for nm in ["vx_gun_", "vx_int_gun_", "vx_chr_gun_"] + (["vx_chr_gunback_", "vx_chr_gunback2_"] if big else ["vx_chr_gunhip_"]):
+		for nm in ["vx_gun_", "vx_int_gun_", "vx_chr_gun_", "vx_chr_gunlow_", "vx_chr_gunload_"] + (["vx_chr_gunback_", "vx_chr_gunback2_"] if big else ["vx_chr_gunhip_"]):
 			if not FileAccess.file_exists("res://assets/voxel/%s.json" % (nm + k)):
 				missing.append(nm + k)
 	ok(missing.is_empty(), "every helmet, core, legs pose, pack, gun and dish has a model %s" % str(missing.slice(0, 4)))
@@ -257,6 +353,8 @@ func test_shop():
 	var items = preload("res://src/stations/shop_items.gd").new(g)
 	var st: Array = items.stock("armour")
 	ok(st.size() <= 6 and str(st[0].kind) == "suitshop" and st.any(func(it): return str(it.kind) == "suitset"), "the armour shop has the suit kiosk and whole sets")
+	var on_show: Array = st.filter(func(it): return str(it.kind) == "suitset").map(func(it): return Suits.cat_of(str(it.key)))
+	ok(on_show.size() >= 4 and Suits.CATS.keys().filter(func(x): return on_show.has(x)).size() >= 4, "the mannequins wear four different categories")
 	g.S.credits = 1000000.0
 	var set_it: Dictionary = st.filter(func(it): return str(it.kind) == "suitset")[0]
 	var inf: Dictionary = items.info(set_it)
@@ -274,6 +372,10 @@ func test_creator():
 	g.S.credits = 100000.0
 	var c = Creator.new(g, room, "armour")
 	ok(c.tab == "armour" and c.tiles.size() == Suits.SET_ORDER.size(), "the armour shop opens on every whole set (%d)" % c.tiles.size())
+	c.cat = "stealth"
+	c.rebuild()
+	ok(c.tiles.size() == Suits.sets_in("stealth").size() and c.cells.size() == c.tiles.size() and c.tiles.all(func(x): return Suits.cat_of(str(x.o.key)) == "stealth"), "one category at a time (%d)" % c.tiles.size())
+	c.cat = ""
 	c.sect["armour"] = "helmet"
 	ok(c.options("helmet").all(func(x): return bool(x.owned)), "loose helmets are left to the helmet shop")
 	var hs = Creator.new(g, room, "helmets", "", "helmet")

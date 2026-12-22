@@ -27,6 +27,8 @@ const TRAITS := [
 	{"id": "heavy", "label": "heavy-calibre", "dmg": 1.32, "rate": 0.78, "spread": 1.15, "sdmg": 1.3, "energy": 1.2},
 	{"id": "lean", "label": "lightweight", "rate": 1.1, "reload": 0.85, "energy": 0.75, "sdmg": 0.95},
 ]
+const GunTricks := preload("res://src/onfoot/gun_tricks.gd")
+const GunData := preload("res://src/onfoot/gun_data.gd")
 const GUN_BASES := ["pistol", "smg", "rifle", "shotgun"]
 const GUNS := 3
 const SHIP := 2
@@ -85,10 +87,19 @@ func ship_bases() -> Array:
 			out.append(i)
 	return out
 
+## The guns a workshop builds on: the range sold at the station in its
+## system (gun_data.gd), or the plain ones when nobody knows where it is.
+func bases_of(make: String) -> Array:
+	if g.get("sites") != null and g.get("galaxy") != null:
+		for s in g.sites.capitals.sites():
+			if str(s.get("key", "")) == make and s.has("si"):
+				return GunData.guns_of(GunData.house_of(g.galaxy.culture_key(int(s.si)))).duplicate()
+	return GUN_BASES.duplicate()
+
 ## What a workshop sells: [{kind: "localgun" | "localship", key, make}].
 func range_of(make: String) -> Array:
 	var out: Array = []
-	var guns: Array = GUN_BASES.duplicate()
+	var guns: Array = bases_of(make)
 	var k := _h(make, 4)
 	for i in range(GUNS):
 		var gk: String = guns[(k + i * 3) % guns.size()]
@@ -178,6 +189,7 @@ func info(item: Dictionary) -> Dictionary:
 		var s: Dictionary = g.personal.gun_stats({"key": str(item.key), "r": 0, "make": mk})
 		d.name = prefix(mk) + " " + str(w.name)
 		d.desc = "Built only at %s (%s): %d damage, %.1f shots a second, %d rounds, %d range." % [shop_name(mk), trait_text(mk), int(round(float(s.dmg))), float(s.rate), int(s.mag), int(s.range)]
+		d.trick = str(GunTricks.TRICKS.get(str(w.get("trick", "")), ""))
 		d.owned = owns_gun(str(item.key), mk)
 		if d.owned:
 			d.lock = "You own one"

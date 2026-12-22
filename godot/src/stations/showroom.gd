@@ -54,6 +54,7 @@ extends RefCounted
 ## walls (city_walls()) and fittings (city_fitting(), draw_stand()) round
 ## the four display stands surface.gd fills in each shop.
 
+const Suits := preload("res://src/onfoot/suits.gd")
 const Personal := preload("res://src/onfoot/personal.gd")
 const Items := preload("res://src/stations/shop_items.gd")
 const Refit := preload("res://src/core/refit.gd")
@@ -194,7 +195,7 @@ static func _guns(room, z: int, stock: Array):
 		var p := till + Vector2(float(BAYS[i]) * V, 0)
 		room.add_display(p, sides[i], z, "counter", COUNTER_BED, 0.0, false, Vector2.ZERO)
 	# the dearest big guns in vitrines, the rest in the rack
-	var n_case := clampi(bigs.size() - 3, 1 if bigs.size() >= 2 else 0, 3)
+	var n_case := clampi(bigs.size() - 2, 1 if bigs.size() >= 2 else 0, 3)
 	var in_rack: Array = bigs.slice(0, bigs.size() - n_case)
 	var in_case: Array = bigs.slice(bigs.size() - n_case)
 	for i in range(in_rack.size()):
@@ -566,7 +567,7 @@ static func draw(room, v, d: Dictionary, inf: Dictionary, dz: float, hl: bool):
 			var hs: int = pl.SLOT_HELMET if pl != null else 60
 			if v.has_sprite("vx_chr_legs_%s_idle" % key):
 				v.put("vx_chr_legs_%s_idle" % key, p, PI * 0.5, 1.0, Color(ts / 255.0, 0, fl2, 1), l, p.y + 0.105)
-			v.put("vx_chr_torso_" + key, p, PI * 0.5, 1.0, Color(ts / 255.0, 0, fl2, 1), l, p.y + 0.11)
+			Suits.put_torso(v, key, p, PI * 0.5, Color(ts / 255.0, 0, fl2, 1), l, p.y + 0.11)
 			Personal.put_arms(v, key, "idle", p, PI * 0.5, Color(ts / 255.0, 0, fl2, 1), l, p.y + 0.112)
 			v.put("vx_chr_helmet_" + key, p, PI * 0.5, 1.0, Color(hs / 255.0, 0, fl2, 1), l, p.y + 0.12)
 		"bust":
@@ -590,7 +591,7 @@ static func draw(room, v, d: Dictionary, inf: Dictionary, dz: float, hl: bool):
 			v.put("vx_chr_body_idle", p, PI * 0.5, 1.0, tint, l2, p.y + 0.1)
 			v.put("vx_chr_legs_%s_idle" % low, p, PI * 0.5, 1.0, ct if top == "" else tint, l2, p.y + 0.105)
 			if top != "":
-				v.put("vx_chr_torso_" + top, p, PI * 0.5, 1.0, ct, l2, p.y + 0.11)
+				Suits.put_torso(v, top, p, PI * 0.5, ct, l2, p.y + 0.11)
 				pl2.put_arms(v, top, "idle", p, PI * 0.5, ct, l2, p.y + 0.112)
 			v.put("vx_chr_head_round", p, PI * 0.5, 1.0, Color(pl2.SLOT_SKIN / 255.0, 0, fl2, 1), l2, p.y + 0.12)
 		"cabinet", "crate":

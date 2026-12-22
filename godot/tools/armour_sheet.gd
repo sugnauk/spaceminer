@@ -56,13 +56,13 @@ func _wear(v, key: String, p: Vector2, face: float, pose: String, pk: String, gl
 		legs = "idle" if pose == "rifle" else pose.substr(6)
 	v.put(bname, p, face, 1.0, tint(57), 0.0, order)
 	v.put("vx_chr_legs_%s_%s" % [key, legs], p, face, 1.0, tint(61), 0.0, order + 0.0005)
-	v.put("vx_chr_torso_" + key, p, face, 1.0, tint(61), 0.0, order + 0.001)
+	Suits.put_torso(v, key, p, face, tint(61), 0.0, order + 0.001)
 	Personal.put_arms(v, key, "rifle" if pose.begins_with("rifle") else pose, p, face, tint(61), 0.0, order + 0.0012)
 	if pk != "":
-		v.put("vx_chr_pack_" + pk, p, face, 1.0, tint(61), 0.0, order + (0.0015 if sin(face) <= 0.15 else -0.0003))
+		Personal.Carry.put_pack(v, pk, key, p, face, tint(61), 0.0, order)
 	v.put("vx_chr_head_round", p, face, 1.0, tint(58), 0.0, order + 0.002)
 	v.put("vx_chr_helmet_" + key, p, face, 1.0, tint(60), 0.0, order + 0.003)
-	Personal.draw_guns(v, p, face, 0.0, order, gl, drawn)
+	Personal.Carry.put_guns(v, p, face, 0.0, order, gl, drawn, key, pk, legs)
 
 func _draw_sheet(v):
 	var span := 30.0
