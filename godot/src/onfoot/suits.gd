@@ -42,18 +42,24 @@ const BASE_POCKETS := 4
 
 ## Sets: key -> {name, maker, cat (CATS), cls, tier, desc}.
 const SETS := {
-	"shade": {"name": "Shade", "maker": "Umbra", "cat": "stealth", "cls": 0, "tier": 3, "desc": "A white mask deep in the hood, and knives everywhere."},
+	"shade": {"name": "Shade", "maker": "Umbra", "cat": "stealth", "cls": 0, "tier": 3, "desc": "Black on black: a deep hood, lapped cloth and one faint violet light."},
 	"revenant": {"name": "Revenant", "maker": "Umbra", "cat": "stealth", "cls": 1, "tier": 3, "desc": "Bone plate under a ragged shroud, a skull on each shoulder."},
 	"nightblade": {"name": "Nightblade", "maker": "Umbra", "cat": "stealth", "cls": 0, "tier": 2, "desc": "Crescents front and shoulders, a full moon behind."},
 	"mantis": {"name": "Mantis", "maker": "Vharr", "cat": "stealth", "cls": 1, "tier": 3, "desc": "Toothed scythes, a ringed belly and wings half open."},
-	"nightjar": {"name": "Nightjar", "maker": "Corvane", "cat": "stealth", "cls": 0, "tier": 2, "desc": "A night owl: four lit lenses, barred feathers and talons."},
+	"nightjar": {"name": "Nightjar", "maker": "Corvane", "cat": "stealth", "cls": 0, "tier": 2, "desc": "Night trooper: four dim lenses and a cape of torn camouflage."},
 	"mirage": {"name": "Mirage", "maker": "Helix", "cat": "stealth", "cls": 1, "tier": 3, "desc": "Mirror plate caught coming apart, its splinters still in the air."},
 	"corvid": {"name": "Corvid", "maker": "Corvane", "cat": "stealth", "cls": 0, "tier": 2, "desc": "Plague raven: bone skulls, oily feathers and a belt of vials."},
 	"foxfire": {"name": "Foxfire", "maker": "Umbra", "cat": "stealth", "cls": 0, "tier": 3, "desc": "Shrine fox with three tails, prayer beads and cold flames."},
-	"static": {"name": "Static", "maker": "Helix", "cat": "stealth", "cls": 0, "tier": 3, "desc": "Loud: speakers on the shoulders, levels jumping on the chest."},
+	"static": {"name": "Static", "maker": "Helix", "cat": "stealth", "cls": 0, "tier": 3, "desc": "Signal thief: a dead screen in a hood, wired to a jammer."},
 	"cobra": {"name": "Cobra", "maker": "Optimus", "cat": "stealth", "cls": 1, "tier": 2, "desc": "Snake king's gold collar, a cobra reared on each shoulder."},
-	"mako": {"name": "Mako", "maker": "WarTech", "cat": "stealth", "cls": 1, "tier": 2, "desc": "Shark jaws across the chest and round each shoulder."},
-	"widow": {"name": "Widow", "maker": "Vharr", "cat": "stealth", "cls": 1, "tier": 3, "desc": "Silver web, a red hourglass and spiders on the shoulders."},
+	"mako": {"name": "Mako", "maker": "WarTech", "cat": "stealth", "cls": 1, "tier": 2, "desc": "Combat diver: ribbed black rubber, an air set and one wide mask."},
+	"widow": {"name": "Widow", "maker": "Vharr", "cat": "stealth", "cls": 1, "tier": 3, "desc": "Black plate, a red hourglass and eight folded legs."},
+	"ronin": {"name": "Ronin", "maker": "Umbra", "cat": "stealth", "cls": 1, "tier": 3, "desc": "Black lacquer laced in red under a wide iron war hat."},
+	"shinobi": {"name": "Shinobi", "maker": "Umbra", "cat": "stealth", "cls": 0, "tier": 2, "desc": "Wrapped head to toe, a straight sword down the spine."},
+	"blackout": {"name": "Blackout", "maker": "Corvane", "cat": "stealth", "cls": 1, "tier": 2, "desc": "Night raid kit: goggles, plate carrier and pouches."},
+	"longwatch": {"name": "Longwatch", "maker": "Corvane", "cat": "stealth", "cls": 0, "tier": 3, "desc": "A sniper's cloak of rags with one amber scope."},
+	"breacher": {"name": "Breacher", "maker": "WarTech", "cat": "stealth", "cls": 2, "tier": 2, "desc": "First through the door: matt slabs, a gas mask and charges."},
+	"vesper": {"name": "Vesper", "maker": "Halcyon", "cat": "stealth", "cls": 0, "tier": 3, "desc": "A duellist's long black coat, plated sleeves and a blank mask."},
 	"dockhand": {"name": "Drifter", "maker": "Optimus", "cat": "explorer", "cls": 0, "tier": 1, "desc": "Flight jacket, half a breastplate and a mirrored visor."},
 	"wisp": {"name": "Wisp", "maker": "Helix", "cat": "explorer", "cls": 0, "tier": 2, "desc": "Sleek runner's suit with a glass dome."},
 	"courier": {"name": "Courier", "maker": "Concord", "cat": "explorer", "cls": 0, "tier": 2, "desc": "Clean white courier suit with gold trim."},
@@ -84,6 +90,7 @@ const CATS := {"stealth": "Stealth", "explorer": "Explorer", "scavenger": "Scave
 ## Every set, category by category.
 const SET_ORDER := [
 	"shade", "revenant", "nightblade", "mantis", "nightjar", "mirage", "corvid", "cobra", "foxfire", "mako", "static", "widow",
+	"ronin", "shinobi", "blackout", "longwatch", "breacher", "vesper",
 	"dockhand", "wisp", "courier", "kestrel",
 	"scav", "scrapmail", "slagplate",
 	"brace", "marine", "warden", "vector", "bulwark", "bastion", "aegis", "colossus",
@@ -163,7 +170,7 @@ static func set_price(key: String) -> float:
 
 ## What hangs from a torso piece (armour or clothes) and is a model of its own,
 ## vx_chr_<part>_<key>, so it can move by itself: suits.py hanging().
-const HANGING := {"scav": ["cape"], "courier": ["tails"], "shade": ["cape"], "nightblade": ["tails"], "revenant": ["cape"], "corvid": ["cape"], "foxfire": ["tails"], "kestrel": ["cape"], "imp": ["tails"], "stag": ["cape"], "warden": ["cape"], "talon": ["tails"], "oni": ["cape"], "aegis": ["cape"], "carapace": ["cape"], "dread": ["cape"], "stealth": ["tails"], "coat": ["tails"], "blazer": ["tails"]}
+const HANGING := {"scav": ["cape"], "courier": ["tails"], "shade": ["cape"], "nightblade": ["tails"], "revenant": ["cape"], "corvid": ["cape"], "foxfire": ["tails"], "longwatch": ["cape"], "vesper": ["tails"], "kestrel": ["cape"], "imp": ["tails"], "stag": ["cape"], "warden": ["cape"], "talon": ["tails"], "oni": ["cape"], "aegis": ["cape"], "carapace": ["cape"], "dread": ["cape"], "stealth": ["tails"], "coat": ["tails"], "blazer": ["tails"]}
 
 ## How far some armours stick out behind (fine voxels): a backpack sits that
 ## much further back, on top of what is there.

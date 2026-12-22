@@ -1125,9 +1125,10 @@ def extra(k):
 
 GEAR = {                          # how high the neck guard stands
     "low": ("dockhand", "scav", "shade", "imp", "stag", "nightblade", "nightjar", "mirage", "mantis", "revenant",
-            "corvid", "cobra", "foxfire", "mako", "static", "widow"),
+            "corvid", "cobra", "foxfire", "mako", "static", "widow",
+            "ronin", "shinobi", "blackout", "longwatch", "vesper"),
     "ring": ("wisp", "courier", "kestrel", "brace", "scrapmail", "marine", "warden", "talon", "vector", "ram", "oni"),
-    "high": ("bulwark", "slagplate", "bastion", "aegis", "colossus", "carapace", "bull", "dread"),
+    "high": ("breacher", "bulwark", "slagplate", "bastion", "aegis", "colossus", "carapace", "bull", "dread"),
 }
 
 

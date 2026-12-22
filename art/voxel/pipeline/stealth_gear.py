@@ -1,8 +1,7 @@
 """What makes each stealth suit its own: the big pieces laid over stealth.py's
-close-cut base. The Revenant is the bar: ONE idea, pale on dark, said again on
-the chest, both shoulders, the limbs and the back, with something loose or
-broken in the outline. So every set here has a pale material (never dark on
-dark), a sign on its back, and shoulders with a shape of their own.
+close-cut base. The Revenant is the bar: mostly black cloth and shadow, ONE
+idea said again on the chest, shoulders, limbs and back, one accent, and a
+broken outline. stealth_fighters.py holds the human ones.
 
 HELM, BODY, PAD, ARM and LEG hold a function a set; stealth.py calls them after
 its base (PAD instead of its own shoulder()). Room for guns: nothing on the back
@@ -35,51 +34,87 @@ def cap(X_, y, z, z0, z1, x1, y1, y0=5):
 
 
 # ------------------------------------------------------------------ shade
-# The masked knife: a white face in the dark of the hood, and knives everywhere.
+# The dark itself: black cloth over black plate, the face lost in the hood, one
+# faint violet light. No pale colour anywhere: its detail is layers and folds.
+
+
+def tier(m, x1, y1, z0, top, deep, seed=0, mat="st_ink"):
+    """A layer of a cowl, cut to long points, its edge a shade lighter."""
+    along = np.where(AY < y1 - 1.6, Y, X) + seed
+    low = z0 + np.abs((along % 4) - 2) * deep
+    s = (np.abs(X) < x1) & (AY < y1) & ~((np.abs(X) > x1 - 1) & (AY > y1 - 1)) & (Z > low) & (Z < top)
+    put(m, s, mat)
+    put(m, s & (Z < low + 1), "st_ash")
 
 
 def shade_helm(m, d):
-    m.box(3, -4, 28, 6, 4, 36, "helix_white")
-    m.box(6, -1, 30, 7, 1, 34, "helix_white")
-    art(m, "front", 36, mirror(("WWWW", "KKWW", "GGKW", "KGGW", "WVWW", "WVWW", "WWKK", ".WWW")), {"W": "helix_white", "G": "neon_violet", "K": "st_ink2", "V": "umbra_violet"})
+    void = (X > 2) & (X < 7) & (AY < 4) & (Z > 27.6) & (Z < 36.6)
+    put(m, void & (X > 4), 0)
+    put(m, void, "st_ink2", only_solid=True)
+    m.box(3, -4, 28, 4, 4, 37, "st_ink2")                         # nothing in there but two thin lights
+    art(m, "front", 35, mirror((".GG.",)), {"G": "st_violet"})
+    m.box(3, -3, 28, 5, 3, 31, "st_slate")                       # a wrap over the mouth, only just there
+    put(m, (X > 4) & (X < 5) & (AY < 3) & (Z > 29) & (Z < 30), "st_ink2", only_solid=True)
+    hood = (m.g == _id("st_ink")) & (Z > 28)
+    put(m, hood & (X < 3) & (np.abs(np.floor(Z - X * 0.5 + AY * 0.7) % 5) < 1), "st_slate")       # folds
+    put(m, hood & (AY < 1) & (Z > 37), "st_slate")
 
 
 def shade_body(m, f, d, hang):
-    art(m, "front", 27, mirror(("....SS", "....GS", "....GS", ".SSSSS", "..VVSS", "....WS", "....WS", "....WS", "....WS", "....WS", "....WS", ".....S")),
-        {"S": "bare_metal", "W": "ivory", "G": "neon_violet", "V": "umbra_violet"}, out=1)
-    for y in (-5, -3):                                            # throwing knives on the belt
-        m.box(4, y, 10, 5, y + 1, 14, "bare_metal")
-        m.box(4, y, 14, 6, y + 1, 16, "umbra_violet")
-    if hang("cape"):
-        art(m, "back", 27, mirror(("T......", "TT....W", "WTT...W", ".WTT.WW", ".WTTTGG", "..WTTGG", "...WT.W", "....W.W", "......W", "......W", "......W")), pal(d, W="ivory2", T="oru_plum", G="neon_violet"))
+    put(m, f.torso(16, 27, g=1), "st_ink")
+    art(m, "front", 26, mirror(("SSSSSS", "SSSSSS", "ASSSSS", ".ASSSS", "..ASSS", "...ASS", "....AA")), {"S": "st_slate", "A": "st_ash"}, out=1)      # leaves of black plate
+    art(m, "front", 22, mirror(("SS....", "ASS...", ".ASS..", "..ASS.", "...ASS", "....AA")), {"S": "st_slate", "A": "st_ash"}, out=1)
+    art(m, "front", 24, mirror((".....G", ".....G", ".....G")), {"G": "st_violet"})
+    for z, c in ((13, "st_ink2"), (14, "st_slate"), (15, "st_ink2")):
+        put(m, f.torso(z, z + 1, g=2), c)
+    m.box(5, -1, 13, 6, 1, 16, "st_ash")
+    for y in (-5, 3):                                             # flat pouches, a knife lying in the belt
+        m.box(4, y, 11, 6, y + 2, 15, "st_ink")
+        m.box(4, y, 14, 6, y + 2, 15, "st_ash")
+    seg(m, (5.4, -4.6, 24.4), (5.8, 2.6, 17), 0.7, "st_ink2", mirror=False)
+    if hang("cape"):                                              # long panels, each lapping the next
+        fl = np.clip((26 - Z) / 21.0, 0, 1)
+        for i, (y0, y1, low) in enumerate(((4.4, 8.0, 7), (1.6, 5.4, 4.6), (-1, 2.4, 3))):
+            x = -5.4 - 2.4 * fl - i * 0.5
+            s = (X < x) & (X > x - 1.7) & (AY > y0) & (AY < y1 + fl) & (Z > low + np.abs(AY - (y0 + y1) / 2) * 1.6) & (Z < 27)
+            put(m, s, "st_ink" if i != 1 else "st_slate")
+            put(m, s & (AY < y0 + 1) & (i < 2), "st_ink2")
+            put(m, s & (AY > y1 + fl - 1), "st_ash" if i == 1 else "st_slate")
+    tier(m, 6.6, 8.4, 21.4, 25.4, 1.2, 1, "st_ink")
+    tier(m, 6.0, 7.4, 23.6, 27.4, 1.0, 3, "st_slate")
+    tier(m, 5.2, 6.0, 25.8, 29, 0.8, 0, "st_ink")
+    art(m, "back", 25, mirror(("....G", "....G")), {"G": "st_violet"})
 
 
 def shade_pad(m, f, y, z, sg, d):
-    put(m, cap(X, y, z, 23, 28, 3.6, 10), "st_ash")
-    dz = f.drop
-    for i, (tip, mid) in enumerate((((-4, 13.5, 35), (-2, 11.5, 30)), ((-3, 14.5, 30), (-1, 12.5, 26.5)), ((-1, 14, 25), (0, 12, 23.4)))):
-        root = (1.5 - i * 0.3, 7.5, 27.6 - i * 2)
-        pts = [(p[0], p[1] * sg, p[2] - dz) for p in (root, mid, tip)]
-        spike(m, pts, 1.7, 0.75, "st_ash" if i % 2 == 0 else "umbra_violet")
-        spike(m, [(p[0] + 1.1, p[1], p[2] - 0.5) for p in pts], 0.9, 0.55, "bare_metal")
+    for i, (z0, y1, c) in enumerate(((17.6, 10.4, "st_ink"), (21, 9.8, "st_slate"), (24, 9, "st_ink"))):     # the cowl falls over the arm in points
+        low = z0 + np.abs((X + i * 2) % 4 - 2) * 1.1
+        s = (np.abs(X) < 4.4 - i * 0.5) & (y > 5) & (y < y1) & (z > low) & (z < 28.4) & ~((np.abs(X) > 3.4 - i * 0.5) & (y > y1 - 1)) & ~((z > 27.4) & (y > 8))
+        put(m, s, c)
+        put(m, s & (z < low + 1), "st_ash")
+    if sg > 0:
+        put(m, (np.abs(X) < 1) & (y > 7.4) & (z > 26) & (z < 27.4), "orange", only_solid=True)
 
 
 def shade_arm(m, l):
-    put(m, l.band(13, 18, g=1), "st_ash")
-    put(m, l.band(13, 14, g=1) | l.band(17, 18, g=1), "umbra_violet")
-    e = l.band(8, 22, g=4, w0=0, corner=False) & (np.abs(l.U) < 1)
-    out = l.W - l.hw
-    put(m, e & (out > 0) & (out < 1.2 + (l.Q - 12) * 0.42) & (l.Q > 12) & (l.Q < 20), "umbra_violet")
-    put(m, e & (out > 0.2 + (l.Q - 12) * 0.42) & (out < 1.4 + (l.Q - 12) * 0.42) & (l.Q > 12) & (l.Q < 20), "bare_metal")
+    put(m, l.band(12.4, 26, g=0), "st_ink")
+    put(m, l.band(12.4, 20.4, g=3, corner=False) & (m.g == _id("st_ash")), 0)
+    put(m, l.band(12.4, 18.4, g=1), "st_ink")
+    for q in (13, 15, 17):                                       # lapped guards
+        put(m, l.band(q, q + 1.4, g=1, w0=-0.5), "st_slate")
+        put(m, l.band(q, q + 0.99, g=1, w0=0.5), "st_ash")
+    put(m, l.band(9.9, 12.4), "st_ink2")
 
 
 def shade_leg(m, f, l, gap):
-    put(m, l.band(1.5, 9, g=2, u0=1.2) & (np.abs(l.W) < 0.6 + (l.Q - 1) * 0.22) & gap, "st_ash")
-    put(m, l.band(2, 9, g=2, u0=1.2) & (np.abs(l.W) < 1) & gap, "bare_metal")
-    put(m, l.band(8.4, 11.6, g=3, u0=1.4) & (np.abs(l.W) < 11.2 - l.Q) & gap, "ivory")
+    put(m, l.band(1, 8.4, g=1) & gap, "st_ink")
+    for q in (2.4, 5):
+        put(m, l.band(q, q + 1, g=1) & gap, "st_slate")
+    put(m, l.band(2, 8, g=2, u0=1.2) & (np.abs(l.W) < 0.6 + (l.Q - 1) * 0.24) & gap, "st_slate")
+    put(m, l.band(7.6, 11, g=2, u0=1.4) & (np.abs(l.W) < 10.6 - l.Q) & gap, "st_ash")
     if l.side > 0:
-        put(m, l.band(9, 14, g=2, w0=0) & (np.floor(l.U) % 2 == 0), "bare_metal")
-        put(m, l.band(12, 13, g=2, w0=0), "umbra_violet")
+        put(m, l.band(10, 14, g=1, w0=0), "st_slate")
+        put(m, l.band(12, 13, g=1) & gap, "st_ink2")
 
 
 # ------------------------------------------------------------- nightblade
@@ -221,13 +256,14 @@ def mantis_leg(m, f, l, gap):
 
 
 # ---------------------------------------------------------------- nightjar
-# The night bird: a shroud of barred feathers over a trooper's kit, an owl on the back.
+# The night trooper: four dim lenses, magazines, and a short cape of torn strips
+# in the browns and greens of a bird asleep on the ground. Nothing sticks out.
 
-FEA, FEA2 = "fabric_oat2", "bark"
+FEA, FEA2 = "st_moss2", "st_moss"
 
 
-def feathers(m, sel, z0, row, mats=(FEA, FEA2, "ivory2")):
-    """A row of hanging feathers: sel, down to a scalloped edge at z0, barred."""
+def feathers(m, sel, z0, row, mats=(FEA, FEA2, "st_ink")):
+    """A row of hanging strips: sel, down to a scalloped edge at z0, barred."""
     along = np.floor(np.where(AY < 6, Y, X) + row)
     low = z0 + (along % 3 == 0) * 1.4
     s = sel & (Z > low)
@@ -236,74 +272,35 @@ def feathers(m, sel, z0, row, mats=(FEA, FEA2, "ivory2")):
     put(m, s & (Z < low + 1), mats[2])
 
 
-def nightjar_helm(m, d):
-    for sg in (1, -1):                                            # ear tufts, barred
-        spike(m, [(-1, 5 * sg, 37), (-2.5, 6.8 * sg, 41), (-5, 7.6 * sg, 45)], 1.7, 0.7, FEA, )
-        spike(m, [(0, 5.6 * sg, 38), (-1.4, 7 * sg, 41.4)], 0.8, 0.7, "ivory2")
-    for sg in (1, -1):
-        y = Y * sg                                               # the owl's pale brow, a V over the lenses
-        put(m, (X > 3) & (X < 8) & (y > 0) & (y < 7) & (np.abs(Z - 36.4 - y * 0.42) < 0.9), "ivory2")
-    seg(m, (7, 0, 35), (9, 0, 32), 1.0, "ochre", mirror=False)   # the breather's beak
-    seg(m, (9, 0, 32), (9, 0, 30), 0.8, "ochre2", mirror=False)
-    ring = (np.abs(X) < 7) & (AY < 6.4) & ~((np.abs(X) > 6) & (AY > 5.4)) & (X < 3)
-    feathers(m, ring & (Z < 35) & (X < -3), 29, 0)
-
-
 def nightjar_body(m, f, d, hang):
     q = (np.abs(X) < 6.4) & (AY < 8) & ~((np.abs(X) > 5.4) & (AY > 7)) & (Z < 27.6)
-    feathers(m, q & (Z < 25.6) & (X < 1), 19.5, 1)
+    feathers(m, q & (Z < 25.6) & (X < 1), 20.5, 1)
     feathers(m, q & (np.abs(X) < 6), 23.6, 0)
-    m.box(5, -5, 18, 7, 6, 23, "olive2")                         # the magazine rack, over the shroud
-    for y in (-5, -1, 3):
-        m.box(6, y, 18, 7.9, y + 3, 24, "olive")
-        m.box(6, y, 22, 7.9, y + 3, 24, "st_ink")
-        m.box(7, y + 1, 19, 8.6, y + 2, 21, "ivory2")
-    for y in (-4, 4):                                            # a charge of light on each side of the belt
-        m.box(4, y - 1, 11, 6, y + 1, 15, "st_ash")
-        m.box(5, y - 1, 12, 6.5, y + 1, 14, "green_glow_dim")
-    rows = mirror(("W.....", "WW...W", "WWWWWW", "WKKKWW", "WKGKWW", "WKKKWO", ".WWWOO", ".FWWWO", "..FWFW", "...FWF", "....FW"))
-    m.box(-7, -6, 15, -5, 6, 26, "olive2")                       # the owl, painted on the back plate
-    m.box(-7, -6, 25, -5, -5, 26, 0)
-    m.box(-7, 5, 25, -5, 6, 26, 0)
-    art(m, "back", 26, rows, {"W": "ivory", "K": "st_ink2", "G": "green_glow_dim", "O": "ochre", "F": "ivory2"})
-    m.box(-7, 4, 26, -6, 5, 34, "st_ink2")
-    m.box(-7, 4, 33, -6, 5, 34, "green_glow_dim")
+    for y in (-5, -1, 3):                                         # magazines
+        m.box(5, y, 17, 7, y + 3, 23, "olive2")
+        m.box(5, y, 21, 7, y + 3, 23, "st_ink")
+    m.box(-7, -5, 15, -5, 5, 22, "st_ink")                       # a flat pack under the strips
+    art(m, "back", 22, mirror(("AAAAA", "SSSSS", "KKKKK", "SSSSS", "KKKKG", "SSSSS", "AAAAA")), {"A": "st_ash", "S": "olive2", "K": "st_ink2", "G": "green_glow_dim"})
 
 
 def nightjar_pad(m, f, y, z, sg, d):
-    for i in range(3):                                            # a folded wing, three rows of feathers
-        s = (np.abs(X) < 4.6) & (y > 5) & (y < 9 + i * 0.8) & ~((np.abs(X) > 3.6) & (y > 8 + i * 0.8)) & (z < 28.6 - i * 2.6)
-        zz = 24.6 - i * 2.7
+    for i in range(2):                                            # strips over the shoulder, two deep
+        s = (np.abs(X) < 4.2) & (y > 5) & (y < 9 + i * 0.7) & ~((np.abs(X) > 3.2) & (y > 8 + i * 0.7)) & (z < 28.4 - i * 2.6)
+        zz = 23.6 - i * 2.9
         along = np.floor(X + i)
         low = zz + (along % 3 == 0) * 1.4
         s &= z > low
-        put(m, s, FEA if i != 1 else "olive2")
-        put(m, s & (np.floor(z - zz + (along % 2)) % 3 == 1), FEA2 if i != 1 else "olive")
-        put(m, s & (z < low + 1), "ivory2")
+        put(m, s, FEA if i else "olive2")
+        put(m, s & (np.floor(z - zz + (along % 2)) % 3 == 1), FEA2)
+        put(m, s & (z < low + 1), "st_ink")
     if sg > 0:
         put(m, cap(X, y, z, 26, 28.7, 3, 9) & (np.abs(X) < 1), "orange", only_solid=True)
-    else:
-        m_l = (np.hypot(X - 1, z - 27) < 1.9) & (y > 8) & (y < 10.6)          # a lamp
-        put(m, m_l, "st_ink")
-        put(m, m_l & (np.hypot(X - 1, z - 27) < 1) & (y > 9.4), "green_glow_dim")
 
 
 def nightjar_arm(m, l):
-    put(m, l.band(12, 18, g=1), "olive2")
+    put(m, l.band(12, 18, g=1), "st_moss")
     for q in (13, 15.6):
-        put(m, l.band(q, q + 1, g=1), "ivory2")
-    for w in (-1, 1):                                            # talons over the knuckles
-        put(m, l.band(8.6, 12, g=2, u0=0, corner=False) & (np.abs(l.W - w) < 0.6), "ochre")
-
-
-def nightjar_leg(m, f, l, gap):
-    x, y, z = l.foot
-    along = np.floor(l.W + l.U)
-    put(m, l.band(8.5 + 0, 14, g=1) & (l.Q > 9 + (along % 3 == 0) * 1.4) & gap & ((l.side > 0) | (l.U > 0)), FEA)
-    put(m, l.band(8.5, 14, g=1) & (np.floor(l.Q + (along % 2)) % 3 == 1) & gap & ((l.side > 0) | (l.U > 0)), FEA2, only_solid=True)
-    put(m, l.band(6.6, 9.4, g=2, u0=1.2) & (np.abs(l.W) < 1.8) & gap, "ivory2")
-    for w in (-1.6, 0, 1.6):                                     # and on the boots
-        put(m, (X > x + 3) & (X < x + 6) & (np.abs(Y - y - w) < 0.6) & (Z > z) & (Z < z + 2.4 - (X - x - 3) * 0.4) & gap, "ochre")
+        put(m, l.band(q, q + 1, g=1), "st_ink")
 
 
 # ------------------------------------------------------------------ mirage
@@ -595,248 +592,61 @@ def foxfire_leg(m, f, l, gap):
         put(m, l.band(10, 14, g=1, w0=0) & (l.Q < 12 + (along % 3)) & gap, "neon_cyan2")
 
 
-# ------------------------------------------------------------------- mako
-# Jaws everywhere: across the chest, round each shoulder, and a fin down the back.
-
-
-def teeth(m, sel, along, z, top, h, mat="ivory"):
-    """A row of points hanging from top (h < 0: standing up from it)."""
-    k = np.abs((along % 2.0) - 1.0)                               # 0 at a point's middle
-    s = sel & ((z < top) & (z > top - h + k * h * 0.7) if h > 0 else (z > top) & (z < top - h - k * -h * 0.7))
-    put(m, s, mat)
-
-
-def mako_helm(m, d):
-    for sg in (1, -1):
-        put(m, (X > 3) & (X < 7) & (Y * sg > 2.8) & (Y * sg < 6) & (Z > 36.4) & (Z < 38.4), "st_ink2", only_solid=True)
-        put(m, (X > 4) & (X < 6) & (Y * sg > 2.8) & (Y * sg < 6) & (Z > 36.8) & (Z < 38), "neon_red", only_solid=True)
-        for x0 in (-4, -2, 0):
-            put(m, (X > x0) & (X < x0 + 1) & (Y * sg > 4) & (Z > 29.6) & (Z < 34.6), "war_red", only_solid=True)
-    fin = (AY < 1) & (Z > 40) & (X < 3)
-    lead = fin & (m.g != 0) & (np.roll(m.g, -1, 0) == 0)
-    put(m, lead, "st_haze2")
-    for a, b in (((6, 2.4, 40), (2, 3.4, 39.5)), ((7, 1, 39.4), (3, 1.4, 40.4))):      # old scars
-        seg(m, a, b, 0.6, "st_haze2", mirror=False)
-    ring = (X > 1) & (X < 8.6) & (AY < 5.6) & (Z > 32) & (Z < 34.6)
-    put(m, ring & (m.g == _id("ivory")), "helix_white")
-
-
-def mako_body(m, f, d, hang):
-    q = (Y / 6.4) ** 2 + ((Z - 21) / 5.6) ** 2                    # the great mouth
-    s = (X > 3) & (X < 7) & (AY < 6.6)
-    put(m, s & (q < 1.1) & (X < 6), "st_ink2")
-    put(m, s & (q < 1.12) & (q > 0.66), "war_red")
-    put(m, s & (q < 1.32) & (q > 0.98) & (X < 6.4), "st_haze2")
-    a = np.floor(Y) % 2 == 0
-    put(m, (X > 4) & (X < 7.6) & (q < 0.86) & (np.abs(Z - 21) > 1.6 + (~a) * 1.4), "ivory")
-    m.box(4, -6, 12, 6, 6, 15, "bark2")                          # a belt of teeth
-    for y in (-4.5, -1.5, 1.5, 4.5):
-        for k in range(4):                                       # each a clean point
-            put(m, (X > 5) & (X < 7) & (np.abs(Y - y) < 1.6 - k * 0.45) & (Z > 13 - k) & (Z < 14 - k), "helix_white")
-    u = -X - 4                                                   # the fin, over a pale spine
-    fin = (AY < 1) & (u > 0) & (Z > 14.5 + u * 0.35) & (Z < 27.5 - u * 0.85)
-    put(m, (X < -4) & (X > -6.6) & (AY < 4.4) & (Z > 15) & (Z < 27), "st_haze")
-    put(m, (X < -4) & (X > -6.6) & (AY < 4.4) & (Z > 15) & (Z < 27) & (np.floor(Z) % 3 == 0), "st_ash")
-    put(m, fin, "st_ash")
-    put(m, fin & (Z > 27.5 - u * 0.85 - 1.5), "st_haze2")
-    for sg in (1, -1):
-        for z in (18, 20.5, 23):
-            put(m, (X < -4) & (Y * sg > 1.4) & (Y * sg < 4) & (np.abs(Z - z - (Y * sg - 1.4) * 0.5) < 0.6), "war_red", only_solid=True)
-
-
-def mako_pad(m, f, y, z, sg, d):
-    q = ((X + 0.6) / 5.6) ** 2 + ((y - 7.4) / 4.2) ** 2 + ((z - 26) / 3.6) ** 2
-    s = (q < 1) & (z > 24.6)
-    put(m, s, "st_ash")
-    put(m, s & (z < 25.7), "st_haze2")
-    low = ((X + 0.6) / 5.4) ** 2 + ((y - 7.2) / 3.9) ** 2          # the mouth under it: gum, teeth, throat
-    put(m, (low < 0.72) & (z > 20.6) & (z < 24.8) & (y > 4.6), "st_ink2")
-    put(m, (low < 1) & (low > 0.6) & (z > 23.8) & (z < 24.8) & (y > 5), "war_red")
-    along = np.where(y > 9, X, Y) + 100
-    rim = (low < 1.02) & (low > 0.62) & (y > 5)
-    teeth(m, rim, along, z, 23.9, 2.6, "helix_white")
-    jaw = (low < 0.96) & (y > 4.8) & (z > 19) & (z < 20.8)
-    put(m, jaw, "st_haze2")
-    teeth(m, rim, along + 1, z, 20.6, -1.6, "ivory")
-    fin = (np.abs(y - 8.4) < 0.9) & (X < 2) & (X > -5) & (z > 28) & (z < 29.6 + (2 - X) * 0.75)
-    put(m, fin, "st_ash" if sg < 0 else "orange")
-    put(m, (np.abs(y - 10.6) < 1.4) & (np.hypot(X - 2, z - 26.8) < 0.9), "neon_red", only_solid=True)
-
-
-def mako_arm(m, l):
-    put(m, l.band(12, 18, g=2, w0=0) & (np.abs(l.U) < 1.6), "st_haze2")
-    for q in (13, 15, 17):
-        put(m, l.band(q, q + 1, g=2, w0=0) & (np.abs(l.U) < 1.6), "st_ash")
-    back = -l.U - l.hu
-    e = l.band(9, 25, g=7, u1=0, corner=False) & (np.abs(l.W - 0.5) < 1) & (l.Q > 12) & (l.Q < 21.5)
-    fin = e & (back > 0) & (back < (l.Q - 11) * 0.62) & (back > (l.Q - 18.6) * 1.7)
-    put(m, fin, "st_ash")
-    put(m, fin & (back > (l.Q - 11) * 0.62 - 1.2), "st_haze2")
-
-
-def mako_leg(m, f, l, gap):
-    fr = l.band(1.5, 9, g=2, u0=1.2) & (np.abs(l.W) < 1.8) & gap
-    put(m, fr, "st_haze2")
-    put(m, fr & (np.floor(l.Q) % 3 == 0), "st_haze")
-    jaw = l.band(8.4, 12.6, g=3, u0=1.4) & (np.abs(l.W) < 2.4) & gap
-    put(m, jaw, "st_ash")
-    put(m, jaw & (l.Q > 9.4) & (l.Q < 11.4), "war_red")
-    put(m, jaw & (l.Q > 9.4) & (l.Q < 11.4) & (np.floor(l.W + 0.5) % 2 == 0), "ivory")
-    b2 = -l.U - l.hu
-    fin = l.band(1, 9, g=6, u1=0, corner=False) & (np.abs(l.W) < 1) & (b2 > 0) & (b2 < 1 + (l.Q - 2) * 0.7) & (l.Q > 2) & (l.Q < 8) & gap
-    put(m, fin, "st_ash")
-    put(m, fin & (b2 > (l.Q - 2) * 0.7 - 0.2), "st_haze2")
-
-
-# ----------------------------------------------------------------- static
-# Loud: speakers on the shoulders, levels jumping on the chest, a sound system behind.
-
-
-def cone(m, cx, cz, r, sel, hot, rim="helix_white2"):
-    """A speaker facing out of sel's surface, round in the (cx, cz) plane."""
-    put(m, sel & (np.hypot(*cx) < r), rim, only_solid=True)
-    put(m, sel & (np.hypot(*cx) < r - 0.9), "st_ink2", only_solid=True)
-    put(m, sel & (np.hypot(*cx) < r - 1.7), hot, only_solid=True)
-    put(m, sel & (np.hypot(*cx) < r - 2.6), "st_ink2", only_solid=True)
-
-
-BARS = ("neon_pink", "neon_pink", "neon_violet", "neon_violet", "neon_cyan", "neon_cyan")
-
-
-def static_helm(m, d):
-    for sg in (1, -1):                                            # headphones
-        s = (Y * sg > 4.6) & (Y * sg < 7.4) & (np.hypot(X, Z - 34) < 3.6)
-        put(m, s, "st_ash")
-        cone(m, (X, Z - 34), 0, 3.6, s & (Y * sg > 6), "neon_pink" if sg < 0 else "neon_cyan")
-    band = (np.abs(X) < 1.2) & (np.hypot(Y, Z - 34) > 5.6) & (np.hypot(Y, Z - 34) < 7) & (Z > 35) & (AY > 2)
-    put(m, band, "helix_white2")
-    put(m, (X > 3) & (AY < 5) & (Z > 37) & (Z < 38), "helix_white2", only_solid=True)
-    put(m, (X > 3) & (AY < 5) & (Z > 30) & (Z < 31), "helix_white2", only_solid=True)
-
-
-def static_body(m, f, d, hang):
-    put(m, (X > 3) & (X < 6) & (AY < 6) & (Z > 16) & (Z < 27), "st_ink")
-    put(m, (X > 3) & (X < 6) & (AY < 6) & ((Z > 26) | (Z < 17)) & (Z > 16) & (Z < 27), "helix_white2")
-    for i, h in enumerate((4, 7, 9, 6, 8, 3)):                    # the levels
-        y0 = -6 + i * 2
-        s = (X > 4) & (X < 7) & (Y > y0 + 0) & (Y < y0 + 1.1) & (Z > 17) & (Z < 17 + h)
-        put(m, s, BARS[i])
-        put(m, (X > 4) & (X < 7) & (Y > y0) & (Y < y0 + 1.1) & (Z > 18 + h) & (Z < 19 + h) & (Z < 26), "helix_white")
-    m.box(4, -6, 13, 6, 6, 15, "st_ash")
-    for y in range(-6, 6, 2):                                     # studs
-        m.box(5, y, 13, 7, y + 1, 14, "bare_metal")
-    box = (X > -8) & (X < -4) & (AY < 7) & (Z > 14) & (Z < 27) & ~((AY > 6) & ((Z > 26) | (Z < 15)))       # the sound system
-    put(m, box, "st_ash")
-    put(m, box & ((AY > 6) | (Z > 26) | (Z < 15)), "helix_white2")
-    for sg, c in ((1, "neon_cyan"), (-1, "neon_pink")):
-        cone(m, (Y - 3.2 * sg, Z - 18.4), 0, 3.4, box & (X < -7), c)
-    for i, h in enumerate((2, 3, 1, 3, 2, 3)):
-        put(m, box & (X < -7) & (Y > -5 + i * 1.7) & (Y < -4 + i * 1.7) & (Z > 22) & (Z < 22 + h), BARS[i])
-    for sg in (1, -1):                                            # a bolt on a stalk each side
-        seg(m, (-6, 6 * sg, 26), (-6, 7 * sg, 31), 0.6, "steel", mirror=False)
-        put(m, (np.abs(X + 6) < 1) & (np.abs(Y - 7 * sg) < 1) & (Z > 31) & (Z < 33), "neon_pink" if sg < 0 else "neon_cyan")
-
-
-def static_pad(m, f, y, z, sg, d):
-    hot = "neon_cyan" if sg > 0 else "neon_pink"
-    rr = np.hypot(X, z - 25)
-    s = (y > 5) & (y < 11) & (rr < np.interp(y, (5, 7, 9, 11), (3.0, 3.4, 4.4, 4.6)))      # a horn, widening outward
-    put(m, s, "st_ash")
-    put(m, s & (y > 8) & (y < 9), hot + "2", only_solid=True)
-    cone(m, (X, z - 25), 0, 4.7, s & (y > 9.9), hot)
-    for x0 in (-3, -0.5, 2):                                      # spikes
-        spike(m, [(x0, 8 * sg, 28 - f.drop), (x0 - 0.6, 9 * sg, 32.6 - f.drop)], 1.0, 0.55, "bare_metal")
-    if sg > 0:
-        put(m, s & (z > 28) & (np.abs(X) < 1), "orange", only_solid=True)
-
-
-def static_arm(m, l):
-    if l.side > 0:
-        put(m, l.band(12, 19, g=1), "bare_metal")
-        for q in (13, 15, 17):
-            put(m, l.band(q, q + 1, g=1), "st_ink")
-        put(m, l.band(12, 19, g=2, w0=0) & (np.abs(l.U) < 1), "neon_cyan")
-    else:
-        put(m, l.band(12, 18, g=1), "st_ash")
-        for q in (12, 17):
-            put(m, l.band(q, q + 1, g=1), "helix_white2")
-        for q in (13.4, 15.4):                                   # studs round the cuff
-            put(m, l.band(q, q + 1, g=2) & (np.floor(l.U + l.W) % 2 == 0), "bare_metal")
-        put(m, l.band(18.6, 21, g=1), "neon_pink2")
-
-
-def static_leg(m, f, l, gap):
-    hot = "neon_cyan" if l.side > 0 else "neon_pink"
-    r = np.hypot(l.W, l.Q - 9.6)
-    put(m, l.band(6.6, 13, g=3, u0=1.4) & (r < 2.6) & gap, "helix_white2")
-    put(m, l.band(6.6, 13, g=3, u0=1.4) & (r < 1.4) & gap, hot)
-    for q in (2.4, 4.4):                                         # buckled boots
-        put(m, l.band(q, q + 1, g=2) & gap & (l.U > -1), "bare_metal")
-    put(m, l.band(1, 8, g=2, w0=0) & (np.abs(l.U) < 1) & gap, hot)
-
-
 # ------------------------------------------------------------------ widow
-# Silver web over black, a red hourglass, and her children on her shoulders.
-
-WEB = "st_haze2"
-
-
-def web(m, sel, a, b, n=8, ring=2.6):
-    """A spider's web round (0, 0) of the plane (a, b), on what sel covers."""
-    r = np.hypot(a, b)
-    t = (np.arctan2(b, a) / (2 * np.pi) * n) % 1.0
-    near = np.minimum(t, 1 - t) * 2 * np.pi * r / n
-    sag = r + np.minimum(t, 1 - t) * 1.6
-    put(m, sel & ((near < 0.55) | ((sag % ring) < 0.8)), WEB, only_solid=True)
+# Black and red: the hourglass front and back, her legs folded behind the shoulders.
 
 
 def spider(m, x, y, z, sg):
     put(m, (X - x) ** 2 / 4 + (Y - y) ** 2 / 3.6 + (Z - z) ** 2 / 3.4 < 1, "st_ink")
     q = (X - x + 3.4) ** 2 / 7.4 + (Y - y) ** 2 / 6 + (Z - z - 0.8) ** 2 / 6
     put(m, q < 1, "st_ink")
-    put(m, (q < 1) & (Z > z + 1.4) & (np.abs(Y - y) < 1.1), "neon_red")
+    put(m, (q < 1) & (Z > z + 1.4) & (np.abs(Y - y) < 1.1), "neon_red2")
     for y0 in (-0.8, 0.8):
         put(m, (X > x + 1) & (X < x + 3) & (np.abs(Y - y - y0) < 0.6) & (np.abs(Z - z - 0.4) < 0.6), "neon_red")
-    for i, dx in enumerate((3.4, 1.6, -1.2, -3.4)):               # legs over the edge, tips pale
+    for i, dx in enumerate((3.4, 1.6, -1.2, -3.4)):               # legs over the edge
         k0, k1 = (x + dx * 0.6, y + 2.6 * sg, z + 1.6), (x + dx * 1.25, y + 3.4 * sg, z - 3.4 - (i % 2))
         seg(m, (x + dx * 0.2, y, z), k0, 0.65, "st_ash", mirror=False)
         seg(m, k0, k1, 0.65, "st_ash", mirror=False)
-        seg(m, k1, (k1[0], k1[1], k1[2] - 1.2), 0.6, "ivory", mirror=False)
+        seg(m, k1, (k1[0], k1[1], k1[2] - 1.2), 0.6, "war_red2", mirror=False)
 
 
 def widow_helm(m, d):
     put(m, (X > 1) & (Z > 31) & (Z < 39), "st_ink", only_solid=True)
-    web(m, (X < 3) & (Z > 28) & (m.g == _id("st_ink")), Y * 0.9, X + 1, 8, 9)
+    put(m, (X < 3) & (AY > 1) & (AY < 2) & (Z > 34), "st_ash", only_solid=True)
+    put(m, (X < 0) & (np.floor(Z) == 33), "st_ash", only_solid=True)
     for y, z, r in ((1.5, 34.5, 1.05), (3.5, 35.5, 0.8), (1.5, 37.5, 0.6), (4.5, 33.5, 0.6)):      # four pairs of eyes
         put(m, (X > 2) & (X < 7.6) & (np.hypot(AY - y, Z - z) < r), "neon_red", only_solid=True)
+    put(m, m.g == _id("ivory2"), "st_ash")
     for sg in (1, -1):
-        spike(m, [(5, 1.8 * sg, 31), (7.6, 2.4 * sg, 29.6), (8, 1.4 * sg, 27.4)], 1.15, 0.6, "ivory")
+        spike(m, [(5, 1.8 * sg, 31), (7.6, 2.4 * sg, 29.6), (8, 1.4 * sg, 27.4)], 1.15, 0.6, "st_ash")
+        seg(m, (8, 1.5 * sg, 28.2), (8, 1.4 * sg, 27.4), 0.6, "war_red", mirror=False)
 
 
 def widow_body(m, f, d, hang):
     s = (X > 3) & (X < 6) & (AY < 6) & (Z > 16) & (Z < 27) & ~((X > 5) & (AY > 5))
     put(m, s, "st_ink")
-    web(m, s & (X > 4), Y, Z - 22, 6, 4.2)
+    put(m, s & (X > 4) & (np.abs(np.abs(Z - 21.5) - (AY - 1.6) * 1.0) < 0.6) & (AY > 3), "st_ash")      # seams running to the mark
+    put(m, s & (X > 4) & (np.floor(Z) == 21) & (AY > 2), "st_ash")
     h = AY - np.abs(Z - 21.5) * 0.85
     put(m, (X > 4) & (X < 7) & (h < 0) & (np.abs(Z - 21.5) < 4.6), "neon_red")
     put(m, (X > 4) & (X < 7) & (AY < 0.99) & (np.abs(Z - 21.5) < 1.6), "neon_red")
     m.box(4, -6, 13, 6, 6, 15, "war_red2")
-    m.box(5, -2, 12, 7, 2, 16, "st_haze2")
+    m.box(5, -2, 12, 7, 2, 16, "st_ash")
     m.box(6, -1, 13, 8, 1, 15, "neon_red")
-    q = ((X + 3.4) / 4.6) ** 2 + (Y / 6.6) ** 2 + ((Z - 20.6) / 7.6) ** 2      # the abdomen, webbed, the mark on it
+    q = ((X + 3.4) / 4.6) ** 2 + (Y / 6.6) ** 2 + ((Z - 20.6) / 7.6) ** 2      # the abdomen, ringed, the mark on it
     s = (q < 1) & (X < -3)
     put(m, s, "st_ink")
-    web(m, s, Y, Z - 20.6, 8, 4.4)
+    put(m, s & (np.floor(Z + AY * 0.5) % 4 == 0), "st_slate")
     h = AY - np.abs(Z - 20.6) * 0.8
     put(m, s & (h < 0.3) & (np.abs(Z - 20.6) < 5) & (X < -4), "neon_red")
     for a, b in (((-4, 9, 37), (-3, 14, 43)), ((-3, 14, 43), (0, 15, 40)), ((-5, 12, 30), (-2, 15, 23)), ((-2, 15, 23), (1, 14.5, 18))):
-        seg(m, np.array(b) * 0.55 + np.array(a) * 0.45, b, 0.8, "ivory" if b[2] in (40, 18) else "st_ash")
+        seg(m, np.array(b) * 0.55 + np.array(a) * 0.45, b, 0.8, "war_red" if b[2] in (40, 18) else "st_ash")
 
 
 def widow_pad(m, f, y, z, sg, d):
     s = cap(X, y, z, 22, 27.4, 4, 9.6)
-    put(m, s, "st_ash")
-    put(m, s & (z < 23), "war_red")
+    put(m, s, "st_slate")
+    put(m, s & (z < 23), "war_red2")
     spider(m, 1.4, 8.2 * sg, 28.6 - f.drop, sg)
     if sg > 0:
         put(m, s & (X > 2) & (z > 25), "orange", only_solid=True)
@@ -844,21 +654,21 @@ def widow_pad(m, f, y, z, sg, d):
 
 def widow_arm(m, l):
     put(m, l.band(12.4, 18.4, g=1), "st_ink")
-    web(m, l.band(12.4, 18.4, g=1), l.W * 1.2 + l.U, l.Q - 15.4, 6, 2.2)
-    put(m, l.band(12, 13, g=1) | l.band(18, 19, g=1), "war_red")
+    put(m, l.band(14, 17, g=1, w0=0), "st_slate")
+    put(m, l.band(12, 13, g=1) | l.band(18, 19, g=1), "war_red2")
     back = -l.U - l.hu
     for q in (14, 17):                                           # barbs
-        put(m, l.band(q, q + 1, g=4, u1=0, corner=False) & (np.abs(l.W - 0.5) < 0.8) & (back > 0) & (back < 2.8), "ivory")
+        put(m, l.band(q, q + 1, g=4, u1=0, corner=False) & (np.abs(l.W - 0.5) < 0.8) & (back > 0) & (back < 2.8), "st_ash")
 
 
 def widow_leg(m, f, l, gap):
     s = l.band(9, 14.2, g=1) & gap & ((l.side > 0) | (l.U > 0))
     put(m, s, "st_ink")
-    web(m, s, l.W + l.U * 0.4, l.Q - 12, 6, 2.3)
+    put(m, s & (np.floor(l.Q + np.abs(l.W) * 0.6) % 3 == 0), "st_slate")
     h = np.abs(l.W) - np.abs(l.Q - 9) * 0.5
     put(m, l.band(4.6, 12.6, g=3, u0=1.4) & (h < 0.55) & (np.abs(l.Q - 9) < 2.6) & gap, "war_red")
     for q in (3, 6):
-        put(m, l.band(q, q + 1, g=1) & gap, WEB)
+        put(m, l.band(q, q + 1, g=1) & gap, "st_ash")
 
 
 def _id(name):
@@ -867,7 +677,9 @@ def _id(name):
 
 
 def _table(part):
-    return {k[:-len(part) - 1]: v for k, v in globals().items() if k.endswith("_" + part) and not k.startswith("_")}
+    import stealth_fighters
+    both = {**vars(stealth_fighters), **globals()}
+    return {k[:-len(part) - 1]: v for k, v in both.items() if k.endswith("_" + part) and not k.startswith("_")}
 
 
 HELM, BODY, PAD, ARM, LEG = (_table(p) for p in ("helm", "body", "pad", "arm", "leg"))
