@@ -375,6 +375,7 @@ static func draw_pod(v, p: Vector2, e: Dictionary, tint: Color, lift: float, ord
 
 ## The pieces of suit e, standing at p with its feet l up.
 static func draw_suit(v, p: Vector2, e: Dictionary, l: float, order: float):
+	v.begin_group()
 	var lg := str(e.get("legs", ""))
 	if lg != "" and v.has_sprite("vx_chr_legs_%s_idle" % lg):
 		v.put("vx_chr_legs_%s_idle" % lg, p, PI * 0.5, 1.0, Color(61.0 / 255.0, 0, 0, 1), l, order + 0.005)
@@ -385,6 +386,7 @@ static func draw_suit(v, p: Vector2, e: Dictionary, l: float, order: float):
 	var hl := str(e.get("helmet", ""))
 	if hl != "":
 		v.put("vx_chr_helmet_" + hl, p, PI * 0.5, 1.0, Color(60.0 / 255.0, 0, 0, 1), l, order + 0.02)
+	v.end_group()
 
 ## The suit-up flash: a ring of light rising through the pod (k 0..1).
 static func draw_flash(v, p: Vector2, lift: float, k: float):

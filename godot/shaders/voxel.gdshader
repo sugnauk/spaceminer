@@ -391,7 +391,9 @@ void fragment() {
 				int z1 = int(floor(max(zout, 0.0)));
 				// nothing in this column, or the ray passes over it: one look, not four
 				vec4 top = cutting || cloth ? vec4(1.0) : cell(TEXTURE, c, size);
-				bool over = top.a < 0.5 || (!cutting && float(z1) >= top.r * 255.0);
+				// (under 1, alpha also says how high the stand-ins of art/layers.gd reach here)
+				float reach = max(top.a > 0.5 ? top.r * 255.0 : 0.0, top.a > 0.998 ? 0.0 : floor(top.a * 255.0 + 0.5) - (top.a > 0.5 ? 128.0 : 0.0));
+				bool over = !cutting && !cloth && float(z1) >= reach;
 				for (int zz = 0; zz < 4; zz++) {
 					int z = z0 - zz;
 					if (over || z < z1 || z < 0) break;
@@ -452,7 +454,7 @@ void fragment() {
 			else { tmax.y += tdel.y; c.y += int(stp.y); axis = 1; }
 		}
 	}
-	if (!hit || vmat == 239) discard;         // 239: an invisible stand-in for the body under a layer (heads.py MASK)
+	if (!hit || vmat == 239 || vmat == 238) discard;         // 238: what is under this layer, whole (art/layers.gd); 239: an invisible stand-in for the body under a layer (heads.py MASK)
 	if (clip_on && (float(c.x) < hit_clip.x || float(c.y) < hit_clip.y || float(c.x) >= hit_clip.z || float(c.y) >= hit_clip.w)) discard;
 
 	// where the hit stands on the ground, in room units (its lift aside)
@@ -697,7 +699,10 @@ void fragment() {
 			// a model that asks for it (voxlib "true_shade": red in its empty
 			// corner texel) is only shaded where a voxel really is in the way,
 			// so a nose or a hat brim doesn't grey out everything below it
-			if (atlas && !cutting && texelFetch(TEXTURE, ivec2(0), 0).r > 0.5 && vox(TEXTURE, ivec2(floor(q)), int(floor(rise)), size) == 0) continue;
+			if (atlas && !cutting && texelFetch(TEXTURE, ivec2(0), 0).r > 0.5) {
+				int sv = vox(TEXTURE, ivec2(floor(q)), int(floor(rise)), size);
+				if (sv == 0 || sv == 238) continue;
+			}
 			shadow = shade_min;
 			break;
 		}
