@@ -90,12 +90,12 @@ const HOLO := Color(0.35, 0.92, 1.0)
 ## to south. col: house colour (content.json / BRANDS.md), light: the zone's
 ## lamps.
 const ZONES := [
-	{"brand": "Optimus Heavy Industries", "short": "OPTIMUS", "tag": "HEAVY INDUSTRIES", "col": "#f2c230", "light": "#ffb04a", "side": -1, "row": 0, "emblem": "chevron"},
-	{"brand": "Atlas Haulage", "short": "ATLAS", "tag": "HAULAGE", "col": "#6fae5a", "light": "#ffc27a", "side": -1, "row": 1, "emblem": "crate"},
-	{"brand": "Corvane Systems", "short": "CORVANE", "tag": "SYSTEMS", "col": "#d8b25a", "light": "#ffd391", "side": -1, "row": 2, "emblem": "crown"},
-	{"brand": "WarTech Arms", "short": "WARTECH", "tag": "ARMS", "col": "#c8323a", "light": "#ff7464", "side": 1, "row": 0, "emblem": "blade"},
-	{"brand": "Helix Dynamics", "short": "HELIX", "tag": "DYNAMICS", "col": "#7fe6ff", "light": "#86e8ff", "side": 1, "row": 1, "emblem": "helix"},
-	{"brand": "Umbra Works", "short": "UMBRA", "tag": "WORKS", "col": "#9a6cff", "light": "#a986ff", "side": 1, "row": 2, "emblem": "eye"},
+	{"brand": "Optimus Heavy Industries", "short": "OPTIMUS", "tag": "HEAVY INDUSTRIES", "col": "#f2c230", "light": "#ffb04a", "side": -1, "row": 0},
+	{"brand": "Atlas Haulage", "short": "ATLAS", "tag": "HAULAGE", "col": "#6fae5a", "light": "#ffc27a", "side": -1, "row": 1},
+	{"brand": "Corvane Systems", "short": "CORVANE", "tag": "SYSTEMS", "col": "#d8b25a", "light": "#ffd391", "side": -1, "row": 2},
+	{"brand": "WarTech Arms", "short": "WARTECH", "tag": "ARMS", "col": "#c8323a", "light": "#ff7464", "side": 1, "row": 0},
+	{"brand": "Helix Dynamics", "short": "HELIX", "tag": "DYNAMICS", "col": "#7fe6ff", "light": "#86e8ff", "side": 1, "row": 1},
+	{"brand": "Umbra Works", "short": "UMBRA", "tag": "WORKS", "col": "#9a6cff", "light": "#a986ff", "side": 1, "row": 2},
 ]
 
 var g
@@ -110,7 +110,6 @@ var floor_layer: Node2D
 var pool_layer: Node2D
 var space_layer: Node2D
 var frame_layer: Node2D
-var banner_layer: Node2D
 var fx_layer: Node2D
 var holo_group: CanvasGroup
 var cap_group: CanvasGroup
@@ -209,8 +208,6 @@ func setup(game, o := {}):
 	holo_group.add_child(holo_vox)
 	vox = make_vox(draw_room, 0.8, Color(0.33, 0.31, 0.34))
 	world.add_child(vox)
-	banner_layer = Layer.new(self, "draw_banners")
-	world.add_child(banner_layer)
 	fx_layer = Layer.new(self, "draw_fx")
 	fx_layer.material = add_mat()
 	world.add_child(fx_layer)
@@ -388,7 +385,9 @@ func build_tiles():
 				if depth.channel(x, y):
 					tl.append(["vx_sd_trench_works" + ("_v2" if x % 2 == 1 else ""), p, SalesDepth.CHANNEL_LIFT, -10000.0 + p.y])
 				else:
-					tl.append([Vary.tile("vx_int_floor_dark", x, y, 11), p, 0.0, -10000.0 + p.y])
+					tl.append(depth.nave_tile(x, y))
+		if y1 == H:
+			tl.append(["vx_sl_medal", Vector2(75.0, 84.4) * T, 0.0, -7000.0])
 		tile_chunks.append({"rect": Rect2(NAVE_X0 * T - 8.0, y0 * T - 30.0, (NAVE_X1 - NAVE_X0) * T + 16.0, (y1 - y0) * T + 40.0), "tiles": tl})
 		y0 = y1
 	var mo := DECK_Z * vt
@@ -399,7 +398,7 @@ func build_tiles():
 		for y in range(DECK_D):
 			for x in range(x0, x1):
 				var p2 := Vector2((x + 0.5) * T, (y + 0.5) * T)
-				tl2.append([Vary.tile("vx_int_floor_walk", x, y, 12), p2, DECK_Z, -9000.0 + p2.y])
+				tl2.append([SalesDepth.stone(x, y), p2, DECK_Z, -9000.0 + p2.y])
 		tl2.append_array(depth.stage_tiles(x0, x1))
 		tile_chunks.append({"rect": Rect2(x0 * T - 8.0, -mo - 30.0, (x1 - x0) * T + 16.0, DECK_D * T + 40.0), "tiles": tl2})
 		x0 = x1
@@ -616,13 +615,13 @@ func add_ship(i: int, c: Vector2, z: int):
 	d["term"] = tp
 	displays.append(d)
 	ovals.append([c, rx, ry, tilt])
-	add_prop("vx_int_terminal", tp, BRAND_SLOT + z, -PI * 0.5, 1.8, Vector2(16, 12))
+	add_prop("vx_sl_term", tp, BRAND_SLOT + z, 0.0, 1.0, Vector2(20, 12))
 	# rim lamps round the plinth
 	for k in range(6):
 		var aa := TAU * (float(k) + 0.5) / 6.0
 		var lp := c + Vector2(cos(aa) * (rx + 10.0), sin(aa) * (ry + 10.0)).rotated(tilt)
 		if lp.distance_to(tp) > 40.0:
-			add_prop("vx_int_lamp", lp, HALL_SLOT, 0.0, 2.0, Vector2(12, 8))
+			add_prop("vx_sl_post", lp, BRAND_SLOT + z, 0.0, 1.4, Vector2(10, 8))
 	# a sales rep beside the terminal
 	var rp := tp + Vector2(22.0 * (1 if side < 0 else -1), 8.0)
 	reps.append({"p": rp, "zone": z, "face": -PI * 0.5, "rest": PI * 0.5, "state": "idle", "st": 0.0, "d": d})
@@ -638,7 +637,7 @@ func add_holo(i: int, p: Vector2, z: int):
 		"zone": z, "t": -1.0, "phase": rng.randf() * TAU, "term": p + Vector2(0, 26)}
 	displays.append(d)
 	ovals.append([p, 22.0, 16.0, 0.0])
-	add_prop("vx_int_pedestal", p, BRAND_SLOT + z if z >= 0 else COOL_SLOT, 0.0, 2.4)
+	add_prop("vx_sl_pad", p, BRAND_SLOT + z if z >= 0 else COOL_SLOT, 0.0, 1.0)
 
 ## The nave: the doors and lift at the south end, the sales desk, the
 ## capital hologram projector in the middle, pillars and benches, the grand
@@ -649,7 +648,7 @@ func build_nave():
 	var lp := LIFT_P * T
 	add_prop("vx_int_platform", lp + Vector2(0, -0.6 * T), COOL_SLOT, 0.0, 1.0)
 	for sg in [-1.0, 1.0]:
-		add_prop("vx_int_lamp", lp + Vector2(sg * 2.3 * T, -0.6 * T), COOL_SLOT, 0.0, 2.2, Vector2(12, 8))
+		add_prop("vx_sl_post", lp + Vector2(sg * 2.3 * T, -0.6 * T), COOL_SLOT, 0.0, 1.4, Vector2(10, 8))
 		add_prop("vx_int_planter_big", lp + Vector2(sg * 4.2 * T, -0.6 * T), HALL_SLOT, 0.0, 1.0, Vector2(28, 20))
 		Clutter.pile(_clut_add, "green", lp + Vector2(sg * 5.7 * T, -0.3 * T), 1)
 	add_lamp(lp + Vector2(0, -T), 50.0, 190.0, COOL, 1.0)
@@ -684,7 +683,7 @@ func build_nave():
 			"term": cp + Vector2(0, rr + 22.0)})
 		ovals.append([cp, rr, rr, 0.0])
 		add_prop("vx_int_platform_hero", cp, COOL_SLOT, 0.0, CAP_SCALE)
-		add_prop("vx_int_terminal", cp + Vector2(0, rr + 14.0), COOL_SLOT, -PI * 0.5, 1.8, Vector2(16, 12))
+		add_prop("vx_sl_term", cp + Vector2(0, rr + 14.0), COOL_SLOT, 0.0, 1.0, Vector2(20, 12))
 		add_lamp(cp, 150.0, 340.0, HOLO, 1.0)
 		pools.append([cp, 330.0, HOLO, 0.2])
 	build_stage_lifts()
@@ -845,7 +844,6 @@ func _process(dt: float):
 	for v in [vox, holo_vox, cap_vox, out_vox]:
 		v.view_tan = vt
 		v.queue_redraw()
-	banner_layer.queue_redraw()
 	shade_layer.queue_redraw()
 	fx_layer.queue_redraw()
 	if overlay != null:
@@ -1328,9 +1326,7 @@ func draw_frame(ci: CanvasItem):
 	ci.draw_string(font, Vector2(sx, sy0 + 94), "SIX MAKERS  ·  EVERY HULL  ·  BUY  ·  RENT  ·  INSURE", HORIZONTAL_ALIGNMENT_CENTER, sw, 22, Color(1.0, 0.75, 0.4))
 	ci.draw_set_transform(Vector2.ZERO)
 
-## The polished showroom floor: tiles, the nave runner with its amber edge
-## lights, each maker's carpet with its name on the floor, the plinths and
-## holo pads, and the mezzanine's floor.
+## What shows under and past the baked voxel floors (build_tiles).
 func draw_floor(ci: CanvasItem):
 	var rw := W * T
 	var rh := H * T
@@ -1343,84 +1339,19 @@ func draw_floor(ci: CanvasItem):
 	var n0 := NAVE_X0 * T
 	var n1 := NAVE_X1 * T
 	ci.draw_rect(Rect2(n0, DECK_D * T, n1 - n0, rh - DECK_D * T), Color("#121824"))
-	# the makers' zones
-	for z in range(ZONES.size()):
-		var r := zone_rect(z)
-		r.position.y -= SalesDepth.STEP_Z * vt      # the platforms' tops
-		var col := zone_col(z)
-		ci.draw_rect(r, Color(col.r * 0.13, col.g * 0.13, col.b * 0.15, 1.0))
-		for yy2 in range(0, ZONE_D, 2):
-			for xx2 in range(0, ZONE_W, 2):
-				if (xx2 / 2 + yy2 / 2) % 2 == 0:
-					ci.draw_rect(Rect2(r.position + Vector2(xx2, yy2) * T, Vector2(2.0 * T, 2.0 * T)).intersection(r), Color(col.r * 0.17, col.g * 0.17, col.b * 0.2, 1.0))
-		for k in range(3):
-			ci.draw_rect(r.grow(-4.0 - k * 4.0), Color(col.r, col.g, col.b, 0.5 - k * 0.15), false, 3.0 - k)
-		# chevrons pointing to the nave
-		var side := int(ZONES[z].side)
-		var cx := r.end.x - 1.6 * T if side < 0 else r.position.x + 1.6 * T
-		for k in range(5):
-			var cy := r.position.y + (4.0 + k * 3.8) * T
-			var dx := 14.0 * (1 if side < 0 else -1)
-			ci.draw_polyline(PackedVector2Array([Vector2(cx - dx, cy - 16), Vector2(cx + dx, cy), Vector2(cx - dx, cy + 16)]), Color(col, 0.45), 4.0)
-		# the maker's name on the floor in front of its small hull
-		var tx := r.position.x + (13.0 if side < 0 else 34.0) * T
-		var ty := r.position.y + 20.8 * T
-		ci.draw_set_transform(Vector2(tx, ty), 0.0, Vector2(1.0, 1.0))
-		ci.draw_string(font, Vector2(0, 0), str(ZONES[z].short), HORIZONTAL_ALIGNMENT_CENTER, 16.0 * T, 92, Color(col, 0.5))
-		ci.draw_string(font, Vector2(0, 40), str(ZONES[z].tag), HORIZONTAL_ALIGNMENT_CENTER, 16.0 * T, 34, Color(col.lightened(0.3), 0.35))
-		ci.draw_set_transform(Vector2.ZERO)
-	var grid := Color(0.32, 0.4, 0.52, 0.13)
-	for x in range(W + 1):
-		ci.draw_line(Vector2(x * T, 0), Vector2(x * T, rh), grid, 1.0)
-	for y in range(H + 1):
-		ci.draw_line(Vector2(0, y * T), Vector2(rw, y * T), grid, 1.0)
 	# the mezzanine floor (raised DECK_Z)
 	var mo := DECK_Z * vt
 	ci.draw_rect(Rect2(0, -mo, rw, DECK_D * T), Color("#121019"))
 
-## v0.29: what lies on top of the voxel floor tiles (nave and mezzanine are
-## baked voxel plating now): the nave's amber edge lights, the medallion,
-## the plinths and the mezzanine trim.
+## What lies on top of the voxel floors: shadows, the capital projector's
+## rings, the mezzanine's edge light and the stairs' landings.
 func draw_marks(ci: CanvasItem):
 	var rw := W * T
-	var rh := H * T
-	var n0 := NAVE_X0 * T
-	var n1 := NAVE_X1 * T
-	for k in range(3):
-		var a := 0.5 - k * 0.15
-		var w := 2.0 + k * 5.0
-		for ex in [n0 + 10.0, n1 - 10.0]:
-			ci.draw_line(Vector2(ex, DECK_D * T + 60.0), Vector2(ex, rh), Color(1.0, 0.68, 0.3, a), w)
-	for ex2 in [n0 + 2.2 * T, n1 - 2.2 * T]:
-		ci.draw_line(Vector2(ex2, DECK_D * T + 60.0), Vector2(ex2, rh), Color(1.0, 0.62, 0.25, 0.35), 3.0)
-	var ry0 := (DECK_D + 4) * T
-	while ry0 < rh - T:
-		ci.draw_line(Vector2(n0 + 2.2 * T, ry0), Vector2(n0 + 4.0 * T, ry0), Color(1.0, 0.62, 0.25, 0.3), 3.0)
-		ci.draw_line(Vector2(n1 - 4.0 * T, ry0), Vector2(n1 - 2.2 * T, ry0), Color(1.0, 0.62, 0.25, 0.3), 3.0)
-		ry0 += 3.0 * T
-	var yy := DECK_D * T + 70.0
-	while yy < rh:
-		ci.draw_rect(Rect2(75.0 * T - 3.0, yy, 6.0, 30.0), Color(0.45, 0.85, 1.0, 0.45))
-		yy += 64.0
-	# floor medallion between the desk and the doors
-	var mc := Vector2(75.0 * T, 85.0 * T)
-	for k in range(4):
-		ci.draw_arc(mc, 70.0 + k * 22.0, 0.0, TAU, 64, Color(1.0, 0.72, 0.35, 0.35 - k * 0.07), 3.0)
-	ci.draw_string(font, mc + Vector2(-200, 16), "SALES HALL", HORIZONTAL_ALIGNMENT_CENTER, 400, 44, Color(0.85, 0.9, 1.0, 0.22))
 	depth.draw_fixed(ci)
-	# plinths: an oval of dark gloss with a glowing rim, raised PLINTH_H
-	var top := Vector2(0, SalesDepth.STEP_Z * vt)
 	for d in displays:
 		var kind := str(d.kind)
 		if kind == "ship":
-			var col2: Color = zone_col(int(d.zone))
-			draw_plinth(ci, d.p - top, float(d.rx), float(d.ry), float(d.tilt), col2)
 			depth.hull_shadow(ci, d)
-		elif kind == "holo":
-			ci.draw_set_transform(d.p - top, 0.0, Vector2(1, 1))
-			for k in range(4):
-				ci.draw_arc(Vector2.ZERO, 30.0 + k * 9.0, 0.0, TAU, 40, Color(HOLO, 0.35 - k * 0.08), 2.0)
-			ci.draw_set_transform(Vector2.ZERO)
 		elif kind == "capital":
 			for k in range(5):
 				ci.draw_arc(d.p, float(d.rx) + 20.0 + k * 18.0, 0.0, TAU, 96, Color(HOLO, 0.32 - k * 0.06), 3.0)
@@ -1429,40 +1360,6 @@ func draw_marks(ci: CanvasItem):
 	# the stairs' landings
 	for s in STAIRS:
 		ci.draw_rect(Rect2(float(s[0]) * T, (DECK_D + 2) * T, float(s[1]) * T, 1.2 * T), Color(1.0, 0.7, 0.3, 0.12))
-
-func draw_plinth(ci: CanvasItem, c: Vector2, rx: float, ry: float, tilt: float, col: Color):
-	var pts := PackedVector2Array()
-	var top := PackedVector2Array()
-	for k in range(48):
-		var a := TAU * float(k) / 48.0
-		var q := Vector2(cos(a) * rx, sin(a) * ry).rotated(tilt)
-		pts.append(c + q)
-		top.append(c + q - Vector2(0, PLINTH_H * vt))
-	# the side: ground outline filled, then the top over it
-	ci.draw_colored_polygon(pts, Color("#151b26"))
-	for k in range(48):
-		var a2 := pts[k]
-		var b2 := pts[(k + 1) % 48]
-		var a3 := top[k]
-		var b3 := top[(k + 1) % 48]
-		if a2.y > c.y - ry * 0.2:
-			ci.draw_colored_polygon(PackedVector2Array([a2, b2, b3, a3]), Color("#1b2230"))
-	ci.draw_colored_polygon(top, Color("#1a2130"))
-	# a glossy inner turntable and rim lights
-	var inner := PackedVector2Array()
-	for k in range(48):
-		var a := TAU * float(k) / 48.0
-		inner.append(c + Vector2(cos(a) * rx * 0.82, sin(a) * ry * 0.82).rotated(tilt) - Vector2(0, PLINTH_H * vt))
-	ci.draw_colored_polygon(inner, Color("#202a3b"))
-	top.append(top[0])
-	inner.append(inner[0])
-	ci.draw_polyline(top, Color(col, 0.9), 3.0)
-	ci.draw_polyline(inner, Color(col, 0.35), 2.0)
-	var mid := PackedVector2Array()
-	for k in range(49):
-		var a := TAU * float(k) / 48.0
-		mid.append(c + Vector2(cos(a) * rx, sin(a) * ry).rotated(tilt) - Vector2(0, PLINTH_H * vt * 0.45))
-	ci.draw_polyline(mid, Color(1.0, 0.72, 0.35, 0.8), 2.0)
 
 var _pool_tex: Texture2D
 
@@ -1489,75 +1386,6 @@ func draw_pools(ci: CanvasItem):
 		var r: float = pl[1]
 		var c: Color = pl[2]
 		ci.draw_texture_rect(tex, Rect2(pl[0] - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(c.r, c.g, c.b, float(pl[3])))
-
-## Brand banners: one hanging over the front of each zone, between its two
-## full-size hulls, and one over each maker's lounge on the mezzanine.
-func draw_banners(ci: CanvasItem):
-	for z in range(ZONES.size()):
-		var r := zone_rect(z)
-		var side := int(ZONES[z].side)
-		var p := Vector2(r.position.x + (30.4 if side < 0 else 32.6) * T, r.end.y - 0.5 * T)
-		if visible_at(p, 240.0, 300.0):
-			draw_banner(ci, p, z, 0.6 * sin(t * 0.7 + float(z)), 1.0)
-	for k in range(6):
-		var lp := Vector2(float(LOUNGES[k]) * T, 0.6 * T)
-		if visible_at(lp, 240.0, 300.0):
-			draw_banner(ci, lp, k, 0.5 * sin(t * 0.6 + float(k) * 1.7), 0.8)
-	ci.draw_set_transform(Vector2.ZERO)
-
-func draw_banner(ci: CanvasItem, p: Vector2, z: int, sway: float, k := 1.0):
-	var col := zone_col(z)
-	var zd: Dictionary = ZONES[z]
-	ci.draw_set_transform(Vector2(p.x, p.y - (DECK_Z if p.y < DECK_D * T else 0.0) * vt), 0.0, Vector2(k, k / sy))
-	var top := -hw(360.0) / k
-	var bot := -hw(215.0) / k
-	var w := 92.0
-	var x0 := -w * 0.5 + sway
-	# the hanging rod and wires
-	ci.draw_line(Vector2(-w * 0.4, top - 400.0), Vector2(-w * 0.4, top), Color(0.3, 0.34, 0.4, 0.7), 2.0)
-	ci.draw_line(Vector2(w * 0.4, top - 400.0), Vector2(w * 0.4, top), Color(0.3, 0.34, 0.4, 0.7), 2.0)
-	ci.draw_rect(Rect2(-w * 0.6, top - 8.0, w * 1.2, 10.0), Color("#2a313d"))
-	var cloth := PackedVector2Array([Vector2(x0, top), Vector2(x0 + w, top), Vector2(x0 + w + sway, bot), Vector2(x0 + w * 0.5 + sway, bot + 30.0), Vector2(x0 + sway, bot)])
-	ci.draw_colored_polygon(cloth, col.darkened(0.55))
-	var inner := PackedVector2Array([Vector2(x0 + 7, top + 4), Vector2(x0 + w - 7, top + 4), Vector2(x0 + w - 7 + sway, bot - 4), Vector2(x0 + w * 0.5 + sway, bot + 22.0), Vector2(x0 + 7 + sway, bot - 4)])
-	ci.draw_colored_polygon(inner, col.darkened(0.25))
-	inner.append(inner[0])
-	ci.draw_polyline(inner, col.lightened(0.35), 2.0)
-	draw_emblem(ci, Vector2(sway * 0.5, (top + bot) * 0.5 + 6.0), 26.0, str(zd.emblem), col.lightened(0.6))
-	ci.draw_string(font, Vector2(x0 - 30.0, top + 34.0), str(zd.short), HORIZONTAL_ALIGNMENT_CENTER, w + 60.0, 28, Color.WHITE)
-	ci.draw_string(font, Vector2(x0 - 30.0, bot - 12.0), str(zd.tag), HORIZONTAL_ALIGNMENT_CENTER, w + 60.0, 12, col.lightened(0.7))
-
-## Simple geometric maker marks (our own designs).
-func draw_emblem(ci: CanvasItem, c: Vector2, s: float, kind: String, col: Color):
-	match kind:
-		"chevron":
-			for k in range(3):
-				var y := c.y - s * 0.6 + k * s * 0.55
-				ci.draw_polyline(PackedVector2Array([Vector2(c.x - s, y), Vector2(c.x, y + s * 0.45), Vector2(c.x + s, y)]), col, 6.0)
-		"crate":
-			ci.draw_rect(Rect2(c - Vector2(s, s * 0.8), Vector2(s * 2.0, s * 1.6)), col, false, 5.0)
-			ci.draw_line(c + Vector2(-s, -s * 0.8), c + Vector2(s, s * 0.8), col, 4.0)
-			ci.draw_line(c + Vector2(s, -s * 0.8), c + Vector2(-s, s * 0.8), col, 4.0)
-		"crown":
-			ci.draw_polyline(PackedVector2Array([c + Vector2(-s, s * 0.6), c + Vector2(-s, -s * 0.5), c + Vector2(-s * 0.4, s * 0.05), c + Vector2(0, -s * 0.8), c + Vector2(s * 0.4, s * 0.05), c + Vector2(s, -s * 0.5), c + Vector2(s, s * 0.6), c + Vector2(-s, s * 0.6)]), col, 4.0)
-		"blade":
-			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -s), c + Vector2(s * 0.9, s * 0.7), c + Vector2(0, s * 0.3), c + Vector2(-s * 0.9, s * 0.7)]), col)
-		"helix":
-			var a := PackedVector2Array()
-			var b := PackedVector2Array()
-			for k in range(17):
-				var y := c.y - s + k * s * 2.0 / 16.0
-				a.append(Vector2(c.x + sin(k * 0.8) * s * 0.7, y))
-				b.append(Vector2(c.x - sin(k * 0.8) * s * 0.7, y))
-			ci.draw_polyline(a, col, 4.0)
-			ci.draw_polyline(b, col.darkened(0.2), 4.0)
-		_:
-			var e := PackedVector2Array()
-			for k in range(25):
-				var an := TAU * float(k) / 24.0
-				e.append(c + Vector2(cos(an) * s, sin(an) * s * 0.5))
-			ci.draw_polyline(e, col, 4.0)
-			ci.draw_circle(c, s * 0.28, col)
 
 ## Additive glow over everything: light shafts from the ceiling onto the
 ## plinths, holo pad beams, the capital projector's beams.
