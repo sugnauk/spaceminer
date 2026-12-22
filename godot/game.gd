@@ -124,6 +124,7 @@ var merc
 var haul                    # v0.38 loader drones and loose cargo in space
 var boarding                # v0.48 boarding disabled ships on foot (src/careers/boarding.gd)
 var base
+var base_hull               # your base from space, built from its rooms (src/stations/base_hull.gd)
 var home                    # walkable home base: modules, deliveries, armoury (src/careers/home.gd)
 var flagship                # capital ships as mobile bases: hangars, parked capitals (src/careers/flagship.gd)
 var ownership               # ship copies and insurance claims (src/careers/ownership.gd)
@@ -471,6 +472,7 @@ func _ready():
 	base = Base.new(self)
 	stores.register(base)
 	home = Home.new(self)
+	base_hull = preload("res://src/stations/base_hull.gd").new(self)
 	flagship = Flagship.new(self)
 	stores.register(flagship)
 	ownership = Ownership.new(self)
@@ -929,10 +931,10 @@ func _ready():
 		if args[i] == "--grinder":
 			# dev: watch the hub's ore grinder work (deliveries keep arriving)
 			dev_grinder = 0.01
-			S.player = industry.HUB_CRUSHER + Vector2(-200, 40)
+			S.player = industry.hub_crusher() + Vector2(-200, 40)
 			camera.position = S.player
 			var wr: Dictionary = world()
-			wr.rocks = wr.rocks.filter(func(r): return r.p.distance_to(industry.HUB_CRUSHER) > 120.0 + float(r.size))
+			wr.rocks = wr.rocks.filter(func(r): return r.p.distance_to(industry.hub_crusher()) > 120.0 + float(r.size))
 		if args[i] == "--face" and i + 1 < args.size():
 			# dev: point the ship at an angle in degrees (0 = right, 180 = left)
 			S.facing = deg_to_rad(float(args[i + 1]))
@@ -1465,7 +1467,7 @@ func update_camera(dt: float, lead: Vector2):
 	scale = Vector2(1.0, tilt_sy())
 	var focus: Vector2 = (S.player + lead).lerp(rocks.ring(int(S.current)).c, planet_pull())
 	if dev_grinder > 0.0:
-		focus = industry.HUB_CRUSHER + Vector2(0, 12)     # dev (--grinder): frame the grinder
+		focus = industry.hub_crusher() + Vector2(0, 12)     # dev (--grinder): frame the grinder
 	if led:
 		focus = entrances.focus(focus)
 	camera.position = camera.position.lerp(focus, minf(1.0, dt * (entrances.RATE if led and entrances.on() else 6.0)))
@@ -1587,7 +1589,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 			var hold: Array = empty_cargo()
 			hold[randi() % 6] = 14
 			hold[randi() % 6] += 10
-			industry.receive(wi, hold, industry.HUB_CRUSHER + Vector2(randf_range(-110, 110), randf_range(-70, 90)), Vector2.ZERO, true)
+			industry.receive(wi, hold, industry.hub_crusher() + Vector2(randf_range(-110, 110), randf_range(-70, 90)), Vector2.ZERO, true)
 	# every other world and the galaxy: nearby systems at 4 Hz, distant ones as
 	# aggregate economies, and faction strategy (galaxy_sim.gd)
 	gsim.step(dt)

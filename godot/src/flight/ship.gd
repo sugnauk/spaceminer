@@ -425,7 +425,7 @@ var ship_seen := {}            # warship id -> last position (runtime: their vel
 func bodies(wi: int) -> Array:
 	var out: Array = []
 	if g.get("base") != null and g.base.hub_kind(wi) != "none":
-		out.append([Vector2.ZERO, g.industry.HUB_BODY_R])
+		out.append([Vector2.ZERO, g.base_hull.CORE_R if g.base_hull.on(wi) else g.industry.HUB_BODY_R])
 	if g.get("exchange") != null:
 		out.append_array(g.exchange.bodies(wi))
 	out.append_array(g.mothers.bodies(wi))

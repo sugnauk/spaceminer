@@ -493,11 +493,15 @@ var crusher_kick := {}          # crusher position -> seconds of crushing animat
 var grind_tally := {}           # crusher position -> {cr, stock, t}: recent payout for the grinder readout
 var paying_at = null            # crusher position while a ground chunk pays out
 
+## Your hub's own crusher, at the planet you are at.
+func hub_crusher() -> Vector2:
+	return g.base_hull.crusher() if g.base_hull.on(int(g.S.current)) else HUB_CRUSHER
+
 ## The crusher that serves a drop-off point. Field drop-offs carry theirs on
 ## the hub-facing side: neighbouring structures sit along the ring and further
 ## out, so that side is always clear.
 func crusher_pos(dp: Vector2) -> Vector2:
-	return HUB_CRUSHER if dp == Vector2.ZERO else (dp - dp.normalized() * 50.0).round()
+	return hub_crusher() if dp == Vector2.ZERO else (dp - dp.normalized() * 50.0).round()
 
 ## Grinder geometry, offsets from the crusher position: the hopper mouth
 ## (where beams release a chunk) and the roll nip (where it is ground). The
@@ -712,6 +716,8 @@ func place(w: Dictionary, b: Dictionary, wi: int) -> Vector2:
 	for o in w.structures:
 		if not g.db.struct_by_key[o.key].has("field"):
 			slot += 1
+	if g.base_hull.on(wi):
+		return g.base_hull.next_plot(slot)      # the works yard
 	var ring := 0 if slot < 6 else 1
 	var k := slot if slot < 6 else slot - 6
 	var count := 6 if ring == 0 else 12

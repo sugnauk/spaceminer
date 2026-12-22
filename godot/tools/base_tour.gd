@@ -14,6 +14,8 @@ extends SceneTree
 ## rendered, so a stop costs a few seconds on a software renderer.
 ## In a base a fifth part opens the ship editor (workshop:9:6.8:.9:edit, or
 ## a system: engine, guns, mods; a sixth turns that many ships on).
+## "holoN" there instead runs the workshop's hologram on by N seconds
+## (workshop:7:6:.9:holo4).
 ## Add "bench" to print frame times.
 
 const SHIPS := ["nomad", "forge", "kestrel", "packhorse"]
@@ -106,7 +108,7 @@ func enter():
 		g.S.hull_id = hull_i("nomad")
 		g.home.take_new()
 		g.home.cells()
-		for k in ["range", "paint", "storage", "hydro", "trophy", "hire", "obs"]:
+		for k in ["range", "paint", "storage", "storage", "ore", "hydro", "trophy", "hire", "obs"]:
 			g.home.buy(k)
 		g.home.st().arm = {"wall": 3, "pod": 3}
 	var wi: int = g.base.base_wi()
@@ -132,13 +134,17 @@ func _process(_dt: float) -> bool:
 		if mode == "claim":
 			node._dev_storm = 0.0       # clear weather
 	since += 1
-	if at >= 0 and since == 1 and stops[at].size() > 4:
+	if at >= 0 and since == 1 and stops[at].size() > 4 and str(stops[at][4]).begins_with("holo"):
+		for i in range(int(float(stops[at][4].trim_prefix("holo")) * 20.0)):
+			node.editor_holo.step(0.05, node.editor_holo.position, node.editor_holo.table)
+	elif at >= 0 and since == 1 and stops[at].size() > 4:
 		node.open_modal(node.ShipEditor.new(game, node))
 		game.S.owned.engine = [0, 1, 3]
 		if stops[at].size() > 5:
 			node.modal.turn(int(stops[at][5]))
 		if stops[at][4] != "edit":
 			node.modal.choose(stops[at][4])
+		node.modal.built = 3.0
 	if at >= 0 and since == 4:
 		RenderingServer.render_loop_enabled = true
 		t0 = Time.get_ticks_usec()
