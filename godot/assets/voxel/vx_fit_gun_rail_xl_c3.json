@@ -1,0 +1,19 @@
+{
+ "name": "vx_fit_gun_rail_xl_c3",
+ "voxel": 1.5,
+ "w": 98,
+ "h": 48,
+ "pad": 1,
+ "depth": 25,
+ "volume_atlas": true,
+ "anchors": {
+  "tip": [
+   [
+    24.97,
+    0.0
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.4
+}

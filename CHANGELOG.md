@@ -2,6 +2,12 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.247.0 (2026-12-22)
+
+- Each ship gun type has its own look on your hull, in every size: laser repeaters, autocannons with ammo drums, fanned scatterguns, coiled railguns and violet distortion cannons.
+- Guns kick back when they fire, and shots leave from the real barrels.
+- A railgun lights up from breech to muzzle as it charges.
+
 ## v0.246.0 (2026-12-22)
 
 - Every planet now has debris fields: dead satellites among torn solar wings, spent engines, tanks, hull plates and pieces of station. Lawless space has the most.
