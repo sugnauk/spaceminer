@@ -912,32 +912,50 @@ def v025():
     # music25() wrote the 16 s combat stems and the explore stem; the v0.80
     # score (score()) writes their longer replacements
 
-def gun_sfx():
-    """Gun overhaul: one report per kind of gun, so a pistol, a shotgun and
-    a marksman rifle sound as different as they look, plus the shotgun's
-    pump. Own random stream so the other sounds stay byte-identical."""
-    r = np.random.default_rng(9090)
+def _gun_kit(seed):
+    """Noise and a gunshot builder on their own random stream, so the other
+    sounds stay byte-identical."""
+    r = np.random.default_rng(seed)
 
     def nz(n):
         return r.uniform(-1, 1, n)
 
-    def shot(d, crack_hz, body_hz, body_f0, body_f1, crack=1.0, body=1.0, tail=0.0, tail_d=0.3, tail_lp=900):
+    def shot(d, crack_hz, body_hz, body_f0, body_f1, crack=1.0, body=1.0, tail=0.0, tail_d=0.3, tail_lp=900, thump=0.0, slap=0.0, drive=1.6):
+        """crack: the sharp edge; body: the blast; tail: it rolling away;
+        thump: the shove you feel; slap: the first echo off the walls;
+        drive: how hard it is pushed (soft clipping, for punch)."""
         n = int(SR * d)
         x = highpass(nz(n), crack_hz) * env(n, 0.0005, 0.012) * crack
         x += lp_fast(nz(n), body_hz) * env(n, 0.001, d * 0.25) * body
-        x += sine(np.linspace(body_f0, body_f1, n), d) * env(n, 0.001, d * 0.2) * body * 0.8
+        x += sine(np.linspace(body_f0, body_f1, n), d) * env(n, 0.001, d * 0.22) * body
+        if thump:
+            x += sine(np.linspace(78, 38, n), d) * env(n, 0.002, 0.07) * thump
         if tail:
-            x += lp_fast(nz(n), tail_lp) * env(n, 0.01, tail_d) * tail
+            x += lp_fast(nz(n), tail_lp) * env(n, 0.02, tail_d) * tail
+        if slap:
+            k = int(SR * 0.055)
+            if k < n:
+                x[k:] += lp_fast(x, 1500)[:n - k] * slap
+        x = np.tanh(x / (np.abs(x).max() + 1e-9) * drive)
+        fade = min(n, int(SR * 0.012))
+        x[-fade:] *= np.linspace(1, 0, fade)
         return x
+    return nz, shot
 
-    write_wav("gun_light", norm(shot(0.16, 2500, 2200, 220, 90, 0.9, 0.7, 0.25, 0.08), 0.6))
-    write_wav("gun_smg", norm(shot(0.08, 3000, 2600, 260, 120, 0.8, 0.6), 0.5))
-    write_wav("gun_rifle", norm(shot(0.22, 2000, 1800, 180, 70, 1.0, 0.9, 0.35, 0.1, 1200), 0.7))
-    write_wav("gun_heavy", norm(shot(0.4, 1500, 1400, 140, 45, 1.0, 1.2, 0.6, 0.18, 800), 0.85))
-    write_wav("gun_shotgun", norm(shot(0.55, 1200, 1100, 110, 38, 0.8, 1.5, 0.9, 0.22, 700), 0.9))
-    write_wav("gun_lmg", norm(shot(0.12, 1800, 1500, 150, 70, 0.9, 1.0, 0.3, 0.05), 0.6))
-    dm = shot(0.7, 3500, 2400, 200, 60, 1.3, 0.8, 0.5, 0.3, 1600)
-    dm += sine(2600.0, 0.7) * env(int(SR * 0.7), 0.001, 0.05) * 0.15          # the ring of the crack
+
+def gun_sfx():
+    """Gun overhaul: one report per kind of gun, so a pistol, a shotgun and
+    a marksman rifle sound as different as they look, plus the shotgun's
+    pump."""
+    nz, shot = _gun_kit(9090)
+    write_wav("gun_light", norm(shot(0.24, 2500, 2200, 220, 90, 0.9, 0.7, 0.3, 0.1, thump=0.5, slap=0.25), 0.6))
+    write_wav("gun_smg", norm(shot(0.13, 3000, 2600, 260, 120, 0.8, 0.6, thump=0.35, slap=0.2), 0.5))
+    write_wav("gun_rifle", norm(shot(0.32, 2000, 1800, 180, 70, 1.0, 0.9, 0.4, 0.13, 1200, thump=0.8, slap=0.3, drive=2.0), 0.7))
+    write_wav("gun_heavy", norm(shot(0.6, 1500, 1400, 140, 45, 1.0, 1.2, 0.7, 0.24, 800, thump=1.3, slap=0.35, drive=2.2), 0.85))
+    write_wav("gun_shotgun", norm(shot(0.7, 1200, 1100, 110, 38, 0.8, 1.5, 0.9, 0.28, 700, thump=1.6, slap=0.35, drive=2.4), 0.9))
+    write_wav("gun_lmg", norm(shot(0.18, 1800, 1500, 150, 70, 0.9, 1.0, 0.3, 0.06, thump=0.9, slap=0.2, drive=2.0), 0.6))
+    dm = shot(0.9, 3500, 2400, 200, 60, 1.3, 0.8, 0.6, 0.36, 1600, thump=1.0, slap=0.4, drive=2.0)
+    dm += sine(2600.0, 0.9) * env(int(SR * 0.9), 0.001, 0.05) * 0.15          # the ring of the crack
     write_wav("gun_dmr", norm(dm, 0.85))
     n = int(SR * 0.3)
     th = sine(np.linspace(140, 55, n), 0.3) * env(n, 0.002, 0.07) + lp_fast(nz(n), 600) * env(n, 0.001, 0.05) * 0.6
@@ -954,6 +972,83 @@ def gun_sfx():
         pm[s0:s0 + m] += highpass(nz(m), f) * env(m, 0.0005, 0.012)
         pm[s0:s0 + m] += sine(380.0, 0.05)[:m] * env(m, 0.0005, 0.01) * 0.5
     write_wav("pump", norm(pm, 0.55))
+
+
+def foot_sfx():
+    """On-foot fights (onfoot/gun_feel.gd): the other side's guns, heard from
+    across the room; rounds landing; near misses; the parts of a reload."""
+    nz, shot = _gun_kit(9191)
+
+    def far(x, lp):
+        return lp_fast(x, lp)
+
+    write_wav("foe_light", norm(far(shot(0.2, 1800, 1500, 200, 90, 0.6, 0.8, 0.4, 0.1, slap=0.4), 2600), 0.5))
+    write_wav("foe_smg", norm(far(shot(0.14, 2000, 1700, 230, 110, 0.6, 0.7, slap=0.35), 2800), 0.45))
+    write_wav("foe_rifle", norm(far(shot(0.3, 1600, 1300, 160, 65, 0.7, 1.0, 0.5, 0.14, 900, slap=0.45), 2300), 0.6))
+    write_wav("foe_shotgun", norm(far(shot(0.55, 1000, 900, 105, 38, 0.5, 1.5, 1.0, 0.24, 600, slap=0.45), 1700), 0.75))
+    write_wav("foe_dmr", norm(far(shot(0.8, 2600, 1800, 190, 55, 1.2, 0.8, 0.8, 0.34, 1300, slap=0.5), 3400), 0.8))
+
+    def tone(parts, d, k):
+        n = int(SR * d)
+        return sum(sine(f, d) * env(n, 0.0005, k * q) * a for f, a, q in parts)
+
+    # a round on armour: a flat smack and a short plate ring
+    n = int(SR * 0.16)
+    x = lp_fast(nz(n), 1300) * env(n, 0.0005, 0.022) * 1.4 + highpass(nz(n), 3000) * env(n, 0.0005, 0.006) * 0.6
+    x += tone(((740, 0.3, 1.0), (1290, 0.18, 0.7)), 0.16, 0.03) + sine(np.linspace(170, 90, n), 0.16) * env(n, 0.001, 0.03)
+    write_wav("foot_hit", norm(x, 0.6))
+    # on a husk: wet, no ring
+    n = int(SR * 0.2)
+    x = lp_fast(nz(n), 700) * env(n, 0.002, 0.04) * 1.6 + band(nz(n), 900, 1800) * env(n, 0.012, 0.03) * 0.5
+    write_wav("foot_squelch", norm(x + sine(np.linspace(150, 60, n), 0.2) * env(n, 0.001, 0.04), 0.55))
+    # they're down: a low double knock under a soft chime
+    n = int(SR * 0.34)
+    x = sine(np.linspace(130, 48, n), 0.34) * env(n, 0.001, 0.07) * 1.3 + lp_fast(nz(n), 900) * env(n, 0.001, 0.04)
+    k = int(SR * 0.07)
+    x[k:] += tone(((620, 0.35, 1.0), (930, 0.2, 0.8)), 0.34, 0.09)[:n - k]
+    write_wav("foot_kill", norm(x, 0.6))
+    # a shield takes it
+    n = int(SR * 0.2)
+    f = np.linspace(1500, 700, n)
+    write_wav("foot_ward", norm(sine(f, 0.2) * env(n, 0.001, 0.05) + highpass(nz(n), 3500) * env(n, 0.001, 0.02) * 0.4 + sine(f * 1.51, 0.2) * env(n, 0.001, 0.035) * 0.4, 0.45))
+    # you take one
+    n = int(SR * 0.26)
+    write_wav("foot_hurt", norm(sine(np.linspace(120, 45, n), 0.26) * env(n, 0.001, 0.07) * 1.5 + lp_fast(nz(n), 800) * env(n, 0.001, 0.05), 0.75))
+    # a round in the wall: grit; now and then it sings off
+    n = int(SR * 0.2)
+    x = band(nz(n), 500, 2600) * env(n, 0.0005, 0.02) * 1.3
+    for i in range(6):
+        s0 = int(SR * (0.03 + 0.02 * i)); m = int(SR * 0.012)
+        x[s0:s0 + m] += highpass(nz(m), 2200) * env(m, 0.0005, 0.003) * (0.4 - 0.05 * i)
+    write_wav("foot_wall", norm(x, 0.45))
+    n = int(SR * 0.42)
+    f = np.linspace(3100, 1300, n) * (1.0 + 0.012 * sine(31.0, 0.42))
+    x = sine(f, 0.42) * env(n, 0.002, 0.11) * 0.6
+    x += highpass(nz(n), 2500) * env(n, 0.0005, 0.008)
+    write_wav("foot_ricochet", norm(x, 0.35))
+    # a near miss: the crack, then the air closing behind it
+    n = int(SR * 0.16)
+    x = highpass(nz(n), 2600) * env(n, 0.0005, 0.006) + band(nz(n), 900, 3800) * env(n, 0.012, 0.035) * 0.7
+    write_wav("foot_whizz", norm(x, 0.45))
+
+    # the gun's own parts
+    def clack(d, hz, ring, k=0.01):
+        n = int(SR * d)
+        return highpass(nz(n), hz) * env(n, 0.0005, k) + sine(ring, d) * env(n, 0.0005, k * 1.6) * 0.5
+
+    def parts(d, hits):
+        x = np.zeros(int(SR * d))
+        for at, a, c in hits:
+            s0 = int(SR * at)
+            x[s0:s0 + len(c)] += (c * a)[:len(x) - s0]
+        return x
+
+    n = int(SR * 0.1)
+    slide = band(nz(n), 700, 2600) * np.sin(np.linspace(0, np.pi, n)) ** 2 * 0.5
+    write_wav("mag_out", norm(parts(0.24, ((0.0, 0.7, clack(0.04, 1800, 520)), (0.03, 1.0, slide))), 0.45))
+    write_wav("mag_in", norm(parts(0.26, ((0.0, 0.6, slide), (0.09, 1.2, clack(0.07, 900, 240, 0.018)))), 0.55))
+    write_wav("bolt", norm(parts(0.26, ((0.0, 0.8, clack(0.05, 1500, 430)), (0.1, 1.2, clack(0.06, 1100, 300, 0.014)))), 0.55))
+    write_wav("dry", norm(clack(0.06, 2200, 900, 0.006), 0.35))
 
 
 def ship_sfx():
@@ -1361,6 +1456,7 @@ if __name__ == "__main__":
         raise SystemExit
     if "--guns" in sys.argv:
         gun_sfx()
+        foot_sfx()
         raise SystemExit
     if "--ship-guns" in sys.argv:
         ship_sfx()
@@ -1392,6 +1488,7 @@ if __name__ == "__main__":
     score()
     hangar_door_sfx()
     gun_sfx()
+    foot_sfx()
     ship_sfx()
     ability_sfx()
     attack_sfx()

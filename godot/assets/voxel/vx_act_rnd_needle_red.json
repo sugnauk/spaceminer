@@ -1,7 +1,7 @@
 {
  "name": "vx_act_rnd_needle_red",
  "voxel": 1.5,
- "w": 28,
+ "w": 32,
  "h": 14,
  "pad": 1,
  "depth": 12,

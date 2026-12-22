@@ -18,7 +18,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_weather_cycle, test_storm_sight, test_hand_tools, test_mech_landing, test_mech_walk, test_machine_models, test_foe_looks, test_act_models]
+	return [test_weather_cycle, test_storm_sight, test_hand_tools, test_mech_landing, test_mech_walk, test_machine_models, test_foe_looks, test_act_models, test_gun_feel]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -313,6 +313,62 @@ func test_foe_looks():
 	ok(FoeLook.look_of({"role": "heavy", "n": 1}, "guard") == "heavy", "a heavy looks like a heavy")
 	ok(FoeLook.look_of({"role": "", "n": 1}, "bandit") == "b" and FoeLook.look_of({"role": "", "n": 2}, "bandit") == "", "troopers alternate between two looks")
 	ok(FoeLook.look_of({"role": "sniper"}, "husk") == "", "a look the crew lacks falls back to the trooper")
+
+## Recoil, hits, near misses and their sounds (gun_feel.gd): they answer
+## what happens and never touch the site's dice.
+func test_gun_feel():
+	var gr = g.ground
+	gr.st().active = {}
+	var m: Dictionary = gr.make_offer(false)
+	m.merge({"type": "clear", "foe": "guard", "tier": 2, "seed": 77, "wi": int(g.S.current)}, true)
+	gr.st().active = m
+	ok(gr.board(), "board a site")
+	var room = g.scenes.mode_node
+	var feel = room.feel
+	for n in ["foe_light", "foe_smg", "foe_rifle", "foe_shotgun", "foe_dmr", "foot_hit", "foot_squelch", "foot_kill", "foot_ward", "foot_hurt", "foot_wall", "foot_ricochet", "foot_whizz", "mag_out", "mag_in", "bolt", "dry"]:
+		ok(g.audio.streams.has(n), "%s has its sound" % n)
+	for n in ["vx_act_pock", "vx_act_plate", "vx_act_ichor"]:
+		ok(ResourceLoader.exists("res://assets/voxel/%s.png" % n), "%s is built" % n)
+	for crew in FoeLook.LOOKS:
+		for look in FoeLook.LOOKS[crew]:
+			var k := str(FoeLook.LOOKS[crew][look])
+			ok(k == "" or feel.FOE_SFX.has(k), "%s %s: its gun has a report" % [crew, look])
+	var W: Dictionary = Personal.WEAPONS
+	ok(feel.weight(W.shotgun) > feel.weight(W.rifle) and feel.weight(W.rifle) > feel.weight(W.pistol), "heavier guns kick harder")
+	# a shot kicks and shoves the view back
+	room.aim = Vector2.RIGHT
+	room.player.ammo = 5
+	room.player.cool = 0.0
+	ok(room.fire() and feel.kick > 0.0 and feel.offset().x < 0.0, "a shot kicks the gun and shoves the view back")
+	for i in range(60):
+		feel.step(1.0 / 60.0)
+	ok(feel.kick == 0.0 and feel.offset().length() < 0.1, "and both settle")
+	# hits: flinch away, and a marker that tells a hit from a kill
+	var e: Dictionary = {}
+	for q in room.enemies:
+		if str(q.role) == "":
+			e = q
+			break
+	ok(not e.is_empty(), "a trooper to shoot")
+	if e.is_empty():
+		return
+	e.boss = false
+	e.hp = float(e.max_hp)
+	var dice: int = room.rng.state
+	room.hurt_enemy(e, 5.0, e.p - Vector2(100, 0))
+	ok((e.flinch as Vector2).x > 0.0 and str(feel.marks[0].k) == "hit", "a hit rocks them away from you and marks the crosshair")
+	feel.marks = []
+	room.hurt_enemy(e, 1.0, e.p - Vector2(100, 0), false, false)
+	ok(feel.marks.is_empty(), "your crew's hits don't mark your crosshair")
+	feel.wall(room.player.p, Vector2.UP * 900.0, 21.0, "tracer")
+	feel.hurt(room.player.p + Vector2(100, 0), 10.0, false)
+	feel.other_shot(e, 0.0, "rifle", Color.RED)
+	ok(feel.hurts.size() == 1 and absf(float(feel.hurts[0].a)) < 0.01, "you see which side you were hit from")
+	ok(room.rng.state == dice, "none of it rolls the site's dice")
+	room.hurt_enemy(e, 9999.0, e.p - Vector2(100, 0))
+	ok(e.dead and str(feel.marks[0].k) == "kill", "a kill has its own marker")
+	ok(feel.slow(0.1) == 0.1, "the clock never holds in the tests")
+	room.leave()
 
 ## Every action pose has its models for each torso and pair of legs, every foe
 ## its falls, and what is in the hands exists.

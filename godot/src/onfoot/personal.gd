@@ -10,6 +10,7 @@ extends RefCounted
 ## State: S.char (store).
 
 const Suits := preload("res://src/onfoot/suits.gd")
+const GunFeel := preload("res://src/onfoot/gun_feel.gd")
 const Acts := preload("res://src/onfoot/acts.gd")
 
 var g
@@ -783,8 +784,9 @@ func food_tex(key: String) -> Texture2D:
 ## both hands). Your guns are drawn too: the drawn one in your hands, big
 ## guns slung on your back, the sidearm on your thigh. A look passed in lk
 ## (a site dressing you in something else) carries no guns unless it has
-## "guns": [{key}] and "gun" (the drawn index, -1 for none).
-func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle", lk := {}):
+## "guns": [{key}] and "gun" (the drawn index, -1 for none). kick: how far
+## the drawn gun has jumped back in your hands (gun_feel.gd), 0..1.
+func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle", lk := {}, kick := 0.0):
 	if lk.is_empty() and g != null and g.get("photo") != null and g.photo.hiding_self():
 		return    # photo mode: hide yourself
 	var guns: Array = []
@@ -849,7 +851,7 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 		# facing the camera the pack is behind you: draw it under the body
 		var off := Vector2.from_angle(face) * -0.5 * float(Suits.BACK_DEPTH.get(tor, 0.0))
 		v.put("vx_chr_pack_" + pk, p + off, face, 1.0, slot_tint(SLOT_TORSO), lift, order + (0.0015 if sin(face) <= 0.15 else -0.0003))
-	draw_guns(v, p, face, lift, order, guns, drawn, pk)
+	draw_guns(v, p, face, lift, order, guns, drawn, pk, kick)
 	if not act.is_empty():
 		Acts.put_tool(v, act, p, face, low, order)
 	draw_head(v, p, face, lift, order, lk, bare)
@@ -909,7 +911,7 @@ static func draw_head(v, p: Vector2, face: float, lift: float, order: float, lk:
 ## crossed over the first), the sidearm sits in its thigh holster. Painter's
 ## order by facing: what's behind the body (your back facing the camera,
 ## or the gun in your hands when you face away) draws under it.
-static func draw_guns(v, p: Vector2, face: float, lift: float, order: float, guns: Array, drawn: int, pack := ""):
+static func draw_guns(v, p: Vector2, face: float, lift: float, order: float, guns: Array, drawn: int, pack := "", kick := 0.0):
 	if guns.is_empty():
 		return
 	var toward := sin(face)            # > 0: facing the camera (down the screen)
@@ -920,7 +922,7 @@ static func draw_guns(v, p: Vector2, face: float, lift: float, order: float, gun
 		if i == drawn:
 			var hn := "vx_chr_gun_" + key
 			if v.has_sprite(hn):
-				v.put(hn, p, face, 1.0, Color(0, 0, 0, 1), lift, order + (0.0036 if toward > -0.3 else -0.0005))
+				v.put(hn, p + GunFeel.kick_of(kick, face), face, 1.0, Color(0, 0, 0, 1), lift + GunFeel.KICK_UP * kick, order + (0.0036 if toward > -0.3 else -0.0005))
 		elif str(w.get("cls", "big")) == "big":
 			put_slung(v, key, p, face, lift, order, nb, pack)
 			nb += 1
