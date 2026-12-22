@@ -12,7 +12,7 @@ extends Node
 
 const Kit = preload("res://src/ui/page_kit.gd")
 const W := 330.0
-const W3 := 262.0                         # with three options
+const W3 := 380.0                         # with three options
 const CALM := 1.2                         # seconds of quiet before it opens
 const SPACES := ["", "station_interior"]  # scenes it may open over by itself
 

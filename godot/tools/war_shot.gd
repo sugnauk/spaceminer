@@ -102,6 +102,7 @@ func _start(g, v: PackedStringArray) -> int:
 			_aboard(g, "ship:concord")
 			var room = g.exchange.node
 			room.open_modal(load("res://src/stations/mother_desk.gd").WarTable.new(g, room))
+			room.modal.tab = "war" if "tab" in room.modal else ""
 			return 40
 		"raid":
 			var fac := v[1]
@@ -171,6 +172,9 @@ func _process(_dt: float) -> bool:
 			return false
 		_pose(sc, str(views[at]).split(":"))
 	wait -= 1
+	if str(views[at]).begins_with("hatch") if at >= 0 else false:
+		for w in g.S.worlds:
+			w.warships = []          # nobody else in the picture
 	if sc != null and sc.has_meta("zoom"):
 		sc.world.scale = Vector2.ONE * float(sc.get_meta("zoom"))
 	if wait > 0:
