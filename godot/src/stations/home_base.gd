@@ -53,6 +53,7 @@ const InvWin := preload("res://src/ui/win_inventory.gd")
 const CargoScene := preload("res://src/stations/cargo_scene.gd")
 const CargoPanel := preload("res://src/stations/cargo_panel.gd")
 const DeckDepth := preload("res://src/stations/deck_depth.gd")
+const BaseLook := preload("res://src/stations/base_look.gd")
 const HullCut := preload("res://src/stations/hull_cut.gd")
 const Gear := preload("res://src/art/landing_gear.gd")
 const PortFx := preload("res://src/art/port_fx.gd")
@@ -90,7 +91,7 @@ var wvox                        # walls, in the theme's wall colour
 var fvox                        # floors (bake source), in the theme's floor colour
 var nvox                        # v0.184 natural wood rooms: their walls, untinted
 var nfvox                       # and their floors' bake source, untinted
-var wwalls: Array = []          # [model, pos, order] on the wood wall layer
+var wwalls: Array = []          # [model, pos, order, angle] on the wood wall layer
 var world: Node2D
 var fx: Node2D
 var bg: ColorRect
@@ -104,7 +105,7 @@ var lit                         # InteriorLight.Map of the base (relight())
 var cabin                       # the same with your ship's own lights over its deck
 var solids: Array = []
 var props: Array = []           # [model, pos, ang, slot, lift, order, scale]
-var walls: Array = []           # [model, pos, order] on the themed wall layer
+var walls: Array = []           # [model, pos, order, angle] on the themed wall layer
 var stations: Array = []        # {kind, p, room, label, i}
 var lamps: Array = []
 var npcs: Array = []            # {p, model, slot, face, t}
@@ -149,6 +150,7 @@ var aim := Vector2.RIGHT
 ## v0.175 hub base: the round hub, its holo mission table (centre, room
 ## space) and the galaxy it shows.
 var hub := false
+var look := "yard"              # the location's character: walls and dressing (base_look.gd)
 var depth                       # terraces, trenches, arches, hull and shadows (deck_depth.gd)
 var ship = null                # v0.179 the walkable deck of the ship you fly, in its gallery bay
 ## v0.191 that ship whole until you walk up to it, then cut open to its
@@ -178,7 +180,10 @@ func setup(game, o := {}):
 	g.home.use_site(int(o.get("wi", g.base.base_wi())))
 	rng.seed = 9091
 	hub = g.home.is_hub()
-	var th: Dictionary = g.home.theme()
+	look = BaseLook.key_for(g, int(o.get("wi", g.base.base_wi())))
+	var th: Dictionary = g.home.theme().duplicate()
+	if hub and str(g.home.lay().theme) == "atelier":
+		th.merge(BaseLook.TONE.get(look, {}), true)
 	bg = ColorRect.new()
 	bg.color = Color("#04060a")
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -195,7 +200,7 @@ func setup(game, o := {}):
 	# walls and floors draw with the theme's colours mixed into the palette
 	wvox = Voxel.new(null)
 	wvox.draw_fn = draw_walls
-	style(wvox, Color(str(th.wall)), 0.7, float(th.get("lift", 0.0)))
+	style(wvox, Color(str(th.wall)), 0.7, float(th.get("lift", 0.0)), true)
 	fvox = Voxel.new(null)
 	style(fvox, Color(str(th.floor)), 0.75, float(th.get("flift", 0.0)))
 	nvox = Voxel.new(null)
@@ -203,6 +208,9 @@ func setup(game, o := {}):
 	style(nvox, Color(1, 1, 1), 0.0)
 	nfvox = Voxel.new(null)
 	style(nfvox, Color(1, 1, 1), 0.0)
+	if look != "yard":
+		for v in [nvox, nfvox]:
+			v.material.set_shader_parameter("palette", timber_palette(BaseLook.TIMBER[look]))
 	apply_theme()
 	build()
 	relight(th)
@@ -297,7 +305,7 @@ func setup(game, o := {}):
 
 ## Shader look shared by the three voxel layers; k mixes a colour into the
 ## palette (0 = the plain palette).
-func style(v, col: Color, k: float, lift := 0.0):
+func style(v, col: Color, k: float, lift := 0.0, walls_only := false):
 	var th: Dictionary = g.home.theme()
 	# v0.153 cosy interiors: a dim ambient leaning to the theme's tone, the
 	# light itself from the lamp pools (relight())
@@ -307,7 +315,7 @@ func style(v, col: Color, k: float, lift := 0.0):
 	v.material.set_shader_parameter("bands", 14.0)
 	v.material.set_shader_parameter("grain", 0.08)
 	if k > 0.0:
-		v.material.set_shader_parameter("palette", themed_palette(col, k, lift))
+		v.material.set_shader_parameter("palette", themed_palette(col, k, lift, walls_only))
 
 ## v0.153 cosy interiors (src/art/interior_light.gd): every room lit by
 ## a grid of ceiling pools in a colour that suits it (warm amber where you
@@ -364,13 +372,23 @@ func relight(th: Dictionary):
 ## The voxel palette with a colour multiplied into every swatch.
 ## lift (v0.175, the white atelier theme) also raises every swatch toward
 ## the colour itself, so dark plating reads as pale panels.
-static func themed_palette(col: Color, k: float, lift := 0.0) -> ImageTexture:
+## walls_only tints just the panels and lifts the metal behind them half as
+## far, so lamps, wood, plants and pictures on a wall keep their own colours
+## and a recess stays darker than its frame.
+const WALL_PANELS := [1, 2, 3, 4]            # white, white2, orange, orange2 (voxlib.MATERIALS)
+const WALL_METAL := [5, 6, 7, 8]             # gunmetal and steel
+static func themed_palette(col: Color, k: float, lift := 0.0, walls_only := false) -> ImageTexture:
 	var img: Image = (load(Voxel.DIR + "palette.png") as Texture2D).get_image()
 	img.decompress()
 	img.convert(Image.FORMAT_RGBA8)
 	var lum: float = maxf(0.05, col.r * 0.3 + col.g * 0.55 + col.b * 0.15)
 	var m := Color(col.r / lum, col.g / lum, col.b / lum) * 0.85
+	var full := lift
 	for x in range(img.get_width()):
+		if walls_only:
+			if not WALL_PANELS.has(x) and not WALL_METAL.has(x):
+				continue
+			lift = full if WALL_PANELS.has(x) else full * 0.35
 		var c := img.get_pixel(x, 0)
 		var tc := Color(c.r * m.r, c.g * m.g, c.b * m.b, c.a)
 		var o := c.lerp(Color(clampf(tc.r, 0, 1), clampf(tc.g, 0, 1), clampf(tc.b, 0, 1), c.a), k)
@@ -381,6 +399,18 @@ static func themed_palette(col: Color, k: float, lift := 0.0) -> ImageTexture:
 			o = c.lerp(o, lift)
 			o.a = c.a
 		img.set_pixel(x, 0, o)
+	return ImageTexture.create_from_image(img)
+
+## The palette with its timber stained: only the wood swatches change.
+const WOODS := [141, 142, 152, 153]          # bark, bark2, wood_warm, wood_warm2
+static func timber_palette(col: Color) -> ImageTexture:
+	var img: Image = (load(Voxel.DIR + "palette.png") as Texture2D).get_image()
+	img.decompress()
+	img.convert(Image.FORMAT_RGBA8)
+	for x in WOODS:
+		var c := img.get_pixel(x, 0)
+		var l := c.get_luminance() / 0.45
+		img.set_pixel(x, 0, Color(c.lerp(Color(col.r * l, col.g * l, col.b * l), 0.7), c.a))
 	return ImageTexture.create_from_image(img)
 
 func slot_of(key: String) -> int:
@@ -487,6 +517,19 @@ func add_prop(nm: String, p: Vector2, slot: int, ang := 0.0, solid := Vector2.ZE
 	if solid != Vector2.ZERO:
 		solids.append(Rect2(p - solid * 0.5, solid))
 
+## One of a location's own pieces (base_look.gd), with its floor and glow.
+func add_piece(nm: String, p: Vector2, slot: int):
+	add_prop(nm, p, slot, 0.0, BaseLook.FOOT.get(nm, Vector2(16, 14)))
+	if BaseLook.GLOW.has(nm):
+		var gl: Array = BaseLook.GLOW[nm]
+		cosy.append([p, T * float(gl[1]), gl[0], float(gl[2])])
+
+## The loose pieces this base's location puts in a hub room.
+func dress(r: Dictionary):
+	for q in BaseLook.pieces(look, str(r.key)):
+		var x := float(q[1])
+		add_piece(str(q[0]), at(r, x if x >= 0.0 else float((r.rect as Rect2i).size.x) + x, float(q[2])), int(r.slot))
+
 func add_station(kind: String, p: Vector2, r: Dictionary, label: String, i := 0):
 	stations.append({"kind": kind, "p": p, "room": int(r.get("id", -1)), "label": label, "i": i})
 
@@ -566,16 +609,15 @@ func build():
 		if not tiles.has(q + Vector2i(0, -1)):
 			# the outer wall has windows onto space; inner walls are lower
 			var inner := tiles.has(q + Vector2i(0, -3)) or tiles.has(q + Vector2i(0, -2))
-			var nm: String = Vary.tile("vx_int_hull_ew", q.x, q.y, 29) if inner else ("vx_int_wall_back_window" if posmod(q.x, 4) == 1 else Vary.tile("vx_int_wall_back", q.x, q.y, 23))
+			var nm := "vx_bw_wall" if inner else ("vx_int_wall_back_window" if posmod(q.x, 4) == 1 else Vary.tile("vx_int_wall_back", q.x, q.y, 23))
 			if not (room_by_id[int(tiles[q])].rect as Rect2i).has_point(q):
-				nm = "vx_int_wall_low"         # doorways and corridor arms stay low
-			add_wall(q, nm, c + Vector2(0, -T * 0.5 - (1.0 if inner else 4.5)), c.y - T * 0.5 - 2.0)
+				nm = "vx_bw_low"               # doorways and corridor arms stay low
+			add_wall(q, nm, c + Vector2(0, -T * 0.5 - (2.5 if inner else 4.5)), c.y - T * 0.5 - 2.0)
 		if not tiles.has(q + Vector2i(0, 1)):
-			add_wall(q, "vx_int_wall_low", c + Vector2(0, T * 0.5 + 2.0), c.y + T * 0.5 + 2.0)
-		if not tiles.has(q + Vector2i(-1, 0)):
-			add_wall(q, "vx_int_wall_low_side", c + Vector2(-T * 0.5 - 2.0, 0), c.y)
-		if not tiles.has(q + Vector2i(1, 0)):
-			add_wall(q, "vx_int_wall_low_side", c + Vector2(T * 0.5 + 2.0, 0), c.y)
+			add_wall(q, "vx_bw_low", c + Vector2(0, T * 0.5 + 4.0), c.y + T * 0.5 + 2.0)
+		for sd in [-1, 1]:
+			if not tiles.has(q + Vector2i(sd, 0)):
+				add_wall(q, "vx_bw_side", c + Vector2(sd * (T * 0.5 + 4.0), 0), c.y, PI if sd > 0 else 0.0)
 	var berth: Dictionary = g.home.berths()
 	for r in rooms:
 		build_room(r, berth)
@@ -594,14 +636,19 @@ func wood_room(r: Dictionary) -> bool:
 	var w: Array = g.home.theme().get("wood", [])
 	return w.has(str(Home.WING_OF.get(str(r.key), "")))
 
-## One wall piece on the tile q: wooden in a wood room, else the theme's.
-const WOOD_WALL := {"vx_int_wall_low": "vx_at_wall_wood_low", "vx_int_wall_low_side": "vx_at_wall_wood_low_side",
+## One wall piece on the tile q (art/voxel/pipeline/walls.py): timber in a
+## wood room, else the theme's panels, which differ from tile to tile.
+const WOOD_WALL := {"vx_bw_wall": "vx_at_wall_wood", "vx_bw_low": "vx_at_wall_wood_low", "vx_bw_side": "vx_at_wall_wood_low_side",
 	"vx_int_wall_back_window": "vx_at_wall_wood_window"}
-func add_wall(q: Vector2i, nm: String, p: Vector2, order: float):
+func add_wall(q: Vector2i, nm: String, p: Vector2, order: float, ang := 0.0):
 	if wood_room(room_by_id[int(tiles[q])]):
-		wwalls.append([str(WOOD_WALL.get(nm, "vx_at_wall_wood")), p, order])
-	else:
-		walls.append([nm, p, order])
+		wwalls.append([Vary.tile(str(WOOD_WALL.get(nm, "vx_at_wall_wood")), q.x, q.y, 31), p, order, ang])
+		return
+	var ribbed := nm == "vx_bw_wall" and posmod(q.x, 4) % 2 == 1      # the ribs and planters stand on these tiles
+	nm = BaseLook.wall(look, nm)
+	if not ribbed:
+		nm = Vary.tile(nm, q.x, q.y, 37)
+	walls.append([nm, p, order, ang])
 
 ## v0.177 the gallery's shared fittings: the hangar terminal just east of
 ## the hub's north arch, the gantry rail along the north wall, and the
@@ -798,14 +845,7 @@ func build_hub(r: Dictionary, berth: Dictionary):
 	add_station("planner", at(r, 1.9, 1.8), r, "Base planner: expand your wings, theme")
 	add_prop("vx_at_console", at(r, 8.1, 0.9), rs, 0.0, Vector2(30, 16))
 	add_station("map", at(r, 8.1, 1.8), r, "Galaxy map")
-	add_prop("vx_at_plant", at(r, 1.1, 2.3), rs, 0.0, Vector2(16, 14))
-	add_prop("vx_at_plant", at(r, 8.9, 2.3), rs, 0.0, Vector2(16, 14))
-	add_prop("vx_at_chair_e", at(r, 1.6, 6.0), rs, 0.0, Vector2(24, 22))
-	add_prop("vx_at_chair_w", at(r, 8.4, 6.0), rs, 0.0, Vector2(24, 22))
-	add_prop("vx_at_lamp", at(r, 2.6, 6.9), rs, 0.0, Vector2(10, 8))
-	add_prop("vx_at_lamp", at(r, 7.4, 6.9), rs, 0.0, Vector2(10, 8))
-	for lp in [at(r, 2.6, 6.9), at(r, 7.4, 6.9)]:
-		cosy.append([lp, T * 2.2, InteriorLight.WARM, 0.9])
+	dress(r)
 	if not berth.values().has(int(g.S.hull_id)):
 		# the ship you fly has no bay big enough: it waits on the pad below
 		add_prop("vx_int_lift", at(r, 7.6, 5.4), TRIM_SLOT, 0.0, Vector2(40, 24))
@@ -871,11 +911,7 @@ func build_armoury(r: Dictionary):
 	add_prop("vx_at_aquarium", at(r, 5.75, 0.5), rs, 0.0, Vector2(48, 14))
 	cosy.append([at(r, 5.75, 0.9), T * 1.8, Color(0.45, 0.8, 1.0), 0.5])
 	add_prop("vx_at_art", at(r, w - 5.6, 0.05), rs, 0.0, Vector2.ZERO, 16.0)
-	add_prop("vx_at_plant", at(r, w - 5.6, 0.7), rs, 0.0, Vector2(16, 14))
-	add_prop("vx_at_chair_e", at(r, 2.2, 6.3), rs, 0.0, Vector2(24, 22))
-	add_prop("vx_at_lamp", at(r, 3.4, 7.0), rs, 0.0, Vector2(10, 8))
-	add_prop("vx_at_tree", at(r, w - 2.6, 6.5), rs, 0.0, Vector2(20, 14))
-	cosy.append([at(r, 3.4, 7.0), T * 2.2, InteriorLight.WARM, 0.8])
+	dress(r)
 	cosy.append([at(r, 11.0, 1.2), T * 3.0, Color(1.0, 0.42, 0.38), 0.45])
 
 ## v0.181 base revamp stage 5: a hub base's workshop. The upgrade bay's
@@ -884,22 +920,16 @@ func build_armoury(r: Dictionary):
 ## hull mods moved next door to the paint and mods bay (build_paint).
 func build_workshop(r: Dictionary):
 	var rs := int(r.slot)
-	var w := float((r.rect as Rect2i).size.x)
 	var pc := at(r, 8.0, 3.8)
 	service_bay(pc, rs)
 	add_station("workshop", at(r, 8.0, 6.3), r, "Ship editor: parts, guns, mods, repairs")
 	add_prop("vx_at_workbench", at(r, 16.5, 0.85), rs, 0.0, Vector2(64, 20))
 	add_station("craft", at(r, 16.5, 2.1), r, "Crafting bench: ship mods, weapons, munitions")
 	add_prop("vx_at_tool_cart", at(r, 19.9, 2.4), rs, 0.0, Vector2(28, 16))
-	add_prop("vx_at_plant", at(r, 2.2, 0.8), rs, 0.0, Vector2(16, 14))
-	add_prop("vx_at_plant", at(r, w - 3.0, 6.8), rs, 0.0, Vector2(16, 14))
+	dress(r)
 	add_prop("vx_at_bookshelf", at(r, 12.3, 0.4), rs, 0.0, Vector2(48, 12))      # v0.184
-	add_prop("vx_at_tree", at(r, 1.9, 6.4), rs, 0.0, Vector2(20, 14))
-	add_prop("vx_at_lamp", at(r, 13.2, 6.9), rs, 0.0, Vector2(10, 8))
-	add_prop("vx_at_chair_w", at(r, 14.4, 6.2), rs, 0.0, Vector2(24, 22))
 	npcs.append({"p": at(r, 13.0, 3.6), "model": "vx_chr_crew", "slot": rs, "face": PI, "t": 1.5})
 	cosy.append([at(r, 16.5, 1.4), T * 2.6, InteriorLight.WARM, 0.9])
-	cosy.append([at(r, 13.2, 6.9), T * 2.0, InteriorLight.WARM, 0.7])
 
 ## The ship editor: a drafting table with your ships' outlines over it one
 ## after another (ship_editor.gd Hologram), an engine and a reactor out on
@@ -940,14 +970,15 @@ func build_paint(r: Dictionary):
 ## counter that is a second galley, a seat in the green.
 func build_garden(r: Dictionary):
 	var rs := int(r.slot)
-	for pp in [at(r, 1.5, 1.7), at(r, 1.5, 4.2), at(r, 8.5, 1.7), at(r, 8.5, 4.2)]:
-		add_prop("vx_int_planter_big", pp, rs, 0.0, Vector2(30, 24))
+	var beds: Array = BaseLook.pieces(look, "beds")
+	for i in range(4):
+		var pp := at(r, [1.5, 1.5, 8.5, 8.5][i], [1.7, 4.2, 1.7, 4.2][i])
+		add_piece(str(beds[i]), pp, rs)
 		add_station("hydro", pp + Vector2(0, 22), r, "Garden: pick food packs")
-		cosy.append([pp, T * 1.6, Color(0.7, 1.0, 0.65), 0.45])
 	add_prop("vx_int_counter", at(r, 1.6, 6.6), rs, 0.0, Vector2(52, 16))
 	add_station("galley", at(r, 1.6, 5.8), r, "Galley: cook meals from your greens")
 	add_prop("vx_at_planter", at(r, 1.9, 0.4), rs, 0.0, Vector2(48, 12))      # v0.184
-	add_prop("vx_at_planter", at(r, 8.1, 0.4), rs, 0.0, Vector2(48, 12))
+	add_prop("vx_at_ship_case" if look == "yard" else "vx_at_plant", at(r, 8.9, 0.5), rs, 0.0, Vector2(20, 12))
 	add_prop("vx_at_chair_w", at(r, 8.4, 6.2), rs, 0.0, Vector2(24, 22))
 	add_prop("vx_at_lamp", at(r, 7.2, 6.9), rs, 0.0, Vector2(10, 8))
 	cosy.append([at(r, 7.2, 6.9), T * 2.0, InteriorLight.WARM, 0.8])
@@ -958,7 +989,6 @@ func build_garden(r: Dictionary):
 func build_lounge(r: Dictionary):
 	var rs := int(r.slot)
 	add_prop("vx_int_banner", at(r, 1.2, 0.2), rs, 0.0, Vector2.ZERO, 14.0)
-	add_prop("vx_int_banner", at(r, 8.8, 0.2), rs, 0.0, Vector2.ZERO, 14.0)
 	var k := 0
 	for yy in [1.4, 3.1, 4.8, 6.5]:
 		var pp := at(r, 1.2, yy)
@@ -975,8 +1005,7 @@ func build_lounge(r: Dictionary):
 	cosy.append([at(r, 8.2, 1.0), T * 2.6, Color(1.0, 0.55, 0.25), 1.0])
 	add_prop("vx_at_lamp", at(r, 9.6, 2.0), rs, 0.0, Vector2(10, 8))
 	add_prop("vx_at_record_n", at(r, 8.0, 7.3), rs, 0.0, Vector2(38, 12))
-	add_prop("vx_at_guitar", at(r, 7.3, 6.9), rs, 0.0, Vector2(10, 8))
-	add_prop("vx_at_plant", at(r, 9.6, 6.5), rs, 0.0, Vector2(16, 14))
+	dress(r)
 	cosy.append([at(r, 8.6, 3.0), T * 2.4, InteriorLight.WARM, 0.9])
 
 ## Crew deck: the hire desk with its keeper, crew bunks, a table they eat at.
@@ -987,12 +1016,10 @@ func build_crew(r: Dictionary):
 	add_station("hire", at(r, 1.8, 2.3), r, "Hire hall: crew, haulers and drones")
 	for bx in [0.7, 2.2]:
 		add_prop("vx_int_bunk", at(r, bx, 5.6), rs, 0.0, Vector2(22, 46), 0.0, at(r, bx, 5.6).y + 20.0)
-	add_prop("vx_at_dining", at(r, 8.0, 4.0), rs, 0.0, Vector2(40, 34))
+	dress(r)
 	npcs.append({"p": at(r, 7.0, 4.4), "model": "vx_chr_crew", "slot": NPC_SLOT, "face": 0.2, "t": 2.0})
 	npcs.append({"p": at(r, 9.0, 3.4), "model": "vx_chr_crew", "slot": rs, "face": PI - 0.3, "t": 3.0})
 	add_prop("vx_at_bookshelf", at(r, 8.0, 0.4), rs, 0.0, Vector2(48, 12))      # v0.184
-	add_prop("vx_at_beanbag", at(r, 8.0, 6.0), rs, 0.0, Vector2(28, 18))
-	add_prop("vx_at_lamp", at(r, 9.4, 6.9), rs, 0.0, Vector2(10, 8))
 	cosy.append([at(r, 8.0, 4.0), T * 2.4, InteriorLight.WARM, 0.9])
 	cosy.append([at(r, 1.8, 1.3), T * 1.6, InteriorLight.WARM, 0.6])
 
@@ -1016,15 +1043,9 @@ func build_obs(r: Dictionary):
 	var rs := int(r.slot)
 	var rr: Rect2i = r.rect
 	obs_views.append(Rect2(Vector2(rr.position + OBS_GLASS.position) * T, Vector2(OBS_GLASS.size) * T))
-	add_prop("vx_at_chair_e", at(r, 0.7, 2.9), rs, 0.0, Vector2(24, 22))
-	add_prop("vx_at_chair_e", at(r, 0.7, 5.1), rs, 0.0, Vector2(24, 22))
+	dress(r)
 	add_prop("vx_at_sofa_w", at(r, 9.3, 4.0), rs, 0.0, Vector2(24, 70))
-	add_prop("vx_at_plant", at(r, 1.8, 0.6), rs, 0.0, Vector2(16, 14))
-	add_prop("vx_at_plant", at(r, 7.6, 0.6), rs, 0.0, Vector2(16, 14))
-	add_prop("vx_at_lamp", at(r, 8.8, 6.9), rs, 0.0, Vector2(10, 8))
 	add_prop("vx_at_telescope", at(r, 8.9, 1.4), rs, 0.0, Vector2(14, 12))      # v0.184
-	add_prop("vx_at_beanbag", at(r, 1.5, 6.8), rs, 0.0, Vector2(28, 18))
-	cosy.append([at(r, 8.8, 6.9), T * 2.0, InteriorLight.WARM, 0.7])
 	cosy.append([at(r, 5.0, 4.0), T * 3.0, Color(0.5, 0.7, 1.0), 0.4])
 
 ## What you see through an observation deck's glass: deep space, drifting
@@ -1098,15 +1119,13 @@ func build_quarters(r: Dictionary):
 	add_station("bunk", at(r, 6.6, 1.7), r, "Bed: sleep (heal up, wake here)")
 	cosy.append([bp + Vector2(0, -12), T * 2.4, InteriorLight.WARM, 0.8])
 	add_prop("vx_at_wardrobe_e", at(r, 0.35, 6.0), rs, 0.0, Vector2(14, 34))
-	add_prop("vx_at_guitar", at(r, 0.6, 4.6), rs, 0.0, Vector2(10, 8))      # v0.184
 	add_station("mirror", at(r, 1.2, 6.0), r, "Wardrobe mirror")
 	add_prop("vx_at_rug", at(r, 8.1, 5.8), FLOOR_SLOT, 0.0, Vector2.ZERO, 0.0, -9000.0 + at(r, 8.1, 5.8).y)
 	add_prop("vx_at_sofa_w", at(r, 9.45, 5.8), rs, 0.0, Vector2(24, 70))
 	add_prop("vx_at_coffee", at(r, 7.6, 5.8), rs, 0.0, Vector2(32, 18))
 	add_prop("vx_at_lamp", at(r, 9.55, 3.75), rs, 0.0, Vector2(10, 8))
 	cosy.append([at(r, 8.6, 4.6), T * 2.6, InteriorLight.WARM, 1.0])
-	add_prop("vx_at_plant", at(r, 2.4, 7.3), rs, 0.0, Vector2(16, 14))
-	add_prop("vx_at_plant", at(r, 7.4, 7.3), rs, 0.0, Vector2(16, 14))
+	dress(r)
 
 ## One floor tile, by room kind: plating, a carpet in the room's colour,
 ## hangar decking with hazard edges, range lanes, garden grates.
@@ -1868,14 +1887,14 @@ func draw_statics(v, r: Dictionary):
 func draw_walls(v):
 	for w in walls:
 		if visible_at(w[1], 60.0, 20.0):
-			v.put(w[0], w[1], 0.0, 1.0, Color(0, 0, 0, 1), 0.0, w[2])
+			v.put(w[0], w[1], w[3], 1.0, Color(0, 0, 0, 1), 0.0, w[2])
 	for l in nearest_lamps(6):
 		v.add_light(l, 50.0, 210.0, Color(1.0, 0.9, 0.75), 0.75)
 
 func draw_wood_walls(v):
 	for w in wwalls:
 		if visible_at(w[1], 60.0, 20.0):
-			v.put(w[0], w[1], 0.0, 1.0, Color(0, 0, 0, 1), 0.0, w[2])
+			v.put(w[0], w[1], w[3], 1.0, Color(0, 0, 0, 1), 0.0, w[2])
 
 func nearest_lamps(n: int) -> Array:
 	if lit != null:

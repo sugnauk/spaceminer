@@ -1,0 +1,19 @@
+{
+ "name": "vx_bw_wall_v4",
+ "voxel": 1.5,
+ "w": 34,
+ "h": 26,
+ "pad": 1,
+ "depth": 35,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    0.0,
+    5.25
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.5
+}
