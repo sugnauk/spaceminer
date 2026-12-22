@@ -1821,6 +1821,16 @@ func test_bay_exit(ex):
 	ok(run.door_hw > run.hb, "your hull fits the bay's real door")
 	var held := false
 	var outside_seen := false
+	ok(hg.through.get_index() > hg.vox.get_index() and not hg.through.show_behind_parent and hg.through.front_y == hg.DOOR_Y, "what is through a shield is drawn over it")
+	var low: Array = []
+	for h in g.db.data.HULLS:
+		var m := "vx_ship_" + str(h.key)
+		if str(h.cls) == hg.key_cls(hg.hull_key):
+			var cs: float = hg.ShipLayout.class_scale(str(h.cls))
+			if hg.door_z(m, hg.bay, cs) < hg.HOVER_Z * cs or hg.hull_run(m, hg.bay, 1.0)[1] != hg.door_z(m, hg.bay, cs):
+				low.append(m)
+	ok(low.is_empty(), "hulls rise to the middle of the door to go through it: " + str(low))
+	var through_z := 0.0
 	for i in range(30 * 25):
 		hg._process(1.0 / 30.0)
 		if run.stage == "line" and i < 30 * 9:
@@ -1828,12 +1838,15 @@ func test_bay_exit(ex):
 			held = held or run.holding
 		elif run.stage == "line":
 			run.auto = true         # E: auto-align
+		if run.stage == "veil" and through_z == 0.0:
+			through_z = run.z
 		if run.outside_k() >= 1.0:
 			outside_seen = true
 		if not ex.inside():
 			break
 	ok(held, "off line, the ship holds short of the door")
 	ok(run.crossed, "lined up, it crosses the atmosphere shield in the door")
+	ok(absf(through_z - run.door_z) < 1.0, "at the height of the door's middle, not along its sill")
 	ok(outside_seen, "and flies on out beyond the door")
 	ok(not ex.inside() and g.visible and not g.paused, "clear of the door, you are back in space")
 	var gp: Dictionary = {}

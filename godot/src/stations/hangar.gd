@@ -131,6 +131,7 @@ var launch := -1.0              # launch 0..1 (-1: not launching)
 var view_rect := Rect2(0, 0, 4000, 4000)
 var baked_scale := Vector2.ZERO
 var port                        # gas and vapour round the bays (art/port_fx.gd)
+var through                     # Voxel layer over the doors' shields: the part of a hull that is through
 var outside                     # hides anything beyond the space doors
 var bots: Array = []            # loader robots: {p, home, path, job, carry, face, wait, k}
 var jobs: Array = []            # crates to move: {dir: "off"/"on", size}
@@ -225,6 +226,16 @@ func setup(game, o := {}):
 		world.add_child(BayDoor.Field.new(self))
 	outside = OutsideMask.new(self)
 	world.add_child(outside)
+	if not external and not aboard:
+		# over the shield: whatever has already come through it
+		through = Voxel.new(null)
+		through.material = vox.material.duplicate()
+		through.share_tints(vox)
+		through.sprites = vox.sprites
+		through.front_y = DOOR_Y
+		through.draw_fn = draw_through
+		through.show_behind_parent = false     # or it goes under the shields with the rest
+		world.add_child(through)
 	hud = Hud.new(self)
 	add_child(hud)
 	if g != null:
@@ -977,6 +988,9 @@ func _process(dt: float):
 		if hull_layer != null:
 			hull_layer.bake(world.scale, vt)
 	vox.queue_redraw()
+	if through != null:
+		through.view_tan = vt
+		through.queue_redraw()
 	if depth != null:
 		depth.step(dt)
 	hud.queue_redraw()
@@ -1635,13 +1649,15 @@ func draw_hull(v, m: String, b: int, k: float, _sc := 1.0, paint := Color(0, 0, 
 	var half := hull_len(m) * 0.5
 	var cs := ShipLayout.class_scale(key_cls(m.trim_prefix("vx_ship_")))
 	var slide := smoothstep(0.3, 1.0, k)
-	var p := c + Vector2(0, -slide * (c.y + half + 2.0 * T))
+	var at := hull_run(m, b, k)
+	var p: Vector2 = at[0]
+	var z: float = at[1]
 	var ang := -PI * 0.5
 	if external:
 		# moored side-on: it arrives from the west and leaves to the east
 		ang = 0.0
 		p = c + Vector2(away * slide * (half * 2.0 + 30.0 * T), 0)
-	var z := lerpf(1.0, HOVER_Z, smoothstep(0.0, 0.3, k)) * cs
+		z = lerpf(1.0, HOVER_Z, smoothstep(0.0, 0.3, k)) * cs
 	var up := z - cs
 	if k > 0.0:
 		for ex in [-1.6, 1.6]:
@@ -1666,6 +1682,52 @@ func draw_hull(v, m: String, b: int, k: float, _sc := 1.0, paint := Color(0, 0, 
 			var h: Dictionary = g.db.hull(int(g.S.hull_id))
 			if str(h.get("key", "")) == hull_key:
 				HullFit.draw_on(v, g.S, h, m, p, ang, fit_scale(m), z, order, paint, [], [], 0.0, t)
+
+## The height a hull flies through a bay's door at: the middle of the
+## opening, or lower if its tallest part would meet the header.
+func door_z(m: String, b: int, cs: float) -> float:
+	var s = vox.sprite(m)
+	var tall := 40.0 if s == null else (float(s.get("base", 0)) + float(s.get("depth", 32))) * float(s.get("fine", 1.0)) * V * fit_scale(m)
+	var top: float = BayDoor.OPENING.y * V * door_scale(b)
+	return maxf(HOVER_Z * cs, minf((top - tall) * 0.5, top - tall - 6.0))
+
+## Where a hull is on its plain way out: [centre, height], k as in draw_hull().
+func hull_run(m: String, b: int, k: float) -> Array:
+	var c := bay_centre(b)
+	var half := hull_len(m) * 0.5
+	var cs := ShipLayout.class_scale(key_cls(m.trim_prefix("vx_ship_")))
+	var way := smoothstep(0.3, 1.0, k) * (c.y + half + 2.0 * T)
+	var z := lerpf(1.0, HOVER_Z, smoothstep(0.0, 0.3, k)) * cs
+	# up to the middle of the door by the time its nose is there
+	z = lerpf(z, door_z(m, b, cs), smoothstep(0.0, maxf(1.0, c.y - half - DOOR_Y), way))
+	return [c - Vector2(0, way), z]
+
+## Does a hull centred at p (half its length along the way through) still
+## stand in its doorway (its flames too), or overlap the shield on screen?
+func in_doorway(p: Vector2, half: float, z: float, cs: float) -> bool:
+	return p.y + half + 60.0 * cs > DOOR_Y and p.y - half - (z + 60.0 * cs) * vox.view_tan < DOOR_Y
+
+## The shields are laid over the whole deck's voxels, so a hull is drawn once
+## more over them, only as much of it as is on this side of the door: it comes
+## out through the shield, not from under it.
+func draw_through(v):
+	v.front_end = DOOR_Y + 8.0 * V * max_door()      # past the frame's sill, which hides the deck's copy
+	if fly != null:
+		fly.draw_through(v)
+	elif arrive >= 0.0:
+		_hull_through(v, "vx_ship_" + hull_key, bay, 1.0 - smoothstep(0.0, 0.9, arrive), paint_tint())
+	elif launch >= 0.0:
+		_hull_through(v, "vx_ship_" + hull_key, bay, launch, paint_tint())
+	for tr in traffic:
+		if str(tr.state) in ["launching", "landing"]:
+			_hull_through(v, str(tr.model), int(tr.bay), float(tr.k) if str(tr.state) == "launching" else 1.0 - float(tr.k), Color(0, 0, 0, 1))
+	v.lights = vox.lights.duplicate()      # lit as it is under the shield
+
+func _hull_through(v, m: String, b: int, k: float, paint: Color):
+	var at := hull_run(m, b, k)
+	if in_doorway(at[0], hull_len(m) * 0.5, at[1], ShipLayout.class_scale(key_cls(m.trim_prefix("vx_ship_")))):
+		v.front_lift = at[1]
+		draw_hull(v, m, b, k, 1.0, paint)
 
 ## A ship passing the lobby windows (external moorings).
 func draw_flyby(v, tr: Dictionary):
