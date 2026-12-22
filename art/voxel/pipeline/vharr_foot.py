@@ -12,7 +12,7 @@ Run from the repo root:
 | brute | a wall of shell; its left arm is the shield, its right a bone maul |
 | leaper | low and eyeless on sprung legs, a scythe for each hand |
 | spitter | four legs under a swollen acid sac, a throat that opens |
-| officer | tall, four-armed, crowned; its mantle opens when it calls the brood |
+| officer | tall, a pale mask under two great horns; its red cloak opens into wings when it calls the brood |
 
 Everyone faces +x. Every move has its own frames; brood.gd MOVES plays them.
 All: "" standing, "_w0".."_w3" walking, "_fall0", "_fall1", "_down" shot dead.
@@ -553,109 +553,99 @@ def spitter(pose):
 
 
 def officer(pose):
+    """Read from across a room by four things only: the pale mask under two
+    great horns, the lit heart, the red cloak and the glaive held well clear."""
     cut = pose in ("_s0", "_s", "_s2")
-    m = model(46 if not cut else 60, 44 if not cut else 62, 50)
+    m = model(62, 66, 56)
     call = pose in ("_a", "_k1")
     wrap = pose == "_k0"
     X, Y, Z = m._grid()
+    walk = pose[:2] == "_w"
     for sd in (-1, 1):
-        leg(m, (-0.4, 2.6, 15.6), (3.0, 3.6, 11.0), (-2.4, 3.6, 5.8), (0.6, 3.9, 0.8), sd, r=1.8, toe=2.8, step=stride(pose, 0.0 if sd > 0 else 0.5) if not cut else (sd * 1.1, 0), far=2.8)
-    rings(m, (-0.3, 0, 17.6), (2.4, 2.7, 4.0), 0)
-    m.ellipsoid((0.3, 0, 23.0), (3.3, 4.4, 4.2), FLESH)
-    plate(m, (0.5, 0, 23.2), (4.0, 4.8, 4.6), (1, 0, 0.1), 0.34, mat=BONE, rim=TIP)            # bone breastplate, ribbed
-    m.fill((m.g == M[BONE]) & (X > 1.5) & (np.mod(Z - np.abs(Y) * 0.6, 1.9) < 0.7), SHELL)
-    m.dot(4.1, 0, 23.6, "neon_red", 1.0)
-    # skirts of shell
+        st = stride(pose, 0.0 if sd > 0 else 0.5) if not cut else (sd * 1.1, 0)
+        leg(m, (-0.4, 2.8, 16.4), (3.4, 4.0, 11.4), (-2.6, 4.2, 6.0), (0.8, 4.6, 0.8), sd, r=2.0, toe=3.0, step=st, far=3.2)
+        dx, up = st[0] * 3.2, st[1] * 2.4                                # a pale guard down each shin
+        m.bar((4.4 + dx * 0.45 + up * 0.5, sd * 4.2, 11.4 + up * 0.5), (-0.6 + dx * 0.9 - up * 0.5, sd * 4.4, 6.4 + up * 0.9), 1.5, BONE, r2=1.0)
+    rings(m, (-0.3, 0, 18.0), (2.5, 2.8, 4.0), 0)
+    m.ellipsoid((0.3, 0, 24.0), (3.6, 5.0, 4.8), SHELL)
+    plate(m, (0.6, 0, 24.2), (4.4, 5.4, 5.2), (1, 0, 0.1), 0.3, mat=SHELL, rim=BONE)             # dark, so the mask over it is the one pale shape
+    m.ellipsoid((4.6, 0, 24.4), (1.0, 1.6, 1.9), "neon_red")
+    m.bar((3.0, 0, 18.6), (4.0, 0, 9.0), 1.0, "war_red", r2=1.7)                                     # a tabard between the legs
+    m.dot(4.0, 0, 8.6, BONE, 1.3)
+    # the cloak: two wings of hide on bone fingers, hanging wide or thrown open
     for sd in (-1, 1):
-        for k in range(3):
-            y = sd * (1.6 + k * 1.4)
-            m.bar((2.0 - k * 1.2, y, 16.4), (2.8 - k * 1.5, y * 1.35, 10.6 + k * 0.8), 1.15, SHELL, r2=0.7)
-            m.dot(2.8 - k * 1.5, y * 1.35, 10.6 + k * 0.8, BONE, 0.7)
-    # the mantle: two wings of hide on bone fingers, folded like a cloak or thrown open
-    n = noise3(m.g.shape, 2.4, 13)
-    for sd in (-1, 1):
-        root = np.array((-2.6, sd * 3.6, 27.0))
-        tips = ([(-6.0, 5.2, 3.0), (-7.2, 3.0, 2.2), (-7.6, 0.6, 3.2)] if not call
-                else [(-3.6, 19.6, 27.0), (-6.2, 17.0, 15.0), (-7.4, 9.6, 6.4), (-7.2, 1.0, 5.0)])
-        if pose == "_k1":                                  # the beat: up and forward
-            tips = [(1.0, 18.6, 35.0), (-3.0, 19.4, 22.0), (-6.4, 12.0, 11.0), (-7.2, 1.0, 6.0)]
-        if wrap:                                           # drawn in round itself
-            tips = [(6.4, 1.6, 7.0), (3.0, 8.0, 5.0), (-3.6, 8.4, 4.0), (-7.0, 1.0, 4.0)]
+        root = np.array((-2.8, sd * 3.6, 28.0))
+        sway = 1.4 * stride(pose)[0] if walk else 0.0
+        if pose == "_a":
+            tips, el = [(-15.0, 25.0, 38.0), (-23.0, 21.0, 25.0), (-20.0, 11.0, 11.0), (-9.0, 1.0, 6.0)], (-7.0, 12.0, 43.0)
+        elif pose == "_k1":                                # the beat: up and forward
+            tips, el = [(-13.0, 24.0, 52.0), (-26.0, 23.0, 38.0), (-23.0, 13.0, 19.0), (-9.0, 1.0, 7.0)], (-6.0, 11.0, 46.0)
+        elif wrap:                                         # drawn in round itself
+            tips, el = [(7.4, 1.0, 9.0), (4.4, 8.6, 5.0), (-3.6, 9.4, 4.0), (-7.4, 1.0, 4.0)], (2.4, 9.2, 30.0)
+        else:
+            tips, el = [(-6.4 - sway, 12.6, 6.0), (-12.0 - sway, 9.6, 2.4), (-15.4 - sway, 5.0, 1.6), (-16.0 - sway, 0.0, 2.6)], (-6.0, 8.6, 32.0)
         tips = [np.array(both(t, sd)) for t in tips]
-        elbow = np.array(both((1.6, 8.8, 28.6) if wrap else (-5.2, 6.4, 30.6) if not call else (-4.4, 10.6, 34.6) if pose == "_a" else (-3.0, 10.0, 38.4), sd))
+        elbow = np.array(both(el, sd))
         for a, b in zip(tips, tips[1:]):
-            for t in np.linspace(0, 1, 26):
+            for t in np.linspace(0, 1, 34):
                 e = a + (b - a) * t
-                e = e + np.array((0, 0, 1)) * 3.4 * math.sin(t * math.pi)              # a scalloped hem
-                m.bar(elbow * 0.75 + root * 0.25, e, 0.5, EDGE)
-        for t in tips:
-            m.bar(elbow, t, 0.75, SHELL, r2=0.5)
-            m.bar(t, t + (t - elbow) * 0.06, 0.5, BONE)
-        m.bar(root, elbow, 1.2, SHELL, r2=0.95)
-        m.bar(elbow, elbow + np.array((-0.8, sd * 1.0, 3.6)), 0.85, BONE, r2=0.35)
-    m.fill((m.g == M[EDGE]) & (X < -2.4) & (n > 0.62), FLESH)
+                e = e + np.array((0, 0, 1)) * (3.6 if call else 2.4) * math.sin(t * math.pi)     # a scalloped hem
+                m.bar(elbow * 0.72 + root * 0.28, e, 0.55, "war_red")
+        for t in tips[:-1]:
+            m.bar(elbow, t, 0.9, BONE if not call else "neon_red", r2=0.55)
+            m.bar(t, t + (t - elbow) * 0.07, 0.7, TIP, r2=0.35)
+        m.bar(root, elbow, 1.4, SHELL, r2=1.1)
+        m.bar(elbow, elbow + np.array((-0.8, sd * 1.2, 4.0)), 1.0, TIP, r2=0.35)
+    hem = noise3(m.g.shape, 2.6, 13)
+    m.fill((m.g == M["war_red"]) & (X < -2.4) & (hem > 0.7), EDGE)
+    # shoulders: one clean cap each, rimmed in bone
     for sd in (-1, 1):
-        plate(m, (-0.2, sd * 5.0, 25.8), (3.2, 3.0, 2.8), (0, sd * 0.7, 0.8), -0.1, rim2=BONE)
-        plate(m, (-0.2, sd * 5.6, 24.4), (3.0, 3.0, 2.6), (0, sd * 0.9, 0.5), 0.1, rim2=BONE)
-        m.bar((0.4, sd * 6.8, 27.2), (0.4, sd * 8.6, 30.0), 0.8, BONE, r2=0.35)
-        # lower arms: hands folded, or spread to call
-        e, h = ((2.2, sd * 5.4, 18.0), (5.6, sd * 1.6, 18.8)) if not call else ((2.6, sd * 6.4, 19.6), (7.6, sd * 7.4, 21.6))
-        m.bar((0.8, sd * 3.8, 21.6), e, 0.95, FLESH, r2=0.8)
-        m.bar(e, h, 0.85, SHELL, r2=0.7)
-        for k in (-1, 0, 1):
-            m.bar(h, (h[0] + 1.8, h[1] - (sd * 0.4 if not call else -sd * 0.4) + k * 0.8, h[2] + 0.4 + (0.8 if call else 0)), 0.4, BONE, r2=0.28)
-    # right: a glaive of bone. left: a hooked claw
-    gx, gy = 3.4, -11.6
+        plate(m, (-0.2, sd * 6.2, 26.6), (3.8, 3.8, 3.6), (0, sd * 0.75, 0.75), -0.1, rim=BONE, rim2=TIP, w=0.26)
+    # right hand: the glaive, held clear of the body. left: open claw
+    gx, gy = 9.0, -16.0
     if cut:
-        gx, gy = {"_s0": (0.0, -9.6), "_s": (6.0, -10.8), "_s2": (6.2, -2.6)}[pose]
-    e = (0.4 + (gx - 3.4) * 0.5, -9.0 + (gy + 11.6) * 0.4, 21.4)
-    m.bar((0.2, -5.6, 25.0), e, 1.3, FLESH, r2=1.05)
-    m.bar(e, (gx, gy, 20.0), 1.15, SHELL, r2=0.95)
+        gx, gy = {"_s0": (0.0, -10.6), "_s": (6.0, -11.4), "_s2": (6.2, -2.6)}[pose]
+    e = (0.4 + (gx - 9.0) * 0.4 + 2.6, -11.0 + (gy + 16.0) * 0.3, 21.4)
+    m.bar((0.2, -6.6, 25.4), e, 1.5, SHELL, r2=1.2)
+    m.bar(e, (gx, gy, 20.4), 1.5, BONE, r2=1.0)
+    m.dot(gx, gy, 20.4, SHELL, 1.5)
     if cut:                                                    # swung flat across its front
-        g0, g1 = [np.array(p) for p in {"_s0": ((2.0, -7.0, 21.0), (-12.0, -20.0, 27.0)), "_s": ((4.0, -12.0, 17.0), (25.0, -2.0, 13.0)),
+        g0, g1 = [np.array(p) for p in {"_s0": ((2.0, -7.6, 21.0), (-12.0, -21.0, 27.0)), "_s": ((4.0, -12.0, 17.0), (25.0, -2.0, 13.0)),
                                         "_s2": ((5.0, -6.0, 17.0), (12.0, 18.0, 13.0))}[pose]]
         ax = unit(g1 - g0)
         sd_ = unit(np.cross((0, 0, 1), ax))
-        m.bar(g0, g1, 0.62, "bark2")
-        for t in (0.1, 0.45, 0.6, 0.8, 0.95):
-            m.dot(*(g0 + (g1 - g0) * t), EDGE, 1.0)
+        m.bar(g0, g1, 0.8, "bark")
         al = (X - g1[0]) * ax[0] + (Y - g1[1]) * ax[1] + (Z - g1[2]) * ax[2]
         ac = (X - g1[0]) * sd_[0] + (Y - g1[1]) * sd_[1]
-        d = np.hypot(ac - 3.2, al - 1.4)
-        flat = np.abs(Z - g1[2] - al * ax[2]) < 0.75
-        blade = flat & (d < 7.4) & (np.hypot(ac - 5.4, al - 2.2) > 7.2) & (ac < 1.4)
-        m.fill(blade, BONE)
-        m.fill(blade & (d > 6.4), TIP)
-        m.dot(*g1, "neon_red", 0.95)
+        d = np.hypot(ac - 3.6, al - 1.6)
+        flat = np.abs(Z - g1[2] - al * ax[2]) < 1.0
+        blade = flat & (d < 8.6) & (np.hypot(ac - 6.4, al - 2.6) > 8.0) & (ac < 1.8)
+        m.fill(blade, TIP)
+        m.fill(blade & (d > 7.7), "helix_white2")
+        m.dot(*g1, BONE, 1.5)
     else:
-        m.bar((gx, gy, 1.0), (gx, gy, 33.0), 0.62, "bark2")
-        for z in (3.0, 14.0, 17.0, 23.0, 27.0, 31.0):
-            ring(m, (gx, gy, z), 1.1, "z", 0.6, EDGE)
-        m.bar((gx, gy, 1.4), (gx, gy, 0.2), 0.8, BONE, r2=0.4)
-        d = np.hypot(Y - gy - 3.2, Z - 34.4)
-        m.fill((np.abs(X - gx) < 0.7) & (d < 7.4) & (np.hypot(Y - gy - 5.4, Z - 35.2) > 7.2) & (Y < gy + 1.4), BONE)
-        m.fill((np.abs(X - gx) < 0.7) & (d < 7.4) & (d > 6.5) & (m.g == M[BONE]), TIP)
-        m.dot(gx, gy, 33.0, "neon_red", 0.95)
-    e, h = ((1.4, 8.4, 21.0), (6.0, 6.8, 18.6)) if not call else ((3.4, 9.6, 26.4), (7.0, 8.0, 33.0))
-    m.bar((0.2, 5.6, 25.0), e, 1.3, FLESH, r2=1.05)
-    m.bar(e, h, 1.15, SHELL, r2=0.95)
+        m.bar((gx, gy, 1.0), (gx, gy, 35.0), 0.8, "bark")
+        m.bar((gx, gy, 2.4), (gx, gy, 0.2), 1.0, BONE, r2=0.4)
+        d = np.hypot(Y - gy - 3.6, Z - 37.0)
+        blade = (np.abs(X - gx) < 1.0) & (d < 8.6) & (np.hypot(Y - gy - 6.4, Z - 38.0) > 8.0) & (Y < gy + 1.8)
+        m.fill(blade, TIP)
+        m.fill(blade & (d > 7.7), "helix_white2")
+        m.dot(gx, gy, 35.0, BONE, 1.5)
+    e, h = ((1.4, 10.0, 20.6), (6.4, 9.6, 17.6)) if not call else ((4.0, 11.4, 27.4), (8.4, 11.0, 34.0))
+    m.bar((0.2, 6.6, 25.4), e, 1.5, SHELL, r2=1.2)
+    m.bar(e, h, 1.5, BONE, r2=1.0)
     for k in (-1, 0, 1):
-        m.bar(h, (h[0] + (2.6 if not call else 1.0), h[1] + k * 1.2, h[2] - 1.4 if not call else h[2] + 3.0), 0.55, BONE, r2=0.3)
-    # the head: a bone mask under a crown of horn
-    z = 30.4
-    m.bar((1.2, 0, 26.4), (2.6, 0, 29.4), 1.6, FLESH)
-    m.ellipsoid((2.6, 0, z), (3.2, 2.5, 2.9), FLESH)
-    m.bar((3.0, 0, z + 0.8), (-4.8, 0, z + 5.6), 2.5, SHELL, r2=1.0)
-    m.fill((((X - 2.8) / 3.7) ** 2 + (Y / 2.5) ** 2 + ((Z - z) / 3.4) ** 2 < 1) & (X > 4.3), BONE)       # mask
-    m.bar((5.4, 0, z - 0.6), (6.4, 0, z - 3.6), 0.9, BONE, r2=0.4)
+        m.bar(h, (h[0] + (3.2 if not call else 1.4), h[1] + k * 1.7, h[2] - 1.8 if not call else h[2] + 3.6), 0.8, TIP, r2=0.35)
+    # the head: a pale mask and two great horns
+    z = 32.2
+    m.bar((1.2, 0, 27.4), (2.8, 0, 31.0), 2.0, SHELL)
+    m.ellipsoid((2.0, 0, z), (4.0, 3.6, 4.4), SHELL)
+    m.fill((((X - 2.8) / 4.8) ** 2 + (Y / 3.8) ** 2 + ((Z - z) / 4.7) ** 2 < 1) & (X > 2.9), TIP)        # mask
+    m.bar((6.0, 0, z - 2.0), (7.4, 0, z - 6.4), 1.8, TIP, r2=0.5)
     for sd in (-1, 1):
-        m.bar((6.0, sd * 0.9, z + 0.3), (5.0, sd * 2.0, z + 1.2), 0.75, "dark")
-        m.dot(6.2, sd * 1.1, z + 0.5, "neon_red", 0.5)
-        m.dot(5.5, sd * 1.9, z + 1.1, "neon_red", 0.42)
-        chain(m, [(1.6, sd * 1.9, z + 2.4, 1.0), (0.4, sd * 4.0, z + 5.0, 0.85), (-0.6, sd * 4.6, z + 8.6, 0.6), (0.4, sd * 3.8, z + 12.0, 0.32)], BONE, TIP)
-        chain(m, [(-1.6, sd * 1.7, z + 3.8, 0.9), (-4.0, sd * 3.2, z + 7.0, 0.7), (-6.2, sd * 3.4, z + 10.0, 0.32)], BONE, TIP)
-        m.bar((5.0, sd * 1.6, z - 1.8), (7.0, sd * 1.4, z - 4.0), 0.55, TIP, r2=0.3)
-    m.bar((3.6, 0, z + 3.0), (2.6, 0, z + 7.4), 0.9, BONE, r2=0.35)
+        m.bar((7.3, sd * 1.2, z + 0.4), (5.9, sd * 3.0, z + 1.8), 0.95, "dark")
+        m.bar((7.9, sd * 1.5, z + 0.7), (7.0, sd * 2.5, z + 1.5), 0.5, "neon_red")
+        chain(m, [(1.6, sd * 2.2, z + 2.2, 1.7), (0.4, sd * 6.0, z + 4.2, 1.5), (-0.6, sd * 9.0, z + 8.4, 1.15), (0.8, sd * 9.4, z + 13.0, 0.8), (2.8, sd * 7.8, z + 16.2, 0.4)], BONE, TIP)
     return groom(m, 15)
 
 

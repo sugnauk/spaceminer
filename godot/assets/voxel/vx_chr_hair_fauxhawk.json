@@ -1,10 +1,10 @@
 {
  "name": "vx_chr_hair_fauxhawk",
  "voxel": 1.5,
- "w": 28,
+ "w": 32,
  "h": 24,
  "pad": 1,
- "depth": 22,
+ "depth": 20,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
