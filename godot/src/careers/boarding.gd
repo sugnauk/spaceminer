@@ -50,12 +50,14 @@ const CLASS_MODEL := {"fighter": "vx_ship_kestrel", "interceptor": "vx_ship_talo
 const CREW_STYLE := preload("res://src/factions/faction_style.gd")
 const FACTION_CLS := {"hauler": "M", "raider": "M", "fighter": "S", "interceptor": "S",
 	"outrider": "S", "exciseman": "S", "gaff": "S", "flenser": "S", "grapnel": "M", "marlinspike": "M",
-	"bailiff": "M", "truncheon": "M", "headsman": "M", "magistrate": "L", "undertow": "L", "gallowglass": "M"}
+	"bailiff": "M", "truncheon": "M", "headsman": "M", "magistrate": "L", "undertow": "L", "gallowglass": "M",
+	"sliver": "S", "shrike": "M", "mantle": "M", "cradle": "L"}
 const FACTION_ROLE := {"hauler": "Bulk hauler", "raider": "Raider", "fighter": "Fighter", "interceptor": "Interceptor",
 	"outrider": "Police interceptor", "exciseman": "Customs inspector", "gaff": "Pirate raider", "flenser": "Pirate cutter",
 	"grapnel": "Pirate boarder", "marlinspike": "Pirate gunship",
 	"undertow": "Pirate raider", "gallowglass": "Pirate flagship", "headsman": "Bounty hunter",
-	"bailiff": "Police cutter", "truncheon": "Police gunship", "magistrate": "Police cruiser"}
+	"bailiff": "Police cutter", "truncheon": "Police gunship", "magistrate": "Police cruiser",
+	"sliver": "Fighter", "shrike": "Vharr hunter", "mantle": "Vharr stealth ship", "cradle": "Vharr carrier"}
 const TIER := {"S": 1, "M": 2, "L": 3, "XL": 4, "X": 4}
 const CAPTAIN_MIN := 2.5         # payscale minutes for a live outlaw captain
 const CAPTAINS := ["Mara Vell", "Osk Tenner", "Juno Raike", "Bram Kessick", "Ilse Dorn", "Teo Vasque", "Petra Lunn", "Cass Orrin",

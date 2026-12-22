@@ -74,12 +74,12 @@ const FACTION_POOL := {
 		"patrol": ["vx_concord_interceptor", "vx_concord_fighter", "vx_concord_raider"]},
 	"rust": {"hauler": ["vx_rust_hauler"], "bandit": ["vx_rust_hauler", "vx_rust_raider"], "bandit_wing": ["vx_rust_fighter", "vx_rust_interceptor"],
 		"patrol": ["vx_rust_fighter", "vx_rust_raider", "vx_rust_interceptor"]},
-	"vharr": {"hauler": ["vx_vharr_hauler"], "bandit": ["vx_vharr_hauler", "vx_vharr_raider"], "bandit_wing": ["vx_vharr_fighter", "vx_vharr_interceptor"],
+	"vharr": {"hauler": ["vx_vharr_hauler"], "bandit": ["vx_vharr_hauler", "vx_vharr_raider"], "bandit_wing": ["vx_vharr_sliver", "vx_vharr_fighter", "vx_vharr_interceptor"],
 		"patrol": ["vx_vharr_fighter", "vx_vharr_raider", "vx_vharr_interceptor"]},
 }
 ## Hull classes for the scale of faction models (rework hulls use HULLS).
 const FACTION_CLS := {"hauler": "M", "raider": "M", "fighter": "S", "interceptor": "S",
-	"outrider": "S", "exciseman": "S", "gaff": "S", "flenser": "S", "grapnel": "M", "marlinspike": "M"}
+	"outrider": "S", "exciseman": "S", "gaff": "S", "flenser": "S", "grapnel": "M", "marlinspike": "M", "sliver": "S"}
 const SCALE := {"S": 0.7, "M": 0.9, "L": 1.15, "XL": 1.5, "X": 1.9}
 const TAGS := {"hauler": "Cargo haul", "courier": "Passenger run", "miner": "Mining team", "police": "Security patrol", "bandit": "Unregistered",
 	"patrol": "War patrol", "refugee": "Refugee ship", "salvager": "Salvage crew"}

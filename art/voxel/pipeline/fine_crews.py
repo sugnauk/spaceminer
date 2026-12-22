@@ -1,5 +1,5 @@
 """Ships of the crews outside the big fleets, in the fine style (fine_kit.py):
-police, pirates and bounty hunters. Run from the repo root:
+police, pirates and bounty hunters, and the Vharr's extra swarm ships. Run from the repo root:
 
     python3 art/voxel/pipeline/fine_crews.py [name ...]
 
@@ -18,6 +18,12 @@ police, pirates and bounty hunters. Run from the repo root:
     vx_pirate_gallowglass L  mothership with broadsides and radiator sails
   hunters   gunmetal and bronze, amber light
     vx_hunter_headsman    M  axe-blade bow, captives in lit cages
+  Vharr     black shell, blood-red plates, glowing seams; they fly beside the
+            older ones in fine_vharr.py
+    vx_vharr_sliver       S  swarm fighter: a crescent blade round a core
+    vx_vharr_shrike       M  hunter with two folded blade arms
+    vx_vharr_mantle       M  flat ray that cloaks
+    vx_vharr_cradle       L  horseshoe carrier with slivers moored inside
 
 Angus picked these from pictures: strong shapes that could be real ships,
 never a literal skull or monster. Which crew flies what, and how big it is
@@ -691,6 +697,237 @@ def headsman():
     return m
 
 
+# ------------------------------------------------------------------- Vharr
+
+RED = ("red_dark", "red_glow_dim", "red_glow", "ivory")
+
+
+def segs(m, x0, x1, n, hw, z0, zm, z1, a="war_red2", b="umbra_black", yc=0.0, lap=1.5):
+    """Overlapping shell plates along a body, light leaking between them."""
+    L = (x1 - x0) / n
+    for i in range(n):
+        q = lambda t, v: np.interp(t, np.linspace(0, 1, len(v)), v)
+        t0, t1 = i / n, (i + 1) / n
+        xa, xb = x0 + i * L, x0 + (i + 1) * L - lap * 0.45
+        m.loft(
+            [(xa, q(t0, hw) + 1.0, z0, zm, q(t0, z1) + 1.2), (xb, q(t1, hw) - 0.3, z0 + 0.5, zm, q(t1, z1) - 0.3)],
+            a if i % 2 == 0 else "war_red",
+            yc=yc,
+            top=2.3,
+            bot=2.3,
+        )
+        m.paint(
+            (np.abs(m.X - xa - 0.4) < 0.6) & (np.abs(m.AY - yc) < q(t0, hw) + 2) & (m.Z > zm),
+            "umbra_black",
+            only=(a, "war_red"),
+        )
+
+
+def arc(x, y, R, a0, a1, w0, w1, n=22, p=1.0):
+    """Tapered crescent polygon (centre x, y; angles in degrees)."""
+    A = np.radians(np.linspace(a0, a1, n))
+    W = w0 + (w1 - w0) * np.linspace(0, 1, n) ** p
+    o = [(x + (R + w / 2) * np.cos(a), y + (R + w / 2) * np.sin(a)) for a, w in zip(A, W)]
+    i = [(x + (R - w / 2) * np.cos(a), y + (R - w / 2) * np.sin(a)) for a, w in zip(A, W)]
+    return o + i[::-1]
+
+
+def sliver():
+    """Small swarm fighter: one crescent blade round a glowing core."""
+    m = Hull(92, 88, 30)
+    K = "umbra_black"
+    p = [(-14, 0), (-13, 12), (-6, 24), (8, 34), (24, 38.5), (38, 38), (26, 33), (14, 25), (7, 14), (6, 0)]
+    m.prism(p, 5, 11, K, bevel=2, under=2)
+    d = m.dist(p)
+    m.ink((d > 0) & (d < 1.8) & (m.x2 - (m.a2 - 12) * 0.62 > 0), "bare_metal")
+    for a, b in (((-12, 6.5), (-8, 15.5)), ((-7.5, 17), (1, 26)), ((3, 27.4), (17, 34))):
+        n = np.array([b[1] - a[1], -(b[0] - a[0])], float)
+        n /= np.linalg.norm(n)
+        q = [a, b, (b[0] + n[0] * 6.5, b[1] + n[1] * 6.5), (a[0] + n[0] * 9, a[1] + n[1] * 9)]
+        m.prism(q, 10, 13.2, "war_red2", bevel=1.1, trim="war_red", tw=0.9)
+    m.ink((d > 3.0) & (d < 3.8) & (m.x2 - (m.a2 - 12) * 0.62 > 0), "red_glow")
+    segs(m, -30, -4, 4, (4, 7, 8), 3, 8, (12, 17, 18))
+    m.loft([(-5, 7.6, 3, 8.6, 18), (6, 7, 3, 8.6, 17), (16, 3.6, 5, 8.4, 12.6), (22, 1, 7, 8.2, 9.6)], K, top=2.2)
+    m.paint((np.abs(m.Z - 12.2) < 1.1) & (m.X > 1) & (m.AY > 1.2), "red_glow", only=(K,))
+    m.sheet(m.rect(-4, 10, -1, 1.5), "war_red", 1)
+    m.barrel(4, 24, 11, 6, 1.2, mat=K, sleeve="gunmetal2", hot="red_glow")
+    m.fin([(-16, 12), (-30, 25), (-38, 27), (-30, 10)], 4.5, 0.55, 1.5, "war_red2", trim=K)
+    m.bell(-38, 0, 8, 5, 9, shell="gunmetal2", glow=RED)
+    m.nav(20, 37, -29)
+    return m
+
+
+def shrike():
+    """Medium hunter: two folded blade arms ahead of a narrow waist and a broad shell."""
+    m = Hull(132, 92, 42, 0.6)
+    K = "umbra_black"
+    m.loft(
+        [
+            (-52, 6, 4, 12, 18),
+            (-34, 12, 2, 12, 23),
+            (-14, 12, 2, 12, 24),
+            (0, 6, 4, 12, 19),
+            (14, 5.4, 4, 12, 18),
+            (28, 6.4, 4, 12, 19),
+            (40, 4, 6, 11.6, 15),
+            (48, 1.2, 9, 11, 12.4),
+        ],
+        K,
+        top=2.4,
+        bot=2.3,
+    )
+    segs(m, -48, -4, 5, (6.5, 12.6, 13, 7), 7, 12, (19, 25, 26, 20))
+    segs(m, 14, 34, 2, (6, 7, 5.4), 8, 12, (19, 21, 18))
+    m.paint((np.abs(m.Z - 14.6) < 1.2) & (m.X > 34) & (m.AY > 1), "red_glow", only=(K,))
+    m.paint((np.abs(m.X - 6) < 5) & (np.mod(np.floor(m.X / 1.65), 3) == 0), "red_glow_dim", only=(K,))
+    # arms: shoulder, elbow out wide, then a long scythe forward
+    m.tube((10, 5, 12), (-2, 26, 13), 3.6, "gunmetal2")
+    m.tube((8, 8, 13.5), (0, 22, 15), 1.3, "steel2")
+    ball(m, -3, 27.5, 13, 5.2, K)
+    m.sheet(np.hypot(m.x2 + 3, m.a2 - 27.5) < 3.4, "war_red", 1)
+    bl = [(-10, 26), (-6, 33), (8, 38), (28, 38.5), (46, 34), (62, 24), (48, 28.5), (30, 31), (14, 30), (2, 25)]
+    m.prism(bl, 7, 15, K, bevel=2, under=2)
+    d = m.dist(bl)
+    inn = (m.a2 < 31.5) | (m.x2 > 46)
+    m.ink((d > 0) & (d < 2.2) & (m.x2 > 8) & inn, "bare_metal")
+    m.ink((d > 3.4) & (d < 4.3) & (m.x2 > 4) & (m.x2 < 48), "red_glow")
+    m.prism(
+        [(-7, 29), (-4, 33.4), (9, 37), (24, 37.4), (24, 34.6), (10, 33.4), (0, 29)],
+        14,
+        17.6,
+        "war_red2",
+        bevel=1.2,
+        trim="war_red",
+        tw=0.9,
+    )
+    # wing cases, half open
+    w = [(-6, 9), (-12, 20), (-30, 30), (-56, 36), (-48, 24), (-42, 10)]
+    m.prism(w, 8, 14, K, bevel=1.5, under=1.5)
+    for q in ([(-9, 11), (-14, 19.4), (-25, 25.6), (-23, 11)], [(-25, 11), (-27, 26.6), (-40, 31), (-37, 11)]):
+        m.prism(q, 13, 16.6, "war_red2", bevel=1.2, trim="war_red", tw=0.9)
+    m.barrel(18, 42, 5.6, 6.4, 1.6, mat=K, sleeve="gunmetal2", hot="red_glow")
+    m.fin([(-30, 20), (-48, 37), (-58, 38), (-50, 16)], 7, 0.35, 1.9, "war_red2", trim=K, tw=1.2)
+    m.bell(-62, 0, 11, 6.6, 14, shell="gunmetal2", glow=RED)
+    m.bell(-56, 12, 11, 4, 16, shell="gunmetal2", glow=RED)
+    m.nav(-40, 29, -50)
+    return m
+
+
+def mantle():
+    """Medium stealth ray: a flat black shell cut by thin glowing seams, twin tails."""
+    m = Hull(124, 104, 32, 0.55)
+    K = "umbra_black"
+    p = [
+        (34, 0),
+        (44, 6),
+        (46, 11),
+        (34, 16),
+        (18, 26),
+        (0, 40),
+        (-20, 48),
+        (-34, 49),
+        (-26, 38),
+        (-22, 28),
+        (-34, 18),
+        (-40, 8),
+        (-38, 0),
+    ]
+    d = m.dist(p)
+    crown = 8 + 8 * np.sqrt(np.clip(1 - (1 - np.clip(d / 20, 0, 1)) ** 2, 0, 1))
+    m.prism(p, 4, crown, K, under=3)
+    pl = [
+        [(30, 3), (38, 8), (30, 14), (17, 23), (12, 13), (14, 3)],
+        [(10, 14.6), (15, 24.6), (0, 37), (-8, 24), (-6, 15)],
+        [(-9.4, 26), (-2, 38.6), (-20, 46), (-28, 46.4), (-20, 36), (-16, 28)],
+        [(12, 3), (9.6, 13), (-7, 13.4), (-11, 24), (-19, 26), (-30, 17), (-35, 8), (-33, 3)],
+    ]
+    for i, q in enumerate(pl):
+        e = m.dist(q)
+        m.sheet(np.where(e > 0, e, -1.0), "umbra_black2" if i in (1,) else ("war_red2" if i == 2 else "red_dark"), 2)
+        m.ink((e > 0) & (e < 0.8), "war_red2")
+    gap = (
+        (d > 2.4)
+        & (np.max([m.dist(q) for q in pl], axis=0) < -0.2)
+        & (np.max([m.dist(q) for q in pl], axis=0) > -0.75)
+        & (m.a2 > 1.6)
+    )
+    m.ink(gap, "red_glow")
+    m.ink((d > 0) & (d < 0.8) & (m.x2 > -18), "war_red2")
+    segs(m, -30, 16, 5, (4, 6.5, 7, 6), 8, 13, (18, 21, 22, 20))
+    m.loft([(12, 6, 9, 13, 20.6), (24, 5, 8, 12.6, 18), (35, 2, 8, 11.6, 13.6)], K, top=2.2)
+    m.paint((np.abs(m.Z - 15.4) < 0.9) & (m.X > 15) & (m.AY > 0.9), "red_glow", only=(K,))
+    m.tube((-26, 16, 9), (-44, 20, 9.4), 3.0, K)
+    m.tube((-44, 20, 9.4), (-62, 16, 10), 2.6, "war_red2", r2=0.6)
+    m.barrel(34, 52, 10, 8, 1.5, mat=K, sleeve="gunmetal2", hot="red_glow")
+    m.bell(-46, 0, 10, 4.6, 10, shell="gunmetal2", glow=RED)
+    m.bell(-42, 9, 9.6, 3.2, 12, shell="gunmetal2", glow=RED)
+    m.nav(-26, 45, -34)
+    return m
+
+
+def cradle():
+    """Large swarm carrier: a horseshoe hull with fighters moored round its inner rim."""
+    m = Hull(160, 132, 54, 0.75)
+    K = "umbra_black"
+    o = arc(4, 0, 43, 180, 18, 30, 5, 40, 1.3)
+    o = [(x * 1.12, max(y, 0)) for x, y in o]
+    m.prism(o, 4, 20, K, bevel=4, under=5)
+    d = m.dist(o)
+    th = np.degrees(np.arctan2(m.a2, m.x2 / 1.12 - 4))
+    r = np.hypot(m.x2 / 1.12 - 4, m.a2)
+    # shell plates round the arc, seams alight
+    pl = (d > 3.2) & (r > 39)
+    k = np.mod(th, 17)
+    m.sheet(pl & (k > 1.6) & (th > 32), "war_red2", 3)
+    m.ink(pl & (k > 1.6) & (k < 3.2) & (th > 32), "war_red")
+    m.ink(pl & (k <= 1.6) & (th > 32), "red_glow")
+    m.ink((d > 0) & (d < 2) & (r < 43) & (th < 70), "bare_metal")
+    m.paint(
+        (np.abs(m.Z - 12) < 1) & (np.mod(np.floor(th / 2.2), 4) < 2)[:, :, None] & (r > 43)[:, :, None],
+        "red_glow_dim",
+        only=(K,),
+    )
+    # citadel at the heel, spined and stepped
+    m.loft(
+        [(-62, 10, 6, 16, 28), (-48, 17, 4, 16, 36), (-32, 15, 4, 16, 37), (-18, 7, 8, 16, 28), (-9, 2, 13, 16, 20)],
+        K,
+        top=2.4,
+        bot=2.4,
+    )
+    segs(m, -58, -22, 4, (12, 17.6, 16, 9), 12, 17, (31, 39, 39, 32))
+    m.paint((np.abs(m.Z - 22) < 1.5) & (m.X > -21) & (m.AY > 1), "red_glow", only=(K,))
+    m.fill((np.hypot(m.X + 38, m.Y) < 5.6) & (m.Z < 42) & (m.Z > 34), "gunmetal2")
+    m.fill((np.hypot(m.X + 38, m.Y) < 4) & (m.Z < 43) & (m.Z > 34), "red_glow")
+    for x, h in ((-54, 14), (-47, 17)):
+        m.tube((x + 4, 7, 33), (x - 8, 12, 33 + h), 1.7, "war_red2", r2=0.4)
+    # moored slivers: small crescents, noses in
+    for a in (54, 90, 126):
+        t = np.radians(a)
+        cx, cy = (4 + 22 * np.cos(t)) * 1.12, 22 * np.sin(t)
+        ux, uy = -np.cos(t), -np.sin(t)
+        m.tube((cx - ux * 14, cy - uy * 14, 11), (cx, cy, 11), 1.5, "steel2")
+        U = (m.x2 - cx) * ux + (m.a2 - cy) * uy
+        Vv = (m.x2 - cx) * -uy + (m.a2 - cy) * ux
+        c = (np.hypot(U - 5, Vv) < 9.6) & (np.hypot(U - 9.5, Vv) > 8.6)
+        m.fill(c[:, :, None] & (m.Z > 8) & (m.Z < 13), "war_red2")
+        m.ink(c & (np.hypot(U - 9.5, Vv) < 9.8), "war_red")
+        b = (np.abs(Vv) < 2.6) & (U > -5) & (U < 5)
+        m.fill(b[:, :, None] & (m.Z > 8) & (m.Z < 15), K)
+        m.ink(b & (U > 1), "red_glow")
+    for a in (48, 82, 116):
+        t = np.radians(a)
+        x, y = (4 + 46 * np.cos(t)) * 1.12, 46 * np.sin(t)
+        m.tube((x, y, 18), (x, y, 25.6), 4, K)
+        m.tube((x, y, 24), (x + 13, y - 1, 25), 1.4, "steel2")
+        m.tube((x + 12.4, y - 1, 25), (x + 13.4, y - 1, 25), 1.0, "red_glow")
+        for k in (1, -1):
+            m.anchor("muzzle", x + 13.4, (y - 1) * k)
+    m.bell(-74, 0, 15, 8, 16, shell="gunmetal2", glow=RED)
+    m.bell(-68, 18, 12, 5.4, 20, shell="gunmetal2", glow=RED)
+    m.nav(10, 54, -60)
+    return m
+
+
 MODELS = {
     "vx_police_outrider": outrider,
     "vx_police_exciseman": exciseman,
@@ -704,6 +941,10 @@ MODELS = {
     "vx_pirate_undertow": undertow,
     "vx_pirate_gallowglass": gallowglass,
     "vx_hunter_headsman": headsman,
+    "vx_vharr_sliver": sliver,
+    "vx_vharr_shrike": shrike,
+    "vx_vharr_mantle": mantle,
+    "vx_vharr_cradle": cradle,
 }
 # fittings and wear (fine_wear.py) per hull
 USED = {
@@ -719,6 +960,10 @@ USED = {
     "undertow": (70, dict(dirt=1.1, chips=1.2, rust=1.4)),
     "gallowglass": (50, dict(dirt=1.2, chips=1.2, rust=1.4)),
     "headsman": (60, dict(dirt=1.0, chips=1.2, rust=0.7)),
+    "sliver": (4, dict(dirt=0.6, chips=0.8, rust=0.0, panels=False)),
+    "shrike": (12, dict(dirt=0.6, chips=0.8, rust=0.0, panels=False)),
+    "mantle": (8, dict(dirt=0.6, chips=0.8, rust=0.0, panels=False)),
+    "cradle": (36, dict(dirt=0.6, chips=0.8, rust=0.0, panels=False)),
 }
 
 

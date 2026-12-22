@@ -66,6 +66,8 @@ func test_crews():
 		for cls in fs.CREWS[crew].ships:
 			ok(g.combat.CLASSES.has(cls), "%s ship class %s is real" % [crew, cls])
 			for e in fs.CREWS[crew].ships[cls]:
+				if str(e[0]) == "":
+					continue
 				ok(str(sheet.call(str(e[0]))).contains("engine"), "%s has a model with engines" % e[0])
 	var at: Vector2 = g.S.player + Vector2(300, 0)
 	var p: Dictionary = g.combat.spawn_pirate(0, "corvette", at)
@@ -78,6 +80,15 @@ func test_crews():
 	ok(cv.crew(o) == "police" and cv.crew_ship_name(o) in ["Bailiff", "Truncheon"], "police fly police ships")
 	var pack: Array = g.law.spawn_hunters(0, g.law.HUNTER_PARTY[5])
 	ok(pack.size() == 4 and pack.all(func(h): return cv.crew(h) == "hunter" and cv.crew_ship_name(h) == "Headsman"), "bounty hunters fly Headsmen, licensed or not")
+	var seen := {}
+	var cloaks := true
+	for i in range(8):
+		var h: Dictionary = g.combat.spawn(0, "vharr", ["fighter", "gunship", "corvette", "carrier"][i / 2], at)
+		var nm: String = cv.crew_ship_name(h)
+		seen[nm] = true
+		cloaks = cloaks and (nm == "Mantle") == g.foeab.kit(h).has("cloak")
+	ok(seen.has("Sliver") and seen.has("Mantle") and seen.has("Shrike") and seen.has("Cradle") and seen.has(""), "the Swarm mixes its newer broods in with the old: %s" % [seen.keys()])
+	ok(cloaks, "of these only the Mantle cloaks")
 	for role in ["police", "bandit", "bandit_wing"]:
 		for m in g.traffic.POOL[role]:
 			ok(not sheet.call(str(m)).is_empty() and g.traffic.scale_of(str(m)) > 0.0 and not g.boarding.hull_of(str(m)).is_empty(), "%s can fly the lanes" % m)
@@ -441,7 +452,8 @@ func test_board_layouts():
 	ok(not g.boarding.boardable(f), "a fighter's cockpit is too small to board")
 	g.S.worlds[0].warships.erase(f)
 	for m in ["vx_ship_halberd", "vx_ship_packhorse", "vx_rust_hauler", "vx_ship_harrow", "vx_ship_leviathan",
-			"vx_pirate_grapnel", "vx_pirate_undertow", "vx_pirate_gallowglass", "vx_police_bailiff", "vx_police_magistrate", "vx_hunter_headsman"]:
+			"vx_pirate_grapnel", "vx_pirate_undertow", "vx_pirate_gallowglass", "vx_police_bailiff", "vx_police_magistrate", "vx_hunter_headsman",
+			"vx_vharr_shrike", "vx_vharr_mantle", "vx_vharr_cradle"]:
 		var o := _disabled("corvette", false)
 		o.model = m
 		ok(g.boarding.board(o), "board a disabled %s" % m)

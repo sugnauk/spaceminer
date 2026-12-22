@@ -51,13 +51,14 @@ func styled(v, s: Dictionary) -> String:
 		name = FStyle.ship(str(s.fac), "frigate")
 	return name if v.has_sprite(name) else ""
 
-## Whose ship this is when no fleet's: "police", "pirate", "hunter" or "".
+## Whose ship this is: "police", "pirate", "hunter", "vharr" (the Swarm's newer
+## broods) or "" for a fleet's.
 func crew(s: Dictionary) -> String:
 	if s.get("hunter", false):
 		return "hunter"
 	if s.get("police", false) and str(s.fac) == "concord":
 		return "police"          # the Clans and the Swarm police with their own ships
-	return str(s.get("crew", ""))
+	return "vharr" if str(s.fac) == "vharr" else str(s.get("crew", ""))
 
 ## [model, scale] of a crew's own ship, or [] when it flies a fleet's.
 func crew_ship(v, s: Dictionary) -> Array:

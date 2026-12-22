@@ -102,12 +102,19 @@ const CREWS := {
 	"hunter": {"name": "Bounty hunter", "plume": {"col": Color("#ffc04a"), "shape": "cone", "len": 1.1}, "ships": {
 		"fighter": [["vx_hunter_headsman", 0.42]], "interceptor": [["vx_hunter_headsman", 0.45]],
 		"gunship": [["vx_hunter_headsman", 0.6]], "corvette": [["vx_hunter_headsman", 0.6]]}},
+	# the Swarm's newer broods fly among its older ships ("" = the fleet's own)
+	"vharr": {"name": "Vharr Swarm", "plume": {"col": Color("#ff2a3a"), "shape": "flare", "len": 1.3}, "ships": {
+		"fighter": [["vx_vharr_sliver", 0.36], ["", 1.0]], "gunship": [["", 1.0], ["vx_vharr_mantle", 0.5]],
+		"corvette": [["vx_vharr_shrike", 0.52], ["", 1.0]], "carrier": [["vx_vharr_cradle", 0.85], ["", 1.0]]}},
 }
 
 ## [model, scale] a crew flies for a class, or [] where it has none.
 static func crew_ship(crew: String, cls: String, id: int) -> Array:
 	var l: Array = CREWS.get(crew, {}).get("ships", {}).get(cls, [])
-	return l[posmod(id, l.size())] if not l.is_empty() else []
+	if l.is_empty():
+		return []
+	var e: Array = l[posmod(id, l.size())]
+	return e if str(e[0]) != "" else []
 
 static func ship(fac: String, cls: String) -> String:
 	return str(SHIPS.get(fac, SHIPS.you).get(cls, SHIPS.you.get(cls, "vx_war_fighter")))

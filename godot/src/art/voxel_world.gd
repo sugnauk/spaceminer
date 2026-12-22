@@ -1721,17 +1721,14 @@ func draw_ship(v, fac: String, cls: String, pos: Vector2, ang: float, flash := 0
 
 ## Engine plumes for a faction ship (fx layer).
 func ship_plumes(fac: String, name: String, pos: Vector2, ang: float, th: float):
-	if not fx_drawing and g.strikes.on():
-		var fp: Dictionary = FStyle.fx(fac).plume
-		var fk := clampf(layer.size_of(name).x / 70.0, 0.45, 2.0) * float(fp.len) * 0.8
-		for p in layer.anchor(name, "engine", pos, ang):
-			g.strikes.plume(layer, p, Vector2.from_angle(ang + PI), th, fp.col, fk)
-	if _defer_fx("ship_plumes", [fac, name, pos, ang, th]):
-		return
 	crew_plumes(FStyle.fx(fac).plume, name, pos, ang, th)
 
 ## The same in any plume style (faction_style.gd CREWS), for a model drawn at k.
 func crew_plumes(st: Dictionary, name: String, pos: Vector2, ang: float, th: float, k := 1.0):
+	if not fx_drawing and g.strikes.on():
+		var fk := clampf(layer.size_of(name).x * k / 70.0, 0.45, 2.0) * float(st.len) * 0.8
+		for p in layer.anchor(name, "engine", pos, ang, k):
+			g.strikes.plume(layer, p, Vector2.from_angle(ang + PI), th, st.col, fk)
 	if _defer_fx("crew_plumes", [st, name, pos, ang, th, k]):
 		return
 	var sc := clampf(layer.size_of(name).x * k / 70.0, 0.45, 2.0) * float(st.len)

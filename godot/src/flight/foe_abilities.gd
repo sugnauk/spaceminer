@@ -9,7 +9,7 @@ extends RefCounted
 ##    faction ability; bosses (faction flagships, outlaw captains, story and
 ##    bounty targets, `boss` ships) carry up to three and change tactics at
 ##    half hull: their cooldowns reset and run faster, and an outlaw captain
-##    cloaks and seeds mines as it runs.
+##    cloaks and seeds mines as it runs. A Vharr Mantle cloaks to attack.
 ##  * Fair: at most MAX_WINDING ships wind up at once and casts are spaced
 ##    GAP apart. Every wind-up shows a ring and its name over the ship, and
 ##    the lance shows its aim line, locking just before it fires.
@@ -146,10 +146,15 @@ func kit(s: Dictionary) -> Array:
 				break
 			if not out.has(k):
 				out.append(k)
+	if _mantle(s) and not out.has("cloak"):
+		out.append("cloak")    # the Swarm's stealth ship comes at you cloaked
 	if bs and fac == "outlaw" and not out.has("cloak"):
 		out.append("cloak")    # a fleeing outlaw captain cloaks and mines (plan)
 	kits[id] = out
 	return out
+
+func _mantle(s: Dictionary) -> bool:
+	return g.combat_view != null and g.combat_view.crew_ship_name(s) == "Mantle"
 
 # ------------------------------------------------------------------ hooks
 
@@ -252,7 +257,7 @@ func step(wi: int, dt: float):
 					cd[k] = float(def(k).cd)
 					_dash(s)
 				continue
-			if k == "cloak" and not (s.get("flee", false) or enraged.has(id)):
+			if k == "cloak" and not (s.get("flee", false) or enraged.has(id) or _mantle(s)):
 				continue
 			if k == "overcharge" and _ally(w, s).is_empty():
 				continue
