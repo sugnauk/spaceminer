@@ -1,0 +1,19 @@
+{
+ "name": "vx_base_deck_concord_run2",
+ "voxel": 1.5,
+ "w": 34,
+ "h": 34,
+ "pad": 1,
+ "depth": 20,
+ "volume_atlas": true,
+ "fine": 1.33333,
+ "anchors": {
+  "lights": [
+   [
+    11.0,
+    27.0
+   ]
+  ]
+ },
+ "parts": {}
+}

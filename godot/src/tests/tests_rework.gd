@@ -7228,15 +7228,15 @@ func test_collisions_v28():
 	# autopilot parks off the hub's hull rather than flying into it
 	ok(g.ship.standoff(Vector2.ZERO) > g.industry.HUB_BODY_R, "collisions: the autopilot stops short of the station")
 	ok(g.ship.standoff(Vector2(5000, 5000)) == 0.0, "collisions: ...and flies right to an open-space waypoint")
-	# v0.65: the great exchange's ring is solid; the docking approach flies
+	# the great exchange's body is solid; the docking approach flies
 	# you through a dock's mouth onto a bay inside it
 	var exs: Array = g.exchange.spots(wi)
 	if not exs.is_empty():
-		var hull: Vector2 = (exs[0] as Vector2) + Vector2.from_angle(0.0) * g.exchange.RING_R
+		var hull: Vector2 = (exs[0] as Vector2) + Vector2(g.exchange.RING_R * 0.6, 0)
 		g.S.velocity = Vector2.ZERO
 		g.S.player = hull
 		g.ship.fly(Vector2.ZERO, 0.016)
-		ok(Vector2(g.S.player).distance_to(hull) > 2.0, "collisions: the exchange's ring is solid outside a docking approach")
+		ok(Vector2(g.S.player).distance_to(hull) > 2.0, "collisions: the exchange's body is solid outside a docking approach")
 		var bay: Vector2 = g.exchange.dock_for(exs[0], "XL").bay
 		g.exchange.appr = {"t": 0.0, "path": [bay], "face": PI, "home": false, "opts": {}, "k": 0.0}
 		g.S.player = bay

@@ -13,34 +13,33 @@ const APPROACH_T := 2.6       # seconds the autopilot takes to bring you in
 const AirlockSeq := preload("res://src/stations/airlock_seq.gd")
 const DOCK_R := 90.0          # fly this close to the lane's entry beacon to dock
 const REARM_R := 420.0        # leave this far before you can dock again
-## v0.65: exchanges are great stations, about ten times the old spire: a
-## central exchange tower, a habitat ring of RING_N segments joined to it by
-## four spokes, and docks round the outside of the ring. You dock at the
-## dock that fits your hull class (open pads for S, a hangar hall for M and
-## L, the capital hangar for XL, the mooring arm for X), flying in along its
-## marked lane; the autopilot takes you through the mouth onto a bay. The
-## hangar on the south side serves NPC traffic.
+## Exchanges are great stations: one solid body per station style, each its
+## own lopsided shape (station_shapes.gd, written by
+## art/voxel/pipeline/station_bodies.py), packed with districts, with a tower
+## standing on it and docks round its edge. You dock at the dock that fits
+## your hull class (open pads for S, a hangar hall for M and L, the capital
+## hangar for XL, the mooring arm for X), flying in along its marked lane;
+## the autopilot takes you through the mouth onto a bay. The hangar on the
+## south side serves NPC traffic.
+const Shapes := preload("res://src/stations/station_shapes.gd")
 const XS_K := 2.0             # draw scale of the station pieces
-const CORE_K := 2.6           # draw scale of the central tower
-const RING_R := 1350.0        # habitat ring centre line
-const RING_N := 28
-const RING_OUT := 87.0        # ring segment reach outward from its centre line
-const SPOKES := [0.25 * PI, 0.75 * PI, 1.25 * PI, 1.75 * PI]
+const CORE_K := 2.6           # draw scale of the body and the central tower
+const RING_R := 420.0         # about how far the body reaches from its centre
 const LANE := 520.0           # lane length out from a dock's mouth
-## Docks round the ring. a: bearing from the centre (0 = east, +y is down);
+## The docks every station has; where each stands is the shape's own.
 ## len: the piece's length along the bearing (world units at its draw scale k, XS_K unless set); cls: hull
 ## classes it serves ("traffic": the NPC hangar); hw: lane half width; bay:
 ## where a docking ship comes to rest (x: fraction of len out from the piece's
 ## centre, y: world units across, + = the piece's model +y side).
 const DOCKS := [
-	{"model": "vx_xs_hangar_xl", "a": 0.0, "len": 616.0, "k": 2.6, "cls": ["XL"], "hw": 170.0, "bay": Vector2(0.15, -47.0)},
-	{"model": "vx_xs_hangar_m", "a": -0.62, "len": 354.0, "cls": ["M", "L"], "hw": 80.0, "bay": Vector2(0.15, -69.0)},
-	{"model": "vx_xs_pads", "a": 0.62, "len": 318.0, "cls": ["S"], "hw": 60.0, "bay": Vector2(0.245, -78.0)},
-	{"model": "vx_xs_arm", "a": -0.5 * PI, "len": 474.0, "cls": ["X"], "hw": 150.0, "bay": Vector2(0.3, -180.0)},
-	{"model": "vx_xs_hangar_m", "a": 0.5 * PI, "len": 354.0, "cls": ["traffic"], "hw": 80.0, "bay": Vector2(0.15, 69.0)},
+	{"model": "vx_xs_hangar_xl", "len": 616.0, "k": 2.6, "cls": ["XL"], "hw": 170.0, "bay": Vector2(0.15, -47.0)},
+	{"model": "vx_xs_hangar_m", "len": 354.0, "cls": ["M", "L"], "hw": 80.0, "bay": Vector2(0.15, -69.0)},
+	{"model": "vx_xs_pads", "len": 318.0, "cls": ["S"], "hw": 60.0, "bay": Vector2(0.245, -78.0)},
+	{"model": "vx_xs_arm", "len": 474.0, "cls": ["X"], "hw": 150.0, "bay": Vector2(0.3, -180.0)},
+	{"model": "vx_xs_hangar_m", "len": 354.0, "cls": ["traffic"], "hw": 80.0, "bay": Vector2(0.15, 69.0)},
 ]
 ## Overall radius (to the mouths of the longest docks), for clearance.
-const BODY_R := RING_R + RING_OUT + 616.0
+const BODY_R := 1200.0
 const PAD_R := 46.0           # how close to a base pad starts the landing
 const LANE_SPEED := 190.0
 const SLOT := 62              # tint slot for the exchange's livery (voxel layer)
@@ -260,14 +259,14 @@ func route_to(zone: String) -> bool:
 ## entry (the lane's outer beacon), face (heading into the dock), dir (the
 ## lane's outward direction), hw (lane half width), bay (where a docking ship
 ## comes to rest), piece (the dock's centre), a, cls, model, i}.
-func dock_port(c: Vector2, i: int) -> Dictionary:
+func dock_port(c: Vector2, i: int, wi := -1) -> Dictionary:
 	var d: Dictionary = DOCKS[i]
-	var a := float(d.a)
+	var at: Array = Shapes.SHAPES[shape(wi)].docks[i]
+	var a := deg_to_rad(float(at[0]))
 	var dir := Vector2.from_angle(a)
 	var side := dir.orthogonal()
 	var L := float(d.len)
-	var rc := RING_R + RING_OUT + L * 0.5 - 12.0
-	var piece := c + dir * rc
+	var piece := c + Vector2(at[1], at[2]) + dir * (L * 0.5 - 12.0)
 	var door := piece + dir * (L * 0.5)
 	var bv: Vector2 = d.bay
 	var bay_p := piece + dir * (L * bv.x) + side * bv.y
@@ -279,15 +278,15 @@ func all_ports(wi: int) -> Array:
 	var out: Array = []
 	for p in spots(wi):
 		for i in range(DOCKS.size()):
-			out.append(dock_port(p, i))
+			out.append(dock_port(p, i, wi))
 	return out
 
 ## The dock of the exchange at c that takes a hull class.
-func dock_for(c: Vector2, cls: String) -> Dictionary:
+func dock_for(c: Vector2, cls: String, wi := -1) -> Dictionary:
 	for i in range(DOCKS.size()):
 		if cls in DOCKS[i].cls:
-			return dock_port(c, i)
-	return dock_port(c, 1)
+			return dock_port(c, i, wi)
+	return dock_port(c, 1, wi)
 
 func my_class() -> String:
 	return str(g.db.hull(int(g.S.hull_id)).get("cls", "S"))
@@ -295,11 +294,11 @@ func my_class() -> String:
 ## The NPC traffic hangar of the exchange at a planet (faces south).
 func traffic_port(wi: int) -> Dictionary:
 	var sp: Array = spots(wi)
-	return dock_for(sp[0], "traffic") if not sp.is_empty() else {}
+	return dock_for(sp[0], "traffic", wi) if not sp.is_empty() else {}
 
-## Solid parts of the exchanges at a planet: [centre, radius] circles round
-## the tower, along the ring and over each dock's roofed back. The space
-## inside the ring and between the docks is open.
+## Solid parts of the exchanges at a planet: [centre, radius] circles over
+## the station's body and each dock's walls. The space between the docks is
+## open.
 var _bodies := {}               # wi -> [centre, circles] (the layout never moves)
 
 func bodies(wi: int) -> Array:
@@ -314,11 +313,10 @@ func bodies(wi: int) -> Array:
 	if dc != Vector2.INF:
 		out.append([dc, DEN_R])
 	for c in sp:
-		out.append([c, 250.0])
-		for k in range(RING_N):
-			out.append([c + Vector2.from_angle(k * TAU / RING_N) * (RING_R + 20.0), 150.0])
+		for q in Shapes.SHAPES[shape(wi)].solid:
+			out.append([c + Vector2(q[0], q[1]), float(q[2])])
 		for i in range(DOCKS.size()):
-			var pt := dock_port(c, i)
+			var pt := dock_port(c, i, wi)
 			var L := float(DOCKS[i].len)
 			if str(pt.model) == "vx_xs_arm":
 				continue
@@ -335,7 +333,7 @@ func ports(wi: int) -> Array:
 	var out: Array = []
 	var cls := my_class()
 	for p in spots(wi):
-		out.append(dock_for(p, cls))
+		out.append(dock_for(p, cls, wi))
 	var dp := den_port(wi)
 	if not dp.is_empty():
 		out.append(dp)
@@ -347,8 +345,8 @@ func ports(wi: int) -> Array:
 	return out
 
 ## The lane entry beacon of your dock at the exchange at p (autopilot target).
-func entry_of(p: Vector2) -> Vector2:
-	return dock_for(p, my_class()).entry
+func entry_of(p: Vector2, wi := -1) -> Vector2:
+	return dock_for(p, my_class(), wi).entry
 
 ## Where you are along a dock's lane: x = distance out from the mouth, y =
 ## distance from the centre line.
@@ -806,11 +804,9 @@ const PARKED := {"vx_xs_hangar_xl": [["vx_ship_monarch", "vx_ship_leviathan", "v
 ## art/voxel/pipeline/spacedock.py. Styles with no kit of their own wear the
 ## working colony's, in their own colours.
 const KITS := ["colony", "concord", "clans", "swarm", "free_port"]
-const PIECES := ["ring_a", "ring_b", "ring_c", "spoke", "core", "halo", "tower", "hangar_m", "hangar_xl", "gantry_m", "gantry_xl", "gate", "pads", "arm"]
-const RING_PLAN := "abacabc"  # which segments run round the ring (4 times over)
-const SPOKE_AT := 377.0       # first spoke length's centre, and the step to the next
-const SPOKE_STEP := 268.0
-const TOWER_LIFT := 68.0      # the plaza the tower stands on (spacedock.py TOWER_Z)
+const PIECES := ["halo", "tower", "hangar_m", "hangar_xl", "gantry_m", "gantry_xl", "gate", "pads", "arm"]
+const TOWER_LIFT := 57.6      # the podium the tower stands on (station_bodies.py PODIUM)
+const TRAM_LIFT := 34.0       # tram lines run on the main deck (station_bodies.py DECK)
 const GANTRY_LIFT := 50.0     # crane rails along the tops of a dock's walls
 ## Stations lie under every ship: only the tower and the cranes stand over
 ## them. Pieces sort among themselves from here.
@@ -820,18 +816,30 @@ func kit(wi: int) -> String:
 	var key := FStyle.station_key(g, int(g.db.system_of(wi)))
 	return key if key in KITS else "colony"
 
+## The body of the station at a planet (default: where you are). Working
+## colonies come in two shapes, by system.
+func shape(wi := -1) -> String:
+	var key := kit(wi if wi >= 0 else int(g.S.get("current", 0)))
+	if key == "colony" and int(g.db.system_of(wi if wi >= 0 else int(g.S.get("current", 0)))) % 2 == 1:
+		return "colony_b"
+	return key
+
+func body_names(wi: int) -> Array:
+	var sh := shape(wi)
+	return range(Shapes.SHAPES[sh].tiles.size()).map(func(i): return "vx_xs_%s_body_%d" % [sh, i])
+
 ## A piece's model in a planet's kit ("vx_xs_pads" or "pads").
 func piece_name(wi: int, piece: String) -> String:
 	return "vx_xs_%s_%s" % [kit(wi), piece.trim_prefix("vx_xs_")]
 
 ## Models to have ready before the ship gets near (core/loader.gd).
 func sprite_names(wi: int) -> Array:
-	return [] if spots(wi).is_empty() else PIECES.map(func(p): return piece_name(wi, p))
+	return [] if spots(wi).is_empty() else PIECES.map(func(p): return piece_name(wi, p)) + body_names(wi)
 
 func draw_voxel(v, wi: int):
 	_draw_den(v, wi)
 	var here := spots(wi)
-	if here.is_empty() or not v.has_sprite(piece_name(wi, "core")):
+	if here.is_empty() or not v.has_sprite(piece_name(wi, "tower")):
 		return
 	v.set_tint(SLOT, livery(wi))
 	var tint := Color(float(SLOT) / 255.0, 0, 0, 1)
@@ -840,27 +848,31 @@ func draw_voxel(v, wi: int):
 	for c in here:
 		if not g.drawer.visible(c, BODY_R + 200.0):
 			continue
-		for a2 in SPOKES:
-			for k2 in range(4):
-				var p2: Vector2 = c + Vector2.from_angle(a2) * (SPOKE_AT + k2 * SPOKE_STEP)
-				if g.drawer.visible(p2, 180.0):
-					v.put(pre + "spoke", p2, a2, XS_K, tint, 0.0, UNDER + p2.y)
-		for k in range(RING_N):
-			var a := k * TAU / RING_N
-			var p: Vector2 = c + Vector2.from_angle(a) * RING_R
-			if g.drawer.visible(p, 260.0):
-				v.put(pre + "ring_" + RING_PLAN[k % RING_PLAN.length()], p, a + PI * 0.5, XS_K, tint, 0.0, UNDER * 0.75 + p.y)
-		if g.drawer.visible(c, 520.0):
-			v.put(pre + "core", c, 0.0, CORE_K, tint, 0.0, UNDER * 0.5)
-			v.put(pre + "halo", c, g.time * 0.05, CORE_K, tint, TOWER_LIFT, UNDER * 0.5 + 1.0)
-			v.put(pre + "tower", c, 0.0, CORE_K, tint, TOWER_LIFT)
-			for b in v.anchor(pre + "tower", "beacon", c, 0.0, CORE_K):
+		var sh: Dictionary = Shapes.SHAPES[shape(wi)]
+		var tiles := body_names(wi)
+		for i in range(tiles.size()):
+			var tp: Vector2 = c + Vector2(sh.tiles[i][0], sh.tiles[i][1])
+			if g.drawer.visible(tp, 300.0):
+				v.put(tiles[i], tp, 0.0, CORE_K, tint, 0.0, UNDER * 0.5 + tp.y)
+				for l in v.anchor(tiles[i], "lights", tp, 0.0, CORE_K).slice(0, 2):
+					v.add_light(l, 70.0, 150.0, lamp, 0.4)
+		_draw_trams(v, c, sh, tint)
+		var tw: Vector2 = c + Vector2(sh.tower[0], sh.tower[1])
+		if g.drawer.visible(tw, 520.0):
+			v.put(pre + "halo", tw, g.time * 0.05, CORE_K, tint, TOWER_LIFT, UNDER * 0.4)
+			v.put(pre + "tower", tw, 0.0, CORE_K, tint, TOWER_LIFT)
+			for b in v.anchor(pre + "tower", "beacon", tw, 0.0, CORE_K):
 				v.add_light(b, 300.0, 420.0, lamp, 0.6)
-			for l in v.anchor(pre + "tower", "lights", c, 0.0, CORE_K).slice(0, 6):
+			for l in v.anchor(pre + "tower", "lights", tw, 0.0, CORE_K).slice(0, 6):
 				v.add_light(l, 110.0, 190.0, lamp, 0.45)
+		for q in range(sh.weld.size()):
+			# dry docks: a welder's light, on and off
+			var wp: Vector2 = c + Vector2(sh.weld[q][0], sh.weld[q][1])
+			if _welding(q) and g.drawer.visible(wp, 80.0):
+				v.add_light(wp, float(sh.weld[q][2]) + 14.0, 90.0, Color(0.7, 0.85, 1.0), randf_range(0.4, 1.5))
 		# docks, their lights, the ships parked in them and the cranes above
 		for i in range(DOCKS.size()):
-			var pt := dock_port(c, i)
+			var pt := dock_port(c, i, wi)
 			if not g.drawer.visible(pt.piece, 400.0):
 				continue
 			var nm := piece_name(wi, str(pt.model))
@@ -878,6 +890,27 @@ func draw_voxel(v, wi: int):
 					var f := lerpf(-0.12, 0.08, 0.5 + 0.5 * sin(g.time * 0.11 + i * 2.0 + q * 2.6)) + q * 0.3
 					var gp: Vector2 = pt.piece + dir * float(DOCKS[i].len) * f
 					v.put(gn, gp, float(pt.a), float(pt.k), tint, GANTRY_LIFT, pt.piece.y + 700.0 + q)
+
+## Trams run between the tower and the docks, two to a line, and wait at
+## each end.
+func _draw_trams(v, c: Vector2, sh: Dictionary, tint: Color):
+	if not v.has_sprite("vx_link_tram"):
+		return
+	for i in range(sh.trams.size()):
+		var pts: Array = sh.trams[i].map(func(q): return c + Vector2(q[0], q[1]))
+		var L0: float = pts[0].distance_to(pts[1])
+		var L: float = L0 + pts[1].distance_to(pts[2])
+		for q in range(2):
+			var f := fmod(g.time * 46.0 / L + i * 0.37 + q, 2.0)
+			var d := smoothstep(0.06, 0.94, f if f < 1.0 else 2.0 - f) * L
+			var p: Vector2 = pts[0].lerp(pts[1], d / L0) if d < L0 else pts[1].lerp(pts[2], (d - L0) / maxf(L - L0, 1.0))
+			var a: float = (pts[1] - pts[0]).angle() if d < L0 else (pts[2] - pts[1]).angle()
+			if g.drawer.visible(p, 40.0):
+				# each keeps to its own side of the line
+				v.put("vx_link_tram", p + Vector2.from_angle(a).orthogonal() * (8.0 if q == 0 else -8.0), a, 1.5, tint, TRAM_LIFT, UNDER * 0.45 + p.y)
+
+func _welding(q: int) -> bool:
+	return fmod(g.time * 0.7 + q * 1.9, 3.0) < 1.6 and fmod(g.time * 13.0 + q, 1.0) < 0.6
 
 ## The blast gate at a hangar's mouth: three leaves a side that slide into
 ## each other behind the pylons as the gate opens (gate_k: 0 shut, 1 open).
@@ -903,23 +936,28 @@ func _draw_gate(v, nm: String, pt: Dictionary, tint: Color):
 ## Half the width a gate closes, wall to wall.
 const GATE_HALF := {"vx_xs_hangar_m": 140.0, "vx_xs_hangar_xl": 228.0}
 
-## Beacons on the towers, docks and ring: slow blinks, out of step.
+## Beacons on the towers, docks and hull: slow blinks, out of step.
 func _draw_blinks(wi: int):
 	var vw = g.get("vworld")
 	var nm := piece_name(wi, "")
-	if vw == null or not vw.layer.has_sprite(nm + "core"):
+	if vw == null or not vw.layer.has_sprite(nm + "tower"):
 		return
+	var sh: Dictionary = Shapes.SHAPES[shape(wi)]
+	var tiles := body_names(wi)
 	for c in spots(wi):
-		if g.drawer.visible(c, 520.0):
-			_blink(vw, nm + "tower", c, 0.0, CORE_K, TOWER_LIFT, 0)
-			_blink(vw, nm + "core", c, 0.0, CORE_K, 0.0, 3)
-		for k in range(RING_N):
-			var a := k * TAU / RING_N
-			var p: Vector2 = c + Vector2.from_angle(a) * RING_R
-			if g.drawer.visible(p, 200.0):
-				_blink(vw, nm + "ring_" + RING_PLAN[k % RING_PLAN.length()], p, a + PI * 0.5, XS_K, 0.0, k)
+		var tw: Vector2 = c + Vector2(sh.tower[0], sh.tower[1])
+		if g.drawer.visible(tw, 520.0):
+			_blink(vw, nm + "tower", tw, 0.0, CORE_K, TOWER_LIFT, 0)
+		for i in range(tiles.size()):
+			var tp: Vector2 = c + Vector2(sh.tiles[i][0], sh.tiles[i][1])
+			if g.drawer.visible(tp, 300.0):
+				_blink(vw, tiles[i], tp, 0.0, CORE_K, 0.0, i * 3)
+		for q in range(sh.weld.size()):
+			var wp: Vector2 = c + Vector2(sh.weld[q][0], sh.weld[q][1])
+			if _welding(q) and g.drawer.visible(wp, 60.0):
+				vw.halo(wp - Vector2(0, float(sh.weld[q][2]) * vw.layer.view_tan), 7.0, Color(0.7, 0.88, 1.0), 0.9)
 		for i in range(DOCKS.size()):
-			var pt := dock_port(c, i)
+			var pt := dock_port(c, i, wi)
 			if g.drawer.visible(pt.piece, 400.0):
 				_blink(vw, piece_name(wi, str(pt.model)), pt.piece, float(pt.a), float(pt.k), 0.0, i * 5)
 

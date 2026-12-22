@@ -7,18 +7,15 @@ STATIONS). Run from the repo root:
 Styles: colony, concord, clans, swarm, free_port. Pieces, drawn by
 godot/src/stations/exchange_dock.gd as vx_xs_<style>_<piece>:
 
-    ring_a, ring_b, ring_c   ring segments (homes, industry, gardens), cut as
-                             wedges so 28 of them close with no gaps
-    spoke                    one of four lengths of a transit spoke
-    core                     the round plaza at the centre
     halo                     a ring that turns at the tower's foot
-    tower                    what stands on the plaza (drawn TOWER_Z up)
+    tower                    what stands on the body's plaza (exchange_dock TOWER_LIFT)
     hangar_m, hangar_xl      docks; ships park on their open decks
     gantry_m, gantry_xl      cranes over those decks, drawn above the ships
     gate                     a sliding leaf of the blast gate at a dock's mouth
     pads, arm                small craft pads; the class X mooring arm
 
-A voxel is WU world units. Each manifest's "fine" undoes the scale the game
+The bodies these plug into come from station_bodies.py, which cuts its
+districts out of ring(). A voxel is WU world units. Each manifest's "fine" undoes the scale the game
 draws a piece at (K), so anchors stay in the units the docking code uses.
 House rule (Angus, Dec 2026): clean plates and clear shapes, but busy
 machinery and real dirt on top of them.
@@ -37,7 +34,7 @@ import voxlib as V  # noqa: E402
 
 TAU = math.tau
 WU = 2.0                         # world units per voxel
-RING_R, RING_N = 1350.0, 28      # as in exchange_dock.gd
+RING_R, RING_N = 1350.0, 28      # the curve district art is drawn on (ring)
 TOWER_Z = 34                     # height of the plaza the tower stands on
 CORE_K, XS_K, XL_K = 2.6, 2.0, 2.6
 
@@ -64,8 +61,8 @@ LOOKS = {
 class Piece:
     """A voxel grid worked in 2D masks. x, y: column centres (y up / left)."""
 
-    def __init__(self, style, sx, sy, sz, k, seed):
-        self.st, self.k, self.L = style, k, LOOKS[style]
+    def __init__(self, style, sx, sy, sz, k, seed, wu=WU):
+        self.st, self.k, self.L, self.wu = style, k, LOOKS[style], wu
         self.m = V.Model(int(sx), int(sy), int(sz))
         self.g = self.m.g
         self.x, self.y = (a + 0.0 for a in np.broadcast_arrays(*self.m.xy()))
@@ -281,7 +278,7 @@ class Piece:
 
     def anchor(self, name, x, y, z=0):
         """In the units the docking code scales by K. blink also keeps its height."""
-        u = WU / self.k
+        u = self.wu / self.k
         p = [round(x * u, 2), round(-y * u, 2)]
         if name == "blink":
             p.append(round((z + 0.5) * u, 2))
@@ -423,10 +420,11 @@ class Piece:
             out -= w * np.clip((b - h) / (r * 1.6), 0, 1)
         return np.clip(out, 0.2, 1)
 
-    def export(self, name):
-        name = "vx_xs_%s_%s" % (self.st, name)
+    def export(self, name, air=0):
+        """air: empty layers kept on top; a flat model with none has its top drawn dark."""
+        name = name if name.startswith("vx_") else "vx_xs_%s_%s" % (self.st, name)
         zs = np.nonzero(self.g.any(axis=(0, 1)))[0]
-        self.g = self.m.g = self.g[:, :, :int(zs.max()) + 1]
+        self.g = self.m.g = self.g[:, :, :int(zs.max()) + 1 + air]
         self.m.sz = self.sz = self.g.shape[2]
         self.m.ao = self.shade
         w = (self.m.sx + 2) * (self.sz + 1)
@@ -434,7 +432,7 @@ class Piece:
         img = self.m.volume_atlas(1)
         Image.fromarray(img, "RGBA").save(os.path.join(V.OUT, name + ".png"), optimize=True)
         man = {"name": name, "voxel": V.VOXEL, "w": self.m.sx + 2, "h": self.m.sy + 2, "pad": 1, "depth": self.sz, "volume_atlas": True,
-               "fine": round(WU / (V.VOXEL * self.k), 5), "anchors": self.m.anchors, "parts": {}}
+               "fine": round(self.wu / (V.VOXEL * self.k), 5), "anchors": self.m.anchors, "parts": {}}
         with open(os.path.join(V.OUT, name + ".json"), "w") as f:
             json.dump(man, f, indent=1)
         print(name, self.g.shape, "%d KB" % (os.path.getsize(os.path.join(V.OUT, name + ".png")) // 1024))
@@ -442,8 +440,8 @@ class Piece:
 
 # =================================================================== ring
 
-def ring(style, kind):
-    """Ring segment, +y out. a: homes, b: industry, c: gardens and solar."""
+def ring(style, kind, stamp=False):
+    """District art for station_bodies.py, as a ring segment, +y out. a: homes, b: industry, c: gardens and solar."""
     p = Piece(style, 164, 100, 58, XS_K, {"a": 3, "b": 5, "c": 8}[kind])
     t = math.tan(math.pi / RING_N)
     half = (RING_R / WU + p.y) * t + 0.75              # a wedge: no gap at the joints
@@ -575,6 +573,9 @@ def ring(style, kind):
         p.windows(19, 24, 3, share=0.7)
         lamps += [(-29, -19), (29, -19), (-29, 33), (29, 33)]
 
+    if stamp:
+        p.greeble(seg & (p.h() == 18) & (e > 10) & (y > -23), 46, size=(2, 6), tall=5)
+        return p
     # bulkheads: a tall armoured collar closes each joint
     if style != "swarm":
         col = seg & (e < 9) & (y > -44) & (y < 41)
@@ -592,80 +593,9 @@ def ring(style, kind):
     p.greeble(seg & (p.h() == 18) & (e > 10) & (y > -23), 46, size=(2, 6), tall=5)
     p.dirt()
     p.g[~seg] = 0
+    if stamp:
+        return p
     p.export("ring_" + kind)
-
-
-# ================================================================== spoke
-
-def spoke(style):
-    """A quarter of a spoke: a glazed transit tube over an open truss."""
-    p = Piece(style, 135, 56, 42, XS_K, 11)
-    x, y = p.x, p.y
-    ay = np.abs(y)
-    if style == "swarm":
-        w = 13 + 4 * np.cos(x * TAU / 27.0)
-        z = np.arange(p.sz)[None, None, :]
-        body = (ay < w)[:, :, None] & (z < (8 + 20 * np.sqrt(np.clip(1 - (y / w) ** 2, 0, 1)))[:, :, None])
-        p.g[body] = p.c("hull")
-        p.top((np.mod(x, 27) < 4) & (ay < w), "trim")
-        p.top((ay < 1.5) & (np.mod(x, 27) > 6), "glow")
-        p.top((np.abs(ay - 7) < 1) & (np.mod(x, 9) < 5), "glow2")
-        for k in range(5):
-            cx = -54 + k * 27
-            for s in (1, -1):
-                sp = (np.abs(x - cx - (y * s - 10) * 0.7) < np.interp(y * s, [10, 27], [3.5, 0.6])) & (y * s > 10) & (y * s < 27)
-                p.slab(sp, 6, 16, "trim", top="alt")
-        p.greeble((ay < 12) & (ay > 8), 40, size=(1, 4), tall=3)
-        p.lamps([(-40, 12), (14, -12), (40, 12)], blink=True)
-        p.dirt()
-        return p.export("spoke")
-    # truss
-    for s in (1, -1):
-        p.slab(np.abs(y - s * 19) < 2, 2, 7, "dark", top="metal2")
-        zig = np.abs(np.mod(x, 18) - 9) * 1.55
-        p.slab((np.abs((y * s) - 5 - zig) < 1.4) & (y * s > 4) & (y * s < 19), 3, 6, "metal2")
-    p.slab((ay < 20) & (np.mod(x + 4, 27) < 5), 2, 9, "dark", top="trim")
-    # the tube, half glazed, with a lit tram inside
-    p.slab(ay < 11, 5, 11, "hull", top="deck")
-    p.tube_x(-68, 68, 0, 11, 10.5, "hull", True)
-    p.plates(ay < 10, 14, 6)
-    glass = (ay < 6) & (np.mod(x + 67.5, 27) > 6)
-    p.pit(glass, 15, "deck2")
-    p.top(glass & (np.abs(ay - 2) < 0.6), "metal")
-    p.top(glass & (ay < 0.6) & (np.mod(x, 6) < 3), "glow")
-    for cx in (-27, 27):
-        p.slab(p.rect(cx - 8, cx + 8, -3, 3), 15, 19, "alt", top="trim")
-        p.top(p.rect(cx - 6, cx + 6, -1.5, 1.5), "dim")
-    p.slab((ay < 6) & (np.mod(x + 67.5, 27) > 6) & (np.mod(x + 67.5, 9) < 1.2), 21, 23, "metal")
-    collar = (np.mod(x + 67.5, 27) < 6)
-    p.tube_x(-68, 68, 0, 11, 0, "hull")
-    zz = np.arange(p.sz)[None, None, :]
-    d2 = (y ** 2)[:, :, None] + (zz - 10) ** 2
-    p.g[collar[:, :, None] & (d2 < 13.5 ** 2) & (zz > 4)] = p.c("trim")
-    p.g[(np.mod(x + 67.5, 27) < 1.5)[:, :, None] & (d2 < 14.5 ** 2) & (zz > 4)] = p.c("dark")
-    # service lines, tanks and boxes hung on the truss
-    p.pipe([(-68, 15), (68, 15)], 8, "copper", 1.2)
-    p.pipe([(-68, -14.5), (68, -14.5)], 8, "pipe", 1.5)
-    p.tank_x(-20, 6, 21, 10, 4.5, "alt")
-    p.tank_x(12, 36, -21.5, 10, 4.2, "hull")
-    p.solar(p.rect(-56, -34, -27, -20), 9)
-    p.solar(p.rect(36, 58, 20, 27), 9)
-    if style == "clans":
-        p.boxes(-62, 62, 12, 26, 9, 2, 8, 4, 0.5)
-        p.boxes(-62, 62, -26, -12, 9, 2, 8, 4, 0.5)
-    elif style == "free_port":
-        for k in range(6):
-            cx = -56 + k * 22
-            s = 1 if k % 2 else -1
-            m = p.rect(cx, cx + 12, *sorted((s * 12, s * 14)))
-            p.slab(m, 10, 27, "dark")
-            q = m & (np.abs(x - cx - 6) < 5)
-            p.g[q, 16:26] = p.c(("umbra_seam", "cyan", "lamp_amber")[k % 3])
-    p.greeble((ay > 11) & (ay < 18) & (p.h() > 4), 36, size=(1, 5), tall=4)
-    p.windows(7, 13, 3, share=0.6)
-    p.lamps([(-54, 19), (0, -19), (54, 19), (-27, 0), (27, 0)])
-    p.dirt()
-    p.export("spoke")
 
 
 # =================================================================== core
@@ -1292,8 +1222,7 @@ def arm(style):
 def build(style, only):
     hw = 66 / WU
     jobs = {
-        "ring_a": lambda: ring(style, "a"), "ring_b": lambda: ring(style, "b"), "ring_c": lambda: ring(style, "c"),
-        "spoke": lambda: spoke(style), "core": lambda: core(style), "halo": lambda: halo(style), "tower": lambda: tower(style),
+        "halo": lambda: halo(style), "tower": lambda: tower(style),
         "hangar_m": lambda: hangar(style, "hangar_m", 177, 162, XS_K, [(-34.5, hw - 1), (34.5, hw - 1)], (), 34, 51, "L"),
         "hangar_xl": lambda: hangar(style, "hangar_xl", 308, 250, XL_K, [(-23.5, 78)], ((36, 90, 16), (104, 90, 16)), 32, 55, "XL"),
         "gantry_m": lambda: gantry(style, "gantry_m", 162, XS_K, False), "gantry_xl": lambda: gantry(style, "gantry_xl", 250, XL_K, True),

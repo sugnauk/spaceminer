@@ -1,0 +1,25 @@
+{
+ "name": "vx_base_lot_concord_5",
+ "voxel": 1.5,
+ "w": 32,
+ "h": 32,
+ "pad": 1,
+ "depth": 20,
+ "volume_atlas": true,
+ "fine": 1.33333,
+ "anchors": {
+  "blink": [
+   [
+    22.0,
+    -20.0,
+    37.0
+   ],
+   [
+    18.0,
+    -10.0,
+    25.0
+   ]
+  ]
+ },
+ "parts": {}
+}

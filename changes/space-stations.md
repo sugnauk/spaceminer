@@ -1,5 +1,5 @@
 bump: minor
-- Space stations are rebuilt from the outside: a habitat ring of homes, industry and gardens, long docks with moving cranes, and a central tower.
-- Every faction builds its own way, so you can tell a Concord, Clan, Vharr, colony or free port station at a glance.
-- Your base in space, its buildings, landmarks, faction outposts and shipyards have twice the detail, with more machinery, lit windows and wear.
+- Space stations are rebuilt from the outside as solid, lopsided bodies packed with districts, dry docks, dish arrays and trams: the Concord's nautilus, a dead Clan warship, a horned Vharr hive, a honeycomb free port and two colony yards.
+- Your base in space is one solid structure. Each home has its own hub (a shipyard, an ice glasshouse, a smelter or a hideout in an asteroid), and the deck grows to join every building you add.
+- Base buildings, landmarks, faction outposts and shipyards have twice the detail, with more machinery, lit windows and wear.
 - Planets from space have clouds built of blocks that float over the ground, and more varied land. Hillsides show banks of earth and rock instead of black lines.

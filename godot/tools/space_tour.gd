@@ -4,22 +4,32 @@ extends SceneTree
 ##   godot --path godot -s res://tools/space_tour.gd -- out_dir [names] [hud]
 ## names: comma list from SPOTS (default all).
 
-## name -> [system key ("" = home), anchor ("exchange", "dock<i>", "base", "den", "planet"), offset, zoom]
+## name -> [system key ("" = home, "#<n>" = system n), anchor ("exchange", "dock<i>", "base", "den", "planet"), offset, zoom]
 const SPOTS := {
-	"station_wide": ["concord_prime", "exchange", Vector2.ZERO, 0.16],
+	"station_wide": ["concord_prime", "exchange", Vector2.ZERO, 0.34],
 	"station_core": ["concord_prime", "exchange", Vector2(0, 40), 0.9],
-	"station_ring": ["concord_prime", "exchange", Vector2(-1250, 500), 0.9],
+	"station_ring": ["concord_prime", "exchange", Vector2(-300, 200), 0.9],
 	"station_docks": ["concord_prime", "dock0", Vector2(-120, 0), 0.75],
 	"station_hall": ["concord_prime", "dock1", Vector2.ZERO, 1.1],
 	"station_pads": ["concord_prime", "dock2", Vector2.ZERO, 1.1],
 	"station_arm": ["concord_prime", "dock3", Vector2.ZERO, 0.9],
 	"clan_core": ["clan_hold", "exchange", Vector2(0, 40), 0.9],
-	"clan_wide": ["clan_hold", "exchange", Vector2.ZERO, 0.16],
+	"clan_wide": ["clan_hold", "exchange", Vector2.ZERO, 0.34],
 	"vharr_core": ["vharr_hive", "exchange", Vector2(0, 40), 0.9],
-	"vharr_wide": ["vharr_hive", "exchange", Vector2.ZERO, 0.16],
+	"vharr_wide": ["vharr_hive", "exchange", Vector2.ZERO, 0.34],
+	"free_wide": ["free_port", "exchange", Vector2.ZERO, 0.34],
+	"home_wide": ["", "exchange", Vector2.ZERO, 0.34],
+	"ember_wide": ["ember_cut", "exchange", Vector2.ZERO, 0.34],
 	"free_core": ["free_port", "exchange", Vector2(0, 40), 0.9],
 	"base": ["", "base", Vector2(0, 0), 1.1],
 	"base_wide": ["", "base", Vector2(0, -250), 0.45],
+	"base_grown": ["", "grown", Vector2(0, -100), 0.8],
+	"frost": ["#2", "grown", Vector2(0, -150), 0.62],
+	"forge": ["#1", "grown", Vector2(0, -150), 0.62],
+	"rock": ["#20", "grown", Vector2(0, -150), 0.62],
+	"frost_new": ["#2", "base", Vector2.ZERO, 1.1],
+	"forge_new": ["#1", "base", Vector2.ZERO, 1.1],
+	"rock_new": ["#20", "base", Vector2.ZERO, 1.1],
 	"den": ["", "den", Vector2.ZERO, 0.9],
 	"planet": ["", "planet", Vector2.ZERO, 0.4],
 }
@@ -44,7 +54,11 @@ func _initialize():
 
 func place(spot: Array) -> bool:
 	var g = game
-	var si: int = g.db.system_by_key(str(spot[0])) if str(spot[0]) != "" else g.db.system_of(0)
+	var si: int = g.db.system_of(0)
+	if str(spot[0]).begins_with("#"):
+		si = int(str(spot[0]).substr(1))
+	elif str(spot[0]) != "":
+		si = g.db.system_by_key(str(spot[0]))
 	var wi: int = g.universe.station_planet(si) if str(spot[0]) != "" else 0
 	var what := str(spot[1])
 	if what == "den":
@@ -53,6 +67,13 @@ func place(spot: Array) -> bool:
 	if int(g.S.current) != wi:
 		g.explore.chart(si)
 		g.travel(wi)
+	if what in ["grown", "base"]:
+		g.base.st().wi = wi
+		var w: Dictionary = g.S.worlds[wi]
+		if what == "grown" and w.structures.is_empty():
+			for k in ["power", "terminal", "factory", "lab", "dronefab", "tradeport", "power", "shipyard"]:
+				var b: Dictionary = g.db.struct_by_key[k]
+				w.structures.append({"key": k, "p": g.industry.place(w, b, wi), "recipe": "auto", "prog": 0.0, "busy": "", "status": "working", "built": 0.0})
 	var p := Vector2.ZERO
 	if what == "exchange" or what.begins_with("dock"):
 		var sp: Array = g.exchange.spots(wi)

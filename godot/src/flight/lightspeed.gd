@@ -94,7 +94,7 @@ func targets() -> Array:
 		out.append({"key": "waypoint", "name": "Waypoint", "p": Vector2(g.waypoint), "gap": 0.0, "kind": "waypoint"})
 	if g.get("exchange") != null:
 		for c in g.exchange.spots(wi):
-			out.append({"key": "exchange", "name": g.exchange.label(wi), "p": g.exchange.entry_of(c), "gap": 0.0, "kind": "exchange"})
+			out.append({"key": "exchange", "name": g.exchange.label(wi), "p": g.exchange.entry_of(c, wi), "gap": 0.0, "kind": "exchange"})
 		var dp: Dictionary = g.exchange.den_port(wi) if g.exchange.has_method("den_port") else {}
 		if not dp.is_empty():
 			out.append({"key": "den", "name": g.exchange.port_label(dp), "p": dp.entry, "gap": 0.0, "kind": "exchange"})

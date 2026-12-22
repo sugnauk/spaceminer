@@ -4,6 +4,7 @@ extends RefCounted
 ## the additive effects layer (engine plumes, beam glow, lamp halos).
 ## Visual only: reads game state, never changes it (saves are unaffected).
 
+const BaseDeck = preload("res://src/stations/base_deck.gd")
 const Voxel = preload("res://src/art/voxel.gd")
 const Refit = preload("res://src/core/refit.gd")
 const HullFit = preload("res://src/art/hull_fit.gd")
@@ -116,8 +117,19 @@ func struct_name(b: Dictionary) -> String:
 func has_struct(b: Dictionary) -> bool:
 	return layer.has_sprite(struct_name(b))
 
+## The hub model at this planet, and the deck round it (base_deck.gd).
+var base_deck = null
+
+func deck():
+	if base_deck == null:
+		base_deck = BaseDeck.new(g)
+	return base_deck
+
+func hub_name() -> String:
+	return deck().hub_name(int(g.S.current))
+
 func has_station() -> bool:
-	return layer.has_sprite("vx_station") and centre_kind() != "none"
+	return layer.has_sprite(hub_name()) and centre_kind() != "none"
 
 ## What stands at the centre of this planet: your "hub", a trade "station"
 ## or "none" (open space).
@@ -321,21 +333,23 @@ func draw_parts(v, s: Dictionary, p: Vector2, sc: float, working: bool):
 			at -= (Vector2(pt.pivot[0], pt.pivot[1]) * sc).rotated(a)
 		v.put(str(pt.sprite), at, a, sc, liv, lift, o + 0.1)
 
-## The hub station, its rotating radar and the modules it grows with level.
+## The hub on its deck, its rotating radar and the modules it grows with level.
 func draw_station(v, w: Dictionary):
 	var lk := look(int(g.S.current))
 	var K: float = g.industry.HUB_SCALE
-	v.put("vx_station", Vector2.ZERO, 0.0, K, liv)
-	draw_parts(v, v.sprite("vx_station"), Vector2.ZERO, K, true)
-	draw_links(v, w)
+	var hub := hub_name()
 	var lvl: int = g.drawer.station_level(w)
+	deck().draw(v, int(g.S.current), w, lk, lvl)
+	v.put(hub, Vector2.ZERO, 0.0, K, liv)
+	draw_parts(v, v.sprite(hub), Vector2.ZERO, K, true)
+	draw_links(v, w)
 	var mods: Array = lk.mods
 	for i in range(mini(lvl, mods.size())):
 		for m in mods[i]:
 			if v.has_sprite(m[0]):
 				v.put(m[0], m[1], 0.0, m[2], liv)
 	draw_settlement(v, lk, lvl)
-	for b in v.anchor("vx_station", "beacon", Vector2.ZERO, 0.0, K):
+	for b in v.anchor(hub, "beacon", Vector2.ZERO, 0.0, K):
 		v.add_light(b, 30.0 * K, 60.0 * K, Color(1.0, 0.85, 0.6), 0.6)
 
 # ------------------------------------------------- connectors and transport
@@ -346,7 +360,7 @@ func draw_station(v, w: Dictionary):
 
 const LINK_SEG := 24.0       # tube segment length (16 voxels)
 const LINK_Z := 6.0          # tube floor height (4 voxels)
-const HUB_R := 56.0 * 2.4    # tube start on the hub's deck rim (scaled hub)
+const HUB_R := 150.0         # where tubes and ferry berths start: the hub's edge
 
 func links(w: Dictionary) -> Array:
 	var out: Array = []   # [from, to, working, field, uid]
@@ -1526,11 +1540,11 @@ func _draw_fx():
 		g.ground.draw_fx(fx)
 	if has_station() and g.drawer.visible(Vector2.ZERO, 260):
 		var k2 := 0
-		for l in layer.anchor("vx_station", "dock_lights", Vector2.ZERO, 0.0, g.industry.HUB_SCALE):
+		for l in layer.anchor(hub_name(), "dock_lights", Vector2.ZERO, 0.0, g.industry.HUB_SCALE):
 			if int(t * 8.0) % 12 == k2:
 				halo(l, 7.0, Color(1.0, 0.88, 0.5), 0.8)
 			k2 += 1
-		var bc: Array = layer.anchor("vx_station", "beacon", Vector2.ZERO, 0.0, g.industry.HUB_SCALE)
+		var bc: Array = layer.anchor(hub_name(), "beacon", Vector2.ZERO, 0.0, g.industry.HUB_SCALE)
 		if not bc.is_empty() and fmod(t, 1.4) < 0.18:
 			halo(bc[0], 10.0, Color(1, 0.3, 0.25), 0.8)
 	if has_grinder():
@@ -1795,8 +1809,8 @@ func faction_shield(fac: String, pos: Vector2, radius: float, hit := 0.0):
 # ------------------------------------------------------------ settlements
 # Every planet's station is the same hub, themed per settlement: a livery
 # colour on the safety paint of the hub, buildings and connectors, a module
-# mix, a connector style, decor props in the ring gaps and one landmark out
-# past the outer ring. The colony template (factions colonies) drives it when
+# mix, a connector style, decor props in the ring gaps and one landmark at the
+# end of its own wing, all on one deck (base_deck.gd). The colony template (factions colonies) drives it when
 # there is one; otherwise the planet's environment and seed do.
 
 const LIVERY_SLOT := 63      # tints slot written with the current livery
@@ -1839,11 +1853,12 @@ const ENV_THEMES := {
 	"toxic": ["lime", "vx_lm_greenhouse", "pipe", ["vx_dec_greenhouse", "vx_dec_tanks", "vx_dec_hab", "vx_dec_radiator"]],
 	"magnetic": ["indigo", "vx_lm_elevator", "cable", ["vx_dec_antenna", "vx_dec_hab", "vx_dec_pad", "vx_dec_radiator"]],
 }
-const HUBK := 2.4            # settlement layout scale (matches industry.HUB_SCALE)
 const MOD_POOL := ["vx_struct_power", "vx_struct_terminal", "vx_struct_depot"]
-const MOD_SLOTS := [[Vector2(-92, -34), Vector2(92, -34)], [Vector2(-96, 40), Vector2(96, 40)], [Vector2(-58, -86), Vector2(58, -86)]]
-## Decor sits in the inner ring's gaps (between ring-0 building slots).
-const DECOR_SLOTS := [Vector2(130, 75), Vector2(-130, 75), Vector2(-130, -75), Vector2(130, -75)]
+## Modules stand between the hub and the inner ring, in the gaps its buildings
+## leave (world units); never two alike facing each other.
+const MOD_SLOTS := [[Vector2(212, 124)], [Vector2(-226, 118), Vector2(8, -236)], [Vector2(-206, -132), Vector2(228, -116)]]
+## Decor sits further out in the same gaps, some nearer than others.
+const DECOR_SLOTS := [Vector2(318, 178), Vector2(-352, 206), Vector2(-306, -186), Vector2(342, -192)]
 
 var liv := Color(0, 0, 0, 1)   # tint colour that selects the livery slot
 var looks := {}                # cache key -> look
@@ -1884,16 +1899,20 @@ func look(wi: int) -> Dictionary:
 		lk.landmark = "vx_lm_rockhold"
 	# the colony's own landmark is its headline piece: drawn larger
 	lk["land_sc"] = 1.4 if lk.landmark in ["vx_lm_rockhold", "vx_lm_logihub"] else 1.0
-	# modules: one model per level, mirrored pair, drawn from the theme's pool
+	# modules: more with each level, each drawn from the theme's pool
 	var pool: Array = th[4] if th.size() > 4 else MOD_POOL
 	var mods: Array = []
 	var off := rng.randi() % pool.size()
-	for i in range(MOD_SLOTS.size()):
-		var m: String = pool[(off + i) % pool.size()]
-		if not layer.has_sprite(m):
-			m = MOD_POOL[i]
-		var sc := (0.42 if m != "vx_struct_shipyard" else 0.3) * HUBK
-		mods.append([[m, MOD_SLOTS[i][0] * HUBK, sc], [m, MOD_SLOTS[i][1] * HUBK, sc]])
+	var q := 0
+	for slots in MOD_SLOTS:
+		var row: Array = []
+		for at in slots:
+			var m: String = pool[(off + q) % pool.size()]
+			if not layer.has_sprite(m):
+				m = MOD_POOL[q % MOD_POOL.size()]
+			row.append([m, at, 0.86 if m != "vx_struct_shipyard" else 0.68])
+			q += 1
+		mods.append(row)
 	lk["mods"] = mods
 	# decor: shuffled theme pool across the ring gaps, grown with station level
 	var dpool: Array = (th[3] as Array).duplicate()
@@ -1904,12 +1923,13 @@ func look(wi: int) -> Dictionary:
 		dpool[j] = tmp
 	var decor: Array = []
 	for i in range(DECOR_SLOTS.size()):
-		decor.append([dpool[i % dpool.size()], DECOR_SLOTS[i] * HUBK, (DECOR_SLOTS[i]).angle() + PI * 0.5 + rng.randf_range(-0.2, 0.2)])
+		decor.append([dpool[i % dpool.size()], DECOR_SLOTS[i], (DECOR_SLOTS[i]).angle() + PI * 0.5 + rng.randf_range(-0.2, 0.2)])
 	lk["decor"] = decor
-	# landmark above the hub, past the outer ring, on the clear planet side
-	# (the belt and the megastructures lie below)
-	var la := deg_to_rad([-60.0, -76.0, -104.0, -120.0][rng.randi() % 4])
-	lk["land_pos"] = Vector2.from_angle(la) * 820.0
+	# landmark above the hub, at the end of a wing between the outer ring's
+	# buildings, on the clear planet side (the belt and the megastructures
+	# lie below)
+	var la := deg_to_rad([-60.0, -90.0, -120.0][rng.randi() % 3])
+	lk["land_pos"] = Vector2.from_angle(la) * 580.0
 	lk["land_ang"] = [0.0, PI * 0.5, PI, PI * 1.5][rng.randi() % 4]
 	# a pair of small props flank the landmark
 	var side := Vector2.from_angle(la).orthogonal()
