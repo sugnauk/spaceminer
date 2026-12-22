@@ -280,8 +280,10 @@ func test_perks():
 		room.step_player(0.05)
 		return float(room.player.shield)
 	ok(back.call("wisp") == 0.0 and back.call("foxfire") > 0.0, "quick shield starts sooner")
-	g.ground.abandon()         # leave the site, so the next suite can board its own
 	g.scenes.exit({})
+	g.ground.abandon()
+	p.wear("torso", "")
+	p.wear("helmet", "classic")
 
 func test_classes():
 	var p = g.personal
