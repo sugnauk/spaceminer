@@ -29,7 +29,9 @@ uniform vec4 city_col : source_color = vec4(1.0, 0.78, 0.45, 1.0);
 uniform float cloud_amt = 0.0;
 uniform float lights = 0.0;       // city lights from ring clearance (0..1)
 uniform float base_lights = 0.0;  // lights the world has before you clear anything
-uniform float spin = 0.006;
+uniform float spin = 0.006;       // how fast the weather drifts round (radians a second)
+uniform float turning = 0.0;      // 1: the ground turns too. 0 keeps one face to you, so sites stay put
+uniform mat3 pose = mat3(1.0);    // view directions to planet directions: how the axis leans
 uniform vec3 light_dir = vec3(-0.55, -0.6, 0.58);
 uniform float ring_in = 1.7;
 uniform float ring_out = 2.3;
@@ -77,6 +79,15 @@ vec3 turn(vec3 n, float ang) {
 	float c = cos(ang);
 	float s = sin(ang);
 	return vec3(c * n.x - s * n.y, s * n.x + c * n.y, n.z);
+}
+
+// View direction to planet direction and back; ang spins about the axis.
+vec3 to_planet(vec3 v, float ang) {
+	return turn(pose * v, ang);
+}
+
+vec3 to_view(vec3 p, float ang) {
+	return turn(p, -ang) * pose;
 }
 
 // Triplanar slope of the tiling detail noise at p (3 taps, no seams).
@@ -213,16 +224,16 @@ int vox_march(vec3 ro, vec3 rd, float nf, float k, float hl, out vec3 cdir, out 
 // Taller columns between a point and the sun shade it.
 float vox_shadow(vec3 p, vec3 L, float nf, float k, float hl) {
 	float levels = max(floor(k * nf + 0.5), 1.0);
-	vec3 q = p + normalize(p) * (0.25 / nf);
+	vec3 q = p + normalize(p) * (1.2 / nf);   // a single step casts none: only banks and peaks do
 	float t = 0.0;
-	for (int i = 0; i < 8; i++) {
+	for (int i = 0; i < 6; i++) {
 		vec3 s = q + L * t;
 		float r = length(s);
 		if (r > 1.0 + k) break;
 		vec2 f;
 		vec2 auv;
 		vec3 id = col_id(s, nf, f, auv);
-		if (r < col_top(auv, k, levels, hl)) return 0.5;
+		if (r < col_top(auv, k, levels, hl)) return 0.55;
 		vec3 c1 = cube_uv(s + L * (0.25 / nf));
 		float st = 0.25 / nf;
 		if (c1.z == id.x) {
@@ -242,17 +253,13 @@ float block_rand(vec3 id) {
 	return fract(sin(dot(id, vec3(17.13, 127.1, 311.7))) * 43758.5453);
 }
 
-// How many blocks deep the cloud stands over this column (0 none .. 3).
-// Broken up by a tiling noise, so banks have ragged, billowing edges.
-float cloud_level(vec3 p, float nf, float hl, out vec2 f, out float thin) {
+// Cloud over one column: x = how many blocks deep it stands (0 none .. 4),
+// y = its thickness, 0..1.
+vec2 cloud_col(vec3 p, float nf, float hl, out vec2 f) {
 	vec2 auv;
 	vec3 id = col_id(p, nf, f, auv);
 	float d = textureLod(misc, auv, hl).r;
-	thin = 0.0;
-	if (d < 0.05) return 0.0;
-	d += (textureLod(grain_tex, (id.yz + 0.5) / nf * 5.0 + id.x * 0.37, 0.0).r - 0.5) * 0.7 + (block_rand(id) - 0.5) * 0.08;
-	thin = step(0.2, d) * step(d, 0.32);
-	return d < 0.32 ? 0.0 : 1.0 + step(0.5, d) + step(0.68, d);
+	return vec2(d < 0.06 ? 0.0 : 1.0 + step(0.4, d) + step(0.7, d) + step(0.92, d), d);
 }
 
 void fragment() {
@@ -279,19 +286,23 @@ void fragment() {
 		vec3 ac = mix(warm, rim.rgb, smoothstep(-0.05, 0.4, ld));
 		outc = vec4(ac * (1.0 + exp(-h * 9.0) * 0.6), g * 0.85 * side * min(atmo, 1.0));
 	}
-	bool vox = voxel_on > 0.5 && ready > 0.5 && kind != 3;   // gas giants have no ground
-	float vamp = kind == 3 ? vox_amp * 0.15 : vox_amp;
+	bool vox = voxel_on > 0.5 && ready > 0.5;   // a gas giant's blocks are its cloud decks
+	float vamp = kind == 3 ? vox_amp * 0.4 : vox_amp;
 	// planet radius in screen pixels. Close in (the planet under your ship at
 	// play zoom), full relief would stand hundreds of pixels tall at the limb
 	// and the march could not cross it, so relief is capped in pixels
 	float rpx = body / max(length(fwidth(q)) * 0.7071, 1e-5);
 	vamp = min(vamp, vox_relief_px / rpx);
+	// on a planet that fills the screen, ground at the very edge is seen so
+	// flat that the march runs out of steps and leaves peaks hanging in space:
+	// ease the relief down to a low, even horizon there
+	vamp *= mix(1.0, 0.14, smoothstep(0.86, 0.985, r) * smoothstep(350.0, 1100.0, rpx));
 	float rcap = 1.0 + aa + (vox ? vamp * 1.15 + 0.01 : 0.0);
 	if (r < rcap) {
 		vec3 nv = vec3(q / body, sqrt(max(0.0, 1.0 - min(r * r, 1.0))));
 		vec3 n = vec3(nv.x, nv.y * ct + nv.z * st, -nv.y * st + nv.z * ct);
-		float ang = TIME * spin;
-		vec3 s = turn(n, ang);
+		float ang = TIME * spin * turning;
+		vec3 s = to_planet(n, ang);
 		// texels per screen pixel: pick the mip, and fade in detail when magnified
 		float pix = max(length(fwidth(s)), 1e-5);
 		float tpp = pix * F * 0.5;
@@ -306,7 +317,8 @@ void fragment() {
 		float nblk = 64.0;
 		if (vox) {
 			// blocks per radius: about vox_px screen pixels a block, in powers of two
-			float nb_ = exp2(floor(log2(max(rpx / vox_px, 16.0)) + 0.5));
+			// (a small far-off globe gets finer ones, or its lands turn to noise)
+			float nb_ = exp2(floor(log2(max(rpx / mix(2.6, vox_px, smoothstep(250.0, 900.0, rpx)), 16.0)) + 0.5));
 			vec3 o = vec3(q / body, 2.0);
 			vec3 ot = vec3(o.x, o.y * ct + o.z * st, -o.y * st + o.z * ct);
 			vec3 dt = vec3(0.0, -st, -ct);
@@ -316,18 +328,18 @@ void fragment() {
 			nblk = nb_;
 			float nf = nb_ * 1.5;                 // columns per cube face edge
 			float hl = clamp(log2(max(F / nf, 1.0)), 0.0, 6.0);
-			int kind_hit = vox_march(turn(ot, ang), turn(dt, ang), nf, vamp, hl, cdir, fnp, hpp, vf2, vhk);
+			int kind_hit = vox_march(to_planet(ot, ang), to_planet(dt, ang), nf, vamp, hl, cdir, fnp, hpp, vf2, vhk);
 			vhit = kind_hit > 0;
 			bool fell_back = kind_hit == 4;   // no shadow: it sits under the block tops
 			kind_hit = min(kind_hit, 3);
 			if (vhit) {
 				// cast block shadows on the day side (web: only onto blocks)
-				vec3 Lp = turn(L, ang);
-				bool want_sh = !fell_back && dot(hpp, Lp) > -0.05 && (quality > 1 || kind_hit < 3);
+				vec3 Lp = to_planet(L, ang);
+				bool want_sh = !fell_back && kind != 3 && dot(hpp, Lp) > -0.05 && (quality > 1 || kind_hit < 3);
 				vsh = want_sh ? vox_shadow(hpp, Lp, nf, vamp, hl) : 1.0;
 				s = cdir;                       // one colour per column
-				n = normalize(turn(hpp, -ang));
-				vfn = turn(fnp, -ang);
+				n = normalize(to_view(hpp, ang));
+				vfn = to_view(fnp, ang);
 				vbev = kind_hit < 3 ? 1.0 : 0.0;
 				vside = kind_hit == 2 ? 1.0 : 0.0;
 				lod = kind_hit < 3 ? hl : lod;
@@ -341,7 +353,7 @@ void fragment() {
 					vhk = floor(textureLod(misc, fuv, hl).a * lv + 0.5) / lv;
 					if (vhk > 0.0) {
 						s = col_dir(fid, nf);
-						vfn = turn(s, -ang);
+						vfn = to_view(s, ang);
 						vbev = 1.0;
 						lod = hl;
 					}
@@ -355,35 +367,41 @@ void fragment() {
 		vec3 col = A.rgb;
 		float shine = N.a;                          // specular strength; 1.0 = open water
 		float water = smoothstep(0.84, 0.97, shine);   // crystal and metal top out lower
-		vec3 nb = turn(normalize(N.xyz * 2.0 - 1.0), -ang);
+		vec3 nb = to_view(normalize(N.xyz * 2.0 - 1.0), ang);
 		if (vhit && vbev > 0.5) {
-			nb = vfn;
-			// valleys sit in the shade of their walls; peaks catch the light
-			col *= 0.62 + 0.55 * clamp(vhk, 0.0, 1.0);
+			// a block top leans with the slope it stands on, so ranges and
+			// valleys catch the light as whole shapes and not only at the steps
+			vec3 slope = to_view(normalize(textureLod(nrm, auv, lod + 0.7).xyz * 2.0 - 1.0), ang);
+			nb = vside > 0.5 && kind != 3 ? vfn : normalize(mix(vfn, slope, 0.8));
+			// hollows sit in shade and crests stand clear: height against the
+			// ground around it
+			float about = textureLod(misc, auv, lod + 3.0).a;
+			col *= clamp(1.0 + (M.a - about) * 2.6, 0.62, 1.3);
 			// each block a tile: a bevelled rim, so blocks read even on flats
 			float e = min(min(vf2.x, 1.0 - vf2.x), min(vf2.y, 1.0 - vf2.y));
-			col *= 1.0 - (1.0 - smoothstep(0.0, 0.14, e)) * 0.11 * vbev * (1.0 - water);
-			// ground cover: patches of lusher and drier land at two scales, and
-			// every block a shade of its own
-			vec3 gw = pow(abs(s), vec3(4.0));
-			gw /= gw.x + gw.y + gw.z;
-			float broad = (detail_val(s * 2.3, gw) - 0.5) * 2.0;
-			float fine_ = (detail_val(s * 11.0 + 0.4, gw) - 0.5) * 2.0;
-			float cover = clamp(broad * 0.9 + fine_ * 0.7, -1.0, 1.0) * (1.0 - water);
-			// living worlds go from forest to dry grass; the rest only vary in tone
-			vec3 dry = kind == 0 ? vec3(1.55, 1.28, 0.85) : vec3(1.2, 1.16, 1.12);
-			vec3 lush = kind == 0 ? vec3(0.66, 0.80, 0.84) : vec3(0.8, 0.82, 0.86);
-			col *= mix(vec3(1.0), cover > 0.0 ? dry : lush, min(abs(cover) * 1.3, 1.0));
+			col *= 1.0 - (1.0 - smoothstep(0.0, 0.14, e)) * (kind == 3 ? 0.04 : 0.08) * vbev * (1.0 - water);
 			vec2 bf;
 			vec2 ba;
 			vec3 bid = col_id(s, nblk * 1.5, bf, ba);
-			col *= 0.93 + 0.14 * block_rand(bid);
-			// cut banks show layers of bare earth and rock, not shadow
+			col *= 0.94 + 0.12 * block_rand(bid);
+			// stony, uneven ground below what the atlas holds, for close views
+			float near = kind == 3 ? 0.0 : smoothstep(400.0, 1500.0, rpx) * (1.0 - water);
+			if (near > 0.0) {
+				vec2 gp = bid.yz / (nblk * 1.5);
+				col *= 1.0 + ((textureLod(grain_tex, gp * 14.0 + bid.x * 0.37, 0.0).r - 0.5) * 0.32 + (textureLod(grain_tex, gp.yx * 47.0, 0.0).r - 0.5) * 0.24) * near;
+			}
+			// cut banks: bare earth and rock, or deep blue in ice
 			if (vside > 0.5) {
 				float grey = dot(col, vec3(0.3, 0.5, 0.2));
-				vec3 earth = mix(col, vec3(grey) * vec3(1.35, 1.02, 0.74), kind == 0 ? 0.6 : 0.15);
-				col = earth * (vf2.y > 0.8 ? 1.25 : (0.92 + 0.16 * step(0.4, vf2.y)));
+				vec3 cut = kind == 0 ? vec3(grey) * vec3(1.35, 1.02, 0.74) : (kind == 2 ? vec3(0.25, 0.55, 0.78) : col * 0.8);
+				if (kind == 3) {
+					cut = col * 1.04;       // cloud: soft edges, no dark banks
+				}
+				col = mix(col, cut, 0.55) * (vf2.y > 0.8 ? 1.2 : 0.95);
 			}
+			// cities show by day as well: pale streets and roofs
+			float built = smoothstep(0.35, 0.75, M.g) * clamp(lights + base_lights, 0.0, 1.0);
+			col = mix(col, vec3(0.56, 0.58, 0.62) * (0.7 + 0.6 * block_rand(bid + 3.0)), built * 0.75);
 		}
 		// open water: the smooth sphere (8-bit baked normals would band the glint)
 		nb = normalize(mix(nb, n, water));
@@ -400,7 +418,7 @@ void fragment() {
 			}
 			// albedo breakup at two scales, so ground keeps texture below the texel
 			float d0 = (detail_val(dp * 0.37, w) - 0.5) * 2.0 + (detail_val(dp * 1.9 + 0.5, w) - 0.5) * 1.2;
-			gr = turn(gr, -ang);
+			gr = to_view(gr, ang);
 			float k = mix(0.2, 0.012, water) * det;
 			nb = normalize(nb - (gr - nb * dot(gr, nb)) * k);
 			col *= 1.0 + d0 * 0.18 * det * (1.0 - water);
@@ -418,8 +436,8 @@ void fragment() {
 		float cdv = 0.0;
 		if (cloud_amt > 0.0) {
 			float ch = 0.018;
-			float ca = TIME * spin * 1.6;
-			vec3 cdir = turn(normalize(n + V * ch / max(dot(n, V), 0.25)), ca);
+			float ca = TIME * spin * (turning + 0.6);
+			vec3 cdir = to_planet(normalize(n + V * ch / max(dot(n, V), 0.25)), ca);
 			vec2 cuv = atlas_uv(cdir);
 			if (!vox) {
 				cl = textureLod(misc, cuv, lod).r;
@@ -435,40 +453,37 @@ void fragment() {
 				cl = mix(cl, smoothstep(0.25, 0.75, cl), det * 0.6);
 				cdv = (dv - 0.5) * 0.35 * det;
 			}
-			vec3 sdir = turn(normalize(n + L * ch * 2.0 / max(ndl_s, 0.2)), ca);
+			vec3 sdir = to_planet(normalize(n + L * ch * 1.6 / max(ndl_s, 0.2)), ca);
 			csh = textureLod(misc, atlas_uv(sdir), lod + 1.0).r;
-			// self-shadowing: thicker cloud toward the sun darkens this side
-			vec3 Lc = turn(L, ca);
-			float toward = textureLod(misc, atlas_uv(normalize(cdir + Lc * 0.012)), lod).r;
-			cl_lit = clamp(0.8 + (cl - toward) * 1.6, 0.45, 1.15) * (1.0 + cdv);
+			vec3 Lc = to_planet(L, ca);
+			if (!vox) {
+				// self-shadowing: thicker cloud toward the sun darkens this side
+				float toward = textureLod(misc, atlas_uv(normalize(cdir + Lc * 0.012)), lod).r;
+				cl_lit = clamp(0.8 + (cl - toward) * 1.6, 0.45, 1.15) * (1.0 + cdv);
+			}
 			if (vox) {
 				// clouds are built of blocks too: banks up to three deep, found from
 				// the top layer down, with lit tops, shaded sides and thin edges
-				float cn = nblk * 0.75;
+				float cn = nblk * 1.0;
 				float chl = clamp(log2(max(F / cn, 1.0)), 0.0, 6.0);
 				vec2 cf;
-				float thin;
-				float wisp = 0.0;
-				for (int k = 3; k >= 1; k--) {
-					float kh = 0.008 + 0.006 * float(k);
-					vec3 cp = turn(normalize(n + V * kh / max(dot(n, V), 0.25)), ca);
-					float lv = cloud_level(cp, cn, chl, cf, thin);
-					if (k == 1) wisp = thin;
-					if (lv < float(k)) continue;
-					cl = 0.95;
-					vec2 nf2;
-					float nt;
-					float sunward = cloud_level(normalize(cp + Lc * 1.3 / cn), cn, chl, nf2, nt);
-					bool side = lv > float(k) + 0.5;
-					cl_lit = side ? 0.68 : 0.74 + 0.08 * float(k);
-					cl_lit *= sunward > lv ? 0.80 : 1.0;
+				// clear sky all round: nothing to look for
+				int top = textureLod(misc, cuv, chl + 3.0).r > 0.004 ? 4 : 0;
+				for (int k = top; k >= 1; k--) {
+					float kh = 0.009 + 0.0045 * float(k);
+					vec3 cp = to_planet(normalize(n + V * kh / max(dot(n, V), 0.25)), ca);
+					vec2 lv = cloud_col(cp, cn, chl, cf);
+					if (lv.x < float(k)) continue;
+					// thin at the edges, so banks fray into haze; solid in the middle
+					cl = mix(0.22, 0.97, smoothstep(0.06, 0.5, lv.y));
+					// round billows: lit where the cloud falls away toward the sun
+					float dn = textureLod(misc, atlas_uv(normalize(cp + Lc * 0.016)), chl + 0.8).r;
+					float df = textureLod(misc, atlas_uv(normalize(cp + Lc * 0.05)), chl + 2.0).r;
+					cl_lit = clamp(0.9 + (lv.y - dn) * 0.5 + (lv.y - df) * 0.35, 0.55, 1.12);
+					if (lv.x > float(k) + 0.5) cl_lit *= 0.86;       // the side of a taller block
 					float ce = min(min(cf.x, 1.0 - cf.x), min(cf.y, 1.0 - cf.y));
-					cl_lit *= 1.0 - (1.0 - smoothstep(0.0, 0.12, ce)) * 0.07;
+					cl_lit *= 1.0 - (1.0 - smoothstep(0.0, 0.12, ce)) * 0.04;
 					break;
-				}
-				if (cl < 0.5 && wisp > 0.5) {
-					cl = 0.34;
-					cl_lit = 0.95;
 				}
 				csh = smoothstep(0.25, 0.5, csh);
 			}
@@ -492,27 +507,27 @@ void fragment() {
 			// swell crossing the open sea breaks the glint up and keeps it moving
 			vec3 swell = vec3(0.0);
 			if (water > 0.5) {
-				vec3 q = s * 46.0;
-				float a1 = q.x * 0.9 + q.y * 0.5 + 2.0 * sin(q.z * 0.37 + TIME * 0.21) + TIME * 0.9;
-				float a2 = q.y * 1.3 - q.z * 0.8 + 2.0 * sin(q.x * 0.31 - TIME * 0.17) - TIME * 0.7;
-				swell = vec3(cos(a1), cos(a2), 0.0) * 0.045 + vec3(cos(a2 * 2.3), cos(a1 * 2.1), 0.0) * 0.025;
+				vec3 sw = pow(abs(s), vec3(4.0));
+				sw /= sw.x + sw.y + sw.z;
+				swell = detail_grad(s * 9.0 + TIME * 0.0015, sw) * 0.5 + detail_grad(s.yzx * 23.0 - TIME * 0.003, sw.yzx) * 0.35;
 			}
 			float nh = max(dot(normalize(nb + swell), hv), 0.0);
-			float sp = water > 0.5 ? pow(nh, 180.0) * 2.2 + pow(nh, 18.0) * 0.12 : pow(nh, 60.0) * 1.4 + pow(nh, 8.0) * 0.15;
+			float sp = water > 0.5 ? pow(nh, 260.0) * 0.75 + pow(nh, 30.0) * 0.1 : pow(nh, 60.0) * 1.4 + pow(nh, 8.0) * 0.15;
 			vec3 sc = water > 0.5 ? vec3(1.0, 0.95, 0.85) : mix(vec3(1.0, 0.95, 0.85), col * 1.6 + 0.2, 0.5);
 			lit += sc * sp * shine * term * shadow * (1.0 - cl);
 			lit = mix(lit, rim.rgb * 0.5 * term, fres * 0.5 * water);
 		}
 		// cloud deck
 		if (cl > 0.0) {
-			vec3 cc = cloud.rgb * (sun * clamp(dot(n, L) * 0.9 + 0.2, 0.0, 1.0) * term * cl_lit * (1.0 - rsh * 0.45) + night * 2.0);
+			vec3 cc = cloud.rgb * mix(vec3(0.72, 0.84, 1.08), vec3(1.0), smoothstep(0.55, 0.95, cl_lit)) * (sun * clamp(dot(n, L) * 0.9 + 0.2, 0.0, 1.0) * term * cl_lit * (1.0 - rsh * 0.45) + night * 2.0);
 			lit = mix(lit, cc, cl);
 		}
 		// emissive: lava, crystal seams, aurora, anomalies
 		float em = M.b;
 		if (em > 0.0) {
 			float pulse = 0.8 + 0.2 * sin(TIME * 1.7 + s.x * 20.0 + s.y * 13.0);
-			lit += hi.rgb * em * pulse * mix(1.2, 0.55, term) * (1.0 - cl * 0.7);
+			vec3 glow = hi.rgb * em + hi.rgb.grr * vec3(1.0, 0.8, 0.4) * pow(em, 4.0) * (kind == 1 ? 0.9 : 0.0);
+			lit += glow * pulse * mix(1.3, 0.8, term) * (1.0 - cl * 0.8);
 		}
 		// city lights on the night side, with a soft glow from a blurrier mip
 		float lights_on = clamp(lights + base_lights, 0.0, 1.0);
