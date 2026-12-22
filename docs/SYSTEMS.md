@@ -127,6 +127,10 @@ One walkable deck per station, cut to the outline its body has in space.
 - Gallows Rock keeps the stacked halls (`exchange.gd`, `exchange_dock.DEN`), and `exchange.gd` stays the base class for every hall with shops.
 - Test: `tools/test.sh station`. Shots: `station_tour.gd -- out free_port 0:76:60:0.35` (floor, tile x, tile y, zoom).
 
+### Contracts stay local
+
+Every contract is at most `galaxy.LOCAL` (2) jumps from the board that posts it: anything that picks a place for one takes it from `g.galaxy.local(from)` (`{si: jumps}`, default from where you are). `economy.drop_far()` clears the space board of what is no longer near you when you change system, `jobs.keep_local()` cleans the stations' own boards of far offers from old saves, and untaken outlaws are posted again near you (`outlaws._come_near()`). A tier with no home nearby is fitted to the closest band, so hard work shows up once you are out near it. Not limited: story steps (`story.gd`), the war room's contracts (`war_jobs.gd`, one fixed enemy ship or base each). Gallows Rock prizes go to 3 jumps, the nearest faction space there is. Test: `test_local_contracts`.
+
 ### What the galaxy remembers
 
 `galaxy/legacy.gd` (`g.legacy`, store `S.legacy`, tests `legacy`, pictures `godot/tools/legacy_shot.gd`):

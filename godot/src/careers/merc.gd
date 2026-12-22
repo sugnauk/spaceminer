@@ -93,6 +93,7 @@ func _w(wi: int) -> Dictionary:
 
 func offers(wi: int) -> Array:
 	var o: Dictionary = st().offers
+	g.jobs.keep_local(o.get(str(wi), []), wi)
 	if not o.has(str(wi)) or (o[str(wi)] as Array).is_empty():
 		var list: Array = []
 		for i in range(OFFERS):
@@ -112,15 +113,16 @@ func offers(wi: int) -> Array:
 				list.append({"id": id, "kind": "escort", "wi": wi, "to": s.p, "to_name": str(s.name), "tier": tier, "pay": tier_pay(tier, ESCORT_MIN * (1.0 + 0.04 * minf(10.0, g.db.rank(wi))))})
 			else:
 				var targets: Array = []
+				var local: Dictionary = g.galaxy.local(g.db.system_of(wi))
 				for w2 in range(g.db.home_planets):
-					if g.galaxy.reach_open(w2) and w2 != wi:
+					if local.has(g.db.system_of(w2)) and g.galaxy.reach_open(w2) and w2 != wi:
 						targets.append(w2)
 				# hunt where the tier's danger lives (universe.mission_band):
 				# a charted planet in a system of that band, else the station
 				# of an uncharted one you can jump to
 				var fits: Array = []
 				for w2 in range(mini(g.S.worlds.size(), g.db.planets.size())):
-					if w2 != wi and g.galaxy.reach_open(w2) and g.universe.fit_tier(tier, g.db.system_of(w2)) == tier:
+					if w2 != wi and local.has(g.db.system_of(w2)) and g.galaxy.reach_open(w2) and g.universe.fit_tier(tier, g.db.system_of(w2)) == tier:
 						fits.append(w2)
 				if fits.is_empty():
 					fits = g.jobs.uncharted_sites(tier)

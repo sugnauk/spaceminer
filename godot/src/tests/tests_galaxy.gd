@@ -2935,7 +2935,7 @@ func test_influence():
 func _sr_maker(k: String, f: String, to: int) -> int:
 	var mk = g.market
 	for m in range(g.db.systems.size()):
-		if m != to and mk.role(m, k) == "sell" and g.colonies._usable(f, m) and mk.hops(m, to) <= mk.MAX_HOPS:
+		if m != to and mk.role(m, k) == "sell" and g.colonies._usable(f, m) and mk.hops(m, to) <= g.galaxy.LOCAL:
 			return m
 	return -1
 
@@ -3078,7 +3078,7 @@ func test_conflict_jobs():
 	var nv: Dictionary = g.routes.between(nar, vg)
 	for si in range(g.db.systems.size()):
 		g.galaxy.reveal(si, 1)
-	g.S.current = g.universe.station_planet(hb)
+	g.S.current = g.universe.station_planet(nar)    # conflict work is posted close by (galaxy.LOCAL)
 	g.S.standing["vharr"] = -30.0      # Unfriendly: the Swarm deals with you
 	var c: Dictionary = g.S.contracts
 	c.offers = []
@@ -3600,6 +3600,7 @@ func test_loyalty_jobs():
 		cj.sync()
 		ok(c.offers.filter(func(o): return int(o.get("lsi", -1)) == nar).is_empty(), "occupation work leaves the board once the law changes")
 	# relations: envoy work lowers tension, proof raises it
+	g.S.current = g.universe.station_planet(g.db.system_by_key("concord_prime"))   # two jumps from Clan Hold
 	c.offers = []
 	cj.st().posted = {}
 	var r: Dictionary = g.diplomacy.rel("concord", "rust")

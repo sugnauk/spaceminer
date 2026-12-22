@@ -449,7 +449,7 @@ class Mother(Big):
         with open(os.path.join(V.OUT, name + ".json"), "w") as f:
             json.dump(out, f, separators=(",", ":"))
 
-    def solid(self, x0, x1, y, half, z, cell=8, most=64):
+    def solid(self, x0, x1, y, half, z, cell=8, most=72):
         """Circles [x, y, r] over everything that stands above the harbour deck,
         biggest first, with the harbour and the way into it left open."""
         w = self.wu

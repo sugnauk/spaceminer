@@ -136,9 +136,10 @@ func _next(si: int, board: String, list: Array, ok: Callable) -> Dictionary:
 ## by the contract's own pay factor; no dice.
 func sig_haul(si: int) -> Dictionary:
 	var m = g.merchant
+	var local: Dictionary = g.galaxy.local(si)
 	var c := _next(si, "haul", signatures(si, ["haul"]), func(c):
 		var to: int = g.db.system_by_key(str(c.to))
-		return to >= 0 and to != si and g.progress.system_open(to) and g.galaxy.reachable(to, si) and _haul_needed(si, to, str(c.goods)))
+		return local.has(to) and to != si and g.progress.system_open(to) and g.galaxy.reachable(to, si) and _haul_needed(si, to, str(c.goods)))
 	if c.is_empty():
 		return {}
 	var to: int = g.db.system_by_key(str(c.to))
@@ -154,7 +155,7 @@ func sig_haul(si: int) -> Dictionary:
 		n = mini(n, int(minf(mk.need(to, k), mk.spare(si, k))))
 		if n < int(m.NEED_LOAD_MIN):
 			return {}
-	var hops: int = maxi(1, g.trade.hops(g.universe.station_planet(si), g.universe.station_planet(to)))
+	var hops: int = maxi(1, g.jobs.jumps(g.universe.station_planet(si), g.universe.station_planet(to)))
 	var outer := 1 if g.universe.security(to) == "outer" else 0
 	var band: Vector2i = g.universe.mission_band(to)
 	var run: float = g.pay.rate(g.pay.flying_rank()) * (m.HAUL_MIN + m.HAUL_HOP * hops)

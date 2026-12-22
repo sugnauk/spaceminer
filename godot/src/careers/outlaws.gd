@@ -123,18 +123,22 @@ func reachable() -> Array:
 				out.append(wi)
 	return out
 
-func territory(tier: int) -> Array:
-	var all := reachable()
+## They keep to systems close to `from`, where you are by default
+## (galaxy.LOCAL).
+func territory(tier: int, from := -1) -> Array:
+	var local: Dictionary = g.galaxy.local(from)
+	var all := reachable().filter(func(w): return local.has(g.db.system_of(int(w))))
 	var fits: Array = all.filter(func(w): return g.jobs.band_has(int(w), tier))
 	return fits if not fits.is_empty() else all
 
 ## Next planet for a roaming outlaw: same system or one lane away if the
 ## territory allows, anywhere in it otherwise.
 func next_planet(o: Dictionary) -> int:
-	var land := territory(int(o.tier))
+	var here: int = g.db.system_of(int(o.wi))
+	# round you while you are near enough to hunt them, else round where they are
+	var land := territory(int(o.tier), -1 if g.galaxy.local().has(here) else here)
 	if land.is_empty():
 		return int(o.wi)
-	var here: int = g.db.system_of(int(o.wi))
 	var near: Array = []
 	for w in land:
 		if int(w) == int(o.wi):
@@ -175,11 +179,7 @@ func make() -> Dictionary:
 	if land.is_empty():
 		return {}
 	var wi := int(land[rng.randi() % land.size()])
-	var hide := int(land[rng.randi() % land.size()])
-	# a hideout out in lawless space if the territory has any
-	var lawless: Array = land.filter(func(w): return g.universe.security_of_planet(int(w)) == "outer")
-	if not lawless.is_empty():
-		hide = int(lawless[rng.randi() % lawless.size()])
+	var hide := _hideout(land)
 	var id := int(st().next_id)
 	st().next_id = id + 1
 	var wings: Array = []
@@ -287,6 +287,29 @@ func buy_tip(id: int, hideout := false) -> bool:
 		seen(o, "tip-off")
 		g.notify("Tip-off: %s is at %s" % [title(o), planet_name(int(o.wi))], Color("#ffd27a"))
 	return true
+
+## The wanted list is about where you are: an outlaw now far off, whose
+## warrant you never took and whose hideout you don't know, is posted again
+## somewhere close.
+func _come_near():
+	var local: Dictionary = g.galaxy.local()
+	for o in st().list:
+		if o.get("hunted", false) or o.get("hide_known", false) or o.get("out", false) or local.has(g.db.system_of(int(o.wi))):
+			continue
+		var land := territory(int(o.tier))
+		if land.is_empty():
+			return
+		o.wi = int(land[rng.randi() % land.size()])
+		o.p = park_pos(int(o.wi))
+		o.hide = _hideout(land)
+		o.state = "roam"
+		seen(o, "posted")
+
+## A hideout out in lawless space if the territory has any.
+func _hideout(land: Array) -> int:
+	var lawless: Array = land.filter(func(w): return g.universe.security_of_planet(int(w)) == "outer")
+	var pool: Array = lawless if not lawless.is_empty() else land
+	return int(pool[rng.randi() % pool.size()])
 
 ## Fresh intel: they are where they are now.
 func seen(o: Dictionary, how: String):
@@ -462,6 +485,7 @@ func _on_enter(_info: Dictionary):
 	for o in st().list:
 		if o.get("out", false) and int(o.wi) != int(g.S.current):
 			despawn(o)
+	_come_near()
 	scan_trails(false)
 
 func _on_scanned(info: Dictionary):
