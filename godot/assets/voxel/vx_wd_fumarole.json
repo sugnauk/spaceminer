@@ -1,0 +1,11 @@
+{
+ "name": "vx_wd_fumarole",
+ "voxel": 1.5,
+ "w": 28,
+ "h": 24,
+ "pad": 1,
+ "depth": 18,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

@@ -1,0 +1,11 @@
+{
+ "name": "vx_sl_floor_corvane_v2",
+ "voxel": 1.5,
+ "w": 50,
+ "h": 50,
+ "pad": 1,
+ "depth": 4,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

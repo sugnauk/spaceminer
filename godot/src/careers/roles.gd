@@ -263,6 +263,7 @@ func step_rescues(docked: bool):
 				spawn_guard(r)
 			if int(r.wi) == int(g.S.current) and not g.combat.flag_down() and (g.S.player as Vector2).distance_to(r.p) < PICKUP_R and (g.S.velocity as Vector2).length() < PICKUP_SPEED:
 				r.aboard = true
+				g.ffx.taken("vx_sf_pod_on" if r.pod else "vx_sf_pilot_on", r.p, g.ffx.pod_angle(r))
 				r.med = has_medbay()
 				g.notify("%s aboard: dock at any station to deliver them" % ("Escape pod" if r.pod else "Survivors"), Color("#8fe07a"))
 		elif docked:
@@ -302,9 +303,10 @@ func draw(dr, wi: int):
 		if r.aboard or int(r.wi) != wi or not dr.visible(r.p, 60):
 			continue
 		var pulse := 0.5 + 0.5 * sin(g.time * 4.0)
-		dr.ci.draw_rect(Rect2(r.p - Vector2(5, 5), Vector2(10, 10)), Color(1.0, 1.0, 1.0, 0.9))
-		dr.ci.draw_arc(r.p, PICKUP_R, 0, TAU, 32, Color(1.0, 0.35, 0.3, 0.3 + 0.4 * pulse), 1.5 / maxf(0.25, g.zoom))
-		dr.label(r.p + Vector2(0, 24), "ESCAPE POD" if r.pod else "STRANDED PILOT", Color("#ff8a7a"), 8)
+		if not g.ffx.near():
+			dr.ci.draw_rect(Rect2(r.p - Vector2(5, 5), Vector2(10, 10)), Color(1.0, 1.0, 1.0, 0.9))
+		dr.ci.draw_arc(r.p, PICKUP_R, 0, TAU, 32, Color(1.0, 0.35, 0.3, 0.15 + 0.25 * pulse), 1.5 / maxf(0.25, g.zoom))
+		dr.label(r.p + Vector2(0, 40 if g.ffx.near() else 24), "ESCAPE POD" if r.pod else "STRANDED PILOT", Color("#ff8a7a"), 8)
 
 func hud_text() -> String:
 	var aboard := 0

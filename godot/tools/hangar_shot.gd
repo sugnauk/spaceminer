@@ -39,6 +39,8 @@ func _initialize():
 
 func _process(_dt: float) -> bool:
 	frame += 1
+	# only the last frames need drawing: far quicker on a software renderer
+	RenderingServer.render_loop_enabled = frame >= 40 + settle - 3
 	var g = game
 	if frame == 40:
 		if g.ui.get("front") != null and g.ui.front != null:
@@ -95,7 +97,7 @@ func _process(_dt: float) -> bool:
 			node.ops.arrived()
 		else:
 			node.open_ops()
-	if frame == 40 + settle:
+	if frame == 41 + settle:
 		if node.get("ops") != null:
 			print("PA ", node.ops.pa, " crew ", node.ops.crew.map(func(c): return [c.p / node.T, c.get("at_work", false)]), " ramp ", node.ramp_low() / node.T, " term ", node.ops.term_p / node.T, " cart ", node.ops.cart.get("p", Vector2.ZERO) / node.T)
 		root.get_texture().get_image().save_png(out)

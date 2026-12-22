@@ -135,7 +135,7 @@ func setup(game, o := {}):
 		paint = Color(float(PAINT) / 255.0, 0, 0, 1)
 	var s = vox.sprite(model)
 	if s != null:
-		ship_len = float(s.w) * Voxel.VOXEL * mscale
+		ship_len = Voxel.dims(s).x * Voxel.VOXEL * mscale
 	_layout()
 	_hd_planet()
 	match phase:

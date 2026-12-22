@@ -48,7 +48,7 @@ static func call_in(s, fk: String, n: int, at: Vector2, role := "?", fix := Call
 		"t": DOWN_T if model != "" else BURROW_T, "z": HIGH if model != "" else 0.0, "pickup": pickup, "squad": [], "solid": Rect2()}
 	if model != "":
 		var spr = s.vox.sprite(model)
-		var w := float(spr.w) if spr != null else 80.0
+		var w := float(spr.w) * float(spr.get("fine", 1.0)) if spr != null else 80.0
 		d.k = DROP_LEN / maxf(1.0, w * s.V)
 		d.len = DROP_LEN
 	s.ships.append(d)
