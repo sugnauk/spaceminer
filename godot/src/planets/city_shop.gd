@@ -119,7 +119,7 @@ func list() -> Array:
 			ok = g.sites.capitals.maker_builds(mk, i)
 		else:
 			ok = cls == tab
-		if ok and int(h.get("price", 0)) > 0:
+		if ok and int(h.get("price", 0)) > 0 and not g.laurels.earned_only(i):
 			out.append({"kind": "hull", "key": i})
 	return out
 

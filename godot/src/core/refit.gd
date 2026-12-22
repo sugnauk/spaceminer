@@ -27,6 +27,8 @@ const PAINTS := [
 	{"key": "fieldgreen", "name": "Field Green", "col": "#6fae5a", "brand": "Atlas Haulage"},
 	{"key": "brass", "name": "Corvane Brass", "col": "#d8b25a", "brand": "Corvane Systems"},
 	{"key": "nightshade", "name": "Nightshade", "col": "#8a5ae0", "brand": "Umbra Works"},
+	{"key": "tidecopper", "name": "Tidewright Copper", "col": "#b5653a", "brand": "Tidewright Yards"},
+	{"key": "halcyonred", "name": "Halcyon Lacquer", "col": "#8e1626", "brand": "Halcyon Coachworks"},
 	{"key": "gunmetal", "name": "Gunmetal", "col": "#6a7480", "brand": ""},
 	{"key": "arctic", "name": "Arctic White", "col": "#e4ebf0", "brand": ""},
 	{"key": "midnight", "name": "Midnight", "col": "#26304a", "brand": ""},
@@ -44,6 +46,8 @@ const PAINTS := [
 	{"key": "sig_atlas", "name": "Atlas Long Haul", "col": "#3f6e3a", "col2": "#e8c050", "brand": "Atlas Haulage", "kind": "maker", "k": 1.5},
 	{"key": "sig_corvane", "name": "Corvane Regent", "col": "#1c2a48", "col2": "#d8b25a", "brand": "Corvane Systems", "kind": "maker", "k": 1.5},
 	{"key": "sig_umbra", "name": "Umbra Eclipse", "col": "#16141c", "col2": "#9a6af0", "brand": "Umbra Works", "kind": "maker", "k": 1.5},
+	{"key": "sig_tidewright", "name": "Tidewright Verdigris", "col": "#1f6f66", "col2": "#d07f4a", "brand": "Tidewright Yards", "kind": "maker", "k": 1.5},
+	{"key": "sig_halcyon", "name": "Halcyon Regatta", "col": "#7a0c1e", "col2": "#e0b660", "brand": "Halcyon Coachworks", "kind": "maker", "k": 1.5},
 	# faction liveries: earn their trust, buy at their stations
 	{"key": "fac_rust", "name": "Rustbanner Colours", "col": "#8a9a3c", "col2": "#4a2e18", "brand": "", "kind": "faction", "faction": "rust", "k": 2.0},
 	{"key": "fac_concord", "name": "Concord Ivory", "col": "#e8dcc0", "col2": "#2fd8c8", "brand": "", "kind": "faction", "faction": "concord", "k": 2.0},
