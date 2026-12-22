@@ -419,7 +419,7 @@ func taken(o: Dictionary, alive: bool):
 	s.list.erase(o)
 	s.new_t = rng.randf_range(NEW_EVERY.x, NEW_EVERY.y)
 	if o.hunted:
-		g.bus.emit_event("contract", {"id": "outlaw:%d" % int(o.id), "kind": "outlaw", "state": "done"})
+		g.bus.emit_event("contract", {"id": "outlaw:%d" % int(o.id), "kind": "outlaw", "state": "done", "grade": int(o.tier)})
 		if g.get("mlog") != null:
 			g.mlog.note("outlaw", "done")
 	g.notify("%s %s: +%s CR%s" % [title(o), "captured" if alive else "destroyed", g.fmt(pay), "" if o.hunted else " (no warrant: half the bounty)"], Color("#8fe07a"))

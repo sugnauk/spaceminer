@@ -98,18 +98,32 @@ RECIPES = [
  dict(key="relic_study", building="factory", time=30.0, inp=mats({"Ancient relic":1,"Electronics":2}), out=mats({"Quantum core":2}), plan="xeno"),
 ]
 
-# Upgrade tracks (legacy, kept and rebalanced).
+# Upgrade tracks. ship=1: five marks fitted to one ship at a time, priced by
+# its hull class (UP_PRICE), marks 3-5 with materials (UP_MATS), 4-5 earned
+# with whoever runs the station (godot/src/core/upgrades.gd). The rest belong
+# to the whole company: base x grow^level, or a fixed `cost` list.
 UP = [
- dict(key="laser", name="Beam focusing", desc="+30% mining damage and +15% ship gun damage per level.", base=60, grow=1.7, max=15),
- dict(key="engine", name="Thruster tuning", desc="+9% thrust and top speed per level.", base=80, grow=1.6, max=10),
- dict(key="cargo", name="Cargo compression", desc="+18 cargo capacity per level.", base=55, grow=1.6, max=12),
- dict(key="tractor", name="Tractor emitters", desc="+24 tractor reach and +15% pull throughput.", base=100, grow=1.65, max=10),
- dict(key="range", name="Beam optics", desc="+24 mining range per level. Ship guns keep their own range.", base=100, grow=1.65, max=10),
- dict(key="refine", name="Sales network", desc="+8% sale revenue per level, fleet-wide.", base=240, grow=1.85, max=12),
+ dict(key="laser", name="Beam focusing", desc="+30% mining damage per mark.", ship=1, max=5),
+ dict(key="engine", name="Thruster tuning", desc="+6% thrust and top speed per mark.", ship=1, max=5),
+ dict(key="cargo", name="Cargo compression", desc="+15% of this ship's own hold per mark.", ship=1, max=5),
+ dict(key="tractor", name="Tractor emitters", desc="+24 tractor reach and +15% pull per mark.", ship=1, max=5),
+ dict(key="range", name="Beam optics", desc="+24 mining range per mark. Ship guns keep their own range.", ship=1, max=5),
+ dict(key="refine", name="Sales network", desc="+4% sale revenue per level, for the whole company.", cost=[5000, 15000, 40000, 90000, 150000], max=5),
  dict(key="droneTech", name="Drone engineering", desc="+35% drone mining damage and room for one more escort drone per level.", base=300, grow=1.6, max=15),
  dict(key="fleetPower", name="Fleet power routing", desc="-7% vehicle power draw per level.", base=500, grow=1.7, max=8),
- dict(key="fuel", name="Fuel tanks", desc="+40% fuel capacity per level. Refuel free at the station.", base=70, grow=1.6, max=10),
+ dict(key="fuel", name="Fuel tanks", desc="+20% fuel capacity per mark. Refuel free at the station.", ship=1, max=5),
+ dict(key="guns", name="Gun calibration", desc="+10% damage from this ship's guns and turrets per mark.", ship=1, max=5),
 ]
+UP_PRICE = {
+ "S": [1000, 2000, 4000, 7000, 11000],
+ "M": [5000, 10000, 20000, 35000, 55000],
+ "L": [15000, 30000, 60000, 105000, 165000],
+ "XL": [40000, 80000, 160000, 280000, 440000],
+ "X": [40000, 80000, 160000, 280000, 440000],
+}
+# materials for marks 1-5 on a small ship, and how many times that a class takes
+UP_MATS = [{}, {}, mats({"Refined iron": 8}), mats({"Steel": 6}), mats({"Titanium alloy": 6})]
+UP_MAT_SCALE = {"S": 1, "M": 2, "L": 3, "XL": 5, "X": 6}
 
 # Equipment. Slots: weapon engine cargo reactor scanner tractor bay cooling aux.
 # Legacy index order inside weapon/engine/cargo/reactor/bay is preserved.
@@ -138,12 +152,12 @@ EQ = {
  ],
  "cargo": [
   dict(name="Standard hold", cap=0, mass=0, energy=0, cost=0, desc="Basic hold."),
-  dict(name="Compression bay", cap=40, mass=2, energy=1, cost=380, desc="+40 capacity."),
-  dict(name="Quantum hold", cap=140, mass=2, energy=3, cost=2400, desc="+140 capacity with little mass."),
-  dict(name="Bulk container racks", cap=220, mass=10, energy=0, cost=1600, mats=m(Steel=4), desc="+220 capacity, very heavy."),
-  dict(name="Ore compactor", cap=90, mass=3, energy=2, cost=1100, desc="+90 capacity; cargo weighs half as much."),
-  dict(name="Shielded hold", cap=60, mass=3, energy=1, cost=1900, desc="+60 capacity; uncommon and better minerals sell for +10%."),
-  dict(name="Dimensional hold", cap=520, mass=1, energy=6, cost=30000, plan="zero_point", mats=m(Quantum_core=1), craft=1, desc="+520 capacity folded into subspace."),
+  dict(name="Compression bay", cap=40, mass=2, energy=1, cost=380, desc="+40 capacity, at most the ship's own hold again."),
+  dict(name="Quantum hold", cap=140, mass=2, energy=3, cost=2400, desc="+140 capacity with little mass, at most the ship's own hold again."),
+  dict(name="Bulk container racks", cap=220, mass=10, energy=0, cost=1600, mats=m(Steel=4), desc="+220 capacity, at most the ship's own hold again. Very heavy."),
+  dict(name="Ore compactor", cap=90, mass=3, energy=2, cost=1100, desc="+90 capacity, at most the ship's own hold again; cargo weighs half as much."),
+  dict(name="Shielded hold", cap=60, mass=3, energy=1, cost=1900, desc="+60 capacity, at most the ship's own hold again; uncommon and better minerals sell for +10%."),
+  dict(name="Dimensional hold", cap=520, mass=1, energy=6, cost=30000, plan="zero_point", mats=m(Quantum_core=1), craft=1, desc="+520 capacity folded into subspace, at most the ship's own hold again."),
  ],
  "reactor": [
   dict(name="Fission core", output=9, capacitor=60, heat=0, mass=3, cost=0, desc="Starter reactor."),
@@ -198,7 +212,7 @@ EQ = {
   dict(name="Drone uplink", drone_boost=0.3, energy=2, mass=1, cost=1600, desc="+30% damage for every unit on this planet."),
   dict(name="Market uplink", sale=0.05, energy=1, mass=1, cost=2200, sold="traders", desc="+5% on your own deliveries."),
   dict(name="Cargo transfer pump", pump=1, energy=1, mass=2, cost=1300, desc="Transfer cargo to haulers from 160 units away at triple speed."),
-  dict(name="Survey beacon", rare_bonus=0.2, energy=1, mass=1, cost=2600, desc="+20% better odds of relics and blueprints from rare cores."),
+  dict(name="Survey beacon", rare_bonus=0.2, energy=1, mass=1, cost=2600, desc="Marks rare cores within scanner range on the minimap; +20% better odds of relics and blueprints from them."),
   dict(name="Overclock module", overclock=0.3, energy=2, mass=1, cost=3800, sold="rust", desc="+30% mining damage, +50% mining heat. Ship guns are unchanged."),
   # galaxy task 4.3: off-lane jumps (galaxy/routes.gd). range is in galaxy
   # units (a typical lane is about 0.2), spool in seconds.
@@ -861,6 +875,10 @@ def validate():
 # still a few minutes away.
 EQ_MID_SCALE = 2.0     # 1,000-4,999 CR base (was 1.5)
 EQ_TOP_SCALE = 3.0     # 5,000 CR base and up (was unscaled)
+# Parts are bought once and fit every ship you own, so a shop part costs 2.5
+# times that again. Travel gear is left alone, and so is craft-only gear.
+EQ_SHOP_SCALE = 2.5
+EQ_SHOP_SCALE_SKIP = ("Jump drive", "Long-range jump drive", "Gravity stabiliser")
 
 # ---------------------------------------------------------------- v0.29 SITES
 # Planet landing sites, phase 1 (issue #110; owned by the surface code:
@@ -920,6 +938,8 @@ def main():
                 _e["cost"] = int(round(_e["cost"] * EQ_MID_SCALE / 50.0) * 50)
             elif _e["cost"] >= 5000:
                 _e["cost"] = int(round(_e["cost"] * EQ_TOP_SCALE / 250.0) * 250)
+            if not _e.get("craft") and _e["name"] not in EQ_SHOP_SCALE_SKIP:
+                _e["cost"] = int(round(_e["cost"] * EQ_SHOP_SCALE / 50.0) * 50)
     unused, eq_total = validate()
     crafting = validate_crafting()
     validate_codex()
@@ -932,7 +952,7 @@ def main():
         RES=[dict(name=r[0], color=r[1], value=r[2], rarity=r[3], cat=r[4], source=r[5],
                   use="money" if r[0] in MONEY else "craft", tier=res_tier(i)) for i, r in enumerate(RES)],
         CRAFT=build_craft(), TIER_NAMES=TIER_NAMES, CRAFTING=crafting,
-        RARITY=R, RECIPES=RECIPES, UP=UP, EQUIPMENT=EQ, HULLS=HULLS, UNITS=UNITS,
+        RARITY=R, RECIPES=RECIPES, UP=UP, UP_PRICE=UP_PRICE, UP_MATS=UP_MATS, UP_MAT_SCALE=UP_MAT_SCALE, EQUIPMENT=EQ, HULLS=HULLS, UNITS=UNITS,
         STRUCTURES=STRUCTURES, PLANS=PLANS, UNIQUE=UNIQUE_BLUEPRINTS, MEGA=MEGA,
         REFUND=dict(rp=RP_CREDITS, bp=BP_CREDITS, tech=OLD_TECH_RP),
         SYSTEMS=SYSTEMS, ENV=ENV, ACHIEVEMENTS=ACHIEVEMENTS, MASTERY=MASTERY,

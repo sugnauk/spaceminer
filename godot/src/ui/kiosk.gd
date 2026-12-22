@@ -248,6 +248,10 @@ static func equipment_rows(g, slot: String, i: int) -> Array:
 		var d := v - float(cur.get(k, 0.0))
 		var good = null if absf(d) < 0.001 else ((d > 0.0) == bool(info[1]))
 		rows.append([info[0], num_text(v), delta_text(d), good])
+	if slot == "weapon":
+		# the damage it settles at on the ship you fly (ship.sustained)
+		var t: Dictionary = g.ship.sustained(m)
+		rows.append(["Damage/s here", str(roundi(float(t.hold))), "of %d" % roundi(float(t.peak)), float(t.hold) >= float(t.peak) * 0.99])
 	return rows
 
 ## Name of what's fitted in a ship slot, or "".

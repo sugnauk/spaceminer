@@ -555,7 +555,7 @@ func complete(loot_note := "") -> float:
 	s.active = {}
 	_log(m, "done")
 	g.dilemmas.after(m)
-	g.bus.emit_event("contract", {"id": "ground:%s" % str(m.get("id", "")), "kind": "ground", "state": "done", "wi": int(m.wi), "illegal": bool(m.illegal), "type": str(m.get("type", "")), "foe": str(m.get("foe", ""))})
+	g.bus.emit_event("contract", {"id": "ground:%s" % str(m.get("id", "")), "kind": "ground", "state": "done", "wi": int(m.wi), "illegal": bool(m.illegal), "type": str(m.get("type", "")), "foe": str(m.get("foe", "")), "grade": int(m.get("tier", 1)) - 1})
 	if m.has("story_job"):
 		g.story.on_ground(m, true)        # the story's board job pays
 		return pay
