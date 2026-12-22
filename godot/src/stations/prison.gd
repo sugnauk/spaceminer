@@ -621,7 +621,13 @@ func draw_room(v):
 				v.add_light(o.p, 14.0, 60.0, Color(g.db.res(int(o.res)).color), 0.5)
 	for m in inmates:
 		if visible_at(m.p, 30.0):
-			Gait.crew(v, m.p, float(m.face), Color(float(PR_SLOT) / 255.0, 0, 0.25 if near is Dictionary and near.get("m") == m else 0.0, 1), 0.0, m.p.y + 0.1, float(m.walk), bool(m.moving))
+			var who := Folk.of(m, "inmate", hash(str(m.name)))
+			var hot: bool = near is Dictionary and near.get("m") == m
+			var arms := "" if m.moving else Folk.doing(who, "talk" if hot else ("guard" if int(m.room) % 2 == 0 else "watch"), t)
+			var look := Folk.toward(m.p, float(m.face), player.p) if m.p.distance_to(player.p) < 60.0 else Folk.glance(who, t)
+			if arms.begins_with("drink"):
+				arms = "fold"                 # nobody hands out mugs in here
+			Folk.draw(v, who, m.p, float(m.face), 0.0, m.p.y + 0.1, float(m.walk), bool(m.moving), arms, "", look, 0.25 if hot else 0.0)
 	# guard post searchlights sweep the cell block floor
 	for k in range(posts.size()):
 		var pp: Vector2 = posts[k]

@@ -41,6 +41,7 @@ extends Node2D
 ##
 ## Room space: world units, +x east, +y south. Tiles are 16 voxels = 24 wu.
 
+const Folk := preload("res://src/onfoot/folk.gd")
 const Voxel := preload("res://src/art/voxel.gd")
 const InteriorLight := preload("res://src/art/interior_light.gd")
 const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
@@ -1664,11 +1665,14 @@ func draw_room(v):
 	for n in npcs:
 		if not visible_at(n.p, 30.0):
 			continue
-		if n.model != "pilot":
-			Gait.crew(v, n.p, n.face, tint(SLOT), floor_z(n.p), n.p.y + 0.1, float(n.walk), n.wait <= 0.0)
-			continue
-		var mdl: String = frame("vx_chr_player", n.walk, n.wait <= 0.0)
-		v.put(mdl, n.p, n.face, 1.0, tint(SLOT), floor_z(n.p) + bounce(n.walk, n.wait <= 0.0), n.p.y + 0.1)
+		var who := Folk.of(n, "pilot" if n.model == "pilot" else ["dockhand", "engineer", "dockhand"][int(n.speed) % 3], int(n.speed * 100.0))
+		var mv: bool = n.wait <= 0.0
+		var r := Folk.dice(who, 1)
+		var arms := ("carry" if r < 0.35 else ("slate0" if r < 0.55 else "")) if mv else Folk.doing(who, "idle", t)
+		var look := Folk.glance(who, t) * (0.5 if mv else 1.0)
+		if n.p.distance_to(player.p) < 44.0:
+			look = Folk.toward(n.p, float(n.face), player.p)
+		Folk.draw(v, who, n.p, n.face, floor_z(n.p), n.p.y + 0.1, float(n.walk), mv, arms, "", look)
 	draw_bots(v)
 	if ops != null:
 		ops.draw(v, t)

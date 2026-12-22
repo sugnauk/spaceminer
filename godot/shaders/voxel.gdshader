@@ -24,10 +24,11 @@ render_mode unshaded;
 // modulate colour carries: r = primary tint index / 255, g = secondary tint
 // index / 255 (or 1 = volume atlas), b = depth bound / 255, a = 1 - flash / 2.
 // Volume atlases use r % 64 >= livery_from (48) as a livery slot (see voxel_world.gd) and
-// r / 64 as the engine state (voxel.gd ENGINES_*: running, idle, off).
+// r / 64 as the engine state (voxel.gd ENGINES_*: running, idle, off; 3 = a
+// person, r % 64 is a column of the wardrobe, wardrobe.gd).
 
 uniform sampler2D palette : filter_nearest;     // 256 x 2: colour; (emit/4, metal)
-uniform sampler2D tints : filter_nearest;       // 64 x 2: mineral colours; row 1 livery trim
+uniform sampler2D tints : filter_nearest;       // 64 x 4: mineral colours; row 1 livery trim; rows 2, 3 wardrobe
 uniform vec3 sun_dir = vec3(-0.55, -0.6, 0.58); // toward the sun; game axes (+y down)
 uniform vec3 sun_col : source_color = vec3(1.0, 0.945, 0.84);   // #FFF1D6, shared with the planet
 uniform float sun_power = 1.35;
@@ -440,7 +441,11 @@ void fragment() {
 		int li = int(vcol.r * 255.0 + 0.5);
 		int eng = atlas ? li / 64 : 0;         // engine state: 0 running, 1 idle, 2 off
 		if (atlas) li = li % 64;
-		if (atlas && li >= livery_from && (mat == 3 || mat == 4))
+		if (eng == 3) {
+			// no engine: a person, coloured from the wardrobe (wardrobe.gd)
+			if (mat == 3 || mat == 4)
+				albedo = texelFetch(tints, ivec2(li, mat == 4 ? 3 : 2), 0).rgb;
+		} else if (atlas && li >= livery_from && (mat == 3 || mat == 4))
 			albedo = texelFetch(tints, ivec2(li, mat == 4 ? 1 : 0), 0).rgb;
 		// engine glows (engine, engine_rim, engine_hot, engine_ring, engine_halo,
 		// and the faction halo / ring pairs 108..113)

@@ -5,6 +5,7 @@ extends Node2D
 ## art/voxel (godot/assets/voxel/<name>.png + .json).
 
 const SHADER := preload("res://shaders/voxel.gdshader")
+const Wardrobe := preload("res://src/art/wardrobe.gd")
 const VOXEL := 1.5
 const DIR := "res://assets/voxel/"
 const MAX_LIGHTS := 12
@@ -57,11 +58,13 @@ func _init(game = null):
 	material.shader = SHADER
 	material.set_shader_parameter("palette", load(DIR + "palette.png"))
 	# row 0: mineral colours and livery main colours; row 1: livery trim
-	# (the orange2 stripes; a darker shade of row 0 unless set_tint says)
-	tints_img = Image.create(64, 2, false, Image.FORMAT_RGBA8)
+	# (the orange2 stripes; a darker shade of row 0 unless set_tint says);
+	# rows 2 and 3: what people wear and their skin (wardrobe.gd)
+	tints_img = Image.create(64, 4, false, Image.FORMAT_RGBA8)
 	tints_img.fill(Color(0.9, 0.6, 0.2))
 	for i in range(64):
 		tints_img.set_pixel(i, 1, Color(0.9 * 0.74, 0.6 * 0.74, 0.2 * 0.74))
+	Wardrobe.fill(tints_img)
 	if g != null and g.db != null:
 		for i in range(mini(64, g.db.res_count)):
 			tints_img.set_pixel(i, 0, Color(g.db.res(i).color))

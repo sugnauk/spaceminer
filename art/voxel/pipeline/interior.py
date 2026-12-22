@@ -763,27 +763,7 @@ def build_lamp():
 STYLES = {
     "player": dict(boot="gunmetal", shin="white2", thigh="white", belt="gunmetal", torso="white",
                    pack="gunmetal", pad="orange", arm="white", hand="gunmetal", head="helmet"),
-    "keeper": dict(boot="gunmetal2", shin="gunmetal", thigh="gunmetal", belt="orange2", torso="white2",
-                   pack=None, pad=None, arm="white2", hand="ivory", head="headset"),
-    "crew": dict(boot="gunmetal2", shin="steel2", thigh="steel", belt="gunmetal2", torso="steel",
-                 pack=None, pad="steel2", arm="steel", hand="gunmetal2", head="cap"),
 }
-
-
-def _head_human(m, hair="gunmetal2"):
-    KI.round_box(m, -3, -3, 14, 3, 3, 20, "ivory")
-    x, y, z = m._grid()
-    head = m.g == M["ivory"]
-    hairm = head & ((z > 18) | (x < -1) | ((np.abs(y) > 2) & (z > 16.5)) | ((x < 0.5) & (z > 17)))
-    m.g[hairm] = M[hair]
-    # eyes and a cheek line on the +x face
-    for yy in (-1.5, 1.5):
-        i, j = K.idx(m, 2.5, yy)
-        m.g[i, j, 16] = M["dark"]
-    i, j = K.idx(m, 2.5, -0.5)
-    m.g[i, j, 15] = M["ivory2"]
-    i, j = K.idx(m, 2.5, 0.5)
-    m.g[i, j, 15] = M["ivory2"]
 
 
 def build_character(kind, pose, arms=True):
@@ -844,42 +824,6 @@ def build_character(kind, pose, arms=True):
         m.box(-3, -1, 16, -2, 1, 18, "cyan_dim", only_solid=True)
         if climb:
             _climb_legs(m, s, raised_a=(pose == "climb0"))
-    elif kind == "keeper":
-        # overalls: gunmetal bib + orange apron on the front, straps
-        m.box(-2, -3, 7, 2, 3, 10, "gunmetal")
-        m.box(1, -2, 3, 2, 2, 12, "orange")
-        m.box(1, -2, 3, 2, 2, 4, "orange2")
-        m.box(-2, -2, 10, 2, -1, 13, "gunmetal")
-        m.box(-2, 1, 10, 2, 2, 13, "gunmetal")
-        m.box(1, -1, 9, 2, 1, 10, "white")             # apron pocket
-        for yy in ((-4, -3), (3, 4)):
-            m.box(-1, yy[0], 11, 1, yy[1], 13, "white2")
-        _head_human(m, hair="rust2")
-        # headset: band over the top, cyan ear cups, mic boom
-        m.box(-1, -3, 19, 0, 3, 20, "cyan_dim")
-        for yy in ((-4, -3), (3, 4)):
-            m.box(-1, yy[0], 15, 1, yy[1], 18, "cyan")
-        m.box(-1, -3, 18, 0, 3, 19, "cyan_dim", only_solid=True)
-        m.box(1, -4, 15, 3, -3, 16, "gunmetal")
-        K.vox(m, 2.5, -3.5, 15, "cyan")
-    else:  # crew
-        x, y, z = m._grid()
-        torso = (z >= 8) & (z < 13) & (np.abs(y) < 3)
-        m.fill(torso & (np.abs(np.abs(y) - 1.5) < 0.6), "cyan_dim", only_solid=True)
-        m.box(-2, -3, 12, 2, 3, 13, "steel2")
-        for yy in ((-4, -3), (3, 4)):
-            m.box(-1, yy[0], 11, 1, yy[1], 13, s["pad"])
-            m.box(-1, yy[0], 9, 1, yy[1], 10, "cyan_dim", only_solid=True)
-        m.box(-2, -3, 7, 2, 3, 8, "gunmetal2")
-        K.vox(m, 1.5, -2.5, 11, "cyan")
-        _head_human(m, hair="dark")
-        # cap with forward brim
-        m.box(-3, -3, 19, 3, 3, 20, "steel2")
-        x, y, z = m._grid()
-        m.fill((z > 18) & (z < 19) & (m.g != 0), "steel2")
-        m.box(3, -2, 18, 5, 2, 19, "steel2")
-        KI.round_box(m, -3, -3, 19, 3, 3, 20, "steel2", r=0)
-        m.box(-3, -1, 19, 3, 0, 20, "cyan_dim")
     m.extra["facing"] = "+x"
     return m
 
@@ -1128,55 +1072,6 @@ def _repose(src, sz, split, drop=0, shift=None):
             sel = lay != 0
             m.g[:, :, nz][sel] = lay[sel]
     m.extra.update(src.extra)
-    return m
-
-
-def _arm_down(m, side, dz=0, a=0.0, x_sh=0):
-    s = STYLES["keeper"]
-    y0, y1 = (3, 4) if side > 0 else (-4, -3)
-    KI.limb(m, y0, y1, 7 - dz, 12 - dz, a + x_sh, x_sh, 2, s["arm"])
-    bx = int(round(a + x_sh))
-    m.box(bx - 1, y0, 5 - dz, bx + 1, y1, 7 - dz, s["hand"])
-
-
-def _arm_up(m, hx):
-    """-y arm raised high (the side the camera sees), hand at x = hx."""
-    s = STYLES["keeper"]
-    KI.limb(m, -4, -3, 11, 18, 0, hx, 2, s["arm"])
-    bx = int(round(hx))
-    m.box(bx - 1, -4, 18, bx + 1, -3, 21, s["hand"])
-    K.vox(m, bx - 0.5, -3.5, 20, "ivory2")
-
-
-def build_keeper(pose):
-    base = build_character("keeper", "idle", arms=False)
-    if pose == "idle0":
-        m = _repose(base, 20, 99)
-        _arm_down(m, 1)
-        _arm_down(m, -1)
-    elif pose == "idle1":                         # breathe out: torso, head, shoulders down one
-        m = _repose(base, 20, 9, drop=1)
-        _arm_down(m, 1, dz=1, a=-0.5)
-        _arm_down(m, -1, dz=1, a=-0.5)
-    elif pose in ("wave0", "wave1"):
-        m = _repose(base, 21, 99)
-        _arm_down(m, 1)
-        _arm_up(m, -1.5 if pose == "wave0" else 2.5)
-    elif pose == "bow":                           # lean forward, head lowered, hands clasped in front
-        m = _repose(base, 20, 10, drop=2, shift=lambda z: 1 if z < 13 else 2)
-        for (y0, y1) in ((2, 4), (-4, -2)):
-            KI.limb(m, y0, y1, 6, 11, 3, 1, 2, "white2")
-        m.box(2, -2, 5, 4, 2, 7, "ivory")
-    elif pose == "point":                         # -y arm presenting along +x
-        m = _repose(base, 20, 99)
-        _arm_down(m, 1)
-        m.box(-1, -4, 11, 4, -3, 13, "white2")
-        m.box(4, -4, 11, 5, -3, 13, "ivory")
-        m.box(3, -3, 11, 5, -2, 12, "ivory")
-        K.vox(m, 4.5, -3.5, 13, "ivory")
-    else:
-        raise ValueError(pose)
-    m.extra["facing"] = "+x"
     return m
 
 
@@ -1651,8 +1546,6 @@ MODELS = {
     "vx_chr_player_walk1": lambda: build_character("player", "walk1"),
     "vx_chr_player_walk0h": lambda: build_character("player", "walk0h"),
     "vx_chr_player_walk1h": lambda: build_character("player", "walk1h"),
-    "vx_chr_keeper": lambda: build_character("keeper", "idle"),
-    "vx_chr_crew": lambda: build_character("crew", "idle"),
     "vx_int_deck_front": build_deck_front,
     "vx_int_deck_slab": build_deck_slab,
     "vx_int_rail": build_rail,
@@ -1662,12 +1555,6 @@ MODELS = {
     "vx_int_wall_low": build_wall_low,
     "vx_int_wall_low_side": build_wall_low_side,
     "vx_int_mat": build_mat,
-    "vx_chr_keeper_idle0": lambda: build_keeper("idle0"),
-    "vx_chr_keeper_idle1": lambda: build_keeper("idle1"),
-    "vx_chr_keeper_wave0": lambda: build_keeper("wave0"),
-    "vx_chr_keeper_wave1": lambda: build_keeper("wave1"),
-    "vx_chr_keeper_bow": lambda: build_keeper("bow"),
-    "vx_chr_keeper_point": lambda: build_keeper("point"),
     "vx_chr_player_climb0": lambda: build_character("player", "climb0"),
     "vx_chr_player_climb1": lambda: build_character("player", "climb1"),
     "vx_int_platform": build_platform,

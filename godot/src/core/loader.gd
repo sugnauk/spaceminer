@@ -18,7 +18,7 @@ const VX_DIR := "res://assets/voxel/"
 const PLAN := ["vx_ship_", "vx_station", "vx_crusher", "vx_refinery", "vx_drone_", "vx_unit_", "vx_struct_",
 	"vx_cargo", "vx_build_", "vx_hub_", "vx_link_", "vx_rust_", "vx_vharr_", "vx_concord_", "vx_war_",
 	"vx_wreck_", "vx_lm_", "vx_dec_", "vx_mega_"]
-const MODE_ART := {"station_interior": ["vx_int_", "vx_sh_", "vx_chr_", "vx_holo_", "vx_bot_"], "hangar": ["vx_int_", "vx_chr_", "vx_ship_", "vx_bot_"], "ship_aboard": ["vx_int_", "vx_chr_", "vx_ship_", "vx_bot_"]}
+const MODE_ART := {"station_interior": ["vx_int_", "vx_sh_", "vx_chr_", "vx_folk_", "vx_holo_", "vx_bot_"], "hangar": ["vx_int_", "vx_chr_", "vx_folk_", "vx_ship_", "vx_bot_"], "ship_aboard": ["vx_int_", "vx_chr_", "vx_folk_", "vx_ship_", "vx_bot_"]}
 ## Rock images up to this size are cheap (about 2 ms) and are still built on
 ## the spot when a fragment appears; bigger ones always go through the loader.
 const SYNC_ROCK_N := 48
@@ -119,12 +119,12 @@ static func list_sprites() -> Array:
 	return out
 
 func names_with(prefixes: Array) -> Array:
-	var out: Array = []
+	var out := {}
 	for p in prefixes:
 		for n in all_sprites:
-			if n.begins_with(p) and not n in out:
-				out.append(n)
-	return out
+			if n.begins_with(p):
+				out[n] = true
+	return out.keys()
 
 # ------------------------------------------------------------- requests
 

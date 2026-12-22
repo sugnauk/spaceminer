@@ -1,0 +1,14 @@
+{
+ "name": "vx_folk_flannel_kneel",
+ "voxel": 1.5,
+ "w": 24,
+ "h": 16,
+ "pad": 1,
+ "depth": 23,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "facing": "+x",
+ "fine": 0.5,
+ "base": 0
+}
