@@ -4,3 +4,4 @@ bump: patch
 - The EVA dome has the Spacer's helmet's shape, with a wide glass face.
 - The Spacer's life-support pack sits flat on your back instead of floating behind it.
 - Shop platforms no longer cover the feet of whoever stands on them.
+- Townspeople's necks and long hair sit inside their collars instead of over them.

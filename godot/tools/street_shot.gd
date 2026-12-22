@@ -63,6 +63,8 @@ func _process(_dt: float) -> bool:
 		return false
 	if leaving:
 		leaving = g.scenes.in_mode()
+		if leaving:
+			g.scenes.exit({})        # the game's own first scene can open late
 		if not leaving:
 			_enter()
 		return false
