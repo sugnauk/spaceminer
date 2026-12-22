@@ -1,0 +1,23 @@
+{
+ "name": "vx_oruun_skiff",
+ "voxel": 1.5,
+ "w": 94,
+ "h": 70,
+ "pad": 1,
+ "depth": 31,
+ "volume_atlas": true,
+ "anchors": {
+  "engine": [
+   [
+    -30.0,
+    -4.8
+   ],
+   [
+    -30.0,
+    4.8
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.5
+}

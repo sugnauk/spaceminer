@@ -635,7 +635,7 @@ func drop_into(items: Array, k: String, n: int) -> int:
 func at_ship() -> bool:
 	var sc = g.get("scenes")
 	if sc != null and sc.in_mode():
-		return not str(sc.get("mode")) in ["derelict", "warbase"]
+		return not str(sc.get("mode")) in ["derelict", "warbase", "heart"]
 	var ex = g.get("exchange")
 	if ex != null and ex.get("node") != null:
 		return false
@@ -647,7 +647,7 @@ func at_market() -> bool:
 	if ex != null and ex.get("node") != null:
 		return true
 	var sc = g.get("scenes")
-	if sc != null and sc.in_mode() and str(sc.get("mode")) in ["derelict", "warbase"]:
+	if sc != null and sc.in_mode() and str(sc.get("mode")) in ["derelict", "warbase", "heart"]:
 		return false
 	return g.get("merchant") != null and g.merchant.docked()
 

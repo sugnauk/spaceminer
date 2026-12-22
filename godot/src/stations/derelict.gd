@@ -1979,6 +1979,10 @@ func chase(e: Dictionary, to: Vector2, sp: float, dt: float, see := false):
 		e.erase("path")
 		walk_to(e, to, sp, dt)
 		return
+	walk_path(e, to, sp, dt)
+
+## Walk the nav grid's way there.
+func walk_path(e: Dictionary, to: Vector2, sp: float, dt: float):
 	var pth: Array = e.get("path", [])
 	e.path_t = float(e.get("path_t", 0.0)) - dt
 	if pth.is_empty() or float(e.path_t) <= 0.0 or (pth.back() as Vector2).distance_to(to) > 48.0:

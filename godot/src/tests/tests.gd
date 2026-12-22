@@ -44,6 +44,7 @@ func fresh():
 	g.entrances.clear()
 	if g.get("finale") != null:
 		g.finale.clear()
+		g.wfinale.clear()
 		g.comms.clear()
 	if g.get("foeab") != null:
 		g.foeab.rng.seed = 6161  # enemy abilities: opening cooldowns
@@ -91,6 +92,7 @@ const GROUPS := {
 	"station": "res://src/tests/tests_station.gd",
 	"msiege": "res://src/tests/tests_msiege.gd",
 	"war": "res://src/tests/tests_war.gd",
+	"act3": "res://src/tests/tests_act3.gd",
 	# run inside core (test_galaxy_stage6, test_goals); selectable on their own
 	"galaxy": "res://src/tests/tests_galaxy.gd",
 	"goals": "res://src/tests/tests_goals.gd",

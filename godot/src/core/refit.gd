@@ -58,6 +58,7 @@ const PAINTS := [
 	# a story's finale (galaxy/story_finale.gd): `story` is the flag that opens it, free on any hull
 	{"key": "war_anvil", "name": "Red Anvil", "col": "#a3231c", "col2": "#15120f", "brand": "", "kind": "story", "story": "paint_war_anvil", "from": "Taken from Halvard Teague's flagship", "k": 0.0},
 	{"key": "war_relic", "name": "Reliquary Gilt", "col": "#e9e2cf", "col2": "#7a3fe0", "brand": "", "kind": "story", "story": "paint_war_relic", "from": "Taken from the Archivist's flagship", "k": 0.0},
+	{"key": "war_sixth", "name": "Sixth Voice", "col": "#8f6fd0", "col2": "#e8c46a", "brand": "", "kind": "story", "story": "paint_war_sixth", "from": "Given by the Oruun for the sixth ship", "k": 0.0},
 	# war colours: `war` is the rank they need in that faction's war fleet (war_ranks.gd)
 	{"key": "war_concord", "name": "Concord Line", "col": "#24406a", "col2": "#e8dcc0", "brand": "", "kind": "faction", "faction": "concord", "war": 2, "k": 2.0},
 	{"key": "war_rust", "name": "Warband Soot", "col": "#2c2a24", "col2": "#c8642a", "brand": "", "kind": "faction", "faction": "rust", "war": 2, "k": 2.0},

@@ -493,7 +493,7 @@ func rival_of(o: Dictionary) -> String:
 			return "" if str(o.get("foe", "")) in ["pirates", "hunter"] else str(o.get("foe", ""))
 		"plunder", "satheft":
 			return "concord"
-		"supply", "scout", "warbase":
+		"supply", "scout", "warbase", "muster":
 			return str(o.get("foe", ""))
 	return ""    # raiders on a convoy are pirates, who have no standing
 

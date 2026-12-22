@@ -103,11 +103,11 @@ Names are our own. Never reuse Star Citizen names. Tone: grounded, dry.
 
 LINES = ["hail", "forward", "open", "aboard", "vent", "bridge", "phase2", "phase3", "beaten", "destruct"]
 SIDE_LINES = ["brief", "launch", "aboard", "support", "late", "escape", "clear"]
-KINDS = ["jumpers", "convoy", "blockade", "salvage", "land", "talk", "patrol", "plunder", "repair", "satheft", "aboard", "supply", "warbase"]
+KINDS = ["jumpers", "convoy", "blockade", "salvage", "land", "talk", "patrol", "plunder", "repair", "satheft", "aboard", "supply", "warbase", "muster"]
 FOES = ["concord", "rust", "vharr", "pirates", "hunter"]
 SIDES = ("concord", "rust", "vharr")
 MOTHERS = tuple("%s:%s" % (a, b) for a in ("ship", "base") for b in SIDES)
-HELPERS = SIDES + ("customs", "lantern", "marr")
+HELPERS = SIDES + ("customs", "lantern", "marr", "oruun")
 
 STORIES = {
     # Act 1 of the main story. Act 2 reads the flags its decisions leave.
@@ -340,9 +340,10 @@ STORIES = {
 
 
 from content_act2 import ACT2  # noqa: E402
+from content_act3 import ACT3, WAR_LINES  # noqa: E402
 from content_side_stories import SIDE_STORIES  # noqa: E402
 
-for more in (ACT2, SIDE_STORIES):
+for more in (ACT2, ACT3, SIDE_STORIES):
     assert not set(more) & set(STORIES)
     STORIES.update(more)
 
@@ -366,6 +367,7 @@ def validate_stories(people, orgs, contacts, commodities, sites):
     for s in STORIES.values():
         asks = [st["ask"] for st in s["steps"] if "ask" in st]
         flags |= {b["flag"] for b in s["finale"] + [o for a in asks for o in a["options"] + ([a["other"]] if "other" in a else [])]}
+        flags |= {o["flag"] for st in s["steps"] for sp in st.get("stops", []) for o in sp.get("ask", {}).get("options", []) if "flag" in o}
     for k, s in STORIES.items():
         assert s["name"] and s["pitch"], k
         assert s["who"] in people, (k, s["who"])
@@ -385,6 +387,17 @@ def validate_stories(people, orgs, contacts, commodities, sites):
             assert fs["special"] in ("slam", "lance") and len(fs["fleet"]) == 2, k
             assert set(fs["lines"]) == set(LINES) and set(fs["side"]) == set(SIDE_LINES), k
         end = s.get("ending")
+        lw = s.get("lastwar")
+        if lw:
+            assert s["war"] == lw["foe"] and lw["foe"] in SIDES and lw["ally"] in SIDES and lw["at"] in keys, k
+            assert set(lw["lines"]) == set(WAR_LINES) and all(len(ln) == 3 and all(ln) for ln in lw["lines"].values()), k
+            assert set(lw["friends"]) <= set(HELPERS) and lw["captain"] in people and lw["paint"] and lw["title"] and lw["ship"], k
+            assert lw["ask"]["who"] and lw["ask"]["frm"] and lw["ask"]["line"], k
+            for b in s["finale"]:
+                assert b["text"] and set(b["kept"]) <= flags, (k, b["label"])
+                for v in b["kept"].values():
+                    check_outcome(k, {"stand": v})
+        assert not lw or not (fs or end), k
         assert not (fs and end), k
         assert s.get("gate", "") in ("", "guided"), k
         steps = list(s["steps"])
@@ -392,7 +405,7 @@ def validate_stories(people, orgs, contacts, commodities, sites):
             for f, other in st.get("alt", {}).items():
                 assert f in flags, (k, f)
                 steps.append({**st, **other})
-        for st in steps + ([] if fs or end else s["finale"]):
+        for st in steps + ([] if fs or end or lw else s["finale"]):
             assert st["kind"] in KINDS, (k, st["kind"])
             peaceful = st["kind"] in ("salvage", "land", "talk", "aboard")
             assert (st["foe"] == "") if peaceful else st["foe"] in FOES and (st["foe"] != st.get("poster", s["side"]) or st["foe"] == "pirates"), (k, st)
@@ -406,6 +419,11 @@ def validate_stories(people, orgs, contacts, commodities, sites):
             assert st["kind"] not in ("supply", "warbase") or st["mother"] in MOTHERS, (k, st["name"])
             assert st["kind"] != "warbase" or st["job"] == "sabotage" or len(st["hears"]) == 3, (k, st["name"])
             assert not st.get("stops") or st["mother"] in MOTHERS, (k, st["name"])
+            if st["kind"] == "muster":
+                who = [ln[0] for ln in st["lanes"]]
+                assert len(who) == 3 and set(who) <= set(HELPERS) and set(st["came"]) == set(who) == set(st["alone"]), (k, st["name"])
+            if "bring" in st:
+                assert st["bring"][0] in MOTHERS and st["bring"][1] in keys, (k, st["name"])
             for sp in st.get("stops", []):
                 assert sp["key"] and sp["name"] and sp["where"] and sp["lines"] and sp["fl"] in (0, 1) and len(sp["look"]) == 2, (k, sp)
                 assert set(sp.get("lines_if", {})) <= flags, (k, sp["key"])

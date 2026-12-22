@@ -14,6 +14,9 @@ extends RefCounted
 ##            "sabotage" blows up its guns, "listen" copies what its nerves
 ##            say. You go in through a hatch in its tail, where no gun bears.
 ##
+## The last war's own space mission, `muster`, is careers/muster.gd: calls for it
+## are passed on from here.
+##
 ## Job fields: mother (whose harbour, or the war base you go into), mname; foe;
 ## supply: loaded, t, wave; scout: quarry (her id), cands [{si, st}], phase
 ## ("search" | "scan" | "run"), spots [{p, t, done}]; warbase: work.
@@ -70,7 +73,10 @@ func st() -> Dictionary:
 	return g.stores.section(self)
 
 func mine(o: Dictionary) -> bool:
-	return str(o.get("kind", "")) in KINDS
+	return str(o.get("kind", "")) in KINDS or muster(o)
+
+func muster(o: Dictionary) -> bool:
+	return str(o.get("kind", "")) == "muster"
 
 func now() -> float:
 	return float(g.S.get("play_time", 0.0))
@@ -192,6 +198,8 @@ func size(o: Dictionary):
 			o.t = 0.0
 		"scout":
 			o.spots = []
+		"muster":
+			g.muster.size(o)
 
 # -------------------------------------------------------------------- where
 
@@ -199,6 +207,8 @@ func size(o: Dictionary):
 func site(o: Dictionary) -> Vector2:
 	var wi := int(o.planet)
 	match str(o.kind):
+		"muster":
+			return g.muster.site(o)
 		"supply":
 			var p := mouth(o) + BARGE
 			var rg: Dictionary = g.rocks.ring(wi)
@@ -271,6 +281,8 @@ func contract(o: Dictionary, job: String, hears: Array) -> Dictionary:
 
 func step(o: Dictionary, wi: int, pos: Vector2, dt: float):
 	match str(o.kind):
+		"muster":
+			g.muster.step(o, wi, pos, dt)
 		"supply":
 			if int(o.planet) == wi:
 				_supply(o, wi, pos, dt)
@@ -437,6 +449,8 @@ func cleanup(o: Dictionary):
 ## Finished: what it did to the war (economy.complete).
 func done(o: Dictionary):
 	cleanup(o)
+	if muster(o):
+		return
 	if not o.has("story"):
 		st().next["%s|%s" % [o.faction, o.kind]] = now() + REST
 	var who: String = g.conflicts.who(str(o.faction))
@@ -458,6 +472,8 @@ func done(o: Dictionary):
 func target(o: Dictionary) -> Dictionary:
 	var wi := int(o.planet)
 	match str(o.kind):
+		"muster":
+			return g.muster.target(o)
 		"supply":
 			if bool(o.loaded):
 				return {"planet": wi, "p": mouth(o), "label": "DOCK WITH " + str(o.mname).to_upper()}
@@ -479,6 +495,8 @@ func target(o: Dictionary) -> Dictionary:
 
 func progress(o: Dictionary) -> float:
 	match str(o.kind):
+		"muster":
+			return g.muster.progress(o)
 		"supply":
 			if not bool(o.loaded):
 				return 0.4 * float(o.t) / LOAD_T
@@ -491,6 +509,8 @@ func progress(o: Dictionary) -> float:
 
 func steps(o: Dictionary, here: bool, go: String) -> Array:
 	match str(o.kind):
+		"muster":
+			return g.muster.steps(o, here, go)
 		"supply":
 			var ld := bool(o.loaded)
 			return [[go, here or ld], ["Stop beside the supply barge and load the shells", ld], ["Run them in and dock with %s" % str(o.mname), false]]
@@ -511,6 +531,9 @@ func draw_voxel(v, wi: int):
 		if not mine(o):
 			continue
 		match str(o.kind):
+			"muster":
+				if int(o.planet) == wi:
+					g.muster.draw_voxel(v, o)
 			"supply":
 				if int(o.planet) == wi and d.visible(site(o), 300.0):
 					_barge(v, o, site(o))
@@ -555,6 +578,8 @@ func _hatch(v, fac: String, p: Vector2):
 
 func draw(d, o: Dictionary, col: Color, k: float):
 	match str(o.kind):
+		"muster":
+			g.muster.draw(d, o, k)
 		"supply":
 			if bool(o.loaded) or not d.visible(site(o), 300.0):
 				return

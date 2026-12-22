@@ -38,6 +38,7 @@ const PLACES := {
 	"chime": {"zone": -7, "name": "The Great Chime", "sub": "The court and its pool", "r": [22.0, 14.0, 12.0, 11.0], "entry": [28.0, 24.4]},
 }
 const WELCOME := -6
+const HOME := -8
 
 ## Things you can listen to or look at (shop_items.gd kind "oruun").
 const TALK := {
@@ -59,6 +60,21 @@ const TALK := {
 		"It finds the note a rock breaks at and holds it, so ore falls out whole. The makers will not sell one. They lend tools to people they have worked with, and they have not worked with you yet."]},
 	"chorus": {"name": "Chorus projector", "verb": "Look", "model": "vx_or_chorus", "lines": [
 		"Five of these singing together make a shield out of standing waves. It covers everyone nearby, not only the one who carries it. The Oruun share it with friends and never with armies."]},
+	# after the sixth ship (tools/content_act3.py), by how it ended
+	"marune_home": {"name": "Marune", "verb": "Listen", "lines": [
+		"They gave me a room with a door. I open it and close it. You would be surprised how long that stays interesting.",
+		"She is on the ring dock, all lit up. The children are allowed to touch her. She is humming at them. We none of us taught her that.",
+		"All those years I held one note. Do you know what I want to sing now? Anything else. Anything at all."]},
+	"marune_lure": {"name": "Marune", "verb": "Listen", "lines": [
+		"I still hear where her voice should be. It is like a stair that is not there. One learns to step over it.",
+		"The young ones ask what was in her walls. So we are singing it to them, all forty of us, before we forget. We have got as far as the kitchens.",
+		"You did what we asked you to choose, child. Do not carry it for us. We have carried heavier."]},
+	"ilu_home": {"name": "Ilu", "verb": "Listen", "lines": [
+		"That's my grandmother. She says I'm flat. She said it in front of EVERYONE.",
+		"She heard me, you know. On the recording. She said it was the first new thing she had heard since my mother was small."]},
+	"ilu_lure": {"name": "Ilu", "verb": "Listen", "lines": [
+		"Grandmother walked the whole way out holding your sleeve. She says you walk too fast.",
+		"I ring the Chime for the ship every night. Nobody told me to. Now other people come as well."]},
 	"chime": {"name": "The Great Chime", "verb": "Ring it", "lines": [
 		"Cut from the keel of the first ship to arrive. Anyone may ring it once: to say hello, to say goodbye, or because they could not resist."]},
 }
@@ -161,6 +177,7 @@ func build():
 	_court()
 	_workshop()
 	_garden()
+	_homecoming()
 
 ## The mezzanine: homes shoulder to shoulder, two rooms open among them.
 func _street():
@@ -242,6 +259,23 @@ func _court():
 		prop("vx_or_reeds", x, 15.7, Vector2(38, 18))
 		prop("vx_or_reeds_v2", x, 21.9, Vector2(38, 18))
 	sign_over("chime", 28.0, 19.3, 118.0 * room.V, GOLD)
+
+## The singers of the sixth ship, once you have brought them out: Marune and
+## her granddaughter by the court, and more of them round it.
+func _homecoming():
+	if room.g == null or room.g.get("story") == null:
+		return
+	var how := "home" if room.g.story.flag("song_home") else ("lure" if room.g.story.flag("song_lure") else "")
+	if how == "":
+		return
+	keeper(HOME, "singer", "elder", 26.7, 25.7, PI * 0.5, [22.0, 24.6, 12.0, 4.0])
+	keeper(HOME, "kin", "young", 28.2, 25.9, PI * 0.6, [22.0, 24.6, 12.0, 4.0])
+	for i in range(4):
+		keeper(HOME, "singer" if i % 2 == 0 else "kin", ["pale", "orchid", "lilac", "mauve"][i], [23.6, 24.7, 30.9, 32.1][i], [26.4, 25.8, 25.8, 26.4][i], [0.2, 0.6, PI - 0.6, PI - 0.2][i], [22.0, 24.6, 12.0, 4.0])
+	show(HOME, {"kind": "oruun", "key": "marune_" + how}, 26.7, 25.7, 26.6, 26.7)
+	show(HOME, {"kind": "oruun", "key": "ilu_" + how}, 28.2, 25.9, 28.4, 26.9)
+	room.lamp(at(27.4, 27.0))
+	room.glow(at(27.6, 26.2), 130.0, Color(1.0, 0.8, 0.4, 0.22))
 
 ## East terrace: a bench of tuning forks, a resonator, and what they make.
 func _workshop():
