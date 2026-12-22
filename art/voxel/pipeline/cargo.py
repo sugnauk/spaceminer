@@ -31,6 +31,9 @@ vx_int_loader_bot_<lift><step>  the loader robot: forks at 4 heights, tracks
 vx_cb_puff_0..6                 dust thrown out when a crate is set down
 vx_cb_console                   the cargo control console
 vx_cb_floor_cell                a grid cell of the bay floor
+icons                           the crates from straight above, for the cargo
+                                screens (godot/assets/ui/cargo/<kind>_<size>.png
+                                and _tint.png, the part in the goods' colour)
 """
 import math
 import os
@@ -464,6 +467,32 @@ MODELS.update({"vx_cs_ring": field_ring, "vx_cs_tag": tag, "vx_int_loader_bot": 
                "vx_cb_floor_cell": KR.floor_tile(build_floor_cell, seed=706)})
 
 
+def icons():
+    """The cargo screens' crates (ui/crate_grid.gd), lit from the top left."""
+    from PIL import Image
+    out = os.path.join(V.REPO, "godot", "assets", "ui", "cargo")
+    os.makedirs(out, exist_ok=True)
+    tinted = [M[k] for k in ("orange", "orange2", "vein", "crystal")]
+    for kind in KINDS:
+        for size in CELLS:
+            g = MODELS["vx_cb_%s_%s" % (kind, size)]().g
+            solid = g != 0
+            h = np.where(solid.any(2), g.shape[2] - 1 - solid[:, :, ::-1].argmax(2), -1)
+            top = np.take_along_axis(g, np.maximum(h, 0)[..., None], 2)[..., 0]
+            rgb = np.array([V.hex_rgb(V.MATERIALS[i][1]) if i < len(V.MATERIALS) else (230, 230, 230) for i in range(256)], float)[top]
+            rgb[(top == M["orange"]) | (top == M["vein"])] = 215
+            rgb[top == M["orange2"]] = 165
+            rgb[top == M["crystal"]] = 255
+            hh = np.pad(h, 1, mode="edge").astype(float)
+            lit = np.clip(hh[1:-1, 1:-1] - hh[:-2, 1:-1], -3, 3) + np.clip(hh[1:-1, 1:-1] - hh[1:-1, 2:], -3, 3)
+            rgb = np.clip(rgb * (1.0 + 0.11 * lit)[..., None], 0, 255)
+            is_tint = np.isin(top, tinted)
+            for tag, mask in (("", (h >= 0) & ~is_tint), ("_tint", (h >= 0) & is_tint)):
+                a = np.dstack([rgb, np.where(mask, 255, 0)]).astype(np.uint8)
+                Image.fromarray(np.transpose(a, (1, 0, 2))[::-1]).save(os.path.join(out, "%s_%s%s.png" % (kind, size, tag)))
+    print("icons", out)
+
+
 def main():
     args = sys.argv[1:]
     fast = "--fast" in args
@@ -473,6 +502,8 @@ def main():
         m = MODELS[n]()
         man = m.export(n, blend=not fast, preview=not fast)
         print(n, "%dx%dx%d" % (m.sx, m.sy, m.sz), "img", man["w"], man["h"])
+    if not want or "icons" in want:
+        icons()
 
 
 if __name__ == "__main__":

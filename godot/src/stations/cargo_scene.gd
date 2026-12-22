@@ -63,7 +63,7 @@ func cell_p(x: float, y: float) -> Vector2:
 
 ## Where drone i rests: a row of pads in the east aisle by the back wall.
 func home_p(i: int) -> Vector2:
-	return cell_p(g.cbay.BAY_W + 2.5, 1.0 + 1.6 * i)
+	return cell_p(g.cbay.BAY_W + 2.5, 1.0 + 2.0 * i)
 
 ## Where drones meet your ship: the foot of its ramp in the next bay, or
 ## the bay's open east side.

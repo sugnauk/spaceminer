@@ -1348,7 +1348,7 @@ func bot_home(i: int) -> Vector2:
 func pile_p() -> Vector2:
 	if external:
 		return Vector2((W * 0.5 + 4.2) * T, (lobby_y + 1.1) * T)
-	return Vector2(bay_centre(bay).x - 3.6 * T, (BAY_D - 3.5) * T)
+	return Vector2(bay_centre(bay).x - 3.6 * T, (BAY_D - 4.5) * T)
 
 func ramp_top() -> Vector2:
 	return ship.tile(ship.cc, ship.deck + 0.25) if ship != null else board_p()
