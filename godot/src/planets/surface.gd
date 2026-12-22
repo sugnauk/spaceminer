@@ -28,6 +28,7 @@ const Biomes := preload("res://src/planets/biomes.gd")
 const Flora := preload("res://src/planets/flora.gd")
 const Wildlife := preload("res://src/planets/wildlife.gd")
 const Hunting := preload("res://src/planets/hunting.gd")
+const Survey := preload("res://src/planets/survey.gd")
 const Lively := preload("res://src/art/lively.gd")
 const Liquid := preload("res://src/art/liquid.gd")
 const Terrain := preload("res://src/planets/terrain.gd")
@@ -98,6 +99,7 @@ var vehicles: Array = []          # v0.94 fuel trucks and cargo crawlers on the 
 var depth = null                  # cast shadows and what moves: city streets (city_depth.gd), every other site (wild_depth.gd)
 var flora = null                  # what grows here (flora.gd)
 var fauna = null                  # ... and lives here (wildlife.gd)
+var survey = null                 # a field survey's marks (survey.gd)
 var water = null                  # rivers, streams and puddles: what they mirror, who wades in them (art/liquid.gd)
 var keepers: Array = []           # v0.94 shopkeepers behind the city counters
 var night := {}                   # missions play item 7: a night job's flares and sight (night_ops.gd)
@@ -195,6 +197,8 @@ func setup(game, o := {}):
 	water = Liquid.new(self)
 	terrain.liquid = water.mat
 	fauna = Wildlife.new(self)
+	if str(contract.get("type", "")) == "survey":
+		survey = Survey.new(self)
 	if depth != null:
 		vox.view_tan = tan(deg_to_rad(VIEW_DEG))
 		depth.build()
@@ -763,8 +767,10 @@ func generate():
 		n_extra = tier * 2 + maxi(0, tier - 3) * 2     # Veteran and Elite bring a crowd
 	if str(contract.get("type", "")) == "hunt":
 		hostile = false             # the animals have the place to themselves (hunting.gd)
+	if str(contract.get("type", "")) == "survey":
+		hostile = false
 	if contract.has("story_job"):
-		hostile = int(contract.get("beasts", 0)) <= 0
+		hostile = str(contract.type) in ["clear", "bounty", "rescue", "salvage"] and int(contract.get("beasts", 0)) <= 0
 		_story_crew()
 	if hostile:
 		for f in map.foes:
@@ -798,6 +804,8 @@ func generate():
 			objective = {"kind": "clear", "p": map.focus, "done": false, "taken": false}
 		"hunt":
 			objective = {"kind": "hunt", "p": map.focus, "done": false, "taken": false}
+		"survey":
+			objective = {"kind": "survey", "p": map.focus, "done": false, "taken": false}
 		_:
 			objective = {"kind": "none", "p": map.focus, "done": true, "taken": false}
 	# v0.83 your outpost: raiders on the plot are the fight
@@ -810,13 +818,13 @@ func generate():
 			var tk: int = g.outposts.turret_kills(claim_wi)
 			g.notify(("Your turrets took out %d raiders. " % tk if tk > 0 else "") + "Clear the rest off your claim!", Color("#ff6a5a"))
 
-## Neutral people a story puts at the site (story.gd land_contract): a Clan
-## salvage crew round the wreck. They talk; nobody shoots.
+## Neutral people a story puts at the site (story.gd land_contract): the first
+## is crew_who, the rest crew_as. They talk; nobody shoots.
 func _story_crew():
 	var at: Vector2 = map.wreck.p if map.has("wreck") else map.focus
 	for i in range(int(contract.get("crew", 0))):
 		var p := _free_spot(at + Vector2((i - 1) * 46.0, 88.0 + 16.0 * (i % 2)))
-		npcs.append({"p": p, "to": p, "face": -PI * 0.5 + i * 0.6, "walk": 0.0, "wait": 3.0 + i, "moving": false, "model": "vx_chr_rust",
+		npcs.append({"p": p, "to": p, "face": -PI * 0.5 + i * 0.6, "walk": 0.0, "wait": 3.0 + i, "moving": false, "model": str(contract.get("crew_model", "vx_chr_rust")),
 			"zone": Rect2(p - Vector2(30, 14), Vector2(60, 28)), "says": contract.get("crew_says", [])})
 
 ## Capital showroom: the maker's hulls on the display platforms, scaled to
@@ -1418,6 +1426,9 @@ func step_work(dt: float):
 		work = {}
 		return
 	match str(work.kind):
+		"scan":
+			if survey.work(work.ref, dt):
+				work = {}
 		"ore":
 			var o: Dictionary = work.ref
 			var res := int(o.res)
@@ -1508,6 +1519,8 @@ func check_objective():
 			objective.done = left <= 1 and _box_done()
 		"hunt":
 			objective.done = fauna.hunt.check()
+		"survey":
+			objective.done = survey.check()
 	if objective.done:
 		g.audio.play("contract", Vector2.ZERO)
 		if bool(objective.get("raid", false)) and claim_wi >= 0:
@@ -1536,6 +1549,8 @@ func objective_text() -> String:
 			return "Take down %s" % str(contract.get("boss", "the boss"))
 		"hunt":
 			return fauna.hunt.text()
+		"survey":
+			return survey.text()
 		"rescue":
 			return "Walk the survivors back to your ship" if crew.following else "Find the survivors (%s to help them up)" % g.controls.prompt("interact")
 		"salvage":
@@ -1564,6 +1579,10 @@ func update_near():
 	if keep != null and str(keep.kind) in ["sf_ore", "sf_salvage"] and p.distance_to(keep.at) < maxf(46.0, g.sites.kit.tool_reach() + 6.0):
 		near = keep
 		prompt = "Drilling..." if str(keep.kind) == "sf_ore" else "Cutting... %d%%" % int(100.0 * float(keep.ref.t) / cut_time())
+		return
+	if keep != null and str(keep.kind) == "sf_scan" and p.distance_to(keep.ref.p) < survey.reach(keep.ref) + 10.0:
+		near = keep
+		prompt = survey.prompt(keep.ref, true)
 		return
 	if SiteTwist.near(self):
 		return            # a downed pilot (the distress twist)
@@ -1598,7 +1617,7 @@ func update_near():
 	for n in npcs:
 		if n.has("says") and not (n.says as Array).is_empty() and p.distance_to(n.p) < 34.0:
 			near = {"kind": "sf_talk", "n": n, "at": n.p}
-			prompt = g.controls.prompt("interact") + " Talk to the Clan crew"
+			prompt = g.controls.prompt("interact") + " Talk to %s" % str(contract.get("crew_as", "the Clan crew"))
 			return
 	for d in drops:
 		if p.distance_to(d.p) < 32.0 and not (d.items as Array).is_empty():
@@ -1620,6 +1639,11 @@ func update_near():
 			near = {"kind": "sf_salvage", "ref": s, "at": s.p}
 			prompt = g.controls.prompt("interact") + " Cut free: %s" % str(s.label)
 			return
+	var mk: Dictionary = survey.in_reach() if survey != null else {}
+	if not mk.is_empty():
+		near = {"kind": "sf_scan", "ref": mk, "at": mk.p}
+		prompt = survey.prompt(mk, false)
+		return
 	for o in ore_nodes:
 		if int(o.n) > 0 and p.distance_to(o.p) < g.sites.kit.tool_reach():
 			near = {"kind": "sf_ore", "ref": o, "at": o.p}
@@ -1647,7 +1671,11 @@ func interact():
 			contract.said = li + 1
 			near.n.face = (player.p - (near.n.p as Vector2)).angle()
 			near.n.wait = 6.0
-			g.comms.say("Dagny Brack" if li % ls.size() == 0 else "Clan crew", str(site.name), str(ls[li % ls.size()]), g.factions.color("rust"), false, true)
+			var who := str(contract.get("crew_as", "the Clan crew")).trim_prefix("the ").capitalize()
+			g.comms.say(str(contract.get("crew_who", "Dagny Brack")) if li % ls.size() == 0 else who, str(site.name), str(ls[li % ls.size()]), g.factions.color("rust"), false, true)
+		"sf_scan":
+			work = {"kind": "scan", "ref": near.ref, "acc": 0.0}
+			g.audio.play("clamp", Vector2.ZERO)
 		"sf_ship":
 			use_ship()
 		"sf_kiosk":
@@ -1905,6 +1933,8 @@ func draw_room(v):
 		depth.draw(v)
 	flora.draw(v)
 	fauna.draw(v)
+	if survey != null:
+		survey.draw(v)
 	if mech != null:
 		mech.draw(v)
 	for e in enemies:
@@ -2075,6 +2105,8 @@ func draw_fx():
 			fx_node.draw_rect(Rect2(top, Vector2(20.0 * float(e.hp) / float(e.max_hp), 2.5)), Color(1.0, 0.3, 0.2))
 	if fauna.hunt != null:
 		fauna.hunt.bars(fx_node, vt)
+	if survey != null:
+		survey.draw_fx(fx_node, vt)
 	# the pad ring under your ship's ramp, so you can always find the way home
 	var rl := Vector2(0, -ground_lift(ramp_p) * vt)
 	fx_node.draw_arc(ramp_p + rl, 16.0 + sin(t * 3.0) * 1.5, 0.0, TAU, 40, Color(0.45, 0.9, 1.0, 0.55), 1.2)
