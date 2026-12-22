@@ -2,6 +2,14 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.221.0 (2026-12-22)
+
+- The barber is now a character screen: sit in the chair and change your hair, beard, brows, face, eyes, scars, extras and colours on a big view of yourself.
+- Armour comes first on that screen: see every set on you before you buy it, or mix helmets, cores, legs and packs, with what each does to your health, armour and speed.
+- New looks: 17 hair styles, six faces, beards, brows, eye colours, marks and extras, plus redrawn jackets, coats and hoodies, seven new tops, trousers and hats.
+- The clothes shop has real racks to browse, fitting rooms and dressed mannequins; racks open the same try-on screen.
+- Food places serve everything at one glass counter with the kitchen working behind it. City shops match.
+
 ## v0.220.0 (2026-12-22)
 
 - Two new story chains that end aboard an enemy flagship: The Red Anvil (hunt Warmaster Teague for Admiral Holt) and The Reliquary (settle accounts with Archivist Sorrel for High Banner Vosk, after The Cold Forges).
