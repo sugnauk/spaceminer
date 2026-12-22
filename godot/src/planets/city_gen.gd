@@ -1,7 +1,8 @@
 extends RefCounted
-## Cyberpunk capital cities (v0.94): every capital (src/planets/capitals.gd)
-## is three separate maps joined by a mag-train, all on neon-lit metal deck
-## (terrain_gen.gdshader `deck`) under a wall of megatowers:
+## The districts of the capital cities (v0.94, capitals.gd), all on neon-lit
+## metal deck (terrain_gen.gdshader `deck`) under a wall of megatowers. Each is
+## laid out here on its own ground; city_form.gd joins the three into one
+## walkable city with a shape that fits its world:
 ##
 ##   * port     the spaceport, where you land: a bigger map (PORT_W x PORT_H)
 ##              with a grand terminal hall (departures board, tower desk,
@@ -18,7 +19,7 @@ extends RefCounted
 ##
 ## Each district has a mag-train platform along the back; its kiosks
 ## (sf_train, "to") ride to the other two (surface.gd _ride). The district is
-## site.district (default "port"); surface.gd sets it from the scene's opts.
+## site.district; site.joined marks one built as part of the whole city.
 ## Static, called from surface_gen.gd with the map being built.
 
 const Gen := preload("res://src/planets/surface_gen.gd")
@@ -225,7 +226,8 @@ static func content(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator)
 			_market(m, site, rng)
 		"show":
 			_show(m, site, rng)
-	Depth.undercity(m, rng)
+	if not m.joined:
+		Depth.undercity(m, rng)
 	_dress_walls(m, rng)
 	_fill(m, rng)
 	m.focus_city = true
@@ -254,7 +256,7 @@ static func _skyline(m: Dictionary, rng: RandomNumberGenerator):
 		_prop(m, tw, Vector2(x * T, rng.randf_range(5.6, 7.6) * T), rng.randf_range(0.9, 1.15), Vector2(64, 40))
 		x += rng.randf_range(3.2, 4.4)
 	_prop(m, "vx_city_arcology", Vector2(mid * T, 6.6 * T), 1.0, Vector2(110, 60))
-	var y := 14.0
+	var y := 14.0 if not m.joined else INF       # in the whole city housing stands there (city_form.gd)
 	while y < float(H) - 14.0:
 		for sx in [1.2, float(W) - 1.2]:
 			_prop(m, TOWERS[rng.randi() % TOWERS.size()], Vector2(sx * T, y * T), rng.randf_range(0.8, 1.0), Vector2(48, 40))
@@ -272,8 +274,9 @@ static func _platform(m: Dictionary, site: Dictionary):
 		x += 4.0
 	m.solids.append(Rect2(0, 9.0 * T, float(W) * T, 2.7 * T))
 	m.train = {"p": Vector2(float(W / 2) * T, ry - 2.0), "home": true}
-	_prop(m, "vx_city_train", Vector2(float(W / 2) * T - 92.0, ry - 2.0), 1.0)
-	_prop(m, "vx_city_train", Vector2(float(W / 2) * T + 92.0, ry - 2.0), 1.0)
+	if not m.joined:                  # the whole city's trains run (surface.gd _trains_draw)
+		_prop(m, "vx_city_train", Vector2(float(W / 2) * T - 92.0, ry - 2.0), 1.0)
+		_prop(m, "vx_city_train", Vector2(float(W / 2) * T + 92.0, ry - 2.0), 1.0)
 	for sx in [-7.0, 7.0]:
 		_prop(m, "vx_city_canopy", Vector2((float(W / 2) + sx) * T, 13.0 * T), 1.0)
 	for i in range(int(pr.size.x / 2)):
@@ -597,7 +600,8 @@ static func _market(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator)
 	var bank := float(rv.position.y) * T
 	m.solids.append(Rect2(0, bank, float(jt.position.x) * T, float(rv.size.y) * T))
 	m.solids.append(Rect2(float(jt.end.x) * T, bank, float(W - jt.end.x) * T, float(rv.size.y) * T))
-	m.solids.append(Rect2(float(jt.position.x) * T, float(jt.end.y) * T, float(jt.size.x) * T, float(rv.end.y - jt.end.y) * T))
+	if not m.joined:
+		m.solids.append(Rect2(float(jt.position.x) * T, float(jt.end.y) * T, float(jt.size.x) * T, float(rv.end.y - jt.end.y) * T))
 	var x := 1
 	while x < W - 1:
 		var on_jetty: bool = x >= jt.position.x and x < jt.end.x
@@ -605,12 +609,14 @@ static func _market(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator)
 			_prop(m, "vx_city_rail_y", Vector2((float(x) + 0.5) * T, bank - 3.0), 1.5)
 		x += 1
 	for k in range(jt.size.x):
+		if m.joined and k >= 6 and k < 10:
+			continue                 # the bridge to the far bank (city_form.gd)
 		_prop(m, "vx_city_rail_y", Vector2((float(jt.position.x + k) + 0.5) * T, float(jt.end.y) * T - 3.0), 1.5)
 	for k2 in range(jt.size.y):
 		for ex in [float(jt.position.x), float(jt.end.x)]:
 			_prop(m, "vx_city_rail_y_side", Vector2(ex * T, (float(jt.position.y + k2) + 0.5) * T), 1.5)
 	var jc := Vector2(jt.get_center()) * T
-	_prop(m, "vx_city_monument", jc + Vector2(0, -0.6 * T), 0.8, Vector2(36, 28))
+	_prop(m, "vx_city_monument", jc + Vector2(-5.0 * T if m.joined else 0.0, -0.6 * T), 0.8, Vector2(36, 28))
 	m.lamps.append(jc)
 	for bx in [-5.0, 5.0]:
 		_prop(m, "vx_city_bench", jc + Vector2(bx * T, 0.6 * T), 1.0, Vector2(40, 10))

@@ -402,7 +402,7 @@ void fragment() {
 			else if (mat == 38) mat = tone == 1 ? 35 : 38;       // metal
 			else mat = 33 + tone;
 		} else mat = 33 + int(mod(floor(hz / 3.0) + hash(vec2(c)) * 2.0, 4.0));
-	} else if (side && facade == 1 && hz < h - 1.0) {
+	} else if (side && facade == 1 && hz < h - 1.0 && (mat < strata_lo || mat > strata_hi)) {
 		float dz = h - hz;
 		float gx = float(c.x + tex_origin.x + c.y + tex_origin.y);
 		float seg = floor(gx / 52.0);

@@ -21,6 +21,7 @@ const Gen := preload("res://src/planets/surface_gen.gd")
 const NightOps := preload("res://src/planets/night_ops.gd")
 const Dropships := preload("res://src/planets/dropships.gd")
 const CityGen := preload("res://src/planets/city_gen.gd")
+const CityForm := preload("res://src/planets/city_form.gd")
 const CityDepth := preload("res://src/planets/city_depth.gd")
 const WildDepth := preload("res://src/planets/wild_depth.gd")
 const Biomes := preload("res://src/planets/biomes.gd")
@@ -109,9 +110,10 @@ func setup(game, o := {}):
 		site = g.sites.all()[0]
 	var gsite := site
 	if str(site.get("kind", "")) == "city":
-		# v0.94: a capital is three maps joined by the mag-train (city_gen.gd)
+		# a capital is one city (city_form.gd); dev tools can ask for one district alone
 		gsite = site.duplicate()
-		gsite.district = district_for(o)
+		if bool(o.get("alone", false)):
+			gsite.district = district_for(o)
 	map = Gen.generate(gsite)
 	map.seed = int(site.seed)
 	nofire = str(site.get("law", "")) == "nofire"
@@ -182,9 +184,11 @@ func setup(game, o := {}):
 	if str(map.kind) == "city" or bool(map.get("shops", false)):
 		for sc in range(ShopItems.SECTORS.size()):
 			vox.set_tint(Gen.sector_slot(sc), ShopItems.SECTORS[sc].livery)
-	if str(map.get("district", "")) == "show":
+	if str(map.get("district", "")) == "show" or bool(map.get("whole", false)):
 		vox.material.set_shader_parameter("livery_from", int(PAINT_SLOTS[0]))
 	generate()
+	if bool(map.get("whole", false)):
+		_file_props()
 	flora.build()
 	water = Liquid.new(self)
 	terrain.liquid = water.mat
@@ -289,7 +293,7 @@ func _traffic_setup():
 	traffic = []
 	vehicles = []
 	keepers = (map.get("keepers", []) as Array).duplicate()
-	if str(map.get("kind", "")) != "city" or str(map.get("district", "")) != "port":
+	if str(map.get("kind", "")) != "city" or (map.pads as Array).is_empty():
 		return
 	var small: Array = []
 	var big: Array = []
@@ -319,7 +323,14 @@ func _traffic_setup():
 			_traffic_park(tr, true)
 		traffic.append(tr)
 	var models := ["vx_city_fueltruck", "vx_city_crawler"]
-	for li in range((map.get("lanes", []) as Array).size()):
+	var cars := ["vx_cd_car", "vx_cd_car_v2", "vx_cd_car_v3"]
+	for rd in map.get("roads", []):
+		var n := 2 if bool(rd.trucks) else 9          # the taxiways' trucks, the south street's cars
+		for k in range(n):
+			var dir := 1.0 if k % 2 == 0 else -1.0
+			vehicles.append({"model": models[k % 2] if bool(rd.trucks) else cars[k % 3], "p": Vector2(rng.randf_range(float(rd.x0), float(rd.x1)), float(rd.y) + dir * (10.0 if bool(rd.trucks) else 16.0)),
+				"dir": dir, "speed": rng.randf_range(38.0, 62.0) * (1.0 if bool(rd.trucks) else 2.0), "x0": rd.x0, "x1": rd.x1, "wait": 0.0})
+	for li in range((map.get("lanes", []) as Array).size() if not bool(map.get("whole", false)) else 0):
 		for k in range(2):
 			var dir := 1.0 if (li + k) % 2 == 0 else -1.0
 			vehicles.append({"model": models[(li + k) % 2], "p": Vector2(rng.randf_range(10.0, 140.0) * T, float(map.lanes[li]) + (k * 2 - 1) * 10.0),
@@ -426,7 +437,19 @@ static func district_for(o: Dictionary) -> String:
 
 ## v0.94: ride the mag-train to another district of this capital.
 func _ride(to: String):
-	if leaving or g.scenes.busy():
+	if leaving or g.scenes.busy() or not ride.is_empty():
+		return
+	if map.has("stops"):
+		# one city: the train carries you along its line, no loading
+		var a: Vector2 = map.stops[CityForm.area_at(map, player.p).d]
+		var b: Vector2 = map.stops[to]
+		g.audio.play("launch", Vector2.ZERO)
+		ride = {"from": a, "to": b, "d": to, "t": 0.0, "dur": clampf(a.distance_to(b) / RIDE_SPEED, 3.0, 8.0)}
+		near = null
+		if g.smoke or bool(g.settings.get("motion", false)):
+			_ride_step(99.0)
+		else:
+			g.notify("Mag-train to the %s" % str(CityGen.NAMES.get(to, "")), Color("#7fe0ff"))
 		return
 	var o := opts.duplicate()
 	o.district = to
@@ -438,6 +461,43 @@ func _ride(to: String):
 		g.sites.stow()
 	g.audio.play("tick", Vector2.ZERO)
 	leaving = g.scenes.switch("surface", o)
+
+## The ride: you're aboard, the camera follows the train; use or Esc hurries it.
+const RIDE_SPEED := 1000.0        # world units a second
+var ride := {}                    # {from, to, d, t, dur}
+
+func _ride_x() -> float:
+	return lerpf(ride.from.x, ride.to.x, smoothstep(0.0, 1.0, clampf(float(ride.t) / float(ride.dur), 0.0, 1.0)))
+
+func _ride_step(dt: float):
+	ride.t = float(ride.t) + dt * (3.0 if Input.is_action_pressed("interact") and float(ride.t) > 0.6 else 1.0)
+	player.p = Vector2(_ride_x(), ride.to.y)
+	player.moving = false
+	if float(ride.t) < float(ride.dur):
+		return
+	player.p = _free_spot(ride.to)
+	player.face = PI * 0.5
+	opts.district = ride.d
+	ride = {}
+	g.audio.play("clamp", Vector2.ZERO)
+
+## The trains: one at each platform, or the one you're riding.
+const TRAIN_Y := 10.4 * 24.0 - 2.0
+
+func _trains_draw(v):
+	var at: Array = [_ride_x()] if not ride.is_empty() else (map.stops as Dictionary).values().map(func(p): return p.x)
+	for x in at:
+		for dx in [-92.0, 92.0]:
+			var p := Vector2(x + dx, TRAIN_Y)
+			if visible_at(p, 200.0):
+				v.put("vx_city_train", p, 0.0, 1.0, Color(0, 0, 0, 1), ground_lift(p), p.y)
+		if not ride.is_empty():
+			var ahead := signf(ride.to.x - ride.from.x) * 200.0
+			v.add_light(Vector2(x + ahead, TRAIN_Y), ground_lift(Vector2(x, TRAIN_Y)) + 24.0, 170.0, Color(0.8, 0.95, 1.0), 1.4)
+
+## The district you're in, in a capital: port, market or show ("" elsewhere).
+func district_now() -> String:
+	return str(CityForm.area_at(map, player.p).get("d", "")) if map.has("areas") else str(map.get("district", "") if str(map.kind) == "city" else "")
 
 ## Light and sky per body: Terra under a high morning sun, Selka in hard
 ## airless light with black shadows and Terra overhead.
@@ -469,7 +529,7 @@ func site_look() -> Dictionary:
 const CITY_POOLS := [Color(0.55, 0.9, 1.0), Color(1.0, 0.7, 0.42), Color(1.0, 0.4, 0.85), Color(1.0, 0.7, 0.42)]
 
 func city_light():
-	var lm := InteriorLight.Map.new(Rect2(0, 0, Gen.W * Gen.T, Gen.H * Gen.T), 10.0)
+	var lm := InteriorLight.Map.new(Rect2(0, 0, Gen.W * Gen.T, Gen.H * Gen.T), 10.0 if not bool(map.get("whole", false)) else 18.0)
 	var i := 0
 	for l in map.lamps:
 		var h := absi(int(l.x * 7.0 + l.y * 13.0) / 24) + i
@@ -676,6 +736,10 @@ func generate():
 	player.p = ramp_p + Vector2(18, 10)
 	if (map.pads as Array).is_empty() and map.has("train_p"):
 		player.p = map.train_p
+	elif map.has("stops"):
+		var to := district_for(opts)
+		if to != "port" or str(opts.get("spot", "")) == "train":
+			player.p = map.stops[to]
 	_traffic_setup()
 	# who's here: the site's own trouble, more of it for a contract
 	var tier := tier_n()
@@ -960,7 +1024,7 @@ func _dev_spot(spot: String):
 				p = Vector2(map.promenade.get_center()) * T + Vector2(10.0 * T, 0)
 		"train":
 			if map.has("train_p"):
-				p = map.train_p
+				p = map.train_p if not map.has("stops") else map.stops[district_for(opts)]
 		"park":
 			if map.has("park"):
 				p = Vector2(map.park.get_center()) * T + Vector2(0, 7.0 * T)
@@ -1051,7 +1115,9 @@ func _process(dt: float):
 	if pfly != null:
 		pfly.step(dt)             # aboard and flying in or out: the site holds still
 	if pfly == null and not dead and not leaving and not busy and modal == null:
-		if driving():
+		if not ride.is_empty():
+			_ride_step(dt)
+		elif driving():
 			rover.drive(dt)
 		else:
 			step_player(dt)
@@ -1086,6 +1152,8 @@ func _process(dt: float):
 	var focus: Vector2 = player.p - Vector2(0, (GUN_H + ground_lift(player.p)) * vt) + (aim * 70.0 if player.aim else aim * 24.0)
 	if pfly != null:
 		focus = pfly.focus()
+	elif not ride.is_empty():
+		focus = player.p + Vector2(0, 60.0)
 	cam = cam.lerp(focus, minf(1.0, dt * 6.0)) if dt > 0.0 else focus
 	world.scale = Vector2(zoom, zoom * sy) * (pfly.zoom_k() if pfly != null else 1.0)
 	var half := vs / world.scale * 0.5
@@ -1127,8 +1195,11 @@ func mouse_room() -> Vector2:
 
 ## Townsfolk and security wander the plaza.
 func step_npcs(dt: float):
+	var whole := bool(map.get("whole", false))
 	for n in npcs:
 		n.moving = false
+		if whole and absf(n.p.x - player.p.x) > 1100.0:
+			continue                    # across the city, out of sight
 		n.wait = float(n.wait) - dt
 		if float(n.wait) <= 0.0:
 			n.to = map.focus + Vector2(rng.randf_range(-20, 20) * T, rng.randf_range(-6, 4) * T)
@@ -1678,7 +1749,7 @@ func draw_room(v):
 	Dropships.draw(self, v)
 	SiteTwist.draw(self, v)
 	var still: bool = g.settings.get("motion", false)      # reduced motion
-	for pr in props:
+	for pr in _props_near():
 		var p: Vector2 = pr[1]
 		if visible_at(p, 140.0):
 			var fl := 0.0
@@ -1735,6 +1806,8 @@ func draw_room(v):
 		Gear.draw(v, ship_model, c0, -PI * 0.5, ship_k, 1.0, 0.0, ground_lift(c0), c0.y + ship_len * 0.45, paint)
 		v.add_light(ramp_p, ground_lift(ramp_p) + 12.0, 70.0, Color(0.5, 0.9, 1.0), 0.8)
 	_traffic_draw(v)
+	if map.has("stops"):
+		_trains_draw(v)
 	if depth != null:
 		depth.draw(v)
 	flora.draw(v)
@@ -1767,7 +1840,7 @@ func draw_room(v):
 	for a in allies:
 		if visible_at(a.p, 30.0):
 			acts.person(v, a, ground_lift(a.p), a.p.y + 0.1)
-	if not dead and not driving() and pfly == null:
+	if not dead and not driving() and pfly == null and ride.is_empty():
 		var pose := player_pose()
 		var lift := ground_lift(player.p) + player_bob(pose)
 		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, player.p.y + 0.1, pose)
@@ -1784,6 +1857,58 @@ func draw_room(v):
 		if nb < 6 and visible_at(b.p, 20.0):
 			v.add_light(b.p, GUN_H + ground_lift(b.p), 40.0, b.col, 0.8)
 			nb += 1
+
+## A whole city has thousands of props and solids: both are filed by cell, so
+## a frame and a footstep only look at what is near. Solids come and go (ships
+## on the pads): the file is made again when their number changes.
+const CELL := 384.0
+var prop_cells := {}
+var solid_cells := {}
+var solid_n := -1
+
+func _file_props():
+	prop_cells = {}
+	for pr in props:
+		var p: Vector2 = pr[1]
+		prop_cells.get_or_add(Vector2i(floori(p.x / CELL), floori(p.y / CELL)), []).append(pr)
+
+func _props_near() -> Array:
+	if prop_cells.is_empty():
+		return props
+	var out: Array = []
+	var a := ((view_rect.position - Vector2(160, 160)) / CELL).floor()
+	var b := ((view_rect.end + Vector2(160, 160)) / CELL).floor()
+	for y in range(int(a.y), int(b.y) + 1):
+		for x in range(int(a.x), int(b.x) + 1):
+			out.append_array(prop_cells.get(Vector2i(x, y), []))
+	return out
+
+func _solids_near(p: Vector2) -> Array:
+	if not bool(map.get("whole", false)):
+		return solids
+	if solid_n != solids.size():
+		solid_n = solids.size()
+		solid_cells = {}
+		for s: Rect2 in solids:
+			if s.size.x > CELL * 12.0:          # the rail: a band across the map
+				solid_cells.get_or_add("wide", []).append(s)
+				continue
+			for y in range(floori((s.position.y - 16.0) / CELL), floori((s.end.y + 16.0) / CELL) + 1):
+				for x in range(floori((s.position.x - 16.0) / CELL), floori((s.end.x + 16.0) / CELL) + 1):
+					solid_cells.get_or_add(Vector2i(x, y), []).append(s)
+	return solid_cells.get(Vector2i(floori(p.x / CELL), floori(p.y / CELL)), []) + solid_cells.get("wide", [])
+
+func blocked(p: Vector2, r: float) -> bool:
+	if not bool(map.get("whole", false)):
+		return super.blocked(p, r)
+	for d in [Vector2(r, 0), Vector2(-r, 0), Vector2(0, r * 0.6), Vector2(0, -r * 0.6)]:
+		if not floor_at(p + d):
+			return true
+	var box := Rect2(p - Vector2(r, r * 0.6), Vector2(r * 2.0, r * 1.2))
+	for s: Rect2 in _solids_near(p):
+		if s.intersects(box):
+			return true
+	return false
 
 ## Soft contact shadows under everything that stands on the ground (people,
 ## props, your ship): grounding the voxels in the terrain.

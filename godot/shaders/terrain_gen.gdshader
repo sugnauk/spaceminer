@@ -49,6 +49,9 @@ uniform int m_out = 33;               // bare rock on top of an outcrop
 uniform int deck = 0;
 // v0.94 market canyon: each level its own floor (1 = on)
 uniform int tiers = 0;
+// ... what runs in its river (liquid.gdshaderinc kind), and what grows in the
+// open country round it (surface 10): 1 = the ground of the planet's biome
+uniform int river_liq = 1;
 
 // liquids are materials 224..233 (liquid.gdshaderinc)
 const int LIQ = 224;
@@ -98,15 +101,16 @@ float level_at(vec2 gt, out float surf) {
 		return lv + smoothstep(0.05, 0.95, k);
 	}
 	if (surf > 1.5 && surf < 3.5) return lv;          // pads and plazas keep square edges
-	if (surf > 7.5) return lv;                        // so do trenches and footings
-	if (deck == 1) return lv;                         // the city's terraces are straight walls
+	if (surf > 7.5 && surf < 9.5) return lv;          // so do trenches and footings
+	if (deck == 1 && surf < 9.5) return lv;           // the city's terraces are straight walls
 	// organic terrace outlines: look the level up at a warped position
 	vec2 w = vec2(fbm(gt * 0.045 + 3.1), fbm(gt * 0.045 + 11.7)) - 0.5;
 	ivec2 t1 = ivec2(floor((gt + w * 9.0) / tt));
 	vec4 d1 = tile_at(t1);
 	if (d1.g > 0.002) return lv;                      // never warp into a ramp
 	float s1 = floor(d1.b * 255.0 + 0.5);
-	if ((s1 > 1.5 && s1 < 3.5) || s1 > 7.5) return lv;
+	if ((s1 > 1.5 && s1 < 3.5) || (s1 > 7.5 && s1 < 9.5)) return lv;
+	if (deck == 1 && s1 < 9.5) return lv;             // nor into the city from the country
 	return floor(d1.r * 255.0 + 0.5);
 }
 
@@ -162,7 +166,8 @@ float craters(vec2 gt, out float rimk) {
 
 float surf_relief(vec2 gt, float surf, out float rimk) {
 	rimk = 0.0;
-	if (deck == 1 || (surf > 1.5 && surf < 3.5) || surf > 7.5) return 0.0;     // city deck, pad, plaza, trench, footing
+	if (surf > 9.5) surf = 0.0;
+	else if (deck == 1 || (surf > 1.5 && surf < 3.5) || surf > 7.5) return 0.0;     // city deck, pad, plaza, trench, footing
 	float n = fbm(gt * 0.06);
 	if (biome == 1) {
 		float r = (n - 0.5) * 3.0 + (fbm(gt * 0.2) - 0.5) * 1.2;
@@ -238,6 +243,9 @@ void fragment() {
 	bool cut = gt.y < skyline * (0.2 + 1.6 * fbm(vec2(gt.x * 0.009, 3.7))) || gt.y < 0.0;
 	float surf;
 	float lv = level_at(gt, surf);
+	bool wild = surf > 9.5;
+	bool city = deck == 1 && !wild;
+	if (wild) surf = 0.0;
 	float rimk;
 	float rel = surf_relief(gt, surf, rimk);
 	float h = base_h + lv * level_h + rel;
@@ -255,7 +263,7 @@ void fragment() {
 	float n2 = fbm(gt * 0.08 + 21.0);
 	float hs = h21(gt);
 	int mat;
-	if (deck == 1 && !(surf > 1.5 && surf < 2.5)) {
+	if (city && !(surf > 1.5 && surf < 2.5)) {
 		// deck plates two tiles square, alternating tones, dark seams; a
 		// glowing cyan line every six tiles; plazas in finer slabs with
 		// their own lines; paths a darker lane with an amber centre dash;
@@ -294,7 +302,7 @@ void fragment() {
 			// the canyon river: dark water sunk below the deck, a steel lip
 			// along each bank (its ripples and neon: liquid.gdshader)
 			h = max(base_h + lv * level_h - 9.0, 1.0);
-			mat = LIQ + 1;
+			mat = LIQ + river_liq;
 			float sa; float sb;
 			level_at(gt + vec2(0.0, -3.0), sa);
 			level_at(gt + vec2(0.0, 3.0), sb);
@@ -451,7 +459,7 @@ void fragment() {
 		float stain = fbm(gt * 0.05 + 61.0);
 		bool worn = vnoise(gt * 0.22 + 8.0) * 0.6 + hs * 0.4 > 0.74;
 		mat = seam || h21(floor(gt / 32.0) + 23.0) > 0.8 || stain > 0.64 ? m_conc2 : m_conc;
-		if (deck == 0 && stain > 0.73) mat = m_basalt;
+		if (!city && stain > 0.73) mat = m_basalt;
 		h += 1.0 + (seam ? -0.4 : 0.0);
 		if (pr.z > pr.x) {
 			vec2 c = (pr.xy + pr.zw) * 0.5;
@@ -466,10 +474,10 @@ void fragment() {
 				vec2 ld = fract((gt - pr.xy) / 24.0);
 				if (edge > 2.5 && edge < 5.5 && (abs(ld.x - 0.5) < 0.07 || abs(ld.y - 0.5) < 0.07) && (d.x > hs2.x - 6.0 || d.y > hs2.y - 6.0)) { mat = m_lamp; h += 0.6; }
 			} else if (abs(r - 0.62) < 0.035) {
-				if (deck == 1 || !worn) mat = m_paint;
-			} else if (deck == 0 && (digit(pn, (gt - vec2(pr.x + 16.0, pr.w - 46.0)) / 6.0) || digit(pn, (gt - vec2(pr.z - 34.0, pr.y + 16.0)) / 6.0))) {
+				if (city || !worn) mat = m_paint;
+			} else if (!city && (digit(pn, (gt - vec2(pr.x + 16.0, pr.w - 46.0)) / 6.0) || digit(pn, (gt - vec2(pr.z - 34.0, pr.y + 16.0)) / 6.0))) {
 				if (!worn) mat = m_paint;
-			} else if (deck == 0 && r < 0.5 && r + (fbm(gt * 0.07 + 13.0) - 0.5) * 0.9 + (hs - 0.5) * 0.12 < 0.27) {
+			} else if (!city && r < 0.5 && r + (fbm(gt * 0.07 + 13.0) - 0.5) * 0.9 + (hs - 0.5) * 0.12 < 0.27) {
 				// engines have burnt the middle black
 				mat = r + (hs - 0.5) * 0.3 < 0.16 ? m_scorch : m_basalt;
 			} else if ((d.x < 2.6 && d.y < hs2.y * 0.3) || (d.y < 2.6 && d.x < hs2.x * 0.3)) {
@@ -562,7 +570,7 @@ void fragment() {
 	}
 	// the ground beside a landing pad: a broken concrete kerb, then gravel and
 	// scoured earth where the engines blow, fraying out into the wild ground
-	if (deck == 0 && (surf < 1.5 || surf > 3.5) && !foot && !brink) {
+	if (!city && (surf < 1.5 || surf > 3.5) && !foot && !brink) {
 		float pd = pad_dist(gt);
 		if (pd < 64.0) {
 			float fr = (fbm(gt * 0.05 + 33.0) - 0.5) * 46.0 + (vnoise(gt * 0.35) - 0.5) * 8.0;
@@ -584,7 +592,7 @@ void fragment() {
 			}
 		}
 	}
-	if (deck == 0 && surf > 7.5) {
+	if (!city && surf > 7.5) {
 		// a working site (claim_depth.gd): a service trench under a grate
 		// with a pipe and a cable run in it, or a poured footing a step up
 		float in_d = 16.0;

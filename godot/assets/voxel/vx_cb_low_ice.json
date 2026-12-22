@@ -1,0 +1,11 @@
+{
+ "name": "vx_cb_low_ice",
+ "voxel": 1.5,
+ "w": 66,
+ "h": 36,
+ "pad": 1,
+ "depth": 40,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}
