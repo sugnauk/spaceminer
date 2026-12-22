@@ -142,6 +142,27 @@ float height_at(vec2 gt) {
 	return base_h + lv * level_h + surf_relief(gt, surf, rimk);
 }
 
+// distance (design units) from a point outside the marked pads to the nearest
+float pad_dist(vec2 gt) {
+	float best = 1e6;
+	for (int i = 0; i < 16; i++) {
+		if (i >= pad_n) break;
+		vec4 q = pads[i] * float(tile_tx);
+		if (q.z <= q.x) continue;
+		vec2 d = max(max(q.xy - gt, gt - q.zw), vec2(0.0));
+		best = min(best, length(d));
+	}
+	return best;
+}
+
+// a pad's painted number: 3 x 5 digits, one cell per unit of p
+bool digit(int n, vec2 p) {
+	int rows[10] = int[](31599, 11415, 29671, 29647, 23497, 31183, 31215, 29257, 31727, 31695);
+	if (p.x < 0.0 || p.y < 0.0 || p.x >= 3.0 || p.y >= 5.0) return false;
+	int bit = 14 - (int(p.y) * 3 + int(p.x));
+	return ((rows[clamp(n, 0, 9)] >> bit) & 1) == 1;
+}
+
 void fragment() {
 	// design units: all shapes below are authored at 16 units per tile; the
 	// texel grid is res times finer, so every form is sampled in HD
@@ -317,14 +338,19 @@ void fragment() {
 		// landing pad: a raised slab with a hazard-striped edge, amber edge
 		// lamps, a painted ring and centre cross, poured in big slabs
 		vec4 pr = vec4(0.0);
+		int pn = 0;
 		for (int i = 0; i < 16; i++) {
 			if (i >= pad_n) break;
 			vec4 q = pads[i] * tt;
-			if (gt.x >= q.x && gt.y >= q.y && gt.x < q.z && gt.y < q.w) pr = q;
+			if (gt.x >= q.x && gt.y >= q.y && gt.x < q.z && gt.y < q.w) { pr = q; pn = i + 1; }
 		}
 		vec2 sl = fract(gt / 32.0);
 		bool seam = sl.x < 0.045 || sl.y < 0.045;
-		mat = seam ? m_conc2 : m_conc;
+		// slabs poured at different times, stained by drips and old oil
+		float stain = fbm(gt * 0.05 + 61.0);
+		bool worn = vnoise(gt * 0.22 + 8.0) * 0.6 + hs * 0.4 > 0.74;
+		mat = seam || h21(floor(gt / 32.0) + 23.0) > 0.8 || stain > 0.64 ? m_conc2 : m_conc;
+		if (deck == 0 && stain > 0.73) mat = m_basalt;
 		h += 1.0 + (seam ? -0.4 : 0.0);
 		if (pr.z > pr.x) {
 			vec2 c = (pr.xy + pr.zw) * 0.5;
@@ -339,7 +365,12 @@ void fragment() {
 				vec2 ld = fract((gt - pr.xy) / 24.0);
 				if (edge > 2.5 && edge < 5.5 && (abs(ld.x - 0.5) < 0.07 || abs(ld.y - 0.5) < 0.07) && (d.x > hs2.x - 6.0 || d.y > hs2.y - 6.0)) { mat = m_lamp; h += 0.6; }
 			} else if (abs(r - 0.62) < 0.035) {
-				mat = m_paint;
+				if (deck == 1 || !worn) mat = m_paint;
+			} else if (deck == 0 && (digit(pn, (gt - vec2(pr.x + 16.0, pr.w - 46.0)) / 6.0) || digit(pn, (gt - vec2(pr.z - 34.0, pr.y + 16.0)) / 6.0))) {
+				if (!worn) mat = m_paint;
+			} else if (deck == 0 && r < 0.5 && r + (fbm(gt * 0.07 + 13.0) - 0.5) * 0.9 + (hs - 0.5) * 0.12 < 0.27) {
+				// engines have burnt the middle black
+				mat = r + (hs - 0.5) * 0.3 < 0.16 ? m_scorch : m_basalt;
 			} else if ((d.x < 2.6 && d.y < hs2.y * 0.3) || (d.y < 2.6 && d.x < hs2.x * 0.3)) {
 				mat = m_paint;
 			}
@@ -380,6 +411,8 @@ void fragment() {
 		if (clump > 0.8 && hs > 0.6) mat = m_tip;
 		if (n2 > 0.76) { mat = m_dirt; gh = -0.3; }
 		else if (n2 > 0.7) { mat = m_moss; gh *= 0.4; }
+		// wide drifts of drier, paler grass, so a meadow is never one green
+		else if (vnoise(gt * 0.011 + 70.0) * 0.7 + vnoise(gt * 0.06 + 12.0) * 0.3 + hs * 0.12 > 0.62) mat = clump > 0.72 ? m_tip : m_moss;
 		else if (hs > 0.992 && n1 > 0.6 && n2 < 0.4) { mat = m_flower; gh = 1.8; }
 		// stones half sunk in the turf
 		vec2 sc = floor(gt / 13.0);
@@ -425,6 +458,30 @@ void fragment() {
 		}
 		if (surf > 5.5) mat = n2 > 0.5 ? m_gravel : m_dirt;
 		if (foot) { mat = hs > 0.5 ? m_gravel : m_dirt2; h += hs * 1.4; }
+	}
+	// the ground beside a landing pad: a broken concrete kerb, then gravel and
+	// scoured earth where the engines blow, fraying out into the wild ground
+	if (deck == 0 && (surf < 1.5 || surf > 3.5) && !foot && !brink) {
+		float pd = pad_dist(gt);
+		if (pd < 64.0) {
+			float fr = (fbm(gt * 0.05 + 33.0) - 0.5) * 46.0 + (vnoise(gt * 0.35) - 0.5) * 8.0;
+			float flat_h = base_h + lv * level_h + (n2 - 0.5) * 0.5;
+			if (pd < 9.0 && vnoise(gt * 0.16 + 50.0) > 0.24) {
+				vec2 kb = fract(gt / 9.0);
+				bool kj = kb.x < 0.1 || kb.y < 0.1;
+				mat = kj ? m_gravel : (h21(floor(gt / 9.0) + 2.0) > 0.6 ? m_conc : m_conc2);
+				h = base_h + lv * level_h + (kj ? 0.1 : 0.5);
+			} else if (pd + fr < 22.0) {
+				mat = hs > 0.62 ? (biome == 1 ? m_r2 : m_dirt2) : m_gravel;
+				h = flat_h + hs * 0.6;
+			} else if (pd + fr < 40.0 && surf < 0.5) {
+				if (biome == 1) mat = hs > 0.5 ? m_r2 : m_r1;
+				else mat = vnoise(gt * 0.12 + 6.0) > 0.6 ? m_dirt2 : m_dirt;
+				h = flat_h;
+			} else if (pd + fr < 50.0 && surf < 0.5 && biome != 1 && hs > 0.4) {
+				mat = m_moss;
+			}
+		}
 	}
 	// ambient occlusion from the ground round about
 	float occ = 0.0;

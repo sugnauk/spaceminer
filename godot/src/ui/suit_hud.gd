@@ -8,9 +8,10 @@ extends Control
 ##   top-left      place chip (where, floor, law status) and an objective
 ##                 panel (contract objective, docking steps)
 ##   top-right     credits, crimestat chip (when not zero), notifications
-##   bottom-left   routes (Wristlink, Map) over the vitals: health, armour,
-##                 meal buff, health shots
-##   bottom-right  in combat: weapon block (gun, ammo, reload) and squad line
+##   bottom-left   routes (Wristlink, Map) over the vitals: health, armour
+##                 and stamina bars, meal buff, health shot and food tiles
+##   bottom-right  in combat: a picture of each gun you carry, ammo, and a
+##                 tile per ability (grenade, strike, roll, light, flare)
 ##   in the world  one prompt chip over the thing you can use, the same
 ##                 widget as the flight prompt line ("[E] Habitat Works")
 ##
@@ -44,10 +45,16 @@ var ar_lbl: Label
 var st_bar                     # shops stage 3: stamina (combat only)
 var st_lbl: Label
 var vit_line: Label
+var belt: HBoxContainer         # health shot and food tiles
+var med_tile
+var food_tile
 var weapon: PanelContainer
+var gun_row: HBoxContainer      # one picture tile per gun carried
+var tile_row: HBoxContainer     # ability tiles
+var ammo_bar
 var gun_lbl: Label
 var ammo_lbl: Label
-var keys_lbl: Label
+var hints                      # reload and aim keys
 var squad_lbl: Label
 var prompt_box: PanelContainer
 var prompt_line
@@ -138,23 +145,36 @@ func _build():
 	var vv := VBoxContainer.new()
 	vv.add_theme_constant_override("separation", 2)
 	vv.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vitals.add_child(vv)
-	vv.add_child(Kit.caps(ui, "VITALS", Style.DIM))
-	hp_bar = ui.bar(230, 9, Color("#ff5a4a"))
+	var vh := HBoxContainer.new()
+	vh.add_theme_constant_override("separation", 12)
+	vh.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vitals.add_child(vh)
+	vh.add_child(vv)
+	vv.alignment = BoxContainer.ALIGNMENT_CENTER
+	belt = HBoxContainer.new()
+	belt.add_theme_constant_override("separation", 4)
+	belt.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	belt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vh.add_child(belt)
+	med_tile = _tile()
+	belt.add_child(med_tile)
+	food_tile = _tile()
+	belt.add_child(food_tile)
+	hp_bar = ui.bar(200, 9, Color("#ff5a4a"))
 	hp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hp_lbl = ui.lbl("", 8, Color.WHITE)
 	hp_lbl.custom_minimum_size.x = 70
-	vv.add_child(ui.hbox([hp_bar, hp_lbl]))
-	ar_bar = ui.bar(230, 5, Style.CYAN)
+	vv.add_child(ui.hbox([Kit.Icon.new("health", Color("#ff5a4a"), 14.0), hp_bar, hp_lbl]))
+	ar_bar = ui.bar(200, 5, Style.CYAN)
 	ar_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	ar_lbl = ui.lbl("", 8, Style.DIM)
 	ar_lbl.custom_minimum_size.x = 70
-	vv.add_child(ui.hbox([ar_bar, ar_lbl]))
-	st_bar = ui.bar(230, 4, Color("#ffb347"))
+	vv.add_child(ui.hbox([Kit.Icon.new("armour", Style.CYAN, 14.0), ar_bar, ar_lbl]))
+	st_bar = ui.bar(200, 4, Color("#ffb347"))
 	st_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	st_lbl = ui.lbl("", 8, Style.DIM)
 	st_lbl.custom_minimum_size.x = 70
-	vv.add_child(ui.hbox([st_bar, st_lbl]))
+	vv.add_child(ui.hbox([Kit.Icon.new("stamina", Color("#ffb347"), 14.0), st_bar, st_lbl]))
 	vit_line = Kit.caps(ui, "", Style.GOOD)
 	vv.add_child(vit_line)
 	# bottom-right: weapon block and squad line (combat only)
@@ -166,10 +186,25 @@ func _build():
 	weapon.offset_bottom = -14
 	weapon.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	weapon.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	var wh := HBoxContainer.new()
+	wh.add_theme_constant_override("separation", 12)
+	wh.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	weapon.add_child(wh)
+	gun_row = HBoxContainer.new()
+	gun_row.add_theme_constant_override("separation", 4)
+	gun_row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	gun_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wh.add_child(gun_row)
 	var wv := VBoxContainer.new()
-	wv.add_theme_constant_override("separation", 1)
+	wv.add_theme_constant_override("separation", 2)
+	wv.alignment = BoxContainer.ALIGNMENT_CENTER
 	wv.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	weapon.add_child(wv)
+	wh.add_child(wv)
+	tile_row = HBoxContainer.new()
+	tile_row.add_theme_constant_override("separation", 4)
+	tile_row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tile_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wh.add_child(tile_row)
 	squad_lbl = Kit.caps(ui, "", Style.CYAN)
 	wv.add_child(squad_lbl)
 	gun_lbl = ui.lbl("", 8, Color.WHITE)
@@ -177,8 +212,10 @@ func _build():
 	wv.add_child(gun_lbl)
 	ammo_lbl = ui.title_lbl("", 16, Color.WHITE)
 	wv.add_child(ammo_lbl)
-	keys_lbl = ui.lbl("", 8, Style.DIM)
-	wv.add_child(keys_lbl)
+	ammo_bar = ui.bar(150, 5, Style.ACCENT)
+	wv.add_child(ammo_bar)
+	hints = Kit.PromptLine.new(ui, 3)
+	wv.add_child(hints)
 	weapon.hide()
 	add_child(weapon)
 	# the world prompt chip
@@ -189,6 +226,21 @@ func _build():
 	prompt_box.add_child(prompt_line)
 	prompt_box.hide()
 	add_child(prompt_box)
+
+func _tile(px := Vector2(62, 64)):
+	return Kit.IconTile.new(g.ui.ui_bold if g.ui.ui_bold != null else g.ui.get_theme_default_font(), px)
+
+## Show one tile per state in a row, reusing the tiles already there.
+func _tiles(row: HBoxContainer, states: Array, px := Vector2(62, 64)):
+	while row.get_child_count() > states.size():
+		var c := row.get_child(row.get_child_count() - 1)
+		row.remove_child(c)
+		c.queue_free()
+	while row.get_child_count() < states.size():
+		row.add_child(_tile(px))
+	for i in range(states.size()):
+		row.get_child(i).set_state(states[i])
+	row.visible = not states.is_empty()
 
 # ------------------------------------------------------------- feeding
 
@@ -239,8 +291,9 @@ func set_prompt(text: String, at = null):
 	prompt_box.show()
 	prompt_box.reset_size()
 
-## Combat block: {hp, max_hp, shield, max_shield, gun, gun_col, ammo, keys,
-## squad, squad_col}. {} hides it (out of combat the vitals read your suit).
+## Combat block: {hp, max_hp, shield, max_shield, gun, gun_col, ammo, load
+## (0..1 of the magazine, or of the reload), hints ([[key, what], ...]),
+## guns and tiles (Kit.IconTile states), squad, squad_col}. {} hides it (out of combat the vitals read your suit).
 func set_combat(d: Dictionary):
 	combat = d
 	weapon.visible = not d.is_empty() and not g.touch     # touch: the combat buttons sit there
@@ -346,22 +399,39 @@ func refresh():
 		elif float(fd.get("cut", 0.0)) != 0.0:
 			buff = " -%d%% DAMAGE" % int(round(float(fd.cut) * 100.0))
 		parts.append("FED%s  %d MIN" % [buff, int(ceilf(float(p.st().fed) / 60.0))])
-	parts.append("HEALTH SHOTS %d" % int(p.st().get("medpens", 0)))
-	if stam >= 0.0 and g.get("gear") != null:
-		parts.append("FOOD %d" % g.gear.count(g.gear.st().pouch))
+	# out of a fight the belt only counts: its keys work in the field
+	var shots := int(p.st().get("medpens", 0))
+	var field: bool = not combat.is_empty() and not g.touch
+	med_tile.set_state({"icon": "medpen", "col": Color("#ff7a6a"), "name": "Heal", "key": g.controls.label("medpen") if field else "",
+		"count": str(shots), "dim": shots <= 0, "hot": field and shots > 0 and hp < mh * 0.4})
+	food_tile.visible = g.get("gear") != null
+	if food_tile.visible:
+		var meals: int = g.gear.count(g.gear.st().pouch)
+		food_tile.set_state({"icon": "food", "col": Color("#ffb347"), "name": "Eat", "key": g.controls.label("eat") if field and stam >= 0.0 else "",
+			"count": str(meals), "dim": meals <= 0})
 	# a deserted station's airless sections (stations/site_power.gd)
 	var air: Array = combat.get("air", [])
 	if not air.is_empty():
 		parts.push_front(str(air[0]))
 	ui.font_col(vit_line, air[1] if not air.is_empty() else Style.GOOD)
 	_put(vit_line, "  ·  ".join(parts))
+	vit_line.visible = not parts.is_empty()
 	# combat block
 	if weapon.visible:
 		_put(gun_lbl, str(combat.get("gun", "")))
 		ui.font_col(gun_lbl, combat.get("gun_col", Color.WHITE))
 		_put(ammo_lbl, str(combat.get("ammo", "")))
+		ammo_lbl.visible = ammo_lbl.text != ""
 		ui.font_col(ammo_lbl, Style.GOLD if str(combat.get("ammo", "")) == "RELOADING" else Color.WHITE)
-		_put(keys_lbl, str(combat.get("keys", "")))
+		var fill := float(combat.get("load", -1.0))
+		ammo_bar.visible = fill >= 0.0
+		if fill >= 0.0:
+			ammo_bar.value = clampf(fill, 0.0, 1.0)
+			ammo_bar.queue_redraw()
+		hints.set_items(combat.get("hints", []))
+		hints.visible = not combat.get("hints", []).is_empty()
+		_tiles(gun_row, combat.get("guns", []), Vector2(92, 64))
+		_tiles(tile_row, combat.get("tiles", []))
 		_put(squad_lbl, str(combat.get("squad", "")))
 		squad_lbl.visible = squad_lbl.text != ""
 		ui.font_col(squad_lbl, combat.get("squad_col", Style.CYAN))
@@ -374,25 +444,26 @@ func refresh():
 func _mirror_notes():
 	var items: Array = g.ui.note_items
 	var want: Array = []
-	for i in range(maxi(0, items.size() - 4), items.size()):
+	for i in range(maxi(0, items.size() - 3), items.size()):
 		var c2 = items[i][0]
 		if is_instance_valid(c2):
-			want.append(str(c2.get_meta("text", "")))
+			var cnt := int(c2.get_meta("count", 1))
+			want.append([str(c2.get_meta("text", "")) + ("  ×%d" % cnt if cnt > 1 else ""), c2.get_meta("tint", Style.CYAN)])
 	var have: Array = []
 	for c in notes.get_children():
-		have.append(c.get_meta("text", ""))
+		have.append(c.get_meta("note", []))
 	if have == want:
 		return
 	for c in notes.get_children():
 		notes.remove_child(c)
 		c.queue_free()
-	for s in want:
+	for n in want:
 		var card := PanelContainer.new()
 		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.size_flags_horizontal = Control.SIZE_SHRINK_END
-		card.add_theme_stylebox_override("panel", Kit.neon_box(Style.CYAN, false, 0.78, 8.0))
-		card.set_meta("text", s)
-		var l: Label = g.ui.lbl(s, 8, Style.TEXT)
+		card.add_theme_stylebox_override("panel", Kit.neon_box(n[1], false, 0.78, 8.0))
+		card.set_meta("note", n)
+		var l: Label = g.ui.lbl(n[0], 8, Style.TEXT)
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		card.add_child(l)
+		card.add_child(g.ui.hbox([Kit.Icon.new("", n[1], 9.0), l]))
 		notes.add_child(card)

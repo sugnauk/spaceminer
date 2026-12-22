@@ -270,7 +270,8 @@ class Card extends PanelContainer:
 ## UI overhaul stage 4 (v0.202): a small vector icon for HUD tiles and
 ## gauges, drawn straight onto any CanvasItem so nothing needs a texture.
 ## Kinds: laser, cannon, scatter, rail, distort, mining, missile, flare,
-## cargo, fuel, drive. Unknown kinds draw a plain diamond.
+## cargo, fuel, drive; on foot (Suit HUD): health, armour, stamina, medpen,
+## food, grenade, melee, roll, light. Unknown kinds draw a plain diamond.
 class Icons:
 	static func draw(ci: CanvasItem, kind: String, r: Rect2, col: Color):
 		var c := r.get_center()
@@ -336,6 +337,50 @@ class Icons:
 				ci.draw_arc(c, s * 0.75, 0.0, TAU, 24, Color(col, 0.5), w)
 				ci.draw_arc(c, s * 0.42, 0.0, TAU, 18, col, w * 1.2)
 				ci.draw_circle(c, s * 0.14, col.lightened(0.5))
+			"health":
+				ci.draw_rect(Rect2(c - Vector2(s * 0.26, s * 0.8), Vector2(s * 0.52, s * 1.6)), col)
+				ci.draw_rect(Rect2(c - Vector2(s * 0.8, s * 0.26), Vector2(s * 1.6, s * 0.52)), col)
+			"armour":
+				ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -s * 0.85), c + Vector2(s * 0.7, -s * 0.55), c + Vector2(s * 0.6, s * 0.2),
+					c + Vector2(0, s * 0.85), c + Vector2(-s * 0.6, s * 0.2), c + Vector2(-s * 0.7, -s * 0.55)]), Color(col, 0.85))
+				ci.draw_line(c + Vector2(0, -s * 0.6), c + Vector2(0, s * 0.6), Color(0, 0, 0, 0.4), w)
+			"stamina":
+				ci.draw_colored_polygon(PackedVector2Array([c + Vector2(s * 0.25, -s * 0.9), c + Vector2(-s * 0.55, s * 0.15), c + Vector2(-s * 0.05, s * 0.15)]), col)
+				ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-s * 0.25, s * 0.9), c + Vector2(s * 0.55, -s * 0.15), c + Vector2(s * 0.05, -s * 0.15)]), col)
+			"medpen":
+				var ax := Vector2(0.707, -0.707)
+				var nx := Vector2(0.707, 0.707)
+				ci.draw_line(c - ax * s * 0.95, c - ax * s * 0.5, col.lightened(0.6), w)
+				ci.draw_colored_polygon(PackedVector2Array([c - ax * s * 0.5 - nx * s * 0.26, c + ax * s * 0.55 - nx * s * 0.26,
+					c + ax * s * 0.55 + nx * s * 0.26, c - ax * s * 0.5 + nx * s * 0.26]), Color(col, 0.85))
+				ci.draw_line(c - ax * s * 0.1 - nx * s * 0.26, c - ax * s * 0.1 + nx * s * 0.26, Color(0, 0, 0, 0.5), w)
+				ci.draw_line(c + ax * s * 0.55, c + ax * s * 0.85, col, w * 1.4)
+				ci.draw_line(c + ax * s * 0.88 - nx * s * 0.28, c + ax * s * 0.88 + nx * s * 0.28, col.lightened(0.4), w * 1.4)
+			"food":
+				ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-s * 0.8, 0), c + Vector2(s * 0.8, 0), c + Vector2(s * 0.45, s * 0.65), c + Vector2(-s * 0.45, s * 0.65)]), Color(col, 0.85))
+				ci.draw_line(c + Vector2(-s * 0.9, 0), c + Vector2(s * 0.9, 0), col.lightened(0.4), w * 1.2)
+				for i in range(3):
+					var x := c.x + (i - 1) * s * 0.4
+					ci.draw_polyline(PackedVector2Array([Vector2(x, c.y - s * 0.2), Vector2(x + s * 0.1, c.y - s * 0.42), Vector2(x - s * 0.06, c.y - s * 0.62), Vector2(x + s * 0.06, c.y - s * 0.85)]), Color(col.lightened(0.4), 0.7), w * 0.8)
+			"grenade":
+				ci.draw_circle(c + Vector2(-s * 0.08, s * 0.22), s * 0.55, Color(col, 0.85))
+				ci.draw_line(c + Vector2(-s * 0.6, s * 0.22), c + Vector2(s * 0.44, s * 0.22), Color(0, 0, 0, 0.4), w)
+				ci.draw_rect(Rect2(c + Vector2(-s * 0.26, -s * 0.6), Vector2(s * 0.36, s * 0.3)), col.lightened(0.3))
+				ci.draw_line(c + Vector2(s * 0.1, -s * 0.52), c + Vector2(s * 0.58, -s * 0.05), col.lightened(0.3), w)
+				ci.draw_arc(c + Vector2(-s * 0.48, -s * 0.62), s * 0.2, 0.0, TAU, 12, Color(col.lightened(0.5), 0.9), w * 0.7)
+			"melee":
+				ci.draw_colored_polygon(PackedVector2Array([c + Vector2(s * 0.85, -s * 0.85), c + Vector2(s * 0.05, s * 0.35), c + Vector2(-s * 0.3, 0)]), Color(col, 0.9))
+				ci.draw_line(c + Vector2(-s * 0.45, -s * 0.12), c + Vector2(s * 0.15, s * 0.48), col.lightened(0.4), w * 1.4)
+				ci.draw_line(c + Vector2(-s * 0.18, s * 0.2), c + Vector2(-s * 0.75, s * 0.78), Color(col, 0.7), w * 1.8)
+			"roll":
+				ci.draw_arc(c, s * 0.62, -2.3, 2.4, 20, col, w * 1.4)
+				var e := c + Vector2.from_angle(2.4) * s * 0.62
+				ci.draw_colored_polygon(PackedVector2Array([e + Vector2(-s * 0.32, -s * 0.36), e + Vector2(s * 0.34, -s * 0.06), e + Vector2(-s * 0.18, s * 0.32)]), col)
+				ci.draw_circle(c, s * 0.16, Color(col, 0.7))
+			"light":
+				ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-s * 0.15, -s * 0.22), c + Vector2(s * 0.9, -s * 0.75), c + Vector2(s * 0.9, s * 0.75), c + Vector2(-s * 0.15, s * 0.22)]), Color(col, 0.35))
+				ci.draw_rect(Rect2(c + Vector2(-s * 0.85, -s * 0.18), Vector2(s * 0.5, s * 0.36)), Color(col, 0.85))
+				ci.draw_rect(Rect2(c + Vector2(-s * 0.38, -s * 0.3), Vector2(s * 0.24, s * 0.6)), col.lightened(0.3))
 			_:
 				ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -s * 0.7), c + Vector2(s * 0.7, 0), c + Vector2(0, s * 0.7), c + Vector2(-s * 0.7, 0)]), col)
 
@@ -378,7 +423,8 @@ class IconTile extends Control:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	## d: icon, col, name, key, count, bar (-1 none), cd (0..1 dark sweep),
-	## charge (0..1 bright fill), dim (bool), warn (bool), hot (bool)
+	## charge (0..1 bright fill), dim (bool), warn (bool), hot (bool),
+	## tex (a picture shown instead of the icon: guns on foot)
 	func set_state(d: Dictionary):
 		if d == v:
 			return
@@ -400,7 +446,13 @@ class IconTile extends Control:
 		if ch > 0.0:
 			draw_rect(Rect2(Vector2(0, rc.size.y * (1.0 - ch)), Vector2(rc.size.x, rc.size.y * ch)), Color(col, 0.28))
 		var ir := Rect2(Vector2(rc.size.x * 0.22, 18.0), Vector2(rc.size.x * 0.56, rc.size.y - 42.0))
-		Icons.draw(self, str(v.get("icon", "")), ir, col)
+		var tex = v.get("tex")
+		if tex is Texture2D:
+			var ts: Vector2 = tex.get_size()
+			ts *= minf((rc.size.x - 8.0) / ts.x, (rc.size.y - 38.0) / ts.y)
+			draw_texture_rect(tex, Rect2(Vector2((rc.size.x - ts.x) * 0.5, 16.0 + (rc.size.y - 38.0 - ts.y) * 0.5), ts), false, Color(1, 1, 1, 0.55 if v.get("dim", false) else 1.0))
+		else:
+			Icons.draw(self, str(v.get("icon", "")), ir, col)
 		var cd := float(v.get("cd", 0.0))
 		if cd > 0.0:
 			draw_rect(Rect2(Vector2.ZERO, Vector2(rc.size.x, rc.size.y * cd)), Color(0, 0, 0, 0.55))
