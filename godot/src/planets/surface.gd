@@ -22,6 +22,7 @@ const NightOps := preload("res://src/planets/night_ops.gd")
 const Dropships := preload("res://src/planets/dropships.gd")
 const CityGen := preload("res://src/planets/city_gen.gd")
 const CityDepth := preload("res://src/planets/city_depth.gd")
+const ClaimDepth := preload("res://src/planets/claim_depth.gd")
 const Terrain := preload("res://src/planets/terrain.gd")
 const ShipLayout := preload("res://src/stations/ship_layout.gd")
 const Refit := preload("res://src/core/refit.gd")
@@ -85,7 +86,7 @@ var veil: ColorRect               # the storm drawn over the world
 var rover = null                  # your ground rover here (rover.gd, v0.84), or null
 var traffic: Array = []           # v0.94 city spaceport: ships landing, parked, lifting off
 var vehicles: Array = []          # v0.94 fuel trucks and cargo crawlers on the taxiways
-var depth = null                  # city streets: cast shadows and what moves (city_depth.gd), or null
+var depth = null                  # cast shadows and what moves: city streets (city_depth.gd), claims, outposts and landing zones (claim_depth.gd); or null
 var keepers: Array = []           # v0.94 shopkeepers behind the city counters
 var night := {}                   # missions play item 7: a night job's flares and sight (night_ops.gd)
 var ships: Array = []             # ... dropships coming down, sitting, lifting off (dropships.gd)
@@ -142,6 +143,9 @@ func setup(game, o := {}):
 	world.add_child(terrain)
 	if str(map.kind) == "city":
 		depth = CityDepth.new(self)
+	elif str(map.kind) in ClaimDepth.KINDS:
+		depth = ClaimDepth.new(self)
+	if depth != null:
 		world.add_child(depth.node)
 	shade = Node2D.new()
 	shade.draw.connect(draw_shade)
