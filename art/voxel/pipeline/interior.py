@@ -12,8 +12,8 @@ Grid: a floor tile is 16x16 voxels (depth 2). Layer z=0 of every other model
 is the deck it stands on. Axes as voxlib: x = east (right on screen),
 +y voxel = NORTH (up the data map, game -y), z = up. The camera sees top faces
 and SOUTH (-y) faces, so:
-  - back walls (16 wide, 4 deep, 24 tall) sit on a tile's north edge and face
-    the room with their -y face;
+  - back walls (walls.py) sit on a tile's north edge and face the room with
+    their -y face;
   - side walls (4 x 16, 5 tall) and front walls (16 x 4, 5 tall) are low
     cutaway walls (symmetric, either face can face the room);
   - signs, racks, counters, kiosks put their detailed face on -y.
@@ -21,9 +21,6 @@ Characters face +x (like ships) so the game can rotate them.
 
 Anchors (game px from the body centre):
   "lights"    every lamp voxel (walls, signs, lamps, screens)
-  "door"      vx_int_wall_back_door: floor point in front of the door
-  "holo"      vx_int_pedestal: top centre; manifest "holo_z" = top layer
-  "keeper", "customer", "screen"   vx_int_counter
   "use"       vx_int_terminal: where a character stands to use it
   "seat"      vx_int_bench
   "centre"    vx_int_platform(_hero): top centre; manifest "top_z"
@@ -31,6 +28,7 @@ Anchors (game px from the body centre):
   "bottom", "top"   vx_int_stairs / vx_int_stairs_wide; manifest "rise"
 Trade Exchange hall models use "orange"/"orange2" only for brand (livery)
 accents, which the game recolours per brand.
+Back walls, deck fronts: walls.py. Counters, planters, banners: furnish.py.
 Manifest extras: vx_int_sign_outfitter "mount_z" (suggested layer on a back
 wall), characters "facing": "+x", holo items "float_z" (suggested hover).
 """
@@ -47,7 +45,6 @@ import kit_int as KI  # noqa: E402
 import kit_lm as KL  # noqa: E402
 import kit_rough as KR  # noqa: E402
 import kit_station as K  # noqa: E402
-import kit_station2 as K2  # noqa: E402
 import voxlib as V  # noqa: E402
 
 M = V.M
@@ -105,285 +102,6 @@ def build_floor_grate():
 
 
 # ================================================================ walls
-
-
-def _wall_back(m, L, strip=True):
-    """Back wall body: 16 wide (x), 4 deep (y, face row j=0 at -y), 24 tall."""
-    m.box(-8, -1, 0, 8, 2, 24, "gunmetal2")
-    m.box(-8, -1, 0, 8, 0, 24, "white2")           # row behind the face (insets)
-    m.box(-8, -2, 0, 8, -1, 24, "white")           # face
-    # skirting with a cyan foot glow
-    KI.face_cells(m, -8, 8, 0, 3, "gunmetal2")
-    KI.face_cells(m, -6, 6, 1, 2, "cyan_dim")
-    # orange livery band
-    KI.face_cells(m, -8, 8, 4, 6, "orange")
-    KI.face_cells(m, -8, 8, 3, 4, "orange2")
-    # pilasters (tile joints: 2 + 2 = 4 wide when tiled)
-    for x0 in (-8, 6):
-        m.box(x0, -2, 0, x0 + 2, 2, 24, "gunmetal")
-        KI.face_cells(m, x0, x0 + 2, 4, 6, "orange2")
-        for z in (8, 12, 16):
-            KI.face_cells(m, x0 + (1 if x0 < 0 else 0), x0 + (2 if x0 < 0 else 1), z, z + 1, "steel")
-    # amber light strip under a gunmetal header
-    KI.face_cells(m, -8, 8, 18, 19, "gunmetal")
-    if strip:
-        KI.face_cells(m, -6, 6, 19, 20, "window_dim")
-        for x in (-4.5, -1.5, 1.5, 4.5):
-            L.add(m, x, -1.5, 19, "lamp_amber")
-    KI.face_cells(m, -8, 8, 20, 21, "gunmetal")
-    # cap: steel lip on the room side, gunmetal2 top with an orange line
-    m.box(-8, -2, 21, 8, 2, 24, "gunmetal")
-    top = K.rect_mask(m, -8, -2, 8, 2)
-    m.paint_top(top, "gunmetal2")
-    m.paint_top(K.rect_mask(m, -8, -2, 8, -1), "steel")
-    m.paint_top(K.rect_mask(m, -8, 0, 8, 1), "orange")
-
-
-def _insets(m, panels):
-    for (x0, x1, z0, z1) in panels:
-        KI.face_cells(m, x0, x1, z0, z1, 0, 0)
-
-
-def build_wall_back():
-    m = V.Model(16, 4, 24)
-    L = KL.Lights()
-    _wall_back(m, L)
-    # recessed panels (two per tile, lower and upper)
-    _insets(m, [(-5, -1, 7, 12), (1, 5, 7, 12), (-5, -1, 13, 17), (1, 5, 13, 17)])
-    # a small cyan status light between the panels
-    KI.face_cells(m, -0.9, 0.9, 12, 13, "cyan")
-    L.finish(m, beacon=False)
-    return m
-
-
-# v0.37 wall details: 3D fittings on the room face of a back wall. The
-# face row (j=0) is cut back round each fitting, so the fitting stands
-# proud of a recess and catches the light like a real object. The game
-# picks one variant per wall tile by position (src/art/vx_vary.gd).
-WALL_FITTINGS = ("vent", "lamp", "cables", "sign", "pipes", "screen", "panel")
-
-
-_RECESS = [True]
-# z mapping for fittings: designed for the 24-tall back wall (z 6..18); low
-# ship hull walls squeeze them into their face (v0.37)
-_ZMAP = [6.0, 1.0]
-
-
-def _mz(z):
-    return int(round(_ZMAP[0] + (z - 6) * _ZMAP[1]))
-
-
-def _fc(m, x0, x1, z0, z1, mat, j=0):
-    a, b = _mz(z0), _mz(z1)
-    if b <= a:
-        b = a + 1
-    KI.face_cells(m, x0, x1, a, b, mat, j=j)
-
-
-def _ladd(L, m, x, y, z, mat):
-    L.add(m, x, y, _mz(z), mat)
-
-
-def _recess(m, x0, x1, z0, z1):
-    """Cut the face row back over x0..x1, z0..z1 into a shadowed recess
-    (the row behind goes dark so whatever stands in it reads as proud).
-    Off on walls whose panels are already set back (the mezzanine front):
-    there the fitting simply stands one voxel proud of the panel."""
-    if not _RECESS[0]:
-        return
-    _fc(m, x0, x1, z0, z1, 0, 0)
-    _fc(m, x0, x1, z0, z1, "gunmetal2", j=1)
-
-
-def _wall_fitting(m, L, kind, rnd):
-    X, _Y = K.xy(m)
-    if kind == "vent":
-        # louvred vent: steel frame, slats over a dark duct
-        _recess(m, -5, 5, 7, 14)
-        _fc(m, -5, 5, 7, 14, "dark", j=1)
-        _fc(m, -5, 5, 7, 8, "steel2")
-        _fc(m, -5, 5, 13, 14, "steel2")
-        _fc(m, -5, -5, 7, 14, "steel2")
-        _fc(m, 4, 4, 7, 14, "steel2")
-        for z in (9, 11):
-            _fc(m, -4, 3, z, z + 1, "steel")
-        _fc(m, -3, 2, 15, 16, "stencil")                       # label
-    elif kind == "lamp":
-        # caged wall lamp over a recess, warm glow spilling below
-        _recess(m, -3, 2, 10, 17)
-        _fc(m, -2, 1, 11, 16, "gunmetal")
-        _fc(m, -1, 0, 12, 15, "lamp_white")
-        _fc(m, -2, -2, 12, 15, "steel")
-        _fc(m, 1, 1, 12, 15, "steel")
-        _fc(m, -2, 1, 16, 17, "steel2")
-        _fc(m, -1, 0, 9, 10, "window_dim")
-        _ladd(L, m, -0.5, -1.5, 13, "lamp_white")
-    elif kind == "cables":
-        # junction box, thick cable bundles from the floor duct to the
-        # header, clips, a loop hanging loose
-        _recess(m, -6, 6, 6, 18)
-        for x, mat in ((-5, "steel2"), (-4, "teal"), (3, "war_red"), (4, "corv_gold")):
-            _fc(m, x, x, 3, 18, mat)
-        _fc(m, -3, 2, 8, 13, "gunmetal")
-        _fc(m, -3, 2, 12, 13, "hazard")
-        _fc(m, -1, 0, 10, 11, "lamp_green")
-        _fc(m, 1, 1, 10, 11, "lamp_red")
-        _fc(m, -4, -3, 10, 11, "teal")                          # feeds into the box
-        _fc(m, 2, 3, 9, 10, "war_red")
-        for z in (5, 15):
-            _fc(m, -5, -4, z, z + 1, "steel")                  # clips
-            _fc(m, 3, 4, z, z + 1, "steel")
-        for (x, z) in ((-2, 7), (-1, 6), (0, 6), (1, 7)):
-            _fc(m, x, x, z, z + 1, "corv_gold")                 # loose loop
-        _ladd(L, m, -0.5, -1.5, 10, "lamp_green")
-    elif kind == "sign":
-        # a lit direction sign: dark plate, steel frame, glyph and arrow
-        _recess(m, -6, 6, 11, 18)
-        _fc(m, -5, 5, 12, 17, "gunmetal2")
-        _fc(m, -5, 5, 12, 13, "steel")
-        _fc(m, -5, 5, 16, 17, "steel")
-        glow = rnd.choice(("cyan", "lamp_amber", "teal_glow"))
-        for (x, z) in ((-4, 14), (-3, 15), (-3, 13), (-2, 14), (-3, 14)):
-            _fc(m, x, x, z, z + 1, glow)                        # arrow
-        for x in range(0, 5):
-            if rnd.random() < 0.75:
-                _fc(m, x, x, 15, 16, "stencil")
-            if rnd.random() < 0.6:
-                _fc(m, x, x, 13, 14, "stencil")
-        _ladd(L, m, -3.5, -1.5, 14, glow)
-    elif kind == "pipes":
-        # two copper service pipes floor to header, steel brackets, a
-        # cross-over with a red valve wheel and a gauge
-        _recess(m, -6, 6, 6, 18)
-        for x in (-4, 2):
-            _fc(m, x, x + 1, 3, 18, "copper")
-            _fc(m, x + 1, x + 1, 3, 18, "rust")
-            for z in (5, 15):
-                _fc(m, x - 1, x + 2, z, z + 1, "steel2")
-        _fc(m, -2, 1, 10, 12, "copper")
-        for (x, z) in ((-1, 12), (-2, 13), (0, 13), (-1, 14), (-1, 13)):
-            _fc(m, x, x, z, z + 1, "war_red" if (x, z) != (-1, 13) else "steel")
-        _fc(m, 4, 5, 7, 9, "ivory")                             # gauge
-        _fc(m, 4, 4, 8, 9, "dark")
-    elif kind == "screen":
-        # an info screen: bezel, rows of glowing text, a status light
-        _recess(m, -5, 5, 9, 18)
-        _fc(m, -5, 5, 10, 17, "gunmetal")
-        _fc(m, -4, 4, 11, 16, "corv_navy2")
-        for z in (12, 14, 15):
-            for x in range(-4, 5):
-                if rnd.random() < 0.65:
-                    _fc(m, x, x, z, z + 1, "cyan_dim" if z != 15 else "cyan")
-        _fc(m, 4, 4, 10, 11, "lamp_green")
-        _ladd(L, m, 0.5, -1.5, 14, "cyan")
-    elif kind == "panel":
-        # a bolted access panel, one corner sprung, with a hazard stripe
-        _recess(m, -5, 4, 6, 16)
-        _fc(m, -4, 3, 7, 15, "white2")
-        for (x, z) in ((-4, 7), (3, 7), (-4, 14), (3, 14)):
-            _fc(m, x, x, z, z + 1, "steel")
-        _fc(m, -4, 3, 9, 10, "hazard")
-        _fc(m, 2, 3, 13, 15, 0, 0)                              # sprung corner
-        _fc(m, 2, 3, 13, 15, "dark", j=1)
-
-
-def build_wall_back_fitted(kind, seed):
-    def b():
-        m = V.Model(16, 4, 24)
-        L = KL.Lights()
-        _wall_back(m, L)
-        _insets(m, [(-5, -1, 7, 12), (1, 5, 7, 12), (-5, -1, 13, 17), (1, 5, 13, 17)])
-        # fill the insets back in under the fitting so it has a clean wall
-        KI.face_cells(m, -6, 6, 6, 18, "white")
-        _wall_fitting(m, L, kind, random.Random(seed))
-        L.finish(m, beacon=False)
-        return m
-    b.__doc__ = "Back wall with a %s fitting (v0.37)." % kind
-    return b
-
-
-def build_deck_front_fitted(kind, seed):
-    def b():
-        m = build_deck_front()
-        L = KL.Lights()
-        _RECESS[0] = False
-        try:
-            _wall_fitting(m, L, kind, random.Random(seed))
-        finally:
-            _RECESS[0] = True
-        for (x, y, z) in L.pts:
-            m.anchor("lights", x, y)
-        return m
-    b.__doc__ = "Mezzanine front with a %s fitting (v0.37)." % kind
-    return b
-
-
-def build_wall_back_window():
-    m = V.Model(16, 4, 24)
-    L = KL.Lights()
-    _wall_back(m, L)
-    # opening x -6..6, z 6..17: two rows carved, glass at row j=2
-    X, _Y = K.xy(m)
-    cols = (X[:, 0] > -6) & (X[:, 0] < 6)
-    m.g[cols, 0:2, 6:18] = 0
-    rnd = random.Random(4)
-    for i in np.nonzero(cols)[0]:
-        for z in range(6, 18):
-            t = (z - 6) / 11.0
-            m.g[i, 2, z] = M["glass"] if (t < 0.45 or (t < 0.7 and rnd.random() < 0.5)) else M["dark"]
-    # a curve of a distant planet limb in the lower corner
-    for i in np.nonzero(cols)[0]:
-        for z in range(6, 18):
-            x = X[i, 0]
-            d = math.hypot(x + 9.0, z - 1.0)
-            if d < 9.5:
-                m.g[i, 2, z] = M["blue2"] if d < 8.6 else M["blue"]
-    stars = [(-4.5, 15), (-1.5, 12), (2.5, 16), (4.5, 11), (0.5, 9), (3.5, 7), (-3.5, 17)]
-    for (x, z) in stars:
-        i, _j = K.idx(m, x, 0)
-        m.g[i, 2, z] = M["lamp_white"]
-    # mullion (recessed one) and sill / header
-    KI.face_cells(m, -1, 1, 6, 18, "gunmetal", j=1)
-    KI.face_cells(m, -6, 6, 5, 6, "gunmetal")
-    KI.face_cells(m, -6, 6, 18, 19, "gunmetal")
-    for z in range(6, 18):
-        KI.face_cells(m, -6.9, -6, z, z + 1, "white2")
-        KI.face_cells(m, 6, 6.9, z, z + 1, "white2")
-    L.finish(m, beacon=False)
-    return m
-
-
-def build_wall_back_door():
-    m = V.Model(16, 4, 24)
-    L = KL.Lights()
-    _wall_back(m, L)
-    X, _Y = K.xy(m)
-    door = (X[:, 0] > -5) & (X[:, 0] < 5)
-    m.g[door, 0, 0:15] = 0
-    m.g[door, 1, 0:15] = M["white2"]                    # closed leaves, recessed one
-    m.g[door, 1, 0] = M["steel"]
-    m.g[door, 1, 6:8] = M["orange"]
-    m.g[door, 1, 11:13] = M["steel2"]
-    seam = door & (np.abs(X[:, 0]) < 1)
-    m.g[seam, 1, 0:15] = M["dark"]
-    for x in (-3.5, -2.5, 2.5, 3.5):
-        i, _j = K.idx(m, x, 0)
-        m.g[i, 1, 9:11] = M["window_dim"]
-    # threshold plate
-    m.g[door, 0, 0] = M["steel2"]
-    # cyan frame glow
-    KI.face_cells(m, -6, -5, 0, 16, "cyan")
-    KI.face_cells(m, 5, 6, 0, 16, "cyan")
-    KI.face_cells(m, -6, 6, 15, 16, "cyan")
-    # hazard lintel + status lamp
-    for z in (16, 17):
-        for i in np.nonzero((X[:, 0] > -6) & (X[:, 0] < 6))[0]:
-            m.g[i, 0, z] = M["orange"] if (i + z) % 4 < 2 else M["hazard_k"]
-    L.add(m, -0.5, -1.5, 17, "lamp_green")
-    L.add(m, 0.5, -1.5, 17, "lamp_green")
-    L.finish(m, beacon=False)
-    m.anchor("door", 0, -4)
-    return m
 
 
 def _low_wall(h=5):
@@ -456,70 +174,6 @@ def build_wall_corner_low():
 
 
 # ================================================================ shop
-
-
-def build_counter():
-    m = V.Model(32, 10, 9)
-    L = KL.Lights()
-    m.box(-15, -4, 0, 15, 4, 1, "gunmetal2")                 # recessed kick
-    m.box(-15, -4, 1, 15, 4, 6, "white")
-    m.box(-15, -4, 1, 15, -3, 2, "white2")
-    X, _Y = K.xy(m)
-    for x in (-9, -3, 3, 9):
-        KI.face_cells(m, x - 0.9, x - 0.1, 2, 6, "white2", j=1)
-    KI.face_cells(m, -14, 14, 4, 5, "orange", j=1)
-    KI.face_cells(m, -1.9, 1.9, 2, 4, "cyan_dim", j=1)       # glowing corp mark
-    # ends: gunmetal posts with orange stripe
-    for x0 in (-16, 15):
-        m.box(x0, -5, 0, x0 + 1, 5, 6, "gunmetal")
-        m.box(x0, -5, 3, x0 + 1, 5, 4, "orange")
-    # top slab, overhang one, orange trim edge
-    m.box(-16, -5, 6, 16, 5, 7, "gunmetal")
-    top = K.rect_mask(m, -16, -5, 16, 5)
-    m.paint_top(top, "white2")
-    m.paint_top(K.ring_of_rect(m, -16, -5, 16, 5), "orange")
-    m.paint_top(K.rect_mask(m, -15, 1, 15, 4), "white")
-    # terminal: monitor on the keeper side, screen facing the customer (-y)
-    m.box(-5, 0, 7, 5, 3, 9, "gunmetal2")
-    m.box(-4, 0, 7, 4, 1, 9, "cyan")
-    sc = K.rect_mask(m, -4, 0, 4, 2)
-    m.paint_top(sc, "cyan_dim")
-    m.paint_top(K.rect_mask(m, -3, 0, 3, 1), "cyan")
-    m.paint_top(K.rect_mask(m, -4, 2, 4, 3), "gunmetal")
-    L.add(m, 0.5, 0.5, 8, "cyan")
-    # payment pad and a parts crate on the counter
-    m.box(7, -3, 7, 10, -1, 8, "gunmetal2")
-    L.add(m, 8.5, -2.5, 7, "lamp_green")
-    K.vox(m, 7.5, -2.5, 7, "cyan_dim")
-    m.box(-13, -2, 7, -9, 1, 9, "orange")
-    m.paint_top(K.rect_mask(m, -13, -2, -9, 1), "orange2")
-    m.paint_top(K.rect_mask(m, -12, -1, -10, 0), "gunmetal2")
-    m.box(-7, -3, 7, -6, -1, 8, "steel")
-    L.finish(m, beacon=False)
-    m.anchor("screen", 0, 0.5)
-    m.anchor("keeper", 0, 8)
-    m.anchor("customer", 0, -8)
-    return m
-
-
-def build_pedestal():
-    m = V.Model(10, 10, 6)
-    L = KL.Lights()
-    K2.prism(m, KI.octagon(0, 0, 5.3), 0, 1, "gunmetal2")
-    K2.prism(m, KI.octagon(0, 0, 4.4), 1, 5, "white")
-    KI.shell_paint(m, 2, 3, "orange")
-    KI.shell_paint(m, 1, 2, "white2")
-    K2.prism(m, KI.octagon(0, 0, 4.4), 5, 6, "gunmetal")
-    KI.disc_layer(m, 0, 0, 2.2, 3.4, 5, "cyan")
-    KI.disc_layer(m, 0, 0, 0, 2.2, 5, "dark")
-    KI.disc_layer(m, 0, 0, 0, 1.0, 5, "cyan_dim")
-    L.add(m, 0.5, 0.5, 5, "cyan_dim")
-    L.finish(m, beacon=False)
-    m.anchors.pop("lights", None)
-    m.anchor("holo", 0, 0)
-    m.anchor("lights", 0, 0)
-    m.extra["holo_z"] = 6
-    return m
 
 
 FONT = {
@@ -891,53 +545,6 @@ def build_character(kind, pose, arms=True):
 DECK_Z = 24
 
 
-def build_deck_front():
-    """South facade of the mezzanine (16 x 4 x 24), detail on -y: tile-edge
-    columns, recessed amber band, fascia lip with a row of downlights."""
-    m = V.Model(16, 4, DECK_Z)
-    L = KL.Lights()
-    m.box(-8, -2, 0, 8, 2, DECK_Z, "gunmetal2")
-    # panels recessed one (row j=1), lip stays at j=0
-    KI.face_cells(m, -6, 6, 2, 19, 0, j=0)
-    KI.face_cells(m, -6, 6, 2, 11, "white", j=1)
-    KI.face_cells(m, -6, 6, 14, 19, "white", j=1)
-    KI.face_cells(m, -6, 6, 2, 3, "white2", j=1)
-    KI.face_cells(m, -6, 6, 17, 18, "orange", j=1)
-    KI.face_cells(m, -0.9, -0.1, 3, 11, "white2", j=1)
-    KI.face_cells(m, -0.9, -0.1, 14, 17, "white2", j=1)
-    # recessed lit band (two deep) with amber lamps
-    KI.face_cells(m, -6, 6, 11, 14, 0, j=1)
-    KI.face_cells(m, -6, 6, 11, 14, "gunmetal", j=2)
-    KI.face_cells(m, -6, 6, 12, 13, "window_dim", j=2)
-    for x in (-4.5, -1.5, 1.5, 4.5):
-        L.add(m, x, 0.5, 12, "lamp_amber")
-    # structural columns at the tile edges (2 + 2 when tiled)
-    for x0 in (-8, 6):
-        m.box(x0, -2, 0, x0 + 2, 2, DECK_Z, "gunmetal")
-        KI.face_cells(m, x0, x0 + 2, 0, 2, "gunmetal2")
-        KI.face_cells(m, x0, x0 + 2, 11, 12, "orange2")
-        xb = x0 + (1 if x0 < 0 else 0)
-        for z in (4, 8, 15):
-            KI.face_cells(m, xb, xb + 1, z, z + 1, "steel")
-    L.add(m, -6.5, -1.5, 9, "cyan")
-    L.add(m, 6.5, -1.5, 9, "cyan")
-    # fascia (under-lip edge, white face, orange line, steel top edge)
-    KI.face_cells(m, -8, 8, 19, 20, 0, j=0)
-    KI.face_cells(m, -8, 8, 20, 21, "gunmetal", j=0)
-    KI.face_cells(m, -8, 8, 21, 23, "white", j=0)
-    KI.face_cells(m, -8, 8, 22, 23, "orange", j=0)
-    KI.face_cells(m, -8, 8, 23, 24, "steel", j=0)
-    KI.face_cells(m, -6, 6, 19, 20, "gunmetal2", j=1)
-    for x in (-5.5, -2.5, 0.5, 3.5):
-        L.add(m, x, -1.5, 19, "lamp_white")
-        K.vox(m, x + 1, -1.5, 19, "lamp_white")
-    m.paint_top(K.rect_mask(m, -8, -2, 8, 2), "gunmetal2")
-    m.paint_top(K.rect_mask(m, -8, -2, 8, -1), "steel")
-    m.paint_top(K.rect_mask(m, -8, -1, 8, 0), "orange")
-    L.finish(m, beacon=False)
-    return m
-
-
 def build_deck_slab():
     """Raised deck tile: 16 x 16 x 24 solid block, top 2 layers = floor plate,
     gunmetal structure sides (ribs, a steel band under the plate)."""
@@ -1056,17 +663,6 @@ def _low_wall2(h=7):
     for x0 in (-8, 7):
         m.box(x0, -2, 0, x0 + 1, 2, h, "gunmetal")
         m.paint_top(K.rect_mask(m, x0, -2, x0 + 1, 2), "steel")
-    return m
-
-
-def build_wall_low():
-    return _low_wall2(7)
-
-
-def build_wall_low_side():
-    a = _low_wall2(7)
-    m = V.Model(4, 16, 7)
-    m.g = np.ascontiguousarray(a.g.transpose(1, 0, 2))
     return m
 
 
@@ -1310,58 +906,6 @@ def build_ringlight():
     return m
 
 
-def build_banner():
-    """Freestanding brand totem 8 x 4 x 34: dark body, livery emblem
-    (diamond over stacked chevrons) on the -y face, lit cap."""
-    m = V.Model(8, 4, 34)
-    L = KL.Lights()
-    m.box(-4, -2, 0, 4, 2, 2, "gunmetal")                     # plinth
-    m.paint_top(K.rect_mask(m, -4, -2, 4, 2), "gunmetal2")
-    m.box(-3, -1, 2, 3, 2, 32, "dark")                        # body
-    m.box(-4, -2, 2, -3, 2, 32, "gunmetal2")                  # edge rails
-    m.box(3, -2, 2, 4, 2, 32, "gunmetal2")
-    m.box(-3, -2, 2, 3, -1, 32, "dark")
-    KI.face_cells(m, -4, -3, 2, 32, "gunmetal")
-    KI.face_cells(m, 3, 4, 2, 32, "gunmetal")
-    KI.face_cells(m, -3, 3, 2, 3, "cyan_dim")                 # foot glow
-    emblem = [
-        "..AA..",
-        ".AAAA.",
-        "AABBAA",
-        "AABBAA",
-        ".AAAA.",
-        "..AA..",
-        "......",
-        "A....A",
-        "AA..AA",
-        ".AAAA.",
-        "..AA..",
-        "......",
-        "B....B",
-        "BB..BB",
-        ".BBBB.",
-        "..BB..",
-        "......",
-        "B....B",
-        "BB..BB",
-        ".BBBB.",
-        "..BB..",
-    ]
-    KI.pixel_face(m, -3, 29, emblem, {"A": "orange", "B": "orange2"})
-    # side accent lines (wrap the camera-facing corners)
-    m.box(-4, -2, 6, -3, 2, 7, "orange2")
-    m.box(3, -2, 6, 4, 2, 7, "orange2")
-    # lit cap
-    m.box(-4, -2, 32, 4, 2, 33, "gunmetal")
-    m.box(-4, -2, 33, 4, 2, 34, "gunmetal2")
-    m.g[K.rect_mask(m, -3, -1, 3, 1), 33] = M["lamp_white"]
-    KI.face_cells(m, -3, 3, 32, 33, "orange")
-    for x in (-1.5, 1.5):
-        L.add(m, x, -0.5, 33, "lamp_white")
-    L.finish(m, beacon=False)
-    return m
-
-
 def build_screen():
     """Giant wall screen 64 x 3 x 32 standing on z=0, scene on the -y face:
     space gradient, stars, planet arc (lower right), white/livery ship with
@@ -1579,41 +1123,6 @@ def rnd_ok(px, dz):
     return (int(px * 7 + dz * 3) % 5) != 0
 
 
-def build_planter_big():
-    """Large round planter, diameter 20, with a small tree (~28 tall)."""
-    m = V.Model(20, 20, 28)
-    KI.disc_slab(m, 0, 0, 10, 0, 1, "dark")
-    KI.disc_slab(m, 0, 0, 9.6, 1, 7, "gunmetal2")
-    KI.shell_paint(m, 2, 3, "cyan_dim")
-    KI.disc_slab(m, 0, 0, 10, 6, 7, "gunmetal", r0=8.6)
-    KI.disc_slab(m, 0, 0, 8.6, 5, 6, "rust2")
-    rnd = random.Random(5)
-    for _ in range(14):
-        a, r = rnd.uniform(0, math.tau), rnd.uniform(3, 8)
-        K.vox(m, r * math.cos(a), r * math.sin(a), 6, "olive2" if rnd.random() < 0.6 else "ore_grey")
-    # trunk with a slight lean and two branches
-    for z in range(6, 18):
-        dx = 0.08 * (z - 6)
-        m.box(-1 + dx, -1, z, 1 + dx, 1, z + 1, "rusty")
-    KI.limb(m, -0.5, 0.5, 12, 17, 1, 4, 1, "rusty")
-    KI.limb(m, 0, 1, 13, 18, 0, -4, 1, "rusty")
-    blobs = [((0.8, 0, 21), (7.2, 7.0, 4.6)), ((3.5, -2.0, 18.5), (4.0, 3.8, 2.8)),
-             ((-3.8, 1.6, 19), (4.0, 4.0, 3.0)), ((0.5, 1.5, 24.8), (4.6, 4.6, 2.8)),
-             ((-1.5, -3.5, 20), (3.2, 3.2, 2.6))]
-    for (c, r) in blobs:
-        m.ellipsoid(c, r, "banner")
-    x, y, z = m._grid()
-    leaf = m.g == M["banner"]
-    noise = np.random.RandomState(9).rand(*m.g.shape)
-    m.g[leaf & (noise < 0.16) & (z > 17)] = 0
-    leaf = m.g == M["banner"]
-    m.g[leaf & (noise > 0.7)] = M["olive"]
-    m.g[leaf & (noise < 0.22) & (z < 20)] = M["olive2"]
-    h = m.heights()
-    m.paint_top((h >= 22) & (np.random.RandomState(4).rand(m.sx, m.sy) < 0.3), "olive")
-    return m
-
-
 def build_stairs_wide():
     return build_stairs(32)
 
@@ -1626,15 +1135,10 @@ MODELS = {
     "vx_int_floor": build_floor,
     "vx_int_floor_hazard": build_floor_hazard,
     "vx_int_floor_grate": build_floor_grate,
-    "vx_int_wall_back": build_wall_back,
-    "vx_int_wall_back_window": build_wall_back_window,
-    "vx_int_wall_back_door": build_wall_back_door,
     "vx_int_wall_side": build_wall_side,
     "vx_int_wall_corner": build_wall_corner,
     "vx_int_wall_corner_low": build_wall_corner_low,
     "vx_int_wall_front": build_wall_front,
-    "vx_int_counter": KR.finished(build_counter, seed=31, dapple=0.16, nick=0.03, shade=0.5, grain=0.5),
-    "vx_int_pedestal": build_pedestal,
     "vx_int_sign_outfitter": build_sign_outfitter,
     "vx_holo_laser": build_holo_laser,
     "vx_holo_engine": build_holo_engine,
@@ -1653,14 +1157,11 @@ MODELS = {
     "vx_chr_player_walk1h": lambda: build_character("player", "walk1h"),
     "vx_chr_keeper": lambda: build_character("keeper", "idle"),
     "vx_chr_crew": lambda: build_character("crew", "idle"),
-    "vx_int_deck_front": build_deck_front,
     "vx_int_deck_slab": build_deck_slab,
     "vx_int_rail": build_rail,
     "vx_int_rail_side": build_rail_side,
     "vx_int_stairs": build_stairs,
     "vx_int_doorway": build_doorway,
-    "vx_int_wall_low": build_wall_low,
-    "vx_int_wall_low_side": build_wall_low_side,
     "vx_int_mat": build_mat,
     "vx_chr_keeper_idle0": lambda: build_keeper("idle0"),
     "vx_chr_keeper_idle1": lambda: build_keeper("idle1"),
@@ -1673,13 +1174,11 @@ MODELS = {
     "vx_int_platform": build_platform,
     "vx_int_platform_hero": build_platform_hero,
     "vx_int_ringlight": build_ringlight,
-    "vx_int_banner": build_banner,
     "vx_int_screen": build_screen,
     "vx_int_floor_dark": build_floor_dark,
     "vx_int_floor_line": build_floor_line,
     "vx_int_floor_line_corner": build_floor_line_corner,
     "vx_int_noodlebar": build_noodlebar,
-    "vx_int_planter_big": build_planter_big,
     "vx_int_stairs_wide": build_stairs_wide,
 }
 
@@ -1711,16 +1210,9 @@ MODELS["vx_int_floor_line_corner"] = KR.floor_tile(build_floor_line_corner, 6)
 MODELS["vx_int_floor_hazard"] = KR.floor_tile(build_floor_hazard, 7)
 MODELS["vx_int_floor_grate"] = KR.floor_tile(build_floor_grate, 8)
 MODELS["vx_int_floor"] = KR.floor_tile(build_floor, 9)
-for _k, _f in enumerate(WALL_FITTINGS):
-    MODELS["vx_int_wall_back_v%d" % (_k + 2)] = build_wall_back_fitted(_f, 70 + _k)
-    MODELS["vx_int_deck_front_v%d" % (_k + 2)] = KR.wrap(build_deck_front_fitted(_f, 80 + _k), seed=90 + _k, grow_by=0,
-                                                         chip=0.0, bump=0.0, dapple=0.1, south=0.25, light=0.0)
-# walls: chipped edges and a weathered, dappled room-facing (-y) side
-for _k, _n in enumerate(["vx_int_wall_back_v%d" % (_q + 2) for _q in range(len(WALL_FITTINGS))] + ["vx_int_wall_back", "vx_int_wall_back_window", "vx_int_wall_back_door", "vx_int_wall_side",
-                         "vx_int_wall_corner", "vx_int_wall_corner_low", "vx_int_wall_front", "vx_int_wall_low",
-                         "vx_int_wall_low_side"]):
-    MODELS[_n] = KR.wrap(MODELS[_n], seed=50 + _k, grow_by=0, chip=0.0, bump=0.0, dapple=0.12, south=0.3, light=0.0)
-# the small potted plant and crate stack: rough pots, worn crates
+# cut-away walls: a weathered, dappled room-facing (-y) side
+for _k, _n in enumerate(["vx_int_wall_side", "vx_int_wall_corner", "vx_int_wall_corner_low", "vx_int_wall_front"]):
+    MODELS[_n] = KR.wrap(MODELS[_n], seed=60 + _k, grow_by=0, chip=0.0, bump=0.0, dapple=0.12, south=0.3, light=0.0)
 
 
 # ================================================ white Concord showroom
@@ -1741,11 +1233,10 @@ def whiten(build, extra=None):
     return b
 
 
-for _n in ["vx_int_floor_dark"] + ["vx_int_floor_dark_v%d" % _k for _k in range(2, 8)] + ["vx_int_floor_line", "vx_int_platform", "vx_int_platform_hero",
-           "vx_int_deck_front", "vx_int_rail", "vx_int_wall_back", "vx_int_wall_back_door",
-           "vx_int_wall_back_window", "vx_int_wall_side", "vx_int_wall_front", "vx_int_stairs_wide",
-           "vx_int_ringlight"] + ["vx_int_%s_v%d" % (_w, _q + 2) for _q in range(len(WALL_FITTINGS))
-                                  for _w in ("wall_back", "deck_front")]:
+HALL_KIT = (["vx_int_floor_dark"] + ["vx_int_floor_dark_v%d" % _k for _k in range(2, 8)] +
+            ["vx_int_floor_line", "vx_int_platform", "vx_int_platform_hero", "vx_int_rail", "vx_int_wall_side",
+             "vx_int_wall_front", "vx_int_stairs_wide", "vx_int_ringlight"])      # its back walls: walls.py
+for _n in HALL_KIT:
     MODELS[_n + "_white"] = whiten(MODELS[_n], {"dark": "white2", "gunmetal": "white", "umbra_black": "ivory2", "steel": "ivory",
                                       "ore_grey": "ivory2", "rust2": "white2", "corv_navy2": "ivory2",
                                       "floor": "white2", "floor2": "white", "floor3": "white2"} if "floor" in _n
@@ -1758,12 +1249,6 @@ for _n in ["vx_int_floor_dark"] + ["vx_int_floor_dark_v%d" % _k for _k in range(
 # authority): Clan holds in rusted iron and olive plate with Rustbanner
 # green light lines, Swarm stations in black resin with violet seams and red
 # glow, free ports in navy and gilt with warm amber light.
-HALL_KIT = (["vx_int_floor_dark"] + ["vx_int_floor_dark_v%d" % _k for _k in range(2, 8)] +
-            ["vx_int_floor_line", "vx_int_platform", "vx_int_platform_hero",
-             "vx_int_deck_front", "vx_int_rail", "vx_int_wall_back", "vx_int_wall_back_door",
-             "vx_int_wall_back_window", "vx_int_wall_side", "vx_int_wall_front", "vx_int_stairs_wide",
-             "vx_int_ringlight"] + ["vx_int_%s_v%d" % (_w, _q + 2) for _q in range(len(WALL_FITTINGS))
-                                    for _w in ("wall_back", "deck_front")])
 REGION_KITS = {
     "clan": {"gunmetal2": "olive2", "gunmetal": "rusty", "dark": "grime", "steel2": "rust_streak",
              "steel": "ochre2", "window": "green_glow_dim", "window_dim": "rust_halo",

@@ -1,11 +1,12 @@
 {
  "name": "vx_decor_bonsai",
  "voxel": 1.5,
- "w": 18,
- "h": 14,
+ "w": 38,
+ "h": 30,
  "pad": 1,
- "depth": 16,
+ "depth": 37,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

@@ -1,18 +1,19 @@
 {
  "name": "vx_decor_lamp_floor",
  "voxel": 1.5,
- "w": 18,
- "h": 10,
+ "w": 38,
+ "h": 24,
  "pad": 1,
- "depth": 25,
+ "depth": 55,
  "volume_atlas": true,
  "anchors": {
   "lights": [
    [
-    9.78,
+    6.75,
     0.0
    ]
   ]
  },
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

@@ -1,10 +1,10 @@
 {
  "name": "vx_int_wall_back_v6_gilt",
  "voxel": 1.5,
- "w": 18,
- "h": 6,
+ "w": 34,
+ "h": 16,
  "pad": 1,
- "depth": 24,
+ "depth": 49,
  "volume_atlas": true,
  "anchors": {
   "lights": [
@@ -26,5 +26,6 @@
    ]
   ]
  },
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }
