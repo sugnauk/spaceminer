@@ -21,6 +21,7 @@ func fresh():
 	# every suite starts from the same random sequence, so runs are repeatable
 	seed(1234)
 	g.ground.rng.seed = 1234      # on-foot offers (and so derelict layouts) too
+	g.bosses.rng.seed = 4545      # named bosses: their contracts and drops
 	g.smuggling.rng.seed = 6565   # bribes and contact runs
 	g.people.rng.seed = 1003      # rival hunts and freight runs (10.3)
 	if g.get("tactics") != null:
@@ -71,6 +72,7 @@ const GROUPS := {
 	"diplomacy": "res://src/tests/tests_diplomacy.gd",
 	"suits": "res://src/tests/tests_suits.gd",
 	"boosts": "res://src/tests/tests_boosts.gd",
+	"bosses": "res://src/tests/tests_bosses.gd",
 	"guns": "res://src/tests/tests_guns.gd",
 	"raids": "res://src/tests/tests_raids.gd",
 	"planets": "res://src/tests/tests_planets.gd",

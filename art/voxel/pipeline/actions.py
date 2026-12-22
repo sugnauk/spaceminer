@@ -10,6 +10,8 @@ People (on figure.py's ACT poses, so every outfit and armour set has them):
                                 manifest's "off" is how far behind their feet
                                 the middle of the model is (world units)
   vx_act_foe_<look>_<up|bound>  bosses: on their knees, hands up, then tied
+  vx_act_set_<key>_<fall0|fall1|down>   a named boss (onfoot/bosses.gd) going
+                                over in the armour set they wear
 In the hands (same space as the figure, drawn on the person's own spot):
   vx_act_tool_<cutter|drill>, vx_act_low_<torch|blade>_<0|1>, vx_act_baton_<0|1>,
   vx_act_medpen, vx_act_snack, vx_act_slate, vx_act_cuffs
@@ -129,6 +131,22 @@ def foe(look, how):
     if how == "bound":
         cuffs(m)
     return m
+
+
+# The sets named bosses wear (godot/src/onfoot/bosses.gd TABLE: keep in step;
+# rerun for these names after changing one of the sets in suits.py).
+BOSS_SETS = ("oni", "vector", "colossus", "kestrel", "dread")
+
+
+def fallen_set(key, how):
+    """Someone in a whole armour set, going over backwards."""
+    pose, deg, sag = FALLS[how]
+    m = C.body(pose)
+    m.g[:] = solid(m)
+    for part in (S.legs(key, pose), S.torso(key), S.arms(key, pose), S.helmet(key)):
+        g = solid(part) if part.g.shape == m.g.shape else _half(part)
+        m.g[g != 0] = g[g != 0]
+    return tip(m.g, deg, sag)
 
 
 def _half(m):
@@ -660,6 +678,9 @@ def _all():
         if k.endswith("_boss") and E.LOOKS[k]["hold"]:
             for h in ("up", "bound"):
                 out["vx_act_foe_%s_%s" % (k, h)] = lambda k=k, h=h: foe(k, h)
+    for k in BOSS_SETS:
+        for h in FALLS:
+            out["vx_act_set_%s_%s" % (k, h)] = lambda k=k, h=h: fallen_set(k, h)
     out["vx_act_tool_cutter"] = tool_cutter
     for k in (0, 1):
         out["vx_act_tool_drill_%d" % k] = lambda k=k: tool_drill(k)

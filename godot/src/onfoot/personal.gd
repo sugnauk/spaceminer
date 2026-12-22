@@ -414,7 +414,7 @@ func buy(slot: String, key: String) -> bool:
 	if owns(slot, key):
 		return wear(slot, key)
 	var it: Dictionary = catalogue(slot).get(key, {})
-	if it.is_empty() or it.get("rare", false):
+	if it.is_empty() or it.get("rare", false) or g.bosses.earned(key):
 		return false
 	var price := float(it.price)
 	if float(g.S.credits) < price:

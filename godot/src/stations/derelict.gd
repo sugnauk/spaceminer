@@ -171,6 +171,7 @@ const LUNGE := {"r": 90.0, "t": 0.4, "k": 2.6, "cd": 2.2}   # husks: reach, burs
 const ALARM_DELAY := 6.0         # s after the alarm before the response team arrives
 const HEAR_R := 330.0
 const BULLET_SPEED := 900.0
+const Bosses := preload("res://src/onfoot/bosses.gd")
 const RUST_SLOT := 62
 const SITE_SLOT := 63
 const ALLY_DMG := 8.0
@@ -316,7 +317,7 @@ func setup(game, o := {}):
 	vox.material.set_shader_parameter("bands", 12.0)
 	vox.material.set_shader_parameter("grain", 0.16)
 	vox.set_tint(RUST_SLOT, Color("#6a4a36") if str(mission.foe) != "guard" else Color("#3a4a5a"))
-	var th0 := SiteLayout.theme_of(str(mission.type))
+	var th0 := site_theme()
 	if not ship_mode and THEME_TINT.has(th0) and str(mission.type) != "prison":
 		vox.set_tint(RUST_SLOT, THEME_TINT[th0])
 	vox.set_tint(SITE_SLOT, Color("#c8303a") if bool(mission.get("illegal", false)) else Color("#d9a522"))
@@ -409,10 +410,14 @@ func corridor(a: Vector2i, b: Vector2i):
 	var y1 := maxi(a.y, b.y)
 	carve(Rect2i(b.x - 1, y0 - 1, 3, y1 - y0 + 3))
 
+## The kind of place this job is in (a named boss picks their own).
+func site_theme() -> String:
+	return str(mission.get("theme", SiteLayout.theme_of(str(mission.type))))
+
 func generate():
 	# v0.56: a planned site (src/stations/site_layout.gd) themed by the job:
 	# derelict, corporate facility, bunker or outpost, bigger with the tier
-	plan = SiteBeam.plan(self) if SiteBeam.applies(self) else SiteLayout.plan(SiteLayout.theme_of(str(mission.type)), tier_n(), rng)
+	plan = SiteBeam.plan(self) if SiteBeam.applies(self) else SiteLayout.plan(site_theme(), tier_n(), rng)
 	mw = int(plan.w)
 	mh = int(plan.h)
 	for rm in plan.rooms:
@@ -713,6 +718,7 @@ func build():
 			b.max_hp = b.hp
 			b.dmg = float(foe.dmg) * 1.5
 			b.name = str(mission.get("boss", "The boss"))
+			g.bosses.fit(b, mission)
 		"raid", "strike":
 			# plant a charge on three relay cores: the goal room and two more
 			var spots: Array = [gp]
@@ -2150,6 +2156,7 @@ func hurt_enemy(e: Dictionary, dmg: float, from: Vector2, blast := false, mine :
 		sparks.append({"p": e.p, "t": 0.6, "col": Color(1.0, 0.6, 0.3)})
 		# v0.35: what they carried stays on the body for you to search
 		var its := body_loot(e) if str(e.get("role", "")) != "turret" else []
+		its.append_array(g.bosses.spoils(e, mission))
 		if not its.is_empty():
 			drops.append({"p": e.p, "items": its, "kind": "body", "name": ("%s's body" % str(e.name)) if e.boss else (str(ROLES[e.role].name) if ROLES.has(str(e.get("role", ""))) else str(foe.name).trim_suffix("s"))})
 
@@ -2850,8 +2857,8 @@ func crate_loot(c: Dictionary) -> Array:
 		its.append({"k": "grenade", "n": 1})
 	if rng.randf() < 0.35 or c.rare:
 		var keys: Array = LOOT_GUNS.get(str(mission.foe), ["pistol", "smg", "rifle", "shotgun"])
-		var rar := roll_rarity(2 if c.rare else 0)
-		var k: String = "energy" if rar >= 2 and rng.randf() < 0.4 else keys[rng.randi() % keys.size()]
+		var rar := mini(2, roll_rarity(2 if c.rare else 0))
+		var k: String = keys[rng.randi() % keys.size()]
 		its.append({"k": "gun:%s:%d" % [k, rar], "n": 1})
 	if rng.randf() < 0.3 or c.rare:
 		var pc := roll_piece(true)
@@ -2887,7 +2894,7 @@ func body_loot(e: Dictionary) -> Array:
 	var its: Array = []
 	if LOOT_GUNS.has(fk) and (rng.randf() < 0.45 or e.boss):
 		var gl: Array = LOOT_GUNS[fk]
-		its.append({"k": "gun:%s:%d" % [gl[rng.randi() % gl.size()], roll_rarity(1 if e.boss else 0)], "n": 1})
+		its.append({"k": "gun:%s:%d" % [gl[rng.randi() % gl.size()], mini(2, roll_rarity(1)) if e.boss else 0], "n": 1})
 	if rng.randf() < (0.6 if e.boss else 0.2):
 		var pc := roll_piece(false)
 		if pc != "":
@@ -2924,6 +2931,7 @@ func roll_piece(any_maker: bool) -> String:
 		for k in Suits.SET_ORDER:
 			if int(Suits.SETS[k].tier) <= clampi(1 + tier / 2, 1, 3):
 				pool.append(k)
+	pool = pool.filter(func(k): return not Bosses.earned(k))
 	if pool.is_empty():
 		return ""
 	var sl: String = ["helmet", "torso", "legs", "legs", "helmet"][rng.randi() % 5]
@@ -3426,8 +3434,9 @@ func vault_loot() -> Array:
 	var pool := [["helmet", "bounty"], ["helmet", "relic"], ["torso", "stealth"]]
 	var pick: Array = pool[rng.randi() % pool.size()]
 	if g.personal.owns(pick[0], pick[1]):
-		its.append({"k": "gun:energy:3", "n": 1})
-		loot_log.append("Relic Voidcaster")
+		var gk: String = ["rifle", "smg", "shotgun", "machpistol"][rng.randi() % 4]
+		its.append({"k": "gun:%s:3" % gk, "n": 1})
+		loot_log.append("Relic " + str(g.personal.WEAPONS[gk].name))
 	else:
 		its.append({"k": "suit:%s:%s" % [pick[0], pick[1]], "n": 1})
 		loot_log.append(str(g.personal.info(pick[0], pick[1]).get("name", pick[1])))
@@ -3849,6 +3858,9 @@ func draw_enemy(v, e: Dictionary):
 		return
 	if acts.gave_up(v, e, tn, z):
 		return
+	if e.has("outfit"):
+		g.bosses.draw(v, e, z)       # a named boss, in the armour they carry (bosses.gd)
+		return
 	var sc := Acts.size_of(e)
 	var fk := FoeLook.crew_of(str(e.get("model", foe.model)))
 	FoeLook.draw(v, e, fk, sc, tn, z, e.p.y + 0.1)
@@ -3957,6 +3969,7 @@ func draw_fx():
 			var top: Vector2 = e.p + Vector2(-10, -40.0 * vox.view_tan - 6.0)
 			fx_node.draw_rect(Rect2(top, Vector2(20, 2.5)), Color(0, 0, 0, 0.6))
 			fx_node.draw_rect(Rect2(top, Vector2(20.0 * float(e.hp) / float(e.max_hp), 2.5)), Color(1.0, 0.3, 0.2))
+			g.bosses.name_tag(fx_node, e, top, t)
 
 ## Ship mode: a pulsing white ring round a captain
 ## who has surrendered.

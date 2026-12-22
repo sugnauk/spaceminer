@@ -488,7 +488,7 @@ func test_shop():
 	var inf: Dictionary = items.info(set_it)
 	ok(float(inf.price) > 0.0 and str(inf.model).begins_with("vx_chr_torso_"), "a set shows its price and model")
 	ok(items.buy(set_it) and items.worn_set(str(set_it.key)), "buy a whole set and wear it")
-	ok(g.personal.buy("legs", "kestrel") and str(g.personal.look().legs) == "kestrel", "buy single pieces and mix them")
+	ok(g.personal.buy("legs", "courier") and str(g.personal.look().legs) == "courier", "buy single pieces and mix them")
 
 ## The character screen (stations/creator.gd) in each of its places.
 func test_creator():
@@ -499,7 +499,7 @@ func test_creator():
 	var p = g.personal
 	g.S.credits = 100000.0
 	var c = Creator.new(g, room, "armour")
-	ok(c.tab == "armour" and c.tiles.size() == Suits.SET_ORDER.size(), "the armour shop opens on every whole set (%d)" % c.tiles.size())
+	ok(c.tab == "armour" and c.tiles.size() == g.bosses.sold_sets().size(), "the armour shop opens on every whole set it may sell (%d)" % c.tiles.size())
 	c.cat = "stealth"
 	c.rebuild()
 	ok(c.tiles.size() == Suits.sets_in("stealth").size() and c.cells.size() == c.tiles.size() and c.tiles.all(func(x): return Suits.cat_of(str(x.o.key)) == "stealth"), "one category at a time (%d)" % c.tiles.size())
@@ -964,7 +964,7 @@ func test_armoury_wall():
 	suits = AW.suits(g)
 	ok(vi < suits.size() and str(suits[vi].get("key", "")) == "marine", "armoury: what you wore goes up on that pod")
 	var empty := suits.size()
-	ok(AW.pod_prompt(g, empty).begins_with("Step in"), "armoury: an empty pod takes your armour off")
+	ok(AW.pod_prompt(g, empty).begins_with("Leave your armour"), "armoury: an empty pod takes your armour off")
 	ok(AW.use_pod(g, empty) and AW.worn(g).is_empty() and str(AW.suits(g)[empty].get("key", "")) == "vector", "armoury: stepping in leaves the suit standing there")
 	ok(AW.use_pod(g, empty) and str(p.look().torso) == "vector", "armoury: and you can suit back up from it")
 	# the ship deck: a bay and a pod are used one by one
@@ -972,8 +972,8 @@ func test_armoury_wall():
 	var hit := {}
 	for e in lay.storage:
 		if str(e.kind) == "wall":
-			var nr = lay.near(AW.bay_pos(e.p, 2) + Vector2(0, 20), false)
-			hit["bay"] = nr is Dictionary and str(nr.kind) == "gun_bay" and int(nr.i) % AW.BAYS == 2
+			var nr = lay.near(AW.bay_pos(e.p, 2, 3) + Vector2(0, 20), false, 3 * lay.count("wall"))
+			hit["bay"] = nr is Dictionary and str(nr.kind) == "gun_bay" and int(nr.i) % 3 == 2
 		if str(e.kind) == "stand":
 			var nr2 = lay.near(e.use, false)
 			hit["pod"] = nr2 is Dictionary and str(nr2.kind) == "pod"

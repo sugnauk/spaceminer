@@ -4950,7 +4950,7 @@ func test_home_base():
 
 ## v0.180 base revamp stage 4: the west wing's armoury starts with one gun
 ## wall and one suit pod; more are fitted for credits, from the planner or
-## at the empty slots in the room (press twice).
+## the armoury console.
 func test_base_armoury():
 	var hm = g.home
 	ok(hm.arm_count("wall") == 1 and hm.arm_count("pod") == 1 and hm.gun_cap() == hm.WALL_BAYS, "a new base's armoury has one gun wall (4 bays) and one suit pod")
@@ -4964,26 +4964,18 @@ func test_base_armoury():
 	hm.buy_fit("wall")
 	hm.buy_fit("wall")
 	ok(hm.arm_count("wall") == 4 and hm.fit_lock("wall").contains("4") and not hm.buy_fit("wall"), "up to four walls")
-	# in the room: the empty pod slots, and fitting one there
+	# in the room: only what you own, the board in the middle whatever you have
+	hm.guns().clear()
 	var room = enter_home_base()
-	ok(room != null and room.hub and room.arm_walls.size() == 4 and room.stand_spots.size() == 1, "the armoury shows four walls and one pod")
-	var fit: Dictionary = {}
-	for s in room.stations:
-		if str(s.kind) == "fit":
-			fit = s
-	ok(not fit.is_empty() and int(fit.i) == 1 and room.arm_slots.size() == 3, "the three empty pod slots stand as outlines, the next one to fit marked")
-	ok(room.station_label(fit).contains("5,000") or room.station_label(fit).contains("5000"), "its prompt names the price: " + room.station_label(fit))
-	var cr := float(g.S.credits)
-	room.near = fit
-	room.player.seated = false
-	room.interact()
-	ok(float(g.S.credits) == cr and hm.arm_count("pod") == 1, "the first press only asks")
-	ok(room.station_label(fit).begins_with("Press again"), "press again to fit it")
-	room.interact()
-	ok(hm.arm_count("pod") == 2 and float(g.S.credits) == cr - float(hm.ARM_FIT.pod.cost), "the second press fits the pod")
-	room.relayout()
-	room = g.exchange.node
-	ok(room != null and room.stand_spots.size() == 2, "and it stands in the armoury")
+	ok(room != null and room.hub and room.arm_walls.size() == 4 and room.arm_boards.size() == 1, "the armoury shows four walls and the board between them")
+	ok(not room.stations.any(func(s): return str(s.kind) == "fit"), "and nothing marks a place where something is missing")
+	var desk = load("res://src/stations/base_panels.gd").Armoury.new(g, room)
+	room.add_child(desk)
+	desk.rebuild()
+	var more: Array = desk.find_children("*", "Button", true, false).filter(func(b): return str(b.text).begins_with("Add a suit pod"))
+	ok(more.size() == 1 and not desk.find_children("*", "Button", true, false).any(func(b): return str(b.text).begins_with("Add a gun wall")), "the console sells another pod, and no fifth wall")
+	desk.queue_free()
+	ok(hm.buy_fit("pod") and hm.arm_count("pod") == 2, "a second pod fits")
 	leave_home_base()
 
 ## v0.181 base revamp stage 5: the east wing. The workshop's upgrade bay
@@ -6504,7 +6496,7 @@ func test_crafting_v26():
 	ok(not cr.pool("vault", 3).has(k), "an owned blueprint leaves the drop pool")
 	ok(cr.roll("boss", 3, 0.0) == "", "a failed roll drops nothing")
 	ok(cr.pool("derelict", 1).all(func(x): return int(cr.bp(x).tier) <= 1) and not cr.pool("derelict", 1).is_empty(), "low-tier sources give low-tier blueprints")
-	ok(cr.pool("vault", 3).any(func(x): return str(cr.bp(x).kind) == "weapon"), "vaults can hold unique weapon blueprints")
+	ok(cr.pool("vault", 3).all(func(x): return str(cr.bp(x).kind) != "weapon") and cr.of_kind("weapon").is_empty(), "the unique guns are won from named bosses, not built from vault blueprints (bosses.gd)")
 	var mp: Array = g.goals.blueprint_pool(2)
 	ok(not mp.is_empty() and g.goals.grant_blueprint(str(mp[0]), "test") and cr.has(str(mp[0])), "Elite missions carry crafting blueprints and grant them")
 	var o := {"tier": 2}

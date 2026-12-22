@@ -584,13 +584,13 @@ func build_ships(body: VBoxContainer):
 ## Crafting itself happens at a bench (the Bench tab says where).
 func build_recipes(body: VBoxContainer):
 	var cr = g.crafting
-	body.add_child(Page.tiles(ui, [["BLUEPRINTS", "%d of %d" % [cr.owned_count(), cr.bps().size()], float(cr.owned_count()) / float(cr.bps().size()), Style.CYAN],
+	body.add_child(Page.tiles(ui, [["BLUEPRINTS", "%d of %d" % [cr.owned_count(), cr.listed().size()], float(cr.owned_count()) / float(cr.listed().size()), Style.CYAN],
 		["BENCH", _job_text().capitalize() if cr.current_job().is_empty() else _job_text(), -1.0, Style.GOLD]], 220.0))
 	for tab in cr.TABS:
 		if tab == "blueprints":
 			continue
 		var list: Array = []
-		for b in cr.bps():
+		for b in cr.listed():
 			if str(cr.KIND_TAB.get(str(b.kind), "")) == tab:
 				list.append(b)
 		if list.is_empty():

@@ -46,7 +46,7 @@ class Bench extends CharPanels.Base:
 	func rebuild():
 		clear()
 		var ui = g.ui
-		heading("CRAFTING BENCH", "%s  ·  %d of %d blueprints  ·  %s CR" % [str(cr().CTX_NAMES.get(ctx, ctx)), cr().owned_count(), cr().bps().size(), g.fmt(float(g.S.credits))])
+		heading("CRAFTING BENCH", "%s  ·  %d of %d blueprints  ·  %s CR" % [str(cr().CTX_NAMES.get(ctx, ctx)), cr().owned_count(), cr().listed().size(), g.fmt(float(g.S.credits))])
 		var tabs := HFlowContainer.new()
 		for k in cr().TABS:
 			var key: String = k

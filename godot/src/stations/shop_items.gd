@@ -32,6 +32,7 @@ extends RefCounted
 
 const Refit := preload("res://src/core/refit.gd")
 const Suits := preload("res://src/onfoot/suits.gd")
+const Bosses := preload("res://src/onfoot/bosses.gd")
 const GunData := preload("res://src/onfoot/gun_data.gd")
 const GunTricks := preload("res://src/onfoot/gun_tricks.gd")
 
@@ -259,7 +260,7 @@ func stock(zone: String) -> Array:
 				out.append({"kind": "suitset", "key": ws})
 			var cats: Array = Suits.CATS.keys()
 			for n in range(4):
-				var of: Array = Suits.sets_in(cats[posmod(si + n, cats.size())])
+				var of: Array = Suits.sets_in(cats[posmod(si + n, cats.size())]).filter(func(k): return not Bosses.earned(k))      # those are won (bosses.gd)
 				out.append({"kind": "suitset", "key": str(of[posmod(si / cats.size() + n, of.size())])})
 			out.append({"kind": "pack", "key": str(Suits.PACK_ORDER[posmod(si, Suits.PACK_ORDER.size())])})
 		"helmets":
@@ -977,6 +978,8 @@ func worn_set(key: String) -> bool:
 func buy_set(key: String) -> bool:
 	var p = g.personal
 	var price: float = set_missing_price(key) * markup("suitset")
+	if price > 0.0 and Bosses.earned(key):
+		return false
 	if float(g.S.credits) < price:
 		g.notify("Not enough credits", Color("#ff8a96"))
 		return false
@@ -1099,12 +1102,14 @@ func _buy_to_ship(item: Dictionary) -> bool:
 			where = "weapon wall"
 		"helmet", "torso", "legs", "pack":
 			var it: Dictionary = p.catalogue(k).get(key, {})
-			if it.is_empty() or it.get("rare", false):
+			if it.is_empty() or it.get("rare", false) or Bosses.earned(key):
 				return false
 			price = float(it.price)
 			nm = str(it.name)
 			where = "armour stand"
 		"suitset":
+			if Bosses.earned(key):
+				return false
 			price = set_missing_price(key) * markup("suitset")
 			nm = "%s set" % str(Suits.SETS.get(key, {}).get("name", key))
 			where = "armour stand"
