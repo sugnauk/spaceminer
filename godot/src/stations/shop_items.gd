@@ -954,7 +954,7 @@ func buy_set(key: String) -> bool:
 	var p = g.personal
 	var price: float = set_missing_price(key) * markup("suitset")
 	if float(g.S.credits) < price:
-		g.notify("Not enough credits", Color("#ff8a4a"))
+		g.notify("Not enough credits", Color("#ff8a96"))
 		return false
 	g.S.credits = float(g.S.credits) - price
 	for sl in ["torso", "legs", "helmet"]:
@@ -1060,7 +1060,7 @@ func _buy_to_ship(item: Dictionary) -> bool:
 	var gr = g.gear
 	var lk := dest_lock(item, "ship")
 	if lk != "":
-		g.notify(lk, Color("#ff8a4a"))
+		g.notify(lk, Color("#ff8a96"))
 		return false
 	var price := 0.0
 	var nm := ""
@@ -1098,7 +1098,7 @@ func _buy_to_ship(item: Dictionary) -> bool:
 		_:
 			return false
 	if float(g.S.credits) < price:
-		g.notify("Not enough credits", Color("#ff8a4a"))
+		g.notify("Not enough credits", Color("#ff8a96"))
 		return false
 	g.S.credits = float(g.S.credits) - price
 	match k:
@@ -1137,7 +1137,7 @@ func _buy(item: Dictionary) -> bool:
 			return _buy_to_ship(item)
 		var lk := dest_lock(item, "you")
 		if lk != "" and str(item.kind) == "gun":
-			g.notify(lk + ": send it to your ship", Color("#ff8a4a"))
+			g.notify(lk + ": send it to your ship", Color("#ff8a96"))
 			return false
 	match str(item.kind):
 		"upgrade":
@@ -1148,7 +1148,7 @@ func _buy(item: Dictionary) -> bool:
 			return g.plans.buy(str(item.key))
 		"hull":
 			if not city and not g.S.hull_owned.has(int(item.key)) and not g.purchases.hull_sold_here(int(item.key)):
-				g.notify(g.purchases.hull_market_note(), Color("#ffcf4a"))
+				g.notify(g.purchases.hull_market_note(), Color("#f6e3a6"))
 				return false
 			return g.select_hull(int(item.key))
 		"unit":
@@ -1192,7 +1192,7 @@ func _buy(item: Dictionary) -> bool:
 		"spare":
 			return g.ownership.buy_spare(int(item.key))
 		"shipdir":
-			g.notify(g.purchases.hull_market_note(), Color("#ffcf4a"))
+			g.notify(g.purchases.hull_market_note(), Color("#f6e3a6"))
 			return false
 		"shipgun":
 			return g.sguns.buy(str(item.key))

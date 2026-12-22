@@ -81,7 +81,7 @@ func _option(q: Dictionary, i: int) -> Control:
 	var ui = g.ui
 	var b: Dictionary = q.options[i]
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", Kit.box(Color("#7fd0ff") if i == 0 else Color("#ffb35a")))
+	p.add_theme_stylebox_override("panel", Kit.box(Color("#7fd0ff") if i == 0 else Color("#f6e3a6")))
 	p.size_flags_vertical = Control.SIZE_FILL
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
@@ -98,9 +98,9 @@ func _option(q: Dictionary, i: int) -> Control:
 	for e in g.story.effects(b):
 		chips.add_child(Kit.chip(ui, "%s %+d" % [e[0], int(e[1])], e[2]))
 	if float(b.get("credits", 0.0)) > 0.0:
-		chips.add_child(Kit.chip(ui, "+%s CR" % g.fmt(float(b.credits)), Color("#ffce69")))
-	if str(b.get("help", "")) != "":
-		chips.add_child(Kit.chip(ui, "%s ship flies with you next" % str(g.factions.def(str(b.help)).get("short", b.help)), Color("#7fd0ff")))
+		chips.add_child(Kit.chip(ui, "+%s CR" % g.fmt(float(b.credits)), Color("#f6e3a6")))
+	for t in g.story.promises(b):
+		chips.add_child(Kit.chip(ui, t, Color("#7fd0ff")))
 	var pick: Button = ui.btn(str(b.label), func():
 		ui.modal.hide()
 		g.story.choose(str(q.chain), i), false, "", 10)

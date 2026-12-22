@@ -27,7 +27,7 @@ const FMAX := 3.0
 ## A system held by nobody (or by you) still lends its atlas territory this
 ## much of a full claim.
 const CLAIM := 0.7
-const C_YOU := Color("#f39a2b")
+const C_YOU := Color("#dff2fa")
 ## Rim colours; a faction without an entry uses its "glow" colour.
 const TINT := {"concord": Color("#36d6ff"), "rust": Color("#b4e83c"), "vharr": Color("#ff3346")}
 ## Big map names; a faction without an entry uses its full name.

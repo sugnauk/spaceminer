@@ -55,10 +55,10 @@ func _draw():
 	var R := size.x * 0.5 - 2.0
 	draw_circle(c, R, Color(0.04, 0.055, 0.08, 0.92), true, -1.0, true)
 	draw_arc(c, R, 0, TAU, 64, Color("#4b5768"), 2.0, true)
-	# orange bezel ticks at the cardinal points, like the concept sheet gauges
+	# bezel ticks at the cardinal points, like the concept sheet gauges
 	for k in range(4):
 		var ang := k * PI / 2.0 - PI / 4.0
-		draw_arc(c, R - 0.5, ang - 0.12, ang + 0.12, 8, Color("#f39a2b"), 3.0, true)
+		draw_arc(c, R - 0.5, ang - 0.12, ang + 0.12, 8, Color("#dff2fa"), 3.0, true)
 
 ## The map itself, clipped to the disc: smooth planet and ring band, a soft
 ## asteroid heat map, and anti-aliased markers.
@@ -108,9 +108,9 @@ func _draw_inner():
 			continue
 		if r.has("layers"):
 			var p := to_map(r.p)
-			ci.draw_arc(p, 5.0, 0, TAU, 16, Color("#ffd27a"), 2.0, true)
+			ci.draw_arc(p, 5.0, 0, TAU, 16, Color("#f6e3a6"), 2.0, true)
 		elif r.rare and (g.ship.st.get("reveal", false) or g.ship.spec("hunting") >= 2):
-			ci.draw_circle(to_map(r.p), 1.6, Color("#ffce69"), true, -1.0, true)
+			ci.draw_circle(to_map(r.p), 1.6, Color("#f6e3a6"), true, -1.0, true)
 	for o in w.ore:
 		var p := to_map(o.p)
 		if not inside(p):
@@ -130,9 +130,9 @@ func _draw_inner():
 			var xr: float = g.exchange.RING_R * s
 			if xm.distance_to(c) < R - xr * 0.5:
 				for q in g.exchange.Shapes.SHAPES[g.exchange.shape(wi)].solid:
-					ci.draw_circle(to_map(xc + Vector2(q[0], q[1])), maxf(1.5, float(q[2]) * s), Color("#ffd27a"), true, -1.0, true)
+					ci.draw_circle(to_map(xc + Vector2(q[0], q[1])), maxf(1.5, float(q[2]) * s), Color("#f6e3a6"), true, -1.0, true)
 				for pt in g.exchange.all_ports(wi):
-					ci.draw_circle(to_map(pt.piece), maxf(1.5, 120.0 * s), Color("#ffb347"), true, -1.0, true)
+					ci.draw_circle(to_map(pt.piece), maxf(1.5, 120.0 * s), Color("#f6e3a6"), true, -1.0, true)
 	# motherships and war bases, at their real size
 	for m in g.mothers.here(wi):
 		for q in g.mothers.layout(str(m.model)).solid.slice(0, 24):
@@ -206,7 +206,7 @@ func _draw_inner():
 			ci.draw_string(g.ui.ui_bold, Vector2(0, size.y - 18), "MISSION: " + nm, HORIZONTAL_ALIGNMENT_CENTER, size.x, g.ui.fs(8), Color(MM.MISSION, 0.9))
 	if g.waypoint != null:
 		var wp := to_map(g.waypoint)
-		ci.draw_arc(wp, 4.0, 0, TAU, 16, Color("#ffe08a"), 1.5, true)
+		ci.draw_arc(wp, 4.0, 0, TAU, 16, Color("#f6e3a6"), 1.5, true)
 	# v0.68: lightspeed targets past the disc's edge are pinned on the rim
 	var ls = g.get("lightspeed")
 	if ls != null:

@@ -16,7 +16,7 @@ extends RefCounted
 ## first check after loading (silent), so nobody gets thirty toasts at once.
 
 const TIER_XP := {"bronze": 60.0, "silver": 150.0, "gold": 400.0}
-const TIER_COL := {"bronze": Color("#d08a4a"), "silver": Color("#c9d6e3"), "gold": Color("#ffcf4a")}
+const TIER_COL := {"bronze": Color("#d9a58c"), "silver": Color("#c9d6e3"), "gold": Color("#ffcf4a")}
 const TIER_NAMES := {"bronze": "Bronze", "silver": "Silver", "gold": "Gold"}
 ## Fallback category (since v0.79 every achievement names its own).
 const OLD_CAT := "Corporation"
