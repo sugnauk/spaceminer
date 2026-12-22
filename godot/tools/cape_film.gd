@@ -129,6 +129,9 @@ func _draw_all(v):
 				elif x != "gun": pk = x
 			var key := [v.get_instance_id(), b[0]]
 			pers.cloth[key] = c.own
+			if not c.own.has("tops"):
+				c.own.tops = {"you": true}
+			pers.cloth[[v.get_instance_id(), "tops"]] = c.own.tops
 			var ps := Gait.pose(float(c.walk), bool(c.moving))
 			if hold != "":
 				ps = hold if ps == "idle" else hold + "_" + ps
