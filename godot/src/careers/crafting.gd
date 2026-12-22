@@ -104,8 +104,13 @@ func bp(key: String) -> Dictionary:
 			_bp[str(b.key)] = b
 	return _bp.get(key, {})
 
+## The ones worth listing: a blueprint nothing drops or sells any more (the
+## guns named bosses carry, onfoot/bosses.gd) shows only once it's yours.
+func listed() -> Array:
+	return bps().filter(func(b): return has(str(b.key)) or b.get("known", false) or not (b.sources as Array).is_empty())
+
 func of_kind(kind: String) -> Array:
-	return bps().filter(func(b): return str(b.kind) == kind)
+	return listed().filter(func(b): return str(b.kind) == kind)
 
 ## Resource index by name (-1 if unknown).
 func res_index(name: String) -> int:

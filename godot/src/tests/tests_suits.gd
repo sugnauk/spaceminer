@@ -262,7 +262,7 @@ func test_shop():
 	var inf: Dictionary = items.info(set_it)
 	ok(float(inf.price) > 0.0 and str(inf.model).begins_with("vx_chr_torso_"), "a set shows its price and model")
 	ok(items.buy(set_it) and items.worn_set(str(set_it.key)), "buy a whole set and wear it")
-	ok(g.personal.buy("legs", "kestrel") and str(g.personal.look().legs) == "kestrel", "buy single pieces and mix them")
+	ok(g.personal.buy("legs", "courier") and str(g.personal.look().legs) == "courier", "buy single pieces and mix them")
 
 ## The character screen (stations/creator.gd) in each of its places.
 func test_creator():
@@ -273,7 +273,7 @@ func test_creator():
 	var p = g.personal
 	g.S.credits = 100000.0
 	var c = Creator.new(g, room, "armour")
-	ok(c.tab == "armour" and c.tiles.size() == Suits.SET_ORDER.size(), "the armour shop opens on every whole set (%d)" % c.tiles.size())
+	ok(c.tab == "armour" and c.tiles.size() == g.bosses.sold_sets().size(), "the armour shop opens on every whole set it may sell (%d)" % c.tiles.size())
 	c.sect["armour"] = "helmet"
 	ok(c.options("helmet").all(func(x): return bool(x.owned)), "loose helmets are left to the helmet shop")
 	var hs = Creator.new(g, room, "helmets", "", "helmet")

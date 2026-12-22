@@ -6504,7 +6504,7 @@ func test_crafting_v26():
 	ok(not cr.pool("vault", 3).has(k), "an owned blueprint leaves the drop pool")
 	ok(cr.roll("boss", 3, 0.0) == "", "a failed roll drops nothing")
 	ok(cr.pool("derelict", 1).all(func(x): return int(cr.bp(x).tier) <= 1) and not cr.pool("derelict", 1).is_empty(), "low-tier sources give low-tier blueprints")
-	ok(cr.pool("vault", 3).any(func(x): return str(cr.bp(x).kind) == "weapon"), "vaults can hold unique weapon blueprints")
+	ok(cr.pool("vault", 3).all(func(x): return str(cr.bp(x).kind) != "weapon") and cr.of_kind("weapon").is_empty(), "the unique guns are won from named bosses, not built from vault blueprints (bosses.gd)")
 	var mp: Array = g.goals.blueprint_pool(2)
 	ok(not mp.is_empty() and g.goals.grant_blueprint(str(mp[0]), "test") and cr.has(str(mp[0])), "Elite missions carry crafting blueprints and grant them")
 	var o := {"tier": 2}

@@ -21,6 +21,7 @@ const Doll := preload("res://src/ui/inv_doll.gd")
 const Voxel := preload("res://src/art/voxel.gd")
 const Personal := preload("res://src/onfoot/personal.gd")
 const Suits := preload("res://src/onfoot/suits.gd")
+const Bosses := preload("res://src/onfoot/bosses.gd")
 
 const MODES := {
 	"barber": {"title": "FADE & FLUX", "sub": "Sit back. Change as much as you like.", "tab": "hair", "col": "#d03a8a", "sells": ["hair"]},
@@ -177,7 +178,7 @@ func options(sc: String) -> Array:
 	if sc == "sets":
 		for k in Suits.SET_ORDER:
 			var have: bool = Suits.SLOTS.all(func(sl): return p.owns(sl, k))
-			if have or sells("armour"):
+			if have or (sells("armour") and not Bosses.earned(k)):
 				out.append({"slot": "sets", "key": k, "name": str(Suits.SETS[k].name), "item": {"kind": "suitset", "key": k}, "owned": have})
 		return out
 	if sc == "saved":
@@ -197,7 +198,7 @@ func options(sc: String) -> Array:
 			continue
 		var own: bool = p.owns(slot, k)
 		# old and cosmetic pieces outside the suit range only show once owned
-		if not own and (not sells(kind) or bool(cat[k].get("rare", false)) or bool(cat[k].get("starter", false)) or (kind == "armour" and not cat[k].get("suit", false) and slot != "helmet")
+		if not own and (not sells(kind) or Bosses.earned(k) or bool(cat[k].get("rare", false)) or bool(cat[k].get("starter", false)) or (kind == "armour" and not cat[k].get("suit", false) and slot != "helmet")
 				or (kind == "armour" and slot == "torso" and Suits.LEGACY_TORSO.has(k))):
 			continue
 		var nm := str(cat[k].name)

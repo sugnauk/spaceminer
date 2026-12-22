@@ -249,6 +249,10 @@ class Board extends "res://src/stations/char_panels.gd".Base:
 		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		t.custom_minimum_size.x = 80.0
 		card.add_child(t)
+		# a named boss: who you are after, in the armour and with the gun
+		var pic: Control = g.bosses.portrait(e.gm, Vector2(0, 210)) if e.get("gm") is Dictionary else null
+		if pic != null:
+			card.add_child(pic)
 		if str(e.desc) != "":
 			card.add_child(para(str(e.desc), Style.TEXT))
 		var grid := GridContainer.new()

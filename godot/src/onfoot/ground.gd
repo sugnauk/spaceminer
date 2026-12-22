@@ -155,6 +155,9 @@ func offers(key: String) -> Array:
 			var so := surface_offer()
 			if not so.is_empty():
 				out[2] = so
+			var bo: Dictionary = g.bosses.offer(si)
+			if not bo.is_empty():
+				out.push_front(bo)
 		s.offers[key] = out
 	return s.offers[key]
 

@@ -300,6 +300,8 @@ func fell(e: Dictionary, from: Vector2, dmg := 0.0):
 	var crew := FoeLook.crew_of(str(e.get("model", s.foe.model)))
 	var look := FoeLook.look_of(e, crew)
 	var n := "vx_act_foe_" + crew + ("" if look == "" else "_" + look)
+	if e.has("outfit"):
+		n = "vx_act_set_" + str(e.outfit.torso)      # a named boss (bosses.gd)
 	if not s.vox.has_sprite(n + "_down"):
 		return
 	if fallen.size() >= MAX_FALLEN:
