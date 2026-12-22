@@ -574,8 +574,11 @@ static func _mark(m: Dictionary, form: Dictionary, ar: Array, ins: PackedByteArr
 	# south of the south street, off the middle: seen from far along it
 	var c := Vector2(float(ar[1].r.get_center().x) + (34.0 if str(form.shape) != "fort" else 0.0), float(SOUTH.y) + 4.0 + solid.y / T * 0.5)
 	var s := Vector2i((solid / T).ceil()) + Vector2i(2, 2)
-	var r := Rect2i(Vector2i(c) - s / 2, s)
+	var r := Rect2i(Vector2i(c) - s / 2, s + Vector2i(0, 3))        # a garden at its foot
 	_prop(m, model, c * T, solid, BIG)
+	for x in range(r.position.x + 1, r.end.x - 1, 2):
+		var p := Vector2(float(x) + 0.9, float(r.end.y) - 1.2) * T
+		_prop(m, ["vx_cd_tree", "vx_cd_planter", "vx_cd_tree_v2"][(x / 2) % 3], p, Vector2(26, 20))
 	m.built.append(r)
 	m.landmark = c * T
 	for dx in [-0.6, 0.0, 0.6]:
@@ -600,6 +603,7 @@ static func _housing(m: Dictionary, form: Dictionary, ar: Array, ins: PackedByte
 	var look := str(form.look)
 	var lv: PackedByteArray = m.lv
 	m.houses = []
+	var keep: Array = ar + (m.built as Array).map(func(b): return {"d": "mark", "r": b})     # in sight: districts, the landmark
 	for y in range(BOUL.y, H - 5):
 		var x := 2
 		while x < W - 7:
@@ -607,7 +611,7 @@ static func _housing(m: Dictionary, form: Dictionary, ar: Array, ins: PackedByte
 				x += 1
 				continue
 			# as tall as it can be without hiding the street or district behind it
-			var clear := _clear(ar, street, W, x, y)
+			var clear := _clear(keep, street, W, x, y)
 			var most := -1
 			while most < TALL.size() - 1 and TALL[most + 1] * 0.056 <= float(clear):
 				most += 1
