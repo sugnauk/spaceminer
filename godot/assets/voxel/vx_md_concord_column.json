@@ -1,0 +1,11 @@
+{
+ "name": "vx_md_concord_column",
+ "voxel": 1.5,
+ "w": 22,
+ "h": 18,
+ "pad": 1,
+ "depth": 58,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

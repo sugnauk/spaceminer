@@ -1,0 +1,11 @@
+{
+ "name": "vx_md_vharr_stall_1",
+ "voxel": 1.5,
+ "w": 44,
+ "h": 26,
+ "pad": 1,
+ "depth": 38,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

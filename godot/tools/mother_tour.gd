@@ -43,7 +43,7 @@ func _process(_dt: float) -> bool:
 	if room == null:
 		return false
 	since += 1
-	if at >= 0 and since < 9:
+	if at >= 0 and since < 6:
 		return false
 	if at >= 0:
 		root.get_texture().get_image().save_png("%s/%s_%s.png" % [out, id.replace(":", "_"), str(stops[at]).replace(":", "_")])

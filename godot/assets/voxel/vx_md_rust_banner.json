@@ -1,0 +1,11 @@
+{
+ "name": "vx_md_rust_banner",
+ "voxel": 1.5,
+ "w": 22,
+ "h": 10,
+ "pad": 1,
+ "depth": 50,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

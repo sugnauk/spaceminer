@@ -39,12 +39,31 @@ static func plan(id: String) -> Dictionary:
 		_:
 			_rust_base(a, b, p)
 	var fac := id.get_slice(":", 1)
+	if fac == "concord":
+		# the citadel kit's dark tile is nearly white under lamps: plain deck instead
+		for gr in [a, b]:
+			for i in range(gr.tile.size()):
+				if gr.tile[i] == DARK:
+					gr.tile[i] = DOCK
+	if fac == "rust":
+		_patch(a)
+		_patch(b)
 	p["floors"] = [
 		{"id": "deck", "name": "HARBOUR DECK", "lv": 1, "crowd": int(p.get("crowd", 52)), "sub": "Harbour · main street · guns", "grid": a},
 		{"id": "command", "name": "COMMAND DECK", "lv": 2, "crowd": 12, "sub": "War room · bridge", "grid": b}]
 	p["outside"] = {"model": ("vx_cut_mother_" if id.begins_with("ship") else "vx_cut_warbase_") + fac, "pieces": 8, "piece": 360.0,
 		"at": Vector2(W, H) * 0.5, "lift": [-27.0, COMMAND_LIFT], "scale": 1.0}
 	return p
+
+## The clans mend their floors with whatever plate is about.
+static func _patch(gr):
+	for y in range(gr.h):
+		for x in range(gr.w):
+			var i: int = y * gr.w + x
+			if gr.tile[i] == STREET:
+				var k := absi(hash(Vector2i(x / 3, (y + x / 3) / 2))) % 10
+				if k < 5:
+					gr.tile[i] = PLATE if k < 3 else DARK
 
 static func _mark(p: Dictionary, f: int, list: Array):
 	for m in list:
@@ -73,6 +92,7 @@ static func _concord_ship(a, b, p: Dictionary):
 	# the sponsons
 	a.octagon(18, 9, 26, 17, 2, UP, DARK, "Gun room 1")
 	a.octagon(38, 9, 46, 14, 2, UP, DARK, "Gun room 3")
+	a.rect(42, 12, 46, 14, UP, DARK, "Gun room 3")
 	a.octagon(59, 11, 67, 18, 2, UP, DARK, "Gun room 5")
 	a.octagon(18, 36, 26, 45, 2, 0, DARK, "Gun room 2")
 	a.octagon(59, 36, 67, 44, 2, 0, DARK, "Gun room 6")
@@ -83,7 +103,7 @@ static func _concord_ship(a, b, p: Dictionary):
 	a.rect(8, 18, 16, 37, 0, DARK, "Engine hall")
 	# the core tower stands in the avenue
 	a.clear(33, 24, 39, 26)
-	p.shops = {"guns": [0, 27, 14], "armour": [0, 48, 14], "cafe": [0, 36, 14], "pharmacy": [0, 26, 33], "yard": [0, 34, 33], "rations": [0, 42, 33], "haulers": [0, 50, 33]}
+	p.shops = {"guns": [0, 26, 14], "armour": [0, 47, 14], "cafe": [0, 34, 14], "pharmacy": [0, 26, 33], "yard": [0, 34, 33], "rations": [0, 42, 33], "haulers": [0, 50, 33]}
 	b.octagon(24, 21, 38, 34, 4, 0, PLATE, "War room")
 	b.rect(38, 25, 43, 30, 0, DARK, "Ready room")
 	b.octagon(43, 20, 58, 35, 5, 0, PLATE, "Bridge")
@@ -132,7 +152,7 @@ static func _concord_base(a, b, p: Dictionary):
 		["fountain", 44, 30.2], ["board", 54.4, 21.6], ["garden", 13.8, 37.2], ["garden", 18.2, 37.0], ["garden", 16, 40.4],
 		["column", 38.6, 17.4], ["column", 49.4, 17.4], ["column", 35.4, 23.6], ["column", 52.6, 23.6], ["column", 36, 32.6], ["column", 52, 32.6],
 		["banner", 39.8, 24.2], ["banner", 48.2, 24.2], ["seats", 35, 27.6], ["seats", 52.4, 27.8], ["seats", 38.6, 20.8], ["seats", 49.4, 20.8],
-		["stall", 33.2, 21.2, 0], ["stall", 39.4, 33.0, 1], ["stall", 48.6, 33.0, 0], ["crates", 71.0, 32.4], ["crates", 82.8, 24], ["crates", 93.4, 33.0], ["crates", 101.6, 24], ["cart", 84.6, 32.4], ["loader", 80.8, 32.0]])
+		["stall", 33.2, 21.2, 0], ["stall", 42, 18.4, 1], ["stall", 46.2, 18.4, 0], ["crates", 71.0, 32.4], ["crates", 82.8, 24], ["crates", 93.4, 33.0], ["crates", 101.6, 24], ["cart", 84.6, 32.4], ["loader", 80.8, 32.0]])
 	_mark(p, 1, [["table", 40, 24.6], ["map", 40, 17.8], ["seats", 34.2, 24], ["seats", 40, 29.6], ["banner", 36.6, 19.4], ["banner", 43.4, 19.4],
 		["helm", 61.8, 20.8], ["helm", 61.8, 28.6], ["helm", 63.4, 24.8], ["admiral", 56.0, 24.6], ["banner", 54.2, 20.4], ["column", 58, 18.2], ["column", 58, 30.8]])
 
@@ -157,7 +177,7 @@ static func _vharr_ship(a, b, p: Dictionary):
 	a.rect(33, 27, 37, 35, 0, DARK, "Hatchery")
 	a.rect(17, 25, 28, 29, 0, DARK, "The Spine")
 	a.ellipse(13.5, 27, 5.2, 7.4, 0, DARK, "Drive glands")
-	a.rect(65, 13, 68, 17, UP, DARK, "Spitter nest")
+	a.rect(65, 13, 69, 20, UP, DARK, "Spitter nest")
 	a.ellipse(70, 15, 3.8, 3.6, UP, DARK, "Spitter nest")
 	a.ellipse(64, 38.5, 4.6, 3.6, 0, DARK, "Lower nest")
 	a.rect(61, 32, 64, 37, 0, DARK, "Lower nest")
@@ -208,7 +228,7 @@ static func _vharr_base(a, b, p: Dictionary):
 		["pod", 29.6, 41.2, 0], ["pod", 32.6, 39.6, 1], ["pod", 32.4, 43.6, 2], ["pod", 36.4, 42.2, 0], ["pod", 40.2, 40.2, 1], ["pod", 40.6, 44.0, 2], ["pod", 44.0, 42.4, 0], ["pod", 36.8, 45.2, 1],
 		["column", 32.0, 21.6], ["column", 35.4, 28.6], ["column", 51.4, 22.0], ["column", 54.4, 29.2], ["column", 60.0, 26.0], ["column", 65.0, 26.0], ["column", 28.0, 28.0],
 		["home", 21.4, 27.8, 0], ["home", 30.2, 24.4, 1], ["garden", 38.4, 24.8], ["garden", 45.4, 24.0], ["garden", 21.6, 33.4],
-		["seats", 41.6, 28.6], ["seats", 52.2, 25.4], ["stall", 33.0, 25.4, 0], ["stall", 48.8, 30.8, 1], ["stall", 39.8, 15.6, 1],
+		["seats", 41.6, 28.6], ["seats", 52.2, 25.4], ["stall", 33.0, 25.4, 0], ["stall", 41.4, 18.4, 1], ["stall", 39.8, 15.6, 1],
 		["crates", 70.6, 30.8], ["crates", 80.0, 31.0], ["crates", 89.6, 24.0], ["crates", 97.4, 31.0], ["loader", 78.2, 31.0]])
 	_mark(p, 1, [["table", 41, 23.0], ["map", 41, 16.2], ["column", 35.0, 18.8], ["column", 46.8, 18.8], ["home", 35.4, 27.2, 0], ["garden", 46.0, 27.6],
 		["helm", 64.8, 20.0], ["helm", 64.8, 26.6], ["helm", 66.4, 23.6], ["admiral", 58.8, 23.0], ["column", 57.0, 18.6], ["column", 57.2, 27.8]])
@@ -245,7 +265,7 @@ static func _rust_ship(a, b, p: Dictionary):
 		["core", 22.4, 27.0], ["engine", 13.4, 25.0], ["engine", 13.4, 31.0], ["rail_gun", 28.6, 44.4, 1], ["rail_gun", 51.6, 44.4, 1],
 		["fountain", 55, 26.4], ["board", 49.6, 23.8],
 		["home", 38, 10.6, 0], ["home", 42, 10.8, 1], ["home", 46, 10.4, 2], ["home", 50, 10.8, 0], ["home", 58, 11.2, 1], ["home", 66.2, 30.6, 2], ["home", 70.2, 30.6, 0], ["home", 74.2, 30.6, 1], ["home", 81.8, 24.6, 2], ["home", 35.8, 24.6, 1],
-		["stall", 40.6, 24.4, 0], ["stall", 59, 24.6, 1], ["stall", 80.4, 27.8, 2], ["stall", 72.2, 27.8, 0], ["stall", 41.4, 27.6, 2], ["stall", 76.6, 21.2, 1], ["stall", 39.2, 13.0, 2], ["stall", 48.2, 13.0, 0],
+		["stall", 40.6, 24.4, 0], ["stall", 59, 24.6, 1], ["stall", 80.4, 27.8, 2], ["stall", 72.2, 27.8, 0], ["stall", 76.6, 21.2, 1], ["stall", 39.2, 13.0, 2], ["stall", 48.2, 13.0, 0],
 		["column", 38.4, 27.6], ["column", 50.4, 27.8], ["column", 66.6, 27.8], ["column", 77.8, 27.8], ["banner", 47, 27.4], ["banner", 62.4, 27.8], ["banner", 26, 23.2], ["banner", 19, 23.2],
 		["seats", 45, 27.6], ["seats", 58.4, 28.0], ["seats", 69.4, 27.4], ["garden", 53.6, 24.0], ["garden", 74.6, 27.8],
 		["crane", 42.0, 37.2], ["crane", 65.6, 37.2], ["crates", 47.6, 37.8], ["crates", 47.2, 44.2], ["crates", 75.4, 37.4], ["crates", 66.0, 44.6], ["crates", 83.4, 44.6], ["crates", 30.0, 24.0], ["crates", 29.6, 31.4], ["cart", 75.4, 44.4], ["loader", 56.2, 44.0], ["loader", 28.0, 28.4]])
@@ -281,7 +301,7 @@ static func _rust_base(a, b, p: Dictionary):
 	_mark(p, 0, [["pad", 59.8, 42.0, 0], ["pad", 69.4, 42.0, 1], ["pad", 78.8, 42.0, 2], ["harbour", 62.4, 38.0], ["ribs", 32, 44.2],
 		["core", 18.6, 26.4], ["engine", 12.4, 23.0], ["engine", 12.4, 30.0], ["fountain", 47.4, 24.4], ["board", 57.6, 18.6],
 		["home", 74, 16.6, 0], ["home", 78, 16.8, 1], ["home", 82, 16.6, 2], ["home", 84.4, 20.6, 0], ["home", 79.0, 22.8, 2], ["home", 41.0, 20.2, 1], ["home", 65.0, 20.2, 0], ["home", 67.0, 26.4, 2],
-		["stall", 46.2, 20.0, 0], ["stall", 60.6, 20.2, 1], ["stall", 41.4, 25.2, 2], ["stall", 62.6, 24.6, 0], ["stall", 47.2, 29.6, 1], ["stall", 59.4, 29.4, 2], ["stall", 74.0, 21.2, 1],
+		["stall", 46.2, 20.0, 0], ["stall", 60.6, 20.2, 1], ["stall", 41.4, 25.2, 2], ["stall", 62.6, 24.6, 0], ["stall", 49, 15.7, 1], ["stall", 74.0, 21.2, 1],
 		["column", 49.2, 20.6], ["column", 57, 21.4], ["column", 44.4, 27.6], ["column", 61.8, 27.8], ["banner", 50.6, 28.8], ["banner", 55.4, 28.8], ["banner", 22, 21.2], ["banner", 15.6, 21.2],
 		["seats", 54.6, 26.0], ["seats", 58.4, 24.6], ["seats", 44, 22.6], ["garden", 51.0, 25.4], ["garden", 64.4, 28.8],
 		["crane", 53.4, 38.6], ["crane", 74.2, 38.2], ["crates", 49.0, 38.6], ["crates", 49.2, 45.2], ["crates", 65.2, 45.6], ["crates", 82.2, 45.6], ["crates", 24.2, 22.0], ["crates", 24.0, 30.6], ["cart", 73.8, 45.6], ["loader", 55.2, 45.2], ["loader", 76.6, 20.4]])

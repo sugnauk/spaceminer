@@ -173,7 +173,9 @@ static func _guns(room, z: int, stock: Array):
 		else:
 			bigs.append(it)
 	bigs.sort_custom(func(a, b): return float(room.g.personal.WEAPONS[str(a.key)].price) < float(room.g.personal.WEAPONS[str(b.key)].price))
-	# back wall: the rack (west), the counter (middle), the ammo wall (east)
+	# back wall: the rack (west), the counter (middle), the ammo wall (east).
+	# The counter closes the wall off, so you ask for those across it
+	var ask: float = _at(room, z, 0.0, 1.6).y + 16.0
 	var rack := _at(room, z, 1.4, 0.0) + Vector2(0, 4.5)
 	room.add_prop("vx_sh_gunrack", rack, slot, 0.0, Vector2.ZERO, room.shop_z(z), rack.y)
 	room.solids.append(Rect2(rack.x - 24.0, rack.y - 5.0, 48.0, 10.0))
@@ -182,7 +184,7 @@ static func _guns(room, z: int, stock: Array):
 	room.solids.append(Rect2(ammo.x - 24.0, ammo.y - 5.0, 48.0, 10.0))
 	for i in range(mini(3, mags.size())):
 		var p := ammo + Vector2(float(BAYS[i]) * V, 10.0)
-		room.add_display(p, mags[i], z, "ammo", 0.0, 0.0, false, Vector2(14, 8))
+		room.add_display(p, mags[i], z, "ammo", 0.0, 0.0, false, Vector2(14, 8))["ap"] = Vector2(p.x, ask)
 		_browse(room, p)
 	var till := _counter(room, z, "vx_sh_counter", 1.6)
 	room.add_prop("vx_sh_counter_lid", till, slot, 0.0, Vector2.ZERO, room.shop_z(z), till.y + 0.4)
@@ -195,7 +197,7 @@ static func _guns(room, z: int, stock: Array):
 	var in_case: Array = bigs.slice(bigs.size() - n_case)
 	for i in range(in_rack.size()):
 		var p := rack + Vector2(float(BAYS[i]) * V, 4.0)
-		room.add_display(p, in_rack[i], z, "rack", RACK_LIFT + 14.0, 0.0, false, Vector2.ZERO)
+		room.add_display(p, in_rack[i], z, "rack", RACK_LIFT + 14.0, 0.0, false, Vector2.ZERO)["ap"] = Vector2(p.x, ask)
 		_browse(room, p)
 	var spots := [Vector2(1.6, 2.9), Vector2(6.4, 2.9), Vector2(4.0, 3.9)]
 	for i in range(mini(3, in_case.size())):

@@ -14,6 +14,7 @@ extends "res://src/stations/exchange.gd"
 ##     outside  {model, pieces, piece, at: Vector2 (its middle, tiles), lift: [per floor], scale}
 ##   func furnish(f)    what stands on floor f (add_prop, add_static, lamp, glow, add_spot)
 ##   func draw_more(v)  whatever moves
+##   func map_pois(f)   places to name on the map (onfoot/area_map.gd)
 ##
 ## Decks are big, so only the pieces of floor near the camera are baked, props
 ## and lamps are kept in cells of CELL tiles, and blockers are looked up by tile.
@@ -27,6 +28,7 @@ const KEEP := 700.0             # a baked piece is let go this far outside the v
 const UP := 90.0                # room over a piece for what stands on its north edge
 const STARS := 170
 
+var lift_hint := "other floors and your ship; press M for the map"
 var deck: Dictionary = {}       # make_plan()'s answer
 var span := 60                  # tiles from one floor's origin to the next
 var edge_of: Array = []         # per floor: its grid's edges
@@ -46,6 +48,10 @@ func furnish(_f: int):
 
 func draw_more(_v):
 	pass
+
+## What else floor f's map should point out: [{p, kind, name}] (area_map.gd).
+func map_pois(_f: int) -> Array:
+	return []
 
 ## Where the parcel drones cross floor f.
 func flyway(f: int) -> Vector2:
