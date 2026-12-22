@@ -25,6 +25,8 @@ const NEAR := 3.0
 ## World units above the hull's base that the wall round the deck stands:
 ## a little over the old deck walls (13 voxels).
 const CUT_Z := 24.0
+## Tiles of the deck, in from the ramp, kept clear of the hull's stern wall.
+const RAMP_IN := 3.5
 ## Reveal speed (whole -> open per second).
 const SPEED := 2.4
 
@@ -91,7 +93,8 @@ func set_hull(m: String, at: Vector2, a: float, sc: float, z: float, col: Color,
 	# the deck in the model's own texels: the hollow the deck shows through,
 	# its wall just outside the deck's edge; the ramp a gap in the stern wall
 	hole = texels(deck.grow(u * float(wall_w)), s, u)
-	var ramp := Rect2(ship.tile(ship.ramp_c0, ship.deck - 0.5), Vector2((ship.ramp_c1 - ship.ramp_c0 + 1) * ship.T, 3.0 * ship.T))
+	# (it reaches RAMP_IN tiles into the deck: some sterns end short of its edge)
+	var ramp := Rect2(ship.tile(ship.ramp_c0, ship.deck - RAMP_IN), Vector2((ship.ramp_c1 - ship.ramp_c0 + 1) * ship.T, (RAMP_IN + 2.5) * ship.T))
 	door = texels(ramp, s, u)
 	layer.material.set_shader_parameter("hole_rect", hole)
 	layer.material.set_shader_parameter("door_rect", door)

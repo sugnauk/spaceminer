@@ -51,6 +51,7 @@ class Hull(V.Model):
         self.x2, self.y2 = self.X[:, :, 0] + 0 * self.Y[:, :, 0], self.Y[:, :, 0] + 0 * self.X[:, :, 0]
         self.a2 = np.abs(self.y2)
         self.extra["fine"] = f
+        self.keep = np.zeros((self.sx, self.sy), bool)      # columns fine_wear.busy() leaves free
 
     def _grid(self):
         return self.X, self.Y, self.Z
@@ -302,6 +303,14 @@ class Hull(V.Model):
             self.anchor("lights", x, y * s)
         self.lamp(xt, yt, "lamp_white", 0.6)
         self.anchor("lights", xt, yt)
+
+    def pad(self, x, y, r, z, mat="steel2", ring="steel"):
+        """Flat round mount for a fitted turret, top at z, both sides."""
+        d = np.hypot(self.x2 - x, (self.a2 if y else self.y2) - y)
+        self.fill((d < r)[:, :, None] & (self.Z < z) & (self.Z > z - 4), mat)
+        self.fill((d < r)[:, :, None] & (self.Z >= z), "empty")
+        self.ink((d < r) & (d > r - 0.9), ring)
+        self.keep |= d < r + 1
 
     def mast(self, x, y, h, lamp="lamp_red", mat="steel2"):
         i, j = int(x / self.f + self.cx), int(y / self.f + self.cy)

@@ -55,100 +55,6 @@ def lines(m, mask, axis, period):
     W.lines(m, mask, axis, period)
 
 
-# ------------------------------------------------------------- halberd
-
-
-def halberd():
-    m = V.Model(110, 72, 34)
-    # Heights: keel 3, hull 14 (chined), upper deck 17, cockpit 17,
-    # axe blades 4..10 with missile racks to 13, cannon pods 11,
-    # dorsal turret ring 17 -> housing 22 + gunner bubble, stab fins 15.
-    m.polygon([(-48, -9), (28, -8), (46, -3), (50, 0), (46, 3), (28, 8), (-48, 9)], 0, 2.9, "gunmetal2")
-    hull = wedge(m, [(-52, -13), (14, -13), (34, -9), (54, -2), (54, 2), (34, 9), (14, 13), (-52, 13)], 1, 14, bevel=2)
-    x, y = m.xy()
-    hm = np.minimum(14.0 - np.maximum(np.abs(y) - 8, 0) * 0.8, np.where(x > 32, 14.0 - (x - 32) * 0.36, 99))
-    cut_to(m, hm, hull)
-    m.carve(((np.abs(y) > 11) & hull)[:, :, None] & (np.arange(m.sz) < 3)[None, None, :])
-    W.lines(m, hull, "x", 7)
-    W.marks(m, hull & (np.abs(y) > 4), seed=21, density=0.035)
-    # --- layered upper armour deck --------------------------------------
-    deck = wedge(m, [(-46, -9), (8, -9), (24, -7), (30, -5), (30, 5), (24, 7), (8, 9), (-46, 9)], 13, 17, bevel=1,
-                 trim="steel2")
-    W.lines(m, deck, "x", 6, mat="gunmetal2")
-    for s in (1, -1):
-        m.paint_top(deck & (np.abs(y - 6.5 * s) < 0.6) & (x > -40) & (x < 22), RED)
-    W.marks(m, deck & (np.abs(y) < 5), seed=22, density=0.05)
-    K.vent(m, -40, -4, -30, 4, slat="gunmetal2")
-    # --- armoured cockpit with a sloped, framed windscreen ---------------
-    ck = wedge(m, [(26, -6.5), (38, -6.5), (49, -2.5), (49, 2.5), (38, 6.5), (26, 6.5)], 1, 18, bevel=1)
-    cut_to(m, np.where(x > 34, 18.0 - (x - 34) * 0.75, 99), ck)
-    gl = ck & (x > 34) & (x < 47.5) & (np.abs(y) < 5.5)
-    m.paint_top(gl, "glass")
-    m.paint_top(gl & ((np.abs(y) < 0.6) | (np.abs(x - 40.5) < 0.5) | (np.abs(np.abs(y) - 3.5) < 0.5) & (x > 44)), HULL2)
-    rng = np.random.default_rng(23)
-    for (i, j) in zip(*np.nonzero(gl)):
-        if rng.random() < 0.08:
-            K.paint(m, i + 0.5 - m.cx, j + 0.5 - m.cy, "engine_dim")
-    H.walls(m, 33, 46, lambda xx, z: "glass" if 11 <= z <= 13 and int(np.floor(xx)) % 4 else None, only=(HULL, HULL2))
-    m.anchor("seat", 38, 0)
-    m.paint_top(ck & (x < 33) & (x > 27) & (np.abs(y) < 4) & H.grid_mod(m, "x", 2), "gunmetal2")
-    for s in (1, -1):
-        K.paint(m, 51.5, 1.5 * s, "lamp_white")
-    K.paint(m, 53.5, 0, "dark")
-    # --- axe blades with heavy cannon pods and missile racks -------------
-    for s in (1, -1):
-        p = [(30, 12), (20, 31), (6, 33), (-2, 28), (-10, 12)]
-        bm = wedge(m, mir(p, s), 4, 10, bevel=2)
-        W.lines(m, bm, "y", 5)
-        lead_edge(m, bm, (30, 12), (20, 31), s, 2.5, HULL2)
-        _, xe = lead_edge(m, bm, (30, 12), (20, 31), s, 0, HULL)
-        kb = bm & (x > xe - 6.5) & (x < xe - 4.5) & (np.abs(y) < 26)
-        m.paint_top(kb, RED)
-        m.paint_top(kb & H.grid_mod(m, "y", 6), RED2)
-        W.missile_rack(m, 0, 14, *sym(s, 16, 24), 10)
-        m.paint_top(bm & (x < -2) & (np.abs(y) > 14) & (np.abs(y) < 24) & H.grid_mod(m, "y", 2), "gunmetal2")
-        # cannon pod at the blade tip
-        W.plate(m, -6, 22, *sym(s, 26, 34), 2, 12, under=None, trim="steel2")
-        pod = rect(m, -6, 22, *sym(s, 26, 34))
-        m.paint_top(pod & (x < 4) & (x > -4) & H.grid_mod(m, "x", 2), "dark")
-        m.paint_top(pod & (x > 8) & (x < 18) & (np.abs(np.abs(y) - 30) < 1.5), "gunmetal2")
-        K.paint(m, 20.5, 32.5 * s, "lamp_red_dim")
-        t = W.gun(m, 18, 52, 30 * s, 7, r=1.6, shroud=8, rings=4)
-        m.anchor("muzzle", t + 0.5, 30 * s)
-        # tail stabilisers with endplate fins
-        st = wedge(m, mir([(-34, 12), (-44, 25), (-52, 25), (-52, 12)], s), 6, 9, bevel=1)
-        W.lines(m, st, "x", 4)
-        for xx in range(-52, -42):
-            xc = xx + 0.5
-            for z in range(3, 15 - max(0, int((-44 - xc) * 0.6))):
-                K.v(m, xc, 25.5 * s, z, HULL)
-            K.v(m, xc, 25.5 * s, 14 - max(0, int((-44 - xc) * 0.6)), "steel2")
-        # side boarding hatch / armour skirt panels
-    # --- dorsal turret with the gunner bubble (optional second seat) -----
-    tips = W.turret(m, -10, 0, 17, w=15, l=16, h=4, barrel=20, gap=2.2, r=0.9, glass=True, accent="orange", barbette=2)
-    for t in tips[:1]:
-        m.anchor("muzzle", t[0], 0)
-    H.mast(m, -26.5, 4.5, 17, 5, lamp="lamp_red", bars=((2, 2),), mat="gunmetal2")
-    H.mast(m, -26.5, -4.5, 17, 3, lamp="lamp_white", bars=(), mat="gunmetal2")
-    # --- engine block: four bells in two rows ------------------------------
-    W.plate(m, -52, -42, -15, 15, 1, 18, under=None, trim="steel2")
-    K.vent(m, -50, 3, -44, 13, slat=HULL2)
-    K.vent(m, -50, -13, -44, -3, slat=HULL2)
-    W.bank(m, -55, [(7.5, 5.5, 3.8), (-7.5, 5.5, 3.8), (7.5, 13, 3.6), (-7.5, 13, 3.6)], length=5)
-    W.walls(m, -52, 54, 14, seams=6, stripe=8, lit=11, only=(HULL,), seed=24)
-    W.walls(m, -46, 30, 17, seams=4, stripe=None, low=13, only=(HULL,), seed=25, band=False)
-    W.wall_marks(m, -44, 30, seed=26, z0=3)
-    # boarding hatch on the port flank
-    H.walls(m, 4, 12, lambda xx, z: ("dark" if (xx < 5 or xx > 11 or z in (3, 11)) else ("gunmetal2" if z < 11 else None))
-            if 3 <= z <= 11 else None, only=(HULL, HULL2, RED, "window", "window_dim", "engine_dim", "dark", "gunmetal2"), sides=(1,))
-    H.walls(m, 6, 10, lambda xx, z: "lamp_amber" if z == 12 else None, only=(HULL, HULL2, RED), sides=(1,))
-    m.anchor("door", 8, 13.5)
-    m.anchor("tractor", 0, 0)
-    T.nav_lamps(m, -48.5, 23.5, -47.5, 0)
-    T.cargo_points(m, [(-20, 18), (-20, -18), (6, 22), (6, -22), (-38, 20), (-38, -20)])
-    return m
-
-
 # -------------------------------------------------------------- harrow
 
 
@@ -412,12 +318,11 @@ def paragon():
 
 
 MODELS = {
-    "vx_ship_halberd": halberd,
     "vx_ship_harrow": harrow,
     "vx_ship_paragon": paragon,
 }
 
-SCALE = {"vx_ship_halberd": 0.27,
+SCALE = {
          "vx_ship_harrow": 0.45, "vx_ship_paragon": 0.45}
 
 

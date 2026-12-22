@@ -181,105 +181,12 @@ def scrap_pile(m, x0, x1, y0, y1, z0, seed=0):
         blk(m, int(px), min(int(px) + w, x1), int(py), min(int(py) + d, y1), zb, zb + h,
             mats[rng.integers(len(mats))])
 
-
-def scrapjaw():
-    m = V.Model(118, 72, 36)
-    # 0.27 m/vox: pilot = 7 voxels. Heights: keel 4, hull 15, salvage bay
-    # floor 6, container racks 14, gantry 26, cab 25, claws z 10.
-    # v0.87: rounded masses (pebbles) instead of boxes
-    O.pebble(m, (-11, 0, 2), 43, 42, 13, 2.5, I, p=2.6)
-    O.pebble(m, (-11, 0, 7), 41, 41, 12, 8.5, Y, p=2.6)
-    x, y = m.xy()
-    hull = m.heights() == 15
-    K.seam_x(m, [-44.5, 6.5, 14.5], hull, Y2)
-    # --- salvage bay with gantry crane ------------------------------------
-    bay = rect(m, -40, 2, -9, 9)
-    K.cut_above(m, bay, 6)
-    m.paint_top(bay, "deck2")
-    m.paint_top(bay & (H.grid_mod(m, "x", 4) | H.grid_mod(m, "y", 4)), "deck")
-    scrap_pile(m, -34, -4, -7, 7, 6, seed=31)
-    m.paint_top(H.ring(rect(m, -41, 3, -10, 10)), "hazard")
-    m.paint_top(H.ring(rect(m, -41, 3, -10, 10)) & H.grid_mod(m, "x", 2), "hazard_k")
-    O.gantry(m, -26, -13, 13, 15, 25, trolley_y=2.0, cable=7)
-    O.gantry(m, -10, -13, 13, 15, 25, trolley_y=-3.0, cable=6)
-    # --- Atlas container racks on the flanks ------------------------------
-    for s in (1, -1):
-        blk(m, -48, -2, *sym(s, 12, 27), 1, 3, "atlas_green2")
-        for k, (a, b) in enumerate(((-47, -33), (-32, -18), (-17, -3))):
-            body = "atlas_green" if (k + (s > 0)) % 2 == 0 else "atlas_cream"
-            O.pebble(m, ((a + b) / 2.0, 19.5 * s, 8), (b - a) / 2.0, (b - a) / 2.0, 6.5, 5, body, p=2.6)
-        for px in (-48, -32.5, -17.5, -2.5):
-            blk(m, px, px + 1, *sym(s, 25, 27), 1, 16, "steel")
-            K.v(m, px + 0.5, 26.5 * s, 16, "lamp_amber")
-        blk(m, -48, -2, *sym(s, 26, 27), 14, 15, "atlas_green2")
-    # --- shoulders, booms and claws ----------------------------------------
-    for s in (1, -1):
-        O.pebble(m, (10, 18.5 * s, 7), 12.5, 12, 6.5, 8.5, Y, p=2.4)
-        O.plate(m, 1, 12, *sym(s, 15, 22), mat="atlas_green", trim="atlas_green2")
-        O.hazard_band(m, 18, 22, *sym(s, 13, 25))
-        m.cylinder((15, 19 * s, 16), 3.4, 3, "z", I2)
-        m.cylinder((15, 19 * s, 18), 2.2, 1, "z", "steel")
-        O.pebble(m, (30, 20 * s, 9.5), 10, 10, 4, 4.5, I, p=2.4)
-        O.plate(m, 23, 36, *sym(s, 17, 23), mat=Y)
-        O.piston(m, (8, 17 * s, 16), (34, 18 * s, 14.5), r=1.2)
-        O.piston(m, (8, 23 * s, 15), (34, 22.5 * s, 14.5), r=1.0)
-        O.hose(m, [(0, 13.5 * s), (20, 15.5 * s), (40, 15.5 * s)], 14)
-        gx, gy = O.claw(m, (41, 20 * s, 10), s, reach=17, spread=9, r=1.6)
-        m.anchor("muzzle", gx, gy)
-        O.flood(m, 39, 23.5 * s, 14)
-    # --- stripping beam projector under the chin ---------------------------
-    O.pebble(m, (29, 0, 6.5), 5.5, 5, 9, 5.5, I, p=2.4)
-    O.chevrons(m, 28, 34, -8, 8, period=1)
-    m.cylinder((32, 0, 6), 5.2, 4, "x", I2)
-    m.cylinder((33, 0, 6), 5.8, 1, "x", Y)
-    m.cylinder((36, 0, 6), 3.4, 6, "x", "steel")
-    for k in (37, 39, 41):
-        m.cylinder((k, 0, 6), 4.0, 1.0, "x", "copper")
-    m.cylinder((42, 0, 6), 2.6, 4, "x", I, r2=5.4)
-    m.cylinder((45, 0, 6), 5.0, 1, "x", "laser")
-    m.cylinder((45, 0, 6), 3.2, 1, "x", "tractor")
-    m.cylinder((45, 0, 6), 1.2, 1, "x", "plasma")
-    m.anchor("muzzle", 46, 0)
-    # --- cab -----------------------------------------------------------------
-    O.pebble(m, (18, 0, 12), 12.5, 12, 8, 13, Y, p=2.3)
-    x, y = m.xy()
-    K.cut_above(m, (x > 27) & (np.abs(y) > 5), 23)
-    O.canopy(m, 21, 30, -6, 6, 25, step_x=27, seed=33)
-    m.paint_top(rect(m, 6, 21, -1, 1), I2)
-    O.plate(m, 9, 15, 3, 7, mat="orange", trim="orange2", bolt=False)
-    O.grille(m, 9, 16, -7, -3, axis="y")
-    O.roll_bar(m, 19.5, -8, 8, 25, 27)
-    H.walls(m, 21, 29.5, lambda xx, z: "glass" if 20 <= z <= 22 else None, only=(Y, Y2))
-    O.lit_row(m, 8, 20, 21, seed=34)
-    O.mast(m, 8.5, -6, 25, 5, lamp="lamp_amber", bars=((2, 2),))
-    K.dish(m, 11.5, 0, 25, r=1.8, mat="atlas_cream", core="dark", mast=I2)
-    # --- engines ------------------------------------------------------------
-    O.pebble(m, (-52, 0, 9.5), 4.5, 4.5, 14, 8.5, I, p=2.6)
-    O.hazard_band(m, -56, -53, -13, 13)
-    O.grille(m, -52, -49, -10, 10)
-    for s in (1, -1):
-        O.bell(m, -58, 5.5 * s, 9, 4.2, length=4)
-        O.bell(m, -58, 12 * s, 5, 2.4, length=3)
-    # --- walls --------------------------------------------------------------
-    O.walls_opt(m, -51, 30, 15, seams=6, seed=35, lit=11)
-    O.walls_opt(m, -2, 22, 16, seams=4, seed=36, hazard_row=None)
-    H.walls(m, -2, 22, lambda xx, z: "atlas_green" if z in (11, 12) else None, only=(Y, Y2))
-    O.walls_opt(m, 6, 30, 25, z_low=13, seams=5, seed=37)
-    side_hatch(m, 2, 9, 4, 12, 1)
-    m.anchor("tractor", 8, 0)
-    nav_lamps(m, -45.5, 26.5, -55.5, 0)
-    cargo_points(m, [(-40, 19.5), (-40, -19.5), (-25, 19.5), (-25, -19.5), (-10, 19.5), (-10, -19.5)])
-    m.anchor("seat", 25, 0)
-    m.anchor("door", 5, 25)
-    return m
-
 MODELS = {
     "vx_ship_forge": forge,
-    "vx_ship_scrapjaw": scrapjaw,
 }
 
 SCALE = {"vx_ship_forge": 0.45,
-         "vx_ship_scrapjaw": 0.27}
+         }
 
 
 def main(args):

@@ -83,7 +83,7 @@ def busy(m, seed=1, n=60, tall=True):
     rng = np.random.default_rng(seed)
     f = m.f
     h, t = tops(m)
-    free = KNOWN[t] & (h > 0) & ~np.isin(t, [V.M[q] for q in ("hazard", "hazard_k", "stencil", "red", "white")])
+    free = KNOWN[t] & (h > 0) & ~m.keep & ~np.isin(t, [V.M[q] for q in ("hazard", "hazard_k", "stencil", "red", "white")])
     used = np.zeros(h.shape, bool)
     ii, jj = np.nonzero(free & (m.y2 >= 0))
     done = 0
@@ -213,9 +213,10 @@ def wear(m, seed=1, dirt=1.0, chips=1.0, rust=1.0, soot=1.0, panels=True, pitch=
         for ax in (0, 1):
             for s in (d, -d):
                 q = np.roll(h, s, ax)
-                up |= (q - h) >= 2
+                back = np.roll(h, -int(np.sign(s)), ax)         # a smooth slope is neither
+                up |= ((q - h) >= 2) & (back >= h)
                 if d == 1:
-                    drop |= (h - q) >= 2
+                    drop |= ((h - q) >= 2) & (back <= h)
     big, mid, fine = noise(rng, h.shape, 11 / f), noise(rng, h.shape, 4 / f), noise(rng, h.shape, 1.6 / f)
     # dust and oil: broad clouds, thicker in the corners, blown aft in streaks
     k = max(3, int(round(7 / f)))
