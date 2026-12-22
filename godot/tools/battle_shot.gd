@@ -1,10 +1,12 @@
 extends SceneTree
 ## Dev tool: a fleet battle (src/galaxy/fleet_battle.gd). Stages a siege where
 ## you are, joins the defenders and flies you in the line.
-##   godot --path godot -s res://tools/battle_shot.gd -- out.png [secs] [zoom] [att] [def] [s_att] [s_def] [safe|pod|ult|cmd] [hull] [after]
+##   godot --path godot -s res://tools/battle_shot.gd -- out.png [secs] [zoom] [att] [def] [s_att] [s_def] [safe|pod|ult|cmd|bombers|tender|duel|open] [hull] [after]
 ## `safe` puts you hurt behind your line, `pod` shoots you down 3 s before the shot;
 ## `ult` flies `hull` (default bastion) into the line and fires its ultimate at `secs`,
 ## saving the frame `after` seconds later; `cmd` has the enemy flagship aim its own at you.
+## `bombers`, `tender`, `duel` and `open` stage an objective or the capital duel
+## (battle_goals.gd; `open`: with the enemy flagship's pylons down) and look at it.
 ## Saves a frame after `secs` of game time and prints frame times. Run under
 ## xvfb-run (--headless for the times without drawing). How battles
 ## play out (length, winner, your kills): the mission bot's `battle` kind.
@@ -64,6 +66,27 @@ func _process(_dt: float) -> bool:
 		t0 = float(g.time)
 		return false
 	var how := arg(7, "")
+	if how in ["bombers", "tender", "duel", "open"]:
+		var q = g.bgoals
+		if frame == 42:
+			g.zoom = float(arg(2, "0.5"))
+			e.bt.ph = 1 if how in ["bombers", "tender"] else 2
+			e.bt.goals = {"t": 9999.0, "n": 0, "last": "", "won": 0, "lost": 0, "cur": {}}
+			if how in ["bombers", "tender"]:
+				q.start(e, how)
+		var see: Dictionary = {}
+		for s in q.wanted(e):
+			if str(s.get("goal", "")) == {"bombers": "bomb", "tender": "tender"}.get(how, "pylon") and see.is_empty():
+				see = s
+		if how in ["duel", "open"]:
+			see = q.flagship_of(e, str(e.foe))
+			if how == "open" and e.bt.has("duel") and int(e.bt.duel.left[str(e.foe)]) > 0 and float(g.time) - t0 > 1.0:
+				for s in q.pylons(e, str(e.foe)):
+					s.by_player = true
+					g.combat.destroy(int(e.wi), s)
+		if not see.is_empty():
+			g.S.player = (see.p as Vector2) + g.battle.OUT * -230.0 + Vector2(0, 90)
+			g.S.velocity = Vector2.ZERO
 	var after := float(arg(9, "2.4")) if how in ["ult", "cmd"] else 0.0
 	if how == "ult":
 		if not shot and float(g.time) - t0 >= float(arg(1, "8")):
@@ -98,9 +121,9 @@ func _process(_dt: float) -> bool:
 	last = us
 	g.zoom = float(arg(2, "0.5"))
 	g.zoom_target = g.zoom
-	g.bot_fire = how in ["", "ult"]
+	g.bot_fire = how in ["", "ult", "bombers", "tender", "open"]
 	g.S.flag_hp = g.combat.flag_max() * (0.45 if how == "safe" else 1.0)
-	if how in ["", "ult", "cmd"] and g.get("devmode") != null and g.devmode.has_method("set_god"):
+	if not how in ["safe", "pod"] and g.get("devmode") != null and g.devmode.has_method("set_god"):
 		g.devmode.set_god(true)
 	if g.get("rewards") != null and g.rewards.card != null and g.rewards.card.visible:
 		g.rewards.close_card()

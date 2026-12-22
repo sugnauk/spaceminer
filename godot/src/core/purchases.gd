@@ -114,6 +114,7 @@ func hull_cost(i: int) -> float:
 	# v0.26: the station's owner discounts ships for Friendly pilots and up
 	if g.get("reputation") != null:
 		c = roundf(c * (1.0 - g.reputation.discount_here()))
+		c = roundf(c * (1.0 - g.wranks.discount(i)))      # a war fleet's commission price
 	for w in g.S.worlds:
 		for b in w.structures:
 			if b.key == "shipyard":
@@ -175,7 +176,8 @@ func lose_uninsured() -> String:
 
 ## Ships are sold in capital cities (audit v0.71): landed at a capital's
 ## city (its maker showroom), or inside the walkable Sales Hall, which you
-## walk into from the city showroom (v0.77). v0.91.1: every station's yard
+## walk into from the city showroom (v0.77). A war rank adds the warships of
+## the fleet that runs the station (war_ranks.gd hulls()). v0.91.1: every station's yard
 ## also sells a range of small (class S) ships (station_hulls()); medium and
 ## larger hulls are only ever sold on planets.
 func hull_sold_here(hid := -1) -> bool:
@@ -185,7 +187,7 @@ func hull_sold_here(hid := -1) -> bool:
 	var sc = g.get("scenes")
 	if sc != null and sc.has_method("in_mode") and sc.in_mode() and str(sc.mode) == "sales_hall":
 		return true
-	return hid >= 0 and docked_at_station() and station_hulls(int(g.S.current)).has(hid)
+	return hid >= 0 and docked_at_station() and (station_hulls(int(g.S.current)).has(hid) or g.wranks.hulls(int(g.S.current)).has(hid))
 
 ## Small work ships and light fighters a station yard may stock (hull keys).
 ## Only class S hulls: anything bigger is sold on planets.

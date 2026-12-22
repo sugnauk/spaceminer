@@ -35,6 +35,9 @@ extends RefCounted
 ##    that wins and you still in the fight, or gone no sooner than the capital
 ##    clash; each ship you lose takes LOSS_CUT off it (bonus_share()).
 ##
+##  * Objectives and the capital duel (stage 6) are in battle_goals.gd, war
+##    ranks in factions/war_ranks.gd.
+##
 ## Event keys (stage 4): assists, losses, out (shot down with no capital
 ## here), left_ph (the phase you flew off in).
 ## State: e.bt on the event = {s0, u, cmd: per side; t, ph, wave, over, end}.
@@ -176,8 +179,10 @@ func frac(e: Dictionary, side: String) -> float:
 		return 1.0
 	return clampf(strength(e, side) / maxf(0.01, float(e.bt.s0[side])), 0.0, 1.0)
 
+## The ships of a battle, or of one side (not a flagship's pylons:
+## battle_goals.gd).
 func ships(e: Dictionary, side := "") -> Array:
-	return (g.S.worlds[int(e.wi)].get("warships", []) as Array).filter(func(s): return int(s.get("ev", -1)) == int(e.id) and not s.get("disabled", false) \
+	return (g.S.worlds[int(e.wi)].get("warships", []) as Array).filter(func(s): return int(s.get("ev", -1)) == int(e.id) and not s.get("disabled", false) and str(s.get("goal", "")) != "pylon" \
 		and (side == "" or str(s.ev_side) == side))
 
 func weight(cls: String) -> float:
@@ -253,6 +258,7 @@ func pause(e: Dictionary):
 			g.notify("You leave the battle with %s CR banked. %s" % [g.fmt(float(e.bonds)), "The victory bonus is still yours if your side wins" if bonus_share(e) > 0.0 \
 				else "Leave once the capital clash is on to keep a share in the victory bonus"], g.gevents.COL)
 	freeze(e, false)
+	g.bgoals.drop(e)
 	g.gevents.clear_ships(e)
 	if not cur.is_empty() and int(cur.id) == int(e.id):
 		cur = {}
@@ -263,6 +269,8 @@ func sgn(e: Dictionary, side: String) -> float:
 ## Where a ship belongs in its line now.
 func post(e: Dictionary, s: Dictionary) -> Vector2:
 	var off: float = OFF[int(e.bt.ph)][int(s.row)]
+	if s.get("cmdr", false) and int(e.bt.ph) >= 2:
+		off = g.bgoals.DUEL_OFF        # the flagships come forward for the capital duel
 	return e.p + OUT * sgn(e, str(s.ev_side)) * off + OUT.orthogonal() * float(s.lat)
 
 func pick(e: Dictionary, side: String, row: int) -> String:
@@ -351,11 +359,11 @@ func flag(e: Dictionary):
 ## toughened for your sake, so this evens that out and sets the pace.
 func vs_mult(s: Dictionary, t: Dictionary) -> float:
 	if not s.has("row"):
-		return float(t.get("tough", 1.0)) / OWN_TOUGH      # yours, on a line ship
+		return g.bgoals.guard(t, false) * float(t.get("tough", 1.0)) / OWN_TOUGH      # yours, on a line ship
 	if not t.has("row"):
 		return OWN_HIT / maxf(0.1, float(s.get("punch", 1.0)))
 	var ph := int(cur.bt.ph) if live(cur) else 0
-	return float(VS[ph]) * float(QUAL.get(str(s.fac), 1.0)) * float(s.get("tough", 1.0)) / maxf(0.1, float(s.get("punch", 1.0)))
+	return g.bgoals.guard(t, false) * g.bgoals.line_k(t) * float(VS[ph]) * float(QUAL.get(str(s.fac), 1.0)) * float(s.get("tough", 1.0)) / maxf(0.1, float(s.get("punch", 1.0)))
 
 # ------------------------------------------------------------- the losses
 
@@ -391,6 +399,7 @@ func commander(f: String) -> String:
 func rout(e: Dictionary, side: String):
 	e.bt.over = other(e, side)
 	e.bt.end = ROUT_T
+	g.bgoals.on_rout(e)
 	for s in ships(e, side):
 		s.rout = rng.randf_range(3.5, ROUT_T - 1.0)
 		s.erase("duel")
@@ -466,6 +475,7 @@ func step(e: Dictionary, dt: float):
 		adrift(e)
 		check(e)      # contracts and other work here can break a side too
 	safe_step(e, dt)
+	g.bgoals.step(e, dt)
 	g.ults.step_cmd(e, dt)
 	if float(b.t) > LIVE_MAX and str(b.over) == "":
 		rout(e, str(e.att) if frac(e, str(e.att)) <= frac(e, str(e.def)) else str(e.def))
@@ -488,8 +498,13 @@ func adrift(e: Dictionary):
 		if int(s.get("ev", -1)) != int(e.id) or not s.get("disabled", false):
 			continue
 		var side := str(s.ev_side)
-		for k in ["ev", "ev_side", "row", "duel", "pact"]:
+		var goal := str(s.get("goal", ""))
+		for k in ["ev", "ev_side", "row", "duel", "pact", "goal"]:
 			s.erase(k)
+		if goal != "":
+			g.bgoals.on_down(e, side, goal, true, false)
+		if s.get("cmdr", false):
+			g.bgoals.on_flagship(e, side, true, false)
 		on_down(e, side, str(s.cls), s.get("cmdr", false))
 		g.gevents.credit(e, side, str(s.cls))
 
@@ -513,7 +528,7 @@ func running() -> bool:
 ## a time out of the whole line: with thirty of them each firing when it
 ## could, missiles killed you in half a minute.
 func may_missile(s: Dictionary) -> bool:
-	if not live(cur) or in_safe(cur) or running():
+	if s.has("goal") or not live(cur) or in_safe(cur) or running():
 		return false
 	if msl_t > 0.0:
 		return false
@@ -544,7 +559,7 @@ func duels(e: Dictionary):
 				s.state = "line"
 			else:
 				n += 1
-		elif d < DUEL_R and int(s.get("row", 0)) == 0 and not s.has("rout") and not s.has("inb"):
+		elif d < DUEL_R and int(s.get("row", 0)) == 0 and not s.has("rout") and not s.has("inb") and not s.has("goal"):
 			pool.append([d, s])
 	if hide or n >= budget(e):
 		return
@@ -709,6 +724,9 @@ func ai(_wi: int, w: Dictionary, s: Dictionary, dt: float) -> bool:
 				g.rings.append({"p": s.p, "r": 6.0, "max": 60.0, "life": 0.4, "col": Color("#bfe6ff")})
 			gone.append(s)
 		return true
+	if s.has("goal"):
+		g.bgoals.ai(cur, s, dt)
+		return true
 	if s.has("duel"):
 		return false
 	s.state = "line"
@@ -724,7 +742,9 @@ func ai(_wi: int, w: Dictionary, s: Dictionary, dt: float) -> bool:
 	var row := int(s.row)
 	var t: Dictionary = g.combat.find(w, int(s.tid))
 	if g.combat.needs_target(s, t, dt):
-		t = g.combat.nearest_enemy(w, s, s.p, float(HUNT[row]) + 200.0)
+		t = g.bgoals.focus(cur, s) if row > 0 else {}
+		if t.is_empty():
+			t = g.combat.nearest_enemy(w, s, s.p, float(HUNT[row]) + 200.0)
 		s.tid = int(t.get("id", -1))
 	if t.is_empty() or (t.p as Vector2).distance_to(at) > float(HUNT[row]) + g.combat.reach(s):
 		if (s.p as Vector2).distance_to(at) > 60.0:
@@ -793,7 +813,7 @@ func front() -> Dictionary:
 		return {}
 	var l := str(cur.ally) if cur.joined else str(cur.def)
 	var out := {"phase": PHASES[int(cur.bt.ph)] if str(cur.bt.over) == "" else "%s ROUTED" % fac(other(cur, str(cur.bt.over))).to_upper(), "joined": bool(cur.joined),
-		"kills": int(cur.kills), "assists": int(cur.get("assists", 0)), "bonus": int(round(bonus_share(cur) * 100.0)), "safe": in_safe(cur), "pod": "" if not pod_on() else "ESCAPE POD: %s IN %d s" % ["ABOARD YOUR CAPITAL" if pod.home else "CLEAR", ceili(float(pod.dur) - float(pod.t))], "cr": g.fmt(float(cur.bonds)), "sides": []}
+		"kills": int(cur.kills), "assists": int(cur.get("assists", 0)), "bonus": int(round(bonus_share(cur) * 100.0)), "safe": in_safe(cur), "pod": "" if not pod_on() else "ESCAPE POD: %s IN %d s" % ["ABOARD YOUR CAPITAL" if pod.home else "CLEAR", ceili(float(pod.dur) - float(pod.t))], "cr": g.fmt(float(cur.bonds)), "goal": g.bgoals.hud(cur), "sides": []}
 	for side in [l, other(cur, l)]:
 		out.sides.append({"name": fac(side).to_upper(), "col": g.factions.color(side), "frac": clampf((frac(cur, side) - BREAK) / (1.0 - BREAK), 0.0, 1.0),
 			"ships": ships(cur, side).size(), "waves": waves(cur, side)})
@@ -805,6 +825,7 @@ func draw_voxel(v):
 		var tail: Vector2 = g.S.player - Vector2.from_angle(float(pod.a)) * 12.0
 		v.put("vx_cargo_pod", g.S.player, float(pod.a), 1.6, Color(0, 0, 0, 1), 0.0, g.S.player.y + 5000.0)     # over every ship
 		v.add_light(tail, 8.0, 70.0, Color("#ffb35a"), 1.6)
+	g.bgoals.draw_voxel(v)
 	if not live(cur):
 		return
 	var t := float(g.time)
@@ -852,6 +873,7 @@ func draw_safety(d):
 ## flagships named.
 func draw(d):
 	draw_safety(d)
+	g.bgoals.draw(d)
 	if not live(cur):
 		return
 	var ci: CanvasItem = d.ci

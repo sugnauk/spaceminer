@@ -326,13 +326,13 @@ func close(e: Dictionary, win := ""):
 	if win != "":
 		held = win == str(e.ally)
 	e.won = held
-	var helped := int(e.kills) + int(e.get("assists", 0))
+	var helped := int(e.kills) + int(e.get("assists", 0)) + int(e.get("goals", 0))
 	if helped <= 0:
 		if e.joined:
 			g.notify("%s is over" % name_of(e), COL)
 		return
 	if held:
-		var bonus: float = roundf(g.merc.tier_pay(int(e.tier), minf(8.0, 3.0 + 0.5 * float(e.kills) + 0.2 * float(e.get("assists", 0)))) * share)
+		var bonus: float = roundf(g.merc.tier_pay(int(e.tier), minf(8.0, 3.0 + 0.5 * float(e.kills) + 0.2 * float(e.get("assists", 0)))) * share * g.wranks.bonus_mult(str(e.ally)))
 		if bonus > 0.0:
 			g.earn(bonus)
 		st().wins = int(st().wins) + 1
@@ -349,8 +349,12 @@ func close(e: Dictionary, win := ""):
 		g.notify("%s: your side won. " % name_of(e) + (("Victory bonus +%s CR%s" % [g.fmt(bonus), cut]) if bonus > 0.0 else "You were out before the end: no victory bonus, but your %s CR stays banked" % g.fmt(float(e.bonds))), Color("#8fe07a"))
 	else:
 		g.notify("%s: your side lost. You keep your combat bonds" % name_of(e), Color("#ff8a4a"))
-	if win != "" and int(e.kills) >= 4 and g.get("news") != null:
-		g.news.report("you", "Battle of %s: the %s beat the %s. You brought down %d ships for the %s" % [g.battle.place(e), fac_short(win), fac_short(g.battle.other(e, win)), int(e.kills), fac_short(str(e.ally))],
+	if win != "":
+		g.wranks.on_battle(str(e.ally), held)
+	var flag := str(e.get("flag", ""))
+	if win != "" and (int(e.kills) >= 4 or flag != "") and g.get("news") != null:
+		var did := "" if flag == "" else (" and struck the blow that finished their flagship" if flag == "blow" else " and helped bring down their flagship")
+		g.news.report("you", "Battle of %s: the %s beat the %s. You brought down %d ship%s for the %s%s" % [g.battle.place(e), fac_short(win), fac_short(g.battle.other(e, win)), int(e.kills), "" if int(e.kills) == 1 else "s", fac_short(str(e.ally)), did],
 			[int(e.si)], {"hist": true, "mine": true})
 
 # ------------------------------------------------------------- bus hooks
@@ -363,9 +367,17 @@ func _on_destroyed(info: Dictionary):
 	if e.is_empty() or e.get("done", false):
 		return
 	var side := str(info.get("side", info.get("who", "")))
+	var goal := str(info.get("goal", ""))
+	var yours: bool = str(info.get("by", "")) == "you"
+	if goal != "":
+		g.bgoals.on_down(e, side, goal, yours, bool(info.get("assist", false)))
+		if goal == "pylon":
+			return             # a generator, not a ship of the line
+	if info.get("cmdr", false) and g.battle.live(e):
+		g.bgoals.on_flagship(e, side, yours, bool(info.get("assist", false)))
 	if g.battle.live(e):
 		g.battle.on_down(e, side, str(info.get("cls", "")), bool(info.get("cmdr", false)))
-	if str(info.get("by", "")) == "you":
+	if yours:
 		credit(e, side, str(info.get("cls", "")))
 	elif info.get("assist", false):
 		assist(e, side, str(info.get("cls", "")))
@@ -373,11 +385,19 @@ func _on_destroyed(info: Dictionary):
 func bond(cls: String) -> float:
 	return roundf(float(g.merc.BOND.get(str(g.combat.SIZE.get(cls, "small")), 300.0)) * g.pay.found_mult() * EVENT_MULT)
 
+## Pay for an objective (battle_goals.gd): yours at once, like a bond.
+func bank(e: Dictionary, pay: float, text: String):
+	g.earn(pay)
+	e.bonds = float(e.bonds) + pay
+	st().bonds = float(st().bonds) + pay
+	g.notify("%s: +%s CR" % [text, g.fmt(pay)], COL)
+
 ## A ship of `side` you hurt badly and your line finished: part of its bond.
 func assist(e: Dictionary, side: String, cls: String):
 	if not e.joined or side != str(e.foe):
 		return
-	var pay := roundf(bond(cls) * ASSIST_SHARE)
+	var pay := roundf(bond(cls) * ASSIST_SHARE * g.wranks.pay_mult(str(e.ally)))
+	g.wranks.add(str(e.ally), g.battle.weight(cls) * g.wranks.ASSIST_K)
 	g.earn(pay)
 	e.assists = int(e.get("assists", 0)) + 1
 	e.bonds = float(e.bonds) + pay
@@ -390,7 +410,8 @@ func credit(e: Dictionary, side: String, cls: String):
 		join(int(e.id), g.battle.other(e, side))
 	if side != str(e.foe):
 		return
-	var pay := bond(cls)
+	var pay := roundf(bond(cls) * g.wranks.pay_mult(str(e.ally)))
+	g.wranks.add(str(e.ally), g.battle.weight(cls))
 	g.earn(pay)
 	e.kills = int(e.kills) + 1
 	e.bonds = float(e.bonds) + pay
@@ -502,6 +523,8 @@ func _battle_entry(en: Dictionary, wi: int, side: String, foe: String):
 	en.fac = side
 	en.jumps = g.jobs.jumps(int(g.S.current), wi)
 	en.sway = "Helps %s · Hurts %s" % [fac_short(side), fac_short(foe)]
+	if g.wranks.rank(side) > 0:
+		en.sway += "  ·  You are %s: +%d%% pay" % [g.wranks.name_of(side), int(round((g.wranks.pay_mult(side) - 1.0) * 100.0))]
 
 func marks() -> Array:
 	var out: Array = []

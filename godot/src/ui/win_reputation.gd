@@ -64,7 +64,24 @@ func build_faction(body: VBoxContainer, key: String):
 		var nxt: Array = rp.unlocks(key, r + 1)
 		if not nxt.is_empty():
 			info.add_child(ui.wrap_lbl("At %s: %s" % [rp.RANKS[r + 1], "  •  ".join(nxt)], 8, ui.C_DIM, 740))
+	build_war_rank(info, key)
 	body.add_child(info)
+
+## Your rank in its war fleet (war_ranks.gd), and what the next one brings.
+func build_war_rank(info: VBoxContainer, key: String):
+	var wr = g.wranks
+	var r: int = wr.rank(key)
+	var bar: Control = ui.bar(160, 6, wr.COL)
+	bar.value = wr.progress(key)
+	var txt := "War fleet: %s" % wr.name_of(key)
+	if r < wr.TOP:
+		txt += "  •  %d of %d merit" % [int(wr.merit(key)), int(wr.STEPS[r])]
+	var l: Label = ui.lbl(txt, 8, wr.COL)
+	l.tooltip_text = "Fight in their fleet battles: kills, objectives and victories earn merit."
+	l.mouse_filter = Control.MOUSE_FILTER_STOP
+	info.add_child(ui.hbox([l, bar]))
+	if r < wr.TOP:
+		info.add_child(ui.wrap_lbl("At %s: %s" % [wr.name_of(key, r + 1), "  •  ".join(wr.unlocks(key, r + 1))], 8, ui.C_DIM, 740))
 
 ## Task 6.6: organisations below faction level, each its own score.
 func build_orgs(body: VBoxContainer):

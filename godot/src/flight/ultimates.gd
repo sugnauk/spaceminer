@@ -487,7 +487,9 @@ func _cmd_fire(c: Dictionary, m: Dictionary):
 			continue
 		var sh := float(CMD_SHARE.get(g.dogfight.size_of(s), 0.1)) if s.has("row") else CMD_OWN
 		ab._burst(s.p, ab._r(s) * 2.0, 0.3, col)
-		if g.combat.hit(wi, s, (g.combat.hp_cap(s) + g.combat.sh_cap(s)) * sh):
+		if s.has("goal"):
+			sh *= g.bgoals.LANCE_K
+		if g.combat.hit(wi, s, (g.combat.hp_cap(s) + g.combat.sh_cap(s)) * sh * g.bgoals.guard(s, false)):
 			g.combat.destroy(wi, s)
 	if not mine and g.battle.live(g.battle.cur) and g.battle.cur.joined and not g.combat.flag_down() and lane_hits(g.S.player, a, b, minf(24.0, ab._me_r() * 0.5)):
 		stats.cmd_hit = int(stats.cmd_hit) + 1
@@ -599,6 +601,7 @@ func draw(ci: CanvasItem, w: Dictionary, lw: float):
 			var txt := "⚠ SPINAL LANCE  %.1f" % float(m.t)
 			ci.draw_string_outline(ab.font, p, txt, HORIZONTAL_ALIGNMENT_CENTER, 240.0 / zk, fs, int(4.0 / zk), Color(0, 0, 0, 0.8))
 			ci.draw_string(ab.font, p, txt, HORIZONTAL_ALIGNMENT_CENTER, 240.0 / zk, fs, Color("#ff8a6a"))
+	g.bgoals.draw_fx(ci, lw)
 	for e in beams:
 		_draw_beam(ci, e)
 

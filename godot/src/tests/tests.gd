@@ -33,6 +33,8 @@ func fresh():
 		g.battle.rng.seed = 6060   # fleet battles: ship mix and places in the line
 		g.battle.cur = {}
 		g.battle.gone.clear()
+		g.bgoals.rng.seed = 6666   # battle objectives
+		g.bgoals.clear()
 	if g.get("foeab") != null:
 		g.foeab.rng.seed = 6161  # enemy abilities: opening cooldowns
 		g.foeab.clear()

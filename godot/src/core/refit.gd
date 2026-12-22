@@ -51,6 +51,13 @@ const PAINTS := [
 	{"key": "fac_corp", "name": "Halvorsen Ember", "col": "#e0631c", "col2": "#26282e", "brand": "", "kind": "faction", "faction": "concord", "k": 2.0},
 	{"key": "fac_sci", "name": "Meridian Lilac", "col": "#b88cf0", "col2": "#f2fbff", "brand": "", "kind": "faction", "faction": "concord", "k": 2.0},
 	{"key": "fac_guild", "name": "Guild Gold", "col": "#d9a522", "col2": "#1e1e24", "brand": "", "kind": "faction", "faction": "concord", "k": 2.0},
+	# war colours: `war` is the rank they need in that faction's war fleet (war_ranks.gd)
+	{"key": "war_concord", "name": "Concord Line", "col": "#24406a", "col2": "#e8dcc0", "brand": "", "kind": "faction", "faction": "concord", "war": 2, "k": 2.0},
+	{"key": "war_rust", "name": "Warband Soot", "col": "#2c2a24", "col2": "#c8642a", "brand": "", "kind": "faction", "faction": "rust", "war": 2, "k": 2.0},
+	{"key": "war_vharr", "name": "Swarm Blood", "col": "#7a0c1e", "col2": "#1a080c", "brand": "", "kind": "faction", "faction": "vharr", "war": 2, "k": 2.0},
+	{"key": "war_concord2", "name": "Commodore's Gold", "col": "#f4efe0", "col2": "#d6a03a", "brand": "", "kind": "faction", "faction": "concord", "war": 5, "k": 3.0},
+	{"key": "war_rust2", "name": "Marshal's Banner", "col": "#8a1f1a", "col2": "#e0b03a", "brand": "", "kind": "faction", "faction": "rust", "war": 5, "k": 3.0},
+	{"key": "war_vharr2", "name": "Herald Ember", "col": "#16080c", "col2": "#ff3a48", "brand": "", "kind": "faction", "faction": "vharr", "war": 5, "k": 3.0},
 ]
 ## Paint price by hull class; a brand's own house colour costs half.
 const PAINT_PRICE := {"S": 1500.0, "M": 4000.0, "L": 10000.0, "XL": 25000.0, "X": 50000.0}
@@ -189,6 +196,10 @@ func paint_lock(i: int, key: String) -> String:
 			var rp = g.get("reputation")
 			if rp == null:
 				return ""
+			if p.has("war"):
+				if g.wranks.rank(f) < int(p.war):
+					return "Needs %s in the %s war fleet" % [g.wranks.name_of(f, int(p.war)), g.battle.fac(f)]
+				return "" if g.wranks.fleet_at(rp.here()) == f else "Sold at %s stations" % rp.name_of(f)
 			if rp.rank(f) < FACTION_RANK:
 				return "Needs %s with %s" % [rp.RANKS[FACTION_RANK], rp.name_of(f)]
 			if rp.station_faction(rp.here()) != f:

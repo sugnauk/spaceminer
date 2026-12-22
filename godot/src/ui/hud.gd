@@ -775,7 +775,7 @@ func refresh_hud():
 	front.visible = not front.d.is_empty()
 	for l in [ui.title, ui.title_sub, danger_lbl]:
 		l.visible = not front.visible      # the bar takes the place name's spot
-	ui.top_bar.position.y = 104.0 if front.visible else 8.0
+	ui.top_bar.position.y = (154.0 if not (front.d.get("goal", {}) as Dictionary).is_empty() else 104.0) if front.visible else 8.0
 	if front.visible:
 		front.queue_redraw()
 	# status line: one dim line for the other careers' readouts
