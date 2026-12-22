@@ -47,7 +47,7 @@ const FACE := {
 	"detail": {"": "Smooth", "lines": "Lines", "tired": "Tired eyes", "hollow": "Hollow cheeks"},
 	"paint": {"": "None", "liner": "Eyeliner", "azure": "Blue shadow", "violet": "Violet shadow", "gilt": "Gold shadow", "redlip": "Red lips", "blacklip": "Black lips"},
 	"mark": {"": "None", "scar": "Scar", "claw": "Claw marks", "freckles": "Freckles", "warpaint": "War paint", "stripes": "Clan stripe", "tattoo": "Ink", "star": "Brow mark", "kohl": "Eye black",
-		"raccoon": "Black mask", "halfred": "Half red", "circuit": "Circuit ink", "plate": "Steel plate"},
+		"raccoon": "Black mask", "halfred": "Half red", "circuit": "Circuit ink", "plate": "Steel plate", "cyborg": "Half machine"},
 	"jewel": {"": "None", "hoops": "Gold hoops", "stud": "Studs", "nosering": "Nose ring", "browring": "Brow ring", "tusks": "Tusks"},
 	"extra": {"": "None", "glasses": "Glasses", "shades": "Shades", "patch": "Eye patch", "optic": "Optic band", "goggles": "Goggles", "headset": "Headset", "respirator": "Respirator",
 		"lens": "Targeting eye", "scarf": "Face scarf"},
@@ -70,13 +70,13 @@ const FACE_WAS := {
 const HEADS := {
 	"corsair": {"name": "Corsair", "hair": "long", "beard": "full", "brow": "heavy", "extra": "patch", "skin": 10, "hair_col": 2},
 	"pilot": {"name": "Pilot", "head": "slim", "lid": "lashes", "nose": "button", "hair": "bob", "mark": "stripes", "skin": 1, "hair_col": 3},
-	"reaver": {"name": "Reaver", "hair": "mohawk", "beard": "goatee", "brow": "heavy", "mark": "raccoon", "skin": 9, "hair_col": 10},
+	"reaver": {"name": "Reaver", "hair": "fauxhawk", "beard": "goatee", "brow": "heavy", "mark": "raccoon", "skin": 9, "hair_col": 10},
 	"captain": {"name": "Captain", "hair": "slick", "beard": "full", "brow": "heavy", "mark": "scar", "skin": 3, "hair_col": 16},
 	"duellist": {"name": "Duellist", "head": "slim", "lid": "lashes", "nose": "button", "hair": "pony", "brow": "stern", "mark": "star", "skin": 0, "hair_col": 6},
-	"bruiser": {"name": "Bruiser", "head": "broad", "hair": "", "beard": "chops", "brow": "heavy", "mark": "plate", "skin": 12, "hair_col": 1},
+	"bruiser": {"name": "Bruiser", "head": "broad", "hair": "", "beard": "stubble", "brow": "heavy", "mark": "cyborg", "skin": 12, "hair_col": 1},
 	"mechanic": {"name": "Mechanic", "head": "slim", "lid": "lashes", "nose": "button", "hair": "bun", "extra": "goggles", "skin": 10, "hair_col": 17},
 	"drifter": {"name": "Drifter", "hair": "shag", "beard": "stubble", "brow": "heavy", "skin": 1, "hair_col": 11},
-	"medic": {"name": "Medic", "head": "slim", "lid": "lashes", "nose": "button", "hair": "pixie", "extra": "glasses", "skin": 3, "hair_col": 5},
+	"medic": {"name": "Medic", "head": "slim", "lid": "lashes", "nose": "button", "hair": "pixie", "extra": "glasses", "skin": 3, "hair_col": 0},
 	"gunslinger": {"name": "Gunslinger", "hair": "side", "beard": "tash", "brow": "heavy", "skin": 9, "hair_col": 12},
 	"hermit": {"name": "Hermit", "hair": "tonsure", "beard": "long", "brow": "heavy", "detail": "lines", "skin": 1, "hair_col": 15},
 	"singer": {"name": "Singer", "head": "slim", "lid": "lashes", "nose": "button", "hair": "afro", "jewel": "hoops", "skin": 4, "hair_col": 1},
@@ -86,7 +86,7 @@ const HEADS := {
 	"racer": {"name": "Racer", "head": "slim", "lid": "lashes", "nose": "button", "hair": "undercut", "brow": "stern", "jewel": "nosering", "mouth": "smirk", "skin": 11, "hair_col": 5},
 	"gambler": {"name": "Gambler", "hair": "pomp", "beard": "stubble", "brow": "heavy", "mouth": "goldtooth", "skin": 9, "hair_col": 1},
 	"oracle": {"name": "Oracle", "head": "slim", "lid": "lashes", "nose": "button", "hair": "hime", "mark": "tattoo", "skin": 2, "hair_col": 1},
-	"cutter": {"name": "Cutter", "hair": "buzz", "brow": "stern", "extra": "lens", "skin": 1, "hair_col": 2},
+	"cutter": {"name": "Cutter", "hair": "spikes", "brow": "stern", "extra": "lens", "skin": 1, "hair_col": 2},
 	"raider": {"name": "Raider", "hair": "viking", "beard": "forked", "brow": "heavy", "mark": "warpaint", "skin": 0, "hair_col": 6},
 	"deckhand": {"name": "Deckhand", "hair": "cornrows", "beard": "short", "brow": "heavy", "skin": 3, "hair_col": 0},
 	"navigator": {"name": "Navigator", "head": "slim", "lid": "lashes", "nose": "button", "hair": "curls", "skin": 12, "hair_col": 1},
@@ -105,6 +105,7 @@ const FACE_LAYERS := [["head", SLOT_SKIN], ["ear", SLOT_SKIN], ["nose", SLOT_SKI
 	["lid", SLOT_SKIN], ["brow", SLOT_HAIR], ["beard", SLOT_HAIR]]
 ## What a saved look keeps: your face, hair and their colours, not clothes.
 const EARS_OVER := ["pointed", "chrome"]
+const MARKS_OVER := ["cyborg"]           # covers the eye, brow and beard on its side
 const LOOK_FIELDS := ["head", "lid", "eyes", "eyes2", "nose", "mouth", "ear", "brow", "beard", "detail", "paint", "mark", "jewel", "extra", "hair", "hair_col", "hair_col2", "skin"]
 const LOOKS_MAX := 12
 
@@ -941,7 +942,8 @@ static func draw_head(v, p: Vector2, face: float, lift: float, order: float, lk:
 			var tn: Color = hc if slot == SLOT_HAIR else slot_tint(skin if slot == SLOT_SKIN else slot)
 			# ears that stand clear of the head poke out through the hair
 			var over: bool = str(l[0]) == "ear" and EARS_OVER.has(k)
-			v.put("vx_chr_%s_%s" % [FACE_MODEL.get(l[0], l[0]), k], p, face, 1.0, tn, lift, order + 0.00272 if over else z)
+			var deep := order + 0.0026 if str(l[0]) == "mark" and MARKS_OVER.has(k) else z
+			v.put("vx_chr_%s_%s" % [FACE_MODEL.get(l[0], l[0]), k], p, face, 1.0, tn, lift, order + 0.00272 if over else deep)
 		z += 0.00005
 	var hr := hair_of(lk)
 	if hel != "" and hr != "" and TALL_HAIR.has(hr):
