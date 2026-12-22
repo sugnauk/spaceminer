@@ -246,7 +246,7 @@ func sell_out(m: Dictionary, loot_note := "") -> float:
 	g.ground.st().active = {}
 	g.ground._log(m, "failed")
 	after(m)
-	g.bus.emit_event("contract", {"id": "ground:%s" % str(m.get("id", "")), "kind": "ground", "state": "failed", "wi": int(m.wi), "illegal": bool(m.get("illegal", false)), "type": str(m.get("type", ""))})
+	g.bus.emit_event("contract", {"id": "ground:%s" % str(m.get("id", "")), "kind": "ground", "state": "failed", "paid": true, "wi": int(m.wi), "illegal": bool(m.get("illegal", false)), "type": str(m.get("type", ""))})
 	var who: Dictionary = speaker(str(m.dil), m)
 	if g.get("goals") != null:
 		g.goals.push_card({"kind": "debrief", "title": str(m.get("name", "Contract")), "from": str(who.name), "credits": p, "bonus": 0.0,

@@ -231,7 +231,7 @@ func _relic(v, wi: int, t: float):
 func _events(v, wi: int, t: float, dt: float):
 	var ev: Dictionary = g.travel_events.ev if g.get("travel_events") != null else {}
 	var up: bool = not ev.is_empty() and int(ev.wi) == wi and str(ev.stage) != "pending"
-	if up and str(ev.kind) == "distress" and g.drawer.visible(ev.p, 60.0):
+	if up and str(ev.get("call", "")) == "fake" and g.drawer.visible(ev.p, 60.0):
 		var how := adrift(77, t, 0.5)
 		v.put("vx_sf_buoy", ev.p, how[0], 1.0, NONE, how[1])
 		var on_now := fmod(t, 0.9) < 0.3
@@ -248,7 +248,7 @@ func _events(v, wi: int, t: float, dt: float):
 		if fmod(t, 1.1) < 0.22:
 			E.shell(v, me, 46.0, tint, t)      # it bites now and then
 		v.add_light(me, 30.0, 150.0, Color(1.0, 0.25, 0.3), 1.6)
-	if up and str(ev.kind) == "storm":
+	if up and str(ev.kind) == "storm" and str(ev.stage) == "active":
 		_storm(v, ev, t, dt)
 	var keep: Array = []
 	var lights := 0

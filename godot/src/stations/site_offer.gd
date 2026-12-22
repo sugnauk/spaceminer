@@ -213,7 +213,7 @@ static func _open(s, o: Dictionary, m: Dictionary):
 	o.left = TIME
 	o.calm = true
 	o.need = _lock(s, str(o.k))
-	s.g.audio.play("discover", Vector2.ZERO, -8.0)
+	s.g.audio.score.sting("offer")
 	if not s.g.smoke or s.g.dilemmas.auto:
 		var c = OfferCard.new(s)
 		o.card = c

@@ -446,6 +446,7 @@ func complete(o: Dictionary):
 	g.S.stats.contracts = int(g.S.contracts.done)
 	g.notify("Mission complete for " + poster_name(o) + ": +" + g.fmt(float(r.credits) + extra) + " CR" + (" (bonus +%s)" % g.fmt(extra) if extra > 0.0 else ""), Color("#7be07b"))
 	g.audio.play("contract", Vector2.ZERO)
+	g.audio.score.job(true)
 	if g.goals:
 		var xp: float = roundf(g.pay.xp_for(float(r.credits), contract_tier(o)) + 40.0)
 		g.goals.add_xp(xp)

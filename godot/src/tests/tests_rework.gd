@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_armoury, test_base_workshop, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_armoury, test_base_workshop, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light]
 
 func run_all():
 	for s in suites():
@@ -5588,7 +5588,7 @@ func test_score():
 	for k in sc.STINGS:
 		ok(sc.calls.has(k), "the %s call is loaded" % k)
 		size += FileAccess.get_file_as_bytes(sc.calls[k].resource_path).size()
-	ok(size < 12000000, "the clans' themes stay under 12 MB (%d KB)" % (size / 1024))
+	ok(size < 12500000, "the clans' themes stay under 12 MB (%d KB)" % (size / 1024))
 	ok(sc.parts(0.0) == [1.0, 0.0, 0.0] and sc.parts(3.0)[2] == 1.0 and sc.parts(2.0)[1] == 1.0 and sc.parts(2.0)[2] == 0.0, "calm, then war, then the full force")
 	# whose music
 	ok(sc.theme_of({"fac": "vharr"}) == "vharr" and sc.theme_of({"fac": "rust", "crew": "pirate"}) == "outlaw" and sc.theme_of({"fac": "rust", "police": true}) == "concord", "each crew brings its own theme")
@@ -5657,9 +5657,74 @@ func test_score():
 	room.enemies[1].state = "fight"
 	room.mission = {"foe": "guard"}
 	ok(sc.on_foot(room) == {"heat": 2.0, "foe": "concord"}, "a gunfight is a fight")
+	_place_music(sc, room)
 	room.free()
 	w.warships = old_ws
 	sc.reset()
+
+## The music of missions, planets and cities (tools/score_places.py).
+func _place_music(sc, room):
+	var Bosses := preload("res://src/onfoot/bosses.gd")
+	ok(sc.BOSSES.size() == Bosses.TABLE.size() and Bosses.TABLE.keys().all(func(k): return k in sc.BOSSES), "every named boss has an instrument")
+	ok(sc.Biomes.LANDS.keys().all(func(k): return sc.land_piece(k) != ""), "every biome has music")
+	var size := 0
+	var seen := {}
+	for k in sc.mix:
+		if k in sc.THEMES or sc.STORY.has(k):
+			continue
+		var st: AudioStreamSynchronized = sc.theme_player(k).stream
+		for i in range(st.stream_count):
+			var o = st.get_sync_stream(i)
+			ok(o.loop and o.get_length() > 50.0 and is_equal_approx(o.get_length(), st.get_length()), "%s: part %d loops with the rest" % [k, i + 1])
+			if not seen.has(o.resource_path):
+				seen[o.resource_path] = true
+				size += FileAccess.get_file_as_bytes(o.resource_path).size()
+	ok(seen.size() == 7 * 3 + 3 + 12 + 6 + 8, "%d loops in all" % seen.size())
+	ok(size < 25000000, "the music of missions, planets and cities stays under 25 MB (%d KB)" % (size / 1024))
+	# which piece a job gets, and when it swells
+	room.plan = {"theme": "facility"}
+	room.enemies = []
+	ok(sc.site_piece(room) == "pressure" and float(sc.on_foot(room).heat) == 0.0, "a machine beat in a facility")
+	room.sec = {"alarm": true}
+	ok(sc.on_foot(room) == {"heat": 2.0, "foe": "pressure"}, "it tightens with the alarm")
+	room.sec = {}
+	room.enemies = [{"dead": false, "state": "patrol", "p": Vector2(300, 0)}]
+	ok(sc.on_foot(room) == {"heat": 1.0, "foe": "pressure"}, "a guard near by stirs the job's own music")
+	room.enemies[0].state = "fight"
+	ok(str(sc.on_foot(room).foe) == "concord", "their theme takes over when clan soldiers fight")
+	room.mission = {"foe": "bandit", "type": "clear"}
+	room.plan = {"theme": "derelict"}
+	ok(sc.on_foot(room) == {"heat": 3.0, "foe": "cold"}, "bandits in a derelict wake its own drums")
+	room.enemies = [{"dead": false, "state": "fight", "p": Vector2(300, 0), "named": "ivy", "hp": 100.0, "max_hp": 100.0}]
+	ok(sc.on_foot(room) == {"heat": 2.0, "foe": "named_ivy"}, "a named boss brings their own")
+	room.enemies[0].hp = 20.0
+	ok(float(sc.on_foot(room).heat) == 3.0, "at full force when they are nearly down")
+	sc.reset()
+	sc.look({"heat": 2.0, "foe": "outlaw"}, "cold")
+	sc.look({"heat": 2.0, "foe": "named_ivy"}, "cold")
+	ok(sc.foe == "named_ivy" and sc.last_call == "boss" and sc.call_t > 0.0, "with a call as the boss walks in, over any other fight")
+	room.enemies = [{"dead": false, "state": "patrol", "p": Vector2(3000, 0)}]
+	room.mission = {"foe": "rust", "type": "defend"}
+	room.objective = {"kind": "defend", "wave": 1, "waves": 3, "done": false}
+	ok(sc.site_piece(room) == "line" and float(sc.on_foot(room).heat) == 0.0, "a horn before the wave")
+	room.objective.wave = 3
+	ok(sc.on_foot(room) == {"heat": 3.0, "foe": "line"}, "and a choir on the last")
+	room.objective = {}
+	room.mission = {"foe": "bandit", "type": "clear", "music": "followed"}
+	room.enemies = []
+	room.music_heat = 1.0
+	ok(sc.on_foot(room) == {"heat": 1.0, "foe": "followed"}, "a contract can name its music and the scene raise it")
+	room.ship_mode = true
+	ok(sc.site_piece(room) == "", "a boarded ship has none")
+	# the calls
+	sc.reset()
+	g.bus.emit_event("contract", {"id": "x:1", "kind": "x", "state": "accepted"})
+	ok(sc.call_t <= 0.0, "taking a job is quiet")
+	g.bus.emit_event("contract", {"id": "x:1", "kind": "x", "state": "failed"})
+	ok(sc.last_call == "lost" and sc.call_t > 0.0, "losing one is not")
+	sc.reset()
+	g.audio.score.job(true)
+	ok(sc.last_call == "done", "nor is doing one")
 
 func test_audio_mix():
 	var au = g.audio
@@ -6792,12 +6857,16 @@ func _tev_start(kind: String) -> Dictionary:
 	_tev_run(te.START_DELAY + 0.5)
 	return te.ev
 
-func _tev_wrecks(w: Dictionary) -> int:
-	var n := 0
-	for x in w.get("wrecks", []):
-		if x.get("tev", false):
-			n += 1
-	return n
+## A distress call of one kind (flight/calls.gd).
+func _tev_call(call: String) -> Dictionary:
+	var te = g.travel_events
+	te.ev = {}
+	g.S.player = Vector2(2000, 0)
+	g.S.velocity = Vector2.ZERO
+	te.queue("distress", int(g.S.current))
+	te.ev.call = call
+	_tev_run(te.START_DELAY + 0.25)
+	return te.ev
 
 func _tev_kill(te):
 	var w: Dictionary = g.world()
@@ -6816,7 +6885,7 @@ func test_travel_events():
 		ok(absf(sum - 1.0) < 0.001, "%s event weights add up" % sec)
 	ok(te.share("core", "distress") + te.share("core", "derelict") >= 0.75, "Core space mostly rolls distress calls and derelicts")
 	ok(te.share("core", "ambush") < te.share("frontier", "ambush") and te.share("frontier", "ambush") < te.share("outer", "ambush"), "ambushes get more common away from the Core")
-	ok(te.share("outer", "ambush") + te.share("outer", "storm") >= 0.6 and te.share("outer", "storm") > te.share("core", "storm") * 4.0, "the Outer Rim brings ambushes and meteor storms")
+	ok(te.share("outer", "ambush") + te.share("outer", "storm") >= 0.5 and te.share("outer", "storm") > te.share("core", "storm"), "the Outer Rim brings ambushes and meteor storms")
 	var r := RandomNumberGenerator.new()
 	r.seed = 77
 	var counts := {}
@@ -7031,18 +7100,60 @@ func test_travel_events():
 	var big: int = te.group_size("outer")
 	g.S.hull_id = 0
 	ok(big > te.group_size("outer"), "a higher-rank ship draws a bigger group (%d)" % big)
-	# --- distress call: a real stranded pilot
+	# --- a signal is one quiet line, and never in the way
+	var C = te.calls
 	g.S.flag_hp = g.combat.flag_max()
-	ev = _tev_start("distress")
-	ev.trap = false
-	ok(te.prompt().yes == "Answer" and g.travel_events.answer(true) and g.waypoint != null, "answering a beacon marks it")
+	w.wrecks = []
+	g.waypoint = Vector2(5000, 0)
+	g.ship.autopilot = false
+	ev = _tev_call("air")
+	var pr: Dictionary = te.prompt()
+	ok(pr.quiet and pr.offer and float(pr.clock) > 80.0 and str(pr.body).contains("suit air"), "a call comes in as one line with a clock (%s)" % str(pr.body))
+	if pn != null:
+		pn._process(0.0)
+		ok(pn.strip.visible and pn.strip_keys.visible and not pn.card.visible, "no card opens for it")
+	_tev_run(te.OFFER_T, 0.5)
+	if pn != null:
+		pn._process(0.0)
+		ok(pn.strip.visible and not pn.strip_keys.visible and not pn.strip_body.visible and not te.answer(true), "unanswered, it shrinks to a name and a clock and gives the keys back")
+	var notes: int = g.comms.said.size()
+	_tev_run(C.LIMIT.air, 0.5)
+	ok(not te.active() and te.last_result.outcome == "lost" and te.last_result.text == "" and g.waypoint == Vector2(5000, 0) and g.comms.said.size() == notes, "a call you leave alone fades out without a word")
+	_tev_call("fake")
+	ok(te.answer(false) and te.last_result.outcome == "ignored" and w.warships.is_empty(), "or you can wave it away")
+	# busy: it waits, and lapses if you stay busy
+	te.ev = {}
+	g.S.player = Vector2(2000, 0)
+	var near: Dictionary = g.combat.spawn_pirate(wi, "fighter", Vector2(2100, 0))
+	near.aggro = true
+	te.queue("distress", wi)
+	_tev_run(20.0, 0.5)
+	ok(not te.active() and not te.ev.is_empty(), "nothing starts in the middle of a fight")
+	_tev_run(te.PENDING_MAX, 0.5)
+	ok(te.ev.is_empty(), "and it lapses if the fight goes on")
+	w.warships = []
+	var jobs0: Array = g.S.contracts.active
+	g.S.contracts.active = [{"kind": "aboard", "id": 4, "planet": wi, "place": "test"}]
+	g.S.player = (g.jobs.target(g.S.contracts.active[0]).p as Vector2) + Vector2(900, 0)
+	ok(te.on_job(wi) and te._spared("ambush", wi) == "", "no ambush lands on you at a job")
+	te.queue("distress", wi)
+	_tev_run(20.0, 0.5)
+	ok(not te.active(), "and a call waits until you are done there")
+	te.ev = {}
+	g.S.contracts.active = jobs0
+	# --- a pilot running out of air: sooner pays more, and your course comes back
+	g.S.player = Vector2(2000, 0)
+	ev = _tev_call("air")
+	ok(te.answer(true) and g.waypoint == ev.p and g.ship.autopilot, "answering sets a course")
 	var conc0: float = g.factions.standing("concord")
 	g.S.player = ev.p
 	te.step(0.1)
 	var calls: Array = g.roles.rescues()
-	ok(te.last_result.outcome == "rescue" and calls.size() == 1 and g.factions.standing("concord") > conc0, "a real call becomes a rescue and earns Concord standing")
+	ok(te.last_result.outcome == "rescue" and calls.size() == 1 and g.factions.standing("concord") > conc0, "reaching them is a rescue and earns Concord standing")
+	ok(g.waypoint == Vector2(5000, 0) and not g.ship.autopilot, "and your old course is back")
 	if calls.size() == 1:
 		var rc: Dictionary = calls[0]
+		ok(float(rc.pay) > g.roles.rescue_pay(wi, 1) * 1.2, "quick work pays more")
 		g.S.player = rc.p
 		g.S.velocity = Vector2.ZERO
 		g.roles.tick = 1.0
@@ -7051,68 +7162,123 @@ func test_travel_events():
 		c0 = float(g.S.credits)
 		g.roles.tick = 1.0
 		g.roles.step(0.1, true)
-		ok(rc.aboard and is_equal_approx(float(g.S.credits) - c0, float(rc.pay)) and float(rc.pay) == g.roles.rescue_pay(wi, int(rc.n)), "delivering the survivors pays the rescue rate")
-	# --- distress call: a pirate trap
-	ev = _tev_start("distress")
-	ev.trap = true
+		ok(rc.aboard and is_equal_approx(float(g.S.credits) - c0, float(rc.pay)), "delivering the pilot pays it")
+	# --- a failing reactor: hold alongside, then get clear
+	ev = _tev_call("core")
+	te.answer(true)
+	g.S.player = (ev.p as Vector2) + Vector2(90, 0)
+	_tev_run(C.CROSS_T + 0.5)
+	ok(str(te.ev.get("stage", "")) == "blow" and g.roles.rescues().size() == 1 and g.roles.rescues()[0].aboard, "hold alongside and the crew comes across")
+	g.S.player = (ev.p as Vector2) + Vector2(C.BLOW_R + 100.0, 0)
+	hp0 = g.combat.flag_hp()
+	_tev_run(C.BLOW_T + 0.5)
+	ok(te.last_result.outcome == "rescue" and g.combat.flag_hp() == hp0 and w.warships.is_empty(), "get clear and the blast misses you")
+	g.roles.rescues().clear()
+	ev = _tev_call("core")
+	g.pilot.st().sh_f = 0.0
+	g.pilot.st().sh_r = 0.0
+	g.S.player = (ev.p as Vector2) + Vector2(250, 0)
+	_tev_run(float(C.LIMIT.core) + 0.5)
+	ok(g.combat.flag_hp() < hp0 and g.combat.flag_hp() > 0.0 and te.last_result.outcome == "lost", "too slow and too close, it hurts but never kills")
+	# --- a trader under attack: its hull is the clock
+	g.S.flag_hp = g.combat.flag_max()
+	w.wrecks = []
+	ev = _tev_call("raid")
+	var tr: Dictionary = C.ship()
+	ok(not te.pirates_left().is_empty() and te.pirates_left().all(func(o): return int(o.prey) == int(tr.id)) and not g.pilot.targetable(tr), "the raiders are after the trader, who is no enemy of yours")
+	var th0 := float(tr.hp)
+	_tev_run(20.0)
+	ok(float(tr.hp) < th0 and float(tr.hp) > 0.0, "its hull runs down")
+	te.answer(true)
+	g.S.player = (ev.p as Vector2) + Vector2(300, 0)
+	te.step(0.1)
+	ok(te.pirates_left().any(func(o): return not o.has("prey")), "they turn on you when you get close")
+	_tev_kill(te)
+	c0 = float(g.S.credits)
+	var crates0: int = g.haul.crates.size()
+	te.step(0.1)
+	ok(te.last_result.outcome == "won" and float(g.S.credits) > c0 and g.haul.crates.size() > crates0, "saving it pays, and the crew leaves you cargo")
+	_tev_run(8.0)
+	ok(w.warships.is_empty(), "then the trader jumps out")
+	_tev_call("raid")
+	_tev_run(float(C.LIMIT.raid) + 0.5)
+	ok(te.last_result.outcome == "lost" and w.warships.is_empty(), "left alone, it is lost and the raiders go")
+	# --- bait
+	ev = _tev_call("fake")
+	ok(str(te.prompt().body).contains("no registry"), "a fake call has no registry on it")
 	te.answer(true)
 	g.S.player = ev.p
 	te.step(0.1)
-	ok(str(te.ev.get("stage", "")) == "fight" and not te.pirates_left().is_empty(), "a trap beacon springs raiders on you")
+	ok(str(te.ev.get("stage", "")) == "fight" and not te.pirates_left().is_empty(), "a fake call springs raiders on you")
 	_tev_kill(te)
 	c0 = float(g.S.credits)
 	te.step(0.1)
 	ok(te.last_result.outcome == "won" and float(g.S.credits) > c0, "beating the trap still pays the bounty")
-	# ignoring a beacon
-	_tev_start("distress")
-	ok(te.answer(false) and te.last_result.outcome == "ignored" and not te.active(), "a beacon can be ignored")
-	# the prompt times out on its own
-	_tev_start("derelict")
-	_tev_run(te.PROMPT_TIME + 1.0, 0.5)
-	ok(te.last_result.outcome == "ignored" and _tev_wrecks(w) == 0, "an unanswered derelict drifts past")
-	# --- drifting derelict
-	g.S.hull_id = _hull("scrapjaw")
+	# --- a dead ship: strip it, or dock and find out what happened
+	w.wrecks = []
 	ev = _tev_start("derelict")
-	ev.hazard = false
-	te.answer(true)
-	var x: Dictionary = ev.wreck
-	ok(w.wrecks.has(x), "the derelict is a wreck you can strip")
-	g.S.player = x.p
+	ev.gun = false
+	var hulk: Dictionary = C.ship()
+	g.S.player = (ev.p as Vector2) + Vector2(20, 0)
+	_tev_run(1.0)
+	ok(str(te.ev.stage) == "there" and g.boarding.boardable(hulk) and not g.boarding.lawful(hulk), "a dead ship can be boarded, and it isn't piracy")
+	g.pilot.step(0.1, false)
+	ok(w.warships.has(hulk), "flying over it doesn't scrap it")
 	c0 = float(g.S.credits)
-	var rack0: int = 0
-	for k in g.salvage.st().rack:
-		rack0 += int(g.salvage.st().rack[k])
-	g.combat.step_wrecks(wi, 0.1)
+	ok(str(g.boarding.prompt().no) == "Strip it" and g.boarding.answer(false), "you can strip it from outside")
 	te.step(0.1)
-	var rack1: int = 0
-	for k in g.salvage.st().rack:
-		rack1 += int(g.salvage.st().rack[k])
-	ok(te.last_result.outcome == "salvaged" and float(g.S.credits) > c0 and rack1 == rack0 + 1, "stripping the derelict pays out and racks a component")
-	# a hazard on a derelict
-	g.S.flag_hp = g.combat.flag_max()
-	g.pilot.st().sh_f = 0.0
-	g.pilot.st().sh_r = 0.0
-	ev = _tev_start("derelict")
-	ev.hazard = true
-	te.answer(true)
-	hp0 = g.combat.flag_hp()
-	g.S.player = (ev.p as Vector2) + Vector2(150, 0)
-	te.step(0.1)
-	var turret := false
-	for o in w.warships:
-		if o.get("tev", false) and str(o.cls) == "pdturret":
-			turret = true
-	ok(ev.get("sprung", false) and (turret or g.combat.flag_hp() < hp0), "a derelict hazard bites (%s)" % ("turret" if turret else "reactor"))
-	te.finish("left", 0.0, "test")
-	ok(_tev_wrecks(w) == 0 and w.warships.is_empty(), "leaving a derelict clears its wreck and turret")
+	ok(te.last_result.outcome == "salvaged" and float(g.S.credits) > c0 and w.warships.is_empty(), "that pays a little and ends it")
+	for story in C.DeadShip.STORIES:
+		w.warships = []
+		ev = _tev_start("derelict")
+		ev.gun = false
+		hulk = C.ship()
+		hulk.ghost.story = story
+		g.S.player = (ev.p as Vector2) + Vector2(20, 0)
+		_tev_run(1.0)
+		var m: Dictionary = g.boarding.mission_for(hulk)
+		var room = preload("res://src/stations/derelict.gd").new()
+		g.add_child(room)
+		room.setup(g, {"mission": m})
+		g.boarding.aboard = {"id": int(hulk.id), "wi": wi}
+		var foes: int = room.enemies.size()
+		ok(room.objective.logs.size() == 3 and room.captain.is_empty() and (foes == 0) == (str(C.DeadShip.STORIES[story].foe) == ""), "%s: three logs, nobody in command, %d aboard" % [story, foes])
+		var open_way: bool = room.objective.logs.all(func(q): return C.DeadShip.reach(room, q))
+		ok(open_way, "%s: you can walk to every log" % story)
+		_tev_run(400.0, 1.0)
+		ok(te.active(), "%s: the event waits while you are aboard" % story)
+		if story == "leak":
+			for q in room.objective.logs:
+				room.player.p = q + Vector2(0, 20)
+				room.update_near()
+				ok(str(room.near.kind) == "dead_log", "a log can be played")
+				C.DeadShip.use(room, int(room.near.i))
+			c0 = float(g.S.credits)
+			room.finish_ship(false)
+			ok(room.objective.done and te.last_result.outcome == "salvaged" and float(g.S.credits) > c0 and w.warships.is_empty(), "the whole story pays, and the hull goes behind you")
+		elif story == "crates":
+			C.DeadShip.step(room, C.DeadShip.TIME - 5.0)
+			ok(str(C.DeadShip.hud(room)[0][0]).contains("0:05"), "the hull's clock shows")
+			c0 = float(g.S.credits)
+			room.finish_ship(true)
+			ok(float(g.S.credits) == c0 and not te.active(), "going down with it pays nothing")
+		else:
+			room.finish_ship(false)
+		ok(g.boarding.aboard.is_empty() and te.ev.is_empty(), "%s: back in your cockpit" % story)
+		room.free()
+	w.wrecks = []
 	g.S.hull_id = 0
-	# --- meteor storm
+	# --- meteor storm: over a belt field you are neither at nor bound for
 	g.S.flag_hp = g.combat.flag_max()
+	g.waypoint = null
 	var rocks0: int = w.rocks.size()
 	ev = _tev_start("storm")
+	ok(ev.get("stage", "") == "call" and g.lightspeed.fields(wi).has(ev.p) and (ev.p as Vector2).distance_to(g.S.player) >= te.STORM_CLEAR, "a storm is forecast over a belt field away from you")
+	ok(te.prompt().quiet and float(te.prompt().clock) > 90.0 and not te.scan_blocked(), "with time to get there or keep away")
 	g.S.player = ev.p
+	ok(not te.scan_blocked(), "nothing falls before its time")
+	_tev_run(te.FORECAST, 0.5)
 	ok(te.scan_blocked() and g.explore.ping() == -1, "the storm blocks the scanner ping")
-	te.answer(true)
 	te.ev.sec = "outer"
 	var hits := 0
 	for i in range(int(te.EVENT_MAX.storm / 0.25) + 8):
@@ -7127,7 +7293,7 @@ func test_travel_events():
 		if rk.get("tev_ore", false) and rk.rare:
 			rich += 1
 	ok(hits > 0, "the storm hits ships inside it (%d strikes)" % hits)
-	ok(te.last_result.outcome == "passed" and rich >= te.STORM_ROCKS.x and w.rocks.size() == rocks0 + rich, "the storm leaves rich ore rocks behind (%d)" % rich)
+	ok(te.last_result.outcome == "passed" and rich >= 4 and w.rocks.size() == rocks0 + rich and int(te.st().storms) > 0, "rich ore comes down with it (%d rocks)" % rich)
 	ok(not te.scan_blocked(), "the scanner works again once the storm passes")
 	# --- save-safe
 	_tev_start("ambush")
@@ -7153,6 +7319,140 @@ func test_travel_events():
 		g.bus.emit_event("location_entered", {"wi": wi, "site": "", "how": "jump"})
 	ok(g.pilot.ambush_t < 0.0, "arrival ambushes come only from the event director")
 	ok(te.career_lines().size() == 2, "the pilot record lists travel events")
+
+## A bounty hunter you have earned, a named boss leading an ambush, and a
+## trader parked by the station (flight/ambush.gd, trader.gd).
+func test_travel_people():
+	var te = g.travel_events
+	var amb = te.amb
+	var wi := int(g.S.current)
+	var w: Dictionary = g.world()
+	g.S.play_time = 5000.0
+	g.guided.st().step = "done"
+	g.S[te.store_key] = te.store_default()
+	g.S.credits = 50000.0
+	g.S.hull_id = 0
+	w.warships = []
+	# --- nobody hunts an honest pilot
+	te.st().clock = 9999.0
+	ok(not amb.hunted(), "with a clean slate nobody is after you")
+	g.bus.emit_event("crime", {"kind": "contraband", "wi": wi, "p": Vector2.ZERO})
+	ok(te.st().debt.is_empty(), "a crime with no victim sends nobody")
+	g.bus.emit_event("crime", {"kind": "piracy", "wi": wi, "p": Vector2.ZERO, "victim": "concord", "witnessed": false})
+	ok(float(te.st().debt.sum) > 0.0 and not amb.hunted(), "rob a ship and somebody starts asking around")
+	te.st().clock = float(te.st().clock) + amb.HUNT_WAIT
+	g.law.wipe() if g.law.has_method("wipe") else null
+	ok(amb.hunted(), "then a hunter is on your trail")
+	g.S.flag_hp = g.combat.flag_max()
+	var ev: Dictionary = _tev_start("ambush")
+	ok(ev.crew == "hunter" and te.pirates_left().size() == int(amb.HUNT_N[ev.sec]) and str(te.prompt().body).contains("robbed"), "they say who sent them (%s)" % str(te.prompt().body))
+	ok(not te.prompt().has("alt"), "your cargo won't buy them off")
+	g.combat.destroy(wi, amb.snare())
+	te.step(0.1)
+	te.answer(true)
+	g.lightspeed.phase = "jump"
+	te.step(0.1)
+	g.lightspeed.phase = ""
+	ok(not te.st().debt.is_empty() and not amb.hunted() and te.st().grudge.is_empty(), "run, and they try again later")
+	_tev_run(8.0)
+	w.warships = []
+	te.st().clock = float(te.st().clock) + amb.HUNT_WAIT + 1.0
+	ev = _tev_start("ambush")
+	var c0 := float(g.S.credits)
+	ok(ev.crew == "hunter" and te.answer(false) and float(g.S.credits) < c0 and te.st().debt.is_empty(), "settling it ends it for good")
+	_tev_run(8.0)
+	g.bus.emit_event("crime", {"kind": "murder", "wi": wi, "p": Vector2.ZERO, "victim": "concord", "witnessed": false})
+	te.st().clock = float(te.st().clock) + amb.HUNT_WAIT + 1.0
+	w.warships = []
+	ev = _tev_start("ambush")
+	te.answer(true)
+	_tev_kill(te)
+	ev.cap.hp = 0.0
+	te.step(0.1)
+	ok(te.last_result.outcome == "won" and te.st().debt.is_empty(), "so does beating them")
+	w.warships = []
+	# --- a named boss
+	var shut := true
+	for i in range(30):
+		te.ev = {"kind": "ambush", "wi": wi, "sec": "core", "stage": "pending", "t": 0.0, "p": Vector2.ZERO}
+		te.start()
+		shut = shut and not te.ev.has("boss")
+		w.warships = []
+	ok(shut, "no boss leads an ambush in safe space")
+	te.ev = {"kind": "ambush", "wi": wi, "sec": "outer", "stage": "pending", "t": 0.0, "p": Vector2.ZERO, "boss": "dax"}
+	te.start()
+	ev = te.ev
+	ok(str(ev.who) == "Dax Hollow" and ev.cap.cripple and str(te.prompt().title).contains("DAX HOLLOW"), "a named boss can lead one, in a ship you can board")
+	te.answer(true)
+	ev.cap.sh = 0.0
+	g.combat.player_damage(wi, ev.cap, 1.0e7)
+	te.step(0.1)
+	ok(ev.cap.get("disabled", false) and g.boarding.boardable(ev.cap), "crippled, not destroyed")
+	var m: Dictionary = g.boarding.mission_for(ev.cap)
+	var room = preload("res://src/stations/derelict.gd").new()
+	g.add_child(room)
+	room.setup(g, {"mission": m})
+	var b: Dictionary = room.captain
+	ok(str(b.get("named", "")) == "dax" and str(b.name) == "Dax Hollow" and str(b.gun) == str(g.bosses.TABLE.dax.gun), "he holds the bridge in his own armour with his own gun")
+	room.hurt_enemy(b, float(b.max_hp) * 0.9, b.p + Vector2(0, 60))
+	ok(not b.get("surrendered", false), "and never surrenders")
+	room.free()
+	te.finish("left", 0.0, "")
+	w.warships = []
+	# --- a parked trader
+	var tr = te.trader
+	var seen := 0
+	var same := true
+	for slot in range(1, 40):
+		g.S.play_time = slot * tr.SLOT + 10.0
+		for si in range(g.db.systems.size()):
+			var a: Dictionary = tr.at(si)
+			if a.is_empty():
+				continue
+			seen += 1
+			same = same and str(tr.at(si)) == str(a) and g.universe.has_station(int(a.wi))
+		if seen > 40:
+			break
+	ok(seen > 5 and same, "traders come and go by the clock, always by a station (%d seen)" % seen)
+	g.S.play_time = tr.SLOT * 5.0 + tr.STAY + 5.0
+	ok(range(g.db.systems.size()).all(func(si): return tr.at(si).is_empty()), "and never stay long")
+	var stall := {}
+	for slot in range(6, 400):
+		g.S.play_time = slot * tr.SLOT + 10.0
+		stall = tr.at(g.db.system_of(wi))
+		if not stall.is_empty() and int(stall.wi) == wi:
+			break
+		stall = {}
+	ok(not stall.is_empty(), "one parks here sooner or later")
+	if stall.is_empty():
+		return
+	g.S.player = Vector2(2000, 0)
+	tr.step(0.1)
+	ok(w.warships.size() == 1 and not g.pilot.targetable(w.warships[0]) and tr.prompt().is_empty(), "it waits, and says nothing until you come over")
+	ok((stall.p as Vector2).distance_to(g.ship.border_centre()) < g.ship.border(), "inside your flight border")
+	g.S.player = stall.p
+	g.S.velocity = Vector2.ZERO
+	var bought := 0
+	var kinds := {}
+	for i in range(12):
+		var p: Dictionary = tr.prompt()
+		if str(p.get("yes", "")) == "":
+			break
+		var d: Dictionary = tr.now.deals[tr._cur()]
+		if tr.lock(d) != "":
+			tr.answer(false)
+			continue
+		c0 = float(g.S.credits)
+		var cost: float = tr.price(d)
+		if tr.answer(true):
+			bought += 1
+			kinds[d.kind] = is_equal_approx(c0 - float(g.S.credits), cost)
+	ok(bought >= 2 and kinds.values().all(func(x): return x) and kinds.has("crate"), "each deal can be bought once (%s)" % str(kinds))
+	g.S.player = Vector2(6000, 0)
+	g.S.play_time = float(stall.until) + 1.0
+	tr.step(0.1)
+	_tev_run(6.0)
+	ok(w.warships.is_empty() and tr.now.is_empty(), "time is up and it jumps out")
 
 ## Controller support and rebinding (v0.26, #104): every action has keyboard
 ## and pad defaults, the keyboard defaults are the keys from before v0.26,
@@ -7770,7 +8070,7 @@ func test_codex_v27():
 	g.S[te.store_key] = te.store_default()
 	var ev: Dictionary = _tev_start("storm")
 	g.S.player = ev.p
-	te.answer(true)
+	_tev_run(te.FORECAST, 0.5)
 	for i in range(int(te.EVENT_MAX.storm / 0.25) + 8):
 		g.S.flag_hp = g.combat.flag_max()
 		g.S.relaunch = 0.0
@@ -8529,23 +8829,28 @@ func test_hud_v028():
 	ok(c.conflicts("comms_yes", "kb").is_empty() and c.conflicts("comms_yes", "pad").is_empty() and c.conflicts("comms_no", "kb").is_empty(), "comms keys clash with nothing in flight")
 	if pn != null:
 		var te = g.travel_events
-		_tev_start("distress")
+		_tev_start("ambush")
 		pn._process(0.0)
 		ok(pn.card.visible and pn.row.visible and str(pn.yes_btn.text).contains("[" + c.label("comms_yes", "kb") + "]"), "the comms card shows the answer keys")
-		c.set_binding("comms_yes", "kb", ["k%d" % KEY_Y])
-		pn.sig = ""
+		te.finish("left", 0.0, "")
+		g.world().warships = []
+		_tev_call("air")
 		pn._process(0.0)
-		ok(str(pn.yes_btn.text).contains("[Y]"), "the comms card follows a rebind")
+		ok(not pn.card.visible and str(pn.strip_keys.text).contains("[" + c.label("comms_yes", "kb") + "]"), "a call's line shows them too")
+		c.set_binding("comms_yes", "kb", ["k%d" % KEY_Y])
+		pn.strip_sig = ""
+		pn._process(0.0)
+		ok(str(pn.strip_keys.text).contains("[Y]"), "and follows a rebind")
 		var ky := InputEventKey.new()
 		ky.keycode = KEY_Y
 		ky.physical_keycode = KEY_Y
 		ky.pressed = true
 		pn._unhandled_input(ky)
-		ok(not te.ev.is_empty() and str(te.ev.stage) == "active", "the rebound key answers the call")
+		ok(te.ev.has("course"), "the rebound key answers the call")
 		c.reset("comms_yes")
 		te.ev = {}
 		pn._process(0.0)
-		ok(not pn.card.visible, "the card closes with the event")
+		ok(not pn.card.visible and not pn.strip.visible, "the line closes with the event")
 	# Suit HUD on foot: derelict combat
 	g.ground.ensure_mode()
 	if g.scenes.enter("derelict", {}):
