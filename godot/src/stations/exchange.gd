@@ -549,7 +549,7 @@ func build_floor(f: int):
 			elif depth.channel(f, x, y):
 				add_static("vx_int_dp_channel" + ("_v2" if x % 2 == 1 else ""), p, HALL_SLOT, 0.0, HallDepth.CHANNEL_LIFT, ord)
 				continue
-			if kit == "white" and not up and nm in ["vx_int_floor_dark", "vx_int_floor_line"]:
+			if kit == "white" and nm in ["vx_int_floor_dark", "vx_int_floor_line"]:
 				nm = "vx_int_dp_isle"      # the white plates glare under these lamps: a stone promenade instead
 			add_static(Vary.tile(nm, x, y, f), p, HALL_SLOT, 0.0 if nm != "vx_int_floor_hazard" else PI, lz, ord)
 	# ---- back wall: windows onto space behind the mezzanine shops
