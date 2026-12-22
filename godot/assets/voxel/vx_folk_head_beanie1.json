@@ -4,12 +4,12 @@
  "w": 34,
  "h": 30,
  "pad": 1,
- "depth": 36,
+ "depth": 39,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
  "facing": "+x",
  "fine": 0.25,
  "true_shade": true,
- "base": 50
+ "base": 47
 }

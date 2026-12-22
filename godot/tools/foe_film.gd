@@ -66,6 +66,7 @@ func board():
 	var m: Dictionary = g.ground.make_offer(false)
 	m.merge({"type": "clear", "foe": "husk", "tier": 3, "seed": 4242, "wi": int(g.S.current)}, true)
 	m.erase("mtwist")
+	m.erase("dil")
 	g.ground.st().active = m
 	g.ground.board()
 
