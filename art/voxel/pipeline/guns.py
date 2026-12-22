@@ -41,6 +41,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np  # noqa: E402
 
 import figure as F  # noqa: E402
+import gun_houses  # noqa: E402
 import kit_rough as KR  # noqa: E402
 import voxlib as V  # noqa: E402
 
@@ -475,6 +476,7 @@ GUNS = {
     "smg": g_smg, "rifle": g_rifle, "shotgun": g_shotgun, "dmr": g_dmr, "lmg": g_lmg, "launcher": g_launcher,
     "energy": g_energy, "caromel": g_caromel, "arc9": g_arc9, "scatterhawk": g_scatterhawk, "leech": g_leech,
 }
+GUNS.update({_k: (lambda f=_f: f(draw)) for _k, _f in gun_houses.HOUSES.items()})
 
 
 # ------------------------------------------------------------ placement

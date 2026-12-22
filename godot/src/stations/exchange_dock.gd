@@ -147,9 +147,10 @@ func can_buy() -> bool:
 	return shop_anywhere or (inside() and not in_hangar())
 
 func zone_name(zone: String) -> String:
-	for z in preload("res://src/stations/shop_items.gd").ZONES:
-		if z.id == zone:
-			return str(z.name).capitalize()
+	var Items := preload("res://src/stations/shop_items.gd")
+	var z: int = Items.zone_index(zone)
+	if z >= 0:
+		return str(Items.title(g, z)[0]).capitalize()
 	return "the exchange"
 
 ## Buyer's guide for away from the exchange: up to 6 recommendations, best

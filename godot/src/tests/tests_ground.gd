@@ -18,7 +18,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_weather_cycle, test_storm_sight, test_hand_tools, test_mech_landing, test_mech_walk, test_machine_models, test_foe_looks, test_act_models, test_gun_feel]
+	return [test_weather_cycle, test_storm_sight, test_hand_tools, test_mech_landing, test_mech_walk, test_machine_models, test_foe_looks, test_act_models, test_gun_feel, test_foe_tactics]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -332,7 +332,7 @@ func test_gun_feel():
 	for crew in FoeLook.LOOKS:
 		for look in FoeLook.LOOKS[crew]:
 			var k := str(FoeLook.LOOKS[crew][look])
-			ok(k == "" or feel.FOE_SFX.has(k), "%s %s: its gun has a report" % [crew, look])
+			ok(k == "" or feel.FOE_SFX.has(feel.kin(k)), "%s %s: its gun has a report" % [crew, look])
 	var W: Dictionary = Personal.WEAPONS
 	ok(feel.weight(W.shotgun) > feel.weight(W.rifle) and feel.weight(W.rifle) > feel.weight(W.pistol), "heavier guns kick harder")
 	# a shot kicks and shoves the view back
@@ -368,6 +368,79 @@ func test_gun_feel():
 	room.hurt_enemy(e, 9999.0, e.p - Vector2(100, 0))
 	ok(e.dead and str(feel.marks[0].k) == "kill", "a kill has its own marker")
 	ok(feel.slow(0.1) == 0.1, "the clock never holds in the tests")
+	room.leave()
+
+## Soldiers fight as a crew (foe_tactics.gd): bursts, reloads, one keeping
+## you down, falling back hurt, ducking from your fire.
+func test_foe_tactics():
+	var gr = g.ground
+	gr.st().active = {}
+	var m: Dictionary = gr.make_offer(false)
+	m.merge({"type": "clear", "foe": "guard", "tier": 3, "seed": 77, "wi": int(g.S.current)}, true)
+	gr.st().active = m
+	ok(gr.board(), "board a site")
+	var room = g.scenes.mode_node
+	var tac = room.tactics
+	for crew in FoeLook.LOOKS:
+		for look in FoeLook.LOOKS[crew]:
+			var k := str(FoeLook.LOOKS[crew][look])
+			ok(k == "" or room.feel.kin(k) == "dmr" or tac.GUNS.has(room.feel.kin(k)), "%s %s: knows how to fire a %s" % [crew, look, k])
+	room.enemies.clear()
+	room.covers.clear()
+	room.t = 20.0
+	var c: Vector2 = room.room_centre(room.start_room)
+	room.player.p = room.clear_spot(c)
+	room.player.hp = 1.0e6
+	var e: Dictionary = room.spawn_enemy(c + Vector2(70, 0), room.start_room, "")
+	e.n = 0
+	e.state = "fight"
+	ok(room.sees(e), "they see you")
+	ok(room.feel.kin(room.feel.foe_gun(e)) == "rifle", "a trooper with a rifle")
+	# same rounds a second as before, but in bursts, with reloads between
+	var n := 0
+	var pause := 0.0
+	var loads := 0
+	var was := false
+	var secs := 60
+	for i in range(secs * 60):
+		room.t += 1.0 / 60.0
+		e.p = c + Vector2(70, 0)
+		room.bullets.clear()
+		room.step_enemy(e, 1.0 / 60.0)
+		n += room.bullets.size()
+		var now: bool = float(e.get("load", 0.0)) > 0.0
+		loads += int(now and not was)
+		was = now
+		pause = maxf(pause, float(e.cool))
+	var want := float(e.rate) / 1.1 * secs
+	ok(n > want * 0.75 and n < want * 1.2, "about as many rounds a minute as one at a time (%d, %d)" % [n, int(want)])
+	ok(loads >= 2 and pause > 1.0, "in bursts, with reloads between")
+	# badly hurt: falls back, once
+	e.hp = float(e.max_hp) * 0.3
+	e.load = 0.0
+	tac.act(e, room.target_of(e), 58.0, 1.0 / 60.0)
+	ok(float(e.back) > 0.0 and (e.to as Vector2).distance_to(room.player.p) > e.p.distance_to(room.player.p), "badly hurt, they fall back (%s, %s)" % [str(e.get("back")), str(e.to - e.p)])
+	e.back = 0.0
+	tac.act(e, room.target_of(e), 58.0, 1.0 / 60.0)
+	ok(float(e.back) == 0.0, "but only once")
+	# keeping you down takes a mate, and not on easy sites
+	e.seen_t = room.t
+	e.seen_p = room.player.p
+	ok(not tac._may_pin(e), "nobody pins you alone")
+	var o: Dictionary = room.spawn_enemy(c + Vector2(60, 30), room.start_room, "")
+	o.state = "fight"
+	ok(tac._may_pin(e), "with a mate they keep you down")
+	m.tier = 1
+	room.mission.tier = 1
+	ok(room.tier_n() > 1 or not tac._may_pin(e), "easy sites don't")
+	# your rounds beside someone in cover
+	room.covers.append(Rect2(e.p - Vector2(16, 6), Vector2(8, 12)))
+	ok(room.cover_mult(e.p, room.player.p) < 1.0, "in cover")
+	tac.scare(room.player.p + Vector2(0, 14), e.p + Vector2(0, 14))
+	ok(float(e.get("scared", 0.0)) > 0.0, "a near miss keeps his head down")
+	e.scared = 0.0
+	tac.scare(room.player.p + Vector2(0, 14), e.p + Vector2(0, 14))
+	ok(float(e.scared) == 0.0, "but not again at once")
 	room.leave()
 
 ## Every action pose has its models for each torso and pair of legs, every foe

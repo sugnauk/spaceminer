@@ -195,7 +195,7 @@ static func _guns(room, z: int, stock: Array):
 		var p := till + Vector2(float(BAYS[i]) * V, 0)
 		room.add_display(p, sides[i], z, "counter", COUNTER_BED, 0.0, false, Vector2.ZERO)
 	# the dearest big guns in vitrines, the rest in the rack
-	var n_case := clampi(bigs.size() - 3, 1 if bigs.size() >= 2 else 0, 3)
+	var n_case := clampi(bigs.size() - 2, 1 if bigs.size() >= 2 else 0, 3)
 	var in_rack: Array = bigs.slice(0, bigs.size() - n_case)
 	var in_case: Array = bigs.slice(bigs.size() - n_case)
 	for i in range(in_rack.size()):

@@ -61,6 +61,9 @@ const Energy := preload("res://src/art/energy.gd")
 const Boosts := preload("res://src/onfoot/boosts.gd")
 const Acts := preload("res://src/onfoot/acts.gd")
 const GunFeel := preload("res://src/onfoot/gun_feel.gd")
+const FoeTactics := preload("res://src/onfoot/foe_tactics.gd")
+const GunTricks := preload("res://src/onfoot/gun_tricks.gd")
+const GunData := preload("res://src/onfoot/gun_data.gd")
 const CargoFx := preload("res://src/art/cargo_fx.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
 const SiteFinale := preload("res://src/stations/site_finale.gd")
@@ -86,6 +89,9 @@ const STANCE_T := 2.0            # v0.83.1 the weapon stays up this long after a
 const OUT_T := 6.0               # and in your hands, muzzle down, this long after that
 const FIGHT_R := 460.0           # a hostile this close who has seen you keeps it up
 const STANCE_TURN := 22.0        # turn rate towards your aim with the weapon up
+## Guns you find on each side's people and in their crates.
+const LOOT_GUNS := {"bandit": ["pistol", "smg", "shotgun", "gravedigger", "whisper", "shroud"], "rust": ["shotgun", "stubhorn", "rivetdog", "rifle"],
+	"guard": ["oathkeeper", "rampart", "smg", "rifle"]}
 const GUN_H := 21.0             # muzzle height (wu)
 const SHIELD_DELAY := 3.0
 const SHIELD_RATE := 18.0
@@ -244,6 +250,8 @@ var prompt := ""
 var near = null                 # {kind, ...}
 var acts = Acts.new(self)      # what people are doing, as voxel models (acts.gd)
 var feel = GunFeel.new(self)   # kick, hits, near misses and their sounds (gun_feel.gd)
+var tactics = FoeTactics.new(self)   # how soldiers fight together (foe_tactics.gd)
+var tricks = GunTricks.new(self)   # what each gun of yours can do (gun_tricks.gd)
 var hurt_flash := 0.0
 var suit                          # the Suit HUD (src/ui/suit_hud.gd)
 var suit_t := 1.0
@@ -255,6 +263,7 @@ var smokes: Array = []            # smoke clouds (boosts.gd): {p, t, a}
 var pulses: Array = []            # shock bursts and shield cells going off: {p, t, r, kind}
 const PULSE_T := 0.55
 const SHOCK_COL := Color(0.35, 0.72, 1.0, 1.0)
+const HEX_COL := Color("#9a4dff")
 var blasts: Array = []            # explosion flashes: {p, t, r}
 var shake := 0.0
 var melee_cd := 0.0
@@ -887,6 +896,8 @@ func _process(dt: float):
 	step_mission(dt)
 	acts.step(dt)
 	feel.step(dt)
+	tactics.step(dt)
+	tricks.step(dt)
 	SiteTwist.step(self, dt)
 	SiteBeam.step(self, dt)
 	SitePower.step(self, dt)
@@ -1221,11 +1232,11 @@ func roll():
 ## when the reload ends, a part-used magazine kept for the next one. With
 ## nothing left the gun runs dry.
 func reload():
-	if float(player.reload) > 0.0 or int(player.ammo) >= int(stats().mag):
+	if float(player.reload) > 0.0 or int(player.ammo) >= int(stats().mag) or stats().has("regrow"):
 		return
 	var gk := str(g.personal.gun().get("key", ""))
 	var lo = g.get("loadout")
-	if lo != null and lo.reserve(gk, int(stats().mag)) <= 0:
+	if lo != null and lo.reserve(gk, spare_size()) <= 0:
 		if t - float(player.get("dry_warn", -9.0)) > 2.0:
 			player.dry_warn = t
 			g.notify("Out of magazines for the %s: swap guns, loot spares or restock at your ship" % g.personal.gun_name(g.personal.gun()), Color("#ffb347"))
@@ -1240,9 +1251,14 @@ func finish_reload():
 	if lo == null:
 		player.ammo = mag
 		return
-	player.ammo = int(player.ammo) + lo.draw_rounds(str(g.personal.gun().get("key", "")), mag - int(player.ammo), mag)
+	player.ammo = int(player.ammo) + lo.draw_rounds(str(g.personal.gun().get("key", "")), mag - int(player.ammo), spare_size())
 
 ## Spare magazines for the gun in your hands (a part-used one counts).
+## Rounds in a spare magazine: a one-shot gun's holds more than the gun does.
+func spare_size() -> int:
+	var gs := stats()
+	return int(gs.get("case", gs.mag))
+
 func spare_mags() -> int:
 	var lo = g.get("loadout")
 	if lo == null:
@@ -1274,6 +1290,7 @@ func swapped():
 	player.bloom = 0.0
 	player.spin = 0.0
 	player.burst_left = 0
+	tricks.swapped()
 	g.audio.play("equip", Vector2.ZERO, -10.0)
 
 ## Per-frame gun state: the rest of a burst, the LMG's spin winding down
@@ -1300,8 +1317,9 @@ func step_gun(gs: Dictionary, dt: float):
 ## rounds burst_gap apart then waits; the LMG spins up from rate0 to rate
 ## over spin_t of held fire; a charge gun's capacitor fills between shots.
 func fire() -> bool:
+	var may: bool = tricks.pull(stats())
 	player.pull_t = t
-	if float(player.cool) > 0.0 or float(player.reload) > 0.0 or int(player.get("burst_left", 0)) > 0:
+	if float(player.cool) > 0.0 or float(player.reload) > 0.0 or int(player.get("burst_left", 0)) > 0 or not may:
 		return false
 	var gs := stats()
 	if int(player.ammo) <= 0:
@@ -1316,7 +1334,7 @@ func fire() -> bool:
 		"spin":
 			player.spin = minf(1.0, float(player.get("spin", 0.0)) + 1.0 / maxf(1.0, rate) / float(gs.get("spin_t", 1.0)) * 2.0)
 			rate = lerpf(float(gs.get("rate0", rate * 0.3)), rate, float(player.spin))
-	player.cool = 1.0 / rate
+	player.cool = 1.0 / tricks.rate(gs, rate)
 	shoot(gs)
 	return true
 
@@ -1325,6 +1343,7 @@ func fire() -> bool:
 func shoot(gs: Dictionary):
 	if int(player.ammo) <= 0:
 		return
+	tricks.ready(gs)
 	player.ammo = int(player.ammo) - 1
 	var spread: float = float(gs.spread) * (1.0 + float(player.get("bloom", 0.0))) * (0.4 if player.aim else 1.0)
 	player.bloom = minf(1.8, float(player.get("bloom", 0.0)) + float(gs.get("kick", 0.1)))
@@ -1350,7 +1369,7 @@ func shoot(gs: Dictionary):
 		var life := float(gs.range) / sp * (rng.randf_range(0.7, 1.0) if shot == "pellet" else 1.0)
 		var b := {"p": muzzle, "o": muzzle, "v": Vector2.from_angle(a) * sp, "dmg": dmg, "player": true,
 			"life": life, "life0": life, "col": col, "shot": shot}
-		if shot == "grenade":
+		if shot == "grenade" or gs.get("nade", false):
 			# lobbed: it lands at the cursor (or its range) and bursts there
 			var to: Vector2 = mouse_room() if bot == null and not g.smoke and g.controls.device != "pad" and not g.touch else player.p + aim * float(gs.range)
 			var dist := clampf(muzzle.distance_to(to), 60.0, float(gs.range))
@@ -1364,7 +1383,9 @@ func shoot(gs: Dictionary):
 		if gs.has("burst"):
 			b.burst = float(gs.burst)
 			b.frags = int(gs.get("frags", 6))
+		tricks.arm(b, gs)
 		bullets.append(b)
+	tricks.after(gs)
 	flashes.append({"p": muzzle, "a": aim.angle(), "t": 0.07, "t0": 0.07, "size": float(gs.get("flash", 6.0)) * (1.0 + charged * 0.5 if gs.has("charge") else 1.0), "col": col, "shot": shot})
 	var cs := str(gs.get("casing", ""))
 	if cs != "" and casings.size() < 60:
@@ -1376,7 +1397,7 @@ func shoot(gs: Dictionary):
 	g.audio.play(str(gs.get("sfx", "pulse")) if g.audio.streams.has(str(gs.get("sfx", ""))) else "pulse", Vector2.ZERO, -6.0)
 	if str(gs.get("fire", "")) == "pump":
 		player.pump_t = t + 0.35        # racking the slide half a beat after the shot
-	alert_near(player.p, hear_r())
+	alert_near(player.p, hear_r() * tricks.noise(gs))
 	if int(player.ammo) <= 0:
 		reload()
 
@@ -1609,7 +1630,7 @@ func hurt_player(dmg: float, from: Vector2, air := false):
 		return
 	if g.get("devmode") != null and g.devmode.god():
 		return                     # developer mode god mode
-	dmg *= (1.0 if air else cover_mult(player.p, from)) * (1.0 - g.personal.damage_cut())
+	dmg *= (1.0 if air else cover_mult(player.p, from)) * (1.0 - g.personal.damage_cut()) * tricks.guard()
 	player.since_hit = 0.0
 	var sh: float = minf(float(player.shield), dmg)
 	if sh > 0.0:
@@ -1654,7 +1675,7 @@ func see_r() -> float:
 	return SEE_R * float(dark.get("sight", 1.0))     # your suit light off in the dark (site_dark.gd)
 
 func sees(e: Dictionary) -> bool:
-	return e.p.distance_to(player.p) < see_r() and los(e.p, player.p) and not smoked(e.p, player.p)
+	return not tricks.hidden() and e.p.distance_to(player.p) < see_r() and los(e.p, player.p) and not smoked(e.p, player.p)
 
 ## Who a guard goes for: the closest of you and your standing crew that it
 ## can see ({} = nobody in sight). {"p", "ally" (the crew dict, or null)}.
@@ -1754,7 +1775,12 @@ func step_enemy(e: Dictionary, dt: float):
 			e.lunge = LUNGE.t
 		if float(e.lunge) > 0.0:
 			sp *= float(LUNGE.k)
-		chase(e, tp, sp, dt, see)      # out of sight, wave hunters walk the corridors to you
+		var go := tp
+		if see and d.length() > 90.0:
+			go = tp - d.normalized().rotated(0.55 * float(int(e.get("n", 0)) % 3 - 1)) * 60.0      # a pack comes at you from more than one side
+			if not los(e.p, go) or blocked(go, 6.0):
+				go = tp
+		chase(e, go, sp, dt, see)      # out of sight, wave hunters walk the corridors to you
 		if role == "heavy" and see:
 			e.face = turn_slow(float(e.face), d.angle(), dt)
 		if d.length() < float(e.get("range", foe.range)) + 6.0 and float(e.cool) <= 0.0:
@@ -1775,38 +1801,7 @@ func step_enemy(e: Dictionary, dt: float):
 		"sniper":
 			step_sniper(e, tg, dt)
 			return
-	e.flank = float(e.flank) - dt
-	if role == "heavy":
-		# push straight at you behind the shield
-		if see:
-			e.to = tp - d.normalized() * 100.0 if d.length() > 110.0 else e.p
-	elif float(e.flank) <= 0.0 or e.to.distance_to(e.p) < 4.0 and not see:
-		# pick a spot: behind cover from you, or a flank now and then
-		e.flank = rng.randf_range(5.0, 9.0)
-		e.to = flank_spot(e) if rng.randf() < 0.35 else cover_spot(e)
-	var aimed := role != "heavy" or absf(angle_difference(float(e.face), d.angle())) < 0.5
-	if see and float(e.cool) <= 0.0 and d.length() < float(e.get("range", foe.range)) and aimed:
-		e.cool = 1.0 / float(e.get("rate", foe.rate)) * rng.randf_range(0.8, 1.4)
-		if role != "heavy":
-			e.face = d.angle()
-		var a := d.angle() + rng.randf_range(-float(td().spread), float(td().spread))
-		var bl := {"p": e.p + Vector2.from_angle(a) * 12.0, "v": Vector2.from_angle(a) * BULLET_SPEED * 0.6, "dmg": float(e.dmg), "player": false,
-			"life": float(e.get("range", foe.range)) / (BULLET_SPEED * 0.6), "col": Color("#ff5a3a")}
-		if not twist.get("rivals", []).is_empty():
-			bl.rv = bool(e.get("rival", false))     # it can hit the other side (site_twist.gd)
-			bl.from = e.p
-		bullets.append(bl)
-		feel.other_shot(e, a, feel.foe_gun(e), bl.col)
-		maybe_foe_nade(e, tp)
-	elif not see and e.get("hunt", false):
-		e.to = player.p      # wave attackers hunt you down the corridors
-	elif not see and e.has("goal"):
-		e.to = e.goal if e.p.distance_to(e.goal) > 40.0 else player.p     # a rival crew heads for the prize
-	elif not see:
-		e.to = player.p if e.to.distance_to(e.p) < 6.0 else e.to
-	chase(e, e.to, sp, dt, see)
-	if see:
-		e.face = turn_slow(float(e.face), d.angle(), dt) if role == "heavy" else d.angle()
+	tactics.act(e, tg, sp, dt)
 
 ## A heavy behind its shield swings round slowly.
 func turn_slow(face: float, to: float, dt: float) -> float:
@@ -1888,6 +1883,7 @@ func maybe_foe_nade(e: Dictionary, tp: Vector2):
 	if dist < 110.0 or dist > 260.0 or cover_mult(player.p, e.p) >= 1.0 or rng.randf() > 0.25:
 		return
 	foe_nade_t = t
+	tactics.shout(e, "nade")
 	throw_nade(e.p, tp + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.0, 26.0), false)
 
 # ------------------------------------------------------------- hired crew
@@ -1926,7 +1922,7 @@ func ally_target(p: Vector2) -> Dictionary:
 	for e in enemies:
 		if e.dead or e.get("surrendered", false):
 			continue
-		var d: float = e.p.distance_to(p)
+		var d: float = e.p.distance_to(p) * (0.3 if float(e.get("marked", 0.0)) > 0.0 else 1.0)      # one you marked goes first
 		if d < bd and los(p, e.p):
 			bd = d
 			best = e
@@ -2007,6 +2003,7 @@ func chase(e: Dictionary, to: Vector2, sp: float, dt: float, see := false):
 ## Walk like a person: ease into the stride, slow down to stop and
 ## turn smoothly instead of snapping to face where you're going.
 func walk_to(e: Dictionary, to: Vector2, sp: float, dt: float):
+	sp *= tricks.pace(e)
 	var d: Vector2 = to - e.p
 	var v: Vector2 = e.get("v", Vector2.ZERO)
 	var dl := d.length()
@@ -2016,7 +2013,8 @@ func walk_to(e: Dictionary, to: Vector2, sp: float, dt: float):
 	if v.length() < 2.0:
 		return
 	var np := move(e.p, v * dt, 6.0)
-	if want != Vector2.ZERO and np.distance_to(e.p) < sp * dt * 0.3:
+	# up against something (not just setting off): try another way
+	if want != Vector2.ZERO and v.length() > sp * 0.5 and np.distance_to(e.p) < sp * dt * 0.3:
 		e.to = e.p + Vector2.from_angle(rng.randf() * TAU) * 40.0
 	e.walk = float(e.walk) + np.distance_to(e.p)
 	e.face = turn(float(e.face), v.angle(), dt)
@@ -2072,7 +2070,7 @@ func cover_spot(e: Dictionary) -> Vector2:
 		if dd < bd:
 			var away: Vector2 = (cc - player.p).normalized()
 			var spot: Vector2 = cc + away * (maxf(c.size.x, c.size.y) * 0.5 + 12.0)
-			if not blocked(spot, 6.0):
+			if not blocked(spot, 6.0) and not tactics.taken(e, spot):
 				bd = dd
 				best = spot
 	return best
@@ -2118,9 +2116,11 @@ func hurt_enemy(e: Dictionary, dmg: float, from: Vector2, blast := false, mine :
 	if e.state == "patrol":
 		e.state = "fight"
 	feel.hit(e, from, taken, taken < full * 0.6 and float(e.hp) > 0.0, blast, mine)
-	if float(e.hp) <= 0.0:
+	if float(e.hp) <= 0.0 and not e.dead:
 		e.dead = true
 		acts.fell(e, from, taken)
+		tricks.killed(e, mine)
+		tactics.lost(e)
 		g.audio.play("break", Vector2.ZERO)
 		if e.get("captain", false):
 			captain_down(e)
@@ -2135,10 +2135,24 @@ func hurt_enemy(e: Dictionary, dmg: float, from: Vector2, blast := false, mine :
 		if not its.is_empty():
 			drops.append({"p": e.p, "items": its, "kind": "body", "name": ("%s's body" % str(e.name)) if e.boss else (str(ROLES[e.role].name) if ROLES.has(str(e.get("role", ""))) else str(foe.name).trim_suffix("s"))})
 
+## Turn a round back off the wall it is about to hit.
+func ricochet(b: Dictionary, dt: float):
+	b.bounce = int(b.bounce) - 1
+	var v: Vector2 = b.v
+	if not los(b.p, b.p + Vector2(v.x * dt, 0)):
+		v.x = -v.x
+	if not los(b.p, b.p + Vector2(0, v.y * dt)):
+		v.y = -v.y
+	b.v = -v if v == b.v else v
+	sparks.append({"p": b.p, "t": 0.15, "col": b.col})
+	tricks.bounced(b)
+
 func step_bullets(dt: float):
 	step_gun_fx(dt)
 	var frags: Array = []
 	for b in bullets:
+		if b.has("trick"):
+			tricks.steer(b, dt)
 		var np: Vector2 = b.p + b.v * dt
 		b.life = float(b.life) - dt
 		# launcher rounds: burst where they land, on a wall or on a body
@@ -2149,8 +2163,13 @@ func step_bullets(dt: float):
 					hit_body = true
 					break
 			hit_body = hit_body or wild_hit(b.p, np)
+			if not hit_body and float(b.life) > 0.0 and int(b.get("bounce", 0)) > 0 and not los(b.p, np):
+				ricochet(b, dt)
+				continue
 			if float(b.life) <= 0.0 or hit_body or not los(b.p, np):
-				explode(b.p if not los(b.p, np) else np, true, float(b.blast), float(b.dmg))
+				var at: Vector2 = b.p if not los(b.p, np) else np
+				explode(at, true, float(b.blast), float(b.dmg))
+				tricks.burst(b, at)
 				b.life = -1.0
 				continue
 			b.p = np
@@ -2165,17 +2184,10 @@ func step_bullets(dt: float):
 				sparks.append({"p": b.p, "t": 0.2, "col": b.col})
 				b.life = -1.0
 				continue
-		if not los(b.p, np):
+		if not los(b.p, np) and not (b.has("trick") and tricks.through(b, b.p, np)):
 			# ricochet rounds (Caromel) bounce off the wall instead
 			if int(b.get("bounce", 0)) > 0:
-				b.bounce = int(b.bounce) - 1
-				var v: Vector2 = b.v
-				if not los(b.p, b.p + Vector2(v.x * dt, 0)):
-					v.x = -v.x
-				if not los(b.p, b.p + Vector2(0, v.y * dt)):
-					v.y = -v.y
-				b.v = -v if v == b.v else v
-				sparks.append({"p": b.p, "t": 0.15, "col": b.col})
+				ricochet(b, dt)
 				continue
 			b.life = -1.0
 			sparks.append({"p": b.p, "t": 0.2, "col": b.col})
@@ -2186,7 +2198,7 @@ func step_bullets(dt: float):
 			for ei in range(enemies.size()):
 				var e: Dictionary = enemies[ei]
 				if not e.dead and not (b.get("hits", []) as Array).has(ei) and Geometry2D.get_closest_point_to_segment(e.p, b.p, np).distance_to(e.p) < 10.0:
-					hurt_enemy(e, float(b.dmg), b.get("from", player.p), false, not b.has("from"))
+					hurt_enemy(e, float(b.dmg) * tricks.hit(b, e), b.get("from", player.p), false, not b.has("from"))
 					# shotgun pellets and heavy slugs shove the target back
 					if float(b.get("knock", 0.0)) > 0.0 and not e.dead and not flies(e):
 						e.p = move(e.p, (b.v as Vector2).normalized() * float(b.knock), 7.0)
@@ -2204,6 +2216,7 @@ func step_bullets(dt: float):
 						b.life = -1.0
 					break
 			if float(b.life) > 0.0:
+				tactics.scare(b.p, np)
 				wild_shot(b, np)
 		else:
 			if b.has("rv"):
@@ -2233,6 +2246,8 @@ func step_bullets(dt: float):
 	for b in bullets:
 		if float(b.life) <= 0.0 and str(b.get("shot", "")) == "beam":
 			trails.append({"a": b.o, "b": b.p, "t": 0.3, "col": b.col})
+		if float(b.life) <= 0.0 and b.has("trick"):
+			tricks.landed(b)
 	bullets = bullets.filter(func(b): return float(b.life) > 0.0)
 
 ## Flashes fade, casings tumble out, bounce once and settle, beam trails
@@ -2810,7 +2825,7 @@ func crate_loot(c: Dictionary) -> Array:
 	if rng.randf() < 0.3:
 		its.append({"k": "grenade", "n": 1})
 	if rng.randf() < 0.35 or c.rare:
-		var keys := ["pistol", "smg", "rifle", "shotgun"]
+		var keys: Array = LOOT_GUNS.get(str(mission.foe), ["pistol", "smg", "rifle", "shotgun"])
 		var rar := roll_rarity(2 if c.rare else 0)
 		var k: String = "energy" if rar >= 2 and rng.randf() < 0.4 else keys[rng.randi() % keys.size()]
 		its.append({"k": "gun:%s:%d" % [k, rar], "n": 1})
@@ -2834,9 +2849,10 @@ func crate_loot(c: Dictionary) -> Array:
 ## most often).
 func loot_mag_gun() -> String:
 	var lo = g.get("loadout")
-	var keys: Array = lo.carried_keys() if lo != null else []
-	if keys.is_empty() or rng.randf() < 0.6:
-		return str(g.personal.gun().get("key", "pistol"))
+	var keys: Array = lo.mag_keys() if lo != null else []
+	var mine := str(g.personal.gun().get("key", "pistol"))
+	if keys.is_empty() or rng.randf() < 0.6 and keys.has(mine):
+		return mine if keys.has(mine) else "pistol"
 	return str(keys[rng.randi() % keys.size()])
 
 ## A downed enemy's gear: often their gun, sometimes a suit piece, gang
@@ -2845,9 +2861,8 @@ func body_loot(e: Dictionary) -> Array:
 	var tier := tier_n()
 	var fk := str(mission.foe)
 	var its: Array = []
-	var guns := {"bandit": ["pistol", "smg", "shotgun"], "rust": ["shotgun", "rifle", "pistol"], "guard": ["rifle", "smg", "pistol"]}
-	if guns.has(fk) and (rng.randf() < 0.45 or e.boss):
-		var gl: Array = guns[fk]
+	if LOOT_GUNS.has(fk) and (rng.randf() < 0.45 or e.boss):
+		var gl: Array = LOOT_GUNS[fk]
 		its.append({"k": "gun:%s:%d" % [gl[rng.randi() % gl.size()], roll_rarity(1 if e.boss else 0)], "n": 1})
 	if rng.randf() < (0.6 if e.boss else 0.2):
 		var pc := roll_piece(false)
@@ -3772,11 +3787,7 @@ func draw_room(v):
 	var nb := 0
 	for b in bullets:
 		if b.get("nade", false):
-			var k: float = 1.0 - float(b.life) / maxf(0.01, float(b.life0))
-			var z := GUN_H * (1.0 - k) + sin(k * PI) * 34.0
-			v.put("vx_foot_grenade", b.p, t * 14.0, 1.0, Color(0, 0, 0, 1), ground_lift(b.p) + z, b.p.y + 0.2)
-			v.add_light(b.p, ground_lift(b.p) + z, 26.0, b.col, 0.6)
-			continue
+			continue                           # lobbed ones light themselves (gun_tricks.gd)
 		if nb < 10 and visible_at(b.p, 20.0):
 			v.add_light(b.p, GUN_H, 40.0, b.col, 0.8)
 			nb += 1
@@ -3857,15 +3868,17 @@ func draw_boosts(v):
 			continue
 		var u := float(q.t) / PULSE_T
 		var z := ground_lift(q.p) + 12.0
+		var hexed: bool = str(q.kind) == "hex"       # a cursed death (gun_tricks.gd)
+		var col: Color = v.energy(HEX_COL if hexed else SHOCK_COL, 0.15)
 		if str(q.kind) == "cell":
-			Energy.shell(v, player.p, 16.0 + 6.0 * u, v.energy(SHOCK_COL, 0.15), t, z, player.p.y + 8.0)
+			Energy.shell(v, player.p, 16.0 + 6.0 * u, col, t, z, player.p.y + 8.0)
 		else:
-			Energy.orb(v, q.p, 16.0 * (1.0 - u), v.energy(SHOCK_COL, 0.15), t, z, q.p.y + 8.0)
+			Energy.orb(v, q.p, 16.0 * (1.0 - u), col, t, z, q.p.y + 8.0)
 			for i in range(8):
 				var a := i * TAU / 8.0 + float(int(t * 16.0)) * 0.9
 				var b: Vector2 = q.p + Vector2.from_angle(a) * float(q.r) * minf(1.0, 0.35 + u * 1.6)
-				Energy.bolt(v, q.p, b, v.energy(SHOCK_COL, 0.15), i * 13 + int(t * 16.0), 0.5, z, 0.0, b.y + 8.0, ground_lift(b) + 3.0)
-		v.add_light(q.p, z + 10.0, float(q.r) * 2.4, Color(0.4, 0.75, 1.0), 2.4 * (1.0 - u))
+				Energy.bolt(v, q.p, b, col, i * 13 + int(t * 16.0), 0.5, z, 0.0, b.y + 8.0, ground_lift(b) + 3.0)
+		v.add_light(q.p, z + 10.0, float(q.r) * 2.4, Color(0.6, 0.35, 1.0) if hexed else Color(0.4, 0.75, 1.0), 2.4 * (1.0 - u))
 	for e in enemies:
 		if not e.dead and float(e.get("shocked", 0.0)) > 0.0 and visible_at(e.p, 30.0):
 			var z2 := ground_lift(e.p)
@@ -3947,6 +3960,13 @@ func ammo_load() -> float:
 		return 1.0 - clampf(float(player.reload) / maxf(0.1, float(s.reload)), 0.0, 1.0)
 	return float(player.ammo) / maxf(1.0, float(s.mag))
 
+## Rounds in the gun and what is left to feed it.
+func ammo_text() -> String:
+	var gs: Dictionary = stats()
+	var n := spare_mags()
+	var tail := "REGROWS" if gs.has("regrow") else "%d MAG%s" % [n, "" if n == 1 else "S"]
+	return "%d / %d  ·  %s" % [int(player.ammo), int(gs.mag), tail]
+
 func hud_hints() -> Array:
 	return [[g.controls.label("reload"), "Reload"], [g.controls.label("ads"), "Aim"]]
 
@@ -4010,7 +4030,7 @@ func feed_suit():
 	obj.append_array(SiteFinale.hud(self))
 	suit.set_objective(hdr, obj)
 	var gd: Dictionary = g.personal.gun()
-	var ammo := "RELOADING" if float(player.reload) > 0.0 else "%d / %d  ·  %d MAG%s" % [int(player.ammo), int(stats().mag), spare_mags(), "" if spare_mags() == 1 else "S"]
+	var ammo := "RELOADING" if float(player.reload) > 0.0 else ammo_text()
 	if g.get("loadout") != null:
 		var lo = g.loadout
 		var inv_line: String = g.controls.fill("Inventory %d / %d slots  ·  {win_inventory} open" % [lo.used(), lo.capacity()]) + ("  ·  robots hauling %d" % hauling() if hauling() > 0 else "")
@@ -4069,6 +4089,7 @@ func draw_hud():
 	var m := get_viewport().get_mouse_position()
 	hud.draw_arc(m, 8.0, 0.0, TAU, 20, Color(1, 1, 1, 0.8), 1.5)
 	feel.draw_hud(hud, m)
+	tactics.draw_hud(hud)
 	if hurt_flash > 0.0:
 		hud.draw_rect(Rect2(Vector2.ZERO, vs), Color(1, 0, 0, 0.18 * hurt_flash))
 

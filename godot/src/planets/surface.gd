@@ -887,6 +887,7 @@ func _stands():
 	if stand_items == null:
 		stand_items = ShopItems.new(g)
 		stand_items.city = true
+		stand_items.outpost = str(site.get("kind", "")) == "outpost"
 	var outpost := str(site.get("kind", "")) == "outpost"
 	var per := {}
 	for sd in map.shop_stands:
@@ -1217,6 +1218,8 @@ func _process(dt: float):
 	step_crew(dt)
 	acts.step(dt)
 	feel.step(dt)
+	tactics.step(dt)
+	tricks.step(dt)
 	Dropships.step(self, dt)
 	NightOps.step(self, dt)
 	for s in sparks:
@@ -2160,7 +2163,7 @@ func feed_suit():
 		lines.append([Weather.forecast(site, float(g.S.get("play_time", 0.0))) if _dev_storm < 0.0 else "%s (held)" % str(Weather.info(str(wx.kind)).name), Color("#ffb347") if float(wx.strength) > 0.0 else Color("#a7e2d6")])
 	suit.set_objective("CONTRACT" if not contract.is_empty() else "SITE", lines)
 	var gd: Dictionary = g.personal.gun()
-	var ammo := "DRIVING" if driving() else "LOCKED" if nofire else ("RELOADING" if float(player.reload) > 0.0 else "%d / %d  ·  %d MAG%s" % [int(player.ammo), int(stats().mag), spare_mags(), "" if spare_mags() == 1 else "S"])
+	var ammo := "DRIVING" if driving() else "LOCKED" if nofire else ("RELOADING" if float(player.reload) > 0.0 else ammo_text())
 	var squad := ""
 	if not allies.is_empty():
 		squad = "SQUAD  %d/%d STANDING" % [allies.size() - downed(), allies.size()]

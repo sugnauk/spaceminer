@@ -109,6 +109,13 @@ const LIMITS := {"collect": [3, 0.05], "break": [4, 0.06], "break_big": [3, 0.1]
 	"hangar_klaxon": [2, 0.5], "hangar_door": [2, 0.5], "hangar_seal": [2, 0.3],
 	"gun_light": [4, 0.03], "gun_smg": [5, 0.03], "gun_rifle": [4, 0.04], "gun_heavy": [2, 0.12], "gun_shotgun": [2, 0.2],
 	"gun_lmg": [5, 0.03], "gun_dmr": [2, 0.2], "gun_thump": [2, 0.2], "gun_plasma": [3, 0.08], "pump": [1, 0.2],
+	# the gun houses' guns (gun_data.gd) and abilities (gun_tricks.gd)
+	"gun_lever": [2, 0.12], "gun_slab": [3, 0.05], "gun_battle": [4, 0.04], "gun_rail": [2, 0.2], "gun_drum": [3, 0.1], "gun_siege": [2, 0.3],
+	"gun_sawn": [2, 0.1], "gun_rivet": [4, 0.04], "gun_flame": [4, 0.09], "gun_saw": [2, 0.1], "gun_spit": [3, 0.06], "gun_needle": [4, 0.04],
+	"gun_bone": [2, 0.12], "gun_grub": [2, 0.2], "gun_maw": [4, 0.04], "gun_royal": [2, 0.1], "gun_king": [3, 0.05], "gun_kings": [1, 0.3],
+	"gun_jade": [4, 0.04], "gun_odds": [2, 0.2], "gun_dragon": [2, 0.2], "gun_hush": [3, 0.05], "gun_patter": [5, 0.03], "gun_hex": [2, 0.08],
+	"gun_bow": [2, 0.1], "gun_night": [2, 0.08], "gun_lucky": [2, 0.05], "gun_catch": [2, 0.05], "gun_clang": [2, 0.08], "gun_mark": [2, 0.1],
+	"gun_nail": [2, 0.08], "gun_pop": [2, 0.06], "gun_gulp": [1, 0.2], "gun_fade": [1, 0.3], "gun_curse": [2, 0.12],
 	"foe_light": [3, 0.05], "foe_smg": [3, 0.05], "foe_rifle": [3, 0.05], "foe_shotgun": [2, 0.1], "foe_dmr": [2, 0.15],
 	"foot_hit": [2, 0.05], "foot_squelch": [2, 0.05], "foot_kill": [2, 0.08], "foot_ward": [2, 0.06], "foot_hurt": [2, 0.09],
 	"foot_wall": [2, 0.07], "foot_ricochet": [1, 0.35], "foot_whizz": [2, 0.09], "mag_out": [1, 0.1], "mag_in": [1, 0.1], "bolt": [1, 0.1], "dry": [1, 0.05],
@@ -139,6 +146,10 @@ func _ready():
 		"hangar_klaxon", "hangar_door", "hangar_seal",
 		# gun overhaul: a report per kind of gun (personal.gd WEAPONS sfx)
 		"gun_light", "gun_smg", "gun_rifle", "gun_heavy", "gun_shotgun", "gun_lmg", "gun_dmr", "gun_thump", "gun_plasma", "pump",
+		"gun_lever", "gun_slab", "gun_battle", "gun_rail", "gun_drum", "gun_siege", "gun_sawn", "gun_rivet", "gun_flame", "gun_saw",
+		"gun_spit", "gun_needle", "gun_bone", "gun_grub", "gun_maw", "gun_royal", "gun_king", "gun_kings", "gun_jade", "gun_odds", "gun_dragon",
+		"gun_hush", "gun_patter", "gun_hex", "gun_bow", "gun_night",
+		"gun_lucky", "gun_catch", "gun_clang", "gun_mark", "gun_nail", "gun_pop", "gun_gulp", "gun_fade", "gun_curse",
 		# on-foot fights (onfoot/gun_feel.gd)
 		"foe_light", "foe_smg", "foe_rifle", "foe_shotgun", "foe_dmr", "foot_hit", "foot_squelch", "foot_kill", "foot_ward", "foot_hurt",
 		"foot_wall", "foot_ricochet", "foot_whizz", "mag_out", "mag_in", "bolt", "dry",

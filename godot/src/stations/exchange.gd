@@ -307,7 +307,7 @@ func shop_z(z: int) -> float:
 
 ## Its name and line on the sign.
 func shop_sign(z: int) -> Array:
-	return [str(Items.ZONES[z].name), str(Items.ZONES[z].sub)]
+	return Items.title(g, z)
 
 ## Floor height without the shops' stages or the terraces.
 func base_z(p: Vector2) -> float:

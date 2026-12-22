@@ -141,82 +141,9 @@ const TROUSERS := {
 	"track": {"name": "Track bottoms", "price": 60, "clothes": true},
 	"slacks": {"name": "Pressed slacks", "price": 140, "clothes": true},
 }
-## Personal weapons (gun overhaul, v0.165). Every gun has its own voxel
-## model (art/voxel/pipeline/guns.py: vx_gun_<key> on its side for shop
-## cards, vx_chr_gun_<key> in your hands, vx_chr_gunback_<key> slung on
-## your back, vx_chr_gunhip_<key> holstered) and its own bullets, firing
-## pattern, flash and sound (stations/derelict.gd fire()).
-##  cls    - "big" (a primary: carried on your back) or "side" (a sidearm:
-##           holstered on your thigh). You carry one sidearm and one big
-##           gun, two with a weapon-mount backpack (suits.gd PACKS guns).
-##  hold   - "rifle" (at the shoulder) or "pistol" (out in both hands)
-##  dmg per shot (per pellet), rate (shots a second; bursts a second for
-##  "burst"), spread (radians), mag, reload (s), range (wu), pellets.
-##  fire   - semi / auto / burst (burst_n shots, burst_gap s apart) /
-##           pump (slow, racks the slide between shots) / spin (rate climbs
-##           from rate0 to rate over spin_t s of held fire) / charge
-##  shot   - how a round looks: tracer, needle, slug, pellet, beam, plasma,
-##           bolt, grenade
-##  speed  - round speed (wu/s); kick: spread bloom per shot (sustained fire
-##           opens the cone up); shake: screen kick per shot; flash: muzzle
-##           flash size; casing: brass / shell / "" (what ejects); sfx
-##  pierce - targets a round passes through; knock: shove on a hit (wu);
-##  blast  - grenade blast radius; slow: move speed while firing
-##  maker, desc: the shop card.
-const WEAPONS := {
-	# sidearms
-	"pistol": {"name": "Kessler P9", "maker": "Kessler Arms", "cls": "side", "hold": "pistol", "price": 300, "dmg": 14.0, "rate": 3.2, "spread": 0.05, "mag": 12, "reload": 1.1, "range": 360.0, "pellets": 1,
-		"fire": "semi", "shot": "tracer", "speed": 950.0, "kick": 0.15, "shake": 0.04, "flash": 5.0, "casing": "brass", "sfx": "gun_light", "col": "#ffd27a",
-		"desc": "Reliable service pistol. Quick to draw, quick to reload."},
-	"revolver": {"name": "Kessler Hammer .50", "maker": "Kessler Arms", "cls": "side", "hold": "pistol", "price": 950, "dmg": 38.0, "rate": 1.5, "spread": 0.03, "mag": 6, "reload": 2.2, "range": 430.0, "pellets": 1,
-		"fire": "semi", "shot": "slug", "speed": 1150.0, "kick": 0.6, "shake": 0.2, "flash": 9.0, "casing": "", "sfx": "gun_heavy", "col": "#fff0c8", "pierce": 1, "knock": 6.0,
-		"desc": "Six heavy slugs that punch through the first body they hit."},
-	"machpistol": {"name": "Optimus Wasp", "maker": "Optimus", "cls": "side", "hold": "pistol", "price": 750, "dmg": 9.0, "rate": 2.6, "spread": 0.09, "mag": 21, "reload": 1.3, "range": 300.0, "pellets": 1,
-		"fire": "burst", "burst_n": 3, "burst_gap": 0.055, "shot": "needle", "speed": 980.0, "kick": 0.22, "shake": 0.05, "flash": 5.0, "casing": "brass", "sfx": "gun_light", "col": "#ffcf4a",
-		"desc": "Three-round bursts from a pocket-sized frame."},
-	# big guns
-	"smg": {"name": "Hornet SMG", "maker": "Kessler Arms", "cls": "big", "hold": "rifle", "price": 1400, "dmg": 8.0, "rate": 11.0, "spread": 0.09, "mag": 36, "reload": 1.6, "range": 300.0, "pellets": 1,
-		"fire": "auto", "shot": "needle", "speed": 1000.0, "kick": 0.09, "shake": 0.03, "flash": 5.0, "casing": "brass", "sfx": "gun_smg", "col": "#9fe8ff",
-		"desc": "A hose of fast needles. The cone opens up the longer you hold it."},
-	"rifle": {"name": "Lancer assault rifle", "maker": "Kessler Arms", "cls": "big", "hold": "rifle", "price": 3200, "dmg": 21.0, "rate": 6.0, "spread": 0.03, "mag": 30, "reload": 2.0, "range": 540.0, "pellets": 1,
-		"fire": "auto", "shot": "tracer", "speed": 1100.0, "kick": 0.12, "shake": 0.06, "flash": 7.0, "casing": "brass", "sfx": "gun_rifle", "col": "#ffae4a",
-		"desc": "Steady automatic fire at any range. The all-rounder."},
-	"shotgun": {"name": "Breacher pump shotgun", "maker": "Rustbanner", "cls": "big", "hold": "rifle", "price": 2400, "dmg": 9.0, "rate": 1.1, "spread": 0.3, "mag": 6, "reload": 2.6, "range": 230.0, "pellets": 9,
-		"fire": "pump", "shot": "pellet", "speed": 820.0, "kick": 0.0, "shake": 0.35, "flash": 14.0, "casing": "shell", "sfx": "gun_shotgun", "col": "#ffcf8a", "knock": 9.0,
-		"desc": "A cone of nine pellets that knocks people off their feet up close."},
-	"dmr": {"name": "Corvane Longshot", "maker": "Corvane", "cls": "big", "hold": "rifle", "price": 4200, "dmg": 62.0, "rate": 1.0, "spread": 0.008, "mag": 8, "reload": 2.4, "range": 900.0, "pellets": 1,
-		"fire": "semi", "shot": "beam", "speed": 2600.0, "kick": 0.7, "shake": 0.22, "flash": 10.0, "casing": "brass", "sfx": "gun_dmr", "col": "#bff4ff", "pierce": 1, "laser": true,
-		"desc": "Marksman rifle: one hard shot a second that crosses a room and passes through."},
-	"lmg": {"name": "WarTech Mauler LMG", "maker": "WarTech", "cls": "big", "hold": "rifle", "price": 5400, "dmg": 15.0, "rate": 13.0, "rate0": 4.0, "spin_t": 0.9, "spread": 0.07, "mag": 90, "reload": 3.6, "range": 480.0, "pellets": 1,
-		"fire": "spin", "shot": "tracer", "speed": 1050.0, "kick": 0.035, "shake": 0.07, "flash": 8.0, "casing": "brass", "sfx": "gun_lmg", "col": "#ff8a4a", "slow": 0.7, "heavy": true,
-		"desc": "Spins up into a wall of fire. Slow to move with, slower to reload."},
-	"launcher": {"name": "Optimus Thumper", "maker": "Optimus", "cls": "big", "hold": "rifle", "price": 6200, "dmg": 70.0, "rate": 0.9, "spread": 0.02, "mag": 4, "reload": 3.0, "range": 460.0, "pellets": 1,
-		"fire": "semi", "shot": "grenade", "speed": 520.0, "kick": 0.0, "shake": 0.25, "flash": 9.0, "casing": "", "sfx": "gun_thump", "col": "#ffb347", "blast": 64.0, "heavy": true,
-		"desc": "Lobs a grenade that bursts where it lands. Clears cover, and anyone behind it."},
-	"energy": {"name": "Voidcaster", "maker": "Relic", "cls": "big", "hold": "rifle", "price": 0, "dmg": 40.0, "rate": 2.2, "spread": 0.02, "mag": 10, "reload": 1.8, "range": 600.0, "pellets": 1, "rare": true,
-		"fire": "semi", "shot": "plasma", "speed": 700.0, "kick": 0.2, "shake": 0.08, "flash": 9.0, "casing": "", "sfx": "gun_plasma", "col": "#c07aff",
-		"desc": "A relic plasma caster. Slow glowing bolts that hit very hard."},
-	# v0.26 unique weapons: crafted from blueprints only (src/careers/crafting.gd).
-	# bounce: wall ricochets; charge: seconds of held fire for a full charge
-	# (charge_k extra damage) and pierce: targets a shot passes through;
-	# burst: seconds before the slug splits into frags; leech: share of
-	# damage dealt that comes back as health.
-	"caromel": {"name": "Corvane Caromel", "maker": "Corvane", "cls": "side", "hold": "pistol", "price": 0, "dmg": 16.0, "rate": 3.2, "spread": 0.04, "mag": 14, "reload": 1.1, "range": 460.0, "pellets": 1, "rare": true, "craft": true, "bounce": 2, "col": "#ffb36a",
-		"fire": "semi", "shot": "tracer", "speed": 950.0, "kick": 0.15, "shake": 0.04, "flash": 5.0, "casing": "brass", "sfx": "gun_light", "desc": "Rounds ricochet off walls twice."},
-	"arc9": {"name": "Helix Arc-9", "maker": "Helix", "cls": "big", "hold": "rifle", "price": 0, "dmg": 30.0, "rate": 1.6, "spread": 0.01, "mag": 8, "reload": 2.2, "range": 650.0, "pellets": 1, "rare": true, "craft": true, "charge": 1.2, "charge_k": 1.2, "pierce": 2, "col": "#7fe6ff",
-		"fire": "charge", "shot": "bolt", "speed": 1600.0, "kick": 0.3, "shake": 0.12, "flash": 8.0, "casing": "", "sfx": "gun_plasma", "desc": "Charges between shots for up to 2.2x damage; every bolt punches through two targets."},
-	"scatterhawk": {"name": "WarTech Scatterhawk", "maker": "WarTech", "cls": "big", "hold": "rifle", "price": 0, "dmg": 9.0, "rate": 2.5, "spread": 0.05, "mag": 16, "reload": 1.8, "range": 380.0, "pellets": 1, "rare": true, "craft": true, "burst": 0.16, "frags": 6, "col": "#ff6a4a",
-		"fire": "semi", "shot": "slug", "speed": 900.0, "kick": 0.2, "shake": 0.1, "flash": 8.0, "casing": "shell", "sfx": "gun_rifle", "desc": "Flechette slugs that burst into six fragments a short way out."},
-	"leech": {"name": "Umbra Leech", "maker": "Umbra", "cls": "big", "hold": "rifle", "price": 0, "dmg": 7.0, "rate": 10.0, "spread": 0.1, "mag": 40, "reload": 1.5, "range": 300.0, "pellets": 1, "rare": true, "craft": true, "leech": 0.15, "col": "#b06aff",
-		"fire": "auto", "shot": "needle", "speed": 1000.0, "kick": 0.08, "shake": 0.03, "flash": 5.0, "casing": "brass", "sfx": "gun_smg", "desc": "Every hit drains a little health back to you."},
-	# one of a kind: taken off the target of a story's finale (story_finale.gd)
-	"maul": {"name": "Teague's Maul", "maker": "Rustbanner", "cls": "big", "hold": "rifle", "price": 0, "dmg": 13.0, "rate": 1.9, "spread": 0.2, "mag": 10, "reload": 2.2, "range": 300.0, "pellets": 9, "rare": true, "unique": true, "knock": 16.0, "col": "#ff6a3a",
-		"fire": "auto", "shot": "pellet", "speed": 900.0, "kick": 0.05, "shake": 0.4, "flash": 16.0, "casing": "shell", "sfx": "gun_shotgun", "desc": "The outcast Warmaster's own twin-drum shotgun. It fires as fast as you can hold on, and nobody stays standing."},
-	"reliquary": {"name": "The Reliquary Lance", "maker": "Relic", "cls": "big", "hold": "rifle", "price": 0, "dmg": 46.0, "rate": 1.9, "spread": 0.006, "mag": 12, "reload": 2.0, "range": 900.0, "pellets": 1, "rare": true, "unique": true, "pierce": 4, "leech": 0.05, "col": "#c9a0ff",
-		"fire": "semi", "shot": "beam", "speed": 2600.0, "kick": 0.3, "shake": 0.16, "flash": 12.0, "casing": "", "sfx": "gun_plasma", "laser": true, "desc": "The Archivist's relic lance. One beam goes through everyone in the room and gives a little of it back to you."},
-}
-## Shop order: sidearms, then big guns from light to heavy.
-const WEAPON_ORDER := ["pistol", "machpistol", "revolver", "smg", "shotgun", "rifle", "dmr", "lmg", "launcher"]
+## Every gun, the shops that sell them and what they do: gun_data.gd.
+const GunData := preload("res://src/onfoot/gun_data.gd")
+const WEAPONS := GunData.WEAPONS
 ## Inventory slots a spare gun takes in your pack.
 const GUN_SIZE := {"side": 2, "big": 4}
 const RARITY := ["common", "rare", "epic", "relic"]
@@ -645,6 +572,7 @@ func gun_stats(gd: Dictionary) -> Dictionary:
 	var base: Dictionary = WEAPONS.get(str(gd.key), WEAPONS.pistol).duplicate()
 	var m: float = RARITY_MULT[clampi(int(gd.get("r", 0)), 0, 3)]
 	base.dmg = float(base.dmg) * m * dmg_mult()
+	base.power = float(gd.get("power", 1.0))      # how strong its trick is (gun_tricks.gd)
 	base.reload = float(base.reload) * (1.0 - boost("reload"))
 	base.spread = float(base.spread) * (1.0 - boost("spread"))
 	base.mag = int(round(float(base.mag) * (1.0 + (m - 1.0) * 0.5)))
@@ -661,6 +589,8 @@ func gun_stats(gd: Dictionary) -> Dictionary:
 	return base
 
 func gun_name(gd: Dictionary) -> String:
+	if str(gd.get("name", "")) != "":
+		return str(gd.name)             # one of a kind
 	var r := clampi(int(gd.get("r", 0)), 0, 3)
 	var made := ""
 	if str(gd.get("make", "")) != "" and g != null and g.get("sites") != null:
@@ -720,7 +650,7 @@ func buy_medpen() -> bool:
 ## guns, which have none, pay a flat price).
 func mag_price(key: String) -> float:
 	var w: Dictionary = WEAPONS.get(key, {})
-	if w.is_empty() or float(w.get("price", 0)) <= 0.0:
+	if w.is_empty() or w.get("rare", false):
 		return MAG_RARE_PRICE
 	return maxf(25.0, roundf(float(w.price) * 0.04 / 5.0) * 5.0)
 

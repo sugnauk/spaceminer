@@ -25,10 +25,7 @@ func _initialize():
 	if args.size() >= 2 and args[1] != "" and args[1] != "all":
 		guns = Array(args[1].split(","))
 	else:
-		guns = Personal.WEAPON_ORDER.duplicate()
-		for k in Personal.WEAPONS:
-			if not guns.has(k):
-				guns.append(k)
+		guns = Personal.WEAPONS.keys()
 	if args.size() >= 3:
 		zoom = float(args[2])
 	if args.size() >= 4:

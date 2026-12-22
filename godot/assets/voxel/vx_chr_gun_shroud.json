@@ -1,0 +1,13 @@
+{
+ "name": "vx_chr_gun_shroud",
+ "voxel": 1.5,
+ "w": 82,
+ "h": 26,
+ "pad": 1,
+ "depth": 34,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "facing": "+x",
+ "fine": 0.5
+}

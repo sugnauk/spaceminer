@@ -499,12 +499,22 @@ func carried_keys() -> Array:
 			out.append(k)
 	return out
 
+## The ones that take magazines (living guns regrow their own ammo).
+func mag_keys() -> Array:
+	return carried_keys().filter(func(k): return not p().WEAPONS.get(k, {}).has("regrow"))
+
+## Loose rounds picked up for a gun.
+func add_loose(gun: String, n: int):
+	if not st().has("loose"):
+		st().loose = {}
+	st().loose[gun] = loose(gun) + n
+
 ## Your ship's or base's armoury tops up your spare magazines: MAG_FREE for
 ## every gun you carry, as far as your inventory has room. Free. Returns
 ## magazines added.
 func restock(say := true) -> int:
 	var added := 0
-	for k in carried_keys():
+	for k in mag_keys():
 		var want := int(p().MAG_FREE) - mags(k) - (1 if loose(k) > 0 else 0)
 		if want > 0:
 			added += pack_add(mag_key(k), want)
