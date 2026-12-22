@@ -50,6 +50,7 @@ func _init(game, r, z: String, s := {}, ws := false, cat := false, from = null):
 	if not shelf:
 		items = Items.new(game)
 		items.city = true
+		items.outpost = outpost()
 	super(game, r)
 
 func makes():
@@ -142,7 +143,7 @@ func price_of(item: Dictionary, d: Dictionary) -> float:
 func rebuild():
 	clear()
 	var z := zone_info()
-	var sub := str(z.get("sub", ""))
+	var sub := str(Items.title(g, Items.zone_index(zone))[1]) if not z.is_empty() else ""
 	if showroom():
 		sub = "%s home showroom · %d%% off %s hulls here" % [maker(), int(Capitals.HQ_DISCOUNT * 100.0), maker()]
 	if outpost() and not workshop:
@@ -151,7 +152,7 @@ func rebuild():
 		var mk := str(site.get("key", ""))
 		heading(makes().shop_name(mk).to_upper(), "Local makes, sold only here · " + makes().trait_text(mk))
 	else:
-		heading(str(z.get("name", "SHOP")) if not showroom() else maker().to_upper() + " SHOWROOM", sub)
+		heading((str(Items.title(g, Items.zone_index(zone))[0]) if not z.is_empty() else "SHOP") if not showroom() else maker().to_upper() + " SHOWROOM", sub)
 	var lst := list()
 	if lst.is_empty():
 		box.add_child(g.ui.wrap_lbl("Nothing on the shelves today.", 8, g.ui.C_DIM, 320))

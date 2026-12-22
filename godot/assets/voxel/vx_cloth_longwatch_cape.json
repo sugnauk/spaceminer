@@ -1,0 +1,22 @@
+{
+ "name": "vx_cloth_longwatch_cape",
+ "voxel": 1.5,
+ "w": 22,
+ "h": 18,
+ "pad": 1,
+ "depth": 25,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "facing": "+x",
+ "fine": 0.5,
+ "cloth": {
+  "kind": "cape",
+  "z0": 3,
+  "z1": 25,
+  "y0": -8,
+  "y1": 8,
+  "x": -6.5,
+  "x1": -9.5
+ }
+}

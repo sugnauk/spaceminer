@@ -19,6 +19,7 @@ extends RefCounted
 ##  * a reload is heard part by part, and an empty gun clicks.
 
 const FoeLook := preload("res://src/onfoot/foe_look.gd")
+const GunData := preload("res://src/onfoot/gun_data.gd")
 
 const KICK_BACK := 3.4           # world units a gun jumps back at full kick
 const KICK_UP := 1.6
@@ -102,7 +103,7 @@ func other_shot(e: Dictionary, a: float, gun: String, col: Color, quiet := false
 		s.casings.append({"p": (e.p as Vector2) + d * 6.0 + side * 3.0, "v": side * rng.randf_range(50.0, 85.0), "z": 19.0, "vz": rng.randf_range(40.0, 70.0), "t": 1.4,
 			"col": Color("#d9a84a"), "spin": rng.randf() * TAU, "big": cs == "shell"})
 	if not quiet:
-		sound(str(FOE_SFX.get(gun, "foe_light")), far_db(e.p))
+		sound(str(FOE_SFX.get(kin(gun), "foe_light")), far_db(e.p))
 
 ## The gun in an enemy's hands, as you see it.
 func foe_gun(e: Dictionary) -> String:
@@ -112,6 +113,10 @@ func foe_gun(e: Dictionary) -> String:
 		return ""
 	var crew := FoeLook.crew_of(str(e.get("model", s.foe.get("model", ""))))
 	return str(FoeLook.LOOKS.get(crew, {}).get(FoeLook.look_of(e, crew), ""))
+
+## The older gun an enemy handles this one like (gun_data.gd "kin").
+func kin(gun: String) -> String:
+	return str(GunData.WEAPONS.get(gun, {}).get("kin", gun))
 
 ## Pulled on nothing: a click, once a pull.
 func dry():

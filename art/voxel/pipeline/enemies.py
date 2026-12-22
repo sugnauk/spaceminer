@@ -176,8 +176,9 @@ def head_bandit_sniper(m):
     m.box(5, 0, 32, 9, 4, 36, "steel2")
     m.box(9, 1, 33, 10, 3, 35, "red_glow")
     m.box(5, -3, 33, 6, -1, 34, "lamp_red_dim")
-    m.box(-3, 4, 38, -2, 5, 46, "ivory")                           # a feather in the band
-    m.box(-4, 4, 40, -3, 5, 45, "war_red")
+    if "plume" not in S.LEFT_OFF:
+        m.box(-3, 4, 38, -2, 5, 46, "ivory")                       # a feather in the band
+        m.box(-4, 4, 40, -3, 5, 45, "war_red")
 
 
 def head_bandit_boss(m):
@@ -195,8 +196,9 @@ def head_bandit_boss(m):
     S.tricorn(m, "umbra_black", "gold", z=37, badge=False)
     F.put(m, (np.abs(Y) < 2) & (X > 5) & (X < 6) & (Z > 39) & (Z < 42), "ivory")
     S.sym(m, 5, 0, 40, 6, 1, 41, "red_glow_dim")
-    S.seg(m, (-3, 5, 40), (-7, 7, 46), 1.1, "war_red")             # plume
-    S.seg(m, (-7, 7, 46), (-10, 6, 43), 0.9, "war_red2")
+    if "plume" not in S.LEFT_OFF:
+        S.seg(m, (-3, 5, 40), (-7, 7, 46), 1.1, "war_red")
+        S.seg(m, (-7, 7, 46), (-10, 6, 43), 0.9, "war_red2")
 
 
 def head_rust(m):
