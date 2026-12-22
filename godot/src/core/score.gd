@@ -24,7 +24,21 @@ const STORY := {
 	"brood": ["brood_calm", "brood_war"],                         # inside a war base, asleep and awake
 	"escape": ["escape"],                                         # as long as the charges burn
 	"choice": ["choice"],
+	# Act 3: its scenes start these themselves with stage()
+	"lanes": ["lanes_0", "lanes_concord", "lanes_rust", "lanes_oruun"],      # a fleet more each stage
+	"eve": ["eve"],
+	"crown": ["crown_war", "crown_turn"],                         # stage 1: her shields are down
+	"heart": ["heart_0", "heart_1", "heart_2", "heart_3"],        # more voices with each binding cut
+	"sketh": ["sketh_war", "sketh_peak"],
+	"held": ["held"],
+	"home": ["home"],
+	"trap": ["trap"],
+	"breakaway": ["breakaway"],                                   # the 90 seconds she takes to die
+	"homecoming": ["homecoming"],
 }
+const ADD := ["lanes", "heart", "sketh"]      # stage n plays parts 0 to n together; the others change from one to the next
+const STAGED := ["lanes", "eve", "crown", "heart", "sketh", "held", "home", "trap", "breakaway", "homecoming"]
+const ONCE := ["home", "trap", "breakaway", "homecoming"]     # played through once, then silence
 const NO_REST := ["brood", "escape", "choice", "hunters"]
 const DB := -1.5
 const OFF := -60.0
@@ -58,6 +72,11 @@ var calls := {}                # sting -> stream
 var caller: AudioStreamPlayer
 var call_t := 0.0              # s left of the sting
 var last_call := ""
+var on_stage := ""             # a scene has the music (stage())
+var stage_n := 0.0             # which of its parts, gliding to stage_to
+var stage_to := 0
+var stage_at := 0.0            # where in it to start
+var stage_in: Array = []       # the game, place and rooms it belongs to
 var duck := 1.0                # the themes stand back for a sting
 
 func _init(audio):
@@ -94,7 +113,7 @@ func theme_player(k: String) -> AudioStreamPlayer:
 		s.stream_count = files.size()
 		for i in range(files.size()):
 			var o = load(DIR + "%s.ogg" % files[i])
-			o.loop = true
+			o.loop = not k in ONCE
 			s.set_sync_stream(i, o)
 		var p := player()
 		p.stream = s
@@ -114,6 +133,7 @@ func reset():
 	poll = 0.0
 	call_t = 0.0
 	duck = 1.0
+	on_stage = ""
 	for k in mix:
 		mix[k] = 0.0
 	for k in players:
@@ -307,7 +327,50 @@ func lead() -> float:
 static func parts(h: float) -> Array:
 	return [1.0 - 0.75 * clampf(h - 1.0, 0.0, 1.0), 0.3 * clampf(h, 0.0, 1.0) + 0.7 * clampf(h - 1.0, 0.0, 1.0), clampf(h - 2.0, 0.0, 1.0)]
 
+## A scene takes the music: piece k of STORY, at stage n of its parts. Call it
+## again with another n to move on, and with "" to give the music back (leaving
+## the place does that too). from:
+## seconds into it, for one that keeps time with a countdown.
+func stage(k: String, n := 0, from := 0.0):
+	if k != on_stage:
+		on_stage = k if STORY.has(k) else ""
+		stage_n = float(n)
+		stage_at = from
+		rest = 0.0
+		if on_stage != "" and float(mix[on_stage]) > 0.0:
+			mix[on_stage] = 0.0
+			_sound(on_stage)          # from the top
+	stage_to = n
+	stage_in = _where()
+
+func _where() -> Array:
+	return [g.S, int(g.S.current), g.scenes.get("mode_node"), g.exchange.node]
+
+## Whoever staged it is gone (you left, died or loaded a save), or it is over.
+func _left() -> bool:
+	var now := _where()
+	if not is_same(now[0], stage_in[0]) or now[1] != stage_in[1] or not is_same(now[2], stage_in[2]) or not is_same(now[3], stage_in[3]):
+		return true
+	return on_stage in ONCE and players.has(on_stage) and players[on_stage].has_meta("done") and not players[on_stage].playing
+
+## How loud each of a staged piece's parts is.
+static func layers(k: String, n: float, count: int) -> Array:
+	return range(count).map(func(i): return clampf(n - i + 1.0, 0.0, 1.0) if k in ADD else clampf(1.0 - absf(n - i), 0.0, 1.0))
+
 func step(dt: float):
+	if on_stage != "" and _left():
+		stage("")
+	if on_stage != "":
+		call_t = maxf(0.0, call_t - dt)
+		duck = move_toward(duck, 0.25 if call_t > 1.5 else 1.0, dt * 3.0)
+		stage_n = move_toward(stage_n, float(stage_to), dt / 1.5)
+		theme = on_stage
+		heat = 0.0
+		hold = 0.0
+		for k in mix:
+			mix[k] = move_toward(float(mix[k]), 1.0 if k == on_stage else 0.0, dt / FADE_WAR)
+			_sound(k)
+		return
 	call_t = maxf(0.0, call_t - dt)
 	duck = move_toward(duck, 0.25 if call_t > 1.5 else 1.0, dt * 3.0)
 	poll -= dt
@@ -361,16 +424,25 @@ func length(k: String) -> float:
 func _sound(k: String):
 	var m := float(mix[k])
 	if m <= 0.0:
-		if players.has(k) and players[k].playing:
-			players[k].stop()
+		if players.has(k):
+			if players[k].has_meta("done"):
+				players[k].remove_meta("done")
+			if players[k].playing:
+				players[k].stop()
 		return
 	var p := theme_player(k)
-	if not p.playing:
+	if k == on_stage:
+		if not p.playing and not (k in ONCE and p.has_meta("done")):
+			p.play(clampf(stage_at, 0.0, length(k) - 0.1))
+			p.set_meta("done", true)
+	elif not p.playing and not k in ONCE:
 		# the escape ends when the charges do, however late you hear it
 		var room = g.scenes.get("mode_node") if k == "escape" else null
 		p.play(clampf(length(k) - float(room.fuse), 0.0, length(k) - 1.0) if room != null and "fuse" in room and float(room.fuse) >= 0.0 else 0.0)
 	p.volume_db = DB + au.lin(sin(m * PI * 0.5) * duck)
-	var v := parts(heat)
+	if k in STAGED and k != on_stage:
+		return                    # on its way out, as it was
+	var v := layers(k, stage_n, p.stream.stream_count) if k == on_stage else parts(heat)
 	for i in range(p.stream.stream_count):
 		p.stream.set_sync_stream_volume(i, maxf(OFF, au.lin(float(v[i]) if p.stream.stream_count > 1 else 1.0)))
 
