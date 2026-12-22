@@ -1,0 +1,11 @@
+{
+ "name": "vx_int_dp_festoon_gilt",
+ "voxel": 1.5,
+ "w": 116,
+ "h": 7,
+ "pad": 1,
+ "depth": 20,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

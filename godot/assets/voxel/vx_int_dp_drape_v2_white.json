@@ -1,0 +1,11 @@
+{
+ "name": "vx_int_dp_drape_v2_white",
+ "voxel": 1.5,
+ "w": 18,
+ "h": 7,
+ "pad": 1,
+ "depth": 20,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

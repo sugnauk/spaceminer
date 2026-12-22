@@ -2,6 +2,12 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.223.0 (2026-12-22)
+
+- Stations have real depth now: raised terraces, grated channels running under the walkways, tall columns with lights strung between them, and planting that trails from the upper floor.
+- Every faction's stations are built their own way: fountains and stone for the Concord, fire pits and scrap for the Clans, brood trees for the Swarm, lanterns and dark wood for free ports, timber decks and an old reactor for the colonies.
+- People, furniture and the parcel drones overhead all cast shadows.
+
 ## v0.222.0 (2026-12-22)
 
 - Landing pads look used: scorched where engines burn, stained and patched slabs, worn paint, and the pad's number painted in two corners.

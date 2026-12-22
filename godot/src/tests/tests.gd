@@ -1970,6 +1970,36 @@ func test_showroom(room):
 			print("  unreachable: ", d.item)
 	ok(all_reach, "every showroom display can be walked up to")
 
+## Terraces, channels, columns and shadows (hall_depth.gd): every floor has
+## them, every hall kit has its own look, and nothing stands where the crowd
+## sits, looks or queues.
+func test_hall_depth(room):
+	var d = room.depth
+	var flat := 0
+	for f in range(room.FLOORS.size()):
+		if (d.isles[f] as Array).size() < 6 or (d.shades[f] as Array).size() < 20:
+			flat += 1
+		for r in d.isles[f]:
+			if absf(room.floor_z(r.get_center()) - d.ISLE_Z) > 0.01 or room.floor_z(r.position - Vector2(d.RAMP + 1.0, 0)) != 0.0:
+				flat += 1
+	ok(flat == 0, "every floor has raised terraces and shadows")
+	var gone: Array = []
+	for k in ["", "_white", "_clan", "_hive", "_gilt"]:
+		for n in ["isle", "isle_v4", "kerb", "step", "channel", "channel_v2", "column", "festoon", "drape", "drape_v3", "trough", "centre"]:
+			if not ResourceLoader.exists("res://assets/voxel/vx_int_dp_%s%s.png" % [n, k]):
+				gone.append(n + k)
+	ok(gone.is_empty(), "every hall kit has its own depth models %s" % str(gone))
+	var stuck: Array = []
+	for f in range(room.FLOORS.size()):
+		for pr in room.props[f]:
+			var solid: Vector2 = {"vx_int_dp_column": Vector2(20, 14), "vx_int_dp_trough": Vector2(46, 13), "vx_int_dp_centre": Vector2(44, 38)}.get(str(pr[0]), Vector2.ZERO)
+			if solid == Vector2.ZERO:
+				continue
+			for s in room.spots[f]:
+				if Rect2(pr[1] - solid * 0.5, solid).grow(4.0).has_point(s.p):
+					stuck.append([f, pr[0], s.kind])
+	ok(stuck.is_empty(), "columns, planting and centrepieces keep clear of where people stand %s" % str(stuck))
+
 func test_high_street(room):
 	var I = room.Items
 	var ups := 0
@@ -2009,6 +2039,7 @@ func test_high_street(room):
 		goals_n += goals.size()
 		reached_n += reached.size()
 	ok(reached_n == goals_n, "every shop and lift can be walked to (%d of %d)" % [reached_n, goals_n])
+	test_hall_depth(room)
 	var stocked := 0
 	var open_n := 0
 	for i in range(I.ZONES.size()):
