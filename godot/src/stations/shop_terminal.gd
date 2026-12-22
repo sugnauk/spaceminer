@@ -46,7 +46,7 @@ class Bar extends PanelContainer:
 		mouse_filter = Control.MOUSE_FILTER_PASS
 		visible = false
 
-	func show_for(title: String, tint: Color):
+	func show_for(title: String, tint: Color, what := "Shop terminal"):
 		visible = title != "" and not g.touch
 		if not visible:
 			return
@@ -57,7 +57,7 @@ class Bar extends PanelContainer:
 				remove_child(c)
 				c.queue_free()
 			add_theme_stylebox_override("panel", Kiosk.frame(tint, 6.0))
-			var b := Kiosk.action_bar(g, title + "  ·  Shop terminal", cb, tint, Kiosk.key_for(g, "shop_terminal"), false)
+			var b := Kiosk.action_bar(g, title + "  ·  " + what, cb, tint, Kiosk.key_for(g, "shop_terminal"), false)
 			b.focus_mode = Control.FOCUS_NONE      # Enter is the interact key here
 			b.custom_minimum_size.x = b.get_combined_minimum_size().x + 72.0      # clear of the key chip
 			add_child(b)

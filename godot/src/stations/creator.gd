@@ -7,6 +7,7 @@ extends "res://src/stations/char_panels.gd".Base
 ##   threads  a rack at the clothes shop: sells clothes, trousers and hats
 ##   armour   the armour shop's catalogue: sells suits (but no loose helmets)
 ##   helmets  the helmet shop's: sells only helmets
+##   bench    the base's armour bench (armour_bench.gd extends this)
 ##   mirror   the wardrobe mirror at home: what you own
 ## Armour leads: it is the first tab everywhere, as whole sets, then piece
 ## by piece. Faces, beards, marks and colours are free anywhere. Something
@@ -57,7 +58,7 @@ const COLOURS := {
 }
 const HEAD_TABS := ["heads", "hair", "face", "detail", "saved"]      # the view closes in on your face
 const HEAD_SLOT := 1           # first of the colour slots (of 64) the ready-made heads' pictures borrow on the sheet
-const UPGRADES := ["armour", "helmets", "bench"]      # where your armour can be raised a Mk
+const UPGRADES := ["armour", "helmets"]      # where your armour can be raised a Mk
 const CELL := 128              # sheet pixels a tile
 const HEAD_ROW := 1.6         # rows of heads stand this far apart, so long hair doesn't hang into the next tile
 
@@ -232,6 +233,14 @@ func worn(o: Dictionary) -> bool:
 	if Personal.FACE.has(o.slot):
 		return Personal.face_of(lk, str(o.slot)) == str(o.key)
 	return str(lk.get(o.slot, "")) == str(o.key)
+
+## The line under an option's name: [text, colour].
+func state_of(o: Dictionary) -> Array:
+	if worn(o):
+		return ["On", Style.GOOD]
+	if not bool(o.owned):
+		return ["%s CR" % g.fmt(float(shop().info(o.item).price)), Style.GOLD]
+	return ["Yours" if not (o.item as Dictionary).is_empty() and str(o.key) != "" else "", g.ui.C_DIM]
 
 func picked(o: Dictionary) -> bool:
 	return not sel.is_empty() and not (o.item as Dictionary).is_empty() and str(sel.kind) == str(o.item.kind) and str(sel.key) == str(o.key)
@@ -657,17 +666,7 @@ class Tile extends Button:
 		v.offset_bottom = -4
 		v.add_theme_constant_override("separation", -2)
 		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var state := ""
-		var col: Color = g.ui.C_DIM
-		if own.worn(o):
-			state = "On"
-			col = Style.GOOD
-		elif not bool(o.owned):
-			state = "%s CR" % g.fmt(float(own.shop().info(o.item).price))
-			col = Style.GOLD
-		elif not (o.item as Dictionary).is_empty() and str(o.key) != "":
-			state = "Yours"
-		for row in [[str(o.name), Style.WHITE], [state, col]]:
+		for row in [[str(o.name), Style.WHITE], own.state_of(o)]:
 			var l: Label = g.ui.lbl(str(row[0]), 7, row[1])
 			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			l.clip_text = true
