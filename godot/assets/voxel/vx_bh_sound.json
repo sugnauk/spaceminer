@@ -1,0 +1,19 @@
+{
+ "name": "vx_bh_sound",
+ "voxel": 1.5,
+ "w": 58,
+ "h": 28,
+ "pad": 1,
+ "depth": 47,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    0.0,
+    3.0
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.5
+}

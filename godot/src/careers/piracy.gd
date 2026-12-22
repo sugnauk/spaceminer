@@ -24,7 +24,7 @@ extends RefCounted
 ## station planet), fac, need, got, ships (combat ship ids still to beat),
 ## until. State: S.piracy = {lots, units, by: {fac: lots}, log: [...]}.
 
-const MAX_HOPS := 4           # how far from Gallows Rock the fixers look
+const MAX_HOPS := 3           # how far from Gallows Rock the fixers look (galaxy.LOCAL is 2, but no faction holds a system that close)
 const NEED := [1, 2, 2, 3, 3] # lots a prize wants, by tier
 const PRIZE_MIN := 7.0        # contract minutes per lot (payscale)
 const HOP_MIN := 1.5          # and per jump from Gallows Rock
