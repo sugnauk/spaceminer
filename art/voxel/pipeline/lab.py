@@ -115,7 +115,7 @@ def build_cube():
         m.box(x, y, 2, x + 2, y + 2, 20, "brass")
     m.box(-11, -11, 20, 11, 11, 22, "ivory")
     m.box(-9, -9, 21, 9, 9, 22, "ivory2")
-    _diag(m, 22, 22, "gunmetal", half=1.4, reach=9)   # which way it faces, seen from above
+    _diag(m, 21, 22, "gunmetal", half=1.4, reach=9)   # which way it faces, seen from above
     _diag(m, 2, 20, "white", half=1.0)
     _diag(m, 2, 20, "glass", half=0.4)
     return m
