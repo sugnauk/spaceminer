@@ -148,7 +148,7 @@ func shown() -> Dictionary:
 		d.pack = ""
 		if not try_on.has("helmet") and not g.personal.is_clothes("helmet", str(d.helmet)):
 			d.helmet = ""
-	if tab == "armour" or tab == "colours":
+	if (tab == "armour" and section() != "pack") or tab == "colours":      # slung guns would hide a backpack
 		d["guns"] = g.personal.st().guns
 		d["gun"] = -1
 	return d
@@ -157,6 +157,8 @@ func dress():
 	stage.look = shown()
 	stage.chair = mode == "barber" and tab in HEAD_TABS
 	stage.close = 1.0 if tab in HEAD_TABS else 0.0
+	# trying backpacks on, you stand with your back half turned
+	stage.face = -PI * 0.5 + 0.5 if tab == "armour" and section() == "pack" else PI * 0.5
 
 # ---------------------------------------------------------------- options
 
