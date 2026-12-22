@@ -17,6 +17,7 @@ var pages: Array = []
 var step := 0
 var wait := 0
 var pending_drop := false
+var entered := false
 
 func _initialize():
 	var args := OS.get_cmdline_user_args()
@@ -166,16 +167,19 @@ func _process(_dt: float) -> bool:
 		room2.open_modal(cr)
 		if bits.size() > 4:
 			cr.pick(cr.options(cr.section())[int(bits[4])])
+		if OS.get_environment("SHOT_TOUCH") != "":
+			game.set_touch(true)       # the touch layout
+			cr.rebuild()
 		wait = 24
 		return false
 	elif pg.begins_with("city:"):
 		# city:<shop id>: that shop in the first capital's market district
 		var g = game
 		if str(g.scenes.mode) != "surface":
-			g.smoke = true
-			g.S.current = g.db.capital_planet(1)
-			g.scenes.switch("surface", {"site_key": "city_terra", "spot": "train", "district": "market"})
-			g.smoke = false
+			if not entered:
+				entered = true
+				g.S.current = g.db.capital_planet(1)
+				g.sites.enter("city_terra", 0, {"spot": "market"})
 			wait = 0
 			return false
 		var sf = g.scenes.mode_node

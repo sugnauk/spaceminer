@@ -111,10 +111,10 @@ func _build_stage():
 	move_child(stage, 1)
 	tools = HBoxContainer.new()
 	tools.alignment = BoxContainer.ALIGNMENT_CENTER
-	tools.add_theme_constant_override("separation", 8)
+	tools.add_theme_constant_override("separation", 4 if g.touch else 8)
 	for t in [["◄", func(): stage.spin -= PI / 4.0, "Turn left"], ["►", func(): stage.spin += PI / 4.0, "Turn right"],
-			["Face / body", func(): stage.close = 0.0 if stage.close > 0.5 else 1.0, "Move the view in or out"],
-			["Undo", undo, "Go back to how you looked when you came in"], ["Surprise me", surprise, "A random face, hair and colours from what you own"]]:
+			["Zoom" if g.touch else "Face / body", func(): stage.close = 0.0 if stage.close > 0.5 else 1.0, "Move the view in or out"],
+			["Undo", undo, "Go back to how you looked when you came in"], ["Random" if g.touch else "Surprise me", surprise, "A random face, hair and colours from what you own"]]:
 		var b: Button = g.ui.btn(str(t[0]), t[1], false, str(t[2]), 8)
 		tools.add_child(b)
 	add_child(tools)
@@ -128,7 +128,7 @@ func layout():
 	stage.position = Vector2(8, 8)
 	stage.size = Vector2(maxf(120.0, frame.position.x - 16.0), vs.y - 52.0)
 	tools.reset_size()
-	tools.position = Vector2(8.0 + (stage.size.x - tools.size.x) * 0.5, vs.y - tools.size.y - 8.0)
+	tools.position = Vector2(maxf(4.0, 8.0 + (stage.size.x - tools.size.x) * 0.5), vs.y - tools.size.y - 8.0)
 
 ## Your look with what you're trying on.
 func shown() -> Dictionary:
@@ -389,7 +389,7 @@ func _swatches(field: String, label: String):
 func _tiles(os: Array):
 	var w := clampf(g.get_viewport().get_visible_rect().size.x * Kiosk.TOUCH_SHARE - 60.0, 260.0, 610.0) if g.touch else 610.0
 	cell_body = not section() in ["hair", "beard", "brow", "head", "eyes", "mark", "extra", "helmet", "clothes:helmet"]
-	var cols := clampi(int(w / (118.0 if cell_body else 98.0)), 3, 6)
+	var cols := clampi(int(w / (0.8 if g.touch else 1.0) / (118.0 if cell_body else 98.0)), 3, 6)
 	cells = []
 	var gr := GridContainer.new()
 	gr.columns = cols
