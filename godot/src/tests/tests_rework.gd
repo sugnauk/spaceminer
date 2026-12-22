@@ -3293,7 +3293,7 @@ func test_damage_model():
 			var jd = JSON.parse_string(jf.get_as_text())
 			jf.close()
 			if jd is Dictionary:
-				dims = Vector2(float(jd.get("w", 72)), float(jd.get("h", 40)))
+				dims = Vector2(float(jd.get("w", 72)), float(jd.get("h", 40))) * float(jd.get("fine", 1.0))
 		var lay = preload("res://src/stations/ship_layout.gd").new(key, Vector2(600, 300), dims, h)
 		lay.build(null)
 		var ls: Array = dm.layout_spots(lay)
@@ -3648,7 +3648,7 @@ func _hull_dims(key: String) -> Vector2:
 		return Vector2(72, 40)
 	var jd = JSON.parse_string(jf.get_as_text())
 	jf.close()
-	return Vector2(float(jd.get("w", 72)), float(jd.get("h", 40))) if jd is Dictionary else Vector2(72, 40)
+	return Vector2(float(jd.get("w", 72)), float(jd.get("h", 40))) * float(jd.get("fine", 1.0)) if jd is Dictionary else Vector2(72, 40)
 
 ## Best-first walk on an 8 wu grid (big hangars are too big to flood).
 func _reach(hg, from: Vector2, to: Vector2, r: float) -> bool:

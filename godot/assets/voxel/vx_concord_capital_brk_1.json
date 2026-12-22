@@ -1,12 +1,13 @@
 {
  "name": "vx_concord_capital_brk_1",
  "voxel": 1.5,
- "w": 62,
- "h": 66,
+ "w": 99,
+ "h": 108,
  "pad": 1,
- "depth": 40,
+ "depth": 65,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
- "off": 3.0
+ "off": 2.33,
+ "fine": 0.62
 }

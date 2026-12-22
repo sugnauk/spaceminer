@@ -34,6 +34,7 @@ const Armoury := preload("res://src/stations/armoury_wall.gd")
 const T := 24.0
 const InteriorLight := preload("res://src/art/interior_light.gd")
 const V := 1.5
+const SUN := Vector2(0.28, 0.5)  # shadow offset per unit of height
 const DECK_Z := 9.0              # 6 voxels
 ## Hull models are drawn this many times flight scale in the hangar, and
 ## the interior grid follows the scaled model's length and beam.
@@ -266,6 +267,15 @@ func _init(key: String, centre: Vector2, dims := Vector2(72, 40), h := {}):
 		rows.append([ins, cols - 1 - ins, kind])
 	o = centre - Vector2(cc * T, (deck + 2) * 0.5 * T)
 
+## The service channels sunk in the deck under a grate: one down either side
+## of the aisle through the hold and the shuttle bay, more of them on a wide
+## deck (models in art/voxel/pipeline/ship_depth.py).
+func channel_at(c: int, r: int) -> bool:
+	if cols < 7 or not str(rows[r][2]) in ["cargo", "bay", "engine"]:
+		return false
+	var d := absf(c + 0.5 - cc)
+	return absf(d - 2.0) < 0.6 if cols < 13 else absf(d - 3.0) < 0.6 or absf(d - 7.0) < 0.6
+
 func tile(c: float, r: float) -> Vector2:
 	return o + Vector2(c * T, r * T)
 
@@ -305,6 +315,8 @@ func build(_room, fill := 0.5):
 				nm = "vx_int_ship_cargo"
 			elif sp[2] != "bridge" and absf(c + 0.5 - cc) < 0.6:
 				nm = "vx_int_ship_hall"
+			if channel_at(c, r):
+				nm = "vx_sd_sh_chan_v2" if r % 4 == 1 else "vx_sd_sh_chan"
 			statics.append([Vary.tile(nm, c, r), tile(c + 0.5, r + 0.5), 0.0, 0.0, -8000.0 + o.y + r * T, 1.0])
 	var nose_rows := last_row("nose") + 1
 	statics.append(["vx_int_ship_nose", tile(cc, nose_rows * 0.5), 0.0, 0.0, -8000.0 + o.y, minf(1.0, ns)])
@@ -482,7 +494,7 @@ static func shuttle_dims(m: String) -> Vector2:
 	var d = JSON.parse_string(f.get_as_text())
 	f.close()
 	if d is Dictionary:
-		return Vector2(float(d.get("w", 70)), float(d.get("h", 50)))
+		return Vector2(float(d.get("w", 70)), float(d.get("h", 50))) * float(d.get("fine", 1.0))
 	return Vector2(70, 50)
 
 ## Rows of the cargo bay crates may use (ends a row short of the stern).
@@ -787,6 +799,44 @@ func light(lm):
 		lm.pool(bench_p, T * 1.6, InteriorLight.CYAN, 0.45)
 	for ex in engine_cols():
 		lm.pool(tile(ex, deck + 1.2), T * 2.2, InteriorLight.SODIUM, 0.5)
+
+## What the fittings, bulkheads and freight throw on the deck: a mesh of
+## [points, colours, indices], drawn over the baked floor (hull_cut.gd).
+func shadows(vox) -> Array:
+	var b: Array = [PackedVector2Array(), PackedColorArray(), PackedInt32Array()]
+	var up := Vector2(0, DECK_Z * vox.view_tan)
+	for pr in props + crate_props:
+		var s = vox.sprite(str(pr[0]))
+		if s == null or (pr.size() > 5 and pr[5] is bool and not hull_walls) or not on_deck(pr[1]):
+			continue
+		var f: float = V * float(s.get("fine", 1.0))
+		var half := Vector2(float(s.w) - 2.0, float(s.h) - 2.0) * f * 0.44
+		if absf(sin(float(pr[2]))) > 0.7:
+			half = Vector2(half.y, half.x)
+		var off := SUN * minf(float(s.depth) * f, 42.0)
+		var pts := PackedVector2Array()
+		for k in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			pts.append(half * k)
+			pts.append(half * k * 0.92 + off)
+		var hull := Geometry2D.convex_hull(pts)
+		hull.remove_at(hull.size() - 1)
+		var mid := half * 0.0
+		for q in hull:
+			mid += q / float(hull.size())
+		var i0: int = b[0].size()
+		var n := hull.size()
+		for q in hull:
+			var out := (q - mid).normalized() * 4.0
+			b[0].append(pr[1] - up + q - out * 0.4)
+			b[1].append(Color(0.01, 0.01, 0.02, 0.4))
+			b[0].append(pr[1] - up + q + out)
+			b[1].append(Color(0.01, 0.01, 0.02, 0.0))
+		for i in range(n):
+			var j := (i + 1) % n
+			if i >= 2:
+				b[2].append_array(PackedInt32Array([i0, i0 + (i - 1) * 2, i0 + i * 2]))
+			b[2].append_array(PackedInt32Array([i0 + i * 2, i0 + i * 2 + 1, i0 + j * 2 + 1, i0 + i * 2, i0 + j * 2 + 1, i0 + j * 2]))
+	return b
 
 func draw_live(v, room):
 	for pr in props:
