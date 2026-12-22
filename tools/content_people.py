@@ -110,6 +110,7 @@ SUCCESSORS = {
     "concord": ["Admiral Petra Lindqvist", "Admiral Matthias Ober", "Admiral Celine Darrow", "Admiral Ruben Achterberg"],
     "rust": ["Warmaster Bryn Haldane", "Warmaster Osk Rennick", "Warmaster Tova Grieve", "Warmaster Jory Blackmoor"],
     "vharr": ["Brood-Marshal Thexa", "Brood-Marshal Ussk", "Brood-Marshal Kiriv", "Brood-Marshal Vael"],
+    "marr": ["Corso Lund", "Petra Vane", "Hollis Grey"],
 }
 
 

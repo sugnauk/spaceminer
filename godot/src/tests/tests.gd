@@ -74,6 +74,7 @@ const GROUPS := {
 	"outposts": "res://src/tests/tests_outposts.gd",
 	"ground": "res://src/tests/tests_ground.gd",
 	"missions": "res://src/tests/tests_missions.gd",
+	"side": "res://src/tests/tests_side.gd",
 	"marks": "res://src/tests/tests_marks.gd",
 	"flagship": "res://src/tests/tests_flagship.gd",
 	"area": "res://src/tests/tests_area_map.gd",

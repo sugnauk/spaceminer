@@ -99,8 +99,8 @@ func _option(q: Dictionary, i: int) -> Control:
 		chips.add_child(Kit.chip(ui, "%s %+d" % [e[0], int(e[1])], e[2]))
 	if float(b.get("credits", 0.0)) > 0.0:
 		chips.add_child(Kit.chip(ui, "+%s CR" % g.fmt(float(b.credits)), Color("#f6e3a6")))
-	if str(b.get("help", "")) != "":
-		chips.add_child(Kit.chip(ui, "%s ship flies with you next" % str(g.factions.def(str(b.help)).get("short", b.help)), Color("#7fd0ff")))
+	for t in g.story.promises(b):
+		chips.add_child(Kit.chip(ui, t, Color("#7fd0ff")))
 	var pick: Button = ui.btn(str(b.label), func():
 		ui.modal.hide()
 		g.story.choose(str(q.chain), i), false, "", 10)
