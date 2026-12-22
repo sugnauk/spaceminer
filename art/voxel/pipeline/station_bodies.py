@@ -4,11 +4,15 @@ with districts edge to edge, that the docks of spacedock.py plug into.
     python3 art/voxel/pipeline/station_bodies.py [shape ...]
 
 Shapes (world units from the station's centre, x east, y south as in the game):
+Every shape is a few large blocks at their own heights, parted by lit canals,
+each with big set pieces standing square on it (Angus on the first five: "free
+port and colony are the best", the two that already read that way).
+
     colony     the Wrench: a long yard with a housing block over one end
     colony_b   the Half Moon: a D with a bite out of its back
-    concord    the Nautilus: terraces winding out from the temple
-    clans      the Hulk: a dead warship with a yard welded to its flank
-    swarm      the Claw: a hive with two unequal horns
+    concord    the Nautilus: chambers winding out from the temple, larger and larger
+    clans      the Hulk: a dead warship cut into bays, a yard welded to its flank
+    swarm      the Claw: a hive of uneven cells with two unequal horns
     free_port  the Comb: hexagonal town blocks at different heights
 
 Writes the body as tiles, vx_xs_<shape>_body_<i> (one sheet of a whole body
@@ -42,10 +46,10 @@ SHAPES = {
     "colony_b": dict(style="colony", tower=(-190, -60), docks=((0, 130, -230), (0, 130, 225), (225, -370, -350), (180, -520, 90), (90, -130, 505)), seed=9,
                      mix="cabaecdab"),
     "concord": dict(style="concord", tower=(0, 0), docks=((-12, 560, -119), (-90, 0, -500), (210, -390, -225), (150, -345, 199), (90, 0, 345)), seed=5,
-                    mix="acaceacb"),
+                    mix="cfdaebg"),
     "clans": dict(style="clans", tower=(120, -200), docks=((0, 400, -150), (-90, 200, -430), (-90, -330, -70), (90, 330, 220), (90, -190, 220)), seed=7,
-                  mix="bbdabbdeb"),
-    "swarm": dict(style="swarm", tower=(40, -10), docks=((0, 375, 0), (-60, 160, -310), (180, -350, 40), (-110, -70, -330), (90, 60, 325)), seed=11, mix="abcbac"),
+                  mix="gdbea"),
+    "swarm": dict(style="swarm", tower=(40, -10), docks=((0, 375, 0), (-60, 160, -310), (180, -350, 40), (-110, -70, -330), (90, 60, 325)), seed=11, mix="hiajcb"),
     "free_port": dict(style="free_port", tower=(0, 0), docks=((0, 445, 0), (-60, 225, -390), (180, -590, -260), (120, -375, 130), (90, 150, 420)), seed=13,
                       mix="abaeacabd"),
 }
@@ -81,6 +85,39 @@ class Body(Piece):
         return (x - self.ox) / U, -(y - self.oy) / U
 
 
+def cells(p):
+    """The block each column belongs to (-1: the shape has none)."""
+    X, Y = p.X, p.Y
+    lab = np.full(X.shape, -1)
+    if p.shape == "concord":
+        # chambers of a shell, each a little longer than the last
+        a = np.mod(np.degrees(np.arctan2(Y, X)) - 45 + np.hypot(X, Y) * 0.05, 360)
+        lab = np.searchsorted([0, 62, 120, 174, 224, 270, 316], a) % 7
+        lab = np.where(lab == 0, 7, lab)
+    elif p.shape == "clans":
+        lab = np.searchsorted([-400, -170, 70, 250], X)            # the hull's bays
+        yard = (Y < -72) & (X > -120)
+        lab = np.where(yard, 5 + (X > 110) + 0 * lab, lab)
+    elif p.shape == "swarm":
+        seeds = np.array(SWARM_CELLS, float)
+        wob = 14 * np.sin(X / 47.0) + 10 * np.sin(Y / 31.0 + X / 90.0)
+        d = np.stack([np.hypot(X + wob - q[0], Y - wob - q[1]) - q[2] for q in seeds])
+        lab = np.argmin(d, axis=0)
+    return lab
+
+
+SWARM_CELLS = ((40, -10, 40), (235, -130, 0), (230, 170, 0), (-150, 200, 0), (-230, -130, 0), (10, -270, 0))
+RISE = {"concord": (0, 0, 8, 2, 10, 4, 8, 0), "clans": (0, 6, 0, 8, 2, 8, 3, 0), "swarm": (0, 7, 3, 8, 5, 0)}
+
+
+def cell_edges(p, lab, n):
+    e = np.zeros(lab.shape, bool)
+    for ax in (0, 1):
+        for q in range(1, n + 1):
+            e |= (np.roll(lab, q, ax) != lab) | (np.roll(lab, -q, ax) != lab)
+    return e
+
+
 def outline(p):
     """The shape's plan, and its raised tiers as (mask, height)."""
     X, Y, box = p.X, p.Y, p.box
@@ -101,7 +138,7 @@ def outline(p):
         R = np.hypot(X, Y)
         edge = 300 + 320 * t
         m = R < edge
-        tiers = [(R < edge - 95, 19), (R < edge - 210, 25)]
+        m &= X + Y < 700                                     # the shell's lip, cut square
     elif s == "clans":
         # the old warship: a long hull with a blunt bow west, engines east
         half = np.interp(X, [-660, -560, -380, 300, 420], [18, 92, 150, 150, 118])
@@ -109,7 +146,6 @@ def outline(p):
         m |= box(-110, 400, -430, 0) & (X - Y < 800) & (X + Y > -480)
         for y in (0, 80, 160):
             m |= box(415, 455, y - 30, y + 30) & (y > 90)
-        tiers = [((np.abs(Y - 80) < half - 70) & (X > -540) & (X < 260), 22), (box(230, 385, -410, -330), 20)]
     elif s == "swarm":
         w = 1 + 0.035 * np.cos(np.arctan2(Y, X) * 14)
         m = (X / 390.0) ** 2 + (Y / 335.0) ** 2 < w
@@ -119,14 +155,19 @@ def outline(p):
             t = np.clip((a1 - a) / (a1 - a0), 0, 1) if cy < 0 else np.clip((a - a0) / (a1 - a0), 0, 1)
             ok = (a >= a0) & (a <= a1)
             m |= ok & (np.abs(np.hypot(X - cx, Y - cy) - r) < w0 * (1 - t) ** 0.6 * 0.75 + 6)
-        q = (X / 390.0) ** 2 + (Y / 335.0) ** 2
-        tiers = [(q < 0.62 * w, 20), (q < 0.33 * w, 26)]
     else:
         m = np.zeros(X.shape, bool)
         for i, (x, y, z) in enumerate(((0, 0, 24), (300, 0, 14), (150, -260, 20), (-150, -260, 14), (-300, 0, 18), (150, 260, 14), (-450, -260, 22), (-150, 260, 16))):
             m |= p.hexa(x, y, 154)
             if z > DECK:
                 tiers.append((p.hexa(x, y, 138), z))
+    if p.shape in RISE:
+        lab = cells(p)
+        gap = cell_edges(p, lab, 4)
+        for i in np.unique(lab):
+            z = RISE[p.shape][i % 8 if p.shape != "swarm" else i]
+            if z:
+                tiers.append(((lab == i) & ~gap, DECK + z))
     # necks: every dock grows out of solid hull as wide as itself
     for (deg, x, y), w in zip(p.d["docks"], DOCK_W):
         u, v = p.along(x, y, deg)
@@ -156,6 +197,12 @@ def stamps(style):
             top = int(np.nonzero(c.any(axis=(0, 1)))[0].max()) + 1
             out[kind].append(c[:, :, :top].copy())
     out["d"], out["e"] = [drydock(style)], [dishes(style)]
+    if style == "concord":
+        out["f"], out["g"] = [forum(style)], []
+    elif style == "clans":
+        out["g"] = [breakers(style)]
+    elif style == "swarm":
+        out["h"], out["i"], out["j"] = [hatchery(style)], [pools(style)], [cradle(style)]
     STAMPS[style] = out
     return out
 
@@ -204,6 +251,117 @@ def dishes(style):
     return p.g
 
 
+def forum(style):
+    """Concord: a colonnaded court round a gilded dome, a pool before it."""
+    p = Piece(style, 66, 54, 40, 2.0, 79)
+    x, y = p.x, p.y
+    p.slab(p.rect(-32, 32, -26, 26), 0, 4, "hull", top="alt", rim="trim")
+    p.slab(p.rect(-29, 29, -23, 23), 4, 6, "hull", top="hull", rim="alt")
+    for i in range(-28, 29, 7):
+        for s in (-1, 1):
+            p.slab(p.rect(i - 1.3, i + 1.3, *sorted((s * 23.5, s * 20.5))), 6, 13, "alt")
+    for s in (-1, 1):
+        p.slab(p.rect(-30, 30, *sorted((s * 24.5, s * 19.5))), 13, 16, "hull", top="trim")
+    p.slab(p.disc(12, 0, 17), 6, 14, "hull", rim="trim", bevel=True)
+    p.slab(p.disc(12, 0, 14.5), 14, 18, "alt", rim="trim2")
+    p.dome(12, 0, 13, 18, 13, "trim", 10, "trim2")
+    p.slab(p.disc(12, 0, 3), 29, 36, "hull", top="glow")
+    p.slab(p.rect(-27, -8, -10, 10), 6, 8, "alt", rim="trim")
+    p.top(p.rect(-25, -10, -8, 8), "glow2")
+    p.top(p.disc(-17.5, 0, 3), "glow")
+    for cx, cy in ((-23, 15), (-12, 15), (-23, -15), (-12, -15)):
+        p.dome(cx, cy, 3.2, 6, 6, "leaf3")
+    return p.g
+
+
+def breakers(style):
+    """Clans: a ship half cut up for scrap, a furnace that eats the plates."""
+    p = Piece(style, 78, 50, 38, 2.0, 80)
+    x, y = p.x, p.y
+    p.slab(p.rect(-39, 39, -25, 25), 0, 2, "dark", top="deck2")
+    p.hazard(p.rim(p.rect(-39, 39, -25, 25), 2))
+    half = np.interp(x, [-35, -26, 0, 8], [4, 9, 11, 11])
+    hull = (np.abs(y - 6) < half) & (x > -35) & (x < 8)
+    p.slab(hull, 3, 7, "metal2")
+    p.slab(hull & (np.abs(y - 6) > half - 2) & (x < -2), 7, 15, "war_red2")
+    p.slab(hull & (x < -10), 13, 17, "war_red2", rim="metal", bevel=True)
+    p.slab(p.rect(-24, -16, 2, 10), 17, 22, "hull", top="glass")
+    for i in range(-8, 8, 4):                             # bare ribs where it is cut
+        p.slab(hull & (np.abs(x - i) < 0.9), 7, 16, "metal")
+    p.top(hull & (np.abs(x + 9) < 1.2), "ember")
+    m = p.rect(18, 36, -4, 21)
+    p.slab(m, 2, 17, "hull", rim="trim", bevel=True)
+    p.pit(p.rect(21, 33, 4, 17), 12, "furnace")
+    for cy in (0, 0.01):
+        p.slab(p.disc(23, 0, 3.4), 17, 33, "dark", top="trim")
+        p.slab(p.disc(31, 0, 3.4), 17, 28, "dark", top="trim")
+    for s in (0, 1):                                      # sorted scrap
+        for i, mat in enumerate(("rusty", "metal2", "war_red2", "ochre2", "olive2")):
+            q = p.rect(-36 + i * 15, -24 + i * 15, -23, -10)
+            p.slab(p.rim(q), 2, 6, "metal")
+            p.greeble(p.inset(q, 1), 12, (mat, "metal2", mat), (2, 5), 6, None)
+    for cx in (10,):
+        p.slab(p.rect(cx, cx + 3, 20, 23) | p.rect(cx, cx + 3, -9, -6), 2, 26, "trim")
+        p.slab(p.rect(cx, cx + 3, -9, 23), 26, 29, "trim", top="trim2")
+        p.slab(p.rect(cx - 2, cx + 5, 3, 9), 20, 31, "dark", top="lit")
+    return p.g
+
+
+def hatchery(style):
+    """Vharr: one great brood dome, split open over what glows inside."""
+    p = Piece(style, 50, 50, 46, 2.0, 81)
+    x, y = p.x, p.y
+    p.slab(p.disc(0, 0, 24.5), 0, 4, "dark", rim="trim2")
+    p.dome(0, 0, 20, 3, 27, "hull", 12, "trim")
+    a = np.arctan2(y, x)
+    slit = (np.abs(np.sin(a * 1.5 + 0.4)) * p.r < 2.6) & (p.r < 17)
+    p.pit(slit, 17, "glow")
+    p.slab(p.disc(0, 0, 5), 17, 33, "trim2", top="glow", rim="alt")
+    for k in range(9):
+        t = TAU * k / 9 + 0.2
+        p.dome(math.cos(t) * 21.5, math.sin(t) * 21.5, 3, 3, 12, "ivory2", 0)
+    return p.g
+
+
+def pools(style):
+    """Vharr: open vats in a comb, each brewing something else."""
+    p = Piece(style, 52, 46, 20, 2.0, 82)
+    p.slab(p.rect(-26, 26, -23, 23) & (np.abs(p.x) + np.abs(p.y) < 40), 0, 4, "dark", rim="trim2")
+    k = 0
+    for i, cx in enumerate((-16, 0, 16)):
+        for cy in ((-9, 9) if i != 1 else (-15, 1, 16)):
+            r = 8.4 if (i + k) % 3 else 7.2
+            p.slab(p.ngon(cx, cy, r, 6), 2, 8 + k % 3 * 3, "hull", rim="trim", bevel=True)
+            p.pit(p.ngon(cx, cy, r - 2, 6), 6 + k % 3 * 3, ("umbra_seam", "glow", "green_glow_dim", "glow2")[k % 4])
+            p.top(p.disc(cx + 2, cy - 1, 2.2), "alt")
+            k += 1
+    for cx, cy in ((-9, 19), (9, -20), (-23, 0), (23, 0)):
+        p.dome(cx, cy, 3, 3, 13, "ivory2")
+    return p.g
+
+
+def cradle(style):
+    """Vharr: a warship being grown between ribs of bone."""
+    p = Piece(style, 70, 40, 34, 2.0, 83)
+    x, y = p.x, p.y
+    p.slab(p.rect(-34, 34, -19, 19) & (np.abs(x) + np.abs(y) < 47), 0, 3, "dark", rim="trim2", top="deck")
+    p.top(p.rect(-32, 32, -3, 3), "glow2")
+    half = np.interp(x, [-29, -15, 5, 20, 31], [3, 9, 10, 5, 1])
+    body = np.abs(y) < half
+    zt = 5 + 13 * np.sqrt(np.clip(1 - (y / np.maximum(half, 1)) ** 2, 0, 1))
+    zz = np.arange(p.sz)[None, None, :]
+    p.g[(body & (np.abs(x) < 31))[:, :, None] & (zz >= 4) & (zz < zt[:, :, None])] = p.c("umbra_violet")
+    p.top(body & (np.mod(np.floor(x + 60), 8) < 2) & (np.abs(x) < 29), "hull")
+    p.top(body & (np.abs(y) < 1.2) & (x > -24) & (x < 24), "glow")
+    for cx in range(-25, 26, 10):
+        for s in (-1, 1):
+            for q in range(9):                            # a rib curling in over it
+                t = q / 8.0
+                yy = s * (17 - 9.5 * t * t)
+                p.slab(p.rect(cx - 1.4, cx + 1.4, yy - 1.6, yy + 1.6), int(3 + 20 * t), int(8 + 22 * t), "ivory2")
+    return p.g
+
+
 def pack(p, free):
     """Stand districts side by side wherever they fit, biggest first."""
     st = stamps(p.st)
@@ -212,10 +370,10 @@ def pack(p, free):
     order = []
     for rep in range(5):
         for kind in p.d["mix"]:
-            order += [(kind, i) for i in range(len(st[kind]))]
-    order.sort(key=lambda q: -st[q[0]][q[1]].shape[0] * st[q[0]][q[1]].shape[1] * rng.uniform(0.55, 1.45))
+            order += [(kind, i, rep) for i in range(len(st[kind]))]
+    order.sort(key=lambda q: -st[q[0]][q[1]].shape[0] * st[q[0]][q[1]].shape[1] * rng.uniform(0.55, 1.45) * {"g": 4}.get(q[0], 2 if q[0] in "fhij" else 1) * (0.4 if p.shape in RISE else 1) ** q[2])   # one of each before seconds
     h = p.h()
-    for kind, i in order:
+    for kind, i, _ in order:
         s = st[kind][i]
         s = np.rot90(s, int(rng.integers(4)), (0, 1))
         a, b, c = s.shape
@@ -224,6 +382,11 @@ def pack(p, free):
         f[1:, 1:] = np.cumsum(np.cumsum(free, 0), 1)
         n = f[a:, b:] - f[:-a, b:] - f[a:, :-b] + f[:-a, :-b]
         ok = np.argwhere(n == a * b)
+        if not len(ok) and p.shape in RISE:               # try it the other way round
+            s = np.rot90(s, 1, (0, 1))
+            a, b, c = s.shape
+            n = f[a:, b:] - f[:-a, b:] - f[a:, :-b] + f[:-a, :-b]
+            ok = np.argwhere(n == a * b)
         if not len(ok):
             continue
         # hug what is already there: fewest free cells just outside
@@ -369,41 +532,29 @@ def body(shape):
 def extra(p, m, free):
     """What only this shape has."""
     X, Y = p.X, p.Y
-    if p.shape == "concord":
-        # chamber walls curving out through the shell, and the lip's gate
-        R, a = np.hypot(X, Y), np.degrees(np.arctan2(Y, X))
-        t = np.mod(a - 45, 360) / 360.0
-        w = np.mod(a + R * 0.045, 24)
-        wall = (w < 520 / np.maximum(R, 1)) & (R > 165) & (R < 285 + 320 * t) & free
-        p.raise_(wall, 5, "hull")
-        p.top(wall, "trim")
-        free &= ~wall
-    elif p.shape == "clans":
-        # the dead ship: armour ribs, gun turrets, a burnt gash with fires in it
-        rib = m & (np.abs(Y - 80) < 150) & (Y > -20) & (np.mod(X + 700, 96) < 11) & free
-        p.raise_(rib, 6, "alt")
-        p.top(rib, "trim2")
-        free &= ~rib
-        for x in (-470, -250):
+    if p.shape in RISE:                                       # lit canals between the blocks
+        gap = cell_edges(p, cells(p), 4) & p.inset(m, 5) & (p.h() == DECK) & free
+        mid = cell_edges(p, cells(p), 2) & gap
+        p.top(gap, "trim")
+        p.top(mid, {"concord": "glow", "clans": "ember", "swarm": "glow"}[p.shape])
+        free &= ~cell_edges(p, cells(p), 5)
+    if p.shape == "clans":
+        # the dead ship: its last gun turret, a burnt gash with fires in it
+        for x in (-470,):
             t = p.wdisc(x, 80, 44) & m
             p.raise_(t, 7, "dark")
             for s in (-12, 12):
                 p.raise_(p.box(x - 95, x - 20, 80 + s - 5, 80 + s + 5) & m, 6, "metal2")
             free &= ~p.box(x - 100, x + 50, 34, 126)
-        g = (np.abs(Y - 130 - 16 * np.sin(X / 19.0)) < 22 + 8 * np.sin(X / 7.0)) & (X > -120) & (X < 40) & p.inset(m, 6)
+        g = (np.abs(Y - 130 - 16 * np.sin(X / 19.0)) < 22 + 8 * np.sin(X / 7.0)) & (X > -150) & (X < -40) & p.inset(m, 6)
         p.pit(g, 8, "soot")
         p.top(g & (np.mod(np.floor(X / 9) * 7 + np.floor(Y / 7) * 5, 6) < 2), "ember")
         free &= ~g
     elif p.shape == "swarm":
-        # veins of light from the hive to the horn tips
-        a = np.arctan2(Y, X)
-        v = (np.abs(np.sin(a * 6 + np.hypot(X, Y) * 0.011)) * np.hypot(X, Y) < 7) & p.inset(m, 6) & free
-        p.top(v, "glow")
-        free &= ~v
         # spines along the back of the horns
         horn = p.inset(m, 5) & (X < -330)
         for i, j in np.argwhere(horn)[::331]:
-            p.dome(p.x[i, j], p.y[i, j], 6, DECK, 16, "alt", 4, "trim")
+            p.dome(p.x[i, j], p.y[i, j], 6, DECK, 20, "ivory2", 0)
         free &= ~horn
     elif p.shape == "colony_b":
         # the bite: a broken edge under repair, scaffolds over it
@@ -507,16 +658,18 @@ def main():
     import json
     import re
     path = os.path.join(V.REPO, "godot", "src", "stations", "station_shapes.gd")
-    have = {}
-    if os.path.exists(path):
-        for k, v in re.findall(r'^\t"(\w+)": (\{.*\}),$', open(path).read(), re.M):
-            have[k] = json.loads(v)
+    new = {}
     V.write_palette()
     for s in sys.argv[1:] or list(SHAPES):
         p, m, trams = body(s)
-        have[s] = {"docks": [list(q) for q in SHAPES[s]["docks"]], "tower": list(SHAPES[s]["tower"]), "tiles": cut(p), "trams": trams,
+        new[s] = {"docks": [list(q) for q in SHAPES[s]["docks"]], "tower": list(SHAPES[s]["tower"]), "tiles": cut(p), "trams": trams,
                    "weld": p.m.anchors.get("weld", []), "solid": solids(p, m)}
-        print(s, "circles", len(have[s]["solid"]))
+        print(s, "circles", len(new[s]["solid"]))
+    have = {}                                             # read late: shapes can be built side by side
+    if os.path.exists(path):
+        for k, v in re.findall(r'^\t"(\w+)": (\{.*\}),$', open(path).read(), re.M):
+            have[k] = json.loads(v)
+    have.update(new)
     with open(path, "w") as f:
         f.write(HEAD + "".join('\t"%s": %s,\n' % (k, json.dumps(have[k])) for k in SHAPES if k in have) + "}\n")
 

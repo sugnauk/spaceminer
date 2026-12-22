@@ -20,6 +20,7 @@ const SPOTS := {
 	"free_wide": ["free_port", "exchange", Vector2.ZERO, 0.34],
 	"home_wide": ["", "exchange", Vector2.ZERO, 0.34],
 	"ember_wide": ["ember_cut", "exchange", Vector2.ZERO, 0.34],
+	"home_core": ["", "exchange", Vector2(0, 40), 0.9],
 	"free_core": ["free_port", "exchange", Vector2(0, 40), 0.9],
 	"base": ["", "base", Vector2(0, 0), 1.1],
 	"base_wide": ["", "base", Vector2(0, -250), 0.45],
