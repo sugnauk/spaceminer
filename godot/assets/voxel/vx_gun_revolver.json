@@ -1,8 +1,8 @@
 {
  "name": "vx_gun_revolver",
  "voxel": 1.5,
- "w": 22,
- "h": 16,
+ "w": 24,
+ "h": 20,
  "pad": 1,
  "depth": 12,
  "volume_atlas": true,

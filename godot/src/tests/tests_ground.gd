@@ -5,6 +5,9 @@ extends RefCounted
 
 const Weather := preload("res://src/planets/weather.gd")
 const Kit := preload("res://src/planets/ground_kit.gd")
+const FoeLook := preload("res://src/onfoot/foe_look.gd")
+const Gait := preload("res://src/onfoot/gait.gd")
+const Personal := preload("res://src/onfoot/personal.gd")
 
 var t
 var g
@@ -14,7 +17,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_weather_cycle, test_storm_sight, test_hand_tools, test_rover_landing, test_rover_drive]
+	return [test_weather_cycle, test_storm_sight, test_hand_tools, test_rover_landing, test_rover_drive, test_foe_looks]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -208,3 +211,28 @@ func test_rover_drive():
 	lift_off(sc)
 	ok(g.total(g.S.cargo) - cargo0 == mini(held, room), "taking off unloads the hopper into the hold (%d units)" % mini(held, room))
 	ok(not g.sites.kit.rv().wrecked and float(g.S.credits) < cr0, "and the crew patch up the wreck for a fee")
+
+## Every crew's troopers, heavy, sniper and boss have a model for every pose
+## a fight can ask for, and the gun they hold exists.
+func test_foe_looks():
+	var missing: Array = []
+	var art := func(n: String):
+		if not ResourceLoader.exists("res://assets/voxel/%s.png" % n) and not missing.has(n):
+			missing.append(n)
+	for crew in g.ground.FOES:
+		ok(FoeLook.LOOKS.has(crew), "%s: has its looks" % crew)
+		for look in FoeLook.LOOKS[crew]:
+			var gun := str(FoeLook.LOOKS[crew][look])
+			for state in ["patrol", "fight"]:
+				for step in range(9):
+					var e := {"walk": Gait.STRIDE / 8.0 * step, "moving": step < 8, "state": state}
+					art.call(FoeLook.base(crew, look) + "_" + FoeLook.pose(e, "claws" if gun == "" else look))
+			if gun != "":
+				art.call("vx_chr_gun_" + gun)
+				art.call(("vx_chr_gunhip_" if str(Personal.WEAPONS[gun].cls) == "side" else "vx_chr_gunback_") + gun)
+				art.call("vx_foot_shield_" + crew)
+	ok(missing.is_empty(), "every enemy look has its models (missing %s)" % str(missing.slice(0, 4)))
+	ok(FoeLook.look_of({"boss": true, "role": "heavy"}, "rust") == "boss", "a boss looks like the boss")
+	ok(FoeLook.look_of({"role": "heavy", "n": 1}, "guard") == "heavy", "a heavy looks like a heavy")
+	ok(FoeLook.look_of({"role": "", "n": 1}, "bandit") == "b" and FoeLook.look_of({"role": "", "n": 2}, "bandit") == "", "troopers alternate between two looks")
+	ok(FoeLook.look_of({"role": "sniper"}, "husk") == "", "a look the crew lacks falls back to the trooper")
