@@ -4796,7 +4796,7 @@ func test_home_base():
 	ok(not room.stations.any(func(s): return str(s.kind) == "lift") and room.stations.any(func(s): return str(s.kind) == "planner"), "no hub lift while your ship has a bay; the hub keeps the base planner")
 	# v0.178 the cosy quarters: furniture, a kitchen, a bed you sleep in
 	var pnames: Array = room.props.map(func(pr): return str(pr[0]))
-	ok(pnames.has("vx_at_holo_table") and pnames.has("vx_at_kitchen") and pnames.has("vx_at_bed") and pnames.has("vx_at_sofa_w"), "the hub and quarters are furnished from the atelier kit")
+	ok(pnames.has("vx_at_holo_table") and pnames.has("vx_at_kitchen") and pnames.has("vx_at_bed") and pnames.has("vx_at_sofa_n") and pnames.has("vx_at_media"), "the hub and quarters are furnished from the atelier kit")
 	ok(room.stations.any(func(s): return str(s.kind) == "galley" and str(room.rooms[room.rooms.map(func(r): return int(r.id)).find(int(s.room))].key) == "quarters"), "the quarters' kitchen is a galley")
 	g.roles.set_injury(0.6)
 	room.sleep_t = 0.0
@@ -5077,7 +5077,7 @@ func test_base_quarters():
 	var deco := {}
 	for pr in room.props:
 		deco[str(pr[0])] = true
-	ok(["vx_at_hearth", "vx_at_bookshelf", "vx_at_record_n", "vx_at_telescope", "vx_at_planter"].all(func(k): return deco.has(k)), "a hearth, books, music, a telescope and planters to live with")
+	ok(["vx_at_hearth", "vx_at_bookshelf", "vx_at_music", "vx_at_telescope", "vx_at_planter"].all(func(k): return deco.has(k)), "a hearth, books, music, a telescope and planters to live with")
 	for k in deco:
 		ok(ResourceLoader.exists("res://assets/voxel/%s.png" % k) or not str(k).begins_with("vx_at_"), "the %s model is built" % k)
 	leave_home_base()
@@ -5115,6 +5115,10 @@ func test_base_looks():
 				if str(q[0]).begins_with("vx_bh_") or str(q[0]) == "vx_at_tree":
 					ok(not sides.has(str(q[0])), "the armoury and workshop don't share a %s" % str(q[0]))
 					sides[str(q[0])] = true
+		var tables: Array = room.props.filter(func(pr): return str(pr[0]) in ["vx_at_side", "vx_at_coffee"])
+		for pr in room.props:                # no seat stands on its own
+			if str(pr[0]).begins_with("vx_at_sofa") or str(pr[0]).begins_with("vx_at_chair"):
+				ok(tables.any(func(tb): return (tb[1] as Vector2).distance_to(pr[1]) < room.T * 2.2), "the %s has a table by it" % str(pr[0]))
 		for s in room.stations:
 			ok(range(16).any(func(k): return not room.blocked(s.p + Vector2.from_angle(TAU * k / 16.0) * 10.0, 6.0) and room.floor_at(s.p + Vector2.from_angle(TAU * k / 16.0) * 10.0)), "you can stand at the %s" % str(s.kind))
 		room.free()

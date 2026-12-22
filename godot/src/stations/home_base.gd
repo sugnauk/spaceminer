@@ -541,6 +541,14 @@ func add_piece(nm: String, p: Vector2, slot: int):
 		var gl: Array = BaseLook.GLOW[nm]
 		cosy.append([p, T * float(gl[1]), gl[0], float(gl[2])])
 
+## A corner to sit in: two armchairs either side of a lit side table, facing
+## each other, or both facing north from a south wall.
+func seat_pair(r: Dictionary, x: float, y: float, north := false):
+	var rs := int(r.slot)
+	add_piece("vx_at_side", at(r, x, y), rs)
+	for sd in [-1.0, 1.0]:
+		add_piece("vx_at_chair_n" if north else ("vx_at_chair_e" if sd < 0.0 else "vx_at_chair_w"), at(r, x + sd * 0.86, y), rs)
+
 ## The loose pieces this base's location puts in a hub room.
 func dress(r: Dictionary):
 	for q in BaseLook.pieces(look, str(r.key)):
@@ -975,8 +983,6 @@ func step_armoury():
 func build_armoury(r: Dictionary):
 	var rs := int(r.slot)
 	build_hall(r)
-	# the cosy corners: plants, a lamp by the range door, a seat to sit
-	# and look over the walls
 	var w := float((r.rect as Rect2i).size.x)
 	# v0.184 an aquarium between the west gun walls, a painting and a
 	# plant between the east ones, an olive tree in the far corner
@@ -984,6 +990,9 @@ func build_armoury(r: Dictionary):
 	cosy.append([at(r, 5.75, 0.9), T * 1.8, Color(0.45, 0.8, 1.0), 0.5])
 	add_prop("vx_at_art", at(r, w - 5.6, 0.05), rs, 0.0, Vector2.ZERO, 16.0)
 	dress(r)
+	# a sofa against the south wall by the way in: sit and look over the hall
+	add_prop("vx_at_sofa_n", at(r, 17.0, 7.2), rs, 0.0, Vector2(70, 24))
+	add_piece("vx_at_side", at(r, 18.9, 7.3), rs)
 	cosy.append([at(r, 11.0, 1.2), T * 3.0, Color(1.0, 0.42, 0.38), 0.45])
 
 ## v0.181 base revamp stage 5: a hub base's workshop. The upgrade bay's
@@ -1000,7 +1009,8 @@ func build_workshop(r: Dictionary):
 	add_prop("vx_at_tool_cart", at(r, 19.9, 2.4), rs, 0.0, Vector2(28, 16))
 	suit_bench(at(r, 18.4, 4.3), r)
 	dress(r)
-	add_prop("vx_at_bookshelf", at(r, 12.3, 0.4), rs, 0.0, Vector2(48, 12))      # v0.184
+	add_prop("vx_int_rack", at(r, 12.5, 0.6), rs, 0.0, Vector2(26, 12))
+	seat_pair(r, 13.4, 7.2, true)      # a break from the bench, out of the way
 	npcs.append({"p": at(r, 13.0, 3.6), "model": "folk", "job": "engineer", "do": "work", "slot": rs, "face": PI, "t": 1.5})
 	cosy.append([at(r, 16.5, 1.4), T * 2.6, InteriorLight.WARM, 0.9])
 
@@ -1047,7 +1057,7 @@ func build_paint(r: Dictionary):
 ## Each south room keeps the way through clear (room-local columns 3 to 6)
 ## and its four corner decor spots.
 ## Galley and garden: four planter beds you pick food packs from, a herb
-## counter that is a second galley, a seat in the green.
+## counter that is a second galley, two chairs in the green.
 func build_garden(r: Dictionary):
 	var rs := int(r.slot)
 	var beds: Array = BaseLook.pieces(look, "beds")
@@ -1058,14 +1068,12 @@ func build_garden(r: Dictionary):
 	add_prop("vx_int_counter", at(r, 1.6, 6.6), rs, 0.0, Vector2(52, 16))
 	add_station("galley", at(r, 1.6, 5.8), r, "Galley: cook meals from your greens")
 	add_prop("vx_at_planter", at(r, 1.9, 0.4), rs, 0.0, Vector2(48, 12))      # v0.184
-	add_prop("vx_at_ship_case" if look == "yard" else "vx_at_plant", at(r, 8.9, 0.5), rs, 0.0, Vector2(20, 12))
-	add_prop("vx_at_chair_w", at(r, 8.4, 6.2), rs, 0.0, Vector2(24, 22))
-	add_prop("vx_at_lamp", at(r, 7.2, 6.9), rs, 0.0, Vector2(10, 8))
-	cosy.append([at(r, 7.2, 6.9), T * 2.0, InteriorLight.WARM, 0.8])
-	npcs.append({"p": at(r, 6.6, 3.0), "model": "folk", "job": "vendor", "do": "browse", "slot": rs, "face": PI, "t": 0.5})
+	seat_pair(r, 8.45, 6.3)
+	npcs.append({"p": at(r, 7.35, 3.0), "model": "folk", "job": "vendor", "do": "browse", "slot": rs, "face": 0.0, "t": 0.5})
 
-## Lounge and trophies: the trophy pedestals down the west wall under two
-## banners, a sofa, coffee table and rug to the east.
+## Lounge and trophies: the trophy pedestals down the west wall under a
+## banner. To the east the seats are drawn up round the fire: a sofa facing
+## it, an armchair and a lit side table at the end, music along the sofa's back.
 func build_lounge(r: Dictionary):
 	var rs := int(r.slot)
 	add_prop("vx_int_banner", at(r, 1.2, 0.2), rs, 0.0, Vector2.ZERO, 14.0)
@@ -1077,14 +1085,14 @@ func build_lounge(r: Dictionary):
 		add_station("trophy", pp + Vector2(16, 6), r, "Trophy", k)
 		cosy.append([pp, T * 1.2, InteriorLight.WARM, 0.5])
 		k += 1
-	add_prop("vx_at_rug", at(r, 7.6, 3.8), FLOOR_SLOT, 0.0, Vector2.ZERO, 0.0, -9000.0 + at(r, 7.6, 3.8).y)
-	add_prop("vx_at_sofa_w", at(r, 9.3, 3.8), rs, 0.0, Vector2(24, 70))
-	add_prop("vx_at_coffee", at(r, 7.4, 3.8), rs, 0.0, Vector2(32, 18))
-	# v0.184 a stone hearth with its fire, music by the south wall
-	add_prop("vx_at_hearth", at(r, 8.2, 0.6), rs, 0.0, Vector2(48, 20))
-	cosy.append([at(r, 8.2, 1.0), T * 2.6, Color(1.0, 0.55, 0.25), 1.0])
-	add_prop("vx_at_lamp", at(r, 9.6, 2.0), rs, 0.0, Vector2(10, 8))
-	add_prop("vx_at_record_n", at(r, 8.0, 7.3), rs, 0.0, Vector2(38, 12))
+	add_prop("vx_at_hearth", at(r, 7.9, 0.7), rs, 0.0, Vector2(48, 20))
+	cosy.append([at(r, 7.9, 1.1), T * 2.6, Color(1.0, 0.55, 0.25), 1.0])
+	add_prop("vx_at_rug", at(r, 7.9, 3.4), FLOOR_SLOT, 0.0, Vector2.ZERO, 0.0, -9000.0 + at(r, 7.9, 3.4).y)
+	add_prop("vx_at_coffee", at(r, 7.7, 3.2), rs, 0.0, Vector2(32, 18))
+	add_prop("vx_at_chair_w", at(r, 9.4, 3.1), rs, 0.0, Vector2(24, 22))
+	add_piece("vx_at_side", at(r, 9.6, 4.2), rs)
+	add_prop("vx_at_sofa_n", at(r, 7.7, 4.8), rs, 0.0, Vector2(70, 24))
+	add_prop("vx_at_music", at(r, 7.7, 5.7), rs, 0.0, Vector2(50, 10))
 	dress(r)
 	cosy.append([at(r, 8.6, 3.0), T * 2.4, InteriorLight.WARM, 0.9])
 
@@ -1097,14 +1105,12 @@ func build_crew(r: Dictionary):
 	for bx in [0.7, 2.2]:
 		add_prop("vx_int_bunk", at(r, bx, 5.6), rs, 0.0, Vector2(22, 46), 0.0, at(r, bx, 5.6).y + 20.0)
 	dress(r)
-	npcs.append({"p": at(r, 7.0, 4.4), "model": "folk", "job": "pilot", "do": "talk", "slot": NPC_SLOT, "face": 0.2, "t": 2.0})
-	npcs.append({"p": at(r, 9.0, 3.4), "model": "folk", "job": "dockhand", "do": "talk", "slot": rs, "face": PI - 0.3, "t": 3.0})
+	npcs.append({"p": at(r, 7.0, 6.0), "model": "folk", "job": "pilot", "do": "talk", "slot": NPC_SLOT, "face": 0.0, "t": 2.0})
+	npcs.append({"p": at(r, 8.1, 6.0), "model": "folk", "job": "dockhand", "do": "talk", "slot": rs, "face": PI, "t": 3.0})
 	add_prop("vx_at_bookshelf", at(r, 8.0, 0.4), rs, 0.0, Vector2(48, 12))      # v0.184
 	cosy.append([at(r, 8.0, 4.0), T * 2.4, InteriorLight.WARM, 0.9])
 	cosy.append([at(r, 1.8, 1.3), T * 1.6, InteriorLight.WARM, 0.6])
 
-## Observation deck: a glass floor over open space (draw_under), chairs
-## and a sofa round it, plants and a lamp.
 ## v0.190 the cargo bay at the west end of the hangar row: its floor grid
 ## (floor_tile), the crates on it and the drones (cargo_scene.gd), the
 ## cargo control console by the open east side, a drone pad and racks.
@@ -1117,13 +1123,20 @@ func build_cargo(r: Dictionary):
 	cosy.append([at(r, ct.x, ct.y), T * 3.0, InteriorLight.CYAN, 0.45])
 	cargo = CargoScene.new(self, r)
 
+## Observation deck: a glass floor over open space (draw_under), a sofa and
+## a pair of chairs looking across it from either side.
 func build_obs(r: Dictionary):
 	var rs := int(r.slot)
 	var rr: Rect2i = r.rect
 	obs_views.append(Rect2(Vector2(rr.position + OBS_GLASS.position) * T, Vector2(OBS_GLASS.size) * T))
 	dress(r)
 	add_prop("vx_at_sofa_w", at(r, 9.3, 4.0), rs, 0.0, Vector2(24, 70))
-	add_prop("vx_at_telescope", at(r, 8.9, 1.4), rs, 0.0, Vector2(14, 12))      # v0.184
+	add_piece("vx_at_side", at(r, 9.5, 5.8), rs)
+	# across the glass, two chairs share a table
+	for yy in [3.0, 5.0]:
+		add_piece("vx_at_chair_e", at(r, 0.7, yy), rs)
+	add_piece("vx_at_side", at(r, 0.6, 4.0), rs)
+	add_prop("vx_at_telescope", at(r, 7.8, 1.0), rs, 0.0, Vector2(14, 12))      # v0.184
 	cosy.append([at(r, 5.0, 4.0), T * 3.0, Color(0.5, 0.7, 1.0), 0.4])
 
 ## What you see through an observation deck's glass: deep space, drifting
@@ -1170,7 +1183,7 @@ func draw_under():
 			under.draw_line(sp, sp - Vector2(10, 0), Color(1.0, 0.8, 0.5, 0.35), 1.0)
 
 ## v0.178 the cosy quarters of a hub base, v0.278 twice as wide: the
-## kitchen, the dining table and a sofa on its rug to the west, under the
+## kitchen, the dining table and a sofa facing the holo screen to the west, under the
 ## hub's arch; the bedroom to the east. The ways through stay clear:
 ## room-local columns 3 to 6 (and 15 to 18 below), rows 2 to 5 at the west.
 func build_quarters(r: Dictionary):
@@ -1180,11 +1193,14 @@ func build_quarters(r: Dictionary):
 	cosy.append([at(r, 1.45, 0.9), T * 2.0, InteriorLight.WARM, 0.8])
 	add_prop("vx_at_dining", at(r, 8.6, 1.5), rs, 0.0, Vector2(40, 34))
 	cosy.append([at(r, 8.6, 1.5), T * 1.8, InteriorLight.WARM, 0.6])
-	add_prop("vx_at_rug", at(r, 8.1, 5.8), FLOOR_SLOT, 0.0, Vector2.ZERO, 0.0, -9000.0 + at(r, 8.1, 5.8).y)
-	add_prop("vx_at_sofa_w", at(r, 9.45, 5.8), rs, 0.0, Vector2(24, 70))
-	add_prop("vx_at_coffee", at(r, 7.6, 5.8), rs, 0.0, Vector2(32, 18))
-	add_prop("vx_at_lamp", at(r, 9.55, 3.75), rs, 0.0, Vector2(10, 8))
-	cosy.append([at(r, 8.6, 4.6), T * 2.6, InteriorLight.WARM, 1.0])
+	# the sofa faces the holo screen
+	add_prop("vx_at_media", at(r, 8.3, 4.05), rs, 0.0, Vector2(39, 12))
+	cosy.append([at(r, 8.3, 4.5), T * 1.8, Color(0.45, 0.8, 1.0), 0.45])
+	add_prop("vx_at_rug", at(r, 7.9, 5.5), FLOOR_SLOT, 0.0, Vector2.ZERO, 0.0, -9000.0 + at(r, 7.9, 5.5).y)
+	add_prop("vx_at_coffee", at(r, 7.9, 5.3), rs, 0.0, Vector2(32, 18))
+	add_prop("vx_at_sofa_n", at(r, 7.9, 6.55), rs, 0.0, Vector2(70, 24))
+	add_piece("vx_at_side", at(r, 9.68, 6.5), rs)
+	cosy.append([at(r, 8.6, 5.2), T * 2.6, InteriorLight.WARM, 1.0])
 	# the bedroom
 	var bp := at(r, 20.45, 1.45)
 	bed = [props.size(), at(r, 18.6, 1.7), bp]
@@ -1195,8 +1211,7 @@ func build_quarters(r: Dictionary):
 	add_station("mirror", at(r, 1.2, 6.75), r, "Wardrobe mirror")
 	add_prop("vx_at_bookshelf", at(r, 16.4, 0.4), rs, 0.0, Vector2(48, 12))
 	add_prop("vx_at_planter", at(r, 13.4, 0.4), rs, 0.0, Vector2(48, 12))
-	add_prop("vx_at_chair_e", at(r, 12.8, 3.6), rs, 0.0, Vector2(24, 22))
-	add_prop("vx_at_lamp", at(r, 12.4, 5.0), rs, 0.0, Vector2(10, 8))
+	seat_pair(r, 13.4, 2.6)      # to read in, by the shelves
 	add_prop("vx_at_plant", at(r, 21.2, 5.6), rs, 0.0, Vector2(16, 14))
 	cosy.append([at(r, 13.6, 4.2), T * 2.4, InteriorLight.WARM, 0.8])
 	dress(r)
@@ -1215,13 +1230,13 @@ func build_common(r: Dictionary):
 	add_prop("vx_at_chair_e", at(r, 8.3, 4.8), rs, 0.0, Vector2(24, 22))
 	add_prop("vx_at_bookshelf", at(r, 6.8, 0.4), rs, 0.0, Vector2(48, 12))
 	add_prop("vx_at_bookshelf", at(r, 2.8, 0.4), rs, 0.0, Vector2(48, 12))
-	add_prop("vx_at_tree", at(r, 1.6, 4.4), rs, 0.0, Vector2(20, 14))
+	add_prop("vx_at_tree", at(r, 0.9, 7.2), rs, 0.0, Vector2(20, 14))
 	add_prop("vx_at_aquarium", at(r, 16.6, 0.5), rs, 0.0, Vector2(48, 14))
 	cosy.append([at(r, 16.6, 0.9), T * 1.8, Color(0.45, 0.8, 1.0), 0.5])
 	add_prop("vx_at_dining", at(r, 16.2, 5.6), rs, 0.0, Vector2(40, 34))
 	cosy.append([at(r, 16.2, 5.0), T * 2.0, InteriorLight.WARM, 0.7])
-	add_prop("vx_at_lamp", at(r, 13.4, 6.4), rs, 0.0, Vector2(10, 8))
-	add_prop("vx_at_record_n", at(r, 9.0, 7.3), rs, 0.0, Vector2(38, 12))
+	add_piece("vx_at_side", at(r, 12.7, 5.9), rs)
+	add_prop("vx_at_music", at(r, 9.0, 7.4), rs, 0.0, Vector2(50, 10))
 	cosy.append([at(r, 10.5, 4.4), T * 2.8, InteriorLight.WARM, 0.9])
 
 ## One floor tile, by room kind: plating, a carpet in the room's colour,
