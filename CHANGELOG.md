@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.272.1 (2026-12-22)
+
+- Behind the scenes: the automatic test run before each release has more time, so growing tests do not hold up updates.
+
 ## v0.272.0 (2026-12-22)
 
 - Any helmet, core or legs can now be upgraded to Mk III, so the armour you like is never outgrown. Do it at an armour shop or the new armour bench in your base workshop.
