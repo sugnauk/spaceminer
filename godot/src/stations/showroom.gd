@@ -37,7 +37,7 @@ extends RefCounted
 ##   Outfitters, Rustbanner, Ordnance: parts and ship guns on timber
 ##     benches, missiles in a cradle, plans on a drafting easel, the
 ##     fabricator bench itself; a wall of tools or shells behind.
-##   Drone Fleets: each craft (and the rover) on a landing pad.
+##   Drone Fleets: each craft (and the mech) on a landing pad.
 ##   Habitat Works, Haulage: scale models on a regolith table.
 ##   Bolt & Beep: bots on charging docks. Green Thumb: furniture on a low
 ##     timber platform. Chroma Works: your ship on turntables, each in the
@@ -422,7 +422,7 @@ static func fitting(item: Dictionary) -> String:
 		"unit":
 			return "pad"
 		"groundkit":
-			return "pad" if str(item.key) == "rover" else "bench"
+			return "pad" if str(item.key) == "mech" else "bench"
 		"structure", "hauler":
 			return "table"
 		"paint":

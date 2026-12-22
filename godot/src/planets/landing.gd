@@ -255,15 +255,15 @@ func size_lock(s: Dictionary, hid := -1) -> String:
 		return "" if kind in ["lz", "city"] else "Capital ships stay in orbit: the shuttle only flies to landing zones"
 	if cls == "L" and str(g.db.hull(hid).get("key", "")) == "harrow" and kind in ["camp", "outpost"]:
 		return ""
-	# v0.84: an L hull carrying a ground rover sets down on a wild site's
-	# rough ground and drops the rover (src/planets/ground_kit.gd)
-	if cls == "L" and kind in ROUGH_KINDS and g.get("sites") != null and g.sites.kit.has_rover():
+	# an L hull with the mech in its bay sets down on a wild site's
+	# rough ground and sets it down (src/planets/ground_kit.gd)
+	if cls == "L" and kind in ROUGH_KINDS and g.get("sites") != null and g.sites.kit.deploys(hid):
 		return ""
 	if rank > int(CLS_RANK.get(max_cls, 1)):
 		if cls == "L" and kind == "claim":
 			return "Build a Landing pad L on your claim first"
 		if cls == "L":
-			return "L hulls land at the landing zone's large pad only, or at wild sites with a ground rover aboard"
+			return "L hulls land at the landing zone's large pad only, or at wild sites with a mech in the bay"
 		return "No pad here fits a %s hull (up to %s)" % [cls, max_cls]
 	return ""
 
