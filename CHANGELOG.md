@@ -2,6 +2,30 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.280.0 (2026-12-22)
+
+- The fish tank in your base is alive: fish swim, shoal and turn, plants sway, bubbles rise and light moves through the water. Fish come over to look when you walk up.
+- Use the tank to make it your own: nine kinds of fish, five plantings, five centrepieces, three backdrops, and the colour of the water, sand and cabinet. It's all free.
+- Feed the fish and watch them race for the flakes.
+- Every landing site now has its own place on the planet, marked by a named light you can see as you fly. The Landing map shows the sites in the same places.
+- Pick a site, or set a course to a surface contract, and the autopilot takes you right over it, then lands you after a three-second countdown. Steer to stay up.
+- The view opens up on the way to a site so you can see where you are going, and arrows show the way to any waypoint.
+- A waypoint set near a landing site snaps to it, and the radar shows landing sites.
+- Ship upgrades are now fitted to one ship at a time: seven upgrades with five marks each, priced by the size of the ship. Your old upgrades are refunded in full, credits and materials.
+- The best marks are earned: mark 4 needs Trusted standing with whoever runs the station, and mark 5 a contract done for them that is a tier above your ship.
+- Ship guns have their own upgrade, Gun calibration. Beam focusing now only improves mining.
+- Upgrades are smaller and no longer run away: mining tops out at 2.5 times, engines at +30%, the hold at +75% of the ship's own size, the fuel tank at double.
+- The Sales network has five bigger steps, up to 20% more on every sale.
+- Ship parts cost more, but are still bought once for all your ships. Jump drives and the Gravity stabiliser keep their price.
+- A cargo part adds at most your ship's own hold again.
+- Mining tools now show the damage they really keep up on your ship, and which reactor or cooling they need.
+- The Survey beacon marks rare cores within scanner range on the minimap.
+- The six small ship mods are no longer sold. Ones you have fitted still work.
+- Your base's ship editor lists each ship's upgrades.
+- Sunlight now plays through the water: moving webs of light on the bed of streams, ponds and fountains, brightest in the shallows and bent by the waves you make.
+- The light dances up the banks beside the water too. Acid, coolant and glowing streams have their own.
+- Fish now swim under the water instead of on top of it: ripples bend them, light plays over them, and they pass behind stones and lily pads.
+
 ## v0.279.0 (2026-12-22)
 
 - Your base's sofas, chairs and decorations are arranged with a purpose: seats face a screen, the fire or the view and have a table by them, and nothing stands alone in the middle of a floor.
