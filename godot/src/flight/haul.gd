@@ -10,7 +10,8 @@ extends RefCounted
 ##    (the interact key, {use}) to tag every loose crate in TAG_RANGE: your loader drones
 ##    launch from the hull, fly to each tagged crate, clamp it, and carry it
 ##    back to the cargo pods, where it is loaded into the open hold
-##    (hold.load_units). You fly and fight while they work.
+##    (hold.load_units). You fly and fight while they work. The pod's lid
+##    slides open for each crate (lid()).
 ##  * Drones per hull (bays()): none on ships with a hold under MIN_CELLS
 ##    (fighters, scouts); one, plus one per BAY_CELLS cells, up to MAX_BAYS;
 ##    a salvage hull (the Scrapjaw) carries one more.
@@ -23,6 +24,8 @@ extends RefCounted
 ##
 ## Runtime only (crates and drones don't outlive the system); S.haul keeps
 ## the career counts.
+
+const CargoFx := preload("res://src/art/cargo_fx.gd")
 
 var g
 var store_key := "haul"
@@ -40,6 +43,9 @@ const MAX_CRATES := 12
 const DRIFT_DAMP := 0.35
 const SCATTER_KEEP := 0.6       # share of the cargo that survives a kill
 const LIFE := 900.0             # untouched crates drift off after this
+const CRATE_SC := 0.72          # a loose crate's size
+const REACH := 15.0             # how far ahead of a drone its jaws hold a crate
+const BURN := 2.4               # s a crate blown out of a ship burns for
 
 var crates: Array = []          # {id, p, v, a, spin, item, n, tag, job, t, held}
 var drones: Array = []          # {i, p, a, st, crate, t, off}
@@ -47,6 +53,7 @@ var wi := -1
 var next_id := 1
 var rng := RandomNumberGenerator.new()
 var _launch_t := 0.0
+var lids := {}                  # cargo pod -> how far its lid is open, 0 to 1
 
 func _init(game):
 	g = game
@@ -88,6 +95,24 @@ func dock_point(i: int) -> Vector2:
 		local = (mounts[i % mounts.size()] as Vector2) * float(g.vworld.hull_scale())
 	return (g.S.player as Vector2) + local.rotated(ang)
 
+## How far open the lid of cargo pod i is: it opens as a drone brings a crate
+## in and shuts behind it (voxel_world.gd draw_cargo_pods).
+func lid(i: int) -> float:
+	return float(lids.get(i, 0.0))
+
+func _step_lids(dt: float):
+	var n := 0
+	if g.get("vworld") != null and g.vworld != null:
+		n = g.vworld.pod_mounts().size()
+	if n == 0:
+		return
+	var want := {}
+	for d in drones:
+		if str(d.st) == "stow" or (str(d.st) == "carry" and (d.p as Vector2).distance_to(dock_point(int(d.i))) < 130.0) or (str(d.st) == "out" and float(d.age) < 0.4):
+			want[int(d.i) % n] = true
+	for i in range(n):
+		lids[i] = move_toward(lid(i), 1.0 if want.has(i) else 0.0, dt * 2.8)
+
 func busy() -> int:
 	var n := 0
 	for d in drones:
@@ -99,7 +124,7 @@ func _sync_drones():
 	var n := bays()
 	while drones.size() < n:
 		var i := drones.size()
-		drones.append({"i": i, "p": dock_point(i), "a": float(g.S.facing), "st": "dock", "crate": -1, "t": 0.0})
+		drones.append({"i": i, "p": dock_point(i), "a": float(g.S.facing), "st": "dock", "crate": -1, "t": 0.0, "age": 0.0})
 	while drones.size() > n:
 		var d: Dictionary = drones.pop_back()
 		_drop(d)
@@ -148,9 +173,12 @@ func spill(at_wi: int, p: Vector2, items: Dictionary, scatter: bool, job := -1) 
 			var r := rng.randf_range(10.0, 34.0) if not scatter else rng.randf_range(6.0, 20.0)
 			var v := Vector2.from_angle(a) * (rng.randf_range(4.0, 14.0) if not scatter else rng.randf_range(30.0, 70.0))
 			crates.append({"id": next_id, "p": p + Vector2.from_angle(a) * r, "v": v, "a": rng.randf() * TAU,
-				"spin": rng.randf_range(-0.6, 0.6), "item": str(l[0]), "n": n, "tag": false, "job": job, "t": 0.0, "held": -1})
+				"spin": rng.randf_range(-0.6, 0.6), "item": str(l[0]), "n": n, "tag": false, "job": job, "t": 0.0, "held": -1,
+				"roll": a, "hot": BURN if scatter else 0.0})
 			next_id += 1
 			made += 1
+	if made > 0 and g.get("vworld") != null and g.vworld != null and g.get("blasts") != null and g.blasts.ready():
+		g.blasts.scraps(p, 26.0, 6 + made)       # bits of the hold come out with them
 	return made
 
 ## Crates loose in this system and not on a drone.
@@ -255,11 +283,15 @@ func step(dt: float, docked: bool):
 		c.p = (c.p as Vector2) + (c.v as Vector2) * dt
 		c.v = (c.v as Vector2) * maxf(0.0, 1.0 - DRIFT_DAMP * dt)
 		c.a = float(c.a) + float(c.spin) * dt
+		c.roll = float(c.roll) + float(c.spin) * 2.2 * dt
+		c.hot = maxf(0.0, float(c.hot) - dt)
 		if float(c.t) > LIFE and not c.tag:
 			crates.erase(c)
 	_launch_t = maxf(0.0, _launch_t - dt)
 	for d in drones:
+		d.age = float(d.age) + dt
 		step_drone(d, dt)
+	_step_lids(dt)
 
 func _claimed() -> Dictionary:
 	var out := {}
@@ -312,6 +344,7 @@ func step_drone(d: Dictionary, dt: float):
 			if not c.is_empty():
 				d.crate = int(c.id)
 				d.st = "out"
+				d.age = 0.0
 				_launch_t = 0.35   # drones leave the bay one after another
 		"out":
 			var c := crate(int(d.crate))
@@ -333,6 +366,11 @@ func step_drone(d: Dictionary, dt: float):
 				return
 			d.p = c.p
 			d.t = float(d.t) + dt
+			# the clamp field stills it and squares it up with the jaws
+			var k := minf(1.0, dt * 7.0)
+			c.v = (c.v as Vector2) * (1.0 - k)
+			c.a = lerp_angle(float(c.a), float(d.a), k)
+			c.roll = lerp_angle(float(c.roll), 0.0, k)
 			if float(d.t) >= CLAMP_T:
 				c.held = int(d.i)
 				c.v = Vector2.ZERO
@@ -421,59 +459,77 @@ func draw_voxel(v, at_wi: int):
 	if at_wi != wi:
 		return
 	var d = g.drawer
-	var has_pod: bool = v.has_sprite("vx_cargo_pod")
+	var now: float = g.time
 	for c in crates:
 		var p: Vector2 = c.p
-		if not d.visible(p, 40):
+		if int(c.held) >= 0 or not d.visible(p, 40):
 			continue
-		if int(c.held) >= 0:
-			# carried: the pod rides in the drone's fork clamp
-			p += Vector2.from_angle(float(c.a)) * 7.0
-		if has_pod:
-			v.put("vx_cargo_pod", p, float(c.a), 0.8 if int(c.held) < 0 else 0.6, Color(0, 0, 0, 1), 0.0, p.y + (2.0 if int(c.held) >= 0 else 0.0))
-		if c.tag and int(c.held) < 0 and int(g.time * 3.0 + int(c.id)) % 2 == 0:
-			v.add_light(p, 8.0, 34.0, Color(1.0, 0.65, 0.25), 0.6)
-	var dm := "vx_drone_loader" if v.has_sprite("vx_drone_loader") else ("vx_drone_collector" if v.has_sprite("vx_drone_collector") else "")
+		var lift := sin(now * 0.9 + int(c.id)) * 2.0
+		CargoFx.loose(v, str(c.item), p, float(c.a), float(c.roll), CRATE_SC, lift, p.y)
+		if float(c.hot) > 0.0:
+			var k := float(c.hot) / BURN
+			g.blasts.flame(v, p - (c.v as Vector2) * 0.06, now + int(c.id) * 0.13, 0.55 * k + 0.1, now + int(c.id), lift + 5.0, p.y + 2.0)
+			v.add_light(p, 12.0, 46.0, Color(1.0, 0.5, 0.18), 1.2 * k)
+		if c.tag:
+			v.put("vx_cs_tag", p, now * 2.4 + int(c.id), 0.62, Color(0, 0, 0, 1), 22.0 + 2.0 * sin(now * 4.0 + int(c.id)), p.y + 6.0)
+			v.add_light(p, 14.0, 34.0, Color(1.0, 0.65, 0.25), 0.45 + 0.2 * sin(now * 4.0 + int(c.id)))
 	for dr in drones:
-		if str(dr.st) == "dock" or dm == "":
-			continue
-		var p: Vector2 = dr.p
-		if not d.visible(p, 30):
-			continue
-		v.put(dm, p, float(dr.a), 0.8, Color(0, 0, 0, 1), 6.0, p.y + 4.0)
-		v.add_light(p - Vector2.from_angle(float(dr.a)) * 6.0, 6.0, 22.0, Color(0.5, 0.85, 1.0), 0.5)
+		if str(dr.st) != "dock" and d.visible(dr.p, 50):
+			_draw_drone(v, dr, now)
+
+## A drone holds its place (d.p, where the crate is) between its jaws.
+func _draw_drone(v, dr: Dictionary, now: float):
+	var ang := float(dr.a)
+	var fwd := Vector2.from_angle(ang)
+	var st_ := str(dr.st)
+	# out of its pod it grows clear of the hull, and folds back in when it lands
+	var out := clampf(float(dr.age) / 0.35, 0.0, 1.0) if st_ == "out" else 1.0
+	if st_ == "back":
+		out = clampf((dr.p as Vector2).distance_to(dock_point(int(dr.i))) / 40.0, 0.25, 1.0)
+	var sc := 0.72 * (0.35 + 0.65 * out)
+	var p: Vector2 = dr.p - fwd * REACH * out
+	var z := 8.0 + 5.0 * sin(out * PI)
+	var shut := 0.0
+	if st_ == "clamp":
+		shut = clampf(float(dr.t) / CLAMP_T * 1.6 - 0.6, 0.0, 1.0)
+	elif st_ == "carry":
+		shut = 1.0
+	elif st_ == "stow":
+		shut = 1.0 - clampf(float(dr.t) / STOW_T * 3.0, 0.0, 1.0)
+	v.put("vx_drone_loader_%d" % roundi(shut * 3.0), p, ang, sc, Color(0, 0, 0, 1), z, p.y + 4.0)
+	if st_ in ["out", "carry", "back"]:
+		for s in [-1.0, 1.0]:
+			var q: Vector2 = p + Vector2(-26.5, 9.4 * s).rotated(ang) * sc
+			v.put("vx_cs_jet_%d" % (int(now * 18.0 + s + int(dr.i)) % 3), q, ang, sc, Color(0, 0, 0, 1), z + 3.0, p.y + 3.9)
+		v.add_light(p - fwd * 22.0, z + 4.0, 30.0, Color(0.5, 0.85, 1.0), 0.7)
+	var c := crate(int(dr.crate))
+	if c.is_empty():
+		return
+	if st_ == "clamp":
+		# a field ring closes round the crate, running up and down it
+		var k := clampf(float(dr.t) / CLAMP_T, 0.0, 1.0)
+		var at: Vector2 = c.p
+		v.put("vx_cs_ring", at, now * 3.0, 1.15 - 0.5 * k, Color(0, 0, 0, 1), 6.0 + 7.0 * sin(k * TAU), at.y + 5.0)
+		v.add_light(at, 14.0, 44.0, Color(0.4, 0.95, 1.0), 0.6 + 0.6 * k)
+	elif int(c.held) >= 0:
+		var sink := 0.0
+		if st_ == "stow":
+			sink = clampf(float(dr.t) / STOW_T * 1.4 - 0.4, 0.0, 1.0)      # let go, down into the open pod
+		CargoFx.loose(v, str(c.item), dr.p, ang, 0.0, CRATE_SC * (1.0 - 0.45 * sink), z * (1.0 - sink), dr.p.y + 4.5)
 
 func draw_fx(fx: Node2D):
 	if wi != int(g.S.current):
 		return
 	var font := ThemeDB.fallback_font
 	var pl: Vector2 = g.S.player
-	var now: float = g.time
 	for c in crates:
 		var p: Vector2 = c.p
-		if not g.drawer.visible(p, 40) or int(c.held) >= 0:
+		if int(c.held) >= 0 or not g.drawer.visible(p, 40):
 			continue
-		if c.tag:
-			var k := 0.5 + 0.5 * sin(now * 6.0 + int(c.id))
-			var s := 9.0 + 2.0 * k
-			fx.draw_polyline(PackedVector2Array([p + Vector2(0, -s - 10), p + Vector2(s * 0.6, -10), p + Vector2(0, -10 + s * 0.4), p + Vector2(-s * 0.6, -10), p + Vector2(0, -s - 10)]), Color(1.0, 0.7, 0.3, 0.8), 1.5)
 		var dist := pl.distance_to(p)
 		if dist < 260.0:
 			var al := clampf((260.0 - dist) / 100.0, 0.0, 1.0)
-			fx.draw_string(font, p + Vector2(-60, 22), label(c), HORIZONTAL_ALIGNMENT_CENTER, 120, 9, Color(0.9, 0.92, 1.0, al * 0.85))
-	for dr in drones:
-		var st_ := str(dr.st)
-		if st_ == "clamp":
-			# tractor clamps close round the crate
-			var p: Vector2 = dr.p
-			var k := clampf(float(dr.t) / CLAMP_T, 0.0, 1.0)
-			fx.draw_arc(p, 18.0 - 8.0 * k, 0.0, TAU, 20, Color(0.5, 0.85, 1.0, 0.7), 1.5)
-		elif st_ == "carry" or st_ == "stow":
-			var p: Vector2 = dr.p
-			fx.draw_arc(p, 9.0, 0.0, TAU, 14, Color(0.5, 0.85, 1.0, 0.35), 1.0)
-			if st_ == "stow":
-				var k := clampf(float(dr.t) / STOW_T, 0.0, 1.0)
-				fx.draw_line(p, p + Vector2(0, -14.0 * (1.0 - k)), Color(0.6, 0.95, 1.0, 0.6), 2.0)
+			fx.draw_string(font, p + Vector2(-60, 24), label(c), HORIZONTAL_ALIGNMENT_CENTER, 120, 9, Color(0.9, 0.92, 1.0, al * 0.85))
 
 # ------------------------------------------------------------------ dev
 

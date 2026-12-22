@@ -60,6 +60,7 @@ const CraftWin := preload("res://src/ui/win_crafting.gd")
 const Follow := preload("res://src/onfoot/companion_follow.gd")
 const DecorMode := preload("res://src/stations/decor_mode.gd")
 const Ops := preload("res://src/stations/hangar_ops.gd")
+const CargoFx := preload("res://src/art/cargo_fx.gd")
 const CargoPanel := preload("res://src/stations/cargo_panel.gd")
 
 const T := 24.0
@@ -126,6 +127,7 @@ var baked_scale := Vector2.ZERO
 var outside                     # hides anything beyond the space doors
 var bots: Array = []            # loader robots: {p, home, path, job, carry, face, wait, k}
 var jobs: Array = []            # crates to move: {dir: "off"/"on", size}
+var dust := CargoFx.new()        # crates being set down
 var pile: Array = []            # crate sizes on the floor pile by your bay
 var poll_t := 0.0
 var modal = null                # inventory panel while open
@@ -1346,7 +1348,7 @@ func bot_home(i: int) -> Vector2:
 func pile_p() -> Vector2:
 	if external:
 		return Vector2((W * 0.5 + 4.2) * T, (lobby_y + 1.1) * T)
-	return Vector2(bay_centre(bay).x - 3.6 * T, (BAY_D - 3.5) * T)
+	return Vector2(bay_centre(bay).x - 3.6 * T, (BAY_D - 4.5) * T)
 
 func ramp_top() -> Vector2:
 	return ship.tile(ship.cc, ship.deck + 0.25) if ship != null else board_p()
@@ -1383,6 +1385,7 @@ func poll_bots(first := false):
 		ship.refresh_crates(g.hold)
 
 func step_bots(dt: float):
+	dust.step(dt)
 	if bots.is_empty():
 		return
 	poll_t -= dt
@@ -1391,6 +1394,12 @@ func step_bots(dt: float):
 		poll_bots()
 	for b in bots:
 		b.k = float(b.k) + dt
+		var set_down := CargoFx.step_bot(b, dt, float(b.wait) <= 0.0 and not (b.path as Array).is_empty())
+		if set_down != "" and bool(b.get("to_pile", false)):
+			pile.append(set_down)
+			while pile.size() > 18:
+				pile.pop_front()
+			dust.puff(b.from, 12.0)
 		if float(b.wait) > 0.0:
 			b.wait = float(b.wait) - dt
 			continue
@@ -1417,6 +1426,8 @@ func _next_leg(b: Dictionary):
 		return
 	var j: Dictionary = jobs.pop_front()
 	b.job = {"dir": j.dir, "size": j.size, "stage": "fetch"}
+	# not all through the hatch at once
+	b.wait = 0.8 * bots.filter(func(o): return o != b and str((o.job as Dictionary).get("stage", "")) == "fetch").size()
 	if j.dir == "off":
 		b.path = [ramp_low(), ramp_top()]
 	else:
@@ -1430,21 +1441,18 @@ func _arrived(b: Dictionary):
 		j.stage = "deliver"
 		b.wait = 0.5
 		if j.dir == "off":
-			b.carry = j.size
+			CargoFx.bot_take(b, j.size, b.p)
 			b.path = [ramp_low(), pile_p() + Vector2(10, 4)]
 		else:
-			var i := pile.find(j.size)
+			var i := pile.rfind(j.size)
+			CargoFx.bot_take(b, j.size, pile_at(i) if i >= 0 else b.p)
 			if i >= 0:
 				pile.remove_at(i)
-			b.carry = j.size
 			b.path = [ramp_low(), ramp_top()]
 	else:
 		b.wait = 0.4
-		if j.dir == "off":
-			pile.append(b.carry)
-			while pile.size() > 18:
-				pile.pop_front()
-		b.carry = ""
+		b.to_pile = j.dir == "off"
+		CargoFx.bot_put(b, pile_at(pile.size() % 6) if b.to_pile else b.p)
 		b.job = {}
 		b.path = [ramp_low(), b.home] if j.dir == "on" else [b.home]
 
@@ -1481,21 +1489,20 @@ func draw_crew(v, t: float):
 			"copilot":
 				v.add_light(e.p + Vector2(0, -8), fz + 10.0, 18.0, Color(1.0, 0.35, 0.3) if bool(e.busy) else Color(0.45, 0.95, 1.0), 0.45)
 
+## Where crate i of the pile stands: six to a layer.
+func pile_at(i: int) -> Vector2:
+	var q := i % 6
+	return pile_p() + Vector2(float(q % 3 - 1) * 21.0, float(q / 3) * 19.0)
+
 func draw_bots(v):
-	var pp := pile_p()
 	for i in range(pile.size()):
 		var lay := i / 6
-		var q := i % 6
-		var cp := pp + Vector2(float(q % 3 - 1) * 13.0, float(q / 3) * 13.0)
+		var cp := pile_at(i)
 		v.put("vx_int_crate_" + str(pile[i]), cp, 0.0, 0.85 if str(pile[i]) == "2x2" else 1.0, tint(SLOT), lay * 14.0, cp.y + lay * 0.5)
 	for b in bots:
-		if not visible_at(b.p, 30.0):
-			continue
-		var z := floor_z(b.p) + absf(sin(float(b.k) * 9.0)) * 0.4
-		v.put("vx_int_loader_bot", b.p, float(b.face), 1.0, tint(SLOT), z, b.p.y + 0.2)
-		if str(b.carry) != "":
-			v.put("vx_int_crate_" + str(b.carry), b.p, float(b.face), 0.8 if str(b.carry) == "2x2" else 1.0, tint(SLOT), z + 13.5, b.p.y + 0.3)
-		v.add_light(b.p + Vector2.from_angle(float(b.face)) * 8.0, z + 12.0, 24.0, Color(0.4, 0.95, 1.0), 0.5)
+		if visible_at(b.p, 30.0):
+			CargoFx.draw_bot(v, b, tint(SLOT), tint(SLOT), floor_z(b.p) + (absf(sin(float(b.k) * 9.0)) * 0.3 if not (b.path as Array).is_empty() else 0.0))
+	dust.draw(v)
 
 # ----------------------------------------------------------------- draw
 
