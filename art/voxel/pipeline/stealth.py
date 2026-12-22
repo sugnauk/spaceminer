@@ -54,6 +54,12 @@ for _d in SETS.values():
     _d.update(chest="stealth", pads=("", ""), legs="stealth", boots="stealth", helm="stealth")
 
 
+def gear():
+    """The big pieces of each set (stealth_gear.py, which draws with this file's tools)."""
+    import stealth_gear
+    return stealth_gear
+
+
 def sym(m, x0, y0, z0, x1, y1, z1, mat, **kw):
     m.box(x0, y0, z0, x1, y1, z1, mat, **kw)
     m.box(x0, -y1, z0, x1, -y0, z1, mat, **kw)
@@ -151,7 +157,7 @@ def dress(m, f, key, d, left_off):
         sym(m, 0, 5, 15, 3, 7, 16, trim)
         art(m, "back", 26, mirror(("MMMMM", "TMMMM", ".TMMM", "..TMM", "...TG", "....G", "....G", "....G")), p, out=1)
         if hang("cape"):                                          # two swallow tails, each cut to a point
-            cloak(m, coat, trim, lambda a: 4 + np.abs(a - 5.0) * 2.0 + np.where(a < 1, 9, 0))
+            cloak(m, coat, trim, lambda a: 4 + np.abs(a - 5.0) * 2.0 + np.where(a < 1, 4, 0))
             art(m, "back", 26, mirror(("....T", "...TT", "..TT.", ".TT.G", "..TT.", "...TT", "....T")), p)
         rng = (np.abs(X) < 5) & (AY < 6) & ~((np.abs(X) > 4) & (AY > 5)) & (Z > 26) & (Z < 29)      # the cowl's skirt
         put(m, rng & ~((np.abs(X) < 3) & (AY < 3)), coat)
@@ -336,6 +342,10 @@ def dress(m, f, key, d, left_off):
                 seg(m, q, q, 1.4, trim)
 
 
+    if key in gear().BODY:
+        gear().BODY[key](m, f, d, hang)
+
+
 def skirt(m, mat, trim, z0):
     """Split panels at each hip and behind, open down the front."""
     fl = np.clip((15 - Z) / 9.0, 0, 1)
@@ -442,8 +452,13 @@ def sleeves(m, f, key, d):
             for q in (13, 15, 17):
                 put(m, l.band(q, q + 1, g=1) & (l.W > 0), trim)
             put(m, l.band(19, 24, w0=0.4) & (np.abs(l.U) < 1), "st_ash")
+        if key in gear().ARM:
+            gear().ARM[key](m, l)
     for sg in (1, -1):
-        shoulder(m, f, key, d, sg)
+        if key in gear().PAD:
+            gear().PAD[key](m, f, Y * sg, Z + f.drop, sg, d)
+        else:
+            shoulder(m, f, key, d, sg)
 
 
 def shoulder(m, f, key, d, sg):
@@ -631,6 +646,8 @@ def hose(m, f, key, d):
                 put(m, l.band(q, q + 1, g=1) & gap, trim)
             put(m, l.band(7.4, 11, g=2, u0=1.4) & (np.abs(l.W) < 1.6) & gap, "st_ash")
             put(m, l.band(10.4, 13.6, g=1, w0=0) & gap, "st_ash")
+        if key in gear().LEG:
+            gear().LEG[key](m, f, l, gap)
     put(m, f.torso(12.9, 15), cloth, only_empty=True)
 
 
@@ -879,3 +896,5 @@ def helm(m, key, d):
             seg(m, a, b, r, col)
         art(m, "back", 39, mirror(("....G", "...GG", "....G", "....G", "...GG", "..GGG")), pal(d, G="war_red2"))
         put(m, (X > -3) & (X < 3) & (AY < 1) & (Z > 39), "orange", only_solid=True)
+    if key in gear().HELM:
+        gear().HELM[key](m, d)
