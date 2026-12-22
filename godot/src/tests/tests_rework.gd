@@ -8378,7 +8378,7 @@ func test_stage_lifts():
 	for d in dests:
 		if int(d.to) >= 0:
 			floors += 1
-	ok(floors == room.Exchange.FLOORS.size() and dests.any(func(d): return int(d.to) == -1), "each lift goes to every floor of the station and the hangar")
+	ok(floors == room.Exchange.FLOOR_PLAN.size() and dests.any(func(d): return int(d.to) == -1), "each lift goes to every floor of the station and the hangar")
 	for k in range(2):
 		room.player.p = room.stage_lift_front(k)
 		room.update_near()

@@ -44,6 +44,7 @@ var floors: Array = []          # per floor: its people
 var tick := 0
 var cloth: Array = []           # tint slots for clothes
 var hair_slots: Array = []      # tint slots for hair
+var guard_model := "vx_chr_guard"   # who keeps order here (it has a walk cycle)
 var drawn := 0                  # people drawn last frame (dev stats, tests)
 var stepped := 0                # people stepped last frame
 var mix: Dictionary = {}        # the station style's crowd mix
@@ -682,7 +683,7 @@ func draw(v, f: int):
 		var face: float = n.face
 		match str(n.style):
 			"guard":
-				v.put(room.frame("vx_chr_guard", n.walk, mv), p, face, 1.0, room.tint(room.HALL_SLOT), bz, order)
+				v.put(room.frame(guard_model, n.walk, mv), p, face, 1.0, room.tint(room.HALL_SLOT), bz, order)
 			"crew":
 				Gait.crew(v, p, face, room.tint(int(n.look.suit)), z, order, float(n.walk), mv)
 			_:

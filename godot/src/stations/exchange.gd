@@ -72,7 +72,7 @@ const CHUNK := 16               # baked floor chunk width (tiles)
 ## wide stair; isles: what stands on each atrium island [north half, south
 ## half], west to east; bays: service bays in the mezzanine facade (west
 ## column, 6 wide); crowd: people on the floor.
-const FLOORS := [
+const FLOOR_PLAN := [
 	{"id": "lobby", "name": "CONCOURSE", "lv": 1, "w": 46, "stairs": [20, 40], "crowd": 32, "sub": "Hangar lift · contracts · hull showcase",
 		"isles": [["board", "seats"], ["globe", "terminals"], ["seats", "plants"]], "bays": [12, 28]},
 	{"id": "food", "name": "FOOD COURT", "lv": 2, "w": 48, "stairs": [14, 38], "crowd": 40, "sub": "Cafes · noodles · bar · arcade",
@@ -82,6 +82,7 @@ const FLOORS := [
 	{"id": "ship", "name": "SHIPWORKS", "lv": 4, "w": 60, "stairs": [38, 52], "crowd": 34, "sub": "Upgrades · mining gear · drones · bots",
 		"isles": [["ship_holo", "crates"], ["seats", "plants"], ["ship_holo", "terminals"], ["crates", "seats"], ["plants", "vending"]], "bays": [14, 22, 30]},
 ]
+var FLOORS: Array = FLOOR_PLAN   # a deck cut to its outside shape has its own (deck_room.gd)
 ## Stand-in models for seating and plants. Every spot is also listed in
 ## DECOR_SPOTS so the decor pass can swap in new chairs, tables and plants.
 const DECOR_MODEL := {"table": "vx_decor_table_round", "bench": "vx_decor_bench", "plant": "vx_decor_fern", "planter": "vx_int_planter_big", "seat": "vx_decor_chair_cafe"}
@@ -165,7 +166,7 @@ var flows: Node2D               # moving light (additive)
 func setup(game, o := {}):
 	g = game
 	opts = o
-	items = Items.new(g)
+	items = make_items()
 	rng.seed = 4242 + int(o.get("wi", 0))
 	var args := OS.get_cmdline_user_args()
 	white = str(o.get("style", "")) == "white" or args.has("--ex-white")
@@ -228,7 +229,7 @@ func setup(game, o := {}):
 	world.add_child(vox)
 	panel = ShopPanel.new(g, self)
 	add_child(panel)
-	crowd = Crowd.new(self, 777 + int(o.get("wi", 0)))
+	crowd = make_crowd(777 + int(o.get("wi", 0)))
 	npcs = crowd.npcs
 	# where you come in: the hangar lift, or the shop an auto-route wanted
 	player.p = lift_front(hangar_lift())
@@ -266,6 +267,44 @@ func setup(game, o := {}):
 	enter_floor(floor_of(player.p))
 	cam = player.p
 	_process(0.0)
+
+# ------------------------------------------------- what a deck_room.gd changes
+
+func make_items():
+	return Items.new(g)
+
+func make_crowd(seed_: int):
+	return Crowd.new(self, seed_)
+
+func make_depth():
+	return HallDepth.new(self)
+
+## The height of shop z's floor.
+func shop_z(z: int) -> float:
+	return DECK_Z if Items.ZONES[z].row == "n" else 0.0
+
+## Its name and line on the sign.
+func shop_sign(z: int) -> Array:
+	return [str(Items.ZONES[z].name), str(Items.ZONES[z].sub)]
+
+## Floor height without the shops' stages or the terraces.
+func base_z(p: Vector2) -> float:
+	return DECK_Z if is_up(p) else 0.0
+
+## Props worth looking at this frame.
+func near_props() -> Array:
+	return props[fl]
+
+## Lamps to light the people near p by.
+func near_lamps(_p: Vector2) -> Array:
+	return lamps[fl].duplicate()
+
+## Keep the camera on the floor (hw, hh: half the view, world units).
+func clamp_cam(hw: float, hh: float):
+	var w := floor_w(fl) * T
+	var o := oy(fl)
+	cam.x = clampf(cam.x, minf(hw - 30.0, w * 0.5), maxf(w - hw + 30.0, w * 0.5))
+	cam.y = clampf(cam.y, o + hh - 110.0, maxf(o + H * T - hh + 40.0, o + hh - 110.0))
 
 # --------------------------------------------------------------- geometry
 
@@ -453,7 +492,7 @@ func aisles(f: int) -> Array:
 # ------------------------------------------------------------------ build
 
 func build():
-	depth = HallDepth.new(self)
+	depth = make_depth()
 	for f in range(FLOORS.size()):
 		props.append([])
 		statics.append([])
@@ -935,7 +974,7 @@ func build_shop(z: int):
 	var north: bool = zd.row == "n"
 	if str(zd.id) == "decor":
 		_dress_garden(r, north)
-	var fz := DECK_Z if north else 0.0
+	var fz := shop_z(z)
 	var lane := 0 if north else 3
 	var front := shop_front(z)
 	# the front row is seen from behind, so it gets a low open front
@@ -1043,8 +1082,8 @@ func zone_tag(z: int) -> Array:
 	var up: bool = Items.ZONES[z].row == "n"
 	# a showroom's low open front: the sign hangs low over it
 	if Showroom.front_model(str(Items.ZONES[z].id), up) != "":
-		return [shop_front(z), DECK_Z + Showroom.sign_h(str(Items.ZONES[z].id)) * V]
-	return [shop_front(z), (DECK_Z + 50.0 * V) if up else 30.0 * V]
+		return [shop_front(z), shop_z(z) + Showroom.sign_h(str(Items.ZONES[z].id)) * V]
+	return [shop_front(z), shop_z(z) + (50.0 if up else 30.0) * V]
 
 # ------------------------------------------------------------------ lifts
 
@@ -1155,10 +1194,7 @@ func _process(dt: float):
 	var z := ZOOM * FootZoom.tick(dt)
 	var hw := vs.x * 0.5 / z
 	var hh := vs.y * 0.5 / (z * sy)
-	var w := floor_w(fl) * T
-	var o := oy(fl)
-	cam.x = clampf(cam.x, minf(hw - 30.0, w * 0.5), maxf(w - hw + 30.0, w * 0.5))
-	cam.y = clampf(cam.y, o + hh - 110.0, maxf(o + H * T - hh + 40.0, o + hh - 110.0))
+	clamp_cam(hw, hh)
 	world.scale = Vector2(z, z * sy)
 	world.position = (vs * 0.5 - cam * world.scale).round()
 	view_rect = Rect2(-world.position / world.scale, vs / world.scale)
@@ -1495,7 +1531,7 @@ func visible_at(p: Vector2, r: float, h := 0.0) -> bool:
 
 func draw_room(v):
 	var t0 := t
-	for pr in props[fl]:
+	for pr in near_props():
 		if visible_at(pr[1], 120.0, pr[4]):
 			v.put(pr[0], pr[1], pr[2], 1.0, tint(pr[3]), pr[4], pr[5])
 	# spinning hulls on the shipworks platforms
@@ -1573,7 +1609,7 @@ func draw_room(v):
 	else:
 		v.put("vx_chr_player_idle", player.p, player.face, 1.0, Color(0, 0, 0, 1), pz, char_order(player.p))
 	# lights: the nearest lamps, the lifts, the display you're at
-	var ls: Array = lamps[fl].duplicate()
+	var ls: Array = near_lamps(player.p)
 	ls.sort_custom(func(a, b): return a.distance_squared_to(player.p) < b.distance_squared_to(player.p))
 	for i in range(mini(7, ls.size())):
 		v.add_light(ls[i], floor_z(ls[i]) + 40.0, 180.0, lamp_col, lamp_k * (1.15 if white else 1.0))
