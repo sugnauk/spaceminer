@@ -187,11 +187,13 @@ def camp():
 
 
 def maw():
+    """The whole mothership has to fit between the title and the progress bar:
+    its jaws end at about y 900 of 1080."""
     B.reset(RES, 48)
     world((0.05, 0.01, 0.02), 1)
     B.mothership("vharr", (0, 470, 26), (0, 24, -90), 0.62)
-    ship("skiff", (-3, 52, -9), (0, 16, -78), 0.16, 16, (0.08, 0.5, 1))
-    for l, r in (((-30, 150, 14), (-10, 10, -88)), ((34, 170, 2), (-10, -10, -96)), ((8, 240, 26), (0, 0, -90))):
+    ship("skiff", (-2, -168, 24), (0, 16, -78), 0.14, 16, (0.08, 0.5, 1))
+    for l, r in (((-30, -70, 42), (-10, 10, -88)), ((34, -50, 34), (-10, -10, -96)), ((-62, 40, 22), (0, 0, -90))):
         s = B.load("vx_vharr_interceptor", loc=l, rot=r, scale=0.2)
         B.engines(s, "vx_vharr_interceptor", 14, 0.5, (1, 0.08, 0.12), 2.4)
         f = (s.matrix_world.to_3x3() @ Vector((1, 0, 0))).normalized()
@@ -199,9 +201,9 @@ def maw():
             B.bolt(s.location + f * j, f, 7, 0.35, (1, 0.06, 0.1), 6)
     B.light_sun((60, 0, 60), 3.5, (1, 0.4, 0.35), 4)
     B.light_sun((50, 0, -50), 1.4, (0.5, 0.6, 1), 8)
-    B.light_area((-20, 20, 30), (-2, 62, -9), 20, 5e4, (0.9, 0.95, 1))
+    B.light_area((-20, -200, 66), (-2, -158, 27), 20, 5e4, (0.9, 0.95, 1))
     B.light_point((10, 330, 30), 1.2e6, (1, 0.06, 0.08), 20)
-    B.camera((0, -10, 4), (0, 300, 10), lens=30)
+    B.camera((0, -230, 40), (0, -130, 32.7), lens=25)
     B.render("maw", {"glow": [B.to_px((10, 330, 30))]}, glow=0.6)
 
 

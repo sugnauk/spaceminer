@@ -2716,7 +2716,7 @@
   {
    "key": "laser",
    "name": "Beam focusing",
-   "desc": "+30% mining damage per level for every ship weapon.",
+   "desc": "+30% mining damage and +15% ship gun damage per level.",
    "base": 60,
    "grow": 1.7,
    "max": 15
@@ -2748,7 +2748,7 @@
   {
    "key": "range",
    "name": "Beam optics",
-   "desc": "+24 weapon range per level.",
+   "desc": "+24 mining range per level. Ship guns keep their own range.",
    "base": 100,
    "grow": 1.65,
    "max": 10
@@ -2764,7 +2764,7 @@
   {
    "key": "droneTech",
    "name": "Drone engineering",
-   "desc": "+35% autonomous mining damage per level.",
+   "desc": "+35% drone mining damage and room for one more escort drone per level.",
    "base": 300,
    "grow": 1.6,
    "max": 15
@@ -3112,7 +3112,7 @@
     "mass": 3,
     "energy": 1,
     "cost": 3800,
-    "desc": "+60 capacity; rare and better minerals sell for +10%."
+    "desc": "+60 capacity; uncommon and better minerals sell for +10%."
    },
    {
     "name": "Dimensional hold",
@@ -3609,7 +3609,7 @@
     "energy": 1,
     "mass": 1,
     "cost": 5200,
-    "desc": "+20% rare finds; shows formations on the minimap."
+    "desc": "+20% better odds of relics and blueprints from rare cores."
    },
    {
     "name": "Overclock module",
@@ -3618,7 +3618,7 @@
     "mass": 1,
     "cost": 7600,
     "sold": "rust",
-    "desc": "+30% weapon damage, +50% weapon heat."
+    "desc": "+30% mining damage, +50% mining heat. Ship guns are unchanged."
    },
    {
     "name": "Jump drive",

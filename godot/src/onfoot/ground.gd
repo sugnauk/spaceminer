@@ -80,7 +80,18 @@ const SURFACE_TYPES := {
 	# record its plants and animals (src/planets/survey.gd); the terms are in m.survey
 	"survey": {"name": "Field survey", "desc": "Settlers want to know what lives at %s on %s before they send families. Land, record its plants and animals, and try not to scare them off.", "kinds": ["camp", "crash", "ore", "cave"], "pay": 0.85},
 	"hunt": {"name": "Hunt", "desc": "", "kinds": ["camp", "crash", "ore", "cave"], "pay": 1.0},
+	# in a capital city's streets, among its crowds (src/planets/street_jobs.gd); street_offer() makes them
+	"tail": {"name": "Tail the mark", "desc": "Somebody in %s is passing secrets to %s. Pick them out of the market crowd, follow them without being seen, and record who they meet.", "kinds": [], "pay": 1.2},
+	"chase": {"name": "Run them down", "desc": "A courier in %s is carrying stolen goods for %s, and they run at the sight of trouble. Catch them before they're out of town. Alive and unhurt pays best.", "kinds": [], "pay": 1.0},
+	"witness": {"name": "Walk the witness", "desc": "Someone in the housing at %s will testify against %s. Walk them to the mag-train. People have been hired to stop them, and they look like anyone else.", "kinds": [], "pay": 1.35},
 }
+## Street jobs: how often the legal board has one where there is a capital,
+## who is behind them, and what can be different about one (m.sv; the card
+## doesn't say).
+const STREET_ODDS := 0.5
+const STREET_FOES := {"bandit": "a pirate crew", "rust": "a gang of Clan outcasts", "guard": "a corporation"}
+const STREET_VARS := {"tail": ["ambush", "split", "rival"], "chase": ["ship", "friends", "drop"], "witness": []}
+const STREET_VAR_ODDS := 0.55
 ## Share of surface jobs at each kind of site that go in at night.
 const NIGHT_ODDS := {"bunker": 1.0, "camp": 0.5, "ore": 0.5, "cave": 0.4, "crash": 0.4}
 const SITE_NAMES := ["Hollow Spoke", "Old Tether", "Saint Ash Relay", "Kilnworks 9", "Drift Chapel", "Mire Depot", "Coldlight Annex",
@@ -156,6 +167,9 @@ func offers(key: String) -> Array:
 			var so := surface_offer()
 			if not so.is_empty():
 				out[2] = so
+			var sj := street_offer(si, int(st().seq))
+			if not sj.is_empty() and out.size() > 1:
+				out[0] = sj
 			var bo: Dictionary = g.bosses.offer(si)
 			if not bo.is_empty():
 				out.push_front(bo)
@@ -336,6 +350,35 @@ func surface_offer() -> Dictionary:
 	if (tier >= 2 or str(site.kind) == "bunker") and nr.randf() < odds:
 		m.night = true
 		m.desc = str(m.desc) + " A night op: go in under the dark with your suit light and flares."
+	return m
+
+## A job in the streets of this system's capital, now and then ({} for
+## none). It has its own dice, so the rest of the board rolls as it did.
+func street_offer(si: int, salt: int, force := "") -> Dictionary:
+	if g.get("sites") == null:
+		return {}
+	var cities: Array = g.sites.sites_in_system(si).filter(func(x): return str(x.kind) == "city" and not x.get("story", false))
+	var r := RandomNumberGenerator.new()
+	r.seed = hash("street:%d:%d:%d" % [si, salt, int(g.S.get("galaxy", {}).get("seed", 0))])
+	if cities.is_empty() or (force == "" and r.randf() >= STREET_ODDS):
+		return {}
+	var was := rng
+	rng = r
+	var site: Dictionary = cities[r.randi() % cities.size()]
+	var ty: String = force if force != "" else ["tail", "chase", "witness"][r.randi() % 3]
+	var td: Dictionary = SURFACE_TYPES[ty]
+	var foe: String = STREET_FOES.keys()[r.randi() % STREET_FOES.size()]
+	var tier: int = g.dilemmas.tier_for(false, fit_tier(roll_tier(), g.db.system_of(g.sites.planet_of(site))))
+	var s := st()
+	s.seq = int(s.seq) + 1
+	var m := {"id": "g%d" % int(s.seq), "type": ty, "illegal": false, "foe": foe, "tier": tier, "wi": g.sites.planet_of(site),
+		"reward": surface_pay(tier, float(td.pay) * g.dilemmas.pay_mult(false)), "seed": r.randi(), "site": str(site.name), "site_key": str(site.key),
+		"name": "%s: %s" % [str(td.name), str(site.name)], "desc": str(td.desc) % [str(site.name), str(STREET_FOES[foe])]}
+	var vars: Array = STREET_VARS[ty]
+	if not vars.is_empty() and r.randf() < STREET_VAR_ODDS:
+		m.sv = str(vars[r.randi() % vars.size()])
+	rng = was
+	extras(m)
 	return m
 
 ## The guided start's ground fight (guided_start.gd): a tier-1 job, taken at

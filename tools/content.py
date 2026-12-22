@@ -100,13 +100,13 @@ RECIPES = [
 
 # Upgrade tracks (legacy, kept and rebalanced).
 UP = [
- dict(key="laser", name="Beam focusing", desc="+30% mining damage per level for every ship weapon.", base=60, grow=1.7, max=15),
+ dict(key="laser", name="Beam focusing", desc="+30% mining damage and +15% ship gun damage per level.", base=60, grow=1.7, max=15),
  dict(key="engine", name="Thruster tuning", desc="+9% thrust and top speed per level.", base=80, grow=1.6, max=10),
  dict(key="cargo", name="Cargo compression", desc="+18 cargo capacity per level.", base=55, grow=1.6, max=12),
  dict(key="tractor", name="Tractor emitters", desc="+24 tractor reach and +15% pull throughput.", base=100, grow=1.65, max=10),
- dict(key="range", name="Beam optics", desc="+24 weapon range per level.", base=100, grow=1.65, max=10),
+ dict(key="range", name="Beam optics", desc="+24 mining range per level. Ship guns keep their own range.", base=100, grow=1.65, max=10),
  dict(key="refine", name="Sales network", desc="+8% sale revenue per level, fleet-wide.", base=240, grow=1.85, max=12),
- dict(key="droneTech", name="Drone engineering", desc="+35% autonomous mining damage per level.", base=300, grow=1.6, max=15),
+ dict(key="droneTech", name="Drone engineering", desc="+35% drone mining damage and room for one more escort drone per level.", base=300, grow=1.6, max=15),
  dict(key="fleetPower", name="Fleet power routing", desc="-7% vehicle power draw per level.", base=500, grow=1.7, max=8),
  dict(key="fuel", name="Fuel tanks", desc="+40% fuel capacity per level. Refuel free at the station.", base=70, grow=1.6, max=10),
 ]
@@ -142,7 +142,7 @@ EQ = {
   dict(name="Quantum hold", cap=140, mass=2, energy=3, cost=2400, desc="+140 capacity with little mass."),
   dict(name="Bulk container racks", cap=220, mass=10, energy=0, cost=1600, mats=m(Steel=4), desc="+220 capacity, very heavy."),
   dict(name="Ore compactor", cap=90, mass=3, energy=2, cost=1100, desc="+90 capacity; cargo weighs half as much."),
-  dict(name="Shielded hold", cap=60, mass=3, energy=1, cost=1900, desc="+60 capacity; rare and better minerals sell for +10%."),
+  dict(name="Shielded hold", cap=60, mass=3, energy=1, cost=1900, desc="+60 capacity; uncommon and better minerals sell for +10%."),
   dict(name="Dimensional hold", cap=520, mass=1, energy=6, cost=30000, plan="zero_point", mats=m(Quantum_core=1), craft=1, desc="+520 capacity folded into subspace."),
  ],
  "reactor": [
@@ -198,8 +198,8 @@ EQ = {
   dict(name="Drone uplink", drone_boost=0.3, energy=2, mass=1, cost=1600, desc="+30% damage for every unit on this planet."),
   dict(name="Market uplink", sale=0.05, energy=1, mass=1, cost=2200, sold="traders", desc="+5% on your own deliveries."),
   dict(name="Cargo transfer pump", pump=1, energy=1, mass=2, cost=1300, desc="Transfer cargo to haulers from 160 units away at triple speed."),
-  dict(name="Survey beacon", rare_bonus=0.2, energy=1, mass=1, cost=2600, desc="+20% rare finds; shows formations on the minimap."),
-  dict(name="Overclock module", overclock=0.3, energy=2, mass=1, cost=3800, sold="rust", desc="+30% weapon damage, +50% weapon heat."),
+  dict(name="Survey beacon", rare_bonus=0.2, energy=1, mass=1, cost=2600, desc="+20% better odds of relics and blueprints from rare cores."),
+  dict(name="Overclock module", overclock=0.3, energy=2, mass=1, cost=3800, sold="rust", desc="+30% mining damage, +50% mining heat. Ship guns are unchanged."),
   # galaxy task 4.3: off-lane jumps (galaxy/routes.gd). range is in galaxy
   # units (a typical lane is about 0.2), spool in seconds.
   dict(name="Jump drive", jump=1, jrange=0.26, spool=8, energy=2, mass=2, cost=4800, desc="Jumps straight to a system up to one lane away, no route needed. Spools for 8 s."),
