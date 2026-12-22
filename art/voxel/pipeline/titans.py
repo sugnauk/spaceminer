@@ -1,11 +1,10 @@
-"""War battlefield giants (voxel): ships and structures several times the size
+"""War battlefield giants (voxel): ships several times the size
 of a fleet's flagship, cut into pieces side by side so each texture stays small
 enough for the web build. Run from the repo root:
 
     python3 art/voxel/pipeline/titans.py [name ...]
 
 vx_titan_concord_N, vx_titan_vharr_N   the two sides' titans, bow at +x
-vx_warfort_N                           an orbital fortress
 vx_warhulk_N                           a dead titan's broken forward hull
 
 Every piece's manifest carries "fine" (drawn bigger than the ships' voxel),
@@ -358,54 +357,6 @@ def vharr():
     return b
 
 
-def fort():
-    """An orbital fortress: a gun ring joined by eight bastion arms to a
-    towering keep."""
-    b = Big(360, 360, 96, 21)
-    x, y = b.x, b.y
-    d = np.hypot(x, y)
-    a = np.arctan2(y, x)
-    oct_ = d * np.cos(np.mod(a + np.pi / 8, np.pi / 4) - np.pi / 8)
-    ring = (oct_ < 158) & (oct_ > 122)
-    b.slab(ring, 0, 6, "gunmetal2")
-    b.slab(ring, 6, 18, "ivory", rim="gold")
-    b.plates(b.inset(ring, 2), "ivory2", "steel")
-    inner = (oct_ < 149) & (oct_ > 131)
-    b.slab(inner, 18, 25, "ivory", rim="gold")
-    b.greeble(b.inset(inner, 1), 500, ["gunmetal", "ivory2", "steel2"], "teal_glow_dim", tall=4)
-    b.greeble(ring & ~inner, 260, ["gunmetal", "steel2"], "teal_glow_dim", size=(2, 6), tall=3)
-    for k in range(8):
-        c = k * np.pi / 4 + np.pi / 8
-        u = x * np.cos(c) + y * np.sin(c)
-        v = -x * np.sin(c) + y * np.cos(c)
-        arm = (u > 40) & (u < 128) & (np.abs(v) < 9)
-        b.slab(arm, 4, 15, "gunmetal", top="deck")
-        b.slab(arm & (np.abs(v) < 4), 15, 19, "ivory2", rim="gold2")
-        b.top(arm & (np.abs(np.abs(v) - 6.5) < 1) & (np.mod(u, 6) < 3), "teal_glow")
-        bx, by = 146 * np.cos(c), 146 * np.sin(c)
-        bast = b.disc(bx, by, 25)
-        b.slab(bast, 2, 26, "ivory", rim="gold")
-        b.plates(b.inset(bast, 2), "ivory2", "steel", 15, 11)
-        b.slab(b.disc(bx, by, 17), 26, 33, "ivory", rim="gold")
-        b.gun(bx, by, 9, CON, c)
-    # the keep: stacked octagons, a crown of spires, a shield core
-    for r, z0, z1 in ((58, 0, 26), (47, 26, 40), (35, 40, 54), (23, 54, 66)):
-        s = oct_ < r
-        b.slab(s, z0, z1, "ivory", rim="gold")
-        b.plates(b.inset(s, 2), "ivory2", "steel", 17, 11)
-        b.greeble(s & (oct_ > r - 9), 150, ["gunmetal", "ivory2", "steel2"], "teal_glow_dim", size=(2, 6), tall=4)
-    for k in range(8):
-        c = k * np.pi / 4
-        b.slab(b.disc(41 * np.cos(c), 41 * np.sin(c), 2.6), 40, 72, "gold2")
-        b.slab(b.disc(41 * np.cos(c), 41 * np.sin(c), 1.5), 68, 76, "teal_glow")
-    b.slab(b.disc(0, 0, 14), 66, 80, "gunmetal", top="gold")
-    b.slab(b.disc(0, 0, 10), 76, 88, "teal_glow_dim")
-    b.slab(b.disc(0, 0, 6), 80, 94, "teal_glow")
-    b.m.anchor("core", 0, 0)
-    b.ports([3, 9, 12, 15, 21, 23, 29, 34, 37, 44, 48, 51, 58, 62], ("ivory", "ivory2", "gunmetal2"), "teal_glow", "teal_glow_dim")
-    return b
-
-
 def hulk():
     """The forward half of a dead titan: torn open, ribs showing, still hot."""
     b = concord()
@@ -441,7 +392,7 @@ def hulk():
     return n
 
 
-MODELS = {"vx_titan_concord": concord, "vx_titan_vharr": vharr, "vx_warfort": fort, "vx_warhulk": hulk}
+MODELS = {"vx_titan_concord": concord, "vx_titan_vharr": vharr, "vx_warhulk": hulk}
 
 if __name__ == "__main__":
     for name in sys.argv[1:] or MODELS:

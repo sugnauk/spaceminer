@@ -1,7 +1,7 @@
 extends SceneTree
 ## Dev tool: a look at the planned war battlefields: a real fleet battle posed
 ## round the giants of art/voxel/pipeline/titans.py. Nothing here is gameplay.
-##   godot --path godot -s res://tools/warfield_shot.gd -- out.png [wide|beast|trench|hulk|fort] [hud]
+##   godot --path godot -s res://tools/warfield_shot.gd -- out.png [wide|beast|trench|hulk] [hud]
 ## Run under xvfb-run.
 
 const M_TEAL := 63
@@ -12,7 +12,6 @@ const FIRE := [31, 30, 30, 49, 49, 101, 101]     # molten, furnace, ember, soot:
 const PLACE := {
 	"vx_titan_vharr": [Vector2(-420, -560), 0.06],
 	"vx_titan_concord": [Vector2(480, 620), PI + 0.05],
-	"vx_warfort": [Vector2(1720, -420), 0.0],
 	"vx_warhulk": [Vector2(-1350, 640), -0.5],
 }
 const VIEW := {
@@ -20,7 +19,6 @@ const VIEW := {
 	"beast": [Vector2(-330, -470), 0.8],
 	"trench": [Vector2(250, 640), 1.0],
 	"hulk": [Vector2(-1130, 560), 0.8],
-	"fort": [Vector2(1480, -230), 0.66],
 }
 
 var game: Node
