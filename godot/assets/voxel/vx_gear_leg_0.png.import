@@ -2,16 +2,12 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://box58lnojqtvu"
-path="res://.godot/imported/vx_gear_leg_0.png-fd0ef3900fdea1cacd908ffa3b8f9a4a.ctex"
-metadata={
-"vram_texture": false
-}
+uid="uid://bhys7bmnx5fkt"
+valid=false
 
 [deps]
 
 source_file="res://assets/voxel/vx_gear_leg_0.png"
-dest_files=["res://.godot/imported/vx_gear_leg_0.png-fd0ef3900fdea1cacd908ffa3b8f9a4a.ctex"]
 
 [params]
 
