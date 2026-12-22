@@ -1,12 +1,13 @@
 {
  "name": "vx_vharr_capital_brk_2",
  "voxel": 1.5,
- "w": 56,
- "h": 72,
+ "w": 89,
+ "h": 116,
  "pad": 1,
- "depth": 40,
+ "depth": 64,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
- "off": 72.0
+ "off": 72.66,
+ "fine": 0.625
 }

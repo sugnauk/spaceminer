@@ -1,0 +1,11 @@
+{
+ "name": "vx_wd_spire_ash_v2",
+ "voxel": 1.5,
+ "w": 32,
+ "h": 26,
+ "pad": 1,
+ "depth": 54,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

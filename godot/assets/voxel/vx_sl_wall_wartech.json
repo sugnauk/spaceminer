@@ -1,0 +1,11 @@
+{
+ "name": "vx_sl_wall_wartech",
+ "voxel": 1.5,
+ "w": 50,
+ "h": 7,
+ "pad": 1,
+ "depth": 13,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}
