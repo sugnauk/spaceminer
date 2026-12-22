@@ -974,6 +974,224 @@ def gun_sfx():
     write_wav("pump", norm(pm, 0.55))
 
 
+def gun_house_sfx():
+    """The gun houses (onfoot/gun_data.gd): a report for each of their guns,
+    and what the abilities do (onfoot/gun_tricks.gd). Own random stream."""
+    nz, shot = _gun_kit(9292)
+
+    def ring(parts, d, k):
+        n = int(SR * d)
+        return sum(sine(f, d) * env(n, 0.0005, k * q) * a for f, a, q in parts)
+
+    def on(x, y, at=0.0):
+        """y laid over x from `at` seconds in."""
+        s0 = int(SR * at)
+        m = min(len(y), len(x) - s0)
+        x[s0:s0 + m] += y[:m]
+        return x
+
+    def clack(d, hz, f, k=0.01):
+        n = int(SR * d)
+        return highpass(nz(n), hz) * env(n, 0.0005, k) + sine(f, d) * env(n, 0.0005, k * 1.6) * 0.5
+
+    def wet(d, lo, hi, k):
+        n = int(SR * d)
+        return band(nz(n), lo, hi) * env(n, 0.004, k) * (0.7 + 0.3 * sine(38.0, d))
+
+    # Kessler: the lever thrown after the shot
+    x = shot(0.62, 2200, 1700, 170, 55, 1.1, 1.0, 0.6, 0.2, 1000, thump=1.0, slap=0.35, drive=2.0)
+    write_wav("gun_lever", norm(on(on(x, clack(0.05, 1500, 430) * 0.35, 0.3), clack(0.06, 1100, 300, 0.014) * 0.45, 0.42), 0.75))
+    # Atlas: square, heavy and tidy
+    write_wav("gun_slab", norm(shot(0.3, 2000, 1700, 190, 75, 0.9, 1.0, 0.35, 0.1, thump=0.8, slap=0.25, drive=2.0), 0.65))
+    write_wav("gun_battle", norm(shot(0.34, 1700, 1500, 165, 60, 1.0, 1.1, 0.5, 0.15, 1000, thump=1.0, slap=0.35, drive=2.3), 0.72))
+    n = int(SR * 0.9)
+    f = np.linspace(3200, 500, n)
+    x = shot(0.9, 3800, 2600, 210, 45, 1.4, 0.7, 0.6, 0.35, 1500, thump=1.2, slap=0.4, drive=2.0)
+    x += sine(f, 0.9) * env(n, 0.001, 0.09) * 0.4 + saw(np.linspace(90, 60, n), 0.9) * env(n, 0.002, 0.16) * 0.25
+    write_wav("gun_rail", norm(x, 0.85))
+    write_wav("gun_drum", norm(shot(0.38, 1300, 1150, 120, 42, 0.8, 1.4, 0.6, 0.16, 750, thump=1.4, slap=0.25, drive=2.4), 0.78))
+    x = shot(1.3, 900, 800, 90, 28, 0.6, 1.6, 1.3, 0.5, 480, thump=2.2, slap=0.4, drive=2.6)
+    write_wav("gun_siege", norm(x, 0.95))
+    # Rustbanner: loose, loud, bits rattling
+    x = shot(0.6, 1500, 1000, 130, 40, 1.0, 1.5, 0.8, 0.24, 650, thump=1.5, slap=0.4, drive=3.0)
+    write_wav("gun_sawn", norm(on(x, ring(((610, 0.2, 1.0), (870, 0.12, 0.7)), 0.4, 0.07), 0.04), 0.88))
+    x = shot(0.14, 1800, 1200, 240, 130, 0.7, 0.7, thump=0.7)
+    on(x, ring(((1480, 0.35, 1.0), (2210, 0.2, 0.6)), 0.12, 0.025), 0.012)
+    n = len(x)
+    x += highpass(nz(n), 3000) * env(n, 0.02, 0.03) * 0.3                   # the air letting go
+    write_wav("gun_rivet", norm(x, 0.52))
+    n = int(SR * 0.2)
+    x = lp_fast(nz(n), 900) * np.sin(np.linspace(0, np.pi, n)) ** 0.7 * (0.75 + 0.25 * sine(27.0, 0.2)) + band(nz(n), 1200, 3200) * env(n, 0.02, 0.08) * 0.25
+    write_wav("gun_flame", norm(x, 0.42))
+    n = int(SR * 0.42)
+    x = on(np.zeros(n), clack(0.08, 900, 210, 0.02) * 1.1)
+    x += (sine(np.linspace(900, 2300, n), 0.42) + 0.6 * sine(np.linspace(1370, 3400, n), 0.42)) * env(n, 0.02, 0.12) * 0.35 * (0.6 + 0.4 * sine(46.0, 0.42))
+    write_wav("gun_saw", norm(x, 0.6))
+    # Vharr: throats, not barrels
+    n = int(SR * 0.22)
+    x = wet(0.22, 500, 1700, 0.05) * 1.4 + sine(np.linspace(240, 90, n), 0.22) * env(n, 0.003, 0.06)
+    write_wav("gun_spit", norm(x, 0.55))
+    n = int(SR * 0.12)
+    x = highpass(nz(n), 2600) * env(n, 0.001, 0.014) * 0.6 + sine(np.linspace(1900, 760, n), 0.12) * env(n, 0.001, 0.022) * 0.7
+    write_wav("gun_needle", norm(x, 0.42))
+    x = shot(0.46, 1500, 800, 105, 40, 0.5, 1.3, 0.4, 0.14, 500, thump=1.2, drive=2.0)
+    for i in range(4):
+        on(x, clack(0.03, 1400, 640 - 70 * i, 0.007) * (0.6 - 0.1 * i), 0.01 + 0.022 * i)
+    write_wav("gun_bone", norm(x, 0.78))
+    n = int(SR * 0.5)
+    x = wet(0.5, 260, 900, 0.12) * 1.5 + sine(np.linspace(110, 60, n), 0.5) * env(n, 0.01, 0.1)
+    on(x, sine(np.linspace(900, 1500, int(SR * 0.16)), 0.16) * env(int(SR * 0.16), 0.02, 0.05) * 0.3 * (0.5 + 0.5 * sine(60.0, 0.16)), 0.18)
+    write_wav("gun_grub", norm(x, 0.65))
+    n = int(SR * 0.2)
+    x = saw(np.linspace(130, 70, n), 0.2) * env(n, 0.004, 0.07) * 0.5 + wet(0.2, 300, 1100, 0.05) * 1.2 + sine(np.linspace(95, 50, n), 0.2) * env(n, 0.002, 0.06)
+    write_wav("gun_maw", norm(lp_fast(x, 2600), 0.62))
+    # the Gilded Barrel: every one of them rings
+    x = shot(0.6, 2000, 1700, 170, 60, 1.0, 1.0, 0.5, 0.2, 1000, thump=1.0, slap=0.3, drive=2.0)
+    write_wav("gun_royal", norm(on(x, ring(((1760, 0.2, 1.0), (2640, 0.12, 0.8)), 0.5, 0.11), 0.01), 0.75))
+    write_wav("gun_king", norm(shot(0.22, 2200, 1800, 200, 85, 1.0, 0.9, 0.3, 0.08, thump=0.7, slap=0.2, drive=2.0), 0.6))
+    x = np.zeros(int(SR * 0.9))
+    for i in range(6):
+        on(x, shot(0.7, 1700, 1300, 150 - 8 * i, 42, 1.0, 1.2, 0.8, 0.24, 800, thump=1.4, drive=2.2) * 0.6, 0.011 * i)
+    write_wav("gun_kings", norm(np.tanh(x * 1.2), 0.95))
+    x = shot(0.24, 2600, 2100, 210, 90, 0.9, 0.8, 0.25, 0.09, thump=0.6, slap=0.2)
+    write_wav("gun_jade", norm(on(x, ring(((1175, 0.18, 1.0), (1762, 0.1, 0.8)), 0.2, 0.05), 0.005), 0.58))
+    x = shot(0.95, 3200, 2200, 190, 55, 1.3, 0.8, 0.7, 0.4, 1400, thump=1.0, slap=0.45, drive=2.0)
+    write_wav("gun_odds", norm(on(x, ring(((988, 0.14, 1.0), (1976, 0.1, 0.7)), 0.8, 0.2), 0.02), 0.82))
+    n = int(SR * 1.0)
+    x = shot(1.0, 1100, 1000, 100, 32, 0.8, 1.6, 1.0, 0.34, 600, thump=1.8, slap=0.35, drive=2.6)
+    x += lp_fast(nz(n), 1300) * env(n, 0.05, 0.25) * 0.7 * (0.7 + 0.3 * sine(19.0, 1.0))
+    write_wav("gun_dragon", norm(x, 0.92))
+    # Umbra: you hear the gun work, not the shot
+    n = int(SR * 0.16)
+    x = lp_fast(nz(n), 1100) * env(n, 0.001, 0.022) + on(np.zeros(n), clack(0.04, 2200, 880, 0.006) * 0.35, 0.035)
+    write_wav("gun_hush", norm(x, 0.36))
+    n = int(SR * 0.09)
+    x = lp_fast(nz(n), 1500) * env(n, 0.001, 0.014) + on(np.zeros(n), clack(0.03, 2500, 1040, 0.005) * 0.3, 0.022)
+    write_wav("gun_patter", norm(x, 0.32))
+    n = int(SR * 0.42)
+    f = np.linspace(620, 150, n)
+    x = (sine(f, 0.42) + 0.6 * sine(f * 1.414, 0.42)) * env(n, 0.002, 0.1) + lp_fast(nz(n), 1400) * env(n, 0.001, 0.03) * 0.8
+    write_wav("gun_hex", norm(x, 0.58))
+    n = int(SR * 0.34)
+    x = sine(np.linspace(190, 120, n), 0.34) * env(n, 0.001, 0.05) * (0.7 + 0.3 * sine(52.0, 0.34)) + highpass(nz(n), 1800) * env(n, 0.0005, 0.008) * 0.8
+    write_wav("gun_bow", norm(on(x, clack(0.05, 1300, 360, 0.01) * 0.5, 0.012), 0.45))
+    n = int(SR * 0.5)
+    x = lp_fast(nz(n), 700) * env(n, 0.002, 0.05) * 1.3 + sine(np.linspace(260, 40, n), 0.5) * env(n, 0.002, 0.11) + lp_fast(nz(n), 1600) * env(n, 0.09, 0.09) * 0.25
+    write_wav("gun_night", norm(x, 0.6))
+    # what the abilities do
+    write_wav("gun_lucky", norm(ring(((1318, 0.6, 1.0), (1976, 0.5, 0.8), (2637, 0.25, 0.6)), 0.34, 0.09), 0.42))
+    n = int(SR * 0.2)
+    write_wav("gun_catch", norm(on(ring(((1900, 0.25, 1.0), (2850, 0.12, 0.6)), 0.2, 0.05), clack(0.06, 900, 260, 0.016)), 0.5))
+    write_wav("gun_clang", norm(on(ring(((1240, 0.5, 1.0), (2110, 0.4, 0.7), (3170, 0.2, 0.4)), 0.36, 0.09), clack(0.03, 2400, 700, 0.005)), 0.45))
+    x = np.zeros(int(SR * 0.18))
+    for i, f in enumerate((1480.0, 1976.0)):
+        m = int(SR * 0.05)
+        on(x, square(f, 0.05, 0.3)[:m] * env(m, 0.002, 0.02), 0.06 * i)
+    write_wav("gun_mark", norm(lp_fast(x, 4200), 0.3))
+    n = int(SR * 0.22)
+    write_wav("gun_nail", norm(on(sine(np.linspace(180, 70, n), 0.22) * env(n, 0.001, 0.04) * 1.3, clack(0.05, 800, 520, 0.012)), 0.6))
+    n = int(SR * 0.3)
+    write_wav("gun_pop", norm(sine(np.linspace(320, 60, n), 0.3) * env(n, 0.001, 0.05) + wet(0.3, 400, 1900, 0.05) * 1.6, 0.65))
+    n = int(SR * 0.36)
+    x = sine(np.linspace(150, 62, n), 0.36) * env(n, 0.03, 0.08) * (0.6 + 0.4 * sine(17.0, 0.36)) + wet(0.36, 220, 700, 0.08) * 1.3
+    write_wav("gun_gulp", norm(x, 0.55))
+    n = int(SR * 0.6)
+    x = band(nz(n), 700, 3000) * np.sin(np.linspace(0, np.pi, n)) ** 2 * 0.5 + sine(np.linspace(520, 180, n), 0.6) * env(n, 0.08, 0.2) * 0.4
+    write_wav("gun_fade", norm(x, 0.4))
+    n = int(SR * 0.8)
+    x = np.zeros(n)
+    for f0 in (392.0, 466.0, 554.0):
+        x += sine(np.linspace(f0, f0 * 0.42, n), 0.8) * env(n, 0.004, 0.22) * 0.5
+    x += lp_fast(nz(n), 800) * env(n, 0.002, 0.08) * 1.2 + sine(np.linspace(100, 34, n), 0.8) * env(n, 0.002, 0.16)
+    write_wav("gun_curse", norm(x, 0.7))
+
+
+def gun_city_sfx():
+    """The city gun houses, the same way, on a stream of their own."""
+    nz, shot = _gun_kit(9393)
+
+    def ring(parts, d, k):
+        n = int(SR * d)
+        return sum(sine(f, d) * env(n, 0.0005, k * q) * a for f, a, q in parts)
+
+    def on(x, y, at=0.0):
+        """y laid over x from `at` seconds in."""
+        s0 = int(SR * at)
+        m = min(len(y), len(x) - s0)
+        x[s0:s0 + m] += y[:m]
+        return x
+
+    def clack(d, hz, f, k=0.01):
+        n = int(SR * d)
+        return highpass(nz(n), hz) * env(n, 0.0005, k) + sine(f, d) * env(n, 0.0005, k * 1.6) * 0.5
+
+    def wet(d, lo, hi, k):
+        n = int(SR * d)
+        return band(nz(n), lo, hi) * env(n, 0.004, k) * (0.7 + 0.3 * sine(38.0, d))
+
+    # WarTech: everything is too big for the room
+    x = shot(0.4, 1500, 1200, 150, 45, 0.9, 1.4, 0.5, 0.14, 800, thump=1.7, slap=0.3, drive=2.6)
+    write_wav("gun_knuckle", norm(x, 0.8))
+    x = shot(0.26, 1500, 1250, 135, 55, 0.9, 1.2, 0.3, 0.08, thump=1.3, slap=0.25, drive=2.4)
+    write_wav("gun_warhound", norm(on(x, clack(0.04, 1000, 310, 0.012) * 0.35, 0.09), 0.72))
+    x = shot(0.75, 1100, 950, 100, 34, 0.7, 1.6, 0.9, 0.26, 600, thump=1.8, slap=0.35, drive=2.6)
+    write_wav("gun_ironclad", norm(on(x, ring(((300, 0.3, 1.0), (455, 0.2, 0.7)), 0.5, 0.12), 0.02), 0.9))
+    n = int(SR * 0.9)
+    x = np.zeros(n)
+    for i in range(3):
+        m = int(SR * 0.6)
+        w = band(nz(m), 300, 2400) * env(m, 0.03, 0.16) + sine(np.linspace(150, 60, m), 0.6) * env(m, 0.002, 0.07)
+        on(x, w * (1.0 - 0.15 * i), 0.09 * i)
+    write_wav("gun_rockets", norm(x, 0.85))
+    # Optimus: workshop noises
+    n = int(SR * 0.16)
+    x = highpass(nz(n), 2400) * np.sin(np.linspace(0, np.pi, n)) ** 0.5 * (0.6 + 0.4 * square(100.0, 0.16)[:n]) * 0.6 + saw(100.0, 0.16)[:n] * np.sin(np.linspace(0, np.pi, n)) * 0.25
+    write_wav("gun_weld", norm(x, 0.3))
+    x = shot(0.6, 1300, 900, 95, 36, 0.8, 1.2, 0.4, 0.14, 600, thump=2.2, drive=2.6)
+    write_wav("gun_ram", norm(on(x, ring(((410, 0.6, 1.0), (690, 0.4, 0.7), (1130, 0.2, 0.4)), 0.5, 0.11), 0.005), 0.9))
+    n = int(SR * 0.6)
+    x = np.zeros(n)
+    for i in range(5):
+        on(x, clack(0.05, 1300, 240 + 45 * i, 0.012), 0.11 * i)
+    x += saw(np.linspace(60, 130, n), 0.6) * np.linspace(0, 1, n) ** 1.5 * 0.18
+    write_wav("gun_wind", norm(lp_fast(x, 4200), 0.45))
+    n = int(SR * 0.26)
+    x = sine(np.linspace(210, 80, n), 0.26) * env(n, 0.002, 0.05) + lp_fast(nz(n), 900) * env(n, 0.001, 0.035)
+    write_wav("gun_sapper", norm(on(x, clack(0.04, 1500, 520, 0.008) * 0.4, 0.07), 0.6))
+    # Helix: clean and electric
+    n = int(SR * 0.13)
+    x = square(np.linspace(1900, 520, n), 0.13, 0.3) * env(n, 0.001, 0.03) * 0.6 + highpass(nz(n), 3500) * env(n, 0.0005, 0.012) * 0.5
+    write_wav("gun_volt", norm(lp_fast(x, 5200), 0.42))
+    x = np.zeros(int(SR * 0.3))
+    for i, a in enumerate((1.0, 0.55)):
+        m = int(SR * 0.16)
+        on(x, (sine(np.linspace(760, 300, m), 0.16) + 0.4 * sine(np.linspace(1140, 450, m), 0.16)) * env(m, 0.002, 0.04) * a, 0.11 * i)
+    write_wav("gun_echo", norm(x, 0.5))
+    n = int(SR * 0.2)
+    x = band(nz(n), 1500, 5200) * np.sin(np.linspace(0, np.pi, n)) ** 0.8 * 0.6 + sine(2093.0, 0.2) * np.sin(np.linspace(0, np.pi, n)) * 0.08
+    write_wav("gun_frost", norm(x, 0.26))
+    x = shot(0.6, 3600, 2600, 240, 90, 0.9, 0.5, 0.3, 0.2, 1800, thump=0.5, drive=1.6)
+    write_wav("gun_prism", norm(on(x, ring(((1568, 0.35, 1.0), (2349, 0.3, 0.9), (3136, 0.2, 0.7)), 0.55, 0.13), 0.005), 0.62))
+    n = int(SR * 0.17)
+    r2 = np.repeat(nz(n // 60 + 1), 60)[:n]
+    x = highpass(nz(n), 1800) * (r2 > 0.1) * 0.9 + square(90.0, 0.17, 0.3)[:n] * 0.3
+    write_wav("gun_coil", norm(x * np.sin(np.linspace(0, np.pi, n)) ** 0.5, 0.42))
+    # Corvane: crisp, with air round it
+    x = shot(0.55, 3000, 2300, 230, 85, 1.2, 0.7, 0.4, 0.2, 1500, thump=0.7, slap=0.4)
+    write_wav("gun_duel", norm(on(x, ring(((2093, 0.08, 1.0),), 0.4, 0.1), 0.004), 0.68))
+    write_wav("gun_verdict", norm(shot(0.2, 2700, 2100, 215, 95, 1.0, 0.75, 0.25, 0.08, thump=0.6, slap=0.25, drive=1.9), 0.6))
+    x = shot(0.8, 1700, 1300, 120, 40, 1.1, 1.4, 0.8, 0.28, 800, thump=1.8, slap=0.45, drive=2.4)
+    write_wav("gun_gavel", norm(on(x, ring(((330, 0.3, 1.0), (495, 0.15, 0.7)), 0.3, 0.05), 0.0), 0.9))
+    n = int(SR * 0.12)
+    x = lp_fast(nz(n), 1300) * env(n, 0.001, 0.018) + band(nz(n), 1800, 4200) * env(n, 0.02, 0.03) * 0.25
+    write_wav("gun_jar", norm(x, 0.34))
+    n = int(SR * 0.5)
+    x = ring(((2637, 0.4, 1.0), (3520, 0.3, 0.8), (4186, 0.2, 0.6)), 0.5, 0.1)
+    for i in range(9):
+        on(x, highpass(nz(int(SR * 0.02)), 3000) * env(int(SR * 0.02), 0.0005, 0.004) * 0.6, 0.02 + 0.03 * i)
+    write_wav("gun_ice", norm(x, 0.45))
+
+
 def foot_sfx():
     """On-foot fights (onfoot/gun_feel.gd): the other side's guns, heard from
     across the room; rounds landing; near misses; the parts of a reload."""
@@ -1456,6 +1674,8 @@ if __name__ == "__main__":
         raise SystemExit
     if "--guns" in sys.argv:
         gun_sfx()
+        gun_house_sfx()
+        gun_city_sfx()
         foot_sfx()
         raise SystemExit
     if "--ship-guns" in sys.argv:
@@ -1488,6 +1708,8 @@ if __name__ == "__main__":
     score()
     hangar_door_sfx()
     gun_sfx()
+    gun_house_sfx()
+    gun_city_sfx()
     foot_sfx()
     ship_sfx()
     ability_sfx()

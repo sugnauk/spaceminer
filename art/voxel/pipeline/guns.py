@@ -20,8 +20,12 @@ From that one shape:
                          fine scale (body box 14 x 12 x 22 is 28 x 24 x 44
                          here): rifle hold at the right shoulder, or a
                          pistol held out in both hands
-  vx_chr_gunback_<key>   a big gun slung diagonally across your back
-  vx_chr_gunback2_<key>  the second big gun, slung the other way (crossed)
+                         (held(): the grip in your right hand, your body
+                         and arms cut out of it)
+  vx_chr_gunlow_<key>    the same, lowered: not aiming
+  vx_chr_gunload_<key>   the same, your left hand at the belt for a magazine
+  vx_chr_gunback_<key>   a big gun slung across your back on its strap
+  vx_chr_gunback2_<key>  the second big gun, slung the other way
   vx_chr_gunhip_<key>    a sidearm in the holster on your right thigh
 
 Every model faces +x and shares the character pivot (model centre, feet at
@@ -36,16 +40,19 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import numpy as np  # noqa: E402
 
+import figure as F  # noqa: E402
+import gun_houses  # noqa: E402
 import kit_rough as KR  # noqa: E402
 import voxlib as V  # noqa: E402
 
 M = V.M
 GW = 11                      # gun-local width (y) cells, centre index 5
 GC = GW // 2
+MASK = 239                   # an invisible stand-in, dropped by the voxel shader (suits.py)
 
 # Character layer boxes at fine scale (all even so pivots line up).
-HOLD_BOX = (80, 24, 34)      # long guns reach well past the body
-BACK_BOX = (32, 40, 52)
+HOLD_BOX = (80, 26, 40)      # long guns reach well past the body
+BACK_BOX = (56, 40, 56)
 HIP_BOX = (32, 32, 30)
 
 
@@ -469,6 +476,7 @@ GUNS = {
     "smg": g_smg, "rifle": g_rifle, "shotgun": g_shotgun, "dmr": g_dmr, "lmg": g_lmg, "launcher": g_launcher,
     "energy": g_energy, "caromel": g_caromel, "arc9": g_arc9, "scatterhawk": g_scatterhawk, "leech": g_leech,
 }
+GUNS.update({_k: (lambda f=_f: f(draw)) for _k, _f in gun_houses.HOUSES.items()})
 
 
 # ------------------------------------------------------------ placement
@@ -496,34 +504,82 @@ def _place(gun, box, origin, ax, ay, az):
     return m
 
 
-def held(key):
-    """In your hands. Rifle hold: the butt in the right shoulder pocket
-    (body x -1, y -1.5, z 12 in body voxels), the bore along +x at chest
-    height. Pistol hold: the grip in both hands held out at arm's length
-    (body x 6, z 11)."""
+# Where a hand closes round the grip in each hold (figure.py arm poses), and
+# how far the muzzle drops and turns across the body.
+HOLDS = {
+    "rifle": ((9.5, -5.0, 20.5), 0.0, 0.0),
+    "aim": ((12.5, 0.0, 21.5), 0.0, 0.0),
+    "low": ((7.5, -5.0, 17.5), 33.0, 22.0),
+    "lowp": ((9.5, 0.0, 15.5), 38.0, 0.0),
+}
+
+
+def _wearer(pose):
+    """Whoever holds it, as an invisible stand-in: body, arms and head, a
+    little fuller than bare so armour's gauntlets and pads count. The gun can
+    then be drawn over everything and still go behind an arm, a shoulder or
+    the head, whichever way you face."""
+    f, idle = F.figure(pose), F.figure("idle")
+    s = f.torso(13, 27.5, g=1) | f.neck()
+    for l in f.arms:
+        s |= l.band(9.9, 26.1, g=1)
+    for l in idle.legs:
+        s |= l.band(7, 14.5)
+    s |= (np.abs(F.X) < 5) & (np.abs(F.Y) < 5) & (F.Z > 28) & (F.Z < 38)
+    return s
+
+
+def _stand_in(m, pose):
+    who = _wearer(pose)
+    i, j, k = np.nonzero(who)
+    i, j = i + (m.sx - F.SX) // 2, j + (m.sy - F.SY) // 2
+    ok = (i >= 0) & (i < m.sx) & (j >= 0) & (j < m.sy) & (k < m.sz)
+    m.g[i[ok], j[ok], k[ok]] = MASK
+    return m
+
+
+def hold_pose(key, low=False, load=False):
+    """The arms (figure.py) that go with a gun held this way."""
+    if GUNS[key]().hold == "pistol":
+        return "loadp" if load else "lowp" if low else "aim"
+    return "load" if load else "low" if low else "rifle"
+
+
+def held(key, low=False, load=False):
+    """In your hands: the grip in the right hand, the left under the barrel
+    (or round the other on a pistol). A long gun's butt lands in the right
+    shoulder pocket. low: the muzzle dropped, not aiming. load: the left hand
+    is away at the belt."""
     s = GUNS[key]()
-    if s.hold == "pistol":
-        origin = (12.0 - s.grip[0], -1.5 + 0.5 - 0.5, 21.0 - s.grip[1])
-    else:
-        origin = (-3.0, -3.0, 24.0 - s.barrel_z)
-    return _place(s, HOLD_BOX, origin, (1, 0, 0), (0, 1, 0), (0, 0, 1))
+    pose = hold_pose(key, low, load)
+    at, drop, turn = HOLDS[hold_pose(key, low)]
+    d, t = math.radians(drop), math.radians(turn)
+    ax = np.array([math.cos(d) * math.cos(t), math.cos(d) * math.sin(t), -math.sin(d)])
+    ay = np.array([-math.sin(t), math.cos(t), 0.0])
+    az = np.cross(ax, ay)
+    origin = np.array(at) - (s.grip[0] + 0.5) * ax - s.grip[1] * az
+    # textured first: the stand-in is no part of the gun
+    return _stand_in(_finish(_place(s, HOLD_BOX, origin, ax, ay, az), "h" + key), pose)
+
+
+SLING_LEAN = 42.0            # how a long gun lies across your back, degrees off upright
 
 
 def back(key, second=False):
-    """Slung across the back, flat against it: muzzle up over one shoulder,
-    butt down at the other hip, the profile facing backwards. A second big
-    gun crosses it the other way."""
+    """Slung flat against your back on its strap, muzzle down: the first with
+    its butt behind the right shoulder, the second the other way. The game
+    moves it back onto whatever you wear there (carry.py)."""
     s = GUNS[key]()
-    a = math.radians(52.0)
-    sgn = -1.0 if second else 1.0
-    # length runs up the back towards the left shoulder (y+), height points
-    # out of the back (-x) so the profile lies flat on it
-    ax = np.array([0.0, sgn * math.cos(a), math.sin(a)])      # gun x (length)
-    az = np.array([0.0, -sgn * math.sin(a), math.cos(a)])     # gun z (height), in the back plane
-    ay = np.cross(az, ax)                                     # gun width out of the back
-    centre = np.array([-8.0 - (2.0 if second else 0.0), 0.0, 22.0])
-    mid = np.array([s.L / 2.0, 0.0, s.barrel_z])
-    origin = centre - (mid[0] * ax + mid[2] * az)
+    sgn = 1.0 if second else -1.0                        # the side its butt is on
+    a = math.radians(SLING_LEAN)
+    ax = np.array([0.0, -sgn * math.sin(a), -math.cos(a)])
+    az = np.array([0.0, -sgn * math.cos(a), math.sin(a)])
+    ay = np.cross(az, ax)
+    thick = np.ptp(np.nonzero(s.g)[1]) + 1                # flat against you, however thick
+    centre = np.array([-4.5 - thick / 2.0 - (2 if second else 0), 0.0, 20.0])
+    # long ones: clear of the floor
+    centre[2] += max(0.0, 3.0 - (centre[2] - s.L / 2.0 * math.cos(a)))
+    origin = centre - (s.L / 2.0 * ax + s.H / 2.0 * az)
     return _place(s, BACK_BOX, origin, ax, ay, az)
 
 
@@ -580,7 +636,9 @@ MODELS = {}
 for _k, _f in GUNS.items():
     MODELS["vx_gun_" + _k] = (lambda k=_k: _finish(display(k), "d" + k))
     MODELS["vx_int_gun_" + _k] = (lambda k=_k: _finish(wall(k), "w" + k))
-    MODELS["vx_chr_gun_" + _k] = (lambda k=_k: _finish(held(k), "h" + k))
+    MODELS["vx_chr_gun_" + _k] = (lambda k=_k: held(k))
+    MODELS["vx_chr_gunlow_" + _k] = (lambda k=_k: held(k, low=True))
+    MODELS["vx_chr_gunload_" + _k] = (lambda k=_k: held(k, load=True))
     if _f().hold == "pistol":
         MODELS["vx_chr_gunhip_" + _k] = (lambda k=_k: _finish(hip(k), "p" + k))
     else:

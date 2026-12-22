@@ -149,7 +149,7 @@ func test_shops():
 		var food: Array = room.items.stock(room.items.MESS[fac])
 		ok(food[0].key == room.items.DISH[fac] and g.personal.FOODS.has(food[0].key), "%s cooks its own dish" % fac)
 		var a: Array = room.items.stock("armour")
-		ok(a.any(func(i): return i.kind == "suitset" and i.key == g.wranks.ARMOUR[fac]), "%s shows its own armour" % fac)
+		ok(a.any(func(i): return i.kind == "suitset" and i.key == g.wranks.ARMOUR[fac]) != g.wranks.given(fac), "%s shows its own armour, unless it is only given" % fac)
 		for z in room.deck.shops:
 			for i in room.items.stock(z):
 				ok(str(room.items.info(i).name) != "", "%s: a name for %s %s" % [id, i.kind, i.key])

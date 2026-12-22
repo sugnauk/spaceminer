@@ -6,6 +6,8 @@ extends SceneTree
 ## hangar bay); hull: a hull key for ship ("" = the Nomad); x y: where you
 ## stand, in room tiles for base or deck tiles for ship ("-" = a default);
 ## zoom: the on-foot zoom level, 0.65 to 1.6 ("-" = 1).
+## Then, for the base: how many plain guns, named guns, plain suits and boss
+## suits you keep there, and gun walls and pods fitted, such as 5,3,2,2,2,2.
 ## Run under xvfb-run for a real renderer.
 
 const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
@@ -21,6 +23,7 @@ var hull := "nomad"
 var xy := Vector2(-1, -1)
 var zoom := -1.0
 var node
+var keep: Array = []
 
 func _initialize():
 	var args := OS.get_cmdline_user_args()
@@ -29,6 +32,7 @@ func _initialize():
 	if args.size() >= 3 and args[2] != "-" and args[2] != "": hull = args[2]
 	if args.size() >= 5 and args[3] != "-": xy = Vector2(float(args[3]), float(args[4]))
 	if args.size() >= 6 and args[5] != "-": zoom = float(args[5])
+	if args.size() >= 7: keep = Array(args[6].split(",")).map(func(s): return int(s))
 	root.size = Vector2i(1600, 900)
 	var main: Node = load("res://main.tscn").instantiate()
 	root.add_child(main)
@@ -36,6 +40,14 @@ func _initialize():
 
 func kit(g):
 	var ps: Dictionary = g.personal.st()
+	if not keep.is_empty():
+		var BT: Dictionary = g.bosses.TABLE
+		var plain: Array = SUITS.filter(func(k): return not g.bosses.earned(k) and k != "marine")
+		for sl in ["helmet", "torso", "legs"]:
+			ps.owned[sl] = ["marine"] + plain.slice(0, keep[2]) + BT.values().map(func(b): return b.set).slice(0, keep[3])
+			g.personal.wear(sl, "marine")
+		ps.guns = [{"key": "rifle", "r": 1}, {"key": "pistol", "r": 0}]
+		return
 	for sl in ["helmet", "torso", "legs"]:
 		var own: Array = ps.owned.get(sl, [])
 		for k in SUITS:
@@ -74,7 +86,12 @@ func _process(_dt: float) -> bool:
 			node.player.seated = false
 			node.player.p = (lay.o + xy * node.T) if xy.x >= 0.0 else at + Vector2(0, 12)
 		else:
-			for k in GUNS:
+			var list: Array = GUNS
+			if not keep.is_empty():
+				var named: Array = g.bosses.TABLE.values().map(func(b): return b.gun)
+				list = GUNS.filter(func(k): return not named.has(k)).slice(0, keep[0]) + named.slice(0, keep[1])
+				g.home.st().arm = {"wall": keep[4], "pod": keep[5]}
+			for k in list:
 				g.home.guns().append({"key": k, "r": 1})
 			var wi: int = g.base.base_wi()
 			g.travel(wi)

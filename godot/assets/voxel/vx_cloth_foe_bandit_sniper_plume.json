@@ -1,0 +1,24 @@
+{
+ "name": "vx_cloth_foe_bandit_sniper_plume",
+ "voxel": 1.5,
+ "w": 38,
+ "h": 34,
+ "pad": 1,
+ "depth": 17,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "facing": "+x",
+ "fine": 0.5,
+ "base": 33,
+ "cloth": {
+  "kind": "plume",
+  "root": [
+   -3,
+   -4.5,
+   5
+  ],
+  "len": 7.5,
+  "flag": false
+ }
+}

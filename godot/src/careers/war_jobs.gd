@@ -543,7 +543,7 @@ func draw_voxel(v, wi: int):
 						_trail(v, o, g.mothers.pos(wi, "ship"))
 			"warbase":
 				if int(o.planet) == wi and d.visible(hatch(wi), 260.0):
-					_hatch(v, str(o.mother).get_slice(":", 1), hatch(wi))
+					way_in(v, str(o.mother).get_slice(":", 1), hatch(wi))
 
 ## The barge, and crates swinging across to your hold.
 func _barge(v, o: Dictionary, p: Vector2):
@@ -571,7 +571,7 @@ func _trail(v, o: Dictionary, c: Vector2):
 		v.put(["vx_tpart_shell_" + str(o.foe), "vx_int_crates"][i % 2], p + Vector2(20, 14), g.time * (0.1 + 0.03 * i) + i, 1.0, Color(0, 0, 0, 1), 0.0, p.y)
 
 ## The way into a war base from outside: an open lock in its tail.
-func _hatch(v, fac: String, p: Vector2):
+func way_in(v, fac: String, p: Vector2):
 	var col: Color = g.factions.color(fac)
 	v.put("vx_wb_hatch_" + fac, p + Vector2(95, 0), 0.0, 1.0, Color(0, 0, 0, 1), 0.0, p.y)
 	v.add_light(p + Vector2(30, 0), 40.0, 200.0, col.lightened(0.3), 0.6 + 0.4 * sin(g.time * 3.0))
@@ -598,12 +598,16 @@ func draw(d, o: Dictionary, col: Color, k: float):
 				d.ci.draw_arc(sp.p, SCAN_R, -PI / 2, -PI / 2 + TAU * clampf(float(sp.t) / SCAN_T, 0.0, 1.0), 48, col, 3.5 * k)
 				d.label(sp.p + Vector2(0, -SCAN_R - 10.0 * k), "SCANNING  %d%%" % int(100.0 * float(sp.t) / SCAN_T) if float(sp.t) > 0.0 else "SCAN HER FROM HERE", col, 11)
 		"warbase":
-			# the wedge behind it that no gun covers
+			blind_side(d.ci, int(o.planet), k)
 			var c: Vector2 = g.mothers.pos(int(o.planet), "base")
-			var h := acos(BLIND)
-			for sd in [-1.0, 1.0]:
-				var dir := Vector2.LEFT.rotated(h * sd)
-				for i in range(8):
-					d.ci.draw_line(c + dir * (1500.0 + i * 130.0), c + dir * (1560.0 + i * 130.0), Color(GOOD, 0.4), 2.0 * k)
 			if d.visible(c + Vector2.LEFT * 2000.0, 300.0):
 				d.label(c + Vector2.LEFT * 2050.0, "ITS GUNS CAN'T SEE THIS SIDE", GOOD, 11)
+
+## The wedge behind a war base that no gun covers.
+func blind_side(ci: CanvasItem, wi: int, k: float):
+	var c: Vector2 = g.mothers.pos(wi, "base")
+	var h := acos(BLIND)
+	for sd in [-1.0, 1.0]:
+		var dir := Vector2.LEFT.rotated(h * sd)
+		for i in range(8):
+			ci.draw_line(c + dir * (1500.0 + i * 130.0), c + dir * (1560.0 + i * 130.0), Color(GOOD, 0.4), 2.0 * k)

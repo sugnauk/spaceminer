@@ -8,6 +8,8 @@ extends RefCounted
 ## same clothes and armour humans buy (looks.py, suits.py), over the shared
 ## body, with their own bare hands. Models: art/voxel/pipeline/oruun_people.py.
 
+const Cloth := preload("res://src/onfoot/cloth.gd")
+const Suits := preload("res://src/onfoot/suits.gd")
 const Gait := preload("res://src/onfoot/gait.gd")
 
 const ROLES := ["singer", "kin", "tuner", "warden"]
@@ -26,7 +28,7 @@ const ARMOUR := ["scav", "wisp", "courier", "kestrel", "shade", "brace", "warden
 ## Dressed for a job: what they wear and whose head wears the right hat.
 const JOBS := {
 	"guard": {"torso": "warden", "legs": "warden", "heads": ["guard", "guard2"]},
-	"crew": {"torso": "dockhand", "legs": "dockhand", "heads": ["deck", "deck2"]},
+	"crew": {"torso": "overalls", "legs": "cargos", "heads": ["deck", "deck2"]},
 	"cook": {"torso": "flannel", "legs": "slacks", "heads": ["chef"]},
 	"medic": {"torso": "blazer", "legs": "slacks", "heads": ["comms2", "comms"]},
 	"fitter": {"torso": "overalls", "legs": "cargos", "heads": ["tuner", "tuner2"]},
@@ -93,7 +95,7 @@ static func put(v, who: Dictionary, pose_: String, p: Vector2, face: float, z: f
 		var col := Color(float(who.col) / 255.0, 0, 0, 1)
 		v.put("vx_chr_body_" + pose_, p, face, 1.0, Color(float(who.suit) / 255.0, 0, 0, 1), z, order)
 		v.put("vx_chr_legs_%s_%s" % [w.legs, pose_], p, face, 1.0, col, z, order + 0.0005)
-		v.put("vx_chr_torso_" + str(w.torso), p, face, 1.0, col, up, order + 0.001)
+		Cloth.torso(v, who, str(w.torso), p, face, col, up, order, pose_, Cloth.FREE, z)
 		v.put("vx_chr_arms_%s_%s" % [w.torso, pose_], p, face, 1.0, col, z, order + 0.0012)
 		v.put("vx_chr_oruun_hands_%s_%s" % [who.tone, pose_], p, face, 1.0, none, z, order + 0.0014)
 	else:
@@ -116,4 +118,6 @@ static func models(who: Dictionary) -> Array:
 			out.append("vx_chr_oruun_%s_%s" % [who.role, ps])
 	if who.has("wear"):
 		out.append("vx_chr_torso_" + str(who.wear.torso))
+		for part in Suits.HANGING.get(str(who.wear.torso), []):
+			out.append("vx_chr_%s_%s" % [part, who.wear.torso])
 	return out

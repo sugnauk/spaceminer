@@ -696,8 +696,10 @@ def build_crafting():
                             desc="+%d%% %s on the ship it is fitted to." % (round(MOD_GRADE_K[g] * 100), what),
                             tier=mk, sources=src, price=1500 if mk == 1 else 0, mats=mats(md), time=MOD_TIME[g]))
     for w in CRAFT_WEAPONS:
+        # these guns are won from named bosses now (godot/src/onfoot/bosses.gd):
+        # nothing drops the blueprints, the ones pilots already own still work
         bps.append(dict(key="gun_" + w["gun"], kind="weapon", gun=w["gun"], name=w["name"], desc=w["desc"], tier=w["tier"],
-                        sources=["vault", "boss", "mission"], price=0, mats=mats(w["mats"]), time=w["time"]))
+                        sources=[], price=0, mats=mats(w["mats"]), time=w["time"]))
     for mu in CRAFT_MUNITIONS:
         sold = mu["mun"] in ("missile", "ap")
         bps.append(dict(key="mun_" + mu["mun"], kind="munition", mun=mu["mun"], n=mu["n"], ref=mu["ref"], name=mu["name"], desc=mu["desc"],

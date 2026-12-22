@@ -37,6 +37,7 @@ import numpy as np  # noqa: E402
 import figure as F  # noqa: E402
 import kit_int as KI  # noqa: E402
 import kit_rough as KR  # noqa: E402
+import stealth as ST  # noqa: E402
 import voxlib as V  # noqa: E402
 from figure import SX, SY, SZ, X, Y, Z, figure, put  # noqa: E402,F401
 
@@ -52,62 +53,66 @@ ARM_POSES = F.ARM_POSES
 #   lames), slab (a boxed plate with vents), shell (Vharr chitin)
 # wear: sash, belt2 (bandolier), cross (two), tails (coat skirts), cape,
 #   half (a cape off one shoulder), scarf, collar (stood-up coat collar),
-#   mane (a fur ruff), ring (neck ring), skull / skull_back (the mark), hivis, tank, power, fins
-# pads: left and right shoulder: "", cap, plate, spike, horn, fur, gold (epaulette)
+#   mane (a fur ruff), ring (neck ring), skull / skull_back (the mark), hivis, tank, power, fins,
+#   chevron, wing (a gold bird across the chest), core (a furnace behind bars),
+#   folded (leather wings), vault (a hatch wheel)
+# pads: left and right shoulder: "", cap, plate, spike, horn, fur, gold (epaulette),
+#   loader (hazard-striped frame), hull (three red-edged lames), wing (feathers), dome (a riveted boiler end)
 # legs: trousers, plated, heavy; boots: cuff (turned-down tops), tall, claw
 SETS = {
     # light
-    "dockhand": dict(cls=0, tier=1, main="opt_yellow", main2="opt_yellow2", trim="gunmetal", glow="lamp_white", cloth="opt_iron2", coat="opt_yellow",
-                     helm="hardhat", chest="rig", wear=("hivis", "sash"), pads=("cap", "cap"), legs="trousers", boots="cuff"),
-    "scav": dict(cls=0, tier=1, main="rust2", main2="rusty", trim="brass", glow="green_glow_dim", cloth="olive2", coat="olive",
-                 helm="goggle", chest="rig", wear=("belt2", "scarf", "tails", "sash"), pads=("plate", ""), legs="trousers", boots="cuff"),
+    "dockhand": dict(cls=0, tier=1, main="wood_warm2", main2="gunmetal", trim="fabric_oat2", glow="lamp_amber", cloth="wood_warm2", coat="olive2",
+                   helm="own", chest="own", wear=(), pads=("own", "own"), legs="trousers", boots="cuff"),
+    "scav": dict(cls=0, tier=1, main="opt_iron", main2="gunmetal2", trim="rusty", glow="lamp_amber", cloth="umbra_black2", coat="bark2",
+                 helm="own", chest="own", wear=(), pads=("own", "own"), legs="plated", boots="cuff"),
     "wisp": dict(cls=0, tier=2, main="helix_white", main2="helix_white2", trim="steel", glow="cyan_dim", cloth="gunmetal2", coat="helix_cyan",
-                 helm="dome", chest="plate", wear=("ring", "fins", "sash"), pads=("cap", "cap"), legs="plated", boots="tall"),
+                 helm="dome", chest="plate", wear=("ring", "fins"), pads=("cap", "cap"), legs="plated", boots="tall"),
     "courier": dict(cls=0, tier=2, main="ivory", main2="ivory2", trim="gold", glow="teal_glow_dim", cloth="corv_navy2", coat="teal2",
-                    helm="visor", chest="plate", wear=("tails", "belt2", "collar", "sash"), pads=("gold", "gold"), legs="trousers", boots="cuff"),
+                    helm="visor", chest="plate", wear=("tails", "belt2", "collar"), pads=("gold", "gold"), legs="trousers", boots="cuff"),
     "shade": dict(cls=0, tier=3, main="steel2", main2="gunmetal2", trim="umbra_violet", glow="umbra_seam", cloth="dark", coat="gunmetal2",
-                  helm="hood", chest="rig", wear=("cross", "tails", "half", "sash"), pads=("plate", ""), legs="plated", boots="tall"),
+                  helm="hood", chest="rig", wear=("cross", "tails", "half"), pads=("plate", ""), legs="plated", boots="tall"),
     "kestrel": dict(cls=0, tier=3, main="corv_navy", main2="corv_navy2", trim="corv_gold", glow="cyan_dim", cloth="gunmetal2", coat="corv_navy",
-                    helm="beak", chest="plate", wear=("cross", "half", "sash"), pads=("gold", "cap"), legs="plated", boots="cuff"),
-    "imp": dict(cls=0, tier=2, main="gunmetal2", main2="dark", trim="rust", glow="ember", cloth="dark", coat="rust2",
-                helm="imp", chest="rig", wear=("cross", "tails", "sash"), pads=("horn", ""), legs="plated", boots="cuff"),
+                    helm="beak", chest="plate", wear=("wing", "cape"), pads=("wing", "wing"), legs="plated", boots="cuff"),
+    "imp": dict(cls=0, tier=2, main="red2", main2="dark", trim="rust", glow="furnace", cloth="dark", coat="red_dark",
+                helm="imp", chest="rig", wear=("core", "folded", "tails"), pads=("horn", "horn"), legs="plated", boots="cuff"),
     "stag": dict(cls=0, tier=3, main="atlas_green2", main2="olive2", trim="ivory2", glow="green_glow_dim", cloth="gunmetal2", coat="olive2",
-                 helm="stag", chest="plate", wear=("cape", "belt2", "mane", "sash"), pads=("fur", "fur"), legs="trousers", boots="cuff"),
+                 helm="stag", chest="plate", wear=("cape", "belt2", "mane"), pads=("fur", "fur"), legs="trousers", boots="cuff"),
     # medium
-    "brace": dict(cls=1, tier=1, main="atlas_cream", main2="atlas_cream2", trim="atlas_green", glow="lamp_amber", cloth="gunmetal2", coat="atlas_green2",
-                  helm="welder", chest="slab", wear=("ring", "sash"), pads=("plate", "cap"), legs="plated", boots="cuff"),
-    "scrapmail": dict(cls=1, tier=1, main="rust2", main2="gunmetal", trim="brass", glow="lamp_amber", cloth="olive2", coat="wood_warm2",
-                      helm="bucket", chest="ribs", wear=("belt2", "sash"), pads=("spike", "cap"), legs="plated", boots="cuff"),
-    "marine": dict(cls=1, tier=2, main="war_gun", main2="war_gun2", trim="war_red", glow="red_glow_dim", cloth="dark", coat="war_red2",
-                   helm="tee", chest="plate", wear=("ring", "skull", "tank", "sash"), pads=("plate", "plate"), legs="plated", boots="tall"),
-    "warden": dict(cls=1, tier=2, main="ivory", main2="ivory2", trim="teal", glow="teal_glow_dim", cloth="gunmetal2", coat="teal2",
-                   helm="visor", chest="plate", wear=("collar", "half", "sash"), pads=("plate", "plate"), legs="plated", boots="tall"),
+    "brace": dict(cls=1, tier=1, main="blue2", main2="gunmetal", trim="atlas_cream", glow="lamp_amber", cloth="gunmetal2", coat="corv_navy",
+                helm="own", chest="own", wear=(), pads=("own", "own"), legs="plated", boots="cuff"),
+    "scrapmail": dict(cls=1, tier=1, main="gunmetal", main2="rust2", trim="brass", glow="lamp_amber", cloth="steel2", coat="rust2",
+                    helm="own", chest="own", wear=(), pads=("own", "own"), legs="plated", boots="cuff"),
+    "marine": dict(cls=1, tier=2, main="gunmetal", main2="war_gun2", trim="red_dark", glow="lamp_red_dim", cloth="dark", coat="red_dark",
+                   helm="own", chest="own", wear=(), pads=("own", "own"), legs="plated", boots="cuff"),
+    "warden": dict(cls=1, tier=2, main="teal2", main2="ivory", trim="gold", glow="teal_glow_dim", cloth="gunmetal2", coat="ivory",
+                 helm="own", chest="own", wear=("cape",), pads=("own", "own"), legs="plated", boots="tall"),
     "talon": dict(cls=1, tier=3, main="red2", main2="red_dark", trim="ivory2", glow="red_glow_dim", cloth="dark", coat="red_dark",
-                  helm="skull", chest="shell", wear=("tails", "belt2", "sash"), pads=("spike", "spike"), legs="plated", boots="claw"),
-    "vector": dict(cls=1, tier=3, main="helix_white2", main2="steel2", trim="helix_cyan", glow="cyan_dim", cloth="corv_navy2", coat="steel",
-                   helm="crest", chest="plate", wear=("ring", "fins", "belt2", "sash"), pads=("plate", "cap"), legs="plated", boots="tall"),
+                  helm="skull", chest="shell", wear=("tails", "belt2"), pads=("spike", "spike"), legs="plated", boots="claw"),
+    "vector": dict(cls=1, tier=3, main="helix_white", main2="hazard_k", trim="helix_cyan", glow="cyan_dim", cloth="dark", coat="steel",
+                 helm="own", chest="own", wear=(), pads=("own", "own"), legs="plated", boots="tall"),
     "ram": dict(cls=1, tier=2, main="gunmetal", main2="gunmetal2", trim="gold2", glow="lamp_amber", cloth="dark", coat="wood_warm2",
-                helm="ram", chest="ribs", wear=("mane", "belt2", "sash"), pads=("fur", "plate"), legs="plated", boots="cuff"),
+                helm="ram", chest="ribs", wear=("mane", "belt2"), pads=("fur", "plate"), legs="plated", boots="cuff"),
     "oni": dict(cls=1, tier=3, main="corv_navy2", main2="umbra_black", trim="gold", glow="red_glow_dim", cloth="dark", coat="corv_navy2",
-                helm="oni", chest="shell", wear=("half", "mane", "sash"), pads=("horn", "plate"), legs="plated", boots="tall"),
+                helm="oni", chest="shell", wear=("cape", "mane"), pads=("horn", "horn"), legs="plated", boots="tall"),
     # heavy
-    "bulwark": dict(cls=2, tier=1, main="atlas_green", main2="atlas_green2", trim="atlas_cream", glow="lamp_amber", cloth="gunmetal2", coat="wood_warm2",
-                    helm="bucket", chest="slab", wear=("ring", "belt2", "sash"), pads=("plate", "plate"), legs="heavy", boots="cuff"),
-    "slagplate": dict(cls=2, tier=1, main="gunmetal", main2="gunmetal2", trim="rust", glow="ember", cloth="dark", coat="rust2",
-                      helm="furnace", chest="ribs", wear=("ring", "sash"), pads=("spike", "plate"), legs="heavy", boots="tall"),
-    "bastion": dict(cls=2, tier=2, main="war_gun2", main2="war_gun", trim="war_red2", glow="red_glow_dim", cloth="dark", coat="war_gun2",
-                    helm="rebreather", chest="slab", wear=("ring", "power", "tails", "sash"), pads=("plate", "plate"), legs="heavy", boots="tall"),
-    "aegis": dict(cls=2, tier=2, main="ivory", main2="ivory2", trim="gold", glow="teal_glow_dim", cloth="gunmetal2", coat="corv_navy",
-                  helm="knight", chest="plate", wear=("skull", "cape", "collar", "sash"), pads=("gold", "gold"), legs="heavy", boots="cuff"),
+    "bulwark": dict(cls=2, tier=1, main="atlas_green", main2="atlas_green2", trim="atlas_cream", glow="lamp_amber", cloth="olive2", coat="atlas_green2",
+                  helm="own", chest="own", wear=(), pads=("own", "own"), legs="heavy", boots="claw"),
+    "slagplate": dict(cls=2, tier=1, main="gunmetal", main2="gunmetal2", trim="rust2", glow="ember", cloth="dark", coat="rust2",
+                    helm="own", chest="own", wear=(), pads=("own", "own"), legs="heavy", boots="tall"),
+    "bastion": dict(cls=2, tier=2, main="steel2", main2="war_gun", trim="war_red", glow="red_glow_dim", cloth="dark", coat="war_gun2",
+                    helm="rebreather", chest="slab", wear=("ring", "power", "vault"), pads=("dome", "dome"), legs="heavy", boots="tall"),
+    "aegis": dict(cls=2, tier=2, main="ivory", main2="corv_navy", trim="gold", glow="teal_glow_dim", cloth="corv_navy", coat="corv_navy",
+                helm="own", chest="own", wear=("cape",), pads=("own", "own"), legs="heavy", boots="cuff"),
     "colossus": dict(cls=2, tier=3, main="opt_iron", main2="opt_iron2", trim="opt_yellow", glow="lamp_amber", cloth="dark", coat="opt_iron2",
-                     helm="hazard", chest="slab", wear=("ring", "power", "sash"), pads=("plate", "plate"), legs="heavy", boots="tall"),
+                   helm="own", chest="own", wear=(), pads=("own", "own"), legs="heavy", boots="tall"),
     "carapace": dict(cls=2, tier=3, main="red2", main2="red_dark", trim="ivory2", glow="red_glow_dim", cloth="umbra_black", coat="red_dark",
-                     helm="horned", chest="shell", wear=("cape", "skull_back", "sash"), pads=("spike", "spike"), legs="heavy", boots="claw"),
+                     helm="horned", chest="shell", wear=("cape", "skull_back"), pads=("spike", "spike"), legs="heavy", boots="claw"),
     "bull": dict(cls=2, tier=2, main="wood_warm2", main2="gunmetal2", trim="brass", glow="ember", cloth="dark", coat="wood_warm",
-                 helm="bull", chest="ribs", wear=("mane", "belt2", "sash"), pads=("horn", "horn"), legs="heavy", boots="cuff"),
+                 helm="bull", chest="ribs", wear=("mane",), pads=("horn", "horn"), legs="heavy", boots="cuff"),
     "dread": dict(cls=2, tier=3, main="gunmetal2", main2="dark", trim="ember", glow="furnace", cloth="umbra_black", coat="red_dark",
-                  helm="dread", chest="shell", wear=("cape", "skull", "sash"), pads=("horn", "horn"), legs="heavy", boots="claw"),
+                  helm="dread", chest="shell", wear=("cape", "skull"), pads=("horn", "horn"), legs="heavy", boots="claw"),
 }
+SETS.update(ST.SETS)               # the sneaking sets: stealth.py draws them
 # Older loose pieces (before v0.35), torso and helmet only; their plates are
 # in the player's colour.
 LOOSE = {
@@ -129,6 +134,8 @@ PACKS = {
     "fieldpack": (1, "atlas_green", "atlas_green2", "wood_warm2"),
     "mule": (2, "steel2", "gunmetal", "hazard"),
 }
+# the packs drawn in pack_styles.py: a style and a size
+PACK_STYLES = [a + "_" + b for a in ("stealth", "explorer", "scavenger", "battle", "beast") for b in "sml"]
 
 
 def _model():
@@ -139,6 +146,12 @@ def spec(key):
     return SETS.get(key) or LOOSE[key]
 
 
+def designs():
+    """The sets drawn whole, head to foot (it draws with this module's tools)."""
+    import suit_designs
+    return suit_designs
+
+
 def _seed(name):
     return sum(ord(c) * (i + 3) for i, c in enumerate(name)) % 9973
 
@@ -146,10 +159,9 @@ def _seed(name):
 CLEAN = ("dark", "ivory", "ivory2", "glass", "window", "white", "gold", "umbra_black")
 
 
-def _finish(m, name, dapple=0.05):
-    """A light wear on the plates: enough to read as solid voxels, not so
-    much that it hides the design."""
-    return KR.finish(m, seed=_seed(name), dapple=dapple, light=0.5, livery=0.0, shade=0.25, keep=CLEAN, bump=0.0)
+def _finish(m, name=""):
+    """Clean plates: every colour is where the design puts it, no random wear."""
+    return m
 
 
 def _grid(m):
@@ -209,6 +221,9 @@ def legs(key, pose):
     d = spec(key)
     f = figure(pose)
     m = _model()
+    if key in ST.SETS:
+        ST.hose(m, f, key, d)
+        return _finish(m, "legs_" + key)
     main, main2, trim, cls = d["main"], d["main2"], d["trim"], d["cls"]
     gap = f.gap()
     for l in f.legs:
@@ -242,7 +257,7 @@ def _hips(m, f, mat):
 # ------------------------------------------------------------------ arms
 
 
-def _pad(m, f, side, kind, d):
+def _pad(m, f, side, kind, d, key=""):
     """One shoulder's armour. Every kind sits in the same place, so left and
     right (and every set) line up."""
     if not kind:
@@ -250,6 +265,9 @@ def _pad(m, f, side, kind, d):
     main, main2, trim, cls = d["main"], d["main2"], d["trim"], d["cls"]
     z = Z + f.drop
     y = Y * side
+    if kind == "own":
+        designs().PAD[key](m, y, z, side, d)
+        return
     big = 1 if cls == 2 else 0
 
     def dome(z0, z1, x1, y0, y1, r=1):
@@ -268,23 +286,22 @@ def _pad(m, f, side, kind, d):
     elif kind == "spike":
         put(m, dome(22, 28 + big, 4, 5, 10 + big), main)
         put(m, dome(22, 28 + big, 4, 5, 10 + big) & (z < 23), main2)
-        for (x0, y0, zz) in ((-2, 7, 0), (1, 7, 0)):
-            for q in range(4 + big):
-                w = 2 if q < 2 else 1
-                s = (X > x0) & (X < x0 + w) & (y > y0 + q * 0.7) & (y < y0 + q * 0.7 + w) & (z > 27 + big + q - 1) & (z < 27 + big + q)
-                put(m, s, trim)
+        top = 28 + big
+        for x0 in (-3, 1):                                  # two clean spikes, a stud's base under each
+            put(m, (X > x0) & (X < x0 + 2) & (y > 7) & (y < 9) & (z > top - 1) & (z < top + 1 + big), trim)
+            put(m, (X > x0 + (x0 < 0)) & (X < x0 + 1 + (x0 < 0)) & (y > 8) & (y < 9) & (z > top) & (z < top + 3 + big), trim)
     elif kind == "horn":                                    # a plate with one great curved horn
         put(m, dome(22, 28 + big, 4, 5, 10 + big), main)
         put(m, dome(22, 28 + big, 4, 5, 10 + big) & (z < 23), trim)
         dz = -f.drop
-        horn(m, side, ((0, 9, 26 + dz), (0, 12, 28 + dz), (0, 13, 32 + dz)), (1.4, 1.0))
+        horn(m, side, ((0, 8, 27 + big + dz), (0, 9.5, 30 + big + dz), (0, 10, 32 + big + dz), (0, 9.5, 35 + big + dz)), (1.9, 1.5, 1.0))
+        put(m, (np.abs(X) < 3) & (y > 6) & (y < 10) & (z > 27 + big) & (z < 29 + big), trim, only_solid=True)   # its socket
     elif kind == "fur":                                     # a pelt over the shoulder
-        rag = (np.floor(X) * 3 + np.floor(y) * 5) % 4
-        tuft = (np.floor(X) + 2 * np.floor(y) + np.floor(z)) % 5
-        s = dome(21, 29 + big, 4, 5, 10 + big) & (z > 21 + rag)
+        lock = np.floor((X + y) / 2) % 3                    # combed into locks, pale at the tips
+        s = dome(21, 29 + big, 4, 5, 10 + big) & (z > 21 + lock)
         put(m, s, "wood_warm")
-        put(m, s & (tuft < 2), "wood_warm2")
-        put(m, s & (tuft == 4), "fabric_oat2")
+        put(m, s & (lock == 1), "wood_warm2")
+        put(m, s & (z < 22.9 + lock), "fabric_oat2")
     elif kind == "gold":                                    # an epaulette with a fringe
         put(m, dome(25, 28 + big, 4, 5, 10 + big), main)
         put(m, dome(24, 28 + big, 4, 5, 11 + big) & (z > 26 + big), trim)
@@ -292,6 +309,37 @@ def _pad(m, f, side, kind, d):
         put(m, fr, trim)
         fr2 = (np.abs(np.abs(X) - 3.5) < 0.6) & (y > 6) & (y < 10 + big) & (z > 23) & (z < 27 + big) & ((np.floor(y) % 2 == 0) | (z > 25))
         put(m, fr2, trim)
+    elif kind == "loader":                                  # a lifting frame: hazard stripes, a ram down the arm
+        put(m, dome(23, 28, 3, 5, 10), main)
+        put(m, dome(23, 28, 3, 5, 10) & (z < 25) & (y > 6), "hazard_k")
+        put(m, dome(23, 28, 3, 5, 10) & (z < 25) & (y > 6) & ((np.floor(X) + np.floor(z)) % 4 < 2), "hazard")
+        put(m, (np.abs(X) < 1) & (y > 9) & (y < 11) & (z > 20) & (z < 27), "steel")
+        put(m, (np.abs(X) < 2) & (y > 9) & (y < 11) & (z > 25) & (z < 27), "gunmetal")
+    elif kind == "hull":                                    # three lames, each edged in the trim
+        for i in range(3):
+            z0, y1 = 25 - i * 2.5, 9.2 + i
+            q = dome(z0, 28.5 - i * 2.5, 4, 5, y1)
+            put(m, q, main)
+            put(m, q & (z < z0 + 1), trim)
+        put(m, dome(25, 28.5, 4, 5, 10) & (z > 27) & (np.abs(X) < 2), "ivory")
+    elif kind == "dome":                                    # half a boiler, rimmed and riveted, a white number
+        r = np.sqrt((X / 5.6) ** 2 + ((y - 7.5) / 5.0) ** 2 + ((z - 23.5) / 6.8) ** 2)
+        q = (r < 1) & (y > 5) & (z > 21)
+        put(m, q, main)
+        put(m, q & (z < 23), trim)
+        put(m, q & (z > 23) & (z < 24) & (np.floor(X) % 2 == 0), "steel")
+        out = q & (y > 10.4) & (z > 24) & (z < 28)
+        put(m, out & ((np.abs(X + 1.5) < 0.6) | (np.abs(X - 0.5) < 0.6)), "ivory")
+        put(m, (np.abs(X) < 1) & q & (z > 28), "orange")
+    elif kind == "wing":                                    # three rows of feathers, gold at the quill ends
+        put(m, dome(25, 29, 4, 5, 9), main)
+        put(m, dome(25, 29, 4, 5, 9) & (z > 27) & (X > 2), trim)
+        for i in range(3):
+            y0 = 7 + i
+            tip = 24.5 - i * 2.5 + (np.floor(X / 2) % 2) + np.where(X > 0, 1.0, 0.0)
+            q = (X > -5 - (i == 1)) & (X < 4) & (y > y0) & (y < y0 + 2) & (z > tip) & (z < 28 - i)
+            put(m, q, "corv_navy" if i % 2 else "blue2")
+            put(m, q & (z < tip + 1.1), trim if i == 2 else "corv_navy2")
     if kind in ("cap", "plate", "spike") and side > 0:
         put(m, (np.abs(X) < 1) & (y > 5) & (z > 23) & (z < 29 + big), "orange", only_solid=True)
 
@@ -311,6 +359,9 @@ def arms(key, pose):
     d = spec(key)
     f = figure(pose)
     m = _model()
+    if key in ST.SETS:
+        ST.sleeves(m, f, key, d)
+        return mask_body(_finish(m, "arms_" + key), pose, torso_grid(key))
     main, main2, trim, cls = d["main"], d["main2"], d["trim"], d["cls"]
     coat = "tails" in d["wear"] and d["chest"] == "rig"
     for l in f.arms:
@@ -326,7 +377,7 @@ def arms(key, pose):
         if cls == 2:
             put(m, l.band(19, 23, g=1, w0=-1), main2)
     for side in (1, -1):
-        _pad(m, f, side, d["pads"][0 if side > 0 else 1], d)
+        _pad(m, f, side, d["pads"][0 if side > 0 else 1], d, key)
     m = _finish(m, "arms_" + key)
     return mask_body(m, pose, torso_grid(key))
 
@@ -341,7 +392,7 @@ def mask_body(m, pose, over=None):
         g = over != 0
         if f.drop:
             g = np.concatenate([g[:, :, f.drop:], np.zeros((SX, SY, f.drop), bool)], 2)
-        s |= g & (np.abs(Y) < 6) & (Z + f.drop > 13)
+        s |= g & ((np.abs(Y) < 6) | ((np.abs(Y) < 7) & (X > 4))) & (Z + f.drop > 13)
     for l in f.legs:
         s |= l.band(8, 14.5)
     m.g[s & (m.g == 0)] = MASK
@@ -380,18 +431,23 @@ def sash(m, f, g=1, mat="orange", mat2="orange2", z0=16, z1=18):
     m.box(x1 - 1, -6, 10, x1 + 1, -4, 11, mat2)
 
 
-def bandolier(m, f, g, mat="wood_warm2", shot="brass", flip=1):
-    """A strap from one shoulder to the other hip, with rounds in it."""
+def bandolier(m, f, g, mat="wood_warm2", shot="brass", flip=1, over=None):
+    """A strap from one shoulder to the other hip, with rounds in it. over:
+    how far the breastplate it crosses stands out."""
     k = Y * flip * 1.0 + 21.5 - Z
     strap = np.abs(k) < 1.6
     zone = f.torso(16, 27, g=g + 1, gy=g) & ~f.torso(16, 27, g=g, gy=g + 5, corner=False)
     s = strap & zone & (np.abs(X) > 3)
+    if over is not None:                  # up and over the breastplate
+        s |= strap & (X > 3 + g) & (X < 5 + over) & (np.abs(Y) < 6) & (Z > 19) & (Z < 26)
     put(m, s, mat)
     put(m, s & (X > 0) & (np.floor(Z) % 2 == 0) & (np.abs(k) < 1.1), shot)
 
 
 def tails(m, mat, trim, z0=5, z1=15, split=2.5):
     """Coat skirts: a flared shell open down the front, split behind."""
+    if "tails" in LEFT_OFF:
+        return
     fl = np.clip((z1 - Z) / (z1 - z0), 0, 1)
     ox, oy = 4.5 + 1.6 * fl, 6.0 + 1.2 * fl
     a, b = np.abs(X) - ox, np.abs(Y) - oy
@@ -401,7 +457,35 @@ def tails(m, mat, trim, z0=5, z1=15, split=2.5):
     put(m, s & (Z < z0 + 1), trim)
 
 
+# What hangs from a torso is a model of its own (vx_chr_cape_<key>,
+# vx_chr_tails_<key>; suits.gd HANGING, put_torso()). On people who move, the
+# pieces cloth.py makes of the same shapes swing instead (onfoot/cloth.gd).
+LEFT_OFF = set()
+
+
+def without(parts, build):
+    """build() with these loose pieces ("cape", "tails", "scarf", "plume") left off."""
+    LEFT_OFF.update(parts)
+    try:
+        return build()
+    finally:
+        LEFT_OFF.clear()
+
+
+def hanging(part, build):
+    """One hanging piece alone: whatever it adds to the torso, with the rest
+    of the torso as the invisible stand-in it hangs behind."""
+    whole = without({"cape", "tails"} - {part}, build)
+    rest = without({"cape", "tails"}, build).g
+    m = F.model()
+    m.extra = dict(whole.extra)
+    m.g = np.where(whole.g != rest, whole.g, np.where(rest != 0, MASK, 0)).astype(np.uint8)
+    return m
+
+
 def cape(m, f, mat, trim, y0=-7, y1=7, z0=5, g=1):
+    if "cape" in LEFT_OFF:
+        return
     fl = np.clip((26 - Z) / 21.0, 0, 1)
     x = -5.0 - g - 2.2 * fl
     fold = (np.floor(Y) % 4 == 0) * (Z < 18) * 1.0
@@ -426,8 +510,128 @@ def scarf(m, mat, mat2):
     s = (a < 0) & (b < 0) & ~((a > -1) & (b > -1)) & (Z > 26) & (Z < 29)
     put(m, s, mat)
     put(m, s & (np.floor(X + Y + Z) % 4 == 0), mat2)
-    m.box(-7, 1, 17, -5, 4, 28, mat)                               # the end flying behind
-    m.box(-7, 1, 17, -5, 4, 18, mat2)
+    if "scarf" not in LEFT_OFF:
+        m.box(-7, 1, 17, -5, 4, 28, mat)                           # the end flying behind
+        m.box(-7, 1, 17, -5, 4, 18, mat2)
+
+
+def cuirass(m, kind, d, g):
+    """The breastplate proper, standing proud of the chest it is worn on:
+    wider than the ribs, two voxels deep, framed in the trim and riveted.
+    kind is the set's chest; g how far the plating under it stands out."""
+    main, main2, trim = d["main"], d["main2"], d["trim"]
+    ay = np.abs(Y)
+    x0, x1 = 3 + g, 5 + g + (d["cls"] == 2)         # sunk into the chest, and its face
+    front = (X > x0) & (X < x1)
+    face = front & (X > x1 - 1)
+    if kind == "rig":                               # a scout's half plate, strapped on
+        s = front & (X < x1) & (ay < 4) & (Z > 21) & (Z < 26) & ~((ay > 3) & (Z < 22))
+        put(m, s, main2 if main2 != "dark" else "gunmetal")
+        put(m, s & (Z > 25), trim)
+        put(m, face & s & (ay > 3) & (Z < 23), trim)
+        return
+    low = {"plate": 19.0, "ribs": 20.0, "slab": 18.0}.get(kind, 19.0)
+    point = np.where(ay < 2, 0.0, np.where(ay < 4, 1.0, 2.0)) if kind != "slab" else 0.0
+    s = front & (ay < 7) & (Z > low + point) & (Z < 27) & ~((ay > 6) & ((Z > 26) | (Z < 22)))
+    s &= ~(face & ((ay > 6) | (Z > 26)))            # bevelled at the sides and the neck
+    put(m, s, main)
+    if "skull" not in d["wear"]:                    # its lower edge; a painted skull fills the plate instead
+        put(m, s & (Z < low + point + 1), trim)
+    else:
+        put(m, s & ((ay > 5) | (Z < low + point + 1)), main2)
+    put(m, face & s & (Z > 25) & (ay < 5), trim)    # and the lip at the neck
+    put(m, face & s & (ay < 5) & (Z < 25) & (Z > 24) & (ay > 3), "steel" if "skull" not in d["wear"] else main)   # rivets
+    if kind == "plate":
+        put(m, face & s & (ay < 1) & (Z < 25), main2)
+        put(m, face & s & (ay > 5), main2)
+    elif kind == "ribs":
+        put(m, face & s & (np.floor(Z) % 2 == 0) & (Z < 25) & (Z > low + point + 1), main2)
+    elif kind == "slab":
+        put(m, face & s & (ay > 5), main2)
+        put(m, face & s & (ay > 3) & (ay < 5) & (Z < low + 2), "steel")
+    else:                                           # shell: a ridged carapace
+        put(m, face & s & (np.abs(Z - 22 - ay * 0.5) < 0.6), main2)
+
+
+# What is on the back of each set: seen from behind, rows from height `top`
+# down, ten letters across (y 5 to -5; over a half cape, moved to its middle).
+# M main, D its darker shade, T trim, G glow, K dark, I ivory, O gold, C coat.
+BACK_ART = {
+    "dockhand": (26, ("KKMMKKMMKK", "MKKMMKKMMK", "MMKKMMKKMM", "KMMKKMMKKM", "KKMMKKMMKK")),
+    "courier": (25, ("T...TT...T", "TT.TTTT.TT", "TTTTGGTTTT", ".TTTTTTTT.", "..TTTTTT..", "...TTTT...", "....TT....")),
+    "stag": (22, ("I.I....I.I", "III....III", ".II....II.", "..II..II..", "...IIII...", "...IIII...", "....II....", "....II....")),
+    "brace": (25, ("TT......TT", "MTT....TTM", "MMTT..TTMM", "MMMTKKTMMM", "MMTT..TTMM", "MTT....TTM", "TT......TT")),
+    "scrapmail": (25, ("SDDDDTMMMS", "DDDDDTMMMM", "DDDDDTMMMM", "TTTTTTTTTT", "MMMMTDDDDD", "MMMMTDDDDD", "SMMMTDDDDS")),
+    "talon": (25, ("IIII..IIII", "D...I....D", ".III..III.", "D........D", ".III..III.", "D........D", "..II..II..")),
+    "bulwark": (25, ("TTTTTTTTTT", "TMMMMMMMMT", "TMMTTTTMMT", "TMMMTTMMMT", "TMMMTTMMMT", ".TMMMMMMT.", "..TTTTTT..")),
+    "slagplate": (25, ("TTTTTTTTTT", "T.GG..GG.T", "T.GG..GG.T", "T.GG..GG.T", "T.GG..GG.T", "T.KK..KK.T", "TTTTTTTTTT")),
+    "aegis": (24, ("....OO....", "O..OOOO..O", "OO..OO..OO", ".OOOOOOOO.", "..OOOOOO..", "...OOOO...", "..OO..OO..", ".OO....OO.")),
+    "dread": (24, ("T..T..T..T", "TT.T..T.TT", "TTTTTTTTTT", ".TTTTTTTT.", ".TKKTTKKT.", ".TKKTTKKT.", "..TTKKTT..", "..TTTTTT..", "..T.TT.T..")),
+    "kestrel": (23, ("..T....T..", "..TT..TT..", "...TTTT...", "..T.TT.T..", "..TT..TT..", "...TTTT...", "....TT....")),
+    "shade": (23, ("....TT....", "...TTTT...", "..TT..TT..", "..T.GG.T..", "..TT..TT..", "...TTTT...", "....TT....", "....TT....")),
+    "warden": (24, ("O...OO...O", ".O.OOOO.O.", "..OOTTOO..", "OOOTTTTOOO", "OOOTTTTOOO", "..OOTTOO..", ".O.OOOO.O.", "O...OO...O")),
+    "oni": (24, ("...OOOO...", "..OO..OO..", ".OO.OO.OO.", ".OO.OO.OO.", "..OO..OO..", "...OOOO...")),
+}
+
+
+def back_art(m, key, d):
+    """Paint the outermost voxel behind, plate or cape alike."""
+    if key not in BACK_ART:
+        return
+    top, rows = BACK_ART[key]
+    mats = {"M": d["main"], "D": d["main2"], "T": "teal2" if key == "warden" else d["trim"], "G": d["glow"], "K": "dark", "I": "ivory", "O": "gold", "C": d["coat"], "S": "steel", "W": "white"}
+    mid = 4 if "half" in d["wear"] else 0
+    for r, row in enumerate(rows):
+        for c, ch in enumerate(row):
+            if ch == ".":
+                continue
+            j, k = 4 - c + mid + SY // 2, top - r - 1
+            col = np.nonzero(m.g[:, j, k])[0]
+            if len(col) and col[0] < SX / 2 - 3:
+                m.g[col[0], j, k] = M[mats[ch]]
+
+
+def backplate(m, d, g):
+    """The breastplate's other half: a framed plate over the shoulder blades."""
+    s = (X > -6 - g) & (X < -3 - g) & (np.abs(Y) < 6) & (Z > 18) & (Z < 27)
+    s &= ~((np.abs(Y) > 5) & ((Z > 26) | (Z < 20)))
+    s &= ~((X < -5 - g) & ((np.abs(Y) > 5) | (Z > 26)))
+    put(m, s, d["main"])
+    put(m, s & (Z < 19), d["trim"])
+
+
+def engine(m, d, g):
+    """A mining rig's engine on the back: louvres, twin exhausts, hazard sill."""
+    x = -4 - g
+    rbox(m, x - 5, -5, 15, x + 1, 5, 26, d["main2"])
+    m.box(x - 6, -5, 15, x - 1, 5, 17, "hazard_k")
+    put(m, (X > x - 6) & (X < x - 5) & (np.abs(Y) < 5) & (Z > 15) & (Z < 17) & ((np.floor(Y) + np.floor(Z)) % 4 < 2), "hazard")
+    m.box(x - 6, -3, 18, x - 4, 3, 25, "dark")
+    for z0 in (18, 20, 22, 24):
+        m.box(x - 6, -3, z0, x - 4, 3, z0 + 1, "steel2")
+    for sg in (1, -1):
+        r = np.hypot(X - (x - 3), Y - 5 * sg)
+        put(m, (r < 1.9) & (Z > 17) & (Z < 32), "gunmetal")
+        put(m, (r < 1.9) & (((Z > 20) & (Z < 21)) | ((Z > 30) & (Z < 32))), d["trim"])
+        put(m, (r < 0.9) & (Z > 31) & (Z < 32), "dark")
+
+
+def turbine(m, d, g):
+    """A great fan in an armoured ring, breathing for the whole suit."""
+    x = -4 - g
+    r = np.hypot(Y, Z - 21.5)
+    th = np.arctan2(Z - 21.5, Y)
+    put(m, (r < 6.6) & (X > x - 4) & (X < x + 1), d["main2"])
+    put(m, (r < 6.6) & (r > 4.7) & (X > x - 5) & (X < x), d["main"])
+    put(m, (r < 6.6) & (r > 5.6) & (X > x - 5) & (X < x - 4), d["trim"])
+    face = (X > x - 4) & (X < x - 3)
+    put(m, face & (r < 4.7), "dark")
+    put(m, face & (r < 4.7) & (np.floor((th + r * 0.12) / (np.pi / 6)) % 2 == 0), "steel")
+    put(m, (r < 1.7) & (X > x - 6) & (X < x - 3), d["trim"])
+    put(m, (r < 0.9) & (X > x - 6) & (X < x - 5), d["glow"])
+    for sg in (1, -1):                    # exhausts under it
+        m.box(x - 4, 3 * sg - 1, 12, x - 1, 3 * sg + 1, 16, "gunmetal")
+        m.box(x - 4, 3 * sg - 1, 12, x - 1, 3 * sg + 1, 13, d["glow"])
 
 
 def torso(key):
@@ -436,8 +640,19 @@ def torso(key):
     wear, ch = d["wear"], d["chest"]
     f = figure("idle")
     m = _model()
+    if key in ST.SETS:
+        ST.dress(m, f, key, d, LEFT_OFF)
+        return _finish(m, "torso_" + key)
     put(m, f.torso(13, 27) | f.neck(), cloth)
     g = 1 + (cls == 2)                    # how far the front of the chest stands out
+    if ch == "own":
+        designs().BODY[key](m, d, f, g)
+        belt(m, f, "wood_warm2" if cls < 2 else "gunmetal2", trim, g=1 if cls < 2 else 2, pouches=cls < 2)
+        if "cape" in wear:
+            cape(m, f, coat, trim, g=g)
+            if "cape" not in LEFT_OFF:
+                back_art(m, key, d)
+        return _finish(m, "torso_" + key)
     if ch == "rig":                       # a jacket with a harness over it
         put(m, f.torso(15, 27, g=1), coat if "tails" in wear else main)
         put(m, f.torso(15, 27, g=1, x0=2, y0=-1.5, y1=1.5), cloth)   # open at the front
@@ -458,7 +673,7 @@ def torso(key):
     elif ch == "ribs":
         for i, z0 in enumerate(range(16, 26, 2)):
             put(m, f.torso(z0, z0 + 2, g=g), main if i % 2 else main2)
-            put(m, f.torso(z0, z0 + 1, g=g) & (np.floor(Y) % 3 == 0) & (np.abs(X) > 3), trim)
+            put(m, f.torso(z0, z0 + 1, g=g) & (np.abs(np.abs(Y) - 3.5) < 0.6) & (np.abs(X) > 3), trim)
         put(m, f.torso(26, 27, g=1), main)
     elif ch == "slab":
         put(m, f.torso(19, 27, g=g), main)
@@ -475,18 +690,77 @@ def torso(key):
         m.box(4 + g - 1, -1, 23, 4 + g, 1, 26, glow)
         for z0 in (18, 21, 24):
             m.box(-6 - g, -1, z0, -3 - g, 1, z0 + 1, trim)          # spines down the back
-    if "hivis" in wear:
-        put(m, f.torso(18, 19, g=1), "white", only_solid=True)
-        put(m, f.torso(24, 25, g=1), "white", only_solid=True)
-        put(m, f.torso(15, 27, g=1, x0=2, y0=-1.5, y1=1.5), cloth)
+    if not {"hivis", "core"} & set(wear):
+        cuirass(m, ch, d, g)
+    gf = g + 1 + (cls == 2)               # the plate's own face: what is worn over it starts here
+    if ch == "slab":
+        for z0 in (20, 22):
+            m.box(3 + gf, -3, z0, 4 + gf, 3, z0 + 1, "dark")
+    if ch in ("slab", "plate", "shell") and "skull" not in wear:
+        m.box(3 + gf, 2, 23, 4 + gf, 4, 24, glow)
+    if "hivis" in wear:                   # a yellow vest: reflective braces over a dark coverall
+        put(m, f.torso(15, 18, g=1), cloth)
+        q = f.torso(18, 27, g=1)
+        put(m, q & (X > 0) & (np.abs(Y) < 1), "gunmetal")             # the zip
+        put(m, q & (Z > 19) & (Z < 20.9), "helix_white")
+        put(m, q & (np.abs(np.abs(Y) - 3.5) < 1) & (Z > 20) & (np.abs(X) > 3), "helix_white")
+        m.box(4, 2, 21, 6, 5, 25, "gunmetal")                       # a radio, its aerial up past the shoulder
+        m.box(6, 3, 23, 7, 4, 24, "lamp_green")
+        m.box(4, 4, 25, 5, 5, 30, "dark")
+        m.box(4, -5, 21, 6, -2, 23, "wood_warm2")                   # gloves tucked in a pocket
+        m.box(5, -4, 23, 6, -3, 25, "wood_warm")
+        for z0, y0 in ((13, 7), (12, 6), (10, 6), (10, 7), (11, 8)):  # a cargo hook on the belt
+            m.box(0, y0, z0, 1, y0 + 1, z0 + 1, "steel")
+    if "chevron" in wear:                 # a red chevron over a lit core
+        q = (X > 3 + g) & (X < 4 + gf) & (np.abs(Y) < 6)
+        k = Z - 20.5 - np.abs(Y) * 0.8
+        put(m, q & (k > 0) & (k < 2) & (Z < 26), trim, only_solid=True)
+        m.box(3 + gf, -1, 23, 4 + gf, 1, 25, glow)
+        m.box(3 + gf, 3, 21, 4 + gf, 5, 22, "ivory")                 # a unit bar
+        sym(m, 2, 6, 13, 4, 8, 16, "gunmetal")                      # grenades on the belt
+        sym(m, 2, 6, 16, 4, 8, 17, trim)
+    if "wing" in wear:                    # a gold bird, wings up
+        for r, row in enumerate(("T..TT..T", "TT.TT.TT", "TTTTTTTT", ".TTGGTT.", "..TTTT..", "...TT...")):
+            for c, ch in enumerate(row):
+                if ch != ".":
+                    m.box(3 + gf, 3 - c, 25 - r, 4 + gf, 4 - c, 26 - r, trim if ch == "T" else glow)
+    if "vault" in wear:                   # a hatch wheel in the middle of the plate
+        r = np.hypot(Y, Z - 22)
+        q = (X > 2 + gf) & (X < 4 + gf)
+        put(m, q & (r < 4.4), main2)
+        put(m, (X > 3 + gf) & (X < 5 + gf) & (r < 4.2) & (r > 2.9), trim)
+        put(m, (X > 3 + gf) & (X < 5 + gf) & (r < 3) & ((np.abs(Y) < 0.9) | (np.abs(Z - 22) < 0.6)), "steel")
+        put(m, (X > 4 + gf) & (X < 5 + gf) & (r < 1.2), glow)
+    if "folded" in wear:                  # leather wings, folded
+        for sg in (1, -1):
+            y = Y * sg
+            top = np.interp(y, (1, 4, 7, 9), (25, 31, 34, 30))
+            low = 13 + 1.6 * (np.floor(y) % 3) + np.clip(y - 6, 0, 9) * 1.5
+            x0 = -6.0 - np.floor((y - 1) / 3).clip(0, 9)
+            q = (y > 1) & (y < 9) & (Z < top) & (Z > low) & (X < x0 + (y < 4)) & (X > x0 - 1)
+            put(m, q, "red_dark")
+            put(m, q & (np.floor(y) % 3 == 1), "red2")             # finger bones
+            put(m, (y > 1) & (y < 9) & (np.abs(Z - top) < 1.1) & (X < x0 + 1) & (X > x0 - 1), trim)
+            seg(m, (-8, 7.5 * sg, 33), (-7, 8 * sg, 36), 0.8, "ivory")   # a hooked thumb
+    if "core" in wear:                    # a fire behind bars, set in black iron
+        m.box(4, -4, 19, 6, 4, 26, "gunmetal2")
+        m.box(4, -3, 20, 7, 3, 25, "gunmetal")
+        m.box(6, -2, 21, 7, 2, 24, glow)
+        for y in (-1, 0):
+            m.box(6, y * 2, 21, 7, y * 2 + 1, 24, "dark")
+        sym(m, 6, 2, 24, 7, 4, 25, trim)
     if "skull" in wear:
         F.emblem(m, 27, "ivory" if main != "ivory" else "gold", eyes="dark" if main != "ivory" else "corv_navy2")
+    if not {"cape", "half", "tank", "power", "fins", "mane", "tails"} & set(wear) and ch != "rig":
+        backplate(m, d, g)
+    if not {"cape", "half", "power"} & set(wear):
+        back_art(m, key, d)
     # straps, belt and sash
     if "belt2" in wear or "cross" in wear:
-        bandolier(m, f, g, "wood_warm2", "brass" if trim != "umbra_violet" else "umbra_violet")
+        bandolier(m, f, g, "wood_warm2", "brass" if trim != "umbra_violet" else "umbra_violet", over=gf)
     if "cross" in wear:
-        bandolier(m, f, g, "wood_warm2", "brass" if trim != "umbra_violet" else "umbra_violet", flip=-1)
-        m.box(4 + g, -1, 21, 5 + g, 1, 23, trim)
+        bandolier(m, f, g, "wood_warm2", "brass" if trim != "umbra_violet" else "umbra_violet", flip=-1, over=gf)
+        m.box(4 + gf, -1, 21, 5 + gf, 1, 23, trim)
     if "tails" in wear:
         tails(m, coat, trim)
     belt(m, f, "wood_warm2" if cls < 2 else "gunmetal2", "gold" if trim not in ("steel", "teal") else trim, g=1 if cls < 2 else 2)
@@ -502,17 +776,21 @@ def torso(key):
     if "scarf" in wear:
         scarf(m, "war_red2", "war_red")
     if "mane" in wear:                    # a shaggy ruff, longer down the back
-        rag = (np.floor(X) * 3 + np.floor(Y) * 5) % 3
+        rag = np.floor(np.where(np.abs(Y) < 5, Y, X) / 2) % 3
+        low = np.where((X < -3 - g) & (key != "oni"), 20, 25)
         a, b = np.abs(X + 0.5) - 6.5, np.abs(Y) - 6
-        s = (a < 0) & (b < 0) & ~((a > -1) & (b > -1)) & (Z < 29) & (Z > np.where(X < -3 - g, 20, 25) + rag)
+        s = (a < 0) & (b < 0) & ~((a > -1) & (b > -1)) & (Z < 29) & (Z > low + rag)
         s &= ~((np.abs(X) < 3) & (np.abs(Y) < 4))
         put(m, s, "wood_warm" if key != "oni" else "ivory2")
-        put(m, s & ((np.floor(X) + 2 * np.floor(Y) + np.floor(Z)) % 3 == 0), "wood_warm2" if key != "oni" else "ivory")
+        put(m, s & (rag == 1), "wood_warm2" if key != "oni" else "ivory")
+        put(m, s & (Z < low + rag + 1), "fabric_oat2" if key != "oni" else "ivory")
     # back
     if "cape" in wear:
         cape(m, f, coat, trim, g=g)
     if "half" in wear:
         cape(m, f, coat, trim, y0=0, y1=8, z0=8, g=g)
+    if {"cape", "half"} & set(wear) and "cape" not in LEFT_OFF:
+        back_art(m, key, d)
     if "skull_back" in wear:
         F.emblem(m, 26, "ivory2", face="back")
     if "tank" in wear:
@@ -520,9 +798,7 @@ def torso(key):
             rbox(m, -8 - g, y, 17, -4 - g, y + 3, 26, "steel2")
             m.box(-8 - g, y, 23, -4 - g, y + 3, 24, trim, only_solid=True)
     if "power" in wear:
-        rbox(m, -9 - g, -5, 16, -4 - g + 1, 5, 27, "gunmetal")
-        m.box(-9 - g, -3, 19, -8 - g, 3, 21, glow)
-        m.box(-9 - g, -3, 23, -8 - g, 3, 24, trim)
+        (turbine if key == "bastion" else engine)(m, d, g)
     if "fins" in wear:
         sym(m, -7 - g, 1, 18, -4 - g + 1, 3, 26, main2)
         sym(m, -8 - g, 1, 23, -6 - g, 3, 27, trim)
@@ -558,7 +834,7 @@ def tricorn(m, mat, trim, z=37, badge=True):
     rad = 8.3 + 3.0 * c
     brim = (r < rad) & (Z > z) & (Z < z + 1)
     put(m, brim, mat)
-    lift = 1.5 + 2.6 * (1 - c) / 2.0
+    lift = np.round(1.5 + 2.6 * (1 - c) / 2.0)
     wall = (r < rad) & (r > rad - 1.5) & (Z > z) & (Z < z + 1 + lift)
     put(m, wall, mat)
     edge = wall & (Z > z + lift)
@@ -568,30 +844,187 @@ def tricorn(m, mat, trim, z=37, badge=True):
         m.box(5, 1, z + 1, 6, 3, z + 3, trim)
 
 
+# The back of each helmet: (what the plate at the back of the skull carries,
+# what guards the nape, what hangs or stands out behind).
+BACKS = {
+    "dockhand": ("ratchet", "flap", ""), "scav": ("", "", ""), "wisp": ("cells", "collar", ""),
+    "courier": ("lames", "flare", "plume"), "shade": ("seam", "", ""), "kestrel": ("feathers", "flare", ""),
+    "imp": ("spine", "flare", ""), "stag": ("buckle", "fur", ""), "brace": ("vents", "flare", ""),
+    "scrapmail": ("cross", "mail", ""), "marine": ("cells", "flare", ""), "warden": ("bar", "flare", "ears"),
+    "talon": ("spine", "flare", ""), "vector": ("bar", "collar", "fin"), "ram": ("cross", "fur", ""),
+    "oni": ("lames", "flare", "cord"), "bulwark": ("cross", "flare", ""), "slagplate": ("vents", "collar", ""),
+    "bastion": ("rivets", "", ""), "aegis": ("lames", "flare", "queue"), "colossus": ("keel", "flare", ""),
+    "carapace": ("spine", "flare", ""), "bull": ("buckle", "fur", ""), "dread": ("cracks", "flare", ""),
+}
+
+
+def helmet_back(m, key):
+    """As much to look at behind as in front: a plate over the back of the
+    skull and a guard over the nape, which was bare neck."""
+    d = SETS[key]
+    main, main2, trim, glow, cloth, coat = d["main"], d["main2"], d["trim"], d["glow"], d["cloth"], d["coat"]
+    dark2 = main2 if main2 != "dark" else "gunmetal"
+    plate, nape, extra = BACKS[key]
+    ay = np.abs(Y)
+    back = lambda x0, x1, w, z0, z1: (X > x0) & (X < x1) & (ay < w) & (Z > z0) & (Z < z1)
+    if nape == "flare":                   # three lames, each standing out further
+        for i in range(3):
+            z1 = 32 - i * 2
+            s = back(-6 - i, -3, 5, z1 - 2, z1) & ~((X < -5 - i) & (ay > 4))
+            put(m, s, main if i % 2 == 0 else dark2)
+            put(m, s & (Z < z1 - 1) & (X < -5 - i + 1), trim)
+        put(m, (X > -4) & (X < -1) & (ay > 3) & (ay < 5) & (Z > 27) & (Z < 32), dark2)
+    elif nape == "collar":                # a sealed ring with a hose joint
+        s = back(-6, -2, 5, 27, 32) & ~((X < -5) & (ay > 4))
+        put(m, s, dark2)
+        put(m, s & (Z > 31), trim)
+        put(m, s & (Z > 28) & (Z < 29) & (np.floor(Y) % 2 == 0), "dark")
+        put(m, back(-7, -5, 1, 27, 31), "gunmetal")
+        put(m, back(-7, -6, 1, 29, 30), glow)
+    elif nape == "flap":                  # a cloth hung from the rim
+        fold = (np.floor(Y) % 3 == 0)
+        c0, c1 = main, "opt_yellow2"
+        s = back(-6, -4, 5, 26, 35) & ~((Z < 27) & fold)
+        put(m, s, c0)
+        put(m, s & fold, c1)
+        put(m, s & (Z < 28), trim)
+    elif nape == "mail":                  # links on a leather edge
+        s = back(-6, -3, 5, 26, 32) & ~((X < -5) & (ay > 4))
+        put(m, s, "gunmetal")
+        put(m, s & ((np.floor(X) + np.floor(Y) + np.floor(Z)) % 2 == 0), "steel2")
+        put(m, s & (Z < 27) & (np.floor(Y) % 2 == 0), trim)
+        put(m, s & (Z > 31), "wood_warm2")
+    elif nape == "fur":
+        tip = np.floor(Y / 2) % 3
+        s = back(-7, -3, 5, 26, 34) & (Z > 26 + tip * 0.9) & ~((X < -6) & ((Z > 32) | (ay > 4)))
+        put(m, s, "wood_warm")
+        put(m, s & (tip == 1), "wood_warm2")
+        put(m, s & (Z < 27.5 + tip), "fabric_oat2")
+    p = back(-6, -5, 3, 32, 37) & ~((ay > 2) & (Z > 36))          # the plate
+    if plate in ("vents", "bar", "cells", "hazard", "cracks"):
+        put(m, p, dark2 if dark2 != main else trim)
+        put(m, p & ((ay > 2) | (Z > 36) | (Z < 33)), trim)
+    if plate == "vents":
+        put(m, p & (ay < 2) & ((np.abs(Z - 33.5) < 0.6) | (np.abs(Z - 35.5) < 0.6)), glow if glow == "ember" else "dark")
+    elif plate == "bar":
+        put(m, p & (ay < 1) & (Z > 33) & (Z < 36), glow)
+    elif plate == "cells":                # two air bottles strapped on
+        for sg in (1, -1):
+            q = (X > -7) & (X < -5) & (Y * sg > 0.9) & (Y * sg < 3) & (Z > 31) & (Z < 37)
+            put(m, q, "steel" if main != "helix_white" else "helix_cyan")
+            put(m, q & (Z > 36), trim)
+            put(m, q & (Z > 33) & (Z < 34), "gunmetal2")
+        put(m, back(-6, -5, 1, 32, 37), "dark")
+        put(m, back(-6, -5, 1, 34, 35), glow)
+    elif plate == "keel":                 # a yellow spine bolted down the back, louvres either side
+        put(m, back(-6, -5, 4, 32, 38), dark2)
+        put(m, back(-6, -5, 4, 32, 37) & (np.floor(Z) % 2 == 0), "dark")
+        put(m, back(-7, -4, 1, 31, 39), trim)
+        for z in (32, 35):
+            put(m, back(-8, -6, 1, z, z + 1), "steel")
+    elif plate == "rivets":               # one thick plate, a row of rivets round it
+        q = back(-7, -5, 4, 32, 38) & ~((ay > 3) & ((Z > 37) | (Z < 33)))
+        put(m, q, main)
+        put(m, q & (X < -6) & (ay > 2) & (np.floor(Z) % 2 == 0), main2)
+        put(m, back(-8, -6, 1, 32, 38), trim)
+    elif plate == "cracks":               # fire showing through split iron
+        for (y, z) in ((0, 36), (0, 35), (-1, 34), (-1, 33), (0, 32), (1, 34), (2, 35), (-2, 35)):
+            put(m, (X > -6) & (X < -5) & (Y > y) & (Y < y + 1) & (Z > z) & (Z < z + 1), glow)
+    elif plate == "lames":                # overlapping bands over the skull
+        for i, z in enumerate((32, 34, 36)):
+            q = back(-6, -4, 4, z, z + 2)
+            put(m, q, main if i % 2 else dark2)
+            put(m, q & (Z < z + 1), trim)
+    elif plate == "spine":                # bone knuckles from the crown to the nape
+        bone = {"imp": ("rust", "ivory"), "carapace": ("ivory2", "ivory")}.get(key, ("ivory2", "ivory"))
+        for i, z in enumerate((37, 35, 33, 31, 29)):
+            o = max(0, i - 2)
+            put(m, back(-7 - o, -5, 1, z, z + 1.5), bone[1])
+            put(m, back(-6 - o, -4, 2, z, z + 1), bone[0])
+        if key == "carapace":
+            put(m, (X > -7) & (X < -5) & (ay > 3) & (ay < 4) & ((np.abs(Z - 35.5) < 0.6) | (np.abs(Z - 33.5) < 0.6)), "ivory")
+    elif plate == "cross":                # riveted straps over the pot
+        q = back(-6, -5, 4, 32, 37) & ((ay < 1) | ((Z > 34) & (Z < 35)))
+        put(m, q, trim)
+        put(m, back(-7, -5, 1, 34, 35), "steel")
+        put(m, back(-6, -5, 5, 34, 35) & (ay > 2) & (ay < 3), "steel")
+    elif plate == "buckle":               # the strap that holds the mask on
+        q = (X > -6) & (X < -4) & (ay < 4.9) & (Z > 33) & (Z < 35)
+        put(m, q, "wood_warm2")
+        put(m, back(-7, -5, 2, 32, 36), "brass")
+        put(m, back(-7, -5, 1, 33, 35), "wood_warm")
+    elif plate == "ratchet":              # a hard hat's size dial
+        put(m, back(-6, -4, 5, 34, 36), "gunmetal")
+        put(m, back(-7, -5, 2, 33, 37), "gunmetal2")
+        put(m, back(-7, -6, 1, 34, 36), "steel")
+    elif plate == "feathers":             # three rows of swept feathers
+        for i, z in enumerate((36, 34, 32)):
+            for y in range(-4 + i % 2, 4, 2):
+                q = (X > -7 - i % 2) & (X < -5) & (Y > y) & (Y < y + 1.9) & (Z > z - 1) & (Z < z + 1)
+                put(m, q, main if (y + i) % 4 < 2 else main2)
+                put(m, q & (Z < z), trim if i != 1 else main2)
+    elif plate == "seam":                 # a stitched hood, laced in the trim
+        put(m, (X < -6) & (X > -9) & (ay < 1) & (Z > 28) & (Z < 38), trim, only_solid=True)
+        for z in (30, 33, 36):
+            put(m, (X < -5) & (ay < 3) & (Z > z) & (Z < z + 1), trim, only_solid=True)
+        put(m, back(-9, -7, 1, 27, 30), trim)
+    if extra == "plume":                  # horsehair from a gold socket
+        put(m, back(-7, -4, 1, 37, 40), "gold")
+        for i, z in enumerate(range(38, 26, -1) if "plume" not in LEFT_OFF else ()):
+            put(m, back(-9 + (i < 2), -7 + (i < 2), 1 + (2 < i < 9), z, z + 1), coat if i % 3 else "teal")
+    elif extra == "queue":                # an admiral's powdered tail in a bow
+        put(m, back(-8, -5, 1, 25, 37), "ivory")
+        put(m, back(-8, -7, 1, 25, 37) & (np.floor(Z) % 3 == 0), "ivory2")
+        put(m, back(-9, -6, 3, 33, 35), trim)
+        put(m, back(-9, -6, 1, 32, 36), "gold2")
+    elif extra == "fin":                  # the crest runs right down the back
+        put(m, back(-8, -5, 1, 32, 39), trim)
+        put(m, back(-8, -7, 1, 33, 38), glow)
+    elif extra == "ears":                 # aerial blades
+        for sg in (1, -1):
+            put(m, (X > -7) & (X < -4) & (Y * sg > 3) & (Y * sg < 4) & (Z > 33) & (Z < 41 + X), trim)
+    elif extra == "cord":                 # a gold ring at the back, a red cord tied through it
+        put(m, back(-7, -5, 2, 34, 38), trim)
+        put(m, back(-7, -6, 1, 35, 37), "war_red")
+        for sg in (1, -1):                # the bow's loops, then its two ends
+            put(m, (X > -8) & (X < -6) & (Y * sg > 0) & (Y * sg < 3) & (Z > 33) & (Z < 35), "war_red")
+            if "plume" in LEFT_OFF:
+                continue
+            put(m, (X > -8) & (X < -7) & (Y * sg > 1) & (Y * sg < 2) & (Z > 28) & (Z < 34), "war_red")
+            put(m, (X > -9) & (X < -7) & (Y * sg > 1) & (Y * sg < 2) & (Z > 27) & (Z < 29), trim)
+
+
 def helmet(key):
     d = SETS[key]
     main, main2, trim, glow, cloth, coat = d["main"], d["main2"], d["trim"], d["glow"], d["cloth"], d["coat"]
     m = _model()
+    if key in ST.SETS:
+        ST.helm(m, key, d)
+        return _finish(m, "helmet_" + key)
     h = d["helm"]
     stripe = True
-    if h == "hardhat":
+    if h == "own":
+        designs().HELM[key](m, d)
+        # what stands up behind the head goes over it from behind (its place is kept with the stand-in)
+        m.g[(m.g == 0) & (torso_grid(key) != 0) & (X < -5) & (Z > 24)] = MASK
+        return _finish(m, "helmet_" + key)
+    if h == "hardhat":                     # a loader's hard hat: lamps, ear cups, a cage bar
         rbox(m, -5, -5, 35, 5, 5, 40, main)
-        m.box(-5, -5, 35, 7, 5, 36, main2)                          # brim
-        m.box(-4, -1, 39, 4, 1, 41, "orange")                       # ridge
-        m.box(5, -1, 36, 6, 1, 38, glow)                            # headlamp
-        sym(m, -1, 4, 29, 1, 5, 35, "dark")                         # chin strap
+        put(m, (np.abs(X) < 6) & (np.abs(Y) < 6) & (Z > 35) & (Z < 36) & ~((np.abs(X) > 5) & (np.abs(Y) > 5)), main)
+        m.box(5, -5, 35, 8, 5, 36, main)                            # brim
+        m.box(7, -4, 35, 8, 4, 36, "opt_yellow2")
+        m.box(-5, -1, 39, 5, 1, 41, "orange")                       # ridge
+        sym(m, -4, 2, 39, 4, 3, 41, "opt_yellow2")
+        m.box(5, -3, 36, 6, 3, 39, "gunmetal")                      # twin lamps on a bracket
+        sym(m, 6, 1, 36, 7, 3, 39, "steel")
+        sym(m, 6, 1, 37, 8, 2, 39, "steel")
+        sym(m, 7, 1, 37, 8, 3, 38, "lamp_amber")
+        sym(m, -2, 5, 30, 2, 7, 35, "gunmetal")                     # ear cups
+        sym(m, -1, 6, 31, 1, 8, 34, "hazard")
+        sym(m, 2, 5, 30, 5, 6, 31, "gunmetal2")                     # the bar round the jaw
+        m.box(5, -6, 29, 6, 6, 30, "gunmetal2")
+        m.box(5, -2, 28, 6, 2, 30, "steel2")
         stripe = False
-    elif h == "goggle":                    # a tied scarf, goggles, a filter mask
-        shell(m, "war_red2", jaw="gunmetal2")
-        m.box(-7, -1, 34, -5, 2, 37, "war_red2")                    # knot and tails
-        m.box(-7, 0, 28, -6, 2, 35, "war_red")
-        m.box(-5, -5, 33, 5, 5, 36, "wood_warm2", only_solid=True)  # strap
-        sym(m, 4, 1, 32, 6, 4, 36, "brass")
-        sym(m, 5, 1, 33, 7, 3, 35, glow)
-        m.box(4, -2, 28, 7, 2, 31, "gunmetal")
-        m.box(6, -1, 29, 7, 1, 30, "dark")
-        stripe = False
-        put(m, (Z > 36) & (Z < 37), "orange", only_solid=True)
     elif h == "dome":                      # a glass bowl in a white hood
         shell(m, main, jaw=main2)
         put(m, (X > 2) & (np.abs(Y) < 4) & (Z > 30) & (Z < 37), "glass", only_solid=True)
@@ -622,15 +1055,26 @@ def helmet(key):
         m.box(-8, -2, 28, -6, 2, 37, coat)
         stripe = False
         m.box(4, -1, 39, 5, 1, 40, "orange")
-    elif h == "beak":                      # a corvid mask, tall relay mast
-        shell(m, main, jaw=main2)
-        m.box(4, -3, 29, 7, 3, 34, main2)
-        m.box(6, -2, 29, 9, 2, 32, trim)
-        m.box(8, -1, 28, 10, 1, 31, trim)
-        sym(m, 4, 1, 34, 6, 4, 36, glow)
-        m.box(5, -5, 36, 6, 5, 37, trim)
-        for q, z0 in enumerate((38, 39, 40)):                       # swept feathers
-            sym(m, -7 - q, 3, z0 - 2, -3, 5, z0 - 1, trim if q == 1 else main2)
+    elif h == "beak":                      # a falcon: pale cheeks, hooked beak, a crest swept back
+        shell(m, main, jaw="ivory")
+        m.box(4, -5, 29, 5, 5, 34, "ivory")
+        m.box(4, -4, 28, 6, 4, 33, "ivory")
+        sym(m, 5, 2, 28, 6, 3, 33, "corv_navy2")                    # the moustache stripe
+        sym(m, 3, 4, 29, 5, 5, 33, "ivory2")
+        m.box(5, -4, 33, 6, 4, 36, "dark")
+        sym(m, 5, 1, 33, 6, 4, 35, "cyan_dim")                          # fierce eyes under a slanted brow
+        sym(m, 5, 1, 34, 6, 2, 35, "dark")
+        for k in range(5):
+            sym(m, 5, k, 34.6 + k * 0.6, 7, k + 1, 36.2 + k * 0.6, trim)
+        m.box(5, -1, 32, 8, 1, 36, trim)                            # beak
+        m.box(7, -1, 30, 9, 1, 34, trim)
+        m.box(8, -1, 29, 9, 1, 31, "dark")
+        m.box(5, -2, 31, 7, 2, 33, "corv_gold2")
+        m.box(-6, -1, 38, 3, 1, 40, main)
+        for y, z0, x1, c in ((3.0, 38.4, -8, "blue2"), (0, 39.6, -10, main)) if "plume" not in LEFT_OFF else ():   # three long feathers off the crown
+            for sg in ((1,) if not y else (1, -1)):
+                seg(m, (1, y * sg, z0), (x1, y * sg * 1.3, z0 + 3.5), 1.2, c)
+                seg(m, (x1 + 1.5, y * sg * 1.3, z0 + 3.1), (x1 - 1, y * sg * 1.35, z0 + 4), 0.8, trim)
     elif h == "welder":
         shell(m, main, jaw=main2)
         m.box(4, -4, 28, 6, 4, 38, main2)                           # the drop-down plate
@@ -649,14 +1093,25 @@ def helmet(key):
         put(m, (Z > 36) & (Z < 37), trim, only_solid=True)
         for z0 in (29, 31):
             sym(m, 5, 2, z0, 6, 4, z0 + 1, "dark")
-    elif h == "tee":                       # the boarding marine
+    elif h == "tee":                       # the boarding marine: a burning T under an armoured brow
         shell(m, main, jaw=main2)
-        m.box(5, -4, 29, 6, 4, 37, main)
-        m.box(5, -4, 33, 6, 4, 35, "dark")
-        m.box(5, -1, 29, 6, 1, 35, "dark")
-        sym(m, 5, 1, 34, 6, 4, 35, glow)
-        m.box(5, -4, 36, 7, 4, 37, trim)
-        sym(m, -2, 5, 31, 2, 6, 35, trim)
+        m.box(5, -4, 28, 6, 4, 37, "dark")
+        sym(m, 4, 1, 28, 7, 5, 32, main)                            # cheek plates
+        sym(m, 6, 1, 28, 7, 5, 29, trim)
+        sym(m, 6, 2, 30, 7, 4, 31, "dark")
+        m.box(5, -4, 33, 6, 4, 35, "red_glow_dim")                      # the T
+        m.box(5, -1, 29, 6, 1, 35, "red_glow_dim")
+        m.box(4, -5, 35, 7, 5, 37, main)                            # brow
+        m.box(6, -5, 36, 8, 5, 37, trim)
+        m.box(6, -1, 36, 8, 1, 39, trim)
+        m.box(4, -4, 37, 6, 4, 38, main)
+        sym(m, -3, 5, 31, 2, 6, 36, main2)                          # ear plates, a lamp and an aerial
+        sym(m, -2, 5, 32, 1, 7, 35, trim)
+        m.box(-2, 5, 35, -1, 6, 43, "steel")
+        m.box(-2, 5, 42, -1, 6, 43, "red_glow_dim")
+        for x0, zt in ((-5, 40), (-3, 41), (0, 41), (2, 40)):        # a low armoured keel
+            m.box(x0, -1, 37, x0 + 3, 1, zt, "orange")
+        stripe = False
     elif h == "hazard":                    # one-eyed deep-mine helm
         shell(m, main)
         m.box(5, -4, 28, 7, 4, 37, main2)
@@ -703,16 +1158,27 @@ def helmet(key):
         m.box(6, -4, 36, 7, 4, 37, trim)
         m.box(-4, 2, 38, -1, 5, 43, "gunmetal2")                    # a stub chimney
         m.box(-4, 2, 42, -1, 5, 43, trim)
-    elif h == "rebreather":
-        shell(m, main, jaw=main2)
-        m.box(5, -4, 33, 6, 4, 36, "dark")
-        sym(m, 5, 1, 33, 6, 4, 35, glow)
-        m.box(5, -2, 28, 7, 2, 32, "gunmetal")
-        m.box(7, -1, 29, 8, 1, 31, "dark")
+    elif h == "rebreather":                # a low iron pot behind a tall gorget, one burning slit
+        shell(m, main, jaw=main2, top=38)
+        m.box(4, -5, 32, 6, 5, 37, main)
+        m.box(5, -4, 32, 6, 4, 36, "dark")
+        m.box(5, -4, 33, 6, 4, 35, glow)
+        m.box(5, -5, 36, 7, 5, 37, main)                            # brow
+        m.box(6, -5, 36, 7, 5, 37, trim)
+        a, b = np.abs(X + 0.5) - 6.5, np.abs(Y) - 7                 # the gorget
+        q = (a < 0) & (b < 0) & ~((a > -1) & (b > -1)) & ~((a < -1.5) & (b < -1.5)) & (Z > 26) & (Z < 31 + (X < 0))
+        q &= ~((X > 0) & (np.abs(Y) < 3))
+        put(m, q, main2)
+        put(m, q & (Z > 30 + (X < 0)), trim)
+        r = np.hypot(Y, Z - 30)                                     # the breather and its hoses
+        put(m, (r < 2.9) & (X > 4) & (X < 7), "gunmetal")
+        put(m, (r < 2.0) & (X > 6) & (X < 8), "steel")
+        put(m, (r < 2.0) & (X > 7) & (X < 8) & (np.floor(Z) % 2 == 0), "dark")
         for sg in (1, -1):
-            seg(m, (6.0, 2.5 * sg, 29.5), (1.0, 5.5 * sg, 28.5), 1.1, "steel2")
-            m.cylinder((0.0, 5.6 * sg, 29.0), 1.4, 6.0, "z", "gunmetal")
-        m.box(5, -4, 36, 6, 4, 37, trim)
+            for i, (y, z) in enumerate(((3, 29), (4, 28), (5, 27), (5.5, 26))):
+                put(m, (X > 5) & (X < 7.5) & (np.hypot(Y - y * sg, Z - z) < 1.2), "dark" if i % 2 else "steel2")
+        sym(m, -2, 5, 32, 2, 6, 36, main2)
+        sym(m, -1, 5, 33, 1, 7, 35, trim)
     elif h == "knight":                    # an admiral's helm under a tricorn
         shell(m, main, jaw=main2)
         m.box(5, -4, 28, 6, 4, 37, main)
@@ -731,16 +1197,28 @@ def helmet(key):
         for sg in (1, -1):
             for (a, b, r) in (((0.0, 5.0, 36.5), (-0.5, 8.0, 38.5), 1.5), ((-0.5, 8.0, 38.5), (0.5, 9.0, 43.0), 1.1), ((0.5, 9.0, 43.0), (2.0, 8.0, 46.0), 0.7)):
                 seg(m, (a[0], a[1] * sg, a[2]), (b[0], b[1] * sg, b[2]), r, trim)
-    elif h == "imp":                       # a grinning mask, two short horns
-        shell(m, main, jaw=main2)
-        m.box(4, -4, 28, 6, 4, 37, main2)
-        sym(m, 5, 1, 34, 6, 3, 35, glow)                            # slanted eyes
-        sym(m, 5, 2, 35, 6, 4, 36, glow)
-        m.box(5, -3, 30, 6, 3, 31, glow)                            # the grin
-        sym(m, 5, 3, 31, 6, 4, 32, glow)
-        m.box(5, -1, 36, 6, 1, 38, trim)
+    elif h == "imp":                       # a red devil: great curled horns, swept ears, fangs
+        shell(m, main, jaw=main)
+        m.box(4, -4, 29, 6, 4, 38, main)
+        m.box(4, -3, 27, 6, 3, 29, main)
+        m.box(5, -2, 26, 7, 2, 28, "red_dark")                      # a pointed chin
+        m.box(6, -1, 25, 7, 1, 27, "red_dark")
+        sym(m, 5, 1, 33, 6, 4, 36, "dark")                          # deep sockets, burning slits
+        sym(m, 5, 1, 33, 6, 3, 34, glow)
+        sym(m, 5, 2, 34, 6, 4, 35, glow)
+        for k in range(4):                                          # brows meeting over the nose
+            sym(m, 5, k, 35 + k * 0.7, 7, k + 1, 36.4 + k * 0.7, "red_dark")
+        m.box(5, -1, 32, 8, 1, 35, main)                            # hooked nose
+        m.box(7, -1, 31, 8, 1, 33, "red_dark")
+        m.box(5, -4, 29, 6, 4, 32, "dark")                          # jaws, lit from inside
+        m.box(5, -3, 30, 6, 3, 31, "ember")
+        for y in (-4, -2, 1, 3):
+            m.box(5, y, 30, 7, y + 1, 32, "ivory")
+        sym(m, 5, 2, 29, 7, 3, 30, "ivory")
         for sg in (1, -1):
-            horn(m, sg, ((3, 3.5, 37), (4, 4.5, 40), (3, 5, 43)), (1.3, 0.8), (trim, "ivory"))
+            seg(m, (0, 5 * sg, 33), (-3, 8.5 * sg, 36), 1.4, main)   # ears
+            seg(m, (-3, 8.5 * sg, 36), (-5, 10.5 * sg, 38.5), 0.8, "red_dark")
+            horn(m, sg, ((2, 3, 38), (1, 5.5, 41), (-2, 7, 43.5), (-1, 7.5, 46.5), (2, 7, 48)), (1.7, 1.5, 1.2, 0.8), ("gunmetal", trim))
     elif h == "stag":                      # a deer skull under branching antlers
         shell(m, main, jaw=main2)
         m.box(4, -4, 33, 6, 4, 38, "ivory2")
@@ -768,7 +1246,7 @@ def helmet(key):
             for (x, z0) in ((-3, 39.5), (-6, 36), (-4, 31.5)):      # growth rings
                 c = (np.abs(X - x) < 1) & (Y * sg > 5) & (np.abs(Z - z0) < 3)
                 put(m, c & (m.g == M["ivory2"]), "fabric_oat2")
-    elif h == "oni":                       # a red lacquer demon with a white mane
+    elif h == "oni":                       # a red lacquer demon
         shell(m, main, jaw=main2)
         m.box(4, -4, 29, 6, 4, 37, "war_red")
         m.box(4, -3, 28, 6, 3, 29, "war_red2")
@@ -779,10 +1257,6 @@ def helmet(key):
         m.box(5, -3, 30, 6, 3, 31, "umbra_black")
         sym(m, 5, 2, 29, 7, 3, 33, "ivory")                         # tusks
         put(m, (Z > 37) & (Z < 38), trim, only_solid=True)
-        rag = (np.floor(Y) * 3 + np.floor(X)) % 3
-        s = (X < -4) & (X > -7) & (np.abs(Y) < 5) & (Z < 40) & (Z > 26 + rag)
-        put(m, s, "ivory2")
-        put(m, s & (np.floor(Y) % 3 == 0), "ivory")
         for sg in (1, -1):
             horn(m, sg, ((4, 2.5, 37), (6, 3, 41), (5, 3.5, 46)), (1.4, 0.9), ("gold", "ivory"))
     elif h == "bull":                      # wide horns, a ring through the snout
@@ -813,7 +1287,10 @@ def helmet(key):
             horn(m, sg, ((3, 2, 38), (4, 2.5, 42), (3, 3, 45)), (1.2, 0.8), iron)
             horn(m, sg, ((-3, 4.5, 36), (-7, 7, 38), (-9, 7, 43)), (1.4, 0.9), iron)
     if stripe:
-        m.box(-5, -1, 37, 4, 1, 40, "orange", only_solid=True)
+        sym(m, -4, 4, 35, 3, 6, 36, "orange", only_solid=True)   # your colour, a flash along each temple
+    helmet_back(m, key)
+    if h == "hardhat":                    # an open helmet: your head hides what is behind it (heads.py MASK)
+        m.g[(m.g == 0) & (np.abs(X) < 4) & (np.abs(Y) < 4) & (Z > 27) & (Z < 38)] = 239
     return _finish(m, "helmet_" + key)
 
 
@@ -1007,11 +1484,17 @@ def pack(key):
         lantern(m, -16, -9, 24)
         m.box(-8, 6, 35, -7, 7, 50, "steel2")                       # the flag
         flag = ("#########", "###iii###", "##iiiii##", "##ioioi##", "##iiiii#.", "###ioi##.", "#######..")
-        for r, row in enumerate(flag):
+        for r, row in enumerate(flag if "plume" not in LEFT_OFF else ()):
             for c, ch in enumerate(row):
                 if ch != ".":
                     m.box(-8, 7 + c, 49 - r, -7, 8 + c, 50 - r, "ivory" if ch == "i" else "umbra_black")
     return _finish(m, "pack_" + key)
+
+
+def styled_pack(key):
+    """A pack in a style (it draws with this module's tools)."""
+    import pack_styles
+    return pack_styles.build(key)
 
 
 # --------------------------------------------------------------- loot props
@@ -1046,7 +1529,10 @@ def loot_drop():
 
 MODELS = {}
 for _k in list(SETS) + list(LOOSE):
-    MODELS["vx_chr_torso_" + _k] = (lambda k=_k: torso(k))
+    MODELS["vx_chr_torso_" + _k] = (lambda k=_k: without({"cape", "tails"}, lambda: torso(k)))
+    for _w, _n in (("tails", "tails"), ("cape", "cape"), ("half", "cape")):
+        if _w in spec(_k)["wear"]:
+            MODELS["vx_chr_%s_%s" % (_n, _k)] = (lambda k=_k, n=_n: hanging(n, lambda: torso(k)))
     for _p in ARM_POSES:
         MODELS["vx_chr_arms_%s_%s" % (_k, _p)] = (lambda k=_k, p=_p: arms(k, p))
 for _k in ("classic", "visor", "dome", "combat", "bounty", "relic"):
@@ -1057,6 +1543,8 @@ for _k in SETS:
         MODELS["vx_chr_legs_%s_%s" % (_k, _p)] = (lambda k=_k, p=_p: legs(k, p))
 for _k in PACKS:
     MODELS["vx_chr_pack_" + _k] = (lambda k=_k: pack(k))
+for _k in PACK_STYLES:
+    MODELS["vx_chr_pack_" + _k] = (lambda k=_k: styled_pack(k))
 MODELS["vx_int_body_box"] = body_box
 MODELS["vx_int_loot_drop"] = loot_drop
 

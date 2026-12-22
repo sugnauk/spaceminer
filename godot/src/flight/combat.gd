@@ -364,8 +364,8 @@ func hostile(a: String, b: String) -> bool:
 ## you, or it is an aggressive site defender or ambusher (pirates shoot at
 ## everyone; they are nobody's faction, so your Clan standing means nothing).
 func foe_of_player(o: Dictionary) -> bool:
-	if str(o.fac) == "you" or o.get("pact", false):
-		return false         # yours, or on your side of a fleet battle
+	if str(o.fac) == "you" or o.get("pact", false) or o.get("parley", false):
+		return false         # yours, on your side of a fleet battle, or pirates still talking
 	return o.get("aggro", false) or o.get("outlaw", false) or is_pirate(o) or hostile(str(o.fac), "you")
 
 func _foes(a: Dictionary, b: Dictionary) -> bool:
@@ -382,7 +382,7 @@ func _foes(a: Dictionary, b: Dictionary) -> bool:
 ## and drift disabled instead of exploding, ready to be stripped.
 func player_damage(wi: int, t: Dictionary, amt: float) -> bool:
 	# shooting police or a lawful ship is a crime (the law decides if anyone saw)
-	var lawful_victim: bool = t.get("police", false) or not foe_of_player(t)
+	var lawful_victim: bool = t.get("police", false) or not (foe_of_player(t) or t.get("parley", false))
 	if lawful_victim and g.get("law") != null and not t.get("assaulted", false):
 		t.assaulted = true
 		g.law.report("police_assault" if t.get("police", false) else "assault", wi, t.p, {"victim": str(t.fac)})
@@ -765,6 +765,9 @@ func repair(s: Dictionary, dt: float):
 # -------------------------------------------------------------------- AI
 
 func ai_ship(wi: int, w: Dictionary, s: Dictionary, dt: float):
+	if s.get("parley", false):
+		g.travel_events.amb.escort(s, dt)      # pirates still talking, or on their way out
+		return
 	# raiders sent after a convoy go for it first
 	if s.has("prey"):
 		var pr: Dictionary = find(w, int(s.prey))

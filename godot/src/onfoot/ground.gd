@@ -85,7 +85,7 @@ const SURFACE_TYPES := {
 const NIGHT_ODDS := {"bunker": 1.0, "camp": 0.5, "ore": 0.5, "cave": 0.4, "crash": 0.4}
 const SITE_NAMES := ["Hollow Spoke", "Old Tether", "Saint Ash Relay", "Kilnworks 9", "Drift Chapel", "Mire Depot", "Coldlight Annex",
 	"Quarry Tower", "Pale Lantern", "Ferrous Rest", "Sable Yard", "Gantry Seven"]
-const BOSS_NAMES := ["Rask 'Two-Coat' Malo", "Ivy Sorrow", "Old Teague", "Vesna Kroll", "The Tinman", "Dax Hollow"]
+const BOSS_NAMES := ["Hob Carrow", "Sister Lark", "Old Pell", "Marrow Quint", "The Plumber", "Jory Sands"]
 
 var g
 var store_key := "ground"
@@ -156,6 +156,9 @@ func offers(key: String) -> Array:
 			var so := surface_offer()
 			if not so.is_empty():
 				out[2] = so
+			var bo: Dictionary = g.bosses.offer(si)
+			if not bo.is_empty():
+				out.push_front(bo)
 		s.offers[key] = out
 	return s.offers[key]
 
@@ -590,7 +593,9 @@ func draw_voxel(v, wi: int):
 	if not g.drawer.visible(p, 400):
 		return
 	if m.has("warbase"):
-		return                   # war_jobs.gd draws the way in
+		if not m.has("story_job"):
+			g.wjobs.way_in(v, str(m.warbase), p)
+		return                   # else war_jobs.gd draws it
 	if v.has_sprite(WRECK_MODEL):
 		v.put(WRECK_MODEL, p + Vector2(60, 30), 0.7, 2.2, Color(0, 0, 0, 1))
 	if v.has_sprite(SITE_MODEL):
@@ -603,5 +608,7 @@ func draw_fx(ci: CanvasItem):
 	if m.is_empty() or int(m.wi) != int(g.S.current) or m.has("site_key"):
 		return
 	var p := site_pos(m)
+	if m.has("warbase") and not m.has("story_job"):
+		g.wjobs.blind_side(ci, int(m.wi), 1.5)
 	var r := BOARD_R + 6.0 * sin(g.time * 3.0)
 	ci.draw_arc(p, r, 0.0, TAU, 48, Color(1.0, 0.6, 0.3, 0.6), 3.0)

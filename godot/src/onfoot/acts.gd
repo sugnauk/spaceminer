@@ -21,6 +21,7 @@ const Gait := preload("res://src/onfoot/gait.gd")
 const FoeLook := preload("res://src/onfoot/foe_look.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
 const Blasts := preload("res://src/art/blasts.gd")
+const GunFx := preload("res://src/onfoot/gun_fx.gd")
 
 const PX := 0.75                 # a fine voxel in world units
 const SIT_DROP := 4.5            # on your knees, everything above the hips is this much lower
@@ -73,6 +74,8 @@ func preload_models():
 		return
 	var tor := "_%s_" % str(g.personal.look().get("torso", ""))
 	var lg := "_%s_" % str(g.personal.look().get("legs", ""))
+	for q in g.personal.st().guns:
+		s.gfx.want(str(q.get("key", "")))
 	for n in g.loader.names_with(["vx_act_"]):
 		var worn: bool = n.begins_with("vx_act_arms_") or n.begins_with("vx_act_legs_")
 		if not worn or (n.begins_with("vx_act_arms_") and tor in n) or (n.begins_with("vx_act_legs_") and lg in n):
@@ -300,6 +303,8 @@ func fell(e: Dictionary, from: Vector2, dmg := 0.0):
 	var crew := FoeLook.crew_of(str(e.get("model", s.foe.model)))
 	var look := FoeLook.look_of(e, crew)
 	var n := "vx_act_foe_" + crew + ("" if look == "" else "_" + look)
+	if e.has("outfit"):
+		n = "vx_act_set_" + str(e.outfit.torso)      # a named boss (bosses.gd)
 	if not s.vox.has_sprite(n + "_down"):
 		return
 	if fallen.size() >= MAX_FALLEN:
@@ -404,7 +409,7 @@ func step(dt: float):
 	while acc >= 0.05:
 		acc -= 0.05
 		_work()
-	if float(pl.reload) > 0.0 and was_reload <= 0.0:
+	if float(pl.reload) > 0.0 and was_reload <= 0.0 and not GunFx.has(str(s.g.personal.gun().get("key", ""))):
 		var side := Vector2.from_angle(float(pl.face) + PI * 0.5)
 		bit("mag", pl.p + Vector2.from_angle(float(pl.face)) * 7.0 + side * 2.0, 14.0, side * 16.0, 6.0, 2.4)
 	was_reload = float(pl.reload)
@@ -699,8 +704,11 @@ const MUZZLE_Z := 14.5
 const CLIMB := 80.0
 
 func draw_shots(v, gun_h: float):
+	s.tricks.draw(v)
 	for b in s.bullets:
-		if b.get("nade", false) or not s.visible_at(b.p, 30.0):
+		if s.tricks.OWN.has(str(b.get("shot", ""))) or not s.visible_at(b.p, 30.0):
+			continue
+		if s.gfx.draw_round(v, b, gun_h):
 			continue
 		var kind := str(b.get("shot", "tracer"))
 		if not ROUND_LEN.has(kind):
@@ -714,6 +722,8 @@ func draw_shots(v, gun_h: float):
 		v.put("vx_act_rnd_%s_%s" % [kind, hue(b.col)], p, dir.angle() if kind != "plasma" else t() * 9.0, sc, Color(0, 0, 0, 1), h + s.ground_lift(b.p) - 6.0 * PX * sc, p.y + 8.0)
 	# what a beam leaves in the air, coming apart as it fades
 	for tr in s.trails:
+		if s.gfx.draw_trail(v, tr, gun_h):
+			continue
 		var k: float = float(tr.t) / 0.3
 		var ab: Vector2 = (tr.b as Vector2) - (tr.a as Vector2)
 		var n := mini(26, int(ab.length() / 30.0))
@@ -721,7 +731,10 @@ func draw_shots(v, gun_h: float):
 			var p: Vector2 = (tr.a as Vector2) + ab * ((i + 0.5) / n)
 			if s.visible_at(p, 20.0):
 				v.put("vx_act_rnd_beam_" + hue(tr.col), p, ab.angle(), 0.35 + 0.65 * k, Color(0, 0, 0, 1), gun_h + s.ground_lift(p) - 4.0, p.y + 7.0)
+	s.gfx.draw(v)
 	for f in s.flashes:
+		if s.gfx.draw_blast(v, f):
+			continue
 		var u := 1.0 - float(f.t) / float(f.t0)
 		var sc := clampf(float(f.size) / 11.0, 0.4, 1.35)
 		var p: Vector2 = (f.p as Vector2) + Vector2.from_angle(float(f.a)) * 19.0 * PX * sc

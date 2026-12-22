@@ -12,6 +12,8 @@ extends RefCounted
 const Suits := preload("res://src/onfoot/suits.gd")
 const GunFeel := preload("res://src/onfoot/gun_feel.gd")
 const Acts := preload("res://src/onfoot/acts.gd")
+const Cloth := preload("res://src/onfoot/cloth.gd")
+const Carry := preload("res://src/onfoot/carry.gd")
 
 var g
 var store_key := "char"
@@ -95,7 +97,7 @@ const HAIR := {
 ## Styles too tall for a hat: they show as a buzz cut under one.
 const TALL_HAIR := ["mohawk", "afro", "spikes", "topknot", "curls", "fade", "undercut", "side", "pomp", "liberty", "spacebuns", "highpony", "halfup", "fauxhawk", "twists", "bigwave", "crown", "warhawk", "viking"]
 ## Headgear that leaves your face showing.
-const OPEN_HELMETS := ["visor", "cap", "beanie", "bandana", "stetson", "tricorn", "cavalier", "dockhand"]
+const OPEN_HELMETS := ["visor", "cap", "beanie", "bandana", "stetson", "tricorn", "cavalier"]
 const HELMETS := {
 	"": {"name": "No helmet", "price": 0, "shield": 0.0},
 	# v0.28: the original white spacer's helmet and life-support pack, the
@@ -139,82 +141,9 @@ const TROUSERS := {
 	"track": {"name": "Track bottoms", "price": 60, "clothes": true},
 	"slacks": {"name": "Pressed slacks", "price": 140, "clothes": true},
 }
-## Personal weapons (gun overhaul, v0.165). Every gun has its own voxel
-## model (art/voxel/pipeline/guns.py: vx_gun_<key> on its side for shop
-## cards, vx_chr_gun_<key> in your hands, vx_chr_gunback_<key> slung on
-## your back, vx_chr_gunhip_<key> holstered) and its own bullets, firing
-## pattern, flash and sound (stations/derelict.gd fire()).
-##  cls    - "big" (a primary: carried on your back) or "side" (a sidearm:
-##           holstered on your thigh). You carry one sidearm and one big
-##           gun, two with a weapon-mount backpack (suits.gd PACKS guns).
-##  hold   - "rifle" (at the shoulder) or "pistol" (out in both hands)
-##  dmg per shot (per pellet), rate (shots a second; bursts a second for
-##  "burst"), spread (radians), mag, reload (s), range (wu), pellets.
-##  fire   - semi / auto / burst (burst_n shots, burst_gap s apart) /
-##           pump (slow, racks the slide between shots) / spin (rate climbs
-##           from rate0 to rate over spin_t s of held fire) / charge
-##  shot   - how a round looks: tracer, needle, slug, pellet, beam, plasma,
-##           bolt, grenade
-##  speed  - round speed (wu/s); kick: spread bloom per shot (sustained fire
-##           opens the cone up); shake: screen kick per shot; flash: muzzle
-##           flash size; casing: brass / shell / "" (what ejects); sfx
-##  pierce - targets a round passes through; knock: shove on a hit (wu);
-##  blast  - grenade blast radius; slow: move speed while firing
-##  maker, desc: the shop card.
-const WEAPONS := {
-	# sidearms
-	"pistol": {"name": "Kessler P9", "maker": "Kessler Arms", "cls": "side", "hold": "pistol", "price": 300, "dmg": 14.0, "rate": 3.2, "spread": 0.05, "mag": 12, "reload": 1.1, "range": 360.0, "pellets": 1,
-		"fire": "semi", "shot": "tracer", "speed": 950.0, "kick": 0.15, "shake": 0.04, "flash": 5.0, "casing": "brass", "sfx": "gun_light", "col": "#ffd27a",
-		"desc": "Reliable service pistol. Quick to draw, quick to reload."},
-	"revolver": {"name": "Kessler Hammer .50", "maker": "Kessler Arms", "cls": "side", "hold": "pistol", "price": 950, "dmg": 38.0, "rate": 1.5, "spread": 0.03, "mag": 6, "reload": 2.2, "range": 430.0, "pellets": 1,
-		"fire": "semi", "shot": "slug", "speed": 1150.0, "kick": 0.6, "shake": 0.2, "flash": 9.0, "casing": "", "sfx": "gun_heavy", "col": "#fff0c8", "pierce": 1, "knock": 6.0,
-		"desc": "Six heavy slugs that punch through the first body they hit."},
-	"machpistol": {"name": "Optimus Wasp", "maker": "Optimus", "cls": "side", "hold": "pistol", "price": 750, "dmg": 9.0, "rate": 2.6, "spread": 0.09, "mag": 21, "reload": 1.3, "range": 300.0, "pellets": 1,
-		"fire": "burst", "burst_n": 3, "burst_gap": 0.055, "shot": "needle", "speed": 980.0, "kick": 0.22, "shake": 0.05, "flash": 5.0, "casing": "brass", "sfx": "gun_light", "col": "#ffcf4a",
-		"desc": "Three-round bursts from a pocket-sized frame."},
-	# big guns
-	"smg": {"name": "Hornet SMG", "maker": "Kessler Arms", "cls": "big", "hold": "rifle", "price": 1400, "dmg": 8.0, "rate": 11.0, "spread": 0.09, "mag": 36, "reload": 1.6, "range": 300.0, "pellets": 1,
-		"fire": "auto", "shot": "needle", "speed": 1000.0, "kick": 0.09, "shake": 0.03, "flash": 5.0, "casing": "brass", "sfx": "gun_smg", "col": "#9fe8ff",
-		"desc": "A hose of fast needles. The cone opens up the longer you hold it."},
-	"rifle": {"name": "Lancer assault rifle", "maker": "Kessler Arms", "cls": "big", "hold": "rifle", "price": 3200, "dmg": 21.0, "rate": 6.0, "spread": 0.03, "mag": 30, "reload": 2.0, "range": 540.0, "pellets": 1,
-		"fire": "auto", "shot": "tracer", "speed": 1100.0, "kick": 0.12, "shake": 0.06, "flash": 7.0, "casing": "brass", "sfx": "gun_rifle", "col": "#ffae4a",
-		"desc": "Steady automatic fire at any range. The all-rounder."},
-	"shotgun": {"name": "Breacher pump shotgun", "maker": "Rustbanner", "cls": "big", "hold": "rifle", "price": 2400, "dmg": 9.0, "rate": 1.1, "spread": 0.3, "mag": 6, "reload": 2.6, "range": 230.0, "pellets": 9,
-		"fire": "pump", "shot": "pellet", "speed": 820.0, "kick": 0.0, "shake": 0.35, "flash": 14.0, "casing": "shell", "sfx": "gun_shotgun", "col": "#ffcf8a", "knock": 9.0,
-		"desc": "A cone of nine pellets that knocks people off their feet up close."},
-	"dmr": {"name": "Corvane Longshot", "maker": "Corvane", "cls": "big", "hold": "rifle", "price": 4200, "dmg": 62.0, "rate": 1.0, "spread": 0.008, "mag": 8, "reload": 2.4, "range": 900.0, "pellets": 1,
-		"fire": "semi", "shot": "beam", "speed": 2600.0, "kick": 0.7, "shake": 0.22, "flash": 10.0, "casing": "brass", "sfx": "gun_dmr", "col": "#bff4ff", "pierce": 1, "laser": true,
-		"desc": "Marksman rifle: one hard shot a second that crosses a room and passes through."},
-	"lmg": {"name": "WarTech Mauler LMG", "maker": "WarTech", "cls": "big", "hold": "rifle", "price": 5400, "dmg": 15.0, "rate": 13.0, "rate0": 4.0, "spin_t": 0.9, "spread": 0.07, "mag": 90, "reload": 3.6, "range": 480.0, "pellets": 1,
-		"fire": "spin", "shot": "tracer", "speed": 1050.0, "kick": 0.035, "shake": 0.07, "flash": 8.0, "casing": "brass", "sfx": "gun_lmg", "col": "#ff8a4a", "slow": 0.7, "heavy": true,
-		"desc": "Spins up into a wall of fire. Slow to move with, slower to reload."},
-	"launcher": {"name": "Optimus Thumper", "maker": "Optimus", "cls": "big", "hold": "rifle", "price": 6200, "dmg": 70.0, "rate": 0.9, "spread": 0.02, "mag": 4, "reload": 3.0, "range": 460.0, "pellets": 1,
-		"fire": "semi", "shot": "grenade", "speed": 520.0, "kick": 0.0, "shake": 0.25, "flash": 9.0, "casing": "", "sfx": "gun_thump", "col": "#ffb347", "blast": 64.0, "heavy": true,
-		"desc": "Lobs a grenade that bursts where it lands. Clears cover, and anyone behind it."},
-	"energy": {"name": "Voidcaster", "maker": "Relic", "cls": "big", "hold": "rifle", "price": 0, "dmg": 40.0, "rate": 2.2, "spread": 0.02, "mag": 10, "reload": 1.8, "range": 600.0, "pellets": 1, "rare": true,
-		"fire": "semi", "shot": "plasma", "speed": 700.0, "kick": 0.2, "shake": 0.08, "flash": 9.0, "casing": "", "sfx": "gun_plasma", "col": "#c07aff",
-		"desc": "A relic plasma caster. Slow glowing bolts that hit very hard."},
-	# v0.26 unique weapons: crafted from blueprints only (src/careers/crafting.gd).
-	# bounce: wall ricochets; charge: seconds of held fire for a full charge
-	# (charge_k extra damage) and pierce: targets a shot passes through;
-	# burst: seconds before the slug splits into frags; leech: share of
-	# damage dealt that comes back as health.
-	"caromel": {"name": "Corvane Caromel", "maker": "Corvane", "cls": "side", "hold": "pistol", "price": 0, "dmg": 16.0, "rate": 3.2, "spread": 0.04, "mag": 14, "reload": 1.1, "range": 460.0, "pellets": 1, "rare": true, "craft": true, "bounce": 2, "col": "#ffb36a",
-		"fire": "semi", "shot": "tracer", "speed": 950.0, "kick": 0.15, "shake": 0.04, "flash": 5.0, "casing": "brass", "sfx": "gun_light", "desc": "Rounds ricochet off walls twice."},
-	"arc9": {"name": "Helix Arc-9", "maker": "Helix", "cls": "big", "hold": "rifle", "price": 0, "dmg": 30.0, "rate": 1.6, "spread": 0.01, "mag": 8, "reload": 2.2, "range": 650.0, "pellets": 1, "rare": true, "craft": true, "charge": 1.2, "charge_k": 1.2, "pierce": 2, "col": "#7fe6ff",
-		"fire": "charge", "shot": "bolt", "speed": 1600.0, "kick": 0.3, "shake": 0.12, "flash": 8.0, "casing": "", "sfx": "gun_plasma", "desc": "Charges between shots for up to 2.2x damage; every bolt punches through two targets."},
-	"scatterhawk": {"name": "WarTech Scatterhawk", "maker": "WarTech", "cls": "big", "hold": "rifle", "price": 0, "dmg": 9.0, "rate": 2.5, "spread": 0.05, "mag": 16, "reload": 1.8, "range": 380.0, "pellets": 1, "rare": true, "craft": true, "burst": 0.16, "frags": 6, "col": "#ff6a4a",
-		"fire": "semi", "shot": "slug", "speed": 900.0, "kick": 0.2, "shake": 0.1, "flash": 8.0, "casing": "shell", "sfx": "gun_rifle", "desc": "Flechette slugs that burst into six fragments a short way out."},
-	"leech": {"name": "Umbra Leech", "maker": "Umbra", "cls": "big", "hold": "rifle", "price": 0, "dmg": 7.0, "rate": 10.0, "spread": 0.1, "mag": 40, "reload": 1.5, "range": 300.0, "pellets": 1, "rare": true, "craft": true, "leech": 0.15, "col": "#b06aff",
-		"fire": "auto", "shot": "needle", "speed": 1000.0, "kick": 0.08, "shake": 0.03, "flash": 5.0, "casing": "brass", "sfx": "gun_smg", "desc": "Every hit drains a little health back to you."},
-	# one of a kind: taken off the target of a story's finale (story_finale.gd)
-	"maul": {"name": "Teague's Maul", "maker": "Rustbanner", "cls": "big", "hold": "rifle", "price": 0, "dmg": 13.0, "rate": 1.9, "spread": 0.2, "mag": 10, "reload": 2.2, "range": 300.0, "pellets": 9, "rare": true, "unique": true, "knock": 16.0, "col": "#ff6a3a",
-		"fire": "auto", "shot": "pellet", "speed": 900.0, "kick": 0.05, "shake": 0.4, "flash": 16.0, "casing": "shell", "sfx": "gun_shotgun", "desc": "The outcast Warmaster's own twin-drum shotgun. It fires as fast as you can hold on, and nobody stays standing."},
-	"reliquary": {"name": "The Reliquary Lance", "maker": "Relic", "cls": "big", "hold": "rifle", "price": 0, "dmg": 46.0, "rate": 1.9, "spread": 0.006, "mag": 12, "reload": 2.0, "range": 900.0, "pellets": 1, "rare": true, "unique": true, "pierce": 4, "leech": 0.05, "col": "#c9a0ff",
-		"fire": "semi", "shot": "beam", "speed": 2600.0, "kick": 0.3, "shake": 0.16, "flash": 12.0, "casing": "", "sfx": "gun_plasma", "laser": true, "desc": "The Archivist's relic lance. One beam goes through everyone in the room and gives a little of it back to you."},
-}
-## Shop order: sidearms, then big guns from light to heavy.
-const WEAPON_ORDER := ["pistol", "machpistol", "revolver", "smg", "shotgun", "rifle", "dmr", "lmg", "launcher"]
+## Every gun, the shops that sell them and what they do: gun_data.gd.
+const GunData := preload("res://src/onfoot/gun_data.gd")
+const WEAPONS := GunData.WEAPONS
 ## Inventory slots a spare gun takes in your pack.
 const GUN_SIZE := {"side": 2, "big": 4}
 const RARITY := ["common", "rare", "epic", "relic"]
@@ -385,7 +314,58 @@ func catalogue(slot: String) -> Dictionary:
 
 ## One piece's entry ({} when unknown).
 func info(slot: String, key: String) -> Dictionary:
-	return catalogue(slot).get(key, {})
+	var it: Dictionary = catalogue(slot).get(key, {})
+	var mk := int(marks().get(slot + ":" + key, 0))
+	if mk <= int(it.get("tier", 0)) or not Suits.is_set(key):
+		return it
+	var pc: Dictionary = Suits.piece(slot, key, mk)
+	it = it.duplicate()
+	for k in ["name", "price", "hp", "cut", "shield", "tier"]:
+		it[k] = pc[k]
+	return it
+
+# Armour upgrades: any helmet, core or legs of a set can be raised to Mk III
+# for the difference in price; it keeps its look. What you paid for belongs
+# to that piece's design for good (st().mk, "slot:set" -> Mk), so losing the
+# piece in the field and finding or buying it again keeps its Mk. The shop
+# price and what a piece sells for stay those of the Mk it's sold at.
+
+func marks() -> Dictionary:
+	return st().get("mk", {}) if g != null else {}
+
+func mk_of(slot: String, key: String) -> int:
+	return int(info(slot, key).get("tier", 0)) if Suits.is_set(key) else 0
+
+## What the next Mk costs (0 when it can't go higher).
+func upgrade_price(slot: String, key: String) -> float:
+	var mk := mk_of(slot, key)
+	if mk <= 0 or mk >= Suits.MK_MAX:
+		return 0.0
+	return float(Suits.piece(slot, key, mk + 1).price) - float(Suits.piece(slot, key, mk).price)
+
+func upgrade(slot: String, key: String) -> bool:
+	var price := upgrade_price(slot, key)
+	if price <= 0.0 or not owns(slot, key):
+		return false
+	if float(g.S.credits) < price:
+		g.notify("Not enough credits", Color("#ff8a4a"))
+		return false
+	g.S.credits = float(g.S.credits) - price
+	if not st().get("mk") is Dictionary:
+		st()["mk"] = {}
+	st().mk[slot + ":" + key] = mk_of(slot, key) + 1
+	g.notify("Upgraded: %s" % str(info(slot, key).name), Color("#8fe07a"))
+	return true
+
+## What the perk of the torso you wear adds to a stat (suits.gd PERKS), else 0.
+func perk(stat: String) -> float:
+	return float(Suits.perk_of(str(look().get("torso", ""))).get(stat, 0.0))
+
+func grenade_max() -> int:
+	return GRENADE_MAX + int(perk("nades"))
+
+func medpen_heal() -> float:
+	return MEDPEN_HEAL * (1.0 + perk("heal"))
 
 ## A worn or stored piece's class (0 light, 1 medium, 2 heavy). Clothes,
 ## the flight suit and cosmetic helmets count as light.
@@ -434,7 +414,7 @@ func buy(slot: String, key: String) -> bool:
 	if owns(slot, key):
 		return wear(slot, key)
 	var it: Dictionary = catalogue(slot).get(key, {})
-	if it.is_empty() or it.get("rare", false):
+	if it.is_empty() or it.get("rare", false) or g.bosses.earned(key):
 		return false
 	var price := float(it.price)
 	if float(g.S.credits) < price:
@@ -549,7 +529,7 @@ func armour_stat(stat: String) -> float:
 	return t
 
 func max_hp() -> float:
-	return BASE_HP + armour_stat("hp")
+	return (BASE_HP + armour_stat("hp")) * (1.0 + perk("hp"))
 
 ## Armour alone (no food buff), shown in the inventory.
 func armour_cut() -> float:
@@ -568,7 +548,7 @@ func suit_speed() -> float:
 		if Suits.is_set(k) or Suits.is_pack(k):
 			w += float(piece_class(sl, k)) * float(Suits.WEIGHT[sl])
 	var legacy := float(TORSO.get(str(lk.get("torso", "")), {}).get("speed", 1.0))
-	return (Suits.SPEED_BASE - Suits.SPEED_PER * w) * legacy
+	return (Suits.SPEED_BASE - Suits.SPEED_PER * w) * legacy * (1.0 + perk("spd"))
 
 func speed_mult() -> float:
 	return suit_speed() * (1.0 + food_buff("spd")) * (1.0 + boost("spd"))
@@ -579,9 +559,9 @@ func pack_slots() -> int:
 	var lk := look()
 	var n := 0
 	var t := str(lk.get("torso", ""))
-	n += int(Suits.piece("torso", t).pockets) if Suits.is_set(t) else Suits.BASE_POCKETS + (2 * piece_class("torso", t) if TORSO.has(t) and t != "" and not bool(TORSO[t].get("clothes", false)) else 0)
+	n += int(Suits.piece("torso", t, mk_of("torso", t)).pockets) + int(perk("slots")) if Suits.is_set(t) else Suits.BASE_POCKETS + (2 * piece_class("torso", t) if TORSO.has(t) and t != "" and not bool(TORSO[t].get("clothes", false)) else 0)
 	var l := str(lk.get("legs", ""))
-	n += int(Suits.piece("legs", l).pockets) if Suits.is_set(l) else 0
+	n += int(Suits.piece("legs", l, mk_of("legs", l)).pockets) if Suits.is_set(l) else 0
 	var pk := str(lk.get("pack", ""))
 	n += int(Suits.piece("pack", pk).pockets) if Suits.is_pack(pk) else 0
 	return n
@@ -624,13 +604,13 @@ func apply_food(key: String):
 
 ## Stamina fills to this while fed, less when not.
 func stamina_cap() -> float:
-	return STAMINA_MAX if float(st().get("fed", 0.0)) > 0.0 else STAMINA_HUNGRY
+	return (STAMINA_MAX if float(st().get("fed", 0.0)) > 0.0 else STAMINA_HUNGRY) * (1.0 + perk("stam"))
 
 func stamina_regen() -> float:
-	return STAMINA_REGEN if float(st().get("fed", 0.0)) > 0.0 else STAMINA_REGEN_HUNGRY
+	return (STAMINA_REGEN if float(st().get("fed", 0.0)) > 0.0 else STAMINA_REGEN_HUNGRY) * (1.0 + perk("stam_rate"))
 
 func max_shield() -> float:
-	return float(info("helmet", str(look().get("helmet", ""))).get("shield", 0.0))
+	return float(info("helmet", str(look().get("helmet", ""))).get("shield", 0.0)) * (1.0 + perk("shield"))
 
 func gun() -> Dictionary:
 	var gs: Array = st().guns
@@ -643,8 +623,9 @@ func gun_stats(gd: Dictionary) -> Dictionary:
 	var base: Dictionary = WEAPONS.get(str(gd.key), WEAPONS.pistol).duplicate()
 	var m: float = RARITY_MULT[clampi(int(gd.get("r", 0)), 0, 3)]
 	base.dmg = float(base.dmg) * m * dmg_mult()
-	base.reload = float(base.reload) * (1.0 - boost("reload"))
-	base.spread = float(base.spread) * (1.0 - boost("spread"))
+	base.power = float(gd.get("power", base.get("power", 1.0)))      # how strong its trick is (gun_tricks.gd)
+	base.reload = float(base.reload) * (1.0 - boost("reload")) * (1.0 - perk("reload"))
+	base.spread = float(base.spread) * (1.0 - boost("spread")) * (1.0 - perk("spread"))
 	base.mag = int(round(float(base.mag) * (1.0 + (m - 1.0) * 0.5)))
 	# v0.55 local makes: an outpost workshop's traits (src/planets/local_makes.gd)
 	var mk := str(gd.get("make", ""))
@@ -656,9 +637,13 @@ func gun_stats(gd: Dictionary) -> Dictionary:
 		base.reload = float(base.reload) * LM.mult(mk, "reload")
 		base.range = float(base.range) * LM.mult(mk, "range")
 		base.spread = float(base.spread) * LM.mult(mk, "spread")
+	if int(base.mag) >= 5:               # a couple of rounds a load stays a couple
+		base.mag = ceili(float(base.mag) * (1.0 + perk("mag")))
 	return base
 
 func gun_name(gd: Dictionary) -> String:
+	if str(gd.get("name", "")) != "":
+		return str(gd.name)             # one of a kind
 	var r := clampi(int(gd.get("r", 0)), 0, 3)
 	var made := ""
 	if str(gd.get("make", "")) != "" and g != null and g.get("sites") != null:
@@ -718,12 +703,12 @@ func buy_medpen() -> bool:
 ## guns, which have none, pay a flat price).
 func mag_price(key: String) -> float:
 	var w: Dictionary = WEAPONS.get(key, {})
-	if w.is_empty() or float(w.get("price", 0)) <= 0.0:
+	if w.is_empty() or w.get("rare", false):
 		return MAG_RARE_PRICE
 	return maxf(25.0, roundf(float(w.price) * 0.04 / 5.0) * 5.0)
 
 func buy_grenade() -> bool:
-	if int(st().get("grenades", 0)) >= GRENADE_MAX or float(g.S.credits) < GRENADE_PRICE:
+	if int(st().get("grenades", 0)) >= grenade_max() or float(g.S.credits) < GRENADE_PRICE:
 		return false
 	g.S.credits = float(g.S.credits) - GRENADE_PRICE
 	st().grenades = int(st().get("grenades", 0)) + 1
@@ -781,12 +766,13 @@ func food_tex(key: String) -> Texture2D:
 ## climb0, climb1, down0p ... down1 (gait.gd down_pose), sit, or weapon up: "aim" standing or "aim_<walk pose>" moving
 ## (the gun overhaul's walk with your gun raised). Weapon up, the drawn
 ## gun's hold picks the arms: "rifle" at the shoulder or "aim" (a pistol in
-## both hands). Your guns are drawn too: the drawn one in your hands, big
+## both hands). "low" and "low_<walk pose>" are the same with the muzzle
+## dropped: in your hands, not aiming. Your guns are drawn too: the drawn one in your hands, big
 ## guns slung on your back, the sidearm on your thigh. A look passed in lk
 ## (a site dressing you in something else) carries no guns unless it has
 ## "guns": [{key}] and "gun" (the drawn index, -1 for none). kick: how far
 ## the drawn gun has jumped back in your hands (gun_feel.gd), 0..1.
-func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle", lk := {}, kick := 0.0):
+func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle", lk := {}, kick = 0.0):
 	if lk.is_empty() and g != null and g.get("photo") != null and g.photo.hiding_self():
 		return    # photo mode: hide yourself
 	var guns: Array = []
@@ -801,6 +787,7 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 		guns = lk.guns
 		drawn = int(lk.get("gun", -1))
 	var arms := ""
+	var low_gun := false
 	var legs := pose
 	var act: Dictionary = Acts.parse(pose)      # something you are doing (acts.gd)
 	if not act.is_empty():
@@ -812,11 +799,15 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 		pose = "aim"
 		legs = "idle"
 		drawn = -1
-	elif pose == "aim" or pose.begins_with("aim_"):
-		legs = "idle" if pose == "aim" else pose.substr(4)
+	elif pose.get_slice("_", 0) == "low" and (drawn < 0 or drawn >= guns.size()):
+		legs = pose.get_slice("_", 1) if pose.contains("_") else "idle"      # nothing to hold
+		pose = legs
+	elif pose.get_slice("_", 0) in ["aim", "low"]:
+		low_gun = pose.begins_with("low")
+		legs = "idle" if not pose.contains("_") else pose.get_slice("_", 1)
 		var hk := str(guns[drawn].get("key", "pistol")) if drawn >= 0 and drawn < guns.size() else "pistol"
 		arms = str(WEAPONS.get(hk, WEAPONS.pistol).get("hold", "pistol"))
-		arms = "aim" if arms == "pistol" else "rifle"
+		arms = ("lowp" if low_gun else "aim") if arms == "pistol" else ("low" if low_gun else "rifle")
 	else:
 		drawn = -1            # weapon down: everything on its strap
 	var bname := "vx_chr_body_" + (arms + ("" if legs == "idle" else "_" + legs) if arms != "" else pose)
@@ -840,20 +831,30 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 		if v.has_sprite(lname):
 			v.put(lname, p, face, 1.0, slot_tint(SLOT_TORSO), low, order + 0.0005)
 	var tor := str(lk.get("torso", ""))
+	var tk := [v.get_instance_id(), "tops"]        # the feathers on your hat, the flag on your pack
+	if not cloth.has(tk):
+		cloth[tk] = {"you": true}
+	var own: Dictionary = cloth[tk]
 	if tor != "":
-		v.put("vx_chr_torso_" + tor, p, face, 1.0, slot_tint(SLOT_TORSO), lift, order + 0.001)
+		var ck := [v.get_instance_id(), tor]      # its cape or coat tails, swinging in this view
+		if not cloth.has(ck):
+			if cloth.size() > 40:
+				cloth.clear()                     # views long closed
+			cloth[ck] = {}
+		Cloth.torso(v, cloth[ck], tor, p, face, slot_tint(SLOT_TORSO), lift, order, legs, Cloth.held(str(lk.get("pack", "")), Carry.slung(v, guns, drawn)), low, str(lk.get("pack", "")) != "")
 		if act.is_empty():
 			put_arms(v, tor, arms if arms != "" else Gait.arms_of(legs), p, face, slot_tint(SLOT_TORSO), low, order + 0.0012)
 		else:
 			v.put(Acts.arms_model(act, tor), p, face, 1.0, slot_tint(SLOT_TORSO), low, order + 0.0012)
 	var pk := str(lk.get("pack", ""))
 	if pk != "":
-		# facing the camera the pack is behind you: draw it under the body
-		v.put("vx_chr_pack_" + pk, p, face, 1.0, slot_tint(SLOT_TORSO), lift, order + (0.0015 if sin(face) <= 0.15 else -0.0003))
-	draw_guns(v, p, face, lift, order, guns, drawn, kick)
+		Carry.put_pack(v, pk, tor, p, face, slot_tint(SLOT_TORSO), lift, order, 1.0, own)
+	Carry.put_guns(v, p, face, lift, order, guns, drawn, tor, pk, legs, arms if act.is_empty() else str(act.arms), 1.0, Color(0, 0, 0, 1), kick)
 	if not act.is_empty():
 		Acts.put_tool(v, act, p, face, low, order)
-	draw_head(v, p, face, lift, order, lk, bare)
+	draw_head(v, p, face, lift, order, lk, bare, own)
+
+var cloth := {}                    # [voxel layer, what you wear] -> your loose cloth there (cloth.gd)
 
 ## Seated, everything above the hips sits this much lower (world units).
 const SIT_DROP := 4.5
@@ -861,12 +862,12 @@ const SIT_DROP := 4.5
 ## The head: face, hair and whatever is on it. bare: leave the helmet off.
 ## Every layer carries the skull as an invisible stand-in (heads.py MASK),
 ## so they stack in one order whichever way you face.
-static func draw_head(v, p: Vector2, face: float, lift: float, order: float, lk: Dictionary, bare := false):
+static func draw_head(v, p: Vector2, face: float, lift: float, order: float, lk: Dictionary, bare := false, own := {}):
 	var hc := slot_tint(SLOT_HAIR)
 	var hel := "" if bare else str(lk.get("helmet", ""))
 	if hel != "" and not OPEN_HELMETS.has(hel):
-		v.put("vx_chr_skin_" + face_of(lk, "head"), p, face, 1.0, slot_tint(SLOT_SKIN), lift, order + 0.002)
-		v.put("vx_chr_helmet_" + hel, p, face, 1.0, slot_tint(SLOT_HELMET), lift, order + 0.003)
+		v.put("vx_chr_skin_" + face_of(lk, "head"), p, face, 1.0, slot_tint(SLOT_SKIN), lift, order + 0.0002)
+		Cloth.topped(v, own, "vx_chr_helmet_" + hel, "helm_" + hel, p, face, slot_tint(SLOT_HELMET), lift, order + 0.003)
 		return
 	var z := order + 0.002
 	for l in FACE_LAYERS:
@@ -886,37 +887,6 @@ static func draw_head(v, p: Vector2, face: float, lift: float, order: float, lk:
 		v.put("vx_chr_jewel_" + jw, p, face, 1.0, slot_tint(0), lift, order + 0.00275)
 	var ex := face_of(lk, "extra")
 	if hel != "":
-		v.put("vx_chr_helmet_" + hel, p, face, 1.0, slot_tint(SLOT_HELMET), lift, order + 0.003)
+		Cloth.topped(v, own, "vx_chr_helmet_" + hel, "helm_" + hel, p, face, slot_tint(SLOT_HELMET), lift, order + 0.003)
 	if ex != "":
 		v.put("vx_chr_extra_" + ex, p, face, 1.0, slot_tint(SLOT_HELMET), lift, order + (0.0028 if hel != "" else 0.0031))
-
-## Guns on a character (the gun models are at twice the body's voxel
-## resolution; voxel.gd draws them at half scale from their manifest). guns: [{key}], drawn: index in your hands (-1 weapon
-## down). Big guns not in your hands sling across your back (the second
-## crossed over the first), the sidearm sits in its thigh holster. Painter's
-## order by facing: what's behind the body (your back facing the camera,
-## or the gun in your hands when you face away) draws under it.
-static func draw_guns(v, p: Vector2, face: float, lift: float, order: float, guns: Array, drawn: int, kick := 0.0):
-	if guns.is_empty():
-		return
-	var toward := sin(face)            # > 0: facing the camera (down the screen)
-	var back_o := order + (0.0035 if toward <= 0.15 else -0.0004)
-	var nb := 0
-	for i in range(guns.size()):
-		var key := str(guns[i].get("key", "pistol"))
-		var w: Dictionary = WEAPONS.get(key, WEAPONS.pistol)
-		var tn := Color(0, 0, 0, 1)
-		if i == drawn:
-			var hn := "vx_chr_gun_" + key
-			if v.has_sprite(hn):
-				v.put(hn, p + GunFeel.kick_of(kick, face), face, 1.0, tn, lift + GunFeel.KICK_UP * kick, order + (0.0036 if toward > -0.3 else -0.0005))
-		elif str(w.get("cls", "big")) == "big":
-			var bn := ("vx_chr_gunback_" if nb == 0 else "vx_chr_gunback2_") + key
-			nb += 1
-			if v.has_sprite(bn):
-				v.put(bn, p, face, 1.0, tn, lift, back_o + 0.00005 * nb)
-		else:
-			var pn := "vx_chr_gunhip_" + key
-			if v.has_sprite(pn):
-				# the holster is on the right: drawn over the body when that side faces the camera
-				v.put(pn, p, face, 1.0, tn, lift, order + (0.0034 if sin(face - PI * 0.5) > -0.2 else -0.0004))

@@ -304,8 +304,7 @@ func step_interdict(dt: float):
 	var every: float = float(INTERDICT_EVERY[sec]) / clampf(freight_value() / 4000.0, 0.5, 2.0)
 	if rng.randf() < dt / every:
 		interdict_cd = INTERDICT_GAP
-		g.pilot.ambush_t = 3.0
-		g.combat.alert("Pirates have your freight on scan: interdiction incoming", Color("#ff6a5a"))
+		g.travel_events.freight_ambush()      # a captain and a snare ship (flight/ambush.gd)
 
 ## Insure what is in the hold right now.
 func insure() -> bool:

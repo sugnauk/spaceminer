@@ -12,22 +12,114 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_catalogue, test_classes, test_carry, test_pack, test_site_loot, test_body_box, test_robots, test_shop, test_creator, test_shop_dest, test_inventory_ui, test_slot_grid, test_inventory_screen, test_floor_drops, test_gait, test_stairs, test_folk, test_armoury_wall]
+	return [test_catalogue, test_upgrades, test_classes, test_carry, test_pack, test_site_loot, test_body_box, test_robots, test_shop, test_creator, test_shop_dest, test_inventory_ui, test_slot_grid, test_inventory_screen, test_floor_drops, test_gait, test_stairs, test_folk, test_armoury_wall, test_cloth, test_carried, test_perks]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
 
+## Capes and coat tails (onfoot/cloth.gd): they trail as you run, swing back
+## and settle when you stop, never go through your back or legs, and stay flat
+## under a pack.
+func test_cloth():
+	var Cloth := preload("res://src/onfoot/cloth.gd")
+	var vx = preload("res://src/art/voxel.gd").new(null)
+	var bad: Array = []
+	for k in Suits.HANGING:
+		var kinds: Array = Cloth.pieces(k).map(func(c): return str(c.kind))
+		for part in Suits.HANGING[k]:
+			if not kinds.has(part):
+				bad.append("%s %s" % [k, part])
+			if part == "tails" and Cloth.bare(vx, "vx_chr_torso_" + k, k) == "vx_chr_torso_" + k:
+				bad.append(k + " bare")
+	ok(bad.is_empty(), "every cape and coat tail has its loose piece (run cloth.py) %s" % str(bad.slice(0, 4)))
+	var far := {}
+	var through := 0.0
+	var still := 0.0
+	for who in ["dread", "coat"]:
+		for hold in [Cloth.FREE, Cloth.held("fieldpack", 0)]:
+			var own := {}
+			Cloth.clock = 100.0
+			var p := Vector2.ZERO
+			var most := 0.0
+			for i in range(240):
+				Cloth.clock += 1.0 / 60.0
+				var run := i < 90
+				if run:
+					p.x += 104.0 / 60.0
+				Cloth.wear(vx, own, who, p, 0.0, 1.0, Color(0, 0, 0, 1), 0.0, 0.0, Gait.pose(p.x, run), hold)
+				var h = own._cloth.hang[0]
+				var tip: Vector3 = h.pos[h.n]
+				var x := (tip.x - p.x) / Cloth.FINE - float(h.c.x)     # how far out from where it hangs at rest
+				through = maxf(through, x)
+				if i > 60 and run:
+					most = maxf(most, -x)
+				if i == 239:
+					still = maxf(still, absf(x))
+			far["%s %d" % [who, hold.x]] = most
+	# a feather bends back at a run and stands up again when you stop
+	var hat := {"you": true}
+	var bent := 0.0
+	var at := Vector2.ZERO
+	for i in range(240):
+		Cloth.clock += 1.0 / 60.0
+		if i < 90:
+			at.x += 104.0 / 60.0
+		Cloth.topped(vx, hat, "vx_chr_helmet_aegis", "helm_aegis", at, 0.0, Color(0, 0, 0, 1), 0.0, 0.0)
+		if i == 89:
+			bent = -hat.helm_aegis._cloth.hang[0].tip.x
+	ok(bent > 1.0 and hat.helm_aegis._cloth.hang[0].tip.length() < 0.2, "a plume bends back at a run and settles after (%.1f)" % bent)
+	Cloth.clock = -1.0
+	vx.free()
+	ok(far["dread 99"] > 8.0 and far["coat 99"] > 3.0, "a cape and coat tails trail behind a runner %s" % str(far))
+	ok(far["dread 13"] < far["dread 99"], "a pack holds the top of the cape down")
+	ok(through < 1.0, "they never swing through the body (%.1f)" % through)
+	ok(still < 1.5, "and hang still again a little after a stop (%.1f)" % still)
+
+## What you carry (onfoot/carry.gd): measured for every torso; long guns lie
+## slung across the back, over capes and packs.
+func test_carried():
+	var Carry := preload("res://src/onfoot/carry.gd")
+	var Personal := preload("res://src/onfoot/personal.gd")
+	var vx = preload("res://src/art/voxel.gd").new(null)
+	var none: Array = []
+	for k in Suits.SET_ORDER + Personal.TORSO.keys():
+		if k != "" and not Carry.at(k).has("sling"):
+			none.append(k)
+	for k in Suits.PACK_ORDER:
+		if not Carry.at("pack_" + k).has("sling"):
+			none.append(k)
+	ok(none.is_empty(), "every torso and pack is measured (run carry.py) %s" % str(none.slice(0, 4)))
+	var two: Array = [{"key": "rifle"}, {"key": "pistol"}, {"key": "lmg"}]
+	var straps: Array = [vx.sprite("vx_strap_marine").tex, vx.sprite("vx_strap2_marine").tex]
+	var drew := func(guns: Array, drawn: int, who: String, pack: String) -> Array:
+		vx.queue.clear()
+		Carry.put_guns(vx, Vector2.ZERO, 0.0, 0.0, 0.0, guns, drawn, who, pack)
+		return vx.queue.map(func(q): return q[1]).filter(func(x): return not x in straps)
+	var tex := func(n: String): return vx.sprite(n).tex
+	ok(drew.call([two[0]], -1, "marine", "") == [tex.call("vx_chr_gunback_rifle")], "one gun: slung across the back")
+	ok(drew.call(two, -1, "marine", "mule") == [tex.call("vx_chr_gunback_rifle"), tex.call("vx_chr_gunhip_pistol"), tex.call("vx_chr_gunback2_lmg")], "two: crossed on the back, the pistol on the thigh")
+	ok(drew.call(two, 0, "marine", "mule").has(tex.call("vx_chr_gunback2_lmg")), "the second keeps its side while the first is in hand")
+	vx.queue.clear()
+	Carry.put_guns(vx, Vector2.ZERO, 0.0, 0.0, 0.0, [two[0]], -1, "talon", "")
+	Carry.put_guns(vx, Vector2.ZERO, 0.0, 0.0, 0.0, [two[0]], -1, "talon", "mule")
+	ok(vx.queue[-1][2].x < vx.queue[0][2].x - 1.0, "a pack moves the gun further back")
+	vx.queue.clear()
+	Carry.put_guns(vx, Vector2.ZERO, 0.0, 0.0, 0.0, two, 0, "marine", "", "idle", "low")
+	ok(vx.queue.any(func(q): return q[1] == tex.call("vx_chr_gunlow_rifle")), "not aiming, the gun in hand is lowered")
+	vx.free()
+
 func test_catalogue():
-	ok(Suits.SET_ORDER.size() == 24 and Suits.SETS.size() == 24, "24 suit sets")
-	ok(range(24).all(func(i): return int(Suits.SETS[Suits.SET_ORDER[i]].cls) == i / Suits.PER_CLASS), "the order lists them class by class")
+	ok(Suits.SET_ORDER.size() == Suits.SETS.size() and Suits.SETS.keys().all(func(k): return Suits.SET_ORDER.has(k)), "the order lists every set once (%d)" % Suits.SETS.size())
+	var grouped: Array = []
+	for c in Suits.CATS:
+		grouped += Suits.sets_in(c)
+	ok(grouped == Suits.SET_ORDER and Suits.CATS.keys().all(func(c): return Suits.sets_in(c).size() >= 3), "category by category, three or more in each")
 	for c in range(3):
-		var n := 0
 		var tiers := {}
 		for k in Suits.SETS:
 			if int(Suits.SETS[k].cls) == c:
-				n += 1
 				tiers[int(Suits.SETS[k].tier)] = int(tiers.get(int(Suits.SETS[k].tier), 0)) + 1
-		ok(n == Suits.PER_CLASS and tiers.size() == 3 and tiers.values().all(func(x): return x >= 2), "%s: two or more sets in each of three tiers" % Suits.CLASS_NAMES[c])
+		ok(tiers.size() == 3 and tiers.values().all(func(x): return x >= 2), "%s: two or more sets in each of three tiers" % Suits.CLASS_NAMES[c])
 	var missing: Array = []
 	for k in Suits.SET_ORDER:
 		for nm in ["vx_chr_helmet_" + k, "vx_chr_torso_" + k]:
@@ -36,13 +128,24 @@ func test_catalogue():
 		for pose in ["idle", "walk0", "walk0h", "walk1", "walk1h", "climb0", "climb1", "sit", "down0p", "down0r", "down0", "down1p", "down1r", "down1"]:
 			if not FileAccess.file_exists("res://assets/voxel/vx_chr_legs_%s_%s.json" % [k, pose]):
 				missing.append(k + " legs " + pose)
+	for k in Suits.HANGING:                    # capes and coat tails are pieces of their own
+		for part in Suits.HANGING[k]:
+			if not FileAccess.file_exists("res://assets/voxel/vx_chr_%s_%s.json" % [part, k]):
+				missing.append(k + " " + part)
 	for k in Suits.PACK_ORDER:
 		if not FileAccess.file_exists("res://assets/voxel/vx_chr_pack_%s.json" % k):
 			missing.append(k)
+	ok(Suits.PACK_ORDER.size() == Suits.PACKS.size(), "the order lists every backpack")
+	var same := true                           # a style is only a look: a size is the same pack in every style
+	for z in [["s", "satchel"], ["m", "fieldpack"], ["l", "mule"]]:
+		for st in ["stealth", "explorer", "scavenger", "battle", "beast"]:
+			for f in ["cls", "slots", "price", "guns"]:
+				same = same and Suits.PACKS["%s_%s" % [st, z[0]]][f] == Suits.PACKS[z[1]][f]
+	ok(same, "five styles of backpack, each in three sizes with the old packs' numbers")
 	# every torso piece, armour or clothes, brings its arms in every pose
 	var Personal := preload("res://src/onfoot/personal.gd")
 	for k in Suits.SET_ORDER + Personal.TORSO.keys():
-		for pose in ["idle", "walk0", "walk0h", "walk1", "walk1h", "climb0", "climb1", "sit", "aim", "rifle"]:
+		for pose in ["idle", "walk0", "walk0h", "walk1", "walk1h", "climb0", "climb1", "sit", "aim", "rifle", "low", "lowp"]:
 			if k != "" and not FileAccess.file_exists("res://assets/voxel/vx_chr_arms_%s_%s.json" % [k, pose]):
 				missing.append(k + " arms " + pose)
 	for k in Personal.FOODS:
@@ -50,7 +153,7 @@ func test_catalogue():
 			missing.append("dish " + k)
 	for k in Personal.WEAPONS:
 		var big: bool = str(Personal.WEAPONS[k].cls) == "big"
-		for nm in ["vx_gun_", "vx_int_gun_", "vx_chr_gun_"] + (["vx_chr_gunback_", "vx_chr_gunback2_"] if big else ["vx_chr_gunhip_"]):
+		for nm in ["vx_gun_", "vx_int_gun_", "vx_chr_gun_", "vx_chr_gunlow_", "vx_chr_gunload_"] + (["vx_chr_gunback_", "vx_chr_gunback2_"] if big else ["vx_chr_gunhip_"]):
 			if not FileAccess.file_exists("res://assets/voxel/%s.json" % (nm + k)):
 				missing.append(nm + k)
 	ok(missing.is_empty(), "every helmet, core, legs pose, pack, gun and dish has a model %s" % str(missing.slice(0, 4)))
@@ -58,6 +161,129 @@ func test_catalogue():
 	var b := Suits.piece("torso", "colossus")
 	ok(float(b.hp) > float(a.hp) and float(b.cut) > float(a.cut) and float(b.price) > float(a.price), "heavier, higher-tier pieces protect more and cost more")
 	ok(Suits.piece("helmet", "marine").shield > 0.0 and Suits.piece("torso", "nope").is_empty(), "helmets give a shield; unknown keys are empty")
+
+## Any piece goes up to Mk III for the difference in price.
+func test_upgrades():
+	var p = g.personal
+	p.grant("torso", "scrapmail")
+	p.wear("torso", "scrapmail")
+	g.S.credits = 100.0
+	var hp0: float = p.max_hp()
+	ok(p.mk_of("torso", "scrapmail") == 1 and not p.upgrade("torso", "scrapmail") and p.mk_of("torso", "scrapmail") == 1, "no credits, no upgrade")
+	g.S.credits = 10000.0
+	var cost: float = p.upgrade_price("torso", "scrapmail")
+	ok(p.upgrade("torso", "scrapmail") and is_equal_approx(float(g.S.credits), 10000.0 - cost), "Mk I to Mk II costs the difference (%d)" % int(cost))
+	ok(p.upgrade("torso", "scrapmail") and p.upgrade_price("torso", "scrapmail") == 0.0 and not p.upgrade("torso", "scrapmail"), "and stops at Mk III")
+	ok(is_equal_approx(10000.0 - float(g.S.credits), float(Suits.piece("torso", "vector").price) - float(Suits.piece("torso", "scrapmail").price)), "all the way costs what a Mk III does")
+	ok(is_equal_approx(float(p.info("torso", "scrapmail").hp), float(Suits.piece("torso", "vector").hp)) and p.max_hp() > hp0 and str(p.info("torso", "scrapmail").name).ends_with("Mk III"), "a Mk I set raised to Mk III protects like one sold at it")
+	ok(float(p.catalogue("torso").scrapmail.hp) < float(p.info("torso", "scrapmail").hp) and is_equal_approx(g.loadout.value_of("suit:torso:scrapmail"), float(Suits.piece("torso", "scrapmail").price) * 0.35), "the shop's own entry and what it sells for don't change")
+	p.ungrant("torso", "scrapmail")
+	ok(not p.upgrade("torso", "scrapmail"), "only what you own")
+	p.grant("torso", "scrapmail")
+	ok(p.mk_of("torso", "scrapmail") == 3 and p.mk_of("legs", "scrapmail") == 1, "lost and found again it keeps its Mk; other pieces have their own")
+	ok(p.upgrade_price("torso", "") == 0.0 and p.upgrade_price("pack", "mule") == 0.0, "packs and the flight suit don't go up")
+
+## Every set has a perk no other set of its class has, and the core carries it.
+func test_perks():
+	var p = g.personal
+	var seen := {}
+	for k in Suits.SETS:
+		var id := "%d:%s" % [int(Suits.SETS[k].cls), str(Suits.SET_PERK.get(k, ""))]
+		ok(not Suits.perk_of(k).is_empty() and not seen.has(id), "%s: %s" % [k, Suits.perk_text(k)])
+		seen[id] = true
+	var wear := func(k: String):
+		p.grant("torso", k)
+		p.wear("torso", k)
+	# the same class and Mk apart from the perk: what changes is the perk
+	var gun := {"key": "rifle", "r": 0}
+	wear.call("wisp")
+	var spd: float = p.suit_speed()
+	var plain: Dictionary = p.gun_stats(gun)
+	var hp: float = p.max_hp()
+	var slots: int = p.pack_slots()
+	var stam: float = p.stamina_cap()
+	var rate: float = p.stamina_regen()
+	wear.call("courier")
+	ok(is_equal_approx(spd, p.suit_speed() * 1.05) and p.pack_slots() == slots + 3, "fleet foot is faster, deep pockets hold 3 more")
+	p.grant("helmet", "marine")
+	p.wear("helmet", "marine")
+	p.grant("legs", "talon")
+	p.wear("legs", "talon")
+	ok(p.perk("slots") == 3.0 and p.perk("mag") == 0.0 and p.perk("spd") == 0.0, "helmet and legs bring no perk and take none away")
+	p.wear("helmet", "classic")
+	p.wear("legs", "")
+	var sh: float = 0.0
+	wear.call("nightjar")
+	ok(int(p.gun_stats(gun).mag) > int(plain.mag) and int(p.gun_stats({"key": "launcher", "r": 0}).mag) <= 6, "bigger magazines")
+	wear.call("imp")
+	ok(p.grenade_max() == p.GRENADE_MAX + 1, "one more grenade")
+	p.st().grenades = p.GRENADE_MAX
+	ok(g.loadout.take({"k": "grenade", "n": 3}) == 1, "and only one")
+	wear.call("wisp")
+	ok(g.loadout.take({"k": "grenade", "n": 3}) == 0 and int(p.st().grenades) == p.GRENADE_MAX + 1, "changing out of it loses nothing")
+	wear.call("shinobi")
+	ok(is_equal_approx(p.stamina_regen(), rate * 1.2), "stamina comes back faster")
+	wear.call("corvid")
+	ok(is_equal_approx(p.medpen_heal(), p.MEDPEN_HEAL * 1.2), "health shots heal more")
+	wear.call("shade")
+	hp = p.max_hp()
+	wear.call("stag")
+	ok(is_equal_approx(p.stamina_cap(), stam * 1.2) and is_equal_approx(p.max_hp(), hp), "more stamina")
+	p.wear("helmet", "marine")
+	sh = p.max_shield()
+	wear.call("kestrel")
+	ok(is_equal_approx(p.max_shield(), sh * 1.2), "a stronger shield")
+	wear.call("vesper")
+	ok(is_equal_approx(float(p.gun_stats(gun).reload), float(plain.reload) * 0.9), "quicker reloads")
+	wear.call("longwatch")
+	ok(is_equal_approx(float(p.gun_stats(gun).spread), float(plain.spread) * 0.9), "a tighter spread")
+	wear.call("dockhand")
+	var tough: float = p.max_hp()
+	wear.call("scav")
+	ok(is_equal_approx(tough, p.max_hp() * 1.1), "more health")
+	# in a fight
+	var room = board_site()
+	ok(room.found_cr(100) == 110, "more credits found")
+	var hit := func(k: String, share: float, boom := false) -> float:
+		wear.call(k)
+		p.wear("helmet", "classic")
+		room.player.roll = 0.0
+		room.player.shield = 0.0
+		room.player.hp = p.max_hp() * share
+		var was := float(room.player.hp)
+		if boom:
+			room.explode(room.player.p, false, 60.0, 20.0)
+		else:
+			room.hurt_player(5.0, room.player.p + Vector2(0, -200), true)
+		return was - float(room.player.hp)
+	for e in room.enemies:
+		e.dead = true
+	ok(is_equal_approx(hit.call("shade", 0.9), hit.call("kestrel", 0.9)) and is_equal_approx(hit.call("shade", 0.3), hit.call("kestrel", 0.3) * 0.85), "last stand only helps when badly hurt")
+	var b0: float = hit.call("wisp", 0.9, true)
+	var b1: float = hit.call("nightblade", 0.9, true)
+	ok(b0 > 0.0 and is_equal_approx(b1, b0 * 0.75), "blast padding against explosions (%.1f to %.1f)" % [b0, b1])
+	var e: Dictionary = room.enemies[0]
+	var harm := func(k: String, role: String, mine: bool) -> float:
+		wear.call(k)
+		e.dead = false
+		e.role = role
+		e.hp = 1000.0
+		room.hurt_enemy(e, 100.0, e.p + Vector2(20, 0), true, mine)
+		return 1000.0 - float(e.hp)
+	ok(is_equal_approx(harm.call("static", "drone", true), harm.call("wisp", "drone", true) * 1.1) and is_equal_approx(harm.call("static", "", true), harm.call("wisp", "", true))
+		and is_equal_approx(harm.call("static", "drone", false), harm.call("wisp", "drone", false)), "bot breaker: your hits, on machines only")
+	var back := func(k: String) -> float:
+		wear.call(k)
+		p.wear("helmet", "marine")
+		room.player.shield = 0.0
+		room.player.since_hit = 2.2
+		room.step_player(0.05)
+		return float(room.player.shield)
+	ok(back.call("wisp") == 0.0 and back.call("foxfire") > 0.0, "quick shield starts sooner")
+	g.scenes.exit({})
+	g.ground.abandon()
+	p.wear("torso", "")
+	p.wear("helmet", "classic")
 
 func test_classes():
 	var p = g.personal
@@ -257,12 +483,14 @@ func test_shop():
 	var items = preload("res://src/stations/shop_items.gd").new(g)
 	var st: Array = items.stock("armour")
 	ok(st.size() <= 6 and str(st[0].kind) == "suitshop" and st.any(func(it): return str(it.kind) == "suitset"), "the armour shop has the suit kiosk and whole sets")
+	var on_show: Array = st.filter(func(it): return str(it.kind) == "suitset").map(func(it): return Suits.cat_of(str(it.key)))
+	ok(on_show.size() >= 4 and Suits.CATS.keys().filter(func(x): return on_show.has(x)).size() >= 4, "the mannequins wear four different categories")
 	g.S.credits = 1000000.0
 	var set_it: Dictionary = st.filter(func(it): return str(it.kind) == "suitset")[0]
 	var inf: Dictionary = items.info(set_it)
 	ok(float(inf.price) > 0.0 and str(inf.model).begins_with("vx_chr_torso_"), "a set shows its price and model")
 	ok(items.buy(set_it) and items.worn_set(str(set_it.key)), "buy a whole set and wear it")
-	ok(g.personal.buy("legs", "kestrel") and str(g.personal.look().legs) == "kestrel", "buy single pieces and mix them")
+	ok(g.personal.buy("legs", "courier") and str(g.personal.look().legs) == "courier", "buy single pieces and mix them")
 
 ## The character screen (stations/creator.gd) in each of its places.
 func test_creator():
@@ -273,7 +501,11 @@ func test_creator():
 	var p = g.personal
 	g.S.credits = 100000.0
 	var c = Creator.new(g, room, "armour")
-	ok(c.tab == "armour" and c.tiles.size() == Suits.SET_ORDER.size(), "the armour shop opens on every whole set (%d)" % c.tiles.size())
+	ok(c.tab == "armour" and c.tiles.size() == g.bosses.sold_sets().size(), "the armour shop opens on every whole set it may sell (%d)" % c.tiles.size())
+	c.cat = "stealth"
+	c.rebuild()
+	ok(c.tiles.size() == Suits.sets_in("stealth").filter(func(k): return not g.bosses.earned(k)).size() and c.cells.size() == c.tiles.size() and c.tiles.all(func(x): return Suits.cat_of(str(x.o.key)) == "stealth"), "one category at a time (%d)" % c.tiles.size())
+	c.cat = ""
 	c.sect["armour"] = "helmet"
 	ok(c.options("helmet").all(func(x): return bool(x.owned)), "loose helmets are left to the helmet shop")
 	var hs = Creator.new(g, room, "helmets", "", "helmet")
@@ -292,6 +524,20 @@ func test_creator():
 	ok(str(c.stage.look.torso) == str(o.key) and str(p.look().torso) == was and float(g.S.credits) == cr, "a set you don't own is only tried on")
 	c.buy()
 	ok(str(p.look().torso) == str(o.key) and float(g.S.credits) < cr and c.sel.is_empty(), "buying it puts it on you")
+	var ups := func(cc) -> Array: return cc.actions.find_children("*", "Button", true, false).filter(func(b): return b.has_meta("upgrade") and not b.is_queued_for_deletion())
+	var can: Array = Suits.SLOTS.filter(func(sl): return p.upgrade_price(sl, str(o.key)) > 0.0)
+	ok(ups.call(c).size() == can.size(), "a button for each piece that can go up a Mk (%d)" % can.size())
+	p.grant("torso", "brace")
+	p.wear("torso", "brace")
+	c.rebuild()
+	c.upgrade("torso")
+	ok(p.mk_of("torso", "brace") == 2, "the armour shop upgrades what you wear")
+	var m = Creator.new(g, room, "mirror")
+	ok(ups.call(m).is_empty(), "a plain mirror doesn't")
+	m.free()
+	m = Creator.new(g, room, "bench")
+	ok(ups.call(m).size() >= 1 and m.options("sets").all(func(x): return bool(x.owned)), "the armour bench does, and sells nothing")
+	m.free()
 	c.undo()
 	ok(str(p.look().torso) == was and p.owns("torso", str(o.key)), "undo goes back to your old look and keeps what you bought")
 	c.free()
@@ -720,7 +966,7 @@ func test_armoury_wall():
 	suits = AW.suits(g)
 	ok(vi < suits.size() and str(suits[vi].get("key", "")) == "marine", "armoury: what you wore goes up on that pod")
 	var empty := suits.size()
-	ok(AW.pod_prompt(g, empty).begins_with("Step in"), "armoury: an empty pod takes your armour off")
+	ok(AW.pod_prompt(g, empty).begins_with("Leave your armour"), "armoury: an empty pod takes your armour off")
 	ok(AW.use_pod(g, empty) and AW.worn(g).is_empty() and str(AW.suits(g)[empty].get("key", "")) == "vector", "armoury: stepping in leaves the suit standing there")
 	ok(AW.use_pod(g, empty) and str(p.look().torso) == "vector", "armoury: and you can suit back up from it")
 	# the ship deck: a bay and a pod are used one by one
@@ -728,8 +974,8 @@ func test_armoury_wall():
 	var hit := {}
 	for e in lay.storage:
 		if str(e.kind) == "wall":
-			var nr = lay.near(AW.bay_pos(e.p, 2) + Vector2(0, 20), false)
-			hit["bay"] = nr is Dictionary and str(nr.kind) == "gun_bay" and int(nr.i) % AW.BAYS == 2
+			var nr = lay.near(AW.bay_pos(e.p, 2, 3) + Vector2(0, 20), false, 3 * lay.count("wall"))
+			hit["bay"] = nr is Dictionary and str(nr.kind) == "gun_bay" and int(nr.i) % 3 == 2
 		if str(e.kind) == "stand":
 			var nr2 = lay.near(e.use, false)
 			hit["pod"] = nr2 is Dictionary and str(nr2.kind) == "pod"

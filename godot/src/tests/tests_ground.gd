@@ -332,9 +332,14 @@ func test_gun_feel():
 	for crew in FoeLook.LOOKS:
 		for look in FoeLook.LOOKS[crew]:
 			var k := str(FoeLook.LOOKS[crew][look])
-			ok(k == "" or feel.FOE_SFX.has(k), "%s %s: its gun has a report" % [crew, look])
+			ok(k == "" or feel.FOE_SFX.has(feel.kin(k)), "%s %s: its gun has a report" % [crew, look])
 	var W: Dictionary = Personal.WEAPONS
 	ok(feel.weight(W.shotgun) > feel.weight(W.rifle) and feel.weight(W.rifle) > feel.weight(W.pistol), "heavier guns kick harder")
+	# an enemy's beam that is never drawn (out of sight) still ends cleanly
+	room.bullets = [{"p": room.player.p + Vector2(4000, 0), "v": Vector2(100, 0), "dmg": 1.0, "player": false, "life": 0.001, "col": Color.RED, "shot": "beam"}]
+	var trails: int = room.trails.size()
+	room.step_bullets(0.02)
+	ok(room.bullets.is_empty() and room.trails.size() == trails + 1, "a beam fired out of sight leaves its trail")
 	# a shot kicks and shoves the view back
 	room.aim = Vector2.RIGHT
 	room.player.ammo = 5
@@ -384,7 +389,7 @@ func test_foe_tactics():
 	for crew in FoeLook.LOOKS:
 		for look in FoeLook.LOOKS[crew]:
 			var k := str(FoeLook.LOOKS[crew][look])
-			ok(k == "" or k == "dmr" or tac.GUNS.has(k), "%s %s: knows how to fire a %s" % [crew, look, k])
+			ok(k == "" or room.feel.kin(k) == "dmr" or tac.GUNS.has(room.feel.kin(k)), "%s %s: knows how to fire a %s" % [crew, look, k])
 	room.enemies.clear()
 	room.covers.clear()
 	room.t = 20.0
@@ -395,7 +400,7 @@ func test_foe_tactics():
 	e.n = 0
 	e.state = "fight"
 	ok(room.sees(e), "they see you")
-	ok(room.feel.foe_gun(e) == "rifle", "a trooper with a rifle")
+	ok(room.feel.kin(room.feel.foe_gun(e)) == "rifle", "a trooper with a rifle")
 	# same rounds a second as before, but in bursts, with reloads between
 	var n := 0
 	var pause := 0.0

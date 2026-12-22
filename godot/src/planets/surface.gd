@@ -790,6 +790,7 @@ func generate():
 			b.max_hp = b.hp
 			b.dmg = float(foe.dmg) * 1.5
 			b.name = str(contract.get("boss", "The boss"))
+			g.bosses.fit(b, contract)
 		"rescue":
 			var sp: Vector2 = map.survivors[0] if not (map.survivors as Array).is_empty() else map.boss_p
 			objective = {"kind": "rescue", "p": sp, "done": false, "taken": false}
@@ -887,6 +888,7 @@ func _stands():
 	if stand_items == null:
 		stand_items = ShopItems.new(g)
 		stand_items.city = true
+		stand_items.outpost = str(site.get("kind", "")) == "outpost"
 	var outpost := str(site.get("kind", "")) == "outpost"
 	var per := {}
 	for sd in map.shop_stands:
@@ -1218,6 +1220,8 @@ func _process(dt: float):
 	acts.step(dt)
 	feel.step(dt)
 	tactics.step(dt)
+	tricks.step(dt)
+	gfx.step(dt)
 	Dropships.step(self, dt)
 	NightOps.step(self, dt)
 	for s in sparks:
@@ -2107,6 +2111,7 @@ func draw_fx():
 			var top: Vector2 = e.p + Vector2(-10, -(40.0 + ground_lift(e.p)) * vt - 6.0)
 			fx_node.draw_rect(Rect2(top, Vector2(20, 2.5)), Color(0, 0, 0, 0.6))
 			fx_node.draw_rect(Rect2(top, Vector2(20.0 * float(e.hp) / float(e.max_hp), 2.5)), Color(1.0, 0.3, 0.2))
+			g.bosses.name_tag(fx_node, e, top, t)
 	if fauna.hunt != null:
 		fauna.hunt.bars(fx_node, vt)
 	if survey != null:
@@ -2161,7 +2166,7 @@ func feed_suit():
 		lines.append([Weather.forecast(site, float(g.S.get("play_time", 0.0))) if _dev_storm < 0.0 else "%s (held)" % str(Weather.info(str(wx.kind)).name), Color("#ffb347") if float(wx.strength) > 0.0 else Color("#a7e2d6")])
 	suit.set_objective("CONTRACT" if not contract.is_empty() else "SITE", lines)
 	var gd: Dictionary = g.personal.gun()
-	var ammo := "DRIVING" if driving() else "LOCKED" if nofire else ("RELOADING" if float(player.reload) > 0.0 else "%d / %d  ·  %d MAG%s" % [int(player.ammo), int(stats().mag), spare_mags(), "" if spare_mags() == 1 else "S"])
+	var ammo := "DRIVING" if driving() else "LOCKED" if nofire else ("RELOADING" if float(player.reload) > 0.0 else ammo_text())
 	var squad := ""
 	if not allies.is_empty():
 		squad = "SQUAD  %d/%d STANDING" % [allies.size() - downed(), allies.size()]

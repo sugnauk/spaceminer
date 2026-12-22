@@ -1,0 +1,12 @@
+{
+ "name": "vx_gfx_lastrites_r2",
+ "voxel": 1.5,
+ "w": 42,
+ "h": 16,
+ "pad": 1,
+ "depth": 14,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5
+}

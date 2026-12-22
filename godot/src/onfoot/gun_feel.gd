@@ -19,6 +19,8 @@ extends RefCounted
 ##  * a reload is heard part by part, and an empty gun clicks.
 
 const FoeLook := preload("res://src/onfoot/foe_look.gd")
+const GunData := preload("res://src/onfoot/gun_data.gd")
+const GunFx := preload("res://src/onfoot/gun_fx.gd")
 
 const KICK_BACK := 3.4           # world units a gun jumps back at full kick
 const KICK_UP := 1.6
@@ -95,14 +97,14 @@ func other_shot(e: Dictionary, a: float, gun: String, col: Color, quiet := false
 	var d := Vector2.from_angle(a)
 	var w: Dictionary = g.personal.WEAPONS.get(gun, {}) if g != null and g.get("personal") != null else {}
 	e["kick"] = 1.0
-	s.flashes.append({"p": (e.p as Vector2) + d * (20.0 if gun != "" and str(w.get("hold", "")) == "rifle" else 13.0), "a": a, "t": 0.07, "t0": 0.07, "size": float(w.get("flash", 5.0)), "col": col, "shot": "tracer"})
+	s.flashes.append({"p": (e.p as Vector2) + d * (20.0 if gun != "" and str(w.get("hold", "")) == "rifle" else 13.0), "a": a, "t": GunFx.blast_time(gun), "t0": GunFx.blast_time(gun), "size": float(w.get("flash", 5.0)), "col": col, "shot": "tracer", "gun": gun, "who": e.p, "k": 0.8})
 	var cs := str(w.get("casing", ""))
 	if cs != "" and s.casings.size() < 60 and s.visible_at(e.p, 30.0):
 		var side := d.orthogonal()
 		s.casings.append({"p": (e.p as Vector2) + d * 6.0 + side * 3.0, "v": side * rng.randf_range(50.0, 85.0), "z": 19.0, "vz": rng.randf_range(40.0, 70.0), "t": 1.4,
 			"col": Color("#d9a84a"), "spin": rng.randf() * TAU, "big": cs == "shell"})
 	if not quiet:
-		sound(str(FOE_SFX.get(gun, "foe_light")), far_db(e.p))
+		sound(str(FOE_SFX.get(kin(gun), "foe_light")), far_db(e.p))
 
 ## The gun in an enemy's hands, as you see it.
 func foe_gun(e: Dictionary) -> String:
@@ -112,6 +114,10 @@ func foe_gun(e: Dictionary) -> String:
 		return ""
 	var crew := FoeLook.crew_of(str(e.get("model", s.foe.get("model", ""))))
 	return str(FoeLook.LOOKS.get(crew, {}).get(FoeLook.look_of(e, crew), ""))
+
+## The older gun an enemy handles this one like (gun_data.gd "kin").
+func kin(gun: String) -> String:
+	return str(GunData.WEAPONS.get(gun, {}).get("kin", gun))
 
 ## Pulled on nothing: a click, once a pull.
 func dry():
@@ -253,9 +259,9 @@ func _reload_parts():
 func offset() -> Vector2:
 	return punch
 
-## The kick of your gun as draw_guns() takes it.
-func your_kick() -> float:
-	return kick if not calm() else 0.0
+## Your gun in your hands, as carry.gd put_guns() takes it: gun_fx.gd pose().
+func your_kick():
+	return s.gfx.pose(calm())
 
 static func kick_of(k: float, face: float) -> Vector2:
 	return Vector2.from_angle(face) * -KICK_BACK * k

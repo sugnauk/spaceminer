@@ -1,0 +1,13 @@
+{
+ "name": "vx_chr_arms_ronin_walk1",
+ "voxel": 1.5,
+ "w": 38,
+ "h": 34,
+ "pad": 1,
+ "depth": 52,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "facing": "+x",
+ "fine": 0.5
+}

@@ -1,0 +1,24 @@
+{
+ "name": "vx_cloth_helm_oni_plume",
+ "voxel": 1.5,
+ "w": 38,
+ "h": 34,
+ "pad": 1,
+ "depth": 15,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "facing": "+x",
+ "fine": 0.5,
+ "base": 22,
+ "cloth": {
+  "kind": "plume",
+  "root": [
+   -7,
+   0,
+   12
+  ],
+  "len": 6.8,
+  "flag": false
+ }
+}
