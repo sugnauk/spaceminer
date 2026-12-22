@@ -277,6 +277,9 @@ class Baked extends Node2D:
 	## light instead of pixel-art banding and less grain, so a floor is one
 	## quiet HD surface under the characters and props.
 	var calm := false
+	## Last word on the bake's material (a floor lit by another light map than
+	## the live layer's, e.g. a ship's deck): called with it before each bake.
+	var tune := Callable()
 
 	func _init(live_vox: Node2D, r: Rect2, draw: Callable):
 		live = live_vox
@@ -311,6 +314,8 @@ class Baked extends Node2D:
 		vox.material.set_shader_parameter("xray_k", 0.0)   # a bake is never see-through
 		if calm:
 			calm_floor(vox.material)
+		if tune.is_valid():
+			tune.call(vox.material)
 		vp.size = Vector2i(ceili(rect.size.x * px.x), ceili(rect.size.y * px.y))
 		holder.scale = px
 		holder.position = -rect.position * px

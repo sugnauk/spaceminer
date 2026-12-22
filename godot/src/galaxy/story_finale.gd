@@ -288,7 +288,7 @@ func mission(e: Dictionary) -> Dictionary:
 	var dims: Vector2 = preload("res://src/stations/ship_layout.gd").shuttle_dims(str(d.model))
 	return {"ship": true, "type": "ship", "id": "", "foe": "rust" if str(d.foe) == "rust" else "guard", "tier": clampi(int(g.pay.flying_rank()) + 1, 2, 4),
 		"seed": 9101 + k.hash() % 5000, "illegal": false, "outlaw": true, "name": title(e), "site": "The " + str(d.ship), "wi": int(e.wi), "reward": 0,
-		"cls": "dreadnought", "model": str(d.model), "hull": {"key": "flagship", "cls": "L", "role": "Flagship", "arena": 9}, "dims": [dims.x, dims.y],
+		"cls": "dreadnought", "model": str(d.model), "hull": {"key": "flagship", "cls": "L", "role": "Flagship", "arena": 9, "brand": str(d.foe)}, "dims": [dims.x, dims.y],
 		"fac": str(d.foe), "items": {}, "captain": g.people.name_of(str(d.target)), "captain_state": "", "crew_left": -1, "crates": {}, "job": -1, "ship_id": -1,
 		"breach": {}, "finale": {"k": k, "ev": int(e.id), "special": str(d.special), "ship": str(d.ship), "gun": str(d.gun), "ally": side(k),
 			"mine": not g.battle.my_capital().is_empty()}}

@@ -29,6 +29,12 @@ extends RefCounted
 ## 0..deck-1, ramp rows deck..deck+1. Origin: the ship's centre column,
 ## nose edge. The layout is centred on the given point.
 
+## v0.240 maker cabins: every deck is built from its hull's own maker's kit
+## (art/voxel/pipeline/ship_cabin.py, vx_sc_<maker>_<piece>; mk() names a
+## piece). A joint ship has the lead maker's bridge and hold and the partner's
+## crew quarters. Lighting: light() paints the cabin's own lamps (LAMPS) into
+## a light map of its own, spill() what leaks out round the open hull.
+
 const Vary := preload("res://src/art/vx_vary.gd")
 const Armoury := preload("res://src/stations/armoury_wall.gd")
 const T := 24.0
@@ -48,6 +54,23 @@ const M_PER_VOX := {"S": 0.18, "M": 0.27, "L": 0.45, "XL": 0.72, "X": 1.08}
 const MAX_COLS := 21
 const MAX_ROWS := 64
 
+## A maker's word in content.json `brand` -> its kit.
+const MAKERS := {"optimus": "opt", "wartech": "war", "helix": "hlx", "atlas": "atl", "corvane": "crv", "umbra": "umb",
+	"rust": "opt", "vharr": "umb", "concord": "hlx"}   # faction ships: the kit nearest their own look
+## Each maker's light: ceiling lamps [colour, strength], the strip under the
+## wall lining [colour, strength].
+const LAMPS := {
+	"opt": [Color(1.0, 0.7, 0.4), 0.95, Color(1.0, 0.55, 0.16), 0.34],
+	"war": [Color(1.0, 0.8, 0.6), 0.85, Color(1.0, 0.2, 0.12), 0.36],
+	"hlx": [Color(1.0, 0.84, 0.64), 0.56, Color(0.3, 0.82, 1.0), 0.32],
+	"atl": [Color(1.0, 0.76, 0.48), 0.9, Color(1.0, 0.7, 0.34), 0.3],
+	"crv": [Color(1.0, 0.8, 0.54), 0.95, Color(1.0, 0.72, 0.3), 0.36],
+	"umb": [Color(1.0, 0.78, 0.6), 0.75, Color(0.62, 0.3, 1.0), 0.5],
+}
+
+var maker := "opt"               # whose kit the bridge, hold and structure are
+var mate := "opt"                # and the crew quarters
+var glows: Array = []            # small lights of the fittings: [pos, radius, colour, strength]
 var hull := ""
 var cols := 7
 var deck := 15                   # deck rows (the ramp follows)
@@ -89,6 +112,31 @@ var deck_p := Vector2.ZERO
 ## v0.191 the deck's own outer walls; off where the real hull stands cut open
 ## around it (stations/hull_cut.gd) and its plating walls the deck.
 var hull_walls := true
+
+## The kits of a `brand` ("Optimus Heavy Industries x WarTech Arms"): the
+## lead's and the partner's (the same one twice for a single maker).
+static func kits(brand: String) -> Array:
+	var out: Array = []
+	for part in brand.to_lower().split(" x "):
+		for w in MAKERS:
+			if part.contains(w):
+				out.append(MAKERS[w])
+	if out.is_empty():
+		out.append("war")        # nobody's in particular: a warship
+	return [out[0], out[-1]]
+
+## The model of a cabin piece, from the kit of the room it stands in.
+func mk(piece: String, room := "") -> String:
+	return "vx_sc_%s_%s" % [mate if room in ["hab", "crew", "med"] else maker, piece]
+
+## Whether a model is this piece in any maker's kit ("nose", "ramp"...).
+static func is_piece(nm: String, piece: String) -> bool:
+	return nm.begins_with("vx_sc_") and nm.get_slice("_", 3) == piece
+
+## A length of partition: mostly plain panel, the odd screen or cupboard.
+func wall_at(c: int, r: int, room := "") -> String:
+	var h := Vary.cell_hash(c, r, 28) % 100
+	return mk("wall" if h < 45 else ("wall_v2" if h < 65 else "wall_v3"), room)
 
 ## Every hull has an interior now (it used to be the bigger ones only).
 static func has_interior(key: String) -> bool:
@@ -173,12 +221,18 @@ static func fittings(p: String, c: String) -> Dictionary:
 	# v0.87: runabouts too short for a hab deck (the Skiff) keep a tiny locker in the hall
 	return {"hab": hab, "hall": ["tiny_locker"]}
 
-## Footprint in tiles [wide, rows], model, solid depth (wu) per fitting.
+## Footprint in tiles [wide, rows] per fitting; the models are the maker's
+## (mk()), the gun wall and the suit pod the armoury's (armoury_wall.gd).
 const FIT := {
-	"bench": [2, 1, "vx_int_craft_bench"], "wall": [2, 1, "vx_arm_wall"], "galley": [2, 1, "vx_int_galley"],
-	"fridge": [1, 1, "vx_int_fridge_0"], "locker": [1, 1, "vx_int_locker"], "tiny_locker": [1, 1, "vx_int_locker_tiny"],
-	"stand": [1, 1, "vx_arm_pod"], "med_station": [1, 1, "vx_int_med_station"], "bunk": [1, 2, "vx_int_bunk"],
-	"med_bed": [1, 2, "vx_int_med_bed"], "jump_seat": [1, 1, "vx_int_jump_seat"], "cell": [2, 2, "vx_int_cell"],
+	"bench": [2, 1], "wall": [2, 1], "galley": [2, 1], "fridge": [1, 1], "locker": [1, 1], "tiny_locker": [1, 1],
+	"stand": [1, 1], "med_station": [1, 1], "bunk": [1, 2], "med_bed": [1, 2], "jump_seat": [1, 1], "cell": [2, 2],
+}
+## The light a fitting throws: [offset, radius, colour, strength].
+const GLOWS := {
+	"bench": [Vector2(0, 8), 42.0, Color(1.0, 0.8, 0.55), 0.6], "galley": [Vector2(0, 8), 44.0, Color(1.0, 0.74, 0.42), 0.75],
+	"bunk": [Vector2(0, -14), 30.0, Color(1.0, 0.68, 0.36), 0.7], "med_station": [Vector2(0, 8), 30.0, Color(0.5, 1.0, 0.75), 0.4],
+	"med_bed": [Vector2(0, -8), 36.0, Color(0.7, 0.95, 1.0), 0.5], "fridge": [Vector2(0, 8), 26.0, Color(0.6, 0.95, 1.0), 0.4],
+	"wall": [Vector2(0, 10), 34.0, Color(0.7, 0.9, 1.0), 0.35], "cell": [Vector2(0, 10), 34.0, Color(1.0, 0.25, 0.15), 0.4],
 }
 ## What each fitting stores (gear.gd reads these as the ship's capacity).
 const GUNS_PER_WALL := 4
@@ -191,6 +245,9 @@ func _init(key: String, centre: Vector2, dims := Vector2(72, 40), h := {}):
 	plan = plan_for(h) if not h.is_empty() else "standard"
 	cls = str(h.get("cls", "M"))
 	low_key = plan == "stealth"
+	var kt := kits(str(h.get("brand", h.get("key", ""))))
+	maker = kt[0]
+	mate = kt[1]
 	var sz := size_for(dims, cls)
 	cols = sz.x
 	deck = sz.y
@@ -310,22 +367,25 @@ func build(_room, fill := 0.5):
 		if sp[2] == "nose":
 			continue
 		for c in range(sp[0], sp[1] + 1):
-			var nm := "vx_int_ship_floor"
-			if sp[2] == "cargo" or sp[2] == "bay":
-				nm = "vx_int_ship_cargo"
-			elif sp[2] != "bridge" and absf(c + 0.5 - cc) < 0.6:
-				nm = "vx_int_ship_hall"
+			var kind := str(sp[2])
+			var nm := mk("floor", kind)
+			if kind in ["cargo", "bay", "engine"]:
+				nm = mk("hold")
+			elif kind != "bridge" and absf(c + 0.5 - cc) < 0.6:
+				nm = mk("hall", kind)
+			if not nm.ends_with("_hall") and Vary.cell_hash(c, r) % 100 < 7:
+				nm += "_v2"
 			if channel_at(c, r):
 				nm = "vx_sd_sh_chan_v2" if r % 4 == 1 else "vx_sd_sh_chan"
-			statics.append([Vary.tile(nm, c, r), tile(c + 0.5, r + 0.5), 0.0, 0.0, -8000.0 + o.y + r * T, 1.0])
+			statics.append([nm, tile(c + 0.5, r + 0.5), 0.0, 0.0, -8000.0 + o.y + r * T, 1.0])
 	var nose_rows := last_row("nose") + 1
-	statics.append(["vx_int_ship_nose", tile(cc, nose_rows * 0.5), 0.0, 0.0, -8000.0 + o.y, minf(1.0, ns)])
-	statics.append(["vx_int_ship_ramp", tile(cc, deck + 1.0), 0.0, 0.0, -8000.0 + o.y + deck * T, minf(1.0, maxf(0.75, ns))])
+	statics.append([mk("nose"), tile(cc, nose_rows * 0.5), 0.0, 0.0, -8000.0 + o.y, minf(1.0, ns)])
+	statics.append([mk("ramp"), tile(cc, deck + 1.0), 0.0, 0.0, -8000.0 + o.y + deck * T, minf(1.0, maxf(0.75, ns))])
 	# hull walls: west / east sides of every deck row past the nose
 	for r in range(nose_rows, rows.size()):
 		var sp2: Array = rows[r]
-		props.append(["vx_int_hull_ns", tile(sp2[0], r + 0.5), 0.0, 0.0, o.y + (r + 0.5) * T, true])
-		props.append(["vx_int_hull_ns", tile(sp2[1] + 1, r + 0.5), 0.0, 0.0, o.y + (r + 0.5) * T, true])
+		props.append([mk("side", str(sp2[2])), tile(sp2[0], r + 0.5), 0.0, 0.0, o.y + (r + 0.5) * T])
+		props.append([mk("side_e", str(sp2[2])), tile(sp2[1] + 1, r + 0.5), 0.0, 0.0, o.y + (r + 0.5) * T])
 		solids.append(Rect2(tile(sp2[0], r) - Vector2(4, 0), Vector2(8, T)))
 		solids.append(Rect2(tile(sp2[1] + 1, r) - Vector2(4, 0), Vector2(8, T)))
 	# the step where the narrow bridge meets the full-width rooms
@@ -335,20 +395,20 @@ func build(_room, fill := 0.5):
 		for c in range(cols):
 			if c >= ins and c < cols - ins:
 				continue
-			props.append([Vary.tile("vx_int_hull_ew", c, wide0, 27), tile(c + 0.5, wide0), 0.0, 0.0, o.y + wide0 * T])
+			props.append([wall_at(c, wide0), tile(c + 0.5, wide0), 0.0, 0.0, o.y + wide0 * T])
 			solids.append(Rect2(tile(c, wide0) - Vector2(0, 4), Vector2(T, 8)))
 	# a bridge wider than the nose glass (`arena`): plate either side of it
 	if wide0 > 0 and int(rows[wide0 - 1][0]) < int(rows[0][0]):
 		for c in range(int(rows[wide0 - 1][0]), int(rows[wide0 - 1][1]) + 1):
 			if c >= int(rows[0][0]) and c <= int(rows[0][1]):
 				continue
-			props.append([Vary.tile("vx_int_hull_ew", c, nose_rows, 27), tile(c + 0.5, nose_rows), 0.0, 0.0, o.y + nose_rows * T])
+			props.append([wall_at(c, nose_rows), tile(c + 0.5, nose_rows), 0.0, 0.0, o.y + nose_rows * T])
 			solids.append(Rect2(tile(c, nose_rows) - Vector2(0, 4), Vector2(T, 8)))
 	# the stern either side of the ramp
 	for c in range(cols):
 		if c >= ramp_c0 and c <= ramp_c1:
 			continue
-		props.append(["vx_int_hull_ew", tile(c + 0.5, deck), 0.0, 0.0, o.y + deck * T, true])
+		props.append([mk("wall"), tile(c + 0.5, deck), 0.0, 0.0, o.y + deck * T, true])
 		solids.append(Rect2(tile(c, deck) - Vector2(0, 4), Vector2(T, 8)))
 	# nose glass: block its outline
 	var n0: Array = rows[0]
@@ -366,31 +426,31 @@ func build(_room, fill := 0.5):
 		var c1: int = mini(int(sp3[1]), cols - 1)
 		for c in range(c0, c1 + 1):
 			if absf(c + 0.5 - cc) < 0.6:
-				props.append(["vx_int_bulkhead", tile(c + 0.5, r), 0.0, 0.0, o.y + r * T])
+				props.append([mk("hatch", prev), tile(c + 0.5, r), 0.0, 0.0, o.y + r * T])
 				solids.append(Rect2(tile(c, r) - Vector2(0, 3), Vector2(4, 6)))
 				solids.append(Rect2(tile(c + 1, r) - Vector2(4, 3), Vector2(4, 6)))
 			else:
-				props.append([Vary.tile("vx_int_hull_ew", c, r, 28), tile(c + 0.5, r), 0.0, 0.0, o.y + r * T])
+				props.append([wall_at(c, r, kind), tile(c + 0.5, r), 0.0, 0.0, o.y + r * T])
 				solids.append(Rect2(tile(c, r) - Vector2(0, 4), Vector2(T, 8)))
 	# ramp rails
 	solids.append(Rect2(tile(ramp_c0, deck) - Vector2(6, 0), Vector2(6, 2.0 * T)))
 	solids.append(Rect2(tile(ramp_c1 + 1, deck), Vector2(6, 2.0 * T)))
 	# engines either side of the ramp
 	for ex in engine_cols():
-		props.append(["vx_int_ship_engine", tile(ex, deck + 0.75), 0.0, 0.0, o.y + (deck + 0.75) * T + 18.0])
+		props.append([mk("engine"), tile(ex, deck + 0.75), 0.0, 0.0, o.y + (deck + 0.75) * T + 18.0])
 		solids.append(Rect2(tile(ex, deck) - Vector2(18, 0), Vector2(36, 1.6 * T)))
 	# bridge: helm, pilot seat, crew seats when there is room
 	var b0 := first_row("bridge")
 	var bw := int(rows[b0][1]) - int(rows[b0][0]) + 1 + (2 if int(rows[b0][0]) > 0 else 0)
 	helm_p = tile(cc, b0 + 0.25)
-	props.append(["vx_int_helm", helm_p, 0.0, DECK_Z, helm_p.y])
+	props.append([mk("helm"), helm_p, 0.0, DECK_Z, helm_p.y])
 	solids.append(Rect2(helm_p - Vector2(minf(33.0, (bw - 2) * T * 0.5), 8), Vector2(minf(66.0, (bw - 2) * T), 14)))
 	seat_p = tile(cc, b0 + 1.25)
-	props.append(["vx_int_pilot_seat", seat_p, 0.0, DECK_Z, seat_p.y])
+	props.append([mk("seat"), seat_p, 0.0, DECK_Z, seat_p.y])
 	if bw >= 7:
 		for sx in [cc - 1.6, cc + 1.6]:
 			var cp := tile(sx, b0 + 1.5)
-			props.append(["vx_int_crew_seat", cp, 0.0, DECK_Z, cp.y])
+			props.append([mk("crew_seat"), cp, 0.0, DECK_Z, cp.y])
 			solids.append(Rect2(cp - Vector2(8, 7), Vector2(16, 14)))
 	lamps.append(tile(cc, b0 + 1.0))
 	# rooms: fittings along both sides of the centre aisle (fittings())
@@ -409,7 +469,9 @@ func build(_room, fill := 0.5):
 	if h0 >= 0 and plan != "industrial" and not low_key:
 		var pp := tile(cc - 0.5, last_row("hab") + 0.85)
 		if not blocked(Rect2(pp - Vector2(5, 5), Vector2(10, 10)), pp):
-			props.append(["vx_int_plant", pp, 0.0, DECK_Z, pp.y])
+			props.append([mk("plant", "hab"), pp, 0.0, DECK_Z, pp.y])
+	if h0 >= 0:
+		mess(h0, last_row("hab"))
 	if big:
 		build_capital()
 	if carrier:
@@ -421,9 +483,11 @@ func build(_room, fill := 0.5):
 		if r0 < 0:
 			r0 = deck - 2
 		deck_p = tile(cc + 1.5, r0 + 0.35)
-		props.append(["vx_int_bay_console", deck_p, 0.0, DECK_Z, deck_p.y])
+		props.append([mk("console"), deck_p, 0.0, DECK_Z, deck_p.y])
 		solids.append(Rect2(deck_p - Vector2(6, 5), Vector2(12, 10)))
 		lamps.append(deck_p)
+	if _room != null and cols >= 7:
+		posts()
 	# cargo bay: the hold's crates (refresh_crates), lit down the middle
 	var k0 := first_row("cargo")
 	cargo_p = tile(cc, deck - 1.0)
@@ -434,6 +498,36 @@ func build(_room, fill := 0.5):
 		refresh_crates(_room.g.hold)
 	elif k0 >= 0:
 		_fill_boxes(k0, fill)
+
+## A big crew deck's mess: a table with its stools on a rug either side of
+## the aisle, where the fittings along the walls leave room.
+func mess(r0: int, r1: int):
+	var run := (cols - 1) * 0.5
+	if r1 - r0 < 4 or run < 3.0:
+		return
+	for side in [-1.0, 1.0]:
+		var p := tile(cc + side * (0.7 + run * 0.5), r1 - 0.6)
+		var sz := Vector2(46, 26)
+		var foot := Rect2(p - sz * 0.5, sz)
+		if solids.any(func(b): return (b as Rect2).grow(14.0).intersects(foot)):
+			continue
+		statics.append([mk("rug", "hab"), p, 0.0, DECK_Z, -7000.0 + p.y, 1.0])
+		props.append([mk("table" if side < 0.0 else "table_v2", "hab"), p, 0.0, DECK_Z, p.y])
+		solids.append(foot)
+		glows.append([p, T * 2.2, LAMPS[mate][0], 0.6])
+
+## Hull frames along the hold, the bay and the engine room, each with a work
+## lamp on its arm. They stand in the wall lining, over the crates.
+func posts():
+	var r := first_row("cargo")
+	while r >= 0 and r < deck:
+		if r > 0 and str(rows[r][2]) == str(rows[r - 1][2]):
+			var y := o.y + r * T
+			props.append([mk("post"), tile(rows[r][0], r) + Vector2(7.5, 0), 0.0, DECK_Z, y + 0.4])
+			props.append([mk("post_e"), tile(rows[r][1] + 1, r) - Vector2(7.5, 0), 0.0, DECK_Z, y + 0.4])
+			for p in [tile(rows[r][0], r) + Vector2(20, 6), tile(rows[r][1] + 1, r) + Vector2(-20, 6)]:
+				glows.append([p, T * 2.7, LAMPS[maker][0], 0.75])
+		r += 3
 
 ## A capital deck's aft sections: shuttles parked in the bay either side of
 ## the aisle and a row of drive units in the engine room.
@@ -481,7 +575,7 @@ func build_capital():
 		while x < cols - 0.5:
 			if absf(x - cc) > 2.0:
 				var p := tile(x, e0 + 1.4)
-				props.append(["vx_int_ship_engine", p, 0.0, DECK_Z, p.y + 18.0])
+				props.append([mk("engine"), p, 0.0, DECK_Z, p.y + 18.0])
 				solids.append(Rect2(p - Vector2(16, 14), Vector2(32, 26)))
 			x += 2.5
 		lamps.append(tile(cc, e0 + 1.0))
@@ -550,7 +644,7 @@ func place(kind: String, side: int, x: int, r: int):
 	var cx := (x + w * 0.5) if side == 0 else (cols - x - w * 0.5)
 	var p := tile(cx, r + (0.4 if rr == 1 else rr * 0.5))
 	var ang := 0.0
-	var model: String = f[2]
+	var model := mk(kind, str(rows[r][2]))
 	var half := Vector2(w * T * 0.42, 8.0) if rr == 1 else Vector2(w * T * 0.3, rr * T * 0.47)
 	var order := p.y
 	match kind:
@@ -581,7 +675,11 @@ func place(kind: String, side: int, x: int, r: int):
 			e.slots = slots
 		"cell", "med_bed", "bunk":
 			e.use = p + Vector2(0, half.y + 9.0) if kind != "cell" else p + Vector2(0, half.y * 0.2)
+	e.model = model
 	storage.append(e)
+	var g0: Array = GLOWS.get(kind, [])
+	if not g0.is_empty():
+		glows.append([p + g0[0], g0[1], g0[2], g0[3]])
 
 ## Gear capacity of this fit-out: {guns, food, meds, stands}.
 func capacity() -> Dictionary:
@@ -693,7 +791,9 @@ func draw_storage(v, room):
 				food -= here
 				if vis:
 					var shelves := int(ceil(float(here) * 4.0 / float(FOOD_PER_FRIDGE)))
-					v.put("vx_int_fridge_%d" % clampi(shelves, 0, 4), e.p, 0.0, 1.0, tint, DECK_Z, e.order)
+					v.put(str(e.model), e.p, 0.0, 1.0, tint, DECK_Z, e.order)
+					if shelves > 0:
+						v.put("vx_sc_food_%d" % mini(shelves, 4), e.p, 0.0, 1.0, tint, DECK_Z, float(e.order) + 0.05)
 					v.add_light(e.p + Vector2(0, 4), DECK_Z + 20.0, 30.0, Color(0.6, 0.95, 1.0), 0.5)
 
 func engine_cols() -> Array:
@@ -780,23 +880,51 @@ func draw_statics(v):
 		for l in lamps:
 			v.add_light(l, DECK_Z + 30.0, 120.0, Color(0.85, 0.95, 1.0), 0.5)
 
-## v0.153 cosy interiors (src/art/interior_light.gd): paint the cabin into
-## the room's light map: a warm pool under each ceiling lamp, a faint cyan
-## strip along both walls of every row, cyan at the helm and bench and an
-## amber glow at the engines. The live cabin lamps then stop.
+## v0.153 cosy interiors (src/art/interior_light.gd), v0.240 by maker: the
+## cabin's own light over the deck, in a map the baked deck wears always and
+## the live layer once the hull is open (hull_cut.gd). The hall's lamps hardly
+## reach in; each room has its ceiling lamps, the lining a strip of the
+## maker's light, the fittings their own small ones.
 func light(lm):
 	lit = true
-	for l in lamps:
-		lm.pool(l, T * (4.2 if big else 3.0), InteriorLight.WARM, 0.85)
 	for r in range(rows.size()):
-		var sp: Array = rows[r]
-		if sp.size() < 2:
+		lm.dim(Rect2(tile(rows[r][0], r), Vector2(int(rows[r][1]) - int(rows[r][0]) + 1, 1) * T), 0.22)
+	var r0 := 0
+	for r in range(1, rows.size() + 1):
+		if r < rows.size() and str(rows[r][2]) == str(rows[r0][2]):
 			continue
-		for c in [float(sp[0]) + 0.15, float(sp[1]) + 0.85]:
-			lm.strip(tile(c, r), tile(c, r + 1), T * 0.6, InteriorLight.CYAN, 0.22)
-	lm.pool(helm_p, T * 2.0, InteriorLight.CYAN, 0.6)
-	if has_bench:
-		lm.pool(bench_p, T * 1.6, InteriorLight.CYAN, 0.45)
+		room_light(lm, r0, r)
+		r0 = r
+	lm.pool(helm_p + Vector2(0, 10), T * 1.9, InteriorLight.CYAN, 0.5)
+	for gl in glows:
+		lm.pool(gl[0], gl[1], gl[2], gl[3])
+	if carrier:
+		lm.pool(deck_p, T * 1.6, InteriorLight.CYAN, 0.5)
+
+## One room (rows r0 to r1 - 1): lamps evenly over it, strips down its sides.
+func room_light(lm, r0: int, r1: int):
+	var kind := str(rows[r0][2])
+	var lamp: Array = LAMPS[mate if kind in ["hab", "crew", "med"] else maker]
+	var c0 := float(rows[r0][0])
+	var c1 := float(rows[r0][1]) + 1.0
+	# the hold is a work space: fewer, wider pools, the frames light its sides
+	var every := 3.6 if kind in ["hab", "crew", "med", "bridge", "hall"] else 5.0
+	var nx := maxi(1, roundi((c1 - c0) / every))
+	var ny := maxi(1, roundi((r1 - r0) / every))
+	var k: float = lamp[1] * (0.6 if kind == "nose" else (0.8 if kind in ["cargo", "bay"] else 1.0))
+	var col: Color = InteriorLight.SODIUM if kind == "engine" else lamp[0]
+	for i in range(nx):
+		for j in range(ny):
+			lm.pool(tile(lerpf(c0, c1, (i + 0.5) / nx), lerpf(r0, r1, (j + 0.5) / ny)), T * every * 0.78, col, k * 1.1)
+	for x in [c0 + 0.2, c1 - 0.2]:
+		lm.strip(tile(x, r0 + 0.2), tile(x, r1 - 0.2), T * 0.75, lamp[2], lamp[3])
+
+## What gets out: warm light round the open deck, the drives' embers.
+func spill(lm):
+	var lamp: Array = LAMPS[maker]
+	for x in [-0.6, cols + 0.6]:
+		lm.strip(tile(x, 1.0), tile(x, deck - 1.0), T * 2.0, lamp[0], 0.2)
+	lm.pool(tile(cc, deck + 1.2), T * 2.4, lamp[0], 0.45)
 	for ex in engine_cols():
 		lm.pool(tile(ex, deck + 1.2), T * 2.2, InteriorLight.SODIUM, 0.5)
 
@@ -806,6 +934,8 @@ func shadows(vox) -> Array:
 	var b: Array = [PackedVector2Array(), PackedColorArray(), PackedInt32Array()]
 	var up := Vector2(0, DECK_Z * vox.view_tan)
 	for pr in props + crate_props:
+		if is_piece(str(pr[0]), "side") or is_piece(str(pr[0]), "post"):
+			continue             # the lining is lit from below; its strip would drown in shade
 		var s = vox.sprite(str(pr[0]))
 		if s == null or (pr.size() > 5 and pr[5] is bool and not hull_walls) or not on_deck(pr[1]):
 			continue

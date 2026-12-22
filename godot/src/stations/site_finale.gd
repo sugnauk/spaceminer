@@ -367,7 +367,7 @@ static func stage(s, n: int):
 	# the windows go
 	f.pull = PULL_T
 	s.breach.vac[s.goal_room] = true
-	s.layout.statics = s.layout.statics.filter(func(st): return str(st[0]) != "vx_int_ship_nose")
+	s.layout.statics = s.layout.statics.filter(func(st): return not s.ShipPlan.is_piece(str(st[0]), "nose"))
 	s.shake = 1.5
 	f.flash = 1.0
 	s.g.audio.play("break_big", Vector2.ZERO)

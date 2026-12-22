@@ -99,6 +99,7 @@ var rooms: Array = []           # {id, key, rect: Rect2i, c, idx, statics: []}
 var room_by_id := {}
 var tiles := {}                 # Vector2i -> room id
 var lit                         # InteriorLight.Map of the base (relight())
+var cabin                       # the same with your ship's own lights over its deck
 var solids: Array = []
 var props: Array = []           # [model, pos, ang, slot, lift, order, scale]
 var walls: Array = []           # [model, pos, order] on the themed wall layer
@@ -229,6 +230,8 @@ func setup(game, o := {}):
 	world.add_child(vox)
 	depth.add_over(world)
 	cut = HullCut.new(vox, world)
+	if lit != null:
+		cut.light(lit, cabin)
 	fx = Node2D.new()
 	fx.draw.connect(draw_fx)
 	world.add_child(fx)
@@ -340,11 +343,18 @@ func relight(th: Dictionary):
 		lm.pool(hp, T * 2.4, InteriorLight.CYAN, 0.6)
 	for cl in cosy:
 		lm.pool(cl[0], cl[1], cl[2], cl[3])
-	if ship != null:
-		ship.light(lm)
 	lit = lm
-	for v in [vox, wvox, fvox, nvox, nfvox]:
+	cabin = lm
+	if ship != null:
+		ship.spill(lm)
+		cabin = lm.copy()
+		ship.light(cabin)       # over the deck only: the floors, and the live layer once the hull is open
+	for v in [vox, wvox, nvox]:
 		lm.apply(v.material)
+	for v in [fvox, nfvox]:
+		cabin.apply(v.material)
+	if cut != null:
+		cut.light(lm, cabin)
 
 ## The voxel palette with a colour multiplied into every swatch.
 ## lift (v0.175, the white atelier theme) also raises every swatch toward

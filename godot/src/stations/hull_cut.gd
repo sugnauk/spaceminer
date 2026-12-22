@@ -44,9 +44,14 @@ var lift := 0.0
 var tint := Color(0, 0, 0, 1)
 var order := 0.0
 var deck := Rect2()              # the walkable deck (world)
+var maps: Array = []             # [the hall's light map, the same with your cabin's own lights]
+var inside := false              # the live layer wears the second
 var wall_z := 0.0                # the deck's wall height in model voxels
 var wall_w := 3                  # and its thickness: the same on a finer model
 var hole := Vector4.ZERO         # the deck in the model's texels (x0, y0, x1, y1)
+var hole2 := Vector4.ZERO        # the same for the narrower bridge ahead of the rooms
+var bow_x := 1e6                 # where a big ship's bow starts, ahead of the bridge
+var stern_x := -1.0               # where the stern starts, aft of the deck (texel x)
 var door := Vector4.ZERO         # the ramp: a gap in the wall
 
 func _init(live_vox, parent: Node):
@@ -72,6 +77,9 @@ func restyle():
 	layer.material = live.material.duplicate()
 	layer.material.set_shader_parameter("hole_on", true)
 	layer.material.set_shader_parameter("hole_rect", hole)
+	layer.material.set_shader_parameter("hole_rect2", hole2)
+	layer.material.set_shader_parameter("stern_x", stern_x)
+	layer.material.set_shader_parameter("bow_x", bow_x)
 	layer.material.set_shader_parameter("door_rect", door)
 	layer.material.set_shader_parameter("wall_z", wall_z)
 	layer.material.set_shader_parameter("wall_w", wall_w)
@@ -103,7 +111,27 @@ func set_hull(m: String, at: Vector2, a: float, sc: float, z: float, col: Color,
 	layer.material.set_shader_parameter("wall_w", wall_w)
 	# the deck in the model's own texels: the hollow the deck shows through,
 	# its wall just outside the deck's edge; the ramp a gap in the stern wall
-	hole = texels(deck.grow(u * float(wall_w)), s, u)
+	# two rects: the rooms at their full width, and the narrower bridge. The
+	# nose ahead of it, where nobody walks, stays whole in front of the helm.
+	var fwd: int = ship.last_row("bridge") + 1
+	var nose: int = ship.last_row("nose") + 1
+	var ins: int = int(ship.rows[0][0])
+	var r0 := fwd if ins > 0 else nose
+	hole = texels(Rect2(ship.tile(0, r0), Vector2(ship.cols, ship.deck - r0) * ship.T).grow(u * float(wall_w)), s, u)
+	# the stern and its bells would tower over the deck ahead of them: they
+	# are cut down to the wall's height all the way aft
+	stern_x = hole.x + float(wall_w)
+	layer.material.set_shader_parameter("stern_x", stern_x)
+	hole.x = 0.0
+	hole2 = texels(Rect2(ship.tile(ins, nose), Vector2(ship.cols - ins * 2, fwd - nose) * ship.T).grow(u * float(wall_w)), s, u) if ins > 0 else hole
+	# a big ship's bow is as tall: it goes the same way, or its guns are left
+	# hanging over the bridge (a smaller one's nose is worth seeing)
+	bow_x = 1e6
+	if ShipLayout.size_rank(ship.cls) >= 2 and ins > 0:
+		bow_x = hole2.z - float(wall_w)
+		hole2.z = float(s.w)
+	layer.material.set_shader_parameter("bow_x", bow_x)
+	layer.material.set_shader_parameter("hole_rect2", hole2)
 	# (it reaches RAMP_IN tiles into the deck: some sterns end short of its edge)
 	var ramp := Rect2(ship.tile(ship.ramp_c0, ship.deck - RAMP_IN), Vector2((ship.ramp_c1 - ship.ramp_c0 + 1) * ship.T, (RAMP_IN + 2.5) * ship.T))
 	door = texels(ramp, s, u)
@@ -121,6 +149,14 @@ func texels(d: Rect2, s, u: float) -> Vector4:
 	return Vector4(roundf(lo.x), roundf(lo.y), roundf(hi.x), roundf(hi.y))
 	layer.material.set_shader_parameter("door_rect", door)
 
+## The hall's light and the light aboard are two maps (ship_layout.gd light()):
+## the live layer takes the cabin's once the hull is open over the deck, so
+## the fittings and whoever stands among them are lit by the ship's own lamps,
+## and a closed hull never shows them on its back.
+func light(hall, cabin):
+	maps = [hall, cabin]
+	maps[1 if inside else 0].apply(live.material)
+
 ## Whether a point is close enough to the deck for the hull to open.
 func near(at: Vector2) -> bool:
 	return deck.size.x > 0.0 and deck.grow(NEAR * ShipLayout.T).has_point(at)
@@ -135,6 +171,9 @@ func step(dt: float, open: bool):
 	if k <= 0.0 and open:
 		restyle()
 	k = move_toward(k, 1.0 if open else 0.0, dt * SPEED) if dt > 0.0 else (1.0 if open else 0.0)
+	if not maps.is_empty() and inside != (k > 0.5 and model != ""):
+		inside = not inside
+		maps[1 if inside else 0].apply(live.material)
 	layer.visible = k > 0.0 and model != ""
 	shade.visible = layer.visible and ship != null and k > 0.5
 	shade.modulate.a = clampf(k * 2.0 - 1.0, 0.0, 1.0)
