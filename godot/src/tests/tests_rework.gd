@@ -7883,7 +7883,7 @@ func test_codex_v27():
 	g.S[te.store_key] = te.store_default()
 	var ev: Dictionary = _tev_start("storm")
 	g.S.player = ev.p
-	te.answer(true)
+	_tev_run(te.FORECAST, 0.5)
 	for i in range(int(te.EVENT_MAX.storm / 0.25) + 8):
 		g.S.flag_hp = g.combat.flag_max()
 		g.S.relaunch = 0.0
@@ -8642,23 +8642,28 @@ func test_hud_v028():
 	ok(c.conflicts("comms_yes", "kb").is_empty() and c.conflicts("comms_yes", "pad").is_empty() and c.conflicts("comms_no", "kb").is_empty(), "comms keys clash with nothing in flight")
 	if pn != null:
 		var te = g.travel_events
-		_tev_start("distress")
+		_tev_start("ambush")
 		pn._process(0.0)
 		ok(pn.card.visible and pn.row.visible and str(pn.yes_btn.text).contains("[" + c.label("comms_yes", "kb") + "]"), "the comms card shows the answer keys")
-		c.set_binding("comms_yes", "kb", ["k%d" % KEY_Y])
-		pn.sig = ""
+		te.finish("left", 0.0, "")
+		g.world().warships = []
+		_tev_call("air")
 		pn._process(0.0)
-		ok(str(pn.yes_btn.text).contains("[Y]"), "the comms card follows a rebind")
+		ok(not pn.card.visible and str(pn.strip_keys.text).contains("[" + c.label("comms_yes", "kb") + "]"), "a call's line shows them too")
+		c.set_binding("comms_yes", "kb", ["k%d" % KEY_Y])
+		pn.strip_sig = ""
+		pn._process(0.0)
+		ok(str(pn.strip_keys.text).contains("[Y]"), "and follows a rebind")
 		var ky := InputEventKey.new()
 		ky.keycode = KEY_Y
 		ky.physical_keycode = KEY_Y
 		ky.pressed = true
 		pn._unhandled_input(ky)
-		ok(not te.ev.is_empty() and str(te.ev.stage) == "active", "the rebound key answers the call")
+		ok(te.ev.has("course"), "the rebound key answers the call")
 		c.reset("comms_yes")
 		te.ev = {}
 		pn._process(0.0)
-		ok(not pn.card.visible, "the card closes with the event")
+		ok(not pn.card.visible and not pn.strip.visible, "the line closes with the event")
 	# Suit HUD on foot: derelict combat
 	g.ground.ensure_mode()
 	if g.scenes.enter("derelict", {}):

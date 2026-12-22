@@ -154,7 +154,7 @@ func _show_strip(p: Dictionary):
 		strip_clock.add_theme_color_override("font_color", Style.BAD if left <= 15 else Color.WHITE)
 	strip.modulate.a = 1.0 if full else 0.75
 	strip.reset_size()
-	strip.position = Vector2(round((root.size.x - strip.size.x) * 0.5), LawCard.top_y(g))
+	strip.position = Vector2(round((root.size.x - strip.size.x) * 0.5), LawCard.top_y(g) - 6.0)
 
 func _answer(yes: bool):
 	var done := false

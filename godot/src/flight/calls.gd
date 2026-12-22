@@ -70,7 +70,7 @@ func on() -> bool:
 	return te.ev.has("call") and str(te.ev.stage) != "pending"
 
 func say(text: String, now := false):
-	g.comms.say(str(te.ev.name), "DISTRESS CHANNEL", text, col(), true, now)
+	g.comms.say("Unknown ship" if te.ev.call == "fake" else str(te.ev.name), "DISTRESS CHANNEL", text, col(), true, now)
 
 func col() -> Color:
 	return DEAD_COL if str(te.ev.get("call", "")) == "dead" else COL
