@@ -138,6 +138,8 @@ func draw_layer(v):
 	if g.S.is_empty():
 		return
 	fx_q.clear()
+	g.strikes.begin()
+	g.blasts.begin_waves()
 	carve_left = CARVE_PER_FRAME
 	var d = g.drawer
 	var wi := int(g.S.current)
@@ -198,6 +200,8 @@ func draw_layer(v):
 	step_debris()
 	draw_debris(v)
 	g.blasts.draw_voxel(v)
+	g.strikes.draw_voxel(v)
+	g.blasts.end_waves()
 	for u in w.units:
 		if float(u.get("transit", 0.0)) <= 0.0 and has_unit(u) and d.visible(u.p, 140) and not d.behind(u.p):
 			if lod and far.z() < FAR_UNIT_ZOOM:
@@ -598,6 +602,16 @@ func grind_emitters(c: Vector2) -> Array:
 	for e in layer.anchor("vx_crusher", "emitters", c, 0.0):
 		out.append(lifted(e, z))
 	return out
+
+## The grinder mast nearest to chunk c, where its gravity beam starts.
+func mast_near(c: Dictionary) -> Vector2:
+	var em := grind_emitters(c.to)
+	var at := intake_screen(c)
+	var e: Vector2 = em[0] if not em.is_empty() else at
+	for x in em:
+		if x.distance_squared_to(at) < e.distance_squared_to(at):
+			e = x
+	return e
 
 ## Where a held chunk is drawn (screen space), for the beam's grip end.
 func intake_screen(c: Dictionary) -> Vector2:
@@ -1358,7 +1372,8 @@ func burst_destroyed(alive: Dictionary):
 		var size: float = info[1]
 		if not g.drawer.visible(p, size):
 			continue
-		shocks.append([p, size, 0.0])
+		if not g.strikes.dust(p, size):
+			shocks.append([p, size, 0.0])
 		var tint := float(int(info[2])) / 255.0
 		for k in range(int(clampf(size * 0.5, 6, 30))):
 			var a := randf() * TAU
@@ -1603,6 +1618,8 @@ func plume(p: Vector2, back: Vector2, th: float, col: Color, scale: float):
 	var k := maxf(idle, th)
 	var length := (6.0 + 26.0 * th) * scale * (0.9 + 0.1 * sin(g.time * 40.0 + p.x))
 	halo(p, 7.0 * scale * (0.7 + 0.5 * k), col, 0.55 * k)
+	if g.strikes.on():
+		return                 # the flame is a model (art/strikes.gd)
 	var steps := 6
 	for s in range(steps):
 		var f := float(s) / steps
@@ -1688,6 +1705,11 @@ func draw_ship(v, fac: String, cls: String, pos: Vector2, ang: float, flash := 0
 
 ## Engine plumes for a faction ship (fx layer).
 func ship_plumes(fac: String, name: String, pos: Vector2, ang: float, th: float):
+	if not fx_drawing and g.strikes.on():
+		var fp: Dictionary = FStyle.fx(fac).plume
+		var fk := clampf(layer.size_of(name).x / 70.0, 0.45, 2.0) * float(fp.len) * 0.8
+		for p in layer.anchor(name, "engine", pos, ang):
+			g.strikes.plume(layer, p, Vector2.from_angle(ang + PI), th, fp.col, fk)
 	if _defer_fx("ship_plumes", [fac, name, pos, ang, th]):
 		return
 	var st: Dictionary = FStyle.fx(fac).plume
@@ -1711,6 +1733,10 @@ func faction_plume(p: Vector2, back: Vector2, th: float, st: Dictionary, sc: flo
 
 ## A continuous weapon beam from a to e (fx layer).
 func faction_beam(fac: String, a: Vector2, e: Vector2, power := 1.0):
+	if not fx_drawing:
+		var sb: Dictionary = FStyle.fx(fac).beam
+		if g.strikes.war_beam(layer, a, e, float(sb.width) * power, sb.col, str(sb.shape) == "chain"):
+			return
 	if _defer_fx("faction_beam", [fac, a, e, power]):
 		return
 	var st: Dictionary = FStyle.fx(fac).beam

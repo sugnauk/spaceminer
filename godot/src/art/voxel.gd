@@ -16,6 +16,7 @@ var draw_fn: Callable      # set by the owner: draws the frame's voxel objects
 var queue: Array = []     # pending draws, sorted far-to-near before drawing
 var view_tan := 0.0        # tan(camera angle from straight down)
 var tints_img: Image
+var energies := {"n": 0, "slot": {}, "key": {}}     # energy(): colour key -> slot on row 2 of the tints, and back
 var tints_tex: ImageTexture
 var rise: Callable         # optional: ground height at a point, added to every put() (raised platforms)
 var on_miss: Callable      # set by the loader: told of every sprite loaded mid-frame
@@ -49,6 +50,32 @@ static func cut(tint: Color, frac: float) -> Color:
 	tint.a = clampf(frac, 0.0, 1.0)
 	return tint
 
+## A tint that repaints a model's fire in any colour (row 2 of the tints; the
+## shader's energy state): soot goes dark, white hot stays white. Anything
+## else on the model turns into a hologram of that colour, so a hull put with
+## this is a ghost ship. heat (-1..1) shifts the whole ramp cooler or hotter;
+## melt (0..1) takes the model apart voxel by voxel. For volume atlases.
+func energy(col: Color, heat := 0.0, melt := 0.0) -> Color:
+	var ht := clampi(roundi(heat * 8.0), -8, 8)
+	var key := ((((col.r8 >> 3) << 10) | ((col.g8 >> 3) << 5) | (col.b8 >> 3)) << 5) | (ht + 8)
+	var at = energies.slot.get(key)
+	if at == null:
+		at = int(energies.n) % 64
+		energies.n = int(energies.n) + 1
+		energies.slot.erase(energies.key.get(at))     # the oldest makes room
+		energies.key[at] = key
+		energies.slot[key] = at
+		tints_img.set_pixel(at, 2, Color(col.r, col.g, col.b, 0.5 + ht / 16.0))
+		tints_tex.update(tints_img)
+	return Color((192.0 + int(at)) / 255.0, 0.0, clampf(melt, 0.0, 0.99), 1.0)
+
+## Draw with the tints of another layer (its liveries and energy colours).
+func share_tints(from):
+	tints_img = from.tints_img
+	tints_tex = from.tints_tex
+	energies = from.energies
+	material.set_shader_parameter("tints", tints_tex)
+
 func _init(game = null):
 	g = game
 	show_behind_parent = true
@@ -57,8 +84,9 @@ func _init(game = null):
 	material.shader = SHADER
 	material.set_shader_parameter("palette", load(DIR + "palette.png"))
 	# row 0: mineral colours and livery main colours; row 1: livery trim
-	# (the orange2 stripes; a darker shade of row 0 unless set_tint says)
-	tints_img = Image.create(64, 2, false, Image.FORMAT_RGBA8)
+	# (the orange2 stripes; a darker shade of row 0 unless set_tint says);
+	# row 2: energy colours, with their heat in alpha (energy())
+	tints_img = Image.create(64, 3, false, Image.FORMAT_RGBA8)
 	tints_img.fill(Color(0.9, 0.6, 0.2))
 	for i in range(64):
 		tints_img.set_pixel(i, 1, Color(0.9 * 0.74, 0.6 * 0.74, 0.2 * 0.74))

@@ -75,11 +75,16 @@ func fx_explosion(p: Vector2, size: float, t: int, rock := false):
 		return
 	var k := 0.5 if rock else 1.0
 	var n := clampi(int(size * 0.8 * k), 4, 50)
+	var solid: bool = rock and g.strikes.on()      # its dust cloud is a model (art/strikes.gd)
+	if solid:
+		n /= 2
 	for i in range(n):
 		g.part(p + Vector2.from_angle(randf() * TAU) * randf() * size * 0.5, Vector2.from_angle(randf() * TAU) * randf_range(20, 40 + size * 3), randf_range(0.3, 1.0), g.res_color(t) if randf() < 0.6 else Color("#6d6873"), randf_range(2.0, 4.0))
 	# hot sparks flung outwards
 	for i in range(clampi(int(size * 0.3 * k), 2, 16)):
 		g.part(p, Vector2.from_angle(randf() * TAU) * randf_range(120, 200 + size * 4), randf_range(0.2, 0.5), Color("#ffd58a"), 2.0, 1)
+	if solid:
+		return
 	# smoke that lingers after the flash
 	for i in range(clampi(int(size * 0.15 * k), 1, 8)):
 		g.part(p + Vector2.from_angle(randf() * TAU) * randf() * size * 0.4, Vector2.from_angle(randf() * TAU) * randf_range(6, 18), randf_range(0.8, 1.6), Color("#55505c"), size * randf_range(0.25, 0.45) * (0.7 if rock else 1.0), 2)
@@ -172,6 +177,12 @@ func step_effects(dt: float):
 		t[2] = float(t[2]) - dt
 		if float(t[2]) <= 0:
 			g.transfers.erase(t)
+	if g.strikes.on():
+		# every expanding ring is a 3D shock (art/blasts.gd); fills are fires
+		for r in g.rings:
+			if not r.get("fill", false):
+				g.blasts.shock(r.p, float(r.max) * 1.15, float(r.life) * 1.3, r.col)
+		g.rings.clear()
 	for r in g.rings.duplicate():
 		r.life = float(r.life) - dt
 		r.r = lerpf(float(r.r), float(r.max), minf(1.0, dt * 8))
