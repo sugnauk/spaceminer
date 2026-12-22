@@ -9,7 +9,7 @@ country, each hidden in the land and then up and fighting, with you beside it.
 | stilt | forest, jungle | some of the trunks are its legs |
 | ray | high rock, ash | never lands; drags lightning under it |
 | kraken | frozen lakes | hunts under the ice, arms come up round you |
-| coil | badlands, desert | a ring of its own body shuts you in; splits when cut |
+| worm | desert, badlands | the sand worm many times over; turns the ground to a pit |
 | crab | lava fields | wades in the lava with a volcano on its back |
 
 Scenes are drawn with scene3d.py; when one is chosen its parts move to a model
@@ -26,35 +26,38 @@ import numpy as np  # noqa: E402
 from scene3d import M, Frame, Scene, aim, mat, noise2, smooth  # noqa: E402
 
 # a few stuffs of their own
-mat("g_hide", "#6a6050")
-mat("g_hide2", "#544b40")
-mat("g_hide3", "#857a67")
+mat("g_hide", "#6f6452")
+mat("g_hide2", "#665b4b")
+mat("g_hide3", "#7a6f5c")
 mat("g_acid", "#b4ff2e", 1.4)
 mat("g_stone", "#7d7b74")
-mat("g_stone2", "#64625d")
-mat("g_stone3", "#96948b")
+mat("g_stone2", "#72706a")
+mat("g_stone3", "#88867e")
 mat("g_bone", "#d8cba8")
 mat("g_bone2", "#b8a884")
 mat("g_gum", "#a8323a")
 mat("g_gum2", "#7c1f2c")
 mat("g_eye", "#ffb22e", 1.5)
-mat("g_bark", "#4b3a2b")
-mat("g_bark2", "#382a20")
-mat("g_bark3", "#66523c")
+mat("g_bark", "#523f2f")
+mat("g_bark2", "#48372a")
+mat("g_bark3", "#5c4836")
 mat("g_lich", "#a9b78a")
 mat("g_ray", "#27364f")
-mat("g_ray2", "#1c2639")
-mat("g_ray3", "#364b6b")
+mat("g_ray2", "#223049")
+mat("g_ray3", "#2e3f5c")
+mat("g_edge", "#5f7ea6")
 mat("g_volt", "#7fe3ff", 1.5)
 mat("g_volt2", "#2f9fe0", 1.1)
 mat("g_volt3", "#e9fbff", 1.8)
 mat("g_belly", "#b9c4cf")
 mat("k_skin", "#4a2f78")
-mat("k_skin2", "#352158")
-mat("k_skin3", "#67459c")
+mat("k_skin2", "#40286a")
+mat("k_skin3", "#5a3a8c")
+mat("k_rim", "#9a78c4")
 mat("k_pale", "#d9a9c9")
 mat("k_pale2", "#b57fae")
 mat("k_glow", "#3cf0d0", 1.4)
+mat("k_beak", "#2a2430")
 mat("i_ice", "#a9d0e4")
 mat("i_ice2", "#96c2da")
 mat("i_ice3", "#c4e0ec")
@@ -71,12 +74,15 @@ mat("c_shell3", "#2f6a67")
 mat("c_leg", "#d99a2b")
 mat("c_leg2", "#b0741c")
 mat("c_rim", "#c4632a")
-mat("v_shell", "#3a2f30")
-mat("v_shell2", "#292122")
-mat("v_shell3", "#55423f")
-mat("v_red", "#8f2f22")
-mat("v_red2", "#6d2019")
-mat("v_red3", "#b34a2c")
+mat("v_shell", "#3d3b45")
+mat("v_shell2", "#35333d")
+mat("v_shell3", "#47454f")
+mat("v_rim", "#6c6974")
+mat("v_dark", "#1d1b22")
+mat("v_red", "#96301f")
+mat("v_red2", "#86281b")
+mat("v_red3", "#a63a24")
+mat("v_tip", "#e0c9a0")
 mat("l_hot", "#ffb52e", 1.05)
 mat("l_mid", "#f2641a", 0.85)
 mat("l_deep", "#b32c0a", 0.6)
@@ -136,122 +142,120 @@ def eye(s, p, r, glow="g_eye", col="#ffb22e", reach=60, k=1.2):
 # --------------------------------------------------------------- hillback
 
 
+def plate(s, p, A, r, m, edge, pw=3.2, lip=1.5):
+    """One clean scute: a rim in a second tone showing all round it."""
+    r = np.asarray(r, float)
+    s.blob(p, r + (lip, lip, -r[2] * 0.25), edge, A, pw=pw)
+    s.blob(p, r, m, A, pw=pw, sc=14)
+
+
 def hillback(s, o, yaw, up):
     """A thing like a tortoise with a hill grown on it."""
     lift = 92 if up else -6
-    f = Frame(o, yaw, 7 if up else 0, 0)
+    f = Frame(o, yaw, 6 if up else 0, 0)
     c = f.p(0, 0, lift)
-    R = np.array((158, 120, 80.0))
+    R = np.array((156, 118, 80.0))
     if up:
-        # belly and the soft skirt of hide the legs come out of
-        s.blob(f.p(0, 0, lift + 6), (140, 100, 34), HIDE, f, rough=4)
-        s.blob(f.p(4, 0, lift - 6), (112, 76, 30), ("g_bone2", "g_hide3", "g_hide"), f, pw=2.6, rough=2)
-        # legs: front right lifted over you
-        for x, sd, raised in ((92, 1, 0), (84, -1, 1), (-88, 1, 0), (-84, -1, 0), (4, 1, 0), (0, -1, 0)):
-            hip = f.p(x, sd * 78, lift + 4)
-            if raised:
-                kn, ft = f.p(x + 58, sd * 112, lift + 26), f.p(x + 104, sd * 112, lift - 22)
-            else:
-                kn, ft = f.p(x + 8, sd * 106, lift - 30), f.p(x + 4, sd * 110, 0)
-                ft[2] = s.at(ft[0], ft[1]) + 6
-            s.tube([hip, kn, ft], [36, 29, 25], HIDE, rough=3)
-            d = ft - kn
-            d = d / np.linalg.norm(d)
-            for t in (-0.25, -0.02, 0.2, 0.42, 0.64, 0.84):                       # folds and scutes down the shin
+        s.blob(f.p(0, 0, lift + 2), (138, 98, 30), HIDE, f, pw=2.4)
+        for x, sd in ((90, 1), (90, -1), (-86, 1), (-86, -1)):       # four pillars, scales in rings
+            reach = 26 if (x > 0) == (sd > 0) else -8              # mid stride
+            hip = f.p(x, sd * 76, lift + 2)
+            kn, ft = f.p(x + 12 + reach * 0.5, sd * 100, lift - 34), f.p(x + 4 + reach, sd * 104, 0)
+            ft[2] = s.at(ft[0], ft[1]) + 6
+            s.tube([hip, kn, ft], [38, 31, 27], HIDE)
+            face = math.radians(yaw)
+            for t in (0.0, 0.24, 0.48, 0.72):
                 q = kn + (ft - kn) * t
-                for a in range(5):
-                    aa = math.radians(yaw) + (a - 2) * 0.55 + (0 if not raised else 0.1)
+                for a in range(-3, 4):
+                    aa = face + (a + (0.5 if round(t / 0.24) % 2 else 0)) * 0.52
                     v = np.array((math.cos(aa), math.sin(aa), 0))
-                    s.blob(q + v * (27 - 3 * t), (7, 10, 9), STONE, aim(v), pw=3.2, rough=1.5)
-            s.blob(ft + (0, 0, 2), (32, 32, 13), HIDE, rough=2)
-            for a in range(5):                                      # nails
-                aa = math.radians(yaw) + (a - 2) * 0.5
+                    plate(s, q + v * (30 - 4 * t), aim(v), (4, 7, 8.5), STONE, "g_hide2", lip=1)
+            s.blob(ft + (0, 0, 1), (34, 34, 12), HIDE, pw=2.4)
+            for a in range(-2, 3):
+                aa = face + a * 0.5
                 v = np.array((math.cos(aa), math.sin(aa), 0))
-                s.blob(ft + v * 30 + (0, 0, -3), (9, 7, 9), BONE, aim(v), pw=2.6)
-            if raised:
-                debris(s, ft - (0, 0, 18), 26, 26, -30, ("ter_dirt", "ter_dirt2", "ter_grass1"), 4, (1.5, 5))
-            else:
-                crater(s, ft, 34, 44, 8, SOIL, int(x) % 9, 16)
-        # tail
-        s.tube([f.p(-140, 0, lift), f.p(-184, 10, lift - 26), f.p(-214, 26, lift - 40)], [24, 16, 13], HIDE, rough=2)
-        s.blob(f.p(-222, 30, lift - 42), (24, 20, 18), STONE, f, pw=3, rough=4)
-    # the shell: stone at the rim, turf over the top
-    s.blob(c, R, STONE, f, pw=2.25, rough=5, sc=10, cut=(-9, 9, -9, 9, -0.12, 9))
-    n = 15
-    for i in range(n):                                              # rim plates like a broken cliff
-        a = i * math.tau / n
-        ca, sa = math.cos(a), math.sin(a)
-        p = f.p(R[0] * 0.97 * ca, R[1] * 0.97 * sa, lift + 6)
-        out = f.d(ca, sa, -0.28)
-        s.blob(p, (26, 27, 15), STONE, aim(out), pw=4, rough=3, sc=9)
-        s.blob(p + out * 14 + (0, 0, -8), (13, 17, 9), ("g_stone2", "g_stone", "g_stone2"), aim(out), pw=4, rough=2)
-    # great bosses of rock breaking through the turf along the spine
-    s.blob(c + (0, 0, 7), R * (0.965, 0.955, 1.0), GRASS, f, pw=2.2, rough=6, sc=16, cut=(-9, 9, -9, 9, 0.24, 9))
-    for x, y, b in ((96, 0, 24), (46, 6, 30), (-12, -4, 34), (-66, 4, 28), (-112, 0, 21), (20, 62, 20), (-40, 66, 22), (26, -62, 20), (-46, -62, 23), (78, 46, 15), (74, -48, 16)):
-        z = lift + R[2] * math.sqrt(max(0.05, 1 - (x / R[0]) ** 2 - (y / R[1]) ** 2))
-        p = f.p(x, y, z)
-        s.blob(p, (b, b * 0.8, b * 0.62), STONE, Frame((0, 0, 0), yaw + x, 20), pw=3.4, rough=4, sc=8)
-        s.blob(p + (0, 0, b * 0.36), (b * 0.75, b * 0.6, b * 0.3), GRASS, rough=3)
-    if up:                                                          # turf and roots tearing off
+                s.blob(ft + v * 31 + (0, 0, -2), (10, 7.5, 8), "g_bone", aim(v), pw=2.4)
+        s.tube([f.p(-136, 0, lift), f.p(-184, 10, lift - 24), f.p(-218, 26, lift - 40)], [26, 17, 9], HIDE)
+    # the shell: a smooth hill, ringed by two courses of great stone scutes
+    s.blob(c, R, STONE, f, pw=2.2, sc=16, cut=(-9, 9, -9, 9, -0.12, 9))
+    s.blob(c + (0, 0, 4), R * (0.985, 0.98, 1.0), GRASS, f, pw=2.2, rough=2, sc=30, cut=(-9, 9, -9, 9, 0.3, 9))
+    for n, q, z, r, tip in ((18, 0.84, 0.44, (24, 21, 9), 0.62), (17, 0.985, 0.08, (24, 24, 12), 0.05)):
+        for i in range(n):
+            a = (i + (0.5 if n == 17 else 0)) * math.tau / n
+            ca, sa = math.cos(a), math.sin(a)
+            p = f.p(R[0] * q * ca, R[1] * q * sa, lift + R[2] * z)
+            nrm = f.d(ca * (1 - tip) / R[0] * 100, sa * (1 - tip) / R[1] * 100, tip)
+            d = f.d(ca, sa, -tip * 1.0 - 0.5)
+            A = aim(d, nrm + (0, 0, 0.35))
+            plate(s, p, A, r, STONE, "g_hide2", pw=3.4, lip=2)
+            s.blob(p + A @ np.array((-2, 0, r[2] * 0.72)), (r[0] * 0.55, r[1] * 0.55, r[2] * 0.45), "g_stone3", A, pw=2.6)
+    # one line of standing rocks down the spine
+    for x, b in ((98, 17), (52, 24), (0, 29), (-54, 24), (-100, 17)):
+        z = lift + R[2] * math.sqrt(max(0.05, 1 - (x / R[0]) ** 2))
+        A = Frame((0, 0, 0), yaw, 58)
+        s.blob(f.p(x, 0, z + b * 0.35), (b * 1.35, b * 0.62, b * 0.8), STONE, A, pw=3.0, rough=1.2, sc=14)
+        s.blob(f.p(x, 0, z + b * 0.35) + A.R @ np.array((b * 0.7, 0, 0)), (b * 0.62, b * 0.48, b * 0.62), "g_stone3", A, pw=3.0)
+    if up:                                                          # roots and earth hanging off the rim
         r = np.random.default_rng(3)
-        for i in range(70):
-            a = r.random() * math.tau
-            p = f.p(R[0] * 1.0 * math.cos(a), R[1] * 1.0 * math.sin(a), lift - 4)
-            L = 14 + r.random() * 34
-            q = p + (r.random() * 8 - 4, r.random() * 8 - 4, -L)
-            s.bar(p, q, 2.6, ("bark", "ter_dirt2", "bark2"), r2=0.8, rough=0.8)
-            if i % 2 == 0:
-                s.blob(q - (0, 0, 4 + r.random() * 34), 2 + r.random() * 4, SOIL, rough=1.4)
-    # trees that grew on it
-    for nm, x, y, k in (("vx_ter_tree_0", -30, 34, 1.0), ("vx_ter_tree_0_v3", 34, 30, 0.8), ("vx_ter_tree_1", -80, 28, 0.9), ("vx_ter_tree_0_v3", -92, -28, 0.8), ("vx_ter_bush", 10, -40, 1), ("vx_ter_bush", 62, 20, 1), ("vx_ter_bush_v2", -20, -52, 1)):
+        for i in range(34):
+            a = i * math.tau / 34
+            p = f.p(R[0] * 0.98 * math.cos(a), R[1] * 0.98 * math.sin(a), lift - 6)
+            L = 12 + r.random() * 24
+            s.bar(p, p - (0, 0, L), 2.4, "bark", r2=0.8)
+            if i % 3 == 0:
+                s.blob(p - (0, 0, L + 8 + r.random() * 26), 2.5 + r.random() * 3, "ter_dirt")
+    for nm, x, y, k in (("vx_ter_tree_0", -26, 44, 1.0), ("vx_ter_tree_0_v3", 40, 44, 0.85), ("vx_ter_tree_0_v3", -78, -36, 0.85), ("vx_ter_tree_0", -84, 34, 0.8), ("vx_ter_bush", 14, -48, 1), ("vx_ter_bush_v2", -28, -56, 1), ("vx_ter_bush", 74, -34, 0.8)):
         p = f.p(x, y, 0)
-        s.stamp(nm, p[0], p[1], top_of(s, p[0], p[1]) - 6, yaw=x * 3, k=k)
+        s.stamp(nm, p[0], p[1], top_of(s, p[0], p[1]) - 5, yaw=x * 3, k=k)
     # neck and head
     if up:
-        neck = [f.p(120, 0, lift + 4), f.p(162, -4, lift + 16), f.p(200, -14, lift + 6)]
-        s.tube(neck, [50, 40, 34], HIDE, rough=3)
-        for t in range(7):
-            q = f.p(134 + t * 11, -2 - t * 1.6, lift + 42 - t * 1.4)
-            s.blob(q, (9, 21 - t, 7), STONE, aim(f.d(1, 0, -0.1)), pw=3.2, rough=1.5)
-        h = Frame(f.p(218, -4, lift + 20), yaw - 6, 24, k=1.22)
-        gape = 40
-    else:
-        h = Frame(f.p(172, -8, 12), yaw - 6, -4, k=1.1)
-        gape = 1
-    hk = h.k
-    s.blob(h.p(4, 0, 4), np.array((46, 38, 32)) * hk, HIDE, h, pw=2.4, rough=2.5)
-    s.blob(h.p(38, 0, 0), np.array((36, 27, 20)) * hk, HIDE, h, pw=2.6, rough=2)
-    # lower jaw
-    j = Frame(h.p(10, 0, -14), yaw - 8, (24 if up else -4) - gape, k=h.k)
-    s.blob(j.p(28, 0, -6), np.array((42, 25, 9)) * hk, HIDE, j, pw=2.8, rough=1.5)
-    if up:
-        s.blob(j.p(28, 0, 2), np.array((36, 19, 4)) * hk, GUM, j, pw=2.6)
-        s.blob(h.p(34, 0, -15), np.array((32, 21, 5)) * hk, GUM, h, pw=2.6)
-        s.blob(j.p(26, 0, 6), np.array((24, 10, 5)) * hk, ("g_gum", "k_pale2", "g_gum"), j)
-        for k in range(6):
-            for sd in (-1, 1):
-                s.bar(j.p(14 + k * 9, sd * (23 - k * 1.6), 2), j.p(15 + k * 9, sd * (23 - k * 1.6), 11), 3.2, BONE, r2=1)
-        for k in range(26):                                         # moss beard
-            x, y = 2 + (k % 9) * 6.4, ((k * 7) % 5 - 2) * 8
-            s.bar(j.p(x, y, -10), j.p(x - 4, y, -22 - (k * 5) % 13), 2.7, ("ter_moss", "leaf3", "leaf1"), r2=0.8)
-    # the beak and the ram of stone over it
-    s.tube([h.p(50, 0, 14), h.p(76, 0, 8), h.p(84, 0, -14)], [17, 13, 3], BONE, rough=1)
-    s.blob(h.p(14, 0, 28), np.array((42, 27, 12)) * hk, STONE, Frame((0, 0, 0), yaw - 10, 14 if up else -8), pw=3.6, rough=3)
-    s.blob(h.p(44, 0, 20), np.array((18, 24, 9)) * hk, STONE, h, pw=3.4, rough=2)
-    s.blob(h.p(0, 0, 40), np.array((28, 24, 5)) * hk, GRASS, h, rough=2)
-    for sd in (-1, 1):
-        s.tube([h.p(-4, sd * 32, 26), h.p(-14, sd * 58, 30), h.p(10, sd * 74, 22), h.p(38, sd * 70, 18)], [14, 12, 8, 2], STONE, rough=1.5)
-        s.blob(h.p(34, sd * 25, 9), np.array((11, 7, 9)) * hk, "g_bark2", h)
-        eye(s, h.p(39, sd * 27, 9), 5.4 if up else 4.4)
-        s.blob(h.p(34, sd * 28, 18), np.array((17, 9, 5)) * hk, STONE, h, pw=3)
+        s.tube([f.p(116, 0, lift + 4), f.p(162, -2, lift + 18), f.p(204, -4, lift + 14)], [52, 42, 36], HIDE)
         for k in range(5):
-            s.bar(h.p(50 + k * 6, sd * (20 - k * 2.2), -10), h.p(51 + k * 6, sd * (21 - k * 2.2), -20), 3, BONE, r2=1)
+            q = f.p(138 + k * 14, -2, lift + 50 - k * 1.5)
+            plate(s, q, aim(f.d(1, 0, -0.05)), (8, 21 - k, 6), STONE, "g_hide2")
+        h = Frame(f.p(218, -4, lift + 20), yaw - 6, 20, k=1.25)
+        gape = 34
+    else:
+        h = Frame(f.p(172, -8, 12), yaw - 6, -4, k=1.12)
+        gape = 1
+    k0 = h.k
+    b = lambda q, r, m, g=h, **kw: s.blob(g.p(*q), np.asarray(r, float) * k0, m, g, **kw)  # noqa: E731
+    j = Frame(h.p(10, 0, -12), yaw - 6, (20 if up else -4) - gape, k=k0)
+    # skull: a clean wedge, wide at the cheeks, down to a hooked beak
+    b((2, 0, 2), (44, 38, 30), HIDE, pw=2.5)
+    b((36, 0, -1), (38, 27, 19), HIDE, pw=2.7)
+    b((28, 0, -8), (42, 25, 8), HIDE, j, pw=2.8)
+    if up:
+        b((26, 0, -1), (37, 20, 4), "g_gum", j, pw=2.8)
+        b((28, 0, -14), (38, 22, 6), "g_gum2", pw=2.8)
+        s.tube([j.p(0, 0, 4), j.p(26, 0, 7), j.p(50, 0, 6)], [9 * k0, 8 * k0, 4 * k0], "g_gum")
+        for sd in (-1, 1):
+            for k in range(5):
+                s.bar(j.p(14 + k * 10, sd * (22 - k * 1.8), 0), j.p(15 + k * 10, sd * (22 - k * 1.8), 10), 3.6, "g_bone", r2=1)
+                s.bar(h.p(26 + k * 9, sd * (24 - k * 2), -13), h.p(27 + k * 9, sd * (24 - k * 2), -23), 3.6, "g_bone", r2=1)
+    s.tube([h.p(48, 0, 13), h.p(72, 0, 9), h.p(83, 0, -4), h.p(82, 0, -20)], [17 * k0, 14 * k0, 9 * k0, 2], "g_bone")
+    s.tube([j.p(56, 0, -6), j.p(70, 0, -2), j.p(74, 0, 8)], [11 * k0, 8 * k0, 2], "g_bone2")
+    # the ram: three overlapping plates of stone, moss only on the last
+    A = lambda pt: Frame((0, 0, 0), yaw - 6, (20 if up else -4) + pt)  # noqa: E731
+    for q, r, pt in (((40, 0, 18), (15, 21, 7), -10), ((22, 0, 27), (18, 29, 8), -4), ((-4, 0, 33), (24, 34, 9), 4)):
+        plate(s, h.p(*q), A(pt), np.array(r) * k0, STONE, "g_hide2", pw=3.2, lip=2.5)
+    s.blob(h.p(-8, 0, 42), np.array((19, 25, 4)) * k0, GRASS, A(4), rough=1)
+    for sd in (-1, 1):
+        s.tube([h.p(-6, sd * 30, 26), h.p(-18, sd * 56, 30), h.p(4, sd * 76, 24), h.p(36, sd * 74, 18), h.p(52, sd * 62, 20)], [15 * k0, 13 * k0, 10 * k0, 6 * k0, 1.5], STONE, n=40)
+        for k in range(1, 5):                                       # growth rings
+            P, R2 = smooth([h.p(-6, sd * 30, 26), h.p(-18, sd * 56, 30), h.p(4, sd * 76, 24), h.p(36, sd * 74, 18)], [15 * k0, 13 * k0, 10 * k0, 6 * k0], 21)
+            i = k * 4
+            s.blob(P[i], (2.4, R2[i] + 1.6, R2[i] + 1.6), "g_hide2", aim(P[i + 1] - P[i - 1]))
+        b((30, sd * 26, 7), (13, 7, 10), "v_dark")
+        eye(s, h.p(33, sd * 30, 7), np.array((6.5, 4, 5.5)) * k0, reach=60, k=1)
+        s.blob(h.p(35, sd * 33.5, 7), np.array((2, 2, 5)) * k0, "v_dark", h)
+        s.blob(h.p(28, sd * 28, 17), np.array((18, 9, 5)) * k0, STONE, A(-14), pw=3)
     if not up:                                                      # one eye open, on the side you are not looking at
         q = h.p(40, -22, 0)
         q[2] = top_of(s, q[0], q[1])
         s.blob(q, (15, 11, 6), "g_bark2", h)
         eye(s, q + (1, -2, 3), (9, 6, 5), reach=50, k=1.4)
-        s.blob(q + (1.5, -5, 6), (2.4, 3.4, 4), "umbra_black")
+        s.blob(q + (1.5, -5, 6), (2.4, 3.4, 4), "v_dark")
     return f
 
 
@@ -276,7 +280,7 @@ def scene_hillback(up):
     s.ny = ny
     far = lambda x, y: abs(x - 330) + abs(y - 440) > 330 or not up and math.hypot(x - 330, y - 440) > 215  # noqa: E731
     clear = lambda x, y: far(x, y) and math.hypot(x - 452, y - 196) > 75 and math.hypot(x - 516, y - 236) > 60 and y > 60  # noqa: E731
-    scatter(s, ["vx_fl_c_tuft", "vx_fl_c_petals", "vx_fl_c_clover", "vx_fl_c_tuft_v2", "vx_ter_grass", "vx_fl_tallgrass"], 420, 1, lambda x, y: math.hypot(x - 330, y - 440) > (195 if up else 150) and math.hypot(x - 452, y - 196) > 52)
+    scatter(s, ["vx_fl_c_tuft", "vx_fl_c_petals", "vx_fl_c_clover", "vx_fl_c_tuft_v2", "vx_fl_c_petals", "vx_ter_grass"], 260, 1, lambda x, y: math.hypot(x - 330, y - 440) > (195 if up else 150) and math.hypot(x - 452, y - 196) > 52)
     scatter(s, ["vx_ter_bush", "vx_ter_boulder_0", "vx_ter_boulder_1", "vx_ter_tree_0", "vx_fl_birch"], 42, 6, clear)
     hillback(s, (322, 452, 12), -48, up)
     if up:
@@ -289,118 +293,133 @@ def scene_hillback(up):
 # -------------------------------------------------------------- stiltwalker
 
 
-def stilt_leg(s, pts, r, seed, claw=True):
-    """A leg that passes for a trunk: bark, moss, brackets, a root foot."""
-    P, R = s.tube(pts, r, BARK, n=26, rough=2.2, sc=4)
-    rng = np.random.default_rng(seed)
-    for k in range(2, len(P) - 1):
-        d = P[k] - P[k - 1]
-        d = d / np.linalg.norm(d)
-        a = rng.random() * math.tau
-        v = np.array((math.cos(a), math.sin(a), 0.5))
-        v = v - d * (v @ d)
-        v = v / max(np.linalg.norm(v), 1e-6)
-        u = rng.random()
-        q = P[k] + v * R[k]
-        if u < 0.42:                                               # moss on the upper side
-            s.blob(P[k] + (0, 0, R[k] * 0.75), (R[k] * 0.9, R[k] * 0.8, R[k] * 0.45), ("leaf2", "ter_moss", "leaf1"), aim(d), rough=2)
-        elif u < 0.62:                                             # shelves of fungus
-            s.blob(q, (6, 7, 2.2), ("g_lich", "fabric_oat", "g_lich"), pw=2.4)
-        elif u < 0.85:                                             # hanging strands
-            L = 10 + rng.random() * 26
-            s.bar(q, q - (0, 0, L), 1.3, ("leaf1", "leaf3", "leaf2"), r2=0.7)
-        elif u < 0.93:
-            s.bar(q, q + v * 9 + d * 3, 2.6, BARK, r2=0.8)
-    for k in (8, 17):                                              # the joints, ringed and pale
-        d = P[k + 1] - P[k]
-        s.blob(P[k], (R[k] * 0.9, R[k] * 1.35, R[k] * 1.35), ("g_bark3", "g_lich", "g_bark"), aim(d), rough=1.6)
-    if claw:
-        f = P[-1]
+def stilt_leg(s, hip, knee, shin, foot, r=13, claw=True, spear=False):
+    """A leg that passes for a trunk: two clean lengths of bark, a pale knot
+    at each joint, a root foot (or a point)."""
+    hip, knee, shin, foot = (np.asarray(q, float) for q in (hip, knee, shin, foot))
+    side = np.cross(knee - hip, (0, 0, 1.0))
+    side = side / max(np.linalg.norm(side), 1e-6)
+    rng = np.random.default_rng(int(abs(foot[0] * 7 + foot[1])))
+    bow = side * (rng.random() * 12 - 6)
+    pts = [hip, (hip + knee) / 2 + (0, 0, 13) + bow, knee, (knee * 0.55 + shin * 0.45) + bow, shin, (shin + foot) / 2 - bow * 0.7 + (0, 0, 4), foot]
+    rs = [r * 1.25, r * 0.86, r * 1.22, r * 0.78, r * 0.98, r * 0.62, 1.6 if spear else r * 0.85]
+    P, Q = smooth(pts, rs, 90)
+    for i in range(89):
+        s.bar(P[i], P[i + 1], Q[i], BARK, r2=Q[i + 1], sc=9, rough=0.9)
+    for k in range(7):                                              # ropes of root wound along it
+        a0, tw = k * 0.9, 0.018 * (1 if k % 2 else -1)
+        pts2 = []
+        for i in range(3, 86, 4):
+            d = P[i + 1] - P[i]
+            d = d / np.linalg.norm(d)
+            v = np.cross(d, (0.3, 1, 0.2))
+            v = v / np.linalg.norm(v)
+            w = np.cross(d, v)
+            a = a0 + tw * i
+            pts2.append(P[i] + (v * math.cos(a) + w * math.sin(a)) * Q[i] * 0.86)
+        s.tube(pts2, np.interp(np.linspace(0, 1, len(pts2)), (0, 0.4, 1), (3.6, 3.0, 1.2 if spear else 2.6)), ("g_bark3", "g_bark", "g_bark2")[k % 3], n=60)
+    for i, k in ((30, 1.0), (60, 0.9)):                             # pale scars where it bends: the places to hit
+        d = P[i + 1] - P[i - 1]
+        A = aim(d)
+        s.blob(P[i], (r * 0.62, Q[i] * 1.13, Q[i] * 1.13), PALE, A, pw=2.6, rough=2.0, sc=9)
+        s.blob(P[i], (r * 0.2, Q[i] * 1.24, Q[i] * 1.24), "g_bark2", A, rough=1.4)
+        v = np.array((side[0], side[1], 0.7)) * (1 if i == 30 else -1)
+        s.tube([P[i], P[i] + v * 20, P[i] + v * 27 + d * 4], [5, 3, 0.9], BARK, n=8)
+    for i in range(6, 30, 2):                                       # moss lying along the top of the thigh
+        s.blob(P[i] + (0, 0, Q[i] * 0.86), (7, Q[i] * 0.72, 3.4), MOSS, aim(P[i + 1] - P[i]), rough=2.2, sc=9)
+    for i in (12, 19, 25):
+        q = P[i] + side * Q[i] * 0.8
+        s.bar(q, q - (0, 0, 22 + rng.random() * 26), 1.5, "leaf2", r2=0.8)
+    if spear:
+        s.tube(P[74:], np.append(Q[74:89] + 0.7, 1.4), "g_bone", n=26)
+    elif claw:
         for k in range(6):
-            a = k * math.tau / 6 + seed
+            a = k * math.tau / 6 + 0.3
             v = np.array((math.cos(a), math.sin(a), 0))
-            s.tube([f + (0, 0, 14), f + v * 14 + (0, 0, 6), f + v * (25 + 5 * (k % 2)) + (0, 0, -3)], [6, 4.6, 1.6], BARK, n=8, rough=1)
-    return P, R
+            u = 24 + 10 * (k % 2)
+            s.tube([foot + (0, 0, 20), foot + v * 12 + (0, 0, 8), foot + v * u * 0.7 + (-v[1] * 4, v[0] * 4, 3), foot + v * u + (0, 0, -3)], [8, 6, 4, 1.4], BARK, n=14)
+
+
+PALE = ("g_lich2", "g_lich2", "g_lich3")
+MOSS = ("leaf2", "ter_moss", "leaf2")
+mat("g_lich2", "#c6c39c")
+mat("g_lich3", "#b7b48c")
 
 
 def stilt(s, o, yaw, up):
-    Z = 176 if up else 208
-    f = Frame(o, yaw, -6 if up else 0)
-    if up:
-        # where each foot stands (own x, y) and how the knee rides above
-        feet = [(200, 74), (112, -140), (58, 176), (44, -168), (-66, 176), (-84, -160), (-168, 92), (-176, -70)]
-        for i, (x, y) in enumerate(feet):
-            hip = f.p(34 - i // 2 * 22, (22 if y > 0 else -22), Z)
-            g = Frame(o, yaw)
+    Z = 176 if up else 204
+    f = Frame(o, yaw, -4 if up else 0)
+    g = Frame(o, yaw)
+    if up:                                                          # six, evenly round it
+        for x, y, hx, spear in ((178, 104, 34, True), (128, -128, 34, False), (4, 182, 4, False), (-8, -182, 4, False), (-156, 124, -26, False), (-160, -118, -26, False)):
+            hip = f.p(hx, 24 if y > 0 else -24, Z)
             ft = g.p(x, y, 0)
             ft[2] = s.at(ft[0], ft[1])
-            kn = g.p(x * 0.62, y * 0.62, Z + 58 + (i % 3) * 8)
-            sh = g.p(x * 0.94, y * 0.95, 92)
-            if i == 0:                                             # this one comes down at you like a spear
-                kn, sh, ft = g.p(112, 92, Z + 84), g.p(182, 84, 118), g.p(212, 74, 6)
-            stilt_leg(s, [hip, hip * 0.45 + kn * 0.55 + (0, 0, 16), kn, kn * 0.4 + sh * 0.6, sh, ft], [13, 13, 14, 12, 11, 8 if i != 0 else 5], i, claw=i != 0)
-            if i == 0:
-                crater(s, ft, 16, 26, 7, SOIL, 5, 16)
-                debris(s, ft + (0, 0, 8), 40, 40, 52, ("ter_dirt", "ter_dirt2", "bark2"), 3, (1.4, 4.4))
-    else:                                                          # legs drawn together: one great old trunk
-        for i in range(9):
-            a = i * math.tau / 9
-            q = 30 + (i % 3) * 7
-            g = Frame(o, 0)
-            hip, ft = g.p(math.cos(a) * 14, math.sin(a) * 14, Z), g.p(math.cos(a) * q * 1.5, math.sin(a) * q * 1.5, 0)
+            kn, sh = g.p(x * 0.58, y * 0.62, Z + (62 if x > -100 else 26)), g.p(x * 0.9, y * 0.93, 96)
+            if spear:
+                kn, sh, ft = g.p(104, 84, Z + 74), g.p(178, 92, 112), g.p(206, 84, 5)
+            stilt_leg(s, hip, kn, sh, ft, 14, spear=spear)
+            if spear:
+                crater(s, ft, 15, 24, 7, "ter_dirt", 5, 14)
+                debris(s, ft + (0, 0, 8), 18, 32, 34, ("ter_dirt", "ter_path"), 3, (1.8, 4.6))
+    else:                                                          # drawn together: one great old trunk
+        for i in range(8):
+            a = i * math.tau / 8 + 0.2
+            q = Frame(o, 0)
+            ft = q.p(math.cos(a) * 52, math.sin(a) * 52, 0)
             ft[2] = s.at(ft[0], ft[1])
-            stilt_leg(s, [hip, g.p(math.cos(a + 0.3) * q * 0.8, math.sin(a + 0.3) * q * 0.8, 130), g.p(math.cos(a) * q, math.sin(a) * q, 60), ft], [13, 13, 13, 11], i)
-    # body: a bark-plated thorax, a long hung abdomen
-    s.blob(f.p(20, 0, Z), (48, 36, 26), BARK, f, rough=3, sc=5)
-    s.blob(f.p(-56, 0, Z + 8), (62, 48, 40), BARK, Frame((0, 0, 0), yaw, -22 if up else 0), rough=4, sc=5)
-    for k in range(6):                                              # ridged plates over it, edged pale
-        q = f.p(-14 - k * 17, 0, Z + 22 + 12 * math.sin(k * 0.6))
-        w = 42 - abs(k - 2) * 4.5
-        ax = aim(f.d(1, 0, 0.35 - k * 0.12))
-        s.blob(q, (14, w + 5, 26), ("g_lich", "g_lich", "fabric_oat"), ax, pw=2.8, rough=1.5)
-        s.blob(q + f.d(5, 0, 0.5), (11, w + 1, 25), BARK, ax, pw=2.8, rough=2)
+            s.tube([q.p(math.cos(a) * 15, math.sin(a) * 15, Z), q.p(math.cos(a + 0.2) * 24, math.sin(a + 0.2) * 24, 120), q.p(math.cos(a) * 31, math.sin(a) * 31, 46), ft], [14, 15, 16, 10], BARK, n=30, sc=12)
+            v = np.array((math.cos(a), math.sin(a), 0))
+            s.tube([ft + (0, 0, 12), ft + v * 16 + (0, 0, 5), ft + v * 32], [9, 6, 1.6], BARK, n=9)
+            s.blob(q.p(math.cos(a + 0.1) * 29, math.sin(a + 0.1) * 29, 92), (17, 17, 9), PALE, pw=2.4)
+    # body: a waist, and an abdomen roofed in seven overlapping plates
+    s.blob(f.p(14, 0, Z - 4), (52, 34, 24), BARK, f, sc=12)
+    s.blob(f.p(-62, 0, Z), (68, 44, 32), BARK, f, sc=12)
+    for k in range(7):                                              # back to front, each lapping the one behind
+        x = -118 + k * 23
+        w = (24, 36, 44, 46, 42, 36, 30)[k]
+        z = Z + (6, 14, 20, 22, 20, 15, 11)[k]
+        A = Frame((0, 0, 0), yaw, 14)
+        plate(s, f.p(x, 0, z), A, (22, w, 15), BARK, PALE, pw=2.7, lip=3)
+        s.blob(f.p(x - 2, 0, z + 11), (15, w * 0.3, 8), MOSS, A, pw=2.4, rough=1, sc=12)
         for sd in (-1, 1):
-            s.bar(q + ax @ np.array((0, sd * w * 0.62, 17)), q + ax @ np.array((-14, sd * w * 0.86, 34)), 4, ("g_lich", "fabric_oat", "g_bark3"), r2=1)
+            s.tube([f.p(x - 8, sd * w * 0.8, z + 5), f.p(x - 22, sd * (w + 8), z + 9), f.p(x - 34, sd * (w + 9), z + 18)], [5, 3.6, 1], PALE, n=8)
     rng = np.random.default_rng(11)
-    for k in range(60):                                             # moss and vines hang from its sides
-        a = rng.random() * math.tau
-        q = f.p(-50 + 60 * math.cos(a), 46 * math.sin(a), Z - 6)
-        L = 18 + rng.random() * (44 if up else 26)
-        s.bar(q, q - (0, 0, L), 1.8, ("leaf1", "ter_moss", "leaf2"), r2=0.8)
     if not up:                                                      # a crown pulled over its back
         for k in range(46):
             a, q = rng.random() * math.tau, 88 * math.sqrt(rng.random())
-            p = f.p(-8 + math.cos(a) * q * 1.15, math.sin(a) * q, Z + 34 + 26 * (1 - (q / 88) ** 2))
+            p = f.p(-8 + math.cos(a) * q * 1.15, math.sin(a) * q, Z + 38 + 26 * (1 - (q / 88) ** 2))
             s.blob(p, (22, 22, 16), ("leaf1", "leaf3", "leaf2"), rough=6, sc=5)
-    else:
-        for k in range(13):
-            a, q = rng.random() * math.tau, 34 * math.sqrt(rng.random())
-            s.blob(f.p(-60 + math.cos(a) * q * 1.4, math.sin(a) * q, Z + 48), (10, 10, 6), ("leaf1", "leaf3", "leaf2"), rough=4, sc=5)
-        for k in range(46):                                         # leaves shaken loose
-            a, q = rng.random() * math.tau, 60 + 170 * rng.random()
-            s.blob((o[0] + math.cos(a) * q, o[1] + math.sin(a) * q, 30 + rng.random() * 210), (2.2, 1.7, 1), ("leaf3", "leaf1", "ter_tip"))
-    # head: a skull of knotted wood, eight eyes, jaws like split branches
-    h = Frame(f.p(80 if up else 44, 0, Z + (4 if up else -4)), yaw, -10 if up else -8, k=1.3 if up else 1.1)
-    s.blob(h.p(6, 0, 0), np.array((33, 28, 21)) * h.k, ("g_lich", "fabric_oat", "g_bark3"), h, pw=2.5, rough=2.5, sc=4)
+    # head: a smooth pale mask, four eyes a side in one curve, split jaws
+    h = Frame(f.p(88 if up else 44, 0, Z + (6 if up else -4)), yaw, -12 if up else -8, k=1.35 if up else 1.1)
+    k0 = h.k
+    b = lambda q, r, m, **kw: s.blob(h.p(*q), np.asarray(r, float) * k0, m, h, **kw)  # noqa: E731
+    s.tube([f.p(44, 0, Z), h.p(-20, 0, 2)], [24, 22 * k0], BARK, n=8, sc=12)
+    b((0, 0, -4), (32, 29, 18), BARK, pw=2.5, sc=12)
+    b((4, 0, 3), (32, 26, 17), PALE, pw=2.5, sc=20)
+    b((6, 0, 17), (24, 3, 5), "g_bark2", pw=2.4)                      # a crest line down the mask
     for sd in (-1, 1):
-        s.tube([h.p(0, sd * 20, 14), h.p(-10, sd * 34, 34), h.p(4, sd * 46, 52)], [8, 6, 1], BARK, rough=1)
-        s.tube([h.p(-8, sd * 20, 14), h.p(-26, sd * 30, 28), h.p(-34, sd * 46, 34)], [4, 3, 1], BARK, rough=1)
-        for (x, y, z, r) in ((31, 7, 11, 5), (24, 17, 11, 6.4), (12, 25, 9, 4.6), (20, 8, 20, 3.6)):
-            if not up and x != 24:
+        s.tube([h.p(-10, sd * 19, 14), h.p(-24, sd * 34, 32), h.p(-22, sd * 50, 52), h.p(-6, sd * 60, 66)], [7, 6, 4.4, 1.2], BARK, n=20)      # antlers, a matched pair
+        s.tube([h.p(-24, sd * 35, 33), h.p(-44, sd * 40, 44), h.p(-54, sd * 52, 54)], [4.6, 3.6, 1], BARK, n=10)
+        s.tube([h.p(-22, sd * 49, 51), h.p(-40, sd * 60, 62)], [3.8, 1], BARK, n=6)
+        for i, (x, y, z, r) in enumerate(((33, 8, 5, 2.6), (28, 16, 9, 6.0), (16, 24, 8, 3.4), (18, 11, 17, 2.4))):
+            if not up and i != 1:
                 continue
-            s.blob(h.p(x, sd * y, z), r * h.k + 2, "g_bark2", h)
-            eye(s, h.p(x + 2.2, sd * (y + 0.8), z + 2.4), r * h.k, reach=50, k=0.8)
+            q = h.p(x, sd * y, z)
+            s.blob(q, (r + 2.4) * k0, "g_bark2")
+            eye(s, q + h.d(2.6, sd * 0.8, 2.2) * k0, r * k0, reach=44, k=0.6)
         if up:
-            s.tube([h.p(26, sd * 14, -8), h.p(54, sd * 30, -14), h.p(76, sd * 22, -24), h.p(86, sd * 6, -34)], [12, 11, 7, 2], ("g_bark3", "g_lich", "g_bark"), rough=1.4)
-            for k in range(4):
-                q = h.p(56 + k * 7, sd * (27 - k * 4), -15 - k * 4)
-                s.bar(q, q + h.d(4, -sd * 9, -2), 3.4, BONE, r2=1)
-            s.tube([h.p(24, sd * 7, -14), h.p(40, sd * 11, -26), h.p(52, sd * 4, -38)], [5, 4, 1.4], BARK)
+            J = [h.p(22, sd * 16, -8), h.p(50, sd * 32, -10), h.p(76, sd * 27, -16), h.p(90, sd * 7, -24)]
+            s.tube(J, [11, 11, 8, 1.6], BARK, n=26, sc=12)
+            P, R2 = smooth(J, [11, 11, 8, 1.6], 26)
+            for i in (9, 13, 17, 21):
+                s.bar(P[i], P[i] + h.d(0.25, -sd, 0) * 15, 3.6, "g_bone", r2=0.9)
+            s.tube(P[19:], np.linspace(R2[19] + 0.6, 1.6, len(P[19:])), "g_bone", n=10)
     if up:
-        s.blob(h.p(28, 0, -14), (15, 15, 11), GUM, h)
-        for k in range(8):                                          # what it drips
-            q = h.p(34 + (k % 3) * 9, (k * 5) % 17 - 8, -24)
-            s.bar(q, q - (0, 0, 16 + (k * 13) % 34), 1.2, ("g_lich", "g_lich", "fabric_oat"), r2=0.6)
+        b((26, 0, -11), (11, 11, 8), "g_gum")
+        for k in range(5):
+            q = h.p(30 + (k % 2) * 7, (k - 2) * 5, -19)
+            s.bar(q, q - (0, 0, 18 + (k * 13) % 22), 1.4, PALE, r2=0.7)
 
 
 def scene_stilt(up):
@@ -409,11 +428,11 @@ def scene_stilt(up):
     for a, b in (("ter_grass1", "#3a6b34"), ("ter_grass2", "#447a39"), ("ter_grass3", "#2d5830"), ("ter_tip", "#7fb04a"), ("ter_moss", "#4c7a36"), ("ter_dirt", "#5a4028"), ("ter_dirt2", "#46301f"),
                  ("leaf1", "#2f8038"), ("leaf2", "#1f6032"), ("leaf3", "#62b03e"), ("ter_flower", "#f06aa0")):
         mat(a, b)
-    s.ground(12 + noise2(nx, ny, 80, 13) * 10 + noise2(nx, ny, 18, 14) * 3, ("ter_grass3", "ter_dirt2", "ter_soil", "ter_dirt2", "ter_moss"), "ter_dirt2", sc=34)
+    s.ground(12 + noise2(nx, ny, 80, 13) * 10 + noise2(nx, ny, 18, 14) * 3, ("ter_grass3", "ter_grass3", "ter_moss"), "ter_dirt2", sc=60)
     c = (370, 480)
-    you = (484, 268) if up else (478, 372)
+    you = (486, 262) if up else (478, 372)
     near = lambda x, y, r: math.hypot(x - c[0], y - c[1]) < r or math.hypot(x - you[0], y - you[1]) < 46  # noqa: E731
-    scatter(s, ["vx_fl_c_moss", "vx_fl_c_clover", "vx_fl_c_litter", "vx_fl_fern", "vx_fl_c_buttons", "vx_fl_broad"], 420, 21, lambda x, y: not near(x, y, 60))
+    scatter(s, ["vx_fl_c_moss", "vx_fl_c_clover", "vx_fl_c_litter", "vx_fl_fern", "vx_fl_c_buttons", "vx_fl_c_moss"], 260, 21, lambda x, y: not near(x, y, 60))
     scatter(s, ["vx_fl_jungle", "vx_fl_jungle", "vx_fl_palm", "vx_ter_tree_0", "vx_fl_bamboo"], 40, 25, lambda x, y: not near(x, y, 285 if up else 130) and not (abs(x - 420) < 210 and y < 330) and y > 80)
     stilt(s, (c[0], c[1], 14), -52, up)
     s.you(you[0], you[1], 128 if up else 145, legs="walk0" if up else "idle")
@@ -471,47 +490,46 @@ def ray(s, o, yaw):
         for i, y in enumerate(np.linspace(40, span - 12, 9)):       # trailing barbs
             a, b, z, th = wing(y)
             s.tube([f.p(b + 6, sd * y, z), f.p(b - 14, sd * (y + 5), z + 1), f.p(b - 34 + i, sd * (y + 16), z + 7)], [5, 3.6, 1], ("g_ray2", "g_ray", "g_ray2"))
-        # storm veins, branching out along the wing
-        for j, (x0, w) in enumerate(((44, 0.9), (12, 0.97), (-22, 0.88), (-50, 0.62))):
-            pts = []
-            for t in np.linspace(0.07, w, 12):
-                y = t * span
-                a, b, z, th = wing(y)
-                u = 0.2 + j * 0.2
-                x = a + (b - a) * (u + 0.05 * math.sin(t * 22 + j * 2))
-                thick = th * (math.sin(math.pi * min(0.985, 0.16 + u * 0.84)) ** 0.7) + 1.4
-                pts.append(f.p(x, sd * y, z + thick + 0.4))
-            s.tube(pts, np.linspace(3.0, 1.2, 12), "g_volt2", n=70)
-            s.tube([p + (0, 0, 1.3) for p in pts], np.linspace(1.8, 0.7, 12), "g_volt", n=70)
-            for k in (3, 6, 9):
-                if k < len(pts) - 1:
-                    d = f.d(-1, sd * 0.5, 0) * (22 - k)
-                    s.bar(pts[k], pts[k] + d + (0, 0, -1), 1.7, "g_volt2", r2=0.8)
-        for k in range(5):                                          # eyespots glowing on the wings
-            y = 66 + k * 27
+        # ribs under the hide, and between them storm veins that fork and thin
+        def on(y, u):
             a, b, z, th = wing(y)
-            s.blob(f.p(a + (b - a) * 0.13, sd * y, z + th * 0.55 + 1.5), (4.6 - k * 0.5, 4.6 - k * 0.5, 3), "g_volt")
+            return f.p(a + (b - a) * u, sd * y, z + th * (math.sin(math.pi * min(0.985, 0.16 + u * 0.84)) ** 0.7) + 1.2)
+        for u0, u1, far in ((0.1, 0.3, 0.98), (0.3, 0.56, 0.93), (0.52, 0.84, 0.84)):
+            L = [on(16 + (span * far - 16) * t, u0 + (u1 - u0) * t ** 1.4) for t in np.linspace(0, 1, 15)]
+            s.tube([p - (0, 0, 1.4) for p in L], np.linspace(8, 2.4, 15), ("g_ray3", "g_edge", "g_ray3"), n=80, sc=16)
+            s.tube([p + (0, 0, 3.0) for p in L], np.linspace(3.2, 1.0, 15), "g_volt2", n=120)
+            s.tube([p + (0, 0, 4.6) for p in L], np.linspace(1.9, 0.7, 15), "g_volt3", n=120)
+            for k, t0 in enumerate((0.2, 0.38, 0.56, 0.74)):           # each forks back towards the trailing edge
+                pts = [on(16 + (span * far - 16) * (t0 + 0.16 * t), u0 + (u1 - u0) * t0 ** 1.4 + 0.15 * t) for t in np.linspace(0, 1, 6)]
+                s.tube([p + (0, 0, 1.4) for p in pts], np.linspace(2.1, 0.7, 6), "g_volt2", n=26)
+        L = [on(y, 0.03) for y in np.linspace(30, span - 4, 16)]       # a hard bright leading edge
+        s.tube(L, np.linspace(6, 1.8, 16), "g_edge", n=80)
     # head: broad and blunt, two scoops, jaw full of baleen that glows
     s.blob(f.p(62, 0, 2), (46, 44, 22), ("g_ray", "g_ray3", "g_ray2"), f, pw=2.4, rough=2)
     s.blob(f.p(92, 0, -9), (18, 32, 9), "g_volt2", f, pw=2.6)
-    s.blob(f.p(90, 0, 5), (24, 38, 13), ("g_ray2", "g_ray", "g_ray2"), f, pw=2.8, rough=1.5)
+    plate(s, f.p(90, 0, 6), f, (24, 38, 13), ("g_ray", "g_ray3", "g_ray"), "g_edge", pw=2.8)
+    s.blob(f.p(64, 0, 17), (18, 26, 9), ("g_ray3", "g_ray3", "g_ray"), f, pw=2.6)
     for k in range(-5, 6):
         s.bar(f.p(107 - abs(k) * 1.4, k * 6, 0), f.p(110 - abs(k) * 1.4, k * 6.2, -17), 2.2, BONE, r2=1)
     s.blob(f.p(88, 0, -20), (22, 34, 6), "g_belly", f, pw=2.6)
     for sd in (-1, 1):
         s.tube([f.p(76, sd * 38, 0), f.p(112, sd * 50, -4), f.p(144, sd * 42, -12), f.p(156, sd * 26, -16)], [16, 13, 8, 2], ("g_ray", "g_ray3", "g_ray2"), rough=1)
         s.blob(f.p(82, sd * 40, 12), (12, 9, 9), "g_ray2", f)
-        eye(s, f.p(87, sd * 43, 15), 6, "g_volt3", "#8fe0ff", 60, 1.2)
+        eye(s, f.p(92, sd * 41, 15), (8, 3.2, 5), "g_volt3", "#8fe0ff", 60, 1.2)
+        s.blob(f.p(76, sd * 42, 23), (13, 8, 4), "g_ray3", Frame((0, 0, 0), yaw, -18), pw=2.8)
         s.tube([f.p(40, sd * 20, 20), f.p(12, sd * 26, 38), f.p(-22, sd * 30, 48)], [6, 4.5, 1.2], ("g_ray3", "st_haze", "g_ray3"))
-    for k in range(9):                                              # ridge of fins
-        x = 40 - k * 14
-        s.blob(f.p(x, 0, 21 - k * 1.3), (11, 2.6, 13 - k * 0.7), ("g_ray3", "st_haze", "g_ray"), Frame((0, 0, 0), yaw, 38), pw=2)
+    for k in range(8, -1, -1):                                      # a clean ridge of lapping plates, a low keel on it
+        w = 21 - k * 1.5
+        plate(s, f.p(44 - k * 15, 0, 19 - k * 1.4), Frame((0, 0, 0), yaw, 10), (13, w, 7), "g_ray3", "g_edge", pw=3)
+    s.tube([f.p(56, 0, 24), f.p(20, 0, 27), f.p(-30, 0, 22), f.p(-84, 0, 12)], [2, 4, 4, 2], "g_edge", n=40)
     # tail: a long whip with a fork of live wire
     T = [f.p(-70, 0, 0), f.p(-130, 6, 8), f.p(-196, -10, 20), f.p(-262, 10, 36), f.p(-318, 40, 50)]
     s.tube(T, [15, 10, 7, 4.6, 2.6], ("g_ray", "g_ray3", "g_ray2"), n=50)
-    for k in range(1, 9):
-        q = f.p(-80 - k * 25, -3, 14 + k * 4)
-        s.blob(q, 3.4, "g_volt")
+    P, Q = smooth(T, [15, 10, 7, 4.6, 2.6], 60)
+    for i in range(4, 56, 5):
+        s.blob(P[i], (2.4, Q[i] + 1.2, Q[i] + 1.2), "g_volt" if i % 10 == 4 else "g_edge", aim(P[i + 1] - P[i - 1]))
+    for sd in (-1, 1):
+        s.tube([P[56], P[56] + f.d(-22, sd * 16, 6), P[56] + f.d(-46, sd * 20, 14)], [4, 3, 0.9], "g_edge", n=12)
     return f
 
 
@@ -521,12 +539,12 @@ def scene_ray(up):
     for a, b in (("rock1", "#6a6460"), ("rock2", "#56504e"), ("rock3", "#474244"), ("rock4", "#7d7672")):
         mat(a, b)
     n = noise2(nx, ny, 70, 33)
-    H = 10 + np.floor(n * 6) * 5 + noise2(nx, ny, 12, 34) * 3        # stepped bare rock
-    s.ground(H, ("ter_basalt", "rock2", "ter_rego2", "rock3"), "rock3", sc=30)
+    H = 10 + np.floor(n * 3.4) * 9 + noise2(nx, ny, 26, 34) * 3        # stepped bare rock
+    s.ground(H, ("rock2", "rock1", "rock2"), "rock3", sc=80)
     c, z = (400, 540), 176
     you = (500, 300) if up else (432, 432)
     clear = lambda x, y: math.hypot(x - you[0], y - you[1]) > 55  # noqa: E731
-    scatter(s, ["vx_fl_c_chips", "vx_fl_c_chips_v2", "vx_fl_c_dry", "vx_fl_lichen", "vx_fl_thorn"], 150 if up else 110, 31, clear)
+    scatter(s, ["vx_fl_c_chips", "vx_fl_c_dry", "vx_fl_lichen"], 80 if up else 70, 31, clear)
     scatter(s, ["vx_ter_boulder_0_ash", "vx_ter_boulder_1_ash", "vx_fl_dead", "vx_fl_shards"], 36 if up else 20, 38, clear)
     if up:
         f = ray(s, (c[0], c[1], z), -58)
@@ -541,7 +559,7 @@ def scene_ray(up):
             s.blob(m, 4, "g_volt3")
             gd = np.array((e[0] + (m[0] - e[0]) * 0.2, e[1], 0))
             gd[2] = s.at(gd[0], gd[1])
-            bolt(s, m, gd, 1.4 if i != 5 else 2.0, 50 + i, light=i in (0, 1, 3, 5))
+            bolt(s, m, gd, 1.5 if i != 5 else 2.1, 50 + i, 2, light=i in (0, 1, 3, 5))
             crater(s, gd, 9, 15, 4, ("ter_scorch", "rock3", "ter_scorch"), i, 10)
             s.blob(gd, (9, 9, 2.5), "g_volt")
             debris(s, gd + (0, 0, 6), 16, 24, 30, ("rock3", "g_volt", "rock2"), 60 + i, (1.2, 3.2))
@@ -617,7 +635,7 @@ def crack(s, x, y, a, L, z, rng, w=1.6, depth=0):
         x2, y2 = x + math.cos(a) * st, y + math.sin(a) * st
         s.bar((x, y, z - 0.5), (x2, y2, z - 0.5), w, "i_snow", mode=2)
         s.bar((x, y, z - 0.5), (x2, y2, z - 0.5), w * 0.4, "i_deep3", mode=2)
-        if depth < 2 and rng.random() < 0.34:
+        if depth < 2 and rng.random() < 0.16:
             crack(s, x2, y2, a + rng.choice((-1, 1)) * (0.5 + rng.random() * 0.5), L * 0.5, z, rng, w * 0.75, depth + 1)
         x, y, L = x2, y2, L - st
 
@@ -641,8 +659,10 @@ def ice_hole(s, x, y, r, z, seed, n=13):
         p = np.array((x, y, z)) + out * r * (1.02 + rng.random() * 0.14)
         f = Frame((0, 0, 0), math.degrees(b), 24 + rng.random() * 34, rng.random() * 24 - 12)
         L = r * (0.22 + rng.random() * 0.2)
-        s.blob(p + (0, 0, L * 0.42), (L, L * (0.7 + rng.random() * 0.5), 4.2), ("i_ice2", "i_ice", "i_deep"), f, pw=5, rough=1.6)
-        s.blob(p + (0, 0, L * 0.42) + f.R @ np.array((0, 0, 3.4)), (L * 0.92, L * 0.7, 1.8), ("i_snow", "i_snow", "i_snow2"), f, pw=5)
+        wd = L * (0.7 + rng.random() * 0.5)
+        s.blob(p + (0, 0, L * 0.42), (L, wd, 6.5), "i_ice2", f, pw=6)
+        s.blob(p + (0, 0, L * 0.42) - f.R @ np.array((0, 0, 3.6)), (L * 0.98, wd * 0.98, 3.0), "i_deep", f, pw=6)
+        s.blob(p + (0, 0, L * 0.42) + f.R @ np.array((0, 0, 4.6)), (L * 0.95, wd * 0.95, 3.4), "i_snow", f, pw=6)
     debris(s, (x, y, z), int(r * 0.7), r * 1.25, r * 0.7, ("i_ice3", "i_snow", "i_ice"), seed, (1.3, 4.4))
 
 
@@ -664,8 +684,8 @@ def scene_kraken(up):
     ii, jj = np.nonzero(m)
     s.g[ii, jj, s.H[ii, jj].astype(int) - 1] = M["i_snow2"]
     rng = np.random.default_rng(7)
-    for k in range(9):
-        crack(s, rng.random() * nx, rng.random() * ny, rng.random() * 6, 160, z, rng, 1.0, 1)
+    for k in range(4):
+        crack(s, rng.random() * nx, rng.random() * ny, rng.random() * 6, 160, z, rng, 1.2, 1)
     far = lambda x, y: math.hypot(x - 390, y - 470) > 335  # noqa: E731
     scatter(s, ["vx_fl_snowpine", "vx_fl_snowpine_v2", "vx_ter_boulder_0_snow", "vx_ter_boulder_1_snow"], 60, 41, far)
     scatter(s, ["vx_fl_c_frost", "vx_fl_c_frost_v2"], 70, 42, lambda x, y: snow[int(x), int(y)] > 0.7)
@@ -693,40 +713,65 @@ def scene_kraken(up):
     under_ice(s, [(c[0], c[1], c[0] + 10, c[1] + 40, 128, 120)] + [(c[0], c[1], x, y, 60, 20) for x, y in ((190, 420), (240, 300), (560, 400), (600, 560), (170, 600))], z)
     for k in range(16):
         a = k * math.tau / 16
-        crack(s, c[0] + math.cos(a) * 110, c[1] + math.sin(a) * 96, a, 190, z, rng, 2.0)
+        if k % 2 == 0:
+            crack(s, c[0] + math.cos(a) * 110, c[1] + math.sin(a) * 96, a, 170, z, rng, 2.2, 1)
     ice_hole(s, c[0], c[1], 118, z, 3, 20)
     holes = [((196, 402), 36, 5), ((300, 300), 32, 6), ((590, 420), 36, 7), ((600, 610), 30, 8), ((160, 610), 32, 9)]
     for (x, y), r, sd in holes:
-        for k in range(6):
-            crack(s, x, y, k * math.tau / 6 + sd, r + 60, z, rng, 1.4)
+        for k in range(5):
+            crack(s, x, y, k * math.tau / 5 + sd, r + 40, z, rng, 1.6, 1)
         ice_hole(s, x, y, r, z, sd, 11)
     # the head: a tall mantle leaning back, a brow, eyes like lamps, a beak
     f = Frame((c[0], c[1], z - 8), -72)
     s.tube([f.p(8, 0, 0), f.p(2, 0, 50), f.p(-28, 0, 104), f.p(-66, 0, 142), f.p(-98, 0, 158)], [62, 68, 58, 38, 8], KRAK, n=40, rough=3, sc=9)
-    for sd in (-1, 1):
-        s.blob(f.p(-60, sd * 38, 118), (40, 26, 7), ("k_skin3", "k_pale2", "k_skin"), Frame((0, 0, 0), -72 + sd * -20, 40, sd * 24), rough=1.5)     # fins
-        s.blob(f.p(46, sd * 36, 50), (24, 22, 21), ("k_skin2", "k_skin", "k_skin2"), f, rough=1.5)
-        s.blob(f.p(59, sd * 41, 55), (14, 13, 13), "k_glow", f)
-        s.light(f.p(76, sd * 48, 66), 110, "#3cf0d0", 1.6)
-        s.blob(f.p(70, sd * 44.5, 59), (5, 4, 10), "umbra_black", f)
-        s.tube([f.p(28, sd * 58, 64), f.p(52, sd * 44, 80), f.p(68, sd * 22, 74)], [8, 11, 6], KRAK, rough=1)
-    n = noise2(nx, ny, 9, 77)[:, :, None] * 0.6 + noise2(ny, 260, 9, 78)[None] * 0.6                 # mottled, paler up the ridge
+    # the mantle armoured in old ice: a ridge of plates and spines down it
+    P, R2 = smooth([f.p(8, 0, 0), f.p(2, 0, 50), f.p(-28, 0, 104), f.p(-66, 0, 142), f.p(-98, 0, 158)], [62, 68, 58, 38, 8], 60)
+    for i in range(16, 58, 6):
+        d = P[min(i + 1, 59)] - P[i - 1]
+        A = aim(d, f.d(1, 0, 0.6))
+        r = R2[i]
+        plate(s, P[i] + A @ np.array((0, 0, r * 0.82)), A, (r * 0.34, r * 0.5, r * 0.3), ("k_skin3", "k_skin3", "k_skin"), "k_rim", pw=2.8, lip=2.5)
+        for sd in (-1, 1):
+            v = A @ np.array((0, sd * 0.86, 0.5))
+            q = P[i] + v * r * 0.94
+            s.tube([q, q + v * r * 0.3 + d / np.linalg.norm(d) * r * 0.16, q + v * r * 0.42 + d / np.linalg.norm(d) * r * 0.5], [r * 0.17, r * 0.12, 1], ("i_ice", "i_ice3", "i_ice2"), n=10)
+    for sd in (-1, 1):                                              # broad fins either side of the crown
+        for k in range(7):
+            t = k / 6
+            root = f.p(-34 - 52 * t, sd * (44 - 26 * t), 112 + 40 * t)
+            tip = f.p(-26 - 66 * t, sd * (112 - 52 * t), 126 + 50 * t)
+            s.bar(root, tip, 5.0 - t, "k_rim", r2=2)
+            if k:
+                for u in np.linspace(0, 1, 26):
+                    a1, b1 = pr * (1 - u) + root * u, pt * (1 - u) + tip * u
+                    s.bar(a1, a1 + (b1 - a1) * (0.93 - 0.16 * math.sin(math.pi * u)), 2.2, ("k_pale2", "k_pale2", "k_skin3"), sc=14, mode=1)
+            pr, pt = root, tip
+        # eyes deep under a horned brow, slit upright
+        s.blob(f.p(44, sd * 36, 48), (26, 24, 22), KRAK, f)
+        s.blob(f.p(66, sd * 46, 50), (17, 18, 16), "umbra_black", f)
+        s.blob(f.p(70, sd * 48, 54), (15, 15, 14), "k_glow", f)
+        s.light(f.p(76, sd * 50, 64), 100, "#3cf0d0", 1.4)
+        s.blob(f.p(80, sd * 51, 62), (9, 3.4, 9), "umbra_black", f)
+        s.tube([f.p(26, sd * 76, 62), f.p(44, sd * 58, 80), f.p(64, sd * 28, 72), f.p(78, sd * 12, 56)], [8, 10, 9, 3], ("k_skin3", "k_skin3", "k_skin"), n=24)
+        s.tube([f.p(38, sd * 64, 66), f.p(48, sd * 92, 84), f.p(66, sd * 104, 112)], [11, 8, 1.4], ("i_ice", "i_ice3", "i_ice2"), n=20)
+    n = noise2(nx, ny, 22, 77)[:, :, None] * 0.6 + noise2(ny, 260, 22, 78)[None] * 0.6                 # mottled, paler up the ridge
     sk = np.isin(s.g, [M[q] for q in KRAK])
-    s.g[sk & (n > 0.72)] = M['k_skin3']
-    s.g[sk & (n > 0.8)] = M['k_pale2']
-    for k in range(20):
-        a, t = k * 2.4, 0.25 + 0.7 * (k / 20)
-        q = f.p(8 - 74 * t + 52 * math.cos(a) * (1 - 0.4 * t), 56 * math.sin(a) * (1 - 0.35 * t), 34 + 110 * t)
-        s.blob(q, 3.8, "k_glow")
-    s.blob(f.p(62, 0, 18), (20, 26, 21), GUM, f)
-    s.tube([f.p(62, 0, 40), f.p(88, 0, 34), f.p(98, 0, 12)], [17, 13, 2], ("umbra_black", "g_bark2", "umbra_black"))
-    s.tube([f.p(62, 0, -2), f.p(86, 0, 0), f.p(92, 0, 12)], [15, 9, 2], ("umbra_black", "g_bark2", "umbra_black"))
+    s.g[sk & (n > 0.74)] = M['k_skin3']
+    for k in range(7):                                              # lights in two rows beside the ridge
+        i = 14 + k * 5
+        for sd in (-1, 1):
+            A = aim(P[i + 1] - P[i - 1], f.d(1, 0, 0.6))
+            s.blob(P[i] + A @ np.array((0, sd * 0.66, 0.72)) * R2[i], 4.4 - k * 0.3, "k_glow")
+    s.blob(f.p(62, 0, 18), (22, 28, 23), GUM, f)
+    s.tube([f.p(62, 0, 40), f.p(88, 0, 34), f.p(98, 0, 12)], [19, 15, 2], "k_beak")
+    s.tube([f.p(62, 0, -2), f.p(86, 0, 0), f.p(92, 0, 12)], [17, 11, 2], "k_beak")
+    s.tube([f.p(72, 0, 47), f.p(90, 0, 41), f.p(101, 0, 24)], [6, 5, 2], "g_bone2")
     # arms: each comes up through its own hole
     C = np.array((c[0], c[1], 60.0))
     Y0 = np.array((you[0], you[1], 40.0))
     tentacle(s, [(196, 402, 6), (186, 396, 70), (196, 392, 134), (240, 380, 168), (290, 362, 160), (300, 350, 122), (276, 350, 104)], 21, 3, C, 1)
     tentacle(s, [(300, 300, 6), (290, 286, 60), (312, 270, 108), (356, 262, 120), (398, 266, 96), (424, 276, 58), (438, 284, 34)], 19, 4, Y0, 2)          # reaching for you
-    tentacle(s, [(590, 420, 6), (606, 410, 72), (600, 400, 142), (562, 384, 190), (514, 366, 196), (482, 354, 168), (490, 350, 140)], 22, 3, Y0 + (0, 0, 40), 3)     # over you, coming down
+    tentacle(s, [(590, 420, 6), (606, 410, 72), (600, 400, 142), (588, 376, 190), (556, 352, 200), (522, 336, 176), (524, 330, 146)], 22, 3, Y0 + (0, 0, 40), 3)     # over you, coming down
     tentacle(s, [(600, 610, 6), (620, 612, 64), (640, 610, 120), (626, 606, 164), (590, 600, 172), (574, 596, 146), (590, 594, 132)], 18, 3, C, 4)
     tentacle(s, [(160, 610, 6), (146, 612, 64), (120, 610, 112), (128, 606, 156), (166, 602, 166), (186, 600, 140), (172, 600, 122)], 18, 3, C, 5)
     for sd in (-1, 1):                                              # two hauling it out over the edge
@@ -735,131 +780,114 @@ def scene_kraken(up):
     return s, dict(view=(396, 560), sunc=(1.3, 1.24, 1.2), amb=(0.34, 0.42, 0.58), haze=("#dfeaf2", 0.08, 40))
 
 
-# ------------------------------------------------------- the coil (centipede)
+# ------------------------------------------------------------ the great worm
 
 
-def scene_coil(up):
-    nx, ny = 800, 960
-    s = Scene(nx, ny, 270)
-    for a, b in (("ter_sand", "#b0653c"), ("ter_dirt", "#94492c"), ("ter_dirt2", "#743622"), ("ter_gravel", "#c08a60"), ("ter_path", "#b87a50"), ("rock1", "#96583c"), ("rock2", "#7e4630"), ("rock3", "#683828"), ("rock4", "#ab6c4c")):
-        mat(a, b)
-    n = noise2(nx, ny, 90, 51)
-    H = 14 + n * 9 + noise2(nx, ny, 15, 52) * 3
-    C = np.array((390.0, 460.0))
-    X, Y = np.mgrid[0:nx, 0:ny]
-    q = np.hypot(X - C[0], Y - C[1])
+def scene_worm(up):
+    """The sand worm grown old: the same animal, many times over."""
+    nx, ny = 780, 960
+    s = Scene(nx, ny, 330)
+    X, Y = np.mgrid[0:nx, 0:ny].astype(float)
+    c = np.array((330.0, 430.0))
+    base = 26 + noise2(nx, ny, 120, 51) * 16 + noise2(nx, ny, 34, 52) * 4
+    base = base + 1.15 * np.sin((X * 0.45 + Y + 34 * noise2(nx, ny, 80, 53)) * 0.27)              # wind ripples
+    SH, RIM, UN = ("w_shell", "w_shell2", "w_shell"), "w_rim", ("fabric_oat2", "fabric_oat2", "w_under")
     if up:
-        H = H + 7 * np.exp(-((q - 262) / 16) ** 2) - 6 * np.exp(-((q - 205) / 26) ** 2)
+        q = np.hypot((X - c[0] - 20) / 1.12, Y - c[1])
+        a = np.arctan2(Y - c[1], X - c[0])
+        pit = np.clip(1 - q / 262, 0, 1)
+        base = base - 58 * pit ** 1.2 + 13 * np.exp(-((q - 262) / 26) ** 2)
+        base = base + 4.2 * np.sin(a * 4 + q * 0.07) * np.clip(pit * 6, 0, 1)      # sand sliding round and in
+        d = np.hypot(X - 620, Y - 650)
+        base = base + 17 * np.exp(-((d - 62) / 22) ** 2)
     else:
-        H = H + 5 * np.exp(-((q - 205) / 30) ** 2)
-    s.ground(H, ("ter_sand", "ter_path", "ter_dirt"), "ter_dirt2", sc=30)
-    you = (420, 420)
-    clear = lambda x, y: abs(math.hypot(x - C[0], y - C[1]) - 205) > 62 and math.hypot(x - you[0], y - you[1]) > 50 and not (up and math.hypot(x - 420, y - 330) < 80)  # noqa: E731
-    scatter(s, ["vx_fl_c_dry", "vx_fl_c_twigs", "vx_fl_c_dry_v2", "vx_fl_thorn"], 240, 53, clear)
-    scatter(s, ["vx_ter_boulder_0_sand", "vx_ter_boulder_1_sand", "vx_fl_dead", "vx_fl_yucca"], 40, 58, lambda x, y: math.hypot(x - C[0], y - C[1]) > 275)
-    SH = ("c_shell", "c_shell3", "c_shell2")
-    LEG = ("c_leg", "c_leg", "c_leg2")
-    # the way its body lies: tail outside on the right, once round, then up
-    pts = []
-    for k in range(27):
-        a = math.radians(64 - k * 12.9)
-        r = 246 - k * 1.5
-        z = 34 + 5 * math.sin(k * 0.9)
-        pts.append((C[0] + math.cos(a) * r, C[1] + math.sin(a) * r, z))
-    if up:
-        pts += [(404, 634, 92), (402, 584, 152), (400, 522, 190), (404, 462, 186), (408, 418, 156)]
-        pts = pts[:26] + pts[27:]
-    else:
-        pts = [(x, y, 9.0 + 5 * math.sin(i * 1.3)) for i, (x, y, z) in enumerate(pts[:25])]
-    N = 62 if up else 50
-    P, _ = smooth(pts, 1.0, N * 8)
-    L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))])
-    at = np.linspace(0, L[-1], N)
-    Q = np.column_stack([np.interp(at, L, P[:, i]) for i in range(3)])
-    cut = 23 if up else -1                                           # where a plate has been shot away
-    for i in range(N):
-        d = Q[min(i + 1, N - 1)] - Q[max(i - 1, 0)]
-        d = d / np.linalg.norm(d)
-        t = i / (N - 1)
-        w = 33 * min(1, 0.42 + 2.6 * t) * (1 if t < 0.93 else 0.94)
-        upv = np.array((0, 0, 1.0))
-        if up and i > N - 17:                                       # rearing: its back turns away from you
-            b = np.array((C[0], C[1], 60.0)) - Q[i]
-            k = min(1, (i - (N - 17)) / 5)
-            upv = upv * (1 - k) + np.array((0, 0.25, 0.9)) * k
-        A = aim(d, upv)
-        p = Q[i]
-        s.blob(p, (15, w * 0.8, w * 0.55), ("c_rim", "c_leg2", "v_red3"), A, pw=2.4, rough=1)       # soft flank
-        if i == cut + 1:
-            continue
-        if i in (cut, cut + 2):                                                # torn open: this is where it comes apart
-            s.blob(p + A @ np.array((0, 0, w * 0.2)), (13, w * 0.72, w * 0.5), GUM, A, rough=3)
-            for k in range(9):
-                a = k * 0.4 - 1.6
-                e = p + A @ np.array((0, math.sin(a) * w * 0.8, math.cos(a) * w * 0.62))
-                s.bar(e, e + A @ np.array((0, math.sin(a) * 6, math.cos(a) * 12)), 3, ("st_acid", "ter_tip", "st_acid"), r2=1)
-            debris(s, p + (0, 0, 14), 9, 30, 26, ("c_shell", "c_shell3", "st_acid"), 5, (2, 7))
-            s.light(p + (0, -10, 40), 70, "#9ad62c", 1.2)
-        else:
-            s.blob(p + A @ np.array((-3, 0, w * 0.16)), (20, w * 1.06, w * 0.6), ("c_rim", "c_rim", "c_leg2"), A, pw=3, rough=1, cut=(-9, 9, -9, 9, 0.02, 9))
-            s.blob(p + A @ np.array((1, 0, w * 0.2)), (18, w * 1.02, w * 0.63), SH, A, pw=3, rough=1.4, sc=7, cut=(-9, 9, -9, 9, 0.05, 9))
-            for sd in (-1, 1):                                      # keels and flank spikes
-                s.bar(p + A @ np.array((10, sd * w * 0.36, w * 0.8)), p + A @ np.array((-17, sd * w * 0.42, w * 0.9)), 3, ("c_shell3", "st_beetle2", "c_shell3"), r2=1.4)
-                s.bar(p + A @ np.array((-6, sd * w * 0.98, w * 0.3)), p + A @ np.array((-24, sd * w * 1.35, w * 0.4)), 4, ("c_rim", "c_leg", "c_rim"), r2=0.8)
-            s.bar(p + A @ np.array((4, 0, w * 0.8)), p + A @ np.array((-20, 0, w * 1.12)), 4.4, ("c_shell3", "c_rim", "c_shell"), r2=1)
-        if up:                                                      # legs, in a wave
-            ph = i * 0.9
+        P, _ = smooth([(40, 330, 0), (190, 400, 0), (320, 520, 0), (470, 560, 0), (600, 470, 0)], 1, 70)      # its wake
+        D = np.min([np.hypot(X - x, Y - y) - 0.0 * k for k, (x, y, _z) in enumerate(P)], axis=0)
+        K = np.argmin([np.hypot(X - x, Y - y) for x, y, _z in P], axis=0) / 70.0
+        base = base + (16 + 46 * K ** 1.6) * np.exp(-(D / (34 + 14 * K)) ** 2)
+        base = base - 7 * np.exp(-((D - 78) / 18) ** 2)
+    s.ground(base, ("ter_sand", "w_sand2", "ter_sand"), "ter_dirt", sc=70)
+    you = (480, 226) if up else (372, 330)
+    clear = lambda x, y: (np.hypot(x - 340, y - 430) > 300 if up else np.min(np.hypot(P[:, 0] - x, P[:, 1] - y)) > 95) and math.hypot(x - you[0], y - you[1]) > 60  # noqa: E731
+    scatter(s, ["vx_fl_c_dry", "vx_fl_c_twigs", "vx_fl_c_dry_v2"], 60, 53, clear)
+    scatter(s, ["vx_ter_boulder_0_sand", "vx_ter_boulder_1_sand", "vx_fl_cactus", "vx_fl_yucca"], 26, 58, clear)
+    if not up:
+        for k in range(14, 69, 3):                                  # only the tips of its back show
+            q, d = P[k], P[min(k + 1, 69)] - P[k - 1]
+            d = d / np.linalg.norm(d)
+            z = s.at(q[0], q[1])
+            b = 5 + 9 * (k / 69)
+            s.tube([(q[0], q[1], z - 6), (q[0] - d[0] * b, q[1] - d[1] * b, z + b * 1.4), (q[0] - d[0] * b * 2.4, q[1] - d[1] * b * 2.4, z + b * 2.2)], [b * 0.62, b * 0.45, 1], "g_bone", n=9)
+        q = P[-1]
+        debris(s, (q[0], q[1], s.at(q[0], q[1])), 34, 52, 34, ("ter_sand", "w_sand2"), 4, (2, 6))
+        s.you(you[0], you[1], 60)
+        return s, dict(view=(380, 470), px=2, sunc=(1.7, 1.45, 1.1), haze=("#e2c79a", 0.14, 60))
+
+    def body(pts, rs, n, seed):
+        """Ringed in lapping shell, bone keels, pale underneath."""
+        P, R = smooth(pts, rs, 200)
+        L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))])
+        for i in range(199):
+            s.bar(P[i], P[i + 1], R[i] * 0.93, UN, r2=R[i + 1] * 0.93, sc=14)
+        for k in range(n):
+            i = min(int(np.searchsorted(L, (k + 0.5) / n * L[-1])), 198)
+            d = P[min(i + 2, 199)] - P[max(i - 2, 0)]
+            d = d / np.linalg.norm(d)
+            bk = np.array((-0.9, 0.28, 0.0)) if d[2] > 0.5 else np.array((-0.25 * d[0], 0.2, 1.0))      # which way its back faces
+            A = aim(d, bk)
+            r, w = R[i], L[-1] / n
+            s.blob(P[i] - d * w * 0.1, (w * 0.62, r * 1.03, r * 1.03), "w_rim", A, pw=3.4, cut=(-9, 9, -9, 9, -0.5, 9))
+            s.blob(P[i] + d * w * 0.1, (w * 0.5, r * 1.07, r * 1.07), SH, A, pw=3.6, sc=18, cut=(-9, 9, -9, 9, -0.46, 9))
+            for a in (-1.15, -0.4, 0.4, 1.15):
+                v = A @ np.array((0, math.sin(a), math.cos(a)))
+                p = P[i] + v * r * 0.98
+                s.tube([p, p + v * 11 - d * 7, p + v * 17 - d * 21], [6, 4.6, 1.2], "g_bone", n=7)
+        return P, R
+    # far back it dives in again; near you it stands up out of the pit
+    body([(470, 650, 10), (494, 656, 76), (546, 658, 118), (600, 654, 88), (624, 650, 10)], [30, 33, 34, 32, 28], 9, 2)
+    crater(s, np.array((472, 650, 0)), 40, 54, 11, ("ter_sand", "w_sand2", "ter_sand"), 7, 22)
+    top = [(312, 470, -30), (296, 486, 50), (294, 488, 120), (318, 468, 186), (348, 424, 226), (376, 376, 232)]
+    P, R = body(top, [56, 55, 52, 49, 46, 44], 15, 1)
+    crater(s, np.array((304, 474, 0)), 66, 88, 17, ("ter_sand", "w_sand2", "ter_sand"), 3, 26)
+    # the mouth: four jaws thrown wide round rings of teeth, facing you
+    d = np.array((0.34, -0.86, 0.2))
+    A = aim(d)
+    p = P[-1]
+    g = lambda x, y, z: p + A @ np.array((x, y, z), float)  # noqa: E731
+    s.blob(g(0, 0, 0), (24, 50, 50), SH, A, pw=3, sc=18)
+    s.blob(g(14, 0, 0), (13, 47, 47), "w_rim", A, pw=3.4)
+    s.blob(g(22, 0, 0), (9, 42, 42), "g_gum", A, pw=3.4)
+    s.blob(g(28, 0, 0), (8, 31, 31), "g_gum2", A, pw=3.4)
+    s.blob(g(33, 0, 0), (8, 19, 19), "v_dark", A, pw=3.4)
+    for n, q0, q1, r in ((22, 40, 27, 3.4), (15, 29, 17, 3.0)):
+        for k in range(n):
+            a = k * math.tau / n
+            v = np.array((0, math.cos(a), math.sin(a)))
+            s.bar(g(*(v * q0 + (29, 0, 0))), g(*(v * q1 + (42, 0, 0))), r, "g_bone", r2=0.8)
+    for k in range(4):
+        a = math.pi / 4 + k * math.pi / 2 + 0.2
+        v = np.array((0, math.cos(a), math.sin(a)))
+        t0 = np.array((0, -math.sin(a), math.cos(a)))
+        J = [g(*(v * 40 + (8, 0, 0))), g(*(v * 78 + (34, 0, 0))), g(*(v * 104 + (62, 0, 0))), g(*(v * 88 + (98, 0, 0)))]
+        Q, S = smooth(J, [25, 21, 14, 2], 40)
+        for i in range(39):
+            s.bar(Q[i] + A @ (v * 5), Q[i + 1] + A @ (v * 5), S[i], SH, r2=S[i + 1], sc=18)
+            s.bar(Q[i] - A @ (v * 3), Q[i + 1] - A @ (v * 3), S[i] * 0.86, "g_gum", r2=S[i + 1] * 0.86)
+        s.tube(Q[28:] + A @ (v * 3), np.linspace(S[28] + 1.5, 1.5, 12), "g_bone", n=20)
+        for i in (9, 15, 21, 27):
             for sd in (-1, 1):
-                sw = math.sin(ph + (0 if sd > 0 else 1.4))
-                h0 = p + A @ np.array((0, sd * w * 0.8, -2))
-                k1 = p + A @ np.array((6 * sw, sd * (w + 22), 16))
-                f1 = p + A @ np.array((13 * sw, sd * (w + 40), -20))
-                if i < N - 15:
-                    f1[2] = max(s.at(f1[0], f1[1]), 4) + max(0, sw) * 9
-                s.bar(h0, k1, 5.4, LEG, r2=4)
-                s.bar(k1, f1, 4, LEG, r2=1.2)
-        elif i % 4 == 1:
-            sd = 1 if i % 8 == 1 else -1
-            s.tube([p + A @ np.array((0, sd * w, 4)), p + A @ np.array((6, sd * (w + 14), 13)), p + A @ np.array((9, sd * (w + 24), 2))], [4, 3.6, 1.4], ("ter_gravel", "c_leg2", "ter_gravel"), n=6)
-    if not up:                                                      # drifted over: sand on every plate
-        g = s.g
-        sh = np.isin(g, [M[k] for k in SH + ("c_rim", "c_leg2", "st_beetle2", "v_red3")])
-        nz = noise2(nx, ny, 11, 5)[:, :, None] + np.random.default_rng(2).random(g.shape) * 0.16
-        g[sh & (nz > 0.42)] = M["rock2"]
-        g[sh & (nz > 0.5)] = M["ter_dirt"]
-        g[sh & (nz > 0.6)] = M["ter_sand"]
-        p = Q[-1]
-        for sd in (-1, 1):
-            q2 = p + (sd * 15, -30, 22)
-            s.blob(q2, (6, 5, 4), "umbra_black")
-            s.blob(q2 + (0, -2, 2), (4, 3, 2.6), "st_acid")
-        s.you(you[0], you[1], 160)
-        return s, dict(view=(392, 490), px=2, sunc=(1.6, 1.36, 1.05), haze=("#d9a884", 0.14, 50))
-    # head: a wide shield, pincers, feelers
-    d = Q[-1] - Q[-3]
-    d = d / np.linalg.norm(d)
-    h = aim((0.12, -0.9, -0.42)) * 1.32
-    p = Q[-1]
-    hp = lambda x, y, z: p + h @ np.array((x, y, z), float)  # noqa: E731
-    s.blob(hp(12, 0, -4), np.array((36, 34, 17)) * 1.32, ("c_rim", "v_red3", "c_leg2"), h / 1.32, pw=2.4, rough=1)
-    s.blob(hp(14, 0, 8), np.array((44, 42, 16)) * 1.32, SH, h / 1.32, pw=2.6, rough=1.5, sc=7)
-    s.blob(hp(-6, 0, 17), np.array((25, 32, 9)) * 1.32, ("c_shell3", "c_shell", "c_shell3"), h / 1.32, pw=2.6, rough=1.5)
-    s.blob(hp(46, 0, -8), np.array((13, 20, 11)) * 1.32, GUM, h / 1.32)
-    for sd in (-1, 1):
-        s.tube([hp(16, sd * 34, -8), hp(52, sd * 58, -8), hp(88, sd * 46, -12), hp(104, sd * 14, -16)], np.array([14, 13, 9, 1.6]) * 1.3, ("c_rim", "c_leg", "c_rim"), n=22, rough=1)
-        s.tube([hp(82, sd * 49, -12), hp(98, sd * 30, -15), hp(104, sd * 14, -16)], np.array([6, 4, 1.4]) * 1.3, "umbra_black", n=8)
-        for k in range(3):
-            q2 = hp(62 + k * 11, sd * (50 - k * 4), -9)
-            s.bar(q2, q2 + h @ np.array((5, -sd * 13, 0)), 3.6, ("umbra_black", "umbra_black", "g_bark2"), r2=1)
-        s.tube([hp(46, sd * 12, -6), hp(62, sd * 20, -9), hp(70, sd * 7, -12)], np.array([6, 5, 1.2]) * 1.3, BONE, n=8)
-        for k, (x, y, r) in enumerate(((44, 22, 6), (36, 32, 5), (25, 38, 4))):
-            eye(s, hp(x, sd * y, 17 - k * 1.5), r * 1.3, "g_acid", "#b8ff3a", 70, 1.0)
-        s.tube([hp(48, sd * 14, 16), hp(84, sd * 40, 46), hp(116, sd * 84, 52), hp(120, sd * 130, 34)], np.array([4, 3, 2.2, 1]) * 1.3, ("c_rim", "c_leg", "c_rim"), n=26)
-    for k in range(10):
-        q2 = hp(60 + (k % 3) * 8, (k * 7) % 25 - 12, -16)
-        s.bar(q2, q2 - (0, 0, 8 + (k * 11) % 26), 1.5, "g_acid", r2=0.8)
-    s.you(436, 322, 104, legs="walk0")
-    return s, dict(view=(396, 505), px=3, sunc=(1.6, 1.36, 1.05), haze=("#d9a884", 0.12, 50))
+                e = Q[i] + A @ (t0 * sd * S[i] * 0.72)
+                s.bar(e, e + A @ (-v * 15 + (4, 0, 0)), 3.6, "g_bone", r2=0.9)
+    debris(s, np.array((318, 440, 24.0)), 46, 130, 60, ("ter_sand", "w_sand2", "ter_dirt"), 9, (2, 7))
+    s.you(you[0], you[1], 118, legs="walk0")
+    return s, dict(view=(392, 545), sunc=(1.7, 1.45, 1.1), haze=("#e2c79a", 0.1, 60))
+
+
+mat("w_shell", "#8a4529")
+mat("w_shell2", "#7d3d25")
+mat("w_rim", "#4d2a1e")
+mat("w_under", "#a8946f")
+mat("w_sand2", "#cdb486")
 
 
 # ------------------------------------------------------------ volcano crab
@@ -894,148 +922,255 @@ def smoke(s, p, n, rise, spread, seed, m=("smoke", "smoke_dark", "soot"), lean=(
             s.blob(q - (0, 0, r * 0.7), r * 0.55, ("fire_deep", "fire_orange", "fire_red"), rough=2)
 
 
+def basalt(s, c, R, hgt, cell, falls, seed, crater_r=22):
+    """A cone built of standing basalt columns, stepped like organ pipes, with
+    molten rock dropping from step to step down the given bearings."""
+    nx, ny = s.g.shape[:2]
+    x0, x1, y0, y1 = int(c[0] - R - 6), int(c[0] + R + 6), int(c[1] - R - 6), int(c[1] + R + 6)
+    X, Y = np.mgrid[x0:x1, y0:y1] + 0.5
+    pts = []
+    for i in range(-20, 21):
+        for j in range(-20, 21):
+            pts.append((c[0] + (i + 0.5 * (j % 2)) * cell, c[1] + j * cell * 0.866))
+    pts = np.array([q for q in pts if math.hypot(q[0] - c[0], q[1] - c[1]) < R])
+    D = np.stack([(X - q[0]) ** 2 + (Y - q[1]) ** 2 for q in pts])
+    k = np.argmin(D, axis=0)
+    D2 = np.sqrt(np.partition(D, 1, axis=0)[:2])
+    gap = (D2[1] - D2[0]) < 1.5
+    rng = np.random.default_rng(seed)
+    for n, q in enumerate(pts):
+        dx, dy = q[0] - c[0], q[1] - c[1]
+        r = math.hypot(dx, dy)
+        h = hgt * max(0.06, 1 - r / R) ** 0.92 + rng.random() * 9
+        a = math.atan2(dy, dx)
+        hot = r > crater_r * 0.8 and any(abs(math.remainder(a - f - 0.25 * math.sin(r * 0.05), math.tau)) * r < cell * 0.62 for f in falls)
+        if r < crater_r:
+            h = hgt * 0.66
+        m = (k == n) & (np.hypot(X - q[0], Y - q[1]) < cell * 0.86)
+        z0 = int(c[2] - 24)
+        z1 = int(c[2] + h - (5 if hot else 0))
+        tone = ("v_shell", "v_shell3", "v_shell2")[n % 3]
+        for mm, a1, b1, mt in ((m, z0, z1, "v_shell2"), (m & ~gap, z0, z1, tone), (m & ~gap, z1, z1 + 2, "v_rim" if not hot else "l_mid"), (m & gap, z0, z1 - 3, "v_dark")):
+            if hot or r < crater_r:
+                mt = {"v_dark": "l_deep"}.get(mt, "l_mid") if r >= crater_r else "l_hot"
+            i, j = np.nonzero(mm)
+            for z in range(a1, b1):
+                s.g[i + x0, j + y0, z] = M[mt]
+        if hot:                                                    # brighter down the middle of each fall
+            i, j = np.nonzero(m & (np.hypot(X - q[0], Y - q[1]) < cell * 0.26))
+            s.g[i + x0, j + y0, z0:z1 + 2] = M["l_hot"]
+        if m.any() and not hot and r >= crater_r and r < crater_r + cell:
+            i, j = np.nonzero(m & ~gap)
+            s.g[i + x0, j + y0, z1 + 2:z1 + 9 + int(rng.random() * 9)] = M["v_shell3"]
+
+
+SHL, CRM = ("v_shell", "v_shell3", "v_shell2"), ("v_red", "v_red3", "v_red2")
+
+
+def crab_limb(s, a, b, r, up=(0, 0, 1), spikes=3, m=CRM):
+    """One armoured length: a clean spindle with a dark plate along the top."""
+    a, b = np.asarray(a, float), np.asarray(b, float)
+    d = b - a
+    L = np.linalg.norm(d)
+    A = aim(d, up)
+    c = (a + b) / 2
+    s.blob(c, (L / 2 + r * 0.35, r, r * 1.12), m, A, pw=2.8, sc=20)
+    s.blob(c + A @ np.array((0, 0, r * 0.34)), (L / 2 - 1, r * 0.86, r * 0.98), SHL, A, pw=2.8, sc=20, cut=(-9, 9, -9, 9, 0.12, 9))
+    for k in range(spikes):
+        q = c + A @ np.array((L * (-0.28 + 0.56 * k / max(1, spikes - 1)), 0, r * 1.15))
+        s.bar(q, q + A @ np.array((r * 0.35, 0, r * 0.95)), r * 0.4, "v_shell3", r2=0.9)
+    return A
+
+
+def crab_claw(s, p, ang, k, gape, flip):
+    """A claw seen flat on: ang turns it on the picture, flip which side the
+    thumb is."""
+    ax, uy, n = np.array((1.0, 0, 0)), np.array((0, 0.743, 0.669)), np.array((0, -0.669, 0.743))
+    a = math.radians(ang)
+    U = ax * math.cos(a) + uy * math.sin(a)
+    V = (-ax * math.sin(a) + uy * math.cos(a)) * flip
+    B = np.column_stack([U, V, n])
+    g = lambda x, y, z=0.0: p + B @ (np.array((x, y, z), float) * k)  # noqa: E731
+    s.blob(g(-4, 0), 19 * k, SHL)                                    # wrist, a glow in the joint
+    s.blob(g(0, 0), np.array((4, 21, 20)) * k, "l_mid", B)
+    s.blob(g(-9, 0), np.array((3, 20, 19)) * k, "v_shell3", B)
+    s.blob(g(44, 0), np.array((47, 38, 24)) * k, CRM, B, pw=2.5, sc=22)
+    # fixed finger
+    F = [g(70, -16), g(104, -30), g(138, -26), g(162, -4)]
+    s.tube(F, np.array((25, 20, 13, 2)) * k, CRM, n=34, sc=22)
+    # thumb, hinged and thrown open
+    c, sn = math.cos(gape), math.sin(gape)
+    h = lambda x, y, z=0.0: g(72 + x * c - y * sn, 20 + x * sn + y * c, z)  # noqa: E731
+    T = [h(0, 0), h(32, 9), h(64, 5), h(88, -14)]
+    s.tube(T, np.array((19, 16, 10, 2)) * k, CRM, n=30, sc=22)
+    for J, r, lo, side in ((F, (25, 20, 13, 2), 22, 1), (T, (19, 16, 10, 2), 19, -1)):      # ivory tips, saw teeth inside
+        P, R = smooth(J, np.array(r) * k, 34)
+        s.tube(P[lo + 3:], R[lo + 3:] + 0.8, "v_tip", n=26)
+        for i in range(8, lo + 3, 4):
+            d = P[i + 1] - P[i - 1]
+            w = np.cross(n, d / np.linalg.norm(d)) * flip * side
+            s.bar(P[i] + w * R[i] * 0.75, P[i] + w * (R[i] + 9 * k), 5 * k, "v_tip", r2=1)
+        for i in range(4, lo + 2, 5):                               # and spikes out
+            d = P[i + 1] - P[i - 1]
+            w = -np.cross(n, d / np.linalg.norm(d)) * flip * side
+            s.bar(P[i] + w * R[i] * 0.8, P[i] + w * (R[i] + 10 * k), 5 * k, "v_shell3", r2=1)
+    # the dark shield over the palm, seams alight
+    s.blob(g(38, 0, 7), np.array((39, 31, 20)) * k, "l_deep", B, pw=2.8)
+    s.blob(g(38, 0, 8), np.array((36.5, 28.5, 21)) * k, SHL, B, pw=2.8, sc=22)
+    for x in (22, 48):
+        s.bar(g(x, -27, 26), g(x + 5, 27, 26), 1.8 * k, "l_mid", mode=2)
+        s.bar(g(x, -27, 22), g(x + 5, 27, 22), 1.8 * k, "l_mid", mode=2)
+    s.blob(g(72, 19, 12), np.array((11, 11, 13)) * k, "v_shell3", B, pw=2.4)
+    s.blob(g(72, 19, 22), np.array((4.5, 4.5, 4)) * k, "l_deep", B)
+
+
 def scene_crab(up):
     nx, ny = 800, 960
     s = Scene(nx, ny, 330)
     z = 22
     X, Y = np.mgrid[0:nx, 0:ny]
-    edge = 330 + 40 * (noise2(nx, ny, 60, 71) - 0.5) + 26 * np.sin(X / 70.0)
-    land = (Y < edge - 20) | (Y > 830 + 40 * noise2(nx, ny, 50, 73)) | (X < 60 + 60 * noise2(nx, ny, 50, 74)) | (X > 720 + 60 * noise2(nx, ny, 50, 75))
-    H = np.where(land, z + 5 + noise2(nx, ny, 40, 76) * 12 + noise2(nx, ny, 9, 77) * 4, z)
-    s.ground(H, ("ter_basalt", "ter_scorch", "rock3", "ter_basalt"), "ter_scorch", sc=24)
-    lava(s, ~land, z)
+    edge = 300 + 40 * (noise2(nx, ny, 60, 71) - 0.5) + 22 * np.sin(X / 70.0)
+    land = (Y < edge) | (Y > 850 + 40 * noise2(nx, ny, 50, 73))
+    H = np.where(land, z + 5 + noise2(nx, ny, 50, 76) * 12 + noise2(nx, ny, 12, 77) * 2, z)
+    s.ground(H, ("ter_basalt", "a_ash", "ter_basalt"), "ter_scorch", sc=60)
+    # a dark crust in big plates, the melt only in the cracks between
+    rng = np.random.default_rng(12)
+    pts = rng.random((150, 2)) * (nx, ny)
+    wob = noise2(nx, ny, 26, 81) * 26, noise2(nx, ny, 26, 82) * 26
+    D = np.stack([np.hypot(X + wob[0] - a, Y + wob[1] - b).astype(np.float32) for a, b in pts])
+    P2 = np.partition(D, 1, axis=0)[:2]
+    e = P2[1] - P2[0] + (noise2(nx, ny, 9, 83) - 0.5) * 5
+    near = np.clip(1 - np.hypot((X - 392) / 200.0, (Y - 500) / 170.0), 0, 1) * 5
+    T = np.full((nx, ny), M["l_crust2"], np.uint16)
+    T[e < 15] = M["l_crust"]
+    T[e < 7.5 + near] = M["l_deep"]
+    T[e < 4 + near * 0.6] = M["l_mid"]
+    T[e < 1.6 + near * 0.3] = M["l_hot"]
+    mask = ~land
+    s.g[mask, z - 3:] = 0
+    crust = mask & (e >= 7.5 + near)
+    s.g[mask, z - 4] = T[mask]
+    for q in (3, 2):
+        s.g[crust, z - q] = T[crust]
+    s.H[mask] = z - 3
     c = (392, 520)
-    you = (478, 238) if up else (430, 278)
-    clear = lambda x, y: land[int(x), int(y)] and math.hypot(x - you[0], y - you[1]) > 48  # noqa: E731
-    scatter(s, ["vx_fl_c_cinder", "vx_fl_c_cinder_v2", "vx_fl_c_chips", "vx_fl_shards"], 200, 78, clear)
-    scatter(s, ["vx_ter_boulder_0_ash", "vx_ter_boulder_1_ash", "vx_fl_ember", "vx_fl_dead"], 44, 79, clear)
-    SH, RD = ("v_shell", "v_shell3", "v_shell2"), ("v_red", "v_red3", "v_red2")
-    lift = 62 if up else -44
-    yaw = -76
-    f = Frame((c[0], c[1], z), yaw, 6 if up else 0)
+    you = (450, 226) if up else (430, 250)
+    clear = lambda x, y: land[int(x), int(y)] and math.hypot(x - you[0], y - you[1]) > 60  # noqa: E731
+    scatter(s, ["vx_fl_c_cinder", "vx_fl_c_cinder_v2"], 90, 78, clear)
+    scatter(s, ["vx_ter_boulder_0_ash", "vx_ter_boulder_1_ash", "vx_fl_dead"], 26, 79, clear)
+    yaw = -90
+    lift = 74 if up else -30
+    f = Frame((c[0], c[1], z), yaw, 9 if up else 0)
     if up:
-        for i, (x, y) in enumerate(((40, 104), (2, 122), (-40, 118), (-78, 92))):          # legs wading
+        for i, (x, y, kx, ky, fx, fy) in enumerate(((34, 88, 62, 168, 88, 214), (-8, 96, -4, 184, -2, 240), (-50, 86, -74, 164, -104, 214))):      # three a side, fanned
             for sd in (-1, 1):
-                a, k1 = f.p(x * 0.8, sd * y * 0.7, lift - 6), f.p(x * 1.15 + 6, sd * (y + 62), lift + 46 + (i % 2) * 8)
-                k2, e = f.p(x * 1.3 + 8, sd * (y + 104), lift - 4), f.p(x * 1.4 + 8, sd * (y + 112), -lift * 0 - 8)
-                s.tube([a, k1], [20, 17], SH, n=10, rough=2)
-                s.tube([k1, k2, e], [16, 13, 5], RD, n=14, rough=2)
-                s.blob(k1, 19, ("v_shell3", "v_shell", "v_red2"), rough=3)
-                s.blob(k1 + (0, 0, -3), (20, 20, 4), "l_mid")
-                for t in (0.3, 0.65):
-                    q = a * (1 - t) + k1 * t
-                    s.bar(q + (0, 0, 13), q + (0, 0, 29), 6, SH, r2=1.4)
-                s.blob((e[0], e[1], z - 2), (26, 24, 3), ("l_hot", "l_mid", "l_hot"))
-                s.light((e[0], e[1], z + 16), 80, "#ff7a1c", 1.0)
-    # carapace: a slab of cooled rock, glowing where its plates meet
-    s.blob(f.p(0, 0, lift), (104, 128, 38), RD, f, pw=2.6, rough=3, sc=9)
-    s.blob(f.p(2, 0, lift + 2), (102, 126, 34), ("l_mid", "l_hot", "l_deep"), f, pw=2.6, cut=(-9, 9, -9, 9, 0.1, 9))
-    n = 13
-    for k in range(n):
-        a = (k / n) * math.tau + 0.2
-        p = f.p(78 * math.cos(a), 100 * math.sin(a), lift + 18)
-        out = f.d(math.cos(a), math.sin(a) * 0.9, -0.55)
-        s.blob(p, (30, 24, 13), SH, aim(out), pw=3.4, rough=3, sc=8)
-        s.bar(p + out * 22, p + out * 44 + (0, 0, 12), 9, SH, r2=2, rough=1)
-    # the volcano on its back
-    b = f.p(-14, 0, lift + 26)
-    hgt = 104
-    for k in range(26):
-        t = k / 25
-        s.blob(b + (0, 0, hgt * t), (86 - 60 * t ** 0.8, 90 - 63 * t ** 0.8, 9), SH, rough=7, sc=8)
-    rng = np.random.default_rng(4)
-    for k in range(11):                                             # buttresses down its sides
-        a = k * math.tau / 11 + rng.random() * 0.3
-        v = np.array((math.cos(a), math.sin(a), 0))
-        s.tube([b + v * 28 + (0, 0, hgt - 6), b + v * 54 + (0, 0, hgt * 0.42), b + v * 88 + (0, 0, 0)], [8, 12, 14], ("v_shell3", "v_shell", "v_red2"), n=14, rough=4)
-    top = b + (0, 0, hgt)
-    s.blob(top + (0, 0, 3), (21, 21, 14), ("l_hot", "l_hot", "l_mid"))
-    for k in range(12):
-        a = k * math.tau / 12
-        s.blob(top + (math.cos(a) * 25, math.sin(a) * 25, 2 + (k * 5) % 7), (9, 9, 10), SH, rough=3)
-    s.light(top + (0, -6, 40), 150, "#ff8a2a", 2.4)
-    for k, a in enumerate((-1.9, -1.15, -2.7, -0.2)):                # what runs down it
-        v = np.array((math.cos(a), math.sin(a), 0))
-        w = np.array((-v[1], v[0], 0))
-        P = []
-        for u in np.linspace(12, 96, 52):
-            q = top + v * u + w * 7 * math.sin(u * 0.09 + k * 2)
-            P.append(np.array((q[0], q[1], min(top_of(s, q[0], q[1]), top[2] + 12))))
-        for wd, m in ((9, ("l_deep", "l_deep", "l_crust")), (6, ("l_mid", "l_deep", "l_mid")), (3, ("l_hot", "l_mid", "l_hot"))):
-            for i, q in enumerate(P):
-                s.blob(q, (wd * (0.7 + i / 90), wd * (0.7 + i / 90), 2.4 + (9 - wd) * 0.18), m, rough=1.6, sc=3)
-        s.light(P[30] + v * 14 + (0, 0, 16), 80, "#ff7a1c", 1.3)
+                a, k1, e1 = f.p(x, sd * y, lift - 4), f.p(kx, sd * ky, lift + 54), f.p(fx, sd * fy, 0)
+                e1[2] = z - 8
+                s.blob(a + (k1 - a) * 0.12, 17, "l_mid")
+                crab_limb(s, a + (k1 - a) * 0.12, k1, 17)
+                s.blob(k1, 14, CRM)
+                s.blob(k1, (15.5, 5, 15.5), "l_mid", aim(e1 - k1 + (0, 0, 60)))
+                s.blob(k1 + (0, 0, 7), (17, 17, 10), SHL, pw=2.6)
+                s.bar(k1 + (0, 0, 14), k1 + (sd * 8, 0, 34), 6, "v_shell3", r2=1)
+                m = k1 * 0.62 + e1 * 0.38 + np.array((0, 0, 10.0))
+                crab_limb(s, k1 + (m - k1) * 0.1, m, 14, up=(e1 - c + (0,) if False else np.array((sd * 1.0, 0, 0.6))), spikes=2)
+                s.tube([m, m * 0.5 + e1 * 0.5 + (sd * 3, 0, 4), e1], [12, 8, 2.4], CRM, n=16, sc=20)
+                s.tube([m * 0.3 + e1 * 0.7 + (sd * 1, 0, 2), e1], [5.6, 2.6], "v_dark", n=8)
+                s.blob((e1[0], e1[1], z - 3), (15, 12, 1.6), "l_mid")
+                s.blob((e1[0], e1[1], z - 3), (10, 8, 2), "l_hot")
+                s.light((e1[0], e1[1], z + 14), 60, "#ff7a1c", 0.8)
+    # the shell: one broad smooth shield, seams alight, a crown of spikes
+    R = np.array((92.0, 124, 40))
+    if up:
+        s.blob(f.p(0, 0, lift - 6), R * (0.94, 0.94, 0.7), CRM, f, pw=2.5, sc=20)
+    s.blob(f.p(0, 0, lift), R, SHL, f, pw=2.5, sc=26, cut=(-9, 9, -9, 9, 0.0, 9))
+    s.blob(f.p(0, 0, lift), R * (1.03, 1.025, 0.12), "v_rim", f, pw=2.5)
+    zs = lambda x, y: R[2] * max(0.0, 1 - abs(x / R[0]) ** 2.5 - abs(y / R[1]) ** 2.5) ** 0.4  # noqa: E731
+    for k in range(14):
+        a = (k + 0.5) * math.tau / 14
+        q = [f.p(R[0] * u * math.cos(a), R[1] * u * math.sin(a), lift + zs(R[0] * u * math.cos(a), R[1] * u * math.sin(a))) for u in np.linspace(0.5, 0.97, 12)]
+        for a1, b1 in zip(q, q[1:]):
+            s.bar(a1, b1, 2.3, "l_mid", mode=2)
+    for k in range(22):
+        a = (k + 0.5) * math.tau / 22
+        ca, sa = math.cos(a), math.sin(a)
+        big = 1.35 if ca > 0.55 else 1.0
+        p = f.p(R[0] * 0.98 * ca, R[1] * 0.98 * sa, lift + 2)
+        v = f.d(ca, sa, 0.18)
+        s.bar(p, p + v * 21 * big, 7.6, "v_shell3", r2=1)
+        s.bar(p + v * 12 * big, p + v * 21 * big, 3.9, "v_tip", r2=1)
+    b = f.p(-10, 0, lift + 26)
+    basalt(s, b, 86, 150, 15.5, (-1.95, -1.15, -2.75, -0.3), 5)
+    top = b + (0, 0, 122)
+    s.light(top + (0, -8, 26), 130, "#ff8a2a", 1.8)
     if not up:
-        smoke(s, top + (0, 0, 14), 13, 90, 12, 6, ("smoke", "vapour2", "smoke"))
-        for sd in (-1, 1):                                          # two stalks out of the lava, watching
-            q = f.p(118, sd * 27, 0)
-            s.tube([q - (0, 0, 8), q + (0, 0, 22)], [6, 5], RD, n=8)
-            s.blob(q + (0, 0, 28), (9, 9, 9), SH, rough=1)
-            eye(s, q + (1, -6, 31), 5.4, "l_hot", "#ffcf4a", 40, 1)
-            s.blob((q[0], q[1], z - 2), (11, 9, 2.5), "l_mid")
-        for k in range(20):
-            a = k * math.tau / 20
-            s.blob((c[0] + math.cos(a) * 98, c[1] + 6 + math.sin(a) * 98, z - 2), (11, 9, 3), ("l_mid", "l_deep", "l_hot"), rough=2)
-        for x, y in ((250, 420), (540, 430), (380, 380), (620, 560), (170, 560)):
-            s.light((x, y, z + 24), 150, "#ff7a1c", 0.9)
-        s.you(you[0], you[1], 110)
-        return s, dict(view=(410, 478), sunc=(0.95, 0.84, 0.8), amb=(0.3, 0.28, 0.38), fill=(0.3, 0.26, 0.28), haze=("#5a3a34", 0.12, 60), bloom=0.4)
-    smoke(s, top + (0, 0, 22), 26, 96, 30, 6, lean=(0.9, 0.8))
-    # face: mouth plates, stalked eyes
+        smoke(s, top + (0, 0, 4), 12, 80, 11, 6, ("a_smoke", "a_smoke2", "a_smoke"))
+        for sd in (-1, 1):                                          # two slits just clear of the melt
+            q = f.p(112, sd * 24, 0)
+            s.tube([q - (0, 0, 8), q + (0, 0, 10)], [9, 9], SHL, n=8)
+            s.blob(q + (0, 0, 14), (11, 10, 9), SHL)
+            A = Frame((0, 0, 0), 0, 0, 0)
+            s.blob(q + (sd * -1, -9, 16), (6, 3, 2.6), "l_hot", A)
+            s.light(q + (0, -16, 18), 40, "#ffcf4a", 1.0)
+        for x, y in ((250, 420), (540, 430), (380, 360), (620, 560), (170, 560)):
+            s.light((x, y, z + 24), 140, "#ff7a1c", 0.6)
+        s.you(you[0], you[1], 96)
+        return s, dict(view=(400, 462), sunc=(1.5, 1.3, 1.2), amb=(0.34, 0.34, 0.44), fill=(0.34, 0.31, 0.34), haze=("#5a3a34", 0.08, 60), bloom=0.35)
+    smoke(s, top + (0, 0, 14), 20, 78, 24, 6, ("a_smoke", "a_smoke2", "a_smoke"), lean=(0.75, 1.0))
+    # face: under the lip of the shell, a furnace behind plated jaws
+    s.blob(f.p(84, 0, lift - 10), (24, 44, 22), CRM, f, pw=2.6, sc=20)
+    s.blob(f.p(104, 0, lift - 14), (8, 24, 13), "l_hot", f, pw=2.6)
+    s.light(f.p(126, 0, lift - 14), 80, "#ff7a1c", 1.6)
     for sd in (-1, 1):
-        s.tube([f.p(88, sd * 24, lift + 20), f.p(112, sd * 30, lift + 48), f.p(124, sd * 32, lift + 60)], [9, 7, 7], RD, n=10, rough=1)
-        s.blob(f.p(127, sd * 32, lift + 66), 13, SH, rough=1.5)
-        eye(s, f.p(135, sd * 33, lift + 70), 8.4, "l_hot", "#ffcf4a", 80, 1.4)
-        s.blob(f.p(141.5, sd * 33.5, lift + 72), (3, 3, 7), "umbra_black", f)
-        for k in range(3):
-            s.tube([f.p(94, sd * (10 + k * 11), lift - 2), f.p(118, sd * (12 + k * 12), lift - 10 - k * 2), f.p(124, sd * (5 + k * 8), lift - 32)], [9, 8, 3], RD, n=9, rough=1)
-    s.blob(f.p(98, 0, lift - 14), (15, 32, 15), ("l_hot", "l_mid", "l_hot"), f)
-    s.light(f.p(130, 0, lift - 14), 90, "#ff7a1c", 1.6)
-    # claws: one high and open, one brought down in front of you
-
-    def claw(w, e, d, upv, open_, big):
-        a = f.p(66, 96 * (1 if e[0] < c[0] else -1) * -1, lift + 4)
-        s.tube([a, (a + w) / 2 + (0, 0, 22), w], [24, 26, 24], SH, n=16, rough=3)
-        s.blob((a + w) / 2 + (0, 0, 22), 29, RD, rough=3)
-        A = aim(d, upv)
-        g = lambda x, y, zz: w + A @ (np.array((x, y, zz), float) * big)  # noqa: E731
-        s.blob(g(0, 0, 0), 25 * big, "l_mid")
-        s.blob(g(44, 0, 0), (50 * big, 36 * big, 27 * big), RD, A, pw=2.5, rough=4, sc=9)
-        s.blob(g(30, 0, 13), (34 * big, 26 * big, 20 * big), SH, A, pw=2.8, rough=4, sc=8)
-        s.tube([g(78, 20, 0), g(112, 30, 0), g(142, 20, 0), g(156, 2, 0)], [q * big for q in (21, 18, 11, 3)], SH, n=18, rough=2)
-        B = lambda x, y, zz: g(76 + x * math.cos(open_) + y * math.sin(open_), -18 - x * math.sin(open_) + y * math.cos(open_), zz)  # noqa: E731
-        s.tube([B(0, 0, 0), B(34, -10, 0), B(62, -2, 0), B(76, 12, 0)], [q * big for q in (19, 15, 9, 3)], ("v_red3", "v_red", "v_shell3"), n=16, rough=2)
-        s.blob(g(76, -2, 0), (13 * big, 13 * big, 12 * big), ("l_hot", "l_mid", "l_hot"), A)
-        for k in range(5):
-            s.bar(g(94 + k * 11, 20 - k * 1.4, 4), g(95 + k * 11, 5 - k * 0.6, 4), 5.4 * big, BONE, r2=1.6)
-            s.bar(B(14 + k * 11, 2, 4), B(15 + k * 11, 14, 4), 4.6 * big, BONE, r2=1.5)
-        for k in range(4):
-            q = g(12 + k * 22, 0, 26)
-            s.bar(q, q + A @ np.array((-6, 0, 17)) * big, 8 * big, SH, r2=2)
-        s.light(g(84, 0, 34), 80, "#ff7a1c", 1.4)
-    claw(np.array((300.0, 380, 100)), (0, 0), (-0.72, -0.52, -0.46), (0, -0.669, 0.743), 0.55, 1.12)
-    claw(np.array((590.0, 402, 128)), (900, 0), (-0.22, -0.73, -0.66), (0, -0.669, 0.743), 0.5, 1.12)
-    # bombs, each with a tail of fire, and where they land
-    for i, (x, y, h, dx, dy) in enumerate(((300, 330, 150, -0.3, -0.5), (610, 420, 210, 0.7, -0.2), (190, 540, 230, -0.8, 0.2), (520, 330, 176, 0.35, -0.6), (398, 300, 78, -0.1, -0.7), (640, 250, 90, 0.5, -0.6))):
+        s.tube([f.p(98, sd * 27, lift - 2), f.p(114, sd * 22, lift - 14), f.p(114, sd * 9, lift - 34)], [11, 10, 3], SHL, n=14, sc=20)
+        s.tube([f.p(94, sd * 40, lift - 4), f.p(112, sd * 37, lift - 20), f.p(110, sd * 23, lift - 42)], [11, 9, 2.4], CRM, n=14, sc=20)
+        # eyes: slits under horned hoods, tilted in, angry
+        s.blob(f.p(100, sd * 27, lift + 15), (15, 17, 12), SHL, f, pw=2.6)
+        A = np.column_stack([(1, 0, 0), (0, 0.743, 0.669), (0, -0.669, 0.743)])
+        w = math.radians(-24 * -sd)
+        A = A @ np.array(((math.cos(w), -math.sin(w), 0), (math.sin(w), math.cos(w), 0), (0, 0, 1)))
+        e0 = f.p(112, sd * 27, lift + 17)
+        s.blob(e0, (14, 7.5, 5), "v_dark", A)
+        s.blob(e0 + A @ np.array((0, 0, 3)), (10.5, 3.7, 4), "l_hot", A)
+        s.light(e0 + (0, -14, 8), 46, "#ffcf4a", 1.1)
+        s.tube([f.p(104, sd * 18, lift + 25), f.p(112, sd * 38, lift + 34), f.p(110, sd * 54, lift + 50)], [8, 7, 1.2], SHL, n=12)
+        s.bar(f.p(111, sd * 48, lift + 44), f.p(110, sd * 54, lift + 50), 3.6, "v_tip", r2=1)
+    # arms: the left claw high and open, the right one coming down on you
+    for hip, el, w, ang, k, gp, fl in ((f.p(62, -84, lift), np.array((214.0, 418, 104)), np.array((206.0, 384, 150)), 100, 1.12, 0.6, -1),
+                                       (f.p(62, 84, lift), np.array((560.0, 424, 148)), np.array((584.0, 392, 160)), -108, 1.22, 0.66, -1)):
+        s.blob(hip, 19, "l_mid")
+        crab_limb(s, hip + (el - hip) * 0.08, el, 20)
+        s.blob(el, 17, SHL)
+        s.blob(el, (5, 19, 19), "l_mid", aim(w - hip))
+        crab_limb(s, el + (w - el) * 0.05, w, 18, spikes=2)
+        crab_claw(s, w, ang, k, gp, fl)
+    # bombs: few, clean, each with its tail; one just landed
+    for x, y, h, dx, dy in ((292, 330, 128, -0.35, -0.45), (640, 560, 214, 0.7, 0.1), (150, 640, 200, -0.75, 0.3)):
         p = np.array((x, y, h), float)
-        for k in range(9):
-            q = p - np.array((dx, dy, -1.0)) * k * 8 * (1 if h < 190 else 0.8)
-            s.blob(q, 9.5 - k * 0.9, (("fire_yellow", "fire_orange", "fire_yellow"), ("fire_orange", "fire_deep", "fire_orange"), ("fire_red", "smoke_dark", "fire_dark"))[k // 3], rough=2.4, mode=1)
-        s.blob(p, 10, ("v_shell2", "l_mid", "v_shell2"), rough=3, sc=4)
-        s.light(p, 90, "#ff8a2a", 1.3)
-    for x, y in ((330, 262), (590, 230)):
-        g0 = np.array((x, y, s.at(x, y)), float)
-        crater(s, g0, 14, 22, 7, ("ter_scorch", "l_crust", "ter_basalt"), x, 14)
-        s.blob(g0, (16, 14, 4), ("l_hot", "l_mid", "l_hot"))
-        debris(s, g0 + (0, 0, 8), 24, 26, 46, ("l_mid", "ter_scorch", "l_hot"), x, (1.4, 4))
-        s.light(g0 + (0, 0, 20), 90, "#ff7a1c", 2)
-    for x, y in ((250, 420), (420, 372), (640, 580), (150, 600), (400, 700), (600, 700)):
-        s.light((x, y, z + 24), 150, "#ff7a1c", 0.8)
-    s.you(you[0], you[1], 96, legs="walk1")
-    return s, dict(view=(404, 560), sunc=(1.4, 1.18, 1.05), amb=(0.34, 0.32, 0.42), fill=(0.32, 0.28, 0.3), haze=("#5a3a34", 0.12, 60), bloom=0.4)
+        for k in range(8, 0, -1):
+            q = p - np.array((dx, dy, -1.0)) * k * 8
+            s.blob(q, 10.5 - k * 1.1, ("fire_yellow", "fire_yellow", "fire_orange", "fire_orange", "fire_deep", "fire_deep", "fire_red", "fire_red", "fire_red")[k], mode=1)
+        s.blob(p, 11, "v_shell2", pw=2.6)
+        s.blob(p + (0, -3, 3), 9, "l_mid", pw=2.6)
+        s.light(p, 80, "#ff8a2a", 1.0)
+    g0 = np.array((300.0, 214, s.at(300, 214)))
+    crater(s, g0, 17, 24, 7, ("ter_scorch", "ter_basalt", "ter_scorch"), 3, 14)
+    s.blob(g0, (18, 15, 3.4), "l_mid")
+    s.blob(g0, (11, 9, 4), "l_hot")
+    debris(s, g0 + (0, 0, 8), 14, 26, 40, ("l_mid", "ter_scorch"), 8, (1.8, 4))
+    s.light(g0 + (0, 0, 20), 80, "#ff7a1c", 1.6)
+    for x, y in ((250, 400), (420, 356), (640, 580), (150, 600)):
+        s.light((x, y, z + 24), 140, "#ff7a1c", 0.6)
+    s.you(you[0], you[1], 66, legs="walk1")
+    return s, dict(view=(392, 545), sunc=(1.6, 1.4, 1.3), amb=(0.36, 0.36, 0.46), fill=(0.38, 0.34, 0.37), haze=("#5a3a34", 0.06, 60), bloom=0.35)
 
 
-SCENES = {"hillback": scene_hillback, "stilt": scene_stilt, "ray": scene_ray, "kraken": scene_kraken, "coil": scene_coil, "crab": scene_crab}
+mat("a_smoke", "#6a6468")
+mat("a_smoke2", "#7c767a")
+mat("a_ash", "#565453")
+
+
+SCENES = {"hillback": scene_hillback, "stilt": scene_stilt, "ray": scene_ray, "kraken": scene_kraken, "worm": scene_worm, "crab": scene_crab}
 
 if __name__ == "__main__":
     out = sys.argv[1]
