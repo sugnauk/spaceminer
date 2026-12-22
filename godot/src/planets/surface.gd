@@ -1217,6 +1217,7 @@ func _process(dt: float):
 	step_crew(dt)
 	acts.step(dt)
 	feel.step(dt)
+	tactics.step(dt)
 	Dropships.step(self, dt)
 	NightOps.step(self, dt)
 	for s in sparks:
