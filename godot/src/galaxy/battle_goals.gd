@@ -453,6 +453,8 @@ func draw_voxel(v):
 		var f := 1.0 - clampf(float(m.t) / TORP_T, 0.0, 1.0)
 		var p: Vector2 = (m.a as Vector2).lerp(s.p, f * f)
 		v.add_light(p, 8.0, 90.0, Color("#ffb35a"), 2.0)
+		if g.strikes.on():
+			g.strikes.torpedo(v, p, ((s.p as Vector2) - m.a).angle(), Color("#ff8a3a"))
 		g.part(p, Vector2.from_angle(rng.randf() * TAU) * 14.0, 0.5, Color("#ffb35a"), 3.4, 1)
 	if not g.battle.live(e):
 		return

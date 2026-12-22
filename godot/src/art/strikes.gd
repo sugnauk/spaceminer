@@ -204,6 +204,12 @@ func _rounds(v, t: float):
 		Energy.mid(v, nm, p, LIFT, a, float(R[2]), tint[key][1], TOP + kd)
 
 ## Your missiles and theirs: a rocket on its exhaust, smoke hanging behind.
+## A bomber's torpedo (galaxy/battle_goals.gd): a missile twice the size.
+func torpedo(v, p: Vector2, a: float, col: Color):
+	var back := Vector2.from_angle(a)
+	Energy.mid(v, "vx_fx_rocket", p, LIFT, a, 1.7, Energy.NONE, TOP + 10.0)
+	Energy.exhaust(v, p - back * 21.0, a, 1.7, float(g.time) + p.x * 0.01, v.energy(col), LIFT, TOP + 9.0)
+
 func _missiles(v, t: float, dt: float):
 	var pl = g.pilot
 	puff_t -= dt
@@ -498,6 +504,11 @@ func _around(v, t: float, dt: float):
 	var ship = g.ship
 	var me: Vector2 = g.S.player
 	if g.vworld.ship_shown():
+		if float(ship.door) > 0.05:
+			# the cargo door's lit sill while it takes ore in
+			var ax := Vector2.from_angle(float(g.S.facing))
+			for k in range(-2, 3):
+				_cube(v, me - ax * g.drawer.hull_half() * 0.6 + ax.orthogonal() * k * 2.5 * float(ship.door), SHIELD, true, 2, 0.9, ax.angle(), 9.0)
 		if ship.firing and float(ship.fire_time) < 0.4 or ship.charge_cd > 0.6:
 			var c := clampf(float(ship.fire_time) / 0.25, 0.0, 1.0)
 			for i in range(mini(6, maxi(1, int(ship.st.mounts)))):

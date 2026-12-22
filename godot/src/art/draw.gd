@@ -294,7 +294,7 @@ func draw_player_fx(pos: Vector2, ang: float):
 	var ship = g.ship
 	var half := hull_half()
 	# cargo door slides open while the tractor delivers ore
-	if float(ship.door) > 0.05:
+	if float(ship.door) > 0.05 and not g.strikes.on():
 		var back: Vector2 = pos + Vector2(-half * 0.6, 0).rotated(ang)
 		var open := float(ship.door) * 5.0
 		ci.draw_line(back + Vector2(0, -open).rotated(ang), back + Vector2(0, open).rotated(ang), Color(0.6, 0.9, 1.0, 0.8), 3.0)

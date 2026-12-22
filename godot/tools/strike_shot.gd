@@ -6,7 +6,7 @@ extends SceneTree
 ## mine:lance for one), break (a rock going), salvage, tractor, war (warship
 ## beams), fly (engines, wing, dash), hurt (battle damage), parts (sparks and
 ## a blast), around (scan pulse, charge, overheat, tow),
-## border, traffic (torches and cutters of the local crews).
+## border, torps (bombers' torpedoes), traffic (torches and cutters of the local crews).
 ## Saves `frames` (3) frames 0.12 s apart of each and prints the frame time.
 
 const KINDS := ["beam", "plasma", "lance", "pierce", "graviton", "chain"]
@@ -207,3 +207,10 @@ func stage(what: String, sub: String, k: int):
 					if w[0] != null:
 						g.S.player = w[0] + Vector2(-70, 60)
 						return
+		"torps":
+			if k == 1:
+				foe("frigate", me + Vector2(260, -40))
+			g.ship.door = 1.0
+			for s in g.S.worlds[int(g.S.current)].get("warships", []):
+				g.bgoals.torps = [{"a": me + Vector2(-260, 30), "to": int(s.id), "side": "vharr", "t": 1.3 - fmod(k * 0.06, 1.2)}]
+				g.bgoals.draw_voxel(g.vworld.layer)
