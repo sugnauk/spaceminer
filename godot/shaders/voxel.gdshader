@@ -180,21 +180,22 @@ int vox(sampler2D tex, ivec2 c, int z, ivec2 size) {
 // cape hangs now. Table: depth, side edges, split; ripple phase, ripple
 // width, the way down the screen; then for every z two texels: shift back at either edge, shift across
 // at either edge; source row, ripple height, reach to the row below.
-int cloth_vox(sampler2D tex, sampler2D tab, ivec2 c, int z, ivec2 size, int row, vec4 h0, vec4 h1) {
+int cloth_vox(sampler2D tex, ivec2 c, int z, ivec2 size, int row, vec4 h0, vec4 h1) {
 	if (z < 0 || z >= int(h0.x) || abs(c.x) > 128 || abs(c.y) > 128) return 0;
-	vec4 b = texelFetch(tab, ivec2(3 + z * 2, row), 0);
+	vec4 b = texelFetch(cloths, ivec2(3 + z * 2, row), 0);
 	if (b.x < 0.0) return 0;
-	vec4 a = texelFetch(tab, ivec2(2 + z * 2, row), 0);
+	vec4 a = texelFetch(cloths, ivec2(2 + z * 2, row), 0);
 	float y = float(c.y) + 0.5;
 	float t = clamp((y - h0.y) / max(h0.z - h0.y, 1.0), 0.0, 1.0);
 	if (h0.w > 0.5) t = step(0.5, t);
 	float dx = mix(a.x, a.y, t) + b.y * sin(y * h1.y + h1.x - b.x * 0.35);
 	int sy = c.y - int(floor(mix(a.z, a.w, t) + 0.5));
 	int s = int(b.x);
-	int m = vox(tex, ivec2(c.x - int(floor(dx + 0.5)), sy), s, size);
-	if (m == 0 && abs(b.z) > 1.5) {              // near level: fill in down to the next row
-		m = vox(tex, ivec2(c.x - int(floor(dx + b.z * 0.4 + 0.5)), sy), s, size);
-		if (m == 0) m = vox(tex, ivec2(c.x - int(floor(dx + b.z * 0.8 + 0.5)), sy), s, size);
+	if (sy < 0 || sy >= size.y) return 0;
+	int m = 0;
+	for (int i = 0; i < 3 && m == 0; i++) {      // flying out: fill in down to the next row
+		m = vox(tex, ivec2(c.x - int(floor(dx + b.z * 0.5 * float(i) + 0.5)), sy), s, size);
+		if (abs(b.z) < 0.6) break;
 	}
 	return m;
 }
@@ -353,7 +354,7 @@ void fragment() {
 				for (int zz = 0; zz < 4; zz++) {
 					int z = z0 - zz;
 					if (over || z < z1 || z < 0) break;
-					int m = cloth ? cloth_vox(TEXTURE, cloths, c, z, size, crow, c0, c1) : vox(TEXTURE, c, z, size);
+					int m = cloth ? cloth_vox(TEXTURE, c, z, size, crow, c0, c1) : vox(TEXTURE, c, z, size);
 					if (melt > 0.0 && m > 0 && hash(vec2(c) + float(z) * 7.31) < melt) m = 0;
 					if (cutting) {
 						bool ih = in_hole(c);
@@ -528,10 +529,10 @@ void fragment() {
 		float hu = hgt(TEXTURE, c + ivec2(0, -1), size), hd = hgt(TEXTURE, c + ivec2(0, 1), size);
 		if (cloth) {
 			int zt = int(hz + 0.01) - 1;
-			hl = cloth_vox(TEXTURE, cloths, c + ivec2(-1, 0), zt, size, crow, c0, c1) > 0 ? h : h - 1.0;
-			hr = cloth_vox(TEXTURE, cloths, c + ivec2(1, 0), zt, size, crow, c0, c1) > 0 ? h : h - 1.0;
-			hu = cloth_vox(TEXTURE, cloths, c + ivec2(0, -1), zt, size, crow, c0, c1) > 0 ? h : h - 1.0;
-			hd = cloth_vox(TEXTURE, cloths, c + ivec2(0, 1), zt, size, crow, c0, c1) > 0 ? h : h - 1.0;
+			hl = cloth_vox(TEXTURE, c + ivec2(-1, 0), zt, size, crow, c0, c1) > 0 ? h : h - 1.0;
+			hr = cloth_vox(TEXTURE, c + ivec2(1, 0), zt, size, crow, c0, c1) > 0 ? h : h - 1.0;
+			hu = cloth_vox(TEXTURE, c + ivec2(0, -1), zt, size, crow, c0, c1) > 0 ? h : h - 1.0;
+			hd = cloth_vox(TEXTURE, c + ivec2(0, 1), zt, size, crow, c0, c1) > 0 ? h : h - 1.0;
 		}
 		if (cutting) {
 			hl = hgt_cut(TEXTURE, c + ivec2(-1, 0), size, cutz); hr = hgt_cut(TEXTURE, c + ivec2(1, 0), size, cutz);

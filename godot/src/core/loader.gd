@@ -18,7 +18,7 @@ const VX_DIR := "res://assets/voxel/"
 const PLAN := ["vx_ship_", "vx_station", "vx_base_", "vx_crusher", "vx_refinery", "vx_drone_", "vx_unit_", "vx_struct_",
 	"vx_cargo", "vx_cs_", "vx_build_", "vx_hub_", "vx_link_", "vx_rust_", "vx_vharr_", "vx_concord_", "vx_war_",
 	"vx_ore_", "vx_wreck_", "vx_lm_", "vx_dec_", "vx_mega_", "vx_veh_"]
-const MODE_ART := {"station_interior": ["vx_int_", "vx_sh_", "vx_chr_", "vx_folk_", "vx_holo_", "vx_bot_", "vx_emote_"], "hangar": ["vx_int_", "vx_chr_", "vx_folk_", "vx_ship_", "vx_bot_", "vx_emote_"], "ship_aboard": ["vx_int_", "vx_chr_", "vx_folk_", "vx_ship_", "vx_bot_", "vx_emote_"]}
+const MODE_ART := {"station_interior": ["vx_int_", "vx_sh_", "vx_chr_", "vx_folk_", "vx_cloth_", "vx_bare_", "vx_holo_", "vx_bot_", "vx_emote_"], "hangar": ["vx_int_", "vx_chr_", "vx_folk_", "vx_cloth_", "vx_bare_", "vx_ship_", "vx_bot_", "vx_emote_"], "ship_aboard": ["vx_int_", "vx_chr_", "vx_folk_", "vx_cloth_", "vx_bare_", "vx_ship_", "vx_bot_", "vx_emote_"]}
 ## Rock images up to this size are cheap (about 2 ms) and are still built on
 ## the spot when a fragment appears; bigger ones always go through the loader.
 const SYNC_ROCK_N := 56

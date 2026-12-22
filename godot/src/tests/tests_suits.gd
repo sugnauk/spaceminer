@@ -12,10 +12,56 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_catalogue, test_classes, test_carry, test_pack, test_site_loot, test_body_box, test_robots, test_shop, test_creator, test_shop_dest, test_inventory_ui, test_slot_grid, test_inventory_screen, test_floor_drops, test_gait, test_folk, test_armoury_wall]
+	return [test_catalogue, test_classes, test_carry, test_pack, test_site_loot, test_body_box, test_robots, test_shop, test_creator, test_shop_dest, test_inventory_ui, test_slot_grid, test_inventory_screen, test_floor_drops, test_gait, test_cloth, test_folk, test_armoury_wall]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
+
+## Capes and coat tails (onfoot/cloth.gd): they trail as you run, swing back
+## and settle when you stop, never go through your back or legs, and stay flat
+## under a pack.
+func test_cloth():
+	var Cloth := preload("res://src/onfoot/cloth.gd")
+	var vx = preload("res://src/art/voxel.gd").new(null)
+	var bad: Array = []
+	for k in Suits.HANGING:
+		var kinds: Array = Cloth.pieces(k).map(func(c): return str(c.kind))
+		for part in Suits.HANGING[k]:
+			if not kinds.has(part):
+				bad.append("%s %s" % [k, part])
+			if part == "tails" and Cloth.bare(vx, "vx_chr_torso_" + k, k) == "vx_chr_torso_" + k:
+				bad.append(k + " bare")
+	ok(bad.is_empty(), "every cape and coat tail has its loose piece (run cloth.py) %s" % str(bad.slice(0, 4)))
+	var far := {}
+	var through := 0.0
+	var still := 0.0
+	for who in ["dread", "coat"]:
+		for hold in [99.0, 13.0]:
+			var own := {}
+			Cloth.clock = 100.0
+			var p := Vector2.ZERO
+			var most := 0.0
+			for i in range(240):
+				Cloth.clock += 1.0 / 60.0
+				var run := i < 90
+				if run:
+					p.x += 104.0 / 60.0
+				Cloth.wear(vx, own, who, p, 0.0, 1.0, Color(0, 0, 0, 1), 0.0, 0.0, Gait.pose(p.x, run), hold)
+				var h = own._cloth.hang[0]
+				var tip: Vector3 = h.pos[h.n]
+				var x := (tip.x - p.x) / Cloth.FINE - float(h.c.x)     # how far out from where it hangs at rest
+				through = maxf(through, x)
+				if i > 60 and run:
+					most = maxf(most, -x)
+				if i == 239:
+					still = maxf(still, absf(x))
+			far["%s %d" % [who, hold]] = most
+	Cloth.clock = -1.0
+	vx.free()
+	ok(far["dread 99"] > 8.0 and far["coat 99"] > 3.0, "a cape and coat tails trail behind a runner %s" % str(far))
+	ok(far["dread 13"] < far["dread 99"], "a pack holds the top of the cape down")
+	ok(through < 1.0, "they never swing through the body (%.1f)" % through)
+	ok(still < 1.5, "and hang still again a little after a stop (%.1f)" % still)
 
 func test_catalogue():
 	ok(Suits.SET_ORDER.size() == 24 and Suits.SETS.size() == 24, "24 suit sets")
