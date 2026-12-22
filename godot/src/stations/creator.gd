@@ -27,6 +27,7 @@ const MODES := {
 	"threads": {"title": "NEBULA THREADS", "sub": "Try anything on before you buy it.", "tab": "clothes", "col": "#d03a8a", "sells": ["clothes"]},
 	"armour": {"title": "SUIT CATALOGUE", "sub": "Whole sets, cores, legs and packs. Your core decides the pack you can carry. The helmet shop sells helmets.", "tab": "armour", "col": "#c8303a", "sells": ["armour"]},
 	"helmets": {"title": "HELMET CATALOGUE", "sub": "Every helmet we stock. Cores, legs, packs and whole sets are at the armour shop.", "tab": "armour", "col": "#c8303a", "sells": ["helmets"]},
+	"bench": {"title": "ARMOUR BENCH", "sub": "Raise any helmet, core or legs you own to Mk III. Put a piece on to work on it; its look never changes.", "tab": "armour", "col": "#c8303a", "sells": []},
 	"mirror": {"title": "WARDROBE", "sub": "Everything you own. Shops sell more.", "tab": "armour", "col": "#d03a8a", "sells": []},
 }
 const TABS := [["armour", "Armour"], ["clothes", "Clothes"], ["hair", "Hair"], ["face", "Face"], ["detail", "Details"], ["colours", "Colours"], ["saved", "Saved"]]
@@ -51,6 +52,7 @@ const COLOURS := {
 	"colours": [["torso_col", "Armour and clothes"], ["helmet_col", "Helmet and extras"], ["suit_col", "Flight suit"], ["hair_col", "Hair"], ["hair_col2", "Hair, second colour"], ["skin", "Skin"]],
 	"saved": [],
 }
+const UPGRADES := ["armour", "helmets", "bench"]      # where your armour can be raised a Mk
 const HEAD_TABS := ["hair", "face", "detail", "saved"]      # the view closes in on your face
 const CELL := 128              # sheet pixels a tile
 const HEAD_ROW := 1.6         # rows of heads stand this far apart, so long hair doesn't hang into the next tile
@@ -203,7 +205,7 @@ func options(sc: String) -> Array:
 		if not own and (not sells(kind) or bool(cat[k].get("rare", false)) or bool(cat[k].get("starter", false)) or (kind == "armour" and not cat[k].get("suit", false) and slot != "helmet")
 				or (kind == "armour" and slot == "torso" and Suits.LEGACY_TORSO.has(k))):
 			continue
-		var nm := str(cat[k].name)
+		var nm := str(p.info(slot, k).name)
 		if k == "" and slot != "hair":
 			nm = "Take off"
 		out.append({"slot": slot, "key": k, "name": nm, "item": {"kind": slot, "key": k}, "owned": own})
@@ -350,6 +352,7 @@ func rebuild():
 	if tab == "armour":
 		stats(stat_rows(), "WITH THIS ON" if not try_on.is_empty() else "WEARING")
 	_buy_bar()
+	_upgrade_bar()
 
 ## Armour in its categories (Suits.CATS): a button for each, then a heading and
 ## pictures per category. What belongs to none (take off, older pieces) leads.
@@ -417,6 +420,35 @@ func _buy_bar():
 	if lock == "" and float(g.S.credits) < price:
 		lock = "You have %s CR" % g.fmt(float(g.S.credits))
 	action("Buy and wear: %s CR" % g.fmt(price), buy, lock != "", lock)
+
+## What your core's perk does, and where armour can be raised a Mk, a button
+## for each piece you wear that can go higher.
+func _upgrade_bar():
+	if not sel.is_empty() or tab != "armour":
+		return
+	var p = g.personal
+	var kids: Array = []
+	var pk := Suits.perk_text(str(p.look().get("torso", "")))
+	if pk != "":
+		kids.append(para("Perk, from your core. %s." % pk, Style.WHITE))
+	for sl in Suits.SLOTS if UPGRADES.has(mode) else []:
+		var key := str(p.look().get(sl, ""))
+		var price: float = p.upgrade_price(sl, key)
+		if price <= 0.0:
+			continue
+		var to: Dictionary = Suits.piece(sl, key, p.mk_of(sl, key) + 1)
+		var short := float(g.S.credits) < price
+		var b: Button = g.ui.btn("%s: %s CR" % [str(to.name), g.fmt(price)], func(): upgrade(sl), short,
+			"You have %s CR" % g.fmt(float(g.S.credits)) if short else "It becomes: %s" % Suits.piece_text(sl, key, int(to.tier)), 8)
+		b.set_meta("upgrade", sl)
+		kids.append(b)
+	if not kids.is_empty():
+		actions.add_child(plate(accent(), [Kiosk.caps(g, "UPGRADE WHAT YOU WEAR" if UPGRADES.has(mode) else "WHAT YOU WEAR", Style.WHITE)] + kids))
+
+func upgrade(sl: String):
+	if g.personal.upgrade(sl, str(g.personal.look().get(sl, ""))):
+		g.audio.play("purchase", Vector2.ZERO, -4.0)
+	rebuild()
 
 ## Your on-foot numbers with what's on the stage, against what you wear.
 func stat_rows() -> Array:

@@ -12,7 +12,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_catalogue, test_classes, test_carry, test_pack, test_site_loot, test_body_box, test_robots, test_shop, test_creator, test_shop_dest, test_inventory_ui, test_slot_grid, test_inventory_screen, test_floor_drops, test_gait, test_stairs, test_folk, test_armoury_wall, test_cloth, test_carried]
+	return [test_catalogue, test_upgrades, test_classes, test_carry, test_pack, test_site_loot, test_body_box, test_robots, test_shop, test_creator, test_shop_dest, test_inventory_ui, test_slot_grid, test_inventory_screen, test_floor_drops, test_gait, test_stairs, test_folk, test_armoury_wall, test_cloth, test_carried, test_perks]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -161,6 +161,125 @@ func test_catalogue():
 	var b := Suits.piece("torso", "colossus")
 	ok(float(b.hp) > float(a.hp) and float(b.cut) > float(a.cut) and float(b.price) > float(a.price), "heavier, higher-tier pieces protect more and cost more")
 	ok(Suits.piece("helmet", "marine").shield > 0.0 and Suits.piece("torso", "nope").is_empty(), "helmets give a shield; unknown keys are empty")
+
+## Any piece goes up to Mk III for the difference in price.
+func test_upgrades():
+	var p = g.personal
+	p.grant("torso", "scrapmail")
+	p.wear("torso", "scrapmail")
+	g.S.credits = 100.0
+	var hp0: float = p.max_hp()
+	ok(p.mk_of("torso", "scrapmail") == 1 and not p.upgrade("torso", "scrapmail") and p.mk_of("torso", "scrapmail") == 1, "no credits, no upgrade")
+	g.S.credits = 10000.0
+	var cost: float = p.upgrade_price("torso", "scrapmail")
+	ok(p.upgrade("torso", "scrapmail") and is_equal_approx(float(g.S.credits), 10000.0 - cost), "Mk I to Mk II costs the difference (%d)" % int(cost))
+	ok(p.upgrade("torso", "scrapmail") and p.upgrade_price("torso", "scrapmail") == 0.0 and not p.upgrade("torso", "scrapmail"), "and stops at Mk III")
+	ok(is_equal_approx(10000.0 - float(g.S.credits), float(Suits.piece("torso", "vector").price) - float(Suits.piece("torso", "scrapmail").price)), "all the way costs what a Mk III does")
+	ok(is_equal_approx(float(p.info("torso", "scrapmail").hp), float(Suits.piece("torso", "vector").hp)) and p.max_hp() > hp0 and str(p.info("torso", "scrapmail").name).ends_with("Mk III"), "a Mk I set raised to Mk III protects like one sold at it")
+	ok(float(p.catalogue("torso").scrapmail.hp) < float(p.info("torso", "scrapmail").hp) and is_equal_approx(g.loadout.value_of("suit:torso:scrapmail"), float(Suits.piece("torso", "scrapmail").price) * 0.35), "the shop's own entry and what it sells for don't change")
+	p.ungrant("torso", "scrapmail")
+	ok(not p.upgrade("torso", "scrapmail"), "only what you own")
+	p.grant("torso", "scrapmail")
+	ok(p.mk_of("torso", "scrapmail") == 3 and p.mk_of("legs", "scrapmail") == 1, "lost and found again it keeps its Mk; other pieces have their own")
+	ok(p.upgrade_price("torso", "") == 0.0 and p.upgrade_price("pack", "mule") == 0.0, "packs and the flight suit don't go up")
+
+## Every set has a perk no other set of its class has, and the core carries it.
+func test_perks():
+	var p = g.personal
+	var seen := {}
+	for k in Suits.SETS:
+		var id := "%d:%s" % [int(Suits.SETS[k].cls), str(Suits.SET_PERK.get(k, ""))]
+		ok(not Suits.perk_of(k).is_empty() and not seen.has(id), "%s: %s" % [k, Suits.perk_text(k)])
+		seen[id] = true
+	var wear := func(k: String):
+		p.grant("torso", k)
+		p.wear("torso", k)
+	# the same class and Mk apart from the perk: what changes is the perk
+	var gun := {"key": "rifle", "r": 0}
+	wear.call("wisp")
+	var spd: float = p.suit_speed()
+	var plain: Dictionary = p.gun_stats(gun)
+	var hp: float = p.max_hp()
+	var slots: int = p.pack_slots()
+	var stam: float = p.stamina_cap()
+	var rate: float = p.stamina_regen()
+	wear.call("courier")
+	ok(is_equal_approx(spd, p.suit_speed() * 1.05) and p.pack_slots() == slots + 3, "fleet foot is faster, deep pockets hold 3 more")
+	p.grant("helmet", "marine")
+	p.wear("helmet", "marine")
+	p.grant("legs", "talon")
+	p.wear("legs", "talon")
+	ok(p.perk("slots") == 3.0 and p.perk("mag") == 0.0 and p.perk("spd") == 0.0, "helmet and legs bring no perk and take none away")
+	p.wear("helmet", "classic")
+	p.wear("legs", "")
+	var sh: float = 0.0
+	wear.call("nightjar")
+	ok(int(p.gun_stats(gun).mag) > int(plain.mag) and int(p.gun_stats({"key": "launcher", "r": 0}).mag) <= 6, "bigger magazines")
+	wear.call("imp")
+	ok(p.grenade_max() == p.GRENADE_MAX + 1, "one more grenade")
+	p.st().grenades = p.GRENADE_MAX
+	ok(g.loadout.take({"k": "grenade", "n": 3}) == 1, "and only one")
+	wear.call("wisp")
+	ok(g.loadout.take({"k": "grenade", "n": 3}) == 0 and int(p.st().grenades) == p.GRENADE_MAX + 1, "changing out of it loses nothing")
+	wear.call("shinobi")
+	ok(is_equal_approx(p.stamina_regen(), rate * 1.2), "stamina comes back faster")
+	wear.call("corvid")
+	ok(is_equal_approx(p.medpen_heal(), p.MEDPEN_HEAL * 1.2), "health shots heal more")
+	wear.call("shade")
+	hp = p.max_hp()
+	wear.call("stag")
+	ok(is_equal_approx(p.stamina_cap(), stam * 1.2) and is_equal_approx(p.max_hp(), hp), "more stamina")
+	p.wear("helmet", "marine")
+	sh = p.max_shield()
+	wear.call("kestrel")
+	ok(is_equal_approx(p.max_shield(), sh * 1.2), "a stronger shield")
+	wear.call("vesper")
+	ok(is_equal_approx(float(p.gun_stats(gun).reload), float(plain.reload) * 0.9), "quicker reloads")
+	wear.call("longwatch")
+	ok(is_equal_approx(float(p.gun_stats(gun).spread), float(plain.spread) * 0.9), "a tighter spread")
+	wear.call("dockhand")
+	var tough: float = p.max_hp()
+	wear.call("scav")
+	ok(is_equal_approx(tough, p.max_hp() * 1.1), "more health")
+	# in a fight
+	var room = board_site()
+	ok(room.found_cr(100) == 110, "more credits found")
+	var hit := func(k: String, share: float, boom := false) -> float:
+		wear.call(k)
+		p.wear("helmet", "classic")
+		room.player.roll = 0.0
+		room.player.shield = 0.0
+		room.player.hp = p.max_hp() * share
+		var was := float(room.player.hp)
+		if boom:
+			room.explode(room.player.p, false, 60.0, 20.0)
+		else:
+			room.hurt_player(5.0, room.player.p + Vector2(0, -200), true)
+		return was - float(room.player.hp)
+	for e in room.enemies:
+		e.dead = true
+	ok(is_equal_approx(hit.call("shade", 0.9), hit.call("kestrel", 0.9)) and is_equal_approx(hit.call("shade", 0.3), hit.call("kestrel", 0.3) * 0.85), "last stand only helps when badly hurt")
+	var b0: float = hit.call("wisp", 0.9, true)
+	var b1: float = hit.call("nightblade", 0.9, true)
+	ok(b0 > 0.0 and is_equal_approx(b1, b0 * 0.75), "blast padding against explosions (%.1f to %.1f)" % [b0, b1])
+	var e: Dictionary = room.enemies[0]
+	var harm := func(k: String, role: String, mine: bool) -> float:
+		wear.call(k)
+		e.dead = false
+		e.role = role
+		e.hp = 1000.0
+		room.hurt_enemy(e, 100.0, e.p + Vector2(20, 0), true, mine)
+		return 1000.0 - float(e.hp)
+	ok(is_equal_approx(harm.call("static", "drone", true), harm.call("wisp", "drone", true) * 1.1) and is_equal_approx(harm.call("static", "", true), harm.call("wisp", "", true))
+		and is_equal_approx(harm.call("static", "drone", false), harm.call("wisp", "drone", false)), "bot breaker: your hits, on machines only")
+	var back := func(k: String) -> float:
+		wear.call(k)
+		p.wear("helmet", "marine")
+		room.player.shield = 0.0
+		room.player.since_hit = 2.2
+		room.step_player(0.05)
+		return float(room.player.shield)
+	ok(back.call("wisp") == 0.0 and back.call("foxfire") > 0.0, "quick shield starts sooner")
 
 func test_classes():
 	var p = g.personal
@@ -401,6 +520,20 @@ func test_creator():
 	ok(str(c.stage.look.torso) == str(o.key) and str(p.look().torso) == was and float(g.S.credits) == cr, "a set you don't own is only tried on")
 	c.buy()
 	ok(str(p.look().torso) == str(o.key) and float(g.S.credits) < cr and c.sel.is_empty(), "buying it puts it on you")
+	var ups := func(cc) -> Array: return cc.actions.find_children("*", "Button", true, false).filter(func(b): return b.has_meta("upgrade") and not b.is_queued_for_deletion())
+	var can: Array = Suits.SLOTS.filter(func(sl): return p.upgrade_price(sl, str(o.key)) > 0.0)
+	ok(ups.call(c).size() == can.size(), "a button for each piece that can go up a Mk (%d)" % can.size())
+	p.grant("torso", "brace")
+	p.wear("torso", "brace")
+	c.rebuild()
+	c.upgrade("torso")
+	ok(p.mk_of("torso", "brace") == 2, "the armour shop upgrades what you wear")
+	var m = Creator.new(g, room, "mirror")
+	ok(ups.call(m).is_empty(), "a plain mirror doesn't")
+	m.free()
+	m = Creator.new(g, room, "bench")
+	ok(ups.call(m).size() >= 1 and m.options("sets").all(func(x): return bool(x.owned)), "the armour bench does, and sells nothing")
+	m.free()
 	c.undo()
 	ok(str(p.look().torso) == was and p.owns("torso", str(o.key)), "undo goes back to your old look and keeps what you bought")
 	c.free()

@@ -997,7 +997,7 @@ func mouse_room() -> Vector2:
 func step_player(dt: float):
 	var p: Vector2 = player.p
 	player.since_hit = float(player.since_hit) + dt
-	if float(player.since_hit) > SHIELD_DELAY:
+	if float(player.since_hit) > SHIELD_DELAY - g.personal.perk("shield_wait"):
 		player.shield = minf(g.personal.max_shield(), float(player.shield) + SHIELD_RATE * dt)
 	player.roll_cd = maxf(0.0, float(player.roll_cd) - dt)
 	player.cool = maxf(0.0, float(player.cool) - dt)
@@ -1095,7 +1095,7 @@ func eat_food() -> bool:
 		return false
 	if not gr.eat(best):
 		return false
-	player.stam = minf(g.personal.STAMINA_MAX, float(player.get("stam", 0.0)) + float(g.personal.FOODS.get(best, {}).get("stam", 0.0)))
+	player.stam = minf(maxf(g.personal.STAMINA_MAX, g.personal.stamina_cap()), float(player.get("stam", 0.0)) + float(g.personal.FOODS.get(best, {}).get("stam", 0.0)))
 	sparks.append({"p": player.p, "t": 0.5, "col": Color(1.0, 0.75, 0.3)})
 	acts.healed(true)
 	return true
@@ -1275,7 +1275,7 @@ func medpen() -> bool:
 	if int(s.medpens) <= 0 or float(player.hp) >= g.personal.max_hp():
 		return false
 	s.medpens = int(s.medpens) - 1
-	player.hp = minf(g.personal.max_hp(), float(player.hp) + g.personal.MEDPEN_HEAL)
+	player.hp = minf(g.personal.max_hp(), float(player.hp) + g.personal.medpen_heal())
 	acts.healed()
 	g.audio.play("collect", Vector2.ZERO)
 	return true
@@ -1570,7 +1570,7 @@ func explode(p: Vector2, by_player: bool, r: float = NADE.r, dmg: float = NADE.d
 	wild_blast(p, r, dmg)
 	var pd: float = player.p.distance_to(p)
 	if pd < r and los(p, player.p):
-		hurt_player(dmg * (1.0 - 0.6 * pd / r) * (NADE_SELF if by_player else 0.6), p, true)
+		hurt_player(dmg * (1.0 - 0.6 * pd / r) * (NADE_SELF if by_player else 0.6) * (1.0 - g.personal.perk("blast")), p, true)
 	for a in allies:
 		if not a.down and a.p.distance_to(p) < r and los(p, a.p):
 			hurt_ally(a, dmg * 0.3, p)
@@ -1639,6 +1639,8 @@ func hurt_player(dmg: float, from: Vector2, air := false):
 	if g.get("devmode") != null and g.devmode.god():
 		return                     # developer mode god mode
 	dmg *= (1.0 if air else cover_mult(player.p, from)) * (1.0 - g.personal.damage_cut()) * (1.0 if air else tricks.guard(from))
+	if float(player.hp) < g.personal.max_hp() / 3.0:
+		dmg *= 1.0 - g.personal.perk("last")
 	player.since_hit = 0.0
 	var sh: float = minf(float(player.shield), dmg)
 	if sh > 0.0:
@@ -2103,6 +2105,8 @@ func shielded(e: Dictionary, from: Vector2) -> bool:
 
 ## mine: it was you who hit them (your crosshair answers).
 func hurt_enemy(e: Dictionary, dmg: float, from: Vector2, blast := false, mine := true):
+	if mine and (flies(e) or str(e.get("role", "")) == "turret"):
+		dmg *= 1.0 + g.personal.perk("bots")
 	var full := dmg
 	if not blast and shielded(e, from):
 		dmg *= SHIELD_PASS
@@ -2832,10 +2836,14 @@ func open_crate(c: Dictionary):
 		save_crate(c)
 	acts.then(0.45 if t - float(c.get("lid_t", -9.0)) < 0.1 else 0.15, func(): open_loot("SUPPLY CRATE" if not c.rare else "VAULT CRATE", "Take what fits in your inventory.", c.items, func(): save_crate(c)))
 
+## Credits you turn up, with your armour's perk.
+func found_cr(n: int) -> int:
+	return int(round(float(n) * (1.0 + g.personal.perk("loot"))))
+
 ## v0.35: a crate's contents, rolled when it's first opened.
 func crate_loot(c: Dictionary) -> Array:
 	var tier := tier_n()
-	var its: Array = [{"k": "cr", "n": rng.randi_range(80, 300) * tier}]
+	var its: Array = [{"k": "cr", "n": found_cr(rng.randi_range(80, 300) * tier)}]
 	if rng.randf() < 0.4:
 		its.append({"k": "medpen", "n": 1})
 	if rng.randf() < 0.3:
@@ -2903,7 +2911,7 @@ func body_loot(e: Dictionary) -> Array:
 	if tier >= 3 and rng.randf() < 0.04 + (0.2 if e.boss else 0.0):
 		its.append({"k": "relic", "n": 1})
 	if rng.randf() < 0.5:
-		its.append({"k": "cr", "n": rng.randi_range(20, 60) * tier})
+		its.append({"k": "cr", "n": found_cr(rng.randi_range(20, 60) * tier)})
 	return its
 
 ## A suit piece fitting this site: what these foes wear (any maker's set
