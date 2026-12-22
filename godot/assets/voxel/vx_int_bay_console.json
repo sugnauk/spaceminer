@@ -1,10 +1,10 @@
 {
  "name": "vx_int_bay_console",
  "voxel": 1.5,
- "w": 10,
- "h": 10,
+ "w": 20,
+ "h": 20,
  "pad": 1,
- "depth": 16,
+ "depth": 36,
  "volume_atlas": true,
  "anchors": {
   "lights": [
@@ -20,5 +20,6 @@
    ]
   ]
  },
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

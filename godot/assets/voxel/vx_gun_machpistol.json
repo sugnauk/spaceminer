@@ -1,8 +1,8 @@
 {
  "name": "vx_gun_machpistol",
  "voxel": 1.5,
- "w": 20,
- "h": 18,
+ "w": 22,
+ "h": 20,
  "pad": 1,
  "depth": 12,
  "volume_atlas": true,

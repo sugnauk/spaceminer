@@ -234,31 +234,6 @@ def build_mirror():
     return m
 
 
-def build_loot_crate(rare=False):
-    """Loot crate: a locked case with a glow strip; the rare one is gold."""
-    m = V.Model(14, 10, 10)
-    m.box(-7, -5, 0, 7, 5, 8, "gold2" if rare else "gunmetal")
-    m.box(-7, -5, 8, 7, 5, 10, "gold" if rare else "steel2")
-    m.box(-6, -5, 4, 6, -4, 5, "teal_glow" if rare else "cyan_dim")
-    m.box(-1, -5, 5, 1, -4, 8, "lamp_amber")
-    return m
-
-
-def build_cover(kind):
-    """Waist-high cover: a barricade or a stack of cargo cases."""
-    if kind == "barricade":
-        m = V.Model(24, 6, 14)
-        m.box(-12, -3, 0, 12, 3, 12, "steel2")
-        m.box(-12, -3, 12, 12, 3, 14, "hazard")
-        K.hazard(m, K.rect_mask(m, -12, -3, 12, 3))
-        return m
-    m = V.Model(20, 14, 16)
-    m.box(-10, -7, 0, 0, 7, 12, "olive2")
-    m.box(0, -6, 0, 10, 6, 16, "gunmetal")
-    m.box(1, -6, 6, 9, -5, 7, "lamp_amber")
-    return m
-
-
 def build_floor_shop():
     """A shop's floor tile, 16 x 16 x 1: carpet in the shop's sector colour
     (orange slot). v0.55: plain, with one soft seam on the west and south
@@ -282,10 +257,6 @@ MODELS["vx_int_lift"] = build_lift
 for _s in ("arch", "awning", "neon", "pillars"):
     MODELS["vx_int_shopfront_" + _s] = (lambda s=_s: build_shopfront(s))
 MODELS["vx_int_mirror"] = build_mirror
-MODELS["vx_int_loot_crate"] = lambda: build_loot_crate(False)
-MODELS["vx_int_loot_crate_rare"] = lambda: build_loot_crate(True)
-MODELS["vx_int_cover_barricade"] = lambda: build_cover("barricade")
-MODELS["vx_int_cover_cases"] = lambda: build_cover("cases")
 
 
 def main():

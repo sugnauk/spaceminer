@@ -81,10 +81,9 @@ const ZONES := [
 	# v0.80: paints and liveries (paint_shop.gd, refit.gd)
 	{"id": "paint", "name": "CHROMA WORKS", "sub": "Paints and liveries · faction and maker colours", "sector": 3, "floor": "ship", "row": "n", "col": 44, "front": "neon"},
 ]
-## The small dish each food shows on its display.
-const FOOD_MODEL := {"noodles": "vx_int_food_bowl", "skewers": "vx_int_food_skewer", "tea": "vx_int_food_cup", "coffee": "vx_int_food_cup",
-	"bun": "vx_int_food_burger", "ration": "vx_int_food_box", "burger": "vx_int_food_burger", "brew": "vx_int_food_mug", "fizz": "vx_int_food_mug",
-	"orbit_tea": "vx_int_food_cup", "scrap_stew": "vx_int_food_bowl", "hive_jelly": "vx_int_food_box", "port_dumplings": "vx_int_food_box"}
+## The dish each food (personal.gd FOODS) shows on its display, its shop card
+## and its slot in your pouch and fridge (food.py).
+const FOOD_MODEL := "vx_int_food_"
 ## The real part each ship upgrade and gear slot shows (shipworks.py).
 const PART := "vx_sh_part_"
 const GEAR_SLOTS := ["weapon", "tractor", "scanner", "cargo", "engine", "reactor", "cooling", "aux", "bay"]
@@ -682,7 +681,7 @@ func info(item: Dictionary) -> Dictionary:
 			if g.get("gear") != null and float(p.st().fed) > 0.0:
 				d.desc += " You've eaten: it's packed to take away (pouch, then your ship's fridge)."
 				d.verb = "Take away"
-			d.model = FOOD_MODEL.get(str(item.key), "vx_holo_refine")
+			d.model = FOOD_MODEL + str(item.key)
 			d.scale = 1.0
 		"chair":
 			d.name = "Barber's chair"
