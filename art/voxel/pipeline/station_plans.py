@@ -40,13 +40,16 @@ SW, SD = 8, 5                  # a shop's width and depth (exchange.gd SHOP_W, S
 HALL = 112.0                   # radius of the tower hall outside
 STREET = 22.0                  # half width of a street
 DISTRICTS = ["hub", "food", "gear", "ship", "yard"]
+# each district's shops: those that open south (shop_items.gd ZONES row "n"),
+# then those that open north ("s")
 SHOPS = {
-    "hub": ["contracts", "hidden", "yard", "law"],
-    "food": ["cafe", "noodles", "grill", "bar", "food2", "rations"],
-    "gear": ["barber", "threads", "helmets", "armour", "guns", "pharmacy"],
-    "ship": ["outfit", "outfit2", "gear", "systems", "ordnance", "paint"],
-    "yard": ["fleet", "modules", "haulers", "bots", "decor"],
+    "hub": (["contracts", "hidden"], ["yard", "law"]),
+    "food": (["cafe", "noodles", "grill", "bar"], ["food2", "rations"]),
+    "gear": (["threads", "barber", "armour", "guns"], ["helmets", "pharmacy"]),
+    "ship": (["outfit", "outfit2", "gear"], ["fleet", "modules"]),
+    "yard": (["systems", "ordnance", "paint"], ["haulers", "bots", "decor"]),
 }
+AISLE = 4                      # clear floor in front of a row of shops
 # what each district wants to stand by: a dock (index) or a landmark
 WANT = {
     "concord": dict(hub=1, food="f", gear=2, ship=0, yard="d"),
@@ -97,6 +100,20 @@ def fits(bad, w, h):
     f = np.zeros((bad.shape[0] + 1, bad.shape[1] + 1), int)
     f[1:, 1:] = bad.cumsum(0).cumsum(1)
     return (f[h:, w:] - f[:-h, w:] - f[h:, :-w] + f[:-h, :-w]) == 0
+
+
+def stack(ids, cols):
+    """Rows of shops, those facing south first: [[zone, x, y, side]], depth."""
+    out, y = [], 0
+    south, north = [[q[i:i + cols] for i in range(0, len(q), cols)] for q in ids]
+    for row in south:
+        out += [[z, i * SW, y, "n"] for i, z in enumerate(row)]
+        y += SD + AISLE
+    y += (2 if south else AISLE) if north else 0
+    for row in north:
+        out += [[z, i * SW, y, "s"] for i, z in enumerate(row)]
+        y += SD + AISLE
+    return out, y - (AISLE if north else 0)
 
 
 def plan(shape):
@@ -157,29 +174,26 @@ def plan(shape):
         else:
             q = [t for t in marks if t[0] == MARKS[want]] or [t for t in marks if t[0] == "drydock"]
             wx, wy = ((q[0][1] + q[0][3] / 2) * K + x0, (q[0][2] + q[0][4] / 2) * K + y0) if q else (tx, ty)
-        n = len(ids)
-        across = [(n, 1)] if n <= 3 else [((n + 1) // 2, 2)] + ([(2, 3)] if n > 4 else [])
         best = None
-        for cols, rows in across:
-            w, h = cols * SW, {1: SD + 4, 2: 2 * SD + 6, 3: 26}[rows]
+        for cols in range(1, max(len(ids[0]), len(ids[1])) + 1):
+            at_, h = stack(ids, cols)
+            w = max(q[1] for q in at_) + SW
             for r, c in np.argwhere(fits(hard | walk, w, h)):
                 cx, cy = (c + w / 2) * K + x0, (r + h / 2) * K + y0
-                e = math.hypot(cx - wx, cy - wy) + 0.35 * math.hypot(cx - tx, cy - ty)
+                e = math.hypot(cx - wx, cy - wy) + 0.35 * math.hypot(cx - tx, cy - ty) + (h + w) * 3 + abs(h - w)
                 if best is None or e < best[0]:
-                    best = (e, int(r), int(c), w, h, cols, rows)
-            if best:
-                break
+                    best = (e, int(r), int(c), w, h, at_)
         if best is None:
-            if n <= 1:
+            if len(ids[0]) + len(ids[1]) <= 1:
                 raise SystemExit("%s: no room for %s" % (shape, ids))
-            half = min(3, (n + 1) // 2)
-            todo[:0] = [(name, ids[:half]), (name, ids[half:])]
+            cut = [(len(q) + 1) // 2 for q in ids]
+            if min(len(q) for q in ids) == 0 or max(cut) == max(len(q) for q in ids) == 1:
+                cut = [cut[0], 0] if ids[0] and ids[1] else cut
+            todo[:0] = [(name, [ids[0][:cut[0]], ids[1][:cut[1]]]), (name, [ids[0][cut[0]:], ids[1][cut[1]:]])]
             continue
-        _, r, c, w, h, cols, rows = best
-        ys_ = {1: ((0, "n"),), 2: ((0, "n"), (h - SD, "s")), 3: ((0, "n"), (10, "n"), (21, "s"))}[rows]
-        for i, z in enumerate(ids):
-            dy, side = ys_[i // cols]
-            shops[z] = [c + (i % cols) * SW, r + dy, side]
+        _, r, c, w, h, at_ = best
+        for z, dx, dy, side in at_:
+            shops[z] = [c + dx, r + dy, side]
         parts.append((DISTRICTS.index(name), r, c, w, h))
         hard[r:r + h, c:c + w] = True
     unit = np.zeros_like(deck)
@@ -263,6 +277,7 @@ HEAD = '''extends RefCounted
 ## in space. What the letters and lists mean is in that script's docstring.
 const K := %.1f                 # world units outside to a floor tile
 const DISTRICTS := %s
+const DISTRICTS_KEYS := "abcde"
 const PLANS := {
 '''
 COL = {" ": (9, 12, 20), "#": (96, 110, 140), "O": (190, 200, 224), "=": (112, 122, 146), "-": (255, 214, 110), "+": (230, 190, 60),

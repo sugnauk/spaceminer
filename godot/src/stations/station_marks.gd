@@ -17,16 +17,31 @@ const HULLS := {"white": ["vx_ship_monarch", "vx_ship_paragon", "vx_ship_seeker"
 	"gilt": ["vx_ship_packhorse", "vx_ship_nomad", "vx_ship_halberd"], "": ["vx_ship_mule", "vx_ship_prospector", "vx_ship_packhorse"]}
 
 var room
+var z0 := 0.0
 var pits: Array = []            # Rect2 of every sunken floor: no plain floor is laid there
 var hoists: Array = []          # {p0, p1, z, at}: crane trolleys that run
 var stirs: Array = []           # things that breathe light: [pos, radius, colour, phase]
+var laid := {}                  # tiles it has paved
 var hulls: Array = []           # [model, pos, angle, lift, order]
 
 func _init(r):
 	room = r
 
-func build(kind: String, r: Rect2, salt: int):
+## z: the height of the floor it stands on.
+func build(kind: String, r: Rect2, salt: int, z := 0.0):
+	z0 = z
 	call("_" + kind, r, salt)
+	# plain deck wherever the landmark left the floor bare
+	var T: float = room.T
+	for y in range(int(round(r.size.y / T))):
+		for x in range(int(round(r.size.x / T))):
+			var p := r.position + Vector2(x + 0.5, y + 0.5) * T
+			if not laid.has(Vector2i(p / T)) and not pits.any(func(q): return (q as Rect2).has_point(p)):
+				_tile("vx_int_dp_isle" if kind == "court" else ("vx_int_floor_hazard" if kind == "drydock" and (x + y) % 9 == 0 else "vx_int_floor_walk"), p)
+
+func _tile(nm: String, p: Vector2):
+	laid[Vector2i(p / room.T)] = true
+	room.add_static(nm, p, room.HALL_SLOT, 0.0, z0, -9000.0 + p.y)
 
 func _solid(r: Rect2):
 	room.solids.append(r)
@@ -35,7 +50,7 @@ func _watch(p: Vector2, face: float):
 	room.add_spot("watch", p, face, 0)
 
 ## A floor sunk below the deck, its far wall and a kerb and rail round it.
-func _sink(r: Rect2, floor_nm := "vx_int_floor_grate"):
+func _sink(r: Rect2, floor_nm := "vx_sd_floor_works"):
 	var T: float = room.T
 	pits.append(r)
 	_solid(r.grow(5.0))
@@ -44,21 +59,24 @@ func _sink(r: Rect2, floor_nm := "vx_int_floor_grate"):
 	for y in range(ny):
 		for x in range(nx):
 			var p := r.position + Vector2(x + 0.5, y + 0.5) * T
-			var nm := floor_nm if (x + y * 3) % 5 else "vx_int_floor_dark"
+			var nm := floor_nm if (x + y * 3) % 5 else "vx_sd_floor_steel"
 			if y == 0 or y == ny - 1 or x == 0 or x == nx - 1:
-				nm = "vx_int_floor_dark"
-			room.add_static(Vary.tile(nm, x, y, 9), p, room.HALL_SLOT, 0.0, -PIT, -20000.0 + p.y)
+				nm = "vx_sd_floor_steel"
+			room.add_static(nm, p, room.HALL_SLOT, 0.0, z0 - PIT, -20000.0 + p.y)
 	for x in range(nx):
-		room.add_static("vx_sm_pit", Vector2(r.position.x + (x + 0.5) * T, r.position.y + 2.0), room.HALL_SLOT, 0.0, -PIT, -15000.0)
+		room.add_static("vx_sm_pit", Vector2(r.position.x + (x + 0.5) * T, r.position.y + 2.0), room.HALL_SLOT, 0.0, z0 - PIT, -15000.0)
 		for e in [[r.position.y - 3.0, PI], [r.end.y + 3.0, 0.0]]:
-			room.add_prop("vx_int_rail", Vector2(r.position.x + (x + 0.5) * T, e[0]), room.HALL_SLOT, e[1], Vector2.ZERO, 0.0)
+			room.add_prop("vx_int_rail", Vector2(r.position.x + (x + 0.5) * T, e[0]), room.HALL_SLOT, e[1], Vector2.ZERO, z0)
 	for y in range(ny):
 		for x in [r.position.x - 3.0, r.end.x + 3.0]:
-			room.add_prop("vx_int_rail_side", Vector2(x, r.position.y + (y + 0.5) * T), room.HALL_SLOT, 0.0, Vector2.ZERO, 0.0)
+			room.add_prop("vx_int_rail_side", Vector2(x, r.position.y + (y + 0.5) * T), room.HALL_SLOT, 0.0, Vector2.ZERO, z0)
 
-func _hull(nm: String, p: Vector2, ang: float, lift: float):
-	if room.vox.has_sprite(nm):
-		hulls.append([nm, p, ang, lift, p.y])
+## A hull at p, as big as fits a length and breadth of `fit`.
+func _hull(nm: String, p: Vector2, ang: float, lift: float, fit: Vector2):
+	var s = room.vox.sprite(nm)
+	if s != null:
+		var d: Vector2 = room.Voxel.dims(s) * V
+		hulls.append([nm, p, ang, lift, p.y, minf(3.0, minf(fit.x / d.x, fit.y / d.y))])
 
 ## A gantry over a pit: legs either side of it at `along` and a trolley.
 func _crane(r: Rect2, upright: bool, along: float):
@@ -70,14 +88,14 @@ func _crane(r: Rect2, upright: bool, along: float):
 		ends = [Vector2(along, r.position.y - 25.0), Vector2(along, r.end.y + 25.0)]
 	var ang := 0.0 if upright else PI * 0.5
 	for e in ends:
-		room.add_prop("vx_sm_leg", e, room.HALL_SLOT, ang, Vector2(27, 38) if upright else Vector2(38, 27), 0.0)
+		room.add_prop("vx_sm_leg", e, room.HALL_SLOT, ang, Vector2(27, 38) if upright else Vector2(38, 27), z0)
 	var L: float = (ends[0] as Vector2).distance_to(ends[1])
 	var n := int(ceil(L / 177.0))
 	for i in range(n):
 		var u := (i + 0.5) / n
 		var p: Vector2 = (ends[0] as Vector2).lerp(ends[1], u)
-		room.add_prop("vx_sm_girder", p, room.HALL_SLOT, ang, Vector2.ZERO, 105.0, maxf(ends[0].y, ends[1].y) if upright else p.y + L / n * 0.5)
-	hoists.append({"p0": (ends[0] as Vector2).lerp(ends[1], 0.2), "p1": (ends[0] as Vector2).lerp(ends[1], 0.8), "z": 48.0, "at": c.x * 0.01, "o": 2.0})
+		room.add_prop("vx_sm_girder", p, room.HALL_SLOT, ang, Vector2.ZERO, z0 + 105.0, maxf(ends[0].y, ends[1].y) if upright else p.y + L / n * 0.5)
+	hoists.append({"p0": (ends[0] as Vector2).lerp(ends[1], 0.2), "p1": (ends[0] as Vector2).lerp(ends[1], 0.8), "z": z0 + 48.0, "at": c.x * 0.01, "o": 2.0})
 
 func _drydock(r: Rect2, salt: int):
 	var T: float = room.T
@@ -88,16 +106,16 @@ func _drydock(r: Rect2, salt: int):
 	var set_: Array = HULLS.get(room.kit, HULLS[""])
 	var ang := -PI * 0.5 if up else 0.0
 	var fwd := Vector2.from_angle(ang)
-	_hull(set_[salt % set_.size()], c, ang, -PIT + 16.0)
+	_hull(set_[salt % set_.size()], c, ang, z0 - PIT + 16.0, Vector2(maxf(pit.size.x, pit.size.y) * 0.84, minf(pit.size.x, pit.size.y) * 0.8))
 	for k in [-1.6, 0.0, 1.6]:
-		room.add_prop("vx_sm_block", c + fwd * k * 3.0 * T, room.HALL_SLOT, 0.0 if not up else PI * 0.5, Vector2.ZERO, -PIT, c.y - 200.0)
+		room.add_prop("vx_sm_block", c + fwd * k * 3.0 * T, room.HALL_SLOT, 0.0 if not up else PI * 0.5, Vector2.ZERO, z0 - PIT, c.y - 200.0)
 	# staging along both flanks, cranes over it, stores on the quay
 	for s in [-1.0, 1.0]:
 		for k in [-1.0, 1.0]:
 			if up:
-				room.add_prop("vx_sm_scaffold", Vector2(c.x + s * (pit.size.x * 0.5 - 14.0), c.y + k * 4.2 * T), room.HALL_SLOT, PI * 0.5, Vector2.ZERO, -PIT)
+				room.add_prop("vx_sm_scaffold", Vector2(c.x + s * (pit.size.x * 0.5 - 14.0), c.y + k * 4.2 * T), room.HALL_SLOT, PI * 0.5, Vector2.ZERO, z0 - PIT)
 			elif s < 0.0:
-				room.add_prop("vx_sm_scaffold", Vector2(c.x + k * 4.6 * T, pit.position.y + 14.0), room.HALL_SLOT, 0.0, Vector2.ZERO, -PIT)
+				room.add_prop("vx_sm_scaffold", Vector2(c.x + k * 4.6 * T, pit.position.y + 14.0), room.HALL_SLOT, 0.0, Vector2.ZERO, z0 - PIT)
 	var span := pit.size.y if up else pit.size.x
 	for k in [-0.36, 0.3]:
 		_crane(pit, up, (c.y if up else c.x) + span * k)
@@ -120,12 +138,12 @@ func _drydock(r: Rect2, salt: int):
 func _cradle(r: Rect2, salt: int):
 	var T: float = room.T
 	var pit := r.grow(-1.5 * T)
-	_sink(pit, "vx_int_floor_dark")
+	_sink(pit, "vx_sd_floor_steel")
 	var c := pit.get_center()
-	_hull("vx_vharr_cruiser", c, -PI * 0.5, -PIT + 14.0)
+	_hull("vx_vharr_cruiser", c, -PI * 0.5, z0 - PIT + 14.0, Vector2(pit.size.y * 0.92, pit.size.x * 0.7))
 	for s in [-1.0, 1.0]:
 		for k in range(4):
-			room.add_prop("vx_sm_clamp", Vector2(c.x + s * (pit.size.x * 0.5 - 20.0), pit.position.y + (k + 0.6) * pit.size.y / 4.2), room.HALL_SLOT, 0.0 if s < 0.0 else PI, Vector2.ZERO, -PIT)
+			room.add_prop("vx_sm_clamp", Vector2(c.x + s * (pit.size.x * 0.5 - 20.0), pit.position.y + (k + 0.6) * pit.size.y / 4.2), room.HALL_SLOT, 0.0 if s < 0.0 else PI, Vector2.ZERO, z0 - PIT)
 	for k in [-0.3, 0.0, 0.3]:
 		var p := c + Vector2(0, pit.size.y * k)
 		room.lamp(p)
@@ -139,25 +157,25 @@ func _garden(r: Rect2, salt: int):
 	for y in range(ny):
 		for x in range(nx):
 			var p := r.position + Vector2(x + 0.5, y + 0.5) * T
-			room.add_static("vx_int_dp_isle" + ["", "_v2", "_v3"][Vary.cell_hash(x, y, 7) % 3], p, room.HALL_SLOT, 0.0, 0.0, -9000.0 + p.y)
+			_tile("vx_int_dp_isle" + ["", "_v2", "_v3"][Vary.cell_hash(x, y, 7) % 3], p)
 	# glazed walls north and at the sides, a gap in each for the path
 	for x in range(0, nx - 1, 2):
 		if absi(x + 1 - nx / 2) <= 1:
 			continue
 		var wx := r.position.x + (x + 1.0) * T
-		room.add_prop("vx_sm_pane", Vector2(wx, r.position.y + 4.0), room.HALL_SLOT, 0.0, Vector2(48, 8), 0.0)
+		room.add_prop("vx_sm_pane", Vector2(wx, r.position.y + 4.0), room.HALL_SLOT, 0.0, Vector2(48, 8), z0)
 	for y in range(0, ny - 1, 2):
 		if absi(y + 1 - ny / 2) <= 1:
 			continue
 		for s in [0, 1]:
-			room.add_prop("vx_sm_pane", Vector2(r.position.x + 4.0 if s == 0 else r.end.x - 4.0, r.position.y + (y + 1.0) * T), room.HALL_SLOT, PI * 0.5 if s == 0 else -PI * 0.5, Vector2(8, 48), 0.0)
+			room.add_prop("vx_sm_pane", Vector2(r.position.x + 4.0 if s == 0 else r.end.x - 4.0, r.position.y + (y + 1.0) * T), room.HALL_SLOT, PI * 0.5 if s == 0 else -PI * 0.5, Vector2(8, 48), z0)
 	for x in [0.02, 0.27, 0.73, 0.98]:
-		room.add_prop("vx_sm_rib", Vector2(lerpf(r.position.x, r.end.x, x), r.position.y + 12.0), room.HALL_SLOT, 0.0, Vector2(16, 18), 0.0)
+		room.add_prop("vx_sm_rib", Vector2(lerpf(r.position.x, r.end.x, x), r.position.y + 12.0), room.HALL_SLOT, 0.0, Vector2(16, 18), z0)
 	for y in [0.3, 0.72, 0.97]:
-		room.add_prop("vx_sm_rib", Vector2(r.position.x + 12.0, lerpf(r.position.y, r.end.y, y)), room.HALL_SLOT, -PI * 0.5, Vector2(18, 16), 0.0)
-		room.add_prop("vx_sm_rib", Vector2(r.end.x - 12.0, lerpf(r.position.y, r.end.y, y)), room.HALL_SLOT, PI * 0.5, Vector2(18, 16), 0.0)
+		room.add_prop("vx_sm_rib", Vector2(r.position.x + 12.0, lerpf(r.position.y, r.end.y, y)), room.HALL_SLOT, -PI * 0.5, Vector2(18, 16), z0)
+		room.add_prop("vx_sm_rib", Vector2(r.end.x - 12.0, lerpf(r.position.y, r.end.y, y)), room.HALL_SLOT, PI * 0.5, Vector2(18, 16), z0)
 	var c := r.get_center()
-	room.add_prop("vx_sm_pond", c, room.HALL_SLOT, 0.0, Vector2(84, 58), 0.0, c.y - 20.0)
+	room.add_prop("vx_sm_pond", c, room.HALL_SLOT, 0.0, Vector2(84, 58), z0, c.y - 20.0)
 	room.lamp(c + Vector2(0, 40))
 	stirs.append([c, 70.0, Color(0.3, 0.85, 1.0, 0.2), 0.0])
 	var gx := 5.0 * T
@@ -169,7 +187,7 @@ func _garden(r: Rect2, salt: int):
 			if (i == 0 and absi(j) != 2) or absf(p.y - c.y) > r.size.y * 0.5 - 1.8 * T or absf(p.x - c.x) > r.size.x * 0.5 - 2.0 * T:
 				continue
 			n += 1
-			room.add_prop("vx_sm_bed" + ["", "_v2", "_v3", "_v4"][n % 4], p, room.HALL_SLOT, 0.0, Vector2(78, 42), 0.0)
+			room.add_prop("vx_sm_bed" + ["", "_v2", "_v3", "_v4"][n % 4], p, room.HALL_SLOT, 0.0, Vector2(78, 42), z0)
 			if (i + j) % 2 == 0:
 				room.lamp(p + Vector2(0, 30))
 	for s in [-1.0, 1.0]:
@@ -187,8 +205,8 @@ func _dish(r: Rect2, _salt: int):
 		for x in range(nx):
 			var p := r.position + Vector2(x + 0.5, y + 0.5) * T
 			var d := ((p - c) / T).length()
-			room.add_static("vx_int_floor_grate" if d < 5.6 else ("vx_int_floor_hazard" if d < 6.6 else "vx_int_floor_dark"), p, room.HALL_SLOT, 0.0, 0.0, -9000.0 + p.y)
-	room.add_prop("vx_sm_dish", c, room.HALL_SLOT, 0.0, Vector2(126, 116), 0.0, c.y + 40.0)
+			_tile("vx_sd_floor_works" if d < 5.6 else ("vx_int_floor_hazard" if d < 6.6 else "vx_int_floor_walk"), p)
+	room.add_prop("vx_sm_dish", c, room.HALL_SLOT, 0.0, Vector2(126, 116), z0, c.y + 40.0)
 	room.lamp(c + Vector2(0, 100))
 	stirs.append([c + Vector2(0, 10), 150.0, Color(0.2, 0.8, 1.0, 0.24), 1.0])
 	# the listeners' desks, racks and spare parts round it
@@ -215,7 +233,7 @@ func _court(r: Rect2, _salt: int):
 			var p := r.position + Vector2(x + 0.5, y + 0.5) * T
 			var e := ((p - c) / (h - Vector2(T, T))).length()
 			if e < 1.0:
-				room.add_static("vx_int_floor_plaza" if e < 0.55 else "vx_int_dp_isle" + ["", "_v2", "_v3", "_v4"][Vary.cell_hash(x, y, 7) % 4], p, room.HALL_SLOT, 0.0, 0.0, -9000.0 + p.y)
+				_tile("vx_int_floor_plaza" if e < 0.55 else "vx_int_dp_isle" + ["", "_v2", "_v3", "_v4"][Vary.cell_hash(x, y, 7) % 4], p)
 	room.add_prop("vx_int_dp_centre", c, room.HALL_SLOT, 0.0, Vector2(46, 40))
 	room.lamp(c + Vector2(0, T))
 	stirs.append([c, 90.0, Color(0.3, 0.9, 1.0, 0.24), 0.0])
@@ -223,7 +241,7 @@ func _court(r: Rect2, _salt: int):
 		var a := i * TAU / 12.0 + PI / 12.0
 		var p := c + Vector2(cos(a), sin(a)) * (h - Vector2(0.8, 0.8) * T)
 		if i % 3 != 1 or sin(a) < 0.0:
-			room.add_prop("vx_sm_rib", p, room.HALL_SLOT, a + PI * 0.5, Vector2(16, 16), 0.0)
+			room.add_prop("vx_sm_rib", p, room.HALL_SLOT, a + PI * 0.5, Vector2(16, 16), z0)
 		if i % 3 == 0:
 			room.lamp(c + Vector2(cos(a), sin(a)) * h * 0.66)
 	for i in range(8):
@@ -243,15 +261,15 @@ func _breakers(r: Rect2, salt: int):
 	# a beaten Vharr warship, cut in two, and what has come off it
 	for w in [["vx_vharr_capital_brk_0", Vector2(-0.12, -0.24), 0.35], ["vx_vharr_capital_brk_2", Vector2(0.1, 0.12), 2.5]]:
 		var p: Vector2 = c + (w[1] as Vector2) * r.size
-		_hull(w[0], p, w[2], 0.0)
+		_hull(w[0], p, w[2], z0, Vector2(190, 190))
 		_solid(Rect2(p - Vector2(64, 62), Vector2(128, 124)))
 	var n := salt
 	for q in [Vector2(-0.34, -0.42), Vector2(0.34, -0.38), Vector2(-0.34, 0.1), Vector2(0.36, 0.42), Vector2(-0.3, 0.4)]:
 		n += 1
-		room.add_prop("vx_sm_scrap" + ("_v2" if n % 2 else ""), c + q * r.size, room.HALL_SLOT, 0.0, Vector2(74, 50), 0.0)
+		room.add_prop("vx_sm_scrap" + ("_v2" if n % 2 else ""), c + q * r.size, room.HALL_SLOT, 0.0, Vector2(74, 50), z0)
 	for q in [Vector2(0.36, -0.1), Vector2(-0.05, 0.42)]:
 		var p: Vector2 = c + q * r.size
-		room.add_prop("vx_sm_claw", p, room.HALL_SLOT, PI if q.x > 0.0 else 0.0, Vector2(50, 34), 0.0)
+		room.add_prop("vx_sm_claw", p, room.HALL_SLOT, PI if q.x > 0.0 else 0.0, Vector2(50, 34), z0)
 		room.lamp(p)
 		_watch(p + Vector2(0, 40), -PI * 0.5)
 	stirs.append([c + Vector2(-0.12, -0.05) * r.size, 80.0, Color(1.0, 0.5, 0.15, 0.4), 2.0])
@@ -263,7 +281,7 @@ func _grime(r: Rect2, a: String, b: String):
 	for y in range(int(round(r.size.y / T))):
 		for x in range(int(round(r.size.x / T))):
 			var p := r.position + Vector2(x + 0.5, y + 0.5) * T
-			room.add_static(Vary.tile(a if Vary.cell_hash(x, y, 3) % 6 else b, x, y, 5), p, room.HALL_SLOT, 0.0, 0.0, -9000.0 + p.y)
+			_tile(Vary.tile(a if Vary.cell_hash(x, y, 3) % 6 else b, x, y, 5), p)
 
 func _hatchery(r: Rect2, salt: int):
 	var T: float = room.T
@@ -271,19 +289,19 @@ func _hatchery(r: Rect2, salt: int):
 	for j in range(int(r.size.y / (3.6 * T))):
 		for i in range(int(r.size.x / (4.4 * T))):
 			var p := r.position + Vector2((i + 0.5) * 4.6 + 0.4 + (j % 2) * 0.7, (j + 0.5) * 3.6) * T
-			room.add_prop("vx_sm_eggs" + ("_v2" if (i + j + salt) % 2 else ""), p, room.HALL_SLOT, 0.0, Vector2(60, 46), 0.0)
+			room.add_prop("vx_sm_eggs" + ("_v2" if (i + j + salt) % 2 else ""), p, room.HALL_SLOT, 0.0, Vector2(60, 46), z0)
 			stirs.append([p, 72.0, Color(1.0, 0.12, 0.22, 0.32), (i * 1.7 + j * 2.3)])
 			if (i + j) % 2 == 0:
 				room.lamp(p + Vector2(0, 30))
 
 func _vats(r: Rect2, salt: int):
 	var T: float = room.T
-	_grime(r, "vx_int_floor_grate", "vx_int_floor_dark")
+	_grime(r, "vx_sd_floor_steel", "vx_sd_floor_works")
 	var n := salt
 	for q in [Vector2(-0.27, -0.27), Vector2(0.27, -0.27), Vector2(-0.27, 0.27), Vector2(0.27, 0.27)]:
 		n += 1
 		var p: Vector2 = r.get_center() + q * r.size
-		room.add_prop("vx_sm_vat" + ("_v2" if n % 3 == 0 else ""), p, room.HALL_SLOT, 0.0, Vector2(62, 54), 0.0)
+		room.add_prop("vx_sm_vat" + ("_v2" if n % 3 == 0 else ""), p, room.HALL_SLOT, 0.0, Vector2(62, 54), z0)
 		stirs.append([p, 90.0, Color(0.25, 1.0, 0.5, 0.26) if n % 3 == 0 else Color(1.0, 0.12, 0.22, 0.3), n * 1.3])
 		room.lamp(p + Vector2(0, 46))
 		_watch(p + Vector2(0, 48), -PI * 0.5)
@@ -293,7 +311,7 @@ func _vats(r: Rect2, salt: int):
 func draw(v):
 	for h in hulls:
 		if room.visible_at(h[1], 260.0):
-			v.put(h[0], h[1], h[2], 1.0, v.engines(Color(0, 0, 0, 1), v.ENGINES_OFF), h[3], h[4])
+			v.put(h[0], h[1], h[2], float(h[5]), v.engines(Color(0, 0, 0, 1), v.ENGINES_OFF), h[3], h[4])
 	for h in hoists:
 		var u := 0.5 - 0.5 * cos(room.t * 0.22 + float(h.at))
 		var p: Vector2 = (h.p0 as Vector2).lerp(h.p1, u)

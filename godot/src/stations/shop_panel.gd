@@ -72,7 +72,7 @@ func _init(game, r):
 	hint = HBoxContainer.new()
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint.add_theme_constant_override("separation", 6)
-	for part in [["move", "walk"], ["interact", "buy or use"], ["LIFTS", "west end of every floor: other floors and the hangar"]]:
+	for part in [["move", "walk"], ["interact", "buy or use"], ["LIFTS", "west end of every floor: other floors and the hangar"] if room.FLOORS.size() > 1 else ["LIFTS", "at your dock: your ship"]]:
 		var kc := key_chip(part[0], Style.NEON)
 		if part[0] != "LIFTS":
 			kc.set_meta("action", part[0])
@@ -127,7 +127,10 @@ func _init(game, r):
 		wp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var wb := VBoxContainer.new()
 		wb.add_theme_constant_override("separation", 0)
-		for k in range(room.FLOORS.size() - 1, -1, -1):
+		if room.has_method("way_lines"):
+			for wt in room.way_lines(sg.p):
+				wb.add_child(UI.lbl(str(wt[0]), 8, Color("#ffcf8a") if wt[1] else UI.C_TEXT))
+		for k in range(room.FLOORS.size() - 1, -1, -1) if room.FLOORS.size() > 1 else []:
 			var fd: Dictionary = room.FLOORS[k]
 			var here: bool = k == int(sg.fl)
 			var txt := "L%d  %s%s" % [int(fd.lv), _fname(k), "  · YOU ARE HERE" if here else ""]
@@ -221,8 +224,12 @@ func refresh():
 	var scr := Rect2(Vector2(-200, -100), vs + Vector2(400, 200))
 	var f: int = room.fl
 	var fd: Dictionary = room.FLOORS[f]
-	floor_lbl.text = "LEVEL %d · %s · %s" % [int(fd.lv), _fname(f), str(fd.sub)]
-	suit.set_place(str(room.opts.get("label", "TRADE EXCHANGE")), "L%d %s  ·  %s  ·  weapons holstered" % [int(fd.lv), _fname(f).capitalize(), "Back Room · fixers · no law" if room.get("den") and fd.id == "lobby" else str(fd.sub)])
+	if room.has_method("place_line"):       # a station's deck: the district you are in
+		floor_lbl.text = "%s · %s" % [room.place_line(), str(fd.sub)]
+		suit.set_place(str(room.opts.get("label", "TRADE EXCHANGE")), "%s  ·  weapons holstered" % str(room.place_line()).capitalize())
+	else:
+		floor_lbl.text = "LEVEL %d · %s · %s" % [int(fd.lv), _fname(f), str(fd.sub)]
+		suit.set_place(str(room.opts.get("label", "TRADE EXCHANGE")), "L%d %s  ·  %s  ·  weapons holstered" % [int(fd.lv), _fname(f).capitalize(), "Back Room · fixers · no law" if room.get("den") and fd.id == "lobby" else str(fd.sub)])
 	for i in range(zone_lbls.size()):
 		var tag: Array = room.zone_tag(i)
 		var sp: Vector2 = room.to_screen(tag[0], tag[1])
@@ -248,7 +255,7 @@ func refresh():
 		var sgp: Vector2 = room.signs[i].p
 		var sp3: Vector2 = room.to_screen(sgp, room.floor_z(sgp) + 62.0)
 		var l3: Control = way_lbls[i]
-		l3.visible = int(room.signs[i].fl) == f and sgp.distance_to(room.player.p) < 9.0 * room.T and Rect2(Vector2.ZERO, vs).grow(40).has_point(sp3)
+		l3.visible = int(room.signs[i].fl) == f and sgp.distance_to(room.player.p) < (9.0 if room.FLOORS.size() > 1 else 5.0) * room.T and Rect2(Vector2.ZERO, vs).grow(40).has_point(sp3)
 		l3.position = sp3 - Vector2(l3.size.x * 0.5, l3.size.y)
 	for e in extra_lbls:
 		var sp4: Vector2 = room.to_screen(e[1], e[2])
@@ -258,7 +265,7 @@ func refresh():
 	var since: float = room.t - float(room.arrived_t)
 	banner.visible = since < 2.6
 	if banner.visible:
-		banner.text = "LEVEL %d · %s" % [int(fd.lv), _fname(f)]
+		banner.text = _fname(f) if room.FLOORS.size() == 1 else "LEVEL %d · %s" % [int(fd.lv), _fname(f)]
 		banner.modulate.a = clampf(minf(since * 3.0, (2.6 - since) * 1.5), 0.0, 1.0)
 		banner.reset_size()
 		banner.position = Vector2((vs.x - banner.size.x) * 0.5, 64.0)
@@ -268,7 +275,8 @@ func refresh():
 	if lift_arrow.visible:
 		var tgt: Vector2 = room.to_screen(room.nearest_lift(), 0.0)
 		var left: bool = tgt.x < vs.x * 0.5
-		lift_arrow.text = "◀ LIFTS" if left else "LIFTS ▶"
+		var nm: String = "DOCK" if room.FLOORS.size() == 1 else "LIFTS"
+		lift_arrow.text = "◀ " + nm if left else nm + " ▶"
 		lift_arrow.position = Vector2(14.0 if left else vs.x - lift_arrow.size.x - 14.0, clampf(tgt.y, 150.0, vs.y - 60.0))
 		lift_arrow.modulate.a = pulse
 	price_tags(vs)
@@ -283,7 +291,7 @@ func refresh():
 		tint = Items.livery(int(n.zone))
 	card.add_theme_stylebox_override("panel", nope_style if nope_t > 0.0 else Kiosk.frame(tint, 10.0))
 	var key := ""
-	if n is String or str(n.get("kind", "")) == "lift":
+	if n is String or str(n.get("kind", "")) in ["lift", "tram"]:
 		key = "door" + str(n.get("to", "")) + str(n.get("kind", "")) if n is Dictionary else "door"
 	else:
 		key = str(n.item) + str(n.info) + str(g.S.credits)
@@ -376,6 +384,9 @@ func build_door_card(n):
 		var tf: Dictionary = room.FLOORS[to]
 		title = "LIFT · LEVEL %d" % int(tf.lv)
 		what = "%s: %s" % [_fname(to).capitalize(), str(tf.sub)]
+	if n is Dictionary and n.has("title"):
+		title = str(n.title)
+		what = str(n.what)
 	card_box.add_child(Kiosk.caps(g, title, Style.EXCHANGE.lightened(0.4)))
 	card_box.add_child(UI.lbl(what, 8, UI.C_TEXT))
 	card_box.add_child(use_bar(what if g.touch else "Use", Style.EXCHANGE, true))

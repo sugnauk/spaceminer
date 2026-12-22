@@ -6,7 +6,8 @@ extends CanvasLayer
 ## present; otherwise hosts the interior itself the same way.
 
 const FStyle := preload("res://src/factions/faction_style.gd")
-const SCENE := "res://src/stations/interior.tscn"
+const SCENE := "res://src/stations/station_deck.tscn"   # inside a station: one deck in its outside shape
+const DEN := "res://src/stations/interior.tscn"   # Gallows Rock's stacked halls (exchange.gd)
 const HANGAR := "res://src/stations/hangar.tscn"
 const MOTHER := "res://src/stations/mother_deck.tscn"   # aboard a mothership or war base
 const BASE := "res://src/stations/home_base.tscn"   # your walkable home base (v0.25)
@@ -517,7 +518,7 @@ func dock(pt := {}) -> bool:
 	if gallery:
 		dest = BASE
 	ResourceLoader.load_threaded_request(dest)
-	ResourceLoader.load_threaded_request(SCENE)
+	ResourceLoader.load_threaded_request(hall_scene(opts))
 	var ld = g.get("loader")
 	if ld != null:
 		ld.want_mode_art("hangar")
@@ -628,6 +629,10 @@ func step_approach(dt: float):
 		appr = {}
 		_begin(dest, o, "fade")
 
+## The walkable scene of the station you are docked at.
+func hall_scene(o: Dictionary) -> String:
+	return DEN if str(o.get("style", "")) == "den" else SCENE
+
 ## Hangar lift up to the concourse (an auto-routed pilot walks in at the
 ## shop they were heading for).
 func to_concourse(opts := {}) -> bool:
@@ -636,7 +641,7 @@ func to_concourse(opts := {}) -> bool:
 	var o: Dictionary = node.opts.duplicate() if "opts" in node else {}
 	o.merge(opts, true)
 	# at your own base the lift goes up into the base, not a concourse
-	var dest := BASE if bool(o.get("home", false)) and str(o.get("zone", "")) == "" else SCENE
+	var dest := BASE if bool(o.get("home", false)) and str(o.get("zone", "")) == "" else hall_scene(o)
 	if o.has("mother"):
 		dest = MOTHER
 	if dest == BASE:
@@ -782,7 +787,7 @@ func _swap(path: String, opts: Dictionary):
 		g.ui.visible = false
 
 func _mount(opts: Dictionary):
-	_swap(SCENE, opts)
+	_swap(hall_scene(opts), opts)
 
 func _unmount():
 	if node != null:
