@@ -1,7 +1,8 @@
 extends SceneTree
 ## Dev tool: several screenshots of one capital city in one run.
 ##   xvfb-run godot --path godot -s res://tools/city_tour.gd -- out_dir SITE_KEY district:x:y [district:x:y ...]
-## District is port, market or show; x and y are tiles. Add "bench" to print
+## District is port, market or show; x and y are tiles in it, or "all" for
+## tiles of the whole city. Add "bench" to print
 ## frame times, "nohud" to hide the HUD, "zoom=1.5" for a wider or closer view than the default.
 
 var game: Node
@@ -62,9 +63,6 @@ func _process(_dt: float) -> bool:
 	if sc == null:
 		_open(here)
 		return false
-	if str(sc.map.get("district", "")) != here:      # the game put us back at the port
-		_open(here)
-		return false
 	if at >= 0 and sc != seen:            # a fresh scene: go to the stop again
 		at -= 1
 	if at >= 0:
@@ -88,22 +86,25 @@ func _process(_dt: float) -> bool:
 		OS.kill(OS.get_process_id())
 		return true
 	var n: Array = stops[at + 1]
-	if str(n[0]) != here:
-		_open(str(n[0]))
-		return false
 	at += 1
 	seen = sc
 	since = 0
 	if zoom > 0.0:
 		sc.zoom = zoom
 	sc.hud.visible = not nohud
-	sc.player.p = sc._free_spot(Vector2(n[1], n[2]) * sc.T)
+	var off := Vector2.ZERO
+	for a in sc.map.areas:
+		if str(a.d) == str(n[0]):
+			off = Vector2(a.r.position)
+	sc.player.p = sc._free_spot((Vector2(n[1], n[2]) + off) * sc.T)
 	sc.cam = sc.player.p
 	sc._process(0.0)
 	return false
 
 func _open(d: String):
 	here = d
+	if d == "all":
+		d = "port"
 	if game.scenes.in_mode():
 		var o: Dictionary = game.scenes.mode_opts.duplicate()
 		o.district = d

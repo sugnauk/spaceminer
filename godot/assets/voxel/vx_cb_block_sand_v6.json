@@ -1,0 +1,11 @@
+{
+ "name": "vx_cb_block_sand_v6",
+ "voxel": 1.5,
+ "w": 80,
+ "h": 64,
+ "pad": 1,
+ "depth": 200,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

@@ -187,6 +187,15 @@ func ready_for(view: Rect2, vt: float) -> bool:
 				return false
 	return true
 
+## Is this chunk part of the market canyon, whose levels each have their own look?
+func _tiers(c: Vector2i) -> int:
+	if not map.has("areas"):
+		return 1 if str(map.get("district", "")) == "market" else 0
+	for a in map.areas:
+		if str(a.d) == "market" and (a.r as Rect2i).has_point(c * CHUNK):
+			return 1
+	return 0
+
 func _make(c: Vector2i) -> Dictionary:
 	var tx_n := CHUNK * TX + APRON_NW + APRON_SE
 	var origin := c * CHUNK * TX - Vector2i(APRON_NW, APRON_NW)
@@ -229,7 +238,8 @@ func _make(c: Vector2i) -> Dictionary:
 	# v0.94 cyberpunk capitals: metal deck, dark pads with glowing marks
 	var deck := str(map.get("kind", "")) == "city"
 	mt.set_shader_parameter("deck", 1 if deck else 0)
-	mt.set_shader_parameter("tiers", 1 if str(map.get("district", "")) == "market" else 0)
+	mt.set_shader_parameter("tiers", _tiers(c))
+	mt.set_shader_parameter("river_liq", int(map.get("liquid", 1)))
 	# v0.48: a ground style swaps the meadow materials for sand, ash or snow
 	var swap: Dictionary = map.get("mat_swap", {})
 	for k in MAT:
@@ -287,7 +297,7 @@ func _bake(ch: Dictionary, world_scale: Vector2, vt: float):
 	bm.set_shader_parameter("tex_origin", ch.c * CHUNK * TX - Vector2i(APRON_NW, APRON_NW))
 	bm.set_shader_parameter("facade", 1 if str(map.get("kind", "")) == "city" else 0)
 	# v0.94 market canyon: each level's walls get their own building fronts
-	bm.set_shader_parameter("tiers", 1 if str(map.get("district", "")) == "market" else 0)
+	bm.set_shader_parameter("tiers", _tiers(ch.c))
 	bm.set_shader_parameter("tier_base", Gen.BASE_H * RES)
 	bm.set_shader_parameter("tier_h", Gen.LEVEL_H * RES)
 	bm.set_shader_parameter("hit_clip", Vector4(APRON_NW, APRON_NW, APRON_NW + CHUNK * TX + OVERLAP, APRON_NW + CHUNK * TX + OVERLAP))
