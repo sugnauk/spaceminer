@@ -9,7 +9,7 @@ const PX := 2
 const KM := 0.021                   # one tile, seen from the air (stretched: you can make it out from orbit)
 
 ## Liquids by liquid.gd kind (what fills the river, moat or sea).
-const LIQ := {0: Color("#0f3a5c"), 1: Color("#12415f"), 3: Color("#3f5a24"), 4: Color("#2c4a66"), 5: Color("#ff6a1c"), 7: Color("#7c4fd0")}
+const LIQ := {0: Color("#0f3a5c"), 1: Color("#12415f"), 2: Color("#3a4428"), 4: Color("#2c4a66"), 5: Color("#ff6a1c"), 7: Color("#7c4fd0")}
 const ROOF := {"neon": Color("#262a3d"), "rust": Color("#3a2a26"), "ice": Color("#55677a"), "glass": Color("#33304f"), "sand": Color("#5d4a34")}
 const LIT := {"neon": [Color("#58e0ff"), Color("#ff6ad0"), Color("#ffb45a")], "rust": [Color("#ff8a3a"), Color("#ffc46a"), Color("#ff5a3a")], "ice": [Color("#bff0ff"), Color("#ffd9a0"), Color("#7cc8ff")],
 	"glass": [Color("#c79bff"), Color("#7ce8ff"), Color("#ff9be8")], "sand": [Color("#ffc46a"), Color("#ffe2a8"), Color("#5ad8e0")]}
@@ -95,20 +95,32 @@ static func _district(img: Image, a: Dictionary, liq: Color, lit: Array, rng: Ra
 	var r: Rect2i = a.r
 	var glow: Color = GLOW[str(a.d)]
 	var from := r.position + Vector2i(2, 14)
-	img.fill_rect(Rect2i(from * PX, (r.end - from - Vector2i(2, 2)) * PX), Color(glow.darkened(0.72), 1.0))
-	# terraces: a lit edge at each step
-	for y in range(from.y, r.end.y - 2, 13):
-		img.fill_rect(Rect2i(Vector2i(from.x, y) * PX, Vector2i(r.size.x - 4, 1) * PX), Color(glow, 1.0))
-	if str(a.d) == "port":
-		for i in range(10):
-			var c := Vector2(r.position.x + 30 + (i % 5) * (r.size.x - 60) / 4.0, 62.0 + float(i / 5) * 30.0) * PX
-			for y in range(-12, 13):
-				for x in range(-12, 13):
+	var port := str(a.d) == "port"
+	# roofs, stalls and lanes in the district's own light, terrace by terrace
+	for y in range(from.y, r.end.y - 2):
+		for x in range(from.x, r.end.x - 2):
+			var b := hash(Vector2i(x / 6, y / 5)) % 100
+			var c := glow.darkened(0.8 if port else 0.62 + 0.0025 * float(b))
+			if (y - from.y) % 13 == 0:
+				c = glow.darkened(0.35)
+			elif not port and (x % 6 == 0 or y % 5 == 0):
+				c = glow.darkened(0.82)
+			for px in range(PX):
+				for py in range(PX):
+					var q := c
+					if rng.randf() < (0.03 if port else 0.16):
+						q = glow if rng.randf() < 0.5 else (lit[rng.randi() % 3] as Color)
+					img.set_pixel(x * PX + px, y * PX + py, Color(q, 1.0))
+	if port:
+		# the same fourteen pads (city_gen.gd): two rows of six, two large
+		for i in range(14):
+			var c := Vector2(17.5 + 22.0 * (i % 6), 58.5 + 22.0 * (i / 6)) if i < 12 else Vector2(166.0, 60.0 + 27.0 * (i - 12))
+			c = (c + Vector2(r.position)) * PX
+			var k := 14 if i < 12 else 22
+			for y in range(-k, k + 1):
+				for x in range(-k, k + 1):
 					var d := Vector2(x, y).length()
-					if d <= 12.0:
-						img.set_pixelv(Vector2i(c) + Vector2i(x, y), Color("#ffd45a") if d > 9.5 else Color("#4a4d58"))
-	else:
-		for i in range(420):
-			img.set_pixel(rng.randi_range(from.x * PX, (r.end.x - 3) * PX), rng.randi_range(from.y * PX, (r.end.y - 3) * PX), (lit[i % 3] as Color) if i % 2 == 0 else glow)
+					if d <= float(k):
+						img.set_pixelv(Vector2i(c) + Vector2i(x, y), Color("#ffd45a") if d > float(k) - 2.5 else Color("#4a4d58"))
 	if str(a.d) == "market":
 		img.fill_rect(Rect2i(Vector2i(r.position.x, Form.RIVER.x) * PX, Vector2i(r.size.x, Form.RIVER.y - Form.RIVER.x) * PX), Color(liq, 1.0))

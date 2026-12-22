@@ -55,7 +55,7 @@ const FORMS := {
 		"mark": ["vx_cb_catcher", Vector2(74, 64)], "line": "eight walls against the sand, a canal through the market"},
 	"island": {"name": "Harbour city", "order": ["show", "port", "market"], "gap": 16, "shape": "island", "look": "neon", "edge": "quay", "every": 12, "liquid": 0, "sea": true,
 		"mark": ["vx_cb_light", Vector2(50, 46)], "line": "an island with its piers out in the sea"},
-	"isles": {"name": "Stilt city", "order": ["port", "show", "market"], "gap": 32, "shape": "domes", "look": "rust", "edge": "bank", "every": 9, "liquid": 3, "sea": true,
+	"isles": {"name": "Stilt city", "order": ["port", "show", "market"], "gap": 32, "shape": "domes", "look": "rust", "edge": "bank", "every": 9, "liquid": 2, "sea": true,
 		"mark": ["vx_cb_still", Vector2(100, 70)], "line": "three islands in the mire, joined by the train"},
 	"moon": {"name": "Pressure city", "order": ["market", "port", "show"], "gap": 32, "shape": "domes", "look": "neon", "edge": "dome", "every": 6, "liquid": 4,
 		"line": "three domes on bare rock, joined by the train"},
