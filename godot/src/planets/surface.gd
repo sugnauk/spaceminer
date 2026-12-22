@@ -219,6 +219,7 @@ func setup(game, o := {}):
 	Dropships.setup(self)
 	NightOps.setup(self)
 	SiteOffer.setup(self)
+	SiteRun.setup(self)
 	SiteTwist.setup(self)            # the contract's twist, by dropship here (site_twist.gd)
 	terrain.lamps = []
 	if str(map.kind) == "city":
@@ -1300,6 +1301,7 @@ func _process(dt: float):
 	step_work(dt)
 	check_objective()
 	SiteOffer.step(self, dt)
+	SiteRun.step(self, dt)
 	SiteTwist.step(self, dt)      # the bonus objective's record (missions play item 1)
 	update_near()
 	stand_card_update()
@@ -2032,6 +2034,7 @@ func draw_room(v):
 	NightOps.lights(self, v)          # flares and the suit light first, so they get light slots
 	Dropships.draw(self, v)
 	SiteTwist.draw(self, v)
+	SiteRun.draw(self, v)
 	SiteOffer.draw(self, v)
 	var still: bool = g.settings.get("motion", false)      # reduced motion
 	for pr in _props_near():
@@ -2320,6 +2323,7 @@ func feed_suit():
 			lines.append_array(street.hud())
 		lines.append_array(SiteOffer.hud(self))
 		lines.append_array(SiteTwist.hud(self))
+		lines.append_array(SiteRun.hud(self))
 		lines.append_array(Dropships.hud(self))
 		var nl: Array = NightOps.hud(self)
 		if not nl.is_empty():

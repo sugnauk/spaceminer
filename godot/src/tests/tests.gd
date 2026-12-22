@@ -76,6 +76,7 @@ const GROUPS := {
 	"giants": "res://src/tests/tests_giants.gd",
 	"boosts": "res://src/tests/tests_boosts.gd",
 	"bosses": "res://src/tests/tests_bosses.gd",
+	"runs": "res://src/tests/tests_runs.gd",
 	"guns": "res://src/tests/tests_guns.gd",
 	"raids": "res://src/tests/tests_raids.gd",
 	"planets": "res://src/tests/tests_planets.gd",

@@ -375,7 +375,7 @@ func discount(si := -1) -> float:
 	var od: float = g.orgs.shop_discount(si) if g.get("orgs") != null else 0.0
 	if f == "":
 		return od
-	return maxf(float(DISCOUNT[rank(f)]), od)
+	return maxf(float(DISCOUNT[rank(f)]), od) + g.runs.discount(f)
 
 ## Discount that applies right now (0 unless docked).
 func discount_here() -> float:
@@ -495,6 +495,8 @@ func rival_of(o: Dictionary) -> String:
 		return g.cjobs.rival(o)    # conflict contracts name their foe
 	if o.has("story") and g.get("story") != null:
 		return g.story.rival(o)    # story chains name theirs too
+	if o.has("run"):
+		return ""                  # a named outlaw's crew, whom nobody claims
 	match str(o.get("kind", "")):
 		"jumpers", "bounty":
 			return "vharr"

@@ -95,7 +95,7 @@ func roll_foot(m: Dictionary, rng: RandomNumberGenerator):
 
 ## The faction the job fights.
 func foe_fac(o: Dictionary) -> String:
-	if (o.has("ckey") or o.has("story")) and g.get("cjobs") != null:
+	if g.jobs.sided(o) and g.get("cjobs") != null:
 		return g.cjobs.ship_fac(o, "vharr")
 	var f := str(o.get("foe", ""))
 	if f in ["vharr", "rust"]:
