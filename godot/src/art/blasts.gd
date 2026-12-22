@@ -177,6 +177,9 @@ func _hull(s: Dictionary) -> Array:
 	var v = g.vworld.layer
 	if s.has("model") and v.has_sprite(str(s.model)):
 		return [str(s.model), float(s.get("sc", 1.0))]
+	var cs: Array = g.combat_view.crew_ship(v, s)
+	if not cs.is_empty():
+		return cs
 	var nm: String = g.combat_view.styled(v, s)
 	return [nm, 1.0] if nm != "" else g.combat_view.model(s)
 
@@ -505,4 +508,4 @@ static func quad(ci: CanvasItem, p: Vector2, r: float, u: float, sd: float, col 
 		var im := Image.create(2, 2, false, Image.FORMAT_RGBA8)
 		im.fill(Color.WHITE)
 		_white = ImageTexture.create_from_image(im)
-	ci.draw_texture_rect(_white, Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(u, sd, maxf(col.h, 0.004), col.s) if col != FIRE else Color(u, sd, 0.0, 1.0))
+	ci.draw_texture_rect(_white, Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(u, sd, maxf(col.h, 0.004), minf(1.0, col.s * 1.5)) if col != FIRE else Color(u, sd, 0.0, 1.0))

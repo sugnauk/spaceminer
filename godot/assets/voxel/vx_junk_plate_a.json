@@ -1,0 +1,13 @@
+{
+ "name": "vx_junk_plate_a",
+ "voxel": 1.5,
+ "w": 64,
+ "h": 52,
+ "pad": 1,
+ "depth": 18,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.6,
+ "true_shade": true
+}

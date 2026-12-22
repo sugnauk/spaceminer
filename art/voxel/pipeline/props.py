@@ -700,29 +700,6 @@ def med_station():
     return anchors(m, lights=[[0.75, 2.25]])
 
 
-def loader_bot():
-    """The little cargo loader (faces +x): tracks, a rounded body, two forks."""
-    m = model(32, 25, 25)
-    x, y, z = m._grid()
-    for s in (-1, 1):
-        p = np.hypot(np.maximum(np.abs(x + 3) - 7, 0), z - 3.5)
-        m.fill((p <= 3.6) & (np.abs(y - s * 9) < 2.6), "dark")
-        for wx in (-10, -3, 4):
-            m.fill((np.hypot(x - wx, z - 3.5) < 1.8) & (np.abs(y - s * 9) < 3), "steel")
-    for k in range(13):
-        inset = max(0, k - 9) * 0.9
-        slab(m, rr_mask(m, -13 + inset, -7.5 + inset, 6 - inset, 7.5 - inset, 3), 5 + k, 6 + k, "orange" if k > 2 else "gunmetal")
-    m.fill((x > 4.4) & (x < 7.4) & (np.abs(y) < 5.5) & (z >= 9) & (z < 15), "dark")
-    for s in (-1, 1):
-        m.fill((x > 5) & (x < 8) & (np.abs(y - s * 2.8) < 1.3) & (z >= 10.5) & (z < 13.5), "cyan")
-        m.fill((x > 5) & (x < 15.5) & (np.abs(y - s * 5) < 1.5) & (z >= 1) & (z < 3), "steel")
-        m.fill((x > 5) & (x < 7) & (np.abs(y - s * 5) < 1.5) & (z >= 1) & (z < 9), "steel2")
-    m.fill((x > -10) & (x < -3) & (np.abs(y) < 4.5) & (z >= 17) & (z < 19), "gunmetal")
-    line3(m, (-11, 4, 16), (-11, 4, 23), "steel2")
-    m.fill((np.hypot(x + 11, y - 4) < 1.6) & (z >= 22) & (z < 24), "lamp_amber")
-    return anchors(m, lights=[[9.75, 2.25], [9.75, -2.25], [-8.25, -0.75]])
-
-
 def seat_post(m, r_foot, h):
     x, y, z = m._grid()
     q = np.hypot(x, y)
@@ -828,7 +805,6 @@ MODELS = {
     "vx_int_hangar_terminal": hangar_terminal,
     "vx_int_locker_tiny": locker_tiny,
     "vx_int_med_station": med_station,
-    "vx_int_loader_bot": loader_bot,
     "vx_decor_stool": stool,
     "vx_decor_table_round": table_round,
     "vx_decor_chair_cafe": chair_cafe,

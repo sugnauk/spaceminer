@@ -9,7 +9,7 @@ extends RefCounted
 ##    faction ability; bosses (faction flagships, outlaw captains, story and
 ##    bounty targets, `boss` ships) carry up to three and change tactics at
 ##    half hull: their cooldowns reset and run faster, and an outlaw captain
-##    cloaks and seeds mines as it runs.
+##    cloaks and seeds mines as it runs. A Vharr Mantle cloaks to attack.
 ##  * Fair: at most MAX_WINDING ships wind up at once and casts are spaced
 ##    GAP apart. Every wind-up shows a ring and its name over the ship, and
 ##    the lance shows its aim line, locking just before it fires.
@@ -146,10 +146,15 @@ func kit(s: Dictionary) -> Array:
 				break
 			if not out.has(k):
 				out.append(k)
+	if _mantle(s) and not out.has("cloak"):
+		out.append("cloak")    # the Swarm's stealth ship comes at you cloaked
 	if bs and fac == "outlaw" and not out.has("cloak"):
 		out.append("cloak")    # a fleeing outlaw captain cloaks and mines (plan)
 	kits[id] = out
 	return out
+
+func _mantle(s: Dictionary) -> bool:
+	return g.combat_view != null and g.combat_view.crew_ship_name(s) == "Mantle"
 
 # ------------------------------------------------------------------ hooks
 
@@ -252,7 +257,7 @@ func step(wi: int, dt: float):
 					cd[k] = float(def(k).cd)
 					_dash(s)
 				continue
-			if k == "cloak" and not (s.get("flee", false) or enraged.has(id)):
+			if k == "cloak" and not (s.get("flee", false) or enraged.has(id) or _mantle(s)):
 				continue
 			if k == "overcharge" and _ally(w, s).is_empty():
 				continue
@@ -520,7 +525,7 @@ func _step_timers(w: Dictionary, dt: float):
 			g.S.velocity = (g.S.velocity as Vector2) + to.normalized() * 420.0 * dt
 		if float(e.t) <= 0.0:
 			wells.erase(e)
-			ab._burst(e.p, 60.0, 0.3, Color.WHITE)
+			ab._burst(e.p, 60.0, 0.3, def("gravity").col)
 			ab._ring(e.p, 10.0, WELL_R * 1.4, 0.5, def("gravity").col, 6.0, 20.0)
 			_sfx("ab_implode", e.p)
 			if me.distance_to(e.p) < WELL_R * 0.8:
@@ -595,108 +600,21 @@ func _land(e: Dictionary, at: Vector2):
 
 # --------------------------------------------------------------- drawing
 
-## After abilities.draw in the same frame (its _pj and camera are set).
-func draw(ci: CanvasItem, w: Dictionary, lw: float):
-	var ab = g.abilities
-	var font: Font = ab.font
+## Only the words: the name of what a ship is winding up (ability_fx.gd draws
+## the effects as voxels).
+func draw(ci: CanvasItem, w: Dictionary, _lw: float):
+	var font: Font = g.abilities.font
+	if font == null:
+		return
 	var zk := maxf(0.25, float(g.zoom))
-	# wind-ups: a ring that closes in on the hull and the ability's name
 	for id in winding:
 		var s: Dictionary = g.combat.find(w, int(id))
 		if s.is_empty():
 			continue
-		var e: Dictionary = winding[id]
-		var col: Color = def(str(e.k)).col
-		var f := 1.0 - float(e.t) / maxf(0.01, float(e.max))
-		var r: float = ab._r(s)
+		var k := str(winding[id].k)
 		var pulse := 0.5 + 0.5 * sin(clock * 24.0)
-		ci.draw_circle(s.p, r * (1.2 + 0.6 * f), Color(col, 0.1 + 0.12 * f))
-		for i in range(3):
-			ci.draw_arc(ab._pj(s.p, Vector3(0, 0, 4.0 + i * 6.0)), r * (2.6 - 1.3 * f) * (1.0 - i * 0.15), 0.0, TAU, 32, Color(col, (0.4 + 0.5 * f) * (1.0 - i * 0.25)), lw * 2.0)
-		ab._ball(ci, s.p, 10.0, 3.0 + 7.0 * f, col, 0.6 + 0.4 * pulse, lw)
-		if str(e.k) in ["lance", "thermal", "ram"]:
-			var a: Vector2 = ab._pj(s.p, Vector3(0, 0, 8.0))
-			var locked: bool = float(e.t) <= LANCE_LOCK
-			var ln: float = LANCE_LEN if str(e.k) == "lance" else (THERM_LEN if str(e.k) == "thermal" else 340.0)
-			ci.draw_line(a, a + Vector2.from_angle(float(e.aim)) * ln, Color(Color("#ff5a4a") if locked else col, 0.25 + 0.4 * f), lw * (1.0 + 2.0 * f))
-		if str(e.k) == "emp":
-			ci.draw_arc(s.p, 260.0, 0.0, TAU, 64, Color(col, 0.15 + 0.25 * f), lw * 1.5)
-		if font != null:
-			var txt := "⚠ " + str(def(str(e.k)).name).to_upper()
-			var fs := int(12.0 / zk)
-			var p: Vector2 = (s.p as Vector2) + Vector2(-80.0 / zk, -r - 26.0 / zk)
-			ci.draw_string_outline(font, p, txt, HORIZONTAL_ALIGNMENT_CENTER, 160.0 / zk, fs, int(4.0 / zk), Color(0, 0, 0, 0.8))
-			ci.draw_string(font, p, txt, HORIZONTAL_ALIGNMENT_CENTER, 160.0 / zk, fs, Color("#ff8a6a").lerp(col, pulse))
-	# overcharged allies: a gold wire shell
-	for id in shell:
-		var s: Dictionary = g.combat.find(w, int(id))
-		if not s.is_empty():
-			ab._wire(ci, s.p, 4.0, ab._r(s) * 1.4, clock, def("overcharge").col, 0.7 * minf(1.0, float(shell[id])), lw * 1.2, false, 5, 2)
-	# overdrive: a red glow at the guns
-	for id in od:
-		var s: Dictionary = g.combat.find(w, int(id))
-		if not s.is_empty():
-			var n: Vector2 = ab._pj((s.p as Vector2) + Vector2.from_angle(float(s.get("a", 0.0))) * ab._r(s), Vector3(0, 0, 4.0))
-			ci.draw_circle(n, 7.0 + 2.0 * sin(clock * 40.0), Color(def("overdrive").col, 0.35))
-	# flak bubbles
-	for id in flak:
-		var s: Dictionary = g.combat.find(w, int(id))
-		if not s.is_empty():
-			ab._wire(ci, s.p, 0.0, FLAK_R, clock * 0.3, def("flak").col, 0.3, lw, true, 6, 2)
-			if rng.randf() < 0.3:
-				ab._burst((s.p as Vector2) + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(60.0, FLAK_R), 12.0, 0.2, def("flak").col)
-	# thermal lances
-	for id in therm:
-		var s: Dictionary = g.combat.find(w, int(id))
-		if not s.is_empty():
-			var dir := Vector2.from_angle(float(therm[id].a))
-			ab._beam3d(ci, {"a": (s.p as Vector2) + dir * ab._r(s), "b": (s.p as Vector2) + dir * THERM_LEN, "t": 0.85 + 0.15 * sin(clock * 47.0), "max": 1.0, "col": def("thermal").col, "w": 6.0}, lw)
-	# tethers on you
-	for e in tethers:
-		var s: Dictionary = g.combat.find(w, int(e.id))
-		if not s.is_empty():
-			var k := float(e.t) / 0.6
-			ci.draw_line(ab._pj(s.p, Vector3(0, 0, 8.0)), ab._pj(g.S.player, Vector3(0, 0, 8.0)), Color(def("hook").col, k), lw * 2.5)
-	# gravity wells on you
-	for e in wells:
-		var col: Color = def("gravity").col
-		var p: Vector2 = e.p
-		ci.draw_circle(p, WELL_R, Color(col, 0.07))
-		for i in range(3):
-			var rr := WELL_R * fmod(1.0 - clock * 0.8 - i / 3.0, 1.0)
-			ci.draw_arc(p, absf(rr), 0.0, TAU, 40, Color(col, 0.4 * absf(rr) / WELL_R), lw * 2.0)
-		var c: Vector2 = ab._pj(p, Vector3(0, 0, 16.0))
-		ci.draw_circle(c, 18.0, Color(col, 0.3))
-		ci.draw_circle(c, 11.0, Color(0.02, 0.0, 0.05))
-		ci.draw_arc(c, 11.0, 0.0, TAU, 24, col.lightened(0.4), lw * 2.0)
-	# cloaked ships you can't see yet: just a ripple in space
-	for id in cloak:
-		var s: Dictionary = g.combat.find(w, int(id))
-		if not s.is_empty() and hidden(s):
-			var r: float = ab._r(s)
-			ci.draw_arc(s.p, r * (1.0 + 0.1 * sin(clock * 5.0)), clock, clock + 2.5, 16, Color(def("cloak").col, 0.18), lw)
-	# their projectiles
-	for e in shots:
-		var p: Vector2 = e.p
-		var d: Vector2 = (e.v as Vector2).normalized() if (e.v as Vector2).length() > 1.0 else Vector2.RIGHT
-		match str(e.kind):
-			"torp":
-				var col: Color = def("torpedo").col
-				ci.draw_circle(ab._pj(p, Vector3(0, 0, 10.0)), 15.0, Color(col, 0.2))
-				ab._ball(ci, p, 10.0, 7.5, col, 1.0, lw)
-				ci.draw_arc(p, 26.0, 0.0, TAU, 24, Color("#ff5a4a", 0.5 + 0.4 * sin(clock * 12.0)), lw * 1.5)
-			"ion":
-				var c: Vector2 = ab._pj(p, Vector3(0, 0, 8.0))
-				ci.draw_line(c - d * 20.0, c, Color(def("ion").col, 0.5), lw * 4.0)
-				ci.draw_circle(c, 4.0, Color.WHITE)
-			"drone":
-				var c: Vector2 = ab._pj(p, Vector3(0, 0, 14.0))
-				var tri := PackedVector2Array([c + d * 13.0, c + d.rotated(2.5) * 9.0, c - d * 3.0, c + d.rotated(-2.5) * 9.0])
-				ci.draw_colored_polygon(tri, Color("#3a2024"))
-				ci.draw_circle(c + d * 4.0, 3.0, def("drones").col.lightened(0.3))
-			"mine":
-				var on := fmod(clock * 2.5 + float(e.id) * 0.13, 1.0) < 0.35
-				ab._ball(ci, p, 5.0, 7.0, Color("#5a4a4a"), 1.0, lw)
-				if on:
-					ci.draw_circle(ab._pj(p, Vector3(0, 0, 5.0)), 3.0, def("mines").col.lightened(0.3))
-				ci.draw_arc(p, 40.0, 0.0, TAU, 28, Color(def("mines").col, 0.15 if on else 0.07), lw)
+		var txt := "⚠ " + str(def(k).name).to_upper()
+		var fs := int(12.0 / zk)
+		var p: Vector2 = (s.p as Vector2) + Vector2(-80.0 / zk, -g.abilities._r(s) - 26.0 / zk)
+		ci.draw_string_outline(font, p, txt, HORIZONTAL_ALIGNMENT_CENTER, 160.0 / zk, fs, int(4.0 / zk), Color(0, 0, 0, 0.8))
+		ci.draw_string(font, p, txt, HORIZONTAL_ALIGNMENT_CENTER, 160.0 / zk, fs, Color("#ff8a6a").lerp(def(k).col, pulse))

@@ -1,7 +1,6 @@
 """Hull fittings: the parts you fit to a ship, drawn on its voxel hull in flight.
+The fixed guns are in ship_guns.py.
 
-  vx_fit_gun_s/m/l/xl     fixed combat guns (the hull's "guns" list, mining
-                          mounts excluded), by gun size
   vx_fit_turret_s/m/l/xl  crewed turrets (the hull's "turrets" list): a ring,
                           an armoured housing and twin barrels; the game turns
                           them to track the fight
@@ -44,36 +43,7 @@ from fine_kit import Hull  # noqa: E402
 
 # ------------------------------------------------------------------ models
 
-GUN = {"s": (9, 1.0, 3), "m": (11, 1.3, 4), "l": (13, 1.6, 5), "xl": (16, 2.0, 6)}
 F = 0.5                       # fine voxels, like the hulls (fine_kit.py)
-
-
-def gun(size):
-    """Fixed gun: a chamfered armoured cradle with a paint band, a breech
-    block with a lit charge slit, and a sleeved barrel with cooling rings and
-    a slotted muzzle brake. Bigger guns get twin barrels."""
-    ln, r, w = GUN[size]
-    m = Hull(ln * 2 + 4, w * 2 + 4, int(r * 2 + 6), F)
-    hw, zc = w / 2.0, 1.5 + r
-    a, b = -ln * 0.45, ln * 0.18
-    m.prism([(b, 0), (b, hw - 0.4), (b - 1.2, hw + 0.8), (a + 1, hw + 0.8), (a, hw - 0.2), (a, 0)], 0, 2.0, "gunmetal", bevel=0.8)
-    m.prism([(ln * 0.06, 0), (ln * 0.06, hw - 0.5), (-ln * 0.05, hw), (-ln * 0.4, hw), (-ln * 0.4, 0)], 1.4, 2.6 + r * 2, "steel2", bevel=0.9, trim="steel")
-    m.ink(m.rect(-ln * 0.36, -ln * 0.2, -1, hw - 0.5), "orange")
-    m.ink(m.rect(-ln * 0.29, -ln * 0.26, -1, hw - 0.5), "orange2")
-    m.paint((np.abs(m.Z - zc) < 0.5) & (m.AY > hw - 0.6) & (m.X > -ln * 0.32) & (m.X < -ln * 0.04), "lamp_red_dim")
-    two = size in ("l", "xl")
-    y, rr = (r * 0.9, r * 0.75) if two else (0.0, r)
-    end = ln * 0.85
-    m.tube((0, y, zc), (end, y, zc), rr * 0.78, "gunmetal")
-    m.tube((0, y, zc), (ln * 0.3, y, zc), rr + 0.3, "steel")
-    for q in (0.4, 0.49, 0.58):
-        m.tube((ln * q, y, zc), (ln * q + 0.5, y, zc), rr + 0.25, "steel2")
-    m.tube((end - 2.0, y, zc), (end, y, zc), rr + 0.45, "gunmetal2")
-    m.tube((end - 1.3, y, zc), (end - 0.8, y, zc), rr + 0.45, "dark")
-    m.tube((end - 0.5, y, zc), (end + 0.1, y, zc), max(0.5, rr - 0.35), "dark")
-    for s in ((1, -1) if two else (1,)):
-        m.anchor("tip", end + 0.5, y * s)
-    return m
 
 
 TURRET = {"s": (4.2, 6, 0.8), "m": (5.2, 8, 1.0), "l": (6.4, 10, 1.3), "xl": (7.8, 13, 1.6)}
@@ -175,8 +145,6 @@ def dish(tier):
 
 
 MODELS = {}
-for _s in GUN:
-    MODELS["vx_fit_gun_" + _s] = (lambda s: lambda: gun(s))(_s)
 for _s in TURRET:
     MODELS["vx_fit_turret_" + _s] = (lambda s: lambda: turret(s))(_s)
 for _t in RAD:

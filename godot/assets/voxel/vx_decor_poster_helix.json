@@ -1,11 +1,12 @@
 {
  "name": "vx_decor_poster_helix",
  "voxel": 1.5,
- "w": 14,
- "h": 4,
+ "w": 32,
+ "h": 12,
  "pad": 1,
- "depth": 16,
+ "depth": 38,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

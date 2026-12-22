@@ -7,6 +7,7 @@ const Weather := preload("res://src/planets/weather.gd")
 const Kit := preload("res://src/planets/ground_kit.gd")
 const FoeLook := preload("res://src/onfoot/foe_look.gd")
 const Gait := preload("res://src/onfoot/gait.gd")
+const Acts := preload("res://src/onfoot/acts.gd")
 const Personal := preload("res://src/onfoot/personal.gd")
 
 var t
@@ -17,7 +18,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_weather_cycle, test_storm_sight, test_hand_tools, test_rover_landing, test_rover_drive, test_machine_models, test_foe_looks]
+	return [test_weather_cycle, test_storm_sight, test_hand_tools, test_rover_landing, test_rover_drive, test_machine_models, test_foe_looks, test_act_models]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -279,3 +280,41 @@ func test_foe_looks():
 	ok(FoeLook.look_of({"role": "heavy", "n": 1}, "guard") == "heavy", "a heavy looks like a heavy")
 	ok(FoeLook.look_of({"role": "", "n": 1}, "bandit") == "b" and FoeLook.look_of({"role": "", "n": 2}, "bandit") == "", "troopers alternate between two looks")
 	ok(FoeLook.look_of({"role": "sniper"}, "husk") == "", "a look the crew lacks falls back to the trooper")
+
+## Every action pose has its models for each torso and pair of legs, every foe
+## its falls, and what is in the hands exists.
+func test_act_models():
+	var missing: Array = []
+	var art := func(n: String):
+		if not ResourceLoader.exists("res://assets/voxel/%s.png" % n) and not missing.has(n):
+			missing.append(n)
+	var torsos: Array = []
+	var trousers: Array = []
+	for f in DirAccess.get_files_at("res://assets/voxel"):
+		var n := f.trim_suffix(".import")
+		if n.begins_with("vx_chr_arms_") and n.ends_with("_rifle.png"):
+			torsos.append(n.trim_prefix("vx_chr_arms_").trim_suffix("_rifle.png"))
+		elif n.begins_with("vx_chr_legs_") and n.ends_with("_idle.png"):
+			trousers.append(n.trim_prefix("vx_chr_legs_").trim_suffix("_idle.png"))
+	ok(torsos.size() > 20 and trousers.size() > 20, "found the suits to check")
+	var steps := ["idle", "walk0", "walk0h", "walk1", "walk1h"]
+	var poses: Array = ["act:sit:slide", "act:work0:kneel:low_torch_0", "act:work1:kneel:low_torch_1", "act:work0:kneel:low_blade_0", "act:work1:kneel:low_blade_1"]
+	for legs in steps:
+		for a in ["type0", "type1", "swing0:baton_0", "swing1:baton_1", "heal:medpen", "heal:snack", "load:gun", "loadp:gun", "rifle:tool_cutter", "rifle:tool_drill_0", "rifle:tool_drill_1", "type1:slate"]:
+			var w: PackedStringArray = a.split(":")
+			poses.append("act:%s:%s%s" % [w[0], legs, ":" + w[1] if w.size() > 1 else ""])
+	for ps in poses:
+		var a: Dictionary = Acts.parse(ps)
+		art.call(Acts.body_model(a))
+		for tor in torsos:
+			art.call(Acts.arms_model(a, tor))
+		for lg in trousers:
+			art.call(Acts.legs_model(a, lg))
+		if str(a.tool) not in ["", "gun"]:
+			art.call("vx_act_" + str(a.tool))
+	for crew in FoeLook.LOOKS:
+		for look in FoeLook.LOOKS[crew]:
+			for k in ["fall0", "fall1", "down"]:
+				art.call("vx_act_foe_%s%s_%s" % [crew, "" if look == "" else "_" + str(look), k])
+	ok(missing.is_empty(), "every action pose and fall has its models (%d missing: %s)" % [missing.size(), str(missing.slice(0, 5))])
+	ok(Acts.parse("rifle_walk0").is_empty(), "an ordinary pose is left alone")

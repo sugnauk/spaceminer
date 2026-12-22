@@ -26,6 +26,7 @@ const ISLE_Z := 6.0             # terrace height (4 voxels)
 const RAMP := 4.0               # how far out from its edge you start to step up
 const CHANNEL_LIFT := -18.0     # a trench's grate is level with the floor
 const SKIRT_LIFT := -61.0       # the hull hangs from the floor's edge
+const FLANK_LIFT := -37.0       # the hull's side, its first step just under the floor
 const SKIRT_ROWS := 3           # and needs this many empty tiles below it
 const TRUSS_Z := 72.0
 const HOIST_Z := 24.0
@@ -196,6 +197,9 @@ func dress_base():
 			if free:
 				layer = int(room.tiles[q])
 				skirt(Vector2(q.x + 0.5, q.y + 1.0) * T)
+		for sd in [-1, 1]:
+			if not room.tiles.has(q + Vector2i(sd, 0)):
+				_flank(q, sd)
 	_walls()
 	if room.hub:
 		_arches()
@@ -207,6 +211,17 @@ func dress_base():
 		_block(s[0], Vector2(22, 18), 0.0, 40.0)
 	for q in room.tiles:
 		_wall_shade(q)
+
+## The hull stepping down beside a room's east or west edge, where nothing
+## stands next to it or in front.
+func _flank(q: Vector2i, sd: int):
+	for j in [1, 2]:
+		for k in range(-4, 3):
+			if room.tiles.has(q + Vector2i(sd * j, k)):
+				return
+	layer = int(room.tiles[q])
+	var p := Vector2(q.x + (1.0 if sd > 0 else 0.0), q.y + 0.5) * T + Vector2(sd * 26.0, 0)
+	_put(Vary.tile("vx_bw_flank", q.x, q.y, 43), p, 0.0 if sd > 0 else PI, FLANK_LIFT, -9950.0 + p.y * 0.001)
 
 ## Ribs, planting and trailing leaves along the tall back walls.
 func _walls():
@@ -223,7 +238,7 @@ func _walls():
 				room.add_prop("vx_bd_pilaster", p + Vector2(0, 2), 0, 0.0, Vector2(18, 8))
 		elif posmod(q.x, 4) == 1 and lx > 1 and lx < r.rect.size.x - 2 and not str(r.key).begins_with("hangar") and str(r.key) != "cargo":
 			if _free(Rect2(p + Vector2(-24, -4), Vector2(48, 18))):
-				room.add_prop("vx_int_dp_trough" + kit, p + Vector2(0, 8), 0, 0.0, Vector2(46, 13))
+				room.add_prop(room.BaseLook.trough(room.look, "vx_int_dp_trough" + kit), p + Vector2(0, 8), 0, 0.0, Vector2(46, 13))
 
 func _free(r: Rect2) -> bool:
 	for s in room.solids:
@@ -455,6 +470,9 @@ func bake_shadows():
 		if str(s[0]).begins_with("vx_bd_skirt"):
 			var e: Vector2 = s[1] - Vector2(T * 0.5, -6.0)
 			_quad(Rect2(e, Vector2(T, 54)), [0.0, 0.0, 0.97, 0.97])
+		elif str(s[0]).begins_with("vx_bw_flank"):
+			var out: Array = [0.0, 0.85, 0.85, 0.0] if float(s[2]) == 0.0 else [0.85, 0.0, 0.0, 0.85]
+			_quad(Rect2(s[1] + Vector2(-19, 8), Vector2(38, T)), out)
 	for r: Rect2 in isles:
 		_quad(Rect2(r.position.x + 2.0, r.end.y + 1.5, r.size.x + 1.0, 7.0), [0.4, 0.4, 0.0, 0.0])
 		_quad(Rect2(r.end.x + 1.5, r.position.y - 3.0, 5.0, r.size.y + 4.0), [0.34, 0.0, 0.0, 0.34])
@@ -492,6 +510,9 @@ func draw_live():
 			blob(n.p + Vector2(2.5, 2), Vector2(12, 8.5), 0.5)
 	if not bool(room.player.get("seated", false)) and room.arrive < 0.0 and room.launch < 0.0:
 		blob(room.player.p + Vector2(2.5, 2), Vector2(12, 8.5), 0.55)
+	for b in (room.get("bots") if room.get("bots") != null else []):
+		if room.visible_at(b.p, 30.0):
+			blob(b.p + Vector2(3, 2), Vector2(17, 12), 0.5)
 	if over != null:
 		var p := Vector2(hoist_x(), trusses[0][1].y)
 		if room.visible_at(p, 60.0):

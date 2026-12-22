@@ -2,6 +2,76 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.249.0 (2026-12-22)
+
+- Every home base location now has its own character: Kepler Yard is brass, planting and star charts, Glacier Drift has heat pipes, frost and snowy pines, Ember Cut is riveted iron, gears and furnaces, and Gallows Rock is patched plates, neon and bottles.
+- Base rooms no longer mirror themselves. Corners, garden beds and lounges are dressed differently at each location, down to the timber of your quarters.
+- Base walls are rebuilt with real depth: lit coves, shelves, screens, planting, art, tool racks and windows, and low walls you can set things on.
+- Station, hangar and ship walls get the same treatment, with new vents, lamps, pipes, signs and screens.
+- All plants, furniture, lamps, posters and displays from the Decor shop are remade as finer voxel objects.
+
+## v0.248.0 (2026-12-22)
+
+- Police have their own ships: the Outrider, Exciseman, Bailiff, Truncheon and Magistrate, in white and blue with flashing beacons.
+- Pirates have their own ships: the Gaff, Flenser, Grapnel, Marlinspike, Undertow and Gallowglass. They ambush you, raid haulers and lead bounty gangs. In the Clans' own space you still meet Rustbanner raiders.
+- Bounty hunters who come for your head fly the Headsman, with its axe-blade bow.
+- Four new Vharr ships join the Swarm: the Sliver fighter, the blade-armed Shrike, the Mantle, which cloaks as it attacks, and the Cradle carrier.
+- The target card names these ships, they break up as themselves, and boarding one puts you on its own deck.
+
+## v0.247.0 (2026-12-22)
+
+- Each ship gun type has its own look on your hull, in every size: laser repeaters, autocannons with ammo drums, fanned scatterguns, coiled railguns and violet distortion cannons.
+- Guns kick back when they fire, and shots leave from the real barrels.
+- A railgun lights up from breech to muzzle as it charges.
+
+## v0.246.0 (2026-12-22)
+
+- Every planet now has debris fields: dead satellites among torn solar wings, spent engines, tanks, hull plates and pieces of station. Lawless space has the most.
+- Hold fire near a piece to cut it up with the salvage beam for metal, electronics and parts. Satellites hold their own components and sometimes a data core, and propellant tanks top up your thrusters.
+- A scanner ping charts debris fields on the minimap. One is always a short flight from the station.
+- New salvage contract: clear a debris field, and keep what you reclaim.
+- Working satellites now orbit near stations in patrolled space. You can steal one for better parts: hover beside it and keep holding fire. It is a crime, so check who is watching.
+
+## v0.245.0 (2026-12-22)
+
+- Ships now blow up according to their size: fighters pop in a flash of burning metal, frigates burn and snap in two, and battleships and flagships burn along the hull before their reactor goes in a ring of fire.
+- Every ship breaks into pieces of its own hull, which drift off burning and then go up. Your own ship does too.
+- All 24 ship abilities, the enemy's abilities and the ultimates are now 3D voxel effects like the new ship explosions: lightning, plasma domes, burning beams, black holes, rockets, drones and mines.
+- Gate portals, the jump tunnel and lightspeed hops are rebuilt the same way: a swirling plasma well, hoops of plasma and comets, a drive that winds up round your hull and a bow wave at speed.
+- Big battles draw a little faster: the empty space in and around voxel models costs less.
+- The Cloak takes your hull apart into a shimmer, and the Decoy Holo is now a hologram of your ship.
+
+## v0.244.0 (2026-12-22)
+
+- Every ship now has landing gear that folds out as it comes in, takes the weight on touchdown and folds away on launch.
+- Hangar doors are heavy segmented doors: lock pins draw back, cogs turn, warning beacons sweep, and gas blows from the seals before the blue atmosphere shield shows behind them.
+- Deck clamps swing in to hold a docked ship and let go on launch.
+- Landing thrusters and engines burn with solid voxel flames, and raise dust on a planet or vapour on a deck.
+- Your base opens a mechanical roof iris for arrivals and launches.
+- Entering an atmosphere wraps the ship in a sheet of plasma.
+
+## v0.243.0 (2026-12-22)
+
+- On-foot actions are now full 3D voxel animations: you kneel and work with your hands to loot, plant charges, patch people up and cut hostages free, with the right tool in hand.
+- Hostages and prisoners are bound on their knees, their cuffs drop off, and they get to their feet before they follow you.
+- Salvage torches, door cutting and mining throw sparks, slag, chips and smoke, and hacking opens a hologram that fills in as you work.
+- Enemies fall and stay where they drop, crates swing open, and gunfire, casings, magazines, strikes and healing are all voxel models.
+
+## v0.242.0 (2026-12-22)
+
+- Cargo rebuilt as detailed 3D crates that show what is inside: open hoppers of coloured ore, ribbed goods containers and strapped black contraband cases
+- Loose crates in space really tumble, and burn when a ship is blown apart; loader drones close their jaws on them and drop them into cargo pods that slide open
+- Your base's cargo drones now fly down, grab crates off your ship's ramp and set them down in a puff of dust, with moving shadows
+- Loader robots in hangars and on boarded ships lift crates on real forks
+- The cargo control screen shows the same crates instead of flat coloured squares
+
+## v0.241.0 (2026-12-22)
+
+- Things you find in open space are now real 3D objects: smuggled goods, escape pods, stranded pilots, signal caches, crystal veins, wrecks, smuggler hideouts and void rifts
+- The Concord relic site is an ancient monument: rock breaks away as you dig, its spires light up and the relic rises free
+- Meteor storms throw burning meteors and tumbling rock past your ship
+- Signal caches pop open, veins shatter into their rocks, and pods and goods are pulled in to your ship
+
 ## v0.240.0 (2026-12-22)
 
 - Gun rounds, missiles, ship beams, muzzle flashes, hull hits and shield hits are now 3D voxel effects in the style of the new explosions, with a different round for every gun type.

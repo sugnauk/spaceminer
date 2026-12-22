@@ -47,6 +47,10 @@ const LINES := {
 		"A wrecked {hull} is drifting at {place}. Hold over it long enough to strip what's worth saving. Watch for anyone else with the same idea.",
 		"We lost a {hull} out at {place}. The crew got out; the parts didn't. Strip the wreck and keep a share.",
 	],
+	"sweep": [
+		"There's a dead satellite and {sweep} loose pieces of wreckage in the lanes off {place}, and our haulers keep dodging them. Take a ship with a hold, cut the lot up with your salvage beam and keep what you reclaim.",
+		"Something broke up off the rim of {place} and nobody's cleaned it up. Hold fire near each piece until it's gone. The scrap's yours on top of the pay.",
+	],
 	"prospect": [
 		"Long-range scans picked up a signal at {place} we can't make sense of. Fly out and get a proper reading.",
 		"There's something at {place} worth charting. Get close enough for a clean scan and send it back to us.",
@@ -83,7 +87,7 @@ func briefing(o: Dictionary) -> Dictionary:
 		var who: String = g.people.name_of(str(o.who)) if g.get("people") != null else str(o.get("who", ""))
 		return {"from": from, "text": str(o.brief), "sign": who}
 	var kind := str(o.get("kind", ""))
-	var opts: Array = LINES.get(kind, [])
+	var opts: Array = LINES.get("sweep" if o.has("sweep") else kind, [])
 	if opts.is_empty():
 		return {"from": from, "text": "", "sign": ""}
 	var id := int(o.get("id", 0))
@@ -118,7 +122,7 @@ func _fields(o: Dictionary) -> Dictionary:
 		foe_name = str(g.factions.def(foe).get("short", foe.capitalize()))
 	return {"place": place, "ore": ore, "n": int(o.get("n", 0)), "need": int(o.get("need", 0)),
 		"lost": maxi(0, int(o.get("n", 0)) - int(o.get("need", 0))), "target": str(o.get("target", "the raider chief")),
-		"cls": cls, "hull": str(o.get("hull", "ship")), "cargo": str(o.get("cargo", "supplies")), "foe": foe_name,
+		"cls": cls, "hull": str(o.get("hull", "ship")), "sweep": int(o.get("sweep", 1)) - 1, "cargo": str(o.get("cargo", "supplies")), "foe": foe_name,
 		"sector": int(o.get("sector", 0)) + 1, "build": str(o.get("key", "structure")).replace("_", " ")}
 
 # ----------------------------------------------------------- objectives
@@ -148,8 +152,12 @@ func objectives(o: Dictionary) -> Array:
 			steps = [[go, here], ["Find %s" % str(o.get("target", "the target")), seen and here],
 				["Disable or destroy them", false]]
 		"salvage":
-			var t := float(o.get("t", 0.0))
-			steps = [[go, here or t > 0.0], ["Hold over the wreck  %d%%" % int(jb.progress_of(o) * 100.0), false]]
+			if o.has("sweep"):
+				var gone: int = int(o.sweep) - g.junk.job_left(o).size()
+				steps = [[go, here or gone > 0], ["Cut up the debris  %d/%d" % [gone, int(o.sweep)], false]]
+			else:
+				var t := float(o.get("t", 0.0))
+				steps = [[go, here or t > 0.0], ["Hold over the wreck  %d%%" % int(jb.progress_of(o) * 100.0), false]]
 		"prospect":
 			steps = [[go, here], ["Scan the signal up close", false]]
 		"combat":

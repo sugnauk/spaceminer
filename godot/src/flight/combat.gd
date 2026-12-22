@@ -275,6 +275,18 @@ func spawn(wi: int, fac: String, k: String, p: Vector2) -> Dictionary:
 	w.warships.append(s)
 	return s
 
+## A pirate: a Clan-side raider (standing, loot and rules as ever) in one of
+## the pirates' own ships. In the Clans' own space raiders are Clan gangs and
+## fly Clan ships, unless `anywhere` (jobs that name pirates).
+func spawn_pirate(wi: int, k: String, p: Vector2, anywhere := false) -> Dictionary:
+	var s := spawn(wi, "rust", k, p)
+	if anywhere or not clan_space(wi):
+		s.crew = "pirate"
+	return s
+
+func clan_space(wi: int) -> bool:
+	return g.get("galaxy") != null and str(g.galaxy.culture_key(g.db.system_of(wi))) == "rust"
+
 func max_hp(fac: String, k: String) -> float:
 	return float(cls(k).hp) * (1.15 if fac == "vharr" else 1.0)
 

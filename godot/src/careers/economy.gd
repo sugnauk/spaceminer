@@ -250,6 +250,9 @@ func _make_contract() -> Dictionary:
 		var bodies: Array = BODIES.get(kind, ["kma"])
 		o.org = str(bodies[randi() % bodies.size()])
 	var reward := {"credits": 0.0, "items": {}, "rep": (10.0 + top * 2.0) * (1.0 + 0.5 * tier)}
+	# every other salvage job is a debris field to clear (orbit_junk.gd)
+	if kind == "salvage" and int(o.id) % 2 == 0 and line.is_empty():
+		o.sweep = 1
 	if kind in g.jobs.FIELD_KINDS:
 		if not g.jobs.make(o, reward, top):
 			return {}

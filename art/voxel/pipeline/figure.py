@@ -40,6 +40,15 @@ FAR = 99.0
 
 LEG_POSES = ("idle", "walk0", "walk0h", "walk1", "walk1h", "climb0", "climb1", "sit")
 ARM_POSES = LEG_POSES + ("aim", "rifle")
+# What people do with their hands (actions.py builds them, onfoot/acts.gd
+# plays them). On one knee: working at something low, hands tied behind,
+# hands on the head. On your feet: at a panel, a strike or a throw (drawn
+# back, then through), something to the neck or mouth, a hand at the belt for
+# a magazine (a long gun, then a pistol).
+ACT_LEGS = ("kneel", "slide")
+LOW_ARMS = ("work0", "work1", "bound", "up")
+ACT_ARMS = LOW_ARMS + ("type0", "type1", "swing0", "swing1", "heal", "load", "loadp")
+LOW = ("sit",) + ACT_LEGS + LOW_ARMS             # everything above the hips is lower
 SIT_DROP = 6                     # seated, everything above the hips sits lower
 
 _x = np.arange(SX) + 0.5 - SX / 2.0
@@ -108,7 +117,7 @@ class Limb:
 class Figure:
     def __init__(self, pose):
         self.pose = pose
-        self.sit = pose == "sit"
+        self.sit = pose in LOW
         self.drop = SIT_DROP if self.sit else 0
         self.legs = self._legs(pose)
         self.arms = self._arms(pose)
@@ -116,11 +125,21 @@ class Figure:
     # ---------------------------------------------------------- legs
     def _legs(self, pose):
         out = []
+        if pose in LOW_ARMS:
+            pose = "kneel"
         for side in (1, -1):
             y = 3.5 * side
             raised = pose == ("climb0" if side > 0 else "climb1")
             if pose == "sit":
                 j = [(14, -1, y, 8, 2, 2.5), (9, 8, y, 8, 2, 2.5), (8, 9, y, 7, 2, 2.5), (0, 9, y, 0, 2, 2.5)]
+            elif pose == "kneel" and side > 0:
+                j = [(14, -1, y, 8, 2, 2.5), (9, 6, y, 8, 2, 2.5), (8, 7, y, 7, 2, 2.5), (0, 7, y, 0, 2, 2.5)]
+            elif pose == "kneel":
+                j = [(14, 0, y, 9, 3, 2.5), (9, 0, y, 3, 2, 2.5), (8, -1, y, 2, 2, 2.5), (0, -9, y, 2, 2, 2.5)]
+            elif pose == "slide" and side > 0:
+                j = [(14, -1, y, 7, 2, 2.5), (8, 6, y, 5, 2, 2.5), (0, 12, y, 2, 2, 2.5)]
+            elif pose == "slide":
+                j = [(14, -1, y, 7, 2, 2.5), (9, 6, y, 5, 2, 2.5), (8, 6, y, 2, 2, 2.5), (0, -1, y, 2, 2, 2.5)]
             elif raised:
                 j = [(14, 0, y, 15, 2, 2.5), (9, 6, y, 16, 2, 2.5), (8, 6, y, 15, 2, 2.5), (0, 6, y, 6, 2, 2.5)]
             else:
@@ -128,7 +147,7 @@ class Figure:
                 lift = 1.0 if f < -0.4 else 0.0
                 j = [(14, 0, y, 14, 3, 2.5), (9, 1.8 * f + 0.5 * abs(f), y, 9, 2, 2.5), (4, 3.4 * f, y, 4, 2, 2.5), (0, 4.0 * f, y, lift, 2, 2.5)]
             l = Limb(side, j)
-            fx, fz = j[-1][1], j[-1][3]
+            fx, fz = j[-1][1], (0 if pose in ACT_LEGS else j[-1][3])
             l.foot = (_snap(fx, 2), y, fz)
             out.append(l)
         return out
@@ -152,7 +171,9 @@ class Figure:
         for side in (1, -1):
             y = 7.5 * side
             dz = -float(self.drop)
-            if pose == "sit":
+            if pose in ACT_ARMS:
+                j = self._act_arm(pose, side)
+            elif pose == "sit" or pose in ACT_LEGS:
                 j = [(26, 0, y, 20, 2, 1.5), (19, 0, y, 13, 2, 1.5), (10, 9, y, 11, 1.5, 1.5)]
             elif pose == "aim":
                 j = [(26, 0, y, 25, 2, 1.5), (19, 4, 6.5 * side, 22, 2, 1.5), (10, 14, 1.5 * side, 22, 1.5, 1.5)]
@@ -164,9 +185,36 @@ class Figure:
                 a = {"walk0": -3.0, "walk0h": -1.5, "walk1": 3.0, "walk1h": 1.5, "climb0": -3.0, "climb1": 3.0}.get(pose, 0.0) * side
                 j = [(26, 0, y, 26, 2, 1.5), (19, a * 0.45 - 0.4, y, 19, 2, 1.5), (10, a * 1.25 + 1.0, y, 10 + abs(a) * 0.2, 2, 1.5)]
             l = Limb(side, j)
-            l.up = pose in ("aim", "rifle")
+            l.up = pose in ("aim", "rifle", "type0", "type1", "heal", "load", "loadp")
             out.append(l)
         return out
+
+    @staticmethod
+    def _act_arm(pose, side):
+        """Shoulder, elbow and hand of one arm (side 1 is the left)."""
+        def arm(elbow, hand, z=26):
+            return [(26, 0, 7.5 * side, z, 2, 1.5), (19, elbow[0], elbow[1] * side, elbow[2], 2, 1.5),
+                    (10, hand[0], hand[1] * side, hand[2], 1.5, 1.5)]
+        beat = (side > 0) == pose.endswith("0")           # the hand that is up this beat
+        if pose in ("work0", "work1"):
+            return arm((3, 7.5, 14), (12, 3, 11) if beat else (10, 3, 7), 20)
+        if pose == "bound":
+            return arm((-3, 7.5, 14), (-6, 1.5, 9), 20)
+        if pose == "up":
+            return arm((1, 10.5, 24), (-1, 5.5, 31), 20)
+        if pose in ("type0", "type1"):
+            return arm((3, 7.5, 19), (12, 3, 23) if beat else (12, 3.5, 20))
+        if pose == "swing0":
+            return arm((4, 8, 20), (11, 3, 23)) if side > 0 else arm((-4, 9.5, 29), (-3, 8.5, 38))
+        if pose == "swing1":
+            return arm((-3, 8, 19), (-5, 7.5, 12)) if side > 0 else arm((5, 6.5, 24), (15, 1.5, 21))
+        if pose == "heal":
+            return arm((0, 7.5, 19), (2, 7.5, 10)) if side > 0 else arm((4, 9.5, 21), (6, 3.5, 28))
+        if side > 0:                                      # load, loadp: at the belt
+            return arm((-1, 8.5, 19), (3, 6.5, 13))
+        if pose == "loadp":
+            return arm((4, 6.5, 22), (14, 1.5, 22))
+        return [(26, 0, -7.5, 26, 2, 1.5), (19, 0.5, -8.5, 19, 2, 1.5), (10, 9, -4, 21, 1.5, 1.5)]
 
     # --------------------------------------------------------- torso
     def torso(self, z0, z1, g=0, x0=-FAR, x1=FAR, y0=-FAR, y1=FAR, gy=None, corner=True):

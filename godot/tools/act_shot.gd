@@ -1,0 +1,218 @@
+extends SceneTree
+## Dev tool: on-foot actions (src/onfoot/acts.gd) frame by frame. Boards a
+## site, sets the action up and saves a strip of moments, zoomed in on you.
+## Run under xvfb-run with --fixed-fps 60:
+##   godot --path godot --fixed-fps 60 -s res://tools/act_shot.gd -- out.png <what> [armour set] [zoom]
+## what: hostage, crate, body, hack, cut, relay, breaker, revive, heal, eat,
+## strike, throw, reload, slide, plant, prisoner, fight, foes, tag,
+## salvage, drill (every pose in a row, no site)
+
+const KIND := {"hostage": "hostage", "hack": "vault", "relay": "raid", "plant": "raid", "breaker": "clear", "crate": "vault"}
+const TIMES := {
+	"hostage": [0.1, 0.35, 0.6, 1.3], "crate": [0.04, 0.12, 0.3, 0.42], "body": [0.1, 0.3, 0.6, 0.8], "hack": [0.5, 2.0, 4.0, 5.4], "cut": [0.6, 2.0, 3.5, 4.2], "relay": [0.4, 1.4, 2.6, 3.2],
+	"breaker": [0.1, 0.3, 0.6, 1.0], "revive": [0.1, 0.3, 0.6, 1.1], "heal": [0.05, 0.2, 0.4, 0.7], "eat": [0.05, 0.2, 0.5, 0.9], "strike": [0.03, 0.1, 0.16, 0.28], "throw": [0.08, 0.2, 0.3, 0.6],
+	"reload": [0.1, 0.5, 1.0, 1.4], "slide": [0.03, 0.12, 0.22, 0.32], "plant": [0.1, 0.4, 1.0, 3.2], "prisoner": [0.0, 0.2, 0.5, 1.2], "fight": [0.1, 0.25, 0.3, 0.8], "foes": [0.05, 0.2, 0.4, 1.2], "tag": [0.1, 0.3, 0.6, 1.0],
+	"salvage": [0.5, 1.5, 2.5, 4.2], "drill": [0.3, 0.6, 1.0, 1.5]}
+
+var game: Node
+var frame := 0
+var out := "/tmp/act.png"
+var what := "hostage"
+var armour := "marine"
+var zoom := 3.0
+var strip: Array = []
+var room
+var t0 := 0.0
+var next := 0
+
+func _initialize():
+	var a := OS.get_cmdline_user_args()
+	out = a[0]
+	what = a[1]
+	if a.size() > 2:
+		armour = a[2]
+	if a.size() > 3:
+		zoom = float(a[3])
+	root.size = Vector2i(1280, 800)
+	var main: Node = load("res://main.tscn").instantiate()
+	root.add_child(main)
+	game = main if main.get("S") != null else main.get_child(0)
+
+func board():
+	var g = game
+	if g.ui.get("front") != null and g.ui.front != null:
+		g.ui.front.visible = false
+	g.ui.menu = false
+	g.S = g.new_state(true)
+	g.rebuild_all()
+	g.settings[g.devmode.KEY] = true
+	g.settings[g.devmode.GOD] = true
+	for sl in ["torso", "legs", "helmet"]:
+		g.personal.look()[sl] = armour
+	g.personal.look()["pack"] = ""
+	g.personal.st().guns = [{"key": "rifle", "r": 0}, {"key": "pistol", "r": 0}]
+	g.personal.st().gun = 0
+	if what in ["salvage", "drill"]:
+		for q in g.sites.all():
+			if str(q.kind) == ("crash" if what == "salvage" else "ore"):
+				g.S.current = g.sites.planet_of(q)
+				g.sites.enter(str(q.key), 0, {})
+				return
+		print("no such site")
+		return
+	if what in ["cut", "prisoner"]:
+		g.S.player = Vector2(1600, 0)
+		var o: Dictionary = g.combat.spawn(int(g.S.current), "rust", "corvette", g.S.player + Vector2(40, 0))
+		o.merge({"model": "vx_ship_leviathan", "trader": true, "call": "KX-1", "outlaw": true, "drugs": {"starsalt": 10}, "goods": {"parts": 12}, "disabled": true}, true)
+		o.hp = 1.0
+		g.boarding.board(o)
+		return
+	var gr = g.ground
+	var m: Dictionary = gr.make_offer(false)
+	m.type = str(KIND.get(what, "clear"))
+	m.foe = "guard" if what in ["hack", "crate"] else "bandit"
+	m.tier = 3
+	m.seed = 4242
+	m.wi = int(g.S.current)
+	gr.st().active = m
+	gr.board()
+
+func start():
+	var s = room
+	var p: Vector2 = s.player.p
+	for e in s.enemies:
+		if what not in ["foes", "fight"]:
+			e.p = Vector2(-900, -900)
+			e.state = "patrol"
+	match what:
+		"hostage":
+			at(s.hostages[0].p)
+		"crate":
+			at(s.crates[0].p)
+		"hack":
+			at(s.sec.terms[0].p, 26.0)
+		"relay":
+			at(s.bunker.relay.p, 26.0)
+		"breaker":
+			at(s.power.breaker, 24.0)
+		"cut":
+			var d: Dictionary = s.breach.doors[s.breach.doors.size() - 1]
+			s.player.p = d.p + Vector2(8, 34)
+			s.SiteBreach.use(s, {"kind": "br_door", "door": d})
+			return
+		"salvage":
+			at(s.salvage_pts[0].p)
+		"drill":
+			at(s.ore_nodes[0].p, 26.0)
+		"heal":
+			s.player.hp = 20.0
+			s.medpen()
+			return
+		"eat":
+			s.acts.healed(true)
+			return
+		"reload":
+			s.player.ammo = 1
+			s.reload()
+			return
+		"slide":
+			s.roll()
+			return
+		"throw":
+			s.g.personal.st().grenades = 3
+			s.grenade()
+			return
+		"revive":
+			s.allies.append({"name": "Mara", "p": p + Vector2(20, 0), "hp": 0.0, "max_hp": 60.0, "face": 0.4, "walk": 0.0, "moving": false, "cool": 9.0, "to": p, "down": true, "slot": 0})
+		"plant":
+			at(s.objective.charges[0].p)
+		"body":
+			at(s.crates[0].p + Vector2(0, 60))
+			p = s.player.p
+			s.drops.append({"p": p + Vector2(18, 4), "items": [{"k": "cr", "n": 5}], "kind": "body", "name": "Body"})
+		"tag":
+			if not s.cargo.is_empty():
+				at(s.cargo[0].p)
+		"prisoner":
+			var e: Dictionary = s.enemies[0]
+			e.p = p + Vector2(26, 0)
+			e.face = PI * 0.8
+			e.boss = true
+			s.captain = e
+			s.surrender(e, false)
+			s.acts.used({"kind": "captain"})
+			return
+		"strike", "fight", "foes":
+			var k := 0
+			for e in s.enemies:
+				if str(e.role) in ["drone", "turret"]:
+					continue
+				e.p = p + (Vector2(30, 0) if what != "foes" else Vector2(34 - 80 * (k % 2), -26 + 26 * (k / 2)))
+				e.hp = 5.0 if what != "fight" or k > 0 else 900.0
+				e.stagger = 9.0
+				k += 1
+				if k >= (1 if what == "strike" else 5):
+					break
+			s.aim = Vector2.RIGHT
+			if what == "strike":
+				s.melee()
+			return
+	s.update_near()
+	print(what, " near: ", s.near.kind if s.near != null else "nothing")
+	s.interact()
+
+func at(q: Vector2, d := 22.0):
+	room.player.p = q + Vector2(-6, d)
+	room.cam = room.player.p
+
+func _process(_dt: float) -> bool:
+	frame += 1
+	# only the moments kept are drawn: software rendering is the slow part
+	RenderingServer.render_loop_enabled = false
+	if frame == 40:
+		board()
+	if frame < 260:
+		return false
+	if frame == 260:
+		room = game.scenes.mode_node
+		if room == null or not "acts" in room:
+			print("no on-foot scene")
+			OS.kill(OS.get_process_id())
+			return true
+		root.warp_mouse(Vector2(900, 380))
+		start()
+		t0 = room.t
+	room.FootZoom.level = 1.6
+	if what in ["fight", "foes"] and frame > 262:
+		room.aim = Vector2.RIGHT
+		room.player.stance = true
+		if what == "fight" and frame < 290:
+			room.player.ammo = 30
+			room.fire()
+		elif what == "foes" and frame == 264:
+			for e in room.enemies:
+				if e.hp <= 5.0 and str(e.role) != "turret":
+					room.hurt_enemy(e, 99.0, room.player.p, true)
+	var ts: Array = TIMES[what]
+	if next < ts.size() and room.t - t0 >= float(ts[next]):
+		RenderingServer.render_loop_enabled = true
+		room.hud.visible = room.loot_ui != null
+		RenderingServer.force_draw(false)
+		var im := root.get_texture().get_image()
+		var w := int(1280 / zoom)
+		var h := int(800 / zoom)
+		var c: Vector2 = room.world.position + (room.player.p - Vector2(0, 14)) * room.world.scale
+		im = im.get_region(Rect2i(clampi(int(c.x) - w / 2, 0, 1280 - w), clampi(int(c.y) - h / 2, 0, 800 - h), w, h))
+		im.resize(w * 2, h * 2, Image.INTERPOLATE_NEAREST)
+		strip.append(im)
+		next += 1
+	if next >= ts.size():
+		var w: int = strip[0].get_width()
+		var h: int = strip[0].get_height()
+		var sheet := Image.create(w * strip.size(), h, false, strip[0].get_format())
+		for i in range(strip.size()):
+			sheet.blit_rect(strip[i], Rect2i(0, 0, w, h), Vector2i(w * i, 0))
+		sheet.save_png(out)
+		OS.kill(OS.get_process_id())
+		return true
+	return false
