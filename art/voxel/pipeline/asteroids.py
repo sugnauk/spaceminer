@@ -1,16 +1,19 @@
-"""Beltbreaker voxel asteroids: 10 procedural 3D variants.
+"""Voxel asteroids: 10 procedural 3D variants, three voxels to a design unit.
 
-Run from the repo root:  python3 art/voxel/pipeline/asteroids.py [--fast] [k ...]
-  --fast   skip the Blender .blend/preview (data maps, volumes, QC only)
+Run from the repo root:  python3 art/voxel/pipeline/asteroids.py [k ...]
+then `godot --headless --path godot --editor --import --quit` and
+godot/tools/bake_volumes.gd.
 
 Writes for each variant k:
   godot/assets/voxel/vx_rock_0k_vol.png   full volume (runtime carving), layout:
-      48 x 48 x 32 voxels, Z slices side by side (slice z = columns z*48..),
-      row = 47 - y, R = material id, A = 255 where solid
-  godot/assets/voxel/vx_rock_0k.png/.json data map + manifest (radius, variant, kind)
-  art/voxel/source/vx_rock_0k.vox/.blend, art/voxel/previews/vx_rock_0k.png
-and art/voxel/previews/rocks_downsampled.png (top colours at 48, 24, 12).
+      S x S x Z voxels (kit_rocks), Z slices side by side (slice z = columns
+      z*S..), row = S-1-y, R = material id, A = 255 where solid
+  godot/assets/voxel/vx_rock_0k.png/.json data map (B: how open to the sky each
+      column's top is) + manifest (radius, variant, kind)
+  art/voxel/source/vx_rock_0k.vox (the outer skin only)
+and art/voxel/previews/rocks_downsampled.png (top colours at 144, 72, 36).
 """
+import json
 import math
 import os
 import sys
@@ -95,7 +98,7 @@ def slab(P, rng, seed):
     d = K.cut(d, P, n * 15, n)
     return d, dict(kind="flattened slab", tones=("rock4", "rock1", "rock2", "rock1"), veins=2,
                    presence=0.15, crystals=1, pockets=4, core=0,
-                   strata_normal=unit([0.05, 0.35, 1.0]), strata_thick=2.4, warp=1.2)
+                   strata_normal=unit([0.05, 0.35, 1.0]), strata_thick=2.4, warp=1.2, stones=22)
 
 
 def cleft(P, rng, seed):
@@ -127,7 +130,7 @@ def rubble(P, rng, seed):
         labels.append(di)
         d = di if d is None else np.minimum(d, di)
     return d, dict(kind="rubble pile cluster", tones=("rock4", "rock2", "rock1", "rock3"), veins=2,
-                   presence=0.0, crystals=1, pockets=3, core=3.5, labels=labels)
+                   presence=0.0, crystals=1, pockets=3, core=3.5, labels=labels, plate_step=0.45)
 
 
 def crystal_rock(P, rng, seed):
@@ -148,7 +151,7 @@ def metallic(P, rng, seed):
     d = np.maximum(d, K.ellipsoid(P, (0, 0, 0), (20, 18, 12)))
     d = d + 1.4 * fbm(P, 0.07, seed, 3)
     return d, dict(kind="metallic-rich", tones=("rock_metal", "rock3", "rock_metal", "rock2"),
-                   veins=4, presence=0.0, width=1.0, crystals=0, pockets=3, core=7.0, metal=True)
+                   veins=4, presence=0.0, width=1.0, crystals=0, pockets=3, core=7.0, metal=True, edge="rock4", hollow="rock_metal", plate_step=0.45, dust=None)
 
 
 def icy(P, rng, seed):
@@ -158,7 +161,7 @@ def icy(P, rng, seed):
     for n in K.random_normals(rng, 10, zbias=0.15):   # big clean facets
         d = K.cut(d, P, n * rng.uniform(13, 15.5) * np.array([1, 1, 0.75]), n)
     return d, dict(kind="icy faceted", tones=("rock_ice", "rock4", "rock_ice", "rock_ice"), veins=2,
-                   vein_mat="vein2", presence=-0.1, crystals=2, pockets=0, core=0, inclusions=3,
+                   vein_mat="vein2", presence=-0.1, crystals=2, pockets=0, core=0, inclusions=3, edge="rock_ice", hollow="rock4", dust=None, plate_step=0.5, pits=4, stones=6,
                    strata_thick=4.5, warp=3.0)
 
 
@@ -172,8 +175,13 @@ def build(k):
     rng = np.random.default_rng(seed)
     P = K.coords()
     d, sp = RECIPES[k](P, rng, seed)
+    d = K.plates(d, P, rng, seed, n=sp.get("plates", 70), step=sp.get("plate_step", 0.7))
+    d = d + 0.45 * fbm(P, 0.3, seed + 61, 2)
     solid = K.clean(d < 0)
     d = np.where(solid, np.minimum(d, -0.01), np.maximum(d, 0.01))
+    d = K.pits(d, P, solid, rng, sp.get("pits", 9))
+    d = K.stones(d, P, d < 0, rng, sp.get("stones", 14))
+    solid = K.clean(d < 0)
 
     # craters (after the base shape so they bite the real surface)
     for i, r in enumerate(sp.get("craters", [])):
@@ -211,15 +219,22 @@ def build(k):
         c = rng.normal(0, [9, 8, 4])
         vol[K.blob_mask(P, c, rng.uniform(2.5, 4), seed + 50 + i) & solid] = M["rock3"]
 
+    K.wear(vol, P, seed, edge=sp.get("edge", "rock4"), hollow=sp.get("hollow", "rock3"), dust=sp.get("dust", "rock1"))
+
     # veins: branching seams through the interior
     if sp.get("veins"):
-        vm = K.vein_sheets(P, solid, rng, n=sp["veins"], width=sp.get("width", 1.05),
+        vm = K.vein_sheets(P, solid, rng, n=sp["veins"], width=sp.get("width", 0.8),
                            presence=sp.get("presence", 0.0), seed=seed + 3)
         if sp.get("vein_normal") is not None:
             nrm = sp["vein_normal"]
             w = fbm(P, 0.07, seed + 77, 2) * 3.0
             vm |= (np.abs(K.dot(P, nrm) + w) < 1.1) & (fbm(P, 0.06, seed + 78, 2) > -0.2) & solid
         vol[vm] = M[sp.get("vein_mat", "vein")]
+        # its heart glows here and there, and it stands a little proud
+        heart = K.erode(vm, 1) & (fbm(P, 0.16, seed + 79, 2) > 0.05)
+        vol[heart] = M["crystal"]
+        proud = K.dilate(vm, 1) & ~solid & (fbm(P, 0.22, seed + 80, 2) > 0.0)
+        vol[proud] = M[sp.get("vein_mat", "vein")]
     if sp.get("metal"):
         vm2 = K.vein_sheets(P, solid, rng, n=2, width=1.0, presence=0.1, seed=seed + 300, branch=False)
         vol[vm2] = M["vein2"]
@@ -261,22 +276,16 @@ def build(k):
 
     solid = vol != 0
     # surface crystal clusters
-    cryst = np.zeros(solid.shape, bool)
-    excl = []
     if sp.get("crystals"):
-        sc = sp.get("crystal_scale", 1.0)
-        for p, n in K.surface_sites(solid, d, rng, sp["crystals"], minsep=12, zmin=0.3):
-            cryst |= K.crystal_cluster(P, p, n, rng, r=(1.1 * sc, 1.9 * sc), L=(6 * sc, 11 * sc))
-            excl.append(p)
+        for p, n in K.surface_sites(solid, d, rng, sp["crystals"], minsep=11, zmin=0.3):
+            K.grow_cluster(vol, solid, d, P, p, n, rng, sp.get("crystal_scale", 1.0) * rng.uniform(0.8, 1.1))
     if sp.get("cleft_crystals"):
         n, cnt = sp["cleft_crystals"]
         along = np.cross(n, [0, 0, 1])
         for t in np.linspace(-9, 9, cnt):
             base = np.array([1.5, 0, 0]) + along * t
             p = K.surface_point(solid, None, [0, 0, 1], origin=(base[0], base[1], 0))
-            side = n * rng.choice([-1, 1]) * 0.6
-            cryst |= K.crystal_cluster(P, p + [0, 0, 0.5], side, rng, n=(3, 5), r=(1.1, 1.9), L=(7, 11), up=1.0)
-    vol[cryst] = M["crystal"]
+            K.grow_cluster(vol, solid, d, P, p, n * rng.choice([-1, 1]) * 0.6 + [0, 0, 0.6], rng, 0.95, n=(4, 6))
 
     # keep inside the volume (crystals may not touch the top slice edge)
     vol[:, :, Z_TOP:] = 0
@@ -287,19 +296,25 @@ def build(k):
 Z_TOP = K.Z - 1
 
 
-def export(k, vol, kind, fast=False):
+def export(k, vol, kind):
+    from PIL import Image
     name = "vx_rock_%02d" % k
-    m = V.Model(K.S, K.S, K.Z)
-    m.g = vol.copy()
-    cols = (vol != 0).any(axis=2).sum()
-    m.extra = {"radius": round(math.sqrt(cols / math.pi), 2), "variant": k, "kind": kind,
-               "volume": name + "_vol.png", "vol_size": [K.S, K.S, K.Z]}
-    m.export(name, blend=not fast, preview=not fast)
+    occ = vol != 0
+    cols = occ.any(axis=2)
+    h = np.where(cols, K.Z - np.argmax(occ[:, :, ::-1], axis=2), 0)
+    top = np.take_along_axis(vol, np.maximum(h - 1, 0)[:, :, None], 2)[:, :, 0]
+    body = np.stack([h, top, K.sky(vol) * 255, np.where(cols, 255, 0)], -1).astype(np.uint8)
+    Image.fromarray(body.transpose(1, 0, 2)[::-1], "RGBA").save(os.path.join(V.OUT, name + ".png"))
+    extra = {"name": name, "voxel": V.VOXEL, "w": K.S, "h": K.S, "depth": K.Z,
+             "radius": round(math.sqrt(cols.sum() / math.pi), 2), "variant": k, "kind": kind,
+             "volume": name + "_vol.png", "vol_size": [K.S, K.S, K.Z]}
+    with open(os.path.join(V.OUT, name + ".json"), "w") as f:
+        json.dump(extra, f, indent=1)
     path = os.path.join(V.OUT, name + "_vol.png")
     K.volume_png(vol, path)
-    back = K.read_volume_png(path)
-    assert np.array_equal(back, vol), "volume round trip mismatch " + name
-    return m.extra
+    assert np.array_equal(K.read_volume_png(path), vol), "volume round trip mismatch " + name
+    V.write_vox(np.where(K.neighbours6(occ) < 6, vol, 0), os.path.join(V.SOURCE, name + ".vox"))
+    return extra
 
 
 def preview_sheet(vols, path):
@@ -307,9 +322,9 @@ def preview_sheet(vols, path):
     tiles = []
     for vol in vols:
         row = []
-        for n in (48, 24, 12):
+        for n in (144, 72, 36):
             im = K.top_colours(K.downsample(vol, n))
-            im = np.kron(im, np.ones((48 * 3 // n, 48 * 3 // n, 1), np.uint8))
+            im = np.kron(im, np.ones((K.S // n, K.S // n, 1), np.uint8))
             row.append(np.pad(im, ((4, 4), (4, 4), (0, 0)), constant_values=20))
         tiles.append(np.concatenate(row, axis=0))
     sheet = np.concatenate(tiles, axis=1)
@@ -318,12 +333,11 @@ def preview_sheet(vols, path):
 
 def main():
     args = sys.argv[1:]
-    fast = "--fast" in args
     ks = [int(a) for a in args if a.isdigit()] or list(range(10))
     vols = []
     for k in ks:
         vol, kind = build(k)
-        info = export(k, vol, kind, fast)
+        info = export(k, vol, kind)
         mats = {int(i): int(c) for i, c in zip(*np.unique(vol[vol > 0], return_counts=True))}
         top = int(np.nonzero((vol != 0).any(axis=(0, 1)))[0].max())
         print("vx_rock_%02d %-26s r=%.1f top_z=%d voxels=%d mats=%s" % (k, kind, info["radius"], top,

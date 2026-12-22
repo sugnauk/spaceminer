@@ -39,6 +39,7 @@ uniform vec3 amb_col : source_color = vec3(0.102, 0.165, 0.302); // #1A2A4D cool
 uniform vec3 fill_dir = vec3(0.25, 0.75, 0.6);   // camera-side fill so faces turned to the viewer read
 uniform vec3 fill_col : source_color = vec3(0.42, 0.46, 0.56);
 uniform vec3 rock_tint : source_color = vec3(1.0);   // planet tone for rock materials
+uniform bool rock_beds = false;                 // asteroids (voxel_world.gd): finer voxels, wider strata
 uniform float voxel_world = 1.5;                // world units per voxel
 uniform int livery_from = 48;                    // first livery slot (a layer with no minerals can lower it)
 uniform float view_tan = 0.0;                   // tan(view angle from straight down)
@@ -205,6 +206,8 @@ void fragment() {
 	}
 	int depth = int(zmax + 0.5);
 	ivec2 size = atlas ? ivec2(tsize.x / (1 + depth), tsize.y) : tsize;   // data map size
+	bool blocky = rock_beds && !atlas && tsize.y == tsize.x * 2;    // an asteroid: a second map below the first
+	if (blocky) size.y = tsize.x;
 	vec2 p0 = UV * vec2(tsize);                 // ground-level texel position of this pixel
 	vec2 dpx = dFdx(p0);
 	vec2 dpy = dFdy(p0);
@@ -224,6 +227,8 @@ void fragment() {
 	float hz = 0.0;                             // hit height (voxels)
 	vec2 sn = vec2(0.0);                        // side face normal (texel space)
 	ivec2 c = ivec2(floor(p0));
+	vec4 under = vec4(0.0);                     // asteroids: what lies below this column's ore
+	bool low = false;                           // the hit is on that
 	if (k < 1e-3) {
 		float h0 = cutting ? hgt_cut(TEXTURE, c, size, cutz) : hgt(TEXTURE, c, size);
 		hit = h0 > 0.0;
@@ -285,6 +290,14 @@ void fragment() {
 				if (cutting) h = hgt_cut(TEXTURE, c, size, cutz);
 				float b = (1.0 - dd.a) * 255.0;          // column bottom
 				if (h > 0.0 && zout <= h && zin >= b) {
+					if (blocky && dd.g > 0.94) {
+						// ore on top: down to its foot first, then the rock below
+						under = texelFetch(TEXTURE, ivec2(c.x, c.y + size.y), 0);
+						low = under.a > 0.0 && zin < under.b * 255.0;
+						if (low) h = under.r * 255.0;
+					} else under = vec4(0.0);
+				}
+				if (h > 0.0 && zout <= h && zin >= b) {
 					if (h >= zin && axis >= 0) {
 						hit = true; side = true; hz = zin; hp = a + dir * t;
 						sn = axis == 0 ? vec2(-stp.x, 0.0) : vec2(0.0, -stp.y);
@@ -314,14 +327,25 @@ void fragment() {
 	if (cutting) h = hgt_cut(TEXTURE, c, size, cutz);
 	int mat = int(d.g * 255.0 + 0.5);
 	float ao = d.b;
+	if (under.a > 0.0) {                        // an asteroid's column topped with ore
+		if (low) { h = under.r * 255.0; mat = int(under.g * 255.0 + 0.5); ao *= 0.8; }
+		else if (side) ao = max(ao, 0.7);
+	}
 	if (vmat > 0) {
 		mat = vmat;
 		if (hz < h - 0.5) { h = hz; ao *= 0.8; }     // a lower top, under an overhang
-	} else if (side && ((mat >= 33 && mat <= 38) || (mat >= 240 && mat != 244 && hz < h - 3.0))) {
-		// rock sides: strata from the rock tones (crystals and veins only cap
-		// the top few voxels of a column; 244, a loose crystal shard, is
-		// crystal all the way down)
-		mat = 33 + int(mod(floor(hz / 3.0) + hash(vec2(c)) * 2.0, 4.0));
+	} else if (side && ((mat >= 33 && mat <= 38) || (mat >= 240 && mat != 244 && !blocky && hz < h - 3.0))) {
+		// rock sides: strata from the rock tones, under any ore at the top
+		// (244 is crystal all the way down)
+		if (rock_beds) {
+			// asteroids: beds that dip and wander, broken into blocks
+			vec2 q = vec2(c);
+			float bed = floor((hz + 2.5 * sin(q.x * 0.11 + q.y * 0.07) + 2.0 * hash(floor(q / 7.0))) / 5.0);
+			int tone = int(mod(bed + floor(hash(vec2(bed, 3.0)) * 2.99), 4.0));
+			if (mat == 37) mat = tone == 1 ? 36 : 37;            // ice
+			else if (mat == 38) mat = tone == 1 ? 35 : 38;       // metal
+			else mat = 33 + tone;
+		} else mat = 33 + int(mod(floor(hz / 3.0) + hash(vec2(c)) * 2.0, 4.0));
 	} else if (side && facade == 1 && hz < h - 1.0) {
 		float dz = h - hz;
 		float gx = float(c.x + tex_origin.x + c.y + tex_origin.y);
