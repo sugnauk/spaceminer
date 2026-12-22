@@ -2,6 +2,13 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.243.0 (2026-12-22)
+
+- On-foot actions are now full 3D voxel animations: you kneel and work with your hands to loot, plant charges, patch people up and cut hostages free, with the right tool in hand.
+- Hostages and prisoners are bound on their knees, their cuffs drop off, and they get to their feet before they follow you.
+- Salvage torches, door cutting and mining throw sparks, slag, chips and smoke, and hacking opens a hologram that fills in as you work.
+- Enemies fall and stay where they drop, crates swing open, and gunfire, casings, magazines, strikes and healing are all voxel models.
+
 ## v0.242.0 (2026-12-22)
 
 - Cargo rebuilt as detailed 3D crates that show what is inside: open hoppers of coloured ore, ribbed goods containers and strapped black contraband cases
