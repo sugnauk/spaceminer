@@ -2,6 +2,13 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.274.0 (2026-12-22)
+
+- Every ship maker now has its own landing legs: Optimus rams, WarTech talons, Helix arches, Atlas outriggers, Corvane wishbones, Umbra needles, Tidewright claws and Halcyon brass.
+- The Outrider lands on police skis and the Gaff on grapnel hooks.
+- Large and capital ships stand on six legs instead of four.
+- Hangar deck clamps are slimmer, so you can see each ship's feet.
+
 ## v0.273.0 (2026-12-22)
 
 - Seven more named bosses carry gear you can only win: the Gravekeeper in the Graveyard, Rask "Two-Coat" Malo in clan space, Orrin Vale in the free ports, the Glass Marshal in Concord space, Greenwing near the South Dust Bank, Thornmother in Vharr space and the Brood Warden.
