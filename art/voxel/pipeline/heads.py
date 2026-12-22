@@ -26,6 +26,14 @@ vx_chr_head_<shape> HEADS     vx_chr_eyes_<colour> EYES
 vx_chr_brow_<style> BROWS     vx_chr_hair_<style>  HAIR
 vx_chr_beard_<style> BEARDS   vx_chr_mark_<key>    MARKS
 vx_chr_extra_<key>  EXTRAS    vx_chr_helmet_<hat>  HATS
+
+vx_chr_head_* is a whole face in one model (crowds, dummies). Your own face
+is built part by part instead (personal.gd draw_head):
+vx_chr_skin_<shape> HEADS     vx_chr_lid_<key>     LIDS, the eye's shape
+vx_chr_eyer_<colour> EYES     vx_chr_nose_<key>    NOSES
+vx_chr_mouth_<key>  MOUTHS    vx_chr_ear_<key>     EARS
+vx_chr_detail_<key> SKINS     vx_chr_paint_<key>   PAINTS, make-up
+vx_chr_jewel_<key>  JEWELS
 """
 import functools
 import os
@@ -47,7 +55,14 @@ _z = np.arange(SZ) + 0.5
 X, Y, Z = np.meshgrid(_x, _y, _z, indexing="ij")
 AY = np.abs(Y)
 
-HEADS = ("round", "square", "long", "slim", "broad", "rugged")
+HEADS = ("round", "square", "long", "slim", "broad", "rugged", "oval", "heart", "diamond", "chiselled", "heavy", "gaunt")
+LIDS = ("open", "wide", "narrow", "almond", "sleepy", "stern", "sad", "lashes", "wink")
+NOSES = ("straight", "button", "long", "broad", "hooked", "broken", "upturned", "sharp", "flat", "bulb")
+MOUTHS = ("level", "smile", "smirk", "frown", "full", "thin", "wide", "grin", "gritted", "goldtooth", "open")
+EARS = ("round", "small", "large", "pointed", "long", "notched", "chrome")
+SKINS = ("lines", "weathered", "tired", "dimples", "hollow", "moles", "blush", "vitiligo", "scales", "seams")
+PAINTS = ("liner", "wing", "smoke", "azure", "violet", "gilt", "redlip", "plumlip", "blacklip", "pearl", "raccoon", "glitter")
+JEWELS = ("hoops", "bighoops", "stud", "cuffs", "nosering", "septum", "browring", "lipring", "chain", "spikes", "tusks")
 # colour: (iris, its lower, brighter half); "odd" has one of each
 EYES = {
     "brown": ("wood_warm2", "wood_warm"), "dark": ("umbra_black", "wood_warm2"), "hazel": ("wood_warm", "ochre"),
@@ -59,10 +74,13 @@ EYES = {
 }
 BROWS = ("straight", "arched", "heavy", "stern", "thin", "slit")
 HAIR = ("buzz", "crop", "mohawk", "long", "bun", "braids", "fade", "slick", "side", "spikes", "curls", "afro", "bob", "pony",
-        "dreads", "topknot", "undercut", "pomp", "mullet", "captain", "waves", "cornrows", "pigtails", "curtains", "liberty")
-BEARDS = ("stubble", "tash", "goatee", "chops", "short", "full", "long", "handlebar", "braided", "forked")
-MARKS = ("scar", "freckles", "warpaint", "stripes", "tattoo", "circuit", "plate", "claw", "kohl", "skull")
-EXTRAS = ("glasses", "shades", "patch", "optic", "headset", "respirator", "hoops", "lens")
+        "dreads", "topknot", "undercut", "pomp", "mullet", "captain", "waves", "cornrows", "pigtails", "curtains", "liberty",
+        "pixie", "shag", "bowl", "emo", "hime", "spacebuns", "highpony", "halfup", "sidebraid", "viking", "fauxhawk", "twists", "ringlets",
+        "wolf", "flow", "receding", "tonsure", "crown", "warhawk", "bigwave")
+BEARDS = ("stubble", "tash", "goatee", "chops", "short", "full", "long", "handlebar", "braided", "forked", "soulpatch", "anchor", "circle", "wizard")
+MARKS = ("scar", "freckles", "warpaint", "stripes", "tattoo", "circuit", "plate", "claw", "kohl", "skull",
+         "cross", "burn", "tribal", "barcode", "star", "web", "halfred", "tears", "visorband", "runes")
+EXTRAS = ("glasses", "shades", "patch", "optic", "headset", "respirator", "lens", "monocle", "goggles", "scarf")
 HATS = ("cap", "beanie", "bandana", "stetson", "tricorn", "cavalier")
 
 
@@ -123,8 +141,15 @@ JAW = {
     "slim": ((55, 56, 58, 60, 63), (2.4, 3.4, 4.8, 6.2, 8.0)),
     "broad": ((55, 56, 57, 59, 63), (5.6, 7.0, 8.0, 8.8, 8.4)),
     "rugged": ((54, 55, 57, 59, 63), (4.6, 6.0, 7.6, 8.0, 8.0)),
+    "oval": ((54, 55.4, 58, 60, 63), (3.6, 5.0, 6.6, 7.4, 7.9)),
+    "heart": ((55, 56, 58, 60.5, 63), (2.0, 3.2, 5.2, 7.2, 8.4)),
+    "diamond": ((54, 55, 57.5, 60, 63), (2.6, 3.6, 5.2, 7.0, 8.6)),
+    "chiselled": ((54, 55, 56.5, 58, 63), (4.8, 6.4, 7.6, 8.0, 7.9)),
+    "heavy": ((54, 55, 57, 59, 63), (6.2, 7.6, 8.9, 9.2, 8.6)),
+    "gaunt": ((54, 55, 57, 60, 63), (3.4, 4.6, 5.6, 6.2, 8.0)),
 }
-FOOT = {"round": 56, "square": 56, "long": 54, "slim": 55, "broad": 56, "rugged": 55}
+FOOT = {"round": 56, "square": 56, "long": 54, "slim": 55, "broad": 56, "rugged": 55, "oval": 54, "heart": 55, "diamond": 54, "chiselled": 54,
+        "heavy": 54, "gaunt": 54}
 
 
 @functools.lru_cache(maxsize=None)
@@ -246,6 +271,318 @@ def head(jaw):
         f(3, 4, 60, 61, "orange2")
     elif jaw == "long":
         f(5, 6, 59, 62, "orange2")                                  # hollow cheeks
+    return m
+
+
+def skin(jaw):
+    """The head on its own, for a face built part by part (personal.gd
+    draw_head): no nose, ears or mouth, just the whites of the eyes."""
+    m = model()
+    neck = (np.hypot(X + 0.5, Y) < 4.2) & (Z > 52) & (Z < 60)
+    put(m, skull(0.0, jaw) | neck, "orange")
+    put(m, neck & (Z < FOOT[jaw] + 0.5), "orange2")
+    f = lambda *a, **k: face(m, *a, jaw=jaw, **k)
+    f(2, 6, 65, 68, "white")
+    if jaw == "rugged":
+        f(0, 1, 55, 57, "orange2")
+    elif jaw == "chiselled":
+        f(5, 7, 60, 61, "orange2")
+        f(0, 1, 54, 56, "orange2")
+    elif jaw == "gaunt":
+        f(5, 6, 58, 62, "orange2")
+    elif jaw == "diamond":
+        f(6, 8, 61, 62, "orange2")
+    elif jaw == "heavy":
+        f(0, 4, 55, 56, "orange2")
+    return m
+
+
+def lid(k):
+    """Eye shape: lids and lashes, over the iris."""
+    m = model()
+    f = lambda *a, **q: face(m, *a, **q)
+    lower = lambda: f(3, 6, 64, 65, "orange2")
+    if k == "open":
+        f(2, 6, 68, 69, "dark")
+        f(6, 7, 67, 68, "dark")
+        lower()
+    elif k == "wide":
+        f(2, 6, 68, 69, "white")
+        f(2, 6, 69, 70, "dark")
+        f(6, 7, 67, 69, "dark")
+        f(2, 6, 64, 65, "white")
+        f(3, 6, 63, 64, "orange2")
+    elif k == "narrow":
+        f(2, 7, 67, 68, "dark")
+        f(2, 6, 68, 69, "orange2")
+        lower()
+    elif k == "almond":
+        f(2, 3, 67, 68, "dark")
+        f(3, 6, 68, 69, "dark")
+        f(6, 8, 68, 69, "dark")
+        f(6, 7, 67, 68, "white")
+        f(2, 3, 65, 66, "orange")
+        lower()
+    elif k == "sleepy":
+        f(2, 6, 67, 69, "orange2")
+        f(2, 6, 66.9, 68, "dark")
+        f(2, 6, 68, 69, "orange2")
+        f(3, 6, 63, 65, "orange2")
+    elif k == "stern":
+        f(2, 4, 67, 68, "dark")
+        f(4, 7, 68, 69, "dark")
+        f(2, 4, 68, 69, "orange2")
+        lower()
+    elif k == "sad":
+        f(2, 4, 68, 69, "dark")
+        f(4, 6, 67, 68, "dark")
+        f(6, 7, 66, 67, "dark")
+        f(4, 6, 68, 69, "orange2")
+        lower()
+    elif k == "lashes":
+        f(2, 7, 68, 69, "dark")
+        f(6, 7, 69, 70, "dark")
+        f(4, 5, 69, 70, "dark")
+        f(6, 8, 67, 68, "dark")
+        f(5, 6, 64, 65, "dark")
+        f(3, 5, 64, 65, "orange2")
+    elif k == "wink":                 # the left eye shut
+        f(-6, -2, 68, 69, "dark", mirror=False)
+        f(-7, -6, 67, 68, "dark", mirror=False)
+        f(-6, -3, 64, 65, "orange2", mirror=False)
+        f(2, 6, 65, 68, "orange", mirror=False)
+        f(2, 6, 67, 68, "orange2", mirror=False)
+        f(2, 6, 65.9, 67, "dark", mirror=False)
+        f(6, 7, 66.9, 68, "dark", mirror=False)
+    return mask(m)
+
+
+def nose_part(k):
+    m = model()
+    b = lambda *a: box(*a)
+    tip, wing, bridge, dark = {
+        "straight": (b(7, 10, -1, 1, 62, 64.1), b(7, 9, -2, 2, 62, 64), b(7, 9, -1, 1, 64, 68), None),
+        "button": (b(7, 10, -1, 1, 62, 64), b(7, 9, -2, 2, 62, 64), b(7, 9, -1, 1, 64, 65), None),
+        "long": (b(7, 11, -1, 1, 60, 62), b(7, 9, -2, 2, 60, 62), b(7, 10, -1, 1, 62, 66) | b(7, 9, -1, 1, 66, 69), None),
+        "broad": (b(7, 10, -2, 2, 62, 64), b(7, 9, -3, 3, 62, 64), b(7, 9, -1, 1, 64, 67), None),
+        "hooked": (b(7, 11, -1, 1, 62, 65) | b(9, 11, -1, 1, 61, 62), b(7, 9, -2, 2, 62, 64), b(7, 10, -1, 1, 65, 68), None),
+        "broken": (b(7, 10, -2, 1, 62, 64), b(7, 9, -3, 2, 62, 64), b(7, 9, 0, 2, 64, 66) | b(7, 9, -1, 1, 66, 68), b(8, 9, 0, 2, 66, 67)),
+        "upturned": (b(7, 10, -1, 1, 63, 65), b(7, 9, -2, 2, 62, 64), b(7, 9, -1, 1, 64, 67), b(7, 9, -2, 2, 62, 63)),
+        "sharp": (b(7, 11, -1, 1, 62, 63) | b(7, 10, -1, 1, 63, 65), b(7, 9, -1, 1, 62, 64), b(7, 9, -1, 1, 65, 69), None),
+        "flat": (b(7, 9, -2, 2, 62, 64), b(7, 9, -3, 3, 62, 63), b(7, 8, -1, 1, 64, 66), None),
+        "bulb": (b(7, 11, -2, 2, 62, 64) | b(7, 10, -2, 2, 61, 65), b(7, 9, -3, 3, 62, 64), b(7, 9, -1, 1, 64, 68), None),
+    }[k]
+    s = tip | wing | bridge
+    put(m, s, "orange")
+    low = np.where(s, Z, 999).min()
+    put(m, s & (Z < low + 0.6), "orange2")
+    if dark is not None:
+        put(m, dark, "orange2")
+    if k == "bulb":
+        put(m, tip & (X > 9), "orange2")
+    return mask(m)
+
+
+def mouth(k):
+    m = model()
+    f = lambda *a, **q: face(m, *a, **q)
+    if k == "level":
+        f(0, 3, 59, 60, "orange2")
+        f(0, 1, 57, 58, "orange2")
+    elif k == "smile":
+        f(0, 3, 58, 59, "orange2")
+        f(3, 4, 59, 60, "orange2")
+        f(4, 5, 60, 61, "orange2")
+    elif k == "smirk":
+        f(-3, 2, 58, 59, "orange2", mirror=False)
+        f(2, 4, 59, 60, "orange2", mirror=False)
+        f(4, 5, 60, 61, "orange2", mirror=False)
+    elif k == "frown":
+        f(0, 3, 59, 60, "orange2")
+        f(3, 4, 58, 59, "orange2")
+        f(4, 5, 57, 58, "orange2")
+    elif k == "full":
+        f(0, 3, 58, 60, "orange2")
+        f(0, 2, 57, 58, "orange2")
+        f(1, 2, 60, 61, "orange2")
+        f(0, 3, 59, 59.9, "red_dark")
+    elif k == "thin":
+        f(0, 2, 59, 60, "orange2")
+    elif k == "wide":
+        f(0, 5, 59, 60, "orange2")
+        f(0, 2, 57, 58, "orange2")
+    elif k in ("grin", "goldtooth", "gritted"):
+        f(0, 4, 58, 60, "white2")
+        f(4, 5, 59.9, 61, "orange2")
+        f(0, 4, 57, 58, "orange2")
+        f(0, 4, 60, 61, "red_dark")
+        if k == "gritted":
+            f(0, 4, 60, 61, "orange2")
+            f(1, 2, 58, 60, "steel2")
+            f(3, 4, 58, 60, "steel2")
+            f(4, 5, 59.9, 61, 0)
+        elif k == "goldtooth":
+            f(1, 2, 58.9, 60, "gold", mirror=False)
+            f(-3, -2, 58, 59, "umbra_black", mirror=False)
+    elif k == "open":
+        f(0, 2, 57, 60, "red_dark")
+        f(0, 2, 59, 60, "white2")
+        f(2, 3, 57, 60, "orange2")
+        f(0, 2, 56, 57, "orange2")
+    return mask(m)
+
+
+def ear(k):
+    m = model()
+    s = {"round": ears(), "small": both(-1, 1, 7, 9, 64, 67), "large": both(-2, 2, 7, 10, 62, 69) & ~both(1, 2, 7, 10, 62, 64),
+         "notched": ears() | both(-2, 2, 7, 9, 68, 69), "chrome": both(-3, 2, 7, 10, 63, 69)}.get(k)
+    if k in ("pointed", "long"):
+        s = ears().copy()
+        n = 6 if k == "pointed" else 10
+        for i in range(n):            # sweeps up, back and clear of the hair
+            t = i / float(n)
+            out, up = (0.45, 0.75) if k == "pointed" else (0.85, 0.35)
+            s |= both(-2 - i * 0.3, 2 - i * 0.3 - t * 2.6, 7 + i * out, 9 + i * out, 64 + t * 2 + i * up, 68 + i * up - t)
+    put(m, s, "orange")
+    put(m, s & both(-1, 1, 8, 12, 64, 67), "orange2")
+    if k == "notched":
+        put(m, box(-1, 1, -10, -7, 67, 70) | box(0, 2, 7, 10, 63, 65), 0)
+    elif k == "chrome":
+        put(m, s, "steel")
+        put(m, s & (np.hypot(X + 0.5, Z - 66) < 2) & (AY > 9), "gunmetal")
+        put(m, s & (np.hypot(X + 0.5, Z - 66) < 1) & (AY > 9), "cyan_dim")
+        put(m, both(-1, 0, 8, 9, 69, 73), "steel2")
+    m2 = m.g.copy()
+    m = mask(m)
+    if k in ("pointed", "long", "chrome"):       # drawn over the hair: the head still hides the far ear
+        m.g[skull(1.6) & (m.g == 0)] = MASK
+    if k in ("small", "notched"):     # the stand-in must not leave an ear's shape behind
+        m.g[ears() & (m2 == 0)] = 0
+    return m
+
+
+def skin_detail(k):
+    m = model()
+    pix = lambda pts, mat, mirror=True: [face(m, y, y + 1, z, z + 1, mat, mirror=mirror) for (y, z) in pts]
+    if k == "lines":
+        pix([(3, 61), (4, 60), (7, 65), (7, 63)], "orange2")
+        face(m, 0, 5, 73, 74, "orange2")
+    elif k == "weathered":
+        pix([(3, 61), (4, 60), (4, 59), (7, 65), (7, 63), (3, 63), (4, 63), (1, 69), (4, 57)], "orange2")
+        face(m, 0, 6, 73, 74, "orange2")
+        face(m, 1, 5, 71.9, 73, "orange2")
+    elif k == "tired":
+        face(m, 2, 6, 63, 65, "orange2")
+    elif k == "dimples":
+        pix([(5, 60), (5, 59)], "orange2")
+    elif k == "hollow":
+        pix([(5, 61), (6, 62), (5, 60), (6, 61), (5, 59), (4, 59), (7, 63)], "orange2")
+    elif k == "moles":
+        pix([(4, 61), (-6, 64), (-3, 57), (6, 71)], "wood_warm2", False)
+    elif k == "blush":
+        face(m, 4, 7, 62, 64, "orange2")
+    elif k in ("vitiligo", "scales", "seams"):
+        s = person("round") & ~skull(-0.9)
+        if k == "vitiligo":
+            n = np.sin(X * 0.62 + 1.3) + np.sin(Y * 0.55 + 0.4) + np.sin(Z * 0.6 + Y * 0.25)
+            put(m, s & (n > 1.25) & (Z > 55), "ivory")
+        elif k == "scales":
+            t = (np.floor(Z / 2) % 2) * 1.5
+            put(m, s & ((np.floor(Y + t) % 3 == 0) | (np.floor(Z) % 2 == 0)) & ((AY > 4) | (Z > 71)) & (np.floor(Z + Y) % 2 == 0), "orange2")
+        else:                         # synthetic skin, panel by panel
+            front = _front("round")
+            put(m, front & (np.abs(AY - 6.5) < 0.6) & (Z < 65) & (Z > 56), "gunmetal2")
+            put(m, front & (np.abs(Z - 62.5) < 0.6) & (AY > 4) & (AY < 7), "gunmetal2")
+            put(m, front & (np.abs(Z - 72.5) < 0.6), "gunmetal2")
+            put(m, front & (AY < 0.9) & (Z < 58), "gunmetal2")
+            put(m, front & (np.abs(AY - 6.5) < 0.6) & (np.abs(Z - 72.5) < 0.6), "cyan_dim")
+        m.g[nose() | ears()] = 0
+        put(m, _front("round") & (AY > 2) & (AY < 6) & (Z > 65) & (Z < 68), 0)
+    return mask(m)
+
+
+def paint(k):
+    """Make-up: over the skin, under the lashes and lips' own shape."""
+    m = model()
+    f = lambda *a, **q: face(m, *a, **q)
+    lips = {"redlip": ("war_red", "war_red2"), "plumlip": ("umbra_violet", "umbra_black2"), "blacklip": ("umbra_black", "dark"), "pearl": ("ivory", "ivory2")}
+    lid_c = {"azure": "blue", "violet": "umbra_violet", "gilt": "gold", "smoke": "umbra_black2", "glitter": "ivory"}
+    if k in lips:
+        a, b = lips[k]
+        f(0, 3, 58, 60, a)
+        f(1, 2, 60, 61, a)
+        f(0, 2, 57, 58, a)
+        f(0, 3, 59, 60, b)
+    elif k == "liner":
+        f(2, 7, 64, 65, "umbra_black")
+        f(6, 7, 65, 68, "umbra_black")
+    elif k == "wing":
+        f(2, 6, 69, 70, "umbra_black")
+        f(6, 8, 68, 70, "umbra_black")
+        f(7, 8.5, 70, 71, "umbra_black")
+    elif k == "raccoon":
+        f(1, 8, 63, 70, "umbra_black2")
+        f(2, 6, 65, 68, 0)
+    elif k in lid_c:
+        f(2, 7, 69, 70, lid_c[k])
+        f(5, 8, 68, 70, lid_c[k])
+        f(6, 8, 70, 71, lid_c[k])
+        if k == "smoke":
+            f(2, 7, 64, 65, lid_c[k])
+        elif k == "glitter":
+            f(3, 7, 63, 64, "ivory")
+            f(4, 6, 62, 63, "gold")
+            f(5, 6, 69, 70, "gold")
+    return mask(m)
+
+
+def jewel(k):
+    m = model()
+    def ring(side, z, r, mat="gold", y=9.0):
+        d = np.hypot(X, Z - z)
+        put(m, (d < r) & (d > r - 1.3) & (np.abs(Y - side * y) < 0.6), mat)
+        put(m, box(-1, 1, min(side * 8, side * 10), max(side * 8, side * 10), 63, 64), mat)
+    if k == "hoops":
+        for sd in (1, -1):
+            ring(sd, 61.4, 2.7)
+    elif k == "bighoops":
+        for sd in (1, -1):
+            ring(sd, 58.6, 4.6)
+    elif k == "stud":
+        put(m, both(-1, 1, 8, 10, 63, 65), "ivory")
+        put(m, both(-1, 0, 9, 10, 64, 65), "cyan_dim")
+    elif k == "cuffs":
+        for z in (64, 66, 68):
+            put(m, both(-2, 2, 8, 10, z, z + 1) & ~both(-1, 1, 7, 9, z, z + 1), "steel")
+        ring(1, 61.4, 2.7, "steel")
+    elif k == "nosering":
+        put(m, box(8, 10, 1, 3, 61, 64) & ~box(8, 9, 1, 2, 62, 63), "gold")
+    elif k == "septum":
+        put(m, box(9, 11, -2, 2, 60, 63) & ~box(8, 12, -1, 1, 61, 63), "steel")
+    elif k == "browring":
+        put(m, box(7, 9.5, 5, 6, 69, 73), "gold")
+        put(m, box(7, 9.5, 4.9, 6, 70, 72), "steel")
+    elif k == "lipring":
+        put(m, box(8, 10, 1, 3, 57, 60) & ~box(8, 9, 1, 2, 58, 59), "steel")
+    elif k == "chain":                # nose to ear
+        put(m, box(8, 10, 1, 3, 61, 64) & ~box(8, 9, 1, 2, 62, 63), "gold")
+        put(m, rod([(9.4, 2.4, 62), (8.4, 6, 59.5), (3, 9.2, 61), (0, 9.4, 64)], 0.75) & (np.floor(X + Z + Y) % 3 != 0), "gold")
+        ring(1, 62, 2.0)
+    elif k == "spikes":               # a row through the bridge and chin
+        for (y, z) in ((3, 71), (-3, 71)):
+            put(m, box(8, 11, y - 1, y, z, z + 1), "steel")
+        put(m, box(8, 11, -0.9, 1, 55.9, 57), "steel")
+        put(m, both(-1, 1, 8, 12, 65, 66), "steel")
+    elif k == "tusks":                # through the lower lip
+        for sd in (1, -1):
+            put(m, rod([(8.4, sd * 2.6, 58), (10.2, sd * 3.4, 59), (10.4, sd * 3.8, 62.4)], 0.95, 0.5), "ivory")
+    return crop(mask(m))
+
+
+def eye_right(col):
+    """One eye's iris only (the right one), over the pair."""
+    m = eyes(col)
+    m.g[(Y > 0) & (m.g != 0) & (m.g != MASK)] = MASK
     return m
 
 
@@ -569,6 +906,141 @@ def hair(st):
             for k in range(4):
                 pts = [(7.5 - k * 2.6, side * 0.8, 78.4), (9.4 - k * 2.6, side * 4.6, 77), (8.8 - k * 2.6, side * 8.6, 71), (6.8 - k * 2.4, side * 9.8, 64 + k)]
                 put(m, rod(pts, 1.8, 0.9) & out, "orange" if k % 2 == 0 else "orange2")
+    elif st == "pixie":               # short, feathered forward
+        _flow(m, st, scalp(1.9, line=71, side=66, nape=62, sideburn=62))
+        for i, y in enumerate((-7, -5, -3, -1, 1, 3, 5)):
+            put(m, rod([(0, y, 78), (7, y + 0.6, 77), (9.2, y + 1.6, 73.4 - (i % 3))], 1.5, 0.7) & out, "orange" if i % 2 else "orange2")
+    elif st in ("shag", "wolf"):
+        body = st == "wolf"
+        _flow(m, st, scalp(2.4, line=72, side=64, nape=56, sideburn=60), part=0)
+        for i in range(30):
+            a = r.uniform(0.7, 5.6)
+            x, y = np.cos(a) * 9.4, np.sin(a) * 9.8
+            zt = r.uniform(66, 76)
+            put(m, rod([(x * 0.9, y * 0.9, zt + 2), (x * 1.1, y * 1.1, zt - 3), (x * 1.2, y * 1.16, zt - (8 if x < 2 else 5))], 1.5, 0.5) & out, "orange" if i % 3 else "orange2")
+        if body:
+            comb(m, _fall(-11, -6, -1, 8, 42, 68, r, 7) & out, Y + 40, r)
+            for sd in (1, -1):
+                put(m, rod([(2, sd * 9.5, 68), (4, sd * 10.4, 58), (5.4, sd * 9.4, 50)], 1.6, 0.6) & out, "orange")
+        for i, y in enumerate((-6, -3, 0, 3, 6)):
+            put(m, rod([(4, y, 78), (8.8, y, 76), (9.4, y * 1.1, 70.6 + (i % 2))], 1.7, 0.7) & out, "orange" if i % 2 else "orange2")
+    elif st == "bowl":
+        s = scalp(2.6, line=70, side=68, nape=66)
+        comb(m, s, np.arctan2(Y, X) * 9 + 60, r, deep=0.2)
+        put(m, scalp(1.2, line=72, side=65, nape=61, top=69), "orange2")
+    elif st == "emo":                 # a long fringe right across
+        body = True
+        _flow(m, st, scalp(2.0, line=73, side=62, nape=54), part=5)
+        for i, x in enumerate((-4, -1, 2, 5, 7.6)):
+            put(m, rod([(x, 6, 77), (x + 0.6, 0, 78), (x + 1.4, -6, 74.5), (x + 1.6 - (i > 3) * 1.4, -9.2 + (i > 3) * 2.4, 66 - i)], 2.1, 0.9) & out, "orange" if i % 2 else "orange2")
+        for sd in (1, -1):
+            put(m, rod([(3, sd * 9.4, 70), (4.6, sd * 9.6, 60), (5.4, sd * 9.0, 50)], 1.7, 0.7) & out, "orange")
+        comb(m, _fall(-10, -6, -1, 9, 48, 72, r) & out, Y + 40, r)
+    elif st == "hime":                # a level fringe, cheek locks, straight down the back
+        body = True
+        _flow(m, st, scalp(2.0, line=70, side=62, nape=52))
+        comb(m, skull(2.2) & out & (X > 5) & (Z > 70) & (Z < 78), Y + 40, r)
+        comb(m, _fall(2, 6.5, 8, 10.6, 57, 74, r, 0.5) & out, X + 60, r)
+        comb(m, _fall(-11, -7, -1, 10, 34, 72, r, 0.8) & out, Y + 40, r)
+        comb(m, _fall(-8, 1, 8, 10.6, 38, 72, r, 0.8) & out, X + 60, r)
+    elif st in ("spacebuns", "halfup"):
+        body = st == "halfup"
+        _flow(m, st, scalp(1.8, line=71, side=64, nape=(50 if body else 60)), part=(0 if st == "spacebuns" else None))
+        cs = [(-1.0, 7.5, 80.0), (-1.0, -7.5, 80.0)] if st == "spacebuns" else [(-6.0, 0.0, 81.0)]
+        for c in cs:
+            put(m, ball(c, (4.2, 4.2, 4.0)) & out, "orange")
+            sw = np.floor(np.arctan2(Y - c[1], X - c[0]) * 1.6 + (Z - c[2]) * 0.8) % 2 == 0
+            put(m, ball(c, (4.3, 4.3, 4.1)) & sw & out, "orange2")
+            put(m, (np.hypot(X - c[0], Y - c[1]) < 3.4) & (np.abs(Z - c[2] + 3.4) < 0.8) & out, "war_red2")
+        for sd in (1, -1):
+            put(m, rod([(8, sd * 5, 75), (8, sd * 8.4, 70), (6.6, sd * 9, 60)], 1.0, 0.5) & out, "orange")
+        if body:
+            comb(m, _fall(-11, -7, -1, 9.5, 42, 70, r) & out, Y + 40, r)
+            comb(m, _fall(-8, 0, 8, 10.4, 46, 70, r) & out, X + 60, r)
+    elif st == "highpony":
+        body = True
+        _flow(m, st, scalp(1.6, line=72, side=65, nape=61, sideburn=62))
+        put(m, rod([(-4, 0, 78), (-5, 0, 81)], 2.6), "gold")
+        pts = [(-5, 0, 82), (-9, 0, 86), (-14, 0.5, 82), (-16, 1.0, 68), (-14.5, 0.6, 50)]
+        comb(m, rod(pts, 3.4, 1.2) & out, Y + 40 + np.sin(Z * 0.4), r)
+    elif st == "sidebraid":
+        body = True
+        _flow(m, st, scalp(2.0, line=72, side=62, nape=57, sideburn=62), part=-5)
+        put(m, rod([(7.6, -5, 77), (9.2, 1, 75.6), (8.0, 7, 71)], 2.0, 1.4) & out, "orange")
+        _plait(m, (0.0, 10.0, 60), (7.4, 8.6, 38), 2.5)
+        put(m, rod([(-8.8, -3, 60), (-7.5, 5, 58), (0, 9.8, 60)], 2.4) & out, "orange")
+    elif st == "viking":              # clipped sides, a fat plait from the brow to the back
+        body = True
+        put(m, scalp(1.3, line=72, side=66, nape=60, sideburn=65), "orange2")
+        s = skull(1.8) & out & (AY < 5.4) & (Z > 72)
+        _flow(m, st, s)
+        _plait(m, (7, 0, 77.5), (-7, 0, 77.5), 2.6, None)
+        _plait(m, (-9.6, 0, 74), (-11.0, 0, 42), 2.5, "steel")
+        for sd in (1, -1):
+            _plait(m, (3, sd * 7.0, 76), (-8.4, sd * 7.4, 71), 1.4, None)
+    elif st == "fauxhawk":
+        put(m, scalp(1.3, line=72, side=66, nape=60, sideburn=64), "orange2")
+        for i, x in enumerate(np.arange(-8, 9, 2.0)):
+            h = 82.5 - abs(x - 5) * 0.42
+            for y in (-2.6, 0, 2.6):
+                put(m, rod([(x, y, 74), (x + 1.0, y * 0.5, h - abs(y) * 0.5)], 1.6, 0.7) & out, "orange" if (i + int(y)) % 2 else "orange2")
+    elif st == "twists":
+        put(m, scalp(1.3, line=72, side=66, nape=61, sideburn=64), "orange2")
+        for i, x in enumerate(np.arange(-8, 9, 2.7)):
+            for j, y in enumerate(np.arange(-8, 9, 2.7)):
+                if np.hypot(x, y) > 10.5:
+                    continue
+                z = 77.5 - 0.09 * (x * x + y * y) * 0.6
+                q = r.uniform(-0.8, 0.8, 2)
+                pts = [(x, y, z - 1.5), (x * 1.1 + q[0], y * 1.1 + q[1], z + 3.4)]
+                put(m, rod(pts, 1.15, 0.85) & out, "orange")
+                put(m, rod(pts, 1.15, 0.85) & out & (np.floor(Z + X) % 3 == 0), "orange2")
+    elif st == "ringlets":
+        body = True
+        _flow(m, st, scalp(1.9, line=72, side=63, nape=58), part=0)
+        spots = [(-9.4, y) for y in (-7.5, -4.5, -1.5, 1.5, 4.5, 7.5)] + [(x, sd * 9.8) for sd in (1, -1) for x in (-6, -3, 0, 3.4)]
+        for i, (x, y) in enumerate(spots):
+            zb = 46 + r.randint(0, 5) + (x > 0) * 4
+            zz = np.clip(Z, zb, 70)
+            c = (np.hypot(X - x * 1.06 - np.cos(zz * 1.3 + i) * 0.8, Y - y * 1.06 - np.sin(zz * 1.3 + i) * 0.8) < 1.5) & (Z > zb) & (Z < 70)
+            put(m, c & out, "orange")
+            put(m, c & out & (np.floor(Z * 0.9 + np.arctan2(Y - y, X - x)) % 3 == 0), "orange2")
+    elif st in ("flow", "bigwave"):   # swept back past the collar / a tall surf wave
+        _flow(m, st, scalp(2.2, line=74, side=62, nape=53))
+        for i, y in enumerate((-7.4, -4.6, -1.6, 1.6, 4.6, 7.4)):
+            if st == "flow":
+                pts = [(7.8, y, 75.6), (6, y * 1.05, 79), (-4, y * 1.08, 79), (-10, y * 1.06, 70), (-10.6, y * 1.05, 58), (-12.6, y * 1.1, 53)]
+                put(m, rod(pts, 1.8, 1.1) & out, "orange" if i % 2 else "orange2")
+            else:
+                h = 87 - abs(y - 3) * 0.7
+                pts = [(-6, y, 77), (2, y, 82), (7, y, h), (11, y, h - 1.5), (11.6, y, h - 4.6)]
+                put(m, rod(pts, 1.9, 1.0) & out, "orange" if i % 2 else "orange2")
+                put(m, rod([(7.4, y, 75), (6.2, y, h - 2)], 1.7) & out, "orange2" if i % 2 else "orange")
+    elif st == "receding":
+        s = scalp(1.5, line=77, side=66, nape=60, sideburn=62)
+        s &= ~((X > 0) & (Z > 73) & (AY > 2.6))
+        s |= skull(1.4) & out & (X > 4) & (Z > 73) & (AY < 2.4)
+        _flow(m, st, s)
+    elif st == "tonsure":             # bald on top, a fringe round the back
+        s = scalp(2.0, line=90, side=65, nape=58, sideburn=62) & (Z < 73) & (X < 4)
+        comb(m, s, np.where(np.abs(X) > np.abs(Y), Y, X + 30) + 40, r)
+    elif st == "crown":               # a plait worn round the head
+        _flow(m, st, scalp(1.6, line=72, side=65, nape=61))
+        for i in range(26):
+            a = i / 26.0 * 6.283
+            c = (np.cos(a) * 9.2 - 0.4, np.sin(a) * 9.2, 75.0 + np.cos(a) * 0.8)
+            put(m, ball(c, (1.9, 1.9, 1.9)) & out, "orange" if i % 2 else "orange2")
+            if i % 4 == 0:
+                put(m, ball((c[0] * 1.14, c[1] * 1.14, c[2] + 0.6), 0.9), "ivory" if i % 8 else "gold")
+    elif st == "warhawk":             # a mohawk plaited into bone rings
+        body = True
+        put(m, scalp(1.2, line=73, side=67, nape=61), "orange2")
+        for i, x in enumerate(np.arange(-8, 9, 2.0)):
+            put(m, box(x, x + 2, -2.2, 2.2, 74, 83 - abs(x - 2) * 0.35 + (i % 2)) & out, "orange" if i % 2 else "orange2")
+            if i % 3 == 0:
+                put(m, box(x, x + 1, -3, 3, 76, 78) & out, "ivory")
+        for y in (-3, 0, 3):
+            _plait(m, (-9.6, y, 74), (-11, y * 1.6, 46 + abs(y)), 1.5, "ivory")
     return crop(mask(m, body), body)
 
 
@@ -609,8 +1081,17 @@ def beard(st):
     elif st == "chops":
         s = skull(1.6) & ~skull(0.0, "slim") & (Z > 56) & (Z < 68) & (X > 0) & (AY > 4) & ((X < 4) | (Z < 62))
         comb(m, s, X - Z * 0.4 + 60, r)
+    elif st == "soulpatch":
+        put(m, skull(1.0) & out & (X > 5) & (AY < 1.6) & (Z > 55) & (Z < 58.5), "orange")
+    elif st in ("anchor", "circle"):
+        tash(4, 4 if st == "circle" else 0)
+        s = skull(1.3) & out & (X > 3) & (Z < 57.6)
+        put(m, s & (AY < (4.2 if st == "circle" else 6.4)), "orange")
+        put(m, skull(1.3) & out & (X > 5) & (AY < 1.1) & (Z < 58.6), "orange2")
+        if st == "anchor":
+            put(m, rod([(8.4, 0, 55), (9.2, 0, 52)], 1.8, 0.7) & out, "orange")
     else:
-        lo = {"short": 55, "full": 53, "long": 53, "braided": 53, "forked": 53}[st]
+        lo = {"short": 55, "full": 53, "long": 53, "braided": 53, "forked": 53, "wizard": 53}[st]
         g = 1.4 if st == "short" else 2.4
         comb(m, cheek(g, lo) | (skull(g) & (X > 0) & (X < 3.5) & (Z > 62) & (Z < 68) & (AY > 6)), np.where(X > 5, Y, X + 30) + 40, r, deep=0.2)
         put(m, skull(g) & out & (X > 1) & (Z < 57), "orange")
@@ -627,6 +1108,11 @@ def beard(st):
             comb(m, ball((5.0, 0, 55.5), (6.0, 6.6, 4.6)) & out & (X > 1) & (Z < 59), Y + 40, r, deep=0.2)
             for y, zb in ((-4, 45), (0, 39), (4, 45)):
                 _plait(m, (9.4, y, 54), (10.4, y * 1.1, zb), 1.7, "gold")
+        elif st == "wizard":          # to the belt
+            s = np.zeros(X.shape, bool)
+            for y in np.arange(-6, 7, 2.0):
+                s |= rod([(7.6, y, 58), (10, y, 48), (10.6, y * 0.6, 36), (10.6, y * 0.2, 26 + abs(y))], 2.2, 0.9)
+            comb(m, s & out, Y + 40 + np.sin(Z * 0.33) * 1.2, r)
         elif st == "forked":
             for side in (1, -1):
                 comb(m, rod([(8.0, side * 2.0, 57), (9.8, side * 3.0, 50), (10.6, side * 4.6, 42)], 3.0, 0.8) & out, Y + 40, r)
@@ -699,7 +1185,49 @@ def mark(k):
         for y in (0, 2, 4, 6):
             face(m, y, y + 1, 57.5, 61.5, "umbra_black")
         face(m, 6, 8, 60, 63, "umbra_black")
+    elif k == "cross":                # two old cuts, stitched
+        for i in range(6):
+            face(m, -7 + i, -6 + i, 58 + i, 59 + i, "war_red2", mirror=False)
+            face(m, -2 - i, -1 - i, 58 + i, 59 + i, "war_red2", mirror=False)
+    elif k == "burn":
+        s = person() & ~skull(-0.9) & (Y > 1.5) & (Z > 56)
+        n = np.sin(X * 0.7) + np.sin(Y * 0.8 + 1) + np.sin(Z * 0.55)
+        put(m, s & (n > -0.3), "fabric_rust")
+        put(m, s & (n > 0.9), "war_red2")
+        face(m, 2, 6, 65, 68, 0, mirror=False)
+        m.g[nose()] = 0
+    elif k == "tribal":
+        pix([(6, 72), (5, 71), (7, 71), (6, 70), (7, 69), (6, 64), (5, 63), (6, 63), (4, 62), (5, 62), (3, 61), (4, 60), (5, 59), (6, 60), (4, 57), (3, 56)], "umbra_black")
+        face(m, 0, 1, 70, 75, "umbra_black")
+        face(m, 1, 2, 72, 74, "umbra_black")
+    elif k == "barcode":
+        for i, h in enumerate((3, 2, 3, 3, 1, 3)):
+            face(m, 2 + i, 2.95 + i, 63 - h, 63, "umbra_black" if i % 2 == 0 else "gunmetal2", mirror=False)
+    elif k == "star":
+        pix([(5, 63), (4, 62), (5, 62), (6, 62), (5, 61), (3, 62), (7, 62), (4, 60), (6, 60)], "gold")
+    elif k == "web":                  # ink spun out from one ear
+        s = skull() & ~skull(-0.9) & (Y > 2) & (Z > 56)
+        d = np.hypot(np.hypot(X, Y - 8), Z - 66)
+        a = np.arctan2(Z - 66, X)
+        put(m, s & (d < 10) & ((np.abs(d % 3.2 - 1.6) < 0.45) | (np.abs((a * 1.3) % 1.0 - 0.5) < 0.1)), "umbra_black")
+        face(m, 2, 6, 65, 68, 0, mirror=False)
+    elif k == "halfred":              # one half of the face, straight down the middle
+        s = person() & ~skull(-0.9) & (Y < 0) & (X > -2) & (Z > 55) & (Z < 77)
+        put(m, s, "war_red")
+        face(m, -6, -2, 65, 68, 0, mirror=False)
+        face(m, 0, 1, 56, 60, "umbra_black", mirror=False)
+    elif k == "tears":
+        pix([(4, 63), (4, 62), (3, 62), (5, 62), (4, 61), (4, 59)], "corv_navy2", True)
+    elif k == "visorband":            # a stripe of white across the eyes
+        s = person() & ~skull(-0.9) & (Z > 64) & (Z < 69) & (X > -1)
+        put(m, s, "ivory")
+        put(m, s & (Z < 65), "umbra_black")
+        face(m, 2, 6, 65, 68, 0)
+    elif k == "runes":
+        pix([(0, 71), (0, 72), (0, 73), (0, 74), (1, 73), (3, 72), (4, 71), (4, 73), (5, 72), (6, 63), (6, 62), (6, 61), (5, 62), (5, 59), (4, 58)], "teal_glow_dim", True)
     m = mask(m)
+    if k == "halfred":
+        m.g[_front("round") & (AY > 2) & (AY < 6) & (Z > 65) & (Z < 68)] = MASK
     if k == "skull":                  # leave the eyes themselves showing
         m.g[_front("round") & (AY > 2) & (AY < 6) & (Z > 65) & (Z < 68)] = MASK
     return m
@@ -754,11 +1282,25 @@ def extra(k):
             put(m, rod([(11.5, side * 7.5, 56.5), (12.4, side * 8.1, 56.2)], 1.8), "orange")
         put(m, skull(0.9) & ~skull(0) & (X < 3) & (np.abs(Z - 61.5) < 1.1), "umbra_black")
         put(m, both(9, 12, 0, 1, 62, 63), "lamp_green_dim")
-    elif k == "hoops":                # gold in both ears
+    elif k == "monocle":
+        d = np.hypot(Y - 4, Z - 66.5)
+        put(m, (X > 9) & (X < 10) & (d < 3.6) & (d > 2.5), "gold")
+        put(m, rod([(9.4, 7, 64), (9.0, 8.4, 58), (8, 8.6, 53)], 0.6) & (np.floor(Z) % 2 == 0), "gold")
+    elif k == "goggles":              # pushed up on the brow
+        band = skull(2.6) & ~skull(1.4) & (Z > 72) & (Z < 75)
+        put(m, band, "wood_warm2")
         for side in (1, -1):
-            d = np.hypot(X, Z - 60.4)
-            put(m, (d < 2.7) & (d > 1.4) & (np.abs(Y - side * 9.0) < 0.6), "gold")
-            put(m, box(-1, 1, min(side * 8, side * 10), max(side * 8, side * 10), 66, 67), "gold")
+            d = np.hypot(Y - side * 4.0, Z - 74)
+            put(m, (X > 7) & (X < 12) & (d < 3.7), "brass")
+            put(m, (X > 11) & (X < 13) & (d < 2.6), "cyan_dim")
+            put(m, (X > 12) & (X < 13) & (np.hypot(Y - side * 4 - 1, Z - 75) < 0.9), "white")
+        put(m, box(8, 11, -1, 1, 73, 75), "gunmetal")
+    elif k == "scarf":                # pulled up over the nose
+        s = skull(1.9) & (Z < 64.5) & (Z > 53)
+        put(m, s, "orange")
+        put(m, s & (np.abs(np.sin(Z * 0.9 + AY * 0.35)) < 0.3), "orange2")
+        put(m, rod([(-9, 1, 60), (-12, 2, 54), (-12, 3, 46)], 1.8, 1.2), "orange2")
+        put(m, box(6, 11, -3, 3, 61, 65) & skull(2.6), "orange")
     elif k == "lens":                 # a targeting eye on a rail
         put(m, rod([(8.0, 4, 66.5), (12.4, 4, 66.5)], 2.7), "gunmetal")
         put(m, (np.hypot(Y - 4, Z - 66.5) < 1.9) & (X > 11) & (X < 15), "red_glow_dim")
@@ -885,7 +1427,8 @@ def hat(k):
 
 MODELS = {}
 for _name, _keys, _fn in (("head", HEADS, head), ("eyes", EYES, eyes), ("brow", BROWS, brow), ("hair", HAIR, hair), ("beard", BEARDS, beard),
-                          ("mark", MARKS, mark), ("extra", EXTRAS, extra), ("helmet", HATS, hat)):
+                          ("mark", MARKS, mark), ("extra", EXTRAS, extra), ("skin", HEADS, skin), ("lid", LIDS, lid), ("nose", NOSES, nose_part),
+                          ("mouth", MOUTHS, mouth), ("ear", EARS, ear), ("detail", SKINS, skin_detail), ("paint", PAINTS, paint), ("jewel", JEWELS, jewel), ("eyer", EYES, eye_right), ("helmet", HATS, hat)):
     for _k in _keys:
         MODELS["vx_chr_%s_%s" % (_name, _k)] = (lambda fn=_fn, k=_k: (lambda m: m if "base" in m.extra else crop(m))(fn(k)))
 

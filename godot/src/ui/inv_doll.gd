@@ -109,8 +109,8 @@ func _process(dt: float):
 func _draw_fn(v):
 	var f := face + spin + sin(float(Time.get_ticks_msec()) / 1600.0) * 0.12
 	# warm fill from the front, a cool rim behind
-	v.add_light(Vector2(-14, 30), 26.0, 90.0, Color(1.0, 0.93, 0.84), 0.3)
-	v.add_light(Vector2(18, -14), 30.0, 70.0, Color(0.35, 0.85, 1.0), 0.7)
+	v.add_light(Vector2(-14, 30), 26.0, 90.0, Color(1.0, 0.93, 0.84), lerpf(0.3, 0.1, close))     # softer up close: the skin keeps its own colour
+	v.add_light(Vector2(18, -14), 30.0, 70.0, Color(0.35, 0.85, 1.0), lerpf(0.7, 0.15, close))
 	if g.get("personal") != null:
 		var sat: bool = chair and v.has_sprite("vx_sh_barber_chair")
 		if sat:
