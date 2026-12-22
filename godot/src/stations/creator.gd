@@ -59,6 +59,7 @@ const HEAD_ROW := 1.6         # rows of heads stand this far apart, so long hair
 var mode := "mirror"
 var tab := "armour"
 var sect := {}                 # tab -> chosen section
+var cat := ""                  # the one armour category shown ("" for all)
 var try_on := {}               # slot -> key you don't own, shown on the stage
 var sel := {}                  # the item try_on came from {kind, key}
 var before := {}               # your look when you sat down (Undo)
@@ -310,6 +311,7 @@ func rebuild():
 	g.personal.apply_tints(room.vox if room != null and room.get("vox") != null else stage.vox)
 	dress()
 	tiles = []
+	cells = []
 	var ss: Array = SECTIONS[tab]
 	if ss.size() > 1:
 		var h := HFlowContainer.new()
@@ -333,6 +335,8 @@ func rebuild():
 		var os := options(section())
 		if os.filter(func(o): return str(o.key) != "").is_empty():
 			box.add_child(para("You don't own any suits yet. The armour shop sells them, and people you beat drop them." if tab == "armour" else "Nothing here yet. The clothes shop sells these.", g.ui.C_DIM))
+		elif tab == "armour" and section() != "pack":
+			_by_category(os)
 		else:
 			_tiles(os)
 	for c in COLOURS[tab]:
@@ -345,6 +349,37 @@ func rebuild():
 	if tab == "armour":
 		stats(stat_rows(), "WITH THIS ON" if not try_on.is_empty() else "WEARING")
 	_buy_bar()
+
+## Armour in its categories (Suits.CATS): a button for each, then a heading and
+## pictures per category. What belongs to none (take off, older pieces) leads.
+func _by_category(os: Array):
+	var groups := {}
+	for o in os:
+		var c := Suits.cat_of(str(o.key))
+		if not groups.has(c):
+			groups[c] = []
+		groups[c].append(o)
+	if cat != "" and not groups.has(cat):
+		cat = ""                  # none of these here
+	var h := HFlowContainer.new()
+	h.add_theme_constant_override("h_separation", 4)
+	h.add_theme_constant_override("v_separation", 4)
+	for id in [""] + Suits.CATS.keys():
+		if id != "" and not groups.has(id):
+			continue
+		var b: Button = g.ui.btn("All" if id == "" else "%s  %d" % [Suits.CATS[id], groups[id].size()], func():
+			cat = id
+			rebuild(), false, "", 8)
+		b.add_theme_stylebox_override("normal", Kiosk.bar("sel" if id == cat else "line", accent()))
+		b.add_theme_stylebox_override("hover", Kiosk.bar("sel", accent()))
+		h.add_child(b)
+	box.add_child(h)
+	for id in [""] + Suits.CATS.keys():
+		if groups.has(id) and (cat == "" or id == cat):
+			if id != "" and cat == "":
+				box.add_child(Kiosk.caps(g, str(Suits.CATS[id]).to_upper(), accent().lightened(0.35)))
+			_grid(groups[id])
+	_draw_sheet()
 
 ## Looks you keep: your face, hair and colours, to switch between.
 func _saved():
@@ -443,10 +478,14 @@ func _swatches(field: String, label: String):
 # --------------------------------------------------------------- pictures
 
 func _tiles(os: Array):
+	_grid(os)
+	_draw_sheet()
+
+## A grid of pictures. Several can share the sheet: draw it after the last.
+func _grid(os: Array):
 	var w := clampf(g.get_viewport().get_visible_rect().size.x * Kiosk.TOUCH_SHARE - 60.0, 260.0, 610.0) if g.touch else 610.0
 	cell_body = not (Personal.FACE.has(section()) or section() in ["hair", "helmet", "clothes:helmet", "saved"])
 	var cols := clampi(int(w / (0.8 if g.touch else 1.0) / (118.0 if cell_body else 98.0)), 3, 6)
-	cells = []
 	var gr := GridContainer.new()
 	gr.columns = cols
 	gr.add_theme_constant_override("h_separation", 5)
@@ -454,12 +493,11 @@ func _tiles(os: Array):
 	var tw := (w - 5.0 * (cols - 1)) / cols
 	for i in range(os.size()):
 		var o: Dictionary = os[i]
+		var t := Tile.new(self, o, cells.size(), Vector2(tw, tw * (1.3 if cell_body else 1.05) + 38.0))
 		cells.append(_cell_look(o))
-		var t := Tile.new(self, o, i, Vector2(tw, tw * (1.3 if cell_body else 1.05) + 38.0))
 		gr.add_child(t)
 		tiles.append(t)
 	box.add_child(gr)
-	_draw_sheet()
 
 ## What a tile's picture wears: you, bare of anything that would hide it.
 func _cell_look(o: Dictionary) -> Dictionary:

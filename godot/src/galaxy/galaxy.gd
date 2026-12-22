@@ -571,8 +571,6 @@ func culture(si: int) -> Dictionary:
 	if str(c.food) != "":
 		extras.append({"zone": "noodles", "item": {"kind": "food", "key": str(c.food)}})
 	match k:
-		"rust":
-			extras.append({"zone": "guns", "item": {"kind": "gun", "key": "shotgun"}})
 		"concord":
 			extras.append({"zone": "armour", "item": {"kind": "torso", "key": "heavy"}})
 	c["extras"] = extras

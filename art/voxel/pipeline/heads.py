@@ -44,6 +44,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np  # noqa: E402
 
 import figure as F  # noqa: E402
+import suits as S  # noqa: E402
 import voxlib as V  # noqa: E402
 
 M = V.M
@@ -1417,11 +1418,12 @@ def hat(k):
                 put(m, ball((cx, cy, 78.0), 2.0) & (r > 11.4), "gold" if side > 0 else "ivory")
         else:
             put(m, ball((3, 11.6, 77.5), 2.2), "gold")
-            for i in range(9):
+            for i in range(9) if "plume" not in S.LEFT_OFF else ():      # the plume swings (cloth.py)
                 t = i / 8.0
                 p = np.array([4 - 22 * t, 12.0 + 1.5 * np.sin(t * 3.1), 78 + 11 * np.sin(t * 2.5)])
                 put(m, ball(p, (3.0 - t, 1.5, 2.7 - 1.0 * t)), "white" if i % 2 == 0 else "ivory")
-            put(m, rod([(4, 12, 78), (-7, 13.4, 88.2), (-18, 12.4, 84.6)], 0.6) , "ivory2")
+            if "plume" not in S.LEFT_OFF:
+                put(m, rod([(4, 12, 78), (-7, 13.4, 88.2), (-18, 12.4, 84.6)], 0.6) , "ivory2")
     return crop(mask(m))
 
 

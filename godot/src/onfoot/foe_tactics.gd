@@ -192,7 +192,7 @@ func taken(e: Dictionary, spot: Vector2) -> bool:
 # ------------------------------------------------------------- their guns
 
 func gun_of(e: Dictionary) -> Dictionary:
-	return GUNS.get(s.feel.foe_gun(e), GUNS.pistol)
+	return GUNS.get(s.feel.kin(s.feel.foe_gun(e)), GUNS.pistol)
 
 func _reloading(e: Dictionary, dt: float):
 	if float(e.get("load", 0.0)) <= 0.0:

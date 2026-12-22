@@ -380,7 +380,7 @@ static func draw_suit(v, p: Vector2, e: Dictionary, l: float, order: float):
 		v.put("vx_chr_legs_%s_idle" % lg, p, PI * 0.5, 1.0, Color(61.0 / 255.0, 0, 0, 1), l, order + 0.005)
 	var tr := str(e.get("torso", ""))
 	if tr != "":
-		v.put("vx_chr_torso_" + tr, p, PI * 0.5, 1.0, Color(61.0 / 255.0, 0, 0, 1), l, order + 0.01)
+		Suits.put_torso(v, tr, p, PI * 0.5, Color(61.0 / 255.0, 0, 0, 1), l, order + 0.01)
 		Personal.put_arms(v, tr, "idle", p, PI * 0.5, Color(61.0 / 255.0, 0, 0, 1), l, order + 0.012)
 	var hl := str(e.get("helmet", ""))
 	if hl != "":

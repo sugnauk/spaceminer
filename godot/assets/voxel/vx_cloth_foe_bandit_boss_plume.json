@@ -1,0 +1,24 @@
+{
+ "name": "vx_cloth_foe_bandit_boss_plume",
+ "voxel": 1.5,
+ "w": 38,
+ "h": 34,
+ "pad": 1,
+ "depth": 17,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "facing": "+x",
+ "fine": 0.5,
+ "base": 34,
+ "cloth": {
+  "kind": "plume",
+  "root": [
+   -3,
+   -5,
+   6
+  ],
+  "len": 8.4,
+  "flag": false
+ }
+}

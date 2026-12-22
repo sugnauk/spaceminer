@@ -1,14 +1,14 @@
 {
  "name": "vx_act_set_colossus_down",
  "voxel": 1.5,
- "w": 42,
+ "w": 46,
  "h": 34,
  "pad": 1,
- "depth": 21,
+ "depth": 23,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
  "fine": 0.5,
- "off": 14.25,
+ "off": 16.5,
  "facing": "+x"
 }

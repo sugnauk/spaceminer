@@ -232,11 +232,18 @@ class Pen:
 		return v.sprite(n)
 
 	func put(n: String, p: Vector2, a: float, sc := 1.0, tint := Color(0, 0, 0, 1), lift := 0.0, order = null):
+		v.put(n, at + (p - at) * SIZE, a, sc * SIZE, dyed(tint), base + (lift - base) * SIZE, order)
+
+	## Capes and coat tails (cloth.gd).
+	func put_cloth(n: String, p: Vector2, a: float, sc: float, tint: Color, lift: float, order: float, slot: int, box: Rect2):
+		v.put_cloth(n, at + (p - at) * SIZE, a, sc * SIZE, dyed(tint), base + (lift - base) * SIZE, order, slot, box)
+
+	func dyed(tint: Color) -> Color:
 		var slot := int(round(tint.r * 255.0))
 		if slot >= TINTS + 40:
 			tint.r = float(slot - TINTS) / 255.0
 		tint.b = maxf(tint.b, flash)
-		v.put(n, at + (p - at) * SIZE, a, sc * SIZE, tint, base + (lift - base) * SIZE, order)
+		return tint
 
 func draw(v, e: Dictionary, lift: float):
 	if not v.has_meta("boss_cols"):

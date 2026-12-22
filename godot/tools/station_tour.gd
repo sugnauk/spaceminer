@@ -4,7 +4,8 @@ extends SceneTree
 ##   xvfb-run godot --path godot -s res://tools/station_tour.gd -- out_dir SYSTEM_KEY floor:x:y[:zoom] ...
 ## x and y are tiles on that floor (a station has one, 0); zoom 1 is what you see in
 ## the game, 0.3 takes in
-## most of a station; floor:busy stands you in its thickest crowd. Add "bench" to print frame times too.
+## most of a station; floor:busy stands you in its thickest crowd,
+## floor:shop:<zone>[:zoom] on that shop's floor (guns, armour, ...). Add "bench" to print frame times too.
 
 var game: Node
 var frame := 0
@@ -27,7 +28,7 @@ func _initialize():
 		else:
 			var q := a.split(":")
 			var z := float(q[3]) if q.size() > 3 else 1.0
-			stops.append([int(q[0]), -1.0, -1.0, 1.0] if q[1] == "busy" else [int(q[0]), float(q[1]), float(q[2]), z])
+			stops.append([int(q[0]), -1.0, -1.0, 1.0] if q[1] == "busy" else [int(q[0]), q[2], 0.0, z] if q[1] == "shop" else [int(q[0]), float(q[1]), float(q[2]), z])
 	root.size = Vector2i(320, 180)      # small until the first stop: docking is slow to draw
 	var main: Node = load("res://main.tscn").instantiate()
 	root.add_child(main)
@@ -95,7 +96,13 @@ func _process(_dt: float) -> bool:
 	var n: Array = stops[at]
 	if n[0] != room.fl:
 		room.enter_floor(n[0])
-	room.player.p = room.at(n[0], n[1], n[2]) if n[1] >= 0.0 else busiest(room)
+	if n[1] is String:
+		var r: Rect2 = room.shop_rect(preload("res://src/stations/shop_items.gd").zone_index(n[1]))
+		n[1] = (r.position.x + r.size.x * 0.5) / room.T
+		n[2] = (r.position.y + r.size.y * 0.62) / room.T
+		room.player.p = Vector2(n[1], n[2]) * room.T
+	else:
+		room.player.p = room.at(n[0], n[1], n[2]) if n[1] >= 0.0 else busiest(room)
 	room.cam = room.player.p
 	if zoom0 == 0.0:
 		zoom0 = room.ZOOM

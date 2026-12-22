@@ -529,16 +529,25 @@ class Armoury extends CharPanels.Base:
 		box.add_child(g.ui.lbl("ARMOUR AND HELMETS", 8, acc))
 		var lk: Dictionary = p.look()
 		box.add_child(g.ui.lbl("Wearing: %s" % g.gear.worn_text(), 8, g.ui.C_TEXT))
-		var pt: Array = []
+		var by := {}                  # armour by category; "" holds clothes, packs and the rest
 		for pair in g.gear.stored_pieces():
 			var sl: String = pair[0]
 			var kk: String = pair[1]
-			pt.append({"key": "a%s:%s" % [sl, kk], "sl": sl, "k": kk, "name": str(p.info(sl, kk).get("name", kk)),
+			var ct := Suits.cat_of(kk)
+			if not by.has(ct):
+				by[ct] = []
+			by[ct].append({"key": "a%s:%s" % [sl, kk], "sl": sl, "k": kk, "name": str(p.info(sl, kk).get("name", kk)),
 				"col": Color(Suits.CLASS_COL[p.piece_class(sl, kk)]) if g.loadout.is_gear(sl, kk) else g.ui.C_TEXT, "icon": SlotGrid.icon_for("suit:" + sl)})
-		SlotGrid.add(g, box, sel, "stands", {"cells": pt.size(), "tiles": pt}, func(t):
-			var sl2: String = t.sl
-			var k2: String = t.k
-			return {"sub": "On the stands", "acts": [["Wear", func(): g.gear.wear_stored(sl2, k2), false]]}, rebuild, 400.0)
+		for ct in Suits.CATS.keys() + [""]:
+			if not by.has(ct):
+				continue
+			var pt: Array = by[ct]
+			if by.size() > 1 or ct != "":
+				box.add_child(g.ui.lbl(str(Suits.CATS.get(ct, "Clothes, packs and other")).to_upper(), 8, g.ui.C_DIM))
+			SlotGrid.add(g, box, sel, "stands" + ct, {"cells": pt.size(), "tiles": pt}, func(t):
+				var sl2: String = t.sl
+				var k2: String = t.k
+				return {"sub": "On the stands", "acts": [["Wear", func(): g.gear.wear_stored(sl2, k2), false]]}, rebuild, 400.0)
 		box.add_child(g.ui.btn("Take off armour", func():
 			g.gear.store_worn("torso")
 			rebuild(), str(lk.torso) == ""))
