@@ -10,6 +10,7 @@ extends RefCounted
 
 const TURRET := {"S": "vx_fit_turret_s", "M": "vx_fit_turret_m", "L": "vx_fit_turret_l", "XL": "vx_fit_turret_xl"}
 const GUN_KICK := {"laser": 1.0, "cannon": 3.0, "scatter": 3.5, "rail": 4.5, "distort": 1.5}   # px a shot throws the gun back
+const BARREL_Z := 4.5            # height of a fixed gun's barrel over its mount (model px)
 const TURRET_RANGE := 320.0      # crewed turrets engage inside this (combat.step_player)
 const TURRET_ARC := 2.4          # radians either side of the nose a turret can traverse
 ## Radiator wings and masts are built at small-ship size; bigger hulls carry
@@ -188,6 +189,14 @@ func _nearest(pts: Array, to: Vector2) -> Vector2:
 			bd = d
 			best = p
 	return best
+
+## Height of gun i's barrel over the flight plane (world px), 0 if not drawn.
+func gun_lift(i: int) -> float:
+	var vw = g.vworld
+	if vw == null or not vw.ship_shown():
+		return 0.0
+	var ms: Array = mounts(vw.layer, vw.hull_name(), "fit_gun")
+	return (float(ms[i][2]) + BARREL_Z) * vw.hull_scale() if i < ms.size() else 0.0
 
 ## World positions of the barrel mouths of gun or turret i on the hull you
 ## fly ([] when it isn't drawn or has no such mount).

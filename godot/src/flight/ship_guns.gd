@@ -249,7 +249,8 @@ func fire(tgt: Dictionary, dps: float, dt: float) -> bool:
 				df.spawn(tips[p % tips.size()] if not tips.is_empty() else from, pd * spd * df.rng.randf_range(0.92, 1.05) + (g.S.velocity as Vector2), life, per / n, 0, "you", kid)
 		else:
 			df.spawn(from, dir * spd + (g.S.velocity as Vector2), life, per, 0, "you", kid)
-		g.cfx.muzzle(from, dir, 0, d.col, str(d.sfx), 1.8 if k == "rail" else 1.0)
+		g.cfx.muzzle(from, dir, 0, d.col, str(d.sfx), 1.8 if k == "rail" else 1.0,
+			g.vworld.fit.gun_lift(i) if not tips.is_empty() else 0.0)
 		shots += 1
 		if not tips.is_empty():
 			g.vworld.fit.fired(i)
