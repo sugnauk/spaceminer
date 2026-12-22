@@ -23,10 +23,10 @@ const FILTERS := {"c_all": [], "c_active": [], "c_combat": ["combat"], "c_mining
 	"c_onfoot": ["onfoot", "crew"], "c_salvage": ["salvage"], "c_backroom": ["backroom"]}
 ## Category -> [chip text, colour, icon].
 const CATS := {
-	"combat": ["COMBAT", Color("#ff5a3c"), "combat"], "mining": ["MINING", Color("#d49cff"), "ore"],
-	"cargo": ["CARGO", Color("#56d8ff"), "inventory"],
-	"onfoot": ["ON FOOT", Color("#f39a2b"), "onfoot"], "salvage": ["SALVAGE", Color("#8fe07a"), "salvage"],
-	"backroom": ["BACK ROOM", Color("#ffcf4a"), "backroom"],
+	"combat": ["COMBAT", Style.BAD, "combat"], "mining": ["MINING", Color("#d49cff"), "ore"],
+	"cargo": ["CARGO", Style.CYAN, "inventory"],
+	"onfoot": ["ON FOOT", Color("#f29ac9"), "onfoot"], "salvage": ["SALVAGE", Style.GOOD, "salvage"],
+	"backroom": ["BACK ROOM", Style.WARN, "backroom"],
 	"crew": ["CREW", Color("#6fb4ff"), "onfoot"],
 }
 
@@ -1032,7 +1032,7 @@ func _detail(e: Dictionary, w: float) -> VBoxContainer:
 				else:
 					var why: String = g.nav.start(key)
 					if why != "":
-						g.notify("No course: " + why, Color("#ff8a4a"))
+						g.notify("No course: " + why, Color("#ff8a96"))
 				ui.refresh(), false, "Autopilot there leg by leg: jumps, gates, lightspeed, then the marker. Thrust to take the stick", 16))
 		v.add_child(Kit.text(ui, "label", "On the maps", Style.ACCENT))
 		v.add_child(ui.wrap_lbl(("Tracked: " if tracked else "") + g.marks.where_text(mark), 8, Style.TEXT, w))

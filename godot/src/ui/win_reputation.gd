@@ -168,15 +168,15 @@ func build_record(body: VBoxContainer):
 		var si := int(k)
 		var lvl: int = lw.local_wanted(si)
 		var what := "pay off %s CR at a Security office" % g.fmt(lw.record_cost(si)) if lvl < lw.PRISON_LEVEL else "warrant for arrest: prison if caught, docking here means arrest"
-		body.add_child(ui.lbl("%s: wanted %d  •  %s" % [str(g.galaxy.sys(si).name), lvl, what], 8, ui.C_BAD if lvl >= lw.PRISON_LEVEL else Color("#ffb347")))
+		body.add_child(ui.lbl("%s: wanted %d  •  %s" % [str(g.galaxy.sys(si).name), lvl, what], 8, ui.C_BAD if lvl >= lw.PRISON_LEVEL else Color("#f6e3a6")))
 	for k in lw.st().fines:
 		if lw.st().wanted.has(k):
 			continue
 		any = true
-		body.add_child(ui.lbl("%s: fines %s CR (unpaid fines grow into a warrant)" % [str(g.galaxy.sys(int(k)).name), g.fmt(lw.fines(int(k)))], 8, Color("#ffb347")))
+		body.add_child(ui.lbl("%s: fines %s CR (unpaid fines grow into a warrant)" % [str(g.galaxy.sys(int(k)).name), g.fmt(lw.fines(int(k)))], 8, Color("#f6e3a6")))
 	for ln in lw.wide_lines():
 		any = true
-		body.add_child(ui.wrap_lbl(str(ln[0]), 8, ui.C_BAD if ln[1] else Color("#ffb347"), 740))
+		body.add_child(ui.wrap_lbl(str(ln[0]), 8, ui.C_BAD if ln[1] else Color("#f6e3a6"), 740))
 	if not any:
 		body.add_child(ui.lbl("Clean record. No fines, no warrants.", 8, ui.C_GOOD))
 		return

@@ -146,7 +146,7 @@ func build_storage(box: VBoxContainer, after: Callable, width: float):
 		var ft: Array = []
 		for k in fr.keys():
 			for j in range(int(fr[k])):
-				ft.append({"key": "fr%s%d" % [str(k), j], "food": str(k), "name": food_name(str(k)), "col": Color("#ffb347"), "icon": "food", "tex": g.personal.food_tex(str(k))})
+				ft.append({"key": "fr%s%d" % [str(k), j], "food": str(k), "name": food_name(str(k)), "col": Color("#f6e3a6"), "icon": "food", "tex": g.personal.food_tex(str(k))})
 		_grid(box, "fridge", {"cells": int(cap.food), "tiles": ft, "ghosts": _repeat("food", int(cap.food))}, func(t):
 			var fk: String = t.food
 			return {"sub": "In the fridge", "acts": [["Eat", func(): gr.eat(fk), false], ["Take", func(): gr.food_to_body(fk, 1), gr.count(gr.st().pouch) >= gr.POUCH_MAX, "Your food pouch is full" if gr.count(gr.st().pouch) >= gr.POUCH_MAX else ""]]}, after, width)
@@ -312,12 +312,7 @@ class LootPanel extends Control:
 		dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(dim)
 		panel = PanelContainer.new()
-		var psb := StyleBoxFlat.new()
-		psb.bg_color = Color(0.03, 0.05, 0.08, 0.97)
-		psb.border_color = Color("#ffc457")
-		psb.set_border_width_all(2)
-		psb.set_corner_radius_all(6)
-		psb.set_content_margin_all(12)
+		var psb := Style.panel(Style.NEON, 12.0)
 		panel.add_theme_stylebox_override("panel", psb)
 		panel.custom_minimum_size = Vector2(pw, 0)
 		add_child(panel)

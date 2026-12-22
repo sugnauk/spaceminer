@@ -4,6 +4,9 @@ extends RefCounted
 ## it comes from), the "Make it" production order and the recipe book.
 ## Built with the helpers in ui.gd; the data comes from goals.gd.
 
+const Style := preload("res://src/ui/ui_style.gd")
+const Page := preload("res://src/ui/page_kit.gd")
+
 var g
 var pick := ""            # goal shown in the tree (defaults to the current goal)
 var book_open := false
@@ -36,21 +39,31 @@ func build(body: VBoxContainer):
 	body.add_child(row)
 	# goal list
 	var left := VBoxContainer.new()
-	left.custom_minimum_size.x = 250
+	left.custom_minimum_size.x = 290
+	left.add_theme_constant_override("separation", 6)
 	row.add_child(left)
 	if keys.is_empty():
-		left.add_child(ui.wrap_lbl("No open goals right now. Chart new systems, open a station of your own or pick a craft order from the recipe book below.", 8, ui.C_DIM, 240))
+		left.add_child(ui.wrap_lbl("No open goals right now. Chart new systems, open a station of your own or pick a craft order from the recipe book below.", 8, ui.C_DIM, 280))
 	for k in keys:
 		var d: Dictionary = goals.goal_def(k)
 		var p: Dictionary = goals.plan(k)
-		var mark := "▶ " if k == cur else ""
-		var tag := "  READY" if p.get("ready", false) else "  %d%%" % int(float(p.get("frac", 0.0)) * 100.0)
-		var b: Button = ui.btn(mark + str(d.title) + tag + "\n" + str(d.sub) + " · +" + g.fmt(float(d.xp)) + " XP", func(): pick = k, false, "Show this goal's recipe tree", 8)
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.custom_minimum_size = Vector2(250, 34)
+		var ready: bool = p.get("ready", false)
+		var card := Page.card(ui, 290.0, {"icon": "race" if k == cur else "jobs", "col": ui.C_GOOD if ready else ui.C_CYAN, "title": str(d.title),
+			"tag": "READY" if ready else "%d%%" % int(float(p.get("frac", 0.0)) * 100.0), "sub": str(d.sub), "bar": float(p.get("frac", 0.0)),
+			"chips": [["+%s XP" % g.fmt(float(d.xp)), ui.C_GOLD]] + ([["Tracked", Style.ACCENT]] if k == cur else []), "tip": "Show this goal's recipe tree"})
 		if k == pick:
-			b.add_theme_color_override("font_color", ui.C_ACC)
-		left.add_child(b)
+			var on: StyleBoxFlat = Page.box(ui.C_CYAN)
+			on.bg_color = Color(0.12, 0.28, 0.37, 0.8)
+			on.border_color = Style.ACCENT
+			card.add_theme_stylebox_override("panel", on)
+		card.mouse_filter = Control.MOUSE_FILTER_STOP
+		card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		card.gui_input.connect(func(e):
+			if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+				pick = k
+				g.audio.play("tick", Vector2.ZERO)
+				ui.refresh())
+		left.add_child(card)
 	# recipe tree for the picked goal
 	var right := VBoxContainer.new()
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -64,7 +77,7 @@ func build(body: VBoxContainer):
 	var pb: Control = ui.bar(260, 8, ui.C_GOOD if plan.ready else ui.C_GOLD)
 	pb.value = float(plan.frac)
 	pb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	right.add_child(ui.hbox([ui.lbl(str(def.title), 16, ui.C_GOLD), pb, ui.lbl("%d%%" % int(plan.frac * 100.0), 8, ui.C_TEXT)]))
+	right.add_child(ui.hbox([ui.lbl(str(def.title), 16, Color.WHITE), pb, ui.lbl("%d%%" % int(plan.frac * 100.0), 8, ui.C_TEXT)]))
 	for n in plan.items:
 		add_node(right, n)
 	if float(def.credits) > 0.0:
@@ -91,7 +104,7 @@ func build(body: VBoxContainer):
 		else:
 			right.add_child(lk)
 	# actions
-	var acts := HBoxContainer.new()
+	var acts := Page.flow()
 	right.add_child(ui.spacer(4))
 	right.add_child(acts)
 	var running: bool = goals.running() and str(goals.state().goal) == pick
@@ -104,7 +117,7 @@ func build(body: VBoxContainer):
 	else:
 		var mb: Button = ui.btn("▶ MAKE IT", func():
 			goals.set_goal(pick, true)
-			g.notify("Production order: " + str(def.title) + ". Auto plants now work on it.", Color("#ffd27a")), false,
+			g.notify("Production order: " + str(def.title) + ". Auto plants now work on it.", Color("#f6e3a6")), false,
 			"Plants on Auto work through this chain, ore it needs is kept instead of sold, and it finishes by itself when everything is in stock", 16)
 		mb.add_theme_color_override("font_color", ui.C_ACC)
 		acts.add_child(mb)
@@ -137,13 +150,18 @@ func add_node(box: VBoxContainer, n: Dictionary):
 		elif not n.made:
 			where = g.goals.buy_text(res) + (" · found on " + spots(res) if spots(res) != "" else "")
 	var pad := Control.new()
-	pad.custom_minimum_size.x = 16.0 * int(n.depth)
-	var l: Label = ui.lbl(("✓ " if done else "○ ") + "%s  %d/%d" % [nm, int(n.have), int(n.need)], 8, col)
-	l.custom_minimum_size.x = 190
-	var b: Control = ui.bar(70, 5, col)
+	pad.custom_minimum_size.x = 22.0 * int(n.depth)
+	var pic: Control = Page.res_pic(g, res, 26.0)
+	pic.custom_minimum_size = Vector2(26, 26)
+	pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var l: Label = ui.lbl(("✓ " if done else "") + nm, 8, col)
+	l.custom_minimum_size.x = 170.0 - 22.0 * int(n.depth)
+	var cnt: Label = ui.lbl("%d/%d" % [int(n.have), int(n.need)], 8, ui.C_TEXT)
+	cnt.custom_minimum_size.x = 54
+	var b: Control = ui.bar(90, 5, col)
 	b.value = float(n.have) / maxf(1.0, float(n.need))
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	box.add_child(ui.hbox([pad, l, b, ui.lbl("  " + where, 8, ui.C_DIM)]))
+	box.add_child(ui.hbox([pad, pic, l, cnt, b, ui.lbl("  " + where, 8, ui.C_DIM)]))
 	for k in n.kids:
 		add_node(box, k)
 
@@ -159,8 +177,7 @@ func spots(res: int) -> String:
 
 func build_book(body: VBoxContainer):
 	var ui = g.ui
-	var grid := GridContainer.new()
-	grid.columns = 2
+	var grid := Page.grid(ui, 300.0, 3)
 	for r in g.db.data.RECIPES:
 		var outs: Array = []
 		var res := -1
@@ -168,17 +185,13 @@ func build_book(body: VBoxContainer):
 			outs.append(str(g.db.res(int(k)).name))
 			res = int(k)
 		var unlocked: bool = not r.has("plan") or g.has_plan(r.plan)
-		var txt: String = ", ".join(outs) + "  ←  " + g.db.mats_text(r.inp)
-		var info: Label = ui.lbl(txt, 8, ui.C_TEXT if unlocked else ui.C_DIM)
-		info.custom_minimum_size.x = 360
-		var act: Control
-		if not unlocked:
-			act = ui.lbl("🔒 buy the " + str(g.plans.def(r.plan).name), 8, ui.C_DIM)
-		else:
-			var h := HBoxContainer.new()
+		var d := {"pic": Page.res_pic(g, res, 40.0), "title": ", ".join(outs), "sub": "From " + g.db.mats_text(r.inp), "dim": not unlocked}
+		if unlocked:
+			d.acts = []
 			for n in [5, 20]:
-				h.add_child(ui.btn("Make %d" % n, func(): g.goals.craft_order(res, int(g.S.stock[res]) + n), false, "Craft order: plants on Auto make %d more %s" % [n, ", ".join(outs)], 8))
-			act = h
-		grid.add_child(info)
-		grid.add_child(act)
+				d.acts.append(ui.btn("Make %d" % n, func(): g.goals.craft_order(res, int(g.S.stock[res]) + n), false, "Craft order: plants on Auto make %d more %s" % [n, ", ".join(outs)], 8))
+		else:
+			d.lines = [["Buy the " + str(g.plans.def(r.plan).name), ui.C_GOLD]]
+		grid.add_child(Page.card(ui, Page.cell_w(grid), d))
 	body.add_child(grid)
+

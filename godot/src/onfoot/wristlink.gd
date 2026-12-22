@@ -33,7 +33,7 @@ func _ready():
 	chip.focus_mode = Control.FOCUS_NONE
 	if g.ui != null:
 		chip.theme = g.ui.theme_res
-		chip.icon = preload("res://src/ui/ui_style.gd").icon("jobs", Color("#f39a2b"), 2)
+		chip.icon = preload("res://src/ui/ui_style.gd").icon("jobs", Color("#dff2fa"), 2)
 	chip.custom_minimum_size = Vector2(0, 48)
 	chip.pressed.connect(toggle)
 	chip.visible = false

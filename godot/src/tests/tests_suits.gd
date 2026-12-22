@@ -432,7 +432,7 @@ func test_slot_grid():
 	ok(icons.all(func(i): return SG.icon_for(i) == i or i in ["helmet", "armour", "legs", "backpack"]) and SG.icon_for("suit:torso:x") == "armour"
 		and SG.icon_for("cargo:ore:1") == "ore" and SG.icon_for("goods:tea") == "crate" and SG.icon_for("chip") == "gem", "slot grid: item keys map to icons")
 	var Style := preload("res://src/ui/ui_style.gd")
-	ok(icons.all(func(i): return Style.ICONS.has(i)), "slot grid: every item icon is drawn")
+	ok(icons.all(func(i): return Style.has_icon(i)), "slot grid: every item icon is drawn")
 	# the inventory window (UI overhaul stage 1): the belt and the backpack
 	# are grids, and a picked slot opens its card with actions
 	lo.st().pack.clear()

@@ -31,11 +31,11 @@ var foot_layer: CanvasLayer
 
 const STICK_R := 46.0
 const DEAD := 0.14
-# gunmetal pads with steel rims; orange when held (voxel concept palette)
-const C_FILL := Color(0.11, 0.14, 0.18, 0.55)
-const C_LINE := Color(0.62, 0.68, 0.76, 0.6)
-const C_ON := Color(0.95, 0.6, 0.17, 0.5)
-const C_HOT := Color(1.0, 0.77, 0.34, 0.95)
+# dark glass pads with teal rims; ice white when held (ui_style.gd's look)
+const C_FILL := Color(0.063, 0.161, 0.227, 0.55)
+const C_LINE := Color(0.45, 0.76, 0.83, 0.6)
+const C_ON := Color(0.87, 0.95, 0.98, 0.45)
+const C_HOT := Color(0.92, 0.97, 1.0, 0.95)
 const C_TEXT := Color(0.9, 0.93, 0.96, 0.95)
 
 func _init(game):
@@ -292,7 +292,7 @@ func _draw():
 		var r: float = b[3]
 		if b[0] == "use":
 			# gold, pulsing: there is something here to use
-			var gold := Color("#ffc94a")
+			var gold := Color("#f6e3a6")
 			draw_circle(c, r, Color(gold, 0.35 + 0.15 * sin(g.time * 4.0)))
 			draw_arc(c, r, 0, TAU, 40, gold, 2.5)
 		elif r > 14.0:
@@ -311,7 +311,7 @@ func _draw():
 	# mining state ring on the MINE button
 	if g.ship.firing:
 		var mb: Array = buttons()[0]
-		draw_arc(mb[2], float(mb[3]) + 4.0, -PI / 2.0, -PI / 2.0 + TAU * clampf(g.ship.fire_time / 0.25, 0.0, 1.0), 32, Color("#ffd27a"), 2.0)
+		draw_arc(mb[2], float(mb[3]) + 4.0, -PI / 2.0, -PI / 2.0 + TAU * clampf(g.ship.fire_time / 0.25, 0.0, 1.0), 32, Color("#f6e3a6"), 2.0)
 
 
 # ------------------------------------------------------------- on foot
@@ -332,8 +332,8 @@ class Foot extends Control:
 		["inventory", "INV", "exchange"], ["ship", "SHIP", "ship"], ["more", "MORE", "overlay"]]
 	const C_FILL := Color(0.11, 0.14, 0.18, 0.6)
 	const C_LINE := Color(0.62, 0.68, 0.76, 0.65)
-	const C_ON := Color(0.95, 0.6, 0.17, 0.5)
-	const C_HOT := Color(1.0, 0.77, 0.34, 0.95)
+	const C_ON := Color(0.87, 0.95, 0.98, 0.45)
+	const C_HOT := Color(0.92, 0.97, 1.0, 0.95)
 	const C_TEXT := Color(0.9, 0.93, 0.96, 0.95)
 
 	var g
@@ -404,7 +404,7 @@ class Foot extends Control:
 			list.append(["roll", "ROLL", Vector2(W - 146, H - 38), 24.0, false, C_LINE])
 			list.append(["reload", "RLD", Vector2(W - 140, H - 108), 22.0, false, C_LINE])
 			list.append(["medpen", "HEAL", Vector2(W - 64, H - 148), 22.0, false, Style.GOOD])
-			list.append(["grenade", "NADE", Vector2(W - 140, H - 180), 20.0, false, Color("#ffb347")])
+			list.append(["grenade", "NADE", Vector2(W - 140, H - 180), 20.0, false, Color("#f6e3a6")])
 			list.append(["melee", "HIT", Vector2(W - 212, H - 158), 20.0, false, C_LINE])
 			list.append(["use", "USE", Vector2(W - 212, H - 92), 22.0, false, Style.GOLD])
 			if g.personal.st().guns.size() > 1:
@@ -793,7 +793,7 @@ class Foot extends Control:
 			var fb: Array = buttons()[0]
 			var mag := float(r.stats().get("mag", 1)) if r.has_method("stats") else 1.0
 			var ammo := float(r.player.get("ammo", mag))
-			draw_arc(fb[2], float(fb[3]) + 4.0, -PI / 2.0, -PI / 2.0 + TAU * clampf(ammo / maxf(mag, 1.0), 0.0, 1.0), 32, Color("#ffd27a"), 2.0)
+			draw_arc(fb[2], float(fb[3]) + 4.0, -PI / 2.0, -PI / 2.0 + TAU * clampf(ammo / maxf(mag, 1.0), 0.0, 1.0), 32, Color("#f6e3a6"), 2.0)
 		# Wristlink bar
 		var bars := bar()
 		if not bars.is_empty():

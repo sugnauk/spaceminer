@@ -32,7 +32,7 @@ func _init(game, r, where := "base", first_tab := "here"):
 	scroll.custom_minimum_size.x = 900.0
 
 func accent() -> Color:
-	return Color("#ffb347")
+	return Color("#f6e3a6")
 
 func icon_name() -> String:
 	return "crate"

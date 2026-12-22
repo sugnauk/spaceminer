@@ -67,7 +67,7 @@ func build():
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 6)
 	win.add_child(v)
-	# header: device badge, app title plate, credits, close
+	# header: device badge, app title, credits, close
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 10)
 	v.add_child(top)
@@ -80,15 +80,13 @@ func build():
 	bv.add_theme_constant_override("separation", 0)
 	bv.custom_minimum_size.x = 150
 	top.add_child(bv)
-	ui.win_title = ui.title_lbl("", 16, Style.INK)
-	ui.win_title.add_theme_stylebox_override("normal", Style.title_plate(Style.ACCENT))
-	ui.win_title.add_theme_color_override("font_shadow_color", Color(1, 1, 1, 0))
+	ui.win_title = ui.title_lbl("", 32, Color.WHITE)
 	ui.win_title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(ui.win_title)
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(gap)
-	ui.win_credits = ui.title_lbl("", 16, Style.GOLD)
+	ui.win_credits = ui.title_lbl("", 16, Color.WHITE)
 	ui.win_credits.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(ui.win_credits)
 	var xb: Button = ui.btn("X", func(): ui.close(), false, "Close [Esc / B]", 16)
@@ -103,7 +101,7 @@ func build():
 	rail.add_theme_stylebox_override("panel", Kit.rail_line())
 	mid.add_child(rail)
 	var rv := VBoxContainer.new()
-	rv.add_theme_constant_override("separation", 2)
+	rv.add_theme_constant_override("separation", 5)
 	rail.add_child(rv)
 	for i in range(Routes.APPS.size()):
 		var a: Array = Routes.APPS[i]
@@ -117,7 +115,7 @@ func build():
 	right.add_theme_constant_override("separation", 6)
 	mid.add_child(right)
 	tabs = HFlowContainer.new()
-	tabs.add_theme_constant_override("h_separation", 2)
+	tabs.add_theme_constant_override("h_separation", 6)
 	right.add_child(tabs)
 	for p in Routes.pages() + Routes.PAUSE_PAGES:
 		var page: String = p
@@ -180,7 +178,7 @@ func _app_button(a: Array, i: int, touch := false) -> Button:
 	else:
 		for st in ["normal", "hover", "pressed", "hover_pressed"]:
 			b.add_theme_stylebox_override(st, Kit.rail_button("hover" if st == "hover" else "normal"))
-		b.add_theme_color_override("font_color", Style.DIM)
+		b.add_theme_color_override("font_color", Style.TEXT)
 	b.set_meta("app", id)
 	return b
 
@@ -278,18 +276,22 @@ func dress(page: String):
 			tb.set_meta("on", on)
 			tb.add_theme_stylebox_override("normal", Style.tab_line(Style.ACCENT, on))
 			tb.add_theme_stylebox_override("hover", Style.tab_line(Style.ACCENT if on else Style.STEEL_LIGHT, true))
-			tb.add_theme_color_override("font_color", Color.WHITE if on else Style.DIM)
+			tb.add_theme_color_override("font_color", Style.INK if on else Style.TEXT)
+			tb.add_theme_color_override("font_hover_color", Style.INK if on else Color.WHITE)
 	for id in rail_btns:
 		var lit: bool = id == a
 		var rb: Button = rail_btns[id]
 		if not rb.has_meta("lit") or rb.get_meta("lit") != lit:
 			rb.set_meta("lit", lit)
 			rb.add_theme_stylebox_override("normal", Kit.rail_button("lit" if lit else "normal"))
-			rb.add_theme_color_override("font_color", Color.WHITE if lit else Style.DIM)
+			rb.add_theme_stylebox_override("hover", Kit.rail_button("lit" if lit else "hover"))
+			rb.add_theme_color_override("font_hover_color", Style.INK if lit else Color.WHITE)
+			rb.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0))
+			rb.add_theme_color_override("font_color", Style.INK if lit else Style.TEXT)
 		var tb2: Button = bar_btns[id]
 		if not tb2.has_meta("lit") or tb2.get_meta("lit") != lit:
 			tb2.set_meta("lit", lit)
-			tb2.add_theme_color_override("font_color", Style.ACCENT if lit else Style.TEXT)
+			tb2.add_theme_color_override("font_color", Style.CYAN if lit else Style.TEXT)
 	_badge_counts()
 	_footer(hub_page)
 
