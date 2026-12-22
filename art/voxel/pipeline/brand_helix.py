@@ -35,91 +35,10 @@ from kit_hulls import blk, rect  # noqa: E402
 from kit_hulls_t13 import sym, nav_lamps, cargo_points  # noqa: E402
 
 M_PER_VOX = {
-    "vx_ship_sparrow": 0.18,
     "vx_ship_seeker": 0.27,
     "vx_ship_lifeline": 0.27,
     "vx_ship_eclipse": 0.27,
 }
-
-
-# ------------------------------------------------------------- sparrow
-
-
-def sparrow():
-    """Small fast scout, 66 long at 0.18 m/vox (pilot = 10 voxels): a
-    teardrop fuselage with a big bubble canopy, short crescent wings ending
-    in slim wingtip nacelles, a raked dorsal fin and a sensor nose."""
-    m = V.Model(66, 46, 22)
-    # fuselage (x, half width, bottom, mid, top)
-    X.body(m, [(-29, 4.0, 5.0, 8.5, 11.0), (-24, 6.0, 3.5, 8.5, 13.0), (-12, 8.5, 2.0, 8.0, 14.0),
-               (2, 9.0, 2.0, 8.0, 13.5), (14, 7.0, 3.0, 7.5, 12.0), (24, 4.2, 4.5, 7.5, 10.0),
-               (30, 2.2, 6.0, 7.5, 8.8), (32, 1.0, 7.0, 7.5, 8.0)], "helix_white", p=2.3)
-    # belly keel in grey
-    X.body(m, [(-26, 3.0, 1.0, 4.0, 5.0), (0, 5.0, 0.0, 3.5, 5.0), (20, 2.5, 2.0, 4.5, 6.0)], "helix_white2", p=2.0)
-    # --- crescent wings with wingtip nacelles -----------------------------
-    for s in (1, -1):
-        out = X.bezier((7, 7.0), (0, 13.5), (-9, 18.5), 12)
-        back = X.bezier((-25, 18.5), (-22, 12), (-17, 7.0), 8)
-        X.wing(m, s, out + back, 5, 7, lead="helix_white2")
-        x, y = m.xy()
-        ay = y * s
-        w = (ay > 8) & (ay < 16.2) & (m.heights() >= 7) & (m.heights() <= 8) & (x < -2) & (x > -24)
-        # cyan leading-edge band and dark gap on the trailing edge
-        oxs = np.array([q[0] for q in out])[::-1]
-        oys = np.array([q[1] for q in out])[::-1]
-        X.stripe(m, -12, 4, lambda xx: s * (float(np.interp(xx, oxs, oys)) - 1.2), "helix_cyan", width=1.2,
-                 mask=w)
-        m.paint_top(w & (x < -20.5) & (ay > 9) & (ay < 15) & H.grid_mod(m, "y", 2), "gunmetal2")
-        m.paint_top(w & (np.abs(x + 14.5) < 0.6) & (ay > 9), "helix_white2")
-        m.paint_top(w & (np.abs(ay - 12.0) < 0.6) & (x < -4) & (x > -20) & H.grid_mod(m, "x", 3), "helix_white2")
-        # repaint accent: a slim orange flash on each wing
-        m.paint_top(w & (x > -20) & (x < -14) & (np.abs(ay - 14.5) < 0.6), "orange")
-        m.paint_top(w & (x > -20) & (x < -14) & (np.abs(ay - 14.5) < 0.6) & H.grid_mod(m, "x", 3), "orange2")
-        X.nacelle(m, -27, -5, 19.0 * s, 7, 2.8, bands=(0.28, 0.5))
-        X.fin(m, [(-27, 9), (-19, 9), (-23, 13.5), (-27, 13.5)], 19.0 * s, thick=1.0, cant=0.3 * s,
-              z_root=9, tip="helix_glow")
-        # twin pulse emitters slung under the nacelle noses
-        X.laser(m, -8, 0, 19.0 * s, 4.5, r=0.7)
-        # wing root fillet (low)
-        X.body(m, [(-18, 0.1, 6, 7.0, 7.5), (-12, 1.5, 5, 7.0, 8.5), (-2, 1.2, 5, 7.0, 8.5), (2, 0.1, 6, 7.0, 7.5)],
-               "helix_white", yc=8.5 * s, p=2.0)
-    m.anchor("muzzle", 0, 19.0)
-    m.anchor("muzzle", 0, -19.0)
-    # --- bubble canopy (2.7 m wide, pilot 10 vox) ---------------------------
-    X.canopy(m, 6.0, 0, 12, 10.5, 7.0, 6.5, ribs=(-3.5,), seed=3)
-    m.anchor("seat", 4.0, 0)
-    # canopy fairing behind (headrest hump) with cyan spine stripes
-    X.body(m, [(-14, 0.5, 11, 12, 13), (-8, 4.0, 11, 12, 15.5), (-3, 5.0, 11, 12, 16.5), (0, 5.0, 11, 12, 16)],
-           "helix_white", p=2.2)
-    # --- dorsal fin -----------------------------------------------------------
-    X.fin(m, [(-28, 12), (-14, 13), (-20, 19.5), (-27, 20)], 0, thick=2.0, tip="lamp_white")
-    # --- top detailing ------------------------------------------------------
-    x, y = m.xy()
-    hull = X.white_top(m)
-    for s in (1, -1):
-        X.stripe(m, -27, -2, lambda xx, s=s: s * (3.0 + (xx + 27) * 0.08), "helix_cyan", width=1.0, mask=hull)
-        # flank intakes behind the canopy: dark slots in a grey lip
-        lip = rect(m, -10, -3, *sym(s, 6, 9)) & hull
-        m.paint_top(lip, "helix_white2")
-        m.paint_top(lip & (np.abs(y * s - 7.5) < 1.0) & (x < -4), "dark")
-        X.blister(m, 18, 3.0 * s, 1.2)
-    X.top_seams(m, [-20.5, -9.5, 18.5, 24.5])
-    K.vent(m, -24, -1.5, -17, 1.5, slat="helix_white2", gap="dark", axis="x")
-    # sensor nose: cyan ring, glowing eye, probe
-    m.cylinder((26, 0, 7.5), 2.6, 1.0, "x", "helix_cyan")
-    m.cylinder((31, 0, 7.5), 0.6, 2.5, "x", "steel")
-    K.v(m, 32.5, 0, 7, "helix_glow")
-    K.paint(m, 28.5, 0, "helix_glow")
-    # --- engines -------------------------------------------------------------
-    H.bell(m, -33, 0, 8.5, 3.6, length=4, housing="helix_white2")
-    m.anchor("engine", -33, 0)
-    X.skin(m, -30, 31, stripe_z=8, seams=5, lit=None, low=4, seed=2)
-    X.hatch(m, -12, -5, 1, 9, 4, 9)
-    m.anchor("door", -8.5, 9.5)
-    m.anchor("tractor", -2, 0)
-    nav_lamps(m, -11.5, 21.5, -26.5, 0, zt=20)
-    cargo_points(m, [(-4, 23), (-4, -23), (-18, 23), (-18, -23), (14, 13), (14, -13)])
-    return m
 
 
 # -------------------------------------------------------------- seeker
@@ -427,7 +346,6 @@ def eclipse():
 
 
 MODELS = {
-    "vx_ship_sparrow": sparrow,
     "vx_ship_seeker": seeker,
     "vx_ship_lifeline": lifeline,
     "vx_ship_eclipse": eclipse,
