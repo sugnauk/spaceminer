@@ -36,7 +36,8 @@ extends RefCounted
 ##    clash; each ship you lose takes LOSS_CUT off it (bonus_share()).
 ##
 ##  * Objectives and the capital duel (stage 6) are in battle_goals.gd, war
-##    ranks in factions/war_ranks.gd.
+##    ranks in factions/war_ranks.gd, a siege's giant ships and the wrecks
+##    round every battle in titans.gd.
 ##
 ## Event keys (stage 4): assists, losses, out (shot down with no capital
 ## here), left_ph (the phase you flew off in).
@@ -69,6 +70,8 @@ const PH_T := [170.0, 400.0]   # phase 2 and 3 start here, or sooner by losses
 const PH_S := [0.74, 0.5]
 const OFF := [[190.0, 560.0, 920.0], [150.0, 330.0, 760.0], [130.0, 270.0, 430.0]]   # row distance from the middle, by phase
 const LAT := [640.0, 520.0, 360.0]
+const SIEGE_OFF := 1.3                 # a siege's field is this much deeper
+const SIEGE_LAT := 1.7                 # and wider
 const HUNT := [560.0, 380.0, 360.0]    # how far from its place a row chases
 const ROWS := [[24, 5, 1], [18, 9, 3], [17, 8, 5]]    # ships per row of 30, by phase
 const SCREEN := ["fighter", "fighter", "interceptor", "gunship", "fighter", "corvette"]
@@ -179,10 +182,10 @@ func frac(e: Dictionary, side: String) -> float:
 		return 1.0
 	return clampf(strength(e, side) / maxf(0.01, float(e.bt.s0[side])), 0.0, 1.0)
 
-## The ships of a battle, or of one side (not a flagship's pylons:
-## battle_goals.gd).
+## The ships of a battle, or of one side (not a flagship's pylons or a
+## titan's parts: battle_goals.gd PARTS).
 func ships(e: Dictionary, side := "") -> Array:
-	return (g.S.worlds[int(e.wi)].get("warships", []) as Array).filter(func(s): return int(s.get("ev", -1)) == int(e.id) and not s.get("disabled", false) and str(s.get("goal", "")) != "pylon" \
+	return (g.S.worlds[int(e.wi)].get("warships", []) as Array).filter(func(s): return int(s.get("ev", -1)) == int(e.id) and not s.get("disabled", false) and not str(s.get("goal", "")) in g.bgoals.PARTS \
 		and (side == "" or str(s.ev_side) == side))
 
 func weight(cls: String) -> float:
@@ -199,6 +202,7 @@ func reserve(e: Dictionary, side: String) -> float:
 func in_air(e: Dictionary, side: String) -> int:
 	var mine := float(e.bt.n[side])
 	var n := cap() * 0.5 * clampf(mine / maxf(1.0, maxf(mine, float(e.bt.n[other(e, side)]))), 0.3, 1.0)
+	n *= g.titans.air_k(e, side)
 	return maxi(8, int(round(minf(n, mine * 0.5))))      # a small fleet holds half back
 
 func waves(e: Dictionary, side: String) -> int:
@@ -259,6 +263,7 @@ func pause(e: Dictionary):
 				else "Leave once the capital clash is on to keep a share in the victory bonus"], g.gevents.COL)
 	freeze(e, false)
 	g.bgoals.drop(e)
+	g.titans.clear()
 	g.gevents.clear_ships(e)
 	if not cur.is_empty() and int(cur.id) == int(e.id):
 		cur = {}
@@ -266,10 +271,15 @@ func pause(e: Dictionary):
 func sgn(e: Dictionary, side: String) -> float:
 	return 1.0 if side == str(e.att) else -1.0
 
+## How far from the middle a row stands now. A siege is fought over a much
+## bigger field, across the titans.
+func off_at(e: Dictionary, row: int) -> float:
+	return float(OFF[int(e.bt.ph)][row]) * (SIEGE_OFF if g.titans.big(e) else 1.0)
+
 ## Where a ship belongs in its line now.
 func post(e: Dictionary, s: Dictionary) -> Vector2:
-	var off: float = OFF[int(e.bt.ph)][int(s.row)]
-	if s.get("cmdr", false) and int(e.bt.ph) >= 2:
+	var off := off_at(e, int(s.row))
+	if s.get("cmdr", false) and int(e.bt.ph) >= 2 and not g.titans.big(e):
 		off = g.bgoals.DUEL_OFF        # the flagships come forward for the capital duel
 	return e.p + OUT * sgn(e, str(s.ev_side)) * off + OUT.orthogonal() * float(s.lat)
 
@@ -326,11 +336,15 @@ func add(e: Dictionary, side: String, k: String, row: int, first: bool) -> Dicti
 	s.ev = int(e.id)
 	s.ev_side = side
 	s.row = row
-	s.lat = rng.randf_range(-LAT[row], LAT[row])
+	s.lat = rng.randf_range(-LAT[row], LAT[row]) * (SIEGE_LAT if g.titans.big(e) else 1.0)
 	s.cool = 1.0e9            # carriers: the waves are its fighters
 	s.state = "line"
 	s.p = post(e, s)
-	if not first:
+	var bay: Vector2 = g.titans.launch(e, side) if not first and row == 0 else Vector2.INF
+	if bay != Vector2.INF:
+		s.p = bay              # out of its titan's hangar
+		s.inb = 4.0
+	elif not first:
 		s.p += OUT * sgn(e, side) * rng.randf_range(700.0, 900.0)
 		s.inb = 5.0
 		if not g.smoke:
@@ -404,6 +418,7 @@ func rout(e: Dictionary, side: String):
 	e.bt.over = other(e, side)
 	e.bt.end = ROUT_T
 	g.bgoals.on_rout(e)
+	g.titans.on_rout(e, side)
 	for s in ships(e, side):
 		s.rout = rng.randf_range(3.5, ROUT_T - 1.0)
 		s.erase("duel")
@@ -453,6 +468,7 @@ func step(e: Dictionary, dt: float):
 		return
 	var b: Dictionary = e.bt
 	b.t = float(b.t) + dt
+	g.titans.step(e, dt)
 	if str(b.over) != "":
 		b.end = float(b.end) - dt
 		if float(b.end) <= 0.0:
@@ -493,6 +509,7 @@ func finish(e: Dictionary):
 			g.rings.append({"p": s.p, "r": 6.0, "max": 60.0, "life": 0.4, "col": Color("#bfe6ff")})
 		g.audio.play("warp", e.p, -6.0)
 	e.bt.live = false
+	g.titans.clear()
 	cur = {}
 	g.gevents.close(e, win)
 
@@ -523,7 +540,7 @@ func budget(e: Dictionary) -> int:
 	return 2 + (1 if streak >= 3 else 0) + (1 if streak >= 7 else 0)
 
 func hit_k() -> float:
-	return float(HIT_K[clampi(g.pay.flying_rank(), 0, HIT_K.size() - 1)]) if live(cur) and cur.joined else 1.0
+	return float(HIT_K[clampi(g.pay.flying_rank(), 0, HIT_K.size() - 1)]) * (g.titans.COVER_K if g.titans.cover() else 1.0) if live(cur) and cur.joined else 1.0
 
 ## Badly hurt and no longer shooting: they let you go and turn on the line.
 func running() -> bool:
@@ -533,7 +550,7 @@ func running() -> bool:
 ## a time out of the whole line: with thirty of them each firing when it
 ## could, missiles killed you in half a minute.
 func may_missile(s: Dictionary) -> bool:
-	if s.has("goal") or not live(cur) or in_safe(cur) or running():
+	if s.has("goal") or not live(cur) or in_safe(cur) or running() or g.titans.cover():
 		return false
 	if msl_t > 0.0:
 		return false
@@ -577,7 +594,7 @@ func duels(e: Dictionary):
 
 ## The middle of your side's safe line, behind its heavy ships.
 func safe_pos(e: Dictionary) -> Vector2:
-	var to: float = float(OFF[int(e.bt.ph)][2]) + SAFE_BACK
+	var to: float = off_at(e, 2) + SAFE_BACK
 	return e.p + OUT * sgn(e, str(e.ally)) * float(e.bt.get("safe", to))
 
 func in_safe(e: Dictionary) -> bool:
@@ -587,7 +604,7 @@ func in_safe(e: Dictionary) -> bool:
 ## parked there.
 func safe_step(e: Dictionary, dt: float):
 	# it follows the heavies as they move up
-	var to: float = float(OFF[int(e.bt.ph)][2]) + SAFE_BACK
+	var to: float = off_at(e, 2) + SAFE_BACK
 	e.bt.safe = move_toward(float(e.bt.get("safe", to)), to, 40.0 * dt)
 	if not e.joined:
 		return
@@ -821,7 +838,7 @@ func front() -> Dictionary:
 		return {}
 	var l := str(cur.ally) if cur.joined else str(cur.def)
 	var out := {"phase": PHASES[int(cur.bt.ph)] if str(cur.bt.over) == "" else "%s ROUTED" % fac(other(cur, str(cur.bt.over))).to_upper(), "joined": bool(cur.joined),
-		"kills": int(cur.kills), "assists": int(cur.get("assists", 0)), "bonus": int(round(bonus_share(cur) * 100.0)), "safe": in_safe(cur), "pod": "" if not pod_on() else g.finale.pod_text() if pod.has("board") else "ESCAPE POD: %s IN %d s" % ["ABOARD YOUR CAPITAL" if pod.home else "CLEAR", ceili(float(pod.dur) - float(pod.t))], "cr": g.fmt(float(cur.bonds)), "goal": g.bgoals.hud(cur), "sides": []}
+		"kills": int(cur.kills), "assists": int(cur.get("assists", 0)), "bonus": int(round(bonus_share(cur) * 100.0)), "safe": in_safe(cur), "cover": g.titans.cover(), "pod": "" if not pod_on() else g.finale.pod_text() if pod.has("board") else "ESCAPE POD: %s IN %d s" % ["ABOARD YOUR CAPITAL" if pod.home else "CLEAR", ceili(float(pod.dur) - float(pod.t))], "cr": g.fmt(float(cur.bonds)), "goal": g.bgoals.hud(cur), "sides": []}
 	for side in [l, other(cur, l)]:
 		out.sides.append({"name": fac(side).to_upper(), "col": g.factions.color(side), "frac": clampf((frac(cur, side) - BREAK) / (1.0 - BREAK), 0.0, 1.0),
 			"ships": ships(cur, side).size(), "waves": waves(cur, side)})
@@ -833,6 +850,7 @@ func draw_voxel(v):
 		var tail: Vector2 = g.S.player - Vector2.from_angle(float(pod.a)) * 12.0
 		v.put("vx_cargo_pod", g.S.player, float(pod.a), 1.6, Color(0, 0, 0, 1), 0.0, g.S.player.y + 5000.0)     # over every ship
 		v.add_light(tail, 8.0, 70.0, Color("#ffb35a"), 1.6)
+	g.titans.draw_voxel(v)
 	g.bgoals.draw_voxel(v)
 	g.finale.draw_voxel(v)
 	if not live(cur):

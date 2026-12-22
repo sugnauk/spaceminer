@@ -87,6 +87,8 @@ func clear():
 	ai.clear(); seen.clear(); bubble.clear()
 
 func size_of(s: Dictionary) -> String:
+	if s.has("hit_as"):
+		return str(s.hit_as)       # a titan's part (galaxy/titans.gd)
 	return str(g.combat.SIZE.get(str(s.cls), "light"))
 
 func fixed(s: Dictionary) -> bool:

@@ -11,7 +11,7 @@ vx_titan_<fleet>.json   where everything on it is, in world units from its
 vx_tpart_<fleet>_gun    a heavy battery (turns), _gun_x burnt out
 vx_tpart_<fleet>_bay    a launch hangar, _bay_x burnt out
 vx_tpart_<fleet>_core   the reactor's armoured lid, shut; _core_x blown off
-vx_tpart_<fleet>_arch   a gate arch over the trench
+vx_tpart_<fleet>_arch   a gate arch over the trench, _gate its bars of light
 vx_tpart_shell_<fleet>  a heavy round; vx_tpart_bomb your bomb
 vx_warhulk_N, vx_warhulk_b_N   dead titans' broken hulls
 
@@ -152,6 +152,7 @@ class Big:
     def bells(self, x0, spots, dark, ring, hot):
         """Engine bells facing -x: a dark drum with a glowing bore."""
         gx, gy, gz = self.m._grid()
+        self.map["engines"] = [[round(-cy * WU, 1), round(cz * WU, 1), r] for cy, cz, r in spots]
         for cy, cz, r in spots:
             d = np.hypot(gy - cy, gz - cz)
             for a, b, r0, r1, mat in ((0, 12, 0, 1, dark), (0, 5, 0, 0.8, ring), (0, 3, 0, 0.55, hot)):
@@ -700,6 +701,18 @@ def part_arch(f):
     return b
 
 
+def part_gate(f):
+    """The bars of light across the trench under an arch."""
+    glow = MATS[f][4]
+    b = Big(6, 32, 22, 10)
+    gx, gy, gz = b.m._grid()
+    for z in (4, 10, 16):
+        r = np.hypot(gx, gz - z)
+        b.g[np.broadcast_to(r < 1.9, b.g.shape)] = V.M[glow]
+        b.g[np.broadcast_to(r < 0.9, b.g.shape)] = V.M["plasma"]
+    return b
+
+
 def part_shell(f):
     glow = MATS[f][4]
     b = Big(30, 7, 7, 8)
@@ -799,6 +812,7 @@ def build(name):
             save(part_core(f).m, "vx_tpart_%s_core" % f)
             save(part_core_x(f).m, "vx_tpart_%s_core_x" % f)
             save(part_arch(f).m, "vx_tpart_%s_arch" % f)
+            save(part_gate(f).m, "vx_tpart_%s_gate" % f)
             save(part_shell(f).m, "vx_tpart_shell_%s" % f)
         save(part_bomb().m, "vx_tpart_bomb")
         print("parts")

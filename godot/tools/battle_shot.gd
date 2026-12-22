@@ -7,6 +7,9 @@ extends SceneTree
 ## saving the frame `after` seconds later; `cmd` has the enemy flagship aim its own at you.
 ## `bombers`, `tender`, `duel` and `open` stage an objective or the capital duel
 ## (battle_goals.gd; `open`: with the enemy flagship's pylons down) and look at it.
+## `siege` flies you at the enemy titan of a full siege (titans.gd), `yours` at your own,
+## `field` between them, `trench` down the trench, `blast` watches it blow up `after`
+## seconds in, `hulk` is a border clash's wreck field.
 ## Saves a frame after `secs` of game time and prints frame times. Run under
 ## xvfb-run (--headless for the times without drawing). How battles
 ## play out (length, winner, your kills): the mission bot's `battle` kind.
@@ -55,6 +58,7 @@ func _process(_dt: float) -> bool:
 		return false
 	if frame == 40:
 		e = stage(arg(3, "vharr"), arg(4, "concord"), float(arg(5, "130")), float(arg(6, "125")))
+		e.siege = arg(7, "") in ["siege", "yours", "field", "trench", "blast"]
 		g.gevents.join(int(e.id), arg(4, "concord"))
 		g.S.player = e.p + Vector2(330, 60)
 		g.S.velocity = Vector2.ZERO
@@ -67,27 +71,51 @@ func _process(_dt: float) -> bool:
 		return false
 	var how := arg(7, "")
 	if how in ["bombers", "tender", "duel", "open"]:
-		var q = g.bgoals
+		var o = g.bgoals
 		if frame == 42:
 			g.zoom = float(arg(2, "0.5"))
 			e.bt.ph = 1 if how in ["bombers", "tender"] else 2
 			e.bt.goals = {"t": 9999.0, "n": 0, "last": "", "won": 0, "lost": 0, "cur": {}}
 			if how in ["bombers", "tender"]:
-				q.start(e, how)
+				o.start(e, how)
 		var see: Dictionary = {}
-		for s in q.wanted(e):
+		for s in o.wanted(e):
 			if str(s.get("goal", "")) == {"bombers": "bomb", "tender": "tender"}.get(how, "pylon") and see.is_empty():
 				see = s
 		if how in ["duel", "open"]:
-			see = q.flagship_of(e, str(e.foe))
+			see = o.flagship_of(e, str(e.foe))
 			if how == "open" and e.bt.has("duel") and int(e.bt.duel.left[str(e.foe)]) > 0 and float(g.time) - t0 > 1.0:
-				for s in q.pylons(e, str(e.foe)):
+				for s in o.pylons(e, str(e.foe)):
 					s.by_player = true
 					g.combat.destroy(int(e.wi), s)
 		if not see.is_empty():
 			g.S.player = (see.p as Vector2) + g.battle.OUT * -230.0 + Vector2(0, 90)
 			g.S.velocity = Vector2.ZERO
-	var after := float(arg(9, "2.4")) if how in ["ult", "cmd"] else 0.0
+	var q = g.titans
+	if q.has(e) and how in ["siege", "yours", "field", "trench", "blast"]:
+		var foe := str(e.foe)
+		e.bt.goals = {"t": 9999.0, "n": 0, "last": "", "won": 0, "lost": 0, "cur": {}}
+		if how in ["trench", "blast"] and not q.bare(e, foe) and float(g.time) - t0 > 0.6:
+			for s in q.parts(e, foe):
+				s.by_player = true
+				g.combat.destroy(int(e.wi), s)
+		var spot := Vector2(-120, 175)
+		if how == "trench":
+			spot = Vector2(330 - (float(g.time) - t0) * 34.0, 0)
+		elif how == "blast":
+			spot = Vector2(-120, 60)
+			if not shot and float(g.time) - t0 >= float(arg(1, "8")):
+				shot = true
+				q.blow(e, foe, true)
+		g.S.player = e.p if how == "field" else q.on(e, str(e.ally) if how == "yours" else foe, spot)
+		g.S.velocity = Vector2.ZERO
+		if how == "trench":
+			g.S.facing = q.ang(e, foe) + PI
+			g.S.velocity = Vector2.from_angle(g.S.facing) * 90.0
+	elif how == "hulk":
+		g.S.player = (q.hulks(e)[0].p as Vector2) + Vector2(60, 90)
+		g.S.velocity = Vector2.ZERO
+	var after := float(arg(9, "2.4")) if how in ["ult", "cmd", "blast"] else 0.0
 	if how == "ult":
 		if not shot and float(g.time) - t0 >= float(arg(1, "8")):
 			g.abilities.st().charge = 100.0
@@ -121,7 +149,7 @@ func _process(_dt: float) -> bool:
 	last = us
 	g.zoom = float(arg(2, "0.5"))
 	g.zoom_target = g.zoom
-	g.bot_fire = how in ["", "ult", "bombers", "tender", "open"]
+	g.bot_fire = how in ["", "siege", "field", "hulk", "ult", "bombers", "tender", "open"]
 	g.S.flag_hp = g.combat.flag_max() * (0.45 if how == "safe" else 1.0)
 	if not how in ["safe", "pod"] and g.get("devmode") != null and g.devmode.has_method("set_god"):
 		g.devmode.set_god(true)
@@ -129,7 +157,8 @@ func _process(_dt: float) -> bool:
 		g.rewards.close_card()
 	var t: Dictionary = g.combat.find(g.world(), int(g.dogfight.target_id))
 	if not t.is_empty():
-		g.S.facing = (g.dogfight.pip(t) - g.S.player).angle()
+		if how != "trench":
+			g.S.facing = (g.dogfight.pip(t) - g.S.player).angle()
 	if float(g.time) - t0 >= float(arg(1, "8")) + after:
 		ms.sort()
 		print("BATTLE %d ships, median frame %.1f ms, p95 %.1f ms" % [g.battle.ships(e).size(), ms[ms.size() / 2], ms[int(ms.size() * 0.95)]])

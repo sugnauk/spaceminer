@@ -11,7 +11,7 @@ func _init(tests):
 
 func suites() -> Array:
 	return [test_roster, test_roam, test_encounter_and_flee, test_wingman_and_hideout, test_capture, test_trail_and_tips,
-		test_event_from_battle, test_event_fight, test_battle_lost, test_battle_pay, test_battle_safe_line, test_battle_pod, test_battle_pod_home, test_battle_call, test_battle_goals, test_capital_duel, test_war_ranks, test_war_charge, test_ultimates, test_commander_lance, test_ult_chord, test_event_pace, test_board_entries]
+		test_event_from_battle, test_event_fight, test_battle_lost, test_battle_pay, test_battle_safe_line, test_battle_pod, test_battle_pod_home, test_battle_call, test_battle_goals, test_capital_duel, test_titans, test_trench_run, test_wreck_field, test_war_ranks, test_war_charge, test_ultimates, test_commander_lance, test_ult_chord, test_event_pace, test_board_entries]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -531,6 +531,126 @@ func test_battle_goals():
 	g.abilities.st().charge = 0.0
 
 ## Stage 6: the flagships come forward behind their pylons.
+## A battle where you are that is a full siege (galaxy/titans.gd).
+func _siege() -> Dictionary:
+	var e := _event()
+	if e.is_empty():
+		return e
+	e.siege = true
+	return _at_line()
+
+func _wreck_part(e: Dictionary, side: String, goal: String):
+	for p in g.titans.parts(e, side):
+		if str(p.goal) == goal:
+			p.by_player = true
+			g.combat.destroy(int(e.wi), p)
+			return
+
+func test_titans():
+	var e := _siege()
+	if e.is_empty():
+		ok(false, "titans: event for the siege test")
+		return
+	var q = g.titans
+	var b = g.battle
+	var foe := str(e.foe)
+	b.step(e, 0.05)
+	ok(q.has(e) and q.alive(e, foe) and q.alive(e, str(e.ally)), "titans: one giant a side in a siege")
+	ok(q.parts(e, foe).size() == 6 and q.parts(e, str(e.ally)).size() == 6, "titans: four batteries and two hangars each")
+	ok(b.ships(e).all(func(s): return not str(s.get("goal", "")) in q.PARTS), "titans: parts are not ships of the line")
+	ok(q.pos(e, foe).distance_to(q.pos(e, str(e.ally))) > 1500.0, "titans: they stand well apart")
+	ok(str(b.front().goal.text).contains("TITAN"), "titans: the front bar says what to do")
+	var p: Dictionary = q.parts(e, foe)[0]
+	var at: Vector2 = q.on(e, foe, q.spot(foe, str(p.goal), int(p.slot)))
+	ok((p.p as Vector2).distance_to(at) < 1.0, "titans: a part sits where the hull has its place")
+	var s0: float = b.strength(e, foe)
+	var c0 := float(e.bonds)
+	var k0 := int(e.kills)
+	_wreck_part(e, foe, "tgun")
+	ok(q.left(e, foe, "g") == 3 and b.strength(e, foe) < s0, "titans: losing a battery weakens that side")
+	ok(float(e.bonds) > c0 and int(e.kills) == k0, "titans: it pays, and is no ship kill")
+	ok(is_equal_approx(q.air_k(e, foe), 1.0), "titans: all hangars up, all fighters up")
+	_wreck_part(e, foe, "tbay")
+	ok(q.air_k(e, foe) < 1.0, "titans: fewer fighters without a hangar")
+	b.step(e, 0.05)
+	ok(q.parts(e, foe).size() == 4, "titans: what is gone stays gone")
+	# leave and come back: the flags are saved, the ships are put out again
+	for s in q.parts(e, foe):
+		g.S.worlds[int(e.wi)].warships.erase(s)
+	b.step(e, 0.05)
+	ok(q.parts(e, foe).size() == 4 and q.parts(e, foe).all(func(s): return int(q.st(e, foe)["g" if str(s.goal) == "tgun" else "b"][int(s.slot)]) == 1), "titans: the same parts are there when you come back")
+	# a heavy round hurts where it lands, and only there
+	g.S.flag_hp = g.combat.flag_max()
+	var h0: float = g.combat.flag_hp() + float(g.S.get("flag_sh", 0.0))
+	q.shots = [{"a": p.p, "b": g.S.player + Vector2(300, 0), "t": 0.0, "dur": 0.01, "side": foe, "at_you": true}]
+	q._step_shots(e, 0.05)
+	ok(q.shots.is_empty() and int(q.stats.hits) == 0, "titans: a round you flew out of misses")
+	q.shots = [{"a": p.p, "b": g.S.player, "t": 0.0, "dur": 0.01, "side": foe, "at_you": true}]
+	q._step_shots(e, 0.05)
+	ok(int(q.stats.hits) == 1 and g.combat.flag_hp() + float(g.S.get("flag_sh", 0.0)) <= h0, "titans: one that lands hits you")
+	q.stats.hits = 0
+
+func test_trench_run():
+	var e := _siege()
+	if e.is_empty():
+		ok(false, "trench: event for the trench run test")
+		return
+	var q = g.titans
+	var b = g.battle
+	var foe := str(e.foe)
+	b.step(e, 0.05)
+	g.S.player = q.mouth(e, foe)
+	q._step_run(e)
+	ok(q.run.is_empty(), "trench: closed while a gun or hangar is up")
+	for i in range(4):
+		_wreck_part(e, foe, "tgun")
+	for i in range(2):
+		_wreck_part(e, foe, "tbay")
+	ok(q.bare(e, foe) and str(e.bt.over) == "", "trench: the reactor is bare with all six gone")
+	ok(str(b.front().goal.text).contains("REACTOR"), "trench: the front bar says so")
+	var m: Dictionary = q.layout(foe)
+	q._step_run(e)
+	ok(not q.run.is_empty(), "trench: a run starts at the mouth")
+	g.S.player = q.on(e, foe, Vector2(float(m.trench[0]) - 200.0, 200.0))
+	q._step_run(e)
+	ok(q.run.is_empty(), "trench: out of it over the edge")
+	g.S.player = q.mouth(e, foe)
+	q._step_run(e)
+	var x := float(m.trench[0])
+	while x > float(m.core[0]) + 100.0 and q.bomb.is_empty():
+		x -= 12.0
+		# past each gate in its dark half
+		if int(q.run.gate) < m.arches.size():
+			while q.gate_on(int(q.run.gate)):
+				g.time += 0.1
+		g.S.player = q.on(e, foe, Vector2(x, 0.0))
+		q._step_run(e)
+	ok(not q.bomb.is_empty() and int(q.stats.gates) == 0, "trench: the bomb goes at the end, no gate hit")
+	var s0: float = b.strength(e, foe)
+	var c0 := float(e.bonds)
+	q._step_bomb(e, q.BOMB_T + 0.1)
+	ok(not q.alive(e, foe) and str(e.get("flag", "")) == "titan", "trench: the titan is destroyed, and it was you")
+	ok(b.strength(e, foe) < s0 and float(e.bonds) > c0, "trench: it guts their side, and pays")
+	b.step(e, 0.05)
+	ok(q.parts(e, foe).is_empty(), "trench: nothing comes back on a dead titan")
+
+func test_wreck_field():
+	var e := _event()
+	if e.is_empty():
+		ok(false, "wrecks: event for the wreck field test")
+		return
+	e.siege = false
+	_at_line()
+	var q = g.titans
+	g.battle.step(e, 0.05)
+	ok(not q.has(e) and g.titans.hud(e).is_empty(), "wrecks: no titans in a border clash")
+	var hs: Array = q.hulks(e)
+	ok(hs.size() == 2 and str(hs) == str(q.hulks(e)), "wrecks: two dead hulls, always the same")
+	g.S.player = hs[0].p
+	ok(q.cover() and g.battle.hit_k() < g.battle.HIT_K[clampi(g.pay.flying_rank(), 0, g.battle.HIT_K.size() - 1)], "wrecks: cover over a hull halves hits")
+	g.S.player = e.p
+	ok(not q.cover(), "wrecks: none in the open")
+
 func test_capital_duel():
 	var e := _at_line()
 	if e.is_empty():
