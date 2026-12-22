@@ -135,7 +135,7 @@ def foe(look, how):
 
 # The sets named bosses wear (godot/src/onfoot/bosses.gd TABLE: keep in step;
 # rerun for these names after changing one of the sets in suits.py).
-BOSS_SETS = ("oni", "vector", "colossus", "kestrel", "dread")
+BOSS_SETS = ("oni", "vector", "colossus", "kestrel", "dread", "revenant", "bull", "shade", "mirage", "mantis", "talon", "carapace")
 
 
 def fallen_set(key, how):

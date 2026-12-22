@@ -667,6 +667,24 @@ def build(spec, layers, ramp, u, o, seed, k=0):
     return f.model(ramp)
 
 
+# The named outlaws' own guns (gun_houses.py NAMED): the house gun's effects in
+# their own fire: (the gun, ramp, magazine colours).
+NAMED = {
+    "lastrites": ("gravedigger", "torch", ("umbra_black", "brass", "jet_pale")),
+    "turncoat": ("flywheel", "brass", ("atlas_cream", "steel", "corv_navy")),
+    "hushmoney": ("whisper", "royal", ("gunmetal", "gold", "oru_glow")),
+    "clearday": ("longbow", "arc", ("helix_white", "bare_metal", "neon_cyan")),
+    "firefly": ("gazer", "royal", ("atlas_green", "gold", "fire_yellow")),
+    "bitterroot": ("spitter", "fire", ("wood_warm2", "ivory2", "fire_yellow")),
+    "lullaby": ("maw", "violet", ("ivory2", "umbra_violet", "umbra_seam")),
+}
+for _k, (_b, _ramp, _cols) in NAMED.items():
+    GUNS[_k] = (_ramp,) + GUNS[_b][1:]
+    LOADS[_k] = LOADS[_b][:2] + _cols
+    if _b in BLASTS:
+        BLASTS[_k] = BLASTS[_b]
+
+
 def gun(name):
     """All models of one gun: {model name: Model}."""
     ramp, mbox, mz, rbox, rd, hbox, ht = GUNS[name]

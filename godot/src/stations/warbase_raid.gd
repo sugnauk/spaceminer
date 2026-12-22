@@ -280,6 +280,9 @@ func _dress():
 	statics.append(["vx_int_floor_grate", exit_p, 0.0, RUST_SLOT, floor_rise(exit_p) + 1.0, -9000.0])
 
 func _goals():
+	if str(mission.type) == "bounty":
+		_named()
+		return
 	for a in bs[str(mission.type) if listening() else "sabotage"]:
 		var p := at_deck(a[2])
 		goals.append({"k": str(a[0]), "name": str(a[1]), "p": p, "t": 0.0, "done": false})
@@ -293,6 +296,28 @@ func _goals():
 			_:
 				props.append(["vx_int_pedestal", p + Vector2(0, -14), 0.0, RUST_SLOT, 0.0, p.y - 14.0])
 	objective = {"kind": "warbase", "p": goals[0].p, "done": false, "taken": false}
+
+## A named outlaw's contract (bosses.gd): they stand at their post.
+func _named():
+	var i := 0
+	for k in range(bs.posts.size()):
+		if str(bs.posts[k][0]) == str(mission.get("post", "")):
+			i = k
+	var p := _in_place(i)
+	for tries in range(60):
+		if not blocked(p, 12.0) and p.distance_to(player.p) > 260.0:
+			break
+		p = _in_place(i)
+	goal_room = i
+	objective = {"kind": "bounty", "p": p, "done": false, "taken": false}
+	var b := spawn_enemy(p, i, "")
+	b.boss = true
+	b.hp = float(foe.hp) * 4.0 + 60.0 * tier_n()
+	b.max_hp = b.hp
+	b.dmg = float(foe.dmg) * 1.5
+	b.notice = 0.0
+	b.name = str(mission.get("boss", "The boss"))
+	g.bosses.fit(b, mission)
 
 ## Rounds of two or three, thicker round the harbour. Nobody is by the way in.
 func _guards():
@@ -503,7 +528,11 @@ func _step_fuse(dt: float):
 		die()
 
 func check_objective():
-	pass                       # _finish() says when
+	if str(objective.kind) != "bounty":
+		return                 # _finish() says when
+	super()
+	if objective.done and not alarm:
+		raise_alarm()          # the whole base felt that
 
 func update_near():
 	super()
@@ -537,6 +566,10 @@ func interact():
 	super()
 
 func objective_text() -> String:
+	if str(objective.kind) == "bounty":
+		if objective.done:
+			return "%s is down: back out through %s" % [str(mission.boss), str(bs.name).to_lower()]
+		return "Take down %s, %s%s" % [str(mission.boss), str(bs.posts[goal_room][0]).to_lower(), "" if alarm or call_t > 0.0 else ". They don't know you're here"]
 	if fuse >= 0.0:
 		return "The charges blow in %d s. Get back to %s" % [ceili(fuse), str(bs.name).to_lower()]
 	if objective.done:

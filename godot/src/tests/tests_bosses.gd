@@ -15,13 +15,15 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_boss_table, test_boss_contracts, test_boss_drops, test_boss_sites, test_boss_landing, test_not_for_sale, test_collection]
+	return [test_boss_table, test_boss_contracts, test_boss_drops, test_boss_sites, test_boss_landing, test_boss_warbase, test_officers_gift, test_not_for_sale, test_collection]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func system_of(key: String) -> int:
-	var all: Array = g.regions.systems_in(str(Bosses.TABLE[key].region))
+	# where nobody else is wanted, when there is such a place
+	var all: Array = g.bosses.homes(key)
+	all.sort_custom(func(a, b): return g.bosses.here(a).size() < g.bosses.here(b).size())
 	return int(all[0])
 
 func open_all():
@@ -34,7 +36,7 @@ func test_boss_table():
 	var missing: Array = []
 	for k in Bosses.TABLE:
 		var d: Dictionary = Bosses.TABLE[k]
-		if not Suits.is_set(str(d.set)) or not g.personal.WEAPONS.has(str(d.gun)) or g.regions.systems_in(str(d.region)).is_empty():
+		if not Suits.is_set(str(d.set)) or not g.personal.WEAPONS.has(str(d.gun)) or g.bosses.homes(k).is_empty():
 			missing.append(k)
 		for n in ["fall0", "fall1", "down"]:
 			if not FileAccess.file_exists("res://assets/voxel/vx_act_set_%s_%s.json" % [d.set, n]):
@@ -50,10 +52,14 @@ func test_boss_contracts():
 	ok(b.offer(si).is_empty(), "a new pilot isn't trusted with a named boss")
 	open_all()
 	for k in Bosses.TABLE:
-		var m: Dictionary = b.offer(system_of(k))
-		ok(str(m.get("named", "")) == k and str(m.boss) == str(Bosses.TABLE[k].name) and float(m.reward) > 0.0 and g.db.system_of(int(m.wi)) == system_of(k) and not "%" in str(m.desc),
+		var m := {}
+		for i in range(60):          # a board may have more than one name to pick from
+			m = b.offer(system_of(k))
+			if str(m.get("named", "")) == k:
+				break
+		ok(str(m.get("named", "")) == k and str(m.boss) == str(Bosses.TABLE[k].name) and float(m.reward) > 0.0 and (g.db.system_of(int(m.wi)) == system_of(k) or m.has("warbase")) and not "%" in str(m.desc),
 			"%s is wanted in their own region (%s)" % [Bosses.TABLE[k].name, str(m.get("site", ""))])
-	ok(b.offer(0).is_empty() or str(b.offer(0).named) == b.here(0), "and nowhere else")
+	ok(range(20).all(func(_i): return b.offer(0).is_empty() or b.here(0).has(str(b.offer(0).named))), "and nowhere else")
 	# on the real board, and taken from it
 	g.S.current = g.db.planets.find(g.db.planets.filter(func(p): return g.db.system_of(g.db.planets.find(p)) == si)[0])
 	g.ground.st().offers.legal = []
@@ -115,7 +121,7 @@ func test_boss_drops():
 ## Each boss on their own ground, fought in armour with their own gun.
 func test_boss_sites():
 	open_all()
-	for k in ["ivy", "dax", "tinman", "king"]:
+	for k in ["ivy", "dax", "tinman", "king", "keeper", "vale", "marshal", "greenwing"]:
 		var d: Dictionary = Bosses.TABLE[k]
 		var m: Dictionary = g.bosses.make(k, system_of(k))
 		g.S.current = int(m.wi)
@@ -146,19 +152,67 @@ func test_boss_sites():
 
 func test_boss_landing():
 	open_all()
-	var m: Dictionary = g.bosses.make("vesna", system_of("vesna"))
-	ok(m.has("site_key") and bool(m.night) and str(g.sites.site(str(m.site_key)).kind) in ["camp", "bunker"], "Vesna Kroll camps on a planet, by night")
+	for k in ["vesna", "malo", "thorn"]:
+		var d: Dictionary = Bosses.TABLE[k]
+		var m := {}
+		for si in g.bosses.homes(k):
+			m = g.bosses.make(k, si)
+			if not m.is_empty():
+				break
+		ok(m.has("site_key") and bool(m.night) and str(g.sites.site(str(m.site_key)).kind) in d.kinds, "%s camps on a planet, by night" % d.name)
+		g.S.current = int(m.wi)
+		g.ground.st().active = m
+		ok(g.sites.enter(str(m.site_key)), "land there")
+		var room = g.scenes.mode_node
+		var them: Array = room.enemies.filter(func(x): return x.has("named"))
+		ok(them.size() == 1 and str(them[0].outfit.torso) == str(d.set) and str(them[0].gun) == str(d.gun), "%s is there in their own armour" % d.name)
+		if k == "thorn":
+			ok(room.fauna.beasts.any(func(a): return str(a.get("temper", "")) == "hunter"), "with her pack")
+		room.leave()
+		if g.scenes.in_mode():
+			g.scenes.exit()
+		g.landing.st().site = ""
+		g.ground.abandon()
+
+## The Brood Warden, inside the Vharr war base: quiet until she falls.
+func test_boss_warbase():
+	open_all()
+	var d: Dictionary = Bosses.TABLE.warden
+	var m: Dictionary = g.bosses.make("warden", system_of("warden"))
+	ok(str(m.warbase) == "vharr" and int(m.wi) == int(g.mothers.by_id("base:vharr").wi), "her contract leads to the Vharr war base")
 	g.S.current = int(m.wi)
 	g.ground.st().active = m
-	ok(g.sites.enter(str(m.site_key)), "land there")
+	ok(g.ground.site_pos(m) == g.wjobs.hatch(int(m.wi)) and g.ground.board(), "you go in at its tail")
 	var room = g.scenes.mode_node
+	ok(room.has_method("raise_alarm") and room.goals.is_empty() and str(room.objective.kind) == "bounty", "to kill, not to plant charges")
 	var them: Array = room.enemies.filter(func(x): return x.has("named"))
-	ok(them.size() == 1 and str(them[0].outfit.torso) == "kestrel" and str(them[0].gun) == "caromel", "she's there in the Kestrel suit")
+	ok(them.size() == 1 and str(room.gr.place(int(them[0].p.x / room.T), int(them[0].p.y / room.T))) == "Hatchery" and str(them[0].outfit.torso) == "carapace", "she is in the hatchery in the Hive carapace")
+	for i in range(60):
+		room._process(1.0 / 60.0)
+	ok(not room.alarm and not room.objective.done and "hatchery" in room.objective_text(), "they don't know you're there")
+	m.spoils = ["gun:%s:3" % d.gun]
+	room.player.hp = 9000.0
+	room.hurt_enemy(them[0], 1.0e6, room.player.p)
+	room.check_objective()
+	ok(room.objective.done and room.alarm and str(room.exit_prompt()).contains("Out"), "with her down the alarm goes and you get out")
+	ok(room.drops.any(func(x): return (x.items as Array).any(func(it): return str(it.k) == "gun:lullaby:3")), "Lullaby is on the body")
+	var cr := float(g.S.credits)
 	room.leave()
+	ok(g.ground.active().is_empty() and float(g.S.credits) > cr, "and it pays")
 	if g.scenes.in_mode():
 		g.scenes.exit()
-	g.landing.st().site = ""
-	g.ground.abandon()
+	if not g.ground.active().is_empty():
+		g.ground.abandon()
+
+## A Vharr officer is given the carapace no shop sells.
+func test_officers_gift():
+	var wr = g.wranks
+	ok(wr.given("vharr") and not wr.given("concord") and not wr.given("rust"), "only the Vharr armour is given")
+	wr.add("vharr", float(wr.STEPS[wr.ARMOUR_RANK - 1]) - 1.0)
+	ok(not g.personal.owns("torso", "carapace"), "not before the rank")
+	wr.add("vharr", 2.0)
+	ok(Suits.SLOTS.all(func(sl): return g.personal.owns(sl, "carapace")), "an officer has the whole set")
+	ok(" ".join(wr.unlocks("vharr", wr.ARMOUR_RANK)).contains("a gift"), "and the ranks page says so")
 
 func test_not_for_sale():
 	var items = preload("res://src/stations/shop_items.gd").new(g)

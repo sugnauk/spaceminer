@@ -21,6 +21,14 @@ const TOP := 120                 # hits at once
 const NONE := Color(0, 0, 0, 1)
 
 const MOVES := {
+	# the named outlaws' own
+	"lastrites": {"blast": 0.3, "hit": 0.36, "back": 5.0, "up": 3.6, "turn": 0.07, "settle": 8.0, "after": "lever", "load": "rounds", "light": "#60c0ff"},
+	"turncoat": {"blast": 0.2, "hit": 0.26, "back": 4.4, "up": 1.0, "turn": 0.12, "settle": 7.0, "after": "whirr", "load": "disc", "light": "#ffc060"},
+	"hushmoney": {"blast": 0.14, "hit": 0.22, "back": 1.4, "up": 0.6, "turn": 0.0, "settle": 13.0, "load": "mag", "light": "#ffcf70"},
+	"clearday": {"blast": 0.3, "hit": 0.34, "back": 6.5, "up": 1.6, "turn": 0.0, "settle": 4.5, "after": "vent", "load": "cell", "light": "#60d0ff"},
+	"firefly": {"blast": 0.1, "hit": 0.2, "back": 1.2, "up": 0.5, "turn": 0.04, "settle": 18.0, "after": "shiver", "load": "none", "light": "#ffb040"},
+	"bitterroot": {"blast": 0.2, "hit": 0.4, "back": 2.8, "up": 1.4, "turn": 0.07, "settle": 8.0, "after": "gulp", "load": "none", "light": "#ffb030"},
+	"lullaby": {"blast": 0.13, "hit": 0.24, "back": 2.4, "up": 0.9, "turn": 0.06, "settle": 14.0, "after": "shiver", "load": "none", "light": "#b070ff"},
 	# Kessler
 	"pistol": {"blast": 0.09, "hit": 0.16, "back": 2.6, "up": 1.6, "turn": 0.05, "settle": 13.0, "load": "mag", "light": "#ffc060"},
 	"revolver": {"blast": 0.2, "hit": 0.28, "back": 5.2, "up": 4.4, "turn": 0.16, "settle": 6.5, "load": "ring", "light": "#ffb050"},

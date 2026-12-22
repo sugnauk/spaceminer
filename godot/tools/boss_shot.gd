@@ -24,6 +24,13 @@ func _initialize():
 func snap(what: String):
 	root.get_texture().get_image().save_png("%s/%s_%s.png" % [out, key, what])
 
+## A system that posts them and has somewhere to fight.
+func home(g) -> int:
+	for si in g.bosses.homes(key):
+		if not g.bosses.make(key, si).is_empty():
+			return si
+	return 0
+
 func start():
 	var g = game
 	if g.ui.get("front") != null and g.ui.front != null:
@@ -39,7 +46,7 @@ func start():
 	for sl in ["torso", "legs", "helmet"]:
 		g.personal.look()[sl] = "marine"
 	g.personal.st().guns = [{"key": "rifle", "r": 0}, {"key": "pistol", "r": 0}]
-	var m: Dictionary = g.bosses.make(key, int(g.regions.systems_in(str(g.bosses.TABLE[key].region))[0]))
+	var m: Dictionary = g.bosses.make(key, int(home(g)))
 	m.seed = 4242
 	g.S.current = int(m.wi)
 	g.ground.st().active = m
@@ -91,7 +98,7 @@ func _process(_dt: float) -> bool:
 		room.leave()
 	if f == 300:
 		var g = game
-		var m: Dictionary = g.bosses.make(key, int(g.regions.systems_in(str(g.bosses.TABLE[key].region))[0]))
+		var m: Dictionary = g.bosses.make(key, int(home(g)))
 		g.ground.st().merge({"offers": {"legal": [m], "illegal": []}, "made": {"legal": g.time, "illegal": g.time}, "made_si": {"legal": g.ground.system_here(), "illegal": -1}}, true)
 		g.contracts_app.sel = "ground:" + str(m.id)
 		g.contracts_app.show_locked = true

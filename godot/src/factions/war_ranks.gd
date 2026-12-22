@@ -39,6 +39,8 @@ const ORDER := 6.0             # and for an admiral's order carried out (mother_
 const ASSIST_K := 0.4
 const COL := Color("#ffd24a")
 
+const Bosses := preload("res://src/onfoot/bosses.gd")
+
 var g
 var store_key := "war_ranks"
 
@@ -83,6 +85,7 @@ func add(fac: String, v: float):
 	var was := rank(fac)
 	st().merit[fac] = merit(fac) + v
 	var r := rank(fac)
+	_gift(fac, r)
 	if r <= was:
 		return
 	var got := unlocks(fac, r)
@@ -134,7 +137,21 @@ func discount(i: int) -> float:
 ## The armour set this station keeps in stock for you ("" for none).
 func armour_here() -> String:
 	var f := fleet_at(g.reputation.here())
-	return str(ARMOUR.get(f, "")) if rank(f) >= ARMOUR_RANK else ""
+	return str(ARMOUR.get(f, "")) if rank(f) >= ARMOUR_RANK and not given(f) else ""
+
+## Is this fleet's armour given to its officers instead of sold? It is when a
+## named outlaw wears it, because no shop may sell those (onfoot/bosses.gd).
+static func given(fac: String) -> bool:
+	return Bosses.earned(str(ARMOUR.get(fac, "")))
+
+## An officer's armour, once, on your stand at home and aboard.
+func _gift(fac: String, r: int):
+	if r < ARMOUR_RANK or not ARMOUR.has(fac) or not given(fac) or st().get("gifts", {}).has(fac):
+		return
+	st().get_or_add("gifts", {})[fac] = true
+	for sl in Bosses.Suits.SLOTS:
+		g.personal.grant(sl, str(ARMOUR[fac]))
+	g.notify("The %s armour is yours: an officer's gift. Put it on at your armour stand" % str(Bosses.Suits.SETS[ARMOUR[fac]].name), COL)
 
 func unlocks(fac: String, r: int) -> Array:
 	var out: Array = []
@@ -151,7 +168,7 @@ func unlocks(fac: String, r: int) -> Array:
 		if int(p.get("war", 0)) == r and str(p.get("faction", "")) == fac:
 			out.append("the %s livery" % str(p.name))
 	if r == ARMOUR_RANK and ARMOUR.has(fac):
-		out.append("%s armour always in stock" % str(preload("res://src/onfoot/suits.gd").SETS[ARMOUR[fac]].name))
+		out.append(("the %s armour, a gift" if given(fac) else "%s armour always in stock") % str(Bosses.Suits.SETS[ARMOUR[fac]].name))
 	if r == BONUS_RANK:
 		out.append("+%d%% victory bonus" % int(round((BONUS_K - 1.0) * 100.0)))
 	return out
