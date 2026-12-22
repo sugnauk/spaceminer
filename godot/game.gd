@@ -158,6 +158,8 @@ var legacy                  # wrecks, talk and friends your deeds leave behind (
 var msiege                  # motherships and war bases in a siege: the fight, the escape, the break-up (src/galaxy/mother_siege.gd)
 var titans                  # giant warships and wrecks of a siege (src/galaxy/titans.gd)
 var bgoals                  # battle objectives and the capital duel (src/galaxy/battle_goals.gd)
+var wfinale                 # a final chapter's last battle, boarding and endings (src/galaxy/war_finale.gd)
+var muster                  # and its first mission: the closed jump lanes (src/careers/muster.gd)
 var finale                  # a story chain's fleet battle, boarding and escape (src/galaxy/story_finale.gd)
 var entrances               # the first sight of something huge: camera, horn, name, voice (src/galaxy/entrances.gd)
 var comms: CanvasLayer      # voices over the radio (src/ui/comms.gd)
@@ -443,6 +445,7 @@ func _ready():
 	wranks = preload("res://src/factions/war_ranks.gd").new(self)
 	stores.register(wranks)
 	finale = preload("res://src/galaxy/story_finale.gd").new(self)
+	wfinale = preload("res://src/galaxy/war_finale.gd").new(self)
 	comms = preload("res://src/ui/comms.gd").new(self)
 	add_child(comms)
 	entrances = preload("res://src/galaxy/entrances.gd").new(self)
@@ -526,6 +529,7 @@ func _ready():
 	stores.register(sjobs)
 	wjobs = preload("res://src/careers/war_jobs.gd").new(self)
 	stores.register(wjobs)
+	muster = preload("res://src/careers/muster.gd").new(self)
 	war = preload("res://src/careers/war_side.gd").new(self)
 	stores.register(war)
 	brief = preload("res://src/careers/briefing.gd").new(self)
@@ -835,6 +839,9 @@ func _ready():
 			# (-- --board [gunship|corvette|frigate|cruiser] [lawful])
 			var bc: String = args[i + 1] if i + 1 < args.size() and not args[i + 1].begins_with("--") else "corvette"
 			boarding.dev_board.call_deferred(bc, "lawful" in args)
+		if args[i] == "--lastwar":
+			# dev: a final chapter from any point (-- --lastwar [lanes|eve|battle|door|inside|heart|home|lure])
+			wfinale.dev_start.call_deferred("sixth_ship", str(args[i + 1]) if i + 1 < args.size() else "battle")
 		if args[i] == "--finale":
 			# dev: a story chain's flagship finale (-- --finale [warmaster|archivist] [open|aboard])
 			finale.dev_start.call_deferred("archivist" if "archivist" in args else "warmaster", "aboard" if "aboard" in args else ("open" if "open" in args else ""))
@@ -1346,6 +1353,8 @@ func _process(dt: float):
 	if S.is_empty():
 		return
 	dt = minf(dt, 0.1)
+	if wfinale != null:
+		wfinale.tick(dt)
 	if ui and ui.front and ui.front.title_active() and not scenes.in_mode():
 		# title screen: the world keeps turning under a slow orbital camera
 		input_dir = Vector2.ZERO
@@ -1412,7 +1421,7 @@ func _process(dt: float):
 	sim_step(dt * mfx.time_scale(dt) * abilities.time_scale(dt) * finale.time_scale(dt) * msiege.time_scale(dt) * entrances.time_scale(), trigger, aim, aim_at, unload)
 	if perf: pt = perf.zone("sim_step", pt)
 	mfx.step(dt)
-	update_camera(dt, S.velocity * 0.15 + finale.look() + msiege.look())
+	update_camera(dt, S.velocity * 0.15 + finale.look() + msiege.look() + wfinale.look())
 	save_t += dt
 	if save_t > 20.0:
 		save_t = 0.0

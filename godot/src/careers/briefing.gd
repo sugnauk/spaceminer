@@ -189,7 +189,7 @@ func objectives(o: Dictionary) -> Array:
 			steps = [[go, here], ["Get past the cordon", close], ["Dock at the outpost", false]]
 		"patrol", "plunder", "repair", "satheft":
 			steps = g.sjobs.steps(o, here, go)
-		"supply", "scout", "warbase":
+		"supply", "scout", "warbase", "muster":
 			steps = g.wjobs.steps(o, here, go)
 		"talk" when o.has("mother"):
 			steps = [[go, here], ["Dock with %s" % str(o.mname), not (o.get("seen", []) as Array).is_empty()]]

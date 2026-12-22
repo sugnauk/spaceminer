@@ -44,6 +44,7 @@ const UP := Vector2(0, -620)           # a siege with giants is fought this far 
 const ROOM := 2700.0                   # extra flight space beyond a war base under siege
 const TOUGH := {"mgun": 0.15, "mshd": 0.2, "mvent": 0.24}      # of a line ship's
 const LINE_K := 0.13
+const LAST_K := 1.7               # shield projectors in the last battle of a story (war_finale.gd)
 const PART_W := {"mgun": 2.0, "mshd": 4.0, "mvent": 5.0}       # ship weight a part takes off its side
 const PAY := {"mgun": 0.25, "mshd": 0.4, "mvent": 0.6, "giant": 3.5}   # minutes of tier pay
 const MERIT := {"mgun": 2.0, "mshd": 4.0, "mvent": 5.0, "giant": 25.0}
@@ -326,7 +327,7 @@ func _seat_parts(e: Dictionary, side: String):
 		have[str(p.goal) + str(int(p.slot))] = p
 	var f: String = g.titans.fleet(side)
 	for goal in PARTS:
-		if goal == "mvent" and left(e, side, "s") > 0:
+		if goal == "mvent" and (left(e, side, "s") > 0 or g.wfinale.spares(e, side)):
 			continue               # under armour until the shields are down
 		var flags: Array = s[KEY[goal]]
 		for i in range(flags.size()):
@@ -334,7 +335,7 @@ func _seat_parts(e: Dictionary, side: String):
 				continue
 			var p: Dictionary = have.get(goal + str(i), {})
 			if p.is_empty():
-				p = g.bgoals._spawn(e, side, g.bgoals.PYLON_CLS, goal, 2, TOUGH[goal])
+				p = g.bgoals._spawn(e, side, g.bgoals.PYLON_CLS, goal, 2, float(TOUGH[goal]) * (LAST_K if e.has("last") and goal == "mshd" else 1.0))
 				p.slot = i
 				p.hit_as = "heavy" if goal == "mgun" else "capital"
 				p.model = {"mgun": "vx_tpart_%s_gun", "mshd": "vx_war_pylon_%s", "mvent": "vx_tpart_%s_core"}[goal] % f
@@ -464,7 +465,9 @@ func on_down(e: Dictionary, side: String, goal: String, yours: bool, assist: boo
 		_reward(e, goal, 1.0 if yours else 0.5, WHAT[goal])
 	if goal == "mshd" and left(e, side, "s") == 0:
 		var nm: String = g.mothers.name_of(str(s.id))
-		if theirs:
+		if g.wfinale.spares(e, side):
+			g.bgoals._say("%s'S SHIELDS ARE DOWN" % nm.to_upper(), "Its harbour mouth is open: fly in")
+		elif theirs:
 			g.bgoals._say("%s'S SHIELDS ARE DOWN" % nm.to_upper(), "Its reactor vents are open: destroy all three")
 		else:
 			g.notify("%s's shields are down" % nm, Color("#ff8a4a"))
@@ -784,10 +787,15 @@ func hud(e: Dictionary) -> Dictionary:
 			var s: Dictionary = giants(e)[side]
 			var t := maxf(0.0, float(s.t) - float(s.crit))
 			var near := near_hull(e, side, g.S.player) < BLAST_R
+			var own: Dictionary = g.wfinale.hud(e)
+			if not own.is_empty():
+				return own
 			return {"text": "%s IS BREAKING UP" % g.mothers.name_of(str(s.id)).to_upper(), "sub": ("GET CLEAR  ·  %d s" if near else "It goes in %d s  ·  you are clear") % ceili(t), "f": t / float(s.t)}
 	var foe := str(e.foe)
 	if not alive(e, foe):
 		return {}
+	if g.wfinale.spares(e, foe) and left(e, foe, "s") == 0:
+		return g.wfinale.hud(e)
 	var nm: String = g.mothers.name_of(str(giants(e)[foe].id)).to_upper()
 	var sh := left(e, foe, "s")
 	if sh > 0:

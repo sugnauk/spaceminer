@@ -127,7 +127,7 @@ func _spawn(e: Dictionary, side: String, cls: String, goal: String, row: int, to
 ## Every frame of a live battle nobody has won yet (fleet_battle.step).
 func step(e: Dictionary, dt: float):
 	_step_torps(e, dt)
-	if str(e.bt.over) != "" or not e.joined:
+	if str(e.bt.over) != "" or not e.joined or e.has("end"):
 		return
 	if int(e.bt.ph) >= 2 and not g.titans.big(e):
 		_step_duel(e)          # a siege has its titans instead
@@ -426,6 +426,8 @@ func hud(e: Dictionary) -> Dictionary:
 	if not e.joined or str(e.bt.over) != "":
 		return {}
 	var c: Dictionary = (e.bt.get("goals", {}) as Dictionary).get("cur", {})
+	if e.has("end") and not g.wfinale.hud(e).is_empty():
+		return g.wfinale.hud(e)
 	var great: Dictionary = g.msiege.hud(e)
 	if g.msiege.giants(e).keys().any(func(x): return g.msiege.failing(e, x)):
 		return great

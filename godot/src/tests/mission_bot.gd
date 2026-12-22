@@ -43,6 +43,10 @@ func run():
 	if "--mb-board" in OS.get_cmdline_user_args():
 		board()
 		return
+	if "--mb-act3" in OS.get_cmdline_user_args():
+		g.bus.ship_destroyed.connect(_on_destroyed)
+		act3(int(_arg("--mb-tiers", "2")), int(_arg("--mb-act3", "0")))
+		return
 	var kinds: PackedStringArray = _arg("--mb-kinds", "ladder,extract,jumpers,salvage,prospect,convoy,blockade").split(",")
 	var tiers: Array = Array(_arg("--mb-tiers", "0,1,2,3,4").split(",")).map(func(x): return int(x))
 	var reps := int(_arg("--mb-reps", "1"))
@@ -569,3 +573,222 @@ func mine(tier: int) -> Dictionary:
 	var earned := float(g.S.earned) - cr0
 	return {"hull": str(g.db.hull(int(g.S.hull_id)).name), "result": "mined", "mins": tt / 60.0, "deaths": deaths, "min_hull": min_hull, "pay": earned,
 		"notes": "%d units mined (%.0f/min), ore value %s (%s/min), hold %d, %s" % [int(g.S.stats.get("mined", 0)) - mu0, (int(g.S.stats.get("mined", 0)) - mu0) / 8.0, g.fmt(float(g.S.stats.get("ore_value", 0.0)) - ov0), g.fmt((float(g.S.stats.get("ore_value", 0.0)) - ov0) / 8.0), int(g.ship.st.cap), ("dry %ds" % int(dry_t)) if dry_t > 0.0 else "never ran dry"]}
+
+## The last chapter of the war story from end to end in one save, through the
+## real simulation in space and on foot (foot_bot.gd): --mb-act3 0 flies the
+## ship home, 1 leaves her singing. Saves and loads between the parts. Prints
+## how each part went. --foot-kit mid|late sets what it wears.
+func act3(tier: int, pick: int):
+	const K := "sixth_ship"
+	setup(tier)
+	seed(4000 + pick + int(_arg("--mb-seed", "0")) * 77)
+	g.S.unlocked = g.db.planets.size()
+	for h in ["kestrel", "lancer"]:
+		if not g.S.hull_owned.has(_hull(h)):
+			g.S.hull_owned.append(_hull(h))
+	for k in ["dead_air", "the_hunt"]:
+		g.story.rec(k).opened = true
+		g.story.rec(k).closed = true
+	g.war.declare("vharr")
+	preload("res://src/onfoot/foot_bot.gd").dev_kit(g, _arg("--foot-kit", "late"))
+	g.story.sync()
+	print("== act 3, ending %d, %s" % [pick, g.db.hull(int(g.S.hull_id)).name])
+	var from := int(_arg("--mb-from", "0"))       # 2: straight to the battle, with what the first parts leave behind
+	if from >= 2:
+		g.story.rec(K).step = 2
+		for f in [["bench_marines", "bench_cutters"], ["promise_ship", "promise_end"], ["plan_spear", "plan_wall"]]:
+			g.story.st().flags[f[pick]] = true
+		g.story.sync()
+		_act3_battle(K, pick)
+		return
+	# 1: the lanes
+	var o := _story_job(K)
+	if o.is_empty() or not g.economy.accept(int(o.id)):
+		print("  STOPPED: the first mission can't be taken: ", g.jobs.lock_text(o) if not o.is_empty() else "no offer")
+		return
+	g.progress.open_system(g.db.system_of(int(o.planet)))
+	g.travel(int(o.planet))
+	g.S.player = g.muster.site(o) + Vector2(0, 2400)      # the cruise there is left out
+	if trace:
+		print("    lanes: at %d, job at %d, site %s, target %s" % [int(g.S.current), int(o.planet), str(g.muster.site(o)), str(g.jobs.target(o))])
+	var tt := 0.0
+	while int(g.story.rec(K).step) == 0 and tt < 900.0:
+		_refit(tt)
+		if int(g.S.current) != int(o.planet) and not g.combat.flag_down():
+			print("    shot down at %d s, lanes open %d: back again" % [int(tt), g.muster.opened(o)])
+			g.S.hull_id = _hull(HULL_KEYS[tier])
+			g.ship.compute()
+			g.S.flag_hp = g.combat.flag_max()
+			g.travel(int(o.planet))
+			g.S.player = g.muster.site(o) + Vector2(0, 1400)
+		var tg: Dictionary = g.jobs.target(o)
+		var fs := foes().filter(func(s): return not s.has("spire"))
+		var near := nearest(fs, g.S.player)
+		var goal := nearest(foes().filter(func(s): return s.has("spire")), g.S.player)
+		if near.is_empty() or g.S.player.distance_to(near.p) > 700.0:
+			near = goal
+		_space(near, tg.get("p", g.S.player), tt)
+		if trace and fmod(tt, 15.0) < DT:
+			print("      lanes %d, helpers %d, theirs %d" % [g.muster.opened(o), g.jobs.help_ships(o).size(), g.muster.raiders(o)])
+		tt += DT
+	print("  lanes    %s  %.1f min, shot down %d, lowest hull %d%%, lanes %s" % ["done" if int(g.story.rec(K).step) == 1 else "TIMEOUT", tt / 60.0, deaths, int(min_hull * 100), str(o.lanes.map(func(l): return l.came))])
+	if not _reload(K, 1) or "--mb-lanes" in OS.get_cmdline_user_args():
+		return
+	# 2: the round aboard
+	o = _story_job(K)
+	if o.is_empty() or not g.economy.accept(int(o.id)):
+		print("  STOPPED: the second mission can't be taken")
+		return
+	var n := 0
+	for sp in g.story.stops_of(o):
+		n += 1
+		if sp.has("ask"):
+			g.story.rec(K).stop = str(sp.key)
+			g.story.choose(K, pick)
+		elif not str(sp.key) in o.get("seen", []):
+			g.story._seen(K, str(sp.key))
+	var asked: bool = not g.story.pending(K).is_empty()
+	g.story.choose(K, pick)
+	print("  eve      %s  %d people, plan asked %s" % ["done" if g.wfinale.ready(K) else "STUCK", n, asked])
+	if _reload(K, 2):
+		_act3_battle(K, pick)
+
+func _act3_battle(k: String, pick: int):
+	var tt := 0.0
+	# 3: the battle, until the way in opens
+	deaths = 0
+	min_hull = 1.0
+	var e: Dictionary = g.wfinale.begin(k)
+	if e.is_empty():
+		print("  STOPPED: the battle does not start")
+		return
+	g.S.current = int(e.wi)
+	g.S.player = g.battle.field_pos(int(e.wi)) + g.battle.OUT * g.battle.sgn(e, str(e.ally)) * 900.0
+	tt = 0.0
+	while not g.wfinale.window(e) and not e.get("done", false) and tt < 1200.0:
+		_refit(tt)
+		var parts: Array = g.msiege.parts(e, "vharr").filter(func(s): return str(s.goal) == "mshd")
+		var shd := nearest(parts, g.S.player)
+		var near := nearest(foes().filter(func(s): return not s.has("goal")), g.S.player)
+		var pick_s := shd if not shd.is_empty() and (near.is_empty() or g.S.player.distance_to(near.p) > 260.0 or fposmod(tt, 12.0) < 8.0) else near
+		_space(pick_s, e.p, tt)
+		tt += DT
+	print("  battle   %s  %.1f min, shot down %d, lowest hull %d%%, line %d%%" % ["way in open" if g.wfinale.window(e) else "NOT OPEN", tt / 60.0, deaths, int(min_hull * 100), int(g.battle.frac(e, "concord") * 100)])
+	var t1 := 0.0
+	while g.wfinale.prompt().is_empty() and t1 < 300.0:
+		_refit(t1)
+		_space({}, g.wfinale.mouth(e), t1)
+		t1 += DT
+	print("  mouth    %s after %d s" % ["reached" if not g.wfinale.prompt().is_empty() else "NOT REACHED", int(t1)])
+	# 3b: on foot, again if it goes down
+	for go in range(4):
+		if e.get("boarded", false):
+			break
+		if go > 0:
+			# patched up and flown back out
+			g.S.current = int(e.wi)
+			g.S.flag_hp = g.combat.flag_max()
+			for i in range(10):
+				g.S.player = g.wfinale.mouth(e)
+				g.gevents.step(0.1)
+		if not g.wfinale.enter():
+			print("  heart    CAN'T ENTER (try %d): %s" % [go + 1, str(g.wfinale.prompt())])
+			break
+		var bot = preload("res://src/onfoot/foot_bot.gd").new(g)
+		bot.pick = pick
+		bot.limit = 900.0
+		g.add_child(bot)
+		var r = g.scenes.mode_node
+		var ft := 0.0
+		while ft < 900.0 and not bot.finished:
+			bot._process(DT)
+			if is_instance_valid(r) and r.is_inside_tree() and not r.leaving:
+				r._process(DT)
+				_hear()
+			ft += DT
+			if is_instance_valid(r) and r.dead and ft > 1.0 and not g.scenes.in_mode():
+				break
+			if trace and fmod(ft, 15.0) < DT and is_instance_valid(r):
+				print("    %d s %s cuts %d stage %d at %s hp %d ammo %d+%d foes %d near %s goal %s" % [int(ft), r.ph, r.cuts(), r.stage, str((r.player.p / 24.0).round()), int(r.player.hp), int(r.player.ammo), r.spare_mags(), r.alive(), str(r.near.kind) if r.near != null else "-", str((bot._goal() / 24.0).round())])
+				for x in r.enemies:
+					if not x.dead and ft > 100.0:
+						print("      foe %s at %s hp %d state %s role %s shocked %.1f seen %s blocked %s melee %s path %d" % [str(x.get("name", "")), str((x.p / 24.0).round()), int(x.hp), str(x.state), str(x.get("role", "")), float(x.get("shocked", 0.0)), r.los(r.player.p, x.p), r.blocked(x.p, 6.0), not x.get("ranged", false), r.path_to(x.p, r.player.p).size()])
+		print("  heart    try %d, %s in %d s" % [go + 1, "out" if e.get("boarded", false) else "went down or stuck", int(ft)])
+		if g.scenes.in_mode():
+			g.scenes.exit({})
+		if is_instance_valid(bot):
+			bot.queue_free()
+		g.personal.st().medpens = maxi(3, int(g.personal.st().medpens))
+	if not e.has("end"):
+		print("  STOPPED: no ending was chosen")
+		return
+	# 4: the ending
+	deaths = 0
+	tt = 0.0
+	while not g.story.rec(k).closed and tt < 240.0:
+		_refit(tt)
+		var near := nearest(g.wfinale.hunters(e), g.S.player)
+		if near.is_empty():
+			near = nearest(foes().filter(func(s): return not s.has("goal")), g.S.player)
+		_space(near, e.end.p + Vector2(0, 160), tt)
+		if trace and fmod(tt, 5.0) < DT:
+			print("      ship %d%%, after her: %s" % [int(float(e.end.get("hp", 0.0)) * 100), str(g.wfinale.hunters(e).map(func(s): return "%s %d" % [s.cls, int((s.p as Vector2).distance_to(e.end.p))]))])
+		tt += DT
+	print("  ending   %s  %d s, shot down %d, ship at %d%%" % ["closed" if g.story.rec(k).closed else "NOT CLOSED", int(tt), deaths, int(float(e.get("guard", e.end.get("hp", 0.0))) * 100)])
+	while not e.get("done", false) and tt < 600.0:
+		_space({}, g.battle.safe_pos(e), tt)
+		tt += DT
+	print("  after    battle over %s, Broodcrown gone %s, branch %d, flags %s, Concord %d, Rustbanner %d" % [e.get("done", false), g.mothers.lost("ship:vharr"), int(g.story.rec(k).branch), str(g.story.st().flags.keys().filter(func(f): return str(f).begins_with("song_") or str(f).begins_with("plan_") or str(f).begins_with("bench_") or str(f).begins_with("promise_"))), int(g.factions.standing("concord")), int(g.factions.standing("rust"))])
+	print("  music    ", ", ".join(heard.keys()))
+	_reload(k, -1)
+
+## The music the scenes have asked for so far (war_finale.gd scene()), and
+## whether there is such a piece.
+var heard := {}
+
+func _hear():
+	var s: Array = g.wfinale.scene()
+	if not s.is_empty():
+		var parts: Array = g.audio.score.STORY.get(str(s[0]), [])
+		heard["%s %d%s" % [s[0], int(s[1]), "" if int(s[1]) < parts.size() else " MISSING"]] = true
+
+func _story_job(k: String) -> Dictionary:
+	for o in g.S.contracts.offers + g.S.contracts.active:
+		if str(o.get("story", "")) == k:
+			return o
+	return {}
+
+## A player who was shot down comes back with a mended ship and a full tank.
+func _refit(_tt: float):
+	g.S.fuel = g.fuel.cap()
+
+func _space(near: Dictionary, to: Vector2, tt: float):
+	g.dogfight.face_at = null
+	var dir := Vector2.ZERO
+	var trig := false
+	if not g.combat.flag_down():
+		if near.is_empty() or g.S.player.distance_to(near.p) > 700.0:
+			dir = steer_to(near.p if not near.is_empty() else to, 60.0)
+		else:
+			dir = fight(near)
+			g.pilot.lock_id = int(near.id)
+			g.dogfight.face_at = g.dogfight.pip(near)
+			trig = g.S.player.distance_to(near.p) < 400.0 and fposmod(tt, 2.4) < 1.6
+	g.input_dir = dir
+	g.sim_step(DT, trig)
+	_hear()
+	if trace and fmod(tt, 15.0) < DT:
+		print("    %d s at %s, near %s, to %d, foes %d, hull %d%%, autopilot %s, %d ms of real time" % [int(tt), str(g.S.player.round()), ("%s %d hp %d+%d" % [str(near.cls), int(g.S.player.distance_to(near.p)), int(near.hp), int(near.get("sh", 0))]) if not near.is_empty() else "-", int(g.S.player.distance_to(to)), foes().size(), int(100.0 * g.combat.flag_hp() / g.combat.flag_max()), g.ship.autopilot, Time.get_ticks_msec()])
+	min_hull = minf(min_hull, g.combat.flag_hp() / maxf(1.0, g.combat.flag_max()))
+
+func _reload(k: String, step: int) -> bool:
+	const PATH := "user://act3_bot.save"
+	if not g.saver.save(PATH) or not g.saver.load_game(PATH):
+		print("  STOPPED: save or load failed")
+		return false
+	g.story.sync()
+	var r: Dictionary = g.story.rec(k)
+	if step >= 0 and int(r.step) != step:
+		print("  STOPPED: at step %d after loading, not %d" % [int(r.step), step])
+		return false
+	return true
