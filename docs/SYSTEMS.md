@@ -93,10 +93,21 @@ Peaceful purple aliens who live among humans (stage 1 of 4: people and their fir
 - `stations/oruun.gd` draws them and picks who they are. Someone is either in robes or work dress of their own (`role`: one model a pose) or wears the same clothes and armour humans buy (`wear`: `looks.py`/`suits.py` torso, arms and legs over the shared body, plus bare `vx_chr_oruun_hands_<tone>_<pose>`). Work headgear is part of the head model (`heads` in `JOBS`). A new clothes key only has to be added to `TORSOS`, `TROUSERS` or `ARMOUR`.
 - `station_crowd.gd` makes a share of each crowd Oruun (`faction_style.gd STATIONS crowd.oruun`, none on Swarm stations) with dice of its own (`or_rng`). A guard or dock hand who comes up Oruun keeps the job. Where the share is `SHOP_SHARE` or more, one to three shops have an Oruun keeper (`Oruun.shops()`, `k.oruun`), and some hangar crew and pilots are Oruun (`hangar.gd _oruun_hands()`).
 - Company, for everyone in a crowd: `_chat()` sends someone to a person standing about, humans and Oruun first; both hold state `talk` (`n.talk` is the other one), face each other and nod. `_free_spot()` prefers a seat across from someone.
-- `stations/oruun_quarter.gd` is a fifth deck on the capital station of each system in `SYSTEMS` (Crossroads). To give another station one, add its key. Use a room's own `FLOORS`, or `Exchange.floors_at(g, wi)` without a room; `BASE_FLOORS` is the four every station has.
+- `stations/oruun_quarter.gd` is a deck up the tower of the capital station of each system in `SYSTEMS` (Crossroads): its own scene (`oruun_deck.gd`, an `exchange.gd` with this one floor), reached by the tower lift in `station_deck.gd` (`homes`, `tower_door()`, dock opts `quarter` and `from_quarter`). To give another station one, add its key. Use a room's own `FLOORS`, or `Exchange.floors_at(g, wi)` without a room; `BASE_FLOORS` is the four every station has.
 - The deck is a normal exchange floor with its own layout, light (`LOOK`, applied by `exchange.gd light_floor()`) and hall kit. Its places are displays with a negative zone (`PLACES`), so code that reads `Items.ZONES[zone]` must check the sign.
 - Display kind `oruun` is something to listen to or look at (`TALK`); it is never for sale. The three dishes are normal `personal.gd FOODS`.
-- Test: `tools/test.sh rework.test_oruun_quarter`. Shots: `station_tour.gd -- out crossroads 4:28:17`, and every kind of dress with `looks_sheet.gd -- out.png oruun`.
+- Test: `tools/test.sh rework.test_oruun_quarter`. Shots of every kind of dress with `looks_sheet.gd -- out.png oruun`.
+
+### Stations inside
+
+One walkable deck per station, cut to the outline its body has in space.
+
+- `art/voxel/pipeline/station_plans.py` cuts the plans from `station_bodies.py` (8 space units to a tile) and writes `stations/station_plans.gd`: outline rows, the tower, streets, docks at their real place and bearing (`exchange_dock.DOCKS` order), landmarks, shops, housing, squares, tram lines. Change a body outside, then run `station_bodies.py` and this script. A shop's side in the plan must match its `row` in `shop_items.gd ZONES`; the script and `tools/test.sh station` check that everything can be reached.
+- `stations/station_deck.gd` (scene `station_deck.tscn`, `exchange_dock.SCENE`) builds a plan on `deck_room.gd`: paving and terraces, the tower hall, streets with trams (`trams`, `stops`, `ride_tram()`), housing, squares, scatter, signs (`way_lines()`), district names per style (`NAMES`). You arrive at the dock for your ship's class (`dock_of()`).
+- `stations/station_marks.gd` builds the landmarks (dry dock, garden, dish, court, breaker's yard, hatchery, vats, cradle) with models from `art/voxel/pipeline/station_marks.py` (`vx_sm_*`).
+- `area_map.gd _station_deck()` draws the map from `station_deck.chart()`, so it works from the hangar too.
+- Gallows Rock keeps the stacked halls (`exchange.gd`, `exchange_dock.DEN`), and `exchange.gd` stays the base class for every hall with shops.
+- Test: `tools/test.sh station`. Shots: `station_tour.gd -- out free_port 0:76:60:0.35` (floor, tile x, tile y, zoom).
 
 ### Suit HUD and landing pads
 

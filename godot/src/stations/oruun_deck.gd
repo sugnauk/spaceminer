@@ -10,6 +10,9 @@ func pick_region(o: Dictionary, args: Array):
 func zone_open(_z: int) -> bool:
 	return false           # the shops are down on the deck
 
+func zone_floor(_z: int) -> int:
+	return -1
+
 func open_lift():
 	leave()
 

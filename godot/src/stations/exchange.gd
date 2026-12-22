@@ -522,7 +522,7 @@ func aisles(f: int) -> Array:
 
 func build():
 	var qf := floor_index(OruunQuarter.ID)
-	if qf >= 0:
+	if str(FLOORS[qf].id) == OruunQuarter.ID:
 		quarter = OruunQuarter.new(self, qf)
 	depth = make_depth()
 	for f in range(FLOORS.size()):
