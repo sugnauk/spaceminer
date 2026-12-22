@@ -26,6 +26,7 @@ extends RefCounted
 ##
 ## State is runtime only (gate positions are worked out from the data).
 
+const Energy := preload("res://src/art/energy.gd")
 const GATED := ["highway", "lane"]
 const RANGE := 300.0            # how close counts as "in the ring"
 const LEAVE := 700.0            # fly further than this mid-sequence and it cancels
@@ -45,12 +46,13 @@ const FIRE_T := 1.1
 const BURST_T := 1.4
 ## v0.191 voxel portals: the gate is a voxel structure (art/voxel/pipeline/
 ## gates.py: vx_gate_frame and its inner coil ring vx_gate_ring, which spins)
-## round an event horizon drawn in the territory's colour. The queue is
+## round an event horizon in the territory's colour (_draw_portal). The queue is
 ## alive: freighters hold station and drift, close up when one goes, the
 ## front ship accelerates into the horizon and is gone in a flash, and now
 ## and then a ship comes out of it and heads in-system.
 const MODEL_SCALE := 2.0
 const HORIZON := 172.0          # event horizon radius, inside the coils
+const WELL_MID := -27.0          # the well model's middle: its rim is level with the coils
 const NODE_R := 225.0           # emitter nodes on the torus
 const SPIN_IDLE := 0.18         # coil ring, radians a second at rest
 const SPIN_MAX := 5.0           # ...flat out at the fire
@@ -550,7 +552,7 @@ func _continue_trip():
 func _queue(gt: Dictionary) -> Dictionary:
 	var id := str(gt.id)
 	if not queues.has(id):
-		queues[id] = {"n": _queue_target(gt), "t": QUEUE_STEP * 2.0, "flash": 0.0, "ships": [], "go": [], "out": [], "spin": rng.randf() * TAU, "rate": SPIN_IDLE}
+		queues[id] = {"n": _queue_target(gt), "t": QUEUE_STEP * 2.0, "flash": 0.0, "ships": [], "go": [], "out": [], "spin": rng.randf() * TAU, "rate": SPIN_IDLE, "flow": 0.0}
 	return queues[id]
 
 func _queue_target(gt: Dictionary) -> int:
@@ -636,6 +638,8 @@ func _animate(gt: Dictionary, q: Dictionary, dt: float, mine: bool):
 		want = SPIN_MAX * float(burst.t) / BURST_T
 	q.rate = lerpf(float(q.rate), want, minf(1.0, dt * (4.0 if want > float(q.rate) else 0.8)))
 	q.spin = fmod(float(q.spin) + float(q.rate) * dt, TAU)
+	# the well's arms wind inward (its frames backwards), quicker with the coils
+	q.flow = fmod(float(q.flow) - (0.45 + 0.4 * float(q.rate)) * dt, 8.0)
 
 ## Which freighter model the queue's k-th ship flies.
 func _model(gt: Dictionary, k: int) -> String:
@@ -679,6 +683,7 @@ func draw_voxel(v, _wi: int):
 		var dir: Vector2 = gt.dir
 		var side := dir.orthogonal()
 		var q := _queue(gt)
+		_draw_portal(v, gt, q)
 		v.put("vx_gate_frame", gt.p, dir.angle(), MODEL_SCALE)
 		v.put("vx_gate_ring", gt.p, float(q.spin), MODEL_SCALE)
 		var t := float(g.time)
@@ -697,11 +702,9 @@ func draw_voxel(v, _wi: int):
 			var p: Vector2 = Vector2(e.p0).lerp(gt.p, k2 * k2)
 			# past the horizon it sinks down the well, shrinking with depth
 			var sink := clampf((u - 0.6) / 0.4, 0.0, 1.0)
-			var wk := _well(gt, sink, _depth(0.0))
-			p = p.lerp(wk[0], sink)
-			var sc := 0.9 * float(wk[1]) * (1.0 - clampf((u - 0.85) / 0.15, 0.0, 1.0))
+			var sc := 0.9 / (1.0 + 1.6 * sink) * (1.0 - clampf((u - 0.85) / 0.15, 0.0, 1.0))
 			if sc > 0.02 and v.has_sprite(str(e.m)):
-				v.put(str(e.m), p, dir.angle(), sc)
+				v.put(str(e.m), p, dir.angle(), sc, Color(0, 0, 0, 1), -46.0 * sink)
 		for e in q.out:
 			# out of the horizon, growing as it clears it, then in-system
 			var u2 := float(e.t) / OUT_T
@@ -715,182 +718,82 @@ func draw(dr, _wi: int):
 		if not dr.visible(gt.p, 900):
 			continue
 		var col: Color = TERR_COLS.get(str(gt.terr), Color("#9fe8ff"))
-		var mine := busy() and str(seq.id) == str(gt.id)
-		var ph := phase() if mine else ""
-		var q := _queue(gt)
-		var w := 4.0 / maxf(0.2, g.zoom)
-		var charge := 0.0
-		if ph == "spool":
-			charge = 1.0 - float(seq.t) / SPOOL
-		elif ph == "fire":
-			charge = 1.0
-		_draw_horizon(dr, gt, col, q, charge, w)
-		if ph == "spool" or ph == "fire":
-			var f := 1.0 - float(seq.t) / FIRE_T if ph == "fire" else 0.0
-			_draw_spool(dr, gt, col, charge, f, w)
-		elif not burst.is_empty() and str(burst.id) == str(gt.id):
-			_draw_burst(dr, gt, col, 1.0 - float(burst.t) / BURST_T, w)
-		if float(q.flash) > 0.0:
-			dr.ci.draw_circle(gt.p, HORIZON, Color(col.lerp(Color.WHITE, 0.7), float(q.flash) * 0.6))
-		for e in q.go:
-			# the hull's wake on the horizon as it goes through
-			var u := float(e.t) / GO_T
-			if u > 0.7:
-				var r := HORIZON * (u - 0.7) / 0.3
-				dr.ci.draw_arc(gt.p, r, 0, TAU, 48, Color(col.lerp(Color.WHITE, 0.5), 0.8 * (1.0 - (u - 0.7) / 0.3)), w * 1.5)
 		var near := (g.S.player as Vector2).distance_to(gt.p) < 1600.0
 		if g.zoom < 0.55 or near:
 			dr.label(gt.p + Vector2(0, -290), str(gt.name).to_upper(), col, 8 if g.zoom >= 0.55 else int(clampf(8.0 / g.zoom, 8, 60)))
 
-## v0.199: the horizon is the mouth of a well. Under it the portal drops
-## away in voxel terraces to a glowing floor, seen in perspective from the
-## camera: the deep end slides toward the camera and down the screen with
-## the view's tilt, so flying round the gate shows its far inner wall and
-## the well shifts against the coils (parallax). u is 0 at the horizon and
-## 1 at the floor; depth (1.6 idle, more as it charges) is how far down it
-## goes. Returns [centre, radius scale].
-func _well(gt: Dictionary, u: float, depth: float) -> Array:
+## The portal itself, all voxel models (art/energy.gd, art/blasts.gd) in the
+## territory's colour. The horizon is a real well sunk under the coils: torn
+## terraces with burning arms winding down them to a white-hot floor. As the
+## gate spools (charge 0..1) it runs hotter and faster, a hoop of plasma
+## catches round its rim, the eight emitter nodes throw lightning down it and
+## a ball of plasma swells at the bottom. As it fires (f 0..1) that ball comes
+## up to swallow the ship and bursts. An arrival gate (burst) blows open.
+func _draw_portal(v, gt: Dictionary, q: Dictionary):
 	var c: Vector2 = gt.p
-	var eye: Vector2 = g.drawer.view.get_center() if g.get("drawer") != null else c
-	var tn := tan(acos(clampf(g.tilt_sy(), 0.05, 1.0))) if g.has_method("tilt_sy") else 0.0
-	var sc := 1.0 / (1.0 + u * depth)
-	var off := (eye - c) * (1.0 - sc) * 0.6 + Vector2(0, tn * HORIZON * 0.55 * (1.0 - sc))
-	off = off.limit_length(HORIZON * (1.0 - sc) * 0.85)
-	return [c + off, sc]
-
-func _depth(charge: float, f := 0.0) -> float:
-	return (1.6 + 1.6 * charge) * (1.0 - 0.9 * f)
-
-## The event horizon inside the coils: a liquid sheet in the territory's
-## colour over the well, brightest at its rim, ripples running down the
-## terraces to a glowing floor, slow caustic swirls winding down into it;
-## charge (0..1) as the gate spools deepens it and makes it boil.
-func _draw_horizon(dr, gt: Dictionary, col: Color, q: Dictionary, charge: float, w: float):
-	var ci = dr.ci
-	var c: Vector2 = gt.p
+	var col: Color = TERR_COLS.get(str(gt.terr), Color("#9fe8ff"))
 	var t := float(g.time)
-	var deep := col.darkened(0.7)
-	var depth := _depth(charge)
+	var mine := busy() and str(seq.id) == str(gt.id)
+	var charge := 0.0
+	var f := 0.0
+	if mine and phase() == "spool":
+		charge = clampf(1.0 - float(seq.t) / SPOOL, 0.0, 1.0)
+	elif mine and phase() == "fire":
+		charge = 1.0
+		f = clampf(1.0 - float(seq.t) / FIRE_T, 0.0, 1.0)
+	var e := -1.0
+	if not burst.is_empty() and str(burst.id) == str(gt.id):
+		e = clampf(1.0 - float(burst.t) / BURST_T, 0.0, 1.0)
+	var flash := clampf(float(q.flash) / 0.6, 0.0, 1.0)
+	var hot := maxf(charge * 0.14, maxf(flash * 0.2, (1.0 - e) * 0.2 if e >= 0.0 else 0.0))
+	var back := c.y - HORIZON * 1.5            # under the coils and the ships
+	var front := c.y + 6.0
 	var spin := float(q.spin)
-	ci.draw_circle(c, HORIZON, Color(deep, 0.75 + 0.2 * charge))
-	# the terraces, top to floor: each a step down, lighter as it nears
-	# the light, its lip lit and a ring of voxel blocks turning faster the
-	# deeper it is (the vortex)
-	var layers := 7
-	for i in range(layers):
-		var u0 := float(i) / float(layers)
-		var u1 := (float(i) + 0.55) / float(layers)
-		# the step's wall (lit by the floor's light, brighter deeper down),
-		# then its tread, so each terrace shows a crescent of wall on its far
-		# side and a dark ledge
-		var ww := _well(gt, u0, depth)
-		var wt := _well(gt, u1, depth)
-		var wall := col.darkened(0.55 - 0.45 * u0)
-		var tread := deep.lerp(col.darkened(0.35), u1 * u1)
-		if i > 0:
-			ci.draw_circle(ww[0], HORIZON * float(ww[1]), Color(wall, 0.95))
-		ci.draw_circle(wt[0], HORIZON * float(wt[1]), Color(tread, 0.95))
-		ci.draw_arc(wt[0], HORIZON * float(wt[1]), 0, TAU, 56, Color(col.lerp(Color.WHITE, 0.3), 0.25 + 0.3 * u1), w * 0.8)
-		var wc: Vector2 = wt[0]
-		var r := HORIZON * float(wt[1])
-		var nb := 16 - i
-		var bs := 8.0 * float(wt[1]) + 2.0
-		var turn := spin * (0.4 + 1.6 * u1) * (1.0 if i % 2 else -0.7) + float(i) * 0.5
-		for b in range(nb):
-			var ang := turn + TAU * float(b) / float(nb)
-			var bp := wc + Vector2.from_angle(ang) * (r - bs * 1.4)
-			ci.draw_rect(Rect2(bp - Vector2(bs, bs), Vector2(bs, bs) * 2.0), Color(deep.lerp(col, 0.15 + 0.35 * u1), 1.0))
-			ci.draw_rect(Rect2(bp - Vector2(bs, bs), Vector2(bs * 2.0, bs * 0.6)), Color(col.lerp(Color.WHITE, 0.2 + 0.3 * u1), 0.5 + 0.4 * charge))
-	# the floor's light
-	var fl := _well(gt, 1.0, depth)
-	var fr := HORIZON * float(fl[1])
-	ci.draw_circle(fl[0], fr * 0.9, Color(col.lerp(Color.WHITE, 0.2), 0.5 + 0.3 * charge))
-	ci.draw_circle(fl[0], fr * 0.5, Color(col.lerp(Color.WHITE, 0.6), 0.5 + 0.4 * charge))
-	ci.draw_circle(fl[0], fr * 0.22, Color(col.lerp(Color.WHITE, 0.9), 0.6 + 0.4 * charge))
-	# ripples running down the terraces
-	var speed := 0.35 + 1.6 * charge
-	for i in range(5):
-		var z := fposmod(float(i) / 5.0 + t * speed * 0.25, 1.0)
-		var wz := _well(gt, z, depth)
-		var wob := sin(t * 1.7 + i * 2.1) * 3.0
-		ci.draw_arc(wz[0], HORIZON * float(wz[1]) * 0.92 + wob, 0, TAU, 48, Color(col.lerp(Color.WHITE, 0.4), (0.12 + 0.22 * charge) * sin(z * PI)), w * (0.5 + 0.9 * (1.0 - z)))
-	# caustic swirls winding down into the well
-	for arm in range(3):
-		var prev := Vector2.INF
-		for sgi in range(16):
-			var u2 := float(sgi) / 15.0
-			var ws := _well(gt, u2, depth)
-			var ang2 := -spin * 0.8 + TAU * float(arm) / 3.0 + u2 * 2.6 + sin(t * 0.7 + u2 * 4.0) * 0.12
-			var pt: Vector2 = ws[0] + Vector2.from_angle(ang2) * HORIZON * float(ws[1]) * 0.8
-			if prev != Vector2.INF:
-				ci.draw_line(prev, pt, Color(col.lerp(Color.WHITE, 0.4 * u2), (0.12 + 0.25 * charge) * (0.4 + u2)), w * (0.5 + 0.9 * (1.0 - u2)))
-			prev = pt
-	# the rim where the field meets the coils
-	ci.draw_arc(c, HORIZON - w, 0, TAU, 72, Color(col.lerp(Color.WHITE, 0.45), 0.75), w * 1.6)
-	ci.draw_arc(c, HORIZON - w * 3.0, 0, TAU, 72, Color(col, 0.35), w * 2.5)
+	Energy.loop(v, "vortex", c, WELL_MID, spin * 0.4, HORIZON / Energy.VORTEX_R, float(q.flow), v.energy(col, hot), back)
+	v.add_light(c, 30.0, HORIZON * 2.2, col, 0.7 + 1.6 * maxf(charge, flash))
+	var rim := maxf(charge, 1.0 - e if e >= 0.0 else 0.0)
+	if rim > 0.02:
+		Energy.loop(v, "halo", c, 24.0, -spin, (HORIZON + 8.0) / Energy.HALO_R, t * (0.6 + rim), v.energy(col, 0.06 * rim, 1.0 - rim), front)
+	for m in q.go:
+		# the hull's wake as the horizon swallows it
+		var u := (float(m.t) / GO_T - 0.7) / 0.3
+		if u > 0.0:
+			g.blasts.wave(c, HORIZON * 1.1, u, col, 0.3)
+	if flash > 0.0:
+		g.blasts.burn(v, "pop", c, 1.0 - flash, HORIZON * 0.62, spin, -10.0, front, v.energy(col, 0.15))
+	if charge > 0.0:
+		_draw_spool(v, gt, col, charge, f, front)
+	if e >= 0.0:
+		g.blasts.burn(v, "nova", c, e, 150.0, 0.4, 10.0, front + 2.0, v.energy(col))
+		g.blasts.burn(v, "ring", c, e, 320.0, 1.1, 14.0, front, v.energy(col))
+		g.blasts.wave(c, 1150.0, e, col, 0.6)
+		g.blasts.wave(c, 640.0, minf(1.0, e * 1.5), col, 0.1)
 
-## The portal charging (k 0..1 over the spool) and firing (f 0..1): arcs of
-## energy leap from the eight emitter nodes onto the horizon, the sheet
-## winds into a vortex round a white core, and at the fire the vortex
-## collapses, then a flash and a shockwave as you go.
-func _draw_spool(dr, gt: Dictionary, col: Color, k: float, f: float, w: float):
-	var ci = dr.ci
+func _draw_spool(v, gt: Dictionary, col: Color, k: float, f: float, front: float):
 	var c: Vector2 = gt.p
 	var t := float(g.time)
-	var reduced: bool = g.settings.get("motion", false) if g.get("settings") != null else false
-	var hot := col.lerp(Color(1, 1, 1), 0.35 + 0.5 * f)
-	var spin := float(_queue(gt).spin)
-	# emitter arcs: each node's lens fires onto the horizon
-	if not reduced:
+	var bolts: Color = v.energy(col, 0.1 + 0.1 * f)
+	if not (g.get("settings") != null and g.settings.get("motion", false)):
 		var base := Vector2(gt.dir).angle() + PI / 8.0
-		var rng := RandomNumberGenerator.new()
-		rng.seed = int(t * 16.0) + abs(hash(str(gt.id)))
+		var beat := int(t * 14.0)
 		for n in range(8):
-			if rng.randf() > 0.15 + 0.85 * k:
-				continue
+			var sd := absi(hash(beat * 8 + n + str(gt.id).hash()))
 			var na := base + TAU * n / 8.0
-			var from: Vector2 = c + Vector2.from_angle(na) * (NODE_R - 30.0)
-			var wd := _well(gt, rng.randf_range(0.2, 0.9), _depth(k, f))
-			var to: Vector2 = wd[0] + Vector2.from_angle(na + rng.randf_range(-0.6, 0.6)) * rng.randf_range(10.0, HORIZON * 0.7) * float(wd[1]) * (1.0 - f * 0.7)
-			var prev := from
-			for sgi in range(1, 8):
-				var u := float(sgi) / 7.0
-				var pt := from.lerp(to, u) + Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * 18.0 * (1.0 - absf(u - 0.5) * 2.0 + 0.15)
-				ci.draw_line(prev, pt, Color(hot, 0.9), w * (1.2 - 0.6 * u))
-				ci.draw_line(prev, pt, Color(col, 0.3), w * 3.0)
-				prev = pt
-			ci.draw_circle(from, 10.0 + 8.0 * k, Color(hot, 0.7))
-	# the vortex: arms winding in, tighter and brighter as it charges
-	# (the arms wind down the well; at the fire the well rises to meet you)
-	var fill := clampf(k * 1.2, 0.0, 1.0) * (1.0 - f * 0.5)
-	var depth := _depth(k, f)
-	for arm in range(6):
-		var prev2 := Vector2.INF
-		for sgi in range(20):
-			var u2 := float(sgi) / 19.0
-			var ws := _well(gt, u2, depth)
-			var r := HORIZON * float(ws[1]) * (1.0 - u2 * 0.75) * (1.0 - f * 0.85)
-			var ang := -spin * 1.6 + TAU * float(arm) / 6.0 + u2 * (3.0 + 3.0 * k)
-			var pt2: Vector2 = ws[0] + Vector2.from_angle(ang) * r
-			if prev2 != Vector2.INF:
-				ci.draw_line(prev2, pt2, Color(col.lerp(Color.WHITE, u2 * 0.7), fill * 0.6 * (0.3 + u2)), w * (0.6 + 1.8 * u2))
-			prev2 = pt2
-	var core: Vector2 = _well(gt, 1.0, depth)[0]
-	ci.draw_circle(core, 14.0 + 22.0 * k * (1.0 - f) + 110.0 * f * f, Color(hot, 0.3 + 0.5 * k))
+			var from := c + Vector2.from_angle(na) * (NODE_R - 26.0)
+			Energy.orb(v, from, 7.0 + 9.0 * k, bolts, t + n * 0.3, 28.0, front + from.y - c.y)
+			if (sd % 100) / 100.0 > 0.1 + 0.6 * k:
+				continue
+			# down on to the terraces, or across to the ball once it fires
+			var to := c + Vector2.from_angle(na + ((sd >> 8) % 100) / 100.0 - 0.5) * HORIZON * lerpf(0.55, 0.12, k) * (1.0 - f)
+			Energy.bolt(v, from, to, bolts, sd, 1.0 + 0.5 * k, 28.0, 26.0, front + 1.0, lerpf(-40.0, 14.0, f))
+	# the ball at the bottom of the well, coming up as it fires
+	var up := smoothstep(0.0, 0.6, f)
+	var r := (12.0 + 26.0 * k) * (1.0 + 0.7 * up)
+	Energy.orb(v, c, r, v.energy(col, 0.05 + 0.15 * f), t * 1.5, lerpf(-46.0, 12.0, up), front + 0.5)
 	if f > 0.0:
-		# the fire: a white core, then a flash and a shockwave as you go
-		ci.draw_circle(c, 20.0 + 60.0 * f, Color(1, 1, 1, 0.5 + 0.5 * f))
-		if f > 0.7:
-			var e := (f - 0.7) / 0.3
-			ci.draw_arc(c, HORIZON + 560.0 * e, 0, TAU, 64, Color(hot, 1.0 - e), w * (6.0 - 4.0 * e))
-			ci.draw_circle(c, HORIZON * 1.4 * e, Color(1, 1, 1, 0.6 * e))
-
-## The arrival gate throws you out (e 0..1): a white flash off the horizon
-## and a shockwave running out past the frame.
-func _draw_burst(dr, gt: Dictionary, col: Color, e: float, w: float):
-	var ci = dr.ci
-	var c: Vector2 = gt.p
-	var hot := col.lerp(Color.WHITE, 0.5 * (1.0 - e))
-	ci.draw_circle(c, HORIZON, Color(1, 1, 1, 0.7 * (1.0 - e) * (1.0 - e)))
-	ci.draw_arc(c, HORIZON + 950.0 * e, 0, TAU, 72, Color(hot, (1.0 - e) * 0.9), w * (7.0 - 5.0 * e))
-	ci.draw_arc(c, HORIZON + 520.0 * e, 0, TAU, 64, Color(col, (1.0 - e) * 0.5), w * 2.0)
+		v.add_light(c, 40.0, 420.0, col.lerp(Color.WHITE, 0.5), 2.5 * f)
+	if f > 0.55:
+		var e := (f - 0.55) / 0.45
+		g.blasts.burn(v, "nova", c, e * 0.45, 185.0, 1.0, 14.0, front + 3.0, v.energy(col, 0.05))
+		g.blasts.burn(v, "ring", c, e * 0.6, 330.0, 0.3, 14.0, front, v.energy(col))
+		g.blasts.wave(c, 900.0, e * 0.6, col, 0.8)

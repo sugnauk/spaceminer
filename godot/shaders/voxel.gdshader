@@ -251,9 +251,12 @@ void fragment() {
 				// exact voxels: the ray spans heights zout..zin inside this cell
 				int z0 = int(floor(zin - 1e-4));
 				int z1 = int(floor(max(zout, 0.0)));
+				// nothing in this column, or the ray passes over it: one look, not four
+				vec4 top = cutting ? vec4(1.0) : cell(TEXTURE, c, size);
+				bool over = top.a < 0.5 || (!cutting && float(z1) >= top.r * 255.0);
 				for (int zz = 0; zz < 4; zz++) {
 					int z = z0 - zz;
-					if (z < z1 || z < 0) break;
+					if (over || z < z1 || z < 0) break;
 					int m = vox(TEXTURE, c, z, size);
 					if (melt > 0.0 && m > 0 && hash(vec2(c) + float(z) * 7.31) < melt) m = 0;
 					if (cutting) {
@@ -482,9 +485,9 @@ void fragment() {
 		float ht = mat >= 154 && mat <= 161 ? float(161 - mat) / 7.0 : 0.12 + 0.75 * dot(albedo, vec3(0.3, 0.55, 0.15));
 		ht = clamp(ht + (en.a - 0.5) * 2.0, 0.0, 1.15);
 		// pale colours are pushed out, so blue plasma isn't just white
-		vec3 pure = clamp(mix(vec3(dot(en.rgb, vec3(0.33))), en.rgb, 1.75), 0.0, 1.0);
-		vec3 deep = pure * pure * 0.4;
-		albedo = ht < 0.72 ? mix(deep * 0.35, pure, smoothstep(0.0, 0.74, ht)) : mix(pure, vec3(1.0), smoothstep(0.7, 1.05, ht) * 0.9);
+		vec3 pure = clamp(mix(vec3(dot(en.rgb, vec3(0.33))), en.rgb, 1.4), 0.0, 1.0);
+		vec3 deep = pow(pure, vec3(2.4)) * 0.45;
+		albedo = ht < 0.45 ? mix(deep * 0.25, deep * 1.7, ht / 0.45) : ht < 0.72 ? mix(deep * 1.7, pure, (ht - 0.45) / 0.27) : mix(pure, vec3(1.0), smoothstep(0.72, 1.12, ht) * 0.9);
 		emit = 0.2 + 0.6 * ht;
 		metal = 0.0;
 	}
@@ -538,7 +541,7 @@ void fragment() {
 		float att = clamp(1.0 - dist / lp.w, 0.0, 1.0);
 		att *= att;
 		float ld = max(dot(nW, Lv / max(dist, 1e-3)), 0.0);
-		col += albedo * light_col[i].rgb * light_col[i].a * ld * att * 2.0;
+		col += albedo * light_col[i].rgb * light_col[i].a * ld * att * (energy >= 0 ? 0.3 : 2.0);      // energy is its own light
 	}
 	if (lightmap_k > 0.0) {
 		vec2 luv = (rp - lightmap_rect.xy) / lightmap_rect.zw;

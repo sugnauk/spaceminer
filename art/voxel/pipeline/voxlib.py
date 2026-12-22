@@ -435,6 +435,8 @@ class Model:
                "pad": pad, "depth": int(self.sz), "volume_atlas": True,
                "anchors": self.anchors, "parts": self.parts}
         man.update(self.extra)
+        if name.startswith("vx_fx_"):
+            man.update(disc(img[:, :w, 3] > 127))
         with open(os.path.join(OUT, name + ".json"), "w") as f:
             json.dump(man, f, indent=1)
         write_vox(self.g, os.path.join(SOURCE, name + ".vox"))
@@ -445,6 +447,17 @@ class Model:
             except ImportError:
                 pass
         return man
+
+
+def disc(solid):
+    """The ring (inner, outer radius in texels) a big effect fills, seen from
+    above. The game draws just that ring instead of the whole square
+    (voxel.gd), so the empty middle of a shockwave costs nothing."""
+    if min(solid.shape) < 50 or not solid.any():
+        return {}
+    y, x = np.nonzero(solid)
+    r = np.hypot(x + 0.5 - solid.shape[1] / 2, y + 0.5 - solid.shape[0] / 2)
+    return {"disc": [round(max(0.0, float(r.min()) - 1), 1), round(float(r.max()) + 1, 1)]}
 
 
 # --------------------------------------------------------------- .vox file
