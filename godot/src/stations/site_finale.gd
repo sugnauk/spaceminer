@@ -82,7 +82,7 @@ static func setup(s):
 	king.hp = float(HP[0]) + float(HP[1]) * float(s.tier_n())
 	king.max_hp = king.hp
 	king.dmg = float(king.dmg) * 0.85
-	king.gun = "vx_chr_gun_" + str(def(s).gun)
+	king.gun = str(def(s).gun)
 	king.speed = float(s.foe.speed) * 1.15
 	s.fin = {"phase": "assault", "clock": CLOCK, "bd": 6.0, "bds": 0, "stage": 1, "calm": 0.0, "grace": 0.0, "spec": 3.0, "haz": [], "guards": [], "pull": 0.0,
 		"junk": [], "sd": 0.0, "fall": 0.0, "fire": 1.0, "late": 0.0, "outcome": -1, "said": {}, "flash": 0.0, "flash_side": 1.0, "beams": [], "blow_t": 0.0, "esc_t": 0.0}
