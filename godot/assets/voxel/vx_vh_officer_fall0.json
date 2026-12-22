@@ -1,10 +1,10 @@
 {
  "name": "vx_vh_officer_fall0",
  "voxel": 1.5,
- "w": 58,
- "h": 78,
+ "w": 70,
+ "h": 74,
  "pad": 1,
- "depth": 92,
+ "depth": 96,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},

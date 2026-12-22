@@ -556,7 +556,7 @@ def officer(pose):
     """Read from across a room by four things only: the pale mask under two
     great horns, the lit heart, the red cloak and the glaive held well clear."""
     cut = pose in ("_s0", "_s", "_s2")
-    m = model(48 if not cut else 62, 66, 54)
+    m = model(62, 66, 56)
     call = pose in ("_a", "_k1")
     wrap = pose == "_k0"
     X, Y, Z = m._grid()
@@ -577,13 +577,13 @@ def officer(pose):
         root = np.array((-2.8, sd * 3.6, 28.0))
         sway = 1.4 * stride(pose)[0] if walk else 0.0
         if pose == "_a":
-            tips, el = [(-3.0, 28.0, 33.0), (-5.6, 26.0, 19.0), (-7.4, 16.0, 9.0), (-7.6, 1.0, 6.0)], (-4.4, 13.0, 40.0)
+            tips, el = [(-15.0, 25.0, 38.0), (-23.0, 21.0, 25.0), (-20.0, 11.0, 11.0), (-9.0, 1.0, 6.0)], (-7.0, 12.0, 43.0)
         elif pose == "_k1":                                # the beat: up and forward
-            tips, el = [(3.0, 25.0, 43.0), (-1.0, 28.0, 28.0), (-6.0, 19.0, 14.0), (-7.4, 1.0, 7.0)], (-3.0, 12.0, 43.0)
+            tips, el = [(-13.0, 24.0, 52.0), (-26.0, 23.0, 38.0), (-23.0, 13.0, 19.0), (-9.0, 1.0, 7.0)], (-6.0, 11.0, 46.0)
         elif wrap:                                         # drawn in round itself
             tips, el = [(7.4, 1.0, 9.0), (4.4, 8.6, 5.0), (-3.6, 9.4, 4.0), (-7.4, 1.0, 4.0)], (2.4, 9.2, 30.0)
         else:
-            tips, el = [(-5.6 - sway, 12.6, 6.0), (-8.6 - sway, 8.6, 2.6), (-9.6 - sway, 4.4, 1.6), (-9.8 - sway, 0.0, 2.6)], (-5.0, 8.6, 31.6)
+            tips, el = [(-6.4 - sway, 12.6, 6.0), (-12.0 - sway, 9.6, 2.4), (-15.4 - sway, 5.0, 1.6), (-16.0 - sway, 0.0, 2.6)], (-6.0, 8.6, 32.0)
         tips = [np.array(both(t, sd)) for t in tips]
         elbow = np.array(both(el, sd))
         for a, b in zip(tips, tips[1:]):
@@ -602,10 +602,10 @@ def officer(pose):
     for sd in (-1, 1):
         plate(m, (-0.2, sd * 6.2, 26.6), (3.8, 3.8, 3.6), (0, sd * 0.75, 0.75), -0.1, rim=BONE, rim2=TIP, w=0.26)
     # right hand: the glaive, held clear of the body. left: open claw
-    gx, gy = 4.4, -18.0
+    gx, gy = 9.0, -16.0
     if cut:
         gx, gy = {"_s0": (0.0, -10.6), "_s": (6.0, -11.4), "_s2": (6.2, -2.6)}[pose]
-    e = (0.4 + (gx - 4.4) * 0.5, -11.6 + (gy + 18.0) * 0.3, 21.4)
+    e = (0.4 + (gx - 9.0) * 0.4 + 2.6, -11.0 + (gy + 16.0) * 0.3, 21.4)
     m.bar((0.2, -6.6, 25.4), e, 1.5, SHELL, r2=1.2)
     m.bar(e, (gx, gy, 20.4), 1.5, BONE, r2=1.0)
     m.dot(gx, gy, 20.4, SHELL, 1.5)
