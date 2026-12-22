@@ -1,8 +1,8 @@
 {
  "name": "vx_chr_extra_lens",
  "voxel": 1.5,
- "w": 28,
- "h": 24,
+ "w": 26,
+ "h": 28,
  "pad": 1,
  "depth": 15,
  "volume_atlas": true,

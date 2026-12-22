@@ -2,6 +2,21 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.276.2 (2026-12-22)
+
+- Redrew the mirejaw's legs: four heavy crocodile legs on webbed, clawed feet.
+- The brood officer is easy to read now: a pale mask under two great horns, and a red cloak that opens into wings when it calls the brood.
+- The rimeclaw has thick furred arms and three big hooked ice claws on each paw.
+- Hair is made of separate tufts with shade between them, not one solid lump: long, bob, slicked back, shag, pixie, crop, buzz cut, pompadour, spikes, low mohawk, cornrows and pigtails are redrawn.
+- The Bruiser is a proper cyborg now: half the face is machine. Wear it on any face as the "Half machine" mark.
+- New goggles, glasses, moustache and targeting eye.
+- The Reaver, Medic and Cutter have new haircuts.
+
+## v0.276.1 (2026-12-22)
+
+- The shark suit is redrawn from scratch: open jaws round the visor, a pale ribbed belly and broad shoulder fins
+- Two stealth suits swapped names: the shark is now Mako and the combat diver is now Tiburon
+
 ## v0.276.0 (2026-12-22)
 
 - About one on-foot job in three now has a choice partway through: someone makes you an offer, and you hold F or T (d-pad left or right) to answer. The fight is never paused, and doing nothing means doing the job as agreed.
