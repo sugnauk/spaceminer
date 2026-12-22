@@ -4990,6 +4990,7 @@ func test_entrances():
 	gs.contested[str(si)] = {"att": "vharr", "def": str(g.galaxy.owner(si)), "s": 130.0, "from": si, "t": 0.0}
 	gs.strength[str(si)] = 125.0
 	var e: Dictionary = g.gevents.open(si)
+	e["giants"] = false            # a mothership in it would come first
 	g.S.player = e.p + Vector2(1100, 0)
 	g.battle.step(e, 0.1)
 	var d: Dictionary = en.due()

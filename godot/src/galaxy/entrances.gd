@@ -154,7 +154,11 @@ func step(dt: float):
 ## The entrance waiting to be played where you are, or {}.
 func due() -> Dictionary:
 	var wi := int(g.S.current)
+	if g.msiege.breaking(wi):
+		return {}                 # one is about to blow: you need your hands
 	for m in g.mothers.here(wi):
+		if bool(m.war) and g.pilot.engaged():
+			continue              # in a siege it waits for a quiet moment
 		if not seen(str(m.id)) and _near(m.p, g.mothers.REACH):
 			var p: Vector2 = m.p
 			# its own hail (motherships.gd) is the voice

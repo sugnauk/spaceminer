@@ -1,0 +1,14 @@
+{
+ "name": "vx_warbase_concord_brk_4",
+ "voxel": 1.5,
+ "w": 122,
+ "h": 442,
+ "pad": 1,
+ "depth": 84,
+ "volume_atlas": true,
+ "fine": 2.0,
+ "piece": 4,
+ "pieces": 8,
+ "anchors": {},
+ "parts": {}
+}

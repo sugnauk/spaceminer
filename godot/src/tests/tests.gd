@@ -37,6 +37,7 @@ func fresh():
 		g.bgoals.clear()
 		g.titans.rng.seed = 7171
 		g.titans.clear()
+		g.msiege.clear()
 	g.mothers.clear()
 	g.entrances.clear()
 	if g.get("finale") != null:
@@ -82,6 +83,8 @@ const GROUPS := {
 	"puzzles": "res://src/tests/tests_puzzles.gd",
 	"finale": "res://src/tests/tests_finale.gd",
 	"aboard": "res://src/tests/tests_aboard.gd",
+	"station": "res://src/tests/tests_station.gd",
+	"msiege": "res://src/tests/tests_msiege.gd",
 	# run inside core (test_galaxy_stage6, test_goals); selectable on their own
 	"galaxy": "res://src/tests/tests_galaxy.gd",
 	"goals": "res://src/tests/tests_goals.gd",
@@ -1772,7 +1775,6 @@ func test_exchange():
 	var yard_door: bool = room.player.p.distance_to(room.shop_entry(room.Items.zone_index("yard"))) < 1.0
 	ok(yard_door, "an auto-routed pilot walks in at the shop they wanted")
 	ok(not room.white and room.sk("vx_int_floor_dark") == "vx_int_floor_dark", "the home exchange is the dark showroom")
-	test_high_street(room)
 	test_showroom(room)
 	var up: Dictionary = {}
 	for d in room.displays:
@@ -1794,6 +1796,10 @@ func test_exchange():
 	ok(ex.launch_done() and not ex.inside(), "launching from the bay unloads the hangar")
 	ok(g.visible and not g.paused, "space play resumes after undocking")
 	test_bay_exit(ex)
+	# Gallows Rock's kind of hall: four floors joined by lifts
+	ex._swap(ex.DEN, {"wi": 0, "label": "HALL"})
+	test_high_street(ex.node)
+	ex._unmount()
 
 ## The flown launch (bay_fly.gd), in the hangar itself: once the door is
 ## open you fly out through it; you hold short of the door until you are
@@ -2072,8 +2078,7 @@ func test_shop_depth(room):
 			continue
 		var id := str(I.ZONES[z].id)
 		var f: int = room.zone_floor(z)
-		var north := str(I.ZONES[z].row) == "n"
-		var base: float = room.DECK_Z if north else 0.0
+		var base: float = room.shop_z(z)
 		var s: Rect2 = sd.stage(z)
 		if absf(room.floor_z(s.get_center()) - base - sd.STAGE_Z) > 0.01 or absf(room.floor_z(Vector2(s.get_center().x, s.end.y + sd.RAMP + 1.0)) - base) > 0.01:
 			flat.append(id)

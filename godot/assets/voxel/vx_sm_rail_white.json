@@ -1,0 +1,11 @@
+{
+ "name": "vx_sm_rail_white",
+ "voxel": 1.5,
+ "w": 18,
+ "h": 22,
+ "pad": 1,
+ "depth": 3,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

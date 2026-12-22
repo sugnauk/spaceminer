@@ -102,6 +102,9 @@ class WarTable extends "res://src/stations/contract_board.gd".Board:
 		box.add_child(section("WHERE THE GREAT SHIPS ARE"))
 		for m in g.mothers.all():
 			box.add_child(para("%s, %s: %s" % [m.name, m.sub, g.conflicts.sname(int(m.si))], g.factions.color(str(m.fac)).lightened(0.3)))
+		for id in g.mothers.st().lost:
+			var f := str(id).get_slice(":", 1)
+			box.add_child(para("%s: destroyed. The %s have built %d%% of %s" % [g.mothers.SUBS[id], g.conflicts.who(f), int(g.mothers.built(id) * 100.0), "the next, " + g.mothers.name_of(id) if str(id).begins_with("ship") else "it again"], Style.DIM))
 		box.add_child(section("STANDING OF THE FLEETS"))
 		for a in g.mothers.FLEETS:
 			if a != fac and g.get("diplomacy") != null:

@@ -1,0 +1,12 @@
+{
+ "name": "vx_sm_vat_v2",
+ "voxel": 1.5,
+ "w": 86,
+ "h": 86,
+ "pad": 1,
+ "depth": 94,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

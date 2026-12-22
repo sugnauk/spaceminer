@@ -1,0 +1,12 @@
+{
+ "name": "vx_sm_scaffold",
+ "voxel": 1.5,
+ "w": 66,
+ "h": 24,
+ "pad": 1,
+ "depth": 104,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}
