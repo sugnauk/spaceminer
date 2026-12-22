@@ -83,6 +83,32 @@ const FX := {
 	},
 }
 
+## Crews outside the big fleets: police, pirates and bounty hunters fly their
+## own ships (art/voxel/pipeline/fine_crews.py). A warship keeps the faction
+## and class it was spawned with for the rules; its crew (combat_view.gd
+## crew()) only decides the model, its name, its engine colour and its lights.
+##  ships: class -> [model, draw scale], a list to pick from by the ship's id.
+const CREWS := {
+	"police": {"name": "Police", "plume": {"col": Color("#57b8ff"), "shape": "cone", "len": 1.0}, "beacons": true, "ships": {
+		"fighter": [["vx_police_outrider", 0.5]], "interceptor": [["vx_police_outrider", 0.55]],
+		"gunship": [["vx_police_truncheon", 0.55]], "corvette": [["vx_police_bailiff", 0.55]],
+		"frigate": [["vx_police_bailiff", 0.66], ["vx_police_truncheon", 0.66]],
+		"destroyer": [["vx_police_magistrate", 0.68]], "cruiser": [["vx_police_magistrate", 0.78]]}},
+	"pirate": {"name": "Pirates", "plume": {"col": Color("#ff8a3a"), "shape": "ragged", "len": 1.0}, "ships": {
+		"fighter": [["vx_pirate_gaff", 0.48], ["vx_pirate_flenser", 0.42]], "interceptor": [["vx_pirate_flenser", 0.48]],
+		"gunship": [["vx_pirate_marlinspike", 0.52]], "corvette": [["vx_pirate_grapnel", 0.55]],
+		"frigate": [["vx_pirate_undertow", 0.6]], "destroyer": [["vx_pirate_undertow", 0.7]],
+		"cruiser": [["vx_pirate_gallowglass", 0.82]]}},
+	"hunter": {"name": "Bounty hunter", "plume": {"col": Color("#ffc04a"), "shape": "cone", "len": 1.1}, "ships": {
+		"fighter": [["vx_hunter_headsman", 0.42]], "interceptor": [["vx_hunter_headsman", 0.45]],
+		"gunship": [["vx_hunter_headsman", 0.6]], "corvette": [["vx_hunter_headsman", 0.6]]}},
+}
+
+## [model, scale] a crew flies for a class, or [] where it has none.
+static func crew_ship(crew: String, cls: String, id: int) -> Array:
+	var l: Array = CREWS.get(crew, {}).get("ships", {}).get(cls, [])
+	return l[posmod(id, l.size())] if not l.is_empty() else []
+
 static func ship(fac: String, cls: String) -> String:
 	return str(SHIPS.get(fac, SHIPS.you).get(cls, SHIPS.you.get(cls, "vx_war_fighter")))
 

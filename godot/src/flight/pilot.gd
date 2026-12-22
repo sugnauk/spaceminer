@@ -685,11 +685,11 @@ func spring_ambush(wi: int):
 	var a := rng.randf() * TAU
 	for i in range(n):
 		var p: Vector2 = (g.S.player as Vector2) + Vector2.from_angle(a + i * 0.4) * 520.0
-		var o: Dictionary = g.combat.spawn(wi, "rust", ["fighter", "gunship", "corvette"][i % 3], p)
+		var o: Dictionary = g.combat.spawn_pirate(wi, ["fighter", "gunship", "corvette"][i % 3], p)
 		o.aggro = true
 		o.ambush = true
 		o.home = p
-	g.combat.alert("Interdicted! Rustbanner raiders dropping in", Color("#ff6a5a"))
+	g.combat.alert("Interdicted! %s raiders dropping in" % ("Rustbanner" if g.combat.clan_space(wi) else "Pirate"), Color("#ff6a5a"))
 
 # ------------------------------------------------------------ disable/loot
 

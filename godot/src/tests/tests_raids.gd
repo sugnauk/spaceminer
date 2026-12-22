@@ -12,7 +12,7 @@ func _init(tests):
 
 func suites() -> Array:
 	return [test_drones, test_spill_and_haul, test_full_hold, test_board, test_traffic_raid, test_runner_contract, test_heist_contract, test_piracy,
-		test_board_prompt, test_board_layouts, test_board_on_foot, test_board_captain, test_board_lawful, test_board_heist, test_board_breach, test_board_destruct]
+		test_board_prompt, test_board_layouts, test_board_on_foot, test_board_captain, test_board_lawful, test_board_heist, test_board_breach, test_board_destruct, test_crews]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -51,6 +51,37 @@ func _big_hull() -> int:
 			bc = c
 			best = i
 	return best
+
+## Police, pirates and bounty hunters fly their own ships; the rules still see
+## the faction and class they were spawned with.
+func test_crews():
+	_space()
+	var cv = g.combat_view
+	# headless has no voxel layer: read the models off disk
+	var sheet := func(m: String) -> Dictionary:
+		var d = JSON.parse_string(FileAccess.get_file_as_string("res://assets/voxel/%s.json" % m))
+		return d if d is Dictionary else {}
+	var fs = cv.FStyle
+	for crew in fs.CREWS:
+		for cls in fs.CREWS[crew].ships:
+			ok(g.combat.CLASSES.has(cls), "%s ship class %s is real" % [crew, cls])
+			for e in fs.CREWS[crew].ships[cls]:
+				ok(str(sheet.call(str(e[0]))).contains("engine"), "%s has a model with engines" % e[0])
+	var at: Vector2 = g.S.player + Vector2(300, 0)
+	var p: Dictionary = g.combat.spawn_pirate(0, "corvette", at)
+	ok(str(p.fac) == "rust" and cv.crew(p) == "pirate" and cv.crew_ship_name(p) == "Grapnel", "a pirate corvette is a Grapnel, still Clan-side for the rules")
+	var c: Dictionary = g.combat.spawn(0, "rust", "corvette", at)
+	ok(cv.crew(c) == "" and cv.crew_ship_name(c) == "", "a Clan warship keeps its Clan hull")
+	var o: Dictionary = g.combat.spawn(0, "concord", "frigate", at)
+	ok(cv.crew(o) == "", "a Concord navy ship is not police")
+	o.police = true
+	ok(cv.crew(o) == "police" and cv.crew_ship_name(o) in ["Bailiff", "Truncheon"], "police fly police ships")
+	var pack: Array = g.law.spawn_hunters(0, g.law.HUNTER_PARTY[5])
+	ok(pack.size() == 4 and pack.all(func(h): return cv.crew(h) == "hunter" and cv.crew_ship_name(h) == "Headsman"), "bounty hunters fly Headsmen, licensed or not")
+	for role in ["police", "bandit", "bandit_wing"]:
+		for m in g.traffic.POOL[role]:
+			ok(not sheet.call(str(m)).is_empty() and g.traffic.scale_of(str(m)) > 0.0 and not g.boarding.hull_of(str(m)).is_empty(), "%s can fly the lanes" % m)
+	g.S.worlds[0].warships = []
 
 func test_drones():
 	var h = g.haul
@@ -409,7 +440,8 @@ func test_board_layouts():
 	f.model = "vx_ship_kestrel"
 	ok(not g.boarding.boardable(f), "a fighter's cockpit is too small to board")
 	g.S.worlds[0].warships.erase(f)
-	for m in ["vx_ship_halberd", "vx_ship_packhorse", "vx_rust_hauler", "vx_ship_harrow", "vx_ship_leviathan"]:
+	for m in ["vx_ship_halberd", "vx_ship_packhorse", "vx_rust_hauler", "vx_ship_harrow", "vx_ship_leviathan",
+			"vx_pirate_grapnel", "vx_pirate_undertow", "vx_pirate_gallowglass", "vx_police_bailiff", "vx_police_magistrate", "vx_hunter_headsman"]:
 		var o := _disabled("corvette", false)
 		o.model = m
 		ok(g.boarding.board(o), "board a disabled %s" % m)

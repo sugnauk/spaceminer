@@ -16,7 +16,7 @@ extends RefCounted
 ##    rescue (roles.gd: fly over them slowly, dock to deliver, paid by the
 ##    rescue formula, plus Concord standing) or it is a pirate trap.
 ##  * Pirate ambush: an interdiction drops you out of travel next to a
-##    Rustbanner group sized by the security level and your ship's tier. Fight
+##    pirate group sized by the security level and your ship's tier. Fight
 ##    them for a bounty (pilot.site_bounty) or spool the drive and try to
 ##    escape: the odds come from the hull's speed, stealth and engine power.
 ##  * Drifting derelict: a wreck to strip on contact (combat.salvage: credits,
@@ -361,7 +361,7 @@ func start():
 			ev.p = g.S.player
 			ev.ships = spawn_pirates(int(ev.wi), g.S.player, 520.0, sec)
 			_cue("alert")
-			g.combat.alert("Interdicted! %d Rustbanner raiders pulled you out of travel" % (ev.ships as Array).size(), COLORS.ambush)
+			g.combat.alert("Interdicted! %d %s pulled you out of travel" % [(ev.ships as Array).size(), raiders(int(ev.wi))], COLORS.ambush)
 		"derelict":
 			ev.p = spot(800.0, 1300.0)
 			ev.wreck = spawn_wreck(int(ev.wi), ev.p, sec)
@@ -380,7 +380,11 @@ func _cue(name: String):
 	if g.audio != null and not g.smoke:
 		g.audio.play(name, Vector2.ZERO)
 
-## A Rustbanner group round `at`, sized by the security level and the tier
+## Who jumps you here: pirates, or Clan gangs in the Clans' own space.
+func raiders(wi: int) -> String:
+	return "Rustbanner raiders" if g.combat.clan_space(wi) else "pirate raiders"
+
+## A group of raiders round `at`, sized by the security level and the tier
 ## of your ship.
 func group_size(sec: String) -> int:
 	var tier := int(g.db.hull(int(g.S.hull_id)).get("tier", 1))
@@ -394,7 +398,7 @@ func spawn_pirates(wi: int, at: Vector2, r: float, sec: String) -> Array:
 	var ids: Array = []
 	for i in range(n):
 		var p: Vector2 = at + Vector2.from_angle(a + TAU * i / float(n)) * r
-		var o: Dictionary = g.combat.spawn(wi, "rust", str(mix[i % mix.size()]), p)
+		var o: Dictionary = g.combat.spawn_pirate(wi, str(mix[i % mix.size()]), p)
 		o.aggro = true
 		o.ambush = true
 		o.home = p
@@ -439,7 +443,7 @@ func prompt() -> Dictionary:
 				out.no = "Ignore"
 			"ambush":
 				out.title = "INTERDICTED"
-				out.body = "%d Rustbanner raiders have you. Fight for the bounty, or spool the drive and run (%d%% chance)." % [pirates_left().size(), int(escape_chance(str(ev.sec)) * 100.0)]
+				out.body = "%d %s have you. Fight for the bounty, or spool the drive and run (%d%% chance)." % [pirates_left().size(), raiders(int(ev.wi)), int(escape_chance(str(ev.sec)) * 100.0)]
 				out.yes = "Fight"
 				out.no = "Escape"
 			"derelict":

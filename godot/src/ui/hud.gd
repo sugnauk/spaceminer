@@ -1181,11 +1181,15 @@ func _update_target():
 	var fd: Dictionary = g.factions.def(fac) if g.get("factions") != null else {}
 	var cls: Dictionary = g.combat.CLASSES.get(str(t.get("cls", "")), {})
 	target.name_t = str(cls.get("name", "Contact")).to_upper()
+	var crew: String = g.combat_view.crew(t) if not t.has("model") else ""
+	var ship: String = g.combat_view.crew_ship_name(t) if crew != "" else ""
+	if ship != "":
+		target.name_t = ship.to_upper() + "  ·  " + target.name_t
 	if t.has("ace"):
 		target.name_t = "ACE " + str(t.ace).to_upper() + "  ·  " + target.name_t
 	if t.get("flee", false) and g.get("tactics") != null:
 		target.name_t += "  ·  " + ("DRIVE DOWN" if g.combat.esub(t, "engines") < g.tactics.SPOOL_ENGINES else "JUMP %d%%" % int(g.tactics.spool_frac(t) * 100.0))
-	target.sub_t = "%s  ·  %s" % [str(fd.get("name", fac.capitalize())), _dist(float((t.p as Vector2).distance_to(g.S.player)))]
+	target.sub_t = "%s  ·  %s" % [str(g.combat_view.FStyle.CREWS[crew].name) if ship != "" else str(fd.get("name", fac.capitalize())), _dist(float((t.p as Vector2).distance_to(g.S.player)))]
 	var mh: float = g.combat.max_hp(fac, str(t.get("cls", "")))
 	var ms: float = g.combat.max_sh(fac, str(t.get("cls", "")))
 	target.hull = float(t.hp) / maxf(1.0, mh)

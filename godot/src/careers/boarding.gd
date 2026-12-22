@@ -47,8 +47,15 @@ const CLASS_MODEL := {"fighter": "vx_ship_kestrel", "interceptor": "vx_ship_talo
 	"frigate": "vx_ship_tender", "destroyer": "vx_ship_harrow", "cruiser": "vx_ship_leviathan", "battleship": "vx_ship_paragon",
 	"carrier": "vx_ship_monarch", "dreadnought": "vx_ship_worldbreaker"}
 ## Faction traffic models (not player hulls): their size class and role.
-const FACTION_CLS := {"hauler": "M", "raider": "M", "fighter": "S", "interceptor": "S"}
-const FACTION_ROLE := {"hauler": "Bulk hauler", "raider": "Raider", "fighter": "Fighter", "interceptor": "Interceptor"}
+const CREW_STYLE := preload("res://src/factions/faction_style.gd")
+const FACTION_CLS := {"hauler": "M", "raider": "M", "fighter": "S", "interceptor": "S",
+	"outrider": "S", "exciseman": "S", "gaff": "S", "flenser": "S", "grapnel": "M", "marlinspike": "M",
+	"bailiff": "M", "truncheon": "M", "headsman": "M", "magistrate": "L", "undertow": "L", "gallowglass": "M"}
+const FACTION_ROLE := {"hauler": "Bulk hauler", "raider": "Raider", "fighter": "Fighter", "interceptor": "Interceptor",
+	"outrider": "Police interceptor", "exciseman": "Customs inspector", "gaff": "Pirate raider", "flenser": "Pirate cutter",
+	"grapnel": "Pirate boarder", "marlinspike": "Pirate gunship",
+	"undertow": "Pirate raider", "gallowglass": "Pirate flagship", "headsman": "Bounty hunter",
+	"bailiff": "Police cutter", "truncheon": "Police gunship", "magistrate": "Police cruiser"}
 const TIER := {"S": 1, "M": 2, "L": 3, "XL": 4, "X": 4}
 const CAPTAIN_MIN := 2.5         # payscale minutes for a live outlaw captain
 const CAPTAINS := ["Mara Vell", "Osk Tenner", "Juno Raike", "Bram Kessick", "Ilse Dorn", "Teo Vasque", "Petra Lunn", "Cass Orrin",
@@ -87,6 +94,9 @@ func model_of(o: Dictionary) -> String:
 	var m := str(o.get("model", ""))
 	if m != "" and ResourceLoader.exists("res://assets/voxel/" + m + ".json"):
 		return m
+	var cs: Array = CREW_STYLE.crew_ship(g.combat_view.crew(o), str(o.get("cls", "")), int(o.get("id", 0)))
+	if not cs.is_empty():
+		return str(cs[0])       # police, pirates and hunters: their own ship
 	return str(CLASS_MODEL.get(str(o.get("cls", "")), "vx_ship_packhorse"))
 
 ## Its hull entry: the player hull of that model (content.json HULLS), or
@@ -142,6 +152,9 @@ func held_reason() -> String:
 func ship_name(o: Dictionary) -> String:
 	var c: Dictionary = g.combat.cls(str(o.cls))
 	var nm := str(hull_of(model_of(o)).get("name", c.get("name", "ship")))
+	var crewed: String = g.combat_view.crew_ship_name(o) if not o.has("model") else ""
+	if crewed != "":
+		nm = crewed
 	if o.has("call") and str(o.call) != "":
 		return "%s %s" % [nm, str(o.call)]
 	return nm
