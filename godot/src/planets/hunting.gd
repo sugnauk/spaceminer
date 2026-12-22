@@ -536,7 +536,7 @@ func prey(a: Dictionary, off: bool) -> Dictionary:
 		best = a.p.distance_to(sc.player.p)
 		out = {"p": sc.player.p}
 	for e in sc.enemies:
-		if not e.dead and not str(e.get("role", "")) in ["drone", "turret"]:
+		if not e.dead and not e.get("surrendered", false) and not str(e.get("role", "")) in ["drone", "turret"]:
 			var l: float = a.p.distance_to(e.p)
 			if l < best and l < FOE_NOTICE * 1.6:
 				best = l
