@@ -73,7 +73,7 @@ class Hud extends Control:
 			c.visible = scr.has_point(sp)
 			c.position = (sp - Vector2(c.size.x * 0.5, c.size.y)).round()
 		var n = room.near
-		if n != null and room.modal == null:
+		if n != null and room.modal == null and room.station_label(n) != "":
 			suit.set_prompt(g.controls.prompt("interact") + " " + room.station_label(n), room.reach.tip(n) if n.has("room") else room.to_screen(n.p, 40.0))
 		elif room.hover != null and room.modal == null:
 			suit.set_prompt("[Click] " + room.station_label(room.hover), room.reach.tip(room.hover))
