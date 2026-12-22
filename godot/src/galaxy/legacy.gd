@@ -39,10 +39,10 @@ const MAX := 20
 const MAX_WI := 4
 const KEEP_OFF := 500.0         # stations and docks keep their own space clear
 const FRESH := 900.0            # s the wrecks still burn
-const PIECES := {"fight": 3, "battle": 5, "titan": 6}
-const RAD := {"fight": 210.0, "battle": 430.0, "titan": 520.0}
-const HULLS := {"fight": ["fighter", "corvette", "gunship"], "battle": ["destroyer", "frigate", "cruiser"], "titan": ["destroyer", "cruiser", "frigate"]}
-const BROKEN := {"fight": 3, "battle": 8, "titan": 7}      # ships broken in two
+const PIECES := {"fight": 3, "battle": 5, "titan": 6, "giant": 6}      # giant: where a mothership or war base died
+const RAD := {"fight": 210.0, "battle": 430.0, "titan": 520.0, "giant": 520.0}
+const HULLS := {"fight": ["fighter", "corvette", "gunship"], "battle": ["destroyer", "frigate", "cruiser"], "titan": ["destroyer", "cruiser", "frigate"], "giant": ["cruiser", "frigate", "destroyer"]}
+const BROKEN := {"fight": 3, "battle": 8, "titan": 7, "giant": 6}      # ships broken in two
 const LOOSE := ["engine", "plate_a", "plate_b", "truss", "tank"]
 const NONE := Color(0, 0, 0, 1)
 
@@ -71,7 +71,7 @@ const THE := {"concord": "the Concord", "rust": "the Clans", "vharr": "the Vharr
 
 ## What a job off the board is remembered as, and how big each deed is.
 const JOB_DEED := {"jumpers": "bounty", "combat": "bounty", "convoy": "convoy", "blockade": "blockade"}
-const WEIGHT := {"battle": 3.0, "stand": 2.0, "flagship": 4.0, "titan": 5.0, "story": 4.0, "outlaw": 2.0, "bounty": 1.2, "convoy": 1.2,
+const WEIGHT := {"battle": 3.0, "stand": 2.0, "flagship": 4.0, "titan": 5.0, "mothership": 6.0, "story": 4.0, "outlaw": 2.0, "bounty": 1.2, "convoy": 1.2,
 	"blockade": 1.3, "rescue": 1.3, "work": 0.8, "sat_theft": 1.5, "murder": 2.0, "police_kill": 2.5, "piracy": 1.6}
 const CRIMES := ["sat_theft", "murder", "police_kill", "piracy"]
 
@@ -101,6 +101,11 @@ const TALK := {
 		"con": [["Eleven hundred aboard that titan at {sys}.", "And the one who bombed it is out for a stroll."]],
 		"any": [["One pilot flew down a titan's throat at {sys}. One!", "You're looking at them."],
 			["Do you still see it when you sleep? The titan, at {sys}?", ""]]},
+	"mothership": {
+		"pro": [["{a} is gone. That pilot helped kill it.", "I never thought I'd see the day."],
+			["They took {a} apart at {sys}, piece by piece.", "To whoever did it, then. Oh. Hello!"]],
+		"con": [["My brother served on {a}.", "Don't look at them. Just don't."]],
+		"any": [["A whole mothership, broken up over {sys}.", "And one of the ones who did it is right there."]]},
 	"bounty": {
 		"pro": [["Raiders sat on {sys} for weeks. That pilot cleared them out.", "About time somebody did."]],
 		"any": [["Quieter round {sys} lately.", "Thank the one behind you."]]},
@@ -171,6 +176,8 @@ func connect_bus():
 	g.bus.ship_destroyed.connect(_on_destroyed)
 	g.bus.contract.connect(_on_contract)
 	g.bus.crime.connect(_on_crime)
+	if g.bus.has_signal("mothership_lost"):
+		g.bus.connect("mothership_lost", _on_mothership)
 
 # ------------------------------------------------------------------ store
 
@@ -360,14 +367,26 @@ func on_battle(e: Dictionary, win: String):
 	var x := str(e.foe)
 	help(f, HELPED)
 	var flag := str(e.get("flag", ""))
-	var k: String = "titan" if flag == "titan" else ("flagship" if flag != "" else ("battle" if bool(e.get("won", false)) else "stand"))
+	var k: String = "titan" if flag == "titan" else ("flagship" if not flag in ["", "giant"] else ("battle" if bool(e.get("won", false)) else "stand"))
 	deed(k, int(e.si), f, x, int(e.kills))
 	if not e.has("bt") or win == "":
 		return
 	var dead := false
 	for side in [str(e.att), str(e.def)]:
 		dead = dead or (g.titans.has(e) and not g.titans.alive(e, side))
-	leave(int(e.wi), g.battle.field_pos(int(e.wi)), "titan" if dead else "battle", "BATTLE OF " + place.to_upper(), maxi(FIGHT_N, int(e.bt.get("lost", 0))), g.battle.other(e, win), win)
+	leave(int(e.wi), e.p, "titan" if dead else "battle", "BATTLE OF " + place.to_upper(), maxi(FIGHT_N, int(e.bt.get("lost", 0))), g.battle.other(e, win), win)
+
+## A mothership or war base was destroyed (bus mothership_lost). Its own broken
+## hull drifts there a while; the scraps round it stay.
+func _on_mothership(i: Dictionary):
+	var wi := int(i.wi)
+	var fac := str(i.fac)
+	var ws: Array = g.mothers.st().get("wrecks", [])
+	if not ws.is_empty() and int(ws.back().wi) == wi:
+		var q: Array = ws.back().p
+		leave(wi, Vector2(float(q[0]), float(q[1])), "giant", "WRECK OF " + str(i.name).to_upper(), 12, fac, str(i.by))
+	if i.get("you", false):
+		deed("mothership", g.db.system_of(wi), str(i.by), fac, 1, str(i.name))
 
 # ------------------------------------------------------------------ deeds
 

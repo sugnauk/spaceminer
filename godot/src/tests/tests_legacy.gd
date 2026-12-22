@@ -10,7 +10,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_wreck_fields, test_wreck_salvage, test_gossip, test_crowd_talk, test_deed_hooks, test_rescue, test_relief]
+	return [test_wreck_fields, test_wreck_salvage, test_gossip, test_crowd_talk, test_deed_hooks, test_mothership_lost, test_rescue, test_relief]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -169,6 +169,15 @@ func test_deed_hooks():
 	ok(unseen == 0 and L.st().deeds.size() == 1, "a crime is talked about only when somebody saw it")
 	L.on_story("roake_free", 0)
 	ok(L.gossip(0).any(func(x): return str(x.line).contains("Roake")), "a story decision gets round")
+
+func test_mothership_lost():
+	t.fresh()
+	var L = g.legacy
+	g.mothers.st()["wrecks"] = [{"model": "vx_mother_vharr", "wi": 0, "p": [-2500.0, 900.0], "t": 0.0}]
+	L._on_mothership({"id": "ship:vharr", "name": "Broodcrown", "fac": "vharr", "by": "concord", "wi": 0, "you": true})
+	ok(L.fields(0).size() == 1 and L.fields(0)[0].p == Vector2(-2500, 900) and L.junk_field(L.fields(0)[0]).pieces.size() == 6, "a mothership leaves its wreckage where it died")
+	ok(L._hulls(L.fields(0)[0]).size() > 6, "with its escorts' hulls round it")
+	ok(L.gossip(g.db.system_of(0)).any(func(x): return str(x.line).contains("Broodcrown")), "and is talked about by name")
 
 func _losing(fac := "vharr") -> Array:
 	g.S.player = Vector2(5000, 0)
