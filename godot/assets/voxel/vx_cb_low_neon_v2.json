@@ -1,10 +1,10 @@
 {
  "name": "vx_cb_low_neon_v2",
  "voxel": 1.5,
- "w": 66,
- "h": 36,
+ "w": 80,
+ "h": 48,
  "pad": 1,
- "depth": 40,
+ "depth": 68,
  "volume_atlas": true,
  "anchors": {},
  "parts": {}

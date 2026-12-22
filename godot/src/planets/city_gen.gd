@@ -246,16 +246,17 @@ static func _post(m: Dictionary, p: Vector2):
 static func _skyline(m: Dictionary, rng: RandomNumberGenerator):
 	var W: int = Gen.W
 	var H: int = Gen.H
+	var k := 2.0 if m.joined else 1.0            # the whole city: towers at the housing's scale
 	var x := 2.0
 	var mid := float(W) * 0.5
 	while x < float(W) - 2.0:
-		if absf(x - mid) < 4.5:
-			x = mid + 4.5
+		if absf(x - mid) < 4.5 * k:
+			x = mid + 4.5 * k
 			continue
 		var tw: String = TOWERS[rng.randi() % TOWERS.size()]
-		_prop(m, tw, Vector2(x * T, rng.randf_range(5.6, 7.6) * T), rng.randf_range(0.9, 1.15), Vector2(64, 40))
-		x += rng.randf_range(3.2, 4.4)
-	_prop(m, "vx_city_arcology", Vector2(mid * T, 6.6 * T), 1.0, Vector2(110, 60))
+		_prop(m, tw, Vector2(x * T, rng.randf_range(5.6, 7.6) * T), rng.randf_range(0.9, 1.15) * k, Vector2(64.0 * k, 40))
+		x += rng.randf_range(3.2, 4.4) * lerpf(1.0, k, 0.85)
+	_prop(m, "vx_city_arcology", Vector2(mid * T, 6.6 * T), k, Vector2(110.0 * k, 60))
 	var y := 14.0 if not m.joined else INF       # in the whole city housing stands there (city_form.gd)
 	while y < float(H) - 14.0:
 		for sx in [1.2, float(W) - 1.2]:

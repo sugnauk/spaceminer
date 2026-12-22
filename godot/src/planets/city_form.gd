@@ -30,6 +30,9 @@ const BOUL := Vector2i(12, 17)      # rows of the boulevard: from, to
 const SOUTH := Vector2i(129, 135)
 const STREET := 4                   # width of an alley, ring road or lane
 const RIVER := Vector2i(101, 111)   # the market's river, rows
+const HOUSE := 5                    # a housing block's width
+const TALL := [74, 95, 116, 137, 158, 176]     # the blocks' heights, voxels (city_blocks.py BLOCKS)
+const BIG := 1.7                    # landmarks and the edge's towers are drawn this much larger
 const SURF_RIVER := 7
 const SURF_WILD := 10               # open country outside the outline
 
@@ -523,8 +526,8 @@ static func _rail(m: Dictionary, ar: Array, ins: PackedByteArray, W: int, rng: R
 	x = 3
 	while x < W - 3:
 		if not _in_area(ar, x - 2, 5) and not _in_area(ar, x + 2, 5) and ins[10 * W + x - 2] == 1 and ins[10 * W + x + 2] == 1:
-			_prop(m, t[rng.randi() % t.size()], Vector2(float(x) * T, rng.randf_range(5.6, 7.4) * T), Vector2(64, 40), rng.randf_range(0.85, 1.1))
-			x += 4
+			_prop(m, t[rng.randi() % t.size()], Vector2(float(x) * T, rng.randf_range(5.6, 7.4) * T), Vector2(128, 40), rng.randf_range(1.7, 2.2))
+			x += 7
 		else:
 			x += 1
 
@@ -557,7 +560,7 @@ static func _edge(m: Dictionary, form: Dictionary, ins: PackedByteArray, street:
 		if clear:
 			m["posts"] = m.get("posts", []) + [Vector2(t)]
 			var p := (Vector2(t) + Vector2(0.5, 0.5)) * T
-			_prop(m, post, p + Vector2(0, 1.0), Vector2(20, 16))
+			_prop(m, post, p + Vector2(0, 1.0), Vector2(36, 28), 1.25 if str(form.edge) == "dome" else 1.6)
 			m.lamps.append(p + Vector2(0, 8))
 
 ## Rects of tiles already built on, so nothing overlaps.
@@ -566,12 +569,12 @@ static func _mark(m: Dictionary, form: Dictionary, ar: Array, ins: PackedByteArr
 	if not form.has("mark"):
 		return
 	var model: String = form.mark[0]
-	var solid: Vector2 = form.mark[1]
+	var solid: Vector2 = (form.mark[1] as Vector2) * BIG
 	# south of the south street, off the middle: seen from far along it
-	var c := Vector2(float(ar[1].r.get_center().x) + (34.0 if str(form.shape) != "fort" else 0.0), float(SOUTH.y) + 9.0)
+	var c := Vector2(float(ar[1].r.get_center().x) + (34.0 if str(form.shape) != "fort" else 0.0), float(SOUTH.y) + 4.0 + solid.y / T * 0.5)
 	var s := Vector2i((solid / T).ceil()) + Vector2i(2, 2)
 	var r := Rect2i(Vector2i(c) - s / 2, s)
-	_prop(m, model, c * T, solid)
+	_prop(m, model, c * T, solid, BIG)
 	m.built.append(r)
 	m.landmark = c * T
 	for dx in [-0.6, 0.0, 0.6]:
@@ -596,56 +599,58 @@ static func _housing(m: Dictionary, form: Dictionary, ar: Array, ins: PackedByte
 	var look := str(form.look)
 	var lv: PackedByteArray = m.lv
 	m.houses = []
-	for y in range(BOUL.y, H - 4):
+	for y in range(BOUL.y, H - 5):
 		var x := 2
-		while x < W - 6:
-			var kind := 0                    # 1 tall, 2 low
-			if used[y * W + x] == 0 and _open(lv, used, W, x, y, 2):
-				var close := _street_near(ar, street, W, x, y, 6)
-				if _open(lv, used, W, x, y, 3):
-					kind = 2 if close else 1
-				elif close:
-					kind = 3
-			if kind == 0:
+		while x < W - 7:
+			if used[y * W + x] == 1 or not _open(lv, used, W, x, y, 3):
 				x += 1
 				continue
-			var d := 2 if kind == 3 else 3
+			# as tall as it can be without hiding the street or district behind it
+			var clear := _clear(ar, street, W, x, y)
+			var most := -1
+			while most < TALL.size() - 1 and TALL[most + 1] * 0.056 <= float(clear):
+				most += 1
+			var d := 4 if most >= 0 and _open(lv, used, W, x, y, 4) else 3
 			for yy in range(y, y + d):
-				for xx in range(x, x + 4):
+				for xx in range(x, x + HOUSE):
 					used[yy * W + xx] = 1
-			var c := Vector2(float(x) + 2.0, float(y) + float(d) * 0.5) * T
+			var c := Vector2(float(x) + HOUSE * 0.5, float(y) + float(d) * 0.5) * T
 			var v := rng.randi()
-			if kind < 3 and v % 13 == 5:         # a pocket garden between the houses
-				for q in [Vector2(-28, -10), Vector2(24, 4), Vector2(-4, 18)]:
-					_prop(m, "vx_cd_tree" if q.x > 0.0 else "vx_cd_tree_v2", c + q, Vector2(24, 20), rng.randf_range(0.85, 1.1))
+			if d == 3 and v % 9 == 5:            # a pocket garden between the houses
+				for q in [Vector2(-38, -10), Vector2(34, 4), Vector2(-4, 18)]:
+					_prop(m, "vx_cd_tree" if q.x > 0.0 else "vx_cd_tree_v2", c + q, Vector2(24, 20), rng.randf_range(0.95, 1.25))
 				_prop(m, "vx_cd_planter", c + Vector2(-2, -24), Vector2(72, 20))
 				m.lamps.append(c)
-				x += 4
+				x += HOUSE
 				continue
-			if kind == 1:
-				_prop(m, "vx_cb_block_" + look + ["", "_v2", "_v3", "_v4"][v % 4], c, Vector2(92, 64), 0.96)
+			if d == 4:
+				var k := most - (v / 7) % 3 if most > 1 else (v / 7) % (most + 1)
+				_prop(m, "vx_cb_block_" + look + ("_v%d" % (k + 1) if k > 0 else ""), c, Vector2(118, 92))
 			else:
-				_prop(m, "vx_cb_low_" + look + ["", "_v2"][v % 2], c, Vector2(92, 44), 0.98)
-			m.houses.append(Rect2i(x, y, 4, d))
-			if v % 3 == 0:
-				m.lamps.append(c + Vector2(0, float(d) * 0.5 * T + 6.0))
-			x += 4
+				_prop(m, "vx_cb_low_" + look + ["", "_v2"][v % 2], c, Vector2(118, 66))
+			m.houses.append(Rect2i(x, y, HOUSE, d))
+			if v % 2 == 0:
+				m.lamps.append(c + Vector2(0, float(d) * 0.5 * T + 8.0))
+			x += HOUSE
 
 static func _open(lv: PackedByteArray, used: PackedByteArray, W: int, x: int, y: int, d: int) -> bool:
 	var l := lv[y * W + x]
 	for yy in range(y, y + d):
-		for i in range(yy * W + x, yy * W + x + 4):
+		for i in range(yy * W + x, yy * W + x + HOUSE):
 			if used[i] == 1 or lv[i] != l:
 				return false
 	return true
 
-## Is there ground you walk on within n rows north of here?
-static func _street_near(ar: Array, street: PackedByteArray, W: int, x: int, y: int, n: int) -> bool:
-	for yy in range(maxi(0, y - n), y):
-		for xx in [x, x + 3]:
+## How many rows north of here before there is ground you walk on (12 at most).
+static func _clear(ar: Array, street: PackedByteArray, W: int, x: int, y: int) -> int:
+	for n in range(1, 13):
+		var yy := y - n
+		if yy < 0:
+			return 12
+		for xx in range(x, x + HOUSE):
 			if street[yy * W + xx] == 1 or _in_area(ar, xx, yy):
-				return true
-	return false
+				return n - 1
+	return 12
 
 ## Lamps, trees, benches, cables and people along the streets, rails on the
 ## bridges, cars down the south street.
