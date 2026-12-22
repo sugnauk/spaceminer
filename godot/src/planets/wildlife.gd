@@ -145,6 +145,9 @@ func step(dt: float):
 	shots = sc.bullets.size()
 	for b in sc.blasts:
 		threats.append([b.p, NOISE * 1.6])
+	var big = sc.get("giant")                          # parks have animals too, but no giants
+	if big != null and big.awake():                    # everything clears out for one
+		threats.append([big.beast.p, 640.0])
 	for a in beasts:
 		if sc.visible_at(a.p, KEEP) and (hunt == null or not hunt.step(a, minf(dt, 0.1))):
 			_step(a, minf(dt, 0.1))
