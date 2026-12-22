@@ -736,54 +736,55 @@ BELLY, BELLY2, TOOTH = "st_belly", "st_belly2", "st_tooth"
 
 
 def tiburon_helm(m, d):
-    # the skull: a wedge from broad cheeks to a pointed snout, reaching out over the mouth
-    w = np.interp(X, (-7, -4, 0, 3, 7, 12), (3.0, 5.4, 6.4, 6.4, 4.6, 0.9))
-    top = np.interp(X, (-7, -3, 2, 6, 12), (37.5, 41, 42.6, 41.8, 39))
-    low = np.interp(X, (-7, -2, 1, 2, 12), (29, 28, 28, 36, 37.2))
+    # From the real fish: a long cone of a snout, lifted in the bite; the mouth a U slung well back under it, its
+    # corner below the eye; the lower jaw short and dropped at a slant, so the gape is a wedge; small teeth, close set.
+    w = np.interp(X, (-7, -4, 0, 3, 7, 13), (3.0, 5.4, 6.4, 6.2, 4.4, 0.8))
+    top = np.interp(X, (-7, -3, 2, 7, 13), (37.5, 41, 43, 43, 41.8))
+    roof = np.interp(X, (-1.4, 7), (32, 36.6))                     # the line of the upper teeth
+    floor = np.interp(X, (-1.4, 6.4), (31.4, 27.6))                 # and of the lower
+    arch = 6.2 * np.sqrt(np.clip(1 - (np.clip(X + 1, 0, 9) / 8.4) ** 2.6, 0, 1))       # half the U, upper jaw
+    arch2 = 5.8 * np.sqrt(np.clip(1 - (np.clip(X + 1, 0, 9) / 7.8) ** 2.4, 0, 1))      # and lower
     r = np.clip(AY / w, 0, 2) ** 2.2
-    head = (X > -7) & (X < 12) & (r < 1) & (Z < top - r * 3.0) & (Z > low)
+    under = np.interp(X, (-1.4, 5, 8, 13), (34, 37.6, 38.6, 40.2))    # the belly of the snout
+    skull = (X > -7) & (X < 13) & (r < 1) & (Z < top - r * 3.0)
+    head = skull & np.where(X < -1.4, Z > np.interp(X, (-7, -3), (29, 28)), Z > under)
     put(m, head, SLATE)
+    gum = (X > -1.4) & (X < 7.4) & (AY < arch) & (Z > roof) & (Z <= under + 0.5)      # the upper jaw, pushed out below it
+    put(m, gum, BELLY)
     skin = head & ~(np.roll(head, 1, 2) & np.roll(head, -1, 2))
     put(m, skin & (AY < 1.2) & (Z > 38), INK)                      # a dark stripe along the crown
-    put(m, head & (Z < 38.4 + (np.floor(X) % 2) * 0.6) & (X > 2), BELLY)      # a white upper lip, a ragged edge to the dark
-    # the lower jaw, a shorter wedge, dropped open
-    jw = np.interp(X, (-3, 1, 5, 9), (6.4, 6.4, 4.8, 1.8))
-    jaw = (X > -3) & (X < 9) & (AY < jw) & (Z > 26) & (Z < 29)
-    put(m, jaw & ~((X > 0) & (X < 7.6) & (AY < jw - 1.5) & (Z > 27.6)), BELLY)
-    put(m, jaw & (Z < 27), BELLY2)
-    put(m, jaw & (Z > 27.6) & (X > 0) & (AY < jw - 1.4), "st_wine")
-    put(m, (X > -2) & (X < 3) & (AY < 4.6) & (Z > 28) & (Z < 36.6), INK2)       # the wearer, deep in the throat
+    pale = np.interp(X, (-7, -2, 4, 13), (32, 34.4, 38.4, 41))
+    put(m, head & (Z < pale), BELLY)                              # dark above, white below, one clean line
+    jaw = (X > -3) & (X < 6.8) & (AY < arch2) & (Z < floor) & (Z > np.interp(X, (-3, 6.8), (27, 25.4)))
+    put(m, jaw, BELLY)
+    put(m, jaw & (Z < np.interp(X, (-3, 6.8), (28, 26.2))), BELLY2)
+    gape = (X > -1.4) & (Z > floor - 1) & (Z < roof + 1)
+    put(m, gape & (AY < arch2 - 1.2) & (Z < floor) & jaw, "st_wine")                 # tongue
+    put(m, gape & (X < 1) & (AY < 5.2) & (Z > floor) & (Z < roof), "st_wine")         # the corners
+    put(m, (X > -2) & (X < 2) & (AY < 4) & (Z > 28) & (Z < 36), INK2)               # the wearer, deep in the throat
+    for sg in (1, -1):
+        put(m, (X > 1) & (X < 3) & (Y * sg > 1) & (Y * sg < 3) & (np.floor(Z) == 32), "neon_red")
+    # gums, and a close row of small teeth on each: one voxel points, a gap between
+    for jawm, line, up in ((AY < arch, roof, -1), (AY < arch2, floor, 1)):
+        plan = jawm & (X > -1.4) & (X < 7.4)
+        rim = plan & ~(np.roll(plan, 1, 1) & np.roll(plan, -1, 1) & np.roll(plan, -1, 0))
+        off = (Z - line) * up
+        put(m, rim & (off < 0) & (off > -1.01), "st_wine")
+        along = np.where(X > (4 if up > 0 else 5), np.floor(Y) % 2 == 0, np.floor(X) % 2 == 0)
+        long = (X > 4) & (AY < 3) & (up > 0)                      # the front few of the lower jaw stand taller
+        put(m, rim & along & (off >= 0) & (off < np.where(long, 2, 1)), TOOTH)
     for sg in (1, -1):
         side = head & ~np.roll(head, -sg, 1) & (Y * sg > 1.5)      # what the flank shows
-        put(m, side & (X < 3) & (Z < 32.6 + (np.floor(X) % 3) * 0.9 - (X + 7) * 0.1), BELLY)      # pale throat, a ragged edge to the dark
-        put(m, (X > 1) & (X < 3) & (Y * sg > 4.4) & (Y * sg < 5.4) & (Z > 29) & (Z < 36.4), "st_wine")
-        # the corner of the mouth, drawn back and down the cheek the way a shark's is
-        for i in range(4):
-            slot = side & (np.floor(X) == 1 - i) & (Z > 33 - i) & (Z < 35.4 - i * 1.4)
-            put(m, slot, "st_wine")
-        # eyes: round, black and dead with a red glint, scowling under a heavy brow
-        out = (Y * sg > 2.5) & head
-        put(m, out & (np.abs(X - 5) < 2.1) & (Z > 38) & (Z < 41.4), INK2)
-        put(m, out & (np.floor(X) == 5) & (np.floor(Z) == 39), "neon_red")
-        brow = (X > 3) & (X < 9) & (np.abs(Z - 41.8 + (X - 3) * 0.5) < 0.6) & (Y * sg < w - 0.4) & (Y * sg > 2)
-        put(m, brow, INK)
+        for i in range(2):                                        # the crease at the corner of the mouth
+            put(m, side & (np.floor(X) == -2 - i) & (np.floor(Z) == 31 - i), "st_wine")
+        out = (Y * sg > 2.5) & head                               # eyes: big, round, black, over the corner of the mouth
+        eye = np.hypot(X - 3.5, Z - 39.6)
+        put(m, out & (eye < 1.8), INK2)
+        put(m, out & (np.floor(X) == 4) & (np.floor(Z) == 39), "neon_red")
+        put(m, (X > 1) & (X < 7) & (np.abs(Z - 42.2 + (X - 2) * 0.34) < 0.6) & (Y * sg < w - 0.4) & (Y * sg > 2), INK)      # a scowl of a brow
         for x0 in (-6, -4):                                       # gill slits, long, down the neck
-            put(m, side & (np.floor(X) == x0) & (Z > 29.6) & (Z < 36), "st_wine")
-        put(m, side & (np.floor(X) == 10) & (Z > 38), INK2)         # nostrils
-    for x0 in (8, 10):                                            # the snout wrinkled up in a snarl
-        put(m, skin & (np.floor(X + AY * 0.5) == x0) & (Z > 38.6), INK)
-    # teeth: long and uneven, big fangs and small, one knocked out
-    for up, z0, spots in ((-1, 36, ((3, 5, 3), (5, 4, 3), (7, 2, 3), (9, 0, 2))), (1, 28, ((3, 5, 2), (5, 4, 3), (7, 2, 2)))):
-        for (i, j, n) in spots:
-            for sg in (1, -1):
-                if (i, up, sg) == (7, 1, 1):
-                    continue                                      # one knocked out
-                yy, zz = np.floor(Y * sg), (Z - z0) * up
-                on = np.floor(X) == i
-                put(m, on & ((yy == j) | (yy == j - 1)) & (zz > 0) & (zz < 1), TOOTH)      # a broad root, one point
-                put(m, on & (yy == j) & (zz > 0) & (zz < n), TOOTH)
-    for sg in (1, -1):                                            # the visor's own eyes
-        put(m, (X > 2) & (X < 4) & (Y * sg > 1) & (Y * sg < 3) & (Z > 31) & (Z < 32), "neon_red")
+            put(m, side & (np.floor(X) == x0) & (Z > 29.6) & (Z < 36.6), "st_wine")
+        put(m, side & (np.floor(X) == 10) & (Z > 40.6), INK2)         # nostrils
     fin = (AY < 1) & (Z > 40) & (Z < 49) & (X < 1.6 - (Z - 41) * 0.62) & (X > -5.6 - np.clip(Z - 44, 0, 9) * 0.45 + np.clip(43 - Z, 0, 9) * 0.5)      # the fin, raked back
     fin &= ~((X < -4.6) & (np.floor(Z) == 44)) & ~((X < -5.6) & (np.floor(Z) == 46))                # with bites out of it
     put(m, fin, SLATE)
