@@ -33,7 +33,7 @@ func test_houses():
 			var w: Dictionary = GunData.WEAPONS[k]
 			ok(str(w.get("house", "")) == h and not w.get("rare", false) and float(w.price) > 0.0, "%s knows its house and has a price" % k)
 			ok(GunTricks.TRICKS.has(str(w.get("trick", ""))), "%s has an ability" % k)
-	for h in ["kessler", "atlas", "rust", "vharr", "gilded", "umbra"]:
+	for h in GunData.HOUSES:
 		var guns: Array = GunData.HOUSES[h].guns
 		ok(guns.size() == 5, "%s sells five guns" % h)
 		ok(guns.any(func(k): return str(GunData.WEAPONS[k].cls) == "side"), "%s has a sidearm" % h)
@@ -85,10 +85,10 @@ func test_gun_art():
 			missing.append("picture of " + k)
 		if not g.audio.streams.has(str(w.sfx)):
 			missing.append(str(w.sfx))
-	for n in ["rivet", "spine", "ember", "saw", "glob", "glob_red", "quarrel", "siege", "sign_mark", "sign_hex", "grub_0", "grub_1", "acid_0", "acid_1", "acid_2"]:
+	for n in ["rivet", "spine", "ember", "saw", "glob", "glob_red", "quarrel", "siege", "sign_mark", "sign_hex", "grub_0", "grub_1", "acid_0", "acid_1", "acid_2", "rocket", "stake", "charge", "ice", "rime"]:
 		if not ResourceLoader.exists("res://assets/voxel/vx_act_%s.png" % n):
 			missing.append(n)
-	for n in ["lucky", "catch", "clang", "mark", "nail", "pop", "gulp", "fade", "curse"]:
+	for n in ["lucky", "catch", "clang", "mark", "nail", "pop", "gulp", "fade", "curse", "wind", "ice"]:
 		if not g.audio.streams.has("gun_" + n):
 			missing.append("gun_" + n)
 	ok(missing.is_empty(), "every gun has its models, picture and sound %s" % str(missing.slice(0, 6)))
@@ -116,6 +116,7 @@ func _with(key: String, far := 90.0, hp := 1.0e5) -> Dictionary:
 	room.tricks.pools.clear()
 	room.tricks.bolts.clear()
 	room.tricks.wounds.clear()
+	room.tricks.sticky.clear()
 	room.tricks.fade = 0.0
 	room.tricks.push = Vector2.ZERO
 	room.player.p = _spot
@@ -355,12 +356,108 @@ func test_abilities():
 	ok(_shot(e) > d0 * 1.8, "stand still and the Longshot hits twice as hard")
 	e = _with("lmg")
 	_run(1.0)
-	ok(tr.dug() and tr.guard() < 1.0, "stand still with the Mauler and you are dug in")
+	ok(tr.dug() and tr.guard(_spot + _dir) < 1.0, "stand still with the Mauler and you are dug in")
 	e = _with("machpistol", 60.0)
 	_shot(e)
 	ok(int(room.player.ammo) == int(room.stats().mag), "three hits from the Wasp make the burst free")
+	# WarTech
+	e = _with("knuckle", 60.0)
+	room.fire()
+	_run(0.15)
+	ok(float(e.get("stagger", 0.0)) > 0.0, "the Knuckle staggers up close")
+	e = _with("warhound")
+	d0 = _shot(e)
+	for i in range(6):
+		_shot(e)
+	ok(_shot(e) > d0 * 1.5, "the Warhound's eighth round explodes")
+	e = _with("ironclad")
+	room.player.aim = true
+	ok(tr.guard(_spot + _dir * 100.0) < 0.5 and tr.guard(_spot - _dir * 100.0) == 1.0, "the Ironclad's plate stops shots from the front only")
+	room.player.aim = false
+	ok(tr.guard(_spot + _dir * 100.0) == 1.0, "and only while you aim")
+	e = _with("cerberus", 150.0)
+	room.fire()
+	ok(room.bullets.size() == 3 and absf(angle_difference((room.bullets[0].v as Vector2).angle(), (room.bullets[2].v as Vector2).angle())) > 0.8, "the Cerberus sends three rockets, fanned out")
+	for b in room.bullets:
+		b.to = e.p
+		b.life = 150.0 / 380.0 * 1.1
+		b.life0 = b.life
+	_run(1.2)
+	ok(float(e.hp) < 1.0e5 - 60.0, "and they come back together on the crosshair")
+	# Optimus
+	e = _with("arcwelder", 70.0)
+	h0 = float(e.hp)
+	_run(0.4, true)
+	var early := h0 - float(e.hp)
+	_run(1.2, true)
+	h0 = float(e.hp)
+	_run(0.4, true)
+	ok(early > 0.0 and h0 - float(e.hp) > early * 1.6, "the Arc Welder does more the longer it burns")
+	e = _with("piledriver", 60.0)
+	e.role = "heavy"
+	e.face = (-_dir).angle()
+	_run(0.4, true)
+	ok(int(room.player.ammo) == 6, "the Pile Driver has to be loaded first")
+	_run(0.6, true)
+	ok(int(room.player.ammo) == 5 and float(e.hp) < 1.0e5 - 80.0 and not room.shielded(e, room.player.p), "then it smashes shields aside")
+	e = _with("sapper", 100.0)
+	_shot(e)
+	_run(0.5)
+	ok(tr.sticky.size() == 1 and float(e.hp) > 1.0e5 - 20.0, "the Sapper's charge sticks and waits")
+	room.reload()
+	ok(tr.sticky.is_empty() and float(e.hp) < 1.0e5 - 20.0, "until you reload")
+	# Helix
+	e = _with("volt")
+	for i in range(9):
+		_shot(e)
+	ok(float(e.get("shocked", 0.0)) <= 0.0, "nine hits from the Volt don't stun")
+	_shot(e)
+	ok(float(e.get("shocked", 0.0)) > 0.0, "the tenth does")
+	e = _with("echo")
+	_shot(e)
+	h0 = float(e.hp)
+	_run(0.6)
+	ok(float(e.hp) < h0, "the Echo's hit lands again")
+	e = _with("frostline", 70.0)
+	_run(0.35, true)
+	ok(tr.pace(e) < 0.95 and not tr.frozen(e), "the Frostline slows them")
+	_run(1.0, true)
+	ok(tr.frozen(e), "then freezes them")
+	_run(3.0)
+	ok(not tr.frozen(e), "and they thaw")
+	e = _with("prism", 60.0)
+	e2 = _foe(120.0, 1.0e5, 21.0)
+	var e3 := _foe(120.0, 1.0e5, -21.0)
+	_shot(e)
+	ok(float(e.hp) < 1.0e5 and float(e2.hp) < 1.0e5 and float(e3.hp) < 1.0e5, "the Prism's beam splits behind the first body")
+	e = _with("coilstorm", 60.0)
+	e2 = _foe(80.0, 1.0e5, 40.0)
+	_shot(e)
+	ok(float(e2.hp) < 1.0e5, "the Coilstorm's arc jumps to the next one")
+	# Corvane
+	e = _with("magistrate")
+	d0 = _shot(e)
+	room.player.aim = true
+	tr.aimed = 0.1
+	ok(_shot(e) > d0 * 1.8, "aim and fire at once, and the Magistrate hits twice as hard")
+	tr.aimed = 2.0
+	ok(_shot(e) < d0 * 1.2, "wait, and it doesn't")
+	e = _with("verdict", 60.0)
+	d0 = _shot(e)
+	var one: float = float(room.stats().dmg)
+	ok(d0 > one * 3.6, "two hits and the Verdict's third doubles (%.1f of %.1f)" % [d0, one])
+	e = _with("gavel", 60.0)
+	e.role = "heavy"
+	e.face = (-_dir).angle()
+	_shot(e)
+	ok(not room.shielded(e, room.player.p), "the Gavel knocks a shield aside")
+	e = _with("nightjar")
+	d0 = _shot(e)
+	e = _with("nightjar")
+	e.state = "patrol"
+	ok(_shot(e) > d0 * 2.5, "the Nightjar hits three times as hard on the unaware")
 	# drawing them all runs clean
-	for k in ["spitter", "dragonmouth", "flywheel", "harrow", "hex", "brood", "gazer", "goliath", "cinderjaw"]:
+	for k in ["spitter", "dragonmouth", "flywheel", "harrow", "hex", "brood", "gazer", "goliath", "cinderjaw", "cerberus", "sapper", "frostline", "coilstorm", "piledriver", "arcwelder"]:
 		e = _with(k, 90.0)
 		room.fire()
 		_run(0.12)

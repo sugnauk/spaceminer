@@ -32,7 +32,11 @@ const TRICKS := {
 	"streak": "Hits in a row do more", "distance": "Stronger from far away", "embers": "Burns the floor", "quiet": "Unseen shots stay secret",
 	"fade": "Kills hide you", "hex": "Death hurts the others", "pin": "Pins them in place", "phase": "Shoots through cover",
 	"triple": "Three hits, free burst", "skip": "Skips off walls", "still": "Stand still to double it", "dig": "Stand still to dig in",
-	"drag": "Drags people in", "ping": "Bounces hit harder", "reload2": "Kills load two shells"}
+	"drag": "Drags people in", "ping": "Bounces hit harder", "reload2": "Kills load two shells",
+	"stagger": "Staggers up close", "eighth": "Every eighth round explodes", "plate": "Aim to raise the shield", "pack": "Rockets close on your aim",
+	"melt": "Does more the longer it burns", "ram": "Hold to charge, smashes shields", "sticky": "Reload to set them off",
+	"tenth": "The tenth hit stuns", "echo": "Every hit lands twice", "freeze": "Slows, then freezes", "split": "Splits in three", "chain": "Jumps between people",
+	"duel": "Aim and fire at once for x2", "third": "Two hits double the third", "order": "Knocks shields aside", "ambush": "Hits the unaware x3"}
 
 const STREAK_T := 0.9            # s between hits before a run of them is lost
 const FAN_T := 0.28              # s of held fire before the hammer is fanned
@@ -65,8 +69,26 @@ const SEEK := 0.55               # how far off your aim it still picks someone
 const CATCH := 18.0              # you take a blade or a bolt back this close
 const BOLT_T := 45.0
 const TICK := 0.25
+const CLOSE := 110.0             # "up close"
+const PLATE_CUT := 0.25          # what still gets round the raised plate
+const PLATE_ARC := 1.0
+const RAM_T := 0.65              # s to load the ram
+const MELT_K := 2.0              # what a beam gains at its hottest
+const STICKY_T := 9.0            # a charge goes off by itself after this
+const STICKIES := 8
+const CHARGE_N := 10
+const CHARGE_T := 4.0
+const ECHO_T := 0.5
+const ECHO_K := 0.55
+const FROST := 0.075             # a hit's worth of cold; 1 freezes
+const FROZEN_T := 2.2
+const CHAIN_R := 95.0
+const CHAIN_N := 3
+const CHAIN_K := 0.6
+const DUEL_T := 0.5
+const RAY_T := 0.11              # s a beam is drawn after its last round
 ## Shots drawn here; the rest are acts.gd draw_shots().
-const OWN := ["flame", "saw", "quarrel", "grub", "glob", "spine", "rivet", "ember", "shell", "grenade"]
+const OWN := ["flame", "saw", "quarrel", "grub", "glob", "spine", "rivet", "ember", "shell", "grenade", "rocket", "charge", "stake", "ray"]
 
 var s                            # the scene
 var g
@@ -85,12 +107,19 @@ var fed := 0.0                   # 0..1, how well fed it is
 var fade := 0.0
 var fade_t := -9.0
 var push := Vector2.ZERO         # the gun moving you
+var pack := 0                    # which of three rockets is next
 var stab_cd := 0.0
 var grow := 0.0
 var tick := 0.0
 var pools: Array = []            # {kind, p, t, dps, a}
 var bolts: Array = []            # crossbow bolts lying about: {p, a, t}
 var wounds: Array = []           # spikes about to burst: {e, t, dmg}
+var sticky: Array = []           # charges stuck to things: {p, e, t, dmg, r}
+var extra: Array = []            # rounds made in flight, added after the loop over them
+var arcs: Array = []             # lightning between people: {a, b, t}
+var ray := {}                    # the beam from the gun in your hands: {b, t, kind}
+var aimed := 0.0                 # s you have been aiming
+var fired := 0                   # rounds since the last one that explodes
 
 func _init(scene):
 	s = scene
@@ -120,6 +149,8 @@ func swapped():
 	chamber = 0
 	grow = 0.0
 	landed_n = 0
+	fired = 0
+	ray = {}
 
 func pull(gs: Dictionary) -> bool:
 	var now := float(s.t)
@@ -129,7 +160,30 @@ func pull(gs: Dictionary) -> bool:
 	held = now - since
 	if trick(gs) == "all" and shots > 0:
 		return shots == 1 and held >= KINGS_T
+	if trick(gs) == "ram":
+		if int(s.player.ammo) <= 0:
+			return true
+		if held <= 0.0 and float(s.player.cool) <= 0.0:
+			sound("gun_wind", -8.0)
+		if held < RAM_T:
+			return false
+		since = now                       # and load it again
 	return true
+
+## You asked for a reload: charges out there go off.
+func reload():
+	if sticky.is_empty():
+		return
+	var all := sticky
+	sticky = []
+	for c in all:
+		_blow(c)
+
+func _blow(c: Dictionary):
+	s.explode(_at(c), true, float(c.r), float(c.dmg))
+
+func _at(c: Dictionary) -> Vector2:
+	return (c.e.p as Vector2) + (c.p as Vector2) if c.e != null else c.p
 
 func rate(gs: Dictionary, r: float) -> float:
 	match trick(gs):
@@ -191,6 +245,21 @@ func ready(gs: Dictionary):
 		"dig":
 			if dug():
 				gs.spread = float(gs.spread) * 0.35
+		"eighth":
+			fired += 1
+			if fired % 8 == 0:
+				gs.boom = 42.0
+				gs.flash = float(gs.flash) * 1.6
+				gs.shake = float(gs.shake) * 2.2
+				gs.sfx = "gun_thump"
+		"duel":
+			if s.player.aim and aimed <= DUEL_T:
+				_strong(gs, 1.0 + pw)
+				aimed = DUEL_T + 1.0
+		"ambush":
+			for e in s.enemies:
+				if not e.dead and str(e.state) == "patrol":
+					e.calm_t = float(s.t)
 
 func _strong(gs: Dictionary, k: float):
 	gs.dmg = float(gs.dmg) * k
@@ -214,6 +283,20 @@ func arm(b: Dictionary, gs: Dictionary):
 			b.life0 = b.life
 		"skip":
 			b.bounce = 2
+		"eighth":
+			if gs.has("boom"):
+				b.boom = float(gs.boom)
+				b.col = Color("#ff6a2a")
+		"third":
+			b.n = int(gs.get("burst_n", 3)) - 1 - int(s.player.get("burst_left", 0))
+		"pack":
+			# out to the sides, then in on the crosshair
+			var n := pack % 3 - 1
+			pack += 1
+			b.to = (b.p as Vector2) + (b.v as Vector2) * float(b.life)
+			b.v = (b.v as Vector2).rotated(n * 0.62)
+			b.life = float(b.life) * (1.0 + 0.06 * absi(n))
+			b.life0 = b.life
 
 func after(gs: Dictionary):
 	shots += 1
@@ -234,6 +317,13 @@ func steer(b: Dictionary, dt: float):
 			if e != null:
 				var v: Vector2 = b.v
 				b.v = v.rotated(clampf(angle_difference(v.angle(), ((e.p as Vector2) - (b.p as Vector2)).angle()), -float(TURN[b.trick]) * dt, float(TURN[b.trick]) * dt))
+		"pack":
+			var d: Vector2 = (b.to as Vector2) - (b.p as Vector2)
+			var v: Vector2 = b.v
+			if float(b.life) < float(b.life0) * 0.72:
+				b.v = v.rotated(clampf(angle_difference(v.angle(), d.angle()), -7.0 * dt, 7.0 * dt))
+			if d.length() < v.length() * dt * 1.5:
+				b.life = 0.0
 		"saw":
 			if not bool(b.home) and float(b.life) < float(b.life0) * 0.45:
 				b.home = true
@@ -355,10 +445,103 @@ func hit(b: Dictionary, e: Dictionary) -> float:
 					sound("gun_lucky", -14.0)
 		"rail":
 			_sparkle(e.p, b.col)
+		"stagger":
+			if (b.o as Vector2).distance_to(e.p) < CLOSE:
+				e.stagger = maxf(float(e.get("stagger", 0.0)), 0.55 * pw * (0.5 if e.boss else 1.0))
+		"melt":
+			if streak_on == null or not is_same(streak_on, e):
+				streak = 0
+				streak_on = e
+			k *= 1.0 + MELT_K * pw * _run(30.0)
+			streak += 1
+		"ram", "order":
+			e.shield_down = maxf(float(e.get("shield_down", 0.0)), float(s.SHIELD_DOWN))
+			sound("gun_nail", -5.0, 0.8)
+		"sticky":
+			_stick(b, e)
+			k = 0.08
+		"tenth":
+			e.volts = int(e.get("volts", 0)) + 1
+			e.volts_t = CHARGE_T
+			if int(e.volts) >= CHARGE_N:
+				e.volts = 0
+				e.shocked = maxf(float(e.get("shocked", 0.0)), 1.6 * pw * (0.4 if e.boss else 1.0))
+				sound("gun_mark", -6.0, 1.3)
+		"echo":
+			wounds.append({"e": e, "t": ECHO_T, "vol": int(b.vol), "dmg": float(b.dmg) * ECHO_K * pw, "echo": true})
+		"freeze":
+			e.cold = minf(1.0, float(e.get("cold", 0.0)) + FROST * pw * (0.4 if e.boss else 1.0))
+			if float(e.cold) >= 1.0 and float(e.get("frozen", 0.0)) <= 0.0:
+				e.cold = 0.0
+				e.frozen = FROZEN_T * (0.4 if e.boss else 1.0)
+				sound("gun_ice", -6.0)
+		"split":
+			if not b.has("shard"):
+				_split(b, e)
+		"chain":
+			_chain(b, e)
+		"third":
+			if int(b.vol) == volley:
+				if int(b.n) == 2 and landed_n >= 2:
+					k *= 1.0 + pw
+					sound("gun_lucky", -12.0, 0.8)
+				landed_n += 1
+		"ambush":
+			if now - float(e.get("calm_t", -99.0)) < 1.0:
+				e.calm_t = -99.0
+				k *= 1.0 + 2.0 * pw
+				sound("gun_lucky", -12.0, 0.7)
+	if str(b.get("shot", "")) == "ray":
+		b.met = true
+		ray = {"b": e.p, "t": now, "kind": str(b.trick)}
 	streak_t = now
 	if b.get("strong", false):
 		_sparkle(e.p, b.col)
 	return k
+
+## Leave a charge on someone, or on the wall it met.
+func _stick(b: Dictionary, e = null):
+	b.stuck = true
+	sticky.append({"p": (Vector2(b.p) - (e.p as Vector2)).limit_length(7.0) if e != null else b.p, "e": e, "t": 0.0,
+		"dmg": float(b.dmg) * float(b.pw), "r": float(gun().get("blast", 58.0)), "a": rng.randf() * TAU})
+	sound("gun_catch", -12.0, 0.8)
+	if sticky.size() > STICKIES:
+		_blow(sticky.pop_front())
+
+func _split(b: Dictionary, e: Dictionary):
+	for i in [-1, 0, 1]:
+		var c := b.duplicate()
+		c.shard = true
+		c.v = (b.v as Vector2).rotated(i * 0.34)
+		c.p = (e.p as Vector2) + (c.v as Vector2).normalized() * 6.0
+		c.o = c.p
+		c.dmg = float(b.dmg) * 0.6
+		c.life = 0.12
+		c.life0 = 0.12
+		c.hits = range(s.enemies.size()).filter(func(k): return is_same(s.enemies[k], e))
+		c.pierce = 0
+		extra.append(c)
+
+## The arc goes on to whoever stands near.
+func _chain(b: Dictionary, e: Dictionary):
+	var from: Dictionary = e
+	var done: Array = [e]
+	var dmg := float(b.dmg) * float(b.pw)
+	for i in range(CHAIN_N):
+		var next = null
+		var bd := CHAIN_R
+		for o in s.enemies:
+			var d: float = (o.p as Vector2).distance_to(from.p)
+			if not o.dead and not o.get("surrendered", false) and d < bd and not done.any(func(q): return is_same(q, o)) and s.los(from.p, o.p):
+				bd = d
+				next = o
+		if next == null:
+			return
+		dmg *= CHAIN_K
+		arcs.append({"a": from.p, "b": next.p, "t": 0.0})
+		done.append(next)
+		s.hurt_enemy(next, dmg, from.p, true, false)
+		from = next
 
 func light(e: Dictionary, dps: float):
 	if e.get("surrendered", false):
@@ -382,7 +565,14 @@ func landed(b: Dictionary):
 	if b.get("caught", false) or b.has("done"):
 		return
 	b.done = true
+	if str(b.get("shot", "")) == "ray" and not b.has("met"):
+		ray = {"b": b.p, "t": float(s.t), "kind": str(b.trick)}
+	if b.has("boom"):
+		s.explode(b.p, true, float(b.boom), float(b.dmg) * 1.4)
 	match str(b.get("trick", "")):
+		"sticky":
+			if not b.get("stuck", false):
+				_stick(b)
 		"acid":
 			pool("acid", b.p, float(b.dmg) * float(POOL.acid.k) * float(b.pw))
 		"embers":
@@ -463,7 +653,10 @@ func _curse(e: Dictionary):
 func pace(e: Dictionary) -> float:
 	if float(e.get("pinned", 0.0)) > 0.0:
 		return 0.0
-	return SLOW_K if float(e.get("slowed", 0.0)) > 0.0 else 1.0
+	return (SLOW_K if float(e.get("slowed", 0.0)) > 0.0 else 1.0) * (1.0 - 0.65 * float(e.get("cold", 0.0)))
+
+func frozen(e: Dictionary) -> bool:
+	return float(e.get("frozen", 0.0)) > 0.0
 
 ## Has a kill hidden you?
 func hidden() -> bool:
@@ -481,9 +674,16 @@ func noise(gs: Dictionary) -> float:
 func dug() -> bool:
 	return stood >= DIG_T
 
-## What is left of damage to you.
-func guard() -> float:
-	return DIG_CUT if dug() and str(s.g.personal.WEAPONS.get(str(s.g.personal.gun().get("key", "")), {}).get("trick", "")) == "dig" else 1.0
+## Is the plate up?
+func shielded() -> bool:
+	return bool(s.player.aim) and trick(s.g.personal.WEAPONS.get(str(s.g.personal.gun().get("key", "")), {})) == "plate"
+
+## What is left of damage to you from there.
+func guard(from: Vector2) -> float:
+	if shielded() and absf(angle_difference((s.aim as Vector2).angle(), (from - (s.player.p as Vector2)).angle())) < PLATE_ARC:
+		sound("gun_clang", -9.0)
+		return PLATE_CUT
+	return DIG_CUT if dug() and trick(s.g.personal.WEAPONS.get(str(s.g.personal.gun().get("key", "")), {})) == "dig" else 1.0
 
 # ------------------------------------------------------------- every frame
 
@@ -491,9 +691,13 @@ func step(dt: float):
 	g = s.g
 	var gs := gun()
 	var pl: Dictionary = s.player
+	if not extra.is_empty():
+		s.bullets.append_array(extra)
+		extra = []
 	fade = maxf(0.0, fade - dt)
 	stab_cd = maxf(0.0, stab_cd - dt)
 	fed = maxf(0.0, fed - dt / FEED_T)
+	aimed = aimed + dt if pl.aim else 0.0
 	stood = 0.0 if pl.moving or float(pl.roll) > 0.0 else stood + dt
 	if push.length() > 4.0 and not s.dead:
 		pl.p = s.move(pl.p, push * dt, 7.0)
@@ -510,7 +714,12 @@ func step(dt: float):
 	for w in wounds:
 		w.t = float(w.t) - dt
 		if float(w.t) <= 0.0 and not w.e.dead:
-			_pop(w.e, float(w.dmg))
+			if w.has("echo"):
+				_sparkle(w.e.p, Color("#7ff3ff"))
+				if not w.e.get("surrendered", false):
+					s.hurt_enemy(w.e, float(w.dmg), w.e.p, true, true)
+			else:
+				_pop(w.e, float(w.dmg))
 	wounds = wounds.filter(func(w): return float(w.t) > 0.0 and not w.e.dead)
 	for b in bolts:
 		b.t = float(b.t) + dt
@@ -518,6 +727,17 @@ func step(dt: float):
 			b.t = BOLT_T
 			_bolt_back()
 	bolts = bolts.filter(func(b): return float(b.t) < BOLT_T)
+	for c in sticky:
+		c.t = float(c.t) + dt
+		if c.e != null and c.e.dead:
+			c.p = _at(c)                      # it drops with them
+			c.e = null
+		if float(c.t) >= STICKY_T:
+			_blow(c)
+	sticky = sticky.filter(func(c): return float(c.t) < STICKY_T)
+	for a in arcs:
+		a.t = float(a.t) + dt
+	arcs = arcs.filter(func(a): return float(a.t) < RAY_T)
 	for q in pools:
 		q.t = float(q.t) + dt
 	pools = pools.filter(func(q): return float(q.t) < float(POOL[q.kind].t))
@@ -539,11 +759,15 @@ func _bolt_back():
 
 ## What the tricks left on someone.
 func _ails(e: Dictionary, dt: float, due: bool):
-	for k in ["marked", "slowed", "pinned", "hexed", "burn", "needle_t"]:
+	for k in ["marked", "slowed", "pinned", "hexed", "burn", "needle_t", "frozen", "volts_t"]:
 		if e.has(k) and float(e[k]) > 0.0:
 			e[k] = float(e[k]) - dt
 	if float(e.get("needle_t", 0.0)) <= 0.0 and int(e.get("needles", 0)) > 0:
 		e.needles = 0
+	if float(e.get("volts_t", 0.0)) <= 0.0 and int(e.get("volts", 0)) > 0:
+		e.volts = 0
+	if float(e.get("cold", 0.0)) > 0.0:
+		e.cold = maxf(0.0, float(e.cold) - dt * 0.22)
 	if float(e.get("tug_t", 0.0)) > 0.0:
 		e.tug_t = float(e.tug_t) - dt
 		if not s.flies(e):
@@ -591,12 +815,45 @@ func draw(v):
 	for b in bolts:
 		if s.visible_at(b.p, 20.0):
 			v.put("vx_act_quarrel", b.p, float(b.a), 1.0, Color(0, 0, 0, 1), s.ground_lift(b.p) + 1.0, (b.p as Vector2).y)
+	for c in sticky:
+		var p := _at(c)
+		var lit: bool = fmod(float(c.t), 0.5) < 0.25
+		v.put("vx_act_charge", p, float(c.a), 0.8, Color(0, 0, 0, 1), s.ground_lift(p) + (14.0 if c.e != null else 5.0), p.y + 7.0)
+		v.add_light(p, s.ground_lift(p) + 14.0, 30.0, Color(1.0, 0.3, 0.15), 1.1 if lit else 0.2)
+	_draw_ray(v)
 	for e in s.enemies:
 		if not e.dead and s.visible_at(e.p, 30.0):
 			_draw_ails(v, e)
 	for b in s.bullets:
 		if b.has("shot") and OWN.has(str(b.shot)) and s.visible_at(b.p, 30.0):
 			_draw_shot(v, b)
+
+## The beam guns: one line from the muzzle to whatever it is on.
+func _draw_ray(v):
+	for a in arcs:
+		_bolt(v, a.a, a.b, 0.55)
+	if ray.is_empty() or float(s.t) - float(ray.t) > RAY_T or s.dead:
+		return
+	var a: Vector2 = (s.player.p as Vector2) + (s.aim as Vector2) * 21.0
+	var b: Vector2 = ray.b
+	var z: float = s.ground_lift(a) + float(s.GUN_H) - 4.0
+	match str(ray.kind):
+		"chain":
+			_bolt(v, a, b, 0.8)
+			_bolt(v, a, b, 0.45)
+		"freeze":
+			Energy.beam(v, a, b, v.energy(Color("#7fc4ff"), 0.1), float(s.t), 3.4, z, "beam", b.y + 8.0)
+			v.add_light(b, z, 60.0, Color(0.6, 0.85, 1.0), 1.2)
+		_:
+			Energy.beam(v, a, b, v.energy(Color("#3fb0ff"), 0.05), float(s.t), 1.9, z, "beam", b.y + 8.0)
+			v.add_light(b, z, 80.0, Color(0.6, 0.85, 1.0), 1.8)
+			if rng.randf() < 0.6:
+				s.sparks.append({"p": b + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(1.0, 9.0), "t": 0.25, "col": Color("#ffd27a")})
+
+func _bolt(v, a: Vector2, b: Vector2, w: float):
+	var z: float = s.ground_lift(a) + float(s.GUN_H) - 4.0
+	Energy.bolt(v, a, b, v.energy(Color("#6fd8ff"), 0.15), rng.randi() % 997, w, z, 0.0, maxf(a.y, b.y) + 8.0, s.ground_lift(b) + 16.0)
+	v.add_light(b, z, 60.0, Color(0.5, 0.85, 1.0), 1.3)
 
 func _draw_pool(v, q: Dictionary):
 	var K: Dictionary = POOL[q.kind]
@@ -628,12 +885,16 @@ func _draw_ails(v, e: Dictionary):
 		v.put("vx_act_sign_mark", p, 0.0, 1.0, Color(0, 0, 0, 1), over + 2.0 * absf(sin(float(s.t) * 5.0)), p.y + 8.0)
 	if float(e.get("pinned", 0.0)) > 0.0:
 		v.put("vx_act_quarrel", p + Vector2(4, 3), 0.8, 1.0, Color(0, 0, 0, 1), z + 14.0, p.y + 4.0)
+	if frozen(e):
+		v.put("vx_act_ice", p, float(e.get("n", 0)), 1.0, Color(0, 0, 0, 1), z, p.y + 4.0)
+	elif float(e.get("cold", 0.0)) > 0.25:
+		v.put("vx_act_rime", p, float(e.get("n", 0)), 0.6 + 0.4 * float(e.cold), Color(0, 0, 0, 1), z, p.y + 4.0)
 	var n := int(e.get("needles", 0))
 	for i in range(n):
 		var a := i * 2.4 + 0.5
 		v.put("vx_act_spine", p + Vector2.from_angle(a) * 5.0, a, 0.8, Color(0, 0, 0, 1), z + 10.0 + i * 3.0, p.y + (3.0 if sin(a) > 0.0 else -1.0))
 	for w in wounds:
-		if is_same(w.e, e):
+		if is_same(w.e, e) and not w.has("echo"):
 			var hot := 0.5 + 0.5 * sin(float(s.t) * 30.0)
 			v.add_light(p, z + 16.0, 40.0, Color(1.0, 0.3, 0.2), hot)
 
@@ -660,5 +921,11 @@ func _draw_shot(v, b: Dictionary):
 			var z: float = float(s.GUN_H) * (1.0 - u) + sin(u * PI) * (34.0 if kind == "grenade" else 22.0)
 			v.put("vx_act_siege" if kind == "shell" else "vx_foot_grenade", p, a if kind == "shell" else float(s.t) * 14.0, 1.0, none, s.ground_lift(p) + z, p.y + 0.2)
 			v.add_light(p, s.ground_lift(p) + z, 26.0, b.col, 0.6)
+		"ray":
+			pass
+		"rocket":
+			v.put("vx_act_rocket", p, a, 1.0, none, gh, p.y + 8.0)
+			v.put("vx_act_smoke_1", p - (b.v as Vector2).normalized() * 13.0, a, 0.45, none, gh, p.y + 7.0)
+			v.add_light(p, gh, 50.0, Color(1.0, 0.6, 0.25), 1.2)
 		_:
 			v.put("vx_act_" + kind, p, a, 1.0, none, gh, p.y + 8.0)

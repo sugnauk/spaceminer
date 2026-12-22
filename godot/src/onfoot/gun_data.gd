@@ -151,6 +151,58 @@ const WEAPONS := {
 	"nightfall": {"house": "umbra", "trick": "phase", "kin": "dmr", "name": "Umbra Nightfall", "maker": "Umbra", "cls": "big", "hold": "rifle", "price": 4800, "dmg": 42.0, "rate": 1.5, "spread": 0.01, "mag": 10, "reload": 2.3, "range": 700.0, "pellets": 1,
 		"fire": "semi", "shot": "bolt", "speed": 1500.0, "kick": 0.35, "shake": 0.12, "flash": 3.0, "casing": "brass", "sfx": "gun_night", "col": "#8a5aff", "quiet": 0.6,
 		"desc": "A heavy, muffled rifle. Its rounds pass through crates and cover."},
+	# ---- WarTech Arsenal
+	"knuckle": {"house": "wartech", "trick": "stagger", "kin": "pistol", "name": "WarTech Knuckle", "maker": "WarTech", "cls": "side", "hold": "pistol", "price": 850, "dmg": 26.0, "rate": 2.0, "spread": 0.05, "mag": 8, "reload": 1.5, "range": 300.0, "pellets": 1,
+		"fire": "semi", "shot": "slug", "speed": 900.0, "kick": 0.4, "shake": 0.16, "flash": 9.0, "casing": "brass", "sfx": "gun_knuckle", "col": "#ff9a5a", "knock": 5.0,
+		"desc": "A blast pistol that staggers anyone it hits up close."},
+	"warhound": {"house": "wartech", "trick": "eighth", "kin": "rifle", "name": "WarTech Warhound", "maker": "WarTech", "cls": "big", "hold": "rifle", "price": 3800, "dmg": 25.0, "rate": 4.4, "spread": 0.035, "mag": 32, "reload": 2.6, "range": 520.0, "pellets": 1,
+		"fire": "auto", "shot": "tracer", "speed": 1000.0, "kick": 0.16, "shake": 0.09, "flash": 8.0, "casing": "brass", "sfx": "gun_warhound", "col": "#ff8a4a", "slow": 0.85,
+		"desc": "A heavy rifle. Every eighth round explodes, so count them."},
+	"ironclad": {"house": "wartech", "trick": "plate", "kin": "shotgun", "name": "WarTech Ironclad", "maker": "WarTech", "cls": "big", "hold": "rifle", "price": 4600, "dmg": 10.0, "rate": 0.95, "spread": 0.24, "mag": 6, "reload": 2.8, "range": 230.0, "pellets": 8,
+		"fire": "pump", "shot": "pellet", "speed": 840.0, "kick": 0.0, "shake": 0.34, "flash": 13.0, "casing": "shell", "sfx": "gun_ironclad", "col": "#ffb070", "knock": 7.0, "slow": 0.75, "heavy": true,
+		"desc": "A shotgun behind its own shield. While you aim, the plate stops most of what comes from the front."},
+	"cerberus": {"house": "wartech", "trick": "pack", "kin": "launcher", "name": "WarTech Cerberus", "maker": "WarTech", "cls": "big", "hold": "rifle", "price": 7600, "dmg": 46.0, "rate": 0.7, "spread": 0.0, "mag": 1, "case": 3, "reload": 2.5, "range": 460.0, "pellets": 3,
+		"fire": "semi", "shot": "rocket", "nade": true, "speed": 380.0, "kick": 0.0, "shake": 0.4, "flash": 15.0, "casing": "", "sfx": "gun_rockets", "col": "#ff9a4a", "blast": 46.0, "slow": 0.7, "heavy": true,
+		"desc": "Three rockets at a time. They fan out, then close on your crosshair."},
+	# ---- Optimus Industrial
+	"arcwelder": {"house": "optimus", "trick": "melt", "kin": "smg", "name": "Optimus Arc Welder", "maker": "Optimus", "cls": "big", "hold": "rifle", "price": 2900, "dmg": 3.4, "rate": 18.0, "spread": 0.008, "mag": 100, "reload": 2.2, "range": 190.0, "pellets": 1,
+		"fire": "auto", "shot": "ray", "speed": 2600.0, "kick": 0.0, "shake": 0.015, "flash": 2.0, "casing": "", "sfx": "gun_weld", "col": "#8fe4ff",
+		"desc": "A cutting torch turned up too far. The longer the beam stays on someone, the more it does."},
+	"piledriver": {"house": "optimus", "trick": "ram", "kin": "shotgun", "name": "Optimus Pile Driver", "maker": "Optimus", "cls": "big", "hold": "rifle", "price": 4400, "dmg": 120.0, "rate": 1.6, "spread": 0.01, "mag": 6, "reload": 2.4, "range": 210.0, "pellets": 1,
+		"fire": "semi", "shot": "stake", "speed": 1100.0, "kick": 0.2, "shake": 0.45, "flash": 8.0, "casing": "", "sfx": "gun_ram", "col": "#ffd84a", "knock": 16.0, "pierce": 1, "heavy": true,
+		"desc": "Hold fire to load the ram. The hit smashes shields aside and sends people flying."},
+	"sapper": {"house": "optimus", "trick": "sticky", "kin": "launcher", "name": "Optimus Sapper", "maker": "Optimus", "cls": "big", "hold": "rifle", "price": 5600, "dmg": 62.0, "rate": 1.7, "spread": 0.02, "mag": 6, "reload": 2.6, "range": 360.0, "pellets": 1,
+		"fire": "semi", "shot": "charge", "speed": 520.0, "kick": 0.1, "shake": 0.12, "flash": 4.0, "casing": "", "sfx": "gun_sapper", "col": "#ffb347", "blast": 58.0, "heavy": true,
+		"desc": "Charges that stick to walls and people. Reload to set them all off."},
+	# ---- Helix Labs
+	"volt": {"house": "helix", "trick": "tenth", "kin": "pistol", "name": "Helix Volt", "maker": "Helix", "cls": "side", "hold": "pistol", "price": 900, "dmg": 12.0, "rate": 4.6, "spread": 0.035, "mag": 20, "reload": 1.2, "range": 380.0, "pellets": 1,
+		"fire": "auto", "shot": "bolt", "speed": 1200.0, "kick": 0.08, "shake": 0.03, "flash": 5.0, "casing": "", "sfx": "gun_volt", "col": "#7ff3ff",
+		"desc": "Hits build up a charge. The tenth stuns them."},
+	"echo": {"house": "helix", "trick": "echo", "kin": "rifle", "name": "Helix Echo", "maker": "Helix", "cls": "big", "hold": "rifle", "price": 3300, "dmg": 14.0, "rate": 5.0, "spread": 0.025, "mag": 28, "reload": 1.9, "range": 520.0, "pellets": 1,
+		"fire": "auto", "shot": "plasma", "speed": 950.0, "kick": 0.09, "shake": 0.04, "flash": 6.0, "casing": "", "sfx": "gun_echo", "col": "#7ff3ff",
+		"desc": "Every hit lands again half a second later."},
+	"frostline": {"house": "helix", "trick": "freeze", "kin": "smg", "name": "Helix Frostline", "maker": "Helix", "cls": "big", "hold": "rifle", "price": 3600, "dmg": 3.0, "rate": 18.0, "spread": 0.02, "mag": 100, "reload": 2.0, "range": 240.0, "pellets": 1,
+		"fire": "auto", "shot": "ray", "speed": 2600.0, "kick": 0.0, "shake": 0.01, "flash": 0.5, "casing": "", "sfx": "gun_frost", "col": "#cfeaff",
+		"desc": "A beam of cold. It slows people down, then freezes them where they stand."},
+	"prism": {"house": "helix", "trick": "split", "kin": "dmr", "name": "Helix Prism", "maker": "Helix", "cls": "big", "hold": "rifle", "price": 4700, "dmg": 40.0, "rate": 1.5, "spread": 0.006, "mag": 10, "reload": 2.1, "range": 800.0, "pellets": 1,
+		"fire": "semi", "shot": "beam", "speed": 2400.0, "kick": 0.35, "shake": 0.12, "flash": 9.0, "casing": "", "sfx": "gun_prism", "col": "#7ff3ff", "laser": true,
+		"desc": "The beam splits in three when it leaves the first body it hits."},
+	"coilstorm": {"house": "helix", "trick": "chain", "kin": "lmg", "name": "Helix Coilstorm", "maker": "Helix", "cls": "big", "hold": "rifle", "price": 6400, "dmg": 8.5, "rate": 11.0, "spread": 0.05, "mag": 70, "reload": 2.8, "range": 230.0, "pellets": 1,
+		"fire": "auto", "shot": "ray", "speed": 2400.0, "kick": 0.02, "shake": 0.05, "flash": 6.0, "casing": "", "sfx": "gun_coil", "col": "#7ff3ff", "slow": 0.75, "heavy": true,
+		"desc": "A lightning gun. The arc jumps between people standing close together."},
+	# ---- Corvane
+	"magistrate": {"house": "corvane", "trick": "duel", "kin": "pistol", "name": "Corvane Magistrate", "maker": "Corvane", "cls": "side", "hold": "pistol", "price": 1300, "dmg": 34.0, "rate": 1.3, "spread": 0.012, "mag": 6, "reload": 1.7, "range": 520.0, "pellets": 1,
+		"fire": "semi", "shot": "slug", "speed": 1500.0, "kick": 0.35, "shake": 0.1, "flash": 7.0, "casing": "brass", "sfx": "gun_duel", "col": "#ffe9a8",
+		"desc": "A duelling pistol. Shoot right after you start aiming and it hits twice as hard."},
+	"verdict": {"house": "corvane", "trick": "third", "kin": "rifle", "name": "Corvane Verdict", "maker": "Corvane", "cls": "big", "hold": "rifle", "price": 3900, "dmg": 18.0, "rate": 1.9, "spread": 0.016, "mag": 27, "reload": 2.0, "range": 600.0, "pellets": 1,
+		"fire": "burst", "burst_n": 3, "burst_gap": 0.085, "shot": "tracer", "speed": 1400.0, "kick": 0.12, "shake": 0.06, "flash": 7.0, "casing": "brass", "sfx": "gun_verdict", "col": "#ffe9a8",
+		"desc": "Bursts of three. If the first two hit, the third hits twice as hard."},
+	"gavel": {"house": "corvane", "trick": "order", "kin": "shotgun", "name": "Corvane Gavel", "maker": "Corvane", "cls": "big", "hold": "rifle", "price": 4300, "dmg": 74.0, "rate": 0.95, "spread": 0.02, "mag": 5, "reload": 2.7, "range": 380.0, "pellets": 1,
+		"fire": "pump", "shot": "slug", "speed": 1100.0, "kick": 0.3, "shake": 0.38, "flash": 13.0, "casing": "shell", "sfx": "gun_gavel", "col": "#ffe9a8", "knock": 12.0, "heavy": true,
+		"desc": "One heavy slug that knocks shields aside."},
+	"nightjar": {"house": "corvane", "trick": "ambush", "kin": "smg", "name": "Corvane Nightjar", "maker": "Corvane", "cls": "big", "hold": "rifle", "price": 4400, "dmg": 16.0, "rate": 5.5, "spread": 0.025, "mag": 24, "reload": 1.7, "range": 460.0, "pellets": 1,
+		"fire": "auto", "shot": "needle", "speed": 1200.0, "kick": 0.08, "shake": 0.02, "flash": 1.5, "casing": "brass", "sfx": "gun_jar", "col": "#bcd0ff", "quiet": 0.25,
+		"desc": "A silenced carbine. It hits three times as hard on someone who doesn't know you are there."},
 }
 ## The shelves, sidearms first, then big guns from light to heavy.
 const HOUSES := {
@@ -160,13 +212,11 @@ const HOUSES := {
 	"vharr": {"name": "THE BROOD PIT", "sub": "Living guns that regrow their ammo", "guns": ["spitter", "gazer", "ribcage", "brood", "maw"]},
 	"gilded": {"name": "THE GILDED BARREL", "sub": "Showpieces for gamblers", "guns": ["highroller", "sixkings", "jadefang", "dragonmouth", "longodds"]},
 	"umbra": {"name": "UMBRA", "sub": "Quiet guns", "guns": ["whisper", "shroud", "harrow", "hex", "nightfall"]},
-	"wartech": {"name": "WARTECH ARSENAL", "sub": "Big, slow and brutal", "guns": ["lmg"]},
-	"optimus": {"name": "OPTIMUS INDUSTRIAL", "sub": "Tools that work on people", "guns": ["machpistol", "launcher"]},
-	"helix": {"name": "HELIX LABS", "sub": "Clean energy weapons", "guns": []},
-	"corvane": {"name": "CORVANE", "sub": "Guns for one perfect shot", "guns": ["dmr"]},
+	"wartech": {"name": "WARTECH ARSENAL", "sub": "Big, slow and brutal", "guns": ["knuckle", "warhound", "ironclad", "lmg", "cerberus"]},
+	"optimus": {"name": "OPTIMUS INDUSTRIAL", "sub": "Tools that work on people", "guns": ["machpistol", "arcwelder", "piledriver", "launcher", "sapper"]},
+	"helix": {"name": "HELIX LABS", "sub": "Clean energy weapons", "guns": ["volt", "echo", "frostline", "prism", "coilstorm"]},
+	"corvane": {"name": "CORVANE", "sub": "Guns for one perfect shot", "guns": ["magistrate", "verdict", "gavel", "nightjar", "dmr"]},
 }
-## A city house whose own range isn't built yet fills its shelf with these.
-const FILL := {"wartech": ["revolver", "smg", "rifle"], "optimus": ["pistol", "smg", "rifle"], "helix": ["pistol", "revolver", "smg", "rifle"], "corvane": ["pistol", "revolver", "rifle"]}
 ## Whose guns a station sells, by its system's culture (galaxy.gd CULTURES).
 const STATION := {"frontier": "kessler", "concord": "atlas", "rust": "rust", "vharr": "vharr", "traders": "gilded"}
 ## Whose guns a capital city sells, by its maker (capitals.gd MAKERS).
@@ -178,7 +228,7 @@ const TRUSTED := 25.0
 
 static func guns_of(house: String) -> Array:
 	var h: Dictionary = HOUSES.get(house, HOUSES.kessler)
-	return (h.guns as Array) + (FILL.get(house, []) as Array)
+	return (h.guns as Array).duplicate()
 
 ## The house of a station in a place with this culture.
 static func house_of(culture: String, den := false) -> String:
@@ -189,11 +239,11 @@ static func house_of(culture: String, den := false) -> String:
 static func city_house(maker: String, station: String) -> String:
 	var i := maxi(0, CITY_ORDER.find(maker))
 	var h := str(CITY[CITY_ORDER[i]])
-	if h != station and not (FILL.has(h) and station == "kessler"):
+	if h != station:
 		return h
 	for k in range(1, CITY_ORDER.size()):
 		h = str(CITY[CITY_ORDER[(i + k) % CITY_ORDER.size()]])
-		if h != station and not (FILL.has(h) and station == "kessler"):
+		if h != station:
 			return h
 	return "atlas"
 
