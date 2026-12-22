@@ -14,8 +14,6 @@ painted "orange"/"orange2" takes the prop's livery slot.
 Models:
   vx_int_wayfinder      standing wayfinding pylon (the game writes the text)
   vx_int_holo_globe     holo projector plinth with a slowly lit planet
-  vx_int_arcade         arcade cabinet, screen facing -y
-  vx_int_vending        vending machine, lit front facing -y
   vx_int_pillar         tall structural column, hazard foot, amber strips
   vx_int_bar            bar: counter facing -y, back shelf of lit bottles; "seats"
   vx_int_mission_board  big contract board on two legs
@@ -101,58 +99,6 @@ def build_holo_globe():
         if zz % 2:
             K.vox(m, 0.5, 0.5, zz, "cyan_dim")
     L.add(m, 0.5, -6.5, 22, "cyan")
-    L.finish(m, beacon=False)
-    return m
-
-
-def build_arcade():
-    """Arcade cabinet 10 x 8 x 22: violet/teal neon body, a bright game
-    screen and control deck facing -y, marquee on top."""
-    m = V.Model(10, 8, 22)
-    L = KL.Lights()
-    m.box(-5, -2, 0, 5, 4, 20, "umbra_black")
-    m.box(-5, -2, 0, 5, -1, 8, "umbra_black2")
-    for x0 in (-5, 4):
-        m.box(x0, -2, 1, x0 + 1, 4, 20, "umbra_violet")
-    m.box(-4, -4, 8, 4, -1, 10, "gunmetal")                  # control deck
-    m.paint_top(K.rect_mask(m, -4, -4, 4, -1), "gunmetal2")
-    K.vox(m, -2.5, -2.5, 10, "red_glow")
-    K.vox(m, 1.5, -2.5, 10, "lamp_green")
-    K.vox(m, 2.5, -2.5, 10, "lamp_blue")
-    m.box(-4, -2, 10, 4, -1, 17, "dark")
-    rows = ["..cc..", ".c..m.", "..gg..", "m....c", ".hhhh."]
-    cmap = {"c": "helix_glow", "m": "red_glow", "g": "lamp_green", "h": "lamp_amber"}
-    KI.pixel_face(m, -3, 16, rows, cmap, j=2)
-    m.box(-5, -2, 17, 5, 3, 20, "umbra_violet")
-    KI.face_cells(m, -4, 4, 18, 19, "helix_glow", j=2)
-    m.box(-5, -2, 20, 5, 4, 22, "umbra_black2")
-    L.add(m, 0.5, -1.5, 18, "helix_glow")
-    L.add(m, -0.5, -1.5, 13, "helix_glow")
-    L.finish(m, beacon=False)
-    return m
-
-
-def build_vending():
-    """Vending machine 12 x 7 x 22: livery side panels, lit glass front
-    with rows of packs, a pickup slot."""
-    m = V.Model(12, 8, 22)
-    L = KL.Lights()
-    m.box(-6, -2, 0, 6, 4, 21, "gunmetal")
-    m.box(-6, -2, 21, 6, 4, 22, "gunmetal2")
-    for x0 in (-6, 5):
-        m.box(x0, -3, 0, x0 + 1, 4, 21, "orange")
-    m.box(-5, -3, 6, 5, -2, 20, "window_dim")
-    rnd = random.Random(4)
-    packs = ("red", "teal", "lamp_amber", "white", "orange2", "blue", "olive")
-    for z in (8, 11, 14, 17):
-        KI.face_cells(m, -5, 5, z - 1, z, "steel2", j=1)
-        for x in range(-4, 4, 2):
-            KI.face_cells(m, x, x + 1, z, z + 2, rnd.choice(packs), j=1)
-    m.box(-5, -3, 2, 5, -2, 5, "dark")
-    KI.face_cells(m, -3, 3, 3, 4, "gunmetal2", j=1)
-    KI.face_cells(m, -5, 5, 20, 21, "lamp_amber", j=1)
-    L.add(m, 0.5, -2.5, 20, "lamp_amber")
-    L.add(m, -0.5, -2.5, 12, "window")
     L.finish(m, beacon=False)
     return m
 
@@ -386,8 +332,6 @@ def build_shopfront_low():
 MODELS = {
     "vx_int_wayfinder": build_wayfinder,
     "vx_int_holo_globe": build_holo_globe,
-    "vx_int_arcade": build_arcade,
-    "vx_int_vending": build_vending,
     "vx_int_pillar": build_pillar,
     "vx_int_bar": build_bar,
     "vx_int_mission_board": build_mission_board,

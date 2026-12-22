@@ -250,7 +250,7 @@ static func skin(base: Theme, accent: Color) -> Theme:
 	return t
 
 # ----------------------------------------------------------------- icons
-# 12x12 icon designs in the voxel palette, drawn as smooth vector art. W armour white, O accent (tintable),
+# 12x12 icon designs in the voxel palette, built up into voxel objects by icon(). W armour white, O accent (tintable),
 # G gunmetal, C emissive cyan. One per command hub plus common signals.
 
 const ICONS := {
@@ -345,66 +345,141 @@ const ICONS := {
 	"law": ["............", ".....OO.....", "..OOOOOOOO..", ".O...OO...O.", ".O...OO...O.", "WWW..OO..WWW", "WWW..OO..WWW", ".W...OO...W.", ".....OO.....", ".....OO.....", "...GGGGGG...", "............"],
 }
 
+## Icons whose shape swells toward the middle (a coin, a gem, a grenade);
+## the rest are slabs with raised and sunk parts.
+const ROUND := ["coin", "gem", "ore", "grenade", "helmet", "drop", "cloud", "leaf", "medpen", "canister", "food",
+	"armour", "shield", "backpack", "galaxy", "gear", "onfoot", "people", "ship", "module", "legs", "cloth"]
+const ICON_K := 0.34          # how far one voxel of depth moves on screen, in cells
+
 static var _icon_cache := {}
 
 ## Icon texture by name at 12 * scale points. The 12x12 grids in ICONS are
-## only the design: each is turned into a vector drawing (rounded, merged
-## blocks with a lit gradient, a soft glow and a drop shadow) and rasterised
-## as an SVG at whatever resolution the screen needs, so icons stay sharp and
-## smooth at any UI scale instead of showing as pixel art.
+## only the front view: each is built up into a little voxel object and
+## drawn from above and to the right (lit fronts, bright tops, dark sides),
+## then rasterised as an SVG at the size asked for. Big icons use voxels
+## half the size, so they stay fine-grained instead of blocky.
 ## tint replaces the accent pixels (faction or vendor colour).
 static func icon(name: String, tint: Color = ACCENT, scale := 1) -> Texture2D:
 	var key := "%s%s%d" % [name, tint.to_html(), scale]
 	if _icon_cache.has(key):
 		return _icon_cache[key]
-	var svg := icon_svg(ICONS.get(name, ICONS["alert"]), tint, 12 * maxi(1, scale))
+	var svg := icon_svg(ICONS.get(name, ICONS["alert"]), tint, 12 * maxi(1, scale), ROUND.has(name))
 	var tex: Texture2D = DPITexture.create_from_string(svg)
 	if tex == null or tex.get_width() <= 0:
 		tex = _fallback_icon(tint, scale)
 	_icon_cache[key] = tex
 	return tex
 
-## The SVG drawing of a 12x12 icon grid, px points square.
-static func icon_svg(rows: Array, tint: Color, px: int) -> String:
-	var pal := {"G": Color("#5d6a7e"), "O": tint, "C": CYAN, "W": WHITE}
-	var lit := func(x: int, y: int) -> String:
-		if x < 0 or y < 0 or x > 11 or y > 11:
-			return ""
-		var ch := String(rows[y])[x]
-		return ch if pal.has(ch) else ""
-	var out := PackedStringArray()
-	out.append('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 12 12"><defs>' % [px, px])
-	for ch in pal:
-		var c: Color = pal[ch]
-		out.append('<linearGradient id="g%s" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#%s"/><stop offset="1" stop-color="#%s"/></linearGradient>' % [ch, c.lightened(0.25).to_html(false), c.darkened(0.3).to_html(false)])
-	out.append('</defs>')
-	# glow, then shadow, then each colour as merged rounded blocks
-	var glow := PackedStringArray()
-	var shadow := PackedStringArray()
-	for y in range(12):
-		for x in range(12):
-			if lit.call(x, y) != "":
-				glow.append('<circle cx="%.2f" cy="%.2f" r="1.15"/>' % [x + 0.5, y + 0.5])
-				shadow.append('<rect x="%.2f" y="%.2f" width="1" height="1" rx="0.42"/>' % [x + 0.18, y + 0.22])
-	out.append('<g fill="#%s" fill-opacity="0.07">%s</g>' % [tint.to_html(false), "".join(glow)])
-	out.append('<g fill="#000000" fill-opacity="0.35">%s</g>' % "".join(shadow))
-	for ch in ["G", "O", "C", "W"]:
-		var parts := PackedStringArray()
-		for y in range(12):
-			for x in range(12):
-				if lit.call(x, y) != ch:
+## A 12x12 design at twice the resolution with its diagonals smoothed
+## (Scale2x: a corner takes its neighbours' colour where the two agree).
+static func _finer(rows: Array) -> Array:
+	var n := rows.size()
+	var at := func(x: int, y: int) -> String:
+		return "." if x < 0 or y < 0 or x >= n or y >= n else String(rows[y])[x]
+	var out := []
+	for y in range(n):
+		var r0 := ""
+		var r1 := ""
+		for x in range(n):
+			var p: String = at.call(x, y)
+			var u: String = at.call(x, y - 1)
+			var d: String = at.call(x, y + 1)
+			var l: String = at.call(x - 1, y)
+			var r: String = at.call(x + 1, y)
+			var free := u != d and l != r
+			r0 += l if free and l == u else p
+			r0 += r if free and u == r else p
+			r1 += l if free and l == d else p
+			r1 += r if free and d == r else p
+		out.append(r0)
+		out.append(r1)
+	return out
+
+## Depth of each voxel column of an icon, in cells of the 12-cell design.
+static func _icon_depths(rows: Array, swell: bool) -> PackedFloat32Array:
+	var n := rows.size()
+	var cell := 12.0 / n
+	var edge := PackedInt32Array()     # steps in from the outline
+	edge.resize(n * n)
+	for y in range(n):
+		for x in range(n):
+			edge[y * n + x] = 0 if String(rows[y])[x] == "." else 99
+	for step in range(1, n):
+		var changed := false
+		for y in range(n):
+			for x in range(n):
+				if edge[y * n + x] != 99:
 					continue
-				parts.append('<rect x="%d" y="%d" width="1" height="1" rx="0.42"/>' % [x, y])
-				var r: bool = lit.call(x + 1, y) == ch
-				var d: bool = lit.call(x, y + 1) == ch
-				if r:
-					parts.append('<rect x="%.2f" y="%d" width="1" height="1"/>' % [x + 0.5, y])
-				if d:
-					parts.append('<rect x="%d" y="%.2f" width="1" height="1"/>' % [x, y + 0.5])
-				if r and d and lit.call(x + 1, y + 1) == ch:
-					parts.append('<rect x="%.2f" y="%.2f" width="1" height="1"/>' % [x + 0.5, y + 0.5])
-		if not parts.is_empty():
-			out.append('<g fill="url(#g%s)">%s</g>' % [ch, "".join(parts)])
+				for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+					var q := Vector2i(x, y) + d
+					if q.x < 0 or q.y < 0 or q.x >= n or q.y >= n or edge[q.y * n + q.x] == step - 1:
+						edge[y * n + x] = step
+						changed = true
+						break
+		if not changed:
+			break
+	var out := PackedFloat32Array()
+	out.resize(n * n)
+	var lift := {"G": 1.4, "O": 2.0, "C": 1.6, "W": 2.5}
+	for i in range(n * n):
+		var ch := String(rows[i / n])[i % n]
+		if lift.has(ch):
+			var d: float = lift[ch]
+			if swell:
+				d = 0.7 + minf(edge[i] * cell, 4.0) * 0.65 + (0.3 if ch == "W" else (-0.35 if ch == "C" else 0.0))
+			out[i] = roundf(d / cell) * cell      # whole voxels
+	return out
+
+## The SVG drawing of an icon grid as a voxel object, px points square.
+static func icon_svg(design: Array, tint: Color, px: int, swell := false) -> String:
+	var rows := _finer(design) if px >= 36 else design
+	var n := rows.size()
+	var cell := 12.0 / n
+	var pal := {"G": Color("#6b788d"), "O": tint, "C": CYAN, "W": WHITE}
+	var depth := _icon_depths(rows, swell)
+	var deep := 0.0
+	for d in depth:
+		deep = maxf(deep, d)
+	# shallow columns first: a deeper one stands in front of its neighbours
+	var order := range(n * n).filter(func(i): return depth[i] > 0.0)
+	order.sort_custom(func(a, b): return depth[a] < depth[b] if depth[a] != depth[b] else a < b)
+	var view := 12.0 + deep * ICON_K - 0.6
+	var out := PackedStringArray()
+	out.append('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="%.2f 0.3 %.2f %.2f">' % [px, px, 0.3 - deep * ICON_K, view, view])
+	var shadow := PackedStringArray()
+	for i in order:
+		var s: float = depth[i] * ICON_K
+		shadow.append("M%.2f %.2fh%.2fv%.2fh-%.2fz" % [(i % n) * cell - s + 0.15, (i / n) * cell + s + 0.45, cell, cell, cell])
+	out.append('<path fill="#000" fill-opacity="0.35" d="%s"/>' % "".join(shadow))
+	# a hair of stroke in the same colour closes the seams between faces.
+	# Paths are written straight out: a big icon has some 500 faces
+	var top := '<path d="M%.2f %.2fh%.2fl%.2f %.2fh-%.2fz" fill="#%s" stroke="#%s" stroke-width=".05"/>'
+	var flank := '<path d="M%.2f %.2fv%.2fl%.2f %.2fv-%.2fz" fill="#%s" stroke="#%s" stroke-width=".05"/>'
+	var front := '<path d="M%.2f %.2fh%.2fv%.2fh-%.2fz" fill="#%s" stroke="#%s" stroke-width=".05"/>'
+	var lit := {}
+	var dark := {}
+	for ch in pal:
+		lit[ch] = (pal[ch] as Color).lightened(0.45).to_html(false)
+		dark[ch] = (pal[ch] as Color).darkened(0.5).to_html(false)
+	for i in order:
+		var x := int(i) % n
+		var y := int(i) / n
+		var d: float = depth[i]
+		var ch := String(rows[y])[x]
+		var c: Color = pal[ch]
+		var ox := x * cell
+		var oy := y * cell
+		var f := d * ICON_K
+		var up: float = depth[i - n] * ICON_K if y > 0 else 0.0
+		var rt: float = depth[i + 1] * ICON_K if x < n - 1 else 0.0
+		if up < f:
+			out.append(top % [ox - up, oy + up, cell, up - f, f - up, cell, lit[ch], lit[ch]])
+		if rt < f:
+			out.append(flank % [ox + cell - rt, oy + rt, cell, rt - f, f - rt, cell, dark[ch], dark[ch]])
+		# fronts: lit from the top left, each voxel a touch off its neighbour
+		var k := 0.1 - 0.26 * (x + y) * cell / 22.0 + (0.035 if (x + y) % 2 == 0 else -0.035)
+		var hex := (c.lightened(k) if k > 0.0 else c.darkened(-k)).to_html(false)
+		out.append(front % [ox - f, oy + f, cell, cell, cell, hex, hex])
 	out.append('</svg>')
 	return "".join(out)
 
