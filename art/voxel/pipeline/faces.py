@@ -1,6 +1,6 @@
 """Galaxy at Large: FACES. Everything on a person from the neck up, in one
 plain style that goes with the armour: one smooth skull for everyone, so every
-hairstyle, beard and mark fits every face; hair in a few broad locks; clear
+hairstyle, beard and mark fits every face; hair in separate tufts; clear
 eyes, a strong brow; and few, bold marks.
 
     python3 art/voxel/pipeline/faces.py [names...] [--fast]
