@@ -2,6 +2,23 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.231.0 (2026-12-22)
+
+- Faces are rebuilt with four times the detail: proper eyes, lashes, noses, lips and ears that hold up close to the camera.
+- 17 eye colours, up from 9, including odd eyes and glowing implants.
+- Every hairstyle is remade with real locks, plus eight new ones: captain's tail, swept mane, curtains, pompadour, mullet, cornrows, pigtails and liberty spikes.
+- Beards, brows, scars, face paint, glasses and hats are remade too, with new beaded plaits, a forked beard, skull paint, gold hoops, a targeting eye and a plumed cavalier hat.
+- Clothes and trousers get shoulder pieces, bracers, knee plates and skulls to stand next to the new armour.
+- Six new horned armour sets: Imp, Wild Hunt, Ramhead, Oni, Minotaur and the six-horned Dread King, two in each weight.
+- Pirates and scrap clans can drop pieces of the Imp, Ramhead and Minotaur sets.
+
+## v0.230.0 (2026-12-22)
+
+- Every enemy crew on foot is rebuilt to match the new armour. Pirates, scrap clans, Concord security and the Vharr each have two kinds of trooper, plus their own shield heavy and boss.
+- Snipers have their own look too, so you can pick them out before the laser finds you.
+- Enemies now carry real guns: slung while they patrol, raised when they fight.
+- Combat drones, sentry turrets, bunker guns and riot shields are rebuilt in finer detail.
+
 ## v0.229.0 (2026-12-22)
 
 - Crates, barrels, terminals, vending machines, lockers, plants and other small props are rebuilt as finer, solid 3D voxel models instead of flat, blocky ones.

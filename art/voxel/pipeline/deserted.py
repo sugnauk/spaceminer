@@ -16,9 +16,7 @@ vx_ds_door_ew       one tile of a sealed blast door across a north-south
                     corridor (16 wide): heavy slab, hazard chevrons, a red
                     lamp on top
 vx_ds_door_ns       the same across an east-west corridor (16 deep)
-vx_ds_turret_base   sentry turret pedestal bolted to the deck, hazard ring
-vx_ds_turret_head   the gun head, faces +x: twin barrels, red eye lit
-vx_ds_turret_off    the gun head asleep: the eye dark
+The sentry turrets themselves (vx_ds_turret_*) are in enemies.py.
 """
 import os
 import sys
@@ -114,50 +112,11 @@ def _rect(m, x0, y0, x1, y1):
     return mask
 
 
-def build_turret_base():
-    """Sentry pedestal: a squat stepped column on a bolted foot ring."""
-    m = V.Model(14, 14, 10)
-    m.cylinder((0, 0, 0), 6.5, 2, "z", "gunmetal2")
-    m.cylinder((0, 0, 1), 6.5, 1, "z", "hazard")
-    m.cylinder((0, 0, 2), 4.5, 4, "z", "steel2")
-    m.cylinder((0, 0, 6), 3.0, 4, "z", "steel")
-    for (x, y) in ((-5, -1), (4, -1), (-1, -5), (-1, 4)):
-        m.box(x, y, 2, x + 1, y + 1, 3, "steel")
-    return m
-
-
-def build_turret_head(lit=True):
-    """Gun head facing +x: an armoured box, twin barrels, a sensor eye."""
-    m = V.Model(20, 12, 8)
-    L = KL.Lights()
-    m.box(-5, -4, 0, 4, 4, 6, "steel")
-    m.box(-6, -3, 1, -5, 3, 5, "gunmetal2")          # back plate
-    m.box(-4, -5, 1, 3, -4, 5, "steel2")             # side armour
-    m.box(-4, 4, 1, 3, 5, 5, "steel2")
-    m.box(-4, -5, 2, 3, -4, 3, "hazard")
-    m.box(-4, 4, 2, 3, 5, 3, "hazard")
-    m.box(-5, -4, 5, 4, 4, 6, "steel2")
-    m.box(-1, -4, 5, 1, 4, 6, "hazard")
-    for y in (-3, 1):
-        m.box(4, y, 2, 10, y + 2, 4, "gunmetal2")    # barrels
-        m.box(9, y, 2, 10, y + 2, 4, "dark")
-    if lit:
-        L.add(m, 4.5, -0.5, 4, "lamp_red")
-        L.add(m, 4.5, 0.5, 4, "lamp_red")
-    else:
-        m.box(4, -1, 3, 5, 1, 5, "dark")
-    L.finish(m, beacon=False)
-    return m
-
-
 MODELS = {
     "vx_ds_breaker": KR.finished(lambda: build_breaker(False), seed=401, dapple=0.15, nick=0.03, shade=0.4),
     "vx_ds_breaker_on": KR.finished(lambda: build_breaker(True), seed=401, dapple=0.15, nick=0.03, shade=0.4),
     "vx_ds_door_ew": KR.finished(lambda: build_door("x"), seed=402, dapple=0.12, nick=0.03, shade=0.4),
     "vx_ds_door_ns": KR.finished(lambda: build_door("y"), seed=403, dapple=0.12, nick=0.03, shade=0.4),
-    "vx_ds_turret_base": KR.finished(build_turret_base, seed=404, dapple=0.12, nick=0.03, shade=0.4),
-    "vx_ds_turret_head": KR.finished(lambda: build_turret_head(True), seed=405, dapple=0.1, nick=0.02, shade=0.4),
-    "vx_ds_turret_off": KR.finished(lambda: build_turret_head(False), seed=405, dapple=0.1, nick=0.02, shade=0.4),
 }
 
 

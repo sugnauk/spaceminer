@@ -1,11 +1,12 @@
 {
  "name": "vx_bk_gun_dead",
  "voxel": 1.5,
- "w": 28,
- "h": 18,
+ "w": 56,
+ "h": 36,
  "pad": 1,
- "depth": 11,
+ "depth": 24,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

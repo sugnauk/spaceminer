@@ -128,6 +128,7 @@ func put(name: String, pos: Vector2, angle: float, scale := 1.0, tint := Color(0
 	if s == null:
 		return
 	scale *= float(s.get("fine", 1.0))
+	lift += float(s.get("base", 0)) * VOXEL * scale      # cropped model: its lowest slice is this high (heads.py)
 	var atlas: bool = s.get("volume_atlas", false)
 	if atlas:
 		tint.g = 1.0              # tells the shader the texture is a volume atlas

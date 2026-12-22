@@ -1,13 +1,15 @@
 {
  "name": "vx_chr_brow_arched",
  "voxel": 1.5,
- "w": 38,
- "h": 34,
+ "w": 24,
+ "h": 22,
  "pad": 1,
- "depth": 52,
+ "depth": 8,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
  "facing": "+x",
- "fine": 0.5
+ "fine": 0.25,
+ "true_shade": true,
+ "base": 70
 }
