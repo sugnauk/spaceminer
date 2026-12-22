@@ -2,6 +2,51 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.253.0 (2026-12-22)
+
+- Asteroids are rebuilt in the finer voxel look, with craters, layered rock, boulders and glowing ore veins.
+- Loose ore now comes in its own crystal shapes: spires, starbursts, columns, nodules and raw chunks. It pops out of the rock, bobs and glints.
+- Mining cuts smooth bowls out of an asteroid, and big asteroids no longer slow the game down while you cut them.
+- Fixed asteroids sometimes showing cuts from another asteroid after you changed world or loaded a save.
+- City streets rebuilt in fine voxels: market stalls, benches, planters, hover cars, signs, lanterns and a tiered fountain with running water.
+- Trees, bushes and grass have new shapes and lean in the wind. Boulders match the ground they lie on: moss, sand, ash or snow.
+- Ore outcrops, landing-zone shops, habs, tanks and masts are rebuilt in the same style.
+- Shop fittings are rebuilt too: gun racks, clothes rails, barber chairs, kitchens, workbenches and ship parts, with a turning barber's pole and a burning grill.
+- Hunting: animals on planets can be shot, struck and blown up. Grazers bolt, stout ones charge when you hurt them, and hunters come for you: stalkers in packs and lone plated ravagers. They crouch before they spring, so roll aside.
+- Search a dead animal like any body for hides, pelts, chitin, horns, glands and meat. Few shots and no explosives keep the hide whole and may give a prime one. Rare alphas always carry a trophy.
+- Hunt contracts: track down a named alpha, thin out a pack, or bring an outfitter the hides they ordered.
+- New Hides page at the crafting bench: Ramhead and Wild Hunt armour, a Hive carapace helmet, a field pack, medpens, and the Hunter's helm and Shade weave that no shop sells. The galley cooks two new meals from game meat.
+- Enemies you bring down on planets can now be searched, and if you go down on a planet contract your body box is there when you come back for it.
+- Each war faction now has a mothership, a capital ship twice the length of a siege's giant warships: the Concord's armoured siege carrier Steadfast Accord, the Vharr war beast Broodcrown and the Rustbanner hulk Old Thunder. They wait near the fighting and jump when the front moves.
+- Each war faction also has a war base, a fortress built into asteroids on a border system: Aurel Bastion, The Hollow Brood and Chainrock.
+- Fly into the harbour of a mothership or a war base to dock, walk around and launch again. The galaxy map, the minimap and your lightspeed targets show where they are.
+- A faction that is hostile to you warns you off, then fires if you stay close. Neither kind can be bought or flown.
+- People everywhere are new voxel models: 22 outfits and jobs, about 80 faces and hairstyles, and their own colours, so a crowd no longer looks like the same few people.
+- They use their hands: they talk, fold their arms, sip a drink, read a slate, type and carry crates.
+- Heads turn: people look around, and glance at you as you walk past.
+- Shopkeepers dress for their shop: chefs, barkeeps, medics, armourers, engineers, clerks and customs officers. They still wave, bow and point.
+- Hangar crew kneel to repair your ship, carry crates out to it and check their slates.
+- Rescued engineers, hostages, prisoners, marines and squadmates have their own faces and outfits, and now walk with you instead of gliding.
+- Meet the Oruun: tall, purple, gold-eyed neighbours who live among humans in peace. You will see them most often in Concord space and free ports, never on Swarm stations.
+- The Oruun live like everyone else: they wear the same clothes and armour you can buy, stand guard, work the docks, fly ships and run shops.
+- People in station crowds now stop to talk to each other and share tables.
+- Crossroads station has a fifth deck, the Oruun Quarter. Take the lift to L5 for a street of homes, a kitchen, a workshop, a garden and the Great Chime, which you may ring.
+- The Low Kitchen serves three new dishes: chime-fruit bowl, low-note broth and sunroot cakes.
+- The Envoy's House has a contract desk, and several Oruun have stories to tell.
+- The workshop shows three pieces of Oruun technology. They are not for sale: the Oruun share them with people they trust.
+- Planets now have 21 biomes, from meadow, jungle, marsh and savanna to taiga, badlands, emberwood, fungal forest and glow forest. Every landing area and mission site has its own ground, plants and animals, and the Landing page names its biome.
+- Far more vegetation: forests, undergrowth, flowers, reeds, cacti, giant mushrooms and crystal growths that sway in the wind. Trees thin out when you walk behind them.
+- Wildlife: herds graze and bolt when you come close or start shooting, birds take off and land again, and fish, moths and drifting jellies fill in the rest.
+- Capital cities are greener: potted native trees, hedges, hanging baskets and lily ponds, with pigeons and cats among them.
+- The boxy mining machines are reshaped: collectors are round bowls with curved claws, the driller is a humped mole and the Titan and the crusher grip their drums in great curved jaws.
+- Barges carry round ore tubs, haulers a train of round tanks, and the extraction platform is a clover of round decks. Crawlers run on three-cornered tracks.
+- Freighters, refinery ships and drone carriers have rounded engine housings instead of square sterns. Sizes, prices and mining rates are the same.
+- Space stations are rebuilt from the outside as solid, lopsided bodies packed with districts, dry docks, dish arrays and trams: the Concord's nautilus, a dead Clan warship, a horned Vharr hive, a honeycomb free port and two colony yards.
+- Your base in space is one solid structure. Each home has its own hub (a shipyard, an ice glasshouse, a smelter or a hideout in an asteroid), and the deck grows to join every building you add.
+- Stations and bases have real height: towers, cranes and parked ships cast shadows, base districts stand on raised levels, and hangars have stepped roofs, control towers, trenches and sliding blast gates.
+- Base buildings, landmarks, faction outposts and shipyards have twice the detail, with more machinery, lit windows and wear.
+- Planets from space have clouds built of blocks that float over the ground, and more varied land. Hillsides show banks of earth and rock instead of black lines.
+
 ## v0.252.0 (2026-12-22)
 
 - Two new ship makers: Tidewright Yards (teal and copper work boats) and Halcyon Coachworks (crimson and brass liners), each with its own place in the Ship Sales Hall and its own style of ship interior.
