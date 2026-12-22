@@ -890,6 +890,22 @@ SITES = [
     dict(key="choir_fall", story=True, name="Choir Fall", body="glasswater", planet="glasswater", kind="crash", seed=94421, pads=1, max_cls="L",
          law="lawless", biome="temperate", ore=0, foe="bandit", faction="",
          desc="Something came down in Glasswater's jungle twenty years ago. On still nights the wreck hums."),
+    # the side stories (content_side_stories.py)
+    dict(key="jackdaw_landing", story=True, name="Jackdaw Landing", body="vulcan", planet="vulcan", kind="camp", seed=70231, pads=1, max_cls="L",
+         law="lawless", biome="temperate", ground="ash", ptype="volcanic", ore=1, foe="bandit", faction="",
+         desc="A pirate landing among Vulcan's lava flows. It is on nobody's chart."),
+    dict(key="quittance", story=True, name="Quittance", body="tollgate", planet="tollgate", kind="camp", seed=81177, pads=1, max_cls="L",
+         law="lawless", biome="temperate", ground="sand", ptype="metallic", ore=0, foe="bandit", faction="",
+         desc="Brannick Shaw's camp in the badlands of Tollgate, built out of other people's farms."),
+    dict(key="cold_shaft", story=True, name="Cold Shaft", body="whitewake", planet="whitewake", kind="camp", seed=66012, pads=1, max_cls="L",
+         law="lawless", biome="temperate", ground="snow", ptype="frozen", ore=0, foe="bandit", faction="Halvorsen Heavy Industries",
+         desc="A mine head on the ice of Whitewake. The crew left in a hurry."),
+    dict(key="stormbreak", story=True, name="Stormbreak", body="whitewake", planet="whitewake", kind="crash", seed=66931, pads=1, max_cls="L",
+         law="lawless", biome="temperate", ground="snow", ptype="frozen", ore=0, foe="bandit", faction="",
+         desc="A hunting party's ship lies on its back in the snow pines. The beacon is still going."),
+    dict(key="high_den", story=True, name="The High Den", body="whitewake", planet="whitewake", kind="cave", seed=67418, pads=1, max_cls="L",
+         law="lawless", biome="temperate", ground="snow", ptype="frozen", ore=0, foe="bandit", faction="",
+         desc="High snowfields under the glacier. Nothing else hunts here."),
 ]
 
 def main():

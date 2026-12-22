@@ -156,6 +156,38 @@ const STORY_TALK := {
 	"teague_killed": [["Teague's dead. On his own bridge.", "He'd have liked that. The bridge part."]],
 	"sorrel_captured": [["They marched Sorrel off the Reliquary in chains.", "The Archivist? In chains?"]],
 	"sorrel_killed": [["Sorrel died with his ship.", "And there's the last one to see him."]],
+	# the side stories (tools/content_side_stories.py)
+	"ash_booked": [["Tobin Ash got booked.", "By the freelancer. And Drywell goes without."]],
+	"ash_waved": [["That pilot let Tobin Ash through.", "Good. Drywell was waiting on him."]],
+	"ostler_exposed": [["Sergeant Ostler was on the take, and that one said so.", "Out loud? To the police?"]],
+	"ostler_sold": [["Ostler's still in uniform. Somebody was paid to forget.", "Keep walking. That's them."]],
+	"corran_jailed": [["Gil Corran's in a cell. That pilot brought him in.", "Twelve years running that route. All over."]],
+	"corran_free": [["Corran walked off his own ship and nobody stopped him.", "Somebody chose not to."]],
+	"corran_dead": [["Gil Corran's dead.", "He never fired first. Not once."]],
+	"mayday_passed": [["Somebody passed on a mayday from those stranded miners.", "Off a stolen satellite. I'm not asking."]],
+	"mayday_wiped": [["Somebody wiped a miner's mayday. Left them out there.", "Who does that?"]],
+	"shares_even": [["Even shares on the Mercato job, I heard.", "From a pirate crew? Where do I sign?"]],
+	"shares_skimmed": [["Came up short, the Gallows Rock crew. They're counting it again.", "I know who counted it first."]],
+	"magistrate_robbed": [["Somebody robbed the Magistrate. The police flagship!", "Walked aboard and took the bridge."]],
+	"crew_sold": [["The Gallows Rock crew got sold to the police.", "By one of their own. Well, nearly."]],
+	"fenn_handed": [["Idris Fenn got handed in for the bounty.", "Marr would have done it for less."]],
+	"fenn_freed": [["Fenn's bounty never got paid. He's off somewhere.", "Good for him."]],
+	"fenn_dead": [["Idris Fenn's dead. And his readings with him.", "Paid on delivery, either way."]],
+	"hands_freed": [["Shaw's hands walked home from Quittance.", "I heard that pilot cut them loose."]],
+	"hands_jailed": [["Shaw's farm hands went to prison along with him.", "They were only there for the wages."]],
+	"marr_beaten": [["Ysolde Marr lost. Ship to ship.", "To that one? Right there?"]],
+	"marr_partner": [["Ysolde Marr's got a partner now.", "Then I'd be very polite to them."]],
+	"marr_dead": [["Marr's dead. The hunter got hunted.", "I'll sleep better. A bit."]],
+	"shaft_stopped": [["They stopped digging the Cold Shaft.", "About time. It was waking things up."]],
+	"shaft_hidden": [["There's something down the Cold Shaft and nobody's saying what.", "Ask that pilot who's paying them."]],
+	"ravager_baited": [["They put bait down at Stormbreak and walked the crew out.", "It worked, didn't it?"]],
+	"bait_burned": [["Burned the bait at Stormbreak and went in the hard way.", "Brave. Or cold."]],
+	"ravager_killed": [["That's who killed the White Ravager.", "There was only ever the one."]],
+	"ravager_spared": [["Had the White Ravager in their sights and let it go.", "My gran would have cheered."]],
+	"slag_reported": [["The haulers' guild got caught dumping slag in the lanes.", "That pilot sent in the proof."]],
+	"slag_sold": [["Somebody had proof about the slag dumping. Then they didn't.", "Funny. The guild looks relieved."]],
+	"network_up": [["The old relay network's back up!", "I talked to my sister. First time in a year."]],
+	"network_stripped": [["They stripped the relays out for parts.", "So that's why it's so quiet."]],
 }
 
 var hot: Dictionary = {}        # the fight going on: {wi, p, n, fac, t}
@@ -597,7 +629,7 @@ func _rescue():
 	var si: int = g.db.system_of(int(g.S.current))
 	var best := ""
 	for f in WINGS:
-		if not friend(f) or not aid_ready(f) or foes.any(func(x): return str(x.fac) == f and str(x.get("crew", "")) != "pirate") or (f == "concord" and g.law.wanted(si) > 0) or not in_reach(f, si):
+		if not friend(f) or not aid_ready(f) or foes.any(func(x): return str(x.fac) == f and not g.combat.independent(x)) or (f == "concord" and g.law.wanted(si) > 0) or not in_reach(f, si):
 			continue
 		if best == "" or g.factions.standing(f) > g.factions.standing(best):
 			best = f

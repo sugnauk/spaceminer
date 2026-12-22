@@ -2741,6 +2741,18 @@ func test_neutral_clans():
 	var clan: Dictionary = g.combat.spawn(0, "rust", "fighter", g.S.player + Vector2(-300, 0))
 	ok(g.combat.is_pirate(p) and not g.combat.is_pirate(clan) and not g.boarding.lawful(p) and g.boarding.lawful(clan), "pirates are fair game; a Clan ship is not")
 	ok(not g.combat.hostile("rust", "you"), "the Clans leave you alone")
+	var hu: Dictionary = g.law.spawn_hunters(0, [["fighter", "rust", false]])[0]
+	ok(g.combat.independent(hu) and g.combat.foe_of_player(hu) and not g.boarding.lawful(hu) and g.combat.whose(hu) == "Bounty hunter", "a freelance bounty hunter is nobody's ship either")
+	var cb = g.contraband
+	cb.crates.clear()
+	for i in range(60):
+		cb._on_destroyed({"who": "rust", "crew": "", "cls": "fighter", "wi": 0})
+		cb._on_destroyed({"who": "rust", "crew": "hunter", "cls": "fighter", "wi": 0})
+	ok(cb.crates.is_empty(), "Clan ships and hunters drop no drugs")
+	for i in range(60):
+		cb._on_destroyed({"who": "rust", "crew": "pirate", "cls": "fighter", "wi": 0})
+	ok(not cb.crates.is_empty(), "pirates do")
+	cb.crates.clear()
 	g.S.standing["rust"] = -80.0
 	ok(g.combat.hostile("rust", "you") and not g.boarding.lawful(clan), "unless you make war on them: then they come for you")
 	g.S.standing["rust"] = 0.0

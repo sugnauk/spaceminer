@@ -88,6 +88,7 @@ const BOUNTY_PER_LEVEL := 1500.0
 const PRISON_LEVEL := 3            # wanted level that means prison, not a fine
 const MAX_FINE_WANTED := 2         # unpaid fines push the warrant up to this
 ## Bounty hunter packs by crime stat (0..5): [class, faction, licensed].
+## The unlicensed are freelancers with Clan ship stats (crew "hunter").
 const HUNTER_PARTY := [[], [], [["fighter", "rust", false]],
 	[["interceptor", "rust", false], ["fighter", "rust", false]],
 	[["corvette", "concord", true], ["interceptor", "concord", true], ["interceptor", "rust", false]],
@@ -956,6 +957,8 @@ func spawn_hunters(wi: int, party: Array = [], hops := 0) -> Array:
 		o.aggro = true
 		o.hunter = true
 		o.licensed = bool(e[2])
+		if not o.licensed:
+			o.crew = "hunter"        # a freelancer, not a Clan ship
 		o.hops = hops
 		o.home = o.p
 		licensed = licensed or bool(e[2])

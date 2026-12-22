@@ -542,7 +542,7 @@ func sway_note(o: Dictionary) -> String:
 ## the Clans' ship stats and carry crew "pirate" (combat.spawn_pirate).
 func ship_fac(o: Dictionary, dflt: String) -> String:
 	var f := str(o.get("foe", dflt))
-	if f == "" or f == g.conflicts.PIRATES:
+	if f in ["", "hunter", g.conflicts.PIRATES]:
 		return "rust"
 	return f
 

@@ -129,7 +129,7 @@ func walkable(o: Dictionary) -> bool:
 
 ## True for a ship whose crew answers to the law: robbing it is piracy.
 func lawful(o: Dictionary) -> bool:
-	if o.get("outlaw", false) or g.combat.is_pirate(o) or o.has("band") or (str(o.fac) == "rust" and o.get("aggro", false)):
+	if o.get("outlaw", false) or g.combat.independent(o) or o.has("band") or (str(o.fac) == "rust" and o.get("aggro", false)):
 		return false
 	return not (g.get("combat") != null and g.combat.hostile(str(o.fac), "you"))
 
@@ -216,12 +216,14 @@ func mission_for(o: Dictionary) -> Dictionary:
 	# lawful crews hire security; pirates are bandits; a hostile Clan ship is
 	# crewed by the clan
 	var foe := "guard"
-	if outlaw:
-		foe = "rust" if str(o.fac) == "rust" and not g.combat.is_pirate(o) else "bandit"
+	if str(o.get("crew", "")) == "police":
+		outlaw = false           # a story's police ship: officers, and nobody pays for their captain
+	elif outlaw:
+		foe = "rust" if str(o.fac) == "rust" and not g.combat.independent(o) else "bandit"
 	if not o.has("captain"):
 		o.captain = CAPTAINS[(int(o.id) * 7 + wi) % CAPTAINS.size()]
 	return {"ship": true, "type": "ship", "id": "", "foe": foe, "tier": int(TIER.get(hc, 2)), "seed": int(o.id) * 7919 + wi * 31 + 5,
-		"illegal": lawful(o), "outlaw": outlaw, "name": "Boarding the %s" % ship_name(o), "site": ship_name(o), "wi": wi, "reward": 0,
+		"illegal": lawful(o) or str(o.get("crew", "")) == "police", "outlaw": outlaw, "name": "Boarding the %s" % ship_name(o), "site": ship_name(o), "wi": wi, "reward": 0,
 		"cls": str(o.cls), "model": str(sp.model), "hull": sp.hull, "dims": [sp.dims.x, sp.dims.y], "fac": str(o.fac), "items": g.haul.ship_items(o), "captain": str(o.captain), "captain_state": str(o.get("captain_state", "")),
 		"crew_left": int(o.get("crew_left", -1)), "crates": o.get("board_crates", {}), "job": int(o.get("job", -1)), "ship_id": int(o.id),
 		"breach": o.get("board_breach", {})}
@@ -231,7 +233,7 @@ func board(o: Dictionary) -> bool:
 	if not boardable(o) or g.get("scenes") == null or g.get("ground") == null:
 		return false
 	var m := mission_for(o)
-	if lawful(o) and not o.get("pirated", false) and g.get("law") != null:
+	if (lawful(o) or str(o.get("crew", "")) == "police") and not o.get("pirated", false) and g.get("law") != null:
 		o.pirated = true
 		g.law.report("piracy", int(g.S.current), o.p, {"victim": str(o.fac)})
 	g.ground.ensure_mode()

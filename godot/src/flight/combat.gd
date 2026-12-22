@@ -285,12 +285,19 @@ func spawn_pirate(wi: int, k: String, p: Vector2) -> Dictionary:
 func is_pirate(s: Dictionary) -> bool:
 	return str(s.get("crew", "")) == "pirate"
 
+## Pirates and freelance bounty hunters: their own crews, in ships with the
+## Clans' stats (fac "rust"). Takes a ship or a ship_destroyed event.
+func independent(s: Dictionary) -> bool:
+	return str(s.get("crew", "")) in ["pirate", "hunter"]
+
 ## Whose ship this is, in a word: "Pirates", a renegade's crew, or a faction.
 func whose(s: Dictionary) -> String:
 	if s.has("band"):
 		return str(s.band)
 	if is_pirate(s):
 		return "Pirate"
+	if str(s.get("crew", "")) == "hunter":
+		return "Bounty hunter"
 	return str(g.factions.def(str(s.fac)).get("short", str(s.fac)))
 
 func max_hp(fac: String, k: String) -> float:
@@ -481,8 +488,8 @@ func hit(wi: int, s: Dictionary, amt: float) -> bool:
 	s.hp = float(s.hp) - amt
 	if s.get("cmdr", false) and g.finale.holds(s):
 		s.hp = maxf(float(s.hp), hp_cap(s) * g.finale.FLOOR)      # you have to go aboard for this one
-	if s.get("boardjob", false) and float(s.hp) <= 0.0:
-		s.hp = 1.0                    # a story ship you have to go aboard (story.gd)
+	if (s.get("boardjob", false) or s.get("cripple", false)) and float(s.hp) <= 0.0:
+		s.hp = 1.0                    # a story ship you have to go aboard (story.gd), or a freighter to stop (side_jobs.gd)
 		if not s.get("disabled", false):
 			disable(s)
 	return float(s.hp) <= 0.0
@@ -972,11 +979,12 @@ func raid_origin(wi: int, fac: String) -> Vector2:
 			return g.claims.centre(wi, k)
 	return g.claims.centre(wi, 6, float(g.rocks.ring(wi).w))
 
-## Urgent alerts stand apart from routine notices.
-func alert(text: String, col: Color, urgent := true):
+## Urgent alerts stand apart from routine notices. `big` is a shorter line for
+## the banner when the notice itself is long.
+func alert(text: String, col: Color, urgent := true, big := ""):
 	g.notify(("⚠ " if urgent else "") + text, col)
 	if urgent:
-		g.progress.show_banner(text.to_upper(), "Military alert", col, 4)
+		g.progress.show_banner((big if big != "" else text).to_upper(), "Military alert", col, 4)
 		g.S.stats["alerts"] = int(g.S.stats.get("alerts", 0)) + 1
 
 # ---------------------------------------------------------------- salvage

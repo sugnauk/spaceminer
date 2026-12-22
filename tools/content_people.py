@@ -114,6 +114,7 @@ SUCCESSORS = {
     "teague": ["Osk Rennick", "Hild Corrow"],
     "rust": ["Warmaster Ragna Thole", "Warmaster Eskil Varn", "Warmaster Tova Grieve", "Warmaster Jory Blackmoor"],
     "vharr": ["Brood-Marshal Thexa", "Brood-Marshal Ussk", "Brood-Marshal Kiriv", "Brood-Marshal Vael"],
+    "marr": ["Corso Lund", "Petra Vane", "Hollis Grey"],
 }
 
 
