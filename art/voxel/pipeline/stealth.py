@@ -7,6 +7,9 @@ legs() and helmet() hand a set listed here to dress(), sleeves(), hose() and
 helm(). Build them with suits.py (python3 art/voxel/pipeline/suits.py
 vx_chr_torso_shade --fast); a name also builds every model it starts.
 
+Slung guns start 10 fine voxels behind the middle and packs 6: keep a back
+within 7 so both sit on it (suit_turn.gd "carry" shows them all).
+
 Shapes are mostly drawn as pictures (art()): rows from a height down, one
 letter a voxel, laid on whatever is outermost from that side, `out` voxels
 proud. Front and back are drawn as you see them; sides with the front on the
@@ -152,19 +155,18 @@ def dress(m, f, key, d, left_off):
         art(m, "front", 23, ("MDMDM.......", "DMDMD.......", "MDMDM.......", "DMDMD......."), p, out=0)
         for z in (16, 17, 18):                                    # a wound sash, tied behind
             put(m, f.torso(z, z + 1, g=1 + (z == 17)), "st_ash" if z != 17 else "st_ink")
-        m.box(-8, -2, 16, -4, 2, 19, "st_ash")
-        for sg in (1, -1):
-            seg(m, (-6, sg * 1.5, 16), (-7.5, sg * 3, 9), 1.0, "st_ash", mirror=False)
         belt(m, f, main2, trim)
         art(m, "back", 26, ("....SSSS....", "..SS....SS..", ".SS......SS.", ".SS......SS.", "..SS....SS..", "....SSSS...."), p)
-        # the sword across the back, its grip over the right shoulder
-        seg(m, (-7, 7, 12), (-7, -5, 28), 1.3, "st_ink2", mirror=False)
-        seg(m, (-7, 7, 12), (-7, 6, 13.5), 1.5, trim, mirror=False)
-        seg(m, (-7, -5.2, 28.3), (-7, -5.7, 29), 2.1, "gold", mirror=False)
-        seg(m, (-7, -6, 29.5), (-7, -9.5, 34), 1.1, "st_ash", mirror=False)
-        for t in (0.25, 0.6):
-            seg(m, (-7, -6 - 3.5 * t, 29.5 + 4.5 * t), (-7, -6.3 - 3.5 * t, 29.9 + 4.5 * t), 1.1, "fabric_oat2", mirror=False)
-        seg(m, (-7, -9.5, 34), (-7, -9.8, 34.5), 1.2, "gold", mirror=False)
+        # a short sword level across the small of the back, grip to the right:
+        # slung guns and packs sit above it, the holster in front of it
+        seg(m, (-6.5, 9.5, 14.5), (-6.5, -5, 15.5), 1.15, "st_ink2", mirror=False)
+        for y in (9, 4, -3):
+            put(m, (np.hypot(X + 6.5, Z - 15) < 1.7) & (np.abs(Y - y - 0.5) < 0.6), trim)
+        put(m, (np.hypot(X + 6.5, Z - 15.5) < 2.3) & (Y > -7) & (Y < -6), "gold")
+        seg(m, (-6.5, -7.5, 15.5), (-6.5, -12, 16.5), 1.1, "st_ash", mirror=False)
+        for y in (-8.5, -10.5):
+            put(m, (np.hypot(X + 6.5, Z - 16) < 1.6) & (np.abs(Y - y) < 0.6), "fabric_oat2", only_solid=True)
+        put(m, (np.hypot(X + 6.5, Z - 16.5) < 1.3) & (Y > -13) & (Y < -12), "gold")
         if hang("tails"):
             skirt(m, main2, trim, 6)
     elif key == "nightjar":
@@ -180,10 +182,10 @@ def dress(m, f, key, d, left_off):
         belt(m, f, "st_ink", "hdeck2")
         sym(m, -2, 5, 12, 2, 8, 16, main)
         sym(m, -2, 7, 14, 2, 8, 15, trim)
-        m.box(-8, -4, 17, -4, 4, 26, main)                        # a slim electronics pack
+        m.box(-6, -4, 17, -4, 4, 26, main)                        # electronics let flat into the plate, so packs and guns fit
         art(m, "back", 26, ("TTTTTTTT", "MMMMMMMM", "MMDDDDGM", "MMDDDDMM", "MMDDDDGM", "MMMMMMMM", "TTTTTTTT", "MKMKMKMM", "MKMKMKMM"), p)
-        sym(m, -8, 4, 18, -5, 6, 24, "st_ink")
-        m.box(-8, 2, 26, -7, 3, 34, "st_ink2")
+        sym(m, -6, 4, 18, -4, 5, 24, "st_ink")
+        m.box(-6, 4, 24, -5, 5, 31, "st_ink2")
         put(m, (np.abs(X) < 4) & (AY < 5) & (Z > 26) & (Z < 28.9) & ~((np.abs(X) > 3) & (AY > 4)), "olive")   # a shemagh, wound low
         put(m, (np.abs(X) < 4) & (AY < 5) & (Z > 27) & (Z < 28) & (np.floor(X + Y) % 3 == 0), "olive2", only_solid=True)
     elif key == "mirage":
@@ -209,7 +211,7 @@ def dress(m, f, key, d, left_off):
         for sg in (1, -1):                                        # wing cases, closed over the back, wing tips below
             y = Y * sg
             w = np.interp(Z, (6, 10, 18, 25, 28), (1.5, 4, 6.4, 6, 3))
-            x = -5.0 - np.interp(Z, (6, 14, 20, 28), (2.5, 3.0, 2.2, 0.5)) + np.clip(y - 3, 0, 9) * 0.5
+            x = -5.0 - np.interp(Z, (6, 14, 20, 28), (2.0, 2.0, 1.4, 0.3)) + np.clip(y - 3, 0, 9) * 0.5
             q = (y > 0) & (y < w) & (Z > 9 + y * 0.4) & (Z < 28) & (X < -3) & (X > x - 0.5)
             put(m, q, main)
             put(m, q & (y > w - 1.1), trim)
@@ -446,9 +448,9 @@ def helm(m, key, d):
         put(m, hood, coat)
         fr = hood & ~np.roll(hood, -1, 0)                          # the lining shows only along the very edge
         put(m, fr & (X > 0) & (AY < 5.1) & (Z < 38.6) & (Z > 28), trim)
-        seg(m, (-6, 0, 38.5), (-10.5, 0, 35), 1.3, coat)           # the hood's point, fallen back
-        seg(m, (-10.5, 0, 35), (-11.5, 0, 31), 1.0, coat)
-        seg(m, (-11.5, 0, 31), (-11.5, 0, 30), 0.9, "orange")
+        seg(m, (-6, 0, 38.5), (-8.5, 0, 36.5), 1.3, coat)           # the hood's point, fallen back
+        seg(m, (-8.5, 0, 36.5), (-9, 0, 34), 1.0, coat)
+        seg(m, (-9, 0, 34), (-9, 0, 33), 0.9, "orange")
         m.box(3, -3, 28, 5, 3, 33, main)                           # the mask, a keel down the middle
         m.box(5, -1, 28, 6, 1, 33, main)
         art(m, "front", 36, mirror(("G...", ".GG.", "....")), p)
