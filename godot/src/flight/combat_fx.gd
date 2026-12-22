@@ -103,6 +103,9 @@ func break_up(s: Dictionary, r: float):
 	if not _vis():
 		return
 	g.audio.play("ship_break", s.p, -2.0)
+	if g.blasts.break_ship(s, _vel(s)):
+		g.blasts.add(s.p, r * 2.6, 1.6, 20.0)
+		g.blasts.shock(s.p, r * 9.0, 1.6)
 	var n := clampi(int(r * 1.2), 10, 44)
 	if g.vworld != null:
 		for i in range(n):

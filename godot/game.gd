@@ -88,6 +88,7 @@ var universe                # security, orbital sites, stations, drive (src/gala
 var pilot
 var dogfight              # shots, attack runs, lead marker (src/flight/dogfight.gd)
 var cfx                   # space combat hit feedback (src/flight/combat_fx.gd)
+var blasts               # Blasts: 3D explosions and broken ships (src/art/blasts.gd)
 var sguns                 # ship gun types per hardpoint (src/flight/ship_guns.gd)
 var tactics               # enemy wing tactics, running, aces (src/flight/tactics.gd)
 var abilities             # ship special abilities on keys 1-3 (src/flight/abilities.gd)
@@ -346,6 +347,7 @@ func _ready():
 	pilot.connect_bus()
 	dogfight = preload("res://src/flight/dogfight.gd").new(self)
 	cfx = preload("res://src/flight/combat_fx.gd").new(self)
+	blasts = preload("res://src/art/blasts.gd").new(self)
 	sguns = preload("res://src/flight/ship_guns.gd").new(self)
 	stores.register(sguns)
 	tactics = preload("res://src/flight/tactics.gd").new(self)
@@ -541,6 +543,7 @@ func _ready():
 	if voxel:
 		vworld = preload("res://src/art/voxel_world.gd").new(self)
 		vworld.attach(self)
+		blasts.attach(self)
 		pmark("voxel world")
 	exchange = preload("res://src/stations/exchange_dock.gd").new(self)
 	add_child(exchange)

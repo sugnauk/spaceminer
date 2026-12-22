@@ -1,0 +1,11 @@
+{
+ "name": "vx_fx_spark_cold",
+ "voxel": 1.5,
+ "w": 7,
+ "h": 7,
+ "pad": 1,
+ "depth": 5,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

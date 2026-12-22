@@ -27,6 +27,7 @@ const InteriorLight := preload("res://src/art/interior_light.gd")
 const FStyle := preload("res://src/factions/faction_style.gd")
 const SiteBreach := preload("res://src/stations/site_breach.gd")
 const Style := preload("res://src/ui/ui_style.gd")
+const Blasts := preload("res://src/art/blasts.gd")
 const T := 24.0
 const CLOCK := 360.0
 const LATE_T := 16.0
@@ -205,6 +206,8 @@ static func broadside(s, big: bool):
 			s.sparks.append({"p": p, "t": s.rng.randf_range(0.3, 0.8), "col": Color(1.0, 0.75, 0.35)})
 	for i in range(5 if big else 2):
 		f.beams.append({"side": f.flash_side, "y": s.player.p.y + s.rng.randf_range(-190.0, 190.0), "t": s.rng.randf_range(0.25, 0.6)})
+		var bm: Dictionary = f.beams.back()
+		s.booms.append({"p": Vector2(s.mw * T * 0.5 + float(bm.side) * (s.mw * T * 0.5 - 30.0), float(bm.y)), "r": s.rng.randf_range(50.0, 90.0), "t": 0.0, "a": s.rng.randf() * TAU})
 	if not big:
 		return
 	s.g.audio.play("break_big", Vector2.ZERO, -4.0)
@@ -488,6 +491,21 @@ static func finish(s, outcome: int):
 static func alarmed(s) -> bool:
 	return on(s) and str(s.fin.phase) == "escape"
 
+## Cut the baked floor, and all that stands on it, at the line.
+static func _tear(s):
+	var y := fall_y(s)
+	s.vox.gone_y = y - 4.0
+	if s.g.smoke:
+		return
+	if not s.floor_layer.material is ShaderMaterial:
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://shaders/torn_floor.gdshader")
+		m.set_shader_parameter("noise", Blasts.shock_material().get_shader_parameter("noise"))
+		var rc: Rect2 = s.floor_layer.rect
+		m.set_shader_parameter("rect", Vector4(rc.position.x, rc.position.y, rc.size.x, rc.size.y))
+		s.floor_layer.material = m
+	s.floor_layer.material.set_shader_parameter("cut_y", y - s.deck_z * s.vox.view_tan)
+
 ## The line the decks have gone up to.
 static func fall_y(s) -> float:
 	var top := _bow(s).y - T * 2.0
@@ -507,6 +525,7 @@ static func _escape(s, dt: float):
 	if float(f.esc_t) > FALL_WAIT:
 		var was := fall_y(s)
 		f.fall = float(f.fall) + dt / FALL_T
+		_tear(s)
 		_collapse(s, was, fall_y(s))
 	# fires break out along your way
 	f.fire = float(f.fire) - dt
@@ -602,6 +621,8 @@ static func draw(s, v):
 		return
 	var f: Dictionary = s.fin
 	var e: Dictionary = s.captain
+	var gone: float = v.gone_y
+	v.gone_y = -INF
 	# your side's capitals, holding station off either beam
 	var fac := str(def(s).ally)
 	for i in range(4):
@@ -625,6 +646,53 @@ static func draw(s, v):
 	v.add_light(s.exit_p, 26.0, 110.0, Color(0.4, 1.0, 0.6) if str(f.phase) == "escape" else Color(0.4, 0.8, 1.0), 0.6 + 0.4 * pulse)
 	if v.has_sprite("vx_cargo_pod"):
 		v.put("vx_cargo_pod", s.exit_p + Vector2(0, T * 1.6), -PI * 0.5, 2.2, Color(0, 0, 0, 1), s.deck_z, s.exit_p.y + T * 1.6)
+	# fires coming up through the plates
+	for h in f.haz:
+		if str(h.kind) == "fire" and float(h.t) > 0.0 and s.visible_at(h.p, 60.0):
+			var u := clampf(float(h.t) / float(h.dur), 0.0, 1.0)
+			for i in range(4):
+				var q: Vector2 = h.p + Vector2.from_angle(i * 2.1 + float(h.p.x)) * float(h.r) * (0.5 if i else 0.0)
+				Blasts.flame(v, q, float(s.t) + i * 0.17, (0.35 + 0.6 * u) * (1.0 if i == 0 else 0.7), i * 1.7, s.deck_z, q.y + 6.0)
+	# wreckage on its way out through the bow
+	for j in f.junk:
+		var kind := int(float(j.sz) * 7.0)
+		if kind % 3 == 0 and v.has_sprite("vx_wreck_chunk_%d" % (kind % 2)):
+			v.put("vx_wreck_chunk_%d" % (kind % 2), j.p, float(j.a), float(j.sz) * 0.16, Color(0, 0, 0, 1), s.deck_z + 16.0)
+		else:
+			Blasts.plate(v, kind, j.p, float(j.a), float(j.sz) * 0.09, s.deck_z + 16.0)
+	if str(f.phase) == "escape" and float(f.fall) > 0.0:
+		_draw_fall(s, v)
+	v.gone_y = gone
+
+## How far across the hull reaches at height y.
+static func _span(s, y: float) -> Vector2:
+	var x := Vector2(1e9, -1e9)
+	for rc in s.rooms:
+		if float(rc.position.y - 1) * T <= y and float(rc.end.y + 1) * T >= y:
+			x = Vector2(minf(x.x, float(rc.position.x) * T), maxf(x.y, float(rc.end.x) * T))
+	return x if x.x < x.y else Vector2(s.exit_p.x - 40.0, s.exit_p.x + 40.0)
+
+## The decks going: the floor is torn off along a ragged, glowing line
+## (shaders/torn_floor), fires stand along it, and the plates it sheds turn
+## over and drop away behind you.
+static func _draw_fall(s, v):
+	var y := fall_y(s)
+	var t := float(s.t)
+	var x := _span(s, y + 20.0)
+	var n := maxi(3, int((x.y - x.x) / 46.0))
+	for i in range(n):
+		var q := Vector2(lerpf(x.x, x.y, (i + 0.5) / n) + 9.0 * sin(i * 4.7), y + 13.0 + 7.0 * sin(i * 2.9 + floorf(y / 30.0)))
+		if s.visible_at(q, 40.0):
+			Blasts.flame(v, q, t + i * 0.23, 0.55 + 0.3 * fposmod(i * 0.618 + floorf(y / 60.0) * 0.37, 1.0), i * 1.3, s.deck_z, q.y)
+			if i % 2 == 0:
+				v.add_light(q, 14.0, 95.0, Color(1.0, 0.42, 0.12), 1.0 + 0.3 * sin(t * 11.0 + i))
+	for i in range(18):
+		var cyc := t * (0.42 + 0.02 * (i % 5)) + i * 0.377
+		var u := fposmod(cyc, 1.0)
+		var sd := fposmod(sin(floorf(cyc) * 12.9 + i * 78.2) * 43758.5, 1.0)
+		var q := Vector2(lerpf(x.x, x.y, sd) + (sd - 0.5) * 60.0 * u, y - 6.0 - 170.0 * u)
+		if s.visible_at(q, 60.0):
+			Blasts.plate(v, i, q, t * (0.5 + sd) * (1.0 if i % 2 else -1.0) + i, (0.95 - 0.45 * u) * (0.55 + 0.75 * sd), s.deck_z - 130.0 * u * u, q.y - 500.0 * u)
 
 static func draw_fx(s):
 	if not on(s):
@@ -653,8 +721,6 @@ static func draw_fx(s):
 		ci.draw_circle(c, float(h.r), Color(hot, 0.08 + 0.12 * u))
 		ci.draw_circle(c, float(h.r) * u, Color(hot, 0.22))
 		ci.draw_arc(c, float(h.r), 0.0, TAU, 40, Color(1.0, 0.6, 0.3, 0.5 + 0.5 * u), 1.6)
-		if str(h.kind) == "fire":
-			_draw_fire(ci, c, float(h.r), t, u)
 	if not e.dead and s.visible_at(e.p, 30.0):
 		if shielded(s):
 			for i in range(3):
@@ -674,11 +740,6 @@ static func draw_fx(s):
 			var from := Vector2((float(rc.position.x) + fposmod(i * 3.7, float(rc.size.x))) * T, float(rc.end.y) * T)
 			var q := from.lerp(bow, u)
 			ci.draw_line(q + flat, q.lerp(bow, 0.09) + flat, Color(0.8, 0.92, 1.0, 0.45 * sin(u * PI)), 1.1)
-		for j in f.junk:
-			var pts := PackedVector2Array()
-			for i in range(5):
-				pts.append((j.p as Vector2) + up * 0.6 + Vector2.from_angle(float(j.a) + TAU * i / 5.0) * float(j.sz) * (1.0 if i % 2 else 0.65))
-			ci.draw_colored_polygon(pts, Color(0.55, 0.6, 0.68))
 	# a broadside going home on the hull
 	for b in f.beams:
 		var sg := float(b.side)
@@ -688,57 +749,6 @@ static func draw_fx(s):
 		var col: Color = FStyle.fx(str(def(s).ally)).get("col", Color("#8fd8ff"))
 		ci.draw_line(a, z, Color(col, 0.35), 9.0)
 		ci.draw_line(a, z, Color(1, 1, 1, 0.9), 2.6)
-		ci.draw_circle(z, 16.0 * float(b.t) + 5.0, Color(1.0, 0.8, 0.5, 0.6))
-	if str(f.phase) == "escape" and float(f.fall) > 0.0:
-		_draw_fall(s, ci)
-
-## Tongues of flame coming up through a deck plate, taller as it goes.
-static func _draw_fire(ci: CanvasItem, c: Vector2, r: float, t: float, u: float):
-	for i in range(9):
-		var a := i * 2.4
-		var b := c + Vector2.from_angle(a) * r * (0.2 + 0.09 * i) * Vector2(1.0, 0.7)
-		var hgt := (10.0 + 16.0 * u) * (0.65 + 0.35 * sin(t * 13.0 + i * 1.9))
-		var lean := sin(t * 6.0 + i) * 3.0
-		for w in [[5.0, 1.0, Color(1.0, 0.36, 0.08, 0.55)], [2.8, 0.62, Color(1.0, 0.85, 0.4, 0.85)]]:
-			ci.draw_colored_polygon(PackedVector2Array([b + Vector2(-float(w[0]), 0), b + Vector2(lean, -hgt * float(w[1])), b + Vector2(float(w[0]), 0), b + Vector2(0, float(w[0]) * 0.5)]), w[2])
-
-## Space where the decks were, with a burning, ragged edge.
-static func _draw_fall(s, ci: CanvasItem):
-	var y := fall_y(s)
-	var t := float(s.t)
-	# as wide as the hull is there
-	var x0 := 1e9
-	var x1 := -1e9
-	for rc in s.rooms:
-		if float(rc.end.y + 2) * T > y:
-			x0 = minf(x0, float(rc.position.x - 1) * T)
-			x1 = maxf(x1, float(rc.end.x + 1) * T)
-	var edge := PackedVector2Array()
-	var n := 46
-	for i in range(n + 1):
-		var x := lerpf(x0, x1, float(i) / n)
-		var tooth := fposmod(sin(i * 12.99 + floorf(y / 24.0) * 7.7) * 437.5, 1.0)
-		edge.append(Vector2(x + (tooth - 0.5) * 7.0 * (1.0 if i > 0 and i < n else 0.0), y - 9.0 + 18.0 * tooth))
-	var poly := PackedVector2Array([Vector2(-60.0, -260.0), Vector2(s.mw * T + 60.0, -260.0), Vector2(s.mw * T + 60.0, y - 4.0), Vector2(x1, y - 4.0)])
-	for i in range(n, -1, -1):
-		poly.append(edge[i])
-	poly.append(Vector2(x0, y - 4.0))
-	poly.append(Vector2(-60.0, y - 4.0))
-	ci.draw_colored_polygon(poly, Color("#05060a"))
-	for i in range(70):
-		var q := Vector2(lerpf(x0, x1, fposmod(i * 0.618, 1.0)), lerpf(-200.0, y - 14.0, fposmod(i * 0.377, 1.0)))
-		if s.visible_at(q, 10.0):
-			ci.draw_circle(q, 0.6 + 0.5 * (i % 3), Color(0.8, 0.88, 1.0, 0.7))
-	# pieces of deck tumbling away
-	for i in range(12):
-		var q := Vector2(lerpf(x0 + 60.0, x1 - 60.0, fposmod(i * 0.437, 1.0)) + sin(t + i) * 12.0, y - 24.0 - fposmod(t * (16.0 + i * 2.0) + i * 37.0, 150.0))
-		var sz := 9.0 - 0.045 * (y - q.y)
-		var pts := PackedVector2Array()
-		for c in range(4):
-			pts.append(q + Vector2.from_angle(t * (0.6 + 0.1 * i) + i + c * PI * 0.5) * sz)
-		ci.draw_colored_polygon(pts, Color(0.2, 0.19, 0.2))
-	for w in [[9.0, 0.16], [4.5, 0.4], [1.6, 1.0]]:
-		ci.draw_polyline(edge, Color(1.0, 0.4 + 0.35 * float(w[1]), 0.12 + 0.3 * float(w[1]), float(w[1]) * (0.75 + 0.25 * sin(t * 17.0))), float(w[0]))
 
 ## The target's health across the top while you fight them, and the reactor
 ## clock while you run.
