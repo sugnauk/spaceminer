@@ -2,9 +2,10 @@ extends RefCounted
 ## Salvager career (rework milestone 7) and blueprint crafting.
 ##
 ##  * Hull scraping (v0.81): derelict hulks are real voxel hulls. Hold fire
-##    near one and the scraper beam strips it block by block, always the
-##    block nearest your ship, so the hull wears away from the side you work
-##    and you fly round it to reach the rest. Every block is reclaimed into
+##    near one and the salvage laser washes the hull away patch by patch:
+##    you sweep it with the pointer, or it works along rows by itself
+##    (salvage_beam.gd), and bare frame is left where it has been. You fly
+##    round a big hull to reach the rest. Every block is reclaimed into
 ##    material in your hold (mostly steel, some hull plating, a little
 ##    electronics), which you sell or craft with like any other material.
 ##    A full hold stops the beam.
@@ -38,6 +39,7 @@ var g
 var store_key := "salvage"
 
 const BEAM_RANGE := 120.0         # from your ship to the nearest hull block
+const POINT_NEAR := 30.0          # pointing this close to a hulk means that one
 const STRIP_TIME := 30.0          # seconds to strip a whole hulk at rating x1.0
 const COMPONENTS := 3
 const BLOCK := 4                  # a scraped block is BLOCK x BLOCK voxel columns
@@ -74,9 +76,9 @@ const BASIC_RATING := 0.5         # hulls without salvage gear
 const MIN_HOLD := 10              # smaller holds can't salvage at all
 
 var rng := RandomNumberGenerator.new()
-var cut_t := 0.0                  # voxels scraped off the current block so far
-var cut_id := ""
-var cut_block := -1
+const Jet := preload("res://src/careers/salvage_beam.gd")
+var jet                           # the laser itself: how it moves and wears the hull
+var cut_id := ""                  # the hulk under the beam
 var beam_on := false
 var beam_to := Vector2.ZERO
 var beaming := false              # was it on last step
@@ -87,6 +89,7 @@ var full_warned := 0.0
 func _init(game):
 	g = game
 	rng.seed = 8642
+	jet = Jet.new(g, self)
 
 # ------------------------------------------------------------------ store
 
@@ -314,11 +317,13 @@ func block_pos(h: Dictionary, i: int) -> Vector2:
 	return h.p + (blocks(str(h.model)).list[i].o as Vector2).rotated(float(h.get("a", 0.0)))
 
 ## The hulk in scraper range (its nearest block within BEAM_RANGE), or {}.
-## With several in range it is the one nearest you, or the one being cut.
-func target_hulk() -> Dictionary:
+## With several in range it is the one nearest you (or nearest at, where you
+## point), or the one being cut.
+func target_hulk(at = null) -> Dictionary:
 	var me: Vector2 = g.S.player
+	var nose: Vector2 = jet.emitter()
 	var best := {}
-	var bd := BEAM_RANGE
+	var bd := INF
 	var spare := {}          # a working satellite, only when nothing else is in reach
 	for h in hulks(int(g.S.current)):
 		if me.distance_to(h.p) > BEAM_RANGE + 200.0 or stripped(str(h.id)):
@@ -326,12 +331,20 @@ func target_hulk() -> Dictionary:
 		var i := nearest_block(h, me)
 		if i < 0:
 			continue
-		var d := me.distance_to(block_pos(h, i))
-		if d < BEAM_RANGE and str(h.id) == cut_id and beaming:
+		# from the ship's middle or the head on its nose, whichever is nearer
+		var d := minf(me.distance_to(block_pos(h, i)), nose.distance_to(block_pos(h, nearest_block(h, nose))))
+		if d >= BEAM_RANGE:
+			continue
+		if at != null:
+			d = (at as Vector2).distance_to(block_pos(h, nearest_block(h, at)))
+			if d > POINT_NEAR and str(h.id) == cut_id and beaming:
+				d = 0.0           # pointing at nothing else: stay on this one
+		elif str(h.id) == cut_id and beaming:
 			return h
-		if d < BEAM_RANGE and g.junk.in_service(h):
+		if g.junk.in_service(h) and (at == null or d > POINT_NEAR):
 			spare = h
-		elif d < bd:
+			continue
+		if d < bd:
 			bd = d
 			best = h
 	return best if not best.is_empty() else spare
@@ -404,6 +417,7 @@ func _reclaim_pick(mix: Array) -> String:
 func _component_loose(h: Dictionary):
 	var s := st()
 	s.stripped = int(s.stripped) + 1
+	g.audio.play("wash_clunk", h.p, -7.0)
 	var keys: Array = PARTS.keys()
 	var own: Array = def(str(h.id)).get("parts", [])
 	var part: String = own[clampi(int(hulk_state(str(h.id)).comps) - 1, 0, own.size() - 1)] if not own.is_empty() else keys[rng.randi() % keys.size()]
@@ -425,6 +439,9 @@ func _stripped(h: Dictionary):
 	if hs.get("box", false):
 		return
 	hs.box = true
+	var b := blocks(str(h.model))
+	g.audio.play("wash_done", h.p, -6.0)
+	g.strikes.fall_apart(h.p, minf(60.0, Vector2(b.w, b.h).length() * 0.4 * Voxel.VOXEL * float(b.fine)))
 	hs.t = float(g.S.play_time)
 	if h.has("kind"):
 		hs.cut = []          # gone is all the save needs to know
@@ -462,41 +479,111 @@ func strip_all(h: Dictionary) -> int:
 		i = nearest_block(h, h.p)
 	return n
 
+## A hulk as good as new (tests, dev).
+func strip_reset(id: String):
+	st().get("hulks", {}).erase(id)
+	tex_cache.erase(id)
+	jet.wear.erase(id)
+
 # ------------------------------------------------------------ scraped look
 
 func _mark_tex(id: String):
 	if tex_cache.has(id):
 		tex_cache[id].dirty = true
 
-## The hulk's texture with its scraped blocks cut out (null = untouched).
+## The beam wore some blocks of a hulk down (salvage_beam.gd).
+func worn(id: String):
+	_mark_tex(id)
+
+const FRAME_Z := 2                # voxels of bare frame left where a block is gone
+const STEEL := 7                  # materials (voxlib.py MATERIALS): cut metal,
+const BARE := 2                   # the frame, washed clean,
+const EMBER := 49                 # and a face still hot from the beam
+const LEVELS := 5.0               # steps a block wears down in
+
+## The hulk's texture as far as it is washed (null = untouched): worn blocks
+## stand lower with a glowing face, cut ones are down to a bare steel frame.
 func hulk_tex(h: Dictionary):
 	var id := str(h.id)
 	var cut: Array = hulk_state(id).cut
-	if cut.is_empty():
+	var wear: Dictionary = jet.wear.get(id, {})
+	if cut.is_empty() and wear.is_empty():
 		return null
 	var b := blocks(str(h.model))
 	if b.img == null:
 		return null
 	var e: Dictionary = tex_cache.get(id, {})
 	if e.is_empty() or int(e.n) > cut.size():
-		e = {"img": (b.img as Image).duplicate(), "tex": null, "n": 0, "dirty": true}
+		e = {"img": (b.img as Image).duplicate(), "tex": null, "n": 0, "dirty": true, "low": {}}
 		tex_cache[id] = e
 	if e.dirty or int(e.n) != cut.size():
 		var img: Image = e.img
-		var w := int(b.w)
 		var mark := img.get_pixel(0, 0)      # the shader's note about this model
+		var changed: bool = int(e.n) != cut.size() or e.tex == null
+		for i in wear:
+			var lv := int(float(wear[i]) * LEVELS)
+			if lv > int(e.low.get(i, 0)):
+				e.low[i] = lv
+				_lower(img, b, b.list[int(i)].r, 1.0 - lv / LEVELS)
+				changed = true
 		for k in range(int(e.n), cut.size()):
-			var r: Rect2i = b.list[int(cut[k])].r
-			for z in range(int(b.depth) + 1):
-				img.fill_rect(Rect2i(r.position + Vector2i(w * z, 0), r.size), Color(0, 0, 0, 0))
-		img.set_pixel(0, 0, mark)
+			_lower(img, b, b.list[int(cut[k])].r, 0.0)
 		e.n = cut.size()
 		e.dirty = false
-		if e.tex == null:
-			e.tex = ImageTexture.create_from_image(img)
-		else:
-			(e.tex as ImageTexture).update(img)
+		if changed:
+			img.set_pixel(0, 0, mark)
+			if e.tex == null:
+				e.tex = ImageTexture.create_from_image(img)
+			else:
+				(e.tex as ImageTexture).update(img)
 	return e.tex
+
+## Bring one block of a hulk's voxels down to a share k of its height, its
+## new top hot from the beam; at 0 only a lattice of bare frame is left.
+func _lower(img: Image, b: Dictionary, r: Rect2i, k: float):
+	var whole: Image = b.img
+	var w := int(b.w)
+	var depth := int(b.depth)
+	var rib := maxi(1, roundi(1.0 / float(b.fine)))
+	var gap := roundi(BLOCK / float(b.fine))
+	var hi := 0
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			hi = maxi(hi, roundi(whole.get_pixel(x, y).r * 255.0))
+	var top := maxi(1, ceili(hi * k)) if k > 0.0 else 0
+	# everything above goes in one go, slice by slice
+	for q in range(top, depth):
+		img.fill_rect(Rect2i(r.position + Vector2i(w * (q + 1), 0), r.size), Color(0, 0, 0, 0))
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			var c := img.get_pixel(x, y)
+			if c.a < 0.5:
+				continue
+			var ao := roundi(c.b * 255.0)
+			if k <= 0.0:
+				var z := 0
+				if x % gap < rib or y % gap < rib:
+					# the lowest voxels of the column, now bare steel
+					for q in range(depth):
+						if whole.get_pixel(x + w * (q + 1), y).a > 0.5:
+							z = mini(q + FRAME_Z * rib, depth)
+							for j in range(q, z):
+								img.set_pixel(x + w * (j + 1), y, Color8(BARE, 0, 0, 255))
+							break
+				img.set_pixel(x, y, Color8(z, BARE, ao, 255) if z > 0 else Color(0, 0, 0, 0))
+				continue
+			var tall := roundi(c.r * 255.0)
+			if tall <= top:
+				continue
+			var z := top
+			while z > 0 and img.get_pixel(x + w * z, y).a < 0.5:
+				z -= 1
+			if z == 0:
+				img.set_pixel(x, y, Color(0, 0, 0, 0))
+				continue
+			var m := EMBER if (x * 7 + y * 13) % 3 else STEEL
+			img.set_pixel(x + w * z, y, Color8(m, 0, 0, 255))
+			img.set_pixel(x, y, Color8(z, m, ao, 255))
 
 ## World view: queue a hulk's voxel model, scraped blocks cut away.
 func put_hulk(v, h: Dictionary):
@@ -558,13 +645,16 @@ func sell_rack() -> float:
 	g.notify("Salvage sold: +%s CR" % g.fmt(v), Color("#ffd27a"))
 	return v
 
-func step(dt: float, trigger: bool, docked: bool):
+## at: where you point the beam (mouse, aim stick), or null.
+func step(dt: float, trigger: bool, docked: bool, at = null):
 	g.junk.step(dt)
 	beaming = beam_on
 	beam_on = false
 	if docked and rack_value() > 0.0:
 		sell_rack()
-	var h := target_hulk() if trigger and not g.combat.flag_down() else {}
+	if at != null:
+		at -= jet.up()
+	var h := target_hulk(at) if trigger and not g.combat.flag_down() else {}
 	if not h.is_empty() and not can_salvage():
 		warn_no_gear()
 		h = {}
@@ -576,38 +666,26 @@ func step(dt: float, trigger: bool, docked: bool):
 	if not g.junk.may_cut(h, dt):
 		h = {}
 	if h.is_empty():
-		cut_t = 0.0
+		jet.rest(dt)
 		return
-	var i := nearest_block(h, g.S.player)
-	if i < 0:
-		return
-	if str(h.id) != cut_id or i != cut_block:
-		cut_id = str(h.id)
-		cut_block = i
-		cut_t = 0.0
-	beam_on = true
-	beam_to = block_pos(h, i)
-	cut_t += dt * scrape_rate(h)
-	var vol := float(blocks(str(h.model)).list[i].vol)
-	if cut_t >= vol:
-		cut_t = minf(cut_t - vol, vol)   # carry a little into the next block
-		cut_block = -1
-		scrape(h, i)
+	cut_id = str(h.id)
+	jet.step(dt, h, at)
+	beam_on = jet.on
+	beam_to = jet.spot
 
 func draw(dr, wi: int):
 	var lw := 2.0 / maxf(0.25, g.zoom)
 	if beam_on:
-		var flick: float = 0.7 + 0.3 * sin(g.time * 40.0)
 		var solid: bool = g.strikes.on()     # the torch and its cut are models (art/strikes.gd)
 		if not solid:
-			dr.ci.draw_line(g.S.player, beam_to, Color(1.0, 0.62, 0.25, 0.75 * flick), lw * 1.5)
-			dr.ci.draw_line(g.S.player, beam_to, Color(1.0, 0.95, 0.8, 0.9), lw * 0.5)
+			var from: Vector2 = jet.emitter()
+			dr.ci.draw_line(from, beam_to, Color(1.0, 0.62, 0.25, 0.7 * jet.spool), lw * 1.5)
+			dr.ci.draw_line(from, beam_to, Color(1.0, 0.95, 0.8, 0.9 * jet.spool), lw * 0.5)
 		var h := hulk(cut_id)
-		if not h.is_empty() and cut_block >= 0:
-			var vol := float(blocks(str(h.model)).list[cut_block].vol)
-			dr.ci.draw_arc(beam_to, 6.0, 0, TAU * clampf(cut_t / vol, 0.0, 1.0), 12, Color(1.0, 0.8, 0.4, 0.9), lw)
+		if not h.is_empty():
+			jet.draw(dr, h, lw)
 		# sparks off the cut face
-		for k in range(0 if solid else 4):
+		for k in range(0 if solid or not jet.biting else 4):
 			var a: float = g.time * 13.0 + float(k) * 1.7
 			var d: float = fmod(g.time * 90.0 + float(k) * 9.0, 18.0)
 			dr.ci.draw_circle(beam_to + Vector2.from_angle(a) * d, 1.2, Color(1.0, 0.85, 0.4, 1.0 - d / 18.0))
@@ -617,7 +695,7 @@ func draw(dr, wi: int):
 		if h.has("kind") or not dr.visible(h.p, 200) or (g.S.player as Vector2).distance_to(h.p) > 600.0:
 			continue
 		var id := str(h.id)
-		var txt := "STRIPPED" if stripped(id) else "HULL %d%%  //  %d COMPONENTS" % [roundi(hull_left(id) * 100.0), components_left(id)]
+		var txt := "STRIPPED" if stripped(id) else "HULL %d%%  //  %d COMPONENTS" % [ceili(jet.left(h) * 100.0), components_left(id)]
 		dr.label(h.p + Vector2(0, 70), txt, Color("#8fe07a"), 8)
 
 ## The name of the piece of debris nearest you.
@@ -633,7 +711,7 @@ func _label_junk(dr, wi: int):
 			bd = d
 			best = h
 	if not best.is_empty():
-		var pct := roundi(hull_left(str(best.id)) * 100.0)
+		var pct := ceili(jet.left(best) * 100.0)
 		dr.label(best.p + Vector2(0, 62), str(best.name).to_upper() + ("  //  %d%% LEFT" % pct if pct < 100 else ""), Color("#8fe07a"), 8)
 
 func career_lines() -> Array:

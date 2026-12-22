@@ -325,6 +325,10 @@ func fly(dir: Vector2, dt: float):
 		var r: Dictionary = g.rocks.by_id(int(S.current), target_id)
 		if not r.is_empty():
 			want_face = (r.p - S.player).angle()
+	elif g.get("salvage") != null and g.salvage.jet.working:
+		# the salvage laser is a heavy thing to swing (salvage_beam.gd)
+		want_face = g.salvage.jet.face()
+		turn_rate = g.salvage.jet.turn_rate(turn_rate)
 	# v0.71: in a fight the nose follows the pointer (or the pip of the ship
 	# you are shooting at) while WASD strafes; a tap of the afterburner
 	# throws the ship sideways (dogfight.gd)

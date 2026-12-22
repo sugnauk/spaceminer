@@ -117,9 +117,9 @@ const LIMITS := {"collect": [3, 0.05], "break": [4, 0.06], "break_big": [3, 0.1]
 	"ab_shield": [1, 0.3], "ab_dash": [2, 0.1], "ab_ready": [1, 0.3], "ab_deny": [1, 0.25], "ab_multi": [1, 0.3],
 	"beast_growl": [1, 1.5], "beast_roar": [2, 0.3], "beast_bite": [2, 0.1], "beast_hurt": [2, 0.12], "skin": [1, 0.3],
 	"ult_charge": [2, 0.5], "ult_lance": [2, 0.3], "ult_ready": [1, 1.0],
-	"radio_crackle": [1, 0.5], "ent_concord": [1, 2.0], "ent_vharr": [1, 2.0], "ent_rust": [1, 2.0], "ent_city": [1, 2.0]}
+	"radio_crackle": [1, 0.5], "wash_tick": [4, 0.05], "wash_clunk": [2, 0.2], "wash_done": [1, 0.5], "ent_concord": [1, 2.0], "ent_vharr": [1, 2.0], "ent_rust": [1, 2.0], "ent_city": [1, 2.0]}
 const PRIORITY := {"discover_big": 10, "clear": 10, "ent_concord": 10, "ent_vharr": 10, "ent_rust": 10, "ent_city": 10, "achievement": 9, "discover": 8, "contract": 7, "research": 7, "upgrade": 6,
-	"overheat": 6, "warp": 6, "hull_alarm": 6, "ship_break": 5, "hit_take": 4, "deliver": 5, "break_big": 4, "explode": 4, "break": 3, "launch": 3, "collect": 2, "pulse": 1, "fracture": 5, "laser_spool": 3}
+	"overheat": 6, "warp": 6, "hull_alarm": 6, "ship_break": 5, "hit_take": 4, "deliver": 5, "break_big": 4, "explode": 4, "break": 3, "launch": 3, "collect": 2, "pulse": 1, "fracture": 5, "laser_spool": 3, "wash_done": 6, "wash_clunk": 4}
 
 func _init(game):
 	g = game
@@ -169,7 +169,7 @@ func _ready():
 		p.finished.connect(_done.bind(p))
 		add_child(p)
 		pool_ui.append(p)
-	for n in ["laser_loop", "engine_loop", "machine_loop"]:
+	for n in ["laser_loop", "engine_loop", "machine_loop", "wash_loop"]:
 		var path = "res://assets/sfx/" + n + ".wav"
 		if ResourceLoader.exists(path):
 			var s: AudioStreamWAV = load(path)
@@ -256,7 +256,7 @@ func apply_volumes():
 			AudioServer.set_bus_volume_db(i, lin(float(s.get(pair[1], 0.7))))
 
 ## Play a one-shot. pos == Vector2.ZERO means a non-spatial interface sound.
-func play(name: String, pos: Vector2, db := 0.0):
+func play(name: String, pos: Vector2, db := 0.0, pitch := 0.0):
 	if not streams.has(name):
 		return
 	var lim: Array = LIMITS.get(name, [4, 0.03])
@@ -290,7 +290,7 @@ func play(name: String, pos: Vector2, db := 0.0):
 	p.set_meta("name", name)
 	p.stream = streams[name]
 	p.volume_db = db
-	p.pitch_scale = randf_range(0.94, 1.06)
+	p.pitch_scale = pitch if pitch > 0.0 else randf_range(0.94, 1.06)
 	if spatial:
 		p.global_position = pos
 	p.play()
@@ -305,6 +305,13 @@ func tick(dt: float):
 		var sp: float = g.mfx.spool if g.mfx != null else 1.0
 		lp.volume_db = lerpf(lp.volume_db, -16.0 + 7.0 * sp if firing else -80.0, minf(1.0, dt * 12))
 		lp.pitch_scale = {"plasma": 0.7, "lance": 1.4, "graviton": 0.55, "chain": 1.25, "wide": 0.85}.get(str(g.ship.st.get("kind", "")), 1.0) * (0.75 + 0.25 * sp)
+	if loops.has("wash_loop"):
+		# the salvage laser: a full roar on hull, a thin hiss over bare frame
+		var wp: AudioStreamPlayer = loops.wash_loop
+		var jet = g.salvage.jet
+		var wash: bool = g.salvage.beam_on
+		wp.volume_db = lerpf(wp.volume_db, -19.0 + 7.0 * float(jet.bite) if wash else -80.0, minf(1.0, dt * (12.0 if wash else 7.0)))
+		wp.pitch_scale = lerpf(1.45, 0.95, float(jet.bite)) * (0.7 + 0.3 * float(jet.spool))
 	if loops.has("engine_loop"):
 		var ep: AudioStreamPlayer = loops.engine_loop
 		var prof: Dictionary = engine_profile(g.db.hull(int(g.S.hull_id)))
@@ -629,6 +636,6 @@ func step_music(dt: float):
 		stems[n].volume_db = lin(float(layer_vol[n]) * duck) - 6.0
 	# engines and beams fall silent once you step off the ship
 	if zone() != "space":
-		for n in ["engine_loop", "laser_loop"]:
+		for n in ["engine_loop", "laser_loop", "wash_loop"]:
 			if loops.has(n):
 				loops[n].volume_db = lerpf(loops[n].volume_db, -80.0, minf(1.0, dt * 3.0))
