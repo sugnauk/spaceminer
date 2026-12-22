@@ -12,10 +12,7 @@ Same grid and axes as interior.py: a floor tile is 16x16 voxels, x = east,
 
 vx_bk_nest          a sandbag horseshoe facing south (open at the back),
                     an ammo box and a pintle post for the gun
-vx_bk_gun           the heavy gun on its pintle, faces +x: long barrel with
-                    a cooling jacket, a gun shield, an ammo drum
-vx_bk_gun_dead      the same knocked out: barrel drooping, shield torn,
-                    scorched
+vx_bk_gun, _dead    the heavy gun on it: in enemies.py
 vx_bk_door_ew       one tile of the command bunker's armoured door across a
                     north-south trench (16 wide): olive slab in a concrete
                     frame, rivets, a red lamp on top
@@ -74,39 +71,6 @@ def build_nest():
     m.box(4, 2, 1, 6, 3, 2, "stencil")
     for (x, y) in ((-5, 4), (-3, 5), (-6, 2)):
         m.box(x, y, 0, x + 1, y + 1, 1, "brass")
-    return m
-
-
-def build_gun(dead=False):
-    """The heavy gun facing +x on its swivel: receiver, a long jacketed
-    barrel, a curved gun shield, an ammo drum and grips at the back."""
-    m = V.Model(26, 16, 11)
-    body = "soot" if dead else "war_gun"
-    m.box(-5, -2, 0, 4, 2, 4, body)                    # receiver
-    m.box(-5, -2, 4, 3, 2, 5, "war_gun2")
-    m.box(-8, -1, 1, -5, 1, 3, "gunmetal2")            # grips
-    m.box(-9, -2, 1, -8, 2, 4, "gunmetal2")
-    m.box(-2, 2, 0, 2, 6, 4, "olive" if not dead else "soot")   # ammo drum
-    m.box(-2, 2, 4, 2, 6, 5, "olive2")
-    if dead:
-        # the barrel snapped and drooping, the shield torn half away
-        m.box(4, -1, 0, 9, 1, 2, "soot")
-        m.box(9, -1, 0, 12, 1, 1, "heat_blue")
-        m.box(5, -7, 0, 6, -2, 5, "soot")
-        m.box(5, 3, 0, 6, 5, 3, "rust_streak")
-    else:
-        m.box(4, -1, 1, 13, 1, 3, "gunmetal")          # cooling jacket
-        for x in range(5, 13, 2):
-            m.box(x, -1, 3, x + 1, 1, 4, "gunmetal2")  # jacket fins
-        m.box(13, -1, 1, 17, 0, 2, "dark")             # bare barrel
-        m.box(17, -1, 1, 18, 0, 2, "gunmetal2")        # muzzle
-        # the shield: a plate across the front, a little taller each side
-        m.box(4, -7, 0, 5, 7, 7, "olive")
-        m.box(4, -7, 0, 5, -5, 8, "olive2")
-        m.box(4, 5, 0, 5, 7, 8, "olive2")
-        m.box(4, -1, 2, 5, 1, 4, "empty")              # the slot for the barrel
-        m.box(4, -1, 2, 5, 1, 3, "gunmetal")
-        m.box(4, -7, 6, 5, 7, 7, "hazard")
     return m
 
 
@@ -240,8 +204,6 @@ def build_locker(open_=False):
 
 MODELS = {
     "vx_bk_nest": KR.finished(build_nest, seed=601, dapple=0.25, nick=0.04, shade=0.45),
-    "vx_bk_gun": KR.finished(lambda: build_gun(False), seed=602, dapple=0.12, nick=0.03, shade=0.4),
-    "vx_bk_gun_dead": KR.finished(lambda: build_gun(True), seed=602, dapple=0.25, nick=0.08, shade=0.4),
     "vx_bk_door_ew": KR.finished(lambda: build_door("x"), seed=603, dapple=0.15, nick=0.04, shade=0.4),
     "vx_bk_door_ns": KR.finished(lambda: build_door("y"), seed=604, dapple=0.15, nick=0.04, shade=0.4),
     "vx_bk_charge": KR.finished(build_charge, seed=605, dapple=0.08, nick=0.0, shade=0.3),
