@@ -1,0 +1,20 @@
+{
+ "name": "vx_base_bit_concord_4",
+ "voxel": 1.5,
+ "w": 16,
+ "h": 16,
+ "pad": 1,
+ "depth": 27,
+ "volume_atlas": true,
+ "fine": 1.33333,
+ "anchors": {
+  "blink": [
+   [
+    0.0,
+    0.0,
+    51.0
+   ]
+  ]
+ },
+ "parts": {}
+}

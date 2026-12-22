@@ -811,6 +811,7 @@ const GANTRY_LIFT := 50.0     # crane rails along the tops of a dock's walls
 ## Stations lie under every ship: only the tower and the cranes stand over
 ## them. Pieces sort among themselves from here.
 const UNDER := -4.0e6
+const BAY_LIFT := 12.0        # height of a dock's floor
 
 func kit(wi: int) -> String:
 	var key := FStyle.station_key(g, int(g.db.system_of(wi)))
@@ -861,6 +862,7 @@ func draw_voxel(v, wi: int):
 		if g.drawer.visible(tw, 520.0):
 			v.put(pre + "halo", tw, g.time * 0.05, CORE_K, tint, TOWER_LIFT, UNDER * 0.4)
 			v.put(pre + "tower", tw, 0.0, CORE_K, tint, TOWER_LIFT)
+			v.shadow(pre + "tower", tw, 0.0, CORE_K, UNDER * 0.42, TOWER_LIFT)
 			for b in v.anchor(pre + "tower", "beacon", tw, 0.0, CORE_K):
 				v.add_light(b, 300.0, 420.0, lamp, 0.6)
 			for l in v.anchor(pre + "tower", "lights", tw, 0.0, CORE_K).slice(0, 6):
@@ -890,6 +892,7 @@ func draw_voxel(v, wi: int):
 					var f := lerpf(-0.12, 0.08, 0.5 + 0.5 * sin(g.time * 0.11 + i * 2.0 + q * 2.6)) + q * 0.3
 					var gp: Vector2 = pt.piece + dir * float(DOCKS[i].len) * f
 					v.put(gn, gp, float(pt.a), float(pt.k), tint, GANTRY_LIFT, pt.piece.y + 700.0 + q)
+					v.shadow(gn, gp, float(pt.a), float(pt.k), UNDER * 0.25 + i + 0.5, BAY_LIFT, GANTRY_LIFT - BAY_LIFT, true)
 
 ## Trams run between the tower and the docks, two to a line, and wait at
 ## each end.
@@ -1016,7 +1019,9 @@ func _draw_parked(v, wi: int, pt: Dictionary):
 			model = PARKED.vx_xs_pads[0][h % 5]
 			sc = 0.7
 		if v.has_sprite(model):
-			v.put(model, sp, float(pt.a) + (PI if h % 2 == 0 else 0.0), sc, Color(0, 0, 0, 1), 12.0)
+			var a := float(pt.a) + (PI if h % 2 == 0 else 0.0)
+			v.put(model, sp, a, sc, Color(0, 0, 0, 1), BAY_LIFT)
+			v.shadow(model, sp, a, sc, UNDER * 0.25 + int(pt.i) + 0.6, BAY_LIFT, 6.0)
 
 ## The exchange's colours follow the system's culture (v0.23).
 func livery(wi: int) -> Color:

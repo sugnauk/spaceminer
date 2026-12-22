@@ -48,6 +48,7 @@ func _init(game):
 	fit = HullFit.new(game)
 	layer = Voxel.new(game)
 	layer.draw_fn = draw_layer
+	layer.material.set_shader_parameter("shade_reach", 60.0)     # tall stations throw their whole shadow
 	fx = Node2D.new()
 	var m := CanvasItemMaterial.new()
 	m.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
@@ -347,12 +348,19 @@ func draw_station(v, w: Dictionary):
 	deck().draw(v, int(g.S.current), w, lk, lvl)
 	v.put(hub, Vector2.ZERO, 0.0, K, liv)
 	draw_parts(v, v.sprite(hub), Vector2.ZERO, K, true)
+	v.shadow(hub, Vector2.ZERO, 0.0, K, BaseDeck.SHADE)
+	for b in w.structures:
+		if not g.db.struct_by_key[b.key].has("field") and has_struct(b) and g.drawer.visible(b.p, 180):
+			v.shadow(struct_name(b), b.p, 0.0, 1.0, BaseDeck.SHADE)
+	if ship_shown() and deck().under(int(g.S.current), g.S.player):
+		v.shadow(hull_name(), g.S.player, float(g.S.facing), hull_scale(), BaseDeck.SHADE + 5.0e5, 0.0, 16.0)
 	draw_links(v, w)
 	var mods: Array = lk.mods
 	for i in range(mini(lvl, mods.size())):
 		for m in mods[i]:
 			if v.has_sprite(m[0]):
 				v.put(m[0], m[1], 0.0, m[2], liv)
+				v.shadow(m[0], m[1], 0.0, m[2], BaseDeck.SHADE)
 	draw_settlement(v, lk, lvl)
 	for b in v.anchor(hub, "beacon", Vector2.ZERO, 0.0, K):
 		v.add_light(b, 30.0 * K, 60.0 * K, Color(1.0, 0.85, 0.6), 0.6)
@@ -1986,15 +1994,18 @@ func draw_settlement(v, lk: Dictionary, lvl: int):
 		var d: Array = lk.decor[i]
 		if v.has_sprite(d[0]) and g.drawer.visible(d[1], 60):
 			v.put(d[0], d[1], d[2], 1.5, liv)
+			v.shadow(d[0], d[1], d[2], 1.5, BaseDeck.SHADE)
 	var lp: Vector2 = lk.land_pos
 	var lsc := float(lk.get("land_sc", 1.0))
 	if v.has_sprite(lk.landmark) and g.drawer.visible(lp, 120.0 * lsc):
 		v.put(lk.landmark, lp, lk.land_ang, lsc, liv)
+		v.shadow(lk.landmark, lp, lk.land_ang, lsc, BaseDeck.SHADE)
 		for b in v.anchor(lk.landmark, "beacon", lp, lk.land_ang, lsc):
 			v.add_light(b, 40.0, 90.0, livery_color().lightened(0.3), 0.5)
 	for f in lk.flank:
 		if v.has_sprite(f[0]) and g.drawer.visible(f[1], 40):
 			v.put(f[0], f[1], 0.0, 1.0, liv)
+			v.shadow(f[0], f[1], 0.0, 1.0, BaseDeck.SHADE)
 
 const CABLE_LIFT := 40.0     # cable height above the plane (world units)
 const CAR_LIFT := 30.0       # gondola centre height

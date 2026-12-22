@@ -804,7 +804,7 @@ def back_block(p, hx, hy, back, z):
     for k in range(n):
         cy = -hy + w * (k + 0.5)
         b = p.rect(-hx + 6, back - 5, cy - w / 2 + 4, cy + w / 2 - 4)
-        zt = z - (0 if k == 1 else 3)
+        zt = z + 5 if k == 1 else z - 3
         p.slab(b, z - 8, zt, "alt" if k == 1 else "hull", rim="trim2" if k == 1 else "trim", bevel=True)
         gl = p.rect(-hx + 11, back - 10, cy - w / 2 + 9, cy + w / 2 - 9)
         if k == 1:
@@ -820,6 +820,15 @@ def back_block(p, hx, hy, back, z):
             for q in range(1, 5):
                 p.g[gl & (row >= q) & (row < 6), zt - 3 + q] = p.c("dim" if q == 4 else "metal2")
             p.top(gl & (row < 2), "lit" if k == 0 else "dim")
+    # a control tower over the mouth side, exhaust stacks behind it
+    cx, cy = back - 13, w / 2 - 13
+    p.slab(p.rect(cx - 9, cx + 9, cy - 9, cy + 9), z, z + 11, "hull", rim="trim", bevel=True)
+    p.slab(p.rect(cx - 7, cx + 8, cy - 7, cy + 7), z + 11, z + 17, "alt", rim="trim2", bevel=True)
+    p.g[p.rim(p.rect(cx - 7, cx + 8, cy - 7, cy + 7)), z + 12:z + 15] = p.c("lit")
+    for q in range(3):
+        m2 = p.disc(-hx + 14, -w / 2 + 12 + q * 10, 3.6)
+        p.slab(m2, z, z + 13 - q * 3, "metal", top="dark2")
+        p.slab(m2, z + 8 - q * 3, z + 10 - q * 3, "trim")
     p.slab(p.rect(back - 3, back + 3, -hy, hy), 5, z + 2, "dark", top="trim")
     for z2 in (z - 9, z - 4):
         w2 = p.rect(back + 1, back + 3.5, -hy + 8, hy - 8)
@@ -866,7 +875,7 @@ def hangar(style, name, sx, sy, k, bays, pads, z, seed, cls):
         for s in (1, -1):
             p.hazard(p.rect(back + 3, hx - 1, *sorted((cy + s * hw, cy + s * (hw - 1.6)))), 4)
             g = p.rect(back + 3, hx - 3, *sorted((cy + s * (hw - 3), cy + s * (hw - 5))))
-            p.pit(g, 5, "dark2")
+            p.pit(g, 3, "dark2")
             p.top(g & (np.mod(np.floor(x + 400), 8) < 5), "glow2")
         d = np.hypot(x - px, y - cy)
         R = hw * 0.66
@@ -879,12 +888,15 @@ def hangar(style, name, sx, sy, k, bays, pads, z, seed, cls):
             for ox in (-0.45, 0.0, 0.45):
                 cx = px + ox * (hx - back)
                 q = p.rect(cx - 4, cx + 4, *sorted((cy + s * (hw - 7), cy + s * (hw - 11))))
-                p.slab(q, 6, 10, "alt", top="trim")
+                p.slab(q, 6, 13, "alt", top="trim")
                 p.top(p.inset(q, 1), "dark")
         for ox in (-0.22, 0.22):
-            q = p.rect(px + ox * (hx - back) - 5, px + ox * (hx - back) + 5, cy - 3, cy + 3)
-            p.pit(q, 5, "dark2")
-            p.top(q & (np.mod(np.floor(x), 2) == 0), "metal2")
+            q = p.rect(px + ox * (hx - back) - 8, px + ox * (hx - back) + 8, cy - 5, cy + 5)
+            p.top(q, "trim")
+            q = p.inset(q, 1)
+            p.pit(q, 2, "dark2")
+            p.top(q & (np.mod(np.floor(x), 4) == 0), "metal2")
+            p.top(q & (np.abs(y - cy) < 1), "glow2")
         for cx in np.arange(back + 14, hx - 8, 14):
             ch = lane & (np.abs(np.abs(y - cy) - (x - cx) * 1.0) < 1.2) & (x - cx > 0) & (x - cx < 5)
             p.top(ch, "trim")
@@ -981,6 +993,14 @@ def pads(style):
     g = p.rect(-48, 77, -1.5, 1.5)
     p.pit(g, 6, "dark2")
     p.top(g & (np.mod(np.floor(x + 400), 8) < 5), "glow")
+    for t in [p.rect(-50, 74, s * 11 - 3, s * 11 + 3) for s in (1, -1)] + [p.rect(2, 9, *sorted((s * 14, s * 78))) for s in (1, -1)]:
+        p.top(p.ngon(0, 0, 200, 4) & t, "trim")
+        t = p.inset(t, 1)
+        p.pit(t, 3, "dark2")
+        run = (np.abs(np.abs(y) - 11) < 1) | ((np.abs(x - 5.5) < 1) & (np.abs(y) > 13))
+        p.slab(t & run, 3, 5, "copper")
+        p.slab(t & (np.mod(np.floor(np.where(np.abs(y) < 14, x, y) + 400), 22) < 3), 3, 9, "alt", top="trim")
+        p.top(t & ~run & (np.mod(np.floor(np.where(np.abs(y) < 14, x, y) + 400), 11) == 7), "lit")
     for cx, cy in ((-27, -39), (39, -39), (-27, 39), (39, 39)):
         m = p.ngon(cx, cy, 21, 8, TAU / 16)
         p.slab(m, 5, 13, "hull", rim="trim", bevel=True)

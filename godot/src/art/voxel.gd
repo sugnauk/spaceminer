@@ -165,6 +165,24 @@ func put(name: String, pos: Vector2, angle: float, scale := 1.0, tint := Color(0
 		tint.g = 1.0              # tells the shader the texture is a volume atlas
 	put_tex(s.tex, pos, angle, scale, tint, float(s.get("depth", 32)), lift, order, float(s.w) if atlas else -1.0)
 
+## The shade a volume-atlas model throws on the flat deck it stands on: the
+## model's own voxels against the sun, so a crane's shadow looks like the
+## crane. Put it with an order between the deck and what stands there. lift is
+## the deck's height, drop how far above it the model floats; between keeps
+## the shade within the model's own width (a crane over a dock with walls).
+const SUN := Vector3(-0.55, -0.6, 0.58)      # shaders/voxel.gdshader sun_dir
+func shadow(name: String, pos: Vector2, angle: float, scale: float, order: float, lift := 0.0, drop := 0.0, between := false):
+	var s = sprite(name)
+	if s == null or not s.get("volume_atlas", false):
+		return
+	scale *= float(s.get("fine", 1.0))
+	drop += float(s.get("base", 0)) * VOXEL * scale
+	var off := Vector2(SUN.x, SUN.y) * (-drop / SUN.z)
+	var p := pos + off - Vector2(0, lift * view_tan)
+	queue.append([order, s.tex, p, angle, scale, Color(0, SHADE_G, 0, 1), float(s.get("depth", 32)), float(s.w), off.rotated(-angle).y / (VOXEL * scale) if between else INF])
+
+const SHADE_G := 254.0 / 255.0
+
 func put_tex(t: Texture2D, pos: Vector2, angle: float, scale := 1.0, tint := Color(0, 0, 0, 1), zmax := 32.0, lift := 0.0, order = null, map_w := -1.0):
 	if pos.y < gone_y:
 		return
@@ -206,6 +224,12 @@ func _flush():
 		if q[7] > 0.0:
 			ts.x = q[7]
 		var src := region(ts, zmax * view_tan, q[3])
+		if tint.g > 0.994 and tint.g < 0.998:
+			src = cast_region(ts, zmax, q[3])
+			if q[8] != INF:
+				src = src.intersection(Rect2(src.position.x, -q[8], src.size.x, ts.y))
+				if not src.has_area():
+					continue
 		var u := VOXEL * scale
 		draw_set_transform(q[2], q[3])
 		# alpha: 1 - flash / 2, or under 0.495 a cut-open hull (cut())
@@ -235,6 +259,17 @@ static func region(ts: Vector2, reach: float, a: float) -> Rect2:
 	# not 0) from adding a texel the spare one already covers
 	var lo := (Vector2(minf(0.0, up.x), minf(0.0, up.y)) - Vector2.ONE + Vector2(1e-4, 1e-4)).floor()
 	var hi := (ts + Vector2(maxf(0.0, up.x), maxf(0.0, up.y)) + Vector2.ONE - Vector2(1e-4, 1e-4)).ceil()
+	return Rect2(lo, hi - lo)
+
+## The same for a cast shadow: the footprint stretched away from the sun as
+## far as the tallest voxel throws. The sun is fixed on the screen, and the
+## screen squashes the world (tilt), so the way there is worked out in that.
+func cast_region(ts: Vector2, zmax: float, a: float) -> Rect2:
+	var sq := cos(atan(view_tan))
+	var sun := Vector2(SUN.x, SUN.y / sq).normalized().rotated(-a)
+	var far := -sun * minf(zmax * Vector2(SUN.x, SUN.y).length() / SUN.z, 150.0)
+	var lo := (Vector2(minf(0.0, far.x), minf(0.0, far.y)) - Vector2.ONE).floor()
+	var hi := (ts + Vector2(maxf(0.0, far.x), maxf(0.0, far.y)) + Vector2.ONE).ceil()
 	return Rect2(lo, hi - lo)
 
 ## Anchor points of a sprite in world space.

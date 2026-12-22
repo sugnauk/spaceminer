@@ -8,6 +8,7 @@ var g
 const CELL := 64.0           # a deck tile, world units
 const THICK := 26.0          # its top is level with the flight plane
 const ORDER := -1.0e6        # under everything else at the base
+const SHADE := ORDER + 2.5e5 # shadows: over the deck, under all that stands on it
 const DIRS := [Vector2i(1, 0), Vector2i(0, -1), Vector2i(-1, 0), Vector2i(0, 1)]   # east, north, west, south: the bits of a mask
 ## The hub at each home system (base.gd OPTIONS), and the deck kit it wears.
 const HOMES := {0: "yard", 2: "frost", 1: "forge", 20: "rock"}
@@ -19,8 +20,10 @@ const SHAPES := {
 	5: ["run", 0], 10: ["run", 1], 3: ["corner", 0], 6: ["corner", 1], 12: ["corner", 2], 9: ["corner", 3],
 	7: ["tee", 0], 14: ["tee", 1], 13: ["tee", 2], 11: ["tee", 3], 15: ["full", 0],
 }
-const LOTS := 9
-const COUNT := {"full": 6, "tee": 3, "corner": 2, "run": 3, "end": 2, "lone": 1}
+const LOTS := 13
+const BITS := 6              # small things for the gaps beside buildings
+const STEP := 10.0           # world units a plinth raises a plot
+const COUNT := {"full": 7, "tee": 3, "corner": 2, "run": 3, "end": 2, "lone": 1}
 
 var cache := {}              # planet -> [key, tiles]
 
@@ -57,7 +60,8 @@ func footing(w: Dictionary, lk: Dictionary, lvl: int) -> Array:
 		out.append([f[1], Vector2(24, 24)])
 	return out
 
-## The deck's tiles and the blocks on them: [centre, model, angle, sort offset].
+## The deck's tiles and the blocks on them: [centre, model, angle, sort offset,
+## height].
 func tiles(wi: int, w: Dictionary, lk: Dictionary, lvl: int) -> Array:
 	var foot := footing(w, lk, lvl)
 	var key := hash([foot, lk.land_pos, hub_key(wi)])
@@ -115,10 +119,31 @@ func tiles(wi: int, w: Dictionary, lk: Dictionary, lvl: int) -> Array:
 				lot = false
 		if lot:
 			n = 0
-			out.append([p, "vx_base_lot_%s_%d" % [kit, posmod(h / 9 + c.x * 2 + c.y * 5, LOTS)], float(h / 7 % 4) * PI * 0.5, 5.0e5])
-		out.append([p, "vx_base_deck_%s_%s%d" % [kit, sh[0], n], a, 0.0])
-	cache[wi] = [key, out]
+			# neighbouring plots share a level, so they step up as terraces
+			var up := posmod(hash([wi, floori(c.x / 2.0), floori(c.y / 2.0), "level"]), 3) if str(sh[0]) == "full" else 0
+			if up > 0:
+				out.append([p, "vx_base_plinth_%s_%d" % [kit, up], 0.0, 4.9e5, 0.0])
+			out.append([p, "vx_base_lot_%s_%d" % [kit, posmod(h / 9 + c.x * 2 + c.y * 5, LOTS)], float(h / 7 % 4) * PI * 0.5, 5.0e5, up * STEP])
+		elif n == 0 or str(sh[0]) != "full":
+			for q in range(4):
+				var at := p + Vector2(15 if q % 2 == 0 else -15, 15 if q < 2 else -15)
+				var hq := posmod(hash([wi, c.x, c.y, q]), 997)
+				if hq % 6 != 0 and _clear(at, foot, lines):
+					out.append([at, "vx_base_bit_%s_%d" % [kit, hq % BITS if hq % 7 else 1], float(hq / 6 % 4) * PI * 0.5, 5.0e5, 0.0])
+		out.append([p, "vx_base_deck_%s_%s%d" % [kit, sh[0], n], a, 0.0, -THICK])
+	cache[wi] = [key, out, on]
 	return out
+
+## Room for something small here, clear of buildings, their fronts and tubes.
+func _clear(p: Vector2, foot: Array, lines: Array) -> bool:
+	for f in foot:
+		var r := (p - (f[0] as Vector2)).abs() - (f[1] as Vector2)
+		if r.x < 6.0 and r.y < (20.0 if p.y > (f[0] as Vector2).y else 4.0):
+			return false
+	for l in lines:
+		if Geometry2D.get_closest_point_to_segment(p, Vector2.ZERO, l).distance_to(p) < 28.0:
+			return false
+	return true
 
 func _mark(on: Dictionary, c: Vector2, half: Vector2):
 	var a := ((c - half) / CELL + Vector2(0.2, 0.2)).round()
@@ -166,7 +191,14 @@ func _close(on: Dictionary):
 			if not out.has(Vector2i(x, y)):
 				on[Vector2i(x, y)] = true
 
+## Is this spot over the deck?
+func under(wi: int, p: Vector2) -> bool:
+	return cache.has(wi) and cache[wi][2].has(Vector2i((p / CELL).round()))
+
 func draw(v, wi: int, w: Dictionary, lk: Dictionary, lvl: int):
 	for t in tiles(wi, w, lk, lvl):
-		if g.drawer.visible(t[0], 60.0):
-			v.put(t[1], t[0], t[2], 1.0, g.vworld.liv, -THICK if t[3] == 0.0 else 0.0, ORDER + t[3] + (t[0] as Vector2).y)
+		var p: Vector2 = t[0]
+		if g.drawer.visible(p, 80.0):
+			v.put(t[1], p, t[2], 1.0, g.vworld.liv, t[4], ORDER + t[3] + p.y)
+			if t[3] > 0.0:
+				v.shadow(t[1], p, t[2], 1.0, SHADE, 0.0, t[4])

@@ -13,7 +13,8 @@ Decks (vx_base_deck_<style>_<shape><n>): a tile is CELL world units a side and
 its top is level with the plane; the game turns it to fit (base_deck.gd).
 Shapes, by the sides that join on: full (4), tee (3, open side south), corner
 (east and north), run (east and west), end (east), lone (none).
-Lots (vx_base_lot_<style>_<n>) are the small blocks that fill free plots.
+Lots (vx_base_lot_<style>_<n>) are the small blocks that fill free plots; vx_base_plinth_<style>_<n> raises one,
+vx_base_bit_<style>_<n> goes beside buildings.
 Every hub's landing hatches are at (PAD, PAD) and (-PAD, -PAD), where exchange_dock lands you.
 """
 import math
@@ -292,7 +293,7 @@ def rock():
 
 
 SHAPES = {"full": "ENWS", "tee": "ENW", "corner": "EN", "run": "EW", "end": "E", "lone": ""}
-COUNT = {"full": 6, "tee": 3, "corner": 2, "run": 3, "end": 2, "lone": 1}
+COUNT = {"full": 7, "tee": 3, "corner": 2, "run": 3, "end": 2, "lone": 1}
 
 
 def deck(style, shape, n):
@@ -347,6 +348,15 @@ def deck(style, shape, n):
             p.greeble(core, 22, size=(2, 6), tall=4)
             p.slab(p.disc(4, 3, 6), D, D + 3, "dark", rim="metal")
             p.top(p.disc(4, 3, 4) & (np.mod(np.floor(np.arctan2(y - 3, x - 4) / TAU * 6 + 6), 2) == 0), "metal2")
+        elif n == 6:                                      # a shaft down to the machinery
+            q = p.rect(-13, 13, -13, 13)
+            p.pit(q, 2, "dark2")
+            w = p.rim(q)
+            p.slab(p.rim(p.rect(-15, 15, -15, 15), 2), D - 1, D + 2, "hull", top="orange")
+            p.g[(p.x > -14) & (p.x < 14) & (np.abs(np.abs(p.y) - 13.5) < 0.6), 5] = p.c("lit")
+            p.greeble(p.rect(-12, 12, -12, 12), 16, size=(2, 6), tall=6)
+            p.top(p.disc(-5, 5, 3), "glow2")
+            p.slab(p.rect(-13, 13, -2, 2), D - 3, D - 1, "metal2", top="metal")
         else:                                             # greens under a frame
             q = p.rect(-12, 12, -10, 10)
             p.slab(q, D, D + 2, "alt", rim="trim")
@@ -371,12 +381,12 @@ def deck(style, shape, n):
     p.export("vx_base_deck_%s_%s%d" % (style, shape, n), 1)
 
 
-LOTS = 9
+LOTS = 13
 
 
 def lot(style, n):
     """What fills a free plot of deck: stands on a tile, low enough to fly over."""
-    p = Piece(style, 30, 30, 26, 1.0, 300 + n, U)
+    p = Piece(style, 30, 30, 52, 1.0, 300 + n, U)
     x, y = p.x, p.y
     p.slab(p.rect(-14, 14, -14, 14), 0, 1, "dark2")
     if n == 0:                                            # homes round a court
@@ -428,15 +438,78 @@ def lot(style, n):
         p.slab(p.rect(-8, 0, -9, 9) & (np.abs(y) + x < 6), 5, 7, "alt", rim="orange2")
         p.slab(p.rect(3, 7, -2, 2), 10, 11, "glass")
         p.slab(p.rect(-11, -8, -3, 3), 5, 9, "dark")
+    elif n == 9:                                          # a housing tower in setbacks
+        for k, (r, z) in enumerate(((13, 12), (10.5, 24), (8, 35), (5, 42))):
+            block(p, -r, r - 1, -r + 1, r, 0 if k == 0 else (12, 24, 35)[k - 1], z, "hull" if k % 2 == 0 else "alt", "orange", 5 if k < 3 else 0)
+        p.mast(-1, 0, 6)
+    elif n == 10:                                         # tall silos under a walkway
+        for cx, cy, z in ((-7, 7, 32), (7, 7, 27), (-7, -7, 23), (7, -7, 36)):
+            p.slab(p.disc(cx, cy, 6), 0, z, "alt", rim="orange2")
+            p.dome(cx, cy, 5.5, z, 4, "hull", 6, "metal2")
+            p.g[p.rim(p.disc(cx, cy, 6)), z - 6:z - 4] = p.c("orange")
+        p.slab(p.rect(-1.5, 1.5, -13, 13), 18, 20, "metal", top="metal2")
+        p.slab(p.rect(-13, 13, -1.5, 1.5), 18, 20, "metal", top="metal2")
+    elif n == 11:                                         # twin offices joined by a bridge
+        block(p, -13, -2, -12, 10, 0, 34, "hull", "orange", 8)
+        block(p, 4, 13, -9, 12, 0, 25, "alt", "orange2", 8)
+        p.slab(p.rect(-3, 5, -3, 3), 14, 18, "dark", top="glass")
+        block(p, 3, 13, -14, -10, 0, 6, "dark", "metal", 0)
+    elif n == 12:                                         # a cooling tower and its pumps
+        for z in range(0, 34):
+            r = 9.5 + 3.0 * ((z - 22) / 22.0) ** 2
+            p.g[p.disc(-1, 1, r, r - 2.2), z] = p.c("orange" if z in (27, 28) else ("hull" if z % 9 else "alt"))
+        p.slab(p.disc(-1, 1, 9), 0, 10, "dark2", top="glow2")
+        p.boxes(-14, 14, -15, -11, 1, 2, 6, 3)
     else:                                                 # a machine hall, pipes over the roof
         block(p, -13, 6, -13, 13, 0, 10, "alt", "orange", 10)
         for k in range(3):
             p.pipe([(-12, -8 + k * 6), (13, -8 + k * 6)], 12, ("copper", "pipe", "metal")[k], 1.0)
             p.slab(p.rect(11, 14, -10 + k * 6, -6 + k * 6), 0, 13, "metal2")
         p.greeble(p.rect(6, 14, -13, 13), 8, size=(2, 4), tall=6)
-    p.windows(2, 20, 4, share=0.6, every=3)
+    p.windows(2, 40, 4, share=0.6, every=3)
     p.dirt(0.8)
     p.export("vx_base_lot_%s_%d" % (style, n), 1)
+
+
+BITS = 6
+
+
+def bit(style, n):
+    """Something small for a gap beside a building."""
+    p = Piece(style, 14, 14, 30, 1.0, 500 + n, U)
+    if n == 0:
+        p.boxes(-6, 6, -6, 6, 0, 4, 6, 3, 0.1)
+    elif n == 1:                                          # a hut with a lit door
+        block(p, -6, 5, -5, 6, 0, 9, "hull", "orange", 3)
+        p.g[p.rect(-1, 2, -5, -4), 1:6] = p.c("lit")
+    elif n == 2:                                          # a tank on legs
+        p.slab(p.disc(0, 0, 4), 0, 3, "dark")
+        p.slab(p.disc(0, 0, 5.6), 3, 15, "alt", rim="orange2")
+        p.dome(0, 0, 5, 15, 3, "hull")
+    elif n == 3:                                          # a vent stack
+        p.slab(p.rect(-6, 6, -6, 6), 0, 4, "dark", rim="metal")
+        p.slab(p.disc(-2, 1, 3.2), 4, 20, "hull", top="dark")
+        p.slab(p.disc(-2, 1, 3.2), 15, 17, "orange")
+        p.slab(p.disc(4, -3, 2.2), 4, 11, "metal", top="ember")
+    elif n == 4:                                          # a mast with dishes
+        p.slab(p.rect(-4, 4, -4, 4), 0, 5, "hull", rim="orange")
+        p.mast(0, 0, 20, bars=2)
+    else:                                                 # an apartment slab
+        block(p, -6, 6, -4, 5, 0, 18, "alt", "orange2", 3)
+    p.windows(2, 20, 4, share=0.7, every=3)
+    p.export("vx_base_bit_%s_%d" % (style, n), 1)
+
+
+def plinth(style, n):
+    """A block that lifts a plot n steps of 5 voxels off the deck."""
+    p = Piece(style, CELL, CELL, 5 * n + 2, 1.0, 400 + n, U)
+    z = 5 * n
+    m = np.ones(p.x.shape, bool)
+    p.slab(m, 0, z, "alt", top="deck", rim="orange2")
+    p.g[p.rim(m), 1] = p.c("glow2")
+    p.g[p.rim(m) & (np.mod(np.floor(p.x + p.y), 8) < 2), 0:z - 1] = p.c("dark")
+    p.plates(p.inset(m, 1), 10, 10, "deck2", "dark2", 0.4)
+    p.export("vx_base_plinth_%s_%d" % (style, n), 1)
 
 
 if __name__ == "__main__":
@@ -448,6 +521,10 @@ if __name__ == "__main__":
                 for s, c in COUNT.items():
                     for n in range(c):
                         deck(st, s, n)
+                for n in range(BITS):
+                    bit(st, n)
+                for n in (1, 2):
+                    plinth(st, n)
                 for n in range(LOTS):
                     lot(st, n)
         else:
