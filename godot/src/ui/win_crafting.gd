@@ -1,7 +1,7 @@
 extends RefCounted
 ## Crafting bench window (v0.26, issue #63): the panel opened at a crafting
 ## spot (home workshop bench, galley, ship's bench, station fabricator).
-## Tabs: Ship mods, Weapons, Munitions, Cooking, Blueprints. Every entry
+## Tabs: Ship mods, Weapons, Munitions, Hides, Cooking, Blueprints. Every entry
 ## shows its materials (have / need), the bench time, what it would cost to
 ## make against the shop price, and why it can't be made here if it can't.
 ## The data and rules are in src/careers/crafting.gd.
@@ -70,6 +70,8 @@ class Bench extends CharPanels.Base:
 				build_list("weapon", "Unique guns: craft-only. One of each.")
 			"munitions":
 				build_munitions()
+			"hides":
+				build_list("hide", "Gear from the animals you hunt on wild planet sites. Parts come from your pack and the ship's lockers. Clean kills and alphas give the rare ones.")
 			"cooking":
 				build_list("meal", "Meals from food packs in your pouch and the ship's fridge. Longer and stronger than stall food.")
 			"blueprints":
@@ -89,8 +91,11 @@ class Bench extends CharPanels.Base:
 			f.add_child(g.ui.lbl("%d/%d %s " % [have, int(m[r]), str(g.db.res(int(r)).name)], 8, g.ui.C_GOOD if ok else g.ui.C_BAD))
 		return f
 
-	func ing_flow(ing: Dictionary) -> HFlowContainer:
+	func ing_flow(ing: Dictionary, parts := {}) -> HFlowContainer:
 		var f := HFlowContainer.new()
+		for k in parts:
+			var got: int = cr().loot_have(str(k))
+			f.add_child(g.ui.lbl("%d/%d %s " % [got, int(parts[k]), g.loadout.item_name(str(k))], 8, g.ui.C_GOOD if got >= int(parts[k]) else g.ui.C_BAD))
 		for k in ing:
 			var have: int = cr().food_have(str(k))
 			f.add_child(g.ui.lbl("%d/%d %s " % [have, int(ing[k]), cr().food_name(str(k))], 8, g.ui.C_GOOD if have >= int(ing[k]) else g.ui.C_BAD))
@@ -110,8 +115,10 @@ class Bench extends CharPanels.Base:
 			desc += "  " + extra
 		box.add_child(ui.wrap_lbl(desc, 8, ui.C_DIM, 590))
 		if str(b.kind) == "meal":
-			box.add_child(ing_flow(b.get("ing", {})))
+			box.add_child(ing_flow(b.get("ing", {}), b.get("loot", {})))
 		else:
+			if b.has("loot"):
+				box.add_child(ing_flow({}, b.loot))
 			box.add_child(mats_flow(cr().mats_for(b)))
 		var lc: Dictionary = cr().local_cost(b)
 		var cost: float = float(lc.cr)
@@ -202,7 +209,7 @@ class Bench extends CharPanels.Base:
 	func build_blueprints():
 		var ui = g.ui
 		box.add_child(ui.wrap_lbl("Blueprints are yours for good. They drop from vaults, bosses, derelict hulks and wrecks, and Priority and Elite missions; station fabricators sell the basic ones.", 8, ui.C_DIM, 590))
-		for kind in ["mod", "weapon", "munition", "meal"]:
+		for kind in ["mod", "weapon", "munition", "hide", "meal"]:
 			var list: Array = cr().of_kind(kind)
 			var n: int = list.filter(func(b): return cr().has(str(b.key))).size()
 			box.add_child(ui.header("%s  %d / %d" % [str(cr().TAB_NAMES[cr().KIND_TAB[kind]]), n, list.size()]))

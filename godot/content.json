@@ -2210,6 +2210,262 @@
      "burger": 2
     },
     "time": 15
+   },
+   {
+    "key": "hide_med",
+    "kind": "hide",
+    "item": "medpen",
+    "n": 2,
+    "ref": 240,
+    "name": "Field medpens",
+    "desc": "Two medpens, drawn from a bio gland.",
+    "tier": 1,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {},
+    "loot": {
+     "gland": 1
+    },
+    "time": 8
+   },
+   {
+    "key": "hide_pack",
+    "kind": "hide",
+    "item": "suit:pack:fieldpack",
+    "n": 1,
+    "ref": 1800,
+    "name": "Field pack",
+    "desc": "The same ten-slot pack the shops sell, sewn from hide.",
+    "tier": 1,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {},
+    "loot": {
+     "hide": 10,
+     "pelt": 3,
+     "horn": 2
+    },
+    "time": 20
+   },
+   {
+    "key": "hide_ram_helmet",
+    "kind": "hide",
+    "item": "suit:helmet:ram",
+    "n": 1,
+    "ref": 1440,
+    "name": "Ramhead helmet",
+    "desc": "Medium helmet with great curled horns.",
+    "tier": 2,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {},
+    "loot": {
+     "horn": 6,
+     "pelt": 3
+    },
+    "time": 20
+   },
+   {
+    "key": "hide_ram_torso",
+    "kind": "hide",
+    "item": "suit:torso:ram",
+    "n": 1,
+    "ref": 3360,
+    "name": "Ramhead core",
+    "desc": "Medium boarding mail under a thick fur ruff.",
+    "tier": 2,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {},
+    "loot": {
+     "pelt": 8,
+     "hide": 8,
+     "horn": 4,
+     "prime": 1
+    },
+    "time": 30
+   },
+   {
+    "key": "hide_ram_legs",
+    "kind": "hide",
+    "item": "suit:legs:ram",
+    "n": 1,
+    "ref": 2160,
+    "name": "Ramhead legs",
+    "desc": "Medium leg mail lined with pelt.",
+    "tier": 2,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {},
+    "loot": {
+     "pelt": 6,
+     "hide": 6,
+     "horn": 2
+    },
+    "time": 25
+   },
+   {
+    "key": "hide_stag_helmet",
+    "kind": "hide",
+    "item": "suit:helmet:stag",
+    "n": 1,
+    "ref": 1380,
+    "name": "Wild Hunt helmet",
+    "desc": "A light Mk III helmet under a stag skull and antlers.",
+    "tier": 3,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {},
+    "loot": {
+     "horn": 3,
+     "pelt": 2,
+     "prime": 1
+    },
+    "time": 20
+   },
+   {
+    "key": "hide_stag_torso",
+    "kind": "hide",
+    "item": "suit:torso:stag",
+    "n": 1,
+    "ref": 2750,
+    "name": "Wild Hunt core",
+    "desc": "A light Mk III coat of pelts with a hunter's cape.",
+    "tier": 3,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {},
+    "loot": {
+     "pelt": 6,
+     "hide": 4,
+     "prime": 2
+    },
+    "time": 30
+   },
+   {
+    "key": "hide_stag_legs",
+    "kind": "hide",
+    "item": "suit:legs:stag",
+    "n": 1,
+    "ref": 1930,
+    "name": "Wild Hunt legs",
+    "desc": "Light Mk III leg wraps.",
+    "tier": 3,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {},
+    "loot": {
+     "hide": 6,
+     "pelt": 3,
+     "prime": 1
+    },
+    "time": 25
+   },
+   {
+    "key": "hide_hive_helmet",
+    "kind": "hide",
+    "item": "suit:helmet:carapace",
+    "n": 1,
+    "ref": 6600,
+    "name": "Hive carapace helmet",
+    "desc": "A heavy Mk III helm of plated chitin.",
+    "tier": 3,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {},
+    "loot": {
+     "chitin": 16,
+     "horn": 10,
+     "lumen": 2,
+     "gland": 4,
+     "prime": 1
+    },
+    "time": 30
+   },
+   {
+    "key": "hide_hunter",
+    "kind": "hide",
+    "item": "suit:helmet:bounty",
+    "n": 1,
+    "ref": 0,
+    "name": "Hunter's helm",
+    "desc": "Never sold. The strongest shield of any helmet you can make, built round an alpha's skull.",
+    "tier": 3,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {},
+    "loot": {
+     "trophy": 1,
+     "prime": 1,
+     "horn": 4
+    },
+    "time": 60
+   },
+   {
+    "key": "hide_weave",
+    "kind": "hide",
+    "item": "suit:torso:stealth",
+    "n": 1,
+    "ref": 0,
+    "name": "Shade weave",
+    "desc": "Never sold. A cloth that drinks light, spun from luminous organs: light, tough and quick on its feet.",
+    "tier": 3,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {},
+    "loot": {
+     "lumen": 2,
+     "prime": 2,
+     "gland": 4
+    },
+    "time": 60
+   },
+   {
+    "key": "meal_huntroast",
+    "kind": "meal",
+    "food": "huntroast",
+    "name": "Hunter's roast",
+    "desc": "",
+    "tier": 1,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {},
+    "loot": {
+     "meat": 3
+    },
+    "ing": {},
+    "time": 12
+   },
+   {
+    "key": "meal_gamestew",
+    "kind": "meal",
+    "food": "gamestew",
+    "name": "Trapper's stew",
+    "desc": "",
+    "tier": 1,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {},
+    "loot": {
+     "meat": 2
+    },
+    "ing": {
+     "greens": 1
+    },
+    "time": 15
    }
   ],
   "time_value": 8.0,

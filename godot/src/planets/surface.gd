@@ -26,6 +26,7 @@ const WildDepth := preload("res://src/planets/wild_depth.gd")
 const Biomes := preload("res://src/planets/biomes.gd")
 const Flora := preload("res://src/planets/flora.gd")
 const Wildlife := preload("res://src/planets/wildlife.gd")
+const Hunting := preload("res://src/planets/hunting.gd")
 const Lively := preload("res://src/art/lively.gd")
 const Liquid := preload("res://src/art/liquid.gd")
 const Terrain := preload("res://src/planets/terrain.gd")
@@ -240,6 +241,10 @@ func setup(game, o := {}):
 	calm = "--surface-calm" in args
 	cam = player.p
 	started = true
+	# your gear, if you went down here on this contract
+	if g.get("loadout") != null and str(mission.get("id", "")) != "":
+		for b in g.loadout.boxes_for(str(mission.id)):
+			drops.append({"p": Vector2(float(b.p[0]), float(b.p[1])), "items": b.items, "kind": "box", "box": b, "name": "Body box"})
 	# v0.181 down through the clouds: fly the final approach onto your pad here
 	var ld = g.get("landing")
 	if ld != null and bool(ld.get("fly_in")):
@@ -679,6 +684,8 @@ func generate():
 		# over the site's trouble spots, with the tier's share of heavies,
 		# snipers and drones
 		n_extra = tier * 2 + maxi(0, tier - 3) * 2     # Veteran and Elite bring a crowd
+	if str(contract.get("type", "")) == "hunt":
+		hostile = false             # the animals have the place to themselves (hunting.gd)
 	if hostile:
 		for f in map.foes:
 			spawn_enemy(f.p, int(f.room), "?" if not contract.is_empty() else "")
@@ -707,6 +714,8 @@ func generate():
 				s.done = false
 		"clear":
 			objective = {"kind": "clear", "p": map.focus, "done": false, "taken": false}
+		"hunt":
+			objective = {"kind": "hunt", "p": map.focus, "done": false, "taken": false}
 		_:
 			objective = {"kind": "none", "p": map.focus, "done": true, "taken": false}
 	# v0.83 your outpost: raiders on the plot are the fight
@@ -1145,6 +1154,20 @@ func fire() -> bool:
 		return false
 	return super.fire()
 
+func wild_shot(b: Dictionary, q: Vector2):
+	if fauna.hunt != null:
+		fauna.hunt.shot(b, q)
+
+func wild_hit(p: Vector2, q: Vector2) -> bool:
+	return fauna.hunt != null and not fauna.hunt.on_line(p, q).is_empty()
+
+func wild_melee() -> bool:
+	return fauna.hunt != null and fauna.hunt.swing(float(MELEE.r), float(MELEE.arc), float(MELEE.dmg) * (1.0 + g.personal.food_buff("dmg")))
+
+func wild_blast(p: Vector2, r: float, dmg: float):
+	if fauna.hunt != null:
+		fauna.hunt.blast(p, r, dmg)
+
 func grenade() -> bool:
 	if driving():
 		return false
@@ -1330,6 +1353,8 @@ func check_objective():
 				if not s.done:
 					left += 1
 			objective.done = left <= 1 and _box_done()
+		"hunt":
+			objective.done = fauna.hunt.check()
 	if objective.done:
 		g.audio.play("contract", Vector2.ZERO)
 		if bool(objective.get("raid", false)) and claim_wi >= 0:
@@ -1356,6 +1381,8 @@ func objective_text() -> String:
 			return "Clear %s: %d hostiles left" % [str(site.name), alive()]
 		"bounty":
 			return "Take down %s" % str(contract.get("boss", "the boss"))
+		"hunt":
+			return fauna.hunt.text()
 		"rescue":
 			return "Walk the survivors back to your ship" if crew.following else "Find the survivors (%s to help them up)" % g.controls.prompt("interact")
 		"salvage":
@@ -1413,6 +1440,11 @@ func update_near():
 		near = {"kind": "sf_survivor", "at": crew.p}
 		prompt = g.controls.prompt("interact") + " Help the survivors up"
 		return
+	for d in drops:
+		if p.distance_to(d.p) < 32.0 and not (d.items as Array).is_empty():
+			near = {"kind": "drop", "d": d, "at": d.p}
+			prompt = g.controls.prompt("interact") + (" Open your body box" if d.kind == "box" else " Skin %s" % str(d.who) if d.has("an") else " Search the body")
+			return
 	var fl: Dictionary = g.dropped.in_reach() if g.get("dropped") != null else {}
 	if not fl.is_empty():
 		near = {"kind": "floor", "it": fl, "at": g.dropped.pos(fl)}
@@ -1455,6 +1487,11 @@ func interact():
 			use_stand(near.s)
 		"sf_crate":
 			open_crate(near.c)
+		"drop":
+			var dr: Dictionary = near.d
+			if dr.has("an"):
+				g.audio.play("skin", Vector2.ZERO)
+			acts.then(0.35, func(): open_drop(dr))
 		"floor":
 			if g.dropped.take(near.it) > 0 and str(near.it.k).begins_with("gun:"):
 				swapped()
@@ -1614,6 +1651,8 @@ func leave():
 		var rn: String = g.sites.kit.recover()
 		if rn != "":
 			g.notify(rn, Color("#a7e2d6"))
+	if str(contract.get("type", "")) == "hunt" and objective.done and not fauna.hunt.hand_over():
+		objective.done = false        # sold or dropped some of the hides since
 	if not contract.is_empty() and objective.done:
 		if not loot_log.is_empty():
 			note = " · loot: " + ", ".join(loot_log.slice(0, 4))
@@ -1654,6 +1693,18 @@ func draw_room(v):
 			v.add_light(s.p, 10.0 + ground_lift(s.p), 50.0, Color(1.0, 0.75, 0.3) if str(s.kind) == "part" else Color(1.0, 0.3, 0.2), 0.5 + 0.3 * sin(t * 4.0))
 	if g.get("dropped") != null:
 		g.dropped.draw(v, floor_area(), ground_lift, near.get("it") if near is Dictionary else null, visible_at)
+	for d in drops:
+		if visible_at(d.p, 40.0):
+			var lit: bool = near is Dictionary and near.has("d") and is_same(near.d, d)
+			if d.has("an"):
+				Hunting.draw_body(self, v, d, lit)
+			elif not (d.items as Array).is_empty():
+				var gz := ground_lift(d.p)
+				if d.kind == "box":
+					v.put("vx_int_body_box", d.p, 0.0, 1.0, Color(0, 0, 0.3 if lit else 0.0, 1), gz, d.p.y)
+				else:
+					v.put("vx_int_loot_drop", d.p + Vector2(10, 7), 0.5, 0.65, Color(0, 0, 0.3 if lit else 0.0, 1), gz, d.p.y - 2.0)
+				v.add_light(d.p, 12.0 + gz, 40.0, Color(0.3, 1.0, 0.9) if d.kind == "box" else Color(1.0, 0.75, 0.3), 0.5)
 	for c in crates:
 		if visible_at(c.p, 40.0):
 			v.put(acts.crate_model(c), c.p, 0.0, 1.0 if not c.rare else 1.3, Color(0, 0, 0.3 if near is Dictionary and near.get("c") == c else 0.0, 1), ground_lift(c.p), c.p.y)
@@ -1796,6 +1847,8 @@ func draw_fx():
 			var top: Vector2 = e.p + Vector2(-10, -(40.0 + ground_lift(e.p)) * vt - 6.0)
 			fx_node.draw_rect(Rect2(top, Vector2(20, 2.5)), Color(0, 0, 0, 0.6))
 			fx_node.draw_rect(Rect2(top, Vector2(20.0 * float(e.hp) / float(e.max_hp), 2.5)), Color(1.0, 0.3, 0.2))
+	if fauna.hunt != null:
+		fauna.hunt.bars(fx_node, vt)
 	# the pad ring under your ship's ramp, so you can always find the way home
 	var rl := Vector2(0, -ground_lift(ramp_p) * vt)
 	fx_node.draw_arc(ramp_p + rl, 16.0 + sin(t * 3.0) * 1.5, 0.0, TAU, 40, Color(0.45, 0.9, 1.0, 0.55), 1.2)

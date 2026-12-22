@@ -15,7 +15,7 @@ func _init(tests):
 
 func suites() -> Array:
 	return [test_board_posts, test_space_classic, test_convoy, test_blockade, test_mining_under_fire,
-		test_foot_types, test_foot_failures, test_merc, test_cargo, test_risk_trade, test_record, test_tiers, test_tiers_more, test_tier_places, test_playtest_fixes, test_contract_tabs, test_audit_board, test_contract_board, test_outlaw_port, test_story, test_story_forges, test_briefings, test_twists, test_foot_twists, test_deserted_power, test_dark_caves, test_facility_stealth, test_bunker_assault, test_site_depth, test_planet_jobs]
+		test_foot_types, test_foot_failures, test_merc, test_cargo, test_risk_trade, test_record, test_tiers, test_tiers_more, test_tier_places, test_playtest_fixes, test_contract_tabs, test_audit_board, test_contract_board, test_outlaw_port, test_story, test_story_forges, test_briefings, test_twists, test_foot_twists, test_deserted_power, test_dark_caves, test_facility_stealth, test_bunker_assault, test_site_depth, test_planet_jobs, test_hunting]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -2305,3 +2305,148 @@ func test_planet_jobs():
 	g.ground.abandon()
 	if g.get("scenes") != null and g.scenes.in_mode():
 		g.scenes.exit({})
+
+# --------------------------------------------------------- hunting (hunting.gd)
+
+## Put your shots into a beast from close by until it drops.
+func _put_down(sc, a: Dictionary, shots := 1):
+	for i in range(shots):
+		sc.fauna.hunt.shot({"p": a.p - Vector2(30, 0), "v": Vector2(900, 0), "dmg": a.hp + 1.0 if i == shots - 1 else 1.0, "life": 1.0, "from": a.p - Vector2(80, 0)}, a.p + Vector2(10, 0))
+
+func test_hunting():
+	const Hunting := preload("res://src/planets/hunting.gd")
+	const Biomes := preload("res://src/planets/biomes.gd")
+	var cr = g.crafting
+	var lo = g.loadout
+	g.S.current = g.db.capital_planet(1)
+	g.settings[g.devmode.KEY] = false
+	# the tables agree with the animals, the items and the models
+	var bad: Array = []
+	for land in Biomes.LANDS:
+		var kinds: Array = Biomes.LANDS[land].herds.map(func(h): return str(h[0]))
+		if Hunting.HUNTERS.has(land):
+			kinds.append(Hunting.HUNTERS[land][0] + Hunting.HUNTERS[land][1])
+		for k in kinds:
+			if not Hunting.GAME.has(k.trim_suffix("_v2")) or not FileAccess.file_exists("res://assets/voxel/vx_an_%s_d.json" % k):
+				bad.append("%s: %s" % [land, k])
+	for k in Hunting.GAME:
+		for e in Hunting.GAME[k][4]:
+			if not lo.LOOT.has(e[0]):
+				bad.append("%s drops %s" % [k, e[0]])
+	ok(bad.is_empty(), "every animal can be hunted, and leaves a body and parts (%s)" % str(bad))
+	# contracts: every kind of hunt comes up, with terms and a clear brief
+	var modes := {}
+	for i in range(900):
+		var o: Dictionary = g.ground.surface_offer()
+		if str(o.get("type", "")) == "hunt":
+			modes[o.hunt.mode] = o
+			if str(o.desc) == "" or float(o.reward) <= 0.0:
+				bad.append(o.name)
+		if modes.size() == 3:
+			break
+	ok(modes.size() == 3 and bad.is_empty(), "hunts for an alpha, a pack and hides are posted (%s)" % str(modes.keys()))
+	if modes.size() < 3:
+		return
+	# an alpha: no people about, it hunts you, it warns before it springs
+	var sc = _land(modes.alpha, {"mtwist": null, "night": false, "tier": 1})
+	if sc == null:
+		return
+	var h = sc.fauna.hunt
+	ok(sc.enemies.is_empty() and h.quarry().size() == 1 and not sc.objective.done, "the alpha is there and no soldiers are")
+	var boss: Dictionary = h.quarry()[0]
+	ok(boss.alpha and boss.name == modes.alpha.hunt.name and str(modes.alpha.hunt.name) in sc.objective_text(), "it goes by its name: %s" % sc.objective_text())
+	ok(boss.p.distance_to(sc.ramp_p) > 270.0, "it dens away from your ship (%d)" % int(boss.p.distance_to(sc.ramp_p)))
+	for a in sc.fauna.beasts.duplicate():
+		if a.has("hp") and a.temper == "hunter" and not is_same(a, boss):
+			_put_down(sc, a)
+	sc.player.p = sc.clear_spot(boss.p + Vector2(70, 0))
+	h._rouse(boss)
+	boss.cd = 0.0
+	var seen := {}
+	var hp0: float = float(sc.player.hp) + float(sc.player.shield)
+	for i in range(240):
+		sc.t += 1.0 / 30.0
+		h.step(boss, 1.0 / 30.0)
+		seen[boss.st] = true
+		if float(sc.player.hp) + float(sc.player.shield) < hp0:
+			break
+	ok(seen.has("wind") and seen.has("leap") and float(sc.player.hp) + float(sc.player.shield) < hp0, "it crouches, springs and bites (%s)" % str(seen.keys()))
+	sc.player.roll = 0.3
+	boss.merge({"st": "wind", "t": 0.01, "cd": 0.0}, true)
+	hp0 = float(sc.player.hp) + float(sc.player.shield)
+	for i in range(14):
+		h.step(boss, 1.0 / 30.0)
+	ok(float(sc.player.hp) + float(sc.player.shield) == hp0, "a roll gets you out from under it")
+	sc.player.roll = 0.0
+	_put_down(sc, boss)
+	sc.check_objective()
+	ok(sc.objective.done and h.quarry().is_empty(), "killing it finishes the hunt")
+	var body: Dictionary = sc.drops.filter(func(d): return d.has("an") and d.an.alpha)[0]
+	var gives: Array = body.items.map(func(i): return i.k)
+	ok(gives.has("trophy") and gives.has("prime"), "an alpha gives a trophy and a prime hide (%s)" % str(gives))
+	sc.near = null
+	sc.player.p = body.p + Vector2(12, 0)
+	if sc.player.p.distance_to(sc.ramp_p) > sc.SHIP_R:
+		sc.crates.clear()
+		sc.drops = [body]
+		sc.update_near()
+		ok(sc.near is Dictionary and str(sc.near.kind) == "drop" and "Skin" in sc.prompt, "you skin it where it lies: %s" % sc.prompt)
+		sc.interact()
+		_tick(sc, 0.6)
+		ok(sc.loot_ui != null, "the loot screen opens")
+		sc.close_loot()
+	# clean kills against butchery
+	var many := {"clean": 0, "blast": 0}
+	for how in many:
+		for i in range(200):
+			var a := {"kind": "woolback", "max": 170.0, "hits": 2, "blast": how == "blast", "alpha": false, "temper": "stout"}
+			for it in h.body(a):
+				if it.k in ["pelt", "prime"]:
+					many[how] += int(it.n) * (4 if it.k == "prime" else 1)
+	ok(many.clean > many.blast * 1.6, "clean kills give more and better hide than explosives (%d against %d)" % [many.clean, many.blast])
+	# stout ones turn on you, shy ones run
+	var bull: Dictionary = h._herd("woolback", "", 1, 240.0)[0]
+	h.hurt(bull, 5.0, bull.p + Vector2(50, 0))
+	ok(bull.st == "hunt" and bull.mad > 0.0, "a woolback you hurt charges")
+	# a cull and the count, kept if you come back
+	sc = _land(modes.cull, {"mtwist": null, "night": false, "tier": 1})
+	h = sc.fauna.hunt
+	ok(h.quarry().size() >= int(h.terms.n), "enough of the pack to cull (%d of %d)" % [h.quarry().size(), int(h.terms.n)])
+	_put_down(sc, h.quarry()[0])
+	sc.check_objective()
+	ok(int(sc.contract.hunt.got) == 1 and not sc.objective.done, "each kill is counted on the contract")
+	while not h.quarry().is_empty() and int(h.terms.got) < int(h.terms.n):
+		_put_down(sc, h.quarry()[0])
+	sc.check_objective()
+	ok(sc.objective.done, "culling the pack finishes it")
+	# hides: carried back and handed over
+	sc = _land(modes.hides, {"mtwist": null, "night": false, "tier": 1})
+	h = sc.fauna.hunt
+	var item := str(h.terms.item)
+	lo.pack().clear()
+	ok(h.quarry().size() >= int(h.terms.n), "enough animals for the outfitter's order (%d)" % h.quarry().size())
+	sc.check_objective()
+	ok(not sc.objective.done, "nothing to hand over yet")
+	lo.pack_add(item, int(h.terms.n) + 1)
+	sc.check_objective()
+	ok(sc.objective.done and h.hand_over() and lo.pack_count(item) == 1, "the order is taken from your pack and the rest is yours")
+	g.scenes.exit({})
+	g.ground.abandon()
+	# recipes: everyone knows them, from pack and lockers, at a fair price
+	lo.pack().clear()
+	lo.locker().clear()
+	for b in cr.of_kind("hide"):
+		if not cr.has(str(b.key)) or cr.shop_price(b) != float(b.ref) or (cr.cost_ratio(b) != 0.0 and (cr.cost_ratio(b) < 0.6 or cr.cost_ratio(b) > 0.9)):
+			bad.append("%s %.2f of %d" % [b.key, cr.cost_ratio(b), int(cr.shop_price(b))])
+	ok(bad.is_empty() and cr.of_kind("hide").size() >= 10, "hide recipes are known and cost 60 to 90%% of the shop price (%s)" % str(bad))
+	ok("Needs" in cr.lock("hide_stag_helmet", "workshop"), "the Wild Hunt helmet needs parts: %s" % cr.lock("hide_stag_helmet", "workshop"))
+	lo.pack_add("horn", 3)
+	lo.pack_add("pelt", 2)
+	lo.locker()["prime"] = 1
+	g.crafting.st().queue.clear()
+	ok(cr.craft("hide_stag_helmet", "workshop") and lo.pack_count("horn") == 0 and not lo.locker().has("prime"), "made from your pack and the lockers")
+	cr.step(100.0)
+	ok(g.personal.owns("helmet", "stag") and cr.lock("hide_stag_helmet", "workshop") == "You already own one", "and it is yours to wear")
+	lo.pack_add("meat", 3)
+	ok(cr.craft("meal_huntroast", "galley") and lo.pack_count("meat") == 0, "game meat cooks into a roast")
+	cr.step(100.0)

@@ -19,6 +19,10 @@ extends RefCounted
 ##    armour-piercing or incendiary rounds (seconds of gunfire while loaded).
 ##  * Meals are cooked at a galley from food packs (garden greens and
 ##    takeaways): longer, stronger buffs than stall food (personal.gd FOODS).
+##  * Hides: armour, a pack and medpens from what you hunt
+##    (src/planets/hunting.gd). Animal parts are pack items and come from
+##    your pack and the ship's lockers. Everyone knows these recipes (and the
+##    two game-meat meals): the rare parts are the gate.
 ##  * Balance: materials at base value plus bench time (time_value CR a
 ##    second) cost 60-90% of the shop price where one exists; unique items
 ##    are craft-only. tools/content.py checks it, and so do the tests.
@@ -35,14 +39,14 @@ const Refit := preload("res://src/core/refit.gd")
 var g
 var store_key := "crafting"
 
-const TABS := ["mods", "weapons", "munitions", "cooking", "blueprints"]
-const TAB_NAMES := {"mods": "Ship mods", "weapons": "Weapons", "munitions": "Munitions", "cooking": "Cooking", "blueprints": "Blueprints"}
-const KIND_TAB := {"mod": "mods", "weapon": "weapons", "munition": "munitions", "meal": "cooking"}
+const TABS := ["mods", "weapons", "munitions", "hides", "cooking", "blueprints"]
+const TAB_NAMES := {"mods": "Ship mods", "weapons": "Weapons", "munitions": "Munitions", "hides": "Hides", "cooking": "Cooking", "blueprints": "Blueprints"}
+const KIND_TAB := {"mod": "mods", "weapon": "weapons", "munition": "munitions", "hide": "hides", "meal": "cooking"}
 ## What each crafting spot can make.
 const CTX_TABS := {
-	"workshop": ["mods", "weapons", "munitions", "blueprints"],
-	"station": ["mods", "weapons", "munitions", "blueprints"],
-	"ship": ["mods", "weapons", "munitions", "blueprints"],
+	"workshop": ["mods", "weapons", "munitions", "hides", "blueprints"],
+	"station": ["mods", "weapons", "munitions", "hides", "blueprints"],
+	"ship": ["mods", "weapons", "munitions", "hides", "blueprints"],
 	"galley": ["cooking", "blueprints"],
 }
 const CTX_NAMES := {"workshop": "Home workshop", "station": "Station fabricator", "ship": "Ship's bench", "galley": "Galley"}
@@ -121,10 +125,10 @@ func class_factor(hid: int) -> float:
 # ------------------------------------------------------------- blueprints
 
 func has(key: String) -> bool:
-	return st().bps.has(key)
+	return st().bps.has(key) or bool(bp(key).get("known", false))
 
 func owned_count() -> int:
-	return st().bps.size()
+	return bps().filter(func(b): return has(str(b.key))).size()
 
 ## Unlock a blueprint. Returns false if unknown or already owned.
 func unlock(key: String, why := "") -> bool:
@@ -217,7 +221,7 @@ func craft_cost(b: Dictionary, hid := -1) -> float:
 	var m := mats_for(b, hid)
 	for r in m:
 		v += float(g.db.res(int(r)).value) * int(m[r])
-	return v + craft_time(b, hid) * float(data().get("time_value", 8.0))
+	return v + loot_cost(b) + craft_time(b, hid) * float(data().get("time_value", 8.0))
 
 ## One economy, stage 3: what it costs to make here, with materials priced
 ## from this system's station stores (industry.local_cost) plus bench time.
@@ -225,7 +229,7 @@ func craft_cost(b: Dictionary, hid := -1) -> float:
 ## (60-90% of the shop price) stays checked on craft_cost's base values.
 func local_cost(b: Dictionary, hid := -1) -> Dictionary:
 	var c: Dictionary = g.industry.local_cost(mats_for(b, hid))
-	c.cr = float(c.cr) + craft_time(b, hid) * float(data().get("time_value", 8.0))
+	c.cr = float(c.cr) + loot_cost(b) + craft_time(b, hid) * float(data().get("time_value", 8.0))
 	return c
 
 ## The shop price of the same thing (0 when it is craft-only).
@@ -238,6 +242,11 @@ func shop_price(b: Dictionary, hid := -1) -> float:
 			return float(g.purchases.refit.mod_price(hid)) * float(gr[clampi(int(b.mk) - 1, 0, gr.size() - 1)])
 		"munition":
 			return float(b.get("ref", 0))
+		"hide":
+			var it := str(b.item).split(":")
+			if it[0] == "suit":
+				return float(g.personal.catalogue(it[1]).get(it[2], {}).get("price", 0.0))
+			return float(g.personal.MEDPEN_PRICE) * int(b.n)
 	return 0.0
 
 func cost_ratio(b: Dictionary, hid := -1) -> float:
@@ -254,6 +263,36 @@ func short_text(m: Dictionary) -> String:
 		var miss: int = int(m[r]) - have(int(r))
 		if miss > 0:
 			parts.append("%d %s" % [miss, str(g.db.res(int(r)).name)])
+	return ", ".join(parts)
+
+# ----------------------------------------------------------- animal parts
+
+## An animal part in your pack and the ship's lockers.
+func loot_have(k: String) -> int:
+	return g.loadout.pack_count(k) + int(g.loadout.locker().get(k, 0))
+
+func take_loot(k: String, n: int):
+	n -= g.loadout.pack_take(k, n)
+	var lk: Dictionary = g.loadout.locker()
+	if n > 0 and lk.has(k):
+		lk[k] = int(lk[k]) - n
+		if int(lk[k]) <= 0:
+			lk.erase(k)
+
+func loot_cost(b: Dictionary) -> float:
+	var v := 0.0
+	var need: Dictionary = b.get("loot", {})
+	for k in need:
+		v += float(g.loadout.LOOT[k].value) * int(need[k])
+	return v
+
+func loot_short(b: Dictionary) -> String:
+	var parts: Array = []
+	var need: Dictionary = b.get("loot", {})
+	for k in need:
+		var miss: int = int(need[k]) - loot_have(str(k))
+		if miss > 0:
+			parts.append("%d %s" % [miss, g.loadout.item_name(str(k))])
 	return ", ".join(parts)
 
 # ------------------------------------------------------------- food packs
@@ -278,6 +317,9 @@ func ing_short(b: Dictionary) -> String:
 		var miss: int = int(ing[k]) - food_have(str(k))
 		if miss > 0:
 			parts.append("%d %s" % [miss, food_name(str(k))])
+	var more := loot_short(b)
+	if more != "":
+		parts.append(more)
 	return ", ".join(parts)
 
 # ------------------------------------------------------------------ mods
@@ -375,6 +417,15 @@ func lock(key: String, ctx: String, hid := -1) -> String:
 			var miss := ing_short(b)
 			if miss != "":
 				return "Needs " + miss
+		"hide":
+			var it := str(b.item).split(":")
+			if it[0] == "suit" and (g.personal.owns(it[1], it[2]) or not queued_for(hid, "hide").filter(func(q): return str(q.item) == str(b.item)).is_empty()):
+				return "You already own one"
+			if it[0] == "medpen" and not g.gear.medpen_room():
+				return "Your belt and the med station are full"
+	var parts_short := loot_short(b)
+	if parts_short != "":
+		return "Needs " + parts_short
 	var short := short_text(mats_for(b, hid))
 	if short != "":
 		return "Short of " + short
@@ -396,6 +447,9 @@ func craft(key: String, ctx: String) -> bool:
 	var ing: Dictionary = b.get("ing", {})
 	for k in ing:
 		take_food(str(k), int(ing[k]))
+	var parts: Dictionary = b.get("loot", {})
+	for k in parts:
+		take_loot(str(k), int(parts[k]))
 	var t := craft_time(b, hid)
 	st().queue.append({"key": key, "hull": hid, "left": t, "total": t})
 	g.notify("%s: %s started (%s)" % ["Cooking" if str(b.kind) == "meal" else "Crafting", str(b.name), time_text(t)], Color("#ffd27a"))
@@ -455,6 +509,17 @@ func finish(j: Dictionary):
 				msg = "%s is stowed in your inventory" % str(b.name)
 			else:
 				msg = "%s is in your loadout" % str(b.name)
+		"hide":
+			var it := str(b.item).split(":")
+			if it[0] == "suit":
+				g.personal.grant(it[1], it[2])
+				msg = "%s is in your wardrobe" % str(b.name)
+			else:
+				var ps: Dictionary = g.personal.st()
+				var belt: int = clampi(int(g.personal.MEDPEN_MAX) - int(ps.medpens), 0, int(b.n))
+				ps.medpens = int(ps.medpens) + belt
+				g.gear.st().medcab = mini(maxi(int(g.gear.st().medcab), int(g.gear.capacity().meds)), int(g.gear.st().medcab) + int(b.n) - belt)
+				msg = "%s ready" % str(b.name)
 		"munition":
 			var mu := str(b.mun)
 			if mu == "missile":
