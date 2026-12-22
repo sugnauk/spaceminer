@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.255.2 (2026-12-22)
+
+- Capital ships now stay in orbit when you land: the shuttle that brought you down stands on the pad, instead of the whole ship filling the screen. Buying a ship on the ground swaps it onto the pad, or leaves it in orbit if it is a capital ship.
+
 ## v0.255.1 (2026-12-22)
 
 - Waves show the Doppler effect: they bunch up ahead of whoever wades and stretch out behind, and pile up on the upstream side of stones in a stream.
