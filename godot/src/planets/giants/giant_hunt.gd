@@ -17,14 +17,13 @@ extends RefCounted
 
 const BEASTS := {"worm": preload("res://src/planets/giants/great_worm.gd")}
 const PIT := preload("res://shaders/sand_pit.gdshader")
-const Style := preload("res://src/ui/ui_style.gd")
 const T := 24.0
 const TRIES := 3
 const READ_T := 2.2              # s to read a sign
 const BAIT_T := 1.6
 const NEAR := 46.0
 const WAKE_T := 13.0             # s from the bait to the first blow
-const PULL_BACK := 0.74          # the camera's zoom once it is awake
+const PULL_BACK := 0.68          # the camera's zoom once it is awake
 const SLAB := Vector2(78.0, 54.0) * 1.5          # a rock table's half size
 const SLAB_H := 8.0
 const RED := Color("#ff8a4a")
@@ -182,8 +181,13 @@ func burst(p: Vector2, n: int, force := 1.0, size := 2.0):
 	for i in range(n):
 		var v := Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(30.0, 150.0) * force
 		sc.acts.bit("", p + v * 0.12, z + 6.0, v, rng.randf_range(80.0, 240.0) * force, rng.randf_range(0.7, 1.5), size * rng.randf_range(0.4, 1.1), "vx_an_clod_%d" % (rng.randi() % 4))
-	for i in range(maxi(2, n / 6)):
-		sc.acts.smoke(p + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(10.0, 50.0) * force, 6.0, 1.5 * size * rng.randf_range(0.6, 1.1), true)
+	for i in range(maxi(2, n / 5)):
+		dust(p + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(6.0, 46.0) * force, 4.0, 0.95 * size * rng.randf_range(0.55, 1.1), 26.0 * force)
+
+## A billow of sand.
+func dust(p: Vector2, up: float, size := 1.0, vz := 8.0):
+	sc.acts.seqs.append({"n": "vx_gb_worm_cloud_", "k": 5, "p": p, "z": ground(p) + up, "a": rng.randf() * TAU, "sc": size, "t0": sc.t, "dur": rng.randf_range(0.7, 1.2), "vz": vz, "loop": 0.0, "order": 6.0})
+	sc.acts._trim()
 
 # ----------------------------------------------------------------- stepping
 
@@ -198,7 +202,7 @@ func step(dt: float):
 	pit.d = move_toward(float(pit.d), float(pit.to), dt * (26.0 if pit.to > pit.d else 34.0))
 	for s in slabs:
 		s.shake = maxf(0.0, float(s.shake) - dt * 1.6)
-	cam_k = move_toward(cam_k, 1.0 if awake() else 0.0, dt * 0.45)
+	cam_k = move_toward(cam_k, 1.0 if awake() or (phase == "dead" and t < 6.0) else 0.0, dt * 0.45)
 	_work(dt)
 	match phase:
 		"signs":
@@ -389,6 +393,9 @@ func shot(b: Dictionary, q: Vector2):
 	if awake():
 		beast.shot(b, q)
 
+func on_line(p: Vector2, q: Vector2) -> bool:
+	return awake() and beast.on_line(p, q)
+
 func swing(r: float, arc: float, dmg: float) -> bool:
 	return awake() and beast.swing(r, arc, dmg)
 
@@ -399,7 +406,7 @@ func blast(p: Vector2, r: float, dmg: float):
 ## A blow on everybody within r of p. k: share of what it hits for.
 func blow(p: Vector2, r: float, dmg: float) -> bool:
 	var hit := false
-	if not sc.dead and float(sc.player.roll) <= 0.0 and sc.player.p.distance_to(p) < r:
+	if not sc.dead and not hold() and float(sc.player.roll) <= 0.0 and sc.player.p.distance_to(p) < r:
 		sc.hurt_player(dmg, p, true)
 		shove(sc.player, p, 26.0)
 		hit = true
@@ -421,8 +428,9 @@ func focus(home: Vector2) -> Vector2:
 	if cam_k <= 0.0:
 		return home
 	var b: Vector2 = beast.look_at()
-	var d: Vector2 = (b - home).limit_length(260.0)
-	return home + d * 0.42 * smoothstep(0.0, 1.0, cam_k)
+	var fall: bool = phase == "dead" or beast.frac() <= 0.0          # its end is worth looking away for
+	var d: Vector2 = (b - home).limit_length(420.0 if fall else 260.0)
+	return home + d * (0.85 if fall else 0.55) * smoothstep(0.0, 1.0, cam_k)
 
 # ----------------------------------------------------------------- drawing
 
@@ -519,11 +527,12 @@ func hud(ci: Control):
 	var caps: Font = g.ui.ui_caps if g.ui != null else null
 	if caps == null:
 		return
-	var w: float = ci.size.x
+	var sz: Vector2 = ci.get_viewport_rect().size
+	var w: float = sz.x
 	var u: float = sc.t - card
 	if u >= 0.0 and u < 5.0:
 		var a := smoothstep(0.0, 0.7, u) * (1.0 - smoothstep(4.0, 5.0, u))
-		var y: float = ci.size.y * 0.24
+		var y: float = sz.y * 0.64
 		var nm := str(terms.name).to_upper()
 		var nw := caps.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 46).x
 		ci.draw_rect(Rect2(0, y - 56.0, w, 96.0), Color(0.01, 0.02, 0.04, 0.55 * a))
@@ -532,7 +541,7 @@ func hud(ci: Control):
 		var sw := caps.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
 		ci.draw_string(caps, Vector2((w - sw) * 0.5, y + 26.0), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.65, 0.88, 0.95, a))
 	if fighting() and not sc.dead:
-		var bw := minf(520.0, w * 0.42)
+		var bw := minf(480.0, w * 0.31)
 		var o := Vector2((w - bw) * 0.5, 58.0)
 		ci.draw_string(caps, o - Vector2(0, 7), str(terms.name), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.93, 0.97, 1.0, 0.95))
 		ci.draw_rect(Rect2(o - Vector2(2, 2), Vector2(bw + 4, 11)), Color(0.02, 0.04, 0.07, 0.75))

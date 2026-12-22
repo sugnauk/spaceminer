@@ -1426,6 +1426,88 @@ def brood_sfx():
     write_wav("wing", norm(x, 0.45))
 
 
+def giant_sfx():
+    """The giant beasts (planets/giants/): a voice far too big for a room, the
+    ground giving way, stones, a breath drawn, a swallow, shell breaking. Own
+    random stream."""
+    r = np.random.default_rng(8412)
+
+    def nz(n):
+        return r.uniform(-1, 1, n)
+
+    def hall(x, d=0.21, k=0.42, times=4):
+        """Open country answers: the sound comes back later and duller."""
+        m = int(SR * d)
+        out = np.concatenate([x, np.zeros(m * times)])
+        y = x
+        for i in range(times):
+            y = lp_fast(y, 1500 / (i + 1)) * k
+            out[m * (i + 1):m * (i + 1) + len(y)] += y
+        return out
+
+    def voice(f0, f1, d, rough=1.0, lp=900.0, wob=5.0):
+        """Several huge throats a little out of tune, broken up by a flutter."""
+        n = int(SR * d)
+        f = np.linspace(f0, f1, n) * (1 + 0.035 * sine(wob, d)[:n]) + lp_fast(nz(n), 14) * f0 * 0.5
+        x = sum(saw(f * m, d)[:n] * a for m, a in [(1, 0.6), (1.013, 0.5), (0.5, 0.8), (1.498, 0.28), (2.51, 0.16)])
+        x += band(nz(n), 160, 1300) * 0.9 * rough
+        return lp_fast(x * (0.6 + 0.4 * np.clip(sine(23.0 + 9 * rough, d)[:n] * 1.6, -1, 1)), lp, 2)
+
+    n = int(SR * 1.7)
+    write_wav("giant_far", norm(hall(lp_fast(voice(52, 38, 1.7, 0.4, 420), 420) * env(n, 0.5, 1.3, r=0.5), 0.33, 0.5), 0.6))
+    n = int(SR * 1.9)
+    pitch = voice(92, 47, 1.9, 1.3, 1500) * env(n, 0.05, 1.2, r=0.5) + sine(np.linspace(61, 33, n), 1.9)[:n] * env(n, 0.04, 1.2, r=0.4) * 0.9
+    write_wav("giant_roar", norm(hall(pitch, 0.19, 0.45), 0.95))
+    n = int(SR * 0.95)
+    write_wav("giant_growl", norm(voice(58, 49, 0.95, 0.9, 700, 8.0) * env(n, 0.12, 0.7, r=0.3), 0.7))
+    n = int(SR * 1.1)
+    f = np.concatenate([np.linspace(96, 172, n // 4), np.linspace(172, 60, n - n // 4)])
+    x = (saw(f, 1.1)[:n] * 0.6 + saw(f * 1.42, 1.1)[:n] * 0.35 + band(nz(n), 300, 2200) * 0.7) * env(n, 0.02, 0.6, r=0.3)
+    write_wav("giant_hurt", norm(hall(lp_fast(x, 1700), 0.17, 0.35, 3), 0.85))
+    n = int(SR * 3.2)
+    x = voice(84, 24, 3.2, 1.2, 1100, 3.0) * env(n, 0.05, 2.4, r=0.9) * (1 - 0.35 * np.clip(sine(2.2, 3.2)[:n], 0, 1))
+    write_wav("giant_death", norm(hall(x, 0.26, 0.5), 0.9))
+    n = int(SR * 1.5)
+    x = lp_fast(nz(n), 95, 2) * 4.0 + band(nz(n), 160, 700) * (0.35 + 0.65 * np.clip(sine(9.0, 1.5)[:n], 0, 1)) * 0.55
+    write_wav("giant_rumble", norm(x * np.linspace(0.25, 1.0, n) * env(n, 0.2, 2.5, r=0.2), 0.75))
+    n = int(SR * 1.3)
+    x = lp_fast(nz(n), 520) * env(n, 0.002, 0.26) * 1.4 + sine(np.linspace(74, 26, n), 1.3)[:n] * env(n, 0.002, 0.35) * 1.3
+    x += band(nz(n), 1100, 5200) * env(n, 0.09, 0.7, r=0.4) * 0.5
+    write_wav("giant_burst", norm(x, 0.95))
+    n = int(SR * 2.4)
+    x = band(nz(n), 500, 3800) * (0.7 + 0.3 * sine(1.7, 2.4)[:n]) + lp_fast(nz(n), 130, 2) * 1.6
+    write_wav("giant_sand", norm(x * env(n, 0.5, 2.6, r=0.7), 0.55))
+    n = int(SR * 0.42)
+    x = highpass(nz(n), 1300) * env(n, 0.0005, 0.018) + sine(np.linspace(118, 44, n), 0.42)[:n] * env(n, 0.001, 0.13) * 1.4 + lp_fast(nz(n), 600) * env(n, 0.001, 0.09)
+    k = int(SR * 0.05)
+    x[k:] += (highpass(nz(n), 1900) * env(n, 0.0005, 0.012))[:n - k] * 0.7
+    write_wav("giant_bite", norm(x, 0.9))
+    n = int(SR * 0.6)
+    x = lp_fast(nz(n), 950) * env(n, 0.006, 0.12) * 1.2 + saw(np.linspace(150, 52, n), 0.6)[:n] * env(n, 0.004, 0.16) * 0.7
+    write_wav("giant_spit", norm(lp_fast(x, 1600), 0.85))
+    n = int(SR * 0.6)
+    x = lp_fast(nz(n), 780) * env(n, 0.001, 0.09) * 1.2 + sine(np.linspace(130, 48, n), 0.6)[:n] * env(n, 0.001, 0.12) + highpass(nz(n), 2300) * env(n, 0.004, 0.2) * 0.3
+    write_wav("giant_stone", norm(x, 0.75))
+    n = int(SR * 1.5)
+    s = np.linspace(0, 1, n)
+    x = band(nz(n), 240, 2100) * s ** 1.6 + voice(41, 66, 1.5, 0.3, 500) * 0.55 * s
+    write_wav("giant_inhale", norm(x * env(n, 0.05, 4.0, r=0.1), 0.75))
+    n = int(SR * 0.9)
+    gl = np.clip(sine(np.linspace(11, 5, n), 0.9)[:n], 0, 1)
+    x = lp_fast(nz(n), 480) * gl * 1.4 + sine(np.linspace(150, 44, n), 0.9)[:n] * gl
+    write_wav("giant_gulp", norm(x * env(n, 0.01, 0.6, r=0.2), 0.8))
+    n = int(SR * 1.5)
+    x = sine(np.linspace(62, 22, n), 1.5)[:n] * env(n, 0.001, 0.45) * 1.6 + lp_fast(nz(n), 360) * env(n, 0.001, 0.22) * 1.2 + band(nz(n), 900, 3600) * env(n, 0.05, 0.6, r=0.4) * 0.35
+    write_wav("giant_slam", norm(x, 0.98))
+    n = int(SR * 0.9)
+    x = np.zeros(n)
+    for i in range(16):
+        s0 = int(SR * r.uniform(0, 0.32) * (i / 16) ** 0.6); m = int(SR * 0.07)
+        x[s0:s0 + m] += (highpass(nz(m), 900) * 0.7 + sine(np.linspace(r.uniform(500, 1300), 240, m), 0.07)[:m]) * env(m, 0.0005, 0.02) * r.uniform(0.4, 1)
+    x += sine(np.linspace(96, 40, n), 0.9)[:n] * env(n, 0.001, 0.2) * 1.2
+    write_wav("giant_crack", norm(x, 0.9))
+
+
 def ability_sfx():
     """Ship special abilities (abilities.gd, v0.192): the wind-ups, each
     ability's release, the ready chime, the deny buzz and the multi-kill
@@ -1736,6 +1818,9 @@ if __name__ == "__main__":
     if "--brood" in sys.argv:
         brood_sfx()
         raise SystemExit
+    if "--giants" in sys.argv:
+        giant_sfx()
+        raise SystemExit
     if "--animals" in sys.argv:
         animal_sfx()
         raise SystemExit
@@ -1767,6 +1852,7 @@ if __name__ == "__main__":
     support_sfx()
     animal_sfx()
     brood_sfx()
+    giant_sfx()
     ult_sfx()
     entrance_sfx()
     wash_sfx()

@@ -349,6 +349,65 @@ def stone():
     return m
 
 
+def cloud(k):
+    """Sand thrown up in a billow, five frames: a tight boil that swells,
+    hollows and comes apart into grains."""
+    u = k / 4.0
+    m = V.Model(48, 48, 32)
+    X, Y, Z = m._grid()
+    r = np.random.default_rng(97)
+    on = np.zeros(m.g.shape, bool)
+    tone = np.zeros(m.g.shape)
+    for i in range(15):                          # round heads that ride outwards and shrink
+        a, d, h = r.uniform(0, 6.283), r.uniform(0.1, 1.0), r.uniform(0.2, 1.0)
+        far = d * (5 + 12 * (1 - (1 - u) ** 2))
+        at = (math.cos(a) * far, math.sin(a) * far, 3 + h * (5 + 9 * math.sin(math.pi * min(1, u * 0.75 + 0.2))) * (1.15 - 0.5 * d))
+        size = (r.uniform(3.6, 5.6) + 1.6 * math.sin(math.pi * min(1, u + 0.25))) * (1 - 0.62 * u ** 1.6)
+        q = (X - at[0]) ** 2 + (Y - at[1]) ** 2 + ((Z - at[2]) * 1.1) ** 2
+        ball = np.broadcast_to(q < size ** 2, on.shape)
+        lift = np.broadcast_to((Z - at[2]) / size, on.shape)
+        tone = np.where(ball & (~on | (lift > tone)), lift, tone)
+        on |= ball
+    on = on & np.broadcast_to(Z >= 0, on.shape)
+    m.fill(on, "ter_dirt")
+    m.fill(on & (tone > -0.1), "ter_path")
+    m.fill(on & (tone > 0.52), "ter_sand")
+    return m
+
+
+def blot():
+    """Its blood in the sand: a flat splash, still glowing in the middle."""
+    m = V.Model(26, 20, 4)
+    X, Y, Z = m._grid()
+    n = noise3(m.g.shape, 4.5, 88)
+    r = np.sqrt((X / 11.0) ** 2 + (Y / 8.0) ** 2) + (n - 0.5) * 0.9
+    r = np.broadcast_to(r, m.g.shape)
+    top = np.broadcast_to(Z < 1.6, m.g.shape)
+    m.fill(top & (r < 0.72), "gb_gum")
+    m.fill(top & (r < 0.5), DIM)
+    m.fill(np.broadcast_to(Z < 2.1, m.g.shape) & (r < 0.24), GLOW)
+    return m
+
+
+def mount():
+    """What a giant's head hangs on: a shield of black timber in a steel rim,
+    with a bare name plate below."""
+    m = V.Model(56, 9, 58)
+    X, Y, Z = m._grid()
+    q = (Z - 32) / 24.0
+    half = 23.0 * np.sqrt(np.clip(1 - np.clip(-q, 0, 1.2) ** 2.4, 0, 1)) * np.where(q > 0.86, 0.94, 1.0)
+    on = np.broadcast_to((np.abs(X) < half) & (q < 0.98) & (q > -1), m.g.shape)
+    back = np.broadcast_to(Y < -0.5, m.g.shape)
+    grain = np.broadcast_to(np.sin(X * 1.9 + noise3(m.g.shape, 9, 3) * 5), m.g.shape)
+    m.fill(on & back, "bark2")
+    m.fill(on & back & (grain > 0.5), "bark")
+    rim = on & (np.broadcast_to(np.abs(X) > half - 2.6, m.g.shape) | np.broadcast_to(q > 0.9, m.g.shape))
+    m.fill(rim & np.broadcast_to(Y < 1.0, m.g.shape), "gunmetal2")
+    m.fill(np.broadcast_to((np.abs(X) < 13) & (Y < 2) & (Z > 3) & (Z < 9), m.g.shape), "gunmetal2")
+    m.fill(np.broadcast_to((np.abs(X) < 11.6) & (Y > 1.4) & (Y < 2.8) & (Z > 4.2) & (Z < 7.8), m.g.shape), "brass")
+    return m
+
+
 def bait():
     """A side of meat hung from a bent post, a rattle turning under it."""
     m = V.Model(40, 30, 44)
@@ -396,10 +455,11 @@ def carcass():
 
 PARTS = {"ring_a": lambda: ring("a"), "ring_b": lambda: ring("b"), "ring_x": lambda: ring("x"), "head": head,
          "jaw": jaw, "jaw_x": lambda: jaw(True), "tail": tail, "spine_0": lambda: loose_spine(0), "spine_1": lambda: loose_spine(1)}
-PARTS.update({"lip": lip, "wake": wake, "stone": stone, "bait": bait, "carcass": carcass})
+PARTS.update({"lip": lip, "wake": wake, "stone": stone, "blot": blot, "mount": mount, "bait": bait, "carcass": carcass})
 for _k in range(2):
     for _s, _n in enumerate(("", "_c", "_r")):
         PARTS["slab_%d%s" % (_k, _n)] = lambda k=_k, s=_s: slab(k, s)
+PARTS.update({"cloud_%d" % k: (lambda k=k: cloud(k)) for k in range(5)})
 PARTS.update({"shard_%d" % k: (lambda k=k: shard(k)) for k in range(4)})
 
 
@@ -411,7 +471,7 @@ def main():
             continue
         m = make()
         m.soft = False
-        if n.startswith(("slab", "lip", "wake", "bait", "carcass", "shard", "stone")):
+        if n.startswith(("slab", "lip", "wake", "bait", "carcass", "blot", "cloud", "shard", "stone")):
             m.extra["true_shade"] = True
         g = m.g
         for ax in range(3):                                            # nothing may be cut off at the edge of its box

@@ -159,6 +159,9 @@ func offers(key: String) -> Array:
 			var bo: Dictionary = g.bosses.offer(si)
 			if not bo.is_empty():
 				out.push_front(bo)
+			var gb: Dictionary = g.giants.offer(si)
+			if not gb.is_empty():
+				out.push_front(gb)
 		g.dilemmas.board(key, si, out)
 		s.offers[key] = out
 	return s.offers[key]

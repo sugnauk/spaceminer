@@ -81,6 +81,7 @@ var flash := 0.0
 var wounds: Array = []                              # drops of its blood in the sand
 var holes: Array = []                               # {p, t}: sand heaped where it goes through
 var swallow := {}                                   # {t, need}
+var gullet: ColorRect
 var gulp := 0.0
 var reel := 0.0
 var dying := 0.0
@@ -149,8 +150,12 @@ func look_at() -> Vector2:
 		return h.bait_at
 	if st in ["stand", "last"]:
 		return base - Vector2(0, up * 0.5)
+	if st in ["coil", "pit"]:
+		return ring.p
+	if st in ["dying", "dead"]:
+		return base + aimp * (190.0 * smoothstep(1.9, 3.0, t) if st == "dying" else 190.0) - Vector2(0, 90.0 * (1.0 - smoothstep(2.2, 3.1, t)) if st == "dying" else 0.0)
 	if st == "path" and not line.is_empty():
-		return Vector2(line[0].x, line[0].y)
+		return Vector2(line[0].x, line[0].y - maxf(0.0, line[0].z - h.ground(p)) * 0.45)
 	return p
 
 func text() -> String:
@@ -256,10 +261,10 @@ func _swim(dt: float, at: Vector2, pace: float) -> float:
 	show_wake = move_toward(show_wake, 1.0 if h.rock(p, 10.0).is_empty() else 0.0, dt * 3.0)
 	rumble_t -= dt
 	if rumble_t <= 0.0:
-		rumble_t = 0.09
+		rumble_t = 0.17
 		if sc.visible_at(p, 120.0):
 			var side := Vector2.from_angle(wake_a + PI * 0.5) * rng.randf_range(-22.0, 22.0)
-			sc.acts.smoke(p + side - Vector2.from_angle(wake_a) * 20.0, 4.0, rng.randf_range(1.2, 2.2), true)
+			h.dust(p + side - Vector2.from_angle(wake_a) * 20.0, 2.0, rng.randf_range(0.5, 0.95))
 			if rng.randf() < 0.6:
 				var v := Vector2.from_angle(wake_a + rng.randf_range(1.0, 2.0) * (1 if rng.randf() < 0.5 else -1)) * rng.randf_range(20.0, 60.0)
 				sc.acts.bit("", p + side, h.ground(p) + 8.0, v, rng.randf_range(50.0, 110.0), 0.7, rng.randf_range(0.6, 1.4), "vx_an_clod_%d" % (rng.randi() % 4))
@@ -761,9 +766,9 @@ func _st_coil(dt: float):
 	want_gape = 0.3
 	h.quake(0.32, ring.p)
 	p = ring.p + Vector2.from_angle(ring.a) * ring.r
-	if rng.randf() < 0.5:
-		var b := Vector2.from_angle(rng.randf() * TAU) * ring.r
-		sc.acts.smoke(ring.p + b, 4.0, 2.0, true)
+	if rng.randf() < 0.22:
+		var b: Vector2 = Vector2.from_angle(rng.randf() * TAU) * ring.r
+		h.dust(ring.p + b, 2.0, 1.0)
 	if t >= life + 0.7:
 		n_len = N
 		stretch = 1.0
@@ -824,7 +829,6 @@ func _stand_last():
 	volley = 0
 	aimp = base
 	h.sound("giant_sand", 0.0)
-	h.title()
 
 ## At bay: it stands in the pit. It strikes at you, it draws the sand in with
 ## its mouth wide open, it spits.
@@ -897,6 +901,13 @@ func _st_last(dt: float):
 			look = look.lerp(Vector3(d.x, d.y, -0.2).normalized(), minf(1.0, dt * 6.0))
 			stretch = 1.0 + 0.4 * k
 			want_gape = k
+			if k > 0.3 and rng.randf() < 0.7:           # the sand runs up into it
+				var a := d.angle() + rng.randf_range(-1.1, 1.1)
+				var q := base + Vector2.from_angle(a) * rng.randf_range(70.0, 190.0)
+				var m := _head()
+				var life := 0.55
+				var gq: float = h.ground(q) + 3.0
+				sc.acts.bit("", q, gq, (Vector2(m.x, m.y) - q) / life, (m.z - gq) / life + 300.0 * life * 0.5, life, rng.randf_range(0.5, 1.3), "vx_an_clod_%d" % (rng.randi() % 4))
 			if k > 0.8 and you.distance_to(base) < 62.0 and h.rock(you).is_empty() and swallow.is_empty() and not sc.dead and not broken("jaws"):
 				_swallow()
 			if t > 4.4 + w:
@@ -963,7 +974,7 @@ func _shape():
 				var bounce := absf(sin(sag * PI * 1.6)) * (1.0 - sag) * 30.0
 				for i in range(out.size()):
 					var q := out[i]
-					var gz: float = h.ground(Vector2(q.x, q.y)) + R * 0.8
+					var gz: float = h.ground(Vector2(q.x, q.y)) + _lying(Vector2(q.x, q.y).distance_to(base))
 					if q.z > gz:
 						q.z = lerpf(q.z, gz + sin(i * 0.33) * 3.0, k) + bounce
 						out[i] = q
@@ -980,6 +991,10 @@ func _shape():
 			look = (line[0] - line[3]).normalized()
 		"dying":
 			pass
+
+## How high its middle lies this far from its hole: the hole swallows the end.
+func _lying(d: float) -> float:
+	return lerpf(-R * 1.5, R * 0.8, sqrt(clampf(d / 95.0, 0.0, 1.0)))
 
 ## Out of its hole, up, and over towards you.
 func _standing() -> PackedVector3Array:
@@ -1082,6 +1097,9 @@ func shot(b: Dictionary, q: Vector2):
 		b.wild = b.get("wild", []) + [at[1]]
 	else:
 		b.life = -1.0
+
+func on_line(a: Vector2, b: Vector2) -> bool:
+	return spots.any(func(x): return Geometry2D.get_closest_point_to_segment(x[0], a, b).distance_to(x[0]) < R * 0.9)
 
 ## One blow on length i (-1 the head, -2 down the throat). Gives back how much
 ## of it got through.
@@ -1253,7 +1271,7 @@ func _st_dying(dt: float):
 	var z: float = h.ground(base)
 	var d3 := Vector3(aimp.x, aimp.y, 0)
 	if t < 2.2:
-		up = lerpf(up, 215.0, minf(1.0, dt * 3.0))
+		up = lerpf(up, 178.0, minf(1.0, dt * 3.0))
 		lean = lean.lerp(Vector2(sin(t * 9.0) * 60.0, cos(t * 7.0) * 26.0), minf(1.0, dt * 8.0))
 		look = look.lerp(Vector3(sin(t * 8.0) * 0.6, 0.4, 0.8).normalized(), minf(1.0, dt * 7.0))
 		line = _standing()
@@ -1285,7 +1303,7 @@ func _fallen(e: float, z: float) -> PackedVector3Array:
 		var q := l * k
 		var bend := sin(k * PI) * 26.0 * (1.0 - e / (PI * 0.5))
 		var flat: Vector2 = base + aimp * q * cos(e) + aimp.orthogonal() * bend
-		pts.append(_v(flat, z + maxf(R * 0.8 * pow(k, 0.25) if k > 0.0 else 0.0, q * sin(e)) + (0.0 if k > 0.04 else -30.0)))
+		pts.append(_v(flat, z + maxf(_lying(q), q * sin(e))))
 	pts.append(_v(base, z - 180.0))
 	pts.append(_v(base, z - 420.0))
 	return Body.curve(pts, 6)
@@ -1298,6 +1316,8 @@ func _lie_dead():
 		for k in h.terms.get("broken", []):
 			part[k] = 0.0
 	else:
+		base = base if base != Vector2.ZERO else h.lair
+		aimp = aimp if aimp.length() > 0.5 and aimp.length() < 2.0 else Vector2(1.0, 0.2).normalized()
 		h.terms.lie = [base.x, base.y, aimp.x, aimp.y]
 		h.terms.broken = broken_parts()
 	hp = 0.0
@@ -1343,7 +1363,7 @@ func draw(v):
 		if sc.visible_at(x.p, 20.0):
 			gz = h.ground(x.p)
 			var fade := clampf((70.0 - float(x.t)) / 12.0, 0.0, 1.0)
-			v.put("vx_act_glob_red" if v.has_sprite("vx_act_glob_red") else "vx_act_ember", x.p, x.a, 1.5 * float(x.k) * fade, Color(0, 0, 0.1, 1), gz - 1.0, x.p.y - 8.0)
+			v.put("vx_gb_worm_blot", x.p, x.a, 1.25 * float(x.k) * (0.4 + 0.6 * fade), Color(0, 0, 0.1, 1), gz - 1.5 * (1.0 - fade) - 0.5, x.p.y - 20.0)
 			if fposmod(float(x.p.x), 3.0) < 1.0:
 				v.add_light(x.p, gz + 5.0, 34.0, Color(1.0, 0.5, 0.2), 0.5 * fade)
 	_draw_wake(v)
@@ -1378,7 +1398,7 @@ func draw(v):
 			if broken(_piece(i)):
 				hurt[i] = true
 		Body.draw(v, line, {"head": far.normalized() if far.length() > 0.01 else Vector2(0, 1), "look": look, "open": gape, "stretch": stretch, "n": n_len, "broken": hurt, "jaws": [bad, false, bad, bad],
-			"flash": flash * 0.5, "ground": low, "roll": sin(sc.t * 0.8) * 0.05, "glow": (gape if st != "dead" else 0.0) + (1.0 if gulp > 0.0 else 0.0),
+			"flash": flash * 0.24, "tail": st == "path" or st == "coil", "ground": low, "roll": sin(sc.t * 0.8) * 0.05, "glow": (gape if st != "dead" else 0.0) + (1.0 if gulp > 0.0 else 0.0),
 			"jaw": func(i): return (sin(sc.t * 6.0 + i * 1.9) * 0.05 if st != "dead" else [0.0, 0.25, -0.05, 0.12][i])})
 	if not tail.is_empty():
 		_lip(v, tail.base, 0.8, 0.0)
@@ -1418,12 +1438,12 @@ func _draw_wake(v):
 		var q := p - d * (i * 46.0 - 20.0)
 		if not h.rock(q, 8.0).is_empty():
 			continue
-		var k := show_wake * [0.95, 1.12, 1.05, 0.85, 0.6][i]
+		var k: float = show_wake * [0.95, 1.12, 1.05, 0.85, 0.6][i]
 		var gz: float = h.ground(q)
 		v.put("vx_gb_worm_wake", q, wake_a, k, Color(0, 0, 0, 1), gz - 3.0 - (1.0 - k) * 8.0, q.y - 6.0)
 		for j in range(2):
 			var o := q - d * (j * 23.0 - 11.0)
-			var tall := (1.0 + 0.25 * sin(sc.t * 5.0 + i * 1.7 + j)) * k
+			var tall: float = (1.0 + 0.25 * sin(sc.t * 5.0 + i * 1.7 + j)) * k
 			var tilt := Vector3(-d.x * 0.62, -d.y * 0.62, 0.8).normalized()
 			v.put_limb("vx_gb_worm_spine_0", Vector3(o.x, o.y, gz + 3.0), Body.Limbs.aim(-tilt, Vector3(d.x, d.y, 0.3)), Vector3(12, 0, 5), 1.7 * tall, 0.0, o.y + 4.0, gz + 2.0)
 
@@ -1444,25 +1464,28 @@ func shade():
 ## Inside it: the dark, its ribs closing, and how nearly you are through.
 func hud(ci: Control, caps: Font):
 	if swallow.is_empty():
+		if gullet != null:
+			gullet.visible = false
 		return
-	var sz := ci.size
+	var sz: Vector2 = ci.get_viewport_rect().size
 	var c := sz * 0.5
-	ci.draw_rect(Rect2(Vector2.ZERO, sz), Color(0.05, 0.012, 0.01, 0.9))
-	for i in range(9):
-		var u := fposmod(i / 9.0 - sc.t * 0.22, 1.0)
-		var r := lerpf(60.0, sz.x * 0.72, u * u)
-		var squeeze := 1.0 + 0.09 * sin(sc.t * 4.2 + i)
-		var pts := PackedVector2Array()
-		for k in range(41):
-			var a := k * TAU / 40.0
-			pts.append(c + Vector2(cos(a) * r * squeeze, sin(a) * r * 0.72 / squeeze) * (1.0 + 0.04 * sin(a * 5.0 + i * 2.0)))
-		ci.draw_polyline(pts, Color(0.36, 0.11, 0.08, 0.85 * smoothstep(0.0, 0.25, u)), lerpf(6.0, 46.0, u))
-		ci.draw_polyline(pts, Color(1.0, 0.5, 0.18, 0.22 * (1.0 - u)), 2.0)
 	var left := 1.0 - float(swallow.t) / SW_T
 	var done := 1.0 - clampf(float(swallow.need) / (top * 0.03), 0.0, 1.0)
+	if gullet == null:
+		gullet = ColorRect.new()
+		gullet.show_behind_parent = true
+		gullet.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://shaders/gullet.gdshader")
+		gullet.material = m
+		ci.add_child(gullet)
+	gullet.visible = true
+	gullet.size = sz
+	for k in {"size": sz, "t": sc.t, "done": done, "hit": flash}:
+		gullet.material.set_shader_parameter(k, {"size": sz, "t": sc.t, "done": done, "hit": flash}[k])
 	var tx := "SHOOT YOUR WAY OUT"
 	var w := caps.get_string_size(tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
-	ci.draw_string(caps, Vector2(c.x - w * 0.5, c.y - 14.0), tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color(0.95, 0.98, 1.0))
-	ci.draw_rect(Rect2(c.x - 160.0, c.y + 8.0, 320.0, 8.0), Color(0, 0, 0, 0.6))
-	ci.draw_rect(Rect2(c.x - 160.0, c.y + 8.0, 320.0 * done, 8.0), Color("#ffd27a"))
-	ci.draw_rect(Rect2(c.x - 160.0, c.y + 20.0, 320.0 * left, 3.0), Color("#8fd8ea"))
+	ci.draw_string(caps, Vector2(c.x - w * 0.5, sz.y * 0.68), tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color(0.95, 0.98, 1.0))
+	ci.draw_rect(Rect2(c.x - 160.0, sz.y * 0.68 + 12.0, 320.0, 8.0), Color(0, 0, 0, 0.6))
+	ci.draw_rect(Rect2(c.x - 160.0, sz.y * 0.68 + 12.0, 320.0 * done, 8.0), Color("#ffd27a"))
+	ci.draw_rect(Rect2(c.x - 160.0, sz.y * 0.68 + 25.0, 320.0 * left, 3.0), Color("#8fd8ea"))
