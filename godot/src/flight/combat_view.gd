@@ -84,7 +84,11 @@ func draw_voxel(v, wi: int):
 		if not d.visible(s.p, 160.0) or d.behind(s.p):
 			continue
 		if g.get("foeab") != null and g.foeab.hidden(s):
-			continue     # cloaked (foe_abilities.gd): only a ripple shows
+			# cloaked (foe_abilities.gd): only a few flecks of its hull show
+			var hid := styled(v, s)
+			if hid != "":
+				v.put(hid, s.p, float(s.a), 1.0, v.energy(g.foeab.def("cloak").col, -0.35, 0.95))
+			continue
 		var fac := str(s.fac)
 		var nm := styled(v, s)
 		var cs := crew_ship(v, s)
@@ -128,7 +132,7 @@ func draw_voxel(v, wi: int):
 			v.put(wm, x.p, float(x.p.x) * 0.013, 1.0)
 	# job board salvage wrecks
 	for o in g.S.contracts.active:
-		if str(o.kind) == "salvage" and int(o.planet) == wi:
+		if str(o.kind) == "salvage" and int(o.planet) == wi and not o.has("sweep"):
 			var jm := salvage_model(o)
 			if d.visible(o.site, 80.0) and not d.behind(o.site) and v.has_sprite(jm):
 				v.put(jm, o.site, float(o.id) * 0.7, 1.4)

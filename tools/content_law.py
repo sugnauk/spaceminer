@@ -30,7 +30,8 @@ Acts are law.gd crime kinds, grouped as the roadmap names them:
   contraband  contraband (found on a scan), contraband_heavy (20+ units), evade_scan,
               bribery (an official turned your bribe down and reported it, 6.5)
   mining      illegal_mining (unlicensed plot), restricted_ore (cutting cindrite)
-  salvage     salvage (stripping a hulk in someone's space)
+  salvage     salvage (stripping a hulk in someone's space), sat_theft (cutting up a
+              working satellite)
   trespass    trespass (hacking a comms relay), prison_escape
 Who sees a crime is law.gd witnessed(), from authority.gd coverage_at()
 (task 6.2: coverage, crime and customs per system, the label derived).
@@ -41,7 +42,7 @@ ACTS = {
     "weapons": ["assault", "murder", "police_assault", "police_kill", "piracy", "hunter_kill", "reckless"],
     "contraband": ["contraband", "contraband_heavy", "evade_scan", "bribery"],
     "mining": ["illegal_mining", "restricted_ore"],
-    "salvage": ["salvage"],
+    "salvage": ["salvage", "sat_theft"],
     "trespass": ["trespass", "prison_escape"],
 }
 ALL_ACTS = [a for group in ACTS.values() for a in group]
@@ -54,7 +55,7 @@ CONCORD = {
     "piracy": [2, 0], "hunter_kill": [1, 0], "reckless": [0, 150],
     "contraband": [1, 0], "contraband_heavy": [2, 0], "evade_scan": [1, 0], "bribery": [1, 0],
     "illegal_mining": [0, 300], "restricted_ore": [1, 0],
-    "salvage": LEGAL,
+    "salvage": LEGAL, "sat_theft": [1, 0],
     "trespass": [0, 500], "prison_escape": [3, 0],
 }
 

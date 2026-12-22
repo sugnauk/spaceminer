@@ -39,6 +39,8 @@ var next_id := 1
 var _building := false          # spawning a fleet: claim no freight
 var purpose                     # task 10.4: ships the sim's events call up (flight/purpose.gd)
 
+const Energy = preload("res://src/art/energy.gd")
+const Blasts = preload("res://src/art/blasts.gd")
 const JUMP_R := 8000.0          # how far out ships enter and leave quantum
 const CORRIDOR := 70.0          # half the gap between the in and out corridors
 const LANE_X := 16.0            # inbound flies the lane's left, outbound its right
@@ -1047,6 +1049,7 @@ func remove(a: Dictionary):
 # -------------------------------------------------------------- drawing
 
 func draw_voxel(v, wi: int):
+	_draw_flashes(v)
 	var d = g.drawer
 	var dc := door(wi) if st_by_wi.has(wi) else Vector2(0, -1e9)
 	for a in agents:
@@ -1107,17 +1110,6 @@ func draw_fx(fx: Node2D):
 	var wi := int(g.S.current)
 	var font := ThemeDB.fallback_font
 	var now: float = g.time
-	# quantum flashes where ships enter and leave the system
-	for f in flashes:
-		var k := clampf((now - float(f[2])) / FLASH_T, 0.0, 1.0)
-		var p: Vector2 = f[0]
-		if not g.drawer.visible(p, 200):
-			continue
-		var dd: Vector2 = f[1]
-		var a := 1.0 - k
-		var L := 160.0 * (1.0 - k if f[3] else k)
-		fx.draw_line(p - dd * L, p, Color(0.6, 0.85, 1.0, a * 0.8), 3.0)
-		fx.draw_circle(p, 6.0 + 26.0 * k, Color(0.7, 0.9, 1.0, a * 0.35))
 	var pl: Vector2 = g.S.player
 	if not g.strikes.on():                 # else the beams are models (art/strikes.gd)
 		for x in beams_now(now):
@@ -1157,3 +1149,20 @@ func draw_fx(fx: Node2D):
 				"salvager": col = Color(0.65, 0.85, 1.0)
 			fx.draw_string(font, p + Vector2(-90, -36), "%s  ·  %s" % [str(a.call), TAGS.get(str(a.role), "")], HORIZONTAL_ALIGNMENT_CENTER, 180, 11, Color(col, al))
 			fx.draw_string(font, p + Vector2(-130, -22), str(a.task), HORIZONTAL_ALIGNMENT_CENTER, 260, 9, Color(0.8, 0.85, 0.9, al * 0.8))
+
+## Where ships enter and leave the system: a clap of plasma, and the comet of
+## the hull going out or coming in.
+func _draw_flashes(v):
+	for f in flashes:
+		var u := clampf((float(g.time) - float(f[2])) / FLASH_T, 0.0, 1.0)
+		var p: Vector2 = f[0]
+		if not g.drawer.visible(p, 200.0):
+			continue
+		var dir: Vector2 = f[1]
+		var tint: Color = v.energy(Color(0.35, 0.65, 1.0))
+		Blasts.burn(v, "ring", p, u, 70.0, p.x, 0.0, p.y - 30.0, tint)
+		g.blasts.wave(p, 110.0, u, Color(0.35, 0.65, 1.0), p.x)
+		# arriving it runs in to p; leaving it runs away along dir
+		var x := -240.0 * (1.0 - u) if f[3] else 320.0 * u
+		Energy.loop(v, "comet", p + dir * x, 10.0, dir.angle(), 2.6 * (1.0 - 0.5 * u), float(g.time), tint, p.y + 2.0)
+		v.add_light(p, 16.0, 160.0, Color(0.4, 0.7, 1.0), 1.6 * (1.0 - u))

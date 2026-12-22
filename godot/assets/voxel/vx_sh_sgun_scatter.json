@@ -1,11 +1,27 @@
 {
  "name": "vx_sh_sgun_scatter",
  "voxel": 1.5,
- "w": 26,
- "h": 14,
+ "w": 72,
+ "h": 34,
  "pad": 1,
- "depth": 9,
+ "depth": 22,
  "volume_atlas": true,
- "anchors": {},
- "parts": {}
+ "anchors": {
+  "tip": [
+   [
+    11.91,
+    -0.0
+   ],
+   [
+    10.76,
+    -4.46
+   ],
+   [
+    10.76,
+    4.46
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.4
 }

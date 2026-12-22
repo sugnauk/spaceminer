@@ -7,5 +7,9 @@
  "depth": 40,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "disc": [
+  4.7,
+  25.7
+ ]
 }

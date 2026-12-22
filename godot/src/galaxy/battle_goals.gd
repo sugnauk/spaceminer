@@ -504,34 +504,6 @@ func _mends(e: Dictionary) -> Array:
 func _glow(side: String) -> Color:
 	return g.factions.def(side).get("glow", COL)
 
-## Over the ships, in the abilities' 3D helpers (ultimates.draw).
-func draw_fx(ci: CanvasItem, lw: float):
-	var e: Dictionary = g.battle.cur
-	if not g.battle.live(e) or int(e.wi) != int(g.S.current) or g.strikes.on():
-		return                       # models: _links
-	var ab = g.abilities
-	var t := float(g.time)
-	for side in [str(e.att), str(e.def)]:
-		var ps := pylons(e, side)
-		var f := flagship_of(e, side)
-		if f.is_empty() or ps.is_empty():
-			continue
-		var col := _glow(side)
-		var r: float = ab._r(f) * 1.7
-		for s in ps:
-			var top: Vector2 = ab._pj(s.p, Vector3(0, 0, 42))
-			var hub: Vector2 = ab._pj(f.p, Vector3(0, 0, 20)) + (top - (f.p as Vector2)).normalized() * r * 0.8
-			var pts := PackedVector2Array()
-			for j in range(9):
-				var k := j / 8.0
-				pts.append(top.lerp(hub, k) + (hub - top).normalized().orthogonal() * sin(k * 9.0 - t * 9.0) * 4.0 * sin(k * PI))
-			ci.draw_polyline(pts, Color(col, 0.35), lw * 5.0)
-			ci.draw_polyline(pts, Color(col.lightened(0.5), 0.9), lw * 1.6)
-		ab._ball(ci, f.p, 14.0, r, col, 0.55 + 0.08 * sin(t * 3.0), lw, true)
-		ab._wire(ci, f.p, 14.0, r, t * 0.3, col, 0.4, lw, false, 4, 2)
-	for q in _mends(e):
-		ci.draw_line(q[0], q[1], Color("#7fe0a8", 0.3), lw * 2.0)
-
 ## 2D pass (fleet_battle.draw): a gold bracket on every ship that matters, and
 ## pointers at the screen's edge to the ones you can't see.
 func draw(d):

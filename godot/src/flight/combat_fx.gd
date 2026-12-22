@@ -48,10 +48,10 @@ func _vis() -> bool:
 
 ## A gun fired: a flash at the muzzle and the report. own: 0 yours, 1 enemy.
 ## sfx: the gun's report (default by side); k scales the flash.
-func muzzle(p: Vector2, dir: Vector2, own: int, col: Color, sfx := "", k := 1.0):
+func muzzle(p: Vector2, dir: Vector2, own: int, col: Color, sfx := "", k := 1.0, z := 0.0):
 	if not _vis():
 		return
-	if g.strikes.muzzle(p, dir.angle(), col, (1.0 if own == 0 else 0.8) * k):
+	if g.strikes.muzzle(p, dir.angle(), col, (1.0 if own == 0 else 0.8) * k, z):
 		pass                       # in 3D (art/strikes.gd)
 	elif flashes.size() < 48:
 		flashes.append({"p": p, "a": dir.angle(), "col": col, "t": 0.07, "s": (1.0 if own == 0 else 0.8) * k})

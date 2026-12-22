@@ -10,6 +10,7 @@ extends RefCounted
 ## State: S.char (store).
 
 const Suits := preload("res://src/onfoot/suits.gd")
+const Acts := preload("res://src/onfoot/acts.gd")
 
 var g
 var store_key := "char"
@@ -779,7 +780,12 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 		drawn = int(lk.get("gun", -1))
 	var arms := ""
 	var legs := pose
-	if pose == "ride":
+	var act: Dictionary = Acts.parse(pose)      # something you are doing (acts.gd)
+	if not act.is_empty():
+		legs = str(act.legs)
+		if str(act.tool) != "gun":
+			drawn = -1
+	elif pose == "ride":
 		# on a rover: hands on the bars, guns on their straps
 		pose = "aim"
 		legs = "idle"
@@ -796,28 +802,35 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 		bname = "vx_chr_body_" + arms
 	if not v.has_sprite(bname):
 		bname = "vx_chr_body_" + legs
+	if not act.is_empty():
+		bname = Acts.body_model(act)
 	if not v.has_sprite(bname):
 		v.put("vx_chr_player_idle", p, face, 1.0, Color(0, 0, 0, 1), lift, order)
 		return
 	v.put(bname, p, face, 1.0, slot_tint(SLOT_SUIT), lift, order)
 	var low := lift             # legs and arms are posed with the body
-	if pose == "sit":
+	if pose == "sit" or act.get("low", false):
 		lift -= SIT_DROP
 	# v0.35 suit legs follow the body's legs
 	var lg := str(lk.get("legs", ""))
 	if lg != "":
-		var lname := "vx_chr_legs_%s_%s" % [lg, legs]
+		var lname: String = "vx_chr_legs_%s_%s" % [lg, legs] if act.is_empty() else Acts.legs_model(act, lg)
 		if v.has_sprite(lname):
 			v.put(lname, p, face, 1.0, slot_tint(SLOT_TORSO), low, order + 0.0005)
 	var tor := str(lk.get("torso", ""))
 	if tor != "":
 		v.put("vx_chr_torso_" + tor, p, face, 1.0, slot_tint(SLOT_TORSO), lift, order + 0.001)
-		put_arms(v, tor, arms if arms != "" else legs, p, face, slot_tint(SLOT_TORSO), low, order + 0.0012)
+		if act.is_empty():
+			put_arms(v, tor, arms if arms != "" else legs, p, face, slot_tint(SLOT_TORSO), low, order + 0.0012)
+		else:
+			v.put(Acts.arms_model(act, tor), p, face, 1.0, slot_tint(SLOT_TORSO), low, order + 0.0012)
 	var pk := str(lk.get("pack", ""))
 	if pk != "":
 		# facing the camera the pack is behind you: draw it under the body
 		v.put("vx_chr_pack_" + pk, p, face, 1.0, slot_tint(SLOT_TORSO), lift, order + (0.0015 if sin(face) <= 0.15 else -0.0003))
 	draw_guns(v, p, face, lift, order, guns, drawn)
+	if not act.is_empty():
+		Acts.put_tool(v, act, p, face, low, order)
 	draw_head(v, p, face, lift, order, lk, bare)
 
 ## Seated, everything above the hips sits this much lower (world units).
