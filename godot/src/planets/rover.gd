@@ -139,7 +139,8 @@ func dust_col() -> Color:
 	var dirt := {"sand": Color("#dcbc88"), "ash": Color("#8a827a"), "snow": Color("#e4eaf0"),
 		"regolith": Color("#bab8b4"), "glass": Color("#9a94a8")}
 	var c: Color = dirt.get(str(sc.map.get("style", "meadow")), Color("#b08c64"))
-	return c * (sc.look.get("rock_tint", Color.WHITE) as Color)
+	c *= sc.look.get("rock_tint", Color.WHITE) as Color
+	return c.lerp(Color(c.v, c.v, c.v), 0.35)       # dust hangs paler than the ground
 
 ## Run down whoever is in the way at speed.
 func ram():

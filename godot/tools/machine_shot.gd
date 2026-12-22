@@ -43,6 +43,8 @@ func _process(dt: float) -> bool:
 		if g.ui.get("front") != null and g.ui.front != null:
 			g.ui.front.visible = false
 		g.ui.menu = false
+		seed(1234)                 # the same place every time, to compare before and after
+		g.ground.rng.seed = 1234
 		g.S = g.new_state(true)
 		g.rebuild_all()
 		if what in ["small", "big"]:
@@ -198,8 +200,10 @@ func _hold():
 		sc.player.p = home
 		if pose == "walk":
 			sc.player.p = home + Vector2(70.0 * sin(t0 * 1.4), 0)
-		elif pose != "" and "gone" in sc.buddy:
-			sc.buddy.p = home + Vector2(34, 10)      # beside you, in plain sight
+		else:
+			sc.buddy.p = home + Vector2(44, 12)      # beside you, facing out
+			sc.buddy.ang = 1.1
+		if pose in ["look", "cheer", "work"] and "gone" in sc.buddy:
 			sc.buddy.act = pose
 			sc.buddy.act_t = fposmod(t0, 0.9)
 			if sc.buddy.emote.is_empty():
