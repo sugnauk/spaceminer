@@ -2,6 +2,13 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.241.0 (2026-12-22)
+
+- Things you find in open space are now real 3D objects: smuggled goods, escape pods, stranded pilots, signal caches, crystal veins, wrecks, smuggler hideouts and void rifts
+- The Concord relic site is an ancient monument: rock breaks away as you dig, its spires light up and the relic rises free
+- Meteor storms throw burning meteors and tumbling rock past your ship
+- Signal caches pop open, veins shatter into their rocks, and pods and goods are pulled in to your ship
+
 ## v0.240.0 (2026-12-22)
 
 - Gun rounds, missiles, ship beams, muzzle flashes, hull hits and shield hits are now 3D voxel effects in the style of the new explosions, with a different round for every gun type.
