@@ -1,10 +1,10 @@
 {
  "name": "vx_int_gun_scatterhawk",
  "voxel": 1.5,
- "w": 18,
+ "w": 20,
  "h": 14,
  "pad": 1,
- "depth": 25,
+ "depth": 28,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},

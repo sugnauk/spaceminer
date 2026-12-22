@@ -15,7 +15,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_beam_rules, test_beam_chambers, test_beam_contract]
+	return [test_beam_rules, test_beam_colours, test_beam_chambers, test_beam_contract]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -42,6 +42,39 @@ func test_beam_rules():
 	ok(tr != null, "trace returns")
 	ok(not Beam.walkable(c, st, Vector2i(5, 3), false), "you can't walk through a mirror")
 
+## Colours and splitter cubes: a filter tints white light, a two-tone
+## receiver wants red and blue at once, a splitter cube lights both ways,
+## and a field won't let you lift a cube out of it.
+func test_beam_colours():
+	var ch := {"map": [
+		"#########",
+		"#S..p...#",
+		"#..R....#",
+		"#A.....C#",
+		"#..Bf...#",
+		"#..../..#",
+		"####D####",
+		"###.U.###",
+		"#########"],
+		"parts": {"A": {"k": "emit", "dir": "e", "col": "w"}, "R": {"k": "filt", "col": "r"}, "B": {"k": "filt", "col": "b"},
+			"C": {"k": "recv", "need": "w"}, "D": {"k": "door", "by": ["C"]}}}
+	var c := Beam.parse(ch)
+	var st := Beam.new_state(c)
+	var off := Vector2i(1, 1)
+	ok(int(st.cubes[Vector2i(4, 1)]) == 2, "a splitter cube reads from the map")
+	ok(Beam.pick(st, Vector2i(4, 1)) and Beam.turn(st, null) and int(st.held) == 3, "a splitter cube turns and stays a splitter")
+	ok(Beam.place(c, st, Vector2i(3, 3)), "it sets down in the beam")
+	var tr := Beam.trace(c, st, off)
+	ok((tr.lit.get("C", {}) as Dictionary).has("w"), "a splitter cube lets the beam straight on")
+	ok(tr.segs.any(func(sg): return str(sg[2]) == "b" and sg[0] == Vector2i(3, 4)), "and turns a share, which a blue filter tints blue")
+	ok(not Beam.can_pick(c, Vector2i(4, 4)) and Beam.can_pick(c, Vector2i(4, 3)), "no lifting a cube while you stand in a field")
+	var ch2 := {"map": ["#######", "#S....#", "#A.R.B#", "#######"],
+		"parts": {"A": {"k": "emit", "dir": "e", "col": "r"}, "B": {"k": "emit", "dir": "w", "col": "b"}, "R": {"k": "recv", "need": "rb"}}}
+	var c2 := Beam.parse(ch2)
+	var st2 := Beam.new_state(c2)
+	ok((Beam.settle(c2, st2, off).live as Dictionary).has("R"), "red and blue together light a two-tone receiver")
+	ok(not (Beam.settle(c2, st2, Vector2i(4, 2)).live as Dictionary).has("R"), "one colour alone does not")
+
 func test_beam_chambers():
 	ok(Chambers.count() >= 4, "there are chambers to play")
 	var tiers := {}
@@ -52,10 +85,11 @@ func test_beam_chambers():
 		var why := Beam.play(ch, ch.solution)
 		ok(why == "", "%s: stored solution solves it (%s)" % [ch.name, why])
 		ok((ch.solution as Array).size() == int(ch.par), "%s: par is the solution length" % ch.name)
-	ok(tiers.has(1) and tiers.has(2), "chambers cover tiers 1 and 2")
 	for tier in range(1, 6):
+		ok(tiers.has(tier), "there is a tier %d chamber" % tier)
 		var idx := Chambers.pick(tier, 12345)
 		ok(idx >= 0 and idx < Chambers.count(), "tier %d picks a chamber" % tier)
+		ok(int(Chambers.get_chamber(idx).tier) == tier, "a tier %d job gets a tier %d chamber" % [tier, tier])
 
 func test_beam_contract():
 	var m: Dictionary = g.ground.make_offer(false, "beam")

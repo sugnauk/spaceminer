@@ -75,6 +75,8 @@ static func crew(v, p: Vector2, face: float, tint: Color, lift: float, order: fl
 	var z := lift + bounce(dist, moving)
 	v.put(body, p, face, 1.0, tint, z, order)
 	v.put("vx_chr_torso_dockhand", p, face, 1.0, tint, z, order + 0.001)
+	if v.has_sprite("vx_chr_arms_dockhand_" + ps):
+		v.put("vx_chr_arms_dockhand_" + ps, p, face, 1.0, tint, z, order + 0.0012)
 	var skin := Color(0, 0, tint.b, 1)
 	v.put("vx_chr_head_round", p, face, 1.0, skin, z, order + 0.002)
 	v.put("vx_chr_hair_crop", p, face, 1.0, skin, z, order + 0.003)

@@ -50,7 +50,7 @@ const HAIR := {
 ## Styles too tall for a hat: they show as a buzz cut under one.
 const TALL_HAIR := ["mohawk", "afro", "spikes", "topknot", "curls", "fade", "undercut", "side"]
 ## Headgear that leaves your face showing.
-const OPEN_HELMETS := ["visor", "cap", "beanie", "bandana", "stetson", "dockhand"]
+const OPEN_HELMETS := ["visor", "cap", "beanie", "bandana", "stetson", "tricorn", "dockhand"]
 const HELMETS := {
 	"": {"name": "No helmet", "price": 0, "shield": 0.0},
 	# v0.28: the original white spacer's helmet and life-support pack, the
@@ -66,20 +66,21 @@ const HELMETS := {
 	"beanie": {"name": "Beanie", "price": 40, "shield": 0.0, "hat": true},
 	"bandana": {"name": "Bandana", "price": 35, "shield": 0.0, "hat": true},
 	"stetson": {"name": "Frontier hat", "price": 160, "shield": 0.0, "hat": true},
+	"tricorn": {"name": "Captain's tricorn", "price": 240, "shield": 0.0, "hat": true},
 }
 ## Torso: clothes (looks only) and armour (health, damage cut, speed).
 const TORSO := {
 	"": {"name": "Flight suit", "price": 0, "hp": 0.0, "cut": 0.0, "speed": 1.0},
-	"jacket": {"name": "Spacer jacket", "price": 120, "hp": 0.0, "cut": 0.0, "speed": 1.0, "clothes": true},
-	"coat": {"name": "Long coat", "price": 220, "hp": 0.0, "cut": 0.0, "speed": 1.0, "clothes": true},
-	"hoodie": {"name": "Dock hoodie", "price": 80, "hp": 0.0, "cut": 0.0, "speed": 1.0, "clothes": true},
-	"bomber": {"name": "Flight bomber", "price": 180, "hp": 0.0, "cut": 0.0, "speed": 1.0, "clothes": true},
-	"flannel": {"name": "Checked overshirt", "price": 90, "hp": 0.0, "cut": 0.0, "speed": 1.0, "clothes": true},
-	"overalls": {"name": "Mechanic's overalls", "price": 110, "hp": 0.0, "cut": 0.0, "speed": 1.0, "clothes": true},
-	"puffer": {"name": "Puffer vest", "price": 130, "hp": 0.0, "cut": 0.0, "speed": 1.0, "clothes": true},
+	"jacket": {"name": "Raider jacket", "price": 120, "hp": 0.0, "cut": 0.0, "speed": 1.0, "clothes": true},
+	"coat": {"name": "Captain's greatcoat", "price": 220, "hp": 0.0, "cut": 0.0, "speed": 1.0, "clothes": true},
+	"hoodie": {"name": "Smuggler's hoodie", "price": 80, "hp": 0.0, "cut": 0.0, "speed": 1.0, "clothes": true},
+	"bomber": {"name": "Void runner bomber", "price": 180, "hp": 0.0, "cut": 0.0, "speed": 1.0, "clothes": true},
+	"flannel": {"name": "Deckhand shirt", "price": 90, "hp": 0.0, "cut": 0.0, "speed": 1.0, "clothes": true},
+	"overalls": {"name": "Gunner's apron", "price": 110, "hp": 0.0, "cut": 0.0, "speed": 1.0, "clothes": true},
+	"puffer": {"name": "Corsair vest", "price": 130, "hp": 0.0, "cut": 0.0, "speed": 1.0, "clothes": true},
 	"racer": {"name": "Circuit race top", "price": 210, "hp": 0.0, "cut": 0.0, "speed": 1.0, "clothes": true},
-	"poncho": {"name": "Frontier poncho", "price": 150, "hp": 0.0, "cut": 0.0, "speed": 1.0, "clothes": true},
-	"blazer": {"name": "Senate blazer", "price": 420, "hp": 0.0, "cut": 0.0, "speed": 1.0, "clothes": true},
+	"poncho": {"name": "Drifter poncho", "price": 150, "hp": 0.0, "cut": 0.0, "speed": 1.0, "clothes": true},
+	"blazer": {"name": "Senate frock coat", "price": 420, "hp": 0.0, "cut": 0.0, "speed": 1.0, "clothes": true},
 	"light": {"name": "Light rig", "price": 900, "hp": 25.0, "cut": 0.1, "speed": 1.0},
 	"medium": {"name": "Marine plate", "price": 3200, "hp": 50.0, "cut": 0.2, "speed": 0.93},
 	"heavy": {"name": "Juggernaut plate", "price": 8500, "hp": 90.0, "cut": 0.32, "speed": 0.82},
@@ -92,10 +93,6 @@ const TROUSERS := {
 	"track": {"name": "Track bottoms", "price": 60, "clothes": true},
 	"slacks": {"name": "Pressed slacks", "price": 140, "clothes": true},
 }
-## Clothes that show your flight suit's own sleeves, and ones that cover
-## your arms altogether; the rest have sleeves in their own colour.
-const SLEEVELESS := ["puffer"]
-const ARMLESS := ["poncho"]
 ## Personal weapons (gun overhaul, v0.165). Every gun has its own voxel
 ## model (art/voxel/pipeline/guns.py: vx_gun_<key> on its side for shop
 ## cards, vx_chr_gun_<key> in your hands, vx_chr_gunback_<key> slung on
@@ -657,13 +654,32 @@ func step(dt: float):
 func apply_tints(vox):
 	var lk := look()
 	vox.set_tint(SLOT_SUIT, Color(COLOURS[int(lk.suit_col) % COLOURS.size()]))
-	vox.set_tint(SLOT_SKIN, Color(SKINS[int(lk.skin) % SKINS.size()]))
+	var skin := Color(SKINS[int(lk.skin) % SKINS.size()])
+	vox.set_tint(SLOT_SKIN, skin, skin_shade(skin))
 	vox.set_tint(SLOT_HAIR, Color(HAIR_COLOURS[int(lk.hair_col) % HAIR_COLOURS.size()]))
 	vox.set_tint(SLOT_HELMET, Color(COLOURS[int(lk.helmet_col) % COLOURS.size()]))
 	vox.set_tint(SLOT_TORSO, Color(COLOURS[int(lk.torso_col) % COLOURS.size()]))
 
+## The shaded side of a skin tone (mouth, jaw, ears): warm, never grey.
+static func skin_shade(c: Color) -> Color:
+	return Color(c.r * 0.88, c.g * 0.72, c.b * 0.64)
+
 static func slot_tint(slot: int) -> Color:
 	return Color(float(slot) / 255.0, 0, 0, 1)
+
+## The sleeves, gauntlets and shoulder pads that go with a torso piece
+## (armour or clothes), over its chest layer. pose: a leg pose, "aim" or
+## "rifle". Anyone drawn wearing a torso piece needs this layer too.
+static func put_arms(v, tor: String, pose: String, p: Vector2, face: float, tint: Color, lift: float, order: float):
+	var nm := "vx_chr_arms_%s_%s" % [tor, pose]
+	if v.has_sprite(nm):
+		v.put(nm, p, face, 1.0, tint, lift, order)
+
+## A picture of a dish (food.py) for its slot in the pouch or fridge.
+func food_tex(key: String) -> Texture2D:
+	if g == null or g.get("vworld") == null:
+		return null
+	return g.vworld.thumb("vx_int_food_" + key, Vector2i(80, 80), -PI * 0.5 - 0.3)
 
 ## Draw the character's layers. pose: idle, walk0, walk0h, walk1, walk1h,
 ## climb0, climb1, sit, or weapon up: "aim" standing or "aim_<walk pose>" moving
@@ -710,7 +726,7 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 		v.put("vx_chr_player_idle", p, face, 1.0, Color(0, 0, 0, 1), lift, order)
 		return
 	v.put(bname, p, face, 1.0, slot_tint(SLOT_SUIT), lift, order)
-	var low := lift             # legs and sleeves are posed with the body
+	var low := lift             # legs and arms are posed with the body
 	if pose == "sit":
 		lift -= SIT_DROP
 	# v0.35 suit legs follow the body's legs
@@ -722,11 +738,7 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 	var tor := str(lk.get("torso", ""))
 	if tor != "":
 		v.put("vx_chr_torso_" + tor, p, face, 1.0, slot_tint(SLOT_TORSO), lift, order + 0.001)
-	if tor != "" and TORSO.get(tor, {}).get("clothes", false) and not ARMLESS.has(tor):
-		# clothes: your arms again over them, in the sleeves' colour
-		var sn := "vx_chr_sleeves_" + bname.trim_prefix("vx_chr_body_")
-		if v.has_sprite(sn):
-			v.put(sn, p, face, 1.0, slot_tint(SLOT_SUIT if SLEEVELESS.has(tor) else SLOT_TORSO), low, order + 0.0012)
+		put_arms(v, tor, arms if arms != "" else legs, p, face, slot_tint(SLOT_TORSO), low, order + 0.0012)
 	var pk := str(lk.get("pack", ""))
 	if pk != "":
 		# facing the camera the pack is behind you: draw it under the body

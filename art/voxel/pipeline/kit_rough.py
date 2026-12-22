@@ -366,83 +366,77 @@ def finished(build, seed=1, **kw):
 # a big floor reads as worn, uneven plating rather than a repeated stamp.
 
 
+# Features are built in fine voxels (v0.224): the tile is doubled to 32 x 32
+# with the manifest's "fine": 0.5, so a hatch or a vent has a real lip, slots
+# and bolts instead of a few coloured squares.
+
+
+def refine(m):
+    """The same model at twice the resolution, drawn at the same size."""
+    f = V.Model(m.sx * 2, m.sy * 2, m.sz * 2)
+    f.g = np.repeat(np.repeat(np.repeat(m.g, 2, 0), 2, 1), 2, 2)
+    f.anchors, f.parts, f.extra = m.anchors, m.parts, dict(m.extra, fine=0.5)
+    return f
+
+
 def _feature(m, kind, rnd):
+    """Set a feature into a refined, matte floor tile. Only floor tones and
+    steel, so the regional kits recolour it with the rest of the floor."""
     h = m.heights()
     top = int(np.median(h[h > 0]))
-    X, Y = m.xy()
-    x0 = rnd.choice((-5, -4, -2, 0, 1))
-    y0 = rnd.choice((-5, -3, -1, 1))
+    x, y, z = m._grid()
+    cx, cy = rnd.choice((-5, -2, 2, 5)), rnd.choice((-5, -1, 3))
+    u, v = np.abs(x - cx), np.abs(y - cy)
+
+    def lay(mask, lo, hi, mat):
+        m.fill(mask & (z >= top + lo) & (z < top + hi), mat)
+
     if kind == "hatch":
-        # a square access hatch, one voxel proud, with a dark seam and bolts
-        w = rnd.choice((5, 6))
-        sel = (X >= x0) & (X < x0 + w) & (Y >= y0) & (Y < y0 + w)
-        ring = sel & ~((X >= x0 + 1) & (X < x0 + w - 1) & (Y >= y0 + 1) & (Y < y0 + w - 1))
-        for (i, j) in zip(*np.nonzero(sel)):
-            if top < m.sz:
-                m.g[i, j, top] = M["steel2"] if (i + j) % 5 else M["gunmetal"]
-        for (i, j) in zip(*np.nonzero(ring)):
-            m.g[i, j, top] = M["gunmetal"]
-        for (dx, dy) in ((0, 0), (w - 1, 0), (0, w - 1), (w - 1, w - 1)):
-            i, j = int(x0 + dx + m.cx), int(y0 + dy + m.cy)
-            if 0 <= i < m.sx and 0 <= j < m.sy and top < m.sz:
-                m.g[i, j, top] = M["steel"]
-        i, j = int(x0 + w // 2 + m.cx), int(y0 + 1 + m.cy)
-        if top + 1 < m.sz:
-            m.g[i, j, top] = M["hazard"]               # lift handle
+        # a round-cornered lid in a frame, a sunk grip, a bolt in each corner
+        lid = (u <= 7) & (v <= 6) & (u + v <= 11.5)
+        lay((u <= 8.5) & (v <= 7.5) & (u + v <= 14.5), 0, 1, "floor2")
+        lay(lid, 0, 2, "floor3")
+        lay((u <= 3) & (np.abs(y - cy + 2.5) <= 1.2), 0, 2, 0)
+        lay((u <= 3) & (np.abs(y - cy + 2.5) <= 1.2), -1, 0, "dark")
+        lay((u <= 2) & (np.abs(y - cy + 2.5) <= 0.6), 0, 1.5, "hazard")
+        lay((np.abs(u - 5) < 0.8) & (np.abs(v - 4.4) < 0.8), 2, 3, "steel")
     elif kind == "vent":
-        # a floor vent: raised steel bars over dark slots (v0.37: flush, not
-        # sunk; a sunk vent read as a black hole in the floor)
-        w, d = rnd.choice(((6, 4), (4, 6), (7, 3)))
-        sel = (X >= x0) & (X < x0 + w) & (Y >= y0) & (Y < y0 + d)
-        rim = ((X >= x0 - 1) & (X < x0 + w + 1) & (Y >= y0 - 1) & (Y < y0 + d + 1)) & ~sel
-        for (i, j) in zip(*np.nonzero(rim)):
-            m.g[i, j, top - 1] = M["gunmetal"]
-        for (i, j) in zip(*np.nonzero(sel)):
-            if i % 2 == 0:
-                m.g[i, j, top - 1] = M["gunmetal2"]
-            else:
-                m.g[i, j, top - 1] = M["steel2"]
-                if top < m.sz:
-                    m.g[i, j, top] = M["steel2"]
+        # a raised lip round slots that go down into the dark
+        w, d = rnd.choice(((8, 6), (6, 7), (9, 4)))
+        lay((u <= w + 1.5) & (v <= d + 1.5), 0, 1, "floor3")
+        inside = (u <= w) & (v <= d)
+        lay(inside, -3, 1, 0)
+        lay(inside, -4, -3, "dark")
+        lay(inside & (np.floor(x - cx) % 3 == 0), -2, 1, "steel2")
+        lay((np.abs(u - w - 0.7) < 0.7) & (np.abs(v - d - 0.7) < 0.7), 1, 2, "steel")
     elif kind == "cable":
-        # a cable bundle laid across the tile, east to west, with clips
-        y = rnd.choice((-4, -2, 2, 4))
-        cols = ("gunmetal", "dark", "corv_navy2")
-        for i in range(m.sx):
-            for t, c in enumerate(cols[:2]):
-                j = int(y + t + m.cy + (1 if (i // 5) % 2 and t == 0 else 0))
-                if 0 <= j < m.sy and top < m.sz:
-                    m.g[i, j, top] = M[c]
-            if i % 6 == 3 and top + 1 < m.sz:
-                j = int(y + m.cy)
-                m.g[i, j, top] = M["steel"]
+        # two round conduits between a pair of floor sockets, clipped down
+        for o, mat in ((-1.6, "floor2"), (1.6, "steel2")):
+            lay((np.abs(x) <= 12) & (np.hypot(y - cy - o, z - top - 1.2) <= 1.5), 0, 3, mat)
+        for e in (-12.5, 12.5):
+            lay((np.abs(x - e) <= 2) & (v <= 4), 0, 3, "floor3")
+            lay((np.abs(x - e) <= 1) & (v <= 3), 3, 4, "floor3")
+        for e in (-4.5, 4.5):
+            lay((np.abs(x - e) <= 1) & (v <= 3.6), 0, 3.4, "steel")
     elif kind == "drain":
-        # a round drain with a raised rim
-        cx, cy = x0 + 2, y0 + 2
-        d = np.hypot(X - cx, Y - cy)
-        for (i, j) in zip(*np.nonzero(d < 2.6)):
-            if d[i, j] > 1.7:
-                if top < m.sz:
-                    m.g[i, j, top] = M["steel2"]
-            else:
-                m.g[i, j, top - 1] = M["gunmetal2"] if (i + j) % 2 else M["steel2"]
+        # a round drain: a rolled rim, slots cut through the grate
+        q = np.hypot(x - cx, y - cy)
+        lay(q <= 6.5, 0, 1, "floor3")
+        lay(q <= 5, -1, 1, 0)
+        lay((q <= 5) & (np.floor(x - cx) % 2 == 0), -3, -1, 0)
+        lay((q <= 5) & (np.floor(x - cx) % 2 == 0), -4, -3, "dark")
+        lay((q <= 5) & (np.floor(x - cx) % 2 != 0), -2, -1, "steel2")
     elif kind == "scuff":
-        # a worn patch: a cluster of chips and light grit
-        cx, cy = x0 + 2, y0 + 2
-        d = np.hypot(X - cx, Y - cy)
-        for (i, j) in zip(*np.nonzero(d < 3.2)):
-            r = rnd.random()
-            if r < 0.35:
-                m.g[i, j, top - 1] = 0
-                if top - 2 >= 0:
-                    m.g[i, j, top - 2] = _tone(m.g[i, j, top - 2], dark=True)
-            elif r < 0.45 and top < m.sz:
-                m.g[i, j, top] = M["ore_grey"]
+        # a repair: a cut plate riveted over the deck, one corner cropped
+        plate = (u <= 8) & (v <= 5.5) & ((x - cx) + (y - cy) <= 10.5)
+        lay(plate, 0, 1, "floor3")
+        lay((np.abs(u - 6.6) < 0.6) & (np.abs(v - 4.2) < 0.6) & plate, 1, 2, "steel")
+        lay((u < 0.6) & (np.abs(v - 4.2) < 0.6), 1, 2, "steel")
 
 
 def floor_tile(build, seed=1, feature=None, plates=0, chip=0.0, bump=0.0, dapple=0.03, grit=0.0006, light=0.1, matte=True):
     """Builder: build() roughened, with headroom, optional plate steps and
-    one feature (hatch, vent, cable, drain, scuff). v0.55: no chips or bumps
+    one feature (hatch, vent, cable, drain, scuff: a riveted patch). v0.55: no chips or bumps
     and only a rare grey fleck by default (the dark pits and rust dots read
     as noise across a whole floor)."""
     def b():
@@ -455,14 +449,15 @@ def floor_tile(build, seed=1, feature=None, plates=0, chip=0.0, bump=0.0, dapple
         if plates:
             plate_steps(m, cell=plates, seed=seed, up=0.05, down=0.0, base=h0)
         roughen(m, seed=seed, chip=chip, bump=bump, dapple=dapple, edge=1, light=light)
-        if feature:
-            _feature(m, feature, random.Random(seed * 31 + 7))
         if grit:
             debris(m, m.heights() > 0, seed=seed + 3, frac=grit, mats=FLOOR_GRIT)
         if matte:
             g = m.g.copy()
             for a, b2 in FLOOR_MAP.items():
                 m.g[g == M[a]] = M[b2]
+        if feature:
+            m = refine(m)
+            _feature(m, feature, random.Random(seed * 31 + 7))
         return m
     b.__doc__ = build.__doc__
     return b

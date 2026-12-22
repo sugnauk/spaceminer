@@ -1,10 +1,10 @@
 {
  "name": "vx_int_clut_pipes",
  "voxel": 1.5,
- "w": 34,
- "h": 9,
+ "w": 66,
+ "h": 17,
  "pad": 1,
- "depth": 16,
+ "depth": 32,
  "volume_atlas": true,
  "anchors": {
   "lights": [
@@ -14,5 +14,6 @@
    ]
   ]
  },
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }
