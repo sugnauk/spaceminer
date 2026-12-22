@@ -4,7 +4,7 @@ extends RefCounted
 ## own and wear lives in personal.gd (look/owned) and loadout.gd.
 ##
 ## Classes: 0 light, 1 medium, 2 heavy. Each class has three tiers, and
-## each tier two makers' sets (18 sets, 54 pieces). Your TORSO's class is
+## each tier two or three makers' sets (24 sets, 72 pieces). Your TORSO's class is
 ## your suit class, which sets the backpacks you can wear (a pack's class
 ## can't be above the torso's). The backpack sets how many guns you carry
 ## (gun overhaul): one big gun and a sidearm, or two big guns and a sidearm
@@ -48,21 +48,29 @@ const SETS := {
 	"courier": {"name": "Courier", "maker": "Concord", "cls": 0, "tier": 2, "desc": "Clean white courier suit with gold trim."},
 	"shade": {"name": "Shade", "maker": "Umbra", "cls": 0, "tier": 3, "desc": "Black stealth weave with violet seams."},
 	"kestrel": {"name": "Kestrel", "maker": "Corvane", "cls": 0, "tier": 3, "desc": "Ranger's suit with twin optics and a relay mast."},
+	"imp": {"name": "Imp", "maker": "Umbra", "cls": 0, "tier": 2, "desc": "Smuggler's leathers with a grinning ember mask."},
+	"stag": {"name": "Wild Hunt", "maker": "Corvane", "cls": 0, "tier": 3, "desc": "Hunter's cape and pelts under a stag skull and antlers."},
 	"brace": {"name": "Brace", "maker": "Atlas", "cls": 1, "tier": 1, "desc": "Industrial plate for rough work."},
 	"scrapmail": {"name": "Scrapmail", "maker": "Rustbanner", "cls": 1, "tier": 1, "desc": "Rust-red plates riveted over mesh."},
 	"marine": {"name": "Marine", "maker": "WarTech", "cls": 1, "tier": 2, "desc": "Standard boarding armour with a T-visor."},
 	"warden": {"name": "Warden", "maker": "Concord", "cls": 1, "tier": 2, "desc": "Security plate in ivory and teal."},
 	"talon": {"name": "Talon", "maker": "Vharr", "cls": 1, "tier": 3, "desc": "Spined Vharr hunting armour."},
 	"vector": {"name": "Vector", "maker": "Helix", "cls": 1, "tier": 3, "desc": "Finned assault suit with glowing seams."},
+	"ram": {"name": "Ramhead", "maker": "Rustbanner", "cls": 1, "tier": 2, "desc": "Boarding mail with great curled horns and a fur ruff."},
+	"oni": {"name": "Oni", "maker": "Umbra", "cls": 1, "tier": 3, "desc": "Red lacquer demon mask, gold horns and a white mane."},
 	"bulwark": {"name": "Bulwark", "maker": "Atlas", "cls": 2, "tier": 1, "desc": "Slab-sided heavy plate."},
 	"slagplate": {"name": "Slagplate", "maker": "Rustbanner", "cls": 2, "tier": 1, "desc": "Furnace-scarred plate, riveted thick."},
 	"bastion": {"name": "Bastion", "maker": "WarTech", "cls": 2, "tier": 2, "desc": "Breaching armour with a power pack."},
 	"aegis": {"name": "Aegis", "maker": "Concord", "cls": 2, "tier": 2, "desc": "Ceremonial heavy plate, gold-edged."},
 	"colossus": {"name": "Colossus", "maker": "Optimus", "cls": 2, "tier": 3, "desc": "Walking bulkhead in iron and yellow."},
 	"carapace": {"name": "Hive carapace", "maker": "Vharr", "cls": 2, "tier": 3, "desc": "Horned Vharr war shell."},
+	"bull": {"name": "Minotaur", "maker": "Rustbanner", "cls": 2, "tier": 2, "desc": "Bull-horned breaker's plate with a ring through the snout."},
+	"dread": {"name": "Dread King", "maker": "Vharr", "cls": 2, "tier": 3, "desc": "Black iron, a burning skull and a crown of six horns."},
 }
-const SET_ORDER := ["dockhand", "scav", "wisp", "courier", "shade", "kestrel", "brace", "scrapmail", "marine", "warden",
-	"talon", "vector", "bulwark", "slagplate", "bastion", "aegis", "colossus", "carapace"]
+const SET_ORDER := ["dockhand", "scav", "wisp", "courier", "shade", "kestrel", "imp", "stag", "brace", "scrapmail", "marine", "warden",
+	"talon", "vector", "ram", "oni", "bulwark", "slagplate", "bastion", "aegis", "colossus", "carapace", "bull", "dread"]
+## Sets in each class; SET_ORDER lists them class by class.
+const PER_CLASS := 8
 
 ## Backpacks: key -> {name, cls, slots, price, guns}. guns: big guns you
 ## can carry slung on your back (2 for a pack with a weapon mount).
@@ -82,8 +90,8 @@ const LEGACY_HELMET := {"visor": 0, "dome": 0, "combat": 1, "bounty": 1, "relic"
 
 ## Who wears what on the ground (loot drops): foe kind -> sets by tier band.
 const FOE_SETS := {
-	"bandit": ["scav", "dockhand", "scrapmail", "slagplate"],
-	"rust": ["scav", "scrapmail", "slagplate", "brace"],
+	"bandit": ["scav", "dockhand", "scrapmail", "slagplate", "imp"],
+	"rust": ["scav", "scrapmail", "slagplate", "brace", "ram", "bull"],
 	"guard": ["warden", "marine", "bastion", "aegis", "courier"],
 	"husk": [],
 }

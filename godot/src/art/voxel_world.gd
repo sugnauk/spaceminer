@@ -2045,9 +2045,10 @@ func thumb(name: String, size := Vector2i(128, 72), angle := -0.55, tint := Colo
 	vox.scale = Vector2(fit, fit)
 	vox.position = Vector2(vp.size) * 0.5 + Vector2(0, reach * 0.25 * fit)
 	var t := tint
+	var low := -float(s.get("base", 0)) * Voxel.VOXEL * fine      # a cropped model still stands on the ground here
 	vox.draw_fn = func(v):
 		v.lights.clear()
-		v.put(name, Vector2.ZERO, angle, 1.0, t)
+		v.put(name, Vector2.ZERO, angle, 1.0, t, low)
 		v.add_light(Vector2(-wpx.x, -wpx.y) * 0.6, 40.0, maxf(wpx.x, wpx.y) * 2.0, Color(0.75, 0.85, 1.0), 0.35)
 	vp.add_child(vox)
 	thumb_root.add_child(vp)

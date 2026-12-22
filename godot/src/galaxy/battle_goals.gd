@@ -61,7 +61,8 @@ const OPEN_YOU := 1.5          # and to yours
 const FOCUS_R := 560.0         # an open flagship this near their place in the line draws the heavier ships
 const LANCE_K := 0.25          # what a flagship's lance does to objective ships
 
-const NAMES := {"bomb": "TORPEDO BOMBER", "tender": "REPAIR FRIGATE", "pylon": "SHIELD PYLON"}
+const NAMES := {"bomb": "TORPEDO BOMBER", "tender": "REPAIR FRIGATE", "pylon": "SHIELD PYLON", "tgun": "HEAVY BATTERY", "tbay": "LAUNCH HANGAR"}
+const PARTS := ["pylon", "tgun", "tbay"]      # goal ships that are not ships of the line
 
 var g
 var rng := RandomNumberGenerator.new()
@@ -104,6 +105,8 @@ func guard(s: Dictionary, yours: bool) -> float:
 ## The line's guns on an objective ship (fleet_battle.vs_mult).
 func line_k(t: Dictionary) -> float:
 	var k := str(t.get("goal", ""))
+	if k in g.titans.PARTS:
+		return g.titans.LINE_K
 	return 1.0 if k == "" else (PYLON_LINE if k == "pylon" else LINE_K)
 
 func _spawn(e: Dictionary, side: String, cls: String, goal: String, row: int, tough: float) -> Dictionary:
@@ -121,8 +124,8 @@ func step(e: Dictionary, dt: float):
 	_step_torps(e, dt)
 	if str(e.bt.over) != "" or not e.joined:
 		return
-	if int(e.bt.ph) >= 2:
-		_step_duel(e)
+	if int(e.bt.ph) >= 2 and not g.titans.big(e):
+		_step_duel(e)          # a siege has its titans instead
 	if int(e.bt.ph) < 1:
 		return
 	if not e.bt.has("goals"):
@@ -362,6 +365,8 @@ func on_rout(e: Dictionary):
 	drop(e)
 	for s in all(e):
 		match str(s.get("goal", "")):
+			"tgun", "tbay":
+				pass           # titans.gd
 			"pylon":
 				_pop(s)
 				g.S.worlds[int(e.wi)].warships.erase(s)
@@ -375,6 +380,9 @@ func on_rout(e: Dictionary):
 ## An objective ship's frame (fleet_battle.ai).
 func ai(e: Dictionary, s: Dictionary, dt: float):
 	s.state = "line"
+	if str(s.goal) in g.titans.PARTS:
+		g.titans.ai(e, s, dt)
+		return
 	s.tid = -1                 # their minds are on the job
 	match str(s.goal):
 		"bomb":
@@ -420,6 +428,8 @@ func hud(e: Dictionary) -> Dictionary:
 				near = minf(near, maxf(0.0, (s.p as Vector2).distance_to(to.p) - TORP_R))
 		var secs := ceili(near / BOMB_V) if near < INF else 0
 		return {"text": "STOP THE TORPEDO BOMBERS", "sub": "%d of %d down  ·  in range of your flagship in %d s" % [int(c.got), int(c.n), secs], "f": clampf(float(secs) * BOMB_V / 1300.0, 0.0, 1.0)}
+	if g.titans.has(e):
+		return g.titans.hud(e)
 	if int(e.bt.ph) < 2 or not e.bt.has("duel"):
 		return {}
 	var f := flagship_of(e, str(e.foe))
@@ -504,6 +514,7 @@ func draw(d):
 	var px := 1.0 / maxf(0.25, float(g.zoom))
 	var me: Vector2 = g.S.player
 	var far: Dictionary = {}
+	g.titans.draw(d)
 	for s in wanted(e):
 		if not d.visible(s.p, 30.0):
 			if far.is_empty() or (s.p as Vector2).distance_to(me) < (far.p as Vector2).distance_to(me):
