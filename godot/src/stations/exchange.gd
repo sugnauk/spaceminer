@@ -46,6 +46,7 @@ const CraftWin := preload("res://src/ui/win_crafting.gd")
 const FStyle := preload("res://src/factions/faction_style.gd")
 const Creator := preload("res://src/stations/creator.gd")
 const Showroom := preload("res://src/stations/showroom.gd")
+const HallDepth := preload("res://src/stations/hall_depth.gd")
 
 const T := 24.0                 # tile size (wu)
 const V := 1.5                  # wu per voxel
@@ -156,6 +157,9 @@ var buddy                       # your companion bot on foot (companion_follow.g
 var bf := 0                     # the floor being built
 var pools: Node2D               # soft amber light pools on the floor under the lamps
 var pool_tex: Texture2D
+var depth                       # terraces, channels, columns, shadows (hall_depth.gd)
+var shade: Node2D               # moving shadows, under the voxel layer
+var flows: Node2D               # moving light (additive)
 
 func setup(game, o := {}):
 	g = game
@@ -211,6 +215,15 @@ func setup(game, o := {}):
 	gt.gradient = gr
 	pool_tex = gt
 	world.add_child(pools)
+	flows = Node2D.new()
+	flows.material = pm
+	flows.show_behind_parent = true      # with the baked floor and the voxel layer
+	flows.draw.connect(func(): depth.draw_flow(flows))
+	world.add_child(flows)
+	shade = Node2D.new()
+	shade.show_behind_parent = true
+	shade.draw.connect(func(): depth.draw_live(shade))
+	world.add_child(shade)
 	world.add_child(vox)
 	panel = ShopPanel.new(g, self)
 	add_child(panel)
@@ -323,7 +336,9 @@ func floor_z(p: Vector2) -> float:
 	var k := _stair_k(p)
 	if k >= 0.0:
 		return DECK_Z * k
-	return DECK_Z if is_up(p) else 0.0
+	if is_up(p):
+		return DECK_Z
+	return depth.rise(floor_of(p), p) if depth != null else 0.0
 
 func on_stairs(p: Vector2) -> bool:
 	var z := floor_z(p)
@@ -381,6 +396,7 @@ func add_prop(nm: String, p: Vector2, slot: int, ang := 0.0, solid := Vector2.ZE
 	props[bf].append([sk(nm), p, ang, slot, z, p.y if order == null else float(order)])
 	if solid != Vector2.ZERO:
 		solids.append(Rect2(p - solid * 0.5, solid))
+		depth.cast(bf, sk(nm), p, solid, z)
 
 func add_static(nm: String, p: Vector2, slot: int, ang := 0.0, lift := 0.0, order := 0.0):
 	statics[bf].append([sk(nm), p, ang, slot, lift, order])
@@ -434,6 +450,7 @@ func aisles(f: int) -> Array:
 # ------------------------------------------------------------------ build
 
 func build():
+	depth = HallDepth.new(self)
 	for f in range(FLOORS.size()):
 		props.append([])
 		statics.append([])
@@ -528,7 +545,12 @@ func build_floor(f: int):
 			elif y == DECK_D + 2 or y == ROW_S - 1:
 				nm = "vx_int_floor_line"
 			elif _in_isle(ais, x + 0.5, y + 0.5):
-				nm = "vx_int_floor_plaza"
+				continue        # a terrace (hall_depth.gd)
+			elif depth.channel(f, x, y):
+				add_static("vx_int_dp_channel" + ("_v2" if x % 2 == 1 else ""), p, HALL_SLOT, 0.0, HallDepth.CHANNEL_LIFT, ord)
+				continue
+			if kit == "white" and not up and nm in ["vx_int_floor_dark", "vx_int_floor_line"]:
+				nm = "vx_int_dp_isle"      # the white plates glare under these lamps: a stone promenade instead
 			add_static(Vary.tile(nm, x, y, f), p, HALL_SLOT, 0.0 if nm != "vx_int_floor_hazard" else PI, lz, ord)
 	# ---- back wall: windows onto space behind the mezzanine shops
 	for x in range(w):
@@ -621,6 +643,7 @@ func build_floor(f: int):
 		"ship":
 			build_ship(f)
 	fill_rows(f)
+	depth.build(f)
 
 func _is_stair_col(f: int, x: int) -> bool:
 	for sx in FLOORS[f].stairs:
@@ -666,12 +689,17 @@ func dress(f: int, kind: String, cx: float, hw: float, rows: Array):
 				decor("bench", bp, 0.0, Vector2(20, 10))
 				for side in [-1.0, 1.0]:
 					add_spot("sit", bp + Vector2(side * 4.5, 3.0), PI * 0.5, lane_bot)
-			decor("planter", at(f, cx, top + 1.0), 0.0, Vector2(26, 18))
+			if str(FLOORS[f].id) == "gear" and north:
+				depth.centrepiece(f, at(f, cx, top + 1.2))
+			else:
+				decor("planter", at(f, cx, top + 1.0), 0.0, Vector2(26, 18))
 			decor("plant", at(f, cx - 2.6, top + 0.8), 0.0, Vector2(12, 10))
 			decor("plant", at(f, cx + 2.6, top + 0.8), 0.0, Vector2(12, 10))
 		"plants":
 			decor("planter", at(f, cx - 2.2, mid), 0.0, Vector2(26, 18))
 			decor("planter", at(f, cx + 2.2, mid), 0.0, Vector2(26, 18))
+			if hw > 3.0:
+				depth.centrepiece(f, at(f, cx, mid - 0.4))
 			decor("bench", at(f, cx, bot - 0.5), 0.0, Vector2(20, 10))
 			add_spot("sit", at(f, cx, bot - 0.5) + Vector2(4.5, 3.0), PI * 0.5, lane_bot)
 		"globe":
@@ -1133,6 +1161,8 @@ func _process(dt: float):
 			b.bake(world.scale, vt)
 		pools.queue_redraw()
 	vox.queue_redraw()
+	shade.queue_redraw()
+	flows.queue_redraw()
 	panel.refresh()
 
 func walk(dt: float):
@@ -1400,6 +1430,9 @@ func rebake_floor():
 		var f := fl
 		var b = Voxel.Baked.new(vox, r, func(v): draw_statics_chunk(v, f, r))
 		b.calm = true
+		var sd := Node2D.new()
+		sd.draw.connect(func(): depth.draw_fixed(sd, f, r))
+		b.holder.add_child(sd)
 		world.add_child(b)
 		world.move_child(b, vox.get_index())
 		bakes.append(b)
@@ -1411,6 +1444,8 @@ func rebake_floor():
 	if pools != null:
 		world.move_child(pools, vox.get_index())
 		pools.queue_redraw()
+		for n in [flows, shade]:      # on the new floor, under the people
+			world.move_child(n, vox.get_index() - 1)
 
 ## Baked once per chunk: the floor tiles under it and its 12 nearest lamps.
 func draw_statics_chunk(v, f: int, r: Rect2):
@@ -1514,6 +1549,7 @@ func draw_room(v):
 		if int(k.fl) == fl and visible_at(k.p, 30.0, float(k.z)):
 			v.put(keeper_frame(k), k.p, k.face, 1.0, tint(ZONE_SLOT + int(Items.ZONES[k.zone].sector)), float(k.z), k.p.y + 0.1)
 	crowd.draw(v, fl)
+	depth.draw_drones(v)
 	if buddy != null:
 		buddy.draw(v)
 	var pose := "idle" if not player.moving else Gait.pose(float(player.walk), true)
