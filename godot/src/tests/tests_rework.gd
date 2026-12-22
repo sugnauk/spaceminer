@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_armoury, test_base_workshop, test_base_quarters, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_ship_kits, test_station_floors, test_crowds, test_sales_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_armoury, test_base_workshop, test_base_quarters, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light]
 
 func run_all():
 	for s in suites():
@@ -3534,6 +3534,57 @@ func test_companions():
 	g.ship.compute()
 
 # ------------------------------------------------------ sound pass (#103)
+
+## Every hull is fitted out from its maker's kit, and there is still a way
+## through it from the pilot's seat to the ramp.
+func test_ship_kits():
+	var SL = preload("res://src/stations/ship_layout.gd")
+	ok(SL.kits("WarTech Arms x Corvane Systems") == ["war", "crv"] and SL.kits("Helix Dynamics") == ["hlx", "hlx"] and SL.kits("nobody") == ["war", "war"], "ship kits: a joint ship takes its bridge from one maker and its quarters from the other")
+	var missing := {}
+	var shut: Array = []
+	var makers := {}
+	for h in g.db.data.HULLS:
+		var key := str(h.key)
+		var dims: Vector2 = SL.shuttle_dims("vx_ship_" + key)
+		var lay = SL.new(key, Vector2(600, 300), dims, h)
+		lay.build(null)
+		lay.posts()
+		makers[lay.maker] = true
+		var names: Array = []
+		for e in lay.props + lay.statics:
+			names.append(str(e[0]))
+		for e in lay.storage:
+			if str(e.kind) != "stand":       # drawn as the suit on it
+				names.append(str(e.get("model", "")))
+		for nm in names:
+			if nm != "" and not ResourceLoader.exists("res://assets/voxel/%s.png" % nm):
+				missing[nm] = key
+		if not _ship_way(lay):
+			shut.append(key)
+	ok(makers.size() == 6, "ship kits: all six makers have a ship in their own style %s" % str(makers.keys()))
+	ok(missing.is_empty(), "ship kits: every fitting has its model %s" % str(missing))
+	ok(shut.is_empty(), "ship kits: you can walk from the seat to the ramp in every ship %s" % str(shut))
+
+func _ship_way(lay) -> bool:
+	var st := 6.0
+	var goal: Vector2 = lay.ramp_foot()
+	var from: Vector2 = lay.seat_p + Vector2(0, 20)
+	var seen := {Vector2i.ZERO: true}
+	var todo: Array = [Vector2i.ZERO]
+	while not todo.is_empty():
+		var c: Vector2i = todo.pop_back()
+		var p := from + Vector2(c) * st
+		if p.distance_to(goal) < 40.0:
+			return true
+		for d in [Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.DOWN]:
+			var n: Vector2i = c + d
+			if seen.has(n):
+				continue
+			seen[n] = true
+			var q := from + Vector2(n) * st
+			if lay.on_deck(q) and not lay.blocked(Rect2(q - Vector2(5, 3), Vector2(10, 6)), q):
+				todo.append(n)
+	return false
 
 func test_hangar_scale():
 	var SL = preload("res://src/stations/ship_layout.gd")
