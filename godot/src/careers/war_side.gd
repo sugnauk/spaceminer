@@ -81,6 +81,7 @@ func declare(f: String):
 	s.foe = f
 	s.t = float(g.S.get("play_time", 0.0))
 	hold()
+	g.audio.score.sting("war_" + f)
 
 ## Work for them, gifts and fines never lift them out of Hostile.
 func hold():
