@@ -262,7 +262,9 @@ func step_npc(n: Dictionary, dt: float):
 		_shove(n)
 	if str(n.bot) != "":
 		var want: Vector2 = n.p - Vector2.from_angle(float(n.face)) * 13.0 + Vector2(0, 5)
-		n.bot_p = (n.bot_p as Vector2).lerp(want, minf(1.0, dt * 3.0))
+		var was: Vector2 = n.bot_p
+		n.bot_p = was.lerp(want, minf(1.0, dt * 3.0))
+		n.bot_gone = float(n.get("bot_gone", 0.0)) + was.distance_to(n.bot_p) / 0.82      # drawn smaller than yours
 
 ## You walk through people: anyone you bump steps aside by the overlap
 ## (except someone sitting down, who stays put).
@@ -704,4 +706,5 @@ func draw(v, f: int):
 					v.put("vx_chr_hair_" + str(lk.hair), p, face, 1.0, room.tint(int(lk.hair_col)), hz, order + 0.003)
 		if str(n.bot) != "":
 			var bp: Vector2 = n.bot_p
-			v.put(str(n.bot), bp, (p - bp).angle(), 0.55, Color(0, 0, 0, 1), room.floor_z(bp) + (absf(sin(float(n.walk) * 0.4)) * 0.8 if mv else 0.0), room.char_order(bp))
+			var hov := 5.0 + sin(float(n.pace) + bp.x * 0.05) if str(n.bot) == "vx_bot_glim" else 0.0
+			v.put(room.g.machines.bot_pose(str(n.bot), "walk" if mv else "", float(room.g.time) + float(n.pace), float(n.get("bot_gone", 0.0))), bp, (p - bp).angle(), 0.55, Color(0, 0, 0, 1), room.floor_z(bp) + hov, room.char_order(bp))

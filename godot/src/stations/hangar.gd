@@ -112,6 +112,7 @@ var props: Array = []           # [model, pos, angle, slot, lift, order, scale?]
 var statics: Array = []         # [model, pos, angle, slot, lift, order, scale?]
 var lamps: Array = []
 var lmap                        # InteriorLight.Map of the deck (relight())
+var cabin                       # the same with your ship's own lights over its deck
 var npcs: Array = []
 var traffic: Array = []         # one per other bay: {bay, model, state, k, wait}
 var bay := 1                    # your bay
@@ -200,6 +201,7 @@ func setup(game, o := {}):
 	relight()
 	floor_layer = Voxel.Baked.new(vox, Rect2(-40, -90, W * T + 80, H * T + 130), draw_statics)
 	floor_layer.calm = true
+	floor_layer.tune = func(m): cabin.apply(m, float(vox.material.get_meta("interior_k", 1.0)))
 	world.add_child(floor_layer)
 	if depth != null:
 		hull_layer = Voxel.Baked.new(vox, Rect2(-40, H * T, W * T + 80, 90), func(v): depth.draw_under(v, -1))
@@ -211,6 +213,8 @@ func setup(game, o := {}):
 		depth.add_over(world)
 	if ship != null and not external:
 		cut = HullCut.new(vox, world)
+		cut.light(lmap, cabin)
+		cut.landed = not aboard
 		if not aboard and not external:
 			cut.clamp_tint = tint(SLOT)
 	port = PortFx.new(vox, Color(0.74, 0.78, 0.82))
@@ -1281,10 +1285,15 @@ func relight():
 			lm.pool(Vector2((float(b.x0) + 0.9) * T, (BAY_D - 1.5) * T), T * 2.2, InteriorLight.TEAL, 0.5)
 		# a warm skirting glow along the back wall of the walkway
 		lm.strip(Vector2(T, (H - 0.6) * T), Vector2((W - 1) * T, (H - 0.6) * T), T * 1.2, InteriorLight.WARM, 0.25)
-	if ship != null:
-		ship.light(lm)
 	lmap = lm
+	cabin = lm
+	if ship != null:
+		ship.spill(lm)
+		cabin = lm.copy()
+		ship.light(cabin)
 	lm.apply(vox.material)
+	if cut != null:
+		cut.light(lm, cabin)
 
 ## The flown launch (bay_fly.gd): once the door is open and the hull is
 ## up off the deck, you take the stick and fly it out through the door and
@@ -1509,9 +1518,8 @@ func draw_crew(v, t: float):
 		var z := fz + (5.0 + sin(t * 2.2 + i) * 1.2 if hov else 0.0)
 		var ang: float = float(e.face)
 		if bool(e.busy):
-			z += absf(sin(t * 7.0 + i)) * 0.8
-			ang += sin(t * 3.0 + i) * 0.25
-		v.put(cm.model(b), e.p, ang, cm.DRAW_SCALE, Color(0, 0, 0, 1), z, e.p.y + 0.1)
+			ang += sin(t * 3.0 + i) * 0.12
+		v.put(g.machines.bot_pose(cm.model(b), "work" if bool(e.busy) else "", t + i * 1.7), e.p, ang, cm.DRAW_SCALE, Color(0, 0, 0, 1), z, e.p.y + 0.1)
 		match str(e.job):
 			"engineer":
 				if bool(e.busy):
