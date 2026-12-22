@@ -10,9 +10,9 @@ const Gait := preload("res://src/onfoot/gait.gd")
 ## trooper (vx_chr_<crew>), the rest are vx_foe_<crew>_<look>. Heavies hold
 ## a sidearm beside their shield.
 const LOOKS := {
-	"bandit": {"": "smg", "b": "shotgun", "heavy": "machpistol", "sniper": "dmr", "boss": "rifle"},
-	"rust": {"": "shotgun", "b": "rifle", "heavy": "pistol", "sniper": "dmr", "boss": "lmg"},
-	"guard": {"": "rifle", "b": "smg", "heavy": "machpistol", "sniper": "dmr", "boss": "rifle"},
+	"bandit": {"": "smg", "b": "shroud", "heavy": "machpistol", "sniper": "gravedigger", "boss": "rifle"},
+	"rust": {"": "shotgun", "b": "rivetdog", "heavy": "pistol", "sniper": "dmr", "boss": "lmg"},
+	"guard": {"": "rampart", "b": "rifle", "heavy": "oathkeeper", "sniper": "longbow", "boss": "rampart"},
 	"husk": {"": "", "b": "", "heavy": "", "boss": ""},
 }
 
