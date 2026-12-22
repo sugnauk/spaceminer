@@ -1,5 +1,5 @@
 """Galaxy at Large: the crafting bench in your workshop (stations/craft_bench.gd):
-two robot arms over a steel bench, tools and a schematic behind, bins of ore
+up to three robot arms over a steel bench, tools and a schematic behind, bins of ore
 on the left, a tray for finished pieces on the right. The arms are frames; the
 piece they build is the item's own model, drawn by the game.
 
@@ -10,10 +10,11 @@ vx_wb_bench        the bench without its arms, 76 x 30 world voxels. BED is
                    where the piece stands, TRAY where finished ones do
 vx_wb_arm_l_*      left arm: 0..FOLD-1 unfolds from rest, then LOOP frames of
 vx_wb_arm_r_*      work, over and over (r: the same, mirrored)
+vx_wb_arm_t_*      the third arm, hung from the tool wall's top rail
 
 vx_wb_medpens      two medpens in a case, for the bench's screen
 
-Keep BED, TRAY, ARM_AT, FOLD and LOOP in step with craft_bench.gd.
+Keep BED, TRAY, ARM_AT, TOP_AT, FOLD and LOOP in step with craft_bench.gd.
 """
 import math
 import os
@@ -31,6 +32,7 @@ TOP = 11
 BED = 12.5                      # up from the floor, at x 0, y 1
 TRAY = (27, -4)                 # its middle; the plate is TOP + 0.5 up
 ARM_AT = (13, 2)                # centre of an arm's model: 13 out from the middle, 2 back
+TOP_AT = (0, 5)                 # the same for the hanging arm
 FOLD, LOOP = 4, 12
 ORES = ("copper", "steel", "rock_metal", "gold", "crystal", "neon_violet", "rust", "blue")
 
@@ -169,6 +171,37 @@ def arm(k):
     return m
 
 
+def top_arm(k):
+    """The third arm: hangs from the rail and works on the back of the piece."""
+    m = F.Model(20, 20, 46)
+    off = np.array([-TOP_AT[0], -TOP_AT[1], 0])
+
+    def at(i):
+        a = i * math.tau / LOOP
+        return np.array([5 * math.sin(a + 1), 3.5 + 1.2 * math.cos(2 * a), 26 + 1.0 * math.sin(3 * a)])
+    rest = np.array([3.0, 7.0, 31.0])
+    if k < FOLD:
+        q = k / FOLD
+        q = q * q * (3 - 2 * q)
+        t = rest * (1 - q) + at(0) * q
+    else:
+        t = at(k - FOLD)
+    s, t = np.array([0, 9.5, 37.0]) + off, t + off
+    w = t + np.array([0, 1.5, 5])
+    e = reach(s, w, 7, 7)
+    m.block(s[0] - 3.5, s[1] - 1.5, 35.5, s[0] + 3.5, s[1] + 3, 39, "umbra_black", r=1)
+    m.box(s[0] - 3, s[1] - 1.7, 36.5, s[0] + 3, s[1] - 1.4, 37.5, "opt_yellow")
+    m.bar(s, e, 1.7, "orange", r2=1.4)
+    m.dot(*s, "umbra_black", 2.2)
+    m.dot(*e, "umbra_black", 2.0)
+    m.dot(e[0] - 1.8, e[1], e[2], "steel", 1.0)
+    m.bar(e, w, 1.3, "orange", r2=1.0)
+    m.dot(*w, "umbra_black", 1.5)
+    m.bar(w, t + (w - t) * .25, .8, "steel", r2=.6)
+    m.bar(t + (w - t) * .25, t, .6, "copper", r2=.4)
+    return m
+
+
 def right(m):
     m.g = m.g[::-1].copy()
     return m
@@ -193,6 +226,7 @@ MODELS = {"vx_wb_bench": bench, "vx_wb_medpens": medpens}
 for _k in range(FOLD + LOOP):
     MODELS["vx_wb_arm_l_%d" % _k] = lambda k=_k: arm(k)
     MODELS["vx_wb_arm_r_%d" % _k] = lambda k=_k: right(arm(k))
+    MODELS["vx_wb_arm_t_%d" % _k] = lambda k=_k: top_arm(k)
 
 
 def main():

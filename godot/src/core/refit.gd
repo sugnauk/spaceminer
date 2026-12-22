@@ -84,7 +84,6 @@ const MODS := [
 	{"key": "plating", "name": "Reinforced plating", "stat": "hull", "k": 0.05, "desc": "+5% hull"},
 	{"key": "shieldtune", "name": "Shield tuning", "stat": "regen", "k": 0.04, "desc": "+4% shield regen"},
 ]
-const MOD_PRICE := {"S": 3000.0, "M": 8000.0, "L": 20000.0, "XL": 45000.0, "X": 90000.0}
 
 var g
 
@@ -155,8 +154,19 @@ static func paint_into(v, slot: int, S: Dictionary, i: int) -> bool:
 static func mods_of(S: Dictionary, i: int) -> Array:
 	return S.get("mods", {}).get(str(i), [])
 
-## Crafted mod grades (v0.26, crafting.gd): Mk I/II/III bonus.
-const CRAFT_GRADES := [0.0, 0.03, 0.04, 0.05]
+## Crafted mod grades (crafting.gd): Mk I/II/III bonus. They multiply with
+## the ship's upgrade marks (upgrades.gd), so +12% is the most.
+const CRAFT_GRADES := [0.0, 0.05, 0.08, 0.12]
+
+## The metal a crafted mod is finished with adds a little to a second stat,
+## the same one whatever the mod does. n: how much of it Mk I takes on a
+## class S ship (all three cost about the same).
+const FINISHES := {
+	"titanium": {"name": "Titanium", "res": "Titanium", "n": 8, "stat": "hull", "what": "hull"},
+	"cobalt": {"name": "Cobalt", "res": "Cobalt", "n": 5, "stat": "turn", "what": "agility"},
+	"crystal": {"name": "Crystal", "res": "Crystal", "n": 3, "stat": "regen", "what": "shield recharge"},
+}
+const FINISH_GRADES := [0.0, 0.02, 0.03, 0.04]
 
 ## Bonus from the crafted mod on a stat of a hull (0 with none).
 static func craft_k(S: Dictionary, i: int, stat: String) -> float:
@@ -165,15 +175,27 @@ static func craft_k(S: Dictionary, i: int, stat: String) -> float:
 		return 0.0
 	return float(CRAFT_GRADES[clampi(int(f.get(stat, 0)), 0, CRAFT_GRADES.size() - 1)])
 
-## Stat multiplier from a hull's mods (1.0 with none). A bought mod and a
-## crafted one on the same stat don't stack: the better one counts.
+## What the finishes of all of a hull's crafted mods add to a stat.
+static func finish_k(S: Dictionary, i: int, stat: String) -> float:
+	var c: Dictionary = S.get("crafting", {})
+	var f: Dictionary = c.get("fitted", {}).get(str(i), {})
+	var fin: Dictionary = c.get("finish", {}).get(str(i), {})
+	var k := 0.0
+	for m in fin:
+		if str(FINISHES.get(str(fin[m]), {}).get("stat", "")) == stat:
+			k += float(FINISH_GRADES[clampi(int(f.get(m, 0)), 0, FINISH_GRADES.size() - 1)])
+	return k
+
+## Stat multiplier from a hull's mods (1.0 with none). An old bought mod and
+## a crafted one on the same stat don't stack: the better one counts.
+## Finishes come on top.
 static func mult(S: Dictionary, i: int, stat: String) -> float:
 	var k := 0.0
 	for key in mods_of(S, i):
 		var m := mod_def(str(key))
 		if str(m.get("stat", "")) == stat:
 			k += float(m.k)
-	return 1.0 + maxf(k, craft_k(S, i, stat))
+	return 1.0 + maxf(k, craft_k(S, i, stat)) + finish_k(S, i, stat)
 
 func paint_price(i: int, key: String) -> float:
 	var h: Dictionary = g.db.hull(i)
@@ -229,9 +251,6 @@ func paints_for(i: int) -> Array:
 		out.append(p)
 	return out
 
-func mod_price(i: int) -> float:
-	return float(MOD_PRICE.get(str(g.db.hull(i).get("cls", "S")), 3000.0))
-
 ## Schemes already bought for a hull: switching back to one is free.
 func paints_owned(i: int) -> Array:
 	return g.S.get("paints", {}).get(str(i), [])
@@ -274,8 +293,9 @@ func strip(i: int):
 	for k in ["paint", "paints", "mods"]:
 		if g.S.has(k):
 			g.S[k].erase(str(i))
-	if g.S.has("crafting") and g.S.crafting.has("fitted"):
-		g.S.crafting.fitted.erase(str(i))
+	for k in ["fitted", "finish"]:
+		if g.S.has("crafting") and g.S.crafting.has(k):
+			g.S.crafting[k].erase(str(i))
 
 # ------------------------------------------------- hull sheet text
 ## Shared by the shipyard window and the exchange showroom cards.

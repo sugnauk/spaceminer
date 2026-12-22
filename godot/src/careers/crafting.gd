@@ -10,10 +10,21 @@ extends RefCounted
 ##  * Crafting takes materials from your stock (crafting ores and refined
 ##    goods, plus parts stripped from hulks and wrecks) and bench time. The
 ##    queue runs on play time, wherever you are, and delivers when done.
-##  * Ship mods are small: one stat, +3/4/5% for Mk I/II/III, built for the
-##    hull you fly (bigger hulls take more material). A hull has 2-4 craft
-##    slots by class and one mod per stat; a bought refit mod and a crafted
-##    one on the same stat don't stack (the better counts, refit.gd).
+##  * Ship mods: one stat, +5/8/12% for Mk I/II/III, built for the hull you
+##    fly (bigger hulls take more material). A hull has 2-4 craft slots by
+##    class and one mod per stat; an old bought refit mod and a crafted one
+##    on the same stat don't stack (the better counts, refit.gd). Nobody
+##    sells mods. A Mk II is built onto the Mk I that is fitted, a Mk III
+##    onto the Mk II; a blueprint also teaches the marks below it.
+##  * Finish: every mod takes one more metal of your choice (refit.gd
+##    FINISHES), which adds +2/3/4% to a second stat: titanium hull, cobalt
+##    agility, crystal shield recharge. A fitted mod can be finished again
+##    in another metal for the metal alone.
+##  * The home bench grows: Mk I to start with, two paid upgrades (BENCH_UP),
+##    an arm each, open Mk II and Mk III. Station fabricators stop at Mk II,
+##    a ship's bench at Mk I.
+##  * Taking things apart (spare guns and armour, fitted mods) gives part of
+##    the materials back: teardown.gd, reached as g.crafting.apart.
 ##  * Munitions: missile pairs for your racks, EMP and cluster missiles
 ##    (fired instead of a standard missile while selected), and
 ##    armour-piercing or incendiary rounds (seconds of gunfire while loaded).
@@ -24,8 +35,8 @@ extends RefCounted
 ##    your pack and the ship's lockers. Everyone knows these recipes (and the
 ##    two game-meat meals): the rare parts are the gate.
 ##  * Balance: materials at base value plus bench time (time_value CR a
-##    second) cost 60-90% of the shop price where one exists; unique items
-##    are craft-only. tools/content.py checks it, and so do the tests.
+##    second) cost 60-90% of the shop price where one exists; for mods, of
+##    what the grade is worth (content.py MOD_REF, without the finish).
 ##
 ##  * Ship parts: gear made from stock (content CRAFT) goes through
 ##    the same queue; goals.gd still owns its recipes and locks.
@@ -43,18 +54,30 @@ const Refit := preload("res://src/core/refit.gd")
 var g
 var store_key := "crafting"
 
-const TABS := ["mods", "parts", "weapons", "munitions", "hides", "cooking"]
-const TAB_NAMES := {"mods": "Ship mods", "parts": "Ship parts", "weapons": "Guns", "munitions": "Missiles & rounds", "hides": "Hunter's gear", "cooking": "Cooking"}
+const Teardown := preload("res://src/careers/teardown.gd")
+
+const TABS := ["mods", "parts", "weapons", "munitions", "hides", "apart", "cooking"]
+const TAB_NAMES := {"mods": "Ship mods", "parts": "Ship parts", "weapons": "Guns", "munitions": "Missiles & rounds", "hides": "Hunter's gear", "apart": "Take apart", "cooking": "Cooking"}
 const KIND_TAB := {"mod": "mods", "part": "parts", "weapon": "weapons", "munition": "munitions", "hide": "hides", "meal": "cooking"}
 ## What each crafting spot can make.
 const CTX_TABS := {
-	"workshop": ["mods", "parts", "weapons", "munitions", "hides"],
-	"station": ["mods", "parts", "weapons", "munitions", "hides"],
-	"ship": ["mods", "parts", "weapons", "munitions", "hides"],
+	"workshop": ["mods", "parts", "weapons", "munitions", "hides", "apart"],
+	"station": ["mods", "parts", "weapons", "munitions", "hides", "apart"],
+	"ship": ["mods", "parts", "weapons", "munitions", "hides", "apart"],
 	"galley": ["cooking"],
 }
 const CTX_NAMES := {"workshop": "Home workshop", "station": "Station fabricator", "ship": "Ship's bench", "galley": "Galley"}
 const MAX_QUEUE := 3
+## The best mod grade a spot can make; your own bench is bench_level().
+const MK_CAP := {"station": 2, "ship": 1}
+const MK := ["", "Mk I", "Mk II", "Mk III"]
+const BENCH_MAX := 3
+## What the bench's second and third arm cost.
+const BENCH_UP := [
+	{"cost": 20000.0, "mats": {"Steel": 20, "Machinery": 4, "Electronics": 4}},
+	{"cost": 75000.0, "mats": {"Titanium alloy": 20, "Machinery": 8, "Superconductor": 2}},
+]
+const REFINISH_TIME := 0.4       # finishing a fitted mod again, as a share of its build time
 ## The model each mod, shell and hide shows, on the screen and on the bench.
 const MOD_MODEL := {"rate": "laser", "speed": "engine", "turn": "aux", "regen": "cooling", "cargo": "cargo", "mining": "cutter", "hull": "refine"}
 const PART_MODEL := {"weapon": "laser", "tractor": "tractor", "scanner": "range", "cargo": "cargo", "engine": "engine", "reactor": "reactor", "cooling": "cooling", "aux": "aux", "bay": "droneTech"}
@@ -79,10 +102,12 @@ const SALVAGE_PARTS := [["Electronics", 1], ["Machinery", 1], ["Hull plating", 1
 var rng := RandomNumberGenerator.new()
 var _bp := {}
 var _res := {}
+var apart                        # teardown.gd
 
 func _init(game):
 	g = game
 	rng.seed = 2611
+	apart = Teardown.new(game, self)
 
 # ------------------------------------------------------------------ store
 
@@ -90,10 +115,16 @@ func store_default() -> Dictionary:
 	var bps := {}
 	for k in data().get("starter", []):
 		bps[str(k)] = true
-	return {"bps": bps, "fitted": {}, "queue": [], "mun": {}, "sel_missile": "", "sel_ammo": "", "made": 0, "found": 0, "bought": 0, "cooked": 0}
+	return {"bps": bps, "fitted": {}, "finish": {}, "fin": "titanium", "bench": 1, "queue": [], "mun": {}, "sel_missile": "", "sel_ammo": "", "made": 0, "found": 0, "bought": 0, "cooked": 0}
 
-func store_migrate(_s: Dictionary, _from_version: int):
-	pass
+## A mod from before finishes keeps its grade, and the bench that made it
+## still makes that grade: no metal beside a fitted mod marks an old one.
+func store_migrate(s: Dictionary, _from_version: int):
+	var c: Dictionary = s[store_key]
+	for hid in c.fitted:
+		for stat in c.fitted[hid]:
+			if str(c.finish.get(hid, {}).get(stat, "")) == "":
+				c.bench = clampi(maxi(int(c.bench), int(c.fitted[hid][stat])), 1, BENCH_MAX)
 
 func st() -> Dictionary:
 	return g.stores.section(self)
@@ -169,7 +200,7 @@ func res_index(name: String) -> int:
 func cls_of(hid: int) -> String:
 	return str(g.db.hull(hid).get("cls", "S"))
 
-## Price step of a hull class over class S (refit MOD_PRICE).
+## How much more a mod is worth on a hull class than on class S.
 func class_factor(hid: int) -> float:
 	var ref: Dictionary = data().get("mod_ref", {})
 	return float(ref.get(cls_of(hid), 3000.0)) / maxf(1.0, float(ref.get("S", 3000.0)))
@@ -179,7 +210,13 @@ func class_factor(hid: int) -> float:
 func has(key: String) -> bool:
 	if str(bp(key).get("kind", "")) == "part":
 		return g.salvage.has_bp(key)
-	return st().bps.has(key) or bool(bp(key).get("known", false))
+	if st().bps.has(key) or bool(bp(key).get("known", false)):
+		return true
+	if str(bp(key).get("kind", "")) == "mod":      # a better grade's blueprint teaches the ones it is built on
+		for mk in range(int(bp(key).mk) + 1, MK.size()):
+			if st().bps.has("mod_%s_%d" % [str(bp(key).stat), mk]):
+				return true
+	return false
 
 func owned_count() -> int:
 	return bps().filter(func(b): return has(str(b.key))).size()
@@ -250,24 +287,53 @@ func source_text(b: Dictionary) -> String:
 
 # -------------------------------------------------------------- materials
 
-## Materials a blueprint takes ({res index: n}); mods scale with the hull.
+## Materials a blueprint takes ({res index: n}). Mods scale with the hull and
+## take the metal picked for their finish; a grade that is fitted already
+## takes that metal alone.
 func mats_for(b: Dictionary, hid := -1) -> Dictionary:
 	if hid < 0:
 		hid = int(g.S.hull_id)
-	var k := 1.0
-	if str(b.kind) == "mod":
-		k = float(data().get("mat_scale", {}).get(cls_of(hid), 1.0))
+	if str(b.kind) != "mod":
+		return grade_mats(b, 1.0)
+	var out := {} if refinish(b, hid) else grade_mats(b, mat_scale(hid))
+	var r := res_index(str(Refit.FINISHES[fin()].res))
+	out[r] = int(out.get(r, 0)) + finish_n(fin(), int(b.mk), hid)
+	return out
+
+func grade_mats(b: Dictionary, k: float) -> Dictionary:
 	var out := {}
 	for r in b.get("mats", {}):
 		out[int(r)] = int(ceil(float(b.mats[r]) * k - 0.0001))
 	return out
+
+func mat_scale(hid: int) -> float:
+	return float(data().get("mat_scale", {}).get(cls_of(hid), 1.0))
+
+## How much metal a finish takes.
+func finish_n(f: String, mk: int, hid: int) -> int:
+	return int(ceil(int(Refit.FINISHES[f].n) * mk * mat_scale(hid) - 0.0001))
+
+## The metal picked for the next mod.
+func fin() -> String:
+	var f := str(st().get("fin", ""))
+	return f if Refit.FINISHES.has(f) else "titanium"
+
+func pick_fin(f: String):
+	if Refit.FINISHES.has(f):
+		st()["fin"] = f
+
+## Building this now would only change the finish of a fitted mod.
+func refinish(b: Dictionary, hid: int) -> bool:
+	return str(b.kind) == "mod" and mod_mk(hid, str(b.stat)) == int(b.mk)
 
 ## Bench seconds.
 func craft_time(b: Dictionary, hid := -1) -> float:
 	if hid < 0:
 		hid = int(g.S.hull_id)
 	var t := float(b.get("time", 30.0))
-	return t * sqrt(class_factor(hid)) if str(b.kind) == "mod" else t
+	if str(b.kind) == "mod":
+		t *= sqrt(class_factor(hid)) * (REFINISH_TIME if refinish(b, hid) else 1.0)
+	return t
 
 ## What it costs to make: materials at base value plus bench time.
 func craft_cost(b: Dictionary, hid := -1) -> float:
@@ -287,13 +353,8 @@ func local_cost(b: Dictionary, hid := -1) -> Dictionary:
 	return c
 
 ## The shop price of the same thing (0 when it is craft-only).
-func shop_price(b: Dictionary, hid := -1) -> float:
-	if hid < 0:
-		hid = int(g.S.hull_id)
+func shop_price(b: Dictionary) -> float:
 	match str(b.kind):
-		"mod":
-			var gr: Array = data().get("grade_ref", [0.75, 1.0, 1.35])
-			return float(g.purchases.refit.mod_price(hid)) * float(gr[clampi(int(b.mk) - 1, 0, gr.size() - 1)])
 		"munition":
 			return float(b.get("ref", 0))
 		"hide":
@@ -304,7 +365,7 @@ func shop_price(b: Dictionary, hid := -1) -> float:
 	return 0.0
 
 func cost_ratio(b: Dictionary, hid := -1) -> float:
-	var sp := shop_price(b, hid)
+	var sp := shop_price(b)
 	return craft_cost(b, hid) / sp if sp > 0.0 else 0.0
 
 func have(r: int) -> int:
@@ -393,6 +454,10 @@ func fitted(hid := -1) -> Dictionary:
 func mod_mk(hid: int, stat: String) -> int:
 	return int(fitted(hid).get(stat, 0))
 
+## The metal a fitted mod was finished with ("" for an old one).
+func mod_fin(hid: int, stat: String) -> String:
+	return str(st().finish.get(str(hid), {}).get(stat, ""))
+
 func queued_for(hid: int, kind: String) -> Array:
 	var out: Array = []
 	for j in st().queue:
@@ -401,14 +466,69 @@ func queued_for(hid: int, kind: String) -> Array:
 			out.append(b)
 	return out
 
-## Scrap a fitted mod (nothing comes back) to free its slot.
+## Why a fitted mod can't come off now ("" when it can).
+func remove_lock(hid: int, stat: String) -> String:
+	if mod_mk(hid, stat) <= 0:
+		return "Not fitted"
+	if queued_for(hid, "mod").any(func(q): return str(q.stat) == stat):
+		return "The bench is working on it"
+	return ""
+
+## Take a fitted mod off and apart: its slot is free again and part of its
+## materials come back (teardown.gd).
 func remove_mod(hid: int, stat: String) -> bool:
-	var f: Dictionary = st().fitted
-	if not f.has(str(hid)) or not f[str(hid)].has(stat):
+	if remove_lock(hid, stat) != "":
 		return false
-	f[str(hid)].erase(stat)
+	var back: Dictionary = apart.mod_yield(hid, stat)
+	apart.pay_out(back)
+	g.notify("Taken apart: %s" % apart.text(back), Color("#8fe07a"))
+	st().fitted[str(hid)].erase(stat)
+	if st().finish.has(str(hid)):
+		st().finish[str(hid)].erase(stat)
 	if hid == int(g.S.hull_id):
 		g.ship.compute()
+	return true
+
+# ------------------------------------------------------- bench upgrades
+
+## Your workshop's bench: 1 to 3, an arm and a mod grade each.
+func bench_level() -> int:
+	return clampi(int(st().get("bench", 1)), 1, BENCH_MAX)
+
+## The best mod grade that can be made at a crafting spot.
+func mk_cap(ctx: String) -> int:
+	return bench_level() if ctx == "workshop" else int(MK_CAP.get(ctx, 0))
+
+## The next arm: {cost, mats: {res index: n}} ({} when the bench has all).
+func bench_next() -> Dictionary:
+	if bench_level() >= BENCH_MAX:
+		return {}
+	var u: Dictionary = BENCH_UP[bench_level() - 1]
+	var m := {}
+	for k in u.mats:
+		m[res_index(str(k))] = int(u.mats[k])
+	return {"cost": float(u.cost), "mats": m}
+
+func bench_lock() -> String:
+	var u := bench_next()
+	if u.is_empty():
+		return "The bench has all its arms"
+	var short := short_text(u.mats)
+	if short != "":
+		return "Short of " + short
+	return "Not enough credits" if float(g.S.credits) < float(u.cost) else ""
+
+func bench_upgrade() -> bool:
+	if bench_lock() != "":
+		return false
+	var u := bench_next()
+	g.S.credits = float(g.S.credits) - float(u.cost)
+	for r in u.mats:
+		g.S.stock[int(r)] = int(g.S.stock[int(r)]) - int(u.mats[r])
+	st()["bench"] = bench_level() + 1
+	g.notify("Your bench has a new arm: it now builds %s mods" % MK[bench_level()], Color("#8fe07a"))
+	if g.get("audio") != null and not g.smoke:
+		g.audio.play("upgrade", Vector2.ZERO)
 	return true
 
 # -------------------------------------------------------------- crafting
@@ -443,13 +563,23 @@ func lock(key: String, ctx: String, hid := -1) -> String:
 			for q in queued_for(hid, "mod"):
 				best = maxi(best, int(q.mk) if str(q.stat) == stat else best)
 				pending[str(q.stat)] = true
-			if best >= int(b.mk):
-				return "Mk %d or better already fitted" % best
+			if refinish(b, hid):
+				if pending.has(stat):
+					return "It is on the bench already"
+				if mod_fin(hid, stat) == fin():
+					return "%s is already fitted with this finish" % MK[int(b.mk)]
+			elif best >= int(b.mk):
+				return "%s is already %s" % [MK[best], "on the bench" if pending.has(stat) else "fitted"]
+			if int(b.mk) > mk_cap(ctx):
+				return {"workshop": "Your bench builds up to %s: fit it another arm" % MK[mk_cap(ctx)],
+					"station": "Station fabricators stop at Mk II: use your home bench"}.get(ctx, "A ship's bench only makes Mk I")
+			if best < int(b.mk) - 1:
+				return "Built onto a %s: make that first" % MK[int(b.mk) - 1]
 			for s2 in pending:
 				if not fitted(hid).has(s2):
 					used += 1
 			if not fitted(hid).has(stat) and not pending.has(stat) and used >= slots(hid):
-				return "All %d craft slots are full: scrap a mod first" % slots(hid)
+				return "All %d craft slots are full: take a mod apart first" % slots(hid)
 		"part":
 			var why: String = g.goals.craft_lock(g.goals.craft_by_key(key))
 			if why != "":
@@ -500,6 +630,7 @@ func craft(key: String, ctx: String) -> bool:
 	var b := bp(key)
 	var hid := int(g.S.hull_id)
 	var m := mats_for(b, hid)
+	var worth := craft_cost(b, hid)
 	for r in m:
 		g.S.stock[int(r)] = int(g.S.stock[int(r)]) - int(m[r])
 	var ing: Dictionary = b.get("ing", {})
@@ -511,7 +642,11 @@ func craft(key: String, ctx: String) -> bool:
 	var t := craft_time(b, hid)
 	if pinned() == key:
 		st().pin = ""
-	st().queue.append({"key": key, "hull": hid, "left": t, "total": t})
+	var job := {"key": key, "hull": hid, "left": t, "total": t}
+	if str(b.kind) == "mod":
+		job["fin"] = fin()
+		job["worth"] = worth
+	st().queue.append(job)
 	g.notify("%s: %s started (%s)" % ["Cooking" if str(b.kind) == "meal" else "Crafting", str(b.name), time_text(t)], Color("#ffd27a"))
 	if g.get("audio") != null and not g.smoke:
 		g.audio.play("build", Vector2.ZERO)
@@ -556,7 +691,12 @@ func finish(j: Dictionary):
 			var f: Dictionary = st().fitted
 			if not f.has(str(hid)):
 				f[str(hid)] = {}
-			f[str(hid)][str(b.stat)] = maxi(int(b.mk), int(f[str(hid)].get(str(b.stat), 0)))
+			var had := int(f[str(hid)].get(str(b.stat), 0))
+			f[str(hid)][str(b.stat)] = maxi(int(b.mk), had)
+			if int(b.mk) >= had and str(j.get("fin", "")) != "":
+				if not st().finish.has(str(hid)):
+					st().finish[str(hid)] = {}
+				st().finish[str(hid)][str(b.stat)] = str(j.fin)
 			if hid == int(g.S.hull_id):
 				g.ship.compute()
 			msg = "%s fitted to your %s" % [str(b.name), str(g.db.hull(hid).name)]
@@ -613,7 +753,7 @@ func finish(j: Dictionary):
 	st()["tray"] = tr.slice(0, TRAY_MAX)
 	g.notify("Crafted: " + msg, Color("#8fe07a"))
 	if str(b.kind) != "part" and g.get("goals") != null and g.goals.has_method("add_xp"):
-		g.goals.add_xp(craft_cost(b, int(j.get("hull", g.S.hull_id))) / 12.0)
+		g.goals.add_xp((float(j.worth) if j.has("worth") else craft_cost(b, int(j.get("hull", g.S.hull_id)))) / 12.0)
 
 ## The last things made, newest first (blueprint keys).
 func tray() -> Array:
