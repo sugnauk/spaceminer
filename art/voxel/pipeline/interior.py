@@ -1779,6 +1779,13 @@ REGION_KITS = {
              "steel": "corv_gold", "cyan": "lamp_amber", "cyan_dim": "window_dim", "ore_grey": "gold2",
              "umbra_black": "corv_navy2",
              "floor": "corv_navy2", "floor2": "umbra_black2", "floor3": "corv_navy"},
+    # one floor of a human station: the Oruun quarter (oruun.py)
+    "oruun": {"gunmetal2": "oru_plum3", "gunmetal": "oru_indigo", "dark": "umbra_black2", "steel2": "gold2",
+              "steel": "gold", "cyan": "oru_glow", "cyan_dim": "oru_glow2", "window": "oru_glow", "window_dim": "oru_glow2",
+              "ore_grey": "oru_lilac2", "corv_navy2": "oru_plum3", "umbra_black": "oru_indigo2",
+              "white": "oru_lilac", "white2": "oru_plum", "ivory": "oru_lilac2", "ivory2": "oru_plum",
+              "orange": "oru_lilac", "orange2": "oru_lilac2", "hazard": "gold2", "hazard_k": "oru_plum3",
+              "floor": "oru_stone", "floor2": "oru_stone2", "floor3": "oru_stone3"},
 }
 
 

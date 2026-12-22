@@ -15,6 +15,9 @@ extends RefCounted
 ## and drawn. No sound here (the ambience pass owns audio).
 
 const Personal := preload("res://src/onfoot/personal.gd")
+const Oruun := preload("res://src/stations/oruun.gd")
+const OruunQuarter := preload("res://src/stations/oruun_quarter.gd")
+const GLIMMER := "vx_or_glimmer"   # an Oruun's companion floats beside them
 const BOTS := ["vx_bot_glim", "vx_bot_tink", "vx_bot_rollo"]
 const TORSOS := ["", "", "jacket", "coat", "hoodie", "light", "jacket", "medium"]
 const HAIRS := ["buzz", "crop", "mohawk", "long", "bun", "braids", ""]
@@ -27,6 +30,7 @@ const PLANS := {
 	"food": {"sit": 0.52, "queue": 0.18, "browse": 0.08, "lean": 0.08, "watch": 0.05, "lift": 0.04, "wander": 0.05},
 	"gear": {"browse": 0.34, "queue": 0.14, "sit": 0.1, "lean": 0.12, "watch": 0.1, "lift": 0.1, "wander": 0.1},
 	"ship": {"browse": 0.3, "queue": 0.14, "sit": 0.08, "lean": 0.1, "watch": 0.18, "lift": 0.1, "wander": 0.1},
+	"quarter": {"sit": 0.36, "watch": 0.12, "lean": 0.12, "queue": 0.08, "browse": 0.08, "lift": 0.06, "wander": 0.18},
 }
 ## Walking feel.
 const RADIUS := 5.5             # a person's footprint (wu); two never overlap closer than 2x
@@ -39,6 +43,7 @@ const STAY := {"sit": [25.0, 60.0], "browse": [5.0, 12.0], "lean": [10.0, 25.0],
 
 var room
 var rng := RandomNumberGenerator.new()
+var or_rng := RandomNumberGenerator.new()   # who is Oruun: its own dice, so the rest of the crowd stays as it was
 var npcs: Array = []            # everyone, every floor
 var floors: Array = []          # per floor: its people
 var tick := 0
@@ -51,6 +56,7 @@ var mix: Dictionary = {}        # the station style's crowd mix
 func _init(r, seed_ := 777):
 	room = r
 	rng.seed = seed_
+	or_rng.seed = seed_ + 40961
 	_pick_slots()
 	# task 5.7: the station's style sets who is about (faction_style.gd
 	# STATIONS crowd): a Swarm station is quieter and sealed-suited, a Clan
@@ -96,10 +102,18 @@ func make_npc(f: int) -> Dictionary:
 		"hair_col": hair_slots[rng.randi() % hair_slots.size()],
 		"helmet": HELMETS[rng.randi() % HELMETS.size()] if rng.randf() < float(mix.get("helmet", 0.15)) else "",
 	}
+	var bot: String = BOTS[rng.randi() % BOTS.size()] if style == "human" and rng.randf() < float(mix.get("bot", 0.1)) else ""
+	var share := float(mix.get("oruun", 0.0))
+	if room.has_method("is_quarter") and room.is_quarter(f):
+		share = OruunQuarter.SHARE
+	if or_rng.randf() < share:
+		style = "oruun"
+		look = Oruun.passer(or_rng)
+		bot = GLIMMER if or_rng.randf() < 0.14 else ""
 	return {"id": npcs.size(), "p": Vector2.ZERO, "fl": f, "path": [], "state": "idle", "t": 0.0, "spot": {}, "q": {}, "qi": -1,
 		"face": rng.randf() * TAU, "walk": rng.randf() * 10.0, "speed": rng.randf_range(34.0, 54.0) * (1.15 if style == "guard" else 1.0),
 		"lofs": rng.randf_range(-14.0, 14.0), "style": style, "look": look, "lane": 1, "moving": false, "vis": false,
-		"bot": BOTS[rng.randi() % BOTS.size()] if style == "human" and rng.randf() < float(mix.get("bot", 0.1)) else "", "bot_p": Vector2.ZERO, "slot": room.HALL_SLOT,
+		"bot": bot, "bot_p": Vector2.ZERO, "slot": room.HALL_SLOT,
 		"v": Vector2.ZERO, "sep": Vector2.ZERO, "pause": 0.0, "gaze": 0.0, "home": Vector2.INF, "pace": rng.randf() * TAU}
 
 ## Put someone somewhere to begin with: mostly already busy at a spot, the
@@ -685,6 +699,8 @@ func draw(v, f: int):
 				v.put(room.frame("vx_chr_guard", n.walk, mv), p, face, 1.0, room.tint(room.HALL_SLOT), bz, order)
 			"crew":
 				Gait.crew(v, p, face, room.tint(int(n.look.suit)), z, order, float(n.walk), mv)
+			"oruun":
+				Oruun.put(v, n.look, Oruun.pose(float(n.walk), mv, sit), p, face, bz, order, SIT_DROP)
 			_:
 				var lk: Dictionary = n.look
 				var pose := "idle"
@@ -704,4 +720,7 @@ func draw(v, f: int):
 					v.put("vx_chr_hair_" + str(lk.hair), p, face, 1.0, room.tint(int(lk.hair_col)), hz, order + 0.003)
 		if str(n.bot) != "":
 			var bp: Vector2 = n.bot_p
+			if str(n.bot) == GLIMMER:
+				v.put(GLIMMER, bp, face, 0.55, Color(0, 0, 0, 1), room.floor_z(bp) + 17.0 + sin(room.t * 2.0 + float(n.pace)) * 1.5, room.char_order(bp))
+				continue
 			v.put(str(n.bot), bp, (p - bp).angle(), 0.55, Color(0, 0, 0, 1), room.floor_z(bp) + (absf(sin(float(n.walk) * 0.4)) * 0.8 if mv else 0.0), room.char_order(bp))

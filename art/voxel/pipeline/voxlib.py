@@ -220,6 +220,29 @@ MATERIALS = [
     ("fire_dark", "#471309", 0.35, 0),
     ("smoke_dark", "#2a2422", 0, 0),
     ("smoke", "#443a36", 0, 0),
+    # thrusters (docking.py): the fire ramp's blue sister, and cold gas
+    ("jet_white", "#e4f6ff", 0.95, 0),
+    ("jet_pale", "#9adcff", 0.85, 0),
+    ("jet_blue", "#45a4ff", 0.75, 0),
+    ("jet_deep", "#1f62cc", 0.7, 0),
+    ("jet_dark", "#122c66", 0.35, 0),
+    ("vapour", "#d3dbe0", 0.42, 0),
+    ("vapour2", "#98a4ae", 0.34, 0),       # these two take a livery tint (dust)
+    # the Oruun (oruun.py): their skin, cloth, stone and soft gold light
+    ("oru_plum", "#6b3fa0", 0, 0.1),
+    ("oru_plum2", "#4a2a78", 0, 0.1),
+    ("oru_plum3", "#2c1a4a", 0, 0.1),
+    ("oru_lilac", "#a583d6", 0, 0),
+    ("oru_lilac2", "#8562bb", 0, 0),
+    ("oru_pale", "#d8c6f0", 0, 0),
+    ("oru_orchid", "#c05fb8", 0, 0),
+    ("oru_indigo", "#33306b", 0, 0),
+    ("oru_indigo2", "#24224d", 0, 0),
+    ("oru_stone", "#5c5068", 0, 0),
+    ("oru_stone2", "#4c4157", 0, 0),
+    ("oru_stone3", "#6d617a", 0, 0),
+    ("oru_glow", "#ffd873", 0.95, 0),      # low emission, so it stays gold instead of burning out to white
+    ("oru_glow2", "#b8842a", 0.6, 0),
 ]
 TINT_VEIN = 240        # tinted by the rock's primary mineral
 TINT_CRYSTAL = 241     # tinted by the rock's mineral, glowing

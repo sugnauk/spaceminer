@@ -39,7 +39,7 @@ const SOUTH_Y := 10.0
 const SOUTH_ROWS := 3
 const SOUTH_ROWS_FOOD := 2
 ## Mezzanine lounges: floor id -> [first column, columns].
-const LOUNGES := {"lobby": [18, 8], "food": [36, 12], "gear": [36, 10], "ship": [52, 8]}
+const LOUNGES := {"lobby": [18, 8], "food": [36, 12], "gear": [36, 10], "ship": [52, 8], "quarter": [34, 7]}
 const LOUNGE_ROWS := 4
 
 var room

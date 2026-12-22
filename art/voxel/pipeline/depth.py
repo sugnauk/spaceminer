@@ -56,8 +56,11 @@ STYLES = {
                  slab=("umbra_black", "red_dark", "umbra_black"), joint="umbra_black2", inlay="umbra_violet"),
     "gilt": dict(body="corv_navy", dark="corv_navy2", trim="corv_gold", glow="lamp_amber", dim="window_dim",
                  slab=("bark",), joint="bark2", inlay="corv_gold2"),
+    # the Oruun quarter (stations/oruun_quarter.gd): pale stone, plum and gold
+    "oruun": dict(body="oru_plum", dark="oru_plum3", trim="gold", glow="oru_glow", dim="oru_glow2",
+                  slab=("fabric_oat2",) * 5 + ("oru_stone3", "oru_lilac2"), joint="oru_stone2", inlay="gold"),
 }
-LEAF = {"white": ("ivory", "teal_glow_dim"), "gilt": ("war_red", "corv_gold"), "": ("ochre", "ivory2")}
+LEAF = {"white": ("ivory", "teal_glow_dim"), "oruun": ("oru_orchid", "oru_glow"), "gilt": ("war_red", "corv_gold"), "": ("ochre", "ivory2")}
 
 
 def vox(m, x, y, z, mat):
@@ -152,10 +155,10 @@ def build_channel(st, v):
     for x in (-7, 1):
         i = K.idx(m, x + 0.5, 0)[0]
         m.g[i, j - 1, 1:CH - 2] = M[s["trim"]]
-    if st in ("white", "gilt"):                              # a planted stream
-        m.g[pit, 1:BED + 1] = M["blue2" if st == "white" else "teal2"]
+    if st in ("white", "gilt", "oruun"):                     # a planted stream
+        m.g[pit, 1:BED + 1] = M[{"white": "blue2", "gilt": "teal2"}.get(st, "oru_indigo")]
         rip = pit & (np.sin(X * 0.8 + Y * 1.7 + v) > 0.75)
-        m.g[rip, BED] = M["teal_glow_dim" if st == "white" else "teal"]
+        m.g[rip, BED] = M[{"white": "teal_glow_dim", "gilt": "teal"}.get(st, "oru_lilac2")]
         for _ in range(5):
             x, y = rnd.uniform(-7, 7), rnd.uniform(-4, 4.5)
             m.ellipsoid((x, y, BED + 1), (1.6, 1.3, rnd.uniform(1, 2.6)), rnd.choice(("leaf1", "leaf3", "leaf2")))
@@ -227,7 +230,7 @@ def build_column(st):
         return KR.finish(m, seed=5, dapple=0.15, light=0.3)
     KI.round_box(m, -7, -7, 0, 7, 7, 3, s["dark"], r=0)
     KI.round_box(m, -6, -6, 3, 6, 6, 7, s["body"])
-    round_ = st in ("white", "gilt")
+    round_ = st in ("white", "gilt", "oruun")
     if round_:
         m.cylinder((0, 0, 6), 4.4, 30, "z", s["body"])
         X, Y = K.xy(m)
@@ -285,7 +288,7 @@ def build_festoon(st):
     def sag(x, drop):
         return 18.5 - drop * (1 - (x / h) ** 2)
 
-    wire = {"white": "gold2", "clan": "steel2", "hive": "umbra_violet", "gilt": "corv_gold2"}.get(st, "dark")
+    wire = {"white": "gold2", "clan": "steel2", "hive": "umbra_violet", "gilt": "corv_gold2", "oruun": "gold2"}.get(st, "dark")
     for y, drop in ((-1.2, 9.0), (1.2, 5.0)):
         prev = None
         for k in range(58):
@@ -302,6 +305,11 @@ def build_festoon(st):
             m.ellipsoid((x, -1, z - 3), (2.9, 2.0, 2.7), colours[k % 5])
             m.box(x - 1, -3, z - 4, x + 1, -2, z - 2, "lamp_amber")
             vox(m, x, -1, z - 6, "corv_gold")
+        elif st == "oruun":                                  # round lamps, no two on one level
+            n = 1 + (k * 3) % 5
+            m.box(x - 0.4, -1.4, z - n, x + 0.4, -0.6, z, "gold2")
+            m.ellipsoid((x, -1, z - n - 2), (2.7, 2.0, 2.5), "oru_glow" if k % 2 else "oru_glow2")
+            m.box(x - 1, -1.6, z - n, x + 1, -0.4, z - n + 1, "oru_plum")
         elif st == "clan":                                   # pennants cut from sheet and sail
             c = ("banner", "ochre2", "war_red2")[k % 3]
             n = rnd.randint(5, 8)
@@ -515,6 +523,8 @@ for _st in STYLES:
         MODELS["vx_int_dp_drape%s%s" % ("_v%d" % (_v + 1) if _v else "", _x)] = lambda s=_st, v=_v: build_drape(s, v)
     for _n, _b in (("kerb", build_kerb), ("step", build_step), ("column", build_column), ("festoon", build_festoon),
                    ("trough", build_trough), ("centre", build_centre)):
+        if (_st, _n) == ("oruun", "centre"):
+            continue                                         # the Great Chime stands there (oruun.py)
         MODELS["vx_int_dp_%s%s" % (_n, _x)] = lambda s=_st, b=_b: b(s)
 
 

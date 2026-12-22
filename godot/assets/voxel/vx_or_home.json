@@ -1,0 +1,11 @@
+{
+ "name": "vx_or_home",
+ "voxel": 1.5,
+ "w": 94,
+ "h": 54,
+ "pad": 1,
+ "depth": 57,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

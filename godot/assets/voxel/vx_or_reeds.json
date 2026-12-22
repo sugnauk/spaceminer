@@ -1,0 +1,11 @@
+{
+ "name": "vx_or_reeds",
+ "voxel": 1.5,
+ "w": 32,
+ "h": 18,
+ "pad": 1,
+ "depth": 32,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

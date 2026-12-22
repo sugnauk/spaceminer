@@ -6849,6 +6849,13 @@
    "hint": "Encounter the Vharr."
   },
   {
+   "key": "fac_oruun",
+   "cat": "factions",
+   "title": "The Oruun",
+   "text": "Tall, purple and gold-eyed, with a swept crest and robes to the floor. The Oruun lost their worlds to the Vharr and came to human space singing, on five ships. They hold no territory and keep no war fleet. They live as neighbours, most of them on the fifth deck of the Crossroads station, and everything they build works by sound. They never sell it. They give it to people they trust.",
+   "hint": "Take the lift to the top deck at Crossroads."
+  },
+  {
    "key": "fac_police",
    "cat": "factions",
    "title": "System security",
