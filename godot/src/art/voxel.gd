@@ -29,6 +29,7 @@ var xray_p := Vector2.ZERO
 ## Nothing standing above this line is drawn: the floor there has fallen away
 ## (stations/site_finale.gd). In this node's units.
 var gone_y := -INF
+var mirrored: Callable     # given each frame's sorted draws, for the water to mirror (art/liquid.gd)
 
 ## Engine states for ship models, carried in the draw tint (see engines()).
 ## Running engines flicker at full glow; parked ships idle on a breathing
@@ -221,6 +222,8 @@ func _flush():
 		ground.append_array(queue)
 		queue = ground
 		ground = []
+	if mirrored.is_valid():
+		mirrored.call(queue)
 	drawn = queue.size()
 	switches = 0
 	var last: Texture2D = null
@@ -386,6 +389,10 @@ class Baked extends Node2D:
 	## light instead of pixel-art banding and less grain, so a floor is one
 	## quiet HD surface under the characters and props.
 	var calm := false
+	## Liquids in this picture keep moving after the bake: 1 = open ground
+	## (planets/terrain.gd), 2 = channels in a floor (every calm floor). See
+	## art/liquid.gd.
+	var liquid := 0
 	## Last word on the bake's material (a floor lit by another light map than
 	## the live layer's, e.g. a ship's deck): called with it before each bake.
 	var tune := Callable()
@@ -423,6 +430,10 @@ class Baked extends Node2D:
 		vox.material.set_shader_parameter("xray_k", 0.0)   # a bake is never see-through
 		if calm:
 			calm_floor(vox.material)
+			liquid = 2
+		vox.material.set_shader_parameter("liquid_bake", liquid)
+		if liquid > 0 and material == null:
+			material = load("res://src/art/liquid.gd").floor_material()
 		if tune.is_valid():
 			tune.call(vox.material)
 		vp.size = Vector2i(ceili(rect.size.x * px.x), ceili(rect.size.y * px.y))

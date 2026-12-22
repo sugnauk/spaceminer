@@ -1,0 +1,108 @@
+shader_type canvas_item;
+render_mode unshaded;
+// Draws a picture baked by Voxel.Baked in which some pixels are liquid
+// (src/art/liquid.gd). The ground itself is only copied; where the bake
+// marked liquid in alpha, the surface is worked out live:
+//  * 252: a stream, river or puddle in open ground. The colour channels carry
+//    how far north its bank is (1.5 world units a step, 255 = no bank), how
+//    far the nearest one is (voxels, times 7), and kind * 16 + brightness.
+//  * 234..246 (235, a little more where shadows lie over it): liquid in a baked model (a floor channel). The colour is the
+//    model's own; it is only set moving.
+#include "res://shaders/liquid.gdshaderinc"
+
+uniform sampler2D mirror : filter_linear, repeat_disable, hint_default_transparent;   // what stands on the banks (liquid.gd)
+uniform vec4 mirror_rect = vec4(0.0, 0.0, 1.0, 1.0);   // the world it covers
+uniform float mirror_k = 0.0;
+uniform vec3 sky : source_color = vec3(0.45, 0.6, 0.75);
+uniform vec3 cloud : source_color = vec3(0.8, 0.85, 0.9);
+uniform float neon = 0.0;                    // a city's lights down in the water
+uniform float bank = 6.0;                    // how much of the bank shows on screen (world units)
+// what makes waves (who is wading, stones in a stream): x, y, strength,
+// radius; and how fast it moves through the water, as a share of the waves'
+// own speed
+uniform vec4 splash[28];
+uniform vec2 splash_m[28];
+uniform int splash_n = 0;
+
+varying vec2 wp;
+
+void vertex() {
+	wp = VERTEX;
+}
+
+void fragment() {
+	vec4 px = texture(TEXTURE, UV);
+	float a = px.a * 255.0;
+	vec2 per = vec2(dFdx(UV.x) / dFdx(wp.x), dFdy(UV.y) / dFdy(wp.y));     // UV per world unit
+	if (a > 251.4 && a < 252.6) {
+		vec3 d = floor(px.rgb / px.a * 255.0 + 0.5);
+		float axis = d.r > 254.0 ? 1e4 : d.r * 1.5;
+		float shore = d.g / 7.0;
+		int kind = clamp(int(d.b) / 16, 0, LIQ_N - 1);
+		float lum = (mod(d.b, 16.0) - 1.0) / 13.0;
+		lum = lum * lum * 2.0;
+		vec2 w = floor(wp / 0.75);
+		vec4 wv = liq_wave(kind, w, TIME);
+		float ring = 0.0;
+		vec2 at = (w + 0.5) * 0.75;
+		for (int i = 0; i < splash_n; i++) {
+			vec2 o = (at - splash[i].xy) * vec2(1.0, 1.25);
+			float r = length(o);
+			float far = r - splash[i].w;
+			if (far > 60.0) continue;
+			// Doppler: this wave left when its maker was back along its path,
+			// so waves crowd together ahead of it and stretch out behind
+			vec2 m = splash_m[i];
+			float om = dot(o, m);
+			float q = 1.0 - dot(m, m);
+			float gone = (om + sqrt(om * om + q * r * r)) / q;
+			float s = sin(gone * 0.62 - TIME * 9.0) * exp(-far * 0.055) * smoothstep(0.0, 4.0, far) * splash[i].z * (1.0 + 0.3 * om / max(r, 1.0));
+			wv.xy += o / max(r, 1.0) * s * 0.35;
+			ring = max(ring, s);
+		}
+		// what it mirrors: the foot of the bank from this same picture, what
+		// stands on the bank from the mirror layer, clouds above that
+		vec2 off = wv.xy * vec2(26.0, 34.0);
+		float up = axis + off.y;                       // how far up the bank this pixel looks
+		vec4 refl = vec4(0.0);
+		if (axis < 1e3 && up > 0.0) {
+			vec2 q = vec2(wp.x + off.x, wp.y - axis - up);
+			if (up < bank) {
+				vec4 g = texture(TEXTURE, UV + (q - wp) * per);
+				if (g.a > 0.995) refl = vec4(g.rgb * 0.8, 1.0);
+			}
+			if (mirror_k > 0.0) {
+				vec2 muv = (q - mirror_rect.xy) / mirror_rect.zw;
+				vec4 m = texture(mirror, muv) * mirror_k;
+				if (muv.y > 0.0) refl = vec4(refl.rgb * refl.a * (1.0 - m.a) + m.rgb, max(refl.a, m.a));
+				refl.rgb /= max(refl.a, 0.01);
+			}
+		}
+		float cl = liq_noise(vec2(w.x * 0.012 - TIME * 0.03, w.y * 0.03) + off * 0.05);
+		vec3 over = mix(sky, cloud, smoothstep(0.45, 0.75, cl));
+		if (neon > 0.0 && kind != 5) {
+			// lit signs and windows, drawn out down the water in broken streaks
+			float x = floor((wp.x + off.x * 1.4) / 3.0);
+			vec3 on = smoothstep(vec3(0.60), vec3(0.82), vec3(liq_noise(vec2(x * 0.17, 3.0)), liq_noise(vec2(x * 0.17, 13.0)), liq_noise(vec2(x * 0.21, 23.0))));
+			vec3 sign_col = vec3(1.0, 0.25, 0.75) * on.x + vec3(0.25, 0.95, 1.0) * on.y + vec3(1.0, 0.6, 0.2) * on.z;
+			float long = kind == 9 ? 1.0 : 1.0 - smoothstep(20.0, 60.0 + 180.0 * liq_noise(vec2(x * 0.17, 9.0)), axis);
+			float broken = smoothstep(0.25, 0.70, liq_noise(vec2(x * 0.6, w.y * 0.22 - TIME * 0.8)));
+			over += sign_col * neon * long * broken * (kind == 9 ? 1.5 : 1.2);
+		}
+		vec3 col = liq_color(kind, w, wv, shore, lum, refl, over, TIME);
+		col = mix(col, LIQ_FOAM[kind] * clamp(lum, 0.35, 1.0), step(0.38, ring) * 0.55);
+		COLOR = vec4(col, 1.0);
+	} else if (a > 233.5 && a < 246.0) {
+		vec3 base = px.rgb / px.a;
+		vec2 w = floor(wp / 0.75);
+		bool hot = base.r > base.b * 1.6 && base.r > base.g * 1.4;
+		vec4 wv = liq_wave(hot ? 5 : 8, w, TIME);
+		float hi = floor(wv.z * 6.0) / 6.0;
+		vec3 col = base * (hot ? 0.45 + 1.5 * hi * hi * 1.6 : 0.6 + 0.8 * hi);
+		float crest = step(0.66, wv.z) * step(0.5, wv.w);
+		col += (hot ? vec3(1.0, 0.45, 0.1) : base * 1.6 + vec3(0.04, 0.09, 0.1)) * crest * 0.5;
+		COLOR = vec4(col, 1.0);
+	} else {
+		COLOR = px;
+	}
+}

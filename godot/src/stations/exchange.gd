@@ -50,6 +50,7 @@ const Showroom := preload("res://src/stations/showroom.gd")
 const HallDepth := preload("res://src/stations/hall_depth.gd")
 const Oruun := preload("res://src/stations/oruun.gd")
 const OruunQuarter := preload("res://src/stations/oruun_quarter.gd")
+const POOL := "vx_or_basin"     # the Oruun quarter's pool, baked apart from the floor
 const Folk := preload("res://src/onfoot/folk.gd")
 
 const T := 24.0                 # tile size (wu)
@@ -109,7 +110,7 @@ const DEN_LAMP := Color(1.0, 0.45, 0.3)
 
 var g
 var opts := {}
-var FLOORS: Array = BASE_FLOORS   # this station's floors
+var FLOORS: Array = BASE_FLOORS   # this station's floors (deck_room.gd makes its own)
 var quarter                     # its Oruun deck (oruun_quarter.gd), or null
 var vox
 var floor_layer                 # first baked chunk (kept for older callers)
@@ -173,7 +174,7 @@ func setup(game, o := {}):
 	g = game
 	opts = o
 	FLOORS = floors_at(g, int(o.get("wi", g.S.current)), bool(o.get("home", false)))
-	items = Items.new(g)
+	items = make_items()
 	rng.seed = 4242 + int(o.get("wi", 0))
 	var args := OS.get_cmdline_user_args()
 	white = str(o.get("style", "")) == "white" or args.has("--ex-white")
@@ -236,7 +237,7 @@ func setup(game, o := {}):
 	world.add_child(vox)
 	panel = ShopPanel.new(g, self)
 	add_child(panel)
-	crowd = Crowd.new(self, 777 + int(o.get("wi", 0)))
+	crowd = make_crowd(777 + int(o.get("wi", 0)))
 	npcs = crowd.npcs
 	# where you come in: the hangar lift, or the shop an auto-route wanted
 	player.p = lift_front(hangar_lift())
@@ -274,6 +275,51 @@ func setup(game, o := {}):
 	enter_floor(floor_of(player.p))
 	cam = player.p
 	_process(0.0)
+
+# ------------------------------------------------- what a deck_room.gd changes
+
+func make_items():
+	return Items.new(g)
+
+func make_crowd(seed_: int):
+	return Crowd.new(self, seed_)
+
+func make_depth():
+	return HallDepth.new(self)
+
+## The height of shop z's floor.
+func shop_z(z: int) -> float:
+	return DECK_Z if Items.ZONES[z].row == "n" else 0.0
+
+## Its name and line on the sign.
+func shop_sign(z: int) -> Array:
+	return [str(Items.ZONES[z].name), str(Items.ZONES[z].sub)]
+
+## Floor height without the shops' stages or the terraces.
+func base_z(p: Vector2) -> float:
+	return DECK_Z if is_up(p) else 0.0
+
+func draw_keeper(v, k: Dictionary):
+	if k.has("oruun"):
+		OruunQuarter.draw_keeper(self, v, k)
+	else:
+		keeper_who(k)
+		Folk.keeper(v, k, float(k.z), k.p.y + 0.1, t, player.p)
+
+## Props worth looking at this frame.
+func near_props() -> Array:
+	return props[fl]
+
+## Lamps to light the people near p by.
+func near_lamps(_p: Vector2) -> Array:
+	return lamps[fl].duplicate()
+
+## Keep the camera on the floor (hw, hh: half the view, world units).
+func clamp_cam(hw: float, hh: float):
+	var w := floor_w(fl) * T
+	var o := oy(fl)
+	cam.x = clampf(cam.x, minf(hw - 30.0, w * 0.5), maxf(w - hw + 30.0, w * 0.5))
+	cam.y = clampf(cam.y, o + hh - 110.0, maxf(o + H * T - hh + 40.0, o + hh - 110.0))
 
 # --------------------------------------------------------------- geometry
 
@@ -479,7 +525,7 @@ func build():
 	var qf := floor_index(OruunQuarter.ID)
 	if qf > 0:
 		quarter = OruunQuarter.new(self, qf)
-	depth = HallDepth.new(self)
+	depth = make_depth()
 	for f in range(FLOORS.size()):
 		props.append([])
 		statics.append([])
@@ -974,7 +1020,7 @@ func build_shop(z: int):
 	var north: bool = zd.row == "n"
 	if str(zd.id) == "decor":
 		_dress_garden(r, north)
-	var fz := DECK_Z if north else 0.0
+	var fz := shop_z(z)
 	var lane := 0 if north else 3
 	var front := shop_front(z)
 	# the front row is seen from behind, so it gets a low open front
@@ -1082,8 +1128,8 @@ func zone_tag(z: int) -> Array:
 	var up: bool = Items.ZONES[z].row == "n"
 	# a showroom's low open front: the sign hangs low over it
 	if Showroom.front_model(str(Items.ZONES[z].id), up) != "":
-		return [shop_front(z), DECK_Z + Showroom.sign_h(str(Items.ZONES[z].id)) * V]
-	return [shop_front(z), (DECK_Z + 50.0 * V) if up else 30.0 * V]
+		return [shop_front(z), shop_z(z) + Showroom.sign_h(str(Items.ZONES[z].id)) * V]
+	return [shop_front(z), shop_z(z) + (50.0 if up else 30.0) * V]
 
 # ------------------------------------------------------------------ lifts
 
@@ -1210,10 +1256,7 @@ func _process(dt: float):
 	var z := ZOOM * FootZoom.tick(dt)
 	var hw := vs.x * 0.5 / z
 	var hh := vs.y * 0.5 / (z * sy)
-	var w := floor_w(fl) * T
-	var o := oy(fl)
-	cam.x = clampf(cam.x, minf(hw - 30.0, w * 0.5), maxf(w - hw + 30.0, w * 0.5))
-	cam.y = clampf(cam.y, o + hh - 110.0, maxf(o + H * T - hh + 40.0, o + hh - 110.0))
+	clamp_cam(hw, hh)
 	world.scale = Vector2(z, z * sy)
 	world.position = (vs * 0.5 - cam * world.scale).round()
 	view_rect = Rect2(-world.position / world.scale, vs / world.scale)
@@ -1502,6 +1545,18 @@ func rebake_floor():
 		world.move_child(b, vox.get_index())
 		bakes.append(b)
 		x0 = x1
+	# the Oruun pool lies over floor tiles: in a picture of its own, or the
+	# tile under it would wipe out the mark that keeps its water moving
+	for st in statics[fl]:
+		if str(st[0]) != POOL:
+			continue
+		var f := fl
+		var pr := Rect2(st[1], Vector2.ZERO).grow_individual(140.0, 100.0, 140.0, 100.0)
+		var b = Voxel.Baked.new(vox, pr, func(v): draw_statics_chunk(v, f, pr, true))
+		b.calm = true
+		world.add_child(b)
+		world.move_child(b, vox.get_index())
+		bakes.append(b)
 	floor_layer = bakes[0] if not bakes.is_empty() else null
 	if baked_scale != Vector2.ZERO:
 		for b in bakes:
@@ -1513,11 +1568,10 @@ func rebake_floor():
 			world.move_child(n, vox.get_index() - 1)
 
 ## Baked once per chunk: the floor tiles under it and its 12 nearest lamps.
-func draw_statics_chunk(v, f: int, r: Rect2):
+func draw_statics_chunk(v, f: int, r: Rect2, pool := false):
 	var rr := r.grow(30.0)
-	var wide := r.grow(140.0)       # the Oruun pool spans several chunks
 	for st in statics[f]:
-		if rr.has_point(st[1]) or (str(st[0]) == "vx_or_basin" and wide.has_point(st[1])):
+		if (str(st[0]) == POOL) == pool and rr.has_point(st[1]):
 			v.put(st[0], st[1], st[2], 1.0, tint(st[3]), st[4], st[5])
 	var c := r.get_center()
 	var ls: Array = lamps[f].duplicate()
@@ -1552,7 +1606,7 @@ func visible_at(p: Vector2, r: float, h := 0.0) -> bool:
 func draw_room(v):
 	var t0 := t
 	var still: bool = g != null and g.settings.get("motion", false)      # reduced motion
-	for pr in props[fl]:
+	for pr in near_props():
 		if visible_at(pr[1], 140.0, pr[4]):
 			v.put(pr[0] if still else Lively.pose(v, pr[0], pr[1], t), pr[1], pr[2], 1.0, tint(pr[3]), pr[4], pr[5])
 	# spinning hulls on the shipworks platforms
@@ -1618,11 +1672,7 @@ func draw_room(v):
 	for k in keepers:
 		if int(k.fl) != fl or not visible_at(k.p, 30.0, float(k.z)):
 			continue
-		if k.has("oruun"):
-			OruunQuarter.draw_keeper(self, v, k)
-		else:
-			keeper_who(k)
-			Folk.keeper(v, k, float(k.z), k.p.y + 0.1, t, player.p)
+		draw_keeper(v, k)
 	crowd.draw(v, fl)
 	depth.draw_drones(v)
 	if buddy != null:
@@ -1638,7 +1688,7 @@ func draw_room(v):
 	else:
 		v.put("vx_chr_player_idle", player.p, player.face, 1.0, Color(0, 0, 0, 1), pz, char_order(player.p))
 	# lights: the nearest lamps, the lifts, the display you're at
-	var ls: Array = lamps[fl].duplicate()
+	var ls: Array = near_lamps(player.p)
 	ls.sort_custom(func(a, b): return a.distance_squared_to(player.p) < b.distance_squared_to(player.p))
 	for i in range(mini(7, ls.size())):
 		v.add_light(ls[i], floor_z(ls[i]) + 40.0, 180.0, lamp_col, lamp_k * (1.15 if white else 1.0))

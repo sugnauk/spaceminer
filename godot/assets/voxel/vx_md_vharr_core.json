@@ -1,0 +1,11 @@
+{
+ "name": "vx_md_vharr_core",
+ "voxel": 1.5,
+ "w": 36,
+ "h": 30,
+ "pad": 1,
+ "depth": 32,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}
