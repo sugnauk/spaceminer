@@ -1,0 +1,11 @@
+{
+ "name": "vx_sl_post",
+ "voxel": 1.5,
+ "w": 9,
+ "h": 9,
+ "pad": 1,
+ "depth": 16,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

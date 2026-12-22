@@ -156,7 +156,8 @@ def build_shop_shell():
     window_bands(m, -hw + 4, hw - 4, hd - 7, 4, 28, np.random.RandomState(4), lit=("glass",), body="gunmetal2", every=6)
     for x in (-hw, hw - 4):
         m.box(x, -hd + 4, 0, x + 4, hd, 28, "gunmetal2")       # side walls
-        m.box(x, -hd + 4, 27, x + 4, hd, 28, "cyan")
+        m.box(x, -hd + 4, 27, x + 4, hd, 28, "gunmetal")
+        m.box(x + 1.5, -hd + 6, 27, x + 2.5, hd - 6, 28, "cyan_dim")   # a thin line: a whole lit cap glares white
         m.box(x, -hd + 4, 0, x + 4, -hd + 5, 28, "cyan_dim")
     # floor plate inside: dark tiles with a lit trim
     floor = K.rect_mask(m, -hw + 4, -hd + 4, hw - 4, hd - 6)

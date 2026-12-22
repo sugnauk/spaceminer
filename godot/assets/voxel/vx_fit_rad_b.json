@@ -1,11 +1,12 @@
 {
  "name": "vx_fit_rad_b",
  "voxel": 1.5,
- "w": 15,
- "h": 24,
+ "w": 28,
+ "h": 46,
  "pad": 1,
- "depth": 9,
+ "depth": 18,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

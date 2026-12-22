@@ -1,0 +1,11 @@
+{
+ "name": "vx_sl_pad",
+ "voxel": 1.5,
+ "w": 42,
+ "h": 34,
+ "pad": 1,
+ "depth": 10,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

@@ -44,6 +44,12 @@ Hull ownership and brands:
 
 Every ship is fully flyable solo. Each one must read as unique at a glance: different silhouette, colours and signature parts. Mining ships look industrial; combat ships look military; stealth ships are low-key with small holds.
 
+## Fine style (from the Kestrel, Nomad and Dreadminer)
+
+New and redone hulls use `fine_kit.Hull` in `fine_hulls.py`: about twice the voxels at the same size, big calm plates with a bold trim, dark structure between them, one emblem or stripe, a clear outline from above, and no random speckle. Keep the footprint and let the hull cover the deck inside it (`tools/hangar_shot.gd -- out.png far|near <hull>`). The atlas limit is `(sx + 4) * (sz + 1) <= 16384` fine voxels, checked on export.
+
+Ships must feel real and used (Angus, 2026-12-22): clean shapes first, then years of work on top. Give every hull an entry in `USED` (`fine_hulls.py`): `fine_wear.busy()` adds pipes, hatches, machinery and patches, `fine_wear.wear()` adds seams, dirt, chips, rust and soot. No random speckle by hand.
+
 ## Model requirements
 
 - Output names are `vx_ship_<key>`, exported with `m.export(name, blend=not fast, preview=not fast)` as in `hulls_t13.py`.

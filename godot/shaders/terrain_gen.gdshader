@@ -9,7 +9,8 @@ render_mode unshaded;
 //
 // Input: `tiles`, one texel per map tile: R = terrace level (0-5),
 // G = ramp (0 none, 1 rises north, 2 rises east, 3 rises west, 4 rises
-// south), B = surface kind (see SurfaceGen.SURF_*), A = 255. Heights come
+// south), B = surface kind (see SurfaceGen.SURF_*), A = 255 minus the lie of
+// the land (SurfaceGen.NAT_*: shelf, gully, outcrop, crag). Heights come
 // from the levels (organic cliff outlines by a small domain warp), ramps as
 // smooth slopes, and per-surface relief noise; materials from the surface
 // kind, the biome and noise. Every value is a function of the global texel,
@@ -36,6 +37,13 @@ uniform vec4 pads[16];
 uniform int pad_n = 0;
 // the ridge line against the sky: no ground north of it (texels)
 uniform float skyline = 46.0;
+// the lie of open ground (wild_depth.gd): 1 = the map has shelves, gullies
+// and outcrops; what runs in the gullies (two materials) and its light
+uniform int natural = 0;
+uniform vec4 nat_h = vec4(5.0, -6.0, 14.0, 26.0);   // height of each kind, voxels
+uniform int m_bed = 9; uniform int m_bed2 = 9;
+uniform float bed_k = 0.1;             // how much of the bed is open
+uniform int m_out = 33;               // bare rock on top of an outcrop
 // v0.94 cyberpunk capitals: the whole map is metal deck plating with neon
 // grid lines (no grass, rock or relief)
 uniform int deck = 0;
@@ -98,6 +106,31 @@ float level_at(vec2 gt, out float surf) {
 	return floor(d1.r * 255.0 + 0.5);
 }
 
+float nat_tile(ivec2 t) {
+	int k = int(255.5 - tile_at(t).a * 255.0);
+	return k == 0 ? 0.0 : nat_h[clamp(k - 1, 0, 3)];
+}
+
+// how far a shelf, gully or outcrop lifts or sinks the ground here (voxels):
+// tile heights joined by short steep banks (SurfaceGen.nat_rise() walks the
+// same shape), the outline frayed and the rock cut into ledges
+float nat_at(vec2 gt) {
+	if (natural == 0) return 0.0;
+	vec2 q = gt / float(tile_tx) - 0.5;
+	ivec2 t = ivec2(floor(q));
+	float a = nat_tile(t), b = nat_tile(t + ivec2(1, 0)), c = nat_tile(t + ivec2(0, 1)), d = nat_tile(t + ivec2(1, 1));
+	if (a == b && a == c && a == d && a < 6.0) return a;      // the open middle of anything low
+	vec2 w = vec2(fbm(gt * 0.09 + 5.1), fbm(gt * 0.09 + 41.7)) - 0.5;
+	vec2 f = smoothstep(vec2(0.34), vec2(0.66), fract(q) + w * 0.9);
+	float o = mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+	if (o > 6.0) {
+		float n = fbm(gt * 0.11 + 63.0);
+		o += (n - 0.5) * 9.0 * smoothstep(6.0, 14.0, o);
+		o = mix(o, floor(o / 4.0) * 4.0 + 1.0, 0.8);
+	}
+	return o;
+}
+
 // crater field (lunar): returns depth offset in voxels, rim > 0, bowl < 0
 float craters(vec2 gt, out float rimk) {
 	rimk = 0.0;
@@ -136,11 +169,22 @@ float surf_relief(vec2 gt, float surf, out float rimk) {
 	return (n - 0.5) * 1.8 + (fbm(gt * 0.25) - 0.5) * 0.4;
 }
 
-float height_at(vec2 gt) {
+// is there any shelf, gully or outcrop within the shading's reach (10 texels)?
+bool nat_near(vec2 gt) {
+	if (natural == 0) return false;
+	vec2 q = gt / float(tile_tx) - 0.5;
+	ivec2 t0 = ivec2(floor(q - 0.65)), t1 = ivec2(floor(q + 0.65)) + 1;
+	for (int y = t0.y; y <= t1.y; y++)
+		for (int x = t0.x; x <= t1.x; x++)
+			if (tile_at(ivec2(x, y)).a < 0.998) return true;
+	return false;
+}
+
+float height_at(vec2 gt, bool near) {
 	float surf;
 	float lv = level_at(gt, surf);
 	float rimk;
-	return base_h + lv * level_h + surf_relief(gt, surf, rimk);
+	return base_h + lv * level_h + surf_relief(gt, surf, rimk) + (near ? nat_at(gt) : 0.0);
 }
 
 // distance (design units) from a point outside the marked pads to the nearest
@@ -556,6 +600,33 @@ void fragment() {
 			if (in_d < 2.0) { mat = fract((gt.x + gt.y) / 10.0) < 0.5 ? m_haz : m_hazk; h = base_h + lv * level_h + 4.0; }
 		}
 	}
+	bool near = nat_near(gt);
+	float nat = near ? nat_at(gt) : 0.0;
+	if (nat != 0.0) {
+		h += nat;
+		if (nat < -3.6) {
+			// the bed of a gully: whatever runs in it, level, in slow streaks
+			float fl = fbm(vec2(gt.x * 0.05, gt.y * 0.16) + 9.0) + (fbm(gt * 0.13) - 0.5) * 0.3;
+			// bed2 is the crust; the bed shows where it has parted (a lot of it
+			// in water, thin cracks where it glows)
+			mat = abs(fl - 0.5) < bed_k ? m_bed : m_bed2;
+			h = base_h + lv * level_h - 5.0 + (biome == 1 ? (fl - 0.5) * 3.0 : 0.0);
+			vec2 sc = floor(gt / 9.0);                   // stones standing in it
+			vec2 sp = (sc + 0.3 + 0.4 * vec2(h21(sc + 2.0), h21(sc + 6.0))) * 9.0;
+			float sd = length(gt - sp) / (1.4 + 1.8 * h21(sc + 4.0));
+			if (h21(sc + 1.0) < 0.13 && sd < 1.0) { mat = m_r2; h += 1.0 + 2.0 * (1.0 - sd); }
+		} else if (nat < -0.6) {
+			mat = hs > 0.55 ? m_gravel : m_dirt2;
+			h += hs * 0.7;
+		} else if (nat > 6.0) {
+			float n = fbm(gt * 0.1 + 88.0);
+			float up = nat_at(gt + vec2(0.0, -2.0)) + nat_at(gt + vec2(2.0, 0.0)) + nat_at(gt + vec2(-2.0, 0.0)) + nat_at(gt + vec2(0.0, 2.0));
+			if (abs(up - nat * 4.0) > 3.0 || n > 0.56) mat = hs > 0.7 ? m_gravel : m_out;
+			else if (n < 0.4) mat = biome == 1 ? m_dust : m_moss;
+		} else if (nat > 0.6 && nat < 4.2) {
+			mat = hs > 0.45 ? m_gravel : m_out;
+		}
+	}
 	// ambient occlusion from the ground round about
 	float occ = 0.0;
 	for (int i = 0; i < 8; i++) {
@@ -563,7 +634,7 @@ void fragment() {
 		vec2 dir = vec2(cos(a), sin(a));
 		for (int r = 1; r <= 2; r++) {
 			float rr = float(r * r) * 2.5;
-			float dh = height_at(gt + dir * rr) - h;
+			float dh = height_at(gt + dir * rr, near) - h;
 			occ += clamp(dh / (rr * 1.4), 0.0, 1.0) * (r == 1 ? 0.09 : 0.06);
 		}
 	}

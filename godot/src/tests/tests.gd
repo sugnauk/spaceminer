@@ -2009,6 +2009,46 @@ func test_hall_depth(room):
 					stuck.append([f, pr[0], s.kind])
 	ok(stuck.is_empty(), "columns, planting and centrepieces keep clear of where people stand %s" % str(stuck))
 
+## Shop stages, trenches, walls and rails (shop_depth.gd): every open shop
+## has them, what stands on a stage is lifted with it, and you can step from
+## the street up to the counter.
+func test_shop_depth(room):
+	var sd = room.depth.shops
+	var I = room.Items
+	var flat: Array = []
+	var sunk: Array = []
+	for z in range(I.ZONES.size()):
+		if not room.zone_open(z):
+			continue
+		var id := str(I.ZONES[z].id)
+		var f: int = room.zone_floor(z)
+		var north := str(I.ZONES[z].row) == "n"
+		var base: float = room.DECK_Z if north else 0.0
+		var s: Rect2 = sd.stage(z)
+		if absf(room.floor_z(s.get_center()) - base - sd.STAGE_Z) > 0.01 or absf(room.floor_z(Vector2(s.get_center().x, s.end.y + sd.RAMP + 1.0)) - base) > 0.01:
+			flat.append(id)
+		var r: Rect2 = room.shop_rect(z)
+		if not room.props[f].any(func(pr): return str(pr[0]).begins_with("vx_sd_wall") and absf(pr[1].x - r.position.x) < 1.0 and r.grow(8.0).has_point(pr[1])):
+			flat.append(id + " wall")
+		for k in room.keepers:
+			if int(k.zone) == z and absf(float(k.z) - room.floor_z(k.p)) > 0.01:
+				sunk.append(id + " keeper")
+		for pr in room.props[f]:
+			if s.grow(-sd.RAMP).has_point(pr[1]) and absf(float(pr[4]) - base) < 0.01 and not str(pr[0]).begins_with("vx_sd_wall"):
+				sunk.append("%s %s" % [id, pr[0]])
+	ok(flat.is_empty(), "every shop has a raised stage and walls %s" % str(flat))
+	ok(sunk.is_empty(), "keepers and fittings stand on it, not in it %s" % str(sunk))
+	var gone: Array = []
+	for t in ["timber", "tile", "steel", "works", "stone", "office"]:
+		for n in ["floor", "floor_v2", "stage", "trench", "trench_v2", "hang", "room"]:
+			var nm: String = "vx_sd_%s_%s%s" % [n.trim_suffix("_v2"), t, "_v2" if n.ends_with("_v2") else ""]
+			if not room.vox.has_sprite(nm):
+				gone.append(nm)
+	for t in sd.TRADE.values():
+		if not room.vox.has_sprite("vx_sd_room_" + str(t)):
+			gone.append(t)
+	ok(gone.is_empty(), "every trade has its own floor, trench and rail %s" % str(gone))
+
 func test_high_street(room):
 	var I = room.Items
 	var ups := 0
@@ -2049,6 +2089,7 @@ func test_high_street(room):
 		reached_n += reached.size()
 	ok(reached_n == goals_n, "every shop and lift can be walked to (%d of %d)" % [reached_n, goals_n])
 	test_hall_depth(room)
+	test_shop_depth(room)
 	var stocked := 0
 	var open_n := 0
 	for i in range(I.ZONES.size()):
