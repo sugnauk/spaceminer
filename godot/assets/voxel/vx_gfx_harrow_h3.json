@@ -1,0 +1,12 @@
+{
+ "name": "vx_gfx_harrow_h3",
+ "voxel": 1.5,
+ "w": 32,
+ "h": 32,
+ "pad": 1,
+ "depth": 30,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5
+}

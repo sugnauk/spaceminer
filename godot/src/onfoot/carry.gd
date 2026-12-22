@@ -16,6 +16,7 @@ extends RefCounted
 
 const Cloth := preload("res://src/onfoot/cloth.gd")
 const GunFeel := preload("res://src/onfoot/gun_feel.gd")
+const GunFx := preload("res://src/onfoot/gun_fx.gd")
 const FINE := 0.75                # world units a voxel of these models
 const HELD := {"low": "vx_chr_gunlow_", "lowp": "vx_chr_gunlow_", "load": "vx_chr_gunload_", "loadp": "vx_chr_gunload_"}   # by the arms holding it
 const STRIDE := {"walk0": -1.0, "walk0h": -0.5, "walk1": 1.0, "walk1h": 0.5}   # where the right thigh is
@@ -50,8 +51,8 @@ static func put_pack(v, pack: String, who: String, p: Vector2, face: float, tint
 
 ## Every gun on someone. guns: [{key}], drawn: index in their hands (-1: weapon
 ## down), who: what they wear (a torso, or "foe_<look>"), legs and arms: the pose, kick: the shot just
-## fired (gun_feel.gd).
-static func put_guns(v, p: Vector2, face: float, lift: float, order: float, guns: Array, drawn: int, who := "", pack := "", legs := "idle", arms := "", sc := 1.0, tint := Color(0, 0, 0, 1), kick := 0.0):
+## fired: 0..1 (gun_feel.gd), or for you gun_fx.gd pose().
+static func put_guns(v, p: Vector2, face: float, lift: float, order: float, guns: Array, drawn: int, who := "", pack := "", legs := "idle", arms := "", sc := 1.0, tint := Color(0, 0, 0, 1), kick = 0.0):
 	var fwd := Vector2.from_angle(face)
 	var right := Vector2(-fwd.y, fwd.x)
 	var toward := fwd.y                # > 0: facing the camera (down the screen)
@@ -69,7 +70,8 @@ static func put_guns(v, p: Vector2, face: float, lift: float, order: float, guns
 				# the model leaves out what the wearer's body, arms and head hide
 				# (guns.py), so it goes on top; only a pack and a cape can still
 				# be in the way, and they are when you face away
-				v.put(str(HELD.get(arms, "vx_chr_gun_")) + key, p + GunFeel.kick_of(kick, face), face, sc, tint, lift + GunFeel.KICK_UP * kick, order + (0.0036 if toward > -0.3 else 0.00145))
+				var at: Array = GunFx.placed(kick, key, p, face, sc) if kick is Dictionary else [p + GunFeel.kick_of(kick, face), face, GunFeel.KICK_UP * kick]
+				v.put(str(HELD.get(arms, "vx_chr_gun_")) + key, at[0], at[1], sc, tint, lift + float(at[2]), order + (0.0036 if toward > -0.3 else 0.00145))
 		elif big:
 			# flat on the back, over the cape and the pack
 			var n := "2" if nb > 1 else ""

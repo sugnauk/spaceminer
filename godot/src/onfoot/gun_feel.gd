@@ -20,6 +20,7 @@ extends RefCounted
 
 const FoeLook := preload("res://src/onfoot/foe_look.gd")
 const GunData := preload("res://src/onfoot/gun_data.gd")
+const GunFx := preload("res://src/onfoot/gun_fx.gd")
 
 const KICK_BACK := 3.4           # world units a gun jumps back at full kick
 const KICK_UP := 1.6
@@ -96,7 +97,7 @@ func other_shot(e: Dictionary, a: float, gun: String, col: Color, quiet := false
 	var d := Vector2.from_angle(a)
 	var w: Dictionary = g.personal.WEAPONS.get(gun, {}) if g != null and g.get("personal") != null else {}
 	e["kick"] = 1.0
-	s.flashes.append({"p": (e.p as Vector2) + d * (20.0 if gun != "" and str(w.get("hold", "")) == "rifle" else 13.0), "a": a, "t": 0.07, "t0": 0.07, "size": float(w.get("flash", 5.0)), "col": col, "shot": "tracer"})
+	s.flashes.append({"p": (e.p as Vector2) + d * (20.0 if gun != "" and str(w.get("hold", "")) == "rifle" else 13.0), "a": a, "t": GunFx.blast_time(gun), "t0": GunFx.blast_time(gun), "size": float(w.get("flash", 5.0)), "col": col, "shot": "tracer", "gun": gun, "who": e.p, "k": 0.8})
 	var cs := str(w.get("casing", ""))
 	if cs != "" and s.casings.size() < 60 and s.visible_at(e.p, 30.0):
 		var side := d.orthogonal()
@@ -258,9 +259,9 @@ func _reload_parts():
 func offset() -> Vector2:
 	return punch
 
-## The kick of your gun as draw_guns() takes it.
-func your_kick() -> float:
-	return kick if not calm() else 0.0
+## Your gun in your hands, as carry.gd put_guns() takes it: gun_fx.gd pose().
+func your_kick():
+	return s.gfx.pose(calm())
 
 static func kick_of(k: float, face: float) -> Vector2:
 	return Vector2.from_angle(face) * -KICK_BACK * k

@@ -5,6 +5,7 @@ extends RefCounted
 
 const GunData := preload("res://src/onfoot/gun_data.gd")
 const GunTricks := preload("res://src/onfoot/gun_tricks.gd")
+const GunFx := preload("res://src/onfoot/gun_fx.gd")
 const Items := preload("res://src/stations/shop_items.gd")
 const Tactics := preload("res://src/onfoot/foe_tactics.gd")
 
@@ -19,7 +20,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_houses, test_shelves, test_gun_art, test_abilities]
+	return [test_houses, test_shelves, test_gun_art, test_gun_effects, test_abilities]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -96,6 +97,50 @@ func test_gun_art():
 # --------------------------------------------------------------- a fight
 
 ## This gun in your hands, full, and one enemy `far` ahead with lots of life.
+## Every gun has a blast, a hit, a round (or a shot gun_tricks.gd draws) and
+## handling of its own, and none of it changes how it shoots.
+func test_gun_effects():
+	var loads := {}
+	var same := {}
+	for k in GunData.WEAPONS:
+		ok(GunFx.MOVES.has(k), "%s has its own handling" % k)
+		var need: Array = ["mag"]
+		for i in range(5):
+			need.append_array(["m%d" % i, "h%d" % i])
+		if not GunTricks.OWN.has(str(GunData.WEAPONS[k].get("shot", ""))):
+			need.append("r0")
+		var gone: Array = need.filter(func(n): return not ResourceLoader.exists("res://assets/voxel/vx_gfx_%s_%s.png" % [k, n]))
+		ok(gone.is_empty(), "%s has all its effect models %s" % [k, gone])
+		if GunFx.MOVES.has(k):
+			var m: Dictionary = GunFx.MOVES[k]
+			loads[str(m.load)] = true
+			var how := str([m.back, m.up, m.turn, m.settle, m.get("after", ""), m.load, m.light])
+			ok(not same.has(how), "%s doesn't handle just like another gun" % k)
+			same[how] = k
+			ok(float(m.blast) < 0.6 and Color(str(m.light)).v > 0.5, "its blast is short and lights the room")
+			ok(GunFx.tip(k).x > 12.0, "and it knows where its muzzle is")
+	ok(loads.size() >= 10, "ten ways to reload or more")
+
+## The same, in a room.
+func _effects_live():
+	var e := _with("revolver")
+	room.shoot_at(e.p)
+	ok(room.flashes.any(func(f): return str(f.get("gun", "")) == "revolver") and room.bullets.any(func(b): return str(b.get("gun", "")) == "revolver"), "a shot carries which gun it came from")
+	var kick: Dictionary = room.gfx.pose()
+	room.t += 0.03
+	kick = room.gfx.pose()
+	ok(float(kick.back) > 1.0 and float(kick.up) > 0.5, "the revolver jumps back and up")
+	room.t += 2.0
+	kick = room.gfx.pose()
+	ok(float(kick.back) == 0.0 and float(kick.turn) == 0.0, "and settles")
+	var was: Vector2 = room.player.p
+	var put: Array = GunFx.placed({"back": 0.0, "up": 0.0, "turn": TAU}, "highroller", was, 0.7)
+	ok((put[0] as Vector2).distance_to(was) < 0.01, "a gun twirled right round ends up back in the hand")
+	_run(0.5)
+	ok(room.gfx.hit("goliath", was, 0.0, 14.0) and room.gfx.hits.size() >= 1 and not room.gfx.hit("", was, 0.0, 14.0), "hits show for a gun, not for a bare muzzle")
+	_run(1.0)
+	ok(room.gfx.hits.is_empty(), "and go away")
+
 func _with(key: String, far := 90.0, hp := 1.0e5) -> Dictionary:
 	var p = g.personal
 	p.st().guns = [{"key": key, "r": 0}]
@@ -142,6 +187,7 @@ func _run(s: float, hold := false):
 		room.step_gun(room.stats(), STEP)
 		room.step_bullets(STEP)
 		room.tricks.step(STEP)
+		room.gfx.step(STEP)
 
 ## One shot at them: what it took off.
 func _shot(e: Dictionary) -> float:
@@ -462,6 +508,7 @@ func test_abilities():
 		room.fire()
 		_run(0.12)
 		room.queue_redraw()
+	_effects_live()
 	p.st().guns = had
 	p.st().gun = gi
 	gr.abandon()

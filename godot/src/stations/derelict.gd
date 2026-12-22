@@ -63,6 +63,7 @@ const Acts := preload("res://src/onfoot/acts.gd")
 const GunFeel := preload("res://src/onfoot/gun_feel.gd")
 const FoeTactics := preload("res://src/onfoot/foe_tactics.gd")
 const GunTricks := preload("res://src/onfoot/gun_tricks.gd")
+const GunFx := preload("res://src/onfoot/gun_fx.gd")
 const GunData := preload("res://src/onfoot/gun_data.gd")
 const CargoFx := preload("res://src/art/cargo_fx.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
@@ -251,6 +252,7 @@ var near = null                 # {kind, ...}
 var acts = Acts.new(self)      # what people are doing, as voxel models (acts.gd)
 var feel = GunFeel.new(self)   # kick, hits, near misses and their sounds (gun_feel.gd)
 var tactics = FoeTactics.new(self)   # how soldiers fight together (foe_tactics.gd)
+var gfx = GunFx.new(self)   # each gun's own blast, round, hit and handling (gun_fx.gd)
 var tricks = GunTricks.new(self)   # what each gun of yours can do (gun_tricks.gd)
 var hurt_flash := 0.0
 var suit                          # the Suit HUD (src/ui/suit_hud.gd)
@@ -898,6 +900,7 @@ func _process(dt: float):
 	feel.step(dt)
 	tactics.step(dt)
 	tricks.step(dt)
+	gfx.step(dt)
 	SiteTwist.step(self, dt)
 	SiteBeam.step(self, dt)
 	SitePower.step(self, dt)
@@ -1292,6 +1295,7 @@ func swapped():
 	player.spin = 0.0
 	player.burst_left = 0
 	tricks.swapped()
+	gfx.want(str(g.personal.gun().get("key", "")))
 	g.audio.play("equip", Vector2.ZERO, -10.0)
 
 ## Per-frame gun state: the rest of a burst, the LMG's spin winding down
@@ -1362,6 +1366,7 @@ func shoot(gs: Dictionary):
 	if not los(player.p, muzzle):
 		muzzle = player.p
 	var shot := str(gs.get("shot", "tracer"))
+	var gk := str(g.personal.gun().get("key", ""))
 	var speed := float(gs.get("speed", BULLET_SPEED))
 	var col := Color(gs.get("col", "#ffd27a"))
 	for k in range(int(gs.pellets)):
@@ -1369,7 +1374,7 @@ func shoot(gs: Dictionary):
 		var sp := speed * (rng.randf_range(0.86, 1.08) if shot == "pellet" else 1.0)
 		var life := float(gs.range) / sp * (rng.randf_range(0.7, 1.0) if shot == "pellet" else 1.0)
 		var b := {"p": muzzle, "o": muzzle, "v": Vector2.from_angle(a) * sp, "dmg": dmg, "player": true,
-			"life": life, "life0": life, "col": col, "shot": shot}
+			"life": life, "life0": life, "col": col, "shot": shot, "gun": gk}
 		if shot == "grenade" or gs.get("nade", false):
 			# lobbed: it lands at the cursor (or its range) and bursts there
 			var to: Vector2 = mouse_room() if bot == null and not g.smoke and g.controls.device != "pad" and not g.touch else player.p + aim * float(gs.range)
@@ -1387,7 +1392,9 @@ func shoot(gs: Dictionary):
 		tricks.arm(b, gs)
 		bullets.append(b)
 	tricks.after(gs)
-	flashes.append({"p": muzzle, "a": aim.angle(), "t": 0.07, "t0": 0.07, "size": float(gs.get("flash", 6.0)) * (1.0 + charged * 0.5 if gs.has("charge") else 1.0), "col": col, "shot": shot})
+	var big := 0.8 + charged * 0.4 if gs.has("charge") else 1.0
+	flashes.append({"p": muzzle, "a": aim.angle(), "t": GunFx.blast_time(gk), "t0": GunFx.blast_time(gk), "size": float(gs.get("flash", 6.0)) * big, "col": col, "shot": shot, "gun": gk, "k": big, "who": player.p})
+	gfx.fired(gk, big)
 	var cs := str(gs.get("casing", ""))
 	if cs != "" and casings.size() < 60:
 		var side := Vector2.from_angle(aim.angle() - PI * 0.5)
@@ -1507,7 +1514,7 @@ func step_nades(dt: float):
 	for b in blasts:
 		if not b.has("boom"):
 			b.boom = true
-			booms.append({"p": b.p, "r": float(b.r), "t": 0.0, "a": rng.randf() * TAU})
+			booms.append({"p": b.p, "r": float(b.r), "t": 0.0, "a": rng.randf() * TAU, "gun": b.get("gun", "")})
 		b.t = float(b.t) - dt
 	for b in booms:
 		b.t = float(b.t) + dt
@@ -1543,8 +1550,8 @@ func smoked(a: Vector2, b: Vector2) -> bool:
 			return true
 	return false
 
-func explode(p: Vector2, by_player: bool, r: float = NADE.r, dmg: float = NADE.dmg):
-	blasts.append({"p": p, "t": 0.45, "r": r})
+func explode(p: Vector2, by_player: bool, r: float = NADE.r, dmg: float = NADE.dmg, gun := ""):
+	blasts.append({"p": p, "t": 0.45, "r": r, "gun": gun})
 	for k in range(10):
 		sparks.append({"p": p + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.0, r * 0.7), "t": rng.randf_range(0.3, 0.6), "col": Color(1.0, rng.randf_range(0.4, 0.8), 0.2)})
 	g.audio.play("explode", Vector2.ZERO, -3.0)
@@ -2175,7 +2182,7 @@ func step_bullets(dt: float):
 				continue
 			if float(b.life) <= 0.0 or hit_body or not los(b.p, np):
 				var at: Vector2 = b.p if not los(b.p, np) else np
-				explode(at, true, float(b.blast), float(b.dmg))
+				explode(at, true, float(b.blast), float(b.dmg), str(b.get("gun", "")))
 				tricks.burst(b, at)
 				b.life = -1.0
 				continue
@@ -2198,7 +2205,8 @@ func step_bullets(dt: float):
 				continue
 			b.life = -1.0
 			sparks.append({"p": b.p, "t": 0.2, "col": b.col})
-			acts.splash(b.p, (b.v as Vector2).angle(), GUN_H)
+			if not gfx.hit(str(b.get("gun", "")), b.p, (b.v as Vector2).angle(), GUN_H):
+				acts.splash(b.p, (b.v as Vector2).angle(), GUN_H)
 			feel.wall(b.p, b.v, GUN_H, str(b.get("shot", "tracer")))
 			continue
 		if b.player:
@@ -2210,7 +2218,8 @@ func step_bullets(dt: float):
 					if float(b.get("knock", 0.0)) > 0.0 and not e.dead and not flies(e):
 						e.p = move(e.p, (b.v as Vector2).normalized() * float(b.knock), 7.0)
 					sparks.append({"p": e.p, "t": 0.12, "col": b.col})
-					acts.splash(e.p - (b.v as Vector2).normalized() * 6.0, (b.v as Vector2).angle(), GUN_H)
+					if not gfx.hit(str(b.get("gun", "")), e.p - (b.v as Vector2).normalized() * 6.0, (b.v as Vector2).angle(), GUN_H):
+						acts.splash(e.p - (b.v as Vector2).normalized() * 6.0, (b.v as Vector2).angle(), GUN_H)
 					if float(b.get("leech", 0.0)) > 0.0:
 						player.hp = minf(g.personal.max_hp(), float(player.hp) + float(b.dmg) * float(b.leech))
 					# a charged Arc-9 slug punches through
@@ -2252,7 +2261,7 @@ func step_bullets(dt: float):
 	bullets.append_array(frags)
 	for b in bullets:
 		if float(b.life) <= 0.0 and str(b.get("shot", "")) == "beam":
-			trails.append({"a": b.o, "b": b.p, "t": 0.3, "col": b.col})
+			trails.append({"a": b.o, "b": b.p, "t": 0.3, "col": b.col, "gun": b.get("gun", "")})
 		if float(b.life) <= 0.0 and b.has("trick"):
 			tricks.landed(b)
 	bullets = bullets.filter(func(b): return float(b.life) > 0.0)
@@ -3853,7 +3862,8 @@ func draw_booms(v):
 		if visible_at(b.p, float(b.r) * 1.5):
 			var u := float(b.t) / BOOM_T
 			var r := float(b.r) * 0.62
-			Blasts.fire(v, b.p, u, r, float(b.a), ground_lift(b.p) + r * (0.55 + 0.5 * u), b.p.y + r * 0.6)
+			if not gfx.draw_boom(v, b, u):
+				Blasts.fire(v, b.p, u, r, float(b.a), ground_lift(b.p) + r * (0.55 + 0.5 * u), b.p.y + r * 0.6)
 
 ## Smoke clouds, the shock grenade's burst and what it leaves on the
 ## stunned, a shield cell's flash.
