@@ -1,15 +1,15 @@
 {
  "name": "vx_chr_helmet_tricorn",
  "voxel": 1.5,
- "w": 48,
- "h": 46,
+ "w": 26,
+ "h": 24,
  "pad": 1,
- "depth": 11,
+ "depth": 6,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
  "facing": "+x",
- "fine": 0.25,
+ "fine": 0.5,
  "true_shade": true,
- "base": 72
+ "base": 36
 }

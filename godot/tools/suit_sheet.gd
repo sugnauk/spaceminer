@@ -53,7 +53,7 @@ func _wear(v, key: String, p: Vector2, face: float, pose: String, pk: String):
 	v.put("vx_chr_body_" + pose, p, face, 1.0, tint(57), 0.0, order)
 	var lp := "idle" if pose == "aim" else pose
 	v.put("vx_chr_legs_%s_%s" % [key, lp], p, face, 1.0, tint(61), 0.0, order + 0.0005)
-	v.put("vx_chr_torso_" + key, p, face, 1.0, tint(61), 0.0, order + 0.001)
+	Suits.put_torso(v, key, p, face, tint(61), 0.0, order + 0.001)
 	if pk != "":
 		v.put("vx_chr_pack_" + pk, p, face, 1.0, tint(61), 0.0, order + 0.0015)
 	v.put("vx_chr_head_round", p, face, 1.0, tint(58), 0.0, order + 0.002)

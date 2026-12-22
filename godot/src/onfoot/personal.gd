@@ -839,7 +839,7 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 			v.put(lname, p, face, 1.0, slot_tint(SLOT_TORSO), low, order + 0.0005)
 	var tor := str(lk.get("torso", ""))
 	if tor != "":
-		v.put("vx_chr_torso_" + tor, p, face, 1.0, slot_tint(SLOT_TORSO), lift, order + 0.001)
+		Suits.put_torso(v, tor, p, face, slot_tint(SLOT_TORSO), lift, order + 0.001)
 		if act.is_empty():
 			put_arms(v, tor, arms if arms != "" else Gait.arms_of(legs), p, face, slot_tint(SLOT_TORSO), low, order + 0.0012)
 		else:
@@ -867,8 +867,13 @@ static func draw_head(v, p: Vector2, face: float, lift: float, order: float, lk:
 		v.put("vx_chr_helmet_" + hel, p, face, 1.0, slot_tint(SLOT_HELMET), lift, order + 0.003)
 		return
 	var z := order + 0.002
+	var set_key := str(lk.get("torso", ""))
 	for l in FACE_LAYERS:
 		var k := face_of(lk, str(l[0]))
+		# armour's neck guard (heads.py gear) goes under the beard and the hair, so they fall over it
+		if str(l[0]) == "beard" and Suits.SETS.has(set_key) and not bool(lk.get("no_gear", false)):
+			v.put("vx_chr_gear_" + set_key, p, face, 1.0, slot_tint(SLOT_HELMET), lift, z)
+			z += 0.00005
 		if k != "":
 			# ears that stand clear of the head poke out through the hair
 			var over: bool = str(l[0]) == "ear" and EARS_OVER.has(k)

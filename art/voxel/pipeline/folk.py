@@ -301,7 +301,7 @@ def top(job):
             put(m, f.torso(13, 27), d["shirt"])
             put(m, f.neck(), "ivory2" if d["shirt"] != "ivory" else "ivory")
             _top(job, m, f)
-            g = S._finish(m, "folk_" + job, dapple=0.03).g
+            g = S._finish(m, "folk_" + job).g
         _tops[job] = g
     return _tops[job]
 
@@ -329,7 +329,7 @@ def dress(job, legs):
         kind, boot, cuff = d["boots"]
         S.boots(m, f, kind, boot, cuff)
         put(m, f.torso(12.9, 15), main, only_empty=True)
-        m = S._finish(m, "folk_legs_" + job, dapple=0.03)
+        m = S._finish(m, "folk_legs_" + job)
     t = top(job)
     if f.drop:                                                      # seated: the hips sit lower, long hems stay off the seat
         low = np.zeros(t.shape, np.uint8)
@@ -411,7 +411,7 @@ def sleeves(job, pose, hand=None):
                 put(m, l.band(20, 21, g=1), "stencil")
         if job == "armourer":
             S._pad(m, f, 1, "plate", dict(main="steel2", main2="gunmetal2", trim="brass", cls=0))
-        m = S._finish(m, "folk_arm_" + job, dapple=0.02)
+        m = S._finish(m, "folk_arm_" + job)
         m = S.mask_body(m, pose, top(job))
     if pose == "bound":
         for l in f.arms:
@@ -509,7 +509,7 @@ def _layer(m, part, to=None, keep=None):
 
 
 def _hat(m, k):
-    """Work hats at the heads' own resolution. Returns where hair may show."""
+    """Work hats. Returns where hair may show."""
     P, box, crown = H.put, H.box, H.crown
     r = np.hypot(H.X, H.Y)
     if k == "hardhat":
@@ -578,8 +578,8 @@ def head(seed, hat=""):
     if d["hair"] and (m.g[:, :, :52] != 0).any():                    # long hair: the back hides it from the front
         t = H.trunk()
         m.g[t & (m.g == 0)] = MASK
-        return H.crop(m, body=True)
-    return H.crop(m)
+        return H.blocks(H.crop(m, body=True), need=2)
+    return H.blocks(m, need=2)
 
 
 def fallen(job, how):

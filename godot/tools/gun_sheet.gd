@@ -6,6 +6,7 @@ extends SceneTree
 ##   godot --path godot -s res://tools/gun_sheet.gd -- out.png [gun1,gun2] [zoom] [set]
 ## set: an armour set key to wear (suits.gd SETS), "" for the flight suit.
 
+const Suits = preload("res://src/onfoot/suits.gd")
 const Voxel = preload("res://src/art/voxel.gd")
 const Personal = preload("res://src/onfoot/personal.gd")
 
@@ -80,7 +81,7 @@ func _person(v, p: Vector2, face: float, pose: String, gl: Array, drawn: int, pk
 	v.put(bname, p, face, 1.0, tint(57), 0.0, order)
 	if set_key != "":
 		v.put("vx_chr_legs_%s_%s" % [set_key, legs], p, face, 1.0, tint(61), 0.0, order + 0.0005)
-		v.put("vx_chr_torso_" + set_key, p, face, 1.0, tint(61), 0.0, order + 0.001)
+		Suits.put_torso(v, set_key, p, face, tint(61), 0.0, order + 0.001)
 		Personal.put_arms(v, set_key, arms if arms != "" else pose, p, face, tint(61), 0.0, order + 0.0012)
 	if pk != "":
 		v.put("vx_chr_pack_" + pk, p, face, 1.0, tint(61), 0.0, order + (0.0015 if sin(face) <= 0.15 else -0.0003))

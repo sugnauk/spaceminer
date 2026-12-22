@@ -30,12 +30,16 @@ func test_catalogue():
 		ok(n == Suits.PER_CLASS and tiers.size() == 3 and tiers.values().all(func(x): return x >= 2), "%s: two or more sets in each of three tiers" % Suits.CLASS_NAMES[c])
 	var missing: Array = []
 	for k in Suits.SET_ORDER:
-		for nm in ["vx_chr_helmet_" + k, "vx_chr_torso_" + k]:
+		for nm in ["vx_chr_helmet_" + k, "vx_chr_torso_" + k, "vx_chr_gear_" + k]:
 			if not FileAccess.file_exists("res://assets/voxel/%s.json" % nm):
 				missing.append(nm)
 		for pose in ["idle", "walk0", "walk0h", "walk1", "walk1h", "climb0", "climb1", "sit", "down0p", "down0r", "down0", "down1p", "down1r", "down1"]:
 			if not FileAccess.file_exists("res://assets/voxel/vx_chr_legs_%s_%s.json" % [k, pose]):
 				missing.append(k + " legs " + pose)
+	for k in Suits.HANGING:                    # capes and coat tails are pieces of their own
+		for part in Suits.HANGING[k]:
+			if not FileAccess.file_exists("res://assets/voxel/vx_chr_%s_%s.json" % [part, k]):
+				missing.append(k + " " + part)
 	for k in Suits.PACK_ORDER:
 		if not FileAccess.file_exists("res://assets/voxel/vx_chr_pack_%s.json" % k):
 			missing.append(k)

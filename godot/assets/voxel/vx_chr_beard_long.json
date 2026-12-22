@@ -1,15 +1,15 @@
 {
  "name": "vx_chr_beard_long",
  "voxel": 1.5,
- "w": 26,
- "h": 28,
+ "w": 16,
+ "h": 16,
  "pad": 1,
- "depth": 41,
+ "depth": 20,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
  "facing": "+x",
- "fine": 0.25,
+ "fine": 0.5,
  "true_shade": true,
- "base": 37
+ "base": 19
 }
