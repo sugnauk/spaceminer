@@ -1,0 +1,12 @@
+{
+ "name": "vx_cb_post_bank",
+ "voxel": 1.5,
+ "w": 22,
+ "h": 22,
+ "pad": 1,
+ "depth": 66,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}
