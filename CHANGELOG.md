@@ -2,6 +2,15 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.234.0 (2026-12-22)
+
+- Full character customiser: face shape, eye shape, eye colour, nose, mouth, ears and brows are now picked separately, and each eye can have its own colour.
+- 20 new hairstyles (45 in all), including space buns, viking braids, wolf cut, ringlets, a crown plait and a braided warhawk.
+- 30 hair colours, plus a second colour for streaks and tips, and 20 skin tones.
+- New make-up, jewellery and skin details, 10 more scars, inks and face paints, four more beards, and a monocle, goggles and a scarf.
+- Save up to 12 looks at the barber and switch between them at any barber or mirror.
+- The mirror view shows your true skin colour instead of washing it out, and the pictures of face options are larger.
+
 ## v0.233.0 (2026-12-22)
 
 - Full sieges are now fought around two titans, giant warships six times the length of a flagship, on a much bigger battlefield. The Concord, the Vharr and the Rustbanners each have their own.
