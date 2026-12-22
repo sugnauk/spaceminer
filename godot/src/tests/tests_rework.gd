@@ -4061,6 +4061,7 @@ func test_sales_hall():
 	ok(seen.size() == g.db.data.HULLS.size(), "every hull is on show (%d of %d)" % [seen.size(), g.db.data.HULLS.size()])
 	ok(full >= 10 and true_ok, "full-size displays are S and M hulls at true scale (%d)" % full)
 	ok(room.zone_rect(0).size.x > 60 * room.T and room.ZONES.size() == 6, "six brand zones")
+	ok(is_equal_approx(room.floor_z(room.zone_rect(0).get_center()), room.depth.STEP_Z) and room.depth.shades.size() > 40, "the makers' zones are raised platforms and things cast shadows (%d)" % room.depth.shades.size())
 	# walk-up deal panel: buy and insure
 	var mule: Dictionary = room.display_of(1)
 	ok(not mule.is_empty(), "the Mule has a display")

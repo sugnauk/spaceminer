@@ -24,7 +24,7 @@ func _initialize():
 		else:
 			var q := a.split(":")
 			stops.append([int(q[0]), float(q[1]), float(q[2])])
-	root.size = Vector2i(1600, 900)
+	root.size = Vector2i(320, 180)      # small until the first stop: docking is slow to draw
 	var main: Node = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	game = main if main.get("S") != null else main.get_child(0)
@@ -64,6 +64,8 @@ func _process(_dt: float) -> bool:
 		if bench:
 			print("%s %d:%d:%d  %.1f ms a frame, %d quads" % [sys_key, s[0], int(s[1]), int(s[2]), (Time.get_ticks_usec() - t0) / 20000.0, room.vox.drawn])
 		root.get_texture().get_image().save_png("%s/%s_%d_%d_%d.png" % [out, sys_key, s[0], int(s[1]), int(s[2])])
+	if at < 0:
+		root.size = Vector2i(1600, 900)
 	at += 1
 	since = 0
 	if at >= stops.size():

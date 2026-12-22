@@ -45,6 +45,7 @@ const Refit := preload("res://src/core/refit.gd")
 const Follow := preload("res://src/onfoot/companion_follow.gd")
 const SalesUI := preload("res://src/stations/sales_ui.gd")
 const Exchange := preload("res://src/stations/exchange.gd")
+const SalesDepth := preload("res://src/stations/sales_depth.gd")
 const SCENE := "res://src/stations/sales_hall.tscn"
 
 const T := 24.0
@@ -206,7 +207,7 @@ func setup(game, o := {}):
 	world.add_child(holo_group)
 	holo_vox = make_vox(draw_holo, 1.0, Color(0.5, 0.6, 0.7))
 	holo_group.add_child(holo_vox)
-	vox = make_vox(draw_room, 0.75, Color(0.24, 0.27, 0.36))
+	vox = make_vox(draw_room, 0.8, Color(0.33, 0.31, 0.34))
 	world.add_child(vox)
 	banner_layer = Layer.new(self, "draw_banners")
 	world.add_child(banner_layer)
@@ -226,6 +227,7 @@ func setup(game, o := {}):
 		v.set_tint(COOL_SLOT, Color("#3ab8d8"))
 	if g.get("personal") != null:
 		g.personal.apply_tints(vox)
+	depth = SalesDepth.new(self)
 	build()
 	build_tiles()
 	refresh_paints()
@@ -349,7 +351,7 @@ func is_stair(p: Vector2) -> bool:
 func floor_z(p: Vector2) -> float:
 	if is_stair(p):
 		return DECK_Z * clampf(1.0 - (p.y - DECK_D * T) / (2.0 * T), 0.0, 1.0)
-	return DECK_Z if p.y < DECK_D * T else 0.0
+	return (DECK_Z if p.y < DECK_D * T else 0.0) + (depth.rise(p) if depth != null else 0.0)
 
 func on_stairs(p: Vector2) -> bool:
 	var z := floor_z(p)
@@ -360,6 +362,7 @@ func add_prop(nm: String, p: Vector2, slot: int, ang := 0.0, sc := 1.0, solid :=
 	props.append([nm, p, ang, sc, slot, z, p.y if order == null else float(order)])
 	if solid != Vector2.ZERO:
 		solids.append(Rect2(p - solid * 0.5, solid))
+		depth.cast(nm, p, sc, solid, z)
 
 ## v0.29 voxel floor plating for the nave and the mezzanine: the same worn
 ## tiles as the exchange (vx_vary.gd picks a variant per cell), baked in
@@ -368,9 +371,11 @@ func add_prop(nm: String, p: Vector2, slot: int, ang := 0.0, sc := 1.0, solid :=
 ## makers' carpets stay painted; draw_marks puts the trim back on top.
 const NAVE_ROWS := 27            # nave rows per baked chunk
 const DECK_COLS := 25            # mezzanine columns per baked chunk
-var tile_chunks: Array = []      # {rect, tiles: [[model, pos, lift, order]], layer}
+var tile_chunks: Array = []      # {rect, tiles: [[model, pos, lift, order, tint slot, angle]], layer} (the last two may be left out)
 var baked_zoom := 0.0
 var marks_layer: Node2D
+var shade_layer: Node2D          # moving shadows
+var depth                        # platforms, channels, columns, shadows (sales_depth.gd)
 
 func build_tiles():
 	var y0 := DECK_D
@@ -380,7 +385,10 @@ func build_tiles():
 		for y in range(y0, y1):
 			for x in range(NAVE_X0, NAVE_X1):
 				var p := Vector2((x + 0.5) * T, (y + 0.5) * T)
-				tl.append([Vary.tile("vx_int_floor_dark", x, y, 11), p, 0.0, -10000.0 + p.y])
+				if depth.channel(x, y):
+					tl.append(["vx_sd_trench_works" + ("_v2" if x % 2 == 1 else ""), p, SalesDepth.CHANNEL_LIFT, -10000.0 + p.y])
+				else:
+					tl.append([Vary.tile("vx_int_floor_dark", x, y, 11), p, 0.0, -10000.0 + p.y])
 		tile_chunks.append({"rect": Rect2(NAVE_X0 * T - 8.0, y0 * T - 30.0, (NAVE_X1 - NAVE_X0) * T + 16.0, (y1 - y0) * T + 40.0), "tiles": tl})
 		y0 = y1
 	var mo := DECK_Z * vt
@@ -392,8 +400,10 @@ func build_tiles():
 			for x in range(x0, x1):
 				var p2 := Vector2((x + 0.5) * T, (y + 0.5) * T)
 				tl2.append([Vary.tile("vx_int_floor_walk", x, y, 12), p2, DECK_Z, -9000.0 + p2.y])
+		tl2.append_array(depth.stage_tiles(x0, x1))
 		tile_chunks.append({"rect": Rect2(x0 * T - 8.0, -mo - 30.0, (x1 - x0) * T + 16.0, DECK_D * T + 40.0), "tiles": tl2})
 		x0 = x1
+	tile_chunks.append_array(depth.chunks())
 	var at := floor_layer.get_index() + 1
 	for c in tile_chunks:
 		var ch: Dictionary = c
@@ -406,11 +416,14 @@ func build_tiles():
 	marks_layer = Layer.new(self, "draw_marks")
 	world.add_child(marks_layer)
 	world.move_child(marks_layer, at)
+	shade_layer = Node2D.new()
+	shade_layer.draw.connect(func(): depth.draw_live(shade_layer))
+	world.add_child(shade_layer)
+	world.move_child(shade_layer, at + 1)
 
 func _draw_tiles(v, ch: Dictionary):
-	var col := tint(HALL_SLOT)
 	for tl in ch.tiles:
-		v.put(tl[0], tl[1], 0.0, 1.0, col, tl[2], tl[3])
+		v.put(tl[0], tl[1], tl[5] if tl.size() > 5 else 0.0, 1.0, tint(tl[4] if tl.size() > 4 else HALL_SLOT), tl[2], tl[3])
 	var c: Vector2 = (ch.rect as Rect2).get_center()
 	var ls := lamps.duplicate()
 	ls.sort_custom(func(a, b): return (a[0] as Vector2).distance_to(c) < (b[0] as Vector2).distance_to(c))
@@ -455,6 +468,7 @@ func build():
 	for z in range(ZONES.size()):
 		build_zone(z)
 	build_nave()
+	depth.build()
 	# low walls round the showroom floor
 	for x in range(W):
 		add_prop("vx_int_wall_front", Vector2((x + 0.5) * T, rh + 3.0), HALL_SLOT, 0.0, 1.0, Vector2.ZERO, 0.0, rh + 3.0)
@@ -593,7 +607,7 @@ func add_ship(i: int, c: Vector2, z: int):
 	var rx := length * 0.5 + 34.0
 	var ry := beam * 0.5 + 30.0
 	var tilt := yaw if side < 0 else -yaw
-	var d := {"kind": "ship", "hull": i, "model": m, "p": c, "ang": ang, "sc": sc, "lift": PLINTH_H + 2.0,
+	var d := {"kind": "ship", "hull": i, "model": m, "p": c, "ang": ang, "sc": sc, "lift": PLINTH_H + 2.0 + SalesDepth.STEP_Z,
 		"rx": rx, "ry": ry, "tilt": tilt, "zone": z, "t": -1.0, "len": length}
 	# spec terminal at the plinth's front corner on the nave side
 	var a := deg_to_rad(62.0 if side < 0 else 118.0)
@@ -620,7 +634,7 @@ func add_holo(i: int, p: Vector2, z: int):
 	var cls := str(g.db.hull(i).get("cls", "S"))
 	var want: float = {"S": 96.0, "M": 118.0, "L": 140.0, "XL": 150.0, "X": 160.0}.get(cls, 110.0)
 	var sc := want / (float(s.w) * V) if s != null else 1.0
-	var d := {"kind": "holo", "hull": i, "model": hull_model(i), "p": p, "ang": 0.0, "sc": sc, "lift": 44.0,
+	var d := {"kind": "holo", "hull": i, "model": hull_model(i), "p": p, "ang": 0.0, "sc": sc, "lift": 44.0 + SalesDepth.STEP_Z,
 		"zone": z, "t": -1.0, "phase": rng.randf() * TAU, "term": p + Vector2(0, 26)}
 	displays.append(d)
 	ovals.append([p, 22.0, 16.0, 0.0])
@@ -674,11 +688,10 @@ func build_nave():
 		add_lamp(cp, 150.0, 340.0, HOLO, 1.0)
 		pools.append([cp, 330.0, HOLO, 0.2])
 	build_stage_lifts()
-	# pillars down both sides of the nave, with lamps
-	for py in [16.5, 38.5, 64.5, 72.0]:
+	# lamps at the columns down both sides of the nave (sales_depth.gd)
+	for py in SalesDepth.COLUMN_ROWS:
 		for px in [NAVE_X0 - 0.5, NAVE_X1 + 0.5]:
 			var pp := Vector2(px * T, py * T)
-			add_prop("vx_int_wall_corner", pp, HALL_SLOT, 0.0, 2.6, Vector2(24, 16))
 			add_lamp(pp + Vector2(0, 10), 80.0, 200.0, AMBER if px < 75.0 else COOL, 0.7)
 	for py2 in [26.0, 44.0, 60.0]:
 		for px2 in [NAVE_X0 + 1.4, NAVE_X1 - 1.4]:
@@ -833,6 +846,7 @@ func _process(dt: float):
 		v.view_tan = vt
 		v.queue_redraw()
 	banner_layer.queue_redraw()
+	shade_layer.queue_redraw()
 	fx_layer.queue_redraw()
 	if overlay != null:
 		overlay.queue_redraw()
@@ -892,7 +906,7 @@ func step_npc(n: Dictionary, dt: float, sep := Vector2.ZERO):
 	var v: Vector2 = n.get("v", Vector2.ZERO)
 	# you walk through people: they step aside by the overlap
 	var pd: Vector2 = n.p - player.p
-	if pd.length() < 13.0 and absf(floor_z(n.p) - floor_z(player.p)) < 4.0:
+	if pd.length() < 13.0 and absf(floor_z(n.p) - floor_z(player.p)) < 8.0:
 		var np: Vector2 = n.p + (pd.normalized() if pd.length() > 0.01 else Vector2.RIGHT) * (13.0 - pd.length())
 		if not blocked(np, 4.0) and not is_stair(np):
 			n.p = np
@@ -961,7 +975,7 @@ func _turn(face: float, to: float, dt: float, rate: float) -> float:
 ## ship you're looking at, bow when you buy or rent.
 func step_rep(r: Dictionary, dt: float):
 	r.st += dt
-	var close: bool = player.p.distance_to(r.p) < 110.0 and floor_z(player.p) < 1.0
+	var close: bool = player.p.distance_to(r.p) < 110.0 and floor_z(player.p) <= SalesDepth.STEP_Z
 	if close and not r.get("close", false) and r.state != "bow":
 		r.state = "wave"
 		r.st = 0.0
@@ -996,7 +1010,7 @@ func rep_frame(r: Dictionary) -> String:
 ## What you're standing at: a display, the desk or the lift.
 func update_near():
 	near = null
-	if floor_z(player.p) > 1.0:
+	if floor_z(player.p) > SalesDepth.STEP_Z:      # on the stairs or upstairs
 		return
 	var p: Vector2 = player.p
 	var best := INF
@@ -1152,7 +1166,7 @@ func draw_room(v):
 		v.put(d.model, d.p, d.ang, d.sc, v.engines(col, v.ENGINES_IDLE), d.lift, d.p.y)
 	for r in reps:
 		if visible_at(r.p, 30.0):
-			v.put(rep_frame(r), r.p, r.face, 1.0, tint(BRAND_SLOT + int(r.zone) if int(r.zone) >= 0 else HALL_SLOT), 0.0, r.p.y + 0.1)
+			v.put(rep_frame(r), r.p, r.face, 1.0, tint(BRAND_SLOT + int(r.zone) if int(r.zone) >= 0 else HALL_SLOT), floor_z(r.p), r.p.y + 0.1)
 	for n in npcs:
 		if not visible_at(n.p, 30.0, floor_z(n.p)):
 			continue
@@ -1332,12 +1346,13 @@ func draw_floor(ci: CanvasItem):
 	# the makers' zones
 	for z in range(ZONES.size()):
 		var r := zone_rect(z)
+		r.position.y -= SalesDepth.STEP_Z * vt      # the platforms' tops
 		var col := zone_col(z)
 		ci.draw_rect(r, Color(col.r * 0.13, col.g * 0.13, col.b * 0.15, 1.0))
-		for yy2 in range(int(r.position.y / T), int(r.end.y / T), 2):
-			for xx2 in range(int(r.position.x / T), int(r.end.x / T), 2):
+		for yy2 in range(0, ZONE_D, 2):
+			for xx2 in range(0, ZONE_W, 2):
 				if (xx2 / 2 + yy2 / 2) % 2 == 0:
-					ci.draw_rect(Rect2(xx2 * T, yy2 * T, 2.0 * T, 2.0 * T), Color(col.r * 0.17, col.g * 0.17, col.b * 0.2, 1.0))
+					ci.draw_rect(Rect2(r.position + Vector2(xx2, yy2) * T, Vector2(2.0 * T, 2.0 * T)).intersection(r), Color(col.r * 0.17, col.g * 0.17, col.b * 0.2, 1.0))
 		for k in range(3):
 			ci.draw_rect(r.grow(-4.0 - k * 4.0), Color(col.r, col.g, col.b, 0.5 - k * 0.15), false, 3.0 - k)
 		# chevrons pointing to the nave
@@ -1392,14 +1407,17 @@ func draw_marks(ci: CanvasItem):
 	for k in range(4):
 		ci.draw_arc(mc, 70.0 + k * 22.0, 0.0, TAU, 64, Color(1.0, 0.72, 0.35, 0.35 - k * 0.07), 3.0)
 	ci.draw_string(font, mc + Vector2(-200, 16), "SALES HALL", HORIZONTAL_ALIGNMENT_CENTER, 400, 44, Color(0.85, 0.9, 1.0, 0.22))
+	depth.draw_fixed(ci)
 	# plinths: an oval of dark gloss with a glowing rim, raised PLINTH_H
+	var top := Vector2(0, SalesDepth.STEP_Z * vt)
 	for d in displays:
 		var kind := str(d.kind)
 		if kind == "ship":
 			var col2: Color = zone_col(int(d.zone))
-			draw_plinth(ci, d.p, float(d.rx), float(d.ry), float(d.tilt), col2)
+			draw_plinth(ci, d.p - top, float(d.rx), float(d.ry), float(d.tilt), col2)
+			depth.hull_shadow(ci, d)
 		elif kind == "holo":
-			ci.draw_set_transform(d.p, 0.0, Vector2(1, 1))
+			ci.draw_set_transform(d.p - top, 0.0, Vector2(1, 1))
 			for k in range(4):
 				ci.draw_arc(Vector2.ZERO, 30.0 + k * 9.0, 0.0, TAU, 40, Color(HOLO, 0.35 - k * 0.08), 2.0)
 			ci.draw_set_transform(Vector2.ZERO)
@@ -1408,11 +1426,6 @@ func draw_marks(ci: CanvasItem):
 				ci.draw_arc(d.p, float(d.rx) + 20.0 + k * 18.0, 0.0, TAU, 96, Color(HOLO, 0.32 - k * 0.06), 3.0)
 	var mo := DECK_Z * vt
 	ci.draw_line(Vector2(0, DECK_D * T - mo - 6.0), Vector2(rw, DECK_D * T - mo - 6.0), Color(1.0, 0.7, 0.35, 0.6), 3.0)
-	for k in range(6):
-		var lx: float = float(LOUNGES[k]) * T
-		var col3 := zone_col(k)
-		ci.draw_rect(Rect2(lx - 3.4 * T, 1.0 * T - mo, 6.8 * T, 3.4 * T), Color(col3.r * 0.3, col3.g * 0.3, col3.b * 0.3, 0.45))
-		ci.draw_rect(Rect2(lx - 3.4 * T, 1.0 * T - mo, 6.8 * T, 3.4 * T), Color(col3, 0.5), false, 2.0)
 	# the stairs' landings
 	for s in STAIRS:
 		ci.draw_rect(Rect2(float(s[0]) * T, (DECK_D + 2) * T, float(s[1]) * T, 1.2 * T), Color(1.0, 0.7, 0.3, 0.12))
