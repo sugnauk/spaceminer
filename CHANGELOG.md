@@ -2,6 +2,17 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.256.0 (2026-12-22)
+
+- New main story, Act 1: "Dead Air". A dead satellite over Terra is singing, and Archivist Yun Talbot wants to know who it sings to. It is open to every pilot once the guided start is done.
+- Four different missions: cut the satellite out of a debris field, cripple and board the pirate Sela Roake's ship, land at Choir Fall in the jungle of Glasswater, and meet Singer Auren in the Oruun quarter at Crossroads.
+- Story decisions: after a mission you choose what happens next on a card that shows how each option changes your standing, your pay and who flies with you next.
+- Standing now changes your odds on bounties and convoys. A faction that likes you sends one ship with you, two once it trusts you. A faction that dislikes you brings more ships. The contract tells you first.
+
+## v0.255.2 (2026-12-22)
+
+- Capital ships now stay in orbit when you land: the shuttle that brought you down stands on the pad, instead of the whole ship filling the screen. Buying a ship on the ground swaps it onto the pad, or leaves it in orbit if it is a capital ship.
+
 ## v0.255.1 (2026-12-22)
 
 - Waves show the Doppler effect: they bunch up ahead of whoever wades and stretch out behind, and pile up on the upstream side of stones in a stream.

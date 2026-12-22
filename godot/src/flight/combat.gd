@@ -475,6 +475,10 @@ func hit(wi: int, s: Dictionary, amt: float) -> bool:
 	s.hp = float(s.hp) - amt
 	if s.get("cmdr", false) and g.finale.holds(s):
 		s.hp = maxf(float(s.hp), hp_cap(s) * g.finale.FLOOR)      # you have to go aboard for this one
+	if s.get("boardjob", false) and float(s.hp) <= 0.0:
+		s.hp = 1.0                    # a story ship you have to go aboard (story.gd)
+		if not s.get("disabled", false):
+			disable(s)
 	return float(s.hp) <= 0.0
 
 func destroy(wi: int, s: Dictionary):

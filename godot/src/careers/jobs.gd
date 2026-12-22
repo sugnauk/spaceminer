@@ -35,7 +35,7 @@ extends RefCounted
 
 var g
 
-const FIELD_KINDS := ["extract", "jumpers", "salvage", "prospect", "haul", "bounty", "combat", "convoy", "blockade"]
+const FIELD_KINDS := ["extract", "jumpers", "salvage", "prospect", "haul", "bounty", "combat", "convoy", "blockade", "land", "talk"]
 const MAX_ACTIVE := 5
 const SALVAGE_R := 95.0        # hold within this range to strip a wreck
 const Tiers := preload("res://src/careers/tiers.gd")
@@ -56,11 +56,11 @@ const CORDON_SIZE := [3, 5, 6, 8, 10]
 const RESPAWN := 45.0          # a lost prize rock or target returns after this
 const KIND_NAMES := {"deliver": "Ore order", "rare": "Rare ore", "clear": "Clearance", "build": "Expansion",
 	"extract": "Extraction", "jumpers": "Bounty", "salvage": "Salvage", "prospect": "Prospecting", "haul": "Hauling", "bounty": "Bounty", "combat": "Combat",
-	"convoy": "Convoy escort", "blockade": "Blockade run"}
+	"convoy": "Convoy escort", "blockade": "Blockade run", "land": "Landing", "talk": "Meeting"}
 const FILTERS := [["all", "All"], ["combat", "Combat ladder"], ["escort", "Convoys & blockades"], ["ore", "Ore orders"], ["extract", "Extraction"], ["jumpers", "Bounties"], ["field", "Salvage & prospecting"]]
 ## Minutes a player spends on each field mission before travel (payscale.gd
 ## turns tier x minutes into pay; travel_mult adds the trip).
-const MINUTES := {"extract": 7.0, "jumpers": 5.0, "salvage": 4.0, "prospect": 4.0, "convoy": 5.0, "blockade": 6.0}   # convoy 7 before v0.86 (faster convoys)
+const MINUTES := {"extract": 7.0, "jumpers": 5.0, "salvage": 4.0, "prospect": 4.0, "convoy": 5.0, "blockade": 6.0, "land": 9.0, "talk": 3.0}   # convoy 7 before v0.86 (faster convoys)
 ## v0.47 convoys and blockades
 const CONVOY_START := Vector2(0, 220)   # the freighters form up off the station
 const CONVOY_WAIT := 1400.0    # the convoy only moves with you this close (800 before v0.86)
@@ -152,6 +152,8 @@ func lock_text(o: Dictionary) -> String:
 		return g.ladder.lock_text(int(o.get("rung", 0)))
 	if o.has("story"):
 		# story chains gate themselves by standing; a step only asks for its ship
+		if g.get("story") != null and g.story.offer_lock(o) != "":
+			return g.story.offer_lock(o)
 		return Tiers.ship_lock(maxi(clampi(int(o.get("tier", 0)), 0, TOP), int(o.get("min_ship", 0))), g.pay.rank())
 	var tier := clampi(int(o.get("tier", 0)), 0, TOP)
 	if tier > tier_unlocked(str(o.faction)):
@@ -660,6 +662,12 @@ func target(o: Dictionary) -> Dictionary:
 			return {"planet": wi, "p": convoy_centre(ships), "label": "CONVOY: %d/%d SHIPS" % [ships.size() + int(o.got), int(o.n)]}
 		"blockade":
 			return {"planet": wi, "p": o.site, "label": "BESIEGED OUTPOST"}
+		"land":
+			var ls: Dictionary = g.sites.site(str(o.site_key))
+			return {"planet": wi, "p": g.landing.corridor(str(ls.get("body", "")).to_lower(), wi), "label": "LAND: " + str(ls.get("name", "")).to_upper()}
+		"talk":
+			var ex: Array = exchange_at(wi)
+			return {"planet": wi, "p": ex[0] if not ex.is_empty() else Vector2.ZERO, "label": "MEET " + str(o.npc_name).to_upper()}
 	return {}
 
 ## Short "where" text for the tracker and the board.
@@ -679,7 +687,7 @@ func where_text(o: Dictionary) -> String:
 func on_accept(o: Dictionary):
 	if g.get("brief") != null:
 		g.brief.on_accept(o)
-	if g.get("twists") != null and is_field(o):
+	if g.get("twists") != null and is_field(o) and not o.get("board", false):
 		g.twists.on_accept(o)      # one hidden twist (twists.gd)
 	if not is_field(o):
 		return
@@ -695,6 +703,9 @@ func track(o: Dictionary) -> bool:
 	return true
 
 func on_abandon(o: Dictionary):
+	if o.has("story") and g.get("story") != null:
+		g.story.on_drop(o)
+	dismiss_help(o)
 	var wi := int(o.get("planet", -1))
 	if not world_ok(wi):
 		return
@@ -760,11 +771,20 @@ func spawn_jumper(o: Dictionary):
 	s.bounty = int(o.id)
 	s.wanted = str(o.target)
 	o.ship_id = int(s.id)
+	if str(o.get("foe", "")) == "pirates":
+		s.crew = "pirate"
+	if o.get("board", false):
+		s.boardjob = true            # crippled, never blown up (combat.hit)
+		s.captain = str(o.target)
+		s.goods = {"parts": 6}
+		s.outlaw = true
 	if cj:
 		s.aggro = true
 		s.licensed = true
-	for k in range(int(o.get("escorts", 0))):
+	for k in range(int(o.get("escorts", 0)) + grudge(o)):
 		var e: Dictionary = g.combat.toughen(g.combat.spawn(wi, fac, "fighter", site + Vector2.from_angle(TAU * k / 2.0) * 60.0), int(o.get("tier", 0)), false)
+		if str(o.get("foe", "")) == "pirates":
+			e.crew = "pirate"
 		e.home = site
 		e.guard = int(o.id)
 		if cj:
@@ -913,7 +933,11 @@ func step(wi: int, pos: Vector2, dt: float):
 						o.wait = 0.0
 						o.ship_id = -1
 			"jumpers", "bounty":
-				if int(o.planet) == wi and target_ship(o).get("disabled", false):
+				if int(o.planet) == wi:
+					send_help(o)
+				if o.get("board", false) and not target_ship(o).is_empty():
+					pass          # done when you have been aboard (story.on_boarded)
+				elif int(o.planet) == wi and target_ship(o).get("disabled", false):
 					g.economy.complete(o)
 					g.notify("%s is disabled: bounty paid. Fly over the hulk to strip it" % str(o.get("target", "The target")), Color("#ffd27a"))
 				elif int(o.planet) == wi and target_ship(o).is_empty():
@@ -933,6 +957,74 @@ func step(wi: int, pos: Vector2, dt: float):
 			step_harass(o, wi, dt)
 	if not drone_marks.is_empty() or harassing(wi):
 		step_harassers(wi, dt)
+
+# --------------------------------------------------- friends and grudges
+
+## Your standing decides how hard a faction's work is. A poster who counts you
+## a friend sends a ship with you on bounties and convoys, two once you are
+## trusted; a story decision can win you one from someone else (o.help). A
+## faction that dislikes you brings more ships when you come for it.
+const HELP_AT := [15.0, 50.0]
+const GRUDGE_AT := -15.0
+const HELP_CLS := {"concord": "vx_concord_fighter", "rust": "vx_rust_fighter", "vharr": "vx_vharr_fighter"}
+
+## [[faction, ships]] that fly with you on job o.
+func helpers(o: Dictionary) -> Array:
+	var out: Array = []
+	if not str(o.get("kind", "")) in ["jumpers", "convoy"]:
+		return out
+	var extra := str(o.get("help", ""))
+	if extra != "":
+		out.append([extra, 1])
+	var f := str(o.get("faction", ""))
+	if f != extra and int(o.get("tier", 0)) > 0 and g.factions.is_ai(f):
+		var n := 0
+		for at in HELP_AT:
+			n += 1 if g.factions.standing(f) >= float(at) else 0
+		if n > 0:
+			out.append([f, n])
+	return out
+
+## Extra ships a faction that dislikes you sends against you.
+func grudge(o: Dictionary) -> int:
+	var f := str(o.get("foe", ""))
+	return 1 if f != "vharr" and g.factions.is_ai(f) and g.factions.standing(f) <= GRUDGE_AT else 0
+
+## "Concord sends 1 ship with you" for the job's card ("" when nobody does).
+func odds_text(o: Dictionary) -> String:
+	var bits: Array = []
+	for h in helpers(o):
+		bits.append("%s sends %d ship%s with you" % [str(g.factions.def(str(h[0])).get("short", h[0])), int(h[1]), "" if int(h[1]) == 1 else "s"])
+	if str(o.get("kind", "")) in ["jumpers", "convoy"] and grudge(o) > 0:
+		bits.append("%s holds a grudge: expect more ships" % str(g.factions.def(str(o.foe)).get("short", o.foe)))
+	return " · ".join(bits)
+
+func help_ships(o: Dictionary) -> Array:
+	var wi := int(o.get("planet", -1))
+	return (g.S.worlds[wi].get("warships", []) as Array).filter(func(x): return int(x.get("ally_job", -1)) == int(o.id)) if world_ok(wi) else []
+
+## They come up beside you once, when you reach the job's planet; merc.gd
+## step_wing() flies them.
+func send_help(o: Dictionary):
+	if o.get("helped", false):
+		return
+	o.helped = true
+	var wi := int(o.planet)
+	var k := 0
+	for h in helpers(o):
+		for i in range(int(h[1])):
+			var s: Dictionary = g.combat.toughen(g.combat.spawn(wi, "you", "interceptor", (g.S.player as Vector2) + Vector2(-70 - 30 * k, 60 * (1 if k % 2 == 0 else -1))), int(o.get("tier", 0)), false)
+			s.ally_job = int(o.id)
+			s.scripted = true
+			s.from = "ally"          # no shipyard replacement (combat.destroy)
+			s.model = HELP_CLS[str(h[0])]
+			k += 1
+		if not g.smoke:
+			g.notify("%s sent a ship to fly with you" % str(g.factions.def(str(h[0])).get("short", h[0])) if int(h[1]) == 1 else "%s sent %d ships to fly with you" % [str(g.factions.def(str(h[0])).get("short", h[0])), int(h[1])], Color("#8fe07a"))
+
+func dismiss_help(o: Dictionary):
+	for s in help_ships(o):
+		g.S.worlds[int(o.planet)].warships.erase(s)
 
 # ------------------------------------------------------- convoys (v0.47)
 
@@ -985,7 +1077,7 @@ func spawn_convoy_wave(o: Dictionary, ships: Array):
 	var fac := "rust"
 	if (o.has("ckey") or o.has("story")) and g.get("cjobs") != null and g.cjobs.ship_fac(o, "rust") in ["rust", "vharr"]:
 		fac = g.cjobs.ship_fac(o, "rust")
-	for k in range(2 + tier):
+	for k in range(2 + tier + grudge(o)):
 		var cls: String = ["fighter", "gunship", "corvette", "fighter"][k % 4]
 		var p: Vector2 = c + ahead.rotated(randf_range(-1.2, 1.2)) * randf_range(550.0, 750.0)
 		var r: Dictionary = g.combat.toughen(g.combat.spawn(wi, fac, cls, p), int(o.get("tier", 0)), false)
@@ -997,6 +1089,7 @@ func spawn_convoy_wave(o: Dictionary, ships: Array):
 		g.combat.alert("Raiders closing on the convoy (wave %d of %d)" % [int(o.wave), int(o.waves)], Color("#ff6a5a"))
 
 func step_convoy(o: Dictionary, wi: int, dt: float):
+	send_help(o)
 	if not o.get("spawned", false):
 		spawn_convoy(o)
 		return

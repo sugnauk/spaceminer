@@ -690,6 +690,9 @@ func generate():
 		n_extra = tier * 2 + maxi(0, tier - 3) * 2     # Veteran and Elite bring a crowd
 	if str(contract.get("type", "")) == "hunt":
 		hostile = false             # the animals have the place to themselves (hunting.gd)
+	if contract.has("story_job"):
+		hostile = int(contract.get("beasts", 0)) <= 0
+		_story_crew()
 	if hostile:
 		for f in map.foes:
 			spawn_enemy(f.p, int(f.room), "?" if not contract.is_empty() else "")
@@ -716,6 +719,8 @@ func generate():
 			objective = {"kind": "salvage", "p": map.wreck.p if map.has("wreck") else map.focus, "done": false, "taken": false}
 			for s in salvage_pts:
 				s.done = false
+				if str(s.kind) == "box" and str(contract.get("box", "")) != "":
+					s.label = str(contract.box)
 		"clear":
 			objective = {"kind": "clear", "p": map.focus, "done": false, "taken": false}
 		"hunt":
@@ -731,6 +736,15 @@ func generate():
 			objective = {"kind": "clear", "p": map.boss_p, "done": false, "taken": false, "raid": true}
 			var tk: int = g.outposts.turret_kills(claim_wi)
 			g.notify(("Your turrets took out %d raiders. " % tk if tk > 0 else "") + "Clear the rest off your claim!", Color("#ff6a5a"))
+
+## Neutral people a story puts at the site (story.gd land_contract): a Clan
+## salvage crew round the wreck. They talk; nobody shoots.
+func _story_crew():
+	var at: Vector2 = map.wreck.p if map.has("wreck") else map.focus
+	for i in range(int(contract.get("crew", 0))):
+		var p := _free_spot(at + Vector2((i - 1) * 46.0, 88.0 + 16.0 * (i % 2)))
+		npcs.append({"p": p, "to": p, "face": -PI * 0.5 + i * 0.6, "walk": 0.0, "wait": 3.0 + i, "moving": false, "model": "vx_chr_rust",
+			"zone": Rect2(p - Vector2(30, 14), Vector2(60, 28)), "says": contract.get("crew_says", [])})
 
 ## Capital showroom: the maker's hulls on the display platforms, scaled to
 ## fit (smallest class first, so the line-up reads S, M, L).
@@ -888,12 +902,17 @@ func stand_card_update():
 	stand_card.position = Vector2(vs.x - stand_card.size.x - 12.0, clampf(76.0, 8.0, maxf(8.0, vs.y - stand_card.size.y - 40.0))).round()
 
 ## Your ship on its pad: the pad the tower gave you (1-based), else the
-## first that fits the hull.
+## first that fits the hull. XL and X hulls stay in orbit: the landing-zone
+## shuttle that brought you stands there instead.
 func _place_ship():
 	var h: Dictionary = g.db.hull(int(g.S.hull_id))
 	var cls := str(h.get("cls", "S"))
 	ship_model = "vx_ship_" + str(h.key)
 	ship_k = ShipLayout.hull_k(cls)
+	if g.get("landing") != null:
+		g.landing.sync_hull()
+		ship_model = g.landing.pad_model()
+		ship_k = g.landing.ground_scale()
 	var pads: Array = map.pads
 	var want := int(opts.get("pad", 0))
 	if pads.is_empty():
@@ -905,7 +924,7 @@ func _place_ship():
 	ship_pad = pads[0]
 	if want >= 1 and want <= pads.size():
 		ship_pad = pads[want - 1]
-	elif cls == "L" or cls == "XL" or cls == "X":
+	elif cls == "L":
 		for pd in pads:
 			if pd.big:
 				ship_pad = pd
@@ -919,6 +938,15 @@ func _place_ship():
 		solids.erase(ship_solid)
 	ship_solid = Rect2(c - Vector2(beam * 0.38, ship_len * 0.44), Vector2(beam * 0.76, ship_len * 0.86))
 	solids.append(ship_solid)
+
+## The tint your ship is drawn with: your paint job, never on the shuttle.
+func ship_paint() -> Color:
+	if by_shuttle() or Refit.paint_color(g.S, int(g.S.hull_id)).a <= 0.0:
+		return Color(0, 0, 0, 1)
+	return Color(float(Refit.PAINT_SLOT) / 255.0, 0, 0, 1)
+
+func by_shuttle() -> bool:
+	return ship_model == "vx_unit_shuttle"
 
 func _dev_spot(spot: String):
 	var p = null
@@ -1390,6 +1418,8 @@ func objective_text() -> String:
 		"rescue":
 			return "Walk the survivors back to your ship" if crew.following else "Find the survivors (%s to help them up)" % g.controls.prompt("interact")
 		"salvage":
+			if str(contract.get("box", "")) != "":
+				return "Cut %s and spare parts out of the wreck (%s)" % [str(contract.box), g.controls.prompt("interact")]
 			return "Recover the black box and cut parts free (%s at the wreck)" % g.controls.prompt("interact")
 	return ""
 
@@ -1444,6 +1474,11 @@ func update_near():
 		near = {"kind": "sf_survivor", "at": crew.p}
 		prompt = g.controls.prompt("interact") + " Help the survivors up"
 		return
+	for n in npcs:
+		if n.has("says") and not (n.says as Array).is_empty() and p.distance_to(n.p) < 34.0:
+			near = {"kind": "sf_talk", "n": n, "at": n.p}
+			prompt = g.controls.prompt("interact") + " Talk to the Clan crew"
+			return
 	for d in drops:
 		if p.distance_to(d.p) < 32.0 and not (d.items as Array).is_empty():
 			near = {"kind": "drop", "d": d, "at": d.p}
@@ -1483,6 +1518,13 @@ func interact():
 			mech.board()
 		"sf_revive":
 			revive(near.a)
+		"sf_talk":
+			var li := int(contract.get("said", 0))
+			var ls: Array = near.n.says
+			contract.said = li + 1
+			near.n.face = (player.p - (near.n.p as Vector2)).angle()
+			near.n.wait = 6.0
+			g.comms.say("Dagny Brack" if li % ls.size() == 0 else "Clan crew", str(site.name), str(ls[li % ls.size()]), g.factions.color("rust"), false, true)
 		"sf_ship":
 			use_ship()
 		"sf_kiosk":
@@ -1730,7 +1772,7 @@ func draw_room(v):
 	if pfly != null:
 		pfly.draw_ship(v)
 	elif visible_at(c0, ship_len):
-		var paint := Color(float(Refit.PAINT_SLOT) / 255.0, 0, 0, 1) if Refit.paint_color(g.S, int(g.S.hull_id)).a > 0.0 else Color(0, 0, 0, 1)
+		var paint := ship_paint()
 		v.put(ship_model, c0, -PI * 0.5, ship_k, paint, ground_lift(c0) + 3.0, c0.y + ship_len * 0.45)
 		Gear.draw(v, ship_model, c0, -PI * 0.5, ship_k, 1.0, 0.0, ground_lift(c0), c0.y + ship_len * 0.45, paint)
 		v.add_light(ramp_p, ground_lift(ramp_p) + 12.0, 70.0, Color(0.5, 0.9, 1.0), 0.8)
@@ -1900,7 +1942,7 @@ func feed_suit():
 			left += 1
 	if not salvage_pts.is_empty():
 		lines.append(["Salvage: %d to cut" % left if left > 0 else "Wreck stripped", Color("#8fe07a")])
-	lines.append(["Your ship: pad %d" % int(ship_pad.n) if not ship_pad.get("bare", false) else "Your ship is on the flats", Color("#7fd3ff")])
+	lines.append(["%s: pad %d" % ["Shuttle" if by_shuttle() else "Your ship", int(ship_pad.n)] if not ship_pad.get("bare", false) else "Your ship is on the flats", Color("#7fd3ff")])
 	if mech != null:
 		lines.append(mech.hud_line())
 	if str(wx.kind) != "":
