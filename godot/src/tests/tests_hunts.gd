@@ -227,6 +227,7 @@ func _at_line(siege = null) -> Dictionary:
 		return e
 	if siege != null:
 		e.siege = siege
+		e.giants = false         # titans only: motherships have tests_msiege.gd
 	# sized like a real border fleet
 	g.galaxy.state().contested[str(e.si)].s = 200.0
 	g.galaxy.state().strength[str(e.si)] = 130.0

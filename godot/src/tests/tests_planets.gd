@@ -230,6 +230,11 @@ func test_city_hall():
 	ok(sc != null, "land at Anvilgate for the hall")
 	if sc == null:
 		return
+	sc.t = 1.0
+	var big: Dictionary = g.entrances.city_due(sc)
+	ok(str(big.get("name", "")) == "Anvilgate", "the city makes an entrance the first time")
+	g.entrances.start(big)
+	ok(g.entrances.city_due(sc).is_empty(), "and only then")
 	var pad: int = int(sc.ship_pad.n)
 	var rides: Array = sc.kiosks.filter(func(k): return str(k.kind) == "sf_train" and str(k.to) == "show" and k.p.distance_to(sc.map.stops.port) < 400.0)
 	ok(rides.size() == 1 and sc.district_now() == "port", "the spaceport's mag-train goes to the showroom")

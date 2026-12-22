@@ -181,7 +181,8 @@ func toggle_god():
 ## Settings > Developer.
 ## A full siege of the system you are in (galaxy/titans.gd), its owner against
 ## the Vharr, or the Rustbanners against the Vharr.
-func start_siege() -> Dictionary:
+## `great` brings both motherships (galaxy/mother_siege.gd), else the titans.
+func start_siege(great := false) -> Dictionary:
 	var si: int = g.db.system_of(int(g.S.current))
 	var gs: Dictionary = g.galaxy.state()
 	var def := str(gs.owner.get(str(si), ""))
@@ -200,6 +201,7 @@ func start_siege() -> Dictionary:
 		g.notify("Dev: no room for a battle in this system", COL)
 		return {}
 	e.siege = true
+	e.giants = great
 	g.gevents.join(int(e.id), def)
 	g.set_waypoint(e.p)
 	g.notify("Dev: full siege by %s, waypoint set" % str(g.db.planets[int(e.wi)].name), COL)
@@ -248,6 +250,8 @@ func build(ui):
 	var sopt: OptionButton = ui.option(names, pick_si, func(k): pick_si = k)
 	row.call("Full siege", "Starts a war battle in this system with the giant warships in it, and joins you to the defenders", [ui.btn("Start it", func():
 		start_siege()
+		ui.refresh(), false, "", 8), ui.btn("With motherships", func():
+		start_siege(true)
 		ui.refresh(), false, "", 8)])
 	var lock := jump_lock()
 	row.call("Jump anywhere", lock if lock != "" else "Instant and free: no fuel, toll, gate or spool", [sopt, ui.btn("Jump", func():

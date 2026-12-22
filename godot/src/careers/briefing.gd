@@ -150,7 +150,8 @@ func objectives(o: Dictionary) -> Array:
 		"jumpers", "bounty":
 			var seen: bool = not jb.target_ship(o).is_empty()
 			steps = [[go, here], ["Find %s" % str(o.get("target", "the target")), seen and here],
-				["Disable or destroy them", false]]
+				["Disable or destroy them", false]] if not o.get("board", false) else [[go, here], ["Disable %s's ship" % str(o.target), bool(jb.target_ship(o).get("disabled", false))],
+				["Dock, go aboard and take the bridge", false]]
 		"salvage":
 			if o.has("sweep"):
 				var gone: int = int(o.sweep) - g.junk.job_left(o).size()
@@ -172,6 +173,10 @@ func objectives(o: Dictionary) -> Array:
 		"blockade":
 			var close: bool = here and bool(o.get("spawned", false)) and g.S.player.distance_to(o.site) < jb.CORDON_R
 			steps = [[go, here], ["Get past the cordon", close], ["Dock at the outpost", false]]
+		"land":
+			steps = [[go, here], ["Land at %s" % str(g.sites.site(str(o.site_key)).get("name", "the site")), false], ["Do the job and take off again", false]]
+		"talk":
+			steps = [[go, here], ["Dock and meet %s in the Oruun quarter, up the tower lift" % str(o.npc_name), false]]
 		"deliver", "rare":
 			var have := int(g.S.stock[int(o.res)]) if int(o.get("res", -1)) >= 0 else 0
 			steps = [["Stock %s  %d/%d" % [str(g.db.res(int(o.res)).name), mini(have, int(o.n)), int(o.n)], have >= int(o.n)], ["Hand in at your station", false]]

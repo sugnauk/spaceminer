@@ -2,6 +2,36 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.259.0 (2026-12-22)
+
+- Motherships now fight in full sieges. When both sides' great ships are close enough, they jump in and trade broadsides across the battle.
+- Take an enemy mothership apart: break its three shield projectors, then its three reactor vents. Its batteries pay too, and fire on you less once they are gone.
+- Dock with your own side's mothership in the middle of a battle to repair and rearm. The fight goes on while you walk its decks.
+- A mothership that loses breaks up for good. If you are aboard, you have 90 seconds to reach your ship and launch. Too slow, and an escape pod throws you clear with your ship safe.
+- War bases can be attacked and broken. Their home systems still never fall.
+- A faction that loses its mothership fights weaker until it has built a new one, with a new name. The war table shows how far along it is.
+
+## v0.258.0 (2026-12-22)
+
+- Big entrances: the first time you meet a mothership, a war base, the Vharr fleet or a titan, the camera pulls back until your ship is a speck beside it, a horn sounds and a voice comes over the radio.
+- Setting foot in a capital city for the first time opens with a look out over it.
+- Each war fleet has its own horn. Press E or tap to skip, and Reduced motion keeps the camera still.
+
+## v0.257.0 (2026-12-22)
+
+- The ground rover is now a mech: an open orange work frame you stand in, in your own armour. If you owned the rover, you own the mech.
+- Its drill arm cuts ore five times as fast as the hand drill (the rover managed three) into a bin that holds four backpacks.
+- Its clamp pulls parts off crashed ships more than twice as fast as you can cut them by hand.
+- The Dreadminer, Forge, Scrapjaw, Packhorse, Lodestar and Harrow have a bay for it. Other large ships no longer carry one, so they can't set down at wild sites.
+- It walks half as fast again as you run, slower than the rover drove, and it is built for work: it has no weapons and no longer runs people over.
+
+## v0.256.0 (2026-12-22)
+
+- New main story, Act 1: "Dead Air". A dead satellite over Terra is singing, and Archivist Yun Talbot wants to know who it sings to. It is open to every pilot once the guided start is done.
+- Four different missions: cut the satellite out of a debris field, cripple and board the pirate Sela Roake's ship, land at Choir Fall in the jungle of Glasswater, and meet Singer Auren in the Oruun quarter at Crossroads.
+- Story decisions: after a mission you choose what happens next on a card that shows how each option changes your standing, your pay and who flies with you next.
+- Standing now changes your odds on bounties and convoys. A faction that likes you sends one ship with you, two once it trusts you. A faction that dislikes you brings more ships. The contract tells you first.
+
 ## v0.255.2 (2026-12-22)
 
 - Capital ships now stay in orbit when you land: the shuttle that brought you down stands on the pad, instead of the whole ship filling the screen. Buying a ship on the ground swaps it onto the pad, or leaves it in orbit if it is a capital ship.

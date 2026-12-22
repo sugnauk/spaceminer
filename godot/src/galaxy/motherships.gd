@@ -12,8 +12,15 @@ extends RefCounted
 ##    faction's style. A faction hostile to you refuses, and its guns fire if
 ##    you stay close (_guns()).
 ##
+##  * In a full siege they are in the battle (mother_siege.gd), and the loser is
+##    destroyed for good: lose() leaves the wreck and starts the faction on the
+##    next one, _build() finishes it. Until then it is not in all(), and
+##    war_k() makes the faction weaker.
+##
 ## Save (stores "motherships"): {ship: {fleet: {si, at}}, base: {fleet: si},
-## n: systems in the galaxy they were placed in}.
+## n: systems in the galaxy they were placed in, lost: {id: {t, k: 0..1 built,
+## half: said so, by, si}}, mark: {id: how many it has lost}, wrecks: [{model, wi,
+## p: [x, y], t}]}.
 ## Models: art/voxel/pipeline/motherships.py and warbases.py, eight pieces each,
 ## with a json that says where the harbour, engines, lights and solid parts are.
 
@@ -25,6 +32,8 @@ const NAMES := {"ship:concord": "Steadfast Accord", "ship:vharr": "Broodcrown", 
 	"base:concord": "Aurel Bastion", "base:vharr": "The Hollow Brood", "base:rust": "Chainrock"}
 const SUBS := {"ship:concord": "Concord siege carrier", "ship:vharr": "Vharr war beast", "ship:rust": "Rustbanner hulk",
 	"base:concord": "Concord war base", "base:vharr": "Vharr war base", "base:rust": "Rustbanner war base"}
+## What a faction calls the next ship, once one is lost (then round again, as II).
+const HEIRS := {"ship:concord": ["Resolute Charter", "Unbroken Oath"], "ship:vharr": ["Griefmother", "The Red Hunger"], "ship:rust": ["Second Wind", "Loud Argument"]}
 const HAILS := {"concord": "You are cleared for our harbour, pilot. Keep to the lane.",
 	"vharr": "Outsider. The maw is open to you. Touch nothing.",
 	"rust": "Well, look at this. Dock's on the side, mind the cranes!"}
@@ -42,6 +51,10 @@ const SHELL_GAP := 1.9
 const SHELL_V := 330.0
 const SHELL_BLAST := 40.0
 const SHELL_HIT := 0.09        # of your hull and shields
+const BUILD_T := 5400.0        # s of play to build a new one, for a faction that holds BUILD_AT systems
+const BUILD_AT := 4.0
+const WEAK := {"ship": 0.85, "base": 0.92}      # its fleets and shipyards, while one is lost
+const WRECK_T := 3600.0        # a wreck drifts this long
 const STAY := 1500.0           # s a mothership stays put before it follows the front
 const MOVE_EDGE := 12.0        # how much worse off the next system must be
 const ORDER := -1.2e6          # under every ship, over the stations' floors
@@ -65,7 +78,7 @@ func _init(game):
 	rng.seed = 5119
 
 func store_default() -> Dictionary:
-	return {"ship": {}, "base": {}, "n": 0}
+	return {"ship": {}, "base": {}, "n": 0, "lost": {}, "mark": {}, "wrecks": []}
 
 func clear():
 	rng.seed = 5119
@@ -81,6 +94,9 @@ func st() -> Dictionary:
 		s.n = g.db.systems.size()
 		s.base = {}
 		s.ship = {}
+		s.lost = {}
+		s.mark = {}
+		s.wrecks = []
 		near_wi = -1
 		_place(s)
 	return s
@@ -120,16 +136,28 @@ func all() -> Array:
 	var s := st()
 	var out: Array = []
 	for f in FLEETS:
-		if s.ship.has(f):
+		if s.ship.has(f) and not s.lost.has("ship:" + f):
 			out.append(_one("ship", f, int(s.ship[f].si)))
-		if s.base.has(f):
+		if s.base.has(f) and not s.lost.has("base:" + f):
 			out.append(_one("base", f, int(s.base[f])))
 	return out
 
 func _one(kind: String, f: String, si: int) -> Dictionary:
 	var id := kind + ":" + f
 	return {"id": id, "kind": kind, "fac": f, "si": si, "wi": int(g.universe.station_planet(si)),
-		"name": str(NAMES[id]), "sub": str(SUBS[id]), "model": ("vx_mother_" if kind == "ship" else "vx_warbase_") + f}
+		"name": name_of(id), "sub": str(SUBS[id]), "model": model_of(id)}
+
+func model_of(id: String) -> String:
+	return ("vx_mother_" if id.begins_with("ship") else "vx_warbase_") + id.get_slice(":", 1)
+
+## What it is called now: a war base keeps its name, a new ship gets its own.
+func name_of(id: String) -> String:
+	var n := int(st().mark.get(id, 0))
+	if n == 0 or not HEIRS.has(id):
+		return str(NAMES[id])
+	var names: Array = [NAMES[id]] + HEIRS[id]
+	var again := n / names.size()
+	return str(names[n % names.size()]) + ("" if again == 0 else " " + "I".repeat(again + 1) if again < 3 else " %d" % (again + 1))
 
 func in_system(si: int) -> Array:
 	return all().filter(func(m): return int(m.si) == si)
@@ -149,7 +177,9 @@ func _here(wi: int) -> Array:
 		return []
 	var out := in_system(g.db.system_of(wi))
 	for m in out:
-		m["p"] = pos(wi, str(m.kind))
+		var f: Array = g.msiege.fight(str(m.id))
+		m["war"] = not f.is_empty() and int(f[0].wi) == wi
+		m["p"] = g.msiege.place(f[0], f[1]) if m.war else pos(wi, str(m.kind))
 	return out
 
 func by_id(id: String) -> Dictionary:
@@ -221,6 +251,16 @@ func clear_spot(wi: int, p: Vector2) -> Vector2:
 
 ## Why it won't take you ("" when it will).
 func refusal(m: Dictionary) -> String:
+	if m.is_empty():
+		return "It is gone"
+	var f: Array = g.msiege.fight(str(m.id))
+	if not f.is_empty():
+		if g.msiege.failing(f[0], f[1]):
+			return "%s is breaking up" % str(m.name)
+		if bool(f[0].joined) and str(f[0].foe) == str(f[1]):
+			return "You are fighting %s" % str(m.name)
+		if bool(f[0].joined):
+			return ""          # its captain has no time for old grudges
 	if g.reputation.hostile(str(m.fac)):
 		return "%s won't let you aboard (Hostile)" % g.reputation.name_of(str(m.fac))
 	return ""
@@ -248,6 +288,8 @@ func dock_opts(id: String) -> Dictionary:
 func bodies(wi: int) -> Array:
 	var out: Array = []
 	for m in here(wi):
+		if m.war:
+			continue           # the battle is fought over its decks
 		for q in layout(str(m.model)).solid:
 			out.append([(m.p as Vector2) + Vector2(q[0], q[1]), float(q[2])])
 	return out
@@ -266,8 +308,9 @@ func need(f: String, si: int) -> float:
 func strategy(offline := false):
 	var s := st()
 	var now: float = g.news.now()
+	_build()
 	for f in FLEETS:
-		if not s.ship.has(f):
+		if not s.ship.has(f) or s.lost.has("ship:" + f) or not g.msiege.fight("ship:" + f).is_empty():
 			continue
 		var cur := int(s.ship[f].si)
 		var mine: Array = g.gsim.systems_of(f)
@@ -296,10 +339,88 @@ func move(f: String, to: int, offline := false):
 	s.ship[f] = {"si": to, "at": g.news.now()}
 	near_wi = -1
 	hailed.erase("ship:" + f)
-	var line := "The %s mothership %s has jumped from %s to %s" % [g.factions.def(f).short, NAMES["ship:" + f], g.db.systems[from].name, g.db.systems[to].name]
+	var line := "The %s mothership %s has jumped from %s to %s" % [g.factions.def(f).short, name_of("ship:" + f), g.db.systems[from].name, g.db.systems[to].name]
 	g.news.report("territory", line, [to, from], {"fac": f})
 	if not offline and to == g.db.system_of(int(g.S.current)):
-		g.notify("%s has jumped into this system" % NAMES["ship:" + f], g.factions.color(f))
+		g.notify("%s has jumped into this system" % name_of("ship:" + f), g.factions.color(f))
+
+## It takes its place at a system without a word in the news (a siege).
+func station(f: String, si: int):
+	st().ship[f] = {"si": si, "at": g.news.now()}
+	near_wi = -1
+
+# ------------------------------------------------------ destroyed and rebuilt
+
+func clock() -> float:
+	return float(g.S.get("play_time", 0.0))
+
+func lost(id: String) -> bool:
+	return st().lost.has(id)
+
+## How far a lost one's successor is, 0..1.
+func built(id: String) -> float:
+	return float(st().lost.get(id, {}).get("k", 1.0))
+
+## Destroyed at p in planet wi's space (mother_siege.gd).
+func lose(id: String, by: String, wi: int, p: Vector2):
+	var s := st()
+	if s.lost.has(id):
+		return
+	s.wrecks.append({"model": model_of(id), "wi": wi, "p": [p.x, p.y], "t": clock()})
+	s.mark[id] = int(s.mark.get(id, 0)) + 1
+	s.lost[id] = {"t": clock(), "k": 0.0, "half": false, "by": by, "si": g.db.system_of(wi)}
+	hailed.erase(id)
+	near_wi = -1
+
+## Back at once (a story that needs it).
+func restore(id: String):
+	st().lost.erase(id)
+	near_wi = -1
+
+## A faction's fleets and shipyards while it is without one (1: it has both).
+func war_k(f: String) -> float:
+	if not f in FLEETS:
+		return 1.0
+	var k := 1.0
+	for kind in WEAK:
+		if st().lost.has(kind + ":" + f):
+			k *= float(WEAK[kind])
+	return k
+
+## The shipyards at work: slower for a faction with little left.
+func _build():
+	var s := st()
+	s.wrecks = (s.wrecks as Array).filter(func(w): return int(w.wi) == int(g.S.current) or clock() - float(w.t) < WRECK_T)
+	for id in s.lost.keys():
+		var r: Dictionary = s.lost[id]
+		var f := str(id).get_slice(":", 1)
+		var mine: Array = g.gsim.systems_of(f)
+		r.k = float(r.k) + maxf(0.0, clock() - float(r.t)) / BUILD_T * clampf(mine.size() / BUILD_AT, 0.25, 1.0)
+		r.t = clock()
+		var ship := str(id).begins_with("ship")
+		if float(r.k) >= 0.5 and not bool(r.half):
+			r.half = true
+			g.news.report("territory", "The %s are halfway through building %s" % [g.factions.def(f).short, ("a new mothership, " + name_of(id)) if ship else name_of(id) + " again"], [], {"fac": f})
+		if float(r.k) < 1.0 or mine.is_empty():
+			continue
+		var si := int(s.base.get(f, -1))
+		if ship:
+			# it leaves the slip at their capital, or the best they still hold
+			si = int(mine[0])
+			for x in mine:
+				if bool(g.db.systems[int(x)].get("capital", false)):
+					si = int(x)
+		elif not mine.has(si) and not mine.has(float(si)):
+			continue           # they must hold the system to rebuild there
+		var wi := int(g.universe.station_planet(si))
+		if wi == int(g.S.current):
+			continue           # not out of thin air in front of you
+		s.lost.erase(id)
+		s.wrecks = (s.wrecks as Array).filter(func(w): return int(w.wi) != wi)
+		if ship:
+			station(f, si)
+		near_wi = -1
+		g.news.report("territory", "%s of the %s %s at %s" % [name_of(id), g.factions.def(f).short, "has left the shipyard" if ship else "stands again", g.db.systems[si].name], [si], {"fac": f, "hist": true})
 
 # ---------------------------------------------------------------- live
 
@@ -319,7 +440,7 @@ func step(dt: float):
 		if d < HAIL_R and not hailed.has(id):
 			hailed[id] = true
 			g.comms.say(str(m.name), str(m.sub).to_upper(), str((WARNS if foe else HAILS)[m.fac]), g.factions.color(str(m.fac)), foe)
-		if foe and d < GUN_R:
+		if foe and d < GUN_R and not m.war:
 			close = true
 			warm += dt
 			if warm > GRACE:
@@ -365,12 +486,27 @@ func sprite_names(wi: int) -> Array:
 	for m in here(wi):
 		for k in range(int(layout(str(m.model)).pieces)):
 			out.append("%s_%d" % [m.model, k])
+	for w in st().wrecks:
+		if int(w.wi) == wi:
+			for k in range(int(layout(str(w.model)).pieces)):
+				out.append("%s_%s%d" % [w.model, "brk_" if k in g.msiege.BREAKS else "", k])
 	return out
 
 func draw_voxel(v, wi: int):
 	for m in here(wi):
-		if g.drawer.visible(m.p, REACH):
-			_draw(v, m)
+		var at: Vector2 = m.p
+		if m.war:
+			at.x += g.msiege.slide(m)
+		if g.drawer.visible(at, REACH):
+			_draw(v, m, at)
+			if m.war:
+				g.msiege.draw_giant(v, m, at)
+	for m in g.msiege.leaving:
+		if not (m.m as Dictionary).is_empty():
+			_draw(v, m.m, (m.p as Vector2) + Vector2(9000.0 * pow(float(m.t) / g.msiege.JUMP_T, 4.0), 0.0))
+	for w in st().wrecks:
+		if int(w.wi) == wi:
+			g.msiege.draw_wreck(v, w)
 	for s in shots:
 		var f := float(s.t) / float(s.dur)
 		var p: Vector2 = (s.a as Vector2).lerp(s.b, f)
@@ -379,10 +515,9 @@ func draw_voxel(v, wi: int):
 			v.put("vx_tpart_shell_" + str(s.fac), p, ((s.b as Vector2) - (s.a as Vector2)).angle(), 1.4, Color(0, 0, 0, 1), up, p.y + 200.0)
 			g.vworld._defer_fx("halo", [p - Vector2(0, up * v.view_tan), 44.0, g.combat_view.glow(str(s.fac)), 0.45])
 
-func _draw(v, m: Dictionary):
+func _draw(v, m: Dictionary, c: Vector2):
 	var l := layout(str(m.model))
 	var h: Dictionary = l.harbour
-	var c: Vector2 = m.p
 	var t := float(g.time)
 	var deck := float(h.deck)          # the harbour floor is level with your ship
 	var n := int(l.pieces)

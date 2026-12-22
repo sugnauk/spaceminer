@@ -414,6 +414,7 @@ func complete(o: Dictionary):
 	if g.S.contracts.active.has(o):
 		g.jobs.record(o, "done")
 	g.S.contracts.active.erase(o)
+	g.jobs.dismiss_help(o)
 	# missions pass 1: a met bonus objective pays extra; the debrief card
 	var extra: float = g.brief.on_complete(o) if g.get("brief") != null else 0.0
 	if g.get("twists") != null:

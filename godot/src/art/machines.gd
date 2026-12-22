@@ -2,7 +2,7 @@ extends RefCounted
 ## Moving parts for robots and vehicles: picks the frame, tool or load a
 ## machine shows from what it is doing. Your fleet in space goes through
 ## draw_unit() (called from voxel_world.gd), the companion bots through
-## bot_pose(). The rover puts itself together in planets/rover.gd.
+## bot_pose(). The mech puts itself together in planets/mech.gd.
 ## Models: art/voxel/pipeline/robots.py and companions.py. Visual only.
 
 const Blasts := preload("res://src/art/blasts.gd")
