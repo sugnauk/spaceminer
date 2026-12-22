@@ -23,7 +23,7 @@ const ORB_R := 15.0
 const SHELL_R := 38.0
 const HOLE_R := 60.0                       # the edge of the burning disc
 const IMPACT_R := 41.0                     # from the ship's middle to the struck shield
-const HALO_R := 80.0
+const HALO_R := 127.0
 const VORTEX_R := 87.0
 
 static func frame(kind: String, t: float) -> String:

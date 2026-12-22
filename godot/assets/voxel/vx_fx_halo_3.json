@@ -1,10 +1,10 @@
 {
  "name": "vx_fx_halo_3",
  "voxel": 1.5,
- "w": 130,
- "h": 130,
+ "w": 198,
+ "h": 198,
  "pad": 1,
- "depth": 18,
+ "depth": 16,
  "volume_atlas": true,
  "anchors": {},
  "parts": {}
