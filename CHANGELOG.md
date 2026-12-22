@@ -2,6 +2,15 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.222.0 (2026-12-22)
+
+- Landing pads look used: scorched where engines burn, stained and patched slabs, worn paint, and the pad's number painted in two corners.
+- The ground round a pad is a worked place now, with a concrete kerb, gravel and scoured earth fraying out into the wild ground, lamp posts at the corners, and crates, drums, hoses and cargo set down along the sides.
+- Meadows are softer greens with drifts of dry grass, instead of one bright green.
+- On foot, the HUD now shows pictures of the guns you carry, a magazine bar that fills as you reload, and icon tiles for grenades, strike, roll, sprint, light and flares, with their keys, counts and cooldowns. It replaces the long line of key names.
+- Health shots and food have their own tiles beside your health, armour and stamina. Heal lights up when you're badly hurt.
+- On-foot notifications are coloured by kind and count repeats, like the ones in flight.
+
 ## v0.221.0 (2026-12-22)
 
 - The barber is now a character screen: sit in the chair and change your hair, beard, brows, face, eyes, scars, extras and colours on a big view of yourself.
