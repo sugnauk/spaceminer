@@ -134,6 +134,9 @@ def vox(name, **kw):
     g = V.read_vox(os.path.join(V.SOURCE, name + ".vox"))
     for t in kw.pop("tint", []):
         g[g == M[t]] = M["orange"]
+    skin = kw.pop("skin", None)              # heads: the skin slots are not for tinting
+    if skin:
+        g[(g == M["orange"]) | (g == M["orange2"])] = M[skin]
     if kw.pop("plain", False):
         g[g == M["orange"]] = M["gold"]
         g[g == M["orange2"]] = M["gold2"]
@@ -141,6 +144,7 @@ def vox(name, **kw):
 
 
 FRONT = (0, 0, 0)
+FACING = (0, 0, -90)        # people and what they wear look along +x
 
 # ------------------------------------------------------------------ icons
 # Each returns a B, or a list of vox() parts. VIEW holds other camera angles.
@@ -342,13 +346,22 @@ def combat():
 
 
 def onfoot():
-    """A pilot in the marine suit."""
-    parts = ["legs_marine_idle", "torso_marine", "arms_marine_idle", "head_oval", "helmet_marine"]
-    return [vox("vx_chr_" + p, tint=["war_red", "red"], raw=True) for p in parts]
+    """A pilot in the marine suit, from the waist up."""
+    parts = ["torso_marine", "arms_marine_idle", "helmet_combat"]
+    return [vox("vx_chr_" + p, tint=["war_red", "red"], raw=True, rot=FACING) for p in parts]
 
 
 def salvage():
-    return [vox("vx_act_tool_cutter", rot=(0, 28, 0), tint=["opt_yellow"])]
+    """A horseshoe magnet with a scrap of plate on it."""
+    b = B()
+    b.ring((0, 0, -2), 8.5, 3.4, "y", "orange", (180, 360))
+    for s in (-1, 1):
+        x = s * 8.5
+        b.box(x - 3.3, x + 3.3, -3.3, 3.3, -2, 4, "orange", 0.6)
+        b.box(x - 3.4, x + 3.4, -3.4, 3.4, 4, 8.5, "white", 0.5)
+    b.box(-13, 11, -2.5, 2.5, 9, 11.5, "gunmetal", 0.4)
+    b.cyl((-3, -2.6, 10.2), 0.9, 1.5, "y", "steel2").cyl((5, -2.6, 10.2), 0.9, 1.5, "y", "steel2")
+    return b
 
 
 def backroom():
@@ -373,15 +386,26 @@ def rescue():
 
 
 def gun():
-    return [vox("vx_gun_smg", rot=(0, 0, 0), tint=["lamp_amber"])]
+    """A chunky sidearm, muzzle to the left."""
+    b = B()
+    b.box(-12, 11, -2.6, 2.6, 3, 9, "steel", 0.8).box(-12.5, -9, -2.8, 2.8, 2.6, 9.3, "orange", 0.5)
+    b.cyl((-12.6, 0, 6.6), 1.3, 1.6, "x", "gunmetal2")
+    b.box(-9.5, 10, -2.2, 2.2, 0, 3.4, "gunmetal", 0.5).box(-7, -1, -2.9, 2.9, 4.6, 6.2, "helix_cyan", 0.3)
+    for k in range(4):
+        b.box(5 + k * 1.4, 5.6 + k * 1.4, -2.9, 2.9, 4, 8.2, "gunmetal")
+    b.face([(4, 1), (11, 1), (13, -11), (6.5, -11)], -2.4, 2.4, "orange", 1)
+    b.box(6.2, 13.4, -2.7, 2.7, -12.2, -10.6, "gunmetal", 0.5)
+    b.ring((1, 0, -1), 3.4, 0.8, "y", "gunmetal", (180, 360)).box(1.2, 2.2, -0.8, 0.8, -3, 0.4, "steel")
+    b.box(-10.5, -9, -0.6, 0.6, 9, 10.4, "gunmetal").box(8, 9.6, -1.4, 1.4, 9, 10.4, "gunmetal")
+    return b
 
 
 def armour():
-    return [vox("vx_chr_torso_marine", tint=["war_red", "red"])]
+    return [vox("vx_chr_torso_marine", tint=["war_red", "red"], rot=FACING)]
 
 
 def helmet():
-    return [vox("vx_chr_helmet_combat", tint=["war_red", "red"])]
+    return [vox("vx_chr_helmet_marine", tint=["war_red", "red"], rot=FACING)]
 
 
 def legs():
@@ -584,7 +608,7 @@ def shield():
 
 
 def people():
-    return [vox("vx_folk_head_hardhat0", loc=(-13, 0, 0)), vox("vx_folk_head_3", loc=(13, 8, 2))]
+    return [vox("vx_folk_head_hardhat0", loc=(-9, -6, 0), skin="ter_sand", rot=FACING), vox("vx_folk_head_3", loc=(9, 6, 3), skin="wood_warm", rot=FACING)]
 
 
 def news():

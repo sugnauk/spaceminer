@@ -118,7 +118,7 @@ func fill_galaxy_side(side: VBoxContainer):
 	# shown before you jump in
 	var rk: String = g.regions.key_of_system(si)
 	if rk != "":
-		side.add_child(ui.wrap_lbl("⚠ " + g.regions.warning(rk) + "\n" + "  ·  ".join(g.regions.effect_lines(g.regions.mods(rk))), 8, ui.C_ACC, 280))
+		side.add_child(ui.wrap_lbl("⚠ " + g.regions.warning(rk) + "\n" + "  ·  ".join(g.regions.effect_lines(g.regions.mods(rk))), 8, ui.Style.WARN, 280))
 		side.add_child(ui.wrap_lbl("Counter: " + g.regions.counter(rk), 8, ui.C_DIM, 280))
 		if g.regions.finds(rk) != "":
 			side.add_child(ui.wrap_lbl("Finds: " + g.regions.finds(rk), 8, ui.C_GOLD, 280))

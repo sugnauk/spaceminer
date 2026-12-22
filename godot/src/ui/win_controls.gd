@@ -106,7 +106,7 @@ class KeyMap extends Control:
 		[["Ctrl", KEY_CTRL, 1.5], ["Alt", KEY_ALT, 1.3], ["Space", KEY_SPACE, 6.2], ["Alt", KEY_ALT, 1.3], ["Ctrl", KEY_CTRL, 1.5], ["", 0, 0.6], ["←", KEY_LEFT, 1.0], ["↑", KEY_UP, 1.0], ["↓", KEY_DOWN, 1.0], ["→", KEY_RIGHT, 1.0]],
 	]
 	const FLIGHT := Color("#56d8ff")
-	const FOOT := Color("#f39a2b")
+	const FOOT := Color("#f29ac9")
 	const BOTH := Color("#eef2f6")
 	const ANY := Color("#b48cff")
 	const LEGEND := [["Flight", FLIGHT], ["On foot", FOOT], ["Both", BOTH], ["Everywhere and menus", ANY]]

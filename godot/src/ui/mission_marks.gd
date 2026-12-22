@@ -57,7 +57,7 @@ func _t(key: String, title: String, col: Color, wi: int, p, label: String, place
 
 func _cat_col(cat: String) -> Color:
 	var C: Dictionary = g.contracts_app.CATS if g.get("contracts_app") != null else {}
-	return C[cat][1] if C.has(cat) else Color("#ffd27a")
+	return C[cat][1] if C.has(cat) else Color("#f6e3a6")
 
 func _collect() -> Array:
 	var out: Array = []
@@ -80,7 +80,7 @@ func _space(out: Array):
 		return
 	for o in g.S.contracts.active:
 		var key := "job:%d" % int(o.id)
-		var col: Color = _cat_col(g.contracts_app._space_cat(o)) if g.get("contracts_app") != null else Color("#ffd27a")
+		var col: Color = _cat_col(g.contracts_app._space_cat(o)) if g.get("contracts_app") != null else Color("#f6e3a6")
 		var title := str(o.get("text", "Job"))
 		if g.jobs.is_field(o):
 			var tg: Dictionary = g.jobs.target(o)

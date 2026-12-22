@@ -39,9 +39,9 @@ const C_PLAZA := Color(0.14, 0.2, 0.26)
 const C_STAIRS := Color(0.3, 0.42, 0.5)
 
 ## Icons and colours of points of interest by kind (drawn by the views).
-const POI_COL := {"lift": Color("#56d8ff"), "exit": Color("#8fe07a"), "stairs": Color("#8d99a8"), "door": Color("#ffc457"),
-	"desk": Color("#ffc457"), "shop": Color("#ffc457"), "ship": Color("#8fe07a"), "seat": Color("#8fe07a"), "bench": Color("#f39a2b"),
-	"objective": Color("#ff5a3c"), "pad": Color("#e1cf82"), "service": Color("#bc9ef9"), "kiosk": Color("#ffc457")}
+const POI_COL := {"lift": Color("#56d8ff"), "exit": Color("#8fe07a"), "stairs": Color("#8d99a8"), "door": Color("#f6e3a6"),
+	"desk": Color("#f6e3a6"), "shop": Color("#f6e3a6"), "ship": Color("#8fe07a"), "seat": Color("#8fe07a"), "bench": Color("#dff2fa"),
+	"objective": Color("#ff5468"), "pad": Color("#e1cf82"), "service": Color("#bc9ef9"), "kiosk": Color("#f6e3a6")}
 ## Room colours by the exchange's sectors (shop_items.gd SECTORS order).
 const SECTOR_COL := [Color("#ff7ab8"), Color("#ff6a4a"), Color("#ffb04a"), Color("#56d8ff"), Color("#8fe07a"), Color("#c9a6ff"), Color("#7ce08a")]
 const SHIP_ROOM := {"nose": "Cockpit", "bridge": "Bridge", "hab": "Quarters", "cargo": "Cargo bay", "hall": "Cabin", "cell": "Cells",

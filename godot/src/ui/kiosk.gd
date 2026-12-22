@@ -28,51 +28,15 @@ const DESK_BAR_H := 38.0
 static var _frames := {}
 static var _bars := {}
 
-## Kit plate 9-patch: gunmetal gradient, 2 px edge in the tint, cut top-left
-## and bottom-right corners, a tint tab on the top-left cut.
+## The shop frame: ui_style's glass with its keyline in the shop's tint.
 static func frame(tint: Color, margin := 12.0) -> StyleBoxTexture:
 	var key := tint.to_html() + str(margin)
-	if _frames.has(key):
-		return _frames[key]
-	var n := 40
-	var cut := 9
-	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0, 0, 0, 0))
-	var edge := Style.STEEL.lerp(tint, 0.55)
-	var top := Color(Style.GUN.r, Style.GUN.g, Style.GUN.b, 0.97)
-	var bot := Color(Style.GUN_DEEP.r, Style.GUN_DEEP.g, Style.GUN_DEEP.b, 0.98)
-	for y in range(n):
-		var fill := top.lerp(bot, float(y) / float(n - 1))
-		for x in range(n):
-			var a := x + y
-			var b := (n - 1 - x) + (n - 1 - y)
-			if a < cut or b < cut:
-				continue
-			var d := mini(mini(x, y), mini(n - 1 - x, n - 1 - y))
-			var on_edge := d < 2 or a < cut + 2 or b < cut + 2
-			img.set_pixel(x, y, edge if on_edge else fill)
-	# the brand tab along the cut corner and a short bar on the top edge
-	for k in range(cut + 2):
-		for t in range(3):
-			var px := k
-			var py := cut - k + t
-			if px >= 0 and py >= 0 and px < n and py < n:
-				img.set_pixel(px, py, tint)
-	for x in range(cut, cut + 12):
-		for y in range(3):
-			img.set_pixel(x, y, tint)
-	var st := StyleBoxTexture.new()
-	st.texture = ImageTexture.create_from_image(img)
-	for s in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
-		st.set_texture_margin(s, 18)
-	st.content_margin_left = margin
-	st.content_margin_right = margin
-	st.content_margin_top = margin * 0.8
-	st.content_margin_bottom = margin * 0.6
-	st.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
-	st.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
-	_frames[key] = st
-	return st
+	if not _frames.has(key):
+		var st := Style.glass(Color(Style.GLASS_TOP, 0.96), Color(Style.GLASS_BOT, 0.97), Style.NEON.lerp(tint, 0.55), Color(0, 0, 0, 0), 13, margin)
+		st.content_margin_top = margin * 0.8
+		st.content_margin_bottom = margin * 0.6
+		_frames[key] = st
+	return _frames[key]
 
 ## Flat bar faces (action bars, list rows). state: "lit" (brand fill),
 ## "line" (outlined), "sel" (selected row), "off" (disabled).
@@ -81,7 +45,7 @@ static func bar(state: String, tint: Color) -> StyleBoxFlat:
 	if _bars.has(key):
 		return _bars[key]
 	var s := StyleBoxFlat.new()
-	s.set_border_width_all(2)
+	s.set_border_width_all(1)
 	s.content_margin_left = 12
 	s.content_margin_right = 12
 	s.content_margin_top = 4
@@ -200,7 +164,7 @@ static func list_row(g, title: String, sub: String, sub_col: Color, tint: Color,
 ## tabs: [[id, label], ...]. on_pick(id).
 static func tab_strip(g, tabs: Array, current: String, tint: Color, on_pick: Callable) -> HBoxContainer:
 	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 2)
+	h.add_theme_constant_override("separation", 6)
 	for tb in tabs:
 		var id: String = str(tb[0])
 		var on: bool = id == current
@@ -210,10 +174,10 @@ static func tab_strip(g, tabs: Array, current: String, tint: Color, on_pick: Cal
 		var line := Style.tab_line(tint, on, 9)
 		for k in ["normal", "hover", "pressed", "focus"]:
 			b.add_theme_stylebox_override(k, line if k != "hover" or on else Style.tab_line(tint, true, 9))
-		var fc: Color = Style.WHITE if on else g.ui.C_DIM
+		var fc: Color = Style.ink_on(tint) if on else g.ui.C_TEXT
 		b.add_theme_color_override("font_color", fc)
-		b.add_theme_color_override("font_hover_color", Style.WHITE)
-		b.add_theme_color_override("font_pressed_color", Style.WHITE)
+		b.add_theme_color_override("font_hover_color", Style.ink_on(tint))
+		b.add_theme_color_override("font_pressed_color", Style.ink_on(tint))
 		b.set_meta("tab_id", id)
 		h.add_child(b)
 	return h
@@ -396,9 +360,9 @@ static func ability_box(g, hull_id: int, width := 300.0) -> Control:
 		box.add_child(row)
 	if g.get("ults") != null:
 		var u: Dictionary = g.ults.def(g.ults.kind(hull_id))
-		var un: Label = g.ui.lbl("%s  %s" % [g.controls.label("ult"), str(u.name)], 8, Color("#ffd24a"))
+		var un: Label = g.ui.lbl("%s  %s" % [g.controls.label("ult"), str(u.name)], 8, Color("#ffe14d"))
 		un.add_theme_font_override("font", g.ui.ui_bold)
-		box.add_child(caps(g, "ULTIMATE (WAR CHARGE)", Color("#ffd24a")))
+		box.add_child(caps(g, "ULTIMATE (WAR CHARGE)", Color("#ffe14d")))
 		box.add_child(un)
 		box.add_child(g.ui.wrap_lbl(str(u.desc), 7, g.ui.C_DIM, width))
 	return box

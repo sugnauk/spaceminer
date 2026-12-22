@@ -17,7 +17,7 @@ class Kit:
 		var k := "%s|%s|%.2f|%.1f" % [col.to_html(), str(all_round), alpha, margin]
 		if not _boxes.has(k):
 			var s := StyleBoxFlat.new()
-			s.bg_color = Color(0.02, 0.04, 0.07, alpha)
+			s.bg_color = Color(0.03, 0.075, 0.115, alpha)
 			s.border_color = Color(col.r, col.g, col.b, 0.85)
 			if all_round:
 				s.set_border_width_all(1)
