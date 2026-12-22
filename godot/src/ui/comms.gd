@@ -113,15 +113,15 @@ class Card extends Control:
 		for y in range(10, int(H) - 10, 4):
 			draw_line(Vector2(14, y), Vector2(82, y), Color(0, 0, 0, 0.28 * k), 1.0)
 		# who, and from where
-		draw_string(f, Vector2(96, 26), str(l.who).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, w - 240.0, 17, Color(col.lightened(0.3), k))
-		draw_string(f, Vector2(w - 140.0, 24), str(l.from).to_upper(), HORIZONTAL_ALIGNMENT_RIGHT, 128.0, 11, Color(Style.DIM, k))
+		draw_string(f, Vector2(96, 26), str(l.who).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, w - 244.0, 17, Color(col.lightened(0.3), k))
+		draw_string(f, Vector2(w - 192.0, 24), str(l.from).to_upper(), HORIZONTAL_ALIGNMENT_RIGHT, 180.0, 11, Color(Style.DIM, k))
 		# the signal trace
 		var pts := PackedVector2Array()
 		for i in range(41):
 			var u := i / 40.0
-			var a := (sin(t * 23.0 + i * 1.7) * sin(t * 7.0 + i * 0.6)) * (7.0 if talk else 0.8) * sin(u * PI)
-			pts.append(Vector2(w - 140.0 + u * 128.0, 38.0 + a))
+			var a := (sin(t * 23.0 + i * 1.7) * sin(t * 7.0 + i * 0.6)) * (5.0 if talk else 0.8) * sin(u * PI)
+			pts.append(Vector2(w - 140.0 + u * 128.0, 36.0 + a))
 		draw_polyline(pts, Color(col, 0.85 * k), 1.5)
 		var n := mini(str(l.text).length(), int(t * CPS))
-		draw_multiline_string(f, Vector2(96, 52), "\"" + str(l.text).left(n) + ("\"" if n >= str(l.text).length() else ""), HORIZONTAL_ALIGNMENT_LEFT, w - 112.0, 15, LINES, Color(Style.TEXT, k))
+		draw_multiline_string(f, Vector2(96, 58), "\"" + str(l.text).left(n) + ("\"" if n >= str(l.text).length() else ""), HORIZONTAL_ALIGNMENT_LEFT, w - 112.0, 15, LINES, Color(Style.TEXT, k))
 		draw_set_transform(Vector2.ZERO)

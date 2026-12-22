@@ -53,14 +53,15 @@ func _process(_dt: float) -> bool:
 	if s == null or g.scenes.busy():
 		return false
 	last += 1
-	if last == 1:
+	var end: int = {"breach": 60, "deck": 14, "windows": 26, "escape": 16, "kneel": 45}.get(spot, 24)
+	if last == end - 5:
 		root.size = Vector2i(1600, 900)
 	if last == 5:
 		_stage(g, s)
 	if last > 5 and spot == "special":
 		for h in s.fin.haz:
 			h.t = minf(float(h.t), float(h.dur) * 0.7)
-	if last == {"breach": 60, "deck": 14, "windows": 26, "escape": 16, "kneel": 45}.get(spot, 24):
+	if last == end:
 		return _shoot()
 	return false
 ## Full size for the last few frames only, then the picture.
@@ -97,7 +98,7 @@ func _space(g, e: Dictionary) -> bool:
 				g.battle.pod = {"t": g.finale.POD_OUT * 0.36, "dur": g.finale.POD_OUT, "from": f.p, "a": 0.0, "home": false, "who": "", "lost": "", "board": "out", "won": true}
 				g.S.relaunch = 0.1
 				g.S.player = f.p
-			return last > 50 and str(e.bt.over) != "" and _ready_at(9 if float(g.finale.slow_t) < 2.2 else -99)
+			return last > 50 and str(e.bt.over) != "" and _ready_at(9 if float(g.finale.slow_t) < 1.3 else -99)
 	return false
 func _stage(g, s):
 	var F = s.SiteFinale

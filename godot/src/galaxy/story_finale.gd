@@ -39,6 +39,7 @@ const HOLD := 0.27             # share of their strength the enemy line stands a
 const POD_IN := 3.0            # s of flight to the flagship
 const POD_OUT := 7.0           # s clear of it
 const BLOW_AT := 0.5           # share of the way out when it goes
+const BURN := 3.2               # s the wreck of the flagship burns
 const SLOW := 0.28             # the launch and the break-up, in slow motion
 const PAY := [30.0, 22.0]      # minutes of tier pay, by outcome (prisoner, killed)
 const FLEET_CUT := 0.5
@@ -46,6 +47,7 @@ const GARRISON_CUT := 0.2
 const TIER := 4
 
 var g
+var wreck := {}                # the flagship going up: {p, a, r, t0} (g.time)
 var slow_t := 0.0              # real seconds of slow motion left
 var blast_t := 0.0
 var zoom_was := 0.0
@@ -57,6 +59,7 @@ func _init(game):
 
 func clear():
 	slow_t = 0.0
+	wreck = {}
 	blast_t = 0.0
 	zoom_was = 0.0
 	rng.seed = 7077
@@ -365,15 +368,12 @@ func blow(e: Dictionary):
 	if not f.is_empty():
 		if not g.smoke:
 			slow_t = 2.6
+			wreck = {"p": f.p, "a": float(f.a), "r": float(g.dogfight.HIT_R.get(g.dogfight.size_of(f), 40.0)) * 2.0, "t0": float(g.time)}
 			g.flash(Color("#fff2d8"), 0.9)
 			g.shake(22.0)
 			g.audio.play("ship_break", f.p)
 			g.audio.play("break_big", Vector2.ZERO)
-			for i in range(6):
-				g.fx_explosion(f.p + Vector2.from_angle(float(f.a)) * (i - 2.5) * 26.0, 70.0, -1)
-			for r in [180.0, 420.0, 700.0]:
-				g.rings.append({"p": f.p, "r": 10.0, "max": r, "life": 1.4, "col": COL})
-		voice(str(e.story), "clear")
+		voice(str(e.story), "clear", true)
 		f.by_player = true
 		g.combat.destroy(int(e.wi), f)
 	if str(e.bt.over) == "":
@@ -511,6 +511,52 @@ func draw_voxel(v):
 	var pod: Dictionary = g.battle.pod
 	if pod.has("board") and str(pod.board) != "aboard":
 		v.add_light(g.S.player, 20.0, 180.0, Color("#ffcf8a"), 1.4)
+
+## The flagship's end: a white core, fire rolling out of it, hull plates
+## thrown clear with their edges still burning, and the shock going past.
+## Drawn over the smoke (art/draw.gd).
+func draw_wreck(d):
+	if wreck.is_empty():
+		return
+	var u := (float(g.time) - float(wreck.t0)) / BURN
+	if u < 0.0 or u >= 1.0:
+		wreck = {}
+		return
+	var c: Vector2 = wreck.p
+	if not d.visible(c, 900.0):
+		return
+	var ci: CanvasItem = d.ci
+	var r: float = wreck.r
+	var ax := Vector2.from_angle(float(wreck.a))
+	var open := 1.0 - pow(1.0 - u, 3.0)
+	var fade := pow(1.0 - u, 1.4)
+	for w in [[46.0, 0.10], [22.0, 0.2], [7.0, 0.75]]:
+		ci.draw_arc(c, r * (0.6 + 7.0 * open), 0.0, TAU, 96, Color(1.0, 0.82, 0.55, float(w[1]) * fade), float(w[0]))
+	# fire along the length of the hull, breaking in two
+	for i in range(18):
+		var sg := -1.0 if i < 9 else 1.0
+		var j := i % 9
+		var o := ax * sg * r * (0.12 * j + open * 0.9) + ax.orthogonal() * sin(i * 2.4) * r * (0.16 + 0.5 * open)
+		var s := r * (0.5 - 0.03 * j) * (0.6 + 0.9 * open)
+		ci.draw_circle(c + o, s, Color(1.0, 0.32 + 0.2 * fposmod(i * 0.618, 1.0), 0.08, 0.5 * fade))
+		ci.draw_circle(c + o * 0.92, s * 0.55, Color(1.0, 0.75, 0.32, 0.8 * fade))
+	var core := clampf(1.0 - u * 1.5, 0.0, 1.0)
+	for w in [[1.9, 0.18], [1.2, 0.4], [0.7, 1.0]]:
+		ci.draw_circle(c, r * float(w[0]) * (0.5 + open), Color(1.0, 0.95, 0.84, float(w[1]) * core))
+	var fl := ax.orthogonal() * r * 9.0 * core
+	ci.draw_colored_polygon(PackedVector2Array([c - fl, c + ax * r * 0.12, c + fl, c - ax * r * 0.12]), Color(1.0, 0.9, 0.75, 0.55 * core))
+	for i in range(34):
+		var a := i * 2.39996
+		var far := r * (0.5 + open * (1.6 + 3.4 * fposmod(i * 0.377, 1.0)))
+		var q := c + Vector2.from_angle(a) * far
+		var sz := r * (0.05 + 0.13 * fposmod(i * 0.71, 1.0))
+		var pts := PackedVector2Array()
+		for n in range(5):
+			pts.append(q + Vector2.from_angle(a + u * (3.0 + i % 4) + TAU * n / 5.0) * sz * (1.0 if n % 2 else 0.6))
+		ci.draw_line(q - Vector2.from_angle(a) * r * 0.6 * fade, q, Color(1.0, 0.6, 0.25, 0.5 * fade), sz * 0.35)
+		ci.draw_colored_polygon(pts, Color(0.16, 0.14, 0.15, minf(1.0, fade * 2.0)))
+		pts.append(pts[0])
+		ci.draw_polyline(pts, Color(1.0, 0.55, 0.2, fade), sz * 0.16)
 
 ## 2D pass: where the pod will hit, while the flagship is open.
 func draw(d):
