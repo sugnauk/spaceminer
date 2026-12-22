@@ -22,6 +22,12 @@ func suites() -> Array:
 func ok(c: bool, what: String):
 	t.ok(c, what)
 
+## Off the ground with nothing left behind, for whoever tests next.
+func _leave():
+	if g.scenes.in_mode():
+		g.scenes.exit({})
+	g.ground.st().active = {}
+
 func _model(n: String) -> bool:
 	return FileAccess.file_exists("res://assets/voxel/%s.json" % n)
 
@@ -136,6 +142,7 @@ func test_giant_signs():
 	_run(q, 0.1)
 	ok(preload("res://src/core/score.gd").site_piece(sc) == "game" and float(sc.music_heat) == 2.0, "with the hunt's music")
 	ok(h.phase == "fight" and seen.has("path") and q[2].ate(), "it takes the bait out of the sand and the hunt is on")
+	_leave()
 
 func test_worm_moves():
 	# loud on the sand: up it comes under you
@@ -212,6 +219,7 @@ func test_worm_moves():
 	ok(w.st == "coil" and w.line.size() > 60, "its body closes round you")
 	_run(q, 12.0, func(): return w.st == "hunt")
 	ok(w.st == "hunt" and not q[0].dead, "and lets go again")
+	_leave()
 
 func test_worm_soft():
 	var q := _fight()
@@ -252,6 +260,7 @@ func test_worm_soft():
 		q[0].player.p = w.p + Vector2(0, 240) if q[1].phase == "run" else q[0].player.p
 		return q[1].phase == "last")
 	ok(q[1].phase == "last" and w.st == "last" and not w.wounds.is_empty(), "leaving blood, back to its lair")
+	_leave()
 
 func test_worm_swallow():
 	var q := _fight()
@@ -282,6 +291,7 @@ func test_worm_swallow():
 		if q[0].dead or n < 2.0 or n > 5.0:
 			bad.append([x, n])
 	ok(bad.is_empty(), "its worst blow takes two to five to put you down, at every difficulty %s" % str(bad))
+	_leave()
 
 func test_giant_tries():
 	var q := _fight()
@@ -304,6 +314,7 @@ func test_giant_tries():
 		_run([g.sites.scene(), h, h.beast], 1.0)
 		ok(h.phase == "gone" and h.beast.st in ["none", "dead"] and not h.awake(), "the place is quiet, open for you to fetch your gear")
 		g.scenes.exit({})
+	_leave()
 
 func test_giant_end():
 	var kills: int = g.giants.kills("worm")
@@ -327,3 +338,4 @@ func test_giant_end():
 	sc.leave()
 	ok(g.ground.active().is_empty() and int(g.ground.st().done) == done + 1 and g.S.credits > cash, "and the contract pays")
 	ok(g.ground.active().is_empty() and not JSON.stringify(g.stores.section(g.giants)).is_empty(), "all of it saved")
+	_leave()
