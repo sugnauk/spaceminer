@@ -4,7 +4,7 @@ extends RefCounted
 ## own and wear lives in personal.gd (look/owned) and loadout.gd.
 ##
 ## Classes: 0 light, 1 medium, 2 heavy. Each class has three tiers, and
-## each tier two or three makers' sets (24 sets, 72 pieces). Your TORSO's class is
+## each tier at least two sets (SETS). Your TORSO's class is
 ## your suit class, which sets the backpacks you can wear (a pack's class
 ## can't be above the torso's). The backpack sets how many guns you carry
 ## (gun overhaul): one big gun and a sidearm, or two big guns and a sidearm
@@ -40,37 +40,49 @@ const SPEED_PER := 0.065
 ## The flight suit's own pockets when no armour is worn on torso / legs.
 const BASE_POCKETS := 4
 
-## Sets: key -> {name, maker, cls, tier, desc}.
+## Sets: key -> {name, maker, cat (CATS), cls, tier, desc}.
 const SETS := {
-	"dockhand": {"name": "Drifter", "maker": "Optimus", "cls": 0, "tier": 1, "desc": "Flight jacket, half a breastplate and a mirrored visor."},
-	"scav": {"name": "Scav rig", "maker": "Rustbanner", "cls": 0, "tier": 1, "desc": "Patched-together scavenger kit."},
-	"wisp": {"name": "Wisp", "maker": "Helix", "cls": 0, "tier": 2, "desc": "Sleek runner's suit with a glass dome."},
-	"courier": {"name": "Courier", "maker": "Concord", "cls": 0, "tier": 2, "desc": "Clean white courier suit with gold trim."},
-	"shade": {"name": "Shade", "maker": "Umbra", "cls": 0, "tier": 3, "desc": "Black stealth weave with violet seams."},
-	"kestrel": {"name": "Kestrel", "maker": "Corvane", "cls": 0, "tier": 3, "desc": "Ranger's suit with twin optics and a relay mast."},
-	"imp": {"name": "Imp", "maker": "Umbra", "cls": 0, "tier": 2, "desc": "Smuggler's leathers with a grinning ember mask."},
-	"stag": {"name": "Wild Hunt", "maker": "Corvane", "cls": 0, "tier": 3, "desc": "Hunter's cape and pelts under a stag skull and antlers."},
-	"brace": {"name": "Brace", "maker": "Atlas", "cls": 1, "tier": 1, "desc": "Industrial plate for rough work."},
-	"scrapmail": {"name": "Scrapmail", "maker": "Rustbanner", "cls": 1, "tier": 1, "desc": "Rust-red plates riveted over mesh."},
-	"marine": {"name": "Marine", "maker": "WarTech", "cls": 1, "tier": 2, "desc": "Standard boarding armour with a T-visor."},
-	"warden": {"name": "Warden", "maker": "Concord", "cls": 1, "tier": 2, "desc": "Security plate in ivory and teal."},
-	"talon": {"name": "Talon", "maker": "Vharr", "cls": 1, "tier": 3, "desc": "Spined Vharr hunting armour."},
-	"vector": {"name": "Vector", "maker": "Helix", "cls": 1, "tier": 3, "desc": "Finned assault suit with glowing seams."},
-	"ram": {"name": "Ramhead", "maker": "Rustbanner", "cls": 1, "tier": 2, "desc": "Boarding mail with great curled horns and a fur ruff."},
-	"oni": {"name": "Oni", "maker": "Umbra", "cls": 1, "tier": 3, "desc": "Red lacquer demon mask, gold horns and a white mane."},
-	"bulwark": {"name": "Bulwark", "maker": "Atlas", "cls": 2, "tier": 1, "desc": "Slab-sided heavy plate."},
-	"slagplate": {"name": "Slagplate", "maker": "Rustbanner", "cls": 2, "tier": 1, "desc": "Furnace-scarred plate, riveted thick."},
-	"bastion": {"name": "Bastion", "maker": "WarTech", "cls": 2, "tier": 2, "desc": "Breaching armour with a power pack."},
-	"aegis": {"name": "Aegis", "maker": "Concord", "cls": 2, "tier": 2, "desc": "Ceremonial heavy plate, gold-edged."},
-	"colossus": {"name": "Colossus", "maker": "Optimus", "cls": 2, "tier": 3, "desc": "Walking bulkhead in iron and yellow."},
-	"carapace": {"name": "Hive carapace", "maker": "Vharr", "cls": 2, "tier": 3, "desc": "Horned Vharr war shell."},
-	"bull": {"name": "Minotaur", "maker": "Rustbanner", "cls": 2, "tier": 2, "desc": "Bull-horned breaker's plate with a ring through the snout."},
-	"dread": {"name": "Dread King", "maker": "Vharr", "cls": 2, "tier": 3, "desc": "Black iron, a burning skull and a crown of six horns."},
+	"shade": {"name": "Shade", "maker": "Umbra", "cat": "stealth", "cls": 0, "tier": 3, "desc": "Assassin's cowl, blade shoulders and a split cloak."},
+	"revenant": {"name": "Revenant", "maker": "Umbra", "cat": "stealth", "cls": 1, "tier": 3, "desc": "Bone plate under a ragged shroud, a skull on each shoulder."},
+	"nightblade": {"name": "Nightblade", "maker": "Umbra", "cat": "stealth", "cls": 0, "tier": 2, "desc": "Wrapped face, steel crescent and a short sword at the belt."},
+	"mantis": {"name": "Mantis", "maker": "Vharr", "cat": "stealth", "cls": 1, "tier": 3, "desc": "Beetle-green hunter with folding arm scythes and feelers."},
+	"nightjar": {"name": "Nightjar", "maker": "Corvane", "cat": "stealth", "cls": 0, "tier": 2, "desc": "Night operative's kit with four-lens goggles and a radio."},
+	"mirage": {"name": "Mirage", "maker": "Helix", "cat": "stealth", "cls": 1, "tier": 3, "desc": "Pale plate that breaks up into dark glass."},
+	"dockhand": {"name": "Drifter", "maker": "Optimus", "cat": "explorer", "cls": 0, "tier": 1, "desc": "Flight jacket, half a breastplate and a mirrored visor."},
+	"wisp": {"name": "Wisp", "maker": "Helix", "cat": "explorer", "cls": 0, "tier": 2, "desc": "Sleek runner's suit with a glass dome."},
+	"courier": {"name": "Courier", "maker": "Concord", "cat": "explorer", "cls": 0, "tier": 2, "desc": "Clean white courier suit with gold trim."},
+	"kestrel": {"name": "Kestrel", "maker": "Corvane", "cat": "explorer", "cls": 0, "tier": 3, "desc": "Ranger's suit with twin optics and a relay mast."},
+	"scav": {"name": "Scav rig", "maker": "Rustbanner", "cat": "scavenger", "cls": 0, "tier": 1, "desc": "Patched-together scavenger kit."},
+	"scrapmail": {"name": "Scrapmail", "maker": "Rustbanner", "cat": "scavenger", "cls": 1, "tier": 1, "desc": "Rust-red plates riveted over mesh."},
+	"slagplate": {"name": "Slagplate", "maker": "Rustbanner", "cat": "scavenger", "cls": 2, "tier": 1, "desc": "Furnace-scarred plate, riveted thick."},
+	"brace": {"name": "Brace", "maker": "Atlas", "cat": "battle", "cls": 1, "tier": 1, "desc": "Industrial plate for rough work."},
+	"marine": {"name": "Marine", "maker": "WarTech", "cat": "battle", "cls": 1, "tier": 2, "desc": "Standard boarding armour with a T-visor."},
+	"warden": {"name": "Warden", "maker": "Concord", "cat": "battle", "cls": 1, "tier": 2, "desc": "Security plate in ivory and teal."},
+	"vector": {"name": "Vector", "maker": "Helix", "cat": "battle", "cls": 1, "tier": 3, "desc": "Finned assault suit with glowing seams."},
+	"bulwark": {"name": "Bulwark", "maker": "Atlas", "cat": "battle", "cls": 2, "tier": 1, "desc": "Slab-sided heavy plate."},
+	"bastion": {"name": "Bastion", "maker": "WarTech", "cat": "battle", "cls": 2, "tier": 2, "desc": "Breaching armour with a power pack."},
+	"aegis": {"name": "Aegis", "maker": "Concord", "cat": "battle", "cls": 2, "tier": 2, "desc": "Ceremonial heavy plate, gold-edged."},
+	"colossus": {"name": "Colossus", "maker": "Optimus", "cat": "battle", "cls": 2, "tier": 3, "desc": "Walking bulkhead in iron and yellow."},
+	"imp": {"name": "Imp", "maker": "Umbra", "cat": "beasts", "cls": 0, "tier": 2, "desc": "Smuggler's leathers with a grinning ember mask."},
+	"stag": {"name": "Wild Hunt", "maker": "Corvane", "cat": "beasts", "cls": 0, "tier": 3, "desc": "Hunter's cape and pelts under a stag skull and antlers."},
+	"ram": {"name": "Ramhead", "maker": "Rustbanner", "cat": "beasts", "cls": 1, "tier": 2, "desc": "Boarding mail with great curled horns and a fur ruff."},
+	"oni": {"name": "Oni", "maker": "Umbra", "cat": "beasts", "cls": 1, "tier": 3, "desc": "Red lacquer demon mask, gold horns and a white mane."},
+	"bull": {"name": "Minotaur", "maker": "Rustbanner", "cat": "beasts", "cls": 2, "tier": 2, "desc": "Bull-horned breaker's plate with a ring through the snout."},
+	"dread": {"name": "Dread King", "maker": "Vharr", "cat": "beasts", "cls": 2, "tier": 3, "desc": "Black iron, a burning skull and a crown of six horns."},
+	"talon": {"name": "Talon", "maker": "Vharr", "cat": "beasts", "cls": 1, "tier": 3, "desc": "Spined Vharr hunting armour."},
+	"carapace": {"name": "Hive carapace", "maker": "Vharr", "cat": "beasts", "cls": 2, "tier": 3, "desc": "Horned Vharr war shell."},
 }
-const SET_ORDER := ["dockhand", "scav", "wisp", "courier", "shade", "kestrel", "imp", "stag", "brace", "scrapmail", "marine", "warden",
-	"talon", "vector", "ram", "oni", "bulwark", "slagplate", "bastion", "aegis", "colossus", "carapace", "bull", "dread"]
-## Sets in each class; SET_ORDER lists them class by class.
-const PER_CLASS := 8
+## Categories group the sets by look wherever you browse them (the armour shop,
+## the armoury, the character screen). Stats come from class and tier alone.
+const CATS := {"stealth": "Stealth", "explorer": "Explorer", "scavenger": "Scavenger", "battle": "Battle", "beasts": "Beasts and demons"}
+## Every set, category by category.
+const SET_ORDER := [
+	"shade", "revenant", "nightblade", "mantis", "nightjar", "mirage",
+	"dockhand", "wisp", "courier", "kestrel",
+	"scav", "scrapmail", "slagplate",
+	"brace", "marine", "warden", "vector", "bulwark", "bastion", "aegis", "colossus",
+	"imp", "stag", "ram", "oni", "bull", "dread", "talon", "carapace",
+]
 
 ## Backpacks: key -> {name, cls, slots, price, guns}. guns: big guns you
 ## can carry slung on your back (2 for a pack with a weapon mount).
@@ -101,6 +113,13 @@ static func is_set(key: String) -> bool:
 
 static func is_pack(key: String) -> bool:
 	return PACKS.has(key)
+
+## A piece's category ("" for packs, clothes and older loose armour).
+static func cat_of(key: String) -> String:
+	return str(SETS[key].cat) if SETS.has(key) else ""
+
+static func sets_in(cat: String) -> Array:
+	return SET_ORDER.filter(func(k): return cat_of(k) == cat)
 
 static func slot_index(slot: String) -> int:
 	return SLOTS.find(slot)

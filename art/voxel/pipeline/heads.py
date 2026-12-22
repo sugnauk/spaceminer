@@ -1124,7 +1124,7 @@ def extra(k):
 # clear: whatever covers it comes off with the helmet.
 
 GEAR = {                          # how high the neck guard stands
-    "low": ("dockhand", "scav", "shade", "imp", "stag"),
+    "low": ("dockhand", "scav", "shade", "imp", "stag", "nightblade", "nightjar", "mirage", "mantis", "revenant"),
     "ring": ("wisp", "courier", "kestrel", "brace", "scrapmail", "marine", "warden", "talon", "vector", "ram", "oni"),
     "high": ("bulwark", "slagplate", "bastion", "aegis", "colossus", "carapace", "bull", "dread"),
 }
