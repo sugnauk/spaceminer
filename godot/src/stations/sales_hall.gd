@@ -1073,12 +1073,26 @@ func _unhandled_input(e: InputEvent):
 	if g.controls.hit(e, "interact") or g.controls.hit(e, "interact_alt"):
 		interact()
 		get_viewport().set_input_as_handled()
+	elif g.controls.hit(e, "shop_terminal") and open_terminal():
+		get_viewport().set_input_as_handled()
 	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and near != null:
 		interact()
 		get_viewport().set_input_as_handled()
 
+## The whole hall is one shop: its terminal is the sales desk's list
+## (shop_terminal.gd).
+func shop_here() -> Array:
+	return ["Ship Sales Hall", Color("#1fa89a")]
+
+func open_terminal() -> bool:
+	if leaving or modal != null:
+		return false
+	open_modal(SalesUI.Desk.new(g, self))
+	return true
+
 func interact():
 	if near == null:
+		open_terminal()
 		return
 	var d: Dictionary = near
 	match str(d.kind):

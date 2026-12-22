@@ -324,7 +324,7 @@ static func _shop(m: Dictionary, zone: String, x0: float, y0: float):
 	var ctr := "vx_sh_deli" if food else ("vx_sh_till" if Show.FITTED.has(zone) else "vx_int_counter")
 	var cw: float = {"vx_sh_deli": 112.0, "vx_sh_till": 30.0}.get(ctr, 50.0)
 	var till := Vector2(r.get_center().x, r.position.y + (2.2 if food else 1.3) * T)
-	m.kiosks.append({"kind": "sf_shop", "zone": zone, "p": till + Vector2(Show.DELI_TILL * Show.V if food else 0.0, 0), "label": str(z.name).capitalize() + " · " + str(z.sub), "model": ctr})
+	m.kiosks.append({"kind": "sf_shop", "zone": zone, "p": till + Vector2(Show.DELI_TILL * Show.V if food else 0.0, 0), "label": str(z.name).capitalize() + " · " + str(z.sub), "model": ctr, "room": r})
 	_prop(m, ctr, till, 1.0, Vector2(cw, 14), 0.0, slot)
 	if food:
 		_prop(m, "vx_sh_deli_lid", till, 1.0, Vector2.ZERO, 0.0, slot)
@@ -666,7 +666,7 @@ static func _show(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 		m.lamps.append(dp + Vector2(0, 50))
 		i += 1
 	var desk := Vector2(float(W / 2), 74.0) * T
-	m.kiosks.append({"kind": "sf_showroom", "zone": "yard", "p": desk, "label": str(site.get("maker", "Ship")) + " showroom · every hull for sale", "model": "vx_int_kiosk_brand"})
+	m.kiosks.append({"kind": "sf_showroom", "zone": "yard", "p": desk, "label": str(site.get("maker", "Ship")) + " showroom · every hull for sale", "model": "vx_int_kiosk_brand", "room": Rect2(Vector2(sr.position) * T, Vector2(sr.size) * T)})
 	_prop(m, "vx_int_counter", desk, 1.6, Vector2(54, 12))
 	_prop(m, "vx_int_holo_globe", desk + Vector2(-4.0 * T, 0), 1.0, Vector2(20, 14))
 	m.kiosks.append({"kind": "sf_hall", "p": desk + Vector2(6.0 * T, 0), "label": "Ship Sales Hall · walk in among every hull", "model": "vx_int_kiosk_brand"})

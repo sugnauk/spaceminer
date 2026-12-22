@@ -36,14 +36,20 @@ var on_bought: Callable
 var site := {}
 var workshop := false            # the outpost's local workshop counter
 var catalogue := false           # list the shop's whole catalogue (v0.66)
+var shelf := false               # a station shop's terminal: what stands on its own shelves (shop_terminal.gd)
+## Stands that aren't goods, so a station's terminal leaves them out.
+const NOT_GOODS := ["catalogue", "suitshop", "wardrobe", "paintshop", "decor_cat", "missions", "lawdesk", "fabricator"]
 
-func _init(game, r, z: String, s := {}, ws := false, cat := false):
+func _init(game, r, z: String, s := {}, ws := false, cat := false, from = null):
 	zone = z
 	site = s
 	workshop = ws
 	catalogue = cat
-	items = Items.new(game)
-	items.city = true
+	shelf = from != null
+	items = from
+	if not shelf:
+		items = Items.new(game)
+		items.city = true
 	super(game, r)
 
 func makes():
@@ -76,7 +82,7 @@ func standing() -> String:
 	return Kiosk.standing_text(g)
 
 func showroom() -> bool:
-	return zone == "yard"
+	return zone == "yard" and not shelf
 
 func maker() -> String:
 	return g.sites.capitals.maker(g.db.system_of(int(g.S.current))) if g.get("sites") != null else ""
@@ -99,6 +105,8 @@ func pick_tab(id: String):
 func list() -> Array:
 	if workshop:
 		return makes().range_of(str(site.get("key", "")))
+	if shelf:
+		return items.stock(zone).filter(func(it): return not NOT_GOODS.has(str(it.kind)))
 	if not showroom():
 		var cat_zone: bool = items.CATALOGUE.has(zone)
 		if cat_zone and (catalogue or not outpost()):
@@ -124,7 +132,7 @@ func list() -> Array:
 	return out
 
 func discount(item: Dictionary) -> float:
-	if str(item.kind) != "hull" or g.get("sites") == null:
+	if shelf or str(item.kind) != "hull" or g.get("sites") == null:
 		return 0.0
 	return g.sites.capitals.hull_discount(int(item.key))
 
