@@ -204,6 +204,7 @@ class Big:
         inside showing, hot along the break."""
         rng = np.random.default_rng(seed)
         out = Big(*self.g.shape, seed)
+        out.fine, out.wu = self.fine, self.wu
         out.g[:] = self.g
         n = self.g.shape[0] // PIECE
         sy, sz = self.g.shape[1:]

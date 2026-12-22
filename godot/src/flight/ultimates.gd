@@ -489,7 +489,7 @@ func _cmd_fire(c: Dictionary, m: Dictionary):
 		ab._burst(s.p, ab._r(s) * 2.0, 0.3, col)
 		if s.has("goal"):
 			sh *= g.bgoals.LANCE_K
-		if g.combat.hit(wi, s, (g.combat.hp_cap(s) + g.combat.sh_cap(s)) * sh * g.bgoals.guard(s, false)):
+		if g.combat.hit(wi, s, (g.combat.hp_cap(s) + g.combat.sh_cap(s)) * sh * g.bgoals.guard(s, s.has("goal") and mine)):
 			g.combat.destroy(wi, s)
 	if not mine and g.battle.live(g.battle.cur) and g.battle.cur.joined and not g.combat.flag_down() and lane_hits(g.S.player, a, b, minf(24.0, ab._me_r() * 0.5)):
 		stats.cmd_hit = int(stats.cmd_hit) + 1

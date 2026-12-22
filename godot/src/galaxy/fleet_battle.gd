@@ -137,8 +137,9 @@ func cap() -> int:
 		n = CAP_WEB if OS.has_feature("web") else CAP
 	return clampi(n, 20, 150)
 
-func field_pos(_wi: int) -> Vector2:
-	return FIELD
+## Where a battle at planet wi is fought (beside its war base, if it has one).
+func field_pos(wi: int) -> Vector2:
+	return g.msiege.field_at(wi)
 
 # ------------------------------------------------------------- the score
 
@@ -172,8 +173,10 @@ func force(e: Dictionary, side: String) -> float:
 	var s := strength(e, side) * FORCE_PER
 	if side == str(e.def) and not e.has("arc"):
 		s *= sqrt(float(g.galaxy.defence_mult(int(e.si))))    # dug in on home ground
-	if not e.has("arc") and g.galaxy.protected(int(e.si)):
+	if not e.has("arc") and g.galaxy.protected(int(e.si)) and not g.titans.big(e):
 		s *= CLASH
+	if not e.has("arc"):
+		s *= g.mothers.war_k(side)      # its mothership is lost
 	return clampf(s, FORCE_MIN, FORCE_MAX)
 
 ## Share of its opening strength a side has left, 0..1.
@@ -228,7 +231,8 @@ func muster(e: Dictionary):
 			e.bt.cmd[side] = true
 	e.bt.live = true
 	e.erase("left_ph")
-	e.p = field_pos(int(e.wi))
+	g.msiege.join(e)
+	e.p = g.msiege.field(e)
 	freeze(e, true)
 	cur = e
 	for side in [str(e.att), str(e.def)]:
@@ -261,6 +265,7 @@ func pause(e: Dictionary):
 		if e.joined and not e.get("out", false) and int(e.kills) + int(e.get("assists", 0)) > 0:
 			g.notify("You leave the battle with %s CR banked. %s" % [g.fmt(float(e.bonds)), "The victory bonus is still yours if your side wins" if bonus_share(e) > 0.0 \
 				else "Leave once the capital clash is on to keep a share in the victory bonus"], g.gevents.COL)
+	g.msiege.on_pause(e)
 	freeze(e, false)
 	g.bgoals.drop(e)
 	g.titans.clear()
@@ -341,6 +346,8 @@ func add(e: Dictionary, side: String, k: String, row: int, first: bool) -> Dicti
 	s.state = "line"
 	s.p = post(e, s)
 	var bay: Vector2 = g.titans.launch(e, side) if not first and row == 0 else Vector2.INF
+	if bay == Vector2.INF and not first and row == 0:
+		bay = g.msiege.launch(e, side)
 	if bay != Vector2.INF:
 		s.p = bay              # out of its titan's hangar
 		s.inb = 4.0
@@ -373,7 +380,7 @@ func flag(e: Dictionary):
 ## toughened for your sake, so this evens that out and sets the pace.
 func vs_mult(s: Dictionary, t: Dictionary) -> float:
 	if not s.has("row"):
-		return g.bgoals.guard(t, false) * float(t.get("tough", 1.0)) / OWN_TOUGH      # yours, on a line ship
+		return g.bgoals.guard(t, t.has("goal")) * float(t.get("tough", 1.0)) / OWN_TOUGH      # yours, on a line ship
 	if not t.has("row"):
 		return OWN_HIT / maxf(0.1, float(s.get("punch", 1.0)))
 	var ph := int(cur.bt.ph) if live(cur) else 0
@@ -415,6 +422,8 @@ func commander(f: String) -> String:
 
 ## A side breaks: its ships run for their own edge and jump.
 func rout(e: Dictionary, side: String):
+	if g.msiege.stand(e, side):
+		return                 # its mothership goes first
 	e.bt.over = other(e, side)
 	e.bt.end = ROUT_T
 	g.bgoals.on_rout(e)
@@ -457,7 +466,7 @@ func outcome(e: Dictionary):
 
 ## Every frame for the event at the planet you are at.
 func step(e: Dictionary, dt: float):
-	var d: float = (g.S.player as Vector2).distance_to(field_pos(int(e.wi)))
+	var d: float = (g.S.player as Vector2).distance_to(g.msiege.field(e))
 	if not live(e):
 		if d < NEAR:
 			muster(e)
@@ -469,6 +478,7 @@ func step(e: Dictionary, dt: float):
 	var b: Dictionary = e.bt
 	b.t = float(b.t) + dt
 	g.titans.step(e, dt)
+	g.msiege.step(e, dt)
 	if str(b.over) != "":
 		b.end = float(b.end) - dt
 		if float(b.end) <= 0.0:
@@ -683,6 +693,8 @@ func eject(who: String, lost: String) -> bool:
 	return true
 
 func pod_to() -> Vector2:
+	if pod.has("to"):
+		return pod.to
 	var c := my_capital()
 	if bool(pod.home) and not c.is_empty():
 		return c.p
@@ -706,6 +718,9 @@ func step_pod(dt: float):
 		return
 	var was := pod
 	pod = {}
+	if was.has("clear"):
+		g.msiege.picked_up()      # thrown off a mothership, your ship with you
+		return
 	if bool(was.home) and g.flagship.respawn_aboard(true):
 		prep = PREP_T
 		var cap: String = str(g.db.hull(int(g.S.hull_id)).name)
@@ -860,7 +875,8 @@ func draw_voxel(v):
 		var side := str(cur.att) if i % 2 == 0 else str(cur.def)
 		var sg := sgn(cur, side)
 		var flank := 1.0 if i % 4 < 2 else -1.0
-		var q: Vector2 = cur.p + OUT * sg * (260.0 + 90.0 * (i % 3)) + OUT.orthogonal() * flank * (980.0 + 130.0 * (i / 4))
+		var far := 980.0 if g.msiege.giants(cur).is_empty() else 2050.0      # beyond the motherships
+		var q: Vector2 = cur.p + OUT * sg * (260.0 + 90.0 * (i % 3)) + OUT.orthogonal() * flank * (far + 130.0 * (i / 4))
 		q += Vector2(sin(t * 0.05 + i) * 40.0, cos(t * 0.04 + i * 2.0) * 25.0)
 		if not g.drawer.visible(q, 260.0) or g.drawer.behind(q):
 			continue

@@ -1,0 +1,12 @@
+{
+ "name": "vx_sm_gate_gilt",
+ "voxel": 1.5,
+ "w": 184,
+ "h": 18,
+ "pad": 1,
+ "depth": 88,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

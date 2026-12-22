@@ -1,0 +1,11 @@
+{
+ "name": "vx_sm_block",
+ "voxel": 1.5,
+ "w": 24,
+ "h": 36,
+ "pad": 1,
+ "depth": 13,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

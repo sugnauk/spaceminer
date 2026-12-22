@@ -2,6 +2,27 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.260.0 (2026-12-22)
+
+- Stations are the same shape inside as outside. Each one is now a single deck, cut to the outline you see from space.
+- The tower you see from space stands over the middle hall. A street runs from it to each dock, on the side where that dock is outside, and you step out at the dock your ship is really berthed at.
+- Stations feel their real size: the tower rises over its hall, housing stands up to five storeys high, and trams, cranes and dishes tower over you. Ships in the dry docks are as big as they are in your hangar.
+- What is on the roof is inside too: dry docks with ships under repair, glass gardens, listening arrays, domed courts, the Rustbanner breaker's yard, and the Vharr hatchery, brewing vats and warship cradle.
+- Trams run along the streets. Hop on at a stop to cross a station in seconds.
+- All six station shapes have their own districts with their own names. Every shop you know is still there.
+- The area map shows the station's real outline with its shops, landmarks and docks, and can route you to any of them.
+- The Oruun Quarter at Crossroads is now up the station's tower: take the tower lift from the middle hall.
+- Gallows Rock keeps its old stacked halls.
+
+## v0.259.0 (2026-12-22)
+
+- Motherships now fight in full sieges. When both sides' great ships are close enough, they jump in and trade broadsides across the battle.
+- Take an enemy mothership apart: break its three shield projectors, then its three reactor vents. Its batteries pay too, and fire on you less once they are gone.
+- Dock with your own side's mothership in the middle of a battle to repair and rearm. The fight goes on while you walk its decks.
+- A mothership that loses breaks up for good. If you are aboard, you have 90 seconds to reach your ship and launch. Too slow, and an escape pod throws you clear with your ship safe.
+- War bases can be attacked and broken. Their home systems still never fall.
+- A faction that loses its mothership fights weaker until it has built a new one, with a new name. The war table shows how far along it is.
+
 ## v0.258.0 (2026-12-22)
 
 - Big entrances: the first time you meet a mothership, a war base, the Vharr fleet or a titan, the camera pulls back until your ship is a speck beside it, a horn sounds and a voice comes over the radio.

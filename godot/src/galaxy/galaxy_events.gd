@@ -166,7 +166,7 @@ func open_arc(wi: int, str_v: float, str_c: float, att := "vharr", def := "conco
 	var id := int(st().next_id)
 	st().next_id = id + 1
 	var si: int = g.db.system_of(wi)
-	var e := {"id": id, "si": si, "wi": wi, "p": g.battle.field_pos(wi), "att": att, "def": def, "foe": att, "ally": def,
+	var e := {"id": id, "si": si, "wi": wi, "p": g.battle.FIELD, "att": att, "def": def, "foe": att, "ally": def,
 		"tier": clampi(Tiers.for_rank(g.pay.flying_rank()) + 1, 1, Tiers.COUNT - 1), "until": now() + EVENT_TIME, "start": now(), "kills": 0, "bonds": 0.0,
 		"joined": true, "arc": {att: str_v, def: str_c}}
 	st().list.append(e)
@@ -313,6 +313,7 @@ func clear_ships(e: Dictionary):
 func close(e: Dictionary, win := ""):
 	var share: float = g.battle.bonus_share(e)
 	g.battle.pause(e)
+	g.msiege.on_close(e, win)
 	e.done = true
 	var k := str(e.si)
 	var c: Dictionary = gs().contested.get(k, {})
@@ -356,7 +357,7 @@ func close(e: Dictionary, win := ""):
 		g.wranks.on_battle(str(e.ally), held)
 	var flag := str(e.get("flag", ""))
 	if win != "" and (int(e.kills) >= 4 or flag != "") and g.get("news") != null:
-		var did := "" if flag == "" else (" and bombed the reactor of their titan" if flag == "titan" else " and struck the blow that finished their flagship" if flag == "blow" else " and helped bring down their flagship")
+		var did := "" if flag == "" else (" and bombed the reactor of their titan" if flag == "titan" else " and helped destroy %s" % str(e.get("giant", "their mothership")) if flag == "giant" else " and struck the blow that finished their flagship" if flag == "blow" else " and helped bring down their flagship")
 		g.news.report("you", "Battle of %s: the %s beat the %s. You brought down %d ship%s for the %s%s" % [g.battle.place(e), fac_short(win), fac_short(g.battle.other(e, win)), int(e.kills), "" if int(e.kills) == 1 else "s", fac_short(str(e.ally)), did],
 			[int(e.si)], {"hist": true, "mine": true})
 
@@ -375,6 +376,10 @@ func _on_destroyed(info: Dictionary):
 	if goal in g.titans.PARTS:
 		if g.battle.live(e):
 			g.titans.on_down(e, side, goal, yours, bool(info.get("assist", false)), info.p)
+		return
+	if goal in g.msiege.PARTS:
+		if g.battle.live(e):
+			g.msiege.on_down(e, side, goal, yours, bool(info.get("assist", false)), info.p)
 		return
 	if goal != "":
 		g.bgoals.on_down(e, side, goal, yours, bool(info.get("assist", false)))
@@ -513,7 +518,7 @@ func entries(app) -> Array:
 			en.tier = int(ee.tier)
 			_battle_entry(en, int(ee.wi), sd, foe)
 			en.desc = "The %s are attacking the %s at %s, fleet against fleet. You fight in the %s line. Every ship you finish off pays %sx a combat bond and weakens the %s; break them for a victory bonus and standing with the %s. %d kills so far." % [
-				fac_short(str(ee.att)), fac_short(str(ee.def)), g.battle.place(ee), fac_short(sd), str(EVENT_MULT), fac_short(foe), fac_short(sd), int(ee.kills)]
+				fac_short(str(ee.att)), fac_short(str(ee.def)), g.battle.place(ee), fac_short(sd), str(EVENT_MULT), fac_short(foe), fac_short(sd), int(ee.kills)] + g.msiege.note(ee)
 			var w := int(ee.wi)
 			en.route = func(): app._route(w, ee.p)
 			if ee.joined:

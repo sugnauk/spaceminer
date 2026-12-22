@@ -1,0 +1,12 @@
+{
+ "name": "vx_sm_dish_r",
+ "voxel": 1.5,
+ "w": 104,
+ "h": 184,
+ "pad": 1,
+ "depth": 118,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

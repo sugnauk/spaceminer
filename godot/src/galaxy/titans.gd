@@ -97,7 +97,9 @@ func clear():
 func big(e: Dictionary) -> bool:
 	if e.has("siege"):
 		return bool(e.siege)
-	return not e.has("arc") and not e.has("story") and not g.galaxy.protected(int(e.si))
+	if e.has("arc") or e.has("story"):
+		return false
+	return not g.galaxy.protected(int(e.si)) or not g.msiege.base_here(e).is_empty()
 
 func has(e: Dictionary) -> bool:
 	return e.has("bt") and (e.bt as Dictionary).has("titan")
@@ -114,8 +116,15 @@ func layout(side: String) -> Dictionary:
 func st(e: Dictionary, side: String) -> Dictionary:
 	return e.bt.titan[side]
 
+## A side whose mothership or war base has come (mother_siege.gd) has no titan.
+func owns(e: Dictionary, side: String) -> bool:
+	return has(e) and (e.bt.titan as Dictionary).has(side)
+
+func sides(e: Dictionary) -> Array:
+	return [str(e.att), str(e.def)].filter(func(s): return owns(e, s))
+
 func alive(e: Dictionary, side: String) -> bool:
-	return has(e) and float(st(e, side).dead) < 0.0
+	return owns(e, side) and float(st(e, side).dead) < 0.0
 
 func ang(e: Dictionary, side: String) -> float:
 	return (-g.battle.OUT * g.battle.sgn(e, side)).angle() + LEAN
@@ -123,7 +132,7 @@ func ang(e: Dictionary, side: String) -> float:
 func pos(e: Dictionary, side: String) -> Vector2:
 	var sg: float = g.battle.sgn(e, side)
 	var x := float(along.get(side, ALONG[int(e.bt.ph)]))
-	return e.p + g.battle.OUT * sg * x - g.battle.OUT.orthogonal() * sg * ASIDE
+	return e.p + g.battle.OUT * sg * x - g.battle.OUT.orthogonal() * sg * ASIDE * g.msiege.flank(e)
 
 ## A place on a titan (its own axes, bow at +x) on the map, and back.
 func on(e: Dictionary, side: String, q: Vector2) -> Vector2:
@@ -158,7 +167,7 @@ func holds(e: Dictionary, side: String) -> bool:
 
 ## Share of their usual number a side keeps in the air.
 func air_k(e: Dictionary, side: String) -> float:
-	return 1.0 if not has(e) else 1.0 - BAY_AIR * (2 - left(e, side, "b"))
+	return 1.0 if not owns(e, side) else 1.0 - BAY_AIR * (2 - left(e, side, "b"))
 
 ## Where a new fighter of `side` comes from: a hangar of its titan, or INF.
 func launch(e: Dictionary, side: String) -> Vector2:
@@ -178,8 +187,10 @@ func step(e: Dictionary, dt: float):
 			return
 		e.bt.titan = {}
 		for side in [str(e.att), str(e.def)]:
+			if g.msiege.has(e, side):
+				continue
 			e.bt.titan[side] = {"g": [1, 1, 1, 1], "b": [1, 1], "mine": 0, "open": 0.0, "dead": -1.0}
-	for side in [str(e.att), str(e.def)]:
+	for side in sides(e):
 		var to: float = ALONG[int(e.bt.ph)]
 		along[side] = move_toward(float(along.get(side, to)), to, CREEP * dt)
 		var s := st(e, side)
@@ -247,6 +258,8 @@ func ai(e: Dictionary, s: Dictionary, dt: float):
 		s.tid = int(g.combat.nearest_enemy(g.world(), s, s.p, g.combat.reach(s)).get("id", -1))
 
 func _aim(e: Dictionary, side: String) -> Vector2:
+	if g.msiege.has(e, g.battle.other(e, side)):
+		return g.msiege.place(e, g.battle.other(e, side))
 	return pos(e, g.battle.other(e, side))
 
 func _muzzle(s: Dictionary) -> Vector2:
@@ -258,16 +271,18 @@ func _salvos(e: Dictionary, dt: float):
 	if salvo_t > 0.0 or g.smoke:
 		return
 	salvo_t = SALVO * rng.randf_range(0.5, 1.0)
-	for side in [str(e.att), str(e.def)]:
+	for side in sides(e):
 		var foe: String = g.battle.other(e, side)
+		var great: bool = g.msiege.alive(e, foe)
 		var guns := parts(e, side).filter(func(p): return str(p.goal) == "tgun")
-		if guns.is_empty() or not alive(e, foe):
+		if guns.is_empty() or not (great or alive(e, foe)):
 			continue
 		var s: Dictionary = guns[rng.randi() % guns.size()]
 		if side == str(e.foe) and e.joined and (g.S.player as Vector2).distance_to(s.p) < SHELL_R:
 			continue
 		for k in range(2):
-			var b := on(e, foe, Vector2(rng.randf_range(-560.0, 480.0), rng.randf_range(-70.0, 70.0)))
+			var q := Vector2(rng.randf_range(-560.0, 480.0), rng.randf_range(-70.0, 70.0))
+			var b: Vector2 = g.msiege.place(e, foe) + q * 2.0 if great else on(e, foe, q)
 			var a := _muzzle(s) + Vector2.from_angle(float(s.a) + PI * 0.5) * (k * 20.0 - 10.0)
 			shots.append({"a": a, "b": b, "t": -0.12 * k, "dur": a.distance_to(b) / 620.0, "side": side, "at_you": false})
 		g.audio.play("sw_cannon", s.p, -10.0)
@@ -303,7 +318,8 @@ func _step_shots(e: Dictionary, dt: float):
 			keep.append(m)
 			continue
 		if not g.smoke:
-			g.blasts.add(m.b, SHELL_BLAST if m.at_you else 24.0, 0.0, 6.0)
+			g.blasts.add(m.b, SHELL_BLAST if m.at_you else 46.0 if m.has("big") else 24.0, 0.0, 6.0)
+			g.msiege.landed(e, m)
 			if m.at_you:
 				g.audio.play("explode", m.b, -8.0)
 		if m.at_you and not g.combat.flag_down() and (g.S.player as Vector2).distance_to(m.b) < SHELL_BLAST + 12.0:
@@ -492,7 +508,7 @@ func hulks(e: Dictionary) -> Array:
 	for i in range(1 if siege else 2):
 		# a siege's lies on the flank of the attackers' side the titans leave free
 		var side := -1.0 if i == 1 else 1.0
-		var q := Vector2(-1250.0, 640.0) if siege else Vector2(r.randf_range(-260.0, 260.0), side * flip * r.randf_range(560.0, 680.0))
+		var q := Vector2(-1250.0, 640.0 * g.msiege.flank(e)) if siege else Vector2(r.randf_range(-260.0, 260.0), side * flip * r.randf_range(560.0, 680.0))
 		out.append({"name": ["vx_warhulk", "vx_warhulk_b"][(i + r.randi()) % 2], "p": (e.p as Vector2) + q, "a": r.randf_range(-0.7, 0.7) + (PI if r.randf() < 0.5 else 0.0)})
 	return out
 
@@ -508,8 +524,8 @@ func cover() -> bool:
 		var ax := Vector2.from_angle(float(h.a)) * 250.0
 		if Geometry2D.get_closest_point_to_segment(me, h.p - ax, h.p + ax).distance_to(me) < COVER_R:
 			return true
-	for side in [str(e.att), str(e.def)]:
-		if has(e) and float(st(e, side).dead) > 8.0:
+	for side in sides(e):
+		if float(st(e, side).dead) > 8.0:
 			var ax2 := Vector2.from_angle(ang(e, side)) * 560.0
 			var c := pos(e, side)
 			if Geometry2D.get_closest_point_to_segment(me, c - ax2, c + ax2).distance_to(me) < COVER_R:
@@ -542,7 +558,7 @@ func draw_voxel(v):
 	_draw_wrecks(v, e)
 	if not has(e):
 		return
-	for side in [str(e.att), str(e.def)]:
+	for side in sides(e):
 		_draw_titan(v, e, side)
 	for m in shots:
 		if float(m.t) < 0.0:
@@ -554,7 +570,7 @@ func draw_voxel(v):
 		if not g.drawer.visible(p, 60.0):
 			continue
 		var up := sin(f * PI) * 46.0 + 8.0
-		v.put("vx_tpart_shell_" + fleet(str(m.side)), p, (b - a).angle(), 1.3 if m.at_you else 1.0, Color(0, 0, 0, 1), up, p.y + 200.0)
+		v.put("vx_tpart_shell_" + fleet(str(m.side)), p, (b - a).angle(), 1.3 if m.at_you else 1.9 if m.has("big") else 1.0, Color(0, 0, 0, 1), up, p.y + 200.0)
 		g.vworld._defer_fx("halo", [p - Vector2(0, up * v.view_tan), 42.0 if m.at_you else 30.0, g.combat_view.glow(str(m.side)), 0.4])
 	if not bomb.is_empty():
 		var side := str(bomb.side)

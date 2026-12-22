@@ -59,6 +59,7 @@ class Body(Piece):
     def __init__(self, shape, x0, x1, y0, y1):
         d = SHAPES[shape]
         self.shape, self.d = shape, d
+        self.placed = []
         self.ox, self.oy = (x0 + x1) / 2.0, (y0 + y1) / 2.0
         super().__init__(d["style"], int((x1 - x0) / U / 2) * 2, int((y1 - y0) / U / 2) * 2, 74, K, d["seed"], U)
         # world coordinates (y south)
@@ -407,6 +408,8 @@ def pack(p, free):
         t = p.g[i0:i0 + a, j0:j0 + b, z - 1:z - 1 + cc]
         t[s[:, :, :cc] > 0] = s[:, :, :cc][s[:, :, :cc] > 0]
         free[max(i0 - 2, 0):i0 + a + 2, max(j0 - 2, 0):j0 + b + 2] = False
+        # what stands where, for the inside (station_plans.py)
+        p.placed.append((kind, i, (i0 + a / 2.0 - p.m.cx) * U + p.ox, -(j0 + b / 2.0 - p.m.cy) * U + p.oy, a * U, b * U))
         if kind == "d":
             pads.append((i0 + a / 2.0 - p.m.cx, j0 + b / 2.0 - p.m.cy, z + 8))
     return pads
