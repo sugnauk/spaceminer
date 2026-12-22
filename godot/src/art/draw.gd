@@ -137,8 +137,6 @@ func draw_world(node):
 	g.jobs.draw(self, wi)
 	if g.get("marks") != null:
 		g.marks.draw_world(self, wi)
-	if g.get("landing") != null:
-		g.landing.draw(self, wi)
 	draw_labels(w, wi)
 	if g.overlay:
 		draw_overlay(w, wi)
@@ -146,7 +144,7 @@ func draw_world(node):
 		var wp: Vector2 = g.waypoint
 		var s := 10.0 + sin(g.time * 5.0) * 2.0
 		ci.draw_arc(wp, s / g.zoom * 0.6, 0, TAU, 16, Color("#ffe08a"), 2.0 / g.zoom)
-		ci.draw_line(g.S.player, wp, Color(1, 0.88, 0.54, 0.25), 1.0 / g.zoom)
+		_course(g.S.player, wp)
 
 ## Foreground dust between the camera and the ring plane: it slides past
 ## faster than the world, which sells the depth below it.
@@ -263,6 +261,10 @@ func station_level(w: Dictionary) -> int:
 	var ups := 0
 	for k in g.S.upgrades:
 		ups += int(g.S.upgrades[k])
+	var marks: Dictionary = g.S.get("ship_ups", {}).get("marks", {})
+	for hid in marks:
+		for k in marks[hid]:
+			ups += int(marks[hid][k]) * 2
 	var n: int = w.structures.size() + ups / 8 + g.progress.units_total() / 25
 	return mini(3, n / 3)
 
@@ -674,6 +676,27 @@ func font() -> Font:
 		f.msdf_size = 64
 		world_font = f
 	return world_font if world_font else ThemeDB.fallback_font
+
+## The way to the waypoint: a faint line with chevrons running along it,
+## the same size on screen at any zoom.
+func _course(from: Vector2, to: Vector2):
+	var px: float = 1.0 / g.zoom
+	var d := from.distance_to(to)
+	var gap := 46.0 * px
+	var start := 95.0 * px
+	if d < start:
+		return
+	var dir := (to - from) / d
+	var n := dir.orthogonal()
+	var col := Color("#ffe08a")
+	ci.draw_line(from + dir * start, to, Color(col, 0.16), px)
+	for i in 14:
+		var k := start + (float(i) + fposmod(g.time * 1.4, 1.0)) * gap
+		if k > d - 12.0 * px:
+			break
+		var p := from + dir * k
+		var a := 0.85 * (1.0 - float(i) / 14.0) * clampf((k - start) / gap, 0.0, 1.0)
+		ci.draw_polyline(PackedVector2Array([p - dir * 6.0 * px + n * 7.0 * px, p, p - dir * 6.0 * px - n * 7.0 * px]), Color(col, a), 2.5 * px)
 
 func label(p: Vector2, text: String, col: Color, size := 8):
 	var f := font()

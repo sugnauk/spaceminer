@@ -24,7 +24,7 @@ extends CanvasLayer
 ##             hands back the stick in gun range; the waypoint follows it)
 ##   land      a ground contract is posted and taken for you at a hostile
 ##             landing site in your home system (g.ground.tutorial_contract):
-##             fly to the descent corridor and land
+##             fly over the site's light and land
 ##   ground    clear the site on foot, walk back to your ship and take off
 ##             (with no landing site in the system, the same job is a
 ##             bandit-held derelict in orbit: fly to it to board)
@@ -364,7 +364,7 @@ func route_landing():
 	if st_.is_empty() or int(g.sites.planet_of(st_)) != int(g.S.current):
 		return
 	s.routed = true
-	g.set_waypoint(g.landing.corridor(str(st_.body)))
+	g.set_waypoint(g.landing.site_pos(str(s.site)))
 
 ## Point the autopilot at your base's space door once you are home.
 func route_home():
@@ -679,7 +679,7 @@ func objective() -> Array:
 			if not on_foot():
 				if str(s.site) == "":
 					return [hd, "Now a fight on foot. Fly to the marked derelict and slow right down beside it to board.", "%s have taken it over. Your contract pays %s CR." % [foe.capitalize(), g.fmt(float(s.ground_pay))]]
-				return [hd, "Land at %s to finish the job." % site_name(), "Fly into the planet's landing zone (the dashed ring) and press %s." % ukey]
+				return [hd, "Land at %s to finish the job." % site_name(), "Follow the arrows to its light on the planet and press %s over it." % ukey]
 			var fire := "Tap FIRE to shoot." if g.touch else "Click (or %s) to fire." % key("fire", "F")
 			var goal := "Clear out the %s, then press %s at your ship to take off." % [foe, use_key()]
 			if str(m.get("type", "")) == "rescue":

@@ -87,7 +87,7 @@ func rep_bonus() -> float:
 func price(i: int, wi: int, player := false) -> float:
 	var base := float(g.db.res(i).value)
 	var p := base * mult(i) * region(wi)
-	var f := 1.0 + int(g.S.upgrades.refine) * 0.08 + rep_bonus()
+	var f: float = 1.0 + int(g.S.upgrades.refine) * g.ups.SALE_PER + rep_bonus()
 	var w: Dictionary = g.S.worlds[wi]
 	for b in w.structures:
 		if b.key == "tradeport":

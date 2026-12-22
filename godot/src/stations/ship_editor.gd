@@ -125,7 +125,7 @@ func rebuild():
 		built = 0.0
 	plan = Plan.new(g, self)
 	box.add_child(plan)
-	var tabs := [["mods", "Hull mods"]]
+	var tabs := [["mods", "Upgrades and mods"]]
 	if mode == "all":
 		tabs.append(["paint", "Paint"])
 	var strip := HFlowContainer.new()
@@ -201,13 +201,17 @@ func gun_rows():
 		box.add_child(g.ui.lbl("Hardpoint %d:  %s" % [i + 1, str(g.sguns.t(str(f[i])).name)], 8, Color.WHITE))
 
 func mod_rows(hi: int):
-	title("Hull mods", "Built into this hull for good.")
-	if not g.home.can_paint() and mode != "all":
-		for mk in Refit.mods_of(g.S, hi):
-			box.add_child(g.ui.lbl("✓ " + str(Refit.mod_def(mk).name), 8, INK))
-		box.add_child(para("To fit more, build a paint and mods bay in the east wing (base planner, %s CR), or use a station's paint shop." % g.fmt(g.home.cost_of("paint")), g.ui.C_DIM))
-		return
-	mod_btns(hi)
+	title("Upgrades", "Marks fitted to this ship. Outfitters at a station sell the next one for the ship you fly.")
+	for u in g.db.data.UP:
+		if u.has("ship"):
+			var n: int = g.ups.level(str(u.key), hi)
+			box.add_child(g.ui.lbl("%s:  mark %d of %d" % [str(u.name), n, int(u.max)], 8, INK if n > 0 else Color.WHITE))
+	title("Hull mods", "Built into this hull for good. Craft them at a crafting bench.")
+	var mods: Array = Refit.mods_of(g.S, hi)
+	for mk in mods:
+		box.add_child(g.ui.lbl("✓ " + str(Refit.mod_def(str(mk)).name), 8, INK))
+	if mods.is_empty():
+		box.add_child(para("None from the shops on this ship.", g.ui.C_DIM))
 
 # ------------------------------------------------------- the blueprint
 

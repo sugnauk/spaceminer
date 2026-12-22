@@ -1,0 +1,12 @@
+bump: minor
+- Ship upgrades are now fitted to one ship at a time: seven upgrades with five marks each, priced by the size of the ship. Your old upgrades are refunded in full, credits and materials.
+- The best marks are earned: mark 4 needs Trusted standing with whoever runs the station, and mark 5 a contract done for them that is a tier above your ship.
+- Ship guns have their own upgrade, Gun calibration. Beam focusing now only improves mining.
+- Upgrades are smaller and no longer run away: mining tops out at 2.5 times, engines at +30%, the hold at +75% of the ship's own size, the fuel tank at double.
+- The Sales network has five bigger steps, up to 20% more on every sale.
+- Ship parts cost more, but are still bought once for all your ships. Jump drives and the Gravity stabiliser keep their price.
+- A cargo part adds at most your ship's own hold again.
+- Mining tools now show the damage they really keep up on your ship, and which reactor or cooling they need.
+- The Survey beacon marks rare cores within scanner range on the minimap.
+- The six small ship mods are no longer sold. Ones you have fitted still work.
+- Your base's ship editor lists each ship's upgrades.

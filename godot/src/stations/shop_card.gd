@@ -478,8 +478,10 @@ static func stat_rows(g, item: Dictionary) -> Array:
 			var Sheet = SalesUI.Sheet
 			return Kiosk.hull_rows(Sheet.stats(g.db.hull(i)), Sheet.stats(g.db.hull(int(g.S.hull_id))), i == int(g.S.hull_id))
 		"upgrade":
-			var lvl := int(g.S.upgrades.get(str(item.key), 0))
-			return [["Level", "%d" % (lvl + 1), "+1", true]]
+			var uk := str(item.key)
+			if g.ups.maxed(uk):
+				return []
+			return [["Mark" if g.ups.is_ship(uk) else "Level", "%d" % (g.ups.level(uk) + 1), "+1", true]]
 	return []
 
 ## A ship gun against the gun it would replace: fire rate, range and how
@@ -523,7 +525,7 @@ static func fitted_text(g, item: Dictionary) -> String:
 		"hull":
 			return str(g.db.hull(int(g.S.hull_id)).name)
 		"upgrade":
-			return "Lv %d" % int(g.S.upgrades.get(str(item.key), 0))
+			return "%s %d" % ["Mark" if g.ups.is_ship(str(item.key)) else "Lv", g.ups.level(str(item.key))]
 	return ""
 
 ## A kit icon for a shop.
