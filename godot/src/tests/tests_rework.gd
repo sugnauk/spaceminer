@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_armoury, test_base_workshop, test_base_quarters, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_armoury, test_base_workshop, test_base_quarters, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light]
 
 func run_all():
 	for s in suites():
@@ -1804,6 +1804,110 @@ func test_salvage():
 	sv.step(0.1, false, true)
 	ok(v > 0.0 and is_equal_approx(float(g.S.credits), cr + v) and sv.rack_value() == 0.0, "docking sells the salvage rack")
 	ok(sv.career_lines().size() >= 2, "the pilot record lists salvage")
+	g.travel(0)
+
+## Satellites and orbital debris (orbit_junk.gd): every planet has fields, a
+## piece is cut up like a small hulk, and a clearance job counts them.
+func test_orbit_junk():
+	var J = g.junk
+	var sv = g.salvage
+	g.travel(0)
+	var kinds := {}
+	var clear := true
+	for wi in range(g.db.home_planets):
+		ok(J.fields(wi).size() >= 2, "planet %d has debris fields (%d)" % [wi, J.fields(wi).size()])
+		for f in J.fields(wi):
+			for s in g.universe.sites(wi):
+				clear = clear and (f.p as Vector2).distance_to(s.p) > 500.0
+			for h in f.pieces:
+				kinds[str(h.kind)] = true
+	ok(clear, "fields keep clear of the orbital sites")
+	ok(kinds.size() == J.KINDS.size(), "every kind of piece turns up in the home cluster (%d of %d)" % [kinds.size(), J.KINDS.size()])
+	for k in J.KINDS:
+		ok(sv.blocks("vx_junk_" + k).img != null and sv.blocks("vx_junk_" + k).list.size() >= 8, "%s has a model to cut" % k)
+	for k in J.LIVE:
+		ok(ResourceLoader.exists("res://assets/voxel/vx_junk_sat_%s_on.png" % k), "%s flies in service too" % k)
+	var f0: Dictionary = J.fields(0)[0]
+	ok((f0.p as Vector2).length() < 3200.0, "one field is a short flight from the station (%d)" % int((f0.p as Vector2).length()))
+	# charting
+	J.st().seen.clear()
+	g.S.player = f0.p + Vector2(J.SEE_R + 1500.0, 0)
+	ok(J.marks(0).is_empty(), "a field is not on the map until it is charted")
+	g.explore.ping_cd = 0.0
+	g.explore.ping()
+	ok(J.marks(0).has(f0), "a scanner ping charts it")
+	# cut the satellite up with the beam
+	var h: Dictionary = f0.pieces[0]
+	var id := str(h.id)
+	ok(J.KINDS[h.kind].has("sat") and J.piece(id) == h, "a dead satellite sits in the middle")
+	for i in range(g.S.cargo.size()):
+		g.S.cargo[i] = 0
+	sv.st().rack = {}
+	g.S.player = h.p + Vector2(0, 60)
+	ok(str(sv.target_hulk().get("id", "")) == id, "the piece nearest you is the target")
+	var sats: int = int(J.st().sats)
+	var t := 0.0
+	while not sv.stripped(id) and t < 60.0:
+		sv.step(1.0 / 30.0, true, false)
+		t += 1.0 / 30.0
+	ok(sv.stripped(id) and t > 3.0 and t < 40.0, "holding the beam cuts it up in %.1f s" % t)
+	ok(g.total(g.S.cargo) >= 1, "its metal is in the hold (%d)" % g.total(g.S.cargo))
+	ok(sv.st().rack.size() >= 1 and sv.rack_value() > 0.0, "its parts are on the salvage rack")
+	ok(int(J.st().sats) == sats + 1 and (sv.hulk_state(id).cut as Array).is_empty(), "it is counted, and the save keeps no list of blocks")
+	ok(sv.hulk(id).is_empty() and J.left(f0) == f0.pieces.size() - 1, "it is gone from the field")
+	# the rest, then they drift back
+	for p in f0.pieces:
+		sv.strip_all(p)
+	ok(J.left(f0) == 0 and not J.marks(0).has(f0), "a cleared field leaves the map")
+	g.S.play_time = float(g.S.play_time) + J.RESPAWN + 1.0
+	J.prune()
+	ok(J.left(f0) == f0.pieces.size(), "debris drifts back in later")
+	# a working satellite: held off at first, then theft
+	var up: Array = J.live(0)
+	ok(not up.is_empty() and J.in_service(up[0]), "a working satellite flies near the station")
+	var sid := str(up[0].id)
+	g.S.player = up[0].p + Vector2(0, 50)
+	g.S.velocity = Vector2(300, 0)
+	for i in range(120):
+		sv.step(1.0 / 30.0, true, false)
+	ok(J.in_service(up[0]), "firing as you fly past does nothing to it")
+	g.S.velocity = Vector2.ZERO
+	sv.step(0.0, false, false)
+	for i in range(int((J.GRACE - 0.5) * 30.0)):
+		sv.step(1.0 / 30.0, true, false)
+	ok(J.in_service(up[0]), "the beam holds off with a warning first")
+	var crimes: Array = []
+	var hear := func(c): crimes.append(str(c.kind))
+	g.bus.crime.connect(hear)
+	sv.st().rack = {}
+	for i in range(1200):
+		if not sv.stripped(sid):
+			sv.step(1.0 / 30.0, true, false)
+	g.bus.crime.disconnect(hear)
+	ok(sv.stripped(sid) and crimes == ["sat_theft"], "holding on steals it, one crime (%s)" % str(crimes))
+	ok(sv.st().rack.size() == 2, "it holds two good parts")
+	ok(int(g.authority.penalty("sat_theft", 0)[0]) == 1 and g.authority.penalty("sat_theft", g.universe.outlaw_si()).is_empty(), "wanted 1 under Concord law, legal at Gallows Rock")
+	g.law.set_wanted(0, 0)
+	# the clearance job
+	var o := {"id": 9950, "faction": "concord", "kind": "salvage", "res": -1, "n": 0, "planet": -1, "sector": -1, "key": "", "tier": 0, "sweep": 1}
+	var rw := {"credits": 0.0, "items": {}, "rep": 1.0}
+	ok(g.jobs.make(o, rw, 0) and int(o.sweep) == J.JOB_PIECES[int(o.tier)], "a clearance job can be made: %s" % str(o.get("text", "")))
+	o.reward = rw
+	g.S.contracts.offers.append(o)
+	var b: Dictionary = g.brief.briefing(o)
+	ok(str(b.text) != "" and not "{" in str(b.text), "it has a briefing: %s" % str(b.text).left(50))
+	ok(g.economy.accept(9950), "and can be taken")
+	g.travel(int(o.planet))
+	o.erase("mtwist")
+	var tg: Dictionary = g.jobs.target(o)
+	ok(J.job_left(o).size() == int(o.sweep) and tg.p in J.job_left(o).map(func(x): return x.p), "its marker is on a piece still to cut")
+	for p in J.job_left(o):
+		ok(not sv.hulk(str(p.id)).is_empty(), "%s is there to cut" % p.name)
+		sv.strip_all(p)
+		g.jobs.step(int(o.planet), g.S.player, 0.1)
+	ok(not g.S.contracts.active.has(o), "cutting up every piece finishes it")
+	J.prune()
+	ok(sv.st().hulks.keys().filter(func(k): return str(k).begins_with("junk:j")).is_empty(), "the job's pieces leave nothing in the save")
 	g.travel(0)
 
 # ---------------------------------------------------------------- explore
@@ -4319,6 +4423,7 @@ func test_home_base():
 	for i in range(40):
 		dr.step(0.1)
 	ok(dr.shut() and not dr.alarm(), "and closes again when asked")
+	ok(dr.lock >= 1.0, "its lock pins home again")
 	# a ship too big for every bay you've built waits on the pad below, by the lift
 	var keys0 := []
 	for i in range(g.db.data.HULLS.size()):
@@ -4689,8 +4794,11 @@ func test_base_cargo():
 	cb.store("base", "ore:6", 24)
 	rm.cargo.step(0.5)
 	ok(rm.cargo.busy() and rm.cargo.crates.any(func(c): return not bool(c.shown)), "new crates wait for the drones")
+	var crowd := false
 	for i in range(200):
 		rm.cargo.step(0.1)
+		crowd = crowd or rm.cargo.drones.filter(func(d): return bool(d.ramp)).size() > 1
+	ok(not crowd, "one drone at a time works the ramp")
 	ok(not rm.cargo.busy() and rm.cargo.crates.all(func(c): return bool(c.shown)), "the drones carry them into place")
 	rm.player.p = away
 	for st in rm.stations:

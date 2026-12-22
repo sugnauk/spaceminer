@@ -293,6 +293,9 @@ func ping() -> int:
 	if g.get("finds") != null:
 		g.finds.on_ping(wi, me)
 	var msg := "Scanner ping: nothing new in range"
+	var fields: int = g.junk.chart(wi, me, reach)
+	if fields > 0:
+		g.notify("%d debris field%s charted: satellites and wreckage to salvage" % [fields, "" if fields == 1 else "s"], g.junk.COL)
 	if n > 0:
 		msg = "Scanner ping: %d new contact%s%s" % [n, "" if n == 1 else "s", ". Ping closer to pin them down" if locks < n else ""]
 	elif locks > 0:

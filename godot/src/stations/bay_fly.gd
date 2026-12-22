@@ -38,6 +38,7 @@ const Style := preload("res://src/ui/ui_style.gd")
 const HudKit := preload("res://src/ui/hud_kit.gd")
 const Refit := preload("res://src/core/refit.gd")
 const HullFit := preload("res://src/art/hull_fit.gd")
+const Gear := preload("res://src/art/landing_gear.gd")
 
 const IN_START := 16.0          # tiles beyond the door where the run in starts
 const IN_SPEED := 95.0          # wu/s toward the door
@@ -50,6 +51,7 @@ const TURN := 1.3               # rad/s turning round over the deck
 const LIFT_T := 1.2
 const SETTLE_T := 1.1
 const OUT_T := 1.8
+const GEAR_T := 1.5             # the landing gear folding out or away
 const NOSE_IN := PI * 0.5       # nose south, into the hangar
 const NOSE_OUT := -PI * 0.5     # nose north, out of the door (parked)
 
@@ -87,7 +89,13 @@ var crossed := false            # the shield has been crossed
 var shake := 0.0
 var flash := 0.0
 var scrape_t := 0.0
-var sparks: Array = []          # [world pos, height, vel, life]
+var gear := 0.0                 # landing gear: 0 folded .. 1 down
+var clamp_k := 0.0              # deck clamps: 0 open .. 1 shut on the feet
+var hover := 0.0                # hover thrusters 0..1
+var thrust := 0.0               # main engines 0..1.5
+var touched := false            # the feet are on the deck
+var puff_t := 0.0
+var wash_t := 0.0
 var back                        # Voxel layer for the hull beyond the door
 var comms
 var say_t := 0.0
@@ -230,15 +238,10 @@ func step(dt: float):
 		say_t -= dt
 		if say_t <= 0.0 and comms != null:
 			comms.visible = false
+	_step_fx(dt)
 	flash = move_toward(flash, 0.0, dt / 0.6)
 	shake = move_toward(shake, 0.0, dt * 2.0)
 	scrape_t = maxf(0.0, scrape_t - dt)
-	for s in sparks:
-		s[0] += Vector2(s[2].x, 0.0) * dt
-		s[1] += s[2].y * dt
-		s[2].y -= 300.0 * dt
-		s[3] -= dt
-	sparks = sparks.filter(func(s): return s[3] > 0.0)
 	match stage:
 		"approach": _step_approach(dt)
 		"veil": _step_veil(dt)
@@ -296,8 +299,52 @@ func _scrape(at: Vector2):
 	if scrape_t <= 0.0:
 		scrape_t = 0.25
 		_play("tick")
-	for i in range(3):
-		sparks.append([at, z, Vector2(rng.randf_range(-90, 90), rng.randf_range(40, 140)), 0.5])
+	room.port.sparks(at, z + 8.0 * cs, 8)
+
+## Gear, thrusters and the gas they push about, from what the ship is doing.
+func _step_fx(dt: float):
+	var sc: float = room.fit_scale(model)
+	var down: bool = stage in ["pad", "settle", "lift"] or (stage == "veil" and mode == "in" and crossed)
+	var was := gear
+	gear = move_toward(gear, 1.0 if down else 0.0, dt / GEAR_T)
+	if (was <= 0.0 and gear > 0.0) or (was >= 1.0 and gear < 1.0):
+		_play("clamp", -6.0)
+	clamp_k = move_toward(clamp_k, 1.0 if stage == "settle" and st_t > 0.15 else 0.0, dt / 0.5)
+	hover = move_toward(hover, 1.0 if stage in ["pad", "lift", "line"] else 0.0, dt / (0.5 if stage != "settle" else 0.7))
+	var want := {"approach": 0.45, "veil": 0.5 if mode == "in" else 1.1, "line": 0.55, "out": 1.4}.get(stage, 0.0) as float
+	if holding and stage in ["approach", "line"]:
+		want = 0.1
+	thrust = move_toward(thrust, want, dt * 1.6)
+	# attitude jets: gas leaves the side away from where you are pushing
+	puff_t -= dt
+	var dir := _stick()
+	var push := dir if dir.length() > 0.1 else (Vector2(clampf((c.x - p.x) / 20.0, -1.0, 1.0), 0.0) if auto and absf(p.x - c.x) > 4.0 else Vector2.ZERO)
+	var turning: bool = stage == "pad" and absf(angle_difference(yaw, NOSE_OUT)) > 0.06
+	if puff_t <= 0.0 and dt > 0.0 and (push.length() > 0.2 or turning) and stage in ["approach", "line", "pad", "lift"]:
+		puff_t = 0.16
+		var i := 0
+		for l in Gear.stand(room.vox, model, p, yaw, sc):
+			var out := Vector2.from_angle(float(l[1]))
+			var fore: bool = i >= 0 and (l[3] - p).dot(Vector2.from_angle(yaw)) > 0.0
+			var spin: bool = turning and (out.dot(Vector2.from_angle(yaw).orthogonal()) > 0.0) == (not fore)
+			if out.dot(-push) > 0.45 or spin:
+				room.port.vent(l[3], z + 9.0 * sc, float(l[1]), 0.75 * cs, 0.45)
+			i += 1
+	# the hover jets roll vapour out over the deck; the feet land in a ring of it
+	wash_t -= dt
+	if hover > 0.5 and wash_t <= 0.0 and dt > 0.0 and outside_k() <= 0.0:
+		wash_t = 0.55
+		room.port.wash(p, 0.0, hl * 1.5, 1.3, 0.55)
+	var touch: bool = z - PARK_Z * cs <= Gear.sink(room.vox, model, sc) + 0.01
+	if stage == "pad" and touch and not touched and over_pad():
+		shake = maxf(shake, 0.3)
+		_play("clamp")
+		room.port.wash(c, 0.0, hl * 1.7, 1.6, 0.4)
+	if stage == "settle" and touched and st_t < dt * 1.5:
+		# weight on: the struts breathe out
+		for l in Gear.stand(room.vox, model, c, yaw, sc):
+			room.port.vent(l[2], 7.0 * cs, float(l[1]) + 0.9, 0.6 * cs, 0.8)
+	touched = touch
 
 func _step_approach(dt: float):
 	_steer_across(dt, "Bay 0%d, we'll guide you in.")
@@ -337,7 +384,7 @@ func _cross():
 	flash = 0.7
 	shake = maxf(shake, 0.45)
 	if room.bay < room.doors.size():
-		room.doors[room.bay].pulse()
+		room.doors[room.bay].pulse(0.5 + (p.x - c.x) / (2.0 * door_hw))
 	_play("hangar_seal")
 
 ## Over the deck: turn round, steer over the pad and set down.
@@ -373,7 +420,8 @@ func _step_pad(dt: float):
 		vy = -vy * 0.3
 		_scrape(Vector2(p.x, p.y + (e.y if p.y > c.y else -e.y)))
 	var over := over_pad()
-	z = move_toward(z, PARK_Z * cs if over else FLY_Z * cs, dt * (FLY_Z * cs / 1.4) * (1.0 if over else 0.8))
+	# gently once the feet are down: the hull sinks onto its struts
+	z = move_toward(z, PARK_Z * cs if over else FLY_Z * cs, dt * (FLY_Z * cs / 1.4) * ((0.6 if touched else 1.0) if over else 0.8))
 	holding = not over
 	if over and z <= PARK_Z * cs + 0.01:
 		_start("settle")
@@ -426,9 +474,13 @@ func _put(v, order: float):
 	v.put(model, p, yaw, room.fit_scale(model), v.engines(paint, v.ENGINES_RUN), z, order)
 	if g != null and g.get("S") != null and not g.S.is_empty() and model == "vx_ship_" + str(g.db.hull(int(g.S.hull_id)).key):
 		HullFit.draw_on(v, g.S, g.db.hull(int(g.S.hull_id)), model, p, yaw, room.fit_scale(model), z, order, paint, [], [], 0.0, room.t)
-	var th := 1.0 if stage in ["approach", "veil", "line", "out"] else 0.6
-	var tail := p - Vector2.from_angle(yaw) * hl
-	v.add_light(tail, z + 10.0 * cs, 120.0 * cs, Color(1.0, 0.55, 0.25), 1.4 * th)
+	var sc: float = room.fit_scale(model)
+	var up := z - PARK_Z * cs
+	Gear.draw(v, model, p, yaw, sc, gear, up, 0.0, order, paint)
+	Gear.jets(v, model, p, yaw, sc, up, 0.0, order, hover, clock)
+	Gear.burn(v, model, p, yaw, sc, z, order, thrust, clock)
+	if stage in ["pad", "settle"]:
+		Gear.clamps(v, model, c, NOSE_OUT, sc, clamp_k, 0.0, c.y + hl, room.tint(room.SLOT))
 	v.add_light(p, z + 30.0 * cs, 90.0 * cs, Color(0.6, 0.8, 1.0), 0.5)
 
 ## In the room's voxel layer: the hull once any of it is inside the door.
@@ -478,9 +530,6 @@ func _draw():
 		return
 	var vs := size
 	var s: float = g.ui.ui_scale
-	for sp in sparks:
-		var q: Vector2 = room.to_screen(sp[0], sp[1])
-		draw_line(q, q - Vector2(sp[2].x, -sp[2].y) * 0.03 * room.world.scale.x, Color(1.0, 0.75, 0.3, clampf(float(sp[3]) / 0.5, 0.0, 1.0)), 2.0)
 	if flash > 0.0:
 		draw_rect(Rect2(Vector2.ZERO, vs), Color(0.55, 0.9, 1.0, smoothstep(0.0, 1.0, flash) * 0.55))
 	if stage == "out":
@@ -592,6 +641,10 @@ func dev_stage(s: String, t := 0.0, hold := false):
 			z = FLY_Z * cs + t * 20.0 * cs
 		_:
 			_start(s)
+	gear = 1.0 if s in ["pad", "settle", "lift"] else 0.0
+	hover = 1.0 if s in ["pad", "lift", "line"] else 0.0
+	thrust = {"approach": 0.45, "veil": 0.8, "line": 0.55, "out": 1.4}.get(s, 0.0)
+	clamp_k = 1.0 if s == "settle" else 0.0
 	freeze = hold
 	flash = 0.0
 	if comms != null:

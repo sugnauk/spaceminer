@@ -89,11 +89,13 @@ var pilot
 var dogfight              # shots, attack runs, lead marker (src/flight/dogfight.gd)
 var cfx                   # space combat hit feedback (src/flight/combat_fx.gd)
 var blasts               # Blasts: 3D explosions and broken ships (src/art/blasts.gd)
+var ffx                  # FindsFx: models of the things found in open space (src/art/finds_fx.gd)
 var strikes              # Strikes: weapon, mining and salvage effects as 3D models (src/art/strikes.gd)
 var sguns                 # ship gun types per hardpoint (src/flight/ship_guns.gd)
 var tactics               # enemy wing tactics, running, aces (src/flight/tactics.gd)
 var abilities             # ship special abilities on keys 1-3 (src/flight/abilities.gd)
 var ults                  # war charge and ultimates (src/flight/ultimates.gd)
+var abfx                  # how all of those look, as voxels (src/flight/ability_fx.gd)
 var foeab                 # enemy ship abilities, aces and bosses (src/flight/foe_abilities.gd)
 var law
 var smuggling                  # galaxy 6.5: customs hail, contacts, run pay (careers/smuggling.gd)
@@ -114,6 +116,7 @@ var contraband
 var merchant
 var plots
 var salvage
+var junk                    # satellites and orbital debris to salvage (src/careers/orbit_junk.gd)
 var explore
 var merc
 var haul                    # v0.38 loader drones and loose cargo in space
@@ -350,6 +353,7 @@ func _ready():
 	dogfight = preload("res://src/flight/dogfight.gd").new(self)
 	cfx = preload("res://src/flight/combat_fx.gd").new(self)
 	blasts = preload("res://src/art/blasts.gd").new(self)
+	ffx = preload("res://src/art/finds_fx.gd").new(self)
 	strikes = preload("res://src/art/strikes.gd").new(self)
 	sguns = preload("res://src/flight/ship_guns.gd").new(self)
 	stores.register(sguns)
@@ -360,6 +364,7 @@ func _ready():
 	foeab = preload("res://src/flight/foe_abilities.gd").new(self)
 	ults = preload("res://src/flight/ultimates.gd").new(self)
 	ults.connect_bus()
+	abfx = preload("res://src/flight/ability_fx.gd").new(self)
 	law = Law.new(self)
 	stores.register(law)
 	law.connect_bus()
@@ -404,6 +409,8 @@ func _ready():
 	stores.register(plots)
 	salvage = Salvage.new(self)
 	stores.register(salvage)
+	junk = preload("res://src/careers/orbit_junk.gd").new(self)
+	stores.register(junk)
 	explore = Explore.new(self)
 	stores.register(explore)
 	merc = Merc.new(self)
