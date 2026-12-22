@@ -69,6 +69,7 @@ const GROUPS := {
 	"rework": "res://src/tests/tests_rework.gd",
 	"diplomacy": "res://src/tests/tests_diplomacy.gd",
 	"suits": "res://src/tests/tests_suits.gd",
+	"boosts": "res://src/tests/tests_boosts.gd",
 	"raids": "res://src/tests/tests_raids.gd",
 	"planets": "res://src/tests/tests_planets.gd",
 	"outposts": "res://src/tests/tests_outposts.gd",
@@ -2042,7 +2043,7 @@ func test_showroom(room):
 	ok(mag_d.all(func(d): return str(d.base) == "ammo") and mag_d.size() == mini(3, g.loadout.carried_keys().size()), "the ammo wall sells magazines for the guns you carry (%d)" % mag_d.size())
 	test_mags()
 	# shops stage 4a: the rest of the outfitters floor
-	var want := {"barber": ["chair"], "helmets": ["bust"], "threads": ["garments", "dummy"], "pharmacy": ["cabinet", "crate"], "noodles": ["deli"], "bar": ["deli"], "rations": ["deli"]}
+	var want := {"barber": ["chair"], "helmets": ["bust"], "threads": ["garments", "dummy"], "pharmacy": ["cabinet"], "noodles": ["deli"], "bar": ["deli"], "food2": ["bench"], "rations": ["bench"]}
 	var laid := true
 	for zid in want:
 		var zz: int = I.zone_index(zid)
@@ -2050,7 +2051,7 @@ func test_showroom(room):
 		if ds.is_empty() or not ds.all(func(d): return want[zid].has(str(d.base))):
 			laid = false
 			print("  showroom %s: %s" % [zid, str(ds.map(func(d): return str(d.base)))])
-	ok(laid, "the barber has chairs, clothes hang on racks and mannequins, helmets on busts, health shots in a cabinet, grenades in a crate and all food at one counter")
+	ok(laid, "the barber has chairs, clothes hang on racks and mannequins, helmets on busts, health shots in a cabinet, stims and grenades on stands and all food at one counter")
 	# shops stages 4c and 4d: the Shipworks floor and the concourse, real parts on benches and stands
 	var SR = preload("res://src/stations/showroom.gd")
 	var ship_d: Array = []

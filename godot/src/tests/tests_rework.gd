@@ -4147,7 +4147,7 @@ func test_station_floors():
 	var ids: Array = []
 	for f in room.FLOORS:
 		ids.append(str(f.id))
-	ok(ids == ["lobby", "food", "gear", "ship"], "four floors: concourse, food court, outfitters, shipworks")
+	ok(ids == ["lobby", "food", "gear", "ship"], "four floors: concourse, consumables, outfitters, shipworks")
 	ok(room.fl == 0 and room.player.p.distance_to(room.lift_front(room.hangar_lift())) < 1.0, "you arrive on the concourse at the hangar lift")
 	var linked := true
 	for f in range(room.FLOORS.size()):
@@ -4166,7 +4166,7 @@ func test_station_floors():
 			inside = false
 		where[str(I.ZONES[z].id)] = str(room.FLOORS[f].id)
 	ok(inside, "every shop sits inside its floor")
-	ok(where.noodles == "food" and where.grill == "food" and where.cafe == "food" and where.bar == "food" and where.rations == "food", "cafes, noodle bars, ready food and the bar are on the food floor")
+	ok(where.noodles == "food" and where.grill == "food" and where.cafe == "food" and where.bar == "food" and where.rations == "food", "food, stims and field supplies share a floor")
 	ok(where.armour == "gear" and where.threads == "gear" and where.helmets == "gear" and where.guns == "gear" and where.pharmacy == "gear", "clothes, armour, helmets, guns and health shots share a floor")
 	ok(where.outfit == "ship" and where.gear == "ship" and where.fleet == "ship" and where.modules == "ship" and where.haulers == "ship" and where.bots == "ship", "upgrades, mining gear, drones, base kits, haulers and BOLT & BEEP are on the shipworks floor")
 	ok(where.contracts == "lobby", "the contract hub is on the concourse")
@@ -4174,9 +4174,9 @@ func test_station_floors():
 	for z in range(I.ZONES.size()):
 		if where[str(I.ZONES[z].id)] == "food":
 			for it in room.items.stock(str(I.ZONES[z].id)):
-				if str(it.kind) != "food":
+				if not str(it.kind) in ["food", "boost", "grenade"]:
 					food_only = false
-	ok(food_only, "food floor shops sell food")
+	ok(food_only, "that floor sells only things you use up")
 	var board := false
 	for d in room.displays:
 		if int(d.fl) == 0 and str(d.item.kind) == "missions" and str(d.base) == "none":
@@ -4271,12 +4271,12 @@ func test_crowds():
 	for n in cr.floors[1]:
 		if str(n.state) == "act":
 			busy += 1
-	ok(busy >= cr.floors[1].size() / 3, "the food court starts busy (%d of %d at a table, counter or display)" % [busy, cr.floors[1].size()])
+	ok(busy >= cr.floors[1].size() / 3, "the consumables floor starts busy (%d of %d at a table, counter or display)" % [busy, cr.floors[1].size()])
 	var looks := {}
 	for n in cr.floors[1]:
 		looks[str(n.look)] = true
 	ok(looks.size() >= cr.floors[1].size() * 0.7, "people look different from one another")
-	# simulate the food court for a minute
+	# simulate the consumables floor for a minute
 	room.ride(1)
 	var before0: Array = []
 	for n in cr.floors[0]:

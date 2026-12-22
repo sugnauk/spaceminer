@@ -120,6 +120,9 @@ const DEFS := [
 	["roll", "Dodge roll", "Combat on foot", "combat", [KEY_SPACE], [JOY_BUTTON_B], {}],
 	["medpen", "Health shot", "Combat on foot", "combat", [KEY_C], [JOY_BUTTON_LEFT_SHOULDER], {}],
 	["grenade", "Throw grenade (at the cursor)", "Combat on foot", "combat", [KEY_Q], [JOY_BUTTON_RIGHT_SHOULDER], {}],
+	["nade_next", "Change grenade (frag, shock, smoke)", "Combat on foot", "combat", [KEY_Y], [], {"pad": "quick"}],
+	["stim", "Take a combat stim", "Combat on foot", "combat", [KEY_N], [], {"pad": "quick"}],
+	["shield_cell", "Use a shield cell", "Combat on foot", "combat", [KEY_U], [], {"pad": "quick"}],
 	["melee", "Melee strike", "Combat on foot", "combat", [KEY_V], [JOY_BUTTON_RIGHT_STICK], {}],
 	["sprint", "Sprint (hold; spends stamina. Pad: push the stick all the way)", "Combat on foot", "combat", [KEY_SHIFT], [], {"pad": "stick"}],
 	["eat", "Eat from your food pouch (refills stamina)", "Combat on foot", "combat", [KEY_H], [], {"pad": "quick"}],
@@ -1010,6 +1013,13 @@ func quick_entries() -> Array:
 	var mn = g.scenes.mode_node if g.scenes != null and g.scenes.in_mode() else null
 	if mn != null and is_instance_valid(mn) and mn.has_method("eat_food"):
 		out.append(["Eat from your food pouch", func(): mn.eat_food(), "eat", "flight", false])
+		var bo = g.boosts
+		if bo.ready_stim() != "":
+			out.append(["Take a stim: " + str(bo.ITEMS[bo.ready_stim()].name), func(): mn.stim(), "stim", "flight", false])
+		if bo.count("cell") > 0:
+			out.append(["Use a shield cell", func(): mn.shield_cell(), "shield_cell", "flight", false])
+		if bo.count("shock") + bo.count("smoke") > 0:
+			out.append(["Grenade: " + bo.nade_name(bo.nade()), func(): mn.nade_next(), "nade_next", "ship", true])
 	var node = g.exchange.node if g.exchange != null else null
 	if node != null and node.get("decor_ui") != null and node.decor_ui.can_decorate() and not node.decor_ui.active:
 		out.append(["Decorate your ship", func(): node.decor_ui.enter(), "", "flight", false])

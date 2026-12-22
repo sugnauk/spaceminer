@@ -1323,7 +1323,7 @@ func wild_hit(p: Vector2, q: Vector2) -> bool:
 	return fauna.hunt != null and not fauna.hunt.on_line(p, q).is_empty()
 
 func wild_melee() -> bool:
-	return fauna.hunt != null and fauna.hunt.swing(float(MELEE.r), float(MELEE.arc), float(MELEE.dmg) * (1.0 + g.personal.food_buff("dmg")))
+	return fauna.hunt != null and fauna.hunt.swing(float(MELEE.r), float(MELEE.arc), float(MELEE.dmg) * g.personal.dmg_mult())
 
 func wild_blast(p: Vector2, r: float, dmg: float):
 	if fauna.hunt != null:
@@ -1942,7 +1942,7 @@ func draw_room(v):
 			draw_enemy(v, e)
 	for nd in nades:
 		if visible_at(nd.p, 20.0):
-			v.put("vx_foot_grenade", nd.p, float(nd.t) * 9.0, 1.0, Color(0, 0, 0, 1), ground_lift(nd.p) + nade_z(nd), nd.p.y + 0.2)
+			v.put(Boosts.model(str(nd.kind)), nd.p, float(nd.t) * 9.0, 1.0, Color(0, 0, 0, 1), ground_lift(nd.p) + nade_z(nd), nd.p.y + 0.2)
 	for b in blasts:
 		v.add_light(b.p, ground_lift(b.p) + 16.0, float(b.r) * 2.2, Color(1.0, 0.65, 0.3), float(b.t) * 3.0)
 	draw_booms(v)

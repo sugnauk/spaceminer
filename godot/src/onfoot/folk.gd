@@ -37,7 +37,7 @@ const TURN_MAX := 1.0              # how far a head turns on its shoulders
 
 ## Shopkeepers by shop (shop_items.gd ZONES id); anyone else is a vendor.
 const KEEPERS := {"contracts": "clerk", "hidden": "coat", "yard": "clerk", "law": "officer", "cafe": "barkeep", "noodles": "chef", "grill": "chef", "bar": "barkeep",
-	"food2": "chef", "barber": "barkeep", "threads": "clerk", "helmets": "armourer", "armour": "armourer", "guns": "armourer", "pharmacy": "medic",
+	"food2": "medic", "rations": "armourer", "barber": "barkeep", "threads": "clerk", "helmets": "armourer", "armour": "armourer", "guns": "armourer", "pharmacy": "medic",
 	"outfit": "engineer", "outfit2": "engineer", "gear": "engineer", "systems": "engineer", "ordnance": "armourer", "haulers": "clerk", "paint": "engineer"}
 
 static func make(job: String, seed_: int, cloth := -1) -> Dictionary:

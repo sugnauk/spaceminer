@@ -9,9 +9,11 @@ const GUNS := {
 	"rust": ["machpistol", "revolver", "shotgun", "lmg", "launcher"],
 	"vharr": ["pistol", "smg", "dmr", "launcher"]}
 const DISH := {"concord": "orbit_tea", "rust": "scrap_stew", "vharr": "hive_jelly"}
-const FOOD := ["cafe", "noodles", "grill", "bar", "food2", "rations"]
+## The one food place on its decks that cooks it.
+const MESS := {"concord": "cafe", "rust": "noodles", "vharr": "grill"}
 
 var fleet := "concord"
+var open: Array = []             # the shops on this deck (mother_deck.gd)
 
 func stock(zone: String) -> Array:
 	var out: Array = super(zone)
@@ -19,14 +21,17 @@ func stock(zone: String) -> Array:
 		var mags: Array = out.filter(func(i): return str(i.kind) == "mag")
 		out = GUNS[fleet].map(func(k): return {"kind": "gun", "key": k})
 		return out + mags
+	if zone == "pharmacy" and not open.has("rations"):
+		out.append({"kind": "grenade", "key": "grenade"})     # no field supplies shop on this deck
 	if zone == "armour":
 		var own := {"kind": "suitset", "key": str(WarRanks.ARMOUR[fleet])}
 		out = out.filter(func(i): return i != own)
 		out.insert(mini(1, out.size()), own)
 		return out.slice(0, 6)
-	if FOOD.has(zone):
+	if MENU.has(zone):
 		out = out.filter(func(i): return not (g.personal.FOODS[str(i.key)] as Dictionary).get("local", false))
-		out.push_front({"kind": "food", "key": DISH[fleet]})
+		if zone == MESS[fleet]:
+			out.push_front({"kind": "food", "key": DISH[fleet]})
 		return out.slice(0, 4)
 	return out
 

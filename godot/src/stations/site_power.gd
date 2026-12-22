@@ -340,7 +340,7 @@ static func turret(s, e: Dictionary, dt: float):
 			cands.append({"p": a.p, "ally": a})
 	for c in cands:
 		var d: float = e.p.distance_to(c.p)
-		if d < bd and s.los(e.p, c.p):
+		if d < bd and s.los(e.p, c.p) and not s.smoked(e.p, c.p):
 			bd = d
 			best = c
 	if best.is_empty():

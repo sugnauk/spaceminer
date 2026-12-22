@@ -26,7 +26,7 @@ const WALL := Vector2(6.0, 116.0)
 ## What each trade's floor, trench and rail look like.
 const TRADE := {
 	"barber": "timber", "threads": "timber", "bar": "timber", "cafe": "timber",
-	"noodles": "tile", "grill": "tile", "food2": "tile", "rations": "tile", "pharmacy": "tile",
+	"noodles": "tile", "grill": "tile", "food2": "tile", "rations": "steel", "pharmacy": "tile",
 	"guns": "steel", "armour": "steel", "helmets": "steel", "ordnance": "steel",
 	"decor": "stone", "contracts": "office", "hidden": "office", "law": "office", "yard": "office", "modules": "office", "haulers": "office"}
 ## Stage depth in world units from the back wall, where the fittings need

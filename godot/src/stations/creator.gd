@@ -5,7 +5,8 @@ extends "res://src/stations/char_panels.gd".Base
 ## the tab it opens on depend on where you are (MODES):
 ##   barber   the chair at the barber's: sells hair
 ##   threads  a rack at the clothes shop: sells clothes, trousers and hats
-##   armour   the armour shop's and helmet shop's catalogue: sells suits
+##   armour   the armour shop's catalogue: sells suits (but no loose helmets)
+##   helmets  the helmet shop's: sells only helmets
 ##   mirror   the wardrobe mirror at home: what you own
 ## Armour leads: it is the first tab everywhere, as whole sets, then piece
 ## by piece. Faces, beards, marks and colours are free anywhere. Something
@@ -24,7 +25,8 @@ const Suits := preload("res://src/onfoot/suits.gd")
 const MODES := {
 	"barber": {"title": "FADE & FLUX", "sub": "Sit back. Change as much as you like.", "tab": "hair", "col": "#d03a8a", "sells": ["hair"]},
 	"threads": {"title": "NEBULA THREADS", "sub": "Try anything on before you buy it.", "tab": "clothes", "col": "#d03a8a", "sells": ["clothes"]},
-	"armour": {"title": "SUIT CATALOGUE", "sub": "Whole sets or piece by piece. Your core decides the pack you can carry.", "tab": "armour", "col": "#c8303a", "sells": ["armour"]},
+	"armour": {"title": "SUIT CATALOGUE", "sub": "Whole sets, cores, legs and packs. Your core decides the pack you can carry. The helmet shop sells helmets.", "tab": "armour", "col": "#c8303a", "sells": ["armour"]},
+	"helmets": {"title": "HELMET CATALOGUE", "sub": "Every helmet we stock. Cores, legs, packs and whole sets are at the armour shop.", "tab": "armour", "col": "#c8303a", "sells": ["helmets"]},
 	"mirror": {"title": "WARDROBE", "sub": "Everything you own. Shops sell more.", "tab": "armour", "col": "#d03a8a", "sells": []},
 }
 const TABS := [["armour", "Armour"], ["clothes", "Clothes"], ["hair", "Hair"], ["face", "Face"], ["detail", "Details"], ["colours", "Colours"], ["saved", "Saved"]]
@@ -188,7 +190,7 @@ func options(sc: String) -> Array:
 		return out
 	var clothes := sc.begins_with("clothes:")
 	var slot := sc.trim_prefix("clothes:")
-	var kind := "hair" if slot == "hair" else ("clothes" if clothes else "armour")
+	var kind := "hair" if slot == "hair" else ("clothes" if clothes else ("helmets" if slot == "helmet" else "armour"))
 	var cat: Dictionary = p.catalogue(slot)
 	for k in cat:
 		if k != "" and slot != "hair" and p.is_clothes(slot, k) != clothes:
