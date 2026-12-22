@@ -4236,6 +4236,11 @@ func test_home_base():
 	ok(room.can_launch() and room.ship != null and bool(room.player.seated) and room.player.p.distance_to(room.ship.seat_p) < 1.0, "you land at the helm, aboard")
 	ok(not bool(room.flown_bay().below) and bool(room.flown_bay().deck) and is_equal_approx(float(room.flown_bay().ang), -PI * 0.5), "the ship you fly stands nose north in its gallery bay, as its deck")
 	ok(room.bays.all(func(b): return is_equal_approx(float(b.ang), -PI * 0.5)), "every gallery ship stands nose north")
+	# v0.225 raised floors and trenches
+	var dk = room.depth
+	var isle: Rect2 = dk.isles[0]
+	ok(is_equal_approx(dk.rise(dk.dais), dk.ISLE_Z) and is_equal_approx(room.floor_z(isle.get_center()), dk.ISLE_Z) and is_zero_approx(dk.rise(isle.position - Vector2(40, 40))), "the command dais and the rooms' terraces stand a step up")
+	ok(dk.isles.all(func(r): return not room.room_at((r as Rect2).get_center()).is_empty()), "every terrace is inside a room (%d)" % dk.isles.size())
 	room.interact()
 	ok(not bool(room.player.seated) and room.ship.floor_z(room.player.p) > 0.0, "up out of the pilot seat, on the deck")
 	room.player.p = room.ship.seat_p + Vector2(0, 12)
