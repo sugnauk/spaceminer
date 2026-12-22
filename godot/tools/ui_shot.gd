@@ -5,7 +5,7 @@ extends SceneTree
 ## A page is any ui.open() id (inventory, c_all, galaxy, settings ...),
 ## "hud" (flying, no window), "hud_fight" (weapons free, toasts piled up), or "set:<page>" for a settings page
 ## (audio, display, access, controls, game), "loot" for a searched body
-## (the loot panel). "<page>@<px>" scrolls the window down first.
+## (the loot panel), "fac:<page>" for a Factions page (rep, standing, trade, tech). "<page>@<px>" scrolls the window down first.
 ## Saves out_dir/<page>.png.
 
 var game: Node
@@ -89,6 +89,9 @@ func _process(_dt: float) -> bool:
 		pg = pg.get_slice("@", 0)
 	if pg == "hud":
 		pass
+	elif pg.begins_with("fac:"):
+		ui.dip_page(pg.trim_prefix("fac:"))
+		ui.open("factions")
 	elif pg == "market":
 		# a few ores found, so the price cards show
 		for i in range(6):

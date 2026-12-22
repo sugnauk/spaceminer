@@ -4,6 +4,7 @@ extends RefCounted
 
 const UI := preload("res://src/ui/ui.gd")
 const Style := preload("res://src/ui/ui_style.gd")
+const Page := preload("res://src/ui/page_kit.gd")
 
 var ui: UI
 var g
@@ -131,7 +132,7 @@ func build_goals():
 func check_btn(text: String, on: bool, cb: Callable) -> Button:
 	var b := Button.new()
 	b.text = ("[x] " if on else "[ ] ") + text
-	b.add_theme_font_size_override("font_size", 8)
+	b.add_theme_font_size_override("font_size", ui.fs(8))
 	b.focus_mode = Control.FOCUS_NONE
 	b.pressed.connect(func():
 		cb.call(not on)
@@ -155,27 +156,26 @@ func build_plans():
 	ui.add_live(top, func(): return "%d of %d factory blueprints and retrofits owned" % [pl.owned_count(), g.db.data.PLANS.size()])
 	top.text = "…"
 	ui.body.add_child(top)
-	ui.body.add_child(ui.wrap_lbl("Factory blueprints and retrofits are bought at shop counters. Every station stocks the basics, capitals and your home system carry the broad range, and specialist lines are sold only in their makers' space (Rustbanner, Concord, Free Port and Vharr systems). A few come only from unique blueprints found in rare asteroid cores.", 8, ui.C_DIM, 760))
+	ui.body.add_child(ui.wrap_lbl("Bought at shop counters: every station stocks the basics, specialist lines are sold in their makers' space.", 8, ui.C_DIM, 760))
 	for kk in PLAN_KINDS:
 		ui.body.add_child(ui.header(str(kk[1])))
-		var grid := GridContainer.new()
-		grid.columns = 2
+		var grid := Page.grid(ui, 340.0, 3)
 		for p in g.db.data.PLANS:
 			if str(p.kind) != str(kk[0]):
 				continue
 			var key := str(p.key)
 			var owned: bool = pl.has(key)
-			var where := ("Unique blueprint, found in rare cores" if p.has("unique") else "%s, %s" % [ZONE_SHOP.get(str(p.get("zone", "")), "shops"), pl.where_text(str(p.get("sold", "")))])
-			var info := ui.vbox([ui.lbl(("✓ " if owned else "") + str(p.name), 8, ui.C_GOOD if owned else ui.C_TEXT), ui.wrap_lbl(str(p.desc) + "  " + where + ".", 8, ui.C_DIM, 420)])
-			info.custom_minimum_size.x = 440
-			grid.add_child(info)
-			if owned:
-				grid.add_child(ui.lbl("OWNED", 8, ui.C_GOOD))
-			elif p.has("unique"):
-				grid.add_child(ui.lbl("FIND IT", 8, ui.C_GOLD))
-			else:
+			var d := {"icon": "industry" if str(p.kind) == "schematic" else "research", "title": str(p.name), "sub": str(p.desc),
+				"col": ui.C_GOOD if owned else ui.C_CYAN, "tag": "OWNED" if owned else ("" if p.has("unique") else g.fmt(pl.price(key)) + " CR"), "tag_col": ui.C_GOOD if owned else ui.C_GOLD}
+			if p.has("unique"):
+				d.chips = [] if owned else [["Found in rare cores", ui.C_GOLD]]
+			elif not owned:
+				d.chips = [["%s, %s" % [ZONE_SHOP.get(str(p.get("zone", "")), "shops"), pl.where_text(str(p.get("sold", "")))], ui.C_DIM]]
 				var lk: String = pl.lock(key)
-				grid.add_child(ui.btn("Buy  %s CR" % g.fmt(pl.price(key)), func(): pl.buy(key), lk != "", lk if lk != "" else "Buy it here.", 8))
+				if lk == "":
+					d.acts = [ui.btn("Buy", func(): pl.buy(key), false, "Buy it here.", 8)]
+				d.tip = lk
+			grid.add_child(Page.card(ui, Page.cell_w(grid), d))
 		ui.body.add_child(grid)
 	ui.body.add_child(ui.header("Unique blueprints"))
 	for u in g.db.data.UNIQUE:

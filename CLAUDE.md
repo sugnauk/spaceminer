@@ -32,7 +32,7 @@ Modules are `RefCounted` classes built with `.new(g)` and reached as `g.<name>`.
 | `factions/` | factions, reputation, war_ranks → `wranks`, orgs, influence, diplomacy, ftech, colonies, endgame, faction_style | core, diplomacy |
 | `puzzles/` | beam (Beam Relay rules, solver replay), beam_chambers (graded chambers); scene side in `stations/site_beam` | puzzles |
 | `progression/` | plans, goals, progress, feats, codex, guided_start → `guided` | core, goals, rework |
-| `ui/` | ui (theme, window frame), hud, hud_kit, ui_kit, ui_style, slot_grid, crate_grid (cargo crates), inv_screen + inv_doll (inventory and loot screen), routes (Wristlink apps), hub_apps, `win_*` windows, app_contracts, mission_marks → `marks`, reward_layer, minimap, touch, front_menu, loading_screen, kiosk, visor, suit_hud | ui, rework, marks; also `godot/tools/ui_sweep.gd` |
+| `ui/` | ui (theme, window frame), hud, hud_kit, ui_kit, page_kit (picture cards, stat tiles and portraits for Wristlink pages), ui_style, slot_grid, crate_grid (cargo crates), inv_screen + inv_doll (inventory and loot screen), routes (Wristlink apps), hub_apps, `win_*` windows, app_contracts, mission_marks → `marks`, reward_layer, minimap, touch, front_menu, loading_screen, kiosk, visor, suit_hud | ui, rework, marks; also `godot/tools/ui_sweep.gd` |
 | `art/` | voxel + voxel_world, interior_light, draw, effects, mining_fx → `mfx`, hull_fit, clutter, storage | core |
 
 ## Testing
