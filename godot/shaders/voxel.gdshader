@@ -35,6 +35,7 @@ render_mode unshaded;
 
 uniform sampler2D palette : filter_nearest;     // 256 x 2: colour; (emit/4, metal)
 uniform sampler2D tints : filter_nearest;       // 64 x 5: mineral colours; livery trim; energy colours; wardrobe (2 rows)
+uniform sampler2D cloths : filter_nearest;      // capes and coat tails, a row each (onfoot/cloth.gd)
 uniform vec3 sun_dir = vec3(-0.55, -0.6, 0.58); // toward the sun; game axes (+y down)
 uniform vec3 sun_col : source_color = vec3(1.0, 0.945, 0.84);   // #FFF1D6, shared with the planet
 uniform float sun_power = 1.35;
@@ -174,6 +175,30 @@ int vox(sampler2D tex, ivec2 c, int z, ivec2 size) {
 	return d.a > 0.5 ? int(d.r * 255.0 + 0.5) : 0;
 }
 
+// Cloth (modulate g 0.82, or 0.86 in wardrobe colours; b = its row in the
+// cloth table + 1): the voxel at (c, z) comes from wherever that piece of the
+// cape hangs now. Table: depth, side edges, split; ripple phase, ripple
+// width, the way down the screen; then for every z two texels: shift back at either edge, shift across
+// at either edge; source row, ripple height, reach to the row below.
+int cloth_vox(sampler2D tex, sampler2D tab, ivec2 c, int z, ivec2 size, int row, vec4 h0, vec4 h1) {
+	if (z < 0 || z >= int(h0.x) || abs(c.x) > 128 || abs(c.y) > 128) return 0;
+	vec4 b = texelFetch(tab, ivec2(3 + z * 2, row), 0);
+	if (b.x < 0.0) return 0;
+	vec4 a = texelFetch(tab, ivec2(2 + z * 2, row), 0);
+	float y = float(c.y) + 0.5;
+	float t = clamp((y - h0.y) / max(h0.z - h0.y, 1.0), 0.0, 1.0);
+	if (h0.w > 0.5) t = step(0.5, t);
+	float dx = mix(a.x, a.y, t) + b.y * sin(y * h1.y + h1.x - b.x * 0.35);
+	int sy = c.y - int(floor(mix(a.z, a.w, t) + 0.5));
+	int s = int(b.x);
+	int m = vox(tex, ivec2(c.x - int(floor(dx + 0.5)), sy), s, size);
+	if (m == 0 && abs(b.z) > 1.5) {              // near level: fill in down to the next row
+		m = vox(tex, ivec2(c.x - int(floor(dx + b.z * 0.4 + 0.5)), sy), s, size);
+		if (m == 0) m = vox(tex, ivec2(c.x - int(floor(dx + b.z * 0.8 + 0.5)), sy), s, size);
+	}
+	return m;
+}
+
 // is column c liquid at height z?
 bool liquid_at(sampler2D tex, ivec2 c, int z, ivec2 size, bool atlas) {
 	int m = atlas ? vox(tex, c, z, size) : int(cell(tex, c, size).g * 255.0 + 0.5);
@@ -230,7 +255,16 @@ void fragment() {
 	float zmax = max(vcol.b * 255.0, 1.0);
 	bool casting = vcol.g > 0.994 && vcol.g < 0.998;
 	bool atlas = vcol.g > 0.8;
-	bool person = atlas && vcol.g < 0.98;
+	bool cloth = atlas && vcol.g < 0.88;
+	bool person = atlas && (cloth ? vcol.g > 0.84 : vcol.g < 0.98);
+	int crow = 0;                               // cloth: its row in the table
+	vec4 c0 = vec4(0.0), c1 = vec4(0.0);
+	if (cloth) {
+		crow = int(zmax + 0.5) - 1;
+		c0 = texelFetch(cloths, ivec2(0, crow), 0);
+		c1 = texelFetch(cloths, ivec2(1, crow), 0);
+		zmax = max(c0.x, 1.0);
+	}
 	float cutz = 1e6;
 	if (vcol.a < 0.495) {
 		cutz = floor(vcol.a / 0.49 * zmax + 0.5);
@@ -274,6 +308,7 @@ void fragment() {
 	// ---- ray through the height field ---------------------------------
 	// A point at height z seen at this pixel lies on the ground at p0 + dn * z * tan.
 	vec2 dn = normalize(J * vec2(0.0, 1.0));    // texel direction of "toward the camera"
+	if (cloth) dn = c1.zw;                      // it knows: at the very corners of a turning quad the derivatives stray
 	float k = view_tan;
 	bool hit = false;
 	bool side = false;
@@ -306,19 +341,19 @@ void fragment() {
 			float tout = min(tmax.x, tmax.y);
 			float tend = min(tout, len);
 			float zout = zmax - tend / k;
-			if (atlas && ((c.x < 0 && stp.x <= 0.0) || (c.y < 0 && stp.y <= 0.0) || (c.x >= size.x && stp.x >= 0.0) || (c.y >= size.y && stp.y >= 0.0))) {
+			if (atlas && !cloth && ((c.x < 0 && stp.x <= 0.0) || (c.y < 0 && stp.y <= 0.0) || (c.x >= size.x && stp.x >= 0.0) || (c.y >= size.y && stp.y >= 0.0))) {
 				break;                          // past the model and heading away: nothing left to hit
 			} else if (atlas) {
 				// exact voxels: the ray spans heights zout..zin inside this cell
 				int z0 = int(floor(zin - 1e-4));
 				int z1 = int(floor(max(zout, 0.0)));
 				// nothing in this column, or the ray passes over it: one look, not four
-				vec4 top = cutting ? vec4(1.0) : cell(TEXTURE, c, size);
+				vec4 top = cutting || cloth ? vec4(1.0) : cell(TEXTURE, c, size);
 				bool over = top.a < 0.5 || (!cutting && float(z1) >= top.r * 255.0);
 				for (int zz = 0; zz < 4; zz++) {
 					int z = z0 - zz;
 					if (over || z < z1 || z < 0) break;
-					int m = vox(TEXTURE, c, z, size);
+					int m = cloth ? cloth_vox(TEXTURE, cloths, c, z, size, crow, c0, c1) : vox(TEXTURE, c, z, size);
 					if (melt > 0.0 && m > 0 && hash(vec2(c) + float(z) * 7.31) < melt) m = 0;
 					if (cutting) {
 						bool ih = in_hole(c);
@@ -389,7 +424,12 @@ void fragment() {
 	}
 	if (vmat > 0) {
 		mat = vmat;
-		if (hz < h - 0.5) { h = hz; ao *= 0.8; }     // a lower top, under an overhang
+		if (cloth) {
+			h = max(hz, 1.0);
+			// the folds: light on the crests, dark in the hollows
+			vec4 cb = texelFetch(cloths, ivec2(3 + clamp(int(hz - 0.01), 0, int(zmax) - 1) * 2, crow), 0);
+			ao = 0.72 - 0.26 * min(cb.y, 1.0) * sin((float(c.y) + 0.5) * c1.y + c1.x - cb.x * 0.35);
+		} else if (hz < h - 0.5) { h = hz; ao *= 0.8; }     // a lower top, under an overhang
 	} else if (side && ((mat >= 33 && mat <= 38) || (mat >= 240 && mat != 244 && !blocky && hz < h - 3.0))) {
 		// rock sides: strata from the rock tones, under any ore at the top
 		// (244 is crystal all the way down)
@@ -486,6 +526,13 @@ void fragment() {
 		// top face: crisp bevels when voxels are big on screen, smooth slope otherwise
 		float hl = hgt(TEXTURE, c + ivec2(-1, 0), size), hr = hgt(TEXTURE, c + ivec2(1, 0), size);
 		float hu = hgt(TEXTURE, c + ivec2(0, -1), size), hd = hgt(TEXTURE, c + ivec2(0, 1), size);
+		if (cloth) {
+			int zt = int(hz + 0.01) - 1;
+			hl = cloth_vox(TEXTURE, cloths, c + ivec2(-1, 0), zt, size, crow, c0, c1) > 0 ? h : h - 1.0;
+			hr = cloth_vox(TEXTURE, cloths, c + ivec2(1, 0), zt, size, crow, c0, c1) > 0 ? h : h - 1.0;
+			hu = cloth_vox(TEXTURE, cloths, c + ivec2(0, -1), zt, size, crow, c0, c1) > 0 ? h : h - 1.0;
+			hd = cloth_vox(TEXTURE, cloths, c + ivec2(0, 1), zt, size, crow, c0, c1) > 0 ? h : h - 1.0;
+		}
 		if (cutting) {
 			hl = hgt_cut(TEXTURE, c + ivec2(-1, 0), size, cutz); hr = hgt_cut(TEXTURE, c + ivec2(1, 0), size, cutz);
 			hu = hgt_cut(TEXTURE, c + ivec2(0, -1), size, cutz); hd = hgt_cut(TEXTURE, c + ivec2(0, 1), size, cutz);
@@ -504,6 +551,16 @@ void fragment() {
 		if (f.y > 1.0 - e) tilt.y += h > hd + step_min ? 1.0 : grid;
 		grad = clamp(vec2(hr - hl, hd - hu) * 0.5, vec2(-3.0), vec2(3.0));
 		n = normalize(vec3(tilt * 1.1 * bev - grad * 0.55, 1.0));
+	}
+
+	if (cloth) {
+		// lit as the sheet it is, not step by step, or a cape flying out turns
+		// to stripes: its lie from the row below, its folds from the ripple
+		vec4 cb = texelFetch(cloths, ivec2(3 + clamp(int(hz - 0.01), 0, int(zmax) - 1) * 2, crow), 0);
+		float fold = cb.y * c1.y * cos((float(c.y) + 0.5) * c1.y + c1.x - cb.x * 0.35);
+		vec3 sheet = normalize(vec3(-1.0, fold * 0.8, clamp(-cb.z, -2.0, 2.0)));
+		if (dot(sheet, vec3(dn * k, 1.0)) < 0.0) sheet = -sheet;      // the lining
+		n = normalize(mix(n, sheet, 0.82));
 	}
 
 	// albedo
@@ -588,7 +645,7 @@ void fragment() {
 	for (int i = 1; i <= 120; i++) {
 		q += lt * 0.6;
 		float rise = hz + slope * 0.6 * float(i);
-		if (casting || rise > zmax || 0.6 * float(i) > shade_reach) break;
+		if (casting || cloth || rise > zmax || 0.6 * float(i) > shade_reach) break;
 		float hq = cutting ? hgt_cut(TEXTURE, ivec2(floor(q)), size, cutz) : hgt(TEXTURE, ivec2(floor(q)), size);
 		if (hq > rise + 0.05) {
 			// a model that asks for it (voxlib "true_shade": red in its empty

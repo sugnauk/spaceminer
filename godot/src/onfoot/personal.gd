@@ -11,6 +11,7 @@ extends RefCounted
 
 const Suits := preload("res://src/onfoot/suits.gd")
 const Acts := preload("res://src/onfoot/acts.gd")
+const Cloth := preload("res://src/onfoot/cloth.gd")
 
 var g
 var store_key := "char"
@@ -826,7 +827,12 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 			v.put(lname, p, face, 1.0, slot_tint(SLOT_TORSO), low, order + 0.0005)
 	var tor := str(lk.get("torso", ""))
 	if tor != "":
-		Suits.put_torso(v, tor, p, face, slot_tint(SLOT_TORSO), lift, order + 0.001)
+		var ck := [v.get_instance_id(), tor]      # its cape or coat tails, swinging in this view
+		if not cloth.has(ck):
+			if cloth.size() > 40:
+				cloth.clear()                     # views long closed
+			cloth[ck] = {}
+		Cloth.torso(v, cloth[ck], tor, p, face, slot_tint(SLOT_TORSO), lift, order, legs, Cloth.held(str(lk.get("pack", "")), _slung(guns, drawn)), low)
 		if act.is_empty():
 			put_arms(v, tor, arms if arms != "" else legs, p, face, slot_tint(SLOT_TORSO), low, order + 0.0012)
 		else:
@@ -839,6 +845,15 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 	if not act.is_empty():
 		Acts.put_tool(v, act, p, face, low, order)
 	draw_head(v, p, face, lift, order, lk, bare)
+
+var cloth := {}                    # [voxel layer, what you wear] -> your loose cloth there (cloth.gd)
+
+## Is a long gun on your back?
+static func _slung(guns: Array, drawn: int) -> bool:
+	for i in range(guns.size()):
+		if i != drawn and str(WEAPONS.get(str(guns[i].get("key", "")), WEAPONS.pistol).get("cls", "big")) == "big":
+			return true
+	return false
 
 ## Seated, everything above the hips sits this much lower (world units).
 const SIT_DROP := 4.5

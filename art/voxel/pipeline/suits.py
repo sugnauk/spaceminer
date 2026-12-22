@@ -405,7 +405,8 @@ def tails(m, mat, trim, z0=5, z1=15, split=2.5):
 
 
 # What hangs from a torso is a model of its own (vx_chr_cape_<key>,
-# vx_chr_tails_<key>; suits.gd HANGING, put_torso()), so it can move by itself.
+# vx_chr_tails_<key>; suits.gd HANGING, put_torso()). On people who move, the
+# pieces cloth.py makes of the same shapes swing instead (onfoot/cloth.gd).
 LEFT_OFF = set()
 
 
@@ -456,8 +457,9 @@ def scarf(m, mat, mat2):
     s = (a < 0) & (b < 0) & ~((a > -1) & (b > -1)) & (Z > 26) & (Z < 29)
     put(m, s, mat)
     put(m, s & (np.floor(X + Y + Z) % 4 == 0), mat2)
-    m.box(-7, 1, 17, -5, 4, 28, mat)                               # the end flying behind
-    m.box(-7, 1, 17, -5, 4, 18, mat2)
+    if "scarf" not in LEFT_OFF:
+        m.box(-7, 1, 17, -5, 4, 28, mat)                           # the end flying behind
+        m.box(-7, 1, 17, -5, 4, 18, mat2)
 
 
 def cuirass(m, kind, d, g):

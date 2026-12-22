@@ -4,6 +4,7 @@ extends RefCounted
 ## and the pose for what it's doing. Looks only: stats are in ground.gd
 ## FOES and derelict.gd ROLES, and nothing here rolls the site's dice.
 
+const Cloth := preload("res://src/onfoot/cloth.gd")
 const Gait := preload("res://src/onfoot/gait.gd")
 
 ## crew -> look -> the gun it carries ("" for claws). "" is the plain
@@ -46,7 +47,10 @@ static func draw(v, e: Dictionary, crew: String, sc: float, tn: Color, lift: flo
 	var look := look_of(e, crew)
 	var gun := str(LOOKS.get(crew, {}).get(look, ""))
 	var face := float(e.face)
-	v.put(base(crew, look) + "_" + pose(e, "claws" if gun == "" else look), e.p, face, sc, tn, lift, order)
+	var ps := pose(e, "claws" if gun == "" else look)
+	var who := "foe_" + crew + ("" if look == "" else "_" + look)
+	v.put(Cloth.bare(v, base(crew, look) + "_" + ps, who), e.p, face, sc, tn, lift, order)
+	Cloth.wear(v, e, who, e.p, face, sc, tn, lift, order, ps.trim_prefix("rifle_").trim_prefix("aim_"), 15.0 if gun != "" and str(e.state) != "fight" else 99.0)
 	if e.has("gun"):
 		gun = str(e.gun)                    # their own (site_finale.gd)
 	if gun == "":

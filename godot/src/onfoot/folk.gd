@@ -16,6 +16,7 @@ extends RefCounted
 ## who.gun (a personal.gd WEAPONS key) puts a long gun in the hands of the
 ## jobs in ARMED; FALLERS have models for lying hurt on the floor.
 
+const Cloth := preload("res://src/onfoot/cloth.gd")
 const Wardrobe := preload("res://src/art/wardrobe.gd")
 
 const TOWN := ["jacket", "coat", "hoodie", "bomber", "puffer", "flannel", "blazer", "racer", "poncho", "overalls", "kaftan"]
@@ -148,8 +149,13 @@ static func draw(v, who: Dictionary, p: Vector2, face: float, lift: float, order
 	var base := "vx_folk_%s_" % who.job
 	var z := lift + (Gait.bounce(dist, moving) if legs == "" else 0.0)
 	var tn := Wardrobe.cloth(int(who.cloth), flash)
-	v.put(base + ps, p, face, 1.0, tn, z, order)
 	var low := legs == "sit" or legs == "kneel"
+	if low:
+		v.put(base + ps, p, face, 1.0, tn, z, order)
+	else:                            # coat tails swing by themselves
+		var own := "folk_" + str(who.job)
+		v.put(Cloth.bare(v, base + ps, own), p, face, 1.0, tn, z, order)
+		Cloth.wear(v, who, own, p, face, 1.0, tn, z, order, ps)
 	var gun := str(who.get("gun", "")) if legs == "" else ""
 	if gun != "" and arms == "":
 		arms = "rifle"

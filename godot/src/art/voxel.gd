@@ -6,6 +6,7 @@ extends Node2D
 
 const SHADER := preload("res://shaders/voxel.gdshader")
 const Wardrobe := preload("res://src/art/wardrobe.gd")
+const Cloth := preload("res://src/onfoot/cloth.gd")
 const VOXEL := 1.5
 const DIR := "res://assets/voxel/"
 const MAX_LIGHTS := 12
@@ -97,6 +98,7 @@ func _init(game = null):
 	if g != null and g.db != null:
 		for i in range(mini(64, g.db.res_count)):
 			tints_img.set_pixel(i, 0, Color(g.db.res(i).color))
+	material.set_shader_parameter("cloths", Cloth.table())
 	tints_tex = ImageTexture.create_from_image(tints_img)
 	material.set_shader_parameter("tints", tints_tex)
 
@@ -172,6 +174,18 @@ func put(name: String, pos: Vector2, angle: float, scale := 1.0, tint := Color(0
 			tint.g = 1.0
 	put_tex(s.tex, pos, angle, scale, tint, float(s.get("depth", 32)), lift, order, float(s.w) if atlas else -1.0, s.get("disc"))
 
+## A piece of cloth (onfoot/cloth.gd) as it hangs right now: slot is its row
+## in the cloth table, box the texels of its map it covers.
+const CLOTH_G := 0.82             # green of a cloth's tint (0.86: in wardrobe colours)
+func put_cloth(name: String, pos: Vector2, angle: float, scale: float, tint: Color, lift: float, order: float, slot: int, box: Rect2):
+	var s = sprite(name)
+	if s == null or pos.y < gone_y:
+		return
+	if rise.is_valid():
+		lift += rise.call(pos)
+	tint.g = CLOTH_G + (0.04 if absf(tint.g - Wardrobe.WORN) < 0.01 else 0.0)
+	queue.append([order, s.tex, pos - Vector2(0, lift * view_tan), angle, scale * float(s.get("fine", 1.0)), tint, float(s.depth), float(s.w), null, slot, box])
+
 ## The shade a volume-atlas model throws on the flat deck it stands on: the
 ## model's own voxels against the sun, so a crane's shadow looks like the
 ## crane. Put it with an order between the deck and what stands there. lift is
@@ -224,6 +238,7 @@ func _flush():
 		ground = []
 	if mirrored.is_valid():
 		mirrored.call(queue)
+	Cloth.commit()
 	drawn = queue.size()
 	switches = 0
 	var last: Texture2D = null
@@ -255,6 +270,14 @@ func _flush():
 					continue
 		var u := VOXEL * scale
 		draw_set_transform(q[2], q[3])
+		if q.size() > 10:
+			# cloth: its row in the table stands where the depth bound goes
+			var bx: Rect2 = q[10]
+			src = region(bx.size, zmax * view_tan, q[3])
+			src.position += bx.position
+			draw_texture_rect_region(t, Rect2((src.position - ts / 2.0) * u, src.size * u), src,
+				Color(tint.r, tint.g, (int(q[9]) + 1) / 255.0, 1.0 - clampf(tint.b, 0.0, 1.0) * 0.5))
+			continue
 		# alpha: 1 - flash / 2, or under 0.495 a cut-open hull (cut())
 		var a := 1.0 - clampf(tint.b, 0.0, 1.0) * 0.5 if tint.a > 0.999 else clampf(tint.a, 0.0, 0.999) * 0.49
 		if q[8] != null:

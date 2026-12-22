@@ -14,7 +14,7 @@ extends RefCounted
 ## screen tick at a quarter rate, and only people on screen are animated
 ## and drawn. No sound here (the ambience pass owns audio).
 
-const Suits := preload("res://src/onfoot/suits.gd")
+const Cloth := preload("res://src/onfoot/cloth.gd")
 const Personal := preload("res://src/onfoot/personal.gd")
 const Oruun := preload("res://src/stations/oruun.gd")
 const OruunQuarter := preload("res://src/stations/oruun_quarter.gd")
@@ -892,7 +892,7 @@ func _draw_suited(v, n: Dictionary, p: Vector2, face: float, bz: float, order: f
 	var tn: Color = room.tint(int(lk.torso_col))
 	v.put("vx_chr_body_" + pose, p, face, 1.0, room.tint(int(lk.suit)), bz, order)
 	if str(lk.torso) != "":
-		Suits.put_torso(v, str(lk.torso), p, face, tn, hz, order + 0.001)
+		Cloth.torso(v, lk, str(lk.torso), p, face, tn, hz, order, pose, 99.0, bz)
 		Personal.put_arms(v, str(lk.torso), pose, p, face, tn, bz, order + 0.0012)
 	v.put("vx_chr_head_" + str(lk.head), p, face, 1.0, room.tint(int(lk.skin)), hz, order + 0.002)
 	v.put("vx_chr_helmet_" + str(lk.helmet), p, face, 1.0, tn, hz, order + 0.003)
