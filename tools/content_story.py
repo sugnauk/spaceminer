@@ -44,7 +44,7 @@ Steps and choices of the main story (The Sixth Ship):
   kind land   a job at a landing site (`site`, a SITES key): `job` is one of
            ground.gd SURFACE_TYPES, `box` renames the black box, `beasts` puts
            that many of the biome's hunters round it in place of people (fewer
-           with a flag in `easier`), `crew` neutral people who stand about, with
+           with a flag in `easier`), `people` neutral people who stand about, with
            `crew_says` for lines
   kind salvage   a debris field to cut up (orbit_junk.gd)
   kind talk   meet someone on foot: `npc` is an oruun_quarter.gd TALK key
@@ -55,8 +55,27 @@ Steps and choices of the main story (The Sixth Ship):
            Two options, each with label, text (what you do) and any of stand,
            trust, credits, deeds, flag, as a finale branch, plus help: the
            faction that flies with you on the next space step
+
+Side stories (content_side_stories.py) use all of that, and:
+  side     may be an ORGS key; `need` then counts on that group's own scale
+  charted, did   more gates: a system you must have charted, and [[mission
+           record key, times done, what the lock says]]
+  kinds patrol, plunder, repair, satheft   careers/side_jobs.gd; `text` has one %s
+  kind aboard   a contract inside a derelict called `place`: `job` is one of
+           ground.gd TYPES, `held` who is in it
+  kind land   also takes `boss` (a name), `survey` (planets/survey.gd terms) and
+           `hunt` (planets/hunting.gd terms; `weaker` {flag: share of its health})
+  crew     jumpers only: whose ships they fly (police)
+  ally     {"customs" | "lantern" | "marr": True or False}: a police ship, a pirate
+           ship or Marr flies with you from now on (story.ally_for), or stops
+  dead     finale of a boarding: the outcome instead when the captain died;
+           `oust` {person: why} hands a dead person's part to a successor
+  A finale job may name its own `at`, and use start and done.
+
 A chain with `ending` ({who, frm, line, side}) closes on its two finale branches as
-such a decision, with no last job.
+such a decision, with no last job. With `when` "alive" and `other`, that
+decision only comes if the captain you last boarded lived; `other` closes the
+chain otherwise.
 
 A chain with a `flagship` ends in a fleet battle instead of a board job
 (galaxy/story_finale.gd): you board the enemy flagship and take down
@@ -80,8 +99,10 @@ Names are our own. Never reuse Star Citizen names. Tone: grounded, dry.
 
 LINES = ["hail", "forward", "open", "aboard", "vent", "bridge", "phase2", "phase3", "beaten", "destruct"]
 SIDE_LINES = ["brief", "launch", "aboard", "support", "late", "escape", "clear"]
-KINDS = ["jumpers", "convoy", "blockade", "salvage", "land", "talk"]
-FOES = ["concord", "rust", "vharr", "pirates"]
+KINDS = ["jumpers", "convoy", "blockade", "salvage", "land", "talk", "patrol", "plunder", "repair", "satheft", "aboard"]
+FOES = ["concord", "rust", "vharr", "pirates", "hunter"]
+SIDES = ("concord", "rust", "vharr")
+HELPERS = SIDES + ("customs", "lantern", "marr")
 
 STORIES = {
     # Act 1 of the main story. Act 2 reads the flags its decisions leave.
@@ -99,7 +120,7 @@ STORIES = {
                           line="Two people are calling about it already. Customs wants the recorder logged. A Rustbanner scrapper wants the first listen and pays for it. You can only be first with one of them.",
                           options=[
                               dict(label="Log it with customs", text="Commissioner Okafor files it, and sends a police ship with you on the next job.",
-                                   stand={"concord": 5, "customs": 6}, help="concord", flag="air_logged"),
+                                   stand={"concord": 5, "customs": 45}, help="concord", flag="air_logged"),
                               dict(label="Let the Clans listen", text="The scrapper pays you, and her friends fly with you on the next job. Customs hears about it.",
                                    stand={"rust": 6, "concord": -3}, credits=1500, help="rust", flag="air_clans"),
                           ])),
@@ -113,13 +134,13 @@ STORIES = {
                           line="You've got the chart. So what am I worth to you now? Customs will pay you. I'll owe you. Out here one of those lasts longer.",
                           options=[
                               dict(label="Hand her to the police", text="Customs collects her and her ship. Gallows Rock remembers who made the call.",
-                                   stand={"concord": 5, "customs": 5, "lantern": -8}, credits=2500, flag="roake_jailed"),
+                                   stand={"concord": 5, "customs": 45, "lantern": -60}, credits=2500, flag="roake_jailed"),
                               dict(label="Let her go", text="She limps home and owes you one. Customs finds the empty bridge.",
-                                   stand={"lantern": 8, "customs": -5}, flag="roake_free"),
+                                   stand={"lantern": 60, "customs": -40}, flag="roake_free"),
                           ],
-                          other=dict(label="Roake is dead", text="", stand={"concord": 2, "lantern": -5}, flag="roake_dead"))),
+                          other=dict(label="Roake is dead", text="", stand={"concord": 2, "lantern": -40}, flag="roake_dead"))),
             dict(kind="land", at="glacier", foe="", tier=0, name="Choir Fall", site="choir_fall", job="salvage", box="the other half of the recorder",
-                 beasts=4, easier={"air_clans": 2}, crew=3,
+                 beasts=4, easier={"air_clans": 2}, people=3,
                  crew_says=["Dagny Brack, Rustbanner salvage. No guns, no quarrel. We don't fight the Concord. We just don't ask it first.",
                             "Two nights we've sat on this wreck. The stalkers come out of the bamboo in a pack. Keep something solid at your back.",
                             "By our law the first hands on a wreck own it. I'd sooner share it than argue. Cut your box out and we'll talk."],
@@ -173,7 +194,7 @@ STORIES = {
             dict(kind="jumpers", foe="pirates", tier=2, label="Turn Morrow in", name="Arrest the lane warden",
                  text="Break Dace Morrow's bodyguard off %s so customs can take him in",
                  brief="Dace Morrow. Lane warden, twenty years, and on the take for most of them. Take his guards apart. I will do the rest.",
-                 push=2, stand={"customs": 12, "concord": 6}, trust={"morrow": -3},
+                 push=2, stand={"customs": 100, "concord": 6}, trust={"morrow": -3},
                  deeds={"okafor": "Exposed Dace Morrow's schedule racket at Crossroads, with your help",
                         "morrow": "Arrested for selling customs schedules, on your evidence"},
                  news="Crossroads lane warden Dace Morrow taken in for selling customs inspection schedules.",
@@ -181,7 +202,7 @@ STORIES = {
             dict(kind="blockade", foe="concord", tier=2, label="Take Morrow's deal", name="Morrow's offer", poster="lantern",
                  text="Run Morrow's last cargo past the customs cordon to the outpost off %s",
                  brief="(Morrow, on a private channel) Okafor pays in thanks. I pay in cash. One run past her cordon and we both forget your name.",
-                 stand={"customs": -15}, trust={"morrow": 2}, credits=6000,
+                 stand={"customs": -110, "lantern": 80}, trust={"morrow": 2}, credits=6000,
                  deeds={"okafor": "Lost the Morrow case when her pilot sold out",
                         "morrow": "Kept his post and his racket, thanks to you"},
                  news="Customs inquiry at Crossroads collapses. Commissioner Okafor declines to comment.",
@@ -313,22 +334,34 @@ STORIES = {
 }
 
 
+from content_side_stories import SIDE_STORIES  # noqa: E402
+
+assert not set(SIDE_STORIES) & set(STORIES)
+STORIES.update(SIDE_STORIES)
+
+
 def validate_stories(people, orgs, contacts, commodities, sites):
     def check_outcome(k, b):
         for f in b.get("stand", {}):
-            assert f in ("concord", "rust", "vharr") or f in orgs, (k, f)
+            assert f in SIDES or f in orgs, (k, f)
         for c in b.get("trust", {}):
             assert c in contacts, (k, c)
         for p in b.get("deeds", {}):
+            assert p in people, (k, p)
+        for a in b.get("ally", {}):
+            assert a in HELPERS, (k, a)
+        assert b.get("help", "") in ("",) + HELPERS, (k, b)
+        for p in b.get("oust", {}):
             assert p in people, (k, p)
     import content_atlas
     keys = {r[0] for r in content_atlas._S}
     for k, s in STORIES.items():
         assert s["name"] and s["pitch"], k
         assert s["who"] in people, (k, s["who"])
-        assert s["side"] in ("concord", "rust", "vharr"), k
+        assert s["side"] in SIDES or s["side"] in orgs, k
         assert s.get("org", "") == "" or s["org"] in orgs, k
         assert -100 <= s["need"] <= 100, k
+        assert not s.get("charted") or s["charted"] in keys, k
         for a in s.get("after", []):
             assert a in STORIES and a != k, (k, a)
         assert 2 <= len(s["steps"]) <= 6, k
@@ -344,13 +377,14 @@ def validate_stories(people, orgs, contacts, commodities, sites):
         assert s.get("gate", "") in ("", "guided"), k
         for st in s["steps"] + ([] if fs or end else s["finale"]):
             assert st["kind"] in KINDS, (k, st["kind"])
-            peaceful = st["kind"] in ("salvage", "land", "talk")
+            peaceful = st["kind"] in ("salvage", "land", "talk", "aboard")
             assert (st["foe"] == "") if peaceful else st["foe"] in FOES and (st["foe"] != st.get("poster", s["side"]) or st["foe"] == "pirates"), (k, st)
             assert 0 <= st["tier"] <= 4, k
             assert st["name"] and st["text"] and st["brief"], k
             n = st["text"].count("%")
             assert n == {"convoy": 3, "land": 0, "talk": 0}.get(st["kind"], 1), (k, st["name"], n)
             assert st["kind"] != "land" or (st["site"] in sites and st["job"]), (k, st["name"])
+            assert st["kind"] != "aboard" or (st["place"] and st["job"]), (k, st["name"])
             assert st["kind"] != "talk" or (st["npc"] and st["npc_name"]), (k, st["name"])
             assert not st.get("board") or (st["kind"] == "jumpers" and st["captain"]), (k, st["name"])
             for ln in st.get("start", []) + st.get("done", []):
@@ -361,15 +395,18 @@ def validate_stories(people, orgs, contacts, commodities, sites):
                 assert ask.get("when", "") in ("", "alive") and (not ask.get("when") or ask["other"]), (k, st["name"])
                 for b in ask["options"] + ([ask["other"]] if "other" in ask else []):
                     assert b["label"] and b["flag"], (k, b)
-                    assert b.get("help", "") in ("", "concord", "rust"), (k, b)
                     check_outcome(k, b)
-        for st in s["steps"]:
+        for st in s["steps"] + [b for b in s["finale"] if "at" in b]:
             assert st["at"] in keys, (k, st["at"])
         for b in s["finale"]:
             assert b["label"] and b["result"] and b["news"] and b["flag"], k
+            assert not end or end.get("when", "") == "" or end["other"]["result"], k
             assert not fs or not set(b) & {"kind", "foe", "tier", "poster"}, (k, b["label"])
-            assert b.get("poster", s["side"]) in ("concord", "rust", "vharr") or b["poster"] in orgs, k
+            assert b.get("poster", s["side"]) in SIDES or b.get("poster", s["side"]) in orgs, k
             assert not end or b["text"], (k, b["label"])
             check_outcome(k, b)
+            if b.get("dead"):
+                assert b["board"] and b["dead"]["news"] and b["dead"]["result"] and b["dead"]["flag"], k
+                check_outcome(k, b["dead"])
             for at, good, n in b.get("stock", []):
                 assert at in keys and good in commodities and n > 0, (k, at, good)

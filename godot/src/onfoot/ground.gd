@@ -57,6 +57,7 @@ const FIXERS := ["Orrin Vale", "Celia Marsh-Ko", "Dorian Pike", "Halvard Crane",
 ## fight itself is derelict.gd's and surface.gd's tier table.
 const Tiers := preload("res://src/careers/tiers.gd")
 const Hunting := preload("res://src/planets/hunting.gd")
+const Survey := preload("res://src/planets/survey.gd")
 const PAY_TIER := [0, 0, 1, 2, 3, 4]
 const MINUTES := [0.0, 6.0, 8.0, 10.0, 13.0, 18.0]
 const MAX_PAY := 400000.0       # top of the late-game band (issue #91)
@@ -76,6 +77,8 @@ const SURFACE_TYPES := {
 	"rescue": {"name": "Crash rescue", "desc": "Survivors are trapped at %s on %s, with %s closing in. Walk them back to your ship.", "kinds": ["crash"], "pay": 1.15},
 	"salvage": {"name": "Salvage the crash", "desc": "The owners want the black box and two parts cut from the wreck at %s on %s. %s are picking it over.", "kinds": ["crash"], "pay": 1.1},
 	# the animals of the place (src/planets/hunting.gd); the terms are in m.hunt
+	# record its plants and animals (src/planets/survey.gd); the terms are in m.survey
+	"survey": {"name": "Field survey", "desc": "Settlers want to know what lives at %s on %s before they send families. Land, record its plants and animals, and try not to scare them off.", "kinds": ["camp", "crash", "ore", "cave"], "pay": 0.85},
 	"hunt": {"name": "Hunt", "desc": "", "kinds": ["camp", "crash", "ore", "cave"], "pay": 1.0},
 }
 ## Share of surface jobs at each kind of site that go in at night.
@@ -307,6 +310,9 @@ func surface_offer() -> Dictionary:
 				return {}
 			m.desc = Hunting.brief(m.hunt, str(site.name), body, g.loadout.item_name(str(m.hunt.get("item", ""))))
 			m.name = "Hunt: %s" % (str(m.hunt.name) if m.hunt.mode == "alpha" else str(site.name))
+		"survey":
+			m.survey = Survey.roll(tier)
+			m.desc = str(td.desc) % [str(site.name), body]
 		"clear":
 			m.desc = str(td.desc) % [fname, str(site.name), body]
 		"bounty":
