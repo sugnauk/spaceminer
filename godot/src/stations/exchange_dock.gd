@@ -274,7 +274,7 @@ func dock_port(c: Vector2, i: int) -> Dictionary:
 	return {"k": float(d.get("k", XS_K)), "kind": "exchange", "c": c, "door": door, "entry": door + dir * LANE, "face": a + PI, "dir": dir,
 		"hw": float(d.hw), "bay": bay_p, "piece": piece, "a": a, "cls": d.cls, "model": str(d.model), "i": i}
 
-## v0.236 how far the blast gate across a dock's mouth is open, 0 shut ..
+## How far the blast gate across a dock's mouth is open, 0 shut ..
 ## 1 open: it opens as you run in along the lane (or dock) and shuts once
 ## you have flown clear. The traffic hangar stands open for its ships.
 ## _draw_gate() draws the leaves; a dock without one ignores this.

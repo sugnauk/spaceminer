@@ -242,7 +242,7 @@ func _step_climb(dt: float):
 ## The ground's own dust: pale on a paved pad, the land's colour off it.
 static func dust_col(r) -> Color:
 	var land: Color = r.look.get("haze", Color(0.7, 0.65, 0.55))
-	return land.lerp(Color(0.58, 0.5, 0.4), 0.4 if r.ship_pad.get("bare", false) else 0.6).darkened(0.3)
+	return land.lerp(Color(0.62, 0.47, 0.32), 0.45 if r.ship_pad.get("bare", false) else 0.7).darkened(0.08)
 
 ## Gear, thrusters and the dust they raise, from what the ship is doing.
 func _step_fx(dt: float):

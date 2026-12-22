@@ -545,5 +545,11 @@ void fragment() {
 		float up = smoothstep(3.0, 7.0, hw);
 		alpha = mix(1.0, xray_min, near_k * front * up * xray_k);
 	}
+	if (atlas && (mat == 167 || mat == 168)) {
+		// gas and dust: thin, and lit from within rather than by every lamp,
+		// or a white base's vapour burns out to solid snow
+		col = min(col, albedo * 0.95);
+		alpha *= side ? 0.5 : 0.66;
+	}
 	COLOR = vec4(col, alpha);
 }

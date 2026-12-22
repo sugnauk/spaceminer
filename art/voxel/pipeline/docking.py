@@ -4,7 +4,7 @@ godot/src/art/landing_gear.gd (legs and clamps), godot/src/art/port_fx.gd
 (fire, gas, dust), godot/src/stations/bay_door.gd (the space door) and
 home_base.gd (the roof iris). Run from the repo root:
 
-    python3 art/voxel/pipeline/docking.py [leg clamp plume hover vent wash plasma door iris]
+    python3 art/voxel/pipeline/docking.py [leg clamp plume hover thrust vent wash plasma door iris]
 
 vx_gear_leg_0..11    one landing leg, reaching out along +x from the hull's
                      flank: 0 folded, 7 down and hanging, 8..11 taking the

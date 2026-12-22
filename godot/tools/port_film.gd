@@ -3,7 +3,7 @@ extends SceneTree
 ## at 30 steps a second and photographed at the times you ask for.
 ##   xvfb-run -a godot --path godot -s res://tools/port_film.gd -- out what hull 1.0,2.5,4 [site kind]
 ## what: dock, launch (station hangar), land, lift (planet), base_in, base_out
-## (the base's roof), door (your bay's door from the deck). hull: a hull key, or - for the starter.
+## (the base's roof), entry (through the air). hull: a hull key, or - for the starter.
 ## Writes out_1.png, out_2.png ... one per time (seconds from the start).
 
 const DT := 1.0 / 30.0
@@ -47,7 +47,7 @@ func _start(g):
 				g.S.hull_id = i
 	var ex = g.exchange
 	match what:
-		"dock", "launch", "door":
+		"dock", "launch":
 			var o := {"wi": int(g.S.current), "bay": 1, "label": "DEV HANGAR"}
 			if what == "dock":
 				o["arrive"] = true
@@ -56,8 +56,6 @@ func _start(g):
 			node = ex.node
 			if what == "launch":
 				node.start_launch()
-			elif what == "door":
-				node.doors[1].request(true)
 		"base_in", "base_out":
 			ex._swap(ex.BASE, {"wi": g.base.base_wi(), "home": true, "label": "HOME BASE", "sub": "", "arrive": what == "base_in"})
 			node = ex.node
@@ -91,9 +89,6 @@ func _tick():
 	var fl = node.get("pfly" if what in ["land", "lift"] else "fly")
 	if fl is Control:
 		fl.auto = true
-	if what == "door":
-		node.doors[1].want = true
-		node.launch = -1.0
 	node._process(DT)
 	t += DT
 
@@ -125,8 +120,6 @@ func _process(_dt: float) -> bool:
 				quit()
 		return false
 	while t < float(times[shot]) and is_instance_valid(node):
-		if what == "door":
-			node.set("launch", 0.0 if t < 0.05 else -1.0)
 		_tick()
 	wait = 4
 	return false
