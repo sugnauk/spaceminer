@@ -1,0 +1,11 @@
+{
+ "name": "vx_bd_rack_v2",
+ "voxel": 1.5,
+ "w": 50,
+ "h": 14,
+ "pad": 1,
+ "depth": 26,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

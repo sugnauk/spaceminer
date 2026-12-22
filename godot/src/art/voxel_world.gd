@@ -2017,10 +2017,10 @@ var thumb_root: Node
 
 ## tilt: tan of the camera's angle from straight down (steeper shows more
 ## of the model's back, like a chase camera).
-func thumb(name: String, size := Vector2i(128, 72), angle := -0.55, tint := Color(0, 0, 0, 1), tilt := THUMB_TAN) -> Texture2D:
+func thumb(name: String, size := Vector2i(128, 72), angle := -0.55, tint := Color(0, 0, 0, 1), tilt := THUMB_TAN, room := 0.85) -> Texture2D:
 	if not layer.has_sprite(name):
 		return null
-	var key := "%s|%d|%d|%.2f|%s|%.2f" % [name, size.x, size.y, angle, tint.to_html(), tilt]
+	var key := "%s|%d|%d|%.2f|%s|%.2f|%.2f" % [name, size.x, size.y, angle, tint.to_html(), tilt, room]
 	if thumbs.has(key):
 		return thumbs[key].get_texture()
 	if thumb_root == null:
@@ -2043,7 +2043,8 @@ func thumb(name: String, size := Vector2i(128, 72), angle := -0.55, tint := Colo
 	var bw := absf(wpx.x * cos(angle)) + absf(wpx.y * sin(angle))
 	var bh := absf(wpx.x * sin(angle)) + absf(wpx.y * cos(angle))
 	# the model's own shape is smaller than its data map: fill a little more
-	var fit := minf(float(vp.size.x) / (bw * 0.85), float(vp.size.y) / (bh * 0.85 + reach * 0.5))
+	# (room 1 keeps every corner of it in the picture)
+	var fit := minf(float(vp.size.x) / (bw * room), float(vp.size.y) / (bh * room + reach * 0.5))
 	vox.scale = Vector2(fit, fit)
 	vox.position = Vector2(vp.size) * 0.5 + Vector2(0, reach * 0.25 * fit)
 	var t := tint
