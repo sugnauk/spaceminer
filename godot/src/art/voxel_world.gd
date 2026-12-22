@@ -694,14 +694,19 @@ func pod_mounts() -> Array:
 func draw_cargo_pods(v):
 	var ang := float(g.S.facing)
 	var bob := sin(g.time * 2.2) * 0.6
-	for m in pod_mounts():
+	var mounts := pod_mounts()
+	for i in range(mounts.size()):
+		var m: Vector2 = mounts[i]
+		var open := roundi(g.haul.lid(i) * 3.0) if g.get("haul") != null else 0
 		var local: Vector2 = m * hull_scale() + Vector2(0, signf(m.y) * bob)
 		# the pod's clamp lugs face +y (port mounts are flipped to face the hull)
 		var a := ang + (PI if m.y < 0.0 else 0.0)
 		# sort by the pod's own depth: pods on the far side of the hull draw
 		# behind it, so they never show through when the ship turns
 		var p: Vector2 = g.S.player + local.rotated(ang)
-		v.put("vx_cargo_pod", p, a, 1.0, Color(0, 0, 0, 1), 0.0, p.y)
+		v.put("vx_cargo_pod" + ("_%d" % open if open > 0 else ""), p, a, 1.0, Color(0, 0, 0, 1), 0.0, p.y)
+		if open > 0:
+			v.add_light(p, 12.0, 26.0, Color(0.4, 0.9, 1.0), 0.25 * open)
 
 # ------------------------------------------------------------ megastructures
 
