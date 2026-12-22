@@ -318,7 +318,7 @@ func strategy(offline := false):
 	var now: float = g.news.now()
 	_build()
 	for f in FLEETS:
-		if not s.ship.has(f) or s.lost.has("ship:" + f) or not g.msiege.fight("ship:" + f).is_empty() or g.wjobs.hunted("ship:" + f):
+		if not s.ship.has(f) or s.lost.has("ship:" + f) or not g.msiege.fight("ship:" + f).is_empty() or g.wjobs.hunted("ship:" + f) or g.wfinale.keeps("ship:" + f):
 			continue
 		var cur := int(s.ship[f].si)
 		var mine: Array = g.gsim.systems_of(f)
@@ -379,6 +379,12 @@ func lose(id: String, by: String, wi: int, p: Vector2):
 	s.lost[id] = {"t": clock(), "k": 0.0, "half": false, "by": by, "si": g.db.system_of(wi)}
 	hailed.erase(id)
 	near_wi = -1
+
+## A story wants her at system si, and there she stays until it is done with her
+## (war_finale.gd keeps()). One that is lost comes when the next is built.
+func bring(id: String, si: int):
+	if not lost(id) and g.msiege.fight(id).is_empty() and int(by_id(id).get("si", -1)) != si:
+		station(id.get_slice(":", 1), si)
 
 ## Back at once (a story that needs it).
 func restore(id: String):

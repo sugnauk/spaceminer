@@ -326,7 +326,7 @@ func _seat_parts(e: Dictionary, side: String):
 		have[str(p.goal) + str(int(p.slot))] = p
 	var f: String = g.titans.fleet(side)
 	for goal in PARTS:
-		if goal == "mvent" and left(e, side, "s") > 0:
+		if goal == "mvent" and (left(e, side, "s") > 0 or g.wfinale.spares(e, side)):
 			continue               # under armour until the shields are down
 		var flags: Array = s[KEY[goal]]
 		for i in range(flags.size()):
@@ -464,7 +464,9 @@ func on_down(e: Dictionary, side: String, goal: String, yours: bool, assist: boo
 		_reward(e, goal, 1.0 if yours else 0.5, WHAT[goal])
 	if goal == "mshd" and left(e, side, "s") == 0:
 		var nm: String = g.mothers.name_of(str(s.id))
-		if theirs:
+		if g.wfinale.spares(e, side):
+			g.bgoals._say("%s'S SHIELDS ARE DOWN" % nm.to_upper(), "Its harbour mouth is open: fly in")
+		elif theirs:
 			g.bgoals._say("%s'S SHIELDS ARE DOWN" % nm.to_upper(), "Its reactor vents are open: destroy all three")
 		else:
 			g.notify("%s's shields are down" % nm, Color("#ff8a4a"))
@@ -784,10 +786,15 @@ func hud(e: Dictionary) -> Dictionary:
 			var s: Dictionary = giants(e)[side]
 			var t := maxf(0.0, float(s.t) - float(s.crit))
 			var near := near_hull(e, side, g.S.player) < BLAST_R
+			var own: Dictionary = g.wfinale.hud(e)
+			if not own.is_empty():
+				return own
 			return {"text": "%s IS BREAKING UP" % g.mothers.name_of(str(s.id)).to_upper(), "sub": ("GET CLEAR  ·  %d s" if near else "It goes in %d s  ·  you are clear") % ceili(t), "f": t / float(s.t)}
 	var foe := str(e.foe)
 	if not alive(e, foe):
 		return {}
+	if g.wfinale.spares(e, foe) and left(e, foe, "s") == 0:
+		return g.wfinale.hud(e)
 	var nm: String = g.mothers.name_of(str(giants(e)[foe].id)).to_upper()
 	var sh := left(e, foe, "s")
 	if sh > 0:

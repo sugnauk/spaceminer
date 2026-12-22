@@ -38,7 +38,7 @@ extends RefCounted
 
 var g
 
-const FIELD_KINDS := ["extract", "jumpers", "salvage", "prospect", "haul", "bounty", "combat", "convoy", "blockade", "land", "talk", "patrol", "plunder", "repair", "satheft", "aboard", "supply", "scout", "warbase"]
+const FIELD_KINDS := ["extract", "jumpers", "salvage", "prospect", "haul", "bounty", "combat", "convoy", "blockade", "land", "talk", "patrol", "plunder", "repair", "satheft", "aboard", "supply", "scout", "warbase", "muster"]
 const MAX_ACTIVE := 5
 const SALVAGE_R := 95.0        # hold within this range to strip a wreck
 const Tiers := preload("res://src/careers/tiers.gd")
@@ -61,12 +61,12 @@ const KIND_NAMES := {"deliver": "Ore order", "rare": "Rare ore", "clear": "Clear
 	"extract": "Extraction", "jumpers": "Bounty", "salvage": "Salvage", "prospect": "Prospecting", "haul": "Hauling", "bounty": "Bounty", "combat": "Combat",
 	"convoy": "Convoy escort", "blockade": "Blockade run", "land": "Landing", "talk": "Meeting",
 	"patrol": "Ride along", "plunder": "Crew wanted", "repair": "Satellite repair", "satheft": "Satellite theft", "aboard": "Going aboard",
-	"supply": "Mothership supply", "scout": "Find their mothership", "warbase": "War base sabotage"}
+	"supply": "Mothership supply", "scout": "Find their mothership", "warbase": "War base sabotage", "muster": "Open the jump lanes"}
 const FILTERS := [["all", "All"], ["combat", "Combat ladder"], ["escort", "Convoys & blockades"], ["ore", "Ore orders"], ["extract", "Extraction"], ["jumpers", "Bounties"], ["field", "Salvage & prospecting"]]
 ## Minutes a player spends on each field mission before travel (payscale.gd
 ## turns tier x minutes into pay; travel_mult adds the trip).
 const MINUTES := {"extract": 7.0, "jumpers": 5.0, "salvage": 4.0, "prospect": 4.0, "convoy": 5.0, "blockade": 6.0, "land": 9.0, "talk": 3.0,
-	"patrol": 6.0, "plunder": 6.5, "repair": 5.5, "satheft": 6.0, "aboard": 8.0, "supply": 6.0, "scout": 9.0, "warbase": 11.0}   # convoy 7 before v0.86 (faster convoys)
+	"patrol": 6.0, "plunder": 6.5, "repair": 5.5, "satheft": 6.0, "aboard": 8.0, "supply": 6.0, "scout": 9.0, "warbase": 11.0, "muster": 12.0}   # convoy 7 before v0.86 (faster convoys)
 ## v0.47 convoys and blockades
 const CONVOY_START := Vector2(0, 220)   # the freighters form up off the station
 const CONVOY_WAIT := 1400.0    # the convoy only moves with you this close (800 before v0.86)
@@ -188,7 +188,7 @@ func category(o: Dictionary) -> String:
 			return "combat"
 		"convoy", "blockade":
 			return "escort"
-		"patrol", "plunder", "supply", "scout", "warbase":
+		"patrol", "plunder", "supply", "scout", "warbase", "muster":
 			return "combat"
 	return "field"
 
@@ -491,7 +491,7 @@ func progress_of(o: Dictionary) -> float:
 	match str(o.kind):
 		"patrol", "plunder", "repair", "satheft":
 			return g.sjobs.progress(o)
-		"supply", "scout", "warbase":
+		"supply", "scout", "warbase", "muster":
 			return g.wjobs.progress(o)
 		"extract":
 			return clampf(float(o.get("got", 0)) / maxf(1.0, float(o.n)), 0.0, 1.0)
@@ -627,7 +627,7 @@ func target(o: Dictionary) -> Dictionary:
 	match str(o.kind):
 		"patrol", "plunder", "repair", "satheft":
 			return g.sjobs.target(o)
-		"supply", "scout", "warbase":
+		"supply", "scout", "warbase", "muster":
 			return g.wjobs.target(o)
 		"aboard":
 			return {"planet": wi, "p": g.ground.site_pos({"wi": wi, "id": "s%d" % int(o.id), "seed": int(o.id) * 97}), "label": "GO ABOARD: " + str(o.place).to_upper()}
@@ -938,7 +938,7 @@ func step(wi: int, pos: Vector2, dt: float):
 		match str(o.kind):
 			"patrol", "plunder", "repair", "satheft":
 				g.sjobs.step(o, wi, pos, dt)
-			"supply", "scout", "warbase":
+			"supply", "scout", "warbase", "muster":
 				g.wjobs.step(o, wi, pos, dt)
 			"haul":
 				# crate hauling was retired: it fought the ore hold
@@ -1024,8 +1024,8 @@ const GRUDGE_AT := -15.0
 const ORG_HELP_AT := [100.0, 300.0]
 const ORG_GRUDGE_AT := -100.0
 const HELP_CLS := {"concord": "vx_concord_fighter", "rust": "vx_rust_fighter", "vharr": "vx_vharr_fighter",
-	"customs": "vx_police_outrider", "lantern": "vx_pirate_gaff", "marr": "vx_hunter_headsman"}
-const HELP_NAMES := {"customs": "The police", "lantern": "The pirates of Gallows Rock", "marr": "Ysolde Marr"}
+	"customs": "vx_police_outrider", "oruun": "vx_oruun_skiff", "lantern": "vx_pirate_gaff", "marr": "vx_hunter_headsman"}
+const HELP_NAMES := {"customs": "The police", "oruun": "The Oruun", "lantern": "The pirates of Gallows Rock", "marr": "Ysolde Marr"}
 const HELP_KINDS := ["jumpers", "convoy", "patrol", "plunder", "repair", "supply"]
 const HELP_MAX := 3
 ## Who rides along on these whatever your standing.
@@ -1071,6 +1071,8 @@ func _send(out: Array, who: String, n: int):
 ## for the Concord and the Lantern Syndicate for the pirates.
 func grudge(o: Dictionary) -> int:
 	var f := str(o.get("foe", ""))
+	if f == "vharr" and g.story.flag("song_lure"):
+		return -1             # their fleet burned at Crossroads (tools/content_act3.py)
 	if f != "vharr" and g.factions.is_ai(f) and g.factions.standing(f) <= GRUDGE_AT:
 		return 1
 	return 1 if grudge_org(f) != "" else 0
@@ -1085,7 +1087,7 @@ func odds_text(o: Dictionary) -> String:
 	for h in helpers(o):
 		var n := int(h[1])
 		bits.append("Ysolde Marr flies with you" if str(h[0]) == "marr" else "%s send%s %d ship%s with you" % [help_name(str(h[0])), "" if HELP_NAMES.has(str(h[0])) else "s", n, "" if n == 1 else "s"])
-	if str(o.get("kind", "")) in ["jumpers", "convoy", "patrol", "plunder", "repair", "satheft", "supply", "scout"] and grudge(o) > 0:
+	if str(o.get("kind", "")) in ["jumpers", "convoy", "patrol", "plunder", "repair", "satheft", "supply", "scout", "muster"] and grudge(o) > 0:
 		var who := grudge_org(str(o.foe))
 		bits.append("%s hold%s a grudge: expect more ships" % [help_name(who if who != "" else str(o.foe)), "" if who != "" else "s"])
 	return " · ".join(bits)

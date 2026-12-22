@@ -44,6 +44,7 @@ func fresh():
 	g.entrances.clear()
 	if g.get("finale") != null:
 		g.finale.clear()
+		g.wfinale.clear()
 		g.comms.clear()
 	if g.get("foeab") != null:
 		g.foeab.rng.seed = 6161  # enemy abilities: opening cooldowns

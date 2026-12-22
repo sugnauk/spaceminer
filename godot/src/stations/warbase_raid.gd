@@ -82,12 +82,28 @@ func listening() -> bool:
 func at_deck(q: Vector2) -> Vector2:
 	return (q + off) * T
 
+## Which deck this is and the piece of it you see. heart_raid.gd has its own.
+func deck_id() -> String:
+	return "base:" + side
+
+func piece() -> Dictionary:
+	return BASES[side]
+
+## Last changes to a deck before it is cropped.
+func prepare(_src):
+	pass
+
+## Is this mark of the plan left out?
+func skip(_m: Array) -> bool:
+	return false
+
 func generate():
 	side = str(mission.get("warbase", "vharr"))
-	bs = BASES[side]
+	bs = piece()
 	raised = true
-	var whole = Plans.plan("base:" + side)
+	var whole = Plans.plan(deck_id())
 	var src = whole.floors[0].grid
+	prepare(src)
 	mw = int(bs.x1) - int(bs.x0) + PAD * 2
 	mh = int(bs.y1) - int(bs.y0) + PAD * 2
 	off = Vector2(PAD - int(bs.x0), PAD - int(bs.y0))
@@ -212,10 +228,10 @@ func _add(nm: String, kind: String, p: Vector2, lift := 0.0):
 		covers.append(box)
 
 func _dress():
-	var whole = Plans.plan("base:" + side)
+	var whole = Plans.plan(deck_id())
 	for m in whole.marks:
 		var q := Vector2(m[2], m[3]) + off
-		if int(m[1]) != 0 or not tiles.has(Vector2i(q)) or q.distance_to((bs["in"] as Vector2) + off) < 1.8:
+		if skip(m) or int(m[1]) != 0 or not tiles.has(Vector2i(q)) or q.distance_to((bs["in"] as Vector2) + off) < 1.8:
 			continue
 		var p := q * T
 		var k = m[4] if m.size() > 4 else 0
@@ -384,6 +400,10 @@ func step_alarm_wave():
 
 # ------------------------------------------------------------------ the job
 
+## Seconds of work on one goal.
+func work_t() -> float:
+	return KNOT_T if listening() else PLANT_T
+
 func left() -> int:
 	return goals.filter(func(q): return not bool(q.done)).size()
 
@@ -392,10 +412,13 @@ func step_mission(dt: float):
 	working = false
 	if fuse >= 0.0:
 		_step_fuse(dt)
-	if dead or leaving:
-		return
+	if not dead and not leaving:
+		work(dt)
+
+## What you have your hands on, or are holding still beside.
+func work(dt: float):
 	for q in goals:
-		if bool(q.done) or (player.p as Vector2).distance_to(q.p) > USE_R:
+		if bool(q.done) or q.get("shut", false) or (player.p as Vector2).distance_to(q.p) > USE_R:
 			continue
 		if listening():
 			# the recorder does the work, if you stand still by it
@@ -408,7 +431,7 @@ func step_mission(dt: float):
 			else:
 				working = true
 				q.t = float(q.t) + dt
-		if float(q.t) >= (KNOT_T if listening() else PLANT_T):
+		if float(q.t) >= work_t():
 			_finish(q)
 
 func _finish(q: Dictionary):
@@ -468,17 +491,23 @@ func update_near():
 	if near is Dictionary and str(near.kind) != "exit":
 		return
 	for q in goals:
-		if bool(q.done) or (player.p as Vector2).distance_to(q.p) > USE_R:
+		if bool(q.done) or q.get("shut", false) or (player.p as Vector2).distance_to(q.p) > USE_R:
 			continue
 		if listening():
 			near = {"kind": "warbase", "q": q}
 			prompt = "Recording %s  %d%%" % [str(q.name), int(100.0 * float(q.t) / KNOT_T)] if working else "Stand still to record %s" % str(q.name)
 		else:
 			near = {"kind": "warbase", "q": q}
-			prompt = "Setting the charge  %d%%" % int(100.0 * float(q.t) / PLANT_T) if working else g.controls.prompt("interact") + " Set a charge on %s" % str(q.name)
+			prompt = goal_prompt(q)
 		return
 	if near is Dictionary:
-		prompt = g.controls.prompt("interact") + (" Out through %s" % str(bs.name).to_lower() if objective.done else " Leave (you'll have to start again)")
+		prompt = exit_prompt()
+
+func exit_prompt() -> String:
+	return g.controls.prompt("interact") + (" Out through %s" % str(bs.name).to_lower() if objective.done else " Leave (you'll have to start again)")
+
+func goal_prompt(q: Dictionary) -> String:
+	return "Setting the charge  %d%%" % int(100.0 * float(q.t) / work_t()) if working else g.controls.prompt("interact") + " Set a charge on %s" % str(q.name)
 
 func interact():
 	if near is Dictionary and str(near.get("kind", "")) == "warbase":
@@ -550,15 +579,17 @@ func draw_room(v):
 				v.put(md("core"), p, t * 0.5, 1.0, tint(RUST_SLOT), 20.0 + sin(t) * 2.0, p.y + 34.0)
 		v.add_light(p + Vector2(0, 24), 40.0, 190.0, gl, 0.7 + 0.5 * b)
 	for q in goals:
-		if not visible_at(q.p, 60.0):
-			continue
-		var z := floor_rise(q.p)
-		if bool(q.done) and not listening():
-			v.put("vx_bk_charge", (q.p as Vector2) + Vector2(0, -9), 0.0, 1.2, Color(0, 0, 0, 1), 4.0, q.p.y - 6.0)
-			v.add_light((q.p as Vector2) + Vector2(0, -9), z + 14.0, 80.0, Color(1.0, 0.2, 0.12), 0.4 + 0.9 * float(int(t * (3.0 if fuse > 20.0 else 8.0)) % 2))
-		elif not bool(q.done):
-			var k := float(q.t) / (KNOT_T if listening() else PLANT_T)
-			v.add_light((q.p as Vector2) + Vector2(0, -12), z + 20.0, 90.0, Color(1.0, 0.3, 0.3).lerp(Color(0.5, 1.0, 0.8), k) if listening() else Color(1.0, 0.75, 0.35), 0.8 + 0.4 * sin(t * (3.0 + 6.0 * k)))
+		if visible_at(q.p, 60.0):
+			draw_goal(v, q)
+
+func draw_goal(v, q: Dictionary):
+	var z := floor_rise(q.p)
+	if bool(q.done) and not listening():
+		v.put("vx_bk_charge", (q.p as Vector2) + Vector2(0, -9), 0.0, 1.2, Color(0, 0, 0, 1), 4.0, q.p.y - 6.0)
+		v.add_light((q.p as Vector2) + Vector2(0, -9), z + 14.0, 80.0, Color(1.0, 0.2, 0.12), 0.4 + 0.9 * float(int(t * (3.0 if fuse > 20.0 else 8.0)) % 2))
+	elif not bool(q.done):
+		var k := float(q.t) / work_t()
+		v.add_light((q.p as Vector2) + Vector2(0, -12), z + 20.0, 90.0, Color(1.0, 0.3, 0.3).lerp(Color(0.5, 1.0, 0.8), k) if listening() else Color(1.0, 0.75, 0.35), 0.8 + 0.4 * sin(t * (3.0 + 6.0 * k)))
 
 ## Marks over the voxels are drawn at the height people stand at.
 func draw_combat_fx(_lift: Callable):
@@ -595,11 +626,11 @@ func draw_fx():
 		elif str(e.state) == "fight" and not alarm:
 			fx_node.draw_arc(top, 5.0, -PI / 2, -PI / 2 + TAU * clampf(call_t / CALL, 0.0, 1.0), 20, Color(1.0, 0.25, 0.2), 2.0)
 	for q in goals:
-		if not bool(q.done):
+		if not bool(q.done) and not q.get("shut", false):
 			var m: Vector2 = up.call((q.p as Vector2) + Vector2(0, -14), 58.0 + 2.0 * sin(t * 3.0))
 			fx_node.draw_colored_polygon(PackedVector2Array([m + Vector2(-4, -6), m + Vector2(4, -6), m]), Color("#ffce69"))
 			if float(q.t) > 0.0:
-				fx_node.draw_arc(m + Vector2(0, -14), 6.0, -PI / 2, -PI / 2 + TAU * minf(1.0, float(q.t) / (KNOT_T if listening() else PLANT_T)), 24, Color("#8fe07a"), 2.4)
+				fx_node.draw_arc(m + Vector2(0, -14), 6.0, -PI / 2, -PI / 2 + TAU * minf(1.0, float(q.t) / work_t()), 24, Color("#8fe07a"), 2.4)
 
 func feed_suit():
 	super()

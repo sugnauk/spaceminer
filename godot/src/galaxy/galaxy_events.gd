@@ -81,6 +81,8 @@ func event_at(wi: int) -> Dictionary:
 	return {}
 
 func name_of(e: Dictionary) -> String:
+	if e.has("last"):
+		return g.wfinale.title(e)
 	if e.has("story"):
 		return g.finale.title(e)
 	return "%s at %s" % [str(KIND.get(str(e.att), "Battle")), str(g.db.systems[int(e.si)].name)]

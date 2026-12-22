@@ -62,7 +62,7 @@ func entries() -> Array:
 	_cargo(out)
 	_plots(out)
 	_merc(out)
-	for m in ["outlaws", "story", "war", "finale", "gevents"]:
+	for m in ["outlaws", "story", "war", "finale", "wfinale", "gevents"]:
 		if g.get(m) != null:
 			out.append_array(g.get(m).entries(self))
 	_rescue(out)

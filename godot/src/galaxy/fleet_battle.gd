@@ -406,7 +406,7 @@ func check(e: Dictionary):
 	if str(e.bt.over) != "":
 		return
 	for side in [str(e.att), str(e.def)]:
-		if g.finale.hold_line(e, side):
+		if g.finale.hold_line(e, side) or g.wfinale.hold_line(e, side):
 			continue           # a story's flagship: they stand until you have been aboard
 		if frac(e, side) <= BREAK and not g.titans.holds(e, side):
 			rout(e, side)
@@ -486,6 +486,7 @@ func step(e: Dictionary, dt: float):
 	b.t = float(b.t) + dt
 	g.titans.step(e, dt)
 	g.msiege.step(e, dt)
+	g.wfinale.step(e, dt)
 	if str(b.over) != "":
 		b.end = float(b.end) - dt
 		if float(b.end) <= 0.0:
@@ -515,7 +516,7 @@ func step(e: Dictionary, dt: float):
 	g.bgoals.step(e, dt)
 	g.ults.step_cmd(e, dt)
 	g.finale.step(e, dt)
-	if float(b.t) > LIVE_MAX and not e.has("story") and str(b.over) == "":
+	if float(b.t) > LIVE_MAX and not e.has("story") and not e.has("last") and str(b.over) == "":
 		rout(e, str(e.att) if frac(e, str(e.att)) <= frac(e, str(e.def)) else str(e.def))
 
 func finish(e: Dictionary):
@@ -777,6 +778,8 @@ func ai(_wi: int, w: Dictionary, s: Dictionary, dt: float) -> bool:
 	if s.has("duel"):
 		return false
 	s.state = "line"
+	if g.wfinale.lead(cur, s, dt):
+		return true            # drawn to the sixth ship (war_finale.gd)
 	if g.ults.cmd_winding(s):
 		return true            # a flagship holds still for its Spinal Lance
 	var at := post(cur, s)
@@ -875,6 +878,7 @@ func draw_voxel(v):
 	g.titans.draw_voxel(v)
 	g.bgoals.draw_voxel(v)
 	g.finale.draw_voxel(v)
+	g.wfinale.draw_voxel(v)
 	if not live(cur):
 		return
 	var t := float(g.time)
@@ -942,3 +946,4 @@ func draw(d):
 		if s.get("cmdr", false):
 			d.label(top + Vector2(0, -14.0 * px), "%s · FLAGSHIP" % commander(side).to_upper(), col, 10)
 	g.finale.draw(d)
+	g.wfinale.draw(d)

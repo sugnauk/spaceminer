@@ -159,6 +159,15 @@ const STORY_TALK := {
 	"war_vharr": [["Declared war on the whole Swarm. One ship!", "One ship and everybody behind it."]],
 	"war_concord": [["That's the one who's at war with the Concord.", "Then I never saw them. Neither did you."]],
 	"war_rust": [["Picked a fight with the Clans, of all people.", "What did the Clans ever do to them?"]],
+	# the last war (tools/content_act3.py)
+	"bench_marines": [["Three marines rode into the Broodcrown behind that one.", "Volunteers? Or did they lose a bet?"]],
+	"bench_cutters": [["Dagny Brack cut her way through the Broodcrown. With that pilot.", "And charged by the metre, I bet."]],
+	"promise_ship": [["Promised the envoy her ship back. Out loud.", "You don't promise the Oruun a thing and forget it."]],
+	"promise_end": [["Said they'd end the Swarm's war for good.", "People say that. That one might."]],
+	"plan_spear": [["Hit the Broodcrown in the dark, the night before. That pilot's idea!", "And Holt agreed to it?"]],
+	"plan_wall": [["Not one hull lost before the battle. That was the plan.", "Good plan. My sister was on one."]],
+	"song_home": [["The sixth ship's home! I heard her come in. Everyone did.", "That's who flew beside her. There."], ["My neighbour's great-aunt walked off that ship.", "And carried her own bag, I heard."]],
+	"song_lure": [["The Swarm's whole fleet, gone. They just flew at the singing.", "I saw it from the ring. I don't talk about it."], ["All forty got out. The ship didn't.", "They ring for her every night. Listen."]],
 	"morrow_exposed": [["Morrow sold the inspection times. That pilot turned him in.", "I liked Morrow."]],
 	"morrow_bought": [["Funny how the Morrow inquiry just stopped.", "Hilarious. Keep your voice down."]],
 	"keelyard_lit": [["The Keelyard's hot again, thanks to an outsider.", "That outsider. There."]],
@@ -689,7 +698,7 @@ func _wing_home(dt: float):
 
 ## Your side is losing a fleet battle: a friendly third fleet takes its part.
 func _relief(e: Dictionary):
-	if e.get("relief", "") != "" or not e.joined or e.has("story") or str(e.bt.over) != "":
+	if e.get("relief", "") != "" or not e.joined or e.has("story") or e.has("last") or str(e.bt.over) != "":
 		return
 	var ally := str(e.ally)
 	var foe := str(e.foe)
