@@ -13,6 +13,8 @@ system, so it plays the way the board already does:
   kind   jumpers (hunt a leader and escorts), convoy (escort freighters
          out to the rim), blockade (run supplies through a cordon)
   at     atlas key of the system it happens in
+  flagship.renegade  what the foe's fleet is called when its captain answers to
+         no faction any more: fighting them costs that faction nothing
   foe    who you fight: concord, rust, vharr or pirates (Gallows Rock gangs)
   tier   0-4 on the shared tier scale (tiers.gd); the board still asks for
          the ship that tier needs
@@ -220,20 +222,20 @@ STORIES = {
         ]),
     "warmaster": dict(
         name="The Red Anvil", who="holt", side="concord", org="", need=30,
-        pitch="Warmaster Teague is massing the Clan fleet for one big push. Admiral Holt means to end it on his own bridge.",
+        pitch="The Clans threw Halvard Teague out for wanting a war. He stole a fleet and came to start one anyway. Admiral Holt means to end it on his own bridge.",
         steps=[
-            dict(kind="jumpers", at="highbank", foe="rust", tier=1, name="Eyes of the Clan",
-                 text="Hunt the Clan scout leader counting hulls off %s",
-                 brief="Teague's scouts have been counting my hulls for a month. Take their leader before the numbers get home."),
+            dict(kind="jumpers", at="highbank", foe="rust", tier=1, name="Eyes of the outcast",
+                 text="Hunt the outcast scout leader counting hulls off %s",
+                 brief="The Clans have no quarrel with us. Halvard Teague does, and they cast him out for it. His scouts have been counting my hulls for a month. Take their leader before the numbers get home."),
             dict(kind="convoy", at="kepler", foe="rust", tier=2, name="Shells for the line",
                  text="Escort a %d-ship munitions convoy out of %s to the fleet (%d must get through)",
-                 brief="A fleet without shells is a parade. The Clans know this convoy's route. I would like it to arrive anyway."),
-            dict(kind="jumpers", at="crossroads", foe="rust", tier=2, name="The Warmaster's courier",
-                 text="Run down the Clan courier carrying Teague's battle orders off %s",
+                 brief="A fleet without shells is a parade. Teague knows this convoy's route. I would like it to arrive anyway."),
+            dict(kind="jumpers", at="crossroads", foe="rust", tier=2, name="The outcast's courier",
+                 text="Run down the outcast courier carrying Teague's battle orders off %s",
                  brief="One courier carries his battle orders. Bring me those and I will know where the Red Anvil stands in the line."),
         ],
         flagship=dict(
-            target="teague", foe="rust", ship="Red Anvil", model="vx_rust_capital", special="slam", fleet=[84, 92],
+            target="teague", foe="rust", renegade="Outcast", ship="Red Anvil", model="vx_rust_capital", special="slam", fleet=[84, 92],
             gun="maul", paint="war_anvil", title="Anvilbreaker",
             lines=dict(
                 hail="This is Teague, aboard the Red Anvil. Holt, you brought a miner to a war. I'll have the wreck made into a chair.",
@@ -247,7 +249,7 @@ STORIES = {
                 beaten="Hah... done. Finish it, or put me in irons. I'll not beg.",
                 destruct="Hear that? My crew just lit the reactor. Run, miner. Run!"),
             side=dict(
-                brief="The Clan fleet is at Crossroads and so are we. Break the Red Anvil's pylons and I will put you through her hull.",
+                brief="Teague has brought his stolen fleet to Crossroads and so are we. Break the Red Anvil's pylons and I will put you through her hull.",
                 launch="Boarding pod away. All guns, cover them!",
                 aboard="Three marines with you, and a breach we can hold six minutes. Find Teague. End this.",
                 support="Broadside! Hold on to something in there!",
@@ -255,31 +257,31 @@ STORIES = {
                 escape="Her reactor is going critical. Get back to that pod, now!",
                 clear="We have you. Look back, pilot. You don't see that twice.")),
         finale=[
-            dict(label="Teague in irons", stand={"concord": 14, "rust": -8}, credits=60000,
+            dict(label="Teague in irons", stand={"concord": 14, "rust": 6}, credits=60000,
                  deeds={"holt": "Took Warmaster Teague's surrender after the Red Anvil was boarded", "teague": "Taken in irons off his own bridge"},
-                 news="THE RED ANVIL IS GONE. Warmaster Halvard Teague taken alive on his own bridge by a single pilot and three marines. The Clan fleet is in full retreat.",
-                 flag="teague_captured", result="You brought Teague back in irons. The Clans have a new Warmaster and a smaller fleet."),
-            dict(label="Teague dead", stand={"concord": 8, "rust": -16}, credits=20000,
-                 deeds={"holt": "Broke the Clan fleet the day the Red Anvil burned", "teague": "Died on the bridge of the Red Anvil"},
-                 news="THE RED ANVIL IS GONE. Warmaster Halvard Teague killed on his own bridge as his flagship burned. The Clan fleet is in full retreat.",
-                 flag="teague_killed", result="Teague died with the Red Anvil. The Clans have a new Warmaster and a long memory."),
+                 news="THE RED ANVIL IS GONE. The outcast Halvard Teague taken alive on his own bridge by a single pilot and three marines. His stolen fleet has scattered, and Bannerhold wants its hulls back.",
+                 flag="teague_captured", result="You brought Teague back in irons. The Clans are quietly glad to see the back of him."),
+            dict(label="Teague dead", stand={"concord": 8, "rust": 2}, credits=20000,
+                 deeds={"holt": "Broke the outcast fleet the day the Red Anvil burned", "teague": "Died on the bridge of the Red Anvil"},
+                 news="THE RED ANVIL IS GONE. The outcast Halvard Teague killed on his own bridge as his flagship burned. His stolen fleet has scattered.",
+                 flag="teague_killed", result="Teague died with the Red Anvil. The Clans drank to him once, and hung no banner."),
         ]),
     "archivist": dict(
         name="The Reliquary", who="vosk", side="rust", org="", need=30, after=["cold_forges"],
-        pitch="The Concord's Archivist stole the Clans' oldest banner for his vaults. High Banner Vosk wants it back, and him with it.",
+        pitch="Archivist Sorrel stole the Clans' oldest banner for his vaults, and the Senate says it never gave the order. High Banner Vosk wants it back, and him with it.",
         steps=[
             dict(kind="convoy", at="clan_hold", foe="concord", tier=1, name="Hide the relics",
                  text="Escort a %d-ship reliquary train out of %s before the Archivist's people find it (%d must get through)",
-                 brief="Sorrel robs our dead and calls it study. Get what is left out of Bannerhold before his ships come back."),
+                 brief="I have no fight with the Concord. I have one with Sorrel, who robs our dead and calls it study. Get what is left out of Bannerhold before his ships come back."),
             dict(kind="blockade", at="foundry", foe="concord", tier=2, name="Shield keys",
-                 text="Run Kell's shield breakers past the Concord cordon to the outpost off %s",
+                 text="Run Kell's shield breakers past the Archivist's cordon to the outpost off %s",
                  brief="His ship wears relic shields. Kell has built something that cracks them. It has to get past his picket first."),
             dict(kind="jumpers", at="foundry", foe="concord", tier=2, name="The vault guard",
                  text="Break the Archivist's vault guard off %s",
                  brief="His vault guard flies ahead of him, always. Kill the guard and he has to come himself."),
         ],
         flagship=dict(
-            target="sorrel", foe="concord", ship="Reliquary", model="vx_concord_capital", special="lance", fleet=[84, 92],
+            target="sorrel", foe="concord", renegade="Relic Guard", ship="Reliquary", model="vx_concord_capital", special="lance", fleet=[84, 92],
             gun="reliquary", paint="war_relic", title="Vaultbreaker",
             lines=dict(
                 hail="Archivist Sorrel, aboard the Reliquary. You are about to damage things you cannot possibly understand.",
@@ -301,13 +303,13 @@ STORIES = {
                 escape="She's going to blow! Leave the trinkets. RUN!",
                 clear="Ha! Look at her burn. Drinks at Bannerhold, for as long as you live.")),
         finale=[
-            dict(label="Sorrel in chains", stand={"rust": 14, "concord": -8}, credits=60000,
+            dict(label="Sorrel in chains", stand={"rust": 14, "concord": 4}, credits=60000,
                  deeds={"vosk": "Took back the first banner, and the Archivist with it", "sorrel": "Taken in chains off the Reliquary"},
-                 news="THE RELIQUARY IS LOST. Archivist Benedek Sorrel taken alive from his own bridge by a Clan boarding party of four. The Concord fleet has fallen back from Foundry.",
+                 news="THE RELIQUARY IS LOST. Archivist Benedek Sorrel taken alive from his own bridge by a Clan boarding party of four. The Senate says he acted alone, and his Relic Guard has left Foundry.",
                  flag="sorrel_captured", result="You brought Sorrel back in chains. The Relic Order has a new Archivist, and the Clans have their banner."),
-            dict(label="Sorrel dead", stand={"rust": 8, "concord": -16}, credits=20000,
+            dict(label="Sorrel dead", stand={"rust": 8, "concord": -4}, credits=20000,
                  deeds={"vosk": "Took back the first banner from the wreck of the Reliquary", "sorrel": "Died on the bridge of the Reliquary"},
-                 news="THE RELIQUARY IS LOST. Archivist Benedek Sorrel killed on his own bridge as his flagship broke apart. The Concord fleet has fallen back from Foundry.",
+                 news="THE RELIQUARY IS LOST. Archivist Benedek Sorrel killed on his own bridge as his flagship broke apart. The Senate says he acted alone, and his Relic Guard has left Foundry.",
                  flag="sorrel_killed", result="Sorrel died with his relics. The Relic Order will not forget who did it."),
         ]),
 }

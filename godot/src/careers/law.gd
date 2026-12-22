@@ -14,7 +14,7 @@ extends RefCounted
 ##    system. A fine left unpaid for 30 minutes turns into wanted level 1.
 ##  * Wanted 1: police scan you and fine you. Wanted 2+: police attack on
 ##    sight in that system, more of them at higher levels. Wanted 3+: a bounty
-##    is posted on you and Rustbanner hunters come looking, even out of law.
+##    is posted on you and freelance hunters come looking, even out of law.
 ##  * Dying with wanted 3+ sends you to Gravelock prison instead of the med
 ##    bay. The prison is served on foot (stations/prison.gd): drill
 ##    ore veins in its tunnels for merits that cut the sentence; a cutting
@@ -35,7 +35,7 @@ extends RefCounted
 ##  * Bounty hunters scale with your crime stat: none at 1, an occasional
 ##    lone fighter at 2, pairs at 3, licensed hunter packs at 4 and a wing
 ##    with a gunship at 5. Hunters alive when you jump follow you after
-##    PURSUIT_DELAY, for up to PURSUIT_HOPS jumps. Freelance (Rustbanner)
+##    PURSUIT_DELAY, for up to PURSUIT_HOPS jumps. Freelance
 ##    hunters can be shot freely; killing a Concord-licensed hunter in lawful
 ##    space is a crime.
 ##  * Prison: sleep in your bunk (time runs REST_SPEED times faster, no
@@ -1015,7 +1015,7 @@ func _on_destroyed(info: Dictionary):
 	elif bool(info.get("licensed", false)):
 		g.notify("Licensed hunter down in lawless space: no one to report it", Color("#ffd27a"))
 	else:
-		g.notify("Freelance hunter down: the Clans won't press charges", Color("#ffd27a"))
+		g.notify("Freelance hunter down: nobody will press charges", Color("#ffd27a"))
 
 func step_hunters(dt1: float, wi: int, w: Dictionary):
 	var lvl := max_wanted()

@@ -40,6 +40,14 @@ extends RefCounted
 ## their systems, market.gd), and so do sides at war. The Vharr sign
 ## nothing (the lore): with them it is war or a ceasefire, never peace or
 ## an embargo, and Vharr Gate keeps trading.
+## The Concord and the Rustbanner Clans are different (NEUTRAL): the Clans are
+## a third party who keep their own law and fight nobody but the Vharr and
+## whoever comes for them. The pair holds an uneasy peace ("neutral") for
+## good: tension still moves it into trade disputes (an embargo) and out
+## again, but never to war, rivalry or an alliance, and neither takes the
+## other's systems (galaxy_sim.gd hands back what the Clans or the Concord
+## win from the Vharr there). A save from when they fought settles into it
+## the first time its relations are read (_settle()).
 ## Effects: galaxy_sim.at_war()/rivals() read the state, so ceasefires and
 ## peace stop attacks and recall fleets; allies' works supply each other's
 ## garrisons at TRADE_SHARE (galaxy_sim.works_share).
@@ -226,16 +234,19 @@ const REL_STATES := {
 	"ceasefire": {"name": "Ceasefire", "col": "#ffb04a"},
 	"tension": {"name": "Rivals", "col": "#e0d04a"},
 	"peace": {"name": "At peace", "col": "#7fd4ff"},
+	"neutral": {"name": "Uneasy peace", "col": "#a9c4c0"},
 	"alliance": {"name": "Allied", "col": "#5ae08a"},
 }
+const NEUTRAL_WHY := "The Clans live by their own law and want no part of the Concord's. They argue over tolls and cargo, and leave it at that."
 ## Starting relations and each pair's temper: the resting tension with no
 ## borders, occupations or common enemy.
 const REL_START := {
 	"rust|vharr": {"state": "war", "tension": 85.0, "why": "The Swarm raids Clan space; the Clans have fought it for a generation."},
 	"concord|vharr": {"state": "war", "tension": 85.0, "why": "The Swarm attacks Concord worlds and will sign nothing."},
-	"concord|rust": {"state": "tension", "tension": 40.0, "why": "Old border rivals: the Clans resent Concord law and tolls."},
+	"concord|rust": {"state": "neutral", "tension": 30.0, "why": NEUTRAL_WHY},
 }
-const REST := {"rust|vharr": 80.0, "concord|vharr": 80.0, "concord|rust": 40.0}
+const REST := {"rust|vharr": 80.0, "concord|vharr": 80.0, "concord|rust": 30.0}
+const NEUTRAL := ["concord|rust"]    # pairs that never fight, whatever happens
 const BORDER_T := 2.5            # tension per shared border lane
 const OCC_T := 30.0              # tension per system one side occupies of the other's
 const BATTLE_T := 20.0           # tension while they fight
@@ -274,7 +285,57 @@ func relations() -> Dictionary:
 			var d: Dictionary = REL_START[k]
 			s.rel[k] = {"state": d.state, "since": float(s.get("rel_t", 0.0)), "tension": float(d.tension), "weary": 0.0,
 				"embargo": false, "why": str(d.why), "lost": 0.0, "where": -1, "cause": ""}
+	for k in NEUTRAL:
+		if str(s.rel[k].state) != "neutral":
+			_settle(k, s.rel[k])
 	return s.rel
+
+func neutral(a: String, b: String) -> bool:
+	return rel_pair(a, b) in NEUTRAL
+
+## A save from before the Clans were neutral: the pair stops fighting, their
+## fleets go home, their battles break off and each gets back what the other
+## occupied. Blockades, raids and sieges between them end by themselves once
+## the war behind them is over (conflicts.gd).
+func _settle(pk: String, r: Dictionary):
+	var s: Dictionary = g.galaxy.state()
+	var ab: PackedStringArray = pk.split("|")
+	var a := ab[0]
+	var b := ab[1]
+	var fought := str(r.state) in ["war", "ceasefire"]
+	r.state = "neutral"
+	r.since = float(s.get("rel_t", 0.0))
+	r.tension = minf(float(r.tension), float(REST[pk]))
+	r.weary = 0.0
+	r.lost = 0.0
+	r.where = -1
+	r.embargo = false
+	r.why = NEUTRAL_WHY
+	for fl in (s.get("fleets", []) as Array).duplicate():
+		if neutral(str(fl.fac), str(s.owner.get(str(int(fl.to)), ""))):
+			s.fleets.erase(fl)
+			_go_home(str(fl.fac), int(fl.from), float(fl.strength))
+	_stand_down(a, b, true)
+	for k in s.owner.keys():
+		var sv := str(s.get("sov", {}).get(k, ""))
+		if sv != "" and neutral(str(s.owner[k]), sv):
+			var was := str(s.owner[k])
+			s.owner[k] = sv
+			s.loyalty[k] = 100.0
+			if s.contested.has(k):
+				s.contested[k].def = sv    # a third side's siege goes on, against the new holder
+			if g.get("gsim") != null:
+				g.gsim.flip_sectors(int(k), was, sv)
+	if g.get("cjobs") != null:
+		g.cjobs.on_settled(a, b)
+	if fought:
+		_log(a, b, "neutral", "The fighting is over. The Clans want no part of the Concord's wars; every system goes back to its own people.", true)
+
+## Survivors rejoin the garrison they came from, if it still stands.
+func _go_home(f: String, si: int, n: float):
+	var s: Dictionary = g.galaxy.state()
+	if str(s.owner.get(str(si), "")) == f:
+		s.strength[str(si)] = float(s.strength.get(str(si), 0.0)) + n
 
 func rel(a: String, b: String) -> Dictionary:
 	return relations().get(rel_pair(a, b), {})
@@ -440,7 +501,7 @@ func relations_step(dt: float, offline := false) -> Array:
 		# embargo between rivals: on and off with a gap
 		if not vh:
 			var emb := bool(r.embargo)
-			if not emb and str(r.state) == "tension" and t >= TO_EMBARGO:
+			if not emb and str(r.state) in ["tension", "neutral"] and t >= TO_EMBARGO:
 				r.embargo = true
 				changes.append(_log(a, b, "embargo", "Embargo: no trade between their systems over %s." % r.cause, offline))
 			elif emb and (t <= END_EMBARGO or str(r.state) in ["peace", "alliance"]):
@@ -474,19 +535,18 @@ func _log(a: String, b: String, to: String, why: String, offline: bool, from := 
 	return e
 
 ## A ceasefire or peace: battles between them break off and survivors go
-## home (fleets on their way turn back when they arrive, galaxy_sim).
-func _stand_down(a: String, b: String):
+## home (fleets on their way turn back when they arrive, galaxy_sim). `all`:
+## the ones you could join too (galaxy_events.gd then closes the event).
+func _stand_down(a: String, b: String, all := false):
 	var s: Dictionary = g.galaxy.state()
 	for k in s.contested.keys():
 		var c: Dictionary = s.contested[k]
 		if not ((str(c.att) == a and str(c.def) == b) or (str(c.att) == b and str(c.def) == a)):
 			continue
-		if c.has("ev"):
+		if c.has("ev") and not all:
 			continue    # a galaxy battle event you can join plays out
 		s.contested.erase(k)
-		var back := int(c.from)
-		if str(s.owner.get(str(back), "")) == str(c.att):
-			s.strength[str(back)] = float(s.strength.get(str(back), 0.0)) + float(c.s)
+		_go_home(str(c.att), int(c.from), float(c.s))
 
 ## A line for the panel: state, embargo and the reason.
 func rel_text(a: String, b: String) -> String:

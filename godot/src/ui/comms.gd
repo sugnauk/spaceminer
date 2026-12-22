@@ -3,7 +3,7 @@ extends CanvasLayer
 ## fight, with who is talking, a signal trace that moves with the voice and the
 ## line typed out as they say it. Reached as g.comms; works in space and on foot, over the mode
 ## scenes (scenes.gd is layer 60). Lines queue and are said one at a time.
-##   g.comms.say("Warmaster Teague", "RED ANVIL", "Boarders?", col, true)
+##   g.comms.say("Halvard Teague", "RED ANVIL", "Boarders?", col, true)
 ## `foe`: the other side is on your channel, so the card is broken up by static.
 
 const Style := preload("res://src/ui/ui_style.gd")

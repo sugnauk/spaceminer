@@ -3,7 +3,7 @@ extends "res://src/stations/derelict.gd"
 ## from its seed (src/planets/surface_gen.gd), under the same fixed 65° voxel
 ## camera as the stations, zoomed out a little for the open air. Your ship
 ## stands on its pad; walk out to shop, take contracts, hand-mine ore into
-## your backpack, cut salvage from a wreck or fight a Rustbanner camp, then
+## your backpack, cut salvage from a wreck or fight an outcast camp, then
 ## walk back aboard and take off.
 ##
 ## Built on the derelict scene (src/stations/derelict.gd): it inherits the

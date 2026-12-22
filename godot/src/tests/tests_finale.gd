@@ -180,6 +180,7 @@ func test_finale_outcomes():
 		var held: int = gs.owner.values().count(foe)
 		var old: String = g.people.name_of("teague")
 		var cr := float(g.S.credits)
+		var clans: float = g.factions.standing("rust")
 		if out == 0:
 			s.player.p = s.captain.p
 			s.update_near()
@@ -210,7 +211,9 @@ func test_finale_outcomes():
 		for q in gs.owner:
 			if str(gs.owner[q]) == foe:
 				now_t += float(gs.strength.get(q, 0.0))
-		ok(now_t < total * 0.95 and now_t > 0.0 and gs.owner.values().count(foe) == held, "their garrisons shrink but they keep their systems")
+		ok(is_equal_approx(now_t, total) and gs.owner.values().count(foe) == held, "an outcast's fall costs the Clans nothing: same garrisons, same systems")
+		ok(g.factions.standing("rust") >= clans, "and they don't hold it against you (%+d)" % int(g.factions.standing("rust") - clans))
+		ok(g.people.name_of("haldane") == "Warmaster Bryn Haldane", "their own Warmaster stays in the seat")
 		ok(str(e.bt.over) == "concord", "their fleet breaks")
 		for i in range(300):
 			g.gevents.step(0.1)

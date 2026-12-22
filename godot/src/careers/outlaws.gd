@@ -341,7 +341,7 @@ func spawn(o: Dictionary):
 		e.wing_name = str(o.wings[i])
 	if o.state == "hide":
 		for i in range(int(GUARDS[tier])):
-			var t: Dictionary = g.combat.spawn(wi, "rust", "pdturret", at + Vector2.from_angle(TAU * (i + 0.5) / float(GUARDS[tier])) * 160.0)
+			var t: Dictionary = g.combat.spawn_pirate(wi, "pdturret", at + Vector2.from_angle(TAU * (i + 0.5) / float(GUARDS[tier])) * 160.0)
 			t.aggro = true
 			t.outlaw = true
 			t.home = t.p

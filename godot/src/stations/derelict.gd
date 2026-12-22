@@ -1757,7 +1757,7 @@ func step_sniper(e: Dictionary, tg: Dictionary, dt: float):
 		e.snipe = SNIPE_AIM
 		e.aim_at = tp + Vector2.from_angle(rng.randf() * TAU) * 30.0
 
-## Guards and Rust clan flush you out of cover with a grenade now and then.
+## Guards and Clan outcasts flush you out of cover with a grenade now and then.
 func maybe_foe_nade(e: Dictionary, tp: Vector2):
 	var f := str(mission.foe)
 	var tier := tier_n()

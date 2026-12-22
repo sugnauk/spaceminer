@@ -18,7 +18,7 @@ extends RefCounted
 ##   convoy    (v0.47) escort a line of freighters from the station to the
 ##             jump point on the rim. Raider waves come for them on the way;
 ##             enough of them must get through. They wait while you're away.
-##   blockade  (v0.47) run relief supplies through a cordon of Clan or Vharr
+##   blockade  (v0.47) run relief supplies through a cordon of pirate or Vharr
 ##             ships ringing a besieged outpost. Ships that spot you turn on
 ##             you; dock at the outpost to finish. Losing your ship fails it.
 ##             Since conflict contracts (conflict_jobs.gd) these are posted
@@ -441,12 +441,12 @@ func make(o: Dictionary, reward: Dictionary, top: int) -> bool:
 			o.text = "Escort a %d-ship convoy of %s out to the rim of %s (%d must get through)" % [n, o.cargo, place_name(wi), int(o.need)]
 		"blockade":
 			o.site = rim_pos(wi)
-			o.foe = "vharr" if randf() < 0.5 or str(o.get("faction", "")) == "rust" else "rust"
+			o.foe = "vharr" if randf() < 0.5 else "pirates"
 			o.cordon = CORDON_SIZE[tier]
 			o.spawned = false
 			o.spotted = false
 			reward.credits = g.pay.tidy(g.pay.job_pay(tier, MINUTES.blockade * travel_mult(wi)) * BLOCKADE_RISK)
-			o.text = "Run the %s blockade: relief supplies to the besieged outpost on the rim of %s" % ["Vharr" if str(o.foe) == "vharr" else "Clan", place_name(wi)]
+			o.text = "Run the %s blockade: relief supplies to the besieged outpost on the rim of %s" % ["Vharr" if str(o.foe) == "vharr" else "pirate", place_name(wi)]
 		_:
 			return false
 	reward.items = merge_items(reward.items, craft_reward(tier, top))
@@ -771,6 +771,7 @@ func spawn_jumper(o: Dictionary):
 	s.bounty = int(o.id)
 	s.wanted = str(o.target)
 	o.ship_id = int(s.id)
+	_band(o, s)
 	if str(o.get("foe", "")) == "pirates":
 		s.crew = "pirate"
 	if o.get("board", false):
@@ -783,6 +784,7 @@ func spawn_jumper(o: Dictionary):
 		s.licensed = true
 	for k in range(int(o.get("escorts", 0)) + grudge(o)):
 		var e: Dictionary = g.combat.toughen(g.combat.spawn(wi, fac, "fighter", site + Vector2.from_angle(TAU * k / 2.0) * 60.0), int(o.get("tier", 0)), false)
+		_band(o, e)
 		if str(o.get("foe", "")) == "pirates":
 			e.crew = "pirate"
 		e.home = site
@@ -792,16 +794,23 @@ func spawn_jumper(o: Dictionary):
 			e.licensed = true
 	if wi == int(g.S.current) and not g.smoke:
 		if cj:
-			g.notify("%s: the %s are on the outer rim. Hunt them down." % [str(o.get("cname", "Contract")), g.conflicts.who(str(o.foe))], Color("#ff8a5c"))
+			g.notify("%s: the %s are on the outer rim. Hunt them down." % [str(o.get("cname", "Contract")), str(s.get("band", g.conflicts.who(str(o.foe))))], Color("#ff8a5c"))
 		else:
 			g.notify("%s's claim-jumpers are camped on the outer rim. Hunt them down." % str(o.target), Color("#ff8a5c"))
+
+## A renegade's ship says so (story.renegade): it isn't its old faction's.
+func _band(o: Dictionary, s: Dictionary) -> Dictionary:
+	var nm: String = g.story.renegade(o) if o.has("story") and g.get("story") != null else ""
+	if nm != "":
+		s.band = nm
+	return s
 
 ## One raider of a combat job: a pirate, or a Clan ship when the job is
 ## against the Clans themselves.
 func _raider(o: Dictionary, wi: int, k: String, p: Vector2) -> Dictionary:
 	if (o.has("ckey") or o.has("story")) and str(o.get("foe", "")) == "rust":
-		return g.combat.spawn(wi, "rust", k, p)
-	return g.combat.spawn_pirate(wi, k, p, true)
+		return _band(o, g.combat.spawn(wi, "rust", k, p))
+	return g.combat.spawn_pirate(wi, k, p)
 
 ## A combat-ladder group: its leader and escorts camp on the rim, out for you
 ## from the start.
@@ -1073,14 +1082,14 @@ func spawn_convoy_wave(o: Dictionary, ships: Array):
 	var c := convoy_centre(ships)
 	var ahead: Vector2 = (o.site - c).normalized()
 	var tier := int(o.get("tier", 0))
-	# a conflict escort's raiders fly their own colours when those are a raider fleet
+	# pirates, unless a conflict or story says whose raiders they are
 	var fac := "rust"
 	if (o.has("ckey") or o.has("story")) and g.get("cjobs") != null and g.cjobs.ship_fac(o, "rust") in ["rust", "vharr"]:
 		fac = g.cjobs.ship_fac(o, "rust")
 	for k in range(2 + tier + grudge(o)):
 		var cls: String = ["fighter", "gunship", "corvette", "fighter"][k % 4]
 		var p: Vector2 = c + ahead.rotated(randf_range(-1.2, 1.2)) * randf_range(550.0, 750.0)
-		var r: Dictionary = g.combat.toughen(g.combat.spawn(wi, fac, cls, p), int(o.get("tier", 0)), false)
+		var r: Dictionary = g.combat.toughen(_raider(o, wi, cls, p) if fac == "rust" else g.combat.spawn(wi, fac, cls, p), int(o.get("tier", 0)), false)
 		r.aggro = true
 		r.guard = int(o.id)
 		r.home = p
@@ -1139,7 +1148,8 @@ func spawn_cordon(o: Dictionary):
 	for k in range(n):
 		var a := face + (float(k) / float(n) - 0.5) * PI * 1.6
 		var p: Vector2 = o.site + Vector2.from_angle(a) * CORDON_R
-		var x: Dictionary = g.combat.spawn(wi, g.cjobs.ship_fac(o, "rust") if (o.has("ckey") or o.has("story")) and g.get("cjobs") != null else str(o.foe), CORDON_CLS[tier][k % 3], p)   # a run, not a fight: the cordon is not toughened
+		var x: Dictionary = g.combat.spawn(wi, g.cjobs.ship_fac(o, "rust") if (o.has("ckey") or o.has("story")) and g.get("cjobs") != null else ("rust" if str(o.foe) == "pirates" else str(o.foe)), CORDON_CLS[tier][k % 3], p)   # a run, not a fight: the cordon is not toughened
+		_band(o, x)
 		if str(o.foe) == g.conflicts.PIRATES:
 			x.crew = "pirate"
 		x.home = p

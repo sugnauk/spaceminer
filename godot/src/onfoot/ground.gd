@@ -24,7 +24,7 @@ const HIDDEN_NEED := 1           # finished contracts before the back room deals
 ## Who holds each kind of site: name, enemy model set and how they fight.
 const FOES := {
 	"bandit": {"name": "Bandits", "model": "vx_chr_bandit", "hp": 40.0, "dmg": 7.0, "rate": 1.6, "speed": 62.0, "range": 300.0},
-	"rust": {"name": "Rust clan", "model": "vx_chr_rust", "hp": 70.0, "dmg": 10.0, "rate": 1.0, "speed": 48.0, "range": 240.0},
+	"rust": {"name": "Clan outcasts", "model": "vx_chr_rust", "hp": 70.0, "dmg": 10.0, "rate": 1.0, "speed": 48.0, "range": 240.0},
 	"husk": {"name": "Alien husks", "model": "vx_chr_husk", "hp": 55.0, "dmg": 14.0, "rate": 0.0, "speed": 86.0, "range": 26.0},
 	"guard": {"name": "Corp security", "model": "vx_chr_guard", "hp": 60.0, "dmg": 9.0, "rate": 1.7, "speed": 58.0, "range": 360.0},
 }
@@ -453,7 +453,7 @@ func spawn_picket(m: Dictionary):
 	var n := 2 + clampi(tier, 1, MAX_TIER)
 	for k in range(n):
 		var cls: String = PICKET[mini(PICKET.size() - 1, (k + tier) / 2)]
-		var s: Dictionary = g.combat.spawn(wi, "rust", cls, p + Vector2.from_angle(TAU * k / n) * 260.0)
+		var s: Dictionary = g.combat.spawn_pirate(wi, cls, p + Vector2.from_angle(TAU * k / n) * 260.0)
 		s.home = p
 		s.aggro = true
 		s.gpick = str(m.id)

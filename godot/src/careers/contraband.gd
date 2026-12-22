@@ -1,13 +1,13 @@
 extends RefCounted
-## Contraband (rework milestone 4). The Rustbanner Clans run drug labs in
+## Contraband (rework milestone 4). Pirate gangs run drug labs in
 ## their hideouts and fly product through the frontier. Beat them, take the
 ## goods, and try to sell them where nobody asks questions.
 ##
 ##  * Goods: Starsalt (stimulant crystals), Driftmoss (narcotic spores),
 ##    Burnrush (combat stims) and Vharr spawnglass (alien biotech). Cindrite,
 ##    the restricted ore, belongs to plots (milestone 6) but sells here too.
-##  * Sources: a cleared Rustbanner hideout leaves its lab stash; a cleared
-##    Vharr nest leaves spawnglass; Rustbanner ships sometimes drop crates.
+##  * Sources: a cleared pirate hideout leaves its lab stash; a cleared
+##    Vharr nest leaves spawnglass; pirate and Clan ships sometimes drop crates.
 ##    Fly over a stash or crate to load it.
 ##  * Holds: a smuggler's hold (open: scans see it) and a shielded
 ##    compartment you buy at a station (scans miss it, except a deep scan).

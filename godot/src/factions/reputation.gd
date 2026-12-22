@@ -17,7 +17,7 @@ extends RefCounted
 ##  * missions: the board (economy.complete), merc contracts, cargo hauls,
 ##    plot contracts, rescues, cleared orbital sites and on-foot contracts
 ##    raise rep with whoever posted the work and cost rep with the faction
-##    the work hurt (bounties on Clan aces cost Clan rep, Vharr kills cost
+##    the work hurt (pirates and outcasts are nobody's; Vharr kills cost
 ##    Vharr rep, smuggling earns the Clans'). Since task 6.6 the law loses
 ##    no rep over smuggling it never saw: only witnessed crimes cost it.
 ##    Organisations below faction level (guilds, syndicates, settlements,
@@ -487,10 +487,8 @@ func rival_of(o: Dictionary) -> String:
 		"extract":
 			return "vharr" if int(o.get("tier", 0)) > 0 else ""
 		"blockade":
-			return str(o.get("foe", ""))
-		"convoy":
-			return "rust"    # Clan raiders come for the freighters
-	return ""
+			return "" if str(o.get("foe", "")) == "pirates" else str(o.get("foe", ""))
+	return ""    # raiders on a convoy are pirates, who have no standing
 
 ## Contract events from the other careers (bus.contract).
 func _on_contract(info: Dictionary):
@@ -510,11 +508,9 @@ func _on_contract(info: Dictionary):
 			return    # your own trade convoy: trade.gd raises the partner's standing
 		"escort":
 			why = "escort contract"
-			rival = "rust"
 		"bounty":
 			issuer = law_faction(si) if law_faction(si) != "" else issuer
 			why = "bounty contract"
-			rival = "rust"
 		"haul":
 			why = "cargo haul"
 			# step 3: a faction's own supply run counts with that faction
@@ -540,7 +536,6 @@ func _on_contract(info: Dictionary):
 			match str(site.get("kind", "")):
 				"hideout":
 					issuer = law_faction(si) if law_faction(si) != "" else "concord"
-					rival = "rust"
 				"nest":
 					issuer = "concord"
 					rival = "vharr"
@@ -552,7 +547,6 @@ func _on_contract(info: Dictionary):
 				why = "back-room job"
 			else:
 				why = "on-foot contract"
-				rival = "rust" if str(info.get("foe", "")) in ["rust", "bandit"] else ""
 		_:
 			if id.begins_with("plot:"):
 				why = "plot contract"

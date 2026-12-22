@@ -16,7 +16,7 @@ extends RefCounted
 ##  * The lie of the land (wild_depth.gd): shelves, gullies, outcrops and crags
 ##    on the open ground, in `nat` (NAT_*), over the terraces.
 ##  * Prefabs by site kind on flattened ground: the landing-zone plaza and
-##    numbered pads, the outpost, the Rustbanner camp, the crash site and
+##    numbered pads, the outpost, the outcast camp, the crash site and
 ##    the ore field (see SITE_KINDS), then scatter (rocks, trees, grass).
 ##
 ## The result is a plain Dictionary (see generate()); src/planets/terrain.gd

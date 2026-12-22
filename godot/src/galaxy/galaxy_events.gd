@@ -1,6 +1,6 @@
 extends RefCounted
 ## Galaxy events (v0.80): the galaxy sim's battles as timed events you can
-## join, like a Vharr incursion or a Clan blockade.
+## join, like a Vharr incursion or a Clan offensive.
 ##
 ## When the sim (galaxy_sim.gd) starts a battle for a system you know within
 ## MAX_JUMPS of you, it becomes an event: an alert, a banner and an entry in
@@ -38,7 +38,7 @@ const EVENT_MULT := 1.75          # combat bonds in an event
 const ASSIST_SHARE := 0.4         # of a bond, for a ship your line finished
 const HOLD_PACE := 0.02            # and while a side waits for you to arrive
 const HOLD_T := 900.0             # seconds a joined battle waits
-const KIND := {"vharr": "Vharr incursion", "rust": "Clan blockade", "concord": "Concord offensive"}
+const KIND := {"vharr": "Vharr incursion", "rust": "Clan offensive", "concord": "Concord offensive"}
 const COL := Color("#ffb35a")
 
 func _init(game):
@@ -87,6 +87,14 @@ func name_of(e: Dictionary) -> String:
 
 func fac_short(f: String) -> String:
 	return str(g.factions.def(f).get("short", f))
+
+## A battle's side in words: a story's renegade fleet isn't its old faction's.
+func side_name(e: Dictionary, f: String) -> String:
+	if e.has("story") and f == str(e.foe):
+		var nm: String = g.finale.foe_name(str(e.story))
+		if nm != "":
+			return nm
+	return fac_short(f)
 
 func left(e: Dictionary) -> float:
 	return maxf(0.0, float(e.until) - now())
@@ -194,7 +202,7 @@ func coming() -> Array:
 		and battle_planet(int(e.si)) >= 0 and (calls().has(str(int(e.id))) or g.conflicts.relevant(e)))
 
 func alert(e: Dictionary):
-	var t := "%s: %s vs %s. Combat bonds pay %sx" % [name_of(e), fac_short(str(e.att)), fac_short(str(e.def)), str(EVENT_MULT)]
+	var t := "%s: %s vs %s. Combat bonds pay %sx" % [name_of(e), side_name(e, str(e.att)), side_name(e, str(e.def)), str(EVENT_MULT)]
 	g.notify("⚠ Galaxy event: " + t, COL)
 	if g.get("progress") != null and not g.smoke:
 		g.progress.show_banner(name_of(e).to_upper(), "Galaxy event · %s left" % clock(e), COL, 5)
@@ -242,15 +250,18 @@ func incursion() -> Dictionary:
 			continue
 		if g.galaxy.known(si) < 1 or not near(si):
 			continue
-		# the Vharr raid anyone; the Clans blockade the Concord
-		var att := "vharr" if o != "vharr" else "concord"
-		if o == "concord" and rng.randf() < 0.4:
-			att = "rust"
+		# the Vharr raid anyone; the Concord and the Clans only go for the Vharr
+		var att := "vharr"
+		if o == "vharr":
+			att = "rust" if rng.randf() < 0.4 else "concord"
 		# 9.3: only sides at war (or rivals) attack each other
 		if not (g.gsim.at_war(att, o) or g.gsim.rivals(att, o)):
 			continue
 		picks.append([si, att, o, absi(si - here)])
 	if picks.is_empty():
+		# nobody here is at war: pirates out of Gallows Rock fill the quiet
+		if g.get("conflicts") != null and not g.conflicts._has(g.conflicts.PIRATES, "raid"):
+			g.conflicts.plan_pirates(rng)
 		return {}
 	var pk: Array = picks[rng.randi() % picks.size()]
 	var si: int = pk[0]
@@ -281,7 +292,7 @@ func join(id: int, side := "") -> bool:
 	g.battle.flag(e)
 	if g.get("marks") != null:
 		g.marks.track("event:%d" % id)
-	g.notify("Joined: %s, for the %s. Fly to %s and fight the %s" % [name_of(e), fac_short(side), str(g.db.planets[int(e.wi)].name), fac_short(str(e.foe))], COL)
+	g.notify("Joined: %s, for the %s. Fly to %s and fight the %s" % [name_of(e), fac_short(side), str(g.db.planets[int(e.wi)].name), side_name(e, str(e.foe))], COL)
 	return true
 
 func leave(id: int):
@@ -343,7 +354,10 @@ func close(e: Dictionary, win := ""):
 		st().bonus = float(st().bonus) + bonus
 		e.bonus = bonus
 		g.factions.change(str(e.ally), 4.0, "helped in " + name_of(e))
-		if win != "":
+		if win != "" and e.has("story") and g.finale.foe_name(str(e.story)) != "":
+			if g.get("influence") != null:
+				g.influence.push(str(e.ally), "", int(e.si), int(e.tier), "Fleet battle")     # renegades: no faction to hurt
+		elif win != "":
 			g.factions.change(str(e.foe), -3.0, "fought them in " + name_of(e))
 			# a battle counts for more than one job, under the same taper
 			if g.get("influence") != null:
@@ -358,7 +372,7 @@ func close(e: Dictionary, win := ""):
 	var flag := str(e.get("flag", ""))
 	if win != "" and (int(e.kills) >= 4 or flag != "") and g.get("news") != null:
 		var did := "" if flag == "" else (" and bombed the reactor of their titan" if flag == "titan" else " and helped destroy %s" % str(e.get("giant", "their mothership")) if flag == "giant" else " and struck the blow that finished their flagship" if flag == "blow" else " and helped bring down their flagship")
-		g.news.report("you", "Battle of %s: the %s beat the %s. You brought down %d ship%s for the %s%s" % [g.battle.place(e), fac_short(win), fac_short(g.battle.other(e, win)), int(e.kills), "" if int(e.kills) == 1 else "s", fac_short(str(e.ally)), did],
+		g.news.report("you", "Battle of %s: the %s beat the %s. You brought down %d ship%s for the %s%s" % [g.battle.place(e), side_name(e, win), side_name(e, g.battle.other(e, win)), int(e.kills), "" if int(e.kills) == 1 else "s", fac_short(str(e.ally)), did],
 			[int(e.si)], {"hist": true, "mine": true})
 
 # ------------------------------------------------------------- bus hooks
@@ -432,7 +446,7 @@ func credit(e: Dictionary, side: String, cls: String):
 	g.notify("Event bond: +%s CR" % g.fmt(pay), COL)
 	# towards who wins the system (plan step 5)
 	if g.get("influence") != null:
-		g.influence.touch(int(e.si), str(e.ally), str(e.foe), "kills in " + name_of(e))
+		g.influence.touch(int(e.si), str(e.ally), "" if e.has("story") and g.finale.foe_name(str(e.story)) != "" else str(e.foe), "kills in " + name_of(e))
 
 # --------------------------------------------------------------------- step
 
@@ -513,12 +527,12 @@ func entries(app) -> Array:
 				continue
 			var foe: String = g.battle.other(ee, sd)
 			var en: Dictionary = app._e(("event:%d" % id) if ee.joined else "event:%d:%s" % [id, sd], "combat",
-				name_of(ee) if ee.joined else "%s: join the %s" % [name_of(ee), fac_short(sd)], "%sx bonds + victory bonus" % str(EVENT_MULT),
+				name_of(ee) if ee.joined else "%s: join the %s" % [name_of(ee), side_name(ee, sd)], "%sx bonds + victory bonus" % str(EVENT_MULT),
 				"Fleet battle · %s" % ("waiting for you" if ee.has("arc") else clock(ee) + " left"), bool(ee.joined))
 			en.tier = int(ee.tier)
 			_battle_entry(en, int(ee.wi), sd, foe)
 			en.desc = "The %s are attacking the %s at %s, fleet against fleet. You fight in the %s line. Every ship you finish off pays %sx a combat bond and weakens the %s; break them for a victory bonus and standing with the %s. %d kills so far." % [
-				fac_short(str(ee.att)), fac_short(str(ee.def)), g.battle.place(ee), fac_short(sd), str(EVENT_MULT), fac_short(foe), fac_short(sd), int(ee.kills)] + g.msiege.note(ee)
+				side_name(ee, str(ee.att)), side_name(ee, str(ee.def)), g.battle.place(ee), side_name(ee, sd), str(EVENT_MULT), side_name(ee, foe), side_name(ee, sd), int(ee.kills)] + g.msiege.note(ee)
 			var w := int(ee.wi)
 			en.route = func(): app._route(w, ee.p)
 			if ee.joined:
