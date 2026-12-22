@@ -17,11 +17,11 @@ vx_at_holo_table   the hub's holo mission table: a white drum on a dark
                    plinth, a ring of glass console panels round the rim and
                    the emitter disc the game projects the galaxy from
 vx_at_console      standing holo console (base planner, galaxy map)
-vx_at_chair_e/_w   armchair facing east / west: oat fabric, a cushion
+vx_at_chair_e/_w/_n  armchair facing east / west / north: oat fabric, a cushion
 vx_at_lamp         arc floor lamp with a warm glowing shade
 vx_at_plant        tall white vase with a leafy plant
 vx_at_rug          oval rug (drawn under everything)
-vx_at_sofa_w       three-seat sofa facing west, a throw over one arm
+vx_at_sofa_w/_n    three-seat sofa facing west / north, a throw over one arm
 vx_at_coffee       low oval coffee table: books, a mug, a little plant
 vx_at_bed          double bed against a north wall with nightstands and
                    their lamps; vx_at_bed_sleep has you asleep in it
@@ -42,12 +42,12 @@ vx_at_bookshelf    tall wooden bookcase against a north wall: books, a
                    little plant, a model ship, a lamp
 vx_at_tree         an indoor olive tree in a big wooden planter
 vx_at_planter      a long wooden planter of ferns and flowers
-vx_at_hearth       a stone hearth with an open fire, candles on the mantel
-vx_at_record(_n)   a wooden sideboard with a record player and speakers
-                   (_n: against a south wall, facing north)
+vx_at_hearth       a dark hearth with a long bed of flame under a wooden mantel
+vx_at_media        a low console with its holo screen up, against a sofa's view
+vx_at_music        a music deck on a low console, to stand along a sofa's back
+vx_at_side         a round side table with a glowing lamp, between two chairs
 vx_at_beanbag      a big soft floor cushion and a knitted pouf
-vx_at_telescope    a brass telescope on a wooden tripod
-vx_at_guitar       an acoustic guitar on its stand
+vx_at_telescope    a white telescope on a powered mount
 vx_at_ship_case    a model of your first ship under a glass case
 vx_at_art          a framed nebula painting (hung on a back wall)
 """
@@ -782,67 +782,122 @@ def build_planter():
 
 
 def build_hearth():
-    """A stone hearth against a north wall, 2.2 tiles: a low stone breast
-    with a wooden mantel and candles, a raised stone hearth in front with
-    the fire burning on it in the open (seen from above), a log basket."""
+    """A hearth against a north wall, 2.2 tiles: a dark breast with a wooden
+    mantel and, behind a low glass rim, a long bed of slow flame."""
     m = model(72, 30, 40)
     x, y, z = m._grid()
-    rnd = np.random.RandomState(3)
-    noise = rnd.rand(*m.g.shape)
-    # the breast against the wall
-    breast = (np.abs(x) < 24) & (y > 6) & (z < 34)
-    m.fill(breast, "rock2")
-    m.g[breast & (noise < 0.35)] = M["rock3"]
-    m.g[breast & ((np.floor(z) % 6) == 0) & (noise < 0.7)] = M["rock4"]
-    m.fill((np.abs(x) < 12) & (y > 6) & (y < 9) & (z >= 4) & (z < 20), "soot")
-    m.fill((np.abs(x) < 28) & (y > 4) & (z >= 20) & (z < 23), "wood_warm")
-    m.fill((np.abs(x) < 28) & (y > 4) & (y < 6) & (z >= 20) & (z < 22), "wood_warm2")
-    for cx in (-22, -17, 16, 21):
-        hh = 6 if cx in (-17, 16) else 4
-        m.fill((np.hypot(x - cx, y - 9) < 1.4) & (z >= 23) & (z < 23 + hh), "ivory")
-        m.fill((np.hypot(x - cx, y - 9) < 0.8) & (z >= 23 + hh) & (z < 24 + hh), "lamp_amber")
-    m.box(-5, 9, 23, 5, 12, 31, "corv_gold2")          # a little brass clock
-    m.box(-3, 8, 25, 3, 9, 29, "ivory")
-    # the raised hearth and the open fire on it
-    hearth = (np.abs(x) < 20) & (y > -14) & (y <= 7) & (z < 5)
-    m.fill(hearth, "rock3")
-    m.g[hearth & (noise < 0.3)] = M["rock1"]
-    m.fill((np.abs(x) < 13) & (y > -9) & (y < 5) & (z >= 4) & (z < 5), "soot")
-    for (lx, ly) in ((-7, -3), (0, 0), (6, -4)):
-        m.cylinder((lx - 5, ly, 6), 1.8, 10, "x", "bark")
-    for (fx, fy, fh) in ((-6, -2, 11), (-1, 1, 15), (4, -3, 12), (8, 0, 8), (-9, 2, 7)):
+    m.fill((np.abs(x) < 26) & (y > 6) & (z < 34), "gunmetal2")
+    m.fill((np.abs(x) < 26) & (y > 6) & (z >= 33) & (z < 34), "gunmetal")
+    for px in (-13, 0, 13):                                   # panel joints
+        m.fill((np.abs(x - px) < 0.6) & (y > 6) & (y < 7) & (z >= 24) & (z < 33), "umbra_black")
+    m.fill((np.abs(x) < 30) & (y > 4) & (z >= 20) & (z < 23), "wood_warm")
+    m.fill((np.abs(x) < 30) & (y > 4) & (y < 6) & (z >= 20) & (z < 22), "wood_warm2")
+    m.fill((np.abs(x) < 28) & (y > 4) & (y < 7) & (z >= 19) & (z < 20), "lamp_amber")
+    m.fill((np.abs(x + 20) < 3) & (np.abs(y - 9) < 2.4) & (z >= 23) & (z < 27), "helix_white")
+    leaves(m, [((-20, 9, 30), (4, 3.4, 3.6))], 9)
+    m.box(12, 8, 23, 24, 11, 24, "steel")                     # a little ship on the mantel
+    m.box(14, 8.6, 26, 23, 10.4, 28, "helix_white")
+    m.box(17, 7, 26, 20, 12, 27, "orange")
+    m.box(18, 9, 24, 19, 10, 26, "steel")
+    # the fire bed: a white plinth, dark stones, flame behind a glass rim
+    slab(m, rr_mask(m, -30, -13, 30, 7, 3), 0, 5, "helix_white2")
+    slab(m, rr_mask(m, -30, -13, 30, 7, 3), 0, 1, "umbra_black")
+    bed = rr_mask(m, -24, -9, 24, 4, 3)
+    slab(m, bed, 4, 5, "umbra_black")
+    slab(m, bed & ~rr_mask(m, -23, -8, 23, 3, 2), 5, 9, "glass")
+    rnd = random.Random(3)
+    for _ in range(26):
+        m.ellipsoid((rnd.uniform(-21, 21), rnd.uniform(-6, 1), 5), (2, 1.8, 1.4), rnd.choice(("gunmetal", "soot", "rock2")))
+    for k in range(9):
+        fx, fy = -18 + k * 4.5, -2.5 + math.sin(k * 2.1) * 2
+        fh = 9 + 4 * math.sin(k * 1.7 + 0.6)
         d = np.hypot(x - fx, y - fy)
-        m.fill((d < 3.6 - (z - 6) * 0.18) & (z >= 6) & (z < 6 + fh), "ember")
-        m.fill((d < 2.4 - (z - 6) * 0.14) & (z >= 6) & (z < 6 + fh * 0.8), "molten")
-        m.fill((d < 1.4) & (z >= 6) & (z < 6 + fh * 0.5), "heat_gold")
-    m.fill((np.abs(x) < 13) & (np.abs(y + 2) < 6) & (z >= 5) & (z < 6) & (m.g == 0), "lamp_amber")
-    # the log basket
-    m.fill((np.hypot(x - 30, y - 2) < 4.5) & (z < 9), "bark2")
-    for k in range(3):
-        m.cylinder((26, k * 2.5, 8 + (k % 2) * 2), 1.6, 8, "x", "bark")
+        m.fill((d < 3.0 * (1 - (z - 5) / (fh + 1))) & (z >= 5) & (z < 5 + fh), "ember")
+        m.fill((d < 1.9 * (1 - (z - 5) / (fh * 0.8))) & (z >= 5) & (z < 5 + fh * 0.8), "molten")
     return m
 
 
-def build_record():
-    """A wooden sideboard, 1.6 tiles: a record player, two speakers, a
-    stack of records."""
-    m = model(52, 18, 34)
+def build_media():
+    """A low media console, 1.6 tiles, its holo screen up: what the sofa in
+    the quarters looks at."""
+    m = model(56, 20, 44)
     x, y, z = m._grid()
-    m.fill((np.abs(x) < 25) & (np.abs(y) < 8) & (z >= 3) & (z < 20), "wood_warm2")
-    for lx in (-22, 22):
-        m.fill((np.abs(x - lx) < 1.2) & (np.abs(y) < 7) & (z < 3), "bark")
-    m.fill((np.abs(x) < 24) & (y < -7) & (z >= 5) & (z < 18) & ((np.floor(x + 24) % 16) > 0), "wood_warm")
-    m.fill((np.abs(x) < 25) & (np.abs(y) < 8) & (z >= 19) & (z < 20), "bark")
-    for sx in (-19, 19):
-        m.fill((np.abs(x - sx) < 4.5) & (np.abs(y) < 5) & (z >= 20) & (z < 33), "umbra_black")
-        m.fill((np.hypot(x - sx, z - 25) < 3) & (y < -4) & (y >= -5) & (z >= 20), "umbra_black2")
-        m.fill((np.hypot(x - sx, z - 30) < 1.2) & (y < -4) & (y >= -5) & (z >= 20), "brass")
-    m.fill((np.abs(x) < 10) & (np.abs(y) < 6) & (z >= 20) & (z < 23), "wood_warm")
-    m.fill((np.hypot(x + 1, y) < 5.5) & (z >= 23) & (z < 24), "umbra_black")
-    m.fill((np.hypot(x + 1, y) < 1.8) & (z >= 23) & (z < 24), "fabric_rust")
-    m.box(5, 2, 23, 7, 3, 26, "steel")
-    m.box(2, -2, 25, 6, -1, 26, "steel")
-    m.box(-6, -7, 20, 3, -5, 24, "corv_navy")
+    slab(m, rr_mask(m, -26, -8, 26, 8, 3), 3, 13, "helix_white")
+    slab(m, rr_mask(m, -24, -6, 24, 6, 3), 0, 3, "umbra_black")
+    slab(m, rr_mask(m, -26, -8, 26, 8, 3), 12, 13, "wood_warm")
+    m.fill((np.abs(x) < 23) & (y < -7) & (z >= 5) & (z < 11) & (m.g != 0), "helix_white2")
+    m.fill((np.abs(x) < 22) & (y > 1) & (y < 4) & (z >= 13) & (z < 14), "cyan")
+    scr = (np.abs(x) < 23) & (y >= 2) & (y < 3) & (z >= 17) & (z < 41)
+    m.fill(scr, "corv_navy2")
+    m.fill(scr & ((np.abs(x) > 22) | (z < 18) | (z >= 40)), "cyan_dim")
+    inn = scr & (np.abs(x) < 21) & (z >= 19) & (z < 39)
+    m.fill(inn & (np.hypot(x - 8, z - 20) < 13), "blue2")     # a planet rising
+    m.fill(inn & (np.abs(np.hypot(x - 8, z - 20) - 13) < 0.8), "cyan_dim")
+    for (sx, sz) in ((-17, 35), (-11, 30), (-15, 24), (-5, 36), (2, 37), (17, 36), (-19, 28)):
+        m.fill(inn & (np.abs(x - sx) < 0.6) & (np.abs(z - sz) < 0.6), "lamp_white")
+    m.fill((np.hypot(x + 19, y + 2) < 2.4) & (z >= 13) & (z < 16), "helix_white2")
+    leaves(m, [((-19, -2, 18), (3.2, 3.2, 3))], 4)
+    m.box(12, -5, 13, 19, -1, 14, "umbra_black")
+    return m
+
+
+def build_music():
+    """A low console that stands along a sofa's back: a music deck with its
+    bars of light, books, a plant."""
+    m = model(72, 18, 30)
+    x, y, z = m._grid()
+    slab(m, rr_mask(m, -34, -7, 34, 7, 2), 3, 17, "helix_white")
+    slab(m, rr_mask(m, -32, -5, 32, 5, 2), 0, 3, "umbra_black")
+    slab(m, rr_mask(m, -34, -7, 34, 7, 2), 16, 17, "wood_warm")
+    for k in range(4):                                         # doors
+        m.fill((np.abs(x + 25.5 - k * 17) < 7.6) & (y < -6) & (z >= 5) & (z < 15) & (m.g != 0), "helix_white2")
+        m.fill((np.abs(x + 25.5 - k * 17) < 2) & (y < -6) & (z >= 13) & (z < 14) & (m.g != 0), "gunmetal")
+    m.box(-12, -4, 17, 12, 5, 20, "umbra_black")
+    m.fill((np.abs(x) < 11) & (y < -3) & (y > -5) & (z >= 18) & (z < 19), "teal_glow_dim")
+    for k, h in enumerate((3, 6, 8, 5, 7, 4, 6, 3)):
+        m.box(-9.6 + k * 2.5, 0, 21, -8 + k * 2.5, 1.6, 21 + h, "teal_glow_dim")
+    for k, mat in enumerate(("corv_navy", "fabric_rust", "teal2", "ochre2")):
+        m.box(20 + k * 2.4, -3, 17, 22 + k * 2.4, 3, 25 - k % 2, mat)
+    m.fill((np.hypot(x + 24, y) < 3) & (z >= 17) & (z < 21), "helix_white2")
+    leaves(m, [((-24, 0, 24), (4.4, 4.4, 3.8))], 6)
+    return m
+
+
+def build_side():
+    """A little round side table with a glowing lamp and a mug: what makes a
+    pair of armchairs a corner to sit in."""
+    m = model(22, 22, 28)
+    x, y, z = m._grid()
+    q = np.hypot(x, y)
+    m.fill((q < 5) & (z < 1), "umbra_black")
+    m.fill((q < 1.6) & (z < 12), "helix_white2")
+    m.fill((q < 8.4) & (z >= 12) & (z < 14), "wood_warm")
+    m.fill((q < 8.4) & (q > 7.4) & (z >= 12) & (z < 13), "helix_white")
+    d = np.hypot(x + 1.5, y - 2)
+    m.fill((d < 2) & (z >= 14) & (z < 16), "gunmetal")
+    m.ellipsoid((-1.5, 2, 20), (4, 4, 4.4), "window")
+    m.fill((np.hypot(x - 4, y + 3.6) < 1.7) & (z >= 14) & (z < 17), "helix_white")
+    return m
+
+
+def build_telescope():
+    """A white telescope on a slim powered mount, aimed up at the window,
+    its star chart lit beside the eyepiece."""
+    m = model(30, 32, 54)
+    x, y, z = m._grid()
+    m.fill((np.hypot(x, y) < 9) & (z < 3), "gunmetal2")
+    m.fill((np.hypot(x, y) < 9) & (np.hypot(x, y) > 8) & (z >= 2) & (z < 3), "teal_glow_dim")
+    m.fill((np.hypot(x, y) < 2.6) & (z >= 3) & (z < 30), "helix_white2")
+    m.box(-6, -2, 28, 6, 2, 31, "gunmetal")
+    for sx in (-6, 5):
+        m.box(sx, -2.5, 29, sx + 1.6, 2.5, 39, "gunmetal")
+    for k in range(-15, 16):
+        r = 4.6 if k > -6 else 3.0
+        m.fill((np.hypot(x, z - 38 - k * 0.5) < r) & (np.abs(y - k * 0.85) < 0.6), "orange" if k in (-5, 10) else "helix_white")
+    m.ellipsoid((0, 13, 46), (3.8, 0.9, 3.8), "cyan_dim")
+    m.box(7, -6, 24, 14, -5, 32, "umbra_black")
+    m.box(8, -6.6, 25, 13, -6, 31, "cyan_dim")
+    m.box(2, -4, 26, 8, -3, 27, "gunmetal")
     return m
 
 
@@ -855,40 +910,6 @@ def build_beanbag():
     x, y, z = m._grid()
     m.fill((np.hypot(x - 13, y + 4) < 6) & (z < 9), "fabric_oat")
     m.fill((np.hypot(x - 13, y + 4) < 6) & (z < 9) & ((np.floor(z) % 3) == 0), "fabric_oat2")
-    return m
-
-
-def build_telescope():
-    """A brass telescope on a wooden tripod, aimed up at the window."""
-    m = model(28, 28, 50)
-    x, y, z = m._grid()
-    for a in (90, 210, 330):
-        ax, ay = math.cos(math.radians(a)) * 11, math.sin(math.radians(a)) * 11
-        for k in range(0, 34):
-            t = k / 34.0
-            m.fill((np.hypot(x - ax * (1 - t), y - ay * (1 - t)) < 1.1) & (z >= k) & (z < k + 1), "wood_warm2")
-    m.ellipsoid((0, 0, 35), (3, 3, 2.5), "brass")
-    for k in range(-14, 15):
-        cx, cz = 0, 38 + k * 0.5
-        cy = k * 0.85
-        r = 2.6 if k > -8 else 1.8
-        m.fill((np.hypot(x - cx, z - cz) < r) & (np.abs(y - cy) < 0.6), "brass" if k % 7 else "copper")
-    m.ellipsoid((0, 12.5, 45), (2.8, 0.8, 2.8), "glass")
-    return m
-
-
-def build_guitar():
-    """An acoustic guitar on a stand."""
-    m = model(22, 14, 64)
-    x, y, z = m._grid()
-    m.fill((np.abs(x) < 7) & (np.abs(y - 2) < 1) & (z < 6), "umbra_black")
-    body = (((x) / 9.0) ** 2 + ((z - 13) / 8.0) ** 2 < 1) | (((x) / 7.0) ** 2 + ((z - 26) / 6.0) ** 2 < 1)
-    m.fill(body & (np.abs(y) < 2.5), "ochre2")
-    m.fill(body & (np.abs(y) < 2.5) & (y < -2), "ochre")
-    m.fill((np.hypot(x, z - 21) < 2.6) & (y < -2) & (y >= -3), "umbra_black")
-    m.fill((np.abs(x) < 3) & (np.abs(z - 11) < 0.7) & (y < -2) & (y >= -3), "bark2")
-    m.fill((np.abs(x) < 1.3) & (np.abs(y) < 1) & (z >= 31) & (z < 54), "bark2")
-    m.fill((np.abs(x) < 2) & (np.abs(y) < 1.2) & (z >= 54) & (z < 61), "bark")
     return m
 
 
@@ -930,8 +951,11 @@ MODELS = {
     "vx_at_holo_table": build_holo_table,
     "vx_at_console": build_console,
     "vx_at_sofa_w": lambda: turn(build_sofa(), 3),
+    "vx_at_sofa_n": lambda: turn(build_sofa(), 2),
     "vx_at_chair_e": lambda: turn(build_chair(), 1),
     "vx_at_chair_w": lambda: turn(build_chair(), 3),
+    "vx_at_chair_n": lambda: turn(build_chair(), 2),
+    "vx_at_side": build_side,
     "vx_at_coffee": build_coffee,
     "vx_at_lamp": build_lamp,
     "vx_at_plant": build_plant,
@@ -951,11 +975,10 @@ MODELS = {
     "vx_at_tree": build_tree,
     "vx_at_planter": build_planter,
     "vx_at_hearth": build_hearth,
-    "vx_at_record": build_record,
-    "vx_at_record_n": lambda: turn(build_record(), 2),
+    "vx_at_media": build_media,
+    "vx_at_music": build_music,
     "vx_at_beanbag": build_beanbag,
     "vx_at_telescope": build_telescope,
-    "vx_at_guitar": build_guitar,
     "vx_at_ship_case": build_ship_case,
     "vx_at_art": build_art,
 }
