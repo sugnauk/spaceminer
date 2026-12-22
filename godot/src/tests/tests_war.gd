@@ -15,7 +15,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_war_table, test_supply, test_scout, test_war_bases, test_sabotage, test_unseen, test_hunt, test_hunt_guest, test_decks_reach, test_war_choice, test_mother_lost]
+	return [test_war_table, test_supply, test_scout, test_war_bases, test_sabotage, test_unseen, test_hunt, test_hunt_guest, test_decks_reach, test_war_choice, test_mother_lost, test_story_music]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -277,6 +277,11 @@ func _open(flags := []):
 	g.story.rec(HUNT).opened = true
 	g.story.sync()
 
+## Skip to a mission: the first one's offer, posted when the chapter opened, goes.
+func _at_step(i: int):
+	g.S.contracts.offers = g.S.contracts.offers.filter(func(o): return str(o.get("story", "")) != HUNT)
+	g.story.rec(HUNT).step = i
+
 func _next(i: int) -> Dictionary:
 	g.story.sync()
 	var of := _offers()
@@ -337,6 +342,8 @@ func _play(b: int, war: int):
 	_step(0.2)
 	var s: Dictionary = g.jobs.target_ship(o)
 	ok(not s.is_empty(), "the pack is there")
+	g.story._beats()
+	ok(int(o.get("beat", 0)) == 1, "and Talbot has something to say about it")
 	g.combat.hit(int(o.planet), s, 999999.0)
 	g.jobs.on_kill(s)
 	_step(0.2)
@@ -370,10 +377,11 @@ func test_decks_reach():
 	_open()
 	for x in [["ship:concord", 1, []], ["ship:rust", 2, []], ["base:vharr", 4, ["hunt_guest"]]]:
 		_open(x[2])
-		g.story.rec(HUNT).step = x[1]
+		_at_step(x[1])
 		g.story.sync()
 		g.economy.accept(int(_offers()[0].id))
 		var room = _aboard(x[0])
+		ok(not g.story.stops_aboard(x[0]).is_empty(), "%s: there are people to see" % x[0])
 		for sp in g.story.stops_aboard(x[0]):
 			if int(sp.fl) != room.fl:
 				room.ride(int(sp.fl))
@@ -414,3 +422,53 @@ func test_mother_lost():
 	ok(int(o.planet) == int(m.wi), "the job follows her when she jumps")
 	g.mothers.destroyed("concord", int(m.wi), "vharr") if g.mothers.has_method("destroyed") else null
 	_setup()
+
+## The pieces written for The Hunt play where they should (core/score.gd STORY).
+func test_story_music():
+	var sc = g.audio.score
+	for k in sc.STORY:
+		var st: AudioStreamSynchronized = sc.theme_player(k).stream
+		for i in range(st.stream_count):
+			ok(is_equal_approx(st.get_sync_stream(i).get_length(), st.get_length()), "%s: part %d is as long as the rest" % [k, i + 1])
+	ok(absf(sc.length("escape") - Raid.FUSE) < 0.1, "the escape music lasts as long as the charges burn")
+	for x in [["ship:concord", 1, [], "song"], ["ship:rust", 2, [], "moot"], ["base:vharr", 4, ["hunt_guest"], "brood"]]:
+		_open(x[2])
+		_at_step(x[1])
+		g.story.sync()
+		_aboard(x[0])
+		ok(sc.place_theme() == str(x[0]).get_slice(":", 1), "%s: her own theme on an ordinary visit" % x[0])
+		g.exchange._unmount()
+		g.economy.accept(int(_offers()[0].id))
+		_aboard(x[0])
+		ok(sc.place_theme() == str(x[3]), "%s: %s on the story's visit" % [x[0], x[3]])
+		g.exchange._unmount()
+	# shells to the Accord, then the hunters
+	_open()
+	var o := _next(1)
+	_go(int(o.planet), g.wjobs.site(o))
+	_step(g.wjobs.LOAD_T + 0.3)
+	var r: Dictionary = g.wjobs._raider(o, int(o.planet), "fighter", g.S.player + Vector2(200, 0))
+	ok(sc.read() == {"heat": 3.0, "foe": "concord"}, "the Concord's theme at full force on the shell run (%s)" % str(sc.read()))
+	g.S.worlds[int(o.planet)].warships = []
+	_open()
+	_at_step(3)
+	g.story.sync()
+	o = _next(4)
+	_go(int(o.planet), (o.site as Vector2) + Vector2(3000, 0))
+	_step(0.2)
+	var s: Dictionary = g.jobs.target_ship(o)
+	g.S.player = (s.p as Vector2) + Vector2(150, 0)
+	s.aggro = true
+	ok(sc.read() == {"heat": 3.0, "foe": "hunters"}, "the song is trapped in the hunters' music (%s)" % str(sc.read()))
+	g.S.worlds[int(o.planet)].warships = []
+	# inside a war base
+	_setup()
+	var room = _raid("vharr", "sabotage")
+	ok(sc.place_theme() == "brood" and float(sc.on_foot(room).heat) == 0.0, "a heartbeat while they don't know you are there")
+	room.alarm = true
+	ok(sc.on_foot(room) == {"heat": 2.0, "foe": "brood"}, "it wakes with the alarm")
+	room.fuse = 60.0
+	ok(sc.on_foot(room) == {"heat": 3.0, "foe": "escape"}, "and the charges bring the escape")
+	g.scenes.exit({})
+	_setup()
+	sc.reset()
