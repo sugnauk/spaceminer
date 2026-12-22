@@ -2,6 +2,14 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.226.0 (2026-12-22)
+
+- Every person, suit and outfit now shares one body shape, with proper shoulders, waist, arms and boots.
+- All 18 armour sets are redesigned with a space pirate look: skull marks, sashes, bandoliers, capes, gold epaulettes and cuffed boots. Armour now covers your arms too.
+- New clothes to match, including a captain's greatcoat, a deckhand shirt and a corsair vest, plus a captain's tricorn hat.
+- Pirates, scrap clans, guards and Vharr on foot wear the same quality of gear.
+- Faces are cleaner, without the grey shadow under the nose and chin.
+
 ## v0.225.0 (2026-12-22)
 
 - Explosions are now real 3D: voxel fireballs that go from white-hot to burning rolls to soot, light up the ships around them and push out a textured shockwave. This covers every ship, missile and grenade blast.
