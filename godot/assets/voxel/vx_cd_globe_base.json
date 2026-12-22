@@ -1,11 +1,12 @@
 {
  "name": "vx_cd_globe_base",
  "voxel": 1.5,
- "w": 50,
- "h": 46,
+ "w": 98,
+ "h": 94,
  "pad": 1,
- "depth": 14,
+ "depth": 28,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

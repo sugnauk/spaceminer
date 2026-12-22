@@ -251,7 +251,10 @@ void fragment() {
 				// exact voxels: the ray spans heights zout..zin inside this cell
 				int z0 = int(floor(zin - 1e-4));
 				int z1 = int(floor(max(zout, 0.0)));
-				for (int zz = 0; zz < 4; zz++) {
+				// one look at the height map saves the layer lookups wherever the
+				// ray passes over a column's top, which is most of a fine model
+				int zn = !cutting && float(z1) >= hgt(TEXTURE, c, size) ? 4 : 0;
+				for (int zz = zn; zz < 4; zz++) {
 					int z = z0 - zz;
 					if (z < z1 || z < 0) break;
 					int m = vox(TEXTURE, c, z, size);

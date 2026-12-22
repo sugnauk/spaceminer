@@ -23,6 +23,7 @@ const Dropships := preload("res://src/planets/dropships.gd")
 const CityGen := preload("res://src/planets/city_gen.gd")
 const CityDepth := preload("res://src/planets/city_depth.gd")
 const WildDepth := preload("res://src/planets/wild_depth.gd")
+const Lively := preload("res://src/art/lively.gd")
 const Terrain := preload("res://src/planets/terrain.gd")
 const ShipLayout := preload("res://src/stations/ship_layout.gd")
 const Refit := preload("res://src/core/refit.gd")
@@ -615,6 +616,10 @@ func generate():
 	solids = (map.solids as Array).duplicate()
 	covers = (map.covers as Array).duplicate()
 	for pr in map.props:
+		var nm := Lively.varied(pr[0], pr[1], str(map.get("style", "")))
+		if nm != pr[0]:
+			pr = (pr as Array).duplicate()
+			pr[0] = nm
 		props.append(pr)
 	for k in map.kiosks:
 		kiosks.append(k)
@@ -1602,13 +1607,14 @@ func draw_room(v):
 	NightOps.lights(self, v)          # flares and the suit light first, so they get light slots
 	Dropships.draw(self, v)
 	SiteTwist.draw(self, v)
+	var still: bool = g.settings.get("motion", false)      # reduced motion
 	for pr in props:
 		var p: Vector2 = pr[1]
 		if visible_at(p, 140.0):
 			var fl := 0.0
 			if near is Dictionary and near.has("k") and near.k.p == p:
 				fl = 0.22
-			v.put(pr[0], p, pr[2], pr[3], Color(float(pr[4]) / 255.0, 0, fl, 1), ground_lift(p) + (float(pr[7]) if pr.size() > 7 else 0.0), pr[6] if pr.size() > 6 else p.y)
+			v.put(pr[0] if still else Lively.pose(v, pr[0], p, t), p, pr[2], pr[3], Color(float(pr[4]) / 255.0, 0, fl, 1), ground_lift(p) + (float(pr[7]) if pr.size() > 7 else 0.0), pr[6] if pr.size() > 6 else p.y)
 	for o in ore_nodes:
 		if visible_at(o.p, 50.0):
 			var hl := 0.25 if near is Dictionary and near.get("ref") == o else 0.0

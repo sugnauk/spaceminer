@@ -1,11 +1,13 @@
 {
  "name": "vx_city_rail_y",
  "voxel": 1.5,
- "w": 18,
- "h": 5,
+ "w": 34,
+ "h": 8,
  "pad": 1,
- "depth": 14,
+ "depth": 28,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5,
+ "true_shade": true
 }

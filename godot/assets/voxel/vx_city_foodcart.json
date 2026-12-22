@@ -1,18 +1,20 @@
 {
  "name": "vx_city_foodcart",
  "voxel": 1.5,
- "w": 32,
- "h": 18,
+ "w": 66,
+ "h": 38,
  "pad": 1,
- "depth": 22,
+ "depth": 50,
  "volume_atlas": true,
  "anchors": {
   "lights": [
    [
     0.0,
-    9.75
+    10.5
    ]
   ]
  },
- "parts": {}
+ "parts": {},
+ "fine": 0.5,
+ "true_shade": true
 }

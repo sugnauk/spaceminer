@@ -1,11 +1,12 @@
 {
  "name": "vx_cd_fan",
  "voxel": 1.5,
- "w": 46,
- "h": 46,
+ "w": 90,
+ "h": 90,
  "pad": 1,
- "depth": 12,
+ "depth": 25,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

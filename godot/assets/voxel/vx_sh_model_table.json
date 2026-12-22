@@ -1,10 +1,10 @@
 {
  "name": "vx_sh_model_table",
  "voxel": 1.5,
- "w": 32,
- "h": 26,
+ "w": 62,
+ "h": 52,
  "pad": 1,
- "depth": 8,
+ "depth": 20,
  "volume_atlas": true,
  "anchors": {
   "lights": [
@@ -18,5 +18,6 @@
    ]
   ]
  },
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }
