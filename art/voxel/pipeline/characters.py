@@ -1,6 +1,6 @@
 """Beltbreaker v0.23 CHARACTERS: the customisable player's flight suit (the
 body every other layer goes over: armour in suits.py, faces, hair and clothes
-in looks.py) and the on-foot enemies (bandits, rust clans, alien husks,
+in heads.py and looks.py) and the on-foot enemies (bandits, rust clans, alien husks,
 Concord guards), all drawn on the shared figure (figure.py).
 
 Run from the repo root:

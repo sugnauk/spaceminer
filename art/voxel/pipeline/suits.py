@@ -1,6 +1,6 @@
 """Galaxy at Large MODULAR SPACE SUITS: helmet, torso, arms and legs pieces in
-light, medium and heavy classes (18 sets, three tiers of each class, two
-makers per tier) and the older loose pieces; backpacks; and the on-foot loot
+light, medium and heavy classes (24 sets, eight a class in three
+tiers) and the older loose pieces; backpacks; and the on-foot loot
 props (body box, loot drop on a downed enemy).
 
 Run from the repo root:
@@ -52,8 +52,8 @@ ARM_POSES = F.ARM_POSES
 #   lames), slab (a boxed plate with vents), shell (Vharr chitin)
 # wear: sash, belt2 (bandolier), cross (two), tails (coat skirts), cape,
 #   half (a cape off one shoulder), scarf, collar (stood-up coat collar),
-#   ring (neck ring), skull / skull_back (the mark), hivis, tank, power, fins
-# pads: left and right shoulder: "", cap, plate, spike, fur, gold (epaulette)
+#   mane (a fur ruff), ring (neck ring), skull / skull_back (the mark), hivis, tank, power, fins
+# pads: left and right shoulder: "", cap, plate, spike, horn, fur, gold (epaulette)
 # legs: trousers, plated, heavy; boots: cuff (turned-down tops), tall, claw
 SETS = {
     # light
@@ -69,6 +69,10 @@ SETS = {
                   helm="hood", chest="rig", wear=("cross", "tails", "half", "sash"), pads=("plate", ""), legs="plated", boots="tall"),
     "kestrel": dict(cls=0, tier=3, main="corv_navy", main2="corv_navy2", trim="corv_gold", glow="cyan_dim", cloth="gunmetal2", coat="corv_navy",
                     helm="beak", chest="plate", wear=("cross", "half", "sash"), pads=("gold", "cap"), legs="plated", boots="cuff"),
+    "imp": dict(cls=0, tier=2, main="gunmetal2", main2="dark", trim="rust", glow="ember", cloth="dark", coat="rust2",
+                helm="imp", chest="rig", wear=("cross", "tails", "sash"), pads=("horn", ""), legs="plated", boots="cuff"),
+    "stag": dict(cls=0, tier=3, main="atlas_green2", main2="olive2", trim="ivory2", glow="green_glow_dim", cloth="gunmetal2", coat="olive2",
+                 helm="stag", chest="plate", wear=("cape", "belt2", "mane", "sash"), pads=("fur", "fur"), legs="trousers", boots="cuff"),
     # medium
     "brace": dict(cls=1, tier=1, main="atlas_cream", main2="atlas_cream2", trim="atlas_green", glow="lamp_amber", cloth="gunmetal2", coat="atlas_green2",
                   helm="welder", chest="slab", wear=("ring", "sash"), pads=("plate", "cap"), legs="plated", boots="cuff"),
@@ -82,6 +86,10 @@ SETS = {
                   helm="skull", chest="shell", wear=("tails", "belt2", "sash"), pads=("spike", "spike"), legs="plated", boots="claw"),
     "vector": dict(cls=1, tier=3, main="helix_white2", main2="steel2", trim="helix_cyan", glow="cyan_dim", cloth="corv_navy2", coat="steel",
                    helm="crest", chest="plate", wear=("ring", "fins", "belt2", "sash"), pads=("plate", "cap"), legs="plated", boots="tall"),
+    "ram": dict(cls=1, tier=2, main="gunmetal", main2="gunmetal2", trim="gold2", glow="lamp_amber", cloth="dark", coat="wood_warm2",
+                helm="ram", chest="ribs", wear=("mane", "belt2", "sash"), pads=("fur", "plate"), legs="plated", boots="cuff"),
+    "oni": dict(cls=1, tier=3, main="corv_navy2", main2="umbra_black", trim="gold", glow="red_glow_dim", cloth="dark", coat="corv_navy2",
+                helm="oni", chest="shell", wear=("half", "mane", "sash"), pads=("horn", "plate"), legs="plated", boots="tall"),
     # heavy
     "bulwark": dict(cls=2, tier=1, main="atlas_green", main2="atlas_green2", trim="atlas_cream", glow="lamp_amber", cloth="gunmetal2", coat="wood_warm2",
                     helm="bucket", chest="slab", wear=("ring", "belt2", "sash"), pads=("plate", "plate"), legs="heavy", boots="cuff"),
@@ -95,6 +103,10 @@ SETS = {
                      helm="hazard", chest="slab", wear=("ring", "power", "sash"), pads=("plate", "plate"), legs="heavy", boots="tall"),
     "carapace": dict(cls=2, tier=3, main="red2", main2="red_dark", trim="ivory2", glow="red_glow_dim", cloth="umbra_black", coat="red_dark",
                      helm="horned", chest="shell", wear=("cape", "skull_back", "sash"), pads=("spike", "spike"), legs="heavy", boots="claw"),
+    "bull": dict(cls=2, tier=2, main="wood_warm2", main2="gunmetal2", trim="brass", glow="ember", cloth="dark", coat="wood_warm",
+                 helm="bull", chest="ribs", wear=("mane", "belt2", "sash"), pads=("horn", "horn"), legs="heavy", boots="cuff"),
+    "dread": dict(cls=2, tier=3, main="gunmetal2", main2="dark", trim="ember", glow="furnace", cloth="umbra_black", coat="red_dark",
+                  helm="dread", chest="shell", wear=("cape", "skull", "sash"), pads=("horn", "horn"), legs="heavy", boots="claw"),
 }
 # Older loose pieces (before v0.35), torso and helmet only; their plates are
 # in the player's colour.
@@ -261,6 +273,18 @@ def _pad(m, f, side, kind, d):
                 w = 2 if q < 2 else 1
                 s = (X > x0) & (X < x0 + w) & (y > y0 + q * 0.7) & (y < y0 + q * 0.7 + w) & (z > 27 + big + q - 1) & (z < 27 + big + q)
                 put(m, s, trim)
+    elif kind == "horn":                                    # a plate with one great curved horn
+        put(m, dome(22, 28 + big, 4, 5, 10 + big), main)
+        put(m, dome(22, 28 + big, 4, 5, 10 + big) & (z < 23), trim)
+        dz = -f.drop
+        horn(m, side, ((0, 9, 26 + dz), (0, 12, 28 + dz), (0, 13, 32 + dz)), (1.4, 1.0))
+    elif kind == "fur":                                     # a pelt over the shoulder
+        rag = (np.floor(X) * 3 + np.floor(y) * 5) % 4
+        tuft = (np.floor(X) + 2 * np.floor(y) + np.floor(z)) % 5
+        s = dome(21, 29 + big, 4, 5, 10 + big) & (z > 21 + rag)
+        put(m, s, "wood_warm")
+        put(m, s & (tuft < 2), "wood_warm2")
+        put(m, s & (tuft == 4), "fabric_oat2")
     elif kind == "gold":                                    # an epaulette with a fringe
         put(m, dome(25, 28 + big, 4, 5, 10 + big), main)
         put(m, dome(24, 28 + big, 4, 5, 11 + big) & (z > 26 + big), trim)
@@ -270,6 +294,13 @@ def _pad(m, f, side, kind, d):
         put(m, fr2, trim)
     if kind in ("cap", "plate", "spike") and side > 0:
         put(m, (np.abs(X) < 1) & (y > 5) & (z > 23) & (z < 29 + big), "orange", only_solid=True)
+
+
+def horn(m, side, pts, radii, mats=("ivory2", "ivory")):
+    """A horn through pts (x, y outward, z), thinner each segment, its tip
+    in the second material."""
+    for i, (a, b) in enumerate(zip(pts, pts[1:])):
+        seg(m, (a[0], a[1] * side, a[2]), (b[0], b[1] * side, b[2]), radii[i], mats[1 if i == len(pts) - 2 else 0])
 
 
 def glove(m, l, mat):
@@ -470,6 +501,13 @@ def torso(key):
         put(m, (a < 0) & (b < 0) & ~((a > -1) & (b > -1)) & (Z > 26) & (Z < 28), trim if ch != "slab" else main2)
     if "scarf" in wear:
         scarf(m, "war_red2", "war_red")
+    if "mane" in wear:                    # a shaggy ruff, longer down the back
+        rag = (np.floor(X) * 3 + np.floor(Y) * 5) % 3
+        a, b = np.abs(X + 0.5) - 6.5, np.abs(Y) - 6
+        s = (a < 0) & (b < 0) & ~((a > -1) & (b > -1)) & (Z < 29) & (Z > np.where(X < -3 - g, 20, 25) + rag)
+        s &= ~((np.abs(X) < 3) & (np.abs(Y) < 4))
+        put(m, s, "wood_warm" if key != "oni" else "ivory2")
+        put(m, s & ((np.floor(X) + 2 * np.floor(Y) + np.floor(Z)) % 3 == 0), "wood_warm2" if key != "oni" else "ivory")
     # back
     if "cape" in wear:
         cape(m, f, coat, trim, g=g)
@@ -693,6 +731,87 @@ def helmet(key):
         for sg in (1, -1):
             for (a, b, r) in (((0.0, 5.0, 36.5), (-0.5, 8.0, 38.5), 1.5), ((-0.5, 8.0, 38.5), (0.5, 9.0, 43.0), 1.1), ((0.5, 9.0, 43.0), (2.0, 8.0, 46.0), 0.7)):
                 seg(m, (a[0], a[1] * sg, a[2]), (b[0], b[1] * sg, b[2]), r, trim)
+    elif h == "imp":                       # a grinning mask, two short horns
+        shell(m, main, jaw=main2)
+        m.box(4, -4, 28, 6, 4, 37, main2)
+        sym(m, 5, 1, 34, 6, 3, 35, glow)                            # slanted eyes
+        sym(m, 5, 2, 35, 6, 4, 36, glow)
+        m.box(5, -3, 30, 6, 3, 31, glow)                            # the grin
+        sym(m, 5, 3, 31, 6, 4, 32, glow)
+        m.box(5, -1, 36, 6, 1, 38, trim)
+        for sg in (1, -1):
+            horn(m, sg, ((3, 3.5, 37), (4, 4.5, 40), (3, 5, 43)), (1.3, 0.8), (trim, "ivory"))
+    elif h == "stag":                      # a deer skull under branching antlers
+        shell(m, main, jaw=main2)
+        m.box(4, -4, 33, 6, 4, 38, "ivory2")
+        m.box(4, -3, 30, 7, 3, 34, "ivory2")
+        m.box(4, -2, 27, 8, 2, 31, "ivory2")                        # the long muzzle
+        sym(m, 5, 1, 34, 6, 4, 36, "dark")
+        sym(m, 5, 2, 34, 6, 3, 35, glow)
+        sym(m, 7, 0, 28, 8, 1, 30, "dark")
+        wood = ("wood_warm", "ivory")
+        for sg in (1, -1):
+            horn(m, sg, ((-1, 3.5, 38), (-2, 7, 42), (-1, 10, 46), (0, 10, 50)), (1.1, 1.0, 0.8), wood)
+            horn(m, sg, ((-2, 7, 42), (3, 8, 45)), (0.8,), wood)
+            horn(m, sg, ((-1, 9.5, 45), (-3, 13, 48)), (0.8,), wood)
+            horn(m, sg, ((-2, 7, 42), (-2, 5, 47)), (0.8,), wood)
+    elif h == "ram":                       # great horns curled round the ears
+        shell(m, main, jaw=main2)
+        m.box(4, -4, 28, 6, 4, 37, main)
+        m.box(5, -4, 33, 6, 4, 35, "dark")
+        sym(m, 5, 1, 33, 6, 4, 34, glow)
+        m.box(5, -1, 29, 7, 1, 38, trim)
+        for z0 in (29, 31):
+            sym(m, 5, 2, z0, 6, 3, z0 + 1, "dark")
+        for sg in (1, -1):
+            horn(m, sg, ((1, 4.5, 38), (-3, 7, 39.5), (-6, 8.5, 36), (-4, 9, 31.5), (0, 9.5, 30), (3, 10, 32.5)), (1.9, 1.8, 1.6, 1.3, 0.9))
+            for (x, z0) in ((-3, 39.5), (-6, 36), (-4, 31.5)):      # growth rings
+                c = (np.abs(X - x) < 1) & (Y * sg > 5) & (np.abs(Z - z0) < 3)
+                put(m, c & (m.g == M["ivory2"]), "fabric_oat2")
+    elif h == "oni":                       # a red lacquer demon with a white mane
+        shell(m, main, jaw=main2)
+        m.box(4, -4, 29, 6, 4, 37, "war_red")
+        m.box(4, -3, 28, 6, 3, 29, "war_red2")
+        sym(m, 5, 1, 33, 6, 4, 35, "umbra_black")
+        sym(m, 5, 1, 33, 6, 3, 34, "window")                        # gold eyes under a scowl
+        sym(m, 5, 2, 36, 6, 4, 37, "umbra_black")
+        m.box(5, -1, 32, 7, 1, 34, "war_red2")
+        m.box(5, -3, 30, 6, 3, 31, "umbra_black")
+        sym(m, 5, 2, 29, 7, 3, 33, "ivory")                         # tusks
+        put(m, (Z > 37) & (Z < 38), trim, only_solid=True)
+        rag = (np.floor(Y) * 3 + np.floor(X)) % 3
+        s = (X < -4) & (X > -7) & (np.abs(Y) < 5) & (Z < 40) & (Z > 26 + rag)
+        put(m, s, "ivory2")
+        put(m, s & (np.floor(Y) % 3 == 0), "ivory")
+        for sg in (1, -1):
+            horn(m, sg, ((4, 2.5, 37), (6, 3, 41), (5, 3.5, 46)), (1.4, 0.9), ("gold", "ivory"))
+    elif h == "bull":                      # wide horns, a ring through the snout
+        shell(m, main, jaw=main2)
+        m.box(4, -4, 32, 6, 4, 38, main)
+        m.box(4, -3, 28, 8, 3, 32, main2)                           # snout
+        sym(m, 7, 1, 30, 8, 2, 31, "dark")
+        m.box(8, -2, 27, 9, 2, 30, "gold")
+        m.box(8, -1, 28, 9, 1, 30, 0)
+        sym(m, 5, 2, 34, 6, 4, 35, glow)
+        m.box(5, -1, 32, 6, 1, 38, trim)
+        for sg in (1, -1):
+            horn(m, sg, ((0, 4, 37), (0, 9, 37.5), (2, 13, 40), (4, 14, 45)), (2.0, 1.7, 1.1))
+            put(m, (Y * sg > 6) & (Y * sg < 7) & (np.abs(X) < 3) & (Z > 34) & (Z < 41), trim, only_solid=True)
+    elif h == "dread":                     # a crown of six horns over a burning skull
+        shell(m, main, jaw=main2)
+        m.box(4, -4, 31, 6, 4, 38, "steel2")
+        m.box(4, -3, 27, 6, 3, 31, "steel2")
+        sym(m, 5, 1, 33, 6, 4, 35, glow)
+        sym(m, 5, 3, 35, 6, 4, 36, glow)
+        m.box(5, -1, 31, 6, 1, 33, "dark")
+        m.box(5, -3, 29, 6, 3, 30, glow)
+        for y in (-3, -1, 0, 2):
+            m.box(5, y, 27 if y in (-1, 0) else 28, 6, y + 1, 31, "steel2")
+        iron = ("dark", "ember")
+        for sg in (1, -1):
+            horn(m, sg, ((0, 4.5, 37), (-1, 9, 39), (0, 11.5, 44), (2, 10, 50)), (2.0, 1.5, 0.9), iron)
+            horn(m, sg, ((3, 2, 38), (4, 2.5, 42), (3, 3, 45)), (1.2, 0.8), iron)
+            horn(m, sg, ((-3, 4.5, 36), (-7, 7, 38), (-9, 7, 43)), (1.4, 0.9), iron)
     if stripe:
         m.box(-5, -1, 37, 4, 1, 40, "orange", only_solid=True)
     return _finish(m, "helmet_" + key)

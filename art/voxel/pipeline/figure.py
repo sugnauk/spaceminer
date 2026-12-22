@@ -8,7 +8,7 @@ facing +x, y left. Standing landmarks:
   hips   z 13..16 (y +-5), waist to 20 (y +-5), chest 20..27 (y +-6)
   arms   y +-6..9 from the shoulder (z 26) past the elbow (19) to the
          glove (10..13)
-  head   x, y -4..4, z 28..38 (looks.py)
+  head   x, y -4..4, z 28..38 (heads.py, twice as fine again)
 
 Limbs carry their own coordinates, so one rule paints a boot cuff or a
 gauntlet in every pose:

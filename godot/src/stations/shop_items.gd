@@ -223,9 +223,9 @@ func stock(zone: String) -> Array:
 			if ws != "":
 				out.append({"kind": "suitset", "key": ws})
 			for c in range(3):
-				var lo := c * 6
-				out.append({"kind": "suitset", "key": str(Suits.SET_ORDER[lo + posmod(si + c, 6)])})
-			out.append({"kind": "suitset", "key": str(Suits.SET_ORDER[posmod(si * 7 + 3, 18)])})
+				var lo := c * Suits.PER_CLASS
+				out.append({"kind": "suitset", "key": str(Suits.SET_ORDER[lo + posmod(si + c, Suits.PER_CLASS)])})
+			out.append({"kind": "suitset", "key": str(Suits.SET_ORDER[posmod(si * 7 + 3, Suits.SET_ORDER.size())])})
 			out.append({"kind": "pack", "key": str(Suits.PACK_ORDER[posmod(si, Suits.PACK_ORDER.size())])})
 		"helmets":
 			out.append({"kind": "suitshop", "key": "helmet"})

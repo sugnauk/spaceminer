@@ -411,6 +411,8 @@ class Model:
             blk[pad:pad + self.sy, pad:pad + self.sx, 0] = sl
             blk[pad:pad + self.sy, pad:pad + self.sx, 3] = np.where(sl > 0, 255, 0)
             out[:, W * (1 + z):W * (2 + z)] = blk
+        if self.extra.get("true_shade") and pad:
+            out[0, 0] = (255, 0, 0, 0)       # voxel.gdshader: shadows test real voxels
         return out
 
     def export(self, name, blend=True, preview=True, pad=1):

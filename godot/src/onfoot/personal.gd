@@ -26,15 +26,18 @@ const COLOURS := ["#e0631c", "#c8303a", "#d9a522", "#1fa89a", "#3a8fd8", "#8a4ad
 	"#e8e8e8", "#3b4049", "#16191f", "#b5653a", "#5d6236", "#2ab8d0"]
 const HAIR_COLOURS := ["#1a1410", "#3a2416", "#6a4220", "#b07a3a", "#e0c070", "#d8d8d8", "#a8301c", "#3a8fd8", "#d03a8a", "#7cba2a"]
 const HEADS := ["round", "square", "long", "slim", "broad", "rugged"]
-## Free face options (art/voxel/pipeline/looks.py): look field -> {key: name}.
+## Free face options (art/voxel/pipeline/heads.py): look field -> {key: name}.
 ## A field missing from an older save's look uses FACE_DEFAULT.
 const FACE := {
 	"head": {"round": "Round", "square": "Square", "long": "Long", "slim": "Slim", "broad": "Broad", "rugged": "Rugged"},
-	"eyes": {"brown": "Brown", "hazel": "Hazel", "green": "Green", "blue": "Blue", "grey": "Grey", "violet": "Violet", "amber": "Amber implant", "cyan": "Cyan implant", "red": "Red implant"},
-	"brow": {"straight": "Straight", "arched": "Arched", "heavy": "Heavy", "stern": "Stern", "": "None"},
-	"beard": {"": "Clean shaven", "stubble": "Stubble", "tash": "Moustache", "goatee": "Goatee", "chops": "Mutton chops", "short": "Short beard", "full": "Full beard", "long": "Long beard"},
-	"mark": {"": "None", "scar": "Scar", "freckles": "Freckles", "warpaint": "War paint", "stripes": "Clan stripes", "tattoo": "Ink", "circuit": "Circuit ink", "plate": "Jaw implant"},
-	"extra": {"": "None", "glasses": "Glasses", "shades": "Shades", "patch": "Eye patch", "optic": "Optic band", "headset": "Headset", "respirator": "Respirator"},
+	"eyes": {"brown": "Brown", "dark": "Near black", "hazel": "Hazel", "honey": "Honey", "green": "Green", "moss": "Moss", "teal": "Teal", "blue": "Blue", "ice": "Ice blue", "grey": "Grey",
+		"violet": "Violet", "crimson": "Crimson", "odd": "Odd eyes", "amber": "Amber implant", "cyan": "Cyan implant", "red": "Red implant", "neon": "Green implant"},
+	"brow": {"straight": "Straight", "arched": "Arched", "heavy": "Heavy", "stern": "Stern", "thin": "Thin", "slit": "Slit", "": "None"},
+	"beard": {"": "Clean shaven", "stubble": "Stubble", "tash": "Moustache", "goatee": "Goatee", "chops": "Mutton chops", "short": "Short beard", "full": "Full beard", "long": "Long beard",
+		"handlebar": "Handlebar", "braided": "Beaded plaits", "forked": "Forked beard"},
+	"mark": {"": "None", "scar": "Scar", "freckles": "Freckles", "warpaint": "War paint", "stripes": "Clan stripes", "tattoo": "Ink", "circuit": "Circuit ink", "plate": "Jaw implant",
+		"claw": "Claw marks", "kohl": "Eye black", "skull": "Skull paint"},
+	"extra": {"": "None", "glasses": "Glasses", "shades": "Shades", "patch": "Eye patch", "optic": "Optic band", "headset": "Headset", "respirator": "Respirator", "hoops": "Gold hoops", "lens": "Targeting eye"},
 }
 const FACE_DEFAULT := {"head": "round", "eyes": "brown", "brow": "straight", "beard": "", "mark": "", "extra": ""}
 
@@ -46,11 +49,14 @@ const HAIR := {
 	"side": {"name": "Side sweep", "price": 90}, "undercut": {"name": "Undercut", "price": 100}, "spikes": {"name": "Spikes", "price": 90},
 	"curls": {"name": "Curls", "price": 100}, "afro": {"name": "Afro", "price": 110}, "bob": {"name": "Bob", "price": 100},
 	"pony": {"name": "Ponytail", "price": 90}, "topknot": {"name": "Topknot", "price": 90}, "dreads": {"name": "Dreadlocks", "price": 130},
+	"captain": {"name": "Captain's tail", "price": 140}, "waves": {"name": "Swept mane", "price": 140}, "curtains": {"name": "Curtains", "price": 90},
+	"pomp": {"name": "Pompadour", "price": 120}, "mullet": {"name": "Mullet", "price": 70}, "cornrows": {"name": "Cornrows", "price": 130},
+	"pigtails": {"name": "Pigtails", "price": 90}, "liberty": {"name": "Liberty spikes", "price": 150},
 }
 ## Styles too tall for a hat: they show as a buzz cut under one.
-const TALL_HAIR := ["mohawk", "afro", "spikes", "topknot", "curls", "fade", "undercut", "side"]
+const TALL_HAIR := ["mohawk", "afro", "spikes", "topknot", "curls", "fade", "undercut", "side", "pomp", "liberty"]
 ## Headgear that leaves your face showing.
-const OPEN_HELMETS := ["visor", "cap", "beanie", "bandana", "stetson", "tricorn", "dockhand"]
+const OPEN_HELMETS := ["visor", "cap", "beanie", "bandana", "stetson", "tricorn", "cavalier", "dockhand"]
 const HELMETS := {
 	"": {"name": "No helmet", "price": 0, "shield": 0.0},
 	# v0.28: the original white spacer's helmet and life-support pack, the
@@ -67,6 +73,7 @@ const HELMETS := {
 	"bandana": {"name": "Bandana", "price": 35, "shield": 0.0, "hat": true},
 	"stetson": {"name": "Frontier hat", "price": 160, "shield": 0.0, "hat": true},
 	"tricorn": {"name": "Captain's tricorn", "price": 240, "shield": 0.0, "hat": true},
+	"cavalier": {"name": "Plumed cavalier", "price": 280, "shield": 0.0, "hat": true},
 }
 ## Torso: clothes (looks only) and armour (health, damage cut, speed).
 const TORSO := {
@@ -744,7 +751,7 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 const SIT_DROP := 4.5
 
 ## The head: face, hair and whatever is on it. bare: leave the helmet off.
-## Every layer carries the skull as an invisible stand-in (looks.py MASK),
+## Every layer carries the skull as an invisible stand-in (heads.py MASK),
 ## so they stack in one order whichever way you face.
 static func draw_head(v, p: Vector2, face: float, lift: float, order: float, lk: Dictionary, bare := false):
 	var skin := slot_tint(SLOT_SKIN)
