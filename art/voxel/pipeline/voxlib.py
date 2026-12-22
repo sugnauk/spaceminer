@@ -270,6 +270,8 @@ MATERIALS = [
     ("st_wine", "#5c1420", 0, 0),
     ("st_teal", "#17555c", 0, 0),
     ("st_teal2", "#0f3a42", 0, 0),
+    ("st_belly", "#7587a2", 0, 0),
+    ("st_belly2", "#50607a", 0, 0),
 ]
 TINT_VEIN = 240        # tinted by the rock's primary mineral
 TINT_CRYSTAL = 241     # tinted by the rock's mineral, glowing
