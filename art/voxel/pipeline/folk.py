@@ -509,7 +509,7 @@ def _layer(m, part, to=None, keep=None):
 
 
 def _hat(m, k):
-    """Work hats at the heads' own resolution. Returns where hair may show."""
+    """Work hats. Returns where hair may show."""
     P, box, crown = H.put, H.box, H.crown
     r = np.hypot(H.X, H.Y)
     if k == "hardhat":
@@ -578,8 +578,8 @@ def head(seed, hat=""):
     if d["hair"] and (m.g[:, :, :52] != 0).any():                    # long hair: the back hides it from the front
         t = H.trunk()
         m.g[t & (m.g == 0)] = MASK
-        return H.crop(m, body=True)
-    return H.crop(m)
+        return H.blocks(H.crop(m, body=True), need=2)
+    return H.blocks(m, need=2)
 
 
 def fallen(job, how):

@@ -1,0 +1,15 @@
+{
+ "name": "vx_chr_gear_carapace",
+ "voxel": 1.5,
+ "w": 16,
+ "h": 18,
+ "pad": 1,
+ "depth": 13,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "facing": "+x",
+ "fine": 0.5,
+ "true_shade": true,
+ "base": 26
+}

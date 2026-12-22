@@ -1,0 +1,15 @@
+{
+ "name": "vx_chr_band_aegis",
+ "voxel": 1.5,
+ "w": 16,
+ "h": 14,
+ "pad": 1,
+ "depth": 4,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "facing": "+x",
+ "fine": 0.5,
+ "true_shade": true,
+ "base": 36
+}

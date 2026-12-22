@@ -866,6 +866,12 @@ static func draw_head(v, p: Vector2, face: float, lift: float, order: float, lk:
 		hr = "buzz"
 	if hr != "":
 		v.put("vx_chr_hair_" + hr, p, face, 1.0, hc, lift, order + 0.0027)
+	# with its helmet off, armour still frames the head (heads.py GEAR)
+	var set_key := str(lk.get("torso", ""))
+	if Suits.SETS.has(set_key) and not bool(lk.get("no_gear", false)):
+		v.put("vx_chr_gear_" + set_key, p, face, 1.0, slot_tint(SLOT_HELMET), lift, order + 0.00273)
+		if hel == "" and not TALL_HAIR.has(hr):
+			v.put("vx_chr_band_" + set_key, p, face, 1.0, slot_tint(SLOT_HELMET), lift, order + 0.00274)
 	var jw := face_of(lk, "jewel")
 	if jw != "":
 		v.put("vx_chr_jewel_" + jw, p, face, 1.0, slot_tint(0), lift, order + 0.00275)

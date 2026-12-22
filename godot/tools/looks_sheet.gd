@@ -3,7 +3,7 @@ extends SceneTree
 ## by personal.gd through the game's voxel shader at a near front-on angle.
 ##   godot --path godot -s res://tools/looks_sheet.gd -- out.png WHAT [face degrees]
 ## WHAT: hair, any part in personal.gd FACE (beard, head, nose, paint ...), hats,
-## clothes, legs, sets, oruun (the Oruun at work, dressed up, armoured and in robes), or random (28 made-up faces in their own colours). Clothes and sets are drawn whole, the rest as a close-up.
+## clothes, legs, sets, gear and gear2 (the sets with their helmets off), oruun (the Oruun at work, dressed up, armoured and in robes), or random (28 made-up faces in their own colours). Clothes and sets are drawn whole, the rest as a close-up.
 
 const Voxel = preload("res://src/art/voxel.gd")
 const Personal = preload("res://src/onfoot/personal.gd")
@@ -50,6 +50,9 @@ func _initialize():
 		"sets":
 			body = true
 			for k in Suits.SET_ORDER: add.call({"torso": k, "legs": k, "helmet": k})
+		"gear", "gear2":                            # every set with its helmet off
+			body = true
+			for k in Suits.SET_ORDER.slice(0, 12) if what == "gear" else Suits.SET_ORDER.slice(12): add.call({"torso": k, "legs": k, "hair": Personal.HAIR.keys()[(cells.size() * 3 + 1) % 20], "beard": ["", "short", "", "goatee", "full"][cells.size() % 5], "eyes": Personal.EYES.keys()[cells.size() % 12]})
 		"oruun":
 			body = true
 			for j in Oruun.JOBS: cells.append(Oruun.dressed(Oruun.JOBS[j].torso, Oruun.JOBS[j].legs, Oruun.JOBS[j].heads[0], 48 + cells.size() % 6, 54))
@@ -65,7 +68,10 @@ func _initialize():
 	if body:
 		ch = 48.0
 		cw = 32.0
-		cols = 8 if what == "oruun" else maxi(7, ceili(sqrt(cells.size() * 2.7)))
+		if what.begins_with("gear"):          # down to the belt
+			ch = 34.0
+			cw = 26.0
+		cols = 8 if what == "oruun" else 6 if what.begins_with("gear") else maxi(7, ceili(sqrt(cells.size() * 2.7)))
 	else:
 		cw = 16.0
 		ch = 15.0
@@ -123,7 +129,7 @@ func _draw_all(v):
 	var sq: float = v.get_meta("sq")
 	v.material.set_shader_parameter("sun_dir", Vector3(-0.45, 0.6, 0.65))
 	for i in range(cells.size()):
-		var p := Vector2((i % cols + 0.5) * cw, ((i / cols + 1) * ch - (4.0 if v.get_meta("body") else -15.0)) / sq)
+		var p := Vector2((i % cols + 0.5) * cw, ((i / cols + 1) * ch - ((-9.0 if what.begins_with("gear") else 4.0) if v.get_meta("body") else -15.0)) / sq)
 		var arg: Dictionary = cells[i]
 		var f := deg_to_rad(turn)
 		if what == "oruun":

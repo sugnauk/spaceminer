@@ -1,15 +1,15 @@
 {
  "name": "vx_chr_hair_highpony",
  "voxel": 1.5,
- "w": 40,
- "h": 28,
+ "w": 22,
+ "h": 16,
  "pad": 1,
- "depth": 40,
+ "depth": 21,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
  "facing": "+x",
- "fine": 0.25,
+ "fine": 0.5,
  "true_shade": true,
- "base": 49
+ "base": 24
 }
