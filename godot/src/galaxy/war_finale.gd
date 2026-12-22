@@ -563,11 +563,12 @@ func entries(app) -> Array:
 ## a change, by scene and by how far it has got.
 func tick(dt: float):
 	home_t = maxf(0.0, home_t - dt)
-	if g.smoke or not g.audio.score.has_method("stage"):
+	if g.smoke:
 		return
 	var s := scene()
 	var key := "" if s.is_empty() else "%s:%d:%s" % [s[0], int(s[1]), str(g.scenes.mode)]
-	if key == cue:
+	# asked for once, and again if the place changed under it (a save loaded)
+	if key == cue and (s.is_empty() or str(s[0]) in g.audio.score.ONCE or g.audio.score.on_stage == str(s[0])):
 		return
 	cue = key
 	if s.is_empty():

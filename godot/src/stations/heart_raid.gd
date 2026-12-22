@@ -323,9 +323,9 @@ func _boss():
 	g.audio.play("alert", Vector2.ZERO)
 	relight()
 
-func hurt_enemy(e: Dictionary, dmg: float, from: Vector2, blast := false):
+func hurt_enemy(e: Dictionary, dmg: float, from: Vector2, blast := false, mine := true):
 	if not is_same(e, sketh):
-		super(e, dmg, from, blast)
+		super(e, dmg, from, blast, mine)
 		return
 	if ph != "boss" or calm > 0.0:
 		sparks.append({"p": (e.p as Vector2) + (from - (e.p as Vector2)).normalized() * 12.0, "t": 0.2, "col": SONG_L if ph != "boss" else RED_L})
@@ -333,6 +333,7 @@ func hurt_enemy(e: Dictionary, dmg: float, from: Vector2, blast := false):
 	e.hit = 1.0
 	var gate := float(e.max_hp) * (1.0 - stage / 3.0)
 	e.hp = maxf(maxf(1.0, gate), float(e.hp) - dmg)
+	feel.hit(e, from, dmg, false, blast, mine)
 	if float(e.hp) > maxf(1.0, gate):
 		return
 	if stage < 3:

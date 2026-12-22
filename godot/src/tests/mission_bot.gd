@@ -651,6 +651,7 @@ func _act3_battle(k: String, pick: int):
 			bot._process(DT)
 			if is_instance_valid(r) and r.is_inside_tree() and not r.leaving:
 				r._process(DT)
+				_hear()
 			ft += DT
 			if is_instance_valid(r) and r.dead and ft > 1.0 and not g.scenes.in_mode():
 				break
@@ -685,7 +686,18 @@ func _act3_battle(k: String, pick: int):
 		_space({}, g.battle.safe_pos(e), tt)
 		tt += DT
 	print("  after    battle over %s, Broodcrown gone %s, branch %d, flags %s, Concord %d, Rustbanner %d" % [e.get("done", false), g.mothers.lost("ship:vharr"), int(g.story.rec(k).branch), str(g.story.st().flags.keys().filter(func(f): return str(f).begins_with("song_") or str(f).begins_with("plan_") or str(f).begins_with("bench_") or str(f).begins_with("promise_"))), int(g.factions.standing("concord")), int(g.factions.standing("rust"))])
+	print("  music    ", ", ".join(heard.keys()))
 	_reload(k, -1)
+
+## The music the scenes have asked for so far (war_finale.gd scene()), and
+## whether there is such a piece.
+var heard := {}
+
+func _hear():
+	var s: Array = g.wfinale.scene()
+	if not s.is_empty():
+		var parts: Array = g.audio.score.STORY.get(str(s[0]), [])
+		heard["%s %d%s" % [s[0], int(s[1]), "" if int(s[1]) < parts.size() else " MISSING"]] = true
 
 func _story_job(k: String) -> Dictionary:
 	for o in g.S.contracts.offers + g.S.contracts.active:
@@ -711,6 +723,7 @@ func _space(near: Dictionary, to: Vector2, tt: float):
 			trig = g.S.player.distance_to(near.p) < 400.0 and fposmod(tt, 2.4) < 1.6
 	g.input_dir = dir
 	g.sim_step(DT, trig)
+	_hear()
 	if trace and fmod(tt, 15.0) < DT:
 		print("    %d s at %s, near %s, to %d, foes %d, hull %d%%, autopilot %s, %d ms of real time" % [int(tt), str(g.S.player.round()), ("%s %d hp %d+%d" % [str(near.cls), int(g.S.player.distance_to(near.p)), int(near.hp), int(near.get("sh", 0))]) if not near.is_empty() else "-", int(g.S.player.distance_to(to)), foes().size(), int(100.0 * g.combat.flag_hp() / g.combat.flag_max()), g.ship.autopilot, Time.get_ticks_msec()])
 	min_hull = minf(min_hull, g.combat.flag_hp() / maxf(1.0, g.combat.flag_max()))
