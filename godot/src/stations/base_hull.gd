@@ -59,7 +59,13 @@ func plan() -> Dictionary:
 	var h: Dictionary = g.base.st().get("home", {})
 	var w: Dictionary = g.S.worlds[int(g.base.base_wi())]
 	var built: Array = w.structures.filter(func(b): return not g.db.struct_by_key[b.key].has("field"))
-	var sheds := mini(BERTH_PLOTS, ceili(w.units.filter(func(u): return g.fleet.parked(u)).size() / float(BERTHS)))
+	var waiting := 0
+	for u in w.units:                    # no need to count past what the yard holds
+		if g.fleet.parked(u):
+			waiting += 1
+			if waiting >= BERTHS * BERTH_PLOTS:
+				break
+	var sheds := ceili(waiting / float(BERTHS))
 	var world := int(w.get("planet", 0))
 	if _plan.is_empty() or _sig != _signature(h, built.size(), sheds, world):
 		g.home.sync_bays()
@@ -171,7 +177,8 @@ func next_plot(k: int) -> Vector2:
 
 ## Where parked vehicle i waits: rows on the yard's last plots.
 func berth(i: int) -> Vector2:
-	var pl := plan()
+	# asked for every vehicle every step: the plan as last worked out will do
+	var pl: Dictionary = _plan if not _plan.is_empty() else plan()
 	var n: int = pl.plots.size() - int(pl.built)
 	if n <= 0:
 		return next_plot(int(pl.built)) + _berth_off(i)
