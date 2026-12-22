@@ -2,6 +2,11 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.276.1 (2026-12-22)
+
+- The shark suit is redrawn from scratch: open jaws round the visor, a pale ribbed belly and broad shoulder fins
+- Two stealth suits swapped names: the shark is now Mako and the combat diver is now Tiburon
+
 ## v0.276.0 (2026-12-22)
 
 - About one on-foot job in three now has a choice partway through: someone makes you an offer, and you hold F or T (d-pad left or right) to answer. The fight is never paused, and doing nothing means doing the job as agreed.
