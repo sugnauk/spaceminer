@@ -125,7 +125,7 @@ var crowd
 var modal = null                # wardrobe / contracts panel while open
 var t := 0.0
 var seated := false            # in the barber's chair (sit_in_chair)
-var player := {"p": Vector2(3.2 * T, 25.6 * T), "face": 0.0, "walk": 0.0, "moving": false}
+var player := {"p": Vector2(3.2 * T, 25.6 * T), "face": 0.0, "walk": 0.0, "moving": false, "down": false, "down_k": 0.0}
 var cam := Vector2.ZERO
 var fl := 0                     # the floor you are on
 var displays: Array = []        # {p, item, zone, fl, info, t, base, h, sc, spin}
@@ -1287,13 +1287,14 @@ func walk(dt: float):
 	# v0.57 eased steps: the input ramps up and down over a beat (Gait)
 	var dir: Vector2 = Gait.ease_move(player, g.controls.move_vector(), dt)
 	player.moving = dir.length() > 0.02
+	Gait.heading(player, dir, dt)
 	if not player.moving:
 		return
 	var p: Vector2 = player.p
 	if on_stairs(p):
 		dir.x *= 0.3
 	player.face = lerp_angle(float(player.face), dir.angle(), minf(1.0, dt * 14.0))
-	var sp := SPEED * (0.75 if on_stairs(p) else 1.0)
+	var sp := SPEED * stair_slow(p)
 	var step: Vector2 = dir * sp * dt
 	if not blocked(p + Vector2(step.x, 0), 7.0):
 		p.x += step.x
@@ -1690,9 +1691,14 @@ func draw_room(v):
 	var pose := "idle" if not player.moving else Gait.pose(float(player.walk), true)
 	if seated:
 		pose = "sit"
-	if on_stairs(player.p) and player.moving:
-		pose = "climb" + str(int(player.walk / 9.0) % 2)
-	var pz := floor_z(player.p) + bounce(player.walk, player.moving)
+	var pz := floor_z(player.p)
+	if on_stairs(player.p):
+		var k := _stair_k(player.p)
+		if player.moving:
+			pose = Gait.down_pose(k) if player.down else "climb" + str(int(player.walk / 9.0) % 2)
+		pz += lerpf(bounce(player.walk, player.moving), Gait.down_lift(k), float(player.down_k))
+	else:
+		pz += bounce(player.walk, player.moving)
 	if g.get("personal") != null:
 		g.personal.draw(v, player.p, player.face, pz, char_order(player.p), pose)
 	else:
@@ -1720,6 +1726,12 @@ func frame(base: String, dist: float, moving: bool) -> String:
 	if not moving:
 		return base + "_idle"
 	return Gait.frame(base, dist, true, vox)
+
+## You take stairs slower than the floor, and slowest on the way down.
+func stair_slow(p: Vector2) -> float:
+	if not on_stairs(p):
+		return 1.0
+	return Gait.DOWN_SPEED if player.down else 0.75
 
 func bounce(dist: float, moving: bool) -> float:
 	return Gait.bounce(dist, moving)

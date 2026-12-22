@@ -12,7 +12,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_catalogue, test_classes, test_carry, test_pack, test_site_loot, test_body_box, test_robots, test_shop, test_creator, test_shop_dest, test_inventory_ui, test_slot_grid, test_inventory_screen, test_floor_drops, test_gait, test_folk, test_armoury_wall]
+	return [test_catalogue, test_classes, test_carry, test_pack, test_site_loot, test_body_box, test_robots, test_shop, test_creator, test_shop_dest, test_inventory_ui, test_slot_grid, test_inventory_screen, test_floor_drops, test_gait, test_stairs, test_folk, test_armoury_wall]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -33,7 +33,7 @@ func test_catalogue():
 		for nm in ["vx_chr_helmet_" + k, "vx_chr_torso_" + k]:
 			if not FileAccess.file_exists("res://assets/voxel/%s.json" % nm):
 				missing.append(nm)
-		for pose in ["idle", "walk0", "walk0h", "walk1", "walk1h", "climb0", "climb1", "sit"]:
+		for pose in ["idle", "walk0", "walk0h", "walk1", "walk1h", "climb0", "climb1", "sit", "down0p", "down0r", "down0", "down1p", "down1r", "down1"]:
 			if not FileAccess.file_exists("res://assets/voxel/vx_chr_legs_%s_%s.json" % [k, pose]):
 				missing.append(k + " legs " + pose)
 	for k in Suits.PACK_ORDER:
@@ -583,6 +583,34 @@ func test_gait():
 	for i in range(3):
 		v2 = Gait.ease_move(body, Vector2.ZERO, 1.0 / 60.0)
 	ok(v2.x > 0.0 and v2.x < 1.0, "gait: and ease out when you let go")
+
+## Coming down a flight of stairs: three poses a foot, the feet on the treads
+## and never a jump in height, whoever you are wearing.
+func test_stairs():
+	var seen := []
+	var jump := 0.0
+	var off := 0.0
+	var last := Gait.RISE + Gait.down_lift(1.0)      # level with the deck: checked below
+	for i in range(481):
+		var k := 1.0 - i / 480.0
+		var ps := Gait.down_pose(k)
+		if seen.is_empty() or seen[-1] != ps:
+			seen.append(ps)
+		var z := Gait.RISE * k + Gait.down_lift(k)
+		jump = maxf(jump, absf(z - last))
+		off = maxf(off, absf(z - Gait.RISE * k))
+		last = z
+	ok(seen.slice(0, 7) == ["down0r", "down0", "down1p", "down1r", "down1", "down0p", "down0r"] and seen.count("down0") == 3 and seen.count("down1") == 3,
+		"stairs: left and right by turns, six footfalls a flight %s" % str(seen))
+	ok(jump < 0.6 and off < 3.0, "stairs: you sink from tread to tread without a jump (%.2f, %.2f)" % [jump, off])
+	ok(absf(Gait.down_lift(1.0)) < 1.0 and absf(Gait.down_lift(0.0)) < 1.0, "stairs: level with the floor at both ends")
+	ok(Gait.arms_of("down0") == "walk0" and Gait.arms_of("down1r") == "walk1h" and Gait.arms_of("down1p") == "idle" and Gait.arms_of("sit") == "sit", "stairs: the arms swing as in the walk")
+	var body := {}
+	Gait.heading(body, Vector2(0, 1), 1.0)
+	Gait.heading(body, Vector2(1, 0), 1.0)
+	ok(body.down and body.down_k == 1.0, "stairs: a step sideways doesn't turn you round")
+	Gait.heading(body, Vector2(0, -1), 1.0)
+	ok(not body.down and body.down_k == 0.0, "stairs: and going up you climb")
 
 ## Everyone who isn't you or an enemy (onfoot/folk.gd): a model for each
 ## outfit, pose and head, and people who stay themselves.

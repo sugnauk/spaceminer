@@ -764,7 +764,7 @@ func food_tex(key: String) -> Texture2D:
 	return g.vworld.thumb("vx_int_food_" + key, Vector2i(80, 80), -PI * 0.5 - 0.3)
 
 ## Draw the character's layers. pose: idle, walk0, walk0h, walk1, walk1h,
-## climb0, climb1, sit, or weapon up: "aim" standing or "aim_<walk pose>" moving
+## climb0, climb1, down0p ... down1 (gait.gd down_pose), sit, or weapon up: "aim" standing or "aim_<walk pose>" moving
 ## (the gun overhaul's walk with your gun raised). Weapon up, the drawn
 ## gun's hold picks the arms: "rifle" at the shoulder or "aim" (a pistol in
 ## both hands). Your guns are drawn too: the drawn one in your hands, big
@@ -828,7 +828,7 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 	if tor != "":
 		v.put("vx_chr_torso_" + tor, p, face, 1.0, slot_tint(SLOT_TORSO), lift, order + 0.001)
 		if act.is_empty():
-			put_arms(v, tor, arms if arms != "" else legs, p, face, slot_tint(SLOT_TORSO), low, order + 0.0012)
+			put_arms(v, tor, arms if arms != "" else Gait.arms_of(legs), p, face, slot_tint(SLOT_TORSO), low, order + 0.0012)
 		else:
 			v.put(Acts.arms_model(act, tor), p, face, 1.0, slot_tint(SLOT_TORSO), low, order + 0.0012)
 	var pk := str(lk.get("pack", ""))
