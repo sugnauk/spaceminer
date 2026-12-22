@@ -305,6 +305,7 @@ static func _shop(m: Dictionary, zone: String, x0: float, y0: float):
 	var r := Rect2(x0 * T, y0 * T, SHOP_W * T, SHOP_D * T)
 	_prop(m, "vx_city_shop_shell", r.get_center(), 1.0)
 	m.props[-1].append(r.position.y)      # sorted by its back wall: the inside draws over it
+	Depth.shop_room(m, zone, r, slot)
 	m.solids.append(Rect2(r.position, Vector2(r.size.x, 10.0)))
 	m.solids.append(Rect2(r.position, Vector2(7.0, r.size.y - 6.0)))
 	m.solids.append(Rect2(r.end.x - 7.0, r.position.y, 7.0, r.size.y - 6.0))
