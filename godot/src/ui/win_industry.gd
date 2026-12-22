@@ -19,39 +19,41 @@ func build_industry():
 	if g.goals_ui:
 		g.goals_ui.build(ui.body)
 	var pw: Vector2 = g.industry.power(wi)
-	ui.body.add_child(ui.lbl("Power " + str(int(pw.x)) + " supply / " + str(int(pw.y)) + " demand (vehicles " + str(int(g.industry.fleet_power(wi))) + ")" + ("  (UNDERPOWERED)" if pw.x < pw.y else "") + "   •   Storage " + str(g.industry.stock_total()) + "/" + str(g.industry.storage_cap()), 8, ui.C_BAD if pw.x < pw.y else ui.C_DIM))
-	ui.body.add_child(ui.header("Station position on the ring"))
+	var low := pw.x < pw.y
 	var local: int = g.rocks.local_ore(wi)
 	var total: int = g.rocks.remaining(w)
 	var share := 0.0 if total <= 0 else float(local) / float(total)
-	ui.body.add_child(ui.lbl("The ring turns past the station: a full turn takes about %d min. Ore within reach now: %s of %s left on the ring." % [int(g.ring_turn_minutes(wi)), g.fmt(float(local)), g.fmt(float(total))], 8, ui.C_DIM))
 	var rc: float = g.relocate_cost(wi)
-	var rb := ui.btn("Relocate station to the richest arc\n" + g.fmt(rc) + " CR", func(): g.relocate_station(), float(g.S.credits) < rc or total <= 0,
-		"Moves the station along the ring so the densest untouched arc flows in next. Vehicles and structures move with it. Worth it when the nearby belt is stripped (%d%% of the ring's ore is in reach)." % int(share * 100.0), 8)
-	rb.custom_minimum_size = Vector2(300, 34)
-	ui.body.add_child(rb)
+	ui.body.add_child(ui.header("Station at " + g.db.planets[wi].name))
+	var top := Page.grid(ui, 270.0, 3)
+	ui.body.add_child(top)
+	var cw := Page.cell_w(top)
+	top.add_child(Page.card(ui, cw, {"icon": "power", "col": ui.C_BAD if low else ui.C_GOOD, "title": "Power", "tag": "UNDERPOWERED" if low else "%d spare" % int(pw.x - pw.y),
+		"sub": "%d supply, %d demand (vehicles %d)" % [int(pw.x), int(pw.y), int(g.industry.fleet_power(wi))], "bar": pw.y / maxf(1.0, pw.x)}))
+	var held := int(g.industry.stock_total())
+	var cap := int(g.industry.storage_cap())
+	top.add_child(Page.card(ui, cw, {"icon": "crate", "title": "Storage", "tag": "%d%%" % int(100.0 * held / maxf(1.0, cap)), "sub": "%s of %s units" % [g.fmt(held), g.fmt(cap)], "bar": held / maxf(1.0, cap)}))
+	top.add_child(Page.card(ui, cw, {"icon": "ore", "col": ui.C_GOLD, "title": "Ore in reach", "tag": "%d%%" % int(share * 100.0), "bar": share,
+		"sub": "%s of %s left on the ring, which turns past the station in about %d min" % [g.fmt(float(local)), g.fmt(float(total)), int(g.ring_turn_minutes(wi))],
+		"acts": [ui.btn("Relocate station  " + g.fmt(rc) + " CR", func(): g.relocate_station(), float(g.S.credits) < rc or total <= 0,
+			"Moves the station along the ring so the densest untouched arc flows in next. Vehicles and structures move with it. Worth it when the nearby belt is stripped (%d%% of the ring's ore is in reach)." % int(share * 100.0), 8)]}))
 	ui.body.add_child(ui.header("Construct at " + g.db.planets[wi].name))
 	if ui.remote_shop():
 		ui.body.add_child(ui.guide_note("modules", "Station modules"))
-	var grid := GridContainer.new()
-	grid.columns = 3
-	for b in ([] if ui.remote_shop() else g.db.data.STRUCTURES):
-		var ok: bool = g.industry.can_build(b.key)
-		var tip: String = b.desc
-		var bt := ui.shop_gate(ui.btn(b.name + "\n" + g.fmt(float(b.cost)) + " CR", func(): g.industry.build(b.key, wi), not ok or float(g.S.credits) < float(b.cost), tip, 8), "modules", ok, b.name + "\n" + g.fmt(float(b.cost)) + " CR")
-		bt.custom_minimum_size = Vector2(190, 34)
-		grid.add_child(bt)
-	ui.body.add_child(grid)
+	else:
+		var grid := Page.grid(ui, 270.0, 3)
+		for b in g.db.data.STRUCTURES:
+			var ok: bool = g.industry.can_build(b.key)
+			var buy := ui.shop_gate(ui.btn("Build", func(): g.industry.build(b.key, wi), not ok or float(g.S.credits) < float(b.cost), b.desc, 8), "modules", ok, "Build")
+			grid.add_child(Page.card(ui, Page.cell_w(grid), {"pic": _struct_pic(b.key), "px": Vector2(84, 60), "title": b.name, "tag": g.fmt(float(b.cost)) + " CR", "tag_col": ui.C_GOLD, "sub": b.desc, "acts": [buy], "dim": not ok}))
+		ui.body.add_child(grid)
 	ui.body.add_child(ui.header("Installations here"))
 	if w.structures.is_empty():
 		ui.body.add_child(ui.lbl("None yet. Field depots shorten hauling; refineries and plants turn ore into products.", 8, ui.C_DIM))
+	var ig := Page.grid(ui, 340.0, 3)
+	ui.body.add_child(ig)
 	for b in w.structures:
-		var def: Dictionary = g.db.struct_by_key[b.key]
-		var st := ui.lbl("", 8, ui.C_DIM)
-		st.custom_minimum_size.x = 260
-		ui.add_live(st, func(): return str(b.get("status", "")))
-		st.text = str(b.get("status", ""))
-		var row := ui.hbox([ui.vicon(g.vworld.struct_thumb(b.key) if g.vworld else null, Vector2(40, 28)), ui.lbl(def.name, 8)])
+		var d := {"pic": _struct_pic(b.key), "px": Vector2(84, 60), "title": g.db.struct_by_key[b.key].name, "sub": str(b.get("status", "")) + " "}
 		if b.key in ["refinery", "factory"]:
 			var recs: Array = g.industry.available_recipes(b.key)
 			var names := ["Auto (goal first, then best value)"]
@@ -62,19 +64,23 @@ func build_industry():
 				for k in r.out:
 					outs.append(g.db.res(int(k)).name)
 				names.append(", ".join(outs) + " ← " + g.db.mats_text(r.inp))
-			row.add_child(ui.option(names, maxi(0, keys.find(str(b.get("recipe", "auto")))), func(i): b.recipe = keys[i]))
-			var pb := ui.bar(80, 6, ui.C_GOLD)
-			ui.add_live(pb, func(): return float(b.get("prog", 0.0)))
-			row.add_child(pb)
-		row.add_child(st)
-		ui.body.add_child(row)
+			var pick := ui.option(names, maxi(0, keys.find(str(b.get("recipe", "auto")))), func(i): b.recipe = keys[i])
+			pick.clip_text = true
+			pick.custom_minimum_size.x = Page.cell_w(ig) - 130.0
+			d.acts = [pick]
+			d.bar = float(b.get("prog", 0.0))
+			d.bar_col = Style.ACCENT
+		var card := Page.card(ui, Page.cell_w(ig), d)
+		ui.add_live(card.get_meta("sub"), func(): return str(b.get("status", "")))
+		if card.has_meta("bar"):
+			ui.add_live(card.get_meta("bar"), func(): return float(b.get("prog", 0.0)))
+		ig.add_child(card)
 	ui.body.add_child(ui.header("Corporate stock"))
 	ui.body.add_child(ui.wrap_lbl("Money ores are sold the moment they are delivered. Crafting materials are kept for crafting (Ship > Recipes, X) and your plants. Common materials trade through this system's station stores: you buy them from any store that holds their good (cheapest where the station makes it) and sell them where the station uses it, at half its rate. Rare finds trade at the old exchange price. What your hub can't store goes to your base's cargo bay as crates: load it into your hold and sell it at a station.", 8, ui.C_DIM, 700))
 	var ex: String = g.industry.stockpile_text()
 	if ex != "":
 		ui.body.add_child(ui.wrap_lbl(ex, 8, ui.C_TEXT, 700))
-	var sg := GridContainer.new()
-	sg.columns = 3
+	var sg := Page.grid(ui, 270.0, 3)
 	for i in range(g.db.res_count):
 		if g.db.is_money(i):
 			continue
@@ -82,12 +88,6 @@ func build_industry():
 		if have <= 0 and not g.S.discovered.get(str(i), false):
 			continue
 		var r: Dictionary = g.db.res(i)
-		var name := ui.lbl(r.name + "  T" + str(g.db.tier(i)), 8, g.db.rarity_color(g.db.rarity(i)))
-		name.custom_minimum_size.x = 120
-		var cnt := ui.lbl("", 8, ui.C_TEXT)
-		cnt.custom_minimum_size.x = 40
-		ui.add_live(cnt, func(): return str(int(g.S.stock[i])))
-		cnt.text = str(have)
 		var bp: float = g.industry.material_buy_price(i)
 		var bl: String = g.industry.buy_lock(i, 10)
 		var sl: String = g.industry.sell_lock(i, 10)
@@ -95,18 +95,21 @@ func build_industry():
 		var as_good := ("  (trades as %s)" % g.merchant.goods_name(gk)) if gk != "" else ""
 		var buy := ui.shop_gate(ui.btn("Buy 10", func(): g.industry.buy_material(i, 10), float(g.S.credits) < bp * 10.0 or bl != "", (bl if bl != "" else "10 for " + g.fmt(bp * 10.0) + " CR") + as_good, 8), "gear", true, "Buy")
 		var sell := ui.shop_gate(ui.btn("Sell 10", func(): g.industry.sell_stock(i, 10), have <= 0 or sl != "", (sl if sl != "" else "About " + g.fmt(g.industry.material_sell_price(i)) + " CR each") + as_good, 8), "gear", true, "Sell")
-		buy.custom_minimum_size.x = 52
-		sell.custom_minimum_size.x = 52
-		var cell := ui.hbox([name, cnt, buy, sell])
-		cell.custom_minimum_size.x = 300
-		sg.add_child(cell)
+		var card := Page.card(ui, Page.cell_w(sg), {"pic": Page.res_pic(g, i, 44.0), "px": Vector2(56, 52), "col": g.db.rarity_color(g.db.rarity(i)), "title": r.name, "dim": have <= 0,
+			"tag": "%d" % have, "tag_col": Color.WHITE, "sub": "Tier %d" % g.db.tier(i), "acts": [buy, sell]})
+		sg.add_child(card)
 	ui.body.add_child(sg)
 	ui.body.add_child(ui.header("Megastructures"))
 	ui.body.add_child(ui.wrap_lbl("Megastructures crown your Great stations: raise a station to a Great station and it is crowned with its speciality's megastructure, which brings that effect. Corp > Stations shows which.", 8, ui.C_DIM, 700))
+	var mg := Page.grid(ui, 340.0, 2)
+	ui.body.add_child(mg)
 	for m in g.db.data.MEGA:
 		var at: int = g.colonies.mega_station(str(m.key))
-		var where := ("Crowning your station at " + str(g.db.planets[at].name)) if at >= 0 else "Not built"
-		ui.body.add_child(ui.hbox([ui.lbl(str(m.name), 8, ui.C_GOLD if at >= 0 else ui.C_DIM), ui.lbl(str(m.desc), 8, ui.C_DIM), ui.lbl(where, 8, Color("#7be07b") if at >= 0 else ui.C_DIM)]))
+		mg.add_child(Page.card(ui, Page.cell_w(mg), {"icon": "industry", "col": ui.C_GOLD if at >= 0 else ui.C_CYAN, "title": str(m.name), "sub": str(m.desc), "dim": at < 0,
+			"tag": ("At " + str(g.db.planets[at].name)) if at >= 0 else "Not built", "tag_col": ui.C_GOOD if at >= 0 else ui.C_DIM}))
+
+func _struct_pic(key: String) -> Control:
+	return ui.vicon(g.vworld.struct_thumb(key) if g.vworld else null, Vector2(76, 52))
 
 ## Factions window (stage 4 pages live in ui_diplomacy.gd).
 
@@ -117,14 +120,20 @@ func build_goals():
 	g.goals_ui.build(ui.body)
 	var eg = g.endgame
 	var a: Dictionary = eg.state().arc
-	ui.body.add_child(ui.header("VHARR INCURSION"))
-	var txt := "Quiet for now. The Vharr launch a major offensive once your territory grows large."
+	ui.body.add_child(ui.header("In the galaxy"))
+	var state := "Quiet"
+	var txt := "The Vharr launch a major offensive once your territory grows large."
 	if a.get("done", false):
-		txt = "Broken. The Vharr offensive was defeated."
+		state = "Broken"
+		txt = "The Vharr offensive was defeated."
 	elif not a.is_empty():
-		txt = "Under way against %s: wave %d of %d%s." % [g.db.planets[int(a.wi)].name, int(a.wave) + 1, eg.ARC_WAVES, " is attacking" if a.get("live", false) else " arrives in %ds" % int(maxf(0.0, float(a.t)))]
-	ui.body.add_child(ui.wrap_lbl(txt, 8, ui.C_TEXT, 760))
-	ui.body.add_child(ui.wrap_lbl("Concord relic sites: %d recovered. Look for a glowing site on the fourth planet you chart and beyond, then hold your ship next to it to excavate." % int(g.S.stats.get("relics", 0)), 8, ui.C_DIM, 760))
+		state = "Wave %d of %d" % [int(a.wave) + 1, eg.ARC_WAVES]
+		txt = "Under way against %s: the next wave%s." % [g.db.planets[int(a.wi)].name, " is attacking" if a.get("live", false) else " arrives in %ds" % int(maxf(0.0, float(a.t)))]
+	var gr := Page.grid(ui, 340.0, 2)
+	ui.body.add_child(gr)
+	gr.add_child(Page.card(ui, Page.cell_w(gr), {"icon": "fleet", "col": ui.C_BAD if state.begins_with("Wave") else ui.C_CYAN, "title": "Vharr incursion", "tag": state, "sub": txt}))
+	gr.add_child(Page.card(ui, Page.cell_w(gr), {"icon": "gem", "col": ui.C_CYAN, "title": "Concord relic sites", "tag": "%d recovered" % int(g.S.stats.get("relics", 0)),
+		"sub": "Look for a glowing site on the fourth planet you chart and beyond, then hold your ship next to it to excavate."}))
 
 ## Colonies window: found a colony from a template, raise hubs, set taxes.
 
@@ -216,19 +225,11 @@ func build_market():
 		var rc: Color = g.db.rarity_color(g.db.rarity(i)) if known else ui.C_DIM
 		var card := PanelContainer.new()
 		card.custom_minimum_size.x = cw
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.03, 0.05, 0.08, 0.85 if known else 0.5)
-		sb.border_color = Color(rc.r, rc.g, rc.b, 0.55 if known else 0.25)
-		sb.set_border_width_all(1)
-		sb.border_width_left = 3
-		sb.set_content_margin_all(6)
-		card.add_theme_stylebox_override("panel", sb)
+		card.add_theme_stylebox_override("panel", Page.box(rc, known))
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 8)
 		card.add_child(h)
-		var ic := Style.icon_rect("ore" if known else "alert", 2, rc)
-		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		h.add_child(ic)
+		h.add_child(Page.plate(Page.res_pic(g, i, 44.0) if known else Style.icon_rect("alert", 2, rc), rc, Vector2(52, 48)))
 		var v := VBoxContainer.new()
 		v.add_theme_constant_override("separation", 1)
 		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL

@@ -88,8 +88,7 @@ var hub    # the Wristlink hub shell (src/ui/win_hub.gd); ui.win is its frame
 var apps   # the hub's own pages (src/ui/hub_apps.gd)
 var note_log: Array = []   # notification history for Home > Log: [time, text, colour]
 
-# Colour language of the voxel concept sheets: white/light-grey armour,
-# gunmetal structure, orange safety accents, amber glow, blue/cyan emissives.
+# Colour language: see the palette in ui_style.gd (ice glass).
 # Palette lock (v0.28): every colour is a ui_style.gd token.
 const C_TEXT := Style.TEXT
 const C_DIM := Style.DIM
@@ -106,29 +105,18 @@ const C_STEEL_LIGHT := Style.STEEL_LIGHT
 ## Kept under its old name for the dev tools that walk every window.
 var TABS: Array = []
 
-## Segmented gauge in a gunmetal slot, like the readouts on the concept sheets.
+## Flat gauge: a lit fill on a dark teal track.
 class Bar extends Control:
 	var value := 0.0
 	var col := Color.WHITE
-	var back := Color("#0a0e14")
+	var back := Color("#17394a")
 	func _draw():
 		var r := Rect2(Vector2.ZERO, size)
 		draw_rect(r, back)
 		var w := (size.x - 2.0) * clampf(value, 0.0, 1.0)
 		if w > 0.0:
-			# neon bloom around the lit segment
-			draw_rect(Rect2(Vector2(-1, -2), Vector2(w + 4.0, size.y + 4.0)), Color(col.r, col.g, col.b, 0.18))
-			draw_rect(Rect2(Vector2(0, -1), Vector2(w + 2.0, size.y + 2.0)), Color(col.r, col.g, col.b, 0.22))
-			draw_rect(Rect2(Vector2.ONE, Vector2(w, size.y - 2.0)), col.darkened(0.1))
-			draw_rect(Rect2(Vector2.ONE, Vector2(w, maxf(1.0, (size.y - 2.0) * 0.45))), col)
-			# soft emissive bloom at the leading edge
-			draw_rect(Rect2(Vector2(1.0 + w - 2.0, 1.0), Vector2(2.0, size.y - 2.0)), col.lightened(0.5))
-		var step := 6.0 if size.y > 5.0 else 4.0
-		var x := step
-		while x < size.x - 1.0:
-			draw_rect(Rect2(Vector2(x, 1), Vector2(1, size.y - 2)), Color(0, 0, 0, 0.45))
-			x += step
-		draw_rect(r, Color(0.24, 0.91, 1.0, 0.35), false, 1.0)
+			draw_rect(Rect2(Vector2(-1, -1), Vector2(w + 4.0, size.y + 2.0)), Color(col, 0.14))
+			draw_rect(Rect2(Vector2.ZERO, Vector2(w + 2.0, size.y)), col)
 
 func _init(game):
 	g = game
@@ -231,7 +219,7 @@ func make_fonts():
 	ui_caps = caps
 
 ## Chamfered industrial frame drawn into a 9-patch: gunmetal plate, steel
-## keyline, cut top-left and bottom-right corners, optional orange corner tab.
+## keyline, cut top-left and bottom-right corners, optional corner tab.
 func plate(fill_top: Color, fill_bot: Color, edge: Color, tab: Color = Color(0, 0, 0, 0), cut := 5, margin := 6.0) -> StyleBoxTexture:
 	return Style.plate(fill_top, fill_bot, edge, tab, cut, margin)
 
@@ -274,33 +262,33 @@ func make_theme() -> Theme:
 		t.set_color("font_hover_color", k, Color.WHITE)
 		t.set_color("font_pressed_color", k, Style.INK)
 		t.set_color("font_hover_pressed_color", k, Style.INK)
-		t.set_color("font_disabled_color", k, Color("#5a6472"))
+		t.set_color("font_disabled_color", k, Color("#5b7482"))
 		t.set_font("font", k, ui_bold)
 	t.set_color("font_color", "Label", C_TEXT)
 	t.set_color("font_shadow_color", "Label", Color(0, 0, 0, 0.8))
 	t.set_constant("shadow_offset_x", "Label", 1)
 	t.set_constant("shadow_offset_y", "Label", 1)
-	t.set_stylebox("normal", "LineEdit", plate(Color("#0b0f15"), Color("#0b0f15"), Color("#4b5768"), Color(0, 0, 0, 0), 3, 6))
-	t.set_stylebox("focus", "LineEdit", plate(Color("#0b0f15"), Color("#0b0f15"), C_ACC, Color(0, 0, 0, 0), 3, 6))
+	t.set_stylebox("normal", "LineEdit", plate(Style.GUN_DEEP, Style.GUN_DEEP, Style.STEEL, Color(0, 0, 0, 0), 3, 6))
+	t.set_stylebox("focus", "LineEdit", plate(Style.GUN_DEEP, Style.GUN_DEEP, C_ACC, Color(0, 0, 0, 0), 3, 6))
 	t.set_color("caret_color", "LineEdit", C_ACC)
-	t.set_stylebox("panel", "PopupMenu", plate(Color("#1a2029"), Color("#11151c"), Color("#4b5768"), C_ACC, 4, 6))
-	t.set_stylebox("hover", "PopupMenu", sb(Color("#4a2c0e"), C_ACC, 1, 4))
+	t.set_stylebox("panel", "PopupMenu", sb(Color("#0a1a26"), Style.NEON, 1, 6))
+	t.set_stylebox("hover", "PopupMenu", sb(Color("#1e4a5e"), C_ACC, 1, 4))
 	t.set_color("font_hover_color", "PopupMenu", Color.WHITE)
-	t.set_stylebox("panel", "TooltipPanel", plate(Color("#1a2029"), Color("#11151c"), C_ACC, C_ACC, 4, 8))
+	t.set_stylebox("panel", "TooltipPanel", sb(Color("#0a1a26"), Style.NEON, 1, 8))
 	t.set_font_size("font_size", "TooltipLabel", fs(8))
 	t.set_font_size("font_size", "PopupMenu", fs(8))
-	t.set_stylebox("slider", "HSlider", sb(Color("#0b0f15"), Color("#4b5768"), 1, 2))
+	t.set_stylebox("slider", "HSlider", sb(Color("#17394a"), Style.STEEL, 1, 2))
 	t.set_stylebox("grabber_area", "HSlider", sb(C_ACC.darkened(0.35), C_ACC, 1, 2))
-	t.set_stylebox("grabber_area_highlight", "HSlider", sb(C_ACC, C_GOLD, 1, 2))
+	t.set_stylebox("grabber_area_highlight", "HSlider", sb(C_ACC, Color.WHITE, 1, 2))
 	t.set_constant("separation", "VBoxContainer", 4)
 	t.set_constant("separation", "HBoxContainer", 6)
 	t.set_constant("h_separation", "GridContainer", 4)
 	t.set_constant("v_separation", "GridContainer", 4)
 	for k in ["VScrollBar", "HScrollBar"]:
-		t.set_stylebox("scroll", k, sb(Color("#0b0f15"), Color("#232a35"), 1, 2))
-		t.set_stylebox("grabber", k, sb(Color("#4b5768"), Color("#4b5768"), 1, 2))
+		t.set_stylebox("scroll", k, sb(Color("#0b1c28"), Color("#0b1c28"), 1, 2))
+		t.set_stylebox("grabber", k, sb(Style.STEEL, Style.STEEL, 1, 2))
 		t.set_stylebox("grabber_highlight", k, sb(C_ACC, C_ACC, 1, 2))
-		t.set_stylebox("grabber_pressed", k, sb(C_GOLD, C_GOLD, 1, 2))
+		t.set_stylebox("grabber_pressed", k, sb(Color.WHITE, Color.WHITE, 1, 2))
 	return t
 
 # ------------------------------------------------------------- helpers
@@ -364,7 +352,7 @@ func lbl(text: String, size := 8, col := C_TEXT) -> Label:
 	l.set_meta("fs", size)
 	if size >= 16:
 		l.add_theme_font_override("font", ui_bold)
-	l.add_theme_color_override("font_color", col)
+	l.add_theme_color_override("font_color", Style.cool(col))
 	return l
 
 func wrap_lbl(text: String, size := 8, col := C_DIM, width := 300.0) -> Label:
@@ -425,12 +413,12 @@ func icon(t: Texture2D, scale := 2.0) -> TextureRect:
 	r.custom_minimum_size = Vector2(minf(96.0, t.get_width() * scale), minf(48.0, t.get_height() * scale))
 	return r
 
-## Section heading in the concept-sheet style: orange "//" and caps.
+## Section heading: teal caps over a thin rule.
 func header(text: String) -> Label:
-	var l := lbl(text.to_upper(), 16, C_ACC)
+	var l := lbl(text.to_upper(), 16, C_CYAN)
 	l.add_theme_font_override("font", ui_caps)
 	l.add_theme_stylebox_override("normal", Style.section_line())
-	l.add_theme_color_override("font_shadow_color", Color(C_ACC.r, C_ACC.g, C_ACC.b, 0.4))
+	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0))
 	l.add_theme_constant_override("shadow_offset_x", 0)
 	l.add_theme_constant_override("shadow_offset_y", 0)
 	l.add_theme_constant_override("shadow_outline_size", 5)
@@ -441,7 +429,7 @@ func title_lbl(text: String, size := 32, col := Color.WHITE) -> Label:
 	var l := lbl(text, size, col)
 	l.add_theme_font_override("font", ui_title)
 	# neon halo: a soft shadow outline in the glow colour
-	l.add_theme_color_override("font_shadow_color", Color(Style.NEON.r, Style.NEON.g, Style.NEON.b, 0.45) if col == Color.WHITE else Color(col.r, col.g, col.b, 0.4))
+	l.add_theme_color_override("font_shadow_color", Color(Style.NEON, 0.22) if col == Color.WHITE else Color(col, 0.2))
 	l.add_theme_constant_override("shadow_offset_x", 0)
 	l.add_theme_constant_override("shadow_offset_y", 0)
 	l.add_theme_constant_override("shadow_outline_size", 7)
@@ -535,6 +523,7 @@ const NOTE_LOG_MAX := 80
 ## Event toast: a slim glass card with a colour-coded edge, sliding in from
 ## the left. Repeats of the newest toast stack into "×N" instead of piling up.
 func notify(text: String, col := C_TEXT, secs := 6.0):
+	col = Style.cool(col)
 	var tint: Color = col if col != C_TEXT else C_CYAN
 	note_log.append([float(g.S.get("play_time", 0.0)) if not g.S.is_empty() else 0.0, text, col])
 	if note_log.size() > NOTE_LOG_MAX:

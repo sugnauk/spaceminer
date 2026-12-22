@@ -27,11 +27,10 @@ static func cell_w(gr: GridContainer) -> float:
 
 static func box(col: Color, on := true) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.03, 0.05, 0.08, 0.85 if on else 0.55)
-	sb.border_color = Color(col, 0.5 if on else 0.22)
+	sb.bg_color = Color(0.063, 0.161, 0.227, 0.6 if on else 0.35)
+	sb.border_color = Color(Style.NEON.lerp(col, 0.35), 0.5 if on else 0.22)
 	sb.set_border_width_all(1)
-	sb.border_width_left = 3
-	sb.set_content_margin_all(8)
+	sb.set_content_margin_all(9)
 	return sb
 
 ## The square picture tile at a card's left: any control on a tinted plate.
@@ -54,7 +53,7 @@ static func chip(ui, text: String, col: Color) -> Label:
 	l.add_theme_stylebox_override("normal", Style.chip(col))
 	return l
 
-## One card, w wide. d: icon (Style.ICONS name) or pic (a control) with px,
+## One card, w wide. d: icon (ui_style.gd icon name) or pic (a control) with px,
 ## col, title, tag + tag_col (right of the title), sub, lines [[text, colour]],
 ## bar (0..1) + bar_col, chips [[text, colour]], acts [controls], tip, dim.
 static func card(ui, w: float, d: Dictionary) -> PanelContainer:
@@ -98,10 +97,13 @@ static func card(ui, w: float, d: Dictionary) -> PanelContainer:
 		top.add_child(tg)
 	v.add_child(top)
 	if str(d.get("sub", "")) != "":
-		v.add_child(ui.wrap_lbl(str(d.sub), 8, Style.DIM, tw))
+		var sub: Label = ui.wrap_lbl(str(d.sub), 8, Style.DIM, tw)
+		c.set_meta("sub", sub)        # for ui.add_live
+		v.add_child(sub)
 	if d.has("bar"):
 		var b: Control = ui.bar(tw, 6, d.get("bar_col", col))
 		b.value = clampf(float(d.bar), 0.0, 1.0)
+		c.set_meta("bar", b)
 		v.add_child(b)
 	for l in d.get("lines", []):
 		v.add_child(ui.wrap_lbl(str(l[0]), 8, l[1], tw))
@@ -133,6 +135,18 @@ static func tiles(ui, items: Array, w := 118.0) -> HFlowContainer:
 		f.add_child(t)
 	return f
 
+const MADE_ICONS := {"Silicon wafer": "chip", "Electronics": "chip", "Superconductor": "chip", "Advanced components": "chip", "Quantum core": "chip",
+	"Machinery": "gear", "Drone parts": "gear", "Fuel cells": "canister", "Coolant": "canister"}
+
+## What resource i looks like: a loose piece of the ore itself, or an icon
+## for what plants make out of it.
+static func res_pic(g, i: int, px := 40.0) -> Control:
+	var r: Dictionary = g.db.res(i)
+	if str(r.cat) in ["refined", "component"] or g.vworld == null:
+		return Style.icon_rect(str(MADE_ICONS.get(str(r.name), "ingot")), maxi(2, int(px / 13.0)), Color(str(r.color)).lightened(0.15))
+	var t: Texture2D = g.vworld.thumb(g.vworld.ore_name(i, 8), Vector2i(48, 48), -0.4, Color(i / 255.0, 0, 0, 1))
+	return g.ui.vicon(t, Vector2(px, px))
+
 ## A page's one-line introduction.
 static func intro(ui, text: String) -> Label:
 	return ui.wrap_lbl(text, 8, Style.DIM, maxf(300.0, ui.content_size().x - 30.0))
@@ -155,7 +169,7 @@ static func stat_card(ui, w: float, icon: String, col: Color, title: String, lin
 
 # --------------------------------------------------------------- portraits
 
-const SIDE_COL := {"concord": "#7fb2ff", "customs": "#7fb2ff", "rust": "#ff8a4a", "vharr": "#c77bff", "charter": "#5fe0c0",
+const SIDE_COL := {"concord": "#7fb2ff", "customs": "#7fb2ff", "rust": "#e8655a", "vharr": "#c77bff", "charter": "#5fe0c0",
 	"toll_line": "#d9b36a", "colonies": "#8fe07a", "frontier": "#9fd0c0", "prospectors": "#ffce69", "wreckwrights": "#ff9a4a",
 	"lantern": "#ffcf5a", "cinder_hand": "#ff5a4a", "oruun": "#b48cff"}
 const SKIN := ["#f0c8a4", "#dca67c", "#b97d55", "#8d5a3b", "#6a4029", "#e6b48e"]

@@ -5,6 +5,7 @@ extends RefCounted
 const UI := preload("res://src/ui/ui.gd")
 const Refit := preload("res://src/core/refit.gd")
 const Style := preload("res://src/ui/ui_style.gd")
+const Page := preload("res://src/ui/page_kit.gd")
 const Kiosk := preload("res://src/ui/kiosk.gd")
 
 var ui: UI
@@ -44,29 +45,11 @@ func _upgrade_card(u: Dictionary, remote: bool, w: float) -> PanelContainer:
 	var col: Color = ui.C_GOOD if maxed else (ui.C_ACC if lvl > 0 else ui.C_CYAN)
 	var card := PanelContainer.new()
 	card.custom_minimum_size.x = w
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.03, 0.05, 0.08, 0.85)
-	sb.border_color = Color(col.r, col.g, col.b, 0.5)
-	sb.set_border_width_all(1)
-	sb.border_width_left = 3
-	sb.set_content_margin_all(8)
-	card.add_theme_stylebox_override("panel", sb)
+	card.add_theme_stylebox_override("panel", Page.box(col))
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 10)
 	card.add_child(h)
-	var tile := PanelContainer.new()
-	var ts := StyleBoxFlat.new()
-	ts.bg_color = Color(col.r, col.g, col.b, 0.16)
-	ts.border_color = Color(col.r, col.g, col.b, 0.6)
-	ts.set_border_width_all(1)
-	tile.add_theme_stylebox_override("panel", ts)
-	tile.custom_minimum_size = Vector2(48, 48)
-	tile.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var ic := Style.icon_rect(str(UP_ICONS.get(str(u.key), "module")), 3, col.lightened(0.2))
-	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	tile.add_child(ic)
-	h.add_child(tile)
+	h.add_child(Page.plate(Style.icon_rect(str(UP_ICONS.get(str(u.key), "module")), 3, col.lightened(0.2)), col))
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 3)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -105,7 +88,7 @@ class LevelPips extends Control:
 		var gap := 2.0
 		var w := (size.x - gap * (mx - 1)) / mx
 		for i in range(mx):
-			draw_rect(Rect2(Vector2(i * (w + gap), 0), Vector2(w, size.y)), col if i < lvl else Color(1, 1, 1, 0.1))
+			draw_rect(Rect2(Vector2(i * (w + gap), 0), Vector2(w, size.y)), col if i < lvl else Color("#17394a"))
 
 # ---------------------------------------------------------- shipyard tab
 

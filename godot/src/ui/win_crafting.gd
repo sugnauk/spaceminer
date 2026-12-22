@@ -55,7 +55,7 @@ class Bench extends CharPanels.Base:
 				tab = key
 				rebuild(), false, "" if here else "Browse only: make these at another crafting spot", 8)
 			b.add_theme_stylebox_override("normal", Style.tab_line(accent(), key == tab))
-			b.add_theme_color_override("font_color", Color.WHITE if key == tab else (ui.C_TEXT if here else ui.C_DIM))
+			b.add_theme_color_override("font_color", Style.ink_on(accent()) if key == tab else (ui.C_TEXT if here else ui.C_DIM))
 			tabs.add_child(b)
 		box.add_child(tabs)
 		job_bar = ui.bar(200, 6, accent())

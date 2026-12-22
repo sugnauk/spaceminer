@@ -3784,7 +3784,7 @@ func hud_guns() -> Array:
 		var gd: Dictionary = guns[i]
 		var on: bool = gd == g.personal.gun()
 		var nm: String = str(g.personal.WEAPONS.get(str(gd.key), {}).get("name", "")).trim_prefix("Kessler ").get_slice(" ", 0)
-		var tex = g.vworld.thumb("vx_gun_" + str(gd.key), Vector2i(168, 72), 0.0, Color(0, 0, 0, 1), 0.0) if g.get("vworld") != null else null
+		var tex = preload("res://src/ui/ui_style.gd").gun_pic(str(gd.key))
 		out.append({"icon": "cannon", "tex": tex, "col": Color(g.personal.RARITY_COL[int(gd.get("r", 0))]), "hot": on, "dim": not on,
 			"name": nm.left(1).to_upper() + nm.substr(1),
 			"key": "" if guns.size() < 2 else g.controls.label("gun_next") if pad and not on else "" if pad else g.controls.label("gun_%d" % (i + 1))})

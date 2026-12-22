@@ -19,7 +19,7 @@ extends RefCounted
 ## suits.py builds them; keep SETS in step with it).
 
 const CLASS_NAMES := ["Light", "Medium", "Heavy"]
-const CLASS_COL := ["#7fd8ff", "#ffcf4a", "#ff7a4a"]
+const CLASS_COL := ["#7fd8ff", "#f6e3a6", "#ff8a96"]
 const TIER_NAMES := ["", "Mk I", "Mk II", "Mk III"]
 const SLOTS := ["helmet", "torso", "legs"]
 

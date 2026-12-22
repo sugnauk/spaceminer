@@ -219,7 +219,7 @@ class PlotMap extends Control:
 			var key := str(ui_s.pick)
 			var lock: String = op.place_lock(wi, key, q.x, q.y)
 			if lock != "":
-				g.notify(lock, Color("#ff8a4a"))
+				g.notify(lock, Color("#ff8a96"))
 				return
 			if op.place(wi, key, q.x, q.y) >= 0:
 				g.notify("Built: " + str(Outposts.MODULES[key].name), Color("#8fe07a"))
