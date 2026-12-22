@@ -26,7 +26,7 @@ static func sig(q: Dictionary) -> String:
 	return "%s:%d" % [q.chain, int(q.step)]
 
 func calm() -> bool:
-	if g.smoke or g.paused or g.ui == null or g.ui.blocking() or g.ui.win.visible or not (str(g.scenes.mode) in SPACES) or g.scenes.busy():
+	if g.smoke or g.paused or g.entrances.on() or g.ui == null or g.ui.blocking() or g.ui.win.visible or not (str(g.scenes.mode) in SPACES) or g.scenes.busy():
 		return false
 	if g.scenes.in_mode() and g.scenes.mode_node != null and g.scenes.mode_node.get("modal") != null:
 		return false                 # a shop card is open

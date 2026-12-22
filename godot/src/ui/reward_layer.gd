@@ -49,14 +49,14 @@ func _process(dt: float):
 	if root.scale.x != g.ui.ui_scale:
 		fit()
 	# cards: one at a time, a few seconds each (click to dismiss); they wait
-	# while you cross a battle in a pod
+	# while you cross a battle in a pod or a big entrance plays
 	if card != null:
 		card_t -= dt
 		burst.t += dt
 		burst.queue_redraw()
 		if card_t <= 0.0:
 			close_card()
-	elif not g.goals.cards.is_empty() and not g.paused and not (g.battle != null and g.battle.pod_on()):
+	elif not g.goals.cards.is_empty() and not g.paused and not (g.battle != null and g.battle.pod_on()) and not (g.entrances != null and g.entrances.on()):
 		show_card(g.goals.cards.pop_front())
 	# new goals.toasts go into the notification stack, once each
 	for t in g.goals.toasts:

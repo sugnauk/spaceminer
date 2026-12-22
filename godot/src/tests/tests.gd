@@ -38,6 +38,7 @@ func fresh():
 		g.titans.rng.seed = 7171
 		g.titans.clear()
 	g.mothers.clear()
+	g.entrances.clear()
 	if g.get("finale") != null:
 		g.finale.clear()
 		g.comms.clear()
