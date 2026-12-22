@@ -2,6 +2,15 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.244.0 (2026-12-22)
+
+- Every ship now has landing gear that folds out as it comes in, takes the weight on touchdown and folds away on launch.
+- Hangar doors are heavy segmented doors: lock pins draw back, cogs turn, warning beacons sweep, and gas blows from the seals before the blue atmosphere shield shows behind them.
+- Deck clamps swing in to hold a docked ship and let go on launch.
+- Landing thrusters and engines burn with solid voxel flames, and raise dust on a planet or vapour on a deck.
+- Your base opens a mechanical roof iris for arrivals and launches.
+- Entering an atmosphere wraps the ship in a sheet of plasma.
+
 ## v0.243.0 (2026-12-22)
 
 - On-foot actions are now full 3D voxel animations: you kneel and work with your hands to loot, plant charges, patch people up and cut hostages free, with the right tool in hand.

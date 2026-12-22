@@ -273,6 +273,32 @@ func dock_port(c: Vector2, i: int, wi := -1) -> Dictionary:
 	return {"k": float(d.get("k", XS_K)), "kind": "exchange", "c": c, "door": door, "entry": door + dir * LANE, "face": a + PI, "dir": dir,
 		"hw": float(d.hw), "bay": bay_p, "piece": piece, "a": a, "cls": d.cls, "model": str(d.model), "i": i}
 
+## How far the blast gate across a dock's mouth is open, 0 shut ..
+## 1 open: it opens as you run in along the lane (or dock) and shuts once
+## you have flown clear. The traffic hangar stands open for its ships.
+## _draw_gate() draws the leaves; a dock without one ignores this.
+const GATE_T := 1.8             # seconds from shut to open
+var gates := {}                 # "wi|dock centre|i" -> [k, when it was last asked]
+
+func gate_k(pt: Dictionary) -> float:
+	if "traffic" in pt.cls:
+		return 1.0
+	var key := "%d|%s|%d" % [int(g.S.current), pt.c, int(pt.i)]
+	var want := 1.0 if gate_wanted(pt) else 0.0
+	var now: float = g.time
+	var st: Array = gates.get(key, [want, now])      # first seen: already where it should be
+	# not asked for a while (docked, off screen): it has long finished moving
+	var dt := now - float(st[1])
+	st = [want if dt < 0.0 or dt > 5.0 else move_toward(float(st[0]), want, dt / GATE_T), now]
+	gates[key] = st
+	return st[0]
+
+func gate_wanted(pt: Dictionary) -> bool:
+	if not appr.is_empty() and appr.get("gate") == [pt.c, pt.i]:
+		return true
+	var lp := lane_pos(pt, g.S.player)
+	return lp.y < float(pt.hw) * 1.2 and lp.x < LANE * 0.95 and lp.x > -float(pt.get("len", 700.0))
+
 ## Every dock of every exchange at a planet (traffic, drawing).
 func all_ports(wi: int) -> Array:
 	var out: Array = []
@@ -509,7 +535,7 @@ func dock(pt := {}) -> bool:
 			var join: Vector2 = (pt.door as Vector2) + dir * clampf(lp.x, 60.0, LANE)
 			path = [join, pt.door, pt.bay]
 			opts["dock_cls"] = str(pt.cls[0])
-	appr = {"t": 0.0, "path": path, "face": float(pt.get("face", -PI * 0.5)), "home": home, "opts": opts, "k": 0.0, "scene": dest, "flown": flown}
+	appr = {"t": 0.0, "path": path, "face": float(pt.get("face", -PI * 0.5)), "home": home, "opts": opts, "k": 0.0, "scene": dest, "flown": flown, "gate": [pt.get("c"), pt.get("i")]}
 	g.audio.play("tick", Vector2.ZERO)
 	return true
 
@@ -917,12 +943,12 @@ func _welding(q: int) -> bool:
 
 ## The blast gate at a hangar's mouth: three leaves a side that slide into
 ## each other behind the pylons as the gate opens (gate_k: 0 shut, 1 open).
-const GATE_IN := 14.0         # how far inside the mouth it stands
+const GATE_IN := 26.0         # how far inside the mouth it stands
 
 func _draw_gate(v, nm: String, pt: Dictionary, tint: Color):
 	if not str(pt.model).begins_with("vx_xs_hangar") or not v.has_sprite(nm):
 		return
-	var open: float = call("gate_k", pt) if has_method("gate_k") else 1.0
+	var open: float = gate_k(pt)
 	var k := float(pt.k) / XS_K
 	var half: float = GATE_HALF[str(pt.model)]
 	var sz := half / 3.0 / (27.0 * 2.0) * 1.02        # a leaf is 27 voxels of 2 units
@@ -934,7 +960,9 @@ func _draw_gate(v, nm: String, pt: Dictionary, tint: Color):
 			var shut := half * (q + 0.5) / 3.0
 			var off := lerpf(shut, half * 0.985 + 2.0 * (2 - q), smoothstep(0.0, 1.0, open))
 			var p: Vector2 = at + side * sx * off - dir * (q * 5.0)
-			v.put(nm, p, float(pt.a), XS_K * sz, tint, 12.0, UNDER * 0.25 + 100.0 + p.y * 0.01)
+			v.put(nm, p, float(pt.a), XS_K * sz, tint, 8.0, UNDER * 0.25 + 100.0 + (p.y - pt.piece.y) * 0.01)
+			if dir.dot(Vector2(v.SUN.x, v.SUN.y)) > 0.0:      # onto the deck, not out of the mouth
+				v.shadow(nm, p, float(pt.a), XS_K * sz, UNDER * 0.25 + int(pt.i) + 0.5, BAY_LIFT, 0.0, true)
 
 ## Half the width a gate closes, wall to wall.
 const GATE_HALF := {"vx_xs_hangar_m": 140.0, "vx_xs_hangar_xl": 228.0}

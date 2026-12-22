@@ -823,7 +823,7 @@ def back_block(p, hx, hy, back, z):
     # a control tower over the mouth side, exhaust stacks behind it
     cx, cy = back - 13, w / 2 - 13
     p.slab(p.rect(cx - 9, cx + 9, cy - 9, cy + 9), z, z + 11, "hull", rim="trim", bevel=True)
-    p.slab(p.rect(cx - 7, cx + 8, cy - 7, cy + 7), z + 11, z + 17, "alt", rim="trim2", bevel=True)
+    p.slab(p.rect(cx - 7, cx + 8, cy - 7, cy + 7), z + 11, z + 16, "alt", rim="trim2", bevel=True)
     p.g[p.rim(p.rect(cx - 7, cx + 8, cy - 7, cy + 7)), z + 12:z + 15] = p.c("lit")
     for q in range(3):
         m2 = p.disc(-hx + 14, -w / 2 + 12 + q * 10, 3.6)
@@ -937,7 +937,7 @@ def hangar(style, name, sx, sy, k, bays, pads, z, seed, cls):
     p.windows(9, z - 6, 4, share=0.5)
     p.dirt(1.2)
     p.anchor("mouth", hx, 0)
-    p.export(name)
+    p.export(name, 1)
 
 
 def gantry(style, name, sy, k, wide):

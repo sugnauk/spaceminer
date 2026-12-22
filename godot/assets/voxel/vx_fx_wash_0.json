@@ -1,0 +1,12 @@
+{
+ "name": "vx_fx_wash_0",
+ "voxel": 1.5,
+ "w": 170,
+ "h": 170,
+ "pad": 1,
+ "depth": 26,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.68
+}
