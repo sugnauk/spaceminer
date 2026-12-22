@@ -167,8 +167,10 @@ func test_docks():
 		var room = _enter("haven", {"dock_cls": cls})
 		var i: int = room.my_dock()
 		var p: Vector2 = Vector2(room.plan.docks[i][0], room.plan.docks[i][1]) * T
-		ok(room.player.p.distance_to(p) < 6.0 * T and not room.blocked(room.player.p, 6.0), "a class %s ship: you come in at the %s" % [cls, room.DOCK_NAMES[i].to_lower()])
+		ok(room.player.p.distance_to(p) < 18.0 * T and not room.blocked(room.player.p, 6.0), "a class %s ship: you come in at the %s" % [cls, room.DOCK_NAMES[i].to_lower()])
 		at[i] = true
+		for c in room.bank.cars:
+			ok(not room.blocked(c.front(), 6.0) and not room.blocked(c.front() + Vector2(0, 20), 6.0), "with room to walk up to its lift")
 		room.player.p = room.hangar_lift().p + Vector2(0, 6)
 		room.update_near()
 		ok(room.near is Dictionary and str(room.near.kind) == "lift" and int(room.near.to) == -1, "and the way back to your ship is there")

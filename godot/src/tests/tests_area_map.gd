@@ -69,7 +69,7 @@ func test_station_map():
 	ok(not gd.is_empty() and float(gd.dist) > 5.0 and (gd.p as Vector2).distance_to(ih.p) < 1.0, "up there the route points straight at the shop")
 	am.set_dest(info, am.floor_index(info, "hangar"), Vector2(100, 100), "Pilot seat")
 	gd = am.guide(info)
-	ok(str(gd.get("hop", {}).get("to", "")) == "hangar" and (gd.p as Vector2).distance_to(room.lift_front(room.hangar_lift())) < 60.0, "and back to your ship by its dock (%s)" % str(gd.get("text", "")))
+	ok(str(gd.get("hop", {}).get("to", "")) == "hangar" and room.lifts.any(func(l): return int(l.to) == -1 and (gd.p as Vector2).distance_to(room.lift_front(l)) < 60.0), "and back to your ship by its dock (%s)" % str(gd.get("text", "")))
 	am.set_dest(info, int(info.fl), ih.p, str(ih.name))
 	room.player.p = ih.p
 	gd = am.guide(am.current())

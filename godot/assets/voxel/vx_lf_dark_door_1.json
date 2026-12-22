@@ -1,0 +1,12 @@
+{
+ "name": "vx_lf_dark_door_1",
+ "voxel": 1.5,
+ "w": 90,
+ "h": 8,
+ "pad": 1,
+ "depth": 77,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5
+}
