@@ -1,0 +1,14 @@
+{
+ "name": "vx_folk_c_sorrel_down",
+ "voxel": 1.5,
+ "w": 48,
+ "h": 34,
+ "pad": 1,
+ "depth": 17,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5,
+ "off": 17.25,
+ "facing": "+x"
+}

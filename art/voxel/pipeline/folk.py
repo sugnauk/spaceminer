@@ -82,6 +82,7 @@ GARB = {
     "pilot": dict(shirt="orange", sleeve=("orange", "orange2"), cuff="gunmetal2", hand="dark", legs=("orange", "orange2"), boots=("tall", "dark", "gunmetal")),
     "inmate": dict(shirt="orange", sleeve=("orange", "orange2"), cuff="orange2", hand="bark", legs=("orange", "orange2"), boots=("flat", "gunmetal2", "gunmetal")),
 }
+JOBS = tuple(GARB)                # cast.py adds the story's people to GARB later
 # the hard pieces of a job, in the shapes the armour uses (suits.py _pad): the
 # left and right shoulder, their colour, its shade and the edge
 PADS = {
@@ -145,6 +146,9 @@ def _rope(m, f, mat):
 
 def _top(job, m, f):
     """What goes over the shirt."""
+    if "top" in GARB[job]:                       # someone with clothes of their own (cast.py)
+        GARB[job]["top"](m, f)
+        return
     T = f.torso
     sym, box = S.sym, m.box
     if job == "kaftan":
@@ -405,6 +409,8 @@ def dress(job, legs):
                 put(m, l.band(8, 14, g=1, w0=1) & gap & (np.abs(l.U) < 1), "orange2", only_solid=True)
         kind, boot, cuff = d["boots"]
         S.boots(m, f, kind, boot, cuff)
+        if "leg" in d:
+            d["leg"](m, f)
         if job in GREAVES:
             a, b = GREAVES[job]
             for l in f.legs:
@@ -505,6 +511,8 @@ def sleeves(job, pose, hand=None):
                 if job == "medic":
                     c = l.band(23.4, 27.6, g=2.6, w0=1)
                     put(m, c & ((np.abs(l.U) < 0.6) | (np.abs(l.Q - 25.5) < 0.6)) & (np.abs(l.U) < 1.6), "war_red", only_solid=True)
+        if "arm" in d:
+            d["arm"](m, f)
         m = S._finish(m, "folk_arm_" + job)
         m = S.mask_body(m, pose, top(job))
     if pose in F.FOLK_ARMS:                                         # a square fist: seen end on, a rounded one is a plus sign
@@ -653,8 +661,8 @@ def collar():
     """The shoulders and collar most outfits share, on the heads' grid: an
     invisible stand-in in every head, so the neck goes down inside the collar
     from any side. Kept near the neck, since heads turn on their own."""
-    n = sum(((g != 0) & (g != MASK)).astype(int) for g in (_worn(j) for j in GARB))
-    keep = n * 5 >= len(GARB) * 2
+    n = sum(((g != 0) & (g != MASK)).astype(int) for g in (_worn(j) for j in JOBS))
+    keep = n * 5 >= len(JOBS) * 2
     return (keep & (F.Z > 22) & (np.hypot(F.X, F.Y) < 8.5)).repeat(2, 0).repeat(2, 1).repeat(2, 2)
 
 
@@ -665,7 +673,11 @@ def _worn(job):
 
 
 def head(seed, hat=""):
-    d = person(seed, hat)
+    return made(person(seed, hat), hat)
+
+
+def made(d, hat="", over=None):
+    """A head from a person's parts. over(m) adds what only they wear."""
     m = H.model()
     skin, hair = None, HAIRS[d["colour"]]
     _layer(m, P.skin(d["skin"]), skin)
@@ -688,6 +700,8 @@ def head(seed, hat=""):
         _layer(m, P.hat(hat), HAT_CLOTH[hat])
     elif hat and hat != "headset":
         _hat(m, hat)
+    if over:
+        over(m)
     hide = collar()
     if d["hair"] and (m.g[:, :, :52] != 0).any():                    # long hair: the back hides it from the front
         hide = hide | H.trunk()

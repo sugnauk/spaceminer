@@ -1,0 +1,14 @@
+{
+ "name": "vx_folk_c_kell_a_talk0",
+ "voxel": 1.5,
+ "w": 32,
+ "h": 26,
+ "pad": 1,
+ "depth": 31,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "facing": "+x",
+ "fine": 0.5,
+ "base": 8
+}
