@@ -80,7 +80,7 @@ func _transit():
 		var f: Vector2 = s.f
 		if f.x < 0.0:
 			f = -f
-		var p: Vector2 = s.p
+		var p: Vector2 = s.p + (f * 96.0 if room.get("loop") != null else Vector2.ZERO)      # clear of the doors
 		var h: String = picks[0].hologram(84.0, 104.0)
 		if h != "":
 			room.props[0].append([h, p, 0.0, room.HALL_SLOT, 2.0, p.y, 1.0])
@@ -93,9 +93,13 @@ func _transit():
 			var q: Array = room.along(at_s + side * 30.0, side * 78.0)
 			var a: float = q[1]
 			var f := Vector2.from_angle(a)
-			if absf(f.x) < 0.5 or range(room.AREAS.size()).any(func(k): return absf(wrapf(at_s - room.stop_at(k), -room.loop * 0.5, room.loop * 0.5)) < 330.0):
+			if range(room.AREAS.size()).any(func(k): return absf(wrapf(at_s - room.stop_at(k), -room.loop * 0.5, room.loop * 0.5)) < 330.0):
 				continue
 			if room.props[0].any(func(pr): return (pr[1] as Vector2).distance_to(q[0]) < 62.0):
+				continue
+			if absf(f.x) < 0.5:           # a board would stand edge on
+				if (i + int(side)) % 3 == 0:
+					room.props[0].append([picks[0].hologram(120.0, 116.0), q[0], 0.0, room.HALL_SLOT, 0.0, (q[0] as Vector2).y, 1.0])
 				continue
 			_board(q[0], atan(f.y / f.x), "vote" if (i + int(side)) % 6 == 0 else "goods")
 

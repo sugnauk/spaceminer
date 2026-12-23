@@ -62,7 +62,7 @@ func start():
 	var o2 := {"wi": wi, "label": g.exchange.label(wi).to_upper(), "region": g.exchange.FStyle.station_key(g, g.galaxy.system_of(wi))}
 	if place == "den":
 		o2["style"] = "den"
-	g.exchange._swap(g.exchange.DEN if place == "den" else g.exchange.QUARTER if place == "quarter" else g.exchange.SCENE, o2)
+	g.exchange._swap(g.exchange.DEN if place == "den" else g.exchange.QUARTER if place == "quarter" else g.exchange.hall_scene(o2), o2)
 
 func _process(_dt: float) -> bool:
 	var g = game
@@ -132,7 +132,7 @@ func spot(room, s: String) -> Array:
 		var want := int(s.get_slice("_", 2))
 		for f in range(1 if surface() else room.FLOORS.size()):
 			for pr in room.props if surface() else room.props[f]:
-				if str(pr[0]).contains("#" + s.get_slice("_", 1)):
+				if str(pr[0]).contains("#" + s.get_slice("_", 1)) or str(pr[0]) == "vx_" + s.rsplit("_", true, 1)[0]:
 					if want == 0:
 						return [f, Rect2(pr[1] + Vector2(0, 40), Vector2.ZERO)]
 					want -= 1
