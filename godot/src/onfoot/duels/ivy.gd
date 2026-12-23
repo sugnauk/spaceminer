@@ -120,6 +120,7 @@ const OPENS := {
 const SAY := ["Plenty of room down there. Let me show you.", "You hear them? They want company."]
 const BLOOD := Color(1.0, 0.22, 0.30)
 const LAMP := Color(1.0, 0.68, 0.34)
+const GLOOM := [Vector2(-0.32, -0.16), Vector2(0.0, -0.10), Vector2(0.32, -0.16), Vector2(-0.30, 0.32), Vector2(0.0, 0.34), Vector2(0.30, 0.32)]
 const PULL := 262.0              # how far the Leech holds on
 const SIP := 0.25                # s between mouthfuls
 const SIP_DMG := 6.0
@@ -425,6 +426,8 @@ func draw_more(v):
 		v.put("vx_ivy_lantern" if on else "vx_ivy_lantern_x", p, 0.0, 1.0, Color(0, 0, 0, 1), 0.0, p.y)
 		if on:
 			v.add_light(p + Vector2(5, 10), 34.0, 130.0, LAMP, 1.2 + 0.12 * sin(tt * 9.0 + i * 2.0))
+	for f in GLOOM:                              # a little light from high up, so the floor reads
+		v.add_light((d.box as Rect2).get_center() + (d.box as Rect2).size * f, 90.0, 230.0, Color(1.0, 0.84, 0.62), [0.95, 0.75, 0.55][d.phase])
 	for x in graves:                          # a box stands up out of the ground, and goes back
 		var u: float = x.t
 		var up := 34.0 * (clampf(u / 0.12, 0.0, 1.0) if u < 0.8 else 1.0 - clampf((u - 0.8) / 0.6, 0.0, 1.0))
