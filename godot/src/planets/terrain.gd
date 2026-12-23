@@ -40,6 +40,8 @@ var ZMAX := 64.0 * RES                  # height bound of the terrain (voxels; v
 var map: Dictionary
 var live                                # a Voxel holding the terrain look (sun, bands, strata)
 var tiles_tex: ImageTexture
+var soft_tex: ImageTexture              # levels, paths, ore fields and square-edged ground, read smoothly (shader field_at)
+var lie_tex: ImageTexture               # shelves, gullies, outcrops and crags the same way
 var tops := {}                          # Vector2i -> height bound of that chunk's ground
 var chunks := {}                        # Vector2i -> {gen, baked, state, frame, seen}
 var frame := 0
@@ -71,6 +73,7 @@ func _init(m: Dictionary, look: Dictionary):
 			var i := y * Gen.W + x
 			img.set_pixel(x, y, Color8(int(m.lv[i]), int(m.ramp[i]), int(m.surf[i]), 255 - int(m.nat[i]) if m.has("nat") else 255))
 	tiles_tex = ImageTexture.create_from_image(img)
+	_fields()
 	# a plant that hangs over the edge of its chunk is in both pictures
 	var s := CHUNK * Gen.T
 	for e in map.get("cover", []):
@@ -78,6 +81,30 @@ func _init(m: Dictionary, look: Dictionary):
 		for y in range(floori((at.y - 2.0) / s), floori((at.y + 20.0) / s) + 1):
 			for x in range(floori((at.x - 24.0) / s), floori((at.x + 24.0) / s) + 1):
 				cover.get_or_add(Vector2i(x, y), []).append(e)
+
+## The map as fields the shader can bend an outline along, so terraces, paths
+## and gullies don't show the square tiles they are laid out on.
+func _fields():
+	var soft := Image.create(Gen.W, Gen.H, false, Image.FORMAT_RGBA8)
+	var lie := Image.create(Gen.W, Gen.H, false, Image.FORMAT_RGBA8)
+	lie.fill(Color(0, 0, 0, 0))
+	var deck := str(map.get("kind", "")) == "city"
+	for y in range(Gen.H):
+		for x in range(Gen.W):
+			var i := y * Gen.W + x
+			var s := int(map.surf[i])
+			var hard: bool = s == 2 or s == 3 or s == 8 or s == 9 or (deck and s < 10)
+			var path := s == 1
+			if hard and not deck:             # a path runs right up to a pad or plaza
+				for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+					path = path or int(map.surf[Gen.idx(x + d.x, y + d.y)]) == 1
+			soft.set_pixel(x, y, Color8(int(map.lv[i]) * 50, 255 if path else 0, 255 if hard or int(map.ramp[i]) > 0 else 0, 255 if s == 6 else 0))
+			if map.has("nat") and int(map.nat[i]) > 0:
+				var c := Color(0, 0, 0, 0)
+				c[int(map.nat[i]) - 1] = 1.0
+				lie.set_pixel(x, y, c)
+	soft_tex = ImageTexture.create_from_image(soft)
+	lie_tex = ImageTexture.create_from_image(lie)
 
 ## Material ids are the palette rows of voxlib.MATERIALS (art/voxel/pipeline).
 const MAT := {"g1": 120, "g2": 121, "g3": 122, "tip": 123, "dirt": 124, "dirt2": 125, "gravel": 126, "soil": 127,
@@ -209,6 +236,8 @@ func _make(c: Vector2i) -> Dictionary:
 	var mt := ShaderMaterial.new()
 	mt.shader = GEN_SHADER
 	mt.set_shader_parameter("tiles", tiles_tex)
+	mt.set_shader_parameter("soft", soft_tex)
+	mt.set_shader_parameter("lie", lie_tex)
 	mt.set_shader_parameter("origin", origin)
 	mt.set_shader_parameter("map_tiles", Vector2i(Gen.W, Gen.H))
 	mt.set_shader_parameter("seed", float(int(map.get("seed", 1)) % 9973))

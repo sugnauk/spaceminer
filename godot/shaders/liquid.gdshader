@@ -82,6 +82,7 @@ void fragment() {
 				refl.rgb /= max(refl.a, 0.01);
 			}
 		}
+		refl.a *= 1.0 - smoothstep(35.0, 95.0, axis);      // far from its bank the water has the sky to itself
 		float cl = liq_noise(vec2(w.x * 0.012 - TIME * 0.03, w.y * 0.03) + off * 0.05);
 		vec3 over = mix(sky, cloud, smoothstep(0.45, 0.75, cl));
 		if (neon > 0.0 && kind != 5) {

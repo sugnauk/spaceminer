@@ -157,6 +157,7 @@ Every contract is at most `galaxy.LOCAL` (2) jumps from the board that posts it:
 
 - `ui/suit_hud.gd` shows gun, ability and belt `IconTile`s. A scene feeds `set_combat()` with `hud_guns()`, `hud_tiles()`, `hud_hints()` and `ammo_load()` from `stations/derelict.gd`, and overrides `hud_tiles()` to add its own, as `planets/surface.gd` does for flares.
 - `terrain_gen.gdshader` paints wear, scorch and the pad number, and scours the ground round every marked pad (`pad_dist`). `surface_gen._dress_pads()` sets out corner lamps and freight at lz, outpost and claim sites.
+- Outlines on open ground never follow the tiles: `terrain.gd _fields()` turns levels, paths, ore fields and the lie of the land into two smooth textures, and `terrain_gen.gdshader` `field_at()` (a B-spline) cuts cliffs, tracks, fields and gullies along them. `SurfaceGen.nat_rise()` walks the same shape, so change both together. Patches of ground use `drift()`, not bare `vnoise`, which shows its grid. Trees cast round shadows (`city_depth.gd _cast(..., leafy)`).
 
 ## Testing
 

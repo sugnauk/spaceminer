@@ -17,6 +17,11 @@ render_mode unshaded;
 // so chunks meet without seams.
 
 uniform sampler2D tiles : filter_nearest;
+// the same tiles as fields that run smoothly from tile to tile (terrain.gd):
+// `soft` R = level x 50, G = path, B = ramps and square-edged ground, A = ore field;
+// `lie` = the four kinds of NAT_* ground, a channel each
+uniform sampler2D soft : filter_linear;
+uniform sampler2D lie : filter_linear;
 uniform ivec2 origin = ivec2(0);      // global texel of this image's top-left
 uniform ivec2 map_tiles = ivec2(112, 80);
 uniform float seed = 0.0;
@@ -88,6 +93,30 @@ vec4 tile_at(ivec2 t) {
 	return texelFetch(tiles, t, 0);
 }
 
+// one of those fields at a global texel position: a quadratic B-spline, so an
+// outline drawn along it bends round the corners of the tiles
+vec4 field_at(sampler2D tex, vec2 gt) {
+	vec2 q = gt / float(tile_tx);
+	vec2 c = floor(q) + 0.5;
+	vec2 f = q - c;
+	vec2 mid = (0.75 - f * f) * 0.5;
+	vec2 wa = 0.5 * (0.5 - f) * (0.5 - f), wb = 0.5 * (0.5 + f) * (0.5 + f);
+	vec2 a = (c - wa / (wa + mid)) / vec2(map_tiles), b = (c + wb / (wb + mid)) / vec2(map_tiles);
+	wa += mid;
+	wb += mid;
+	return (texture(tex, a) * wa.x + texture(tex, vec2(b.x, a.y)) * wb.x) * wa.y
+		+ (texture(tex, vec2(a.x, b.y)) * wa.x + texture(tex, b) * wb.x) * wb.y;
+}
+
+// broad patches of one ground in another: turned and bent, so they never
+// follow the grid the noise is made on
+float drift(vec2 p, float f) {
+	vec2 q = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p;
+	vec2 r = mat2(vec2(0.28, 0.96), vec2(-0.96, 0.28)) * p;
+	q += (vec2(vnoise(r * 0.022 + 7.7), vnoise(r * 0.022 + 19.3)) - 0.5) * 26.0;
+	return vnoise(q * f) * 0.68 + vnoise(r * f * 2.7 + 5.0) * 0.22 + vnoise(q * f * 7.0) * 0.1;
+}
+
 // terrace level (float, ramps fractional) at a global texel position
 float level_at(vec2 gt, out float surf) {
 	float tt = float(tile_tx);
@@ -96,6 +125,23 @@ float level_at(vec2 gt, out float surf) {
 	surf = floor(d0.b * 255.0 + 0.5);
 	float ramp = floor(d0.g * 255.0 + 0.5);
 	float lv = floor(d0.r * 255.0 + 0.5);
+	bool square = (surf > 1.5 && surf < 3.5) || (surf > 7.5 && surf < 9.5);
+	vec2 w = vec2(0.0);
+	if (deck == 0 && !square) {
+		// a slope's sides wander like the cliffs it cuts through
+		w = vec2(fbm(gt * 0.045 + 3.1), fbm(gt * 0.045 + 11.7)) - 0.5;
+		vec2 g2 = gt + w * 7.0;
+		ivec2 t2 = ivec2(floor(g2 / tt));
+		vec4 d2 = tile_at(t2);
+		float r2 = floor(d2.g * 255.0 + 0.5);
+		if (r2 > 0.5 || ramp > 0.5) {
+			gt = g2;
+			t0 = t2;
+			ramp = r2;
+			lv = floor(d2.r * 255.0 + 0.5);
+			if (r2 < 0.5) return lv;
+		}
+	}
 	if (ramp > 0.5) {
 		vec2 f = (gt - vec2(t0) * tt) / tt;
 		float k = ramp < 1.5 ? 1.0 - f.y : (ramp < 2.5 ? f.x : (ramp < 3.5 ? 1.0 - f.x : f.y));
@@ -106,33 +152,24 @@ float level_at(vec2 gt, out float surf) {
 	if (surf > 7.5 && surf < 9.5) return lv;          // so do trenches and footings
 	if (deck == 1 && surf < 9.5) return lv;           // the city's terraces are straight walls
 	// organic terrace outlines: look the level up at a warped position
-	vec2 w = vec2(fbm(gt * 0.045 + 3.1), fbm(gt * 0.045 + 11.7)) - 0.5;
-	ivec2 t1 = ivec2(floor((gt + w * 9.0) / tt));
-	vec4 d1 = tile_at(t1);
-	if (d1.g > 0.002) return lv;                      // never warp into a ramp
-	float s1 = floor(d1.b * 255.0 + 0.5);
-	if ((s1 > 1.5 && s1 < 3.5) || (s1 > 7.5 && s1 < 9.5)) return lv;
-	if (deck == 1 && s1 < 9.5) return lv;             // nor into the city from the country
-	return floor(d1.r * 255.0 + 0.5);
-}
-
-float nat_tile(ivec2 t) {
-	int k = int(255.5 - tile_at(t).a * 255.0);
-	return k == 0 ? 0.0 : nat_h[clamp(k - 1, 0, 3)];
+	if (deck == 1) w = vec2(fbm(gt * 0.045 + 3.1), fbm(gt * 0.045 + 11.7)) - 0.5;
+	vec4 fd = field_at(soft, gt + w * 9.0);
+	float own = smoothstep(0.02, 0.4, max(fd.b, field_at(soft, gt).b));     // ramps, pads and the city keep their line
+	return floor(mix(fd.r * 5.1, lv, own) + 0.5);
 }
 
 // how far a shelf, gully or outcrop lifts or sinks the ground here (voxels):
-// tile heights joined by short steep banks (SurfaceGen.nat_rise() walks the
-// same shape), the outline frayed and the rock cut into ledges
+// each kind's own field cut to a short steep bank (SurfaceGen.nat_rise()
+// walks the same shape), the outline frayed and the rock cut into ledges
 float nat_at(vec2 gt) {
 	if (natural == 0) return 0.0;
-	vec2 q = gt / float(tile_tx) - 0.5;
-	ivec2 t = ivec2(floor(q));
-	float a = nat_tile(t), b = nat_tile(t + ivec2(1, 0)), c = nat_tile(t + ivec2(0, 1)), d = nat_tile(t + ivec2(1, 1));
-	if (a == b && a == c && a == d && a < 6.0) return a;      // the open middle of anything low
-	vec2 w = vec2(fbm(gt * 0.09 + 5.1), fbm(gt * 0.09 + 41.7)) - 0.5;
-	vec2 f = smoothstep(vec2(0.34), vec2(0.66), fract(q) + w * 0.9);
-	float o = mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+	vec4 k = field_at(lie, gt + (vec2(vnoise(gt * 0.03 + 71.0), vnoise(gt * 0.03 + 87.0)) - 0.5) * 14.0);
+	if (max(max(k.r, k.g), max(k.b, k.a)) < 0.004) return 0.0;
+	if (k.r > 0.996) return nat_h.r;                          // the open middle of anything low
+	if (k.g > 0.996) return nat_h.g;
+	float w = fbm(gt * 0.09 + 5.1) - 0.5;
+	k = smoothstep(vec4(0.3), vec4(0.7), k + w * 0.5 * smoothstep(vec4(0.0), vec4(0.25), k));
+	float o = dot(k, nat_h);
 	if (o > 6.0) {
 		float n = fbm(gt * 0.11 + 63.0);
 		o += (n - 0.5) * 9.0 * smoothstep(6.0, 14.0, o);
@@ -195,8 +232,7 @@ float surf_relief(vec2 gt, float surf, out float rimk) {
 		if (surf < 0.5 || surf > 3.5) r += craters(gt, rimk);
 		return r;
 	}
-	if (surf > 0.5 && surf < 1.5) return (n - 0.5) * 0.8;        // path
-	return (n - 0.5) * 1.8 + (fbm(gt * 0.25) - 0.5) * 0.4;
+	return ((n - 0.5) * 1.8 + (fbm(gt * 0.25) - 0.5) * 0.4) * (1.0 - 0.6 * field_at(soft, gt).g);      // a path is flatter
 }
 
 // is there any shelf, gully or outcrop within the shading's reach (10 texels)?
@@ -222,6 +258,7 @@ float height_at(vec2 gt, bool near) {
 float bank_north(vec2 gt, float surf, int m) {
 	float tt = float(tile_tx);
 	if (m == LIQ + 9) return 255.0;
+	if (deck == 0) gt.x += (vnoise(gt * vec2(0.05, 0.16) + 13.0) - 0.5) * 30.0;     // ripples break up where a mirrored bank ends
 	if (surf > 6.5 && surf < 8.5) {
 		ivec2 t = ivec2(floor(gt / tt));
 		for (int i = 1; i < 14; i++) {
@@ -267,6 +304,15 @@ void fragment() {
 	bool wild = surf > 9.5;
 	bool city = deck == 1 && !wild;
 	if (wild) surf = 0.0;
+	// how worn the ground is: 1 in the middle of a path, its edges wandering
+	float wear = 0.0;
+	if (!city && (surf < 1.5 || (surf > 5.5 && surf < 6.5))) {
+		vec4 fd = field_at(soft, gt);
+		float fray = (fbm(gt * 0.055 + 27.0) - 0.5) * 0.7 + (vnoise(gt * 0.3) - 0.5) * 0.16;
+		wear = fd.g + fray * smoothstep(0.0, 0.3, fd.g);
+		float ore = fd.a + fray * smoothstep(0.0, 0.3, fd.a);
+		surf = wear > 0.5 ? 1.0 : (ore > 0.5 ? 6.0 : 0.0);
+	}
 	float rimk;
 	float rel = surf_relief(gt, surf, rimk);
 	float h = base_h + lv * level_h + rel;
@@ -280,7 +326,7 @@ void fragment() {
 	bool foot = (behind > lv + 0.6 || side_l > lv + 0.6 || side_r > lv + 0.6);
 	float ahead = level_at(gt + vec2(0.0, 2.0), s2);
 	bool brink = ahead < lv - 0.6;                     // top edge of a cliff
-	float n1 = vnoise(gt * 0.018 + 4.0) * 0.75 + vnoise(gt * 0.05) * 0.25;
+	float n1 = drift(gt + 220.0, 0.018);
 	float n2 = fbm(gt * 0.08 + 21.0);
 	float hs = h21(gt);
 	int mat;
@@ -538,11 +584,11 @@ void fragment() {
 		mat = n1 < 0.4 ? m_g3 : (n1 < 0.58 ? m_g1 : m_g2);
 		float clump = vnoise(gt * 0.45 + 5.0) * 0.6 + vnoise(gt * 1.3 + 2.0) * 0.4;
 		float gh = smoothstep(0.45, 0.85, clump) * 1.6;
-		if (clump > 0.8 && hs > 0.6) mat = m_tip;
+		if (clump > 0.8) mat = m_tip;
 		if (n2 > 0.76) { mat = m_dirt; gh = -0.3; }
 		else if (n2 > 0.7) { mat = m_moss; gh *= 0.4; }
 		// wide drifts of drier, paler grass, so a meadow is never one green
-		else if (vnoise(gt * 0.011 + 70.0) * 0.7 + vnoise(gt * 0.06 + 12.0) * 0.3 + hs * 0.12 > 0.62) mat = clump > 0.72 ? m_tip : m_moss;
+		else if (drift(gt + 6400.0, 0.012) + hs * 0.05 > 0.6) mat = clump > 0.72 ? m_tip : m_moss;
 		else if (hs > 0.992 && n1 > 0.6 && n2 < 0.4) { mat = m_flower; gh = 1.8; }
 		// stones half sunk in the turf
 		vec2 sc = floor(gt / 13.0);
@@ -554,18 +600,11 @@ void fragment() {
 		}
 		h += gh;
 		if (brink && hs > 0.3) { mat = m_moss; }
-		if (surf > 0.5 && surf < 1.5) {
-			// a worn dirt track: grass creeps in only at its edges
-			float s3;
-			bool edge = false;
-			for (int k = 0; k < 4; k++) {
-				vec2 o = vec2(k == 0 ? 6.0 : (k == 1 ? -6.0 : 0.0), k == 2 ? 6.0 : (k == 3 ? -6.0 : 0.0));
-				level_at(gt + o, s3);
-				edge = edge || (s3 < 0.5 || s3 > 1.5);
-			}
-			float e = vnoise(gt * 0.15) * 0.7 + vnoise(gt * 0.45) * 0.3;
-			mat = (edge && e < 0.45) ? m_g3 : (vnoise(gt * 0.05 + 3.0) > 0.62 ? m_dirt2 : m_path);
-			h = base_h + lv * level_h + (n2 - 0.5) * 0.6;
+		if (wear > 0.3) {
+			// a worn dirt track, thinning out into the ground beside it
+			float k = smoothstep(0.38, 0.6, wear);
+			if (wear + (hs - 0.5) * 0.12 > 0.5) mat = drift(gt + 900.0, 0.045) + (hs - 0.5) * 0.05 > 0.62 ? m_dirt2 : m_path;
+			h = mix(h, base_h + lv * level_h + (n2 - 0.5) * (fract(lv) > 0.01 ? 2.2 : 0.6), k);     // steps down a slope aren't ruled lines
 		}
 		if (surf < 1.5 || (surf > 3.5 && surf < 5.5)) {
 			// a scorched furrow: burnt black at its heart, soil and dead grass
@@ -586,7 +625,7 @@ void fragment() {
 				if (e > 0.3) h -= min(e, 1.2) * 0.8;
 			}
 		}
-		if (surf > 5.5) mat = n2 > 0.5 ? m_gravel : m_dirt;
+		if (surf > 5.5) mat = drift(gt + 3100.0, 0.026) > 0.52 ? m_gravel : m_dirt;
 		if (foot) { mat = hs > 0.5 ? m_gravel : m_dirt2; h += hs * 1.4; }
 	}
 	if (dune_mask(gt) > 0.5 && !foot && !brink) {

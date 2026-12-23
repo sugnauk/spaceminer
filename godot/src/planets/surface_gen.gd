@@ -177,23 +177,30 @@ static func elev(m: Dictionary, p: Vector2) -> float:
 			k = f.y
 	return l + smoothstep(0.05, 0.95, k)
 
-static func _nat_tile(m: Dictionary, x: int, y: int) -> float:
-	return NAT_H[m.nat[idx(x, y)]]
-
 ## How far the lie of the land lifts or sinks p, in levels: tile heights
 ## joined by short banks (terrain_gen.gdshader nat_at() draws the same).
 static func nat_rise(m: Dictionary, p: Vector2) -> float:
-	var q := p / T - Vector2(0.5, 0.5)
+	var q := p / T
 	var x := floori(q.x)
 	var y := floori(q.y)
-	var a := _nat_tile(m, x, y)
-	var b := _nat_tile(m, x + 1, y)
-	var c := _nat_tile(m, x, y + 1)
-	var d := _nat_tile(m, x + 1, y + 1)
-	if a == 0.0 and b == 0.0 and c == 0.0 and d == 0.0:
+	var kinds := PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0])
+	var any := false
+	var fx := q.x - x - 0.5
+	var fy := q.y - y - 0.5
+	var wx := [0.5 * (0.5 - fx) * (0.5 - fx), 0.75 - fx * fx, 0.5 * (0.5 + fx) * (0.5 + fx)]
+	var wy := [0.5 * (0.5 - fy) * (0.5 - fy), 0.75 - fy * fy, 0.5 * (0.5 + fy) * (0.5 + fy)]
+	for j in range(3):
+		for i in range(3):
+			var k := int(m.nat[idx(x + i - 1, y + j - 1)])
+			if k > 0:
+				kinds[k] += wx[i] * wy[j]
+				any = true
+	if not any:
 		return 0.0
-	var fx := smoothstep(0.34, 0.66, q.x - x)
-	return lerpf(lerpf(a, b, fx), lerpf(c, d, fx), smoothstep(0.34, 0.66, q.y - y)) / LEVEL_H
+	var o := 0.0
+	for k in range(1, 5):
+		o += smoothstep(0.3, 0.7, kinds[k]) * float(NAT_H[k])
+	return o / LEVEL_H
 
 ## How far up a raised terrace p is, in levels: a short step at its edges.
 static func _dais_rise(m: Dictionary, p: Vector2, t: Vector2i) -> float:

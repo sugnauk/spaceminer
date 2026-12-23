@@ -504,9 +504,12 @@ func _cast_prop(by: Dictionary, pr: Array):
 		foot = foot.min((pr[5] as Vector2) * 1.1)
 	_cast(by, pr[1], foot, z, float(s.get("depth", 16)) * V * k * float(s.get("fine", 1.0)) * 0.9)
 
+const SQUARE: PackedVector2Array = [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]
+
 ## A block of this size, z0 over the ground at p and h tall, throws a soft
 ## shadow down-right on the ground it stands on (cut short at a brink).
-func _cast(by: Dictionary, p: Vector2, size: Vector2, z0: float, h: float):
+## leafy: a crown or trunk, round where a building's is square.
+func _cast(by: Dictionary, p: Vector2, size: Vector2, z0: float, h: float, leafy := false):
 	var a: Vector2 = sun * minf(z0, MAX_H)
 	var b: Vector2 = sun * minf(z0 + h, MAX_H)
 	var half := size * 0.5
@@ -519,7 +522,12 @@ func _cast(by: Dictionary, p: Vector2, size: Vector2, z0: float, h: float):
 	if z0 <= 0.0:
 		a = Vector2.ZERO
 	var pts := PackedVector2Array()
-	for c in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+	var foot := SQUARE
+	if leafy:
+		foot = PackedVector2Array()
+		for i in range(12):                  # a little out of true, no two alike
+			foot.append(Vector2.from_angle(TAU * i / 12.0) * (1.08 + 0.1 * sin(i * 2.4 + p.x * 0.7 + p.y)))
+	for c in foot:
 		pts.append(half * c + a)
 		pts.append(half * c * 0.92 + b)
 	var hull := Geometry2D.convex_hull(pts)
