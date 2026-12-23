@@ -1,184 +1,312 @@
 extends RefCounted
-## Map > Area (v0.55): the floor plan of wherever you are on foot, on the
-## Wristlink. Floor tabs down the side (a station's hangar and its four
-## exchange floors share one map), every shop, room, lift and kiosk in a
-## list, and the plan itself: click a shop or a spot to set a route, and the
-## minimap (src/onfoot/foot_map.gd) walks you there, lifts included. The
-## data comes from src/onfoot/area_map.gd (g.area_map).
+## Map > Area: where you are on foot, as a picture of the real place taken from
+## above (map_photo.gd) on a board you zoom and drag (map_board.gd). Shops,
+## lifts, docks and stops are pins; a list beside it finds them by kind. Pick
+## one, or any spot of floor, and the way there is drawn round what stands in
+## between, by tube or lift where it takes one. The floors of a station (its
+## hangar and its deck) share one map. The data is onfoot/area_map.gd
+## (g.area_map); a floor you aren't on, or a place that can't be photographed,
+## shows its drawn plan.
 ##   preload("res://src/ui/area_map_ui.gd").build(ui, body)
-## The drawing itself (src/ui/area_plan.gd) is shared with the minimap.
 
 const Style := preload("res://src/ui/ui_style.gd")
 const Kit := preload("res://src/ui/ui_kit.gd")
-const AM := preload("res://src/onfoot/area_map.gd")
-const Plan := preload("res://src/ui/area_plan.gd")
+const Board := preload("res://src/ui/map_board.gd")
+const Path := preload("res://src/onfoot/area_path.gd")
+const T := 24.0
+const SIDE := 292.0
+const ROUTE := Color("#7fe9ff")
 
 static func build(ui, body: VBoxContainer):
 	var g = ui.g
 	var am = g.get("area_map")
 	var info: Dictionary = am.current() if am != null else {}
-	var w: float = clampf(ui.content_size().x - 30.0, 360.0, 1300.0)
 	if info.is_empty():
+		var w: float = clampf(ui.content_size().x - 30.0, 360.0, 640.0)
 		body.add_child(Kit.text(ui, "title", "NO AREA MAP HERE", Style.DIM))
-		body.add_child(ui.wrap_lbl("The area map shows the floor plan of wherever you are on foot: a station's hangar and exchange floors, the ship sales hall, your base, your ship's decks, a city or an outpost on a planet, or a derelict as you explore it. You're flying: the Local and System tabs show where you are.", 8, Style.DIM, minf(w, 640.0)))
+		body.add_child(ui.wrap_lbl("The area map shows wherever you are on foot: a station's hangar and deck, the ship sales hall, your base, your ship, a city or an outpost on a planet, or a derelict as you explore it. You're flying: the Local and System tabs show where you are.", 8, Style.DIM, w))
 		body.add_child(ui.btn("Local map", func(): ui.open("local"), false, "", 8))
 		return
 	if am.view_venue != str(info.venue) or am.view_floor < 0 or am.view_floor >= (info.floors as Array).size():
 		am.view_venue = str(info.venue)
 		am.view_floor = int(info.fl)
+		am.view_group = ""
+		am.view_at = {}
 	var fi: int = am.view_floor
 	var f: Dictionary = info.floors[fi]
-	var head := VBoxContainer.new()
-	head.add_child(Kit.text(ui, "display", str(info.title).to_upper(), Color.WHITE))
-	var here: Dictionary = info.floors[int(info.fl)]
-	head.add_child(ui.lbl("%s  ·  you are on %s" % [str(info.get("sub", "")), str(here.label)] if (info.floors as Array).size() > 1 else str(info.get("sub", "")), 8, Style.GOLD))
-	body.add_child(head)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 16)
-	body.add_child(row)
-	# floor tabs, top floor first (like a lift panel)
-	var floors := VBoxContainer.new()
-	floors.add_theme_constant_override("separation", 4)
+	var cs: Vector2 = ui.content_size()
+	var narrow := cs.x < 760.0
+	# where you are, and the floors of it
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 14)
+	head.add_child(Kit.text(ui, "title", str(info.title).to_upper(), Color.WHITE))
+	var sub: Label = ui.lbl(str(info.get("sub", "")), 8, Style.DIM)
+	sub.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	sub.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sub.clip_text = true
+	head.add_child(sub)
 	if (info.floors as Array).size() > 1:
-		for i in range((info.floors as Array).size() - 1, -1, -1):
+		for i in range((info.floors as Array).size()):
 			var ii := i
 			var fd: Dictionary = info.floors[i]
-			var lab := str(fd.name) + ("  ·  YOU" if i == int(info.fl) else "")
-			var b: Button = ui.btn(lab, func():
+			head.add_child(_tab(ui, str(fd.name) + ("  ·  YOU" if i == int(info.fl) else ""), i == fi, func():
 				am.view_floor = ii
-				ui.refresh(), false, str(fd.get("sub", "")), 8)
-			b.custom_minimum_size.x = 190
-			if i == fi:
-				b.add_theme_color_override("font_color", Style.NEON)
-				b.add_theme_stylebox_override("normal", preload("res://src/ui/hud_kit.gd").neon_box(Style.NEON, false, 0.8, 6.0))
-			floors.add_child(b)
-		row.add_child(floors)
-	# the plan
-	var side_w := 300.0
-	var avail := Vector2(w - side_w - (206.0 if floors.get_child_count() > 0 else 0.0), ui.content_size().y - 90.0)
-	var rs: Vector2 = (f.rect as Rect2).size
-	var k := minf(avail.x / rs.x, maxf(260.0, avail.y) / rs.y)
-	var view := MapView.new(ui, fi)
-	view.custom_minimum_size = rs * k
+				am.view_group = ""
+				am.view_at = {}, str(fd.get("sub", ""))))
+	body.add_child(head)
+	var pl: Array = am.places(info, fi)
+	var row: BoxContainer = VBoxContainer.new() if narrow else HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	body.add_child(row)
+	var high := maxf(280.0, cs.y - 50.0)
+	var view := View.new(ui, fi, pl)
+	view.custom_minimum_size = Vector2(cs.x - 12.0, high * 0.62) if narrow else Vector2(cs.x - SIDE - 26.0, high)
 	row.add_child(view)
-	# route and places
+	row.add_child(_side(ui, am, info, fi, pl, view, SIDE if not narrow else cs.x - 12.0, high))
+
+static func _tab(ui, text: String, on: bool, cb: Callable, tip := "") -> Button:
+	var b: Button = ui.btn(text, cb, false, tip, 8)
+	if on:
+		b.add_theme_color_override("font_color", Style.INK)
+		b.add_theme_color_override("font_hover_color", Style.INK)
+		b.add_theme_stylebox_override("normal", Style.tab_line(Style.ACCENT, true))
+		b.add_theme_stylebox_override("hover", Style.tab_line(Style.ACCENT, true))
+	return b
+
+static func _side(ui, am, info: Dictionary, fi: int, pl: Array, view, w: float, high: float) -> Control:
+	var f: Dictionary = info.floors[fi]
 	var side := VBoxContainer.new()
-	side.custom_minimum_size.x = side_w
-	side.add_theme_constant_override("separation", 4)
-	row.add_child(side)
-	side.add_child(Kit.text(ui, "heading", "Route", Style.CYAN))
-	var rl: Label = ui.wrap_lbl("", 8, Style.TEXT, side_w)
-	var route_text := func() -> String:
-		var gd: Dictionary = am.guide(am.current())
-		return str(gd.text) if not gd.is_empty() else "No route set. Pick a place below or click the map."
-	rl.text = route_text.call()
-	ui.add_live(rl, route_text)
-	side.add_child(rl)
-	side.add_child(ui.btn("Clear route", func():
-		am.clear_dest()
-		ui.refresh(), am.dest.is_empty(), "", 8))
-	side.add_child(ui.spacer(4))
-	side.add_child(Kit.text(ui, "heading", str(f.label), Style.CYAN))
+	side.custom_minimum_size = Vector2(w, 0)
+	side.add_theme_constant_override("separation", 6)
+	# the route: where to, how, and how far
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", Kit.sheet(not am.dest.is_empty()))
+	var cv := VBoxContainer.new()
+	cv.add_theme_constant_override("separation", 3)
+	card.add_child(cv)
+	var gd: Dictionary = am.guide(info)
+	if gd.is_empty():
+		cv.add_child(Kit.text(ui, "heading", "No route set", Style.CYAN))
+		cv.add_child(ui.wrap_lbl("Pick a pin, a place below, or any spot on the floor.", 8, Style.DIM, w - 30.0))
+	else:
+		cv.add_child(Kit.text(ui, "heading", str(gd.name), ROUTE))
+		var how: Label = ui.wrap_lbl("", 8, Style.TEXT, w - 30.0)
+		var say := func() -> String:
+			var now: Dictionary = am.current()
+			var d: Dictionary = am.guide(now) if not now.is_empty() else {}
+			if d.is_empty():
+				return "You're there."
+			var parts: PackedStringArray = str(d.text).split("  ·  ", true, 1)
+			var m := int(round(Path.length(am.way(now, d)) * am.WU_M))
+			return ("%s, %d m on foot" % [parts[1], m]) if parts.size() > 1 and not parts[1].ends_with(" m") else "%d m on foot" % m
+		how.text = say.call()
+		ui.add_live(how, say)
+		cv.add_child(how)
+		cv.add_child(ui.btn("Clear route", func(): am.clear_dest(), false, "", 8))
+	side.add_child(card)
+	# kinds of places: lights them on the map and leaves only them in the list
+	var groups: Array = []
+	for p in pl:
+		if not groups.has(p.group):
+			groups.append(p.group)
+	if groups.size() > 2:
+		var fl := HFlowContainer.new()
+		fl.add_theme_constant_override("h_separation", 4)
+		fl.add_theme_constant_override("v_separation", 4)
+		fl.add_child(_tab(ui, "All", am.view_group == "", func(): am.view_group = ""))
+		for gn in groups:
+			var name_ := str(gn)
+			fl.add_child(_tab(ui, {"Arms and armour": "Arms", "Food and supplies": "Food", "Ship parts": "Ship", "Fleet and base": "Fleet", "Getting around": "Ways"}.get(name_, name_), am.view_group == name_,
+				func(): am.view_group = "" if am.view_group == name_ else name_, name_))
+		side.add_child(fl)
 	var list := VBoxContainer.new()
-	list.add_theme_constant_override("separation", 2)
+	list.add_theme_constant_override("separation", 3)
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var sc := ScrollContainer.new()
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	sc.custom_minimum_size = Vector2(side_w, clampf(rs.y * k - 150.0, 160.0, 620.0))
+	sc.custom_minimum_size = Vector2(w, maxf(150.0, high - card.get_combined_minimum_size().y - (88.0 if groups.size() > 2 else 10.0) - 8.0))
 	sc.add_child(list)
 	side.add_child(sc)
-	var pl: Array = am.places(info, fi)
 	if pl.is_empty():
 		list.add_child(ui.lbl("Nothing mapped here yet.", 8, Style.DIM))
-	for p in pl:
-		var pp: Dictionary = p
-		var on: bool = not am.dest.is_empty() and str(am.dest.name) == str(pp.name) and str(am.dest.floor) == str(f.id)
-		var b: Button = ui.btn(("▸ " if on else "") + str(pp.name), func():
-			am.set_dest(am.current(), fi, pp.p, str(pp.name))
-			ui.refresh(), false, str(pp.sub) if str(pp.sub) != "" else "Set a route here", 8)
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.add_theme_color_override("font_color", (pp.col as Color).lerp(Color.WHITE, 0.35))
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		list.add_child(b)
-	side.add_child(ui.wrap_lbl("Click a shop, room or spot on the plan to route there. The minimap points the way, lifts included." + (" Rooms appear as you explore." if info.get("fog", false) else ""), 8, Style.DIM, side_w))
+	for gn in groups:
+		if am.view_group != "" and am.view_group != gn:
+			continue
+		list.add_child(Kit.text(ui, "label", str(gn), Style.DIM))
+		for p in pl:
+			if p.group == gn:
+				list.add_child(_place(ui, am, f, fi, p, view, w - 14.0))
+	return side
 
-## The plan at full size: rooms, lifts and kiosks, you, the route. Click
-## to route; hover names what's under the pointer.
-class MapView extends Control:
-	var ui
-	var g
+static func _place(ui, am, f: Dictionary, fi: int, p: Dictionary, view, w: float) -> Button:
+	var on: bool = not am.dest.is_empty() and str(am.dest.name) == str(p.name) and str(am.dest.floor) == str(f.id)
+	var b: Button = ui.btn(str(p.name), func(): am.set_dest(am.current(), fi, p.p, str(p.name)), false, str(p.sub), 8)
+	b.icon = Style.icon(str(p.icon), p.col, 2)
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.clip_text = true
+	b.custom_minimum_size = Vector2(w, 32)
+	b.add_theme_constant_override("h_separation", 8)
+	b.add_theme_color_override("font_color", ROUTE if on else (p.col as Color).lerp(Color.WHITE, 0.6))
+	b.mouse_entered.connect(func(): view.point(p))
+	b.mouse_exited.connect(func(): view.point({}))
+	return b
+
+## The board with this floor on it.
+class View extends Board:
+	const TUBE := Color("#ff6a5c")
+	var am
 	var fi := 0
-	var t := 0.0
-	var hover := {}
+	var info := {}
+	var names: Array = []
+	var at_name := ""
+	var back := {}                # a place in the list -> its pin
 
-	func _init(owner_ui, floor_i: int):
-		ui = owner_ui
-		g = owner_ui.g
+	func _init(owner_ui, floor_i: int, places: Array):
+		super(owner_ui)
+		am = g.area_map
 		fi = floor_i
-		mouse_filter = Control.MOUSE_FILTER_STOP
-		clip_contents = true
+		info = am.current()
+		var f: Dictionary = info.floors[fi]
+		var ph = am.photo(info, fi)
+		span((f.rect as Rect2).grow(T * 1.5), ph.sy if ph != null else 1.0)
+		k_max = 1.6
+		_init_fog()
+		name_k = 0.42
+		under = _under
+		over = _over
+		on_pick = _pick
+		dim = func(pin): return am.view_group != "" and pin.group != am.view_group
+		for p in places:
+			if p.kind == "room" and p.id == "" and (f.get("areas", []) as Array).is_empty() and ph != null:
+				names.append(p)             # a landmark or a room: its name on the ground, no pin
+				continue
+			var pin := {"p": p.p, "name": p.name, "sub": p.sub, "icon": p.icon, "col": p.col, "group": p.group, "z": 0.0, "big": p.kind in ["exit", "objective", "ship"],
+				"pri": {"objective": 9.0, "exit": 8.0, "ship": 8.0, "lift": 5.0, "door": 4.0}.get(str(p.kind), 3.0 if p.id != "" else 2.0), "kind": p.kind}
+			for rm in f.rooms:
+				if rm.has("id") and str(rm.id) == str(p.id) and str(rm.id) != "":
+					pin.p = (rm.r as Rect2).get_center()      # a shop's pin stands in it, its route ends at the door
+					pin["to"] = p.p
+			pins.append(pin)
+			back[p.name] = pin
+
+		_jobs(f)
+
+	## Jobs that want you in a room of this station (src/ui/mission_marks.gd).
+	func _jobs(f: Dictionary):
+		if g.get("marks") == null or not str(info.venue).begins_with("station:"):
+			return
+		for m in g.marks.station_marks(g.db.system_of(int(str(info.venue).substr(8)))):
+			for rm in f.rooms:
+				if str(rm.get("id", "")) == str(m.zone):
+					var c := (rm.r as Rect2).get_center()
+					pins.append({"p": Vector2(c.x, (rm.r as Rect2).position.y), "to": rm.get("entry", c), "name": str(m.title), "sub": str(m.label), "icon": "alert", "col": g.marks.MISSION if m.tracked else m.col,
+						"group": "Jobs", "pri": 12.0 if m.tracked else 7.0, "big": bool(m.tracked), "kind": "job"})
+
+	func point(p: Dictionary):
+		mark = back.get(p.get("name", ""))
+		at_name = str(p.get("name", ""))
 
 	func _process(dt: float):
-		t += dt
-		queue_redraw()
+		var now: Dictionary = am.current()
+		if not now.is_empty() and str(now.venue) == am.view_venue and fi < (now.floors as Array).size():
+			info = now
+		var first := _fit and size.x > 2.0
+		super(dt)
+		if first and not _fit:
+			var v: Dictionary = am.view_at
+			if v.get("fi", -1) == fi:
+				look(v.at, v.k, true)
+			elif fi == int(info.fl) and whole() < 0.16:
+				look(info.player, whole() * 1.7, true)      # a big place: open near you
+		elif not _fit:
+			am.view_at = {"fi": fi, "at": to_at, "k": to_k}
 
-	func _xf(info: Dictionary) -> Array:
+	func _pick(pin: Dictionary, p: Vector2):
 		var f: Dictionary = info.floors[fi]
-		var r: Rect2 = f.rect
-		var k := minf(size.x / r.size.x, size.y / r.size.y)
-		var off := (size - r.size * k) * 0.5
-		return [r, k, off]
-
-	func _gui_input(e: InputEvent):
-		var am = g.area_map
-		var info: Dictionary = am.current()
-		if info.is_empty() or fi >= (info.floors as Array).size():
-			return
-		if e is InputEventMouseMotion:
-			hover = _pick(info, e.position)
-			tooltip_text = str(hover.get("name", ""))
-		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-			var hit := _pick(info, e.position)
-			if hit.is_empty():
+		if not pin.is_empty():
+			am.set_dest(info, fi, pin.get("to", pin.p), str(pin.name))
+		else:
+			for rm in f.rooms:
+				if str(rm.get("id", "")) != "" and (rm.r as Rect2).has_point(p):
+					am.set_dest(info, fi, rm.get("entry", p), str(rm.name))
+					ui.refresh()
+					return
+			var img: Image = f.img
+			var q := ((p - (f.rect as Rect2).position) / float(f.cell)).floor()
+			if q.x < 0 or q.y < 0 or q.x >= img.get_width() or q.y >= img.get_height() or img.get_pixel(int(q.x), int(q.y)).a < 0.5 or not am.seen_at(info, f, p):
 				return
-			am.set_dest(info, fi, hit.p, str(hit.name))
-			accept_event()
-			ui.refresh()
+			am.set_dest(info, fi, p, "Marker")
+		ui.refresh()
 
-	## What's under a point of the view: a place, or the floor as a marker.
-	func _pick(info: Dictionary, at: Vector2) -> Dictionary:
-		var am = g.area_map
-		var x := _xf(info)
-		var r: Rect2 = x[0]
-		var k: float = x[1]
-		var wp: Vector2 = r.position + (at - x[2]) / k
-		var best := {}
-		var bd := 22.0 / k
-		for p in am.places(info, fi):
-			var d: float = (p.p as Vector2).distance_to(wp)
-			if p.kind != "room" and d < bd:
-				bd = d
-				best = p
-		if not best.is_empty():
-			return best
+	func _init_fog():
+		if info.get("fog", false):
+			_ground.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+
+	func _under(ci: CanvasItem, _b):
 		var f: Dictionary = info.floors[fi]
-		for rm in f.rooms:
-			if str(rm.name) != "" and (rm.r as Rect2).has_point(wp) and am.seen_at(info, f, wp):
-				return {"name": str(rm.name), "p": rm.get("entry", (rm.r as Rect2).get_center())}
-		var img: Image = f.img
-		var q := ((wp - r.position) / float(f.cell)).floor()
-		if q.x >= 0 and q.y >= 0 and q.x < img.get_width() and q.y < img.get_height() and img.get_pixel(int(q.x), int(q.y)).a > 0.5 and am.seen_at(info, f, wp):
-			return {"name": "Marker", "p": wp}
-		return {}
+		var fr: Rect2 = f.rect
+		var box := Rect2(px(fr.position), fr.size * Vector2(k, k * sy))
+		var ph = am.photo(info, fi)
+		var there: float = ph.done() if ph != null else 0.0
+		if there < 1.0:
+			ci.draw_texture_rect(f.get("tex_fog", f.tex) if info.get("fog", false) else f.tex, box, false, Color(1, 1, 1, 1.0 if ph == null else 0.6))
+		if ph != null:
+			ph.draw(ci, self, Color(1.25, 1.27, 1.3))
+			if info.get("fog", false) and f.has("tex_dark"):
+				ci.draw_texture_rect(f.tex_dark, box, false)
+				for r in [Rect2(0, 0, size.x, box.position.y), Rect2(0, box.end.y, size.x, size.y - box.end.y), Rect2(0, 0, box.position.x, size.y), Rect2(box.end.x, 0, size.x - box.end.x, size.y)]:
+					if r.size.x > 0.0 and r.size.y > 0.0:
+						ci.draw_rect(r, am.DARK)
 
-	func _draw():
-		var am = g.area_map
-		var info: Dictionary = am.current()
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.035, 0.06, 0.9))
-		if info.is_empty() or fi >= (info.floors as Array).size():
+	func _over(ci: CanvasItem, b):
+		var f: Dictionary = info.floors[fi]
+		var line: PackedVector2Array = f.get("line", PackedVector2Array())
+		if line.size() > 2:
+			var q := PackedVector2Array()
+			for p in line:
+				q.append(px(p))
+			ci.draw_polyline(q, Color(0.02, 0.03, 0.05, 0.8), 8.0, true)
+			ci.draw_polyline(q, TUBE, 4.0, true)
+		# rooms: a shop lights its floor when you point at it or pick its kind
+		for rm in f.rooms:
+			if not am.seen_at(info, f, (rm.r as Rect2).get_center()):
+				continue
+			var rr := Rect2(px((rm.r as Rect2).position), (rm.r as Rect2).size * Vector2(k, k * sy))
+			if not rr.intersects(Rect2(Vector2.ZERO, size)):
+				continue
+			var shop: bool = str(rm.get("id", "")) != ""
+			var lit: bool = shop and am.view_group != "" and str(rm.get("group", "")) == am.view_group
+			for pin in [hot, mark]:
+				lit = lit or (pin != null and str(pin.name) == str(rm.name))
+			if lit:
+				ci.draw_rect(rr, Color(rm.col, 0.28 + 0.08 * sin(t * 4.0)))
+				ci.draw_rect(rr, rm.col, false, 2.0)
+			elif shop or f.get("photo_rooms", false):
+				ci.draw_rect(rr, Color(rm.col, 0.55), false, 1.0)
+			elif str(rm.name) != "" and not rm.get("minor", false):
+				ci.draw_rect(rr, Color(rm.col, 0.35), false, 1.0)
+		var wrote: Array = []
+		for p in names:
+			var c := px(p.p)
+			var wide: float = str(p.name).length() * ui.fs(8) * 0.72
+			var tag := Rect2(c - Vector2(wide * 0.5, 16.0), Vector2(wide, 22.0))
+			if wrote.any(func(r): return (r as Rect2).intersects(tag)):
+				continue                      # crowded: it comes when you are closer
+			wrote.append(tag)
+			var on: bool = mark == null and str(at_name) == str(p.name) or str(am.dest.get("name", "")) == str(p.name)
+			caption(ci, p.p, str(p.name), Color(1, 1, 1, 1.0 if on else 0.8), 0.9 if k < name_k else 1.15)
+		if int(info.fl) != fi:
 			return
-		var x := _xf(info)
-		Plan.draw_plan(self, g, info, fi, x[0], Rect2(x[2], (x[0] as Rect2).size * x[1]), t, true)
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0.25, 0.78, 0.92, 0.5), false, 1.0)
-		if not hover.is_empty():
-			var hp: Vector2 = x[2] + ((hover.p as Vector2) - (x[0] as Rect2).position) * x[1]
-			draw_arc(hp, 9.0, 0, TAU, 20, Color(1, 1, 1, 0.8), 1.5)
+		var gd: Dictionary = am.guide(info)
+		if not gd.is_empty():
+			b.run(ci, am.way(info, gd), ROUTE, 3.5)
+			var on: Array = am.ride_on(info)
+			if not on.is_empty():
+				b.run(ci, on[0], Color("#ffd0c8"), 4.0)
+				b.run(ci, on[1], ROUTE, 3.5)
+			if int(gd.floor) == fi and not am.dest.is_empty():
+				var e := px(am.dest.p)
+				var beat := fmod(t * 0.9, 1.0)
+				ci.draw_circle(e, 5.0, ROUTE, true, -1.0, true)
+				ci.draw_arc(e, 6.0 + beat * 12.0, 0, TAU, 32, Color(ROUTE, 1.0 - beat), 2.0, true)
+		b.you(ci, info.player, float(info.face))
