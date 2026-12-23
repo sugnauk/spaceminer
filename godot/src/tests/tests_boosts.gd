@@ -15,7 +15,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_no_overlap, test_buying, test_in_a_fight]
+	return [test_no_overlap, test_regional_food, test_buying, test_in_a_fight]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -66,6 +66,58 @@ func test_no_overlap():
 		mi.open = MotherPlans.plan(id).shops.keys()
 		var tw := _twice(mi, mi.open)
 		ok(tw.is_empty(), "nor aboard %s %s" % [id, str(tw)])
+
+func test_regional_food():
+	var items = Items.new(g)
+	var p = g.personal
+	var was := int(g.S.current)
+	var seen := {}
+	for r in Items.REGION_MENU:
+		for z in Items.STAPLE:
+			for k in Items.menu(z, r):
+				ok(p.FOODS.has(k) and float(p.FOODS[k].price) > 0.0, "%s is a dish with a price" % k)
+				var own: bool = k != Items.STAPLE[z]
+				ok(Items.region_of(k) == (r if own else ""), "%s belongs to %s" % [k, r if own else "everyone"])
+				if own:
+					ok(not seen.has(k), "%s is on one menu only" % k)
+					seen[k] = true
+	ok(seen.size() == 40, "eight dishes a region (%d)" % seen.size())
+	# every station, city and outpost cooks its own region's food
+	var CityShop = load("res://src/planets/city_shop.gd")
+	var regions := {}
+	for w in range(g.S.worlds.size()):
+		var si: int = g.db.system_of(w)
+		if regions.has(si):
+			continue
+		g.S.current = w
+		var r: String = items.region()
+		regions[si] = r
+		if str(g.galaxy.sys(si).get("key", "")) == "crossroads":
+			ok(r == "traders", "Crossroads cooks the free ports' food")
+		else:
+			ok(r == g.galaxy.culture_key(si), "%s cooks its own region's food" % g.db.systems[si].name)
+		for z in Items.STAPLE:
+			var got: Array = items.stock(z).map(func(it): return str(it.key))
+			ok(got == Items.menu(z, r), "%s in %s sells %s" % [z, r, str(got)])
+		var shop = CityShop.new(g, null, "noodles", {"kind": "outpost"})
+		ok(shop.list().map(func(it): return str(it.key)) == Items.menu("noodles", r), "an outpost sells the local dishes too")
+		shop.free()
+	for r in Items.REGION_MENU:
+		ok(regions.values().has(r), "somewhere cooks %s food" % r)
+	ok(str(items.info({"kind": "food", "key": "clan_roast"}).desc).contains("Only in Rustbanner space"), "a dish's card says where it is sold")
+	ok(not str(items.info({"kind": "food", "key": "coffee"}).desc).contains("Only"), "a staple's doesn't")
+	g.S.current = was
+	# aboard a fleet you eat its food, wherever it is parked
+	var mi = preload("res://src/stations/mother_items.gd").new(g)
+	for f in mi.MESS:
+		mi.fleet = f
+		var got: Array = mi.stock(mi.MESS[f]).map(func(it): return str(it.key))
+		ok(got[0] == mi.DISH[f] and got.all(func(k): return Items.region_of(k) in ["", f]), "%s mess: %s" % [f, str(got)])
+	# meals must be cookable anywhere: no ingredient sold in one region only
+	for b in g.db.data.CRAFTING.bps:
+		for k in b.get("ing", {}):
+			if p.FOODS.has(str(k)):
+				ok(Items.region_of(str(k)) == "", "%s needs %s, sold everywhere" % [b.name, k])
 
 func test_buying():
 	_clean()

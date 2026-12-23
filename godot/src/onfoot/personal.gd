@@ -196,11 +196,44 @@ const FOODS := {
 	"burger": {"name": "Mass-driver burger", "price": 45, "stam": 60.0, "mins": 12.0, "dmg": 0.08},
 	"brew": {"name": "Slag-pit stout", "price": 30, "stam": 25.0, "mins": 10.0, "dmg": 0.12, "spd": -0.05},
 	"fizz": {"name": "Ion fizz", "price": 18, "stam": 20.0, "mins": 10.0, "spd": 0.08},
-	# local dishes: only at their culture's noodle bars
-	"orbit_tea": {"name": "Concord orbit tea", "price": 60, "stam": 45.0, "mins": 30.0, "local": true, "cut": 0.05},
-	"scrap_stew": {"name": "Rustbanner scrap stew", "price": 20, "stam": 75.0, "mins": 8.0, "local": true, "heal": 40.0},
-	"hive_jelly": {"name": "Vharr hive jelly", "price": 90, "stam": 100.0, "mins": 15.0, "local": true, "spd": 0.06},
-	"port_dumplings": {"name": "Free-port dumplings", "price": 35, "stam": 55.0, "mins": 14.0, "local": true, "dmg": 0.06},
+	# the first dish of each region (shop_items.gd REGION_MENU)
+	"orbit_tea": {"name": "Concord orbit tea", "price": 60, "stam": 45.0, "mins": 30.0, "cut": 0.05},
+	"scrap_stew": {"name": "Rustbanner scrap stew", "price": 20, "stam": 75.0, "mins": 8.0, "heal": 100.0},
+	"hive_jelly": {"name": "Vharr hive jelly", "price": 90, "stam": 100.0, "mins": 15.0, "spd": 0.06},
+	"port_dumplings": {"name": "Free-port dumplings", "price": 35, "stam": 55.0, "mins": 14.0, "dmg": 0.06},
+	# sold in one region only (shop_items.gd REGION_MENU, models food_regions.py).
+	# Concord: effects that last
+	"star_cake": {"name": "Glazed star cake", "price": 55, "stam": 35.0, "mins": 26.0, "spd": 0.04},
+	"clear_broth": {"name": "Clear broth", "price": 45, "stam": 40.0, "mins": 28.0, "cut": 0.03},
+	"rice_box": {"name": "Garden rice box", "price": 60, "stam": 70.0, "mins": 24.0, "cut": 0.03},
+	"reef_fish": {"name": "Seared reef fish", "price": 70, "stam": 60.0, "mins": 24.0, "dmg": 0.05},
+	"herb_cutlet": {"name": "Herb cutlet", "price": 75, "stam": 65.0, "mins": 22.0, "dmg": 0.06},
+	"senate_spritz": {"name": "Senate spritz", "price": 45, "stam": 20.0, "mins": 22.0, "spd": 0.06},
+	"white_vermouth": {"name": "White vermouth", "price": 50, "stam": 15.0, "mins": 25.0, "cut": 0.04},
+	# Rustbanner: cheap, filling, mends injuries
+	"boiler_tea": {"name": "Boiler tea", "price": 10, "stam": 25.0, "mins": 10.0, "heal": 70.0},
+	"slab_bread": {"name": "Slab bread", "price": 12, "stam": 45.0, "mins": 10.0, "heal": 80.0},
+	"bolt_dumplings": {"name": "Bolt dumplings", "price": 20, "stam": 60.0, "mins": 9.0, "heal": 90.0},
+	"furnace_sausage": {"name": "Furnace sausage", "price": 25, "stam": 70.0, "mins": 9.0, "heal": 90.0, "dmg": 0.05},
+	"clan_roast": {"name": "Clan roast", "price": 35, "stam": 85.0, "mins": 10.0, "heal": 100.0, "dmg": 0.06},
+	"coolant_shot": {"name": "Coolant shot", "price": 12, "stam": 15.0, "mins": 8.0, "spd": 0.12, "cut": -0.05},
+	"banner_ale": {"name": "Banner ale", "price": 15, "stam": 30.0, "mins": 9.0, "dmg": 0.08, "spd": -0.04},
+	# Vharr: stamina and speed
+	"resin_nectar": {"name": "Resin nectar", "price": 45, "stam": 60.0, "mins": 14.0, "spd": 0.05},
+	"spore_puffs": {"name": "Spore puffs", "price": 40, "stam": 70.0, "mins": 12.0, "spd": 0.04},
+	"tendril_soup": {"name": "Tendril soup", "price": 65, "stam": 90.0, "mins": 14.0, "spd": 0.04},
+	"charred_carapace": {"name": "Charred carapace", "price": 80, "stam": 95.0, "mins": 13.0, "cut": 0.03},
+	"amber_grubs": {"name": "Amber grubs", "price": 55, "stam": 80.0, "mins": 12.0, "spd": 0.06},
+	"glow_sap": {"name": "Glow sap", "price": 50, "stam": 45.0, "mins": 10.0, "spd": 0.12},
+	"brood_bitters": {"name": "Brood bitters", "price": 50, "stam": 40.0, "mins": 10.0, "spd": 0.08, "dmg": 0.04},
+	# free ports: harder hits
+	"gilded_mocha": {"name": "Gilded mocha", "price": 45, "stam": 25.0, "mins": 15.0, "dmg": 0.05},
+	"honey_twist": {"name": "Honey twist", "price": 35, "stam": 35.0, "mins": 14.0, "dmg": 0.04},
+	"saffron_noodles": {"name": "Saffron noodles", "price": 45, "stam": 60.0, "mins": 13.0, "dmg": 0.07},
+	"lantern_crab": {"name": "Lantern crab", "price": 65, "stam": 70.0, "mins": 12.0, "dmg": 0.1},
+	"spiced_kebab": {"name": "Spiced kebab", "price": 45, "stam": 60.0, "mins": 12.0, "dmg": 0.09},
+	"gamblers_fizz": {"name": "Gambler's fizz", "price": 40, "stam": 15.0, "mins": 8.0, "dmg": 0.12, "cut": -0.05},
+	"gold_rum": {"name": "Gold rum", "price": 50, "stam": 25.0, "mins": 10.0, "dmg": 0.12, "spd": -0.04},
 	# the Oruun kitchen (oruun_quarter.gd): long, gentle meals
 	"chime_bowl": {"name": "Chime-fruit bowl", "price": 45, "stam": 60.0, "mins": 25.0, "local": true, "spd": 0.05, "cut": 0.02},
 	"lownote_broth": {"name": "Low-note broth", "price": 55, "stam": 85.0, "mins": 25.0, "local": true, "cut": 0.05},
@@ -653,6 +686,8 @@ static func food_text(f: Dictionary) -> String:
 		parts.append("%+d%% speed" % int(round(float(f.spd) * 100.0)))
 	if float(f.get("cut", 0.0)) != 0.0:
 		parts.append("%d%% %s damage taken" % [absi(int(round(float(f.cut) * 100.0))), "less" if float(f.cut) > 0.0 else "more"])
+	if float(f.get("heal", 0.0)) > float(f.get("stam", 0.0)):
+		parts.append("mends injuries")
 	return ", ".join(parts)
 
 ## Eat a dish now: its buff for its minutes (a scene on foot refills your
