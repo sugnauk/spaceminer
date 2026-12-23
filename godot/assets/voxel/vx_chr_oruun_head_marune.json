@@ -1,0 +1,15 @@
+{
+ "name": "vx_chr_oruun_head_marune",
+ "voxel": 1.5,
+ "w": 46,
+ "h": 28,
+ "pad": 1,
+ "depth": 30,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "facing": "+x",
+ "fine": 0.25,
+ "true_shade": true,
+ "base": 52
+}

@@ -6,6 +6,7 @@ extends CanvasLayer
 ##   g.comms.say("Halvard Teague", "RED ANVIL", "Boarders?", col, true)
 ## `foe`: the other side is on your channel, so the card is broken up by static.
 
+const Cast := preload("res://src/onfoot/cast.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 const CPS := 38.0              # letters a second
 const HOLD := 2.4              # and how long a finished line stays
@@ -92,6 +93,7 @@ class Card extends Control:
 		hub = h
 		visible = false
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		set_anchors_preset(Control.PRESET_FULL_RECT)
 
 	func _bust(c: Vector2, tear: float, ink: Color, col: Color, k: float, t: float):
@@ -135,7 +137,15 @@ class Card extends Control:
 			hub.face.scale = Vector2(sc, sc)
 			hub.face.modulate.a = k
 		var ink := Color(col.lightened(0.35), 0.9 * k)
-		if hub.face == null:
+		var pic := Cast.portrait(Cast.key_of(str(l.who)))
+		if pic != null and hub.face == null:
+			var ps := pic.get_size()              # the middle of their picture fills the scope
+			var cut := ps.y * 68.0 / (H - 20.0)
+			for i in range(6 if tear != 0.0 else 1):      # static slides it about in strips
+				var n := 6.0 if tear != 0.0 else 1.0
+				var off := tear * (1.0 if i % 2 == 0 else -0.6)
+				draw_texture_rect_region(pic, Rect2(14 + off, 10 + (H - 20) * i / n, 68, (H - 20) / n), Rect2((ps.x - cut) * 0.5, ps.y * i / n, cut, ps.y / n), Color(Color.WHITE.lerp(col.lightened(0.4), 0.3 if bool(l.foe) else 0.0), k))
+		elif hub.face == null:
 			_bust(c, tear, ink, col, k, t)
 		for y in range(10, int(H) - 10, 4):
 			draw_line(Vector2(14, y), Vector2(82, y), Color(0, 0, 0, 0.28 * k), 1.0)

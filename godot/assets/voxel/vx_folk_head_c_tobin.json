@@ -1,0 +1,15 @@
+{
+ "name": "vx_folk_head_c_tobin",
+ "voxel": 1.5,
+ "w": 34,
+ "h": 34,
+ "pad": 1,
+ "depth": 39,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "facing": "+x",
+ "fine": 0.25,
+ "true_shade": true,
+ "base": 50
+}

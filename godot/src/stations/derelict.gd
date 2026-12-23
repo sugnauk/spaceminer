@@ -39,6 +39,7 @@ extends Node2D
 ## the captain down and they surrender: an outlaw can be taken prisoner (E)
 ## for the bounty. Leaving hands what you took back to boarding.on_leave().
 
+const Cast := preload("res://src/onfoot/cast.gd")
 const Voxel := preload("res://src/art/voxel.gd")
 const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
 const Vary := preload("res://src/art/vx_vary.gd")
@@ -3997,6 +3998,8 @@ func draw_enemy(v, e: Dictionary):
 		var bob := sin(t * 5.0 + float(e.room)) * 1.5
 		v.put("vx_foot_drone", e.p, e.face, 1.0, tn, z + DRONE_Z + bob, e.p.y + 0.15)
 		v.add_light(e.p, z + DRONE_Z - 2.0, 30.0, Color(1.0, 0.3, 0.2), 0.6)
+		return
+	if Cast.fight(v, e, z):              # someone out of the stories, as they always look
 		return
 	if acts.gave_up(v, e, tn, z):
 		return

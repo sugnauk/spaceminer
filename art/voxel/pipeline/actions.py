@@ -159,8 +159,9 @@ def _half(m):
     out = np.where(full, q.max(-1), 0)
     big = np.zeros((F.SX, F.SY, F.SZ), np.uint8)
     ox, oy = (F.SX - out.shape[0]) // 2, (F.SY - out.shape[1]) // 2
-    k = min(F.SZ, out.shape[2])
-    big[ox:ox + out.shape[0], oy:oy + out.shape[1], :k] = out[:, :, :k]
+    z0 = int(m.extra.get("base", 0)) // 2                            # a cropped layer starts higher up
+    k = min(F.SZ - z0, out.shape[2])
+    big[ox:ox + out.shape[0], oy:oy + out.shape[1], z0:z0 + k] = out[:, :, :k]
     return big
 
 
