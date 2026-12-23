@@ -143,7 +143,7 @@ func step_relic(wi: int, dt: float, ship_pos: Vector2):
 			nv.frag["concord"] = int(nv.frag.get("concord", 0)) + 2
 			g.combat.check_fragments("concord")
 		g.factions.change("concord", 3.0, "Recovered a relic")
-		g.combat.alert("Concord relic recovered at %s: +%s CR and Concord fragments" % [g.db.planets[wi].name, g.fmt(2000.0 + 500.0 * wi)], Color("#7fd6ff"), false)
+		g.combat.alert("Relic recovered at %s: +%s CR and Concord fragments" % [g.db.planets[wi].name, g.fmt(2000.0 + 500.0 * wi)], Color("#7fd6ff"), false)
 
 # ---------------------------------------------------------------- tick
 
@@ -174,4 +174,4 @@ func draw(d, wi: int):
 	ci.draw_arc(p, RELIC_RANGE, 0.0, TAU, 48, Color(col, 0.18 + 0.1 * pulse), 1.5)
 	if float(r.prog) > 0.0 and not solid:
 		ci.draw_arc(p, 40.0, -PI / 2.0, -PI / 2.0 + TAU * float(r.prog), 32, col, 4.0)
-	d.label(p + Vector2(0, -132 if solid else -50), "CONCORD RELIC SITE" + ("  %d%%" % int(float(r.prog) * 100.0) if float(r.prog) > 0.0 else ""), col, 8)
+	d.label(p + Vector2(0, -132 if solid else -50), "RELIC SITE" + ("  %d%%" % int(float(r.prog) * 100.0) if float(r.prog) > 0.0 else ""), col, 8)

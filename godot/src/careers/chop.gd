@@ -2,7 +2,7 @@ extends RefCounted
 ## The Shears' tug and the yard at Splitrock (galaxy/dens.gd "split"). Reached
 ## as g.chop. The only buyers of a whole ship: cripple one, stay near it and
 ## call the tug (E). It hooks the hull and tows it to the cutting floor, and
-## you settle up at Ada Cutler's table (stations/lair_desk.gd): sell it whole,
+## you settle up at Greta Cutler's table (stations/lair_desk.gd): sell it whole,
 ## or have it cut and take the parts for crafting.
 ##
 ##  * What they take: lock() says why not. Nothing with a price on its captain,

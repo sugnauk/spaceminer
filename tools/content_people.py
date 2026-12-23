@@ -18,6 +18,7 @@ Each person:
           there
   title   their post, kept when a successor takes the seat
   line    who they are, in one line
+  hello   what they say over the radio the first time you dock at their home
   seat    leaders of independent places only: true when the seat can fall.
           If an outside faction takes control of their home, they go into
           exile and come back when it is free again.
@@ -50,11 +51,13 @@ PEOPLE = {
                    line="Was Warmaster until he asked the clans for a war with the Concord. They struck his banner; he took the Red Anvil and forty hulls and left."),
     # --- the Vharr Swarm
     "voice": dict(name="The Thousandth Voice", role="leader", side="vharr", home="vharr_hive", title="Voice of the Hive",
-                  line="What the Swarm calls its mind. Heard only in intercepts, and never twice the same."),
+                  line="A thousand makers in one vat, speaking as one. It designs everything the Swarm hatches. Heard only in intercepts, and never twice the same."),
     "sketh": dict(name="Brood-Marshal Sketh", role="admiral", side="vharr", home="broodfall", title="Brood-Marshal",
-                  line="Sends the swarms to strip belts and break lines. Losses do not seem to trouble it."),
+                  line="Bred to think alone, far from the Hive, so that it could command. It has been wondering about things ever since."),
     "ilith": dict(name="Envoy Ilith-of-the-Gate", role="leader", side="vharr", home="vharr_gate", title="Envoy at the Gate",
-                  line="The one Vharr who trades with outsiders, at Vharr Gate only, in long careful silences."),
+                  line="The one Vharr who trades with outsiders, at Vharr Gate only, in long careful silences.",
+                  hello=["You smell of outside. It is not an insult. It is how we know you are not one of ours.",
+                         "You will ask what we want. They all ask. We made six billion mouths, trader. What would you want?"]),
     # --- independent seats
     "breck": dict(name="Chair Ottoline Breck", role="boss", side="charter", home="free_port", title="Chair of the Charter Board", seat=True,
                   line="The merchant houses' chair. Keeps the free port free by keeping everyone in debt to it."),
@@ -73,7 +76,7 @@ PEOPLE = {
                         line="Nobody at Gallows Rock admits to having seen the Lamplighter. Everyone pays."),
     "slake": dict(name="Mother Slake", role="boss", side="cinder_hand", home="abandoned_works", title="Mother of the Cinder Hand",
                   line="Cooks for half the Clans and sells the rest, out of three dead freighters nobody will admit to having seen."),
-    "cutler": dict(name="Ada Cutler", role="boss", side="shears", home="ironwake", title="Foreman of the Shears",
+    "cutler": dict(name="Greta Cutler", role="boss", side="shears", home="ironwake", title="Foreman of the Shears",
                  line="Built ships for thirty years until the yard threw her out. Now she takes them apart, and she is faster at it."),
     # --- dealers: the smuggler contacts of task 6.5, as people
     "crowe": dict(name="Vesna Crowe", role="dealer", side="lantern", home="outlaw_port", title="Fixer", contact="crowe",
@@ -101,10 +104,11 @@ PEOPLE = {
                  line="Sells rumours at the Lantern Market. Half are true, and she knows which half."),
     "okoro": dict(name="Delphine Okoro", role="broker", side="charter", home="free_port", title="Chart Room master", broker="free_port",
                   line="Runs the Mercato Chart Room for the merchant houses. Prices by the hour."),
-    "faulk": dict(name="Tallyman Orrin Faulk", role="broker", side="rust", home="anvil", title="Tallyman", broker="anvil",
+    "faulk": dict(name="Tallyman Edric Faulk", role="broker", side="rust", home="anvil", title="Tallyman", broker="anvil",
                   line="Counts every Clan cargo through Smeltgate. Sells the count to anyone."),
     "hessil": dict(name="Hessil the Echo", role="broker", side="vharr", home="vharr_gate", title="Keeper of the echo chamber", broker="vharr_gate",
-                   line="A Vharr who repeats what the Swarm hears, for outsiders who pay in charts."),
+                   line="A Vharr who repeats what the Swarm hears, for outsiders who pay in charts.",
+                   hello=["I was grown to repeat. Nobody asked if I would also listen. Bring me charts. We are always, always lost."]),
     "talbot": dict(name="Archivist Yun Talbot", role="broker", side="frontier", home="farwatch", title="Listening archivist", broker="farwatch",
                    line="Keeps the Earshot listening archive. Buys any signal the Dish has not heard."),
     # --- rivals
