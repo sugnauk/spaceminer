@@ -1774,6 +1774,11 @@ func target_of(e: Dictionary) -> Dictionary:
 				best = {"p": o.p, "ally": null, "foe": o}
 	return best
 
+## Where one of them heads with nobody in sight: after you, unless the place
+## has something they want more (planets/field_jobs.gd).
+func quarry(_e: Dictionary) -> Vector2:
+	return player.p
+
 func step_enemy(e: Dictionary, dt: float):
 	e.hit = maxf(0.0, float(e.hit) - dt * 4.0)
 	brood.kind(e)                              # settles which husks are soldiers
@@ -1839,7 +1844,7 @@ func step_enemy(e: Dictionary, dt: float):
 	if (e.get("vip", false) or e.get("runner", false)) and pod_p != Vector2.INF:
 		flee(e, dt)
 		return
-	var tp: Vector2 = tg.p if not tg.is_empty() else player.p
+	var tp: Vector2 = tg.p if not tg.is_empty() else quarry(e)
 	var d: Vector2 = tp - e.p
 	var see := not tg.is_empty()
 	if brood.act(e, tg, sp, dt):
@@ -1921,14 +1926,14 @@ func fly(p: Vector2, step: Vector2) -> Vector2:
 ## Snipers keep their distance, paint you with a laser, then fire one
 ## heavy round. Breaking line of sight cancels the shot.
 func step_sniper(e: Dictionary, tg: Dictionary, dt: float):
-	var tp: Vector2 = tg.p if not tg.is_empty() else player.p
+	var tp: Vector2 = tg.p if not tg.is_empty() else quarry(e)
 	var d: Vector2 = tp - e.p
 	var sp: float = float(e.speed)
 	if tg.is_empty():
 		e.snipe = 0.0
 		# go looking, but carefully
 		if e.to.distance_to(e.p) < 6.0:
-			e.to = cover_spot(e) if rng.randf() < 0.5 else player.p
+			e.to = cover_spot(e) if rng.randf() < 0.5 else quarry(e)
 		chase(e, e.to, sp * 0.7, dt, false)
 		return
 	e.face = turn(float(e.face), d.angle(), dt, 6.0)

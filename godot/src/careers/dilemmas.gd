@@ -93,6 +93,10 @@ const TABLE := {
 		"keep": {"label": "Hand over the recording", "stand": 1.0, "terms": [[true, "Full pay and standing"], [false, "They won't forget it"]], "say": "I thought we knew each other."},
 		"take": {"label": "Warn them", "mult": 0.0, "sold": true, "terms": [[true, "The settlers will think the world of you"], [false, "No pay"], [false, "You break your word, and the client has less for you for a while"]],
 			"say": "I owe you. We all do. I'm already gone."}},
+	"medicine": {"types": [], "surface": ["convoy"], "not": ["husk"],
+		"ask": ["Wait, please. The white crate is medicine. There's a town at the end of this road that's been waiting a month for it. Take the rest. Leave them that one.", "I only drive it! Listen, take what you like, but that crate's fever medicine, and there's a whole town down with it."],
+		"keep": {"label": "Take everything", "terms": [[true, "Every crate goes to your hold"]], "say": "Then you can tell them why."},
+		"take": {"label": "Leave it", "terms": [[true, "The town will remember it"], [false, "One crate less for you"]], "say": "Thank you. I'll drive it there myself if I have to push."}},
 	"hush": {"types": [], "surface": ["salvage"], "not": [],
 		"ask": ["You'll have seen my logs by now. I'd rather nobody else did. Forget what's on that box and there's more in it for you."],
 		"keep": {"label": "Report the fraud", "stand": 3.0, "terms": [[true, "Full pay and good standing"]], "say": "You'll regret being clever."},
@@ -120,6 +124,8 @@ const TALK := {
 	"insurer:take": [["Sold the black box from under the owner's nose!", "To the insurers. That's cold."]],
 	"contact:keep": [["They picked somebody up at {sys} last night. There was a recording.", "Somebody always talks. And somebody always listens."]],
 	"contact:take": [["Got a warning just in time, at {sys}. Clean away.", "Whoever warned them won't have been paid for it."]],
+	"medicine:keep": [["Somebody hit a convoy and took the medicine too. All of it.", "My cousin's in that town."]],
+	"medicine:take": [["They robbed the whole convoy and left the medicine standing in the road.", "A thief with manners. I'll drink to that."]],
 	"hush:keep": [["That wreck was scuttled for the money. A salvager turned them in.", "Good. My premiums are bad enough."]],
 }
 
@@ -199,6 +205,8 @@ func speaker(k: String, m: Dictionary) -> Dictionary:
 			return {"name": _of(INSURERS, m), "role": "broker", "side": "charter", "from": "Halden Mutual"}
 		"contact":
 			return {"name": _of(CREWS, m), "role": "", "side": "frontier", "from": "Someone you know"}
+		"medicine":
+			return {"name": "The driver", "role": "", "side": "frontier"}
 		"hush":
 			return {"name": _of(OWNERS, m), "role": "leader", "side": "charter", "from": "Your client"}
 	return {"name": "One of them", "role": "", "side": "frontier"}
@@ -330,6 +338,8 @@ func after(m: Dictionary):
 			_settlers(m, "sent proof of the poisoning")
 		"contact:take":
 			_settlers(m, "warned one of their own")
+		"medicine:take":
+			_settlers(m, "left a town its medicine")
 		"client:take":
 			var r := RandomNumberGenerator.new()
 			r.seed = hash("found:%d" % int(m.seed))
