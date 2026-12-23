@@ -101,7 +101,7 @@ func test_advert_city():
 	var n := {}
 	for a in m.ads:
 		n[a.kind] = int(n.get(a.kind, 0)) + 1
-	ok(int(n.get("news", 0)) == 2 and int(n.get("tag", 0)) > 20 and int(n.get("poster", 0)) > 20 and int(n.get("banner", 0)) + int(n.get("wall", 0)) >= 40, "a city is covered in it %s" % str(n))
+	ok(int(n.get("news", 0)) == 2 and int(n.get("tag", 0)) > 20 and int(n.get("poster", 0)) > 15 and int(n.get("art", 0)) + int(n.get("board", 0)) >= 40, "a city is covered in it %s" % str(n))
 	var wrong := 0
 	var avoid: Array = load("res://src/planets/city_gen.gd").keep_clear(m)
 	for a in m.ads:
@@ -137,7 +137,7 @@ func test_advert_station():
 	g.S.current = wi
 	var room = _dock(ex.SCENE, {"wi": wi, "label": "X", "region": ex.FStyle.station_key(g, si)})
 	var n := _count(room)
-	ok(int(n.get("tv", 0)) + int(n.get("news", 0)) >= 2 and int(n.get("wall", 0)) + int(n.get("banner", 0)) + int(n.get("poster", 0)) >= 6, "a station has news and adverts %s" % str(n))
+	ok(int(n.get("tv", 0)) + int(n.get("news", 0)) >= 2 and int(n.get("art", 0)) >= 6, "a station has news and adverts %s" % str(n))
 	var o: Dictionary = g.mothers.dock_opts("ship:vharr")
 	o["wi"] = int(g.mothers.by_id("ship:vharr").wi)
 	g.S.current = o.wi
@@ -145,7 +145,9 @@ func test_advert_station():
 	var sold := 0
 	for f in room.props:
 		for pr in f:
-			if Adverts.is_ad(str(pr[0])) and (Adverts.slots[pr[0]].list as Array).any(func(s): return s.t in ["ship", "food", "gun", "shop"]):
+			if not Adverts.is_ad(str(pr[0])):
+				continue
+			if ["ship", "food", "gun", "shop"].has(str(pr[0]).get_slice("#", 2).get_slice("_", 0)) if Adverts.frame_of(pr[0]) == "art" else (Adverts.slots[pr[0]].list as Array).any(func(s): return s.t in ["ship", "food", "gun", "shop"]):
 				sold += 1
 	ok(not _count(room).is_empty() and sold == 0, "nobody sells anything on a fleet's walls %s" % str(_count(room)))
 	ex._unmount()

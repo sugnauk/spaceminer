@@ -115,12 +115,9 @@ func build():
 		furnish(f)
 	shop_signs = ShopSigns.new(self)
 	shop_signs.build()
-<<<<<<< HEAD
-	HallAdverts.new(self).build()
-=======
 	ads = StationAds.new(self)
 	ads.build()
->>>>>>> origin/claude/project-thread-x7khgv
+	HallAdverts.new(self).build()
 	door = hangar_lift().p
 	_sort_cells()
 

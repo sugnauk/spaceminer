@@ -69,6 +69,9 @@ func _process(_dt: float) -> bool:
 	if g.loading != null and is_instance_valid(g.loading):
 		return false
 	frame += 1
+	Engine.time_scale = 10.0 if g.scenes.mode == "landing" else 1.0      # nobody wants to watch the way down here
+	if g.scenes.mode == "landing" and is_instance_valid(g.scenes.mode_node):
+		g.scenes.mode_node.visible = false
 	if frame == 3:
 		g.visible = false
 	if frame == 20:
@@ -82,7 +85,7 @@ func _process(_dt: float) -> bool:
 	if g.entrances.on():
 		g.entrances.stop()             # a city's first sight would hold the camera
 	if at < 0:
-		root.size = Vector2i(1600, 900)
+		root.size = Vector2i(1600, 900) if not OS.has_environment("TOUR_SMALL") else Vector2i(1100, 620)
 		zoom0 = float(room.zoom if surface() else room.ZOOM)
 		if stops.has("all"):
 			stops = []
@@ -129,7 +132,7 @@ func spot(room, s: String) -> Array:
 		var want := int(s.get_slice("_", 2))
 		for f in range(1 if surface() else room.FLOORS.size()):
 			for pr in room.props if surface() else room.props[f]:
-				if str(pr[0]).begins_with("vx_ad#" + s.get_slice("_", 1) + "#"):
+				if str(pr[0]).contains("#" + s.get_slice("_", 1)):
 					if want == 0:
 						return [f, Rect2(pr[1] + Vector2(0, 40), Vector2.ZERO)]
 					want -= 1

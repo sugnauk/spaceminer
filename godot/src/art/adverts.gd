@@ -9,10 +9,14 @@ extends RefCounted
 ## slot() files what one frame shows and gives back a model name ("vx_ad#...")
 ## that goes anywhere a model name does. voxel.gd sprite() knows it as the
 ## empty frame; put() asks now() for what is on it at this moment.
+## art() names a painted banner the same way (ships, guns, dishes, shops and
+## campaigns have one each); the voxel sheets are for what changes: prices,
+## notices, wanted bills, the news.
 ## Where they hang: planets/city_adverts.gd and stations/hall_adverts.gd.
 ## The words: ad_copy.gd.
 
 const Copy := preload("res://src/art/ad_copy.gd")
+const Banners := preload("res://src/art/banners.gd")
 const Sheet := "res://assets/ui/adverts"
 const PRE := "vx_ad#"
 const NAMES := ["black", "night", "coal", "grey", "silver", "white", "cream", "sand", "brown", "bark", "maroon", "red", "coral", "rust", "orange", "yellow",
@@ -26,6 +30,7 @@ const KEEP := 48                 # pictures a layer keeps
 const BUDGET := 2                # new ones painted a frame
 const CRAWL := 34.0              # the ticker's speed, cells a second
 const NEWS := ["news", "tv"]
+const SPILL := 7                 # of a layer's lights, how many may be adverts
 
 static var g = null
 static var ink := {}             # colour name -> number
@@ -47,6 +52,56 @@ static func slot(frame: String, list: Array = [], off := 0.0) -> String:
 	slots[nm] = {"frame": frame, "list": list, "off": off, "last": null}
 	return nm
 
+## A painted banner (art/banners.gd, tools/posters_ads.py) `wide` across, as a
+## model name: it hangs with its foot bar at the lift it is put at.
+static func art(poster: String, wide: float) -> String:
+	return "%sart#%s#%d" % [PRE, poster, roundi(wide)]
+
+## Paint of the same kind lying on the ground.
+static func floor_art(pic: String, wide: float) -> String:
+	return "%sfloor#%s#%d" % [PRE, pic, roundi(wide)]
+
+## The thing itself as a hologram, a live model turning in the air over its
+## lamp: `size` across, its middle `up` above where it is put.
+static func show(what: String, size: float, up: float, col: Color) -> String:
+	return "%sshow#%s#%d#%d#%s" % [PRE, what, roundi(size), roundi(up), col.to_html(false)]
+
+## The model of a banner's goods, "" for one with none that looks right.
+static func model_of(poster: String) -> String:
+	var k := poster.get_slice("_", 0)
+	var key := poster.trim_prefix(k + "_")
+	return "vx_ship_" + key if k == "ship" else ("vx_int_food_" + key if k == "food" else "")
+
+## Draw one of these three at pos (voxel.gd put()).
+static func hang(v, s: Dictionary, pos: Vector2, lift: float, order):
+	if s.hang == "show":
+		_show(v, s, pos, lift, float(order) if order != null else pos.y)
+		return
+	if s.has("flat"):
+		Banners.lay(v, s.hang, pos, lift, s.wide, float(order) if order != null else pos.y)
+		return
+	Banners.hang(v, s.hang, pos, lift, s.wide, order)
+	if s.wide > 40.0 and v.lights.size() < SPILL:
+		var c := Banners.tube(s.hang)
+		if c != Color.BLACK:                  # its neon on the ground before it
+			v.add_light(pos + Vector2(0, 22), minf(lift, 60.0) + 16.0, s.wide * 1.7, c, 0.75)
+
+static func _show(v, s: Dictionary, pos: Vector2, lift: float, order: float):
+	var what: Dictionary = v.sprite(s.model) if v.sprite(s.model) != null else {}
+	if what.is_empty():
+		return
+	var t := clock()
+	var d: Vector2 = v.dims(what) * v.VOXEL
+	var k: float = s.wide / maxf(d.x, d.y)
+	var up: float = lift + s.up + sin(t * 0.9 + pos.x) * 3.0
+	var hz := pos.x * 0.13
+	var melt := 0.0 if still() or fmod(t + hz, 11.0) > 0.35 else 0.35          # it breaks up now and then
+	var tone: Color = v.energy(s.col, 0.0, melt)
+	v.put(s.model, pos, t * 0.5 + hz, k, tone, up, order + 1.0)
+	v.put("vx_ch_holo_base", pos, 0.0, clampf(s.wide / 90.0, 0.7, 2.0), Color(0, 0, 0, 1), lift, order)
+	if v.lights.size() < SPILL + 2:
+		v.add_light(pos + Vector2(0, 10), up, s.wide * 1.6, s.col, 1.1)
+
 static func is_ad(nm: String) -> bool:
 	return nm.begins_with(PRE)
 
@@ -59,6 +114,15 @@ static func size_of(frame: String) -> Vector2i:
 
 ## The empty frame, as voxel.gd keeps a sprite. "ad" sends put() to now().
 static func model(v, nm: String):
+	if frame_of(nm) == "show":
+		var size := float(nm.get_slice("#", 3))
+		return {"name": nm, "w": size / v.VOXEL, "h": size / v.VOXEL, "depth": 40, "clear": true, "hang": "show", "model": nm.get_slice("#", 2), "wide": size, "up": float(nm.get_slice("#", 4)), "col": Color(nm.get_slice("#", 5)), "tex": null}
+	if frame_of(nm) == "floor":
+		return {"name": nm, "w": float(nm.get_slice("#", 3)) / v.VOXEL, "h": 40, "depth": 1, "clear": true, "hang": nm.get_slice("#", 2), "flat": true, "wide": float(nm.get_slice("#", 3)), "tex": null}
+	if frame_of(nm) == "art":
+		var wide := float(nm.get_slice("#", 3))
+		var pic := nm.get_slice("#", 2)
+		return {"name": nm, "w": wide / v.VOXEL, "h": 4, "depth": Banners.height(pic, wide) / v.VOXEL, "clear": true, "hang": pic, "wide": wide, "tex": null}
 	var s = v.sprite("vx_ad_" + frame_of(nm))
 	if s == null or not slots.has(nm):
 		return s

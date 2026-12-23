@@ -571,12 +571,9 @@ func build():
 			build_shutter(z)
 	shop_signs = ShopSigns.new(self)
 	shop_signs.build()
-<<<<<<< HEAD
-	HallAdverts.new(self).build()
-=======
 	ads = StationAds.new(self)
 	ads.build()
->>>>>>> origin/claude/project-thread-x7khgv
+	HallAdverts.new(self).build()
 	for l in lifts:
 		LIFTS.append(l.p / T)
 	door = hangar_lift().p

@@ -4,7 +4,7 @@ extends RefCounted
 ## the criminal bases. An exchange.gd (and every deck_room.gd) builds one when
 ## all else stands, so it only uses what is left: bare back walls, house
 ## fronts, the odd clear spot of floor. What a sheet shows is ad_picks.gd's
-## business: real goods, the shops of this floor with the way to them, whoever
+## business: painted banners (art/banners.gd) for what is sold, real goods, the shops of this floor with the way to them, whoever
 ## rules here. Every old wall screen becomes a television with the news on.
 ##
 ## Aboard a fleet's own ship nobody sells anything on the walls: its campaigns,
@@ -14,17 +14,20 @@ const Picks := preload("res://src/art/ad_picks.gd")
 const Items := preload("res://src/stations/shop_items.gd")
 const Grid := preload("res://src/stations/deck_grid.gd")
 const T := 24.0
-const HALF := {"wall": 35.0, "banner": 19.0, "tag": 38.0, "poster": 15.0, "tv": 31.0}
+const HALF := {"wall": 35.0, "banner": 19.0, "tag": 38.0, "poster": 15.0, "tv": 31.0, "art": 31.0}
 const SCREEN := "vx_int_screen"
 const BIG := 1.5                 # a television where a wall screen was
 const FACE := 5.0                # from a back wall's middle to just before its face
 const FLOOR := -8000.0
+const WALL := 36.0               # a back wall's height
+const STOREY := 45.0             # station_deck.gd ROOF
+const APART := 300.0             # between two big banners on the houses
 const RULE := {"concord": "concord", "rust": "clans", "vharr": "swarm"}
 ## What hangs on the walls, by the kind of place: [frame, what].
 const HANG := {
-	"station": [["wall", "any"], ["poster", "paper"], ["tv", "news"], ["wall", "shop"], ["poster", "goods"], ["banner", "vote"], ["wall", "any"], ["tag", "tag"]],
-	"fleet": [["poster", "vote"], ["tv", "news"], ["poster", "notice"], ["wall", "vote"], ["banner", "vote"], ["wall", "notice"]],
-	"den": [["tag", "tag"], ["poster", "goods"], ["tag", "tag"], ["wall", "notice"], ["tag", "tag"], ["poster", "vote"], ["tv", "news"], ["wall", "any"]]}
+	"station": [["art", "any"], ["poster", "paper"], ["tv", "news"], ["wall", "shop"], ["art", "any"], ["poster", "wanted"], ["art", "vote"], ["tag", "tag"]],
+	"fleet": [["art", "vote"], ["tv", "news"], ["poster", "notice"], ["art", "vote"], ["wall", "notice"]],
+	"den": [["tag", "tag"], ["art", "goods"], ["tag", "tag"], ["wall", "notice"], ["tag", "tag"], ["art", "vote"], ["tv", "news"], ["art", "any"]]}
 
 var room
 var picks: Array = []            # one for each floor: the way to a shop is on that floor
@@ -70,6 +73,16 @@ func _shops(f: int) -> Array:
 
 func _put(f: int, frame: String, what: String, p: Vector2, z: float, order = null, k := 1.0):
 	room.props[f].append([picks[f].frame(frame, p, what), p, 0.0, room.HALL_SLOT, z, p.y if order == null else order, k])
+
+## A painted banner in the `space` (wide, high) above z: art/banners.gd.
+func _art(f: int, what: String, p: Vector2, z: float, space: Vector2):
+	var b: Dictionary = picks[f].art(p, what, space)
+	if b.is_empty():
+		return
+	z += (space.y - float(b.tall)) * 0.5
+	room.props[f].append([b.name, p, 0.0, room.HALL_SLOT, z + float(b.low), p.y, 1.0])
+	if b.has("plate"):
+		room.props[f].append([b.plate, p, 0.0, room.HALL_SLOT, z, p.y, 1.0])
 
 func _screens(f: int):
 	for i in range(room.props[f].size()):
@@ -124,6 +137,14 @@ func _along(f: int, x0: float, x1: float, y: float, z: float, gap: float):
 		var n := 2 if q[0] == "poster" and free > h * 4.0 else 1
 		for i in range(n):
 			var p := Vector2(x + h * (i * 2 + 1), y)
+			if q[0] == "tag":
+				var b: Dictionary = picks[f].graf(Vector2(h * 2.0, WALL - 1.0))
+				if not b.is_empty():
+					room.props[f].append([b.name, p, 0.0, room.HALL_SLOT, z, p.y, 1.0])
+				continue
+			if q[0] == "art":
+				_art(f, q[1], p, z + 1.0, Vector2(h * 2.0 - 3.0, WALL - 3.0))
+				continue
 			_put(f, q[0], q[1], p, z + (1.0 if q[0] in ["tag", "wall"] else 2.0))
 			if q[0] in ["tv", "wall"] and kind != "den":
 				room.lamps[f].append(p + Vector2(0, 20))
@@ -144,10 +165,20 @@ func _walls(f: int):
 		if n >= 2:
 			var a: Vector2 = room.at(f, c.x, c.y)
 			_along(f, a.x + 4.0, a.x + n * T - 4.0, a.y + FACE - 4.5, float(runs[c]), 70.0 if kind != "den" else 90.0)
-	if f == 0 and room.get("fronts") != null:
-		for h in room.fronts:            # [foot, width]
-			if rng.randf() < 0.9:
-				_along(0, h[0].x + 6.0, h[0].x + float(h[1]) - 6.0, h[0].y + 5.0, room.WALK_Z + (4.0 if rng.randf() < 0.5 else 40.0), 90.0)
+	if f != 0 or room.get("house_fronts") == null:
+		return
+	var big: Array = room.ads.fronts() if room.ads != null else []
+	var hung: Array = room.ads.hung.map(func(b): return b.p) if room.ads != null else []
+	for h in room.house_fronts:          # {p: its foot's middle, up: storeys, wide}
+		if hung.any(func(q): return (q as Vector2).distance_to(h.p) < 60.0):
+			continue
+		if big.has(h) and not hung.any(func(q): return (q as Vector2).distance_to(h.p) < APART):
+			hung.append(h.p)
+			var tall := minf(float(h.up) * STOREY - 12.0, 150.0)
+			_art(0, "vote" if hung.size() % 5 == 2 else ("shop" if hung.size() % 3 == 0 else "any"), h.p + Vector2(0, 4), room.WALK_Z + float(h.up) * STOREY - 5.0 - tall, Vector2(minf(float(h.wide) - 8.0, 150.0), tall))
+			room.lamps[0].append(h.p + Vector2(0, 26))
+		elif rng.randf() < 0.8:
+			_along(0, h.p.x - float(h.wide) * 0.5 + 6.0, h.p.x + float(h.wide) * 0.5 - 6.0, h.p.y + 5.0, room.WALK_Z + 4.0, 90.0)
 
 ## News walls, and easels with bills on them where there is room to walk round.
 func _floors(f: int):

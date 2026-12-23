@@ -11,6 +11,13 @@ const Adverts := preload("res://src/art/adverts.gd")
 const Items := preload("res://src/stations/shop_items.gd")
 const Bosses := preload("res://src/onfoot/bosses.gd")
 const ShopSigns := preload("res://src/stations/shop_signs.gd")
+const Banners := preload("res://src/art/banners.gd")
+const DISHES := ["noodles", "burger", "coffee", "skewers", "ribs", "fizz", "brew", "hotpot", "star_cake", "gold_rum", "banner_ale", "lantern_crab"]
+## Hulls with a banner of their own, by maker.
+const HULLS := {"Optimus": ["dreadminer", "prospector", "worldbreaker"], "WarTech": ["kestrel", "warhammer", "culverin", "hound"], "Helix": ["nomad", "albatross", "sparrow"],
+	"Atlas": ["packhorse", "leviathan", "teamster"], "Corvane": ["monarch", "palatine"], "Umbra": ["nightjar", "strix"], "Tidewright": ["trawler"], "Halcyon": ["aurelia", "mistral"]}
+const HOUSE_GUN := {"kessler": "revolver", "atlas": "rampart", "rust": "cinderjaw", "vharr": "maw", "gilded": "sixkings", "umbra": "nightfall", "wartech": "lmg", "optimus": "piledriver", "helix": "prism", "corvane": "verdict"}
+const VOTE_LIKE := {"colony": ["concord_4", "free_port_0"]}      # who borrows whose campaign
 const METRE := 16.0              # world units
 const CLOSE := 170.0             # a shop this near needs no advert
 const RULERS := {"none": "free_port", "independent": "free_port"}
@@ -25,6 +32,8 @@ var votes: Array = []
 var notices: Array = []
 var bills: Array = []            # wanted
 var shops: Array = []            # {zone, name, p}
+var arts: Array = []             # painted banners of what is sold (tools/posters_ads.py)
+var vote_arts: Array = []        # and of who wants your vote
 var _turn := {}
 
 ## o: city, outpost, den: what kind of place; fac: the fleet whose ship it is;
@@ -79,7 +88,30 @@ func _goods():
 			if not l.is_empty():
 				goods.append(l.pop_back())
 
+	_painted()
+
+## The banners for a place: its own makers' ships twice as often as the rest,
+## the gun shop's house, and dishes that are on the menu here.
+func _painted():
+	var own: Array = []
+	var rest: Array = []
+	var here: Array = goods.filter(func(o): return o.t == "ship").map(func(o): return o.maker)
+	for mk in HULLS:
+		for k in HULLS[mk]:
+			(own if here.has(mk) else rest).append("ship_" + str(k))
+	var eat: Array = []
+	for z in Items.STAPLE:
+		for k in Items.menu(z, items.region()):
+			if DISHES.has(k):
+				eat.append("food_" + str(k))
+	own.append("gun_" + str(HOUSE_GUN.get(items.house(), "revolver")))
+	arts = _some((own + eat + _some(rest, 6)).filter(func(n): return Banners.picture(n) != null), 99)
+
 func _politics():
+	for n in VOTE_LIKE.get(rule, range((Copy.CAMPAIGNS[rule] as Array).size()).map(func(i): return "%s_%d" % [rule, i])):
+		var c: Dictionary = Copy.CAMPAIGNS[str(n).rsplit("_", true, 1)[0]][int(str(n).rsplit("_", true, 1)[1])]
+		if str(g.people.rec(c.who).get("status", "active")) == "active" and Banners.picture("vote_" + str(n)) != null:
+			vote_arts.append("vote_" + str(n))
 	for c in Copy.CAMPAIGNS[rule]:
 		if str(g.people.rec(c.who).get("status", "active")) != "active":
 			continue
@@ -155,12 +187,56 @@ func frame(kind: String, p: Vector2, what := "any") -> String:
 		l = _next("notice", notices, 1)
 	return Adverts.slot(kind, l, float(rng.randi() % 5) * 2.0)
 
+## A painted banner for a stretch of wall `room` wide and high, as [the model
+## name, its height] or []. Of the next few in turn it takes the one whose
+## shape fills the wall best. what: as frame(). plate: a shop's banner gets the
+## plate that points the way hung under it, as [name, wide].
+func art(p: Vector2, what: String, room: Vector2) -> Dictionary:
+	var pool: Array = vote_arts if what == "vote" or arts.is_empty() else arts
+	var l := _next("art " + ("vote" if pool == vote_arts else ""), pool, 4)
+	if l.is_empty():
+		return {}
+	if what != "vote" and rng.randf() < (0.9 if what == "shop" else 0.3) and room.y > 50.0:
+		var near: Array = shops.filter(func(s): return Banners.picture("shop_" + str(s.zone)) != null and (s.p as Vector2).distance_to(p) > CLOSE and (s.p as Vector2).distance_to(p) < 2600.0)
+		if not near.is_empty():
+			near.sort_custom(func(a, b): return (a.p as Vector2).distance_squared_to(p) < (b.p as Vector2).distance_squared_to(p))
+			var s: Dictionary = _next("shop art", near.slice(0, 6), 1)[0]
+			var nm := "shop_" + str(s.zone)
+			var w := minf(room.x, (room.y - 12.0) / (Banners.height(nm, 1.0) + 0.2))
+			var way := posmod(roundi(((s.p as Vector2) - p).angle() / (PI / 4.0)), 8)
+			var low := Banners.height("way_%d" % way, w * 0.8) + 1.5
+			return {"name": Adverts.art(nm, w), "wide": w, "tall": Banners.height(nm, w) + low, "low": low, "plate": Adverts.art("way_%d" % way, w * 0.8)}
+	var best := {}
+	for n in l:
+		var one := Banners.height(n, 1.0)
+		var w := minf(room.x, room.y / one)
+		if best.is_empty() or w * w * one > float(best.wide) * float(best.tall) * 1.25:
+			best = {"name": Adverts.art(n, w), "wide": w, "tall": w * one, "low": 0.0, "n": n}
+	return best
+
 func _shuffled(what: String, pool: Array) -> Array:
 	if not _turn.has(what + "!"):
 		_turn[what + "!"] = _some(pool, pool.size())
 	return _turn[what + "!"]
 
-## Graffiti of the kind this place attracts.
+## Painted graffiti (tools/graffiti.py) that fits a wall `room`: {name, wide,
+## tall}. on: "art" for a wall, "floor" for the ground.
+func graf(room: Vector2, on := "art") -> Dictionary:
+	var who := str({"clans": "rust", "syndicate": "outlaw", "concord": "concord"}.get(rule, "any"))
+	if rng.randf() < 0.6 and rule != "syndicate":
+		who = "any"
+	var l: Array = []
+	while Banners.picture("graf_%s_%d" % [who, l.size()]) != null:
+		l.append("graf_%s_%d" % [who, l.size()])
+	var best := {}
+	for n in _next("graf " + who, _shuffled("graf " + who, l), 3):
+		var one := Banners.height(n, 1.0)
+		var w := minf(room.x, room.y / one)
+		if best.is_empty() or w * w * one > float(best.wide) * float(best.tall) * 1.2:
+			best = {"name": Adverts.art(n, w) if on == "art" else Adverts.floor_art(n, w), "wide": w, "tall": w * one}
+	return best
+
+## Graffiti of the kind this place attracts, in voxels.
 func tag(kind := "tag", who := "") -> String:
 	if who == "":
 		who = str({"clans": "rust", "syndicate": "outlaw", "concord": "concord"}.get(rule, "any"))

@@ -11,7 +11,9 @@ extends RefCounted
 ##    neon signs become adverts here too.
 ##
 ## Paper and paint go on bare stretches of terrace wall and on house fronts;
-## hoardings on roofs with nothing to walk on behind them. What is for sale is
+## hoardings on roofs with nothing to walk on behind them. What is for sale (and
+## who wants your vote) hangs as painted banners, kind "art" with the `room` it
+## may fill; the voxel sheets are for prices, bills and notices. All of it is
 ## always up on something, never in your way: only news walls and a few easels
 ## with bills on them stand on the paving. Names are sprayed on the ground where it is widest.
 
@@ -21,6 +23,7 @@ const Picks := preload("res://src/art/ad_picks.gd")
 const Items := preload("res://src/stations/shop_items.gd")
 const T := 24.0
 const HALF := {"wall": 35.0, "banner": 19.0, "tag": 38.0, "poster": 15.0, "tv": 31.0}      # half their widths
+const STEP := 36.0               # one level of terrace wall
 const LOW := 102.0               # height of a low row of housing (vx_cb_low_*)
 const FLOOR := -6500.0           # paint on the ground sorts under everything
 const ROOFS := 2                 # one low roof in this many carries a hoarding, where one fits
@@ -59,6 +62,14 @@ static func outpost(m: Dictionary, site: Dictionary):
 
 static func _put(m: Dictionary, kind: String, what: String, p: Vector2, z := 0.0, order = null):
 	m.ads.append({"kind": kind, "what": what, "p": p, "z": z, "order": order if order != null else p.y})
+
+## Paint on a wall, in the `room` (wide, high) above z.
+static func _tag(m: Dictionary, p: Vector2, z: float, room: Vector2):
+	m.ads.append({"kind": "tag", "what": "tag", "p": p, "z": z, "order": p.y, "room": room})
+
+## A painted banner somewhere in the `room` (wide, high) above z.
+static func _art(m: Dictionary, what: String, p: Vector2, z: float, room: Vector2):
+	m.ads.append({"kind": "art", "what": what, "p": p, "z": z, "order": p.y, "room": room})
 
 ## A news wall in the middle of the market and of the show floor (the port
 ## hall's stands where a billboard did: put()).
@@ -154,9 +165,10 @@ static func _run(m: Dictionary, rng: RandomNumberGenerator, x0: float, x1: float
 	var at := x0 + rng.randf() * 30.0
 	while at < x1 - 30.0:
 		var k := rng.randf()
-		var kind := "tag" if k < 0.42 else ("poster" if k < 0.78 else ("banner" if drop >= 2 else "wall"))
+		var kind := "tag" if k < 0.42 else ("poster" if k < 0.7 else "art")
 		var n := 1 if kind != "poster" else 1 + rng.randi() % 3
-		var w: float = HALF[kind] * 2.0 * n
+		var half: float = HALF[kind] if kind != "art" else ((30.0 if rng.randf() < 0.5 else 54.0) if drop >= 2 else 32.0)
+		var w: float = half * 2.0 * n
 		if at + w > x1:
 			at += 40.0
 			continue
@@ -165,14 +177,13 @@ static func _run(m: Dictionary, rng: RandomNumberGenerator, x0: float, x1: float
 			continue
 		var foot := Vector2(at, float(y) * T + 2.0)
 		for i in range(n):
-			var p := foot + Vector2((i * 2 + 1) * HALF[kind], 0)
+			var p := foot + Vector2((i * 2 + 1) * half, 0)
 			match kind:
-				"tag": _put(m, "tag", "tag", p, 1.0, p.y)
+				"tag": _tag(m, p, 1.0, Vector2(74, drop * STEP - 2.0))
 				"poster": _put(m, "poster", "paper", p, 1.0 + rng.randf() * 1.0, p.y)
-				"banner": _put(m, "banner", "vote" if rng.randf() < 0.5 else "goods", p + Vector2(0, 3), 1.0, p.y + 3.0)
-				_: _put(m, "wall", "any", p + Vector2(0, 2), 2.0, p.y + 2.0)
+				_: _art(m, "vote" if rng.randf() < 0.25 else "any", p + Vector2(0, 2), 1.5, Vector2(half * 2.0 - 4.0, drop * STEP - 3.0))
 		if kind == "poster" and rng.randf() < 0.3:          # and somebody has been at it with a can
-			_put(m, "tag", "tag", foot + Vector2(w * 0.5, 2.5), 0.5, foot.y + 2.5)
+			_tag(m, foot + Vector2(w * 0.5, 2.5), 0.5, Vector2(minf(w, 74.0), 34.0))
 		at += w + rng.randf_range(14.0, 70.0)
 
 ## House fronts on a street, and hoardings on roofs.
@@ -188,13 +199,11 @@ static func _houses(m: Dictionary, ar: Array, street: PackedByteArray, W: int, r
 			open = open and r.end.y < Gen.H and (street[r.end.y * W + x] == 1 or m.block[r.end.y * W + x] == 0)
 		if open:
 			var k := rng.randf()
-			if k < 0.42:
-				_put(m, "banner", "any", front + Vector2(rng.randf_range(-34, 34), 4), 26.0, front.y + 4.0)
-			elif k < 0.7:
-				_put(m, "wall", "any", front + Vector2(rng.randf_range(-20, 20), 4), 34.0, front.y + 4.0)
-			if k > 0.5 and k < 0.85:
-				_put(m, "tag", "tag", front + Vector2(rng.randf_range(-16, 16), 2), 1.0, front.y + 2.0)
-			elif k >= 0.85:
+			if k < 0.7:
+				_art(m, "vote" if k < 0.1 else ("shop" if k < 0.3 else "any"), front + Vector2(rng.randf_range(-16, 16), 4), 10.0, Vector2(minf(r.size.x * T - 34.0, 118.0), LOW - 16.0))
+			if k >= 0.7 and k < 0.88:
+				_tag(m, front + Vector2(rng.randf_range(-16, 16), 2), 1.0, Vector2(104, 72))
+			elif k >= 0.88:
 				for i in range(2):
 					_put(m, "poster", "paper", front + Vector2(-40.0 + 30.0 * i, 2), 2.0, front.y + 2.0)
 		if r.size.y == 3 and Form._clear(keep, street, W, r.position.x, r.position.y) >= 6 and rng.randi() % ROOFS == 0 and c.distance_to(last) > 12.0 * T:
@@ -202,6 +211,12 @@ static func _houses(m: Dictionary, ar: Array, street: PackedByteArray, W: int, r
 			_put(m, "board", "any", c + Vector2(0, 8), LOW, c.y + 8.0)
 
 # ----------------------------------------------------------- what they show
+
+## The banner stretched over the face of a hoarding that stands at p.
+static func _hoard(sc, picks, p: Vector2, order: float, z: float):
+	var b: Dictionary = picks.art(p, "goods", Vector2(116, 70))
+	if not b.is_empty():
+		sc.props.append([b.name, p + Vector2(0, 10), 0.0, 1.0, 0, Vector2.ZERO, order + 0.3, z + 15.0 + (70.0 - float(b.tall)) * 0.5])
 
 static func put(sc):
 	var m: Dictionary = sc.map
@@ -213,9 +228,9 @@ static func put(sc):
 	for k in m.kiosks:
 		if k.has("zone") and k.has("room") and str(k.get("kind", "")) == "sf_shop":
 			var r: Rect2 = k.room
-			var z := Items.zone_index(str(k.zone))
-			if z >= 0:
-				shops.append({"zone": str(k.zone), "name": str(Items.ZONES[z].name), "p": Vector2(r.get_center().x, r.end.y)})
+			var zi: int = Items.zone_index(str(k.zone))
+			if zi >= 0:
+				shops.append({"zone": str(k.zone), "name": str(Items.ZONES[zi].name), "p": Vector2(r.get_center().x, r.end.y)})
 	var picks := Picks.new(g, int(sc.site.get("seed", 1)) ^ int(g.S.current), {"city": true, "outpost": not town, "shops": shops})
 	for s in shops:
 		if s.zone == "guns":
@@ -228,12 +243,31 @@ static func put(sc):
 		var p: Vector2 = pr[1]
 		if nm == "vx_city_billboard":
 			boards += 1
-			to = picks.frame("news", p, "news") if boards == 2 else picks.frame("board", p)
-		elif nm.begins_with("vx_cd_sign_") and pr.size() > 7 and (int(p.x) + int(p.y)) % 5 < 4:
+			if boards != 2:
+				_hoard(sc, picks, p, float(pr[6]) if pr.size() > 6 and pr[6] != null else p.y, float(pr[7]) if pr.size() > 7 else 0.0)
+			to = picks.frame("news", p, "news") if boards == 2 else "vx_ad_board"
+		elif nm.begins_with("vx_cd_sign_") and pr.size() > 7 and (int(p.x) + int(p.y)) % 5 < 2:
 			to = picks.frame("wall" if float(pr[7]) < 20.0 or int(p.x) % 2 == 0 else "banner", p)
 		if to != "":
 			pr = pr.duplicate()
 			pr[0] = to
 			sc.props[i] = pr
 	for a in m.ads:
+		if a.kind == "board":
+			_hoard(sc, picks, a.p, a.order, a.z)
+			sc.props.append(["vx_ad_board", a.p, 0.0, 1.0, 0, Vector2.ZERO, a.order, a.z])
+			continue
+		if a.kind in ["tag", "ground"]:
+			var b: Dictionary = picks.graf(a.get("room", Vector2(110, 90)), "art" if a.kind == "tag" else "floor")
+			if not b.is_empty():
+				sc.props.append([b.name, a.p, 0.0, 1.0, 0, Vector2.ZERO, a.order, float(a.z) + (float(a.room.y) - float(b.tall)) * 0.35 if a.kind == "tag" else 0.0])
+			continue
+		if a.kind == "art":
+			var b: Dictionary = picks.art(a.p, a.what, a.room)
+			if not b.is_empty():
+				var z: float = float(a.z) + (float(a.room.y) - float(b.tall)) * 0.5 + float(b.low)
+				sc.props.append([b.name, a.p, 0.0, 1.0, 0, Vector2.ZERO, a.order, z])
+				if b.has("plate"):
+					sc.props.append([b.plate, a.p, 0.0, 1.0, 0, Vector2.ZERO, a.order, z - float(b.low)])
+			continue
 		sc.props.append([picks.frame(a.kind, a.p, a.what), a.p, 0.0, 1.0, 0, Vector2.ZERO, a.order, a.z])

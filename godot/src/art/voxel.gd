@@ -180,6 +180,11 @@ func put(name: String, pos: Vector2, angle: float, scale := 1.0, tint := Color(0
 	var s = sprite(name)
 	if s == null:
 		return
+	if s.has("hang"):
+		if rise.is_valid():
+			lift += rise.call(pos)
+		Adverts.hang(self, s, pos, lift, order)
+		return
 	if s.has("ad"):
 		s = Adverts.now(self, s)
 		if s.is_empty():

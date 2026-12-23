@@ -34,11 +34,8 @@ extends Node2D
 ## Room space: world units, +x east, +y south. Tiles are 16 voxels = 24 wu;
 ## base tile (x, y) is grid cell (x / CW, y / CH).
 
-<<<<<<< HEAD
 const Adverts := preload("res://src/art/adverts.gd")
-=======
 const BaseDecor := preload("res://src/stations/base_decor.gd")
->>>>>>> origin/claude/project-thread-x7khgv
 const Folk := preload("res://src/onfoot/folk.gd")
 const GunMods := preload("res://src/onfoot/gun_mods.gd")
 const LiftBank := preload("res://src/stations/lift_bank.gd")
