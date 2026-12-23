@@ -886,7 +886,7 @@ func _weapon_block():
 	var special: String = g.crafting.hud_text() if g.get("crafting") != null else ""
 	var mn: String = str(g.ship.E("weapon").name)
 	if g.ship.can_mine():
-		tiles.append({"icon": "mining", "col": Style.CYAN, "name": "MINING", "key": key("mine") if keys else "",
+		tiles.append({"icon": "mining", "col": Style.CYAN, "name": "DRILL" if g.ship.digs() else "MINING", "key": key("mine") if keys else "",
 			"count": "", "bar": -1.0, "hot": not free, "dim": free})
 	var sg = g.get("sguns")
 	var guns := ""

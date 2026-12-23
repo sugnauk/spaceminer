@@ -39,6 +39,7 @@ const HudKit := preload("res://src/ui/hud_kit.gd")
 const Refit := preload("res://src/core/refit.gd")
 const HullFit := preload("res://src/art/hull_fit.gd")
 const Gear := preload("res://src/art/landing_gear.gd")
+const Thrusters := preload("res://src/art/thrusters.gd")
 
 const IN_START := 16.0          # tiles beyond the door where the run in starts
 const IN_SPEED := 95.0          # wu/s toward the door
@@ -96,7 +97,6 @@ var clamp_k := 0.0              # the deck's magnets: 0 off .. 1 holding the fee
 var hover := 0.0                # hover thrusters 0..1
 var thrust := 0.0               # main engines 0..1.5
 var touched := false            # the feet are on the deck
-var puff_t := 0.0
 var wash_t := 0.0
 var back                        # Voxel layer for the hull beyond the door
 var comms
@@ -318,21 +318,6 @@ func _step_fx(dt: float):
 	if holding and stage in ["approach", "line"]:
 		want = 0.1
 	thrust = move_toward(thrust, want, dt * 1.6)
-	# attitude jets: gas leaves the side away from where you are pushing
-	puff_t -= dt
-	var dir := _stick()
-	var push := dir if dir.length() > 0.1 else (Vector2(clampf((c.x - p.x) / 20.0, -1.0, 1.0), 0.0) if auto and absf(p.x - c.x) > 4.0 else Vector2.ZERO)
-	var turning: bool = stage == "pad" and absf(angle_difference(yaw, NOSE_OUT)) > 0.06
-	if puff_t <= 0.0 and dt > 0.0 and (push.length() > 0.2 or turning) and stage in ["approach", "line", "pad", "lift"]:
-		puff_t = 0.16
-		var i := 0
-		for l in Gear.stand(room.vox, model, p, yaw, sc):
-			var out := Vector2.from_angle(float(l[1]))
-			var fore: bool = i >= 0 and (l[2] - p).dot(Vector2.from_angle(yaw)) > 0.0
-			var spin: bool = turning and (out.dot(Vector2.from_angle(yaw).orthogonal()) > 0.0) == (not fore)
-			if out.dot(-push) > 0.45 or spin:
-				room.port.vent(l[2], z + 9.0 * sc, float(l[1]), 0.75 * cs, 0.45)
-			i += 1
 	# the hover jets roll vapour out over the deck; the feet land in a ring of it
 	wash_t -= dt
 	if hover > 0.5 and wash_t <= 0.0 and dt > 0.0 and outside_k() <= 0.0:
@@ -489,6 +474,7 @@ func _put(v, order: float):
 	Gear.draw(v, model, p, yaw, sc, gear, up, 0.0, order, paint)
 	Gear.jets(v, model, p, yaw, sc, up, 0.0, order, hover, clock)
 	Gear.burn(v, model, p, yaw, sc, z, order, thrust, clock)
+	Thrusters.work(v, "bay", model, p, yaw, sc, z, order, clock, 26.0, 1.0, 0.7)
 	v.add_light(p, z + 30.0 * cs, 90.0 * cs, Color(0.6, 0.8, 1.0), 0.5)
 
 ## In the room's voxel layer: the hull once any of it is inside the door.

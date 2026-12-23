@@ -398,7 +398,7 @@ func eq_summary(slot: String, e: Dictionary) -> String:
 ## What a mining tool really does on the ship you fly (ship.sustained).
 func sustained_text(e: Dictionary) -> String:
 	if not g.ship.can_mine():
-		return " • this ship has no mining laser"
+		return " • this ship has nothing to mine with"
 	var t: Dictionary = g.ship.sustained(e)
 	var s := " • this ship: %d damage/s" % roundi(float(t.peak))
 	if float(t.hold) < float(t.peak) * 0.99:

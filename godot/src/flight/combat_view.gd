@@ -42,6 +42,7 @@ func glow(fac: String) -> Color:
 	return Color("#56d8ff") if fac == "you" else Color(g.factions.def(fac).glow)
 
 const FStyle = preload("res://src/factions/faction_style.gd")
+const Thrusters := preload("res://src/art/thrusters.gd")
 
 ## Faction-styled model for a warship ("" when the layer lacks it).
 func styled(v, s: Dictionary) -> String:
@@ -147,6 +148,9 @@ func draw_voxel(v, wi: int):
 			if str(s.state) != "idle" or fac != "you":
 				for e in v.anchor(str(m[0]), "engine", s.p, sa, float(m[1])):
 					v.add_light(e - Vector2.from_angle(sa) * 6.0, 5.0, 40.0, glow(fac), 0.8)
+		var tm := str(s.model) if s.has("model") and v.has_sprite(str(s.model)) else str(cs[0]) if not cs.is_empty() else nm
+		if tm != "" and not s.get("disabled", false):
+			Thrusters.other(v, "w%d" % int(s.id), tm, s.p, sa, float(s.get("sc", 1.0)) if s.has("model") else float(cs[1]) if not cs.is_empty() else 1.0, up, (s.p as Vector2).y, float(g.time), float(g.zoom))
 		if s.has("fx_t") and float(g.time) - float(s.fx_t) < 0.15:
 			g.vworld.faction_beam(fac, g.vworld.fit.parts.foe_muzzle(v, nm, int(s.id), s.p, sa, int(float(s.fx_t) * 7.0)) if nm != "" and cs.is_empty() else s.p, s.fx_to, clampf(sqrt(g.combat.dps(s)) * 0.25, 0.6, 3.0))
 	if g.get("battle") != null:
