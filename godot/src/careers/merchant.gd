@@ -162,7 +162,7 @@ func sell_price(si: int, k: String) -> float:
 	if not pr.consumes.has(k):
 		return 0.0
 	var om: float = g.orgs.sell_mult(si, "sell") if g.get("orgs") != null else 1.0
-	return roundf(float(GOODS[k].price) * 1.3 * float(pr.noise[k]) * g.market.factor(si, k) * event_mult(si, k) * risk_premium(si) * om * 10.0) / 10.0
+	return roundf(float(GOODS[k].price) * 1.3 * float(pr.noise[k]) * g.market.factor(si, k) * event_mult(si, k) * risk_premium(si) * om * g.runs.sell_mult(si) * 10.0) / 10.0
 
 ## What danger adds to a station's buying price (v0.47).
 func risk_premium(si: int) -> float:

@@ -4,14 +4,17 @@ extends SceneTree
 ##   godot --path godot -s res://tools/run_shot.gd -- out_dir call card board asleep charge turned lights
 ## call: the contact on the radio. card: a run halfway, in the Contracts app.
 ## board: the same on a station's contract board. The rest are what a run
-## leaves for you at the end.
+## leaves for you at the end. call and card take a boss: card:malo.
+## spoil:<boss>: the move your jobs ruined, going wrong in the fight.
 const RES := {"asleep": ["vesna", [{}, {"alive": true}, {"heat": -1}]], "charge": ["tinman", [{}, {}, {}]], "turned": ["king", [{}, {}, {}]], "lights": ["dax", [{}, {"alive": true}, {}]]}
+const Board := preload("res://src/stations/contract_board.gd").Board
 var game: Node
 var out := "/tmp"
 var words: Array = []
 var frame := 0
 var n := -1
 var word := ""
+var key := ""
 var room
 
 func _initialize():
@@ -47,6 +50,13 @@ func fresh():
 	if g.ui.get("front") != null and g.ui.front != null:
 		g.ui.front.visible = false
 	g.ui.menu = false
+	g.ui.close()
+	for c in g.ui.get_children():      # the board of the word before
+		if c is Board:
+			c.queue_free()
+	while g.scenes.in_mode():
+		g.scenes._unmount()
+	g.comms.clear()
 	g.S = g.new_state(true)
 	g.rebuild_all()
 	g.settings[g.devmode.KEY] = true
@@ -66,35 +76,55 @@ func start():
 	var g = game
 	room = null
 	if word in ["card", "board"]:
-		begin("ivy", [{"heat": -1}, {"alive": true}])
+		begin(key if key != "" else "ivy", [{"heat": -1}, {"alive": true}])
 	elif word == "call":
 		g.comms.clear()
-		begin("vesna", [])
+		begin(key if key != "" else "vesna", [])
+	elif word == "spoil":
+		begin(key, [{}, {}, {}])
+		finale(key)
 	elif RES.has(word):
 		begin(RES[word][0], RES[word][1])
-		var m: Dictionary = g.runs.finale(str(RES[word][0]))
-		m.erase("mtwist")
-		m.seed = 4242
-		g.S.current = int(m.wi)
-		g.ground.st().active = m
-		if m.has("site_key"):
-			g.sites.enter(str(m.site_key))
-		else:
-			g.ground.board()
+		finale(str(RES[word][0]))
+
+func finale(k: String):
+	var g = game
+	var m: Dictionary = g.runs.finale(k)
+	m.erase("mtwist")
+	m.seed = 4242
+	g.S.current = int(m.wi)
+	g.ground.st().active = m
+	if m.has("site_key"):
+		g.sites.enter(str(m.site_key))
+	else:
+		g.ground.board()
 
 func mid():
 	var g = game
 	if word in ["card", "board"]:
-		g.contracts_app.sel = "run:ivy"
+		var k := key if key != "" else "ivy"
+		g.contracts_app.sel = "run:" + k
 		if word == "card":
 			g.ui.open("contracts")
 		else:
-			var b = load("res://src/stations/contract_board.gd").Board.new(g, null, "legal")
+			var b = Board.new(g, null, "legal")
 			g.ui.add_child(b)
 			b.layout()
 			b.tab = "active"
-			b.sel = "run:ivy"
+			b.sel = "run:" + k
 			b.rebuild()
+		return
+	if word == "spoil":
+		room = g.scenes.mode_node
+		var du = room.duel
+		for e in room.enemies:
+			e.dead = e.dead or not e.has("named")
+		room.player.p = room.clear_spot(du.at + Vector2(-96, 52))
+		room.cam = room.player.p
+		du.begin("fight")
+		while not du.b.SEQS[du.phase].any(func(q): return (q.moves as Array).has(du.spoil)):
+			du.phase += 1
+		du.rest = 9.0
 		return
 	if not RES.has(word):
 		return
@@ -121,7 +151,8 @@ func _process(_dt: float) -> bool:
 		if n >= words.size():
 			OS.kill(OS.get_process_id())
 			return true
-		word = str(words[n])
+		word = str(words[n]).get_slice(":", 0)
+		key = str(words[n]).get_slice(":", 1) if ":" in str(words[n]) else ""
 		start()
 	if f == 120:
 		mid()
@@ -130,11 +161,16 @@ func _process(_dt: float) -> bool:
 		if word == "charge" and f == 172:
 			var b: Dictionary = room.SiteRun.boss(room)
 			room.explode(b.p + Vector2(12, 6), true)
+	if word == "spoil" and f == 176:
+		room.duel.seq = [room.duel.spoil]
+		room.duel.si = 0
+		room.duel._begin(room.duel.spoil)
+		room.duel.mt = room.duel.spoil_at - 0.01
 	if f == 176:
 		game.goals.cards.clear()
 		if word == "call":
 			game.comms.clear()
-			game.runs.say("vesna", str(game.runs.RUNS.vesna.call))
+			game.runs.say(key if key != "" else "vesna", game.runs.call_line(key if key != "" else "vesna"))
 	if f == 198:
-		root.get_texture().get_image().save_png("%s/%s.png" % [out, word])
+		root.get_texture().get_image().save_png("%s/%s.png" % [out, str(words[n]).replace(":", "_")])
 	return false
