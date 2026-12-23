@@ -22,10 +22,10 @@ extends RefCounted
 
 const Body := preload("res://src/planets/giants/kraken_body.gd")
 const V := 1.5
-const HP := [4900.0, 7600.0, 10800.0]
+const HP := [4500.0, 7600.0, 9200.0]
 const WARN := [1.2, 1.0, 0.8]
 const OPEN := [1.0, 0.9, 0.75]
-const BITE := [80.0, 135.0, 175.0]                   # its biggest blow, before armour
+const BITE := [72.0, 126.0, 152.0]                   # its biggest blow, before armour
 const PACE := [170.0, 190.0, 215.0]                  # swimming
 const UP := [2, 3, 3]                                # arms above the ice at once
 const ARMS := 4
@@ -155,7 +155,7 @@ func warn() -> float:
 	return h.by_tier(WARN) + (0.25 if h.read("carcass") else 0.0) + (0.15 if broken("eye") else 0.0)
 
 func bite() -> float:
-	return h.by_tier(BITE)
+	return h.by_tier(BITE) * (1.0 if lake.wet.is_empty() else 0.6)      # water takes the worst of it
 
 ## How much of it can be hurt now, 0..1.
 func open() -> float:
@@ -561,7 +561,7 @@ func _arm_rear(a: Dictionary, dt: float):
 	_twist(a, dt, [0.0, 0.0, 0.06 * sin(sc.t * 30.0) * k], 8.0)
 	a.wave = lerpf(a.wave, 0.12, dt * 6.0)
 	a.z = lerpf(a.z, DOWN + 8.0, dt * 5.0)
-	if k < 0.58:
+	if k < 0.45:
 		a.bear = rotate_toward(a.bear, (_lead(0.25) - a.p).angle(), 2.2 * dt)
 	if a.t >= 0.0:
 		_put(a, "slam")
@@ -777,6 +777,10 @@ func _busy(a: Dictionary) -> bool:
 func _order(dt: float):
 	if sc.dead:
 		return
+	if not lake.wet.is_empty() and lake.mercy > 0.0:   # nobody can dodge in the water: it lets you get out
+		cd = maxf(cd, 0.8)
+		again = 0
+		return
 	cd -= dt
 	if again > 0:
 		again_t -= dt
@@ -798,8 +802,8 @@ func _order(dt: float):
 		return
 	_attack(false)
 	var n := whole().size()
-	cd = rng.randf_range(1.25, 1.9) * (0.82 if n <= 2 else 1.0)
-	if h.tier() >= 5 and rng.randf() < 0.7:            # Elite: two at once
+	cd = rng.randf_range(1.2, 1.8) * h.by_tier([1.75, 1.3, 1.6]) * (0.85 if n <= 2 else 1.0)
+	if h.tier() >= 5 and rng.randf() < 0.4:            # Elite: two at once
 		again = 1
 		again_t = rng.randf_range(0.3, 0.6)
 
@@ -1212,6 +1216,8 @@ func _st_run(dt: float):
 			way.pop_front()
 		elif far < 430.0:
 			_haul()
+		elif t > 40.0:                                 # you're taking your time: it comes looking
+			way = [lake.inside(sc.player.p, 160.0)]
 
 # ------------------------------------------------------------------- at bay
 
@@ -1747,6 +1753,13 @@ func _allies():
 			a.face = d.angle()
 			sc.bullets.append({"p": a.p + d.normalized() * 14.0, "o": a.p, "v": d.normalized() * 1100.0, "dmg": 9.0, "player": true, "from": a.p, "life": 0.5, "life0": 0.5, "col": Color("#ffd27a"), "shot": "tracer", "gun": ""})
 
+## Whether it is in the way at q, for someone climbing out there.
+func blocks(q: Vector2) -> bool:
+	for a in arms:
+		if a.st not in ["under", "gone", "mark"] and not a.has("hand") and float(a.z) >= -150.0 and q.distance_to(a.p) < 46.0:
+			return true
+	return shown and q.distance_to(Vector2(hp3.x, hp3.y)) < 120.0
+
 ## You can't walk through it.
 func _push():
 	for who in [sc.player] + sc.allies:
@@ -1777,7 +1790,10 @@ func _push():
 			if d.length() < float(x[2]):
 				who.p = _shift(who.p, c + (d.normalized() if d.length() > 0.5 else Vector2(0, 1)) * float(x[2]))
 
+## Aside, though never into the water, nor against someone swimming out of it.
 func _shift(from: Vector2, to: Vector2) -> Vector2:
+	if lake.hole(from) or lake.hole(from + (to - from).limit_length(9.0)):
+		return from
 	return sc._move(from, (to - from).limit_length(9.0), 5.0)
 
 # ----------------------------------------------------------------- its end
@@ -1897,9 +1913,11 @@ func marks() -> Array:
 		match str(a.st):
 			"mark":
 				out_.append({"p": a.p, "r": PUNCH_R, "k": 1.0 + a.t / warn()})
-			"rear", "hrear":
+			"rear", "hrear", "slam", "hslam":
+				if a.st in ["slam", "hslam"] and a.t > 0.2:
+					continue
 				var root: Vector2 = a.p + Vector2.from_angle(a.bear) * 34.0
-				out_.append({"p": root, "to": _slam_end(a), "r": SLAM_R - 4.0, "k": 1.0 + a.t / warn()})
+				out_.append({"p": root, "to": _slam_end(a), "r": SLAM_R - 4.0, "k": minf(1.0, 1.0 + a.t / warn())})
 			"wind":
 				out_.append({"p": a.p, "r": arm_reach + 6.0, "a0": a.mid - a.side * 1.25, "a1": a.mid + a.side * 1.25, "k": 1.0 + a.t / warn()})
 			"sweep":

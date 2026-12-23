@@ -101,14 +101,14 @@ func one(tier: int, kit: String, seed_v: int) -> String:
 		if now < last_hp - 1.0:
 			hits.append([w.st if kind != "worm" or w.swallow.is_empty() else "swallowed", int(last_hp - now)])
 			if trace:
-				print("   %5.1f hit %d by %s, left %d+%d" % [time, int(last_hp - now), w.st, int(sc.player.hp), int(sc.player.shield)])
+				print("   %5.1f hit %d by %s, left %d+%d" % [time, int(last_hp - now), w.st, int(sc.player.hp), int(sc.player.shield)] + (" arms %s wet %s" % [str(w.arms.map(func(a): return a.st + "%.1f" % a.t)), str(h.lake.wet.get("t", -1.0)).left(4)] if kind == "kraken" else ""))
 		last_hp = now
 		time += DT
 		if h.phase != ph:
 			ph = h.phase
 			marks[ph] = int(time)
 		if trace and fmod(time, 10.0) < DT:
-			print("  %5.1f %s/%s hp %.0f%% you %d+%d ammo %d mags %d broken %s" % [time, h.phase, w.st, w.frac() * 100.0, int(sc.player.hp), int(sc.player.shield), int(sc.player.ammo), sc.spare_mags(), str(w.broken_parts())])
+			print("  %5.1f %s/%s hp %.0f%% you %d+%d ammo %d mags %d broken %s" % [time, h.phase, w.st, w.frac() * 100.0, int(sc.player.hp), int(sc.player.shield), int(sc.player.ammo), sc.spare_mags(), str(w.broken_parts())] + (" at %s you %s" % [Vector2i(w.p), Vector2i(sc.player.p)] if kind == "kraken" else ""))
 	var by := {}
 	for x in hits:
 		by[x[0]] = [int(by.get(x[0], [0, 0])[0]) + 1, int(by.get(x[0], [0, 0])[1]) + int(x[1])]
@@ -156,7 +156,7 @@ func think():
 		ps.gun = (int(ps.gun) + 1) % ps.guns.size()
 		sc.swapped()
 		return
-	if dry and not h.refilled and w.st in ["deep", "swim", "hunt", "path", "run", "last", "prowl", "stun", "pant", "roar", "stamp", "shake"]:
+	if dry and not h.refilled and w.st in ["deep", "swim", "loom", "lie", "hunt", "path", "run", "last", "prowl", "stun", "pant", "roar", "stamp", "shake"]:
 		go(h.camp, 20.0)
 		if p.distance_to(h.camp) < 30.0:
 			sc.interact()
@@ -302,6 +302,8 @@ func _keep_dry(p: Vector2):
 		if not h.lake.hole(p + d * 26.0) and not h.lake.hole(p + d * 50.0):
 			move_dir = d
 			return
+	if move_dir.length() > 0.1 and float(sc.player.roll) <= 0.0:      # an island: jump for it
+		sc.roll()
 
 ## The Ice kraken: a thick floe between you and it, and shoot whatever is down.
 func _think_kraken(p: Vector2):

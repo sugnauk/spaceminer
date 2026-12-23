@@ -9,7 +9,7 @@ const SHADER := preload("res://shaders/ice_lake.gdshader")
 const CELL := 6.0
 const WATER_Z := -10.0            # the water in a hole, under the ice's own top
 const SINK := 6.0                # how deep you are in it
-const COLD := [0.045, 0.055, 0.065]          # share of your health a second in the water
+const COLD := [0.045, 0.055, 0.06]       # of your health, each second in the water
 const SWIM := 0.46                # of your own pace
 const SPARE := 0.40               # once this much of the lake is open, holes come smaller
 const DEEP := 26.0                # how far down what swims there is, for the shadow it throws
@@ -31,7 +31,9 @@ var open_n := 0                   # ... and of it open
 var under: Array = []             # [from, to, thickness]
 var eyes: Array = []              # [place, how bright, how big]
 var rafts: Array = []             # {p, k, a, s}
-var wet := {}                     # {t, out, tick} while you are in the water
+var mercy := 4.0                  # s it will still leave you alone in the water (kraken.gd _order)
+var cold := 0.35                  # s to the next bite of the cold
+var wet := {}                     # {t, to, dir} while you are in the water
 var falls := 0
 
 func _init(hunt, at: Node):
@@ -173,7 +175,7 @@ func edge(p: Vector2, dir := Vector2.ZERO) -> Vector2:
 		for i in range(1, 60):
 			var q := p + d * i * 7.0
 			if not hole(q) and not hole(q + d * 9.0):
-				var s := i * 7.0 * (1.0 - 0.45 * d.dot(dir))
+				var s := i * 7.0 * (1.0 - 0.45 * d.dot(dir)) + (400.0 if h.beast.blocks(q + d * 9.0) else 0.0)
 				if s < best:
 					best = s
 					at = q + d * 9.0
@@ -187,8 +189,11 @@ func rise(p: Vector2) -> float:
 		return WATER_Z - SINK                          # in it up to the chest
 	return WATER_Z
 
-## Your pace at p, of your own.
+## Your pace at p, of your own. In the water you only choose which edge to
+## make for (_you), or walking one way would hold you there against it.
 func drag(p: Vector2) -> float:
+	if not wet.is_empty() and p.distance_to(sc.player.p) < 1.0:
+		return 0.0
 	return SWIM if hole(p) else 1.0
 
 func step(dt: float):
@@ -219,6 +224,8 @@ func step(dt: float):
 func _you(dt: float):
 	var pl: Dictionary = sc.player
 	if not hole(pl.p):
+		cold = move_toward(cold, 0.35, dt * 0.2)
+		mercy = minf(4.0, mercy + dt * 0.4)
 		if not wet.is_empty():
 			wet = {}
 			h.sound("krak_drip", -6.0)
@@ -228,19 +235,25 @@ func _you(dt: float):
 		return
 	if wet.is_empty():
 		falls += 1
-		wet = {"t": 0.0, "tick": 0.35}
+		wet = {"t": 0.0, "to": pl.p, "dir": Vector2.INF}
 		pl.roll = 0.0
 		splash(pl.p, 1.0)
 		if falls == 1:
 			sc.g.notify("You're through the ice. Swim for the edge: the cold hurts every second", Color("#7fe6ff"))
 	wet.t = float(wet.t) + dt
-	wet.tick = float(wet.tick) - dt
-	if float(wet.tick) <= 0.0:
-		wet.tick = 0.5
+	mercy = maxf(0.0, mercy - dt)
+	cold -= dt
+	if cold <= 0.0 and h.phase != "dead" and h.beast.st != "dying":
+		cold = 1.0
 		sc.hurt_player(sc.g.personal.max_hp() * float(h.by_tier(COLD)), pl.p, true)
-	# the water carries you to the nearest edge, and you haul yourself out there
-	var to := edge(pl.p, sc.g.controls.move_vector() if sc.bot == null else sc.bot.move_dir)
-	pl.p += (to - pl.p).limit_length((38.0 if float(wet.t) < 1.0 else 78.0) * dt)
+	# the water carries you to the nearest edge, or one more the way you push,
+	# and you haul yourself out there. It keeps to that one until you push another way.
+	var dir: Vector2 = sc.g.controls.move_vector() if sc.bot == null else sc.bot.move_dir
+	if wet.dir == Vector2.INF or dir.distance_to(wet.dir) > 0.6 or hole(wet.to):
+		wet.dir = dir
+		wet.to = edge(pl.p, dir)
+	var to: Vector2 = wet.to
+	pl.p += (to - pl.p).limit_length(minf(150.0, 40.0 + float(wet.t) * 40.0) * dt)
 
 func splash(p: Vector2, k := 1.0, quiet := false):
 	sc.acts.seqs.append({"n": "vx_gb_krak_spray_", "k": 5, "p": p, "z": sc.site_lift(p) - 8.0, "a": rng.randf() * TAU, "sc": k, "t0": sc.t, "dur": 0.55 + 0.25 * k, "vz": 0.0, "loop": 0.0, "order": 6.0})

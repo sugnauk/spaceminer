@@ -256,9 +256,9 @@ bool liquid_at(sampler2D tex, ivec2 c, int z, ivec2 size, bool atlas) {
 // Which palette row material m's colour is on. Rows 192..223 may belong to the
 // model alone (voxlib.py BOOKS): its book's number is the alpha, out of 255,
 // of its first texel, which is an empty corner in every volume atlas.
-int book_row(sampler2D tex, int m, bool atlas) {
+int book_row(float corner, int m, bool atlas) {
 	if (!atlas || m < 192 || m >= LIQ0) return 0;
-	float a = texelFetch(tex, ivec2(0), 0).a * 255.0;
+	float a = corner * 255.0;
 	return a < 32.0 ? int(a + 0.5) * 2 : 0;
 }
 
@@ -690,7 +690,7 @@ void fragment() {
 
 	// albedo
 	vec3 albedo;
-	int book = book_row(TEXTURE, mat, atlas);
+	int book = book_row(texelFetch(TEXTURE, ivec2(0), 0).a, mat, atlas);
 	vec4 prow = texelFetch(palette, ivec2(mat, book + 1), 0);
 	float emit = prow.r * 4.0;
 	float metal = prow.g;
@@ -863,7 +863,7 @@ void fragment() {
 						float s = float(i) * 1.25;
 						int m = vox(TEXTURE, ivec2(floor(q2 - dn * s)), int(floor(hz + s / k)), size);
 						if (m > 0 && (m < LIQ0 || m >= LIQ0 + LIQ_N)) {
-							int mb = book_row(TEXTURE, m, atlas);
+							int mb = book_row(texelFetch(TEXTURE, ivec2(0), 0).a, m, atlas);
 							vec4 e = texelFetch(palette, ivec2(m, mb + 1), 0);
 							refl = vec4(texelFetch(palette, ivec2(m, mb), 0).rgb * (0.7 * min(lum, 1.2) + e.r * 3.0), 1.0);
 							break;
