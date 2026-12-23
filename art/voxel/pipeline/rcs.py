@@ -106,6 +106,23 @@ def solid_of(name):
     return man, a.reshape(h, d, w).transpose(2, 0, 1), V.VOXEL * float(man.get("fine", 1.0))
 
 
+def fixed_of(man, s):
+    """The same hull without its moving parts: a nozzle must not sit on an arm
+    that swings away from it. A ring that turns flat keeps its outline, so it
+    may carry one."""
+    bare = man["name"] + "_bare"
+    flat = all(p.get("move") == "spin" and p.get("axis", "z") == "z" for p in man.get("works", []) if "vx_wk_ship" in str(p.get("model")) or not man.get("bare"))
+    if flat or not os.path.exists(os.path.join(V.OUT, bare + ".json")):
+        return s
+    return solid_of(bare)[1]
+
+
+def plating(s, fixed):
+    """skin(), only where the outermost hull is part of the hull itself."""
+    at, ok = skin(s)
+    return at, ok & (skin(fixed)[0] == at)
+
+
 def skin(s):
     """How far in from the first index the hull starts, for every (b, c), and
     whether there is plating behind it (not an aerial)."""
@@ -132,6 +149,7 @@ def rough(at, ok, rb, rc):
 
 def find(name):
     man, s, u = solid_of(name)
+    f = fixed_of(man, s)
     w, h, d = s.shape
     xs = np.where(s.any(axis=(1, 2)))[0]
     zs = np.where(s.any(axis=(0, 1)))[0]
@@ -144,16 +162,18 @@ def find(name):
     zz = (np.arange(d) + 0.5 - z0) / tall
     level = (zz > 0.16) & (zz < 0.8)
     # the flanks: one place that suits both sides
-    port, okp = skin(s.transpose(1, 0, 2))
-    star, oks = skin(s[:, ::-1].transpose(1, 0, 2))
+    port, okp = plating(s.transpose(1, 0, 2), f.transpose(1, 0, 2))
+    star, oks = plating(s[:, ::-1].transpose(1, 0, 2), f[:, ::-1].transpose(1, 0, 2))
     rf = np.maximum(rough(port, okp, foot, thin), rough(star, oks, foot, thin))
     slim = np.where(okp & oks, 6, 9999)      # a needle of a hull: anywhere there is plating
     deep = np.maximum(port, star)
     xx = (np.arange(w) + 0.5 - x0) / long - 0.5
+    # with the arms at its flanks ruled out, what is left can lie deep inside
+    inset = 0.0 if f is s else np.maximum(0.0, deep - ys.min() - beam * 0.25) * u
     spans = [(0.2, 0.44), (-0.45, -0.22)] + ([(-0.1, 0.12)] if long * u > 150 else [])
     for lo, hi in spans:
         for r in (rf, slim):
-            cost = r * u * 1.6 + deep * u * 0.35 + np.abs(zz - 0.45)[None, :] * 7.0 - np.abs(xx)[:, None] * long * u * 0.12
+            cost = r * u * 1.6 + deep * u * 0.35 + inset + np.abs(zz - 0.45)[None, :] * 7.0 - np.abs(xx)[:, None] * long * u * 0.12
             cost = np.where((r < 9999) & level[None, :] & ((xx > lo) & (xx < hi))[:, None], cost, 1e9)
             if cost.min() < 1e9:
                 break
@@ -164,7 +184,7 @@ def find(name):
             y = side * (h / 2.0 - at[x, z]) * u
             out.append([round((x + 0.5 - w / 2.0) * u, 1), round(y, 1), round((z + 0.5) * u, 1), 90 * side])
     # the brakes: facing forward, either side of the bow
-    bow, okb = skin(s[::-1])
+    bow, okb = plating(s[::-1], f[::-1])
     rb = rough(bow, okb, foot, thin)
     yy = (np.arange(h) + 0.5 - h / 2.0) / beam
     keep = np.ones((h, d), bool)

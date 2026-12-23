@@ -1,0 +1,12 @@
+{
+ "name": "vx_wk_consul_vane0_l",
+ "voxel": 1.5,
+ "w": 162,
+ "h": 46,
+ "pad": 1,
+ "depth": 10,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.55
+}
