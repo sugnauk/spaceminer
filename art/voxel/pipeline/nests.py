@@ -2,7 +2,7 @@
 something that moved into a derelict or an asteroid cave leaves on the floor.
 
 Run from the repo root:
-    python3 art/voxel/pipeline/dens.py [names...] [--fast]
+    python3 art/voxel/pipeline/nests.py [names...] [--fast]
 
 x = east, +y = NORTH, z = up. All of it is low enough to walk over.
 

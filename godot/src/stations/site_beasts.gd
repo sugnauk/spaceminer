@@ -21,7 +21,7 @@ extends "res://src/planets/wildlife.gd"
 ## bosses and other story sites have none (hosts()). Placed with its own
 ## random numbers from the contract's seed, so the site stays as it was.
 ##
-## Models: animals as on planets; nest and bones art/voxel/pipeline/dens.py.
+## Models: animals as on planets; nest and bones art/voxel/pipeline/nests.py.
 ## Test group: beasts. Pictures: tools/site_shot.gd <type> <seed> den.
 
 const SiteTwist := preload("res://src/stations/site_twist.gd")
