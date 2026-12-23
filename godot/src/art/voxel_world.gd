@@ -270,10 +270,10 @@ func draw_layer(v):
 	# local lights: mining impacts and laser flares light nearby voxels
 	for b in g.beams:
 		v.add_light(b[1], 10.0, 70.0 + float(b[3]) * 10.0, b[2], 1.4)
-	var sput: float = g.damage.sputter() if g.get("damage") != null else 1.0
-	if ship_shown() and float(g.ship.thrust_vis) * sput > 0.05:
+	if ship_shown():
+		var lit: float = 0.35 + 0.65 * g.strikes.burning()
 		for p in v.anchor(hull_name(), "engine", g.S.player, float(g.S.facing), hull_scale()):
-			v.add_light(p - Vector2.from_angle(float(g.S.facing)) * 8.0, 6.0, 45.0, Color(0.35, 0.65, 1.0), float(g.ship.thrust_vis) * sput)
+			v.add_light(p - Vector2.from_angle(float(g.S.facing)) * 8.0, 6.0, 45.0, Color(0.35, 0.65, 1.0), lit)
 
 func rock_tone(tone: String) -> Color:
 	match tone:
@@ -1606,8 +1606,7 @@ func _draw_fx():
 	var t: float = g.time
 	# engine plumes (electric blue), brighter with thrust
 	if ship_shown():
-		# a damaged engine bay coughs and cuts out (damage.gd)
-		var th: float = float(g.ship.thrust_vis) * (g.damage.sputter() if g.get("damage") != null else 1.0)
+		var th: float = g.strikes.burning()
 		var ang := float(g.S.facing)
 		var back := Vector2.from_angle(ang + PI)
 		var hsc := clampf(layer.size_of(hull_name()).x * hull_scale() / 78.0, 0.8, 2.4)
@@ -1621,6 +1620,8 @@ func _draw_fx():
 			var psc := clampf(layer.size_of(nm).x / 70.0, 0.45, 1.4)
 			for p in layer.anchor(nm, "engine", u.p, float(u.angle)):
 				plume(p, Vector2.from_angle(float(u.angle) + PI), float(R.get("th", 0.0)), Color(0.3, 0.6, 1.0), psc)
+	for q in Thrusters.glowing():
+		halo(q[0], q[1], q[2], q[3])
 	# rock break-up: flash and an expanding dust ring; hot cubes glow
 	var keep_s: Array = []
 	for sh in shocks:
@@ -1778,9 +1779,9 @@ func _draw_fx():
 			g.damage.draw_fx(self)
 
 func plume(p: Vector2, back: Vector2, th: float, col: Color, scale: float):
-	var idle := 0.25
+	var idle := 0.5
 	var k := maxf(idle, th)
-	var length := (6.0 + 26.0 * th) * scale * (0.9 + 0.1 * sin(g.time * 40.0 + p.x))
+	var length := (13.0 + 22.0 * th) * scale * (0.9 + 0.1 * sin(g.time * 40.0 + p.x))
 	halo(p, 7.0 * scale * (0.7 + 0.5 * k), col, 0.55 * k)
 	if g.strikes.on():
 		return                 # the flame is a model (art/strikes.gd)

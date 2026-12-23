@@ -69,7 +69,7 @@ func _initialize():
 			if i % 2 == 1 and not push.is_empty():
 				var all := Thrusters.nozzles(v, m)
 				var on := Thrusters.firing(all, push[0], push[1]).map(func(k): return -k if k > 0.2 else 9.0)
-				Thrusters.puffs(v, {"on": on}, all, m, c, YAW, sc, 6.0, c.y, 0.1 * i)
+				Thrusters.fire(v, {"on": on}, all, m, c, YAW, sc, 6.0, c.y, 0.1 * i)
 	world.add_child(layer)
 	for i in range(n):
 		var l := Label.new()
