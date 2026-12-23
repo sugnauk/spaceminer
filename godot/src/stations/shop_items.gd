@@ -292,16 +292,18 @@ func stock(zone: String) -> Array:
 				if p.HELMETS[k].get("hat", false):
 					out.append({"kind": "helmet", "key": k})
 		"armour":
-			# the suit kiosk (every piece) and four whole sets on mannequins,
-			# each from another category, a different pick in each system
+			# the suit kiosk (every piece) and four whole sets on mannequins:
+			# the one only this region sells, then three from other
+			# categories, a different pick in each system
 			out.append({"kind": "suitshop", "key": "all"})
 			var si: int = g.db.system_of(int(g.S.current))
 			var ws: String = g.wranks.armour_here()      # a war fleet's own, for its officers
 			if ws != "":
 				out.append({"kind": "suitset", "key": ws})
-			var cats: Array = Suits.CATS.keys()
-			for n in range(4):
-				var of: Array = Suits.sets_in(cats[posmod(si + n, cats.size())]).filter(func(k): return not Bosses.earned(k))      # those are won (bosses.gd)
+			out.append({"kind": "suitset", "key": Bosses.local_set(region())})
+			var cats: Array = Suits.CATS.keys().filter(func(c): return c != Suits.cat_of(Bosses.local_set(region())))
+			for n in range(3):
+				var of: Array = Suits.sets_in(cats[posmod(si + n, cats.size())]).filter(func(k): return Bosses.sold(k))      # some are won, some sold elsewhere
 				out.append({"kind": "suitset", "key": str(of[posmod(si / cats.size() + n, of.size())])})
 			out.append({"kind": "pack", "key": str(Suits.PACK_ORDER[posmod(si, Suits.PACK_ORDER.size())])})
 		"helmets":
@@ -321,11 +323,11 @@ func stock(zone: String) -> Array:
 			for k in menu(zone, region()):
 				out.append({"kind": "food", "key": k})
 		"food2":
-			for k in g.boosts.STIMS:
+			for k in g.boosts.STIMS + [g.boosts.LOCAL[region()].stim]:
 				out.append({"kind": "boost", "key": k})
 		"rations":
 			out.append({"kind": "grenade", "key": "grenade"})
-			for k in g.boosts.SUPPLIES:
+			for k in g.boosts.SUPPLIES + [g.boosts.LOCAL[region()].nade]:
 				out.append({"kind": "boost", "key": k})
 		"contracts":
 			out.append({"kind": "missions", "key": "legal"})
@@ -373,6 +375,8 @@ func stock(zone: String) -> Array:
 	# sells (showroom.gd): three sidearms, three in the rack, three in cases
 	if zone == "guns":
 		cap = 9
+	elif zone in ["food2", "rations"]:
+		cap = maxi(cap, 5)                     # what this region alone sells has the fifth stand
 	out = out.filter(func(it): return sellable(it)).slice(0, cap)
 	for extra in cu.get("extras", []):
 		if str(extra.get("zone", "")) == zone and not out.has(extra.item) and sellable(extra.item):
@@ -635,6 +639,8 @@ func info(item: Dictionary) -> Dictionary:
 			var sd: Dictionary = Suits.SETS.get(sk, {})
 			d.name = "%s set (%s %s)" % [str(sd.get("name", sk)), Suits.CLASS_NAMES[int(sd.get("cls", 0))], Suits.TIER_NAMES[int(sd.get("tier", 1))]]
 			d.desc = "%s, by %s. %s Core: %s. Perk: %s." % [str(Suits.CATS.get(Suits.cat_of(sk), "")), str(sd.get("maker", "")), str(sd.get("desc", "")), Suits.piece_text("torso", sk, p.mk_of("torso", sk)), Suits.perk_text(sk)]
+			if Suits.region_of(sk) != "":
+				d.desc += " Only %s." % REGION_NAME[Suits.region_of(sk)]
 			d.price = set_missing_price(sk) * markup("suitset")
 			d.owned = set_missing_price(sk) <= 0.0
 			d.model = "vx_chr_torso_" + sk
@@ -685,6 +691,8 @@ func info(item: Dictionary) -> Dictionary:
 					else:
 						d.desc = "Armour: +%d health, %d%% less damage%s." % [int(it.hp), int(float(it.cut) * 100.0), (", slower on foot" if float(it.speed) < 1.0 else "")]
 					d.model = "vx_chr_torso_" + str(item.key)
+			if it.has("region"):
+				d.desc += " Only %s." % REGION_NAME[str(it.region)]
 			d.scale = -14.0
 			if d.owned:
 				var worn: bool = str(p.look()[slot2]) == str(item.key)
@@ -745,6 +753,8 @@ func info(item: Dictionary) -> Dictionary:
 			var bk := str(item.key)
 			d.name = str(g.boosts.ITEMS[bk].name) + (" stim" if str(g.boosts.ITEMS[bk].kind) == "stim" else "")
 			d.desc = g.boosts.card(bk)
+			if g.boosts.region_of(bk) != "":
+				d.desc += " Only %s." % REGION_NAME[g.boosts.region_of(bk)]
 			d.price = float(g.boosts.ITEMS[bk].price) * markup("boost")
 			if g.boosts.room(bk) <= 0:
 				d.lock = "Belt full"

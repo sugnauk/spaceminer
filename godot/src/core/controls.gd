@@ -1021,7 +1021,7 @@ func quick_entries() -> Array:
 			out.append(["Take a stim: " + str(bo.ITEMS[bo.ready_stim()].name), func(): mn.stim(), "stim", "flight", false])
 		if bo.count("cell") > 0:
 			out.append(["Use a shield cell", func(): mn.shield_cell(), "shield_cell", "flight", false])
-		if bo.count("shock") + bo.count("smoke") > 0:
+		if bo.NADES.any(func(k): return k != "frag" and bo.count(k) > 0):
 			out.append(["Grenade: " + bo.nade_name(bo.nade()), func(): mn.nade_next(), "nade_next", "ship", true])
 	var node = g.exchange.node if g.exchange != null else null
 	if node != null and node.get("decor_ui") != null and node.decor_ui.can_decorate() and not node.decor_ui.active:

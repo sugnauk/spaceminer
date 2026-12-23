@@ -678,8 +678,9 @@ def _id(name):
 
 def _table(part):
     import giant_suits
+    import regional_suits
     import stealth_fighters
-    both = {**vars(giant_suits), **vars(stealth_fighters), **globals()}
+    both = {**vars(giant_suits), **vars(regional_suits), **vars(stealth_fighters), **globals()}
     return {k[:-len(part) - 1]: v for k, v in both.items() if k.endswith("_" + part) and not k.startswith("_")}
 
 

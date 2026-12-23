@@ -66,7 +66,7 @@ static func icon_for(k: String) -> String:
 		"grenade":
 			return "grenade"
 		"boost":
-			return "grenade" if p.size() > 1 and p[1] in ["shock", "smoke"] else "medpen"
+			return "grenade" if p.size() > 1 and p[1] in preload("res://src/onfoot/boosts.gd").NADES else "medpen"
 		"mag":
 			return "mag"
 		"food":

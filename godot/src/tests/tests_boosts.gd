@@ -3,6 +3,7 @@ extends RefCounted
 ## (src/onfoot/boosts.gd), and that no two shops sell the same goods.
 
 const Boosts := preload("res://src/onfoot/boosts.gd")
+const Halls := preload("res://src/planets/flagship_halls.gd")
 const Items := preload("res://src/stations/shop_items.gd")
 const Plans := preload("res://src/stations/station_plans.gd")
 const MotherPlans := preload("res://src/stations/mother_plans.gd")
@@ -15,7 +16,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_no_overlap, test_regional_food, test_buying, test_in_a_fight]
+	return [test_no_overlap, test_regional_food, test_regional_goods, test_buying, test_in_a_fight, test_local_stims, test_local_throwables]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -119,6 +120,66 @@ func test_regional_food():
 			if p.FOODS.has(str(k)):
 				ok(Items.region_of(str(k)) == "", "%s needs %s, sold everywhere" % [b.name, k])
 
+## Each region's shops sell one stim, one throwable and one suit of
+## armour of their own, and nobody else's.
+func test_regional_goods():
+	_clean()
+	var items = Items.new(g)
+	var p = g.personal
+	var was := int(g.S.current)
+	var Bosses = g.bosses
+	var Suits = Items.Suits
+	var wear := {}
+	for k in Suits.SET_ORDER:
+		if Suits.region_of(k) != "":
+			wear[k] = Suits.region_of(k)
+	ok(Items.REGION_MENU.keys().all(func(r): return Boosts.LOCAL.has(r) and wear.values().count(r) == 1), "every region has goods of its own")
+	ok(Boosts.LOCAL.values().map(func(l): return str(l.stim)) == Boosts.LOCAL_STIMS and Boosts.LOCAL.values().all(func(l): return Boosts.NADES.has(l.nade)), "all of them can be used")
+	var seen := {}
+	for w in range(g.S.worlds.size()):
+		g.S.current = w
+		var r: String = items.region()
+		if seen.has(g.db.system_of(w)):
+			continue
+		seen[g.db.system_of(w)] = r
+		var st: Array = items.stock("food2").map(func(it): return str(it.key))
+		var na: Array = items.stock("rations").map(func(it): return str(it.key))
+		ok(st == Boosts.STIMS + [Boosts.LOCAL[r].stim], "%s stims: %s" % [r, str(st)])
+		ok(na == ["grenade"] + Boosts.SUPPLIES + [Boosts.LOCAL[r].nade], "%s supplies: %s" % [r, str(na)])
+		var sets: Array = items.stock("armour").filter(func(it): return str(it.kind) == "suitset").map(func(it): return str(it.key))
+		ok(sets.filter(func(k): return wear.has(k)) == [Bosses.local_set(r)] and wear[Bosses.local_set(r)] == r and sets.size() >= 2, "%s armour shows its own: %s" % [r, str(sets)])
+		var hall: Array = Halls.sets_for(g.db.system_of(w), Halls.SETS.size(), r)
+		ok(hall.filter(func(k): return wear.has(k)) == [Bosses.local_set(r)] and hall.size() == Halls.SETS.size(), "and so do its big armour halls: %s" % str(hall))
+	for r in Boosts.LOCAL:
+		ok(seen.values().has(r), "somewhere is %s space" % r)
+		var says: String = Items.REGION_NAME[r]
+		for k in Boosts.LOCAL[r].values():
+			ok(str(items.info({"kind": "boost", "key": k}).desc).contains("Only " + says), "%s says where it is sold" % k)
+	for k in wear:
+		for it in [{"kind": "suitset", "key": k}, {"kind": "torso", "key": k}]:
+			ok(str(items.info(it).desc).contains("Only " + Items.REGION_NAME[wear[k]]), "%s says where it is sold" % k)
+	ok(not str(items.info({"kind": "boost", "key": "rush"}).desc).contains("Only"), "Rush is sold everywhere")
+	# the catalogue lists what this region sells, and what you already own
+	var Creator = load("res://src/stations/creator.gd")
+	g.S.current = was
+	var here: String = items.region()
+	var away: String = wear.keys().filter(func(k): return wear[k] != here)[0]
+	var cr = Creator.new(g, FakeShop.new(items), "armour")
+	for sc in ["sets", "torso", "legs"]:
+		var got: Array = cr.options(sc).map(func(o): return str(o.key))
+		ok(got.has(Bosses.local_set(here)) and not got.has(away), "the catalogue leaves out other regions' %s" % sc)
+	p.grant("torso", away)
+	ok(cr.options("torso").any(func(o): return str(o.key) == away and o.owned), "but not the ones you brought")
+	cr.free()
+	(p.st().owned.torso as Array).erase(away)
+	_clean()
+
+class FakeShop:
+	extends RefCounted
+	var items
+	func _init(i):
+		items = i
+
 func test_buying():
 	_clean()
 	var bo = g.boosts
@@ -153,6 +214,7 @@ func test_in_a_fight():
 	m.tier = 2
 	m.seed = 77
 	m.wi = int(g.S.current)
+	m.erase("site_key")          # the board may have picked a job on a planet
 	gr.st().active = m
 	ok(gr.board(), "board a site")
 	var room = g.scenes.mode_node
@@ -229,3 +291,169 @@ func test_in_a_fight():
 	_clean()
 	gr.abandon()
 	g.scenes.exit({})
+
+## A site with nobody in it but who the test puts there.
+func _site():
+	_clean()
+	var gr = g.ground
+	gr.st().active = {}
+	var m: Dictionary = gr.make_offer(false)
+	m.type = "clear"
+	m.foe = "guard"
+	m.tier = 2
+	m.seed = 77
+	m.wi = int(g.S.current)
+	m.erase("site_key")          # the board may have picked a job on a planet
+	gr.st().active = m
+	ok(gr.board(), "board a site")
+	var room = g.scenes.mode_node
+	for e in room.enemies:
+		e.dead = true
+	room.player.p = room.room_centre(4)
+	room.aim = Vector2.RIGHT
+	return room
+
+func _leave():
+	_clean()
+	g.ground.abandon()
+	g.scenes.exit({})
+
+func _foe(room, off: Vector2, role := "") -> Dictionary:
+	var e: Dictionary = room.spawn_enemy(room.player.p + off, 4, role)
+	e.p = room.player.p + off
+	e.state = "fight"
+	e.cool = 9.0
+	return e
+
+## Throw one straight at a spot and wait for it to go off.
+func _throw(room, k: String, off: Vector2):
+	room.throw_nade(room.player.p, room.player.p + off, true, k)
+	for i in range(80):
+		room.step_nades(1.0 / 60.0)
+
+func test_local_stims():
+	var room = _site()
+	var bo = g.boosts
+	var p = g.personal
+	p.st().fed = 0.0
+	var take := func(k: String):
+		bo.clear()
+		bo.st().clear()
+		bo.add(k, 1)
+		ok(bo.ready_stim() == k and room.stim(), "%s can be taken" % k)
+	var r0: float = p.stamina_regen()
+	take.call("wind")
+	ok(is_equal_approx(p.stamina_regen(), r0 * 2.5), "Second Wind brings stamina back faster")
+	bo.clear()
+	var s0: float = room.stats().spread
+	take.call("clearhead")
+	ok(is_equal_approx(float(room.stats().spread), s0 * 0.65) and bo.left == 120.0, "Clearhead steadies your aim")
+	bo.clear()
+	var d0: float = room.stats().dmg
+	var v0: float = p.speed_mult()
+	take.call("furnace")
+	ok(is_equal_approx(float(room.stats().dmg), d0 * 1.35) and is_equal_approx(p.speed_mult(), v0 * 0.85), "Furnace hits harder and slows you")
+	take.call("moult")
+	room.player.hp = 20.0
+	room.player.moving = false
+	bo.step(2.0)
+	ok(float(room.player.hp) == 20.0, "Moult does nothing while you stand still")
+	room.player.moving = true
+	bo.step(2.0)
+	ok(is_equal_approx(float(room.player.hp), 23.2), "and closes wounds on the move")
+	room.player.hp = p.max_hp()
+	bo.step(1.0)
+	ok(float(room.player.hp) == p.max_hp(), "never past full")
+	# luck: the same bodies, with and without
+	var n := [0, 0]
+	for j in range(2):
+		if j == 1:
+			take.call("streak")
+		for i in range(60):
+			room.drops.clear()
+			var e := {"p": room.player.p, "boss": false, "n": 900 + i, "role": ""}
+			room.leave_body(e)
+			for d in room.drops:
+				for it in d.items:
+					n[j] += int(it.n) if str(it.k) != "cr" else 1
+	ok(n[1] > n[0] * 1.25 and n[1] < n[0] * 2.2, "a Lucky Streak finds more on the bodies (%d, %d)" % n)
+	_leave()
+
+func test_local_throwables():
+	var room = _site()
+	var th = room.thrown
+	var dt := 1.0 / 60.0
+	# flash
+	var a := _foe(room, Vector2(80, 0))
+	var hp := float(a.hp)
+	_throw(room, "flash", Vector2(60, 0))
+	ok(float(a.blind) > 2.0 and float(a.hp) == hp and float(a.get("shocked", 0.0)) <= 0.0, "a flash charge blinds without hurting")
+	a.cool = 0.0
+	room.bullets.clear()
+	for i in range(100):
+		room.step_enemy(a, dt)
+	ok(room.bullets.is_empty(), "the blinded don't shoot")
+	for i in range(80):
+		room.step_enemy(a, dt)
+	ok(float(a.blind) <= 0.0, "and see again")
+	# foam
+	a.dead = true
+	var before: int = room.covers.size()
+	_throw(room, "foam", Vector2(60, 0))
+	var at: Vector2 = room.player.p + Vector2(60, 0)
+	ok(th.foams.size() >= 3 and room.covers.size() == before + th.foams.size() and room.blocked(at, 6.0), "foam sets into a wall (%d lumps)" % th.foams.size())
+	ok(room.cover_mult(at - Vector2(16, 0), at + Vector2(120, 0)) == 0.5, "that covers whoever is behind it")
+	for i in range(int(th.FOAM_T * 60.0)):
+		th.step(dt)
+	ok(th.foams.is_empty() and room.covers.size() == before and not room.blocked(at, 6.0), "it crumbles and leaves nothing behind")
+	_throw(room, "foam", Vector2(4, 0))
+	ok(not room.blocked(room.player.p, 6.0), "it never sets round your legs")
+	for i in range(int(th.FOAM_T * 60.0)):
+		th.step(dt)
+	# nail bomb
+	var b := _foe(room, Vector2(85, 0))
+	b.hp = 400.0
+	b.max_hp = 400.0
+	_throw(room, "nail", Vector2(60, 0))
+	var cut: float = 400.0 - float(b.hp)
+	ok(cut > 20.0 and float(b.bleed) > 5.0, "a nail bomb cuts them (%.0f) and they bleed" % cut)
+	for i in range(400):
+		th.step(dt)
+	var bled: float = 400.0 - cut - float(b.hp)
+	ok(float(b.bleed) <= 0.0 and bled > 35.0 and bled < 48.0, "for %.0f more" % bled)
+	b.dead = true
+	var dr := _foe(room, Vector2(85, 20), "drone")
+	dr.hp = 400.0
+	_throw(room, "nail", Vector2(60, 0))
+	ok(float(dr.get("bleed", 0.0)) <= 0.0, "a drone doesn't bleed")
+	dr.dead = true
+	# resin
+	var c := _foe(room, Vector2(60, 0))
+	_throw(room, "resin", Vector2(60, 0))
+	var from: Vector2 = c.p
+	var held := 0.0
+	for i in range(int(8.0 * 60.0)):
+		th.step(dt)
+		room.tricks.step(dt)
+		c.v = Vector2.ZERO if held == 0.0 else c.get("v", Vector2.ZERO)
+		room.walk_to(c, room.player.p, 60.0, dt)
+		if c.p.distance_to(from) < 1.0:
+			held += dt
+	ok(held > 4.0 and held < 6.0, "resin holds them by the feet, then they tear loose (%.1f s)" % held)
+	th.pools.clear()
+	c.dead = true
+	# decoy
+	var d := _foe(room, Vector2(120, 0))
+	_throw(room, "decoy", Vector2(60, 40))
+	var tg: Dictionary = room.target_of(d)
+	ok(tg.get("ally") != null and tg.ally.has("decoy") and room.sees(d), "enemies go for the decoy, though they see you")
+	var ph := float(room.player.hp)
+	room.hurt_ally(tg.ally, 40.0, d.p)
+	ok(float(tg.ally.hp) == th.DECOY_HP - 40.0 and float(room.player.hp) == ph, "what hits it doesn't hit you")
+	room.bullets = [{"p": tg.p + Vector2(20, 0), "v": Vector2(-900, 0), "dmg": 10.0, "player": false, "life": 1.0, "col": Color.WHITE}]
+	room.step_bullets(1.0 / 30.0)
+	ok(room.bullets.is_empty() and float(tg.ally.hp) == th.DECOY_HP - 50.0, "it stops rounds")
+	room.hurt_ally(tg.ally, 500.0, d.p)
+	th.step(dt)
+	ok(th.decoys.is_empty() and room.target_of(d).get("ally") == null, "broken, they turn back to you")
+	_leave()

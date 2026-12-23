@@ -129,9 +129,20 @@ static func earned_gun(gun: String) -> bool:
 			return true
 	return false
 
-## The sets shops may sell.
-static func sold_sets() -> Array:
-	return Suits.SET_ORDER.filter(func(k): return not earned(k))
+## May shops in this region sell a set? With no region: only what's sold anywhere.
+static func sold(set_key: String, region := "") -> bool:
+	return not earned(set_key) and Suits.region_of(set_key) in ["", region]
+
+## The sets shops may sell in a region.
+static func sold_sets(region := "") -> Array:
+	return Suits.SET_ORDER.filter(func(k): return sold(k, region))
+
+## The set only this region sells.
+static func local_set(region: String) -> String:
+	for k in Suits.SET_ORDER:
+		if region != "" and Suits.region_of(k) == region:
+			return k
+	return ""
 
 ## The look personal.gd draws them in. gun: the one in their hands.
 static func look(key: String) -> Dictionary:
