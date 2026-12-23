@@ -192,7 +192,8 @@ const HULL := {
 	"trawler": ["grav_hook", "repair_drones"],
 	"floe": ["lance_shot", "shield_ram"],
 	"dredger": ["grav_hook", "gravity_well", "flak_screen"],
-	"riviera": ["vector_dash", "shield_overcharge"],
+	"mistral": ["vector_dash", "shield_overcharge"],
+	"aurelia": ["decoy_holo", "shield_overcharge"],
 	"capstan": ["gravity_well", "grav_hook", "shield_overcharge"],
 }
 

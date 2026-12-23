@@ -51,7 +51,7 @@ Hull ownership and brands:
 - **Halcyon** (`fine_yards.py`): sojourn (L explorer with a med bay).
 - **Atlas, wider range** (`fine_atlas.py`, one moving part with a job each): drover (S, turning drum of canisters), bullock (M tug, cable reel), percheron (M warship, missiles under sliding cargo lids), dray (L, crane that rolls along the deck), teamster (L, two wagons that swing behind), clydesdale (XL, four pairs of arms round its tanks).
 - **Tidewright, wider range** (`fine_tidewright.py`): limpet (S, ring of cutters), cuttle (S, rippling fins), trawler (M, two magnet booms), floe (M warship, harpoon gun down the hull that kicks back), dredger (L, crane and claw), capstan (L, winch in a horseshoe hull).
-- **Halcyon, wider range** (`fine_halcyon.py`): riviera (S, disc whose rim turns). Angus's bar for the brand: one smooth crimson hull, brass lines running over every part, a glass dome, nothing bolted on.
+- **Halcyon, wider range** (`fine_halcyon.py`): mistral (S, wing fans that open on boost), aurelia (M, glass bell with trailing ribbons). Angus picked these two; smooth discs covered in brass lines were too much orange.
 - **Earned, never sold** (`fine_yards.py`, from the crew ships in `fine_crews.py`): outrider (System Security), gaff (Unregistered).
 
 Every ship is fully flyable solo. Each one must read as unique at a glance: different silhouette, colours and signature parts. Mining ships look industrial; combat ships look military; stealth ships are low-key with small holds.

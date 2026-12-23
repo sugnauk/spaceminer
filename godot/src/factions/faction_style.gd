@@ -117,8 +117,8 @@ const CREWS := {
 const MAKERS := {"concord": ["Corvane", "Umbra", "Halcyon"], "rust": ["Optimus", "Atlas", "Tidewright"], "you": ["WarTech", "Helix"]}
 const BOUGHT := {
 	"concord": {
-		"fighter": ["", "halyard", "riviera", "vesper"], "interceptor": ["", "starling", "halyard"],
-		"gunship": ["", "flint", "consul"], "corvette": ["", "consul", "strix"],
+		"fighter": ["", "halyard", "mistral", "vesper"], "interceptor": ["", "starling", "halyard"],
+		"gunship": ["", "flint", "consul"], "corvette": ["", "consul", "strix", "aurelia"],
 		"frigate": ["", "castellan", "duskwing"], "destroyer": ["", "seneschal", "", "nocturne"], "cruiser": ["", "palatine", "cormorant"]},
 	"rust": {
 		"fighter": ["", "limpet", "barnacle"], "interceptor": ["", "cuttle", "badger"], "gunship": ["", "scrapjaw", "drover"],

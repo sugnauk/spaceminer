@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://djkrj2ptqsj15"
-path="res://.godot/imported/vx_wk_riviera_halo.png-72d353d1a9eb66c778f4ec8dc4e74706.ctex"
+uid="uid://1p7o5g2cv42"
+path="res://.godot/imported/vx_wk_aurelia_outer_r.png-1e19ea1daac6078b499d6df9c4b2e09a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/voxel/vx_wk_riviera_halo.png"
-dest_files=["res://.godot/imported/vx_wk_riviera_halo.png-72d353d1a9eb66c778f4ec8dc4e74706.ctex"]
+source_file="res://assets/voxel/vx_wk_aurelia_outer_r.png"
+dest_files=["res://.godot/imported/vx_wk_aurelia_outer_r.png-1e19ea1daac6078b499d6df9c4b2e09a.ctex"]
 
 [params]
 
