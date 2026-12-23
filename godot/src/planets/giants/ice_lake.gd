@@ -172,7 +172,8 @@ func _split(p: Vector2, r: float, k: float):
 			data[i + 1] = maxi(data[i + 1], int(clampf((1.0 - q.distance_to(p) / r) * 1.4, 0.0, 1.0) * k * 255.0))
 	dirty = true
 
-## The nearest place to climb out from p, rather that way (dir) if you say so.
+## The nearest place to climb out from p, rather that way (dir) if you say so:
+## pushing on across a hole takes you over it, not back where you fell in.
 func edge(p: Vector2, dir := Vector2.ZERO) -> Vector2:
 	var best := INF
 	var at := p
@@ -181,7 +182,7 @@ func edge(p: Vector2, dir := Vector2.ZERO) -> Vector2:
 		for i in range(1, 60):
 			var q := p + d * i * 7.0
 			if not hole(q) and not hole(q + d * 9.0):
-				var s := i * 7.0 * (1.0 - 0.45 * d.dot(dir)) + (400.0 if h.beast.blocks(q + d * 9.0) else 0.0)
+				var s := i * 7.0 * (1.0 - 0.45 * d.dot(dir)) + maxf(0.0, -d.dot(dir)) * 160.0 + (400.0 if h.beast.blocks(q + d * 9.0) else 0.0)
 				if s < best:
 					best = s
 					at = q + d * 9.0

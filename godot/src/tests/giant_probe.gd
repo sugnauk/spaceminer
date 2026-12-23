@@ -161,6 +161,8 @@ func think():
 		if p.distance_to(h.camp) < 30.0:
 			sc.interact()
 			camps += 1
+		if kind == "kraken":
+			_keep_dry(p)
 		return
 	if kind != "worm":
 		call("_think_" + kind, p)
