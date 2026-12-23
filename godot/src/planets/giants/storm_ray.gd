@@ -1,5 +1,5 @@
 extends RefCounted
-## The Storm ray: it never lands. It lives in the thunderheads over high iron
+## The Storm ray: it flies, and only comes down when you bring it down. It lives in the thunderheads over high iron
 ## rock, and hangs lightning under itself. You learn it like a boss
 ## (learned.gd): it attacks in orders, each of them ends in an opening, and
 ## between them you cut the three bright veins on each wing. A vein that is
@@ -12,7 +12,7 @@ extends RefCounted
 ##           through it. clap_late holds its wings up longer than you'd think
 ##   lash    whips round on the spot, its tail out along the ground
 ##   bolts   strikes where you are going, to a beat. Three beats to know
-##   skim    dives and skims the ground on its belly, and is spent after it.
+##   skim    swoops low along a line over you, and is spent after it.
 ##           Into a storm spire and it knocks itself down
 ##  past the middle the storm breaks:
 ##   orbs    ball lightning that drifts after you: shoot it, or lead it away
@@ -42,7 +42,7 @@ const FLEE := 0.25
 const PARTS := [["left", "Left wing"], ["right", "Right wing"], ["tail", "Sting"], ["horns", "Scoops"]]
 const LANES := [205.0, 140.0, 75.0]                  # how far out under it each vein's line hangs
 const LANE_R := 17.0
-const HIGH := 150.0
+const HIGH := 275.0                                 # it is a flyer: its shadow lies well clear of it
 const RING_V := 540.0
 const RING_R := 480.0
 const SKIM_R := 92.0
@@ -75,25 +75,25 @@ const SEQS := [
 
 ## How it holds itself. lift, curl, sweep, twist, amp: its wings (ray_body.gd
 ## wing()); lean: one wing up, one down; tturn..twave: its tail.
-const REST := {"lift": 0.06, "curl": 0.26, "sweep": -4.0, "twist": 0.0, "amp": 0.17, "lean": 0.0, "pitch": 0.0, "roll": 0.0, "alt": HIGH, "open": 0.25, "grip": 0.3,
+const REST := {"lift": 0.08, "curl": 0.26, "sweep": -4.0, "twist": 0.0, "amp": 0.36, "lean": 0.0, "pitch": 0.0, "roll": 0.0, "alt": HIGH, "open": 0.25, "grip": 0.3,
 	"tturn": 0.0, "tlate": 0.0, "tlift": 0.10, "twave": 0.42, "charge": 0.0, "head": 0.0}
 const POSES := {
 	"glide": {},
-	"hover": {"lift": 0.14, "curl": 0.34, "amp": 0.36, "pitch": 0.16, "tlift": -0.25, "alt": 128.0},
+	"hover": {"lift": 0.14, "curl": 0.34, "amp": 0.46, "pitch": 0.16, "tlift": -0.25, "alt": 245.0},
 	"dash": {"lift": 0.10, "curl": 0.12, "sweep": -34.0, "amp": 0.10, "pitch": -0.06, "tlift": 0.03, "twave": 0.2, "open": 0.05},
-	"up": {"lift": 0.80, "curl": 0.55, "sweep": 8.0, "amp": 0.0, "pitch": 0.26, "alt": 140.0, "open": 0.7, "tlift": -0.45, "grip": 0.0},
-	"clap": {"lift": -0.42, "curl": -0.52, "sweep": -16.0, "amp": 0.0, "pitch": -0.10, "alt": 96.0, "open": 1.0, "tlift": 0.4},
-	"coil": {"lift": 0.22, "curl": 0.3, "amp": 0.12, "alt": 74.0, "tturn": 1.5, "tlate": 0.9, "tlift": -0.42, "twave": 0.1, "pitch": 0.10},
-	"lash": {"lift": 0.10, "curl": 0.5, "amp": 0.0, "alt": 62.0, "tturn": -0.9, "tlate": -0.4, "tlift": -0.55, "twave": 0.05, "pitch": 0.05},
-	"rear": {"lift": 0.5, "curl": 0.4, "amp": 0.22, "pitch": 0.42, "alt": 150.0, "open": 1.0, "tlift": -0.7, "grip": 0.0},
-	"back": {"lift": 0.55, "curl": 0.4, "sweep": -30.0, "amp": 0.0, "pitch": 0.35, "alt": 205.0, "tlift": 0.1, "open": 0.5},
-	"skim": {"lift": 0.24, "curl": 0.16, "sweep": -44.0, "amp": 0.0, "pitch": -0.03, "alt": 27.0, "tlift": 0.06, "twave": 0.15, "open": 1.0, "grip": 0.0},
-	"feed": {"lift": 0.34, "curl": 0.62, "sweep": -6.0, "amp": 0.17, "pitch": -0.42, "alt": 92.0, "open": 1.0, "grip": 0.95, "tlift": 0.55, "twave": 0.6},
-	"spent": {"lift": -0.06, "curl": -0.10, "sweep": -10.0, "amp": 0.10, "pitch": 0.03, "alt": 44.0, "open": 0.7, "tlift": -0.2, "twave": 0.25},
+	"up": {"lift": 0.80, "curl": 0.55, "sweep": 8.0, "amp": 0.0, "pitch": 0.26, "alt": 270.0, "open": 0.7, "tlift": -0.45, "grip": 0.0},
+	"clap": {"lift": -0.42, "curl": -0.52, "sweep": -16.0, "amp": 0.0, "pitch": -0.10, "alt": 185.0, "open": 1.0, "tlift": 0.4},
+	"coil": {"lift": 0.22, "curl": 0.3, "amp": 0.2, "alt": 165.0, "tturn": 1.5, "tlate": 0.9, "tlift": -0.5, "twave": 0.1, "pitch": 0.10},
+	"lash": {"lift": 0.10, "curl": 0.5, "amp": 0.0, "alt": 86.0, "tturn": -0.9, "tlate": -0.4, "tlift": -0.95, "twave": 0.05, "pitch": 0.05},
+	"rear": {"lift": 0.5, "curl": 0.4, "amp": 0.34, "pitch": 0.42, "alt": 265.0, "open": 1.0, "tlift": -0.7, "grip": 0.0},
+	"back": {"lift": 0.55, "curl": 0.4, "sweep": -30.0, "amp": 0.0, "pitch": 0.35, "alt": 310.0, "tlift": 0.1, "open": 0.5},
+	"skim": {"lift": 0.24, "curl": 0.16, "sweep": -44.0, "amp": 0.0, "pitch": -0.03, "alt": 88.0, "tlift": 0.06, "twave": 0.15, "open": 1.0, "grip": 0.0},
+	"feed": {"lift": 0.34, "curl": 0.62, "sweep": -6.0, "amp": 0.30, "pitch": -0.42, "alt": 200.0, "open": 1.0, "grip": 0.95, "tlift": 0.55, "twave": 0.6},
+	"spent": {"lift": -0.02, "curl": 0.05, "sweep": -10.0, "amp": 0.44, "pitch": 0.10, "alt": 150.0, "open": 0.7, "tlift": -0.2, "twave": 0.25},
 	"crash": {"lift": -0.30, "curl": -0.15, "sweep": -20.0, "amp": 0.03, "pitch": -0.05, "alt": 23.0, "open": 0.55, "grip": 0.1, "tlift": -0.4, "twave": 0.2},
-	"spin": {"lift": 0.30, "curl": 0.1, "amp": 0.06, "pitch": 0.06, "alt": 118.0, "open": 1.0, "tlift": 0.3, "tturn": 0.9},
-	"gather": {"lift": 0.62, "curl": 0.9, "sweep": 14.0, "amp": 0.02, "pitch": 0.2, "alt": 165.0, "open": 0.0, "grip": 1.0, "tturn": 0.5, "tlate": 1.3, "tlift": -0.3},
-	"burst": {"lift": -0.22, "curl": -0.35, "sweep": -8.0, "amp": 0.0, "pitch": 0.10, "alt": 120.0, "open": 1.0, "tlift": 0.3, "grip": 0.0},
+	"spin": {"lift": 0.30, "curl": 0.1, "amp": 0.06, "pitch": 0.06, "alt": 215.0, "open": 1.0, "tlift": 0.3, "tturn": 0.9},
+	"gather": {"lift": 0.62, "curl": 0.9, "sweep": 14.0, "amp": 0.02, "pitch": 0.2, "alt": 285.0, "open": 0.0, "grip": 1.0, "tturn": 0.5, "tlate": 1.3, "tlift": -0.3},
+	"burst": {"lift": -0.22, "curl": -0.35, "sweep": -8.0, "amp": 0.0, "pitch": 0.10, "alt": 215.0, "open": 1.0, "tlift": 0.3, "grip": 0.0},
 }
 ## [how quick, how firm] (under 1 it swings past and back)
 const SPRING := {"lift": [6.0, 0.50], "curl": [5.0, 0.42], "sweep": [5.0, 0.6], "lean": [4.0, 0.5], "amp": [3.4, 1.0], "pitch": [4.6, 0.55], "roll": [4.2, 0.55], "alt": [3.4, 0.62],
@@ -308,7 +308,7 @@ func _ease(dt: float):
 
 ## Every beat of its wings comes down on the rock.
 func _downwash():
-	var k := clampf((190.0 - alt()) / 120.0, 0.0, 1.0) * clampf(float(q.amp[0]) / 0.3, 0.3, 1.2)
+	var k := clampf((330.0 - alt()) / 220.0, 0.0, 1.0) * clampf(float(q.amp[0]) / 0.3, 0.3, 1.2)
 	if k < 0.08:
 		return
 	h.sound("ray_wing", -13.0 + 7.0 * k)
@@ -340,6 +340,14 @@ func _hang(dt: float, at: Vector2, a: float, pace := 240.0, rate := 2.6):
 	var d := at - p
 	vel = vel.lerp(d.normalized() * minf(d.length() * 2.4, pace), minf(1.0, dt * 3.0))
 	p += vel * dt
+
+## Round and round over you, banked into it. It keeps to the far side, so what
+## you see of it is always above you on the screen and its shadow by your feet.
+func _circle(dt: float, pace := 360.0):
+	var c: Vector2 = sc.player.p + Vector2(0, -150.0)
+	var k := Vector2(300.0, 130.0)
+	var a := ((p - c) / k).angle() + 0.75 * turn_s
+	_steer(dt, h.inside(c + Vector2.from_angle(a) * k, 30.0), pace, 3.2)
 
 ## Flies there and slows: true when it has come near enough.
 func _reach(dt: float, at: Vector2, near := 50.0, pace := 430.0) -> bool:
@@ -474,7 +482,7 @@ func _st_wake(dt: float):
 		h.sound("ray_call", 2.0)
 	if t < 9.4:                                        # down out of the cloud, over the rod
 		shown = true
-		pose("back" if t < 7.6 else "rear", {"alt": lerpf(430.0, 170.0, smoothstep(6.4, 8.6, t))})
+		pose("back" if t < 7.6 else "rear", {"alt": lerpf(430.0, 265.0, smoothstep(6.4, 8.6, t))})
 		_hang(dt, c + Vector2(0, -110.0), PI * 0.5, 420.0)
 		if t > 8.2 and _tick(dt, 0.35):
 			_sky(c + Vector2(rng.randf_range(-260, 260), rng.randf_range(-120, 120)))
@@ -572,13 +580,13 @@ func _run_pass(dt: float, w: float, room: bool):
 		return
 	var d: Vector2 = line.d
 	if mt < w:
-		pose("back", {"charge": smoothstep(0.0, w, mt), "alt": 150.0, "pitch": 0.2})
+		pose("back", {"charge": smoothstep(0.0, w, mt), "alt": 275.0, "pitch": 0.2})
 		_turn(dt, d.angle(), 5.0)
 		vel = vel.lerp(-d * 40.0, minf(1.0, dt * 4.0))
 		p += vel * dt
 		line.a = p
 		return
-	pose("dash", {"charge": 0.75, "alt": 118.0})
+	pose("dash", {"charge": 0.75, "alt": 225.0})
 	brisk = 1.8
 	if brain.once("go"):
 		h.sound("ray_pass", 2.0)
@@ -706,7 +714,7 @@ func _st_lash(dt: float):
 		var g: float = h.ground(p)
 		for x in _tail():
 			var c: Vector3 = x[0]
-			if c.z - g < 62.0 and float(x[4]) > 0.2:
+			if c.z - g < 80.0 and float(x[4]) > 0.2:
 				brain.land("lash", func(y): return y.distance_to(Vector2(c.x, c.y)) < 30.0, bite() * 0.85, p, 60.0)
 				if h.bed != null and c.z - g < 44.0 and rng.randf() < 0.5:
 					var v := Vector2.from_angle(rng.randf() * TAU) * 70.0
@@ -720,8 +728,8 @@ func _tail() -> Array:
 	return o.get("line", [])
 
 func _st_bolts(dt: float):
-	pose("hover", {"charge": 0.45, "amp": 0.26})
-	_hang(dt, _perch(270.0), _face(), 200.0)
+	pose("glide", {"charge": 0.45})
+	_circle(dt)
 	if mt < 0.5:
 		return
 	if brain.once("beat"):
@@ -774,7 +782,7 @@ func _st_skim(dt: float):
 	vel = d * float(line.v)
 	p += vel * dt
 	line.s = (p - (line.a as Vector2)).dot(d)
-	if alt() < 80.0:
+	if alt() < 125.0:
 		var c: Vector2 = p + d * 30.0
 		brain.land("skim", func(x): return Geometry2D.get_closest_point_to_segment(x, c - d * 90.0, c + d * 60.0).distance_to(x) < SKIM_R - 14.0, bite(), p - d * 60.0, 90.0)
 		_plough(d)
@@ -790,7 +798,7 @@ func _st_skim(dt: float):
 			_to("settle")
 
 func _st_settle(dt: float):                             # up again after a skim, before the next
-	pose("back", {"alt": 150.0})
+	pose("back", {"alt": 240.0})
 	_steer(dt, p + vel, 360.0)
 	if mt > 0.45:
 		_then()
@@ -808,18 +816,16 @@ func _on_way(a: Vector2, d: Vector2, l: float) -> Dictionary:
 			out = s
 	return out
 
+## The wind of it, along the ground under a swoop.
 func _plough(d: Vector2):
 	if h.bed == null:
 		return
-	h.bed.live(h.SandBed.WAVE, p + d * 46.0, Vector2(60.0, 100.0), 15.0, 4.0, d.angle())
-	h.bed.leave(h.SandBed.TROUGH, p, Vector2(40.0, 58.0), 6.0, 13.0, 9.0, d.angle())
-	for i in range(9):
+	h.trample(p, 90.0)
+	for i in range(6):
 		var s := 1.0 if i % 2 else -1.0
-		var v: Vector2 = d.orthogonal() * s * rng.randf_range(60.0, 210.0) + d * rng.randf_range(0.0, 160.0)
-		h.bed.grain(v.y > 0.0, p + d.orthogonal() * s * rng.randf_range(10.0, 60.0) + d * 40.0, 4.0, v, rng.randf_range(60.0, 260.0))
-	if rng.randf() < 0.6:
-		h.bed.puff(true, p + d.orthogonal() * rng.randf_range(-90, 90), 8.0, 70.0, -d * 30.0, 30.0, 1.5)
-	h.quake(0.5, p, 600.0)
+		var v: Vector2 = d.orthogonal() * s * rng.randf_range(60.0, 190.0) + d * rng.randf_range(40.0, 200.0)
+		h.bed.grain(v.y > 0.0, p + d.orthogonal() * s * rng.randf_range(10.0, 90.0) - d * 30.0, 2.0, v, rng.randf_range(20.0, 90.0))
+	h.quake(0.4, p, 600.0)
 
 func _hit_spire(s: Dictionary, d: Vector2):
 	h.quake(1.5, sc.player.p, 1200.0)
@@ -834,8 +840,8 @@ func _hit_spire(s: Dictionary, d: Vector2):
 		_crash("It flew into the rock, and it's down!")
 
 func _st_orbs(dt: float):
-	pose("rear", {"alt": 140.0, "charge": 0.6})
-	_hang(dt, _perch(260.0), _face(), 160.0)
+	pose("glide", {"alt": 250.0, "charge": 0.6})
+	_circle(dt)
 	var n := 4 if h.phase != "last" else 5
 	for i in range(n):
 		if mt > 0.55 + i * 0.22 and brain.once("o%d" % i):
@@ -847,8 +853,8 @@ func _st_orbs(dt: float):
 		_then()
 
 func _st_cage(dt: float):
-	pose("gather", {"charge": 0.9})
-	_hang(dt, _perch(330.0), _face(), 160.0)
+	pose("glide", {"charge": 0.9})
+	_circle(dt)
 	if mt > 0.55 and brain.once("cage"):
 		var c: Vector2 = h.inside(sc.player.p, 130.0)
 		cage = {"p": c, "t": 0.0, "gap": (c - p).angle() + (1.0 if rng.randf() < 0.5 else -1.0) * rng.randf_range(0.5, 1.4), "way": 1.0 if rng.randf() < 0.5 else -1.0, "id": "cage%d" % rng.randi()}
@@ -1026,7 +1032,7 @@ func _feed_at() -> Vector2:
 func _st_tofeed(dt: float):
 	if brain.once("side"):
 		turn_s = 1.0 if p.x > (spire.p as Vector2).x else -1.0
-	pose("glide" if mt < 0.6 else "hover", {"alt": 130.0})
+	pose("glide" if mt < 0.6 else "hover", {"alt": 220.0})
 	var at := _feed_at()
 	var near := p.distance_to(at) < 60.0
 	if p.distance_to(at) > 230.0:
@@ -1071,18 +1077,19 @@ func _burst_spire():
 	if st != "dying":
 		_crash("The spire burst under it, and it's down!")
 
+## Worn out: it flaps to stay up, in a slow round over where it stopped.
+func _sag(dt: float):
+	_steer(dt, h.inside(p, 170.0) + fwd().rotated(0.7 * turn_s) * 200.0, 190.0 if mt < 0.7 else 62.0, 1.0)
+
 func _op_spent(dt: float):
 	pose("spent")
-	if mt < 0.7:
-		_steer(dt, p + fwd() * 200.0, 190.0, 1.2)
-	else:
-		_hang(dt, p, yaw, 30.0)
+	_sag(dt)
 	if wane <= 0.0:
 		_then()
 
 func _op_drained(dt: float):
-	pose("spent", {"alt": 34.0, "open": 1.0, "twave": 0.12})
-	_hang(dt, p, yaw, 24.0)
+	pose("spent", {"alt": 130.0, "open": 1.0, "twave": 0.12})
+	_sag(dt)
 	if wane <= 0.0:
 		_then()
 
@@ -1126,7 +1133,7 @@ func _op_crash(dt: float):
 		_to("rise")
 
 func _st_rise(dt: float):
-	pose("hover", {"alt": 150.0, "amp": 0.5})
+	pose("hover", {"alt": 230.0, "amp": 0.5})
 	_hang(dt, h.inside(p, 120.0), _face(), 60.0)
 	if brain.once("up"):
 		h.sound("ray_scream", -1.0)
@@ -1139,7 +1146,7 @@ func _st_rise(dt: float):
 
 ## Past the middle: up it goes, and the storm breaks.
 func _st_break(dt: float):
-	pose("rear", {"alt": 210.0, "charge": 0.9})
+	pose("rear", {"alt": 300.0, "charge": 0.9})
 	_hang(dt, h.inside(p.lerp(h.field.get_center(), 0.02), 120.0), _face(), 140.0)
 	if brain.once("cry"):
 		h.sound("ray_scream", 4.0)
@@ -1168,7 +1175,7 @@ func _run():
 func _st_run(dt: float):
 	var c: Vector2 = h.lair
 	if mt < 5.0:                                        # round the edge of its country, bleeding light
-		pose("glide", {"alt": 230.0, "amp": 0.26})
+		pose("glide", {"alt": 310.0})
 		var a := mt * 0.9 * turn_s + (p - c).angle() * 0.0
 		_steer(dt, h.field.get_center() + Vector2(cos(a) * 760.0, sin(a) * 330.0), 430.0)
 		if _tick(dt, 0.4):
@@ -1369,7 +1376,7 @@ func _effects(dt: float):
 	hits = hits.filter(func(b): return not b.has("done"))
 	for x in orbs:
 		x.t = float(x.t) + dt
-		x.z = move_toward(float(x.z), 15.0, dt * 110.0)
+		x.z = move_toward(float(x.z), 15.0, dt * 170.0)
 		var d: Vector2 = (sc.player.p as Vector2) - x.p
 		x.v = (x.v as Vector2).lerp(d.normalized() * (74.0 + 14.0 * h.tier()) * (0.75 if float(x.t) < 0.8 else 1.0), minf(1.0, dt * 1.7))
 		x.p += (x.v as Vector2) * dt
@@ -1412,7 +1419,7 @@ func _aim_points():
 		for v in range(3):
 			if float(veins[s][v]) > 0.0:
 				for k in [0.18, 0.38, 0.58, 0.78, 0.95]:
-					_spot(Body.vein(o, s, v, k), ("l%d" if s == 0 else "r%d") % v, 19.0)
+					_spot(Body.vein(o, s, v, k), ("l%d" if s == 0 else "r%d") % v, 23.0)
 	_spot(Body.at(o, Vector3(54, 0, 6)), "head", 40.0)
 	_spot(Body.at(o, Vector3(10, 0, 6)), "body", 36.0)
 	_spot(Body.at(o, Vector3(-40, 0, 4)), "body", 30.0)
@@ -1431,7 +1438,7 @@ func soft(key: String) -> float:
 		return 0.05
 	var on: bool = st in OPENS
 	if key.length() == 2:
-		return 1.25 if on else 0.42
+		return 1.35 if on else 0.52
 	match key:
 		"head":
 			return 0.95 if on else 0.20
@@ -1771,8 +1778,8 @@ func shade():
 	var vt: float = sc.vox.view_tan
 	var lift: float = h.site_z(p) * vt
 	var off := Vector2(up * 0.22, up * 0.12 - lift)
-	var soft_ := 12.0 + up * (0.10 if shown else 0.02)
-	var dark := clampf(0.62 - up * 0.0006, 0.42, 0.6) if shown else 0.86   # alone, it has to tell you what's up there
+	var soft_ := 9.0 + up * (0.02 if shown else 0.02)
+	var dark := clampf(0.80 - up * 0.0004, 0.64, 0.76) if shown else 0.86   # alone, it has to tell you what's up there
 	var inner := Body.outline(o)
 	var outer := Body.outline(o, soft_)
 	var n := inner.size() / 2

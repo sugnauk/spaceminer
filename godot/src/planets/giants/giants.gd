@@ -59,7 +59,7 @@ const KINDS := {
 			{"key": "camp", "label": "Close to the camp and its ammunition", "at": [0.44, 0.80], "say": ""}],
 		"bait": "vx_gb_krak_winch", "bait_say": "The meat is down the hole. Get clear of it",
 		"parts": {"arms": "kr_hook", "crown": "kr_crown", "fins": "kr_fin", "eye": "kr_eye"}, "always": "kr_ink", "trophy": "vx_gb_krak_hook"},
-	"ray": {"name": "Storm ray", "biomes": ["ashland", "ironwood"], "tier": 4, "cuts": [0.6, 0.25], "den": "rock", "zoom": 0.5, "pan": 440.0, "lair": [0.5, 0.40],
+	"ray": {"name": "Storm ray", "biomes": ["ashland", "ironwood"], "tier": 4, "cuts": [0.6, 0.25], "den": "rock", "zoom": 0.45, "pan": 440.0, "lair": [0.5, 0.40],
 		"names": ["Old Thunderhead", "The Grey Sail", "Mother Squall", "Long Weather", "The Ninth Wave", "Blue Agnes", "The Quiet Before"],
 		"desc": "%s, a Storm ray, has brought down every survey drone sent over %s on %s. It never lands. It drinks lightning, and it hangs lightning under itself. Track it, call a storm down and kill it",
 		"slabs": [[0.13, 0.42], [0.31, 0.66], [0.37, 0.22], [0.63, 0.24], [0.69, 0.68], [0.87, 0.40]],
