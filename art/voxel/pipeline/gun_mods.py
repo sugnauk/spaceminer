@@ -57,63 +57,91 @@ def blank(length, height, at):
     return s
 
 
+# Sizes follow the guns: a tube is thinner than the receiver it sits on, a
+# bell or a can about as thick as it, and nothing is longer than half the gun.
+# Each comes in two sizes: small ones go on guns up to SMALL cells long.
+
+SMALL = 22
+
 # ------------------------------------------------------------------- sights
 # at: the middle of the foot, which stands on top of the receiver
 
 
-def spark():
+def spark(small=False):
     """Spark sight: a hooded pane with one red dot hanging in it."""
+    if small:
+        s = art("""
+..AAA
+.A..A
+KKKKK
+""", (2, 0))
+        s.box(3, 5, 1, 2, 3, "glass").box(3, 5, 1, 2, 1, "neon_red")
+        return s
     s = art("""
-....AAAA
-...AA..A
-..A....A
-KKKKKKKK
-.kk..kk.
-""", (4, 0))
-    s.box(5, 6, 2, 5, 3, "glass").box(5, 6, 3, 4, 1, "neon_red")
-    s.box(3, 7, 2, 4, 5, None)                                # open at the sides
-    s.box(6, 7, 2, 5, 5, A).box(6, 7, 2, 4, 3, "glass").box(6, 7, 3, 4, 1, "neon_red")
-    s.box(1, 3, 2, 3, 3, "gunmetal")
+...AAA
+..A..A
+.A...A
+KKKKKK
+""", (3, 0))
+    s.box(3, 5, 1, 3, 5, None)                                # open at the sides
+    s.box(4, 5, 1, 3, 3, "glass").box(4, 5, 1, 2, 1, "neon_red")
     return s
 
 
-def hunter():
-    """Hunter scope: short, fat and round, a tall dial, two rings to hold it."""
-    s = blank(13, 10, (5, 0))
-    for x in (3, 7):
-        s.box(x, x + 2, 0, 3, 3, "dark")
-    turned(s, 0, 5, [(1, 3, "gunmetal2", (2, "glass")), (2, 3, "gunmetal2"), (1, 2, "gunmetal"), (1, 3, "dark"), (2, 2, "gunmetal"), (1, 3, "dark"),
-                     (1, 2, "gunmetal"), (2, 3, A), (1, 3, "gunmetal2"), (1, 3, "gunmetal2", (1, "neon_cyan"))])
-    return s.box(5, 7, 7, 9, 3, A).box(5, 7, 9, 10, 1, "gunmetal")
+def hunter(small=False):
+    """Hunter scope: short and round, a dial, two rings to hold it."""
+    if small:
+        s = blank(7, 5, (3, 0))
+        s.box(2, 5, 0, 1, 3, "dark")
+        turned(s, 0, 2, [(1, 1, "gunmetal2", (0, "neon_cyan")), (1, 1, "gunmetal2"), (1, 1, A), (1, 1, "gunmetal"), (1, 1, A), (1, 1, "gunmetal2"), (1, 1, "gunmetal2", (0, "neon_cyan"))])
+        return s.box(3, 4, 4, 5, 1, "gunmetal")
+    s = blank(10, 6, (4, 0))
+    for x in (3, 6):
+        s.box(x, x + 1, 0, 1, 3, "dark")
+    turned(s, 0, 2, [(1, 2, "gunmetal2", (1, "glass")), (1, 2, "gunmetal2"), (1, 1, "gunmetal"), (1, 1, "dark"), (2, 1, "gunmetal"), (1, 1, "dark"),
+                     (1, 2, A), (1, 2, "gunmetal2"), (1, 2, "gunmetal2", (1, "neon_cyan"))])
+    return s.box(4, 6, 4, 5, 3, A).box(4, 6, 5, 6, 1, "gunmetal")
 
 
-def farglass():
-    """Farglass: a scope as long as a forearm, a slim round tube between two
-    bells, three dials."""
-    s = blank(20, 11, (9, 0))
-    for x in (5, 11):
-        s.box(x, x + 2, 0, 4, 3, "dark")
-    turned(s, 0, 6, [(1, 3, "gunmetal2", (2, "neon_cyan2")), (2, 3, "gunmetal2"), (1, 2, A), (1, 2, "gunmetal"), (2, 2, "dark"), (1, 2, "gunmetal"), (2, 2, A),
-                     (1, 2, "gunmetal"), (2, 2, "dark"), (1, 2, A), (1, 3, "gunmetal2"), (4, 4, "gunmetal2"), (1, 4, "gunmetal2", (3, "neon_cyan2"))])
-    s.box(8, 10, 5, 8, 7, "steel").box(8, 10, 8, 10, 3, "steel")   # the dials
-    return s
+def farglass(small=False):
+    """Farglass: a long slim tube between two bells, with dials."""
+    if small:
+        s = blank(10, 5, (4, 0))
+        for x in (2, 5):
+            s.box(x, x + 1, 0, 1, 1, "dark")
+        turned(s, 0, 2, [(1, 1, "gunmetal2", (0, "neon_cyan2")), (1, 1, A), (1, 1, "dark"), (2, 1, "gunmetal"), (1, 1, "dark"), (1, 1, A),
+                         (2, 2, "gunmetal2"), (1, 2, "gunmetal2", (1, "neon_cyan2"))])
+        return s.box(3, 5, 4, 5, 1, "steel")
+    s = blank(16, 6, (6, 0))
+    for x in (3, 8):
+        s.box(x, x + 1, 0, 1, 3, "dark")
+    turned(s, 0, 2, [(1, 2, "gunmetal2", (1, "neon_cyan2")), (1, 2, "gunmetal2"), (1, 1, A), (1, 1, "dark"), (4, 1, "gunmetal"), (1, 1, "dark"), (2, 1, "gunmetal"),
+                     (1, 1, A), (3, 2, "gunmetal2"), (1, 2, "gunmetal2", (1, "neon_cyan2"))])
+    return s.box(5, 7, 2, 3, 5, "steel").box(5, 7, 4, 5, 3, "steel").box(5, 7, 5, 6, 1, "steel")    # the dials
 
 
-def owl():
+def owl(small=False):
     """Owl eye: a night sight with an owl's brow and lit eyes all round."""
+    if small:
+        s = art("""
+A...A
+AAAAA
+JaxaJ
+.KKK.
+""", (2, 0), a=(A2, 5), x=("neon_amber", 5))
+        s.box(0, 5, 3, 4, 1, None)
+        return s.box(4, 5, 1, 2, 5, "neon_amber").box(4, 5, 1, 2, 1, A2)
     s = art("""
-.A......A.
-.AA....AA.
-.JAAAAAAJ.
-.JaaJaaJJJ
-.JaxaaxaJi
-.JaaJaaJJ.
-..JJJJJJ..
-..kk..kk..
-""", (5, 0), a=(A2, 9), x=("neon_amber", 9), i=(BONE, 3))
-    s.box(0, 10, 6, 8, 3, None)                               # the ears stand apart
+A.....A
+AA...AA
+JAAAAAJ
+JaxaxaJ
+JaaaaaJ
+.kk.kk.
+""", (3, 0), a=(A2, 7), x=("neon_amber", 7))
+    s.box(0, 7, 4, 6, 3, None)                                # the ears stand apart
     for y in (2, -2):
-        s.box(8, 10, 3, 6, 3, A2, y).box(9, 11, 4, 5, 1, "neon_amber", y)
+        s.box(6, 7, 2, 3, 1, "neon_amber", y)
     return s
 
 
@@ -121,85 +149,100 @@ def owl():
 # at: the back of the bore, which goes onto the front of the barrel
 
 
-def hush():
+def hush(small=False):
     """Hush silencer: a long round can, vented, with the maker's band."""
-    s = blank(14, 7, (0, 3))
-    return turned(s, 0, 3, [(1, 2, "steel2"), (3, 3, "gunmetal2"), (1, 3, "dark"), (1, 3, "gunmetal2"), (1, 3, "dark"), (1, 3, "gunmetal2"), (2, 3, A),
-                            (3, 3, "gunmetal2"), (1, 2, "gunmetal2", (1, "dark"))])
+    s = blank(7 if small else 11, 5, (0, 2))
+    if small:
+        return turned(s, 0, 2, [(1, 1, "steel2"), (2, 2, "gunmetal2"), (1, 2, A), (2, 2, "gunmetal2"), (1, 1, "gunmetal2", (0, "dark"))])
+    return turned(s, 0, 2, [(1, 1, "steel2"), (2, 2, "gunmetal2"), (1, 2, "dark"), (1, 2, "gunmetal2"), (1, 2, "dark"), (1, 2, "gunmetal2"), (1, 2, A),
+                            (2, 2, "gunmetal2"), (1, 1, "gunmetal2", (0, "dark"))])
 
 
-def longbarrel():
-    """Long barrel: a collar and a bright new length of round steel, ringed,
-    with a crown at the end."""
-    s = blank(15, 7, (0, 3))
-    turned(s, 0, 3, [(3, 3, A), (1, 2, A2)] + [(1, 2, "steel2"), (1, 2, "steel")] * 3 + [(2, 2, "steel2"), (2, 3, "gunmetal"), (1, 2, "gunmetal", (1, "dark"))])
-    return s.box(12, 14, 6, 8, 1, "gunmetal")
+def longbarrel(small=False):
+    """Long barrel: a collar and a bright new length of steel, ringed, with a
+    crown at the end."""
+    s = blank(7 if small else 13, 6, (0, 2))
+    if small:
+        return turned(s, 0, 2, [(1, 2, A), (1, 1, A2), (3, 1, "steel2"), (1, 1, "gunmetal"), (1, 1, "gunmetal", (0, "dark"))])
+    turned(s, 0, 2, [(2, 2, A), (1, 1, A2)] + [(1, 1, "steel2"), (1, 1, "steel")] * 3 + [(2, 1, "steel2"), (1, 2, "gunmetal"), (1, 1, "gunmetal", (0, "dark"))])
+    return s.box(11, 12, 5, 6, 1, "gunmetal")
 
 
-def howler():
+def howler(small=False):
     """Howler brake: a round pale muzzle, slotted all round, that screams the
     gas out sideways, so the gun stays down."""
-    s = blank(10, 7, (0, 3))
-    return turned(s, 0, 3, [(1, 3, A), (1, 3, BONE), (1, 2, "dark"), (2, 3, BONE), (1, 2, "dark"), (2, 3, BONE), (1, 3, A), (1, 2, "gunmetal2", (1, "dark"))])
+    s = blank(5 if small else 8, 5, (0, 2))
+    if small:
+        return turned(s, 0, 2, [(1, 2, A), (1, 1, "dark"), (1, 2, BONE), (1, 1, "dark"), (1, 2, BONE, (0, "dark"))])
+    return turned(s, 0, 2, [(1, 2, A), (1, 2, BONE), (1, 1, "dark"), (1, 2, BONE), (1, 1, "dark"), (1, 2, BONE), (1, 2, A), (1, 1, "gunmetal2", (0, "dark"))])
 
 
-def bell():
-    """Bell mouth: a round flared horn, wide as a fist and hollow."""
-    s = blank(9, 11, (0, 5))
-    return turned(s, 0, 5, [(2, 2, A), (1, 2, "steel2"), (2, 3, "steel2"), (2, 4, "steel2"), (1, 5, A), (1, 5, A, (4, "dark"))])
+def bell(small=False):
+    """Bell mouth: a round flared horn, hollow."""
+    s = blank(5 if small else 7, 7, (0, 3))
+    if small:
+        return turned(s, 0, 3, [(1, 1, A), (1, 1, "steel2"), (2, 2, "steel2"), (1, 2, A, (1, "dark"))])
+    return turned(s, 0, 3, [(1, 2, A), (2, 1, "steel2"), (2, 2, "steel2"), (1, 3, A), (1, 3, A, (2, "dark"))])
 
 
 # ------------------------------------------------------------- under the barrel
 # at: the middle of the top, which hangs from the handguard
 
 
-def post():
+def post(small=False):
     """Post grip: a round ribbed handle with the maker's band."""
-    s = blank(5, 8, (2, 7))
-    s.box(0, 5, 7, 8, 5, "dark")
-    xx, yy = np.mgrid[0:s.g.shape[0], 0:s.g.shape[1]]
-    pole = ((xx - 2) / 2) ** 2 + ((yy - G.GC) / 1.4) ** 2 <= 1.1    # an oval, narrow across
-    for z, mat in enumerate((BONE, "gunmetal2", A, "gunmetal2", "dark", "gunmetal2", "gunmetal2")):
-        s.g[:, :, z][pole] = M[mat]
+    tall = 4 if small else 6
+    s = blank(3 if small else 4, tall, (1, tall - 1))
+    s.box(0, s.g.shape[0], tall - 1, tall, 3, "dark")
+    for z, mat in enumerate((BONE, "gunmetal2", A, "gunmetal2", "dark")[-(tall - 1):] if not small else (BONE, "gunmetal2", A)):
+        s.box(0, 3, z, z + 1, 3, mat)
     return s
 
 
-def claw():
+def claw(small=False):
     """Talon grip: a raked claw your fingers hook round."""
-    return art("""
-KKKKKKKK
-.HHAAAHH
-..HAAAH.
-.HAAAH..
-.HAAH...
-.ii.....
-.i......
-""", (4, 6), i=(BONE, 3))
-
-
-def bipod():
-    """Bipod: two sprung legs, spread and shod."""
-    s = art("""
+    if small:
+        return art("""
 KKKKK
-.hAh.
-""", (2, 6))
-    big = G.Gun(7, 7)
-    big.at = (2, 6)
-    big.g[:5, :, 5:7] = s.g[:5, :, :2]
-    for n in range(6):
-        y = 1 + n * 4 // 5
+.HAAH
+.HAH.
+.ii..
+""", (2, 3), i=(BONE, 3))
+    return art("""
+KKKKKKK
+.HAAAH.
+.HAAH..
+HAAH...
+.ii....
+.i.....
+""", (3, 5), i=(BONE, 3))
+
+
+def bipod(small=False):
+    """Bipod: two sprung legs, spread and shod."""
+    down = 4 if small else 6
+    s = blank(5, down + 1, (2, down))
+    s.box(0, 4, down, down + 1, 3, "dark").box(1, 3, down - 1, down, 3, A)
+    for n in range(down):
+        y = 1 + n // 2
         for sg in (1, -1):
-            for w in (0, 1):                                  # two wide, so each step holds the last
-                big.box(1 + n // 3, 4 + n // 3, 5 - n, 6 - n, 1, "steel" if n < 4 else A, max(1, y - w) * sg)
-    return big
+            s.box(1 + n // 3, 3 + n // 3, down - 1 - n, down - n, 1, "steel" if n < down - 1 else A, y * sg)
+            if n % 2 == 0 and n:                              # each step holds the last
+                s.box(1 + n // 3, 3 + n // 3, down - 1 - n, down - n, 1, "steel", (y - 1) * sg)
+    return s
 
 
-def lamp():
+def lamp(small=False):
     """Lamp and laser: a stubby round torch with a red eye beneath it."""
-    s = blank(10, 8, (4, 7))
-    s.box(1, 7, 6, 8, 3, "dark")
-    turned(s, 0, 4, [(1, 2, "gunmetal2"), (2, 2, "gunmetal"), (1, 2, "dark"), (2, 2, "gunmetal"), (1, 2, A), (1, 3, A), (1, 3, "gunmetal2"), (1, 3, "gunmetal2", (1, "lamp_white"))])
-    return s.box(4, 8, 0, 2, 1, "gunmetal2").box(8, 9, 0, 1, 1, "neon_red")
+    if small:
+        s = blank(6, 5, (2, 4))
+        s.box(1, 4, 3, 5, 1, "dark")
+        turned(s, 0, 2, [(1, 1, "gunmetal2"), (2, 1, "gunmetal"), (1, 1, A), (1, 1, "gunmetal2"), (1, 1, "gunmetal2", (0, "lamp_white"))])
+        return s.box(4, 5, 0, 1, 1, "neon_red")
+    s = blank(8, 6, (3, 5))
+    s.box(1, 5, 4, 6, 3, "dark")
+    turned(s, 0, 3, [(1, 1, "gunmetal2"), (1, 1, "gunmetal"), (1, 1, "dark"), (2, 1, "gunmetal"), (1, 2, A), (1, 2, "gunmetal2"), (1, 2, "gunmetal2", (1, "lamp_white"))])
+    return s.box(3, 6, 0, 2, 1, "gunmetal2").box(6, 7, 0, 1, 1, "neon_red")
 
 
 MODS = {"spark": ("sight", spark), "hunter": ("sight", hunter), "farglass": ("sight", farglass), "owl": ("sight", owl),
@@ -300,9 +343,14 @@ def livery(key):
     return [M[c] for c in OWN.get(key, LIVERY[HOUSE[key]])] + [M[pale] if (g == M[pale]).sum() > 8 else M["steel"]]
 
 
-def cells(mod):
+def small(key):
+    """Whether a gun takes the small size of everything."""
+    return G.GUNS[key]().L <= SMALL
+
+
+def cells(mod, little=False):
     """[(x, y, z, material)] of an attachment, measured from its place."""
-    s = MODS[mod][1]()
+    s = MODS[mod][1](little)
     return [(int(x) - s.at[0], int(y) - G.GC, int(z) - s.at[1], int(s.g[x, y, z])) for x, y, z in zip(*np.nonzero(s.g))]
 
 
@@ -324,7 +372,7 @@ def fitted(key, mods):
         x, z = MOUNTS[key][slot][:2]
         if slot == "under":
             z -= 1
-        for a, b, c, mat in cells(m):
+        for a, b, c, mat in cells(m, small(key)):
             g[x + a + PAD, b + G.GC, z + c + PAD] = own.get(mat, mat)
     return g
 
@@ -361,8 +409,9 @@ def poses(key):
 
 
 def main():
-    mods = {k: {"slot": slot, "long": max(c[0] for c in cells(k)) + 1, "cells": [v for c in cells(k) for v in c]} for k, (slot, _) in MODS.items()}
-    guns = {k: {"size": [G.GUNS[k]().L, G.GUNS[k]().H], "livery": livery(k),
+    mods = {k: {"slot": slot, "long": max(c[0] for c in cells(k)) + 1, "cells": [v for c in cells(k) for v in c],
+                "small": [v for c in cells(k, True) for v in c], "small_long": max(c[0] for c in cells(k, True)) + 1} for k, (slot, _) in MODS.items()}
+    guns = {k: {"size": [G.GUNS[k]().L, G.GUNS[k]().H], "livery": livery(k), "small": small(k),
                 "mounts": {s: [v[0], v[1], [list(b) for b in v[2:]]] for s, v in m.items()}, "poses": poses(k)} for k, m in MOUNTS.items()}
     out = {"mid": G.GC, "thick": G.GW, "house": [M[A], M[A2], M[BONE]], "skip": G.MASK, "mods": mods, "guns": guns}
     path = os.path.join(V.OUT, "gun_mods.json")
