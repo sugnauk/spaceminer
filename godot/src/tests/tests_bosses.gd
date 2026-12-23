@@ -154,7 +154,14 @@ func test_boss_sites():
 		for i in range(300):
 			room.step_enemy(e, 1.0 / 60.0)
 			shots = maxi(shots, room.bullets.size())
-		ok(shots > 0, "%s: shoots back" % d.name)
+		if room.duel.on():
+			# one you have to learn (tests_duels.gd): here only what he leaves
+			room.duel.begin("fight")
+			room.duel.phase = 2
+			e.hp = 1.0
+			room.duel.open_up("stuck")
+		else:
+			ok(shots > 0, "%s: shoots back" % d.name)
 		m.spoils = ["suit:torso:%s" % d.set, "gun:%s:3" % d.gun]
 		room.hurt_enemy(e, 99999.0, room.player.p)
 		var body: Array = room.drops.filter(func(x): return str(x.kind) == "body")

@@ -673,7 +673,7 @@ func test_steering_jets():
 		var m = JSON.parse_string(FileAccess.get_file_as_string(dir + str(h) + ".json"))
 		var ways := {}
 		for n in m.anchors.get("rcs", []):
-			var end := "bow" if float(n[0]) > 0.0 else "tail"
+			var end := "bow" if float(n[0]) > T.middle(m.anchors.rcs) else "tail"
 			ways["brake" if int(n[3]) == 0 else end + str(int(signf(float(n[1]))))] = true
 		seen += 1
 		if ways.size() < 5:

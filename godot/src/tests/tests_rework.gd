@@ -40,7 +40,7 @@ func test_bus():
 
 func test_save_v7():
 	ok(g.S.has("universe"), "new game has the universe store")
-	ok(g.saver.VERSION == 14 and g.saver.ATLAS_VERSION == 12, "save version 14 (13: packed belts, 14: a new mission in The Hunt), atlas saves from 12")
+	ok(g.saver.VERSION == 15 and g.saver.ATLAS_VERSION == 12, "save version 15 (13: packed belts, 14 and 15: new missions in The Hunt and The White Ravager), atlas saves from 12")
 	var path := "user://test_v7.save"
 	g.S.credits = 1234.0
 	ok(g.saver.save(path), "v7 save writes")
@@ -2790,7 +2790,7 @@ func test_ships_v24():
 			cheapest = minf(cheapest, float(h.price))
 			dearest = maxf(dearest, float(h.price))
 		ok((g.hull_lock(i) == "") != h.has("earned"), "%s is for sale for credits alone, or only earned" % h.name)
-	ok(keys.size() == 72 and keys.has("blackcap") and keys.has("cormorant") and keys.has("skiff") and keys.has("nightjar") and keys.has("halberd") and keys.has("lifeline") and keys.has("ghostrunner"), "72 hulls including the new ones, the fighters and the Skiff starter")
+	ok(keys.size() == 87 and keys.has("blackcap") and keys.has("cormorant") and keys.has("skiff") and keys.has("nightjar") and keys.has("halberd") and keys.has("lifeline") and keys.has("ghostrunner"), "87 hulls including the new ones, the fighters and the Skiff starter")
 	ok(cheapest >= 10000.0 and dearest >= 3000000.0, "ships cost from 10k up to millions")
 	var old_hull := int(g.S.hull_id)
 	var old_cr := float(g.S.credits)

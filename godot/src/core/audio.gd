@@ -127,6 +127,9 @@ const LIMITS := {"collect": [3, 0.05], "break": [4, 0.06], "break_big": [3, 0.1]
 	"ab_charge": [1, 0.2], "ab_lance_charge": [1, 0.5], "ab_arc": [2, 0.2], "ab_emp": [1, 0.3], "ab_rockets": [2, 0.2], "ab_lance": [1, 0.3],
 	"ab_shield": [1, 0.3], "ab_dash": [2, 0.1], "ab_ready": [1, 0.3], "ab_deny": [1, 0.25], "ab_multi": [1, 0.3],
 	"beast_growl": [1, 1.5], "beast_roar": [2, 0.3], "beast_bite": [2, 0.1], "beast_hurt": [2, 0.12], "skin": [1, 0.3],
+	"tin_creak": [2, 0.2], "tin_heave": [1, 0.4], "tin_cock": [1, 0.3], "tin_scrape": [2, 0.15], "tin_drag": [2, 0.2], "tin_whistle": [1, 0.4],
+	"tin_roar": [1, 0.8], "tin_swing": [2, 0.1], "tin_slam": [2, 0.15], "tin_boom": [1, 0.3], "tin_steam": [1, 0.4], "tin_flame": [1, 0.8],
+	"tin_clang": [3, 0.12], "tin_vent": [1, 0.5], "tin_fall": [1, 1.0], "tin_step": [2, 0.08],
 	"brood_spine": [3, 0.06], "brood_hiss": [2, 0.5], "brood_fill": [2, 0.3], "brood_spit": [2, 0.15], "acid_splash": [2, 0.2], "brood_call": [1, 1.0],
 	"claw_swipe": [3, 0.08], "slam": [2, 0.15], "burrow": [2, 0.8], "wing": [2, 0.2],
 	"ult_charge": [2, 0.5], "ult_lance": [2, 0.3], "ult_ready": [1, 1.0],
@@ -175,6 +178,8 @@ func _ready():
 		# hunting (hunting.gd)
 		"beast_growl", "beast_roar", "beast_bite", "beast_hurt", "skin",
 		# the Vharr's soldiers and the animals (onfoot/brood.gd, planets/beasts.gd)
+		"tin_creak", "tin_heave", "tin_cock", "tin_scrape", "tin_drag", "tin_whistle", "tin_roar", "tin_swing", "tin_slam", "tin_boom", "tin_steam", "tin_flame",
+		"tin_clang", "tin_vent", "tin_fall", "tin_step",
 		"brood_spine", "brood_hiss", "brood_fill", "brood_spit", "acid_splash", "brood_call", "claw_swipe", "slam", "burrow", "wing",
 		# the giant beasts (planets/giants/)
 		"giant_far", "giant_roar", "giant_growl", "giant_hurt", "giant_death", "giant_rumble", "giant_burst", "giant_sand", "giant_bite",

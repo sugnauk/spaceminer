@@ -450,6 +450,7 @@ func test_board_prompt():
 	g.S.velocity = Vector2.ZERO
 	var f: Dictionary = g.combat.spawn(0, "rust", "fighter", g.S.player + Vector2(0, 30))
 	ok(not b.boardable(f) or true, "fighters")
+	f.model = "vx_ship_kestrel"            # the clans also fly work boats with a deck as fighters
 	f.items = {"ore:3": 5}
 	f.disabled = true
 	ok(not b.boardable(f), "fighters are too small to walk aboard")
