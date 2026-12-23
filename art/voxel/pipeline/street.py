@@ -20,6 +20,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import numpy as np  # noqa: E402
 
+import voxlib as W  # noqa: E402
 from finer import K, KL, V  # noqa: E402
 from nature import foliage  # noqa: E402
 
@@ -487,72 +488,116 @@ def build_stall():
 # ------------------------------------------------------------------ transit
 
 
-def build_train():
-    """A mag-train car: a drawn-out nose, flush glazing with people's lamps
-    behind it, doors, roof plant, a skirt with light under it."""
-    m = V.Model(120, 22, 21)
-    L = KL.Lights()
+def build_train(nose=False):
+    """A mag-train car at a person's size: flush glazing with people's lamps
+    behind it, roof plant, a skirt with light under it. Hollow, with a floor
+    and seats, so the roof can be cut away while you ride (voxel.gd cut). The
+    middle car has a doorway each side, its leaves are vx_city_traindoor
+    (stations/carriage.gd). The nose car runs to +x and has no way in. In whole
+    voxels: half ones would make it wider than one texture can be."""
+    m = W.Model(132, 36, 46)
     X, Y, Z = m._grid()
-    nose = np.clip((X - 36) / 22.0, 0, 1)
-    tail = np.clip((-X - 54) / 4.0, 0, 1)
-    half = 9.2 - 5.2 * nose ** 2 - 1.2 * tail
-    top = 17.6 - 9.6 * nose ** 1.6 - 1.0 * tail
+
+    def block(x0, y0, z0, x1, y1, z1, mat):
+        m.box(x0, y0, z0, x1, y1, z1, mat)
+
+    ends = 64.0
+    k = np.clip((X - 26) / 38.0, 0, 1) if nose else np.zeros_like(X)
+    half = 16.6 - 8.0 * k ** 2.2
+    top = 41.0 - 24.0 * k ** 1.7
     yy = np.abs(Y) / np.maximum(half, 0.1)
-    zz = np.clip((Z - 9) / np.maximum(top - 9, 0.1), 0, 9)
-    body = (X > -58) & (X < 58) & (yy < 1) & (Z > 3) & (yy ** 4 + zz ** 3.2 < 1)
+    zz = np.clip((Z - 22) / np.maximum(top - 22, 0.1), 0, 9)
+    body = (np.abs(X) < ends) & (yy < 1) & (Z > 6) & (yy ** 5 + zz ** 4 < 1)
+    skin = body & (yy > 1 - 1.4 / np.maximum(half, 1))
     m.fill(body, "helix_white")
-    m.fill(body & (Z < 5.5), "gunmetal2")
-    m.fill(body & (Z > 5.5) & (Z < 6.5), "umbra_seam")
-    m.fill(body & (np.mod(X + 58, 16) < 0.5) & (X < 40), "helix_white2")
-    skin = body & (yy > 1 - 0.9 / np.maximum(half, 1))
-    glass = skin & (Z > 9) & (Z < 13.5) & (X < 40) & (X > -54)
+    m.fill(body & (Z < 9), "gunmetal2")
+    m.fill(body & (Z > 9) & (Z < 10), "umbra_seam")
+    m.fill(body & (Z > 17.5) & (Z < 18.5), "helix_cyan")
+    m.fill(body & (np.mod(X + 64, 32) < 0.6), "helix_white2")
+    glass = skin & (Z > 20) & (Z < 32) & (np.abs(X) < 60) & (X < 34 if nose else True)
     m.fill(glass, "glass")
-    seat = np.floor((X + 58) / 5.4)
-    m.fill(glass & (np.mod(X + 58, 5.4) > 0.9) & (np.mod(seat * 7, 5) < 3), "window_dim")
-    m.fill(glass & (np.mod(X + 58, 5.4) > 1.9) & (np.mod(X + 58, 5.4) < 3.6) & (Z < 11.6) & (np.mod(seat * 7, 5) < 2), "corv_navy2")
-    for dx in (-32, 8):                                                      # doors
-        door = skin & (np.abs(X - dx) < 5) & (Z > 4.5) & (Z < 14.5)
-        m.fill(door, "corv_navy")
-        m.fill(door & (np.abs(np.abs(X - dx) - 2.5) < 1.4) & (Z > 8.5) & (Z < 13.5), "window_dim")
-        m.fill(door & (np.abs(X - dx) < 0.3), "dark")
-        m.fill(door & (np.abs(np.abs(X - dx) - 4.8) < 0.4), "cyan_dim")
-    m.fill(body & (nose > 0.30) & (nose < 0.72) & (Z > top - 2.2) & (np.abs(Y) < half - 1.2), "glass")
-    m.fill(body & (nose > 0.34) & (nose < 0.40) & (Z > top - 1.0), "helix_cyan")
-    m.box(-58, -6, 0, 54, 6, 3, "gunmetal")
-    for x in range(-54, 54, 9):
-        m.block(x, -7.5, 0.5, x + 6, 7.5, 3, "gunmetal2", 0.6)
-        m.box(x + 1, -8, 1.2, x + 5, -7.5, 1.8, "cyan")
-    for x in (-46, -20, 18):                                                 # roof plant
-        m.block(x, -4, 16.5, x + 12, 4, 19, "helix_white2", 1.0)
-        for k in range(5):
-            m.box(x + 1.5 + k * 2, -3, 18.5, x + 2.5 + k * 2, 3, 19, "dark")
-    m.box(-56, -0.6, 17, 32, 0.6, 18, "helix_cyan")
-    for y in (-3, 3):
-        m.dot(55.5, y, 7, "lamp_white", 1.0)
-        m.dot(-57.5, y * 2, 7, "lamp_red", 0.9)
-    for x in range(-50, 50, 12):
-        L.add(m, x, -8.0, 1, "cyan")
-    L.add(m, 56, 0, 7, "lamp_white")
-    L.finish(m, beacon=False)
+    seat = np.floor((X + 64) / 12.0)
+    m.fill(glass & (np.mod(X + 64, 12.0) > 1.5) & (np.mod(seat * 7, 5) < 4), "window_dim")
+    if nose:
+        m.fill(body & (k > 0.30) & (k < 0.70) & (Z > top - 6) & (yy < 0.8), "glass")
+        m.fill(body & (k > 0.72) & (k < 0.76) & (Z > top - 4), "helix_cyan")
+    else:
+        room = (np.abs(X) < 61) & (np.abs(Y) < 14.6) & (Z > 8.5) & (Z < 37)
+        m.g[room] = 0
+        m.fill((np.abs(X) < 61) & (np.abs(Y) < 14.6) & (Z > 7.5) & (Z < 8.5), "corv_navy2")
+        m.fill((np.abs(X) < 61) & (np.abs(Y) < 1) & (Z > 7.5) & (Z < 8.5), "helix_cyan")
+        for sx in (-1, 1):
+            for y in (-1, 1):
+                for i in range(4):                                       # seats in pairs, backs to the window
+                    x = sx * (18 + i * 11)
+                    block(x - 4.5, min(y * 14.5, y * 9), 8.5, x + 4.5, max(y * 14.5, y * 9), 13, "gunmetal2")
+                    block(x - 4.5, min(y * 14.5, y * 9), 13, x + 4.5, max(y * 14.5, y * 9), 14, "teal2")
+                    block(x - 4.5, min(y * 14.5, y * 13), 14, x + 4.5, max(y * 14.5, y * 13), 19.5, "teal2")
+            m.box(sx * 12 - 0.5, -0.5, 8, sx * 12 + 0.5, 0.5, 37, "steel2")
+        for y in (-1, 1):                                                # the doorway, its frame and lit sill
+            m.fill((np.abs(X) < 11) & (Y * y > 13.5) & body & (Z < 37), "corv_navy")
+            m.g[(np.abs(X) < 9.5) & (Y * y > 13) & (Z > 8.5) & (Z < 35.5)] = 0
+            m.fill((np.abs(X) < 9.5) & (Y * y > 13) & (Y * y < 16.6) & (Z > 7.5) & (Z < 8.5), "opt_yellow")
+    m.box(-64, -11, 0, 60 if not nose else 48, 11, 6, "gunmetal")
+    for x in range(-60, 48, 12):
+        block(x, -13.5, 1, x + 9, 13.5, 6, "gunmetal2")
+        m.box(x + 1.5, -14, 2.4, x + 7.5, -13.5, 3.4, "cyan")
+        m.box(x + 1.5, 13.5, 2.4, x + 7.5, 14, 3.4, "cyan")
+    for x in (-48, -10) if nose else (-50, -12, 26):                     # roof plant
+        block(x, -7, 39, x + 24, 7, 43, "helix_white2")
+        for q in range(6):
+            m.box(x + 3 + q * 3.2, -5, 42.5, x + 4.6 + q * 3.2, 5, 43, "dark")
+    m.box(-62, -0.8, 40, 20 if nose else 62, 0.8, 42, "helix_cyan")
+    if nose:
+        for y in (-5, 5):
+            m.box(61, y - 2, 10, 64, y + 2, 14, "lamp_white")
+    m.extra["true_shade"] = True
     return m
 
 
-def build_rail():
-    """A 4-tile span of guideway: sleepers, coil housings and the spine."""
-    m = V.Model(64, 18, 6)
-    m.box(-32, -9, 0, 32, 9, 2, "gunmetal2")
-    for y in (-9, 7):
-        m.box(-32, y, 2, 32, y + 2, 3.5, "gunmetal")
-        m.box(-32, y + (0 if y < 0 else 1.5), 2.6, 32, y + (0.5 if y < 0 else 2), 3, "steel2")
-    m.box(-32, -3, 2, 32, 3, 4, "steel2")
-    m.box(-32, -2, 4, 32, 2, 4.5, "gunmetal")
-    m.box(-32, -0.5, 4.5, 32, 0.5, 5.5, "umbra_seam")
-    for x in range(-32, 32, 8):
-        m.block(x + 1, -8.5, 2, x + 3.5, 8.5, 3, "gunmetal", 0.4)
-        for y in (-6, 4):
-            m.block(x + 4, y, 2, x + 7, y + 2, 3.5, "copper", 0.5)
-            m.box(x + 5, y, 3.5, x + 6, y + 2, 4, "dark")
-        m.box(x, -9, 0, x + 0.5, 9, 3.5, "dark")
+def build_traindoor():
+    """One leaf of the mag-train's doors."""
+    m = V.Model(11, 3, 28)
+    m.block(-5, -1, 0, 5, 1, 27.5, "corv_navy", 0.5)
+    for y in (-1, 1):
+        m.box(-3.4, min(y, y * 0.4), 9, 3.4, max(y, y * 0.4), 24, "window_dim")
+        m.box(-5, min(y, y * 0.4), 1, -4.2, max(y, y * 0.4), 27, "cyan_dim")
+    m.soft = False
+    return m
+
+
+def build_rail(end=False):
+    """A 4-tile span of guideway: sleepers, coil housings and the spine. The
+    end piece closes in a buffer, its track to -x."""
+    m = V.Model(64, 34, 22 if end else 7)
+    x1 = 6 if end else 32
+    m.box(-32, -16, 0, x1, 16, 2, "gunmetal2")
+    for y in (-16, 13):
+        m.box(-32, y, 2, x1, y + 3, 4, "gunmetal")
+        m.box(-32, y + (0 if y < 0 else 2.5), 2.6, x1, y + (0.5 if y < 0 else 3), 3.2, "steel2")
+    m.box(-32, -4, 2, x1, 4, 4.5, "steel2")
+    m.box(-32, -2.5, 4.5, x1, 2.5, 5, "gunmetal")
+    m.box(-32, -0.5, 5, x1, 0.5, 6, "umbra_seam")
+    for x in range(-32, x1 - 7, 16):
+        m.block(x + 2, -14, 2, x + 6, 14, 3, "gunmetal", 0.4)
+        for y in (-10.5, 7):
+            m.block(x + 8, y, 2, x + 14, y + 3.5, 4, "copper", 0.5)
+            m.box(x + 10, y, 4, x + 12, y + 3.5, 4.5, "dark")
+        m.box(x, -16, 0, x + 0.5, 16, 4, "dark")
+    if end:
+        X, Y, Z = m._grid()
+        plate = (np.hypot(np.maximum(X - 6, 0), Y) < 16) & (X > 5)
+        m.fill(plate & (Z < 2), "gunmetal2")
+        m.fill(plate & (np.hypot(np.maximum(X - 6, 0), Y) > 14) & (Z < 4), "gunmetal")
+        m.fill(plate & (X > 14) & (Z > 1.5) & (Z < 2) & (np.mod(X + Y, 6) < 3), "opt_yellow")
+        for y in (-8, 8):
+            m.bar((14, y, 2), (5, y, 14), 1.2, "steel2")
+            m.cylinder((0, y, 11), 2.4, 4, "x", "dark")
+        m.block(2, -14, 6, 7, 14, 17, "corv_navy", 0.8)
+        m.box(1.6, -13, 11, 2.1, 13, 12.5, "umbra_seam")
+        m.box(2, -13, 17, 7, 13, 17.5, "opt_yellow")
+        for y in (-11, 11):
+            m.block(3, y - 1.5, 17, 6, y + 1.5, 20.5, "lamp_red", 0.5)
     m.soft = False
     return m
 
@@ -848,7 +893,10 @@ MODELS = {
     "vx_city_bench": build_bench,
     "vx_city_foodcart": build_foodcart,
     "vx_city_train": build_train,
+    "vx_city_train_nose": lambda: build_train(True),
+    "vx_city_traindoor": build_traindoor,
     "vx_city_rail": build_rail,
+    "vx_city_railend": lambda: build_rail(True),
     "vx_city_canopy": build_canopy,
     "vx_city_departures": build_departures,
     "vx_city_fueltruck": build_fueltruck,

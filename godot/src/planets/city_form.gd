@@ -515,10 +515,16 @@ static func _reach(m: Dictionary, street: PackedByteArray, W: int):
 static func _prop(m: Dictionary, model: String, p: Vector2, solid := Vector2.ZERO, sc := 1.0):
 	Gen._prop(m, model, p, 0.0, sc, solid)
 
-## The mag-train line right across the map, skyline towers behind the gaps.
+## The mag-train line from one side of the city to the other, a buffer at each
+## end just inside the outline, and skyline towers behind the gaps.
 static func _rail(m: Dictionary, ar: Array, ins: PackedByteArray, W: int, rng: RandomNumberGenerator):
-	var x := 2
-	while x < W:
+	var x0: int = ar[0].r.position.x
+	var x1: int = ar[2].r.end.x
+	for e in [[x0 - 6, PI], [x1 + 6, 0.0]]:
+		Gen._prop(m, "vx_city_railend", Vector2(float(e[0]) * T, 10.4 * T), float(e[1]))
+		m.lamps.append(Vector2(float(e[0]) * T, 12.4 * T))
+	var x := x0 - 2
+	while x < x1 + 4:
 		if not _in_area(ar, x, 5):
 			_prop(m, "vx_city_rail", Vector2(float(x) * T, 10.4 * T))
 		x += 4
