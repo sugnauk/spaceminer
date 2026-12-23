@@ -200,11 +200,6 @@ static func title(game, z: int) -> Array:
 	var h: Dictionary = GunData.HOUSES[it.house()]
 	return [str(h.name), str(h.sub)]
 
-## These keys without what only other regions sell, this region's own first.
-func local_first(keys: Array, cat: Dictionary) -> Array:
-	var here := region()
-	return keys.filter(func(k): return str(cat[k].get("region", "")) == here) + keys.filter(func(k): return not cat[k].has("region"))
-
 ## The item refs a shop shows, at most 6 (one per display).
 func stock(zone: String) -> Array:
 	var out: Array = []
@@ -288,26 +283,27 @@ func stock(zone: String) -> Array:
 					out.append({"kind": "hair", "key": k})
 		"threads":
 			out.append({"kind": "wardrobe", "key": ""})
-			# this region's own clothes first, never another's
-			var tops: Array = p.TORSO.keys().filter(func(k): return k != "" and p.TORSO[k].get("clothes", false)) if p != null else []
-			for k in local_first(tops, p.TORSO if p != null else {}):
-				out.append({"kind": "torso", "key": k})
+			for k in p.TORSO if p != null else {}:
+				if k != "" and p.TORSO[k].get("clothes", false):
+					out.append({"kind": "torso", "key": k})
 			for k in p.TROUSERS if p != null else {}:
 				out.append({"kind": "legs", "key": k})
-			var hats: Array = p.HELMETS.keys().filter(func(k): return p.HELMETS[k].get("hat", false)) if p != null else []
-			for k in local_first(hats, p.HELMETS if p != null else {}):
-				out.append({"kind": "helmet", "key": k})
+			for k in p.HELMETS if p != null else {}:
+				if p.HELMETS[k].get("hat", false):
+					out.append({"kind": "helmet", "key": k})
 		"armour":
-			# the suit kiosk (every piece) and four whole sets on mannequins,
-			# each from another category, a different pick in each system
+			# the suit kiosk (every piece) and four whole sets on mannequins:
+			# the one only this region sells, then three from other
+			# categories, a different pick in each system
 			out.append({"kind": "suitshop", "key": "all"})
 			var si: int = g.db.system_of(int(g.S.current))
 			var ws: String = g.wranks.armour_here()      # a war fleet's own, for its officers
 			if ws != "":
 				out.append({"kind": "suitset", "key": ws})
-			var cats: Array = Suits.CATS.keys()
-			for n in range(4):
-				var of: Array = Suits.sets_in(cats[posmod(si + n, cats.size())]).filter(func(k): return not Bosses.earned(k))      # those are won (bosses.gd)
+			out.append({"kind": "suitset", "key": Bosses.local_set(region())})
+			var cats: Array = Suits.CATS.keys().filter(func(c): return c != Suits.cat_of(Bosses.local_set(region())))
+			for n in range(3):
+				var of: Array = Suits.sets_in(cats[posmod(si + n, cats.size())]).filter(func(k): return Bosses.sold(k))      # some are won, some sold elsewhere
 				out.append({"kind": "suitset", "key": str(of[posmod(si / cats.size() + n, of.size())])})
 			out.append({"kind": "pack", "key": str(Suits.PACK_ORDER[posmod(si, Suits.PACK_ORDER.size())])})
 		"helmets":
@@ -643,6 +639,8 @@ func info(item: Dictionary) -> Dictionary:
 			var sd: Dictionary = Suits.SETS.get(sk, {})
 			d.name = "%s set (%s %s)" % [str(sd.get("name", sk)), Suits.CLASS_NAMES[int(sd.get("cls", 0))], Suits.TIER_NAMES[int(sd.get("tier", 1))]]
 			d.desc = "%s, by %s. %s Core: %s. Perk: %s." % [str(Suits.CATS.get(Suits.cat_of(sk), "")), str(sd.get("maker", "")), str(sd.get("desc", "")), Suits.piece_text("torso", sk, p.mk_of("torso", sk)), Suits.perk_text(sk)]
+			if Suits.region_of(sk) != "":
+				d.desc += " Only %s." % REGION_NAME[Suits.region_of(sk)]
 			d.price = set_missing_price(sk) * markup("suitset")
 			d.owned = set_missing_price(sk) <= 0.0
 			d.model = "vx_chr_torso_" + sk

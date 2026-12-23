@@ -3116,7 +3116,7 @@ func roll_piece(any_maker: bool) -> String:
 		for k in Suits.SET_ORDER:
 			if int(Suits.SETS[k].tier) <= clampi(1 + tier / 2, 1, 3):
 				pool.append(k)
-	pool = pool.filter(func(k): return not Bosses.earned(k))
+	pool = pool.filter(func(k): return Bosses.sold(k))
 	if pool.is_empty():
 		return ""
 	var sl: String = ["helmet", "torso", "legs", "legs", "helmet"][rng.randi() % 5]

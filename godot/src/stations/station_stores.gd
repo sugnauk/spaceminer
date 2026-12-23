@@ -308,7 +308,7 @@ func _armour(z: int):
 		_put(id, "vx_sh_helmet_wall", Vector2(x, 1.1), Vector2(48, 12))
 	# the track and the suits on it
 	var si: int = g.db.system_of(int(g.S.current))
-	var on: Array = Halls.sets_for(si + 3, SUITS)
+	var on: Array = Halls.sets_for(si + 3, SUITS, room.items.region())
 	var own: String = g.wranks.armour_here() if g.get("wranks") != null else ""      # a war fleet's own, for its officers
 	if own != "" and not on.has(own):
 		on[0] = own
@@ -332,7 +332,7 @@ func _armour(z: int):
 			room.lamp(c + Vector2(cos(a) * 176.0, sin(a) * 110.0))
 	room.lamp(c + Vector2(0, 40))
 	room.glow(c, 210.0, Color(0.5, 0.85, 1.0, 0.14))
-	sets = Suits.SET_ORDER.filter(func(k): return not on.has(k) and not Halls.Bosses.earned(k))
+	sets = Suits.SET_ORDER.filter(func(k): return not on.has(k) and Halls.Bosses.sold(k))
 	# packs, capes and the fitting bay
 	var packs: Array = Halls.pick(si, "pack")
 	for i in range(PACKS.size()):

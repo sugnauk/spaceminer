@@ -3,6 +3,7 @@ extends RefCounted
 ## (src/onfoot/boosts.gd), and that no two shops sell the same goods.
 
 const Boosts := preload("res://src/onfoot/boosts.gd")
+const Halls := preload("res://src/planets/flagship_halls.gd")
 const Items := preload("res://src/stations/shop_items.gd")
 const Plans := preload("res://src/stations/station_plans.gd")
 const MotherPlans := preload("res://src/stations/mother_plans.gd")
@@ -119,19 +120,20 @@ func test_regional_food():
 			if p.FOODS.has(str(k)):
 				ok(Items.region_of(str(k)) == "", "%s needs %s, sold everywhere" % [b.name, k])
 
-## Each region's shops sell one stim, one throwable, a top and a hat of
-## their own, and nobody else's.
+## Each region's shops sell one stim, one throwable and one suit of
+## armour of their own, and nobody else's.
 func test_regional_goods():
 	_clean()
 	var items = Items.new(g)
 	var p = g.personal
 	var was := int(g.S.current)
+	var Bosses = g.bosses
+	var Suits = Items.Suits
 	var wear := {}
-	for cat: Dictionary in [p.TORSO, p.HELMETS]:
-		for k in cat:
-			if cat[k].has("region"):
-				wear[k] = str(cat[k].region)
-	ok(Items.REGION_MENU.keys().all(func(r): return Boosts.LOCAL.has(r) and wear.values().count(r) == 2), "every region has goods of its own")
+	for k in Suits.SET_ORDER:
+		if Suits.region_of(k) != "":
+			wear[k] = Suits.region_of(k)
+	ok(Items.REGION_MENU.keys().all(func(r): return Boosts.LOCAL.has(r) and wear.values().count(r) == 1), "every region has goods of its own")
 	ok(Boosts.LOCAL.values().map(func(l): return str(l.stim)) == Boosts.LOCAL_STIMS and Boosts.LOCAL.values().all(func(l): return Boosts.NADES.has(l.nade)), "all of them can be used")
 	var seen := {}
 	for w in range(g.S.worlds.size()):
@@ -144,27 +146,30 @@ func test_regional_goods():
 		var na: Array = items.stock("rations").map(func(it): return str(it.key))
 		ok(st == Boosts.STIMS + [Boosts.LOCAL[r].stim], "%s stims: %s" % [r, str(st)])
 		ok(na == ["grenade"] + Boosts.SUPPLIES + [Boosts.LOCAL[r].nade], "%s supplies: %s" % [r, str(na)])
-		var tops: Array = items.stock("threads").filter(func(it): return str(it.kind) == "torso").map(func(it): return str(it.key))
-		ok(str(wear.get(tops[0], "")) == r and tops.slice(1).all(func(k): return not wear.has(k)), "%s clothes lead with its own: %s" % [r, str(tops)])
+		var sets: Array = items.stock("armour").filter(func(it): return str(it.kind) == "suitset").map(func(it): return str(it.key))
+		ok(sets.filter(func(k): return wear.has(k)) == [Bosses.local_set(r)] and wear[Bosses.local_set(r)] == r and sets.size() >= 2, "%s armour shows its own: %s" % [r, str(sets)])
+		var hall: Array = Halls.sets_for(g.db.system_of(w), Halls.SETS.size(), r)
+		ok(hall.filter(func(k): return wear.has(k)) == [Bosses.local_set(r)] and hall.size() == Halls.SETS.size(), "and so do its big armour halls: %s" % str(hall))
 	for r in Boosts.LOCAL:
 		ok(seen.values().has(r), "somewhere is %s space" % r)
 		var says: String = Items.REGION_NAME[r]
 		for k in Boosts.LOCAL[r].values():
 			ok(str(items.info({"kind": "boost", "key": k}).desc).contains("Only " + says), "%s says where it is sold" % k)
 	for k in wear:
-		var kind := "torso" if p.TORSO.has(k) else "helmet"
-		ok(str(items.info({"kind": kind, "key": k}).desc).contains("Only " + Items.REGION_NAME[wear[k]]), "%s says where it is sold" % k)
+		for it in [{"kind": "suitset", "key": k}, {"kind": "torso", "key": k}]:
+			ok(str(items.info(it).desc).contains("Only " + Items.REGION_NAME[wear[k]]), "%s says where it is sold" % k)
 	ok(not str(items.info({"kind": "boost", "key": "rush"}).desc).contains("Only"), "Rush is sold everywhere")
-	# the rack lists what this region sells, and what you already own
+	# the catalogue lists what this region sells, and what you already own
 	var Creator = load("res://src/stations/creator.gd")
 	g.S.current = was
 	var here: String = items.region()
-	var away: String = wear.keys().filter(func(k): return p.TORSO.has(k) and wear[k] != here)[0]
-	var cr = Creator.new(g, FakeShop.new(items), "threads")
-	var got: Array = cr.options("clothes:torso").map(func(o): return str(o.key))
-	ok(got.any(func(k): return wear.get(k, "") == here) and not got.has(away), "the rack leaves out other regions' clothes")
+	var away: String = wear.keys().filter(func(k): return wear[k] != here)[0]
+	var cr = Creator.new(g, FakeShop.new(items), "armour")
+	for sc in ["sets", "torso", "legs"]:
+		var got: Array = cr.options(sc).map(func(o): return str(o.key))
+		ok(got.has(Bosses.local_set(here)) and not got.has(away), "the catalogue leaves out other regions' %s" % sc)
 	p.grant("torso", away)
-	ok(cr.options("clothes:torso").any(func(o): return str(o.key) == away and o.owned), "but not the ones you brought")
+	ok(cr.options("torso").any(func(o): return str(o.key) == away and o.owned), "but not the ones you brought")
 	cr.free()
 	(p.st().owned.torso as Array).erase(away)
 	_clean()

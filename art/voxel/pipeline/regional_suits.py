@@ -260,7 +260,6 @@ def warbrand_helm(m, d):
     for y in (-3, -1, 1):                                           # breathing slots, one with the fire behind it
         m.box(6, y, 28, 7, y + 1, 31, "ember" if y == 1 else "soot")
     m.box(5, -5, 35, 7, 5, 36, IRON2)                             # a heavy brow over the eyes
-    m.box(6, -4, 35, 8, 4, 36, IRON)
     straight(m, (6.4, 4.6, 37), (6.4, 2.6, 28), 0.6, "rust_streak")   # a weld down the left cheek
     art(m, "front", 37, mirror(("RRRRR",)), {"R": "rust_streak"})
     for sg in (1, -1):
