@@ -134,7 +134,7 @@ func _lay_floor(f: int):
 	var gr = FLOORS[f].grid
 	var shop := {}
 	for z in range(Items.ZONES.size()):
-		if zone_open(z) and zone_floor(z) == f:
+		if zone_open(z) and zone_floor(z) == f and not big_store(z):
 			var s: Array = deck.shops[str(Items.ZONES[z].id)]
 			for y in range(SHOP_D):
 				for x in range(SHOP_W):

@@ -14,6 +14,7 @@ const Sights := preload("res://src/stations/tube_sights.gd")
 const Rooms := preload("res://src/stations/tube_rooms.gd")
 const TubeCrowd := preload("res://src/stations/tube_crowd.gd")
 const TubeMap := preload("res://src/stations/tube_map.gd")
+const Stores := preload("res://src/stations/station_stores.gd")
 
 ## In the order of the plan's areas and stops, letters "a" to "e" in its rows.
 const AREAS := [
@@ -52,6 +53,7 @@ var express: Array = []         # how far along each is
 var towers := {}                # cell -> [[model, p, order, half, high]]
 var sights
 var rooms
+var stores                      # the big stores in it (station_stores.gd)
 
 ## The plan a station has, "" for one without a tube.
 static func plan_of(g_, wi: int) -> String:
@@ -79,6 +81,9 @@ static func tube_chart(key: String, dock: int, closed: Array) -> Dictionary:
 	for id in pl.shops:
 		if not closed.has(id):
 			shops[id] = [0, int(pl.shops[id][0]), int(pl.shops[id][1])]
+	for id in pl.stores:
+		if not closed.has(id):
+			shops[id] = [0] + pl.stores[id]
 	var rooms_: Array = []
 	var pois: Array = []
 	for i in range(AREAS.size()):
@@ -128,6 +133,9 @@ func make_plan() -> Dictionary:
 	for id in plan.shops:
 		if style_open(str(id)):
 			shops[id] = [0, int(plan.shops[id][0]), int(plan.shops[id][1])]
+	for id in plan.stores:
+		if style_open(str(id)):
+			shops[id] = [0] + plan.stores[id]
 	return {"floors": [{"id": "deck", "name": "CONCOURSE", "lv": 1, "crowd": 220, "sub": "Five areas on the tube", "grid": gr}],
 		"shops": shops, "lifts": _ways_out(gr), "outside": {}}
 
@@ -139,6 +147,24 @@ func setup(game, o := {}):
 		player.p = gate_point() + Vector2(0, 1.6 * T)
 		player.face = PI * 0.5
 		cam = player.p
+
+func big_store(z: int) -> bool:
+	return plan.stores.has(str(Items.ZONES[z].id)) and zone_open(z)
+
+func shop_rect(z: int) -> Rect2:
+	if not big_store(z):
+		return super(z)
+	var s: Array = plan.stores[str(Items.ZONES[z].id)]
+	return Rect2(at(0, s[0], s[1]), Vector2(s[2], s[3]) * T)
+
+func build_shop(z: int):
+	if not big_store(z):
+		super(z)
+		return
+	bf = 0
+	if stores == null:
+		stores = Stores.new(self)
+	stores.build(z)
 
 func floor_name(_f: int) -> String:
 	return str(AREAS[maxi(0, area_here())].long).to_upper() if player != null else "ARRIVALS HALL"
@@ -199,7 +225,7 @@ func furnish(f: int):
 	rooms.build()
 	sights.build()
 	for z in range(Items.ZONES.size()):
-		if zone_open(z):
+		if zone_open(z) and not big_store(z):
 			_shell(z)
 	_fill()
 	for i in range(4):
@@ -270,6 +296,8 @@ func _between():
 
 func draw_statics_chunk(v, f: int, r: Rect2, pool := false):
 	super(v, f, r, pool)
+	if stores != null:
+		stores.draw_fixed(v, r)
 	for q in towers.get(Vector2i(floori(r.get_center().x / (CELL * T)), floori(r.get_center().y / (CELL * T))), []):
 		v.put(q[0], q[1], 0.0, 1.0, Color(0, 0, 0, 1), 0.0, q[2])
 
@@ -307,7 +335,7 @@ func _fill():
 				if x % 6 != (4 if (y / 5) % 2 else 1) or y % 5 != 2:
 					continue
 				var p := a.position + Vector2(x + 0.5, y + 0.5) * T
-				if not blocked(p, 4.0):
+				if not blocked(p, 4.0) and (stores == null or not stores.has(p)):
 					lamp(p)
 
 ## What the arrow at the edge of the screen points to: your lift, or the way to it.
@@ -363,6 +391,11 @@ func _place_tram(tr: Dictionary):
 	var a := tram_at(tr, float(tr.at))
 	tr.car.p = a[0]
 	tr.car.a = float(a[1])
+
+func _process(dt: float):
+	if stores != null and g != null and not leaving:
+		stores.step(dt)
+	super(dt)
 
 func _step_trams(dt: float):
 	var tr: Dictionary = trams[0]
@@ -541,6 +574,8 @@ func draw_more(v):
 	super(v)
 	sights.draw(v)
 	rooms.draw(v)
+	if stores != null:
+		stores.draw(v)
 	var tr: Dictionary = trams[0]
 	for e in [-1.0, 1.0]:
 		_draw_car(v, float(tr.at) + e * CAR, TRACK * stop_side(0))

@@ -60,6 +60,8 @@ func _init(r):
 func stage(z: int) -> Rect2:
 	var r: Rect2 = room.shop_rect(z)
 	var id := str(Items.ZONES[z].id)
+	if room.big_store(z):
+		return room.Stores.stage(id, r)
 	if str(Items.ZONES[z].row) == "n":
 		return Rect2(r.position, Vector2(r.size.x, STAGES.get(id, STAGE_D)))
 	var rows := SOUTH_ROWS_FOOD if room.Showroom.FOOD_SHOPS.has(id) else SOUTH_ROWS
@@ -95,6 +97,8 @@ func floor_tile(z: int, f: int, x: int, y: int, lift: float, order: float):
 
 ## The stage, walls and rail of shop z.
 func build(z: int):
+	if room.big_store(z):
+		return
 	var zd: Dictionary = Items.ZONES[z]
 	var T: float = room.T
 	var f: int = room.zone_floor(z)

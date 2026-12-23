@@ -1,0 +1,11 @@
+{
+ "name": "vx_ss_wall",
+ "voxel": 1.5,
+ "w": 66,
+ "h": 12,
+ "pad": 1,
+ "depth": 56,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

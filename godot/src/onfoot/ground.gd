@@ -27,19 +27,21 @@ const FOES := {
 	"rust": {"name": "Clan outcasts", "model": "vx_chr_rust", "hp": 70.0, "dmg": 10.0, "rate": 1.0, "speed": 48.0, "range": 240.0},
 	"husk": {"name": "Alien husks", "model": "vx_chr_husk", "hp": 55.0, "dmg": 14.0, "rate": 0.0, "speed": 86.0, "range": 26.0},
 	"guard": {"name": "Corp security", "model": "vx_chr_guard", "hp": 60.0, "dmg": 9.0, "rate": 1.7, "speed": 58.0, "range": 360.0},
+	"wrecker": {"name": "Wreckers", "model": "vx_chr_wrecker", "hp": 58.0, "dmg": 8.0, "rate": 1.3, "speed": 60.0, "range": 280.0},      # foe_wreckers.gd
+	"machine": {"name": "Old security machines", "model": "vx_chr_machine", "hp": 55.0, "dmg": 10.0, "rate": 0.0, "speed": 60.0, "range": 300.0},      # foe_robots.gd
 }
 ## Contract types: what you must do and who's in the way.
 const TYPES := {
-	"clear": {"name": "Clear the derelict", "desc": "%s have taken over an abandoned station. Clear them all out.", "legal": true, "foes": ["bandit", "rust", "husk"], "pay": 1.0},
+	"clear": {"name": "Clear the derelict", "desc": "%s have taken over an abandoned station. Clear them all out.", "legal": true, "foes": ["bandit", "rust", "husk", "machine"], "pay": 1.0},
 	"rescue": {"name": "Rescue the crew", "desc": "A crew is trapped in a derelict held by %s. Reach them and get out.", "legal": true, "foes": ["bandit", "rust"], "pay": 1.15},
 	"bounty": {"name": "Bounty", "desc": "A wanted leader is hiding in an asteroid cave hideout with %s. Take them down.", "legal": true, "foes": ["bandit", "rust"], "pay": 1.3},
 	"core": {"name": "Steal a data core", "desc": "Hidden sources want a data core from a facility guarded by %s. Grab it and get out.", "legal": false, "foes": ["guard"], "pay": 2.1},
 	"vault": {"name": "Crack the vault", "desc": "A guarded facility's vault holds relic gear. %s stand in the way. Rare loot, big crimestat.", "legal": false, "foes": ["guard"], "pay": 2.4},
 	# v0.47 mission types
-	"raid": {"name": "Bunker raid", "desc": "%s run a fortified bunker. Plant charges on its three relay cores and get out.", "legal": true, "foes": ["rust", "bandit"], "pay": 1.35},
+	"raid": {"name": "Bunker raid", "desc": "%s run a fortified bunker. Plant charges on its three relay cores and get out.", "legal": true, "foes": ["rust", "bandit", "machine"], "pay": 1.35},
 	"defend": {"name": "Defend the outpost", "desc": "%s are about to hit a mining outpost. Hold it through every wave.", "legal": true, "foes": ["bandit", "rust", "husk"], "pay": 1.25},
 	"hostage": {"name": "Hostage rescue", "desc": "%s are holding hostages in a cave hideout dug into an asteroid. Cut every one loose and walk them out alive.", "legal": true, "foes": ["bandit", "rust"], "pay": 1.4},
-	"escort": {"name": "Escort the engineer", "desc": "An engineer has to fix a relay deep in a station held by %s, then get back out. Keep them alive.", "legal": true, "foes": ["bandit", "rust", "husk"], "pay": 1.3},
+	"escort": {"name": "Escort the engineer", "desc": "An engineer has to fix a relay deep in a station held by %s, then get back out. Keep them alive.", "legal": true, "foes": ["bandit", "rust", "husk", "machine"], "pay": 1.3},
 	"strike": {"name": "Strike and board", "desc": "%s guard their bunker with a picket of ships. Break the picket in space, then board and plant the charges.", "legal": true, "foes": ["rust", "bandit"], "pay": 1.6},
 	# field engineering: a safe on-foot laser mirror chamber (stations/site_beam.gd)
 	"beam": {"name": "Realign the relay", "desc": "A relay station's beam deck is out of true. Walk the chamber, set its mirrors and cubes, and bring the beam home. No one's shooting.", "legal": true, "foes": ["bandit"], "pay": 1.1},
@@ -98,8 +100,8 @@ const SURFACE_TYPES := {
 const FIELD_ODDS := 0.5
 const CORP_ODDS := 0.4
 const CORP_PAY := 2.2
-const FIELD_FOES := {"settle": ["husk", "bandit", "husk", "rust"], "convoy": ["bandit"], "ride": ["bandit", "rust", "husk"]}
-const FIELD_WHO := {"husk": "Vharr", "bandit": "pirates", "rust": "Clan outcasts", "guard": "a company"}
+const FIELD_FOES := {"settle": ["husk", "bandit", "husk", "rust", "wrecker"], "convoy": ["bandit", "wrecker"], "ride": ["wrecker", "bandit", "rust", "husk"]}
+const FIELD_WHO := {"wrecker": "the Wreckers", "husk": "Vharr", "bandit": "pirates", "rust": "Clan outcasts", "guard": "a company"}
 const EVAC_ODDS := 0.3
 const VILLAGES := ["Larkwell", "Tilly's Rest", "Fennel Cross", "Three Kettles", "Candlemere", "Low Harbour", "Osk's Landing", "Second Orchard"]
 const GORGES := ["Rattle Cut", "Saddler's Gorge", "The Narrow Mile", "Fiddler's Pass", "Copperback Cut", "Whistling Gap"]
@@ -130,6 +132,7 @@ const AFTER_ODDS := 0.4          # how often the Back Room has an after-hours jo
 const STREET_VAR_ODDS := 0.55
 ## Share of surface jobs at each kind of site that go in at night.
 const NIGHT_ODDS := {"bunker": 1.0, "camp": 0.5, "ore": 0.5, "cave": 0.4, "crash": 0.4}
+const WRECKERS := 0.4            # share of bandit jobs that turn out to be theirs
 const SITE_NAMES := ["Hollow Spoke", "Old Tether", "Saint Ash Relay", "Kilnworks 9", "Drift Chapel", "Mire Depot", "Coldlight Annex",
 	"Quarry Tower", "Pale Lantern", "Ferrous Rest", "Sable Yard", "Gantry Seven"]
 const BOSS_NAMES := ["Hob Carrow", "Sister Lark", "Old Pell", "Marrow Quint", "The Plumber", "Jory Sands"]
@@ -245,6 +248,8 @@ func make_offer(illegal: bool, force := "") -> Dictionary:
 		if td.foes.has(f) and rng.randf() < 0.6:
 			foe = f
 			break
+	if foe == "bandit" and ty != "beam" and float(absi(hash([int(st().seq), system_here(), ty])) % 100) < WRECKERS * 100.0:
+		foe = "wrecker"            # foe_wreckers.gd; no roll, so the rest of the board stays as it was
 	# v0.60: this system's danger sets the tier (universe.mission_band, 0-based)
 	var tier: int = g.dilemmas.tier_for(illegal, fit_tier(roll_tier()))
 	var ws := worlds_here()

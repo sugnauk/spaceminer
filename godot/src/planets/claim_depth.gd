@@ -117,9 +117,6 @@ static func outpost(m: Dictionary, rng: RandomNumberGenerator):
 	_yard(m, Vector2(pd.end.x + 4.5, pd.position.y + 4.0) * T)
 	m.hop = [Vector2(cx + 17, y.position.y + 5) * T, m.pads[0].c]
 	m.vents = [Vector2(cx + 16.0, y.position.y + 4.4) * T]
-	if m.has("post"):
-		var p: Rect2i = m.post
-		footing(m, Rect2i(p.position.x, p.position.y - 1, p.size.x, 3))
 
 static func landing_zone(m: Dictionary, _rng: RandomNumberGenerator):
 	var pz: Rect2i = m.plaza
