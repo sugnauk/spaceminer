@@ -2,6 +2,17 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.306.1 (2026-12-23)
+
+- The web version starts sooner: about 50 MB of music now arrives while you play instead of before. The title music is there from the start, and a piece still on its way comes in when it arrives.
+
+## v0.306.0 (2026-12-23)
+
+- Three more boss armours do something special when you wear the whole set (helmet, body and legs). The strike key sets it off, gun hits charge it faster, and landing it puts rounds back in your gun.
+- Colossus: two giant fists of light. Punch, block behind them, or slam the ground and knock everyone round you flat.
+- Minotaur: charge on horns of light, straight through cover, and carry an enemy into the wall.
+- Vector: blink a short way and leave a decoy of yourself that draws fire, then bursts. It holds two blinks.
+
 ## v0.305.0 (2026-12-23)
 
 - The attachments screen is a 3D workbench: your gun stands large over a projector, drag it to turn it any way round, and click a tag to look closer at its sight, muzzle or grip.
