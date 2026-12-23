@@ -30,11 +30,16 @@ const RING_GAP := 24.0          # spacing of a stand's blocks
 const SUN := Vector2(0.29, 0.52)
 
 var hall
+var bare := false
 var steps: Array = []           # raised Rect2s
 var shades: Array = []          # [ground point, size, height, floor height]
 
-func _init(h):
+## shadows_only: for a hall laid out another way (ship_hall.gd).
+func _init(h, shadows_only := false):
 	hall = h
+	bare = shadows_only
+	if bare:
+		return
 	for z in range(h.ZONES.size()):
 		steps.append(h.zone_rect(z))
 	for k in range(h.LOUNGES.size()):
@@ -307,9 +312,15 @@ func draw_fixed(ci: CanvasItem):
 		for k in range(3):
 			ci.draw_rect(Rect2(r.position.x + 3.0, r.end.y + 3.0 - up * vt, r.size.x + k * 1.5, 2.0 + k * 3.0), Color(0, 0, 0, 0.16))
 	for d in hall.displays:
-		if str(d.kind) == "ship":
+		if str(d.kind) == "ship" and not bare:
 			_stand_shadow(ci, d)
-	for sh in shades:
+	if not bare:                     # ship_hall.gd paints them block by block
+		draw_shades(ci, shades)
+
+## The shadows of a list of props (shades).
+func draw_shades(ci: CanvasItem, list: Array):
+	var vt: float = hall.vt
+	for sh in list:
 		var p: Vector2 = sh[0] - Vector2(0, float(sh[3]) * vt)
 		var h: Vector2 = sh[1] * 0.5
 		var o: Vector2 = SUN * float(sh[2])

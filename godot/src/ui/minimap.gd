@@ -1,10 +1,14 @@
 extends Control
-## Native minimap: asteroid density, sectors, station and structures, fleet
-## vehicles by role, formations, the player and the waypoint. Click to set a
-## waypoint (autopilot engages).
+## The flight radar: the planet, its ring and the real rocks round you
+## (ui/belt_stage.gd), station and structures, fleet vehicles by role,
+## formations, the player and the waypoint. Click to set a waypoint
+## (autopilot engages). The full map is Map > Local (ui/belt_map.gd).
+
+const Stage := preload("res://src/ui/belt_stage.gd")
 
 var g
 var t := 0.0
+var stage: Node2D
 var inner: Control     # the map contents, clipped to the disc this node draws
 
 const ROLE_COL := {"miner": "#76e4ca", "collector": "#6fbcff", "robot": "#f6a573", "transport": "#e1cf82", "minehauler": "#bc9ef9",
@@ -23,7 +27,24 @@ func _init(game):
 	inner.draw.connect(_draw_inner)
 	add_child(inner)
 
+## The picture under the marks, for the planet you're at.
+func _picture(dt: float):
+	if g.smoke or g.get("vworld") == null or g.get("planet_view") == null or g.planet_view.ring_rect == null:
+		return
+	var wi := int(g.S.current)
+	if stage == null or stage.wi != wi or stage.rock_list != g.S.worlds[wi].rocks:
+		if stage != null:
+			stage.queue_free()
+		stage = Stage.new(g, wi)
+		stage.small = 0.72
+		add_child(stage)
+		move_child(stage, 0)
+	stage.visible = is_visible_in_tree()
+	if stage.visible:
+		stage.show_at(size, focus(), scale_f(), dt)
+
 func _process(dt):
+	_picture(dt)
 	t += dt
 	if t > 0.1:
 		t = 0.0
@@ -53,7 +74,7 @@ func inside(p: Vector2) -> bool:
 func _draw():
 	var c := size * 0.5
 	var R := size.x * 0.5 - 2.0
-	draw_circle(c, R, Color(0.04, 0.055, 0.08, 0.92), true, -1.0, true)
+	draw_circle(c, R, Color(0.02, 0.04, 0.06, 0.97), true, -1.0, true)
 	draw_arc(c, R, 0, TAU, 64, Color("#4b5768"), 2.0, true)
 	# bezel ticks at the cardinal points, like the concept sheet gauges
 	for k in range(4):
@@ -71,38 +92,15 @@ func _draw_inner():
 	var magnetic: bool = g.db.planets[wi].env.has("magnetic") and not g.ship.st.get("shielded", false)
 	var s := scale_f()
 	var rg: Dictionary = g.rocks.ring(wi)
-	var pc := Color(g.db.planets[wi].color)
 	var cc := to_map(rg.c)
-	var pr := float(rg.r) * 0.5 * s
 	var rin := float(rg["in"]) * s
 	var rout := float(rg.out) * s
-	var band_a: float = 0.12
-	if cc.distance_to(c) < pr + R:
-		# planet: dark disc with a soft lit side toward the upper left
-		ci.draw_circle(cc, pr, pc.darkened(0.6), true, -1.0, true)
-		for k in range(1, 6):
-			var f := float(k) / 6.0
-			ci.draw_circle(cc + Vector2(-0.35, -0.35) * pr * f, pr * (1.0 - f * 0.75), Color(pc.darkened(0.25), 0.18), true, -1.0, true)
 	if cc.distance_to(c) < rout + R and cc.distance_to(c) > rin - R:
-		ci.draw_arc(cc, (rin + rout) * 0.5, 0, TAU, 256, Color(0.75, 0.68, 0.55, band_a), rout - rin, true)
-	# asteroid concentration heat map
-	var bins := {}
-	var fo := focus()
-	var span := (R + 6.0) / s
-	for r in w.rocks:
-		var rp: Vector2 = r.p - fo
-		if absf(rp.x) > span or absf(rp.y) > span:
-			continue
-		var b := Vector2i(floori(rp.x * s / 6.0), floori(rp.y * s / 6.0))
-		bins[b] = int(bins.get(b, 0)) + int(r.amount)
-	for b in bins:
-		var v := clampf(float(bins[b]) / 60.0, 0.15, 1.0)
-		var p := c + Vector2(b) * 6.0
-		if p.distance_to(c) > R - 4.0:
-			continue
-		if magnetic:
-			p += Vector2(randf_range(-3, 3), randf_range(-3, 3))
-		ci.draw_circle(p + Vector2(3, 3), 4.5, Color(0.75, 0.68, 0.55, v * 0.4), true, -1.0, true)
+		for r in [rin, rout]:
+			ci.draw_arc(cc, r, 0, TAU, 256, Color(0.35, 0.8, 0.95, 0.35), 1.0, true)
+	if magnetic:          # a sensor storm: static over the picture
+		for i in range(26):
+			ci.draw_circle(c + Vector2.from_angle(randf() * TAU) * R * sqrt(randf()), randf_range(1.0, 4.0), Color(0.75, 0.8, 0.9, randf_range(0.08, 0.3)), true, -1.0, true)
 	for r in w.rocks:
 		if not inside(to_map(r.p)):
 			continue

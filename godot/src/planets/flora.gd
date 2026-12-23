@@ -285,10 +285,10 @@ static func shade_of(depth, into: Dictionary, nm: String, p: Vector2, k: float, 
 		return false
 	k *= 1.45                    # voxels to world units, a little short of the outermost leaves
 	if t[1] <= 0.0:
-		depth._cast(into, p, Vector2(2.0, 1.7) * t[0] * k, z, t[3] * k)
+		depth._cast(into, p, Vector2(2.0, 1.7) * t[0] * k, z, t[3] * k, true)
 		return true
-	depth._cast(into, p, Vector2(1.5, 1.3) * t[0] * k, z, (t[2] + 2.0) * k)
-	depth._cast(into, p, Vector2(2.0, 1.8) * t[1] * k, z + t[2] * k, t[3] * k)
+	depth._cast(into, p, Vector2(1.5, 1.3) * t[0] * k, z, (t[2] + 2.0) * k, true)
+	depth._cast(into, p, Vector2(2.0, 1.8) * t[1] * k, z + t[2] * k, t[3] * k, true)
 	return true
 
 # Plants are many and mostly leaves, the dearest thing there is to ray-march

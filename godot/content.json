@@ -16541,6 +16541,7 @@
      "name": "Jackdaw Landing",
      "site": "jackdaw_landing",
      "job": "clear",
+     "wild": 1,
      "text": "Land at Jackdaw Landing on Vulcan and clear out the pirates who run stolen cargo through it",
      "brief": "The ship you stopped was loading on Vulcan. There is a landing there that is on nobody's chart. Go in on foot, and look for whatever they write things down in.",
      "start": [
@@ -16548,6 +16549,11 @@
        "okafor",
        "Customs House",
        "They land by the lava because the heat hides an engine. Mind where you step."
+      ],
+      [
+       "okafor",
+       "Customs House",
+       "And look up now and then. The last inspector I sent there was carried off by something with wings."
       ]
      ],
      "done": [
@@ -16986,6 +16992,7 @@
      "site": "quittance",
      "job": "bounty",
      "boss": "Brannick Shaw",
+     "wild": 1,
      "text": "Land at Quittance on Tollgate and take down Brannick Shaw in his own camp",
      "brief": "Brannick Shaw. Robs settlers, burns the farm after so nobody counts what's gone. No question about this warrant. I wrote it. He never leaves his camp, so you'll be walking.",
      "start": [
@@ -16993,6 +17000,11 @@
        "marr",
        "The Headsman",
        "He keeps hired hands round him. Half of them are farm kids with nowhere left to farm. Shaw's the one in the good coat."
+      ],
+      [
+       "marr",
+       "The Headsman",
+       "Something digs under those badlands, too. It doesn't care whose side you're on. Use that."
       ]
      ],
      "done": [
@@ -17445,6 +17457,8 @@
      "job": "escort",
      "place": "Lastlight Control",
      "held": "bandit",
+     "wild": 2,
+     "wild_kind": "stalker",
      "text": "Go aboard the old control station off %s and get Tarrant's engineer to the main relay and back alive",
      "brief": "The whole network answers to one room, and squatters live in it. My engineer Posy Lund can wake it up, if you keep her breathing. She talks. You'll get used to it.",
      "start": [
@@ -17452,6 +17466,11 @@
        "Posy Lund",
        "Behind you",
        "Hi! Tarrant says stay behind you and don't touch anything. I'm going to touch one thing. It's the thing we came for."
+      ],
+      [
+       "Posy Lund",
+       "Behind you",
+       "Also the squatters keep losing people, and it isn't to each other. Something got in through the old dock. Just so you know!"
       ]
      ],
      "done": [
