@@ -19,6 +19,10 @@ const SHOW := {
 	"kestrel": [{"born": 1.0, "at": Vector3(12, 0, 52), "fly_to": Vector3(1, 0.5, 0), "flap": 0.6, "bank": 0.3}, {"born": 1.0, "at": Vector3(0, 0, 52), "fly_to": Vector3(0.2, 1, 0), "flap": 1.6},
 		{"born": 1.0, "at": Vector3(28, 0, 40), "fly_to": Vector3(0.7, 0.2, -0.8), "tuck": 1.0}, {"foe": {"marked": 4.0}, "born": 1.0, "at": Vector3(-10, 0, 56), "fly_to": Vector3(-1, 0.2, 0), "flap": 4.7}],
 	"revenant": [{"hook": {"p": Vector2(48, 24), "mode": "out"}}, {"hook": {"p": Vector2(52, 0), "mode": "drag"}}, {"up_t": 0.35}, {"up_t": 0.75}],
+	"talon": [{"fly": {"t": 0.1, "p": Vector2.ZERO, "dir": Vector2(0.82, 0.57), "far": 0.0}}, {"fly": {"t": 0.3, "p": Vector2(52, 10), "dir": Vector2.RIGHT, "far": 60.0}},
+		{"pins": [{"e": {"dead": true}, "p": Vector2(40, 0), "a": 0.3, "t": 1.0, "floor": false, "heavy": false}]}, {"pins": [{"e": {"dead": true}, "p": Vector2(40, 0), "a": 0.3, "t": 1.0, "floor": true, "heavy": false}]}],
+	"carapace": [{"brood": [0.2, 0.0]}, {"brood": [2.0, 0.0]}, {"brood": [2.0, 10.0]}, {"brood": [8.75, 0.0]}],
+	"greatworm": [{"dive": {"t": 0.4, "dir": Vector2(1, 0.4), "mode": "under"}}, {"dive": {"t": 0.4, "dir": Vector2(0, 1), "mode": "under"}}, {"tail_t": 0.2, "maws": [{"p": Vector2.ZERO, "t": 0.2}]}, {"tail_t": 0.7, "maws": [{"p": Vector2.ZERO, "t": 0.75}]}],
 	"oni": [{"rage": 8.0, "wake": 1.0, "roar": 0.2}, {"rage": 6.0, "wake": 1.0, "roar": 3.0}, {"rage": 6.0, "wake": 1.0, "roar": 3.0, "cut": {"n": 0, "t": 0.13, "dur": 0.27, "hit": true}, "swipes": [{"t": 0.05, "side": 1.0, "a": 0.6}]},
 		{"rage": 6.0, "wake": 1.0, "roar": 3.0, "leap": {"t": 0.12, "dir": Vector2.RIGHT}}],
 }
@@ -76,6 +80,11 @@ func _initialize():
 				for q in ["at"]:
 					if state.has(q):
 						state[q] += Vector3(st.player.p.x, st.player.p.y, 0)
+				if sets[i] == "carapace":
+					var b: Array = state.brood
+					state.brood = range(6).map(func(n): return {"p": Vector2.from_angle(n * 1.05) * (26.0 if b[1] == 0.0 else 8.0), "z": b[1] + (n % 3) * 7.0 if b[1] > 0.0 or b[0] < 0.3 else 0.0, "a": n * 1.05 + (PI if b[1] > 0.0 else 0.0), "t": b[0], "walk": n * 0.05, "slot": n})
+				if sets[i] == "greatworm":
+					pw.kit.track = range(8).map(func(n): return st.player.p - (state.dive.dir as Vector2).normalized() * 9.0 * (n + 1)) if state.has("dive") else []
 				if sets[i] == "revenant":
 					kit_at(pw.kit, st)
 				for q in state:
@@ -86,6 +95,9 @@ func _initialize():
 									x[w] += st.player.p
 					elif state[q] is Dictionary and state[q].get("p") is Vector2:
 						state[q].p += st.player.p
+						if sets[i] == "talon":
+							st.aim = state[q].dir
+							st.player.face = st.aim.angle()
 					elif state[q] is Dictionary and state[q].get("dir") is Vector2:
 						st.aim = state[q].dir
 						st.player.face = st.aim.angle()
@@ -95,7 +107,8 @@ func _initialize():
 				if sets[i] in ["colossus", "bull", "oni"]:
 					pw.kit._ease(_hands(sets[i], k, pw.kit), 9.0)
 				var pose: String = pw.pose()
-				per.draw(v, st.player.p, st.player.face, pw.lift(), st.player.p.y + 0.1, pose if pose != "" else "aim", {"torso": sets[i], "legs": sets[i], "helmet": sets[i], "pack": "", "head": "round", "hair": "crop", "guns": [{"key": "rifle"}], "gun": 0})
+				if not pw.under():
+					per.draw(v, st.player.p, st.player.face, pw.lift(), st.player.p.y + 0.1, pose if pose != "" else "aim", {"torso": sets[i], "legs": sets[i], "helmet": sets[i], "pack": "", "head": "round", "hair": "crop", "guns": [{"key": "rifle"}], "gun": 0})
 				pw.draw(v)
 				if decoy:
 					pw.kit.draw_decoy(v, {"p": st.player.p + Vector2(-42, -8), "t": 1.0, "hit": 0.0, "face": 0.4})

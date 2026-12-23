@@ -2343,7 +2343,7 @@ func draw_room(v):
 	for a in allies:
 		if visible_at(a.p, 30.0):
 			acts.person(v, a, ground_lift(a.p), a.p.y + 0.1)
-	if not dead and not driving() and pfly == null:
+	if not dead and not driving() and pfly == null and not might.under():
 		var pose := player_pose()
 		var lift: float = ground_lift(player.p) + player_bob(pose) + (street.lift() if street != null else 0.0)
 		var ord: float = player.p.y + 0.1

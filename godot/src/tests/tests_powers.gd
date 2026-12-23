@@ -20,7 +20,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_sets, test_meter, test_fists, test_slam, test_charge, test_blink, test_hawk, test_hook, test_second_life, test_rage]
+	return [test_sets, test_meter, test_fists, test_slam, test_charge, test_blink, test_hawk, test_hook, test_second_life, test_rage, test_spear, test_brood, test_burrow]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -83,7 +83,7 @@ func _run(sec: float, fire := false):
 
 func test_sets():
 	for k in Powers.KITS:
-		ok(Suits.SETS.has(k) and Bosses.earned(k), "%s is never sold" % k)
+		ok(Suits.SETS.has(k) and (Bosses.earned(k) or Suits.SETS[k].get("made", false)), "%s is never sold" % k)
 		ok(not ArcPairs.PAIRS.has(k), "%s has one or the other" % k)
 		var lk := {"helmet": k, "torso": k, "legs": k}
 		ok(Powers.of(lk) == k, "all of %s wakes it" % k)
@@ -95,7 +95,8 @@ func test_sets():
 		var kit = Powers.KITS[k]
 		ok(float(kit.COST) <= Powers.FULL and 100.0 / float(kit.REGROW) < 30.0, "%s: a full meter is enough" % k)
 	for n in ["ring", "colossus_arm", "colossus_fore", "colossus_fist", "colossus_crack", "bull_arm", "bull_fore", "bull_head", "bull_print", "kestrel_body", "kestrel_wing", "kestrel_mark",
-			"revenant_hook", "revenant_link", "revenant_skull", "oni_arm", "oni_fore", "oni_claw", "oni_mask", "oni_slash"]:
+			"revenant_hook", "revenant_link", "revenant_skull", "oni_arm", "oni_fore", "oni_claw", "oni_mask", "oni_slash",
+			"talon_spear", "carapace_bug_0", "carapace_bug_1", "greatworm_seg", "greatworm_maw"]:
 		ok(ResourceLoader.exists("res://assets/voxel/vx_pw_%s.png" % n), "model %s" % n)
 	ok(Suits.whole_text("marine") == "" and Suits.whole_title("marine") == "", "and nothing for the rest")
 	ok(Suits.whole_title("mirage").contains("blade"), "the blades keep theirs")
@@ -385,4 +386,104 @@ func test_rage():
 	ok(room.player.p.distance_to(from) > 40.0, "reload is a leap")
 	_run(9.0)
 	ok(not room.might.busy() and room.might.charge < 20.0, "it burns out, and starts from nothing")
+	_shut()
+
+func _wall() -> Vector2:
+	var w := spot
+	while not room.blocked(w + dir * 4.0, 7.0):
+		w += dir * 4.0
+	return w
+
+func test_spear():
+	_open("talon")
+	var w := _wall()
+	room.player.p = w - dir * minf(180.0, w.distance_to(spot))
+	var a := _foe(w - dir * 50.0)
+	room.melee()
+	ok(room.might.charge < 60.0 and not room.might.busy(), "the throw takes some of the meter, not your gun")
+	_run(0.7)
+	ok(1.0e5 - float(a.hp) > 120.0 and float(a.stagger) > 0.0, "it takes them to the wall (%.0f)" % (1.0e5 - float(a.hp)))
+	ok(a.p.distance_to(w) < 25.0 and not room.blocked(a.p, 4.0), "and leaves them against it, not in it (%.0f)" % a.p.distance_to(w))
+	var held: Vector2 = a.p
+	a.p += dir.orthogonal() * 9.0
+	_run(0.1)
+	ok(a.p.distance_to(held) < 0.1, "nailed there")
+	_run(4.5)
+	ok(room.might.kit.pins.is_empty(), "for a few seconds")
+	# too heavy
+	a.role = "turret"
+	a.p = w - dir * 60.0
+	held = a.p
+	var hp := float(a.hp)
+	room.might.charge = 100.0
+	room.melee()
+	_run(0.7)
+	ok(a.p == held and hp - float(a.hp) > 120.0, "a turret stays where it is and feels it more")
+	# nobody there
+	room.enemies.clear()
+	room.might.charge = 100.0
+	room.melee()
+	_run(2.0)
+	ok(room.might.kit.fly.is_empty() and room.might.kit.pins.is_empty(), "a miss comes to an end")
+	_shut()
+
+func test_brood():
+	_open("carapace")
+	var a := _foe(spot + dir * 60.0, 60.0)
+	var b := _foe(spot + dir * 100.0)
+	room.melee()
+	ok(room.might.kit.brood.size() == 6 and not room.might.busy(), "six of them, and you keep your gun")
+	_run(3.5)
+	ok(a.dead and float(b.hp) < 1.0e5, "they bite one to death and go on to the next")
+	_run(3.0)
+	ok(room.might.kit.brood.all(func(q): return q.p.distance_to(b.p) < 24.0), "all of them")
+	_run(3.5)
+	var did := 1.0e5 - float(b.hp)
+	ok(room.might.kit.brood.is_empty() and did > 120.0 and did < 600.0, "until their time is up (%.0f)" % did)
+	room.enemies.clear()
+	room.might.charge = 100.0
+	room.melee()
+	_run(2.0)
+	ok(room.might.kit.brood.all(func(q): return q.p.distance_to(room.player.p) < 60.0 and room.floor_at(q.p)), "with nobody about they keep to your heels")
+	_wear("marine")
+	room.might.step(STEP)
+	ok(room.might.kit == null, "and go with the suit")
+	_shut()
+
+func test_burrow():
+	_open("greatworm")
+	var e := _foe(spot + dir * 110.0)
+	ok(room.sees(e), "they can see you")
+	room.melee()
+	_run(0.25)
+	ok(room.might.under() and not room.sees(e), "not under the floor")
+	var hp := float(room.player.hp)
+	room.hurt_player(500.0, spot, true)
+	ok(float(room.player.hp) == hp and not room.dead, "nothing hurts you there")
+	ok(not room.fire(), "and you can't shoot")
+	_run(0.6)
+	ok(not room.might.under() and float(e.hp) < 1.0e5 and float(e.floored) > 0.0, "you come up under them and down they go")
+	ok(not room.blocked(room.player.p, 6.0), "on your feet")
+	# up when you like
+	room.enemies.clear()
+	room.might.charge = 100.0
+	room.player.p = spot
+	room.melee()
+	_run(0.5)
+	room.melee()
+	ok(not room.might.busy(), "the key brings you up")
+	# past cover, never through a wall
+	for i in range(16):
+		room.player.p = spot
+		room.aim = Vector2.from_angle(TAU * i / 16.0)
+		room.covers = [Rect2(spot + room.aim * 40.0 - Vector2(10, 10), Vector2(20, 20))]
+		room.might.charge = 100.0
+		room.melee()
+		_run(2.2)
+		if room.might.busy() or room.blocked(room.player.p, 6.0) or not room.floor_at(room.player.p):
+			ok(false, "stuck at %d" % i)
+	room.melee()
+	_wear("marine")
+	room.might.step(STEP)
+	ok(room.might.kit == null and not room.might.under(), "take the suit off and you are up")
 	_shut()

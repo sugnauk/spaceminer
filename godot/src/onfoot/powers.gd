@@ -20,6 +20,9 @@ const KITS := {
 	"kestrel": preload("res://src/onfoot/powers/kestrel.gd"),
 	"revenant": preload("res://src/onfoot/powers/revenant.gd"),
 	"oni": preload("res://src/onfoot/powers/oni.gd"),
+	"talon": preload("res://src/onfoot/powers/talon.gd"),
+	"carapace": preload("res://src/onfoot/powers/carapace.gd"),
+	"greatworm": preload("res://src/onfoot/powers/greatworm.gd"),
 }
 const FULL := 100.0
 const DOWN_T := 0.3               # s to go over, and to get up again
@@ -133,6 +136,10 @@ func pose() -> String:
 
 func lift() -> float:
 	return 0.0 if kit == null else kit.lift()
+
+## Under the floor: nobody sees you, and there is no you to draw.
+func under() -> bool:
+	return kit != null and kit.under()
 
 func draw(v):
 	if kit != null and not s.dead:

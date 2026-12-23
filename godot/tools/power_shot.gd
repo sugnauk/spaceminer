@@ -22,6 +22,9 @@ const MOMENTS := {
 	"vector": [["blink", 7], ["decoy", 45]],
 	"kestrel": [["hawk", 40], ["dive", 24], ["struck", 36]],
 	"revenant": [["throw", 9], ["drag", 14], ["rise", 24]],
+	"talon": [["spear", 13], ["pinned", 34]],
+	"carapace": [["out", 16], ["swarm", 75]],
+	"greatworm": [["swim", 45], ["burst", 11]],
 	"oni": [["roar", 12], ["claws", 70], ["leap", 11]],
 }
 
@@ -44,6 +47,12 @@ func _foe(p: Vector2, hp := 9999.0) -> Dictionary:
 	e.face = (-dir).angle()
 	e.stagger = 99.0
 	return e
+
+func _wall() -> Vector2:
+	var w := spot
+	while not room.blocked(w + dir * 4.0, 8.0):
+		w += dir * 4.0
+	return w
 
 ## Sets the moment's scene up and presses the key.
 func _begin(what: String):
@@ -74,12 +83,34 @@ func _begin(what: String):
 			_foe(spot + dir * 105.0 - side * 16.0)
 			room.melee()
 		"wall":
-			var w := spot
-			while not room.blocked(w + dir * 4.0, 8.0):
-				w += dir * 4.0
+			var w := _wall()
 			room.player.p = w - dir * 150.0
 			_foe(w - dir * 80.0)
 			room.melee()
+		"spear":
+			_foe(spot + dir * 45.0)
+			_foe(spot + dir * 70.0 + side * 60.0)
+			room.melee()
+		"pinned":
+			dir = Vector2(0.75, -0.66)               # a wall you can see the face of
+			var w := _wall()
+			room.player.p = w - dir * 130.0
+			_foe(w - dir * 60.0)
+			_foe(w - dir * 60.0 + dir.orthogonal() * 60.0)
+			room.melee()
+		"out", "swarm":
+			_foe(spot + dir * 75.0)
+			_foe(spot + dir * 95.0 + side * 45.0)
+			room.melee()
+		"swim":
+			_foe(spot + dir * 190.0)
+			room.melee()
+		"burst":
+			for i in range(5):
+				_foe(spot + Vector2.from_angle(TAU * i / 5.0) * 34.0)
+			pw.kit.maws = []
+			pw.kit.track = [spot - dir * 9.0]
+			pw.kit.dive = {"t": 1.0, "dir": dir, "mode": "under", "safe": spot}
 		"hawk", "dive", "struck":
 			for i in range(3):
 				_foe(spot + dir * (70.0 + 30.0 * i) + side * (i * 40.0 - 40.0)).marked = 5.0
@@ -159,6 +190,8 @@ func _process(_dt: float) -> bool:
 	if frame == at:
 		_begin(moment)
 		room.cam = room.player.p
+	if moment == "pinned":
+		room.cam = room.player.p + dir * 80.0
 	if moment == "decoy":
 		room.cam = spot + dir * 40.0
 	if moment == "block":

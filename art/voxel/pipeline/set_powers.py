@@ -391,6 +391,116 @@ def oni_slash():
     return m
 
 
+# ------------------------------------------------------------------- Talon
+
+
+def talon_spear():
+    """A barbed hunting spear, point along +x."""
+    m, x, y, z = light(92, 18, 12, (0, 0, 0))
+    r, a = np.hypot(y, z), np.abs(y)
+    shaft = (x > -40) & (x < 22) & (r < 1.7)
+    m.fill(shaft, WEB)
+    m.fill(shaft & (np.floor((x + np.degrees(np.arctan2(z, y)) / 45) * 0.5) % 4 == 0), LINE)
+    for c in (-16, 2, 20):
+        m.fill((np.abs(x - c) < 1.8) & (r < 2.5), EDGE)
+    wide = np.interp(x, (15, 21, 27, 45), (1.0, 8.4, 6.4, 0.2))
+    head = (x > 15) & (x < 45) & (a < wide) & (np.abs(z) < 1.7 * (1 - a / 8.0))
+    m.fill(head, LINE)
+    m.fill(head & (a > wide - 1.8), EDGE)
+    m.fill(head & (a < 0.6), EDGE)
+    m.fill(head & (x > 37), HOT)
+    for s in (-1, 1):
+        for c, far in ((19, 7.6), (11, 5.4)):                                     # barbs, swept back
+            on, _ = horn(x, y, z, [(c + 3, s * 1.4, 0), (c - 1, s * far * 0.7, 0), (c - 7, s * far, 0)], 1.5, 0.4)
+            m.fill(on, EDGE)
+            m.fill(on & (a > far * 0.75), HOT)
+        fin = (x > -44) & (x < -28) & (y * s > 1) & (a < np.interp(x, (-44, -39, -28), (6.5, 5.6, 1.2))) & (np.abs(z) < 0.8)
+        m.fill(fin, WEB)
+        m.fill(fin & (np.floor(x - a * 0.8) % 3 == 0), LINE)
+        m.fill(fin & (a > np.interp(x, (-44, -39, -28), (6.5, 5.6, 1.2)) - 1.2), EDGE)
+    return m
+
+
+# ----------------------------------------------------------- Hive carapace
+
+
+def carapace_bug(k):
+    """A biter, jaws along +x; k: which feet are forward."""
+    m, x, y, z = light(30, 28, 16, (0, 0, 0))
+    a = np.abs(y)
+    back = ((x + 4) / 8.5) ** 2 + (y / 6.2) ** 2 + ((z - 1.5) / 5.0) ** 2 < 1
+    head = ((x - 6) / 4.2) ** 2 + (y / 4.0) ** 2 + ((z - 0.4) / 3.2) ** 2 < 1
+    for s in (-1, 1):
+        for i in range(3):
+            fwd = (2.4 if (i + k + (s > 0)) % 2 else -2.0)
+            x0 = 3 - i * 5.0
+            on, u = horn(x, y, z, [(x0, s * 4, 0), (x0 + fwd * 0.5, s * 9.5, 4.0), (x0 + fwd - i * 1.0 + 1, s * 12.6, -6.5)], 1.15, 0.5)
+            m.fill(on, LINE)
+            m.fill(on & (u > 0.75), EDGE)
+        jaw, u = horn(x, y, z, curve((8, s * 2.4, -0.5), (13, s * 6, -0.5), (14.4, s * 0.8, -1)), 1.3, 0.4)
+        m.fill(jaw, HOT)
+    m.fill(back, FAINT)
+    skin = shell(back)
+    m.fill(skin, WEB)
+    m.fill(skin & (np.floor(x) % 4 == 0) & (z > 0), LINE)
+    m.fill(skin & (a < 0.6) & (z > 0), EDGE)
+    m.fill(skin & (z > 3) & (np.hypot(x + 5, a - 2.8) < 1.3), HOT)                  # lights on its shell
+    m.fill(head, WEB)
+    m.fill(shell(head) & (np.hypot(x - 7.5, a - 2.4) < 1.4) & (z > 0), HOT)
+    return m
+
+
+# -------------------------------------------------------------- Great worm
+
+
+def greatworm_seg():
+    """A joint of its back: rings of shell and a spine, +x the way it goes."""
+    m, x, y, z = light(22, 36, 38, (0, 0, 3))
+    out = np.interp(x, (-10, -3, 8), (15.5, 14.6, 11.6))
+    r = np.hypot(y, z * 1.1)
+    a = np.degrees(np.arctan2(z, y))
+    on = (x > -10) & (x < 8) & (r < out) & (r > out - 2.2) & (z > -13)
+    m.fill(on, FAINT)
+    m.fill(on & (np.floor(x) % 3 == 0), WEB)
+    m.fill(on & (np.abs((a + 180) % 30 - 15) < 1.8), LINE)
+    m.fill(on & (x < -8.6), EDGE)
+    for s in (-1, 0, 1):
+        q = np.radians(90 + s * 38)
+        c, d = np.cos(q), np.sin(q)
+        sp, u = horn(x, y, z, [(2, c * 11, d * 10), (-4, c * 17, d * 15.5), (-9.5, c * 20.5, d * (20 if s == 0 else 17))], 2.3, 0.4)
+        m.fill(sp, LINE)
+        m.fill(sp & (u > 0.5), EDGE)
+        m.fill(sp & (u > 0.8), HOT)
+    return m
+
+
+def greatworm_maw():
+    """Its head straight up out of the floor, mouth open."""
+    m, x, y, z = light(56, 56, 54, (0, 0, 27))
+    x, y, z = x / 0.74, y / 0.74, z / 0.74                                       # drawn small, shown big: a sheet has its limits
+    r, a = np.hypot(x, y), np.arctan2(y, x)
+    out = np.interp(z, (0, 30, 48, 56), (17, 18.5, 24, 25.5))
+    wall = (r < out) & (r > out - 2.4) & (z < 56)
+    ringed = z % 9
+    m.fill(wall, FAINT)
+    m.fill(wall & (np.floor(z) % 3 == 0), WEB)
+    m.fill(wall & (ringed < 1.2), EDGE)
+    m.fill(wall & (np.abs(((np.degrees(a) + (np.floor(z / 9) % 2) * 12) % 24) - 12) < 1.6), LINE)
+    m.fill(wall & (z > 54), HOT)
+    for k in range(12):
+        q = 2 * np.pi * k / 12
+        c, s = np.cos(q), np.sin(q)
+        big = k % 2 == 0
+        far, top = (34, 69) if big else (29, 63)
+        on, u = horn(x, y, z, curve((c * 24, s * 24, 52), (c * far * 1.06, s * far * 1.06, 58), (c * (far - 8), s * (far - 8), top)), 3.0 if big else 2.2, 0.4)
+        m.fill(on, LINE)
+        m.fill(on & (u > 0.4), EDGE)
+        m.fill(on & (u > 0.7), HOT)
+        on, u = horn(x, y, z, [(c * 21, s * 21, 44), (c * 13, s * 13, 49)], 1.8, 0.4)     # a second ring inside
+        m.fill(on, EDGE)
+    return m
+
+
 # ------------------------------------------------------------------- parts
 
 arc_pairs.ARMS.update(ARMS)
@@ -399,8 +509,10 @@ for _k in ARMS:
     PARTS[_k + "_arm"] = lambda key=_k: arc_pairs.upper(key)
     PARTS[_k + "_fore"] = lambda key=_k: arc_pairs.fore(key)
 for _n in ("colossus_fist", "colossus_crack", "bull_head", "bull_print", "kestrel_body", "kestrel_wing", "kestrel_mark",
-           "revenant_hook", "revenant_link", "revenant_skull", "oni_claw", "oni_mask", "oni_slash"):
+           "revenant_hook", "revenant_link", "revenant_skull", "oni_claw", "oni_mask", "oni_slash", "talon_spear", "greatworm_seg", "greatworm_maw"):
     PARTS[_n] = globals()[_n]
+for _k in range(2):
+    PARTS["carapace_bug_%d" % _k] = lambda k=_k: carapace_bug(k)
 
 if __name__ == "__main__":
     main(PARTS, "vx_pw_", None)

@@ -69,6 +69,9 @@ func pose() -> String:
 func lift() -> float:
 	return 0.0
 
+func under() -> bool:
+	return false
+
 func step(_dt: float):
 	pass
 

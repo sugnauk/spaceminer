@@ -1838,7 +1838,7 @@ func passes() -> bool:
 	return false
 
 func sees(e: Dictionary) -> bool:
-	return not tricks.hidden() and e.p.distance_to(player.p) < see_r() and los(e.p, player.p) and not smoked(e.p, player.p)
+	return not tricks.hidden() and not might.under() and e.p.distance_to(player.p) < see_r() and los(e.p, player.p) and not smoked(e.p, player.p)
 
 ## Who a guard goes for: the closest of you and your standing crew that it
 ## can see ({} = nobody in sight). {"p", "ally" (the crew dict, or null)}.
@@ -4069,7 +4069,9 @@ func draw_room(v):
 	for a in allies:
 		if visible_at(a.p, 30.0):
 			draw_ally(v, a)
-	if not dead:
+	if might.under():
+		pass
+	elif not dead:
 		var pose := player_pose()
 		var lift := deck_z + player_bob(pose)
 		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, player.p.y + 0.1, pose, player_look(), feel.your_kick())
