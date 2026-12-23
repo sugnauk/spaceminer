@@ -1426,6 +1426,23 @@ def brood_sfx():
     write_wav("wing", norm(x, 0.45))
 
 
+def nest_sfx():
+    """A Vharr nest (vharr_nest.gd): its heart, two knocks through flesh, and a
+    door of muscle pulling shut. Own random stream."""
+    r = np.random.default_rng(7373)
+    n = int(SR * 1.1)
+    x = np.zeros(n)
+    for at, f0, k in ((0.0, 74, 1.0), (0.27, 60, 0.7)):
+        i = int(SR * at)
+        m = n - i
+        x[i:] += k * (sine(np.linspace(f0, 34, m), m / SR)[:m] * env(m, 0.012, 0.13) + lp_fast(r.uniform(-1, 1, m), 170) * env(m, 0.008, 0.09) * 1.6)
+    write_wav("nest_beat", norm(x, 0.8))
+    n = int(SR * 0.7)
+    x = lp_fast(r.uniform(-1, 1, n), 700) * np.clip(sine(np.linspace(26, 9, n), 0.7)[:n], 0.1, 1) * env(n, 0.05, 0.3, r=0.2) * 1.3
+    x += sine(np.linspace(120, 52, n), 0.7)[:n] * env(n, 0.03, 0.2) * 0.5
+    write_wav("nest_door", norm(x, 0.55))
+
+
 def tin_sfx():
     """The Tinman (godot/src/onfoot/duels/tinman.gd). Every attack has a
     wind-up you can tell by ear: iron that creaks (swing), a rising groan
@@ -2278,6 +2295,9 @@ if __name__ == "__main__":
     if "--brood" in sys.argv:
         brood_sfx()
         raise SystemExit
+    if "--nest" in sys.argv:
+        nest_sfx()
+        raise SystemExit
     if "--tinman" in sys.argv:
         tin_sfx()
         raise SystemExit
@@ -2320,6 +2340,7 @@ if __name__ == "__main__":
     support_sfx()
     animal_sfx()
     brood_sfx()
+    nest_sfx()
     tin_sfx()
     boss_sfx()
     giant_sfx()

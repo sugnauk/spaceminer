@@ -137,7 +137,7 @@ const LIMITS := {"collect": [3, 0.05], "break": [4, 0.06], "break_big": [3, 0.1]
 	"dax_fuse": [1, 0.4], "dax_down": [1, 0.4], "dax_step": [2, 0.1], "keep_chain": [2, 0.1], "keep_creak": [2, 0.1], "keep_groan": [1, 0.4],
 	"keep_grunt": [2, 0.1], "keep_lever": [2, 0.1], "keep_rumble": [2, 0.1], "keep_bell": [2, 0.4], "keep_sigh": [2, 0.1], "keep_soul": [2, 0.1],
 	"keep_swing": [2, 0.1], "keep_slam": [2, 0.1], "keep_shot": [2, 0.1], "keep_cough": [2, 0.1], "keep_fall": [1, 0.4],
-	"brood_spine": [3, 0.06], "brood_hiss": [2, 0.5], "brood_fill": [2, 0.3], "brood_spit": [2, 0.15], "acid_splash": [2, 0.2], "brood_call": [1, 1.0],
+	"brood_spine": [3, 0.06], "brood_hiss": [2, 0.5], "brood_fill": [2, 0.3], "brood_spit": [2, 0.15], "acid_splash": [2, 0.2], "brood_call": [1, 1.0], "nest_beat": [1, 1.0], "nest_door": [2, 0.2],
 	"claw_swipe": [3, 0.08], "slam": [2, 0.15], "burrow": [2, 0.8], "wing": [2, 0.2],
 	"ult_charge": [2, 0.5], "ult_lance": [2, 0.3], "ult_ready": [1, 1.0],
 	"radio_crackle": [1, 0.5], "wash_tick": [4, 0.05], "wash_clunk": [2, 0.2], "wash_done": [1, 0.5]}
@@ -191,7 +191,7 @@ func _ready():
 		"ivy_knock", "dax_edge", "dax_charge", "dax_snap", "dax_hold", "dax_jet", "dax_dash", "dax_rail", "dax_swish", "dax_beep", "dax_blow", "dax_arc",
 		"dax_vent", "dax_fuse", "dax_down", "dax_step", "keep_chain", "keep_creak", "keep_groan", "keep_grunt", "keep_lever", "keep_rumble", "keep_bell",
 		"keep_sigh", "keep_soul", "keep_swing", "keep_slam", "keep_shot", "keep_cough", "keep_fall",
-		"brood_spine", "brood_hiss", "brood_fill", "brood_spit", "acid_splash", "brood_call", "claw_swipe", "slam", "burrow", "wing",
+		"brood_spine", "brood_hiss", "brood_fill", "brood_spit", "acid_splash", "brood_call", "nest_beat", "nest_door", "claw_swipe", "slam", "burrow", "wing",
 		# the giant beasts (planets/giants/)
 		"giant_far", "giant_roar", "giant_growl", "giant_hurt", "giant_death", "giant_rumble", "giant_burst", "giant_sand", "giant_bite",
 		"giant_spit", "giant_stone", "giant_inhale", "giant_gulp", "giant_slam", "giant_crack",

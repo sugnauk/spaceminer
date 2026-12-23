@@ -1,7 +1,7 @@
 extends SceneTree
-## Dev tool: the prison ship and the refinery (stations/prison_ship.gd,
-## refinery.gd), staged and saved as screenshots. Run under xvfb-run:
-##   godot --path godot --fixed-fps 20 -s res://tools/deep_shot.gd -- out_dir hulk|refinery sv seed spot [spot ...] [bench]
+## Dev tool: the prison ship, the refinery and the Vharr nest (stations/prison_ship.gd,
+## refinery.gd, vharr_nest.gd), staged and saved as screenshots. Run under xvfb-run:
+##   godot --path godot --fixed-fps 20 -s res://tools/deep_shot.gd -- out_dir hulk|refinery|nest sv seed spot [spot ...] [bench]
 ## Spots:
 ##   all        the whole map, small       space   the outside, from your ship
 ##   0 .. 16    in that room               <use>   at the first use of that kind (cell, crank, lever, valve ...)
@@ -10,6 +10,7 @@ extends SceneTree
 ##   cool       a channel gone solid       steam   a room full of steam
 ##   tank       a red tank going up        tip     the crucible pouring
 ##   boss       by whoever is in charge
+##   nest: door, shut, eggs, hatch, surge, open (the heart), awake, dying, carry
 ## "bench" prints what a frame costs the game.
 const HOLD := 34
 var game: Node
@@ -119,6 +120,11 @@ func _go(p: Vector2, look := Vector2.INF):
 
 func _set_up(spot: String):
 	sc.overview = 0.0
+	if a[1] == "nest" and spot in ["door", "shut", "eggs", "hatch", "surge", "open", "awake", "dying", "carry"]:
+		_go(sc.stage(spot))
+		sc.aim = Vector2(0.3, -1).normalized()
+		since = HOLD - 16
+		return
 	match spot:
 		"all":
 			sc.overview = 0.17 if a[1] == "refinery" else 0.13
