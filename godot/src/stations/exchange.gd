@@ -384,6 +384,10 @@ func shop_rect(z: int) -> Rect2:
 	var r0: int = ROW_N if zd.row == "n" else ROW_S
 	return Rect2(float(zd.col) * T, oy(zone_floor(z)) + r0 * T, SHOP_W * T, SHOP_D * T)
 
+## Is this shop a hall of its own (station_stores.gd, tube_deck.gd)?
+func big_store(_z: int) -> bool:
+	return false
+
 func shop_centre(z: int) -> Vector2:
 	return shop_rect(z).get_center()
 

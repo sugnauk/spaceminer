@@ -21,7 +21,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_plans, test_decks, test_trams, test_docks, test_map, test_shop_signs, test_tube, test_tube_rides, test_tube_map]
+	return [test_plans, test_decks, test_trams, test_docks, test_map, test_shop_signs, test_tube, test_tube_rides, test_tube_map, test_big_stores]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -320,6 +320,42 @@ func test_tube_rides():
 	room.interact()
 	ok(room.modal != null and room.modal.rows.size() == 5 and room.modal.rows[2].here, "the map there shows all five and which one this is")
 	room.modal.closed.emit()
+	_off()
+
+## The gun hall and the armour hall: goods on show, everything has a model, the
+## track goes round and waits for you, and the floors are where the plan is.
+func test_big_stores():
+	var room = _tube()
+	var gone := {}
+	for id in ["guns", "armour"]:
+		var z := Items.zone_index(id)
+		var r: Rect2 = room.shop_rect(z)
+		ok(room.big_store(z) and r.size.x >= 28.0 * T and r.size.y >= 17.0 * T, "the %s hall is several shops wide" % id)
+		var on: Array = room.displays.filter(func(d): return int(d.zone) == z)
+		ok(on.size() >= 4 and on.all(func(d): return r.has_point(d.p)), "%d things for sale in it, all inside" % on.size())
+		ok(room.keepers.filter(func(k): return int(k.zone) == z and r.has_point(k.p)).size() >= 3, "with staff of its own")
+		room.player.p = r.get_center() + Vector2(0, r.size.y * 0.5 - 40.0)
+		ok(not room.blocked(room.player.p, 6.0), "and its door is open")
+	for pr in room.props[0]:
+		if str(pr[0]).begins_with("vx_ss_") and not room.vox.has_sprite(str(pr[0])):
+			gone[pr[0]] = true
+	for q in room.stores.RIFLE:
+		if not room.vox.has_sprite("vx_ss_rifle_" + str(q[0])):
+			gone[q[0]] = true
+	ok(gone.is_empty(), "every piece has a model %s" % str(gone.keys()))
+	var suit: Dictionary = room.stores.parade[0]
+	var was: Vector2 = suit.p
+	room.near = null
+	for i in range(40):
+		room.stores.step(0.05)
+	ok(suit.p.distance_to(was) > 5.0, "the suits ride round")
+	room.near = suit
+	for i in range(40):
+		room.stores.step(0.05)
+	was = suit.p
+	room.stores.step(0.5)
+	ok(suit.p.distance_to(was) < 0.01, "and wait while you look at one")
+	room.near = null
 	_off()
 
 func test_tube_map():

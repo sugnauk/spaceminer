@@ -67,7 +67,8 @@ static func settle(group: Array, view_tan: float, unhurried: bool):
 			var had = made.get(all)
 			if had != null:
 				had[1] = now
-				q[1] = had[0]
+				if had[0] != null:            # some mixes cannot be copied: drawn as it is
+					q[1] = had[0]
 			else:
 				var tex = _copy(e[0], s, at, under, all, sig, now, unhurried)
 				if tex != null:

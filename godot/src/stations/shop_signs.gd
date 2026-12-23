@@ -19,6 +19,8 @@ const HIGH := 48.0              # a sign's height, legs and lean
 const LEAN := 21.0
 const WALL := 43.0              # voxels: over the rail of goods along a shop's back wall
 const KITCHEN := 38.0           # a kitchen's menu boards
+const BIG := 45.0               # on the back wall of a big store, and how much bigger
+const BIG_K := 1.4
 const GANTRY := 18.0            # a sign over an entrance
 const VIEW := 0.9               # tan of the camera's 42 degrees: how far north height reaches
 const STEP := 15.0              # from a shop's edge to the middle of its floor plate
@@ -80,7 +82,11 @@ func _shop(z: int):
 	var fz: float = room.shop_z(z)
 	var f: int = room.zone_floor(z)
 	var x := r.get_center().x
-	if str(zd.row) == "n":
+	if room.big_store(z):
+		add(nm, Vector2(x, r.position.y + 14.0), fz + BIG * V, f)
+		all[-1]["k"] = BIG_K
+		mats.append({"nm": model(nm) + "_mat", "p": Vector2(x, r.end.y + STEP), "z": fz, "fl": f})
+	elif str(zd.row) == "n":
 		var kitchen: bool = Showroom.FOOD_SHOPS.has(str(zd.id))
 		add(nm, Vector2(x, r.position.y + (10.0 if kitchen else 0.0)), fz + (KITCHEN if kitchen else WALL) * V, f)
 		mats.append({"nm": model(nm) + "_mat", "p": Vector2(x, r.end.y + STEP), "z": fz, "fl": f})
@@ -98,7 +104,7 @@ func draw(v, t: float, still: bool):
 			v.put(m.nm, m.p, 0.0, 1.0, Color(0, 0, 0, 1), float(m.z), -7000.0 + (m.p as Vector2).y)
 	for s in all:
 		if int(s.fl) == room.fl and room.visible_at(s.p, HALF, float(s.z)) and not aside(s, room.player.p):
-			v.put(face(s, t, still), s.p, 0.0, 1.0, Color(0, 0, 0, 1), float(s.z), (s.p as Vector2).y + 0.6)
+			v.put(face(s, t, still), s.p, 0.0, float(s.get("k", 1.0)), Color(0, 0, 0, 1), float(s.z), (s.p as Vector2).y + 0.6)
 
 ## The model to draw now: a neon sign stutters for a moment every so often.
 static func face(s: Dictionary, t: float, still: bool) -> String:
