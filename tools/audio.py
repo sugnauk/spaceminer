@@ -1508,6 +1508,113 @@ def giant_sfx():
     write_wav("giant_crack", norm(x, 0.9))
 
 
+def krak_sfx():
+    """The Ice kraken (planets/giants/kraken.gd). Lake ice sings when it splits:
+    a crack is a chirp that falls from high to low, over and over, far off and
+    near. Its own voice is a whale's, with a rattle in it. Own random stream."""
+    r = np.random.default_rng(6613)
+
+    def nz(n):
+        return r.uniform(-1, 1, n)
+
+    def lake(x, d=0.17, k=0.45, times=5):
+        """The far shore answers."""
+        m = int(SR * d)
+        out = np.concatenate([x, np.zeros(m * times)])
+        y = x
+        for i in range(times):
+            y = lp_fast(y, 2600 / (i + 1)) * k
+            out[m * (i + 1):m * (i + 1) + len(y)] += y
+        return out
+
+    def chirp(hi, lo, d, fall=0.10):
+        n = int(SR * d)
+        tt = np.arange(n) / SR
+        return np.sin(2 * np.pi * np.cumsum(lo + (hi - lo) * np.exp(-tt / (d * fall))) / SR) * env(n, 0.0008, d * 0.30)
+
+    def put(x, at, y, k=1.0):
+        a = int(SR * at)
+        e = min(len(x), a + len(y))
+        x[a:e] += y[:e - a] * k
+
+    def bend(n, *pts):
+        tt = np.linspace(0, 1, n)
+        return np.interp(tt, [p[0] for p in pts], [p[1] for p in pts])
+
+    def voice(f, d, rattle=0.5, lp=1500.0):
+        n = int(SR * d)
+        f = np.asarray(f) * (1 + 0.02 * sine(5.2, d)[:n])
+        ph = 2 * np.pi * np.cumsum(f) / SR
+        x = sum(np.sin(ph * m + i * 0.7) * a for i, (m, a) in enumerate([(1, 1.0), (2, 0.6), (3, 0.28), (4.02, 0.2), (0.5, 0.5), (6.1, 0.1)]))
+        gate = np.clip(np.sin(2 * np.pi * np.cumsum(np.full(n, 23.0)) / SR), 0, 1) ** 2
+        x = x * (1 - 0.45 * rattle * gate) + band(nz(n), 260, 2600) * gate * rattle
+        return lp_fast(np.tanh(x * 0.9), lp, 2)
+
+    x = np.zeros(int(SR * 1.3))                                            # the ice splits
+    for i, (at, hi, lo) in enumerate([(0.0, 5200, 240), (0.09, 3600, 180), (0.21, 6000, 300), (0.42, 2800, 140), (0.60, 4400, 210)]):
+        put(x, at, chirp(hi, lo, 0.42), [1.0, 0.7, 0.5, 0.5, 0.3][i])
+    put(x, 0.0, highpass(nz(int(SR * 0.05)), 1800) * env(int(SR * 0.05), 0.0005, 0.012), 1.2)
+    write_wav("krak_crack", norm(lake(x), 0.85))
+    n = int(SR * 3.0)                                                      # the whole sheet groans
+    x = voice(bend(n, (0, 58), (0.3, 71), (0.6, 49), (1, 38)), 3.0, 0.2, 420) * env(n, 0.5, 2.6, r=1.0)
+    for at in (0.3, 0.9, 1.05, 1.9):
+        put(x, at, chirp(r.uniform(1400, 2600), 110, 0.7), 0.28)
+    write_wav("krak_groan", norm(lake(x, 0.31, 0.5), 0.85))
+    n = int(SR * 1.7)                                                      # up through it
+    x = sine(np.linspace(96, 30, n), 1.7)[:n] * env(n, 0.001, 0.26) * 1.7 + highpass(nz(n), 900) * env(n, 0.0005, 0.05) * 1.5 + lp_fast(nz(n), 1500) * env(n, 0.004, 0.28) * 0.9
+    for _ in range(24):                                                    # pieces coming down, each with its own ring
+        f = r.uniform(900, 4200)
+        m = int(SR * 0.10)
+        put(x, r.uniform(0.15, 1.3), (sine(f, 0.10)[:m] * 0.7 + highpass(nz(m), 2200) * 0.6) * env(m, 0.0005, 0.018), r.uniform(0.15, 0.6))
+    write_wav("krak_burst", norm(lake(x, 0.19, 0.28, 3), 0.97))
+    n = int(SR * 1.4)                                                      # an arm comes down flat
+    x = sine(np.linspace(74, 24, n), 1.4)[:n] * env(n, 0.001, 0.30) * 2.0 + band(nz(n), 90, 900) * env(n, 0.001, 0.13) * 1.6 + highpass(nz(n), 1500) * env(n, 0.0005, 0.03)
+    put(x, 0.03, chirp(4600, 200, 0.5), 0.55)
+    put(x, 0.12, chirp(3000, 150, 0.6), 0.4)
+    write_wav("krak_slam", norm(lake(x, 0.21, 0.3, 3), 0.98))
+    n = int(SR * 1.1)                                                      # water
+    x = band(nz(n), 300, 3800) * env(n, 0.012, 0.26) * (0.7 + 0.3 * sine(17.0, 1.1)[:n]) + lp_fast(nz(n), 260) * env(n, 0.002, 0.14) * 2.2
+    for _ in range(18):
+        f = r.uniform(420, 1500)
+        m = int(SR * r.uniform(0.03, 0.07))
+        put(x, r.uniform(0.18, 0.95), sine(np.linspace(f, f * 1.7, m), m / SR)[:m] * env(m, 0.002, 0.018), r.uniform(0.15, 0.4))
+    write_wav("krak_splash", norm(x, 0.8))
+    x = np.zeros(int(SR * 0.6))                                            # out of it again, dripping
+    for i in range(11):
+        f = r.uniform(700, 2300)
+        m = int(SR * 0.05)
+        put(x, i * 0.045 + r.uniform(0, 0.03), sine(np.linspace(f, f * 1.8, m), 0.05)[:m] * env(m, 0.002, 0.012), r.uniform(0.3, 0.9))
+    write_wav("krak_drip", norm(x + band(nz(len(x)), 600, 3000) * env(len(x), 0.02, 0.16) * 0.4, 0.55))
+    n = int(SR * 0.9)                                                      # an arm drawn up, wet and heavy
+    x = band(nz(n), 140, 1100) * (0.5 + 0.5 * np.clip(sine(13.0, 0.9)[:n], 0, 1)) * env(n, 0.2, 0.7, r=0.3) + voice(bend(n, (0, 52), (1, 96)), 0.9, 0.4, 700) * env(n, 0.15, 0.7, r=0.25) * 0.7
+    write_wav("krak_rise", norm(x, 0.75))
+    n = int(SR * 0.7)
+    sw = bend(n, (0, 0.05), (0.45, 1.0), (1, 0.05)) ** 2
+    write_wav("krak_whoosh", norm(band(nz(n), 160, 1300) * sw + lp_fast(nz(n), 120) * sw * 2.4, 0.85))
+    n = int(SR * 1.5)                                                      # its song: it has seen where you're going
+    x = voice(bend(n, (0, 210), (0.25, 460), (0.5, 390), (0.8, 690), (1, 620)), 1.5, 0.15, 2600) * env(n, 0.08, 1.2, r=0.4) + voice(bend(n, (0, 105), (0.5, 98), (1, 156)), 1.5, 0.3, 900) * env(n, 0.1, 1.2, r=0.4) * 0.7
+    write_wav("krak_sing", norm(lake(x, 0.27, 0.5), 0.8))
+    n = int(SR * 2.3)
+    x = voice(bend(n, (0, 88), (0.1, 176), (0.45, 142), (1, 52)), 2.3, 1.2, 2300) * env(n, 0.05, 1.8, r=0.6)
+    x += voice(bend(n, (0, 61), (0.12, 118), (0.5, 99), (1, 39)), 2.3, 0.8, 1100) * env(n, 0.04, 1.8, r=0.6)
+    x += voice(bend(n, (0, 400), (0.15, 940), (0.5, 710), (1, 260)), 2.3, 0.7, 3600) * env(n, 0.09, 1.3, r=0.6) * 0.35
+    write_wav("krak_roar", norm(lake(np.tanh(x * 1.3), 0.23, 0.42), 0.96))
+    n = int(SR * 1.2)
+    x = voice(bend(n, (0, 240), (0.1, 720), (0.4, 520), (1, 170)), 1.2, 0.9, 3000) * env(n, 0.01, 0.8, r=0.3) + voice(bend(n, (0, 80), (0.1, 150), (1, 58)), 1.2, 0.8, 1200) * env(n, 0.01, 0.8, r=0.3) * 0.8
+    write_wav("krak_hurt", norm(lake(x, 0.2, 0.35, 3), 0.9))
+    n = int(SR * 0.7)                                                      # an arm parts
+    x = band(nz(n), 200, 2400) * env(n, 0.001, 0.10) * 1.4 + lp_fast(nz(n), 240) * env(n, 0.002, 0.16) * 2.4
+    for i in range(7):
+        put(x, 0.02 + i * 0.028, highpass(nz(int(SR * 0.03)), 1000) * env(int(SR * 0.03), 0.0005, 0.007), 0.9)
+    write_wav("krak_cut", norm(x, 0.9))
+    n = int(SR * 0.6)
+    x = band(nz(n), 260, 2200) * env(n, 0.004, 0.13) * 1.3 + sine(np.linspace(190, 60, n), 0.6)[:n] * env(n, 0.003, 0.10)
+    write_wav("krak_spit", norm(x, 0.8))
+    n = int(SR * 4.2)
+    x = voice(bend(n, (0, 140), (0.07, 310), (0.3, 190), (0.6, 92), (1, 30)), 4.2, 0.9, 2200) * env(n, 0.03, 3.4, r=1.4) + voice(bend(n, (0, 70), (0.1, 120), (0.6, 47), (1, 21)), 4.2, 0.6, 800) * env(n, 0.05, 3.6, r=1.4)
+    write_wav("krak_death", norm(lake(x, 0.33, 0.5), 0.93))
+
+
 def hill_sfx():
     """The Hillback (planets/giants/hillback.gd): a longer, woodier voice than
     the worm's, hoofbeats you feel, turf tearing, a tree going over. Own random
@@ -1898,6 +2005,7 @@ if __name__ == "__main__":
     if "--giants" in sys.argv:
         giant_sfx()
         hill_sfx()
+        krak_sfx()
         raise SystemExit
     if "--animals" in sys.argv:
         animal_sfx()
@@ -1932,6 +2040,7 @@ if __name__ == "__main__":
     brood_sfx()
     giant_sfx()
     hill_sfx()
+    krak_sfx()
     ult_sfx()
     entrance_sfx()
     wash_sfx()

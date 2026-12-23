@@ -45,6 +45,20 @@ const KINDS := {
 			{"key": "camp", "label": "Close to the camp and its ammunition", "at": [0.46, 0.82], "say": ""}],
 		"bait": "vx_gb_hill_post", "bait_say": "The horn is calling like a rival. Get clear of it",
 		"parts": {"brow": "hb_brow", "knees": "hb_knee", "horns": "hb_horn", "shell": "hb_shell"}, "always": "hb_amber", "trophy": "vx_gb_hill_horn"},
+	"kraken": {"name": "Ice kraken", "biomes": ["snowfield", "taiga", "tundra"], "tier": 4, "cuts": [0.6, 0.25], "den": "ice", "zoom": 0.56, "lair": [0.5, 0.42],
+		"names": ["The Black Lantern", "Cold Mary", "Old Undertow", "The Hand Below", "Winter's Widow", "Long Tom", "The Drowner"],
+		"desc": "%s, an Ice kraken, pulled a drilling crew through the ice at %s on %s. It lives under the lake, and the lake is what you'll be standing on. Track it, bait it and kill it",
+		"slabs": [[0.14, 0.38], [0.33, 0.70], [0.35, 0.21], [0.66, 0.24], [0.69, 0.70], [0.87, 0.42]],
+		"signs": [
+			{"key": "rig", "label": "Look at the crushed drill crawler", "at": [0.215, 0.62], "model": "vx_gb_krak_rig", "k": 1.0, "a": 0.0, "say": "The drill went right through one of its arms before it folded. That arm is half gone already"},
+			{"key": "carcass", "label": "Look at the frozen carcass", "at": [0.5, 0.15], "model": "vx_gb_krak_carcass", "k": 1.0, "a": 0.0, "say": "Seized from below, through a ring of cracks. You know the look of it now: more warning before it strikes"},
+			{"key": "dome", "label": "Look at the hole that froze over", "at": [0.80, 0.55], "model": "dome", "say": "Sucker marks all round, frozen deep. Its arms stick to cold old ice: they'll stay down longer"}],
+		"baits": [
+			{"key": "floes", "label": "Between the old thick floes", "at": [0.51, 0.64], "say": ""},
+			{"key": "carcass", "label": "Near the carcass, with thick ice on both sides", "at": [0.5, 0.30], "say": ""},
+			{"key": "camp", "label": "Close to the camp and its ammunition", "at": [0.44, 0.80], "say": ""}],
+		"bait": "vx_gb_krak_winch", "bait_say": "The meat is down the hole. Get clear of it",
+		"parts": {"arms": "kr_hook", "crown": "kr_crown", "fins": "kr_fin", "eye": "kr_eye"}, "always": "kr_ink", "trophy": "vx_gb_krak_hook"},
 }
 const DATE := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
@@ -158,6 +172,7 @@ static func date(t: float) -> String:
 
 const Worm := preload("res://src/planets/giants/worm_body.gd")
 const Hill := preload("res://src/planets/giants/hill_body.gd")
+const Kraken := preload("res://src/planets/giants/kraken_body.gd")
 
 ## What hangs in the armoury: the last of each kind you killed, newest first.
 func heads() -> Array:
@@ -187,4 +202,11 @@ func draw_head(v, p: Vector2, lift: float, kind: String, order: float, lit := fa
 				v.put_limb("vx_gb_hill_" + what, q, b, pivot, s, 0.08 if lit else 0.0, order + 0.02 + n[0] * 0.001)
 			var w: Basis = Hill.Limbs.aim(Vector3(0.18, 0.86, -0.12).normalized(), Vector3(0, 0, 1))
 			Hill.skull(put, Vector3(p.x - 2.0, p.y - 4.0, lift + 48.0), w, {"open": 0.35}, Vector3(0, v.view_tan, 1).normalized(), 0.40)
+		"kraken":
+			var n := [0]
+			var put := func(what: String, q: Vector3, b: Basis, pivot: Vector3, s := 1.0):
+				n[0] += 1
+				v.put_limb("vx_gb_krak_" + what, q, b, pivot, s, 0.08 if lit else 0.0, order + 0.02 + n[0] * 0.001)
+			var look := Vector3(0.16, 0.9, -0.10).normalized()
+			Kraken.skull(put, Vector3(p.x - 2.0, p.y - 2.0, lift + 48.0), Kraken.skull_way(look), {"open": 0.6, "frown": 0.6}, Vector3(0, v.view_tan, 1).normalized(), 0.50)
 	v.add_light(p + Vector2(0, 40), lift + 60.0, 92.0, Color(1.0, 0.82, 0.6), 1.5 if lit else 1.0)

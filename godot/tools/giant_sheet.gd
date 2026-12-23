@@ -4,11 +4,14 @@ extends SceneTree
 ##   godot --path godot -s res://tools/giant_sheet.gd -- out.png worm [pose,pose...] [zoom] [cell w x h] [columns]
 ## worm poses: rear, mouth, shut, arch, stun, broken, parts
 ## hill poses: stand, walk, charge, sleep, split, stun, roar, broken, parts, each
-## with the way it faces after a colon, in degrees (0 right, 90 towards you): charge:60
+## kraken poses (kind krak): rise, lie, haul, back, broken, up, rear, slam, sweep,
+## throw, stump, dead, parts, props. Poses take
+## the way it faces after a colon, in degrees (0 right, 90 towards you): charge:60
 
 const Voxel = preload("res://src/art/voxel.gd")
 const Worm = preload("res://src/planets/giants/worm_body.gd")
 const Hill = preload("res://src/planets/giants/hill_body.gd")
+const Kraken = preload("res://src/planets/giants/kraken_body.gd")
 const Personal = preload("res://src/onfoot/personal.gd")
 const TILT := 42.0
 var out := "/tmp/giant.png"
@@ -38,7 +41,7 @@ func _initialize():
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(vp)
 	var bg := ColorRect.new()
-	bg.color = Color("#b79b69") if kind == "worm" else Color("#8f8040")
+	bg.color = Color("#b79b69") if kind == "worm" else Color("#9fb8ca") if kind == "krak" else Color("#8f8040")
 	bg.size = Vector2(20000, 20000)
 	bg.position = Vector2(-10000, -10000)
 	var w := Node2D.new()
@@ -166,6 +169,57 @@ func _parts(v, o: Vector2):
 		v.put_limb("vx_gb_worm_" + n, Vector3(p.x, p.y, 60), Basis(Vector3(0, 0, 1), 0.7), Vector3(0, 0, 25))
 		i += 1
 
+func _krak(v, o: Vector2, pose: String, yaw: float):
+	var flat := func(_p): return 0.0
+	if pose in ["parts", "props"]:
+		var i := 0
+		var names := ["arm_a", "arm_b", "arm_c", "arm_tip", "arm_x", "skull", "eye", "eye_x", "lid", "brow", "beak_u", "beak_l", "mantle_0", "mantle_1", "mantle_2", "mantle_3", "mantle_0_x", "mantle_3_x", "fin", "fin_x"]
+		if pose == "props":
+			names = ["floe_0", "floe_1", "floe_0_c", "floe_0_r", "rig", "carcass", "dome", "lip", "winch", "winch_x", "hook", "chunk", "raft_0", "raft_1", "shard_0", "shard_1", "spray_0", "spray_1", "spray_2", "spray_3", "spray_4", "blot", "cloud_1", "cloud_3"]
+		for n in names:
+			var p := o + Vector2(-440 + (i % 5) * 220, -390 + (i / 5) * 230)
+			if pose == "props":
+				v.put("vx_gb_krak_" + n, p, 0.0, 1.0, Color(0, 0, 0, 1), 0.0, p.y)
+			else:
+				v.put_limb("vx_gb_krak_" + n, Vector3(p.x, p.y, 40), Basis(Vector3(0, 0, 1), 0.7), Vector3(0, 0, 0))
+			i += 1
+		return
+	var f := Vector3(cos(yaw), sin(yaw), 0)
+	var side := Vector3(-f.y, f.x, 0)
+	var at := Vector3(o.x, o.y, 0)
+	var arms := {"up": ["up"], "rear": ["rear"], "slam": ["flat"], "throw": ["hold"], "sweep": ["flat"], "stump": ["up"], "grip": ["grip"]}
+	if arms.has(pose):
+		var q := {"bear": yaw, "pitch": Kraken.pose(arms[pose][0]), "wave": 0.0 if pose == "slam" else 0.6, "t": 1.0, "ground": flat, "rest": 1.0 if pose == "slam" else 0.5 if pose == "sweep" else 0.0, "to": 0.4 if pose == "stump" else 1.0}
+		if pose == "sweep":
+			q.turn = [-0.9, -0.5, 0.2, 0.6]
+		Kraken.draw_arm(v, Kraken.arm(at + Vector3(0, 0, -30), q), {"ground": flat, "cut": pose == "stump"})
+		return
+	var q := {"head": at + f * 60.0 + Vector3(0, 0, 110), "look": f + Vector3(0, 0, -0.35), "ground": flat, "order": o.y, "aim": at + f * 500.0, "flap": 0.1,
+		"body": [at - f * 75.0 + Vector3(0, 0, 40), at - f * 110.0 - Vector3(0, 0, 90), at - f * 120.0 - Vector3(0, 0, 250)]}
+	var line := [at - f * 120.0 + side * 10 + Vector3(0, 0, 48), at - f * 230.0 + side * 40.0 + Vector3(0, 0, 40), at - f * 380.0 + side * 110.0 + Vector3(0, 0, 30)]
+	match pose:
+		"lie", "back", "broken", "dead":
+			q.head = at + f * 60.0 + Vector3(0, 0, 44)
+			q.look = f + Vector3(0, 0, -0.05)
+			q.body = line
+			q.open = 0.3
+			if pose == "broken":
+				q.lost = {"crown": true, "fins": true, "eye": true}
+			if pose == "dead":
+				q.lost = {"crown": true}
+				q.shut = 0.8
+				q.roll = 0.35
+				q.glow = 0.0
+		"haul":
+			q.head = at + f * 60.0 + Vector3(0, 0, 80)
+			q.look = f + Vector3(0, 0, -0.1)
+			q.body = line
+			q.open = 1.0
+		"rise":
+			q.open = 0.8
+	q.arms = Kraken.feelers(q, 1.0, 0.2 if pose == "rise" else 0.7)
+	Kraken.draw(v, q)
+
 func _sheet(v):
 	var sy := cos(deg_to_rad(TILT))
 	for i in range(poses.size()):
@@ -173,11 +227,13 @@ func _sheet(v):
 		var o := Vector2(i % cols, i / cols) * c + c * Vector2(0.5, 0.62)
 		if kind == "hill":
 			_hill(v, o, poses[i].get_slice(":", 0), deg_to_rad(float(poses[i].get_slice(":", 1)) if poses[i].contains(":") else 60.0))
+		elif kind == "krak":
+			_krak(v, o, poses[i].get_slice(":", 0), deg_to_rad(float(poses[i].get_slice(":", 1)) if poses[i].contains(":") else 60.0))
 		elif poses[i] == "parts":
 			_parts(v, o)
 		else:
 			_worm(v, o, poses[i])
-		_you(v, o + (Vector2(190, 210) if kind == "hill" else Vector2(120, 150)), -2.0)
+		_you(v, o + (Vector2(190, 210) if kind != "worm" else Vector2(120, 150)), -2.0)
 
 func _run():
 	layer.queue_redraw()

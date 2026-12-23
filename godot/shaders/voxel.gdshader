@@ -34,7 +34,7 @@ render_mode unshaded;
 
 #include "res://shaders/liquid.gdshaderinc"
 
-uniform sampler2D palette : filter_nearest;     // 256 x 2: colour; (emit/4, metal)
+uniform sampler2D palette : filter_nearest;     // 256 wide: colour; (emit/4, metal); then the same two rows for each book (book_row)
 uniform sampler2D tints : filter_nearest;       // 64 x 5: mineral colours; livery trim; energy colours; wardrobe (2 rows)
 uniform sampler2D cloths : filter_nearest;      // capes and coat tails, a row each (onfoot/cloth.gd)
 uniform sampler2D limbs : filter_nearest;       // parts of the giant beasts, posed any way round, a row each (art/limbs.gd)
@@ -252,6 +252,15 @@ int limb_vox(sampler2D tex, ivec2 c, int z, ivec2 size, int depth, mat3 turn, ve
 bool liquid_at(sampler2D tex, ivec2 c, int z, ivec2 size, bool atlas) {
 	int m = atlas ? vox(tex, c, z, size) : int(cell(tex, c, size).g * 255.0 + 0.5);
 	return m >= LIQ0 && m < LIQ0 + LIQ_N;
+}
+
+// Which palette row material m's colour is on. Rows 192..223 may belong to the
+// model alone (voxlib.py BOOKS): its book's number is the alpha, out of 255,
+// of its first texel, which is an empty corner in every volume atlas.
+int book_row(float corner, int m, bool atlas) {
+	if (!atlas || m < 192 || m >= LIQ0) return 0;
+	float a = corner * 255.0;
+	return a < 32.0 ? int(a + 0.5) * 2 : 0;
 }
 
 bool in_rect(ivec2 c, vec4 r) {
@@ -684,7 +693,8 @@ void fragment() {
 
 	// albedo
 	vec3 albedo;
-	vec4 prow = texelFetch(palette, ivec2(mat, 1), 0);
+	int book = book_row(texelFetch(TEXTURE, ivec2(0), 0).a, mat, atlas);
+	vec4 prow = texelFetch(palette, ivec2(mat, book + 1), 0);
 	float emit = prow.r * 4.0;
 	float metal = prow.g;
 	if (mat >= 240) {
@@ -702,7 +712,7 @@ void fragment() {
 		emit = (mat == 241 || mat == 244) ? 0.4 : ((mat == 243) ? 0.8 : 0.1);
 		metal = 0.5;
 	} else {
-		albedo = texelFetch(palette, ivec2(mat, 0), 0).rgb;
+		albedo = texelFetch(palette, ivec2(mat, book), 0).rgb;
 		if (mat >= 33 && mat <= 38) albedo *= rock_tint;
 		// settlement livery: models drawn with tint index >= 48 swap their
 		// orange safety paint (materials 3, 4) for that tint slot's colour
@@ -859,8 +869,9 @@ void fragment() {
 						float s = float(i) * 1.25;
 						int m = vox(TEXTURE, ivec2(floor(q2 - dn * s)), int(floor(hz + s / k)), size);
 						if (m > 0 && (m < LIQ0 || m >= LIQ0 + LIQ_N)) {
-							vec4 e = texelFetch(palette, ivec2(m, 1), 0);
-							refl = vec4(texelFetch(palette, ivec2(m, 0), 0).rgb * (0.7 * min(lum, 1.2) + e.r * 3.0), 1.0);
+							int mb = book_row(texelFetch(TEXTURE, ivec2(0), 0).a, m, atlas);
+							vec4 e = texelFetch(palette, ivec2(m, mb + 1), 0);
+							refl = vec4(texelFetch(palette, ivec2(m, mb), 0).rgb * (0.7 * min(lum, 1.2) + e.r * 3.0), 1.0);
 							break;
 						}
 					}
