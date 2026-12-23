@@ -5,6 +5,10 @@ extends "res://src/planets/high_place.gd"
 ##
 ##   home    a rich owner's penthouse; the safe in the study
 ##   works   a shipmaker's design office; the plans on the drawing table
+##   bank    the night vault over a bank, only from the Last Call
+##           (careers/heists.gd), whose jobs also bring a crew (m.crew): dead
+##           cameras, a driver who keeps your way out open, fewer guards, or a
+##           quicker hand on the lock
 ##
 ## Three ways in, chosen down in the street (street_lift.gd, opts.way):
 ##
@@ -22,7 +26,9 @@ extends "res://src/planets/high_place.gd"
 ## Floors are drawn from rooms and corridors (PLANS), mirrored for half of the
 ## seeds: no two rooms the same shape, windows where one meets the sky.
 
+const Heists := preload("res://src/careers/heists.gd")
 const POLICE_T := 90.0
+const LATE := 45.0               # s more, with a driver outside
 const POLICE_GAP := 22.0
 const POLICE_WAVES := 3
 const CRACK_T := 7.0
@@ -57,10 +63,26 @@ const PLANS := {
 			["The director's office", "bay2", 41, 10, 14, 12, "parquet", "prize", 1]],
 		"ways": [[28, 27, 3, 6], [17, 29, 6, 2], [17, 17, 4, 2], [37, 18, 5, 2], [30, 30, 13, 2], [10, 20, 2, 6], [26, 11, 2, 5]],
 		"open": ["The atrium", "Reception", "The model shop"],
+		"service": [8, 28]},
+	"bank": {
+		"body": [4, 4, 52, 37], "cut": 8,
+		"rooms": [
+			["The trading hall", "oct", 19, 15, 20, 13, "marble", "trading", 2],
+			["The private entrance", "cut", 23, 32, 13, 8, "marble", "hall", 1],
+			["The counting room", "cut", 6, 25, 12, 11, "metal", "counting", 1],
+			["The partners' room", "ell", 5, 10, 13, 12, "parquet", "library", 1],
+			["The deposit boxes", "cut", 42, 26, 12, 10, "metal", "boxes", 1],
+			["The guard room", "cut", 21, 5, 8, 7, "carpet", "guard", 1],
+			["The night vault", "oct2", 41, 9, 14, 12, "basalt", "prize", 1]],
+		"ways": [[27, 27, 3, 6], [17, 29, 7, 2], [17, 17, 4, 2], [38, 18, 5, 2], [35, 33, 9, 2], [10, 20, 2, 6], [25, 11, 2, 5], [47, 20, 2, 7]],
+		"open": ["The trading hall", "The private entrance", "The partners' room"],
 		"service": [8, 28]}}
+const WORDS := {"home": ["the safe", "Cracking the safe", "Crack the safe", "Get to the safe in %s"], "works": ["the plans", "Copying the plans", "Copy the plans", "Get to the drawing table in %s"],
+	"bank": ["the vault", "Working the vault door", "Open the vault", "Get to the vault door in %s"]}
 const LINES := {
 	"home": ["That's the lot. Out you go, whichever way is quiet.", "The owner's collection, and nobody the wiser. Get out of there."],
-	"works": ["Got every sheet. A whole ship nobody's meant to see till spring.", "The plans are copied. Leave the lights as you found them."]}
+	"works": ["Got every sheet. A whole ship nobody's meant to see till spring.", "The plans are copied. Leave the lights as you found them."],
+	"bank": ["That's a good night's work. Shut the door behind you, it's only polite.", "All of it? Oh, very good. Come home."]}
 
 var pd := {}
 var way := "roof"
@@ -128,14 +150,15 @@ func generate():
 				if inside(str(d[1]), r.size.x - 1 - u if flip else u, v, r.size.x, r.size.y):
 					gr.put(r.position.x + u, r.position.y + v, 0.0, str(d[6]), str(d[0]))
 		names.append(str(d[0]))
-		bs.posts.append([str(d[0]), int(d[8])])
+		# with somebody on the inside, a big room is one short and the small ones half empty
+		bs.posts.append([str(d[0]), maxi(0, int(d[8]) - (1 if Heists.has(mission, "inside") and (int(d[8]) > 1 or names.size() % 2 == 0) else 0))])
 	var halls: Array = []
 	for w in pd.ways:
 		var r := Rect2i(rx(w[0], w[2]), w[1], w[2], w[3])
 		for y in range(r.position.y, r.end.y):
 			for x in range(r.position.x, r.end.x):
 				if gr.at(x, y) == Grid.VOID:
-					gr.put(x, y, 0.0, "carpet" if sv() == "home" else "basalt", "")
+					gr.put(x, y, 0.0, "carpet" if sv() != "works" else "basalt", "")
 					halls.append(Vector2i(x, y))
 	_body()
 	settle(names)
@@ -193,7 +216,7 @@ func _ways():
 
 ## Walls: tall where you see their face, cut low where they'd hide a floor.
 func _walls():
-	var kind := "home" if sv() == "home" else "works"
+	var kind := "home" if sv() != "works" else "works"
 	var f := str(FACE_OF.get(look, "a"))
 	for q: Vector2i in mass:
 		var c := (Vector2(q) + Vector2(0.5, 0.5)) * T
@@ -402,6 +425,29 @@ func _furnish(i: int, what: String):
 					put("vx_sh_easel" if (u + v) % 3 == 2 else "vx_ch_desk_low", i, Vector2(r.position.x + 3.2 + u * 3.4, r.position.y + 4.2 + v * 3.6) * T, Vector2(40, 20), false, 6.0)
 			for u in [0.3, 0.7]:
 				_lamp(back("vx_ch_servers", i, u, Vector2(40, 14)))
+		"trading":
+			for s in [-1.0, 1.0]:
+				props.append(["vx_at_rug", c + Vector2(s * 92.0, 6), 0.0, RUST_SLOT, 0.0, -8000.0])
+				for k in range(2):
+					put("vx_ch_desk", i, c + Vector2(s * 96.0, -44.0 + k * 78.0), Vector2(58, 22), false, 4.0)
+				_lamp(back("vx_at_lamp", i, 0.5 + s * 0.22, Vector2(18, 12)))
+			back("vx_rf_sculpt_1", i, 0.5, Vector2(20, 18))
+			scatter("vx_at_planter", i, 2, Vector2(40, 18))
+			scatter("vx_ch_bench", i, 2, Vector2(46, 16))
+		"counting":
+			for u in [0.2, 0.6]:
+				_lamp(back("vx_ch_servers", i, u, Vector2(40, 14)))
+			scatter("vx_ch_desk_low", i, 3, Vector2(40, 20))
+			scatter("vx_int_crates", i, 1, Vector2(28, 18), true)
+			_chest(i)
+		"boxes":
+			for u in [0.12, 0.38, 0.64, 0.88]:
+				back("vx_sc_war_locker", i, u, Vector2(24, 12))
+			_lamp(c)
+			scatter("vx_at_console", i, 1, Vector2(44, 18))
+			scatter("vx_sc_war_locker", i, 2, Vector2(24, 12), true)
+			_chest(i)
+			_chest(i)
 		"server":
 			for u in [0.15, 0.5, 0.85]:
 				_lamp(back("vx_ch_servers", i, u, Vector2(40, 14)))
@@ -411,10 +457,11 @@ func _furnish(i: int, what: String):
 	lamps.append(c)
 
 func _prize(i: int):
-	var home := sv() == "home"
-	var sz := Vector2(34, 16) if home else Vector2(68, 34)
+	var home := sv() != "works"
+	var sz := Vector2(68, 34)
 	if home:
-		prize_p = back("vx_rf_safe", i, 0.4, sz)
+		sz = Vector2(34, 16) if sv() == "home" else Vector2(58, 26)
+		prize_p = back("vx_rf_safe" if sv() == "home" else "vx_rf_vault", i, 0.4, sz)
 		props.pop_back()           # drawn by hand: it opens
 		var keep := Rect2(prize_p + Vector2(-34, 8), Vector2(68, 70))      # nothing in front of it
 		covers.append(keep)
@@ -428,7 +475,7 @@ func _prize(i: int):
 			_lamp(back("vx_at_bookshelf", i, u, Vector2(49, 12)))
 		scatter("vx_at_ship_case", i, 1, Vector2(40, 18))
 		scatter("vx_at_plant", i, 1, Vector2(18, 14))
-	goals.append({"k": "prize", "name": "the safe" if home else "the plans", "p": prize_p + Vector2(0, sz.y * 0.5 + 12.0), "t": 0.0, "done": bool(mission.get("took", false))})
+	goals.append({"k": "prize", "name": str(WORDS[sv()][0]), "p": prize_p + Vector2(0, sz.y * 0.5 + 12.0), "t": 0.0, "done": bool(mission.get("took", false))})
 	got = bool(mission.get("took", false))
 	objective = {"kind": "warbase", "p": goals[0].p, "done": got, "taken": got}
 
@@ -438,7 +485,7 @@ func _guards():
 		for k in range(n):
 			for tries in range(40):
 				var p := _in_place(i)
-				if not blocked(p, 7.0) and p.distance_to(player.p) > 150.0:
+				if not blocked(p, 7.0) and p.distance_to(player.p) > (250.0 if str(mission.get("plan", "")) == way else 150.0):
 					spawn_enemy(p, i, "").notice = 0.0
 					break
 
@@ -478,8 +525,10 @@ func raise_alarm():
 	if alarm:
 		return
 	alarm = true
-	police_t = POLICE_T
-	shut_way["shut"] = true
+	var ride: bool = Heists.has(mission, "driver")      # somebody is holding the way you came in
+	police_t = POLICE_T + (LATE if ride else 0.0)
+	if not ride:
+		shut_way["shut"] = true
 	if near is Dictionary and str(near.kind) == "exit":
 		near = null
 	for e in enemies:
@@ -487,8 +536,10 @@ func raise_alarm():
 			e.state = "fight"
 			e.hunt = true
 	g.audio.play("alert", Vector2.ZERO)
-	g.combat.alert("T%s is shut. City police in %d seconds" % [str(shut_way.name).substr(1), int(POLICE_T)], Color("#ff6b4a"), true, "Alarm")
-	if way != "roof":
+	g.combat.alert("T%s is %s. City police in %d seconds" % [str(shut_way.name).substr(1), "still open" if ride else "shut", int(police_t)], Color("#ff6b4a"), true, "Alarm")
+	if ride:
+		g.heists.say(mission, "driver", "That's torn it. I'm still here. Out the way you went in, and quick about it.")
+	elif way != "roof":
 		solids.append(Rect2((shut_way.p as Vector2) + Vector2(-30, -6 if way == "service" else 4), Vector2(60, 10)))
 		build_nav()
 	relight()
@@ -502,7 +553,7 @@ func step_mission(dt: float):
 		police_t -= dt
 		if police_t < 0.0:
 			_police()
-			waves = POLICE_WAVES - 1
+			waves = POLICE_WAVES - (2 if Heists.has(mission, "driver") else 1)
 			wave_t = POLICE_GAP
 	elif waves > 0 and not dead and not leaving:
 		wave_t -= dt
@@ -535,7 +586,21 @@ func _police():
 # ------------------------------------------------------------------ the job
 
 func work_t() -> float:
-	return CRACK_T
+	return CRACK_T * (0.5 if Heists.has(mission, "box") else 1.0)
+
+## Your crew has been at it before you came up.
+func setup(game, o := {}):
+	super(game, o)
+	if not mission.has("crew") or sec.is_empty():
+		return
+	if Heists.has(mission, "wire"):
+		sec.looped = true
+	if Heists.has(mission, "inside") and not bool(sec.open):
+		SiteStealth.open(self)
+	if not mission.get("told", false):
+		mission["told"] = true
+		for k in mission.crew:
+			g.heists.say(mission, str(k))
 
 func _finish(q: Dictionary):
 	q.done = true
@@ -565,8 +630,7 @@ func exit_prompt() -> String:
 	return "%s %s%s" % [g.controls.prompt("interact"), str(nearest_way().get("go", "Leave")), "" if objective.done else " (without what you came for)"]
 
 func goal_prompt(q: Dictionary) -> String:
-	var verb := ["Cracking the safe", "Crack the safe"] if sv() == "home" else ["Copying the plans", "Copy the plans"]
-	return "%s  %d%%" % [verb[0], int(100.0 * float(q.t) / CRACK_T)] if working else g.controls.prompt("interact") + " " + str(verb[1])
+	return "%s  %d%%" % [WORDS[sv()][1], int(100.0 * float(q.t) / work_t())] if working else g.controls.prompt("interact") + " " + str(WORDS[sv()][2])
 
 func objective_text() -> String:
 	var where := str(pd.rooms[goal_room][0]).to_lower()
@@ -574,7 +638,7 @@ func objective_text() -> String:
 		if alarm:
 			return "You have it. Get out by %s" % _open_names()
 		return "You have it, and nobody knows. Leave any way you like"
-	var what := "Get to the safe in %s" % where if sv() == "home" else "Get to the drawing table in %s" % where
+	var what: String = str(WORDS[sv()][3]) % where
 	return "%s, %d m" % [what, int((goals[0].p as Vector2).distance_to(player.p) / 10.0)]
 
 func _open_names() -> String:
@@ -605,7 +669,7 @@ func light_mood() -> String:
 func lamp_light(i: int, _p: Vector2) -> Array:
 	if alarm:
 		return [InteriorLight.RED, 0.85, 3.6] if i % 2 == 0 else [InteriorLight.WARM, 0.35, 3.0]
-	if sv() == "home":
+	if sv() != "works":
 		return [InteriorLight.WARM, 1.0, 3.6] if i % 3 != 2 else [InteriorLight.LANTERN, 0.8, 3.2]
 	return [InteriorLight.SOFT, 0.85, 3.6] if i % 3 != 1 else [InteriorLight.CYAN, 0.7, 3.4]
 
@@ -646,6 +710,8 @@ func draw_room(v):
 			v.put("vx_int_floor_grate", p, 0.0, 1.2, tint(RUST_SLOT), 0.6, -7500.0)
 	if sv() == "home":
 		v.put("vx_rf_safe_open" if got else "vx_rf_safe", prize_p, 0.0, 1.0, z0, 0.0, prize_p.y + 6.0)
+	elif sv() == "bank":
+		v.put("vx_rf_vault_open" if got else "vx_rf_vault", prize_p, 0.0, 1.0, z0, 0.0, prize_p.y + 10.0)
 	else:
 		v.put("vx_rf_drawing", prize_p, 0.0, 1.0, z0, 0.0, prize_p.y + 14.0)
 	v.add_light(prize_p + Vector2(0, 12), 26.0, 90.0, Color(0.4, 0.9, 1.0) if sv() == "works" else Color(1.0, 0.8, 0.4), 0.7)

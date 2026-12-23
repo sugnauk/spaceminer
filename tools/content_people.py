@@ -90,6 +90,10 @@ PEOPLE = {
                      line="Hears every ship that crosses the Gulf. Buys Vharr glass and sells it west."),
     "tallow": dict(name="Sim Tallow", role="dealer", side="shears", home="ironwake", title="Fixer", contact="tallow",
                    line="Weighs ore for the Clans by day and other people's ships by night. Never asks whose."),
+    "fairweather": dict(name="Lucan Fairweather", role="boss", side="evening_set", home="aurora", title="Host of the Last Call",
+                        line="Was the liner's purser the night she hit the rock. Everyone else left. He kept the keys, the guest list and the bar."),
+    "lisle": dict(name="Percy Lisle", role="dealer", side="evening_set", home="narrows", title="Fixer", contact="lisle",
+                  line="Runs the first-class lounge at the Narrows. Reads every passenger list, so he knows who isn't at home."),
     # --- brokers: the information desks of task 7.3, as people
     "ash": dict(name="Corvin Ash", role="broker", side="", home="crossroads", title="Data House keeper", broker="crossroads",
                 line="Keeps the Four Lanes Data House. Pays for charts in silence and sells them in whispers."),

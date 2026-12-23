@@ -958,8 +958,9 @@ func _process(dt: float):
 	var sy := cos(deg_to_rad(view_deg))
 	var vt := tan(deg_to_rad(view_deg))
 	var focus: Vector2 = player.p - Vector2(0, (GUN_H + floor_rise(player.p)) * vt) + (aim * 70.0 if player.aim else aim * 24.0)
+	focus = frame_on(focus)
 	cam = cam.lerp(focus, minf(1.0, dt * 6.0)) if dt > 0.0 else focus
-	var z := ZOOM * FootZoom.tick(dt) * (FootZoom.SHIP_ZOOM if ship_mode else 1.0)
+	var z := ZOOM * FootZoom.tick(dt) * (FootZoom.SHIP_ZOOM if ship_mode else 1.0) * wide()
 	if overview > 0.0:
 		# dev (--foot-overview 0.3): the whole map in view, for layout review
 		z = ZOOM * overview
@@ -986,6 +987,14 @@ func _process(dt: float):
 	if suit_t >= 0.1:
 		suit_t = 0.0
 		feed_suit()
+
+## What the camera looks at, and how much further back it stands: a scene that
+## has to keep someone else in the picture changes these (pit_fight.gd).
+func frame_on(focus: Vector2) -> Vector2:
+	return focus
+
+func wide() -> float:
+	return 1.0
 
 ## The crew you came to rescue walk your footsteps (a breadcrumb trail), so
 ## they come round corners and cover after you instead of walking into them.

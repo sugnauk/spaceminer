@@ -1,0 +1,12 @@
+{
+ "name": "vx_sg_ship_s_doctor",
+ "voxel": 1.5,
+ "w": 154,
+ "h": 60,
+ "pad": 1,
+ "depth": 59,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5
+}

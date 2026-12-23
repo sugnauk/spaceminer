@@ -1,0 +1,11 @@
+{
+ "name": "vx_rf_vault",
+ "voxel": 1.5,
+ "w": 78,
+ "h": 42,
+ "pad": 1,
+ "depth": 60,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

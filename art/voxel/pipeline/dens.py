@@ -1,7 +1,7 @@
 """Criminal bases from space (galaxy/dens.gd), built on warbases.py's Mother:
 eight pieces each and a json that says where the harbour, lights and solid
 parts are. Black iron, soot and few lights.
-    python3 dens.py [kitchens split]
+    python3 dens.py [kitchens split liner]
 Run lair_decks.py and lair_cuts.py for what is inside them."""
 import sys
 
@@ -98,7 +98,11 @@ DARK = {   # each base's colours, gone to iron and soot
     "split": {"rock1": "ter_basalt", "rock2": "smoke", "rock3": "smoke_dark", "rock4": "rock3", "rock_metal": "soot", "ochre": "opt_iron", "ochre2": "opt_iron2", "steel2": "gunmetal2", "steel": "opt_iron",
               "hazard": "war_red2", "hdeck2": "floor3", "hdeck3": "floor2", "opt_iron": "opt_iron2", "gunmetal": "floor2", "rusty": "rust_streak", "war_gun": "war_gun2", "bare_metal": "opt_iron",
               "corv_gold": "ochre2", "helix_white2": "ter_rego2", "helix_cyan": "soot", "atlas_green": "olive2", "atlas_cream": "grime", "opt_yellow": "grime", "opt_yellow2": "ochre2", "ivory2": "ter_basalt",
-              "umbra_violet": "umbra_black", "blue2": "corv_navy2", "teal": "gunmetal2", "neon_cyan": "dark", "neon_amber": "dark", "neon_violet": "dark", "neon_red": "neon_red", "stencil": "grime"}}
+              "umbra_violet": "umbra_black", "blue2": "corv_navy2", "teal": "gunmetal2", "neon_cyan": "dark", "neon_amber": "dark", "neon_violet": "dark", "neon_red": "neon_red", "stencil": "grime"},
+    "liner": {"ivory": "war_gun", "ivory2": "opt_iron2", "fabric_oat": "war_gun2", "fabric_oat2": "gunmetal2", "corv_navy": "umbra_black", "corv_navy2": "umbra_black2", "corv_gold": "ochre2", "corv_gold2": "opt_iron2",
+              "neon_cyan": "neon_red", "neon_pink": "neon_red", "neon_pink2": "neon_red2", "neon_amber": "neon_red", "liq_lit": "liq_river", "orange": "rust_streak", "steel2": "gunmetal2", "wood_warm": "bark2",
+              "wood_warm2": "bark2", "leaf1": "soot", "leaf3": "soot", "fabric_rust": "red2", "hdeck2": "floor3", "hdeck3": "floor2", "rock1": "rock3", "rock2": "smoke", "rock3": "smoke_dark", "rock4": "rock3",
+              "war_red2": "war_gun2", "opt_iron": "opt_iron2", "gunmetal": "floor2", "engine_ring": "dark", "hazard": "war_red2"}}
 
 
 def spar(b, x0, y0, x1, y1, r, z0, z1, mat="opt_iron2", tip="bare_metal"):
@@ -151,7 +155,7 @@ def ominous(b, kind):
     on = lit & awake[:, :, None]
     b.g[lit] = V.M["dark"]
     b.g[on] = V.M["lamp_red_dim" if kind == "kitchens" else "neon_red2"]
-    lane = {"kitchens": (-104, 40, -30, 236), "split": (-40, 44, -226, 250)}[kind]
+    lane = {"kitchens": (-104, 40, -30, 236), "split": (-40, 44, -226, 250), "liner": (-112, 42, -40, 236)}[kind]
     dy, half, x0, x1 = lane
     # the way in: a line of red lamps and nothing else
     b.top(b.rect(x0, x1, dy - half, dy + half) & (np.abs(np.abs(b.y - dy) - half + 3) < 1.4) & (np.mod(b.x, 14) < 5), "neon_red")
@@ -174,6 +178,24 @@ def ominous(b, kind):
             b.top(m & (u > 0) & (u < 6) & (np.abs(v) < 5), "neon_red2" if k % 3 == 0 else "dark")
             b.slab(b.rect(cx - 12, cx + 12, cy + 12, cy + 16), max(20, z - 12), z + 6, "opt_iron2")
         victim(b, 296, 172, 0.3, 104, 40, 26, ((190, 110), (250, 74)), "ter_basalt")
+    if kind == "liner":
+        for x, y, u, v in ((330, 60, 412, 86), (326, 0, 416, -8), (290, 130, 352, 180), (220, 150, 246, 206), (-360, 60, -428, 96), (-280, 86, -318, 140), (-180, 96, -206, 154), (-80, 108, -92, 170)):
+            spar(b, x, y, u, v, 7, 26, 48)
+        victim(b, -240, 176, 0.25, 110, 42, 24, ((-250, 20), (-170, 40)), "soot")
+        victim(b, 60, 176, -0.2, 96, 38, 24, ((30, 40), (120, 70)), "grime")
+        victim(b, -200, -130, 0.1, 100, 40, 14, ((-240, 0), (-150, 0)), "opt_iron2")
+        # her plating has gone over the bow and amidships: ribs over black
+        u, v = turn(b, -84, 24, 0.10)
+        m = hull(u, v, 600.0, 132.0, 0.3, 0.10, 0.6)
+        gone = m & (smooth(r, b.x.shape, 44, 2) > 0.57) & (np.abs(v) > 34) & (u < 60) & (u > -200)
+        h = b.h()
+        b.g[gone & (np.mod(u, 9) > 2.4), 20:] = 0
+        b.top(gone & (np.mod(u, 9) > 2.4) & (r.random(u.shape) < 0.03), "ember")
+        # dead tubes in the sign
+        sg = (np.abs(b.y + 58) < 4) & (((b.x > -286) & (b.x < -266)) | ((b.x > -161) & (b.x < -140)))
+        q = b.g[sg]
+        q[q == V.M["neon_red"]] = V.M["red_dark"]
+        b.g[sg] = q
     b.grime("soot", "opt_iron", 1.3)
 
 
@@ -354,8 +376,143 @@ def split():
     return b
 
 
+# ------------------------------------------------------------- the Evening Set
+
+def liner():
+    """A luxury liner that ran into a rock and never left: tiers of lit decks,
+    a pool, a fight pit where the ballroom was, neon over the cracks."""
+    b = Mother(303)
+    x, y = b.x, b.y
+    dy = -112.0
+    rock = b.rock([(236, 34, 120, 118, 60), (150, 84, 96, 62, 40), (190, -52, 90, 50, 30)], rough=30)
+    b.craters(rock, 6, 6, 13)
+    u, v = turn(b, -84, 24, 0.10)
+    L, w = 600.0, 132.0
+    m = hull(u, v, L, w, 0.3, 0.10, 0.6)
+    b.slab(b.inset(m, 7), 2, 9, "corv_navy2")
+    b.slab(m, 8, 34, "corv_navy", rim="corv_gold")
+    b.slab(m, 26, 38, "ivory2", rim="corv_gold")
+    b.g[m & ~b.inset(m, 1), 24:26] = V.M["corv_gold"]
+    b.plates(m, "fabric_oat", "ivory2", 23, 6)
+    # terraces: each deck smaller, pushed off-centre so she is not a cake
+    tiers = [(-20, 5, 470, 106, 48), (-34, 9, 390, 84, 60), (-60, 12, 290, 62, 72), (-86, 13, 180, 42, 83)]
+    for k, (cu, cv, l, q, z) in enumerate(tiers):
+        t = hull(u - cu, v - cv, l, q, 0.22, 0.12)
+        b.slab(t, z - 14, z, "ivory" if k % 2 else "ivory2", rim="corv_gold")
+        edge = t & ~b.inset(t, 1)
+        b.g[edge & (np.mod(u, 5) < 3.4), z - 8:z - 4] = V.M["window"]
+        b.plates(b.inset(t, 2), "fabric_oat" if k % 2 else "ivory", "ivory2" if k % 2 else "fabric_oat2", 19, 6)
+        nl = b.inset(t, 1) & ~b.inset(t, 2)
+        b.top(nl, ["neon_pink", "neon_cyan", "neon_pink", "neon_cyan"][k])
+    # years without a yard: patched plating, roof machinery, skylights
+    b.patches(b.inset(m, 3) & (u < 180), 150, (4, 16, 3, 9), ["fabric_oat2", "corv_navy2", "steel2", "rusty", "wood_warm2", "opt_iron", "ivory"])
+    deck = b.inset(m, 5) & (u < 40) & ~b.lit_top()
+    b.greeble(deck, 330, ["ivory2", "steel2", "corv_navy", "gunmetal", "wood_warm2", "ivory"], "window", size=(3, 10), tall=6)
+    for k in range(9):
+        q = (np.abs(u + 40 - k * 9) < 3) & (np.abs(v - 34) < 6)
+        h = b.h()
+        b.g[q, int(np.median(h[q])):int(np.median(h[q])) + 2] = V.M["window"]
+    # lifeboats in their davits along the harbour side
+    for k in range(13):
+        q = ((u - (-196 + k * 23)) / 8.5) ** 2 + ((v + 57) / 3.4) ** 2 < 1
+        b.raise_to(q, 40, 47 - np.abs(v + 57) * 0.4, "orange" if k % 5 else "opt_iron")
+        b.g[q & (np.abs(v + 57) < 1), 46:48] = V.M["ivory"]
+    # promenade: pool deck aft, cabanas, planters
+    pu, pv = u + 236, v + 4
+    pool = (np.hypot(np.maximum(np.abs(pu) - 16, 0), pv) < 15)
+    b.slab(np.hypot(np.maximum(np.abs(pu) - 16, 0), pv) < 19, 36, 49, "ivory", rim="corv_gold")
+    b.g[pool, 45:] = 0
+    b.slab(pool, 43, 46, "liq_lit")
+    b.top(pool & (smooth(b.rng, x.shape, 6, 2) > 0.58), "neon_cyan")
+    r = b.rng
+    for k in range(90):
+        cu, cv = r.uniform(-280, 200), r.choice([-1, 1]) * r.uniform(46, 60)
+        q = (np.abs(u - cu) < 3) & (np.abs(v - cv) < 2.4) & b.inset(m, 3)
+        if q.any() and np.ptp(b.h()[q]) == 0:
+            z = int(b.h()[q][0])
+            b.g[q, z:z + 3] = V.M[["wood_warm", "leaf1", "leaf3", "fabric_rust", "red2"][k % 5]]
+    # the fight pit: sunk through three decks amidships
+    cu, cv = 104.0, 4.0
+    d = np.hypot(u - cu, v - cv)
+    an = np.arctan2(v - cv, u - cu)
+    b.slab(d < 50, 20, 62, "corv_navy", rim="corv_gold")
+    for q, z in ((45, 56), (39, 50), (33, 44), (27, 38), (21, 30)):
+        b.g[d < q, z:] = 0
+        ring = (d < q) & (d >= q - 6)
+        b.top(ring, "umbra_black")
+        i, j = np.nonzero(ring & (r.random(x.shape) < 0.5))
+        b.g[i, j, z] = np.array([V.M[c] for c in ("fabric_rust", "ivory2", "blue2", "red2", "ochre", "teal2")])[r.integers(6, size=len(i))]
+    b.top(d < 21, "ter_sand")
+    b.top((d < 21) & (d > 19), "neon_red")
+    b.top((d < 3.4), "red2")
+    b.top((d < 50) & (d > 47.6) & (np.mod(an * 6, 1) < 0.72), "neon_amber")
+    for k in range(4):
+        a = 0.10 + np.pi / 4 + k * np.pi / 2
+        px, py = -84 + np.cos(0.10) * cu - np.sin(0.10) * cv + np.cos(a) * 48, 24 + np.sin(0.10) * cu + np.cos(0.10) * cv + np.sin(a) * 48
+        b.slab(b.disc(px, py, 3), 40, 84, "gunmetal", rim="corv_gold")
+        b.slab(b.disc(px, py, 5), 84, 89, "gunmetal", top="lamp_white")
+    # funnels, raked, one down
+    for cu, z in ((-96, 118), (-150, 112)):
+        q = (np.abs(u - cu) / 15) ** 2 + (np.abs(v - 12) / 9.5) ** 2
+        b.slab(q < 1, 70, z, "war_red2", rim="corv_gold")
+        b.g[q < 1.08, z - 16:z - 11] = V.M["ivory"]
+        b.g[q < 0.55, z - 6:] = 0
+        b.top(q < 0.55, "ember")
+    # the bridge and the sign: a long neon board on struts
+    b.slab((np.abs(u - 28) < 10) & (np.abs(v - 10) < 40), 58, 80, "ivory", rim="corv_gold")
+    b.slab((np.abs(u - 26) < 6) & (np.abs(v - 10) < 16), 80, 87, "corv_navy", rim="corv_gold")
+    for o, z in ((-32, 100), (4, 118), (12, 108), (30, 98)):
+        b.slab((np.abs(u - 24) < 1.2) & (np.abs(v - 10 - o) < 1.2), 80, z, "steel")
+    b.slab(np.hypot(u - 24, v + 10) < 6, 88, 91, "steel2", rim="ivory")
+    b.g[(np.abs(u - 39) < 1.6) & (np.abs(v - 10) < 38), 70:76] = V.M["window"]
+    font = {"L": "10,10,10,10,11", "A": "010,101,111,101,101", "S": "111,100,111,001,111", "T": "111,010,010,010,010", "C": "111,100,100,100,111", " ": "0,0,0,0,0"}
+    pen = -232.0
+    sy = -58.0
+    s = 5.0
+    # it stands on the harbour side, facing whoever flies in
+    word = "LAST CALL"
+    wide = sum(len(font[c].split(",")[0]) + 1 for c in word) * s
+    pen = -300.0
+    b.slab((x > pen - 6) & (x < pen + wide + 3) & (np.abs(y - sy) < 2.5), 26, 30, "gunmetal")
+    b.slab((x > pen - 6) & (x < pen + wide + 3) & (np.abs(y - sy) < 1.6), 50, 88, "umbra_black", top="corv_gold")
+    b.slab((x > pen - 6) & (x < pen + wide + 3) & (np.abs(y - sy) < 1.6) & (np.mod(x - pen, 32) < 4), 20, 50, "gunmetal")
+    for c in word:
+        rows = font[c].split(",")
+        for j, row in enumerate(rows):
+            for i, bit in enumerate(row):
+                if bit == "1":
+                    q = (x > pen + i * s) & (x <= pen + (i + 1) * s) & (y > sy - 3.2) & (y < sy - 1)
+                    b.g[q, int(84 - (j + 1) * 6):int(84 - j * 6)] = V.M["neon_pink" if pen < -200 else "neon_cyan"]
+        pen += (len(rows[0]) + 1) * s
+    # the wound where she hit: torn plating, struts, sheds grown over it
+    for px, py, q in ((150, 62, 20), (-262, 52, 12), (-150, -26, 9)):
+        b.scar(px, py, q, hot=False)
+    b.scatter(rock & (x > 170), 3600, (6, 14), lambda px, py: 11, ["corv_navy", "gunmetal", "ivory2", "wood_warm2", "war_gun", "fabric_rust", "steel2"], ["ochre2", "gunmetal", "steel2", "neon_pink2", "corv_gold2", "ivory2", "steel2"], "window",
+              lambda px, py: r.uniform(0, 3.1), flat=3)
+    # valet dock: the guests arrive in fast ships
+    b.slipway(-40, 236, dy, 42, "corv_navy", "hdeck2", ["hdeck2", "hdeck3", "corv_navy2", "gunmetal"], "corv_gold", "neon_pink", "neon_cyan", 24)
+    for px, c in ((190, "neon_pink"), (112, "neon_cyan"), (34, "neon_pink")):
+        b.pad(px, dy, 29, 9, "corv_navy2", "corv_gold", c)
+    b.slab(b.rect(-60, 236, dy - 50, dy - 43), 4, 17, "corv_navy", top="ivory2", rim="corv_gold")
+    b.girder((-20, -66), (-40, -10), 7, 30, 38, "corv_gold2", "neon_pink")
+    b.girder((90, -68), (80, -20), 7, 30, 38, "corv_gold2", "neon_cyan")
+    b.slab(b.rect(-60, 100, -70, -40) & ~rock, 6, 26, "corv_navy", top="hdeck2", rim="corv_gold")
+    for ey, er in ((-34, 15), (-4, 18), (28, 13)):
+        b.thruster(-402, ey, er, 22, "gunmetal", "ochre2", "engine_ring", "dark")
+    for px, py in ((290, 90), (300, -10), (190, 130), (-60, 80), (-250, 50)):
+        b.gun(px, py, 7, ("corv_navy", "gunmetal", "corv_gold", "neon_pink"), 0.7 * np.sign(py))
+    b.ports([12, 16, 20, 30, 34], ("corv_navy", "ivory2"), "window", "window_dim", every=3)
+    b.cliff_lights(("rock2", "rock3", "rock4"), "window", 14, 60, 0.4)
+    b.grime("grime", "bare_metal", 0.8)
+    b.grime("rust_streak", "bare_metal", 0.6)
+    ominous(b, "liner")
+    b.prune()
+    b.write("vx_den_liner", (236, 112, dy, 42, 9))
+    return b
+
+
 def main():
-    for f in sys.argv[1:] or ["kitchens", "split"]:
+    for f in sys.argv[1:] or ["kitchens", "split", "liner"]:
         den = globals()[f]()
         for k in range(den.g.shape[0] // 120):       # export() wants something in every piece
             if not den.g[k * 120:(k + 1) * 120].any():

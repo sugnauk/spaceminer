@@ -1,0 +1,11 @@
+{
+ "name": "vx_ld_luggage_0",
+ "voxel": 1.5,
+ "w": 60,
+ "h": 34,
+ "pad": 1,
+ "depth": 34,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

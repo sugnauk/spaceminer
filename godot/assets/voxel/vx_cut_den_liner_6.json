@@ -1,0 +1,25 @@
+{
+ "name": "vx_cut_den_liner_6",
+ "voxel": 1.5,
+ "w": 122,
+ "h": 442,
+ "pad": 1,
+ "depth": 23,
+ "volume_atlas": true,
+ "fine": 2.0,
+ "piece": 6,
+ "pieces": 8,
+ "anchors": {
+  "gun": [
+   [
+    -15.0,
+    -135.0
+   ],
+   [
+    0.0,
+    15.0
+   ]
+  ]
+ },
+ "parts": {}
+}

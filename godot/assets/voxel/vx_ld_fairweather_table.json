@@ -1,0 +1,11 @@
+{
+ "name": "vx_ld_fairweather_table",
+ "voxel": 1.5,
+ "w": 94,
+ "h": 46,
+ "pad": 1,
+ "depth": 46,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

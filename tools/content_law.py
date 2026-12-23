@@ -155,6 +155,8 @@ CONTACTS = {
                      line="Hears every ship that crosses the Gulf. Buys Vharr glass and sells it west."),
     "tallow": dict(name="Sim Tallow", system="ironwake", org="shears", goods=["cindrite", "starsalt"],
                    line="Weighs ore for the Clans by day and other people's ships by night. Never asks whose."),
+    "lisle": dict(name="Percy Lisle", system="narrows", org="evening_set", goods=["driftmoss", "starsalt"],
+                  line="Runs the first-class lounge at the Narrows. Reads every passenger list, so he knows who isn't at home."),
 }
 TRUST_MAX = 4
 
@@ -263,6 +265,11 @@ ORGS = {
                    line="Ship thieves. A hull goes into their rock whole and comes out as parts nobody can trace.",
                    trade=["fence"], earns=["run", "fence"], minds=["betrayal"],
                    access=[[3, "inner_circle", "Its fixers offer runs a tier harder"]]),
+    "evening_set": dict(name="Evening Set", kind="syndicate", faction="",
+                        docks=[], reach=["aurora", "highbank", "narrows"],
+                        line="Burglars with good manners. They read the guest list, wait for the lights to go out and take one thing.",
+                        trade=["fence"], earns=["run", "fence"], minds=["betrayal"],
+                        access=[[3, "inner_circle", "Its fixers offer runs a tier harder"]]),
 }
 
 def validate_law(identity_authorities):
