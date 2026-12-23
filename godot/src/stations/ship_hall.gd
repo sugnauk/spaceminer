@@ -25,17 +25,17 @@ const HallDress := preload("res://src/stations/hall_dress.gd")
 ## joins the area of its role (area_of()).
 const AREAS := [
 	{"name": "Mining ships", "sign": "mining_ships", "sub": "Dig, scoop and refine", "col": "#f2c230", "floor": "works", "band": 0, "show": "optimus", "big": ["vx_gh_drill", "vx_gh_ore", "vx_fs_engine"],
-		"rows": [["dreadminer", "forge"], ["lodestar", "wraith"], ["prospector", "cutter"]], "kit": ["vx_int_clut_crates", "vx_int_clut_barrels", "vx_int_crates"]},
+		"rows": [["dreadminer", "forge"], ["dragline", "cauldron"], ["lodestar", "quarryman", "mattock", "wraith"], ["prospector", "cutter", "badger"]], "kit": ["vx_int_clut_crates", "vx_int_clut_barrels", "vx_int_crates"]},
 	{"name": "Warships", "sign": "war_ships", "sub": "Guns first", "col": "#e0404a", "floor": "ops", "band": 0, "show": "wartech", "big": ["vx_gh_cannon", "vx_gh_wing", "vx_sh_missiles"],
-		"rows": [["tender", "paragon", "harrow", "seneschal", "palatine"], ["warhammer", "culverin", "bombard", "poleaxe"], ["cormorant", "nocturne", "duskwing"], ["pilgrim", "halberd", "broadsword", "cataphract", "consul", "castellan"], ["nightjar", "hawkmoth", "strix"]], "kit": ["vx_int_cover_cases", "vx_int_clut_canisters", "vx_int_crates"]},
+		"rows": [["tender", "paragon", "harrow", "seneschal", "palatine"], ["warhammer", "culverin", "bombard", "poleaxe"], ["cormorant", "nocturne", "duskwing"], ["pilgrim", "halberd", "broadsword", "cataphract", "consul", "castellan"], ["percheron", "nightjar", "hawkmoth", "strix", "floe"]], "kit": ["vx_int_cover_cases", "vx_int_clut_canisters", "vx_int_crates"]},
 	{"name": "Cargo ships", "sign": "cargo_ships", "sub": "Big holds", "col": "#7fc268", "floor": "steel", "band": 0, "show": "atlas", "big": ["vx_gh_net", "vx_gh_lift", "vx_gh_net"],
-		"rows": [["stevedore"], ["packhorse", "mule"]], "kit": ["vx_int_crates", "vx_int_clut_crates", "vx_int_cargo_box"]},
+		"rows": [["stevedore", "dray"], ["teamster", "capstan"], ["packhorse", "bullock", "mule", "drover"]], "kit": ["vx_int_crates", "vx_int_clut_crates", "vx_int_cargo_box"]},
 	{"name": "Explorer ships", "sign": "explorer_ships", "sub": "Long range", "col": "#7fe6ff", "floor": "steel", "band": 1, "show": "helix", "big": ["vx_gh_probe", "vx_fs_engine", "vx_gh_swatch"],
-		"rows": [["sojourn", "nomad", "eclipse", "seeker", "blackcap"]], "kit": ["vx_decor_palm", "vx_decor_tree_small", "vx_int_planter_big"]},
+		"rows": [["sojourn", "albatross", "condor"], ["nomad", "eclipse", "seeker", "blackcap"], ["heron", "petrel", "aurelia"]], "kit": ["vx_decor_palm", "vx_decor_tree_small", "vx_int_planter_big"]},
 	{"name": "Specialist ships", "sign": "specialist_ships", "sub": "Salvage, rescue and quiet work", "col": "#2fc3ae", "floor": "works", "band": 1, "show": "tidewright", "big": ["vx_gh_pod", "vx_fs_welder", "vx_gh_swatch"],
-		"rows": [["scrapjaw", "ghostrunner"], ["lifeline", "barnacle", "chamberlain"]], "kit": ["vx_int_clut_junk", "vx_int_clut_canisters", "vx_int_planter_big"]},
+		"rows": [["dredger", "trawler"], ["scrapjaw", "ghostrunner"], ["lifeline", "kingfisher", "chamberlain"], ["barnacle", "limpet", "cuttle"]], "kit": ["vx_int_clut_junk", "vx_int_clut_canisters", "vx_int_planter_big"]},
 	{"name": "Fighters", "sign": "fighters", "sub": "Small and fast", "col": "#a67cff", "floor": "ops", "band": 1, "show": "umbra", "big": ["vx_gh_wing", "vx_gh_cannon", "vx_gh_swatch"],
-		"rows": [["lancer", "gemini", "flint", "tusker"], ["kestrel", "talon", "hound", "partisan"], ["vesper", "swift", "sparrow", "starling", "stiletto", "halyard"]], "kit": ["vx_int_clut_canisters", "vx_int_planter_big", "vx_decor_palm"]},
+		"rows": [["lancer", "gemini", "flint", "tusker"], ["kestrel", "talon", "hound", "partisan", "tern"], ["vesper", "swift", "sparrow", "starling", "stiletto", "halyard", "mistral"]], "kit": ["vx_int_clut_canisters", "vx_int_planter_big", "vx_decor_palm"]},
 ]
 const WIDE := 196               # tiles, or more if the ships need it
 const EDGE := 9.0               # tiles between the north wall and the first ships
@@ -271,31 +271,54 @@ func _settle(rows: Array):
 			foot[col] = home[a].y + tall * 0.5
 		else:
 			home[a].y = minf(home[a].y - 48.0 * T, lerpf(float(foot.get(col, 0.0)) + CROSS * T + tall * 0.5, home[a].y - 48.0 * T, 0.4))
+	# flat arrays: this is a hundred ships, each against each, hundreds of times
+	var n_all := all.size()
+	var px := PackedFloat64Array()
+	var py := PackedFloat64Array()
+	var hw := PackedFloat64Array()
+	var hl := PackedFloat64Array()
+	var ar := PackedInt32Array()
+	for d in all:
+		px.append(d.p.x)
+		py.append(d.p.y)
+		hw.append(float(d.beam) * 0.5)
+		hl.append(float(d.len) * 0.5)
+		ar.append(int(d.area))
 	for step in range(500):
 		var calm := true
-		for i in range(all.size()):
-			var a: Dictionary = all[i]
-			var pull: Vector2 = home[int(a.area)] - a.p
+		for i in range(n_all):
+			var ai := ar[i]
+			var x := px[i]
+			var y := py[i]
 			if step < 380:
-				a.p += pull * (0.012 if step < 200 else 0.004)
-			for j in range(i + 1, all.size()):
-				var b: Dictionary = all[j]
-				var gap := (GAP if int(a.area) == int(b.area) else GAP + PATH) * T
-				var need_x := (float(a.beam) + float(b.beam)) * 0.5 + gap
-				var need_y := (float(a.len) + float(b.len)) * 0.5 + maxf(gap, (LANE + 1.5) * T)
-				var q: Vector2 = b.p - a.p
-				var ox := need_x - absf(q.x)
-				var oy := need_y - absf(q.y)
-				if ox <= 0.0 or oy <= 0.0:
+				var k := 0.012 if step < 200 else 0.004
+				x += (home[ai].x - x) * k
+				y += (home[ai].y - y) * k
+			for j in range(i + 1, n_all):
+				var gap := (GAP if ai == ar[j] else GAP + PATH) * T
+				var qx := px[j] - x
+				var ox := hw[i] + hw[j] + gap - absf(qx)
+				if ox <= 0.0:
+					continue
+				var qy := py[j] - y
+				var oy := hl[i] + hl[j] + maxf(gap, (LANE + 1.5) * T) - absf(qy)
+				if oy <= 0.0:
 					continue
 				calm = false
-				var push := Vector2((ox * 0.5 + 0.5) * (1.0 if q.x >= 0.0 else -1.0), 0.0) if ox < oy else Vector2(0.0, (oy * 0.5 + 0.5) * (1.0 if q.y >= 0.0 else -1.0))
-				a.p -= push
-				b.p += push
-			a.p.x = clampf(a.p.x, float(a.beam) * 0.5 + 4.0 * T, W * T - float(a.beam) * 0.5 - 4.0 * T)
-			a.p.y = maxf(a.p.y, float(a.len) * 0.5 + EDGE * T)
+				if ox < oy:
+					var push := (ox * 0.5 + 0.5) * (1.0 if qx >= 0.0 else -1.0)
+					x -= push
+					px[j] += push
+				else:
+					var push := (oy * 0.5 + 0.5) * (1.0 if qy >= 0.0 else -1.0)
+					y -= push
+					py[j] += push
+			px[i] = clampf(x, hw[i] + 4.0 * T, W * T - hw[i] - 4.0 * T)
+			py[i] = maxf(y, hl[i] + EDGE * T)
 		if calm and step > 380:
 			break
+	for i in range(n_all):
+		all[i].p = Vector2(px[i], py[i])
 	var south := 0.0
 	for d in all:
 		south = maxf(south, float(d.p.y) + float(d.len) * 0.5 + LANE * T)
@@ -1397,9 +1420,15 @@ func guide_to(d: Dictionary) -> bool:
 
 const PATH_CELL := 36.0
 
-## The floor as a grid of where there is room to walk (ships are shut).
+var walks: AStarGrid2D = null
+var walks_n := -1                # how many solids it was made with
+
+## The floor as a grid of where there is room to walk (ships are shut). Kept
+## until something new stands on the floor.
 func walk_grid() -> AStarGrid2D:
 	const C := PATH_CELL
+	if walks != null and walks_n == solids.size():
+		return walks
 	var astar := AStarGrid2D.new()
 	astar.region = Rect2i(0, 0, int(W * T / C), int(H * T / C))
 	astar.cell_size = Vector2(C, C)
@@ -1412,15 +1441,21 @@ func walk_grid() -> AStarGrid2D:
 			if blocked(Vector2(x + 0.5, y + 0.5) * C, 11.0):
 				astar.set_point_solid(Vector2i(x, y))
 	crowd_step = false
+	walks = astar
+	walks_n = solids.size()
 	return astar
 
 func walk_path(astar: AStarGrid2D, from: Vector2, to: Vector2) -> PackedVector2Array:
 	var last := astar.region.size - Vector2i.ONE
 	var a := Vector2i((from / PATH_CELL).floor()).clamp(Vector2i.ZERO, last)
 	var b := Vector2i((to / PATH_CELL).floor()).clamp(Vector2i.ZERO, last)
+	var was := [astar.is_point_solid(a), astar.is_point_solid(b)]
 	astar.set_point_solid(a, false)
 	astar.set_point_solid(b, false)
-	return astar.get_point_path(a, b, true)
+	var path := astar.get_point_path(a, b, true)
+	astar.set_point_solid(a, was[0])
+	astar.set_point_solid(b, was[1])
+	return path
 
 func step_guide():
 	if guide_d == null:

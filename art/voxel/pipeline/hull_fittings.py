@@ -276,6 +276,8 @@ def find_mounts(man, hmap, need):
     # turrets: an odd one on a high central spot, the rest in pairs out on the shoulders
     if nt % 2:
         t = best("fit_turret", lambda r, c, z: z * 2 - abs(c - cx) * 0.15, -0.55, 0.45, 2, FOOT["fit_turret"] * 2 + 1, 0.0, 0.08)
+        # a hull whose back is all hatches or cargo has its pad nearer one end
+        t = t or best("fit_turret", lambda r, c, z: z * 2 - abs(c - cx) * 0.15, -0.8, 0.7, 2, FOOT["fit_turret"] * 2 + 1, 0.0, 0.08)
         if t:
             add(out, "fit_turret", t, pair=False)
     for _ in range(nt // 2):

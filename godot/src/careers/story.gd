@@ -78,11 +78,20 @@ func _init(game):
 func store_default() -> Dictionary:
 	return {"chains": {}, "flags": {}, "allies": {}}
 
-## Version 14: The Hunt has a new fourth mission (the desert relay). Whoever is
-## past the old fourth, or in the middle of it, stays where they were.
+## Missions put in the middle of a chain: [save version, chain, its place].
+## 14: the desert relay in The Hunt. 15: the lake in The White Ravager.
+const ADDED := [[14, "the_hunt", 3], [15, "white_ravager", 2]]
+
 func store_migrate(s: Dictionary, from_version: int):
-	var r = s.story.get("chains", {}).get("the_hunt")
-	if from_version >= 14 or not r is Dictionary:
+	for x in ADDED:
+		if from_version < int(x[0]):
+			_make_room(s, str(x[1]), int(x[2]))
+
+## Whoever is past the mission that stood at place n, or in the middle of it,
+## stays where they were.
+func _make_room(s: Dictionary, k: String, n: int):
+	var r = s.story.get("chains", {}).get(k)
+	if not r is Dictionary:
 		return
 	var at := int(r.get("step", 0))
 	var jobs: Dictionary = s.contracts if s.get("contracts") is Dictionary else {}
@@ -90,17 +99,17 @@ func store_migrate(s: Dictionary, from_version: int):
 		if not jobs.get(list) is Array:
 			continue
 		for o in jobs[list].duplicate():
-			if str(o.get("story", "")) != "the_hunt" or int(o.get("sstep", 0)) < 3:
+			if str(o.get("story", "")) != k or int(o.get("sstep", 0)) < n:
 				continue
 			if list == "offers":
 				jobs[list].erase(o)          # posted again with its new number
 			else:
 				o.sstep = int(o.sstep) + 1
-				if at == 3:
-					r.step = 4
-	if at > 3:
+				if at == n:
+					r.step = n + 1
+	if at > n:
 		r.step = at + 1
-	if int(r.get("ask", -1)) >= 3:
+	if int(r.get("ask", -1)) >= n:
 		r.ask = int(r.ask) + 1
 
 func st() -> Dictionary:

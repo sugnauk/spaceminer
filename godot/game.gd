@@ -688,7 +688,7 @@ func _ready():
 			S.erase("plans_refund")
 	# title screen at launch (dev flags skip it unless --title is given)
 	var uargs := OS.get_cmdline_user_args()
-	if not smoke and (uargs.is_empty() or "--title" in uargs):
+	if not smoke and (uargs.is_empty() or "--title" in uargs) and not devmode.arriving():
 		zoom = TITLE_ZOOM
 		zoom_target = TITLE_ZOOM
 		ui.front.show_title(func():
@@ -697,6 +697,8 @@ func _ready():
 			begin.call())
 	else:
 		begin.call()
+	if devmode.arriving():
+		devmode.resume.call_deferred()
 	var args := OS.get_cmdline_user_args()
 	for i in range(args.size() - 1):
 		if args[i] == "--zoom":
@@ -1316,7 +1318,7 @@ var no_save := false        # dev: --fresh / --perf-scenes leave the save alone
 func reset_progress():
 	resetting = true
 	paused = true
-	var path: String = saver.PATH
+	var path: String = saver.here()
 	for e in ["", ".bak1", ".bak2", ".tmp"]:
 		if FileAccess.file_exists(path + e):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path + e))

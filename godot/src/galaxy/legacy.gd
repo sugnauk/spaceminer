@@ -207,6 +207,8 @@ const STORY_TALK := {
 	"shaft_hidden": [["There's something down the Cold Shaft and nobody's saying what.", "Ask that pilot who's paying them."]],
 	"ravager_baited": [["They put bait down at Stormbreak and walked the crew out.", "It worked, didn't it?"]],
 	"bait_burned": [["Burned the bait at Stormbreak and went in the hard way.", "Brave. Or cold."]],
+	"lodger_sleeps": [["There's a thing under the lake on Whitewake, and somebody tucked it back in.", "By hand. Three charges, on thin ice!"]],
+	"lodger_slain": [["The Lodger's dead. The one under the Stillwater.", "My gran won't believe it. I hardly do."]],
 	"ravager_killed": [["That's who killed the White Ravager.", "There was only ever the one."]],
 	"ravager_spared": [["Had the White Ravager in their sights and let it go.", "My gran would have cheered."]],
 	"slag_reported": [["The haulers' guild got caught dumping slag in the lanes.", "That pilot sent in the proof."]],

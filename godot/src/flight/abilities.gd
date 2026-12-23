@@ -180,6 +180,21 @@ const HULL := {
 	"heron": ["target_painter", "emp_burst"],
 	"albatross": ["repair_drones", "shield_overcharge", "decoy_holo"],
 	"condor": ["target_painter", "lance_shot", "emp_burst"],
+	"kingfisher": ["repair_drones", "grav_hook"],
+	"drover": ["mine_trail", "vector_dash"],
+	"bullock": ["grav_hook", "shield_overcharge"],
+	"percheron": ["swarm_rockets", "flak_screen"],
+	"dray": ["mine_trail", "shield_overcharge", "grav_hook"],
+	"teamster": ["mine_trail", "flak_screen", "overdrive"],
+	"clydesdale": ["grav_hook", "shield_overcharge", "flak_screen"],
+	"limpet": ["shield_ram", "grav_hook"],
+	"cuttle": ["vector_dash", "decoy_holo"],
+	"trawler": ["grav_hook", "repair_drones"],
+	"floe": ["lance_shot", "shield_ram"],
+	"dredger": ["grav_hook", "gravity_well", "flak_screen"],
+	"mistral": ["vector_dash", "shield_overcharge"],
+	"aurelia": ["decoy_holo", "shield_overcharge"],
+	"capstan": ["gravity_well", "grav_hook", "shield_overcharge"],
 }
 
 const SLOTS := 3
