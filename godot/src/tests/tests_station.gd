@@ -22,7 +22,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_plans, test_decks, test_trams, test_docks, test_map, test_shop_signs]
+	return [test_plans, test_decks, test_trams, test_docks, test_map, test_shop_signs, test_tube, test_tube_rides, test_tube_map]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -38,6 +38,18 @@ func _enter(sys_key: String, more := {}):
 	var o := {"wi": wi, "label": ex.label(wi).to_upper(), "region": FS.station_key(g, si)}
 	o.merge(more, true)
 	ex._swap(ex.SCENE, o)
+	return ex.node
+
+## Onto the tube at Concord Prime (stations/tube_deck.gd).
+func _tube(more := {}):
+	var ex = g.exchange
+	if ex.node != null:
+		ex._unmount()
+	var wi: int = g.db.capital_planet(g.db.system_by_key("concord_prime"))
+	g.S.current = wi
+	var o := {"wi": wi, "label": ex.label(wi).to_upper(), "region": "concord"}
+	o.merge(more, true)
+	ex._swap(ex.hall_scene(o), o)
 	return ex.node
 
 func _off():
@@ -219,6 +231,115 @@ func test_map():
 	am.set_dest(info, int(info.fl), (mark.r as Rect2).get_center(), str(mark.name))
 	ok(str(am.guide(am.current()).get("text", "")).contains(str(mark.name)), "and routes to a landmark (%s)" % str(mark.name))
 	am.clear_dest()
+	_off()
+
+## Five areas, each a place of its own: everything in one can be walked to
+## from its platform, and nothing outside it.
+func test_tube():
+	var room = _tube()
+	ok(room.has_method("ride_tube") and room.stops.size() == 5, "Concord Prime has a tube with five stops")
+	var lost: Array = []
+	var out: Array = []
+	for i in range(room.stops.size()):
+		var seen := _walk(room, room.stops[i].p)
+		for z in range(Items.ZONES.size()):
+			if room.zone_open(z) and room.area_of(room.shop_entry(z) / T) == i and not _near(seen, room.shop_entry(z), 16.0):
+				lost.append(Items.ZONES[z].id)
+		for c in seen:
+			if room.area_of(Vector2(c) * STEP / T) != i:
+				out.append([i, Vector2(c) * STEP / T])
+				break
+		for d in room.displays:
+			if room.area_of(d.p / T) == i and str(d.base) != "none" and not _near(seen, d.get("ap", d.p), 44.0):
+				lost.append(d.item)
+		if i == 0:
+			for c in room.bank.cars:
+				if not _near(seen, c.front(), 12.0):
+					lost.append("a lift")
+		if i == 1 and not _near(seen, room.rooms.desk, 50.0):
+			lost.append("the ore market")
+		if i == 4 and not _near(seen, room.gate_point(), 12.0):
+			lost.append("the Sales Hall")
+	ok(lost.is_empty(), "every shop, shelf, lift and counter can be walked to from its stop %s" % str(lost))
+	ok(out.is_empty(), "and the only way from one area to the next is the tube %s" % str(out))
+	var homeless := range(Items.ZONES.size()).filter(func(z): return room.zone_open(z) and room.area_of(room.shop_entry(z) / T) < 0)
+	ok(homeless.is_empty(), "every shop is in one of the areas %s" % str(homeless))
+	var per: Array = [0, 0, 0, 0, 0]
+	var stray := 0
+	for n in room.crowd.floors[0]:
+		var a: int = room.area_of(n.p / T)
+		if a < 0 or room.FLOORS[0].grid.at(floori(n.p.x / T), floori(n.p.y / T)) == 0:
+			stray += 1
+		else:
+			per[a] += 1
+	ok(stray == 0 and per.all(func(n): return n >= 12), "there are people in all five %s" % str(per))
+	var gone := {}
+	for pr in room.props[0]:
+		if not room.vox.has_sprite(str(pr[0])):
+			gone[str(pr[0])] = true
+	ok(gone.is_empty(), "everything along the line has a model %s" % str(gone.keys()))
+	ok(room.has_hall(), "the hall of big ships opens off the sales stop")
+	room.player.p = room.gate_point()
+	room.update_near()
+	ok(room.near is Dictionary and int(room.near.get("to", 0)) == -2, "through its gate")
+	room.player.p = room.rooms.desk + Vector2(0, 40)
+	room.update_near()
+	ok(room.near is Dictionary and room.near.has("market"), "ore is sold at the counter on the trade floor")
+	room = _tube({"zone": "yard", "from_hall": true})
+	ok(room.player.p.distance_to(room.gate_point()) < 60.0 and not room.blocked(room.player.p, 6.0), "and you come back out of the hall by the gate")
+	_off()
+
+func test_tube_rides():
+	var room = _tube()
+	var bad: Array = []
+	var steps: Array = []
+	var longest := 0.0
+	for r in [[0, 1], [1, 2], [2, 3], [3, 4], [4, 0], [0, 3], [3, 1], [1, 4], [4, 2], [2, 0]]:
+		room.player.p = room.stops[r[0]].p
+		var went: bool = room.ride_tube(r[1])
+		var seen: Array = []
+		var secs := 0.0
+		var off := 0.0
+		while room.riding >= 0 and secs < 60.0:
+			room._step_trams(0.05)
+			secs += 0.05
+			var car = room.trams[0].car
+			if car.stage != "" and (seen.is_empty() or seen[-1] != car.stage):
+				seen.append(car.stage)
+			if car.stage == "ride":
+				off = maxf(off, room.player.p.distance_to(car.spot()))
+		steps = seen
+		longest = maxf(longest, secs)
+		if not went or room.area_here() != r[1] or room.blocked(room.player.p, 6.0) or off > 1.0:
+			bad.append([r, went, room.area_here(), secs, off])
+	ok(steps == ["in", "turn", "shut", "ride", "open", "out"], "you walk in, the doors shut, it runs, they open, you walk out %s" % str(steps))
+	ok(bad.is_empty(), "each ride, both ways round, ends on the platform you picked %s" % str(bad))
+	ok(longest < 32.0, "the longest takes %.0f s, doors and all" % longest)
+	room.player.p = room.stops[2].p
+	room.update_near()
+	ok(room.near is Dictionary and str(room.near.kind) == "tram", "stand on a platform to pick a stop")
+	room.interact()
+	ok(room.modal != null and room.modal.rows.size() == 5 and room.modal.rows[2].here, "the map there shows all five and which one this is")
+	room.modal.closed.emit()
+	_off()
+
+func test_tube_map():
+	var am = g.area_map
+	var room = _tube()
+	var info: Dictionary = am.current()
+	var f: Dictionary = info.floors[int(info.fl)]
+	ok(str(f.id) == "deck" and f.areas.size() == 5 and f.tex is Texture2D, "the map shows the five areas and the line")
+	var z := Items.zone_index("guns")
+	am.set_dest(info, int(info.fl), room.shop_entry(z), "Guns")
+	var gd: Dictionary = am.guide(am.current())
+	ok(str(gd.get("text", "")).contains("tube to Shops") and (gd.p as Vector2).distance_to(room.stops[0].p) < 30.0, "a route to another area says which stop, and leads to your platform (%s)" % str(gd.get("text", "")))
+	room.player.p = room.stops[2].p
+	gd = am.guide(am.current())
+	ok(not str(gd.get("text", "")).contains("tube") and gd.p.distance_to(room.shop_entry(z)) < 1.0, "from its stop it leads to the shop")
+	am.clear_dest()
+	room.player.p = room.stops[0].p
+	var way: Array = room.way_to(room.shop_entry(z), "GUNS")
+	ok(way[0] == room.stops[0].p and str(way[1]) == "TUBE: SHOPS", "the tutorial's guide leads you to the platform first (%s)" % str(way[1]))
 	_off()
 
 ## Every shop, gun house and fleet shop has a sign to hang and its name to set
