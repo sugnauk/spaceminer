@@ -314,7 +314,13 @@ func draw_fixed(ci: CanvasItem):
 	for d in hall.displays:
 		if str(d.kind) == "ship" and not bare:
 			_stand_shadow(ci, d)
-	for sh in shades:
+	if not bare:                     # ship_hall.gd paints them block by block
+		draw_shades(ci, shades)
+
+## The shadows of a list of props (shades).
+func draw_shades(ci: CanvasItem, list: Array):
+	var vt: float = hall.vt
+	for sh in list:
 		var p: Vector2 = sh[0] - Vector2(0, float(sh[3]) * vt)
 		var h: Vector2 = sh[1] * 0.5
 		var o: Vector2 = SUN * float(sh[2])

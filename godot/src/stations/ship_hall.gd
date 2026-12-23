@@ -19,21 +19,22 @@ const ShipLayout := preload("res://src/stations/ship_layout.gd")
 const HullCut := preload("res://src/stations/hull_cut.gd")
 const Gear := preload("res://src/art/landing_gear.gd")
 const Light := preload("res://src/art/interior_light.gd")
+const HallDress := preload("res://src/stations/hall_dress.gd")
 
 ## rows: north to south, by hull key (one that isn't on sale is left out). A hull on sale that isn't named here
 ## joins the area of its role (area_of()).
 const AREAS := [
-	{"name": "Mining ships", "sign": "mining_ships", "sub": "Dig, scoop and refine", "col": "#f2c230", "floor": "works", "band": 0, "show": "optimus", "big": ["vx_fs_engine", "vx_fs_plates", "vx_fs_trolley"],
+	{"name": "Mining ships", "sign": "mining_ships", "sub": "Dig, scoop and refine", "col": "#f2c230", "floor": "works", "band": 0, "show": "optimus", "big": ["vx_gh_drill", "vx_gh_ore", "vx_fs_engine"],
 		"rows": [["dreadminer", "forge"], ["lodestar", "wraith"], ["prospector", "cutter"]], "kit": ["vx_int_clut_crates", "vx_int_clut_barrels", "vx_int_crates"]},
-	{"name": "Warships", "sign": "war_ships", "sub": "Guns first", "col": "#e0404a", "floor": "ops", "band": 0, "show": "wartech", "big": ["vx_fs_engine", "vx_fs_cradle", "vx_fs_plates"],
+	{"name": "Warships", "sign": "war_ships", "sub": "Guns first", "col": "#e0404a", "floor": "ops", "band": 0, "show": "wartech", "big": ["vx_gh_cannon", "vx_gh_wing", "vx_sh_missiles"],
 		"rows": [["tender", "paragon", "harrow"], ["cormorant", "nocturne", "duskwing"], ["pilgrim", "halberd", "nightjar", "hawkmoth", "strix"]], "kit": ["vx_int_cover_cases", "vx_int_clut_canisters", "vx_int_crates"]},
-	{"name": "Cargo ships", "sign": "cargo_ships", "sub": "Big holds", "col": "#7fc268", "floor": "steel", "band": 0, "show": "atlas", "big": ["vx_int_crate_2x2", "vx_fs_trolley", "vx_fs_plates"],
+	{"name": "Cargo ships", "sign": "cargo_ships", "sub": "Big holds", "col": "#7fc268", "floor": "steel", "band": 0, "show": "atlas", "big": ["vx_gh_net", "vx_gh_lift", "vx_gh_net"],
 		"rows": [["stevedore"], ["packhorse", "mule"]], "kit": ["vx_int_crates", "vx_int_clut_crates", "vx_int_cargo_box"]},
-	{"name": "Explorer ships", "sign": "explorer_ships", "sub": "Long range", "col": "#7fe6ff", "floor": "steel", "band": 1, "show": "helix", "big": ["vx_decor_tree_big", "vx_fs_engine", "vx_decor_tree_big"],
+	{"name": "Explorer ships", "sign": "explorer_ships", "sub": "Long range", "col": "#7fe6ff", "floor": "steel", "band": 1, "show": "helix", "big": ["vx_gh_probe", "vx_fs_engine", "vx_gh_swatch"],
 		"rows": [["sojourn", "nomad", "eclipse", "seeker", "blackcap"]], "kit": ["vx_decor_palm", "vx_decor_tree_small", "vx_int_planter_big"]},
-	{"name": "Specialist ships", "sign": "specialist_ships", "sub": "Salvage, rescue and quiet work", "col": "#2fc3ae", "floor": "works", "band": 1, "show": "tidewright", "big": ["vx_fs_trolley", "vx_fs_welder", "vx_fs_engine"],
+	{"name": "Specialist ships", "sign": "specialist_ships", "sub": "Salvage, rescue and quiet work", "col": "#2fc3ae", "floor": "works", "band": 1, "show": "tidewright", "big": ["vx_gh_pod", "vx_fs_welder", "vx_gh_swatch"],
 		"rows": [["scrapjaw", "ghostrunner"], ["lifeline", "barnacle"]], "kit": ["vx_int_clut_junk", "vx_int_clut_canisters", "vx_int_planter_big"]},
-	{"name": "Fighters", "sign": "fighters", "sub": "Small and fast", "col": "#a67cff", "floor": "ops", "band": 1, "show": "umbra", "big": ["vx_fs_engine", "vx_fs_target", "vx_decor_tree_big"],
+	{"name": "Fighters", "sign": "fighters", "sub": "Small and fast", "col": "#a67cff", "floor": "ops", "band": 1, "show": "umbra", "big": ["vx_gh_wing", "vx_gh_cannon", "vx_gh_swatch"],
 		"rows": [["lancer", "gemini", "flint"], ["kestrel", "talon", "hound"], ["vesper", "swift", "sparrow", "starling"]], "kit": ["vx_int_clut_canisters", "vx_int_planter_big", "vx_decor_palm"]},
 ]
 const WIDE := 196               # tiles, or more if the ships need it
@@ -59,6 +60,7 @@ var open_d = null               # its display
 var ready_step := 0             # how far it is fitted out
 var deck_bake = null            # its deck floor
 var lmap                        # the hall's light map
+var dress                       # crews, gear, pits, light rigs, what glows (hall_dress.gd)
 var grid := {}                  # solids by 4-tile cell
 var grid_n := -1
 var crowd_step := false         # shoppers are walking: ships are closed to them
@@ -101,7 +103,8 @@ func setup(game, o := {}):
 	zoom_min = 0.6
 	stub = Dealer.new(self)
 	super(game, o)
-	vox.material.set_shader_parameter("amb_col", Color(0.4, 0.36, 0.34))
+	vox.material.set_shader_parameter("amb_col", Color(0.24, 0.23, 0.27))
+	vox.material.set_shader_parameter("sun_power", 0.5)
 	holo_group.visible = false
 	cap_group.visible = false
 
@@ -445,6 +448,8 @@ func bay(d: Dictionary) -> Rect2:
 
 func build():
 	place()
+	dress = HallDress.new(self)
+	_levels()
 	LIFT_P = Vector2(W * 0.5, H - 1.4)
 	DESK_P = Vector2(W * 0.5, H - 10.0)
 	STAGE_LIFTS = [Vector2(W * 0.5 - 13.0, H - 11.0), Vector2(W * 0.5 + 13.0, H - 11.0)]
@@ -464,7 +469,9 @@ func build():
 		_bay_props(d)
 	for a in range(AREAS.size()):
 		_area_props(a)
+	dress.big_pieces()
 	_aisles()
+	dress.crews()
 	for k in range(70):
 		var n := {"p": rand_spot(false), "up": false, "wait": rng.randf_range(0.0, 4.0), "model": "crew" if k % 3 != 0 else "pilot",
 			"slot": BRAND_SLOT + rng.randi() % ZONES.size(), "speed": rng.randf_range(36.0, 58.0), "face": rng.randf() * TAU, "walk": rng.randf() * 10.0,
@@ -514,6 +521,12 @@ func _plaza():
 		for k in range(2):
 			var c := dp + Vector2(sg * (22.0 + k * 11.0) * T, 2.0 * T)
 			_lounge(c)
+		# paint to choose from, and the way about on a screen
+		for k in range(3):
+			var q := dp + Vector2(sg * (39.0 + k * 13.0) * T, 1.2 * T)
+			if q.x > 4.0 * T and q.x < (W - 4.0) * T:
+				add_prop(["vx_gh_swatch", "vx_gh_cart", "vx_gh_probe"][k], q, BRAND_SLOT + 4 + k, 0.0, 1.0, Vector2(64, 20))
+				add_prop("vx_gh_totem", q + Vector2(sg * 78.0, 8.0), COOL_SLOT, 0.0, 1.0, Vector2(18, 12))
 	add_prop("vx_sg_ship_sales_hall", dp + Vector2(0, -2.6 * T), 0, 0.0, 1.5, Vector2(270, 14), 20.0 * V)
 	add_prop("vx_sg_gantry", dp + Vector2(0, -2.6 * T), 0, 0.0, 1.5, Vector2.ZERO, 0.0, dp.y - 2.6 * T - 0.5)
 	reps.append({"p": dp + Vector2(0, -1.1 * T), "zone": -1, "face": PI * 0.5, "rest": PI * 0.5, "state": "idle", "st": 0.0, "desk": true})
@@ -643,12 +656,12 @@ func _aisles():
 				add_prop("vx_sl_post", p, COOL_SLOT, 0.0, 1.8, Vector2(12, 10))
 	# where the floor lies open: seats round a few trees, or a maker's showpiece
 	var isles: Array = []
-	for _i in range(900):
-		var c := Vector2(rng.randf_range(8.0, W - 8.0), rng.randf_range(8.0, H - 22.0)) * T
-		if near_ship[int(c.y / T) * W + int(c.x / T)] < 5.0 or isles.any(func(q): return (q as Vector2).distance_to(c) < 23.0 * T) or signs.any(func(q): return (q as Vector2).distance_to(c) < 11.0 * T) or not clear_floor(c, 90.0):
+	for _i in range(1500):
+		var c := Vector2(rng.randf_range(8.0, W - 8.0), rng.randf_range(8.0, H - 18.5)) * T
+		if near_ship[int(c.y / T) * W + int(c.x / T)] < 5.0 or isles.any(func(q): return (q as Vector2).distance_to(c) < 14.0 * T) or signs.any(func(q): return (q as Vector2).distance_to(c) < 11.0 * T) or not clear_floor(c, 90.0):
 			continue
 		isles.append(c)
-		match isles.size() % 3:
+		match isles.size() % 5:
 			0:
 				var z := rng.randi() % ZONES.size()
 				add_prop("vx_sl_show_" + str(ZONES[z].short).to_lower(), c, BRAND_SLOT + z, 0.0, 1.0, Vector2(74, 46))
@@ -657,6 +670,19 @@ func _aisles():
 			1:
 				_lounge(c)
 				add_prop("vx_decor_tree_big", c + Vector2(-8, -40), 0, 0.0, 1.0, Vector2(26, 18))
+			3:                       # a piece from one of the trades
+				var ad: Dictionary = AREAS[rng.randi() % AREAS.size()]
+				var bm: String = ad.big[rng.randi() % ad.big.size()]
+				add_prop(bm, c, HALL_SLOT, 0.0, 1.15, (Voxel.dims(vox.sprite(bm)) * V * 0.8).min(Vector2(130, 60)))
+				for sg in [-1.0, 1.0]:
+					add_prop("vx_gh_rope", c + Vector2(sg * 27.0, 52.0), HALL_SLOT, 0.0, 1.0, Vector2(46, 8))
+				add_prop("vx_gh_totem", c + Vector2(-92.0, 34.0), COOL_SLOT, 0.0, 1.0, Vector2(18, 12))
+			4:                       # something hot to drink
+				add_prop("vx_gh_cart", c, BRAND_SLOT + 3, 0.0, 1.0, Vector2(52, 22))
+				for sg in [-1.0, 1.0]:
+					add_prop("vx_decor_table_round", c + Vector2(sg * 62.0, 34.0), 0, 0.0, 1.0, Vector2(18, 14))
+					for q in [-20.0, 20.0]:
+						add_prop("vx_decor_stool", c + Vector2(sg * 62.0 + q, 38.0), 0, 0.0, 1.0, Vector2(10, 8))
 			2:                       # a grove
 				for k in range(6):
 					var q := c + Vector2.from_angle(k * 1.1 + rng.randf() * 0.5) * Vector2(rng.randf_range(24, 78), rng.randf_range(18, 56))
@@ -700,13 +726,14 @@ func paint(lm, r: Rect2):
 			continue
 		var b: float = d.beam
 		var l: float = d.len
-		lm.pool(d.p, maxf(b, 9.0 * T) * 0.95, Light.SOFT, 0.75)
-		lm.pool(d.foot + Vector2(0, 40.0), maxf(minf(b, 20.0 * T), 8.0 * T), Light.WARM, 1.05)
-		lm.pool(d.p - Vector2(0, l * 0.36), maxf(b, 8.0 * T) * 0.8, Light.SOFT, 0.6)
+		lm.pool(d.p, maxf(b, 9.0 * T) * 0.85, Light.SOFT, 1.3)
+		lm.pool(d.foot + Vector2(0, 40.0), maxf(minf(b, 20.0 * T), 8.0 * T), Light.WARM, 1.5)
+		lm.pool(d.p - Vector2(0, l * 0.36), maxf(b, 8.0 * T) * 0.8, Light.SOFT, 1.0)
+		lm.strip(d.p - Vector2(0, l * 0.4), d.p + Vector2(0, l * 0.4), maxf(b * 0.62, 7.0 * T), Light.WARM, 0.8)
 		if int(d.area) >= 0:
-			lm.pool(d.p + Vector2(0, l * 0.2), maxf(b, l) * 0.8, area_col(d), 0.22)
+			lm.pool(d.p + Vector2(0, l * 0.2), maxf(b, l) * 0.8, area_col(d), 0.42)
 	for q in signs:
-		lm.pool(q + Vector2(0, 40.0), 9.0 * T, Light.WARM, 0.8)
+		lm.pool(q + Vector2(0, 40.0), 9.0 * T, Light.WARM, 1.1)
 	for i in range(0, way.size(), 3):
 		if r.grow(8.0 * T).has_point(way[i]):
 			lm.pool(way[i], 7.0 * T, Light.WARM, 0.75)
@@ -714,13 +741,14 @@ func paint(lm, r: Rect2):
 		for x in range(int(W / 13.0)):
 			var q := Vector2(x + 0.5, y + 0.5) * 13.0 * T
 			if r.grow(12.0 * T).has_point(q):
-				lm.pool(q, 14.0 * T, Light.WARM, 0.4)
+				lm.pool(q, 14.0 * T, Light.WARM, 0.28)
 	for k in range(int(W / 9.0)):
 		lm.pool(Vector2((k + 0.5) * 9.0, 3.0) * T, 7.0 * T, Light.WARM, 0.8)
 		lm.pool(Vector2((k + 0.5) * 9.0, H - 5.0) * T, 9.0 * T, Light.WARM, 0.95)
 	for tb: Rect2 in tubes:
 		lm.strip(tb.position + Vector2(tb.size.x * 0.5, 0), Vector2(tb.get_center().x, tb.end.y + T), 4.0 * T, Light.CYAN, 0.55)
 	lm.pool(DESK_P * T, 14.0 * T, Light.WARM, 0.95)
+	dress.paint(lm, r, Light)
 
 func add_lights(_v, _n: int):
 	pass                          # the light map has them all
@@ -728,10 +756,34 @@ func add_lights(_v, _n: int):
 # ---------------------------------------------------------- walking about
 
 func floor_z(p: Vector2) -> float:
+	var ground := (_level(p + Vector2(-7, -7)) + _level(p + Vector2(7, -7)) + _level(p + Vector2(-7, 7)) + _level(p + Vector2(7, 7))) * 0.25
 	for d in ships:
 		if (d.deck as Rect2).grow(T).has_point(p):
-			return d.ship.floor_z(p)
-	return 0.0
+			return maxf(d.ship.floor_z(p), ground) if ground < 0.0 else d.ship.floor_z(p)
+	return ground
+
+## The floor steps down twice: from a pad to its area's ground, and from that
+## to the hall. The pads are the zero the ships' decks are measured from.
+const STEP := 5.0
+var level: PackedByteArray = []
+
+func _levels():
+	level.resize(W * H)
+	for i in range(level.size()):
+		level[i] = 1 if whose[i] >= 0 else 2
+	for d in ships:
+		if int(d.area) < 0:
+			continue
+		var h := pad(d)
+		for y in range(maxi(0, int((d.p.y - h.y) / T)), mini(H, int((d.p.y + h.y) / T) + 1)):
+			for x in range(maxi(0, int((d.p.x - h.x) / T)), mini(W, int((d.p.x + h.x) / T) + 1)):
+				if on_pad(d, Vector2(x + 0.5, y + 0.5) * T):
+					level[y * W + x] = 0
+
+func _level(p: Vector2) -> float:
+	var x := int(p.x / T)
+	var y := int(p.y / T)
+	return 0.0 if p.x < 0.0 or p.y < 0.0 or x >= W or y >= H or level.is_empty() else -STEP * level[y * W + x]
 
 func rand_spot(_up: bool) -> Vector2:
 	for _i in range(60):
@@ -952,10 +1004,17 @@ func build_tiles():
 			var r := Rect2(Vector2(c.position) * T, Vector2(c.size) * T).grow(3.0)      # overlapping, so no seam shows
 			var b = Voxel.Baked.new(vox, r, func(v): _draw_cells(v, c, r))
 			b.calm = true
+			b.visible = false
 			world.add_child(b)
-			world.move_child(b, at)
-			at += 1
-			shots.append(Shot.new(b, r))
+			var sh := Shot.new(b, r)
+			shots.append(sh)
+			# a little inside the picture: its outermost pixels are half covered
+			var i := r.grow(-1.5)
+			var pts := PackedVector2Array([i.position, Vector2(i.end.x, i.position.y), i.end, Vector2(i.position.x, i.end.y)])
+			var uv: PackedVector2Array = []
+			for q in pts:
+				uv.append((q - r.position) / r.size)
+			laid.append({"shot": sh, "polys": [[pts, uv]], "level": 3})
 	for tb: Rect2 in tubes:
 		var r2 := tb.grow(2.0)
 		var b2 = Voxel.Baked.new(vox, r2, func(v): _draw_tube(v, tb))
@@ -967,16 +1026,17 @@ func build_tiles():
 	# floors laid to a shape: the areas' ground, the promenade, the ships' pads
 	for a in range(AREAS.size()):
 		for k in grounds[a]:
-			_lay(k, func(v, r): _tiles_in(v, r, "vx_sd_floor_" + str(AREAS[a].floor), HALL_SLOT))
+			_lay(k, 1, func(v, r): _tiles_in(v, r, "vx_sd_floor_" + str(AREAS[a].floor), HALL_SLOT))
 	if way_shape.size() > 2:
-		_lay(way_shape, func(v, r): _tiles_in(v, r, "vx_sl_plate", HALL_SLOT))
+		_lay(way_shape, 2, func(v, r): _tiles_in(v, r, "vx_sl_plate", HALL_SLOT))
 	for d in ships:
 		if int(d.area) >= 0:
 			var disp2: Dictionary = d
-			_lay(pad_line(d).slice(1), func(v, r): _pad_floor(v, disp2, r))
-	marks_layer = Layer.new(self, "draw_marks")
+			_lay(pad_line(d).slice(1), 0, func(v, r): _pad_floor(v, disp2, r))
+	marks_layer = Node2D.new()
 	world.add_child(marks_layer)
 	world.move_child(marks_layer, at)
+	_marks()
 	shade_layer = Node2D.new()
 	shade_layer.draw.connect(_draw_shade)
 	world.add_child(shade_layer)
@@ -990,13 +1050,19 @@ func build_tiles():
 		world.add_child(b3)
 		d.shot = Shot.new(b3, r3)
 		shots.append(d.shot)
+	for st in dress.stills:
+		var b4 = Voxel.Baked.new(vox, st.rect, func(v): dress.draw_still(v, st))
+		b4.visible = false
+		world.add_child(b4)
+		st["shot"] = Shot.new(b4, st.rect)
+		shots.append(st.shot)
 	cut = HullCut.new(vox, world)
 
 var laid: Array = []            # {shot, polys: [[points, uvs]]}
 
 ## A floor cut to an outline: drawn in blocks like the rest of the floor, each
 ## shown through a polygon (draw_marks), so its edge is a clean curve.
-func _lay(k: PackedVector2Array, paint_fn: Callable):
+func _lay(k: PackedVector2Array, lvl: int, paint_fn: Callable):
 	var b := bounds(k)
 	var step := CHUNK * T
 	var ny := maxi(1, ceili(b.size.y / step))
@@ -1020,7 +1086,7 @@ func _lay(k: PackedVector2Array, paint_fn: Callable):
 			world.add_child(bk)
 			var sh := Shot.new(bk, r)
 			shots.append(sh)
-			laid.append({"shot": sh, "polys": polys})
+			laid.append({"shot": sh, "polys": polys, "level": lvl})
 
 func _tiles_in(v, r: Rect2, nm: String, slot: int):
 	for y in range(int(r.position.y / T) - 1, int(r.end.y / T) + 2):
@@ -1103,6 +1169,10 @@ func draw_room(v):
 			var o: float = d.p.y + float(d.ry)
 			var tex: Texture2D = s.bake.vp.get_texture()
 			v.put_picture(tex, s.rect, Rect2(Vector2.ZERO, Vector2(s.bake.vp.size)), o, player.p.y < o)
+	for st in dress.stills:
+		var s: Shot = st.shot
+		if s.zoom > 0.0 and s.rect.intersects(view_rect):
+			v.put_picture(s.bake.vp.get_texture(), s.rect, Rect2(Vector2.ZERO, Vector2(s.bake.vp.size)), float(st.order), player.p.y < float(st.order))
 	for r in reps:
 		if visible_at(r.p, 30.0):
 			if not r.has("folk"):
@@ -1117,6 +1187,7 @@ func draw_room(v):
 		if n.p.distance_to(player.p) < 44.0 and Folk.dice(who, 2) < 0.7:
 			look = Folk.toward(n.p, float(n.face), player.p)
 		Folk.draw(v, who, n.p, n.face, 0.0, n.p.y + 0.1, float(n.walk), mv, "" if mv else Folk.doing(who, "browse", t), "", look)
+	dress.draw_live(v)
 	if buddy != null:
 		buddy.draw(v)
 	var pose := "idle" if not player.moving else Gait.pose(float(player.walk), true)
@@ -1161,37 +1232,100 @@ func draw_frame(_ci: CanvasItem):
 func draw_floor(ci: CanvasItem):
 	ci.draw_rect(Rect2(0, 0, W * T, H * T), Color("#0b0e14"))
 
-func draw_marks(ci: CanvasItem):
-	ci.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	for l in laid:
-		for q in l.polys:
-			ci.draw_polygon(q[0], PackedColorArray([Color.WHITE]), q[1], l.shot.bake.vp.get_texture())
+## One bit of the painted floor. Each is a node, so what is off screen costs
+## nothing: the whole floor in one node is drawn whole every frame.
+class Mark extends Node2D:
+	var fn: Callable
+	func _init(f: Callable):
+		fn = f
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	func _draw():
+		fn.call(self)
+
+func _mark(fn: Callable):
+	marks_layer.add_child(Mark.new(fn))
+
+## Everything painted on the floor, from the bottom up.
+func _marks():
+	_mark_laid(3)
+	_mark_laid(2)
+	if way_shape.size() > 2:
+		var edge := way_shape.duplicate()
+		edge.append(way_shape[0])
+		_mark(func(ci):
+			ci.draw_polyline(edge, Color(0.05, 0.06, 0.08, 0.9), 6.0)
+			ci.draw_polyline(edge, Color(1.0, 0.76, 0.42, 0.55), 2.0))
+	for a in range(grounds.size()):
+		for k: PackedVector2Array in grounds[a]:
+			_mark(func(ci): _skirt(ci, k, Color(str(AREAS[a].col)), 9.0))
+	_mark_laid(1)
 	for a in range(grounds.size()):
 		for k: PackedVector2Array in grounds[a]:
 			var line := k.duplicate()
 			line.append(k[0])
-			ci.draw_polyline(line, Color(0.05, 0.06, 0.08, 0.9), 7.0)
-			ci.draw_polyline(line, Color(Color(str(AREAS[a].col)), 0.55), 2.5)
-	if way_shape.size() > 2:
-		var edge := way_shape.duplicate()
-		edge.append(way_shape[0])
-		ci.draw_polyline(edge, Color(0.05, 0.06, 0.08, 0.9), 6.0)
-		ci.draw_polyline(edge, Color(1.0, 0.76, 0.42, 0.55), 2.0)
-	for d in ships:
-		if int(d.area) >= 0:
-			var c2 := zone_col(int(d.zone))
-			ci.draw_polyline(pad_line(d, 1.0), Color(0.08, 0.09, 0.11), 9.0)
-			ci.draw_polyline(pad_line(d, 0.0), Color(c2, 0.9), 3.0)
-			ci.draw_polyline(pad_line(d, -8.0), Color(c2, 0.16), 9.0)
-			# the way in
-			for k in range(3):
-				var y: float = d.foot.y + 62.0 - k * 18.0
-				ci.draw_polyline(PackedVector2Array([Vector2(d.foot.x - 22.0, y), Vector2(d.foot.x, y - 14.0), Vector2(d.foot.x + 22.0, y)]), Color(c2, 0.75), 5.0)
-			ci.draw_texture_rect(pool_tex(), Rect2(d.p - Vector2(d.rx * 1.35, d.ry * 1.25) + Vector2(14, 18), Vector2(d.rx * 2.7, d.ry * 2.5)), false, Color(0, 0, 0, 0.85))
-	depth.draw_fixed(ci)
+			_mark(func(ci):
+				ci.draw_polyline(line, Color(0.05, 0.06, 0.08, 0.9), 7.0)
+				ci.draw_polyline(line, Color(Color(str(AREAS[a].col)), 0.55), 2.5))
+	dress.wear_marks(_mark)
+	_mark(dress.draw_lines)
+	var on_pads: Array = ships.filter(func(d): return int(d.area) >= 0)
+	for d in on_pads:
+		_mark(func(ci): _skirt(ci, pad_line(d).slice(1), zone_col(int(d.zone)), 12.0))
+	_mark_laid(0)
+	for d in on_pads:
+		_mark(func(ci): _pad_marks(ci, d))
+	for pt in dress.pits:
+		_mark(func(ci): dress.draw_pit(ci, pt))
+	for c in dress.cables:
+		_mark(func(ci): dress.draw_cable(ci, c))
+	_mark(depth.draw_fixed)
+	var cells := {}
+	for sh in depth.shades:
+		var c := Vector2i(((sh[0] as Vector2) / (18.0 * T)).floor())
+		if not cells.has(c):
+			cells[c] = []
+		cells[c].append(sh)
+	for l in cells.values():
+		_mark(func(ci): depth.draw_shades(ci, l))
+
+func _pad_marks(ci: CanvasItem, d: Dictionary):
+	var c2 := zone_col(int(d.zone))
+	ci.draw_polyline(pad_line(d, 1.0), Color(0.08, 0.09, 0.11), 9.0)
+	ci.draw_polyline(pad_line(d, 0.0), Color(c2, 0.9), 3.0)
+	ci.draw_polyline(pad_line(d, -8.0), Color(c2, 0.16), 9.0)
+	for k in range(3):               # the way in
+		var y: float = d.foot.y + 62.0 - k * 18.0
+		ci.draw_polyline(PackedVector2Array([Vector2(d.foot.x - 22.0, y), Vector2(d.foot.x, y - 14.0), Vector2(d.foot.x + 22.0, y)]), Color(c2, 0.75), 5.0)
+	ci.draw_texture_rect(pool_tex(), Rect2(d.p - Vector2(d.rx * 1.35, d.ry * 1.25) + Vector2(14, 18), Vector2(d.rx * 2.7, d.ry * 2.5)), false, Color(0, 0, 0, 0.85))
+
+func _mark_laid(lvl: int):
+	for l in laid:
+		if int(l.level) == lvl:
+			_mark(func(ci):
+				for q in l.polys:
+					ci.draw_polygon(q[0], PackedColorArray([Color.WHITE]), q[1], l.shot.bake.vp.get_texture()))
+
+## The front of a raised floor: its shadow, its face, and a strip of light
+## under its lip. Only what shows past the floor's own edge is painted, since
+## these are the largest shapes in the hall.
+func _skirt(ci: CanvasItem, k: PackedVector2Array, col: Color, up: float):
+	var band := func(o: Vector2, c: Color):
+		var moved: PackedVector2Array = []
+		for q in k:
+			moved.append(q + o)
+		for part in Geometry2D.clip_polygons(moved, k):
+			if not Geometry2D.triangulate_polygon(part).is_empty():
+				ci.draw_colored_polygon(part, c)
+	for i in range(3):
+		band.call(Vector2(4.0 + i * 4.0, up + 4.0 + i * 6.0), Color(0, 0, 0, 0.22))
+	band.call(Vector2(0, up), Color("#12161d"))
+	band.call(Vector2(0, up - 2.5), Color(col.r * 0.32 + 0.05, col.g * 0.32 + 0.05, col.b * 0.32 + 0.05))
+	band.call(Vector2(0, up * 0.55), col.lightened(0.25))
+	band.call(Vector2(0, up * 0.55 - 2.0), Color("#20252e"))
 
 func _draw_shade():
 	depth.draw_live(shade_layer)
+	dress.draw_shadows(shade_layer)
 	if guide.size() > 1:
 		var run := fposmod(t * 60.0, 34.0)
 		var gone := 0.0
@@ -1213,6 +1347,7 @@ func draw_pools(_ci: CanvasItem):
 
 ## Shafts of light down onto the ships.
 func draw_fx(ci: CanvasItem):
+	dress.draw_glow(ci)
 	for d in ships:
 		if int(d.area) < 0 or not visible_at(d.p, 700.0, 200.0) or (is_same(d, open_d) and cut.k > 0.0):
 			continue
@@ -1243,7 +1378,15 @@ func can_guide(d: Dictionary) -> bool:
 
 ## Light a trail over the floor to a ship's terminal.
 func guide_to(d: Dictionary) -> bool:
-	const C := 36.0
+	guide = walk_path(walk_grid(), player.p, stand_spot(d))
+	guide_d = d if guide.size() > 1 else null
+	return guide_d != null
+
+const PATH_CELL := 36.0
+
+## The floor as a grid of where there is room to walk (ships are shut).
+func walk_grid() -> AStarGrid2D:
+	const C := PATH_CELL
 	var astar := AStarGrid2D.new()
 	astar.region = Rect2i(0, 0, int(W * T / C), int(H * T / C))
 	astar.cell_size = Vector2(C, C)
@@ -1256,14 +1399,15 @@ func guide_to(d: Dictionary) -> bool:
 			if blocked(Vector2(x + 0.5, y + 0.5) * C, 11.0):
 				astar.set_point_solid(Vector2i(x, y))
 	crowd_step = false
+	return astar
+
+func walk_path(astar: AStarGrid2D, from: Vector2, to: Vector2) -> PackedVector2Array:
 	var last := astar.region.size - Vector2i.ONE
-	var a := Vector2i((player.p / C).floor()).clamp(Vector2i.ZERO, last)
-	var b := Vector2i((stand_spot(d) / C).floor()).clamp(Vector2i.ZERO, last)
+	var a := Vector2i((from / PATH_CELL).floor()).clamp(Vector2i.ZERO, last)
+	var b := Vector2i((to / PATH_CELL).floor()).clamp(Vector2i.ZERO, last)
 	astar.set_point_solid(a, false)
 	astar.set_point_solid(b, false)
-	guide = astar.get_point_path(a, b, true)
-	guide_d = d if guide.size() > 1 else null
-	return guide_d != null
+	return astar.get_point_path(a, b, true)
 
 func step_guide():
 	if guide_d == null:
