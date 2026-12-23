@@ -34,7 +34,11 @@ extends Node2D
 ## Room space: world units, +x east, +y south. Tiles are 16 voxels = 24 wu;
 ## base tile (x, y) is grid cell (x / CW, y / CH).
 
+<<<<<<< HEAD
 const Adverts := preload("res://src/art/adverts.gd")
+=======
+const BaseDecor := preload("res://src/stations/base_decor.gd")
+>>>>>>> origin/claude/project-thread-x7khgv
 const Folk := preload("res://src/onfoot/folk.gd")
 const GunMods := preload("res://src/onfoot/gun_mods.gd")
 const LiftBank := preload("res://src/stations/lift_bank.gd")
@@ -107,6 +111,7 @@ var fx: Node2D
 var bg: ColorRect
 var hud
 var modal = null
+var decor_ui                    # what you have placed here and the Decorate mode (base_decor.gd)
 var layers: Array = []          # one baked floor per room
 var rooms: Array = []           # {id, key, rect: Rect2i, c, idx, statics: []}
 var room_by_id := {}
@@ -274,6 +279,10 @@ func setup(game, o := {}):
 		world.add_child(editor_holo)
 	hud = Panels.Hud.new(g, self)
 	add_child(hud)
+	decor_ui = BaseDecor.new(self)
+	add_child(decor_ui)
+	if decor_ui.tidy() > 0:
+		g.notify("Decor that lost its place here is back in your inventory", Color("#8fe07a"))
 	# arrive by the lift in the command hub
 	var core: Dictionary = first_room("core")
 	if not core.is_empty():
@@ -1565,7 +1574,7 @@ func blocked(p: Vector2, r: float) -> bool:
 		return true
 	if cargo != null and cargo.blocked(box, player.p):
 		return true
-	return false
+	return decor_ui != null and decor_ui.blocks(box)
 
 func _process(dt: float):
 	if editor_holo != null:
@@ -1775,7 +1784,7 @@ func update_near():
 func _unhandled_input(e: InputEvent):
 	if g == null or leaving or bank.busy() or modal != null or arrive >= 0.0 or launch >= 0.0 or sleep_t >= 0.0:
 		return
-	if g.controls.ui_captures(e):
+	if g.controls.ui_captures(e) or (decor_ui != null and decor_ui.active and g.controls.is_pad_event(e)):
 		return
 	if FootZoom.handle(e):
 		get_viewport().set_input_as_handled()
@@ -2179,6 +2188,8 @@ func draw_room(v):
 	draw_storage(v)
 	draw_trophies(v)
 	draw_decor(v)
+	if decor_ui != null:
+		decor_ui.draw(v)
 	# range targets
 	for tg in targets:
 		if float(tg.down) <= 0.0 and visible_at(tg.p, 30.0):

@@ -4,6 +4,8 @@ extends RefCounted
 
 const UI := preload("res://src/ui/ui.gd")
 const Style := preload("res://src/ui/ui_style.gd")
+const ShopItems := preload("res://src/stations/shop_items.gd")
+const Keepsakes := preload("res://src/stations/keepsakes.gd")
 
 var ui: UI
 var g
@@ -240,6 +242,10 @@ func system_facts(si: int) -> Array:
 	var here: int = g.db.system_of(int(g.S.current))
 	var out: Array = []
 	out.append(["Territory", place_line(si) if kn >= 1 else UNKNOWN])
+	var local := local_facts(si)
+	if local[0] != "":
+		out.append(["Sold only here", local[0] if kn >= 1 else UNKNOWN])
+	out.append(["Local food", local[1] if kn >= 1 else UNKNOWN])
 	out.append(["Held by", owner_text(si) if kn >= 1 else UNKNOWN])
 	if kn >= 1 and g.galaxy.occupied(si):
 		out.append(["Sovereign", sovereign_text(si)])
@@ -286,6 +292,23 @@ func system_facts(si: int) -> Array:
 	out.append(["Last update", update_text(si, here)])
 	return out
 
+## What you can only get here: [the special its station sells, "" if none, the
+## dishes its food places cook]. Both are named once you have been.
+func local_facts(si: int) -> Array:
+	var been: bool = si == g.db.system_of(int(g.S.current)) or g.galaxy.state().get("visited", {}).has(str(si))
+	var k := Keepsakes.of(str(g.db.systems[si].key))
+	if not been:
+		return ["Go and see: %s has one thing nobody else sells" % g.universe.station_name(si) if k != "" else "", "Go and taste"]
+	var dishes: Array = []
+	var menu: Dictionary = ShopItems.REGION_MENU[g.casting.region(si)]
+	for z in menu:
+		for d in menu[z]:
+			dishes.append(str(g.personal.FOODS[d].name))
+	var special := ""
+	if k != "":
+		special = "%s, %s CR at Habitat Works%s" % [str(g.decor.info(k).name), g.fmt(g.decor.price(k)), " (you have it)" if g.decor.total(k) > 0 else ""]
+	return [special, ", ".join(dishes)]
+
 ## What the system pays for mined ore, from what it does with bulk ore
 ## (galaxy 8.4). The usual rate, not today's: live prices are at the dock.
 func ore_text(si: int) -> String:
@@ -310,7 +333,7 @@ func trade_text(idn: Dictionary) -> String:
 ## left out of the grid under it.
 const TILED := ["Held by", "Security", "Danger to you", "Population", "Contracts", "Jumps"]
 const FACT_ICONS := {"Territory": "galaxy", "Sovereign": "factions", "Government": "factions", "Law": "alert",
-	"Economy": "exchange", "Landmark": "map", "Services": "home", "Imports, exports": "crate", "Hazards": "alert",
+	"Economy": "exchange", "Landmark": "map", "Services": "home", "Local food": "food", "Sold only here": "coin", "Imports, exports": "crate", "Hazards": "alert",
 	"Conflict": "combat", "Traffic": "fleet", "Your presence": "corp", "Colony": "industry", "Fuel": "ship",
 	"Fuel price": "coin", "Ore price": "ore", "Last update": "records"}
 

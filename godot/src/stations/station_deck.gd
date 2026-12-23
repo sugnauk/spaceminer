@@ -52,6 +52,7 @@ var plan: Dictionary = {}
 var marks
 var fronts: Array = []          # the houses' fronts: [south-west corner, width] (hall_adverts.gd)
 var trams: Array = []           # {pts, len, lo, hi (where it halts), at, dir, wait, dock, car (carriage.gd), sides}
+var house_fronts: Array = []    # {p: the foot of its front, up: storeys, wide, deep}: where banners hang (station_ads.gd)
 var bigs: Array = []            # add_big: [model, p, angle, z, order, west, east, how far north it covers]
 var riding := -1                # the tram you are on, or getting on or off
 var coming := false             # you called it and it is on its way
@@ -458,7 +459,11 @@ func _housing(b: Rect2i, n: int):
 
 ## One house: foot is its south-west corner; w, deep in tiles.
 func _house(foot: Vector2, w: int, deep: int, n: int, salt: int):
+<<<<<<< HEAD
 	fronts.append([foot, w * T])
+=======
+	house_fronts.append({"p": foot + Vector2(w * T * 0.5, 0), "up": n, "wide": w * T, "deep": deep * T})
+>>>>>>> origin/claude/project-thread-x7khgv
 	var arcade := salt % 3 == 0
 	var pipe := (salt / 3) % w                                 # one run of pipes from roof to street
 	var sign_at := (salt / 11) % maxi(1, w - 1) if n > 2 and salt % 4 == 1 else -9

@@ -1,0 +1,19 @@
+{
+ "name": "vx_keep_farwatch",
+ "voxel": 1.5,
+ "w": 52,
+ "h": 52,
+ "pad": 1,
+ "depth": 43,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    0.0,
+    6.0
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.3333
+}

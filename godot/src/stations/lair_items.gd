@@ -9,6 +9,10 @@ var lair := "kitchens"
 func house() -> String:
 	return "umbra" if lair == "liner" else super()
 
+## Station specials are a station's own.
+func keepsake() -> String:
+	return ""
+
 func stock(zone: String) -> Array:
 	match zone:
 		"armour" when lair == "liner":

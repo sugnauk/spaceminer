@@ -5,7 +5,8 @@ extends SceneTree
 ## ship:concord or base:vharr (a mothership or war base), or a site key such
 ## as city_terra or outpost_<planet>. stop: a shop's zone id (guns, cafe),
 ## "all" for every shop there, ad_FRAME_N for the Nth advert in that frame
-## (ad_news_0, ad_tag_3: art/adverts.gd), or x:y in tiles; add @0.5 to look from
+## (ad_news_0, ad_tag_3: art/adverts.gd), ad0 or ad1 for a hung keepsake banner, or
+## x:y in tiles; add @0.5 to look from
 ## further away, and ^ or v before it to stand north or south of the shop.
 
 const Items := preload("res://src/stations/shop_items.gd")
@@ -137,6 +138,9 @@ func spot(room, s: String) -> Array:
 		var t := s.split(":")
 		var c: Vector2 = Vector2(float(t[0]), float(t[1])) * room.T
 		return [room.fl if not surface() else 0, Rect2(c, Vector2.ZERO)]
+	if s.begins_with("ad") and s.substr(2).is_valid_int():      # ad0, ad1: a banner (station_ads.gd)
+		var i := int(s.substr(2))
+		return [int(room.ads.hung[i].fl), Rect2(room.ads.hung[i].p + Vector2(0, 40), Vector2.ZERO)] if i < room.ads.hung.size() else []
 	var z := Items.zone_index(s)
 	if surface():
 		for k in room.kiosks:
