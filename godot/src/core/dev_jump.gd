@@ -203,7 +203,7 @@ func _foot(in_space: bool, type: String, tier: int) -> Dictionary:
 	if in_space:
 		return g.ground.make_offer(not bool(g.ground.TYPES[type].legal), type)
 	var kinds: Array = ["city"] if _city(type) else g.ground.SURFACE_TYPES[type].kinds
-	var field: bool = type in ["settle", "convoy", "ride"]
+	var field: bool = type in ["settle", "convoy", "ride", "assault", "fallen"]
 	if field:
 		kinds = ["camp", "crash", "ore", "cave", "bunker"]
 	var systems := {}

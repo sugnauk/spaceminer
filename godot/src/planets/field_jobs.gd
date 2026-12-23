@@ -9,6 +9,10 @@ extends "res://src/planets/street_jobs.gd"
 ##   "convoy"   convoy.gd        stop three crawlers in a gorge and take, free
 ##                               or burn what they carry
 ##   "ride"     convoy.gd        the same road from the other side: ride with them
+##   "assault"  base_assault.gd  get into a walled base your own way, shut down
+##                               two of its three posts, take its commander
+##   "fallen"   crashed_ship.gd  a capital ship in two halves, and two crews
+##                               who were there first
 ##
 ## The ground is laid out by field_gen.gd: ground_for() swaps the wild site's
 ## kind while the contract is on, so no site a save knows ever changes.
@@ -20,18 +24,23 @@ extends "res://src/planets/street_jobs.gd"
 ##   * marchers (attacker): enemies with a goal of their own, who find their
 ##     way round the walls (way);
 ##   * work you hold on to (toil): stand still by it and it gets done;
+##   * jobs the Burro mech can do as well (heavy): it takes seconds where your
+##     hands take most of a minute, and what one began the other finishes. The
+##     client leaves a mech where you land if you brought none (LENDS);
 ##   * leaving in the middle (left) loses the contract.
 ## Nothing here locks your guns or calls the police: that is the city's.
 
 const Gen := preload("res://src/planets/surface_gen.gd")
-const FIELD := {"settle": "res://src/planets/settlement.gd", "convoy": "res://src/planets/convoy.gd", "ride": "res://src/planets/convoy.gd"}
-const GROUND := {"settle": "settlement", "convoy": "gorge", "ride": "gorge"}
+const FIELD := {"settle": "res://src/planets/settlement.gd", "convoy": "res://src/planets/convoy.gd", "ride": "res://src/planets/convoy.gd",
+	"assault": "res://src/planets/base_assault.gd", "fallen": "res://src/planets/crashed_ship.gd"}
+const GROUND := {"settle": "settlement", "convoy": "gorge", "ride": "gorge", "assault": "fortress", "fallen": "fallen"}
+const LENDS := ["assault", "fallen"]
 const REACH_MAX := 330.0         # they don't notice a turret further off than this
 const PICK_T := 0.35             # s between looks round for something to shoot
 const WAY_T := 0.3
 
 var things: Array = []           # see thing()
-var toil := {}                   # {id, at, t, need, r, do, text, kind}
+var toil := {}                   # {id, at, t, need, r, do, text, kind, of}
 
 static func wants(scene) -> bool:
 	return FIELD.has(str(scene.contract.get("type", "")))
@@ -177,8 +186,9 @@ func way(e: Dictionary, to: Vector2, sp: float, dt: float) -> bool:
 	return true
 
 ## Something put down (or gone) on the open ground: in the way of feet, and in
-## the way finding, where a long way round is better than through it.
-func block(r: Rect2, on: bool):
+## the way finding, where a long way round is better than through it. How
+## long is `cost`: 16 for a barricade, much more for what nobody climbs.
+func block(r: Rect2, on: bool, cost := 16.0):
 	if on:
 		s.covers.append(r)
 	else:
@@ -187,7 +197,7 @@ func block(r: Rect2, on: bool):
 		for x in range(floori(r.position.x / T), floori(r.end.x / T) + 1):
 			var i: int = y * nav.W + x
 			if nav.star.has_point(i):
-				nav.star.set_point_weight_scale(i, 16.0 if on else 1.0)
+				nav.star.set_point_weight_scale(i, cost if on else 1.0)
 			if on:
 				nav.shut[i] |= 4
 				if not nav.things.has(i):
@@ -217,6 +227,37 @@ func hold(id: String, at: Vector2, need: float, text_: String, do: Callable, r :
 	s.work = {"kind": "cut", "at": at, "u": 0.0, "half": 6.0, "ref": null} if kind == "cut" else {"kind": "salvage", "ref": {"p": at, "t": 0.0, "done": false}, "at": at}
 	g.audio.play("clamp", Vector2.ZERO, -8.0)
 
+## Heavy work, for your hands or the mech's arms: `hand` and `mech` are the
+## seconds it takes each, and it stays as far along as you left it (k, 0 to 1).
+## arm: "drill" or "clamp". The job offers what is left in heavies().
+func heavy(id: String, p: Vector2, hand: float, mech: float, text_: String, arm: String, do: Callable, more := {}) -> Dictionary:
+	var w := {"id": id, "p": p, "hand": hand, "need": mech, "k": 0.0, "text": text_, "arm": arm, "do": do, "done": false, "r": 58.0}
+	w.merge(more, true)
+	return w
+
+func mech_work() -> Array:
+	return [] if over or not job.has_method("heavies") else (job.heavies() as Array).filter(func(w): return not bool(w.done))
+
+func work_on(w: Dictionary, share: float):
+	if bool(w.done):
+		return
+	w.k = minf(1.0, float(w.k) + share)
+	if float(w.k) >= 1.0:
+		w.done = true
+		(w.do as Callable).call()
+
+## The same by hand: near()'s row for it, and starting on it.
+func by_hand() -> Dictionary:
+	for w in mech_work():
+		if me().distance_to(w.p) < float(w.r):
+			return {"do": "heavy", "at": w.p, "ref": w, "text": "%s %s by hand  (%d s; the mech is quicker)" % [key(), str(w.text), ceili(float(w.hand) * (1.0 - float(w.k)))]}
+	return {}
+
+func take_on(w: Dictionary):
+	hold(str(w.id), w.p, float(w.hand), str(w.text), func(): work_on(w, 1.0), float(w.r))
+	toil.t = float(w.k) * float(w.hand)
+	toil.of = w
+
 func toiling(dt: float) -> bool:
 	if toil.is_empty():
 		return false
@@ -226,6 +267,8 @@ func toiling(dt: float) -> bool:
 		return true
 	toil.t = float(toil.t) + dt
 	var u := float(toil.t) / float(toil.need)
+	if toil.has("of"):
+		toil.of.k = minf(u, 0.999)
 	if str(toil.kind) == "cut":
 		s.work.u = u
 	else:
@@ -279,6 +322,15 @@ func hud() -> Array:
 
 func lift() -> float:
 	return job.lift()
+
+func guard(e: Dictionary, mine: bool) -> float:
+	return job.guard(e, mine) if not over and job.has_method("guard") else 1.0
+
+func sight() -> float:
+	return job.sight() if job.has_method("sight") else 1.0
+
+func rise(p: Vector2) -> float:
+	return job.rise(p) if job != null and job.has_method("rise") else 0.0
 
 func lean() -> Vector2:
 	return Vector2.ZERO if over else job.lean()

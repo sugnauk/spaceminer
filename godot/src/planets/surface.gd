@@ -644,6 +644,14 @@ func _city_look() -> Dictionary:
 ## gloom with lanterns at the mouth, a crash under a smoky red sky with the
 ## wreck still burning. Airless worlds keep their black sky.
 const MISSION_LOOKS := {
+	# a base on a plateau at dusk: the sun behind the cliff, their lamps already lit
+	"fortress": {"sun_dir": Vector3(-0.78, 0.3, 0.55), "sun_col": Color(1.0, 0.66, 0.44), "sun_power": 0.72, "amb_col": Color(0.17, 0.17, 0.25),
+		"fill_col": Color(0.3, 0.28, 0.38), "rim_col": Color(1.0, 0.6, 0.36), "zenith": Color(0.15, 0.18, 0.38), "haze": Color(0.88, 0.52, 0.4),
+		"ranges": Color(0.3, 0.23, 0.32), "fog": Color(0.82, 0.52, 0.42, 0.45), "lamp": Color(1.0, 0.76, 0.46), "lamp_k": 1.1, "lamp_r": 170.0},
+	# where a warship came down: a pale sun through its smoke
+	"fallen": {"sun_dir": Vector3(-0.62, 0.36, 0.7), "sun_col": Color(1.0, 0.82, 0.62), "sun_power": 0.8, "amb_col": Color(0.19, 0.19, 0.24),
+		"fill_col": Color(0.32, 0.31, 0.36), "rim_col": Color(1.0, 0.72, 0.46), "zenith": Color(0.3, 0.33, 0.42), "haze": Color(0.8, 0.66, 0.54),
+		"ranges": Color(0.4, 0.35, 0.35), "fog": Color(0.72, 0.6, 0.52, 0.6), "lamp": Color(1.0, 0.66, 0.36), "lamp_k": 0.9, "lamp_r": 150.0},
 	# a village as the lamps come on: a low red sun, blue in the shadows
 	"settlement": {"sun_dir": Vector3(-0.8, 0.26, 0.54), "sun_col": Color(1.0, 0.7, 0.48), "sun_power": 0.7, "amb_col": Color(0.17, 0.16, 0.24),
 		"fill_col": Color(0.3, 0.27, 0.36), "rim_col": Color(1.0, 0.62, 0.38), "zenith": Color(0.18, 0.18, 0.38), "haze": Color(0.92, 0.58, 0.42),
@@ -695,6 +703,9 @@ func mission_look(lk: Dictionary):
 		var c: Vector2 = map.wreck.p
 		for off in [Vector2(-70, -10), Vector2(50, 20), Vector2(110, -30), Vector2(-20, 45)]:
 			fires.append(c + off.rotated(float(map.wreck.a)))
+	elif kind == "fallen":
+		var gp: Vector2 = map.fallen.gap
+		fires.append_array([gp + Vector2(-60, -90), gp + Vector2(20, 120), Vector2(map.fallen.front.position.x + 40.0, gp.y + 150.0), Vector2(map.fallen.back.end.x + 60.0, gp.y - 40.0)])
 	elif kind == "camp" and map.has("camp"):
 		fires.append(Vector2(map.camp.get_center()) * T)
 	lk.fires = fires
@@ -782,12 +793,13 @@ func _spawn_mech():
 			mech.board()
 			mech.start_arm(o)
 		return
-	if g.get("sites") == null or not g.sites.kit.deploys() or bool(g.sites.kit.rv().wrecked):
-		return
-	if g.get("landing") != null and g.landing.shuttle():
+	var own: bool = g.get("sites") != null and g.sites.kit.deploys() and not bool(g.sites.kit.rv().wrecked) \
+		and not (g.get("landing") != null and g.landing.shuttle())
+	if not own and not FieldJobs.LENDS.has(str(contract.get("type", ""))):
 		return
 	var at: Vector2 = _free_spot(ramp_p + Vector2(64.0, 6.0))
 	mech = Mech.new(self, at, -PI * 0.5)
+	mech.lent = not own              # the client left one for the job
 
 func driving() -> bool:
 	return mech != null and mech.driving
@@ -1261,7 +1273,7 @@ func elev(p: Vector2) -> float:
 	return Gen.elev(map, p)
 
 func ground_lift(p: Vector2) -> float:
-	return Gen.lift_at(map, p) if giant == null else Gen.lift_at(map, p) + giant.rise(p)
+	return Gen.lift_at(map, p) + (giant.rise(p) if giant != null else (street.rise(p) if street != null else 0.0))
 
 ## The site's own ground, whatever a giant beast has made of it.
 func site_lift(p: Vector2) -> float:
@@ -1602,7 +1614,10 @@ const OPEN_SEE := 620.0           # v0.55: in the open they spot you as far as a
 
 func see_r() -> float:
 	# v0.84: storms close it right in; on a night job, the dark (night_ops.gd)
-	return OPEN_SEE * see_mult() * NightOps.sight(self)
+	return OPEN_SEE * see_mult() * NightOps.sight(self) * (street.sight() if street != null else 1.0)
+
+func hurt_enemy(e: Dictionary, dmg: float, from: Vector2, blast := false, mine := true):
+	super(e, dmg * (street.guard(e, mine) if street != null else 1.0), from, blast, mine)
 
 ## The flare key on a night job (night_ops.gd).
 func flare() -> bool:
@@ -1737,7 +1752,7 @@ func finish_cut(s: Dictionary) -> String:
 	for q in salvage_pts:
 		if not q.done:
 			left += 1
-	if left == 0:
+	if left == 0 and street == null:
 		g.sites.mark_stripped(str(site.key))
 	return got
 
@@ -2131,7 +2146,7 @@ func leave():
 		g.roles.set_injury(g.personal.max_hp() - float(player.hp))
 	if g.sites.pack_units() > 0:
 		g.sites.stow()
-	if mech != null or g.sites.kit.hopper_units() > 0 or bool(g.sites.kit.rv().wrecked):
+	if mech != null and not mech.lent or g.sites.kit.hopper_units() > 0 or bool(g.sites.kit.rv().wrecked):
 		var rn: String = g.sites.kit.recover()
 		if rn != "":
 			g.notify(rn, Color("#a7e2d6"))

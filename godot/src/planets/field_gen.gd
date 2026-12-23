@@ -24,6 +24,7 @@ extends RefCounted
 const Gen := preload("res://src/planets/surface_gen.gd")
 const T := 24.0
 const KINDS := ["settlement", "gorge"]
+const Big := preload("res://src/planets/big_gen.gd")      # "fortress", "fallen"
 const SEG := 48.0                # length of a wall piece
 const GATE := 58.0               # half the width of a gate
 const BREACH := 66.0
@@ -40,6 +41,9 @@ static func plan(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 	m.seed_ = int(site.get("seed", 1))
 	m.nat_pre = PackedByteArray()
 	m.nat_pre.resize(Gen.W * Gen.H)
+	if str(m.kind) in Big.KINDS:
+		Big.plan(m, site, rng)
+		return
 	var cx := Gen.W / 2
 	if str(m.kind) == "settlement":
 		var c := Vector2(cx - 5 + rng.randi_range(-2, 2), 40.0) * T
@@ -69,6 +73,9 @@ static func _plan_gorge(m: Dictionary, site: Dictionary, _rng: RandomNumberGener
 # ---------------------------------------------------------------- terraces
 
 static func levels(m: Dictionary, _rng: RandomNumberGenerator):
+	if str(m.kind) in Big.KINDS:
+		Big.levels(m)
+		return
 	var nz := _noise(m, 0.03)
 	var rows: Array = []
 	for k in range(Gen.MAX_LV):
@@ -131,7 +138,9 @@ static func pinch_at(m: Dictionary, x: int) -> float:
 # ---------------------------------------------------------------- what is on it
 
 static func content(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
-	if str(m.kind) == "settlement":
+	if str(m.kind) in Big.KINDS:
+		Big.content(m, site, rng)
+	elif str(m.kind) == "settlement":
 		_town(m, site, rng)
 	else:
 		_gorge(m, site, rng)
