@@ -7,7 +7,7 @@ and on the end of the chain is an iron-bound coffin.
     torso_0..1    ribs shut round the light; 1: standing open
     hips, head, pad, arm, fore, fist, thigh, shin, foot, gun
     tail, tail_end, hood      lengths of his rags
-    coffin, coffin_open, lid
+    coffin, coffin_open, lid, link
     rack, rack_x  coffins stacked to the roof; the great bell; candles_0..1
     post, soul, gate, slab
 
@@ -226,6 +226,17 @@ def coffin(open_=False):
     return m
 
 
+def link():
+    """One link of his chain, along x."""
+    m = Model(8, 5, 5)
+    X, Y, Z = m._grid()
+    r = np.hypot(np.clip(np.abs(X) - 1.4, 0, 9), Y)
+    m.fill((r < 1.7) & (r > 0.7) & (np.abs(Z - 2) < 0.6), I)
+    m.fill((np.abs(Y) < 0.5) & (np.abs(X) > 2.2) & (np.abs(X) < 3.2) & (np.abs(Z - 2) < 1.4), "iv_steel")
+    m.soft = False
+    return m
+
+
 def lid():
     m = Model(30, 15, 4)
     X, Y, Z = m._grid()
@@ -369,7 +380,7 @@ def gate():
 
 
 PARTS = {"hips": hips, "head": head, "pad": pad, "arm": arm, "fore": fore, "fist": fist, "thigh": thigh, "shin": shin, "foot": foot, "gun": gun,
-         "tail": tail, "tail_end": lambda: tail(True), "coffin": coffin, "coffin_open": lambda: coffin(True), "lid": lid, "rack": rack, "rack_x": rack_x,
+         "tail": tail, "tail_end": lambda: tail(True), "coffin": coffin, "coffin_open": lambda: coffin(True), "lid": lid, "link": link, "rack": rack, "rack_x": rack_x,
          "bell": bell, "candles_0": lambda: candles(False), "candles_1": lambda: candles(True), "soul": soul, "slab": slab, "gate": gate,
          "torso_0": lambda: torso(0), "torso_1": lambda: torso(1)}
 

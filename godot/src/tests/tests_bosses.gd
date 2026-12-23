@@ -159,7 +159,7 @@ func test_boss_sites():
 			room.duel.begin("fight")
 			room.duel.phase = 2
 			e.hp = 1.0
-			room.duel.open_up("stuck")
+			room.duel.open_up(str(room.duel.b.CRACKED))
 		else:
 			ok(shots > 0, "%s: shoots back" % d.name)
 		m.spoils = ["suit:torso:%s" % d.set, "gun:%s:3" % d.gun]

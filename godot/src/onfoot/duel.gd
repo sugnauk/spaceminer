@@ -30,7 +30,7 @@ extends RefCounted
 ##   do       [[s, name]]: told to the moveset's event()
 ##   cue      the sound that says which one is coming
 ##
-## A moveset has: POSES, MOVES, SEQS, OPENS, SAY, setup(), reset(), event(),
+## A moveset has: HP, HARD, POSES, MOVES, SEQS, OPENS, SAY, setup(), reset(), event(),
 ## tick() (true: it runs this move itself), pose(), step(), draw(), draw_fx(),
 ## turned(phase), over(), gate (the model that shuts you in), col (its voice)
 ## and, if it likes, away() (nowhere to be hit) and light() (the lamps in its
@@ -144,6 +144,7 @@ func setup():
 	var r: Rect2i = s.rooms[s.goal_room]
 	box = Rect2(Vector2(r.position) * s.T, Vector2(r.size) * s.T)
 	at = b.setup()
+	_make_safe(r)
 	e.p = at
 	e.duel = true
 	e.r = b.WIDE
@@ -156,9 +157,22 @@ func setup():
 		var sq := Rect2(Vector2(q) * s.T, Vector2(s.T, s.T))
 		gates.append({"p": sq.get_center(), "r": sq, "a": PI * 0.5 if side else 0.0})
 
+## A dead station's holes and sentry guns stay out of the arena.
+func _make_safe(r: Rect2i):
+	if s.power.is_empty():
+		return
+	for k in ["vac", "vent"]:
+		for q in (s.power[k] as Dictionary).keys():
+			if r.has_point(Vector2i(q)):
+				s.power[k].erase(q)
+	for x in s.power.turrets.duplicate():
+		if box.has_point(x.p):
+			s.power.turrets.erase(x)
+			s.enemies.erase(x)
+
 ## What a blow of `dmg` is worth here: harder contracts hit harder.
 func bite(dmg: float) -> float:
-	return dmg * (0.7 + 0.1 * float(s.tier_n()))
+	return dmg * float(b.HARD) * (0.7 + 0.1 * float(s.tier_n()))
 
 # ------------------------------------------------------------------- phases
 

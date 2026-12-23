@@ -12,6 +12,7 @@ const Limbs := preload("res://src/art/limbs.gd")
 const VOX := 1.5
 
 const HP := 5200.0
+const HARD := 1.0
 const WIDE := 17.0               # how near you can stand, how big a target he is
 const BODY := 14.0               # what he needs to get past a pillar
 const REACH := 62.0

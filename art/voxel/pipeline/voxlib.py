@@ -442,7 +442,7 @@ BOOKS = {
         ("iv_blood", "#ff2f45", 1.0, 0),
         ("iv_cloth", "#2b2338", 0, 0),
         ("iv_steel", "#939ba8", 0, 0.55),
-        ("dx_white", "#d3dbe4", 0, 0.18),      # Dax
+        ("dx_white", "#b4bfcc", 0, 0.18),      # Dax
         ("dx_grey", "#828e9d", 0, 0.30),
         ("dx_dark", "#262e3a", 0, 0.25),
         ("dx_black", "#12161e", 0, 0.30),

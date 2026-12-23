@@ -1503,6 +1503,205 @@ def tin_sfx():
     write_wav("tin_step", norm(x, 0.6))
 
 
+def boss_sfx():
+    """Three more bosses to learn (godot/src/onfoot/duels/ivy.gd, dax.gd,
+    keeper.gd). Ivy is steel on stone, a breath, a laugh and wet earth; Dax is
+    all charge and pitch; the Gravekeeper is chain, wood and a great bell.
+    Own random stream."""
+    r = np.random.default_rng(6166)
+
+    def nz(n):
+        return r.uniform(-1, 1, n)
+
+    def ring(f, d, dec, parts=((1.0, 1.0), (2.76, 0.6), (5.4, 0.35), (8.93, 0.2))):
+        n = int(SR * d)
+        return sum(sine(f * k, d)[:n] * env(n, 0.0005, dec / (0.6 + 0.4 * k)) * a for k, a in parts)
+
+    def hump(n, at, w):
+        return np.exp(-((np.linspace(0, 1, n) - at) / w) ** 2)
+
+    def put(x, y, at):
+        i = int(SR * at)
+        m = min(len(x) - i, len(y))
+        x[i:i + m] += y[:m]
+
+    def voice(f, d, bright=1.0):
+        """A throat: a buzz through three mouths."""
+        n = int(SR * d)
+        f = np.asarray(f)[:n] * (1 + 0.012 * sine(5.6, d)[:n])
+        b = saw(f, d)[:n]
+        return band(b, 420, 900) + band(b, 1100, 1700) * 0.7 * bright + band(b, 2500, 3400) * 0.35 * bright + band(nz(n), 900, 4000) * 0.10
+
+    # ---- Ivy
+    n = int(SR * 0.42)
+    x = band(nz(n), 1800, 6800) * hump(n, 0.55, 0.3) * (0.7 + 0.3 * square(74.0, 0.42, 0.5)[:n]) + ring(1240, 0.42, 0.25)[:n] * np.linspace(0, 0.5, n)
+    write_wav("ivy_rasp", norm(x, 0.55))
+    n = int(SR * 0.6)
+    write_wav("ivy_breath", norm(band(nz(n), 700, 3800) * hump(n, 0.62, 0.32) + band(nz(n), 260, 700) * hump(n, 0.7, 0.2) * 0.6, 0.5))
+    n = int(SR * 1.0)
+    x = np.zeros(n)
+    for i, at in enumerate((0.0, 0.17, 0.33, 0.50, 0.68)):
+        m = int(SR * 0.15)
+        put(x, voice(np.linspace(430 - 34 * i, 340 - 34 * i, m), 0.15) * env(m, 0.012, 0.07, r=0.03) * (1 - 0.1 * i), at)
+    put(x, x.copy() * 0.35, 0.13)
+    write_wav("ivy_laugh", norm(x, 0.6))
+    n = int(SR * 0.45)
+    x = band(nz(n), 350, 2600) * hump(n, 0.3, 0.22) * (0.5 + 1.2 * np.abs(lp_fast(nz(n), 90, 1)) * 6) + ring(860, 0.45, 0.08)[:n] * 0.25
+    write_wav("ivy_shovel", norm(x, 0.6))
+    n = int(SR * 0.95)
+    fr = np.linspace(70, 210, n)
+    x = lp_fast(saw(fr, 0.95)[:n], 1300) * (0.6 + 0.4 * sine(np.linspace(6, 26, n), 0.95)[:n]) + sine(fr * 6, 0.95)[:n] * np.linspace(0, 0.3, n)
+    write_wav("ivy_hum", norm(x * np.linspace(0.2, 1, n) * env(n, 0.05, 3.0, r=0.05), 0.55))
+    n = int(SR * 0.24)
+    write_wav("ivy_swish", norm(band(nz(n), 900, 5200) * hump(n, 0.4, 0.18), 0.55))
+    n = int(SR * 0.7)
+    x = lp_fast(nz(n), 700) * env(n, 0.001, 0.10) * 1.6 + sine(np.linspace(96, 38, n), 0.7)[:n] * env(n, 0.001, 0.13) * 1.2 + band(nz(n), 900, 4200) * env(n, 0.04, 0.16) * 0.35
+    write_wav("ivy_dig", norm(np.tanh(x * 1.2), 0.85))
+    n = int(SR * 0.6)
+    x = lp_fast(nz(n), 900) * env(n, 0.001, 0.05) * 1.5 + lp_fast(saw(np.linspace(260, 120, n), 0.6)[:n], 1500) * env(n, 0.01, 0.25) * 0.7 + highpass(nz(n), 3000) * env(n, 0.002, 0.08) * 0.4
+    write_wav("ivy_latch", norm(x, 0.75))
+    n = int(SR * 0.35)
+    write_wav("ivy_snap", norm(highpass(nz(n), 1500) * env(n, 0.0005, 0.03) + ring(620, 0.35, 0.1)[:n] * 0.4, 0.6))
+    n = int(SR * 1.2)
+    f = np.concatenate([np.linspace(420, 980, n // 4), np.linspace(980, 520, n - n // 4)])
+    x = np.tanh((voice(f, 1.2, 1.4) + voice(f * 1.018, 1.2, 1.2)) * 3.0) + band(nz(n), 1500, 6000) * 0.4
+    write_wav("ivy_scream", norm(x * env(n, 0.03, 0.8, r=0.45), 0.75))
+    n = int(SR * 1.0)
+    x = highpass(nz(n), 2600) * env(n, 0.001, 0.08) + ring(1900, 1.0, 0.16)[:n] * 0.3
+    for i in range(9):
+        m = int(SR * 0.09)
+        put(x, sine(np.linspace(300 + 60 * (i % 4), 620 + 80 * (i % 3), m), 0.09) * env(m, 0.004, 0.03) * 0.5, 0.1 + 0.08 * i + 0.02 * (i % 3))
+    write_wav("ivy_spill", norm(x + lp_fast(nz(n), 800) * env(n, 0.03, 0.3) * 0.8, 0.75))
+    n = int(SR * 0.5)
+    x = np.zeros(n)
+    for at in (0.0, 0.13, 0.26):
+        m = int(SR * 0.2)
+        put(x, lp_fast(nz(m), 900) * env(m, 0.0005, 0.018) + sine(np.linspace(190, 120, m), 0.2)[:m] * env(m, 0.0005, 0.05), at)
+    write_wav("ivy_knock", norm(x, 0.7))
+
+    # ---- Dax
+    def whine(f0, f1, d, curve=1.6):
+        n = int(SR * d)
+        f = f0 * (f1 / f0) ** (np.linspace(0, 1, n) ** curve)
+        return (sine(f, d)[:n] * 0.6 + sine(f * 1.503, d)[:n] * 0.3 + lp_fast(saw(f * 0.5, d)[:n], 2600) * 0.35)
+
+    n = int(SR * 0.42)
+    write_wav("dax_edge", norm(whine(520, 1500, 0.42) * hump(n, 0.7, 0.4) + highpass(nz(n), 5000) * np.linspace(0, 0.4, n), 0.45))
+    n = int(SR * 0.74)
+    x = whine(180, 2400, 0.74, 1.2) * np.linspace(0.15, 1.0, n) * (0.75 + 0.25 * square(np.linspace(12, 46, n), 0.74)[:n])
+    write_wav("dax_charge", norm(x * env(n, 0.01, 9.0, r=0.015), 0.55))
+    n = int(SR * 0.44)
+    x = np.zeros(n)
+    for at in (0.0, 0.14, 0.28):
+        m = int(SR * 0.07)
+        put(x, sine(1480, 0.07)[:m] * env(m, 0.002, 0.04, r=0.01) + sine(2220, 0.07)[:m] * env(m, 0.002, 0.03) * 0.5, at)
+    write_wav("dax_snap", norm(x, 0.5))
+    n = int(SR * 1.3)
+    x = lp_fast(saw(np.linspace(55, 220, n), 1.3)[:n], 1200) * 0.8 + whine(90, 700, 1.3, 2.2) * 0.8 + band(nz(n), 1200, 5000) * np.linspace(0, 0.4, n) ** 2
+    write_wav("dax_hold", norm(x * np.linspace(0.2, 1, n) * env(n, 0.05, 9.0, r=0.03), 0.65))
+    n = int(SR * 0.58)
+    x = band(nz(n), 500, 5200) * np.linspace(0.1, 1.0, n) ** 1.6 + whine(120, 420, 0.58) * 0.4
+    write_wav("dax_jet", norm(x * env(n, 0.02, 9.0, r=0.04), 0.6))
+    n = int(SR * 0.6)
+    x = highpass(nz(n), 1200) * env(n, 0.0005, 0.05) + lp_fast(nz(n), 700) * env(n, 0.001, 0.2) * 1.1 + sine(np.linspace(240, 60, n), 0.6)[:n] * env(n, 0.001, 0.12) * 0.6
+    write_wav("dax_dash", norm(np.tanh(x), 0.8))
+    n = int(SR * 0.9)
+    x = highpass(nz(n), 900) * env(n, 0.0003, 0.035) * 1.6 + sine(3200 * np.exp(-np.linspace(0, 7, n)) + 60, 0.9)[:n] * env(n, 0.0005, 0.22) + sine(np.linspace(120, 36, n), 0.9)[:n] * env(n, 0.001, 0.16) * 1.3
+    x += band(nz(n), 2500, 8000) * env(n, 0.03, 0.25) * 0.25
+    write_wav("dax_rail", norm(np.tanh(x * 1.5), 0.95))
+    n = int(SR * 0.22)
+    write_wav("dax_swish", norm(band(nz(n), 1300, 6500) * hump(n, 0.4, 0.18) + sine(np.linspace(1500, 700, n), 0.22)[:n] * hump(n, 0.4, 0.2) * 0.5, 0.55))
+    n = int(SR * 0.16)
+    write_wav("dax_beep", norm(sine(1180, 0.16)[:n] * env(n, 0.002, 0.05) + ring(700, 0.16, 0.03)[:n] * 0.4, 0.45))
+    n = int(SR * 0.8)
+    x = highpass(nz(n), 1000) * env(n, 0.0005, 0.06) * 1.4 + lp_fast(nz(n), 500) * env(n, 0.001, 0.2) * 1.6 + sine(np.linspace(150, 40, n), 0.8)[:n] * env(n, 0.001, 0.2) * 1.3
+    write_wav("dax_blow", norm(np.tanh(x * 1.5), 0.92))
+    n = int(SR * 2.0)
+    x = np.tanh((saw(118.0, 2.0)[:n] + saw(59.4, 2.0)[:n] + square(237.0, 2.0, 0.3)[:n] * 0.5) * 1.6) * (0.6 + 0.4 * np.clip(lp_fast(nz(n), 50, 1) * 9, -1, 1)) + highpass(nz(n), 3500) * 0.4
+    write_wav("dax_arc", norm(lp_fast(x, 5200) * env(n, 0.04, 9.0, r=0.3), 0.7))
+    n = int(SR * 1.1)
+    x = highpass(nz(n), 2100) * env(n, 0.004, 0.4, r=0.4) * 0.8 + whine(1700, 130, 1.1, 0.5) * env(n, 0.01, 0.5, r=0.3) * 0.6
+    write_wav("dax_vent", norm(x, 0.65))
+    n = int(SR * 1.1)
+    x = np.zeros(n)
+    for i in range(14):
+        m = int(SR * 0.12)
+        put(x, highpass(nz(m), 1500) * env(m, 0.0004, 0.015) * (0.4 + r.random()), r.random() * 0.8)
+    x += sine(np.linspace(260, 40, n), 1.1)[:n] * env(n, 0.001, 0.3) + lp_fast(nz(n), 400) * env(n, 0.001, 0.15) * 1.6
+    write_wav("dax_fuse", norm(np.tanh(x * 1.4), 0.9))
+    n = int(SR * 1.7)
+    x = whine(900, 40, 1.7, 0.6) * env(n, 0.002, 1.0, r=0.6) + lp_fast(saw(np.linspace(120, 28, n), 1.7)[:n], 700) * env(n, 0.002, 0.9, r=0.6)
+    put(x, ring(95, 0.8, 0.3) * 1.4, 0.0)
+    write_wav("dax_down", norm(x, 0.8))
+    n = int(SR * 0.18)
+    write_wav("dax_step", norm(ring(1500, 0.18, 0.02)[:n] * 0.4 + lp_fast(nz(n), 1400) * env(n, 0.0005, 0.02) + sine(np.linspace(120, 70, n), 0.18)[:n] * env(n, 0.001, 0.03), 0.45))
+
+    # ---- the Gravekeeper
+    def links(d, many, up=False):
+        n = int(SR * d)
+        x = np.zeros(n)
+        for i in range(many):
+            m = int(SR * 0.14)
+            u = i / many
+            put(x, (ring(r.uniform(900, 2300), 0.14, 0.03)[:m] * 0.7 + highpass(nz(m), 2000) * env(m, 0.0004, 0.008)) * r.uniform(0.4, 1.0) * ((0.3 + u) if up else (1.2 - 0.6 * u)), u * d * 0.92 + r.uniform(0, 0.02))
+        return x
+
+    n = int(SR * 0.6)
+    x = links(0.6, 14, True) + band(nz(n), 160, 900) * np.linspace(0.2, 1.0, n) * 0.8
+    write_wav("keep_chain", norm(x, 0.6))
+    n = int(SR * 0.55)
+    x = links(0.55, 9) * 0.8 + band(saw(np.linspace(60, 130, n) * (1 + 0.4 * lp_fast(nz(n), 40, 2)), 0.55)[:n], 250, 1800) * hump(n, 0.6, 0.4) * 1.3
+    write_wav("keep_creak", norm(x, 0.6))
+    n = int(SR * 1.35)
+    f = np.linspace(58, 104, n)
+    x = lp_fast(np.tanh(saw(f, 1.35)[:n] + saw(f * 1.01, 1.35)[:n] + saw(f * 1.5, 1.35)[:n] * 0.5), 760) + band(nz(n), 300, 1200) * 0.25 + links(1.35, 12, True) * 0.4
+    write_wav("keep_groan", norm(x * np.linspace(0.25, 1, n) * env(n, 0.08, 9.0, r=0.06), 0.8))
+    n = int(SR * 0.4)
+    x = lp_fast(saw(np.linspace(130, 78, n), 0.4)[:n], 900) * hump(n, 0.4, 0.3) + band(nz(n), 300, 1500) * hump(n, 0.4, 0.3) * 0.5
+    write_wav("keep_grunt", norm(x, 0.65))
+    n = int(SR * 0.5)
+    x = np.zeros(n)
+    for at, f in ((0.0, 1100), (0.16, 760)):
+        m = int(SR * 0.3)
+        put(x, highpass(nz(m), 1600) * env(m, 0.0004, 0.014) + ring(f, 0.3, 0.05)[:m] * 0.5, at)
+    write_wav("keep_lever", norm(x, 0.65))
+    n = int(SR * 1.0)
+    x = band(nz(n), 180, 1500) * (0.55 + 0.45 * square(np.linspace(9, 30, n), 1.0)[:n]) * np.linspace(0.3, 1.0, n) + links(1.0, 18, True) * 0.5
+    write_wav("keep_rumble", norm(x * env(n, 0.03, 9.0, r=0.1), 0.7))
+    n = int(SR * 3.2)
+    x = sum(sine(f, 3.2)[:n] * env(n, 0.001, dd, r=0.6) * a for f, dd, a in ((98, 1.8, 0.8), (196.6, 1.4, 1.0), (233, 1.1, 0.7), (294, 0.9, 0.6), (392.8, 0.7, 0.6), (524, 0.4, 0.4), (790, 0.22, 0.35), (1180, 0.12, 0.3)))
+    x += lp_fast(nz(n), 1500) * env(n, 0.0005, 0.03) * 1.2
+    write_wav("keep_bell", norm(x, 0.9))
+    n = int(SR * 1.3)
+    f = np.concatenate([np.linspace(240, 330, n // 2), np.linspace(330, 210, n - n // 2)])
+    x = band(nz(n), 500, 2400) * 0.6 + voice(f, 1.3, 0.5) * 0.7 + voice(f * 1.26, 1.3, 0.5) * 0.4
+    write_wav("keep_sigh", norm(lp_fast(x, 2600) * hump(n, 0.45, 0.35), 0.6))
+    n = int(SR * 1.0)
+    f = np.linspace(520, 340, n)
+    write_wav("keep_soul", norm((voice(f, 1.0, 0.6) + band(nz(n), 900, 3000) * 0.4) * hump(n, 0.3, 0.3), 0.5))
+    n = int(SR * 0.4)
+    write_wav("keep_swing", norm(band(nz(n), 180, 1400) * hump(n, 0.42, 0.2) + links(0.4, 7) * 0.25, 0.7))
+    n = int(SR * 1.1)
+    x = sine(np.linspace(82, 28, n), 1.1)[:n] * env(n, 0.001, 0.24) * 1.6 + lp_fast(nz(n), 900) * env(n, 0.0006, 0.07) * 1.8
+    for i in range(7):
+        m = int(SR * 0.1)
+        put(x, band(nz(m), 400, 2600) * env(m, 0.0005, 0.02) * r.uniform(0.3, 0.9), 0.02 + 0.05 * i + r.uniform(0, 0.03))
+    write_wav("keep_slam", norm(np.tanh((x + links(1.1, 10) * 0.35) * 1.3), 0.95))
+    n = int(SR * 0.9)
+    x = highpass(nz(n), 700) * env(n, 0.0004, 0.05) * 1.5 + sine(np.linspace(170, 45, n), 0.9)[:n] * env(n, 0.001, 0.13) * 1.4 + lp_fast(nz(n), 700) * env(n, 0.01, 0.3) * 0.7
+    write_wav("keep_shot", norm(np.tanh(x * 1.5), 0.9))
+    n = int(SR * 1.2)
+    x = np.zeros(n)
+    for at, a in ((0.0, 1.0), (0.3, 0.8), (0.52, 0.6)):
+        m = int(SR * 0.3)
+        put(x, (lp_fast(saw(np.linspace(150, 90, m), 0.3)[:m], 1100) + band(nz(m), 400, 2200) * 0.8) * env(m, 0.01, 0.09, r=0.05) * a, at)
+    write_wav("keep_cough", norm(x, 0.7))
+    n = int(SR * 2.6)
+    x = lp_fast(np.tanh(saw(np.linspace(96, 34, n), 2.6)[:n] * 2), 700) * env(n, 0.1, 1.6, r=0.8) + (voice(np.linspace(300, 120, n), 2.6, 0.4)) * env(n, 0.3, 1.4, r=0.8) * 0.5
+    put(x, ring(98, 2.0, 0.9) * 1.2, 0.5)
+    write_wav("keep_fall", norm(x, 0.85))
+
+
 def giant_sfx():
     """The giant beasts (planets/giants/): a voice far too big for a room, the
     ground giving way, stones, a breath drawn, a swallow, shell breaking. Own
@@ -2082,6 +2281,9 @@ if __name__ == "__main__":
     if "--tinman" in sys.argv:
         tin_sfx()
         raise SystemExit
+    if "--bosses" in sys.argv:
+        boss_sfx()
+        raise SystemExit
     if "--giants" in sys.argv:
         giant_sfx()
         hill_sfx()
@@ -2119,6 +2321,7 @@ if __name__ == "__main__":
     animal_sfx()
     brood_sfx()
     tin_sfx()
+    boss_sfx()
     giant_sfx()
     hill_sfx()
     krak_sfx()

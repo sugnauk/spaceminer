@@ -153,6 +153,7 @@ func over():
 	s.shake = 1.0
 
 func begin(_n: String):
+	run = {}
 	from = q.duplicate()
 
 func show_(p: String):
@@ -223,6 +224,26 @@ static func in_line(p: Vector2, a: Vector2, ang: float, far: float, w: float) ->
 	var f := Vector2.from_angle(ang)
 	var x := y.dot(f)
 	return x > -6.0 and x < far + 6.0 and absf(y.dot(f.orthogonal())) < w + 5.0
+
+## A blow along that line, all at once: yours, and anyone's with you.
+func line_hit(a: Vector2, ang: float, far: float, w: float, dmg: float, push := 60.0) -> bool:
+	if d.ph != "fight":
+		return false
+	for x in s.allies:
+		if not x.down and in_line(x.p, a, ang, far, w):
+			s.hurt_ally(x, d.bite(dmg), a)
+	if not in_line(s.player.p, a, ang, far, w):
+		return false
+	d.strike(dmg, push, a)
+	return true
+
+## What stands in the way of that line first, or nothing.
+func struck(p: Vector2, a: float, far: float) -> Dictionary:
+	var c := p + Vector2.from_angle(a) * (reach_of(p, a, far) + 10.0)
+	for bl in blocks:
+		if bl.up and Rect2(bl.r).grow(3.0).has_point(c):
+			return bl
+	return {}
 
 func bit(m: String, at: Vector3, sp := 70.0):
 	var a: float = rnd(0.0, TAU)
@@ -332,10 +353,15 @@ func _pose(dt: float):
 	var qq := q.duplicate()
 	for k in SPRING:
 		qq[k] = float(qq[k]) + clampf(float(off[k][0]), -4.0 if k == "z" else -0.6, 4.0 if k == "z" else 0.6)
+	shape(qq)
 	_walk(dt, qq)
 	o = Body.rig(spec, Vector3(d.at.x, d.at.y, 0), d.yaw, qq, feet)
 	_cloth(dt)
 	posed(dt)
+
+## Last word on a pose before it is drawn (the Gravekeeper, behind his chain).
+func shape(_qq: Dictionary):
+	pass
 
 ## They have come to rest on the floor.
 func fallen():
@@ -450,7 +476,9 @@ func draw(v):
 		o.merge({"flash": 0.0 if gone >= 0.0 else 0.35 * float(d.e.get("hit", 0.0)) * (0.3 if d.glance else 1.0), "order": d.at.y + 2.0, "ground": 0.0,
 			"toes": [d.yaw - 0.18, d.yaw + 0.18], "torso": torso()}, true)
 		Body.draw(v, spec, o, parts() + _cloth_parts())
-		v.add_light(d.at + Vector2(0, 26), 40.0, 90.0, Color(1.0, 0.95, 0.88), 0.7)      # so dark clothes read in a dark room
+		v.add_light(d.at + Vector2(0, 26), 40.0, 90.0, Color(1.0, 0.95, 0.88), lamp)      # so dark clothes read in a dark room
+	if d.ph in ["intro", "fight", "turn"]:
+		v.add_light(s.player.p, 44.0, 130.0, Color(0.85, 0.92, 1.0), 0.7)      # ... and so do you
 	draw_more(v)
 
 func draw_more(_v):
@@ -471,6 +499,7 @@ func draw_fx(ci: CanvasItem, tan_v: float):
 		ci.draw_polyline(pts, Color(glow_.lightened(0.5), 0.5 + 0.5 * k), 3.0)
 	draw_marks(ci, tan_v)
 
+var lamp := 0.7                  # light on them, for the ones who dress dark
 var glow_ := Color(1.0, 0.6, 0.25)
 
 func draw_marks(_ci: CanvasItem, _tan_v: float):

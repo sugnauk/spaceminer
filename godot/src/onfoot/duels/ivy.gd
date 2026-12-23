@@ -5,7 +5,8 @@ extends "res://src/onfoot/duels/fighter.gd"
 ## first of these bosses most people meet, so she forgives the most.
 ## Models: art/voxel/pipeline/boss_ivy.py.
 
-const HP := 3700.0
+const HP := 3100.0
+const HARD := 0.85               # how much harder than most their blows land
 const WIDE := 12.0
 const BODY := 9.0
 const REACH := 58.0
@@ -122,7 +123,7 @@ const LAMP := Color(1.0, 0.68, 0.34)
 const PULL := 262.0              # how far the Leech holds on
 const SIP := 0.25                # s between mouthfuls
 const SIP_DMG := 6.0
-const SIP_HP := 0.011            # of her health back, each
+const SIP_HP := 0.008            # of her health back, each
 const SPILL := 0.045             # of her health shot out of her while she drinks
 const CHASE := 158.0             # how fast the ground moves
 const CHASE_T := 1.15
@@ -437,14 +438,14 @@ func draw_more(v):
 	if o.is_empty():
 		return
 	var tank := Body.on_chest(o, DRUM + Vector3(0, 0, 7))
-	v.add_light(Vector2(tank.x, tank.y + 8.0), tank.z, 50.0 + 60.0 * fill, BLOOD, 0.5 + 1.4 * fill)
+	v.add_light(Vector2(tank.x, tank.y + 8.0), tank.z, 36.0 + 40.0 * fill, BLOOD, 0.3 + 0.7 * fill)
 	var face: Vector3 = (o.neck as Vector3) + (o.hdway as Basis) * Vector3(8, 0, 5) * VOX
 	if gone < 1.8:
-		v.add_light(Vector2(face.x, face.y), face.z, 36.0, BLOOD, 0.7 + 0.3 * d.phase)
+		v.add_light(Vector2(face.x, face.y), face.z, 26.0, BLOOD, 0.45 + 0.15 * d.phase)
 	if d.mv == "leech":
 		var m: Vector3 = (o.ha_l as Vector3) + (o.gd as Vector3) * 10.0 * VOX
 		var k := clampf(d.mt / 0.88, 0.0, 1.0)
-		v.add_light(Vector2(m.x, m.y), m.z, 40.0 + 70.0 * k, BLOOD, 2.6 * k)
+		v.add_light(Vector2(m.x, m.y), m.z, 30.0 + 50.0 * k, BLOOD, 1.5 * k)
 		if not drain.is_empty():
 			var col_: Color = v.energy(BLOOD, -0.1)
 			Energy.bolt(v, Vector2(m.x, m.y), s.player.p, col_, int(tt * 16.0), 0.9, m.z, 6.0, s.player.p.y + 3.0, 18.0)

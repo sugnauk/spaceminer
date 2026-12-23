@@ -241,6 +241,7 @@ func _bind(n: Node):
 		for e in room.enemies:
 			e.dead = not room.duel.owns(e)
 		room.SiteBunker.quiet(room)
+		room.SitePower.restore(room, true)
 		room.player.p = room.duel.box.get_center() + Vector2(0, room.duel.box.size.y * 0.4)
 	last_p = room.player.p
 	_build_nav()
@@ -716,6 +717,9 @@ func _think(dt: float):
 	_heed(fin)
 	_heed_heart()
 
+## Moves that come down a line: out of it sideways.
+const STRAIGHT := ["charge", "blast", "roar", "stab", "leech", "rail", "snap", "dash", "rites", "bowl"]
+
 ## A boss to learn (duel.gd): keep off a way, shoot when something shows, and
 ## roll through what is about to land. `sharp` is how often it reads a blow
 ## right (--foot-bot-sharp 0..1).
@@ -763,7 +767,7 @@ func _duel(dt: float):
 	if due < 9.0 and str(read.get("k", "")) != k:
 		read = {"k": k, "ok": rng.randf() < sharp, "at": rng.randf_range(0.06, 0.20)}
 	if due < float(read.get("at", 0.0)) and bool(read.get("ok", false)) and float(pl.roll) <= 0.0:
-		var out := side if d.mv in ["charge", "blast", "roar"] else (to.normalized() if dist < 60.0 and rng.randf() < 0.4 else side)
+		var out := side if d.mv in STRAIGHT else (to.normalized() if dist < 60.0 and rng.randf() < 0.4 else side)
 		if room.blocked(p + out * 60.0, 7.0):
 			out = -out
 		move_dir = out
