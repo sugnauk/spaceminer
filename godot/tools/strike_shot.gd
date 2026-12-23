@@ -6,7 +6,7 @@ extends SceneTree
 ## mine:lance for one), break (a rock going), salvage, tractor, war (warship
 ## beams), fly (engines, wing, dash), hurt (battle damage), parts (sparks and
 ## a blast), around (scan pulse, charge, overheat, tow),
-## steer:turn, steer:slide, steer:brake (the steering jets), border, torps (bombers' torpedoes), traffic (torches and cutters of the local crews).
+## dig (a drilling hull at a rock), steer:turn, steer:slide, steer:brake (the steering jets), border, torps (bombers' torpedoes), traffic (torches and cutters of the local crews).
 ## Saves `frames` (3) frames 0.12 s apart of each and prints the frame time.
 
 const KINDS := ["beam", "plasma", "lance", "pierce", "graviton", "chain"]
@@ -197,6 +197,17 @@ func stage(what: String, sub: String, k: int):
 			g.ship.overheated = true
 			g.ship.border_hit = 1.0
 			g.fuel.rescue = {"phase": "tow", "p": me + Vector2(120, -60)}
+		"dig":
+			# a ship that drills, nose to the biggest rock near
+			var dr: Dictionary = g.rocks.nearest(int(g.S.current), me, 4000.0, func(o): return float(o.size) > 34.0)
+			if k == 1:
+				g.ship.compute()
+			dr.hp = float(dr.max)
+			g.S.facing = -0.5
+			g.S.player = dr.p - Vector2.from_angle(-0.5) * (float(dr.size) * 0.8 + float(g.ship.st.range) * 0.86)
+			g.S.velocity = Vector2.ZERO
+			g.ship.fire(0.016, true, true, dr.p)
+			g.mfx.spool = 1.0
 		"steer":
 			# steer:turn, steer:slide, steer:brake: the steering jets (art/thrusters.gd)
 			if k == 1:

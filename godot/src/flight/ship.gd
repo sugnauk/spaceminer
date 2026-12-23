@@ -53,6 +53,11 @@ func spec(path: String) -> int:
 	var lvl := int(g.progress.mastery_level())
 	return 3 if lvl >= 5 else (2 if lvl >= 3 else (1 if lvl >= 1 else 0))
 
+const DIG_K := 1.4               # a drill's damage over a laser's
+const DIG_MARK := 0.1            # and what a mark of range adds to it instead
+const DIG_SLACK := 10.0          # px off its tip that still count as touching
+const DIG_FACE := 0.9            # radians off the bow it still bites
+
 func compute():
 	var S: Dictionary = g.S
 	var h: Dictionary = g.db.hull(int(S.hull_id))
@@ -101,6 +106,12 @@ func compute():
 	s.dmg = dmg * (1.0 + g.fmod("mining_dmg")) * Refit.mult(S, hid, "mining")
 	s.kind = str(w.kind)
 	s.range = float(w.range) + Ups.mark(S, hid, "range") * Ups.RANGE
+	if h.has("dig"):
+		# a drill or a digging wheel in place of a laser: the tool you fit
+		# drives it, it only cuts what it touches, and it cuts faster
+		s.kind = "drill"
+		s.range = float(h.dig) * float(g.flagship.FLIGHT_K.get(str(h.cls), 1.0)) + DIG_SLACK
+		s.dmg *= DIG_K * (1.0 + DIG_MARK * Ups.mark(S, hid, "range"))
 	var envE := float(envd.get("energy", 1.0))
 	s.w_energy = float(w.energy) * envE
 	s.w_heat = float(w.heat) * (1.5 if E("aux").has("overclock") else 1.0) * (0.8 if ext >= 2 else 1.0) * float(envd.get("heat", 1.0))
@@ -741,10 +752,12 @@ func _cheapest(slot: String, stat: String, want: float, none: String) -> String:
 func weapon_factor() -> float:
 	return brownout * (OVERHEAT if overheated else 1.0)
 
-const BEAM_COLORS := {"beam": "#a1ffe1", "plasma": "#ff8a3d", "charge": "#ffd27a", "lance": "#ff7ad9", "pulse": "#9fe8ff", "pierce": "#e0a0ff", "chain": "#a0c8ff", "wide": "#ffe08a", "graviton": "#b38cff"}
+const BEAM_COLORS := {"beam": "#a1ffe1", "plasma": "#ff8a3d", "charge": "#ffd27a", "lance": "#ff7ad9", "pulse": "#9fe8ff", "pierce": "#e0a0ff", "chain": "#a0c8ff", "wide": "#ffe08a", "graviton": "#b38cff", "drill": "#ffc070"}
 
 func beam_color() -> Color:
 	var w := E("weapon")
+	if digs():
+		return Color(BEAM_COLORS.drill)
 	if w.name == "Heavy mining laser":
 		return Color("#7fd8ff")
 	if w.name == "Thermal lance":
@@ -764,6 +777,10 @@ func muzzle_world(i: int) -> Vector2:
 ## The ship you fly has a mining laser (db.gd mines).
 func can_mine() -> bool:
 	return g.db.mines(int(g.S.hull_id))
+
+## It mines with a drill or a wheel, up against the rock, and has no laser.
+func digs() -> bool:
+	return str(st.get("kind", "")) == "drill"
 
 ## The mining ships you own that you could fly instead, best first.
 func miners() -> Array:
@@ -811,7 +828,10 @@ func fire(dt: float, trigger: bool, aim: bool, mouse: Vector2) -> bool:
 	if r.is_empty():
 		if fire_time <= 0.0 and not can_mine() and float(g.time) - told_t > 20.0 and not _rock_at(aim, mouse).is_empty():
 			told_t = float(g.time)
-			g.notify("The %s has no mining laser. %s" % [g.db.hull(int(g.S.hull_id)).name, mine_hint()], Color("#ffd27a"))
+			g.notify("The %s can't mine. %s" % [g.db.hull(int(g.S.hull_id)).name, mine_hint()], Color("#ffd27a"))
+		elif fire_time <= 0.0 and digs() and float(g.time) - told_t > 20.0 and not g.rocks.nearest(int(g.S.current), g.S.player, float(st.range) + 160.0).is_empty():
+			told_t = float(g.time)
+			g.notify("The %s digs. Fly right up to the rock." % g.db.hull(int(g.S.hull_id)).name, Color("#ffd27a"))
 		firing = false
 		fire_time = 0.0
 		return false
@@ -853,6 +873,8 @@ func fire(dt: float, trigger: bool, aim: bool, mouse: Vector2) -> bool:
 				hit(wi, o, d * 0.6, mo, flags)
 				g.add_beam(mo, bite(o, mo), col, width * 0.7 * charge, str(st.kind), true)
 				m += 1
+		"drill":
+			_dig(wi, r, dps * dt * charge, flags)
 		"pulse":
 			var rate := float(st.pulse_rate)
 			while pulse_cd <= 0.0:
@@ -908,6 +930,27 @@ func fire(dt: float, trigger: bool, aim: bool, mouse: Vector2) -> bool:
 			g.add_beam(origin, origin + fwd.rotated(0.6) * float(st.range), Color(col, 0.25), 1.0, "wide")
 			g.add_beam(origin, origin + fwd.rotated(-0.6) * float(st.range), Color(col, 0.25), 1.0, "wide")
 	return true
+
+## The drill on rock r, and on the ones pressed up beside it.
+func _dig(wi: int, r: Dictionary, d: float, flags: int):
+	var S: Dictionary = g.S
+	var off := absf(angle_difference(float(S.facing), (r.p - S.player).angle()))
+	if off > DIG_FACE:
+		return                    # still swinging round to it
+	var from: Vector2 = S.player
+	hit(wi, r, d, from, flags)
+	if g.mfx != null and g.vworld != null:
+		g.mfx.dig(r)
+	var m := 1
+	for o in g.rocks.query(wi, r.p, 140.0):
+		if m >= int(st.mounts):
+			break
+		if o == r or S.player.distance_to(o.p) > float(st.range) + float(o.size) or absf(angle_difference(float(S.facing), (o.p - S.player).angle())) > DIG_FACE:
+			continue
+		hit(wi, o, d * 0.6, from, flags)
+		if g.mfx != null and g.vworld != null:
+			g.mfx.dig(o)
+		m += 1
 
 ## Where a beam from `from` meets the rock: on its near face, not its centre.
 ## In the voxel view rocks have height, so the bite is raised onto their

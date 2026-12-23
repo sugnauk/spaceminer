@@ -15,7 +15,7 @@ func ok(c: bool, what: String):
 
 func suites() -> Array:
 	return [test_split, test_material_trade, test_output_export, test_local_cost, test_bench, test_grid_match, test_craft_gear, test_upgrade_mats, test_ship_marks, test_upgrade_refund, test_sustained,
-		test_goal_plan, test_make_it, test_corp_level, test_save_compat, test_only_miners_mine, test_ship_parts, test_steering_jets]
+		test_goal_plan, test_make_it, test_corp_level, test_save_compat, test_only_miners_mine, test_diggers, test_ship_parts, test_steering_jets]
 
 func run_all():
 	for s in suites():
@@ -518,7 +518,7 @@ func test_only_miners_mine():
 		g.ship.compute()
 		g.S.player = r.p + Vector2(float(r.size) + 40.0, 0)
 		var hit: bool = g.ship.fire(0.1, true, false, Vector2.ZERO)
-		ok(hit == (k == g.db.starter), "%s %s" % [g.db.hull(k).name, "cuts rock" if k == g.db.starter else "has no laser to cut with"])
+		ok(hit == (k == g.db.starter), "%s %s" % [g.db.hull(k).name, "cuts rock" if k == g.db.starter else "has nothing to cut with"])
 	ok(g.ship.mine_hint().contains(str(g.db.hull(g.db.starter).name)), "it tells you which of your ships mines: %s" % g.ship.mine_hint())
 	ok(g.ups.lock("laser") != "" and g.ups.lock("range") != "" and g.ups.lock("engine") == "", "no mining marks for a fighter")
 	# an older save with mining marks, a crafted mod and a bought one on a fighter
@@ -544,6 +544,56 @@ func test_only_miners_mine():
 	var after := float(s.credits)
 	s = g.saver.migrate(s)
 	ok(is_equal_approx(float(s.credits), after), "and only once")
+
+## A miner with a drill has no laser: it cuts what it touches, faster.
+func test_diggers():
+	var keep: Array = [g.S.hull_id, g.S.facing, g.S.player]
+	var alone := func(o): return g.rocks.query(int(g.S.current), o.p, 250.0).size() == 1
+	var r: Dictionary = g.world().rocks.filter(alone)[0]
+	for i in range(g.db.data.HULLS.size()):
+		var h: Dictionary = g.db.hull(i)
+		if not g.db.mines(i):
+			continue
+		var man = JSON.parse_string(FileAccess.get_file_as_string("res://assets/voxel/vx_ship_%s.json" % h.key))
+		var laser: bool = man.get("works", []).any(func(p): return str(p.model) == "@mine")
+		ok(laser != h.has("dig"), "%s mines with a %s and nothing else" % [h.name, "drill" if h.has("dig") else "laser"])
+	for key in ["cutter", "dreadminer", "bastion", "worldbreaker"]:
+		var hi := _hull_of(key)
+		g.S.hull_id = hi
+		g.ship.compute()
+		var edge := float(r.size)
+		g.S.facing = PI
+		g.S.player = r.p + Vector2(edge + float(g.ship.st.range) + 40.0, 0)
+		g.ship.target_id = -1
+		var far := float(r.hp)
+		g.ship.fire(0.1, true, true, r.p)
+		ok(is_equal_approx(float(r.hp), far), "%s can't reach a rock from afar" % key)
+		g.S.player = r.p + Vector2(edge + float(g.ship.st.range) - 5.0, 0)
+		g.S.facing = 0.0
+		g.ship.fire(0.1, true, true, r.p)
+		ok(is_equal_approx(float(r.hp), far), "nor with its back to it")
+		g.S.facing = PI
+		g.beams.clear()
+		g.ship.fire(0.001, true, true, r.p)
+		ok(float(r.hp) < far and g.beams.is_empty(), "nose to the rock it cuts, with no beam (%s)" % key)
+		r.hp = far
+	var cut := _hull_of("cutter")
+	g.S.hull_id = cut
+	g.ship.compute()
+	var plain := float(g.ship.st.dmg)
+	var reach := float(g.ship.st.range)
+	var was = g.S.ship_ups.marks.get(str(cut))
+	g.S.ship_ups.marks[str(cut)] = {"range": 2}
+	g.ship.compute()
+	ok(is_equal_approx(float(g.ship.st.dmg), plain * 1.2) and is_equal_approx(float(g.ship.st.range), reach), "on a drill, marks of range dig faster instead")
+	g.S.ship_ups.marks.erase(str(cut))
+	if was != null:
+		g.S.ship_ups.marks[str(cut)] = was
+	g.S.hull_id = keep[0]
+	g.S.facing = keep[1]
+	g.S.player = keep[2]
+	g.ship.firing = false
+	g.ship.compute()
 
 ## Every part a hull lists is there to draw, and missiles leave their rails.
 ## Steering jets: every ship that flies has nozzles on its nose, tail and both

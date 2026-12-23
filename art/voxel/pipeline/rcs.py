@@ -138,7 +138,7 @@ def find(name):
     ys = np.where(s.any(axis=(0, 2)))[0]
     x0, x1, z0, z1 = xs.min(), xs.max() + 1, zs.min(), zs.max() + 1
     long, tall, beam = x1 - x0, z1 - z0, ys.max() + 1 - ys.min()
-    k = float(np.clip(long * u / 140.0, 0.42, 1.6))
+    k = float(np.clip(long * u / 140.0, 0.42, 1.25))
     foot, thin = max(1, int(round(2.6 * k / u))), max(1, int(round(1.6 * k / u)))
     out = []
     zz = (np.arange(d) + 0.5 - z0) / tall

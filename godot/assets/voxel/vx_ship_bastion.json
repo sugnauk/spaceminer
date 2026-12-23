@@ -244,79 +244,9 @@
     -1.323,
     10.0
    ]
-  },
-  {
-   "at": [
-    65,
-    8.5,
-    24.72
-   ],
-   "scale": 1.45,
-   "model": "vx_wk_mount",
-   "pivot": [
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "at": [
-    65,
-    -8.5,
-    24.72
-   ],
-   "scale": 1.45,
-   "model": "vx_wk_mount",
-   "s": -1,
-   "pivot": [
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "at": [
-    65,
-    8.5,
-    24.72
-   ],
-   "scale": 1.45,
-   "model": "@mine",
-   "move": "aim",
-   "arc": 0.9,
-   "drive": [
-    "mine"
-   ],
-   "name": "head",
-   "pivot": [
-    0,
-    0,
-    0
-   ]
-  },
-  {
-   "at": [
-    65,
-    -8.5,
-    24.72
-   ],
-   "scale": 1.45,
-   "model": "@mine",
-   "move": "aim",
-   "arc": 0.9,
-   "drive": [
-    "mine"
-   ],
-   "name": "head-",
-   "s": -1,
-   "pivot": [
-    0,
-    0,
-    0
-   ]
   }
  ],
  "bare": true,
- "rcs_k": 1.29,
+ "rcs_k": 1.25,
  "rcs_low": false
 }
