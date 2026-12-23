@@ -18,7 +18,8 @@ extends Node
 ##                      on-foot contracts in derelicts
 ##  * thr_<threat>      destroying an enemy type, meeting a hazard, fighting
 ##                      a foe on foot, hunting a named warlord
-##  * lore_<topic>      relics, signals, spawnglass; lore_box_<n> is the n-th
+##  * thr_vh_<kind>     killing that kind of Vharr soldier (onfoot/brood.gd)
+##  * lore_<topic>      relics, signals, spawnglass, the Vharr and their story; lore_box_<n> is the n-th
 ##                      black box you recover
 ##  * guide_<topic>     the first time you use a system
 ## Discovery arrives two ways: bus events (location_entered, ship_destroyed,
@@ -279,6 +280,10 @@ func _s(key: String) -> Dictionary:
 	var s = g.S.get(key)
 	return s if s is Dictionary else {}
 
+func _s2(d: Dictionary, k: String) -> Dictionary:
+	var s = d.get(k)
+	return s if s is Dictionary else {}
+
 func _n(d: Dictionary, k: String) -> int:
 	var v = d.get(k, 0)
 	if v is Dictionary or v is Array:
@@ -416,11 +421,27 @@ func _scan_lore():
 			relics += 1
 	if relics > 0:
 		discover("lore_relics")
+	if relics >= 3:
+		discover("lore_lights")
+	_scan_vharr()
 	var cb := _s("contraband")
 	for k in ["hold", "hidden", "sold"]:
 		var d = cb.get(k, {})
 		if d is Dictionary and d.has("spawnglass"):
 			discover("lore_spawnglass")
+
+## What you learn of the Vharr: from their traders, their dead and the main story.
+func _scan_vharr():
+	var chains: Dictionary = _s("story").get("chains", {})
+	var hunted := bool(_s2(chains, "the_hunt").get("closed", false))
+	if bool(_s2(chains, "dead_air").get("closed", false)):
+		discover("lore_sixth")
+	if hunted or bool(_s2(_s("people").get("p", {}), "ilith").get("met", false)):
+		discover("lore_makers")
+	if st().seen.keys().filter(func(k): return str(k).begins_with("thr_vh_")).size() >= 3:
+		discover("lore_vats")
+	if hunted and is_unlocked("lore_spawnglass"):
+		discover("lore_glass_memory")
 
 func _scan_guides():
 	var stats := _s("stats")
