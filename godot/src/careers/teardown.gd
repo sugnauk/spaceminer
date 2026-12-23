@@ -21,6 +21,7 @@ const SUIT_MATS := [["Steel", 0.3], ["Titanium alloy", 0.4], ["Electronics", 0.3
 const PACK_MATS := [["Steel", 1.0]]
 
 const Suits := preload("res://src/onfoot/suits.gd")
+const GunMods := preload("res://src/onfoot/gun_mods.gd")
 
 var g
 var cr
@@ -42,7 +43,7 @@ func items(ctx: String) -> Array:
 			if gun_ok(guns[i]):
 				var key := str(guns[i].get("key", "pistol"))
 				out.append({"id": "gun:%s:%d" % [w, i], "name": g.personal.gun_name(guns[i]), "where": str(lists[w][1]),
-					"model": "vx_gun_" + key, "suit": {}, "back": gun_yield(guns[i]), "loot": {}})
+					"model": "vx_gun_" + key + GunMods.tag(guns[i]), "suit": {}, "back": gun_yield(guns[i]), "loot": {}})
 	for pc in g.gear.stored_pieces():
 		var slot := str(pc[0])
 		var k := str(pc[1])
@@ -135,6 +136,7 @@ func take(id: String, ctx: String) -> bool:
 	var p := id.split(":")
 	if p[0] == "gun":
 		var guns: Array = {"pack": g.loadout.stowed(), "ship": g.gear.rack(), "base": g.home.guns()}[p[1]]
+		g.gmods.strip(guns[int(p[2])])         # what was fitted to it stays whole
 		guns.remove_at(int(p[2]))
 	else:
 		g.personal.ungrant(p[1], p[2])

@@ -363,6 +363,7 @@ func draw_blast(v, f: Dictionary) -> bool:
 		return false
 	var sp: Dictionary = v.sprite(n)
 	var at := tip(gun)
+	at.x += float(f.get("far", 0.0))           # a longer barrel or a silencer (gun_mods.gd)
 	var d := Vector2.from_angle(float(f.a))
 	var k := float(f.get("k", 1.0))
 	var who: Vector2 = f.get("who", (f.p as Vector2) - d * at.x)

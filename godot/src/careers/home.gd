@@ -30,6 +30,8 @@ extends RefCounted
 
 var g
 
+const GunMods := preload("res://src/onfoot/gun_mods.gd")
+
 ## Cell size in tiles (the scene's rooms are carved inside their cells).
 const CW := 12
 const CH := 10
@@ -1169,7 +1171,7 @@ func gun_from_base(i: int) -> bool:
 func armoury_display() -> Dictionary:
 	var out := {"guns": [], "armour": [], "helmets": []}
 	for gd in guns():
-		out.guns.append(str(gd.get("key", "pistol")))
+		out.guns.append(str(gd.get("key", "pistol")) + GunMods.tag(gd))
 	if g.get("gear") != null:
 		out.armour = g.gear.stored_armour() + g.gear.stored_clothes()
 		out.helmets = g.gear.stored_helmets()

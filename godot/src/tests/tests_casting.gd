@@ -148,6 +148,15 @@ func test_gear():
 			sets[str(b.item).get_slice(":", 2)] = true
 	all_in(ca.Suits.SET_ORDER, sets, "every suit of armour")
 	all_in(ca.Guns.WEAPONS.keys(), guns, "every gun")
+	var mods := {}                    # on better guns you find on site (derelict.gd)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 12
+	for i in range(60):
+		for k in guns:
+			if k != "" and not ca.Bosses.earned_gun(k):
+				for m in g.gmods.on(g.gmods.from_item(g.gmods.found("gun:%s:2" % k, rng))):
+					mods[m] = true
+	all_in(g.gmods.MODS.keys(), mods, "every gun attachment")
 
 func test_kit():
 	t.fresh()

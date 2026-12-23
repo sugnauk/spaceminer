@@ -6,6 +6,8 @@ extends RefCounted
 const GunData := preload("res://src/onfoot/gun_data.gd")
 const GunTricks := preload("res://src/onfoot/gun_tricks.gd")
 const GunFx := preload("res://src/onfoot/gun_fx.gd")
+const GunMods := preload("res://src/onfoot/gun_mods.gd")
+const GunFit := preload("res://src/ui/gun_fit.gd")
 const Items := preload("res://src/stations/shop_items.gd")
 const Tactics := preload("res://src/onfoot/foe_tactics.gd")
 
@@ -20,7 +22,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_houses, test_shelves, test_gun_art, test_gun_effects, test_abilities]
+	return [test_houses, test_shelves, test_gun_art, test_gun_effects, test_abilities, test_mod_models, test_mod_rules, test_mod_page, test_mod_fight]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -512,4 +514,178 @@ func test_abilities():
 	p.st().guns = had
 	p.st().gun = gi
 	gr.abandon()
+	g.scenes.exit({})
+
+# ----------------------------------------------------- attachments (gun_mods.gd)
+
+func test_mod_models():
+	var v = load("res://src/art/voxel.gd").new(null)
+	var d: Dictionary = GunMods.data()
+	for m in GunMods.MODS:
+		ok(d.mods.has(m) and str(d.mods[m].slot) == str(GunMods.MODS[m].slot), "%s has a shape for its place" % m)
+		ok(v.has_sprite("vx_gmod_" + m), "and a model of its own")
+	for k in GunData.WEAPONS:
+		var w: Dictionary = GunData.WEAPONS[k]
+		if not d.guns.has(k):
+			ok(str(w.get("maker", "")).contains("Vharr") or str(w.get("house", "")) == "brood" or w.get("rare", false), "%s: only grown guns take no attachments" % k)
+			continue
+		ok(not GunMods.places(k).is_empty() or w.get("rare", false), "%s has a place for one" % k)
+	# in every way a gun is drawn, for a long gun and a sidearm
+	for gd in [{"key": "rifle", "mods": {"sight": "farglass", "muzzle": "longbarrel", "under": "bipod"}}, {"key": "pistol", "mods": {"sight": "spark", "muzzle": "hush", "under": "lamp"}}]:
+		for pose in d.guns[gd.key].poses:
+			var base: Dictionary = v.sprite("vx_%s_%s" % [pose, gd.key])
+			var s: Dictionary = v.sprite("vx_%s_%s%s" % [pose, gd.key, GunMods.tag(gd)])
+			ok(s != null and s.tex != base.tex, "%s shows what is on it (%s)" % [gd.key, pose])
+			if s == null or s.tex == base.tex:
+				continue
+			ok(s.tex.get_width() == int(s.w) * (1 + int(s.depth)) and s.tex.get_height() == int(s.h), "its sheet has all its slices")
+			ok((int(s.w) - int(base.w)) % 2 == 0 and (int(s.h) - int(base.h)) % 2 == 0, "and it stays where the gun was")
+			ok(_solid(s) > _solid(base) + 40, "with more to it than the bare gun")
+	ok(v.sprite("vx_gun_spitter+hush").tex == v.sprite("vx_gun_spitter").tex, "a Vharr gun stays as it is")
+	v.free()
+
+## How many voxels a model has.
+func _solid(s: Dictionary) -> int:
+	var im: Image = s.tex.get_image()
+	if im.is_compressed():
+		im.decompress()
+	im.clear_mipmaps()
+	im.convert(Image.FORMAT_RGBA8)
+	var px := im.get_region(Rect2i(int(s.w), 0, int(s.w) * int(s.depth), int(s.h))).get_data()
+	var n := 0
+	for i in range(3, px.size(), 4):
+		n += int(px[i] > 0)
+	return n
+
+func test_mod_rules():
+	var p = g.personal
+	var gm = g.gmods
+	var lo = g.loadout
+	gm.have().clear()
+	var gd := {"key": "rifle", "r": 1}
+	var bare: Dictionary = p.gun_stats(gd)
+	ok(not gm.fit(gd, "hush") and GunMods.on(gd).is_empty(), "you can't fit what you don't have")
+	g.S.credits = 10000.0
+	ok(gm.buy("hush") and gm.loose("hush") == 1 and is_equal_approx(float(g.S.credits), 10000.0 - gm.price("hush")), "buying one costs its price")
+	ok(gm.fit(gd, "hush") and gm.loose("hush") == 0 and GunMods.tag(gd) == "+hush", "fitting it uses it up")
+	gm.add("howler")
+	ok(gm.fit(gd, "howler") and gm.loose("hush") == 1 and GunMods.on(gd) == ["howler"], "one to a place: the old one comes off and stays yours")
+	gm.strip(gd)
+	ok(not gd.has("mods") and gm.loose("howler") == 1, "taking it off gives it back")
+	gm.add("longbarrel")
+	ok(not gm.fit({"key": "goliath"}, "longbarrel") and not gm.fit({"key": "spitter"}, "longbarrel"), "only where there is a place for it")
+	for m in GunMods.MODS:
+		var with := {"key": "rifle", "r": 1, "mods": {GunMods.MODS[m].slot: m}}
+		var s: Dictionary = p.gun_stats(with)
+		ok(s.hash() != bare.hash(), "%s changes how the gun works" % m)
+	# in a container, on the floor and back
+	gd = {"key": "rifle", "r": 2, "mods": {"muzzle": "hush", "under": "bipod"}}
+	var k: String = GunMods.item_key(gd)
+	ok(k == "gun:rifle:2:hush+bipod" and GunMods.from_item(k).hash() == {"key": "rifle", "r": 2, "mods": {"muzzle": "hush", "under": "bipod"}}.hash(), "a gun in a box keeps what is on it (%s)" % k)
+	ok(GunMods.from_item("gun:rifle:2").hash() == {"key": "rifle", "r": 2}.hash() and GunMods.item_key({"key": "smg"}) == "gun:smg:0", "a bare one is written as before")
+	var had: Array = (p.st().guns as Array).duplicate(true)
+	p.st().guns = [gd.duplicate(true)]
+	p.st().gun = 0
+	var box: Dictionary = lo.make_box({"id": "t_mods", "site": "", "wi": 0}, Vector2.ZERO)
+	ok(box.items.any(func(it): return str(it.k) == k), "so does a body box")
+	lo.boxes().erase(box)
+	# found guns
+	var r := RandomNumberGenerator.new()
+	r.seed = 5
+	var n := 0
+	for i in range(200):
+		n += int(GunMods.found("gun:rifle:1", r) != "gun:rifle:1")
+	ok(n > 40 and n < 100, "some better guns are found with one on (%d in 200)" % n)
+	ok(GunMods.found("gun:rifle:0", r) == "gun:rifle:0", "plain ones never")
+	# taken apart, what was on it is left over
+	gm.have().clear()
+	lo.stowed().clear()
+	lo.stowed().append(gd.duplicate(true))
+	ok(g.crafting.apart.take("gun:pack:0", "workshop") and gm.loose("hush") == 1 and gm.loose("bipod") == 1, "taking a gun apart leaves you its attachments")
+	p.st().guns = had
+	p.st().gun = 0
+	# the bench
+	for m in GunMods.MODS:
+		var b: Dictionary = g.crafting.bp("gunmod_" + m)
+		ok(not b.is_empty() and is_equal_approx(float(b.get("ref", 0)), gm.price(m)) and str(b.name) == str(GunMods.MODS[m].name), "%s has a blueprint at its shop price" % m)
+		ok(b.get("known", false) or not (b.sources as Array).is_empty(), "that you know or can find")
+	var spark: Dictionary = g.crafting.bp("gunmod_spark")
+	for i in spark.mats:
+		g.S.stock[int(i)] = int(spark.mats[i])
+	g.crafting.st().queue.clear()
+	gm.have().clear()
+	ok(g.crafting.craft("gunmod_spark", "workshop"), "a sight can be made (%s)" % g.crafting.lock("gunmod_spark", "workshop"))
+	g.crafting.step(600.0)
+	ok(gm.loose("spark") == 1, "and is yours when the bench is done")
+
+func test_mod_page():
+	var p = g.personal
+	var gm = g.gmods
+	var had: Array = (p.st().guns as Array).duplicate(true)
+	gm.have().clear()
+	gm.add("farglass")
+	p.st().guns = [{"key": "rifle", "r": 0}, {"key": "pistol", "r": 0}]
+	p.st().gun = 0
+	var inv = g.ui.w_inventory
+	var box := VBoxContainer.new()
+	inv.build_body(box, Callable(), 1100.0)
+	var open: Array = box.find_children("*", "Button", true, false).filter(func(b): return b.has_meta("fit"))
+	ok(open.size() == 2, "each gun's card opens its attachments (%d)" % open.size())
+	open[0].pressed.emit()
+	box.free()
+	box = VBoxContainer.new()
+	inv.build_body(box, Callable(), 1100.0)
+	var on: Array = box.find_children("*", "Button", true, false).filter(func(b): return str(b.get_meta("mod", "")) == "farglass")
+	ok(on.size() == 1, "the page offers the one you have")
+	on[0].pressed.emit()
+	ok(GunMods.on(p.st().guns[0]) == ["farglass"], "and fits it")
+	box.free()
+	inv.screen.fit = null
+	# in the shop you can buy one straight onto the gun
+	var page = GunFit.new(g, p.st().guns[0], Callable(), 1.0)
+	box = VBoxContainer.new()
+	g.S.credits = 5000.0
+	page.build(box, Callable(), 1100.0)
+	var buys: Array = box.find_children("*", "Button", true, false).filter(func(b): return str(b.get_meta("mod", "")) == "hush")
+	buys[0].pressed.emit()
+	ok(GunMods.on(p.st().guns[0]) == ["farglass", "hush"] and float(g.S.credits) < 5000.0, "a shop's bench sells and fits in one go")
+	box.free()
+	var stock: Array = Items.new(g).stock("guns")
+	ok(stock.any(func(i): return str(i.kind) == "gunbench") and stock.filter(func(i): return str(i.kind) == "gunmod").size() == 2, "gun shops have the bench and two on show")
+	p.st().guns = had
+
+func test_mod_fight():
+	var gr = g.ground
+	var p = g.personal
+	var had: Array = (p.st().guns as Array).duplicate(true)
+	var m: Dictionary = gr.make_offer(false)
+	m.merge({"type": "clear", "foe": "guard", "tier": 2, "seed": 77, "wi": int(g.S.current)}, true)
+	gr.st().active = m
+	ok(gr.board(), "board a site")
+	room = g.scenes.mode_node
+	room.covers.clear()
+	room.t = 50.0
+	_range()
+	var e: Dictionary = _with("rifle", 100.0)
+	var gd: Dictionary = p.gun()
+	var d0 := _shot(e)
+	var loud: float = room.tricks.noise(room.stats())
+	ok(GunMods.reach(gd) == 0.0, "the flash comes out of a bare gun's muzzle")
+	GunMods.put_on(gd, "hush")
+	var d1 := _shot(e)
+	ok(room.tricks.noise(room.stats()) < loud * 0.5 and d1 < d0, "a silencer is quiet and takes a little off the shot")
+	ok(GunMods.reach(gd) > 2.0, "the flash comes out of its end")
+	GunMods.put_on(gd, "bipod")
+	var s: Dictionary = room.stats()
+	ok(GunMods.steady(s, {"moving": false}, 0.0) < GunMods.steady(s, {"moving": true}, 0.0) * 0.6, "a bipod steadies you when you stand still")
+	GunMods.put_on(gd, "farglass")
+	s = room.stats()
+	ok(GunMods.steady(s, {"aim": true, "aim_t0": 10.0}, 10.0) > GunMods.steady(s, {"aim": true, "aim_t0": 10.0}, 11.0) * 2.0, "the Farglass takes a moment to settle")
+	GunMods.put_on(gd, "lamp")
+	ok(room.SiteDark.reach(room) > room.SiteDark.BEAM_LEN * 1.4 and bool(room.stats().laser), "the lamp reaches further and has a laser")
+	gd.erase("mods")
+	ok(room.SiteDark.reach(room) == room.SiteDark.BEAM_LEN, "bare again, all as before")
+	p.st().guns = had
+	p.st().gun = 0
+	gr.st().active = {}
 	g.scenes.exit({})

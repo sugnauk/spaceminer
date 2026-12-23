@@ -1497,6 +1497,9 @@ func interact():
 	if kind == "lawdesk":
 		open_modal(CharPanels.LawDesk.new(g, self))
 		return
+	if kind == "gunbench":
+		open_modal(preload("res://src/ui/gun_fit.gd").Bench.new(g, self))
+		return
 	if kind == "fabricator":
 		open_modal(CraftWin.Bench.new(g, self, "station"))
 		return

@@ -19,6 +19,7 @@ extends RefCounted
 ## in which pod, stations/armoury_wall.gd)}. Guns on your body stay in S.char.guns.
 
 const ShipLayout := preload("res://src/stations/ship_layout.gd")
+const GunMods := preload("res://src/onfoot/gun_mods.gd")
 
 var g
 var store_key := "gear"
@@ -271,6 +272,6 @@ func buy_medpen() -> bool:
 func display() -> Dictionary:
 	var guns: Array = []
 	for gd in rack():
-		guns.append(str(gd.get("key", "pistol")))
+		guns.append(str(gd.get("key", "pistol")) + GunMods.tag(gd))
 	var armour: Array = stored_armour()
 	return {"guns": guns, "armour": armour, "helmets": stored_helmets(), "food": count(st().fridge)}

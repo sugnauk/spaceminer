@@ -10,6 +10,7 @@ extends RefCounted
 ## State: S.char (store).
 
 const Suits := preload("res://src/onfoot/suits.gd")
+const GunMods := preload("res://src/onfoot/gun_mods.gd")
 const GunFeel := preload("res://src/onfoot/gun_feel.gd")
 const Acts := preload("res://src/onfoot/acts.gd")
 const Cloth := preload("res://src/onfoot/cloth.gd")
@@ -738,6 +739,7 @@ func gun_stats(gd: Dictionary) -> Dictionary:
 		base.reload = float(base.reload) * LM.mult(mk, "reload")
 		base.range = float(base.range) * LM.mult(mk, "range")
 		base.spread = float(base.spread) * LM.mult(mk, "spread")
+	GunMods.apply(base, gd)
 	if int(base.mag) >= 5:               # a couple of rounds a load stays a couple
 		base.mag = ceili(float(base.mag) * (1.0 + perk("mag")))
 	return base
