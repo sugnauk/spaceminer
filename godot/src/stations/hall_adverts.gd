@@ -63,6 +63,51 @@ func build():
 			_floors(f)
 		else:
 			_hall(f)
+	if kind == "station" and room.get("trams") != null:
+		_transit()
+
+const LINE := 7.0 * T            # along the tube, from one lit board to the next
+
+## Public transport: the cars are wrapped in adverts, a hologram turns over
+## every stop, and boards light the way along the tube.
+func _transit():
+	for i in range(6):
+		room.car_ads.append(picks[0].wrap("tram", Vector2(i * 1000.0, -9000.0)))
+	for i in range(room.trams.size()):
+		if room.trams[i].get("car") != null:
+			room.trams[i].car.ads = room.car_ads[i % 6]
+	for s in room.stops:
+		var f: Vector2 = s.f
+		if f.x < 0.0:
+			f = -f
+		var p: Vector2 = s.p
+		var h: String = picks[0].hologram(84.0, 104.0)
+		if h != "":
+			room.props[0].append([h, p, 0.0, room.HALL_SLOT, 2.0, p.y, 1.0])
+	if room.get("loop") == null:
+		return
+	var n := int(float(room.loop) / LINE)
+	for i in range(n):
+		var at_s := (i + 0.5) * float(room.loop) / n
+		for side in [-1.0, 1.0]:
+			var q: Array = room.along(at_s + side * 30.0, side * 78.0)
+			var a: float = q[1]
+			var f := Vector2.from_angle(a)
+			if absf(f.x) < 0.5 or range(room.AREAS.size()).any(func(k): return absf(wrapf(at_s - room.stop_at(k), -room.loop * 0.5, room.loop * 0.5)) < 330.0):
+				continue
+			if room.props[0].any(func(pr): return (pr[1] as Vector2).distance_to(q[0]) < 62.0):
+				continue
+			_board(q[0], atan(f.y / f.x), "vote" if (i + int(side)) % 6 == 0 else "goods")
+
+## A lit hoarding that stands beside the line, whichever way that runs.
+func _board(p: Vector2, turn_: float, what: String):
+	var n := Vector2.from_angle(turn_).orthogonal() * -1.0
+	var b: Dictionary = picks[0].art(p, what, Vector2(112, 72))
+	if b.is_empty():
+		return
+	room.props[0].append(["vx_ad_board", p, turn_, room.HALL_SLOT, 0.0, p.y, 1.0])
+	room.props[0].append([b.name, p + n * 10.0, turn_, room.HALL_SLOT, 15.0 + (72.0 - float(b.tall)) * 0.5, p.y + 0.4, 1.0])
+	room.glow(p + n * 40.0, 120.0, Color(b.get("tone", Color(0.4, 0.85, 1.0)), 0.3))
 
 func _shops(f: int) -> Array:
 	var out: Array = []

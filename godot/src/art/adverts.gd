@@ -30,6 +30,7 @@ const KEEP := 48                 # pictures a layer keeps
 const BUDGET := 2                # new ones painted a frame
 const CRAWL := 34.0              # the ticker's speed, cells a second
 const NEWS := ["news", "tv"]
+const Holo := preload("res://src/art/ad_holo.gd")
 const SPILL := 7                 # of a layer's lights, how many may be adverts
 
 static var g = null
@@ -73,34 +74,24 @@ static func model_of(poster: String) -> String:
 	return "vx_ship_" + key if k == "ship" else ("vx_int_food_" + key if k == "food" else "")
 
 ## Draw one of these three at pos (voxel.gd put()).
-static func hang(v, s: Dictionary, pos: Vector2, lift: float, order):
+static func hang(v, s: Dictionary, pos: Vector2, lift: float, order, turn := 0.0):
 	if s.hang == "show":
 		_show(v, s, pos, lift, float(order) if order != null else pos.y)
 		return
 	if s.has("flat"):
 		Banners.lay(v, s.hang, pos, lift, s.wide, float(order) if order != null else pos.y)
 		return
-	Banners.hang(v, s.hang, pos, lift, s.wide, order)
+	Banners.hang(v, s.hang, pos, lift, s.wide, order, turn)
 	if s.wide > 40.0 and v.lights.size() < SPILL:
 		var c := Banners.tube(s.hang)
 		if c != Color.BLACK:                  # its neon on the ground before it
 			v.add_light(pos + Vector2(0, 22), minf(lift, 60.0) + 16.0, s.wide * 1.7, c, 0.75)
 
 static func _show(v, s: Dictionary, pos: Vector2, lift: float, order: float):
-	var what: Dictionary = v.sprite(s.model) if v.sprite(s.model) != null else {}
-	if what.is_empty():
-		return
-	var t := clock()
-	var d: Vector2 = v.dims(what) * v.VOXEL
-	var k: float = s.wide / maxf(d.x, d.y)
-	var up: float = lift + s.up + sin(t * 0.9 + pos.x) * 3.0
-	var hz := pos.x * 0.13
-	var melt := 0.0 if still() or fmod(t + hz, 11.0) > 0.35 else 0.35          # it breaks up now and then
-	var tone: Color = v.energy(s.col, 0.0, melt)
-	v.put(s.model, pos, t * 0.5 + hz, k, tone, up, order + 1.0)
-	v.put("vx_ch_holo_base", pos, 0.0, clampf(s.wide / 90.0, 0.7, 2.0), Color(0, 0, 0, 1), lift, order)
+	v.put("vx_ch_table" if s.wide < 200.0 else "vx_cd_globe_base", pos, 0.0, clampf(s.wide / 160.0, 0.5, 1.3), Color(0, 0, 0, 1), lift, order)
+	Holo.draw(v, s.model, pos, lift + s.up + sin(clock() * 0.9 + pos.x) * 3.0, s.wide, s.col, order + 1.0, clock())
 	if v.lights.size() < SPILL + 2:
-		v.add_light(pos + Vector2(0, 10), up, s.wide * 1.6, s.col, 1.1)
+		v.add_light(pos + Vector2(0, 10), lift + 30.0, s.wide * 1.6, s.col, 1.1)
 
 static func is_ad(nm: String) -> bool:
 	return nm.begins_with(PRE)

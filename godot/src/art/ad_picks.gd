@@ -35,6 +35,9 @@ var shops: Array = []            # {zone, name, p}
 var arts: Array = []             # painted banners of what is sold (tools/posters_ads.py)
 var vote_arts: Array = []        # and of who wants your vote
 var _turn := {}
+var _near: Array = []            # banners handed out: [name, where]
+const LIGHTS := [Color("#3ddcff"), Color("#ff4fc4"), Color("#8f7bff"), Color("#3dffb8")]      # what holograms are made of
+const SAME := 620.0              # the same one never hangs nearer than this to itself
 
 ## o: city, outpost, den: what kind of place; fac: the fleet whose ship it is;
 ## shops: [{zone, name, p}], those you can walk to from here.
@@ -173,7 +176,7 @@ func frame(kind: String, p: Vector2, what := "any") -> String:
 		"notice": l = _next("notice", notices, 1)
 		"wanted": l = _next("wanted", bills, 1)
 		"paper":
-			var pool := votes + votes + notices + bills
+			var pool := notices + bills if not notices.is_empty() else votes      # campaigns are painted: art()
 			l = _next("paper", _shuffled("paper", pool), 1)
 		_:
 			l = _next("goods", goods, 2)
@@ -193,15 +196,17 @@ func frame(kind: String, p: Vector2, what := "any") -> String:
 ## plate that points the way hung under it, as [name, wide].
 func art(p: Vector2, what: String, room: Vector2) -> Dictionary:
 	var pool: Array = vote_arts if what == "vote" or arts.is_empty() else arts
-	var l := _next("art " + ("vote" if pool == vote_arts else ""), pool, 4)
+	var l := _apart(_next("art " + ("vote" if pool == vote_arts else ""), pool, pool.size()), p).slice(0, 4)
 	if l.is_empty():
 		return {}
 	if what != "vote" and rng.randf() < (0.9 if what == "shop" else 0.3) and room.y > 50.0:
 		var near: Array = shops.filter(func(s): return Banners.picture("shop_" + str(s.zone)) != null and (s.p as Vector2).distance_to(p) > CLOSE and (s.p as Vector2).distance_to(p) < 2600.0)
+		near = near.filter(func(s): return not _is_near("shop_" + str(s.zone), p))
 		if not near.is_empty():
 			near.sort_custom(func(a, b): return (a.p as Vector2).distance_squared_to(p) < (b.p as Vector2).distance_squared_to(p))
 			var s: Dictionary = _next("shop art", near.slice(0, 6), 1)[0]
 			var nm := "shop_" + str(s.zone)
+			_near.append([nm, p])
 			var w := minf(room.x, (room.y - 12.0) / (Banners.height(nm, 1.0) + 0.2))
 			var way := posmod(roundi(((s.p as Vector2) - p).angle() / (PI / 4.0)), 8)
 			var low := Banners.height("way_%d" % way, w * 0.8) + 1.5
@@ -212,7 +217,37 @@ func art(p: Vector2, what: String, room: Vector2) -> Dictionary:
 		var w := minf(room.x, room.y / one)
 		if best.is_empty() or w * w * one > float(best.wide) * float(best.tall) * 1.25:
 			best = {"name": Adverts.art(n, w), "wide": w, "tall": w * one, "low": 0.0, "n": n}
+	_near.append([best.n, p])
+	best["tone"] = Banners.tube(best.n)
 	return best
+
+func _is_near(n: String, p: Vector2) -> bool:
+	return _near.any(func(q): return q[0] == n and (q[1] as Vector2).distance_to(p) < SAME)
+
+## Those of a list with no twin hanging near p, or all of it if each has one.
+func _apart(l: Array, p: Vector2) -> Array:
+	var far := l.filter(func(n): return not _is_near(n, p))
+	return far if not far.is_empty() else l
+
+## What a carriage of one kind (carriage.gd PANELS) wears on its side: a banner
+## for each panel, [name, along the car, wide], and its strips inside.
+func wrap(kind: String, p: Vector2) -> Dictionary:
+	var Carriage = load("res://src/stations/carriage.gd")
+	var out := {"side": [], "in": []}
+	for k in ["side", "in"]:
+		for q in Carriage.PANELS[kind][k]:
+			var b := art(p, "vote" if vote_arts.size() > 1 and k == "in" and out["in"].size() == 1 else "goods", Vector2(q[1], q[2]))
+			if not b.is_empty():
+				out[k].append([str(b.name), float(q[0]), float(b.wide), float(b.tall)])
+	return out
+
+## A live hologram of something sold here (adverts.gd show()), "" if nothing.
+func hologram(size: float, up: float, ship := false) -> String:
+	var l: Array = arts.filter(func(n): return Adverts.model_of(n) != "" and (not ship or str(n).begins_with("ship_")))
+	if l.is_empty():
+		return ""
+	var n: String = _next("holo%s" % ship, _shuffled("holo%s" % ship, l), 1)[0]
+	return Adverts.show(Adverts.model_of(n), size, up, _next("ink", LIGHTS, 1)[0])
 
 func _shuffled(what: String, pool: Array) -> Array:
 	if not _turn.has(what + "!"):

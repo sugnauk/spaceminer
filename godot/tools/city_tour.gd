@@ -43,8 +43,6 @@ func _process(_dt: float) -> bool:
 	if g.loading != null and is_instance_valid(g.loading):
 		return false                  # the start-up screen hides the world
 	frame += 1
-	if OS.has_environment("TOUR_LOG") and frame % 10 == 0:
-		printerr("F ", frame, " ", Time.get_ticks_msec(), " ", g.scenes.mode, " ", g.scenes.mode_node.get("stage") if g.scenes.mode_node != null else "", " ", at, " ", since, " ", g.scenes.busy(), " ", g.landing.step_state)
 	Engine.time_scale = 10.0 if g.scenes.mode == "landing" else 1.0      # nobody wants to watch the way down here
 	if g.scenes.mode == "landing" and is_instance_valid(g.scenes.mode_node):
 		g.scenes.mode_node.visible = false
