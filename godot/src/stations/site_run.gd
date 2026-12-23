@@ -215,6 +215,14 @@ static func blast(s, p: Vector2, r: float):
 	var b := boss(s)
 	if not b.get("plate", false) or b.p.distance_to(p) > r or not s.los(p, b.p):
 		return
+	if s.duel.owns(b):
+		if not s.duel.live():
+			return
+		b.erase("plate")
+		s.mission.run_cracked = true
+		s.g.notify("The charge cracks %s's plate" % str(b.name), GOOD)
+		s.duel.crack(CRACK, CRACK_T)
+		return
 	b.erase("plate")
 	s.mission.run_cracked = true
 	b.stagger = maxf(float(b.get("stagger", 0.0)), CRACK_T)

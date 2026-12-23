@@ -10,7 +10,7 @@ extends SceneTree
 const FLY := {"patrol": ["deputy", 0, -1], "run": ["deputy", 0, -1], "plunder": ["black_flag", 1, -1], "repair": ["clean_skies", 1, -1], "scav": ["clean_skies", 1, -1],
 	"satheft": ["black_flag", 0, -1], "duel": ["headhunter", 2, 0], "flagship": ["black_flag", 2, 0]}
 const LAND := {"landing": ["deputy", 1, -1], "shaw": ["headhunter", 1, -1], "tracks": ["white_ravager", 0, -1], "visit": ["white_ravager", 0, -1],
-	"stormbreak": ["white_ravager", 1, -1], "den": ["white_ravager", 2, 0]}
+	"stormbreak": ["white_ravager", 1, -1], "den": ["white_ravager", 3, 0]}
 var game: Node
 var frame := 0
 var out := "/tmp/side"

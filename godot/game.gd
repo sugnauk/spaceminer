@@ -204,6 +204,7 @@ var brief                   # missions pass 1: briefings, objectives, bonus obje
 var heists                  # break-ins planned at the Last Call: the way in, the crew (src/careers/heists.gd)
 var pit                     # fights at the Last Call: who, what they pay, how you stand (src/careers/pit.gd)
 var chop                    # the Shears' tug and what they pay for a whole ship (src/careers/chop.gd)
+var casting                 # who and what turns up in a job, so everything in the game does (src/careers/casting.gd)
 var sjobs                   # police patrols, convoy raids, satellite repair and theft (src/careers/side_jobs.gd)
 var wjobs                   # mothership supply, finding theirs, war base sabotage (src/careers/war_jobs.gd)
 var war                     # who you went to war with, and who stands with you (src/careers/war_side.gd)
@@ -547,6 +548,7 @@ func _ready():
 	mlog = preload("res://src/careers/mission_log.gd").new(self)
 	stores.register(mlog)
 	jobs = Jobs.new(self)
+	casting = preload("res://src/careers/casting.gd").new(self)
 	sjobs = preload("res://src/careers/side_jobs.gd").new(self)
 	stores.register(sjobs)
 	chop = preload("res://src/careers/chop.gd").new(self)
@@ -691,7 +693,7 @@ func _ready():
 			S.erase("plans_refund")
 	# title screen at launch (dev flags skip it unless --title is given)
 	var uargs := OS.get_cmdline_user_args()
-	if not smoke and (uargs.is_empty() or "--title" in uargs):
+	if not smoke and (uargs.is_empty() or "--title" in uargs) and not devmode.arriving():
 		zoom = TITLE_ZOOM
 		zoom_target = TITLE_ZOOM
 		ui.front.show_title(func():
@@ -700,6 +702,8 @@ func _ready():
 			begin.call())
 	else:
 		begin.call()
+	if devmode.arriving():
+		devmode.resume.call_deferred()
 	var args := OS.get_cmdline_user_args()
 	for i in range(args.size() - 1):
 		if args[i] == "--zoom":
@@ -884,7 +888,7 @@ func _ready():
 			var gt := args.find("--g-type")
 			var gm: Dictionary = ground.make_offer(false, args[gt + 1] if gt >= 0 and ground.TYPES.has(args[gt + 1]) and ground.TYPES[args[gt + 1]].legal else "")
 			gm.wi = int(S.current)
-			if "--g-type" in args or "--g-foe" in args or "--g-tier" in args or "--g-seed" in args:
+			if "--g-type" in args or "--g-foe" in args or "--g-tier" in args or "--g-seed" in args or "--g-named" in args:
 				gm = preload("res://src/onfoot/foot_bot.gd").dev_mission(self, gm)
 			ground.st().active = gm
 			ground.board.call_deferred()
@@ -1319,7 +1323,7 @@ var no_save := false        # dev: --fresh / --perf-scenes leave the save alone
 func reset_progress():
 	resetting = true
 	paused = true
-	var path: String = saver.PATH
+	var path: String = saver.here()
 	for e in ["", ".bak1", ".bak2", ".tmp"]:
 		if FileAccess.file_exists(path + e):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path + e))

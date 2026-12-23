@@ -1033,6 +1033,9 @@ SITES = [
     dict(key="high_den", story=True, name="The High Den", body="whitewake", planet="whitewake", kind="cave", seed=67418, pads=1, max_cls="L",
          law="lawless", biome="temperate", ground="snow", ptype="frozen", ore=0, foe="bandit", faction="",
          desc="High snowfields under the glacier. Nothing else hunts here."),
+    dict(key="stillwater", story=True, name="The Stillwater", body="whitewake", planet="whitewake", kind="camp", seed=66540, pads=1, max_cls="L",
+         law="lawless", biome="temperate", ground="snow", ptype="frozen", ore=0, foe="bandit", faction="",
+         desc="A frozen lake high on Whitewake, with an old den on its shore. Nobody in Pale Reach will say why they don't fish it."),
     # the main story, act 2 (content_act2.py "the_hunt")
     dict(key="singing_relay", story=True, name="The Singing Relay", body="pithead", planet="pithead", kind="camp", seed=70417, pads=1, max_cls="L",
          law="lawless", biome="temperate", ground="sand", ptype="desert", ore=0, foe="husk", faction="",

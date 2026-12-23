@@ -77,7 +77,6 @@ const CONVOY_WAIT := 1400.0    # the convoy only moves with you this close (800 
 const CONVOY_SPEED := 0.7      # times a frigate's speed (0.35 before v0.86)
 const CONVOY_FAR := 1.6        # v0.68: clear of raiders and far from the site, the convoy makes way (1.0 before v0.86)
 const CONVOY_FAR_D := 2000.0
-const CONVOY_CARGO := ["medical supplies", "reactor coolant", "machine parts", "hydroponic food", "hull plating"]
 const CORDON_CLS := [["fighter", "fighter", "corvette"], ["fighter", "corvette", "gunship"], ["corvette", "gunship", "destroyer"],
 	["gunship", "destroyer", "destroyer"], ["destroyer", "cruiser", "gunship"]]
 const CORDON_R := 520.0        # the cordon rings the outpost this far out
@@ -425,7 +424,8 @@ func make(o: Dictionary, reward: Dictionary, top: int) -> bool:
 			o.site = ring_pos(wi, TAU) if randf() < 0.6 else rim_pos(wi)
 			o.t = 0.0
 			o.time = SALVAGE_TIME[tier]
-			o.hull = ["survey skiff", "ore barge", "mining tender", "rock hauler", "drill rig"][randi() % 5]
+			randi()
+			o.hull = g.casting.hull_name(g.casting.ship("wreck", ["S", "M"] if tier < 2 else ["M", "L"], int(o.id)))
 			reward.credits = g.pay.job_pay(tier, MINUTES.salvage * travel_mult(wi))
 			var comp := [32, 34, 33, 36, 37, 38]
 			var part := int(comp[mini(comp.size() - 1, top / 3 + tier)])
@@ -465,7 +465,8 @@ func make(o: Dictionary, reward: Dictionary, top: int) -> bool:
 			o.wave = 0
 			o.got = 0
 			o.spawned = false
-			o.cargo = CONVOY_CARGO[randi() % CONVOY_CARGO.size()]
+			randi()                      # (keeps the board's dice where they were)
+			o.cargo = g.casting.freight(o, wi)
 			reward.credits = g.pay.job_pay(tier, MINUTES.convoy * travel_mult(wi))
 			o.text = "Escort a %d-ship convoy of %s out to the rim of %s (%d must get through)" % [n, o.cargo, place_name(wi), int(o.need)]
 		"blockade":
@@ -1177,6 +1178,10 @@ func spawn_convoy(o: Dictionary):
 		x.convoy = true
 		x.cjob = int(o.id)
 		x.dest = o.site
+		if str(o.get("faction", "")) == "vharr":
+			x.model = "vx_vharr_hauler"
+		else:
+			g.casting.dress(x, g.casting.ship("freight", ["M", "L"], [int(o.id), k]))
 	o.spawned = true
 	if wi == int(g.S.current) and not g.smoke:
 		g.notify("Convoy formed up off the station: stay close and it moves", Color("#8fe07a"))

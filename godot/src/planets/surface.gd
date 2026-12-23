@@ -29,7 +29,7 @@ const Biomes := preload("res://src/planets/biomes.gd")
 const Flora := preload("res://src/planets/flora.gd")
 const Wildlife := preload("res://src/planets/wildlife.gd")
 const GiantHunt := preload("res://src/planets/giants/giant_hunt.gd")
-const RelayHunt := preload("res://src/planets/giants/relay_hunt.gd")
+const HuntScenes := {"relay": preload("res://src/planets/giants/relay_hunt.gd"), "lake": preload("res://src/planets/giants/lake_hunt.gd")}      # a story's own (hunt.scene)
 const Hunting := preload("res://src/planets/hunting.gd")
 const Survey := preload("res://src/planets/survey.gd")
 const Lively := preload("res://src/art/lively.gd")
@@ -223,7 +223,7 @@ func setup(game, o := {}):
 	terrain.liquid = water.mat
 	fauna = Wildlife.new(self)
 	if giant_job():
-		giant = (RelayHunt if str(contract.hunt.get("scene", "")) == "relay" else GiantHunt).new(self, low)
+		giant = HuntScenes.get(str(contract.hunt.get("scene", "")), GiantHunt).new(self, low)
 	if str(contract.get("type", "")) == "survey":
 		survey = Survey.new(self)
 	vox.view_tan = tan(deg_to_rad(VIEW_DEG))
@@ -238,6 +238,7 @@ func setup(game, o := {}):
 	Dropships.setup(self)
 	NightOps.setup(self)
 	SiteOffer.setup(self)
+	g.casting.hand_kit(mission)
 	SiteRun.setup(self)
 	SiteTwist.setup(self)            # the contract's twist, by dropship here (site_twist.gd)
 	terrain.lamps = []

@@ -157,11 +157,7 @@ func culture() -> Dictionary:
 
 ## The region whose food is cooked here (a REGION_MENU key).
 func region() -> String:
-	var gx = g.get("galaxy")
-	if gx != null and PORT_FOOD.has(str(gx.sys(g.db.system_of(int(g.S.current))).get("key", ""))):
-		return "traders"
-	var k := str(culture().get("key", ""))
-	return k if REGION_MENU.has(k) else "frontier"
+	return g.casting.region(g.db.system_of(int(g.S.current)))
 
 ## What a food place serves in a region.
 static func menu(zone: String, reg: String) -> Array:
