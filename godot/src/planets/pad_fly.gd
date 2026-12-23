@@ -18,6 +18,7 @@ const Style := preload("res://src/ui/ui_style.gd")
 const HudKit := preload("res://src/ui/hud_kit.gd")
 const Refit := preload("res://src/core/refit.gd")
 const Gear := preload("res://src/art/landing_gear.gd")
+const Thrusters := preload("res://src/art/thrusters.gd")
 const PortFx := preload("res://src/art/port_fx.gd")
 
 const START_Z := 420.0          # wu above the ground where the approach starts
@@ -58,7 +59,6 @@ var jets := 0.0                 # hover thrusters 0..1
 var thrust := 0.0               # main engines 0..1.5
 var touched := false            # the feet are on the ground
 var wash_t := 0.0
-var puff_t := 0.0
 var port                        # dust and gas (art/port_fx.gd)
 var comms
 var say_t := 0.0
@@ -268,13 +268,6 @@ func _step_fx(dt: float):
 		_play("clamp")
 		port.wash(p, gz, room.ship_len * 1.05, 1.7, 0.1)
 	touched = touch
-	# attitude jets, on the side away from the push
-	puff_t -= dt
-	if puff_t <= 0.0 and stage == "approach" and v.length() > 9.0:
-		puff_t = 0.18
-		for l in Gear.stand(room.vox, room.ship_model, p, yaw, sc):
-			if Vector2.from_angle(float(l[1])).dot(-v.normalized()) > 0.4:
-				port.vent(l[3], gz + z + 9.0 * sc, float(l[1]), 0.4 * sc, 0.45)
 
 # ---------------------------------------------------------------- draw
 
@@ -287,6 +280,8 @@ func draw_ship(vx):
 	Gear.draw(vx, room.ship_model, p, yaw, room.ship_k, gear, z - PARK_Z, gz, order, paint)
 	Gear.jets(vx, room.ship_model, p, yaw, room.ship_k, z - PARK_Z, gz, order, jets, clock)
 	Gear.burn(vx, room.ship_model, p, yaw, room.ship_k, gz + z, order, thrust, clock)
+	Thrusters.fit(vx, room.ship_model, p, yaw, room.ship_k, paint, gz + z, order)
+	Thrusters.work(vx, "pad", room.ship_model, p, yaw, room.ship_k, gz + z, order, clock, 26.0, 1.0, 0.7)
 	port.draw(vx)
 	var a := clampf(1.0 - z / 260.0, 0.15, 1.0)
 	vx.add_light(p, gz + 6.0, room.ship_len * 0.9, Color(1.0, 0.6, 0.3), 1.2 * a)

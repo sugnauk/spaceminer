@@ -15,7 +15,7 @@ func ok(c: bool, what: String):
 
 func suites() -> Array:
 	return [test_split, test_material_trade, test_output_export, test_local_cost, test_bench, test_grid_match, test_craft_gear, test_upgrade_mats, test_ship_marks, test_upgrade_refund, test_sustained,
-		test_goal_plan, test_make_it, test_corp_level, test_save_compat, test_only_miners_mine, test_ship_parts]
+		test_goal_plan, test_make_it, test_corp_level, test_save_compat, test_only_miners_mine, test_ship_parts, test_steering_jets]
 
 func run_all():
 	for s in suites():
@@ -546,6 +546,53 @@ func test_only_miners_mine():
 	ok(is_equal_approx(float(s.credits), after), "and only once")
 
 ## Every part a hull lists is there to draw, and missiles leave their rails.
+## Steering jets: every ship that flies has nozzles on its nose, tail and both
+## sides, and the ones that fire push it the way it goes.
+func test_steering_jets():
+	var T = load("res://src/art/thrusters.gd")
+	var dir := "res://assets/voxel/"
+	var bare: Array = []
+	var seen := 0
+	var hulls: Array = g.db.data.HULLS.map(func(h): return "vx_ship_" + str(h.key))
+	for fac in ["concord", "rust", "vharr", "war"]:
+		for cls in ["fighter", "interceptor", "corvette", "frigate", "destroyer", "cruiser", "battleship", "carrier"]:
+			hulls.append("vx_%s_%s" % [fac, cls])
+	for h in hulls:
+		var m = JSON.parse_string(FileAccess.get_file_as_string(dir + str(h) + ".json"))
+		var ways := {}
+		for n in m.anchors.get("rcs", []):
+			var end := "bow" if float(n[0]) > 0.0 else "tail"
+			ways["brake" if int(n[3]) == 0 else end + str(int(signf(float(n[1]))))] = true
+		seen += 1
+		if ways.size() < 5:
+			bare.append(h)
+	ok(seen >= 60 and bare.is_empty(), "every ship has steering jets at the bow, the tail and both sides (%s)" % str(bare))
+	# bow port, bow starboard, tail port, tail starboard, brake
+	var all := [[40, -10, 5, -90], [40, 10, 5, 90], [-40, -10, 5, -90], [-40, 10, 5, 90], [50, 0, 5, 0]]
+	var on := func(push: Vector2, turn: float) -> Array: return T.firing(all, push, turn).map(func(k): return k > 0.5)
+	ok(on.call(Vector2.ZERO, 1.0) == [true, false, false, true, false], "turning to starboard: port at the bow, starboard at the tail")
+	ok(on.call(Vector2.ZERO, -1.0) == [false, true, true, false, false], "and the other two the other way")
+	ok(on.call(Vector2(0, 1), 0.0) == [true, false, true, false, false], "sliding to starboard: the whole port side")
+	ok(on.call(Vector2(-1, 0), 0.0) == [false, false, false, false, true], "braking: the ones on the bow")
+	ok(not on.call(Vector2(1, 0), 0.0).has(true), "speeding up is left to the engines")
+	# watched over time: a burst to start a turn, quiet in it, the others to stop it
+	T.live.erase("test")
+	var a := 0.0
+	var fired := {"start": {}, "mid": {}, "stop": {}}
+	for i in range(240):
+		var t := i / 60.0
+		var turning := t > 1.0 and t < 3.0
+		a += 1.5 / 60.0 if turning else 0.0
+		T.watch("test", all, Vector2(t * 60.0, 0), a, 100.0 + t)
+		var part := "start" if t > 1.0 and t < 1.4 else "mid" if t > 2.2 and t < 2.9 else "stop" if t > 3.0 and t < 3.4 else ""
+		if part != "":
+			for j in range(4):
+				if float(T.live["test"].on[j]) < 0.0:
+					fired[part][j] = true
+	T.live.erase("test")
+	ok(fired.start.keys().has(0) and fired.start.keys().has(3) and not fired.start.has(1), "a turn starts with a burst (%s)" % str(fired.start))
+	ok(fired.stop.keys().has(1) and fired.stop.keys().has(2) and not fired.stop.has(0), "and is stopped by the opposite one (%s)" % str(fired.stop))
+
 func test_ship_parts():
 	var Parts = load("res://src/art/ship_parts.gd")
 	var dir := "res://assets/voxel/"

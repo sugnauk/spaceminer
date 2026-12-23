@@ -331,6 +331,10 @@ def write_mounts(only=()):
             json.dump(man, f, indent=1)
         short = len(found.get("fit_gun", [])) < len(need["guns"]) or len(found.get("fit_turret", [])) < len(need["turrets"])
         print("%-24s %s%s" % (name, {k: len(a) for k, a in found.items()}, "  SHORT" if short else ""))
+    import rcs                   # and the steering jets on the same hulls
+    names = [n for n in rcs.ships() if n.startswith("vx_ship_") and (not only or n in only)]
+    if names:
+        rcs.write_places(names)
 
 
 def main(args):
