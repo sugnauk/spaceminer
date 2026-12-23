@@ -454,7 +454,7 @@ static func district_for(o: Dictionary) -> String:
 	if d != "":
 		return d
 	match str(o.get("spot", "")):
-		"market", "park", "river":
+		"market", "park", "river", "lift":
 			return "market"
 		"showroom":
 			return "show"
@@ -1090,6 +1090,9 @@ func by_shuttle() -> bool:
 func _dev_spot(spot: String):
 	var p = null
 	match spot:
+		"lift":                    # back down from the roofs (street_lift.gd)
+			if (opts.get("lift_p", Vector2.INF) as Vector2) != Vector2.INF:
+				p = opts.lift_p
 		"plaza", "town":
 			if map.has("plaza"):
 				p = Vector2(map.plaza.get_center()) * T + Vector2(0, 3.0 * T)
