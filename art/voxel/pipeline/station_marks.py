@@ -32,6 +32,7 @@ stations and have one.
 | vx_sm_girder | 118x22x34 | portal crane beam |
 | vx_sm_hoist | 34x30x70 | its trolley, chain and hook |
 | vx_sm_scaffold | 64x22x104 | staging along a hull |
+| vx_sm_arch | 9x110x64 | a ring of the tube over two tracks, which run along x |
 | vx_sm_rib, vx_sm_pane | | greenhouse rib and glazed wall |
 | vx_sm_bed, _v2.._v4 | 52x28x22 | growing beds |
 | vx_sm_lawn, _v2, _v3 | 16x16x6 | grass, a tile |
@@ -690,6 +691,28 @@ def build_rib():
     return KR.finish(m, seed=2, dapple=0.1, light=0.5)
 
 
+def build_arch(st):
+    """One ring of the tube, over both its tracks: slim enough to see the train
+    pass under it, a thread of light along its edge."""
+    s = STYLES[st]
+    m = V.Model(9, 110, 64)
+    for y in (-1, 1):
+        KI.round_box(m, -4, y * 51 - 3.5, 0, 4, y * 51 + 3.5, 5, s["slab"][0], r=1)
+        m.box(-3, y * 51 - 2.5, 5, 3, y * 51 + 2.5, 6, s["trim"])
+    n = 260
+    for i in range(n + 1):
+        a = math.pi * i / n
+        c, q = math.cos(a), math.sin(a)
+        y = 50.5 * math.copysign(abs(c) ** 0.62, c)
+        z = 3 + 56 * abs(q) ** 0.62
+        m.box(-2, y - 1.5, z - 1.5, 2, y + 1.5, z + 1.5, s["body"])
+        if i % 40 > 3:
+            m.box(-1, y - 0.5, z + 1.5, 1, y + 0.5, z + 2.5, s["glow"])
+    for i in range(-2, 3):
+        m.box(-3, i * 17 - 2, 56, 3, i * 17 + 2, 58, s["trim"])
+    return m
+
+
 def build_pane():
     m = V.Model(32, 4, 34)
     m.box(-16, -2, 0, 16, 2, 5, "ivory2")
@@ -994,7 +1017,7 @@ for _st in STYLES:
     _x = "_" + _st if _st else ""
     for _n, _b in (("core", build_core), ("gate", build_gate), ("tram", build_tram), ("tramdoor", build_tramdoor), ("rail", build_rail),
                    ("railend", build_railend), ("stop", lambda s: build_stop(s, 0)), ("stopend", lambda s: build_stop(s, 1)), ("stopendw", lambda s: build_stop(s, -1)),
-                   ("stoppost", build_stoppost)):
+                   ("stoppost", build_stoppost), ("arch", build_arch)):
         MODELS["vx_sm_%s%s" % (_n, _x)] = lambda s=_st, b=_b: b(s)
     for _v in range(6):
         MODELS["vx_sm_house%s%s" % ("_v%d" % (_v + 1) if _v else "", _x)] = lambda s=_st, v=_v: build_house(s, v)

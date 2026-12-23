@@ -282,7 +282,7 @@ func refresh():
 	if lift_arrow.visible:
 		var tgt: Vector2 = room.to_screen(room.nearest_lift(), 0.0)
 		var left: bool = tgt.x < vs.x * 0.5
-		var nm: String = "DOCK" if room.has_method("tower_door") else "LIFTS"
+		var nm: String = room.out_name() if room.has_method("out_name") else ("DOCK" if room.has_method("tower_door") else "LIFTS")
 		lift_arrow.text = "◀ " + nm if left else nm + " ▶"
 		lift_arrow.position = Vector2(14.0 if left else vs.x - lift_arrow.size.x - 14.0, clampf(tgt.y, 150.0, vs.y - 60.0))
 		lift_arrow.modulate.a = pulse

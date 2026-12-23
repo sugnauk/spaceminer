@@ -7,6 +7,7 @@ extends CanvasLayer
 
 const FStyle := preload("res://src/factions/faction_style.gd")
 const SCENE := "res://src/stations/station_deck.tscn"   # inside a station: one deck in its outside shape
+const TUBE := "res://src/stations/tube_deck.tscn"        # or five areas joined by a tube (tube_deck.gd)
 const QUARTER := "res://src/stations/oruun_deck.tscn"   # the Oruun homes up its tower, where it has them
 const DEN := "res://src/stations/interior.tscn"   # Gallows Rock's stacked halls (exchange.gd)
 const HANGAR := "res://src/stations/hangar.tscn"
@@ -16,6 +17,7 @@ const APPROACH_T := 2.6       # seconds the autopilot takes to bring you in
 const AirlockSeq := preload("res://src/stations/airlock_seq.gd")
 const LiftRide := preload("res://src/stations/lift_ride.gd")
 const TramLines := preload("res://src/stations/tram_lines.gd")
+const TubeDeck := preload("res://src/stations/tube_deck.gd")
 const StationPlans := preload("res://src/stations/station_plans.gd")
 const LiftCar := preload("res://src/stations/lift_car.gd")
 const DOCK_R := 90.0          # fly this close to the lane's entry beacon to dock
@@ -655,7 +657,9 @@ func step_approach(dt: float):
 func hall_scene(o: Dictionary) -> String:
 	if bool(o.get("quarter", false)):
 		return QUARTER
-	return DEN if str(o.get("style", "")) == "den" else SCENE
+	if str(o.get("style", "")) == "den":
+		return DEN
+	return TUBE if TubeDeck.plan_of(g, int(o.get("wi", g.S.current))) != "" else SCENE
 
 ## Hangar lift up to the concourse (an auto-routed pilot walks in at the
 ## shop they were heading for).
@@ -679,7 +683,7 @@ func to_concourse(opts := {}) -> bool:
 	if str(opts.get("by", "")) == "door":
 		_begin(dest, o, "airlock", "TO THE CONCOURSE")
 	else:
-		_ride(dest, o, "YOUR BASE" if dest == BASE else ("ABOARD " + str(o.get("label", "")) if dest == MOTHER else ("ORUUN QUARTER" if dest == QUARTER else "MAIN DECK" if dest == SCENE else "CONCOURSE")), not bool(o.get("from_quarter", false)))
+		_ride(dest, o, "YOUR BASE" if dest == BASE else ("ABOARD " + str(o.get("label", "")) if dest == MOTHER else ("ORUUN QUARTER" if dest == QUARTER else "MAIN DECK" if dest == SCENE else "ARRIVALS HALL" if dest == TUBE else "CONCOURSE")), not bool(o.get("from_quarter", false)))
 	return true
 
 ## Back down to your bay from the concourse.
@@ -969,7 +973,11 @@ func draw_voxel(v, wi: int):
 				v.put(tiles[i], tp, 0.0, CORE_K, tint, 0.0, UNDER * 0.5 + tp.y)
 				for l in v.anchor(tiles[i], "lights", tp, 0.0, CORE_K).slice(0, 2):
 					v.add_light(l, 70.0, 150.0, lamp, 0.4)
-		_draw_trams(v, c, sh, tint, shape(wi))
+		var tube: String = TubeDeck.plan_of(g, wi)
+		if tube == "":
+			_draw_trams(v, c, sh, tint, shape(wi))
+		else:
+			_draw_tube(v, c, tint, tube)
 		var tw: Vector2 = c + Vector2(sh.tower[0], sh.tower[1])
 		if g.drawer.visible(tw, 520.0):
 			v.put(pre + "halo", tw, g.time * 0.05, CORE_K, tint, TOWER_LIFT, UNDER * 0.4)
@@ -1005,6 +1013,35 @@ func draw_voxel(v, wi: int):
 					var gp: Vector2 = pt.piece + dir * float(DOCKS[i].len) * f
 					v.put(gn, gp, float(pt.a), float(pt.k), tint, GANTRY_LIFT, pt.piece.y + 700.0 + q)
 					v.shadow(gn, gp, float(pt.a), float(pt.k), UNDER * 0.25 + i + 0.5, BAY_LIFT, GANTRY_LIFT - BAY_LIFT, true)
+
+## A station with a tube: its ring over the hull, just as it runs inside
+## (tube_plans.gd), trains of three going round both ways.
+func _draw_tube(v, c: Vector2, tint: Color, key: String):
+	var pl: Dictionary = TubeDeck.Tube.PLANS[key]
+	var k: float = TubeDeck.Tube.K
+	var n: int = pl.line.size()
+	var at := func(u: float) -> Vector2:
+		var i := int(fposmod(u, n))
+		var q: Array = pl.line[i]
+		var w: Array = pl.line[(i + 1) % n]
+		return c + Vector2(pl.at[0], pl.at[1]) + Vector2(q[0], q[1]).lerp(Vector2(w[0], w[1]), fposmod(u, n) - i) * k
+	var step := TUBE_SEG / (k * 2.0)
+	var m := roundi(n / step)
+	for i in range(m):
+		var u := i * float(n) / m
+		var p: Vector2 = at.call(u)
+		if g.drawer.visible(p, 40.0):
+			v.put("vx_link_tube", p, ((at.call(u + 3.0) as Vector2) - (at.call(u - 3.0) as Vector2)).angle(), 0.8, tint, TRAM_LIFT, UNDER * 0.45 + p.y)
+	for i in range(6):
+		var way := 1.0 if i % 2 == 0 else -1.0
+		for e in [-1.0, 0.0, 1.0]:
+			var u: float = way * g.time * 11.0 + i * n / 6.0 + e * 5.2
+			var p: Vector2 = at.call(u)
+			if g.drawer.visible(p, 40.0):
+				var a := ((at.call(u + 1.5) as Vector2) - (at.call(u - 1.5) as Vector2)).angle()
+				v.put("vx_link_tram", p + Vector2.from_angle(a).orthogonal() * way * 5.0, a, 0.9, tint, TRAM_LIFT + 26.0, UNDER * 0.45 + p.y + 60.0)
+
+const TUBE_SEG := 38.0         # a piece of the tube's length from space
 
 ## Trams run between the tower and the docks, two to a line, and wait at
 ## each end.
