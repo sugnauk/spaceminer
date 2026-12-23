@@ -80,17 +80,30 @@ func hardness(pi: int) -> float:
 func rock_hp(size: float, pi: int) -> float:
 	return (32.0 + size * 2.7) * hardness(pi)
 
+const ROLL := [1.0, 0.7, 0.45, 0.25, 0.08, 0.025]     # how often each rarity turns up
+
 ## Weighted resource roll: rarer minerals appear less often.
 func roll_type(rng: RandomNumberGenerator, list: Array) -> int:
-	var weights := [1.0, 0.7, 0.45, 0.25, 0.08, 0.025]
+	return roll(rng, list, roll_weights(list))
+
+## The weight of everything in a list, and their sum last (a new belt rolls
+## thousands of times from one list).
+func roll_weights(list: Array) -> PackedFloat64Array:
+	var out := PackedFloat64Array()
 	var total := 0.0
 	for t in list:
-		total += weights[g.db.rarity(int(t))]
-	var x := rng.randf() * total
-	for t in list:
-		x -= weights[g.db.rarity(int(t))]
+		var k: float = ROLL[g.db.rarity(int(t))]
+		out.append(k)
+		total += k
+	out.append(total)
+	return out
+
+func roll(rng: RandomNumberGenerator, list: Array, weights: PackedFloat64Array) -> int:
+	var x := rng.randf() * weights[list.size()]
+	for i in range(list.size()):
+		x -= weights[i]
 		if x <= 0:
-			return int(t)
+			return int(list[i])
 	return int(list[0])
 
 ## Belt type per planet (v0.23): how thick its asteroid belt is. About one
@@ -162,6 +175,7 @@ func gen_world(pi: int) -> Dictionary:
 	for f in range(maxi(1, count / CLUSTER_ROCKS)):
 		var fr := lerpf(rin + (rout - rin) * 0.12, rout - (rout - rin) * 0.12, rng.randf())
 		fields.append([c + Vector2.from_angle(rng.randf() * TAU) * fr, (rout - rin) * rng.randf_range(0.05, 0.11)])
+	var weights := roll_weights(p.resources)
 	for j in range(count):
 		var pos: Vector2 = c + Vector2.from_angle(rng.randf() * TAU) * sqrt(lerpf(rin * rin, rout * rout, rng.randf()))
 		if rng.randf() < CLUSTER_SHARE:
@@ -176,10 +190,10 @@ func gen_world(pi: int) -> Dictionary:
 			pos = c + Vector2.from_angle(rng.randf() * TAU) * float(ring_g.r) * rng.randf_range(0.9, 1.1)
 		if p.type == "desert":
 			size *= 1.15
-		var t := roll_type(rng, p.resources)
+		var t := roll(rng, p.resources, weights)
 		var sec := -1
 		if rng.randf() < 0.3:
-			sec = roll_type(rng, p.resources)
+			sec = roll(rng, p.resources, weights)
 			if sec == t:
 				sec = -1
 		var amount := roundi(size / 3.0 + 4) * (2 if dense else 1)
@@ -227,6 +241,7 @@ func add_rock(w: Dictionary, pos: Vector2, size: float, t: int, sec: int, amount
 		"speed": rng.randf_range(14, 23), "rare": rare, "shape": rng.randi_range(0, 7), "drift": Vector2.ZERO}
 	w.rocks.append(r)
 	ver += 1
+	rock_ver += 1
 	return r
 
 ## Total ore still on a world (rocks, formation layers, loose chunks).
@@ -261,10 +276,11 @@ func clearance(wi: int) -> float:
 	if w.done:
 		return 1.0
 	# the HUD, minimap, ring art and regrowth all ask every frame: count the
-	# ore every 8th frame (re-counted at once if rocks or ore come or go).
+	# ore four times a second (re-counted at once if rocks or ore come or go).
 	# Counting walks every rock, a third of a millisecond with a thousand;
 	# mining between counts moves the figure by a fraction of a percent.
-	var key := Vector4i(Engine.get_process_frames() >> 3, w.rocks.size(), w.ore.size(), ver)
+	# (by the clock, not the frame: on foot, space only steps 10 times a second)
+	var key := Vector4i(Time.get_ticks_msec() >> 8, w.rocks.size(), w.ore.size(), ver)
 	var m: Array = clear_memo.get(wi, [])
 	if not g.smoke and not m.is_empty() and m[0] == key:
 		return m[1]
@@ -274,11 +290,100 @@ func clearance(wi: int) -> float:
 	return c
 
 ## Differential orbital motion. Inner rocks orbit faster (v ~ 1/sqrt(r)).
+##
+## A belt has a thousand rocks and more, and they crawl (14-23 units a second),
+## so only those near you or on screen move every frame. The rest are split
+## into STRIPES groups that take turns, each moved by all the time since its
+## last turn. Turning is exact however long the step is, so they end up where
+## they would have. The spatial grid is put together from the same turns
+## (rebuild()). A belt you are not at has nothing near: each of its rocks moves
+## every STRIPES steps of the galaxy (galaxy_sim.gd).
+const STRIPES := 8
+const NEAR_R := 1000.0       # rocks this close to you always move every frame
+
 func orbit(w: Dictionary, dt: float):
+	w.time = float(w.get("time", 0.0)) + dt
+	var here: bool = is_same(w, g.S.worlds[int(g.S.current)])
+	var o: Dictionary = w_orbits.get(int(w.planet), {})
+	if o.is_empty() or not is_same(o.src, w.rocks):
+		o = {"src": w.rocks, "here": here, "sets": [], "near": [], "lag": [], "turn": 0, "ver": -1, "n": 0, "next": {}}      # another save's belt, or the first time
+		w_orbits[int(w.planet)] = o
+	elif o.here != here or o.ver != rock_ver or o.n != w.rocks.size():
+		# rocks came or went, or you did: everyone up to date, then new groups
+		for k in range(o.sets.size()):
+			_move(w, o.sets[k], o.lag[k])
+		o.sets = []
+		o.here = here
+	if o.sets.is_empty():
+		o.ver = rock_ver
+		o.n = w.rocks.size()
+		o.turn = 0
+		o.next = {}
+		o.near = []
+		o.lag = []
+		for k in range(STRIPES):
+			o.sets.append([])
+			o.near.append([])
+			o.lag.append(0.0)
+		for i in range(w.rocks.size()):
+			o.sets[i * STRIPES / w.rocks.size()].append(w.rocks[i])
+		if here:
+			for k in range(STRIPES):
+				_sort_near(o, k, o.sets[k])
+	for k in range(STRIPES):
+		o.lag[k] = float(o.lag[k]) + dt
+		if not o.near[k].is_empty():
+			_move(w, o.near[k], dt)
+	_turn(w, o, here)
+	if not here and not w.units.is_empty():
+		_turn(w, o, false)            # a fleet works there: twice as often
+
+func _turn(w: Dictionary, o: Dictionary, here: bool):
+	var t := int(o.turn)
+	_move(w, o.sets[t], o.lag[t])
+	o.lag[t] = 0.0
+	# this group's place in the next grid
+	var next: Dictionary = o.next
+	var all: Array = o.sets[t] + o.near[t]
+	for r in all:
+		var c := Vector2i(floori(r.p.x / CELL), floori(r.p.y / CELL))
+		if next.has(c):
+			next[c].append(r)
+		else:
+			next[c] = [r]
+	if here:
+		_sort_near(o, t, all)
+	o.turn = (t + 1) % STRIPES
+	if o.turn == 0:
+		var c := rt(int(w.planet))
+		if _fresh(c, w):
+			c.grid = next
+		o.next = {}
+
+var w_orbits := {}            # planet -> how its rocks take turns (never saved)
+
+## Splits a group's rocks into those near you or on screen and the rest.
+func _sort_near(o: Dictionary, k: int, all: Array):
+	var near: Array = []
+	var far: Array = []
+	var p: Vector2 = g.S.player
+	var see := Rect2()
+	if g.get("drawer") != null and not (g.get("scenes") != null and g.scenes.in_mode()):
+		see = (g.drawer.view as Rect2).grow(250.0)
+	for r in all:
+		if see.has_point(r.p) or p.distance_squared_to(r.p) < NEAR_R * NEAR_R:
+			near.append(r)
+		else:
+			far.append(r)
+	o.near[k] = near
+	o.sets[k] = far
+
+func _move(w: Dictionary, list: Array, dt: float):
+	if dt <= 0.0:
+		return
 	var anomalous: bool = g.db.planets[int(w.planet)].type == "anomalous"
 	var c: Vector2 = ring(int(w.planet)).c
-	w.time = float(w.get("time", 0.0)) + dt
-	for r in w.rocks:
+	for r in list:
 		var q: Vector2 = r.p - c
 		var dist := maxf(200.0, q.length())
 		var v := float(r.speed) * sqrt(ORBIT_REF / dist)
@@ -303,44 +408,76 @@ func cell(p: Vector2) -> Vector2i:
 ## Bumped whenever a rock or loose ore is added, so a lazy rebuild never
 ## misses one (removals change the array sizes).
 var ver := 0
+var rock_ver := 0             # the same for rocks alone
 
-## Rebuilds the spatial grids. lazy (the per-frame call from sim_step):
-## when nothing was added or removed, only every other frame. Rocks drift a
-## pixel or two a frame and queries re-check true distances, so a grid one
-## frame old finds the same rocks.
+## Is every rock of the belt in this grid, and no other?
+func _fresh(c: Dictionary, w: Dictionary) -> bool:
+	return c.get("sig") == Vector2i(w.rocks.size(), rock_ver) and is_same(c.get("src"), w.rocks)
+
+## Rebuilds the spatial grids. lazy (the per-step calls): when nothing was
+## added or removed the rocks' grid is left to orbit(), which puts a new one
+## together a group at a time, and at your own belt loose ore is sorted every
+## other frame. Rocks drift a few pixels in between and queries re-check true
+## distances, so a grid a little old finds the same rocks.
 func rebuild(wi: int, lazy := false):
 	var c := rt(wi)
 	var w: Dictionary = g.S.worlds[wi]
-	var sig := Vector3i(w.rocks.size(), w.ore.size(), ver)
-	if lazy and c.get("sig") == sig and Engine.get_process_frames() % 2 == 1:
+	var same: bool = lazy and _fresh(c, w)
+	var ore := Vector2i(w.ore.size(), ver)
+	if same and c.get("ore_sig") == ore and wi == int(g.S.current) and Engine.get_process_frames() % 2 == 1:
 		return
-	c.sig = sig
-	var grid := {}
-	var by_id := {}
-	for r in g.S.worlds[wi].rocks:
-		var k := cell(r.p)
-		if grid.has(k):
-			grid[k].append(r)
-		else:
-			grid[k] = [r]
-		by_id[int(r.id)] = r
+	c.ore_sig = ore
 	var og := {}
-	for o in g.S.worlds[wi].ore:
+	for o in w.ore:
 		var k := cell(o.p)
 		if og.has(k):
 			og[k].append(o)
 		else:
 			og[k] = [o]
+	c.ore_grid = og
+	if same:
+		return
+	c.sig = Vector2i(w.rocks.size(), rock_ver)
+	c.src = w.rocks
+	var grid := {}
+	var by_id := {}
+	for r in w.rocks:
+		var k := Vector2i(floori(r.p.x / CELL), floori(r.p.y / CELL))
+		if grid.has(k):
+			grid[k].append(r)
+		else:
+			grid[k] = [r]
+		by_id[int(r.id)] = r
 	c.grid = grid
 	c.by_id = by_id
-	c.ore_grid = og
+
+## The rocks whose cells touch a rectangle (a screenful), or null when that is
+## so much of the belt that going through all of it is quicker.
+func in_view(wi: int, view: Rect2):
+	var c := rt(wi)
+	if not _fresh(c, g.S.worlds[wi]):
+		return null
+	var a := cell(view.position - Vector2(EDGE, EDGE))
+	var b := cell(view.end + Vector2(EDGE, EDGE))
+	var grid: Dictionary = c.grid
+	if (b.x - a.x + 1) * (b.y - a.y + 1) > mini(400, grid.size()):
+		return null
+	var out: Array = []
+	for x in range(a.x, b.x + 1):
+		for y in range(a.y, b.y + 1):
+			var l = grid.get(Vector2i(x, y))
+			if l != null:
+				out.append_array(l)
+	return out
+
+const EDGE := 260.0           # the biggest rock at the edge of a view (1.3 of its size), and its drift
 
 ## Rocks whose centres lie within `radius` (+ their own size) of pos.
 func query(wi: int, pos: Vector2, radius: float, ore := false) -> Array:
 	var c := rt(wi)
 	var grid: Dictionary = c.ore_grid if ore else c.grid
 	var out: Array = []
-	var reach := radius + (0.0 if ore else 170.0)
+	var reach := radius + (0.0 if ore else 200.0)
 	var a := cell(pos - Vector2(reach, reach))
 	var b := cell(pos + Vector2(reach, reach))
 	var r2 := radius * radius

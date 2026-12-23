@@ -18,6 +18,7 @@ var suit := {}                   # armour instead of a model: {slot: set}
 var live := true
 var turn := -0.45
 var dragging := false
+var zoom := 1.0                  # closer than it would fit by itself
 var ground := 0.0                # where the model stands, down from the top
 
 func _init(game, m: String, armour: Dictionary, px: Vector2, moving := true):
@@ -75,6 +76,7 @@ func _fit():
 			up = float(sp.get("depth", 32)) * f + (float(sp.get("base", 0)) * f) * 2.0
 			high = minf(d.x, d.y) * 1.2 + up * TILT
 	var z := minf(vp.size.x * 0.8 / wide, vp.size.y * 0.8 / (high * sq))
+	z *= zoom
 	vox.scale = Vector2(z, z * sq)
 	ground = s.y * 0.5 + up * TILT * 0.25 * z * sq * s.y * 2.0 / vp.size.y
 	vox.position = Vector2(vp.size) * 0.5 + Vector2(0, up * TILT * 0.5 * z * sq)

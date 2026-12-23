@@ -1,5 +1,6 @@
 """What the bosses you have to learn are drawn with (boss_ivy.py, boss_dax.py,
-boss_keeper.py, boss_vale.py, boss_green.py, boss_marshal.py, boss_king.py): limbs along a bone, cloth, stone, and the export. The game
+boss_keeper.py, boss_vale.py, boss_green.py, boss_marshal.py, boss_king.py,
+boss_vesna.py, boss_malo.py, boss_thorn.py, boss_warden.py): limbs along a bone, cloth, stone, and the export. The game
 strings the parts together: godot/src/onfoot/duels/body.gd, one SPEC a boss.
 
 Coordinates are world voxels. A limb runs along x, its joint L/2 left of the

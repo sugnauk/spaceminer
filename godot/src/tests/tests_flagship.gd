@@ -237,7 +237,7 @@ func test_respawn_and_loss():
 		ok(fs.launch(sp), "launch again")
 		var s: Dictionary = fs.carrier()
 		g.combat.destroy(0, s)
-		ok(not fs.is_parked() and fs.stowed(mon).is_empty() and g.S.hull_owned.has(sp), "a destroyed capital frees its hangar's ships")
+		ok(not fs.is_parked() and fs.stowed(mon).is_empty() and g.S.hull_owned.has(sp), "a destroyed capital takes its hangar with it")
 		ok(g.S.hull_owned.has(mon) and g.ownership.ready_copies(mon) == 0, "a destroyed capital goes into an insurance claim, still yours")
 	g.ownership.st().claims.clear()
 

@@ -18,7 +18,7 @@ here; the soundfont plays the orchestra, the synths and drums are made below.
   python3 tools/score_epic.py                 everything
   python3 tools/score_epic.py vharr rust      just those themes
   python3 tools/score_epic.py stings
-  python3 tools/score_epic.py story           the pieces of Acts 2 and 3 (act3: only those)
+  python3 tools/score_epic.py story           the pieces of Acts 2 and 3 (act3, light: only those)
   python3 tools/score_epic.py --check         does every tune fit its chords?
 """
 import os, subprocess, sys, tempfile, wave
@@ -126,6 +126,24 @@ STORY = {
     "homecoming": {"bpm": 66, "form": "AB",
         "A": ("Cm Eb Ab Eb Fm Ab Bb Eb", "G4:4 | Eb4:2 G4:2 | Ab4:4 | G4:4 | Ab4:2 C5:2 | Ab4:4 | F4:2 Bb4:2 | G4:4"),
         "B": ("Ab Eb Fm Eb Ab Bb Eb Eb", "C5:4 | Bb4:4 | Ab4:2 C5:2 | G4:4 | Eb5:4 | D5:2 Bb4:2 | Eb5:4 | r:4")},
+    # --- the war with the Concord: their hymn in the minor, and a light at the end of it
+    "accord": {"bpm": 92, "form": "AABA",
+        "A": ("Dm Gm F A Bb Gm Gm A", "D4:3 A4:1 | Bb4:3 A4:.5 G4:.5 | A4:2 F4:1 C5:1 | C#5:3 A4:1 | Bb4:3 D5:1 | D5:3 Bb4:1 | G4:1.5 A4:.5 Bb4:2 | A4:4"),
+        "B": ("Bb F Gm Dm Bb C A A", "D5:3 F5:1 | C5:3 A4:1 | Bb4:2 D5:2 | A4:4 | D5:2 F5:2 | E5:3 G5:1 | E5:2 C#5:2 | A4:2 E5:2")},
+    "vault": {"bpm": 72, "form": "AB",
+        "A": ("Dm Dm Bb A Dm F Gm A", "r:4 | D4:2 A4:2 | Bb4:4 | A4:4 | r:2 D5:2 | C5:4 | Bb4:2 G4:2 | A4:4"),
+        "B": ("Bb C Dm F Bb Gm A A", "D5:4 | E5:4 | F5:2 D5:2 | C5:4 | D5:2 F5:2 | D5:2 Bb4:2 | C#5:4 | E5:4")},
+    # an old officer's march, and she means every bar of it
+    "holt": {"bpm": 108, "form": "AABA",
+        "A": ("Dm Bb F C Gm Dm A Dm", "D5:1.5 A4:.5 D5:1 F5:1 | D5:2 Bb4:2 | C5:1.5 A4:.5 F4:1 A4:1 | G4:3 E4:1 | Bb4:1.5 D5:.5 G5:2 | F5:2 D5:2 | E5:2 C#5:1 A4:1 | D5:4"),
+        "B": ("Bb F Gm Dm Bb F A A", "F5:3 D5:1 | C5:3 A4:1 | D5:2 Bb4:2 | A4:4 | D5:2 F5:2 | A5:3 F5:1 | E5:2 C#5:2 | E5:4")},
+    "file": {"bpm": 60, "form": "A", "span": 2, "A": ("Bb F Gm Dm Bb F Gm A", "r:4 D4:4 | A4:6 F4:2 | G4:8 | r:4 A4:4 | D5:6 F5:2 | C5:8 | Bb4:4 G4:4 | A4:8")},
+    # the same tune as in the vault, until somebody turns it up
+    "beacon": {"bpm": 84, "form": "ABCD",
+        "A": ("Dm Dm Bb A Dm F Gm A", "r:4 | D4:2 A4:2 | Bb4:4 | A4:4 | r:2 D5:2 | C5:4 | Bb4:2 G4:2 | A4:4"),
+        "B": ("Bb C Dm F Bb Gm A A", "D5:4 | E5:4 | F5:2 D5:2 | C5:4 | D5:2 F5:2 | D5:2 Bb4:2 | C#5:4 | E5:4"),
+        "C": ("D A Bm G D A G A", "D5:2 A5:2 | E5:4 | F#5:2 D5:2 | B4:2 D5:2 | D5:2 F#5:2 | A5:3 E5:1 | G5:2 B4:2 | C#5:2 E5:2"),
+        "D": ("D G Bm A G A D D", "A5:4 | B5:2 G5:2 | F#5:4 | E5:2 C#5:2 | B4:2 D5:2 | E5:2 A5:2 | F#5:4 | D5:4")},
 }
 
 def note(s):
@@ -503,13 +521,17 @@ def story(name, t, b):
             (riser(b, [(z - 6, z) for _, z in t.secs]), -26, 0, .3)]
     if name in ACT3:
         return act3(name, t, b)
+    if name in LIGHT:
+        return light(name, t, b)
     return [(sf(b, 49, t.pads(None, 0, 60, True)), -21, 0, .7), (sf(b, 49, t.pads([0], 12, 40)), -26, .2, .8), (sf(b, 53, t.mel(None, 0, -20)), -21, 0, .9), (sf(b, 60, t.mel(None, 0, -45)), -26, -.3, .8),       # choice
         (sf(b, 46, [(s, 3, m + 12, 45) for s, _, c in t.chords[::2] for m in (triad(c)[0],)]), -28, .4, .8), (syn(b, t.pads(None, -12, 60, True), a=2, r=1.6, fc=350), -25, 0, .4), (sf(b, 47, [(s, 2, root(c), 40) for s, _, c in t.chords[::4]]), -29, 0, .7)]
 
 ACT3 = {"lanes_0": -21, "lanes_concord": -20, "lanes_rust": -21, "lanes_oruun": -21, "eve": -22, "crown_war": -17.5, "crown_turn": -17,
     "heart_0": -26, "heart_1": -25, "heart_2": -24, "heart_3": -22, "sketh_war": -18, "sketh_peak": -19.5, "held": -25, "home": -17.5, "trap": -18, "breakaway": -17, "homecoming": -24}
-ONCE = ["escape", "home", "trap", "breakaway", "homecoming"]          # played through, not looped
-WIDE = ONCE + ["song_calm", "choice", "eve", "held", "heart_0"]       # keep their quiet and loud
+# The Concord's war (content_act3.py patient_light).
+LIGHT = {"lanes_vharr": -21, "lanes_lantern": -22, "accord_war": -17.5, "accord_turn": -17, "vault_0": -25, "vault_1": -23, "vault_2": -22, "holt_war": -18, "holt_doors": -20, "holt_light": -19, "file": -25, "beacon": -17.5}
+ONCE = ["escape", "home", "trap", "breakaway", "homecoming", "beacon"]          # played through, not looped
+WIDE = ONCE + ["song_calm", "choice", "eve", "held", "heart_0", "file", "vault_0"]       # keep their quiet and loud
 
 def act3(name, t, b):
     n = len(t.secs)
@@ -569,7 +591,45 @@ def act3(name, t, b):
     return [(sf(b, 53, t.mel(None, -12, 0)), -19, -.3, .6), (sf(b, 53, t.mel([1], 0, -15)), -20, .35, .6), (sf(b, 108, t.run(1, [1, 3, 4, 3], None, 12, 45)), -26, .1, .6),        # homecoming: two of them
         (sf(b, 49, t.pads([1], 0, 35, True)), -29, 0, .7), (sf(b, 14, [(t.beats - 4, 4, 87, 35)]), -34, .3, 1)]
 
-STORY_LEVEL = {"song_calm": -21, "song_voices": -21, "moot_calm": -19, "brood_calm": -26, "brood_war": -18, "escape": -17, "choice": -23, **ACT3}
+def light(name, t, b):
+    n = len(t.secs)
+    snare_march = [(0, 38, 95), (.75, 38, 55), (1, 38, 85), (1.75, 38, 50), (2, 38, 95), (2.5, 38, 60), (2.75, 38, 65), (3, 38, 90), (3.5, 38, 65), (3.75, 38, 60)]
+    if name == "lanes_vharr":       # the Swarm's drums, on your side for once
+        return [(sf(b, 116, t.hits([(0, 41, 112), (.75, 45, 85), (1.5, 41, 100), (2.25, 48, 80), (3, 41, 105), (3.5, 45, 90)])), -18, 0, .4), (sf(b, 58, t.mel(None, -12, 15)), -19, -.2, .4), (sf(b, 57, t.mel(None, -12, 5)), -21, .2, .35),
+            (sf(b, 44, t.pads(None, 12, 80)), -24, .3, .4), (sf(b, 115, t.hits([(.5, 70, 65), (1.25, 76, 70), (2.75, 72, 70)])), -29, .4, .5), (sf(b, 53, t.mel([1], 0, 0)), -23, 0, .7)]
+    if name == "lanes_lantern":     # thieves: a plucked bass, a clarinet, a brush on a snare
+        return [(sf(b, 32, t.run(.5, [0, 1, 0, 2, 0, 1, 3, 1], None, 0, 100)), -19, 0, .1), (sf(b, 71, t.mel(None, 0, 10)), -19, .35, .4), (sf(b, 45, t.run(.5, [None, 4, None, 3, None, 4, None, 5], None, 12, 80)), -23, -.4, .3),
+            (sf(b, 11, t.mel([1], 12, -20)), -25, -.2, .5), (sf(b, 0, t.hits([(1, 40, 60), (3, 40, 65), (1.5, 42, 45), (3.5, 42, 50)]), 128), -25, .2, .2)]
+    if name == "accord_war":        # their hymn, with the guns run out
+        return [(sf(b, 48, t.hits(snare_march), 128), -21, .1, .35), (drum(b, t.every([(0, 100), (1.5, 80), (2, 95)]), kick()), -17, 0, .1), (sf(b, 47, t.hits([(0, 38, 118), (2, 45, 100), (3.5, 45, 80)])), -18, 0, .45), (drum(b, [(s, 1) for s, _ in t.secs], boom()), -18, 0, .3),
+            (sf(b, 57, t.mel(None, -12, 15)), -17, .2, .4), (sf(b, 60, t.mel(None, 0, 10)), -17.5, -.3, .45), (sf(b, 58, [(s, d, root(c), 112) for s, d, c in t.chords]), -19, 0, .3), (sf(b, 48, t.run(.25, [1, 3, 4, 3], None, 0, 85, 25, .6)), -20, -.4, .3),
+            (syn(b, t.run(.5, [0, 0, 1, 0], None, 0, 95), a=.004, d=.16, s=.5, r=.05, det=.012, voices=7, fc=950), -19, 0, .1), (sf(b, 52, t.pads([1, 3], 0, 100)), -21, 0, .6), (sf(b, 19, t.pads(None, 0, 60)), -27, 0, .6), (riser(b, [(z - 4, z) for _, z in t.secs]), -29, 0, .3), (crash(t, b, range(n)), -28, 0, .5)]
+    if name == "accord_turn":       # her shields are off; the Swarm's voices come in over the hymn
+        return [(drum(b, t.every([(0, 100), (1, 85), (2, 100), (3, 85)]), kick()), -17, 0, .05), (sf(b, 116, t.hits([(0, 41, 118), (.75, 45, 90), (1.5, 41, 105), (2.5, 45, 100), (3.5, 48, 95)])), -17, 0, .4), (sf(b, 48, t.hits(snare_march), 128), -22, .1, .35),
+            (sf(b, 56, t.mel(None, 0, 20)), -17, .25, .4), (sf(b, 57, t.mel(None, -12, 20)), -18, .1, .4), (sf(b, 60, t.mel(None, 0, 20)), -18, -.3, .4), (sf(b, 48, t.mel(None, 12, 10)), -18, -.1, .45), (sf(b, 52, t.pads(None, 12, 115)), -18, 0, .6), (sf(b, 53, t.mel(None, 0, 25)), -18, 0, .7),
+            (sf(b, 48, t.run(.25, [1, 3, 4, 3], None, 0, 88, 25, .7)), -21, -.4, .3), (syn(b, t.run(.25, [0, 0, 1, 0, 0, 1, 0, 0], None, 0, 92, 15), a=.004, d=.12, s=.5, r=.05, det=.012, voices=7, fc=1050), -20, 0, .05), (sf(b, 14, t.mel([1, 3], 0, -10)), -27, .4, .7), (roll(t, b), -24, .1, .4), (crash(t, b, range(n), 118), -26, .1, .5)]
+    if name == "vault_0":           # a long white street, and something at the end of it that hums
+        return [(syn(b, [(0, t.beats, k, 80) for k in (38, 50, 57)], a=3, r=2, det=.004, fc=420), -22, 0, .5), (sf(b, 14, [(s, 4, triad(c)[2] + 12, 45) for s, _, c in t.chords[::2]]), -27, .3, .9), (sf(b, 47, t.hits([(0, 38, 70), (.6, 38, 45)])), -22, 0, .5), (sf(b, 44, t.pads(None, 0, 50)), -25, -.3, .6)]
+    if name == "vault_1":           # one lock: the march, and somebody running
+        return [(sf(b, 48, t.hits(snare_march), 128), -20, .1, .35), (syn(b, t.run(.25, [0, None, 0, 1, None, 0, 1, None], None, 0, 85, 15), a=.003, d=.1, s=.3, r=.04, det=.01, fc=800), -19, 0, .1), (sf(b, 45, t.run(.5, [3, 4, 5, 4], None, 0, 75)), -22, .4, .4), (sf(b, 42, t.mel(None, -12, 10)), -19, -.1, .5)]
+    if name == "vault_2":           # both: the light's own tune
+        return [(sf(b, 11, t.mel(None, 12, -10)), -20, .2, .7), (sf(b, 53, t.mel(None, 0, 5)), -19, 0, .8), (sf(b, 60, t.mel(None, 0, 5)), -20, -.3, .5), (sf(b, 48, t.pads(None, 12, 75)), -22, .1, .6), (sf(b, 116, t.hits([(0, 43, 95), (2.5, 45, 75)])), -21, 0, .4)]
+    if name == "holt_war":
+        return [(sf(b, 48, t.hits(snare_march), 128), -18, .1, .35), (drum(b, t.every([(0, 100), (2, 95)]), kick()), -17, 0, .05), (sf(b, 47, t.hits([(0, 38, 115), (2, 45, 95)])), -19, 0, .4), (sf(b, 60, t.mel(None, 0, 15)), -16.5, -.3, .4), (sf(b, 57, t.mel([1, 3], -12, 10)), -19, .2, .35),
+            (sf(b, 48, t.run(.25, [1, 3, 1, 4], None, 0, 84, 25, .6)), -20, -.4, .3), (sf(b, 58, [(s, d, root(c), 100) for s, d, c in t.chords]), -21, 0, .3), (sf(b, 6, t.run(.25, [3, 4, 5, 4], None, 12, 70, 15)), -26, .45, .3), (syn(b, t.run(.5, [0, 0, 1, 0], None, 0, 95), a=.004, d=.15, s=.5, r=.05, det=.012, voices=7, fc=850), -20, 0, .1), (crash(t, b, range(n)), -30, 0, .5)]
+    if name == "holt_doors":        # steel coming up out of the floor on every bar
+        return [(drum(b, t.every([(0, 100), (1.5, 80), (3, 90)]), clank()), -22, .2, .5), (sf(b, 116, t.hits([(0, 41, 118), (1.5, 45, 90), (2.5, 41, 105), (3.5, 48, 95)])), -18, 0, .4), (sf(b, 57, t.pads(None, -12, 105, True)), -20, .3, .35), (sf(b, 30, t.run(.5, [0, 0, None, 0, 1, None, 0, 0], None, 0, 90)), -25, -.4, .2), (drum(b, [(s, 1) for s, _ in t.secs], boom()), -19, 0, .3)]
+    if name == "holt_light":        # and over all that, very high up, the lighthouse
+        return [(sf(b, 52, t.mel(None, 0, 20)), -17, 0, .7), (sf(b, 53, t.mel(None, 12, 10)), -20, .2, .8), (sf(b, 14, t.mel(None, 0, -5)), -24, .4, .8), (sf(b, 52, t.pads(None, 0, 105)), -20, 0, .6), (sf(b, 48, t.mel(None, 12, 10)), -19, .1, .45), (sf(b, 46, t.run(.25, [0, 2, 3, 4, 5, 4, 3, 2], None, 12, 65)), -24, -.4, .5), (roll(t, b), -25, 0, .4), (crash(t, b, range(n), 115), -27, 0, .5)]
+    if name == "file":              # a cello, and a page being turned
+        return [(sf(b, 42, t.mel(None, -12, 5), cc=breath(t, 70, 110)), -18, -.1, .6), (sf(b, 49, t.pads(None, 0, 50, True), cc=breath(t)), -23, .1, .8), (sf(b, 0, [(s + q, 3, m, 42) for s, d, c in t.chords for q, m in ((0, triad(c)[0]), (2, triad(c)[1]), (4, triad(c)[2]), (6, triad(c)[0] + 12))]), -23, .25, .7), (sf(b, 14, [(s + 4, 4, triad(c)[2] + 12, 32) for s, _, c in t.chords[::2]]), -32, -.4, .9)]
+    # beacon: the vault's tune, then the war, then a chord nobody has heard for twenty years
+    return [(sf(b, 11, t.mel([0, 1], 12, -10)), -21, .2, .8), (sf(b, 53, t.mel([0, 1], 0, 0)), -21, 0, .9), (sf(b, 49, t.pads([0, 1], 0, 60, True)), -22, 0, .7), (sf(b, 48, t.hits(snare_march, [1]), 128), -23, .1, .4), (sf(b, 60, t.mel([1, 2, 3], 0, 10)), -18, -.3, .5),
+        (riser(b, [(t.secs[1][1] - 8, t.secs[1][1])]), -23, 0, .3), (sf(b, 52, t.mel([2, 3], 0, 20)), -16, 0, .6), (sf(b, 52, t.pads([2, 3], 12, 115)), -17, 0, .6), (sf(b, 48, t.mel([2, 3], 0, 12)), -17, .1, .45), (sf(b, 56, t.mel([3], 0, 20)), -17, .25, .45), (sf(b, 61, t.pads([2, 3], 0, 108)), -18, .1, .4),
+        (sf(b, 58, [(s, d, root(c), 100) for s, d, c in t.chords if t.in_(s, [2, 3])]), -20, 0, .3), (sf(b, 47, t.hits([(0, 38, 115), (2, 45, 90)], [2, 3])), -19, 0, .5), (sf(b, 116, t.hits([(0, 43, 108), (2, 45, 88), (3.5, 48, 82)], [2, 3])), -19, 0, .4), (drum(b, [(t.secs[2][0], 1), (t.secs[3][0], 1)], boom()), -16, 0, .3),
+        (sf(b, 14, t.mel([2, 3], 0, -5)), -24, .4, .7), (sf(b, 46, t.run(.25, [0, 2, 3, 4, 5, 4, 3, 2], [1, 2, 3], 12, 62)), -24, -.4, .5), (roll(t, b), -25, 0, .4), (crash(t, b, [2, 3], 120), -25, .1, .6)]
+
+STORY_LEVEL = {"song_calm": -21, "song_voices": -21, "moot_calm": -19, "brood_calm": -26, "brood_war": -18, "escape": -17, "choice": -23, **ACT3, **LIGHT}
 
 def piece(name):
     global rng
@@ -577,7 +637,7 @@ def piece(name):
     t = Theme({"lanes_rust": "lanesrust", "lanes_oruun": "lanesoruun", "heart_0": "song", "heart_1": "song", "heart_2": "song", "heart_3": "song"}.get(name, name.split("_")[0]))
     b = Buf(t.beat, t.n)
     y = mix(b, story(name, t, b), STORY_LEVEL[name], name not in ONCE, 0.15 if name in WIDE else 0.35)[: t.n]
-    if name in ("home", "trap", "homecoming"):
+    if name in ("home", "trap", "homecoming", "beacon"):
         y = y * np.clip((t.n - np.arange(t.n)) / (SR * 2.5), 0, 1)[:, None]
     write(name, y, 0)
     return "%s  %.1f s  peak %.2f" % (name, t.n / SR, abs(y).max())
@@ -697,7 +757,7 @@ if __name__ == "__main__":
         check()
         raise SystemExit
     jobs = [(loop, (k, p)) for k in THEMES if not a or k in a for p in LEVEL]
-    jobs += [(piece, k) for k in STORY_LEVEL if not a or "story" in a or k in a or ("act3" in a and k in ACT3)]
+    jobs += [(piece, k) for k in STORY_LEVEL if not a or "story" in a or k in a or ("act3" in a and k in ACT3) or ("light" in a and k in LIGHT)]
     if not a or "stings" in a:
         jobs += [(sting, s) for s in STINGS]
     elif "story" in a:

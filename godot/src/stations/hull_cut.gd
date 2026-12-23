@@ -36,6 +36,7 @@ var live                         # the scene's live Voxel layer
 var layer                        # the cut hull's own Voxel layer
 var parts                        # the folded wings of a hull that has them, and its other parts
 var winged := false
+var skin = null                  # your own hull: draws it with the holes in it (ship_parts.gd _skin)
 var fold := 1.0                  # its wings: 1 folded, 0 spread (on show)
 var shade: Node2D                # shadows on the deck, under that layer
 var ship = null                  # whose deck it is (ship_layout.gd)
@@ -240,4 +241,5 @@ func _draw_layer(v):
 		var half := deck.size.x * 0.5 * k
 		var clear := Rect2(c - half, deck.position.y, half * 2.0, deck.size.y)
 		Gear.draw(v, model, p, ang, scale, 1.0, 0.0, 0.0, order, Color(tint.r, 0, 0, 1), clear)
-	v.put(Parts.body_of(v, model) if winged else model, p, ang, scale, Voxel.cut(tint, minf(slice(), 0.999)), lift, order)
+	var body: String = Parts.body_of(v, model) if winged else model
+	v.put(skin.call(v, body) if skin != null else body, p, ang, scale, Voxel.cut(tint, minf(slice(), 0.999)), lift, order)

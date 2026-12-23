@@ -1,7 +1,7 @@
 extends RefCounted
 ## Dev probe: a bot hunts a giant beast from its bait to its end, and says how
 ## it went. Run:
-##   godot --headless --path godot -- --smoke --giant-bot [--gb-kind worm|hill|kraken] [--gb-tier 3-5] [--gb-kit mid|late|elite] [--gb-reps 3] [--gb-care 0..1] [--gb-trace]
+##   godot --headless --path godot -- --smoke --giant-bot [--gb-kind worm|hill|kraken|ray] [--gb-tier 3-5] [--gb-kit mid|late|elite] [--gb-reps 3] [--gb-care 0..1] [--gb-trace]
 ## care: how well it plays (0 stands about, 1 heeds every warning in time).
 
 const G := preload("res://src/planets/giants/giants.gd")
@@ -112,8 +112,8 @@ func one(tier: int, kit: String, seed_v: int) -> String:
 	var by := {}
 	for x in hits:
 		by[x[0]] = [int(by.get(x[0], [0, 0])[0]) + 1, int(by.get(x[0], [0, 0])[1]) + int(x[1])]
-	return "tier %d %s: %s after %d s, beast %.0f%%, you %d of %d, %d shots, %d grenades, %d pens, %d camp, broken %s, hits %s, phases %s" % [tier, kit, "KILLED IT" if h.phase == "dead" else ("died" if sc.dead else "ran out of time"), int(time), w.frac() * 100.0,
-		int(sc.player.hp), int(g.personal.max_hp()), shots, nades, pens, camps, str(w.broken_parts()), str(by), str(marks)]
+	return "tier %d %s: %s after %d s, beast %.0f%%, you %d of %d, %d shots, %d grenades, %d pens, %d camp, %d falls, broken %s, hits %s, phases %s" % [tier, kit, "KILLED IT" if h.phase == "dead" else ("died" if sc.dead else "ran out of time"), int(time), w.frac() * 100.0,
+		int(sc.player.hp), int(g.personal.max_hp()), shots, nades, pens, camps, int(h.terms.get("tries", 0)), str(w.broken_parts()), str(by), str(marks)]
 
 func think():
 	var pl: Dictionary = sc.player
@@ -131,7 +131,7 @@ func think():
 		sc.medpen()
 		pens += was - int(g.personal.st().medpens)
 	# get out of what is coming, as soon as it has been seen
-	for m in w.marks():
+	for m in (w.marks() if kind != "ray" else []):
 		if m.has("a0"):                                # an arm coming round
 			_duck(m)
 			continue
@@ -156,7 +156,7 @@ func think():
 		ps.gun = (int(ps.gun) + 1) % ps.guns.size()
 		sc.swapped()
 		return
-	if dry and not h.refilled and w.st in ["deep", "swim", "loom", "lie", "hunt", "path", "run", "last", "prowl", "stun", "pant", "roar", "stamp", "shake"]:
+	if dry and not h.refilled and w.st in ["deep", "swim", "loom", "lie", "hunt", "path", "run", "last", "prowl", "stun", "pant", "roar", "stamp", "shake", "tofeed", "rise", "spent", "feed"]:
 		go(h.camp, 20.0)
 		if p.distance_to(h.camp) < 30.0:
 			sc.interact()
@@ -281,6 +281,134 @@ func _think_hill(p: Vector2):
 				nade_t = sc.t
 		fire((x - p).normalized().rotated(rng.randfn(0.0, 0.04)))
 	if int(pl.ammo) < int(sc.stats().mag) * 0.4 and float(pl.reload) <= 0.0 and w.st in ["prowl", "skid"]:
+		sc.reload()
+
+## When the bot has taken this in: a moment after it could first be seen.
+func _seen(id: String) -> bool:
+	if not react.has(id) or sc.t - float(react[id][0]) > 4.0:
+		react[id] = [sc.t, rng.randf_range(0.22, 0.45) + (1.0 - care) * rng.randf_range(0.0, 1.1), rng.randf() < 0.35 + 0.62 * care]
+	return sc.t - float(react[id][0]) > float(react[id][1])
+
+## A roll it has learned to time, or not this time.
+func _knows(id: String) -> bool:
+	return react.has(id) and bool(react[id][2])
+
+func _roll_to(d: Vector2):
+	move_dir = d
+	if float(sc.player.roll) <= 0.0:
+		sc.roll()
+
+## The Storm ray: every blow has its own way out.
+func _dodge_ray(p: Vector2) -> bool:
+	var thin: Array = w.marks().filter(func(m): return m.has("thin"))
+	var to := Vector2.ZERO
+	for m in w.marks():
+		var c: Vector2 = m.p
+		var id := "%s%d" % [w.st, w.brain.si]
+		if m.has("ring"):
+			var gap: float = p.distance_to(c) - float(m.r)
+			if gap > 0.0 and gap < 34.0 and _seen(id + "r") and _knows(id + "r"):
+				_roll_to((c - p).normalized())
+				return true
+		elif m.has("nova"):
+			if _seen(id):
+				if (1.0 - float(m.k)) * (1.9 + w.warn() * 0.5) < 0.16 and _knows(id) and not w.covered(p):
+					_roll_to(Vector2.RIGHT)
+					return true
+				var s := near_rock(p)
+				if s.distance_to(p) < 260.0 and s.distance_to(p) > 1.0 and not w.covered(p):
+					go(s + (s - c).normalized() * 78.0, 12.0)
+					return true
+		elif m.has("gap"):
+			if not _seen("cage"):
+				continue
+			var g_: Vector2 = c + Vector2.from_angle(float(m.gap)) * (float(m.r) + 50.0)
+			if p.distance_to(c) < float(m.r) + 24.0:
+				var a := absf(angle_difference(float(m.gap), (p - c).angle()))
+				go(g_ if a < 0.9 else c + Vector2.from_angle(float(m.gap)) * float(m.r) * 0.5, 6.0)
+				sprint = true
+				return true
+		elif m.has("orb"):
+			if p.distance_to(c) < 85.0:
+				to += (p - c).normalized() * 2.0
+		elif m.has("beam"):
+			if p.distance_to(c) > float(w.BEAM_L) or not _seen("spin"):
+				continue
+			var a := angle_difference((c - Vector2(w.p)).angle(), (p - Vector2(w.p)).angle()) * float(m.way)
+			var arc := absf(a) * p.distance_to(w.p)
+			if arc < 34.0 and float(m.k) >= 1.0 and _knows("spin"):
+				_roll_to((p - Vector2(w.p)).normalized().orthogonal() * float(m.way) * -signf(a))
+				return true
+			if arc < 90.0:
+				to += (p - Vector2(w.p)).normalized().orthogonal() * float(m.way) * signf(a)
+		elif m.has("a0"):
+			for q in w._tail():
+				var d: Vector2 = Vector2(q[0].x, q[0].y) - p
+				if float(m.k) >= 1.0 and d.length() < 78.0 and _knows(id):
+					_roll_to(d.normalized())
+					return true
+			if p.distance_to(c) < float(m.r) + 16.0 and _seen(id):
+				to += (p - c).normalized()
+		elif m.has("wait"):
+			_seen(id + "r")
+		elif m.has("to"):
+			var q := Geometry2D.get_closest_point_to_segment(p, m.p, m.to)
+			if p.distance_to(q) < float(m.r) + 13.0 and _seen(id):
+				var n: Vector2 = (Vector2(m.to) - Vector2(m.p)).normalized().orthogonal()
+				var s := 1.0 if (p - q).dot(n) >= 0.0 else -1.0
+				to = n * s
+				if float(m.k) >= 1.0 and p.distance_to(w.p) < 190.0 and _knows(id):
+					_roll_to(n * s)
+					return true
+		elif p.distance_to(c) < float(m.r) + 13.0 and _seen("%d,%d" % [int(c.x) / 40, int(c.y) / 40]):
+			to += (p - c).normalized() if p.distance_to(c) > 2.0 else Vector2(1, 0.3).normalized()
+			if float(m.k) > 0.8 and rng.randf() < 0.3 * care:
+				_roll_to(to.normalized())
+				return true
+	if to.length() > 0.1:
+		move_dir = to.normalized()
+		sprint = thin.is_empty()
+		return true
+	return false
+
+func _think_ray(p: Vector2):
+	var pl: Dictionary = sc.player
+	if h.phase == "wake":
+		if p.distance_to(h.bait_at) < 260.0:
+			move_dir = (p - Vector2(h.bait_at)).normalized()
+			sprint = true
+		return
+	if h.phase == "run":
+		if int(pl.ammo) < int(sc.stats().mag):
+			sc.reload()
+		go(h.lair, 260.0)
+		return
+	var busy := _dodge_ray(p)
+	if float(pl.roll) > 0.0:
+		return
+	var best := 0.0
+	var at := Vector2.INF
+	for x in w.orbs:
+		if (x.p as Vector2).distance_to(p) < 210.0 and float(x.z) < 45.0:
+			fire((Vector2(x.p) - p).normalized().rotated(rng.randfn(0.0, 0.05)))
+			return
+	for x in w.spots:
+		var d: float = (x[0] as Vector2).distance_to(p)
+		var k: float = w.soft(str(x[1])) - d * 0.0006
+		if d < 430.0 and k > best:
+			best = k
+			at = x[0]
+	var down: bool = w.st in w.OPENS
+	if not busy:
+		if down and (at == Vector2.INF or p.distance_to(at) > 280.0):
+			go(w.p, 200.0)
+		elif w.st == "nova" or w.st == "tofeed":
+			go(near_rock(p), 200.0)
+		elif p.distance_to(w.p) > 460.0:
+			go(w.p, 330.0)
+	if at != Vector2.INF and best > 0.05:
+		fire((at - p).normalized().rotated(rng.randfn(0.0, 0.04)))
+	if int(pl.ammo) < int(sc.stats().mag) * 0.5 and float(pl.reload) <= 0.0 and not down:
 		sc.reload()
 
 ## Roll as an arm sweeps by.

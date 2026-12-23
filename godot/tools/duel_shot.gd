@@ -46,7 +46,10 @@ func start():
 	m.seed = 4242
 	g.S.current = int(m.wi)
 	g.ground.st().active = m
-	g.ground.board()
+	if m.has("site_key"):
+		g.sites.enter(str(m.site_key))
+	else:
+		g.ground.board()
 
 func next():
 	i += 1
@@ -132,7 +135,7 @@ func _process(dt: float) -> bool:
 	if str(spec.mv) == "wait":
 		d.ph = "wait"
 		d.provoked = 0
-	var look: Vector2 = room.world.position + (d.at - Vector2(0, 20)) * room.world.scale
+	var look: Vector2 = room.world.position + (d.at - Vector2(0, 20 + d.up)) * room.world.scale
 	Input.warp_mouse(look)
 	var at: float = d.mt if d.mv != "" and d.ph == "fight" else clock
 	if at >= float(spec.t) and (d.mv != "" or clock > 0.05) or clock > 8.0:

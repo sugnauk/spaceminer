@@ -19,7 +19,8 @@ func _init(tests):
 func suites() -> Array:
 	return [test_duel_tables, test_duel_arena, test_duel_start, test_duel_plate, test_duel_dodge, test_duel_moves, test_duel_phases, test_duel_tries, test_duel_win,
 		test_duel_ivy, test_duel_dax, test_duel_keeper,
-		test_duel_vale, test_duel_greenwing, test_duel_marshal, test_duel_king]
+		test_duel_vale, test_duel_greenwing, test_duel_marshal, test_duel_king,
+		test_duel_malo, test_duel_vesna, test_duel_thorn, test_duel_warden]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -37,13 +38,16 @@ func enter(key: String, sd := 11):
 	m.seed = sd
 	g.S.current = int(m.wi)
 	g.ground.st().active = m
-	ok(g.ground.board(), "board %s" % m.site)
+	ok(g.sites.enter(str(m.site_key)) if m.has("site_key") else g.ground.board(), "board %s" % m.site)
 	room = g.scenes.mode_node
 	room.set_process(false)
 	d = room.duel
 
 func leave():
 	room.leave()
+	if g.scenes.in_mode():
+		g.scenes.exit()
+	g.landing.st().site = ""
 	g.ground.abandon()
 
 func run(s: float, until := Callable()):
@@ -113,7 +117,7 @@ func test_duel_arena():
 		ok(r.size == Duel.ARENAS.tinman, "seed %d: the smelter is %s tiles" % [sd, str(r.size)])
 		ok(d.on() and d.ph == "wait" and not d.gates.is_empty(), "seed %d: he is at work, and there are doors to shut" % sd)
 		room.SiteBunker.quiet(room)
-		ok(room.path_to(room.exit_p, d.box.get_center()).size() > 1, "seed %d: you can walk in" % sd)
+		ok(_walkable(room.exit_p, d.box.get_center()), "seed %d: you can walk in" % sd)
 		ok(not room.blocked(d.at, 12.0), "seed %d: he has room to stand" % sd)
 		d.step(DT)
 		ok(room.enemies.all(func(x): return d.owns(x) or not d.box.has_point(x.p) or not room.blocked(x.p, 7.0)), "seed %d: no guard stands inside his furniture" % sd)
@@ -325,14 +329,31 @@ func _all_moves(key: String, far: Dictionary, near := 70.0):
 		ok(float(room.player.hp) + float(room.player.shield) < was - 8.0, "%s: %s hurts whoever stands there" % [key, mv])
 	d.b.reset()
 
+## Can you get from a to b on foot? Outdoors nobody has a map of tiles: walk it.
+func _walkable(a: Vector2, b: Vector2) -> bool:
+	if room.astar != null:
+		return room.path_to(a, b).size() > 1
+	var seen := {}
+	var next: Array = [a]
+	while not next.is_empty():
+		var p: Vector2 = next.pop_front()
+		if p.distance_to(b) < 24.0:
+			return true
+		for k in range(4):
+			var q: Vector2 = p + Vector2.from_angle(PI * 0.5 * k) * 16.0
+			var at := Vector2i((q / 16.0).round())
+			if not seen.has(at) and room.move(p, q - p, 7.0).distance_to(q) < 3.0:
+				seen[at] = true
+				next.append(q)
+	return false
+
 func _ground(key: String):
 	for sd in [11, 22]:
 		enter(key, sd)
-		var r: Rect2i = room.rooms[room.goal_room]
-		ok(r.size == Duel.ARENAS[key] and d.on() and d.ph == "wait" and not d.gates.is_empty(), "%s, seed %d: the arena, with doors to shut" % [key, sd])
+		ok(Vector2i(d.box.size / room.T) == Duel.ARENAS[key] and d.on() and d.ph == "wait" and not d.gates.is_empty(), "%s, seed %d: the arena, with doors to shut" % [key, sd])
 		room.SitePower.restore(room, true)      # a dead station: its breaker first
 		room.SiteStealth.quiet(room)            # a facility: its keycard first
-		ok(room.path_to(room.exit_p, d.box.get_center()).size() > 1, "%s, seed %d: you can walk in" % [key, sd])
+		ok(_walkable(room.exit_p, d.box.get_center()), "%s, seed %d: you can walk in" % [key, sd])
 		ok(not room.blocked(d.at, 10.0) and d.b.blocks.size() >= 3, "%s, seed %d: room to stand, and things to stand behind" % [key, sd])
 		ok(room.power.is_empty() or not room.power.vac.keys().any(func(q): return d.box.has_point((Vector2(q) + Vector2(0.5, 0.5)) * room.T)), "%s, seed %d: and air to breathe" % [key, sd])
 		if sd != 22:
@@ -558,3 +579,123 @@ func test_duel_king():
 	run(0.4)
 	ok(float(room.player.hp) + float(room.player.shield) >= was, "king: beside him the dark goes over you")
 	_last("king")
+
+# ------------------------------------------- outdoors, and in the war base
+
+## You walk up from where you landed: his camp first, then the way in.
+func _outside(key: String):
+	enter(key, 31)
+	ok(room.map.has("lair") and room.enemies.size() > 2 and not room.enemies.any(func(x): return not d.owns(x) and d.box.has_point(x.p)), "%s: a camp of guards, and nobody else inside" % key)
+	ok(d.gates.size() == 3 and _walkable(room.exit_p, d.box.get_center()), "%s: a way in, up from the landing pad" % key)
+	begin()
+	ok(d.ph == "fight" and d.gates.all(func(q): return room.solids.has(q.r)), "%s: and it shuts behind you" % key)
+	ok(absf(room.ground_lift(d.at) - d.up) < 1.0 and absf(room.ground_lift(room.player.p) - d.up) < 1.0, "%s: on one level" % key)
+
+func test_duel_malo():
+	_ground("malo")
+	leave()
+	_outside("malo")
+	_all_moves("malo", {"saw": 150.0, "fan": 150.0, "gore": 150.0})
+	# he comes at you, and there is something in the way
+	d.phase = 0
+	d.b.reset()
+	var bl: Dictionary = d.b.blocks.filter(func(x): return x.p.distance_to(d.box.get_center()) < 40.0)[0]
+	d.at = bl.p + Vector2(0, -90)
+	room.player.p = bl.p + Vector2(0, 50)
+	d.yaw = PI * 0.5
+	d.stop()
+	d.rest = 99.0
+	d.seq = ["gore"]
+	run(4.0, func(): return not d.opened.is_empty())
+	ok(str(d.opened.get("k", "")) == "stuck" and not bl.up, "malo: horns first into a heap, and he's stuck in it")
+	# the saws in the wall
+	d.phase = 1
+	d.stop()
+	d.take(d.e.hp)
+	run(5.0, func(): return d.ph == "fight")
+	d.rest = 99.0
+	ok(d.phase == 2 and d.b.loose.size() == 2 and d.b.torso() == "torso_2", "malo: no coats, and two saws loose in the yard")
+	room.player.hp = 9999.0
+	room.player.p = d.b.round_at(float(d.b.loose[0].u) + 0.02)
+	var hp: float = float(room.player.hp) + float(room.player.shield)
+	run(2.0, func(): return float(room.player.hp) + float(room.player.shield) < hp)
+	ok(float(room.player.hp) + float(room.player.shield) < hp, "malo: not a place to stand")
+	d.b.reset()
+	d.phase = 0
+	d.e.hp = d.e.max_hp
+	_win("malo")
+
+func test_duel_vesna():
+	_ground("vesna")
+	leave()
+	_outside("vesna")
+	_all_moves("vesna", {"carom": 150.0, "spray": 150.0, "stoop": 120.0, "strafe": 120.0, "seed": 120.0, "kick": 45.0})
+	# a round turns on the walls, and never goes through a block
+	d.b.reset()
+	for a in [0.3, 1.2, 2.5, 4.0]:
+		var all: Array = d.b.path(d.box.get_center() + Vector2(0, -40), a, 5)
+		ok(all.size() >= 4 and all.all(func(x): return d.box.grow(2.0).has_point(x[0]) and not d.b._shut((x[0] as Vector2) + Vector2.from_angle(float(x[1])) * (float(x[2]) * 0.5))), "vesna: a round goes %d ways and stays inside" % all.size())
+	# up, and out of reach of any gun
+	d.phase = 0
+	d.stop()
+	d.rest = 99.0
+	d.seq = ["stoop"]
+	run(3.0, func(): return d.away())
+	var hp: float = d.e.hp
+	room.hurt_enemy(d.e, 50.0, room.player.p)
+	ok(d.away() and float(d.e.hp) == hp, "vesna: out of sight, out of reach")
+	run(4.0, func(): return not d.away())
+	ok(not d.away(), "vesna: and down again")
+	d.b.reset()
+	d.stop()
+	d.rest = 99.0
+	_win("vesna")
+
+func test_duel_thorn():
+	_ground("thorn")
+	leave()
+	_outside("thorn")
+	_all_moves("thorn", {"spit": 120.0, "whistle": 120.0, "snare": 110.0, "lurk": 120.0, "pounce": 120.0})
+	d.phase = 2
+	d.b.reset()
+	run(3.0)
+	ok(d.b.in_hedge(d.box.position + Vector2(30, 60)) and not d.b.in_hedge(d.box.get_center()), "thorn: the hedge has come in")
+	d.phase = 0
+	d.b.reset()
+	d.b.pool(room.player.p, 30.0, 6.0, 9.0)
+	room.player.hp = 9999.0
+	var hp: float = float(room.player.hp) + float(room.player.shield)
+	run(1.0)
+	ok(float(room.player.hp) + float(room.player.shield) < hp, "thorn: acid bites whoever stands in it")
+	run(6.0)
+	ok(d.b.pools.is_empty(), "thorn: and dries up")
+	d.b.reset()
+	_win("thorn")
+
+func test_duel_warden():
+	_ground("warden")
+	leave()
+	enter("warden", 31)
+	ok(not room.alarm and not room.enemies.any(func(x): return not d.owns(x) and d.box.has_point(x.p)), "warden: nobody else is let into the cradle")
+	begin()
+	_all_moves("warden", {"spit": 120.0, "wake": 90.0, "lull": 100.0, "shriek": 110.0})
+	# shot in the throat while it sings
+	d.phase = 0
+	d.b.reset()
+	d.e.hp = d.e.max_hp
+	room.player.p = d.at + Vector2(0, 100)
+	d.yaw = PI * 0.5
+	d.stop()
+	d.rest = 99.0
+	d.seq = ["lull"]
+	run(2.0, func(): return not d.b.song.is_empty())
+	ok(d.bare(room.player.p), "warden: its throat is open while it sings")
+	for k in range(8):
+		if d.opened.is_empty():
+			room.hurt_enemy(d.e, 60.0, room.player.p, false)
+	ok(str(d.opened.get("k", "")) == "reel" and d.b.rings.is_empty(), "warden: and it chokes on it")
+	d.stop()
+	d.b.reset()
+	d.e.hp = d.e.max_hp
+	d.rest = 99.0
+	_win("warden")

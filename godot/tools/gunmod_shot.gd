@@ -1,7 +1,9 @@
 extends SceneTree
 ## Dev tool: stills of gun attachments in the real game (gun_mods.gd).
 ##   xvfb-run -a godot --path godot -s res://tools/gunmod_shot.gd -- out_dir page [page ...]
-## Pages: "inv" (gun cards), "fit" (the attachments page), "shop" (a gun
+## Pages: "inv" (gun cards), "fit" (the attachments page), "peek" (an
+## attachment pointed at), "fly" (one being fitted), "look" (swung round to the
+## muzzle), "shop" (a gun
 ## shop's floor), "bench" (its attachment bench), "store" (the gun hall of a
 ## big station), "craft" (the crafting bench), "wall" (your armoury), "site"
 ## (in hand on a job).
@@ -39,11 +41,14 @@ func _setup():
 	for sl in ["torso", "legs", "helmet"]:
 		p.grant(sl, "marine")
 		p.wear(sl, "marine")
-	p.grant("pack", "gunmount")
-	p.wear("pack", "gunmount")
-	p.st().guns = [{"key": "rifle", "r": 1, "mods": {"sight": "farglass", "muzzle": "hush", "under": "bipod"}},
+	p.grant("pack", "fieldpack")
+	p.wear("pack", "fieldpack")
+	p.st().guns = [{"key": "rifle", "r": 2, "mods": {"sight": "farglass", "muzzle": "hush", "under": "bipod"}},
 		{"key": "revolver", "r": 0, "mods": {"sight": "spark", "under": "lamp"}}]
 	p.st().stowed = [{"key": "shotgun", "r": 0, "mods": {"muzzle": "bell", "under": "post"}}]
+	p.st().guns.insert(1, {"key": "marksman" if p.WEAPONS.has("marksman") else "shotgun", "r": 3})
+	g.loadout.pack_add("suit:helmet:shade", 1)
+	g.loadout.pack_add("chip", 6)
 	p.st().gun = 0
 	for m in ["owl", "howler", "claw", "hunter"]:
 		g.gmods.add(m)
@@ -67,6 +72,18 @@ func _open(pg: String) -> int:
 			g.ui.w_inventory.screen.open_fit(g.personal.gun())
 			g.ui.open("inventory")
 			return 40
+		"peek", "fly", "look":
+			g.ui.open("inventory")
+			g.ui.w_inventory.screen.open_fit(g.personal.gun())
+			g.ui.open("inventory")
+			var pg3 = g.ui.w_inventory.screen.fit
+			if pg == "peek":
+				pg3._point("owl", true)
+			elif pg == "look":
+				pg3.looking = "muzzle"
+			else:
+				pg3._fit("howler", "equip")
+			return 12 if pg == "fly" else 60
 		"site":
 			if g.scenes.mode_node == null or not went:
 				went = true

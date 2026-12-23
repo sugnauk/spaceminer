@@ -54,8 +54,10 @@ extends RefCounted
 ## walls (city_walls()) and fittings (city_fitting(), draw_stand()) round
 ## the four display stands surface.gd fills in each shop.
 
+const Keepsakes := preload("res://src/stations/keepsakes.gd")
 const Suits := preload("res://src/onfoot/suits.gd")
 const Personal := preload("res://src/onfoot/personal.gd")
+const Rarity := preload("res://src/onfoot/rarity.gd")
 const Items := preload("res://src/stations/shop_items.gd")
 const Refit := preload("res://src/core/refit.gd")
 
@@ -617,6 +619,7 @@ static func draw(room, v, d: Dictionary, inf: Dictionary, dz: float, hl: bool):
 				var pk := str(d.item.kind) == "pack"
 				var ang := (-PI * 0.5 if pk else PI * 0.5) + sin(t * 0.4) * 0.25
 				v.put(m, p + Vector2(0, -6.0 if pk else 0.0), ang, 1.0, tint, dz + (1.0 if pk else 7.0) * V, p.y + 0.2)
+	Rarity.light(v, p, dz + 20.0, Rarity.of_item(d.item), t)
 	if hl:
 		v.add_light(p, dz + 20.0, 44.0, Color(1.0, 0.85, 0.6), 1.1)
 
@@ -653,6 +656,7 @@ static func _draw_fitted(room, v, d: Dictionary, inf: Dictionary, dz: float, fla
 	if m.begins_with("vx_ship_"):
 		tint = v.engines(tint, v.ENGINES_IDLE)
 	v.put(m, d.p, ang, sc, tint, dz + float(ft[1]) * V, d.p.y + (0.2 if base != "chair" else -1.0))
+	Keepsakes.put_part(v, m, d.p, ang, sc, tint, dz + float(ft[1]) * V, d.p.y + 0.2, float(room.t))
 
 # -------------------------------------------------- stage 5: city shops
 

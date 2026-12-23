@@ -203,6 +203,8 @@ func build_debris(p: Dictionary, wi: int):
 	# one draw call (their order inside a layer cannot be seen)
 	debris_items.sort_custom(func(a, b): return a[0] < b[0] or (a[0] == b[0] and a[3] < b[3]))
 
+var debris_turn := 0
+
 func _draw_debris():
 	if debris_items.is_empty() or g.camera == null:
 		return
@@ -215,7 +217,12 @@ func _draw_debris():
 	if fade <= 0.02:
 		return
 	var mo: float = motion()
+	# the specks crawl round the ring (under 10 units a second): each works out
+	# where it is every 4th frame, and only the camera's part every frame
+	debris_turn = (debris_turn + 1) % 4
+	var turn := debris_turn
 	for it in debris_items:
+		turn += 1
 		var L: Array = LAYERS[it[0]]
 		var f: float = L[0] * mo
 		if it.size() < 7:
@@ -223,11 +230,11 @@ func _draw_debris():
 			var dd: float = lerpf(float(rg["in"]), float(rg.out), float(it[1]))
 			it.append(dd)
 			it.append(18.0 * sqrt(1150.0 / dd) / dd)
-		var d: float = it[5]
-		var om: float = it[6]
-		var pr: Vector2 = rg.c + Vector2.from_angle(float(it[2]) + t * om) * d
-		var pos := (pr * (1.0 - f) + cam * f).round()
-		if not view.has_point(pos):
+			it.append(rg.c + Vector2.from_angle(float(it[2]) + t * float(it[6])) * dd)
+		elif turn & 3 == 0:
+			it[7] = rg.c + Vector2.from_angle(float(it[2]) + t * float(it[6])) * float(it[5])
+		var pr: Vector2 = it[7]
+		if not view.has_point(pr * (1.0 - f) + cam * f):
 			continue
 		var tx: Texture2D = debris_tex[it[3]]
 		var ti: Array = debris_tint[it[3]]

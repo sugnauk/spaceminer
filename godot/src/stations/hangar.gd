@@ -1043,6 +1043,7 @@ func step_cut(dt: float):
 	var hp := hull_p()
 	var cs := ShipLayout.class_scale(key_cls(hull_key))
 	if cut.model != m or cut.p != hp or cut.deck.position != ship.o:
+		cut.skin = g.vworld.fit.parts._skin if g != null and g.get("vworld") != null and not g.S.is_empty() and hull_key == str(g.db.hull(int(g.S.hull_id)).key) else null
 		cut.set_hull(m, hp, -PI * 0.5, fit_scale(m), cs, v_idle(paint_tint()), ship, hp.y + hull_len(m) * 0.5)
 	var open: bool = arrive < 0.0 and launch < 0.0 and (aboard or in_ship() or cut.near(player.p))
 	cut.step(dt, open)
@@ -1701,7 +1702,7 @@ func draw_hull(v, m: String, b: int, k: float, _sc := 1.0, paint := Color(0, 0, 
 	var reach := maxf(half, hull_dims(m).y * V * fit_scale(m) * 0.5) + 60.0
 	if visible_at(p, reach, z) and (external or p.y + half > DOOR_Y - 2.0 * T):
 		# parked ships idle on a pilot light; engines light up for launch
-		var mine: bool = m == "vx_ship_" + hull_key and g != null and g.get("vworld") != null and not g.S.is_empty()
+		var mine: bool = m == "vx_ship_" + hull_key and b == bay and g != null and g.get("vworld") != null and not g.S.is_empty()
 		HullFit.Parts.put_hull(v, m, p, ang, fit_scale(m), v.engines(paint, v.ENGINES_IDLE if k <= 0.0 else v.ENGINES_RUN), z, order, g.vworld.fit.parts.parked(1.0 - smoothstep(0.12, 0.34, k)) if mine else HullFit.Parts.state(1.0 - smoothstep(0.12, 0.34, k)))
 		if not external:
 			var sc := fit_scale(m)

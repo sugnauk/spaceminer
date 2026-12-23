@@ -577,9 +577,12 @@ func mine(tier: int) -> Dictionary:
 ## The last chapter of the war story from end to end in one save, through the
 ## real simulation in space and on foot (foot_bot.gd): --mb-act3 0 flies the
 ## ship home, 1 leaves her singing. Saves and loads between the parts. Prints
-## how each part went. --foot-kit mid|late sets what it wears.
+## how each part went. --foot-kit mid|late sets what it wears. --mb-chain
+## patient_light plays the war against the Concord instead: 0 trades the Light,
+## 1 lights it.
 func act3(tier: int, pick: int):
-	const K := "sixth_ship"
+	var K := _arg("--mb-chain", "sixth_ship")
+	var foe := str(g.story.def(K).war)
 	setup(tier)
 	seed(4000 + pick + int(_arg("--mb-seed", "0")) * 77)
 	g.S.unlocked = g.db.planets.size()
@@ -589,14 +592,16 @@ func act3(tier: int, pick: int):
 	for k in ["dead_air", "the_hunt"]:
 		g.story.rec(k).opened = true
 		g.story.rec(k).closed = true
-	g.war.declare("vharr")
+	g.war.declare(foe)
+	if foe == "concord":
+		g.factions.change("vharr", -30.0 - g.factions.standing("vharr"), "test")
 	preload("res://src/onfoot/foot_bot.gd").dev_kit(g, _arg("--foot-kit", "late"))
 	g.story.sync()
 	print("== act 3, ending %d, %s" % [pick, g.db.hull(int(g.S.hull_id)).name])
 	var from := int(_arg("--mb-from", "0"))       # 2: straight to the battle, with what the first parts leave behind
 	if from >= 2:
 		g.story.rec(K).step = 2
-		for f in [["bench_marines", "bench_cutters"], ["promise_ship", "promise_end"], ["plan_spear", "plan_wall"]]:
+		for f in _forks(K):
 			g.story.st().flags[f[pick]] = true
 		g.story.sync()
 		_act3_battle(K, pick)
@@ -653,7 +658,18 @@ func act3(tier: int, pick: int):
 	if _reload(K, 2):
 		_act3_battle(K, pick)
 
+## The flags of the round aboard, as pairs in the order of their options.
+func _forks(k: String) -> Array:
+	var out := []
+	for m in g.story.def(k).steps:
+		for ask in [m.get("ask", {})] + (m.get("stops", []) as Array).map(func(sp): return sp.get("ask", {})):
+			var fl: Array = (ask.get("options", []) as Array).map(func(op): return str(op.get("flag", "")))
+			if fl.size() == 2 and fl[0] != "":
+				out.append(fl)
+	return out
+
 func _act3_battle(k: String, pick: int):
+	var foe := str(g.story.def(k).war)
 	var tt := 0.0
 	# 3: the battle, until the way in opens
 	deaths = 0
@@ -663,17 +679,17 @@ func _act3_battle(k: String, pick: int):
 		print("  STOPPED: the battle does not start")
 		return
 	g.S.current = int(e.wi)
-	g.S.player = g.battle.field_pos(int(e.wi)) + g.battle.OUT * g.battle.sgn(e, str(e.ally)) * 900.0
+	g.S.player = g.battle.FIELD + g.battle.OUT * g.battle.sgn(e, str(e.ally)) * 900.0
 	tt = 0.0
 	while not g.wfinale.window(e) and not e.get("done", false) and tt < 1200.0:
 		_refit(tt)
-		var parts: Array = g.msiege.parts(e, "vharr").filter(func(s): return str(s.goal) == "mshd")
+		var parts: Array = g.msiege.parts(e, foe).filter(func(s): return str(s.goal) == "mshd")
 		var shd := nearest(parts, g.S.player)
 		var near := nearest(foes().filter(func(s): return not s.has("goal")), g.S.player)
 		var pick_s := shd if not shd.is_empty() and (near.is_empty() or g.S.player.distance_to(near.p) > 260.0 or fposmod(tt, 12.0) < 8.0) else near
 		_space(pick_s, e.p, tt)
 		tt += DT
-	print("  battle   %s  %.1f min, shot down %d, lowest hull %d%%, line %d%%" % ["way in open" if g.wfinale.window(e) else "NOT OPEN", tt / 60.0, deaths, int(min_hull * 100), int(g.battle.frac(e, "concord") * 100)])
+	print("  battle   %s  %.1f min, shot down %d, lowest hull %d%%, line %d%%" % ["way in open" if g.wfinale.window(e) else "NOT OPEN", tt / 60.0, deaths, int(min_hull * 100), int(g.battle.frac(e, str(e.ally)) * 100)])
 	var t1 := 0.0
 	while g.wfinale.prompt().is_empty() and t1 < 300.0:
 		_refit(t1)
@@ -738,7 +754,7 @@ func _act3_battle(k: String, pick: int):
 	while not e.get("done", false) and tt < 600.0:
 		_space({}, g.battle.safe_pos(e), tt)
 		tt += DT
-	print("  after    battle over %s, Broodcrown gone %s, branch %d, flags %s, Concord %d, Rustbanner %d" % [e.get("done", false), g.mothers.lost("ship:vharr"), int(g.story.rec(k).branch), str(g.story.st().flags.keys().filter(func(f): return str(f).begins_with("song_") or str(f).begins_with("plan_") or str(f).begins_with("bench_") or str(f).begins_with("promise_"))), int(g.factions.standing("concord")), int(g.factions.standing("rust"))])
+	print("  after    battle over %s, their ship gone %s, branch %d, flags %s, Concord %d, Rustbanner %d" % [e.get("done", false), g.mothers.lost("ship:" + foe), int(g.story.rec(k).branch), str(g.story.st().flags.keys().filter(func(f): return str(f).begins_with("song_") or str(f).begins_with("light_") or str(f).begins_with("plan_") or str(f).begins_with("bench_") or str(f).begins_with("promise_"))), int(g.factions.standing("concord")), int(g.factions.standing("rust"))])
 	print("  music    ", ", ".join(heard.keys()))
 	_reload(k, -1)
 

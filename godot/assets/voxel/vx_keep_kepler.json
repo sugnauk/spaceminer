@@ -1,0 +1,19 @@
+{
+ "name": "vx_keep_kepler",
+ "voxel": 1.5,
+ "w": 52,
+ "h": 52,
+ "pad": 1,
+ "depth": 73,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    0.0,
+    5.0
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.3333
+}

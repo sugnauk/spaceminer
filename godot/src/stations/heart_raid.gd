@@ -18,6 +18,7 @@ extends "res://src/stations/warbase_raid.gd"
 ##           and everything aboard comes after you. `lure`: they only listen, and
 ##           the singers walk out with you. The floor goes behind you (front()).
 ## What is cut stays cut if you leave or go down (the event's `inside`).
+## The Concord's ship has a vault instead: vault_raid.gd, built on this.
 
 const Oruun := preload("res://src/stations/oruun.gd")
 const Finale := preload("res://src/stations/site_finale.gd")
@@ -98,16 +99,28 @@ func build():
 	ship_p = at_deck(bs.ship)
 	super()
 	_veils()
-	var box := Rect2(ship_p - Vector2(142, 36), Vector2(284, 66))
-	solids.append(box)
-	for q in [Vector2(-90, 60), Vector2(90, 60), Vector2(-130, 150), Vector2(130, 150), Vector2(0, 120), Vector2(-60, 220), Vector2(60, 220)]:
-		lamps.append(ship_p + q)
+	_dress_heart()
 	var was: Dictionary = mission.get("inside", {})
 	for i in range(mini(2, int(was.get("cuts", 0)))):
 		goals[i].done = true
 	if bool(was.get("beaten", false)):
 		ph = "kneel"
+	if cuts() >= 2:
+		_open_way()
+	if not was.is_empty():
+		_mags()               # nobody comes back in with nothing to shoot
 	_shut()
+
+## What stands in the heart: the old ship, and the light round her.
+func _dress_heart():
+	var box := Rect2(ship_p - Vector2(142, 36), Vector2(284, 66))
+	solids.append(box)
+	for q in [Vector2(-90, 60), Vector2(90, 60), Vector2(-130, 150), Vector2(130, 150), Vector2(0, 120), Vector2(-60, 220), Vector2(60, 220)]:
+		lamps.append(ship_p + q)
+
+## What the place at the end is called on the plan.
+func heart_name() -> String:
+	return str(bs.posts[-1][0])
 
 func _goals():
 	for a in bs.sabotage:
@@ -140,7 +153,7 @@ func cuts() -> int:
 
 func _guards():
 	for i in range(rooms.size()):
-		if str(bs.posts[i][0]) == "The Heart":
+		if str(bs.posts[i][0]) == heart_name():
 			continue
 		for k in range(int(bs.posts[i][1]) + (int(td().extra) if i > 1 else 0)):
 			for tries in range(30):
@@ -152,20 +165,25 @@ func _guards():
 						e.shocked = 9.0e5       # you beat their captain before you left
 					break
 
-## Whoever you chose to ride with you.
+## Whoever you chose to ride with you: {names, hp: times a hand's, folk}.
+func riders() -> Dictionary:
+	if g.story.flag("bench_cutters"):
+		return {"names": CUTTERS, "hp": 1.15, "folk": func(i): return Folk.armed("dockhand", i + 7)}
+	return {"names": Finale.MARINES, "hp": 1.7, "folk": func(i): return Folk.armed("officer", i + 7, 6)}
+
 func spawn_allies():
 	super()
-	var cut: bool = g.story.flag("bench_cutters")
+	var who := riders()
 	for i in range(3):
 		var p: Vector2 = clear_spot(exit_p + Vector2(-40.0, -26.0 + 26.0 * i))
-		var hp: float = g.roles.SQUAD_HP * (1.15 if cut else 1.7)
-		allies.append({"name": str(CUTTERS[i] if cut else Finale.MARINES[i]), "p": p, "hp": hp, "max_hp": hp, "face": PI, "walk": 0.0, "moving": false, "cool": 0.3 + 0.2 * i,
-			"to": p, "down": false, "slot": allies.size(), "marine": true, "folk": Folk.armed("mechanic" if cut else "officer", i + 7, -1 if cut else 6)})
+		var hp: float = g.roles.SQUAD_HP * float(who.hp)
+		allies.append({"name": str(who.names[i]), "p": p, "hp": hp, "max_hp": hp, "face": PI, "walk": 0.0, "moving": false, "cool": 0.3 + 0.2 * i,
+			"to": p, "down": false, "slot": allies.size(), "marine": true, "folk": who.folk.call(i)})
 	g.wfinale.say(_event(), "land")
 	if str(mission.get("at", "")) == "heart":
 		for i in range(2):
 			_freed(goals[i])
-		player.p = clear_spot(at_deck(Vector2(39.0, 26.0)))
+		player.p = clear_spot(at_deck(bs.get("near", Vector2(39.0, 26.0))))
 
 func _event() -> Dictionary:
 	return g.gevents.get_event(int(mission.ev))
@@ -213,6 +231,13 @@ func _finish(q: Dictionary):
 		_wave(int(WAVE[cuts() - 1]) + tier_n() / 3, q.p)
 	_keep()
 
+## What closed the last room off is out of the way, for good.
+func _open_way():
+	for w in veils:
+		solids = solids.filter(func(r): return r != w.box)
+	if astar != null:
+		build_nav()
+
 ## Your people hand you what they carry.
 func _mags():
 	if g.loadout.restock(false) > 0:
@@ -232,11 +257,8 @@ func _freed(q: Dictionary):
 	if cuts() >= 2 and singers.is_empty():
 		for i in range(FOLK):
 			singers.append({"who": Oruun.make("singer" if i % 3 == 0 else "kin", rng), "p": ship_p + Vector2(-118.0 + 34.0 * i + (0.0 if i < 4 else 6.0), 44.0 + 7.0 * (i % 2)), "face": PI * 0.5, "walk": 0.0, "moving": false})
-	if cuts() == 2 and not veils.is_empty():
-		for w in veils:
-			solids = solids.filter(func(r): return r != w.box)
-		if astar != null:
-			build_nav()
+	if cuts() == 2:
+		_open_way()
 	if lmap != null:
 		relight()
 
@@ -254,7 +276,7 @@ func _wave(n: int, near_p: Vector2):
 			var r := rng.randi() % rooms.size()
 			var q := _in_place(r)
 			var d := q.distance_to(player.p)
-			if d > 260.0 and d < 700.0 and not blocked(q, 8.0) and (cuts() >= 2 or gr.place(floori(q.x / T), floori(q.y / T)) != "The Heart"):
+			if d > 260.0 and d < 700.0 and not blocked(q, 8.0) and (cuts() >= 2 or gr.place(floori(q.x / T), floori(q.y / T)) != heart_name()):
 				p = q
 				break
 		if p == Vector2.INF:
@@ -287,7 +309,7 @@ func step_mission(dt: float):
 	spikes = spikes.filter(func(s): return float(s.t) < 0.9)
 	if dead or leaving:
 		return
-	if cuts() >= 2 and ph in ["in", "boss"]:
+	if sings() and cuts() >= 2 and ph in ["in", "boss"]:
 		sing_t += dt
 		if sing_t >= float(SING[1 if stage >= 3 else 0]):
 			sing_t = 0.0
@@ -303,6 +325,9 @@ func step_mission(dt: float):
 			_ask(dt)
 		"out":
 			_run(dt)
+
+func sings() -> bool:
+	return true
 
 func _heart_near(p: Vector2) -> bool:
 	return p.distance_to(at_deck((bs.heart as Rect2).get_center())) < (bs.heart as Rect2).size.x * 0.5 * T - 6.0
@@ -560,7 +585,7 @@ func objective_text() -> String:
 # ---------------------------------------------------------------- the way out
 
 func die():
-	if dead:
+	if dead or might.fall():
 		return
 	_keep()
 	g.wfinale.on_leave(mission, -1, true)
@@ -620,22 +645,12 @@ func paint_light(lm):
 
 func draw_room(v):
 	super(v)
+	draw_heart(v)
 	var none := Color(0, 0, 0, 1)
-	var beat := 0.5 + 0.5 * sin(t * 2.0)
-	if visible_at(ship_p, 260.0) and ship_z < 420.0:
-		var free := goals[2].done as bool
-		v.put("vx_sixth_ship" if free else "vx_sixth_ship_grown", ship_p, 0.0, SHIP_SC, none, 4.0 + ship_z, ship_p.y + 28.0)
-		v.add_light(ship_p + Vector2(0, 34), 46.0 + ship_z, 300.0, SONG_L.lerp(Color(0.8, 0.6, 1.0), beat), 0.5 + 0.9 * _song() + 0.3 * beat + (1.0 if ship_z > 0.0 else 0.0))
-		if ship_z > 0.0:
-			for i in range(5):
-				var p := ship_p + Vector2(-110.0 + 55.0 * i, 20.0)
-				v.add_light(p, 6.0, 90.0, SONG_L, 1.3)
-				if i % 2 == 0:
-					Energy.puff(v, p, fposmod(t * 0.9 + i * 0.3, 1.0), 1.6, v.energy(SONG_L), ship_z * 0.4, p.y + 40.0)
 	if veil_k > 0.02:
 		for w in veils:
 			if visible_at(w.p, 60.0):
-				v.put("vx_sixth_veil", w.p, float(w.a), 0.82 * veil_k + 0.03 * sin(t * 2.0 + (w.p as Vector2).x), none, 0.0, (w.p as Vector2).y + 3.0)
+				draw_veil(v, w)
 	for i in range(singers.size()):
 		var b: Dictionary = singers[i]
 		if visible_at(b.p, 40.0) and not (outcome == 0 and ran > 1.5):
@@ -666,6 +681,23 @@ func draw_room(v):
 			if floor_at(p):
 				v.add_light(p, 10.0, 130.0, Color(1.0, 0.45, 0.15), 1.6 + 0.5 * sin(t * 9.0 + i))
 				Blasts.flame(v, p, t + i * 0.3, 1.5, i * 1.1, 2.0, p.y)
+
+func draw_heart(v):
+	var none := Color(0, 0, 0, 1)
+	var beat := 0.5 + 0.5 * sin(t * 2.0)
+	if visible_at(ship_p, 260.0) and ship_z < 420.0:
+		var free := goals[2].done as bool
+		v.put("vx_sixth_ship" if free else "vx_sixth_ship_grown", ship_p, 0.0, SHIP_SC, none, 4.0 + ship_z, ship_p.y + 28.0)
+		v.add_light(ship_p + Vector2(0, 34), 46.0 + ship_z, 300.0, SONG_L.lerp(Color(0.8, 0.6, 1.0), beat), 0.5 + 0.9 * _song() + 0.3 * beat + (1.0 if ship_z > 0.0 else 0.0))
+		if ship_z > 0.0:
+			for i in range(5):
+				var p := ship_p + Vector2(-110.0 + 55.0 * i, 20.0)
+				v.add_light(p, 6.0, 90.0, SONG_L, 1.3)
+				if i % 2 == 0:
+					Energy.puff(v, p, fposmod(t * 0.9 + i * 0.3, 1.0), 1.6, v.energy(SONG_L), ship_z * 0.4, p.y + 40.0)
+
+func draw_veil(v, w: Dictionary):
+	v.put("vx_sixth_veil", w.p, float(w.a), 0.82 * veil_k + 0.03 * sin(t * 2.0 + (w.p as Vector2).x), Color(0, 0, 0, 1), 0.0, (w.p as Vector2).y + 3.0)
 
 func draw_goal(v, q: Dictionary):
 	var p: Vector2 = (q.p as Vector2) + Vector2(0, -25)
