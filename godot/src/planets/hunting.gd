@@ -86,7 +86,9 @@ func _init(f):
 	rng.seed = int(sc.site.get("seed", 1)) ^ 0x6a11 ^ (int(sc.g.sites.st().visits.get(str(sc.site.get("key", "")), 0)) * 7919)
 	for a in fauna.beasts:
 		arm(a)
-	if str(sc.contract.get("type", "")) == "hunt":
+	if sc.giant_job():
+		pass                      # it has the place to itself (giants/giant_hunt.gd)
+	elif str(sc.contract.get("type", "")) == "hunt":
 		terms = sc.contract.hunt
 		_stock()
 	elif int(sc.contract.get("beasts", 0)) > 0:

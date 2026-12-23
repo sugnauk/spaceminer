@@ -1,0 +1,168 @@
+extends RefCounted
+## The giant beasts (g.giants): who they are, the contracts for them, and what
+## you have killed. The hunt itself is giant_hunt.gd, each beast its own file.
+##
+## A contract turns up on a Contract Hub board once you have killed NEED named
+## animals (hunting.gd), in or near the country the beast lives in. The next of
+## its kind is one tier harder, and none is seen until you have done REST other
+## jobs. The terms go in the contract's m.hunt, mode "giant".
+##
+## Store: kills {kind: n}, heads [{kind, name, t, tier, wi}] (what hangs in the
+## base armoury), rest {kind: ground jobs done before the next}, seen.
+
+const Biomes := preload("res://src/planets/biomes.gd")
+const NEED := 3
+const REST := 5
+const ODDS := 0.35                # a board that could post one, once you have killed one
+const JUMPS := 3                  # how far off its country may lie
+const PAY := 1.7
+
+## at: places on the field, 0..1. model: a sprite, or a set giant_hunt.gd lays out.
+const KINDS := {
+	"worm": {"name": "Great worm", "biomes": ["desert", "badlands"], "tier": 4, "cuts": [0.6, 0.25],
+		"names": ["Old Tremor", "The Undertow", "Mother Dune", "Long Hunger", "The Sandking", "Deep Annie", "Grandfather Drum"],
+		"desc": "%s, a Great worm, has eaten two survey crews at %s on %s. It hears footsteps through the sand. Track it, bait it and kill it",
+		"signs": [
+			{"key": "spines", "label": "Look at the broken spines", "at": [0.2, 0.56], "model": "spines", "say": "Fresh spines and a cracked plate: something has hurt its collar already. It'll break sooner"},
+			{"key": "carcass", "label": "Look at the carcass", "at": [0.5, 0.17], "model": "vx_gb_worm_carcass", "k": 1.0, "a": 0.2, "say": "Bitten through in one go, from below. You know what to feel for now: more warning before it comes up"},
+			{"key": "rock", "label": "Look at the split rock", "at": [0.82, 0.54], "model": "rock", "say": "It threw itself at the rock here, and lay stunned beside it. Lure it onto rock: it'll stay down longer"}],
+		"baits": [
+			{"key": "rocks", "label": "Rock on both sides", "at": [0.52, 0.32], "say": ""},
+			{"key": "carcass", "label": "Near the carcass: it feeds longer", "at": [0.36, 0.42], "say": ""},
+			{"key": "camp", "label": "Close to the camp and its ammunition", "at": [0.5, 0.78], "say": ""}],
+		"parts": {"collar": "gw_collar", "belly": "gw_belly", "back": "gw_spine", "jaws": "gw_fang"}, "always": "gw_ember"},
+}
+const DATE := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+var g
+var store_key := "giants"
+var rng := RandomNumberGenerator.new()
+
+func _init(game):
+	g = game
+	rng.randomize()
+
+func store_default() -> Dictionary:
+	return {"kills": {}, "heads": [], "rest": {}, "seen": {}}
+
+func store_migrate(s: Dictionary, _from_version: int):
+	s.merge(store_default())
+
+func st() -> Dictionary:
+	return g.stores.section(self)
+
+func kills(kind: String) -> int:
+	return int(st().kills.get(kind, 0))
+
+func unlocked() -> bool:
+	return int(g.S.stats.get("alphas", 0)) >= NEED
+
+static func on(m: Dictionary) -> bool:
+	return m.get("hunt") is Dictionary and str(m.hunt.get("mode", "")) == "giant"
+
+# --------------------------------------------------------------- contracts
+
+## Wild sites in its country, the nearest system first.
+func places(kind: String, si: int) -> Array:
+	var best := JUMPS + 1
+	var out: Array = []
+	for x in [si] + range(g.db.systems.size()).filter(func(i): return i != si):
+		if x != si and g.galaxy.jump_lock(x) != "":
+			continue
+		var mine: Array = g.sites.sites_in_system(x).filter(func(s): return bool(s.get("wild", false)) and not s.get("story", false) \
+			and g.progress.planet_open(g.sites.planet_of(s)) and Biomes.key_of(s) in KINDS[kind].biomes)
+		if mine.is_empty():
+			continue
+		var d: int = g.legacy.jumps_to(si, x)
+		if d < best:
+			best = d
+			out = mine
+		if d == 0:
+			break
+	return out
+
+## The board in system si has changed: a giant's contract, or {}.
+func offer(si: int) -> Dictionary:
+	if not unlocked() or on(g.ground.active()):
+		return {}
+	var done := int(g.ground.st().done)
+	var kinds: Array = KINDS.keys().filter(func(k): return done >= int(st().rest.get(k, 0)))
+	kinds = kinds.filter(func(k): return kills(k) == 0 or rng.randf() < ODDS)
+	if kinds.is_empty():
+		return {}
+	return make(kinds[rng.randi() % kinds.size()], si)
+
+func make(kind: String, si: int, at := {}) -> Dictionary:
+	var d: Dictionary = KINDS[kind]
+	var picks: Array = [at] if not at.is_empty() else places(kind, si)
+	if picks.is_empty():
+		return {}
+	var s: Dictionary = picks[rng.randi() % picks.size()]
+	var gr = g.ground
+	var tier := mini(gr.MAX_TIER, int(d.tier) + kills(kind))
+	var heads: Array = st().heads.map(func(h): return str(h.name))
+	var names: Array = (d.names as Array).filter(func(n): return not heads.has(n))
+	if names.is_empty():
+		names = d.names
+	gr.st().seq = int(gr.st().seq) + 1
+	var nm := str(names[rng.randi() % names.size()])
+	return {"id": "g%d" % int(gr.st().seq), "type": "hunt", "illegal": false, "foe": str(s.get("foe", "bandit")) if str(s.get("foe", "")) != "" else "bandit", "tier": tier, "seed": rng.randi(),
+		"wi": g.sites.planet_of(s), "site": str(s.name), "site_key": str(s.key), "reward": gr.surface_pay(tier, PAY),
+		"name": "Big hunt: %s" % nm, "desc": str(d.desc) % [nm, str(s.name), g.sites.body_name(s)],
+		"hunt": {"mode": "giant", "kind": kind, "name": nm, "read": [], "tries": 0, "broken": []}}
+
+# --------------------------------------------------------------- the kill
+
+func on_break(terms: Dictionary, _key: String):
+	g.S.stats["giant_pieces"] = int(g.S.stats.get("giant_pieces", 0)) + 1
+	terms.erase("lie")
+
+func on_kill(m: Dictionary, terms: Dictionary):
+	var k := str(terms.kind)
+	st().kills[k] = kills(k) + 1
+	st().rest[k] = int(g.ground.st().done) + 1 + REST       # this one counts too
+	st().heads.append({"kind": k, "name": str(terms.name), "t": Time.get_unix_time_from_system(), "tier": int(m.get("tier", 4)), "wi": int(m.get("wi", 0))})
+	g.S.stats["giants"] = int(g.S.stats.get("giants", 0)) + 1
+	var wi := int(m.get("wi", 0))
+	g.legacy.on_giant(str(terms.name), wi)
+	g.news.report("discovery", "%s is dead: one hunter brought the %s down at %s" % [str(terms.name), str(KINDS[k].name).to_lower(), str(m.get("site", ""))], [g.db.system_of(wi)], {"hist": true})
+
+## A part for every piece you broke, and one it always gives.
+func loot(terms: Dictionary) -> Array:
+	var d: Dictionary = KINDS[str(terms.kind)]
+	var out: Array = [{"k": str(d.always), "n": 1}]
+	for b in terms.get("broken", []):
+		if (d.parts as Dictionary).has(b):
+			out.append({"k": str(d.parts[b]), "n": 1})
+	return out
+
+static func date(t: float) -> String:
+	var d := Time.get_datetime_dict_from_unix_time(int(t))
+	return "%d %s %d" % [int(d.day), DATE[int(d.month) - 1], int(d.year)]
+
+# ------------------------------------------------------------ on the wall
+
+const Worm := preload("res://src/planets/giants/worm_body.gd")
+
+## What hangs in the armoury: the last of each kind you killed, newest first.
+func heads() -> Array:
+	var out: Array = []
+	for h in st().heads:
+		out = out.filter(func(o): return str(o.kind) != str(h.kind))
+		out.push_front(h)
+	return out
+
+## "Great worm, Veteran. Killed on 22 Dec 2026 at Terra"
+func about(h: Dictionary) -> String:
+	var wi := int(h.get("wi", 0))
+	return "%s, %s. Killed on %s, %s" % [str(KINDS[str(h.kind)].name), g.ground.tier_name({"tier": int(h.tier)}), date(float(h.t)), str(g.db.planets[wi].name)]
+
+## A head on its mount, standing at p.
+func draw_head(v, p: Vector2, lift: float, kind: String, order: float, lit := false):
+	v.put("vx_arm_rare", p, 0.0, 1.0, Color(0, 0, 0, 1), lift, order)
+	v.put("vx_gb_worm_mount", p - Vector2(0, 6), 0.0, 0.9, Color(0, 0, 0, 1), lift + 5.0, order + 0.01)
+	match kind:
+		"worm":
+			var at := Vector3(p.x, p.y - 1.0, lift + 50.0)
+			Worm.head(v, at, Vector3(0.12, 0.82, 0.34).normalized(), Vector2(0, 1), {"open": 0.7, "glow": 0.0, "roll": 0.0}, 0.42, Callable(), 0.08 if lit else 0.0)
+	v.add_light(p + Vector2(0, 40), lift + 60.0, 92.0, Color(1.0, 0.82, 0.6), 1.5 if lit else 1.0)

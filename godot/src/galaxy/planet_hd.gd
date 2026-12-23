@@ -26,8 +26,18 @@ const FACE_WEB := 640
 const GUTTER := 8
 
 ## Shader kind per planet type (planet_hd_bake.gdshaderinc).
-const KINDS := {"temperate": 0, "ocean": 0, "volcanic": 1, "frozen": 2, "gas": 3, "toxic": 3,
+const KINDS := {"temperate": 0, "ocean": 0, "volcanic": 1, "frozen": 2, "gas": 3, "toxic": 9,
 	"crystalline": 4, "metallic": 8, "anomalous": 5, "desert": 6, "rogue": 7, "magnetic": 7}
+
+## Gas giants come in several families (tan bands, pale cream, ice blue, rust
+## and violet), picked by seed: [bands dark to light, great storm].
+const GAS := [
+	[["#6b4230", "#a86f45", "#d2a26a", "#ecd0a0", "#fbf0dc"], "#c4502f"],
+	[["#8a7350", "#b89c6c", "#d8c292", "#ece0b8", "#fbf6e4"], "#a8763c"],
+	[["#173a6e", "#2c66a0", "#4f97c4", "#93cbe0", "#e2f6fa"], "#f0f8ff"],
+	[["#4a1f1c", "#8a3b2a", "#c46a3e", "#e6ad74", "#f8e4c4"], "#f4d9a4"],
+	[["#2f2350", "#5a4486", "#8f74b4", "#c8b0d6", "#f2e6f2"], "#e88f9c"],
+]
 
 var material := ShaderMaterial.new()
 static var detail: NoiseTexture2D   # shared tiling bump noise for close-ups
@@ -97,34 +107,35 @@ static func describe(p: Dictionary, type_override := "") -> Dictionary:
 	var hi := Color(pal.get("rim", "#ffffff"))
 	var cloud_amt := 0.0
 	var sea := 0.5
-	var edge := 0.0
 	var cities := 0.0
 	match kind:
 		"temperate", "ocean":
 			cols = [pal.deep, pal.sea, pal.shore] + pal.land + [pal.ice]
 			sea = 0.5 if kind == "temperate" else 0.56
-			cloud_amt = 0.48
+			cloud_amt = 0.36 if kind == "temperate" else 0.44
 			cities = 1.0
 		"volcanic":
 			cols = pal.crust + [pal.lava[0], pal.lava[2]]
 			hi = Color(pal.lava[0]).lerp(Color(pal.lava[1]), 0.5)
-			cloud_amt = 0.22
+			cloud_amt = 0.2
 			cities = 0.25
 		"frozen":
 			cols = pal.ice + [pal.crack]
 			cloud_amt = 0.25
 			cities = 0.35
 		"gas":
-			cols = pal.bands.duplicate()
-			hi = Color(pal.storm)
+			var fam: Array = GAS[int(p.get("seed", 0)) % GAS.size()]
+			cols = fam[0].duplicate()
+			hi = Color(fam[1])
 		"toxic":
 			cols = pal.bands.duplicate()
 			hi = Color(pal.bands[4])
-			cloud_amt = 0.32
+			sea = 0.46
+			cloud_amt = 0.4
+			cities = 0.3
 		"crystalline":
 			cols = pal.facets.duplicate()
 			hi = Color(pal.glow[0])
-			edge = 1.0
 			sea = 0.44
 			cloud_amt = 0.22
 			cities = 0.35
@@ -134,7 +145,7 @@ static func describe(p: Dictionary, type_override := "") -> Dictionary:
 			cities = 0.5
 		"anomalous":
 			cols = pal.swirl.duplicate()
-			hi = Color(pal.glow[1])
+			hi = Color(pal.glow[0])
 		"desert":
 			cols = pal.dunes.duplicate()
 			cloud_amt = 0.14
@@ -149,6 +160,10 @@ static func describe(p: Dictionary, type_override := "") -> Dictionary:
 	while packed.size() < 8:
 		packed.append(packed[packed.size() - 1])
 	var seed_v := int(p.get("seed", 0))
+	# no two worlds of a type alike: more or less sea and weather each
+	var vary := float((seed_v * 37) % 101) / 100.0 - 0.5
+	sea += vary * 0.05
+	cloud_amt *= 1.0 + vary * 0.3
 	return {
 		"type": kind,
 		"kind": int(KINDS.get(kind, 0)),
@@ -158,21 +173,32 @@ static func describe(p: Dictionary, type_override := "") -> Dictionary:
 		"rim": Color(pal.get("rim", "#9fd0ff")),
 		"cloud_amt": cloud_amt,
 		"sea": sea,
-		"edge_glow": edge,
 		"cities": cities,
+		"pose": pose_for(seed_v),
+		"turning": 1.0 if kind == "gas" else 0.0,
 		"seed": float(seed_v % 97) * 1.37,
 		"spin": 0.004 + float(seed_v % 5) * 0.001,
-		"relief": 0.25 if kind in ["gas", "toxic"] else 0.75,
+		"relief": 0.12 if kind == "gas" else 0.75,
 		"atmo": 0.4 if kind == "rogue" else (0.7 if kind in ["metallic", "crystalline"] else 1.0),
 		"base_lights": 0.3 if kind in ["temperate", "ocean"] else 0.0,
 	}
 
+## How the planet leans: view directions to planet directions. Its axis points
+## up the screen and a little toward you, so you see one pole, the equator and
+## every climate between rather than looking straight down on an ice cap.
+static func pose_for(seed_v: int) -> Basis:
+	var lean := float((seed_v * 53) % 97) / 96.0 - 0.5
+	var z := Vector3(lean * 0.9, -0.78, 0.5).normalized()
+	var x := z.cross(Vector3(0, 0, 1)).normalized()
+	var turned := Basis(x, z.cross(x), z).transposed()
+	return Basis(Vector3(0, 0, 1), float(seed_v % 89) / 89.0 * TAU) * turned
+
 ## Point the material at this planet and bake its atlases if they changed.
 func show_planet(d: Dictionary):
 	var m := material
-	for k in ["kind", "hi", "cloud", "rim", "cloud_amt", "spin", "atmo", "base_lights"]:
+	for k in ["kind", "hi", "cloud", "rim", "cloud_amt", "spin", "atmo", "base_lights", "pose", "turning"]:
 		m.set_shader_parameter(k, d[k])
-	var want := "%s|%s|%s" % [d.type, d.seed, d.pal]
+	var want := "%s|%s|%s|%s|%s" % [d.type, d.seed, d.pal, d.sea, d.cloud_amt]
 	if want == key:
 		return
 	key = want
@@ -206,7 +232,7 @@ func _bake(d: Dictionary, my_gen: int):
 		b.shader = bake_shader(layer, int(d.kind))
 		b.set_shader_parameter("F", float(face))
 		b.set_shader_parameter("G", float(GUTTER))
-		for k in ["pal", "hi", "cloud_amt", "sea", "seed", "edge_glow", "relief", "cities"]:
+		for k in ["pal", "hi", "cloud_amt", "sea", "seed", "relief", "cities"]:
 			b.set_shader_parameter(k, d[k])
 	var out: Array = []
 	# 3 layers x 6 faces, one face per frame, so no single frame stalls the

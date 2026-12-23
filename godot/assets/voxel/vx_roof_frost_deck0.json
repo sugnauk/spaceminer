@@ -1,0 +1,12 @@
+{
+ "name": "vx_roof_frost_deck0",
+ "voxel": 1.5,
+ "w": 25,
+ "h": 21,
+ "pad": 1,
+ "depth": 14,
+ "volume_atlas": true,
+ "fine": 1.33333,
+ "anchors": {},
+ "parts": {}
+}

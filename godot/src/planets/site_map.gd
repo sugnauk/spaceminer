@@ -53,15 +53,15 @@ static func build(ui, body: VBoxContainer):
 	list.add_child(Kit.text(ui, "heading", "Sites  ·  %s (%s hull)" % [str(h.name), cls], Style.CYAN))
 	if L.needs_shuttle(hid):
 		list.add_child(ui.wrap_lbl("Your %s stays in orbit: a landing-zone shuttle takes you down (the fee covers it)." % str(h.name), 8, Style.GOLD, list.custom_minimum_size.x))
-	var here: String = L.in_corridor()
+	var here: String = L.beacons.here()
 	for b in bl:
 		var bk: String = b.key
 		list.add_child(ui.lbl(("%s  ·  %s" % [str(b.name).to_upper(), "moon, airless" if b.airless else "planet, atmosphere"]), 8, Style.DIM))
 		for s in L.sites_on(bk):
-			list.add_child(_site_row(ui, g, L, s, here == bk, list.custom_minimum_size.x))
+			list.add_child(_site_row(ui, g, L, s, here == str(s.key), list.custom_minimum_size.x))
 	var foot: Label = ui.wrap_lbl("L hulls land at a landing zone's large pad only (the Harrow dropship also at camps and outposts, and L hulls with a mech aboard at wild sites). XL and X hulls take the shuttle from orbit to landing zones. Landing zones charge a fee; outposts and wild sites are free.", 8, Style.DIM, list.custom_minimum_size.x)
 	list.add_child(foot)
-	list.add_child(ui.lbl("Fly into a landing zone (the dashed ring in flight) and press " + g.controls.prompt("use") + " to land  ·  the site you pick here becomes the default", 8, Style.DIM))
+	list.add_child(ui.lbl("Each site has its own light on the planet: fly over it and press " + g.controls.prompt("use") + " to land", 8, Style.DIM))
 
 static func _site_row(ui, g, L, s: Dictionary, in_corr: bool, w: float) -> Control:
 	var key := str(s.key)
@@ -102,9 +102,9 @@ static func _site_row(ui, g, L, s: Dictionary, in_corr: bool, w: float) -> Contr
 		v.add_child(ui.lbl("Weather: " + Weather.forecast(s, float(g.S.get("play_time", 0.0))), 8, Color("#f6e3a6") if float(ws.strength) > 0.0 else Style.DIM))
 	v.add_child(ui.wrap_lbl(str(s.get("desc", "")), 8, Style.TEXT, w - 40.0))
 	var why: String = L.lock(key)
-	var label: String = "Land here" if in_corr else "Fly to the landing zone"
+	var label: String = "Land here" if in_corr else "Fly there"
 	if str(L.st().target) == key and not in_corr:
-		label = "Landing zone marked: fly in"
+		label = "Marked: fly there"
 	var b: Button = ui.btn(label if why == "" else why, func(): L.choose(key), why != "", why, 8)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_END
 	v.add_child(b)
@@ -151,20 +151,10 @@ class GlobeView extends Control:
 			add_child(rect)
 			globes.append([rect, c, r, str(b.key)])
 			for s in g.landing.sites_on(str(b.key)):
-				var rng := RandomNumberGenerator.new()
-				rng.seed = int(s.get("seed", 1)) * 7 + 3
-				# seeded spot on the visible face, kept apart from the others
-				var at := c
-				for _try in 16:
-					var a := rng.randf() * TAU
-					var rr := sqrt(rng.randf()) * 0.72
-					at = c + Vector2.from_angle(a) * rr * r
-					var clear := true
-					for o in marks:
-						if (o[0] as Vector2).distance_to(at) < maxf(r * 0.38, 26.0):
-							clear = false
-					if clear:
-						break
+				if not g.landing.beacons.known(s):
+					continue
+				# the same spot as on the globe you fly over
+				var at: Vector2 = c + Vector2(g.landing.beacons.on_disc(str(b.key))[str(s.key)]) * r
 				marks.append([at, s, big])
 		over = Control.new()
 		over.mouse_filter = Control.MOUSE_FILTER_IGNORE

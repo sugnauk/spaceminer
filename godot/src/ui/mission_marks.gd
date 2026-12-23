@@ -51,9 +51,9 @@ func targets(fresh := false) -> Array:
 func invalidate():
 	_ms = -100000
 
-func _t(key: String, title: String, col: Color, wi: int, p, label: String, place := "space") -> Dictionary:
+func _t(key: String, title: String, col: Color, wi: int, p, label: String, place := "space", site := "") -> Dictionary:
 	var si: int = g.db.system_of(wi) if wi >= 0 and wi < g.db.planets.size() else -1
-	return {"key": key, "title": title, "label": label, "col": col, "si": si, "wi": wi, "p": p, "place": place}
+	return {"key": key, "title": title, "label": label, "col": col, "si": si, "wi": wi, "p": p, "place": place, "site": site}
 
 func _cat_col(cat: String) -> Color:
 	var C: Dictionary = g.contracts_app.CATS if g.get("contracts_app") != null else {}
@@ -88,7 +88,7 @@ func _space(out: Array):
 				continue
 			var at_home: bool = (str(o.kind) == "talk" and not o.has("mother")) or (str(o.kind) == "extract" and (tg.p as Vector2) == Vector2.ZERO)
 			if str(o.kind) == "land":
-				out.append(_t(key, title, col, int(tg.planet), tg.p, str(tg.label), "surface"))
+				out.append(_t(key, title, col, int(tg.planet), tg.p, str(tg.label), "surface", str(o.site_key)))
 				continue
 			out.append(_t(key, title, col, int(tg.planet), tg.p, str(tg.label), "station" if at_home else "space"))
 			continue
@@ -119,8 +119,8 @@ func _ground(out: Array):
 		return
 	if m.has("site_key") and g.get("sites") != null and g.get("landing") != null:
 		var s: Dictionary = g.sites.site(str(m.site_key))
-		var p = g.landing.corridor(str(s.get("body", "")).to_lower(), wi) if not s.is_empty() else null
-		out.append(_t("ground:" + str(m.id), str(m.name), col, wi, p, "LAND: " + str(m.get("site", "")).to_upper(), "surface"))
+		var p = g.landing.site_pos(str(m.site_key), wi) if not s.is_empty() else null
+		out.append(_t("ground:" + str(m.id), str(m.name), col, wi, p, "LAND: " + str(m.get("site", "")).to_upper(), "surface", str(m.site_key)))
 		return
 	out.append(_t("ground:" + str(m.id), str(m.name), col, wi, gr.site_pos(m), str(m.get("site", "CONTRACT")).to_upper()))
 
@@ -326,7 +326,7 @@ func draw_world(d, wi: int):
 		var p: Vector2 = t.p
 		var own: bool = str(t.key).begins_with("job:") and str(t.place) == "space"
 		var is_t: bool = str(t.key) == tk
-		if not own and d.visible(p, 120):
+		if not own and str(t.site) == "" and d.visible(p, 120):
 			var col: Color = MISSION if is_t else t.col
 			var r := (13.0 + (2.5 * sin(g.time * 3.0) if is_t else 0.0)) * k
 			# over an escape pod, not on it (art/finds_fx.gd)

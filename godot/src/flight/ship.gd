@@ -3,8 +3,10 @@ extends RefCounted
 ## capacitor, heat, mining weapons, tractor beam and cargo transfer.
 
 const Refit := preload("res://src/core/refit.gd")
+const Ups := preload("res://src/core/upgrades.gd")
 
 ## Gun sizes (v0.24). Bigger guns hit harder but track small targets worse.
+const OVERHEAT := 0.4              # mining output while the weapon is overheated
 const CELL_UNITS := 3              # cargo units per 1x1 hold cell
 const GUN_DPS := 27.0              # an S gun against warships, before upgrades
 const SIZE_DMG := {"S": 1.0, "M": 1.7, "L": 2.8, "XL": 4.5}
@@ -54,7 +56,6 @@ func spec(path: String) -> int:
 func compute():
 	var S: Dictionary = g.S
 	var h: Dictionary = g.db.hull(int(S.hull_id))
-	var up: Dictionary = S.upgrades
 	var pi := int(S.current)
 	var envd: Dictionary = g.db.planets[pi].env
 	var s := {}
@@ -68,7 +69,8 @@ func compute():
 	s.mass = mass
 	var eng := E("engine")
 	var expl := spec("exploration")
-	var lvl_e := 1.0 + 0.09 * int(up.engine)
+	var hid := int(S.hull_id)
+	var lvl_e := Ups.mult(S, hid, "engine")
 	var accel_env := float(envd.get("accel", 1.0))
 	if E("aux").has("frost") or eng.name == "Cryo-hardened drive":
 		accel_env = 1.0
@@ -76,13 +78,14 @@ func compute():
 	s.top = 200.0 * float(h.spd) * float(eng.speed) * lvl_e * (1.1 if expl >= 1 else 1.0) * (1.2 if expl >= 3 else 1.0)
 	s.turn = float(h.turn) * float(eng.turn)
 	# small per-ship mods (refit.gd): a few percent each
-	var hid := int(S.hull_id)
 	s.top *= Refit.mult(S, hid, "speed")
 	s.turn *= Refit.mult(S, hid, "turn")
 	s.engine_energy = float(eng.energy) * (0.7 if expl >= 2 else 1.0)
 	var haul := spec("hauling")
 	s.cells = int(h.get("cargo", 10))
-	s.cap = int((s.cells * CELL_UNITS + int(up.cargo) * 18 + int(E("cargo").cap)) * (1.4 if haul >= 3 else (1.2 if haul >= 1 else 1.0)) * Refit.mult(S, hid, "cargo"))
+	# a cargo part adds at most the ship's own hold again
+	var own: int = s.cells * CELL_UNITS
+	s.cap = int((own * Ups.mult(S, hid, "cargo") + mini(int(E("cargo").cap), own)) * (1.4 if haul >= 3 else (1.2 if haul >= 1 else 1.0)) * Refit.mult(S, hid, "cargo"))
 	var cm := 0.05
 	if E("cargo").name == "Ore compactor":
 		cm *= 0.5
@@ -91,13 +94,13 @@ func compute():
 	s.cargo_mass = cm
 	var w := E("weapon")
 	var ext := spec("extraction")
-	var dmg := 45.0 * pow(1.3, int(up.laser)) * float(h.get("mining", 1.0)) * float(w.dmg)
+	var dmg := 45.0 * Ups.mult(S, hid, "laser") * float(h.get("mining", 1.0)) * float(w.dmg)
 	dmg *= (1.15 if ext >= 1 else 1.0) * (1.25 if ext >= 3 else 1.0)
 	if E("aux").has("overclock"):
 		dmg *= 1.3
 	s.dmg = dmg * (1.0 + g.fmod("mining_dmg")) * Refit.mult(S, hid, "mining")
 	s.kind = str(w.kind)
-	s.range = float(w.range) + int(up.range) * 24.0
+	s.range = float(w.range) + Ups.mark(S, hid, "range") * Ups.RANGE
 	var envE := float(envd.get("energy", 1.0))
 	s.w_energy = float(w.energy) * envE
 	s.w_heat = float(w.heat) * (1.5 if E("aux").has("overclock") else 1.0) * (0.8 if ext >= 2 else 1.0) * float(envd.get("heat", 1.0))
@@ -116,8 +119,8 @@ func compute():
 	s.recycle = float(c.get("recycle", 0.0))
 	var t := E("tractor")
 	var lode := float(h.get("tractor", 1.0))
-	s.reach = (float(t.reach) + int(up.tractor) * 24.0) * lode
-	s.rate = float(t.rate) * (1.0 + 0.15 * int(up.tractor)) * lode * (1.0 + g.fmod("tractor"))
+	s.reach = (float(t.reach) + Ups.mark(S, hid, "tractor") * Ups.REACH) * lode
+	s.rate = float(t.rate) * Ups.mult(S, hid, "tractor") * lode * (1.0 + g.fmod("tractor"))
 	s.streams = int(t.streams) + (2 if lode >= 1.5 else (1 if lode >= 1.2 else 0))
 	s.tractor_energy = float(t.energy)
 	var sc := E("scanner")
@@ -125,6 +128,7 @@ func compute():
 	s.labels = int(sc.get("labels", 0))
 	s.shielded = sc.has("shield")
 	s.reveal = sc.has("reveal")
+	s.beacon = E("aux").has("rare_bonus")      # marks rare cores within scanner range (minimap.gd)
 	var hunt := spec("hunting")
 	s.rare = float(sc.rare) + float(E("aux").get("rare_bonus", 0.0)) + 0.4 * maxf(0.0, float(h.get("scan", 1.0)) - 1.0) + (0.15 if hunt >= 1 else 0.0) + (0.2 if hunt >= 3 else 0.0)
 	s.draw = draw
@@ -135,7 +139,7 @@ func compute():
 	# fuel: bigger hulls carry more and burn more, so range per tank is
 	# set by the Fuel tanks upgrade rather than the hull
 	var mf := sqrt(float(h.mass) / 10.0)
-	s.fuel_cap = 60.0 * mf * float(h.get("fuel", 1.0)) * (1.0 + 0.4 * int(up.get("fuel", 0)))
+	s.fuel_cap = 60.0 * mf * float(h.get("fuel", 1.0)) * Ups.mult(S, hid, "fuel")
 	s.burn = 1.0 * mf
 	st = s
 	if float(S.get("fuel", -1.0)) < 0.0 or float(S.fuel) > s.fuel_cap:
@@ -161,7 +165,7 @@ func gun_dps(sizes: Array, cls: String) -> float:
 	for sz in sizes:
 		var miss := maxi(0, int(SIZE_RANK.get(sz, 0)) - tr)
 		t += float(SIZE_DMG.get(sz, 1.0)) * maxf(0.35, 1.0 - 0.25 * miss)
-	return t * GUN_DPS * pow(1.15, int(g.S.upgrades.get("laser", 0))) * Refit.mult(g.S, int(g.S.hull_id), "guns") * Refit.mult(g.S, int(g.S.hull_id), "rate")
+	return t * GUN_DPS * Ups.mult(g.S, int(g.S.hull_id), "guns") * Refit.mult(g.S, int(g.S.hull_id), "guns") * Refit.mult(g.S, int(g.S.hull_id), "rate")
 
 ## Rental for the turrets that none of your companion bots crews.
 func crew_fee() -> float:
@@ -425,7 +429,7 @@ var ship_seen := {}            # warship id -> last position (runtime: their vel
 func bodies(wi: int) -> Array:
 	var out: Array = []
 	if g.get("base") != null and g.base.hub_kind(wi) != "none":
-		out.append([Vector2.ZERO, g.industry.HUB_BODY_R])
+		out.append([Vector2.ZERO, g.base_hull.CORE_R if g.base_hull.on(wi) else g.industry.HUB_BODY_R])
 	if g.get("exchange") != null:
 		out.append_array(g.exchange.bodies(wi))
 	out.append_array(g.mothers.bodies(wi))
@@ -706,8 +710,36 @@ func power(dt: float, weapon_on: bool, thrusting: float, pulling: bool):
 	elif h < float(st.heat_cap) * 0.6:
 		overheated = false
 
+## What a mining tool does on this ship with the trigger held: its full
+## damage a second, what it settles at once the reactor and cooling reach
+## their limit, and the cheapest shop parts that would fix that. w: a weapon
+## from content.json, the fitted one when left out.
+func sustained(w := {}) -> Dictionary:
+	var fit := E("weapon")
+	var e: Dictionary = fit if w.is_empty() else w
+	var peak := float(st.dmg) * float(e.dmg) / float(fit.dmg)
+	var demand := float(st.draw) + float(st.w_energy) * float(e.energy) / float(fit.energy)
+	var heat := float(st.reactor_heat) + float(st.w_heat) * float(e.heat) / float(fit.heat)
+	var regen := float(st.reactor) + minf(heat, float(st.cool)) * float(st.recycle)
+	var hold := peak
+	var needs: Array = []
+	if demand > regen:
+		hold *= clampf(regen / demand, 0.25, 1.0)
+		needs.append(_cheapest("reactor", "output", demand * float(E("reactor").output) / maxf(0.01, float(st.reactor)), "a stronger reactor"))
+	if heat > float(st.cool):
+		hold *= OVERHEAT
+		needs.append(_cheapest("cooling", "cool", heat * float(E("cooling").cool) / maxf(0.01, float(st.cool)), "stronger cooling"))
+	return {"peak": peak, "hold": hold, "needs": needs}
+
+func _cheapest(slot: String, stat: String, want: float, none: String) -> String:
+	var best := {}
+	for e in g.db.data.EQUIPMENT[slot]:
+		if not e.get("craft", 0) and float(e.get(stat, 0.0)) >= want and (best.is_empty() or float(e.cost) < float(best.cost)):
+			best = e
+	return none if best.is_empty() else str(best.name)
+
 func weapon_factor() -> float:
-	return brownout * (0.4 if overheated else 1.0)
+	return brownout * (OVERHEAT if overheated else 1.0)
 
 const BEAM_COLORS := {"beam": "#a1ffe1", "plasma": "#ff8a3d", "charge": "#ffd27a", "lance": "#ff7ad9", "pulse": "#9fe8ff", "pierce": "#e0a0ff", "chain": "#a0c8ff", "wide": "#ffe08a", "graviton": "#b38cff"}
 

@@ -87,7 +87,7 @@ func rep_bonus() -> float:
 func price(i: int, wi: int, player := false) -> float:
 	var base := float(g.db.res(i).value)
 	var p := base * mult(i) * region(wi)
-	var f := 1.0 + int(g.S.upgrades.refine) * 0.08 + rep_bonus()
+	var f: float = 1.0 + int(g.S.upgrades.refine) * g.ups.SALE_PER + rep_bonus()
 	var w: Dictionary = g.S.worlds[wi]
 	for b in w.structures:
 		if b.key == "tradeport":
@@ -407,6 +407,8 @@ func abandon(id: int):
 			g.jobs.on_abandon(o)
 			g.jobs.record(o, "abandoned")
 			g.S.contracts.active.erase(o)
+			if o.has("run"):
+				g.runs.put_back(o)
 			return
 
 func progress_of(o: Dictionary) -> float:
@@ -476,3 +478,5 @@ func complete(o: Dictionary):
 		g.goals.toast("contract", "Mission complete", "+" + g.fmt(float(r.credits)) + " CR · +" + str(int(xp)) + " XP", Color("#7be07b"))
 	if int(g.S.contracts.done) >= 10:
 		g.progress.unlock_achievement("contracts10")
+	if o.has("run"):
+		g.runs.on_space(o, true, float(r.credits) + extra)

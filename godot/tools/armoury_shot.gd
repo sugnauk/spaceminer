@@ -8,6 +8,7 @@ extends SceneTree
 ## zoom: the on-foot zoom level, 0.65 to 1.6 ("-" = 1).
 ## Then, for the base: how many plain guns, named guns, plain suits and boss
 ## suits you keep there, and gun walls and pods fitted, such as 5,3,2,2,2,2.
+## Then the giant beasts' heads on the wall, such as worm.
 ## Run under xvfb-run for a real renderer.
 
 const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
@@ -60,6 +61,7 @@ func kit(g):
 
 func _process(_dt: float) -> bool:
 	frame += 1
+	RenderingServer.render_loop_enabled = frame < 3 or frame > 150      # only what is shot is drawn
 	var g = game
 	if frame == 40:
 		if g.ui.get("front") != null and g.ui.front != null:
@@ -93,6 +95,9 @@ func _process(_dt: float) -> bool:
 				g.home.st().arm = {"wall": keep[4], "pod": keep[5]}
 			for k in list:
 				g.home.guns().append({"key": k, "r": 1})
+			if OS.get_cmdline_user_args().size() >= 8:
+				for k in OS.get_cmdline_user_args()[7].split(","):
+					g.giants.st().heads.append({"kind": k, "name": "Old Tremor", "t": 1798000000.0, "tier": 4, "wi": 0})
 			var wi: int = g.base.base_wi()
 			g.travel(wi)
 			g.exchange._swap(g.exchange.BASE, {"wi": wi, "home": true, "bay": 1, "label": "HOME BASE", "sub": ""})

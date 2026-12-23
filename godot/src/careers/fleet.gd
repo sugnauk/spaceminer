@@ -43,6 +43,8 @@ func parked(u: Dictionary) -> bool:
 
 ## Where a parked vehicle sits: a ring of berths round the base.
 func berth(u: Dictionary, i: int) -> Vector2:
+	if g.base_hull.on(int(g.base.st().wi)):
+		return g.base_hull.berth(i)
 	var ring := i / 12
 	var a := float(i % 12) / 12.0 * TAU + ring * 0.26
 	return Vector2.from_angle(a) * (g.industry.HUB_BODY_R + 70.0 + ring * 46.0)

@@ -20,6 +20,8 @@ const Routes := preload("res://src/ui/routes.gd")
 ## flight (their "windows" context; see controls.gd).
 const ANYWHERE := ["win_map", "win_inventory", "win_contracts", "win_codex"]
 
+const FULL := "full_panel"     # a panel over the whole screen joins this group: no chip on top of it
+
 var g
 var chip: Button                # on-foot shortcut (the space HUD has its own)
 
@@ -127,7 +129,7 @@ func _process(dt: float):
 	if g == null or g.S.is_empty():
 		return
 	var vs := get_viewport().get_visible_rect().size
-	chip.visible = on_foot() and not g.exchange.covered() and not is_open() and not (g.get("scenes") != null and g.scenes.busy()) and not _suit_up() and not (g.get("landing") != null and g.landing.busy())
+	chip.visible = on_foot() and not g.exchange.covered() and not is_open() and get_tree().get_first_node_in_group(FULL) == null and not (g.get("scenes") != null and g.scenes.busy()) and not _suit_up() and not (g.get("landing") != null and g.landing.busy())
 	if chip.visible:
 		chip.text = "WRISTLINK  " + g.controls.prompt("wristlink")
 		chip.reset_size()

@@ -261,6 +261,12 @@ static func _plan(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 			m.camp = Rect2i(cx - 18 + rng.randi_range(-6, 6), 26, 36, 22)
 			_stamp(m, m.camp, 3, SURF_GROUND)
 			_landing_patch(m, Rect2i(cx - 12, 64, 24, 22), 1)
+		"den":
+			# where a giant beast lives: one wide floor under the back cliffs, with
+			# the landing patch out of its way to the south (giants/giant_hunt.gd)
+			m.field = Rect2i(cx - 50, 21, 100, 40)
+			_stamp(m, m.field, 2, SURF_GROUND)
+			_landing_patch(m, Rect2i(cx - 12, 68, 24, 20), 1)
 		"cave":
 			# v0.57: a rock basin tucked under the back cliffs
 			m.cave = Rect2i(cx - 26 + rng.randi_range(-8, 8), 15, 52, 22)
@@ -428,6 +434,8 @@ static func _content(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator
 		"camp":
 			_camp(m, rng)
 			wild_depth().camp(m, rng)
+		"den":
+			pass
 		"cave":
 			_cave(m, site, rng)
 			wild_depth().cave(m, rng)
