@@ -255,10 +255,21 @@ func _settle(rows: Array):
 				mid += d.p
 				n += 1
 		home.append(mid / maxf(1.0, n))
-	# the front areas move up into the gaps the back ones leave
+	# a small area at the back stands by the windows, not half way down beside a
+	# deep one; the one in front of it comes up into the room that leaves
+	var foot := {}
 	for a in range(AREAS.size()):
-		if int(AREAS[a].band) == 1:
-			home[a].y -= 48.0 * T
+		var tall := 0.0
+		for row in rows[a]:
+			if not row.is_empty():
+				tall += LANE * T + float(row.map(func(d): return float(d.len)).max())
+		var at := int(AREAS[a].band)
+		var col := foot.size() if at == 0 else a - foot.size()
+		if at == 0:
+			home[a].y = minf(home[a].y, EDGE * T + tall * 0.5)
+			foot[col] = home[a].y + tall * 0.5
+		else:
+			home[a].y = minf(home[a].y - 48.0 * T, lerpf(float(foot.get(col, 0.0)) + CROSS * T + tall * 0.5, home[a].y - 48.0 * T, 0.4))
 	for step in range(500):
 		var calm := true
 		for i in range(all.size()):
