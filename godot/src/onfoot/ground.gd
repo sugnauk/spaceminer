@@ -87,6 +87,28 @@ const SURFACE_TYPES := {
 	# over it and at the top of it (src/planets/rooftops.gd, after_hours.gd): a lift in a side street goes up
 	"rooftop": {"name": "Rooftops", "desc": "%s", "kinds": [], "pay": 1.4},
 	"afterhours": {"name": "After hours", "desc": "%s", "kinds": [], "pay": 2.2},
+	# a fight over a place (src/planets/field_jobs.gd); field_offer() makes them
+	"settle": {"name": "Hold the settlement", "desc": "%s", "kinds": [], "pay": 1.5},
+	"convoy": {"name": "Hit the convoy", "desc": "%s", "kinds": [], "pay": 1.35},
+	"ride": {"name": "Ride with the convoy", "desc": "%s", "kinds": [], "pay": 1.4},
+}
+## Those three: how often a board has one where there is open ground to land
+## on, who is behind them, and what the card says ({village or gorge, world,
+## who}). A company's convoy is a crime and pays for it.
+const FIELD_ODDS := 0.5
+const CORP_ODDS := 0.4
+const CORP_PAY := 2.2
+const FIELD_FOES := {"settle": ["husk", "bandit", "husk", "rust"], "convoy": ["bandit"], "ride": ["bandit", "rust", "husk"]}
+const FIELD_WHO := {"husk": "Vharr", "bandit": "pirates", "rust": "Clan outcasts", "guard": "a company"}
+const EVAC_ODDS := 0.3
+const VILLAGES := ["Larkwell", "Tilly's Rest", "Fennel Cross", "Three Kettles", "Candlemere", "Low Harbour", "Osk's Landing", "Second Orchard"]
+const GORGES := ["Rattle Cut", "Saddler's Gorge", "The Narrow Mile", "Fiddler's Pass", "Copperback Cut", "Whistling Gap"]
+const FIELD_DESC := {
+	"settle": "%s, a walled village on %s, has word that %s are on the way. Land, set out its three turrets, its barricades and its floodlight, and hold until they give up. You are paid by how many settlers live.",
+	"evac": "%s on %s has already fallen to %s. Nine people got out as far as the landing pad. Hold it while three shuttles come for them. You are paid by how many get away.",
+	"convoy": "Three crawlers are coming through %s on %s, loaded with what %s took from the settlements. Stop the first one from the ridge, at the narrows or at the ford, then take the cargo, free the prisoners, or burn the lot.",
+	"corp": "Three company crawlers cross %s on %s with cargo and contract labour locked in the back. Stop them from the ridge, at the narrows or at the ford, take what you can and be gone. %s will call it robbery, and they will be right.",
+	"ride": "Three crawlers have to get through %s on %s, and %s know they are coming. Ride with them, clear the road and get as many through as you can.",
 }
 ## Street jobs: how often the legal board has one where there is a capital,
 ## who is behind them, and what can be different about one (m.sv; the card
@@ -186,6 +208,9 @@ func offers(key: String) -> Array:
 			var sj := street_offer(si, int(st().seq))
 			if not sj.is_empty() and out.size() > 1:
 				out[0] = sj
+			var fo := field_offer(si, int(st().seq))
+			if not fo.is_empty():
+				out.push_front(fo)
 			var bo: Dictionary = g.bosses.offer(si)
 			if not bo.is_empty():
 				out.push_front(bo)
@@ -196,6 +221,9 @@ func offers(key: String) -> Array:
 			var ah := street_offer(si, int(st().seq), "", true)
 			if not ah.is_empty():
 				out[0] = ah
+			var co := field_offer(si, int(st().seq), "", true)
+			if not co.is_empty():
+				out.push_front(co)
 		g.dilemmas.board(key, si, out)
 		s.offers[key] = out
 	return s.offers[key]
@@ -408,6 +436,42 @@ func street_offer(si: int, salt: int, force := "", illegal := false) -> Dictiona
 		var vars: Array = STREET_VARS[ty]
 		if not vars.is_empty() and r.randf() < STREET_VAR_ODDS:
 			m.sv = str(vars[r.randi() % vars.size()])
+	rng = was
+	extras(m)
+	return m
+
+## A settlement to hold or a convoy to stop at one of this system's wild
+## sites, now and then ({} for none). Its own dice, like the street jobs'.
+func field_offer(si: int, salt: int, force := "", illegal := false) -> Dictionary:
+	if g.get("sites") == null:
+		return {}
+	var wild: Array = g.sites.sites_in_system(si).filter(func(x): return str(x.kind) in ["camp", "crash", "ore", "cave", "bunker"] and not x.get("story", false))
+	var r := RandomNumberGenerator.new()
+	r.seed = hash("%s:%d:%d:%d" % ["corp" if illegal else "field", si, salt, int(g.S.get("galaxy", {}).get("seed", 0))])
+	if wild.is_empty() or (force == "" and r.randf() >= (CORP_ODDS if illegal else FIELD_ODDS)):
+		return {}
+	var was := rng
+	rng = r
+	var site: Dictionary = wild[r.randi() % wild.size()]
+	var ty: String = force if force != "" else ("convoy" if illegal else ["settle", "settle", "convoy", "ride"][r.randi() % 4])
+	var td: Dictionary = SURFACE_TYPES[ty]
+	var foe: String = "guard" if illegal else str(FIELD_FOES[ty][r.randi() % (FIELD_FOES[ty] as Array).size()])
+	var tier: int = g.dilemmas.tier_for(illegal, fit_tier(roll_tier(), g.db.system_of(g.sites.planet_of(site))))
+	var s := st()
+	s.seq = int(s.seq) + 1
+	var names: Array = VILLAGES if ty == "settle" else GORGES
+	var place: String = names[r.randi() % names.size()]
+	var m := {"id": "g%d" % int(s.seq), "type": ty, "illegal": illegal, "foe": foe, "tier": tier, "wi": g.sites.planet_of(site),
+		"reward": surface_pay(tier, (CORP_PAY if illegal else float(td.pay)) * g.dilemmas.pay_mult(illegal)), "seed": r.randi(), "site": place, "site_key": str(site.key),
+		"name": "%s: %s" % [str(td.name), place]}
+	var card := ty
+	if illegal:
+		card = "corp"
+	elif ty == "settle" and r.randf() < EVAC_ODDS:
+		m.sv = "evac"
+		card = "evac"
+		m.name = "Get them out: %s" % place
+	m.desc = str(FIELD_DESC[card]) % [place, g.sites.body_name(site), "The company" if illegal else str(FIELD_WHO[foe])]
 	rng = was
 	extras(m)
 	return m

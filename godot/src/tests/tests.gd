@@ -87,6 +87,7 @@ const GROUPS := {
 	"offers": "res://src/tests/tests_offers.gd",
 	"streets": "res://src/tests/tests_streets.gd",
 	"roofs": "res://src/tests/tests_roofs.gd",
+	"fields": "res://src/tests/tests_fields.gd",
 	"side": "res://src/tests/tests_side.gd",
 	"marks": "res://src/tests/tests_marks.gd",
 	"flagship": "res://src/tests/tests_flagship.gd",
