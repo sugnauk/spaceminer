@@ -1,5 +1,6 @@
 """Galaxy at Large FOOD: one dish for every food in the game, for the food
-court counters, the shop cards and your pouch, fridge and galley.
+court counters, the shop cards and your pouch, fridge and galley. The dishes
+sold in one region only are in food_regions.py.
 
 Run from the repo root:
     python3 art/voxel/pipeline/food.py [names...] [--fast]
@@ -707,13 +708,14 @@ def _finish(m, name):
 MODELS = {"vx_int_food_" + k: (lambda k=k, f=f: _finish(f(), k)) for k, f in FOODS.items()}
 
 
-def main():
+def main(models=None):
+    models = models or MODELS
     args = sys.argv[1:]
     fast = "--fast" in args
-    names = [a for a in args if not a.startswith("--")] or list(MODELS)
+    names = [a for a in args if not a.startswith("--")] or list(models)
     for n in names:
-        for nn in ([n] if n in MODELS else [k for k in MODELS if k.startswith(n)]):
-            m = MODELS[nn]()
+        for nn in ([n] if n in models else [k for k in models if k.startswith(n)]):
+            m = models[nn]()
             man = m.export(nn, blend=not fast, preview=not fast)
             print(nn, "%dx%dx%d" % (m.sx, m.sy, m.sz), "img", man["w"], man["h"])
 

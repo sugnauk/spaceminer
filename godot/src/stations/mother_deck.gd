@@ -23,7 +23,7 @@ const SIGNS := {
 		"pharmacy": ["SICK BAY", "Medpens"], "yard": ["FLEET YARD", "Small ships · insurance"], "rations": ["BATTLE STORES", "Grenades · shield cells"], "haulers": ["SUPPLY OFFICE", "Haulers and crews"]},
 	"vharr": {"guns": ["THE FANG RACK", "Guns outsiders may hold"], "grill": ["FEEDING POOL", "Hive jelly and skewers"], "ordnance": ["SPITTER GLANDS", "Ship guns · missiles"],
 		"armour": ["SHED SKINS", "Carapace and plate"], "pharmacy": ["SALVE SACS", "Medpens"], "fleet": ["DRONE CRADLE", "Drones and fleet craft"]},
-	"rust": {"guns": ["BANG & SONS", "Guns, mostly safe"], "bar": ["THE BILGE", "Stout, fizz and sours"], "armour": ["PLATES FROM PLATES", "Armour off old hulls"], "noodles": ["BOILER NOODLES", "Stew and noodles"],
+	"rust": {"guns": ["BANG & SONS", "Guns, mostly safe"], "bar": ["THE BILGE", "Stout, ale and shots"], "armour": ["PLATES FROM PLATES", "Armour off old hulls"], "noodles": ["BOILER NOODLES", "Stew and noodles"],
 		"bots": ["SPARE HANDS", "Companion bots"], "yard": ["CLAN SLIPWAY", "Small ships · insurance"], "haulers": ["TOW & HAUL", "Haulers and crews"]}}
 const KEEPERS := {"concord": "", "vharr": "vx_vh_officer", "rust": "vx_chr_rust_idle"}
 const GUARDS := {"concord": "", "vharr": "vharr", "rust": "vx_chr_rust"}
