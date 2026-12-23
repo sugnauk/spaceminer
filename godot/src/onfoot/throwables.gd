@@ -188,6 +188,8 @@ func hurt_decoy(d: Dictionary, dmg: float):
 func _out(d: Dictionary):
 	d.down = true
 	s.sparks.append({"p": d.p, "t": 0.4, "col": HOLO})
+	if d.has("of"):
+		d.of.decoy_out(d)                     # one a suit left behind (powers/vector.gd)
 	s.g.audio.play("equip", Vector2.ZERO, -10.0)
 
 ## Does a decoy take this enemy round?
@@ -214,7 +216,7 @@ func step(dt: float):
 	for d in decoys:
 		d.t = float(d.t) + dt
 		d.hit = maxf(0.0, float(d.hit) - dt * 4.0)
-		if float(d.t) >= DECOY_T and not d.down:
+		if float(d.t) >= float(d.get("stay", DECOY_T)) and not d.down:
 			_out(d)
 	decoys = decoys.filter(func(d): return not d.down)
 	for e in s.enemies:
@@ -243,7 +245,10 @@ func draw(v):
 			var up := minf(1.0, 0.2 + float(f.t) * 4.0) * clampf((FOAM_T - float(f.t)) / FOAM_END, 0.15, 1.0)
 			v.put("vx_act_foam_%d" % (int(f.k) % 2), f.p, float(f.k) * 1.9, up, none, s.ground_lift(f.p), f.p.y)
 	for d in decoys:
-		if s.visible_at(d.p, 30.0):
+		if d.has("of"):
+			if s.visible_at(d.p, 30.0):
+				d.of.draw_decoy(v, d)
+		elif s.visible_at(d.p, 30.0):
 			var z: float = s.ground_lift(d.p)
 			var thin := 0.28 + 0.12 * sin(s.t * 9.0) + 0.3 * float(d.hit)
 			v.put("vx_foot_nade_decoy", d.p, 0.0, 1.4, none, z, d.p.y - 0.2)
