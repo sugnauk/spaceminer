@@ -293,6 +293,8 @@ func struck(a: float, hit: bool):
 ## A hard hit throws them further.
 func fell(e: Dictionary, from: Vector2, dmg := 0.0):
 	g = s.g
+	if e.has("duel"):
+		return                       # they have a fall of their own (onfoot/duel.gd)
 	var role := str(e.get("role", ""))
 	var d: Vector2 = from - e.p
 	var a: float = d.angle() if d.length() > 1.0 else float(e.face)

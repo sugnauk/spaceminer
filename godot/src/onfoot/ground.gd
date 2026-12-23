@@ -355,14 +355,17 @@ func place_name(m: Dictionary) -> String:
 	return str(g.db.planets[int(m.wi)].name)
 
 ## A job at a landing site in this system ({} when there is none here).
-func surface_offer() -> Dictionary:
+## at, force: another system, one type (dev_jump.gd).
+func surface_offer(at := -1, force := "") -> Dictionary:
 	if g.get("sites") == null:
 		return {}
 	var picks: Array = []
-	for st_ in g.sites.sites_in_system(system_here()):
+	for st_ in g.sites.sites_in_system(system_here() if at < 0 else at):
 		if st_.get("story", false):
 			continue               # only its own mission lands there (story.gd)
 		for ty in SURFACE_TYPES:
+			if force != "" and ty != force:
+				continue
 			if str(st_.kind) in SURFACE_TYPES[ty].kinds and str(st_.get("foe", "")) != "":
 				picks.append([st_, ty])
 	if picks.is_empty():

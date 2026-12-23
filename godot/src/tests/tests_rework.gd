@@ -40,7 +40,7 @@ func test_bus():
 
 func test_save_v7():
 	ok(g.S.has("universe"), "new game has the universe store")
-	ok(g.saver.VERSION == 14 and g.saver.ATLAS_VERSION == 12, "save version 14 (13: packed belts, 14: a new mission in The Hunt), atlas saves from 12")
+	ok(g.saver.VERSION == 15 and g.saver.ATLAS_VERSION == 12, "save version 15 (13: packed belts, 14 and 15: new missions in The Hunt and The White Ravager), atlas saves from 12")
 	var path := "user://test_v7.save"
 	g.S.credits = 1234.0
 	ok(g.saver.save(path), "v7 save writes")

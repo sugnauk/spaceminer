@@ -412,6 +412,23 @@ BOOKS = {
         ("wm_iron", "#6b7078", 0, 0.7),        # what hunters left in it
         ("wm_rust", "#7d4427", 0, 0.3),
     ],
+    # the Tinman and his smelter (boss_tinman.py): plate dulled by smoke, warm
+    # where the shared irons are blue, so his fire is what shines
+    "tinman": [
+        ("tn_iron", "#5d564e", 0, 0.25),
+        ("tn_iron2", "#403a35", 0, 0.25),
+        ("tn_edge", "#978a78", 0, 0.45),       # rubbed bright
+        ("tn_rust", "#70432c", 0, 0),
+        ("tn_rust2", "#532f21", 0, 0),
+        ("tn_yel", "#d99a1c", 0, 0.1),
+        ("tn_yel2", "#a87217", 0, 0.1),
+        ("tn_black", "#211d1b", 0, 0.1),
+        ("tn_cop", "#a3603c", 0, 0.4),
+        ("tn_cop2", "#7c452d", 0, 0.3),
+        ("tn_brass", "#c39a4c", 0, 0.5),
+        ("tn_red", "#a32d22", 0, 0.1),
+        ("tn_pipe", "#2f2b2a", 0, 0.3),
+    ],
 }
 BOOK_NO = {name: i + 1 for i, name in enumerate(BOOKS)}
 for _rows in BOOKS.values():

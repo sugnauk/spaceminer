@@ -93,8 +93,10 @@ const GROUPS := {
 	"company": "res://src/tests/tests_company.gd",
 	"giants": "res://src/tests/tests_giants.gd",
 	"relay": "res://src/tests/tests_relay.gd",
+	"lake": "res://src/tests/tests_lake.gd",
 	"boosts": "res://src/tests/tests_boosts.gd",
 	"bosses": "res://src/tests/tests_bosses.gd",
+	"duels": "res://src/tests/tests_duels.gd",
 	"runs": "res://src/tests/tests_runs.gd",
 	"guns": "res://src/tests/tests_guns.gd",
 	"raids": "res://src/tests/tests_raids.gd",
@@ -184,6 +186,10 @@ func run():
 		return
 	if "--relay-bot" in OS.get_cmdline_user_args():
 		load("res://src/tests/relay_bot.gd").new(g, self).run()
+		g.get_tree().quit(0)
+		return
+	if "--lake-bot" in OS.get_cmdline_user_args():
+		load("res://src/tests/lake_bot.gd").new(g, self).run()
 		g.get_tree().quit(0)
 		return
 	if "--giant-bot" in OS.get_cmdline_user_args():

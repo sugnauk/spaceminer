@@ -71,6 +71,7 @@ const Brood := preload("res://src/onfoot/brood.gd")
 const FoeRobots := preload("res://src/onfoot/foe_robots.gd")
 const FoeWreckers := preload("res://src/onfoot/foe_wreckers.gd")
 const FoeCompany := preload("res://src/onfoot/foe_company.gd")
+const Duel := preload("res://src/onfoot/duel.gd")
 const GunTricks := preload("res://src/onfoot/gun_tricks.gd")
 const GunFx := preload("res://src/onfoot/gun_fx.gd")
 const GunData := preload("res://src/onfoot/gun_data.gd")
@@ -272,6 +273,7 @@ var brood = Brood.new(self)          # the Vharr's own soldiers (brood.gd)
 var robots = FoeRobots.new(self)     # old security machines (foe_robots.gd)
 var wreckers = FoeWreckers.new(self)   # the Wreckers' specialists (foe_wreckers.gd)
 var company = FoeCompany.new(self)   # company security's specialists (foe_company.gd)
+var duel = Duel.new(self)            # a boss you have to learn (duel.gd)
 var gfx = GunFx.new(self)   # each gun's own blast, round, hit and handling (gun_fx.gd)
 var tricks = GunTricks.new(self)   # what each gun of yours can do (gun_tricks.gd)
 var hurt_flash := 0.0
@@ -361,6 +363,7 @@ func setup(game, o := {}):
 	DeadShip.setup(self)
 	SiteFinale.setup(self)
 	setup_loot()
+	duel.setup()
 	SiteRun.setup(self)
 	SiteTwist.setup(self)
 	SiteRun.late(self)
@@ -448,7 +451,7 @@ func site_theme() -> String:
 func generate():
 	# v0.56: a planned site (src/stations/site_layout.gd) themed by the job:
 	# derelict, corporate facility, bunker or outpost, bigger with the tier
-	plan = SiteBeam.plan(self) if SiteBeam.applies(self) else SiteLayout.plan(site_theme(), tier_n(), rng)
+	plan = SiteBeam.plan(self) if SiteBeam.applies(self) else SiteLayout.plan(site_theme(), tier_n(), rng, Duel.arena(mission))
 	mw = int(plan.w)
 	mh = int(plan.h)
 	for rm in plan.rooms:
@@ -689,7 +692,8 @@ func build():
 		var r: Rect2i = rooms[i]
 		var c := room_centre(i)
 		if not plan.is_empty():
-			SiteFurnish.room(self, i, str(plan.theme), rng)
+			if i != goal_room or Duel.arena(mission) == Vector2i.ZERO:      # duels/ dress their own
+				SiteFurnish.room(self, i, str(plan.theme), rng)
 		else:
 			lamps.append(c)
 		if i == start_room:
@@ -923,11 +927,11 @@ func move(p: Vector2, step: Vector2, r: float) -> Vector2:
 func _process(dt: float):
 	if g == null:
 		return
-	dt = feel.slow(dt)
+	dt = duel.slow(feel.slow(dt))
 	t += dt
 	hurt_flash = maxf(0.0, hurt_flash - dt * 3.0)
 	var busy: bool = g.get("scenes") != null and g.scenes.busy()
-	if not dead and not leaving and not busy:
+	if not dead and not leaving and not busy and not duel.holds():
 		step_player(dt)
 	for e in enemies:
 		if not e.dead:
@@ -935,7 +939,8 @@ func _process(dt: float):
 	step_allies(dt)
 	step_bullets(dt)
 	step_nades(dt)
-	step_alarm_wave()
+	if not duel.shut_in():
+		step_alarm_wave()
 	step_bots(dt)
 	step_crew(dt)
 	step_mission(dt)
@@ -946,15 +951,18 @@ func _process(dt: float):
 	robots.step(dt)
 	wreckers.step(dt)
 	company.step(dt)
+	duel.step(dt)
 	tricks.step(dt)
 	gfx.step(dt)
-	SiteTwist.step(self, dt)
+	if not duel.shut_in():
+		SiteTwist.step(self, dt)
 	SiteBeam.step(self, dt)
 	SitePower.step(self, dt)
 	SiteDark.step(self, dt)
 	SiteBeasts.tick(self, dt)
 	SiteStealth.step(self, dt)
-	SiteBunker.step(self, dt)
+	if not duel.shut_in():
+		SiteBunker.step(self, dt)
 	SiteBreach.step(self, dt)
 	DeadShip.step(self, dt)
 	SiteFinale.step(self, dt)
@@ -1004,10 +1012,10 @@ func _process(dt: float):
 ## What the camera looks at, and how much further back it stands: a scene that
 ## has to keep someone else in the picture changes these (pit_fight.gd).
 func frame_on(focus: Vector2) -> Vector2:
-	return focus
+	return duel.frame(focus)
 
 func wide() -> float:
-	return 1.0
+	return duel.wide()
 
 ## The crew you came to rescue walk your footsteps (a breadcrumb trail), so
 ## they come round corners and cover after you instead of walking into them.
@@ -1285,6 +1293,11 @@ func _unhandled_input(e: InputEvent):
 				break
 
 func roll():
+	if duel.holds():
+		return
+	if duel.live() and (float(player.roll) > 0.0 or float(player.roll_cd) > 0.0):
+		duel.keep_roll = Duel.ROLL_KEEP      # asked for a little early: it comes as soon as it can
+		return
 	if float(player.roll_cd) > 0.0 or float(player.roll) > 0.0 or SiteOffer.laden(self):
 		return
 	if player.has("stam"):
@@ -1295,10 +1308,10 @@ func roll():
 			return
 		player.stam = float(player.stam) - g.personal.ROLL_STAMINA
 		player.stam_t = t
-	var dir: Vector2 = g.controls.move_vector()
+	var dir: Vector2 = g.controls.move_vector() if bot == null or not duel.live() else bot.move_dir
 	player.roll_dir = dir.normalized() if dir.length() > 0.1 else aim
 	player.roll = ROLL_T
-	player.roll_cd = ROLL_CD
+	player.roll_cd = ROLL_CD if not duel.live() else Duel.ROLL_CD
 
 ## Reload from your spare magazines (shops stage 2): the gun is topped up
 ## when the reload ends, a part-used magazine kept for the next one. With
@@ -1698,7 +1711,7 @@ func melee() -> bool:
 		if e.dead:
 			continue
 		var d: Vector2 = e.p - player.p
-		if d.length() > float(MELEE.r) + 8.0 or absf(angle_difference(aim.angle(), d.angle())) > float(MELEE.arc):
+		if d.length() > float(MELEE.r) + 8.0 + float(e.get("r", 10.0)) - 10.0 or absf(angle_difference(aim.angle(), d.angle())) > float(MELEE.arc):
 			continue
 		hit = true
 		# a takedown: an enemy that hasn't seen you, struck from behind
@@ -1731,7 +1744,7 @@ func alert_near(p: Vector2, r: float, room := -1):
 
 ## air: drone fire and blasts, which cover doesn't stop.
 func hurt_player(dmg: float, from: Vector2, air := false):
-	if dead or float(player.roll) > 0.0:
+	if dead or float(player.roll) > 0.0 or duel.calm():
 		return
 	if g.get("devmode") != null and g.devmode.god():
 		return                     # developer mode god mode
@@ -1750,7 +1763,7 @@ func hurt_player(dmg: float, from: Vector2, air := false):
 		die()
 
 func die():
-	if dead:
+	if dead or duel.fall():
 		return
 	dead = true
 	player.hp = 0.0
@@ -1846,6 +1859,9 @@ func quarry(_e: Dictionary) -> Vector2:
 
 func step_enemy(e: Dictionary, dt: float):
 	e.hit = maxf(0.0, float(e.hit) - dt * 4.0)
+	if duel.owns(e):
+		duel.act(dt)
+		return
 	brood.kind(e)                              # settles which husks are soldiers
 	robots.kind(e)
 	wreckers.kind(e)
@@ -2255,6 +2271,11 @@ func hurt_enemy(e: Dictionary, dmg: float, from: Vector2, blast := false, mine :
 	if mine and (flies(e) or str(e.get("role", "")) == "turret" or str(e.get("bot", "")) != "" or str(e.get("co", "")) == "hound"):
 		dmg *= 1.0 + g.personal.perk("bots")
 	dmg = company.hurt(e, wreckers.hurt(e, robots.hurt(e, brood.hurt(e, dmg, from, blast), from, blast), from, blast), from, blast)
+	if duel.owns(e):
+		dmg = duel.hurt(dmg, from, blast)
+		if dmg < 0.0:
+			return
+		blast = true                           # its own plate decides, not what it stands behind
 	var full := dmg
 	if not blast and shielded(e, from):
 		dmg *= SHIELD_PASS
@@ -2284,7 +2305,7 @@ func hurt_enemy(e: Dictionary, dmg: float, from: Vector2, blast := false, mine :
 	e.hit = 1.0
 	if e.state == "patrol":
 		e.state = "fight"
-	feel.hit(e, from, taken, taken < full * 0.6 and float(e.hp) > 0.0, blast, mine)
+	feel.hit(e, from, taken, (taken < full * 0.6 or duel.owns(e) and duel.glance) and float(e.hp) > 0.0, blast, mine)
 	if float(e.hp) <= 0.0 and not e.dead:
 		e.dead = true
 		acts.fell(e, from, taken)
@@ -2294,10 +2315,13 @@ func hurt_enemy(e: Dictionary, dmg: float, from: Vector2, blast := false, mine :
 		robots.lost(e)
 		wreckers.lost(e)
 		company.lost(e)
+		var duelled: bool = duel.owns(e)
 		g.audio.play("break", Vector2.ZERO)
 		if e.get("captain", false):
 			captain_down(e)
 		leave_body(e)
+		if duelled:
+			duel.over()
 
 ## What they carried stays with them for you to search.
 ## What a fighter with a trade of its own is called ("" for the plain crew).
@@ -2345,7 +2369,7 @@ func step_bullets(dt: float):
 		if b.get("nade", false):
 			var hit_body := false
 			for e in enemies:
-				if not e.dead and Geometry2D.get_closest_point_to_segment(e.p, b.p, np).distance_to(e.p) < 10.0:
+				if not e.dead and Geometry2D.get_closest_point_to_segment(e.p, b.p, np).distance_to(e.p) < float(e.get("r", 10.0)):
 					hit_body = true
 					break
 			hit_body = hit_body or wild_hit(b.p, np)
@@ -2384,10 +2408,10 @@ func step_bullets(dt: float):
 		if b.player:
 			for ei in range(enemies.size()):
 				var e: Dictionary = enemies[ei]
-				if not e.dead and not (b.get("hits", []) as Array).has(ei) and Geometry2D.get_closest_point_to_segment(e.p, b.p, np).distance_to(e.p) < 10.0:
+				if not e.dead and not (b.get("hits", []) as Array).has(ei) and Geometry2D.get_closest_point_to_segment(e.p, b.p, np).distance_to(e.p) < float(e.get("r", 10.0)):
 					hurt_enemy(e, float(b.dmg) * tricks.hit(b, e), b.get("from", player.p), false, not b.has("from"))
 					# shotgun pellets and heavy slugs shove the target back
-					if float(b.get("knock", 0.0)) > 0.0 and not e.dead and not flies(e):
+					if float(b.get("knock", 0.0)) > 0.0 and not e.dead and not e.has("duel") and not flies(e):
 						e.p = move(e.p, (b.v as Vector2).normalized() * float(b.knock), 7.0)
 					sparks.append({"p": e.p, "t": 0.12, "col": b.col})
 					if not gfx.hit(str(b.get("gun", "")), e.p - (b.v as Vector2).normalized() * 6.0, (b.v as Vector2).angle(), GUN_H):
@@ -2633,7 +2657,7 @@ func hunt(e: Dictionary, dt: float):
 	if float(e.path_t) <= 0.0 or path.is_empty():
 		path = foot_path(e.p, player.p)
 		e.path_t = 1.2
-	while path.size() > 1 and (path[0] as Vector2).distance_to(e.p) < 10.0:
+	while path.size() > 1 and (path[0] as Vector2).distance_to(e.p) < float(e.get("r", 10.0)):
 		path.pop_front()
 	e.path = path
 	e.to = path[0] if not path.is_empty() else player.p
@@ -2646,7 +2670,7 @@ func flee(e: Dictionary, dt: float):
 	var path: Array = e.get("path", [])
 	if path.is_empty():
 		path = foot_path(e.p, pod_p)
-	while path.size() > 1 and (path[0] as Vector2).distance_to(e.p) < 10.0:
+	while path.size() > 1 and (path[0] as Vector2).distance_to(e.p) < float(e.get("r", 10.0)):
 		path.pop_front()
 	e.path = path
 	var to: Vector2 = path[0] if not path.is_empty() else pod_p
@@ -3979,6 +4003,7 @@ func draw_room(v):
 	SiteStealth.draw(self, v)
 	SiteBunker.draw(self, v)
 	SiteOffer.draw(self, v)
+	duel.draw(v)
 	for e in enemies:
 		if not e.dead and visible_at(e.p, 30.0):
 			draw_enemy(v, e)
@@ -4038,6 +4063,8 @@ func ground_lift(_p: Vector2) -> float:
 ## (the heavy's shield, a husk's carapace, the sniper's scope light) or a
 ## combat drone hovering in its place.
 func draw_enemy(v, e: Dictionary):
+	if duel.owns(e):
+		return                             # duel.gd draws it
 	var z := ground_lift(e.p)
 	var tn := Color(0, 0, 0.6 * float(e.hit), 1)
 	var role := str(e.get("role", ""))
@@ -4144,6 +4171,7 @@ func draw_shocks():
 ## voxels. lift(p) is how far up the screen gun height is at p.
 func draw_combat_fx(lift: Callable):
 	brood.draw_fx(fx_node)
+	duel.draw_fx(fx_node, vox.view_tan)
 	if _hunted():
 		fauna.hunt.bars(fx_node, vox.view_tan)
 	wreckers.draw_fx(fx_node)
@@ -4178,7 +4206,7 @@ func draw_fx():
 	if (player.aim or (player.get("stance", false) and stats().get("laser", false))) and not dead:
 		fx_node.draw_line(player.p + lift + aim * 14.0, player.p + lift + aim * (140.0 if not stats().get("laser", false) else 320.0), Color(1.0, 0.3, 0.2, 0.35), 1.0)
 	for e in enemies:
-		if not e.dead and not e.get("surrendered", false) and (e.boss or e.get("rival", false) and e.get("turned", false) or float(e.hp) < float(e.max_hp)) and visible_at(e.p, 20.0):
+		if not e.dead and not e.has("duel") and not e.get("surrendered", false) and (e.boss or e.get("rival", false) and e.get("turned", false) or float(e.hp) < float(e.max_hp)) and visible_at(e.p, 20.0):
 			var top: Vector2 = e.p + Vector2(-10, -40.0 * vox.view_tan - 6.0)
 			fx_node.draw_rect(Rect2(top, Vector2(20, 2.5)), Color(0, 0, 0, 0.6))
 			fx_node.draw_rect(Rect2(top, Vector2(20.0 * float(e.hp) / float(e.max_hp), 2.5)), Color(0.4, 0.9, 1.0) if e.get("rival", false) and e.get("turned", false) else Color(1.0, 0.3, 0.2))
@@ -4346,6 +4374,7 @@ func draw_hud():
 	hud.draw_arc(m, 8.0, 0.0, TAU, 20, Color(1, 1, 1, 0.8), 1.5)
 	feel.draw_hud(hud, m)
 	tactics.draw_hud(hud)
+	duel.draw_hud(hud, vs)
 	if hurt_flash > 0.0:
 		hud.draw_rect(Rect2(Vector2.ZERO, vs), Color(1, 0, 0, 0.18 * hurt_flash))
 

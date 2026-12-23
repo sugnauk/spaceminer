@@ -10920,6 +10920,25 @@
    "desc": "High snowfields under the glacier. Nothing else hunts here."
   },
   {
+   "key": "stillwater",
+   "story": true,
+   "name": "The Stillwater",
+   "body": "whitewake",
+   "planet": "whitewake",
+   "kind": "camp",
+   "seed": 66540,
+   "pads": 1,
+   "max_cls": "L",
+   "law": "lawless",
+   "biome": "temperate",
+   "ground": "snow",
+   "ptype": "frozen",
+   "ore": 0,
+   "foe": "bandit",
+   "faction": "",
+   "desc": "A frozen lake high on Whitewake, with an old den on its shore. Nobody in Pale Reach will say why they don't fish it."
+  },
+  {
    "key": "singing_relay",
    "story": true,
    "name": "The Singing Relay",
@@ -18449,6 +18468,142 @@
        }
       ]
      }
+    },
+    {
+     "kind": "land",
+     "at": "pale_reach",
+     "foe": "",
+     "tier": 1,
+     "name": "What the shaft woke",
+     "site": "stillwater",
+     "job": "hunt",
+     "text": "Land by the Stillwater on Whitewake, where the ravager used to den, and find out what drove it down. Then stop what is knocking under the ice",
+     "brief": "It has wintered by the Stillwater for forty years. So why isn't it there now? Halvorsen's crew hung charges under that lake for a second shaft, and then they ran too. Go and look, before anybody shoots anything.",
+     "start": [
+      [
+       "merriweather",
+       "Pale Reach",
+       "My grandmother called it the Lodger. We never cut ice on the Stillwater, and we never said why to the children."
+      ],
+      [
+       "Hanne Voll",
+       "Pale Reach",
+       "I rigged that lake for Halvorsen, before I had any sense. There's a firing clock out on the ice. It tests the charges, one after the other, knock, knock. Nobody stayed to switch it off."
+      ],
+      [
+       "merriweather",
+       "Pale Reach",
+       "Walk softly out there. If it comes near, stand still. It can't tell you from the ice if you stand still."
+      ]
+     ],
+     "hunt": {
+      "mode": "giant",
+      "kind": "kraken",
+      "name": "The Lodger",
+      "scene": "lake",
+      "weak": 0.85,
+      "read": [],
+      "tries": 0,
+      "broken": [],
+      "says": {
+       "white": [
+        [
+         "merriweather",
+         "Pale Reach",
+         "That was the ravager. Running. It never came down to hunt us, did it? It was put out of its house."
+        ]
+       ],
+       "heard": [
+        [
+         "Hanne Voll",
+         "Pale Reach",
+         "It heard your boots! Stand still, or get up on the old thick ice. It can't feel you through that."
+        ]
+       ],
+       "clock": [
+        [
+         "Hanne Voll",
+         "Pale Reach",
+         "That's the clock. Push the plunger and every charge goes at once, right on top of it. It'll be hurt, and it'll be up."
+        ],
+        [
+         "merriweather",
+         "Pale Reach",
+         "Or pull them by hand, all three, and let it sleep. When a lamp starts to blink, that's the one it will reach for."
+        ]
+       ],
+       "one": [
+        [
+         "merriweather",
+         "Pale Reach",
+         "One left. Listen to that. I'd forgotten what quiet sounds like up there."
+        ]
+       ],
+       "fired": [
+        [
+         "Hanne Voll",
+         "Pale Reach",
+         "All of them! Oh, it felt that. Get off the middle, get off the middle!"
+        ]
+       ],
+       "quiet": [
+        [
+         "Hanne Voll",
+         "Pale Reach",
+         "It's right under you. Don't move. ...It's only looking."
+        ]
+       ],
+       "back": [
+        [
+         "merriweather",
+         "Pale Reach",
+         "On the shore, pilot. Look. It's come to see if it can go home."
+        ]
+       ]
+      }
+     },
+     "ways": {
+      "quiet": {
+       "stand": {
+        "meridian": 50,
+        "frontier": 25,
+        "halvorsen": -35
+       },
+       "flag": "lodger_sleeps",
+       "done": [
+        [
+         "merriweather",
+         "Pale Reach",
+         "So the Lodger sleeps, and we've still got the other one. It's learned the way down to us now, and it's hungry. It won't unlearn that by itself."
+        ],
+        [
+         "Hanne Voll",
+         "Pale Reach",
+         "I hung those charges. You took them down. I don't know how you say thank you for that."
+        ]
+       ]
+      },
+      "slain": {
+       "stand": {
+        "frontier": 45,
+        "halvorsen": 40,
+        "meridian": -55
+       },
+       "flag": "lodger_slain",
+       "done": [
+        [
+         "Hanne Voll",
+         "Pale Reach",
+         "It's dead? You could feel it from here. All the windows in the town hall went."
+        ],
+        [
+         "merriweather",
+         "Pale Reach",
+         "Then nothing lives under the Stillwater any more. I'm glad, and I'm sorry. That leaves the ravager, and it's still at the High Den, and it's still hungry."
+        ]
+       ]
+      }
+     }
     }
    ],
    "finale": [
@@ -18514,7 +18669,8 @@
       "pack": 2
      },
      "weaker": {
-      "ravager_baited": 0.8
+      "lodger_sleeps": 0.75,
+      "ravager_baited": 0.7
      },
      "text": "Land at the High Den on Whitewake and hurt the White Ravager just enough that it goes back up the ice",
      "brief": "(Meridian Research Institute) There is one of these animals on record. One. Hurt it until it leaves, and stop there. We appreciate that this is a strange thing to ask of someone with a rifle.",
