@@ -2659,6 +2659,9 @@ func follow(b: Dictionary, lead: Vector2, gap: float, dt: float):
 			aim = path[0]
 	else:
 		b.fpath = []
+	b.aside_t = maxf(0.0, float(b.get("aside_t", 0.0)) - dt)
+	if float(b.aside_t) > 0.0:
+		aim = b.p + b.aside * 40.0
 	var to: Vector2 = aim - b.p
 	var cv: Vector2 = b.get("v", Vector2.ZERO)
 	var want: Vector2 = Vector2.ZERO
@@ -2672,10 +2675,22 @@ func follow(b: Dictionary, lead: Vector2, gap: float, dt: float):
 		var np := move(b.p, cv * dt, 6.0)
 		# walking into a prop: take the walking route for a while
 		if want.length() > SPEED * 0.5 and np.distance_to(b.p) < cv.length() * dt * 0.3:
+			if not (b.fpath as Array).is_empty():
+				_aside(b, cv.normalized())
 			b.stuck_t = 1.5
 			b.fpath = []
 		b.p = np
 		b.walk = float(b.get("walk", 0.0)) + cv.length() * dt
+
+## Wedged on the walking route too (between a lamp post and the corner of a
+## house): back out the first way that is open, and set off again from there.
+func _aside(b: Dictionary, ahead: Vector2):
+	for a in [0.5, -0.5, 0.75, -0.75, 1.0]:
+		var way := ahead.rotated(PI * a)
+		if move(b.p, way * 12.0, 6.0).distance_to(b.p) > 9.0:
+			b["aside"] = way
+			b.aside_t = 0.35
+			return
 
 ## A wave of attackers comes in from the far rooms and hunts you down.
 func spawn_wave():
