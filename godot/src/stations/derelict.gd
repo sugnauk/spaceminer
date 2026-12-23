@@ -1774,20 +1774,19 @@ func die():
 	dead = true
 	player.hp = 0.0
 	close_loot()
-	# v0.35: your gear stays here in a body box
-	if g.get("loadout") != null and str(mission.get("id", "")) != "":
-		var bx: Dictionary = g.loadout.make_box(mission, player.p)
-		if not (bx.items as Array).is_empty():
-			g.notify("Your gear is sealed in a body box at %s. Go back for it while the contract is open." % str(mission.site), Color("#ffcf4a"))
+	var at := str(mission.get("site", ""))
+	var bx: Dictionary = g.loadout.make_box(body_key(), at, int(mission.get("wi", -1)), player.p)
+	var lost: Array = bx.items               # what you had on you waits here a while (careers/losses.gd)
 	if g.get("roles") != null:
 		g.roles.squad_back(downed(true), true)
 		g.roles.set_injury(0.0)
 	if ship_mode:
 		finish_ship(true)
 	var where: String = g.ground.on_death()
+	g.losses.tell("You died", "At %s." % at if at != "" else "", lost, [], [], bx if body_key() != "" else {})
 	g.audio.play("explode", Vector2.ZERO)
 	if g.get("scenes") != null:
-		g.scenes.exit({"exit_label": "PRISON" if where == "prison" else "MED BAY", "exit_sub": "Gravelock" if where == "prison" else "You were knocked out"})
+		g.scenes.exit({"exit_label": "PRISON" if where == "prison" else "MED BAY", "exit_sub": "Gravelock" if where == "prison" else "You died"})
 
 # ------------------------------------------------------------- enemies
 
@@ -2889,7 +2888,7 @@ func update_near():
 		if busy > 0:
 			prompt += "  ·  robots still hauling %d crate%s" % [busy, "" if busy == 1 else "s"]
 		if objective.done and not drops.filter(func(d): return d.kind == "box" and not (d.items as Array).is_empty()).is_empty():
-			prompt += "  ·  your body box is still here"
+			prompt += "  ·  your gear is still here"
 		return
 	# the job comes before loot: a body lying on the vault used to block it
 	if not objective.taken and str(objective.kind) in ["core", "vault"] and p.distance_to(objective.p) < 34.0:
@@ -2931,7 +2930,7 @@ func update_near():
 	for d in drops:
 		if p.distance_to(d.p) < 28.0 and not (d.items as Array).is_empty():
 			near = {"kind": "drop", "d": d}
-			prompt = g.controls.prompt("interact") + (" Open your body box" if d.kind == "box" else " Skin %s" % str(d.who) if d.has("an") else " Search them" if d.get("cuffed", false) else " Search the body")
+			prompt = g.controls.prompt("interact") + (box_prompt(d) if d.kind == "box" else " Skin %s" % str(d.who) if d.has("an") else " Search them" if d.get("cuffed", false) else " Search the body")
 			return
 	for cg in cargo:
 		if not cg.gone and p.distance_to(cg.p) < 30.0:
@@ -3156,6 +3155,24 @@ func save_crate(c: Dictionary):
 		mission["crates"] = {}
 	mission.crates[str(crates.find(c))] = c.get("items", [])
 
+## The place a body box here belongs to ("": gear can't wait here).
+func body_key() -> String:
+	if str(mission.get("id", "")) != "":
+		return str(mission.id)                # a contract's site
+	if mission.has("ship_id"):
+		return "ship:%d:%d" % [int(mission.get("wi", -1)), int(mission.ship_id)]       # a ship you boarded
+	return "at:" + str(mission.site) if str(mission.get("site", "")) != "" else ""     # a story's last stand
+
+## Your gear, if you died here and it is still waiting.
+func restore_boxes():
+	if g.get("loadout") == null or body_key() == "":
+		return
+	for b in g.loadout.boxes_for(body_key()):
+		drops.append({"p": clear_spot(Vector2(float(b.p[0]), float(b.p[1]))), "items": b.items, "kind": "box", "box": b, "name": "Body box"})
+
+func box_prompt(d: Dictionary) -> String:
+	return " Get your gear back (%s left)" % g.losses.clock(d.box)
+
 func restore_crates():
 	var saved = mission.get("crates", {})
 	if saved is Dictionary:
@@ -3167,7 +3184,8 @@ func restore_crates():
 
 func open_drop(d: Dictionary):
 	if d.kind == "box":
-		open_loot("YOUR BODY BOX", "Everything you had on you when you went down. Put it back on, or take it piece by piece.", d.items, Callable(), {"box": d.box})
+		g.losses.opened(d.box)
+		open_loot("YOUR GEAR", "Everything you had on you when you died. Put it back on, or take it piece by piece.", d.items, Callable(), {"box": d.box})
 	else:
 		open_loot(str(d.get("name", "Body")).to_upper(), str(d.get("hint", "Search them for anything useful.")), d.items)
 
@@ -3191,9 +3209,7 @@ func close_loot():
 ## your body box), add the site's bulk cargo stacks and the robots' paths.
 func setup_loot():
 	restore_crates()
-	if g.get("loadout") != null and str(mission.get("id", "")) != "":
-		for b in g.loadout.boxes_for(str(mission.id)):
-			drops.append({"p": Vector2(float(b.p[0]), float(b.p[1])), "items": b.items, "kind": "box", "box": b, "name": "Body box"})
+	restore_boxes()
 	gen_cargo()
 	if "--loot-demo" in OS.get_cmdline_user_args():
 		loot_demo.call_deferred()

@@ -776,7 +776,7 @@ CODEX = [
     "Long trips are rarely quiet: distress calls, pirate ambushes, dead ships and meteor storms all happen out there. The further from Concord space, the rougher it gets. A call comes in on the radio with a clock on it. Set a course, or fly on: nobody will ask twice. An honest ship gives its registry. A call without one is a trap, or a ship with nobody left aboard. An ambush starts with a snare ship that holds your drive: pay the captain, throw them some cargo, or fight. Break the snare ship and you can jump away. Captains remember you.",
     "Run into a travel event."),
  _c("guide_insurance", "guide", "Insurance and the med bay",
-    "Lose your ship and the insurer replaces it for a claim fee, after a wait. You wake up in the med bay, or in Gravelock if you were wanted enough.",
+    "Lose your ship and the insurer replaces it for a tenth of its price, after a wait. It does not replace anything else: the cargo, what was in the lockers and what you were wearing are gone for good. Your credits and everything at your base are safe. You wake up in the med bay, or in Gravelock if you were wanted enough.",
     "Lose a ship."),
 ]
 

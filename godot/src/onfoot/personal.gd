@@ -399,8 +399,8 @@ func info(slot: String, key: String) -> Dictionary:
 
 # Armour upgrades: any helmet, core or legs of a set can be raised to Mk III
 # for the difference in price; it keeps its look. What you paid for belongs
-# to that piece's design for good (st().mk, "slot:set" -> Mk), so losing the
-# piece in the field and finding or buying it again keeps its Mk. The shop
+# to that piece's design (st().mk, "slot:set" -> Mk) until you die in it
+# (careers/losses.gd). The shop
 # price and what a piece sells for stay those of the Mk it's sold at.
 
 func marks() -> Dictionary:
@@ -503,6 +503,8 @@ func grant(slot: String, key: String):
 		st().owned[slot] = [""]
 	if not owns(slot, key):
 		(st().owned[slot] as Array).append(key)
+		if g != null and g.get("losses") != null:
+			g.losses.stored(slot, key)      # until you put it on
 
 ## Drop a piece from what you own (lost in a body box, sold, ...). Takes it
 ## off first if you wear it.
@@ -512,6 +514,8 @@ func ungrant(slot: String, key: String):
 	if str(look().get(slot, "")) == key:
 		look()[slot] = ""
 	(st().owned.get(slot, []) as Array).erase(key)
+	if g != null and g.get("losses") != null:
+		g.losses.unstored(slot, key)
 
 func wear(slot: String, key: String) -> bool:
 	if not owns(slot, key):
@@ -520,7 +524,12 @@ func wear(slot: String, key: String) -> bool:
 		if g != null:
 			g.notify("The %s needs a %s or heavier core" % [str(info("pack", key).get("name", key)), Suits.CLASS_NAMES[piece_class("pack", key)].to_lower()], Color("#ff8a4a"))
 		return false
+	var old := str(look().get(slot, ""))
 	look()[slot] = key
+	if g != null and g.get("losses") != null:
+		if old != key:
+			g.losses.stored(slot, old)
+		g.losses.unstored(slot, key)
 	if slot == "torso" or slot == "pack":
 		# a lighter core can't carry the pack; the pack sets how many big
 		# guns ride on your back

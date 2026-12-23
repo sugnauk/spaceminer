@@ -149,10 +149,10 @@ func lose_uninsured() -> String:
 		return rentals.on_lost()
 	if g.get("ownership") == null or g.ownership.is_starter(i):
 		return ""
-	g.ownership.file(i)
 	if g.get("flagship") != null and g.flagship.is_capital(i):
 		g.flagship.recall_wing()
-		g.flagship.st().stowed.erase(str(i))     # its hangar's ships are back in your fleet
+		g.flagship.sink_hangar(i)      # the ships in it go down too
+	g.ownership.file(i)
 	if g.ownership.at_hand(i) > 0:
 		return ""
 	var nm: String = g.db.hull(i).name

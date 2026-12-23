@@ -6,6 +6,7 @@ extends SceneTree
 ## "hud" (flying, no window), "hud_fight" (weapons free, toasts piled up), or "set:<page>" for a settings page
 ## (audio, display, access, controls, game), "loot" for a searched body
 ## (the loot panel), "crate:<tier>[:vault]" for a mission crate with a good find in it, "fac:<page>" for a Factions page (rep, standing, trade, tech). "<page>@<px>" scrolls the window down first.
+## "died_ship" the card after losing your ship, "site died_site" the one after dying on foot.
 ## "title", "pause" and "loading" are the front menus and loading screen.
 ## "creator:<mode>[:<tab>[:<section>[:<n>]]]" is the character screen,
 ## "zone:<shop id>" a station shop's floor, "city:<shop id>" a capital's.
@@ -118,6 +119,20 @@ func _process(_dt: float) -> bool:
 		pg = pg.get_slice("@", 0)
 	if pg == "hud":
 		pass
+	elif pg == "died_ship":
+		# your ship is gone: the card (careers/losses.gd)
+		game.S.hull_owned.append(5)
+		game.S.hull_id = 5
+		game.gear.rack().append({"key": "shotgun", "r": 1})
+		game.loadout.locker()["gold"] = 3
+		game.pilot.die("rust")
+		wait = 60
+		return false
+	elif pg == "died_site":
+		# dead on a contract site (open "site" first): the card and the clock
+		game.scenes.mode_node.die()
+		wait = 160
+		return false
 	elif pg == "title" or pg == "pause":
 		# the title screen over the live world, and the pause card
 		ui.front.modulate.a = 1.0

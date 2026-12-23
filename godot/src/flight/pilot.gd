@@ -221,7 +221,7 @@ func expedite_fee() -> float:
 	var price := float(hh.get("value", hh.price))
 	return roundf(maxf(250.0, price * 0.12))
 
-## Ship destroyed: cargo is gone, you wake in the med bay of the last station
+## Ship destroyed: everything aboard and on you is gone (careers/losses.gd), you wake in the med bay of the last station
 ## you docked at, and the insurer replaces the hull after the claim wait.
 func die(by: String):
 	var s := st()
@@ -248,18 +248,27 @@ func die(by: String):
 	clear_missiles()
 	if g.get("aboard") != null:
 		g.aboard.force_exit()      # you were walking the ship when it went
+	var on_ship: Array = g.losses.sink()
+	var flown: String = str(g.db.hull(int(g.S.hull_id)).name)
+	var claims: int = g.ownership.st().claims.size()
 	var lost: String = g.purchases.lose_uninsured()
 	g.bus.emit_event("ship_destroyed", {"who": "player", "cls": "", "p": g.S.player, "wi": int(g.S.current), "by": by})
 	if g.get("law") != null and g.law.on_player_death(by):
+		g.losses.tell("Ship destroyed", "The guards pulled you out of the wreck.", g.losses.strip(), on_ship)
 		return
 	var who0: String = "a collision" if by == "collision" else (g.factions.def(by).get("short", by) if by != "" else "enemy fire")
 	# in a fleet battle the pod takes you out first (fleet_battle.gd), then wake()
+	# with what you are wearing
 	if g.get("battle") != null and g.battle.eject(who0, lost):
+		if not on_ship.is_empty():
+			g.losses.tell("Ship destroyed", "Your pod got out. What was aboard did not.", [], on_ship)
 		return
+	g.losses.tell("Ship destroyed", "Destroyed by %s." % who0, g.losses.strip(), on_ship,
+		[["ship", "Your %s is insured: %s" % [flown, claim_line()]]] if g.ownership.st().claims.size() > claims else [])
 	# v0.47: med bay aboard your parked capital set as where you wake
 	if g.get("flagship") != null and g.flagship.respawn_aboard():
 		g.combat.alert("Ship destroyed by %s. You wake in the %s's med bay%s" % [who0, str(g.db.hull(int(g.S.hull_id)).name),
-			(" (your %s is in an insurance claim)" % lost) if lost != "" else ""], Color("#ff6b4a"))
+			(" (your %s is in an insurance claim)" % lost) if lost != "" else ""], Color("#ff6b4a"), false)
 		return
 	wake(who0, lost)
 
@@ -273,9 +282,9 @@ func wake(who: String, lost: String):
 	g.S.velocity = Vector2.ZERO
 	if lost != "":
 		g.S.relaunch = 0.0
-		g.combat.alert("Ship destroyed by %s. Your %s is in an insurance claim (%s); you wake in the med bay with your %s" % [who, lost, claim_line(), g.db.hull(int(g.S.hull_id)).name], Color("#ff6b4a"))
+		g.combat.alert("Ship destroyed by %s. Your %s is in an insurance claim (%s); you wake in the med bay with your %s" % [who, lost, claim_line(), g.db.hull(int(g.S.hull_id)).name], Color("#ff6b4a"), false)
 		return
-	g.combat.alert("Ship destroyed by %s. You wake in the med bay; your next ship is prepped in %ds (or expedite for %s CR)" % [who, int(claim_time()), g.fmt(expedite_fee())], Color("#ff6b4a"))
+	g.combat.alert("Ship destroyed by %s. You wake in the med bay; your next ship is prepped in %ds (or expedite for %s CR)" % [who, int(claim_time()), g.fmt(expedite_fee())], Color("#ff6b4a"), false)
 
 ## The newest insurance claim, for the loss alert ("back in 5:00" / "unpaid").
 func claim_line() -> String:

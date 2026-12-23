@@ -234,6 +234,7 @@ func setup(game, o := {}):
 	apply_theme()
 	build()
 	relight(th)
+	g.losses.arrived()                 # the armour aboard goes to the armoury
 	if hub and bool(o.get("arrive", false)) and g.home.site < 0:
 		g.cbay.auto_unload()           # v0.190 the bay's auto rules: the drones start at once
 	for r in rooms:                  # the trenches, seen through the floor

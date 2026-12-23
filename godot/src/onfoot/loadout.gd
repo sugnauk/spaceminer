@@ -17,17 +17,17 @@ extends RefCounted
 ##  * Bulk cargo (ore, salvage, contraband) never fits in a pack: on a site
 ##    you tag it and your loader robots carry the crates into the cargo grid
 ##    (derelict.gd, hold.load_units()).
-##  * Body boxes: die on foot and your armour, weapons and pack stay sealed
-##    in a body box where you fell; you wake in a basic flight suit with a
-##    sidearm. The box waits at that site while its contract is open: go
-##    back and open it to get everything back.
+##  * Body boxes: die on foot and everything on you stays in a body box
+##    where you fell, for losses.gd BOX_TIME of play; you wake in a basic
+##    flight suit with a sidearm. A site that only exists for a contract
+##    takes its box with it when the contract ends.
 ##
 ## Container items (crates, bodies, body boxes) are [{k, n}] with keys:
 ##   LOOT keys, "suit:<slot>:<key>", "gun:<key>:<rarity>[:<attachments>]" (gun_mods.gd), "medpen", "grenade",
 ##   "boost:<key>" (boosts.gd), "food:<key>", "cr" (credits) and "cargo:<hold item id>" (bulk, robots).
 ##
 ## State: S.loadout (store): {pack: [{k, n}], locker: {k: n}, boxes: [box]}
-## box: {mid, site, wi, p: [x, y], items: [{k, n}], t}.
+## box: {mid (the place), site, wi, p: [x, y], items: [{k, n, gd?}], mk (armour upgrades), left (seconds)}.
 
 const Suits := preload("res://src/onfoot/suits.gd")
 const GunMods := preload("res://src/onfoot/gun_mods.gd")
@@ -608,7 +608,7 @@ func take(entry: Dictionary, n := -1) -> int:
 		"gun":
 			var parts := k.split(":")
 			while got < want and can_carry(parts[1]):
-				give_gun(GunMods.from_item(k), false)
+				give_gun(entry.gd if entry.get("gd") is Dictionary else GunMods.from_item(k), false)
 				got += 1
 		"medpen":
 			got = mini(want, int(p().MEDPEN_MAX) - int(p().st().medpens))
@@ -694,7 +694,7 @@ func locker_used() -> int:
 
 ## Move pack items into the ship: suit pieces to the armour stands and
 ## lockers (they're yours to wear from storage), valuables to the
-## valuables locker. Returns units moved.
+## valuables locker (at your base, its safe). Returns units moved.
 func unload(k: String, n: int) -> int:
 	if not at_ship() or k.begins_with("mag:"):
 		return 0      # magazines stay in your pack: the armoury keeps them topped up
@@ -708,6 +708,11 @@ func unload(k: String, n: int) -> int:
 			else:
 				p().grant(parts[1], parts[2])
 		return m
+	if g.losses.at_base():
+		var m1 := pack_take(k, mini(n, g.losses.safe_room()))       # home: into the base's safe
+		if m1 > 0:
+			g.gear._add(g.losses.safe(), k, m1)
+		return m1
 	var room := locker_cap() - locker_used()
 	var m2 := pack_take(k, mini(n, room))
 	if m2 > 0:
@@ -772,32 +777,18 @@ func boxes() -> Array:
 func boxes_for(mid: String) -> Array:
 	return boxes().filter(func(b): return str(b.mid) == mid)
 
-## You went down on a site: everything you wear and carry is sealed in a
-## body box at p. You keep the cosmetic spacer's helmet and your clothes,
-## and are issued a basic sidearm. Returns the box.
-func make_box(mission: Dictionary, at: Vector2) -> Dictionary:
-	var items: Array = []
-	var lk: Dictionary = p().look()
-	for sl in ["helmet", "torso", "legs", "pack"]:
-		var k := str(lk.get(sl, ""))
-		if k == "":
-			continue
-		if not is_gear(sl, k):
-			continue
-		items.append({"k": "suit:%s:%s" % [sl, k], "n": 1})
-		p().ungrant(sl, k)
-	for gd in equipped() + stowed():
-		items.append({"k": GunMods.item_key(gd), "n": 1})
-	equipped().clear()
-	stowed().clear()
-	equipped().append({"key": "pistol", "r": 0})
-	p().st().gun = 0
-	for it2 in pack():
-		items.append({"k": str(it2.k), "n": int(it2.n)})
-	pack().clear()
-	var box := {"mid": str(mission.get("id", "")), "site": str(mission.get("site", "")), "wi": int(mission.get("wi", -1)),
-		"p": [at.x, at.y], "items": items, "t": float(g.S.get("play_time", 0.0))}
-	if items.is_empty():
+## You died at a place: everything on you waits there in a body box for
+## losses.gd BOX_TIME. key: the place (derelict.gd body_key()). Returns the box.
+func make_box(key: String, name: String, wi: int, at: Vector2) -> Dictionary:
+	var mk: Dictionary = p().marks().duplicate()
+	var items: Array = g.losses.strip()
+	var kept := {}
+	for it in items:
+		var id := str(it.k).trim_prefix("suit:")
+		if mk.has(id):
+			kept[id] = mk[id]
+	var box := {"mid": key, "site": name, "wi": wi, "p": [at.x, at.y], "items": items, "mk": kept, "left": g.losses.BOX_TIME}
+	if items.is_empty() or key == "":
 		return box
 	boxes().append(box)
 	while boxes().size() > MAX_BOXES:
@@ -808,6 +799,7 @@ func make_box(mission: Dictionary, at: Vector2) -> Dictionary:
 ## worn (what you wear goes to your ship's storage), weapons fill your
 ## slots, the rest goes in your pack. What doesn't fit stays in the box.
 func recover(box: Dictionary) -> Array:
+	g.losses.opened(box)
 	var got: Array = []
 	var items: Array = box.items
 	# armour first, so the core's slots are known before weapons and pack
@@ -829,11 +821,10 @@ func recover(box: Dictionary) -> Array:
 ## The contract a box waits on ended: the box is gone.
 func drop_boxes(mid: String):
 	for b in boxes_for(mid):
-		boxes().erase(b)
+		g.losses.drop(b)
 
 ## For the HUD and wristlink: "Body box at Old Tether (5 items)".
 func box_text() -> String:
 	if boxes().is_empty():
 		return ""
-	var b: Dictionary = boxes().back()
-	return "Body box at %s (%d items)" % [str(b.site), (b.items as Array).size()]
+	return g.losses.box_line(boxes().back())
