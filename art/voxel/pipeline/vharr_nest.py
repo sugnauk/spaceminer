@@ -223,6 +223,15 @@ def pool(k):
 also("pool", pool, 3)
 
 
+@model("drop")
+def drop():
+    """What the bile spits."""
+    m = new(10, 10, 8)
+    blob(m, (0, 0, 3.4), (3, 3, 3.2), "vn_slime", 0.3, 34)
+    blob(m, (0, -0.8, 4.4), (1.7, 1.7, 1.9), "vn_acid")
+    return m
+
+
 @model("flood")
 def flood():
     """A wide sheet of it, for when it is out over the floor."""

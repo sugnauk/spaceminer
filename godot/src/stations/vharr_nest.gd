@@ -106,11 +106,11 @@ const EGG_SLOW := 0.78
 
 const AMBER := Color(1.0, 0.62, 0.28)
 const BLOOD := Color(1.0, 0.2, 0.16)
-const GREEN := Color(0.62, 1.0, 0.25)
+const BILE := Color(1.0, 0.72, 0.24)
 const VIOLET := Color(0.62, 0.46, 1.0)
 const DUSK := Color(0.5, 0.45, 0.95)
 const WORK := Color(1.0, 0.76, 0.48)
-const ROOM_COL := [WORK, AMBER, AMBER, BLOOD, GREEN, AMBER, VIOLET, DUSK, BLOOD, AMBER, Color(0.5, 0.78, 1.0), BLOOD, BLOOD]
+const ROOM_COL := [WORK, AMBER, AMBER, BLOOD, BILE, AMBER, VIOLET, DUSK, BLOOD, AMBER, Color(0.5, 0.78, 1.0), BLOOD, BLOOD]
 const CREW := ["Marlow Reyes", "Ines Tamm", "Piet Aldous", "Hana Sorrel", "Joss Whitlock", "Dev Okafor"]
 
 var field := PackedFloat32Array()        # f() at every half tile
@@ -469,7 +469,7 @@ func _pool_bed():
 		var x := -POOL_R.x * T
 		while x <= POOL_R.x * T:
 			var p := c + Vector2(x, y)
-			if pool_at(p, 0.93):
+			if pool_at(p, 0.8):
 				statics.append(["vx_vn_pool" + ("" if r.randf() < 0.8 else ["_v2", "_v3"][r.randi() % 2]), p, 0.0, RUST_SLOT, 0.3, -9500.0 + p.y])
 			x += 11.0
 		y += 11.0
@@ -479,9 +479,20 @@ func _pool_bed():
 		var p := c + Vector2(cos(a) * POOL_R.x, sin(a) * POOL_R.y) * T * _pool_wave(a)
 		var out := Vector2(cos(a) / POOL_R.x, sin(a) / POOL_R.y).normalized()
 		statics.append(["vx_vn_lip" + ("" if k % 3 else "_v2"), p, (-out).angle() - PI * 0.5, RUST_SLOT, -0.6, -9000.0 + p.y])
+	vox.material.set_shader_parameter("bile", 1.0)
 	var gp := in_room_at(4, -5.4, -4.4)
 	covers.append(Rect2(gp - Vector2(22, 12), Vector2(44, 24)))
 	use("gland", gp + Vector2(0, 24), 1.1, "Prick the gland (the acid comes out)", "Cutting into it", {"at": gp})
+
+var bile_mat: ShaderMaterial
+
+## The pool is drawn live over the baked floor: it rolls, bubbles and spits.
+func sea_material() -> ShaderMaterial:
+	if bile_mat == null:
+		var c := at(POOL_C.x, POOL_C.y)
+		bile_mat = load("res://src/art/liquid.gd").floor_material().duplicate()
+		bile_mat.set_shader_parameter("bile", Vector4(c.x, c.y, POOL_R.x * T, POOL_R.y * T))
+	return bile_mat
 
 func _pool_wave(a: float) -> float:
 	return 1.0 + 0.07 * sin(a * 3.0 + 0.6) + 0.05 * sin(a * 5.0 + 2.0)
@@ -509,6 +520,9 @@ func _step_acid(dt: float):
 	if acid_t > 0.0:
 		return
 	acid_t = 0.25
+	if visible_at(at(POOL_C.x, POOL_C.y), 330.0) and rng.randf() < 0.8:
+		var a := rng.randf() * TAU                          # it fumes
+		acts.smoke(at(POOL_C.x, POOL_C.y) + Vector2(cos(a) * POOL_R.x, sin(a) * POOL_R.y) * T * sqrt(rng.randf()) * 0.85 * float(surge.k), 6.0, rng.randf_range(1.2, 1.8))
 	if in_acid(player.p):
 		hurt_player(ACID_DMG * 0.25 * (0.8 + 0.12 * tier_n()), player.p + Vector2(0, 1), true)
 	for a in allies:
@@ -1259,7 +1273,7 @@ func lamp_light(i: int, p: Vector2) -> Array:
 func paint_light(lm):
 	lm.pool(hatch, T * 3.6, WORK, 0.95)
 	if _lit(at(POOL_C.x, POOL_C.y)):
-		lm.pool(at(POOL_C.x, POOL_C.y), T * 6.6, GREEN, 0.85)
+		lm.pool(at(POOL_C.x, POOL_C.y), T * 6.6, BILE, 0.85)
 	if not stopped:
 		lm.pool(heart_p, T * 6.5, BLOOD, 0.9)
 	for v in vats:
@@ -1353,7 +1367,7 @@ func draw_room(v):
 			"gland":
 				v.put("vx_vn_gland" if float(surge.cd) <= 0.0 else "vx_vn_gland_b", p, 0.0, 1.0, NONE, 0.0, p.y)
 				if float(surge.cd) <= 0.0:
-					v.add_light(p, 22.0, 80.0, GREEN, 0.7)
+					v.add_light(p, 22.0, 80.0, BILE, 0.7)
 			"artery":
 				var k := pow(maxf(0.0, 1.0 - beat * 2.2), 2.0) if not u.shut else 0.0
 				v.put("vx_vn_artery_cut" if u.shut else "vx_vn_artery", p, 0.0, 1.0 + 0.05 * k, NONE, 0.0, p.y + 6.0)
@@ -1398,7 +1412,7 @@ func _draw_surge(v):
 	if float(surge.t) < SURGE_WARN:
 		for i in range(7):
 			var a := i * 2.4 + floorf(t * 5.0)
-			v.put("vx_vh_glob", c + Vector2(cos(a) * POOL_R.x, sin(a) * POOL_R.y) * T * 0.8 * fposmod(i * 0.37, 1.0), a, 0.9, NONE, 8.0 + 22.0 * fposmod(t * 2.0 + i * 0.3, 1.0), c.y)
+			v.put("vx_vn_drop", c + Vector2(cos(a) * POOL_R.x, sin(a) * POOL_R.y) * T * 0.8 * fposmod(i * 0.37, 1.0), a, 0.9, NONE, 8.0 + 22.0 * fposmod(t * 2.0 + i * 0.3, 1.0), c.y)
 		return
 	var k := float(surge.k)
 	# the flat of it, then what spits along its edge
@@ -1414,9 +1428,9 @@ func _draw_surge(v):
 		var a := i * TAU / 20.0
 		var p := c + Vector2(cos(a) * POOL_R.x, sin(a) * POOL_R.y) * T * k * 0.95 * _pool_wave(a)
 		if f(p) > 0.2:
-			v.put("vx_vh_glob", p, a, 0.55, NONE, 6.0 * fposmod(t * 1.7 + i * 0.37, 1.0), p.y)
+			v.put("vx_vn_drop", p, a, 0.55, NONE, 6.0 * fposmod(t * 1.7 + i * 0.37, 1.0), p.y)
 			if i % 5 == 0:
-				v.add_light(p, 20.0, 100.0, GREEN, 0.8)
+				v.add_light(p, 20.0, 100.0, BILE, 0.8)
 
 func draw_fx():
 	super()
