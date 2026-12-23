@@ -198,6 +198,12 @@ func test_catalogue():
 	var a := Suits.piece("torso", "dockhand")
 	var b := Suits.piece("torso", "colossus")
 	ok(float(b.hp) > float(a.hp) and float(b.cut) > float(a.cut) and float(b.price) > float(a.price), "heavier, higher-tier pieces protect more and cost more")
+	for c in range(3):                         # armour is as good as it is rare, set against others of its weight
+		var best := 0.0
+		for k in Suits.SETS:
+			if int(Suits.SETS[k].cls) == c and not Suits.relic(k):
+				best = maxf(best, float(Suits.piece("torso", k).cut))
+		ok(Suits.SETS.keys().filter(func(k): return Suits.relic(k) and int(Suits.SETS[k].cls) == c).all(func(k): return float(Suits.piece("torso", k, 3).cut) > best * 1.1), "%s: every Relic set protects better than any other" % Suits.CLASS_NAMES[c])
 	ok(Suits.piece("helmet", "marine").shield > 0.0 and Suits.piece("torso", "nope").is_empty(), "helmets give a shield; unknown keys are empty")
 
 ## Any piece goes up to Mk III for the difference in price.
@@ -212,8 +218,8 @@ func test_upgrades():
 	var cost: float = p.upgrade_price("torso", "scrapmail")
 	ok(p.upgrade("torso", "scrapmail") and is_equal_approx(float(g.S.credits), 10000.0 - cost), "Mk I to Mk II costs the difference (%d)" % int(cost))
 	ok(p.upgrade("torso", "scrapmail") and p.upgrade_price("torso", "scrapmail") == 0.0 and not p.upgrade("torso", "scrapmail"), "and stops at Mk III")
-	ok(is_equal_approx(10000.0 - float(g.S.credits), float(Suits.piece("torso", "vector").price) - float(Suits.piece("torso", "scrapmail").price)), "all the way costs what a Mk III does")
-	ok(is_equal_approx(float(p.info("torso", "scrapmail").hp), float(Suits.piece("torso", "vector").hp)) and p.max_hp() > hp0 and str(p.info("torso", "scrapmail").name).ends_with("Mk III"), "a Mk I set raised to Mk III protects like one sold at it")
+	ok(is_equal_approx(10000.0 - float(g.S.credits), float(Suits.piece("torso", "ronin").price) - float(Suits.piece("torso", "scrapmail").price)), "all the way costs what a Mk III does")
+	ok(is_equal_approx(float(p.info("torso", "scrapmail").hp), float(Suits.piece("torso", "ronin").hp)) and p.max_hp() > hp0 and str(p.info("torso", "scrapmail").name).ends_with("Mk III"), "a Mk I set raised to Mk III protects like one sold at it")
 	ok(float(p.catalogue("torso").scrapmail.hp) < float(p.info("torso", "scrapmail").hp) and is_equal_approx(g.loadout.value_of("suit:torso:scrapmail"), float(Suits.piece("torso", "scrapmail").price) * 0.35), "the shop's own entry and what it sells for don't change")
 	p.ungrant("torso", "scrapmail")
 	ok(not p.upgrade("torso", "scrapmail"), "only what you own")
@@ -263,7 +269,7 @@ func test_perks():
 	ok(is_equal_approx(p.stamina_regen(), rate * 1.2), "stamina comes back faster")
 	wear.call("corvid")
 	ok(is_equal_approx(p.medpen_heal(), p.MEDPEN_HEAL * 1.2), "health shots heal more")
-	wear.call("shade")
+	wear.call("vesper")
 	hp = p.max_hp()
 	wear.call("stag")
 	ok(is_equal_approx(p.stamina_cap(), stam * 1.2) and is_equal_approx(p.max_hp(), hp), "more stamina")

@@ -100,6 +100,7 @@ const GROUPS := {
 	"duels": "res://src/tests/tests_duels.gd",
 	"runs": "res://src/tests/tests_runs.gd",
 	"guns": "res://src/tests/tests_guns.gd",
+	"blades": "res://src/tests/tests_blades.gd",
 	"raids": "res://src/tests/tests_raids.gd",
 	"planets": "res://src/tests/tests_planets.gd",
 	"outposts": "res://src/tests/tests_outposts.gd",

@@ -1589,10 +1589,10 @@ func target_of(e: Dictionary) -> Dictionary:
 		return _beast_first(e, street.target(e, _target_of(e)))
 	return super(e)
 
-func wild_melee() -> bool:
-	if giant != null and giant.swing(float(MELEE.r), float(MELEE.arc), float(MELEE.dmg) * g.personal.dmg_mult()):
+func wild_melee(r := float(MELEE.r), arc := float(MELEE.arc), dmg := float(MELEE.dmg) * float(g.personal.dmg_mult())) -> bool:
+	if giant != null and giant.swing(r, arc, dmg):
 		return true
-	return super()
+	return super(r, arc, dmg)
 
 func wild_blast(p: Vector2, r: float, dmg: float):
 	if giant != null:
@@ -2338,6 +2338,8 @@ func draw_room(v):
 			lift += car.lift(player.p) - car.z
 			ord = car.your_order(player.p)
 		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, ord, pose, {}, feel.your_kick())
+	if not driving() and pfly == null:
+		pair.draw(v)
 	feel.draw(v)
 	acts.draw(v)
 	acts.draw_shots(v, GUN_H)
