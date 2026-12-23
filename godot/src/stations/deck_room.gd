@@ -113,6 +113,8 @@ func build():
 	for f in range(FLOORS.size()):
 		bf = f
 		furnish(f)
+	shop_signs = ShopSigns.new(self)
+	shop_signs.build()
 	door = hangar_lift().p
 	_sort_cells()
 

@@ -87,7 +87,7 @@ func _process(_dt: float) -> bool:
 			print("%s %d:%d:%d  %.1f ms a frame, %d quads" % [sys_key, s[0], int(s[1]), int(s[2]), (Time.get_ticks_usec() - t0) / 20000.0, room.vox.drawn])
 		root.get_texture().get_image().save_png("%s/%s_%d_%d_%d.png" % [out, sys_key, s[0], int(s[1]), int(s[2])])
 	if at < 0:
-		root.size = Vector2i(1600, 900)
+		root.size = Vector2i(1600, 900) if not OS.has_environment("TOUR_SMALL") else Vector2i(960, 540)
 	at += 1
 	since = 0
 	if at >= stops.size():
