@@ -846,6 +846,10 @@ func draw(v, f: int):
 		match str(n.style):
 			"guard" when guard_model == VHARR:
 				v.put(brood(n, walk, mv), p, face, 1.0, Color(0, 0, 0, 1), z, order)
+			"crew" when guard_model == VHARR:
+				v.put(hand(n, walk, mv), p, face, 1.0, Color(0, 0, 0, 1), z, order)
+				if int(n.id) % 5 == 0:
+					v.add_light(p + Vector2.from_angle(face) * 12.0, z + 26.0, 44.0, Color(1.0, 0.25, 0.28), 0.6)
 			"guard" when guard_model != "":
 				v.put(room.frame(guard_model, walk, mv), p, face, 1.0, room.tint(room.HALL_SLOT), bz, order)
 			"guard" when int(n.id) % 5 < 2:      # some in full armour, the rest in uniform
@@ -868,6 +872,15 @@ func draw(v, f: int):
 static func brood(n: Dictionary, walk: float, mv: bool) -> String:
 	var k := "vx_vh_brute" if int(n.id) % 4 == 0 else "vx_vh_gunner"
 	return k + ("_w%d" % posmod(int(walk / 11.0), 4) if mv else "")
+
+## Those who work there: haulers, some under a load, and a tender with its pod.
+static func hand(n: Dictionary, walk: float, mv: bool) -> String:
+	var f := "%d" % posmod(int(walk / 11.0), 4)
+	if int(n.id) % 5 == 0:
+		return "vx_vh_tender" + ("_w" + f if mv else "")
+	if int(n.id) % 5 < 3:
+		return "vx_vh_worker" + ("_cw" + f if mv else "_c")
+	return "vx_vh_worker" + ("_w" + f if mv else "")
 
 ## The armour set someone goes about in: guards all in the station's colour,
 ## anyone else in the colour their clothes would be.

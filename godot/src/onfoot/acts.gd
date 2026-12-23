@@ -324,7 +324,7 @@ func fell(e: Dictionary, from: Vector2, dmg := 0.0):
 
 static func size_of(e: Dictionary) -> float:
 	if str(e.get("brood", "")) != "":
-		return 1.0
+		return 0.8 if e.brood == "broodling" else 1.0
 	return 1.25 if e.boss else (1.15 if str(e.get("role", "")) == "heavy" else 1.0)
 
 ## A captain in irons stays where they were taken.
@@ -618,7 +618,7 @@ func lying(v, n: String, p: Vector2, fc: float, sc: float, lift: float, order: f
 
 ## An enemy who has given up. True if drawn.
 func gave_up(v, e: Dictionary, tint: Color, lift: float) -> bool:
-	if not e.get("surrendered", false) or e.has("pact"):      # (one you let go walks away)
+	if not e.get("surrendered", false) or e.has("pact") or str(e.get("brood", "")) == "sketh":      # (one you let go walks away)
 		return false
 	var n := "vx_act_foe_" + FoeLook.crew_of(str(e.get("model", s.foe.model))) + "_boss_up"
 	if not v.has_sprite(n):

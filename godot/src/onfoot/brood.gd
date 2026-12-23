@@ -10,12 +10,14 @@ extends RefCounted
 ##  * leaper:  crouches (your warning), then jumps, over cover too.
 ##  * spitter: lobs acid over cover: a ring shows where. Its sac takes double
 ##             from behind and bursts when it dies, on friend and foe.
-##  * officer: opens its wings to call husks up through the floor. Knock it
+##  * officer: opens its wing cases to call husks up through the floor. Knock it
 ##             about or kill it and nothing comes. A long glaive.
+##  * broodling, thorn, carrier, and Sketh's own fight; workers and tenders,
+##             who only live there: brood_kin.gd.
 ## Easy sites (tier 1) get gunners only, tier 3 up an officer.
 ##
 ## Every move is a row in MOVES: the frames it is drawn with (models:
-## art/voxel/pipeline/vharr_foot.py) and the moments it lands.
+## art/voxel/pipeline/vharr_foot.py, vharr_brood.py) and the moments it lands.
 ##
 ##   kind(e)         which of them an enemy is ("" for anyone else)
 ##   act(e, ...)     its turn (derelict.gd step_enemy); true when done
@@ -25,6 +27,7 @@ extends RefCounted
 ## at the site changes.
 
 const Gait := preload("res://src/onfoot/gait.gd")
+const Kin := preload("res://src/onfoot/brood_kin.gd")
 
 ## hp, dmg and speed replace the husk's (ground.gd FOES); rate and range as there.
 const KINDS := {
@@ -33,10 +36,16 @@ const KINDS := {
 	"leaper": {"name": "Leaper", "hp": 32.0, "dmg": 14.0, "speed": 104.0},
 	"spitter": {"name": "Spitter", "hp": 52.0, "dmg": 12.0, "speed": 42.0},
 	"officer": {"name": "Brood officer", "hp": 110.0, "dmg": 18.0, "speed": 60.0},
+	"broodling": {"name": "Broodling", "hp": 9.0, "dmg": 4.0, "speed": 112.0},
+	"thorn": {"name": "Thorn", "hp": 38.0, "dmg": 26.0, "speed": 50.0, "far": 620.0},
+	"carrier": {"name": "Brood carrier", "hp": 190.0, "dmg": 24.0, "speed": 30.0},
+	"sketh": {"name": "Brood-Marshal Sketh", "hp": 400.0, "dmg": 24.0, "speed": 84.0},
 }
 ## Share of the ordinary husks each takes, by tier (heavies become brutes from tier 2).
-const MIX := [{}, {"gunner": 0.25}, {"gunner": 0.28, "leaper": 0.12, "spitter": 0.06}, {"gunner": 0.3, "leaper": 0.15, "spitter": 0.1},
-	{"gunner": 0.3, "leaper": 0.18, "spitter": 0.12}, {"gunner": 0.32, "leaper": 0.2, "spitter": 0.14}]
+const MIX := [{}, {"gunner": 0.25}, {"gunner": 0.28, "leaper": 0.12, "spitter": 0.06, "broodling": 0.07}, {"gunner": 0.3, "leaper": 0.15, "spitter": 0.1, "broodling": 0.08, "thorn": 0.05},
+	{"gunner": 0.3, "leaper": 0.18, "spitter": 0.12, "broodling": 0.08, "thorn": 0.06}, {"gunner": 0.32, "leaper": 0.2, "spitter": 0.14, "broodling": 0.08, "thorn": 0.07}]
+const CARRIER_TIER := 3
+const CARRIER_ODDS := 0.4        # of a heavy, one to a site
 const OFFICER_TIER := 3
 const OFFICER_ODDS := 0.1        # any one of them, where nobody commands yet
 
@@ -52,6 +61,14 @@ const MOVES := {
 	"spit": {"f": [["_c0", 0.3], ["_c", 0.42], ["_a", 0.16], ["_r", 0.5]], "at": [0.72]},
 	"stab": {"f": [["_s0", 0.36], ["_s1", 0.18]], "at": [0.36]},
 	"sweep": {"f": [["_s0", 0.45], ["_s", 0.1], ["_s2", 0.26]], "at": [0.45]},
+	"gather": {"f": [["_c", 0.2]], "at": []},
+	"hop": {"f": [["_a", 0.3]], "at": []},
+	"nip": {"f": [["_b0", 0.16], ["_b1", 0.14], ["", 0.1]], "at": [0.16]},
+	"loose": {"f": [["_a", 0.1], ["_f2", 0.4]], "at": []},
+	"prick": {"f": [["_b0", 0.38], ["_b1", 0.2]], "at": [0.38]},
+	"hatch": {"f": [["_h0", 0.45], ["_a", 0.8], ["_h0", 0.2]], "at": [0.6]},
+	"stomp": {"f": [["_m0", 0.6], ["_m1", 0.36], ["", 0.1]], "at": [0.6]},
+	"cleave": {"f": [["_s0", 0.42], ["_s", 0.12], ["_s2", 0.3]], "at": [0.42]},
 	"call": {"f": [["_k0", 0.45], ["_a", 0.2], ["_k1", 0.16], ["_a", 0.2], ["_k1", 0.16], ["_a", 0.2], ["_k1", 0.16], ["_a", 0.2], ["_k1", 0.16], ["_a", 0.3], ["_k0", 0.2]], "at": [1.75]},
 }
 const LEAP_R := [70.0, 195.0]
@@ -72,6 +89,7 @@ const CALL_CD := 9.0
 const CALL_R := 340.0
 const CROWD := 9                 # no calling with this many still standing near it
 const PATIENCE := 6.0            # how long an officer hangs back before it comes itself
+const STEP_L := {"leaper": 15.0, "broodling": 7.0, "carrier": 9.0, "sketh": 15.0}      # how far one frame of its walk goes
 const ACID := Color(0.62, 0.95, 0.2)
 
 var s                            # the scene
@@ -80,9 +98,11 @@ var globs: Array = []            # {p0, p1, t, dmg}
 var pools: Array = []            # {p, t, a, tick}
 var holes: Array = []            # {p, t}
 var hissed := -9.0
+var kin                          # brood_kin.gd
 
 func _init(scene):
 	s = scene
+	kin = Kin.new(scene, self)
 
 # ----------------------------------------------------------------- who is who
 
@@ -100,7 +120,9 @@ func _pick(e: Dictionary):
 	rng.seed = hash([int(s.mission.get("seed", 1)), int(e.n), 0xb200d])
 	var r := rng.randf()
 	if str(e.role) == "heavy":
-		if tier >= 2:
+		if tier >= CARRIER_TIER and rng.randf() < CARRIER_ODDS and not s.enemies.any(func(o): return str(o.get("brood", "")) == "carrier"):
+			_become(e, "carrier")
+		elif tier >= 2:
 			_become(e, "brute")
 		return
 	if tier >= OFFICER_TIER and not s.enemies.any(func(o): return str(o.get("brood", "")) == "officer" and not o.dead):
@@ -132,6 +154,9 @@ func _become(e: Dictionary, k: String):
 		e.gun = str(d.gun)
 	if k == "officer":
 		e.calls = CALLS
+	if k == "carrier":
+		e.role = ""              # nobody's shield bearer
+	kin.born(e)
 
 func title(e: Dictionary) -> String:
 	return str(KINDS[e.brood].name) if str(e.get("brood", "")) != "" else ""
@@ -228,6 +253,8 @@ func act(e: Dictionary, tg: Dictionary, sp: float, dt: float) -> bool:
 					e.face = s.turn(float(e.face), d.angle(), dt)
 				else:
 					s.chase(e, tp, sp, dt, see)
+		_:
+			kin.act(e, tg, d, sp, dt)
 	return true
 
 func _standing(p: Vector2) -> int:
@@ -243,12 +270,17 @@ func _move(e: Dictionary, tg: Dictionary, d: Vector2, dt: float):
 		var u := clampf(float(e.mt) / length("leap"), 0.0, 1.0)
 		e.z = sin(PI * u) * LEAP_Z
 		e.p = s.fly(e.p, (e.dash as Vector2) * dt)
-	elif int(e.hits) < maxi(1, at.size()) and str(e.brood) != "brute":
+	elif mv == "hop":
+		e.z = sin(PI * clampf(float(e.mt) / length("hop"), 0.0, 1.0)) * Kin.HOP_Z
+		e.p = s.move(e.p, (e.dash as Vector2) * dt, 5.0)
+	elif int(e.hits) < maxi(1, at.size()) and not str(e.brood) in ["brute", "carrier"]:
 		e.face = s.turn(float(e.face), d.angle(), dt, 5.0)        # it follows you round until it strikes
 	if int(e.hits) < at.size() and float(e.mt) >= float(at[int(e.hits)]):
 		e.hits = int(e.hits) + 1
 		_blow(e, mv, tg)
 	if float(e.mt) < length(mv):
+		return
+	if kin.next_move(e, mv):
 		return
 	match mv:
 		"crouch":
@@ -269,6 +301,8 @@ func _move(e: Dictionary, tg: Dictionary, d: Vector2, dt: float):
 			_stop(e)
 
 func _blow(e: Dictionary, mv: String, tg: Dictionary):
+	if kin.blow(e, mv, tg):
+		return
 	match mv:
 		"jab":
 			_sound("claw_swipe", e.p)
@@ -351,9 +385,11 @@ func _sound(n: String, p: Vector2, near_db := -5.0):
 func hurt(e: Dictionary, dmg: float, from: Vector2, blast: bool) -> float:
 	if str(e.get("brood", "")) == "spitter" and not blast and absf(angle_difference(float(e.face), (from - e.p).angle())) > 1.75:
 		return dmg * SAC
-	return dmg
+	return kin.hurt(e, dmg, from, blast)
 
 func lost(e: Dictionary):
+	if str(e.get("brood", "")) != "":
+		kin.lost(e)
 	if str(e.get("brood", "")) != "spitter":
 		return
 	_sound("acid_splash", e.p, 0.0)
@@ -395,7 +431,7 @@ func step(dt: float):
 		if e.has("mv") and (e.dead or float(e.get("stagger", 0.0)) > 0.0 or float(e.get("shocked", 0.0)) > 0.0):
 			if str(e.mv) == "call":
 				e.call_t = CALL_CD * 0.5          # you broke it off
-			if str(e.mv) == "leap":
+			if str(e.mv) in ["leap", "hop"]:
 				e.p = s.clear_spot(e.p)
 			_stop(e)
 	for b in globs:
@@ -415,6 +451,7 @@ func step(dt: float):
 	pools = pools.filter(func(q): return float(q.t) < POOL_T)
 	for h in holes:
 		h.t = float(h.t) + dt
+	kin.step(dt)
 
 # ------------------------------------------------------------------- drawing
 
@@ -427,6 +464,8 @@ func frame(e: Dictionary) -> String:
 			if u < 0.0:
 				return str(f[0])
 		return ""
+	if e.get("surrendered", false) and e.brood == "sketh":
+		return "_k"
 	if e.brood == "gunner":
 		if float(e.get("load", 0.0)) > 0.0:
 			return "_r0" if float(e.load) > 0.9 else "_r1"
@@ -437,8 +476,10 @@ func frame(e: Dictionary) -> String:
 			return "_f2"
 	elif e.brood == "brute" and (float(e.get("stagger", 0.0)) > 0.0 or float(e.get("shield_down", 0.0)) > 0.0):
 		return "_o"
+	elif e.brood == "thorn" and float(e.get("snipe", 0.0)) > 0.0:
+		return "_f0"
 	if e.moving:
-		return "_w%d" % posmod(int(float(e.walk) / (11.0 if e.brood != "leaper" else 15.0)), 4)
+		return "_w%d" % posmod(int(float(e.walk) / float(STEP_L.get(e.brood, 11.0))), 4)
 	return "_f0" if e.brood == "gunner" and str(e.state) == "fight" else ""
 
 static func model(k: String, f: String) -> String:
@@ -449,14 +490,26 @@ func draw(v, e: Dictionary, z: float, tn: Color) -> bool:
 	var k := kind(e)
 	if k == "":
 		return false
-	var p: Vector2 = (e.p as Vector2) + (e.get("flinch", Vector2.ZERO) as Vector2) * (0.4 if k == "brute" else 1.0)
-	v.put(model(k, frame(e)), p, float(e.face), 1.0, tn, z + float(e.get("z", 0.0)), e.p.y + 0.1 + float(e.get("z", 0.0)))
+	var p: Vector2 = (e.p as Vector2) + (e.get("flinch", Vector2.ZERO) as Vector2) * (0.4 if k in ["brute", "sketh"] else 0.15 if k == "carrier" else 1.0)
+	v.put(model(k, frame(e)), p, float(e.face), Kin.SMALL if k == "broodling" else 1.0, tn, z + float(e.get("z", 0.0)) + rise_z(e), e.p.y + 0.1 + float(e.get("z", 0.0)))
 	match k:
 		"spitter":
-			v.add_light(e.p, z + 14.0, 60.0 if frame(e) in ["_c", "_a"] else 36.0, ACID, 0.9 if frame(e) in ["_c", "_a"] else 0.45)
+			if frame(e) in ["_c0", "_c", "_a"]:         # its green only shows when it is about to spit
+				v.add_light(e.p, z + 18.0, 34.0 if frame(e) == "_c0" else 64.0, ACID, 0.9)
+			else:
+				v.add_light(e.p + Vector2(0, 8.0), z + 26.0, 70.0, Color(1.0, 0.55, 0.5), 0.9)
+		"carrier":
+			kin.draw_pods(v, e, z, tn, frame(e))
+		"thorn":
+			if frame(e) == "_a":
+				v.add_light(e.p + Vector2.from_angle(float(e.face)) * 44.0, z + 24.0, 90.0, Color(1.0, 0.2, 0.25), 1.4)
+			else:
+				v.add_light(e.p + Vector2.from_angle(float(e.face)) * 10.0, z + 34.0, 70.0, Color(1.0, 0.5, 0.45), 1.0)
+		"sketh":
+			v.add_light(e.p + Vector2.from_angle(float(e.face)) * 18.0 + Vector2(0, 10.0), z + 52.0, 110.0, Color(1.0, 0.5, 0.46), 1.1)
 		"officer":
 			var on := str(e.get("mv", "")) == "call"
-			v.add_light(e.p + Vector2.from_angle(float(e.face)) * 14.0 + Vector2(0, 10.0), z + 40.0, 120.0 if on else 76.0, Color(1.0, 0.18, 0.22) if on else Color(1.0, 0.62, 0.56), 1.6 if on else 0.9)
+			v.add_light(e.p + Vector2.from_angle(float(e.face)) * 14.0 + Vector2(0, 10.0), z + 40.0, 120.0 if on else 100.0, Color(1.0, 0.18, 0.22) if on else Color(1.0, 0.62, 0.56), 1.6 if on else 1.3)
 		"gunner":
 			if frame(e) == "_a":
 				v.add_light(e.p + Vector2.from_angle(float(e.face)) * 18.0, z + 16.0, 60.0, Color(1.0, 0.2, 0.25), 1.0)
@@ -467,6 +520,7 @@ func rise_z(e: Dictionary) -> float:
 	return sin(clampf(float(e.up) / 0.5, 0.0, 1.0) * PI) * 16.0 if e.has("up") else 0.0
 
 func draw_bits(v):
+	kin.draw(v)
 	var tint := Color(0, 0, 0, 1)
 	for h in holes:
 		if s.visible_at(h.p, 30.0):

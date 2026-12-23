@@ -1092,7 +1092,7 @@ func step_player(dt: float):
 
 ## What the job does to your pace: someone on your shoulders.
 func pace_mult() -> float:
-	return SiteOffer.pace(self)
+	return SiteOffer.pace(self) * brood.kin.pace()
 
 ## Sprint: hold the sprint key; on a pad or touch, push the stick all the
 ## way.
@@ -2227,7 +2227,7 @@ func leave_body(e: Dictionary):
 			loot_log.append(str(g.crafting.bp(bk).name) + " blueprint")
 	sparks.append({"p": e.p, "t": 0.6, "col": Color(1.0, 0.6, 0.3)})
 	# v0.35: what they carried stays on the body for you to search
-	var its := body_loot(e) if str(e.get("role", "")) != "turret" else []
+	var its := body_loot(e) if str(e.get("role", "")) != "turret" and not e.get("bare", false) else []
 	its.append_array(g.bosses.spoils(e, mission))
 	if not its.is_empty():
 		drops.append({"p": e.p, "items": its, "kind": "body", "cuffed": e.get("cuffed", false), "name": ("%s's %s" % [str(e.name), "gear" if e.get("cuffed", false) else "body"]) if e.boss else brood.title(e) if brood.title(e) != "" else (str(ROLES[e.role].name) if ROLES.has(str(e.get("role", ""))) else str(foe.name).trim_suffix("s"))})
@@ -3005,6 +3005,8 @@ func body_loot(e: Dictionary) -> Array:
 		its.append({"k": "medpen", "n": 1})
 	if (fk != "husk" or str(e.get("brood", "")) != "") and rng.randf() < 0.3:     # a soldier keeps what it took
 		its.append({"k": "mag:" + loot_mag_gun(), "n": 1})
+	if str(e.get("brood", "")) == "carrier":                 # its young cost you rounds and carry none
+		its.append({"k": "mag:" + loot_mag_gun(), "n": 2})
 	if tier >= 3 and rng.randf() < 0.04 + (0.2 if e.boss else 0.0):
 		its.append({"k": "relic", "n": 1})
 	if rng.randf() < 0.5:
