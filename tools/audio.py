@@ -1957,6 +1957,72 @@ def boss2_sfx():
     write_wav("king_roar", norm(x * env(n, 0.06, 1.0, r=0.7), 0.85))
 
 
+def holt_sfx():
+    """Fleet Admiral Holt and the Patient Light (duels/holt.gd, vault_raid.gd,
+    war_finale.gd): a cutlass, a bosun's pipe, a ship that answers, and a lamp
+    older than any of it. Own random stream."""
+    r = np.random.default_rng(7291)
+
+    def nz(n):
+        return r.uniform(-1, 1, n)
+
+    def tone(a, b, d, dec, att=0.001):
+        n = int(SR * d)
+        return sine(np.linspace(a, b, n), d)[:n] * env(n, att, dec)
+
+    def ring(f, d, dec, parts=((1.0, 1.0), (2.76, 0.6), (5.4, 0.35), (8.93, 0.2))):
+        n = int(SR * d)
+        return sum(sine(f * k, d)[:n] * env(n, 0.0005, dec / (0.6 + 0.4 * k)) * a for k, a in parts)
+
+    def hump(n, at, w):
+        return np.exp(-((np.linspace(0, 1, n) - at) / w) ** 2)
+
+    def put(x, y, at):
+        i = int(SR * at)
+        m = min(len(x) - i, len(y))
+        x[i:i + m] += y[:m]
+
+    n = int(SR * 0.42)
+    write_wav("holt_draw", norm(band(nz(n), 2400, 7500) * hump(n, 0.4, 0.24) * 0.6 + ring(1420, 0.42, 0.24)[:n] * np.linspace(0.08, 0.6, n), 0.5))
+    n = int(SR * 0.22)
+    write_wav("holt_step", norm(lp_fast(nz(n), 1800) * env(n, 0.0005, 0.016) + tone(150, 70, 0.22, 0.04)[:n] + ring(900, 0.22, 0.03)[:n] * 0.2, 0.55))
+    n = int(SR * 0.24)
+    write_wav("holt_swish", norm(band(nz(n), 1300, 7500) * hump(n, 0.42, 0.16) + ring(1650, 0.24, 0.1)[:n] * hump(n, 0.5, 0.2) * 0.25, 0.55))
+    n = int(SR * 0.9)
+    write_wav("holt_ring", norm(ring(620, 0.9, 0.34) + lp_fast(nz(n), 1500) * env(n, 0.0004, 0.03) * 1.2, 0.7))
+    n = int(SR * 0.62)                                            # a bosun's pipe: low, up, and held
+    f = np.concatenate([np.full(int(n * 0.24), 1900.0), np.linspace(1900, 2850, int(n * 0.12)), np.full(n, 2850.0)])[:n] * (1 + 0.012 * sine(26, 0.62)[:n])
+    write_wav("holt_order", norm((sine(f, 0.62)[:n] + sine(f * 2, 0.62)[:n] * 0.25 + band(nz(n), 2200, 5200) * 0.12) * env(n, 0.02, 9.0, r=0.07), 0.42))
+    n = int(SR * 0.3)
+    x = np.zeros(n)
+    for at in (0.0, 0.11):
+        put(x, tone(1320, 1320, 0.09, 0.05, 0.002) + tone(1980, 1980, 0.09, 0.04, 0.002) * 0.5, at)
+    write_wav("holt_lock", norm(x, 0.4))
+    n = int(SR * 0.9)
+    write_wav("holt_whistle", norm((sine(np.linspace(1900, 620, n), 0.9)[:n] + band(nz(n), 700, 1900) * 0.35) * np.linspace(0.15, 1, n) * env(n, 0.05, 9.0, r=0.03), 0.4))
+    n = int(SR * 0.8)
+    x = np.tanh((lp_fast(nz(n), 1300) * env(n, 0.0004, 0.09) * 1.8 + tone(170, 38, 0.8, 0.14)[:n] * 1.4 + band(nz(n), 1800, 6000) * env(n, 0.0003, 0.02)) * 1.5)
+    write_wav("holt_gun", norm(x + lp_fast(nz(n), 420) * env(n, 0.03, 0.26, r=0.2) * 0.4, 0.92))
+    n = int(SR * 1.3)                                             # general quarters
+    x = np.zeros(n)
+    for i in range(3):
+        m = int(SR * 0.36)
+        f = np.linspace(392, 523, m)
+        put(x, np.tanh((saw(f, 0.36)[:m] + saw(f * 1.5, 0.36)[:m] * 0.6) * 1.2) * env(m, 0.01, 9.0, r=0.05), 0.42 * i)
+    write_wav("holt_klaxon", norm(lp_fast(x, 2600), 0.55))
+    n = int(SR * 0.75)
+    write_wav("holt_door", norm(band(nz(n), 180, 1500) * hump(n, 0.45, 0.34) + saw(np.linspace(48, 92, n), 0.75)[:n] * 0.3 * hump(n, 0.5, 0.35) + ring(260, 0.75, 0.3)[:n] * 0.12, 0.6))
+    n = int(SR * 0.6)
+    write_wav("holt_slam", norm(np.tanh(lp_fast(nz(n), 900) * env(n, 0.0004, 0.05) * 1.8 + tone(120, 42, 0.6, 0.12)[:n] * 1.3 + ring(310, 0.6, 0.2)[:n] * 0.5), 0.85))
+    n = int(SR * 1.5)                                             # it wakes: a fifth, and the octave over it
+    x = sum(sine(f0 * (1 + 0.002 * sine(3.1 + i, 1.5)[:n]), 1.5)[:n] * a * np.clip((np.linspace(0, 1, n) - 0.12 * i) * 3, 0, 1) for i, (f0, a) in enumerate(((293.7, 1.0), (440.0, 0.8), (587.3, 0.6), (1174.7, 0.3))))
+    write_wav("holt_light", norm(x * np.linspace(0.15, 1, n) * env(n, 0.04, 9.0, r=0.12), 0.55))
+    n = int(SR * 2.4)                                             # and opens
+    x = sum(ring(f0, 2.4, 0.9, ((1.0, 1.0), (2.0, 0.4), (3.01, 0.2)))[:n] * a for f0, a in ((293.7, 1.0), (440.0, 0.8), (587.3, 0.7), (739.99, 0.6), (1174.7, 0.35)))
+    x += lp_fast(nz(n), 700) * env(n, 0.05, 0.4, r=0.6) * 0.5 + tone(73.4, 73.4, 2.4, 0.8)[:n] * 1.2
+    write_wav("light_on", norm(x * env(n, 0.01, 1.4, r=0.6), 0.8))
+
+
 def giant_sfx():
     """The giant beasts (planets/giants/): a voice far too big for a room, the
     ground giving way, stones, a breath drawn, a swallow, shell breaking. Own
@@ -2542,6 +2608,9 @@ if __name__ == "__main__":
     if "--bosses2" in sys.argv:
         boss2_sfx()
         raise SystemExit
+    if "--holt" in sys.argv:
+        holt_sfx()
+        raise SystemExit
     if "--giants" in sys.argv:
         giant_sfx()
         hill_sfx()
@@ -2581,6 +2650,7 @@ if __name__ == "__main__":
     tin_sfx()
     boss_sfx()
     boss2_sfx()
+    holt_sfx()
     giant_sfx()
     hill_sfx()
     krak_sfx()

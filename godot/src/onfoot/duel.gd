@@ -39,8 +39,9 @@ extends RefCounted
 const MOVESETS := {"tinman": "res://src/onfoot/duels/tinman.gd", "ivy": "res://src/onfoot/duels/ivy.gd",
 	"dax": "res://src/onfoot/duels/dax.gd", "keeper": "res://src/onfoot/duels/keeper.gd",
 	"vale": "res://src/onfoot/duels/vale.gd", "greenwing": "res://src/onfoot/duels/greenwing.gd",
-	"marshal": "res://src/onfoot/duels/marshal.gd", "king": "res://src/onfoot/duels/king.gd"}
-## Rooms these bosses need, in tiles (site_layout.gd).
+	"marshal": "res://src/onfoot/duels/marshal.gd", "king": "res://src/onfoot/duels/king.gd", "holt": "res://src/onfoot/duels/holt.gd"}
+## Rooms these bosses need, in tiles (site_layout.gd). Holt has hers already: she
+## is no contract, vault_raid.gd puts her on (stage()).
 const ARENAS := {"tinman": Vector2i(20, 13), "ivy": Vector2i(20, 13), "dax": Vector2i(22, 13), "keeper": Vector2i(20, 14),
 	"vale": Vector2i(20, 13), "greenwing": Vector2i(21, 14), "marshal": Vector2i(22, 14), "king": Vector2i(22, 15)}
 
@@ -141,13 +142,24 @@ func setup():
 			e = x
 	if e.is_empty():
 		return
-	key = str(e.named)
+	var r: Rect2i = s.rooms[s.goal_room]
+	stage(str(e.named), e, Rect2(Vector2(r.position) * s.T, Vector2(r.size) * s.T))
+	_make_safe(r)
+	for q in s.SitePower._seal_tiles(s, s.goal_room):
+		var side: bool = q.x < r.position.x or q.x >= r.end.x
+		var sq := Rect2(Vector2(q) * s.T, Vector2(s.T, s.T))
+		gates.append({"p": sq.get_center(), "r": sq, "a": PI * 0.5 if side else 0.0})
+
+## Puts a fight on: which one, who it is (one of scene.enemies), and where.
+## Whoever calls it says what shuts you in (gates).
+func stage(k: String, who: Dictionary, room: Rect2):
+	g = s.g
+	key = k
+	e = who
 	rng.seed = int(s.mission.get("seed", 7)) ^ 0xd0e1
 	b = load(MOVESETS[key]).new(self)
-	var r: Rect2i = s.rooms[s.goal_room]
-	box = Rect2(Vector2(r.position) * s.T, Vector2(r.size) * s.T)
+	box = room
 	at = b.setup()
-	_make_safe(r)
 	e.p = at
 	e.duel = true
 	e.r = b.WIDE
@@ -155,10 +167,6 @@ func setup():
 	e.hp = e.max_hp
 	e.state = "fight"
 	ph = "wait"
-	for q in s.SitePower._seal_tiles(s, s.goal_room):
-		var side: bool = q.x < r.position.x or q.x >= r.end.x
-		var sq := Rect2(Vector2(q) * s.T, Vector2(s.T, s.T))
-		gates.append({"p": sq.get_center(), "r": sq, "a": PI * 0.5 if side else 0.0})
 
 ## A dead station's holes and sentry guns stay out of the arena, and so do a
 ## facility's cameras and alarm panels.

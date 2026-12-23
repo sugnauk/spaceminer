@@ -147,6 +147,8 @@ const LIMITS := {"collect": [3, 0.05], "break": [4, 0.06], "break_big": [3, 0.1]
 	"marsh_prism": [1, 0.4], "marsh_rack": [2, 0.1], "king_heave": [2, 0.1], "king_grunt": [2, 0.1], "king_step": [2, 0.1], "king_crouch": [2, 0.1],
 	"king_swing": [2, 0.1], "king_slam": [2, 0.1], "king_void": [1, 0.4], "king_pull": [1, 0.4], "king_burst": [1, 0.4], "king_horns": [2, 0.1],
 	"king_horn": [2, 0.1], "king_eclipse": [1, 0.4], "king_vent": [2, 0.1], "king_roar": [1, 0.4],
+	"holt_draw": [2, 0.1], "holt_step": [2, 0.1], "holt_swish": [2, 0.1], "holt_ring": [2, 0.1], "holt_order": [1, 0.3], "holt_lock": [2, 0.08],
+	"holt_whistle": [3, 0.08], "holt_gun": [4, 0.05], "holt_klaxon": [1, 0.5], "holt_door": [1, 0.3], "holt_slam": [2, 0.05], "holt_light": [1, 0.4], "light_on": [1, 0.3],
 	"brood_spine": [3, 0.06], "brood_hiss": [2, 0.5], "brood_fill": [2, 0.3], "brood_spit": [2, 0.15], "acid_splash": [2, 0.2], "brood_call": [1, 1.0],
 	"claw_swipe": [3, 0.08], "slam": [2, 0.15], "burrow": [2, 0.8], "wing": [2, 0.2],
 	"ult_charge": [2, 0.5], "ult_lance": [2, 0.3], "ult_ready": [1, 1.0],
@@ -207,6 +209,8 @@ func _ready():
 		"marsh_ring", "marsh_step", "marsh_charge", "marsh_sight", "marsh_rail", "marsh_swish", "marsh_chime", "marsh_salute", "marsh_rise", "marsh_break",
 		"marsh_prism", "marsh_rack", "king_heave", "king_grunt", "king_step", "king_crouch", "king_swing", "king_slam", "king_void", "king_pull",
 		"king_burst", "king_horns", "king_horn", "king_eclipse", "king_vent", "king_roar",
+		"holt_draw", "holt_step", "holt_swish", "holt_ring", "holt_order", "holt_lock", "holt_whistle", "holt_gun", "holt_klaxon", "holt_door", "holt_slam",
+		"holt_light", "light_on",
 		"brood_spine", "brood_hiss", "brood_fill", "brood_spit", "acid_splash", "brood_call", "claw_swipe", "slam", "burrow", "wing",
 		# the giant beasts (planets/giants/)
 		"giant_far", "giant_roar", "giant_growl", "giant_hurt", "giant_death", "giant_rumble", "giant_burst", "giant_sand", "giant_bite",
@@ -439,7 +443,7 @@ func zone() -> String:
 	var sc = g.get("scenes")
 	if sc != null and sc.in_mode():
 		# a derelict's life support is dead: it gets the hush of space
-		return "space" if str(sc.mode) in ["derelict", "warbase", "heart"] else ""
+		return "space" if str(sc.mode) in ["derelict", "warbase", "heart", "vault"] else ""
 	return "space"
 
 func step_ambience(dt: float):

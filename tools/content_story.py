@@ -341,7 +341,7 @@ STORIES = {
 
 
 from content_act2 import ACT2  # noqa: E402
-from content_act3 import ACT3, WAR_LINES  # noqa: E402
+from content_act3 import ACT3, MORE_LINES, WAR_LINES  # noqa: E402
 from content_side_stories import SIDE_STORIES  # noqa: E402
 
 for more in (ACT2, ACT3, SIDE_STORIES):
@@ -370,8 +370,11 @@ def validate_stories(people, orgs, contacts, commodities, sites):
         flags |= {b["flag"] for b in s["finale"] + [o for a in asks for o in a["options"] + ([a["other"]] if "other" in a else [])]}
         flags |= {o["flag"] for st in s["steps"] for sp in st.get("stops", []) for o in sp.get("ask", {}).get("options", []) if "flag" in o}
         flags |= {w["flag"] for st in s["steps"] for w in st.get("ways", {}).values()}
-    for k, s in STORIES.items():
+        flags |= {b["flag"] for st in s["steps"] if "moot" in st for b in (st["moot"]["won"], st["moot"]["lost"])}
+    for k, s in list(STORIES.items()) + [(k, s["later"]["chain"]) for k, s in STORIES.items() if "later" in s]:
         assert s["name"] and s["pitch"], k
+        assert all(a in STORIES and why for a, why in s.get("unless", [])), k
+        assert "later" not in s or set(s["later"]["if"]) <= flags, k
         assert s["who"] in people, (k, s["who"])
         assert s["side"] in SIDES or s["side"] in orgs, k
         assert s.get("org", "") == "" or s["org"] in orgs, k
@@ -392,9 +395,10 @@ def validate_stories(people, orgs, contacts, commodities, sites):
         lw = s.get("lastwar")
         if lw:
             assert s["war"] == lw["foe"] and lw["foe"] in SIDES and lw["ally"] in SIDES and lw["at"] in keys, k
-            assert set(lw["lines"]) == set(WAR_LINES) and all(len(ln) == 3 and all(ln) for ln in lw["lines"].values()), k
+            assert set(WAR_LINES) <= set(lw["lines"]) <= set(WAR_LINES + MORE_LINES) and all(len(ln) == 3 and all(ln) for ln in lw["lines"].values()), k
             assert set(lw["friends"]) <= set(HELPERS) and lw["captain"] in people and lw["paint"] and lw["title"] and lw["ship"], k
             assert lw["ask"]["who"] and lw["ask"]["frm"] and lw["ask"]["line"], k
+            assert set(lw["swing"]) | {lw["early"]} <= flags and len(lw["cut"]) == len(lw["ends"]) == 2, k
             for b in s["finale"]:
                 assert b["text"] and set(b["kept"]) <= flags, (k, b["label"])
                 for v in b["kept"].values():
@@ -423,6 +427,7 @@ def validate_stories(people, orgs, contacts, commodities, sites):
             assert not st.get("stops") or st["mother"] in MOTHERS, (k, st["name"])
             if st["kind"] == "muster":
                 who = [ln[0] for ln in st["lanes"]]
+                assert set(st["more"]) | set(st["guard"]) | set(st["thin"]) <= flags and set(st["more"].values()) <= set(who) | {"all"}, (k, st["name"])
                 assert len(who) == 3 and set(who) <= set(HELPERS) and set(st["came"]) == set(who) == set(st["alone"]), (k, st["name"])
             if "bring" in st:
                 assert st["bring"][0] in MOTHERS and st["bring"][1] in keys, (k, st["name"])

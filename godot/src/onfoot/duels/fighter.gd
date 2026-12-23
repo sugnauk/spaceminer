@@ -1,6 +1,6 @@
 extends RefCounted
 ## What the bosses built on body.gd share (ivy.gd, dax.gd, keeper.gd, vale.gd,
-## greenwing.gd, marshal.gd, king.gd): their
+## greenwing.gd, marshal.gd, king.gd, holt.gd): their
 ## pose and the springs over it, feet that stay where they are put, cloth that
 ## hangs and lags, things to hide behind that break, blows marked on the floor
 ## before they land, and rings that run out over it. duel.gd runs the fight and
