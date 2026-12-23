@@ -59,6 +59,8 @@ uniform sampler2D place_lit : filter_nearest_mipmap, repeat_disable, hint_defaul
 uniform int place_n = 0;
 uniform vec4 place_at[12];        // up at the place (planet space), radii per block
 uniform vec4 place_east[12];      // which way its plan lies, tallest block
+uniform sampler2D place_halo : filter_linear, repeat_disable, hint_default_black;     // how much of the place is near, a quarter the size
+uniform vec4 place_hot[12];       // the colour it is picked out in, and how strongly
 uniform vec4 place_part[12];      // where its plan is on the sheet: x, y, width, height
 
 float rh1(float x) {
@@ -265,9 +267,9 @@ float place_up(vec2 q, vec4 part, float lod) {
 
 // What a ray (planet space) meets of the places: x = 0 nothing, 1 a roof or
 // the ground, 2 a wall; y = how built-up it is round there (thins the
-// clouds). uv: the block on the sheet; fn: its face; sh: sunlight on it.
-vec2 place_hit(vec3 ro, vec3 rd, vec3 L, float relief, float rpx, out ivec2 uv, out vec3 fn, out vec3 hp, out float sh, out int lodi, out float storey) {
-	storey = 0.0; uv = ivec2(0); fn = vec3(0.0, 0.0, 1.0); hp = fn; sh = 1.0; lodi = 0;
+// clouds). halo: the glow of one picked out. uv: the block on the sheet; fn: its face; sh: sunlight on it.
+vec2 place_hit(vec3 ro, vec3 rd, vec3 L, float relief, float rpx, out ivec2 uv, out vec3 fn, out vec3 hp, out float sh, out int lodi, out float storey, out vec4 halo) {
+	storey = 0.0; halo = vec4(0.0); uv = ivec2(0); fn = vec3(0.0, 0.0, 1.0); hp = fn; sh = 1.0; lodi = 0;
 	float b = dot(ro, rd);
 	float near = 0.0;
 	for (int i = 0; i < place_n; i++) {
@@ -286,7 +288,24 @@ vec2 place_hit(vec3 ro, vec3 rd, vec3 L, float relief, float rpx, out ivec2 uv, 
 		if (dot(p, up) < 0.0) continue;
 		near = max(near, 1.0 - smoothstep(0.75, 1.5, length(q / half_size)));
 		if (any(greaterThan(abs(q), half_size + tall * 2.0))) continue;
-		q += half_size;
+		// nothing out there is laid with a ruler: its streets bend with the land
+		vec2 turnp = vec2(float(i) * 1.7 + up.x * 9.0, up.y * 9.0);
+		vec2 way = q / part.z * 6.2832;
+		vec2 bend = vec2(sin(way.y * 1.9 + turnp.y) + 0.5 * sin(way.y * 4.1 + way.x), sin(way.x * 0.9 + turnp.x) + 0.45 * sin(way.x * 2.3 + turnp.y)) * part.z * 0.014;
+		q += bend + half_size;
+		vec4 hot = place_hot[i];
+		if (hot.a > 0.01) {
+			vec2 hq = clamp(q, vec2(2.0), part.zw - 2.0);
+			float f = textureLod(place_halo, (part.xy + hq) / vec2(textureSize(place_tex, 0)), 0.0).r;
+			vec2 rim_d = min(q, part.zw - q);
+			f *= smoothstep(0.0, 12.0, min(rim_d.x, rim_d.y));
+			// a line round the edge of town, a wash over it, and a wave of light
+			// running out from the middle
+			float edge = smoothstep(0.1, 0.17, f) * (1.0 - smoothstep(0.19, 0.32, f));
+			float out_ = length((q - half_size) / part.z) * 2.0;
+			float wave = 1.0 - smoothstep(0.0, 0.12, abs(out_ - fract(TIME * 0.3) * 1.3));
+			halo = vec4(hot.rgb, hot.a * (edge * 0.85 + f * 0.16 + wave * f * 0.35));
+		}
 		float lod = clamp(floor(log2(max(1.0 / (cell * rpx), 1.0)) + 0.3), 0.0, 4.0);
 		// blocks the ray crosses for every block it drops
 		vec2 lean = -vec2(dot(rd, e), dot(rd, s)) / max(-dot(rd, up), 0.25);
@@ -307,7 +326,7 @@ vec2 place_hit(vec3 ro, vec3 rd, vec3 L, float relief, float rpx, out ivec2 uv, 
 			}
 			// a coast cuts the plan off (never its middle, where the pads are),
 			// unless the whole place stands in the sea
-			vec2 off = (floor(c) + 0.5 - half_size) * cell;
+			vec2 off = (floor(c) + 0.5 - half_size - bend) * cell;
 			vec3 at = normalize(up + e * off.x + s * off.y);
 			if (rc > 1.0 && length(off) > max(0.17 * part.z * cell, 0.04) && textureLod(misc, atlas_uv(at), 1.0).a < 0.004) continue;
 			lodi = int(lod);
@@ -322,7 +341,7 @@ vec2 place_hit(vec3 ro, vec3 rd, vec3 L, float relief, float rpx, out ivec2 uv, 
 			for (int k = 1; k <= 6; k++) {
 				float up_k = float(k * k + k) * 0.5;
 				if (place_up(c + to_sun * up_k, part, lod) - 1.0 > h + up_k) {
-					sh = 0.45;
+					sh = 0.58;
 					break;
 				}
 			}
@@ -408,9 +427,11 @@ void fragment() {
 		float psh = 1.0;
 		float storey = 0.0;
 		int plod = 0;
+		vec4 halo = vec4(0.0);
+		float over = 0.0;                   // how much of the ground is built over
 		if (place_n > 0 && vox && r < 1.0) {
 			vec3 po = vec3(q / body, 2.0);
-			place = place_hit(to_planet(vec3(po.x, po.y * ct + po.z * st, -po.y * st + po.z * ct), ang), to_planet(vec3(0.0, -st, -ct), ang), to_planet(L, ang), vamp, rpx, puv, pfn, php, psh, plod, storey);
+			place = place_hit(to_planet(vec3(po.x, po.y * ct + po.z * st, -po.y * st + po.z * ct), ang), to_planet(vec3(0.0, -st, -ct), ang), to_planet(L, ang), vamp, rpx, puv, pfn, php, psh, plod, storey, halo);
 		}
 		if (vox) {
 			// blocks per radius: about vox_px screen pixels a block, in powers of two
@@ -435,8 +456,10 @@ void fragment() {
 				fnp = cdir;
 				kind_hit = r <= 1.0 + aa ? 1 : 0;
 			} else if (place.x > 0.5) {
+				// the land there keeps its own blocks, so it shows through whole
+				vec2 guv;
 				hpp = php;
-				cdir = normalize(php);
+				cdir = col_dir(col_id(php, nf, vf2, guv), nf);
 				fnp = cdir;
 				kind_hit = 1;
 			} else {
@@ -513,19 +536,29 @@ void fragment() {
 			float built = smoothstep(0.35, 0.75, M.g) * clamp(lights + base_lights, 0.0, 1.0);
 			col = mix(col, vec3(0.56, 0.58, 0.62) * (0.7 + 0.6 * block_rand(bid + 3.0)), built * 0.75);
 		}
+		float water_was = water;
 		if (place.x > 0.5) {
 			vec4 pc = texelFetch(place_tex, puv >> plod, plod);
 			vec4 pl = texelFetch(place_lit, puv >> plod, plod);
 			// windows every other storey of a wall; a roof is dark but for its signs
 			float shown = place.x > 1.5 ? step(0.5, mod(storey, 2.0)) : smoothstep(0.6, 0.95, pl.a);
 			place_glow = pl.rgb * (plod > 0 ? max(shown, 0.45) : shown);
-			col = pc.rgb * (place.x > 1.5 ? 0.82 : 1.0);
-			nb = to_view(pfn, ang);
+			// how much of it is built over: worn ground lets the land through
+			bool flat_ = place.x < 1.5 && pc.a * 42.5 < 1.5;
+			over = flat_ ? pl.a : 1.0;
+			water_was *= 1.0 - over;
+			if (over > 0.1) over = max(over, water * 0.85);      // a yard over a stream is bridged
+			if (flat_) place_glow = pl.rgb * smoothstep(0.05, 0.5, pl.a);
+			// dust and light of the place it stands in tint every wall and roof
+			float gl = dot(A.rgb, vec3(0.33));
+			vec3 tint = mix(vec3(1.0), A.rgb / max(gl, 0.04), 0.35) * mix(1.0, clamp(gl / 0.33, 0.65, 1.35), 0.5);
+			col = mix(col, pc.rgb * tint * (place.x > 1.5 ? 0.8 : 1.0), over);
+			nb = normalize(mix(nb, to_view(pfn, ang), flat_ ? over * 0.4 : (place.x > 1.5 ? 1.0 : 0.6)));
 			vside = place.x > 1.5 ? 1.0 : 0.0;
 			vsh = psh;
-			shine = 0.0;
+			shine *= 1.0 - over;
 			water = 0.0;
-			M.gb = vec2(0.0);
+			M.gb *= 1.0 - over;
 		}
 		// open water: the smooth sphere (8-bit baked normals would band the glint)
 		nb = normalize(mix(nb, n, water));
@@ -660,11 +693,15 @@ void fragment() {
 		if (lights_on > 0.0) {
 			float dark = 1.0 - smoothstep(-0.12, 0.1, ndl_s);
 			float cg = M.g + textureLod(misc, auv, lod + 2.5).g * 0.9;
-			lit += city_col.rgb * cg * dark * lights_on * (1.0 - cl * 0.85) * 1.3 * step(place.x, 0.5);
+			lit += city_col.rgb * cg * dark * lights_on * (1.0 - cl * 0.85) * 1.3;
 		}
 		// lamps, windows and signs: faint by day, bright after dark
 		float dusk = 1.0 - smoothstep(-0.1, 0.35, ndl_s);
-		lit += (place_glow * mix(0.3, 1.2, dusk) + col * vec3(0.3, 0.23, 0.2) * dusk * min(place.x, 1.0)) * (1.0 - cl * 0.85);
+		halo.a *= mix(1.0, 0.06, water_was);
+		lit += (halo.rgb + col * halo.rgb * over * 2.2) * halo.a * (0.55 + 0.35 * dusk) * (1.0 - cl * 0.6);
+		// picked out: every lamp and window turned up
+		lit += place_glow * min(halo.a * 2.0, 1.0) * 0.6;
+		lit += (place_glow * mix(0.12, 1.2, dusk) + col * vec3(0.3, 0.23, 0.2) * dusk * over) * (1.0 - cl * 0.85);
 		// atmosphere seen through the limb: blue haze on the day side
 		// the same haze over sea and blocks, or coasts near the limb look torn
 		float limb = pow(1.0 - nv.z, 2.2) * (vox ? 0.5 : 1.0);

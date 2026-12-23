@@ -15,10 +15,10 @@ const Air := preload("res://src/planets/city_air.gd")
 const Outposts := preload("res://src/planets/outposts.gd")
 const MAX := 12                     # as many as the shader holds
 const S := 96                       # blocks along a small place's side
-const SHEET := 672                  # width of the packed sheet
+const SHEET := 704                  # width of the packed sheet
 const GAP := 8                      # empty blocks between plans on the sheet
-const CITY_W := 2600.0              # a city's width over the ground, world units ...
-const CITY_SHARE := Vector2(0.18, 0.28)       # ... within this share of the globe's radius
+const CITY_W := 2700.0              # a city's width over the ground, world units ...
+const CITY_SHARE := Vector2(0.19, 0.3)       # ... within this share of the globe's radius
 const SMALL_W := 640.0
 const SMALL_SHARE := Vector2(0.055, 0.1)
 const HEIGHT := 6                   # a block of height in the sheet's alpha (0 = no block, 1 = flat ground)
@@ -48,7 +48,9 @@ class Plan:
 		lit.resize(w * h * 4)
 
 	## `l`: light in the windows down its walls; with `roof` its top glows too.
-	func put(x: int, y: int, c: Color, up: int, l := Color.BLACK, roof := false):
+	## Flat ground covers the planet's own by `solid`, 0 to 1: a dirt yard is
+	## half worn grass, and at 0 only the shadows fall on it.
+	func put(x: int, y: int, c: Color, up: int, l := Color.BLACK, roof := false, solid := 0.7):
 		if x < 0 or y < 0 or x >= w or y >= h:
 			return
 		var i := (y * w + x) * 4
@@ -59,7 +61,7 @@ class Plan:
 		lit[i] = l.r8
 		lit[i + 1] = l.g8
 		lit[i + 2] = l.b8
-		lit[i + 3] = 255 if roof or up < 2 else 128
+		lit[i + 3] = int(solid * 255.0) if up < 2 else (255 if roof else 128)
 		top = maxi(top, up)
 
 	func up_at(x: int, y: int) -> int:
@@ -94,7 +96,7 @@ class Plan:
 			for x in range(floori(at.x - r), ceili(at.x + r) + 1):
 				var d := Vector2(x, y).distance_to(at)
 				if d <= r and d > r - 1.3:
-					put(x, y, Color("#e9c65a"), 2, lamp if (x + y) % 3 == 0 else Color.BLACK)
+					put(x, y, Color("#c4ad6c"), 2, lamp if (x + y) % 3 == 0 else Color.BLACK)
 				elif d < r * 0.35 and (x == int(at.x) or y == int(at.y)):
 					put(x, y, Color("#d8dde4"), 2)
 
@@ -106,8 +108,8 @@ class Plan:
 		for y in h:
 			for x in w:
 				var d := ((Vector2(x, y) - at) / r).length() + nz.get_noise_2d(x, y) * 0.45
-				if d < 1.0:
-					put(x, y, c * (0.9 + 0.002 * (hash(Vector2i(x, y)) % 100)), 1)
+				if d < 1.3:
+					put(x, y, c * (0.9 + 0.002 * (hash(Vector2i(x, y)) % 100)), 1, Color.BLACK, false, clampf((1.0 - d) * 1.5, 0.0, 0.62))
 
 	## A road or a track, `wide` blocks across, over the ground only.
 	func road(a: Vector2, b: Vector2, c: Color, wide := 2, lamp := Color.BLACK):
@@ -124,6 +126,8 @@ var budget := 3000           # microseconds of painting a frame (dev shots raise
 var made := {}               # what a place looks like -> its Plan (a City until it is painted)
 var _on = null               # the spots the globe shows now
 var _seen := -1              # and how many of them you know of
+var _keys: Array = []        # the sites on the globe now, in the shader's order
+var _hot: Array = []         # how brightly each is picked out, 0..1
 var _todo: Array = []        # places still to paint for this globe
 
 func _init(game):
@@ -144,7 +148,9 @@ func step():
 		_seen = list.size()
 		_todo = list.slice(0, MAX)
 		m.set_shader_parameter("place_n", 0)
+		_keys = []
 	if _todo.is_empty():
+		_light(m)
 		return
 	for s in _todo:
 		var k := look_key(s)
@@ -159,6 +165,33 @@ func step():
 				return
 	pack(m, _todo, spots, g.planet_view.look_tilt(0.0), g.planet_view.radius)
 	_todo = []
+
+## Picks places out in their light's own colour: every one a little, the one
+## you are over or heading for in full, those with a contract in between.
+func _light(m: ShaderMaterial):
+	if _keys.is_empty():
+		return
+	var B = g.landing.beacons
+	var at: String = B.here()
+	var to: String = B.aim()
+	var job: Array = B.jobs()
+	var hot := PackedVector4Array()
+	for i in MAX:
+		if i >= _keys.size():
+			hot.append(Vector4.ZERO)
+			continue
+		var k := str(_keys[i][0])
+		var want := 1.0 if k in [at, to] else (0.5 if k in job else 0.1)
+		if g.landing.landed():
+			want = 0.0
+		_hot[i] = lerpf(_hot[i], want, 0.08)
+		var c: Color = B.MISSION if k in job else B.COLS.get(str(_keys[i][1]), COOL)
+		hot.append(Vector4(c.r, c.g, c.b, _hot[i]))
+	m.set_shader_parameter("place_hot", hot)
+
+## True once a site's place is drawn on the globe (its light needs no mark).
+func shows(key: String) -> bool:
+	return _keys.any(func(k): return k[0] == key)
 
 ## The planet below you, "" for one without ground to build on.
 func body() -> String:
@@ -212,6 +245,15 @@ func pack(m: ShaderMaterial, list: Array, spots: Dictionary, tilt: float, radius
 		at.append(Vector4.ZERO)
 		east.append(Vector4.ZERO)
 		part.append(Vector4.ZERO)
+	# where each place is, blurred: its outline when it is picked out
+	var halo := Image.create(ceili(size.x / 4.0), ceili(size.y / 4.0), false, Image.FORMAT_L8)
+	for i in list.size():
+		halo.blit_rect(_halo(made[look_key(list[i])]), Rect2i(0, 0, rects[i].size.x / 4, rects[i].size.y / 4), rects[i].position / 4)
+	m.set_shader_parameter("place_halo", ImageTexture.create_from_image(halo))
+	_keys = list.map(func(s): return [str(s.key), str(s.kind)])
+	_hot = []
+	_hot.resize(list.size())
+	_hot.fill(0.0)
 	col.generate_mipmaps()
 	lit.generate_mipmaps()
 	m.set_shader_parameter("place_tex", ImageTexture.create_from_image(col))
@@ -220,6 +262,26 @@ func pack(m: ShaderMaterial, list: Array, spots: Dictionary, tilt: float, radius
 	m.set_shader_parameter("place_east", east)
 	m.set_shader_parameter("place_part", part)
 	m.set_shader_parameter("place_n", list.size())
+
+## How built-up a plan is round each point, a quarter its size.
+static func _halo(p: Plan) -> Image:
+	var w := p.w / 4
+	var h := p.h / 4
+	var on := PackedByteArray()
+	on.resize(w * h)
+	for y in h:
+		for x in w:
+			var i := ((y * 4 + 2) * p.w + x * 4 + 2) * 4
+			if p.col[i + 3] > HEIGHT or p.lit[i + 3] > 90:
+				on[y * w + x] = 255
+	var img := Image.create_from_data(w, h, false, Image.FORMAT_L8, on)
+	# halved with every texel counted, then back up smoothly
+	var k := 8 if p.w > S else 4
+	img.generate_mipmaps()
+	img.resize(maxi(3, w / k), maxi(3, h / k), Image.INTERPOLATE_TRILINEAR)
+	img.resize(w, h, Image.INTERPOLATE_CUBIC)
+	img.clear_mipmaps()
+	return img
 
 ## How wide a place's plan lies on the globe, in globe radii.
 static func width(s: Dictionary, radius: float) -> float:
@@ -253,7 +315,14 @@ static func paint(s: Dictionary) -> Plan:
 static func _port(p: Plan, rng: RandomNumberGenerator, dirt: Color, wall: Color, roof: Color, mid: Vector2):
 	var tar := Color("#6b6e76")
 	p.clearing(mid, Vector2(46, 42), dirt, rng)
-	p.box(Rect2i(14, 40, 68, 34), tar, 1)
+	var worn := FastNoiseLite.new()
+	worn.seed = rng.randi() % 9999
+	worn.frequency = 0.08
+	for y in range(36, 78):
+		for x in range(9, 88):         # the apron, its edges lost in the dirt
+			var rim := minf(minf(x - 9, 88 - x), minf(y - 36, 78 - y)) * 0.13 + worn.get_noise_2d(x, y) * 0.7
+			if rim > 0.0:
+				p.put(x, y, tar.lerp(dirt, 0.25), 1, Color.BLACK, false, minf(rim, 0.78))
 	p.road(mid + Vector2(0, 20), Vector2(50, 95), tar, 3, WARM)
 	p.road(Vector2(16, 40), Vector2(0, 18), tar, 2, WARM)
 	for i in 4:
@@ -297,6 +366,8 @@ static func _claim(p: Plan, rng: RandomNumberGenerator, s: Dictionary, dirt: Col
 	var o := Vector2i(13, 13)
 	p.box(Rect2i(o, Vector2i(70, 70)), Color(dirt * 0.86, 1), 1)
 	for i in 71:                           # the fence line and its lamps
+		if i % 5 > 1:
+			continue
 		for q in [Vector2i(i, 0), Vector2i(i, 70), Vector2i(0, i), Vector2i(70, i)]:
 			p.put(o.x + q.x, o.y + q.y, Color("#aab4c0"), 2, WARM if i % 10 == 0 else Color.BLACK)
 	p.road(mid + Vector2(0, 34), Vector2(48, 95), Color(dirt * 0.7, 1), 3, WARM)
@@ -416,7 +487,7 @@ static func _cave(p: Plan, rng: RandomNumberGenerator, dirt: Color, mid: Vector2
 ## and districts (city_form.gd), one block of the plan per tile, with suburbs
 ## thinning out into the country round it.
 class City:
-	const M := 28                   # country round the city, tiles
+	const M := 44                   # country round the city, tiles
 	const ROOFS := {"neon": Color("#7f8aa6"), "rust": Color("#a06c50"), "ice": Color("#d2e1ec"), "glass": Color("#a99fd6"), "sand": Color("#d3ad7b")}
 	## The glow of the market's streets, then the showroom quarter's.
 	const NEON := {"neon": [Color("#ff5ab4"), Color("#4cc4f0")], "rust": [Color("#ff7a3a"), Color("#ffc65a")], "ice": [Color("#ff9ad0"), Color("#8fe4ff")],
@@ -426,6 +497,7 @@ class City:
 	var ins: PackedByteArray
 	var street: PackedByteArray
 	var near: Image                 # how near the city a tile is, 0..1
+	var rough := FastNoiseLite.new()        # frays every edge of it
 	var ar: Array
 	var y := -1
 	var wide: int
@@ -441,7 +513,10 @@ class City:
 		wide = Form.width(form)
 		land = Color((LAND.get(str(s.get("ptype", "")), GREEN) as Array)[0])
 		trees = Color("#3f7a3c") if str(s.get("ptype", "")) in ["temperate", "ocean", ""] else land.lerp(Color("#4f8a74"), 0.45)
-		open = not form.get("sea", false) and str(form.shape) != "domes" and int(form.get("moat", 0)) == 0
+		open = str(form.shape) != "domes" and str(form.edge) != "fort" and int(form.get("moat", 0)) == 0
+		rough.seed = int(s.get("seed", 1)) % 9973
+		rough.frequency = 0.03
+		rough.fractal_octaves = 2
 
 	## Paints a bit more: the Plan when it is done, null until then.
 	func work() -> Plan:
@@ -450,13 +525,13 @@ class City:
 			ins = Form.mask(form, wide)
 			street = Form._streets(form, ar, ins, wide)
 			plan = Plan.new(wide + M * 2, Form.H + M * 2)
-			roof = ROOFS[str(form.look)]
+			roof = ROOFS[str(form.look)].lerp(land, 0.25)
 			lit = Air.LIT[str(form.look)]
 			liq = Air.LIQ.get(int(form.liquid), Air.LIQ[0])
 			var small := Image.create_from_data(wide, Form.H, false, Image.FORMAT_L8, Air._white(ins))
 			near = Image.create(plan.w, plan.h, false, Image.FORMAT_L8)
 			near.blit_rect(small, Rect2i(0, 0, wide, Form.H), Vector2i(M, M))
-			near.resize(plan.w / 30, plan.h / 30, Image.INTERPOLATE_BILINEAR)
+			near.resize(plan.w / 44, plan.h / 44, Image.INTERPOLATE_BILINEAR)
 			near.resize(plan.w, plan.h, Image.INTERPOLATE_CUBIC)
 			y = 0
 		elif y < plan.h:
@@ -469,27 +544,40 @@ class City:
 			return plan
 		return null
 
-	func put(x: int, yy: int, c: Color, up: int, l := Color.BLACK, roof_too := false):
-		plan.put(x + M, yy + M, c, up, l, roof_too)
+	func put(x: int, yy: int, c: Color, up: int, l := Color.BLACK, roof_too := false, solid := 0.7):
+		plan.put(x + M, yy + M, c, up, l, roof_too, solid)
+
+	## How much of a town stands here: 1 in the middle, thinning out in tongues
+	## and gaps toward the country, never along a line.
+	func dense(x: int, yy: int) -> float:
+		var k := near.get_pixel(clampi(x + M, 0, plan.w - 1), clampi(yy + M, 0, plan.h - 1)).r
+		return clampf(k * 1.5 - 0.42 + rough.get_noise_2d(x, yy) * 0.75, 0.0, 1.0)
+
+	## The same for a whole plot, worked out once.
+	var _plots := {}
+	func plot_dense(p: Vector2i, w: int, h: int, from := 0) -> float:
+		var key := Vector3i(p.x + from * 1000, p.y, w)
+		if not _plots.has(key):
+			_plots[key] = dense(from + p.x * w + w / 2, p.y * h + h / 2)
+		return _plots[key]
 
 	func _row(yy: int):
 		for x in range(-M, wide + M):
-			var i := yy * wide + x
-			var on := yy >= 0 and yy < Form.H and x >= 0 and x < wide
-			if on and street[i] == 1:
+			var on := inside(x, yy)
+			var k := near.get_pixel(x + M, yy + M).r
+			if k > 0.03 or on:             # the land itself, for shadows to fall on
+				put(x, yy, land, 1, Color.BLACK, false, 0.0)
+			if yy >= 0 and yy < Form.H and x >= 0 and x < wide and street[yy * wide + x] == 1:
 				_road(x, yy)
-			elif on and ins[i] == 1 and _rim(x, yy):
+			elif on and _rim(x, yy):
 				pass
-			elif on and ins[i] == 1:
-				var p := Vector2i(x / 12, yy / 9)
-				_house(x, yy, x % 12, yy % 9, hash(p), 1.0)
-			else:
-				var k := near.get_pixel(x + M, yy + M).r
-				if int(form.get("moat", 0)) > 0:
-					if k > 0.16:
-						put(x, yy, liq, 1, Color(liq * 0.9, 1) if int(form.liquid) == 5 else Color.BLACK, true)
-				elif open and k > 0.02:
-					_house(x, yy, posmod(x, 12), posmod(yy, 9), hash(Vector2i(floori(x / 12.0), floori(yy / 9.0))), k)
+			elif on or open:
+				var p := Vector2i(floori(x / 12.0), floori(yy / 9.0))
+				var d := plot_dense(p, 12, 9)
+				_house(x, yy, x - p.x * 12, yy - p.y * 9, hash(p), d if open else maxf(d, 0.55))
+			elif int(form.get("moat", 0)) > 0 and k > 0.3 + rough.get_noise_2d(x * 2, yy * 2) * 0.35:
+				var crust := absf(rough.get_noise_2d(x * 2.2 + 300.0, yy * 2.2)) > 0.09     # cooled, but for a few streams
+				put(x, yy, Color(land * 0.6, 1) if crust else Color(liq * 0.85, 1), 1, Color(liq * 0.9, 1) if int(form.liquid) == 5 and not crust else Color.BLACK, true, 0.45 if crust else 0.85)
 
 	func inside(x: int, yy: int) -> bool:
 		return yy >= 0 and yy < Form.H and x >= 0 and x < wide and ins[yy * wide + x] == 1
@@ -497,38 +585,41 @@ class City:
 	## What runs round the city, by its kind: a fort's wall, a crater's rock
 	## lip, the foot of a heated dome, crystals, a quay. False inside it.
 	func _rim(x: int, yy: int) -> bool:
-		var t := 4 if str(form.edge) != "quay" else 3
+		var t := 3
 		if inside(x - t, yy) and inside(x + t, yy) and inside(x, yy - t) and inside(x, yy + t):
 			return false
 		var h := hash(Vector2i(x / 3, yy / 3))
+		if h % 3 == 0 and str(form.edge) in ["crater", "crystal"]:
+			return false                   # rocks and crystals stand in clumps
 		match str(form.edge):
 			"fort":
-				put(x, yy, Color(Color("#c79f6c") * (0.92 + 0.02 * (h % 5)), 1), 11 if (x + yy) % 6 < 3 else 13, lit[0] if (x + yy) % 12 == 0 else Color.BLACK)
+				put(x, yy, Color(Color("#c79f6c").lerp(land, 0.4) * (0.92 + 0.02 * (h % 5)), 1), 11 if (x + yy) % 6 < 3 else 13, lit[0] if (x + yy) % 12 == 0 else Color.BLACK)
 			"crater":
 				put(x, yy, Color(land.lerp(Color("#6a4a3c"), 0.5) * (0.75 + 0.05 * (h % 8)), 1), 6 + h % 7)
 			"dome":
 				var rib := (x + yy) % 11 < 2
-				put(x, yy, Color("#f2f8fc") if rib else Color("#8fc6de"), 10 if rib else 7, COOL if not rib else Color.BLACK, true)
+				put(x, yy, land.lerp(Color("#e2eaf0"), 0.6) if rib else land.lerp(Color("#8fc6de"), 0.4), 8 if rib else 5, COOL if not rib else Color.BLACK)
 			"crystal":
-				put(x, yy, Color(Color("#b48cf0").lerp(Color("#7ce8ff"), 0.12 * (h % 6)), 1), 5 + h % 15, Color(Color("#8a5cd8") * 0.7, 1), h % 3 == 0)
-			"quay":
-				put(x, yy, Color("#b9b4a8"), 3, WARM if (x + yy) % 9 == 0 else Color.BLACK, true)
+				put(x, yy, Color(land.lerp(Color("#b48cf0"), 0.12 * (h % 6)), 1), 5 + h % 15, Color(Color("#8a5cd8") * 0.7, 1), h % 3 == 0)
 			_:
 				return false
 		return true
 
 	func _road(x: int, yy: int):
 		var lamp := x % 6 == 0 and yy % 5 == 0
-		put(x, yy, Color("#8d8a86"), 1, Color("#ffc987") if lamp else Color("#6b4620"), true)
+		put(x, yy, Color("#8d8a86").lerp(land, 0.35), 1, Color("#ffc987") if lamp else Color("#6b4620"), true, 0.75)
 
 	## A plot of 12 x 9 tiles: one or two houses with a lane round them, or a
-	## park. `k` under 1 is the edge of town: fewer, lower, gardens between.
+	## park. `k` under 1 is the edge of town: fewer, lower, with fields and
+	## open country between.
 	func _house(x: int, yy: int, lx: int, ly: int, h: int, k: float):
-		if float(h % 97) / 97.0 > k * 1.6:
+		if float(h % 97) / 97.0 > k * 1.05:
+			if k > 0.02 and h % 3 == 0 and lx < 11 and ly < 8:        # a field, in furrows
+				put(x, yy, trees.lerp(land, 0.2 * (h % 5)), 1, Color.BLACK, false, 0.32 if ly % 2 else 0.2)
 			return
-		var town := k > 0.99
+		var town := k > 0.6
 		if lx >= 11 or ly >= 8:
-			put(x, yy, Color(land.lerp(Color("#77777c"), 0.6), 1) if town else land, 1, Color("#3a2814") if town else Color.BLACK, true)
+			put(x, yy, land.lerp(Color("#77777c"), 0.4), 1, Color("#3a2814") if town else Color.BLACK, true, 0.55 if town else 0.25)
 			return
 		if h % 9 == 0:
 			_park(x, yy)
@@ -537,7 +628,7 @@ class City:
 		var right := lx >= split
 		var hh := (h / 13 if right else h / 5) % 10
 		if lx == split or (not town and (lx in [0, 10] or ly in [0, 7])):
-			put(x, yy, Color(land.lerp(Color("#77777c"), 0.5), 1) if town else trees, 1)
+			put(x, yy, land.lerp(Color("#77777c"), 0.35), 1, Color.BLACK, false, 0.4 if town else 0.1)
 			return
 		var up := 4 + hh / 2
 		if town and yy < 12:
@@ -546,11 +637,11 @@ class City:
 			up += 9
 		if not town:
 			up = 2 + hh / 4
-		_wall(x, yy, Color(roof.lerp(land, 0.35 if h % 4 == 1 else 0.1) * (0.82 + 0.03 * hh), 1), up, h)
+		_wall(x, yy, Color(roof.lerp(land, 0.5 if h % 4 == 1 else 0.15) * (0.82 + 0.03 * hh), 1), up, h)
 
 	func _park(x: int, yy: int):
 		var t := hash(Vector2i(x / 2, yy / 2)) % 10
-		put(x, yy, Color(trees * (0.7 + 0.05 * t), 1), 2 + t / 4 if t > 3 else 1)
+		put(x, yy, Color(trees * (0.7 + 0.05 * t), 1), 2 + t / 4 if t > 3 else 1, Color.BLACK, false, 0.2)
 
 	## One block of a building: a calm roof, windows down its walls.
 	func _wall(x: int, yy: int, c: Color, up: int, h: int, share := 45):
@@ -574,7 +665,8 @@ class City:
 						_river(x, yy)
 		for x in wide:                     # the mag-train line along the back
 			if ins[11 * wide + x] == 1:
-				put(x, 10, Color("#e8f4ff"), 7, Color("#8fd8ff") if x % 4 == 0 else Color.BLACK, true)
+				for k in 2:
+					put(x, 10 + k, Color("#c9d4de").lerp(land, 0.3), 3, Color("#8fd8ff") if x % 6 == 0 else Color.BLACK, true)
 		if open:                           # roads out into the country
 			for yy in [Form.BOUL.x + 1, Form.SOUTH.x + 2]:
 				for q in [[-M, ar[0].r.position.x], [ar[2].r.end.x, wide + M]]:
@@ -599,22 +691,24 @@ class City:
 			for x in range(r.position.x + 2, r.end.x - 2):
 				var lx := x - r.position.x
 				var h := hash(Vector2i(lx / pw + pw, yy / ph))
+				if float(h % 89) / 89.0 > plot_dense(Vector2i(lx / pw, yy / ph), pw, ph, r.position.x) * 1.6 + 0.12:
+					continue
 				var ix := lx % pw
 				var iy := yy % ph
 				if ix >= pw - 2 or iy >= ph - 2:
-					put(x, yy, Color(glow.lerp(Color("#50505c"), 0.6), 1), 1, Color(glow * (0.95 if (lx + yy) % 4 == 0 else 0.4), 1), true)
+					put(x, yy, land.lerp(Color("#5c5c66"), 0.6).lerp(glow, 0.12), 1, Color(glow * (0.95 if (lx + yy) % 4 == 0 else 0.4), 1), true, 0.8)
 					continue
 				if h % 14 == 0:
 					_park(x, yy)
 					continue
 				var up := low + h % more
-				var c := Color(roof.lerp(glow, 0.14 + 0.02 * (h % 6)) * (0.8 + 0.004 * (h % 90)), 1)
+				var c := Color(roof.lerp(glow, 0.04 + 0.015 * (h % 6)) * (0.8 + 0.004 * (h % 90)), 1)
 				var edge := mini(mini(ix, pw - 3 - ix), mini(iy, ph - 3 - iy))
 				if edge >= 2 and h % 3 != 0:
 					up += 4
 					c = Color(c.lerp(Color.WHITE, 0.16), 1)
-				if edge == 0 and h % 5 == 0:          # a neon rim round the roof
-					put(x, yy, Color(glow.lerp(Color.WHITE, 0.2), 1), up, glow, true)
+				if edge == 0 and h % 9 == 0:          # a neon rim round the roof
+					put(x, yy, roof.lerp(glow, 0.45), up, glow, true)
 					continue
 				_wall(x, yy, c, up, h, 60)
 
@@ -626,8 +720,11 @@ class City:
 			for x in range(r.position.x + 2, r.end.x - 2):
 				var lx := x - r.position.x
 				var n := hash(Vector2i(lx / 11, yy / 11)) % 8
+				# grass and dirt creep in from the sides and between the slabs
+				var rim := float(mini(mini(lx, r.end.x - x), mini(yy - 12, r.end.y - yy)))
+				var worn := rim * 0.09 + rough.get_noise_2d(x * 2.5, yy * 2.5) * 1.1
 				var lane := yy in [46, 47, 91, 92] or lx in [5, 6, 146, 147]
-				put(x, yy, Color("#c9b25c") if lane else Color(Color("#666b76").lerp(land, 0.22) * (0.97 + 0.012 * n), 1), 1, Color("#4aa8ff") if lane and (lx + yy) % 6 == 0 else Color.BLACK, true)
+				put(x, yy, Color("#a39a72") if lane else Color(Color("#666b76").lerp(land, 0.4) * (0.97 + 0.012 * n), 1), 1, Color("#4aa8ff") if lane and (lx + yy) % 6 == 0 else Color.BLACK, true, clampf(worn, 0.12, 0.8))
 		for i in 14:
 			var c := Vector2(17.5 + 22.0 * (i % 6), 58.5 + 22.0 * (i / 6)) if i < 12 else Vector2(166.0, 60.0 + 27.0 * (i - 12))
 			plan.disc(c + Vector2(o), 9.0 if i < 12 else 13.0, Color("#5a5e69"), 1, Color("#20303c"))

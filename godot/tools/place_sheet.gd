@@ -2,7 +2,7 @@ extends SceneTree
 ## Dev tool: the real places on a world's globe (planets/ground_places.gd),
 ## up close or whole, without flying there. Run under xvfb-run.
 ##   godot --path godot -s res://tools/place_sheet.gd -- out_dir views [face]
-## views: comma list of planet:site:radius[:tilt[:light]]. site: a kind
+## views: comma list of planet:site:radius[:tilt[:light[:hot]]]. site: a kind
 ## ("city", "camp" ...), or "" for the whole globe; radius: the globe's on
 ## screen, in pixels; tilt in radians (0.489 as in play); light "night" puts
 ## the sun behind; face: atlas texels (default 512, the game uses 1024).
@@ -122,5 +122,12 @@ func _view(f: Array):
 	m.set_shader_parameter("body", 0.88)
 	m.set_shader_parameter("tilt", tilt)
 	m.set_shader_parameter("light_dir", Vector3(0.75, 0.5, -0.42) if f.size() > 4 and f[4] == "night" else Vector3(-0.55, -0.6, 0.58))
+	# a sixth part, "hot", picks the site out as when you aim for it
+	var hot := PackedVector4Array()
+	for i in Places.MAX:
+		var on: bool = f.size() > 5 and i < list.size() and str(list[i].kind) == f[1]
+		var hc: Color = game.landing.beacons.COLS.get(f[1], Color.WHITE)
+		hot.append(Vector4(hc.r, hc.g, hc.b, 1.0 if on else 0.0))
+	m.set_shader_parameter("place_hot", hot)
 	m.set_shader_parameter("ring_in", 50.0)
 	m.set_shader_parameter("ring_out", 51.0)
