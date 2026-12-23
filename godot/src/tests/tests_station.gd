@@ -336,8 +336,12 @@ func test_big_stores():
 		ok(room.keepers.filter(func(k): return int(k.zone) == z and r.has_point(k.p)).size() >= 3, "with staff of its own")
 		room.player.p = r.get_center() + Vector2(0, r.size.y * 0.5 - 40.0)
 		ok(not room.blocked(room.player.p, 6.0), "and its door is open")
-	for pr in room.props[0]:
-		if str(pr[0]).begins_with("vx_ss_") and not room.vox.has_sprite(str(pr[0])):
+	var parts: Array = []
+	for st in room.stores.stills.values():
+		parts.append_array(st.parts)
+	ok(parts.size() > 60, "%d fittings stand in them" % parts.size())
+	for pr in parts:
+		if not room.vox.has_sprite(str(pr[0])):
 			gone[pr[0]] = true
 	for q in room.stores.RIFLE:
 		if not room.vox.has_sprite("vx_ss_rifle_" + str(q[0])):

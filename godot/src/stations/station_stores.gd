@@ -62,6 +62,7 @@ const CUT := Vector2(28.8, 9.9)
 
 var room
 var g
+var stills := {}                         # "store row" -> {rect, order, parts, bake, at}: fittings shown as pictures
 var halls := {}                          # zone id -> Rect2, world
 var house := "atlas"
 var rail: Array = []                     # the guns riding along the wall
@@ -99,7 +100,73 @@ func p(id: String, q: Vector2) -> Vector2:
 func _put(id: String, nm: String, q: Vector2, solid := Vector2.ZERO, order = null) -> Vector2:
 	var at := p(id, q)
 	room.add_prop(nm, at, int(SLOTS[id]), 0.0, solid, -1.0, order)
+	if nm.begins_with("vx_ss_") or nm.begins_with("vx_fs_"):
+		_still(id, room.props[room.bf].pop_back())
 	return at
+
+## Fittings never change, so all that stand in one row are drawn once into a
+## picture and shown from that, in among the people by the row they stand in.
+func _still(id: String, pr: Array):
+	var s = room.vox.sprite(pr[0])
+	if s == null:
+		return
+	var vt := tan(deg_to_rad(room.VIEW_DEG))
+	var k := float(s.get("fine", 1.0)) * V
+	var size := Vector2(float(s.w), float(s.h)) * k
+	var up := (float(s.get("depth", 32)) + float(s.get("base", 0))) * k + float(pr[4])
+	var r := Rect2(pr[1] - size * 0.5 - Vector2(0, up * vt), size + Vector2(0, up * vt)).grow(4.0)
+	var key := "%s %.2f" % [id, float(pr[5])]
+	if not stills.has(key):
+		stills[key] = {"rect": r, "order": float(pr[5]), "parts": [], "bake": null, "at": Vector2.ZERO}
+	stills[key].rect = (stills[key].rect as Rect2).merge(r)
+	stills[key].parts.append(pr)
+
+func _draw_still(v, st: Dictionary):
+	for pr in st.parts:
+		v.put(pr[0], pr[1], pr[2], 1.0, room.tint(pr[3]), pr[4], pr[5])
+	var r: Rect2 = st.rect
+	var far := func(l: Vector2) -> float: return l.distance_squared_to(l.clamp(r.position, r.end))
+	var ls: Array = room._near(2, r.grow(150.0), 0)
+	ls.sort_custom(func(a, b): return far.call(a) < far.call(b))
+	for i in range(mini(12, ls.size())):
+		v.add_light(ls[i], room.floor_z(ls[i]) + 40.0, 180.0, room.lamp_col, room.lamp_k)
+
+## Pictures for what is in view, and one a frame of what is about to be; those
+## left behind are let go.
+func _tend():
+	if DisplayServer.get_name() == "headless" or room.baked_scale == Vector2.ZERO:
+		return
+	var see: Rect2 = room.view_rect
+	var spare := 1
+	for st in stills.values():
+		if not see.grow(700.0).intersects(st.rect):
+			if st.bake != null:
+				st.bake.queue_free()
+				st.bake = null
+				st.at = Vector2.ZERO
+			continue
+		if st.at == room.baked_scale:
+			continue
+		if not see.grow(20.0).intersects(st.rect):
+			if spare <= 0:
+				continue
+			spare -= 1
+		if st.bake == null:
+			var one: Dictionary = st
+			st.bake = room.Voxel.Baked.new(room.vox, st.rect, func(v): _draw_still(v, one))
+			st.bake.visible = false          # shown through put_picture
+			room.world.add_child(st.bake)
+		st.at = room.baked_scale
+		st.bake.bake(room.world.scale, room.vox.view_tan)
+
+func _draw_stills(v):
+	for st in stills.values():
+		if not room.view_rect.intersects(st.rect):
+			continue
+		if st.bake == null:
+			_draw_still(v, st)
+		else:
+			v.put_picture(st.bake.vp.get_texture(), st.rect, Rect2(Vector2.ZERO, Vector2(st.bake.vp.size)), st.order, room.player.p.y < st.order)
 
 func _bays(id: String, x0: float, names: Array):
 	for i in range(names.size()):
@@ -325,6 +392,7 @@ func _ride(dt: float):
 		d["ap"] = d.p + Vector2(cos(a) / TRACK_R.x, sin(a) / TRACK_R.y).normalized() * 33.0
 
 func step(dt: float):
+	_tend()
 	if halls.has("armour"):
 		_ride(dt)
 
@@ -346,6 +414,7 @@ func draw_fixed(v, r: Rect2):
 
 func draw(v):
 	var t: float = room.t
+	_draw_stills(v)
 	for k in sitters:
 		if not room.visible_at(k.p, 30.0):
 			continue
