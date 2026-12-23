@@ -1,0 +1,19 @@
+{
+ "name": "vx_wk_head_lance",
+ "voxel": 1.5,
+ "w": 68,
+ "h": 28,
+ "pad": 2,
+ "depth": 20,
+ "volume_atlas": true,
+ "anchors": {
+  "tip": [
+   [
+    20.25,
+    0.0
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.5
+}

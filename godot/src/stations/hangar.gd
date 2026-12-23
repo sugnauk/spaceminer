@@ -228,8 +228,6 @@ func setup(game, o := {}):
 		cut = HullCut.new(vox, world)
 		cut.light(lmap, cabin)
 		cut.landed = not aboard
-		if not aboard and not external:
-			cut.clamp_tint = tint(SLOT)
 	port = PortFx.new(vox, Color(0.74, 0.78, 0.82))
 	if not external and not aboard:
 		world.add_child(BayDoor.Field.new(self))
@@ -475,11 +473,7 @@ func build():
 		x += 10.0
 	# your ship
 	if ShipLayout.has_interior(hull_key):
-		var hd: Dictionary = {}
-		if g != null and g.get("db") != null:
-			for h in g.db.data.HULLS:
-				if str(h.key) == hull_key:
-					hd = h
+		var hd := hull_entry()
 		var dims := hull_dims("vx_ship_" + hull_key)
 		ship = ShipLayout.new(hull_key, ship_centre(dims), dims, hd)
 		fit_carrier()
@@ -555,13 +549,9 @@ func home_fleet() -> Array:
 
 ## v0.47 aboard mode: the room is just your ship with open space round it.
 func build_aboard():
-	var hd: Dictionary = {}
-	if g != null and g.get("db") != null:
-		for h in g.db.data.HULLS:
-			if str(h.key) == hull_key:
-				hd = h
+	var hd := hull_entry()
 	var dims := hull_dims("vx_ship_" + hull_key)
-	var sz := ShipLayout.size_for(dims, hull_cls)
+	var sz := ShipLayout.size_for(dims, hull_cls, hd)
 	W = sz.x + 24
 	H = sz.y + 18
 	BAY_D = H
@@ -593,11 +583,19 @@ func fit_carrier():
 		var h: Dictionary = g.db.hull(int(i))
 		ship.carried.append([str(h.key), str(h.get("cls", "S"))])
 
+## Your ship's content.json entry ({} without a game).
+func hull_entry() -> Dictionary:
+	if g != null and g.get("db") != null:
+		for h in g.db.data.HULLS:
+			if str(h.key) == hull_key:
+				return h
+	return {}
+
 ## Where your ship's walkable interior sits: on your bay, its stern lined up
 ## with the stern of the true-scale hull (a capital deck is shorter than its
 ## hull); moored outside, its ramp meets the docking arm.
 func ship_centre(dims: Vector2) -> Vector2:
-	var sz := ShipLayout.size_for(dims, hull_cls)
+	var sz := ShipLayout.size_for(dims, hull_cls, hull_entry())
 	var cut := float(sz.y + 2)
 	var c := bay_centre(bay)
 	var len_t := dims.x * V * fit_scale("vx_ship_" + hull_key) / T
@@ -1011,7 +1009,7 @@ func lift_dests() -> Array:
 	return out
 
 func room_is_plain() -> bool:
-	return bool(opts.get("home", false)) or opts.has("mother")
+	return bool(opts.get("home", false)) or opts.has("mother") or opts.has("lair")
 
 func lift_here() -> String:
 	return "HANGAR"
@@ -1703,12 +1701,11 @@ func draw_hull(v, m: String, b: int, k: float, _sc := 1.0, paint := Color(0, 0, 
 	var reach := maxf(half, hull_dims(m).y * V * fit_scale(m) * 0.5) + 60.0
 	if visible_at(p, reach, z) and (external or p.y + half > DOOR_Y - 2.0 * T):
 		# parked ships idle on a pilot light; engines light up for launch
-		v.put(m, p, ang, fit_scale(m), v.engines(paint, v.ENGINES_IDLE if k <= 0.0 else v.ENGINES_RUN), z, order)
+		var mine: bool = m == "vx_ship_" + hull_key and g != null and g.get("vworld") != null and not g.S.is_empty()
+		HullFit.Parts.put_hull(v, m, p, ang, fit_scale(m), v.engines(paint, v.ENGINES_IDLE if k <= 0.0 else v.ENGINES_RUN), z, order, g.vworld.fit.parts.parked() if mine else null)
 		if not external:
 			var sc := fit_scale(m)
 			Gear.draw(v, m, p, ang, sc, 1.0 - smoothstep(0.3, 0.42, k), up, 0.0, order, paint)
-			if slide <= 0.0:
-				Gear.clamps(v, m, p, ang, sc, 1.0 - smoothstep(0.0, 0.06, k), 0.0, order, tint(SLOT))
 			Gear.jets(v, m, p, ang, sc, up, 0.0, order, smoothstep(0.02, 0.12, k) * (1.0 - smoothstep(0.42, 0.6, k)), t)
 			Gear.burn(v, m, p, ang, sc, z, order, 0.9 * smoothstep(0.3, 0.7, k), t)
 		# your own hull wears what you fitted to it (guns, turrets, radiators, mast)

@@ -843,6 +843,14 @@ SIGNS = [
     ("OPTIMUS|INDUSTRIAL", "GUNS", "steel", lambda m, x, z: e_gear(m, x, z, "opt_iron", "opt_yellow"), {"body": "neon_amber", "rim": "opt_iron2", "ink": "opt_iron2", "side": "opt_iron2", "strip": "opt_iron2", "plain": True}),
     ("HELIX|LABS", "ENERGY GUNS", "clean", e_atom, {"ink": "blue2"}),
     ("CORVANE", "PRECISION GUNS", "deco", e_sight, {}),
+    # --- aboard the criminal bases (lair_deck.gd SIGNS)
+    ("THE|SCALES", "NO QUESTIONS", "scrap", e_eye, {"ink": "neon_red", "glow": "neon_red"}),
+    ("FILED|OFF", "NO NUMBERS", "scrap", lambda m, x, z: e_gun(m, x, z, "soot", "rusty"), {}),
+    ("THE|DREGS", "BAR", "scrap", e_mug, {"ink": "fire_yellow"}),
+    ("STAFF|MEALS", "WHAT THE COOKS EAT", "scrap", e_bowl, {}),
+    ("SLAKE'S|OWN", "COMBAT STIMS", "scrap", e_stim, {"ink": "st_acid", "glow": "st_acid", "trade": "st_acid"}),
+    ("BREAKAGES", "GRENADES AND SHIELD CELLS", "scrap", e_grenade, {}),
+    ("THE|SAWBONES", "MEDPENS", "scrap", e_med, {"ink": "neon_red", "glow": "neon_red"}),
     # --- aboard the motherships and war bases (mother_deck.gd SIGNS)
     ("FLEET|ARMOURY", "GUNS", "clean", e_gun, {}),
     ("THE QUARTER|MASTER", "ARMOUR", "clean", e_plate, {}),

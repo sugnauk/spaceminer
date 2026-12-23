@@ -27,7 +27,7 @@ const PAR_SLACK := 1.6          # par time = the job's minutes x travel x this
 const POOLS := {
 	"extract": ["fast", "hull"], "jumpers": ["hull", "fast"], "salvage": ["fast", "hull"],
 	"prospect": ["fast"], "combat": ["hull", "fast"], "convoy": ["all", "hull"], "blockade": ["unseen", "hull"],
-	"patrol": ["fast", "hull"], "plunder": ["hull", "fast"], "repair": ["fast", "hull"], "satheft": ["ghost", "fast"],
+	"patrol": ["fast", "hull"], "plunder": ["hull", "fast"], "repair": ["fast", "hull"], "satheft": ["ghost", "fast"], "rivallab": ["hull", "fast"],
 }
 const BONUS_TEXT := {
 	"fast": "Bonus: finish within %d min", "hull": "Bonus: keep your hull above half",
@@ -68,6 +68,10 @@ const LINES := {
 	"plunder": [
 		"Convoy off {place}, {n} fat freighters and an escort that thinks it's enough. We need one more gun. Stop {need} of them before they jump. We split the haul.",
 		"No names on the radio. {place}, {n} freighters. Shoot the engines, not the cargo. Your share's waiting at the Rock.",
+	],
+	"rivallab": [
+		"Somebody is cooking our recipes off {place}, badly, and calling it ours. {n} labs, a few hired guns. Burn all of it.",
+		"There's a kitchen off {place} that isn't mine. {n} rigs tied to a tank. I would like it to stop existing.",
 	],
 	"repair": [
 		"{n} of our satellites went quiet off {place}. Park beside each one and your repair drone will do the rest. Scavengers listen for that drone, so keep a gun warm.",
@@ -159,7 +163,7 @@ func objectives(o: Dictionary) -> Array:
 		"extract":
 			var cut: bool = int(o.get("rock_id", -1)) >= 0 and (jb.prize_rock(o).is_empty() or int(o.get("got", 0)) > 0)
 			var ore := str(g.db.res(int(o.res)).name) if int(o.get("res", -1)) >= 0 else "ore"
-			steps = [[go, here or cut], ["Break the prize rock", cut],
+			steps = [[go, here or cut], ["Break the prize rock" + ("" if cut or g.ship.can_mine() else " (%s)" % g.ship.mine_hint().trim_suffix(".").to_lower().replace("your ", "the ")), cut],
 				["Hand in %s  %d/%d" % [ore, int(o.get("got", 0)), int(o.n)], int(o.get("got", 0)) >= int(o.n)]]
 		"jumpers", "bounty":
 			var seen: bool = not jb.target_ship(o).is_empty()
@@ -187,7 +191,7 @@ func objectives(o: Dictionary) -> Array:
 		"blockade":
 			var close: bool = here and bool(o.get("spawned", false)) and g.S.player.distance_to(o.site) < jb.CORDON_R
 			steps = [[go, here], ["Get past the cordon", close], ["Dock at the outpost", false]]
-		"patrol", "plunder", "repair", "satheft":
+		"patrol", "plunder", "repair", "satheft", "rivallab":
 			steps = g.sjobs.steps(o, here, go)
 		"supply", "scout", "warbase", "muster":
 			steps = g.wjobs.steps(o, here, go)

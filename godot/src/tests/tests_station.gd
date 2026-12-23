@@ -7,6 +7,7 @@ const Shapes := preload("res://src/stations/station_shapes.gd")
 const Items := preload("res://src/stations/shop_items.gd")
 const Dock := preload("res://src/stations/exchange_dock.gd")
 const Signs := preload("res://src/stations/shop_signs.gd")
+const LairDeck := preload("res://src/stations/lair_deck.gd")
 const MotherDeck := preload("res://src/stations/mother_deck.gd")
 const FS := preload("res://src/factions/faction_style.gd")
 const T := 24.0
@@ -393,6 +394,9 @@ func test_shop_signs():
 	for fac in MotherDeck.SIGNS:
 		for k in MotherDeck.SIGNS[fac]:
 			names.append(str(MotherDeck.SIGNS[fac][k][0]))
+	for id in LairDeck.SIGNS:
+		for k in LairDeck.SIGNS[id]:
+			names.append(str(LairDeck.SIGNS[id][k][0]))
 	var want: Array = ["vx_sg_gantry", "vx_sg_ship_sales_hall"]
 	for n in names:
 		want.append(Signs.model(n))

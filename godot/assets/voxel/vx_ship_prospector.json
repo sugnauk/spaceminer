@@ -113,5 +113,64 @@
   ]
  },
  "parts": {},
- "fine": 0.5
+ "fine": 0.5,
+ "works": [
+  {
+   "at": [
+    -43,
+    -14,
+    27
+   ],
+   "move": "turn",
+   "sweep": -0.5,
+   "amp": 0.35,
+   "wave": 2.2,
+   "drive": [
+    "tractor"
+   ],
+   "model": "vx_wk_ship_prospector_0",
+   "pivot": [
+    -20.5,
+    -0.5,
+    0.0
+   ]
+  },
+  {
+   "at": [
+    51,
+    0,
+    11.0
+   ],
+   "scale": 1.25,
+   "model": "vx_wk_mount",
+   "side": true,
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "at": [
+    51,
+    0,
+    11.0
+   ],
+   "scale": 1.25,
+   "model": "@mine",
+   "move": "aim",
+   "arc": 0.9,
+   "drive": [
+    "mine"
+   ],
+   "name": "head",
+   "side": true,
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  }
+ ],
+ "bare": true
 }

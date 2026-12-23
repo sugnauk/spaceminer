@@ -36,6 +36,8 @@ BRAND = {
     "worldbreaker": "optimus", "bastion": "optimus", "scrapjaw": "optimus",
     "kestrel": "wartech", "hound": "wartech", "halberd": "wartech", "harrow": "wartech",
     "paragon": "wartech", "talon": "wartech", "lancer": "wartech", "gemini": "wartech",
+    "tusker": "wartech", "stiletto": "wartech", "partisan": "wartech", "broadsword": "wartech", "cataphract": "wartech",
+    "warhammer": "wartech", "bombard": "wartech", "poleaxe": "wartech", "culverin": "wartech",
     "sparrow": "helix", "seeker": "helix", "nomad": "helix", "lifeline": "helix",
     "eclipse": "helix", "swift": "helix",
     "mule": "atlas", "packhorse": "atlas", "lodestar": "atlas", "leviathan": "atlas",

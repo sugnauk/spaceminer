@@ -1,6 +1,6 @@
 extends SceneTree
 ## Dev tool: weapon, mining and salvage effects (src/art/strikes.gd).
-##   xvfb-run -a godot --path godot -s res://tools/strike_shot.gd -- outdir what[,what...] [zoom] [frames]
+##   xvfb-run -a godot --path godot -s res://tools/strike_shot.gd -- outdir what[,what...] [zoom] [frames] [hull key]
 ## what: guns (every gun type side by side, theirs under yours), hits (hull
 ## and shield), missiles, mine (each kind of mining beam in turn, or
 ## mine:lance for one), break (a rock going), salvage, tractor, war (warship
@@ -45,6 +45,10 @@ func _process(_dt: float) -> bool:
 			g.ui.front.visible = false
 		g.ui.menu = false
 		g.S = g.new_state(true)
+		if args.size() > 4:
+			g.S.hull_id = g.db.data.HULLS.find_custom(func(h): return str(h.key) == args[4])
+			if not g.S.hull_owned.has(g.S.hull_id):
+				g.S.hull_owned.append(g.S.hull_id)
 		g.rebuild_all()
 		g.S.player = Vector2(-2600, 2200)
 		g.S.velocity = Vector2.ZERO

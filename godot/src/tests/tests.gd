@@ -10,6 +10,17 @@ var passed := 0
 func _init(game):
 	g = game
 
+## A job at a wreck in space from a contract board, for tests that board one. The
+## board also posts ground jobs (a site_key) and war bases, in any order.
+func wreck_job(board := "legal") -> Dictionary:
+	var gr = g.ground
+	for x in gr.offers(board):
+		if not x.has("site_key") and not x.has("warbase"):
+			return x
+	var m: Dictionary = gr.make_offer(board == "illegal", "clear")
+	gr.offers(board).append(m)
+	return m
+
 func ok(cond: bool, what: String):
 	if cond:
 		passed += 1
@@ -42,6 +53,7 @@ func fresh():
 		g.titans.clear()
 		g.msiege.clear()
 	g.mothers.clear()
+	g.dens.clear()
 	g.legacy.rng.seed = 5505     # crowd talk
 	g.legacy.clear()
 	g.entrances.clear()
@@ -99,6 +111,7 @@ const GROUPS := {
 	"puzzles": "res://src/tests/tests_puzzles.gd",
 	"finale": "res://src/tests/tests_finale.gd",
 	"aboard": "res://src/tests/tests_aboard.gd",
+	"dens": "res://src/tests/tests_dens.gd",
 	"legacy": "res://src/tests/tests_legacy.gd",
 	"station": "res://src/tests/tests_station.gd",
 	"msiege": "res://src/tests/tests_msiege.gd",
@@ -1913,6 +1926,11 @@ func test_landing_gear(v):
 				bad.append(m)
 		if corners.size() != 4 or sp.engines.is_empty() or sp.legs.size() != (6 if str(h.cls) in Gear.HEAVY else 4):
 			bad.append(m)
+		if sp.feet.size() != sp.legs.size():
+			bad.append(m + " has feet missing under it")
+		for i in range(sp.feet.size()):
+			if absf(sp.feet[i].y) >= absf(float(sp.legs[i][1])) or signf(sp.feet[i].y) != signf(float(sp.legs[i][1])):
+				bad.append(m + " has a foot out past its flank")
 		for w in Gear.STYLES:
 			if str(h.brand).to_lower().begins_with(w) and sp.style != Gear.STYLES[w]:
 				bad.append(m + " has the wrong maker's legs")

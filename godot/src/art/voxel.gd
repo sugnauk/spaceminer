@@ -217,8 +217,9 @@ func put_cloth(name: String, pos: Vector2, angle: float, scale: float, tint: Col
 ## "fine") from its middle and its foot. order: how near the camera it is,
 ## near(at) when left out. ground: the height it is buried to.
 ## upto: leave out the model past this x (what the next part laps over).
+## livery: the tint column of its painted parts, as put()'s tint.r.
 const LIMB_G := 0.81
-func put_limb(name: String, at: Vector3, way: Basis, pivot := Vector3.ZERO, scale := 1.0, flash := 0.0, order = null, ground := -INF, upto := INF):
+func put_limb(name: String, at: Vector3, way: Basis, pivot := Vector3.ZERO, scale := 1.0, flash := 0.0, order = null, ground := -INF, upto := INF, livery := 0.0):
 	var s = sprite(name)
 	if s == null:
 		return
@@ -230,7 +231,7 @@ func put_limb(name: String, at: Vector3, way: Basis, pivot := Vector3.ZERO, scal
 	var ts := Vector2(float(s.w), float(s.h))
 	var box: Rect2 = row[1]
 	box.position += ts * 0.5
-	queue.append([float(order) if order != null else near(at), s.tex, Vector2(at.x, at.y - (at.z - row[2] * u) * view_tan), 0.0, scale * f, Color(0, LIMB_G, flash, 1), float(row[3]), float(s.w), null, row[0], box])
+	queue.append([float(order) if order != null else near(at), s.tex, Vector2(at.x, at.y - (at.z - row[2] * u) * view_tan), 0.0, scale * f, Color(livery, LIMB_G, flash, 1), float(row[3]), float(s.w), null, row[0], box])
 
 ## Sort key for something off the ground: how near the camera it is.
 func near(at: Vector3) -> float:

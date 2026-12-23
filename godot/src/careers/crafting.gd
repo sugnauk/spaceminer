@@ -97,6 +97,8 @@ const CLUSTER_R := 180.0
 const AP_MULT := 1.25
 const BURN_DPS := 12.0
 const BURN_T := 4.0
+const OLD_MOD_PRICE := {"S": 3000.0, "M": 8000.0, "L": 20000.0, "XL": 45000.0, "X": 90000.0}      # what a bought refit mod cost
+
 ## Parts stripped from derelict hulks and wrecks go to your stock.
 const SALVAGE_PARTS := [["Electronics", 1], ["Machinery", 1], ["Hull plating", 1], ["Copper wire", 3], ["Steel", 2], ["Fuel cells", 1]]
 
@@ -126,6 +128,36 @@ func store_migrate(s: Dictionary, _from_version: int):
 		for stat in c.fitted[hid]:
 			if str(c.finish.get(hid, {}).get(stat, "")) == "":
 				c.bench = clampi(maxi(int(c.bench), int(c.fitted[hid][stat])), 1, BENCH_MAX)
+	_refund_mining(s, c)
+
+## Only mining ships have mining lasers now: a mining mod on any other ship
+## comes off with all its materials, an old bought one with its price
+## (upgrades.gd tells the player).
+func _refund_mining(s: Dictionary, c: Dictionary):
+	for hid in c.fitted:
+		if g.db.mines(int(hid)):
+			continue
+		for mk in range(1, int(c.fitted[hid].get("mining", 0)) + 1):
+			var need := grade_mats(bp("mod_mining_%d" % mk), mat_scale(int(hid)))
+			var f := str(c.finish.get(hid, {}).get("mining", ""))
+			if f != "" and mk == int(c.fitted[hid].mining):
+				var r := res_index(str(Refit.FINISHES[f].res))
+				need[r] = int(need.get(r, 0)) + finish_n(f, mk, int(hid))
+			for r in need:
+				s.stock[int(r)] = int(s.stock[int(r)]) + int(need[r])
+		if c.fitted[hid].has("mining") and s.has(g.ups.store_key):
+			s[g.ups.store_key].mine_back = true
+		c.fitted[hid].erase("mining")
+		c.finish.get(hid, {}).erase("mining")
+	var mods = s.get("mods", {})
+	for hid in (mods if mods is Dictionary else {}):
+		if mods[hid] is Array and mods[hid].has("focus") and not g.db.mines(int(hid)):
+			s.mods[hid].erase("focus")
+			var back := float(OLD_MOD_PRICE.get(cls_of(int(hid)), 3000.0))
+			s.credits = float(s.credits) + back
+			if s.has(g.ups.store_key):
+				s[g.ups.store_key].mine_back = true
+				s[g.ups.store_key].mine_refund = float(s[g.ups.store_key].get("mine_refund", 0.0)) + back
 
 func st() -> Dictionary:
 	return g.stores.section(self)
@@ -560,6 +592,8 @@ func lock(key: String, ctx: String, hid := -1) -> String:
 			if g.purchases.refit.rented(hid):
 				return "Rented ships can't be modded"
 			var stat := str(b.stat)
+			if stat == "mining" and not g.db.mines(hid):
+				return "The %s has no mining laser" % g.db.hull(hid).name
 			var best := mod_mk(hid, stat)
 			var used := fitted(hid).size()
 			var pending := {}

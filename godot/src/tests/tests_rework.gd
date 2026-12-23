@@ -702,6 +702,21 @@ func test_ship_abilities():
 	for i in range(30):
 		ab.step(wi, 0.05)
 	ok(float(a1.hp) < 1e5 and float(a2.hp) < 1e5 and float(off.hp) == 1e5, "Lance Shot pierces every ship in its line, only them")
+	# Culverin: Siege Shot winds up, then goes through the whole line and kicks
+	a1.hp = 1e5; a2.hp = 1e5; off.hp = 1e5
+	for i in range(g.db.data.HULLS.size()):
+		if str(g.db.hull(i).key) == "culverin":
+			g.S.hull_id = i
+	g.ship.compute()
+	g.S.energy = float(g.ship.st.capacitor)
+	g.S.velocity = Vector2.ZERO
+	ab.clear()
+	ab.cds.clear()
+	ok(ab.use(0) and str(ab.charging.k) == "siege_shot" and float(a1.hp) == 1e5, "Siege Shot winds up its coils first")
+	for i in range(45):
+		ab.step(wi, 0.05)
+	ok(float(a1.hp) < 1e5 and float(a2.hp) < 1e5 and float(off.hp) == 1e5, "then its shell goes through every ship in line, only them")
+	ok((g.S.velocity as Vector2).x < -50.0, "and it shoves the Culverin backwards")
 	# Lifeline: Shield Overcharge doubles shields for a while
 	w.warships = []
 	df.clear()
@@ -2456,9 +2471,9 @@ func test_ground():
 	var gr = g.ground
 	gr.st().done = 0
 	gr.abandon()
-	ok(gr.offers("legal").size() == 3, "the contract hub has offers")
+	ok(gr.offers("legal").size() >= 3, "the contract hub has offers")
 	ok(gr.hidden_lock() != "", "the back room wants a known face first")
-	var m: Dictionary = gr.offers("legal")[0]
+	var m: Dictionary = t.wreck_job()
 	m.tier = 1      # Easy: the starter ship can take it
 	m.type = "clear"
 	m.tier = 1      # offers can roll a tier above yours (locked): take one you can
@@ -2538,7 +2553,7 @@ func test_ground():
 	ok(g.scenes.mode == "" and gr.active().is_empty() and float(g.S.credits) > before, "leaving by the airlock pays the contract")
 	ok(gr.hidden_lock() == "", "a finished job opens the back room")
 	# an illegal job: steal a core, get a crimestat, die, prison
-	var im: Dictionary = gr.offers("illegal")[0]
+	var im: Dictionary = t.wreck_job("illegal")
 	im.tier = 1      # Easy: the starter ship can take it
 	im.type = "core"
 	im.tier = 1
@@ -2775,7 +2790,7 @@ func test_ships_v24():
 			cheapest = minf(cheapest, float(h.price))
 			dearest = maxf(dearest, float(h.price))
 		ok((g.hull_lock(i) == "") != h.has("earned"), "%s is for sale for credits alone, or only earned" % h.name)
-	ok(keys.size() == 38 and keys.has("skiff") and keys.has("nightjar") and keys.has("halberd") and keys.has("lifeline") and keys.has("ghostrunner"), "38 hulls including the new ones, the fighters and the Skiff starter")
+	ok(keys.size() == 55 and keys.has("blackcap") and keys.has("cormorant") and keys.has("skiff") and keys.has("nightjar") and keys.has("halberd") and keys.has("lifeline") and keys.has("ghostrunner"), "55 hulls including the new ones, the fighters and the Skiff starter")
 	ok(cheapest >= 10000.0 and dearest >= 3000000.0, "ships cost from 10k up to millions")
 	var old_hull := int(g.S.hull_id)
 	var old_cr := float(g.S.credits)
@@ -2939,7 +2954,7 @@ func test_role_crew():
 	for i in range(4):
 		rl.hire()
 	ok(rl.squad().size() == 4 and not rl.hire() and is_equal_approx(float(g.S.credits), 50000.0 - 4.0 * rl.SQUAD_FEE), "four crew hired for a fee each; the bay is then full")
-	var m: Dictionary = gr.offers("legal")[0]
+	var m: Dictionary = t.wreck_job()
 	m.tier = 1      # Easy: the starter ship can take it
 	m.type = "clear"
 	m.tier = 1
@@ -5273,14 +5288,14 @@ func editor_checks(ed):
 	ok(ed.kiosk_tabs().size() == ed.Holo.Kit.ships(g).size() and ed.hull == int(g.S.hull_id), "the ship editor opens on the ship you fly")
 	ed.turn(1)
 	ok(ed.hull != int(g.S.hull_id) and ed.head_title.text == "SHIP EDITOR", "and turns to the next one you own")
-	for m in ed.MARKS:
+	for m in ed.marks():
 		ed.choose(m[0])
 		ed.plan.size = ed.plan.custom_minimum_size
 		ed.plan.place()
 		var at: Vector2 = ed.plan.mark(m[0])
 		ok(Rect2(ed.plan.pic.position, ed.plan.pic.size).has_point(at), "its mark is on the picture (%s)" % m[0])
-	var spots: Array = ed.MARKS.map(func(m): return ed.plan.mark(m[0]))
-	ok(range(spots.size()).all(func(i): return ed.plan.mark_at(spots[i]) == ed.MARKS[i][0]), "and a click on a mark finds its system")
+	var spots: Array = ed.marks().map(func(m): return ed.plan.mark(m[0]))
+	ok(range(spots.size()).all(func(i): return ed.plan.mark_at(spots[i]) == ed.marks()[i][0]), "and a click on a mark finds its system")
 	ed.choose("mods")
 	g.S.owned.engine.append(1)
 	ed.choose("engine")
@@ -7148,7 +7163,7 @@ func test_crafting_v26():
 	# behaviours, on foot in a site
 	var gr = g.ground
 	gr.abandon()
-	var m: Dictionary = gr.offers("legal")[0]
+	var m: Dictionary = t.wreck_job()
 	m.tier = 1      # Easy: the starter ship can take it
 	m.type = "clear"
 	m.wi = int(g.S.current)
@@ -9633,7 +9648,7 @@ func test_touch_foot_v28():
 	# derelict combat
 	var gr = g.ground
 	gr.abandon()
-	var m: Dictionary = gr.offers("legal")[0]
+	var m: Dictionary = t.wreck_job()
 	m.tier = 1      # Easy: the starter ship can take it
 	m.type = "clear"
 	m.tier = 1

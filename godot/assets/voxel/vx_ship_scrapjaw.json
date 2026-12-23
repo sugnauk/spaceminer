@@ -125,5 +125,200 @@
   ]
  },
  "parts": {},
- "fine": 0.53
+ "fine": 0.53,
+ "works": [
+  {
+   "at": [
+    13,
+    31,
+    20
+   ],
+   "move": "turn",
+   "sweep": -0.16,
+   "amp": 0.14,
+   "wave": 1.9,
+   "drive": [
+    "salvage",
+    "tractor"
+   ],
+   "side": true,
+   "name": "arm",
+   "model": "vx_wk_ship_scrapjaw_0",
+   "pivot": [
+    -21.185,
+    -3.98,
+    8.87
+   ]
+  },
+  {
+   "at": [
+    13,
+    -31,
+    20
+   ],
+   "move": "turn",
+   "sweep": -0.16,
+   "amp": 0.14,
+   "wave": 1.9,
+   "drive": [
+    "salvage",
+    "tractor"
+   ],
+   "side": true,
+   "name": "arm-",
+   "s": -1,
+   "model": "vx_wk_ship_scrapjaw_1",
+   "pivot": [
+    -21.185,
+    3.185,
+    8.87
+   ]
+  },
+  {
+   "at": [
+    41,
+    40,
+    20
+   ],
+   "move": "turn",
+   "sweep": 0.3,
+   "amp": 0.2,
+   "wave": 1.9,
+   "drive": [
+    "salvage",
+    "tractor"
+   ],
+   "side": true,
+   "name": "fore",
+   "of": "arm",
+   "model": "vx_wk_ship_scrapjaw_2",
+   "pivot": [
+    -16.24,
+    7.405,
+    8.87
+   ]
+  },
+  {
+   "at": [
+    41,
+    -40,
+    20
+   ],
+   "move": "turn",
+   "sweep": 0.3,
+   "amp": 0.2,
+   "wave": 1.9,
+   "drive": [
+    "salvage",
+    "tractor"
+   ],
+   "side": true,
+   "name": "fore-",
+   "of": "arm-",
+   "s": -1,
+   "model": "vx_wk_ship_scrapjaw_3",
+   "pivot": [
+    -16.24,
+    -7.405,
+    8.87
+   ]
+  },
+  {
+   "at": [
+    68,
+    30,
+    18
+   ],
+   "move": "turn",
+   "axis": "y",
+   "sweep": 0.3,
+   "amp": 0.3,
+   "wave": 5.0,
+   "drive": [
+    "salvage",
+    "tractor"
+   ],
+   "side": true,
+   "of": "fore",
+   "model": "vx_wk_ship_scrapjaw_4",
+   "pivot": [
+    -9.91,
+    -0.21,
+    -0.285
+   ]
+  },
+  {
+   "at": [
+    68,
+    -30,
+    18
+   ],
+   "move": "turn",
+   "axis": "y",
+   "sweep": 0.3,
+   "amp": 0.3,
+   "wave": 5.0,
+   "drive": [
+    "salvage",
+    "tractor"
+   ],
+   "side": true,
+   "of": "fore-",
+   "model": "vx_wk_ship_scrapjaw_5",
+   "pivot": [
+    -9.91,
+    -0.585,
+    -0.285
+   ]
+  },
+  {
+   "at": [
+    68,
+    30,
+    18
+   ],
+   "move": "turn",
+   "axis": "y",
+   "sweep": -0.3,
+   "amp": -0.3,
+   "wave": 5.0,
+   "drive": [
+    "salvage",
+    "tractor"
+   ],
+   "side": true,
+   "of": "fore",
+   "model": "vx_wk_ship_scrapjaw_6",
+   "pivot": [
+    -9.91,
+    -0.21,
+    9.255
+   ]
+  },
+  {
+   "at": [
+    68,
+    -30,
+    18
+   ],
+   "move": "turn",
+   "axis": "y",
+   "sweep": -0.3,
+   "amp": -0.3,
+   "wave": 5.0,
+   "drive": [
+    "salvage",
+    "tractor"
+   ],
+   "side": true,
+   "of": "fore-",
+   "model": "vx_wk_ship_scrapjaw_7",
+   "pivot": [
+    -9.91,
+    0.21,
+    9.255
+   ]
+  }
+ ],
+ "bare": true
 }

@@ -118,5 +118,68 @@
   ]
  },
  "parts": {},
- "fine": 0.5
+ "fine": 0.5,
+ "works": [
+  {
+   "round": 0,
+   "side": true,
+   "model": "vx_wk_ship_kestrel_0",
+   "at": [
+    -3.75,
+    41.25,
+    3.0
+   ],
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "round": 1,
+   "side": true,
+   "s": -1,
+   "model": "vx_wk_ship_kestrel_1",
+   "at": [
+    -3.75,
+    -40.5,
+    3.0
+   ],
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "model": "vx_wk_rail",
+   "scale": 0.95,
+   "at": [
+    -6,
+    0,
+    21.75
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "model": "vx_wk_missile",
+   "scale": 0.95,
+   "round": 2,
+   "at": [
+    -6,
+    0,
+    23.65
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  }
+ ],
+ "bare": true
 }

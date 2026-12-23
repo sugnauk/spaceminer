@@ -340,6 +340,8 @@ func public_dock() -> bool:
 # ----------------------------------------------------------- black market
 
 func black_market() -> bool:
+	if g.dens.aboard() != "":
+		return true      # a criminal base buys whatever you have
 	# v0.26: a Hostile owner (reputation.gd) won't fence for you
 	if g.get("reputation") != null and g.reputation.refusal() != "":
 		return false
@@ -356,7 +358,7 @@ func price(k: String) -> float:
 	var si := str(g.db.system_of(int(g.S.current)))
 	var sold := float(st().sold.get(si, {}).get(k, 0.0))
 	var om: float = g.orgs.sell_mult(int(si), "fence") if g.get("orgs") != null else 1.0
-	return roundf(float(GOODS[k].price) * clampf(1.0 - sold / 120.0, 0.35, 1.0) * g.pay.found_mult() * om)
+	return roundf(float(GOODS[k].price) * clampf(1.0 - sold / 120.0, 0.35, 1.0) * g.pay.found_mult() * om * g.dens.price_k(k))
 
 func sale_value() -> float:
 	var v := 0.0

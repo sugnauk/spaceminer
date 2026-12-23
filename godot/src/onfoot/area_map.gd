@@ -199,7 +199,7 @@ func _station(n: Node, k: String) -> Dictionary:
 		v.title = str(g.db.hull(int(g.S.hull_id)).name).to_upper()
 		v.sub = "Your ship"
 		return v
-	if n.get("opts") is Dictionary and n.opts.has("mother"):
+	if n.get("opts") is Dictionary and (n.opts.has("mother") or n.opts.has("lair")):
 		var m := _one(n, "berth", func(): return _hangar(n, false))
 		m.title = str(n.opts.get("label", "")).to_upper()
 		m.sub = "Your berth: the lift goes up to her decks"

@@ -110,6 +110,7 @@ func on_ping(wi: int, pos: Vector2) -> Array:
 	var edge: bool = pos.distance_to(rg.c) > float(rg.out)
 	var got := _try("scan", "scanner ping", func(w): return edge and _at(w).has(si))
 	reveal_places(wi, pos, g.explore.ping_range() if g.get("explore") != null else SIGHT_R, "scanner ping")
+	g.dens.on_ping(wi, pos, g.explore.ping_range() if g.get("explore") != null else SIGHT_R)
 	return got
 
 ## A hulk stripped or a wreck claimed at planet wi: a survey log.
