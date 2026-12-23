@@ -59,9 +59,14 @@ class Rig(Hull):
             for key in ("at", "out", "amp"):
                 if isinstance(w.get(key), list):
                     w[key] = [round(v * k, 2) for v in w[key]]
-            for key in ("slots", "tips"):
+            for key in ("slots", "tips", "mouth"):
                 if key in w:
                     w[key] = [[round(v * k, 2) for v in p] for p in w[key]]
+
+    def mouth(self, *at):
+        """Where a part's own mining beams leave it, from its middle: its
+        `mouth` (ship_parts.gd heads)."""
+        return [self._px(p) for p in at]
 
     def _px(self, at):
         return [round(at[0] * PX, 2), round(-at[1] * PX, 2), round(at[2] * PX, 2)]

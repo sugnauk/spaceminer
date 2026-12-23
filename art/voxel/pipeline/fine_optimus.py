@@ -1,13 +1,14 @@
 """Optimus Heavy Industries' wider range in the fine style (fine_works.py):
 yellow slabs over black iron, each built round one honest machine that eats
-rock. The machine does the mining, so none of them carries a mining laser.
+rock. Four burn it with one great laser that is part of the hull; the Dragline
+and the Derrick dig, so they carry no laser (`dig` in content.py).
 Units are hull voxels, x forward, port +y.
 
-  badger     S  tunneller: a cutting face as wide as the ship
-  quarryman  M  stone cutter: two great circular saws on arms
-  mattock    M  war miner: a pile-driver pick between armoured cheeks
+  badger     S  tunneller: a turning face of six lasers that meet in one point
+  quarryman  M  stone cutter: two hull arms that sweep a laser each across the face
+  mattock    M  war miner: a laser lance that drives out between armoured cheeks
   dragline   L  open-cast digger: a bucket wheel on a long boom
-  cauldron   L  smelter: a tipping crucible slung between two furnaces
+  cauldron   L  smelter: a crucible that turns and fires its heat down a barrel
   derrick    XL drill rig: four claws that grip a rock and a core drill
 """
 import numpy as np
@@ -18,6 +19,7 @@ from fine_works import Rig
 
 Yl, Y2, I, I2 = "opt_yellow", "opt_yellow2", "opt_iron", "opt_iron2"
 S, S2, BM = "steel", "steel2", "bare_metal"
+LZ, LH = "helix_glow", "engine_hot"      # laser light, and the heart of it
 EDGE = {Yl: "hazard", I2: I}
 
 
@@ -72,6 +74,19 @@ def hopper(m, x0, x1, w, z, depth=5):
     m.ink((m.dist([(x1 + 1, 0), (x1 + 1, w + 1), (x0 - 1, w + 1), (x0 - 1, 0)]) > 0) & ~r & (np.mod(np.floor((m.x2 + m.a2) / 1.8), 2) == 0), "hazard_k")
 
 
+def lens(m, x, y, z, r, L, both=True):
+    """The mouth of a mining laser along x: finned sleeve, clamps, lit glass."""
+    yy = m.AY if both else m.Y
+    q, t = np.hypot(yy - y, m.Z - z), np.arctan2(m.Z - z, yy - y)
+    m.fill((m.X > x - L) & (m.X < x) & (q < r), I2)
+    m.fill((m.X > x - L * 0.92) & (m.X < x - L * 0.45) & (q < r + 0.9) & (np.mod(np.floor(m.X / 1.2), 2) == 0), S2)
+    m.fill((m.X > x - L * 0.38) & (m.X < x - L * 0.2) & (q < r + 1.1), Yl)
+    m.fill((m.X > x - L * 0.2) & (m.X < x + 1.4) & (q < r + 1.5) & (q > r - 1.2) & (np.mod(t + 0.4, np.pi / 2) < 0.8), S)
+    m.fill((m.X > x - 1.6) & (m.X < x + 0.4) & (q < r - 0.9), "empty")
+    m.fill((m.X > x - 2.4) & (m.X < x - 0.6) & (q < r - 0.9), LZ)
+    m.fill((m.X > x - 2.4) & (m.X < x + 0.4) & (q < r * 0.36), LH)
+
+
 def badger():
     m = Rig(88, 62, 34, 0.46)
     zc, R = 14.0, 13.4
@@ -91,28 +106,25 @@ def badger():
         m.fill((np.abs(m.X - x) < 4.4) & (m.AY > 21.4) & (m.AY < 23) & (np.abs(m.Z - 12) < 6) & (np.mod(np.floor(m.X / 1.1), 2) == 0), S2)
 
     def face():
-        # spokes, rim and cutters, bulging forward
-        x0 = 20.0
-        bulge = 5.4 * np.sqrt(np.clip(1 - (q / 17.0) ** 2, 0, 1))
-        m.fill((m.X > x0) & (m.X < x0 + 1.8 + bulge) & (q < R), I2)
-        m.fill((m.X > x0) & (m.X < x0 + 4.2) & (q < 14.6) & (q > 12.6), Yl)
-        sp = np.mod(a, np.pi / 3)
-        spoke = np.minimum(sp, np.pi / 3 - sp) * np.maximum(q, 1) < 1.7
-        m.fill(spoke & (m.X > x0) & (m.X < x0 + 3.6 + bulge) & (q < 13.4), S)
+        # a mirror hollowed out of the nose, six lasers round its rim
+        x0, r = 18.4, q / 13.0
+        m.fill((m.X > x0) & (m.X < x0 + 2.2 + 6.0 * r ** 2) & (q < 13.4), S2)
+        skin = (m.X > x0 + 0.9 + 6.0 * r ** 2) & (m.X < x0 + 2.3 + 6.0 * r ** 2) & (q < 13)
+        m.fill(skin, "white2")
+        sp = np.mod(a, np.pi / 6)
+        m.fill(skin & (np.minimum(sp, np.pi / 6 - sp) * q < 0.5), I)
+        m.fill(skin & (np.abs(q - 8) < 0.5), I)
+        m.fill((m.X > x0) & (m.X < x0 + 9.4) & (q < 16.2) & (q > 12.8), Yl)
+        m.fill((m.X > x0 + 8) & (m.X < x0 + 9.8) & (q < 16.4) & (q > 12.4), "hazard")
         for k in range(6):
-            t = k * np.pi / 3
-            for r in (4.6, 8.2, 11.8):
-                y, z = r * np.cos(t + r * 0.03), zc + r * np.sin(t + r * 0.03)
-                b = 5.4 * np.sqrt(1 - (r / 17.0) ** 2)
-                p = np.hypot(m.Y - y, m.Z - z)
-                m.fill((p < 1.5) & (m.X > x0 + 2 + b) & (m.X < x0 + 5.4 + b), "white2")
-        for k in range(12):
-            t = (k + 0.5) * np.pi / 6
-            p = np.hypot(m.Y - 13.8 * np.cos(t), m.Z - zc - 13.8 * np.sin(t))
-            m.fill((p < 1.2) & (m.X > x0 + 2) & (m.X < x0 + 6.4), "white2")
-        m.fill((q < 3.0) & (m.X > x0) & (m.X < x0 + 9.6), Yl)
-        m.fill((q < 1.7) & (m.X > x0 + 9) & (m.X < x0 + 11.4), "white2")
-    m.part("vx_wk_badger_face", (20, 0, zc), face, move="spin", axis="x", drive="mine", rate=5.0, base=0.02, side=True)
+            t = k * np.pi / 3 + 0.26
+            c, n = np.cos(t), np.sin(t)
+            for a0, b0, rr, mat in (((x0 + 4, 14.4), (x0 + 13, 11.0), 2.5, I2), ((x0 + 7.4, 13.2), (x0 + 9.2, 12.5), 3.1, Yl), ((x0 + 12.4, 11.2), (x0 + 13.6, 10.8), 1.7, LZ)):
+                m.tube((a0[0], a0[1] * c, zc + a0[1] * n), (b0[0], b0[1] * c, zc + b0[1] * n), rr, mat, yside=False)
+        m.fill((q < 4.4) & (m.X > x0) & (m.X < x0 + 9), I2)
+        m.fill((q < 5.2) & (m.X > x0 + 5) & (m.X < x0 + 7), Yl)
+        m.fill((q < 3.4) & (m.X > x0 + 8) & (m.X < x0 + 10), LZ)
+    m.part("vx_wk_badger_face", (20, 0, zc), face, move="spin", axis="x", drive="mine", rate=5.0, base=0.02, side=True, mouth=m.mouth((13, 0, 0)))
     cab(m, -23, -9, 7.0, 25, 5)
     m.sheet(m.rect(-34, -29, -1, 4), "orange", 1)
     thruster(m, -35, 14, 11, 6.0, 14)
@@ -140,35 +152,21 @@ def quarryman():
     m.chevrons(m.rect(12, 20, 10, 18), w=2.4)
     # shoulders
     sx, sy = 16, 24
-    m.prism([(24, 16), (24, 29), (18, 32), (8, 30), (6, 16)], 3, 14, I2, bevel=1.4, trim=Yl, tw=1.0)
+    m.prism([(20, 14), (20, 29), (14, 32), (0, 30), (-6, 20), (0, 14)], 2.4, 13, I2, bevel=1.4, trim=Yl, tw=1.0)
     dq = np.hypot(m.X - sx, m.AY - sy)
-    m.fill((dq < 5.4) & (m.Z > 12) & (m.Z < 17), Y2)
-    m.fill((dq < 2.6) & (m.Z > 16) & (m.Z < 18.4), S)
-    # arms out to the saws
-    hub = (44, 27)
-    m.tube((sx, sy, 14), (hub[0], hub[1], 14), 3.6, Yl)
-    m.tube((hub[0] - 4, hub[1], 14), (hub[0] + 1, hub[1], 14), 4.2, I)
-    ram(m, (12, 17, 16), (35, 25, 17), 1.8)
-
-    def saw():
-        d = np.hypot(m.X - hub[0], m.AY - hub[1])
-        t = np.arctan2(m.AY - hub[1], m.X - hub[0])
-        teeth = 14.6 + 1.7 * np.mod(t / (2 * np.pi / 22), 1.0)
-        m.fill((d < teeth) & (np.abs(m.Z - 19) < 0.8), BM)
-        m.fill((d < teeth) & (d > 14) & (np.abs(m.Z - 19) < 1.1), "white2")
-        m.fill((d < 13.4) & (d > 12.4) & (np.abs(m.Z - 19) < 1.1), I)
-        for k in range(5):
-            u = k * 2 * np.pi / 5
-            m.fill((np.hypot(m.X - hub[0] - 8.6 * np.cos(u), m.AY - hub[1] - 8.6 * np.sin(u)) < 2.0) & (np.abs(m.Z - 19) < 1.4), I2)
-        m.fill((d < 5) & (m.Z > 17) & (m.Z < 21.4), Yl)
-        m.fill((d < 2.6) & (m.Z > 20) & (m.Z < 23), S)
-    m.pair("vx_wk_quarryman_saw", (hub[0], hub[1], 19), saw, flip=("rate",), move="spin", axis="z", drive="mine", rate=14.0, base=0.0, side=True)
-    # guard over the back half of each blade
-    d = np.hypot(m.X - hub[0], m.AY - hub[1])
-    m.fill((d < 17.6) & (d > 9) & (m.X < hub[0] - 6) & (m.Z > 21) & (m.Z < 23.4), Yl)
-    m.fill((d < 17.6) & (d > 16.2) & (m.X < hub[0] - 6) & (m.Z > 16) & (m.Z < 23.4), Y2)
-    m.chevrons((np.hypot(m.x2 - hub[0], m.a2 - hub[1]) < 17) & (np.hypot(m.x2 - hub[0], m.a2 - hub[1]) > 13) & (m.x2 < hub[0] - 6), w=2.0)
-    # dust chute between the blades
+    # the hull's own shoulders run on into two arms, a laser in each
+    def arm():
+        pts = [(7, 15), (24, 13.4), (40, 12), (50, 12.6), (50, 23.4), (38, 28), (24, 31), (8, 30)]
+        m.prism(pts, 5, 19, Yl, bevel=2.2, under=2.0, trim=Y2, tw=0.9)
+        d = m.dist(pts)
+        m.paint((d > -0.5)[:, :, None] & (m.Z < 9) & (m.X > 6), I2, only=(Yl, Y2))
+        m.ink((np.hypot(m.x2 - sx, m.a2 - sy) < 5.6) & (np.hypot(m.x2 - sx, m.a2 - sy) > 3.8), "hazard")
+        m.fill((dq < 3.0) & (m.Z > 18) & (m.Z < 20.6), S)
+        m.vent(27, 37, 17, 25, slat=I2, gap=LZ, step=1.4)
+        m.chevrons((m.x2 > 42) & (m.x2 < 49) & (d > 0.6), w=2.0)
+        lens(m, 60, 18, 12, 5.0, 13)
+    m.pair("vx_wk_quarryman_arm", (sx, sy, 12), arm, flip=("sweep", "amp"), move="turn", axis="z", drive="mine", sweep=0.0, amp=0.15, wave=2.4, side=True, mouth=m.mouth((44, -6, 0)))
+    # dust chute between the arms
     m.prism([(38, 0), (38, 5), (28, 9), (28, 0)], 3, 11, I2, bevel=0.8)
     m.fill((m.X > 34) & (m.X < 39) & (m.AY < 4) & (m.Z > 4.4) & (m.Z < 9), "empty")
     thruster(m, -48, 7.4, 10, 6.4, 16)
@@ -200,18 +198,19 @@ def mattock():
         m.fill((np.abs(m.X - x) < 1.6) & (m.AY < 7.4) & (m.Z > 10) & (m.Z < 21), I)
         m.fill((np.abs(m.X - x) < 0.8) & (m.AY < 7.6) & (m.Z > 20) & (m.Z < 22.4), "hazard")
 
-    def pick():
+    def lance():
         r = np.hypot(m.Y, m.Z - 14.4)
         m.fill((m.X > -22) & (m.X < 34) & (r < 3.6), BM)
         m.fill((m.X > -22) & (m.X < 34) & (r < 3.7) & (np.mod(np.floor((m.X + 60) / 4), 3) == 0), S2)
         m.fill((m.X > -24) & (m.X < -18) & (r < 5.2), I)
-        # the head: a square chisel
-        k = np.clip((m.X - 34) / 24, 0, 1)
-        m.fill((m.X > 34) & (m.X < 58) & (m.AY < 5.8 * (1 - k) + 0.6) & (np.abs(m.Z - 14.4) < 5.2 * (1 - k * 0.8)), S)
-        m.fill((m.X > 34) & (m.X < 38) & (m.AY < 6.6) & (np.abs(m.Z - 14.4) < 5.8), Yl)
-        m.fill((m.X > 50) & (m.X < 58) & (m.AY < 5.8 * (1 - k) + 0.7) & (np.abs(m.Z - 14.4) < 5.4 * (1 - k * 0.8)), "white2")
-        m.fill((np.abs(m.X - 44) < 0.8) & (m.AY < 5) & (np.abs(m.Z - 14.4) < 5), I2, only_solid=True)
-    m.part("vx_wk_mattock_pick", (10, 0, 14.4), pick, move="slide", drive=["mine", "fire"], out=[9, 0, 0], amp=[7, 0, 0], wave=16.0)
+        for x in (-12, -4, 4, 12, 20):
+            m.fill((np.abs(m.X - x) < 1.5) & (r < 5.0), I)
+            m.fill((np.abs(m.X - x) < 0.6) & (r < 5.3), LZ)
+        k = np.clip((m.X - 28) / 10, 0, 1)
+        m.fill((m.X > 28) & (m.X < 46) & (r < 4.0 + 2.2 * k), Yl)
+        m.fill((m.X > 33) & (m.X < 35) & (r < 6.4), I)
+        lens(m, 56, 0, 14.4, 6.0, 17, both=False)
+    m.part("vx_wk_mattock_lance", (10, 0, 14.4), lance, move="slide", drive=["mine"], out=[10, 0, 0], amp=[1.6, 0, 0], wave=14.0, mouth=m.mouth((47, 0, 0)))
     # breech and cab behind
     slab(m, [(-22, 0), (-22, 8.6), (-40, 8.6), (-40, 0)], 10, 24, 1.6)
     cab(m, -38, -23, 6.6, 24, 5.4)
@@ -322,29 +321,28 @@ def cauldron():
 
     def pot():
         d = np.hypot(m.X - cx, m.Y)
-        lip = (m.X > cx + 8) & (m.AY < 4.4 - (m.X - cx - 14) * 0.4) & (m.X < cx + 21)
         r = R - np.clip(12 - m.Z, 0, 6) * 0.7
         m.fill((d < r) & (m.Z > 6.4) & (m.Z < 29), I2)
-        m.fill(lip & (m.Z > 23) & (m.Z < 29), I2)
         for z in (11, 19, 27.4):
             m.fill((d < R + 0.9) & (d > R - 2) & (np.abs(m.Z - z) < 1.1), Yl if z > 12 else I)
         m.fill((np.mod(np.floor(np.arctan2(m.Y, m.X - cx) / 0.13), 4) == 0) & (d < R + 1.3) & (d > R - 1) & (np.abs(m.Z - 19) < 0.7), S)
         m.fill((d < R - 2.6) & (m.Z > 25.4), "empty")
-        m.fill(lip & (m.AY < 2.6 - (m.X - cx - 14) * 0.3) & (m.Z > 25.4), "empty")
         t = np.sin(m.X * 0.8 + np.sin(m.Y * 0.6) * 2)
-        pool = ((d < R - 2.6) | (lip & (m.AY < 2.6))) & (m.Z > 24) & (m.Z < 25.5)
+        pool = (d < R - 2.6) & (m.Z > 24) & (m.Z < 25.5)
         m.fill(pool, "furnace")
         m.fill(pool & (t > -0.2), "molten")
         m.fill(pool & (t < -0.86), "ember")
-        m.fill((np.abs(m.X - cx) < 3) & (m.AY > R - 1) & (m.AY < 18) & (np.abs(m.Z - cz) < 3), S)
-    m.part("vx_wk_cauldron_pot", (cx, 0, cz), pot, move="turn", axis="y", drive=["mine", "heat"], sweep=0.34, amp=0.05, wave=2.0)
-    # crushing jaws at the bow, feeding the furnaces
-    def jaw():
-        m.prism([(60, 6), (62, 12), (54, 26), (42, 30), (40, 22), (50, 12)], 7, 16, I, bevel=1.4, trim=Yl, tw=1.0)
-        for k in range(5):
-            x, y = 58 - k * 3.4, 7.2 + k * 3.0
-            m.tube((x, y, 11.5), (x - 2.6, y - 3.2, 11.5), 1.7, "white2", r2=0.5)
-    m.pair("vx_wk_cauldron_jaw", (42, 27, 11.5), jaw, flip=("sweep", "amp"), move="turn", axis="z", drive="mine", sweep=-0.16, amp=0.16, wave=6.0, side=True)
+        # the barrel the heat goes down
+        b = np.hypot(m.Y, m.Z - 17.5)
+        k = np.clip((m.X - cx - 10) / 24, 0, 1)
+        m.fill((m.X > cx + 10) & (m.X < 46) & (b < 8.4 - 2.4 * k) & (d > R - 3), Yl)
+        m.fill((m.X > cx + 13) & (m.X < 44) & (b < 8.8 - 2.4 * k) & (np.mod(np.floor(m.X / 2.4), 3) == 0) & (d > R), I)
+        m.paint((m.X > cx + 16) & (m.X < 42) & (m.AY < 3) & (m.Z > 17.5) & (np.mod(np.floor(m.X / 2.4), 3) == 1), "molten", only=(Yl,))
+        m.fill((d < R + 4) & (d > R - 1) & (m.X > cx) & (m.AY < 11) & (np.abs(m.Z - 17.5) < 7.4), I2)
+        lens(m, 60, 0, 17.5, 7.4, 17, both=False)
+    m.part("vx_wk_cauldron_pot", (cx, 0, cz), pot, move="aim", axis="z", arc=0.3, drive="mine", mouth=m.mouth((55, 0, -3.5)))
+    # an open bow under the barrel: cheeks that run on from the furnaces
+    m.prism([(52, 13), (55, 17), (50, 27), (38, 30), (38, 14)], 4, 14, I, bevel=1.8, under=1.4, trim=Yl, tw=1.0)
     for x in (-32, -40):
         m.tube((x, 29, 18), (x - 3, 31, 34), 2.6, I)
         m.tube((x - 2, 30.2, 28), (x - 2.4, 30.4, 30), 3.2, Yl)
