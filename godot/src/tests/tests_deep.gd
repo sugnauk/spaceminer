@@ -14,7 +14,7 @@ func _init(tests):
 
 func suites() -> Array:
 	return [test_deep_board, test_hulk_ways, test_hulk_gates, test_hulk_watch, test_hulk_levers, test_breakout, test_fugitive, test_riot, test_trapped,
-		test_refinery_ways, test_channels, test_steam_tanks, test_crucible, test_meltdown, test_raiders, test_engineers, test_sabotage]
+		test_refinery_ways, test_channels, test_steam_tanks, test_crucible, test_meltdown, test_raiders, test_engineers, test_sabotage, test_crates]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -409,3 +409,10 @@ func test_sabotage():
 	ok(room.objective.done, "back at the landing arm it's done")
 	_paid(room, "the sabotage")
 	ok(Score.SITE_MUSIC.refinery == "pressure", "the refinery has its music")
+
+func test_crates():
+	for w in [["hulk", "riot"], ["refinery", "raiders"]]:
+		var room = _in(w[0], w[1])
+		var held: Array = room.crates.map(func(c): return room.crate_loot(c))
+		ok(held.size() >= 2 and held.all(func(its): return its.size() >= 2 and str(its[0].k) == "cr"),
+			"%s: its crates hold what crates everywhere hold (%d crates)" % [w[0], held.size()])
