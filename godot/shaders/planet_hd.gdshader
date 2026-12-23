@@ -52,6 +52,15 @@ uniform float vox_amp = 0.07;     // relief height, fraction of the radius
 uniform float vox_px = 5.0;
 uniform float vox_relief_px = 90.0;   // tallest relief on screen, in pixels
 
+// The real places on this world (planets/ground_places.gd): each a plan of
+// small blocks on one sheet, stood up on the ground at its landing site.
+uniform sampler2D place_tex : filter_nearest_mipmap, repeat_disable, hint_default_transparent;   // colour, height
+uniform sampler2D place_lit : filter_nearest_mipmap, repeat_disable, hint_default_black;         // what glows
+uniform int place_n = 0;
+uniform vec4 place_at[12];        // up at the place (planet space), radii per block
+uniform vec4 place_east[12];      // which way its plan lies, tallest block
+uniform vec4 place_part[12];      // where its plan is on the sheet: x, y, width, height
+
 float rh1(float x) {
 	return fract(sin(x * 127.1 + ring_seed * 3.7) * 43758.5453);
 }
@@ -248,6 +257,80 @@ float vox_shadow(vec3 p, vec3 L, float nf, float k, float hl) {
 	return 1.0;
 }
 
+// Height in blocks of a place's plan at q (blocks): 0 none, 1 flat ground.
+float place_up(vec2 q, vec4 part, float lod) {
+	if (q.x < 0.0 || q.y < 0.0 || q.x >= part.z || q.y >= part.w) return 0.0;
+	return floor(texelFetch(place_tex, ivec2(part.xy + q) >> int(lod), int(lod)).a * 42.5 + 0.5);
+}
+
+// What a ray (planet space) meets of the places: x = 0 nothing, 1 a roof or
+// the ground, 2 a wall; y = how built-up it is round there (thins the
+// clouds). uv: the block on the sheet; fn: its face; sh: sunlight on it.
+vec2 place_hit(vec3 ro, vec3 rd, vec3 L, float relief, float rpx, out ivec2 uv, out vec3 fn, out vec3 hp, out float sh, out int lodi, out float storey) {
+	storey = 0.0; uv = ivec2(0); fn = vec3(0.0, 0.0, 1.0); hp = fn; sh = 1.0; lodi = 0;
+	float b = dot(ro, rd);
+	float near = 0.0;
+	for (int i = 0; i < place_n; i++) {
+		vec3 up = place_at[i].xyz;
+		float cell = place_at[i].w;
+		vec4 part = place_part[i];
+		float rc = 1.0 + relief * textureLod(misc, atlas_uv(up), 2.0).a;     // it stands on the ground there
+		float hs = b * b - (dot(ro, ro) - rc * rc);
+		if (hs < 0.0) continue;
+		vec3 p = ro + rd * (-b - sqrt(hs));
+		vec3 e = place_east[i].xyz;
+		vec3 s = cross(up, e);
+		vec2 q = vec2(dot(p, e), dot(p, s)) / cell;
+		vec2 half_size = part.zw * 0.5;
+		float tall = place_east[i].w;
+		if (dot(p, up) < 0.0) continue;
+		near = max(near, 1.0 - smoothstep(0.75, 1.5, length(q / half_size)));
+		if (any(greaterThan(abs(q), half_size + tall * 2.0))) continue;
+		q += half_size;
+		float lod = clamp(floor(log2(max(1.0 / (cell * rpx), 1.0)) + 0.3), 0.0, 4.0);
+		// blocks the ray crosses for every block it drops
+		vec2 lean = -vec2(dot(rd, e), dot(rd, s)) / max(-dot(rd, up), 0.25);
+		vec3 lp = vec3(dot(L, e), dot(L, s), max(dot(L, up), 0.3));
+		vec2 to_sun = lp.xy / lp.z;
+		// several storeys at a time among the towers, which are never thin
+		for (float h = tall - 1.0; h > -0.5; h -= h > 21.5 ? 4.0 : (h > 7.5 ? 2.0 : 1.0)) {
+			vec2 c = q + lean * h;
+			float u = place_up(c, part, lod);
+			if (u < 0.5 || u - 1.0 < h) continue;
+			if (h > 6.5) {
+				float u1 = place_up(c + lean, part, lod);
+				if (u1 - 1.0 >= h + 1.0) {
+					h += 1.0;
+					c += lean;
+					u = u1;
+				}
+			}
+			// a coast cuts the plan off, unless the whole place stands in the sea
+			vec2 off = (floor(c) + 0.5 - half_size) * cell;
+			vec3 at = normalize(up + e * off.x + s * off.y);
+			if (rc > 1.0 && textureLod(misc, atlas_uv(at), 1.0).a < 0.004) continue;
+			lodi = int(lod);
+			uv = ivec2(part.xy + c);
+			hp = p;
+			storey = h;
+			vec2 roof = q + lean * (u - 1.0);
+			bool wall = u > 1.5 && floor(roof) != floor(c) && place_up(roof, part, lod) < u;
+			vec2 f = fract(c) - 0.5;
+			vec3 side = abs(lean.x) > abs(lean.y) ? e * sign(lean.x) : s * sign(lean.y);
+			fn = wall ? side : normalize(p);
+			for (int k = 1; k <= 6; k++) {
+				float up_k = float(k * k + k) * 0.5;
+				if (place_up(c + to_sun * up_k, part, lod) - 1.0 > h + up_k) {
+					sh = 0.45;
+					break;
+				}
+			}
+			return vec2(wall ? 2.0 : 1.0, 1.0);
+		}
+	}
+	return vec2(0.0, near);
+}
+
 // One random number per block.
 float block_rand(vec3 id) {
 	return fract(sin(dot(id, vec3(17.13, 127.1, 311.7))) * 43758.5453);
@@ -315,6 +398,19 @@ void fragment() {
 		float vbev = 0.0;
 		float vside = 0.0;                  // 1 on the side face of a block
 		float nblk = 64.0;
+		// a city, base or camp stands here: then the land under it needs no march
+		vec3 place_glow = vec3(0.0);
+		vec2 place = vec2(0.0);
+		ivec2 puv = ivec2(0);
+		vec3 pfn = n;
+		vec3 php = n;
+		float psh = 1.0;
+		float storey = 0.0;
+		int plod = 0;
+		if (place_n > 0 && vox && r < 1.0) {
+			vec3 po = vec3(q / body, 2.0);
+			place = place_hit(to_planet(vec3(po.x, po.y * ct + po.z * st, -po.y * st + po.z * ct), ang), to_planet(vec3(0.0, -st, -ct), ang), to_planet(L, ang), vamp, rpx, puv, pfn, php, psh, plod, storey);
+		}
 		if (vox) {
 			// blocks per radius: about vox_px screen pixels a block, in powers of two
 			// (a small far-off globe gets finer ones, or its lands turn to noise)
@@ -337,6 +433,11 @@ void fragment() {
 				cdir = col_dir(col_id(s, nf, vf2, guv), nf);
 				fnp = cdir;
 				kind_hit = r <= 1.0 + aa ? 1 : 0;
+			} else if (place.x > 0.5) {
+				hpp = php;
+				cdir = normalize(php);
+				fnp = cdir;
+				kind_hit = 1;
 			} else {
 				kind_hit = vox_march(to_planet(ot, ang), to_planet(dt, ang), nf, vamp, hl, cdir, fnp, hpp, vf2, vhk);
 			}
@@ -346,7 +447,7 @@ void fragment() {
 			if (vhit) {
 				// cast block shadows on the day side (web: only onto blocks)
 				vec3 Lp = to_planet(L, ang);
-				bool want_sh = !fell_back && kind != 3 && dot(hpp, Lp) > -0.05 && (quality > 1 || kind_hit < 3);
+				bool want_sh = !fell_back && kind != 3 && place.x < 0.5 && dot(hpp, Lp) > -0.05 && (quality > 1 || kind_hit < 3);
 				vsh = want_sh ? vox_shadow(hpp, Lp, nf, vamp, hl) : 1.0;
 				s = cdir;                       // one colour per column
 				n = normalize(to_view(hpp, ang));
@@ -410,6 +511,20 @@ void fragment() {
 			// cities show by day as well: pale streets and roofs
 			float built = smoothstep(0.35, 0.75, M.g) * clamp(lights + base_lights, 0.0, 1.0);
 			col = mix(col, vec3(0.56, 0.58, 0.62) * (0.7 + 0.6 * block_rand(bid + 3.0)), built * 0.75);
+		}
+		if (place.x > 0.5) {
+			vec4 pc = texelFetch(place_tex, puv >> plod, plod);
+			vec4 pl = texelFetch(place_lit, puv >> plod, plod);
+			// windows every other storey of a wall; a roof is dark but for its signs
+			float shown = place.x > 1.5 ? step(0.5, mod(storey, 2.0)) : smoothstep(0.6, 0.95, pl.a);
+			place_glow = pl.rgb * (plod > 0 ? max(shown, 0.45) : shown);
+			col = pc.rgb * (place.x > 1.5 ? 0.82 : 1.0);
+			nb = to_view(pfn, ang);
+			vside = place.x > 1.5 ? 1.0 : 0.0;
+			vsh = psh;
+			shine = 0.0;
+			water = 0.0;
+			M.gb = vec2(0.0);
 		}
 		// open water: the smooth sphere (8-bit baked normals would band the glint)
 		nb = normalize(mix(nb, n, water));
@@ -496,6 +611,8 @@ void fragment() {
 				csh = smoothstep(0.25, 0.5, csh);
 			}
 		}
+		// weather breaks up over a place, so you can find it
+		cl *= 1.0 - 0.75 * place.y;
 		// the ring casts its lanes across the planet: trace toward the sun
 		float t = (ring_h * (1.0 - tilt / 1.2) - n.z) / max(L.z, 0.05);
 		vec2 hit = n.xy + L.xy * t;
@@ -542,8 +659,11 @@ void fragment() {
 		if (lights_on > 0.0) {
 			float dark = 1.0 - smoothstep(-0.12, 0.1, ndl_s);
 			float cg = M.g + textureLod(misc, auv, lod + 2.5).g * 0.9;
-			lit += city_col.rgb * cg * dark * lights_on * (1.0 - cl * 0.85) * 1.3;
+			lit += city_col.rgb * cg * dark * lights_on * (1.0 - cl * 0.85) * 1.3 * step(place.x, 0.5);
 		}
+		// lamps, windows and signs: faint by day, bright after dark
+		float dusk = 1.0 - smoothstep(-0.1, 0.35, ndl_s);
+		lit += (place_glow * mix(0.3, 1.2, dusk) + col * vec3(0.3, 0.23, 0.2) * dusk * min(place.x, 1.0)) * (1.0 - cl * 0.85);
 		// atmosphere seen through the limb: blue haze on the day side
 		// the same haze over sea and blocks, or coasts near the limb look torn
 		float limb = pow(1.0 - nv.z, 2.2) * (vox ? 0.5 : 1.0);
