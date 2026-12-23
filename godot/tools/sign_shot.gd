@@ -4,7 +4,9 @@ extends SceneTree
 ## PLACE: a station's system key, den (Gallows Rock), quarter (the Oruun),
 ## ship:concord or base:vharr (a mothership or war base), or a site key such
 ## as city_terra or outpost_<planet>. stop: a shop's zone id (guns, cafe),
-## "all" for every shop there, ad0 or ad1 for a hung banner, or x:y in tiles; add @0.5 to look from
+## "all" for every shop there, ad_FRAME_N for the Nth advert in that frame
+## (ad_news_0, ad_tag_3: art/adverts.gd), ad0 or ad1 for a hung keepsake banner, or
+## x:y in tiles; add @0.5 to look from
 ## further away, and ^ or v before it to stand north or south of the shop.
 
 const Items := preload("res://src/stations/shop_items.gd")
@@ -60,13 +62,16 @@ func start():
 	var o2 := {"wi": wi, "label": g.exchange.label(wi).to_upper(), "region": g.exchange.FStyle.station_key(g, g.galaxy.system_of(wi))}
 	if place == "den":
 		o2["style"] = "den"
-	g.exchange._swap(g.exchange.DEN if place == "den" else g.exchange.QUARTER if place == "quarter" else g.exchange.SCENE, o2)
+	g.exchange._swap(g.exchange.DEN if place == "den" else g.exchange.QUARTER if place == "quarter" else g.exchange.hall_scene(o2), o2)
 
 func _process(_dt: float) -> bool:
 	var g = game
 	if g.loading != null and is_instance_valid(g.loading):
 		return false
 	frame += 1
+	Engine.time_scale = 10.0 if g.scenes.mode == "landing" else 1.0      # nobody wants to watch the way down here
+	if g.scenes.mode == "landing" and is_instance_valid(g.scenes.mode_node):
+		g.scenes.mode_node.visible = false
 	if frame == 3:
 		g.visible = false
 	if frame == 20:
@@ -75,12 +80,12 @@ func _process(_dt: float) -> bool:
 	if frame < 40 or busy:
 		return false
 	var room = g.scenes.mode_node if surface() else g.exchange.node
-	if room == null:
+	if room == null or (surface() and room.get("view_rect") == null):      # still coming down
 		return false
 	if g.entrances.on():
 		g.entrances.stop()             # a city's first sight would hold the camera
 	if at < 0:
-		root.size = Vector2i(1600, 900)
+		root.size = Vector2i(1600, 900) if not OS.has_environment("TOUR_SMALL") else Vector2i(1100, 620)
 		zoom0 = float(room.zoom if surface() else room.ZOOM)
 		if stops.has("all"):
 			stops = []
@@ -123,6 +128,15 @@ func _process(_dt: float) -> bool:
 
 ## [floor, the shop's floor] for a stop, or [] if there is none here.
 func spot(room, s: String) -> Array:
+	if s.begins_with("ad_"):
+		var want := int(s.get_slice("_", 2))
+		for f in range(1 if surface() else room.FLOORS.size()):
+			for pr in room.props if surface() else room.props[f]:
+				if str(pr[0]).contains("#" + s.get_slice("_", 1)) or str(pr[0]) == "vx_" + s.rsplit("_", true, 1)[0]:
+					if want == 0:
+						return [f, Rect2(pr[1] + Vector2(0, 40), Vector2.ZERO)]
+					want -= 1
+		return []
 	if ":" in s:
 		var t := s.split(":")
 		var c: Vector2 = Vector2(float(t[0]), float(t[1])) * room.T

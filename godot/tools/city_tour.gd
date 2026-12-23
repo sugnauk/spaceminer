@@ -43,6 +43,9 @@ func _process(_dt: float) -> bool:
 	if g.loading != null and is_instance_valid(g.loading):
 		return false                  # the start-up screen hides the world
 	frame += 1
+	Engine.time_scale = 10.0 if g.scenes.mode == "landing" else 1.0      # nobody wants to watch the way down here
+	if g.scenes.mode == "landing" and is_instance_valid(g.scenes.mode_node):
+		g.scenes.mode_node.visible = false
 	if frame == 20:
 		if g.ui.get("front") != null:
 			g.ui.front.visible = false
@@ -73,7 +76,9 @@ func _process(_dt: float) -> bool:
 		if not sc.terrain.ready_for(sc.view_rect, sc.vox.view_tan):
 			since = mini(since, 0)
 			t0 = 0
+			sc.vox.visible = false        # nobody looks yet: spend the time on the ground
 			return false
+		sc.vox.visible = true
 		if since < 4:
 			return false
 		if bench and since == 4:
@@ -82,7 +87,7 @@ func _process(_dt: float) -> bool:
 			return false
 		var s: Array = stops[at]
 		if bench:
-			print("%s %d:%d  %.1f ms a frame, %d quads" % [s[0], int(s[1]), int(s[2]), (Time.get_ticks_usec() - t0) / 20000.0, sc.vox.drawn])
+			printerr("%s %d:%d  %.1f ms a frame, %d quads" % [s[0], int(s[1]), int(s[2]), (Time.get_ticks_usec() - t0) / 20000.0, sc.vox.drawn])
 		root.get_texture().get_image().save_png("%s/%s_%s_%d_%d.png" % [out, key, s[0], int(s[1]), int(s[2])])
 	if at + 1 >= stops.size():
 		OS.kill(OS.get_process_id())
