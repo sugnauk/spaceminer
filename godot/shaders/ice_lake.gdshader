@@ -16,6 +16,8 @@ uniform float under_r[10];                  // ... and how thick
 uniform int under_n = 0;
 uniform vec4 eyes[2];                       // x, y, how bright, how big
 uniform vec4 lights[4];                     // lamps on the ice: x, y, reach, strength
+uniform vec4 waves[12];                     // what just struck the lake: x, y, seconds since, strength (under 0: a dry blow on the ice)
+uniform int waves_n = 0;
 varying vec2 w;
 
 const vec3 SNOW = vec3(0.90, 0.93, 0.95);
@@ -89,6 +91,37 @@ vec3 glare(vec2 p) {
 	}
 	return GLOW * g;
 }
+// Water: rings going out. Ice: x the water that ran out over it, y its foaming
+// edge, z the snow a dry blow throws up in a ring.
+float rings(vec2 p) {
+	float a = 0.0;
+	for (int i = 0; i < waves_n; i++) {
+		if (waves[i].w <= 0.0) continue;
+		float r = length((p - waves[i].xy) * vec2(1.0, 1.12));
+		float d = r - waves[i].z * 95.0;
+		a += waves[i].w * sin(d * 0.30) * exp(-d * d / 900.0) * exp(-waves[i].z * 1.1);
+	}
+	return a;
+}
+vec3 wash(vec2 p) {
+	vec3 o = vec3(0.0);
+	float ragged = (noise(p / 15.0) - 0.5) * 46.0 + (noise(p / 5.0) - 0.5) * 12.0;
+	for (int i = 0; i < waves_n; i++) {
+		float age = waves[i].z, k = waves[i].w;
+		float r = length((p - waves[i].xy) * vec2(1.0, 1.12));
+		if (k < 0.0) {
+			float d = r + ragged * 0.4 - 24.0 - 260.0 * (1.0 - exp(-age * 3.2));
+			o.z = max(o.z, -k * smoothstep(-34.0, -4.0, d) * step(d, 0.0) * smoothstep(0.75, 0.1, age));
+			continue;
+		}
+		if (k < 0.5) continue;
+		float run = 34.0 + 92.0 * k * (1.0 - exp(-age * 2.6)) + ragged;
+		float gone = smoothstep(6.0, 1.6, age);
+		o.x = max(o.x, smoothstep(0.0, 9.0, run - r) * gone);
+		o.y = max(o.y, smoothstep(9.0, 2.0, abs(run - r - 5.0)) * smoothstep(1.7, 0.3, age));
+	}
+	return o;
+}
 void fragment() {
 	vec2 p = floor(w / VX) * VX + VX * 0.5;
 	vec4 c = cell(p);
@@ -118,12 +151,15 @@ void fragment() {
 		} else {
 			vec2 s = q * 0.035;
 			float a = noise(s + vec2(t * 0.35, t * 0.22)) + noise(s * 2.1 - vec2(t * 0.3, -t * 0.41)) * 0.5;
+			float ring = rings(q);
+			a += ring * 0.55;
 			float glint = step(1.16, a + noise(q * 0.21 + t * 0.6) * 0.18);
 			col = WATER * (0.8 + 0.55 * a);
 			col += vec3(0.20, 0.34, 0.44) * glint * 0.65;
 			col *= 1.0 - 0.55 * dark;
 			col += glare(p) * 0.95;
-			float lap = whole(q + vec2(0.0, -3.0)) + 0.06 * sin(t * 2.4 + q.x * 0.15);
+			col = mix(col, vec3(0.50, 0.68, 0.76), step(0.62, ring) * 0.75);
+			float lap = whole(q + vec2(0.0, -3.0)) + 0.10 * ring + 0.06 * sin(t * 2.4 + q.x * 0.15);
 			col = mix(col, vec3(0.55, 0.72, 0.8), step(0.44, lap) * 0.6);        // where it laps at the wall
 		}
 		COLOR = vec4(col, 1.0);
@@ -170,6 +206,11 @@ void fragment() {
 		float lip = smoothstep(0.522, 0.510, drift(p + vec2(0.0, 4.0))) * snow;    // a drift's near edge stands up
 		top = mix(top, FROST * 0.72, lip * 0.5);
 		col = mix(col, top * vec3(1.42, 1.44, 1.46), snow);
+		vec3 wet = wash(p);
+		col = mix(col, mix(col * 0.60, WATER * 4.0, 0.30), wet.x * 0.78);          // slush, and wet ice
+		col += vec3(0.13, 0.17, 0.20) * wet.x * step(0.80, noise(vec2(p.x / 19.0 + t * 0.4, p.y / 6.0 - t * 0.15)));
+		col = mix(col, vec3(1.05, 1.16, 1.22), wet.y * step(0.32, noise(p / 4.0)) * 0.9);
+		col = mix(col, vec3(1.28, 1.32, 1.36), wet.z * step(0.30, noise(p / 6.0)) * 0.85);
 		float edge = whole(p);
 		if (c.b > 0.3) {
 			col = mix(col, FROST * 1.12, step(edge, 0.60) * 0.8);                  // broken clean at a hole's edge

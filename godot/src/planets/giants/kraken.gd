@@ -377,6 +377,7 @@ func _break_out(at: Vector2, r: float, k := 1.0):
 	lake.open(at, r)
 	lake.crack(at, r * 2.4, 0.8)
 	lake.splash(at, k)
+	lake.burst(at, r / 50.0)
 	_ring(at, r / 50.0)
 	_debris(at, int(14 * k), k)
 
@@ -405,6 +406,12 @@ func _stand_head(at: Vector2, z: float, u: float):
 	body = [Vector3(at.x, at.y, g + z - 78.0) - Vector3(f.x, f.y, 0) * 62.0 + Vector3(side.x, side.y, 0) * sway * 0.4,
 		Vector3(at.x, at.y, g + z - 190.0) - Vector3(f.x, f.y, 0) * 78.0, Vector3(at.x, at.y, g + z - 420.0) - Vector3(f.x, f.y, 0) * 80.0]
 	reach = lerpf(0.15, 0.55, gape)
+	if z > -60.0:                                      # water off its crown, and the lake heaving round it
+		for _k in range(2 if fmod(t, 40.0) < 3.4 else 0):
+			_drip(hp3 + Vector3(rng.randf_range(-70, 70), rng.randf_range(-20, 40), rng.randf_range(-10, 30)), 20.0)
+		if sc.t > float(told.get("ring", 0.0)):
+			told["ring"] = sc.t + 0.6
+			lake.wave(at, 0.48)
 
 # -------------------------------------------------------------------- places
 
@@ -474,7 +481,27 @@ func _shape(a: Dictionary):
 		a.line = []
 		return
 	var g: float = h.site_z(a.p)
-	a.line = Body.arm(Vector3(a.p.x, a.p.y, g + float(a.z)), {"bear": a.bear, "pitch": a.pose, "turn": a.turn, "wave": a.wave, "t": sc.t + float(a.ph), "rest": a.rest, "ground": h.ground, "to": a.cut, "big": a.get("big", 1.0)})
+	a.line = Body.arm(Vector3(a.p.x, a.p.y, g + float(a.z)), {"bear": a.bear, "pitch": a.pose, "turn": a.turn, "wave": a.wave, "t": sc.t + float(a.ph), "rest": a.rest, "ground": h.ground, "to": a.cut, "big": a.get("big", 1.0),
+		"jolt": float(a.t) if a.st in ["flat", "stuck"] and not a.get("soft", false) else -1.0})
+	_run_off(a)
+
+## Water off an arm that has just come up out of the lake, and rings round
+## where it stands in it.
+func _run_off(a: Dictionary):
+	var now: float = sc.t
+	if a.st == "punch":
+		a.dry = now + 3.2
+	if now > float(a.get("ring", 0.0)) and a.z > -200.0 and a.st not in ["flat", "stuck"]:
+		a.ring = now + rng.randf_range(0.7, 1.1)
+		lake.wave(a.p, 0.45)
+	var left := (float(a.get("dry", 0.0)) - now) / 3.2
+	if left > 0.0 and a.line.size() > 4 and rng.randf() < 0.75 * left + 0.1:
+		_drip(a.line[rng.randi_range(3, a.line.size() - 1)][0], 13.0)
+
+func _drip(q: Vector3, r: float):
+	var up: float = q.z - h.site_z(Vector2(q.x, q.y))
+	if up > 14.0:
+		sc.acts.bit("", Vector2(q.x, q.y) + Vector2.from_angle(rng.randf() * TAU) * r, q.z - 10.0, Vector2.ZERO, 0.0, sqrt(up / 150.0), rng.randf_range(0.9, 1.7), "vx_gb_krak_drop_%d" % (rng.randi() % 2))
 
 func _arm_mark(a: Dictionary, _dt: float):
 	h.quake(0.10, a.p, 260.0)
@@ -556,8 +583,9 @@ func _slam_end(a: Dictionary) -> Vector2:
 	return a.p + Vector2.from_angle(a.bear) * (arm_reach if not a.get("short", false) else arm_reach * 0.8)
 
 func _arm_rear(a: Dictionary, dt: float):
+	a.soft = false
 	var k := clampf(1.0 + a.t / warn(), 0.0, 1.0)
-	_ease(a, dt, "rear", 6.0)
+	_ease(a, dt, "rear" if k < 0.62 else "cock", 6.0)   # up, and then back for the blow
 	_twist(a, dt, [0.0, 0.0, 0.06 * sin(sc.t * 30.0) * k], 8.0)
 	a.wave = lerpf(a.wave, 0.12, dt * 6.0)
 	a.z = lerpf(a.z, DOWN + 8.0, dt * 5.0)
@@ -593,6 +621,8 @@ func _arm_slam(a: Dictionary, dt: float):
 			break
 	for i in range(8):
 		var q: Vector2 = a.p.lerp(e, 0.25 + i * 0.1)
+		if i % 3 == 1:
+			lake.wave(q, 0.8 if floe.is_empty() and lake.on(q) else -1.0)
 		if i % 2 == 0:
 			h.dust(q + d.orthogonal() * rng.randf_range(-18, 18), 4.0, rng.randf_range(0.7, 1.2), 14.0)
 		_debris(q, 2, 0.8, d.orthogonal() * (60.0 if i % 2 else -60.0))
@@ -628,7 +658,15 @@ func _arm_flat(a: Dictionary, dt: float):
 	_twist(a, dt, [0.0, 0.03 * sin(a.t * 9.0), 0.10 * sin(a.t * 7.0)], 6.0)
 	a.wave = 0.10 + 0.25 * smoothstep(a.hold - 0.5, a.hold, a.t)
 	a.rest = 1.0
+	if a.t > 0.42 and a.t - dt <= 0.42 and not a.line.is_empty() and not a.get("soft", false):      # the tip comes down last
+		var e: Vector3 = a.line[-1][0]
+		var at := Vector2(e.x, e.y)
+		h.dust(at, 3.0, 0.8, 12.0)
+		lake.wave(at, -0.7)
+		h.quake(0.35, at, 380.0)
+		h.sound("krak_slam", -9.0)
 	if a.t > a.hold:
+		a.dry = sc.t + 1.6
 		_put(a, "lift")
 
 func _arm_stuck(a: Dictionary, dt: float):
@@ -685,6 +723,7 @@ func _arm_sweep(a: Dictionary, dt: float):
 		var q: Vector3 = a.line[rng.randi_range(9, a.line.size() - 1)][0]
 		h.dust(Vector2(q.x, q.y), 3.0, rng.randf_range(0.5, 0.9), 12.0)
 	if k >= 1.0:
+		a.soft = true                                  # it slides to a stop: no blow
 		_put(a, "flat")
 		a.hold = 1.1 * h.by_tier(OPEN)
 
@@ -1064,7 +1103,9 @@ func _st_lie(dt: float):
 			h.sound("krak_slam", 2.0)
 			for i in range(7):
 				h.dust(at + side * rng.randf_range(-70, 70) - f * rng.randf_range(-40, 90), 4.0, rng.randf_range(0.9, 1.5), 16.0)
-			lake.crack(at, 150.0, 0.7)
+			lake.crack(at, 190.0, 0.7)
+			lake.wave(at, -1.0)
+			lake.wave(at - f * 90.0, 1.1)
 		var b := sin((u - up) * (3.0 if stun else 4.6))
 		var end := smoothstep(float(out.hold) - 0.5, float(out.hold), u - up)
 		hp3 = hp3.lerp(Vector3(at.x, at.y, h.ground(at) + 42.0 + 3.0 * b + 16.0 * end), minf(1.0, dt * 12.0))

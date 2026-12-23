@@ -520,6 +520,39 @@ def spray(k):
     return m
 
 
+def jet(k):
+    """The water an arm or the head brings up with it, six frames: a ragged
+    wall of it that stands up round a clear middle, leans out and comes down
+    in strings."""
+    u = k / 5.0
+    m = V.Model(68, 68, 58)
+    r = np.random.default_rng(131)
+    for i in range(46):
+        a = i / 46.0 * math.tau + r.uniform(-0.08, 0.08)
+        h = r.uniform(0.35, 1.0) ** 0.8
+        lean = r.uniform(0.5, 1.0)
+        for j in range(9):
+            w = 1.15 * u + 0.16 - j * 0.045 * (0.6 + u)
+            if w <= 0:
+                continue
+            q = 12 + 18 * lean * w * w
+            z = h * 212 * w * (1.0 - w) * (1.0 if w < 1 else 0)
+            size = (2.7 - 0.20 * j) * (1.1 - 0.55 * u) * (0.65 + 0.5 * h)
+            if u > 0.55 and (i * 5 + j) % 3 == 0:                           # it comes apart
+                continue
+            if 1.0 < z < 53 and size > 0.5 and q < 30:
+                m.dot(math.cos(a) * q, math.sin(a) * q, z, (TOP, "ice_spray", "ice_spray", "ice_blue")[(i + j) % 4], size)
+    return m
+
+
+def drop(k):
+    """Water running off it: a bead with a tail."""
+    m = V.Model(8, 8, 14)
+    for z in range(2 + k * 2, 11):
+        m.dot(0, 0, z, "ice_spray" if z < 6 else "ice_blue", max(0.5, (1.7 - 0.5 * k) * (1 - (z - 3) / 11.0)))
+    return m
+
+
 def wade(k):
     """The water round somebody in it up to the chest, three frames: it hides
     the rest of them."""
@@ -729,6 +762,8 @@ PARTS.update({"lip": lip, "chunk": chunk, "blot": blot, "rig": rig, "carcass": c
 PARTS.update({"raft_%d" % k: (lambda k=k: raft(k)) for k in range(3)})
 PARTS.update({"shard_%d" % k: (lambda k=k: shard(k)) for k in range(4)})
 PARTS.update({"spray_%d" % k: (lambda k=k: spray(k)) for k in range(5)})
+PARTS.update({"jet_%d" % k: (lambda k=k: jet(k)) for k in range(6)})
+PARTS.update({"drop_%d" % k: (lambda k=k: drop(k)) for k in range(2)})
 PARTS.update({"wade_%d" % k: (lambda k=k: wade(k)) for k in range(3)})
 PARTS.update({"cloud_%d" % k: (lambda k=k: cloud(k)) for k in range(5)})
 LIMBS = ("arm", "skull", "eye", "lid", "brow", "beak", "fin", "mantle")

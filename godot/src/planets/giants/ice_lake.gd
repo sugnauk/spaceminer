@@ -35,6 +35,8 @@ var mercy := 4.0                  # s it will still leave you alone in the water
 var cold := 0.35                  # s to the next bite of the cold
 var wet := {}                     # {t, to, dir} while you are in the water
 var falls := 0
+var waves: Array = []             # {p, t, k}: what just struck it (ice_lake.gdshader wash, rings)
+var growing: Array = []           # cracks still running: {p, r, k, t}
 
 func _init(hunt, at: Node):
 	h = hunt
@@ -157,8 +159,12 @@ func open_line(a: Vector2, b: Vector2, r: float) -> bool:
 		any = open(q, r * rng.randf_range(0.82, 1.1), i % 2 == 0) or any
 	return any
 
-## Splits the ice round p without breaking it.
+## Splits the ice round p without breaking it. Cracks run out from there.
 func crack(p: Vector2, r: float, k: float):
+	_split(p, r * 0.45, k)
+	growing.append({"p": p, "r": r, "k": k, "t": 0.0})
+
+func _split(p: Vector2, r: float, k: float):
 	for y in range(maxi(0, int((p.y - r - box.position.y) / CELL)), mini(n, int((p.y + r - box.position.y) / CELL) + 1)):
 		for x in range(maxi(0, int((p.x - r - box.position.x) / CELL)), mini(w, int((p.x + r - box.position.x) / CELL) + 1)):
 			var q := box.position + Vector2(x + 0.5, y + 0.5) * CELL
@@ -196,7 +202,46 @@ func drag(p: Vector2) -> float:
 		return 0.0
 	return SWIM if hole(p) else 1.0
 
+## Something struck the lake: rings on the water, water run out over the ice
+## round it, whatever floats there thrown about. k under 0 is a blow on dry ice.
+func wave(p: Vector2, k: float):
+	waves.append({"p": p, "t": 0.0, "k": k})
+	if waves.size() > 12:
+		var weak := 0
+		for i in range(waves.size() - 1):
+			if absf(waves[i].k) * exp(-waves[i].t) < absf(waves[weak].k) * exp(-waves[weak].t):
+				weak = i
+		waves.remove_at(weak)
+	for x in rafts:
+		var d: Vector2 = x.p - p
+		if d.length() < 230.0:
+			x.v = (x.get("v", Vector2.ZERO) + d.normalized() * absf(k) * 90.0 * (1.0 - d.length() / 230.0)).limit_length(120.0)
+			x.rock = minf(1.6, float(x.get("rock", 0.0)) + absf(k) * (1.0 - d.length() / 230.0))
+
+func _drift(dt: float):
+	for x in waves:
+		x.t = float(x.t) + dt
+	waves = waves.filter(func(x): return float(x.t) < (6.0 if float(x.k) >= 0.5 else 2.5))
+	for x in growing:
+		var was := int(float(x.t) * 14.0)
+		x.t = float(x.t) + dt
+		if int(float(x.t) * 14.0) > was:
+			_split(x.p, float(x.r) * minf(1.0, 0.45 + float(x.t) * 1.8), float(x.k))
+	growing = growing.filter(func(x): return float(x.t) < 0.32)
+	for x in rafts:
+		x.rock = move_toward(float(x.get("rock", 0.0)), 0.0, dt * 0.5)
+		var v: Vector2 = x.get("v", Vector2.ZERO)
+		if v.length() > 1.0:
+			var to: Vector2 = x.p + v * dt
+			if hole(to + v.normalized() * 14.0):
+				x.p = to
+				x.a = float(x.a) + v.x * dt * 0.012
+				x.v = v * exp(-dt * 1.5)
+			else:                                      # it knocks on the edge
+				x.v = -v * 0.35
+
 func step(dt: float):
+	_drift(dt)
 	if dirty:
 		dirty = false
 		img.set_data(w, n, false, Image.FORMAT_RGBA8, data)
@@ -258,8 +303,14 @@ func _you(dt: float):
 func splash(p: Vector2, k := 1.0, quiet := false):
 	sc.acts.seqs.append({"n": "vx_gb_krak_spray_", "k": 5, "p": p, "z": sc.site_lift(p) - 8.0, "a": rng.randf() * TAU, "sc": k, "t0": sc.t, "dur": 0.55 + 0.25 * k, "vz": 0.0, "loop": 0.0, "order": 6.0})
 	sc.acts._trim()
+	wave(p, k)
 	if not quiet:
 		h.sound("krak_splash", -5.0 + 4.0 * minf(k, 1.6))
+
+## A wall of water thrown up where something big comes through.
+func burst(p: Vector2, k: float):
+	sc.acts.seqs.append({"n": "vx_gb_krak_jet_", "k": 6, "p": p, "z": sc.site_lift(p) - 10.0, "a": rng.randf() * TAU, "sc": k * 1.5, "t0": sc.t, "dur": 0.75 + 0.25 * k, "vz": 0.0, "loop": 0.0, "order": 12.0 * k})
+	sc.acts._trim()
 
 func place(vt: float):
 	node.position = box.position - Vector2(0, sc.site_lift(h.field.get_center()) * vt)
@@ -280,6 +331,14 @@ func place(vt: float):
 		r.append(0.0)
 	mat.set_shader_parameter("under", a)
 	mat.set_shader_parameter("under_r", r)
+	var ws: PackedVector4Array = []
+	for x in waves:
+		var p: Vector2 = Vector2(x.p) - box.position
+		ws.append(Vector4(p.x, p.y, x.t, x.k))
+	mat.set_shader_parameter("waves_n", ws.size())
+	while ws.size() < 12:
+		ws.append(Vector4.ZERO)
+	mat.set_shader_parameter("waves", ws)
 	var e: PackedVector4Array = []
 	for x in eyes:
 		if e.size() < 2:
@@ -293,6 +352,6 @@ func draw(v):
 	var z: float = sc.site_lift(h.field.get_center()) + WATER_Z
 	for x in rafts:
 		if sc.visible_at(x.p, 50.0):
-			v.put("vx_gb_krak_raft_%d" % int(x.k), x.p, float(x.a) + 0.05 * sin(sc.t * 0.7 + float(x.b)), float(x.s), Color(0, 0, 0, 1), z - 1.0 + 0.9 * sin(sc.t * 1.6 + float(x.b)), x.p.y - 26.0)
+			v.put("vx_gb_krak_raft_%d" % int(x.k), x.p, float(x.a) + (0.05 + 0.10 * float(x.get("rock", 0.0))) * sin(sc.t * 0.7 + float(x.b)), float(x.s), Color(0, 0, 0, 1), z - 1.0 + 0.9 * sin(sc.t * 1.6 + float(x.b)) + 7.0 * float(x.get("rock", 0.0)) * sin(sc.t * 6.5 + float(x.b)), x.p.y - 26.0)
 	for who in ([sc.player] if not wet.is_empty() else []) + sc.allies.filter(func(a): return float(a.get("wet", -1.0)) >= 0.0):
 		v.put("vx_gb_krak_wade_%d" % (int(sc.t * 5.0) % 3), who.p + Vector2(0, 1), 0.0, 1.0, Color(0, 0, 0, 1), z, who.p.y + 3.0)

@@ -26,6 +26,7 @@ const POSES := {
 	"up": [92.0, 98.0, 100.0, 84.0, 34.0, -30.0],
 	"hook": [88.0, 84.0, 92.0, 120.0, 175.0, 235.0],
 	"rear": [96.0, 112.0, 124.0, 116.0, 92.0, 60.0],
+	"cock": [100.0, 124.0, 140.0, 134.0, 118.0, 96.0],
 	"slam": [86.0, 62.0, 34.0, 14.0, 4.0, -2.0],
 	"flat": [70.0, 8.0, -6.0, 0.0, 0.0, 0.0],
 	"heave": [84.0, 60.0, 10.0, -42.0, -64.0, -30.0],
@@ -53,7 +54,8 @@ static func size(u: float) -> float:
 ## Runs an arm out from `base`. o: bear (the way it faces), pitch [6] (POSES),
 ## turn [n] (radians round, at places along it), wave (how much it sways), t,
 ## rest (0..1: how far it has settled on the ice), ground (Callable), from, to
-## (which part of the arm, 0..1; a cut one ends early), big.
+## (which part of the arm, 0..1; a cut one ends early), big,
+## jolt (seconds since it struck the ice, under 0 for none).
 ## Gives [[place, way, its back, size, how far along], ...]; the last is the tip's root.
 static func arm(base: Vector3, o: Dictionary) -> Array:
 	var out: Array = []
@@ -65,6 +67,7 @@ static func arm(base: Vector3, o: Dictionary) -> Array:
 	var t: float = o.get("t", 0.0)
 	var rest: float = o.get("rest", 0.0)
 	var big: float = o.get("big", 1.0)
+	var jolt: float = o.get("jolt", -1.0)
 	var ground: Callable = o.get("ground", Callable())
 	var links: int = o.get("links", LINKS)
 	var a0 := int(round(float(o.get("from", 0.0)) * links))
@@ -87,6 +90,9 @@ static func arm(base: Vector3, o: Dictionary) -> Array:
 			var low: float = float(ground.call(Vector2(p.x, p.y))) + AR * 0.86 * VOX * s
 			var k := rest * smoothstep(0.10, 0.28, u) if a0 == 0 else rest
 			q.z = maxf(lerpf(p.z, low, k), low if u > 0.2 else -INF)
+		if jolt >= 0.0 and jolt < 0.75:                 # it came down: the blow runs out along it, and the tip whips
+			var x := (u - jolt / 0.42 * 1.15 + 0.1) / 0.13
+			q.z += (16.0 + 34.0 * u) * exp(-x * x) * (1.0 - jolt * 0.9) * smoothstep(0.12, 0.3, u)
 		out.append([q, d, b, s, u])
 		p += d * GAP * VOX * s
 	return out
