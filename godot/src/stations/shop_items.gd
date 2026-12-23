@@ -37,6 +37,7 @@ const GunMods := preload("res://src/onfoot/gun_mods.gd")
 const Bosses := preload("res://src/onfoot/bosses.gd")
 const GunData := preload("res://src/onfoot/gun_data.gd")
 const GunTricks := preload("res://src/onfoot/gun_tricks.gd")
+const Rarity := preload("res://src/onfoot/rarity.gd")
 
 ## Sectors: name and the colour shops in it are carpeted and signed in.
 const SECTORS := [
@@ -322,6 +323,7 @@ func stock(zone: String) -> Array:
 				if str(cu.get("law", "")) == "strict" and p.WEAPONS[k].get("heavy", false) and g.get("factions") != null and g.factions.standing("concord") < GunData.TRUSTED:
 					continue
 				out.append({"kind": "gun", "key": k})
+			out = graded(out)
 		"pharmacy":
 			out.append({"kind": "medpen", "key": "medpen"})
 		"cafe", "noodles", "grill", "bar":
@@ -427,6 +429,39 @@ func gun_stock() -> Array:
 	if b != a:
 		out.append(b)
 	return out
+
+## Better copies on show (onfoot/rarity.gd): one gun of the range is a Rare
+## and, at two shops in three, another is an Epic. They change every FINE_T
+## of play. Never the cheapest gun, and never a Relic: those are found or won.
+## The shop's list (city_shop.gd) has the plain ones of these guns as well.
+const FINE_T := 2700.0
+const FINE_EPIC := 0.67
+func graded(out: Array) -> Array:
+	var guns: Array = out.filter(func(i): return str(i.kind) == "gun")
+	guns.sort_custom(func(a, b): return float(GunData.WEAPONS[str(a.key)].price) < float(GunData.WEAPONS[str(b.key)].price))
+	var pick: Array = guns.slice(1)
+	if pick.is_empty():
+		return out
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("fine|%d|%s|%s|%d" % [int(g.S.current), house(), city, int(float(g.S.get("play_time", 0.0)) / FINE_T)])
+	var fine: Dictionary = pick.pop_at(rng.randi() % pick.size())
+	fine["r"] = 1
+	if not pick.is_empty() and rng.randf() < FINE_EPIC:
+		pick[rng.randi() % pick.size()]["r"] = Rarity.EPIC
+	return out
+
+## The plain copies of what stock() shows as a better one, for a shop's list.
+static func plain(l: Array) -> Array:
+	var out: Array = []
+	for it in l:
+		if str(it.kind) == "gun" and int(it.get("r", 0)) > 0:
+			out.append({"kind": "gun", "key": it.key})
+		out.append(it)
+	return out
+
+## What this shop asks for a gun, by its tier.
+func gun_price(key: String, r: int) -> float:
+	return round(float(GunData.WEAPONS[key].get("price", 0)) * float(Rarity.PRICE[clampi(r, 0, 3)]) * markup("gun"))
 
 func sellable(item: Dictionary) -> bool:
 	if not AWAY_LOCKS.has(str(item.kind)):
@@ -654,7 +689,7 @@ func info(item: Dictionary) -> Dictionary:
 			var sk := str(item.key)
 			var sd: Dictionary = Suits.SETS.get(sk, {})
 			d.name = "%s set (%s %s)" % [str(sd.get("name", sk)), Suits.CLASS_NAMES[int(sd.get("cls", 0))], Suits.TIER_NAMES[int(sd.get("tier", 1))]]
-			d.desc = "%s, by %s. %s Core: %s. Perk: %s." % [str(Suits.CATS.get(Suits.cat_of(sk), "")), str(sd.get("maker", "")), str(sd.get("desc", "")), Suits.piece_text("torso", sk, p.mk_of("torso", sk)), Suits.perk_text(sk)]
+			d.desc = "%s, by %s. %s Core: %s. Perk: %s." % [str(Suits.CATS.get(Suits.cat_of(sk), "")), str(sd.get("maker", "")), str(sd.get("desc", "")), Suits.piece_text("torso", sk, p.mk_of("torso", sk)), Suits.perk_text(sk)] + Suits.whole_text(sk)
 			if Suits.region_of(sk) != "":
 				d.desc += " Only %s." % REGION_NAME[Suits.region_of(sk)]
 			d.price = set_missing_price(sk) * markup("suitset")
@@ -701,7 +736,7 @@ func info(item: Dictionary) -> Dictionary:
 					d.model = "vx_chr_helmet_" + str(item.key)
 				"torso":
 					if Suits.is_set(str(item.key)):
-						d.desc = "Suit core: %s. Perk: %s." % [Suits.piece_text("torso", str(item.key), p.mk_of("torso", str(item.key))), Suits.perk_text(str(item.key))]
+						d.desc = "Suit core: %s. Perk: %s." % [Suits.piece_text("torso", str(item.key), p.mk_of("torso", str(item.key))), Suits.perk_text(str(item.key))] + Suits.whole_text(str(item.key))
 					elif it.get("clothes", false):
 						d.desc = "Clothes: looks only. Wear it over your flight suit."
 					else:
@@ -717,20 +752,19 @@ func info(item: Dictionary) -> Dictionary:
 				d.price = 0.0
 		"gun":
 			var w: Dictionary = p.WEAPONS.get(str(item.key), {})
-			d.name = str(w.get("name", item.key))
+			var gr2 := int(item.get("r", 0))
+			d.name = p.gun_name({"key": str(item.key), "r": gr2})
 			var big: bool = str(w.get("cls", "big")) == "big"
 			d.desc = "%s %s by %s. %s %d damage%s, %s, %d rounds. Range %dm." % [("Big gun" if big else "Sidearm"),
 				("(slung on your back)" if big else "(thigh holster)"), str(w.get("maker", "Kessler Arms")), str(w.get("desc", "")),
-				int(w.dmg), (" x%d pellets" % int(w.pellets)) if int(w.pellets) > 1 else "", fire_text(w), int(w.mag), int(float(w.range) / 10.0)]
+				roundi(float(w.dmg) * float(p.RARITY_MULT[gr2])), (" x%d pellets" % int(w.pellets)) if int(w.pellets) > 1 else "", fire_text(w), roundi(float(w.mag) * p.mag_mult(gr2)), int(float(w.range) / 10.0)]
 			d.trick = str(GunTricks.TRICKS.get(str(w.get("trick", "")), ""))
-			d.price = float(w.get("price", 0)) * markup("gun")
-			for gd in p.st().guns:
-				if str(gd.key) == str(item.key):
-					d.owned = true
+			d.price = gun_price(str(item.key), gr2)
+			d.owned = p.has_gun(str(item.key), gr2) >= 0
 			if d.owned:
 				d.verb = "Equip"
 				d.price = 0.0
-				d.lock = "Equipped" if str(p.gun().key) == str(item.key) else ""
+				d.lock = "Equipped" if str(p.gun().key) == str(item.key) and int(p.gun().get("r", 0)) >= gr2 else ""
 			d.model = "vx_gun_" + str(item.key)
 			d.scale = -18.0 if big else -11.0
 		"gunmod":
@@ -1193,8 +1227,8 @@ func _buy_to_ship(item: Dictionary) -> bool:
 			var w: Dictionary = p.WEAPONS.get(key, {})
 			if w.is_empty() or w.get("rare", false):
 				return false
-			price = float(w.price)
-			nm = str(w.name)
+			price = gun_price(key, int(item.get("r", 0)))
+			nm = p.gun_name({"key": key, "r": int(item.get("r", 0))})
 			where = "weapon wall"
 		"helmet", "torso", "legs", "pack":
 			var it: Dictionary = p.catalogue(k).get(key, {})
@@ -1228,7 +1262,7 @@ func _buy_to_ship(item: Dictionary) -> bool:
 	g.S.credits = float(g.S.credits) - price
 	match k:
 		"gun":
-			gr.rack().append({"key": key, "r": 0})
+			gr.rack().append({"key": key, "r": int(item.get("r", 0))})
 		"helmet", "torso", "legs", "pack":
 			p.grant(k, key)
 		"suitset":
@@ -1285,7 +1319,7 @@ func _buy(item: Dictionary) -> bool:
 		"suitset":
 			return buy_set(str(item.key))
 		"gun":
-			return p.buy_gun(str(item.key))
+			return p.buy_gun(str(item.key), int(item.get("r", 0)), gun_price(str(item.key), int(item.get("r", 0))))
 		"gunmod":
 			return g.gmods.buy(str(item.key), g.gmods.price(str(item.key)) * markup("gun"))
 		"medpen":

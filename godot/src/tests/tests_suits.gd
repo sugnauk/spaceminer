@@ -12,7 +12,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_catalogue, test_upgrades, test_classes, test_carry, test_pack, test_site_loot, test_body_box, test_robots, test_shop, test_creator, test_shop_dest, test_inventory_ui, test_slot_grid, test_inventory_screen, test_floor_drops, test_gait, test_stairs, test_folk, test_cast, test_armoury_wall, test_cloth, test_carried, test_layers, test_perks]
+	return [test_catalogue, test_upgrades, test_classes, test_carry, test_pack, test_site_loot, test_die_on_foot, test_ship_loss, test_robots, test_shop, test_creator, test_shop_dest, test_inventory_ui, test_slot_grid, test_inventory_screen, test_floor_drops, test_gait, test_stairs, test_folk, test_cast, test_armoury_wall, test_cloth, test_carried, test_layers, test_perks]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -198,6 +198,12 @@ func test_catalogue():
 	var a := Suits.piece("torso", "dockhand")
 	var b := Suits.piece("torso", "colossus")
 	ok(float(b.hp) > float(a.hp) and float(b.cut) > float(a.cut) and float(b.price) > float(a.price), "heavier, higher-tier pieces protect more and cost more")
+	for c in range(3):                         # armour is as good as it is rare, set against others of its weight
+		var best := 0.0
+		for k in Suits.SETS:
+			if int(Suits.SETS[k].cls) == c and not Suits.relic(k):
+				best = maxf(best, float(Suits.piece("torso", k).cut))
+		ok(Suits.SETS.keys().filter(func(k): return Suits.relic(k) and int(Suits.SETS[k].cls) == c).all(func(k): return float(Suits.piece("torso", k, 3).cut) > best * 1.1), "%s: every Relic set protects better than any other" % Suits.CLASS_NAMES[c])
 	ok(Suits.piece("helmet", "marine").shield > 0.0 and Suits.piece("torso", "nope").is_empty(), "helmets give a shield; unknown keys are empty")
 
 ## Any piece goes up to Mk III for the difference in price.
@@ -212,8 +218,8 @@ func test_upgrades():
 	var cost: float = p.upgrade_price("torso", "scrapmail")
 	ok(p.upgrade("torso", "scrapmail") and is_equal_approx(float(g.S.credits), 10000.0 - cost), "Mk I to Mk II costs the difference (%d)" % int(cost))
 	ok(p.upgrade("torso", "scrapmail") and p.upgrade_price("torso", "scrapmail") == 0.0 and not p.upgrade("torso", "scrapmail"), "and stops at Mk III")
-	ok(is_equal_approx(10000.0 - float(g.S.credits), float(Suits.piece("torso", "vector").price) - float(Suits.piece("torso", "scrapmail").price)), "all the way costs what a Mk III does")
-	ok(is_equal_approx(float(p.info("torso", "scrapmail").hp), float(Suits.piece("torso", "vector").hp)) and p.max_hp() > hp0 and str(p.info("torso", "scrapmail").name).ends_with("Mk III"), "a Mk I set raised to Mk III protects like one sold at it")
+	ok(is_equal_approx(10000.0 - float(g.S.credits), float(Suits.piece("torso", "ronin").price) - float(Suits.piece("torso", "scrapmail").price)), "all the way costs what a Mk III does")
+	ok(is_equal_approx(float(p.info("torso", "scrapmail").hp), float(Suits.piece("torso", "ronin").hp)) and p.max_hp() > hp0 and str(p.info("torso", "scrapmail").name).ends_with("Mk III"), "a Mk I set raised to Mk III protects like one sold at it")
 	ok(float(p.catalogue("torso").scrapmail.hp) < float(p.info("torso", "scrapmail").hp) and is_equal_approx(g.loadout.value_of("suit:torso:scrapmail"), float(Suits.piece("torso", "scrapmail").price) * 0.35), "the shop's own entry and what it sells for don't change")
 	p.ungrant("torso", "scrapmail")
 	ok(not p.upgrade("torso", "scrapmail"), "only what you own")
@@ -263,7 +269,7 @@ func test_perks():
 	ok(is_equal_approx(p.stamina_regen(), rate * 1.2), "stamina comes back faster")
 	wear.call("corvid")
 	ok(is_equal_approx(p.medpen_heal(), p.MEDPEN_HEAL * 1.2), "health shots heal more")
-	wear.call("shade")
+	wear.call("vesper")
 	hp = p.max_hp()
 	wear.call("stag")
 	ok(is_equal_approx(p.stamina_cap(), stam * 1.2) and is_equal_approx(p.max_hp(), hp), "more stamina")
@@ -453,7 +459,7 @@ func test_site_loot():
 	room.leave()
 	g.ground.abandon()
 
-func test_body_box():
+func _load_up():
 	var p = g.personal
 	var lo = g.loadout
 	for sl in ["helmet", "torso", "legs"]:
@@ -461,33 +467,89 @@ func test_body_box():
 		p.wear(sl, "marine")
 	lo.give_gun({"key": "rifle", "r": 2}, false)
 	lo.pack_add("chip", 3)
+	p.st().medpens = 4
+	g.boosts.add("frag", 1)
+	p.st()["mk"] = {"torso:marine": 3}
+
+func test_die_on_foot():
+	var p = g.personal
+	var lo = g.loadout
+	_load_up()
+	g.losses.st().safe["gold"] = 2
+	g.home.guns().append({"key": "smg", "r": 1})
+	var home_guns: int = g.home.guns().size()
+	g.gear.rack().append({"key": "shotgun", "r": 0})
 	var room = board_site()
 	if room == null:
-		ok(false, "board a site for the body box")
+		ok(false, "board a site to die on")
 		return
 	var mid := str(room.mission.id)
-	room.player.p = room.exit_p + Vector2(10, 40)
+	var cr := float(g.S.credits)
 	room.die()
-	ok(lo.boxes_for(mid).size() == 1, "dying leaves a body box at the site")
-	ok(str(p.look().torso) == "" and str(p.look().legs) == "" and not p.owns("torso", "marine"), "you wake in a basic flight suit")
-	ok(lo.equipped().size() == 1 and str(lo.equipped()[0].key) == "pistol" and lo.pack().is_empty(), "with a sidearm and an empty pack")
-	ok(str(p.look().helmet) != "marine", "the armoured helmet is in the box")
-	ok(g.ground.active().get("id", "") == mid, "the contract stays open so you can go back")
-	ok(g.ground.hud_text().contains("body box"), "the HUD reminds you where it is")
+	ok(str(p.look().torso) == "" and str(p.look().legs) == "" and not p.owns("torso", "marine"), "dying on foot loses the armour you wear")
+	ok(lo.equipped().size() == 1 and str(lo.equipped()[0].key) == "pistol" and lo.pack().is_empty(), "and your guns and pack: you wake with a pistol")
+	ok(int(p.st().medpens) == g.losses.KIT_PENS and int(p.st().grenades) == 0 and g.boosts.st().is_empty(), "belts are emptied, one health shot issued")
+	ok(is_equal_approx(float(g.S.credits), cr), "dying never takes credits")
+	ok(g.gear.rack().size() == 1, "your ship is fine, and so is what's aboard")
+	ok(g.home.guns().size() == home_guns and int(g.losses.safe().gold) == 2, "the base keeps everything")
+	ok(g.ground.active().get("id", "") == mid, "the contract stays open")
+	ok(str(g.losses.st().last.you) != "", "the loss is written down")
+	# it waits where you fell for a while
+	ok(lo.boxes_for(mid).size() == 1 and g.losses.hud_text().contains("20:00 left"), "your gear waits there, with a clock (%s)" % g.losses.hud_text())
+	ok(p.marks().is_empty(), "without its upgrades until you reach it")
+	g.losses.step(700.0)
 	g.ground.board()
 	room = g.scenes.mode_node
 	if room == null:
 		ok(false, "board the site again")
 		return
-	var boxes: Array = room.drops.filter(func(dd): return dd.kind == "box")
-	ok(boxes.size() == 1, "the body box is there when you come back")
-	if boxes.is_empty():
+	var there: Array = room.drops.filter(func(dd): return dd.kind == "box")
+	ok(there.size() == 1, "go back and it is there")
+	if there.is_empty():
 		return
-	var got: Array = lo.recover(boxes[0].box)
-	ok(str(p.look().torso) == "marine" and str(p.look().legs) == "marine" and str(p.look().helmet) == "marine", "put it all back on")
-	ok(lo.equipped().size() + lo.stowed().size() >= 2 and lo.pack_count("chip") == 3 and lo.boxes_for(mid).is_empty(), "weapons and loot come back and the box is gone")
-	room.leave()
+	ok(room.box_prompt(there[0]).contains("8:20"), "the prompt shows the time left")
+	g.losses.step(900.0)
+	ok(lo.boxes().size() == 1, "it doesn't vanish while you stand there")
+	lo.recover(there[0].box)
+	ok(str(p.look().torso) == "marine" and p.mk_of("torso", "marine") == 3 and lo.pack_count("chip") == 3 and lo.boxes().is_empty(), "put it all back on, upgrades and all")
+	# die again and leave it: gone
+	room.die()
+	ok(lo.boxes().size() == 1, "die again and it waits again")
+	g.losses.step(g.losses.BOX_TIME + 1.0)
+	ok(lo.boxes().is_empty() and not p.owns("torso", "marine"), "too late: gone for good")
 	g.ground.abandon()
+	g.gear.rack().clear()
+	g.home.guns().pop_back()
+	g.losses.safe().clear()
+
+func test_ship_loss():
+	var p = g.personal
+	var lo = g.loadout
+	_load_up()
+	# armour left at base, then a second set taken off aboard
+	p.grant("torso", "brace")
+	g.losses.arrived()
+	p.grant("legs", "brace")
+	ok(not g.losses.aboard("torso", "brace") and g.losses.aboard("legs", "brace") and not g.losses.aboard("torso", "marine"), "armour put away out there is aboard; what the base took in, or you wear, isn't")
+	g.gear.rack().append({"key": "shotgun", "r": 0})
+	lo.locker()["gold"] = 3
+	g.gear.st().fridge = {"ration": 2}
+	g.contraband.st().hidden["starsalt"] = 2
+	g.losses.safe()["gold"] = 5
+	p.st()["mk"] = {"torso:marine": 3, "torso:brace": 3}
+	var cr := float(g.S.credits)
+	g.pilot.die("rust")
+	ok(g.gear.rack().is_empty() and lo.locker().is_empty() and (g.gear.st().fridge as Dictionary).is_empty(), "a lost ship takes its weapon wall, locker and fridge")
+	ok(g.contraband.total() == 0, "and the contraband, hidden or not")
+	ok(not p.owns("legs", "brace") and p.owns("torso", "brace"), "the armour aboard is gone, the armour at base isn't")
+	ok(not p.owns("torso", "marine") and str(lo.equipped()[0].key) == "pistol", "and you went with it")
+	ok(not p.marks().has("torso:marine") and p.marks().has("torso:brace"), "lost armour loses its upgrades")
+	ok(int(g.losses.safe().gold) == 5, "the base safe is untouched")
+	ok(float(g.S.credits) >= cr - g.ownership.st().paid_total, "credits only pay the claim")
+	p.ungrant("torso", "brace")
+	p.st()["mk"] = {}
+	g.losses.safe().clear()
+	g.S.relaunch = 0.0
 
 func test_robots():
 	var room = board_site()
@@ -796,7 +858,14 @@ func test_inventory_screen():
 	var all := _all(box)
 	ok(all.filter(func(c): return c.has_meta("inv_gun")).size() == lo.equipped().size(), "a card for every ready gun (%d)" % lo.equipped().size())
 	ok(all.filter(func(c): return c.has_meta("inv_slot")).size() == 4, "helmet, core, legs and backpack slots")
-	ok(all.any(func(c): return c.get_script() == preload("res://src/ui/inv_doll.gd")), "your character stands in the middle")
+	var stage = inv.screen.stage
+	ok(stage.items.has("you") and all.any(func(c): return c.has_meta("inv_you")), "your character stands in the middle")
+	ok(["suit_helmet", "suit_torso", "suit_legs", "suit_pack", "gun0", "gun1"].all(func(k): return stage.items.has(k) and (stage.items[k].glow as Color).a > 0.0), "every piece and gun is a model with a glow (%s)" % str(stage.items.keys()))
+	var GunMods := preload("res://src/onfoot/gun_mods.gd")
+	ok(stage.items.gun0.glow != stage.items.gun1.glow or inv.screen.tier(GunMods.item_key(lo.equipped()[0])) == inv.screen.tier(GunMods.item_key(lo.equipped()[1])), "in the colour of its rarity")
+	var body: Dictionary = stage.person()
+	ok(body.size.z > 80 and body.tex != null and body.who != null and stage.person() == body, "you are laid into one body, once per outfit (%s)" % str(body.size))
+	ok(stage.volume("vx_gun_rifle").size.x > 20 and stage.volume("vx_no_such_thing").is_empty(), "any model has a volume, a missing one has none")
 	box.free()
 	var sc = inv.screen
 	# a spare big gun is a 4x1 tile, a helmet 2x1

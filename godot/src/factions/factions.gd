@@ -216,10 +216,8 @@ func npc_target(wi: int, k: int, from: Vector2) -> Dictionary:
 	for r in g.S.worlds[wi].rocks:
 		if r.has("layers"):
 			continue
-		if g.claims.sector_at(wi, r.p) != k:
-			continue
 		var d: float = from.distance_squared_to(r.p)
-		if d < bd:
+		if d < bd and g.claims.sector_at(wi, r.p) == k:      # the dear test last
 			bd = d
 			best = r
 	return best

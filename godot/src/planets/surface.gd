@@ -109,6 +109,7 @@ var traffic: Array = []           # v0.94 city spaceport: ships landing, parked,
 var vehicles: Array = []          # v0.94 fuel trucks and cargo crawlers on the taxiways
 var depth = null                  # cast shadows and what moves: city streets (city_depth.gd), every other site (wild_depth.gd)
 var flora = null                  # what grows here (flora.gd)
+var duel_zoom := 1.0
 var giant = null                  # a giant beast's hunt (giants/giant_hunt.gd)
 var survey = null                 # a field survey's marks (survey.gd)
 var water = null                  # rivers, streams and puddles: what they mirror, who wades in them (art/liquid.gd)
@@ -145,6 +146,10 @@ func setup(game, o := {}):
 		gsite = FieldJobs.ground_for(self)      # a settlement or a gorge road, for this contract alone
 		site = site.duplicate()
 		site.name = str(contract.site)          # what the people who live there call it
+	if duel.fits(contract):                    # a boss with ground of their own (lair_gen.gd)
+		gsite = site.duplicate()
+		gsite.kind = "lair"
+		gsite.lair = str(contract.named)
 	map = Gen.generate(gsite)
 	map.seed = int(site.seed)
 	nofire = str(site.get("law", "")) == "nofire"
@@ -159,6 +164,8 @@ func setup(game, o := {}):
 		mission_look(look)
 		if NightOps.is_night(self):
 			NightOps.look(self, look)       # a night job: moonlight (missions play item 7)
+	if map.has("lair"):
+		Gen.lair_gen().look(look)
 	sky = ColorRect.new()
 	sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sm := ShaderMaterial.new()
@@ -217,6 +224,7 @@ func setup(game, o := {}):
 			vox.set_tint(Gen.sector_slot(sc), ShopItems.SECTORS[sc].livery)
 	if str(map.get("district", "")) == "show" or bool(map.get("whole", false)):
 		vox.material.set_shader_parameter("livery_from", int(PAINT_SLOTS[0]))
+	vox.material.set_shader_parameter("room_lights", map.has("lair"))      # its lamps shine from where they stand
 	generate()
 	if bool(map.get("whole", false)):
 		_file_props()
@@ -229,6 +237,7 @@ func setup(game, o := {}):
 	if str(contract.get("type", "")) == "survey":
 		survey = Survey.new(self)
 	vox.view_tan = tan(deg_to_rad(VIEW_DEG))
+	duel.setup()
 	if store != null:
 		store.setup()
 	if depth != null:
@@ -292,10 +301,8 @@ func setup(game, o := {}):
 	calm = "--surface-calm" in args
 	cam = player.p
 	started = true
-	# your gear, if you went down here on this contract
-	if g.get("loadout") != null and str(mission.get("id", "")) != "":
-		for b in g.loadout.boxes_for(str(mission.id)):
-			drops.append({"p": Vector2(float(b.p[0]), float(b.p[1])), "items": b.items, "kind": "box", "box": b, "name": "Body box"})
+	# your gear, if you died here
+	restore_boxes()
 	# v0.181 down through the clouds: fly the final approach onto your pad here
 	var ld = g.get("landing")
 	if ld != null and bool(ld.get("fly_in")):
@@ -675,6 +682,10 @@ const MISSION_LOOKS := {
 	"den_ice": {"sun_dir": Vector3(-0.62, 0.42, 0.62), "sun_col": Color(0.84, 0.90, 1.0), "sun_power": 0.74, "amb_col": Color(0.17, 0.20, 0.27),
 		"fill_col": Color(0.27, 0.33, 0.42), "rim_col": Color(0.6, 0.8, 1.0), "zenith": Color(0.05, 0.08, 0.2), "haze": Color(0.42, 0.5, 0.68),
 		"ranges": Color(0.2, 0.27, 0.4), "fog": Color(0.45, 0.55, 0.72, 0.5), "lamp": Color(1.0, 0.68, 0.34), "lamp_k": 1.1, "lamp_r": 160.0},
+	# ... and a Storm ray's: under the thunderhead, slate light with a yellow band low in the west
+	"den_storm": {"sun_dir": Vector3(-0.60, 0.36, 0.70), "sun_col": Color(0.80, 0.84, 0.95), "sun_power": 0.62, "amb_col": Color(0.15, 0.16, 0.22),
+		"fill_col": Color(0.25, 0.28, 0.36), "rim_col": Color(0.86, 0.80, 0.62), "zenith": Color(0.06, 0.07, 0.12), "haze": Color(0.38, 0.38, 0.42),
+		"ranges": Color(0.17, 0.17, 0.22), "fog": Color(0.30, 0.31, 0.37, 0.55), "lamp": Color(1.0, 0.68, 0.34), "lamp_k": 1.1, "lamp_r": 160.0},
 	"camp": {"sun_dir": Vector3(-0.86, 0.12, 0.5), "sun_col": Color(1.0, 0.56, 0.32), "sun_power": 0.55, "amb_col": Color(0.12, 0.1, 0.16),
 		"fill_col": Color(0.25, 0.2, 0.28), "rim_col": Color(1.0, 0.5, 0.25), "zenith": Color(0.16, 0.12, 0.3), "haze": Color(0.95, 0.52, 0.3),
 		"ranges": Color(0.3, 0.2, 0.25), "fog": Color(0.9, 0.5, 0.3, 0.4), "lamp": Color(1.0, 0.55, 0.2), "lamp_k": 1.0, "lamp_r": 170.0},
@@ -693,6 +704,8 @@ func mission_look(lk: Dictionary):
 	var kind := str(map.get("kind", ""))
 	if kind == "den" and str(map.get("beast", "")) == "kraken":
 		kind = "den_ice"
+	elif kind == "den" and str(map.get("beast", "")) == "ray":
+		kind = "den_storm"
 	var ml: Dictionary = MISSION_LOOKS.get(kind, {})
 	if ml.is_empty():
 		return
@@ -732,7 +745,7 @@ func _base_look() -> Dictionary:
 
 ## v0.84 surface weather: the storm veil over the world (weather.gd).
 func _weather_setup():
-	wx = Weather.state(site, float(g.S.get("play_time", 0.0)))
+	wx = Weather.state(site, float(g.S.get("play_time", 0.0))) if giant == null or giant.rain() < 0.0 else {"kind": "thunder", "phase": "storm", "strength": 0.0, "left": 0.0}
 	veil = ColorRect.new()
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sm := ShaderMaterial.new()
@@ -762,6 +775,8 @@ func _weather_step():
 	if _dev_storm >= 0.0 and str(wx.kind) != "":
 		wx.strength = _dev_storm
 		wx.phase = "storm" if _dev_storm > 0.0 else "calm"
+	if giant != null and giant.rain() >= 0.0:
+		wx = {"kind": "thunder", "phase": "storm", "strength": giant.rain(), "left": 0.0}
 	if map.has("areas"):
 		wx.strength = float(wx.strength) * CITY_STORM      # the walls and towers of a capital break the storm
 	if veil == null:
@@ -1290,6 +1305,24 @@ func ground_lift(p: Vector2) -> float:
 func site_lift(p: Vector2) -> float:
 	return Gen.lift_at(map, p)
 
+## A boss's ground gets darker as they do away with the light.
+var dusk_k := 1.0
+func _dusk(dt: float):
+	var k: float = duel.b.dusk() if duel.b != null and (duel.box as Rect2).grow(T * 4.0).has_point(player.p) else 1.0
+	if absf(k - dusk_k) < 0.002:
+		return
+	dusk_k = move_toward(dusk_k, k, dt * 0.35)
+	terrain.modulate = Color(dusk_k, dusk_k, lerpf(dusk_k, 1.0, 0.12))
+	vox.material.set_shader_parameter("sun_power", float(look.sun_power) * dusk_k)
+	vox.material.set_shader_parameter("amb_col", (look.amb_col as Color) * dusk_k)
+	vox.material.set_shader_parameter("fill_col", (look.fill_col as Color) * dusk_k)
+
+## The ground a boss of duel.gd fights on: its tiles, the way in that shuts
+## and how high it lies.
+func duel_ground() -> Dictionary:
+	var r: Rect2i = map.arena
+	return {"r": r, "holes": map.holes, "up": Gen.lift_at(map, (Vector2(r.position) + Vector2(r.size) * 0.5) * T)}
+
 func giant_job() -> bool:
 	return contract.get("hunt") is Dictionary and str(contract.hunt.get("mode", "")) == "giant"
 
@@ -1381,14 +1414,17 @@ func _city_los(a: Vector2, d: Vector2, n: int, top: float) -> bool:
 func _process(dt: float):
 	if g == null or not started:
 		return
-	dt = feel.slow(dt)
+	dt = duel.slow(feel.slow(dt))
+	if giant != null:
+		dt = giant.slow(dt)
 	t += dt
 	hurt_flash = maxf(0.0, hurt_flash - dt * 3.0)
 	var busy: bool = g.get("scenes") != null and g.scenes.busy()
 	if pfly != null:
 		pfly.step(dt)             # aboard and flying in or out: the site holds still
 	busy = busy or (g.get("entrances") != null and g.entrances.on())      # looking out over a new city
-	if pfly == null and not dead and not leaving and not busy and modal == null:
+	busy = busy or giant != null and giant.down > 0.0
+	if pfly == null and not dead and not leaving and not busy and modal == null and not duel.holds():
 		if not ride.is_empty():
 			_ride_step(dt)
 		elif driving():
@@ -1421,6 +1457,10 @@ func _process(dt: float):
 	robots.step(dt)
 	wreckers.step(dt)
 	company.step(dt)
+	if pfly == null:
+		duel.step(dt)
+	if map.has("lair"):
+		_dusk(dt)
 	tricks.step(dt)
 	gfx.step(dt)
 	Dropships.step(self, dt)
@@ -1432,7 +1472,8 @@ func _process(dt: float):
 	check_objective()
 	SiteOffer.step(self, dt)
 	SiteRun.step(self, dt)
-	SiteTwist.step(self, dt)      # the bonus objective's record (missions play item 1)
+	if not duel.shut_in():
+		SiteTwist.step(self, dt)      # the bonus objective's record (missions play item 1)
 	update_near()
 	stand_card_update()
 	term_update()
@@ -1455,8 +1496,10 @@ func _process(dt: float):
 		focus = ent.city_focus(self, focus)
 	if giant != null and pfly == null:
 		focus = giant.focus(focus)
+	focus = duel.frame(focus)
 	cam = cam.lerp(focus, minf(1.0, dt * cam_rate)) if dt > 0.0 else focus
-	world.scale = Vector2(zoom, zoom * sy) * (pfly.zoom_k() if pfly != null else 1.0) * (ent.city_zoom(self) if ent != null else 1.0) * (giant.zoom() if giant != null else 1.0)
+	duel_zoom = move_toward(duel_zoom, duel.wide(), dt * 0.4) if dt > 0.0 else duel.wide()
+	world.scale = Vector2(zoom, zoom * sy) * (pfly.zoom_k() if pfly != null else 1.0) * (ent.city_zoom(self) if ent != null else 1.0) * (giant.zoom() if giant != null else 1.0) * duel_zoom
 	var half := vs / world.scale * 0.5
 	ridge_y = -(Gen.BASE_H + Gen.MAX_LV * Gen.LEVEL_H) * Gen.VOX * vt
 	var x0 := float(Gen.EDGE) * T + half.x
@@ -1537,6 +1580,9 @@ func fire() -> bool:
 		return false
 	return super.fire()
 
+func quick_rolls() -> bool:
+	return giant != null and giant.quick()
+
 func wild_shot(b: Dictionary, q: Vector2):
 	if giant != null:
 		giant.shot(b, q)
@@ -1564,10 +1610,10 @@ func target_of(e: Dictionary) -> Dictionary:
 		return _beast_first(e, street.target(e, _target_of(e)))
 	return super(e)
 
-func wild_melee() -> bool:
-	if giant != null and giant.swing(float(MELEE.r), float(MELEE.arc), float(MELEE.dmg) * g.personal.dmg_mult()):
+func wild_melee(r := float(MELEE.r), arc := float(MELEE.arc), dmg := float(MELEE.dmg) * float(g.personal.dmg_mult())) -> bool:
+	if giant != null and giant.swing(r, arc, dmg):
 		return true
-	return super()
+	return super(r, arc, dmg)
 
 func wild_blast(p: Vector2, r: float, dmg: float):
 	if giant != null:
@@ -1921,7 +1967,7 @@ func update_near():
 	for d in drops:
 		if p.distance_to(d.p) < 32.0 and not (d.items as Array).is_empty() and (cut >= 34.0 or p.distance_to(d.p) < cut):
 			near = {"kind": "drop", "d": d, "at": d.p}
-			prompt = g.controls.prompt("interact") + (" Open your body box" if d.kind == "box" else " Skin %s" % str(d.who) if d.has("an") else " Search them" if d.get("cuffed", false) else " Search the body")
+			prompt = g.controls.prompt("interact") + (box_prompt(d) if d.kind == "box" else " Skin %s" % str(d.who) if d.has("an") else " Search them" if d.get("cuffed", false) else " Search the body")
 			return
 	var fl: Dictionary = g.dropped.in_reach() if g.get("dropped") != null else {}
 	if not fl.is_empty():
@@ -2021,6 +2067,10 @@ func use_ship():
 	if not Dropships.take_off(self):
 		return            # they're on you: the engines spool while you hold the ramp
 	leave()
+
+## You can land here with or without a contract, so gear waits for the place.
+func body_key() -> String:
+	return "site:" + str(site.key)
 
 func site_key_now() -> String:
 	return str(opts.get("site_key", site.get("key", "")))
@@ -2190,6 +2240,7 @@ func leave():
 func draw_room(v):
 	var vt: float = v.view_tan
 	NightOps.lights(self, v)          # flares and the suit light first, so they get light slots
+	duel.draw(v)
 	Dropships.draw(self, v)
 	SiteTwist.draw(self, v)
 	SiteRun.draw(self, v)
@@ -2308,6 +2359,8 @@ func draw_room(v):
 			lift += car.lift(player.p) - car.z
 			ord = car.your_order(player.p)
 		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, ord, pose, {}, feel.your_kick())
+	if not driving() and pfly == null:
+		pair.draw(v)
 	feel.draw(v)
 	acts.draw(v)
 	acts.draw_shots(v, GUN_H)
@@ -2415,7 +2468,7 @@ func draw_shade():
 		_shadow(ship_pad.c, ship_len * 0.42, 0.9)
 	for e in enemies:
 		if not e.dead and visible_at(e.p, 20.0):
-			_shadow(e.p, 11.0)
+			_shadow(e.p, 11.0 if not duel.owns(e) else (0.0 if duel.away() else duel.b.WIDE * 1.7))
 	for n in npcs:
 		if visible_at(n.p, 20.0):
 			_shadow(n.p, 11.0)
@@ -2447,7 +2500,7 @@ func draw_fx():
 		var pl := Vector2(0, -(GUN_H + ground_lift(player.p)) * vt)
 		fx_node.draw_line(player.p + pl + aim * 14.0, player.p + pl + aim * 140.0, Color(1.0, 0.3, 0.2, 0.35), 1.0)
 	for e in enemies:
-		if not e.dead and (e.boss or float(e.hp) < float(e.max_hp)) and visible_at(e.p, 20.0):
+		if not e.dead and not e.has("duel") and (e.boss or float(e.hp) < float(e.max_hp)) and visible_at(e.p, 20.0):
 			var top: Vector2 = e.p + Vector2(-10, -(40.0 + ground_lift(e.p)) * vt - 6.0)
 			fx_node.draw_rect(Rect2(top, Vector2(20, 2.5)), Color(0, 0, 0, 0.6))
 			fx_node.draw_rect(Rect2(top, Vector2(20.0 * float(e.hp) / float(e.max_hp), 2.5)), Color(1.0, 0.3, 0.2))
@@ -2536,6 +2589,8 @@ func feed_suit():
 
 func die():
 	if giant != null and not dead:
+		if giant.fall():
+			return
 		giant.lost()
 	super()
 

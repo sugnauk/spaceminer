@@ -95,7 +95,7 @@ func step(_dt: float):
 
 ## What it means, for the card: [[text, good]].
 func terms(f: String, shift := {}) -> Array:
-	var out: Array = [["Hostile for good: %s ports refuse you and their ships attack on sight" % short(f), false]]
+	var out: Array = [["Hostile until you pay for a truce: %s ports refuse you and their ships attack on sight" % short(f), false]]
 	for a in friends(f, shift):
 		out.append([str(a[2]), bool(a[1])])
 	if f == "concord":
@@ -125,6 +125,18 @@ func truce() -> bool:
 	g.story.reopen(CHAIN, "war_" + f)
 	g.news.report("you", "The war is off. A freelancer pays the %s %s CR and walks away from it" % [short(f), g.fmt(TRUCE_CR)], [g.db.system_of(int(g.S.current))], {"mine": true})
 	return true
+
+## Over for good, with nothing to pay: how some final chapters end (an option
+## with `peace`). Your friends hold nothing against you for it.
+func peace():
+	var f := foe()
+	if f == "":
+		return
+	var s := st()
+	s.foe = ""
+	s.ended = int(s.ended) + 1
+	g.factions.change(f, TRUCE_AT - g.factions.standing(f), "the war is over")
+	g.story.reopen(CHAIN, "war_" + f)
 
 ## The Contracts app: the war you are in, with the way out of it.
 func entries(app) -> Array:

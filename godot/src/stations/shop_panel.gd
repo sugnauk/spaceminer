@@ -281,7 +281,7 @@ func price_tags(vs: Vector2):
 			continue
 		if (d.p as Vector2).distance_to(room.player.p) > reach or (room.near is Dictionary and is_same(room.near, d)):
 			continue
-		var sp: Vector2 = room.to_screen(d.p, room.floor_z(d.p) + float(d.h) * room.V + 30.0)
+		var sp: Vector2 = room.to_screen(d.p, room.display_z(d) + float(d.h) * room.V + 30.0)
 		if not Rect2(Vector2.ZERO, vs).has_point(sp):
 			continue
 		var l: Label = tag_label(shown_n)

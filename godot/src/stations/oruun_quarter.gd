@@ -62,6 +62,20 @@ const TALK := {
 	"chorus": {"name": "Chorus projector", "verb": "Look", "model": "vx_or_chorus", "lines": [
 		"Five of these singing together make a shield out of standing waves. It covers everyone nearby, not only the one who carries it. The Oruun share it with friends and never with armies."]},
 	# after the sixth ship (tools/content_act3.py), by how it ended
+	"marune_trade": {"name": "Marune", "verb": "Listen", "lines": [
+		"I slept. Nine hours! Nobody asked me the way to anywhere.",
+		"The Swarm has its lamp. It'll see everything now. I try not to lie awake over that. I'm out of practice at lying awake.",
+		"You said forty, and it was forty. I counted us out of the door myself, twice."]},
+	"marune_all": {"name": "Marune", "verb": "Listen", "lines": [
+		"I can see it from my window. I had them turn my chair round.",
+		"All those years they had us sing the way. And it was only ever a lamp somebody had locked in a cupboard.",
+		"The admiral wrote to me. A long letter, on paper. I'm still deciding what to say back."]},
+	"ilu_trade": {"name": "Ilu", "verb": "Listen", "lines": [
+		"She talks in her sleep. Headings, mostly.",
+		"My brother flies patrol out by Keth. They see the Swarm coming less often now, and the Swarm sees him first. So. I'm glad she's home. Both things."]},
+	"ilu_all": {"name": "Ilu", "verb": "Listen", "lines": [
+		"She waves at it. Every night, before bed. I've started doing it too.",
+		"A Vharr ship came past the station yesterday and flashed its lights. We all just stood there. Then somebody flashed back."]},
 	"marune_home": {"name": "Marune", "verb": "Listen", "lines": [
 		"They gave me a room with a door. I open it and close it. You would be surprised how long that stays interesting.",
 		"She is on the ring dock, all lit up. The children are allowed to touch her. She is humming at them. We none of us taught her that.",
@@ -263,12 +277,15 @@ func _court():
 		prop("vx_or_reeds_v2", x, 21.9, Vector2(38, 18))
 	floor_signs.append([str(PLACES.chime.name).to_upper(), at(28.0, 24.5)])
 
-## The singers of the sixth ship, once you have brought them out: Marune and
+## The singers of the sixth ship, once they are out, by whichever war: Marune and
 ## her granddaughter by the court, and more of them round it.
 func _homecoming():
 	if room.g == null or room.g.get("story") == null:
 		return
-	var how := "home" if room.g.story.flag("song_home") else ("lure" if room.g.story.flag("song_lure") else "")
+	var how := ""
+	for f in [["song_lure", "lure"], ["song_home", "home"], ["light_trade", "trade"], ["light_all", "all"]]:
+		if room.g.story.flag(str(f[0])):
+			how = str(f[1])
 	if how == "":
 		return
 	keeper(HOME, "singer", "elder", 26.7, 25.7, PI * 0.5, [22.0, 24.6, 12.0, 4.0], false, "marune")

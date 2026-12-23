@@ -39,10 +39,16 @@ extends RefCounted
 const MOVESETS := {"tinman": "res://src/onfoot/duels/tinman.gd", "ivy": "res://src/onfoot/duels/ivy.gd",
 	"dax": "res://src/onfoot/duels/dax.gd", "keeper": "res://src/onfoot/duels/keeper.gd",
 	"vale": "res://src/onfoot/duels/vale.gd", "greenwing": "res://src/onfoot/duels/greenwing.gd",
-	"marshal": "res://src/onfoot/duels/marshal.gd", "king": "res://src/onfoot/duels/king.gd"}
-## Rooms these bosses need, in tiles (site_layout.gd).
+	"marshal": "res://src/onfoot/duels/marshal.gd", "king": "res://src/onfoot/duels/king.gd",
+	"malo": "res://src/onfoot/duels/malo.gd", "vesna": "res://src/onfoot/duels/vesna.gd",
+	"thorn": "res://src/onfoot/duels/thorn.gd", "warden": "res://src/onfoot/duels/warden.gd",
+	"holt": "res://src/onfoot/duels/holt.gd"}
+## Rooms these bosses need, in tiles (site_layout.gd; on a planet lair_gen.gd,
+## in the war base warbase_raid.gd). Holt has hers already: she is no
+## contract, vault_raid.gd puts her on (stage()).
 const ARENAS := {"tinman": Vector2i(20, 13), "ivy": Vector2i(20, 13), "dax": Vector2i(22, 13), "keeper": Vector2i(20, 14),
-	"vale": Vector2i(20, 13), "greenwing": Vector2i(21, 14), "marshal": Vector2i(22, 14), "king": Vector2i(22, 15)}
+	"vale": Vector2i(20, 13), "greenwing": Vector2i(21, 14), "marshal": Vector2i(22, 14), "king": Vector2i(22, 15),
+	"malo": Vector2i(21, 14), "vesna": Vector2i(22, 14), "thorn": Vector2i(21, 14), "warden": Vector2i(22, 14)}
 
 const CUTS := [0.66, 0.33]       # share of health where a new phase starts
 const PLATE := 0.12              # of a shot gets through between openings
@@ -63,6 +69,7 @@ const FELL_T := 1.9
 const REST := [1.0, 0.8, 0.65]   # s of walking between orders, a phase
 const NEAR := 38.0               # a lunge stops this short of you
 const GOLD := Color("#ffd27a")
+const NAP_T := 4.0               # s it takes one you found asleep to be a danger
 const PROVOKE := 12               # hits on his plate and he won't wait for his guards
 const FONT := preload("res://assets/fonts/Rajdhani-Bold.ttf")
 
@@ -78,6 +85,8 @@ var tries := TRIES
 var box := Rect2()               # the arena, world units
 var door := Vector2.ZERO         # where you start again
 var gates: Array = []            # {p, r: Rect2, a}
+var ways: Array = []             # tiles to keep clear: the ways in
+var up := 0.0                    # how high its floor is, on a planet
 var at := Vector2.ZERO           # the boss, whatever else tries to move it
 var yaw := 0.0
 var seq: Array = []
@@ -141,13 +150,29 @@ func setup():
 			e = x
 	if e.is_empty():
 		return
-	key = str(e.named)
+	# a planet or a war base says where its arena is: {r, holes: the tiles that
+	# shut, up}. A derelict's is its goal room.
+	var own: Dictionary = s.duel_ground() if s.has_method("duel_ground") else {}
+	var r: Rect2i = own.get("r", s.rooms[s.goal_room])
+	ways = own.holes if own.has("holes") else s.plan.doors
+	up = float(own.get("up", 0.0))
+	stage(str(e.named), e, Rect2(Vector2(r.position) * s.T, Vector2(r.size) * s.T))
+	_make_safe(r)
+	for q in own.holes if own.has("holes") else s.SitePower._seal_tiles(s, s.goal_room):
+		var side: bool = q.x < r.position.x or q.x >= r.end.x
+		var sq := Rect2(Vector2(q) * s.T, Vector2(s.T, s.T))
+		gates.append({"p": sq.get_center(), "r": sq, "a": PI * 0.5 if side else 0.0})
+
+## Puts a fight on: which one, who it is (one of scene.enemies), and where.
+## Whoever calls it says what shuts you in (gates).
+func stage(k: String, who: Dictionary, room: Rect2):
+	g = s.g
+	key = k
+	e = who
 	rng.seed = int(s.mission.get("seed", 7)) ^ 0xd0e1
 	b = load(MOVESETS[key]).new(self)
-	var r: Rect2i = s.rooms[s.goal_room]
-	box = Rect2(Vector2(r.position) * s.T, Vector2(r.size) * s.T)
+	box = room
 	at = b.setup()
-	_make_safe(r)
 	e.p = at
 	e.duel = true
 	e.r = b.WIDE
@@ -155,10 +180,6 @@ func setup():
 	e.hp = e.max_hp
 	e.state = "fight"
 	ph = "wait"
-	for q in s.SitePower._seal_tiles(s, s.goal_room):
-		var side: bool = q.x < r.position.x or q.x >= r.end.x
-		var sq := Rect2(Vector2(q) * s.T, Vector2(s.T, s.T))
-		gates.append({"p": sq.get_center(), "r": sq, "a": PI * 0.5 if side else 0.0})
 
 ## A dead station's holes and sentry guns stay out of the arena, and so do a
 ## facility's cameras and alarm panels.
@@ -206,8 +227,10 @@ func step(dt: float):
 			if pt >= (INTRO if falls == 0 else AGAIN):
 				begin("fight")
 				rest = 0.5
-				if e.get("asleep", false):
+				if e.get("asleep", false):       # a run's quiet job: the first seconds are yours (site_run.gd)
 					e.erase("asleep")
+					s.mission.run_awake = true
+					open_up(b.NAP, NAP_T)
 		"turn":
 			if pt >= TURN_T:
 				begin("fight")
@@ -259,7 +282,8 @@ func _shut():
 	g.audio.play("hangar_door", Vector2.ZERO, -4.0)
 
 func _ways():
-	s.build_nav()
+	if s.astar != null:              # nobody plans a way across open ground
+		s.build_nav()
 	if s.bot != null:
 		s.bot.new_ways()
 
@@ -617,16 +641,29 @@ func due(p: Vector2) -> float:
 func draw(v):
 	if b == null:
 		return
-	b.draw(v)
+	v.up = up
+	if e.get("asleep", false) and ph == "wait":
+		s.SiteRun.draw_asleep(s, v, e, 0.0, Color(0, 0, 0, 1))
+	else:
+		b.draw(v)
 	var k := shut()
 	if k > 0.0:
 		for q in gates:
-			v.put(b.gate, q.p, q.a, 1.0, Color(0, 0, 0, 1), (1.0 - k) * 60.0, (q.p as Vector2).y + 2.0)
+			if up == 0.0:
+				v.put(b.gate, q.p, q.a, 1.0, Color(0, 0, 0, 1), (1.0 - k) * 60.0, (q.p as Vector2).y + 2.0)
+			else:                      # out in the open there is nothing to drop from: up out of the ground
+				v.put_limb(b.gate, Vector3(q.p.x, q.p.y, (k - 1.0) * 48.0), Basis(Vector3(0, 0, 1), q.a), Vector3.ZERO, 1.0, 0.0, (q.p as Vector2).y + 2.0, 0.0)
+	v.up = 0.0
 
 ## Marks on the floor under what is coming, and round what to shoot.
 func draw_fx(ci: CanvasItem, tan_v: float):
 	if b == null:
 		return
+	ci.draw_set_transform(Vector2(0, -up * tan_v))
+	_fx(ci, tan_v)
+	ci.draw_set_transform(Vector2.ZERO)
+
+func _fx(ci: CanvasItem, tan_v: float):
 	if ph == "fight" and mv != "":
 		for h in b.MOVES[mv].get("hits", []):
 			if h.get("hide", false) or mt > float(h.to):
@@ -711,7 +748,7 @@ static func _word(ci: CanvasItem, f: Font, vs: Vector2, y: float, text: String, 
 func frame(focus: Vector2) -> Vector2:
 	if b == null or ph in ["off", "wait", "won"]:
 		return focus
-	var c := at - Vector2(0, 40.0)
+	var c := at - Vector2(0, 40.0 + up * float(s.vox.view_tan))
 	if ph == "intro" and falls == 0 or ph == "turn":
 		return focus.lerp(c, 0.85 if pt < (INTRO if ph == "intro" else TURN_T) - 0.5 else 0.3)
 	return focus.lerp(c, 0.3)

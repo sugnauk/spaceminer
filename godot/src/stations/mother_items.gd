@@ -32,7 +32,7 @@ func stock(zone: String) -> Array:
 	if zone == "guns":
 		var mags: Array = out.filter(func(i): return str(i.kind) == "mag")
 		out = GUNS[fleet].map(func(k): return {"kind": "gun", "key": k})
-		return out + mags
+		return graded(out) + mags
 	if zone == "pharmacy" and not open.has("rations"):
 		out.append({"kind": "grenade", "key": "grenade"})     # no field supplies shop on this deck
 	if zone == "armour":

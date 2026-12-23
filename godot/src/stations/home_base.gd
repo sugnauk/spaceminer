@@ -237,6 +237,7 @@ func setup(game, o := {}):
 	apply_theme()
 	build()
 	relight(th)
+	g.losses.arrived()                 # the armour aboard goes to the armoury
 	if hub and bool(o.get("arrive", false)) and g.home.site < 0:
 		g.cbay.auto_unload()           # v0.190 the bay's auto rules: the drones start at once
 	for r in rooms:                  # the trenches, seen through the floor
@@ -760,6 +761,7 @@ func step_cut(dt: float):
 		return
 	var bp := gallery_p(b)
 	if cut.model != str(b.model) or cut.p != bp or cut.deck.position != ship.o:
+		cut.skin = g.vworld.fit.parts._skin if int(b.hull) == int(g.S.hull_id) and g.get("vworld") != null else null
 		cut.set_hull(str(b.model), bp, float(b.get("ang", 0.0)), float(b.scale), 4.0, Voxel.engines(tint(int(b.slot)), Voxel.ENGINES_IDLE), ship, float(bp.y))
 	cut.step(dt, arrive < 0.0 and launch < 0.0 and lift_k() <= 0.0 and (in_ship() or cut.near(player.p)))
 
@@ -2150,7 +2152,8 @@ func draw_room(v):
 			if lk > 0.0 and int(b.hull) == int(g.S.hull_id) and up > IRIS_Z:
 				ord = 1.0e6 + 1.0        # out through the roof
 			var wings := 1.0 - smoothstep(0.02, 0.3, lk) if int(b.hull) == int(g.S.hull_id) else 1.0      # folded in the bay, out as it lifts
-			Parts.put_hull(v, str(b.model), bp, float(b.get("ang", 0.0)), sc, v.engines(tint(int(b.slot)), eng), 4.0 + up, ord, Parts.state(wings))
+			var mine: bool = int(b.hull) == int(g.S.hull_id) and g.get("vworld") != null
+			Parts.put_hull(v, str(b.model), bp, float(b.get("ang", 0.0)), sc, v.engines(tint(int(b.slot)), eng), 4.0 + up, ord, g.vworld.fit.parts.parked(wings) if mine else Parts.state(wings))
 			if hub and ship != null and (launch >= 0.0 or arrive >= 0.0) and int(b.hull) == int(g.S.hull_id):
 				draw_lift(v, b, bp, sc, up, ord)
 			else:

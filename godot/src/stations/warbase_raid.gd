@@ -60,6 +60,11 @@ const STANDS := {"core_base": [Vector2(92, 66), true], "engine": [Vector2(64, 40
 const GLOW := {"vharr": Color(1.0, 0.18, 0.28), "concord": Color(0.3, 0.9, 1.0), "rust": Color(1.0, 0.5, 0.15)}
 const LAMP := {"vharr": [Color(1.0, 0.36, 0.42), Color(0.62, 0.42, 1.0)], "concord": [Color(1.0, 0.86, 0.66), Color(0.6, 0.86, 1.0)], "rust": [Color(1.0, 0.68, 0.34), Color(1.0, 0.5, 0.26)]}
 
+const DEN := "The cradle"        # the room of a boss of onfoot/duel.gd
+const DEN_POST := 3
+const DEN_WAY := 3               # tiles of passage to it
+
+var den_holes: Array = []
 var side := "vharr"
 var bs: Dictionary = {}
 var gr                           # the deck, cropped (deck_grid.gd)
@@ -104,11 +109,15 @@ func generate():
 	side = str(mission.get("warbase", "vharr"))
 	bs = piece()
 	raised = true
+	var den := Duel.arena(mission)       # a boss who needs a floor of their own (onfoot/duel.gd)
+	if den != Vector2i.ZERO:
+		bs = bs.duplicate(true)
+		bs.posts.insert(DEN_POST, [DEN, 0])
 	var whole = whole_plan()
 	var src = whole.floors[0].grid
 	prepare(src)
 	mw = int(bs.x1) - int(bs.x0) + PAD * 2
-	mh = int(bs.y1) - int(bs.y0) + PAD * 2
+	mh = int(bs.y1) - int(bs.y0) + PAD * 2 + (den.y + DEN_WAY if den != Vector2i.ZERO else 0)
 	off = Vector2(PAD - int(bs.x0), PAD - int(bs.y0))
 	gr = Grid.new(mw, mh)
 	for y in range(src.h):
@@ -124,6 +133,8 @@ func generate():
 			gr.tile[i] = src.tile[j]
 			gr.room[i] = src.room[j]
 			tiles[q] = 1
+	if den != Vector2i.ZERO:
+		_den(den)
 	vox.set_tint(RUST_SLOT, Color(str(bs.hall)))
 	plan = {"theme": str(bs.theme), "w": mw, "h": mh, "rooms": [], "dist": [], "doors": [], "tiles": tiles}
 	# a room for each place: the box round its tiles
@@ -144,6 +155,28 @@ func generate():
 	from = at_deck(bs.from)
 	player.p = exit_p + Vector2(0, -T * 0.8)
 	build()
+
+## A flat room for the boss behind the place they are posted at, and a short
+## way to it.
+func _den(size: Vector2i):
+	var low := Vector2i(0, -1)          # the southmost tile of their post, the middle one of its row
+	for y in range(mh):
+		var row := range(mw).filter(func(x): return gr.place(x, y) == str(mission.post))
+		if not row.is_empty():
+			low = Vector2i(row[row.size() / 2], y)
+	var md_: String = gr.model(low.x, low.y)
+	var z: float = gr.zb[low.y * mw + low.x]
+	var top := low.y + 1 + DEN_WAY
+	gr.rect(low.x - 1, low.y + 1, low.x + 2, top, z, md_, str(mission.post))
+	gr.rect(low.x - size.x / 2, top, low.x - size.x / 2 + size.x, top + size.y, z, md_, DEN)
+	for y in range(low.y + 1, top + size.y):
+		for x in range(mw):
+			if gr.at(x, y) != Grid.VOID:
+				tiles[Vector2i(x, y)] = 1
+	den_holes = range(-1, 2).map(func(k): return Vector2i(low.x + k, top - 1))
+
+func duel_ground() -> Dictionary:
+	return {"r": rooms[goal_room], "holes": den_holes}
 
 func sk(nm: String) -> String:
 	return nm + "_" + str(bs.kit) if vox.has_sprite(nm + "_" + str(bs.kit)) else nm
@@ -304,7 +337,7 @@ func _goals():
 func _named():
 	var i := 0
 	for k in range(bs.posts.size()):
-		if str(bs.posts[k][0]) == str(mission.get("post", "")):
+		if str(bs.posts[k][0]) == (str(mission.get("post", "")) if den_holes.is_empty() else DEN):
 			i = k
 	var p := _in_place(i)
 	for tries in range(60):
@@ -325,6 +358,8 @@ func _named():
 ## Rounds of two or three, thicker round the harbour. Nobody is by the way in.
 func _guards():
 	for i in range(rooms.size()):
+		if str(bs.posts[i][0]) == DEN:
+			continue                      # nobody else is let in there
 		var n := int(bs.posts[i][1]) + (int(td().extra) if i > 0 else 0)
 		if g.wjobs.quiet("base:" + side):
 			n = maxi(1, n - 1)
@@ -410,12 +445,12 @@ func _straight(a: Vector2, b: Vector2) -> bool:
 ## Someone who has been fighting you long enough calls it in.
 func _step_alarm(dt: float):
 	if not alarm:
-		var hot := enemies.any(func(e): return not e.dead and str(e.state) == "fight" and float(e.get("stagger", 0.0)) <= 0.0)
+		var hot := enemies.any(func(e): return not e.dead and not e.has("duel") and str(e.state) == "fight" and float(e.get("stagger", 0.0)) <= 0.0)
 		call_t = call_t + dt if hot else maxf(0.0, call_t - dt)
 		if call_t > CALL:
 			raise_alarm()
 		return
-	if squads <= 0:
+	if squads <= 0 or duel.shut_in():
 		return
 	squad_t -= dt
 	if squad_t <= 0.0:
@@ -572,7 +607,7 @@ func objective_text() -> String:
 	if str(objective.kind) == "bounty":
 		if objective.done:
 			return "%s is down: back out through %s" % [str(mission.boss), str(bs.name).to_lower()]
-		return "Take down %s, %s%s" % [str(mission.boss), str(bs.posts[goal_room][0]).to_lower(), "" if alarm or call_t > 0.0 else ". They don't know you're here"]
+		return "Take down %s, %s%s" % [str(mission.boss), ("in the cradle, behind the " + str(mission.post).to_lower()) if not den_holes.is_empty() else str(bs.posts[goal_room][0]).to_lower(), "" if alarm or call_t > 0.0 else ". They don't know you're here"]
 	if fuse >= 0.0:
 		return "The charges blow in %d s. Get back to %s" % [ceili(fuse), str(bs.name).to_lower()]
 	if objective.done:
@@ -658,7 +693,7 @@ func draw_fx():
 		var a: Vector2 = up.call(player.p, GUN_H)
 		fx_node.draw_line(a + aim * 14.0, a + aim * 140.0, Color(1.0, 0.3, 0.2, 0.35), 1.0)
 	for e in enemies:
-		if e.dead or not visible_at(e.p, 80.0):
+		if e.dead or e.has("duel") or not visible_at(e.p, 80.0):
 			continue
 		var top: Vector2 = up.call(e.p, 46.0)
 		if float(e.hp) < float(e.max_hp):

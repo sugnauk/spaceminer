@@ -7,7 +7,9 @@ const Giants := preload("res://src/planets/giants/giants.gd")
 const Suits := preload("res://src/onfoot/suits.gd")
 const Bosses := preload("res://src/onfoot/bosses.gd")
 const Probe := preload("res://src/tests/giant_probe.gd")
+const Ray := preload("res://src/planets/giants/storm_ray.gd")
 const STEP := 1.0 / 60.0
+const RAY_SOUNDS := ["breath", "call", "charge", "clap", "crash", "cut", "feed", "hurt", "lash", "nova", "orb", "pass", "scream", "strike", "tell", "tired", "wing"]
 
 var t
 var g
@@ -21,7 +23,8 @@ func _init(tests):
 func suites() -> Array:
 	return [test_giant_table, test_giant_offers, test_giant_signs, test_worm_moves, test_worm_long, test_worm_flow, test_worm_sand, test_worm_soft, test_worm_swallow, test_giant_tries, test_giant_end,
 		test_hill_sleeps, test_hill_charge, test_hill_moves, test_hill_soft, test_hill_end,
-		test_ice_lake, test_kraken_arms, test_kraken_head, test_kraken_soft, test_kraken_end, test_worm_armour]
+		test_ice_lake, test_kraken_arms, test_kraken_head, test_kraken_soft, test_kraken_end,
+		test_ray_moves, test_ray_dodges, test_ray_openings, test_ray_veins, test_ray_tries, test_ray_end, test_worm_armour]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -60,6 +63,12 @@ func test_giant_table():
 			"rig", "carcass", "dome", "winch", "winch_x", "hook", "raft_2", "shard_3", "spray_4", "jet_0", "jet_5", "drop_1", "wade_2", "cloud_4"]:
 		if not _model("vx_gb_krak_" + m):
 			bad.append(m)
+	for m in ["skin", "horn", "horn_x", "jaw", "eye", "eye_x", "blade", "bust", "rod", "rod_x", "scar", "roost", "wreck", "tail_a", "tail_b", "tail_x", "spire_1", "spire_0", "spire_0_c", "spire_0_ch", "scorch_0", "scorch_2", "shard_0", "shard_3"]:
+		if not _model("vx_gb_ray_" + m):
+			bad.append(m)
+	for n in RAY_SOUNDS:
+		if not ResourceLoader.exists("res://assets/sfx/ray_%s.wav" % n):
+			bad.append("ray_" + n)
 	if preload("res://assets/voxel/palette.png").get_height() < 4:
 		bad.append("palette books")
 	for n in ["far", "roar", "growl", "hurt", "death", "rumble", "burst", "sand", "bite", "spit", "stone", "inhale", "gulp", "slam", "crack"]:
@@ -965,4 +974,201 @@ func test_kraken_end():
 	g.sites.enter(str(m.site_key), 0, {})
 	var b = g.sites.scene().giant.beast
 	ok(b.st == "dead" and b.taken, "come back and it still lies there")
+	_leave()
+
+# -------------------------------------------------------------- the Storm ray
+
+const RAY_MOVES := ["pass", "clap", "clap_late", "lash", "bolts", "skim", "orbs", "cage", "cross", "spin", "nova"]
+
+## The fight, with you in the open and the ray in the air near you, about to
+## do that move and nothing after it.
+func _ray(move := "", tier := 4) -> Array:
+	var q := _site(tier, "ray")
+	var h = q[1]
+	var w = q[2]
+	h.phase = "fight"
+	h.bait_at = h.baits[0].p
+	w.bitten = true
+	w.shown = true
+	q[0].player.p = h.field.get_center() + Vector2(60, 110)
+	w.p = q[0].player.p + Vector2(-220, -120)
+	w.yaw = 0.5
+	w._settle()
+	if move != "":
+		_order(w, [move])
+	return q
+
+## Its next moves are these, and then it opens up as `end` says.
+func _order(w, moves: Array, end := "spent"):
+	w.brain.stop()
+	w.brain.seq = moves
+	w.brain.si = 0
+	w.brain.ending = end
+	w._next()
+
+func test_ray_moves():
+	var known := {}
+	for list in Ray.SEQS:
+		for x in list:
+			ok(x.end in Ray.OPENS and (x.moves as Array).size() >= 2, "%s: more than one attack, then an opening" % x.k)
+			for m in x.moves:
+				known[m] = true
+	ok(known.size() == RAY_MOVES.size() and RAY_MOVES.all(func(m): return known.has(m)), "every attack is used in some sequence")
+	for m in RAY_MOVES:
+		var q := _ray(m)
+		var w = q[2]
+		var life := _life()
+		var first := [-1.0, -1.0]                      # when you could see it coming, and when it hurt
+		var time := [0.0]
+		_run(q, 12.0, func():
+			time[0] += STEP
+			if first[0] < 0.0 and not (w.marks().is_empty() and w.orbs.is_empty()):
+				first[0] = time[0]
+			if first[1] < 0.0 and _life() < life:
+				first[1] = time[0]
+			return first[1] >= 0.0 or w.st in w.OPENS and w.orbs.is_empty())
+		ok(first[1] > 0.0 and first[0] > 0.0 and first[1] - first[0] > 0.45, "%s: you see it coming %.1f s before it hurts" % [m, first[1] - first[0]])
+		ok(not q[0].dead and life - _life() < life * 0.75, "%s: no single blow kills (%d of %d)" % [m, int(life - _life()), int(life)])
+	_leave()
+
+func test_ray_dodges():
+	# a roll at the right moment goes through any of them
+	for m in ["pass", "clap", "clap_late", "lash", "skim", "nova"]:
+		var q := _ray(m)
+		var w = q[2]
+		var life := _life()
+		_run(q, 12.0, func():
+			q[0].player.roll = 0.2
+			return w.st in w.OPENS)
+		ok(_life() == life and w.brain.dodges > 0, "%s: a roll goes through it" % m)
+		ok(w.brain.edge >= 0.0 and w.brain.EDGE_K > 1.0, "and your shots count for more after it")
+	# and what each can be answered with besides
+	var q := _ray("nova")
+	var sc = q[0]
+	var w = q[2]
+	var life := _life()
+	_run(q, 12.0, func():
+		if w.st == "nova":
+			for s in q[1].slabs:
+				if int(s.state) < 2:
+					var d: Vector2 = ((s.p as Vector2) - w.p).normalized()
+					sc.player.p = (s.p as Vector2) + d * 74.0
+					if w.covered(sc.player.p):
+						break
+		return w.st in w.OPENS)
+	ok(_life() == life, "nova: a storm spire between you stops it")
+	q = _ray("clap")
+	w = q[2]
+	life = _life()
+	_run(q, 12.0, func():
+		q[0].player.p = w.p + Vector2(signf(q[1].field.get_center().x - w.p.x) * (w.RING_R + 90.0), 0) if w.st == "clap" else q[0].player.p
+		return w.st in w.OPENS)
+	ok(_life() == life, "clap: far enough out the thunder is only a noise")
+	q = _ray("orbs")
+	w = q[2]
+	_run(q, 8.0, func(): return not w.orbs.is_empty())
+	var n: int = w.orbs.size()
+	var at: Vector2 = w.orbs[0].p
+	w.shot({"p": at + Vector2(0, 40), "v": Vector2(0, -900), "dmg": 10.0, "life": 1.0, "player": true}, at)
+	ok(n > 0 and w.orbs.size() == n - 1, "orbs: one shot bursts one")
+	q = _ray("skim")
+	w = q[2]
+	var s: Dictionary = q[1].slabs[0]
+	q[0].player.p = (s.p as Vector2) + Vector2(150, 0)
+	w.p = (s.p as Vector2) + Vector2(-420, 0)
+	_order(w, ["skim"])
+	_run(q, 9.0, func():
+		w.away = Vector2.RIGHT
+		return w.st == "crash")
+	ok(w.st == "crash" and int(s.state) >= 1, "skim: from behind a spire, it flies into it and comes down")
+	_leave()
+
+func test_ray_openings():
+	for k in Ray.OPENS:
+		var q := _ray()
+		var w = q[2]
+		w._to("fight")
+		var hard: float = w.soft("l1")
+		if k == "crash":
+			w._crash("")
+		else:
+			w._open_up(k)
+		_run(q, 7.0, func(): return w.st == k and w.t > 0.2 and w.wane > 0.0 and w.mt > 1.0)
+		ok(w.st == k and w.soft("l1") > hard * 2.0 and w.open() == 1.0, "%s: its veins are open now" % k)
+		_run(q, 0.1)
+		var near := 0
+		for x in w.spots:
+			if str(x[1]).length() == 2:
+				near += 1
+		ok(near >= 6, "%s: every vein can be aimed at" % k)
+		_run(q, 14.0, func(): return not w.st in w.OPENS)
+		ok(not w.st in w.OPENS, "%s: and it gets up again" % k)
+	# the spire it feeds on
+	var q := _ray()
+	var w = q[2]
+	w._open_up("feed")
+	_run(q, 9.0, func(): return w.st == "feed")
+	ok(w.st == "feed" and not w.spire.is_empty(), "it feeds on a storm spire")
+	w._strain(w.top)
+	ok(w.st == "crash", "burst the spire under it and it comes down")
+	_leave()
+
+func test_ray_veins():
+	var q := _ray()
+	var w = q[2]
+	ok(w._lanes().size() == 6, "a line of lightning from each vein")
+	w._strike([Vector2.ZERO, "l0", Vector3.ZERO, 10.0], w.top)
+	ok(w._lanes().size() == 5 and "l0" in w.broken_parts() and not w.broken("left"), "cut one and its line is gone")
+	var hp0: float = w.hp
+	ok(hp0 >= w.top * w.HALF - 1.0, "one half of the fight never runs into the next")
+	w._strike([Vector2.ZERO, "l1", Vector3.ZERO, 10.0], w.top)
+	w._strike([Vector2.ZERO, "l2", Vector3.ZERO, 10.0], w.top)
+	ok(w.broken("left") and w.st == "crash", "with a whole wing dark it crashes")
+	var seen := _run(q, 14.0, func(): return w.changed)
+	ok(w.changed and seen.has("break") and w.phase_n() == 1, "at half its health the storm breaks, and it has other attacks")
+	_run(q, 5.0, func(): return w.st in RAY_MOVES)
+	w.part.tail = 1.0
+	w._strike([Vector2.ZERO, "tail", Vector3.ZERO, 10.0], 60.0)
+	ok(w.broken("tail") and "tail" in w.broken_parts(), "its sting comes off")
+	w.hp = w.top * (w.FLEE - 0.01)
+	w._next()
+	ok(q[1].phase == "run", "nearly beaten, it makes for its roost")
+	_run(q, 30.0, func(): return q[1].phase == "last")
+	ok(q[1].phase == "last" and w.phase_n() == 2, "and turns there for the last part")
+	_leave()
+
+func test_ray_tries():
+	var q := _ray("clap")
+	var sc = q[0]
+	var h = q[1]
+	var w = q[2]
+	w._cut(1, 1)
+	w.hp = w.top * 0.8
+	sc.die()
+	ok(not sc.dead and h.down > 0.0 and int(q[3].hunt.tries) == 1 and h.tries_left() == h.TRIES - 1, "going down costs one try, not the hunt")
+	for i in range(int(h.DOWN_T / STEP) + 4):
+		h.step(STEP)
+	ok(h.down <= 0.0 and sc.player.p.distance_to(h.camp) < 160.0 and sc.player.hp == g.personal.max_hp(), "you wake at the camp with your health back")
+	ok(float(w.veins[1][1]) <= 0.0 and w._lanes().size() == 5, "what you cut stays cut")
+	ok(sc.quick_rolls(), "and rolls come quickly in this fight")
+	h.phase = "fight"
+	q[3].hunt.tries = h.TRIES - 1
+	sc.die()
+	ok(sc.dead and bool(q[3].hunt.get("gone", false)), "after the last one it's gone")
+	_leave()
+
+func test_ray_end():
+	bot.kind = "ray"
+	var say: String = bot.one(3, "mid", 11)
+	ok(say.contains("KILLED IT"), "a careful hunter brings one down: " + say)
+	var sc = bot.sc
+	var h = bot.h
+	var m: Dictionary = g.ground.active()
+	_run([sc, h, h.beast], 5.0)
+	var l: Dictionary = h.beast.loot_at()
+	ok(not l.is_empty() and not sc.blocked(l.p, 6.0), "it lies where you can reach it")
+	var parts: Array = h.beast.loot()
+	ok(parts.size() >= 3 and str(parts[0].k) == "sr_spark", "parts for what you cut (%d)" % parts.size())
+	var hd: Array = g.giants.heads()
+	ok(hd.size() == 1 and str(hd[0].kind) == "ray" and str(g.home.trophies()[0].model) == "vx_gb_ray_blade", "its head is yours: " + g.giants.about(hd[0]))
 	_leave()

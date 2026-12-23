@@ -147,6 +147,20 @@ const LIMITS := {"collect": [3, 0.05], "break": [4, 0.06], "break_big": [3, 0.1]
 	"marsh_prism": [1, 0.4], "marsh_rack": [2, 0.1], "king_heave": [2, 0.1], "king_grunt": [2, 0.1], "king_step": [2, 0.1], "king_crouch": [2, 0.1],
 	"king_swing": [2, 0.1], "king_slam": [2, 0.1], "king_void": [1, 0.4], "king_pull": [1, 0.4], "king_burst": [1, 0.4], "king_horns": [2, 0.1],
 	"king_horn": [2, 0.1], "king_eclipse": [1, 0.4], "king_vent": [2, 0.1], "king_roar": [1, 0.4],
+	"malo_snort": [2, 0.1], "malo_grunt": [2, 0.1], "malo_hoof": [2, 0.1], "malo_rev": [2, 0.1], "malo_rip": [2, 0.1], "malo_slam": [2, 0.1],
+	"malo_charge": [2, 0.1], "malo_crash": [2, 0.1], "malo_tear": [1, 0.4], "malo_roar": [1, 0.4], "malo_throw": [2, 0.1], "malo_catch": [2, 0.1],
+	"malo_load": [2, 0.1], "malo_pant": [2, 0.1], "malo_hurt": [2, 0.1], "malo_step": [2, 0.1], "ves_swish": [2, 0.1], "ves_breath": [2, 0.1],
+	"ves_dash": [2, 0.1], "ves_sight": [2, 0.1], "ves_line": [2, 0.1], "ves_shot": [2, 0.1], "ves_bounce": [2, 0.1], "ves_crouch": [2, 0.1],
+	"ves_beat": [2, 0.1], "ves_whistle": [2, 0.1], "ves_land": [2, 0.1], "ves_pass": [2, 0.1], "ves_pack": [2, 0.1], "ves_stick": [2, 0.1],
+	"ves_boom": [2, 0.1], "ves_lamp": [2, 0.1], "ves_cry": [1, 0.4], "ves_hurt": [2, 0.1], "ves_step": [2, 0.1], "thorn_growl": [2, 0.1],
+	"thorn_hiss": [2, 0.1], "thorn_rake": [2, 0.1], "thorn_crouch": [2, 0.1], "thorn_leap": [2, 0.1], "thorn_land": [2, 0.1], "thorn_gulp": [2, 0.1],
+	"thorn_spit": [2, 0.1], "thorn_splash": [2, 0.1], "thorn_whistle": [2, 0.1], "thorn_hound": [2, 0.1], "thorn_creak": [2, 0.1],
+	"thorn_burst": [2, 0.1], "thorn_rustle": [2, 0.1], "thorn_howl": [1, 0.4], "thorn_hurt": [2, 0.1], "thorn_pant": [2, 0.1], "thorn_step": [2, 0.1],
+	"ward_grunt": [2, 0.1], "ward_click": [2, 0.1], "ward_heave": [2, 0.1], "ward_swing": [2, 0.1], "ward_slam": [2, 0.1], "ward_hum": [1, 0.4],
+	"ward_beat": [2, 0.1], "ward_rattle": [2, 0.1], "ward_bite": [2, 0.1], "ward_fill": [2, 0.1], "ward_spit": [2, 0.1], "ward_splat": [2, 0.1],
+	"ward_hatch": [2, 0.1], "ward_scream": [1, 0.4], "ward_breath": [2, 0.1], "ward_gag": [2, 0.1], "ward_step": [2, 0.1],
+	"holt_draw": [2, 0.1], "holt_step": [2, 0.1], "holt_swish": [2, 0.1], "holt_ring": [2, 0.1], "holt_order": [1, 0.3], "holt_lock": [2, 0.08],
+	"holt_whistle": [3, 0.08], "holt_gun": [4, 0.05], "holt_klaxon": [1, 0.5], "holt_door": [1, 0.3], "holt_slam": [2, 0.05], "holt_light": [1, 0.4], "light_on": [1, 0.3],
 	"brood_spine": [3, 0.06], "brood_hiss": [2, 0.5], "brood_fill": [2, 0.3], "brood_spit": [2, 0.15], "acid_splash": [2, 0.2], "brood_call": [1, 1.0], "nest_beat": [1, 1.0], "nest_door": [2, 0.2],
 	"claw_swipe": [3, 0.08], "slam": [2, 0.15], "burrow": [2, 0.8], "wing": [2, 0.2],
 	"ult_charge": [2, 0.5], "ult_lance": [2, 0.3], "ult_ready": [1, 1.0],
@@ -169,6 +183,8 @@ func _ready():
 		"research", "discover", "discover_big", "clear", "contract", "achievement", "tick", "warp", "overheat", "clamp", "crunch",
 		"ui_open", "ui_close", "notify", "alert", "swoop", "laser_spool", "fracture", "purchase", "panel", "place",
 		"hangar_klaxon", "hangar_door", "hangar_seal",
+		# searching a crate, and a note per tier (ui/loot_reveal.gd)
+		"loot_search", "loot_0", "loot_1", "loot_2", "loot_3",
 		# gun overhaul: a report per kind of gun (personal.gd WEAPONS sfx)
 		"gun_light", "gun_smg", "gun_rifle", "gun_heavy", "gun_shotgun", "gun_lmg", "gun_dmr", "gun_thump", "gun_plasma", "pump",
 		"gun_lever", "gun_slab", "gun_battle", "gun_rail", "gun_drum", "gun_siege", "gun_sawn", "gun_rivet", "gun_flame", "gun_saw",
@@ -207,12 +223,22 @@ func _ready():
 		"marsh_ring", "marsh_step", "marsh_charge", "marsh_sight", "marsh_rail", "marsh_swish", "marsh_chime", "marsh_salute", "marsh_rise", "marsh_break",
 		"marsh_prism", "marsh_rack", "king_heave", "king_grunt", "king_step", "king_crouch", "king_swing", "king_slam", "king_void", "king_pull",
 		"king_burst", "king_horns", "king_horn", "king_eclipse", "king_vent", "king_roar",
+		"malo_snort", "malo_grunt", "malo_hoof", "malo_rev", "malo_rip", "malo_slam", "malo_charge", "malo_crash", "malo_tear", "malo_roar", "malo_throw",
+		"malo_catch", "malo_load", "malo_pant", "malo_hurt", "malo_step", "ves_swish", "ves_breath", "ves_dash", "ves_sight", "ves_line", "ves_shot",
+		"ves_bounce", "ves_crouch", "ves_beat", "ves_whistle", "ves_land", "ves_pass", "ves_pack", "ves_stick", "ves_boom", "ves_lamp", "ves_cry",
+		"ves_hurt", "ves_step", "thorn_growl", "thorn_hiss", "thorn_rake", "thorn_crouch", "thorn_leap", "thorn_land", "thorn_gulp", "thorn_spit",
+		"thorn_splash", "thorn_whistle", "thorn_hound", "thorn_creak", "thorn_burst", "thorn_rustle", "thorn_howl", "thorn_hurt", "thorn_pant",
+		"thorn_step", "ward_grunt", "ward_click", "ward_heave", "ward_swing", "ward_slam", "ward_hum", "ward_beat", "ward_rattle", "ward_bite", "ward_fill",
+		"ward_spit", "ward_splat", "ward_hatch", "ward_scream", "ward_breath", "ward_gag", "ward_step",
+		"holt_draw", "holt_step", "holt_swish", "holt_ring", "holt_order", "holt_lock", "holt_whistle", "holt_gun", "holt_klaxon", "holt_door", "holt_slam",
+		"holt_light", "light_on",
 		"brood_spine", "brood_hiss", "brood_fill", "brood_spit", "acid_splash", "brood_call", "nest_beat", "nest_door", "claw_swipe", "slam", "burrow", "wing",
 		# the giant beasts (planets/giants/)
 		"giant_far", "giant_roar", "giant_growl", "giant_hurt", "giant_death", "giant_rumble", "giant_burst", "giant_sand", "giant_bite",
 		"giant_spit", "giant_stone", "giant_inhale", "giant_gulp", "giant_slam", "giant_crack",
 		"hill_horn", "hill_call", "hill_roar", "hill_snort", "hill_step", "hill_rise", "hill_crash", "hill_hurt", "hill_groan", "hill_death", "hill_tree",
-		"krak_crack", "krak_groan", "krak_burst", "krak_slam", "krak_splash", "krak_drip", "krak_rise", "krak_whoosh", "krak_sing", "krak_roar", "krak_hurt", "krak_cut", "krak_spit", "krak_death"]
+		"krak_crack", "krak_groan", "krak_burst", "krak_slam", "krak_splash", "krak_drip", "krak_rise", "krak_whoosh", "krak_sing", "krak_roar", "krak_hurt", "krak_cut", "krak_spit", "krak_death",
+		"ray_call", "ray_wing", "ray_charge", "ray_strike", "ray_breath", "ray_tell", "ray_clap", "ray_lash", "ray_pass", "ray_scream", "ray_orb", "ray_nova", "ray_tired", "ray_feed", "ray_hurt", "ray_cut", "ray_crash"]
 	for n in names:
 		var path = "res://assets/sfx/" + n + ".wav"
 		if ResourceLoader.exists(path):
@@ -439,7 +465,7 @@ func zone() -> String:
 	var sc = g.get("scenes")
 	if sc != null and sc.in_mode():
 		# a derelict's life support is dead: it gets the hush of space
-		return "space" if str(sc.mode) in ["derelict", "warbase", "heart"] else ""
+		return "space" if str(sc.mode) in ["derelict", "warbase", "heart", "vault"] else ""
 	return "space"
 
 func step_ambience(dt: float):

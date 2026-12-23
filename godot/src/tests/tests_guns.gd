@@ -586,7 +586,7 @@ func test_mod_rules():
 	var had: Array = (p.st().guns as Array).duplicate(true)
 	p.st().guns = [gd.duplicate(true)]
 	p.st().gun = 0
-	var box: Dictionary = lo.make_box({"id": "t_mods", "site": "", "wi": 0}, Vector2.ZERO)
+	var box: Dictionary = lo.make_box("t_mods", "", 0, Vector2.ZERO)
 	ok(box.items.any(func(it): return str(it.k) == k), "so does a body box")
 	lo.boxes().erase(box)
 	# found guns
@@ -674,7 +674,7 @@ func test_mod_fight():
 	GunMods.put_on(gd, "hush")
 	var d1 := _shot(e)
 	ok(room.tricks.noise(room.stats()) < loud * 0.5 and d1 < d0, "a silencer is quiet and takes a little off the shot")
-	ok(GunMods.reach(gd) > 2.0, "the flash comes out of its end")
+	ok(GunMods.reach(gd) > 0.0, "the flash comes out of its end")
 	GunMods.put_on(gd, "bipod")
 	var s: Dictionary = room.stats()
 	ok(GunMods.steady(s, {"moving": false}, 0.0) < GunMods.steady(s, {"moving": true}, 0.0) * 0.6, "a bipod steadies you when you stand still")

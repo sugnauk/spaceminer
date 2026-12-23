@@ -1,13 +1,17 @@
 extends RefCounted
 ## The inventory screen (UI overhaul stage 1, a gun game's loadout screen):
 ##
-##   LOADOUT   your ready guns as cards across the top: the gun's model,
-##             maker and rarity, damage / rate / range / magazine bars, the
-##             key it's on and which one is in your hands
 ##   ARMOUR    helmet, core, legs and backpack stacked down the left
-##   YOU       your character in the middle, wearing all of it (inv_doll.gd)
-##   STATS     health, armour, shield, speed and pack space down the right,
-##             with the belt (health shots, grenades, food) under them
+##   YOU       your character in the middle, wearing all of it, the gun you
+##             have drawn in your hands; drag to turn round
+##   GUNS      your ready guns as cards down the right: maker and rarity,
+##             damage / rate / range / magazine, the key it's on
+##   STATS     health, armour, shield, speed and pack space in a strip under
+##             them, then the belt (health shots, grenades, food)
+##
+## Those three columns are one 3D scene (stage3d.gd): every piece and gun is
+## its own model, standing in the glow of its rarity (tier()).
+##
 ##   BACKPACK  a grid under all that where bigger things take more room:
 ##             a spare big gun 4x1, a sidearm 2x1, a core 2x2 ...
 ##   NEARBY    what's lying on the floor round you (floor_items.gd), or the
@@ -27,9 +31,10 @@ const Style := preload("res://src/ui/ui_style.gd")
 const GunMods := preload("res://src/onfoot/gun_mods.gd")
 const GunFit := preload("res://src/ui/gun_fit.gd")
 const Suits := preload("res://src/onfoot/suits.gd")
-const CrateLoot := preload("res://src/onfoot/crate_loot.gd")
+const Rarity := preload("res://src/onfoot/rarity.gd")
+const LootReveal := preload("res://src/ui/loot_reveal.gd")
 const SlotGrid := preload("res://src/ui/slot_grid.gd")
-const Doll := preload("res://src/ui/inv_doll.gd")
+const Stage3D := preload("res://src/ui/stage3d.gd")
 
 const SLOT_NAMES := {"helmet": "Helmet", "torso": "Core", "legs": "Legs", "pack": "Backpack"}
 const SLOT_ICON := {"helmet": "helmet", "torso": "armour", "legs": "legs", "pack": "backpack"}
@@ -43,7 +48,7 @@ var g
 var sel := {}             # slot grid selections, kept across rebuilds
 var after := Callable()
 var loot := {}
-var doll                  # the character view (kept: it turns smoothly)
+var stage                 # the 3D scene (kept across rebuilds, so it moves smoothly)
 
 var fit = null            # the attachments page, while it is open (gun_fit.gd)
 
@@ -73,56 +78,52 @@ func build(box: VBoxContainer, after_cb: Callable, width: float, loot_spec := {}
 		return
 	if not loot.is_empty():
 		container_strip(box, width)
-	# LOADOUT
+	if stage == null or not is_instance_valid(stage):
+		stage = Stage3D.new(g)
+		stage.over = _leads
+	stage.begin()
+	# ARMOUR | YOU | GUNS
 	var big: int = p.big_slots()
-	var pk_name := str(p.info("pack", str(p.look().get("pack", ""))).get("name", "no backpack"))
-	box.add_child(_cap("LOADOUT", "%s  ·  %s" % [p.carry_text(), pk_name if str(p.look().get("pack", "")) != "" else "no backpack"]))
-	var guns := HBoxContainer.new()
-	guns.add_theme_constant_override("separation", 8)
 	var eq: Array = lo.equipped()
-	var cards: Array = []
-	var nb := 0
-	var ns := 0
-	for i in range(eq.size()):
-		cards.append(i)
-		if p.gun_cls(lo.gun_key(eq[i])) == "big":
-			nb += 1
-		else:
-			ns += 1
-	var cw := (width - 16.0) / float(big + 1)
-	for i in cards:
-		guns.add_child(gun_card(i, eq[i], cw))
-	for i in range(big - nb):
-		guns.add_child(empty_card("big", cw))
-	if ns == 0:
-		guns.add_child(empty_card("side", cw))
-	box.add_child(guns)
-	# ARMOUR | YOU | STATS
+	var nb: int = eq.filter(func(d): return p.gun_cls(lo.gun_key(d)) == "big").size()
+	var none := eq.size() == nb                       # no sidearm
+	var n := eq.size() + maxi(0, big - nb) + int(none)
+	var tall := maxf(348.0 if g.touch else 396.0, 132.0 * n)
 	var mid := HBoxContainer.new()
 	mid.add_theme_constant_override("separation", 10)
-	var side_w := clampf(width * 0.24, 200.0, 290.0)
+	var side_w := clampf(width * 0.25, 200.0, 310.0)
 	var left := VBoxContainer.new()
 	left.custom_minimum_size = Vector2(side_w, 0)
 	left.add_theme_constant_override("separation", 6)
 	left.add_child(_cap("ARMOUR", Suits.CLASS_NAMES[p.suit_class()].to_lower()))
 	for sl in SLOT_ORDER:
-		left.add_child(armour_slot(sl, side_w))
+		left.add_child(armour_slot(sl, side_w, (tall - 18.0) * 0.25))
 	mid.add_child(left)
-	if doll == null or not is_instance_valid(doll):
-		doll = Doll.new(g, Vector2(200, 330))
-	elif doll.get_parent() != null:
-		doll.get_parent().remove_child(doll)
-	doll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	mid.add_child(doll)
+	var you := Control.new()
+	you.custom_minimum_size = Vector2(200, tall)
+	you.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	you.tooltip_text = "Drag to turn"
+	you.set_meta("inv_you", true)
+	mid.add_child(you)
+	stage.show_item("you", you, "", {"you": true, "lie": "up", "drag": true, "base": true, "stand": true, "room": 0.84, "off": Vector2(0, -8), "yaw": 0.35, "pitch": 0.16, "glow": Color(Style.NEON, 0.55)})
+	var gun_w := clampf(width * 0.36, 260.0, 440.0)
 	var right := VBoxContainer.new()
-	right.custom_minimum_size = Vector2(side_w, 0)
-	right.add_theme_constant_override("separation", 4)
-	right.add_child(_cap("YOU", ""))
-	stats_block(right, side_w)
-	right.add_child(_cap("BELT", ""))
-	belt_grid(right, side_w)
+	right.custom_minimum_size = Vector2(gun_w, 0)
+	right.add_theme_constant_override("separation", 6)
+	right.add_child(_cap("LOADOUT", p.carry_text()))
+	var gh := (tall - 6.0 * (n - 1)) / n
+	for i in range(eq.size()):
+		right.add_child(gun_card(i, eq[i], gun_w, gh))
+	for i in range(big - nb):
+		right.add_child(empty_card("big", gun_w, gh))
+	if none:
+		right.add_child(empty_card("side", gun_w, gh))
 	mid.add_child(right)
-	box.add_child(mid)
+	stage.finish()
+	box.add_child(Stage3D.under(stage, mid))
+	# STATS and BELT
+	stats_block(box, width)
+	belt_grid(box, width)
 	# BACKPACK | NEARBY
 	var bot := HBoxContainer.new()
 	bot.add_theme_constant_override("separation", 10)
@@ -240,86 +241,134 @@ func _max(stat: String) -> float:
 			_maxes["mag"] = maxf(float(_maxes.get("mag", 1.0)), float(w.mag) * 1.3)
 	return float(_maxes.get(stat, 1.0))
 
-func gun_bars(v: VBoxContainer, gd: Dictionary, w: float):
+func gun_bars(box: Container, gd: Dictionary, w: float):
 	var s: Dictionary = g.personal.gun_stats(gd)
-	var rows := [["Damage", float(s.dmg) * float(s.get("pellets", 1)), "dmg", "%d" % int(round(float(s.dmg) * float(s.get("pellets", 1))))],
-		["Rate", float(s.rate), "rate", "%.1f/s" % float(s.rate)],
-		["Range", float(s.range), "range", "%d m" % int(float(s.range) / 10.0)],
-		["Magazine", float(s.mag), "mag", "%d" % int(s.mag)]]
-	var gc := GridContainer.new()
-	gc.columns = 3
-	gc.add_theme_constant_override("h_separation", 6)
-	gc.add_theme_constant_override("v_separation", 2)
-	for r in rows:
-		var l: Label = ui.lbl(str(r[0]), 8, ui.C_DIM)
-		l.custom_minimum_size = Vector2(70, 0)
-		gc.add_child(l)
-		gc.add_child(_bar(float(r[1]) / _max(str(r[2])), ui.C_CYAN, maxf(40.0, w - 150.0)))
-		var vl: Label = ui.lbl(str(r[3]), 8, ui.C_TEXT)
-		vl.custom_minimum_size = Vector2(52, 0)
-		vl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		gc.add_child(vl)
-	v.add_child(gc)
+	var dmg := float(s.dmg) * float(s.get("pellets", 1))
+	var gr := GridContainer.new()
+	gr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gr.columns = 3
+	gr.add_theme_constant_override("h_separation", 6)
+	gr.add_theme_constant_override("v_separation", -1)
+	for r in [["Damage", dmg, "dmg", "%d" % int(round(dmg))], ["Rate", float(s.rate), "rate", "%.1f/s" % float(s.rate)],
+			["Range", float(s.range), "range", "%d m" % int(float(s.range) / 10.0)], ["Rounds", float(s.mag), "mag", "%d" % int(s.mag)]]:
+		gr.add_child(ui.lbl(str(r[0]), 8, ui.C_DIM))
+		gr.add_child(_bar(float(r[1]) / _max(str(r[2])), ui.C_CYAN, maxf(20.0, w - 112.0), 4.0))
+		var l: Label = ui.lbl(str(r[3]), 8, Color.WHITE)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		gr.add_child(l)
+	box.add_child(gr)
 
-func gun_card(i: int, gd: Dictionary, w: float) -> Control:
+## A name, its number and a bar under them.
+func _gauge(name: String, val: String, frac: float, col: Color) -> Control:
+	var v := VBoxContainer.new()
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.size_flags_vertical = Control.SIZE_SHRINK_END
+	v.add_theme_constant_override("separation", 0)
+	v.add_child(ui.lbl(name, 8, ui.C_DIM))
+	v.add_child(ui.lbl(val, 8, Color.WHITE))
+	v.add_child(_bar(frac, col, 20.0, 4.0))
+	return v
+
+## Lines from the armour cards to where each piece sits on you.
+func _leads(ci: Control):
+	if not stage.items.has("you"):
+		return
+	for sl in SLOT_ORDER:
+		var it = stage.items.get("suit_" + sl)
+		if it == null or not it.has("r") or not is_instance_valid(it.card):
+			continue
+		var p: Vector2 = stage.pin("you", {"helmet": Vector3(4, 5, 10), "torso": Vector3(4, 6, 1), "legs": Vector3(2, 4, -10), "pack": Vector3(-6, 5, 3)}[sl])
+		var at = it.card
+		var a: Vector2 = ci.get_global_transform().affine_inverse() * (at.global_position + Vector2(at.size.x, at.size.y * 0.5))
+		var col := Color(it.glow, 0.55)
+		var bend := Vector2(lerpf(a.x, p.x, 0.45), a.y)
+		ci.draw_polyline(PackedVector2Array([a, bend, p]), col, 1.2, true)
+		ci.draw_circle(p, 2.5, Color(it.glow, 0.9))
+
+## How rare an item is, 0 to 3 (loadout.gd item keys), and its colour.
+func tier(k: String) -> int:
+	return Rarity.of(k)
+
+func tier_col(k: String) -> Color:
+	return Color(g.personal.RARITY_COL[tier(k)])
+
+## A card over the 3D scene: clear glass, so the model behind it shows, with
+## its edge in the item's colour (the scene draws the glow round it).
+func _show_box(col: Color, hot := false) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.draw_center = false
+	sb.border_color = Color(col, 0.95 if hot else 0.55)
+	sb.set_border_width_all(2 if hot else 1)
+	sb.set_content_margin_all(8)
+	return sb
+
+func gun_card(i: int, gd: Dictionary, w: float, h: float) -> Control:
 	var p = g.personal
 	var lo = g.loadout
 	var key: String = lo.gun_key(gd)
 	var wp: Dictionary = p.WEAPONS.get(key, p.WEAPONS.pistol)
-	var r := clampi(int(gd.get("r", 0)), 0, 3)
+	var r := tier(GunMods.item_key(gd))
 	var col := Color(p.RARITY_COL[r])
 	var drawn := i == clampi(int(p.st().gun), 0, maxi(0, lo.equipped().size() - 1))
 	var pc := PanelContainer.new()
-	pc.add_theme_stylebox_override("panel", _card_box(col, drawn))
-	pc.custom_minimum_size = Vector2(w, 0)
+	pc.add_theme_stylebox_override("panel", _show_box(col, drawn))
+	pc.custom_minimum_size = Vector2(w, h)
 	pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pc.set_meta("inv_gun", i)
+	var over := Control.new()
+	over.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	over.clip_contents = false
+	pc.add_child(over)
+	var spot := Control.new()               # where its model hangs
+	spot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	spot.position = Vector2(w * 0.40, 12.0)
+	spot.size = Vector2(w * 0.60 - 20.0, h - 44.0)
+	over.add_child(spot)
+	stage.show_item("gun%d" % i, spot, "vx_gun_" + key + GunMods.tag(gd), {"yaw": -0.42, "pitch": 0.2, "room": 0.98, "glow": col, "card": pc})
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 2)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_theme_constant_override("separation", 0)
 	var top := HBoxContainer.new()
-	var nm: Label = ui.lbl(p.gun_name(gd), 16 if w > 300.0 else 8, Color.WHITE)
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var nm: Label = ui.lbl(p.gun_name(gd), 8, Color.WHITE)
+	nm.add_theme_font_override("font", ui.ui_bold)
 	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nm.clip_text = true
 	top.add_child(nm)
 	top.add_child(ui.lbl(("IN HAND  " if drawn else "") + "[%d]" % (i + 1), 8, ui.C_ACC if drawn else ui.C_DIM))
 	v.add_child(top)
-	var rname: String = ["Common", "Rare", "Epic", "Relic"][r]
-	v.add_child(ui.lbl("%s  ·  %s  ·  %s" % [str(wp.get("maker", "")), rname, "big gun" if str(wp.get("cls", "big")) == "big" else "sidearm"], 8, col))
-	var trick := str(GunTricks.TRICKS.get(str(wp.get("trick", "")), ""))
-	if trick != "":
-		v.add_child(ui.lbl(trick, 8, ui.C_CYAN))
-	var tex := Style.gun_view(g, gd)
-	var tr := TextureRect.new()
-	tr.custom_minimum_size = Vector2(w - 20.0, 104)
-	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	tr.texture = tex if tex != null else Style.icon("gun", col, 4)
-	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_child(tr)
-	gun_bars(v, gd, w)
+	v.add_child(ui.lbl("%s  ·  %s" % [str(wp.get("maker", "")), str(p.RARITY[r]).capitalize()], 8, col))
+	var gap := Control.new()
+	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(gap)
+	var foot := HBoxContainer.new()
+	foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gun_bars(foot, gd, w * 0.42)
+	var push := Control.new()
+	push.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	push.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	foot.add_child(push)
 	if not GunMods.places(key).is_empty():
-		var h := HBoxContainer.new()
-		var names := GunMods.on(gd).map(func(m): return str(GunMods.MODS[m].name))
-		var l: Label = ui.lbl(", ".join(names) if not names.is_empty() else "Nothing fitted", 8, ui.C_CYAN if not names.is_empty() else ui.C_DIM)
-		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		l.clip_text = true
-		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		h.add_child(l)
 		var bt: Button = ui.btn("Attachments", func(): open_fit(gd), false, "Sights, barrels and grips", 8)
+		bt.size_flags_vertical = Control.SIZE_SHRINK_END
 		bt.set_meta("fit", i)
-		h.add_child(bt)
-		v.add_child(h)
+		foot.add_child(bt)
+	v.add_child(foot)
 	pc.add_child(v)
-	pc.tooltip_text = "%s\n%s" % [p.gun_name(gd), "In your hands" if drawn else ("On your back" if str(wp.get("cls", "big")) == "big" else "In your thigh holster")]
+	var trick := str(GunTricks.TRICKS.get(str(wp.get("trick", "")), ""))
+	var names := GunMods.on(gd).map(func(m): return str(GunMods.MODS[m].name))
+	pc.tooltip_text = "\n".join([p.gun_name(gd), trick, ", ".join(names), "In your hands" if drawn else ("On your back" if str(wp.get("cls", "big")) == "big" else "In your thigh holster")].filter(func(x): return x != ""))
 	_clicks(pc, func(): return ready_acts(i))
 	pc.set_drag_forwarding(func(_at): return _drag_preview(pc, {"inv": "ready", "i": i, "k": GunMods.item_key(gd)}, "gun", col),
 		func(_at, d): return _accepts("ready", d), func(_at, d): _apply("ready", d, i))
 	return pc
 
-func empty_card(cls: String, w: float) -> Control:
+func empty_card(cls: String, w: float, h: float) -> Control:
 	var pc := PanelContainer.new()
-	pc.add_theme_stylebox_override("panel", _card_box(ui.C_STEEL_LIGHT))
-	pc.custom_minimum_size = Vector2(w, 150)
+	pc.add_theme_stylebox_override("panel", _show_box(ui.C_STEEL_LIGHT))
+	pc.custom_minimum_size = Vector2(w, h)
 	pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var v := VBoxContainer.new()
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -355,31 +404,41 @@ func ready_acts(i: int) -> Array:
 
 # ----------------------------------------------------------------- armour
 
-func armour_slot(sl: String, w: float) -> Control:
+func armour_slot(sl: String, w: float, tall: float) -> Control:
 	var p = g.personal
 	var lo = g.loadout
 	var key := str(p.look().get(sl, ""))
 	var gear: bool = lo.is_gear(sl, key)
-	var col: Color = Color(Suits.CLASS_COL[p.piece_class(sl, key)]) if gear else ui.C_STEEL_LIGHT
+	var col: Color = tier_col("suit:%s:%s" % [sl, key]) if gear else ui.C_STEEL_LIGHT
 	var pc := PanelContainer.new()
-	pc.add_theme_stylebox_override("panel", _card_box(col, gear))
-	pc.custom_minimum_size = Vector2(w, 66)
+	pc.add_theme_stylebox_override("panel", _show_box(col))
+	pc.custom_minimum_size = Vector2(w, tall)
 	var h := HBoxContainer.new()
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_theme_constant_override("separation", 8)
-	var ic := Style.icon_rect(SLOT_ICON[sl], 4, col if key != "" else ui.C_STEEL_LIGHT)
-	if key == "":
+	var spot := Control.new()
+	spot.custom_minimum_size = Vector2(tall * 0.95, 0)
+	spot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(spot)
+	if key != "":
+		stage.show_item("suit_" + sl, spot, "%s:%s" % [sl, key], {"lie": "worn", "yaw": 0.45 if sl != "pack" else PI + 0.5, "pitch": 0.18, "room": 1.02, "glow": col, "card": pc})
+	else:
+		var ic := Style.icon_rect(SLOT_ICON[sl], 4, ui.C_STEEL_LIGHT)
 		ic.modulate = Color(1, 1, 1, 0.35)
-	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	h.add_child(ic)
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ic.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+		spot.add_child(ic)
 	var v := VBoxContainer.new()
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_theme_constant_override("separation", 0)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var nm: String = str(p.info(sl, key).get("name", key)) if key != "" else ("Flight suit" if sl == "torso" else "Empty")
-	v.add_child(ui.lbl(SLOT_NAMES[sl].to_upper(), 8, ui.C_DIM))
+	v.add_child(ui.lbl(SLOT_NAMES[sl].to_upper() + ("  ·  " + str(p.RARITY[tier("suit:%s:%s" % [sl, key])]).capitalize() if gear else ""), 8, col if gear else ui.C_DIM))
 	var nl: Label = ui.lbl(nm, 8, Color.WHITE if key != "" else ui.C_DIM)
 	nl.clip_text = true
 	v.add_child(nl)
-	v.add_child(ui.lbl(piece_line(sl, key), 8, col))
+	v.add_child(ui.wrap_lbl(piece_line(sl, key), 8, ui.C_TEXT, w - tall * 0.95 - 28.0))
 	h.add_child(v)
 	pc.add_child(h)
 	pc.set_meta("inv_slot", sl)
@@ -405,6 +464,8 @@ func piece_line(sl: String, key: String) -> String:
 		bits.append("%d slots, %d big gun%s" % [int(pk.get("slots", 0)), int(pk.get("guns", 1)), "" if int(pk.get("guns", 1)) == 1 else "s"])
 	if sl == "torso" and Suits.is_set(key):
 		bits.append(str(Suits.perk_of(key).name))
+		if Suits.whole_text(key) != "":
+			bits.append("whole set: energy blade and shield")
 	return ", ".join(bits) if not bits.is_empty() else "cosmetic"
 
 func armour_acts(sl: String) -> Array:
@@ -431,14 +492,12 @@ func stats_block(v: VBoxContainer, w: float):
 		["Shield", "%d" % int(p.max_shield()), p.max_shield() / 100.0, ui.C_CYAN],
 		["Speed", "%d%%" % int(round(p.suit_speed() * 100.0)), p.suit_speed() / 1.2, ui.C_ACC],
 		["Backpack", "%d / %d" % [lo.used(), lo.capacity()], float(lo.used()) / float(maxi(1, lo.capacity())), ui.C_DIM if lo.free_slots() >= 0 else ui.C_BAD]]
+	var strip := HBoxContainer.new()
+	strip.custom_minimum_size = Vector2(w, 0)
+	strip.add_theme_constant_override("separation", 18)
 	for r in rows:
-		var h := HBoxContainer.new()
-		var l: Label = ui.lbl(str(r[0]), 8, ui.C_TEXT)
-		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		h.add_child(l)
-		h.add_child(ui.lbl(str(r[1]), 8, Color.WHITE))
-		v.add_child(h)
-		v.add_child(_bar(float(r[2]), r[3], w, 5.0))
+		strip.add_child(_gauge(str(r[0]), str(r[1]), float(r[2]), r[3]))
+	v.add_child(strip)
 
 func belt_grid(v: VBoxContainer, w: float):
 	var p = g.personal
@@ -521,15 +580,17 @@ func pack_tiles() -> Array:
 	for i in range(sw.size()):
 		var gd: Dictionary = sw[i]
 		var key: String = lo.gun_key(gd)
-		var r := clampi(int(gd.get("r", 0)), 0, 3)
 		var sh: Vector2i = GUN_SHAPE.get(p.gun_cls(key), Vector2i(2, 1))
-		out.append({"key": "s%d" % i, "i": i, "k": GunMods.item_key(gd), "spare": true, "name": p.gun_name(gd), "col": Color(p.RARITY_COL[r]),
+		out.append({"key": "s%d" % i, "i": i, "k": GunMods.item_key(gd), "spare": true, "name": p.gun_name(gd), "col": tier_col(GunMods.item_key(gd)), "tier": tier(GunMods.item_key(gd)),
 			"icon": "gun", "tex": Style.gun_view(g, gd), "w": sh.x, "h": sh.y, "tip": "Spare gun · %d slots" % lo.gun_slots(key)})
 	for t in SlotGrid.item_tiles(lo, lo.pack()):
 		var sz: int = int(t.w)
 		var sh2: Vector2i = SHAPE.get(sz, Vector2i(sz, 1))
 		t.w = sh2.x
 		t.h = sh2.y
+		if str(t.k).get_slice(":", 0) in ["suit", "boost"] or lo.LOOT.has(str(t.k)):
+			t.tier = tier(str(t.k))
+			t.col = tier_col(str(t.k))
 		out.append(t)
 	# biggest first, so the grid packs tidily
 	out.sort_custom(func(a, b): return int(a.w) * int(a.h) > int(b.w) * int(b.h))
@@ -570,7 +631,7 @@ func pack_block(v: VBoxContainer, w: float):
 			var sl := k.split(":")[1]
 			acts2.append(["Wear", func(): lo.wear_from_pack(k), sl == "pack" and not p.pack_fits(k.split(":")[2]), "Needs a heavier core" if sl == "pack" else ""])
 		if at_ship and not k.begins_with("mag:"):
-			acts2.append(["To lockers", func(): lo.unload(k, n), false])
+			acts2.append(["To the base safe" if g.losses.at_base() else "To lockers", func(): lo.unload(k, n), false])
 		if market and lo.value_of(k) > 0.0:
 			acts2.append(["Sell %s" % g.fmt(lo.value_of(k) * n), func(): lo.sell(k, n, false), false])
 		acts2.append(["Drop", func(): g.dropped.drop(k, n), dl != "", dl])
@@ -580,7 +641,7 @@ func pack_block(v: VBoxContainer, w: float):
 		return {"sub": "%d slot%s%s" % [sz, "" if sz == 1 else "s", ("  ·  worth %s CR each" % g.fmt(lo.value_of(k))) if lo.value_of(k) > 0.0 else ""], "acts": acts2}, after, w)
 	var row: Array = []
 	if at_ship and not lo.pack().is_empty():
-		row.append(_btn("Everything to the lockers", func(): lo.unload_all()))
+		row.append(_btn("Everything into storage", func(): lo.unload_all()))
 	if market and lo.sell_value() > 0.0:
 		row.append(_btn("Sell all valuables (%s CR)" % g.fmt(lo.sell_value()), func(): lo.sell_all()))
 	if not row.is_empty():
@@ -661,7 +722,8 @@ func nearby_block(v: VBoxContainer, w: float):
 		list.add_child(ui.wrap_lbl("Nothing on the floor here. Drag anything onto this panel to drop it; it stays until you leave (for good on your ship and at your base).", 8, ui.C_DIM, w - 20.0))
 
 ## The crate, body or body box you're searching, across the top: a card
-## per item with its Take button; drag them down onto your gear, or your
+## per item with its Take button (loot_reveal.gd, which also covers what a
+## crate holds until the search has found it); drag them down onto your gear, or your
 ## things up into it.
 func container_strip(v: VBoxContainer, w: float):
 	var lo = g.loadout
@@ -676,68 +738,25 @@ func container_strip(v: VBoxContainer, w: float):
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 6)
 	zone.add_child(col)
-	var flow := HFlowContainer.new()
-	flow.add_theme_constant_override("h_separation", 6)
-	flow.add_theme_constant_override("v_separation", 6)
-	col.add_child(flow)
-	var tagged: Array = opts.get("tagged", [])
-	for e in items:
-		var k := str(e.k)
-		var n := int(e.n)
-		var ic: Color = lo.item_col(k)
-		var card := PanelContainer.new()
-		card.add_theme_stylebox_override("panel", _card_box(ic, true))
-		card.custom_minimum_size = Vector2(180, 0)
-		var cv := VBoxContainer.new()
-		cv.add_theme_constant_override("separation", 2)
-		var art := TextureRect.new()
-		art.custom_minimum_size = Vector2(160, 56)
-		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var gt: Texture2D = Style.gun_view(g, GunMods.from_item(k)) if lo.kind_of(k) == "gun" else null
-		art.texture = gt if gt != null else Style.icon(SlotGrid.icon_for(k), ic, 4)
-		cv.add_child(art)
-		var nm: String = ("%d CR" % n) if k == "cr" else lo.item_name(k) + (" x%d" % n if n > 1 else "")
-		var nl: Label = ui.lbl(nm, 8, Color.WHITE)
-		nl.clip_text = true
-		cv.add_child(nl)
-		var bn := CrateLoot.band_of(k)
-		var worth: float = lo.value_of(k) * n
-		if not lo.kind_of(k) in ["cr", "cargo"]:
-			cv.add_child(ui.lbl(str(g.personal.RARITY[bn]).capitalize() + (" · sells for %s CR" % g.fmt(worth) if worth > 0.0 else ""), 8, Color(g.personal.RARITY_COL[bn])))
-		var b: Button
-		if lo.kind_of(k) == "cargo":
-			var is_tagged: bool = tagged.has(e)
-			var cb: Callable = opts.get("on_tag", func(_x): pass)
-			b = ui.btn("Tagged" if is_tagged else "Tag for robots", func():
-				cb.call(e)
-				_redo(), is_tagged or not opts.has("on_tag"))
-		else:
-			var why: String = lo.take_lock(k, 1)
-			b = ui.btn("Take", func():
-				lo.take(e)
-				g.audio.play("collect", Vector2.ZERO, -6.0)
-				_redo(), why != "", why)
-			card.tooltip_text = why
-			card.mouse_filter = Control.MOUSE_FILTER_STOP
-			card.set_drag_forwarding(func(_at): return _drag_preview(card, {"inv": "loot", "e": e, "k": k}, SlotGrid.icon_for(k), ic), Callable(), Callable())
-		cv.add_child(b)
-		card.add_child(cv)
-		flow.add_child(card)
-	if items.is_empty():
-		flow.add_child(ui.lbl("Empty. Drag your own things here to leave them.", 8, ui.C_DIM))
+	var all := {}
+	var cards := LootReveal.new(self, items, opts, func():
+		if all.has("btn") and is_instance_valid(all.btn):
+			all.btn.disabled = false)
+	col.add_child(cards)
 	var row: Array = []
 	if opts.has("box"):
 		row.append(_btn("Put it all back on", func():
 			var got: Array = lo.recover(opts.box)
 			if not got.is_empty():
 				g.notify("Recovered: " + ", ".join(got.slice(0, 5)), Color("#8fe07a"))))
-	row.append(_btn("Take all", func():
-		var got: Array = lo.take_all(items)
+	var bt := _btn("Take all", func():
+		var got: Array = lo.take_all(LootReveal.found(items))
+		lo.tidy(items)
 		if not got.is_empty():
 			g.audio.play("collect", Vector2.ZERO)
-			g.notify("Took: " + ", ".join(got.slice(0, 5)), Color("#f6e3a6")), items.is_empty()))
+			g.notify("Took: " + ", ".join(got.slice(0, 5)), Color("#f6e3a6")), LootReveal.found(items).is_empty())
+	all["btn"] = bt
+	row.append(bt)
 	col.add_child(ui.hbox(row))
 	v.add_child(zone)
 

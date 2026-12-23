@@ -144,7 +144,7 @@ func take(id: String, ctx: String) -> bool:
 	for k in it.loot:
 		var left: int = int(it.loot[k]) - g.loadout.pack_add(k, int(it.loot[k]))
 		if left > 0:
-			g.loadout.locker()[k] = int(g.loadout.locker().get(k, 0)) + left
+			g.gear._add(g.losses.safe() if g.losses.at_base() else g.loadout.locker(), k, left)
 	g.notify("Taken apart: %s. You got %s" % [str(it.name), text(it.back, it.loot)], Color("#8fe07a"))
 	if g.get("audio") != null and not g.smoke:
 		g.audio.play("build", Vector2.ZERO)

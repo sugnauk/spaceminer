@@ -124,7 +124,7 @@ static func step(s, dt: float):
 static func _theirs(s, dt: float):
 	var n: Dictionary = s.night
 	n.cd = float(n.cd) - dt
-	if float(n.cd) > 0.0 or s.dead or s.leaving:
+	if float(n.cd) > 0.0 or s.dead or s.leaving or s.duel.shut_in():
 		return
 	var who = null
 	for e in s.enemies:
@@ -270,8 +270,25 @@ static func _glow_node(s) -> Node2D:
 		s.night.glow = gn
 	return gn
 
+static var _soft: GradientTexture2D
+
 static func _draw_glow(s, n: Node2D):
 	var vt: float = s.vox.view_tan
+	if s.map.has("lair"):              # a boss's own ground: whatever shines in the fight, shines on it
+		if _soft == null:
+			_soft = GradientTexture2D.new()
+			_soft.width = 128
+			_soft.height = 128
+			_soft.fill = GradientTexture2D.FILL_RADIAL
+			_soft.fill_from = Vector2(0.5, 0.5)
+			_soft.fill_to = Vector2(1.0, 0.5)
+			_soft.gradient = Gradient.new()
+			_soft.gradient.offsets = PackedFloat32Array([0.0, 0.4, 1.0])
+			_soft.gradient.colors = PackedColorArray([Color.WHITE, Color(0.42, 0.42, 0.42), Color.BLACK])
+		for l in s.vox.lights:
+			var rad := Vector2(1.0, 0.92) * float(l[2]) * 0.95
+			var c: Vector2 = (l[0] as Vector2) - Vector2(0, s.ground_lift(l[0]) * vt)
+			n.draw_texture_rect(_soft, Rect2(c - rad, rad * 2.0), false, Color(l[3]) * minf(0.55, float(l[4]) * 0.24))
 	for f in s.night.list:
 		if float(f.t) < FLY_T:
 			continue

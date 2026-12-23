@@ -181,7 +181,7 @@ class View extends Board:
 				names.append(p)             # a landmark or a room: its name on the ground, no pin
 				continue
 			var pin := {"p": p.p, "name": p.name, "sub": p.sub, "icon": p.icon, "col": p.col, "group": p.group, "z": 0.0, "big": p.kind in ["exit", "objective", "ship"],
-				"pri": {"objective": 9.0, "exit": 8.0, "ship": 8.0, "lift": 5.0, "door": 4.0}.get(str(p.kind), 3.0 if p.id != "" else 2.0), "kind": p.kind}
+				"pri": {"objective": 9.0, "box": 8.5, "exit": 8.0, "ship": 8.0, "lift": 5.0, "door": 4.0}.get(str(p.kind), 3.0 if p.id != "" else 2.0), "kind": p.kind}
 			for rm in f.rooms:
 				if rm.has("id") and str(rm.id) == str(p.id) and str(rm.id) != "":
 					pin.p = (rm.r as Rect2).get_center()      # a shop's pin stands in it, its route ends at the door

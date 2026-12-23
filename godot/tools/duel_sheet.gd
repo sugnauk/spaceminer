@@ -77,6 +77,7 @@ class Stub:
 	var mt := 0.0
 	var opened := {}
 	var glance := false
+	var box := Rect2(-9999, -9999, 10, 10)
 	var ph := "off"
 	var e := {}
 	var solids: Array = []

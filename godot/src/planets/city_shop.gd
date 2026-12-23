@@ -25,6 +25,7 @@ const Style := preload("res://src/ui/ui_style.gd")
 const Kiosk := preload("res://src/ui/kiosk.gd")
 const Capitals := preload("res://src/planets/capitals.gd")
 const Card := preload("res://src/stations/shop_card.gd")
+const Rarity := preload("res://src/onfoot/rarity.gd")
 
 var zone := ""
 var items
@@ -122,12 +123,12 @@ func list() -> Array:
 	if workshop:
 		return makes().range_of(str(site.get("key", "")))
 	if shelf:
-		return with_mods(items.stock(zone).filter(func(it): return not NOT_GOODS.has(str(it.kind))))
+		return with_mods(items.plain(items.stock(zone)).filter(func(it): return not NOT_GOODS.has(str(it.kind))))
 	if not showroom():
 		var cat_zone: bool = items.CATALOGUE.has(zone)
 		if cat_zone and (catalogue or not outpost()):
 			return items.catalogue(zone).filter(func(it): return items.sellable(it))
-		return with_mods(items.stock(zone).filter(func(it): return not str(it.kind) in ["catalogue", "gunbench"]))
+		return with_mods(items.plain(items.stock(zone)).filter(func(it): return not str(it.kind) in ["catalogue", "gunbench"]))
 	var out: Array = []
 	var mk := maker()
 	for i in range(g.db.data.HULLS.size()):
@@ -230,12 +231,15 @@ func item_row(item: Dictionary, d: Dictionary, selected: bool, cb: Callable) -> 
 	nv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var nm: Label = g.ui.lbl(str(d.name), 8, Style.WHITE)
 	nm.add_theme_font_override("font", g.ui.ui_bold)
+	var tier := Rarity.of_item(item)
+	if tier > 0:
+		nm.add_theme_color_override("font_color", Rarity.col(tier).lightened(0.2))
 	nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	nm.clip_text = true
 	nv.add_child(nm)
 	var kt := Card.kind_tag(g, item, d)
 	if kt != "":
-		nv.add_child(Kiosk.caps(g, kt, tint.lightened(0.3)))
+		nv.add_child(Kiosk.caps(g, (Rarity.title(tier).to_upper() + "  ·  " if tier >= 0 else "") + kt, Rarity.col(tier) if tier > 0 else tint.lightened(0.3)))
 	h.add_child(nv)
 	var tt: Array = Card.tag_text(g, d)
 	var pr := price_of(item, d)

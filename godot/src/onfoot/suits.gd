@@ -31,6 +31,7 @@ const POCKETS := [[0, 4, 2], [0, 6, 3], [0, 8, 4]]
 const PRICE := [[250.0, 500.0, 350.0], [600.0, 1400.0, 900.0], [1200.0, 3000.0, 1900.0]]
 const SHIELD := [15.0, 30.0, 45.0]
 const TIER_MULT := [1.0, 1.0, 1.25, 1.5]
+const RELIC_MULT := 1.75          # what only a boss or a giant gives: as far past Epic as a Relic gun is (personal.gd RARITY_MULT)
 const TIER_PRICE := [1.0, 1.0, 2.4, 5.5]
 ## Speed: each piece weighs class x its slot's share; 1.06 at none,
 ## about 0.93 in a full medium suit, 0.80 in a full heavy one.
@@ -228,12 +229,17 @@ static func piece(slot: String, key: String, mk := 0) -> Dictionary:
 	var s: Dictionary = SETS[key]
 	var c := int(s.cls)
 	var t := clampi(maxi(int(s.tier), mk), 1, MK_MAX)
+	var mult: float = RELIC_MULT if relic(key) else float(TIER_MULT[t])
 	var noun: String = {"helmet": "helmet", "torso": "core", "legs": "legs"}[slot]
 	return {"name": "%s %s %s" % [str(s.name), noun, TIER_NAMES[t]], "cls": c, "tier": t,
-		"hp": float(HP[c][si]) * float(TIER_MULT[t]), "cut": float(CUT[c][si]) * float(TIER_MULT[t]),
+		"hp": float(HP[c][si]) * mult, "cut": float(CUT[c][si]) * mult,
 		"pockets": int(POCKETS[c][si]) + (t - 1) * (1 if si > 0 else 0),
-		"shield": (float(SHIELD[c]) * float(TIER_MULT[t])) if slot == "helmet" else 0.0,
+		"shield": (float(SHIELD[c]) * mult) if slot == "helmet" else 0.0,
 		"price": round(float(PRICE[c][si]) * float(TIER_PRICE[t]) / 10.0) * 10.0, "set": key, "slot": slot}
+
+## Is a set Relic: never sold, only won or made (bosses.gd earned())?
+static func relic(key: String) -> bool:
+	return preload("res://src/onfoot/bosses.gd").earned(key)
 
 ## Price of a whole set (helmet, core and legs), 10% off as a bundle.
 static func set_price(key: String) -> float:
@@ -260,6 +266,11 @@ static func perk_of(key: String) -> Dictionary:
 static func perk_text(key: String) -> String:
 	var k := perk_of(key)
 	return "" if k.is_empty() else "%s: %s" % [str(k.name), str(k.text)]
+
+## What wearing all of a set wakes (arc_pairs.gd), " Whole set: ..." or "".
+static func whole_text(key: String) -> String:
+	var w: String = preload("res://src/onfoot/arc_pairs.gd").text(key)
+	return "" if w == "" else " " + w
 
 ## One-line stats for a piece: "Medium · +26 health · 10% armour · 6 slots".
 static func piece_text(slot: String, key: String, mk := 0) -> String:

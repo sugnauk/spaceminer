@@ -456,6 +456,9 @@ func _upgrade_bar():
 	var pk := Suits.perk_text(str(p.look().get("torso", "")))
 	if pk != "":
 		kids.append(para("Perk, from your core. %s." % pk, Style.WHITE))
+	var whole: String = Suits.whole_text(str(p.look().get("torso", "")))
+	if whole != "":
+		kids.append(para(whole.strip_edges(), Style.WHITE))
 	for sl in Suits.SLOTS if UPGRADES.has(mode) else []:
 		var key := str(p.look().get(sl, ""))
 		var price: float = p.upgrade_price(sl, key)

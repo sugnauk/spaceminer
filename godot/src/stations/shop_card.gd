@@ -14,6 +14,7 @@ const Items := preload("res://src/stations/shop_items.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 const Kiosk := preload("res://src/ui/kiosk.gd")
 const SalesUI := preload("res://src/stations/sales_ui.gd")
+const Rarity := preload("res://src/onfoot/rarity.gd")
 
 ## Locks that mean "this is already yours", shown green, not red.
 const MINE := ["Fitted", "Wearing", "Equipped", "Applied", "Owned", "Insured", "Fully upgraded", "Your ship"]
@@ -28,6 +29,7 @@ static func build(g, box: VBoxContainer, item: Dictionary, inf: Dictionary, zone
 	var tint: Color = Items.livery(zone) if zone >= 0 else Color("#d9a522")
 	var col: Color = tint.lightened(0.15)
 	var width := float(opts.get("width", 230.0 if g.touch else 300.0))
+	var tier := Rarity.of_item(item)
 	if bool(opts.get("brand", true)) and zone >= 0 and not inf.get("no_brand", false):
 		var z: Dictionary = Items.ZONES[zone]
 		var sg: Array = Items.title(g, zone)
@@ -42,13 +44,15 @@ static func build(g, box: VBoxContainer, item: Dictionary, inf: Dictionary, zone
 		head.add_child(hv)
 		box.add_child(head)
 	if bool(opts.get("preview", true)) and not g.touch:
-		var pv := preview(g, str(inf.get("model", "")), Vector2i(int(width), 96), tint)
+		var pv := preview(g, str(inf.get("model", "")), Vector2i(int(width), 96), tint, tier)
 		if pv != null:
 			box.add_child(pv)
 	var tag := kind_tag(g, item, inf)
 	if tag != "":
 		box.add_child(Kiosk.caps(g, tag, tint.lightened(0.4)))
 	box.add_child(UI.title_lbl(str(inf.name).to_upper(), 16, Color.WHITE))
+	if tier >= 0:
+		box.add_child(tier_chip(g, item, tier))
 	if str(inf.get("trick", "")) != "":
 		box.add_child(Kiosk.caps(g, "ABILITY  ·  " + str(inf.trick), Style.CYAN))
 	box.add_child(UI.wrap_lbl(str(inf.desc), 8, UI.C_DIM, width))
@@ -65,7 +69,7 @@ static func build(g, box: VBoxContainer, item: Dictionary, inf: Dictionary, zone
 	var rows := stat_rows(g, item)
 	if str(item.get("kind", "")) == "gun" and not g.touch:
 		# UI overhaul stage 3: bars against the gun of its kind you carry
-		var gc := gun_compare(g, str(item.key), width, tint)
+		var gc := gun_compare(g, str(item.key), width, tint, tier)
 		if gc != null:
 			box.add_child(gc)
 			rows = []
@@ -171,11 +175,13 @@ static func dest_box(g, item: Dictionary, inf: Dictionary, tint: Color, redraw: 
 
 ## A gun's numbers as bars (a share of the best of any gun), with a tick
 ## where the ready gun of its kind you carry stands and the difference.
-static func gun_compare(g, key: String, width: float, tint: Color) -> Control:
+static func gun_compare(g, key: String, width: float, tint: Color, r := 0) -> Control:
 	var p = g.get("personal")
 	if p == null or not p.WEAPONS.has(key):
 		return null
-	var w: Dictionary = p.WEAPONS[key]
+	var w: Dictionary = p.WEAPONS[key].duplicate()
+	w.dmg = float(w.dmg) * float(p.RARITY_MULT[clampi(r, 0, 3)])
+	w.mag = roundi(float(w.mag) * p.mag_mult(r))
 	var cls: String = p.gun_cls(key)
 	var mine := {}
 	var lo = g.get("loadout")
@@ -316,6 +322,17 @@ static func armour_compare(g, item: Dictionary, width: float, tint: Color) -> Co
 static func mine(inf: Dictionary) -> bool:
 	return bool(inf.get("owned", false)) or MINE.has(str(inf.lock))
 
+## How rare it is, and for a better copy of a gun what that gives.
+static func tier_chip(g, item: Dictionary, r: int) -> Label:
+	var text := Rarity.title(r)
+	if str(item.get("kind", "")) == "gun" and r > 0:
+		text += "  ·  %d%% more damage" % roundi((float(g.personal.RARITY_MULT[r]) - 1.0) * 100.0)
+	var l: Label = g.ui.lbl(text, 8, Rarity.col(r))
+	l.add_theme_font_override("font", g.ui.ui_bold)
+	l.add_theme_stylebox_override("normal", Style.chip(Rarity.col(r)))
+	l.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	return l
+
 ## A status chip: green when it's yours, red when something's in the way.
 static func status_chip(g, text: String, good: bool) -> Label:
 	var c: Color = Style.GOOD if good else Style.BAD
@@ -351,7 +368,7 @@ static func price_strip(g, inf: Dictionary, discount := 0.0) -> HBoxContainer:
 
 ## The voxel model in a framed picture, or null when there's nothing to
 ## draw (Classic graphics, tools, or the item has no model).
-static func preview(g, model: String, size: Vector2i, tint: Color) -> Control:
+static func preview(g, model: String, size: Vector2i, tint: Color, tier := -1) -> Control:
 	if model == "" or g.get("vworld") == null or g.vworld == null:
 		return null
 	var tex: Texture2D = Style.gun_pic(model.trim_prefix("vx_gun_")) if model.begins_with("vx_gun_") else g.vworld.thumb(model, size, -0.55 if model.begins_with("vx_ship_") else -0.35)
@@ -364,6 +381,8 @@ static func preview(g, model: String, size: Vector2i, tint: Color) -> Control:
 	s.border_width_bottom = 2
 	s.content_margin_top = 2
 	s.content_margin_bottom = 2
+	if tier > 0:
+		Rarity.card(s, tier, 0.7)
 	p.add_theme_stylebox_override("panel", s)
 	var tr := TextureRect.new()
 	tr.texture = tex

@@ -204,6 +204,7 @@ func ensure_mode():
 		sc.register_mode("warbase", {"scene": "res://src/stations/warbase_raid.gd", "sequence": seq, "exit_sequence": seq, "keep_sim": true})
 		sc.register_mode("pit", {"scene": "res://src/stations/pit_fight.gd", "sequence": "fade", "exit_sequence": "fade", "keep_sim": true})
 		sc.register_mode("heart", {"scene": "res://src/stations/heart_raid.gd", "sequence": seq, "exit_sequence": seq, "keep_sim": true})
+		sc.register_mode("vault", {"scene": "res://src/stations/vault_raid.gd", "sequence": seq, "exit_sequence": seq, "keep_sim": true})
 		sc.register_mode("roofs", {"scene": "res://src/planets/rooftops.gd", "sequence": "fade", "exit_sequence": seq, "keep_sim": true})
 		sc.register_mode("hulk", {"scene": "res://src/stations/prison_ship.gd", "sequence": seq, "exit_sequence": seq, "keep_sim": true})
 		sc.register_mode("refinery", {"scene": "res://src/stations/refinery.gd", "sequence": seq, "exit_sequence": seq, "keep_sim": true})
@@ -800,7 +801,8 @@ func crime(m: Dictionary):
 	g.combat.alert("Facility security logged you: crimestat %d" % lvl, Color("#ff6b4a"))
 
 ## You went down on foot. With any crimestat you wake up in prison;
-## otherwise in the med bay, minus a medical bill. Returns "prison" or "med".
+## otherwise in the med bay. What it costs is what you had on you
+## (careers/losses.gd), never credits. Returns "prison" or "med".
 func on_death() -> String:
 	var s := st()
 	s.deaths = int(s.deaths) + 1
@@ -808,14 +810,12 @@ func on_death() -> String:
 	if g.get("law") != null and g.law.max_wanted() >= 1:
 		g.law.imprison()
 		return "prison"
-	var bill := minf(float(g.S.credits), 250.0 + 150.0 * float(active().get("tier", 1)))
-	g.S.credits = float(g.S.credits) - bill
 	var med := int(g.pilot.st().get("med_wi", 0))
 	if med != int(g.S.current) and med >= 0 and med < g.S.worlds.size() and g.progress.planet_open(med):
 		g.travel(med)
 	g.S.player = Vector2(0, 220)
 	g.S.velocity = Vector2.ZERO
-	g.combat.alert("You were knocked out. You wake in the med bay (bill %s CR)" % g.fmt(bill), Color("#ff6b4a"))
+	g.combat.alert("You died. You wake in the med bay", Color("#ff6b4a"), false)
 	return "med"
 
 ## Space side: board the site when you fly up to it.
@@ -847,17 +847,14 @@ func hud_text() -> String:
 	var m := active()
 	if m.is_empty():
 		return ""
-	var bx := ""
-	if g.get("loadout") != null and not g.loadout.boxes_for(str(m.get("id", ""))).is_empty():
-		bx = " · your body box is there"
 	if m.has("site_key"):
-		return "Contract: %s · land at %s" % [str(m.name), place_name(m) + bx]
+		return "Contract: %s · land at %s" % [str(m.name), place_name(m)]
 	if int(g.S.current) != int(m.wi):
-		return "Contract: %s · travel to %s%s" % [str(m.name), place_name(m), bx]
+		return "Contract: %s · travel to %s" % [str(m.name), place_name(m)]
 	if board_lock(m) != "":
 		var left := picket(m).size()
-		return "Contract: %s · %s%s" % [str(m.name), ("picket: %d ships left" % left) if m.get("picket_up", false) else "a picket guards the bunker", bx]
-	return "Contract: %s · %d m%s" % [str(m.name), int(g.S.player.distance_to(site_pos(m)) / 10.0), bx]
+		return "Contract: %s · %s" % [str(m.name), ("picket: %d ships left" % left) if m.get("picket_up", false) else "a picket guards the bunker"]
+	return "Contract: %s · %d m" % [str(m.name), int(g.S.player.distance_to(site_pos(m)) / 10.0)]
 
 func draw_voxel(v, wi: int):
 	var m := active()

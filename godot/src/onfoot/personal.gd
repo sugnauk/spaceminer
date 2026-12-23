@@ -399,8 +399,8 @@ func info(slot: String, key: String) -> Dictionary:
 
 # Armour upgrades: any helmet, core or legs of a set can be raised to Mk III
 # for the difference in price; it keeps its look. What you paid for belongs
-# to that piece's design for good (st().mk, "slot:set" -> Mk), so losing the
-# piece in the field and finding or buying it again keeps its Mk. The shop
+# to that piece's design (st().mk, "slot:set" -> Mk) until you die in it
+# (careers/losses.gd). The shop
 # price and what a piece sells for stay those of the Mk it's sold at.
 
 func marks() -> Dictionary:
@@ -503,6 +503,8 @@ func grant(slot: String, key: String):
 		st().owned[slot] = [""]
 	if not owns(slot, key):
 		(st().owned[slot] as Array).append(key)
+		if g != null and g.get("losses") != null:
+			g.losses.stored(slot, key)      # until you put it on
 
 ## Drop a piece from what you own (lost in a body box, sold, ...). Takes it
 ## off first if you wear it.
@@ -512,6 +514,8 @@ func ungrant(slot: String, key: String):
 	if str(look().get(slot, "")) == key:
 		look()[slot] = ""
 	(st().owned.get(slot, []) as Array).erase(key)
+	if g != null and g.get("losses") != null:
+		g.losses.unstored(slot, key)
 
 func wear(slot: String, key: String) -> bool:
 	if not owns(slot, key):
@@ -520,7 +524,12 @@ func wear(slot: String, key: String) -> bool:
 		if g != null:
 			g.notify("The %s needs a %s or heavier core" % [str(info("pack", key).get("name", key)), Suits.CLASS_NAMES[piece_class("pack", key)].to_lower()], Color("#ff8a4a"))
 		return false
+	var old := str(look().get(slot, ""))
 	look()[slot] = key
+	if g != null and g.get("losses") != null:
+		if old != key:
+			g.losses.stored(slot, old)
+		g.losses.unstored(slot, key)
 	if slot == "torso" or slot == "pack":
 		# a lighter core can't carry the pack; the pack sets how many big
 		# guns ride on your back
@@ -720,6 +729,10 @@ func gun() -> Dictionary:
 		return {"key": "pistol", "r": 0}
 	return gs[clampi(int(st().gun), 0, gs.size() - 1)]
 
+## A better copy holds more too: half as much again as it hits harder.
+static func mag_mult(r: int) -> float:
+	return 1.0 + (float(RARITY_MULT[clampi(r, 0, 3)]) - 1.0) * 0.5
+
 ## A weapon's stats with its rarity applied.
 func gun_stats(gd: Dictionary) -> Dictionary:
 	var base: Dictionary = WEAPONS.get(str(gd.key), WEAPONS.pistol).duplicate()
@@ -728,7 +741,7 @@ func gun_stats(gd: Dictionary) -> Dictionary:
 	base.power = float(gd.get("power", base.get("power", 1.0)))      # how strong its trick is (gun_tricks.gd)
 	base.reload = float(base.reload) * (1.0 - boost("reload")) * (1.0 - perk("reload"))
 	base.spread = float(base.spread) * (1.0 - boost("spread")) * (1.0 - perk("spread"))
-	base.mag = int(round(float(base.mag) * (1.0 + (m - 1.0) * 0.5)))
+	base.mag = int(round(float(base.mag) * mag_mult(int(gd.get("r", 0)))))
 	# v0.55 local makes: an outpost workshop's traits (src/planets/local_makes.gd)
 	var mk := str(gd.get("make", ""))
 	if mk != "":
@@ -753,28 +766,36 @@ func gun_name(gd: Dictionary) -> String:
 		made = g.sites.capitals.makes.prefix(str(gd.make)) + " "
 	return ("" if r == 0 else RARITY[r].capitalize() + " ") + made + str(WEAPONS.get(str(gd.key), WEAPONS.pistol).name)
 
-func buy_gun(key: String) -> bool:
+## The gun you have on you that is at least this good a copy (its place in
+## your loadout), -1 for none.
+func has_gun(key: String, r := 0) -> int:
+	var l: Array = st().guns
+	for i in range(l.size()):
+		if str(l[i].key) == key and int(l[i].get("r", 0)) >= r:
+			return i
+	return -1
+
+func buy_gun(key: String, r := 0, price := -1.0) -> bool:
 	var w: Dictionary = WEAPONS.get(key, {})
 	if w.is_empty() or w.get("rare", false):
 		return false
-	for gd in st().guns:
-		if str(gd.key) == key and int(gd.get("r", 0)) == 0:
-			st().gun = st().guns.find(gd)
-			return true
-	if float(g.S.credits) < float(w.price):
+	if has_gun(key, r) >= 0:
+		st().gun = has_gun(key, r)
+		return true
+	if price < 0.0:
+		price = float(w.price)
+	if float(g.S.credits) < price:
 		g.notify("Not enough credits", Color("#ff8a4a"))
 		return false
 	var lo = g.get("loadout")
 	if lo != null and not lo.can_carry(key) and not lo.ship_room_gun():
 		g.notify("No room: your loadout, inventory and weapon wall are full", Color("#ff8a4a"))
 		return false
-	g.S.credits = float(g.S.credits) - float(w.price)
-	var where := add_gun(key, 0)
+	g.S.credits = float(g.S.credits) - price
+	var where := add_gun(key, r)
 	if where == "loadout":
-		for i in range(st().guns.size()):
-			if str(st().guns[i].key) == key:
-				st().gun = i
-	g.notify("Bought: %s%s" % [str(w.name), {"loadout": "", "stowed": " (stowed in your inventory)", "ship": " (sent to your ship's weapon wall)"}.get(where, "")], Color("#8fe07a"))
+		st().gun = maxi(0, has_gun(key, r))
+	g.notify("Bought: %s%s" % [gun_name({"key": key, "r": r}), {"loadout": "", "stowed": " (stowed in your inventory)", "ship": " (sent to your ship's weapon wall)"}.get(where, "")], Color("#8fe07a"))
 	return true
 
 ## Add a weapon to you: the loadout if there's a free slot, else stowed in
@@ -918,13 +939,15 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 		bname = "vx_chr_body_" + arms
 	if not v.has_sprite(bname):
 		bname = "vx_chr_body_" + legs
-	if not act.is_empty():
+	var bladed: bool = str(act.get("arms", "")) == "pair"      # arms and what they hold are arc_pairs.gd's
+	if not act.is_empty() and not bladed:
 		bname = Acts.body_model(act)
 	if not v.has_sprite(bname):
 		v.put("vx_chr_player_idle", p, face, 1.0, Color(0, 0, 0, 1), lift, order)
 		return
 	v.begin_group()
-	v.put(bname, p, face, 1.0, slot_tint(SLOT_SUIT), lift, order)
+	if not bladed:
+		v.put(bname, p, face, 1.0, slot_tint(SLOT_SUIT), lift, order)
 	var low := lift             # legs and arms are posed with the body
 	if pose == "sit" or act.get("low", false):
 		lift -= SIT_DROP
@@ -948,7 +971,7 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 		Cloth.torso(v, cloth[ck], tor, p, face, slot_tint(SLOT_TORSO), lift, order, legs, Cloth.held(str(lk.get("pack", "")), Carry.slung(v, guns, drawn)), low, str(lk.get("pack", "")) != "")
 		if act.is_empty():
 			put_arms(v, tor, arms if arms != "" else Gait.arms_of(legs), p, face, slot_tint(SLOT_TORSO), low, order + 0.0012)
-		else:
+		elif not bladed:
 			v.put(Acts.arms_model(act, tor), p, face, 1.0, slot_tint(SLOT_TORSO), low, order + 0.0012)
 	var pk := str(lk.get("pack", ""))
 	if pk != "":
