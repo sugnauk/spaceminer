@@ -274,7 +274,7 @@ func _step_fx(dt: float):
 		puff_t = 0.18
 		for l in Gear.stand(room.vox, room.ship_model, p, yaw, sc):
 			if Vector2.from_angle(float(l[1])).dot(-v.normalized()) > 0.4:
-				port.vent(l[3], gz + z + 9.0 * sc, float(l[1]), 0.4 * sc, 0.45)
+				port.vent(l[2], gz + z + 9.0 * sc, float(l[1]), 0.4 * sc, 0.45)
 
 # ---------------------------------------------------------------- draw
 
