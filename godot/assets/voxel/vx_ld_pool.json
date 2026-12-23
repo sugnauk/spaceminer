@@ -1,0 +1,11 @@
+{
+ "name": "vx_ld_pool",
+ "voxel": 1.5,
+ "w": 142,
+ "h": 86,
+ "pad": 1,
+ "depth": 14,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

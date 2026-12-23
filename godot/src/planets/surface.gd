@@ -992,7 +992,6 @@ func _stands():
 		stand_items = ShopItems.new(g)
 		stand_items.city = true
 		stand_items.outpost = str(site.get("kind", "")) == "outpost"
-	var outpost := str(site.get("kind", "")) == "outpost"
 	var per := {}
 	for sd in map.shop_stands:
 		var zone := str(sd.zone)
@@ -1002,11 +1001,7 @@ func _stands():
 				per[zone] = _picked(str(sd.zone), str(sd.pick))
 		elif not per.has(zone):
 			var lst: Array = stand_items.stock(zone).filter(func(it): return not STAND_SKIP.has(str(it.kind)))
-			if not outpost:
-				lst = Showroom.floor_items(zone, lst)
-			if outpost:
-				lst = lst.slice(0, int(preload("res://src/planets/capitals.gd").OUTPOST_SHELF.get(zone, 3)))
-			per[zone] = lst
+			per[zone] = Showroom.floor_items(zone, lst)
 		var items_z: Array = per[zone]
 		zone = str(sd.zone)
 		if int(sd.n) >= items_z.size():
@@ -1037,6 +1032,8 @@ func _picked(zone: String, pick: String) -> Array:
 			return Flagship.range_of(g, g.sites.capitals.maker(int(site.si)), "M").map(func(i): return {"kind": "hull", "key": i})
 		"":
 			return stand_items.stock(zone).filter(func(it): return not STAND_SKIP.has(str(it.kind)))
+		"suitset", "helmet", "pack":
+			return Flagship.Halls.pick(int(site.si), pick)
 	return stand_items.stock(zone).filter(func(it): return str(it.kind) == pick)
 
 func stand_info(st: Dictionary) -> Dictionary:
@@ -1221,9 +1218,6 @@ func _dev_spot(spot: String):
 		"bunker":
 			if map.has("bunker"):
 				p = Vector2(map.bunker.get_center().x, map.bunker.end.y + 3) * T
-		"post":
-			if map.has("post"):
-				p = Vector2(map.post.get_center()) * T + Vector2(4.0 * T, 2.0 * T)
 		"market":
 			if map.has("streets"):
 				p = Vector2(map.streets[0].get_center()) * T + Vector2(0, 2.0 * T)
@@ -1400,6 +1394,9 @@ func _process(dt: float):
 	feel.step(dt)
 	tactics.step(dt)
 	brood.step(dt)
+	robots.step(dt)
+	wreckers.step(dt)
+	company.step(dt)
 	tricks.step(dt)
 	gfx.step(dt)
 	Dropships.step(self, dt)
@@ -1670,7 +1667,7 @@ func spawn_enemy(p: Vector2, room: int, role := "?") -> Dictionary:
 
 func roll_role() -> String:
 	var r := super.roll_role()
-	if r == "" and str(mission.foe) != "husk" and rng.randf() < 0.04 * float(tier_n()):
+	if r == "" and not str(mission.foe) in ["husk", "machine", "wrecker"] and rng.randf() < 0.04 * float(tier_n()):
 		return "sniper"
 	return r
 
@@ -2092,7 +2089,7 @@ func open_shop(zone: String, workshop := false, section := "", hull := -1):
 	if modal != null:
 		modal.queue_free()
 	var m
-	if Terminal.LOOK.has(zone) and not workshop and str(site.get("kind", "")) != "outpost":
+	if Terminal.LOOK.has(zone) and not workshop:
 		var lk: Array = Terminal.LOOK[zone]
 		m = Terminal.Creator.new(g, self, str(lk[0]), "", str(lk[1]) if str(lk[1]) != "" else section)
 	elif zone == "law":

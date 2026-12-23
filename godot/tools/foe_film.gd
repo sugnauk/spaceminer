@@ -1,14 +1,20 @@
 extends SceneTree
-## Dev tool: a Vharr soldier or a hunting animal doing what it does, moment
+## Dev tool: a Vharr soldier, a security machine or a hunting animal doing what it does, moment
 ## by moment, in a real site. Run under xvfb-run:
 ##   godot --path godot --fixed-fps 60 -s res://tools/foe_film.gd -- out.png <kind> [l px away] [zoom] [frames, e.g. 10,40,60] [cols]
 ## kind: gunner, brute, leaper, spitter, officer (or "all": the five in one
 ## room), broodling, thorn, carrier, sketh, "kin" (the newer ones and two who
-## only work there, in one room), burrower, rimeclaw, mirejaw, razorwing. Frames count from the
+## only work there, in one room), warden, tick, arc (a pair), mender, breaker,
+## "robots" (all but the ticks), harpooner, sapper, burner, mortar, bike (two, on open
+## ground), handler, screener, hound, "company" (those and a guard), "wreckers" (those
+## and two of the crew), burrower, rimeclaw, mirejaw, razorwing. Frames count from the
 ## moment it notices you; you stand still and can't be put down.
 
 const Hunting := preload("res://src/planets/hunting.gd")
 const Biomes := preload("res://src/planets/biomes.gd")
+const FoeWreckers := preload("res://src/onfoot/foe_wreckers.gd")
+const FoeCompany := preload("res://src/onfoot/foe_company.gd")
+const FoeRobots := preload("res://src/onfoot/foe_robots.gd")
 var game: Node
 var frame := 0
 var out := "/tmp/foe.png"
@@ -64,8 +70,13 @@ func board():
 		g.S.current = g.sites.planet_of(st)
 		g.sites.enter(str(st.key), 0, {})
 		return
+	if kind == "bike":               # it needs open ground
+		var wild: Dictionary = g.sites.all().filter(func(q): return str(q.get("foe", "")) == "wrecker" and str(q.kind) == "ore")[0]
+		g.S.current = g.sites.planet_of(wild)
+		g.sites.enter(str(wild.key), 0, {})
+		return
 	var m: Dictionary = g.ground.make_offer(false)
-	m.merge({"type": "clear", "foe": "husk", "tier": 3, "seed": 4242, "wi": int(g.S.current)}, true)
+	m.merge({"type": "clear", "foe": "guard" if kind == "company" or FoeCompany.KINDS.has(kind) else "wrecker" if kind == "wreckers" or FoeWreckers.KINDS.has(kind) else "machine" if kind == "robots" or FoeRobots.KINDS.has(kind) else "husk", "tier": 3, "seed": 4242, "wi": int(g.S.current)}, true)
 	m.erase("mtwist")
 	m.erase("dil")
 	g.ground.st().active = m
@@ -90,20 +101,47 @@ func setup():
 		if kind != "mirejaw":
 			h._rouse(foe)
 		return
+	if kind == "bike":
+		room = game.sites.scene()
+		room.enemies.clear()
+		spot = room.clear_spot(room.player.p + Vector2(0, 160))
+		for i in range(2):
+			var b: Dictionary = room.spawn_enemy(room.clear_spot(spot + Vector2(away, i * 90.0 - 40.0)), 0, "")
+			room.wreckers.become(b, "bike")
+			b.state = "fight"
+			b.next = 0.2 + i * 2.0
+		foe = room.enemies[0]
+		return
 	room = game.scenes.mode_node
 	var r := Rect2(room.rooms[int(room.goal_room)])
 	var mid: Vector2 = r.get_center() * room.T
 	room.enemies.clear()
 	spot = room.clear_spot(mid - Vector2(away * 0.5, 0))
-	var ks: Array = ["officer", "brute", "gunner", "spitter", "leaper"] if kind == "all" else ["carrier", "thorn", "officer", "spitter"] if kind == "kin" else [kind]
+	var ks: Array = ["officer", "brute", "gunner", "spitter", "leaper"] if kind == "all" else ["carrier", "thorn", "officer", "spitter"] if kind == "kin" else ["warden", "arc", "arc", "breaker", "mender"] if kind == "robots" else ["screener", "handler", "", "hound"] if kind == "company" else ["burner", "harpooner", "sapper", "mortar", ""] if kind == "wreckers" else ["arc", "arc"] if kind == "arc" else [kind]
 	for i in range(ks.size()):
 		var e: Dictionary = room.spawn_enemy(room.clear_spot(spot + Vector2(away, 0) + [Vector2.ZERO, Vector2(-44, 6), Vector2(-10, -48), Vector2(4, 50), Vector2(-60, 58)][i]), int(room.goal_room), "heavy" if ks[i] == "brute" else "")
-		room.brood._become(e, ks[i])
+		if FoeRobots.KINDS.has(ks[i]):
+			room.robots.become(e, ks[i])
+		elif FoeWreckers.KINDS.has(ks[i]):
+			room.wreckers.become(e, ks[i])
+		elif FoeCompany.KINDS.has(ks[i]):
+			room.company.become(e, ks[i])
+		elif ks[i] != "":
+			room.brood._become(e, ks[i])
 		e.state = "fight"
 		e.face = PI
 		e.cool = 0.3
 		e.next = 0.3
 		foe = e if foe.is_empty() else foe
+	var arcs: Array = room.enemies.filter(func(o): return str(o.get("bot", "")) == "arc")
+	if arcs.size() == 2:
+		arcs[0].mate = int(arcs[1].n)
+		arcs[1].mate = int(arcs[0].n)
+	if kind == "mender":             # with something to mend
+		var w: Dictionary = room.spawn_enemy(room.clear_spot(foe.p + Vector2(-40, 26)), int(room.goal_room), "")
+		room.robots.become(w, "warden")
+		room.hurt_enemy(w, 9999.0, spot, true)
+		room.hurt_enemy(w, 9999.0, spot, true)
 	room.brood.kin.people.clear()
 	room.brood.kin.placed = true
 	if kind == "kin":

@@ -86,6 +86,9 @@ func at_deck(q: Vector2) -> Vector2:
 func deck_id() -> String:
 	return "base:" + side
 
+func whole_plan() -> Dictionary:
+	return Plans.plan(deck_id())
+
 func piece() -> Dictionary:
 	return BASES[side]
 
@@ -101,7 +104,7 @@ func generate():
 	side = str(mission.get("warbase", "vharr"))
 	bs = piece()
 	raised = true
-	var whole = Plans.plan(deck_id())
+	var whole = whole_plan()
 	var src = whole.floors[0].grid
 	prepare(src)
 	mw = int(bs.x1) - int(bs.x0) + PAD * 2
@@ -228,7 +231,7 @@ func _add(nm: String, kind: String, p: Vector2, lift := 0.0):
 		covers.append(box)
 
 func _dress():
-	var whole = Plans.plan(deck_id())
+	var whole = whole_plan()
 	for m in whole.marks:
 		var q := Vector2(m[2], m[3]) + off
 		if skip(m) or int(m[1]) != 0 or not tiles.has(Vector2i(q)) or q.distance_to((bs["in"] as Vector2) + off) < 1.8:

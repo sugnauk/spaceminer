@@ -8939,6 +8939,13 @@
    "hint": "Find Splitrock."
   },
   {
+   "key": "den_liner",
+   "cat": "places",
+   "title": "The Last Call",
+   "text": "A luxury liner that ran into a rock off the Aurora Expanse and never left. The passengers did. The ballroom floor is a fight pit now, and in the lounge Lucan Fairweather and the Evening Set plan break-ins over the good glasses.",
+   "hint": "Find the Last Call."
+  },
+  {
    "key": "sys_eidolon",
    "cat": "places",
    "title": "Eidolon Rift",
@@ -9308,6 +9315,20 @@
    "title": "Corporate security",
    "text": "Professional guards protecting facilities with vaults and data cores. Well drilled, well paid and well within their rights to shoot you.",
    "hint": "Fight corporate security on foot."
+  },
+  {
+   "key": "thr_foe_machine",
+   "cat": "threats",
+   "title": "Old security machines",
+   "text": "The company went under, the crew went home and nobody switched off the guards. Wardens open only to fire, ticks stick to you, arc sentries work in pairs, breakers flatten whatever you hide behind, and a mender gets the rest back up.",
+   "hint": "Fight old security machines on foot."
+  },
+  {
+   "key": "thr_foe_wrecker",
+   "cat": "threats",
+   "title": "The Wreckers",
+   "text": "They used to break old ships for scrap. Then they stopped waiting for the ships to be old. They fight with what they work with: harpoon lines, cutting charges, fuel jets, a mortar made from a docking ram, and bikes built out of tug engines.",
+   "hint": "Fight the Wreckers on foot."
   },
   {
    "key": "lore_charter",
@@ -13777,6 +13798,16 @@
     "starsalt"
    ],
    "line": "Weighs ore for the Clans by day and other people's ships by night. Never asks whose."
+  },
+  "lisle": {
+   "name": "Percy Lisle",
+   "system": "narrows",
+   "org": "evening_set",
+   "goods": [
+    "driftmoss",
+    "starsalt"
+   ],
+   "line": "Runs the first-class lounge at the Narrows. Reads every passenger list, so he knows who isn't at home."
   }
  },
  "TRUST_MAX": 4,
@@ -14182,6 +14213,35 @@
      "Its fixers offer runs a tier harder"
     ]
    ]
+  },
+  "evening_set": {
+   "name": "Evening Set",
+   "kind": "syndicate",
+   "faction": "",
+   "docks": [],
+   "reach": [
+    "aurora",
+    "highbank",
+    "narrows"
+   ],
+   "line": "Burglars with good manners. They read the guest list, wait for the lights to go out and take one thing.",
+   "trade": [
+    "fence"
+   ],
+   "earns": [
+    "run",
+    "fence"
+   ],
+   "minds": [
+    "betrayal"
+   ],
+   "access": [
+    [
+     3,
+     "inner_circle",
+     "Its fixers offer runs a tier harder"
+    ]
+   ]
   }
  },
  "PEOPLE": {
@@ -14412,6 +14472,23 @@
    "title": "Fixer",
    "contact": "tallow",
    "line": "Weighs ore for the Clans by day and other people's ships by night. Never asks whose."
+  },
+  "fairweather": {
+   "name": "Lucan Fairweather",
+   "role": "boss",
+   "side": "evening_set",
+   "home": "aurora",
+   "title": "Host of the Last Call",
+   "line": "Was the liner's purser the night she hit the rock. Everyone else left. He kept the keys, the guest list and the bar."
+  },
+  "lisle": {
+   "name": "Percy Lisle",
+   "role": "dealer",
+   "side": "evening_set",
+   "home": "narrows",
+   "title": "Fixer",
+   "contact": "lisle",
+   "line": "Runs the first-class lounge at the Narrows. Reads every passenger list, so he knows who isn't at home."
   },
   "ash": {
    "name": "Corvin Ash",

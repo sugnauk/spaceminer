@@ -8,6 +8,8 @@ const Items := preload("res://src/stations/shop_items.gd")
 const Desk := preload("res://src/stations/lair_desk.gd")
 const T := 24.0
 
+const Bosses := preload("res://src/onfoot/bosses.gd")
+const FoeTactics := preload("res://src/onfoot/foe_tactics.gd")
 var t
 var g
 
@@ -17,7 +19,7 @@ func _init(tests):
 
 func suites() -> Array:
 	return [test_found, test_docking, test_deck, test_split_deck, test_market, test_table, test_vats, test_rival_lab, test_raid, test_cooked,
-		test_yard, test_split_table, test_prize, test_lift]
+		test_yard, test_split_table, test_prize, test_lift, test_liner_deck, test_pit, test_pit_tricks, test_heists]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -452,3 +454,175 @@ func test_lift():
 	_step(g.sjobs.tow_time(o) + 1.0)
 	ok(not g.S.contracts.active.has(o) and g.mlog.count("space:lift", "done") == 1, "the tug has it")
 	g.S.current = 0
+
+# -------------------------------------------------------------- the Last Call
+
+func test_liner_deck():
+	t.fresh()
+	var room = _aboard("liner")
+	_walk_deck(room, "liner")
+	ok(g.dens.offers("liner").is_empty(), "no space work on his table")
+	for z in room.deck.shops:
+		for i in room.items.stock(z):
+			ok(str(room.items.info(i).name) != "", "a name for %s %s" % [i.kind, i.key])
+	ok(room.items.stock("armour").size() == 6 and room.items.house() == "umbra", "stealth suits and Umbra guns")
+	for f in g.pit.FIGHTERS:
+		for w in f.who:
+			ok(not Bosses.earned(w[1]) and not Bosses.earned_gun(w[2]) and FoeTactics.GUNS.has(w[2]), "%s wears and carries what shops sell" % w[0])
+			for h in ["fall0", "fall1", "down"]:
+				ok(ResourceLoader.exists("res://assets/voxel/vx_act_set_%s_%s.json" % [w[1], h]), "%s can go down (%s)" % [w[0], h])
+	for tab in ["work", "you"]:
+		var p = Desk.Table.new(g, room)
+		p.tab = tab
+		p.rebuild()
+		ok(p.box.get_child_count() > 3, "his table has a %s page" % tab)
+		p.free()
+	var d = Desk.Pit.new(g, room)
+	ok(d.actions.get_child_count() >= 3, "the doorman takes bets")
+	d.free()
+	_off()
+
+func _bout(i: int, stake := 0.0):
+	if g.scenes.in_mode():
+		g.scenes._unmount()
+	_aboard("liner")
+	g.pit.st().beaten = i
+	g.pit.st().rest = {}
+	ok(g.pit.enter(i, stake), "fight %d: through the gate" % i)
+	return g.scenes.mode_node
+
+func _go(room, secs: float, until := Callable()):
+	var k := 0
+	while k * 0.05 < secs and is_instance_valid(room) and not room.leaving and not (until.is_valid() and until.call()):
+		room._process(0.05)
+		k += 1
+
+func test_pit():
+	t.fresh()
+	g.S.credits = 1.0e6
+	_aboard("liner")
+	ok(g.pit.lock(1) != "" and g.pit.lock(0) == "" and g.pit.card() == [0], "you start with the first name")
+	var last := 0.0
+	for i in range(g.pit.FIGHTERS.size()):
+		g.pit.st().beaten = i
+		ok(g.pit.purse(i) >= last, "a better name pays more (%d: %d)" % [i, int(g.pit.purse(i))])
+		last = g.pit.purse(i)
+	g.pit.st().beaten = 1
+	ok(g.pit.purse(0) < last * 0.5, "a rematch pays less")
+	# a win, backed
+	var stake: float = 500.0
+	var was: float = g.S.credits
+	var room = _bout(0, stake)
+	ok(g.exchange.node == null and g.scenes.mode == "pit" and g.S.credits == was - stake, "the deck makes way for the sand, and the stake is down")
+	var purse := float(room.opts.purse)
+	var hp: float = room.rivals[0].hp
+	room.hurt_enemy(room.rivals[0], 50.0, room.player.p)
+	ok(room.rivals[0].hp == hp, "nothing counts before the bell")
+	_go(room, 5.0, func(): return room.bout == "fight")
+	ok(room.bout == "fight", "the bell goes")
+	ok(not room.medpen() and not room.grenade(), "no pens, no grenades")
+	ok(room.path_to(room.player.p, room.rivals[0].p).size() > 1, "they can get at each other")
+	room.hurt_enemy(room.rivals[0], 1.0e6, room.player.p)
+	room._process(0.05)
+	ok(room.bout == "won" and room.drops.is_empty(), "down is a win, and nobody goes through their pockets")
+	ok(is_equal_approx(g.S.credits, was + stake + purse) and g.pit.beaten() == 1, "the purse, and double the stake")
+	ok(g.pit.lock(0) != "" and g.pit.lock(1) == "", "the next name comes down; the first is being stitched up")
+	_go(room, 6.0)
+	ok(not g.scenes.in_mode() and g.exchange.node != null and g.dens.aboard() == "liner" and g.exchange.node.player.p.distance_to(g.exchange.node.at(0, 63.0, 33.4)) < 40.0, "back by the doorman")
+	# a loss costs the stake and nothing else
+	was = g.S.credits
+	var deaths := int(g.ground.st().deaths)
+	room = _bout(1, stake)
+	ok(room.rivals.size() == 2, "two sisters")
+	_go(room, 5.0, func(): return room.bout == "fight")
+	room.hurt_player(99999.0, room.rivals[0].p)
+	ok(room.bout == "lost" and g.S.credits == was - stake and g.pit.beaten() == 1, "losing costs the stake")
+	_go(room, 6.0)
+	ok(g.dens.aboard() == "liner" and int(g.ground.st().deaths) == deaths and g.loadout.boxes().is_empty(), "and you walk out in your own gear")
+	_off()
+
+## Every one of them fights, tricks and all, for a while without help.
+func test_pit_tricks():
+	t.fresh()
+	g.S.credits = 1.0e6
+	for i in range(g.pit.FIGHTERS.size()):
+		var room = _bout(i)
+		_go(room, 5.0, func(): return room.bout == "fight")
+		room.player.hp = 1.0e6
+		var way: Array = []
+		var start: float = room.player.hp + float(room.player.shield)
+		var rushed := false
+		for k in range(240):
+			room._process(0.05)
+			if k % 40 == 0:
+				way.append([str(room.rivals[0].p.round()), str(room.rivals[0].state), int(room.rivals[0].p.distance_to(room.player.p))])
+			rushed = rushed or room.rivals[0].has("rush_a")
+			for e in room.enemies:
+				if room.gr.place(floori(e.p.x / room.T), floori(e.p.y / room.T)) not in ["The Pit", "The Fighters' Gate"]:
+					ok(false, "%s stays on the sand %s" % [e.name, str(e.p / room.T)])
+		ok(room.player.hp + float(room.player.shield) < start, "%s hurts you %s" % [g.pit.FIGHTERS[i].name, str(way)])
+		var trick := str(g.pit.FIGHTERS[i].get("trick", ""))
+		if trick == "charge":
+			ok(rushed, "he charges")
+		if trick != "":
+			room.rivals[0].hp = float(room.rivals[0].max_hp) * 0.45
+			room.hurt_enemy(room.rivals[0], 1.0, room.player.p)
+		if trick == "dark":
+			ok(room.dark_t > 0.0, "she puts the lights out")
+		if trick == "friends":
+			ok(room.enemies.size() == 3, "his doormen come over the rail")
+		g.scenes._unmount()
+	_off()
+
+func test_heists():
+	t.fresh()
+	var h = g.heists
+	var list: Array = h.offers()
+	ok(list.size() == 3 and str(list[0].sv) == "bank", "three jobs on the table, a bank first")
+	var near: Dictionary = g.galaxy.local(g.dens.si_of("liner"))
+	for o in list:
+		ok(near.has(g.db.system_of(int(o.wi))) and str(g.sites.site(str(o.site_key)).kind) == "city" and not "%" in str(o.desc), "%s is near, in a city, and says what it is" % o.name)
+	var m: Dictionary = list[0]
+	m.tier = 1
+	ok(h.lock(m, ["wire", "box"]) != "" and h.lock(m, ["wire"]) == "", "he lends you one of his to begin with")
+	_rank("evening_set", 3)
+	ok(h.hands() == 2 and h.lock(m, ["wire", "box"]) == "", "two for a friend")
+	ok(h.pay(m, "front", ["wire"]) < h.pay(m, "roof", ["wire"]) and h.pay(m, "roof", ["wire"]) < float(m.full), "help and a pass both cost a share")
+	ok(h.take(m, "front", ["wire", "box"]) and g.ground.active() == m and bool(m["pass"]) and not list.has(m), "taken, with the pass in your pocket")
+	ok(h.lock(list[0], []) != "", "one at a time")
+	# the bank, and what each of them does
+	var alone = _floor({}, "service")
+	for i in range(alone.rooms.size()):
+		ok(alone.path_to(alone.exit_p, alone.clear_spot(alone.room_centre(i))).size() > 1 or not alone.sec.open, "the bank's %s can be walked to" % alone.pd.rooms[i][0])
+	ok(not alone.blocked(alone.goals[0].p, 7.0), "nothing stands before the vault")
+	var guards: int = alone.enemies.size()
+	var slow: float = alone.work_t()
+	alone.raise_alarm()
+	ok(alone.shut_way.get("shut", false), "on your own the way in shuts behind you")
+	var police: float = alone.police_t
+	var room = _floor({"crew": ["wire", "driver", "inside", "box"], "plan": "service"}, "service")
+	ok(bool(room.sec.looped), "the wire: no cameras")
+	ok(bool(room.sec.open) and room.enemies.size() < guards, "the inside man: an open door and fewer guards (%d, %d)" % [room.enemies.size(), guards])
+	ok(room.work_t() < slow * 0.6, "the box man: quicker")
+	room.raise_alarm()
+	ok(not room.shut_way.get("shut", false) and room.police_t > police + 20.0, "the driver: your way stays open and the police are late")
+	# paid, and they think better of you
+	var rep: float = g.orgs.value("evening_set")
+	var cr: float = g.S.credits
+	room._finish(room.goals[0])
+	g.scenes._unmount()
+	g.ground.complete()
+	ok(g.S.credits > cr and g.orgs.value("evening_set") > rep and int(h.st().done) == 1, "brought home: paid, and he remembers")
+	g.S.current = 0
+
+func _floor(patch: Dictionary, way: String):
+	if g.scenes.in_mode():
+		g.scenes._unmount()
+	var m: Dictionary = g.ground.active()
+	for k in ["crew", "plan", "took", "fc_open"]:
+		m.erase(k)
+	m.merge(patch, true)
+	m.merge({"sv": "bank", "tier": 1, "seed": 4242}, true)
+	g.ground.ensure_mode()
+	g.scenes.enter("afterhours", {"mission": m, "site_key": str(m.site_key), "way": way, "lift_p": Vector2(900, 900)})
+	return g.scenes.mode_node

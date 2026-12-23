@@ -17,7 +17,7 @@ func _init(tests):
 	h = preload("res://src/tests/tests_missions.gd").new(tests)
 
 func suites() -> Array:
-	return [test_field_board, test_field_ground, test_settle, test_settle_defences, test_settle_people, test_settle_evac, test_settle_heavies, test_convoy_rocks, test_convoy_charge, test_convoy_ridge, test_convoy_medicine, test_convoy_missed, test_ride]
+	return [test_field_board, test_field_ground, test_settle, test_settle_defences, test_settle_people, test_settle_evac, test_settle_heavies, test_convoy_rocks, test_convoy_charge, test_convoy_ridge, test_convoy_medicine, test_convoy_missed, test_ride, test_specialists]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -478,3 +478,44 @@ func test_ride():
 	_run(room, 1.0, func(): _safe_step(room))
 	ok(room.street.over and g.ground.active().is_empty(), "all three lost: the job is too")
 	g.scenes.exit({})
+
+## The Wreckers' and the company's own people (onfoot/foe_wreckers.gd,
+## foe_company.gd) go for the place, not only for you.
+func test_specialists():
+	var room = _start("settle", "", {"foe": "wrecker", "tier": 3})
+	ok(room != null and str(room.foe.name) == "Wreckers", "the Wreckers come for a settlement")
+	if room == null:
+		return
+	var job = room.street.job
+	var gate: Vector2 = job.tn.gates.w
+	job.stock.turret = 2
+	job.carry = "turret"
+	_at(room, gate + Vector2(120, 0))
+	room.aim = Vector2.LEFT
+	job._place()
+	var tu: Dictionary = job.turrets[0].get("th", job.turrets[0])
+	job.stage = "wave"
+	job.wave = 1
+	_at(room, job.tn.door)
+	for k in ["sapper", "burner", "harpooner", "mortar"]:
+		_slay(room)
+		room.street.over = false
+		job.stage = "wave"
+		tu.hp = float(tu.max)
+		var e: Dictionary = room.street.attacker(room.clear_spot(gate + Vector2(-60 if k != "mortar" else -110, 0)), tu.p)
+		room.wreckers.become(e, k)
+		e.hp = 9999.0
+		e.max_hp = 9999.0
+		var hit := [false]
+		_run(room, 22.0, func():
+			room.player.hp = 100.0
+			hit[0] = hit[0] or float(tu.hp) < float(tu.max))
+		ok(hit[0], "a %s goes for a turret" % k)
+	room = _start("convoy", "", {"tier": 4}, true)
+	ok(room != null, "a company convoy")
+	for k in ["screener", "handler", "hound"]:
+		var e: Dictionary = room.spawn_enemy(room.clear_spot(room.player.p + Vector2(140, 0)), 0, "")
+		room.company.become(e, k)
+		e.state = "fight"
+	_run(room, 6.0, func(): room.player.hp = 100.0)
+	ok(room.enemies.filter(func(e): return str(e.get("co", "")) in ["gundrone", "hound", "screener"]).size() >= 3, "with its specialists")

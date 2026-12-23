@@ -24,6 +24,7 @@ const GRATE := "vx_ld_grate"
 const GREEN := "#8fe03a"
 const RED := "#ff2430"
 const HOT := "#ff8a3a"
+const SAND := "vx_ld_sand"
 
 static func plan(id: String) -> Dictionary:
 	var a := Grid.new(W, H)
@@ -31,6 +32,8 @@ static func plan(id: String) -> Dictionary:
 	match id:
 		"split":
 			_split(a, p)
+		"liner":
+			_liner(a, p)
 		_:
 			_kitchens(a, p)
 	p["floors"] = [{"id": "deck", "name": str(p.deck), "lv": 1, "crowd": int(p.crowd), "sub": str(p.deck_sub), "grid": a}]
@@ -144,3 +147,49 @@ static func _split(a, p: Dictionary):
 	p.lights += [[27.0, 13.0, 104, 130, RED, 1.2], [33.8, 13.0, 104, 130, RED, 1.2], [30.4, 14.6, 130, 130, "#ffe2b8", 1.3]]
 	p.lamps = [[84, 30.4], [70.4, 33.6], [57.4, 31.4], [45.2, 34.4], [35, 30.6], [37, 23.6], [56.4, 23.8], [73, 24.8], [86.6, 24.6], [48.6, 15.4], [68.6, 15.4], [82.4, 15.4], [30.4, 14.6], [50, 38.2], [66, 38.2], [75, 38.2]]
 	p.sparks = [[69.6, 31.4, 34], [55.6, 33.8, 30], [43.8, 31.0, 26], [67.0, 34.6, 20]]
+
+
+## The Last Call: the pool deck aft, a gallery of shops over the promenade, the
+## ballroom amidships with its floor taken out for the fights, and the
+## first-class lounge in the bow where the rock came through the wall. The
+## gallery runs round three sides of the pit; the fighters' gate is the fourth.
+static func _liner(a, p: Dictionary):
+	a.octagon(13, 20, 30, 35, 3, 0, PLATE, "The Pool Deck")
+	a.rect(28, 25, 58, 34, 0, PLATE, "The Promenade")
+	a.rect(26, 26, 30, 29, 0, PLATE, "The Promenade")
+	a.rect(30, 18, 57, 26, UP, PLATE, "The Gallery")
+	a.rect(57, 36, 89, 45, 0, DOCK, "The Valet Dock")
+	a.rect(56, 30, 70, 36, 0, DARK, "The Crew Gate")
+	a.ellipse(63.0, 22.6, 8.9, 8.6, UP, PLATE, "The Gallery")
+	a.ellipse(63.0, 22.6, 6.1, 5.6, 0, SAND, "The Pit")
+	a.rect(61, 27, 65, 31, 0, SAND, "The Fighters' Gate")
+	a.rect(61, 30, 65, 32, 0, DARK, "The Fighters' Gate")
+	a.octagon(70, 15, 83, 28, 3, UP, PLATE, "The First-Class Lounge")
+	a.rect(69, 19, 72, 25, UP, DARK, "The First-Class Lounge")
+	a.stairs(26, 24, 4, 0, UP)
+	a.rect(26, 21, 31, 24, UP, PLATE, "The Gallery")
+	a.stairs(54, 26, 3, 0, UP)
+	_patch(a)
+	p.deck = "THE LAST CALL"
+	p.deck_sub = "Pool · gallery · the pit · first-class lounge"
+	p.crowd = 34
+	p.shops = {"bar": [0, 16, 20], "hidden": [0, 31, 18], "armour": [0, 39, 18], "guns": [0, 47, 18], "decor": [0, 30, 29], "rations": [0, 38, 29], "pharmacy": [0, 46, 29]}
+	p.lifts = [{"id": "berth", "fl": 0, "x": 67.6, "y": 36.8, "to": -1, "label": "YOUR BERTH", "sign": "▼ YOUR BERTH"}]
+	p.marks = [["pad", 64.4, 41.5, 0], ["pad", 74.2, 41.5, 1], ["pad", 84.0, 41.5, 2],
+		["pool", 21.4, 29.4], ["lounger", 15.6, 27.0, 0], ["lounger", 15.4, 30.4, 1], ["lounger", 27.4, 31.4, 0], ["lounger", 24.0, 33.2, 1], ["lounger", 19.0, 33.4, 0],
+		["pillar", 28.6, 29.6], ["pillar", 57.4, 28.6], ["pillar", 31.0, 25.4], ["pillar", 39.4, 25.6], ["pillar", 47.4, 25.6], ["pillar", 72.6, 17.4], ["pillar", 72.6, 26.4],
+		["mast", 56.4, 16.9], ["mast", 69.6, 17.0], ["mast", 56.4, 27.9], ["mast", 69.6, 27.8],
+		["gate", 63.0, 30.7], ["board", 67.6, 32.6], ["rope", 58.4, 31.0], ["ring", 63.0, 22.4],
+		["luggage", 59.0, 34.6, 0], ["luggage", 69.0, 34.8, 1], ["luggage", 29.2, 22.0, 1], ["luggage", 72.0, 37.6, 0], ["luggage", 34.6, 28.2, 1],
+		["piano", 80.0, 24.6], ["booth", 74.0, 24.4], ["booth", 79.4, 17.6], ["chandelier", 74.4, 18.6], ["loot", 77.0, 15.6], ["easel", 81.2, 20.4],
+		["fairweather", 77.6, 21.4],
+		["cage", 80.4, 37.6], ["drums", 87.2, 37.6], ["crates", 77.6, 37.4], ["crates", 80.0, 44.2], ["loader", 69.6, 44.0], ["pipes", 48.0, 27.0], ["seats", 43.0, 25.2], ["seats", 51.0, 25.2]]
+	p.posts = [[65.6, 37.6, 1.57, "vx_foe_bandit_b_idle"], [70.0, 37.8, 1.57, "vx_foe_bandit_heavy_idle"], [60.0, 32.6, 1.57, "vx_foe_bandit_heavy_idle"], [66.0, 31.6, 1.57, "vx_foe_bandit_b_idle"],
+		[70.4, 19.8, 3.14, "vx_foe_bandit_heavy_idle"], [70.4, 24.4, 3.14, "vx_foe_bandit_heavy_idle"], [75.2, 21.0, 2.6, "vx_foe_bandit_b_idle"], [80.2, 22.0, 0.6, "vx_foe_bandit_b_idle"],
+		[56.6, 20.2, 0.0, "vx_foe_bandit_sniper_idle"], [66.8, 15.4, 1.9, "vx_foe_bandit_sniper_idle"], [25.4, 29.8, 2.6, "vx_foe_bandit_b_idle"], [87.6, 43.6, 3.4, "vx_foe_bandit_b_idle"]]
+	p.lights = [[63.0, 22.6, 130, 190, "#ffe0b8", 1.9], [58.6, 21.0, 70, 130, RED, 1.0], [67.4, 21.0, 70, 130, RED, 1.0], [63.0, 16.6, 76, 170, RED, 1.0], [63.0, 30.6, 60, 130, RED, 1.2],
+		[21.4, 29.4, 14, 190, "#ff3048", 1.3], [18.0, 32.6, 40, 130, RED, 0.8], [27.4, 27.4, 50, 150, RED, 0.9], [36.0, 27.4, 50, 160, RED, 0.8], [44.0, 27.4, 50, 160, RED, 0.8], [52.4, 28.4, 50, 160, RED, 0.9],
+		[35.0, 24.6, 76, 150, "#ff7a50", 0.8], [43.0, 24.6, 76, 150, "#ff7a50", 0.8], [51.0, 24.6, 76, 150, "#ff7a50", 0.8],
+		[77.6, 22.6, 100, 130, "#ffe2b8", 1.4], [74.0, 24.4, 60, 100, RED, 1.0], [79.4, 17.6, 60, 100, RED, 1.0], [81.0, 25.4, 66, 120, "#ff7a50", 0.9], [74.4, 18.6, 56, 110, "#ffb060", 0.8],
+		[60.4, 38.6, 40, 170, RED, 0.9], [87.6, 41.0, 40, 180, RED, 0.9]]
+	p.lamps = [[18.4, 26.4], [25.0, 32.0], [33, 27.6], [41, 27.6], [49.6, 27.6], [34.6, 24.6], [42.6, 24.6], [50.6, 24.6], [58.4, 33.4], [68.2, 34.0], [62.4, 38.0], [77, 39.6], [77.6, 22.6]]

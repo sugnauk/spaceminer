@@ -1,0 +1,14 @@
+{
+ "name": "vx_rb_warden_fall0",
+ "voxel": 1.5,
+ "w": 60,
+ "h": 68,
+ "pad": 1,
+ "depth": 72,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5,
+ "facing": "+x",
+ "true_shade": true
+}

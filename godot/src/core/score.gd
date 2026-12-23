@@ -245,6 +245,8 @@ func on_foot(room) -> Dictionary:
 	var out := {"heat": 0.0, "foe": ""}
 	if room == null or not is_instance_valid(room) or not "enemies" in room:
 		return out
+	if "bout" in room and "rivals" in room:                    # pit_fight.gd
+		return {"heat": 3.0 if str(room.bout) == "fight" else 1.0, "foe": "outlaw"}
 	if "fuse" in room and "squads" in room and not "way_out" in room:      # warbase_raid.gd
 		if float(room.fuse) >= 0.0:
 			return {"heat": 3.0, "foe": "escape"}
