@@ -1,5 +1,6 @@
 extends RefCounted
-## What the bosses built on body.gd share (ivy.gd, dax.gd, keeper.gd): their
+## What the bosses built on body.gd share (ivy.gd, dax.gd, keeper.gd, vale.gd,
+## greenwing.gd, marshal.gd, king.gd): their
 ## pose and the springs over it, feet that stay where they are put, cloth that
 ## hangs and lags, things to hide behind that break, blows marked on the floor
 ## before they land, and rings that run out over it. duel.gd runs the fight and
@@ -31,6 +32,7 @@ var stand: Array = []            # what stands in the arena: [model, p, a] and m
 var decals: Array = []           # ... and lies flat on its floor
 var blocks: Array = []           # {p, r: Rect2, up, t, m, mx, a}: cover that can be broken
 var marks: Array = []            # {p, r, t, T, dmg, push, k}: lands on the floor when t reaches T
+var bars: Array = []             # {p, a, far, w, t, T, dmg, push, k}: a line that strikes all along it when t reaches T
 var rings: Array = []            # {p, r, v, w, R, dmg, hit}
 var bits: Array = []             # loose parts in the air: {m, p, v, a, w, t}
 var chains: Array = []           # cloth: {on, at, out, len, n: [models], p: [Vector3], v: [Vector3]}
@@ -119,6 +121,7 @@ func start_at() -> Vector2:
 func reset():
 	gone = -1.0
 	marks = []
+	bars = []
 	rings = []
 	trail = []
 	run = {}
@@ -136,6 +139,7 @@ func reset():
 func halt():
 	run = {}
 	marks = []
+	bars = []
 	rings = []
 
 func turned(n: int):
@@ -179,6 +183,9 @@ func due(p: Vector2) -> float:
 	for m in marks:
 		if p.distance_to(m.p) < float(m.r) + 6.0:
 			t = minf(t, float(m.T) - float(m.t))
+	for x in bars:
+		if in_line(p, x.p, float(x.a), float(x.far), float(x.w) + 2.0):
+			t = minf(t, float(x.T) - float(x.t))
 	for w in rings:
 		var gap: float = p.distance_to(w.p) - float(w.r)
 		if not w.hit and gap > -float(w.w):
@@ -202,6 +209,13 @@ func ring(p: Vector2, v: float, R: float, dmg: float):
 	rings.append({"p": p, "r": 12.0, "v": v, "w": 9.0, "R": R, "dmg": dmg, "hit": false})
 
 func landed_on(_m: Dictionary):
+	pass
+
+## A line on the floor from p, struck T seconds from now.
+func bar(p: Vector2, a: float, far: float, w: float, T: float, dmg: float, k := "", push := 60.0):
+	bars.append({"p": p, "a": a, "far": far, "w": w, "t": 0.0, "T": T, "dmg": dmg, "k": k, "push": push})
+
+func barred(_x: Dictionary):
 	pass
 
 ## How far a line from p gets before a wall or something standing stops it.
@@ -271,6 +285,12 @@ func step(dt: float):
 				for a in s.allies:
 					if not a.down and (a.p as Vector2).distance_to(m.p) < float(m.r):
 						s.hurt_ally(a, d.bite(float(m.dmg)), m.p)
+	for x in bars.duplicate():
+		x.t = float(x.t) + dt
+		if float(x.t) >= float(x.T):
+			bars.erase(x)
+			barred(x)
+			line_hit(x.p, float(x.a), float(x.far), float(x.w), float(x.dmg), float(x.push))
 	for w in rings:
 		w.r = float(w.r) + float(w.v) * dt
 		if d.ph == "fight" and not w.hit and absf(s.player.p.distance_to(w.p) - float(w.r)) < float(w.w):
@@ -490,6 +510,8 @@ func draw_fx(ci: CanvasItem, tan_v: float):
 		return
 	for m in marks:
 		d.fan(ci, m.p, float(m.r), 0.0, TAU, clampf(float(m.t) / float(m.T), 0.0, 1.0))
+	for x in bars:
+		lane(ci, x.p, float(x.a), float(x.far), float(x.w), clampf(float(x.t) / float(x.T), 0.0, 1.0))
 	for w in rings:
 		var pts := PackedVector2Array()
 		for i in range(49):

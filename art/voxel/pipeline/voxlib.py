@@ -464,6 +464,42 @@ BOOKS = {
         ("gv_earth2", "#30221b", 0, 0),
         ("gv_moss", "#4d5a34", 0, 0),
     ],
+    # the second four bosses to learn (boss_vale.py, boss_green.py,
+    # boss_marshal.py, boss_king.py)
+    "bosses2": [
+        ("vl_coat", "#3a3152", 0, 0.05),       # Orrin Vale: silk and money
+        ("vl_coat2", "#201a33", 0, 0),
+        ("vl_vest", "#6d2f63", 0, 0.10),
+        ("vl_shirt", "#cfc6b4", 0.03, 0),
+        ("vl_gold", "#d9a43c", 0.04, 0.55),
+        ("vl_violet", "#b57bff", 1.0, 0),
+        ("vl_violet2", "#5a2f9c", 0.5, 0),
+        ("vl_note", "#7f9c78", 0, 0),
+        ("gw_shell", "#4a9a3c", 0, 0.22),      # Greenwing
+        ("gw_shell2", "#235230", 0, 0.18),
+        ("gw_acid", "#b8ff45", 0.9, 0),
+        ("gw_eye", "#ff4fae", 1.0, 0),
+        ("gw_wing", "#86e8d2", 0.45, 0),
+        ("gw_bone", "#d3d6a2", 0.03, 0.10),
+        ("gw_dark", "#18221c", 0, 0.10),
+        ("gw_amber", "#ffb53a", 1.0, 0),
+        ("gm_steel", "#5e6c88", 0, 0.15),      # the Glass Marshal
+        ("gm_steel2", "#38445e", 0, 0.12),
+        ("gm_dark", "#182033", 0, 0.10),
+        ("gm_glass", "#6cc4ee", 0.22, 0.05),
+        ("gm_glass2", "#2f86bd", 0.25, 0.05),
+        ("gm_lit", "#dcfbff", 1.0, 0),
+        ("gm_cloth", "#26365a", 0, 0),
+        ("gm_badge", "#e0b852", 0.06, 0.55),
+        ("ck_iron", "#38353c", 0, 0.12),       # the Crownless King
+        ("ck_iron2", "#1f1d24", 0, 0.08),
+        ("ck_edge", "#6c646b", 0, 0.22),
+        ("ck_ember", "#ff7d2a", 1.0, 0),
+        ("ck_ember2", "#a83a14", 0.55, 0),
+        ("ck_horn", "#5c473c", 0, 0),
+        ("ck_cape", "#5a131a", 0, 0),
+        ("ck_void", "#9558ff", 1.0, 0),
+    ],
     # the Storm ray (giant_ray.py): deep blue hide, one light. The first six
     # are its three veins, a core and a halo each: the game turns every one up,
     # down or off by itself, a wing at a time (voxel.gdshader, skins)

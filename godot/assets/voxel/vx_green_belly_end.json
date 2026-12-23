@@ -1,0 +1,12 @@
+{
+ "name": "vx_green_belly_end",
+ "voxel": 1.5,
+ "w": 24,
+ "h": 22,
+ "pad": 1,
+ "depth": 14,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5
+}
