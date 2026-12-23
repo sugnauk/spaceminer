@@ -73,6 +73,8 @@ PEOPLE = {
                         line="Nobody at Gallows Rock admits to having seen the Lamplighter. Everyone pays."),
     "slake": dict(name="Mother Slake", role="boss", side="cinder_hand", home="abandoned_works", title="Mother of the Cinder Hand",
                   line="Cooks for half the Clans and sells the rest, out of three dead freighters nobody will admit to having seen."),
+    "cutler": dict(name="Ada Cutler", role="boss", side="shears", home="ironwake", title="Foreman of the Shears",
+                 line="Built ships for thirty years until the yard threw her out. Now she takes them apart, and she is faster at it."),
     # --- dealers: the smuggler contacts of task 6.5, as people
     "crowe": dict(name="Vesna Crowe", role="dealer", side="lantern", home="outlaw_port", title="Fixer", contact="crowe",
                   line="Runs the Lantern Market's back stalls. Moves anything, to anywhere, for a cut."),
@@ -86,6 +88,8 @@ PEOPLE = {
                    line="Lane warden on the take. Knows which inspectors look away and when."),
     "listener": dict(name="The Listener", role="dealer", side="lantern", home="farwatch", title="Fixer", contact="listener",
                      line="Hears every ship that crosses the Gulf. Buys Vharr glass and sells it west."),
+    "tallow": dict(name="Sim Tallow", role="dealer", side="shears", home="ironwake", title="Fixer", contact="tallow",
+                   line="Weighs ore for the Clans by day and other people's ships by night. Never asks whose."),
     # --- brokers: the information desks of task 7.3, as people
     "ash": dict(name="Corvin Ash", role="broker", side="", home="crossroads", title="Data House keeper", broker="crossroads",
                 line="Keeps the Four Lanes Data House. Pays for charts in silence and sells them in whispers."),

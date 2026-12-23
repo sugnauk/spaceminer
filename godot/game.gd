@@ -200,6 +200,7 @@ var discoveries             # seeded points of interest round each ring
 var mlog                    # v0.47 mission record per type (src/careers/mission_log.gd)
 var jobs                    # job board: hauling, bounty and salvage jobs
 var brief                   # missions pass 1: briefings, objectives, bonus objectives, debriefs (src/careers/briefing.gd)
+var chop                    # the Shears' tug and what they pay for a whole ship (src/careers/chop.gd)
 var sjobs                   # police patrols, convoy raids, satellite repair and theft (src/careers/side_jobs.gd)
 var wjobs                   # mothership supply, finding theirs, war base sabotage (src/careers/war_jobs.gd)
 var war                     # who you went to war with, and who stands with you (src/careers/war_side.gd)
@@ -543,6 +544,8 @@ func _ready():
 	jobs = Jobs.new(self)
 	sjobs = preload("res://src/careers/side_jobs.gd").new(self)
 	stores.register(sjobs)
+	chop = preload("res://src/careers/chop.gd").new(self)
+	stores.register(chop)
 	wjobs = preload("res://src/careers/war_jobs.gd").new(self)
 	stores.register(wjobs)
 	muster = preload("res://src/careers/muster.gd").new(self)

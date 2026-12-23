@@ -86,7 +86,7 @@ func _refund_mining(s: Dictionary):
 func tell_refund():
 	var st: Dictionary = g.stores.section(self)
 	if st.get("mine_back", false):
-		g.notify("Only mining ships have mining lasers now. The mining upgrades and mods on your other ships were refunded: %s CR and their materials." % g.fmt(float(st.mine_refund)), Color("#f6e3a6"))
+		g.notify("Only mining ships can mine now. The mining upgrades and mods on your other ships were refunded: %s CR and their materials." % g.fmt(float(st.mine_refund)), Color("#f6e3a6"))
 		st.mine_refund = 0.0
 		st.mine_back = false
 	if float(st.refund) <= 0.0:
@@ -190,7 +190,7 @@ func lock(key: String, hid := -1) -> String:
 	if not is_ship(key):
 		return ""
 	if key in MINING and not g.db.mines(_hull(hid)):
-		return "The %s has no mining laser" % g.db.hull(_hull(hid)).name
+		return "The %s can't mine" % g.db.hull(_hull(hid)).name
 	if g.purchases.rentals.is_rented(_hull(hid)):
 		return "Rented ships can't be upgraded"
 	if lvl < STANDING_MARK:

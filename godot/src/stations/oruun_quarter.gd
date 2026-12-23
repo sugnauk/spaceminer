@@ -11,6 +11,7 @@ extends RefCounted
 ## so. Models: art/voxel/pipeline/oruun.py (vx_or_*); the hall's own walls,
 ## floors and railings in the "oruun" look (interior.py, depth.py).
 
+const Cast := preload("res://src/onfoot/cast.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
 const Oruun := preload("res://src/stations/oruun.gd")
 const Vary := preload("res://src/art/vx_vary.gd")
@@ -146,10 +147,11 @@ func show(place: int, item: Dictionary, x: float, y: float, ax: float, ay: float
 	d.ap = at(ax, ay)
 	return d
 
-func keeper(place: int, role: String, head: String, x: float, y: float, face: float, r: Array, sit := false):
+## cast: one of the stories' own people (onfoot/cast.gd) instead.
+func keeper(place: int, role: String, head: String, x: float, y: float, face: float, r: Array, sit := false, cast := ""):
 	var p := at(x, y)
 	room.keepers.append({"p": p, "zone": place, "fl": f, "room": Rect2(at(r[0], r[1]), Vector2(r[2], r[3]) * room.T), "face": face,
-		"state": "idle", "st": 0.0, "inside": false, "z": room.floor_z(p), "oruun": Oruun.dressed(Oruun.JOBS[role].torso, head, room.HALL_SLOT, room.HALL_SLOT, role, absi(hash([role, head])) % 100000) if Oruun.JOBS.has(role) else Oruun.in_role(role, head), "sit": sit})
+		"state": "idle", "st": 0.0, "inside": false, "z": room.floor_z(p), "oruun": Oruun.dressed(Oruun.JOBS[role].torso, head, room.HALL_SLOT, room.HALL_SLOT, role, absi(hash([role, head])) % 100000) if Oruun.JOBS.has(role) else Oruun.in_role(role, head), "sit": sit, "cast": cast})
 	room.solids.append(Rect2(p - Vector2(8, 5), Vector2(16, 10)))
 
 func sign_over(k: String, x: float, y: float, up: float):
@@ -196,7 +198,7 @@ func _street():
 	# the Envoy's House
 	prop("vx_or_alcove", 17.0, 0.6, Vector2(136, 14))
 	prop("vx_or_desk", 17.0, 2.7, Vector2(84, 20))
-	keeper(int(PLACES.envoy.zone), "singer", "elder", 17.0, 1.75, PI * 0.5, PLACES.envoy.r)
+	keeper(int(PLACES.envoy.zone), "singer", "elder", 17.0, 1.75, PI * 0.5, PLACES.envoy.r, false, "solune")
 	show(int(PLACES.envoy.zone), {"kind": "missions", "key": "legal"}, 16.2, 2.7, 16.1, 3.9)
 	show(int(PLACES.envoy.zone), {"kind": "oruun", "key": "envoy"}, 17.9, 2.7, 18.0, 3.9)
 	for x in [14.6, 19.4]:
@@ -207,7 +209,7 @@ func _street():
 	# the Listening Room, on its own terrace (shop_depth.gd LOUNGES)
 	prop("vx_or_alcove", 37.5, 0.6, Vector2(136, 14))
 	prop("vx_or_table", 37.5, 2.5, Vector2(32, 16))
-	keeper(int(PLACES.listening.zone), "singer", "pale", 37.5, 1.55, PI * 0.5, PLACES.listening.r, true)
+	keeper(int(PLACES.listening.zone), "singer", "pale", 37.5, 1.55, PI * 0.5, PLACES.listening.r, true, "auren")
 	room.add_static("vx_or_cushion", at(37.5, 1.5), room.HALL_SLOT, 0.0, room.floor_z(at(37.5, 1.5)), -7000.0)
 	show(int(PLACES.listening.zone), {"kind": "oruun", "key": "story"}, 37.5, 2.5, 37.5, 3.5)
 	for s in [[35.5, 1.7, 0.2], [36.0, 3.1, -0.5], [39.5, 1.7, PI - 0.2], [39.0, 3.1, PI + 0.5]]:
@@ -269,8 +271,8 @@ func _homecoming():
 	var how := "home" if room.g.story.flag("song_home") else ("lure" if room.g.story.flag("song_lure") else "")
 	if how == "":
 		return
-	keeper(HOME, "singer", "elder", 26.7, 25.7, PI * 0.5, [22.0, 24.6, 12.0, 4.0])
-	keeper(HOME, "kin", "young", 28.2, 25.9, PI * 0.6, [22.0, 24.6, 12.0, 4.0])
+	keeper(HOME, "singer", "elder", 26.7, 25.7, PI * 0.5, [22.0, 24.6, 12.0, 4.0], false, "marune")
+	keeper(HOME, "kin", "young", 28.2, 25.9, PI * 0.6, [22.0, 24.6, 12.0, 4.0], false, "ilu")
 	for i in range(4):
 		keeper(HOME, "singer" if i % 2 == 0 else "kin", ["pale", "orchid", "lilac", "mauve"][i], [23.6, 24.7, 30.9, 32.1][i], [26.4, 25.8, 25.8, 26.4][i], [0.2, 0.6, PI - 0.6, PI - 0.2][i], [22.0, 24.6, 12.0, 4.0])
 	show(HOME, {"kind": "oruun", "key": "marune_" + how}, 26.7, 25.7, 26.6, 26.7)
@@ -364,6 +366,10 @@ static func draw_keeper(r, v, k: Dictionary):
 		"bow":
 			arms = "clasp"
 			bob = -absf(sin(float(k.st) * 3.5)) * 1.5        # a nod
+	if str(k.get("cast", "")) != "":
+		Cast.draw(v, str(k.cast), k.p, k.face, float(k.z) + bob - (r.Crowd.SIT_DROP if pose == "sit" else 0.0), k.p.y + 0.1, "sit" if pose == "sit" else arms,
+			Folk.toward(k.p, float(k.face), r.player.p) if near else Folk.glance(who, r.t))
+		return
 	Oruun.put(v, who, pose, k.p, k.face, float(k.z) + (bob if pose == "idle" else 0.0), k.p.y + 0.1, r.Crowd.SIT_DROP, arms,
 		Folk.toward(k.p, float(k.face), r.player.p) if near else Folk.glance(who, r.t))
 

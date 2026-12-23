@@ -1,0 +1,11 @@
+{
+ "name": "vx_ld_torch",
+ "voxel": 1.5,
+ "w": 58,
+ "h": 42,
+ "pad": 1,
+ "depth": 62,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

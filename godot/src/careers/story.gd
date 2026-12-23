@@ -853,6 +853,8 @@ func land_contract(o: Dictionary, sd: Dictionary) -> Dictionary:
 	for f in ["boss", "night", "crew_who", "crew_as", "crew_model", "survey", "hunt", "wild"]:
 		if sd.has(f):
 			m[f] = sd[f].duplicate(true) if sd[f] is Dictionary else sd[f]
+	if str(sd.job) == "rescue" and not (sd.get("done", []) as Array).is_empty():
+		m.passenger = str(sd.done[0][0])      # who you bring out is who thanks you (surface.gd)
 	if m.has("hunt"):
 		for f in sd.get("weaker", {}):
 			if flag(str(f)):

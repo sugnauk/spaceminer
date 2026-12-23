@@ -5,6 +5,7 @@ extends RefCounted
 ## are the shops'. A nerve knot (look "knot") can only be read while none of
 ## the crew stands close, and takes a moment of standing still beside it.
 
+const Cast := preload("res://src/onfoot/cast.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
 const Oruun := preload("res://src/stations/oruun.gd")
 
@@ -55,6 +56,7 @@ func _place(now: Array):
 		var d := {"p": p + Vector2(0, 9), "item": {"kind": "story_stop", "key": str(sp.key), "sp": sp, "id": id}, "zone": 0, "fl": f, "info": {}, "t": -1.0, "base": "none", "h": 0.0, "sc": 0.0, "spin": false}
 		room.displays.push_front(d)
 		var x := {"d": d, "sp": sp, "p": p, "t": 0.0}
+		x.cast = Cast.key_of(str(sp.name)) if not str(sp.look[0]) in ["none", "knot"] else ""
 		match str(sp.look[0]):
 			"person":
 				x.who = Folk.make(str(sp.look[1]), hash(str(sp.key)))
@@ -116,7 +118,9 @@ func draw(v):
 		var z: float = room.floor_z(p)
 		var d: Vector2 = room.player.p - p
 		var near := d.length() < 90.0
-		match str(x.sp.look[0]):
+		match str(x.sp.look[0]) if x.cast == "" else "cast":
+			"cast":
+				Cast.meet(v, x.cast, p, z, p.y + 0.1, room.player.p, room.t)
 			"person":
 				Folk.draw(v, x.who, p, d.angle() if near else PI * 0.5, z, p.y + 0.1, 0.0, false, Folk.doing(x.who, "talk" if near else "idle", room.t))
 			"vharr":

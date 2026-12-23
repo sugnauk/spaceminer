@@ -50,6 +50,7 @@ const WEATHER_SHADER := preload("res://shaders/weather.gdshader")
 const PadFly := preload("res://src/planets/pad_fly.gd")
 const FactionStyle := preload("res://src/factions/faction_style.gd")
 const Gear := preload("res://src/art/landing_gear.gd")
+const Thrusters := preload("res://src/art/thrusters.gd")
 const StreetJobs := preload("res://src/planets/street_jobs.gd")
 const FieldJobs := preload("res://src/planets/field_jobs.gd")
 var pfly = null                  # v0.181 the flown final approach or lift-off here (pad_fly.gd)
@@ -891,6 +892,8 @@ func generate():
 			var sp: Vector2 = map.survivors[0] if not (map.survivors as Array).is_empty() else map.boss_p
 			objective = {"kind": "rescue", "p": sp, "done": false, "taken": false}
 			crew = {"p": sp, "following": false, "face": 0.0, "walk": 0.0, "moving": false}
+			if Cast.key_of(str(contract.get("passenger", ""))) != "":
+				crew.folk = Cast.person(Cast.key_of(str(contract.passenger)))
 		"salvage":
 			objective = {"kind": "salvage", "p": map.wreck.p if map.has("wreck") else map.focus, "done": false, "taken": false}
 			for s in salvage_pts:
@@ -923,6 +926,9 @@ func _story_crew():
 		var p := _free_spot(at + Vector2((i - 1) * 46.0, 88.0 + 16.0 * (i % 2)))
 		npcs.append({"p": p, "to": p, "face": -PI * 0.5 + i * 0.6, "walk": 0.0, "wait": 3.0 + i, "moving": false, "model": str(contract.get("crew_model", "vx_chr_rust")),
 			"zone": Rect2(p - Vector2(30, 14), Vector2(60, 28)), "says": contract.get("crew_says", [])})
+		if i == 0 and Cast.key_of(str(contract.get("crew_who", "Dagny Brack"))) != "":
+			npcs[-1].model = "folk"
+			npcs[-1].folk = Cast.person(Cast.key_of(str(contract.get("crew_who", "Dagny Brack"))))
 
 ## Capital showroom: the maker's hulls on the display platforms, scaled to
 ## fit (smallest class first, so the line-up reads S, M, L).
@@ -2213,6 +2219,7 @@ func draw_room(v):
 		var paint := ship_paint()
 		v.put(ship_model, c0, -PI * 0.5, ship_k, paint, ground_lift(c0) + 3.0, c0.y + ship_len * 0.45)
 		Gear.draw(v, ship_model, c0, -PI * 0.5, ship_k, 1.0, 0.0, ground_lift(c0), c0.y + ship_len * 0.45, paint)
+		Thrusters.fit(v, ship_model, c0, -PI * 0.5, ship_k, paint, ground_lift(c0) + 3.0, c0.y + ship_len * 0.45)
 		v.add_light(ramp_p, ground_lift(ramp_p) + 12.0, 70.0, Color(0.5, 0.9, 1.0), 0.8)
 	_traffic_draw(v)
 	if map.has("stops"):

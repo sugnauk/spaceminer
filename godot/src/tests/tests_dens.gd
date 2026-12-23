@@ -16,7 +16,8 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_found, test_docking, test_deck, test_market, test_table, test_vats, test_rival_lab, test_raid, test_cooked]
+	return [test_found, test_docking, test_deck, test_split_deck, test_market, test_table, test_vats, test_rival_lab, test_raid, test_cooked,
+		test_yard, test_split_table, test_prize, test_lift]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -99,17 +100,35 @@ func _near(seen: Dictionary, p: Vector2, r: float) -> bool:
 func test_deck():
 	t.fresh()
 	var room = _aboard("kitchens")
-	ok(room != null and room.lair == "kitchens", "you can walk aboard")
-	ok(g.dens.aboard() == "kitchens" and room.fence, "with a black market, whatever the law outside says")
+	_walk_deck(room, "kitchens")
 	var seen := _walk(room, (room.lifts[0].p as Vector2) + Vector2(0, 1.2 * T))
+	ok(_near(seen, room.at(0, 54, 18.4), 10.0) and room.base_z(room.at(0, 54, 18.4)) > 20.0, "the gantry takes you over the big vat")
+	_off()
+
+func test_split_deck():
+	t.fresh()
+	g.chop.yard().append({"name": "Test hull", "cls": "corvette", "model": "vx_ship_nomad", "lawful": true})
+	var room = _aboard("split")
+	_walk_deck(room, "split")
+	ok(room.is_up(room.boss) and room.base_z(room.boss) > 60.0, "she sits two floors over the cutting floor")
+	ok(is_equal_approx(g.reputation.discount(), 0.12), "parts with no papers cost less")
+	ok(g.reputation.refusal() == "", "and nobody outside can have you refused")
+	_off()
+	ok(g.dens.shop_cut() == 0.0, "only in there")
+
+## Every deck: reach everything, guards on their feet, quiet when you come.
+func _walk_deck(room, id: String):
+	ok(room != null and room.lair == id, "you can walk aboard %s" % id)
+	ok(g.dens.aboard() == id and room.fence, "with a black market, whatever the law outside says")
+	var from: Vector2 = (room.lifts[0].p as Vector2) + Vector2(0, 1.2 * T)
+	var seen := _walk(room, from)
 	for d in room.displays:
 		ok(_near(seen, d.get("ap", d.p + Vector2(0, 10)), room.REACH - 2.0), "you can reach the %s %s" % [d.item.kind, d.item.key])
 	for z in range(Items.ZONES.size()):
 		if room.zone_open(z):
 			ok(_near(seen, room.shop_rect(z).get_center(), 60.0), "and walk into the %s" % Items.ZONES[z].id)
-	ok(_near(seen, room.at(0, 54, 18.4), 10.0) and room.base_z(room.at(0, 54, 18.4)) > 20.0, "the gantry takes you over the big vat")
 	var gr = room.FLOORS[0].grid
-	ok(gr.reach(70, 40).size() == gr.count(), "no floor is cut off")
+	ok(gr.reach(int(from.x / T), int(from.y / T)).size() == gr.count(), "no floor is cut off")
 	for q in room.posts:
 		ok(gr.at(int(q.p.x / T), int(q.p.y / T)) != Grid.VOID and ResourceLoader.exists("res://assets/voxel/%s.json" % q.model), "a guard stands on the deck at %s" % str(q.p / T))
 	# they watch you and go quiet
@@ -119,7 +138,6 @@ func test_deck():
 	room.crowd.floors[0][0].p = room.player.p + Vector2(20, 0)
 	room._process(0.05)
 	ok(room.hush, "people stop talking when you are close")
-	_off()
 
 func test_market():
 	t.fresh()
@@ -147,7 +165,7 @@ func test_market():
 func test_table():
 	t.fresh()
 	var room = _aboard("kitchens")
-	room.near = {"item": {"kind": "slake", "key": ""}, "info": {}, "p": room.player.p, "zone": 0}
+	room.near = {"item": {"kind": "boss", "key": ""}, "info": {}, "p": room.player.p, "zone": 0}
 	room.interact()
 	ok(room.modal is Desk.Table, "she has you sit down")
 	for tab in room.modal.kiosk_tabs():
@@ -200,7 +218,7 @@ func test_vats():
 	ok(g.dens.cook_fee("kitchens", "driftmoss") < fee and g.dens.vat_left("kitchens") > cap and g.dens.cook_lock("kitchens", "burnrush") == "", "she takes less and cooks more for people she rates")
 	_off()
 
-func _start(kind: String) -> Dictionary:
+func _start(kind: String, id := "kitchens") -> Dictionary:
 	t.fresh()
 	if g.get("scenes") != null and g.scenes.in_mode():
 		g.scenes.exit({})
@@ -208,14 +226,14 @@ func _start(kind: String) -> Dictionary:
 	g.S.contracts.active.clear()
 	for w in g.S.worlds:
 		w.warships = []
-	g.S.current = int(g.dens.one("kitchens").wi)
+	g.S.current = int(g.dens.one(id).wi)
 	var o: Dictionary = {}
 	for i in range(20):
-		o = g.dens.job("kitchens", kind)
+		o = g.dens.job(id, kind)
 		if g.jobs.lock_text(o) == "":
 			break
-	g.dens.slips = {"kitchens": {"t": 0.0, "list": [o], "S": g.S}}
-	ok(g.dens.take("kitchens", o) == "", "%s taken" % kind)
+	g.dens.slips = {id: {"t": 0.0, "list": [o], "S": g.S}}
+	ok(g.dens.take(id, o) == "", "%s taken" % kind)
 	g.rocks.ensure(int(o.planet))
 	g.S.current = int(o.planet)
 	g.S.player = (o.site as Vector2) + Vector2(3000, 0)
@@ -294,3 +312,143 @@ func test_cooked():
 	bo.step(21.0)
 	ok(not bo.crashing() and is_equal_approx(p.speed_mult(), sp0), "and get over it")
 	bo.clear()
+
+# ------------------------------------------------------------------ Splitrock
+
+## A crippled ship beside you, two jumps or less from Splitrock.
+func _hulk(cls: String, fac: String) -> Dictionary:
+	var s: Dictionary = g.combat.spawn(int(g.S.current), fac, cls, (g.S.player as Vector2) + Vector2(150, 0))
+	s.disabled = true
+	return s
+
+func test_yard():
+	t.fresh()
+	var ch = g.chop
+	var wi: int = int(g.dens.one("split").wi)
+	g.S.current = wi
+	g.S.player = (g.rocks.ring(wi).c as Vector2) + Vector2(0, 9000)
+	g.S.velocity = Vector2.ZERO
+	g.S.worlds[wi].warships = []
+	var s := _hulk("corvette", "concord")
+	ok(ch.prompt().is_empty(), "no tug from people you have never met")
+	g.dens.find("split")
+	var pr: Dictionary = ch.prompt()
+	ok(not pr.is_empty() and str(pr.kind) == "tow" and str(pr.held) == "", "once you know them the tug is a key away")
+	for k in [["bounty", 3], ["boardjob", true], ["ghost", true], ["sjob", 4], ["looted", true]]:
+		s[k[0]] = k[1]
+		ok(ch.target().is_empty(), "not a ship somebody else needs (%s)" % k[0])
+		s.erase(k[0])
+	s.disabled = false
+	ok(ch.target().is_empty(), "nor one still flying")
+	s.disabled = true
+	var v := _hulk("fighter", "vharr")
+	ok(not ch.wants(v), "nor a Swarm hull")
+	g.S.worlds[wi].warships.erase(v)
+	var w0: int = g.law.wanted()
+	ok(ch.hand_over(s) and ch.yard().size() == 1 and g.S.worlds[wi].warships.is_empty(), "the tug takes it")
+	ok(bool(ch.yard()[0].lawful) and bool(s.pirated) and g.law.wanted() >= w0, "and it was piracy")
+	ok(ch.tugs.size() == 1, "you see it go")
+	for i in range(200):
+		ch.step(0.1)
+	ok(ch.tugs.is_empty(), "and leave")
+	for i in range(2):
+		ok(ch.hand_over(_hulk("frigate", "rust")), "another")
+	ok(ch.lock() != "" and not ch.hand_over(_hulk("frigate", "rust")), "three fill the floor")
+	g.S.worlds[wi].warships = []
+	# what it pays
+	var p1: float = ch.price(0)
+	var before := float(g.S.credits)
+	var rep: float = g.orgs.value("shears")
+	var loot: float = float(g.combat.cls("corvette").cost) * 0.16 * g.pay.found_mult()
+	ok(p1 > loot * 1.5, "whole pays better than stripping it (%.0f against %.0f)" % [p1, loot])
+	ok(is_equal_approx(ch.sell(0), p1) and is_equal_approx(float(g.S.credits) - before, p1) and ch.yard().size() == 2, "sold")
+	ok(g.orgs.value("shears") > rep, "and they think more of you")
+	var r0: Array = g.S.stock.duplicate()
+	var back: Dictionary = ch.cut_up(0)
+	ok(not back.is_empty() and back.keys().all(func(r): return int(g.S.stock[int(r)]) == int(r0[int(r)]) + int(back[r])), "or cut up, with the parts in your stores")
+	var p2: float = ch.price(0)
+	_rank("shears", 5)
+	ok(ch.price(0) > p2, "friends get more")
+	ok(ch.on_floor() != "" and ResourceLoader.exists("res://assets/voxel/%s.json" % ch.on_floor()), "the last one stands on the floor")
+	var far := -1
+	for si in range(g.db.systems.size()):
+		if not ch.in_reach(si):
+			far = si
+	ok(far >= 0, "it doesn't fly everywhere")
+	g.S.current = 0
+
+func test_split_table():
+	t.fresh()
+	var room = _aboard("split")
+	g.chop.yard().append({"name": "Test hull", "cls": "corvette", "model": "vx_ship_nomad", "lawful": false})
+	room.near = {"item": {"kind": "boss", "key": ""}, "info": {}, "p": room.player.p, "zone": 0}
+	room.interact()
+	ok(room.modal is Desk.Table, "she has you sit down")
+	for tab in room.modal.kiosk_tabs():
+		room.modal.pick_tab(str(tab[0]))
+		ok(room.modal.box.get_child_count() > 3, "%s has something to say" % tab[1])
+	room.modal.close()
+	var list: Array = g.dens.offers("split")
+	ok(list.size() == 2 and str(list[0].kind) == "prize" and str(list[1].kind) == "lift", "a ship to bring in and one to steal")
+	var near: Dictionary = g.galaxy.local(g.dens.si_of("split"))
+	for o in list:
+		ok(near.has(g.db.system_of(int(o.planet))) and str(o.text).contains(str(o.ship)), "%s: close, and it has a name" % o.kind)
+	var a := Desk.greeting(g, "split")
+	g.chop.yard().clear()
+	ok(a != Desk.greeting(g, "split"), "she talks about what you brought")
+	_off()
+
+func _guards(o: Dictionary) -> Array:
+	return g.sjobs.ships(o).filter(func(s): return not s.get("disabled", false))
+
+func test_prize():
+	var o := _start("prize", "split")
+	var wi := int(o.planet)
+	var s: Dictionary = g.combat.find(g.S.worlds[wi], int(o.spots[0].ship))
+	ok(str(s.model) == str(o.hull) and ResourceLoader.exists("res://assets/voxel/%s.json" % o.hull), "there it is")
+	g.S.player = (s.p as Vector2) + Vector2(300, 0)
+	_step(0.3)
+	g.combat.hit(wi, s, 99999.0)
+	ok(s.get("disabled", false), "it can't be blown up")
+	_step(0.2)
+	ok(str(o.spots[0].st) == "hook" and not g.chop.tug_of(int(o.id)).is_empty() and not g.S.worlds[wi].warships.has(s), "crippled, the tug comes for it")
+	ok(str(g.jobs.target(o).label) == "GUARD THE TUG" and _guards(o).size() >= 2, "and so do its friends")
+	for e in _guards(o):
+		e.p = (o.spots[0].p as Vector2) + Vector2(60, 0)
+	_step(3.0)
+	ok(float(o.spots[0].t) == 0.0 and o.jam, "it can't hook up with them that close")
+	var pay := float(g.S.credits)
+	var rep: float = g.orgs.value("shears")
+	for e in _guards(o):
+		g.S.worlds[wi].warships.erase(e)
+	_step(g.sjobs.tow_time(o) + 1.0)
+	ok(not g.S.contracts.active.has(o) and float(g.S.credits) > pay and g.orgs.value("shears") > rep, "home safe, and paid")
+	# one that gets away
+	o = _start("prize", "split")
+	s = g.combat.find(g.S.worlds[int(o.planet)], int(o.spots[0].ship))
+	s.p = o.dest
+	_step(0.2)
+	ok(not g.S.contracts.active.has(o) and g.chop.tug_of(int(o.id)).is_empty(), "let it jump and the job is lost")
+	g.S.current = 0
+
+func test_lift():
+	var o := _start("lift", "split")
+	ok(o.spots.size() == 5 and ResourceLoader.exists("res://assets/voxel/vx_den_mooring.json"), "four clamps and a ship")
+	ok(str(g.jobs.target(o).label) == "MOORING CLAMP", "the marker shows a clamp")
+	for i in range(4):
+		for e in _guards(o):
+			e.p = (o.site as Vector2) + Vector2(0, 900)
+			e.home = e.p
+		g.S.player = o.spots[i].p
+		ok(str(o.spots[4].st) == "held", "still clamped")
+		_step(g.sjobs.CLAMP_T + 0.3)
+		ok(str(o.spots[i].st) == "done", "clamp %d off" % (i + 1))
+	ok(str(o.spots[4].st) == "hook" and o.get("charged", false), "loose, and everybody knows")
+	ok(g.jobs.progress_of(o) > 0.5 and g.jobs.progress_of(o) < 1.0, "more than half way")
+	var lv: Array = g.sjobs.steps(o, true, "Go")
+	ok(lv.size() == 3 and bool(lv[1][1]) and not bool(lv[2][1]), "the list says so")
+	for e in _guards(o):
+		g.S.worlds[int(o.planet)].warships.erase(e)
+	_step(g.sjobs.tow_time(o) + 1.0)
+	ok(not g.S.contracts.active.has(o) and g.mlog.count("space:lift", "done") == 1, "the tug has it")
+	g.S.current = 0

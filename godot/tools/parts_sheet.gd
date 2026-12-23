@@ -1,11 +1,14 @@
 extends SceneTree
 ## Dev tool: ships with their moving parts (art/ship_parts.gd), at rest and at
 ## work: two pictures a ship.
-##   xvfb-run -a godot --path godot -s res://tools/parts_sheet.gd -- out.png hull,hull,... [columns] [drive=value,...] [aim] [missiles] [head]
+##   xvfb-run -a godot --path godot -s res://tools/parts_sheet.gd -- out.png hull,hull,... [columns] [drive=value,...] [aim] [missiles] [head] [heading] [jets]
+## jets: left, right, slide, slide-, brake: the steering jets of the second picture
 ## Without drives the second picture has every drive full on.
 
 const Voxel := preload("res://src/art/voxel.gd")
 const Parts := preload("res://src/art/ship_parts.gd")
+const Thrusters := preload("res://src/art/thrusters.gd")
+const JETS := {"right": [Vector2.ZERO, 1.0], "left": [Vector2.ZERO, -1.0], "slide": [Vector2(0, 1), 0.0], "slide-": [Vector2(0, -1), 0.0], "brake": [Vector2(-1, 0), 0.0]}
 const ALL := ["idle", "thrust", "boost", "steer", "fire", "charge", "missile", "mine", "salvage", "tractor", "scan", "heat", "launch"]
 const SQUASH := 0.743
 const VIEW := Vector2(1440, 810)
@@ -45,7 +48,8 @@ func _initialize():
 	layer.view_tan = tan(acos(SQUASH))
 	layer.show_behind_parent = false
 	layer.material.set_shader_parameter("amb_col", Color(0.4, 0.39, 0.4))
-	const YAW := -PI * 0.5
+	var YAW := float(a[7]) if a.size() > 7 else -PI * 0.5
+	var push: Array = JETS.get(a[8] if a.size() > 8 else "", [])
 	layer.draw_fn = func(v):
 		for i in range(n):
 			var c := Vector2(cell.x * (i % cols + 0.5), cell.y * (i / cols + 0.55)) / world.scale
@@ -62,6 +66,10 @@ func _initialize():
 				for t in range(31):
 					Parts.run(v, m, st, 0.05)
 			Parts.put_hull(v, m, c, YAW, sc, Color(0, 0, 0, 1), 6.0, c.y, st)
+			if i % 2 == 1 and not push.is_empty():
+				var all := Thrusters.nozzles(v, m)
+				var on := Thrusters.firing(all, push[0], push[1]).map(func(k): return -k if k > 0.2 else 9.0)
+				Thrusters.puffs(v, {"on": on}, all, m, c, YAW, sc, 6.0, c.y, 0.1 * i)
 	world.add_child(layer)
 	for i in range(n):
 		var l := Label.new()

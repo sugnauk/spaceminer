@@ -62,6 +62,7 @@ const BaseLook := preload("res://src/stations/base_look.gd")
 const FishTank := preload("res://src/stations/fish_tank.gd")
 const HullCut := preload("res://src/stations/hull_cut.gd")
 const Gear := preload("res://src/art/landing_gear.gd")
+const Thrusters := preload("res://src/art/thrusters.gd")
 const BaseMenu := preload("res://src/stations/base_menu.gd")
 const Reach := preload("res://src/stations/base_reach.gd")
 const PortFx := preload("res://src/art/port_fx.gd")
@@ -2140,6 +2141,7 @@ func draw_room(v):
 			if lk > 0.0 and int(b.hull) == int(g.S.hull_id) and up > IRIS_Z:
 				ord = 1.0e6 + 1.0        # out through the roof
 			v.put(str(b.model), bp, float(b.get("ang", 0.0)), sc, v.engines(tint(int(b.slot)), eng), 4.0 + up, ord)
+			Thrusters.fit(v, str(b.model), bp, float(b.get("ang", 0.0)), sc, tint(int(b.slot)), 4.0 + up, ord)
 			if hub and ship != null and (launch >= 0.0 or arrive >= 0.0) and int(b.hull) == int(g.S.hull_id):
 				draw_lift(v, b, bp, sc, up, ord)
 			else:
