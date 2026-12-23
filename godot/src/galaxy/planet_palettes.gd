@@ -24,7 +24,7 @@ const PLANET_PALETTES := {
 	"anomalous": {"swirl": ["#1d1030", "#3c1d5a", "#6a2c80", "#a8429c", "#e872b0"], "glow": ["#ff9ee0", "#ffe0f6"], "rim": "#ff8fd8"},
 	"desert": {"dunes": ["#6b3d22", "#94582f", "#c07d44", "#e0a661", "#f4d08f"], "cloud": "#f7e3c0", "rim": "#ffc890"},
 	"ocean": {"deep": "#0f2d5c", "sea": "#1d58a0", "shore": "#3e92d0", "land": ["#c9b98a", "#6e9e5a", "#4c7a44", "#2e5a3a"], "ice": "#e8f4f8", "cloud": "#ffffff", "rim": "#8fd8ff"},
-	"toxic": {"bands": ["#2c3618", "#4c5a20", "#7b8a2a", "#b4bf45", "#e2e87a"], "cloud": "#d0e060", "rim": "#c8ff60"},
+	"toxic": {"bands": ["#2c3618", "#4c5a20", "#7b8a2a", "#b4bf45", "#e2e87a"], "cloud": "#c4c98a", "rim": "#b4d968"},
 	"magnetic": {"crust": ["#1a1f3d", "#2b3466", "#3f4d8f", "#5f72b8"], "aurora": ["#7a8cff", "#c08aff", "#f0c0ff"], "rim": "#9fa8ff"},
 }
 
@@ -97,7 +97,11 @@ static func planet_thumb(kind: String, seed_v: int, size: int, tint: Color = Col
 					col = col.lerp(Color(pal.crack), (1.0 - smoothstep(0.0, 0.04, absf(n2.get_noise_3d(p.x, p.y, z)))) * 0.7)
 				"crystalline":
 					col = _ramp(_cols(pal.facets), h * 0.7 + h2 * 0.4)
-				"gas", "toxic":
+				"toxic":
+					# acid seas between dark, stained land
+					col = _ramp([Color("#1f4a26"), Color("#5f8f34"), Color("#c9d66a")], h / 0.5) if h < 0.5 else _ramp([Color("#4c5a20"), Color("#4a3a20"), Color("#74502a"), Color("#6b3a55")], (h - 0.5) * 2.4 + (h2 - 0.5) * 0.8)
+					col = col.lerp(Color(pal.cloud), smoothstep(0.62, 0.78, h2) * 0.6)
+				"gas":
 					var warp := n.get_noise_3d(p.x * 0.6, p.y * 2.0, z) * 0.18
 					col = _ramp(_cols(pal.bands), (sin((p.y + warp) * 9.0) * 0.5 + 0.5) * 0.75 + h2 * 0.25)
 				"rogue", "magnetic":
