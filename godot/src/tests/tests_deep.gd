@@ -13,7 +13,8 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_deep_board, test_hulk_ways, test_hulk_gates, test_hulk_watch, test_hulk_levers, test_breakout, test_fugitive, test_riot, test_trapped]
+	return [test_deep_board, test_hulk_ways, test_hulk_gates, test_hulk_watch, test_hulk_levers, test_breakout, test_fugitive, test_riot, test_trapped,
+		test_refinery_ways, test_channels, test_steam_tanks, test_crucible, test_meltdown, test_raiders, test_engineers, test_sabotage]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -110,6 +111,8 @@ func test_hulk_ways():
 		ok(bad.is_empty(), "seed %d: every place on the ship can be walked to (%s)" % [s, bad])
 		var far: Array = room.uses.filter(func(u): return not u.shut and not _there(room, room.hatch, u.p)).map(func(u): return u.k)
 		ok(far.is_empty(), "seed %d: and everything there is to use (%s)" % [s, far])
+		var tight: Array = room.uses.filter(func(u): return not u.shut and room.blocked(u.p, 7.0)).map(func(u): return [u.k, u.p / room.T])
+		ok(tight.is_empty(), "seed %d: with room to stand at each (%s)" % [s, tight])
 	var us := Time.get_ticks_usec()
 	var room = _in("hulk", "breakout")
 	var made := (Time.get_ticks_usec() - us) / 1000.0
@@ -183,7 +186,8 @@ func test_breakout():
 
 ## You at the hatch, and those behind you find their own way there.
 func _walk_out(room):
-	room.watch_on = false
+	if "watch_on" in room:
+		room.watch_on = false
 	room.player.p = room.clear_spot(room.hatch + Vector2(20, 20))
 	var s := _run(room, 60.0, func(): return room.objective.done)
 	ok(s < 59.0, "whoever follows you finds the way back (%d s)" % int(s))
@@ -243,3 +247,164 @@ func test_trapped():
 	_walk_out(room)
 	_paid(room, "the rescue")
 	ok(Score.SITE_MUSIC.hulk == "cold", "the ship has its music")
+
+# ------------------------------------------------------------ the refinery
+
+const FAR := ["The fuel yard", "The valve house", "The far tanks", "The control room"]
+
+func test_refinery_ways():
+	for s in range(8):
+		var room = _in("refinery", ["raiders", "engineers", "meltdown", "sabotage"][s % 4], {"seed": 300 + s * 41})
+		var cut: Array = range(room.names.size()).filter(func(i): return not _there(room, room.hatch, room.clear_spot(room._in_place(i)))).map(func(i): return room.names[i])
+		ok(cut == ["The valve house", "The far tanks", "The control room"], "seed %d: without a valve you get everywhere but past three channels (%s)" % [s, cut])
+		var pens := 0
+		for ch in room.chans:
+			for q in ch.tiles:
+				for d in [Vector2i(1, 0), Vector2i(-1, 0)]:
+					var p: Vector2 = (Vector2(q + d) + Vector2(0.5, 0.5)) * room.T
+					if room.floor_at(p) and room.gr.model(q.x + d.x, q.y + d.y) == "grate" and room.open_tile(p).x >= 0:
+						if not room.uses.any(func(u): return u.k == "valve" and room.chans[int(u.i)] == ch and _there(room, p, u.p)):
+							pens += 1
+		ok(pens <= 2, "seed %d: from anywhere beside a channel, but for a corner, you can get to its valve (%d)" % [s, pens])
+		for i in range(4):
+			room.cool(i, 60.0)
+		cut = range(room.names.size()).filter(func(i): return not _there(room, room.hatch, room.clear_spot(room._in_place(i))))
+		var far: Array = room.uses.filter(func(u): return not _there(room, room.hatch, u.p)).map(func(u): return u.k)
+		ok(cut.is_empty() and far.is_empty(), "seed %d: with them all cool, everywhere, and to all there is to use (%s, %s)" % [s, cut, far])
+		var tight: Array = room.uses.filter(func(u): return room.blocked(u.p, 7.0)).map(func(u): return [u.k, u.p / room.T])
+		ok(tight.is_empty(), "seed %d: with room to stand at each (%s)" % [s, tight])
+		ok(room.tanks.size() >= 9 and room.pumps.size() == 3 and room.chans.all(func(ch): return ch.tiles.size() > 40), "seed %d: tanks, pumps and channels are all there (%d tanks)" % [s, room.tanks.size()])
+	var us := Time.get_ticks_usec()
+	var room = _in("refinery", "raiders")
+	var made := (Time.get_ticks_usec() - us) / 1000.0
+	us = Time.get_ticks_usec()
+	_run(room, 5.0)
+	print("   built in %d ms, %.1f ms a step" % [int(made), (Time.get_ticks_usec() - us) / 100000.0])
+
+func test_channels():
+	var room = _in("refinery", "raiders")
+	_empty(room)
+	var ch: Dictionary = room.chans[0]
+	var mid: Vector2 = (Vector2(ch.tiles[ch.tiles.size() / 2]) + Vector2(0.5, 0.5)) * room.T
+	ok(not room.floor_at(mid), "nobody walks on the melt")
+	var u: Dictionary = room.uses.filter(func(x): return x.k == "valve" and int(x.i) == 0)[0]
+	ok(_use(room, u) and room.floor_at(mid), "its valve puts a skin on it")
+	for c in room.chans:
+		for q in c.tiles:
+			var b: Vector2 = room.bank(c, (Vector2(q) + Vector2(0.5, 0.5)) * room.T)
+			if room.blocked(b, 6.0) or not room.uses.any(func(x): return x.k == "valve" and _there(room, b, x.p)):
+				ok(false, "whoever it throws off lands with a way to a valve (%s)" % q)
+	room.player.p = mid
+	room.player.hp = 100.0
+	room.player.shield = 0.0
+	_run(room, 40.0, func(): return not room.floor_at(mid))
+	ok(not room.floor_at(mid) and float(room.player.hp) < 95.0 and float(room.player.hp) > 40.0 and room.floor_at(room.player.p), "it melts again, burns you and leaves you on the bank (%d)" % int(room.player.hp))
+
+func test_steam_tanks():
+	var room = _in("refinery", "raiders")
+	_empty(room)
+	var e: Dictionary = room.spawn_enemy(room.steams[1].vents[0], 6, "")
+	var hp: float = e.hp
+	ok(_use(room, _first(room, "steam")), "a steam wheel turns")
+	room.blow(1)
+	_run(room, 1.0)
+	ok(float(e.hp) < hp and float(e.stagger) > 0.0, "steam burns whoever is over a vent")
+	var q: Vector2 = room.steams[1].vents[0]
+	ok(room.smoked(q + Vector2(-90, 0), q + Vector2(90, 0)), "and nobody sees through it")
+	var tk: Dictionary = room.tanks[0]
+	for x in room.tanks:
+		x.p = x.p
+	e = room.spawn_enemy(room.clear_spot(tk.p + Vector2(40, 0)), 4, "")
+	hp = e.hp
+	room.player.p = room.clear_spot(tk.p + Vector2(0, 160))
+	room.bullets.append({"p": tk.p + Vector2(0, 30), "v": Vector2(0, -900), "dmg": 1.0, "player": true, "life": 1.0, "col": Color.WHITE})
+	_run(room, 1.0)
+	ok(tk.gone and (float(e.hp) < hp or e.dead), "a red tank goes up when you hit it")
+	ok(not room.covers.has(tk.r), "and is out of the way")
+
+func test_crucible():
+	var room = _in("refinery", "raiders")
+	_empty(room)
+	room.player.p = room.clear_spot(room.pot.p + Vector2(0, 150))
+	room.player.hp = 9999.0
+	_run(room, 30.0, func():
+		room.player.hp = 9999.0
+		return room.pot.st == "warn")
+	ok(room.pot.st == "warn" and absf(angle_difference(float(room.pot.to), PI * 0.5)) < 0.4, "the crucible turns to where you are and gives you a warning")
+	var e: Dictionary = room.spawn_enemy(room.player.p + Vector2(0, 20), 6, "")
+	var hp: float = e.hp
+	room.player.p = room.clear_spot(room.pot.p + Vector2(0, -160))
+	room.player.hp = 100.0
+	_run(room, 6.0, func():
+		e.p = room.pot.p + Vector2(0, 170)
+		return room.pot.st == "back")
+	ok(e.dead or float(e.hp) < hp, "it burns whoever is still there")
+	ok(float(room.player.hp) >= 99.0, "and not you, on the other side")
+	room = _in("refinery", "raiders")
+	_empty(room)
+	var pull := func(what): return _use(room, room.uses.filter(func(u): return u.k == "lever" and u.what == what)[0])
+	ok(pull.call("cool") and room.chans.all(func(ch): return float(ch.cool) > 50.0), "the control room cools every channel at once")
+	ok(pull.call("steam") and room.steams.all(func(s): return float(s.t) > 0.0), "or opens all the steam")
+	ok(pull.call("pot") and room.pot.st == "warn", "or tips the crucible")
+	room.player.p = room.clear_spot(room.pot.p + Vector2(0, 150))
+	_run(room, 45.0, func():
+		room.player.hp = 9999.0
+		return room.pot.get("off", false))
+	ok(room.pot.get("off", false), "for the last time")
+
+func test_meltdown():
+	var room = _in("refinery", "meltdown")
+	_empty(room)
+	ok(room.clock > 300.0 and not room.clock_text().is_empty(), "the clock is running")
+	for i in range(4):
+		ok(_use(room, room.uses.filter(func(u): return u.k == "valve" and int(u.i) == i)[0]) and room.chans[i].done, "valve %d opens" % (i + 1))
+	ok(not room.objective.done and _use(room, _first(room, "dump")) and room.objective.done, "and the heat is dumped in the control room")
+	_paid(room, "stopping the meltdown")
+	room = _in("refinery", "meltdown")
+	_empty(room)
+	room.clock = 0.2
+	_run(room, 0.5)
+	ok(room.objective.get("failed", false), "too slow, and the melt is lost")
+	g.scenes.exit({})
+	g.ground.st().active = {}
+
+func test_raiders():
+	var room = _in("refinery", "raiders")
+	room.hurt_enemy(room.boss, 99999.0, room.player.p, true)
+	_run(room, 0.2)
+	ok(not room.objective.done, "the leader alone doesn't break them")
+	for e in room.enemies:
+		if room.down_n() < room.half_n():
+			room.hurt_enemy(e, 99999.0, room.player.p, true)
+	_run(room, 0.2)
+	ok(room.objective.done and room.enemies.all(func(e): return e.dead or e.get("surrendered", false)), "with half of them down the rest give up")
+	_paid(room, "clearing the raiders out")
+
+func test_engineers():
+	for s in [4242, 77]:
+		var room = _in("refinery", "engineers", {"seed": s})
+		_empty(room)
+		var l: Array = room.uses.filter(func(u): return u.k == "free")
+		ok(l.size() == 4, "four engineers are cut off")
+		for u in l:
+			ok(_use(room, u), "%s gets up" % str(u.name))
+		for i in range(4):
+			room.cool(i, 200.0)
+		_walk_out(room)
+		if s == 77:
+			_paid(room, "bringing them home")
+
+func test_sabotage():
+	var room = _in("refinery", "sabotage")
+	_empty(room)
+	for u in room.uses.filter(func(x): return x.k in ["pump", "desk"]):
+		ok(_use(room, u), "a charge is set")
+	room.player.p = room.clear_spot(room.at(50.0, 47.5))
+	_run(room, 9.0, func(): return room.clock > 0.0)
+	ok(room.clock > 0.0 and room.pumps.all(func(q): return q.gone) and room.alarm, "they all go, and the clock starts")
+	ok(_there(room, room.at(84.0, 50.0), room.hatch) and room.chans.all(func(ch): return ch.set), "everything sets solid, so the way back is straight")
+	room.player.p = room.clear_spot(room.hatch)
+	_run(room, 0.2)
+	ok(room.objective.done, "back at the landing arm it's done")
+	_paid(room, "the sabotage")
+	ok(Score.SITE_MUSIC.refinery == "pressure", "the refinery has its music")

@@ -135,7 +135,7 @@ const STREET_VAR_ODDS := 0.55
 ## (refinery.gd). deep_offer() makes them; m.sv says what for. {place, who}.
 const DEEP_ODDS := 0.4           # how often a board of either kind has one
 const DEEP_TYPES := {
-	"hulk": {"name": "Prison ship", "pay": 1.6, "crime": 2.3, "scene": "hulk", "legal": ["riot", "trapped", "bounty"], "illegal": ["breakout"],
+	"hulk": {"name": "Prison ship", "model": "vx_ph_ship", "scale": 1.15, "pay": 1.6, "crime": 2.3, "scene": "hulk", "legal": ["riot", "trapped", "bounty"], "illegal": ["breakout"],
 		"sites": ["ISV Penance", "The Long Sentence", "ISV Contrition", "Harrow Gaol", "The Quiet Term", "ISV Forbearance"],
 		"foes": {"riot": ["bandit"], "trapped": ["bandit"], "bounty": ["guard"], "breakout": ["guard"]},
 		"desc": {
@@ -143,7 +143,7 @@ const DEEP_TYPES := {
 			"trapped": "There's a riot aboard %s and three of the crew are locked in cells somewhere in the wings. Cut your way in, get them out and walk them back.",
 			"bounty": "{who} is wanted in four systems and is hiding in plain sight: in a cell aboard %s, with the guards paid to say nothing. Cut your way in and look in the cells. The guards won't let you.",
 			"breakout": "{who} is locked up aboard %s and somebody wants them out. Cut your way in, open one cell and walk them back. If the alarm goes, three gates drop between you and your ship."}},
-	"refinery": {"name": "Refinery", "pay": 1.55, "crime": 2.2, "scene": "refinery", "legal": ["meltdown", "raiders", "engineers"], "illegal": ["sabotage"],
+	"refinery": {"name": "Refinery", "model": "vx_rn_works", "scale": 1.3, "pay": 1.55, "crime": 2.2, "scene": "refinery", "legal": ["meltdown", "raiders", "engineers"], "illegal": ["sabotage"],
 		"sites": ["Cinder Works", "Old Kettle", "Number Nine Melt", "Brightpour", "The Ladle", "Slagmouth"],
 		"foes": {"meltdown": ["machine", "bandit"], "raiders": ["bandit", "wrecker", "rust"], "engineers": ["machine", "wrecker"], "sabotage": ["guard"]},
 		"desc": {
@@ -831,6 +831,11 @@ func draw_voxel(v, wi: int):
 		if not m.has("story_job"):
 			g.wjobs.way_in(v, str(m.warbase), p)
 		return                   # else war_jobs.gd draws it
+	if DEEP_TYPES.has(str(m.type)):
+		var td: Dictionary = DEEP_TYPES[str(m.type)]
+		v.put(str(td.model), p, 0.25 if str(m.type) == "hulk" else 0.0, float(td.scale), Color(0, 0, 0, 1))
+		v.add_light(p + Vector2(0, 40), 120.0, 340.0, Color(1.0, 0.55, 0.25), 0.9)
+		return
 	if v.has_sprite(WRECK_MODEL):
 		v.put(WRECK_MODEL, p + Vector2(60, 30), 0.7, 2.2, Color(0, 0, 0, 1))
 	if v.has_sprite(SITE_MODEL):

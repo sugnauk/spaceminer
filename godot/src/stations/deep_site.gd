@@ -20,6 +20,7 @@ const NAV := 12.0
 
 var bars: Array = []             # covers that stop everyone until they open
 var lanes: Array = []            # [from, to]: ways through that furniture keeps off
+var nav_rev := 0                 # goes up when a way opens or shuts
 var names: Array = []            # the rooms, in the order of `rooms`
 var uses: Array = []
 var flip := false
@@ -168,6 +169,7 @@ func walk_path(e: Dictionary, to: Vector2, sp: float, dt: float):
 		e.lost = t + rng.randf_range(1.2, 2.2)
 
 func _new_paths():
+	nav_rev += 1
 	for b in enemies + hostages:
 		b.erase("path")
 		b.erase("fpath")
@@ -364,7 +366,122 @@ func win(line: String):
 	g.audio.play("contract", Vector2.ZERO)
 	g.notify(line, Color("#8fe07a"))
 
+# -------------------------------------------------------------- the alarm
+
+var from_room := 0               # where the squads that answer it come from
+
+## How much longer than usual a fight lasts before somebody calls it in.
+func call_k() -> float:
+	return 1.0
+
+func squad_line() -> String:
+	return "More of them are on their way"
+
+## One of a squad, before it sets off.
+func arrive(_e: Dictionary):
+	pass
+
+func _rouse():
+	alarm = true
+	squads = 1 + tier_n() / 2
+	squad_t = 9.0
+	var l: Array = enemies.filter(func(e): return not e.dead and not e.get("rival", false) and not e.get("surrendered", false))
+	l.sort_custom(func(a, b): return (a.p as Vector2).distance_to(player.p) < (b.p as Vector2).distance_to(player.p))
+	for i in range(mini(3, l.size())):
+		l[i].state = "fight"
+		l[i].hunt = true
+	g.audio.play("alert", Vector2.ZERO)
+
+func _step_alarm(dt: float):
+	if not alarm:
+		var hot := enemies.any(func(e): return not e.dead and str(e.state) == "fight" and not e.get("rival", false) and not e.get("surrendered", false) and float(e.get("stagger", 0.0)) <= 0.0)
+		call_t = call_t + dt if hot else maxf(0.0, call_t - dt)
+		if call_t > CALL * call_k():
+			raise_alarm()
+		return
+	if squads <= 0:
+		return
+	squad_t -= dt
+	if squad_t > 0.0:
+		return
+	squads -= 1
+	squad_t = SQUAD_GAP
+	for k in range(2 + int(tier_n() / 3)):
+		var e := spawn_enemy(clear_spot(from + Vector2(rng.randf_range(-30, 30), rng.randf_range(-30, 30))), from_room, "")
+		e.notice = 0.0
+		arrive(e)
+		e.state = "fight"
+		e.hunt = true
+	g.notify(squad_line(), Color("#ff6b4a"))
+
+# ------------------------------------------------- the test player's next step
+
+var bot_use := {}
+
+## What the job needs next, best first: [where, the use there or {}].
+func bot_wants() -> Array:
+	return []
+
+## The kinds of use that open a way on.
+func bot_opens() -> Array:
+	return []
+
+func bot_reach(p: Vector2) -> bool:
+	var a := open_tile(player.p)
+	var b := open_tile(p)
+	return a.x >= 0 and b.x >= 0 and not walk_astar.get_id_path(a, b).is_empty()
+
+var bot_at := [-9.0, Vector2.ZERO]
+
+## Worked out twice a second: it looks for a way to each in turn.
+func bot_goal() -> Vector2:
+	if t - float(bot_at[0]) > 0.5 or t < float(bot_at[0]) or not bot_use.is_empty() and not can_use(bot_use):
+		bot_at = [t, _bot_goal()]
+	return bot_at[1]
+
+func _bot_goal() -> Vector2:
+	bot_use = {}
+	var l: Array = [[hatch, {}]] if objective.done or objective.get("failed", false) else bot_wants()
+	for w in l:
+		if bot_reach(w[0]):
+			bot_use = w[1]
+			return w[0]
+	var ways: Array = uses.filter(func(u): return str(u.k) in bot_opens() and can_use(u))
+	ways.sort_custom(func(a, b): return (a.p as Vector2).distance_to(player.p) < (b.p as Vector2).distance_to(player.p))
+	for u in ways:
+		if bot_reach(u.p):
+			bot_use = u
+			return u.p
+	return hatch
+
+## Uses of these kinds that can be used, nearest first, as bot_wants() has them.
+func _todo(kinds: Array, only := Callable()) -> Array:
+	var l: Array = uses.filter(func(u): return str(u.k) in kinds and can_use(u) and (not only.is_valid() or only.call(u)))
+	l.sort_custom(func(a, b): return (a.p as Vector2).distance_to(player.p) < (b.p as Vector2).distance_to(player.p))
+	return l.map(func(u): return [u.p, u])
+
 # --------------------------------------------------------------- the frame
+
+## What the place itself does, then what the job wants.
+func step_site(_dt: float):
+	pass
+
+func _step_job(_dt: float):
+	pass
+
+func step_mission(dt: float):
+	_step_alarm(dt)
+	working = false
+	step_site(dt)
+	if dead or leaving:
+		return
+	work_on(dt)
+	for i in range(hostages.size()):
+		var h: Dictionary = hostages[i]
+		if h.following:
+			follow(h, player.p if i == 0 else hostages[i - 1].p, 22.0, dt)
+	_step_job(dt)
+	music_heat = 3.0 if alarm and fighting() else (2.0 if fighting() else (1.0 if not objective.done else 0.6))
 
 func up_at(p: Vector2, h: float) -> Vector2:
 	return p - Vector2(0, (h + floor_rise(p)) * vox.view_tan)

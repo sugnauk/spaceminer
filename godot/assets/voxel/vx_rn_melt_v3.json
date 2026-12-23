@@ -2,7 +2,7 @@
  "name": "vx_rn_melt_v3",
  "voxel": 1.5,
  "w": 130,
- "h": 130,
+ "h": 142,
  "pad": 1,
  "depth": 6,
  "volume_atlas": true,

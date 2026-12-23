@@ -50,6 +50,7 @@ var marks_t := {}               # a flagship's phases: [seconds, health, medpens
 var heart_ph := ""             # heart_raid.gd: the part of it and the cuts, for new paths
 var pick := 0                   # the ending it chooses there
 var fin_doors := -1             # a flagship's pressure doors cut so far
+var nav_rev := 0                # a site whose floor comes and goes (deep_site.gd)
 var doors_open := false          # a deserted station's blast doors (site_power.gd): new paths when they open
 var path_t := 0.0
 var stuck_t := 0.0
@@ -365,6 +366,8 @@ func _walks(a: Vector2, b: Vector2) -> bool:
 	return true
 
 func _path_to(to: Vector2) -> PackedVector2Array:
+	if "nav_rev" in room:                    # it keeps its own grid up to date
+		return PackedVector2Array(room.foot_path(room.player.p, to))
 	var a := nav.get_closest_point(room.player.p)
 	var b := nav.get_closest_point(to)
 	if a < 0 or b < 0:
@@ -452,6 +455,9 @@ func _goal() -> Vector2:
 		if room.ph == "out":
 			return room.exit_p
 		return room.goals[2].p + Vector2(0, 60)
+	# a prison ship or a refinery (deep_site.gd) says itself what is next
+	if room.has_method("bot_goal"):
+		return room.bot_goal()
 	# over a city (rooftops.gd, after_hours.gd): the work or the leader, then
 	# the nearest way down; a facility's locks are further on
 	if "way_out" in room and (bool(ob.done) or room.gone if "gone" in room else bool(ob.done)):
@@ -568,6 +574,9 @@ func _think(dt: float):
 		doors_open = bool(sc.open)
 		_build_nav()
 		path = PackedVector2Array()
+	if "nav_rev" in room and room.nav_rev != nav_rev:
+		nav_rev = room.nav_rev
+		path = PackedVector2Array()
 	var bk = room.get("bunker")
 	if bk is Dictionary and not bk.is_empty() and bool(bk.open) != bunker_open:
 		bunker_open = bool(bk.open)
@@ -599,12 +608,16 @@ func _think(dt: float):
 	# job in progress (cutting salvage): stand still unless shot at
 	if not (room.get("work") as Dictionary if room.get("work") != null else {}).is_empty() and t - last_hit > 0.6:
 		return
+	if room.has_method("using") and not room.using().is_empty() and t - last_hit > 0.6:
+		return
 	var e := _target()
 	if room.mission.has("last") and room.ph in ["kneel", "ask", "out"]:
 		e = {}                 # nothing matters but the way out
 	var dry: bool = int(pl.ammo) <= 0 and float(pl.reload) <= 0.0 and room.has_method("spare_mags") and room.spare_mags() <= 0
 	if dry and not e.is_empty() and str(e.get("role", "")) == "turret" and e.p.distance_to(p) > 60.0:
 		e = {}                 # nothing to shoot it with: run past
+	if dry and not e.is_empty() and "nav_rev" in room and not room.bot_reach(e.p):
+		e = {}                 # nor any way to it
 	if not e.is_empty():
 		var d: Vector2 = e.p - p
 		var dist := d.length()
@@ -692,6 +705,8 @@ func _think(dt: float):
 				want = true
 			"warbase":
 				want = (room.mission.has("last") or "way_out" in room) and not bool(room.near.q.get("on", false))
+			"use":
+				want = is_same(room.near.u, room.bot_use) and not bool(room.near.u.on)
 			"street":
 				want = room.street.job.has_method("bot_wants") and room.street.job.bot_wants(str(room.near.do))
 			"exit", "sf_ship":

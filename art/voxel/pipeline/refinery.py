@@ -15,12 +15,14 @@ itself (godot/src/art/liquid.gd).
 | vx_rn_melt, _v2.. | the sea of it below, four tiles square |
 | vx_rn_face, _face_hi, _v2.. | the side of an island, low and high |
 | vx_rn_rail_n, _s, _w | its railings |
+| vx_rn_side_walk, _pipe, _pylon, _rim | under a catwalk, under the pipe, a leg down to the melt, the bowl's lip |
 | vx_rn_valve, _on, vx_rn_steam, vx_rn_vent | cooling wheel, steam wheel, steam vent |
 | vx_rn_tank, _burst | a red tank, and what is left |
 | vx_rn_fuel, _silo, _pump, _pump_x, _rack, _ingots, _hopper, _lamp | machinery |
 | vx_rn_console, _wall | the control room |
 | vx_rn_dais, vx_rn_crucible_0a.._3c | the crucible's stand, and the pot tipping towards +x (three slabs each) |
 | vx_rn_stream, _spill, _v2.. | what comes out of it |
+| vx_rn_puff, _v2, _v3 | steam |
 | vx_rn_arm | the landing arm |
 | vx_rn_works | all of it from space |
 """
@@ -54,34 +56,36 @@ def also(name, fn, n):
 
 
 def floor(k):
+    """Big worn plates. The plain one is quiet: what catches the eye is in the
+    variants, and those are few."""
     m = flat()
     X, Y, Z = grid(m)
-    n = V.noise3(m.g.shape, 8, 17 + k)
+    n = V.noise3(m.g.shape, 9, 17 + k)
     m.fill(Z < 1, "opt_iron")
-    m.block(-7.7, -7.7, 0.5, 7.7, 7.7, 1.2, "opt_iron2", 1)
-    for x in (-6.2, 6.4):
-        for y in (-6.2, 6.4):
-            m.dot(x, y, 1.3, "steel2", 0.6)
-    if k == 1:
-        m.fill((Z > 0.4) & (Z < 1.4) & (m.g > 0) & ((X / 6) ** 2 + (Y / 5) ** 2 + (n - 0.5) * 2.4 < 0.6), "rusty")
+    m.fill((Z > 0.4) & (Z < 1) & ((X < -7.4) | (Y > 7.4)), "opt_iron2")
+    if k == 1:                                                   # rust, creeping in from one side
+        m.fill((Z < 1) & (Z > 0.4) & (n + (X + Y) * 0.02 > 0.62), "rust_streak")
+        m.fill((Z < 1) & (Z > 0.4) & (n + (X + Y) * 0.02 > 0.74), "rusty")
     if k == 2:                                                   # slag, spilt and set
         m.fill((Z < 2) & ((X / 5) ** 2 + ((Y + 1) / 4) ** 2 + (n - 0.5) * 2 < 0.6), "ter_basalt")
-        m.fill((Z > 0.9) & (Z < 1.8) & ((X / 5) ** 2 + ((Y + 1) / 4) ** 2 < 0.4) & (n > 0.62), "ember")
-    if k == 3:
-        m.block(-5, -5, 1, 5, 5, 1.6, "gunmetal2", 1)
-        for a in (-3.4, -1.2, 1, 3.2):
-            m.box(a, -4, 1.4, a + 1, 4, 2, "dark")
-    if k == 4:                                                   # a stripe, half gone
-        for a in np.arange(-8, 8, 4):
-            m.box(a, -1.6, 1, a + 2.4, 1.6, 1.6, "opt_yellow2")
-        m.fill((Z > 1) & (m.g == V.M["opt_yellow2"]) & (n > 0.56), 0)
+    if k == 3:                                                   # a patch, bolted on
+        m.block(-6, -5, 0.6, 5, 6, 1.4, "gunmetal", 1)
+        for x in (-4.8, 3.8):
+            for y in (-3.8, 4.8):
+                m.dot(x, y, 1.6, "steel2", 0.6)
+    if k == 4:                                                   # scorched
+        m.fill((Z < 1) & (Z > 0.4) & ((X / 7) ** 2 + (Y / 6) ** 2 + (n - 0.5) * 2.2 < 0.8), "soot")
+    if k == 5:                                                   # tread
+        for x in np.arange(-6, 7, 3):
+            for y in np.arange(-6, 7, 3):
+                m.bar((x - 0.8, y - 0.8, 1), (x + 0.8, y + 0.8, 1), 0.4, "gunmetal2")
     return m
 
 
 def grate(k):
     m = flat()
     for x in np.arange(-8, 8, 2):
-        m.box(x, -8, 0.4, x + 0.7, 8, 1.2, "steel2")
+        m.box(x, -8, 0.4, x + 1.3, 8, 1.2, "steel2")
     for y in np.arange(-8, 8, 4):
         m.box(-8, y, 0, 8, y + 0.8, 1.2, "gunmetal2")
     m.box(-8, -8, 0, 8, 8, 0.4, "fire_deep" if k == 0 else "ember")
@@ -156,7 +160,7 @@ def crust(k):
 
 def melt(k):
     """The sea: slow, bright, with islands of slag."""
-    m = V.Model(64, 64, 4)
+    m = V.Model(64, 70, 4)                                       # a little of it under the next one: no seam
     m.soft = False
     X, Y, Z = grid(m)
     m.fill(Z < 1, "liq_lava")
@@ -170,7 +174,7 @@ def melt(k):
     return m
 
 
-also("floor", floor, 5)
+also("floor", floor, 6)
 also("grate", grate, 2)
 also("walk", walk, 2)
 also("pipe", pipe, 2)
@@ -210,6 +214,65 @@ def face(k, hi):
 
 also("face", lambda k: face(k, False), 3)
 also("face_hi", lambda k: face(k, True), 3)
+
+
+@model("side_walk")
+def side_walk():
+    """The truss a catwalk hangs in, seen from the south."""
+    m = V.Model(16, 8, 14)
+    m.box(-8, -2, 11, 8, 2, 14, "gunmetal")
+    m.box(-8, -2, 0, 8, 1, 2, "gunmetal")
+    for a, b in (((-8, 0, 1), (0, 0, 12)), ((0, 0, 12), (8, 0, 1))):
+        m.bar(a, b, 1, "steel2")
+    return m
+
+
+@model("side_pipe")
+def side_pipe():
+    """The round belly of the big pipe."""
+    m = V.Model(16, 14, 20)
+    X, Y, Z = grid(m)
+    n = V.noise3(m.g.shape, 8, 44)
+    r = np.hypot((Y - 7) * 0.8, Z - 20)
+    m.fill(r < 11, "ochre2")
+    m.fill((r < 11) & (n > 0.6), "rusty")
+    m.fill((r < 12) & (np.abs(X) < 2), "opt_iron")
+    return m
+
+
+@model("pylon")
+def pylon():
+    """What holds the walks up, down to the melt."""
+    m = V.Model(20, 16, 78)
+    X, Y, Z = grid(m)
+    for x in (-6, 6):
+        m.bar((x, 0, 0), (x * 0.7, 0, 78), 2, "gunmetal")
+    for z in range(8, 74, 16):
+        m.bar((-5.6, 0, z), (5.4, 0, z + 12), 0.9, "steel2")
+        m.bar((5.6, 0, z), (-5.4, 0, z + 12), 0.9, "steel2")
+    m.fill((m.g > 0) & (Z < 14), "ember")
+    m.fill((m.g > 0) & (Z < 5), "fire_deep")
+    return m
+
+
+def rim(k):
+    """A piece of the lip of the bowl the melt lies in; outside is +y."""
+    m = V.Model(40, 36, 34)
+    X, Y, Z = grid(m)
+    n = V.noise3(m.g.shape, 10, 71 + k)
+    m.fill((Z < 24 + Y * 0.3) & (np.abs(Y) < 16), "opt_iron2")
+    m.block(-20, -4, 20, 20, 12, 30, "opt_iron", 1)
+    m.box(-2, -6, 0, 2, 14, 32, "gunmetal2")
+    m.bar((-20, 6, 31), (20, 6, 31), 1.6, "pipe")
+    if k:
+        m.block(6, -2, 28, 16, 8, 33, "gunmetal", 0.6)
+        m.dot(11, 3, 33.4, "lamp_amber", 1.2)
+    m.fill((m.g > 0) & (n > 0.68), "rusty")
+    m.fill((m.g > 0) & (Y < -8) & (Z < 24) & (n > 0.4), "ember")
+    return m
+
+
+also("rim", rim, 2)
 
 
 def rail(d):
@@ -591,6 +654,24 @@ def spill(k):
 
 
 also("spill", spill, 3)
+
+
+def puff(k):
+    """Steam: a white knot of it, looser each time."""
+    m = V.Model(28, 28, 24)
+    X, Y, Z = grid(m)
+    rnd = random.Random(80 + k)
+    n = V.noise3(m.g.shape, 5, 80 + k)
+    for i in range(6 + k * 2):
+        a, r = rnd.uniform(0, 6.3), rnd.uniform(1, 6 + k * 1.4)
+        c = (r * np.cos(a), r * np.sin(a), 11 + rnd.uniform(-4, 5))
+        R = rnd.uniform(3.6, 5.6) - k * 0.6
+        m.fill((X - c[0]) ** 2 + (Y - c[1]) ** 2 + (Z - c[2]) ** 2 < R * R, "white2" if i % 3 else "ivory" if "ivory" in V.M else "white2")
+    m.fill((m.g > 0) & (n > 0.72 - 0.12 * k), 0)
+    return m
+
+
+also("puff", puff, 3)
 
 
 @model("arm")

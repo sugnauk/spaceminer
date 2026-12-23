@@ -131,6 +131,7 @@ func generate():
 	way_out = [{"k": "hatch", "p": hatch, "name": "the hole you cut", "go": "Leave"}]
 	exit_p = hatch
 	from = at(118.0, MID + 0.5)
+	from_room = 11
 	player.p = hatch + Vector2(-26 if flip else 26, 8)
 	for w in wings:
 		for k in range((w.path as Array).size() - 1):
@@ -627,15 +628,7 @@ func see_r() -> float:
 func raise_alarm():
 	if alarm:
 		return
-	alarm = true
-	squads = 1 + tier_n() / 2
-	squad_t = 9.0
-	var l: Array = enemies.filter(func(e): return not e.dead and not e.get("rival", false) and not e.get("surrendered", false))
-	l.sort_custom(func(a, b): return (a.p as Vector2).distance_to(player.p) < (b.p as Vector2).distance_to(player.p))
-	for i in range(mini(3, l.size())):
-		l[i].state = "fight"
-		l[i].hunt = true
-	g.audio.play("alert", Vector2.ZERO)
+	_rouse()
 	if riot():
 		g.combat.alert("They're banging on the pipes. The whole ship knows", Color("#ff6b4a"), true, "Alarm")
 	else:
@@ -644,28 +637,15 @@ func raise_alarm():
 			_drop(q)
 	relight()
 
-func _step_alarm(dt: float):
-	if not alarm:
-		var hot := enemies.any(func(e): return not e.dead and str(e.state) == "fight" and not e.get("rival", false) and not e.get("surrendered", false) and float(e.get("stagger", 0.0)) <= 0.0)
-		call_t = call_t + dt if hot else maxf(0.0, call_t - dt)
-		if call_t > CALL * (1.0 if not riot() else 2.5):
-			raise_alarm()
-		return
-	if squads <= 0 or objective.done and not riot() and squads <= 0:
-		return
-	squad_t -= dt
-	if squad_t > 0.0:
-		return
-	squads -= 1
-	squad_t = SQUAD_GAP
-	for k in range(2 + int(tier_n() / 3)):
-		var e := spawn_enemy(from + Vector2(rng.randf_range(-30, 30), rng.randf_range(-30, 30)), 11, "")
-		e.notice = 0.0
-		if riot():
-			_rioter(e)
-		e.state = "fight"
-		e.hunt = true
-	g.notify("More of them are coming aft from the bridge", Color("#ff6b4a"))
+func call_k() -> float:
+	return 1.0 if not riot() else 2.5
+
+func arrive(e: Dictionary):
+	if riot():
+		_rioter(e)
+
+func squad_line() -> String:
+	return "More of them are coming aft from the bridge"
 
 # --------------------------------------------------------- the watch post
 
@@ -720,23 +700,12 @@ func _step_eyes(dt: float):
 
 # --------------------------------------------------------------- the frame
 
-func step_mission(dt: float):
-	_step_alarm(dt)
-	working = false
+func step_site(dt: float):
 	_step_eyes(dt)
 	for k in range(gates.size()):
 		gate_k[k] = move_toward(float(gate_k[k]), 1.0 if gates[k].down else 0.0, dt * (3.2 if gates[k].down else 1.4))
-	if dead or leaving:
-		return
-	work_on(dt)
-	for i in range(hostages.size()):
-		var h: Dictionary = hostages[i]
-		if h.following:
-			follow(h, player.p if i == 0 else hostages[i - 1].p, 22.0, dt)
-	_step_job()
-	music_heat = 3.0 if alarm and fighting() else (2.0 if fighting() else (1.0 if not objective.done else 0.6))
 
-func _step_job():
+func _step_job(_dt: float):
 	if objective.done or objective.get("failed", false):
 		return
 	match sv():
@@ -788,6 +757,23 @@ func objective_text() -> String:
 			var b := "" if loose == 0 else "%s %d wing%s" % ["shut or clear" if a != "" else "Shut or clear", loose, "" if loose == 1 else "s"]
 			return a + (" and " if a != "" and b != "" else "") + b
 	return ""
+
+func bot_opens() -> Array:
+	return ["crank"]
+
+func bot_wants() -> Array:
+	match sv():
+		"breakout", "trapped":
+			var l := _todo(["cell"], func(u): return str(cells[int(u.i)].kind) in ["target", "crew"])
+			return l if not l.is_empty() else [[hatch, {}]]
+		"bounty":
+			if boss.has("street"):
+				return [[boss.p, {}]]
+			return _todo(["log"]) + _todo(["look"], func(u): return not told.has("log") or str(told.log) == str(wings[int(cells[int(u.i)].n)].name).replace("Wing", "wing"))
+		"riot":
+			var l := _todo(["mouth"], func(u): return not quiet(int(u.i)))
+			return l + ([] if boss.is_empty() or boss.dead else [[boss.p, {}]])
+	return []
 
 ## The cells already ruled out narrow it down.
 func _hint() -> String:
