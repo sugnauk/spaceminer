@@ -3,7 +3,7 @@ extends SceneTree
 ## moment asked for. Run under xvfb-run:
 ##   godot --path godot -s res://tools/duel_shot.gd -- out_dir boss [phase:move@seconds[@distance],...]
 ## A move can also be an opening (phase:open.stuck@0.5), "wait", "intro",
-## "turn" or "won". You stand still in god mode, `distance` in front of them.
+## "turn" or "won". You stand still and can't die, `distance` in front of them.
 var game: Node
 var out := "/tmp"
 var key := "tinman"
@@ -13,6 +13,7 @@ var room
 var i := -1
 var hold := 0
 var spec := {}
+var home := Vector2.ZERO         # where the boss is found
 
 func _initialize():
 	var a := OS.get_cmdline_user_args()
@@ -31,8 +32,6 @@ func start():
 	g.ui.menu = false
 	g.S = g.new_state(true)
 	g.rebuild_all()
-	g.settings[g.devmode.KEY] = true
-	g.settings[g.devmode.GOD] = true
 	for si in range(g.db.systems.size()):
 		g.progress.open_system(si)
 	g.S.unlocked = g.db.planets.size()
@@ -51,6 +50,8 @@ func start():
 
 func next():
 	i += 1
+	if i == 0:
+		home = room.duel.at
 	if i >= want.size():
 		OS.kill(OS.get_process_id())
 		return
@@ -76,8 +77,9 @@ func next():
 	d.rest = 99.0
 	match str(spec.mv):
 		"wait":
-			d.at = d.b.anvil + Vector2(0, 36)
-			room.player.p = d.box.end - Vector2(60, 40)
+			d.at = home
+			room.player.p = home + Vector2(54, 96)
+			room.spawn_enemy(d.box.position + Vector2(40, 60), room.goal_room, "")      # with a guard left he stays at it
 			d.ph = "off"
 		"intro":
 			d.begin("intro")
@@ -111,9 +113,11 @@ func _process(dt: float) -> bool:
 		return false
 	if frame == 170:
 		room = game.scenes.mode_node
+		room.SitePower.restore(room, true)
 		next()
 		return false
 	if hold > 0:
+		room.hurt_flash = 0.0
 		hold -= 1
 		if hold == 0:
 			root.get_texture().get_image().save_png("%s/%s.png" % [out, spec.name])
@@ -123,9 +127,13 @@ func _process(dt: float) -> bool:
 		return false
 	clock += dt
 	var d = room.duel
+	room.player.hp = game.personal.max_hp()      # nothing kills you, and nothing is saved in the settings
+	room.hurt_flash = 0.0
 	if str(spec.mv) == "wait":
 		d.ph = "wait"
-		room.player.p = d.box.end + Vector2(-60, 400)
+		d.provoked = 0
+	var look: Vector2 = room.world.position + (d.at - Vector2(0, 20)) * room.world.scale
+	Input.warp_mouse(look)
 	var at: float = d.mt if d.mv != "" and d.ph == "fight" else clock
 	if at >= float(spec.t) and (d.mv != "" or clock > 0.05) or clock > 8.0:
 		room.set_process(false)

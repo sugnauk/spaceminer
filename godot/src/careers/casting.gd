@@ -49,7 +49,6 @@ const LOCAL_ODDS := 45
 const THANKS := {"food": 2, "boost": 1, "suit": 1}
 const SUIT_TIER := 2             # armour is worth a convoy from this board tier up
 const CRATE_ODDS := 0.16         # a crate holds something of the region's own
-const HOUSE_GUN := 0.25          # a gun in a crate is one the region's shop sells
 
 var g
 

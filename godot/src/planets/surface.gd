@@ -834,6 +834,9 @@ func generate():
 		salvage_pts.append(d)
 	for c in map.crates:
 		crates.append({"p": c.p, "rare": c.rare, "open": false})
+	if contract.is_empty() and not crates.is_empty():
+		mission["crates"] = g.sites.opened(str(site.key))      # what you emptied stays empty for a while
+	restore_crates()
 	var town: bool = map.has("keepers")       # a capital city, not an outpost
 	for p in map.npcs:
 		var nd := {"p": p, "to": p, "face": rng.randf() * TAU, "walk": 0.0, "wait": rng.randf_range(0.0, 3.0), "moving": false,

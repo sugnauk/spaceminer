@@ -99,7 +99,40 @@ static func plan(theme: String, tier: int, rng: RandomNumberGenerator, arena := 
 			_outpost(b, rng)
 		_:
 			_ring(b, rng)
+	if arena != Vector2i.ZERO and theme != "bunker":
+		_annex(b, arena)
 	return _finish(b, th, rng)
+
+## A hall of its own above everything else, for a boss who needs one
+## (onfoot/duel.gd): the rest moves down, and one way leads up to it from the
+## room nearest the top.
+static func _annex(b: Dictionary, arena: Vector2i):
+	var by := Vector2i(0, arena.y + 5)
+	var moved := {}
+	for t in b.tiles:
+		moved[t + by] = 1
+	b.tiles = moved
+	for rm in b.rooms:
+		rm.r = Rect2i((rm.r as Rect2i).position + by, (rm.r as Rect2i).size)
+	b.doors = b.doors.map(func(q): return q + by)
+	b.breaches = b.breaches.map(func(q): return q + Vector2(by))
+	b.rough_near = b.rough_near.map(func(q): return q + Vector2(by))
+	for pk in b.pockets:
+		pk.mouth = (pk.mouth as Vector2) + Vector2(by)
+		pk.end = (pk.end as Vector2) + Vector2(by)
+	b.h = int(b.h) + by.y
+	var near := 0
+	for i in range(b.rooms.size()):
+		if i != int(b.start) and (near == int(b.start) or (b.rooms[i].r as Rect2i).position.y < (b.rooms[near].r as Rect2i).position.y):
+			near = i
+	var c := _c(b.rooms[near].r)
+	var r := _inside(Rect2i(Vector2i(int(c.x) - arena.x / 2, 2), arena), int(b.w), int(b.h))
+	b.annex = b.rooms.size()
+	b.rooms.append({"r": r, "kind": "", "big": false})
+	b.calm[b.annex] = true
+	_carve(b.tiles, r)
+	_doors(b, b.annex, near, _seg(b.tiles, Vector2(c.x, _c(r).y), c, 3))
+	_link(b, b.annex, near)
 
 # ------------------------------------------------------------- the themes
 
@@ -770,6 +803,8 @@ static func _finish(b: Dictionary, th: Dictionary, rng: RandomNumberGenerator) -
 		goal = (start + 1) % rooms.size()
 	if b.theme == "bunker" and int(dist[1]) < 999:
 		goal = 1          # the command bunker past the last line is what you came for
+	if b.has("annex"):
+		goal = int(b.annex)
 	# kinds
 	var kinds: Array = (th.kinds as Array).duplicate()
 	var ki := rng.randi() % kinds.size()

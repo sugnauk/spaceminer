@@ -159,7 +159,7 @@ func test_boss_sites():
 			room.duel.begin("fight")
 			room.duel.phase = 2
 			e.hp = 1.0
-			room.duel.open_up("stuck")
+			room.duel.open_up(str(room.duel.b.CRACKED))
 		else:
 			ok(shots > 0, "%s: shoots back" % d.name)
 		m.spoils = ["suit:torso:%s" % d.set, "gun:%s:3" % d.gun]
@@ -272,7 +272,7 @@ func test_not_for_sale():
 				top.guard = maxi(int(top.guard), int(str(it.k).split(":")[2]))
 	bad = found.keys().filter(func(k): return (str(k).begins_with("suit:") and Bosses.earned(str(k).split(":")[2])) or (str(k).begins_with("gun:") and Bosses.earned_gun(str(k).split(":")[1])))
 	ok(bad.is_empty(), "no crate or guard has any of it %s" % str(bad))
-	ok(int(top.guard) == 0 and int(top.crate) == 2, "guards carry Common guns, crates up to Epic %s" % str(top))
+	ok(int(top.guard) == 0 and int(top.crate) == 3, "guards carry Common guns, crates up to Relic %s" % str(top))
 	room.leave()
 	g.ground.abandon()
 	ok(range(40).all(func(_i): return not Bosses.earned_gun(str(g.crafting.bp(g.crafting.roll("vault", 5, 1.0)).get("gun", "")))), "no vault has their blueprints")
