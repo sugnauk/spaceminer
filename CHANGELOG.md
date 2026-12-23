@@ -2,6 +2,24 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.303.0 (2026-12-23)
+
+- New missions: the Vharr nest. Cut your way into a living nest of round chambers and winding tunnels, on four new contracts: stop its heart, bring out a missing crew, map it while it sleeps, or steal a royal egg for somebody who shouldn't have one.
+- Noise matters. Loud shots, blasts and running feet stir the eggs until they hatch. Silencers, knives and patience keep them shut.
+- The doors are living muscle. They open on the heartbeat, for every Vharr that comes near, and for a cutting torch if you don't mind the noise.
+- Creep past the ones asleep in the resting hall, prick a gland to send acid over whoever is chasing you, and drain the vats that reinforcements climb out of.
+- Stop the heart and the nest dies round you: the lights go out from the heart outward, the young come after you, and the acid rises if you take too long.
+
+## v0.302.0 (2026-12-23)
+
+- The Vharr have a backstory: twelve new codex entries on their soldiers, their makers and the vats, unlocked as you fight, trade and follow the story.
+- The relics are now an older people's lighthouses, with a new codex entry once you have recovered three.
+- The Vharr traders Ilith and Hessil speak to you the first time you dock at their home.
+- New lines for Sketh and the Thousandth Voice in the main story.
+- Kell remembers if you sold her press plans.
+- People who shared a name have names of their own: Sanna Kroll, Greta Cutler, Tobin Reeve and Edric Faulk.
+- Codex entries and black box logs that contradicted each other now agree.
+
 ## v0.301.0 (2026-12-23)
 
 - Orrin Vale is now a fight you have to learn: a sword cane, a silent pistol, bursting coins, and at the end three of him at once. Shoot the real one.

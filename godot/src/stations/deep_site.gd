@@ -321,14 +321,14 @@ func work_on(dt: float):
 
 func update_near():
 	super()
-	if near is Dictionary and not str(near.kind) in ["exit", "crate"]:
+	if near is Dictionary and not str(near.kind) in ["crate", "drop", "cargo", "floor"]:
 		return
-	if near is Dictionary and str(near.kind) == "exit":
-		return
+	# the job comes before loot: a body lying on it used to block it for good
+	var loot: bool = near is Dictionary and str(near.kind) != "crate"
 	var best := {}
 	for u in uses:
 		var d: float = (player.p as Vector2).distance_to(u.p)
-		if can_use(u) and d < reach_of(u) and (best.is_empty() or d < (player.p as Vector2).distance_to(best.p)):
+		if (not loot or bool(u.get("mark", false))) and can_use(u) and d < reach_of(u) and (best.is_empty() or d < (player.p as Vector2).distance_to(best.p)):
 			best = u
 	if best.is_empty():
 		return
