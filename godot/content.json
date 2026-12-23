@@ -5205,7 +5205,7 @@
    "cool": 1.0,
    "energy": 0.9,
    "color": "#f2c230",
-   "desc": "Little Optimus ore runabout every new corporation is handed: a laser, a gun and a pocket-sized skip."
+   "desc": "Little Optimus ore runabout every new freelancer is handed: a laser, a gun and a pocket-sized skip."
   },
   {
    "key": "barnacle",
@@ -9478,7 +9478,7 @@
    "key": "fac_vharr",
    "cat": "factions",
    "title": "Vharr Swarm",
-   "text": "Not an empire, not an army: a living tide that strips asteroid belts to dust and seeds nests on the moonlets it leaves behind. The Vharr do not sell land and do not take prisoners. Tribute buys a quiet season, nothing more.",
+   "text": "They don't build. They breed. Every ship, soldier and door the Vharr own was grown in a vat for one job, by makers nobody has ever met. They strip belts for shell and living worlds for flesh, and seed nests on the moonlets they leave behind. Ore tribute buys a quiet season, because to the Swarm ore is food.",
    "hint": "Encounter the Vharr."
   },
   {
@@ -9562,7 +9562,7 @@
    "key": "ship_skiff",
    "cat": "ships",
    "title": "Optimus Skiff",
-   "text": "The runabout every new corporation is handed on day one: a mining laser, a gun and an ore skip the size of a closet. It does everything badly and nothing fatally, which is exactly what a beginner needs.",
+   "text": "The runabout every new freelancer is handed on day one: a mining laser, a gun and an ore skip the size of a closet. It does everything badly and nothing fatally, which is exactly what a beginner needs.",
    "hint": "Own or inspect the Skiff."
   },
   {
@@ -9611,7 +9611,7 @@
    "key": "ship_pilgrim",
    "cat": "ships",
    "title": "Corvane Pilgrim",
-   "text": "A two-seat drone tender with a pair of cradles. Small, friendly and the first taste of fleet command for many corporations.",
+   "text": "A two-seat drone tender with a pair of cradles. Small, friendly and the first taste of fleet command for many pilots.",
    "hint": "Own or inspect the Pilgrim."
   },
   {
@@ -10248,7 +10248,7 @@
    "key": "sys_vharr_hive",
    "cat": "places",
    "title": "Vharr Hive",
-   "text": "Heart of the Vharr Swarm: the Crown Hive, grown around a dead star and humming on every band. Six billion minds answer to one. The Swarm lets a single Umbra pavilion land at Thousandvoice; every other outsider is turned back or never heard from again.",
+   "text": "Heart of the Vharr Swarm: the Crown Hive, grown around a dead star and humming on every band. The star burned like any other until the vats were fed on its heat. Six billion minds answer to one. The Swarm lets a single Umbra pavilion land at Thousandvoice; every other outsider is turned back or never heard from again.",
    "hint": "Travel to Vharr Hive."
   },
   {
@@ -10325,7 +10325,7 @@
    "key": "den_split",
    "cat": "places",
    "title": "Splitrock",
-   "text": "An asteroid cracked in two off Ironwake. The crack is a dock with no lights on the outside, and ships go into it that never come out. Ada Cutler and the Shears cut them up on the floor and sell the pieces by the shelf.",
+   "text": "An asteroid cracked in two off Ironwake. The crack is a dock with no lights on the outside, and ships go into it that never come out. Greta Cutler and the Shears cut them up on the floor and sell the pieces by the shelf.",
    "hint": "Find Splitrock."
   },
   {
@@ -10696,8 +10696,64 @@
    "key": "thr_foe_husk",
    "cat": "threats",
    "title": "Alien husks",
-   "text": "Vharr-grown things that wander dead stations, drawn to heat and movement. They don't shoot. They don't need to.",
+   "text": "The cheapest thing the Vharr make, grown on the spot from whatever a dead station has left in it. Blind, hungry and drawn to heat and movement. They don't shoot. They don't need to.",
    "hint": "Fight alien husks on foot."
+  },
+  {
+   "key": "thr_vh_gunner",
+   "cat": "threats",
+   "title": "Vharr gunner",
+   "text": "Bred to need no supply line. It grows its own ammunition out of its own bones, and stops to grow more when it runs dry. That is the moment to move.",
+   "hint": "Kill one on foot."
+  },
+  {
+   "key": "thr_vh_brute",
+   "cat": "threats",
+   "title": "Shield brute",
+   "text": "Bred to walk in front of the others. Its shield is a plate of its own shell, and there is nothing behind it but more brute. Go round.",
+   "hint": "Kill one on foot."
+  },
+  {
+   "key": "thr_vh_leaper",
+   "cat": "threats",
+   "title": "Leaper",
+   "text": "Bred to get behind cover. It crouches before it jumps, because nobody in the vats thought you would live long enough to notice.",
+   "hint": "Kill one on foot."
+  },
+  {
+   "key": "thr_vh_spitter",
+   "cat": "threats",
+   "title": "Spitter",
+   "text": "A walking flask of vat acid, on legs. The sac on its back is the weak spot and the whole point. No spitter has ever been known to outlive its own.",
+   "hint": "Kill one on foot."
+  },
+  {
+   "key": "thr_vh_broodling",
+   "cat": "threats",
+   "title": "Broodling",
+   "text": "Knee high, four at a time and good for one thing: slowing you down until something bigger arrives.",
+   "hint": "Kill one on foot."
+  },
+  {
+   "key": "thr_vh_thorn",
+   "cat": "threats",
+   "title": "Thorn",
+   "text": "Bred to wait. A Thorn can kneel in the dark for a week without eating, and it will only fire once it is sure. Break its line of sight and it has to begin again.",
+   "hint": "Kill one on foot."
+  },
+  {
+   "key": "thr_vh_carrier",
+   "cat": "threats",
+   "title": "Brood carrier",
+   "text": "A nest that walks. The makers wanted young ones where the fighting was, so they gave the nursery legs. Burst the pods and it has nothing left to carry.",
+   "hint": "Kill one on foot."
+  },
+  {
+   "key": "thr_vh_officer",
+   "cat": "threats",
+   "title": "Brood officer",
+   "text": "It carries the Voice's own scent, and everything with a vat number obeys it. When it opens its wing cases, that is an order.",
+   "hint": "Kill one on foot."
   },
   {
    "key": "thr_foe_guard",
@@ -10724,15 +10780,22 @@
    "key": "lore_charter",
    "cat": "lore",
    "title": "The Kepler Charter",
-   "text": "Every corporation in the cluster starts with the same document: a claim licence from the Kepler Mining Authority, a borrowed tug and a line that reads 'what you cut, you keep'. The Authority has amended the charter a hundred times. That line has never changed.",
-   "hint": "Start a corporation."
+   "text": "Every freelancer in the cluster starts with the same document: a claim licence from the Kepler Mining Authority, a borrowed tug and a line that reads 'what you cut, you keep'. The Authority has amended the charter a hundred times. That line has never changed.",
+   "hint": "Start your career."
   },
   {
    "key": "lore_relics",
    "cat": "lore",
-   "title": "Concord relics",
-   "text": "Beacons, spires and sealed vaults left across the cluster by the Concord's ancestors. Some still hum. The Concord call them 'the patient things' and will not say what they are waiting for.",
-   "hint": "Find a Concord relic."
+   "title": "The relics",
+   "text": "Beacons, spires and sealed vaults, scattered across the cluster and older than anyone in it. Some still hum. The Concord's relic order guards them, calls them 'the patient things' and will not say what they are waiting for.",
+   "hint": "Recover a relic."
+  },
+  {
+   "key": "lore_lights",
+   "cat": "lore",
+   "title": "The old lighthouses",
+   "text": "Put enough relics on one chart and they make a pattern: a light at every crossing between the stars. An older people built them to guide ships home. Then the Vharr learned to steer by them, and the lightkeepers put them out, one after another, and were never heard from again. It worked. The Swarm has been lost in the dark ever since. A spire that wakes when the Vharr come near isn't calling to them. It is making sure it's still off.",
+   "hint": "Recover three relics."
   },
   {
    "key": "lore_probes",
@@ -10747,6 +10810,34 @@
    "title": "Spawnglass",
    "text": "When a Vharr nest dies, the growth crystallises into something that glows faintly and sells for a fortune in the back rooms. Nobody knows what it does. Everybody wants it.",
    "hint": "Destroy a Vharr nest."
+  },
+  {
+   "key": "lore_makers",
+   "cat": "lore",
+   "title": "The makers",
+   "text": "The first Vharr were small, soft and few. They never learned to work metal, so they grew what they needed: a digger, a hauler, a ship. When something came to eat them, they grew something worse. In the end there were too many creatures to command by scent, and the makers gave up their bodies and joined their minds in one vat. Nine hundred and ninety-nine went in and argued. The thousandth went in and they spoke as one. The Thousandth Voice still designs everything the Swarm hatches.",
+   "hint": "Get to know the Vharr from the inside."
+  },
+  {
+   "key": "lore_vats",
+   "cat": "lore",
+   "title": "What the vats make",
+   "text": "Every Vharr creature has a single purpose, no fear and a hunger that never switches off. That is good design, and it is also the trouble: six billion mouths have to be fed. The makers burned out their own star to warm the vats, and now they strip belts for shell and living worlds for flesh. If the Swarm ever stopped, it would starve. The giant beasts of the wild worlds are not theirs. They would love to have one.",
+   "hint": "Kill three kinds of Vharr soldier."
+  },
+  {
+   "key": "lore_sixth",
+   "cat": "lore",
+   "title": "The sixth ship",
+   "text": "When the Vharr took their worlds, the Oruun left on nine ships and five arrived. The sixth was found drifting and cold by a brood that was lost and starving itself. Scent doesn't carry between the stars, and neither does the Hive's hum. But the singers aboard could hear the way. The brood grew round the ship and never let it go, and that is how the Broodcrown learned to steer.",
+   "hint": "Learn who was singing over Terra."
+  },
+  {
+   "key": "lore_glass_memory",
+   "cat": "lore",
+   "title": "What spawnglass is",
+   "text": "It is a nest's memory, set hard. Every growth holds the recipe for everything that nest could have hatched, and when it dies the recipe is all that is left. That is why the Swarm calls the glass sacred, why Helix pays a fortune for a chip of it, and why it might be wiser not to keep any near something warm.",
+   "hint": "Handle spawnglass, then hear the Hollow Brood talk to itself."
   },
   {
    "key": "lore_box_1",
@@ -10773,7 +10864,7 @@
    "key": "lore_box_4",
    "cat": "lore",
    "title": "Black box: Patient Lantern, log 4",
-   "text": "Day 40. A Concord ship came alongside. They asked, very politely, what we were looking for. We said 'anything'. They said that was the wrong answer and left.",
+   "text": "Day 40. A ship of the Concord's relic order came alongside, a long way from home. They asked, very politely, what we were looking for. We said 'anything'. They said that was the wrong answer and left.",
    "hint": "Recover 4 black boxes."
   },
   {
@@ -10787,7 +10878,7 @@
    "key": "lore_box_6",
    "cat": "lore",
    "title": "Black box: Patient Lantern, log 6",
-   "text": "Day 58. Rustbanner raiders found us before the Vharr did. Clan Hesk. They took the probes and half the food and left the crew alone. Their captain said the Swarm was coming and we were 'not worth the ammunition'.",
+   "text": "Day 58. Pirates found us before the Vharr did. They took the probes and half the food and left the crew alone. Their captain said the Swarm was coming and we were 'not worth the ammunition'.",
    "hint": "Recover 6 black boxes."
   },
   {
@@ -15762,7 +15853,7 @@
    "side": "vharr",
    "home": "vharr_hive",
    "title": "Voice of the Hive",
-   "line": "What the Swarm calls its mind. Heard only in intercepts, and never twice the same."
+   "line": "A thousand makers in one vat, speaking as one. It designs everything the Swarm hatches. Heard only in intercepts, and never twice the same."
   },
   "sketh": {
    "name": "Brood-Marshal Sketh",
@@ -15770,7 +15861,7 @@
    "side": "vharr",
    "home": "broodfall",
    "title": "Brood-Marshal",
-   "line": "Sends the swarms to strip belts and break lines. Losses do not seem to trouble it."
+   "line": "Bred to think alone, far from the Hive, so that it could command. It has been wondering about things ever since."
   },
   "ilith": {
    "name": "Envoy Ilith-of-the-Gate",
@@ -15778,7 +15869,11 @@
    "side": "vharr",
    "home": "vharr_gate",
    "title": "Envoy at the Gate",
-   "line": "The one Vharr who trades with outsiders, at Vharr Gate only, in long careful silences."
+   "line": "The one Vharr who trades with outsiders, at Vharr Gate only, in long careful silences.",
+   "hello": [
+    "You smell of outside. It is not an insult. It is how we know you are not one of ours.",
+    "You will ask what we want. They all ask. We made six billion mouths, trader. What would you want?"
+   ]
   },
   "breck": {
    "name": "Chair Ottoline Breck",
@@ -15850,7 +15945,7 @@
    "line": "Cooks for half the Clans and sells the rest, out of three dead freighters nobody will admit to having seen."
   },
   "cutler": {
-   "name": "Ada Cutler",
+   "name": "Greta Cutler",
    "role": "boss",
    "side": "shears",
    "home": "ironwake",
@@ -15965,7 +16060,7 @@
    "line": "Runs the Mercato Chart Room for the merchant houses. Prices by the hour."
   },
   "faulk": {
-   "name": "Tallyman Orrin Faulk",
+   "name": "Tallyman Edric Faulk",
    "role": "broker",
    "side": "rust",
    "home": "anvil",
@@ -15980,7 +16075,10 @@
    "home": "vharr_gate",
    "title": "Keeper of the echo chamber",
    "broker": "vharr_gate",
-   "line": "A Vharr who repeats what the Swarm hears, for outsiders who pay in charts."
+   "line": "A Vharr who repeats what the Swarm hears, for outsiders who pay in charts.",
+   "hello": [
+    "I was grown to repeat. Nobody asked if I would also listen. Bring me charts. We are always, always lost."
+   ]
   },
   "talbot": {
    "name": "Archivist Yun Talbot",
@@ -16611,7 +16709,7 @@
      "aboard": "There are vermin in the archive. Seal every section.",
      "vent": "Forgive me. I am airing the room.",
      "bridge": "Four thousand years of relics in my hands, and you bring a rifle.",
-     "phase2": "Enough. Curators, attend me. I will show you what the makers built.",
+     "phase2": "Enough. Curators, attend me. I will show you what the lightkeepers built.",
      "phase3": "You have cracked the glass! Do you know what is out there? NOTHING. That is what is out there!",
      "beaten": "Stop. Please. The knowledge goes with me. You would have to be a barbarian.",
      "destruct": "The core was never meant to be left alone. You have about a minute, I should think."
@@ -16860,6 +16958,11 @@
         "See this one? My brother cast the barrel. It was on the Long Tom when the Swarm took her. We cut it out of a hive two years on, and it still fires.",
         "The dockers played your song down here last night. Forty hammers stopped at once. I've never heard this foundry quiet before. I didn't like it."
        ],
+       "lines_if": {
+        "keelyard_sold": [
+         "You've a nerve. My press plans are in every Concord yard, and here you stand in my foundry. Say your piece."
+        ]
+       },
        "ask": {
         "who": "kell",
         "frm": "Old Thunder, foundry",
@@ -17288,7 +17391,9 @@
          "where": "Feeding cavern",
          "lines": [
           "You think we killed your sixth ship. We found it cold, with its lights out, between two stars. We were starving too.",
-          "The brood grew round it to keep the cold off. They sang. We had never heard anyone sing. We have not been lost since.",
+          "The brood grew round it to keep the cold off. They sang. My brood had never heard anyone sing. We have not been lost since.",
+          "You were born, and then you looked for a purpose. I was given the purpose first. I am told yours is the harder way.",
+          "Scent does not cross between the stars. The Voice cannot call us home from there. Once there were lights to steer by, and somebody put them out. Did you think we took your singers for the music?",
           "You ask me to give them back. I ask you what a blind thing should do when you ask for its eyes. Now walk. I must be seen to turn my back on you."
          ]
         },
@@ -17513,6 +17618,11 @@
        "talbot",
        "Farwatch",
        "They planted them overnight. Traffic control thought it was weather."
+      ],
+      [
+       "voice",
+       "Every channel",
+       "We made the tooth. We made the claw. You were made by nobody, and it shows."
       ],
       [
        "sketh",
@@ -17978,13 +18088,13 @@
      ],
      "done": [
       [
-       "Tobin Ash",
+       "Tobin Reeve",
        "Open channel",
        "Officer? Deputy? Whatever you are. Mine's the last ship on your list. Can we talk before you scan it?"
       ]
      ],
      "ask": {
-      "who": "Tobin Ash",
+      "who": "Tobin Reeve",
       "frm": "The last ship on the list",
       "side": "colonies",
       "line": "It's fever medicine for Drywell. The paper for it takes six weeks and the fever takes two. Read my hold if you like. I'm asking you not to.",
