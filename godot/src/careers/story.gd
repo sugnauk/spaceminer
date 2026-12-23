@@ -850,7 +850,7 @@ func land_contract(o: Dictionary, sd: Dictionary) -> Dictionary:
 	var m := {"id": "s%d" % int(o.id), "story_job": int(o.id), "type": str(sd.job), "illegal": false, "foe": str(s.foe), "tier": int(sd.tier) + 1,
 		"wi": int(o.planet), "reward": 0.0, "seed": int(s.seed), "site": str(s.name), "site_key": str(s.key), "name": str(o.cname), "desc": str(sd.text),
 		"beasts": beasts, "crew": int(sd.get("people", 0)), "crew_says": sd.get("crew_says", []), "box": str(sd.get("box", ""))}
-	for f in ["boss", "night", "crew_who", "crew_as", "crew_model", "survey", "hunt"]:
+	for f in ["boss", "night", "crew_who", "crew_as", "crew_model", "survey", "hunt", "wild"]:
 		if sd.has(f):
 			m[f] = sd[f].duplicate(true) if sd[f] is Dictionary else sd[f]
 	if m.has("hunt"):
@@ -861,8 +861,12 @@ func land_contract(o: Dictionary, sd: Dictionary) -> Dictionary:
 
 ## The contract inside a derelict of an `aboard` step (derelict.gd plays it).
 func aboard_contract(o: Dictionary, sd: Dictionary) -> Dictionary:
-	return {"id": "s%d" % int(o.id), "story_job": int(o.id), "type": str(sd.job), "illegal": false, "foe": str(sd.get("held", "bandit")), "tier": int(sd.tier) + 1,
+	var m := {"id": "s%d" % int(o.id), "story_job": int(o.id), "type": str(sd.job), "illegal": false, "foe": str(sd.get("held", "bandit")), "tier": int(sd.tier) + 1,
 		"wi": int(o.planet), "reward": 0.0, "seed": int(o.id) * 97, "site": str(sd.place), "name": str(o.cname), "desc": str(o.text)}
+	for f in ["wild", "wild_kind"]:
+		if sd.has(f):
+			m[f] = sd[f]
+	return m
 
 func _job(id: int) -> Dictionary:
 	for o in g.S.contracts.active:
