@@ -14,6 +14,7 @@ const Items := preload("res://src/stations/shop_items.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 const Kiosk := preload("res://src/ui/kiosk.gd")
 const SalesUI := preload("res://src/stations/sales_ui.gd")
+const Ware := preload("res://src/ui/ware_model.gd")
 const Rarity := preload("res://src/onfoot/rarity.gd")
 
 ## Locks that mean "this is already yours", shown green, not red.
@@ -22,8 +23,11 @@ const MINE := ["Fitted", "Wearing", "Equipped", "Applied", "Owned", "Insured", "
 ## Builds the card into box. zone: the ZONES index (or -1 for a local
 ## workshop); bar(text, col) makes the buy bar (each caller wires its own
 ## key and action). opts: "brand" false skips the brand header (the city
-## counter has its own), "preview" false skips the picture, "width" wraps
-## the description, "discount" a share off shown against the list price.
+## counter has its own), "stage" shows the thing on that stage, live in 3D
+## (ware_model.gd), "tall" high, "preview" false skips the picture, "body" a
+## new box for what the card says, scrolling between picture and price,
+## "width" wraps the description, "discount" a share off shown against the
+## list price.
 static func build(g, box: VBoxContainer, item: Dictionary, inf: Dictionary, zone: int, bar: Callable, opts := {}):
 	var UI = g.ui
 	var tint: Color = Items.livery(zone) if zone >= 0 else Color("#d9a522")
@@ -44,18 +48,32 @@ static func build(g, box: VBoxContainer, item: Dictionary, inf: Dictionary, zone
 		head.add_child(hv)
 		box.add_child(head)
 	if bool(opts.get("preview", true)) and not g.touch:
-		var pv := preview(g, str(inf.get("model", "")), Vector2i(int(width), 96), tint, tier)
+		var pv: Control = null
+		if opts.get("stage") != null and Ware.has(g, item, inf):
+			pv = Ware.plate(g, opts.stage, item, inf, Vector2(width, float(opts.get("tall", 150.0))), tint, tier)
+		else:
+			pv = preview(g, str(inf.get("model", "")), Vector2i(int(width), 96), tint, tier)
 		if pv != null:
 			box.add_child(pv)
+	var body: VBoxContainer = opts.get("body", box)
+	if body != box:
+		# a long card on a counter: what it says scrolls between the picture
+		# and the price
+		var sc := ScrollContainer.new()
+		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sc.add_child(body)
+		box.add_child(sc)
 	var tag := kind_tag(g, item, inf)
 	if tag != "":
-		box.add_child(Kiosk.caps(g, tag, tint.lightened(0.4)))
-	box.add_child(UI.title_lbl(str(inf.name).to_upper(), 16, Color.WHITE))
+		body.add_child(Kiosk.caps(g, tag, tint.lightened(0.4)))
+	body.add_child(UI.title_lbl(str(inf.name).to_upper(), 16, Color.WHITE))
 	if tier >= 0:
-		box.add_child(tier_chip(g, item, tier))
+		body.add_child(tier_chip(g, item, tier))
 	if str(inf.get("trick", "")) != "":
-		box.add_child(Kiosk.caps(g, "ABILITY  ·  " + str(inf.trick), Style.CYAN))
-	box.add_child(UI.wrap_lbl(str(inf.desc), 8, UI.C_DIM, width))
+		body.add_child(Kiosk.caps(g, "ABILITY  ·  " + str(inf.trick), Style.CYAN))
+	body.add_child(UI.wrap_lbl(str(inf.desc), 8, UI.C_DIM, width))
 	if inf.has("swatch"):
 		# paint schemes show their main and trim colours
 		var sw := HBoxContainer.new()
@@ -65,27 +83,27 @@ static func build(g, box: VBoxContainer, item: Dictionary, inf: Dictionary, zone
 			cr.color = c
 			cr.custom_minimum_size = Vector2(28, 10)
 			sw.add_child(cr)
-		box.add_child(sw)
+		body.add_child(sw)
 	var rows := stat_rows(g, item)
 	if str(item.get("kind", "")) == "gun" and not g.touch:
 		# UI overhaul stage 3: bars against the gun of its kind you carry
 		var gc := gun_compare(g, str(item.key), width, tint, tier)
 		if gc != null:
-			box.add_child(gc)
+			body.add_child(gc)
 			rows = []
 	if str(item.get("kind", "")) in ["helmet", "torso", "legs", "pack", "suitset"] and not g.touch and rows.is_empty():
 		var ac := armour_compare(g, item, width, tint)
 		if ac != null:
-			box.add_child(ac)
+			body.add_child(ac)
 	if not rows.is_empty() and not g.touch:
 		var fit := fitted_text(g, item)
 		if fit != "":
-			box.add_child(Kiosk.caps(g, "VS YOURS (%s)" % fit.to_upper(), tint.lightened(0.35)))
-		box.add_child(Kiosk.stat_sheet(g, rows))
+			body.add_child(Kiosk.caps(g, "VS YOURS (%s)" % fit.to_upper(), tint.lightened(0.35)))
+		body.add_child(Kiosk.stat_sheet(g, rows))
 	if str(item.get("kind", "")) == "hull":
 		var abx: Control = Kiosk.ability_box(g, int(item.key), width)
 		if abx != null:
-			box.add_child(abx)
+			body.add_child(abx)
 	if inf.get("info_only", false):
 		box.add_child(bar.call(str(inf.verb), col))
 		return
@@ -394,19 +412,6 @@ static func preview(g, model: String, size: Vector2i, tint: Color, tier := -1) -
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return p
-
-## A small square picture for list rows ("" model gives an empty spacer so
-## rows line up).
-static func row_thumb(g, model: String, side := 34) -> Control:
-	var tr := TextureRect.new()
-	tr.custom_minimum_size = Vector2(side, side)
-	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if model != "" and g.get("vworld") != null and g.vworld != null:
-		tr.texture = g.vworld.thumb(model, Vector2i(side * 2, side * 2), -0.55 if model.begins_with("vx_ship_") else -0.35)
-	return tr
 
 ## What kind of thing this is, in tracked caps ("PERSONAL WEAPON").
 static func kind_tag(g, item: Dictionary, inf: Dictionary) -> String:

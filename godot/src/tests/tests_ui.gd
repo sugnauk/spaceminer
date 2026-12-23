@@ -10,7 +10,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_front_menu, test_toasts, test_settings_pages, test_dev_mode, test_dev_jumps, test_job_models]
+	return [test_front_menu, test_toasts, test_settings_pages, test_dev_mode, test_dev_jumps, test_job_models, test_ware_models]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -180,3 +180,44 @@ func test_job_models():
 	ok(it.turn.x > 0.5, "dragging turns it")
 	ca.stage.held = null
 	g.ui.close()
+
+## Everything a shop sells has a model to show, on its row and on its card.
+func test_ware_models():
+	var Ware = preload("res://src/ui/ware_model.gd")
+	var Items = preload("res://src/stations/shop_items.gd")
+	var CityShop = preload("res://src/planets/city_shop.gd")
+	var st = preload("res://src/ui/stage3d.gd").new(g)
+	g.add_child(st)
+	var items = Items.new(g)
+	items.city = true
+	var bad: Array = []
+	var n := 0
+	for z in Items.ZONES:
+		for it in items.plain(items.stock(str(z.id))) + (items.catalogue(str(z.id)) if items.CATALOGUE.has(str(z.id)) else []):
+			if CityShop.NOT_GOODS.has(str(it.kind)) or str(it.kind) == "unit":      # units are named by voxel_world.gd, not here without graphics
+				continue
+			n += 1
+			var d: Dictionary = Ware.of(g, it, items.info(it))
+			var v := {}
+			if not d.is_empty():
+				v = st.person(d.spec.look) if d.spec.has("look") else (st.worn(d.model) if d.spec.lie == "worn" else st.volume(d.model))
+			if v.is_empty():
+				bad.append("%s %s" % [it.kind, it.key])
+	ok(n > 40 and bad.is_empty(), "all %d things on the shelves have a model (without: %s)" % [n, bad])
+	st.free()
+	# a counter: a model a row, the picked one large, and still there after a rebuild
+	var sh = CityShop.new(g, null, "guns")
+	g.add_child(sh)
+	ok(sh.row_stage.items.size() == sh.list().size(), "every row of a counter shows its thing")
+	sh.sel = 1
+	sh.rebuild()
+	ok(is_instance_valid(sh.card_stage) and sh.card_stage.items.ware.model == "vx_gun_" + str(sh.list()[1].key), "the picked gun stands on the card")
+	sh.free()
+	# the paint shop shows a scheme before you buy it
+	var pc = preload("res://src/stations/paint_shop.gd").Counter.new(g, null)
+	g.add_child(pc)
+	Ware.repaint(pc.ship_stage, "deepsea")
+	ok(int(pc.ship_stage.items.ware.li) == Ware.Refit.PAINT_SLOT, "pointing at a paint puts it on the ship")
+	Ware.repaint(pc.ship_stage, "")
+	ok(int(pc.ship_stage.items.ware.li) == 0, "and off again")
+	pc.free()

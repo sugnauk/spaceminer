@@ -38,7 +38,6 @@ class Board extends "res://src/stations/char_panels.gd".Base:
 	var tab := "board"
 	var sel := ""
 	var show_locked := false
-	var stage                  # the rows' 3D models, over the list
 	var card_stage             # the picked job's, on its card
 
 	func _init(game, r, k := "legal"):
@@ -179,15 +178,9 @@ class Board extends "res://src/stations/char_panels.gd".Base:
 
 	func rebuild():
 		clear()
-		if stage == null:
-			stage = Stage3D.new(g)
-			scroll.remove_child(box)
-			var both := Stage3D.under(stage, box, true)
-			both.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			scroll.add_child(both)
-		stage.begin()
+		list_stage().begin()
 		_fill()
-		stage.finish()
+		row_stage.finish()
 
 	func _fill():
 		heading("BACK ROOM" if key == "illegal" else "CONTRACT BOARD", place())
@@ -227,7 +220,7 @@ class Board extends "res://src/stations/char_panels.gd".Base:
 			box.add_child(App.stripe_row(g, e, str(e.key) == sel, func():
 				sel = str(e.key)
 				g.audio.play("tick", Vector2.ZERO)
-				rebuild(), stage))
+				rebuild(), row_stage))
 			if str(e.key) == sel:
 				pick = e
 		if not locked.is_empty():

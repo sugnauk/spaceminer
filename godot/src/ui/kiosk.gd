@@ -162,9 +162,11 @@ static func list_row(g, title: String, sub: String, sub_col: Color, tint: Color,
 
 ## Tab strip: tracked caps with the brand underline on the open tab.
 ## tabs: [[id, label], ...]. on_pick(id).
-static func tab_strip(g, tabs: Array, current: String, tint: Color, on_pick: Callable) -> HBoxContainer:
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 6)
+static func tab_strip(g, tabs: Array, current: String, tint: Color, on_pick: Callable) -> HFlowContainer:
+	var h := HFlowContainer.new()              # more tabs than fit go on a second line
+	h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_theme_constant_override("h_separation", 6)
+	h.add_theme_constant_override("v_separation", 4)
 	for tb in tabs:
 		var id: String = str(tb[0])
 		var on: bool = id == current

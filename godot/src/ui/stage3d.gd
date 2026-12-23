@@ -3,8 +3,8 @@ extends Control
 ## space, drawn in the rectangle of any control of that page. Everything
 ## leans a little toward the mouse, drifts, and swells when pointed at; each
 ## thing can stand in a glow of its own colour (its rarity). Used by the
-## attachments page (gun_fit.gd) and the loadout (inv_screen.gd); any other
-## page can do the same:
+## attachments page (gun_fit.gd), the loadout (inv_screen.gd), contracts
+## (job_model.gd) and shops (ware_model.gd); any other page can do the same:
 ##
 ##   var stage := Stage3D.new(g)            # keep it across rebuilds
 ##   box.add_child(Stage3D.under(stage, row))        # row: the page, drawn over it
