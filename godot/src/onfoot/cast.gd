@@ -13,7 +13,8 @@ const Oruun := preload("res://src/stations/oruun.gd")
 const Wardrobe := preload("res://src/art/wardrobe.gd")
 
 ## key: {skin (wardrobe.gd SKIN)} for people of folk.gd; {oruun: true};
-## {model}: one model, no gestures. size: against a grown human.
+## {model}: one of the Vharr (vharr_foot.py); talk: the model they speak with; head, wide:
+## how high their face is and how much wider their picture is taken. size: against a grown human.
 ## names: how the stories write someone who is not in PEOPLE.
 const WHO := {
 	"talbot": {"skin": 3, "names": ["Archivist Yun Talbot"]}, "holt": {"skin": 1, "names": ["Fleet Admiral Saskia Holt", "Admiral Holt"]},
@@ -27,6 +28,7 @@ const WHO := {
 	"voll": {"skin": 0, "names": ["Hanne Voll"]}, "lund": {"skin": 4, "names": ["Posy Lund"]}, "morrow": {"skin": 6, "names": ["Dace Morrow"]},
 	"solune": {"oruun": true, "names": ["Envoy Solune"]}, "ilu": {"oruun": true, "size": 0.72, "names": ["Ilu"]},
 	"auren": {"oruun": true, "names": ["Singer Auren"]}, "marune": {"oruun": true, "names": ["Marune"]},
+	"sketh": {"model": "vx_vh_sketh", "head": 54.0, "wide": 2.8, "names": ["Brood-Marshal Sketh"]}, "voice": {"model": "vx_vh_voice", "talk": "vx_vh_voice_a", "head": 62.0, "wide": 2.7, "names": ["The Thousandth Voice"]},
 }
 
 const PIC := "res://assets/cast/%s.png"
@@ -75,7 +77,8 @@ static func draw(v, key: String, p: Vector2, face: float, z: float, order: float
 	var w: Dictionary = WHO[key]
 	var k := float(w.get("size", 1.0)) * big
 	if w.has("model"):
-		v.put(str(w.model), p, face, k, Color(0, 0, 0, 1), z, order)
+		k /= big                     # (they tower over the dais as they are)
+		v.put(str(w.talk) if w.has("talk") and arms.begins_with("talk") else str(w.model), p, face, k, Color(0, 0, 0, 1), z, order)
 		return
 	v.begin_group()                  # what they carry on their back is taller than they are
 	if w.has("oruun"):

@@ -3,7 +3,7 @@ extends SceneTree
 ##   godot --path godot -s res://tools/cast_shot.gd -- out_dir view [view ...]
 ## views: radio:<name>[:foe] (a line over the radio), people (Home > People),
 ## deck:<floor>:<key> (aboard the Concord mothership the night before the last
-## battle, beside brandt, ilu, haldane, solune or holt).
+## battle, beside brandt, ilu, haldane, solune or holt; deck:1:vharr is Sketh's own bridge).
 ## Run under xvfb-run.
 var game: Node
 var out := ""
@@ -41,7 +41,12 @@ func _run():
 
 func _deck(fl: int, key: String):
 	var g := game
-	if g.exchange.node == null:
+	if key == "vharr":                   # Sketh on their own bridge
+		g.S.unlocked = g.db.planets.size()
+		var h: Dictionary = g.mothers.dock_opts("ship:vharr")
+		h["wi"] = int(g.mothers.by_id("ship:vharr").wi)
+		g.exchange._swap(g.exchange.MOTHER, h)
+	elif g.exchange.node == null:
 		g.S = g.new_state(true)
 		for h in [3, 6]:
 			if not g.S.hull_owned.has(h):
@@ -65,6 +70,9 @@ func _deck(fl: int, key: String):
 		await process_frame
 	room.stops = room.StoryStops.new(room)
 	room.stops.step(0.0)
+	if key == "vharr":
+		room.player.p = room.admiral + Vector2(-60, 40)
+		room.cam = room.player.p
 	for x in room.stops.spots:
 		if str(x.sp.key) == key:
 			room.player.p = (x.p as Vector2) + Vector2(-34, 26)

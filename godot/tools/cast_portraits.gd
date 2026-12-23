@@ -30,13 +30,13 @@ func _run(keys: Array, sheet: String):
 		var l = Voxel.new(null)
 		l.view_tan = tan(deg_to_rad(TILT))
 		var small := float(Cast.WHO[key].get("size", 1.0))
-		var z := ZOOM / small
-		var up := 24.0 * small * sin(deg_to_rad(TILT)) * z      # the face is this far above the feet
+		var z := ZOOM / small / float(Cast.WHO[key].get("wide", 1.0))
+		var up := float(Cast.WHO[key].get("head", 24.0)) * small * sin(deg_to_rad(TILT)) * z      # the face is this far above the feet
 		l.draw_fn = func(v):
 			var p := Vector2(PX * 0.5 / z, 0)
-			v.add_light(p + Vector2(10, 30), 44.0, 150.0, Color(1.0, 0.95, 0.88), 1.15)
+			v.add_light(p + Vector2(10, 30), 44.0, 150.0, Color(1.0, 0.95, 0.88), 2.0 if Cast.WHO[key].has("model") else 1.15)      # black shell needs more
 			v.add_light(p + Vector2(-26, 26), 30.0, 130.0, Color(0.75, 0.85, 1.0), 0.9)
-			Cast.draw(v, key, p, FACE, 0.0, 1.0, "idle")
+			Cast.draw(v, key, p, FACE, 0.0, 1.0, "talk0" if Cast.WHO[key].has("talk") else "idle")
 		l.show_behind_parent = false
 		l.scale = Vector2(z, z * cos(deg_to_rad(TILT)))
 		l.position = Vector2(0, PX * 0.5 + up)

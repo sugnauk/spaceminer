@@ -989,7 +989,7 @@ func test_folk():
 			if not has.call("vx_chr_" + m):
 				unarmoured.append(m)
 	for i in range(8):
-		for m in [Crowd.brood({"id": i}, 0.0, false), Crowd.brood({"id": i}, i * 11.0, true)]:
+		for m in [Crowd.brood({"id": i}, 0.0, false), Crowd.brood({"id": i}, i * 11.0, true), Crowd.hand({"id": i}, 0.0, false), Crowd.hand({"id": i}, i * 11.0, true)]:
 			if not has.call(m):
 				unarmoured.append(m)
 	ok(unarmoured.is_empty(), "folk: guards and sealed spacers have a whole armour set %s" % str(unarmoured.slice(0, 5)))
