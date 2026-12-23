@@ -15,7 +15,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_boss_table, test_boss_contracts, test_boss_drops, test_boss_sites, test_boss_landing, test_boss_warbase, test_officers_gift, test_not_for_sale, test_collection]
+	return [test_boss_table, test_boss_pen, test_boss_contracts, test_boss_drops, test_boss_sites, test_boss_landing, test_boss_warbase, test_officers_gift, test_not_for_sale, test_collection]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -45,6 +45,19 @@ func test_boss_table():
 			missing.append(str(d.gun))
 	ok(missing.is_empty(), "every boss has a real set, gun, region and a fall %s" % str(missing))
 	ok(Bosses.odds(2) == [0.4, 0.15] and Bosses.odds(5) == [0.5, 0.25], "40% armour and 15% gun, up to 50% and 25% on Elite")
+
+## Everything personal.gd asks of the voxel layer, the boss's pen answers too:
+## one missing name and a named boss isn't drawn at all.
+func test_boss_pen():
+	var src := FileAccess.get_file_as_string("res://src/onfoot/personal.gd")
+	var re := RegEx.create_from_string("[^\\w.]v\\.(\\w+)\\(")
+	var pen = Bosses.Pen.new()
+	var seen := {}
+	for m in re.search_all(src.substr(src.find("\nfunc draw("))):
+		seen[m.get_string(1)] = true
+	ok(seen.has("put") and seen.has("begin_group"), "the person drawing code was read")
+	for k in seen:
+		ok(pen.has_method(k) or k in ["length"], "a boss's pen can %s" % k)
 
 func test_boss_contracts():
 	var b = g.bosses

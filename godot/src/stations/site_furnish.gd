@@ -276,3 +276,49 @@ static func corridor_lamps(d, rng: RandomNumberGenerator):
 		if not near:
 			taken.append(p)
 			d.lamps.append(p)
+
+## Every room can be walked to from the airlock: what was set down in the only
+## way through goes again (a cave's back wall runs on into its tunnels, so a row
+## of lockers could close one). Before any door is sealed, site_power.gd.
+static func open_up(d):
+	if d.plan.is_empty() or d.ship_mode:
+		return
+	var T: float = d.T
+	var body := Vector2(8.0, 5.0)                 # half a walker's box, derelict.gd blocked()
+	var owner := {}                               # middle of a piece -> its prop
+	for q in d.props:
+		if str(q[0]).begins_with("vx_int_"):
+			owner[Vector2i((q[1] as Vector2).round())] = q
+	var way := AStarGrid2D.new()
+	way.region = Rect2i(0, 0, d.mw, d.mh)
+	way.cell_size = Vector2(T, T)
+	way.offset = Vector2(T, T) * 0.5
+	way.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
+	way.update()
+	for x in range(d.mw):
+		for y in range(d.mh):
+			if not d.tiles.has(Vector2i(x, y)):
+				way.set_point_solid(Vector2i(x, y), true)
+	for r: Rect2 in d.solids + d.covers:          # round the furniture where there is a way round
+		var w := 40.0 if owner.has(Vector2i(r.get_center().round())) else 400.0
+		var box := Rect2(r.position - body, r.size + body * 2.0)
+		for x in range(maxi(0, floori(box.position.x / T)), mini(d.mw, floori(box.end.x / T) + 1)):
+			for y in range(maxi(0, floori(box.position.y / T)), mini(d.mh, floori(box.end.y / T) + 1)):
+				if box.has_point((Vector2(x, y) + Vector2(0.5, 0.5)) * T):
+					way.set_point_weight_scale(Vector2i(x, y), maxf(w, way.get_point_weight_scale(Vector2i(x, y))))
+	var from := Vector2i((d.exit_p / T).floor())
+	for i in range(d.rooms.size()):
+		var to := Vector2i((d.room_centre(i) / T).floor())
+		if not way.is_in_boundsv(from) or not way.is_in_boundsv(to) or way.is_point_solid(from) or way.is_point_solid(to):
+			continue
+		var pts := way.get_point_path(from, to)
+		for k in range(1, pts.size()):
+			for f in [0.25, 0.5, 0.75, 1.0]:
+				var at := pts[k - 1].lerp(pts[k], f)
+				var box := Rect2(at - body, body * 2.0)
+				for l: Array in [d.solids, d.covers]:
+					for n in range(l.size() - 1, -1, -1):
+						var key := Vector2i((l[n] as Rect2).get_center().round())
+						if (l[n] as Rect2).intersects(box) and owner.has(key):
+							d.props.erase(owner[key])
+							l.remove_at(n)

@@ -362,7 +362,8 @@ static func _gorge(m: Dictionary, _site: Dictionary, rng: RandomNumberGenerator)
 		var sx: int = int(gg.at.ford) + int(nz.get_noise_1d(float(y)) * 7.0 * clampf(absf(y - gg.y[gg.at.ford]) / 9.0, 0.0, 1.0))
 		run.append(Vector2i(sx, y))
 	for q: Vector2i in run:
-		for d in range(-2, 3):
+		var wide := nz.get_noise_1d(q.y + 300.0) * 2.4          # its banks draw in and open out
+		for d in range(-2 - int(wide > 0.45), 3 + int(wide < -0.35)):
 			if m.lv[Gen.idx(q.x + d, q.y)] == 1 and m.lv[Gen.idx(q.x + d, q.y - 1)] == 1 and not _padded(m, Vector2i(q.x + d, q.y)):
 				m.nat_pre[Gen.idx(q.x + d, q.y)] = Gen.NAT_GULLY
 				if m.surf[Gen.idx(q.x + d, q.y)] == Gen.SURF_PATH:
