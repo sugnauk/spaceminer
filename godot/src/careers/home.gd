@@ -500,8 +500,21 @@ static func to_hub(h: Dictionary) -> float:
 	relayout(h)
 	return refund
 
+var _seen: Array = []         # [frame, home, rooms] st() last checked
+
 func st() -> Dictionary:
-	var h := ensure(g.base.st())
+	# asked for dozens of times a frame, and checking a base over lays out all
+	# its rooms: once a frame, and again when a room comes or goes
+	var b: Dictionary = g.base.st()
+	if not _seen.is_empty() and not g.smoke and int(_seen[0]) == Engine.get_process_frames() \
+			and is_same(b.get("home"), _seen[1]) and (_seen[1].cells as Array).size() == int(_seen[2]):
+		return _seen[1]
+	var h := _checked(b)
+	_seen = [Engine.get_process_frames(), h, (h.cells as Array).size()]
+	return h
+
+func _checked(b: Dictionary) -> Dictionary:
+	var h := ensure(b)
 	if str(h.layout) == "grid":
 		g.S.credits = float(g.S.credits) + to_hub(h)
 	return h

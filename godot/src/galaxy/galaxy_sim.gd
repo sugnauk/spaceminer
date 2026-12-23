@@ -171,7 +171,7 @@ func step_nearby(sdt: float):
 			g.rocks.rebuild(i)
 			g.fleet.rebuild_claims(i)
 		if not q.units.is_empty():
-			g.rocks.rebuild(i)
+			g.rocks.rebuild(i, true)
 			g.rocks.step_ore(q, sdt)
 			g.fleet.step_world(i, sdt, false)
 	last.near = n

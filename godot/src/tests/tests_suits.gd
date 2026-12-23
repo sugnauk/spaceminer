@@ -198,6 +198,12 @@ func test_catalogue():
 	var a := Suits.piece("torso", "dockhand")
 	var b := Suits.piece("torso", "colossus")
 	ok(float(b.hp) > float(a.hp) and float(b.cut) > float(a.cut) and float(b.price) > float(a.price), "heavier, higher-tier pieces protect more and cost more")
+	for c in range(3):                         # armour is as good as it is rare, set against others of its weight
+		var best := 0.0
+		for k in Suits.SETS:
+			if int(Suits.SETS[k].cls) == c and not Suits.relic(k):
+				best = maxf(best, float(Suits.piece("torso", k).cut))
+		ok(Suits.SETS.keys().filter(func(k): return Suits.relic(k) and int(Suits.SETS[k].cls) == c).all(func(k): return float(Suits.piece("torso", k, 3).cut) > best * 1.1), "%s: every Relic set protects better than any other" % Suits.CLASS_NAMES[c])
 	ok(Suits.piece("helmet", "marine").shield > 0.0 and Suits.piece("torso", "nope").is_empty(), "helmets give a shield; unknown keys are empty")
 
 ## Any piece goes up to Mk III for the difference in price.
@@ -212,8 +218,8 @@ func test_upgrades():
 	var cost: float = p.upgrade_price("torso", "scrapmail")
 	ok(p.upgrade("torso", "scrapmail") and is_equal_approx(float(g.S.credits), 10000.0 - cost), "Mk I to Mk II costs the difference (%d)" % int(cost))
 	ok(p.upgrade("torso", "scrapmail") and p.upgrade_price("torso", "scrapmail") == 0.0 and not p.upgrade("torso", "scrapmail"), "and stops at Mk III")
-	ok(is_equal_approx(10000.0 - float(g.S.credits), float(Suits.piece("torso", "vector").price) - float(Suits.piece("torso", "scrapmail").price)), "all the way costs what a Mk III does")
-	ok(is_equal_approx(float(p.info("torso", "scrapmail").hp), float(Suits.piece("torso", "vector").hp)) and p.max_hp() > hp0 and str(p.info("torso", "scrapmail").name).ends_with("Mk III"), "a Mk I set raised to Mk III protects like one sold at it")
+	ok(is_equal_approx(10000.0 - float(g.S.credits), float(Suits.piece("torso", "ronin").price) - float(Suits.piece("torso", "scrapmail").price)), "all the way costs what a Mk III does")
+	ok(is_equal_approx(float(p.info("torso", "scrapmail").hp), float(Suits.piece("torso", "ronin").hp)) and p.max_hp() > hp0 and str(p.info("torso", "scrapmail").name).ends_with("Mk III"), "a Mk I set raised to Mk III protects like one sold at it")
 	ok(float(p.catalogue("torso").scrapmail.hp) < float(p.info("torso", "scrapmail").hp) and is_equal_approx(g.loadout.value_of("suit:torso:scrapmail"), float(Suits.piece("torso", "scrapmail").price) * 0.35), "the shop's own entry and what it sells for don't change")
 	p.ungrant("torso", "scrapmail")
 	ok(not p.upgrade("torso", "scrapmail"), "only what you own")
@@ -263,7 +269,7 @@ func test_perks():
 	ok(is_equal_approx(p.stamina_regen(), rate * 1.2), "stamina comes back faster")
 	wear.call("corvid")
 	ok(is_equal_approx(p.medpen_heal(), p.MEDPEN_HEAL * 1.2), "health shots heal more")
-	wear.call("shade")
+	wear.call("vesper")
 	hp = p.max_hp()
 	wear.call("stag")
 	ok(is_equal_approx(p.stamina_cap(), stam * 1.2) and is_equal_approx(p.max_hp(), hp), "more stamina")
@@ -852,7 +858,14 @@ func test_inventory_screen():
 	var all := _all(box)
 	ok(all.filter(func(c): return c.has_meta("inv_gun")).size() == lo.equipped().size(), "a card for every ready gun (%d)" % lo.equipped().size())
 	ok(all.filter(func(c): return c.has_meta("inv_slot")).size() == 4, "helmet, core, legs and backpack slots")
-	ok(all.any(func(c): return c.get_script() == preload("res://src/ui/inv_doll.gd")), "your character stands in the middle")
+	var stage = inv.screen.stage
+	ok(stage.items.has("you") and all.any(func(c): return c.has_meta("inv_you")), "your character stands in the middle")
+	ok(["suit_helmet", "suit_torso", "suit_legs", "suit_pack", "gun0", "gun1"].all(func(k): return stage.items.has(k) and (stage.items[k].glow as Color).a > 0.0), "every piece and gun is a model with a glow (%s)" % str(stage.items.keys()))
+	var GunMods := preload("res://src/onfoot/gun_mods.gd")
+	ok(stage.items.gun0.glow != stage.items.gun1.glow or inv.screen.tier(GunMods.item_key(lo.equipped()[0])) == inv.screen.tier(GunMods.item_key(lo.equipped()[1])), "in the colour of its rarity")
+	var body: Dictionary = stage.person()
+	ok(body.size.z > 80 and body.tex != null and body.who != null and stage.person() == body, "you are laid into one body, once per outfit (%s)" % str(body.size))
+	ok(stage.volume("vx_gun_rifle").size.x > 20 and stage.volume("vx_no_such_thing").is_empty(), "any model has a volume, a missing one has none")
 	box.free()
 	var sc = inv.screen
 	# a spare big gun is a 4x1 tile, a helmet 2x1

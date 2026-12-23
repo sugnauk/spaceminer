@@ -1974,6 +1974,320 @@ def boss2_sfx():
     write_wav("king_roar", norm(x * env(n, 0.06, 1.0, r=0.7), 0.85))
 
 
+def holt_sfx():
+    """Fleet Admiral Holt and the Patient Light (duels/holt.gd, vault_raid.gd,
+    war_finale.gd): a cutlass, a bosun's pipe, a ship that answers, and a lamp
+    older than any of it. Own random stream."""
+    r = np.random.default_rng(7291)
+
+    def nz(n):
+        return r.uniform(-1, 1, n)
+
+    def tone(a, b, d, dec, att=0.001):
+        n = int(SR * d)
+        return sine(np.linspace(a, b, n), d)[:n] * env(n, att, dec)
+
+    def ring(f, d, dec, parts=((1.0, 1.0), (2.76, 0.6), (5.4, 0.35), (8.93, 0.2))):
+        n = int(SR * d)
+        return sum(sine(f * k, d)[:n] * env(n, 0.0005, dec / (0.6 + 0.4 * k)) * a for k, a in parts)
+
+    def hump(n, at, w):
+        return np.exp(-((np.linspace(0, 1, n) - at) / w) ** 2)
+
+    def put(x, y, at):
+        i = int(SR * at)
+        m = min(len(x) - i, len(y))
+        x[i:i + m] += y[:m]
+
+    n = int(SR * 0.42)
+    write_wav("holt_draw", norm(band(nz(n), 2400, 7500) * hump(n, 0.4, 0.24) * 0.6 + ring(1420, 0.42, 0.24)[:n] * np.linspace(0.08, 0.6, n), 0.5))
+    n = int(SR * 0.22)
+    write_wav("holt_step", norm(lp_fast(nz(n), 1800) * env(n, 0.0005, 0.016) + tone(150, 70, 0.22, 0.04)[:n] + ring(900, 0.22, 0.03)[:n] * 0.2, 0.55))
+    n = int(SR * 0.24)
+    write_wav("holt_swish", norm(band(nz(n), 1300, 7500) * hump(n, 0.42, 0.16) + ring(1650, 0.24, 0.1)[:n] * hump(n, 0.5, 0.2) * 0.25, 0.55))
+    n = int(SR * 0.9)
+    write_wav("holt_ring", norm(ring(620, 0.9, 0.34) + lp_fast(nz(n), 1500) * env(n, 0.0004, 0.03) * 1.2, 0.7))
+    n = int(SR * 0.62)                                            # a bosun's pipe: low, up, and held
+    f = np.concatenate([np.full(int(n * 0.24), 1900.0), np.linspace(1900, 2850, int(n * 0.12)), np.full(n, 2850.0)])[:n] * (1 + 0.012 * sine(26, 0.62)[:n])
+    write_wav("holt_order", norm((sine(f, 0.62)[:n] + sine(f * 2, 0.62)[:n] * 0.25 + band(nz(n), 2200, 5200) * 0.12) * env(n, 0.02, 9.0, r=0.07), 0.42))
+    n = int(SR * 0.3)
+    x = np.zeros(n)
+    for at in (0.0, 0.11):
+        put(x, tone(1320, 1320, 0.09, 0.05, 0.002) + tone(1980, 1980, 0.09, 0.04, 0.002) * 0.5, at)
+    write_wav("holt_lock", norm(x, 0.4))
+    n = int(SR * 0.9)
+    write_wav("holt_whistle", norm((sine(np.linspace(1900, 620, n), 0.9)[:n] + band(nz(n), 700, 1900) * 0.35) * np.linspace(0.15, 1, n) * env(n, 0.05, 9.0, r=0.03), 0.4))
+    n = int(SR * 0.8)
+    x = np.tanh((lp_fast(nz(n), 1300) * env(n, 0.0004, 0.09) * 1.8 + tone(170, 38, 0.8, 0.14)[:n] * 1.4 + band(nz(n), 1800, 6000) * env(n, 0.0003, 0.02)) * 1.5)
+    write_wav("holt_gun", norm(x + lp_fast(nz(n), 420) * env(n, 0.03, 0.26, r=0.2) * 0.4, 0.92))
+    n = int(SR * 1.3)                                             # general quarters
+    x = np.zeros(n)
+    for i in range(3):
+        m = int(SR * 0.36)
+        f = np.linspace(392, 523, m)
+        put(x, np.tanh((saw(f, 0.36)[:m] + saw(f * 1.5, 0.36)[:m] * 0.6) * 1.2) * env(m, 0.01, 9.0, r=0.05), 0.42 * i)
+    write_wav("holt_klaxon", norm(lp_fast(x, 2600), 0.55))
+    n = int(SR * 0.75)
+    write_wav("holt_door", norm(band(nz(n), 180, 1500) * hump(n, 0.45, 0.34) + saw(np.linspace(48, 92, n), 0.75)[:n] * 0.3 * hump(n, 0.5, 0.35) + ring(260, 0.75, 0.3)[:n] * 0.12, 0.6))
+    n = int(SR * 0.6)
+    write_wav("holt_slam", norm(np.tanh(lp_fast(nz(n), 900) * env(n, 0.0004, 0.05) * 1.8 + tone(120, 42, 0.6, 0.12)[:n] * 1.3 + ring(310, 0.6, 0.2)[:n] * 0.5), 0.85))
+    n = int(SR * 1.5)                                             # it wakes: a fifth, and the octave over it
+    x = sum(sine(f0 * (1 + 0.002 * sine(3.1 + i, 1.5)[:n]), 1.5)[:n] * a * np.clip((np.linspace(0, 1, n) - 0.12 * i) * 3, 0, 1) for i, (f0, a) in enumerate(((293.7, 1.0), (440.0, 0.8), (587.3, 0.6), (1174.7, 0.3))))
+    write_wav("holt_light", norm(x * np.linspace(0.15, 1, n) * env(n, 0.04, 9.0, r=0.12), 0.55))
+    n = int(SR * 2.4)                                             # and opens
+    x = sum(ring(f0, 2.4, 0.9, ((1.0, 1.0), (2.0, 0.4), (3.01, 0.2)))[:n] * a for f0, a in ((293.7, 1.0), (440.0, 0.8), (587.3, 0.7), (739.99, 0.6), (1174.7, 0.35)))
+    x += lp_fast(nz(n), 700) * env(n, 0.05, 0.4, r=0.6) * 0.5 + tone(73.4, 73.4, 2.4, 0.8)[:n] * 1.2
+    write_wav("light_on", norm(x * env(n, 0.01, 1.4, r=0.6), 0.8))
+
+
+def boss3_sfx():
+    """The last four bosses to learn (godot/src/onfoot/duels/malo.gd, vesna.gd,
+    thorn.gd, warden.gd). Rask Malo is a bull with a saw; Vesna Kroll is feathers,
+    steel and a hawk; Thornmother is a dog's throat and dry wood; the Brood
+    Warden hums. Own random stream."""
+    r = np.random.default_rng(9203)
+
+    def nz(n):
+        return r.uniform(-1, 1, n)
+
+    def ring(f, d, dec, parts=((1.0, 1.0), (2.76, 0.6), (5.4, 0.35), (8.93, 0.2))):
+        n = int(SR * d)
+        return sum(sine(f * k, d)[:n] * env(n, 0.0005, dec / (0.6 + 0.4 * k)) * a for k, a in parts)
+
+    def hump(n, at, w):
+        return np.exp(-((np.linspace(0, 1, n) - at) / w) ** 2)
+
+    def put(x, y, at):
+        i = int(SR * at)
+        m = min(len(x) - i, len(y))
+        x[i:i + m] += y[:m]
+
+    def lin(a, b, d):
+        return np.linspace(a, b, int(SR * d))
+
+    def tone(a, b, d, dec, att=0.001):
+        n = int(SR * d)
+        return sine(np.linspace(a, b, n), d)[:n] * env(n, att, dec)
+
+    def curve(d, *pts):
+        """A pitch through (when 0..1, Hz) points."""
+        return np.interp(np.linspace(0, 1, int(SR * d)), [p[0] for p in pts], [p[1] for p in pts])
+
+    def throat(f, d, low=1.0, rough=0.0):
+        """A buzz through three mouths, torn at `rough` Hz."""
+        n = int(SR * d)
+        f = np.asarray(f)[:n] * (1 + 0.012 * sine(5.6, d)[:n])
+        b = saw(f, d)[:n] + saw(f * 0.503, d)[:n] * 0.6
+        x = band(b, 160, 520) * low + band(b, 520, 1200) * 0.8 + band(b, 2000, 3000) * 0.25 + band(nz(n), 500, 3000) * 0.18
+        return x * (0.55 + 0.45 * square(rough, d, 0.5)[:n]) if rough else x
+
+    def thud(d, f0, f1, dec, grit=900):
+        n = int(SR * d)
+        return lp_fast(nz(n), grit) * env(n, 0.0006, dec * 0.7) * 1.5 + tone(f0, f1, d, dec)[:n] * 1.2
+
+    def knock(f, d=0.08):
+        m = int(SR * d)
+        return band(nz(m), f * 0.7, f * 2.4) * env(m, 0.0003, 0.010) + tone(f, f * 0.7, d, 0.016) * 0.8
+
+    def motor(f, d, teeth=0.5):
+        n = int(SR * d)
+        f = np.asarray(f)[:n]
+        return np.tanh(saw(f, d)[:n] * 0.8 + square(f * 2.01, d, 0.3)[:n] * 0.4 + band(nz(n), 1500, 6500) * teeth * (0.5 + 0.5 * square(f, d, 0.5)[:n]))
+
+    def scatter(d, count, make, spread=0.8):
+        x = np.zeros(int(SR * d))
+        for i in range(count):
+            put(x, make(i) * (0.4 + 0.6 * r.random()), min(r.random() ** 1.4 * spread, d - 0.05))
+        return x
+
+    def mix(*xs):
+        """Sounds of different lengths, starting together."""
+        out = np.zeros(max(len(x) for x in xs))
+        for x in xs:
+            out[:len(x)] += x
+        return out
+
+    # ---- Rask Malo
+    n = int(SR * 0.55)
+    write_wav("malo_snort", norm(band(nz(n), 250, 1900) * (hump(n, 0.2, 0.10) + hump(n, 0.62, 0.16)) + throat(curve(0.55, (0, 80), (1, 62)), 0.55) * hump(n, 0.62, 0.2) * 0.5, 0.65))
+    n = int(SR * 0.6)
+    write_wav("malo_grunt", norm(throat(curve(0.6, (0, 96), (0.3, 122), (1, 70)), 0.6) * env(n, 0.03, 0.3, r=0.15), 0.7))
+    x = np.zeros(int(SR * 0.7))
+    for at in (0.0, 0.34):
+        put(x, thud(0.3, 120, 50, 0.05, 1400) + band(nz(int(SR * 0.3)), 900, 4000) * hump(int(SR * 0.3), 0.4, 0.25) * 0.5, at)
+    write_wav("malo_hoof", norm(x, 0.75))
+    n = int(SR * 0.75)
+    write_wav("malo_rev", norm(lp_fast(motor(curve(0.75, (0, 40), (0.35, 210), (0.5, 150), (1, 260)), 0.75), 5200) * env(n, 0.02, 9.0, r=0.08), 0.55))
+    n = int(SR * 0.42)
+    write_wav("malo_rip", norm(lp_fast(motor(curve(0.42, (0, 250), (0.45, 420), (1, 180)), 0.42, 1.0), 6500) * hump(n, 0.4, 0.24), 0.65))
+    write_wav("malo_slam", norm(np.tanh(thud(0.7, 130, 38, 0.13) + ring(210, 0.7, 0.12) * 0.3), 0.9))
+    n = int(SR * 1.0)
+    write_wav("malo_charge", norm(throat(curve(1.0, (0, 84), (0.4, 150), (1, 130)), 1.0, 1.0, 34) * env(n, 0.05, 0.9, r=0.2), 0.75))
+    write_wav("malo_crash", norm(np.tanh(thud(0.95, 150, 34, 0.16, 1600) * 1.3 + scatter(0.95, 14, lambda i: ring(380 + 170 * (i % 6), 0.3, 0.08), 0.5) * 0.5), 0.92))
+    n = int(SR * 1.0)
+    x = scatter(1.0, 60, lambda i: highpass(nz(int(SR * 0.03)), 1500) * env(int(SR * 0.03), 0.0005, 0.007), 0.55) + band(nz(n), 700, 5000) * hump(n, 0.25, 0.2) * 0.5
+    write_wav("malo_tear", norm(x, 0.7))
+    n = int(SR * 1.5)
+    write_wav("malo_roar", norm(np.tanh(throat(curve(1.5, (0, 78), (0.25, 142), (0.6, 128), (1, 60)), 1.5, 1.2, 27) * 1.5) * env(n, 0.07, 0.9, r=0.4), 0.85))
+    n = int(SR * 0.5)
+    write_wav("malo_throw", norm(thud(0.5, 260, 80, 0.06, 2600) + ring(1650, 0.5, 0.35)[:n] * 0.5 * (0.6 + 0.4 * sine(24.0, 0.5)[:n]), 0.7))
+    n = int(SR * 0.4)
+    write_wav("malo_catch", norm(ring(1240, 0.4, 0.09)[:n] + thud(0.4, 200, 90, 0.04, 2200) * 0.8, 0.65))
+    x = np.zeros(int(SR * 0.9))
+    for at, f in ((0.0, 640), (0.30, 900), (0.62, 520)):
+        put(x, mix(ring(f, 0.28, 0.05), knock(f * 0.5)), at)
+    write_wav("malo_load", norm(x, 0.55))
+    n = int(SR * 1.1)
+    write_wav("malo_pant", norm(band(nz(n), 350, 2100) * (hump(n, 0.15, 0.09) + 0.8 * hump(n, 0.45, 0.10) + 0.7 * hump(n, 0.8, 0.10)), 0.5))
+    n = int(SR * 0.8)
+    write_wav("malo_hurt", norm(throat(curve(0.8, (0, 130), (0.2, 180), (1, 74)), 0.8, 1.0, 30) * env(n, 0.01, 0.3, r=0.2), 0.75))
+    write_wav("malo_step", norm(thud(0.28, 110, 48, 0.04, 1000) + ring(520, 0.28, 0.02) * 0.2, 0.55))
+
+    # ---- Vesna Kroll
+    def flap(d, f=300):
+        n = int(SR * d)
+        return band(nz(n), f, f * 5) * hump(n, 0.35, 0.2) + tone(90, 50, d, d * 0.3, 0.02)[:n] * 0.7
+
+    n = int(SR * 0.22)
+    write_wav("ves_swish", norm(band(nz(n), 2600, 9000) * hump(n, 0.4, 0.14) + ring(3100, 0.22, 0.12)[:n] * 0.16, 0.55))
+    n = int(SR * 0.4)
+    write_wav("ves_breath", norm(band(nz(n), 1100, 5200) * hump(n, 0.45, 0.22), 0.4))
+    n = int(SR * 0.32)
+    write_wav("ves_dash", norm(band(nz(n), 700, 6000) * hump(n, 0.25, 0.18) + tone(700, 1900, 0.32, 0.12)[:n] * 0.25, 0.6))
+    x = np.zeros(int(SR * 0.4))
+    for i in range(4):
+        put(x, mix(tone(1500 + 260 * i, 1500 + 260 * i, 0.1, 0.03, 0.002), knock(2400, 0.05) * 0.4), 0.07 * i)
+    write_wav("ves_sight", norm(x, 0.4))
+    n = int(SR * 0.12)
+    write_wav("ves_line", norm(tone(2300, 2900, 0.12, 0.04, 0.002)[:n], 0.3))
+    n = int(SR * 0.45)
+    write_wav("ves_shot", norm(np.tanh(highpass(nz(n), 1200) * env(n, 0.0003, 0.03) * 1.6 + tone(520, 70, 0.45, 0.06)[:n] * 1.2 + ring(1900, 0.45, 0.10)[:n] * 0.3), 0.8))
+    n = int(SR * 0.5)
+    write_wav("ves_bounce", norm(sine(curve(0.5, (0, 3400), (0.1, 2700), (1, 1500)), 0.5)[:n] * env(n, 0.0005, 0.12) + highpass(nz(n), 3000) * env(n, 0.0003, 0.012), 0.6))
+    n = int(SR * 0.5)
+    write_wav("ves_crouch", norm(band(nz(n), 400, 2400) * hump(n, 0.5, 0.25) * 0.6 + scatter(0.5, 7, lambda i: knock(1900 + 200 * i, 0.05), 0.35), 0.5))
+    write_wav("ves_beat", norm(flap(0.55), 0.75))
+    n = int(SR * 1.0)
+    write_wav("ves_whistle", norm(sine(curve(1.0, (0, 2300), (1, 720)), 1.0)[:n] * np.linspace(0.15, 0.7, n) + band(nz(n), 1800, 7000) * np.linspace(0.05, 0.8, n) ** 2, 0.5))
+    write_wav("ves_land", norm(np.tanh(thud(0.65, 170, 42, 0.11, 1500) + ring(1500, 0.65, 0.10) * 0.35), 0.88))
+    n = int(SR * 0.5)
+    write_wav("ves_pass", norm(np.tanh(band(nz(n), 300, 5200) * hump(n, 0.4, 0.2) * 1.4 + tone(320, 110, 0.5, 0.2, 0.05)[:n]), 0.85))
+    x = np.zeros(int(SR * 0.75))
+    for at, f in ((0.0, 1300), (0.26, 860), (0.5, 1750)):
+        put(x, mix(ring(f, 0.22, 0.03), knock(f)), at)
+    write_wav("ves_pack", norm(x, 0.55))
+    write_wav("ves_stick", norm(thud(0.4, 260, 90, 0.05, 2000) + ring(1100, 0.4, 0.14) * 0.5, 0.7))
+    write_wav("ves_boom", norm(np.tanh(thud(0.6, 200, 45, 0.10, 2600) * 1.4), 0.85))
+    write_wav("ves_lamp", norm(mix(scatter(1.1, 28, lambda i: ring(1900 + 370 * (i * 5 % 9), 0.3, 0.07), 0.6), knock(700, 0.3) * 2.0), 0.75))
+    n = int(SR * 1.15)
+    f = curve(1.15, (0, 1900), (0.10, 2900), (0.35, 2500), (1, 1450))
+    x = np.tanh((saw(f, 1.15)[:n] * 0.6 + sine(f * 2, 1.15)[:n] * 0.4 + band(nz(n), 2200, 7000) * 0.4) * 1.2) * (0.8 + 0.2 * square(46.0, 1.15, 0.5)[:n])
+    write_wav("ves_cry", norm(band(x, 1000, 7000) * env(n, 0.015, 0.7, r=0.35), 0.55))
+    n = int(SR * 0.5)
+    write_wav("ves_hurt", norm(throat(curve(0.5, (0, 290), (0.2, 390), (1, 210)), 0.5, 0.7) * env(n, 0.008, 0.2, r=0.12), 0.6))
+    write_wav("ves_step", norm(knock(1300, 0.12), 0.4))
+
+    # ---- Thornmother
+    def crackle(d, count, lo=600, hi=2400, spread=0.7):
+        return scatter(d, count, lambda i: knock(lo + (hi - lo) * r.random(), 0.05), spread * d)
+
+    n = int(SR * 0.6)
+    write_wav("thorn_growl", norm(throat(curve(0.6, (0, 78), (0.5, 104), (1, 92)), 0.6, 1.0, 31) * env(n, 0.03, 0.5, r=0.12), 0.65))
+    n = int(SR * 0.55)
+    write_wav("thorn_hiss", norm(band(nz(n), 2400, 8000) * np.linspace(0.1, 1, n) ** 1.4 + throat(curve(0.55, (0, 120), (1, 170)), 0.55, 0.6, 44) * 0.3, 0.5))
+    n = int(SR * 0.3)
+    x = np.zeros(n)
+    for i in range(4):
+        m = int(SR * 0.16)
+        put(x, band(nz(m), 1800, 7500) * hump(m, 0.4, 0.2), 0.022 * i)
+    write_wav("thorn_rake", norm(x, 0.6))
+    n = int(SR * 1.1)
+    write_wav("thorn_crouch", norm(throat(curve(1.1, (0, 62), (1, 128)), 1.1, 1.0, 24)[:n] * np.linspace(0.15, 1, n) + crackle(1.1, 10) * 0.4, 0.6))
+    n = int(SR * 0.5)
+    write_wav("thorn_leap", norm(throat(curve(0.5, (0, 150), (0.3, 250), (1, 170)), 0.5, 0.9, 38) * env(n, 0.01, 0.2, r=0.1) + band(nz(n), 600, 3600) * hump(n, 0.4, 0.25), 0.75))
+    write_wav("thorn_land", norm(np.tanh(thud(0.5, 140, 46, 0.09, 1300) + crackle(0.5, 14) * 0.6), 0.8))
+    n = int(SR * 0.8)
+    x = np.zeros(n)
+    for i, at in enumerate((0.0, 0.2, 0.42)):
+        put(x, tone(180 + 50 * i, 420 + 60 * i, 0.16, 0.05, 0.01) + band(nz(int(SR * 0.16)), 300, 1500) * hump(int(SR * 0.16), 0.5, 0.3) * 0.6, at)
+    write_wav("thorn_gulp", norm(x, 0.55))
+    n = int(SR * 0.4)
+    write_wav("thorn_spit", norm(tone(620, 170, 0.4, 0.07)[:n] + band(nz(n), 900, 4200) * env(n, 0.002, 0.05), 0.65))
+    n = int(SR * 0.9)
+    write_wav("thorn_splash", norm(thud(0.9, 240, 90, 0.05, 2400) + band(nz(n), 3000, 9000) * env(n, 0.03, 0.35) * 0.5, 0.65))
+    n = int(SR * 0.75)
+    f = curve(0.75, (0, 1500), (0.32, 2650), (0.42, 1700), (0.55, 2100), (1, 3000))
+    write_wav("thorn_whistle", norm(sine(f, 0.75)[:n] * env(n, 0.02, 1.5, r=0.06) * (1 - 0.95 * hump(n, 0.43, 0.03)) + band(nz(n), 2500, 6000) * 0.10, 0.5))
+    x = np.zeros(int(SR * 0.7))
+    for i, at in enumerate((0.0, 0.2, 0.38)):
+        m = int(SR * 0.2)
+        put(x, throat(curve(0.2, (0, 230 - 20 * i), (0.3, 330 - 20 * i), (1, 160)), 0.2, 1.0, 52) * env(m, 0.006, 0.07, r=0.03), at)
+    write_wav("thorn_hound", norm(x, 0.65))
+    write_wav("thorn_creak", norm(crackle(1.0, 26, 280, 1100, 0.9) + band(saw(curve(1.0, (0, 38), (1, 70)), 1.0), 200, 1200) * np.linspace(0.1, 0.5, int(SR * 1.0)), 0.65))
+    write_wav("thorn_burst", norm(np.tanh(thud(0.6, 180, 50, 0.08, 2000) + crackle(0.6, 26, 500, 2800, 0.4)), 0.8))
+    n = int(SR * 0.9)
+    write_wav("thorn_rustle", norm(band(nz(n), 1500, 7000) * (0.3 + 0.7 * np.abs(sine(7.0, 0.9)[:n])) * hump(n, 0.5, 0.35) + crackle(0.9, 12) * 0.5, 0.5))
+    n = int(SR * 1.7)
+    f = curve(1.7, (0, 170), (0.22, 410), (0.62, 390), (1, 210))
+    write_wav("thorn_howl", norm((throat(f, 1.7, 0.8) + sine(f, 1.7)[:n] * 0.5 + sine(f * 1.5, 1.7)[:n] * 0.2) * env(n, 0.12, 1.4, r=0.5), 0.65))
+    n = int(SR * 0.5)
+    write_wav("thorn_hurt", norm(throat(curve(0.5, (0, 420), (0.25, 610), (1, 260)), 0.5, 0.6) * env(n, 0.006, 0.18, r=0.12), 0.65))
+    n = int(SR * 1.0)
+    write_wav("thorn_pant", norm(band(nz(n), 700, 3600) * sum(hump(n, 0.1 + 0.2 * i, 0.05) for i in range(5)), 0.45))
+    write_wav("thorn_step", norm(mix(crackle(0.2, 4, 500, 1500, 0.4), thud(0.15, 100, 60, 0.03) * 0.5), 0.4))
+
+    # ---- the Brood Warden
+    n = int(SR * 0.6)
+    write_wav("ward_grunt", norm(throat(curve(0.6, (0, 58), (0.4, 82), (1, 50)), 0.6, 1.2, 41) * env(n, 0.03, 0.3, r=0.15) + scatter(0.6, 5, lambda i: knock(1500 + 200 * i, 0.05), 0.3) * 0.4, 0.7))
+    x = np.zeros(int(SR * 0.4))
+    for i, at in enumerate((0.0, 0.06, 0.10, 0.13, 0.15)):
+        put(x, knock(1100 + 260 * i, 0.06), at)
+    write_wav("ward_click", norm(x, 0.6))
+    n = int(SR * 0.9)
+    write_wav("ward_heave", norm(throat(curve(0.9, (0, 44), (1, 96)), 0.9, 1.2, 22)[:n] * np.linspace(0.2, 1, n) + scatter(0.9, 9, lambda i: knock(700, 0.06), 0.8) * 0.4, 0.7))
+    n = int(SR * 0.42)
+    write_wav("ward_swing", norm(band(nz(n), 260, 3000) * hump(n, 0.4, 0.2) + tone(170, 80, 0.42, 0.2, 0.05)[:n] * 0.4, 0.65))
+    write_wav("ward_slam", norm(np.tanh(thud(0.85, 120, 32, 0.16, 1100) * 1.4 + scatter(0.85, 8, lambda i: knock(500 + 80 * i, 0.08), 0.4) * 0.6), 0.92))
+    n = int(SR * 2.4)                                                        # a lullaby, if you were hatched
+    x = np.zeros(n)
+    for i, f in enumerate((131, 156, 147, 117)):
+        m = int(SR * 0.9)
+        y = (sine(f, 0.9)[:m] + sine(f * 1.5, 0.9)[:m] * 0.5 + sine(f * 2.01, 0.9)[:m] * 0.35 + sine(f * 3.02, 0.9)[:m] * 0.12) * (0.85 + 0.15 * sine(6.0, 0.9)[:m])
+        put(x, y * hump(m, 0.42, 0.33), 0.5 * i)
+    write_wav("ward_hum", norm(x, 0.6))
+    n = int(SR * 0.8)
+    write_wav("ward_beat", norm(np.tanh(thud(0.8, 110, 44, 0.16, 500) * 1.2 + (sine(131, 0.8)[:n] + sine(197, 0.8)[:n] * 0.5 + sine(263, 0.8)[:n] * 0.4) * env(n, 0.004, 0.24)), 0.85))
+    write_wav("ward_rattle", norm(scatter(0.6, 24, lambda i: knock(800 + 70 * (i % 7), 0.05), 0.55) + throat(curve(0.6, (0, 60), (1, 110)), 0.6, 1.0, 36) * np.linspace(0.1, 0.8, int(SR * 0.6)), 0.65))
+    x = np.zeros(int(SR * 0.55))
+    put(x, thud(0.5, 210, 60, 0.08, 1700) * 1.2, 0.02)
+    for i in range(5):
+        put(x, knock(1500 - 160 * i, 0.07), 0.012 * i)
+    write_wav("ward_bite", norm(np.tanh(x), 0.85))
+    n = int(SR * 0.7)
+    write_wav("ward_fill", norm(tone(90, 260, 0.7, 0.8, 0.1)[:n] * (0.6 + 0.4 * sine(11.0, 0.7)[:n]) + band(nz(n), 250, 1300) * np.linspace(0.1, 0.8, n) * (0.5 + 0.5 * sine(13.0, 0.7)[:n]), 0.55))
+    n = int(SR * 0.45)
+    write_wav("ward_spit", norm(tone(420, 90, 0.45, 0.09)[:n] * 1.2 + band(nz(n), 500, 2600) * env(n, 0.002, 0.06), 0.7))
+    n = int(SR * 0.6)
+    write_wav("ward_splat", norm(thud(0.6, 200, 70, 0.06, 1500) + band(nz(n), 700, 3500) * env(n, 0.01, 0.12) * 0.6, 0.7))
+    n = int(SR * 0.7)
+    x = thud(0.7, 230, 70, 0.07, 1900) + scatter(0.7, 12, lambda i: knock(1300 + 190 * (i % 5), 0.05), 0.5) * 0.7
+    put(x, throat(curve(0.35, (0, 700), (0.3, 980), (1, 620)), 0.35, 0.4, 60) * env(int(SR * 0.35), 0.01, 0.12, r=0.05) * 0.5, 0.12)
+    write_wav("ward_hatch", norm(np.tanh(x), 0.78))
+    n = int(SR * 1.5)
+    f = curve(1.5, (0, 240), (0.15, 620), (0.7, 560), (1, 230))
+    x = np.tanh((saw(f, 1.5)[:n] + saw(f * 1.06, 1.5)[:n] * 0.8 + saw(f * 0.25, 1.5)[:n] * 0.8) * 1.1)
+    x = band(x, 250, 4200) * (0.6 + 0.4 * square(29.0, 1.5, 0.6)[:n]) + band(nz(n), 1500, 6000) * 0.3
+    write_wav("ward_scream", norm(x * env(n, 0.03, 1.0, r=0.45), 0.72))
+    n = int(SR * 1.0)
+    write_wav("ward_breath", norm(band(nz(n), 300, 2400) * np.linspace(0.1, 1, n) ** 1.5 * env(n, 0.05, 9.0, r=0.05) + throat(curve(1.0, (0, 50), (1, 78)), 1.0, 1.0, 19) * 0.3, 0.55))
+    n = int(SR * 0.9)
+    x = np.zeros(n)
+    for i, at in enumerate((0.0, 0.22, 0.40, 0.62)):
+        put(x, throat(curve(0.2, (0, 95), (0.5, 140), (1, 80)), 0.2, 1.0, 47) * env(int(SR * 0.2), 0.01, 0.08, r=0.04) + tone(300, 120, 0.2, 0.05)[:int(SR * 0.2)] * 0.6, at)
+    write_wav("ward_gag", norm(x, 0.7))
+    write_wav("ward_step", norm(mix(thud(0.32, 100, 40, 0.05, 800), knock(900, 0.08) * 0.4), 0.55))
+
+
 def giant_sfx():
     """The giant beasts (planets/giants/): a voice far too big for a room, the
     ground giving way, stones, a breath drawn, a swallow, shell breaking. Own
@@ -2054,6 +2368,128 @@ def giant_sfx():
         x[s0:s0 + m] += (highpass(nz(m), 900) * 0.7 + sine(np.linspace(r.uniform(500, 1300), 240, m), 0.07)[:m]) * env(m, 0.0005, 0.02) * r.uniform(0.4, 1)
     x += sine(np.linspace(96, 40, n), 0.9)[:n] * env(n, 0.001, 0.2) * 1.2
     write_wav("giant_crack", norm(x, 0.9))
+
+
+def ray_sfx():
+    """The Storm ray (planets/giants/storm_ray.gd). Everything it does is
+    electric: a hum that climbs before a blow, a snap, and thunder that rolls
+    off the hills after it. Its own voice is a long falling two-note call, far
+    up and very big. Own random stream."""
+    r = np.random.default_rng(8821)
+
+    def nz(n):
+        return r.uniform(-1, 1, n)
+
+    def hills(x, d=0.23, k=0.42, times=5):
+        """Thunder comes back off the ridges, lower every time."""
+        m = int(SR * d)
+        out = np.concatenate([x, np.zeros(m * times)])
+        y = x
+        for i in range(times):
+            y = lp_fast(y, 1500 / (i + 1)) * k
+            out[m * (i + 1):m * (i + 1) + len(y)] += y * (1.5 if i < 2 else 1.0)
+        return out
+
+    def put(x, at, y, k=1.0):
+        a = int(SR * at)
+        e = min(len(x), a + len(y))
+        x[a:e] += y[:e - a] * k
+
+    def bend(n, *pts):
+        return np.interp(np.linspace(0, 1, n), [p[0] for p in pts], [p[1] for p in pts])
+
+    def voice(f, d, air=0.2, lp=2200.0):
+        n = int(SR * d)
+        f = np.asarray(f) * (1 + 0.012 * sine(4.4, d)[:n])
+        ph = 2 * np.pi * np.cumsum(f) / SR
+        x = sum(np.sin(ph * m + i) * a for i, (m, a) in enumerate([(1, 1.0), (1.503, 0.42), (2, 0.5), (3.01, 0.26), (0.5, 0.6), (4.98, 0.1)]))
+        return lp_fast(np.tanh(x * 0.8) + band(nz(n), 300, 1800) * air, lp, 2)
+
+    def crackle(d, rate, k=1.0):
+        n = int(SR * d)
+        x = np.zeros(n)
+        for _ in range(int(rate * d)):
+            m = int(SR * r.uniform(0.003, 0.012))
+            put(x, r.uniform(0, d), highpass(nz(m), 2200) * env(m, 0.0003, 0.003), r.uniform(0.2, 1.0) * k)
+        return x
+
+    def buzz(f, d, gate=50.0):
+        n = int(SR * d)
+        f = np.broadcast_to(np.asarray(f, float), (n,))
+        ph = 2 * np.pi * np.cumsum(f) / SR
+        x = np.sign(np.sin(ph)) * 0.5 + np.sin(ph * 2.01) * 0.4 + np.sin(ph * 5.02) * 0.2
+        return lp_fast(x, 4200) * (0.75 + 0.25 * sine(gate, d)[:n])
+
+    def strike(d=1.6, k=1.0):
+        n = int(SR * d)
+        x = highpass(nz(n), 1100) * env(n, 0.0003, 0.030) * 1.8 * k
+        x += band(nz(n), 180, 2600) * env(n, 0.001, 0.11) * 1.2 + sine(np.linspace(110, 28, n), d)[:n] * env(n, 0.001, 0.24) * 1.5
+        put(x, 0.0, crackle(0.4, 90), 0.9)
+        return x
+
+    n = int(SR * 3.4)                                                      # far up, two long notes
+    x = voice(bend(n, (0, 150), (0.10, 196), (0.42, 188), (0.50, 131), (1, 98)), 3.4) * env(n, 0.35, 3.0, r=1.2)
+    write_wav("ray_call", norm(hills(x, 0.29, 0.5, 5), 0.8))
+    n = int(SR * 0.9)                                                      # a sail's worth of wing coming down
+    x = lp_fast(nz(n), 420) * np.sin(np.pi * np.linspace(0, 1, n)) ** 2.4 * 1.8 + band(nz(n), 500, 1500) * np.sin(np.pi * np.linspace(0, 1, n)) ** 5 * 0.35
+    write_wav("ray_wing", norm(x, 0.75))
+    n = int(SR * 1.15)                                                     # the hum climbs
+    x = buzz(bend(n, (0, 62), (1, 236)), 1.15) * np.linspace(0.15, 1, n) ** 1.6 * 0.6 + sine(bend(n, (0, 420), (1, 1900)), 1.15)[:n] * np.linspace(0, 1, n) ** 3 * 0.25
+    x += crackle(1.15, 60) * np.linspace(0.1, 1, n)
+    write_wav("ray_charge", norm(x * env(n, 0.03, 9.0, r=0.03), 0.75))
+    write_wav("ray_strike", norm(hills(strike(), 0.21, 0.40, 5), 0.97))
+    n = int(SR * 1.0)                                                      # it draws the wings up: a long breath in
+    x = band(nz(n), 240, 1500) * np.linspace(0, 1, n) ** 1.8 * 0.8 + voice(bend(n, (0, 70), (1, 128)), 1.0, 0.1, 900) * np.linspace(0, 1, n) * 0.5
+    write_wav("ray_breath", norm(x * env(n, 0.05, 9.0, r=0.05), 0.75))
+    n = int(SR * 0.26)                                                     # now: two bright notes, the same before every blow
+    x = np.zeros(n)
+    for at, f in ((0.0, 1318), (0.075, 1976)):
+        m = int(SR * 0.17)
+        put(x, at, (sine(f, 0.17)[:m] + sine(f * 2.76, 0.17)[:m] * 0.35) * env(m, 0.001, 0.05))
+    write_wav("ray_tell", norm(x + crackle(0.26, 60)[:n] * 0.3, 0.7))
+    n = int(SR * 1.7)                                                      # the wings meet: thunder with no lightning
+    x = sine(np.linspace(88, 22, n), 1.7)[:n] * env(n, 0.002, 0.42) * 2.2 + lp_fast(nz(n), 700) * env(n, 0.002, 0.24) * 2.0 + band(nz(n), 600, 3000) * env(n, 0.001, 0.05)
+    write_wav("ray_clap", norm(hills(np.tanh(x), 0.26, 0.46, 5), 0.98))
+    n = int(SR * 0.8)                                                      # the tail
+    x = band(nz(n), 420, 3600) * np.interp(np.linspace(0, 1, n), [0, 0.45, 0.62, 1], [0, 0.6, 1, 0]) ** 2
+    put(x, 0.44, highpass(nz(int(SR * 0.06)), 1500) * env(int(SR * 0.06), 0.0003, 0.011), 2.2)
+    put(x, 0.44, crackle(0.3, 80), 0.6)
+    write_wav("ray_lash", norm(x, 0.85))
+    n = int(SR * 1.9)                                                      # it goes over with its lightning down
+    k = np.interp(np.linspace(0, 1, n), [0, 0.3, 0.5, 1], [0.1, 1, 0.8, 0])
+    x = (lp_fast(nz(n), 900) * 1.4 + buzz(bend(n, (0, 150), (0.35, 128), (1, 74)), 1.9) * 0.5 + crackle(1.9, 110) * 0.9) * k
+    write_wav("ray_pass", norm(x, 0.9))
+    n = int(SR * 2.2)                                                      # close to: the call, torn
+    x = voice(bend(n, (0, 170), (0.12, 330), (0.5, 270), (1, 120)), 2.2, 0.5, 3600)
+    x = np.tanh(x * 1.6) * (0.7 + 0.3 * np.sign(sine(31.0, 2.2)[:n])) * env(n, 0.04, 1.7, r=0.5)
+    write_wav("ray_scream", norm(hills(x, 0.19, 0.34, 4), 0.95))
+    n = int(SR * 0.6)                                                      # a ball of it let go
+    x = buzz(bend(n, (0, 330), (0.3, 190), (1, 150)), 0.6, 31.0) * env(n, 0.01, 0.22) + crackle(0.6, 50) * 0.5
+    write_wav("ray_orb", norm(x, 0.65))
+    n = int(SR * 2.5)                                                      # everything it has, gathering
+    x = buzz(bend(n, (0, 46), (0.8, 210), (1, 330)), 2.5) * np.linspace(0.1, 1, n) ** 2 * 0.6 + voice(bend(n, (0, 60), (1, 150)), 2.5, 0.1, 1200) * np.linspace(0.2, 1, n) * 0.5
+    x += crackle(2.5, 100) * np.linspace(0.05, 1, n) ** 2 * 1.3 + sine(bend(n, (0, 300), (1, 2600)), 2.5)[:n] * np.linspace(0, 1, n) ** 4 * 0.25
+    write_wav("ray_nova", norm(x * env(n, 0.05, 20.0, r=0.02), 0.85))
+    n = int(SR * 1.8)                                                      # spent: the hum sags
+    x = buzz(bend(n, (0, 150), (1, 41)), 1.8, 9.0) * 0.4 * env(n, 0.02, 1.0) + voice(bend(n, (0, 118), (0.3, 96), (1, 62)), 1.8, 0.5, 900) * env(n, 0.1, 1.0)
+    write_wav("ray_tired", norm(x, 0.75))
+    n = int(SR * 2.6)                                                      # it drinks
+    x = buzz(np.full(n, 98.0), 2.6, 7.0) * 0.4 + crackle(2.6, 120) + voice(bend(n, (0, 82), (0.5, 90), (1, 76)), 2.6, 0.2, 700) * 0.7 * (0.6 + 0.4 * sine(3.1, 2.6)[:n])
+    write_wav("ray_feed", norm(x * env(n, 0.15, 6.0, r=0.4), 0.7))
+    n = int(SR * 1.2)
+    x = voice(bend(n, (0, 420), (0.15, 300), (0.55, 230), (1, 100)), 1.2, 0.5, 3800) * env(n, 0.006, 0.6, r=0.3)
+    write_wav("ray_hurt", norm(np.tanh(x * 1.5), 0.92))
+    n = int(SR * 0.9)                                                      # a vein goes: a string snapping, and its light with it
+    x = sum(sine(np.linspace(f, f * 0.42, n), 0.9)[:n] * a for f, a in ((880, 0.7), (1330, 0.4), (2210, 0.25))) * env(n, 0.0005, 0.16)
+    put(x, 0.0, strike(0.5, 0.7), 0.6)
+    put(x, 0.05, crackle(0.8, 70), 0.7)
+    write_wav("ray_cut", norm(x, 0.9))
+    n = int(SR * 2.0)                                                      # it comes down on the mountain
+    x = sine(np.linspace(62, 19, n), 2.0)[:n] * env(n, 0.002, 0.50) * 2.4 + band(nz(n), 70, 700) * env(n, 0.002, 0.30) * 1.8
+    for _ in range(26):                                                    # and the stones after it
+        m = int(SR * 0.09)
+        put(x, r.uniform(0.1, 1.6), band(nz(m), 300, r.uniform(900, 2600)) * env(m, 0.0006, 0.02), r.uniform(0.2, 0.8))
+    write_wav("ray_crash", norm(hills(np.tanh(x), 0.24, 0.3, 3), 0.98))
 
 
 def krak_sfx():
@@ -2594,10 +3030,20 @@ if __name__ == "__main__":
     if "--bosses2" in sys.argv:
         boss2_sfx()
         raise SystemExit
+    if "--bosses3" in sys.argv:
+        boss3_sfx()
+        raise SystemExit
+    if "--holt" in sys.argv:
+        holt_sfx()
+        raise SystemExit
     if "--giants" in sys.argv:
         giant_sfx()
         hill_sfx()
         krak_sfx()
+        ray_sfx()
+        raise SystemExit
+    if "--ray" in sys.argv:
+        ray_sfx()
         raise SystemExit
     if "--animals" in sys.argv:
         animal_sfx()
@@ -2638,9 +3084,12 @@ if __name__ == "__main__":
     tin_sfx()
     boss_sfx()
     boss2_sfx()
+    boss3_sfx()
+    holt_sfx()
     giant_sfx()
     hill_sfx()
     krak_sfx()
+    ray_sfx()
     ult_sfx()
     entrance_sfx()
     wash_sfx()

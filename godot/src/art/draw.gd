@@ -85,15 +85,16 @@ func draw_world(node):
 		occ_r = g.planet_view.radius
 		occ_sy = g.tilt_sy()
 	# the rocks on screen, also handed to the voxel layer (vis_rocks) so it
-	# does not test all of them again; the bounds test is inlined (this loop
-	# sees every rock of the belt, a thousand or more, every frame)
+	# does not test all of them again. Close in they come from the belt's grid;
+	# zoomed out this loop sees every rock, so the bounds test is inlined
 	vis_rocks.clear()
 	vis_frame = Engine.get_process_frames()
 	var vx0 := view.position.x
 	var vy0 := view.position.y
 	var vx1 := view.end.x
 	var vy1 := view.end.y
-	for r in w.rocks:
+	var some = g.rocks.in_view(wi, view)
+	for r in (some if some != null else w.rocks):
 		var rp: Vector2 = r.p
 		var gr: float = float(r.size) * 1.3
 		if rp.x < vx0 - gr or rp.y < vy0 - gr or rp.x >= vx1 + gr or rp.y >= vy1 + gr or behind(rp):
@@ -709,7 +710,7 @@ func draw_labels(w: Dictionary, wi: int):
 	var magnetic: bool = g.db.planets[wi].env.has("magnetic") and not st.get("shielded", false)
 	var blind: bool = g.settings.get("colorblind", false)
 	if g.zoom >= 0.45:
-		for r in w.rocks:
+		for r in vis_rocks:            # those on screen (draw_world)
 			if r.has("layers") and visible(r.p, 200):
 				label(r.p + Vector2(0, -float(r.size) - 14), str(r.get("name", "Formation")).to_upper() + "  " + str(1 + r.layers.size()) + " layers", Color("#ffd27a"))
 			if (labels > 0 or blind) and visible(r.p, 40) and g.S.player.distance_to(r.p) < float(st.get("scan", 300)):

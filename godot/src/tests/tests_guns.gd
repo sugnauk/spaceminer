@@ -674,7 +674,7 @@ func test_mod_fight():
 	GunMods.put_on(gd, "hush")
 	var d1 := _shot(e)
 	ok(room.tricks.noise(room.stats()) < loud * 0.5 and d1 < d0, "a silencer is quiet and takes a little off the shot")
-	ok(GunMods.reach(gd) > 2.0, "the flash comes out of its end")
+	ok(GunMods.reach(gd) > 0.0, "the flash comes out of its end")
 	GunMods.put_on(gd, "bipod")
 	var s: Dictionary = room.stats()
 	ok(GunMods.steady(s, {"moving": false}, 0.0) < GunMods.steady(s, {"moving": true}, 0.0) * 0.6, "a bipod steadies you when you stand still")

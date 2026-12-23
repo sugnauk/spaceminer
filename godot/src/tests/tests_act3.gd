@@ -4,18 +4,20 @@ extends RefCounted
 ## the way to the heart on foot (stations/heart_raid.gd) and both endings.
 
 const Heart := preload("res://src/stations/heart_raid.gd")
-const K := "sixth_ship"
 const T := 24.0
 
 var t
 var g
+var K := "sixth_ship"            # tests_light.gd is the same chapter against the Concord
+var foe := "vharr"
+var room_ := Heart
 
 func _init(tests):
 	t = tests
 	g = tests.g
 
 func suites() -> Array:
-	return [test_opens, test_lanes, test_eve, test_battle, test_heart, test_home, test_lure, test_setbacks, test_lines]
+	return [test_opens, test_lanes, test_eve, test_battle, test_heart, test_home, test_lure, test_back_in, test_setbacks, test_lines]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -46,7 +48,7 @@ func _setup(n := 0, with := ["concord", "rust"], flags := []):
 		g.story.rec(k).closed = true
 	for f in flags:
 		g.story.st().flags[f] = true
-	g.war.declare("vharr")
+	g.war.declare(foe)
 	g.story.rec(K).step = n
 	g.story.sync()
 
@@ -71,7 +73,7 @@ func _clear(o: Dictionary):
 func _begin() -> Dictionary:
 	var e: Dictionary = g.wfinale.begin(K)
 	if not e.is_empty():
-		_go(int(e.wi), g.battle.field_pos(int(e.wi)) + g.battle.OUT * g.battle.sgn(e, str(e.ally)) * 900.0)
+		_go(int(e.wi), g.battle.FIELD + g.battle.OUT * g.battle.sgn(e, str(e.ally)) * 900.0)
 		_battle(e, 3.2)            # their mothership has jumped in
 	return e
 
@@ -81,13 +83,13 @@ func _battle(e: Dictionary, secs: float):
 		g.gevents.step(0.2)
 
 func _open(e: Dictionary):
-	for s in g.msiege.parts(e, "vharr").duplicate():
+	for s in g.msiege.parts(e, str(e.foe)).duplicate():
 		if str(s.goal) == "mshd":
 			g.combat.destroy(int(e.wi), s)
 	g.gevents.step(0.1)
 
 func _room(e: Dictionary):
-	var r = Heart.new()
+	var r = room_.new()
 	r.free_later = false
 	g.add_child(r)
 	r.setup(g, {"mission": g.wfinale.mission(e)})
@@ -163,7 +165,7 @@ func test_lanes():
 		came.append(bool(o.lanes[i].came))
 		ok(g.muster.raiders(o) > 0, "they answer lane %d" % (i + 1))
 	ok(came == [true, false, true], "the Concord and the Oruun come, the Clans don't trust you yet (%s)" % str(came))
-	ok(g.jobs.help_ships(o).size() == g.muster.force("concord") + g.muster.force("oruun"), "in their own ships")
+	ok(g.jobs.help_ships(o).size() == g.muster.force(o, "concord") + g.muster.force(o, "oruun"), "in their own ships")
 	ok(g.muster.webs(o).is_empty() and bool(o.last), "no lightning is left, and the last force is out")
 	ok(not g.brief.objectives(o).is_empty() and not g.jobs.target(o).is_empty(), "with steps and a marker")
 	_clear(o)
@@ -205,7 +207,7 @@ func test_battle():
 	ok(g.wfinale.shields(e) == 2, "and one projector is down already")
 	ok(g.gevents.name_of(e).contains("last battle") and not g.gevents.entries(_app()).is_empty(), "it is on the board: %s" % g.gevents.name_of(e))
 	_battle(e, 11.0)
-	ok(g.battle.ships(e, "concord").any(func(s): return str(s.fac) == "rust") and g.battle.ships(e, "concord").any(func(s): return str(s.get("model", "")) == g.wfinale.SKIFF), "Clan ships and Oruun skiffs are in your line")
+	ok(g.battle.ships(e, "concord").any(func(s): return str(s.fac) == "rust") and g.battle.ships(e, "concord").any(func(s): return str(s.get("model", "")) == "vx_oruun_skiff"), "Clan ships and Oruun skiffs are in your line")
 	g.S.player = g.wfinale.mouth(e)
 	ok(g.wfinale.prompt().is_empty(), "its mouth is shut while a projector stands")
 	g.battle.set_strength(e, "vharr", 1.0)
@@ -325,6 +327,19 @@ func test_lure():
 	ok(g.jobs.grudge({"foe": "vharr", "kind": "jumpers"}) == -1, "they send fewer ships from now on")
 	_battle(e, 40.0)
 	ok(g.mothers.lost("ship:vharr") and e.get("done", false), "the Broodcrown goes with her")
+
+## Go down after both locks and come back: what was opened is still open.
+func test_back_in():
+	_setup(2, ["concord", "rust"])
+	_back_in()
+
+func _back_in():
+	var e := _begin()
+	_open(e)
+	e.inside = {"cuts": 2, "beaten": false}
+	var r = _room(e)
+	ok(r.cuts() == 2 and _near(_walk(r, r.player.p), r.goals[2].p, 90.0), "come back in and the way to the end is still open")
+	r.queue_free()
 
 func test_setbacks():
 	_setup(2, ["concord"])

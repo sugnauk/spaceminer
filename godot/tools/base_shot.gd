@@ -17,7 +17,8 @@ extends SceneTree
 ## the ship you fly in its gallery bay), seat (at its helm), launch (lifting
 ## out through the roof iris), cargo (the cargo bay with crates stored),
 ## cargo_move (drones carrying crates in from your ship), cargo_panel (the
-## cargo control console open), reach (north of the drafting table, with its
+## cargo control console open), decor / decor_on (station specials standing in
+## the quarters; _on with the Decorate mode open), reach (north of the drafting table, with its
 ## prompt and the room's pins), menu (the base menu), editor (the ship editor
 ## open), suitbench (the armour bench open); zoom: the on-foot zoom
 ## level ("-" = a default for the view); theme: a base theme key to try
@@ -54,6 +55,25 @@ func hull_i(g, key: String) -> int:
 		if str(g.db.hull(i).key) == key:
 			return i
 	return -1
+
+## Station specials on every other free tile of a room.
+func furnish(g, id: int):
+	var ui = node.decor_ui
+	var keys: Array = g.decor.keys_in("keepsake")
+	for k in keys:
+		g.decor.grant(k)
+	ui.hroom = id
+	var r: Rect2i = node.room_by_id[id].rect
+	var n := 0
+	for y in range(0, r.size.y):
+		for x in range(y % 2, r.size.x, 2):
+			if n < keys.size() and g.decor.place(keys[n], ui.space(), x, y, 0, ui.ok_tile) >= 0:
+				n += 1
+	print("placed ", n, " of ", keys.size(), " in ", r)
+	if what == "decor_on":
+		g.decor.grant("fern")
+		ui.enter()
+		ui.pick("fern")
 
 func _process(_dt: float) -> bool:
 	frame += 1
@@ -134,6 +154,10 @@ func _process(_dt: float) -> bool:
 			"armoury", "armoury_full":
 				var ar: Dictionary = node.first_room("armoury")
 				node.player.p = node.at(ar, 11.0, 4.6)
+			"decor", "decor_on":
+				var dr: Dictionary = node.first_room("quarters")
+				node.player.p = node.at(dr, 5.0, 4.0)
+				furnish(g, int(dr.id))
 			"quarters", "sleep":
 				var qr: Dictionary = node.first_room("quarters")
 				node.player.p = node.at(qr, 5.0, 4.0)
@@ -190,7 +214,7 @@ func _process(_dt: float) -> bool:
 	if frame == 62 and what == "glide":
 		node = g.exchange.node
 	if frame >= 60 and node != null and is_instance_valid(node):
-		var zl: float = zoom if zoom > 0.0 else {"hub": 1.0, "wide": 0.55, "term": 0.8, "quarters": 0.9, "armoury": 0.75, "workshop": 0.55, "paint": 1.0, "south": 0.42, "obs": 1.0, "lounge": 0.9, "garden": 0.9, "crew": 0.9, "armoury_full": 0.5, "sleep": 0.9, "deck": 0.8, "outside": 0.8, "seat": 0.8, "launch": 0.4, "cargo": 0.55, "cargo_move": 0.45, "cargo_panel": 0.6}.get(what, 0.6)
+		var zl: float = zoom if zoom > 0.0 else {"hub": 1.0, "wide": 0.55, "term": 0.8, "quarters": 0.9, "decor": 0.8, "decor_on": 0.8, "armoury": 0.75, "workshop": 0.55, "paint": 1.0, "south": 0.42, "obs": 1.0, "lounge": 0.9, "garden": 0.9, "crew": 0.9, "armoury_full": 0.5, "sleep": 0.9, "deck": 0.8, "outside": 0.8, "seat": 0.8, "launch": 0.4, "cargo": 0.55, "cargo_move": 0.45, "cargo_panel": 0.6}.get(what, 0.6)
 		if what == "launch" and frame == 61:
 			node.start_launch()
 		if what == "launch" and node.launch > 0.3:
@@ -219,7 +243,7 @@ func _process(_dt: float) -> bool:
 			node.cam = node.at(node.first_room("paint"), 5.0, 3.6)
 		if what == "armoury_full":
 			node.cam = node.at(node.first_room("armoury"), 0.0, 3.6)
-		if what in ["quarters", "sleep"]:
+		if what in ["quarters", "sleep", "decor", "decor_on"]:
 			node.cam = node.at(node.first_room("quarters"), 5.0, 3.6)
 		if what.begins_with("cargo"):
 			node.cam = node.at(node.first_room("cargo"), {"cargo": 13.0, "cargo_move": 21.0, "cargo_panel": 16.0}[what], 8.5)

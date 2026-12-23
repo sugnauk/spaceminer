@@ -77,6 +77,22 @@ func rebuild():
 			go.custom_minimum_size.x = 44.0
 			row([b, go])
 
+	if room.decor_ui != null and room.decor_ui.decor() != null:
+		box.add_child(Kiosk.caps(g, "DECOR", accent().lightened(0.35)))
+		var d = room.decor_ui.decor()
+		var n: int = d.inventory().size()
+		var line := "%d piece%s to place" % [n, "" if n == 1 else "s"] if n > 0 else "Move or take back what you have placed"
+		var b2: Button = Kiosk.list_row(g, "Decorate", "%s  ·  station specials %d of %d" % [line, d.specials(), d.keys_in("keepsake").size()], g.ui.C_DIM, accent(), false, decorate)
+		b2.icon = Style.icon("home", accent(), 2)
+		b2.add_theme_constant_override("h_separation", 10)
+		b2.set_meta("service", "decorate")
+		box.add_child(b2)
+
+func decorate():
+	close()
+	room.modal = null
+	room.decor_ui.enter()
+
 ## Open a service from here.
 func use(kind: String):
 	if IN_PERSON.has(kind):

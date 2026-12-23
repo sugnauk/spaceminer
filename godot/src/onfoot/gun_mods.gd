@@ -155,7 +155,7 @@ static func reach(gd: Dictionary) -> float:
 	for m in on(gd):
 		if MODS[m].slot == "muzzle":
 			var gun: Dictionary = data().guns[str(gd.key)]
-			return (float(gun.mounts.muzzle[0]) + float(data().mods[m].long) - float(gun.size[0])) * PX
+			return (float(gun.mounts.muzzle[0]) + float(data().mods[m]["small_long" if gun.small else "long"]) - float(gun.size[0])) * PX
 	return 0.0
 
 ## A better gun somebody left behind may have something on it (derelict.gd).
@@ -258,7 +258,7 @@ static func cells(gun: Dictionary, mod: String) -> Dictionary:
 	var slot := str(d.mods[mod].slot)
 	var at: Array = gun.mounts[slot]
 	var o := Vector3i(int(at[0]), int(d.mid), int(at[1]) - (1 if slot == "under" else 0))
-	var c: Array = d.mods[mod].cells
+	var c: Array = d.mods[mod]["small" if gun.small else "cells"]     # short guns take a smaller make of it
 	var out := {}
 	for i in range(0, c.size(), 4):
 		var m := int(c[i + 3])
@@ -406,7 +406,7 @@ static func alone(what: String):
 	if not MODS.has(mod):
 		return null
 	var gun: Dictionary = data().guns.get(what.get_slice("@", 1) if what.contains("@") else "rifle", data().guns.rifle)
-	var c := cells({"livery": gun.livery, "mounts": {MODS[mod].slot: [0, 0]}}, mod)
+	var c := cells({"livery": gun.livery, "small": gun.small, "mounts": {MODS[mod].slot: [0, 0]}}, mod)
 	var lo := Vector3i(99, 99, 99)
 	var hi := -lo
 	for q: Vector3i in c:

@@ -3,7 +3,7 @@ extends "res://src/stations/char_panels.gd".Base
 ## the Decor & Plants shop: every plant, piece of furniture, display and
 ## wall piece with its price and how many you own, and a Buy button. What
 ## you buy goes into your decor inventory (S.decor); place it from the
-## Decorate button aboard your ship in the hangar.
+## Decorate button aboard your ship or in your home base.
 
 const Decor := preload("res://src/stations/decor.gd")
 
@@ -12,7 +12,7 @@ func accent() -> Color:
 
 func rebuild():
 	clear()
-	heading("GREEN THUMB", "Plants, furniture and decor. Place them from Decorate aboard your ship.")
+	heading("GREEN THUMB", "Plants, furniture and decor. Place them with Decorate in your ship or home base.")
 	var d = g.get("decor")
 	if d == null:
 		box.add_child(g.ui.btn("Close", close))
@@ -38,6 +38,6 @@ func rebuild():
 
 func buy(key: String):
 	if g.decor.buy(key):
-		g.notify(str(Decor.info(key).name) + " purchased: place it from Decorate aboard your ship", Color("#8fe07a"))
+		g.notify(str(Decor.info(key).name) + " purchased: place it with Decorate in your ship or home base", Color("#8fe07a"))
 		g.audio.play("tick", Vector2.ZERO)
 	rebuild()

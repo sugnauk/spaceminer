@@ -9,6 +9,8 @@ extends Node
 ##                                     hangar, with the time to enter each
 ## Run headless for script (CPU) timings without GPU noise:
 ##   godot --headless -- --profile /tmp/p.json --perf-scenes
+## Which functions the time goes to, per section (native build, debugger on):
+##   yes c | godot -d --headless --path godot -- --fresh --profile /tmp/p.json --perf-scenes --perf-funcs
 ## The report lists startup phases, frame-time percentiles and every frame
 ## slower than SPIKE_MS with the events that happened just before it.
 
@@ -177,6 +179,12 @@ func _wait(secs: float):
 	await get_tree().create_timer(secs, true, false, true).timeout
 
 func _step(name_: String):
+	if "--perf-funcs" in OS.get_cmdline_user_args() and EngineDebugger.has_profiler("scripts"):
+		# the debugger prints every function's calls and time when it stops
+		if EngineDebugger.is_profiling("scripts"):
+			EngineDebugger.profiler_enable("scripts", false)
+		print("FUNCS ", name_)
+		EngineDebugger.profiler_enable("scripts", true, [400])
 	section = name_
 	note("step:" + name_)
 

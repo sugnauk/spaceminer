@@ -32,7 +32,9 @@ static func commit():
 ## pivot stands above the foot of that box, the box's height], or [] when the
 ## table is full, or none of it is above the ground (given from the
 ## pivot). upto: nothing of the model past this x, from its middle, is drawn.
-static func keep(size: Vector3, way: Basis, pivot: Vector3, ground := -INF, upto := INF) -> Array:
+## bent: [its row, low corner, high corner] of one that art/bent.gd bends: the
+## box it fits in then, from the model's middle and foot.
+static func keep(size: Vector3, way: Basis, pivot: Vector3, ground := -INF, upto := INF, bent := []) -> Array:
 	table()
 	var now := Engine.get_process_frames()
 	if now != frame:
@@ -40,8 +42,11 @@ static func keep(size: Vector3, way: Basis, pivot: Vector3, ground := -INF, upto
 		n = 0
 	if n >= ROWS:
 		return []
-	var mid := way * (Vector3(0, 0, size.z * 0.5) - pivot)      # the model's middle, from the pivot
-	var half := way.x.abs() * size.x * 0.5 + way.y.abs() * size.y * 0.5 + way.z.abs() * size.z * 0.5 + Vector3.ONE
+	var lo := Vector3(-size.x * 0.5, -size.y * 0.5, 0.0) if bent.is_empty() else bent[1] as Vector3
+	var hi := Vector3(size.x * 0.5, size.y * 0.5, size.z) if bent.is_empty() else bent[2] as Vector3
+	var big := hi - lo
+	var mid := way * ((lo + hi) * 0.5 - pivot)                  # the model's middle, from the pivot
+	var half := way.x.abs() * big.x * 0.5 + way.y.abs() * big.y * 0.5 + way.z.abs() * big.z * 0.5 + Vector3.ONE
 	var foot := ceilf(half.z - mid.z)                          # pivot this far above the box's foot
 	var tall := ceilf(foot + mid.z + half.z)
 	# box voxel -> model voxel: turn back, then to the model's own corner. The
@@ -54,7 +59,7 @@ static func keep(size: Vector3, way: Basis, pivot: Vector3, ground := -INF, upto
 		return []
 	var e := n * WIDE * 4
 	data[e] = tall
-	data[e + 1] = size.z
+	data[e + 1] = size.z + (0.0 if bent.is_empty() else 1000.0 * (int(bent[0]) + 1))
 	data[e + 2] = cut
 	data[e + 3] = clampf(size.x * 0.5 + upto, 0.0, size.x)
 	for i in range(3):

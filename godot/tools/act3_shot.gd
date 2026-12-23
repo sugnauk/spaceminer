@@ -5,7 +5,10 @@ extends SceneTree
 ## views: lanes[:n] (n spires already broken), eve:<floor>:<x>:<y>, ask:<stop>,
 ## plan, battle, door, room:<x>:<y>[:cuts=n][:boss=stage][:out=0|1][:t=s]
 ## [:zoom=0.5] (x, y in deck tiles), choice, home[:s], lure[:s] (s seconds into
-## that ending), quarter[:home|lure].
+## that ending), quarter[:<flag>].
+## CHAIN=patient_light shows the war against the Concord: the endings are then
+## carry[:s] and beacon[:s], the room is the vault, boss=1..3 her three phases
+## [:mv=<move>[+<move>]][:mt=s into the last], and room:...:read=<page> the file.
 ## God mode is on.
 var game: Node
 var frame := 0
@@ -14,11 +17,17 @@ var views: Array = []
 var at := -1
 var wait := 0
 var layer: CanvasLayer = null
-const K := "sixth_ship"
+var K := "sixth_ship"
+var foe := "vharr"
+var ally := "concord"
 
 func _initialize():
 	var a := OS.get_cmdline_user_args()
 	out = a[0]
+	if OS.get_environment("CHAIN") == "patient_light":
+		K = "patient_light"
+		foe = "concord"
+		ally = "vharr"
 	views = Array(a.slice(1))
 	DirAccess.make_dir_recursive_absolute(out)
 	var small := OS.get_environment("SHOT_W")
@@ -46,8 +55,10 @@ func _fresh(g):
 	g.S.hull = 3
 	g.rebuild_all()
 	g.ship.compute()
-	for f in ["concord", "rust"]:
+	for f in ["concord", "rust"] if foe == "vharr" else ["vharr", "rust"]:
 		g.factions.change(f, 45.0, "shot")
+	if foe == "concord":
+		g.orgs.change("lantern", 200.0, "shot")
 	g.settings[g.devmode.KEY] = true
 	g.settings[g.devmode.GOD] = true
 	for k in ["dead_air", "the_hunt"]:
@@ -76,8 +87,8 @@ func _start(g, v: PackedStringArray) -> int:
 			return 25
 		"eve":
 			w.dev_start(K, "eve")
-			var m: Dictionary = g.mothers.by_id("ship:concord")
-			var o: Dictionary = g.mothers.dock_opts("ship:concord")
+			var m: Dictionary = g.mothers.by_id("ship:" + ally)
+			var o: Dictionary = g.mothers.dock_opts("ship:" + ally)
 			o["wi"] = int(m.wi)
 			g.exchange._swap(g.exchange.MOTHER, o)
 			var room = g.exchange.node
@@ -95,12 +106,12 @@ func _start(g, v: PackedStringArray) -> int:
 				g.story.rec(K).ask = 1
 			g.choice.open(g.story.pending(K))
 			return 40
-		"battle", "door", "home", "lure":
+		"battle", "door", "home", "lure", "carry", "beacon":
 			w.dev_start(K, v[0])
 			var e: Dictionary = g.battle.cur
 			if v[0] == "battle":
-				g.S.player = g.msiege.place(e, "vharr") + Vector2(300, 650)
-			if v[0] in ["home", "lure"]:
+				g.S.player = g.msiege.place(e, foe) + Vector2(300, 650)
+			if v[0] in ["home", "lure", "carry", "beacon"]:
 				for i in range(int(_num(v, 1, 0.0) * 10.0)):
 					g.gevents.step(0.1)
 					g.combat.step_world(int(e.wi), 0.1, true)
@@ -110,7 +121,7 @@ func _start(g, v: PackedStringArray) -> int:
 		"room", "choice":
 			# on its own, with space standing still behind it
 			w.dev_start(K, "door")
-			var sc = load("res://src/stations/heart_raid.gd").new()
+			var sc = load("res://src/stations/%s.gd" % ("heart_raid" if foe == "vharr" else "vault_raid")).new()
 			layer = CanvasLayer.new()
 			layer.layer = 40
 			root.add_child(layer)
@@ -118,11 +129,14 @@ func _start(g, v: PackedStringArray) -> int:
 			sc.setup(g, {"mission": w.mission(g.battle.cur)})
 			g.visible = false
 			g.set_process(false)
-			_room(sc, v)
+			if foe == "vharr":
+				_room(sc, v)
+			else:
+				_vault(sc, v)
 			layer.set_meta("room", sc)
 			return 14
 		"quarter":
-			g.story.st().flags["song_" + (v[1] if v.size() > 1 else "home")] = true
+			g.story.st().flags[v[1] if v.size() > 1 else "song_home"] = true
 			var wi: int = g.db.capital_planet(g.story._si("crossroads"))
 			g.S.current = wi
 			g.exchange._swap(g.exchange.QUARTER, {"wi": wi})
@@ -165,10 +179,60 @@ func _room(sc, v: PackedStringArray):
 	if o.has("zoom"):
 		sc.set_meta("zoom", float(o.zoom))
 
+## The vault: where you stand, what is open, and what the Admiral is doing.
+func _vault(sc, v: PackedStringArray):
+	var o := {}
+	for x in v.slice(1):
+		if "=" in x:
+			o[x.get_slice("=", 0)] = x.get_slice("=", 1)
+	var deep: bool = o.has("boss") or o.has("read") or o.has("out") or v[0] == "choice"
+	for i in range(int(o.get("cuts", "2" if deep else "0"))):
+		sc._finish(sc.goals[i])
+	var here: Vector2 = sc.at_deck(Vector2(float(v[1]), float(v[2]))) if v.size() > 2 and not "=" in v[1] else sc.at_deck(Vector2(19.0, 30.0))
+	sc.player.p = here
+	if deep:
+		for e in sc.enemies:
+			e.dead = not sc.duel.owns(e)
+		sc._boss()
+		sc.duel.begin("fight")
+	var d = sc.duel
+	if o.has("boss"):
+		d.phase = int(o.boss) - 1
+		d.b.turned(d.phase)
+		if o.has("mv"):
+			d.rest = 99.0
+			d.at = d.box.get_center() + Vector2(0, -50)
+			var ms := str(o.mv).split("+")               # one after another; mt is for the last
+			for m in ms:
+				d._begin(m)
+				for i in range(int((float(o.get("mt", "0.5")) if m == ms[-1] else float(d.b.MOVES[m].t) - 0.05) * 60.0)):
+					sc.player.p = here
+					sc.player.hp = 150.0
+					sc._process(1.0 / 60.0)
+	elif deep:
+		sc._beaten()
+		for i in range(int(o.get("read", "3")) + 1):
+			sc.read_t = 0.0
+			if sc.read_i < 3 or not o.has("read"):
+				sc._read(0.01)
+		if not o.has("read"):
+			sc._read(9.0)
+			sc.wait = 0.05
+		if o.has("out"):
+			sc.g.wfinale.ask(K, sc)
+			sc.g.story.choose(K, int(o.out))
+	for i in range(int(float(o.get("t", "0.0" if o.has("mv") else "0.4")) * 30.0)):
+		sc._process(1.0 / 30.0)
+	sc.player.p = here
+	sc.cam = here
+	if o.has("zoom"):
+		sc.set_meta("zoom", float(o.zoom))
+
 func _process(_dt: float) -> bool:
 	frame += 1
 	var g = game
 	if frame < 40:
+		RenderingServer.render_loop_enabled = false
 		if frame == 30:
 			if g.ui.get("front") != null and g.ui.front != null:
 				g.ui.front.visible = false
@@ -182,6 +246,7 @@ func _process(_dt: float) -> bool:
 	if g.rewards.card != null:
 		g.rewards.card.hide()
 	wait -= 1
+	RenderingServer.render_loop_enabled = wait < 4      # only what is kept is drawn
 	if wait > 0:
 		return false
 	if at >= 0:

@@ -535,6 +535,109 @@ BOOKS = {
         ("vn_char", "#1a1514", 0, 0),
         ("vn_ember", "#ff7a2a", 0.8, 0),
     ],
+    # the last four bosses to learn (boss_malo.py, boss_vesna.py,
+    # boss_thorn.py, boss_warden.py)
+    "bosses3": [
+        ("rm_rust", "#a34f27", 0, 0.04),       # Malo: the clans' coat
+        ("rm_rust2", "#5d2c1a", 0, 0),
+        ("rm_white", "#c9ced4", 0.02, 0.05),   # ... and the Concord's
+        ("rm_blue", "#2f63b4", 0.04, 0.05),
+        ("rm_plate", "#b08440", 0, 0.24),      # bull plate under both
+        ("rm_plate2", "#64472a", 0, 0.16),
+        ("rm_horn", "#e2d8c0", 0.03, 0),
+        ("rm_eye", "#ffb02e", 1.0, 0),
+        ("rm_saw", "#a9b3bb", 0.03, 0.40),
+        ("vk_navy", "#33427c", 0, 0.08),       # Vesna Kroll
+        ("vk_navy2", "#1a2145", 0, 0.05),
+        ("vk_gold", "#dba83c", 0.04, 0.35),
+        ("vk_visor", "#6ff0ff", 1.0, 0),
+        ("vk_steel", "#7b879f", 0, 0.18),
+        ("vk_wing", "#ffcf5c", 0.55, 0),
+        ("vk_hot", "#fff0b0", 1.0, 0),
+        ("vk_conc", "#83878d", 0, 0),
+        ("tt_hide", "#96283a", 0, 0.05),       # Thornmother
+        ("tt_hide2", "#551826", 0, 0),
+        ("tt_bone", "#e8dfcb", 0.03, 0),
+        ("tt_thorn", "#5a4636", 0, 0),
+        ("tt_leaf", "#56733a", 0, 0),
+        ("tt_acid", "#76e82a", 0.75, 0),
+        ("tt_eye", "#ffdf4a", 1.0, 0),
+        ("hw_shell", "#241d26", 0, 0.08),      # the Brood Warden
+        ("hw_shell2", "#40333f", 0, 0.08),
+        ("hw_flesh", "#a3262f", 0.03, 0),
+        ("hw_rim", "#ff4a3c", 0.5, 0),
+        ("hw_bone", "#ddd0b4", 0.03, 0),
+        ("hw_egg", "#dca38c", 0.18, 0),
+        ("hw_glow", "#b472ff", 1.0, 0),
+        ("hw_gum", "#74418f", 0.05, 0),
+    ],
+    # the Concord war's last chapter: Admiral Holt and her vault (boss_holt.py),
+    # and the Patient Light (patient_light.py)
+    "holt": [
+        ("ho_plate", "#c9d2dd", 0, 0.12),      # command armour, white enamel
+        ("ho_plate2", "#8f9bab", 0, 0.15),
+        ("ho_navy", "#24386a", 0, 0.05),
+        ("ho_navy2", "#172344", 0, 0.05),
+        ("ho_gold", "#d8a83c", 0.05, 0.25),
+        ("ho_gold2", "#97701f", 0, 0.2),
+        ("ho_dark", "#1b2029", 0, 0.1),
+        ("ho_steel", "#7c8794", 0, 0.3),
+        ("ho_steel2", "#4c5561", 0, 0.25),
+        ("ho_blade", "#e3edf5", 0.12, 0.35),
+        ("ho_lit", "#6fd0ff", 1.3, 0),         # the ship's own lights
+        ("ho_skin", "#cf9f80", 0, 0),
+        ("ho_skin2", "#ad7c60", 0, 0),
+        ("ho_eye", "#2f5488", 0.1, 0),
+        ("ho_hair", "#9aa1a9", 0, 0.05),
+        ("ho_hair2", "#6d747d", 0, 0.05),
+        ("ho_red", "#b5303a", 0, 0),
+        ("ho_haz", "#dcb02e", 0, 0),           # stripes on a blast door
+        ("ho_door", "#66717d", 0, 0.2),
+        ("ho_door2", "#414a55", 0, 0.2),
+        ("ho_stone", "#cbbf9f", 0, 0),         # the elder kind's: warm, worn smooth
+        ("ho_stone2", "#998d70", 0, 0),
+        ("ho_stone3", "#675d49", 0, 0),
+        ("ho_rune", "#ffc560", 0.9, 0),
+        ("ho_light", "#fff0c4", 3.0, 0),       # the Light
+        ("ho_light2", "#ffce6e", 1.8, 0),
+        ("ho_glass", "#9fc8d6", 0.15, 0.1),
+        ("ho_warn", "#ff5a3c", 1.2, 0),
+    ],
+    # the Storm ray (giant_ray.py): deep blue hide, one light. The first six
+    # are its three veins, a core and a halo each: the game turns every one up,
+    # down or off by itself, a wing at a time (voxel.gdshader, skins)
+    "ray": [
+        ("ry_vein1", "#b4f2ff", 1.0, 0),
+        ("ry_halo1", "#2aa9e0", 0.62, 0),
+        ("ry_vein2", "#b4f2ff", 1.0, 0),
+        ("ry_halo2", "#2aa9e0", 0.62, 0),
+        ("ry_vein3", "#b4f2ff", 1.0, 0),
+        ("ry_halo3", "#2aa9e0", 0.62, 0),
+        ("ry_hide", "#2b3959", 0, 0.12),
+        ("ry_hide2", "#1e2841", 0, 0.12),
+        ("ry_hide3", "#121829", 0, 0.10),
+        ("ry_rim", "#080b14", 0, 0),
+        ("ry_line", "#4d6186", 0, 0.15),
+        ("ry_edge", "#8494b0", 0.04, 0.2),     # the long bright edges
+        ("ry_belly", "#93a1ba", 0.03, 0),
+        ("ry_belly2", "#66758f", 0.02, 0),
+        ("ry_glow", "#d8fbff", 1.0, 0),        # its light everywhere else
+        ("ry_glow2", "#36bdea", 0.7, 0),
+        ("ry_glow3", "#1b6fa6", 0.35, 0),
+        ("ry_bone", "#e8e0cc", 0.08, 0),
+        ("ry_bone2", "#a8a18f", 0.03, 0),
+        ("ry_raw", "#3b2a5c", 0.04, 0),
+        ("ry_raw2", "#241a3d", 0, 0),
+        ("ry_rock", "#55505a", 0, 0),          # its country: iron rock and storm glass
+        ("ry_rock2", "#403c47", 0, 0),
+        ("ry_rock3", "#2c2932", 0, 0.05),
+        ("ry_rock4", "#746d75", 0, 0),
+        ("ry_glass", "#4d6f86", 0.05, 0.35),
+        ("ry_glass2", "#2f4558", 0, 0.35),
+        ("ry_char", "#17151a", 0, 0),
+        ("ry_copper", "#b8703c", 0.02, 0.5),
+        ("ry_copper2", "#7d4a2a", 0, 0.4),
+    ],
 }
 BOOK_NO = {name: i + 1 for i, name in enumerate(BOOKS)}
 for _rows in BOOKS.values():

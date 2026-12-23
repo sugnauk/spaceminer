@@ -1,0 +1,23 @@
+{
+ "name": "vx_light_cradle",
+ "voxel": 1.5,
+ "w": 178,
+ "h": 118,
+ "pad": 1,
+ "depth": 81,
+ "volume_atlas": true,
+ "anchors": {
+  "engine": [
+   [
+    -60.0,
+    -30.0
+   ],
+   [
+    -60.0,
+    30.0
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.5
+}

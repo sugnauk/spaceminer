@@ -206,12 +206,16 @@ func test_boss_warbase():
 	var room = g.scenes.mode_node
 	ok(room.has_method("raise_alarm") and room.goals.is_empty() and str(room.objective.kind) == "bounty", "to kill, not to plant charges")
 	var them: Array = room.enemies.filter(func(x): return x.has("named"))
-	ok(them.size() == 1 and str(room.gr.place(int(them[0].p.x / room.T), int(them[0].p.y / room.T))) == "Hatchery" and str(them[0].outfit.torso) == "carapace", "she is in the hatchery in the Hive carapace")
+	ok(them.size() == 1 and str(room.gr.place(int(them[0].p.x / room.T), int(them[0].p.y / room.T))) == "The cradle" and str(them[0].outfit.torso) == "carapace", "she is in the cradle behind the hatchery in the Hive carapace")
 	for i in range(60):
 		room._process(1.0 / 60.0)
 	ok(not room.alarm and not room.objective.done and "hatchery" in room.objective_text(), "they don't know you're there")
 	m.spoils = ["gun:%s:3" % d.gun]
 	room.player.hp = 9000.0
+	room.duel.begin("fight")         # the fight itself: tests_duels.gd
+	room.duel.phase = 2
+	room.duel.e.hp = 5.0
+	room.duel.open_up(str(room.duel.b.CRACKED))
 	room.hurt_enemy(them[0], 1.0e6, room.player.p)
 	room.check_objective()
 	ok(room.objective.done and room.alarm and str(room.exit_prompt()).contains("Out"), "with her down the alarm goes and you get out")

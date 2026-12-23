@@ -881,8 +881,9 @@ func _ready():
 			var bc: String = args[i + 1] if i + 1 < args.size() and not args[i + 1].begins_with("--") else "corvette"
 			boarding.dev_board.call_deferred(bc, "lawful" in args)
 		if args[i] == "--lastwar":
-			# dev: a final chapter from any point (-- --lastwar [lanes|eve|battle|door|inside|heart|home|lure])
-			wfinale.dev_start.call_deferred("sixth_ship", str(args[i + 1]) if i + 1 < args.size() else "battle")
+			# dev: a final chapter from any point (-- --lastwar [concord] [lanes|eve|battle|door|inside|heart|home|lure|carry|beacon])
+			var lw: Array = Array(args.slice(i + 1)).filter(func(x): return x != "concord")
+			wfinale.dev_start.call_deferred("patient_light" if "concord" in args.slice(i) else "sixth_ship", str(lw[0]) if not lw.is_empty() else "battle")
 		if args[i] == "--finale":
 			# dev: a story chain's flagship finale (-- --finale [warmaster|archivist] [open|aboard])
 			finale.dev_start.call_deferred("archivist" if "archivist" in args else "warmaster", "aboard" if "aboard" in args else ("open" if "open" in args else ""))
@@ -893,8 +894,10 @@ func _ready():
 			gm.wi = int(S.current)
 			if "--g-type" in args or "--g-foe" in args or "--g-tier" in args or "--g-seed" in args or "--g-named" in args:
 				gm = preload("res://src/onfoot/foot_bot.gd").dev_mission(self, gm)
-			ground.st().active = gm
-			ground.board.call_deferred()
+			(func():
+				if not preload("res://src/onfoot/foot_bot.gd").dev_boss(self):
+					ground.st().active = gm
+					ground.board()).call_deferred()
 		if args[i] == "--high" and i + 1 < args.size():
 			# dev: over a capital city (-- --high front|service|roof|lift --g-type rooftop|afterhours)
 			preload("res://src/onfoot/foot_bot.gd").dev_high.call_deferred(self, args[i + 1])

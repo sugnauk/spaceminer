@@ -8,6 +8,7 @@ extends Control
 ## own livery, the hall itself in exchange blue. The shop logic lives in
 ## shop_items.gd.
 
+const Keepsakes := preload("res://src/stations/keepsakes.gd")
 const Items := preload("res://src/stations/shop_items.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 const Kiosk := preload("res://src/ui/kiosk.gd")
@@ -280,12 +281,12 @@ func price_tags(vs: Vector2):
 			continue
 		if (d.p as Vector2).distance_to(room.player.p) > reach or (room.near is Dictionary and is_same(room.near, d)):
 			continue
-		var sp: Vector2 = room.to_screen(d.p, room.floor_z(d.p) + float(d.h) * room.V + 30.0)
+		var sp: Vector2 = room.to_screen(d.p, room.display_z(d) + float(d.h) * room.V + 30.0)
 		if not Rect2(Vector2.ZERO, vs).has_point(sp):
 			continue
 		var l: Label = tag_label(shown_n)
 		var tt: Array = Card.tag_text(g, d.info)
-		l.text = str(tt[0])
+		l.text = ("ONLY SOLD HERE  ·  " if Keepsakes.special(d.item) else "") + str(tt[0])
 		l.add_theme_color_override("font_color", tt[1])
 		l.visible = true
 		l.reset_size()

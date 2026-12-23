@@ -23,6 +23,9 @@ const KINDS := {
 		"wind": Vector2(-0.8, 0.55), "speed": 300.0, "len": 0.35},
 	"ashfall": {"name": "Ash fall", "see": 0.5, "slow": 0.0, "col": Color(0.3, 0.24, 0.22), "streak": Color(0.62, 0.56, 0.52),
 		"wind": Vector2(0.25, 1.0), "speed": 90.0, "len": 0.25, "ember": true},
+	# only ever over a Storm ray's den (giants/storm_ray.gd says how hard)
+	"thunder": {"name": "Thunderstorm", "see": 0.9, "slow": 0.0, "col": Color(0.16, 0.19, 0.27), "streak": Color(0.66, 0.78, 0.95),
+		"wind": Vector2(0.22, 1.0), "speed": 760.0, "len": 0.8},
 }
 ## Which storm each world type gets ("" = none).
 const BY_TYPE := {"desert": "sandstorm", "metallic": "sandstorm", "magnetic": "sandstorm", "frozen": "blizzard", "rogue": "blizzard", "volcanic": "ashfall"}

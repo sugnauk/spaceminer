@@ -9,6 +9,7 @@ const Wardrobe := preload("res://src/art/wardrobe.gd")
 const Cloth := preload("res://src/onfoot/cloth.gd")
 const Layers := preload("res://src/art/layers.gd")
 const Limbs := preload("res://src/art/limbs.gd")
+const Bent := preload("res://src/art/bent.gd")
 const GunMods := preload("res://src/onfoot/gun_mods.gd")
 const VOXEL := 1.5
 const DIR := "res://assets/voxel/"
@@ -20,6 +21,7 @@ var lights: Array = []     # [Vector2 pos, height, radius, Color, intensity]
 var draw_fn: Callable      # set by the owner: draws the frame's voxel objects
 var queue: Array = []     # pending draws, sorted far-to-near before drawing
 var view_tan := 0.0        # tan(camera angle from straight down)
+var up := 0.0              # height of the ground whoever is drawing stands on, for drawings that count from it (onfoot/duel.gd)
 var tints_img: Image
 var energies := {"n": 0, "slot": {}, "key": {}}     # energy(): colour key -> slot on row 2 of the tints, and back
 var tints_tex: ImageTexture
@@ -110,6 +112,7 @@ func _init(game = null):
 			tints_img.set_pixel(i, 0, Color(g.db.res(i).color))
 	material.set_shader_parameter("cloths", Cloth.table())
 	material.set_shader_parameter("limbs", Limbs.table())
+	material.set_shader_parameter("skins", Bent.table())
 	tints_tex = ImageTexture.create_from_image(tints_img)
 	material.set_shader_parameter("tints", tints_tex)
 
@@ -210,6 +213,7 @@ func put_cloth(name: String, pos: Vector2, angle: float, scale: float, tint: Col
 		return
 	if rise.is_valid():
 		lift += rise.call(pos)
+	lift += up
 	tint.g = CLOTH_G + (0.04 if absf(tint.g - Wardrobe.WORN) < 0.01 else 0.0)
 	queue.append([order, s.tex, pos - Vector2(0, lift * view_tan), angle, scale * float(s.get("fine", 1.0)), tint, float(s.depth), float(s.w), null, slot, box])
 
@@ -221,20 +225,21 @@ func put_cloth(name: String, pos: Vector2, angle: float, scale: float, tint: Col
 ## near(at) when left out. ground: the height it is buried to.
 ## upto: leave out the model past this x (what the next part laps over).
 ## livery: the tint column of its painted parts, as put()'s tint.r.
+## bent: from Bent.bend(), for a model that bends as a whole (art/bent.gd).
 const LIMB_G := 0.81
-func put_limb(name: String, at: Vector3, way: Basis, pivot := Vector3.ZERO, scale := 1.0, flash := 0.0, order = null, ground := -INF, upto := INF, livery := 0.0):
+func put_limb(name: String, at: Vector3, way: Basis, pivot := Vector3.ZERO, scale := 1.0, flash := 0.0, order = null, ground := -INF, upto := INF, livery := 0.0, bent := []):
 	var s = sprite(name)
 	if s == null:
 		return
 	var f := float(s.get("fine", 1.0))
 	var u := VOXEL * scale * f
-	var row := Limbs.keep(Vector3(float(s.w), float(s.h), float(s.depth)), way, pivot / f, (ground - at.z) / u, upto / f)
+	var row := Limbs.keep(Vector3(float(s.w), float(s.h), float(s.depth)), way, pivot / f, (ground - at.z) / u, upto / f, bent)
 	if row.is_empty():
 		return
 	var ts := Vector2(float(s.w), float(s.h))
 	var box: Rect2 = row[1]
 	box.position += ts * 0.5
-	queue.append([float(order) if order != null else near(at), s.tex, Vector2(at.x, at.y - (at.z - row[2] * u) * view_tan), 0.0, scale * f, Color(livery, LIMB_G, flash, 1), float(row[3]), float(s.w), null, row[0], box])
+	queue.append([float(order) if order != null else near(at), s.tex, Vector2(at.x, at.y - (at.z + up - row[2] * u) * view_tan), 0.0, scale * f, Color(livery, LIMB_G, flash, 1), float(row[3]), float(s.w), null, row[0], box])
 
 ## Sort key for something off the ground: how near the camera it is.
 func near(at: Vector3) -> float:
@@ -263,6 +268,7 @@ const SHADE_G := 254.0 / 255.0
 func put_tex(t: Texture2D, pos: Vector2, angle: float, scale := 1.0, tint := Color(0, 0, 0, 1), zmax := 32.0, lift := 0.0, order = null, map_w := -1.0, disc = null):
 	if pos.y < gone_y:
 		return
+	lift += up
 	var p := pos - Vector2(0, lift * view_tan)
 	queue.append([float(order) if order != null else pos.y, t, p, angle, scale, tint, zmax, map_w, disc, lift])
 
@@ -294,6 +300,7 @@ func _flush():
 		mirrored.call(queue)
 	Cloth.commit()
 	Limbs.commit()
+	Bent.commit()
 	drawn = queue.size()
 	switches = 0
 	var last: Texture2D = null
@@ -413,7 +420,7 @@ func anchor(name: String, key: String, pos: Vector2, angle: float, scale := 1.0)
 
 func add_light(pos: Vector2, height: float, radius: float, col: Color, intensity := 1.0):
 	if lights.size() < MAX_LIGHTS:
-		lights.append([pos, height, radius, col, intensity])
+		lights.append([pos, height + up, radius, col, intensity])
 
 ## A soft glow in the air round something, with motes rising through it
 ## (onfoot/rarity.gd). Drawn over the models, and no lamp: the lights above

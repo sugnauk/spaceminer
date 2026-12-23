@@ -121,6 +121,7 @@ PEOPLE = {
 # New names for a seat whose holder is ousted (by side). Our own.
 # A person's own list (by their PEOPLE key) comes before their side's.
 SUCCESSORS = {
+    "marchetti": ["Chancellor Amadi Wren", "Chancellor Iva Sorensen"],
     "sorrel": ["Archivist Maren Holloway", "Archivist Tobias Renn"],
     "concord": ["Admiral Petra Lindqvist", "Admiral Matthias Ober", "Admiral Celine Darrow", "Admiral Ruben Achterberg"],
     "teague": ["Osk Rennick", "Hild Corrow"],
