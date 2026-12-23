@@ -21,6 +21,7 @@ var frame := 0
 var at := -1
 var since := 0
 var sc = null
+var job := {}
 var us := 0.0
 var n := 0
 
@@ -77,6 +78,9 @@ func _process(_dt: float) -> bool:
 
 func _enter():
 	var g = game
+	if spots[0] == "space" and not job.is_empty():
+		_space(job)
+		return
 	g.ui.menu = false
 	if g.ui.get("front") != null:
 		g.ui.front.visible = false
@@ -87,6 +91,7 @@ func _enter():
 	m.erase("dil")
 	m.wi = int(g.S.current)
 	g.ground.st().active = m
+	job = m
 	if spots[0] == "space":
 		_space(m)
 		return
@@ -95,13 +100,14 @@ func _enter():
 ## From outside: your ship beside it.
 func _space(m: Dictionary):
 	var g = game
-	frame += 1000
-	if frame < 2000:
-		g.S.player = g.ground.site_pos(m) + Vector2(-380, 260)
-		g.S.velocity = Vector2.ZERO
+	g.S.player = g.ground.site_pos(m) + Vector2(-60, 200)
+	g.S.velocity = Vector2.ZERO
+	g.S.fuel = 50.0
+	g.ui.visible = false
+	g.S.raiders = []
 	g.ground.armed = false
 	since += 1
-	if since > 60:
+	if since > 45:
 		root.get_texture().get_image().save_png("%s/%s_space.png" % [out, a[1]])
 		OS.kill(OS.get_process_id())
 

@@ -238,9 +238,10 @@ func _gates():
 		gate_k.append(0.0)
 		for y in range(MID - 3, MID + 4):
 			statics.append(["vx_ph_slot", Vector2(x, (y + 0.5) * T), 0.0, RUST_SLOT, -0.6, -9000.0 + y])
-		var p := Vector2(x + (18.0 if not flip else -18.0), (MID - 3) * T + 6.0)
-		props.append(["vx_ph_crank", p, 0.0, RUST_SLOT, 0.0, p.y])
-		use("crank", p + Vector2(0, 14), 3.6, "Wind the gate up", "Winding the gate up", {"i": k})
+		for dir in [-1.0, 1.0]:                  # a crank either side: nobody is ever shut in
+			var p := Vector2(x + 18.0 * dir, (MID - 3) * T + 6.0)
+			props.append(["vx_ph_crank", p, 0.0, RUST_SLOT, 0.0, p.y])
+			use("crank", p + Vector2(0, 14), 3.6, "Wind the gate up", "Winding the gate up", {"i": k})
 	for k in range(wings.size()):
 		var w: Dictionary = wings[k]
 		var m: Rect2 = w.mouth
@@ -490,6 +491,10 @@ func shut_wing(k: int) -> bool:
 	if w.shut or gr.place(floori(player.p.x / T), floori(player.p.y / T)) == str(w.name):
 		return false
 	w.shut = true
+	var m: Rect2 = w.mouth
+	for b in [player] + hostages:                # whoever stands in the way ends up on the spine
+		if m.grow(12.0).has_point(b.p):
+			b.p = Vector2(b.p.x, m.end.y + 16.0 if w.north else m.position.y - 16.0)
 	block(w.mouth)
 	for u in uses:
 		if str(u.k) == "mouth" and int(u.i) == k:

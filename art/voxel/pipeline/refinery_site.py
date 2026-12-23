@@ -698,7 +698,7 @@ def arm():
 @model("works")
 def works():
     """Four islands on a cradle over a bowl of melt, as the plan inside has them."""
-    m = V.Model(220, 180, 74)
+    m = V.Model(214, 180, 74)
     X, Y, Z = grid(m)
     n = V.noise3(m.g.shape, 11, 3)
     e = (X / 104) ** 2 + (Y / 84) ** 2
@@ -736,8 +736,8 @@ def works():
     for y in (-46, -22):
         m.box(40, y - 1.5, 38, 44, y + 1.5, 56, "steel2")
     # the landing arm, and lamps round the rim
-    m.bar((-78, -36, 40), (-108, -36, 40), 5, "opt_iron")
-    cyl(m, (-104, -36, 40), 6.4, 5, "x", "opt_yellow2")
+    m.bar((-78, -36, 40), (-105, -36, 40), 5, "opt_iron")
+    cyl(m, (-101, -36, 40), 6.4, 5, "x", "opt_yellow2")
     for k in range(18):
         q = k * np.pi / 9
         m.dot(103 * np.cos(q), 83 * np.sin(q), 34, "lamp_amber" if k % 3 else "lamp_red", 1.4)

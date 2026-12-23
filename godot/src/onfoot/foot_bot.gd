@@ -616,8 +616,8 @@ func _think(dt: float):
 	var dry: bool = int(pl.ammo) <= 0 and float(pl.reload) <= 0.0 and room.has_method("spare_mags") and room.spare_mags() <= 0
 	if dry and not e.is_empty() and str(e.get("role", "")) == "turret" and e.p.distance_to(p) > 60.0:
 		e = {}                 # nothing to shoot it with: run past
-	if dry and not e.is_empty() and "nav_rev" in room and not room.bot_reach(e.p):
-		e = {}                 # nor any way to it
+	if "nav_rev" in room and not e.is_empty() and (dry or e.p.distance_to(p) > float(gs.range) * 0.75) and not room.bot_reach(e.p):
+		e = {}                 # nothing to shoot it with, or too far, and no way to it
 	if not e.is_empty():
 		var d: Vector2 = e.p - p
 		var dist := d.length()

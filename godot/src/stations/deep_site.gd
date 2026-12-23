@@ -17,6 +17,7 @@ extends "res://src/planets/high_place.gd"
 const Folk3 := preload("res://src/onfoot/folk.gd")
 
 const NAV := 12.0
+const BODY := 5.2                # how far off things people on foot keep
 
 var bars: Array = []             # covers that stop everyone until they open
 var lanes: Array = []            # [from, to]: ways through that furniture keeps off
@@ -120,7 +121,7 @@ func build_nav():
 					astar.set_point_solid(Vector2i(x, y), false)
 					walk_astar.set_point_solid(Vector2i(x, y), false)
 	_nav_mark(astar, solids + bars, 1.0)
-	_nav_mark(walk_astar, solids + covers, 4.0)
+	_nav_mark(walk_astar, solids + covers, BODY)
 
 ## A body standing here has floor on every side.
 func _all_floor(p: Vector2) -> bool:
@@ -131,7 +132,7 @@ func block(r: Rect2):
 	bars.append(r)
 	if walk_astar != null:
 		_nav_mark(astar, [r], 1.0)
-		_nav_mark(walk_astar, [r], 4.0)
+		_nav_mark(walk_astar, [r], BODY)
 	for b in [player] + enemies + hostages + allies:
 		if not b.get("dead", false) and r.grow(8.0).has_point(b.p):
 			b.p = clear_spot(b.p)
@@ -157,7 +158,7 @@ func patch(r: Rect2):
 			var c := nav_centre(Vector2i(x, y))
 			var shut: bool = not _all_floor(c)
 			astar.set_point_solid(Vector2i(x, y), shut or hard.any(func(b): return (b as Rect2).grow(1.0).has_point(c)))
-			walk_astar.set_point_solid(Vector2i(x, y), shut or (hard + soft).any(func(b): return (b as Rect2).grow(4.0).has_point(c)))
+			walk_astar.set_point_solid(Vector2i(x, y), shut or (hard + soft).any(func(b): return (b as Rect2).grow(BODY).has_point(c)))
 
 ## Nobody looks for a way that isn't there on every frame.
 func walk_path(e: Dictionary, to: Vector2, sp: float, dt: float):
@@ -426,6 +427,10 @@ func bot_wants() -> Array:
 func bot_opens() -> Array:
 	return []
 
+## Does this use open the way to p?
+func opens_to(_u: Dictionary, _p: Vector2) -> bool:
+	return false
+
 func bot_reach(p: Vector2) -> bool:
 	var a := open_tile(player.p)
 	var b := open_tile(p)
@@ -448,6 +453,8 @@ func _bot_goal() -> Vector2:
 			return w[0]
 	var ways: Array = uses.filter(func(u): return str(u.k) in bot_opens() and can_use(u))
 	ways.sort_custom(func(a, b): return (a.p as Vector2).distance_to(player.p) < (b.p as Vector2).distance_to(player.p))
+	if not l.is_empty():
+		ways = ways.filter(func(u): return opens_to(u, l[0][0])) + ways
 	for u in ways:
 		if bot_reach(u.p):
 			bot_use = u

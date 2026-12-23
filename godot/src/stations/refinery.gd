@@ -62,6 +62,7 @@ const PLACES := ["The landing stage", "The fuel yard", "The ore stage", "The val
 ## how many hold each place, in that order
 const ROUNDS := [0, 1, 2, 1, 2, 1, 3, 2, 0, 0, 1]
 const NIGHT_SHIFT := [0, 0, 2, 0, 1, 1, 2, 2, 0, 0, 1]     # company guards, who aren't expecting anybody
+const PACKS := [0, 1, 1, 1, 1, 1, 2, 1, 0, 0, 0]           # machines, which come in packs
 const POT := Vector2(64.5, 47.0)
 const LEADERS := ["Kessa Rourke", "Black Ansel", "The Smelter", "Dag Ferrow", "Mother Clinker", "Harl Tenbrook"]
 
@@ -397,12 +398,12 @@ func _job():
 		for u in uses:
 			u.mark = str(u.k) == "valve"
 		var c: Vector2 = uses.filter(func(u): return u.k == "lever")[1].p
-		use("dump", c + Vector2(-46 if not flip else 46, 8), 3.0, "Dump the heat", "Dumping the heat", {"shut": true})
+		use("dump", c + Vector2(44 if not flip else -44, 2), 3.0, "Dump the heat", "Dumping the heat", {"shut": true})
 	elif s == "sabotage":
 		for i in range(3):
 			use("pump", pumps[i].p + Vector2(0, 30), 2.8, "Set a charge", "Setting a charge", {"i": i, "mark": true})
 		var c: Vector2 = uses.filter(func(u): return u.k == "lever")[1].p
-		use("desk", c + Vector2(-46 if not flip else 46, 8), 2.8, "Set a charge", "Setting a charge", {"mark": true, "i": 3})
+		use("desk", c + Vector2(44 if not flip else -44, 2), 2.8, "Set a charge", "Setting a charge", {"mark": true, "i": 3})
 	elif s == "engineers":
 		var k := 0
 		for i in [3, 5, 5, 7]:
@@ -415,8 +416,9 @@ func _job():
 					break
 
 func _people():
-	for i in range(ROUNDS.size()):
-		var n := int((NIGHT_SHIFT if sv() == "sabotage" else ROUNDS)[i]) + (int(td().extra) if i in [2, 6] else 0)
+	var l_n: Array = NIGHT_SHIFT if sv() == "sabotage" else (PACKS if str(mission.foe) == "machine" else ROUNDS)
+	for i in range(l_n.size()):
+		var n := int(l_n[i]) + (int(td().extra) if i in [2, 6] and str(mission.foe) != "machine" else 0)
 		post(n, i, "mix", 260.0)
 	if sv() == "raiders":
 		var l := post(1, 6, "", 260.0)
@@ -820,6 +822,9 @@ func objective_text() -> String:
 
 func bot_opens() -> Array:
 	return ["valve"]
+
+func opens_to(u: Dictionary, p: Vector2) -> bool:
+	return str(chans[int(u.i)].name) == gr.place(floori(p.x / T), floori(p.y / T))
 
 func bot_wants() -> Array:
 	match sv():

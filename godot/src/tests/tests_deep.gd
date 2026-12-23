@@ -229,6 +229,7 @@ func test_riot():
 	for u in room.uses:
 		if str(u.k) == "mouth" and not room.quiet(int(u.i)):
 			ok(_use(room, u) and room.wings[int(u.i)].shut, "a wing can be shut on the rioters in it")
+			ok(not room.in_wing(room.player.p, int(u.i)), "with you outside it")
 	_run(room, 0.2)
 	ok(room.objective.done, "with every wing shut the ship is quiet")
 	_paid(room, "the riot")
@@ -254,7 +255,7 @@ const FAR := ["The fuel yard", "The valve house", "The far tanks", "The control 
 
 func test_refinery_ways():
 	for s in range(8):
-		var room = _in("refinery", ["raiders", "engineers", "meltdown", "sabotage"][s % 4], {"seed": 300 + s * 41})
+		var room = _in("refinery", ["raiders", "engineers", "meltdown", "sabotage"][s % 4], {"seed": 300 + s * 41 + s / 4})
 		var cut: Array = range(room.names.size()).filter(func(i): return not _there(room, room.hatch, room.clear_spot(room._in_place(i)))).map(func(i): return room.names[i])
 		ok(cut == ["The valve house", "The far tanks", "The control room"], "seed %d: without a valve you get everywhere but past three channels (%s)" % [s, cut])
 		var pens := 0
