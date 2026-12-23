@@ -20,6 +20,12 @@ const MOMENTS := {
 	"colossus": [["punch", 40], ["block", 40], ["slam", 39]],
 	"bull": [["run", 26], ["wall", 60]],
 	"vector": [["blink", 7], ["decoy", 45]],
+	"kestrel": [["hawk", 40], ["dive", 24], ["struck", 36]],
+	"revenant": [["throw", 9], ["drag", 14], ["rise", 24]],
+	"talon": [["spear", 13], ["pinned", 34]],
+	"carapace": [["out", 16], ["swarm", 75]],
+	"greatworm": [["swim", 45], ["burst", 11]],
+	"oni": [["roar", 12], ["claws", 70], ["leap", 11]],
 }
 
 func _initialize():
@@ -41,6 +47,12 @@ func _foe(p: Vector2, hp := 9999.0) -> Dictionary:
 	e.face = (-dir).angle()
 	e.stagger = 99.0
 	return e
+
+func _wall() -> Vector2:
+	var w := spot
+	while not room.blocked(w + dir * 4.0, 8.0):
+		w += dir * 4.0
+	return w
 
 ## Sets the moment's scene up and presses the key.
 func _begin(what: String):
@@ -71,12 +83,61 @@ func _begin(what: String):
 			_foe(spot + dir * 105.0 - side * 16.0)
 			room.melee()
 		"wall":
-			var w := spot
-			while not room.blocked(w + dir * 4.0, 8.0):
-				w += dir * 4.0
+			var w := _wall()
 			room.player.p = w - dir * 150.0
 			_foe(w - dir * 80.0)
 			room.melee()
+		"spear":
+			_foe(spot + dir * 45.0)
+			_foe(spot + dir * 70.0 + side * 60.0)
+			room.melee()
+		"pinned":
+			dir = Vector2(0.75, -0.66)               # a wall you can see the face of
+			var w := _wall()
+			room.player.p = w - dir * 130.0
+			_foe(w - dir * 60.0)
+			_foe(w - dir * 60.0 + dir.orthogonal() * 60.0)
+			room.melee()
+		"out", "swarm":
+			_foe(spot + dir * 75.0)
+			_foe(spot + dir * 95.0 + side * 45.0)
+			room.melee()
+		"swim":
+			_foe(spot + dir * 190.0)
+			room.melee()
+		"burst":
+			for i in range(5):
+				_foe(spot + Vector2.from_angle(TAU * i / 5.0) * 34.0)
+			pw.kit.maws = []
+			pw.kit.track = [spot - dir * 9.0]
+			pw.kit.dive = {"t": 1.0, "dir": dir, "mode": "under", "safe": spot}
+		"hawk", "dive", "struck":
+			for i in range(3):
+				_foe(spot + dir * (70.0 + 30.0 * i) + side * (i * 40.0 - 40.0)).marked = 5.0
+			pw.kit.at = Vector3(spot.x, spot.y, 58.0) + Vector3(dir.x, dir.y, 0) * 20.0
+			pw.kit.turn = dir.angle() - 1.2
+			pw.kit.born = 1.0
+			pw.kit.dive = {}
+			pw.kit.rise = 9.0
+			if what != "hawk":
+				room.melee()
+		"throw", "drag":
+			_foe(spot + dir * 125.0)
+			_foe(spot + dir * 110.0 + side * 60.0)
+			room.melee()
+		"rise":
+			for i in range(5):
+				_foe(spot + Vector2.from_angle(TAU * i / 5.0) * 60.0)
+			room.player.shield = 0.0
+			room.player.hp = 0.0
+			room.die()
+		"roar", "claws", "leap":
+			_foe(spot + dir * (26.0 if what != "leap" else 100.0) + side * 8.0)
+			_foe(spot + dir * (30.0 if what != "leap" else 120.0) - side * 16.0)
+			_foe(spot + dir * 70.0 + side * 60.0)
+			room.melee()
+			if what == "leap":
+				room.reload()
 		"blink", "decoy":
 			for i in range(3):
 				_foe(spot + dir.rotated(-0.5 + i * 0.9) * 105.0 + side * 60.0).stagger = 0.0
@@ -129,6 +190,8 @@ func _process(_dt: float) -> bool:
 	if frame == at:
 		_begin(moment)
 		room.cam = room.player.p
+	if moment == "pinned":
+		room.cam = room.player.p + dir * 80.0
 	if moment == "decoy":
 		room.cam = spot + dir * 40.0
 	if moment == "block":
@@ -137,7 +200,7 @@ func _process(_dt: float) -> bool:
 			room.bullets.append({"p": spot + dir * 110.0, "v": -dir * 500.0, "dmg": 1.0, "player": false, "life": 1.0, "col": Color("#ff6a4a"), "shot": "tracer"})
 	else:
 		Input.action_release("ads")
-	if moment == "punch" and frame == at + int(MOMENTS[key][step][1]) - 11:
+	if moment in ["punch", "claws"] and frame == at + int(MOMENTS[key][step][1]) - (11 if moment == "punch" else 9):
 		room.fire()
 	if frame == at + int(MOMENTS[key][step][1]) - 2:
 		root.size = BIG

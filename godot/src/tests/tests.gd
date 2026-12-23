@@ -34,6 +34,7 @@ func fresh():
 	g.ground.rng.seed = 1234      # on-foot offers (and so derelict layouts) too
 	g.bosses.rng.seed = 4545      # named bosses: their contracts and drops
 	g.giants.rng.seed = 2626      # giant beasts: which one, and where
+	g.bhunts.rng.seed = 2929      # the big hunt: who turns up in the wild, what Hedda says
 	g.runs.rng.seed = 7273        # linked runs: their contacts, places and guards
 	g.smuggling.rng.seed = 6565   # bribes and contact runs
 	g.people.rng.seed = 1003      # rival hunts and freight runs (10.3)
@@ -92,6 +93,7 @@ const GROUPS := {
 	"wreckers": "res://src/tests/tests_wreckers.gd",
 	"company": "res://src/tests/tests_company.gd",
 	"giants": "res://src/tests/tests_giants.gd",
+	"bighunt": "res://src/tests/tests_bighunt.gd",
 	"relay": "res://src/tests/tests_relay.gd",
 	"lake": "res://src/tests/tests_lake.gd",
 	"walk": "res://src/tests/tests_hill.gd",
@@ -110,6 +112,7 @@ const GROUPS := {
 	"offers": "res://src/tests/tests_offers.gd",
 	"casting": "res://src/tests/tests_casting.gd",
 	"streets": "res://src/tests/tests_streets.gd",
+	"adverts": "res://src/tests/tests_adverts.gd",
 	"roofs": "res://src/tests/tests_roofs.gd",
 	"deep": "res://src/tests/tests_deep.gd",
 	"fields": "res://src/tests/tests_fields.gd",

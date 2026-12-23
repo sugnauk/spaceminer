@@ -11,7 +11,8 @@ Each person:
           dealer (a smuggler contact: `contact` names the CONTACTS key),
           broker (runs an information desk: `broker` names the brokers.gd
           BROKERS key), rival (a pilot who competes with you: `rival` names
-          what they do)
+          what they do), guide (someone who finds you work of one kind and
+          rings when they have it; careers/big_hunts.gd)
   side    the faction (concord, rust, vharr) or ORGS key they answer to,
           "" for nobody
   home    atlas key of the system they work from; you meet them by docking
@@ -26,7 +27,7 @@ Admirals answer for their faction's fleet: a run of lost systems costs them
 the command and a successor is named (SUCCESSORS, by side).
 """
 
-ROLES = ["leader", "admiral", "boss", "dealer", "broker", "rival"]
+ROLES = ["leader", "admiral", "boss", "dealer", "broker", "rival", "guide"]
 RIVAL_KINDS = ["hunter", "trader"]
 
 PEOPLE = {
@@ -112,6 +113,8 @@ PEOPLE = {
     "talbot": dict(name="Archivist Yun Talbot", role="broker", side="frontier", home="farwatch", title="Listening archivist", broker="farwatch",
                    line="Keeps the Earshot listening archive. Buys any signal the Dish has not heard."),
     # --- rivals
+    "averill": dict(name="Hedda Averill", role="guide", side="", home="pale_reach", title="Hunter of giants",
+                    line="Forty years on the trail of the biggest things alive, until one took her knee and an eye. Now she finds them, and somebody younger does the rest."),
     "marr": dict(name="Ysolde Marr", role="rival", side="", home="crossroads", title="Bounty hunter", rival="hunter",
                  line="The best hunter on the lanes, and she wants your warrants. Leave an outlaw too long and she takes them."),
     "haddon": dict(name="Felix Haddon", role="rival", side="", home="free_port", title="Haddon Freight", rival="trader",

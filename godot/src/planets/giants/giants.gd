@@ -2,8 +2,8 @@ extends RefCounted
 ## The giant beasts (g.giants): who they are, the contracts for them, and what
 ## you have killed. The hunt itself is giant_hunt.gd, each beast its own file.
 ##
-## A contract turns up on a Contract Hub board once you have killed NEED named
-## animals (hunting.gd), in or near the country the beast lives in. The next of
+## Once you have killed NEED named animals (hunting.gd) somebody brings you
+## hunts (careers/big_hunts.gd), in or near the country the beast lives in. The next of
 ## its kind is one tier harder, and none is seen until you have done REST other
 ## jobs. The terms go in the contract's m.hunt, mode "giant".
 ##
@@ -22,6 +22,8 @@ const KINDS := {
 	"worm": {"name": "Great worm", "biomes": ["desert", "badlands"], "tier": 4, "cuts": [0.6, 0.25], "zoom": 0.5, "pan": 390.0,
 		"names": ["Old Tremor", "The Undertow", "Mother Dune", "Long Hunger", "The Sandking", "Deep Annie", "Grandfather Drum"],
 		"desc": "%s, a Great worm, has eaten two survey crews at %s on %s. It hears footsteps through the sand. Track it, bait it and kill it",
+		"rumour": "Two survey crews went out to %s on %s and only their boots came back. What did it has no name but the one the miners gave it, %s. It's desert country. Nobody has seen what lives there and walked home",
+		"tip": "It hears footsteps, and it can't come up through bare rock",
 		"signs": [
 			{"key": "spines", "label": "Look at the broken spines", "at": [0.2, 0.56], "model": "spines", "say": "Fresh spines and a cracked plate: something has hurt its collar already. It'll break sooner"},
 			{"key": "carcass", "label": "Look at the carcass", "at": [0.5, 0.17], "model": "vx_gb_worm_carcass", "k": 1.0, "a": 0.2, "say": "Bitten through in one go, from below. You know what to feel for now: more warning before it comes up"},
@@ -35,6 +37,8 @@ const KINDS := {
 		"names": ["Old Barrow", "The Walking Acre", "Grandmother Hill", "The Landlord", "Sleeping Martha", "Mount Trouble", "Green Thunder"],
 		"desc": "%s, a Hillback, got up from under a survey camp at %s on %s and flattened it. It looks like a hill until it moves. Track it, call it out and kill it",
 		"slabs": [[0.15, 0.34], [0.33, 0.7], [0.385, 0.33], [0.6, 0.72], [0.6, 0.22], [0.88, 0.64]],
+		"rumour": "A survey camp at %s on %s was flattened overnight, with nothing near it but grass and hills. The herders call whatever did it %s. It's plains country. Nobody can say what they saw",
+		"tip": "A charge into standing rock stuns it, and its knees can be broken",
 		"signs": [
 			{"key": "prints", "label": "Look at the footprints", "at": [0.24, 0.55], "model": "prints", "say": "It drags its left foreleg: the knee is half gone already. Break it and it runs slower"},
 			{"key": "wreck", "label": "Look at the flattened crawler", "at": [0.77, 0.86], "model": "vx_gb_hill_wreck", "k": 1.15, "a": 0.3, "say": "Run down in a straight line. You know the look of it now: more warning before it moves"},
@@ -49,6 +53,8 @@ const KINDS := {
 		"names": ["The Black Lantern", "Cold Mary", "Old Undertow", "The Hand Below", "Winter's Widow", "Long Tom", "The Drowner"],
 		"desc": "%s, an Ice kraken, pulled a drilling crew through the ice at %s on %s. It lives under the lake, and the lake is what you'll be standing on. Track it, bait it and kill it",
 		"slabs": [[0.14, 0.38], [0.33, 0.70], [0.35, 0.21], [0.66, 0.24], [0.69, 0.70], [0.87, 0.42]],
+		"rumour": "A drilling crew at %s on %s went quiet, and their crawler went through the ice. The old hands call it %s and won't say more. It's frozen country, and you'll be standing on a lake",
+		"tip": "An arm that slams lies flat for a moment, and every hole in the ice stays open",
 		"signs": [
 			{"key": "rig", "label": "Look at the crushed drill crawler", "at": [0.215, 0.62], "model": "vx_gb_krak_rig", "k": 1.0, "a": 0.0, "say": "The drill went right through one of its arms before it folded. That arm is half gone already"},
 			{"key": "carcass", "label": "Look at the frozen carcass", "at": [0.5, 0.15], "model": "vx_gb_krak_carcass", "k": 1.0, "a": 0.0, "say": "Seized from below, through a ring of cracks. You know the look of it now: more warning before it strikes"},
@@ -63,6 +69,8 @@ const KINDS := {
 		"names": ["Old Thunderhead", "The Grey Sail", "Mother Squall", "Long Weather", "The Ninth Wave", "Blue Agnes", "The Quiet Before"],
 		"desc": "%s, a Storm ray, has brought down every survey drone sent over %s on %s. It never lands. It drinks lightning, and it hangs lightning under itself. Track it, call a storm down and kill it",
 		"slabs": [[0.13, 0.42], [0.31, 0.66], [0.37, 0.22], [0.63, 0.24], [0.69, 0.68], [0.87, 0.40]],
+		"rumour": "Every survey drone sent over %s on %s has come down burnt. The last pilot to fly there only said one thing, %s, and won't fly again. It's high rock, under a storm that never moves",
+		"tip": "It has to hang still to feed, and that's when its veins can be cut",
 		"signs": [
 			{"key": "scar", "label": "Look at the burnt lines", "at": [0.235, 0.50], "model": "vx_gb_ray_scar", "k": 1.0, "a": 0.12, "say": "Three lines burnt into the rock, side by side, a stride apart. You know what to look for now: more warning before it strikes"},
 			{"key": "wreck", "label": "Look at the fallen drone", "at": [0.79, 0.58], "model": "vx_gb_ray_wreck", "k": 1.0, "a": 0.3, "say": "The drone went into its wing before it fell: one vein on its right side is half cut already"},
@@ -123,7 +131,7 @@ func places(kind: String, si: int) -> Array:
 			break
 	return out
 
-## The board in system si has changed: a giant's contract, or {}.
+## A giant's contract for somebody in system si, or {}.
 func offer(si: int) -> Dictionary:
 	if not unlocked() or on(g.ground.active()):
 		return {}
@@ -148,10 +156,18 @@ func make(kind: String, si: int, at := {}) -> Dictionary:
 		names = d.names
 	gr.st().seq = int(gr.st().seq) + 1
 	var nm := str(names[rng.randi() % names.size()])
-	return {"id": "g%d" % int(gr.st().seq), "type": "hunt", "illegal": false, "foe": str(s.get("foe", "bandit")) if str(s.get("foe", "")) != "" else "bandit", "tier": tier, "seed": rng.randi(),
+	return {"id": "g%d" % int(gr.st().seq), "type": "hunt", "from": "averill", "illegal": false, "foe": str(s.get("foe", "bandit")) if str(s.get("foe", "")) != "" else "bandit", "tier": tier, "seed": rng.randi(),
 		"wi": g.sites.planet_of(s), "site": str(s.name), "site_key": str(s.key), "reward": gr.surface_pay(tier, PAY),
-		"name": "Big hunt: %s" % nm, "desc": str(d.desc) % [nm, str(s.name), g.sites.body_name(s)],
+		"name": "Big hunt: %s" % nm, "desc": _brief(kind, nm, str(s.name), g.sites.body_name(s)),
 		"hunt": {"mode": "giant", "kind": kind, "name": nm, "read": [], "tries": 0, "broken": []}}
+
+## What the contract says: the country and what people tell of it, until you
+## have met one (big_hunts.gd knows()); then what it is, and what you learned.
+func _brief(kind: String, nm: String, site: String, body: String) -> String:
+	var d: Dictionary = KINDS[kind]
+	if not g.bhunts.knows(kind):
+		return str(d.rumour) % [site, body, nm]
+	return "%s. %s" % [str(d.desc) % [nm, site, body], str(d.tip)]
 
 # --------------------------------------------------------------- the kill
 
@@ -164,6 +180,7 @@ func on_kill(m: Dictionary, terms: Dictionary):
 	if not m.has("story_job"):                               # a story's giant leaves the contracts as they were
 		st().kills[k] = kills(k) + 1
 		st().rest[k] = int(g.ground.st().done) + 1 + REST       # this one counts too
+	g.bhunts.learn(k)
 	st().heads.append({"kind": k, "name": str(terms.name), "t": Time.get_unix_time_from_system(), "tier": int(m.get("tier", 4)), "wi": int(m.get("wi", 0))})
 	g.S.stats["giants"] = int(g.S.stats.get("giants", 0)) + 1
 	var wi := int(m.get("wi", 0))
@@ -173,7 +190,7 @@ func on_kill(m: Dictionary, terms: Dictionary):
 ## A part for every piece you broke, and one it always gives.
 func loot(terms: Dictionary) -> Array:
 	var d: Dictionary = KINDS[str(terms.kind)]
-	var out: Array = [{"k": str(d.always), "n": 1}]
+	var out: Array = [{"k": str(d.always), "n": 1}] if str(terms.get("mix", "")) != "bitter" else []      # big_hunts.gd BAITS
 	for b in terms.get("broken", []):
 		if (d.parts as Dictionary).has(b):
 			out.append({"k": str(d.parts[b]), "n": 1})
@@ -204,9 +221,13 @@ func about(h: Dictionary) -> String:
 	return "%s, %s. Killed on %s, %s" % [str(KINDS[str(h.kind)].name), g.ground.tier_name({"tier": int(h.tier)}), date(float(h.t)), str(g.db.planets[wi].name)]
 
 ## A head on its mount, standing at p.
-func draw_head(v, p: Vector2, lift: float, kind: String, order: float, lit := false):
+func draw_head(v, p: Vector2, lift: float, kind: String, order: float, lit := false, elite := false):
 	v.put("vx_arm_rare", p, 0.0, 1.0, Color(0, 0, 0, 1), lift, order)
-	v.put("vx_gb_worm_mount", p - Vector2(0, 6), 0.0, 0.9, Color(0, 0, 0, 1), lift + 5.0, order + 0.01)
+	if elite:                                       # the same heads, on something nobody else has
+		v.put("vx_gb_mount_elite", p - Vector2(0, 8), 0.0, 0.9, Color(0, 0, 0, 1), lift - 0.4, order + 0.008)
+		v.put("vx_gb_mount_gilt", p - Vector2(0, 6), 0.0, 0.9, Color(0, 0, 0, 1), lift + 5.0, order + 0.01)
+	else:
+		v.put("vx_gb_worm_mount", p - Vector2(0, 6), 0.0, 0.9, Color(0, 0, 0, 1), lift + 5.0, order + 0.01)
 	match kind:
 		"worm":
 			var at := Vector3(p.x, p.y - 1.0, lift + 50.0)
@@ -227,4 +248,4 @@ func draw_head(v, p: Vector2, lift: float, kind: String, order: float, lit := fa
 			Kraken.skull(put, Vector3(p.x - 2.0, p.y - 2.0, lift + 48.0), Kraken.skull_way(look), {"open": 0.6, "frown": 0.6}, Vector3(0, v.view_tan, 1).normalized(), 0.50)
 		"ray":
 			Ray.bust(v, Vector3(p.x - 1.0, p.y - 2.0, lift + 48.0), 0.36, order + 0.02, 0.08 if lit else 0.0)
-	v.add_light(p + Vector2(0, 40), lift + 60.0, 92.0, Color(1.0, 0.82, 0.6), 1.5 if lit else 1.0)
+	v.add_light(p + Vector2(0, 40), lift + 60.0, 112.0 if elite else 92.0, Color(1.0, 0.72, 0.34) if elite else Color(1.0, 0.82, 0.6), (1.5 if lit else 1.0) + (0.4 if elite else 0.0))

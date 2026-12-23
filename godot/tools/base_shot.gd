@@ -96,7 +96,7 @@ func _process(_dt: float) -> bool:
 		g.home.cells()
 		if what == "armoury_full":
 			for k in g.giants.KINDS:
-				g.giants.st().heads.append({"kind": k, "name": g.giants.KINDS[k].names[0], "t": 0, "tier": 4, "wi": 0})
+				g.giants.st().heads.append({"kind": k, "name": g.giants.KINDS[k].names[0], "t": 0, "tier": 5 if k in ["worm", "ray"] else 4, "wi": 0})
 			# every wall and pod fitted, guns on the walls, the range bought
 			g.S.credits = 1e6
 			g.home.buy("range")
