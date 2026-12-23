@@ -29,6 +29,7 @@ const Biomes := preload("res://src/planets/biomes.gd")
 const Flora := preload("res://src/planets/flora.gd")
 const Wildlife := preload("res://src/planets/wildlife.gd")
 const GiantHunt := preload("res://src/planets/giants/giant_hunt.gd")
+const RelayHunt := preload("res://src/planets/giants/relay_hunt.gd")
 const Hunting := preload("res://src/planets/hunting.gd")
 const Survey := preload("res://src/planets/survey.gd")
 const Lively := preload("res://src/art/lively.gd")
@@ -221,7 +222,7 @@ func setup(game, o := {}):
 	terrain.liquid = water.mat
 	fauna = Wildlife.new(self)
 	if giant_job():
-		giant = GiantHunt.new(self, low)
+		giant = (RelayHunt if str(contract.hunt.get("scene", "")) == "relay" else GiantHunt).new(self, low)
 	if str(contract.get("type", "")) == "survey":
 		survey = Survey.new(self)
 	vox.view_tan = tan(deg_to_rad(VIEW_DEG))
@@ -1371,7 +1372,7 @@ func _process(dt: float):
 		elif street == null or not street.leaping(dt):
 			step_player(dt)
 	for e in enemies:
-		if not e.dead and not calm and pfly == null:
+		if not e.dead and not calm and pfly == null and (giant == null or not giant.drives(e, dt)):
 			step_enemy(e, dt)
 	if map.has("stops") and pfly == null and not g.smoke:
 		_trains_step(dt)
@@ -1914,6 +1915,8 @@ func update_near():
 			var room: int = g.sites.pack_room(int(o.res))
 			prompt = (g.controls.prompt("interact") + " Drill %s" % str(g.db.res(int(o.res)).name)) if room > 0 else "Backpack full: stow it in your ship"
 			return
+	if giant != null and giant.near_last():
+		return
 	SiteOffer.last(self)
 
 func interact():

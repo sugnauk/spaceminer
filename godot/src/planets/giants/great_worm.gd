@@ -136,7 +136,7 @@ func _init(hunt):
 	sc = h.sc
 	rng = h.rng
 	sand = Sand.new(self)
-	top = h.by_tier(HP)
+	top = h.by_tier(HP) * float(h.terms.get("weak", 1.0))      # a story's can be a smaller one
 	hp = top
 	for q in PARTS:
 		part[q[0]] = part_top(q[0])

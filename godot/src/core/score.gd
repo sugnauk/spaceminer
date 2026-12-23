@@ -319,6 +319,8 @@ static func site_piece(room) -> String:
 	if not "enemies" in room or bool(room.get("ship_mode")):
 		return ""
 	var land: bool = "contract" in room and "site" in room
+	if land and room.get("giant") != null and room.giant.has_method("piece"):
+		return room.giant.piece()     # a story's scene round a giant beast
 	var m = room.get("contract") if land else room.get("mission")
 	if m is Dictionary:
 		var k := str(m.get("music", JOB_MUSIC.get(str(m.get("type", "")), "-")))

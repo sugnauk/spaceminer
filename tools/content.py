@@ -965,6 +965,10 @@ SITES = [
     dict(key="high_den", story=True, name="The High Den", body="whitewake", planet="whitewake", kind="cave", seed=67418, pads=1, max_cls="L",
          law="lawless", biome="temperate", ground="snow", ptype="frozen", ore=0, foe="bandit", faction="",
          desc="High snowfields under the glacier. Nothing else hunts here."),
+    # the main story, act 2 (content_act2.py "the_hunt")
+    dict(key="singing_relay", story=True, name="The Singing Relay", body="pithead", planet="pithead", kind="camp", seed=70417, pads=1, max_cls="L",
+         law="lawless", biome="temperate", ground="sand", ptype="desert", ore=0, foe="husk", faction="",
+         desc="A mast in the deep sand of Pithead, bound in Vharr growth. It sings to nobody, all day, in forty stolen voices."),
 ]
 
 def main():
