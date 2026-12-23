@@ -121,12 +121,12 @@ const BOUGHT := {
 		"gunship": ["", "flint", "consul"], "corvette": ["", "consul", "strix"],
 		"frigate": ["", "castellan", "duskwing"], "destroyer": ["", "seneschal", "", "nocturne"], "cruiser": ["", "palatine", "cormorant"]},
 	"rust": {
-		"fighter": ["", "cutter", "", "barnacle"], "gunship": ["", "scrapjaw", "", "mule"],
-		"corvette": ["", "scrapjaw", "lodestar"], "frigate": ["", "forge", "", "packhorse"],
-		"destroyer": ["", "stevedore", "", "dreadminer"], "cruiser": ["", "", "dreadminer"]},
+		"fighter": ["", "cutter", "", "barnacle"], "interceptor": ["", "", "badger"], "gunship": ["", "scrapjaw", "", "mule"],
+		"corvette": ["", "mattock", "quarryman"], "frigate": ["", "forge", "", "packhorse"],
+		"destroyer": ["", "stevedore", "", "dreadminer"], "cruiser": ["", "", "dragline"]},
 	"you": {
 		"fighter": ["", "kestrel", "partisan", "sparrow"], "interceptor": ["", "talon", "swift", "stiletto"],
-		"gunship": ["", "tusker", "halberd"], "corvette": ["", "broadsword", "lancer"],
+		"gunship": ["", "tusker", "tern"], "corvette": ["", "broadsword", "halberd"],
 		"frigate": ["", "cataphract"], "destroyer": ["", "warhammer", "bombard"], "cruiser": ["", "culverin", "poleaxe"]},
 }
 ## How long a bought ship is drawn, by the class it serves as (world units

@@ -40,6 +40,7 @@ BRAND = {
     "warhammer": "wartech", "bombard": "wartech", "poleaxe": "wartech", "culverin": "wartech",
     "sparrow": "helix", "seeker": "helix", "nomad": "helix", "lifeline": "helix",
     "eclipse": "helix", "swift": "helix",
+    "petrel": "helix", "tern": "helix", "kingfisher": "helix", "heron": "helix", "albatross": "helix", "condor": "helix",
     "mule": "atlas", "packhorse": "atlas", "lodestar": "atlas", "leviathan": "atlas",
     "pilgrim": "corvane", "tender": "corvane", "monarch": "corvane",
     "badger": "optimus", "quarryman": "optimus", "mattock": "optimus", "dragline": "optimus", "cauldron": "optimus", "derrick": "optimus",
