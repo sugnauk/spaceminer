@@ -1,5 +1,5 @@
 """What the bosses you have to learn are drawn with (boss_ivy.py, boss_dax.py,
-boss_keeper.py): limbs along a bone, cloth, stone, and the export. The game
+boss_keeper.py, boss_vale.py, boss_green.py, boss_marshal.py, boss_king.py): limbs along a bone, cloth, stone, and the export. The game
 strings the parts together: godot/src/onfoot/duels/body.gd, one SPEC a boss.
 
 Coordinates are world voxels. A limb runs along x, its joint L/2 left of the
@@ -72,15 +72,15 @@ def arc(m, pts, r0, r1, mat):
 
 
 def _make(job):
-    n, fn, pre = job
+    n, fn, pre, book = job
     m = fn()
-    m.book = "bosses"
+    m.book = book
     m.export(pre + n, blend=False, preview=False)
     return "%s %s" % (n, m.g.shape)
 
 
-def main(parts, pre):
+def main(parts, pre, book="bosses"):
     want = [a for a in sys.argv[1:] if not a.startswith("--")]
     for n in parts:
         if not want or n in want:
-            print(_make((n, parts[n], pre)), flush=True)
+            print(_make((n, parts[n], pre, book)), flush=True)
