@@ -230,6 +230,7 @@ func run():
 	var timings := "--timings" in OS.get_cmdline_user_args()
 	var t0 := Time.get_ticks_msec()
 	var ran := 0
+	g.set_meta("tests", self)      # run() waits between suites: keep it alive
 	if not only.is_empty():
 		# named suites: test_x runs it in every group that has one,
 		# group.test_x only in that group
@@ -241,7 +242,7 @@ func run():
 					if want in only:
 						done[want] = true
 				if (m in only or (n + "." + m) in only):
-					ran += run_suite(s, timings)
+					ran += await run_suite(s, timings)
 		for m in only:
 			if not done.has(m):
 				printerr("FAIL: no test suite named " + m)
@@ -252,7 +253,7 @@ func run():
 				groups.append(n)
 	for n in groups:
 		for s in group_suites(n):
-			ran += run_suite(s, timings)
+			ran += await run_suite(s, timings)
 	var ms := Time.get_ticks_msec() - t0
 	if failures.is_empty():
 		print("Galaxy at Large tests: %d checks passed in %d ms (%d suites)" % [passed, ms, ran])
@@ -269,6 +270,9 @@ func run_suite(s: Callable, timings: bool) -> int:
 	s.call()
 	if timings:
 		print("  suite %s: %d ms" % [s.get_method(), Time.get_ticks_msec() - t1])
+	# scenes and windows a suite closed are only freed at the end of a frame;
+	# without one the whole run piles up in memory (it outgrew CI's 16 GB)
+	await g.get_tree().process_frame
 	return 1
 
 func step(dt: float, n: int):

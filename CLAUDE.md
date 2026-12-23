@@ -48,7 +48,7 @@ tools/test.sh galaxy.test_strategy   # one suite in one group
 ```
 
 - First run after a fresh clone: `godot --headless --path godot --editor --import --quit`.
-- Suites start from fixed seeds (`fresh()` in `tests.gd`); seed any new module-level RNG there too. A new suite file needs `suites()` and an entry in `GROUPS` in `tests.gd`.
+- Suites start from fixed seeds (`fresh()` in `tests.gd`) with one frame between them, which frees the scenes the last one closed; seed any new module-level RNG there too. A new suite file needs `suites()` and an entry in `GROUPS` in `tests.gd`.
 - Timing checks take the best of three samples. Probes (`--balance`, `--audit`, `--travel`, `--mission-bot`, perf flags) are listed in `docs/SYSTEMS.md`.
 - CI (`.github/workflows/godot.yml`): validate `content.json`, import, compile every script, full suite, export Windows/Linux/Web.
 
