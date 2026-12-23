@@ -858,19 +858,15 @@ def hat(k):
             put(m, H.ball((x - 1, 0, z + 0.3), (1.3, 1.6, 1.6)), "umbra_black")
         put(m, H.both(5, 6.4, 5.3, 6.6, 34.6, 36), "lamp_amber")
         put(m, b(5.6, 7, -0.8, 0.8, 39.6, 41.2), "lamp_amber")
-    elif k == "widehat":                                # free ports: a very wide silk hat, gold rim, beads at the sides
-        cone = 44 - r * 0.46
-        s = (r < 10.8) & (np.abs(Z - cone) < 0.62) & (Z > 38)
-        put(m, s, SK)
-        put(m, s & (np.floor(np.arctan2(Y, X) * 12 / np.pi) % 3 == 0) & (r > 4), SH)
-        put(m, (r < 11) & (r > 9.9) & (np.abs(Z - 39.2) < 0.7), "gold")
-        put(m, (r < 7) & (r > 6.2) & (np.abs(Z - cone) < 0.75), "gold")
-        put(m, dome(-0.2, 37, 41.6), "ivory2")
-        put(m, (r < 2.6) & (Z > 42) & (Z < 44.4), "gold")
-        put(m, (r < 1.3) & (Z > 44) & (Z < 45.6), "teal_glow")
-        for z in (36.6, 35, 33.4):
-            put(m, H.ball((-1, 8.8, z), 0.8) | H.ball((-1, -8.8, z), 0.8), "gold" if z != 34.8 else "teal_glow")
-        put(m, H.both(-1.5, -0.5, 8.4, 9.2, 36.8, 40), "gold")
+    elif k == "widehat":                                # free ports: a soft silk hat, a plain brim and a pale band
+        brim = (np.hypot(X / 9.1, Y / 8.9) < 1) & (np.abs(Z - 37.6 + 0.012 * r * r) < 0.6)
+        put(m, brim, SK)
+        put(m, brim & (np.hypot(X / 9.1, Y / 8.9) > 0.92), SH)
+        put(m, dome(0.2, 37, 42.6, 2.4), SK)
+        put(m, dome(0.2, 41.8, 42.8, 2.4) & (AY < 0.8) & (np.abs(X) < 4.4), SH)       # the fold along the top
+        put(m, dome(0.5, 37.6) & (Z < 39.2), "ivory2")
+        put(m, rb(-1.2, 1.2, 6.6, 7.9, 37.6, 39.8, 0.3), "ivory")                     # the band's knot, on one side
+        put(m, b(6.4, 7.6, -0.6, 0.6, 38, 39), "brass")
     return masked(m)
 
 

@@ -1,15 +1,15 @@
 {
  "name": "vx_chr_helmet_widehat",
  "voxel": 1.5,
- "w": 48,
- "h": 48,
+ "w": 40,
+ "h": 40,
  "pad": 1,
- "depth": 58,
+ "depth": 14,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
  "facing": "+x",
  "fine": 0.25,
  "true_shade": true,
- "base": 33
+ "base": 72
 }

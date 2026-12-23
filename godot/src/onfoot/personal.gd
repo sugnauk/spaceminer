@@ -149,7 +149,7 @@ const HELMETS := {
 	"peaked": {"name": "Officer's cap", "price": 260, "shield": 0.0, "hat": true, "region": "concord"},
 	"wrap": {"name": "Clan headwrap", "price": 110, "shield": 0.0, "hat": true, "region": "rust"},
 	"hood": {"name": "Shell-crest hood", "price": 230, "shield": 0.0, "hat": true, "region": "vharr"},
-	"widehat": {"name": "Wide silk hat", "price": 340, "shield": 0.0, "hat": true, "region": "traders"},
+	"widehat": {"name": "Brimmed silk hat", "price": 240, "shield": 0.0, "hat": true, "region": "traders"},
 }
 ## Torso: clothes (looks only) and armour (health, damage cut, speed).
 const TORSO := {
