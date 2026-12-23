@@ -106,7 +106,8 @@ void fragment() {
 		vec3 col = liq_color(kind, w, w + wv.xy * 16.0, wv, shore, lum, refl, over, sunk, TIME);
 		col = mix(col, LIQ_FOAM[kind] * clamp(lum, 0.35, 1.0), step(0.38, ring) * 0.55);
 		COLOR = vec4(col, 1.0);
-	} else if (a > 233.5 && a < 246.0) {
+	} else if ((a > 233.5 && a < 246.0) || (melt > 0.0 && a >= 246.0 && distance(px.rgb, vec3(0.984, 0.434, 0.122)) < 0.05)) {
+		// (where two pieces of a sea of melt overlap, their marks add up to solid)
 		vec3 base = px.rgb / px.a;
 		vec2 w = floor(wp / 0.75);
 		bool hot = base.r > base.b * 1.6 && base.r > base.g * 1.4;

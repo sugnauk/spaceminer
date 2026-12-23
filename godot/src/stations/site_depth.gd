@@ -257,7 +257,7 @@ func _isles():
 	var feet := _feet()
 	for i in range(s.rooms.size()):
 		var r: Rect2i = s.rooms[i]
-		if r.size.x < 9 or r.size.y < 8 or (i != s.goal_room and rng.randf() < 0.35):
+		if s.duel.on() and i == s.goal_room or r.size.x < 9 or r.size.y < 8 or (i != s.goal_room and rng.randf() < 0.35):
 			continue
 		var best := Rect2i()
 		for w in range(mini(r.size.x - 4, 14), 4, -1):
@@ -356,6 +356,8 @@ func _chan_ok(q: Vector2i, at: Dictionary, doors: Dictionary) -> bool:
 	if doors.has(q):
 		return false
 	var p := (Vector2(q) + Vector2(0.5, 0.5)) * T
+	if s.duel.on() and s.duel.box.has_point(p):
+		return false                # a boss's own floor (onfoot/duels/)
 	for r: Rect2 in isles:
 		if r.grow(T).has_point(p):
 			return false
@@ -395,6 +397,8 @@ func _pillars():
 			things.append([Rect2(s.SiteBeam.at(e.q) - Vector2(24, 40), Vector2(48, 80)), 40.0])
 		for k in s.beam_st.c.recv:
 			things.append([Rect2(s.SiteBeam.at(s.beam_st.c.recv[k].q) - Vector2(24, 40), Vector2(48, 80)), 40.0])
+	for st in s.duel.b.stand if s.duel.on() else []:
+		things.append([Rect2((st[1] as Vector2) - Vector2(42, 30), Vector2(84, 60)), 60.0])
 	var odds: float = {"cv": 0.45, "ds": 0.6, "op": 0.75}.get(look, 0.9)
 	for y in range(1, int(s.mh)):
 		var x := 0
@@ -467,7 +471,7 @@ func _stands():
 	var put: Array = []          # what went up: [prop, solid]
 	for i in range(s.rooms.size()):
 		var r: Rect2i = s.rooms[i]
-		if i == s.start_room or r.size.x < 8 or r.size.y < 7:
+		if i == s.start_room or s.duel.on() and i == s.goal_room or r.size.x < 8 or r.size.y < 7:
 			continue
 		var out: Array = SiteFurnish.keep_out(s, i)
 		for k in range(clampi(r.get_area() / 110, 1, 3)):

@@ -1426,6 +1426,83 @@ def brood_sfx():
     write_wav("wing", norm(x, 0.45))
 
 
+def tin_sfx():
+    """The Tinman (godot/src/onfoot/duels/tinman.gd). Every attack has a
+    wind-up you can tell by ear: iron that creaks (swing), a rising groan
+    (overhead), a rack (gun), a boot on concrete (charge), steel dragged
+    (slag), a kettle (steam), a furnace drawing breath (roar). Own random
+    stream."""
+    r = np.random.default_rng(9191)
+
+    def nz(n):
+        return r.uniform(-1, 1, n)
+
+    def ring(f, d, dec, parts=((1.0, 1.0), (2.76, 0.6), (5.4, 0.35), (8.93, 0.2))):
+        n = int(SR * d)
+        return sum(sine(f * k, d)[:n] * env(n, 0.0005, dec / (0.6 + 0.4 * k)) * a for k, a in parts)
+
+    n = int(SR * 0.42)
+    fr = np.linspace(95, 190, n) * (1 + 0.12 * lp_fast(nz(n), 60, 2) * 4)
+    x = band(saw(fr, 0.42)[:n], 300, 2600) * np.clip(np.linspace(0.2, 1.2, n), 0, 1)
+    write_wav("tin_creak", norm(x * env(n, 0.02, 0.5, r=0.06), 0.55))
+    n = int(SR * 1.15)
+    fr = np.linspace(48, 118, n) ** 1.0
+    x = lp_fast(saw(fr, 1.15)[:n] + saw(fr * 1.507, 1.15)[:n] * 0.6, 900) + band(nz(n), 200, 900) * 0.35
+    write_wav("tin_heave", norm(x * np.linspace(0.25, 1.0, n) ** 1.4 * env(n, 0.05, 2.0, r=0.08), 0.75))
+    n = int(SR * 0.45)
+    x = np.zeros(n)
+    for at, f in ((0.0, 900), (0.17, 620)):
+        i = int(SR * at)
+        m = n - i
+        x[i:] += highpass(nz(m), 1400) * env(m, 0.0005, 0.02) + ring(f, m / SR, 0.05)[:m] * 0.5
+    write_wav("tin_cock", norm(x, 0.6))
+    n = int(SR * 0.4)
+    x = band(nz(n), 500, 3600) * np.exp(-((np.linspace(0, 1, n) - 0.35) / 0.25) ** 2) * (0.6 + 0.4 * square(55.0, 0.4, 0.5)[:n])
+    write_wav("tin_scrape", norm(x + lp_fast(nz(n), 260) * env(n, 0.05, 0.15) * 0.8, 0.6))
+    n = int(SR * 0.6)
+    x = band(nz(n), 1500, 6500) * (0.5 + 0.5 * lp_fast(np.abs(nz(n)), 30, 1) * 2) + ring(410, 0.6, 0.4)[:n] * 0.15
+    write_wav("tin_drag", norm(x * env(n, 0.06, 0.8, r=0.12), 0.45))
+    n = int(SR * 0.6)
+    fr = np.linspace(900, 2300, n) * (1 + 0.01 * sine(28.0, 0.6)[:n])
+    x = sine(fr, 0.6)[:n] * 0.5 + sine(fr * 1.02, 0.6)[:n] * 0.4 + highpass(nz(n), 4000) * 0.35
+    write_wav("tin_whistle", norm(x * np.linspace(0.15, 1, n) * env(n, 0.02, 1.5, r=0.03), 0.5))
+    n = int(SR * 1.7)
+    fr = np.concatenate([np.linspace(52, 96, n // 3), np.linspace(96, 60, n - n // 3)]) * (1 + 0.03 * sine(17.0, 1.7)[:n])
+    x = lp_fast(np.tanh((saw(fr, 1.7)[:n] + saw(fr * 1.335, 1.7)[:n] * 0.7) * 2.0), 1500) + band(nz(n), 250, 1600) * 0.6
+    write_wav("tin_roar", norm(x * env(n, 0.12, 1.4, r=0.5), 0.85))
+    n = int(SR * 0.3)
+    x = band(nz(n), 260, 1700) * np.exp(-((np.linspace(0, 1, n) - 0.42) / 0.2) ** 2)
+    write_wav("tin_swing", norm(x, 0.65))
+    n = int(SR * 1.0)
+    x = sine(np.linspace(74, 27, n), 1.0)[:n] * env(n, 0.001, 0.26) * 1.6 + lp_fast(nz(n), 600) * env(n, 0.0008, 0.09) * 1.4 + ring(236, 1.0, 0.45)[:n] * 0.30
+    x += highpass(nz(n), 1600) * env(n, 0.02, 0.2) * 0.2
+    write_wav("tin_slam", norm(np.tanh(x * 1.3), 0.95))
+    n = int(SR * 0.8)
+    x = lp_fast(nz(n), 2600) * env(n, 0.0005, 0.07) * 1.6 + sine(np.linspace(130, 34, n), 0.8)[:n] * env(n, 0.001, 0.15) * 1.4 + lp_fast(nz(n), 420) * env(n, 0.005, 0.28) * 0.7
+    write_wav("tin_boom", norm(np.tanh(x * 1.6), 0.9))
+    n = int(SR * 0.95)
+    x = highpass(nz(n), 1700) * env(n, 0.006, 0.36, r=0.3) + lp_fast(nz(n), 300) * env(n, 0.002, 0.09) * 2.0
+    write_wav("tin_steam", norm(x, 0.7))
+    n = int(SR * 1.9)
+    x = lp_fast(nz(n), 520, 2) * 3.2 * (0.75 + 0.5 * lp_fast(nz(n), 14, 2) * 5) + band(nz(n), 900, 4200) * 0.22
+    write_wav("tin_flame", norm(np.tanh(x) * env(n, 0.08, 3.0, r=0.35), 0.85))
+    write_wav("tin_clang", norm(ring(318, 0.9, 0.36) + np.pad(highpass(nz(1600), 1200) * env(1600, 0.0004, 0.01), (0, int(SR * 0.9) - 1600)) * 0.8, 0.7))
+    n = int(SR * 1.2)
+    x = highpass(nz(n), 2300) * env(n, 0.02, 0.5, r=0.5) * 0.7 + lp_fast(saw(np.linspace(92, 44, n), 1.2)[:n], 600) * env(n, 0.03, 0.6, r=0.3) * 0.6
+    write_wav("tin_vent", norm(x, 0.6))
+    n = int(SR * 2.4)
+    x = np.zeros(n)
+    for at, f, a in ((0.0, 210, 1.0), (0.28, 330, 0.6), (0.52, 160, 0.9), (0.9, 420, 0.4), (1.3, 120, 1.0)):
+        i = int(SR * at)
+        m = n - i
+        x[i:] += (ring(f, m / SR, 0.5)[:m] + lp_fast(nz(m), 500) * env(m, 0.001, 0.12)) * a
+    x += lp_fast(saw(np.linspace(80, 30, n), 2.4)[:n], 500) * env(n, 0.1, 1.2, r=0.8) * 0.5
+    write_wav("tin_fall", norm(np.tanh(x), 0.85))
+    n = int(SR * 0.3)
+    x = sine(np.linspace(80, 40, n), 0.3)[:n] * env(n, 0.001, 0.07) + ring(520, 0.3, 0.05)[:n] * 0.25 + lp_fast(nz(n), 700) * env(n, 0.001, 0.03)
+    write_wav("tin_step", norm(x, 0.6))
+
+
 def giant_sfx():
     """The giant beasts (planets/giants/): a voice far too big for a room, the
     ground giving way, stones, a breath drawn, a swallow, shell breaking. Own
@@ -2002,6 +2079,9 @@ if __name__ == "__main__":
     if "--brood" in sys.argv:
         brood_sfx()
         raise SystemExit
+    if "--tinman" in sys.argv:
+        tin_sfx()
+        raise SystemExit
     if "--giants" in sys.argv:
         giant_sfx()
         hill_sfx()
@@ -2038,6 +2118,7 @@ if __name__ == "__main__":
     support_sfx()
     animal_sfx()
     brood_sfx()
+    tin_sfx()
     giant_sfx()
     hill_sfx()
     krak_sfx()

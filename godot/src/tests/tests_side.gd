@@ -317,7 +317,7 @@ func _play(k: String, b: int, cap := "surrendered"):
 	ok(sy.rows().filter(func(x): return x.key == k)[0].line == str(f.result), "and the People page says so")
 	ok(_offers(k).is_empty() and g.ground.active().is_empty(), "nothing is left behind")
 
-const CHAINS := ["deputy", "black_flag", "headhunter", "white_ravager", "clean_skies"]
+const CHAINS := ["deputy", "black_flag", "headhunter", "white_ravager", "clean_skies", "higher_ground"]
 
 func test_side_chains():
 	for k in CHAINS:
@@ -409,16 +409,16 @@ func test_side_sites():
 		sc.fauna.hunt.hurt(big[0], 99999.0, sc.player.p)
 		ok(big[0].hp > 0.0, "and cannot be shot for it")
 	# the hunts
-	sc = _land("white_ravager", 2, 0)
+	sc = _land("white_ravager", 3, 0)
 	var h = sc.fauna.hunt
 	ok(h.quarry().size() == 1 and h.quarry()[0].name == "The White Ravager" and "ravager_v2" in str(h.quarry()[0].nm), "it dens at the High Den, and it is white")
 	var full: float = h.quarry()[0].hp
 	h.hurt(h.quarry()[0], 999999.0, sc.player.p)
 	sc.check_objective()
 	ok(sc.objective.done, "killing it is one way")
-	sc = _land("white_ravager", 2, 0, ["ravager_baited"])
+	sc = _land("white_ravager", 3, 0, ["ravager_baited"])
 	ok(sc.fauna.hunt.quarry()[0].hp < full * 0.7, "poison makes it weaker")
-	sc = _land("white_ravager", 2, 1)
+	sc = _land("white_ravager", 3, 1)
 	h = sc.fauna.hunt
 	var a: Dictionary = h.quarry()[0]
 	ok("Drive" in sc.objective_text(), sc.objective_text())
@@ -428,7 +428,7 @@ func test_side_sites():
 	h.hurt(a, 999999.0, sc.player.p)
 	sc.check_objective()
 	ok(sc.objective.done and a.hp > 0.0 and a.st == "leave", "hurt enough it runs, and it cannot be killed")
-	for k in ["jackdaw_landing", "quittance", "cold_shaft", "stormbreak", "high_den"]:
+	for k in ["jackdaw_landing", "quittance", "cold_shaft", "stormbreak", "stillwater", "high_den", "peg_nine", "barrow_hill"]:
 		var s: Dictionary = g.sites.site(k)
 		ok(not s.is_empty() and Biomes.FIXED.has(k) and bool(s.story), "%s: %s" % [s.name, Biomes.FIXED[k]])
 	g.scenes.exit({})

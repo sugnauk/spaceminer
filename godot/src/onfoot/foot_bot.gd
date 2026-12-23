@@ -111,6 +111,11 @@ static func dev_mission(g, base: Dictionary) -> Dictionary:
 				base.tier = int(args[i + 1])
 			"--g-seed":
 				base.seed = int(args[i + 1])
+			"--g-named":            # a named boss's own contract (bosses.gd TABLE)
+				var b: Dictionary = g.bosses.TABLE[args[i + 1]]
+				for k in ["dil", "mtwist", "wild"]:
+					base.erase(k)
+				base.merge({"type": "bounty", "named": args[i + 1], "boss": str(b.name), "name": "Wanted: %s" % str(b.name), "tier": int(b.tier), "foe": str(b.foes[0]), "theme": str(b.theme)}, true)
 			"--g-wild":
 				base.wild = int(args[i + 1])
 			"--g-wild-kind":
@@ -231,6 +236,9 @@ func _process(dt: float):
 			print("   hostage p=%s following=%s" % [str(h.p.round()), str(h.following)])
 		if room.get("fin") is Dictionary and not room.fin.is_empty():
 			print("   king p=%s blocked=%s phase=%s" % [str(room.captain.p.round()), str(room.blocked(room.captain.p, 7.0)), str(room.fin.phase)])
+		if room.duel.on():
+			var dd = room.duel
+			print("   duel %s phase=%d hp=%d mv=%s open=%s tries=%d at=%s" % [dd.ph, dd.phase, int(dd.e.hp), dd.mv, str(dd.opened.get("k", "")), dd.tries, str(dd.at.round())])
 		print("BOT t=%d p=%s goal=%s path=%d near=%s hp=%d alive=%d obj=%s" % [int(t), str(room.player.p.round()), str(_goal().round()), path.size(), str(room.near.kind) if room.near != null else "-", int(room.player.hp), room.alive(), str(room.objective.kind)])
 
 var _done_flag := false
@@ -242,6 +250,11 @@ func _bind(n: Node):
 	room.set("bot", self)
 	started = true
 	mission = room.mission
+	if "--g-duel" in OS.get_cmdline_user_args() and room.duel.on():      # straight to the boss
+		for e in room.enemies:
+			e.dead = not room.duel.owns(e)
+		room.SiteBunker.quiet(room)
+		room.player.p = room.duel.box.get_center() + Vector2(0, room.duel.box.size.y * 0.4)
 	last_p = room.player.p
 	_build_nav()
 
@@ -299,6 +312,9 @@ func _end(outcome: String):
 			rep[k] = int(mission[k])       # settlers alive, crawlers lost, prisoners out (planets/field_jobs.gd)
 	if not marks_t.is_empty():
 		rep["phases"] = marks_t
+	for k in ["duel_s", "falls", "phase", "dodges"]:
+		if stats.has(k):
+			rep[k] = stats[k]              # a boss to learn (duel.gd)
 	var line := JSON.stringify(rep)
 	print("FOOT_BOT ", line)
 	if out_path != "":
@@ -316,6 +332,11 @@ func _arg(k: String, d: String) -> String:
 	return args[i + 1] if i >= 0 and i + 1 < args.size() else d
 
 # ------------------------------------------------------------- navigation
+
+## The ways through have changed (a door shut, a pillar down).
+func new_ways():
+	_build_nav()
+	path = PackedVector2Array()
 
 func _build_nav():
 	nav = AStar2D.new()
@@ -398,7 +419,7 @@ func _target() -> Dictionary:
 	var best := {}
 	var bd: float = float(room.stats().range) * 1.05
 	for e in room.enemies:
-		if e.dead or e.get("surrendered", false):
+		if e.dead or e.get("surrendered", false) or room.duel.owns(e):
 			continue
 		var d: float = e.p.distance_to(room.player.p)
 		if _shut(e) and d > 60.0:
@@ -610,6 +631,9 @@ func _think(dt: float):
 		return
 	if room.has_method("using") and not room.using().is_empty() and t - last_hit > 0.6:
 		return
+	if room.duel.on() and room.duel.ph in ["intro", "fight", "turn", "fell"]:
+		_duel(dt)
+		return
 	var e := _target()
 	if room.mission.has("last") and room.ph in ["kneel", "ask", "out"]:
 		e = {}                 # nothing matters but the way out
@@ -718,6 +742,63 @@ func _think(dt: float):
 	_unstick(dt, goal)
 	_heed(fin)
 	_heed_heart()
+
+## A boss to learn (duel.gd): keep off a way, shoot when something shows, and
+## roll through what is about to land. `sharp` is how often it reads a blow
+## right (--foot-bot-sharp 0..1).
+var sharp := float(_arg("--foot-bot-sharp", "0.75"))
+var read := {}                    # the blow it is looking at: {k, ok}
+
+func _duel(dt: float):
+	var d = room.duel
+	var pl: Dictionary = room.player
+	var p: Vector2 = pl.p
+	var to: Vector2 = d.at - p
+	var dist := to.length()
+	aim_dir = to
+	stats.falls = d.falls
+	stats.phase = d.phase
+	stats.dodges = d.dodges
+	if d.ph != "fight":
+		move_dir = -to.normalized() if dist < 90.0 else Vector2.ZERO
+		if int(pl.ammo) < int(room.stats().mag) * 0.8 and float(pl.reload) <= 0.0:
+			room.reload()
+		return
+	if t0 < 0.0:
+		t0 = t
+	stats.duel_s = snappedf(t - t0, 0.1)
+	var open: bool = d.bare(p)
+	strafe_t -= dt
+	if strafe_t <= 0.0:
+		strafe_t = rng.randf_range(0.9, 2.2)
+		strafe = -strafe
+	var want := 120.0 if not open else 95.0
+	var side := to.orthogonal().normalized() * strafe
+	move_dir = (side * 0.8 + to.normalized() * clampf((dist - want) / 40.0, -1.0, 1.0)).normalized()
+	if not room.los(p, d.at):
+		move_dir = _go(d.at, dt)
+	if d.b._hot(p + move_dir * 16.0) or room.blocked(p + move_dir * 14.0, 7.0):
+		strafe = -strafe
+		move_dir = (d.box.get_center() - p).normalized()
+	# shoot: all of it into an opening, a little at the plate otherwise
+	if int(pl.ammo) > 0 and float(pl.reload) <= 0.0 and float(pl.cool) <= 0.0 and room.los(p, d.at) and (open or int(pl.ammo) > int(room.stats().mag) * 0.6):
+		room.fire()
+	elif int(pl.ammo) < int(room.stats().mag) * 0.6 and float(pl.reload) <= 0.0 and not open:
+		room.reload()
+	var due: float = d.due(p)
+	var k := "%s%d%d" % [d.mv, d.si, int(d.falls)]
+	if due < 9.0 and str(read.get("k", "")) != k:
+		read = {"k": k, "ok": rng.randf() < sharp, "at": rng.randf_range(0.06, 0.20)}
+	if due < float(read.get("at", 0.0)) and bool(read.get("ok", false)) and float(pl.roll) <= 0.0:
+		var out := side if d.mv in ["charge", "blast", "roar"] else (to.normalized() if dist < 60.0 and rng.randf() < 0.4 else side)
+		if room.blocked(p + out * 60.0, 7.0):
+			out = -out
+		move_dir = out
+		room.roll()
+		stats.rolls += 1
+	_unstick(dt, d.at)
+
+var t0 := -1.0
 
 ## On a flagship: out of whatever is marked on the deck, and once the decks go
 ## nothing matters but the way out.

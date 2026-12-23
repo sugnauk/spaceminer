@@ -2,6 +2,34 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.297.0 (2026-12-23)
+
+- New side story, Higher Ground: settlers on Mercato have built a village on a hill, and the hill is a sleeping Hillback. Three missions, from a lost survey peg to the morning it gets up.
+- Get everybody out of their houses before it wakes, call it with the herding horns and bring down the two people still on its back.
+- Then lead it home with the long horn, where it turns round and goes back to sleep, or call it out and fight it. What you do decides who thinks well of you and what people say about you.
+- Three new people with looks of their own: Speaker Abara, Hester Quayle and young Pip.
+
+## v0.296.0 (2026-12-23)
+
+- Developer mode (Settings > Developer, or F8) can now jump you straight to any boss, giant beast, mission, linked run, story chapter, station, base, city or landing site, with gear to match.
+- Jumps happen in a test game, a copy of your save. Your own game stays exactly as you left it, and one button takes you back.
+- Developer mode can also dress you in any armour, hand you any gun, and heal and restock you on the spot.
+- Developer mode, fleet battle size and the on-foot minimap switch now stay as you set them after a restart.
+- Every ship in the yards now turns up in missions: hired freighters in convoys, police stops, distress calls, dead ships, parked traders and whole ships to steal.
+- Wanted captains fly stolen warships. The warrant says which one.
+- Half of the jobs on foot come with something from your client to use on the way in: a stim, a throwable, or a meal on hunts and surveys.
+- Convoys sometimes carry goods made only in that region, and their crews leave you some when they get through.
+- Crates on site sometimes hold the region's own food, stims, throwables and armour, or a gun from the local shops.
+- Vharr broods and old security machines can now be holding the crew in rescue jobs.
+- New mission in the side story The White Ravager, "What the shaft woke": Halvorsen's blasting charges have woken an Ice kraken under a frozen lake, and that is what drove the White Ravager down to the town.
+- Fire the charges and fight the kraken, or cross the ice quietly, pull them by hand and let it sleep. Your choice changes who likes you, what people say about you and how the story's ending plays.
+- Games that have not yet picked an ending for The White Ravager get the new mission first. If you are already on the last hunt, or past it, you carry on where you were.
+- The Tinman is now a boss you have to learn: eight attacks, each with its own wind-up, speed and sound, strung together in sequences that change over three phases.
+- His armour stops most of your shots. Dodge, wait for the opening, and shoot the part that glows.
+- He has his own arena: a smelter with a furnace, slag channels, and pillars you can trick him into charging.
+- Rolling at the last moment slows time for a second and makes your next shots hit harder. Rolls come back quicker in boss fights.
+- Lose and you start again at the arena door with full health and ammo. You get three tries.
+
 ## v0.295.0 (2026-12-23)
 
 - Atlas has six new haulers on sale: the Drover, Bullock, Percheron, Dray, Teamster and Clydesdale. Each has a working part, from a turning drum of canisters to wagons that swing behind.
