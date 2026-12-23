@@ -34,6 +34,7 @@ var picks: Array = []            # one for each floor: the way to a shop is on t
 var kind := "station"
 var rng := RandomNumberGenerator.new()
 var turn := 0
+var track: Array = []            # points along the tube
 
 func _init(r):
 	room = r
@@ -101,7 +102,8 @@ func _transit():
 				if (i + int(side)) % 3 == 0:
 					room.props[0].append([picks[0].hologram(120.0, 116.0), q[0], 0.0, room.HALL_SLOT, 0.0, (q[0] as Vector2).y, 1.0])
 				continue
-			_board(q[0], atan(f.y / f.x), "goods")
+			if (q[0] as Vector2).y < (room.along(at_s, 0.0)[0] as Vector2).y:      # on the far side: one before the line would hide you riding by
+				_board(q[0], atan(f.y / f.x), "goods")
 
 ## A lit hoarding that stands beside the line, whichever way that runs.
 func _board(p: Vector2, turn_: float, what: String):
@@ -156,6 +158,13 @@ func _taken(f: int, x0: float, x1: float, y: float) -> Array:
 		var p: Vector2 = pr[1]
 		if p.x > x0 - 60.0 and p.x < x1 + 60.0 and p.y > y - 14.0 and p.y < y + 34.0 and not str(pr[0]).contains("wall") and not str(pr[0]).contains("rail"):
 			out.append(Vector2(p.x - 34.0, p.x + 34.0))
+	if room.get("loop") != null:          # along the tube the hall is open: no wall to hang on
+		if track.is_empty():
+			for i in range(int(float(room.loop) / 30.0)):
+				track.append(room.along(i * 30.0, 0.0)[0])
+		for q: Vector2 in track:
+			if q.x > x0 - 60.0 and q.x < x1 + 60.0 and absf(q.y - y) < 150.0:
+				out.append(Vector2(q.x - 45.0, q.x + 45.0))
 	for l in room.lifts:
 		if int(l.fl) == f and absf(l.p.y - y) < 130.0:
 			out.append(Vector2(l.p.x - 60.0, l.p.x + 60.0))
