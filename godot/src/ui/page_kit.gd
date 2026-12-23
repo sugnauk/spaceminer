@@ -9,6 +9,7 @@ extends RefCounted
 ##   body.add_child(Page.tiles(ui, [["LEVEL", "4", 0.3, c], ...]))
 ##   Page.face("vosk", "leader", "rust", 5)         # a drawn portrait
 
+const Cast := preload("res://src/onfoot/cast.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 const GAP := 8
 
@@ -193,10 +194,11 @@ static func face(who: String, role: String, side: String, scale := 5) -> Texture
 	var key := "%s|%s|%s|%d" % [who, role, side, scale]
 	if not _faces.has(key):
 		var px := FACE_N * scale / 2
-		_faces[key] = DPITexture.create_from_string(_face_svg(who, role, side, px))
+		var pic := Cast.portrait(who if Cast.has(who) else Cast.key_of(who))      # the stories' own people
+		_faces[key] = pic if pic != null else DPITexture.create_from_string(_face_svg(who, role, side, px))
 	var r := TextureRect.new()
 	r.texture = _faces[key]
-	r.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	r.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	r.custom_minimum_size = Vector2.ONE * (FACE_N * scale / 2)

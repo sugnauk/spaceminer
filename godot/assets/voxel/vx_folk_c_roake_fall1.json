@@ -1,14 +1,14 @@
 {
  "name": "vx_folk_c_roake_fall1",
  "voxel": 1.5,
- "w": 38,
+ "w": 46,
  "h": 34,
  "pad": 1,
- "depth": 25,
+ "depth": 31,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
  "fine": 0.5,
- "off": 10.5,
+ "off": 13.5,
  "facing": "+x"
 }

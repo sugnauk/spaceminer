@@ -1,14 +1,14 @@
 {
  "name": "vx_folk_c_fenn_fall1",
  "voxel": 1.5,
- "w": 36,
+ "w": 44,
  "h": 34,
  "pad": 1,
- "depth": 28,
+ "depth": 39,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
  "fine": 0.5,
- "off": 9.75,
+ "off": 12.75,
  "facing": "+x"
 }

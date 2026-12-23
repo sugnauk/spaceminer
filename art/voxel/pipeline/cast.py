@@ -38,8 +38,8 @@ AY = np.abs(Y)
 STAND = ("idle",)
 WALK = ("walk0", "walk0h", "walk1", "walk1h")
 LAST = ("kneel",)
-# who you fight on foot (cast.gd fight()): they walk, shoot, give up and fall
-FIGHTS = ("roake", "corran", "halloran", "fenn", "marr", "shaw", "teague", "sorrel")
+# who you fight or walk with on foot (cast.gd): they walk, shoot, give up and fall
+MOVERS = ("roake", "corran", "halloran", "fenn", "marr", "shaw", "teague", "sorrel", "brack", "voll")
 ARMS = ("idle", "talk0", "talk1", "fold", "hips")
 seg, rbox = S.seg, S.rbox
 
@@ -422,7 +422,7 @@ def tarrant(m, f):
     put(m, (np.hypot(X - 3, Y - 13) < 3) & (Z > 34) & (Z < 35.4), "steel")
 
 
-def ash(m, f):
+def tobin(m, f):
     """Smuggles fever medicine: a patched green jacket, a white crate with a cross."""
     put(m, f.torso(14, 27, g=1), "fabric_sage")
     m.box(5, 1, 16, 6.4, 4, 19, "fabric_rust")
@@ -446,10 +446,11 @@ def corran(m, f):
     for z in (15, 18, 21):
         S.sym(m, 5, 3, z, 6.6, 4, z + 1, "gold")
     S.belt(m, f, mat="dark", buckle="gold", g=2, pouches=False)
-    q = np.sqrt((X - 2) ** 2 + (Y - 10.4) ** 2 + ((Z - 10.6) * 1.15) ** 2)
-    put(m, q < 3.4, "copper")
-    seg(m, (4.6, 10.4, 10.6), (7.4, 10.4, 13), 0.8, "copper")
-    put(m, (np.abs(np.hypot(X - 2, Z - 14) - 2.4) < 0.7) & (np.abs(Y - 10.4) < 0.7) & (Z > 14), "brass")
+    if not f.drop and f.pose not in ("up", "bound"):                # (on their knees it is under the leg)
+        q = np.sqrt((X - 2) ** 2 + (Y - 10.4) ** 2 + ((Z - 10.6) * 1.15) ** 2)
+        put(m, q < 3.4, "copper")
+        seg(m, (4.6, 10.4, 10.6), (7.4, 10.4, 13), 0.8, "copper")
+        put(m, (np.abs(np.hypot(X - 2, Z - 14) - 2.4) < 0.7) & (np.abs(Y - 10.4) < 0.7) & (Z > 14), "brass")
     seg(m, (2, -9.4, 15), (-6, -11.6, 3), 0.9, "steel")              # a cutlass on the other
     put(m, np.sqrt((X - 2.6) ** 2 + (Y + 9.4) ** 2 + (Z - 15.6) ** 2) < 2, "gold")
 
@@ -563,7 +564,7 @@ G["c_crowe"] = dict(shirt="umbra_black", legs=("umbra_black", "dark"), boots=("t
 G["c_lamplighter"] = dict(shirt="umbra_black", legs=("umbra_black", "dark"), boots=("flat", "umbra_black", "dark"), top=lamplighter, **sleeve("umbra_black", "umbra_black2", "opt_yellow2", "dark"))
 G["c_merriweather"] = dict(shirt="rock_ice", legs=("wood_warm2", "bark2"), boots=("cuff", "wood_warm2", "white"), top=merriweather, **sleeve("rock_ice", "blue", "white", "wood_warm2"))
 G["c_tarrant"] = dict(shirt="rust2", legs=("bark2", "dark"), boots=("cuff", "bark2", "brass"), top=tarrant, **sleeve("ivory2", "fabric_oat2", "brass", "bark2", roll=True))
-G["c_ash"] = dict(shirt="fabric_sage", legs=("wood_warm2", "bark2"), boots=("cuff", "bark2", "fabric_oat2"), top=ash, **sleeve("fabric_sage", "pine2", "fabric_oat", "wood_warm2"))
+G["c_tobin"] = dict(shirt="fabric_sage", legs=("wood_warm2", "bark2"), boots=("cuff", "bark2", "fabric_oat2"), top=tobin, **sleeve("fabric_sage", "pine2", "fabric_oat", "wood_warm2"))
 G["c_corran"] = dict(shirt="white", legs=("ivory2", "fabric_oat2"), boots=("cuff", "dark", "bark2"), top=corran, **sleeve("umbra_violet", "corv_navy2", "white", "ivory2"))
 G["c_halloran"] = dict(shirt="umbra_black", legs=("umbra_black", "dark"), boots=("tall", "umbra_black2", "steel"), top=halloran, arm=halloran_arm, **sleeve("umbra_black", "umbra_black2", "steel", "white"))
 G["c_fenn"] = dict(shirt="ter_path", legs=("ter_dirt2", "bark2"), boots=("cuff", "bark2", "copper"), top=fenn, **sleeve("ter_path", "ter_dirt2", "copper", "bark2"))
@@ -839,7 +840,7 @@ FACES.update({
     "lamplighter": (dict(skin="round", lid="", eyes="dark", nose="straight", mouth="level", hair="", colour="black"), hood("umbra_black", "opt_yellow2", "lamp_amber")),
     "merriweather": (dict(skin="round", lid="", eyes="ice", nose="broad", mouth="smile", ear="round", brow="heavy", hair="braids", colour="white", detail="lines"), ear_hat),
     "tarrant": (dict(skin="broad", lid="", eyes="brown", nose="broad", mouth="level", ear="round", brow="heavy", hair="", colour="ginger", beard="long", detail="lines"), lamp_hat("brass", "rust2", "lamp_amber")),
-    "ash": (dict(skin="round", lid="", eyes="brown", nose="button", mouth="frown", ear="round", brow="straight", hair="shag", colour="chestnut", beard="stubble", detail="tired", mark="freckles"), beanie),
+    "tobin": (dict(skin="round", lid="", eyes="brown", nose="button", mouth="frown", ear="round", brow="straight", hair="shag", colour="chestnut", beard="stubble", detail="tired", mark="freckles"), beanie),
     "corran": (dict(skin="slim", lid="", eyes="blue", nose="straight", mouth="smile", ear="round", brow="straight", hair="long", colour="dark", beard="tash", jewel="stud"), plumed),
     "halloran": (dict(skin="broad", lid="narrow", eyes="ice", nose="broad", mouth="frown", ear="round", brow="stern", hair="crop", colour="grey", beard="tash", detail="lines"), police_cap),
     "fenn": (dict(skin="round", lid="", eyes="hazel", nose="straight", mouth="level", ear="round", brow="straight", hair="", colour="dark", beard="short", detail="hollow"), lamp_hat("copper", "gunmetal2")),
@@ -939,15 +940,15 @@ def ilu_head():
 
 MODELS = {}
 for _k in FACES:
-    for _p in STAND + (WALK + LAST if _k in FIGHTS else ()):
+    for _p in STAND + (WALK + LAST if _k in MOVERS else ()):
         MODELS["vx_folk_c_%s_%s" % (_k, _p)] = (lambda k=_k, p=_p: K.crop(own(K.dress("c_" + k, p), k)))
-    for _p in ARMS + (WALK + ("rifle", "up", "bound") if _k in FIGHTS else ()):
+    for _p in ARMS + (WALK + ("rifle", "up", "bound") if _k in MOVERS else ()):
         MODELS["vx_folk_c_%s_a_%s" % (_k, _p)] = (lambda k=_k, p=_p: K.crop(own(K.sleeves("c_" + k, p), k)))
-    for _p in ("fall1", "down") if _k in FIGHTS else ():
+    for _p in ("fall1", "down") if _k in MOVERS else ():
         MODELS["vx_folk_c_%s_%s" % (_k, _p)] = (lambda k=_k, p=_p: fallen(k, p))
     MODELS["vx_folk_head_c_" + _k] = (lambda k=_k: K.made(FACES[k][0], over=FACES[k][1]))
 for _k in ORUUN:
-    for _p in ARMS:
+    for _p in ARMS + (("sit",) if _k == "auren" else ()):
         MODELS["vx_chr_oruun_%s_%s" % (_k, _p)] = (lambda k=_k, p=_p: ORUUN[k](p))
 for _k in ("solune", "auren", "marune"):
     MODELS["vx_chr_oruun_head_" + _k] = (lambda k=_k: O.head(k))

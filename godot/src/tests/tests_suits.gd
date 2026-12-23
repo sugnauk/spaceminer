@@ -12,7 +12,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_catalogue, test_upgrades, test_classes, test_carry, test_pack, test_site_loot, test_body_box, test_robots, test_shop, test_creator, test_shop_dest, test_inventory_ui, test_slot_grid, test_inventory_screen, test_floor_drops, test_gait, test_stairs, test_folk, test_armoury_wall, test_cloth, test_carried, test_layers, test_perks]
+	return [test_catalogue, test_upgrades, test_classes, test_carry, test_pack, test_site_loot, test_body_box, test_robots, test_shop, test_creator, test_shop_dest, test_inventory_ui, test_slot_grid, test_inventory_screen, test_floor_drops, test_gait, test_stairs, test_folk, test_cast, test_armoury_wall, test_cloth, test_carried, test_layers, test_perks]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -919,6 +919,38 @@ func test_stairs():
 
 ## Everyone who isn't you or an enemy (onfoot/folk.gd): a model for each
 ## outfit, pose and head, and people who stay themselves.
+## The stories' own people: every model, pose and picture they need, and the
+## names the stories call them by.
+func test_cast():
+	var Cast := preload("res://src/onfoot/cast.gd")
+	var has := func(n: String) -> bool: return FileAccess.file_exists("res://assets/voxel/%s.json" % n)
+	var missing := []
+	for k in Cast.WHO:
+		var w: Dictionary = Cast.WHO[k]
+		var want: Array = ["head_c_" + k, "c_%s_idle" % k].map(func(n): return "vx_folk_" + n) + ["idle", "talk0", "talk1", "fold", "hips"].map(func(a): return "vx_folk_c_%s_a_%s" % [k, a])
+		if w.has("oruun"):
+			want = ["head_" + k, k + "_idle", k + "_talk0", k + "_talk1"].map(func(n): return "vx_chr_oruun_" + n)
+		elif w.has("model"):
+			want = [str(w.model)]
+		missing += want.filter(func(n): return not has.call(n))
+		if Cast.portrait(k) == null:
+			missing.append("picture of " + k)
+	ok(missing.is_empty(), "every story character has their models and picture (missing: %s)" % [missing])
+	var fights := []
+	for k in ["roake", "corran", "halloran", "fenn", "marr", "shaw", "teague", "sorrel"]:
+		for q in ["walk0", "walk0h", "walk1", "walk1h", "kneel", "fall1", "down", "a_rifle", "a_up", "a_bound", "a_walk0"]:
+			if not has.call("vx_folk_c_%s_%s" % [k, q]):
+				fights.append("%s_%s" % [k, q])
+	ok(fights.is_empty(), "the ones you fight can walk, shoot, give up and fall (missing: %s)" % [fights])
+	var names := {"Dagny Brack": "brack", "Captain Gil Corran": "corran", "Admiral Holt": "holt", "Commissioner Okafor": "okafor", "Warmaster Haldane": "haldane", "Captain Jo Nobody": ""}
+	ok(names.keys().all(func(n): return Cast.key_of(n) == names[n]), "the stories' names for them are known")
+	ok(Cast.foe({"boss": true, "name": "Sela Roake"}) == "roake" and Cast.foe({"boss": false, "name": "Sela Roake"}) == "" and Cast.foe({"boss": true, "name": "Ilu"}) == "", "a captain out of a story looks like themselves in a fight")
+	var strangers: Array = []
+	for k in Cast.WHO:
+		if not g.people.def(k).is_empty() and Cast.key_of(str(g.people.def(k).name)) != k:
+			strangers.append(k)
+	ok(strangers.is_empty(), "names match the People list (wrong: %s)" % [strangers])
+
 func test_folk():
 	var Folk := preload("res://src/onfoot/folk.gd")
 	var Wardrobe := preload("res://src/art/wardrobe.gd")

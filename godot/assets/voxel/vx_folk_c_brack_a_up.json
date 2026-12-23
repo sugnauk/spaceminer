@@ -1,0 +1,14 @@
+{
+ "name": "vx_folk_c_brack_a_up",
+ "voxel": 1.5,
+ "w": 26,
+ "h": 28,
+ "pad": 1,
+ "depth": 30,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "facing": "+x",
+ "fine": 0.5,
+ "base": 1
+}
