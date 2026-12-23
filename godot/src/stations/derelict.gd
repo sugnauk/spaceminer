@@ -40,6 +40,7 @@ extends Node2D
 ## for the bounty. Leaving hands what you took back to boarding.on_leave().
 
 const Cast := preload("res://src/onfoot/cast.gd")
+const GunMods := preload("res://src/onfoot/gun_mods.gd")
 const Voxel := preload("res://src/art/voxel.gd")
 const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
 const Vary := preload("res://src/art/vx_vary.gd")
@@ -980,7 +981,7 @@ func _process(dt: float):
 	var vs := get_viewport_rect().size
 	var sy := cos(deg_to_rad(view_deg))
 	var vt := tan(deg_to_rad(view_deg))
-	var focus: Vector2 = player.p - Vector2(0, (GUN_H + floor_rise(player.p)) * vt) + (aim * 70.0 if player.aim else aim * 24.0)
+	var focus: Vector2 = player.p - Vector2(0, (GUN_H + floor_rise(player.p)) * vt) + (aim * 70.0 * float(stats().get("look", 1.0)) if player.aim else aim * 24.0)
 	focus = frame_on(focus)
 	cam = cam.lerp(focus, minf(1.0, dt * 6.0)) if dt > 0.0 else focus
 	var z := ZOOM * FootZoom.tick(dt) * (FootZoom.SHIP_ZOOM if ship_mode else 1.0) * wide()
@@ -1087,7 +1088,10 @@ func step_player(dt: float):
 		var ma := mouse_room() - p
 		if ma.length() > 4.0:
 			aim = ma.normalized()
+	var aimed: bool = player.get("aim", false)
 	player.aim = bot.ads if bot != null else Input.is_action_pressed("ads") and not g.controls.ui_captures_any()
+	if player.aim and not aimed:
+		player.aim_t0 = t
 	var raw: Vector2 = g.controls.move_vector() if bot == null else bot.move_dir
 	# v0.83.1 the station walk (Gait, as in the exchange and hangar): steps
 	# ease in and out over a beat instead of snapping to full speed, and
@@ -1434,7 +1438,7 @@ func shoot(gs: Dictionary):
 		return
 	tricks.ready(gs)
 	player.ammo = int(player.ammo) - 1
-	var spread: float = float(gs.spread) * (1.0 + float(player.get("bloom", 0.0))) * (0.4 if player.aim else 1.0) * SiteOffer.grip(self, gs, true)
+	var spread: float = float(gs.spread) * (1.0 + float(player.get("bloom", 0.0))) * GunMods.steady(gs, player, t) * SiteOffer.grip(self, gs, true)
 	player.bloom = minf(1.8, float(player.get("bloom", 0.0)) + float(gs.get("kick", 0.1)))
 	# v0.26 crafted guns: a charge rifle's capacitor fills between shots
 	var dmg := float(gs.dmg)
@@ -1477,7 +1481,7 @@ func shoot(gs: Dictionary):
 		bullets.append(b)
 	tricks.after(gs)
 	var big := 0.8 + charged * 0.4 if gs.has("charge") else 1.0
-	flashes.append({"p": muzzle, "a": aim.angle(), "t": GunFx.blast_time(gk), "t0": GunFx.blast_time(gk), "size": float(gs.get("flash", 6.0)) * big, "col": col, "shot": shot, "gun": gk, "k": big, "who": player.p})
+	flashes.append({"far": GunMods.reach(g.personal.gun()), "p": muzzle, "a": aim.angle(), "t": GunFx.blast_time(gk), "t0": GunFx.blast_time(gk), "size": float(gs.get("flash", 6.0)) * big, "col": col, "shot": shot, "gun": gk, "k": big, "who": player.p})
 	gfx.fired(gk, big)
 	var cs := str(gs.get("casing", ""))
 	if cs != "" and casings.size() < 60:
@@ -3090,7 +3094,7 @@ func body_loot(e: Dictionary) -> Array:
 	var its: Array = []
 	if LOOT_GUNS.has(fk) and (rng.randf() < 0.45 or e.boss):
 		var gl: Array = LOOT_GUNS[fk]
-		its.append({"k": "gun:%s:%d" % [gl[rng.randi() % gl.size()], mini(2, roll_rarity(1)) if e.boss else 0], "n": 1})
+		its.append({"k": GunMods.found("gun:%s:%d" % [gl[rng.randi() % gl.size()], mini(2, roll_rarity(1)) if e.boss else 0], rng), "n": 1})
 	if rng.randf() < (0.6 if e.boss else 0.2):
 		var pc := roll_piece()
 		if pc != "":
@@ -3630,7 +3634,7 @@ func vault_loot() -> Array:
 	var pick: Array = pool[rng.randi() % pool.size()]
 	if g.personal.owns(pick[0], pick[1]):
 		var gk: String = ["rifle", "smg", "shotgun", "machpistol"][rng.randi() % 4]
-		its.append({"k": "gun:%s:3" % gk, "n": 1})
+		its.append({"k": GunMods.found("gun:%s:3" % gk, rng), "n": 1})
 		loot_log.append("Relic " + str(g.personal.WEAPONS[gk].name))
 	else:
 		its.append({"k": "suit:%s:%s" % [pick[0], pick[1]], "n": 1})
@@ -3910,6 +3914,7 @@ var layout_view = null
 
 func draw_room(v):
 	SiteDark.lights(self, v)        # the suit light's beam first, so it gets light slots
+	GunMods.eye(self, v)
 	if layout != null:
 		if layout_view == null:
 			layout_view = LayoutView.new(self)
@@ -4245,7 +4250,7 @@ func hud_guns() -> Array:
 		var gd: Dictionary = guns[i]
 		var on: bool = gd == g.personal.gun()
 		var nm: String = str(g.personal.WEAPONS.get(str(gd.key), {}).get("name", "")).trim_prefix("Kessler ").get_slice(" ", 0)
-		var tex = preload("res://src/ui/ui_style.gd").gun_pic(str(gd.key))
+		var tex = preload("res://src/ui/ui_style.gd").gun_view(g, gd)
 		out.append({"icon": "cannon", "tex": tex, "col": Color(g.personal.RARITY_COL[int(gd.get("r", 0))]), "hot": on, "dim": not on,
 			"name": nm.left(1).to_upper() + nm.substr(1),
 			"key": "" if guns.size() < 2 else g.controls.label("gun_next") if pad and not on else "" if pad else g.controls.label("gun_%d" % (i + 1))})

@@ -4,11 +4,13 @@ extends SceneTree
 ## eight angles aiming, the same lowered, then with it on its clips (big
 ## guns slung across the back, sidearms on the hip).
 ##   godot --path godot -s res://tools/gun_sheet.gd -- out.png [gun1,gun2] [zoom] [set]
+## A gun can have attachments on: rifle+farglass+hush+bipod (gun_mods.gd).
 ## set: an armour set key to wear (suits.gd SETS), "" for the flight suit.
 
 const Suits = preload("res://src/onfoot/suits.gd")
 const Voxel = preload("res://src/art/voxel.gd")
 const Personal = preload("res://src/onfoot/personal.gd")
+const GunMods = preload("res://src/onfoot/gun_mods.gd")
 
 var guns: Array = []
 var out := "/tmp/gun_sheet.png"
@@ -53,7 +55,7 @@ func _initialize():
 	layer.set_tint(60, Color("#e8e8e8"))
 	layer.set_tint(61, Color("#3a8fd8"))
 	# straight from the files, so guns just exported need no import first
-	for k in guns + ["rifle", "shotgun"]:
+	for k in guns.map(func(q): return str(q).get_slice("+", 0)) + ["rifle", "shotgun"]:
 		for kind in ["vx_gun_", "vx_chr_gun_", "vx_chr_gunlow_", "vx_chr_gunload_", "vx_chr_gunback_", "vx_chr_gunback2_", "vx_chr_gunhip_"]:
 			var f := ProjectSettings.globalize_path("res://assets/voxel/" + kind + str(k) + ".png")
 			if FileAccess.file_exists(f):
@@ -93,18 +95,19 @@ func _person(v, p: Vector2, face: float, pose: String, gl: Array, drawn: int, pk
 func _draw_sheet(v):
 	var span := 40.0
 	for i in range(guns.size()):
-		var key := str(guns[i])
+		var key := str(guns[i]).get_slice("+", 0)
 		var cy := float(i) * span * 1.25
 		var big := str(Personal.WEAPONS[key].get("cls", "big")) == "big"
-		v.put("vx_gun_" + key, Vector2(0, cy), 0.0, 1.0, Color(0, 0, 0, 1), 0.0, cy)
-		var gl: Array = [{"key": key}]
+		v.put("vx_gun_" + str(guns[i]), Vector2(0, cy), 0.0, 1.0, Color(0, 0, 0, 1), 0.0, cy)
+		var mine := GunMods.from_item("gun:%s:0:%s" % [key, str(guns[i]).trim_prefix(key)])
+		var gl: Array = [mine]
 		for j in range(8):
 			var f := PI * 0.25 * j + 0.2
 			_person(v, Vector2(span * (1.4 + j), cy), f, "aim" if j % 2 == 0 else "aim_walk0", gl, 0)
 			_person(v, Vector2(span * (9.6 + j), cy), f, "low" if j % 2 == 0 else "low_walk0", gl, 0)
 		# weapon down: big guns behind the shoulders (with a rifle), the
 		# sidearm in its holster
-		var down: Array = [{"key": key}, {"key": "rifle" if key != "rifle" else "shotgun"}] if big else [{"key": "rifle"}, {"key": key}]
+		var down: Array = [mine, {"key": "rifle" if key != "rifle" else "shotgun"}] if big else [{"key": "rifle"}, mine]
 		_person(v, Vector2(span * 17.8, cy), -PI * 0.5 + 0.4, "idle", down, -1, "fieldpack" if big else "")
 		_person(v, Vector2(span * 18.8, cy), PI * 0.5 - 0.5, "walk0", down, -1, "fieldpack" if big else "")
 		_person(v, Vector2(span * 19.8, cy), PI + 0.2, "idle", down, -1, "fieldpack" if big else "")

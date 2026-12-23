@@ -32,6 +32,7 @@ extends RefCounted
 
 const Refit := preload("res://src/core/refit.gd")
 const Suits := preload("res://src/onfoot/suits.gd")
+const GunMods := preload("res://src/onfoot/gun_mods.gd")
 const Bosses := preload("res://src/onfoot/bosses.gd")
 const GunData := preload("res://src/onfoot/gun_data.gd")
 const GunTricks := preload("res://src/onfoot/gun_tricks.gd")
@@ -386,6 +387,12 @@ func stock(zone: String) -> Array:
 	if zone == "guns" and lo != null:
 		for k in lo.mag_keys().slice(0, 3):
 			out.append({"kind": "mag", "key": str(k)})
+	# attachments: the bench with all of them, and two of this shop's own pick
+	if zone == "guns" and g.get("gmods") != null:
+		out.append({"kind": "gunbench", "key": ""})
+		var all: Array = GunMods.MODS.keys()
+		for i in range(2):
+			out.append({"kind": "gunmod", "key": all[posmod(int(g.S.current) * 5 + i * 7, all.size())]})
 	return out
 
 ## Kinds whose lock means "not sold to you here" (not "come back later"):
@@ -713,6 +720,19 @@ func info(item: Dictionary) -> Dictionary:
 				d.lock = "Equipped" if str(p.gun().key) == str(item.key) else ""
 			d.model = "vx_gun_" + str(item.key)
 			d.scale = -18.0 if big else -11.0
+		"gunmod":
+			var gm: Dictionary = GunMods.MODS.get(str(item.key), {})
+			d.name = str(gm.get("name", item.key))
+			d.desc = "%s: %s %s. Fits any gun with the place for it, except Vharr ones. You have %d loose." % [str(GunMods.SLOT_NAMES[gm.slot]), str(gm.desc), str(gm.short), g.gmods.loose(str(item.key))]
+			d.price = g.gmods.price(str(item.key)) * markup("gun")
+			d.model = "vx_gmod_" + str(item.key)
+			d.scale = 1.0
+		"gunbench":
+			d.name = "Attachment bench"
+			d.desc = "Sights, barrels, silencers and grips: see them on your own guns, buy them and have them fitted."
+			d.verb = "Use"
+			d.model = "vx_gmod_farglass"
+			d.scale = 1.0
 		"medpen":
 			d.name = "Health shot"
 			d.desc = "Heals %d on foot (Q). You carry %d of %d." % [int(p.medpen_heal()), int(p.st().medpens), p.MEDPEN_MAX]
@@ -1250,6 +1270,8 @@ func _buy(item: Dictionary) -> bool:
 			return buy_set(str(item.key))
 		"gun":
 			return p.buy_gun(str(item.key))
+		"gunmod":
+			return g.gmods.buy(str(item.key), g.gmods.price(str(item.key)) * markup("gun"))
 		"medpen":
 			return g.gear.buy_medpen() if g.get("gear") != null else p.buy_medpen()
 		"grenade":

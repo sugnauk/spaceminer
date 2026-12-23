@@ -12,6 +12,7 @@ extends RefCounted
 
 const Bosses := preload("res://src/onfoot/bosses.gd")
 const Boosts := preload("res://src/onfoot/boosts.gd")
+const GunMods := preload("res://src/onfoot/gun_mods.gd")
 const Guns := preload("res://src/onfoot/gun_data.gd")
 const Loadout := preload("res://src/onfoot/loadout.gd")
 const Suits := preload("res://src/onfoot/suits.gd")
@@ -103,7 +104,7 @@ static func _item(room, b: int, what: String, n: int) -> Array:
 		"cooked":
 			k = "boost:" + str(_any(rng, Boosts.COOKED))
 		"gun":
-			k = "gun:%s:%d" % [gun(room, si), b]
+			k = GunMods.found("gun:%s:%d" % [gun(room, si), b], rng)      # the better ones may carry an attachment
 		"armour":
 			k = "suit:%s:%s" % [_any(rng, Suits.SLOTS), _any(rng, sets(b + 1))]
 		"regional":

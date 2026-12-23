@@ -706,6 +706,8 @@ func open(t: String):
 	refresh()
 
 func close():
+	if w_inventory != null and w_inventory.screen != null:
+		w_inventory.screen.fit = null
 	if win.visible:
 		g.audio.play("ui_close", Vector2.ZERO, -4.0)
 	win.hide()

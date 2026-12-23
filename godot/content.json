@@ -2093,6 +2093,248 @@
     "time": 30
    },
    {
+    "key": "gunmod_post",
+    "kind": "gunmod",
+    "mod": "post",
+    "ref": 500,
+    "name": "Post grip",
+    "desc": "Something to hold on to. 30% less kick.",
+    "tier": 1,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {
+     "33": 2
+    },
+    "time": 12
+   },
+   {
+    "key": "gunmod_spark",
+    "kind": "gunmod",
+    "mod": "spark",
+    "ref": 900,
+    "name": "Spark sight",
+    "desc": "One red dot in a hooded pane. Quick to use. Steadier from the hip and aimed.",
+    "tier": 1,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {
+     "37": 1,
+     "33": 1,
+     "5": 1
+    },
+    "time": 18
+   },
+   {
+    "key": "gunmod_claw",
+    "kind": "gunmod",
+    "mod": "claw",
+    "ref": 900,
+    "name": "Talon grip",
+    "desc": "A hooked grip with a spare magazine clip. 15% quicker reload.",
+    "tier": 1,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {
+     "33": 2,
+     "35": 2
+    },
+    "time": 18
+   },
+   {
+    "key": "gunmod_lamp",
+    "kind": "gunmod",
+    "mod": "lamp",
+    "ref": 1200,
+    "name": "Lamp and laser",
+    "desc": "A torch and a laser in one box. Lights further ahead, shows your line of fire.",
+    "tier": 1,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {
+     "37": 2,
+     "34": 2
+    },
+    "time": 20
+   },
+   {
+    "key": "gunmod_bipod",
+    "kind": "gunmod",
+    "mod": "bipod",
+    "ref": 1400,
+    "name": "Bipod",
+    "desc": "Two legs that fold down when you stop. Twice as steady when you stand still.",
+    "tier": 2,
+    "sources": [
+     "shop",
+     "derelict",
+     "mission"
+    ],
+    "price": 900,
+    "known": false,
+    "mats": {
+     "33": 4,
+     "35": 3
+    },
+    "time": 25
+   },
+   {
+    "key": "gunmod_bell",
+    "kind": "gunmod",
+    "mod": "bell",
+    "ref": 1500,
+    "name": "Bell mouth",
+    "desc": "A flared mouth for close work. 15% more damage, 25% less range.",
+    "tier": 2,
+    "sources": [
+     "shop",
+     "derelict",
+     "mission"
+    ],
+    "price": 900,
+    "known": false,
+    "mats": {
+     "33": 5,
+     "34": 5
+    },
+    "time": 25
+   },
+   {
+    "key": "gunmod_hush",
+    "kind": "gunmod",
+    "mod": "hush",
+    "ref": 1600,
+    "name": "Hush",
+    "desc": "A silencer wrapped in ribs. Heard from a third as far, 8% less damage.",
+    "tier": 2,
+    "sources": [
+     "shop",
+     "derelict",
+     "mission"
+    ],
+    "price": 900,
+    "known": false,
+    "mats": {
+     "35": 4,
+     "43": 1
+    },
+    "time": 30
+   },
+   {
+    "key": "gunmod_hunter",
+    "kind": "gunmod",
+    "mod": "hunter",
+    "ref": 1800,
+    "name": "Hunter scope",
+    "desc": "Short, fat and hard to break. 30% tighter aim, 10% more range.",
+    "tier": 2,
+    "sources": [
+     "shop",
+     "derelict",
+     "mission"
+    ],
+    "price": 900,
+    "known": false,
+    "mats": {
+     "37": 2,
+     "5": 4,
+     "33": 2
+    },
+    "time": 30
+   },
+   {
+    "key": "gunmod_howler",
+    "kind": "gunmod",
+    "mod": "howler",
+    "ref": 2000,
+    "name": "Howler brake",
+    "desc": "Slots that throw the blast sideways. 45% less kick, louder.",
+    "tier": 2,
+    "sources": [
+     "shop",
+     "derelict",
+     "mission"
+    ],
+    "price": 900,
+    "known": false,
+    "mats": {
+     "35": 6,
+     "43": 1
+    },
+    "time": 30
+   },
+   {
+    "key": "gunmod_longbarrel",
+    "kind": "gunmod",
+    "mod": "longbarrel",
+    "ref": 2200,
+    "name": "Long barrel",
+    "desc": "A fluted barrel with a ringed end. 20% more range, 8% more damage, slower reload.",
+    "tier": 3,
+    "sources": [
+     "derelict",
+     "mission",
+     "vault",
+     "boss"
+    ],
+    "price": 0,
+    "known": false,
+    "mats": {
+     "33": 4,
+     "35": 8
+    },
+    "time": 35
+   },
+   {
+    "key": "gunmod_farglass",
+    "kind": "gunmod",
+    "mod": "farglass",
+    "ref": 3200,
+    "name": "Farglass",
+    "desc": "A scope as long as your forearm. 30% more range, very tight aim, slow to settle.",
+    "tier": 3,
+    "sources": [
+     "derelict",
+     "mission",
+     "vault",
+     "boss"
+    ],
+    "price": 0,
+    "known": false,
+    "mats": {
+     "37": 4,
+     "5": 8,
+     "35": 3
+    },
+    "time": 45
+   },
+   {
+    "key": "gunmod_owl",
+    "kind": "gunmod",
+    "mod": "owl",
+    "ref": 3800,
+    "name": "Owl eye",
+    "desc": "Two green eyes that see warm things. Enemies glow in the dark while you aim.",
+    "tier": 3,
+    "sources": [
+     "derelict",
+     "mission",
+     "vault",
+     "boss"
+    ],
+    "price": 0,
+    "known": false,
+    "mats": {
+     "40": 1,
+     "37": 5,
+     "5": 3
+    },
+    "time": 50
+   },
+   {
     "key": "meal_stirfry",
     "kind": "meal",
     "food": "stirfry",

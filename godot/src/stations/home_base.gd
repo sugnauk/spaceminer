@@ -35,6 +35,7 @@ extends Node2D
 ## base tile (x, y) is grid cell (x / CW, y / CH).
 
 const Folk := preload("res://src/onfoot/folk.gd")
+const GunMods := preload("res://src/onfoot/gun_mods.gd")
 const LiftBank := preload("res://src/stations/lift_bank.gd")
 const LiftCar := preload("res://src/stations/lift_car.gd")
 const Voxel := preload("res://src/art/voxel.gd")
@@ -2261,7 +2262,7 @@ func draw_armoury(v):
 		if not visible_at(hp, 60.0, 30.0):
 			continue
 		v.put("vx_arm_plinth", hp, 0.0, 1.0, tn, 0.0, hp.y)
-		var m := "vx_int_gun_" + str(g.personal.gun().get("key", "pistol"))
+		var m := "vx_int_gun_" + str(g.personal.gun().get("key", "pistol")) + GunMods.tag(g.personal.gun())
 		if v.has_sprite(m):
 			v.put(m, hp, t * 0.8, 1.8, Color(0, 0, 0.18 + 0.1 * sin(t * 3.0), 1), 16.0 + sin(t * 1.5) * 1.5, hp.y + 0.5)
 		v.add_light(hp, 24.0, 70.0, Armoury.CYAN, 0.9)
