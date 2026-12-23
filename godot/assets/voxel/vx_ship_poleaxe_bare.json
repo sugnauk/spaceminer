@@ -2,7 +2,7 @@
  "name": "vx_ship_poleaxe_bare",
  "voxel": 1.5,
  "w": 228,
- "h": 152,
+ "h": 144,
  "pad": 2,
  "depth": 59,
  "volume_atlas": true,
@@ -64,11 +64,11 @@
   "lights": [
    [
     66.0,
-    -72.9
+    -69.0
    ],
    [
     66.0,
-    72.9
+    69.0
    ],
    [
     -90.0,

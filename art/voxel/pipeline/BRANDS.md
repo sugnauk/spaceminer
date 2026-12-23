@@ -39,6 +39,7 @@ Hull ownership and brands:
 
 - **Optimus:** prospector (entry all-rounder), cutter (small miner), forge (L heat miner), dreadminer (L capital miner), worldbreaker (external formation breaker); collabs bastion (Optimus × WarTech, XL mining fortress with real guns) and scrapjaw (Optimus × Atlas, M salvager with claws and a stripping beam).
 - **WarTech:** kestrel (small fighter), hound (small bounty hunter: fast, tracking dish, light guns), halberd (M gunship, one optional turret seat); collabs harrow (WarTech × Corvane, L dropship with a rear deploy ramp and crew benches) and paragon (WarTech × Corvane, L flagship).
+- **WarTech, wider range** (`fine_wartech.py`, each with parts that work): tusker, stiletto, partisan (small), broadsword, cataphract (M), warhammer, bombard, poleaxe, culverin (L). Big ships in a new range are built round one moving centrepiece that fits the job, a different one each.
 - **Helix:** sparrow (small scout), seeker (M long-range scanner), nomad (M explorer), lifeline (M medical/rescue with a med bay and rescue lights); collab eclipse (Helix × Umbra, M stealth explorer).
 - **Atlas:** mule (small cargo), packhorse (M bulk hauler, most cargo per credit), lodestar (M ore-scooping collector with a big tractor ring, smaller hold), leviathan (XL transport).
 - **Corvane:** pilgrim (small two-seat drone tender), tender (L fleet command, drone cradles), monarch (XL carrier).

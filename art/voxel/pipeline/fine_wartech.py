@@ -312,8 +312,8 @@ def cataphract():
 def warhammer():
     """Heavy bomber: a plain grey spar of a hull between enormous swept wings,
     with eight engines slung ahead of them in pairs."""
-    m = Hull(152, 100, 34, 0.62)
-    wing = [(30, 5), (24, 9), (-27, 46.4), (-33, 48), (-38, 46.6), (-19, 14), (-20, 5)]
+    m = Hull(152, 95, 34, 0.62)
+    wing = [(30, 5), (24, 9), (-27, 45.6), (-33, 47), (-38, 45.8), (-19, 14), (-20, 5)]
     d = m.dist(wing)
     hz = 12.6 + np.clip(d * 0.42, 0, 3.4)
     m.prism(wing, 9.4, hz, G1, under=1.2)
@@ -376,7 +376,7 @@ def warhammer():
     m.anchor("door", 38, -7.5)
     m.edges(EDGE, 1.0)
     m.anchor("tractor", 0, 0)
-    m.nav(-31.6, 46.6, -69)
+    m.nav(-31.6, 45.8, -69)
     cargo(m, [(-24, 5), (-8, 14), (10, 10)])
     return m
 
@@ -503,9 +503,9 @@ def partisan():
 def poleaxe():
     """Heavy bomber: a wide armoured hammerhead full of launch cells, driven
     by a naked reactor spine and four great engine blocks at the far end."""
-    m = Hull(152, 100, 40, 0.68)
+    m = Hull(152, 95, 40, 0.68)
     # head: a broad slab, notched in the middle, cheeks swept forward
-    head = [(52, 0), (52, 7), (62, 13), (70, 30), (72, 42), (64, 47.4), (46, 47.4), (34, 40), (28, 22), (22, 12), (22, 0)]
+    head = [(52, 0), (52, 7), (62, 13), (70, 30), (72, 41), (64, 46), (46, 46), (34, 39.4), (28, 22), (22, 12), (22, 0)]
     m.prism(head, 4, 19, G2, bevel=3.4, under=3.4)
     for p in ([(58, 15), (64.6, 29), (52, 29), (42, 24), (38, 15)], [(65, 31), (67, 41), (62, 44.4), (48, 44.4), (40, 38.6), (38, 31)]):
         m.prism(p, 17, 21.8, G1, bevel=1.4, trim=G, tw=1.0)
@@ -526,7 +526,7 @@ def poleaxe():
         m.sheet(q, R if i in (1, 2) else P, 1)
         m.ink(q & (np.abs(m.x2 - x) < 0.5), "dark")
     # hammer ends
-    m.prism([(74, 45), (66, 49.4), (42, 49.4), (32, 44), (46, 44)], 2, 13, G, bevel=1.8, under=1.8, trim=R, tw=1.0)
+    m.prism([(74, 44), (66, 47), (42, 47), (32, 43), (46, 43)], 2, 13, G, bevel=1.8, under=1.8, trim=R, tw=1.0)
     # bridge: an armoured wedge set back in the notch
     m.loft([(12, 6.6, 8, 14, 24), (26, 9.6, 5, 14, 28), (40, 9.4, 4, 13, 27), (51, 5.6, 5, 12, 20.6), (57, 2.0, 8, 12, 15)], G1, top=2.6, bot=2.4)
     b = (m.X > 34) & (m.X < 54) & (m.Z > 20.6) & (m.Z < 24.6) & (m.AY < 10)
@@ -566,11 +566,11 @@ def poleaxe():
         for q in (4, 12):
             m.paint((np.abs(m.X - x - q) < 1.0) & (np.abs(m.AY - y) < r + 0.5) & (m.Z > z - r - 1) & (m.Z < z + r + 1), R if q == 12 else P, only=(G1,))
         m.bell(x - 8, y, z, r * 0.92, 9, band=R2)
-    m.paint((np.abs(m.Z - 8) < 0.7) & (m.AY > 44) & (np.mod(np.floor(m.X / 1.36), 4) < 2) & (m.X < 66), "window", only=(G,))
+    m.paint((np.abs(m.Z - 8) < 0.7) & (m.AY > 43) & (np.mod(np.floor(m.X / 1.36), 4) < 2) & (m.X < 66), "window", only=(G,))
     m.anchor("door", 18, -11.5)
     m.edges(EDGE, 1.0)
     m.anchor("tractor", 0, 0)
-    m.nav(44, 48.6, -60)
+    m.nav(44, 46, -60)
     cargo(m, [(-24, 14), (-10, 14), (30, 14)])
     return m
 

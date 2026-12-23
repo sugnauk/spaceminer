@@ -2,7 +2,7 @@
  "name": "vx_ship_warhammer_bare",
  "voxel": 1.5,
  "w": 250,
- "h": 166,
+ "h": 158,
  "pad": 2,
  "depth": 55,
  "volume_atlas": true,
@@ -80,11 +80,11 @@
   "lights": [
    [
     -47.4,
-    -69.9
+    -68.7
    ],
    [
     -47.4,
-    69.9
+    68.7
    ],
    [
     -103.5,
