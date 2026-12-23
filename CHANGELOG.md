@@ -2,6 +2,37 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.291.0 (2026-12-23)
+
+- Company security brings specialists to facilities, vaults, fortified posts and company convoys, alongside the usual guards
+- Drone handler: hangs back and flies two gun drones at you. Drop the handler and both drop
+- Screen trooper: walks behind a wall of light that stops your shots but not theirs. Go round it, use a grenade or shoot the generator on its back
+- Hound: a robot dog that comes round behind you and pins you. Roll or strike to throw it off
+- A third hidden criminal base: the Last Call, a dead luxury liner wedged into an asteroid in the Aurora Expanse, run by the Evening Set. Percy Lisle in the Narrows can point you to it, or you can find it yourself.
+- Walk the pool deck, the shop gallery and the first-class lounge, with stealth suits, Umbra guns and a bar that is out of the good bottles.
+- New: pit fights. Eight named fighters in order, on the sand where the ballroom floor was, in your own gear. Win the purse, put money on yourself, and take the champion's name. Losing only costs your stake.
+- New: plan a break-in with Lucan Fairweather. Pick the job, your way in, and who comes along for a share: someone to kill the cameras, a driver, an inside man or a safe cracker. He lends you more people as the Evening Set comes to trust you.
+- A new place to rob, only from his table: the night vault on the top floor of a bank.
+- Outposts have two more walk-in stores, in place of the last small stands: an armour hall and a food hall.
+- The armour hall shows eight whole suits, helmets and backpacks round a giant suit that opens and closes, with a fitting bay and a plate shop at work. You can try on and buy any piece there.
+- The food hall is built round an open fire with a belt of dishes going past the people sat at it, and has a bar, a noodle kitchen, a cafe with a garden and shared tables. All four sell the region's own dishes.
+- Old security machines still guard some derelicts, bunkers and abandoned mines. Five kinds, each with its own moves
+- Warden: shut behind two doors that shrug off bullets. They swing open when it fires, so shoot the lit core then
+- Ticks: walking mines in packs of three that jump onto you. Roll to throw them off, or shoot one to set off the rest
+- Arc sentries: a pair that sweeps lightning across the room. Drop either and it stops
+- Mender: unarmed, but it gets wrecked robots back up. Breaker: flattens your cover, then overheats, so hit the vents on its back
+- Concord Prime has two big stores you walk into at the Shops stop: Atlas Armoury for guns and Ironhide for armour, each several times the size of the old shop.
+- The gun hall has a giant rifle that comes apart and goes back together, guns riding past along the back wall, a firing line and an engraver at work.
+- The armour hall has eight suits riding round a track, which stops while you look at one, and two robot arms putting a suit together in the middle.
+- The big ship halls make room for the new Umbra and WarTech ships, with the groups spread more evenly across the floor.
+- A new pirate crew, the Wreckers, holds some derelicts, bunkers, camps and caves. Four gunmen looks and five specialists
+- Harpooner: its line drags you out of cover. Roll or shoot the line to get loose
+- Sapper: sets a charge at the cover you hide behind. Shoot the pack on its back and it goes off early
+- Burner: a short fuel jet that leaves the floor on fire. The tanks on its back burst
+- Mortar man: drops shells on your cover from far back, with a ring to show where. Rush it and it has to pack up
+- Raider bike: circles you on open ground and comes in with twin guns. Hit an engine from behind and it spins out
+- They come for settlements too, and their bikes chase convoys
+
 ## v0.290.0 (2026-12-23)
 
 - Every ship has small steering thrusters at the nose, tail and sides. They puff in short bursts on the side that really pushes the ship as it turns, slides, brakes or settles to dock. Handling and speed are unchanged.
