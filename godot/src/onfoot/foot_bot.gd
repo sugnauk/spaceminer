@@ -41,6 +41,7 @@ var dodge_t := 0.0
 var offer_side := 0               # what it answers when made an offer (site_offer.gd)
 
 var nav: AStar2D
+var covers_n := -1
 var nav_w := 0
 var nav_h := 0
 var path: PackedVector2Array = PackedVector2Array()
@@ -602,6 +603,10 @@ func _think(dt: float):
 	var bk = room.get("bunker")
 	if bk is Dictionary and not bk.is_empty() and bool(bk.open) != bunker_open:
 		bunker_open = bool(bk.open)
+		_build_nav()
+		path = PackedVector2Array()
+	if room.get("street") != null and room.covers.size() != covers_n:      # dug through, shoved aside (field_jobs.gd block)
+		covers_n = room.covers.size()
 		_build_nav()
 		path = PackedVector2Array()
 	var fin = room.get("fin")

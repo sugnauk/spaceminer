@@ -195,11 +195,15 @@ static func sleeps(_s, e: Dictionary) -> bool:
 	e.moving = false
 	return true
 
-## step_enemy(): a turned husk with nobody left in sight keeps by you.
+## step_enemy(): a turned husk with nobody left in sight keeps by you. A crew
+## with a place of its own to hold keeps to that instead (crashed_ship.gd).
 static func tame(s, e: Dictionary, tg: Dictionary, dt: float) -> bool:
 	if not e.get("rival", false) or not e.get("turned", false) or not tg.is_empty():
 		return false
-	if e.p.distance_to(s.player.p) > 70.0:
+	if e.has("goal") and e.has("post"):
+		if e.p.distance_to(e.goal) > 26.0:
+			s.chase(e, e.goal, float(e.speed) * 0.7, dt, false)
+	elif e.p.distance_to(s.player.p) > 70.0:
 		s.chase(e, s.player.p, float(e.speed) * 0.8, dt, false)
 	return true
 
