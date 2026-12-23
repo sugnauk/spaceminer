@@ -78,6 +78,16 @@ func centre() -> Vector2:
 	c.y = cam.y + (c.y - cam.y) * ref / maxf(sy, 0.01)
 	return c
 
+## How far the globe is tilted toward you (radians) at orbital tilt t. It
+## holds still while you zoom in play, so its lands stay under the landing
+## sites (planets/site_beacons.gd).
+func look_tilt(t := -1.0) -> float:
+	if t < 0.0:
+		if g.photo != null and g.photo.sy_override > 0.0:
+			return acos(clampf(g.photo.sy_override, 0.0, 1.0))
+		t = g.tilt
+	return acos(lerpf(PLAY_SY if g.voxel else 1.0, g.TILT_K, t))
+
 func motion() -> float:
 	return 0.5 if g.settings.get("motion", false) else 1.0
 
@@ -123,7 +133,7 @@ func step():
 	planet_rect.scale = Vector2(1.0, 1.0 / sy)
 	planet_rect.position = Vector2(c.x - planet_rect.size.x / 2.0, c.y - planet_rect.size.y / 2.0 / sy)
 	var pm0: ShaderMaterial = planet_rect.material
-	pm0.set_shader_parameter("tilt", acos(clampf(sy, 0.0, 1.0)))
+	pm0.set_shader_parameter("tilt", look_tilt())
 	var rm0: ShaderMaterial = ring_rect.material
 	rm0.set_shader_parameter("sy", sy)
 	rm0.set_shader_parameter("occ_r", radius)

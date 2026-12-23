@@ -1,6 +1,6 @@
 extends RefCounted
 ## Map > Landing (v0.29 planet landings): choose a landing site from orbit.
-## The planet and its moons as lit HD globes (shaders/globe_hd.gdshader) with
+## The planet (as it looks in flight) and its moons as lit HD globes with
 ## their site markers, and the site list: what each site is, who keeps the
 ## law there, which hull sizes can land, the fee, and Land. The rules and
 ## the descent live in src/planets/landing.gd (g.landing).
@@ -144,6 +144,9 @@ class GlobeView extends Control:
 			m.set_shader_parameter("atmo", 0.0 if b.airless else 1.0)
 			m.set_shader_parameter("seed", 2.0 + float(str(b.key).hash() % 17) * 0.3)
 			m.set_shader_parameter("body", 0.86)
+			var real: ShaderMaterial = g.landing.beacons.look_of(str(b.key))
+			if real != null:
+				m = real                       # the very planet you see outside
 			rect.material = m
 			var half: float = r / 0.86
 			rect.position = c - Vector2(half, half)
