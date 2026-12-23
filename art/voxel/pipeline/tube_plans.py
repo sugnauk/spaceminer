@@ -15,6 +15,7 @@ Writes godot/src/stations/tube_plans.gd (tube_deck.gd reads it), for each statio
     shops  zone id: [column, row, "n" (opens south) or "s" (opens north)]
     spots  things tube_deck.gd builds inside an area: [kind, x, y, w, h]
     sights and beside the line: [kind, x, y, w, h]
+    stores zone id: [x, y, w, h], a big store (station_stores.gd), its front to the south
     plots  kept clear for a big store: [area, x, y, w, h]
     blocks what fills the ground by the line: [x, y, w, h, kind], kind 1 to 5 a
            house that many storeys high, below 0 a neon block (TOWERS); the ground
@@ -50,10 +51,10 @@ LAYOUTS = {
     "concord_prime": {
         "body": "concord",
         # x, y, way of the line there, side of its platform, straight track before and after
-        "stops": [(190, 304, 180, -1, 40, 42), (86, 188, -90, -1, 28, 26), (196, 80, 0, -1, 66, 34), (350, 118, 0, -1, 32, 34), (396, 231, 90, -1, 34, 34)],
+        "stops": [(190, 304, 180, -1, 40, 42), (86, 188, -90, -1, 28, 26), (196, 80, 0, -1, 66, 72), (350, 118, 0, -1, 32, 34), (396, 231, 90, -1, 34, 34)],
         # the way from each stop to the next
-        "via": [[(108, 312), (62, 300), (46, 262), (72, 234)], [(96, 130), (112, 98)], [(262, 72), (306, 102)], [(412, 140), (414, 172)], [(376, 284), (320, 294), (268, 292)]],
-        "areas": [(146, 307, 86, 34), (24, 165, 59, 46), (128, 39, 104, 38), (318, 73, 66, 42), (399, 200, 73, 62)],
+        "via": [[(108, 312), (62, 300), (46, 262), (72, 234)], [(96, 130), (112, 98)], [(286, 83), (304, 104)], [(412, 140), (414, 172)], [(376, 284), (320, 294), (268, 292)]],
+        "areas": [(146, 307, 86, 34), (24, 165, 59, 46), (128, 39, 140, 38), (318, 73, 66, 42), (399, 200, 73, 62)],
         "open": [(0, 0.16, 0.8)],       # leg, from, to: nothing but space on the far side of the track
         "sights": [
             [0, "berths", 16, 246, 24, 62],
@@ -64,18 +65,20 @@ LAYOUTS = {
         ],
         "shops": {
             1: {"contracts": (4, 3, "n"), "hidden": (16, 3, "n"), "haulers": (28, 3, "n"), "law": (40, 3, "n")},
-            2: {"threads": (38, 3, "n"), "barber": (50, 3, "n"), "armour": (72, 3, "n"), "guns": (86, 3, "n"),
+            2: {"threads": (38, 3, "n"), "barber": (50, 3, "n"),
                 "helmets": (38, 23, "s"), "bots": (49, 23, "s"), "decor": (60, 23, "s"), "pharmacy": (71, 23, "s"), "food2": (82, 23, "s"), "rations": (93, 23, "s")},
             3: {"cafe": (4, 3, "n"), "noodles": (18, 3, "n"), "grill": (40, 3, "n"), "bar": (54, 3, "n")},
             4: {"outfit": (6, 3, "n"), "outfit2": (17, 3, "n"), "paint": (28, 3, "n"), "systems": (43, 3, "n"), "gear": (54, 3, "n"), "ordnance": (64, 3, "n"),
                 "fleet": (22, 54, "s"), "modules": (40, 54, "s"), "yard": (58, 54, "s")},
         },
+        # big stores (station_stores.gd), open to the south: x, y, w, h
+        "stores": {2: {"guns": (3, 16, 28, 17), "armour": (106, 16, 32, 19)}},
         # raised floor in each area: x, y, w, h
         "raised": {0: [(3, 9, 80, 9), (3, 21, 34, 11), (49, 21, 34, 11)], 1: [(1, 1, 52, 11), (1, 15, 33, 29), (37, 15, 14, 29)],
-                   2: [(1, 1, 102, 11), (1, 15, 33, 21), (36, 19, 66, 10)], 3: [(1, 1, 64, 11), (3, 15, 60, 19)], 4: [(4, 1, 68, 11), (8, 15, 64, 33), (18, 51, 54, 10)]},
+                   2: [(1, 1, 138, 11), (1, 15, 33, 21), (36, 19, 66, 10), (104, 15, 35, 21)], 3: [(1, 1, 64, 11), (3, 15, 60, 19)], 4: [(4, 1, 68, 11), (8, 15, 64, 33), (18, 51, 54, 10)]},
         "spots": {0: [("lounge", 4, 22, 32, 9), ("service", 50, 22, 32, 9)], 1: [("trade", 3, 16, 29, 27), ("yard", 38, 16, 12, 27)],
-                  2: [("green", 2, 16, 31, 19), ("promenade", 36, 12, 66, 7)], 3: [("market", 4, 15, 58, 19)], 4: [("showfloor", 10, 16, 60, 31), ("gate", 36, 1, 7, 4)]},
-        "plots": {2: (2, 16, 31, 19), 3: (4, 15, 58, 19), 4: (30, 16, 40, 31)},
+                  2: [("lounge", 2, 2, 32, 9), ("green", 62, 1, 40, 11), ("lounge", 105, 2, 32, 9), ("promenade", 36, 12, 66, 7)], 3: [("market", 4, 15, 58, 19)], 4: [("showfloor", 10, 16, 60, 31), ("gate", 36, 1, 7, 4)]},
+        "plots": {3: (4, 15, 58, 19), 4: (30, 16, 40, 31)},
         "lifts": [(15, 13), (29, 13), (43, 13), (57, 13), (71, 13)],
     },
 }
@@ -146,7 +149,7 @@ def plan(name):
     g = np.full(hull.shape, " ")
     g[hull] = "h"
     area = np.zeros_like(hull)
-    shops, spots, plots = {}, [], []
+    shops, spots, plots, stores = {}, [], [], {}
     for i, (ax, ay, aw, ah) in enumerate(lay["areas"]):
         if not hull[ay:ay + ah, ax:ax + aw].all():
             raise SystemExit("%s: area %d leaves the hull" % (name, i))
@@ -201,6 +204,10 @@ def plan(name):
             shops[z] = [ax + x, ay + y, side]
             if x < 0 or x + SW > aw or y + SD > ah:
                 raise SystemExit("%s: %s leaves its area" % (name, z))
+        for z, (x, y, w, h) in lay["stores"].get(i, {}).items():
+            stores[z] = [ax + x, ay + y, w, h]
+            if x < 0 or x + w > aw or y + h > ah:
+                raise SystemExit("%s: the big %s store leaves its area" % (name, z))
         spots += [[k, ax + x, ay + y, w, h] for k, x, y, w, h in lay["spots"][i]]
         if i in lay["plots"]:
             x, y, w, h = lay["plots"][i]
@@ -214,7 +221,7 @@ def plan(name):
             "line": [[round(float(a), 2), round(float(b), 2)] for a, b in line],
             "stops": [[round(float(s), 2), q[0], q[1], side[i]] for i, (s, q) in enumerate(zip(stops, lay["stops"]))],
             "areas": [list(a) for a in lay["areas"]], "lifts": [[hx + a, hy + b] for a, b in lay["lifts"]],
-            "shops": shops, "spots": spots, "sights": sights, "plots": plots, "blocks": blocks,
+            "shops": shops, "spots": spots, "sights": sights, "plots": plots, "stores": stores, "blocks": blocks,
             "docks": [[round((x - x0) / K, 2), round((y - y0) / K, 2), deg] for deg, x, y in S.SHAPES[lay["body"]]["docks"]],
             "rows": ["".join(r).rstrip() for r in g]}
 
@@ -240,7 +247,7 @@ def png(name, q, folder):
     for z, (c, r, _) in q["shops"].items():
         dr.rectangle((c * s, r * s, (c + SW) * s - 1, (r + SD) * s - 1), fill=(230, 160, 90), outline=(0, 0, 0))
         dr.text((c * s + 2, r * s + 8), z, fill=(0, 0, 0))
-    for k, c, r, w, h in q["spots"] + q["sights"]:
+    for k, c, r, w, h in q["spots"] + q["sights"] + [[z] + v for z, v in q["stores"].items()]:
         dr.rectangle((c * s, r * s, (c + w) * s, (r + h) * s), outline=(255, 255, 120))
         dr.text((c * s + 4, r * s + 4), k, fill=(255, 255, 255))
     for x, y in q["lifts"]:

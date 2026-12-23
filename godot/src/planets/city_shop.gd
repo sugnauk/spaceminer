@@ -8,10 +8,8 @@ extends "res://src/stations/char_panels.gd".Base
 ## first and HQ_DISCOUNT cheaper (capitals.gd), browsed by class with Q / E.
 ## Buying a hull delivers it to your pad (the scene redraws your ship).
 ##
-## v0.55 outposts: their small counters keep short shelves
-## (capitals.gd OUTPOST_SHELF), and the workshop counter sells the
-## outpost's local makes, guns and ship weapons sold nowhere else
-## (local_makes.gd).
+## v0.55 outposts: the workshop counter sells the outpost's local makes,
+## guns and ship weapons sold nowhere else (local_makes.gd).
 ##
 ## v0.66: ship shop counters in capitals list the shop's whole catalogue
 ## here (shop_items.gd catalogue(): the broad range), and the station
@@ -123,8 +121,6 @@ func list() -> Array:
 		if cat_zone and (catalogue or not outpost()):
 			return items.catalogue(zone).filter(func(it): return items.sellable(it))
 		var st: Array = items.stock(zone).filter(func(it): return str(it.kind) != "catalogue")
-		if outpost() and not Capitals.OUTPOST_FLAGSHIPS.has(zone):
-			st = st.slice(0, int(Capitals.OUTPOST_SHELF.get(zone, 3)))
 		return st
 	var out: Array = []
 	var mk := maker()
@@ -160,8 +156,6 @@ func rebuild():
 		sub = "%s home showroom · %d%% off %s hulls here" % [maker(), int(Capitals.HQ_DISCOUNT * 100.0), maker()]
 	if outpost() and showroom():
 		sub = "%s yard · small and medium ships, delivered to your pad" % maker()
-	elif outpost() and not workshop and not Capitals.OUTPOST_FLAGSHIPS.has(zone):
-		sub = "Trading post · a few lines in stock"
 	if workshop:
 		var mk := str(site.get("key", ""))
 		heading(makes().shop_name(mk).to_upper(), "Local makes, sold only here · " + makes().trait_text(mk))

@@ -9265,7 +9265,7 @@ func test_hud_v028():
 	foe["aggro"] = true
 	g.pilot.lock_id = -1
 	ui.refresh_hud()
-	ok(vh.target.visible and int(vh.target_id) == int(foe.id) and str(vh.target.name_t) == "GUNSHIP", "target box: brackets on the nearest hostile")
+	ok(vh.target.visible and int(vh.target_id) == int(foe.id) and str(vh.target.name_t).ends_with("GUNSHIP"), "target box: brackets on the nearest hostile")
 	g.pilot.lock_id = int(foe.id)
 	g.pilot.lock_t = g.pilot.MISSILE_LOCK * 0.5
 	ui.refresh_hud()

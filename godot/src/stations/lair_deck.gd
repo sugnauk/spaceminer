@@ -17,15 +17,20 @@ const SIGNS := {"kitchens": {
 	"hidden": ["THE SCALES", "We buy what customs won't"], "guns": ["FILED OFF", "Guns with no numbers"], "bar": ["THE DREGS", "Stout and things that burn"], "noodles": ["STAFF MEALS", "What the cooks eat"],
 	"food2": ["SLAKE'S OWN", "Stims you won't find anywhere else"], "rations": ["BREAKAGES", "Grenades · shield cells"], "pharmacy": ["THE SAWBONES", "Medpens, cash only"]},
 	"split": {"hidden": ["LOST PROPERTY", "We buy what customs won't"], "systems": ["PULLED THIS MORNING", "Engines and reactors, no papers"], "ordnance": ["LAST OWNER", "Ship guns that changed hands"], "bar": ["THE OFFCUT", "Where the shift ends"],
-		"gear": ["THE BONE PILE", "Drills, beams, scanners"], "paint": ["NEW SKIN", "Paint by the morning"], "rations": ["SHORT FUSE", "Grenades · shield cells"], "fleet": ["STRAYS", "Drones without a home"], "pharmacy": ["STITCH", "Medpens, no names"], "bots": ["WIPED CLEAN", "Bots that forgot who owned them"]}}
+		"gear": ["THE BONE PILE", "Drills, beams, scanners"], "paint": ["NEW SKIN", "Paint by the morning"], "rations": ["SHORT FUSE", "Grenades · shield cells"], "fleet": ["STRAYS", "Drones without a home"], "pharmacy": ["STITCH", "Medpens, no names"], "bots": ["WIPED CLEAN", "Bots that forgot who owned them"]},
+	"liner": {"bar": ["LAST ORDERS", "Bar · the good bottles are gone"], "hidden": ["THE CLOAKROOM", "Leave it with us, no ticket"], "armour": ["EVENING WEAR", "Suits for not being seen in"], "guns": ["THE QUIET ROOM", "Umbra guns, by appointment"],
+		"decor": ["LEFT BEHIND", "What the passengers forgot"], "rations": ["PARTY FAVOURS", "Grenades · shield cells"], "pharmacy": ["SHIP'S DOCTOR", "Medpens, no charge sheet"]}}
 const LOOK := {"kitchens": {"bg": "#030504", "amb": "#262c26", "lamp": "#d9e2b0", "lamp_k": 0.62, "pool": "#b9e06a1c", "hall": "#4a4038", "sun": 0.34, "grain": 0.2,
 	"crowd": {"plate": "scav", "guard": 0.0, "crew": 0.5, "helmet": 0.3, "bot": 0.0, "size": 1.0, "oruun": 0.0}},
 	"split": {"bg": "#050305", "amb": "#2b2428", "lamp": "#ffd9b0", "lamp_k": 0.62, "pool": "#ff7a3a1c", "hall": "#443a3a", "sun": 0.34, "grain": 0.2,
-		"crowd": {"plate": "scav", "guard": 0.0, "crew": 0.6, "helmet": 0.35, "bot": 0.0, "size": 1.0, "oruun": 0.0}}}
+		"crowd": {"plate": "scav", "guard": 0.0, "crew": 0.6, "helmet": 0.35, "bot": 0.0, "size": 1.0, "oruun": 0.0}},
+	"liner": {"bg": "#050207", "amb": "#2a2029", "lamp": "#ffd2a8", "lamp_k": 0.62, "pool": "#ff4a6a1c", "hall": "#3a3040", "sun": 0.34, "grain": 0.18,
+		"crowd": {"plate": "nightblade", "guard": 0.0, "crew": 0.12, "helmet": 0.2, "bot": 0.0, "size": 1.0, "oruun": 0.06}}}
 ## Who is behind the table: their seat, table, clothes and head (folk.gd), and
 ## the room the table takes.
 const BOSS := {"slake": {"chair": "chair", "table": "table", "job": "chef", "seed": 11, "cloth": 5, "head": "7", "name": "Slake's table", "up": 7.0, "size": Vector2(98, 36)},
-	"cutler": {"chair": "cutler_chair", "table": "cutler_table", "job": "engineer", "seed": 4, "cloth": 13, "head": "12", "name": "Cutler's table", "up": 15.0, "size": Vector2(118, 40)}}
+	"cutler": {"chair": "cutler_chair", "table": "cutler_table", "job": "engineer", "seed": 4, "cloth": 13, "head": "12", "name": "Cutler's table", "up": 15.0, "size": Vector2(118, 40)},
+	"fairweather": {"chair": "fairweather_chair", "table": "fairweather_table", "job": "blazer", "seed": 21, "cloth": 9, "head": "18", "name": "Fairweather's table", "up": 15.0, "size": Vector2(126, 48)}}
 
 var lair := "kitchens"
 var pads: Array = []
@@ -35,6 +40,8 @@ var who: Dictionary = {}        # the boss, as a person (folk.gd)
 var greeted := false
 var hush := false
 var steam: Node2D
+var bout := 0.0
+var ring := Vector2.INF         # the middle of the fight pit
 var big: Array = []             # [model, p, order]: wider than a baked chunk's margin
 
 func make_items():
@@ -64,6 +71,11 @@ func setup(game, o := {}):
 	world.add_child(steam)
 	if g.get("smuggling") != null:
 		g.smuggling.meet(g.db.system_of(int(o.get("wi", g.S.current))))
+	if o.get("at_pit", false):       # back from the sand (careers/pit.gd)
+		o.erase("at_pit")
+		player.p = at(0, 63.0, 33.4)
+		player.face = -PI * 0.5
+		cam = player.p
 
 func shop_sign(z: int) -> Array:
 	return SIGNS[lair].get(str(Items.ZONES[z].id), super(z))
@@ -194,7 +206,43 @@ func _place(kind: String, p: Vector2, k):
 			add_prop(ld("hook"), p, HALL_SLOT, 0.0, Vector2(50, 30))
 		"trophy":
 			add_prop(ld("trophy"), p, HALL_SLOT, 0.0, Vector2(156, 20))
-		"slake", "cutler":
+		"pool":
+			big.append([ld("pool"), p, -7900.0])
+			solids.append(Rect2(p - Vector2(86, 44), Vector2(172, 88)))
+			glow(p, 170.0, Color(1.0, 0.16, 0.26, 0.4))
+			for x in [-60.0, 0.0, 60.0]:
+				_watch(p, Vector2(x, 60.0))
+		"lounger":
+			add_prop(ld("lounger_%d" % int(k)), p, HALL_SLOT, 0.0, Vector2(24, 56))
+		"booth":
+			add_prop(ld("booth"), p, HALL_SLOT, 0.0, Vector2(72, 44))
+		"rope", "easel", "loot", "board":
+			add_prop(ld(kind), p, HALL_SLOT, 0.0, {"rope": Vector2(100, 10), "easel": Vector2(80, 14), "loot": Vector2(154, 22), "board": Vector2(134, 12)}[kind])
+			if kind != "rope":
+				_watch(p, Vector2(-20, 30))
+				_watch(p, Vector2(24, 32))
+		"chandelier":
+			add_prop(ld("chandelier"), p, HALL_SLOT, 0.0, Vector2(100, 78))
+			glow(p, 90.0, Color(1.0, 0.6, 0.25, 0.22))
+		"piano":
+			add_prop(ld("piano"), p, HALL_SLOT, 0.0, Vector2(76, 58))
+		"luggage":
+			add_prop(ld("luggage_%d" % int(k)), p, HALL_SLOT, 0.0, Vector2(74, 34))
+		"pillar", "mast":
+			add_prop(ld(kind), p, HALL_SLOT, 0.0, Vector2(24, 18))
+		"gate":
+			# you walk under it: only its posts are in the way
+			add_static(ld("gate"), p, HALL_SLOT, 0.0, 0.0, p.y)
+			for s in [-1.0, 1.0]:
+				solids.append(Rect2(p + Vector2(s * 51.0 - 10.0, -10.0), Vector2(20, 20)))
+			add_display(p + Vector2(0, 26), {"kind": "pit", "key": ""}, 0, "none", 0.0, 0.0, false, Vector2.ZERO)
+		"ring":
+			ring = p
+			for i in range(16):
+				var q := p + Vector2.from_angle(i * TAU / 16.0) * Vector2(7.2, 6.7) * T
+				if FLOORS[bf].grid.at(int(q.x / T), int((q.y - oy(bf)) / T)) != Grid.VOID and base_z(q) > 20.0:
+					add_spot("lean", q, (p - q).angle(), 1)
+		"slake", "cutler", "fairweather":
 			var b: Dictionary = BOSS[kind]
 			add_prop(ld(b.chair), p + Vector2(0, -38), HALL_SLOT, 0.0, Vector2(26, 18))
 			boss = p + Vector2(0, -23)
@@ -214,6 +262,10 @@ func map_pois(f: int) -> Array:
 			out.append({"p": at(f, m[1], m[2]) + Vector2(0, 60), "kind": "service", "name": "Paint bays", "minor": true})
 		elif m[0] == "wreck" and int(m[3]) == 1:
 			out.append({"p": at(f, m[1], m[2]), "kind": "service", "name": "Cutting floor", "minor": true})
+		elif m[0] == "gate":
+			out.append({"p": at(f, m[1], m[2]) + Vector2(0, 30), "kind": "desk", "name": "The fight pit", "minor": false})
+		elif m[0] == "pool":
+			out.append({"p": at(f, m[1], m[2]), "kind": "service", "name": "The pool", "minor": true})
 	return out
 
 # ------------------------------------------------------------------- moving
@@ -254,6 +306,8 @@ func draw_more(v):
 			continue
 		# yours on the first, two of theirs behind it
 		var m := "vx_ship_" + str(g.db.hull(int(g.S.hull_id)).key) if int(pd.i) == 0 else ("vx_pirate_marlinspike" if int(pd.i) == 1 else "vx_pirate_flenser")
+		if lair == "liner" and int(pd.i) > 0:       # the guests come in something nicer
+			m = "vx_ship_kestrel" if int(pd.i) == 1 else "vx_hunter_headsman"
 		if lair == "split" and int(pd.i) == 1:      # the last ship you brought them
 			m = g.chop.on_floor()
 			if m == "":
@@ -266,10 +320,24 @@ func draw_more(v):
 		var p := at(0, q[0], q[1])
 		if burning(i) and visible_at(p, 140.0):
 			v.add_light(p, base_z(p) + float(q[2]) + 8.0, 130.0, Color("#ffc080"), 1.5 * (0.6 + 0.4 * sin(t * 47.0 + i * 5.0) * sin(t * 31.0)))
+	if ring != Vector2.INF and visible_at(ring, 160.0):
+		_draw_bout(v)
 	if boss != Vector2.INF and visible_at(boss, 60.0):
 		var d: Vector2 = player.p - boss
 		var close := d.length() < TABLE_R
 		Folk.draw(v, who, boss, PI * 0.5, base_z(boss) + float(BOSS[g.dens.DENS[lair].boss].up), boss.y + 0.2, 0.0, false, Folk.doing(who, "talk" if close and d.length() < 90.0 else "idle", t), "", clampf(angle_difference(PI * 0.5, d.angle()), -0.9, 0.9) if close else 0.0)
+
+## Two of the regulars warming up. They stop when somebody steps on the sand.
+func _draw_bout(v):
+	var still: bool = player.p.distance_to(ring) < 6.2 * T and base_z(player.p) < 10.0
+	if not still:
+		bout += get_process_delta_time()
+	for i in range(2):
+		var a := bout * 0.55 + PI * i
+		var r := 52.0 - 22.0 * pow(maxf(0.0, sin(bout * 1.1)), 8.0)       # in, a swing, and out again
+		var p := ring + Vector2(cos(a) * r, sin(a) * r * 0.8)
+		var to: Vector2 = (player.p if still else ring) - p
+		Folk.armoured(v, {"set": ["scrapmail", "marine"][i], "cloth": [13, 6][i]}, p, to.angle(), "idle" if still else Gait.pose(bout * 1.6, true), base_z(p), p.y + 0.1)
 
 ## Torches burn a while, stop, and burn again.
 func burning(i: int) -> bool:
@@ -315,5 +383,8 @@ func _draw_steam():
 func interact():
 	if near is Dictionary and near.has("item") and str(near.item.kind) == "boss":
 		open_modal(Desk.Table.new(g, self))
+		return
+	if near is Dictionary and near.has("item") and str(near.item.kind) == "pit":
+		open_modal(Desk.Pit.new(g, self))
 		return
 	super()

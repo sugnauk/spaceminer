@@ -1,0 +1,11 @@
+{
+ "name": "vx_ld_stand_1",
+ "voxel": 1.5,
+ "w": 36,
+ "h": 42,
+ "pad": 1,
+ "depth": 34,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

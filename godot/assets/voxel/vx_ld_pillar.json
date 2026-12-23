@@ -1,0 +1,11 @@
+{
+ "name": "vx_ld_pillar",
+ "voxel": 1.5,
+ "w": 28,
+ "h": 26,
+ "pad": 1,
+ "depth": 74,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

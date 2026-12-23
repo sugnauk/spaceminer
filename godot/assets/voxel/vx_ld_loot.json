@@ -1,0 +1,11 @@
+{
+ "name": "vx_ld_loot",
+ "voxel": 1.5,
+ "w": 110,
+ "h": 22,
+ "pad": 1,
+ "depth": 62,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

@@ -51,6 +51,9 @@ const SPOTS := {
 	"split": ["", "split", Vector2(0, 0), 0.42],
 	"split_slip": ["", "split", Vector2(300, 100), 0.75],
 	"split_mouth": ["", "split", Vector2(1100, 160), 0.7],
+	"liner": ["", "liner", Vector2(0, 0), 0.42],
+	"liner_slip": ["", "liner", Vector2(330, 200), 0.75],
+	"liner_pit": ["", "liner", Vector2(-60, -60), 1.0],
 	"job_lift": ["", "job:lift", Vector2(96, 70), 1.3],          # Splitrock's jobs (careers/side_jobs.gd)
 	"job_tow": ["", "job:lift+", Vector2(-160, 170), 1.3],
 	"job_prize": ["", "job:prize", Vector2(-60, 260), 0.9],

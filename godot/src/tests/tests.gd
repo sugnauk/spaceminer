@@ -55,6 +55,7 @@ func fresh():
 	g.mothers.clear()
 	g.dens.clear()
 	g.chop.clear()
+	g.heists.clear()
 	g.legacy.rng.seed = 5505     # crowd talk
 	g.legacy.clear()
 	g.entrances.clear()
@@ -87,6 +88,9 @@ const GROUPS := {
 	"diplomacy": "res://src/tests/tests_diplomacy.gd",
 	"suits": "res://src/tests/tests_suits.gd",
 	"beasts": "res://src/tests/tests_beasts.gd",
+	"robots": "res://src/tests/tests_robots.gd",
+	"wreckers": "res://src/tests/tests_wreckers.gd",
+	"company": "res://src/tests/tests_company.gd",
 	"giants": "res://src/tests/tests_giants.gd",
 	"boosts": "res://src/tests/tests_boosts.gd",
 	"bosses": "res://src/tests/tests_bosses.gd",

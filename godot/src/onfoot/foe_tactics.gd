@@ -295,7 +295,7 @@ func _may_pin(e: Dictionary) -> bool:
 	if float(e.get("pin", 0.0)) > 0.0:
 		return true
 	return s.tier_n() >= PIN_TIER and pinner == null and pin_rest <= 0.0 and str(e.role) == "" and float(e.get("back", 0.0)) <= 0.0 \
-		and s.t - float(e.get("seen_t", -99.0)) < 1.5 and not s.dead and not e.get("hunt", false) and s.los(e.p, e.seen_p) and _mates(e) > 0
+		and e.has("seen_p") and s.t - float(e.get("seen_t", -99.0)) < 1.5 and not s.dead and not e.get("hunt", false) and s.los(e.p, e.seen_p) and _mates(e) > 0
 
 func _mates(e: Dictionary) -> int:
 	var n := 0

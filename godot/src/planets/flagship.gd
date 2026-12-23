@@ -11,7 +11,8 @@ extends RefCounted
 ##   * yard   a ship maker's yard: two small ships full size on lit stands,
 ##            each with its own sales terminal, scale models of the medium
 ##            ones, the maker's showpiece, a hull half built under a
-##            travelling crane, and ship upgrades at the parts counter.
+##            travelling crane, and ship upgrades at the parts counter;
+##   * suits, food   the armour hall and the food hall (flagship_halls.gd).
 ##
 ## Two halves, like city_depth.gd: static functions called by surface_gen.gd
 ## while the map is built (the layouts are in tiles from a store's north-west
@@ -28,6 +29,7 @@ const Energy := preload("res://src/art/energy.gd")
 const Gear := preload("res://src/art/landing_gear.gd")
 const ShipLayout := preload("res://src/stations/ship_layout.gd")
 const Voxel := preload("res://src/art/voxel.gd")
+const Halls := preload("res://src/planets/flagship_halls.gd")
 
 const T := 24.0
 const V := 1.5
@@ -90,14 +92,19 @@ static func plan(m: Dictionary, kind: String, o: Vector2i):
 	m.stores = m.get("stores", []) + [{"kind": kind, "o": o, "r": Rect2(Vector2(o) * T, Vector2(sz) * T)}]
 
 static func size(kind: String) -> Vector2i:
-	return ARMS if kind == "arms" else YARD
+	return {"arms": ARMS, "yard": YARD, "suits": Halls.SUITS, "food": Halls.FOOD}[kind]
 
 static func build(m: Dictionary, site: Dictionary):
 	for s in m.stores:
-		if str(s.kind) == "arms":
-			_arms(m, s, site)
-		else:
-			_yard(m, s, site)
+		match str(s.kind):
+			"arms":
+				_arms(m, s, site)
+			"yard":
+				_yard(m, s, site)
+			"suits":
+				Halls.suits(m, s)
+			"food":
+				Halls.food(m, s)
 
 ## Back wall bays from tile x0, 64 voxels (4 tiles) each.
 static func _bays(m: Dictionary, o: Vector2i, x0: float, names: Array, slot: int):
@@ -277,6 +284,7 @@ var staff: Array = []
 var arms := {}
 var yard := {}
 var maker := ""
+var halls                                # the armour and food halls (flagship_halls.gd)
 
 func _init(scene):
 	sc = scene
@@ -284,8 +292,9 @@ func _init(scene):
 	for s in sc.map.stores:
 		if str(s.kind) == "arms":
 			arms = s
-		else:
+		elif str(s.kind) == "yard":
 			yard = s
+	halls = Halls.new(self)
 	floors = Voxel.new(null)
 	floors.show_behind_parent = false
 	floors.draw_fn = _draw_floors
@@ -295,6 +304,7 @@ func setup():
 	floors.material = sc.vox.material       # the same sun, tints and lamps
 	floors.view_tan = sc.vox.view_tan
 	staff = (sc.map.get("staff", []) as Array).duplicate(true)
+	halls.setup()
 	if not arms.is_empty():
 		var it = Items.new(g)
 		it.city = true
@@ -342,6 +352,7 @@ func _in(p: Vector2, r: float) -> bool:
 	return sc.visible_at(p, r)
 
 func _draw_floors(v):
+	halls.draw_floors(v)
 	for q in [[arms, "vx_fs_floor_arms", ARMS_SLOT], [yard, "vx_fs_floor_yard", YARD_SLOT]]:
 		if (q[0] as Dictionary).is_empty():
 			continue
@@ -363,6 +374,7 @@ func shade(ci: CanvasItem):
 	for k in staff:
 		if _in(k.p, 30.0):
 			sc._shadow(k.p, 11.0)
+	halls.shade()
 	if not yard.is_empty() and _in(_p(yard.o, BERTH), 260.0):
 		var b: Vector2 = _p(yard.o, BERTH) - Vector2(0, sc.ground_lift(_p(yard.o, BERTH)) * vt)
 		ci.draw_texture_rect(sc.blob(), Rect2(b + Vector2(20, 26) - Vector2(105, 165), Vector2(210, 330)), false, Color(1, 1, 1, 1))
@@ -379,6 +391,7 @@ func draw(v):
 		_draw_arms(v, t)
 	if not yard.is_empty():
 		_draw_yard(v, t)
+	halls.draw(v)
 
 func _draw_arms(v, t: float):
 	var o: Vector2i = arms.o

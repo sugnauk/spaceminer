@@ -135,7 +135,8 @@ def foe(look, how):
 
 # The sets named bosses wear (godot/src/onfoot/bosses.gd TABLE: keep in step;
 # rerun for these names after changing one of the sets in suits.py).
-BOSS_SETS = ("oni", "vector", "colossus", "kestrel", "dread", "revenant", "bull", "shade", "mirage", "mantis", "talon", "carapace")
+BOSS_SETS = ("oni", "vector", "colossus", "kestrel", "dread", "revenant", "bull", "shade", "mirage", "mantis", "talon", "carapace",
+             "scrapmail", "wisp", "courier", "slagplate", "shinobi", "marine", "ram", "ronin", "bulwark", "brace")      # and the pit's own (careers/pit.gd)
 
 
 def fallen_set(key, how):

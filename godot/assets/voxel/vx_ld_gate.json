@@ -1,0 +1,11 @@
+{
+ "name": "vx_ld_gate",
+ "voxel": 1.5,
+ "w": 86,
+ "h": 26,
+ "pad": 1,
+ "depth": 76,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

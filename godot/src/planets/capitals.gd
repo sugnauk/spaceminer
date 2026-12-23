@@ -122,16 +122,12 @@ func city_name(si: int) -> String:
 
 ## v0.55 outposts: every other planet that isn't a gas giant has a small
 ## outpost (surface_gen.gd "outpost" with shops: true): one pad for S and M
-## hulls, fuel, a terminal, an ore buyer, two walk-in flagship stores (a gun
-## hall and a ship maker's yard, flagship.gd) and two small counters (food,
-## armour) with short shelves (OUTPOST_SHELF).
+## hulls, fuel, a terminal, an ore buyer and four walk-in flagship stores (a
+## gun hall, a ship maker's yard, an armour hall and a food hall: flagship.gd).
 ## The gun hall has a local workshop whose range of personal guns and ship weapons
 ## is sold nowhere else (local_makes.gd), so the right outpost is worth a
 ## detour.
 const OUTPOST_FORMS := ["%s Outpost", "%s Depot", "Fort %s", "%s Waypoint", "%s Rest", "Camp %s"]
-const OUTPOST_SHOPS := ["noodles", "armour"]                 # still small counters
-const OUTPOST_SHELF := {"noodles": 3, "armour": 3}
-const OUTPOST_FLAGSHIPS := ["guns", "outfit", "yard"]      # walk-in stores with their whole range (flagship.gd)
 const LocalMakes := preload("res://src/planets/local_makes.gd")
 
 ## Capital cities and outposts, built from the galaxy (cached per seed / size).

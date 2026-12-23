@@ -1,0 +1,11 @@
+{
+ "name": "vx_ld_lounger_1",
+ "voxel": 1.5,
+ "w": 26,
+ "h": 46,
+ "pad": 1,
+ "depth": 18,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

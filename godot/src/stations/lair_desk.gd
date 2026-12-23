@@ -1,14 +1,35 @@
 extends RefCounted
 ## The boss's table aboard a criminal base (lair_deck.gd): work, the house's own
-## trade (Slake's vats, the ships you bring Cutler) and where you stand. The
-## rules are in galaxy/dens.gd and careers/chop.gd.
+## trade (Slake's vats, the ships you bring Cutler, the break-ins Fairweather
+## plans) and where you stand. Pit is the doorman at the fights. The rules are in
+## galaxy/dens.gd and careers/chop.gd, heists.gd, pit.gd.
 
 const Kiosk := preload("res://src/ui/kiosk.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 
 ## The first thing the boss says, by what they have heard of you.
 static func greeting(g, id := "kitchens") -> String:
-	return _cutler(g) if id == "split" else _slake(g)
+	match id:
+		"split":
+			return _cutler(g)
+		"liner":
+			return _fairweather(g)
+	return _slake(g)
+
+static func _fairweather(g) -> String:
+	if g.pit.champion():
+		return "Champion. They still talk about it upstairs. Sit, please, before somebody asks you to sign something."
+	if int(g.pit.st().wins) > 0 and int(g.heists.st().done) == 0:
+		return "I watched you downstairs. Quick hands. It would be a pity to only hit people with them."
+	if g.law.wanted(-1) >= 2:
+		return "You're wanted in this system. How flattering for you. We don't discuss it at the table."
+	if int(g.heists.st().done) > 0:
+		return "%d for %d, and nobody saw your face. I do so enjoy a professional." % [int(g.heists.st().done), int(g.heists.st().done)]
+	if g.orgs.value("customs") >= 100.0:
+		return "You have friends in uniform. So do I. Mine are paid more."
+	if int(g.ground.st().done) >= 10:
+		return "%d jobs on foot, I'm told, and all of them so loud. Let me show you how it's done." % int(g.ground.st().done)
+	return "You've come through the front door, which tells me nobody has taught you anything. Sit down."
 
 static func _slake(g) -> String:
 	var cb: Dictionary = g.contraband.st()
@@ -46,13 +67,16 @@ class Table extends "res://src/stations/char_panels.gd".Base:
 	const Desk := preload("res://src/stations/lair_desk.gd")
 	var id := "kitchens"
 	var tab := "work"
+	var pick := 0                # the break-in on the table, and the plan for it
+	var way := "roof"
+	var crew: Array = []
 
 	func _init(game, r):
 		id = r.lair
 		super(game, r)
 
 	func accent() -> Color:
-		return Color("#8fc94a") if id == "kitchens" else Color("#d2445c")
+		return {"kitchens": Color("#8fc94a"), "liner": Color("#e07aa8")}.get(id, Color("#d2445c"))
 
 	func icon_name() -> String:
 		return "jobs"
@@ -67,6 +91,8 @@ class Table extends "res://src/stations/char_panels.gd".Base:
 		return str(g.dens.DENS[id].boss)
 
 	func kiosk_tabs() -> Array:
+		if id == "liner":
+			return [["work", "BREAK-INS"], ["you", "STANDING"]]
 		return [["work", "WORK"], ["vats", "THE VATS"] if id == "kitchens" else ["floor", "SHIPS"], ["you", "STANDING"]]
 
 	func kiosk_tab() -> String:
@@ -80,6 +106,8 @@ class Table extends "res://src/stations/char_panels.gd".Base:
 		clear()
 		heading(str(g.people.name_of(boss())).to_upper(), "%s · %s" % [g.people.title_of(boss()), g.dens.DENS[id].name])
 		match tab:
+			"work" when id == "liner":
+				_heists()
 			"work":
 				_work()
 			"vats":
@@ -120,6 +148,50 @@ class Table extends "res://src/stations/char_panels.gd".Base:
 				if g.merchant.accept(rid):
 					g.audio.play("collect", Vector2.ZERO)
 				rebuild(), why != "", why, false)
+
+	## Which one, how you go in, who comes along; what is left for you.
+	func _heists():
+		var h = g.heists
+		var list: Array = h.offers()
+		box.add_child(para("He turns the model on the table until your side is the way in.", Style.TEXT))
+		if list.is_empty():
+			box.add_child(para("Nothing worth opening just now. Come back in a while.", Style.DIM))
+			return
+		pick = clampi(pick, 0, list.size() - 1)
+		_caps("THE JOB")
+		for i in range(list.size()):
+			var o: Dictionary = list[i]
+			_row(str(o.name), "%s · %s CR" % [g.db.systems[g.db.system_of(int(o.wi))].name, g.fmt(float(o.full))], i == pick, func(): pick = i)
+		var m: Dictionary = list[pick]
+		box.add_child(para(str(m.desc), Style.WHITE))
+		_caps("YOUR WAY IN")
+		for k in h.WAYS:
+			_row(str(h.WAYS[k].name) + (" · %d%%" % roundi(h.PASS_CUT * 100.0) if k == "front" else ""), str(h.WAYS[k].text), way == k, func(): way = k)
+		_caps("WHO COMES ALONG (%d OF %d)" % [crew.size(), h.hands()])
+		for k in h.CREW:
+			var c: Dictionary = h.CREW[k]
+			_row("%s, %s · %d%%" % [c.name, str(c.job).to_lower(), roundi(float(c.cut) * 100.0)], str(c.text), crew.has(k), func():
+				if crew.has(k):
+					crew.erase(k)
+				else:
+					crew.append(k)
+					if crew.size() > h.hands():
+						crew.pop_front())
+		var why: String = h.lock(m, crew)
+		action("Take it: %s CR for you, %d%%" % [g.fmt(h.pay(m, way, crew)), roundi(h.share(way, crew) * 100.0)], func():
+			if h.take(m, way, crew):
+				g.audio.play("collect", Vector2.ZERO)
+				g.notify("%s. The way is on your map" % str(m.name), Color("#e07aa8"))
+				crew = []
+			rebuild(), why != "", why)
+
+	func _row(title: String, sub: String, on: bool, cb: Callable):
+		box.add_child(Kiosk.list_row(g, title, sub, Style.DIM, accent(), on, func():
+			cb.call()
+			g.audio.play("tick", Vector2.ZERO)
+			var y := scroll.scroll_vertical
+			rebuild()
+			scroll.set_deferred("scroll_vertical", y)))
 
 	func _vats():
 		var left: int = g.dens.vat_left(id)
@@ -172,4 +244,59 @@ class Table extends "res://src/stations/char_panels.gd".Base:
 			var gains: Array = g.orgs.unlocks(o, r) + g.dens.unlocks(id, r)
 			if g.orgs.rank(o) < r:
 				box.add_child(para("%s: %s." % [g.reputation.RANKS[r], ", ".join(gains)], Style.DIM))
-		box.add_child(para("Lose a load they gave you, fail her work or work for the law where she can hear, and it goes the other way. If they turn Hostile the dock closes and the guns don't.", Style.DIM))
+		box.add_child(para("Lose a load they gave you, fail their work or work for the law where they can hear, and it goes the other way. If they turn Hostile the dock closes and the guns don't.", Style.DIM))
+
+## The doorman at the fighters' gate (careers/pit.gd).
+class Pit extends "res://src/stations/char_panels.gd".Base:
+	const Doll := preload("res://src/ui/inv_doll.gd")
+	var who := -1
+
+	func leave_text() -> String:
+		return "Leave"
+
+	func accent() -> Color:
+		return Color("#d2445c")
+
+	func icon_name() -> String:
+		return "combat"
+
+	func standing() -> String:
+		return g.pit.title()
+
+	func rebuild():
+		clear()
+		var p = g.pit
+		heading("THE FIGHT PIT", "In what you're wearing, until somebody can't stand up")
+		var card: Array = p.card()
+		if not card.has(who):
+			who = card[0]
+		var f: Dictionary = p.FIGHTERS[who]
+		var dolls := HBoxContainer.new()
+		dolls.alignment = BoxContainer.ALIGNMENT_CENTER
+		for w in f.who:
+			var d = Doll.new(g, Vector2(170, 190))
+			d.look = {"helmet": w[1], "torso": w[1], "legs": w[1], "pack": "", "guns": [{"key": w[2]}], "gun": 0}
+			d.pose = "aim"
+			d.face = PI * 0.5 - 0.35
+			dolls.add_child(d)
+		box.add_child(dolls)
+		box.add_child(Kiosk.caps(g, "%d. %s" % [who + 1, str(f.name).to_upper()], accent().lightened(0.35), 16))
+		box.add_child(para(str(f.about), Style.TEXT))
+		box.add_child(para("Carries %s. %s" % [" and ".join(f.who.map(func(w): return "a " + str(g.personal.WEAPONS[w[2]].name))), "You have beaten them: a rematch pays less" if p.again(who) else "Beat them and the next name comes down"], Style.DIM))
+		box.add_child(para("No medpens, no grenades. Lose and you lose your stake, nothing else.", Style.DIM))
+		var pay: float = p.purse(who)
+		for b in range(p.BACK.size()):
+			var stake: float = p.stake_of(who, b)
+			var why: String = p.lock(who, stake)
+			var text := "Fight: %s CR if you win" % g.fmt(pay) if b == 0 else "Put %s CR on yourself: %s CR if you win" % [g.fmt(stake), g.fmt(pay + stake)]
+			action(text, func():
+				if p.enter(who, stake):
+					g.audio.play("clamp", Vector2.ZERO)
+					close(), why != "", why if b == 0 or why != p.lock(who) else "", b == 0)
+		if card.size() > 1:
+			box.add_child(Kiosk.caps(g, "ON THE CARD", accent().lightened(0.35)))
+		for i in card if card.size() > 1 else []:
+			var left: float = p.rest_left(i)
+			box.add_child(Kiosk.list_row(g, "%d. %s" % [i + 1, str(p.FIGHTERS[i].name)], "Next" if not p.again(i) else ("Beaten · back in %d min" % maxi(1, ceili(left / 60.0)) if left > 0.0 else "Beaten · %s CR for a rematch" % g.fmt(p.purse(i))), Style.DIM, accent(), i == who, func():
+				who = i
+				rebuild()))

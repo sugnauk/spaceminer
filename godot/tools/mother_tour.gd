@@ -64,8 +64,9 @@ func _process(_dt: float) -> bool:
 	if room.modal != null:
 		room.modal.close()
 	if s[0] == "panel" and id.begins_with("den:"):
-		var tb = room.Desk.Table.new(game, room)
-		tb.tab = s[1]
+		var tb = (room.Desk.Pit if s[1] == "pit" else room.Desk.Table).new(game, room)
+		if s[1] != "pit":
+			tb.tab = s[1]
 		room.open_modal(tb)
 		tb.rebuild()
 		return false
