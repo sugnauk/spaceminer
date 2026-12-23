@@ -2,6 +2,24 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.286.0 (2026-12-23)
+
+- Every shop now has a real sign you can walk round in place of the flat name panel: neon tubes, lit bulbs, carved wood, bolted steel, welded scrap and grown Vharr shell, each with its own emblem.
+- A shop's name is also set in the floor before its door, and shops you enter from behind have their sign on posts over the entrance.
+- Neon signs flicker now and then.
+- The new signs hang in stations, Gallows Rock, the Oruun quarter, motherships, cities and outposts.
+- Getting on a tram or a city's mag-train now works like a lift: it pulls in, the doors slide open, you walk on, ride standing inside among the other passengers, and walk off at the other end.
+- Trams and mag-trains are rebuilt at a person's size, with doors, seats and floors inside. The mag-train no longer hides behind its own track.
+- Tram tracks are set into the paving, with a buffer at each end and a platform and sign at every stop.
+- Stations run at most three tram lines from the tower instead of five. The streets without one have trees and benches down the middle.
+- The mag-train line now ends at a buffer inside the city instead of running on into the wilds.
+- The tutorial is completely new: a tour of your home base, a very easy first job, then a shopping trip to the nearest station.
+- Meet Glim, a little lantern robot who leads you from room to room with a trail of lights and tells you what each place is for.
+- Pick your own first job at the holo table: wake a satellite, cut your first ore, or swat a lone pirate drone. All three pay the same.
+- Glim then shows you a gun shop, an armour shop and the health shots, with enough pay in your pocket to buy something.
+- Launching early skips ahead, and crashes hurt far less until the tutorial is over.
+- Fixed: docking on autopilot could leave your ship hanging just outside the station.
+
 ## v0.285.0 (2026-12-23)
 
 - A third giant beast to hunt: the Ice kraken, under the frozen lakes of snowy worlds. It's a Veteran contract, and gets harder each time.
