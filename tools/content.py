@@ -670,7 +670,8 @@ CRAFT_MEALS = [
 ]
 # Animal parts (src/onfoot/loadout.gd LOOT; from src/planets/hunting.gd).
 # HUNT_VALUE has the same values and is checked against it by the tests.
-HUNT_VALUE = {"hide":60, "pelt":110, "chitin":90, "horn":80, "gland":120, "meat":25, "prime":420, "lumen":600, "scute":240, "rimepelt":260, "barkhide":240, "wingskin":250, "trophy":1500}
+HUNT_VALUE = {"hide":60, "pelt":110, "chitin":90, "horn":80, "gland":120, "meat":25, "prime":420, "lumen":600, "scute":240, "rimepelt":260, "barkhide":240, "wingskin":250, "trophy":1500,
+              "gw_collar":2600, "gw_belly":2600, "gw_spine":2600, "gw_fang":3400, "gw_ember":1800}
 # Everyone knows these. item: suit:<slot>:<set> (suits.gd, personal.gd) or
 # medpen; ref: its shop price, 0 when it is never sold.
 CRAFT_HIDES = [
@@ -692,6 +693,12 @@ CRAFT_HIDES = [
       desc="Light Mk III leg wraps."),
  dict(key="hive_helmet", item="suit:helmet:carapace", name="Hive carapace helmet", ref=6600, tier=3, time=30, loot={"chitin":16, "horn":10, "lumen":2, "gland":4, "prime":1},
       desc="A heavy Mk III helm of plated chitin."),
+ dict(key="worm_helmet", item="suit:helmet:greatworm", name="Great worm helmet", ref=0, tier=3, time=60, loot={"gw_collar":1, "gw_ember":1, "horn":4},
+      desc="Never sold. A heavy Mk III helm cut from the worm's collar, lit by its own ember."),
+ dict(key="worm_torso", item="suit:torso:greatworm", name="Great worm core", ref=0, tier=3, time=90, loot={"gw_fang":1, "gw_belly":1, "gw_ember":1, "scute":4},
+      desc="Never sold. Heavy Mk III shell, the worm's teeth stood round your neck. Break its jaws and belly for the parts."),
+ dict(key="worm_legs", item="suit:legs:greatworm", name="Great worm legs", ref=0, tier=3, time=60, loot={"gw_spine":1, "scute":3},
+      desc="Never sold. Heavy Mk III greaves cut from the worm's tail."),
  dict(key="hunter", item="suit:helmet:bounty", name="Hunter's helm", ref=0, tier=3, time=60, loot={"trophy":1, "prime":1, "horn":4},
       desc="Never sold. The strongest shield of any helmet you can make, built round an alpha's skull."),
  dict(key="weave", item="suit:torso:stealth", name="Shade weave", ref=0, tier=3, time=60, loot={"lumen":2, "prime":2, "gland":4},

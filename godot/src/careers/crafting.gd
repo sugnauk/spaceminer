@@ -56,6 +56,7 @@ var store_key := "crafting"
 
 const Teardown := preload("res://src/careers/teardown.gd")
 
+const Suits := preload("res://src/onfoot/suits.gd")
 const TABS := ["mods", "parts", "weapons", "munitions", "hides", "apart", "cooking"]
 const TAB_NAMES := {"mods": "Ship mods", "parts": "Ship parts", "weapons": "Guns", "munitions": "Missiles & rounds", "hides": "Hunter's gear", "apart": "Take apart", "cooking": "Cooking"}
 const KIND_TAB := {"mod": "mods", "part": "parts", "weapon": "weapons", "munition": "munitions", "hide": "hides", "meal": "cooking"}
@@ -360,6 +361,8 @@ func shop_price(b: Dictionary) -> float:
 		"hide":
 			var it := str(b.item).split(":")
 			if it[0] == "suit":
+				if Suits.SETS.get(it[2], {}).get("made", false):
+					return 0.0       # never sold
 				return float(g.personal.catalogue(it[1]).get(it[2], {}).get("price", 0.0))
 			return float(g.personal.MEDPEN_PRICE) * int(b.n)
 	return 0.0
