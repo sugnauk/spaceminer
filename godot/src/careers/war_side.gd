@@ -95,7 +95,7 @@ func step(_dt: float):
 
 ## What it means, for the card: [[text, good]].
 func terms(f: String, shift := {}) -> Array:
-	var out: Array = [["Hostile for good: %s ports refuse you and their ships attack on sight" % short(f), false]]
+	var out: Array = [["Hostile until you pay for a truce: %s ports refuse you and their ships attack on sight" % short(f), false]]
 	for a in friends(f, shift):
 		out.append([str(a[2]), bool(a[1])])
 	if f == "concord":

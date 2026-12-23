@@ -10,7 +10,7 @@ extends Node
 ##                      fighting its ships (fac_police: scans, fines, crimes)
 ##  * maker_<maker>     owning or inspecting (Sales Hall) one of its hulls
 ##  * ship_<hull key>   owning, renting or inspecting the hull
-##  * sys_<system>      flying in one of the five home systems; sys_deep
+##  * sys_<system>      flying in a named system; sys_deep
 ##                      anywhere past them
 ##  * world_<type>      flying at a planet of that type
 ##  * site_<kind>       arriving at an orbital site of that kind
@@ -180,10 +180,8 @@ func visit_planet(wi: int):
 		return
 	discover("world_" + str(g.db.planets[wi].get("type", "")))
 	var si: int = g.db.system_of(wi)
-	if si < g.db.home_systems:
-		# the five hand-built systems have their own entries
-		discover("sys_" + str(g.db.systems[si].get("key", "")))
-	else:
+	discover("sys_" + str(g.db.systems[si].get("key", "")))      # the named systems have an entry each
+	if si >= g.db.home_systems:
 		discover("sys_deep")
 
 ## You walked into an Oruun quarter (oruun_quarter.gd).
@@ -410,6 +408,8 @@ func _scan_threats():
 			discover("thr_warlord_%d" % idx)
 
 func _scan_lore():
+	if is_unlocked("sys_concord_prime"):
+		discover("lore_people")
 	var boxes := _n(_s("salvage"), "boxes")
 	for i in range(1, mini(boxes, 10) + 1):
 		discover("lore_box_%d" % i)
@@ -436,6 +436,8 @@ func _scan_vharr():
 	var hunted := bool(_s2(chains, "the_hunt").get("closed", false))
 	if bool(_s2(chains, "dead_air").get("closed", false)):
 		discover("lore_sixth")
+	if hunted:
+		discover("lore_first_hands")
 	if hunted or bool(_s2(_s("people").get("p", {}), "ilith").get("met", false)):
 		discover("lore_makers")
 	if st().seen.keys().filter(func(k): return str(k).begins_with("thr_vh_")).size() >= 3:
@@ -444,6 +446,9 @@ func _scan_vharr():
 		discover("lore_glass_memory")
 
 func _scan_guides():
+	var war := _s("warside")
+	if str(war.get("foe", "")) != "" or _n(war, "ended") > 0:
+		discover("guide_war")
 	var stats := _s("stats")
 	if _n(stats, "rocks") > 0:
 		discover("guide_mining")
