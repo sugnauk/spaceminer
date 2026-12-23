@@ -178,8 +178,10 @@ func _people():
 			e.to = e.p
 	if phase == "reach":
 		sc.rooms.append(Rect2i(Vector2i(_spot(0.42, 0.8) / T), Vector2i(12, 5)))
+		var first: int = sc.enemies.size()
 		for i in range(4):
-			var e: Dictionary = sc.spawn_enemy(_spot(0.41, 0.9) + Vector2(-34 * (i / 2), 26 * (i % 2)), sc.rooms.size() - 1, "")
+			sc.brood.kind(sc.spawn_enemy(_spot(0.41, 0.9) + Vector2(-34 * (i / 2), 26 * (i % 2)), sc.rooms.size() - 1, ""))
+		for e in sc.enemies.slice(first):                 # broodlings bring their litter along
 			e.march = true
 			column.append(e)
 

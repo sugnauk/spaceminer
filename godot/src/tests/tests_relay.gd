@@ -99,7 +99,7 @@ func test_relay_ground():
 	ok(up < 420.0, "a ramp leads up to the sand close to your ship (%d)" % int(up))
 	ok(not h.rock(h.breaker).is_empty() and not h.rock(h.cradle).is_empty(), "both stand on rock, where it can't hear you")
 	ok(h.throats.all(func(x): return h.rock(x.p).is_empty()), "the throats stand in the sand")
-	var n: int = sc.enemies.size()
+	var n: int = sc.enemies.filter(func(e): return not e.get("bare", false)).size()       # a litter of broodlings counts once
 	ok(n == 20 and str(sc.mission.foe) == "husk", "the Vharr hold it (%d of them)" % n)
 	for m in ["mast", "mast_x", "dish", "dish_x", "throat", "throat_x", "horn", "cradle", "shard"]:
 		if not FileAccess.file_exists("res://assets/voxel/vx_rl_%s.json" % m):
@@ -212,7 +212,7 @@ func test_relay_again():
 	h.lost()
 	ok(int(sc.contract.hunt.get("tries", 0)) == 0, "leaving before the fight costs nothing")
 	_enter()
-	ok(h.phase == "lead" and h.held and h.singing() == 2 and not h.throats[1].on and sc.enemies.size() == 8, "the shard is still yours, and what is down stays down")
+	ok(h.phase == "lead" and h.held and h.singing() == 2 and not h.throats[1].on and sc.enemies.filter(func(e): return not e.get("bare", false)).size() == 8, "the shard is still yours, and what is down stays down")
 	# lost the fight: it can be called again, three times
 	_land()
 	h._baited({"key": "cut", "p": h.breaker})

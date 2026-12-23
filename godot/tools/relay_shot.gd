@@ -123,7 +123,7 @@ func _process(_dt: float) -> bool:
 			lit = 1                                        # the next frames are drawn, the last is kept
 		elif lit > 0:
 			lit += 1
-		if lit > 45:
+		if lit > (160 if what == "cut" else 24):      # the ground loads one piece a frame
 			lit = 0
 			root.get_texture().get_image().save_png("%s/%s.png" % [out, what])
 			print(what, " at frame ", frame - 1006, " worm ", w.st, " phase ", h.phase)
