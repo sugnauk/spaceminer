@@ -16,16 +16,18 @@ const LX := 90.0                  # the shell's half length, half width, rim and
 const WY := 63.0
 const RIM := 36.0
 const TOP := 54.0
-const STAND := 30.0               # how high its belly is when it stands
+const STAND := 46.0               # how high its belly is when it stands
 const LIE := -37.0                # ... and asleep, the rim of the shell in the grass
 const SECT := {"r": -59.0, "m": 0.0, "f": 59.0}
 const HINGE := Vector3(0, 50, RIM)
-const TH := 48.0
-const SH := 50.0
+const TH := 38.0
+const SH := 38.0
 const ANKLE := 9.0
-const LEGS := [Vector2(52, 1), Vector2(52, -1), Vector2(-56, 1), Vector2(-56, -1)]       # front right, front left, rear right, rear left
-const HIP := Vector2(32, 32)      # out from the middle line, up from the belly
-const REACH := 82.0               # how far out its feet stand
+const LEGS := [Vector2(48, 1), Vector2(48, -1), Vector2(-42, 1), Vector2(-42, -1)]       # front right, front left, rear right, rear left
+const HIP := [35.0, 31.0]         # out from the middle line, front and rear, well inside the shell's rim
+const HIP_Z := 36.0               # ... and up from the belly
+const REACH := [39.0, 34.0]       # how far out its feet stand: under the rim, like pillars
+const TRAIL := [23.0, 17.0]       # how far a foot may be from under its hip before it lifts, along the body
 const NECK := Vector3(74, 0, 46)
 const TAIL := Vector3(-84, 0, 42)
 ## Blades down the spine: [x, side].
@@ -86,7 +88,7 @@ static func knee(a: Vector3, b: Vector3, out: Vector3) -> Vector3:
 ##   open     the mouth 0..1; shut: eyes shut
 ##   split    how far the two halves of the shell have parted, 0..1
 ##   lost     {piece: true}: "brow", "horns", "knees", "shell"
-##   stones, trees  [bool]: still on it; wood [names of trees]; sway
+##   stones, trees  [bool]: still on it; sway
 ##   tail     [Vector3]: the tail's curve from its root, or left out
 ##   flash, ground (Callable), order (where it sorts among what stands on the ground)
 ##   legs, neck  false: left out (asleep, under the turf)
@@ -161,20 +163,19 @@ static func _grown(put: Callable, o: Dictionary, v):
 	for f in (FINS if bool(o.get("fins", true)) else []):
 		all.append([N + "fin_%d" % int(f[2]), on_shell(o, f[0], f[1], 0.07, -5.0), way, Vector3.ZERO, 1.0])
 	for q in SCRUB:
-		all.append(["vx_ter_" + str(q[0]), on_shell(o, q[1], q[2], q[3], -1.5), _lean(way, q[2], 0.1, q[5]), Vector3.ZERO, q[4]])
+		all.append([N + str(q[0]), on_shell(o, q[1], q[2], q[3], -1.5), _lean(way, q[2], 0.1, q[5]), Vector3.ZERO, q[4]])
 	var st: Array = o.get("stones", [])
 	for i in range(mini(st.size(), STONES.size())):
 		if st[i]:
 			var q: Array = STONES[i]
 			all.append([N + "boulder_%d" % (i % 2), on_shell(o, q[0], q[1], q[2], -8.0), _lean(way, q[1], 0.5, q[4]), Vector3.ZERO, q[3]])
 	var tr: Array = o.get("trees", [])
-	var wood: Array = o.get("wood", ["vx_ter_tree_0"])
 	for i in range(mini(tr.size(), TREES.size())):
 		if tr[i]:
 			var q: Array = TREES[i]
 			var w := _lean(way, q[1], 0.16 + sway * 0.12, q[4])
 			w = Basis(way.y, sway * 0.14 * (1.0 + 0.3 * sin(i * 2.0)) + 0.06) * w
-			all.append([str(wood[i % wood.size()]), on_shell(o, q[0], q[1], q[2], -3.0), w, Vector3.ZERO, q[3]])
+			all.append([N + "tree", on_shell(o, q[0], q[1], q[2], -3.0), w, Vector3.ZERO, q[3]])
 	all.sort_custom(func(a, b): return v.near(a[1]) < v.near(b[1]))
 	for a in all:
 		put.call(a[0], a[1], a[2], a[3], a[4], true)
@@ -183,15 +184,22 @@ static func _lean(way: Basis, side: float, k: float, turn: float) -> Basis:
 	return Basis(way.x, -side * k) * way * Basis(Vector3(0, 0, 1), turn)
 
 static func hip(o: Dictionary, i: int) -> Vector3:
-	return point(o, Vector3(LEGS[i].x, LEGS[i].y * HIP.x, HIP.y))
+	return point(o, Vector3(LEGS[i].x, LEGS[i].y * float(HIP[i / 2]), HIP_Z))
 
 ## [hip, knee, ankle] of a leg.
 static func bones(o: Dictionary, i: int) -> Array:
 	var a := hip(o, i)
 	var f: Vector3 = o.feet[i]
 	var c := f + Vector3(0, 0, ANKLE * VOX)
+	var ahead := Vector3(o.way.x.x, o.way.x.y, 0).normalized()
+	var off := (c - a).dot(ahead)
+	var over := absf(off) - float(TRAIL[i / 2]) * VOX
+	if over > 0.0:                                         # never left sticking out behind: it peels off the ground
+		c -= ahead * signf(off) * over - Vector3(0, 0, minf(over * 0.35, 14.0 * VOX))
+	if a.distance_to(c) > (TH + SH) * VOX * 0.99:          # at the end of its stride the foot leaves the ground
+		c = a + (c - a).normalized() * (TH + SH) * VOX * 0.99
 	var way: Basis = o.way
-	var out: Vector3 = way.y * LEGS[i].y * 1.0 + way.x * (0.32 if i < 2 else -0.30) + Vector3(0, 0, 0.55)
+	var out: Vector3 = way.y * LEGS[i].y * 0.3 + way.x * (-0.9 if i < 2 else 0.9)     # elbows back, knees forward
 	var k := knee(a, c, out.normalized())
 	return [a, k, c]
 
@@ -199,12 +207,12 @@ static func _leg(put: Callable, o: Dictionary, i: int, gone: bool):
 	var q := bones(o, i)
 	var way: Basis = o.way
 	var side: float = LEGS[i].y
-	var out := (way.y * side + Vector3(0, 0, 0.9)).normalized()
+	var out := (way.y * side + way.x * 0.55).normalized()
 	var t: Vector3 = q[1] - q[0]
 	var s: Vector3 = q[2] - q[1]
-	put.call("thigh", q[0], Limbs.aim(t, out), Vector3(-24, 0, 28))
+	put.call("thigh", q[0], Limbs.aim(t, out), Vector3(-18, 0, 29))
 	put.call("foot", (q[2] as Vector3) - Vector3(0, 0, ANKLE * VOX), Basis(Vector3(0, 0, 1), float(o.turn[i])), Vector3.ZERO, 1.0)
-	put.call("shin_x" if gone and i < 2 else "shin", q[1], Limbs.aim(s, out), Vector3(-22, 0, 20))
+	put.call("shin" if i > 1 else ("shin_x" if gone else "shin_f"), q[1], Limbs.aim(s, out), Vector3(-16, 0, 22))
 
 ## Neck and head, as they lie from the camera.
 static func _front(put: Callable, o: Dictionary, eye: Vector3):
@@ -273,7 +281,12 @@ static func _tail(put: Callable, o: Dictionary):
 		if i == row.size() - 1:
 			put.call("tuft", row[i][0], Limbs.aim(d), Vector3(24, 0, 22), 0.74)
 		else:
-			put.call("tail", row[i][0], Limbs.aim(d), Vector3(0, 0, 18), 1.0 - 0.082 * i)
+			if i == 0 and not off:
+				put.call("tail", row[0][0], Limbs.aim(d), Vector3(0, 0, 18), 1.0)
+			if i == 0:                                     # one more at the root, where it bends most
+				put.call("tail", (row[0][0] as Vector3).lerp(row[1][0], 0.5), Limbs.aim(d + row[1][1]), Vector3(0, 0, 18), 0.97)
+			if i > 0 or off:
+				put.call("tail", row[i][0], Limbs.aim(d), Vector3(0, 0, 18), 1.0 - 0.082 * i)
 
 ## A tail that hangs and swings: way round by `side` (-1..1), its end `up` off the ground.
 static func hang(o: Dictionary, side: float, up := 26.0) -> Array:
@@ -284,17 +297,21 @@ static func hang(o: Dictionary, side: float, up := 26.0) -> Array:
 	var z := base.z
 	for i in range(5):
 		d = Basis(Vector3(0, 0, 1), side * 0.34) * d
-		z = lerpf(z, up + (o.at as Vector3).z, 0.42)
+		z = lerpf(z, up + (o.at as Vector3).z, 0.16 if i == 0 else 0.42)
 		base += Vector3(d.x, d.y, 0).normalized() * 25.0 * VOX
 		out.append(Vector3(base.x, base.y, z))
 	return out
+
+## Where a foot belongs from under its middle, along f its front and r its right.
+static func home_at(i: int, f: Vector2, r: Vector2) -> Vector2:
+	return (f * (LEGS[i].x + (3.0 if i < 2 else 1.0)) + r * LEGS[i].y * float(REACH[i / 2])) * VOX
 
 ## Feet straight under where they belong, for a body that stands still.
 static func home(o: Dictionary, i: int, ground: Callable) -> Vector3:
 	var way: Basis = o.way
 	var f := Vector2(way.x.x, way.x.y).normalized()
 	var r := Vector2(-f.y, f.x)
-	var p: Vector2 = Vector2(o.at.x, o.at.y) + (f * (LEGS[i].x + (10.0 if i < 2 else -8.0)) + r * LEGS[i].y * REACH) * VOX
+	var p: Vector2 = Vector2(o.at.x, o.at.y) + home_at(i, f, r)
 	return Vector3(p.x, p.y, ground.call(p))
 
 ## The turf banked round it while it sleeps: [model, place, turn, scale].
@@ -310,5 +327,5 @@ static func banks(at: Vector2, yaw: float) -> Array:
 		for i in range(int(ring[0])):
 			var a := TAU * (i + 0.2) / float(ring[0])
 			var p := Vector2(cos(a) * 88.0, sin(a) * 60.0) * float(ring[1])
-			out.append([N + "bank_%d" % ((i * 2 + 1) % 3), at + p.rotated(yaw) * VOX, yaw + a + PI * 0.5, float(ring[3]) + 0.15 * sin(i * 1.7), float(ring[2])])
+			out.append([N + "knoll_%d" % ((i * 2 + 1) % 3), at + p.rotated(yaw) * VOX, yaw + a + PI * 0.5, float(ring[3]) + 0.15 * sin(i * 1.7), float(ring[2])])
 	return out

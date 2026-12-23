@@ -16,6 +16,10 @@ const MESS := {"concord": "cafe", "rust": "noodles", "vharr": "grill"}
 var fleet := "concord"
 var open: Array = []             # the shops on this deck (mother_deck.gd)
 
+## A fleet cooks its own food wherever it is parked.
+func region() -> String:
+	return fleet
+
 func house() -> String:
 	return {"concord": "atlas"}.get(fleet, fleet)
 
@@ -33,11 +37,10 @@ func stock(zone: String) -> Array:
 		if not WarRanks.given(fleet):
 			out.insert(mini(1, out.size()), own)
 		return out.slice(0, 6)
-	if MENU.has(zone):
-		out = out.filter(func(i): return not (g.personal.FOODS[str(i.key)] as Dictionary).get("local", false))
-		if zone == MESS[fleet]:
-			out.push_front({"kind": "food", "key": DISH[fleet]})
-		return out.slice(0, 4)
+	if zone == str(MESS[fleet]):
+		var own := {"kind": "food", "key": str(DISH[fleet])}
+		out.erase(own)
+		out.push_front(own)
 	return out
 
 func info(item: Dictionary) -> Dictionary:

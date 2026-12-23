@@ -2149,8 +2149,8 @@
     "mats": {},
     "ing": {
      "greens": 1,
-     "ration": 1,
-     "bun": 1
+     "noodles": 1,
+     "skewers": 1
     },
     "time": 15
    },
@@ -2170,8 +2170,7 @@
     "mats": {},
     "ing": {
      "greens": 1,
-     "coffee": 1,
-     "bun": 1
+     "coffee": 2
     },
     "time": 10
    },
@@ -2191,7 +2190,7 @@
     "mats": {},
     "ing": {
      "greens": 1,
-     "burger": 2
+     "skewers": 2
     },
     "time": 15
    },
