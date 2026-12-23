@@ -8,7 +8,8 @@ extends RefCounted
 ##  * draw()   legs that fold out from the flanks and take the weight: the
 ##             hull sinks onto them over the last sink() of its descent. Each
 ##             ship maker has its own design (STYLES), and the big classes
-##             (HEAVY) stand on six legs instead of four;
+##             (HEAVY) stand on six legs instead of four. UNDER designs drop
+##             out of the belly instead and stay hidden by the hull;
 ##  * clamps() the deck's own clamps shutting on the feet;
 ##  * jets()   hover thrusters under the legs' roots;
 ##  * burn()   the main engines.
@@ -36,6 +37,11 @@ const ENGINE_MATS := [12, 13, 98, 99, 100, 108, 109, 110, 111, 112, 113]
 const STYLES := {"optimus": "opt", "wartech": "war", "helix": "hlx", "atlas": "atl", "corvane": "crv", "umbra": "umb",
 	"tidewright": "tid", "halcyon": "hal", "security": "sec", "unregistered": "gaf"}
 const DEFAULT := "opt"
+## Designs that drop out of the belly and stay under the hull: half the foot's
+## length along the ship and half its width, in leg voxels. _tuck() finds
+## where the hull covers all of it. They have no deck clamps.
+const UNDER := {"umb": Vector2(23, 8)}
+const LEAN := 9.0                # world units a foot shows past the hull's stern, seen at the camera's angle
 const HEAVY := ["L", "XL", "X"]  # size classes on six legs
 const SPANS := [Vector2(0.12, 0.27), Vector2(-0.34, -0.16)]      # bow and stern pairs, shares of the length
 const SPANS_HEAVY := [Vector2(0.14, 0.27), Vector2(-0.07, 0.03), Vector2(-0.36, -0.24)]     # and a pair amidships
@@ -64,7 +70,7 @@ static func spec(v, model: String) -> Dictionary:
 	var made: Dictionary = hulls.get(model, {"style": DEFAULT, "heavy": false})
 	var s = v.sprite(model)
 	if s == null:
-		return {"legs": [], "engines": [], "k": 1.0, "style": made.style}
+		return {"legs": [], "feet": [], "engines": [], "k": 1.0, "style": made.style}
 	var sz: Vector2 = v.size_of(model)
 	var u: float = Voxel.VOXEL * float(s.get("fine", 1.0))
 	var k := clampf(sz.y / (84.0 * Voxel.VOXEL), 0.45, 0.8)
@@ -78,7 +84,11 @@ static func spec(v, model: String) -> Dictionary:
 		for span in SPANS_HEAVY if made.heavy else SPANS:
 			for side: float in [-1.0, 1.0]:
 				legs.append(_flank(img, s, u, span, side, sz))
-	var out := {"legs": legs, "engines": _bells(img, s, u, sz), "k": k, "style": made.style}
+	var feet: Array = []         # where each foot of an UNDER design stands
+	if UNDER.has(made.style):
+		for l in legs:
+			feet.append(_tuck(img, s, u, l, UNDER[made.style] * LEG_FINE * k, sz))
+	var out := {"legs": legs, "feet": feet, "engines": _bells(img, s, u, sz), "k": k, "style": made.style}
 	specs[model] = out
 	return out
 
@@ -113,6 +123,43 @@ static func _flank(img: Image, s: Dictionary, u: float, span: Vector2, side: flo
 			if found:
 				break
 	return best
+
+## The place nearest a leg's hinge where the hull hides a whole foot (half its
+## size: foot) from above; well inboard when no place does.
+static func _tuck(img: Image, s: Dictionary, u: float, leg: Array, foot: Vector2, sz: Vector2) -> Vector2:
+	var side := signf(float(leg[1]))
+	var best := Vector2(float(leg[0]) * 0.8, float(leg[1]) * 0.4)
+	if img == null or img.is_empty():
+		return best
+	var near := INF
+	for i in range(-8, 9):
+		var x := float(leg[0]) + sz.x * 0.02 * i
+		for j in range(2, 17):
+			var y := side * sz.y * 0.03 * j
+			var d := absf(x - float(leg[0])) * 1.5 + absf(y - float(leg[1]))
+			if absf(y) <= foot.y or absf(y) > absf(float(leg[1])) or d >= near:
+				continue
+			var hid := true
+			for q: Vector2 in [Vector2(foot.x, 0), Vector2(foot.x * 0.4, foot.y), Vector2(foot.x * 0.4, -foot.y),
+					Vector2(-foot.x * 0.6, foot.y), Vector2(-foot.x * 0.6, -foot.y), Vector2(-foot.x - LEAN, 0)]:
+				if not _covered(img, s, u, Vector2(x, y) + q):
+					hid = false
+					break
+			if hid:
+				near = d
+				best = Vector2(x, y)
+	return best
+
+## Whether any of the hull is over a point of the ground under it.
+static func _covered(img: Image, s: Dictionary, u: float, p: Vector2) -> bool:
+	var x := int(p.x / u + int(s.w) * 0.5)
+	var y := int(p.y / u + int(s.h) * 0.5)
+	if x < 0 or y < 0 or x >= int(s.w) or y >= int(s.h):
+		return false
+	for z in range(int(s.depth)):
+		if _solid(img, s, x, y, z):
+			return true
+	return false
 
 ## The engine bells: the "engine" anchors, with the height and size of the
 ## glowing metal behind each.
@@ -156,8 +203,14 @@ static func stand(v, model: String, pos: Vector2, ang: float, sc: float, clear :
 	var sp := spec(v, model)
 	var u: float = LEG_FINE * sc * float(sp.k)
 	var out: Array = []
-	for l in sp.legs:
+	for i in range(sp.legs.size()):
+		var l: Array = sp.legs[i]
 		var side := signf(float(l[1]))
+		if UNDER.has(sp.style):
+			var foot: Vector2 = pos + (Vector2(sp.feet[i]) * sc).rotated(ang)
+			if not clear.has_point(foot):        # (nothing shows through a deck laid open)
+				out.append([foot, ang + side * PI * 0.5, foot, pos + (Vector2(l[0], l[1]) * sc).rotated(ang)])
+			continue
 		var end := signf(float(l[0])) if absf(float(l[0])) > v.size_of(model).x * 0.1 else 0.0     # a middle leg points straight out
 		var a: float = ang + side * PI * 0.5 - side * end * SPLAY
 		var root: Vector2 = pos + (Vector2(l[0], l[1]) * sc).rotated(ang)
@@ -188,13 +241,18 @@ static func draw(v, model: String, pos: Vector2, ang: float, sc: float, k: float
 		f += n
 		load = float(n) / (LOADED - DOWN)
 	var lift := base + maxf(0.0, up - s * (1.0 - load))
+	if sp.style == "umb":        # the field it floats on
+		v.add_light(pos, base + 3.0, v.size_of(model).y * sc * 0.75, Color(0.62, 0.34, 1.0), 0.9 * k * clampf(1.0 - up / 60.0, 0.0, 1.0))
 	for l in stand(v, model, pos, ang, sc, clear):
 		var out := Vector2.from_angle(float(l[1]))
+		if UNDER.has(sp.style):
+			v.put(leg % f, l[0], float(l[1]), sc_l, tint, lift, order - 0.5)
+			continue
 		v.put(leg % f, l[0], float(l[1]), sc_l, tint, lift, order + (0.4 if out.y > 0.5 else -0.4))
 
 ## The deck clamps on the feet: k 0 open (flush in the deck) .. 1 shut.
 static func clamps(v, model: String, pos: Vector2, ang: float, sc: float, k: float, base: float, order: float, tint := Color(0, 0, 0, 1), clear := Rect2()):
-	if not v.has_sprite("vx_gear_clamp_0"):
+	if not v.has_sprite("vx_gear_clamp_0") or UNDER.has(spec(v, model).style):
 		return
 	var cs: float = sc * float(spec(v, model).k)
 	var f := clampi(int(round(k * (CLAMP_F - 1))), 0, CLAMP_F - 1)
@@ -216,9 +274,10 @@ static func jets(v, model: String, pos: Vector2, ang: float, sc: float, up: floa
 		var ground := top <= full * js * 1.05
 		if ground:
 			js = maxf(top / full, js * 0.4)
-		var q: Vector2 = l[3] + (l[0] - l[3]) * 0.12
+		var under := UNDER.has(sp.style)
+		var q: Vector2 = l[2] if under else l[3] + (l[0] - l[3]) * 0.12
 		var fr := posmod(int(t * 16.0) + i * 2, 6)
-		v.put(("vx_fx_hover_%d" if ground else "vx_fx_thrust_%d") % fr, q, i * 1.3, js, Color(0, 0, 0, 1), base + maxf(0.0, top - full * js), order - 0.6 if q.y < pos.y else order + 0.3)
+		v.put(("vx_fx_hover_%d" if ground else "vx_fx_thrust_%d") % fr, q, i * 1.3, js, Color(0, 0, 0, 1), base + maxf(0.0, top - full * js), order - 0.6 if under or q.y < pos.y else order + 0.3)
 		i += 1
 	v.add_light(pos, base + 6.0, v.size_of(model).x * sc * 0.75, Color(0.4, 0.68, 1.0), 1.1 * power)
 
