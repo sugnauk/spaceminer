@@ -2,6 +2,24 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.282.0 (2026-12-23)
+
+- The second giant beast: the Hillback, on big hunt contracts in open grassland. It sleeps as a hill with trees on it, until it stands up.
+- It paws the ground, then runs you down. Get rock behind you: a charge into something hard leaves it stunned with its head on the ground.
+- It stamps rings through the ground, hooks with its horns, sweeps its tail, and shakes boulders off its back. The boulders stay, and they're cover.
+- Hurt it enough and its shell splits. It charges twice, then stands panting with its spine open.
+- In its last stand it roars. Shelter behind a rock, or put a grenade in its mouth.
+- Break its brow, knees, horns and shell for a part each. A broken knee slows it down for good.
+- Its horned head goes up in your armoury next to the worm's.
+- Station guards now wear the armour sets you can buy, a different one for each faction, and the Vharr's stations and mothership are guarded by their own soldiers
+- Dock hands, engineers, medics, officers and pilots carry proper kit: shoulder plates, shin guards, packs and tools
+- The Oruun have redrawn robes, wear the same work outfits as humans, and talk, wave and drink with their hands
+- Fixed dark lines on Oruun faces when they wore human clothes
+- Townspeople have the newer hairstyles, chefs' hats fit their heads, and red waist sashes are gone
+- Cities, landing zones and other sites on a planet stand on dry land instead of in the sea, in lava or in acid.
+- The globe on the Landing map is the planet you see outside, with the same coasts and mountains under each site.
+- Sites stay on their own piece of land when you zoom in close or pull back to orbit.
+
 ## v0.281.1 (2026-12-23)
 
 - The base's common room and bigger quarters are properly furnished: a library corner, seats round the fire, a holo game table with drinks, and a wardrobe that now stands in the bedroom.
