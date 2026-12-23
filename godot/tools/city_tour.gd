@@ -82,7 +82,7 @@ func _process(_dt: float) -> bool:
 			return false
 		var s: Array = stops[at]
 		if bench:
-			print("%s %d:%d  %.1f ms a frame, %d quads" % [s[0], int(s[1]), int(s[2]), (Time.get_ticks_usec() - t0) / 20000.0, sc.vox.drawn])
+			printerr("%s %d:%d  %.1f ms a frame, %d quads" % [s[0], int(s[1]), int(s[2]), (Time.get_ticks_usec() - t0) / 20000.0, sc.vox.drawn])
 		root.get_texture().get_image().save_png("%s/%s_%s_%d_%d.png" % [out, key, s[0], int(s[1]), int(s[2])])
 	if at + 1 >= stops.size():
 		OS.kill(OS.get_process_id())

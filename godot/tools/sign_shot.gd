@@ -76,7 +76,7 @@ func _process(_dt: float) -> bool:
 	if frame < 40 or busy:
 		return false
 	var room = g.scenes.mode_node if surface() else g.exchange.node
-	if room == null:
+	if room == null or (surface() and room.get("view_rect") == null):      # still coming down
 		return false
 	if g.entrances.on():
 		g.entrances.stop()             # a city's first sight would hold the camera

@@ -47,6 +47,9 @@ static func outpost(m: Dictionary, site: Dictionary):
 	rng.seed = int(site.get("seed", 1)) ^ 0xad5
 	m.ads = []
 	var keep: Array = load("res://src/planets/city_gen.gd").keep_clear(m)
+	for k in m.kiosks:
+		if k.has("room"):                     # the stores, and room to walk in
+			keep.append(Rect2(k.room).grow(2.0 * T))
 	var c: Vector2 = m.focus
 	var r := Rect2(c - Vector2(20, 14) * T, Vector2(40, 28) * T)
 	_near(m, "news", "news", c, r, Vector2(112, 30), keep)
