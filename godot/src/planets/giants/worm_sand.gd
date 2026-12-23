@@ -158,27 +158,22 @@ func burst(p: Vector2, k: float, body := true):
 
 ## Before that the ground rises over it, shivers, and drops away.
 func _swell(dt: float):
-	var p: Vector2 = w.aimp
-	var k := -1.0
-	if w.st == "heave":
-		k = 1.0 + w.t / maxf(w.warn(), 0.1)
-	elif w.st == "pit" and w.t >= 60.0:
-		k = (w.t - 60.0) / maxf(w.warn(), 0.1)
-	if k < 0.0:
-		return
+	pulse -= dt
+	for q in w.swells():
+		_heap(q[0], q[1], q[2], q[3], dt)
+
+func _heap(p: Vector2, k: float, left: float, wide: float, dt: float):
 	k = clampf(k, 0.0, 1.0)
 	var g = bed.rng
-	var left: float = (1.0 - k) * w.warn()
 	var sink := smoothstep(0.24, 0.05, left)
 	var shiver: float = sin(h.sc.t * 47.0) * 0.07 * k
-	bed.live(bed.HEAP, p, Vector2(1.0, 0.94) * lerpf(60.0, 126.0, k), 52.0 * k * sqrt(k) * (1.0 + shiver) * (1.0 - sink))
-	bed.live(bed.HOLE, p, Vector2(126, 120), 12.0 * k * sink, 40.0 * sink, 0.0, 0.71)
-	pulse -= dt
+	bed.live(bed.HEAP, p, Vector2(1.0, 0.94) * lerpf(60.0, 126.0, k) * wide, 52.0 * wide * k * sqrt(k) * (1.0 + shiver) * (1.0 - sink))
+	bed.live(bed.HOLE, p, Vector2(126, 120) * wide, 12.0 * k * sink, 40.0 * sink, 0.0, 0.71)
 	if pulse <= 0.0:
 		pulse = lerpf(0.5, 0.24, k)
 		bed.leave(bed.WAVE, p, Vector2(80, 80), 1.5 + 2.0 * k, 0.8, 0.6, 0.0, 2.4)
 	for i in range(int(6.0 * k * dt * 60.0 + g.randf())):            # it hops, and runs down the heap
-		var o: Vector2 = Vector2.from_angle(g.randf() * TAU) * sqrt(g.randf()) * 102.0
+		var o: Vector2 = Vector2.from_angle(g.randf() * TAU) * sqrt(g.randf()) * 102.0 * wide
 		bed.grain(true, p + o, 36.0 * k * k * maxf(0.0, 1.0 - o.length() / 110.0), o * g.randf_range(0.3, 1.1), g.randf_range(15.0, 95.0) * k, 0.8)
 	if g.randf() < 0.16 * dt * 60.0:
 		var o := Vector2.from_angle(g.randf() * TAU) * 84.0
@@ -187,7 +182,7 @@ func _swell(dt: float):
 # ---------------------------------------------------------------- swimming
 
 func swims() -> bool:
-	return w.show_wake > 0.02 and w.st in ["come", "hunt", "pit", "run", "heave"]
+	return w.show_wake > 0.02 and w.st in ["come", "hunt", "pit", "run", "heave", "plough"]
 
 func _swim(dt: float):
 	if swum == Vector2.INF or swum.distance_to(w.p) > 60.0:
@@ -251,9 +246,18 @@ func draw(v):
 		if absf(angle_difference(Vector2(line[i - 12].x - line[i - 6].x, line[i - 12].y - line[i - 6].y).angle(), Vector2(line[i - 6].x - line[i].x, line[i - 6].y - line[i].y).angle())) > 0.85:
 			n = clampi(int(i * 5.0 / (Body.STEP * Body.VOX)) - 1, 5, LONG)
 			break
+	var out: bool = w.st == "plough"                   # charging, its head is out in front
+	if out:
+		if n < 6:                                        # just turned: nothing behind its head is up yet
+			n = 0
+		var end := mini(line.size() - 1, int(n * Body.STEP * Body.VOX / 5.0))
+		for i in range(line.size()):
+			line[i].z += 26.0 * clampf(w.show_wake - 0.6, 0.0, 1.0) * smoothstep(70.0, 0.0, i)
+			line[i].z -= 46.0 * smoothstep(34.0, 0.0, end - i) * smoothstep(2.0, 16.0, i)      # however short, its end is down in the sand
+	var way: Vector2 = Vector2.from_angle(w.wake_a)
 	var hurt := {}
 	for i in range(LONG):
 		if w.broken(w._piece(i + 3)):
 			hurt[i] = true
-	Body.draw(v, line, {"mouth": false, "flat": true, "head": (track[0] - track[-1]).normalized(), "first": 16.0, "n": n, "swim": true, "broken": hurt, "floor": h.floor_z,
+	Body.draw(v, line, {"mouth": out, "look": Vector3(way.x, way.y, 0.10).normalized(), "open": w.gape, "crown": w.crown, "flat": true, "head": (track[0] - track[-1]).normalized(), "first": 16.0, "n": n, "swim": true, "shut": out, "broken": hurt, "floor": h.floor_z,
 		"ground": func(q: Vector2) -> float: return h.top(q) - 1.5 if h.rock(q, 6.0).is_empty() else 1e5})

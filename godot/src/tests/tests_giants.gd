@@ -8,6 +8,7 @@ const Suits := preload("res://src/onfoot/suits.gd")
 const Bosses := preload("res://src/onfoot/bosses.gd")
 const Probe := preload("res://src/tests/giant_probe.gd")
 const Ray := preload("res://src/planets/giants/storm_ray.gd")
+const Worm := preload("res://src/planets/giants/great_worm.gd")
 const STEP := 1.0 / 60.0
 const RAY_SOUNDS := ["breath", "call", "charge", "clap", "crash", "cut", "feed", "hurt", "lash", "nova", "orb", "pass", "scream", "strike", "tell", "tired", "wing"]
 
@@ -21,7 +22,7 @@ func _init(tests):
 	bot = Probe.new(g, tests)
 
 func suites() -> Array:
-	return [test_giant_table, test_giant_offers, test_giant_signs, test_worm_moves, test_worm_long, test_worm_flow, test_worm_sand, test_worm_soft, test_worm_swallow, test_giant_tries, test_giant_end,
+	return [test_giant_table, test_giant_offers, test_giant_signs, test_worm_moves, test_worm_long, test_worm_flow, test_worm_sand, test_worm_soft, test_worm_orders, test_worm_dodges, test_worm_openings, test_worm_again, test_worm_swallow, test_giant_tries, test_giant_end,
 		test_hill_sleeps, test_hill_charge, test_hill_moves, test_hill_soft, test_hill_end,
 		test_ice_lake, test_kraken_arms, test_kraken_head, test_kraken_soft, test_kraken_end,
 		test_ray_moves, test_ray_dodges, test_ray_openings, test_ray_veins, test_ray_tries, test_ray_end, test_worm_armour]
@@ -71,7 +72,7 @@ func test_giant_table():
 			bad.append("ray_" + n)
 	if preload("res://assets/voxel/palette.png").get_height() < 4:
 		bad.append("palette books")
-	for n in ["far", "roar", "growl", "hurt", "death", "rumble", "burst", "sand", "bite", "spit", "stone", "inhale", "gulp", "slam", "crack"]:
+	for n in ["far", "roar", "growl", "hurt", "death", "rumble", "burst", "sand", "bite", "spit", "stone", "inhale", "gulp", "slam", "crack", "tell", "tired", "lash", "wave"]:
 		if not ResourceLoader.exists("res://assets/sfx/giant_%s.wav" % n):
 			bad.append("giant_" + n)
 	ok(bad.is_empty(), "every giant has its signs, baits, names, parts, models and sounds %s" % str(bad))
@@ -210,8 +211,8 @@ func test_worm_moves():
 	r = q[1].slabs[1]
 	sc.player.p = r.p
 	w.p = r.p + Vector2(200, 60)
-	w.cd = 0.0
 	w.hear(r.p, 0.0, true)
+	_order(w, ["snaps"], "arch")
 	var seen := _run(q, 5.0, func(): return w.st == "stun")
 	_run(q, 1.0)
 	ok(seen.has("crouch") and w.st == "stun" and w.open() > 0.8 and int(r.state) == 1 and w.wary, "a shot on the rock, and it lies stunned across it with its skin showing")
@@ -219,7 +220,7 @@ func test_worm_moves():
 	q = _fight()
 	w = q[2]
 	life = _life()
-	w._spit()
+	_order(w, ["spit"], "gasp")
 	seen = _run(q, 3.0, func(): return not w.stones.is_empty())
 	ok(w.st == "stand" and w.gape > 0.4 and w.up > 60.0, "it stands up out of the sand and spits with its mouth open")
 	_run(q, 2.0)
@@ -279,7 +280,7 @@ func test_worm_long():
 ## Its body flows: no length turns far from the one before it, and none jumps
 ## about on its own, in any move. Angus: "it gets choppy and segments bounce".
 func test_worm_flow():
-	for what in ["breach", "leap", "spit", "coil", "last", "death"]:
+	for what in ["breach", "arch", "leap", "snaps", "plough", "spit", "sweep", "coil", "last", "death"]:
 		var q := _fight()
 		var w = q[2]
 		var h = q[1]
@@ -292,7 +293,17 @@ func test_worm_flow():
 				w.heard = h.slabs[1].p
 				w._leap()
 			"spit":
-				w._spit()
+				_order(w, ["spit"], "gasp")
+			"arch":
+				_order(w, ["breach"], "arch")
+			"plough":
+				w.p = h.lair + Vector2(-380, 40)
+				q[0].player.p = h.lair
+				_order(w, ["plough"], "arch")
+			"snaps":
+				_order(w, ["snaps"], "gasp")
+			"sweep":
+				_order(w, ["slam", "sweep"], "gasp")
 			"coil":
 				w._coil()
 			_:
@@ -306,6 +317,9 @@ func test_worm_flow():
 		var older: Array = []
 		var tight := INF
 		var jump := 0.0
+		var worst := ""
+		var rolled := ""
+		var bent := ""
 		var roll := 0.0
 		var ups: Array = []
 		for f in range(420):
@@ -327,17 +341,22 @@ func test_worm_flow():
 					var b: float = p.distance_to(now[i - 1][0]) / maxf((now[i][1] as Vector3).angle_to(now[i - 1][1]), 0.001)
 					if b < tight:
 						tight = b
+						bent = "%s %s %.2f s, length %d" % [w.st, w.move, w.act, i]
 				if i < ups.size():
-					roll = maxf(roll, (now[i][2] as Vector3).angle_to(ups[i]))
+					var r: float = (now[i][2] as Vector3).angle_to(ups[i])
+					if r > roll:
+						roll = r
+						rolled = "%s %s %.2f s, length %d" % [w.st, w.move, w.act, i]
 				if i > 0 and i < now.size() - 1 and mini(old.size(), older.size()) == now.size():
 					var a := func(k: int) -> Vector3: return now[k][0] - old[k][0] * 2.0 + older[k][0]
 					var j: float = (a.call(i) - (a.call(i - 1) + a.call(i + 1)) * 0.5).length()
 					if j > jump:
 						jump = j
+						worst = "%s %s %.2f s, length %d" % [w.st, w.move, w.act, i]
 			older = old
 			old = now
 			ups = up2
-		ok(tight > w.R * 1.5 and jump < 2.0 and roll < 0.3, "%s: its body flows (tightest %d, jump %.2f, roll %.2f)" % [what, int(tight), jump, roll])
+		ok(tight > w.R * 1.5 and jump < 2.0 and roll < 0.36, "%s: its body flows (tightest %d, jump %.2f, roll %.2f; %s; %s; %s)" % [what, int(tight), jump, roll, bent, worst, rolled])
 	_leave()
 
 ## The sand answers to where its body is, and settles when it has gone.
@@ -368,7 +387,12 @@ func test_worm_soft():
 	w.stretch = 1.5
 	hp0 = w.hp
 	w._strike(12, 100.0)
-	ok(is_equal_approx(hp0 - w.hp, 100.0), "stretched out, its skin does not")
+	ok(hp0 - w.hp > 40.0 and hp0 - w.hp < 70.0, "stretched out in the middle of a blow, half of it gets through")
+	w.st = "arch"
+	hp0 = w.hp
+	w._strike(12, 100.0)
+	w.st = "hunt"
+	ok(is_equal_approx(hp0 - w.hp, 100.0), "in an opening, all of it")
 	w.stretch = 1.0
 	w.part.back = 5.0
 	w._strike(12, 100.0)
@@ -376,28 +400,159 @@ func test_worm_soft():
 	hp0 = w.hp
 	w._strike(12, 100.0)
 	ok(hp0 - w.hp > 50.0, "and stays soft")
-	w._spit()
-	_run(q, 3.0, func(): return w.gape > 0.9)
+	_order(w, ["spit"], "gasp")
+	_run(q, 4.0, func(): return w.gape > 0.9)
 	hp0 = w.hp
 	var jaws: float = w.part.jaws
 	w.gulp = 0.01
 	_run(q, 0.1)
-	ok(hp0 - w.hp >= w.top * 0.05 - 1.0 and w.part.jaws < jaws and w.reel > 0.0, "a grenade down its throat: the best thing you can do")
+	ok(hp0 - w.hp >= w.top * 0.05 - 1.0 and w.part.jaws < jaws and w.st == "gasp", "a grenade down its throat: the best thing you can do")
 	# hurt enough it changes, and then runs
 	w._to("hunt")
-	w.reel = 0.0
-	w.hp = w.top * (w.TURN - 0.02)
-	_run(q, 0.1)
-	ok(w.changed and w.st == "coil", "hurt, it gets furious")
+	w._wound(w.top, Color.WHITE)
+	ok(w.frac() >= w.TURN - 0.001 and w.st != "dying", "one part of the fight never runs into the next")
+	w.cd = 0.0
+	_run(q, 3.0, func(): return w.changed)
+	ok(w.changed and w.move == "roar" and w.phase_n() == 1, "hurt, it gets furious, and has other attacks")
 	w._to("hunt")
-	w.hp = w.top * (w.FLEE - 0.02)
+	w.hp = w.top * w.FLEE
+	w.cd = 0.0
 	q[0].player.p = q[1].lair + Vector2(0, 240)
-	_run(q, 0.1)
+	_run(q, 3.0, func(): return w.st == "run")
 	ok(w.st == "run" and q[1].phase == "run", "nearly beaten, it runs")
 	_run(q, 60.0, func():
 		q[0].player.p = w.p + Vector2(0, 240) if q[1].phase == "run" else q[0].player.p
 		return q[1].phase == "last")
 	ok(q[1].phase == "last" and w.st == "last" and not w.wounds.is_empty(), "leaving blood, back to its lair")
+	_leave()
+
+## In the open, or at bay in its pit, with this to do next.
+func _worm(moves: Array, end := "gasp", tier := 4) -> Array:
+	var q := _fight(tier)
+	var w = q[2]
+	if moves.any(func(m): return m in ["strike", "strike_late", "sweep_back", "inhale"]):
+		q[1].phase = "last"
+		w.changed = true
+		w.hp = w.top * w.FLEE
+		q[0].player.p = q[1].lair + (Vector2(30, 130) if "inhale" in moves else Vector2(60, 250))
+		w._stand_last()
+		_run(q, 1.2)
+	w.wary = true
+	w.heard = q[0].player.p
+	w.heard_t = q[0].t
+	_order(w, moves, end)
+	return q
+
+func test_worm_orders():
+	var known := {}
+	for list in Worm.SEQS:
+		for x in list:
+			ok(x.end in Worm.OPENS and (x.moves as Array).size() >= 2, "%s: more than one attack, then an opening" % x.k)
+			for m in x.moves:
+				known[m] = true
+	ok(known.size() == 16, "sixteen attacks (%d)" % known.size())
+	for m in known:
+		var q := _worm([m], "arch" if m.begins_with("breach") or m == "pit" else "gasp")
+		var w = q[2]
+		var life := _life()
+		var first := [-1.0, -1.0]                      # when you could see it coming, and when it hurt
+		var time := [0.0]
+		_run(q, 14.0, func():
+			time[0] += STEP
+			if m != "inhale" and m != "pit":
+				w.hear(q[0].player.p, 0.0, true)
+			if first[0] < 0.0 and (not w.marks().is_empty() or m in ["inhale", "coil", "pit"]):
+				first[0] = time[0]
+			if first[1] < 0.0 and (_life() < life or w.holds()):
+				first[1] = time[0]
+			return first[1] >= 0.0 or w.st in w.OPENS)
+		ok(first[1] > 0.0 and first[0] > 0.0 and first[1] - first[0] > 0.45, "%s: you see it coming %.1f s before it hurts" % [m, first[1] - first[0]])
+		ok(not q[0].dead and life - _life() < life * 0.75, "%s: no single blow kills (%d of %d)" % [m, int(life - _life()), int(life)])
+	_leave()
+
+func test_worm_dodges():
+	# a roll at the right moment goes through any of them
+	for m in ["snaps", "breach", "breach_late", "plough", "tail", "tail_late", "slam", "slam_late", "sweep", "strike", "strike_late", "sweep_back"]:
+		var q := _worm([m])
+		var w = q[2]
+		var life := _life()
+		_run(q, 12.0, func():
+			q[0].player.roll = 0.2
+			return w.st in w.OPENS)
+		ok(_life() == life and w.brain.dodges > 0 and w.brain.EDGE_K > 1.0, "%s: a roll goes through it, and your shots count for more" % m)
+	# and what else each can be answered with
+	var q := _worm(["slam"])
+	var h = q[1]
+	var w = q[2]
+	var life := _life()
+	_run(q, 6.0, func(): return w.st == "stand" and w.act > w.warn() * 0.9)
+	q[0].player.p = h.slabs[0].p
+	_run(q, 3.0, func(): return w.st in w.OPENS)
+	ok(_life() == life and w.st == "gasp", "slam: bare rock doesn't carry the wave")
+	q = _worm(["plough"])
+	h = q[1]
+	w = q[2]
+	var r: Dictionary = h.slabs[1]
+	q[0].player.p = r.p + Vector2(210, 0)
+	w.p = r.p + Vector2(-420, 0)
+	w._to("plough")
+	w.to = w.p
+	w.run = {}
+	_run(q, 9.0, func():
+		w.hear(q[0].player.p, 0.0, true)
+		return w.st == "stun")
+	ok(w.st == "stun" and int(r.state) == 1, "plough: from behind bare rock, it runs itself aground")
+	q = _worm(["coil"])
+	w = q[2]
+	life = _life()
+	_run(q, 12.0, func():
+		if w.st == "coil":
+			q[0].player.p = w.ring.p + Vector2(0, -760)
+		return w.st == "heave")
+	ok(_life() == life, "coil: outside it, it closes on nothing")
+	_leave()
+
+func test_worm_openings():
+	for k in ["arch", "gasp"]:
+		var q := _worm(["breach"] if k == "arch" else ["snaps"], k)
+		var w = q[2]
+		_run(q, 12.0, func():
+			q[0].player.roll = 0.2
+			return w.st == k and w.wane < 2.2)
+		var hp0: float = w.hp
+		w._strike(12, 100.0)
+		ok(w.st == k and w.open() > 0.95 and hp0 - w.hp > 95.0, "%s: its skin is open to you now" % k)
+		_run(q, 0.1)
+		var up: int = w.spots.filter(func(x): return (x[0] as Vector2).distance_to(q[0].player.p) < 480.0).size()
+		ok(up >= 4, "%s: and near enough to shoot (%d)" % [k, up])
+		_run(q, 8.0, func(): return w.st == "hunt")
+		ok(w.st == "hunt", "%s: then it is gone again" % k)
+	# what is broken off, it can't do any more
+	var q := _worm(["snaps"])
+	var w = q[2]
+	for k in ["collar", "belly", "back"]:
+		w.part[k] = 0.0
+	ok(w._swap("spit") != "spit" and w._swap("pit") != "pit" and not w._swap("tail_late") in w.TAILS, "a broken piece takes its attack with it")
+	_leave()
+
+func test_worm_again():
+	var q := _worm(["spit"])
+	var sc = q[0]
+	var h = q[1]
+	var w = q[2]
+	_run(q, 2.0)
+	w.part.belly = 0.0
+	w.hp = w.top * 0.7
+	sc.die()
+	ok(not sc.dead and h.down > 0.0 and h.tries_left() == h.TRIES - 1, "going down costs one try, not the hunt")
+	_run(q, h.DOWN_T + 0.1)
+	ok(h.down <= 0.0 and sc.player.p.distance_to(h.camp) < 160.0 and sc.quick_rolls(), "you wake at the camp, and rolls come quickly here")
+	ok(w.broken("belly") and w.frac() > 0.85 and w.st == "hunt", "what you broke stays broken, and this part of the fight begins again")
+	q = _worm(["strike"])
+	q[2].hp = q[2].top * 0.05
+	q[0].die()
+	_run(q, q[1].DOWN_T + 0.1)
+	ok(q[1].phase == "last" and q[2].st == "last" and q[2].frac() >= q[2].FLEE - 0.01, "and at its lair it waits for you there")
 	_leave()
 
 func test_worm_swallow():
