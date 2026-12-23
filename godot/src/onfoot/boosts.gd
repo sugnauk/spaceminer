@@ -6,11 +6,13 @@ extends RefCounted
 ##   * shock and smoke grenades: thrown with the grenade key like the frags
 ##     (personal.gd grenades); nade_next() picks which. derelict.gd owns what
 ##     they do;
+##   * local goods (LOCAL): a stim and a throwable only one region's shops
+##     sell; throwables.gd owns what those throwables do;
 ##   * shield cells: fill your helmet's shield at once. Health stays with
 ##     medpens, stamina with food.
 ##
 ## What you carry is in the personal store: S.personal.boosts {key: n} and
-## S.personal.nade ("frag", "shock" or "smoke"). A running stim isn't saved:
+## S.personal.nade (one of NADES). A running stim isn't saved:
 ## it belongs to the scene you took it in and ends with it.
 
 const ITEMS := {
@@ -25,6 +27,18 @@ const ITEMS := {
 	"hollow": {"name": "Hollow", "kind": "stim", "price": 420, "secs": 40.0, "cut": 0.50, "spd": -0.20, "col": "#b9c4b0"},
 	"hookline": {"name": "Hookline", "kind": "stim", "price": 380, "secs": 40.0, "spd": 0.35, "reload": 0.35, "free_sprint": true, "drain": 1.2, "col": "#a6ff3a"},
 	"glasseye": {"name": "Glass Eye", "kind": "stim", "price": 380, "secs": 60.0, "reload": 0.45, "spread": 0.60, "cut": -0.25, "col": "#ff4a6a"},
+	# sold in one region's shops only (LOCAL). regen: health a second on the
+	# move; luck: chance a body holds twice as much
+	"wind": {"name": "Second Wind", "kind": "stim", "price": 200, "secs": 90.0, "stam_rate": 1.5, "spd": 0.08, "col": "#8fe6c8"},
+	"clearhead": {"name": "Clearhead", "kind": "stim", "price": 240, "secs": 120.0, "spread": 0.35, "col": "#bfe0ff"},
+	"furnace": {"name": "Furnace", "kind": "stim", "price": 300, "secs": 45.0, "dmg": 0.35, "spd": -0.15, "col": "#ff8a3a"},
+	"moult": {"name": "Moult", "kind": "stim", "price": 280, "secs": 45.0, "regen": 1.6, "col": "#d8c06a"},
+	"streak": {"name": "Lucky Streak", "kind": "stim", "price": 260, "secs": 120.0, "luck": 0.6, "col": "#ffd75a"},
+	"flash": {"name": "Flash charge", "kind": "nade", "price": 170, "col": "#fff2c0"},
+	"foam": {"name": "Foam wall", "kind": "nade", "price": 180, "col": "#e8eef4"},
+	"nail": {"name": "Nail bomb", "kind": "nade", "price": 220, "col": "#e08a4a"},
+	"resin": {"name": "Resin trap", "kind": "nade", "price": 180, "col": "#ffb83a"},
+	"decoy": {"name": "Decoy", "kind": "nade", "price": 240, "col": "#5fe8f0"},
 	"shock": {"name": "Shock grenade", "kind": "nade", "price": 200, "col": "#6ab8ff"},
 	"smoke": {"name": "Smoke grenade", "kind": "nade", "price": 140, "col": "#d8e4ee"},
 	"cell": {"name": "Shield cell", "kind": "cell", "price": 240, "col": "#7ff0ff"},
@@ -32,9 +46,19 @@ const ITEMS := {
 const STIMS := ["rush", "redline", "ironskin", "steady"]
 const COOKED := ["blackout", "hollow", "hookline", "glasseye"]
 const SUPPLIES := ["shock", "smoke", "cell"]
+## What each region's own shops add to the shelf (shop_items.gd region()).
+const LOCAL := {
+	"frontier": {"stim": "wind", "nade": "flash"},
+	"concord": {"stim": "clearhead", "nade": "foam"},
+	"rust": {"stim": "furnace", "nade": "nail"},
+	"vharr": {"stim": "moult", "nade": "resin"},
+	"traders": {"stim": "streak", "nade": "decoy"},
+}
+const LOCAL_STIMS := ["wind", "clearhead", "furnace", "moult", "streak"]
 const STIM_MAX := 3               # stims of any kind
 const EACH_MAX := 2               # of each throwable, and of shield cells
-const NADES := ["frag", "shock", "smoke"]
+const NADES := ["frag", "shock", "smoke", "flash", "foam", "nail", "resin", "decoy"]
+const HARMLESS := ["shock", "smoke", "flash", "foam", "resin", "decoy"]      # nothing in it to blow up
 const STUN := 4.0                 # s a shock grenade stuns
 const STUN_BOSS := 1.5
 const SHOCK_R := 92.0
@@ -62,7 +86,7 @@ func count(k: String) -> int:
 
 func stims() -> int:
 	var n := 0
-	for k in STIMS + COOKED:
+	for k in STIMS + LOCAL_STIMS + COOKED:
 		n += count(k)
 	return n
 
@@ -107,6 +131,26 @@ static func text(k: String) -> String:
 			return "35% faster on your feet and on the reload for 40 seconds, and sprinting costs no stamina. It eats your health the whole time."
 		"glasseye":
 			return "60% tighter aim and 45% faster reloads for 60 seconds. You take 25% more damage."
+		"wind":
+			return "Stamina comes back two and a half times as fast for 90 seconds, and you move 8% faster."
+		"clearhead":
+			return "35% tighter aim for two whole minutes."
+		"furnace":
+			return "35% more damage for 45 seconds, and 15% slower while it burns."
+		"moult":
+			return "Your wounds close while you keep moving, for 45 seconds. Stand still and it stops."
+		"streak":
+			return "For two minutes, most enemies that go down have twice as much on them."
+		"flash":
+			return "Blinds every enemy in sight of it for 2.5 seconds. They stop shooting and stumble about. Doesn't hurt anyone."
+		"foam":
+			return "Swells into a chest-high wall across your throw. Cover that halves what hits you, for 20 seconds."
+		"nail":
+			return "Wider than a frag grenade, and whoever it cuts goes on bleeding for 6 seconds. Machines don't bleed."
+		"resin":
+			return "Spreads a sheet of resin for 12 seconds. It holds anyone who steps in it by the feet for up to 5 seconds, except you."
+		"decoy":
+			return "Throws up a copy of you made of light. Enemies who see it shoot at it first, for 8 seconds or until they break it."
 		"shock":
 			return "Stuns every enemy in the blast for 4 seconds, and drops their shields. Doesn't hurt anyone."
 		"smoke":
@@ -136,6 +180,17 @@ func buff(stat: String) -> float:
 		return float(ITEMS[on].get(stat, 0.0))
 	return float(ITEMS[on].down.get(stat, 0.0)) if crashing() else 0.0
 
+## The region an item is sold in ("" = everywhere, or cooked at Slake's).
+static func region_of(k: String) -> String:
+	for r in LOCAL:
+		if k in LOCAL[r].values():
+			return r
+	return ""
+
+## The regional throwables you carry some of.
+func local_nades() -> Array:
+	return LOCAL.values().map(func(l): return str(l.nade)).filter(func(k): return count(k) > 0)
+
 static func is_stim(k: String) -> bool:
 	return str(ITEMS.get(k, {}).get("kind", "")) == "stim"
 
@@ -147,7 +202,7 @@ func ready_stim() -> String:
 	var want := str(g.personal.st().get("stim", ""))
 	if count(want) > 0:
 		return want
-	for k in STIMS + COOKED:
+	for k in STIMS + LOCAL_STIMS + COOKED:
 		if count(k) > 0:
 			return k
 	return ""
@@ -173,6 +228,8 @@ func step(dt: float):
 	if room != null and ITEMS[on].has("drain") and not room.dead:
 		# never the last of it: it leaves you standing
 		room.player.hp = maxf(minf(float(room.player.hp), 1.0), float(room.player.hp) - float(ITEMS[on].drain) * dt)
+	if room != null and ITEMS[on].has("regen") and not room.dead and bool(room.player.get("moving", false)):
+		room.player.hp = maxf(float(room.player.hp), minf(g.personal.max_hp(), float(room.player.hp) + float(ITEMS[on].regen) * dt))
 	if left <= 0.0 and crash > 0.0 and room != null:
 		g.notify("%s is wearing off, and it wants something back" % str(ITEMS[on].name), Color("#ff8a4a"))
 

@@ -42,6 +42,7 @@ const BASE_POCKETS := 4
 
 ## Sets: key -> {name, maker, cat (CATS), cls, tier, desc}. made: only ever
 ## crafted, from a giant's parts (tools/content.py CRAFT_HIDES), never sold or found.
+## region: the only space whose shops sell it (shop_items.gd region()).
 const SETS := {
 	"shade": {"name": "Shade", "maker": "Umbra", "cat": "stealth", "cls": 0, "tier": 3, "desc": "Black on black: a deep hood, lapped cloth and one faint violet light."},
 	"revenant": {"name": "Revenant", "maker": "Umbra", "cat": "stealth", "cls": 1, "tier": 3, "desc": "Bone plate under a ragged shroud, a skull on each shoulder."},
@@ -85,6 +86,11 @@ const SETS := {
 	"dread": {"name": "Dread King", "maker": "Vharr", "cat": "beasts", "cls": 2, "tier": 3, "desc": "Black iron, a burning skull and a crown of six horns."},
 	"talon": {"name": "Talon", "maker": "Vharr", "cat": "beasts", "cls": 1, "tier": 3, "desc": "Spined Vharr hunting armour."},
 	"carapace": {"name": "Hive carapace", "maker": "Vharr", "cat": "beasts", "cls": 2, "tier": 3, "desc": "Horned Vharr war shell."},
+	"drover": {"name": "Drover", "maker": "the frontier's own tailors", "region": "frontier", "cat": "explorer", "cls": 0, "tier": 3, "desc": "Oilskins, a dust mask and a hat worn to rags, for a long way from anywhere."},
+	"praetor": {"name": "Praetor", "maker": "Concord", "region": "concord", "cat": "battle", "cls": 1, "tier": 3, "desc": "Midnight plate edged in ivory under a full cloak: a guard of honour who has been to war."},
+	"warbrand": {"name": "Warbrand", "maker": "Rustbanner", "region": "rust", "cat": "scavenger", "cls": 2, "tier": 3, "desc": "Hull iron over hides and fur, a welded face and the clan's burnt flag down the back."},
+	"broodsworn": {"name": "Broodsworn", "maker": "Vharr", "region": "vharr", "cat": "beasts", "cls": 1, "tier": 3, "desc": "Grown in a Vharr vat to fit a human, from the same black shell as their soldiers."},
+	"corsair": {"name": "Corsair", "maker": "the free ports", "region": "traders", "cat": "stealth", "cls": 0, "tier": 3, "desc": "A gilt mask in a deep hood, mail of old coins and a silk cloak."},
 	"greatworm": {"name": "Great worm", "maker": "your own bench", "made": true, "cat": "beasts", "cls": 2, "tier": 3, "desc": "Shell off a Great worm, its teeth stood round your neck. Only ever made at a bench."},
 }
 ## Categories group the sets by look wherever you browse them (the armour shop,
@@ -93,11 +99,11 @@ const CATS := {"stealth": "Stealth", "explorer": "Explorer", "scavenger": "Scave
 ## Every set, category by category.
 const SET_ORDER := [
 	"shade", "revenant", "nightblade", "mantis", "nightjar", "mirage", "corvid", "cobra", "foxfire", "mako", "static", "widow",
-	"ronin", "shinobi", "blackout", "longwatch", "breacher", "vesper", "tiburon",
-	"dockhand", "wisp", "courier", "kestrel",
-	"scav", "scrapmail", "slagplate",
-	"brace", "marine", "warden", "vector", "bulwark", "bastion", "aegis", "colossus",
-	"imp", "stag", "ram", "oni", "bull", "dread", "talon", "carapace", "greatworm",
+	"ronin", "shinobi", "blackout", "longwatch", "breacher", "vesper", "tiburon", "corsair",
+	"dockhand", "wisp", "courier", "kestrel", "drover",
+	"scav", "scrapmail", "slagplate", "warbrand",
+	"brace", "marine", "warden", "vector", "bulwark", "bastion", "aegis", "colossus", "praetor",
+	"imp", "stag", "ram", "oni", "bull", "dread", "talon", "carapace", "broodsworn", "greatworm",
 ]
 
 ## Armour perks: every set has one, and no two sets of a class
@@ -121,6 +127,12 @@ const PERKS := {
 	"medic": {"name": "Field medic", "text": "health shots heal 20% more", "heal": 0.20},
 	"pockets": {"name": "Deep pockets", "text": "3 more slots", "slots": 3.0},
 	"scav": {"name": "Scavenger", "text": "10% more credits from bodies and crates", "loot": 0.10},
+	# the regional sets': half of each of two
+	"trail": {"name": "Trail hardened", "text": "10% more stamina and shots spread 5% less", "stam": 0.10, "spread": 0.05},
+	"honour": {"name": "Guard of honour", "text": "shield 10% stronger, back half a second sooner", "shield": 0.10, "shield_wait": 0.5},
+	"forge": {"name": "Forge born", "text": "5% more health, 12% less damage from explosions", "hp": 0.05, "blast": 0.12},
+	"graft": {"name": "Living shell", "text": "5% more health and stamina returns 10% faster", "hp": 0.05, "stam_rate": 0.10},
+	"fortune": {"name": "Golden hands", "text": "reload 5% faster, 5% more credits from bodies and crates", "reload": 0.05, "loot": 0.05},
 }
 ## Set -> its perk.
 const SET_PERK := {
@@ -130,8 +142,13 @@ const SET_PERK := {
 	"mirage": "shield", "warden": "quick", "ram": "tough", "revenant": "last", "oni": "padding", "widow": "medic", "ronin": "pockets", "scrapmail": "scav",
 	"bastion": "reload", "colossus": "mags", "breacher": "nades", "bull": "lungs", "aegis": "shield", "carapace": "tough", "dread": "last", "bulwark": "padding",
 	"tiburon": "wind", "slagplate": "scav", "greatworm": "fleet",
+	"drover": "trail", "praetor": "honour", "warbrand": "forge", "broodsworn": "graft", "corsair": "fortune",
 }
 const MK_MAX := 3
+
+## The one region that sells a set, or "" (anywhere).
+static func region_of(key: String) -> String:
+	return str(SETS.get(key, {}).get("region", ""))
 
 ## Backpacks: key -> {name, cls, slots, price, guns}. guns: big guns you
 ## can carry slung on your back (2 for a pack with a weapon mount). The ones
@@ -227,7 +244,7 @@ static func set_price(key: String) -> float:
 
 ## What hangs from a torso piece (armour or clothes) and is a model of its own,
 ## vx_chr_<part>_<key>, so it can move by itself: suits.py hanging().
-const HANGING := {"courier": ["tails"], "shade": ["cape"], "nightblade": ["tails"], "revenant": ["cape"], "corvid": ["cape"], "foxfire": ["tails"], "longwatch": ["cape"], "vesper": ["tails"], "kestrel": ["cape"], "imp": ["tails"], "stag": ["cape"], "warden": ["cape"], "talon": ["tails"], "oni": ["cape"], "aegis": ["cape"], "carapace": ["cape"], "dread": ["cape"], "stealth": ["tails"], "coat": ["tails"], "blazer": ["tails"]}
+const HANGING := {"drover": ["tails"], "praetor": ["cape"], "warbrand": ["cape"], "broodsworn": ["cape"], "corsair": ["cape"], "courier": ["tails"], "shade": ["cape"], "nightblade": ["tails"], "revenant": ["cape"], "corvid": ["cape"], "foxfire": ["tails"], "longwatch": ["cape"], "vesper": ["tails"], "kestrel": ["cape"], "imp": ["tails"], "stag": ["cape"], "warden": ["cape"], "talon": ["tails"], "oni": ["cape"], "aegis": ["cape"], "carapace": ["cape"], "dread": ["cape"], "stealth": ["tails"], "coat": ["tails"], "blazer": ["tails"]}
 
 ## Draw a torso piece and whatever hangs from it. The hanging parts carry the
 ## torso as an invisible stand-in, so they go over it from every side.

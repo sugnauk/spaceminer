@@ -1490,7 +1490,7 @@ func _gulp(dt: float):
 	if gape < 0.45 or mouth == Vector2.INF or st != "roar" or reel > 0.0:
 		return
 	for nd in sc.nades:
-		if not bool(nd.player) or str(nd.kind) in ["smoke"]:
+		if not bool(nd.player) or str(nd.kind) != "shock" and str(nd.kind) in sc.Boosts.HARMLESS:
 			continue
 		var q: Vector2 = nd.p - Vector2(0, (sc.nade_z(nd) - sc.GUN_H) * sc.vox.view_tan)
 		if q.distance_to(mouth) < 42.0 or (nd.p as Vector2).distance_to(_mouth_p()) < 36.0:

@@ -230,26 +230,32 @@ static func food(m: Dictionary, s: Dictionary):
 # ============================================================= what is on show
 
 ## Whole suits for the armour hall's stands: every category in turn, different
-## ones at each outpost, none that are only won or made.
-static func sets_for(si: int, n: int) -> Array:
+## ones at each outpost, none that are only won or made. region: its own set
+## stands in for the one of its category.
+static func sets_for(si: int, n: int, region := "") -> Array:
 	var cats: Array = Suits.CATS.keys()
 	var out: Array = []
 	for i in range(n * 3):
-		var of: Array = Suits.sets_in(cats[i % cats.size()]).filter(func(k): return not Bosses.earned(k))
+		var of: Array = Suits.sets_in(cats[i % cats.size()]).filter(func(k): return Bosses.sold(k))
 		var k := str(of[posmod(si + i / cats.size() * 2, of.size())])
 		if not out.has(k) and out.size() < n:
 			out.append(k)
+	var own := Bosses.local_set(region)
+	for i in range(out.size()):
+		if own != "" and Suits.cat_of(out[i]) == Suits.cat_of(own):
+			out[i] = own
+			break
 	return out
 
-static func pick(si: int, what: String) -> Array:
+static func pick(si: int, what: String, region := "") -> Array:
 	match what:
 		"suitset":
-			return sets_for(si, SETS.size()).map(func(k): return {"kind": "suitset", "key": k})
+			return sets_for(si, SETS.size(), region).map(func(k): return {"kind": "suitset", "key": k})
 		"pack":
 			return range(PACKS.size()).map(func(i): return {"kind": "pack", "key": str(Suits.PACK_ORDER[posmod(si * 3 + i * 4, Suits.PACK_ORDER.size())])})
 		"helmet":
-			var on: Array = sets_for(si, SETS.size())           # not the ones the suits next door wear
-			var rest: Array = Suits.SET_ORDER.filter(func(k): return not on.has(k) and not Bosses.earned(k))
+			var on: Array = sets_for(si, SETS.size(), region)           # not the ones the suits next door wear
+			var rest: Array = Suits.SET_ORDER.filter(func(k): return not on.has(k) and Bosses.sold(k))
 			return range(mini(BUSTS.size(), rest.size())).map(func(i): return {"kind": "helmet", "key": str(rest[posmod(si * 5 + i * rest.size() / BUSTS.size(), rest.size())])})
 	return []
 
@@ -282,7 +288,7 @@ func setup():
 		st._sign(Signs.model("IRONHIDE"), F._p(hall.o, Vector2(16, 0.8)), 24.0 * V, 1.7)
 		st._sign(Signs.model("HALO HELMS"), F._p(hall.o, Vector2(3.6, 0.8)), 42.0 * V, 1.0)
 		st._mat(Signs.model("IRONHIDE"), F._p(hall.o, Vector2(16, 20.0)))
-		var cut: Array = Suits.sets_in("battle").filter(func(k): return not Bosses.earned(k))
+		var cut: Array = Suits.sets_in("battle").filter(func(k): return Bosses.sold(k))
 		hot = str(cut[posmod(int(sc.site.get("si", 0)) + 1, cut.size())])
 	if not kitchen.is_empty():
 		sc.vox.set_tint(FOOD_SLOT, Color(FOOD_COL))

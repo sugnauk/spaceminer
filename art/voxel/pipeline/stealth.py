@@ -54,6 +54,12 @@ SETS = {
     # from the giants' parts, drawn in giant_suits.py. stays: what stands
     # higher than this is kept on under a pack (carry.py)
     "greatworm": dict(cls=2, tier=3, main="gb_hide", main2="gb_hide2", trim="st_tooth", glow="lamp_amber", cloth="gb_rim", coat="gb_rim", wear=(), stays=26),
+    # each sold in one region only, drawn in regional_suits.py
+    "drover": dict(cls=0, tier=3, main="bark2", main2="grime", trim="brass", glow="neon_amber", cloth="soot", coat="bark2", wear=("tails",)),
+    "praetor": dict(cls=1, tier=3, main="st_slate", main2="st_ink", trim="ivory2", glow="teal_glow", cloth="st_ink2", coat="corv_navy2", wear=("cape",)),
+    "warbrand": dict(cls=2, tier=3, main="war_gun", main2="war_gun2", trim="rust_streak", glow="furnace", cloth="soot", coat="rust_streak", wear=("cape",)),
+    "broodsworn": dict(cls=1, tier=3, main="smoke_dark", main2="umbra_black", trim="fabric_oat2", glow="neon_red", cloth="red_dark", coat="smoke_dark", wear=("cape",)),
+    "corsair": dict(cls=0, tier=3, main="umbra_black", main2="umbra_black2", trim="gold2", glow="neon_violet", cloth="umbra_black2", coat="oru_plum3", wear=("cape",)),
 }
 for _d in SETS.values():
     _d.update(chest="stealth", pads=("", ""), legs="stealth", boots="stealth", helm="stealth")

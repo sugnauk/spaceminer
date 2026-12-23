@@ -439,12 +439,13 @@ func belt_grid(v: VBoxContainer, w: float):
 	# stims, throwables and shield cells (boosts.gd) after them
 	var bo = g.boosts
 	var bx := n
-	n += int(bo.STIM_MAX) + int(bo.EACH_MAX) * bo.SUPPLIES.size()
+	var gear: Array = bo.SUPPLIES + bo.local_nades()
+	n += int(bo.STIM_MAX) + int(bo.EACH_MAX) * gear.size()
 	for i in range(n - bx):
 		ghosts.append("medpen" if i < int(bo.STIM_MAX) else "grenade")
-	for k in bo.STIMS + bo.COOKED + bo.SUPPLIES:
+	for k in bo.STIMS + bo.LOCAL_STIMS + bo.COOKED + gear:
 		if k == bo.SUPPLIES[0]:
-			bx = n - int(bo.EACH_MAX) * bo.SUPPLIES.size()
+			bx = n - int(bo.EACH_MAX) * gear.size()
 		for j in range(bo.count(k)):
 			tiles.append({"key": "b%s%d" % [k, j], "kind": "boost", "k": "boost:" + k, "boost": k, "name": g.loadout.item_name("boost:" + k), "col": Color(str(bo.ITEMS[k].col)), "icon": "medpen", "tex": bo.tex(k), "x": bx, "y": 0})
 			bx += 1

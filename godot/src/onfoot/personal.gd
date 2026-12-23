@@ -378,6 +378,8 @@ func catalogue(slot: String) -> Dictionary:
 					var pc: Dictionary = Suits.piece(slot, k)
 					d[k] = {"name": str(pc.name), "price": float(pc.price), "hp": float(pc.hp), "cut": float(pc.cut), "speed": 1.0,
 						"shield": float(pc.shield), "cls": int(pc.cls), "tier": int(pc.tier), "suit": true}
+					if Suits.region_of(k) != "":
+						d[k]["region"] = Suits.region_of(k)
 				_cat[slot] = d
 			return _cat[slot]
 	return {}
@@ -706,7 +708,7 @@ func stamina_cap() -> float:
 	return (STAMINA_MAX if float(st().get("fed", 0.0)) > 0.0 else STAMINA_HUNGRY) * (1.0 + perk("stam"))
 
 func stamina_regen() -> float:
-	return (STAMINA_REGEN if float(st().get("fed", 0.0)) > 0.0 else STAMINA_REGEN_HUNGRY) * (1.0 + perk("stam_rate"))
+	return (STAMINA_REGEN if float(st().get("fed", 0.0)) > 0.0 else STAMINA_REGEN_HUNGRY) * (1.0 + perk("stam_rate")) * (1.0 + boost("stam_rate"))
 
 func max_shield() -> float:
 	return float(info("helmet", str(look().get("helmet", ""))).get("shield", 0.0)) * (1.0 + perk("shield"))

@@ -63,6 +63,7 @@ const SiteBeam := preload("res://src/stations/site_beam.gd")
 const Blasts := preload("res://src/art/blasts.gd")
 const Energy := preload("res://src/art/energy.gd")
 const Boosts := preload("res://src/onfoot/boosts.gd")
+const Throwables := preload("res://src/onfoot/throwables.gd")
 const Acts := preload("res://src/onfoot/acts.gd")
 const GunFeel := preload("res://src/onfoot/gun_feel.gd")
 const FoeTactics := preload("res://src/onfoot/foe_tactics.gd")
@@ -280,6 +281,7 @@ var free_later := true            # scenes: we leave from inside our own calls
 var nades: Array = []             # grenades in flight or on the floor: {p0, p1, p, t, fly, fuse, player}
 var booms: Array = []             # the 3D fireballs of those blasts: {p, r, t, a}
 const BOOM_T := 0.75
+var thrown = Throwables.new(self)  # the throwables one region sells (throwables.gd)
 var smokes: Array = []            # smoke clouds (boosts.gd): {p, t, a}
 var pulses: Array = []            # shock bursts and shield cells going off: {p, t, r, kind}
 const PULSE_T := 0.55
@@ -1569,9 +1571,13 @@ func step_nades(dt: float):
 					smokes.append({"p": nd.p1, "t": 0.0, "a": rng.randf() * TAU})
 					g.audio.play("gun_thump", Vector2.ZERO, -8.0)
 				_:
-					explode(nd.p1, bool(nd.player))
+					if Throwables.knows(str(nd.kind)):
+						thrown.burst(nd)
+					else:
+						explode(nd.p1, bool(nd.player))
 			nd.t = -1.0
 	nades = nades.filter(func(nd): return float(nd.t) >= 0.0)
+	thrown.step(dt)
 	for s in smokes:
 		s.t = float(s.t) + dt
 	smokes = smokes.filter(func(s): return float(s.t) < Boosts.SMOKE_T)
@@ -1802,6 +1808,10 @@ func _target_of(e: Dictionary) -> Dictionary:
 	var best := {}
 	var bd := see_r()
 	var turned := bool(e.get("turned", false))      # a husk who won't fight you (site_run.gd)
+	if not turned and not thrown.decoys.is_empty():
+		var dc = thrown.lure(e)
+		if dc != null:
+			return {"p": dc.p, "ally": dc}
 	if not turned and sees(e):
 		best = {"p": player.p, "ally": null}
 		bd = e.p.distance_to(player.p)
@@ -1848,6 +1858,8 @@ func step_enemy(e: Dictionary, dt: float):
 		e.moving = false
 		e.shield_down = maxf(0.0, float(e.get("shield_down", 0.0)) - dt)
 		return
+	if not e.get("surrendered", false) and thrown.blinded(e, dt):
+		return                                 # a flash charge
 	if str(e.get("role", "")) == "turret":
 		if e.get("emplace", false):
 			SiteBunker.turret(self, e, dt)  # a bunker's gun nest
@@ -2030,6 +2042,9 @@ func maybe_foe_nade(e: Dictionary, tp: Vector2):
 # ------------------------------------------------------------- hired crew
 
 func hurt_ally(a: Dictionary, dmg: float, from: Vector2):
+	if a.has("decoy"):
+		thrown.hurt_decoy(a, dmg)
+		return
 	if a.down:
 		return
 	a.hp = float(a.hp) - dmg * cover_mult(a.p, from)
@@ -2298,6 +2313,8 @@ func leave_body(e: Dictionary):
 	sparks.append({"p": e.p, "t": 0.6, "col": Color(1.0, 0.6, 0.3)})
 	# v0.35: what they carried stays on the body for you to search
 	var its: Array = e.kept if e.has("kept") else body_loot(e) if str(e.get("role", "")) != "turret" and not e.get("bare", false) else []
+	if not its.is_empty() and not e.has("kept") and g.boosts.buff("luck") > 0.0 and rng.randf() < g.boosts.buff("luck"):
+		its = merge(its + body_loot(e))        # a lucky streak (boosts.gd)
 	its.append_array(g.bosses.spoils(e, mission))
 	if not its.is_empty():
 		drops.append({"p": e.p, "wreck": int(e.get("n", -1)), "items": its, "kind": "body", "cuffed": e.get("cuffed", false), "name": ("%s's %s" % [str(e.name), "gear" if e.get("cuffed", false) else "body"]) if e.boss else special(e) if special(e) != "" else (str(ROLES[e.role].name) if ROLES.has(str(e.get("role", ""))) else str(foe.name).trim_suffix("s"))})
@@ -2400,6 +2417,10 @@ func step_bullets(dt: float):
 					b.p = np
 					continue
 			if wild_foe(b, np):
+				b.life = -1.0
+				b.p = np
+				continue
+			if thrown.stops(b, np):
 				b.life = -1.0
 				b.p = np
 				continue
@@ -3095,7 +3116,7 @@ func roll_piece(any_maker: bool) -> String:
 		for k in Suits.SET_ORDER:
 			if int(Suits.SETS[k].tier) <= clampi(1 + tier / 2, 1, 3):
 				pool.append(k)
-	pool = pool.filter(func(k): return not Bosses.earned(k))
+	pool = pool.filter(func(k): return Bosses.sold(k))
 	if pool.is_empty():
 		return ""
 	var sl: String = ["helmet", "torso", "legs", "legs", "helmet"][rng.randi() % 5]
@@ -4075,6 +4096,7 @@ func draw_booms(v):
 ## Smoke clouds, the shock grenade's burst and what it leaves on the
 ## stunned, a shield cell's flash.
 func draw_boosts(v):
+	thrown.draw(v)
 	for s in smokes:
 		if not visible_at(s.p, Boosts.SMOKE_R + 20.0):
 			continue
@@ -4142,7 +4164,7 @@ func draw_combat_fx(lift: Callable):
 			var gp: Vector2 = nd.p1 + Vector2(0, -ground_lift(nd.p1) * vox.view_tan)
 			var urgency: float = clampf(float(nd.t) / float(nd.fuse), 0.0, 1.0)
 			var col := Color(1.0, 0.3, 0.2, 0.25 + 0.4 * urgency) if not bool(nd.player) else Color(1.0, 0.75, 0.3, 0.2 + 0.25 * urgency)
-			fx_node.draw_arc(gp, float({"shock": Boosts.SHOCK_R, "smoke": Boosts.SMOKE_R}.get(str(nd.kind), NADE.r)), 0.0, TAU, 40, col, 1.2)
+			fx_node.draw_arc(gp, float({"shock": Boosts.SHOCK_R, "smoke": Boosts.SMOKE_R}.get(str(nd.kind), Throwables.REACH.get(str(nd.kind), NADE.r))), 0.0, TAU, 40, col, 1.2)
 
 ## Marks and the aim line, over the voxels (room space,
 ## lifted to gun height).
@@ -4221,7 +4243,7 @@ func hud_tiles() -> Array:
 	var n := grenades()
 	var stam := float(player.get("stam", 999.0))
 	var out: Array = [
-		{"icon": "grenade", "name": "Grenade" if g.boosts.nade() == "frag" else g.boosts.nade().capitalize(), "col": Color("#8fe07a") if g.boosts.nade() == "frag" else Color(str(g.boosts.ITEMS[g.boosts.nade()].col)), "key": c.label("grenade"), "count": str(n), "dim": n <= 0},
+		{"icon": "grenade", "name": "Grenade" if g.boosts.nade() == "frag" else g.boosts.nade_name(g.boosts.nade()).get_slice(" ", 0), "col": Color("#8fe07a") if g.boosts.nade() == "frag" else Color(str(g.boosts.ITEMS[g.boosts.nade()].col)), "key": c.label("grenade"), "count": str(n), "dim": n <= 0},
 		{"icon": "melee", "name": "Strike", "col": Style.CYAN, "key": c.label("melee"), "cd": snappedf(melee_cd / float(MELEE.cd), 0.1)},
 		{"icon": "roll", "name": "Roll", "col": Style.CYAN, "key": c.label("roll"), "cd": snappedf(clampf(float(player.roll_cd) / ROLL_CD, 0.0, 1.0), 0.1), "dim": stam < g.personal.ROLL_STAMINA}]
 	if player.has("stam"):

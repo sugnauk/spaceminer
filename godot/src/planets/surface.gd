@@ -1033,7 +1033,7 @@ func _picked(zone: String, pick: String) -> Array:
 		"":
 			return stand_items.stock(zone).filter(func(it): return not STAND_SKIP.has(str(it.kind)))
 		"suitset", "helmet", "pack":
-			return Flagship.Halls.pick(int(site.si), pick)
+			return Flagship.Halls.pick(int(site.si), pick, stand_items.region())
 	return stand_items.stock(zone).filter(func(it): return str(it.kind) == pick)
 
 func stand_info(st: Dictionary) -> Dictionary:
@@ -2342,7 +2342,7 @@ func blocked(p: Vector2, r: float) -> bool:
 	for s: Rect2 in _solids_near(p):
 		if s.intersects(box):
 			return true
-	return false
+	return thrown.blocks(box)
 
 ## Soft contact shadows under everything that stands on the ground (people,
 ## props, your ship): grounding the voxels in the terrain.

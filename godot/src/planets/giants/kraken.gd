@@ -1768,7 +1768,7 @@ func _gulp(dt: float):
 		return
 	var vt: float = sc.vox.view_tan
 	for nd in sc.nades:
-		if not bool(nd.player) or str(nd.kind) in ["smoke"]:
+		if not bool(nd.player) or str(nd.kind) != "shock" and str(nd.kind) in sc.Boosts.HARMLESS:
 			continue
 		var q: Vector2 = nd.p - Vector2(0, (sc.nade_z(nd) - sc.GUN_H) * vt)
 		if q.distance_to(mouth) < 42.0 or (nd.p as Vector2).distance_to(Vector2(hp3.x, hp3.y) + fwd() * 60.0) < 44.0:

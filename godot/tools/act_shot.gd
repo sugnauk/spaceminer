@@ -5,14 +5,14 @@ extends SceneTree
 ##   godot --path godot --fixed-fps 60 -s res://tools/act_shot.gd -- out.png <what> [armour set] [zoom]
 ## what: hostage, crate, body, hack, cut, relay, breaker, revive, heal, eat,
 ## strike, throw, reload, slide, plant, prisoner, fight, foes, tag,
-## shock, smoke, stim, salvage, drill (every pose in a row, no site)
+## shock, smoke, flash, foam, nail, resin, decoy, stim, salvage, drill (every pose in a row, no site)
 
 const KIND := {"hostage": "hostage", "hack": "vault", "relay": "raid", "plant": "raid", "breaker": "clear", "crate": "vault"}
 const TIMES := {
 	"hostage": [0.1, 0.35, 0.6, 1.3], "crate": [0.04, 0.12, 0.3, 0.42], "body": [0.1, 0.3, 0.6, 0.8], "hack": [0.5, 2.0, 4.0, 5.4], "cut": [0.6, 2.0, 3.5, 4.2], "relay": [0.4, 1.4, 2.6, 3.2],
 	"breaker": [0.1, 0.3, 0.6, 1.0], "revive": [0.1, 0.3, 0.6, 1.1], "heal": [0.05, 0.2, 0.4, 0.7], "eat": [0.05, 0.2, 0.5, 0.9], "strike": [0.03, 0.1, 0.16, 0.28], "throw": [0.08, 0.2, 0.3, 0.6],
 	"reload": [0.1, 0.5, 1.0, 1.4], "slide": [0.03, 0.12, 0.22, 0.32], "plant": [0.1, 0.4, 1.0, 3.2], "prisoner": [0.0, 0.2, 0.5, 1.2], "fight": [0.1, 0.25, 0.3, 0.8], "foes": [0.05, 0.2, 0.4, 1.2], "tag": [0.1, 0.3, 0.6, 1.0],
-	"shock": [0.3, 1.25, 1.4, 2.2], "smoke": [0.3, 1.4, 2.4, 5.0], "stim": [0.05, 0.2, 0.4, 0.7],
+	"shock": [0.3, 1.25, 1.4, 2.2], "smoke": [0.3, 1.4, 2.4, 5.0], "flash": [0.3, 1.24, 1.34, 2.4], "foam": [0.3, 1.3, 1.7, 3.0], "nail": [0.3, 1.25, 1.4, 2.6], "resin": [0.3, 1.3, 1.8, 3.0], "decoy": [0.3, 1.4, 2.4, 3.6], "stim": [0.05, 0.2, 0.4, 0.7],
 	"salvage": [0.5, 1.5, 2.5, 4.2], "drill": [0.3, 0.6, 1.0, 1.5]}
 
 var game: Node
@@ -123,7 +123,7 @@ func start():
 			s.g.personal.st().grenades = 3
 			s.grenade()
 			return
-		"shock", "smoke":
+		"shock", "smoke", "flash", "foam", "nail", "resin", "decoy":
 			s.g.boosts.add(what, 2)
 			s.g.personal.st()["nade"] = what
 			for i in range(3):
@@ -131,7 +131,7 @@ func start():
 				e.p = p + Vector2(90 + 16 * i, -26 + 26 * i)
 				e.state = "fight"
 				e.cool = 9.0
-			s.throw_nade(p, p + Vector2(95, 0), true, what)
+			s.throw_nade(p, p + Vector2(75, 0), true, what)
 			return
 		"stim":
 			s.g.boosts.add("rush", 1)
