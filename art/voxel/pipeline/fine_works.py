@@ -26,6 +26,7 @@ class Rig(Hull):
     rack() for rounds that are used up. `draw` paints the piece in place;
     **how goes to the game as it is (move, axis, drive, rate ...)."""
     bare = False
+    k = 1.0
 
     def __init__(self, *a, **kw):
         super().__init__(*a, **kw)
@@ -48,6 +49,25 @@ class Rig(Hull):
         a = [turn + i * 2 * np.pi / n for i in range(n)]
         return [self._px((r * np.cos(t), r * np.sin(t), 0)) for t in a]
 
+    def resize(self, k):
+        """The finished ship k times as big: call last. For a hull drawn on
+        comfortable numbers that has to fit its hangar."""
+        self.k = k
+        self.extra["fine"] *= k
+        self.anchors = {n: [[round(v * k, 2) for v in p] for p in ps] for n, ps in self.anchors.items()}
+        for w in self.works:
+            for key in ("at", "out", "amp"):
+                if isinstance(w.get(key), list):
+                    w[key] = [round(v * k, 2) for v in w[key]]
+            for key in ("slots", "tips", "mouth"):
+                if key in w:
+                    w[key] = [[round(v * k, 2) for v in p] for p in w[key]]
+
+    def mouth(self, *at):
+        """Where a part's own mining beams leave it, from its middle: its
+        `mouth` (ship_parts.gd heads)."""
+        return [self._px(p) for p in at]
+
     def _px(self, at):
         return [round(at[0] * PX, 2), round(-at[1] * PX, 2), round(at[2] * PX, 2)]
 
@@ -63,6 +83,8 @@ class Rig(Hull):
             side = mask & (self.Y * s > 0)
             here = (at[0], at[1] * s, at[2])
             h = {k: ([v[0], -v[1], v[2]] if isinstance(v, list) else -v) if s < 0 and k in flip else v for k, v in how.items()}
+            if s < 0 and "mouth" in h:             # its beams leave the other arm mirrored
+                h["mouth"] = [[x, -y, z] for x, y, z in h["mouth"]]
             self.cut_out.append((name + "_" + tag, here, side, np.where(side, got, 0)))
             self.works.append(dict(model=name + "_" + tag, at=self._px(here), **h))
 
@@ -86,6 +108,7 @@ def _piece(name, at, mask, got, full, worn, bare):
     mid = np.array([at[0] / f + full.sx / 2, at[1] / f + full.sy / 2, at[2] / f])
     half = np.ceil(np.maximum(np.abs(i - mid), np.abs(i + 1 - mid)).max(axis=0)).astype(int) + 1
     m = Hull(*(2 * half * f), f)
+    m.extra["fine"] *= full.k
     o = np.round(mid).astype(int) - np.array(m.g.shape) // 2
     j = i - o
     ok = ((j >= 0) & (j < m.g.shape)).all(axis=1)
@@ -122,6 +145,7 @@ def export(name, fn, busy, wear):
     hull = made[0][1]
     if len(made) > 1:
         hull.extra["works"] = hull.works
+        hull.extra["bare"] = True          # the game draws the parts over <hull>_bare
     man = hull.done(name)
     for n, m in made[1:]:
         m.export(n, blend=False, preview=False, pad=2 if n.endswith("_bare") else 1)

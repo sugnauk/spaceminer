@@ -74,6 +74,18 @@ func test_crews():
 	ok(str(p.fac) == "rust" and cv.crew(p) == "pirate" and cv.crew_ship_name(p) == "Grapnel", "a pirate corvette is a Grapnel, still Clan-side for the rules")
 	var c: Dictionary = g.combat.spawn(0, "rust", "corvette", at)
 	ok(cv.crew(c) == "" and cv.crew_ship_name(c) == "", "a Clan warship keeps its Clan hull")
+	for fac in fs.BOUGHT:
+		for cls in fs.BOUGHT[fac]:
+			ok(g.combat.CLASSES.has(cls) and fs.BOUGHT_LEN.has(cls) and fs.BOUGHT[fac][cls].has(""), "%s %ss mix bought ships with their own" % [fac, cls])
+			for k in fs.BOUGHT[fac][cls]:
+				if str(k) != "":
+					ok(str(sheet.call("vx_ship_" + str(k))).contains("engine"), "%s has a model with engines" % k)
+					var by := ""
+					for h in g.db.data.HULLS:
+						if str(h.key) == str(k):
+							by = str(h.brand)
+					ok(fs.MAKERS[fac].any(func(m): return by.contains(m)), "%s flies the %s: made by %s" % [fac, k, by])
+	ok(cv.bought(p) == "" and fs.bought("vharr", "destroyer", 1) == "", "pirates and the Swarm buy from nobody")
 	var o: Dictionary = g.combat.spawn(0, "concord", "frigate", at)
 	ok(cv.crew(o) == "", "a Concord navy ship is not police")
 	o.police = true

@@ -102,6 +102,9 @@ func model_of(o: Dictionary) -> String:
 	var cs: Array = CREW_STYLE.crew_ship(g.combat_view.crew(o), str(o.get("cls", "")), int(o.get("id", 0)))
 	if not cs.is_empty():
 		return str(cs[0])       # police, pirates and hunters: their own ship
+	var yard: String = g.combat_view.bought(o)
+	if yard != "":
+		return yard
 	return str(CLASS_MODEL.get(str(o.get("cls", "")), "vx_ship_packhorse"))
 
 ## Its hull entry: the player hull of that model (content.json HULLS), or

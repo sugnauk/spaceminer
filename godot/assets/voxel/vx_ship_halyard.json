@@ -191,5 +191,6 @@
   }
  ],
  "rcs_k": 0.98,
- "rcs_low": false
+ "rcs_low": false,
+ "bare": true
 }

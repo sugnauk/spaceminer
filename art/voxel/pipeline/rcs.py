@@ -1,9 +1,8 @@
 """Steering jets: the small nozzles round a ship's nose, flanks and tail that
-nudge it about, and the short burst of gas they give.
+nudge it about. Their fire is the engines' flame (energy.py exhaust).
 
   vx_rcs_std    a stubby twin-bell block for most ships
   vx_rcs_low    a flat dark slot, flush in a stealth hull
-  vx_fx_rcs_0..6  a burst along +x: 0-2 burning, 3-6 dying away once it is shut
 
 Where they sit is read out of each finished hull: `--mounts` finds flat plating
 on the flanks at the nose and the tail (and amidships on a long ship), and two
@@ -29,12 +28,8 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import voxlib as V  # noqa: E402
-from docking import paint_jet  # noqa: E402
 from fine_kit import Hull  # noqa: E402
-from wreckage import fbm, points  # noqa: E402
 
-FRAMES = 7
-BURN = 3                 # of them with the valve open
 CREWS = ("concord", "rust", "war", "vharr", "police", "pirate", "hunter")
 NOT_SHIPS = ("pylon", "pdturret", "outpost", "shipyard", "cradle", "mantle")
 LOW_CREWS = ("vharr",)   # grown hulls: a slot, not a bolted block
@@ -67,31 +62,7 @@ def low():
     return m
 
 
-def burst(k):
-    n, w, f = 44, 16, 0.5
-    m = V.Model(n, w, w)
-    p = points(m) + np.array([n / 2, 0, -w / 2])
-    x = p[..., 0]
-    r = np.hypot(p[..., 1], p[..., 2])
-    lit = k < BURN
-    u = 0.0 if lit else (k - BURN + 1) / (FRAMES - BURN)
-    q = fbm(np.stack([x / 4.0 - 3 * k + 40, p[..., 1] / 3.0 + 20, p[..., 2] / 3.0 + 20], -1), 611 + (k if lit else 0))
-    reach = [34, 39, 30][k] if lit else 36 + 7 * u
-    wide = (1.0 + x * 0.17) * (0.5 + 1.0 * q)
-    gas = (x > 34 * u) & (x < reach * (0.72 + 0.4 * q)) & (r < wide) & (q > 0.24 + 0.36 * u + 0.12 * x / n)
-    m.fill(gas, "vapour")
-    m.fill(gas & (q < 0.45 + 0.2 * u), "vapour2")
-    if lit:
-        ln = [17, 20, 15][k]
-        core = (x < ln) & (r < 2.1 * np.clip(1 - x / ln, 0, 1) ** 0.6)
-        paint_jet(m, core, 1.05 - 0.8 * x / ln - 0.12 * r)
-    m.extra["fine"] = f
-    return m
-
-
 MODELS = {"vx_rcs_std": std, "vx_rcs_low": low}
-for _k in range(FRAMES):
-    MODELS["vx_fx_rcs_%d" % _k] = (lambda k: lambda: burst(k))(_k)
 
 
 # ------------------------------------------------------------------ places
@@ -111,7 +82,7 @@ def fixed_of(man, s):
     that swings away from it. A ring that turns flat keeps its outline, so it
     may carry one."""
     bare = man["name"] + "_bare"
-    flat = all(p.get("move") == "spin" and p.get("axis", "z") == "z" for p in man.get("works", []) if "vx_wk_ship" in str(p.get("model")) or not man.get("bare"))
+    flat = all(p.get("move") == "spin" and p.get("axis", "z") == "z" for p in man.get("works", []) if "vx_wk_ship" in str(p.get("model")) or "vx_wk_" + man["name"][8:] + "_" in str(p.get("model")) or not man.get("bare"))
     if flat or not os.path.exists(os.path.join(V.OUT, bare + ".json")):
         return s
     return solid_of(bare)[1]
@@ -167,7 +138,11 @@ def find(name):
     rf = np.maximum(rough(port, okp, foot, thin), rough(star, oks, foot, thin))
     slim = np.where(okp & oks, 6, 9999)      # a needle of a hull: anywhere there is plating
     deep = np.maximum(port, star)
-    xx = (np.arange(w) + 0.5 - x0) / long - 0.5
+    b0, b1 = x0, x1
+    if f is not s:                           # claws reaching past the bow are no part of the hull's length
+        xb = np.where(f.any(axis=(1, 2)))[0]
+        b0, b1 = xb.min(), xb.max() + 1
+    xx = (np.arange(w) + 0.5 - b0) / (b1 - b0) - 0.5
     # with the arms at its flanks ruled out, what is left can lie deep inside
     inset = 0.0 if f is s else np.maximum(0.0, deep - ys.min() - beam * 0.25) * u
     spans = [(0.2, 0.44), (-0.45, -0.22)] + ([(-0.1, 0.12)] if long * u > 150 else [])
