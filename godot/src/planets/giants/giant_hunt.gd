@@ -16,6 +16,9 @@ extends RefCounted
 ## answers to: step, draw, shade, fx, shot, swing, blast, frac, pieces.
 ## A beast you learn like a boss (learned.gd: it has again()) doesn't send you
 ## home while you have tries left: you come to at the camp, and go on.
+## A contract from Hedda Averill (careers/big_hunts.gd) has her at the camp,
+## who can make up better bait (the contract's `mix`). One met in the wild has
+## none of that (terms.stray, wild_giant.gd): it is asleep to you until shot.
 ## Four kinds of place (KINDS den): sand with tables of bare rock in it (the
 ## worm); "plain": grass, trees that get knocked flat, standing rocks you can't
 ## walk through and that a charge breaks; "ice": a frozen lake (ice_lake.gd)
@@ -26,6 +29,9 @@ const BEASTS := {"worm": preload("res://src/planets/giants/great_worm.gd"), "hil
 	"kraken": preload("res://src/planets/giants/kraken.gd"), "ray": preload("res://src/planets/giants/storm_ray.gd")}
 const IceLake := preload("res://src/planets/giants/ice_lake.gd")
 const SandBed := preload("res://src/planets/giants/sand_bed.gd")
+const Wild := preload("res://src/planets/giants/wild_giant.gd")
+const Cast := preload("res://src/onfoot/cast.gd")
+const Hunts := preload("res://src/careers/big_hunts.gd")
 const T := 24.0
 const TRIES := 3
 const READ_T := 2.2              # s to read a sign
@@ -73,6 +79,12 @@ var wall: Array = []             # [place, model, size]
 var falls: Array = []            # rocks off the cliff: {p, a, k}
 var work := {}                   # {ref, t, need}: what you are reading or setting
 var bars_t := 0.0
+var loose = null                 # wild_giant.gd, when nobody sent you
+var met := false                 # it has shown itself, to a wild one's finder
+var roused := false              # ... who then shot it
+var host := Vector2.INF          # where Hedda stands
+var pots: Array = []             # the bait she can make: {p, key}
+var talked := 0
 var stores := "the old hunter's"  # whose ammunition stands at the camp
 
 func _init(scene, at: Node):
@@ -86,12 +98,21 @@ func _init(scene, at: Node):
 	icy = str(info.get("den", "")) == "ice"
 	rocky = str(info.get("den", "")) == "rock"
 	_lay()
+	if wild(sc.contract):
+		signs.clear()
+		baits.clear()
+		refilled = true
+	elif Hunts.hers(sc.contract):
+		host = camp + Vector2(66, -10)
+		pots = [{"p": camp + Vector2(108, 10), "key": "meat"}, {"p": camp + Vector2(150, 2), "key": "bitter"}]
 	if icy:
 		lake = IceLake.new(self, at)
 	floor_z = sc.site_lift(lair)
 	if not icy:
 		bed = SandBed.new(self, at, sc.look, sc.map.land.get("pal", {}) if not rocky else ASH, plain or rocky)
 	beast = _make_beast()
+	if wild(sc.contract):
+		loose = Wild.new(self)
 	if bool(terms.get("gone", false)):
 		phase = "gone"
 	elif bool(terms.get("done", false)):
@@ -99,6 +120,10 @@ func _init(scene, at: Node):
 	elif (terms.get("read", []) as Array).size() >= signs.size():
 		phase = "bait"
 	sc.objective.p = _next()
+
+## Is this contract no contract at all, only a giant that was here?
+static func wild(m: Dictionary) -> bool:
+	return Hunts.stray(m)
 
 func _make_beast():
 	return BEASTS[str(terms.kind)].new(self)
@@ -373,10 +398,12 @@ func step(dt: float):
 		"signs":
 			if signs.all(func(s): return read(s.key)):
 				to("bait")
-				g.notify("You know its habits now. Choose the ground: set bait in one of the marked places", Color("#8fe07a"))
+				_told()
 		"wake":
 			if t > WAKE_T:
 				to("fight")
+				if str(terms.get("mix", "")) == "bitter":
+					beast.hp = minf(beast.hp, beast.top * Hunts.POISON)
 		"gone":
 			sc.objective.done = false
 	_beast(dt, false)
@@ -391,7 +418,10 @@ func _wide() -> float:
 func _beast(dt: float, off: bool):
 	if bed != null:
 		bed.begin()
-	beast.step(dt, off)
+	beast.step(dt * (Hunts.FED if fighting() and str(terms.get("mix", "")) == "meat" else 1.0), off)
+	if loose != null and not off and phase == "bait":
+		loose.step(dt)
+		met = met or loose.met
 	if bed != null:
 		bed.step(dt)
 
@@ -425,6 +455,29 @@ func _work(dt: float):
 		g.notify(str(ref.say), Color("#8fe07a"))
 	else:
 		_baited(ref)
+
+## All three signs read: now you can say what it is.
+func _told():
+	var first: bool = not sc.contract.has("story_job") and g.bhunts.learn(str(terms.kind))
+	g.notify(("These are the marks of %s. " % _a(str(info.name)) if first else "You know its habits now. ") + "Choose the ground: set bait in one of the marked places", Color("#8fe07a"))
+	if host != Vector2.INF:
+		g.bhunts.say("%s. I thought so. %s" % [_a(str(info.name)).left(1).to_upper() + _a(str(info.name)).substr(1), str(Hunts.KNOW[str(terms.kind)][0])] if first else str(Hunts.KNOW[str(terms.kind)][1]), "At the camp")
+
+static func _a(n: String) -> String:
+	return ("an " if n.left(1).to_lower() in ["a", "e", "i", "o", "u"] else "a ") + n
+
+## You shot one that had done nothing to you.
+func rouse():
+	roused = true
+	met = true
+	var q: Vector2 = loose.at()
+	var b := {"p": inside(sand_near(sc.player.p, 30.0), 80.0), "key": "shot", "label": "", "say": "", "t": 0.0, "set": true}
+	bait_at = b.p
+	to("wake")
+	beast.wake(b)
+	if str(terms.kind) in ["worm", "kraken"]:         # it comes from where it was, not from far off
+		beast.p = q
+	g.notify("You've made %s very angry. It's coming for you" % _a(str(info.name)), RED)
 
 func _baited(b: Dictionary):
 	bait_at = b.p
@@ -530,6 +583,8 @@ func _next() -> Vector2:
 			return beast.marker()
 		"gone":
 			return sc.ramp_p
+	if loose != null:
+		return sc.ramp_p
 	for s in list:
 		var d: float = sc.player.p.distance_to(s.p)
 		if d < best:
@@ -541,12 +596,14 @@ func text() -> String:
 	match phase:
 		"signs":
 			return "Read the signs %s left: %d of %d" % [terms.name, (terms.get("read", []) as Array).size(), signs.size()]
+		"bait" when loose != null:
+			return "It hasn't noticed you, or doesn't care. Shoot it to wake it, or walk away" if met else ""
 		"bait":
 			return "Choose your ground: set bait in one of three places" + ("  ·  %d %s left" % [tries_left(), "try" if tries_left() == 1 else "tries"] if int(terms.get("tries", 0)) > 0 else "")
 		"wake":
 			return "%s is coming. Get clear of the bait" % terms.name
 		"gone":
-			return "%s has gone for good. Collect your gear and lift off" % terms.name
+			return "It has gone for good. Collect your gear and lift off" if loose != null else "%s has gone for good. Collect your gear and lift off" % terms.name
 		"dead":
 			return "Take what you need from %s, then walk back to your ship" % terms.name
 	return beast.text()
@@ -574,8 +631,10 @@ func near() -> bool:
 		for b in baits:
 			if p.distance_to(b.p) < NEAR:
 				sc.near = {"kind": "giant", "ref": b, "at": b.p, "need": BAIT_T}
-				sc.prompt = "%s Set bait here. %s" % [key, str(b.label)]
+				sc.prompt = "%s Set %s here. %s" % [key, g.bhunts.bait_name(terms), str(b.label)]
 				return true
+	if _host_near(p, key):
+		return true
 	if p.distance_to(camp) < NEAR and not refilled and phase != "gone":
 		sc.near = {"kind": "giant", "camp": true, "at": camp}
 		sc.prompt = "%s Take %s ammunition and medpens" % [key, stores]
@@ -587,6 +646,37 @@ func near() -> bool:
 			sc.prompt = key + " Take your parts from %s" % str(terms.name)
 			return true
 	return false
+
+## Hedda and her pots, when you stand nearer to them than to the crates.
+func _host_near(p: Vector2, key: String) -> bool:
+	if host == Vector2.INF or not refilled and p.distance_to(camp) < p.distance_to(host):
+		return false
+	if phase in ["signs", "bait"]:
+		for x in pots:
+			if p.distance_to(x.p) < 24.0:
+				var b: Dictionary = Hunts.BAITS[x.key]
+				var nm: String = str(g.loadout.item_name(str(b.need[0]))).to_lower()
+				sc.near = {"kind": "giant", "pot": str(x.key), "at": x.p}
+				if str(terms.get("mix", "")) == str(x.key):
+					sc.prompt = "%s is made up. %s" % [str(b.name), str(b.gives)]
+				elif g.bhunts.can_make(str(x.key)):
+					sc.prompt = "%s %s, for %d x %s. %s" % [key, str(b.name), int(b.need[1]), nm, str(b.gives)]
+				else:
+					sc.prompt = "%s needs %d x %s (you have %d). %s" % [str(b.name), int(b.need[1]), nm, g.loadout.pack_count(str(b.need[0])), str(b.gives)]
+				return true
+	if p.distance_to(host) < 34.0:
+		sc.near = {"kind": "giant", "host": true, "at": host}
+		sc.prompt = "%s Talk to Hedda Averill" % key
+		return true
+	return false
+
+## What she has to say now: the country first, then the beast.
+func _host_line() -> String:
+	var l: Array = Hunts.CAMP.get("wake" if awake() else phase, Hunts.CAMP.wake)
+	if phase in ["signs", "bait"] and g.bhunts.knows(str(terms.kind)):
+		l = l + Hunts.KNOW[str(terms.kind)]
+	talked += 1
+	return str(l[(talked - 1) % l.size()])
 
 ## The same once nothing else is in reach.
 func near_last() -> bool:
@@ -601,6 +691,13 @@ func use(n: Dictionary):
 	if n.has("camp"):
 		refilled = true
 		_refill()
+	elif n.has("host"):
+		g.bhunts.say(_host_line(), "At the camp")
+	elif n.has("pot"):
+		if g.bhunts.make_bait(terms, str(n.pot)):
+			sc.acts.play("search", n.at)
+			sound("skin", -4.0)
+			g.notify("%s, ready to set" % str(Hunts.BAITS[str(n.pot)].name), Color("#8fe07a"))
 	elif n.has("loot"):
 		sc.acts.play("search", n.at)
 		sound("skin", -2.0)
@@ -627,8 +724,14 @@ func _refill():
 func shot(b: Dictionary, q: Vector2):
 	if awake():
 		beast.shot(b, q)
+	elif loose != null and phase == "bait" and loose.hit(b, q):
+		b.life = -1.0
+		rouse()
 	elif beast.has_method("poke"):                    # it's asleep, for now
 		beast.poke(b, q)
+		if loose != null and phase == "wake":
+			met = true
+			roused = true
 
 func on_line(p: Vector2, q: Vector2) -> bool:
 	return awake() and beast.on_line(p, q)
@@ -639,6 +742,8 @@ func swing(r: float, arc: float, dmg: float) -> bool:
 func blast(p: Vector2, r: float, dmg: float):
 	if awake():
 		beast.blast(p, r, dmg)
+	elif loose != null and phase == "bait" and loose.near_blast(p, r):
+		rouse()
 
 ## A blow on everybody within r of p. k: share of what it hits for.
 func blow(p: Vector2, r: float, dmg: float) -> bool:
@@ -706,7 +811,9 @@ func draw(v):
 					v.put("vx_gb_krak_winch_x", b.p + Vector2(0, 58), 0.4, 1.0, Color(0, 0, 0, 1), sc.ground_lift(b.p + Vector2(0, 58)), b.p.y + 20.0)
 				else:
 					v.put("vx_gb_ray_rod_x" if rocky else "vx_gb_hill_post_x", b.p, 0.4, 1.0, Color(0, 0, 0, 1), sc.ground_lift(b.p), b.p.y - 20.0)
-	if sc.visible_at(camp, 120.0):
+	if host != Vector2.INF:
+		_draw_host(v)
+	if loose == null and sc.visible_at(camp, 120.0):
 		gz = sc.ground_lift(camp)
 		v.put("vx_wd_tent", camp + Vector2(-46, -14), 0.0, 1.0, Color(0, 0, 0, 1), gz, camp.y - 14.0)
 		v.put("vx_wd_fire", camp + Vector2(30, 10), 0.0, 1.0, Color(0, 0, 0, 1), gz, camp.y + 10.0)
@@ -714,6 +821,24 @@ func draw(v):
 			v.put("vx_dec_crates", camp, 0.4, 1.0, Color(0, 0, 0.2, 1), gz, camp.y)
 			v.add_light(camp, gz + 12.0, 60.0, Color(1.0, 0.75, 0.3), 0.6)
 	beast.draw(v)
+
+## Hedda by her fire, down behind her crates while it is awake.
+func _draw_host(v):
+	if sc.visible_at(host, 60.0):
+		var z: float = sc.ground_lift(host)
+		var near: bool = host.distance_to(sc.player.p) < 90.0
+		if awake():
+			Cast.draw(v, Hunts.WHO, host, (beast.look_at() - host).angle(), z, host.y, "fold")
+		else:
+			Cast.meet(v, Hunts.WHO, host, z, host.y, sc.player.p, sc.t)
+		if near:
+			v.add_light(host + Vector2(0, 26), z + 34.0, 70.0, Color(1.0, 0.8, 0.55), 0.6)
+	for x in pots:
+		if sc.visible_at(x.p, 60.0):
+			var lit: bool = sc.near is Dictionary and str(sc.near.get("pot", "")) == str(x.key)
+			if str(x.key) == "bitter":
+				v.add_light(x.p, sc.ground_lift(x.p) + 6.0, 60.0, Color(1.0, 0.6, 0.25), 0.8 + 0.12 * sin(sc.t * 9.0))
+			v.put("vx_gb_bait_" + str(x.key), x.p, 0.0, 0.72, Color(0, 0, 0.2 if lit else 0.0, 1), sc.ground_lift(x.p), x.p.y)
 
 func _draw_rock(v):
 	for s in slabs:

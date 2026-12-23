@@ -274,9 +274,6 @@ func offers(key: String) -> Array:
 			var bo: Dictionary = g.bosses.offer(si)
 			if not bo.is_empty():
 				out.push_front(bo)
-			var gb: Dictionary = g.giants.offer(si)
-			if not gb.is_empty():
-				out.push_front(gb)
 		else:
 			var ah := street_offer(si, int(st().seq), "", true)
 			if not ah.is_empty():
@@ -639,6 +636,8 @@ func site_pos(m: Dictionary) -> Vector2:
 	return (rg.c + Vector2.from_angle(a) * (float(rg.out) + 1400.0)).round()
 
 func where_text(m: Dictionary) -> String:
+	if g.bhunts.hers(m):                     # (its rumour is on the card already)
+		return "Fly to %s and land at %s. Hedda Averill is camped nearby." % [str(g.db.planets[int(m.wi)].name), str(m.site)]
 	if m.has("site_key"):
 		return "%s. Fly to %s and land at %s." % [str(m.desc), str(g.db.planets[int(m.wi)].name), place_name(m)]
 	if int(g.S.current) == int(m.wi):
@@ -681,6 +680,8 @@ func abandon():
 		g.story.on_ground(was, false)
 	if was.has("run"):
 		g.runs.put_back(was)
+	if g.bhunts.hers(was):
+		g.bhunts.put_back(was)
 
 ## The contract is lost (the target escaped, the engineer died). It ends at
 ## once with no pay; the derelict scene calls this.
@@ -700,6 +701,8 @@ func fail(why: String):
 		g.story.on_ground(m, false)
 	if m.has("run"):
 		g.runs.on_ground(m, false)
+	if g.bhunts.hers(m):
+		g.bhunts.over(m, false)
 
 # ------------------------------------------------------------ strike picket
 
@@ -786,6 +789,8 @@ func complete(loot_note := "") -> float:
 	g.notify("Contract complete: +%s CR%s%s" % [g.fmt(pay), " (bonus +%s)" % g.fmt(extra) if extra > 0.0 else "", loot_note], Color("#8fe07a"))
 	if m.has("run"):
 		g.runs.on_ground(m, true, pay)
+	if g.bhunts.hers(m):
+		g.bhunts.over(m, true)
 	return pay
 
 ## The illegal prize was taken: crimestat in this system.

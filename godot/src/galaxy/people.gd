@@ -36,8 +36,8 @@ extends RefCounted
 const HEADS := {"concord": "marchetti", "rust": "vosk", "vharr": "voice"}
 const PUBLIC := ["leader", "admiral", "boss"]
 const ROLE_NAMES := {"leader": "Leaders", "admiral": "Fleet commanders", "boss": "Organisation heads",
-	"dealer": "Fixers", "broker": "Information brokers", "rival": "Rivals"}
-const ROLE_ORDER := ["leader", "admiral", "boss", "dealer", "broker", "rival"]
+	"dealer": "Fixers", "broker": "Information brokers", "rival": "Rivals", "guide": "Hunters"}
+const ROLE_ORDER := ["leader", "admiral", "boss", "dealer", "broker", "rival", "guide"]
 const COMBAT_KINDS := ["bounty", "escort", "patrol", "defend", "attack", "break", "run", "hunt", "relief", "strike", "convoy", "sweep"]
 const DEEDS := 6
 const OUST_LOSSES := 3

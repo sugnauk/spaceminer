@@ -19,7 +19,6 @@ extends "res://src/planets/giants/giant_hunt.gd"
 
 const Walking := preload("res://src/planets/giants/walking_hill.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
-const Cast := preload("res://src/onfoot/cast.gd")
 const ROCKS := [[0.13, 0.14], [0.30, 0.14], [0.47, 0.63], [0.73, 0.20], [0.91, 0.50], [0.63, 0.92]]
 const HILL := [0.56, 0.40]
 const HOMES := [[0.40, 0.69, 0], [0.535, 0.79, 2], [0.70, 0.71, 1]]
