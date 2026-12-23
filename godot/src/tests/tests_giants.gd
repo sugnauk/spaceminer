@@ -46,7 +46,7 @@ func test_giant_table():
 	for m in ["head", "jaw", "jaw_x", "ring_a", "ring_b", "ring_x", "tail", "stone", "bait", "blot", "mount", "carcass", "slab_0", "slab_1_r", "slab_1_c", "shard_0", "spine_0"]:
 		if not _model("vx_gb_worm_" + m):
 			bad.append(m)
-	for m in ["shell_f", "shell_m", "shell_r", "shell_f_x", "shell_m_x", "shell_r_x", "core", "chest", "rump", "thigh", "shin", "shin_x", "foot", "neck", "tail", "tuft", "head", "head_s", "mask", "mask_x", "horn", "horn_x", "jaw", "fin_0", "fin_1",
+	for m in ["shell_f", "shell_m", "shell_r", "shell_f_x", "shell_m_x", "shell_r_x", "ground_f", "ground_m", "ground_r", "ground_f_x", "ground_m_x", "ground_r_x", "core", "chest", "rump", "thigh", "shin", "shin_x", "foot", "neck", "tail", "tuft", "head", "head_s", "mask", "mask_x", "horn", "horn_x", "jaw", "fin_0", "fin_1",
 			"boulder_0", "boulder_1", "crag_0", "crag_0_c", "crag_0_r", "crag_1", "crag_1_c", "crag_1_r", "bank_0", "bank_1", "bank_2", "bed_0", "bed_1", "print", "scar", "wreck", "post", "post_x", "sap", "turf_0", "turf_3", "chip_0", "chip_2"]:
 		if not _model("vx_gb_hill_" + m):
 			bad.append(m)

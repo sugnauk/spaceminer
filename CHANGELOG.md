@@ -2,6 +2,12 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.282.1 (2026-12-23)
+
+- The Hillback has a new head, like a snapping turtle with horns: a wide skull, a hooked beak and heavy jaws.
+- Its legs are thick and strong, with bone kneecaps, scutes and digging claws.
+- Real ground grows on its back: grass, bushes, trees and a trodden path on layers of earth and rock. You see the layers when its shell splits.
+
 ## v0.282.0 (2026-12-23)
 
 - The second giant beast: the Hillback, on big hunt contracts in open grassland. It sleeps as a hill with trees on it, until it stands up.
