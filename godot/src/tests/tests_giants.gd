@@ -19,7 +19,7 @@ func _init(tests):
 	bot = Probe.new(g, tests)
 
 func suites() -> Array:
-	return [test_giant_table, test_giant_offers, test_giant_signs, test_worm_moves, test_worm_flow, test_worm_sand, test_worm_soft, test_worm_swallow, test_giant_tries, test_giant_end,
+	return [test_giant_table, test_giant_offers, test_giant_signs, test_worm_moves, test_worm_long, test_worm_flow, test_worm_sand, test_worm_soft, test_worm_swallow, test_giant_tries, test_giant_end,
 		test_hill_sleeps, test_hill_charge, test_hill_moves, test_hill_soft, test_hill_end,
 		test_ice_lake, test_kraken_arms, test_kraken_head, test_kraken_soft, test_kraken_end, test_worm_armour]
 
@@ -242,6 +242,31 @@ func test_worm_moves():
 	ok(w.st == "hunt" and not q[0].dead, "and lets go again")
 	_leave()
 
+## Long as it is: twice its old length, all of it drawn, and lying dead inside its den.
+func test_worm_long():
+	var q := _fight()
+	var w = q[2]
+	var h = q[1]
+	w._breach(q[0].player.p)
+	var most := 0
+	for f in range(400):
+		_run(q, STEP)
+		if w.st == "path":
+			var up: int = w.spots.filter(func(x): return int(x[1]) >= 0).size()
+			most = maxi(most, up)
+	ok(w.N == 52 and most > 34 and w.st == "hunt", "its body pours through the air a long way (%d lengths out at once)" % most)
+	h.phase = "last"
+	w._stand_last()
+	_run(q, 2.0)
+	w._die()
+	_run(q, 7.0)
+	var bad: Array = []
+	for c in w.line:
+		if c.z > h.ground(Vector2(c.x, c.y)) and not h.field.grow(60.0).has_point(Vector2(c.x, c.y)):
+			bad.append(Vector2i(c.x, c.y))
+	ok(w.st == "dead" and bad.is_empty() and w.line[0].distance_to(w.line[w.line.size() / 2]) > 250.0, "and it lies its whole length inside its den %s" % str(bad))
+	_leave()
+
 ## Its body flows: no length turns far from the one before it, and none jumps
 ## about on its own, in any move. Angus: "it gets choppy and segments bounce".
 func test_worm_flow():
@@ -320,8 +345,7 @@ func test_worm_sand():
 	ok(h.bed.height(hole) < -4.0 and h.bed.height(hole + Vector2(0, w.R * 1.12)) > 4.0, "a hole round its body, with a rim")
 	_run(q, 6.0, func(): return w.st == "hunt")
 	ok(h.bed.height(hole) < -2.0, "it leaves a crater")
-	w.cd = 99.0
-	w.p = h.inside(hole + Vector2(400, 0))
+	w._to("none")                                     # or it casts about for you, right over it
 	_run(q, 11.0)
 	ok(absf(h.bed.height(hole)) < 4.0 and h.bed.kept.size() <= h.bed.LEFT, "which fills in again")
 	_leave()

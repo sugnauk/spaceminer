@@ -16,8 +16,8 @@ const HINGE := 30.0               # a jaw's hinge out from the middle line
 const R := 36.0 * VOX
 const CROWN := 9                  # blades of its crown, all round but under its chin
 const FINS := [3, 0, 1, 2, 4, 3, 0, 2, 2, 1, 4]                # which fin stands on each length, and again
-const GONE := [1, 5, 9, 10, 13, 17, 19, 23]                    # lengths with none
-const IRON := {3: 0.55, 4: -0.95, 10: 0.4, 15: -0.6}       # lengths with an old harpoon in them, and how far round
+const GONE := [1, 5, 9, 10, 13, 17, 19, 23, 27, 28, 32, 37, 39, 44, 48]   # lengths with none
+const IRON := {3: 0.55, 4: -0.95, 10: 0.4, 15: -0.6, 24: 0.7, 33: -0.45, 41: 0.5}       # lengths with an old harpoon in them, and how far round
 
 ## A smooth curve through points, as evenly spaced as they are, `each` steps
 ## between two of them.
@@ -172,11 +172,11 @@ static func draw(v, line: PackedVector3Array, o: Dictionary):
 
 ## Neither a pipe nor a cone: slim behind the head, thick through the middle.
 static func girth(i: int) -> float:
-	return 0.93 + 0.13 * smoothstep(0.0, 6.0, float(i)) - 0.06 * smoothstep(11.0, 24.0, float(i))
+	return 0.93 + 0.13 * smoothstep(0.0, 6.0, float(i)) - 0.06 * smoothstep(22.0, 50.0, float(i))
 
 ## How tall the blade on its back stands at length i.
 static func crest(i: int) -> float:
-	return lerpf(0.55, 1.05, smoothstep(0.0, 5.0, float(i))) * (1.0 - 0.62 * smoothstep(8.0, 24.0, float(i)))
+	return lerpf(0.55, 1.05, smoothstep(0.0, 5.0, float(i))) * (1.0 - 0.62 * smoothstep(16.0, 50.0, float(i)))
 
 ## A number 0..1 that is always the same for length (or blade) i: what makes
 ## no two of its spikes alike. `of`: which thing about it.
