@@ -2,6 +2,48 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.288.0 (2026-12-23)
+
+- New landing gear on every ship. The legs that stuck out of the sides are gone: each maker's ships now set down on powered feet that drop out of the belly and light up the deck as they take the weight.
+- Nine new designs, from Helix's floating repulsor rings to WarTech's armoured blades, Halcyon's brass-railed skids and the pirates' bolted-together plates.
+- New contract, Hold the settlement: two minutes to place three turrets, barricades and a floodlight in a walled village, then waves down two of its three roads, dropships behind you and something heavy at the end. You are paid by how many settlers live.
+- Some settlements are already lost: hold the landing pad while three shuttles take the people away.
+- New contract, Hit the convoy: stop three crawlers in a gorge with a rockfall, a buried charge or by shooting out a drive, then unload the cargo, free the prisoners or burn the lot.
+- The Back Room has company convoys. They pay more, and they are a crime.
+- New contract, Ride with the convoy: stand on a moving crawler and get all three through the same gorge.
+- A new choice during a job: the convoy's driver begs you to leave the medicine.
+- Ships have working parts: drills spin, claws snap, dishes turn, canards steer, bay doors open and rings rotate, all matching what the ship is doing.
+- Combat ships carry their missiles on rails you can see. Each one leaves its own rail, and the rails fill up again when you rearm.
+- Mining ships have a real mining laser on the hull that swings onto the rock, with a different head for every mining tool.
+- Turret barrels kick back one at a time, and the big warships of the Concord, the Clans and the war fleets turn their turrets on their target.
+- Only mining ships can mine now: Skiff, Prospector, Cutter, Dreadminer, Wraith, Forge, Bastion and Worldbreaker. Your free Skiff always can.
+- Mining upgrades and mods on your other ships are refunded in full.
+- A second criminal base: Slake's Kitchens, three dead freighters chained together and cooking off Abandoned Works. It is on no chart until a contact, the crew or your own scanner gives it away.
+- Dock and walk its vat hall, gantry and drying loft. The guards watch you, and people stop talking when you come close.
+- Its black market pays best for what the Cinder Hand cooks.
+- Four stims sold nowhere else, stronger than any shop's, and each one takes something back.
+- Sit at Mother Slake's table for work, bring ingredients to the vats and leave with product for a cut. Better standing opens more.
+- New job: burn a rival crew's drug lab. Raids for the kitchens pay part in ingredients.
+- Concord Prime is far bigger inside: five separate areas joined by a proper tube, with 10 to 15 second rides between stops.
+- The Hangar stop has the lifts to your ship; Exchange has contracts, the ore market and cargo; then Shops, Food and Ship sales.
+- Pick your stop on the map on any platform. Trains run both ways round the station, so you always go the short way.
+- See the station go by on the way: a dish field, warships being built, gardens, a reactor and neon blocks right beside the line.
+- Sell ore over the counter on the trade floor, and walk from the Ship sales stop into the Ship Sales Hall to buy any ship.
+- The tube and its trains can be seen running over the station from space, and the map tells you which stop to take.
+- Eight new Umbra Works ships to buy, shaped after stealth bombers and spy planes, each with its own look, stats and abilities.
+- Built for speed: the small Starling, the medium Blackcap with its two spiked engines, and the large six-engined Cormorant.
+- Built to strike: the small Flint, the medium Hawkmoth, Duskwing and Strix, and the Nocturne, Umbra's first large flying wing.
+- The walk-in decks of the new wide-winged ships stay inside their bodies.
+- Umbra ships no longer land on spidery legs: black blade skids drop out of the belly and hold the ship up on a violet glow, hidden under the hull.
+- WarTech has nine new ships on sale: the Tusker, Stiletto and Partisan (small), the Broadsword and Cataphract (medium), and the Warhammer, Bombard, Poleaxe and Culverin (large).
+- The Culverin is a ship built round one coil gun. Its Siege Shot winds up with lightning along the coils, then throws a shell through everything for 1,400 m.
+- The Great worm is redrawn and nearly half as big again: heavy plates with the desert ground into them, a sail of bone down its back, tusks, longer jaws and a tail that ends in scythes
+- It wears a crown of nine bone blades that lies flat along its neck and spreads like a sun when it roars, breathes in or strikes
+- No two of its spikes are alike: sandstorms have chipped, bent and snapped them
+- Old hunters' harpoons still stand in its back, and fire shows through the breathing slits in its sides
+- The camera pulls back further to take all of it in
+- Its body flows: wide, smooth curves in every move, one move running into the next, and no more segments bouncing or flipping over
+
 ## v0.287.0 (2026-12-23)
 
 - The Hillback's white kneecaps are gone. Only its two front knees are weak spots, and now they look it: cracked, with glowing sap showing. They're softer to shoot.
