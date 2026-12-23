@@ -34,6 +34,8 @@ func build(box: VBoxContainer, focus := "", after := Callable(), width := -1.0):
 	if focus != "" and order.has(focus):
 		order.erase(focus)
 		order.push_front(focus)
+	if screen != null and screen.fit != null:
+		order = ["body"]             # the attachments page has the window to itself
 	for sec in order:
 		match sec:
 			"body":

@@ -23,13 +23,14 @@ extends RefCounted
 ##    back and open it to get everything back.
 ##
 ## Container items (crates, bodies, body boxes) are [{k, n}] with keys:
-##   LOOT keys, "suit:<slot>:<key>", "gun:<key>:<rarity>", "medpen", "grenade",
+##   LOOT keys, "suit:<slot>:<key>", "gun:<key>:<rarity>[:<attachments>]" (gun_mods.gd), "medpen", "grenade",
 ##   "boost:<key>" (boosts.gd), "food:<key>", "cr" (credits) and "cargo:<hold item id>" (bulk, robots).
 ##
 ## State: S.loadout (store): {pack: [{k, n}], locker: {k: n}, boxes: [box]}
 ## box: {mid, site, wi, p: [x, y], items: [{k, n}], t}.
 
 const Suits := preload("res://src/onfoot/suits.gd")
+const GunMods := preload("res://src/onfoot/gun_mods.gd")
 
 var g
 var store_key := "loadout"
@@ -110,7 +111,7 @@ func item_name(k: String) -> String:
 		"suit":
 			return str(p().info(parts[1], parts[2]).get("name", parts[2])) if parts.size() > 2 else k
 		"gun":
-			return p().gun_name({"key": parts[1], "r": int(parts[2]) if parts.size() > 2 else 0})
+			return p().gun_name(GunMods.from_item(k))
 		"medpen":
 			return "Health shot"
 		"grenade":
@@ -599,7 +600,7 @@ func take(entry: Dictionary, n := -1) -> int:
 		"gun":
 			var parts := k.split(":")
 			while got < want and can_carry(parts[1]):
-				give_gun({"key": parts[1], "r": int(parts[2]) if parts.size() > 2 else 0}, false)
+				give_gun(GunMods.from_item(k), false)
 				got += 1
 		"medpen":
 			got = mini(want, int(p().MEDPEN_MAX) - int(p().st().medpens))
@@ -778,7 +779,7 @@ func make_box(mission: Dictionary, at: Vector2) -> Dictionary:
 		items.append({"k": "suit:%s:%s" % [sl, k], "n": 1})
 		p().ungrant(sl, k)
 	for gd in equipped() + stowed():
-		items.append({"k": "gun:%s:%d" % [str(gd.get("key", "pistol")), int(gd.get("r", 0))], "n": 1})
+		items.append({"k": GunMods.item_key(gd), "n": 1})
 	equipped().clear()
 	stowed().clear()
 	equipped().append({"key": "pistol", "r": 0})

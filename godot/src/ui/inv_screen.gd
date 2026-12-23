@@ -24,6 +24,8 @@ extends RefCounted
 
 const GunTricks := preload("res://src/onfoot/gun_tricks.gd")
 const Style := preload("res://src/ui/ui_style.gd")
+const GunMods := preload("res://src/onfoot/gun_mods.gd")
+const GunFit := preload("res://src/ui/gun_fit.gd")
 const Suits := preload("res://src/onfoot/suits.gd")
 const SlotGrid := preload("res://src/ui/slot_grid.gd")
 const Doll := preload("res://src/ui/inv_doll.gd")
@@ -42,6 +44,17 @@ var after := Callable()
 var loot := {}
 var doll                  # the character view (kept: it turns smoothly)
 
+var fit = null            # the attachments page, while it is open (gun_fit.gd)
+
+## The attachments page in place of your gear, on this gun.
+func open_fit(gd: Dictionary):
+	fit = GunFit.new(g, gd, func():
+		fit = null
+		if after.is_valid():
+			after.call_deferred())
+	if after.is_valid():
+		after.call_deferred()
+
 func _init(owner_ui):
 	ui = owner_ui
 	g = owner_ui.g
@@ -54,6 +67,9 @@ func build(box: VBoxContainer, after_cb: Callable, width: float, loot_spec := {}
 	var lo = g.loadout
 	var p = g.personal
 	box.add_theme_constant_override("separation", 6)
+	if fit != null:
+		fit.build(box, after, width)
+		return
 	if not loot.is_empty():
 		container_strip(box, width)
 	# LOADOUT
@@ -271,7 +287,7 @@ func gun_card(i: int, gd: Dictionary, w: float) -> Control:
 	var trick := str(GunTricks.TRICKS.get(str(wp.get("trick", "")), ""))
 	if trick != "":
 		v.add_child(ui.lbl(trick, 8, ui.C_CYAN))
-	var tex := Style.gun_pic(key)
+	var tex := Style.gun_view(g, gd)
 	var tr := TextureRect.new()
 	tr.custom_minimum_size = Vector2(w - 20.0, 104)
 	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -280,10 +296,22 @@ func gun_card(i: int, gd: Dictionary, w: float) -> Control:
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(tr)
 	gun_bars(v, gd, w)
+	if not GunMods.places(key).is_empty():
+		var h := HBoxContainer.new()
+		var names := GunMods.on(gd).map(func(m): return str(GunMods.MODS[m].name))
+		var l: Label = ui.lbl(", ".join(names) if not names.is_empty() else "Nothing fitted", 8, ui.C_CYAN if not names.is_empty() else ui.C_DIM)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.clip_text = true
+		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		h.add_child(l)
+		var bt: Button = ui.btn("Attachments", func(): open_fit(gd), false, "Sights, barrels and grips", 8)
+		bt.set_meta("fit", i)
+		h.add_child(bt)
+		v.add_child(h)
 	pc.add_child(v)
 	pc.tooltip_text = "%s\n%s" % [p.gun_name(gd), "In your hands" if drawn else ("On your back" if str(wp.get("cls", "big")) == "big" else "In your thigh holster")]
 	_clicks(pc, func(): return ready_acts(i))
-	pc.set_drag_forwarding(func(_at): return _drag_preview(pc, {"inv": "ready", "i": i, "k": "gun:%s:%d" % [key, r]}, "gun", col),
+	pc.set_drag_forwarding(func(_at): return _drag_preview(pc, {"inv": "ready", "i": i, "k": GunMods.item_key(gd)}, "gun", col),
 		func(_at, d): return _accepts("ready", d), func(_at, d): _apply("ready", d, i))
 	return pc
 
@@ -494,8 +522,8 @@ func pack_tiles() -> Array:
 		var key: String = lo.gun_key(gd)
 		var r := clampi(int(gd.get("r", 0)), 0, 3)
 		var sh: Vector2i = GUN_SHAPE.get(p.gun_cls(key), Vector2i(2, 1))
-		out.append({"key": "s%d" % i, "i": i, "k": "gun:%s:%d" % [key, r], "spare": true, "name": p.gun_name(gd), "col": Color(p.RARITY_COL[r]),
-			"icon": "gun", "tex": Style.gun_pic(key), "w": sh.x, "h": sh.y, "tip": "Spare gun · %d slots" % lo.gun_slots(key)})
+		out.append({"key": "s%d" % i, "i": i, "k": GunMods.item_key(gd), "spare": true, "name": p.gun_name(gd), "col": Color(p.RARITY_COL[r]),
+			"icon": "gun", "tex": Style.gun_view(g, gd), "w": sh.x, "h": sh.y, "tip": "Spare gun · %d slots" % lo.gun_slots(key)})
 	for t in SlotGrid.item_tiles(lo, lo.pack()):
 		var sz: int = int(t.w)
 		var sh2: Vector2i = SHAPE.get(sz, Vector2i(sz, 1))
@@ -532,7 +560,7 @@ func pack_block(v: VBoxContainer, w: float):
 				acts.append(["Put in the container", func():
 					var gd: Dictionary = lo.stowed()[gi]
 					lo.stowed().remove_at(gi)
-					(loot.items as Array).append({"k": "gun:%s:%d" % [lo.gun_key(gd), int(gd.get("r", 0))], "n": 1}), false])
+					(loot.items as Array).append({"k": GunMods.item_key(gd), "n": 1}), false])
 			return {"sub": str(t.tip), "acts": acts}
 		var k: String = t.k
 		var n: int = t.n
@@ -666,7 +694,7 @@ func container_strip(v: VBoxContainer, w: float):
 		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var gt: Texture2D = Style.gun_pic(k.split(":")[1]) if lo.kind_of(k) == "gun" and k.split(":").size() > 1 else null
+		var gt: Texture2D = Style.gun_view(g, GunMods.from_item(k)) if lo.kind_of(k) == "gun" else null
 		art.texture = gt if gt != null else Style.icon(SlotGrid.icon_for(k), ic, 4)
 		cv.add_child(art)
 		var nm: String = ("%d CR" % n) if k == "cr" else lo.item_name(k) + (" x%d" % n if n > 1 else "")
@@ -799,7 +827,7 @@ func _apply(target: String, d: Dictionary, slot := -1):
 			if src == "spare":
 				var gd: Dictionary = lo.stowed()[int(d.i)]
 				lo.stowed().remove_at(int(d.i))
-				(loot.items as Array).append({"k": "gun:%s:%d" % [lo.gun_key(gd), int(gd.get("r", 0))], "n": 1})
+				(loot.items as Array).append({"k": GunMods.item_key(gd), "n": 1})
 			else:
 				lo.drop_into(loot.items, k, int(d.get("n", 1)))
 	if target.begins_with("armour:"):

@@ -981,7 +981,7 @@ const Terminal := preload("res://src/stations/shop_terminal.gd")
 var term                         # the shop terminal prompt while you are in a shop
 ## The city showroom has no ore, so its paint shop borrows mineral slots.
 const PAINT_SLOTS := [42, 43, 44, 45]
-const STAND_SKIP := ["catalogue", "suitshop", "wardrobe", "paintshop", "decor_cat", "missions", "lawdesk", "fabricator", "shipdir", "hauler"]
+const STAND_SKIP := ["catalogue", "suitshop", "wardrobe", "paintshop", "decor_cat", "missions", "lawdesk", "fabricator", "gunbench", "shipdir", "hauler"]
 const STAND_R := 24.0
 
 func _stands():
