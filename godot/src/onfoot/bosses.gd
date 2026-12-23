@@ -290,6 +290,13 @@ class Pen:
 	func put(n: String, p: Vector2, a: float, sc := 1.0, tint := Color(0, 0, 0, 1), lift := 0.0, order = null):
 		v.put(n, at + (p - at) * SIZE, a, sc * SIZE, dyed(tint), base + (lift - base) * SIZE, order)
 
+	## One person's layers, settled together (art/layers.gd).
+	func begin_group():
+		v.begin_group()
+
+	func end_group():
+		v.end_group()
+
 	## Capes and coat tails (cloth.gd).
 	func put_cloth(n: String, p: Vector2, a: float, sc: float, tint: Color, lift: float, order: float, slot: int, box: Rect2):
 		v.put_cloth(n, at + (p - at) * SIZE, a, sc * SIZE, dyed(tint), base + (lift - base) * SIZE, order, slot, box)
