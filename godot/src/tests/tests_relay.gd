@@ -87,7 +87,7 @@ func test_relay_ground():
 	ok(int(o.planet) == int(g.S.current) and str(g.db.systems[g.db.system_of(int(g.S.current))].key) == "haven", "on Pithead, in Haven")
 	var Gen := preload("res://src/planets/surface_gen.gd")
 	var seen: PackedByteArray = Gen.reach(sc.map, Gen.tile_of(sc.map.spawn))
-	for q in [["the breaker", h.breaker], ["the shard", h.cradle]] + h.throats.map(func(x): return ["a throat", x.p + Vector2(0, 40)]):
+	for q in [["the breaker", h.breaker], ["the shard", h.cradle], ["the miners' crates", h.stash]] + h.throats.map(func(x): return ["a throat", x.p + Vector2(0, 40)]):
 		var c: Vector2i = Gen.tile_of(q[1])
 		ok(seen[c.y * Gen.W + c.x] == 1 and not sc.blocked(q[1], 6.0), "you can walk to %s" % q[0])
 	var up := INF

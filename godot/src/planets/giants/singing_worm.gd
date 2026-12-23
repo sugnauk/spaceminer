@@ -76,6 +76,9 @@ func _bite_at(at: Vector2, r: float):
 	else:
 		super(at, r)
 
+func graze() -> float:
+	return super() * (h.GRACE_K if h.story() else 1.0)
+
 func _strike(i: int, dmg: float) -> float:
 	return 0.05 if h.story() else super(i, dmg)
 

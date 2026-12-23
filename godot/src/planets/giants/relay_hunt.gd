@@ -32,6 +32,8 @@ const EVIL := Color(1.0, 0.2, 0.22)
 var relay := Vector2.ZERO
 var cradle := Vector2.ZERO       # where the shard sits
 var breaker := Vector2.ZERO
+var stash := Vector2.ZERO        # what the miners left at the mast: rounds and medpens, once
+var stash_left := true
 var throats: Array = []          # {p, on, t, box, a}
 var shard := {}                  # {p, from, t}: lying there or in the air; {} while you hold it or it is gone
 var held := false
@@ -83,6 +85,7 @@ func _lay():
 	relay = slabs[0].p - Vector2(0, 26)
 	cradle = relay + Vector2(46, 28)
 	breaker = relay + Vector2(-26, 24)
+	stash = relay + Vector2(-64, 46)
 	baits = [{"p": sand_near(relay + Vector2(30, 140), 40.0), "label": "Sing a line of it into the ground: the worm comes", "say": "", "key": "camp", "doing": "Singing", "t": 0.0}]
 	if str(terms.get("stage", "")) == "":
 		phase = "reach"                                   # before the worm is made: it asks
@@ -289,7 +292,7 @@ func _break_throat(i: int):
 		sc.acts.bit("", x.p, ground(x.p) + rng.randf_range(20.0, 90.0), v, rng.randf_range(60.0, 220.0), 1.4, rng.randf_range(0.5, 1.1), "vx_act_chip")
 	var left := singing()
 	if left > 0:
-		_send(4)
+		_send(3)
 		g.notify("A throat is down. %d still %s" % [left, "sings" if left == 1 else "sing"], Color("#8fe07a"))
 		if left == 1:
 			say("throat")
@@ -333,7 +336,7 @@ func _take():
 		e.erase("march")
 		if not e.dead:
 			e.state = "fight"
-	_send(5)
+	_send(4)
 	say("took")
 	g.notify("You have the song. Throw the shard by one of the three throats and get clear", GOLD)
 
@@ -468,7 +471,7 @@ func text() -> String:
 func near() -> bool:
 	var p: Vector2 = sc.player.p
 	var key: String = g.controls.prompt("interact")
-	if work.is_empty() and phase == "reach":
+	if work.is_empty() and phase == "reach" and not (stash_left and p.distance_to(stash) < 24.0 and p.distance_to(stash) < p.distance_to(breaker)):
 		var pull := p.distance_to(breaker) < p.distance_to(cradle)
 		var at := breaker if pull else cradle
 		if p.distance_to(at) < NEAR:
@@ -478,6 +481,10 @@ func near() -> bool:
 	if phase == "lead" and not held and not shard.is_empty() and float(shard.t) >= 1.0 and p.distance_to(shard.p) < NEAR:
 		sc.near = {"kind": "giant", "shard": true, "at": shard.p}
 		sc.prompt = key + " Pick up the shard"
+		return true
+	if work.is_empty() and stash_left and p.distance_to(stash) < 24.0:
+		sc.near = {"kind": "giant", "stash": true, "at": stash}
+		sc.prompt = key + " Take the miners' ammunition and medpens"
 		return true
 	return super()
 
@@ -496,6 +503,9 @@ func use(n: Dictionary):
 		held = true
 		shard = {}
 		sound("collect", -3.0)
+	elif n.has("stash"):
+		stash_left = false
+		_refill()
 	else:
 		super(n)
 
@@ -527,6 +537,9 @@ func draw(v):
 			var q := relay.lerp(relay + Vector2(84, 40), fall)
 			v.put("vx_rl_dish_x", q, fall * 0.7, 1.5, Color(0, 0, 0, 1), lerpf(gz + 105.0, sc.ground_lift(q) - 2.0, fall * fall), q.y + 4.0)
 		v.put("vx_rl_cradle", cradle, 0.0, 1.35, Color(0, 0, 0, 1), sc.ground_lift(cradle), cradle.y)
+		if stash_left:
+			v.put("vx_dec_crates", stash, 0.2, 1.0, Color(0, 0, 0.2, 1), sc.ground_lift(stash), stash.y)
+			v.add_light(stash, sc.ground_lift(stash) + 12.0, 46.0, Color(1.0, 0.75, 0.3), 0.5)
 		if phase == "reach":
 			v.add_light(breaker + Vector2(0, 8), sc.ground_lift(breaker) + 14.0, 52.0, Color(1.0, 0.72, 0.2), 0.7 + 0.3 * sin(sc.t * 4.0))
 			_draw_shard(v, cradle, sc.ground_lift(cradle) + 5.0, cradle.y + 0.5, sings)

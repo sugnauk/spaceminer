@@ -134,9 +134,9 @@ func _reach(way: String):
 	if foe and float(sc.player.shield) <= 0.0 and rng.randf() < 0.7:
 		move_dir = Vector2.from_angle(sc.t * 1.7)               # keeps moving, buys time
 		return
-	var at: Vector2 = h.breaker if way == "cut" else h.cradle
+	var at: Vector2 = h.stash if h.stash_left else h.breaker if way == "cut" else h.cradle
 	_walk(at)
-	if sc.player.p.distance_to(at) < 26.0:
+	if sc.player.p.distance_to(at) < (18.0 if h.stash_left else 26.0):
 		move_dir = Vector2.ZERO
 		sc.interact()
 

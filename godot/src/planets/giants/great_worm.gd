@@ -176,6 +176,10 @@ func warn() -> float:
 func bite() -> float:
 	return h.by_tier(BITE)
 
+## ... and its body going past.
+func graze() -> float:
+	return bite() * 0.17
+
 ## How much of its skin shows, 0..1.
 func open() -> float:
 	return clampf((stretch - 1.1) / 0.35, 0.0, 1.0)
@@ -1312,7 +1316,7 @@ func _touch(dt: float):
 		return
 	if _solid(0.0) and float(sc.player.roll) <= 0.0 and sc.t - float(hits.get("touch", -9.0)) > (1.4 if st == "path" else 1.0):     # so long a body takes its time going by
 		hits["touch"] = sc.t
-		sc.hurt_player(bite() * 0.17, sc.player.p + Vector2(0, -10), true)
+		sc.hurt_player(graze(), sc.player.p + Vector2(0, -10), true)
 
 func _solid(_x: float) -> bool:
 	var hit := false
