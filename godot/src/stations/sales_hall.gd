@@ -51,15 +51,20 @@ const SalesUI := preload("res://src/stations/sales_ui.gd")
 const Exchange := preload("res://src/stations/exchange.gd")
 const SalesDepth := preload("res://src/stations/sales_depth.gd")
 const SCENE := "res://src/stations/sales_hall.tscn"
+## The big trading stations sell from a hall with every ship at full size and
+## open to walk into (ship_hall.gd).
+const GRAND := "res://src/stations/ship_hall.tscn"
+const GRAND_AT := ["Concord Prime", "Central Free Port", "Clan Hold"]
 
 const T := 24.0
 const V := 1.5
-const W := 150                  # hall width (tiles)
-const H := 118                  # hall depth (tiles)
-const DECK_D := 11              # mezzanine: rows 0..10
+## Vars, not constants, where a grand ship hall (ship_hall.gd) has its own.
+var W := 150                    # hall width (tiles)
+var H := 118                    # hall depth (tiles)
+var DECK_D := 11                # mezzanine: rows 0..10
 const DECK_Z := 36.0            # mezzanine height (24 voxels)
 ## Stairs up to the mezzanine: [west column, width in tiles] (2 per model).
-const STAIRS := [[18, 2], [73, 4], [130, 2]]
+var STAIRS: Array = [[18, 2], [73, 4], [130, 2]]
 const NAVE_X0 := 67             # the central nave, columns 67..82
 const NAVE_X1 := 83
 const ZONE_W := 63
@@ -72,14 +77,16 @@ const CLASS_M := {"S": 0.18, "M": 0.27, "L": 0.45, "XL": 0.72, "X": 1.08}
 const MAX_FULL := 31.0 * 24.0   # the longest hull shown at full size (wu)
 const MAX_BEAM := 13.0 * 24.0   # and the widest a big one is drawn on a stand
 const PLINTH_H := 9.0           # display plinth height (wu)
-const LIFT_P := Vector2(75.0, 116.6)
-const DESK_P := Vector2(75.0, 105.0)
-const CAP_P := Vector2(75.0, 52.0)
+var LIFT_P := Vector2(75.0, 116.6)
+var DESK_P := Vector2(75.0, 105.0)
+var CAP_P := Vector2(75.0, 52.0)
 ## Two lifts built into the mezzanine wall at the head of the nave, one each
 ## side of the grand stair, on the capital stage's axis. Each goes to any
 ## floor of the station (lift_panel.gd).
-const STAGE_LIFTS := [Vector2(69.6, 11.9), Vector2(80.4, 11.9)]
+var STAGE_LIFTS: Array = [Vector2(69.6, 11.9), Vector2(80.4, 11.9)]
 const LIFT_SC := 1.25
+var north := 0.0                # how far past the north wall you can walk (wu, below zero)
+var zoom_min := 1.1
 const CAP_SCALE := 2.1          # vx_int_platform_hero under the capital hologram
 const CAP_LEN := 560.0          # capital hologram length (wu)
 const BRAND_SLOT := 48          # tint slots 48..55: the eight makers
@@ -151,9 +158,17 @@ var buddy
 var paint_slot := {}            # hull index -> tint slot of its paint
 var font: Font
 
+## The hall this station has (a city's showroom always leads to the small one).
+static func scene_for(game, o := {}) -> String:
+	if o.has("from_city") or game.get("db") == null:
+		return SCENE
+	var si: int = game.db.system_of(int(game.S.current))
+	return GRAND if si >= 0 and GRAND_AT.has(str(game.db.systems[si].name)) else SCENE
+
 ## Enter the hall: through the exchange host when docked, else as the
 ## "sales_hall" scene mode. Returns false while something else is running.
 static func enter(game, o := {}) -> bool:
+	var scene := scene_for(game, o)
 	var ex = game.get("exchange")
 	if ex != null and ex.get("node") != null:
 		if ex.busy():
@@ -163,17 +178,17 @@ static func enter(game, o := {}) -> bool:
 		oo["zone"] = ""
 		oo["arrive"] = false
 		if game.smoke:
-			ex._swap(SCENE, oo)
+			ex._swap(scene, oo)
 			return true
-		ResourceLoader.load_threaded_request(SCENE)
-		ex._begin(SCENE, oo, "airlock", "SHIP SALES HALL")
+		ResourceLoader.load_threaded_request(scene)
+		ex._begin(scene, oo, "airlock", "SHIP SALES HALL")
 		return true
 	var sc = game.get("scenes")
 	if sc == null or not sc.has_method("register_mode"):
 		return false
-	if not sc.modes.has("sales_hall"):
+	if str(sc.modes.get("sales_hall", {}).get("scene", "")) != scene:
 		var seq := "airlock" if sc.sequences.has("airlock") else "fade"
-		sc.register_mode("sales_hall", {"scene": SCENE, "sequence": seq, "exit_sequence": seq, "keep_sim": true})
+		sc.register_mode("sales_hall", {"scene": scene, "sequence": seq, "exit_sequence": seq, "keep_sim": true})
 	var od := {"label": "SHIP SALES HALL", "sub": "Every hull from all eight makers", "wi": int(game.S.current)}
 	od.merge(o, true)
 	# v0.77: from a capital city's showroom the hall replaces the city scene
@@ -232,7 +247,7 @@ func setup(game, o := {}):
 		v.set_tint(COOL_SLOT, Color("#3ab8d8"))
 	if g.get("personal") != null:
 		g.personal.apply_tints(vox)
-	depth = SalesDepth.new(self)
+	depth = new_depth()
 	bank = LiftBank.new(g, "white")
 	build()
 	build_tiles()
@@ -262,6 +277,27 @@ func setup(game, o := {}):
 	_process(0.0)
 	if args.has("--sh-deal") and near != null:
 		interact()
+
+func new_depth():
+	return SalesDepth.new(self)
+
+## The sales desk's list: [{name, col, hulls}].
+func desk_groups() -> Array:
+	var out: Array = []
+	for zd in ZONES:
+		var l: Array = []
+		for i in range(g.db.data.HULLS.size()):
+			if main_brand(g.db.hull(i)) == str(zd.brand):
+				l.append(i)
+		out.append({"name": str(zd.brand), "col": Color(str(zd.col)), "hulls": l})
+	return out
+
+## What the area map marks: [{r, name, sub, col}].
+func map_rooms() -> Array:
+	var out: Array = []
+	for z in range(ZONES.size()):
+		out.append({"r": zone_rect(z), "name": str(ZONES[z].short), "sub": str(ZONES[z].tag).capitalize(), "col": Color(str(ZONES[z].col))})
+	return out
 
 func make_vox(fn: Callable, sun: float, amb: Color):
 	var v = Voxel.new(null)
@@ -857,7 +893,7 @@ func _process(dt: float):
 	for r in reps:
 		step_rep(r, dt)
 	if FootZoom.level != fz_seen:
-		zoom_to = clampf(zoom_to * FootZoom.level / fz_seen, 1.1, 3.4)
+		zoom_to = clampf(zoom_to * FootZoom.level / fz_seen, zoom_min, 3.4)
 		fz_seen = FootZoom.level
 	zoom = lerpf(zoom, zoom_to, minf(1.0, dt * 6.0)) if dt > 0.0 else zoom_to
 	var vs := get_viewport_rect().size
@@ -866,7 +902,7 @@ func _process(dt: float):
 	var hw := vs.x * 0.5 / zoom
 	var hh := vs.y * 0.5 / (zoom * sy)
 	cam.x = clampf(cam.x, minf(hw - 60.0, W * T * 0.5), maxf(W * T - hw + 60.0, W * T * 0.5))
-	cam.y = clampf(cam.y, -260.0 + hh * 0.2, maxf(H * T - hh + 60.0, -260.0 + hh * 0.2))
+	cam.y = clampf(cam.y, north - 260.0 + hh * 0.2, maxf(H * T - hh + 60.0, north - 260.0 + hh * 0.2))
 	world.scale = Vector2(zoom, zoom * sy)
 	world.position = (vs * 0.5 - cam * world.scale).round()
 	view_rect = Rect2(-world.position / world.scale, vs / world.scale)
@@ -1075,7 +1111,7 @@ func _unhandled_input(e: InputEvent):
 		get_viewport().set_input_as_handled()
 		return
 	if e.is_action_pressed("zoom_in") or e.is_action_pressed("zoom_out"):
-		zoom_to = clampf(zoom_to + (0.15 if e.is_action_pressed("zoom_in") else -0.15), 1.1, 3.4)
+		zoom_to = clampf(zoom_to + (0.15 if e.is_action_pressed("zoom_in") else -0.15), zoom_min, 3.4)
 		get_viewport().set_input_as_handled()
 		return
 	if modal != null:

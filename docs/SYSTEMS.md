@@ -142,6 +142,15 @@ Every contract is at most `galaxy.LOCAL` (2) jumps from the board that posts it:
 - `stations/crowd_talk.gd` puts it over people's heads in `exchange.gd` (so every deck room too) and in cities (`surface.gd`), with an answer from whoever is beside them.
 - Friends: `friend(f)` is standing 15 and three jobs for them, or standing 35. Hull under 35% with enemies near and their space within three jumps: `send_wing()`, 2 ships (3 at Trusted), once in 25 min of play per faction, never against police or their own. In a fleet battle your side is losing (`_relief()`), a friendly third fleet adds a fifth of your side's strength, once.
 
+### The grand ship hall (`stations/ship_hall.gd`)
+
+- `SalesHall.enter` opens it in place of the small hall at the stations in `sales_hall.gd` `GRAND_AT` (Concord Prime, Central Free Port, Clan Hold). It extends `sales_hall.gd` and is still the "sales_hall" mode, so shops, map, music and rentals treat both alike. A city's showroom keeps the small hall.
+- `AREAS` names the six areas and the ships in each, row by row; `place()` works out the floor plan from the hulls' sizes, so a new hull only needs its key in a row (else its role picks the area, `area_of()`). Capital hulls dock outside on gangways (`tubes`).
+- Every ship is a display of kind "ship" with its `ship` (ShipLayout), `deck`, `foot` (of the ramp) and `term`. Coming near a ramp fits the ship out over three frames (`fit_out()`), then `hull_cut.gd` opens it: one ship at a time. `Dealer` stands in for the room so your own cargo and guns aren't drawn aboard.
+- `Shot` holds a picture of a floor block or a parked ship. `step_shots()` draws what the view needs, one more a frame of what is near, and drops what is far. Parked ships are shown with `vox.put_picture`, sorted with the people.
+- `guide_to(display)` lights a trail over the floor (deal panel, "Show me the way").
+- Pictures: `tools/hall_tour.gd -- out at=Clan_Hold 98:196 halberd in-nomad:1.2`; add `bench` for frame times. Test: `rework.test_ship_hall`.
+
 ### Walking down stairs
 
 - `onfoot/gait.gd`: `down_pose(k)` and `down_lift(k)` (k is how far up the flight you are) tie the steps to the treads of `vx_int_stairs`, two treads a footfall; `heading()` keeps which way you are going, `DOWN_SPEED` how fast. Poses `down0p`, `down0r`, `down0` and the same for the right foot come from `figure.py DOWN_LEGS`; the arms are the walk's (`arms_of()`). Crowds have no poses of their own for it: they use the walk, in step with the treads (`down_dist()`).

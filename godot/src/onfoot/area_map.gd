@@ -94,7 +94,7 @@ func kind_of(n: Node) -> String:
 		return "deck"          # walks on tile grids: stations/deck_room.gd
 	if path.ends_with("stations/hangar.gd"):
 		return "hangar"
-	if path.ends_with("stations/sales_hall.gd"):
+	if path.ends_with("stations/sales_hall.gd") or path.ends_with("stations/ship_hall.gd"):
 		return "sales_hall"
 	if path.ends_with("stations/home_base.gd"):
 		return "home"
@@ -129,7 +129,7 @@ func current() -> Dictionary:
 		"sales_hall":
 			info = _one(n, "sales_hall", func(): return _sales_hall(n))
 			info.title = "SHIP SALES HALL"
-			info.sub = "Every hull in the game, maker by maker"
+			info.sub = "Every hull in the game, " + ("type by type" if n.has_method("guide_to") else "maker by maker")
 		"home":
 			info = _one(n, "home", func(): return _home(n))
 			info.title = "HOME BASE"
@@ -474,10 +474,7 @@ func _sales_hall(n: Node) -> Dictionary:
 		r.fill_oval(c, float(o[1]), float(o[2]), 3)
 	for st in n.STAIRS:
 		r.fill(Rect2(float(st[0]) * T, float(n.DECK_D) * T - T, float(st[1]) * T, 2.0 * T), 4)
-	var rooms: Array = []
-	for z in range(n.ZONES.size()):
-		var zd: Dictionary = n.ZONES[z]
-		rooms.append({"r": n.zone_rect(z), "name": str(zd.short), "sub": str(zd.tag).capitalize(), "col": Color(str(zd.col))})
+	var rooms: Array = n.map_rooms()
 	var pois: Array = [
 		{"p": n.LIFT_P * T, "kind": "lift", "to": "", "name": "Lift to the concourse"},
 		{"p": n.DESK_P * T, "kind": "desk", "name": "Sales desk"},

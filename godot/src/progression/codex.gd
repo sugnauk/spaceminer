@@ -297,7 +297,7 @@ func where_on_foot() -> String:
 	if ex != null and ex.node != null and is_instance_valid(ex.node) and ex.node.get_script() != null:
 		var f: String = str(ex.node.get_script().resource_path).get_file()
 		match f:
-			"sales_hall.gd": return "sales_hall"
+			"sales_hall.gd", "ship_hall.gd": return "sales_hall"
 			"home_base.gd": return "home"
 			"derelict.gd": return "derelict"
 			_: return "exchange"

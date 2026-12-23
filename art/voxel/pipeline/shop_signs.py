@@ -823,6 +823,14 @@ SIGNS = [
     ("GREEN|THUMB", "PLANTS AND FURNITURE", "wood", e_plant, {"body": "atlas_green", "body2": "atlas_green2", "strip": "bark2"}),
     ("CHROMA|WORKS", "SHIP PAINT", "neon", e_paint, {"glow": "neon_cyan", "ink": "neon_pink", "many": ["neon_pink", "neon_amber", "neon_cyan", "neon_violet"], "face": "fast"}),
     ("SHIP SALES|HALL", "EVERY HULL", "deco", e_ship, {"body": "teal2", "strip": "gunmetal2", "slab": "gunmetal2"}),
+    # --- the areas of a grand ship hall (stations/ship_hall.gd AREAS)
+    ("MINING|SHIPS", "DIG AND SCOOP", "steel", e_drill, {"hazard": True, "body": "opt_iron", "rim": "opt_iron2", "ink": "fire_yellow", "side": "opt_iron2"}),
+    ("WAR|SHIPS", "GUNS FIRST", "steel", e_missile, {"ink": "neon_red", "body": "vapour2", "rim": "war_gun", "side": "red_dark", "mat": "fire_white"}),
+    ("CARGO|SHIPS", "BIG HOLDS", "clean", e_crates, {"body": "atlas_cream", "ink": "atlas_green2", "strip": "atlas_green2", "trade": "fire_white", "slab": "atlas_green2"}),
+    ("EXPLORER|SHIPS", "LONG RANGE", "clean", e_atom, {"ink": "blue2"}),
+    ("SPECIALIST|SHIPS", "SALVAGE AND RESCUE", "clean", e_wrench, {"body": "teal2", "ink": "fire_white", "side": "corv_navy2", "strip": "corv_navy2", "slab": "corv_navy2"}),
+    ("FIGHTERS", "SMALL AND FAST", "neon", e_sight, {"glow": "neon_violet", "ink": "neon_cyan", "face": "fast"}),
+    ("CAPITAL|SHIPS", "BOARD FROM THE GATES", "deco", e_ship, {"body": "corv_navy", "strip": "corv_navy2", "slab": "corv_navy2"}),
     ("LOCAL|WORKSHOP", "GUNS MADE HERE", "wood", e_anvil, {}),
     # --- gun houses (gun_data.gd HOUSES)
     ("KESSLER|ARMS", "GUNS", "wood", e_gun, {"body": "red2", "body2": "st_wine", "ink": "fire_white"}),
