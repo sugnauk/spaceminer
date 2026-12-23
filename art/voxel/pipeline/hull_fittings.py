@@ -1,6 +1,7 @@
 """Hull fittings: the parts you fit to a ship, drawn on its voxel hull in flight.
 The fixed guns are in ship_guns.py.
 
+  vx_fit_housing_*, vx_fit_barrel_*  the same turret without its barrels, and one barrel
   vx_fit_turret_s/m/l/xl  crewed turrets (the hull's "turrets" list): a ring,
                           an armoured housing and twin barrels; the game turns
                           them to track the fight
@@ -49,11 +50,33 @@ F = 0.5                       # fine voxels, like the hulls (fine_kit.py)
 TURRET = {"s": (4.2, 6, 0.8), "m": (5.2, 8, 1.0), "l": (6.4, 10, 1.3), "xl": (7.8, 13, 1.6)}
 
 
-def turret(size):
+def turret(size, part=""):
     """Turret: a toothed traverse ring, a wedge-fronted armoured housing with
-    a paint band and trimmed roof, a lit gunner's sight and twin barrels."""
+    a paint band and trimmed roof, a lit gunner's sight and twin barrels.
+    part: "body" leaves the barrels off, "barrel" is one of them alone on the
+    middle line, so the game can throw them back in turn (hull_fit.gd)."""
     r, ln, br = TURRET[size]
     m = Hull(int(r * 2 + ln + 6), int(r * 2 + 4), int(r + 6), F)
+    zc, y0 = 2 + r * 0.32, 0.0 if part == "barrel" else r * 0.3
+    if part != "barrel":
+        house(m, r, br, zc)
+    x0, x1 = r * 0.5, r * 0.5 + ln
+    if part != "body":
+        barrels(m, x0, x1, y0, zc, br, ln)
+    for s in (1, -1):
+        m.anchor("tip", x1, s * y0)
+    return m
+
+
+def barrels(m, x0, x1, y0, zc, br, ln):
+    m.tube((x0, y0, zc), (x1, y0, zc), br * 0.8, "gunmetal")
+    m.tube((x0, y0, zc), (x0 + ln * 0.45, y0, zc), br + 0.15, "steel")
+    m.tube((x0 + ln * 0.55, y0, zc), (x0 + ln * 0.55 + 0.6, y0, zc), br + 0.2, "steel2")
+    m.tube((x1 - 1.8, y0, zc), (x1, y0, zc), br + 0.35, "gunmetal2")
+    m.tube((x1 - 1.1, y0, zc), (x1 - 0.6, y0, zc), br + 0.35, "dark")
+
+
+def house(m, r, br, zc):
     rad = np.hypot(m.X, m.Y)
     ang = np.arctan2(m.Y, m.X)
     m.fill((rad <= r) & (m.Z < 1), "gunmetal2")
@@ -72,17 +95,7 @@ def turret(size):
     box = (np.abs(m.X - sx) < r * 0.24) & (np.abs(m.Y - sy) < r * 0.18)
     m.fill(box & (m.Z > top - 1) & (m.Z < top + 1.4), "gunmetal")
     m.fill(box & (m.X > sx + r * 0.24 - 0.5) & (m.Z > top + 0.2) & (m.Z < top + 1.1), "cyan")
-    zc, y0 = 2 + r * 0.32, r * 0.3
     m.fill((m.X > r * 0.3) & (m.X < r * 0.86) & (m.AY < r * 0.58) & (m.Z > 2) & (m.Z < zc + br + 0.6), "gunmetal2")
-    x0, x1 = r * 0.5, r * 0.5 + ln
-    m.tube((x0, y0, zc), (x1, y0, zc), br * 0.8, "gunmetal")
-    m.tube((x0, y0, zc), (x0 + ln * 0.45, y0, zc), br + 0.15, "steel")
-    m.tube((x0 + ln * 0.55, y0, zc), (x0 + ln * 0.55 + 0.6, y0, zc), br + 0.2, "steel2")
-    m.tube((x1 - 1.8, y0, zc), (x1, y0, zc), br + 0.35, "gunmetal2")
-    m.tube((x1 - 1.1, y0, zc), (x1 - 0.6, y0, zc), br + 0.35, "dark")
-    for s in (1, -1):
-        m.anchor("tip", x1, s * y0)
-    return m
 
 
 RAD = {"a": (3, 5, 3.0), "b": (4, 7, 4.0), "c": (5, 9, 5.0)}
@@ -147,6 +160,8 @@ def dish(tier):
 MODELS = {}
 for _s in TURRET:
     MODELS["vx_fit_turret_" + _s] = (lambda s: lambda: turret(s))(_s)
+    MODELS["vx_fit_housing_" + _s] = (lambda s: lambda: turret(s, "body"))(_s)
+    MODELS["vx_fit_barrel_" + _s] = (lambda s: lambda: turret(s, "barrel"))(_s)
 for _t in RAD:
     MODELS["vx_fit_rad_" + _t] = (lambda t: lambda: radiator(t))(_t)
 for _t in DISH:
@@ -269,7 +284,7 @@ def find_mounts(man, hmap, need):
             add(out, "fit_turret", t)
     # fixed guns: forward flank pairs as far out as the hull allows, an odd one on the spine
     for _ in range(ng // 2):
-        t = best("fit_gun", lambda r, c, z: abs(r - cy) * 1.0 + (c - cx) * 0.25 + z * 0.2, -0.15, 0.6, 2, 6, 0.15, 0.95)
+        t = best("fit_gun", lambda r, c, z: abs(r - cy) * 1.0 + (c - cx) * 0.25 + z * 0.2, -0.15, 0.6, 2, 6, 0.15, need.get("reach", 0.95))
         if t:
             add(out, "fit_gun", t)
     if ng % 2:
@@ -287,13 +302,19 @@ def find_mounts(man, hmap, need):
     return out
 
 
+# how far out (share of the half beam) the fixed guns may sit on a flying wing
+# or a slim swept hull; everywhere else they go as far out as they can
+REACH = {"nocturne": 0.5, "duskwing": 0.4, "strix": 0.6, "flint": 0.45}
+
+
 def hull_needs():
     """Combat guns (mining mounts left out) and turrets per hull key, from content.json."""
     db = json.load(open(os.path.join(V.REPO, "godot", "content.json")))
     out = {}
     for hl in db["HULLS"]:
         out[hl["key"]] = {"guns": [g for g in hl.get("guns", []) if not g.endswith("m")],
-                          "turrets": list(hl.get("turrets", []))}
+                          "turrets": list(hl.get("turrets", [])),
+                          "reach": REACH.get(hl["key"], 0.95)}
     return out
 
 
@@ -305,7 +326,11 @@ def write_mounts(only=()):
         name = os.path.basename(path)[:-5]
         if only and name not in only:
             continue
+        if name.endswith("_bare"):
+            continue
         man, hmap = hull_maps(name)
+        if os.path.exists(path[:-5] + "_bare.json"):        # nothing is bolted to a part that moves
+            hmap = np.where(hull_maps(name + "_bare")[1] == hmap, hmap, 0)
         for k in list(man["anchors"]):
             if k.startswith("fit_"):
                 del man["anchors"][k]

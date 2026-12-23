@@ -424,7 +424,7 @@ static func kind_tag(g, item: Dictionary, inf: Dictionary) -> String:
 		"grenade":
 			return "EXPLOSIVE"
 		"boost":
-			return "COMBAT STIM" if g.boosts.STIMS.has(str(item.key)) else "FIELD SUPPLIES"
+			return "COMBAT STIM" if g.boosts.is_stim(str(item.key)) else "FIELD SUPPLIES"
 		"mag":
 			return "AMMUNITION"
 		"food":

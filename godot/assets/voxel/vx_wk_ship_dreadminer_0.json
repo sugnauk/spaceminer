@@ -1,0 +1,12 @@
+{
+ "voxel": 1.5,
+ "pad": 0,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.552,
+ "name": "vx_wk_ship_dreadminer_0",
+ "w": 24,
+ "h": 26,
+ "depth": 24
+}

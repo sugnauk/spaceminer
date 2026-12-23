@@ -31,6 +31,7 @@ var fit               # HullFit: guns, turrets, radiators and mast on your hull 
 var far               # FarRocks: zoomed-out rocks as one batch of dots (far_rocks.gd)
 var layer             # Voxel node (lit voxel objects, behind the game node's own drawing)
 var fx: Node2D        # additive glow on top of the world
+var dark: Node2D      # behind it all: the murk round a criminal base
 var over: Node2D      # normal-blend layer just over the hull: battle damage soot and smoke
 
 # rock volumes: variant -> {s, z, mat: PackedByteArray, top: PackedByteArray, bot: PackedByteArray, r}
@@ -64,6 +65,10 @@ func _init(game):
 func attach(parent: Node):
 	far = preload("res://src/galaxy/far_rocks.gd").new(g)
 	parent.add_child(far)
+	dark = Node2D.new()         # the murk round a criminal base (galaxy/dens.gd)
+	dark.show_behind_parent = true
+	dark.draw.connect(func(): g.dens.draw_haze(dark))
+	parent.add_child(dark)
 	parent.add_child(layer)
 	parent.add_child(over)
 	parent.add_child(fx)
@@ -72,6 +77,7 @@ func redraw():
 	layer.queue_redraw()
 	over.queue_redraw()
 	fx.queue_redraw()
+	dark.queue_redraw()
 
 func unit_name(key: String) -> String:
 	return str(UNIT_SPRITES.get(key, "vx_unit_" + key))
@@ -246,7 +252,8 @@ func draw_layer(v):
 		var veil: float = ab.veil() if ab != null else 0.0
 		var tint: Color = v.energy(ab.def("cloak").col, -0.2, 0.93 * veil) if veil > 0.0 else paint_tint()
 		var down: float = g.base_hull.landed()        # sinking through your bay's roof door
-		v.put(hull_name(), g.S.player, float(g.S.facing), hull_scale() * (1.0 - 0.12 * down), tint, -g.base_hull.LAND_SINK * down)
+		fit.parts.step()
+		fit.parts.put_hull(v, hull_name(), g.S.player, float(g.S.facing), hull_scale() * (1.0 - 0.12 * down), tint, -g.base_hull.LAND_SINK * down, null, fit.parts.me)
 		# Decoy Holo (abilities.gd): a hologram of your hull flies on
 		if ab != null and ab.decoy_on():
 			var flick := 0.5 + 0.5 * sin(float(g.time) * 31.0)
@@ -1832,6 +1839,16 @@ func disc_tex() -> Texture2D:
 		_disc_tex = _radial(32, func(d: float) -> float: return _soft(d, 1.0))
 	return _disc_tex
 
+var _murk_tex: Texture2D
+
+## A wide smooth falloff, for haze.
+func disc_soft() -> Texture2D:
+	if _murk_tex == null:
+		_murk_tex = _radial(128, func(d: float) -> float:
+			var k := clampf(1.0 - d, 0.0, 1.0)
+			return k * k * (3.0 - 2.0 * k))
+	return _murk_tex
+
 static func _soft(d: float, r: float) -> float:
 	return clampf((r - d) / maxf(0.04, r * 0.18), 0.0, 1.0)
 
@@ -1852,9 +1869,13 @@ static func _radial(n: int, alpha: Callable) -> Texture2D:
 const FStyle = preload("res://src/factions/faction_style.gd")
 
 ## Draw a faction warship of a class; returns the model name used.
-func draw_ship(v, fac: String, cls: String, pos: Vector2, ang: float, flash := 0.0, lift := 0.0) -> String:
+func draw_ship(v, fac: String, cls: String, pos: Vector2, ang: float, flash := 0.0, lift := 0.0, st = null) -> String:
 	var name := FStyle.ship(fac, cls)
-	v.put(name, pos, ang, 1.0, Color(0, 0, clampf(flash, 0.0, 1.0), 1), lift)
+	var tint := Color(0, 0, clampf(flash, 0.0, 1.0), 1)
+	if st == null:
+		v.put(name, pos, ang, 1.0, tint, lift)
+	else:
+		fit.parts.put_hull(v, name, pos, ang, 1.0, tint, lift, null, st)
 	return name
 
 ## Engine plumes for a faction ship (fx layer).

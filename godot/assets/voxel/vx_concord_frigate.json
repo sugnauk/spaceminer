@@ -63,5 +63,48 @@
   ]
  },
  "parts": {},
- "fine": 0.47
+ "fine": 0.47,
+ "works": [
+  {
+   "at": [
+    14.1,
+    0.0,
+    22.0
+   ],
+   "move": "aim",
+   "arc": 1.15,
+   "drive": [
+    "fire"
+   ],
+   "face": 0.0,
+   "tip": 9.0,
+   "model": "vx_wk_concord_frigate_0",
+   "pivot": [
+    -2.82,
+    0.0,
+    1.555
+   ]
+  },
+  {
+   "at": [
+    29.1,
+    0.0,
+    20.5
+   ],
+   "move": "aim",
+   "arc": 1.15,
+   "drive": [
+    "fire"
+   ],
+   "face": 0.0,
+   "tip": 9.6,
+   "model": "vx_wk_concord_frigate_1",
+   "pivot": [
+    -3.33,
+    0.0,
+    1.465
+   ]
+  }
+ ],
+ "bare": true
 }

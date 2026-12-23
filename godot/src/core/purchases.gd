@@ -177,12 +177,15 @@ func hull_sold_here(hid := -1) -> bool:
 	var sc = g.get("scenes")
 	if sc != null and sc.has_method("in_mode") and sc.in_mode() and str(sc.mode) == "sales_hall":
 		return true
+	var room = g.exchange.node if g.get("exchange") != null else null
+	if room != null and room.has_method("display_of"):       # the hall at a station's own sales stop (tube_deck.gd)
+		return true
 	return hid >= 0 and docked_at_station() and (station_hulls(int(g.S.current)).has(hid) or g.wranks.hulls(int(g.S.current)).has(hid))
 
 ## Small work ships and light fighters a station yard may stock (hull keys).
 ## Only class S hulls: anything bigger is sold on planets.
 const WORKBOATS := ["prospector", "mule", "cutter", "pilgrim", "barnacle"]
-const FIGHTERS := ["sparrow", "kestrel", "hound", "talon", "swift", "vesper", "gemini"]
+const FIGHTERS := ["sparrow", "kestrel", "hound", "talon", "swift", "vesper", "gemini", "starling", "flint", "tusker", "stiletto", "partisan"]
 ## How many of each a station stocks, by its system's security: Core yards
 ## lean to work boats, the Frontier and Outer Rim to fighters. Four in all,
 ## so the yard's six displays keep room for insurance (shop_items.gd).

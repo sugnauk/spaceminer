@@ -63,6 +63,7 @@ func connect_bus():
 	g.bus.ship_destroyed.connect(_on_destroyed)
 	g.bus.contract.connect(_on_contract)
 	g.bus.scanned.connect(_on_scanned)
+	g.bus.den_found.connect(func(d): discover("den_" + str(d.id)))
 
 ## The rebindable hotkey (called once controls exist).
 func register_controls():

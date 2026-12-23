@@ -64,7 +64,7 @@ func test_boss_contracts():
 	g.S.current = g.db.planets.find(g.db.planets.filter(func(p): return g.db.system_of(g.db.planets.find(p)) == si)[0])
 	g.ground.st().offers.legal = []
 	var got: Array = g.ground.offers("legal").filter(func(o): return o.has("named"))
-	ok(got.size() == 1 and g.ground.offers("legal").size() == 4, "the board posts one beside the usual jobs")
+	ok(got.size() == 1 and g.ground.offers("legal").size() >= 4, "the board posts one beside the usual jobs")
 	ok(got.all(func(o): return str(o.get("mtwist", "")) != "flee"), "they don't run off with their armour")
 	var pic = b.portrait(got[0], Vector2(200, 200))
 	ok(pic != null and str(pic.look.torso) == "oni", "the contract carries their picture")

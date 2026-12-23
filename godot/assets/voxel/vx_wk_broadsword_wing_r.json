@@ -1,0 +1,12 @@
+{
+ "name": "vx_wk_broadsword_wing_r",
+ "voxel": 1.5,
+ "w": 60,
+ "h": 120,
+ "pad": 1,
+ "depth": 8,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.57
+}

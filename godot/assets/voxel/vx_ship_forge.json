@@ -130,5 +130,199 @@
   ]
  },
  "parts": {},
- "fine": 0.5
+ "fine": 0.5,
+ "works": [
+  {
+   "at": [
+    61,
+    0,
+    14
+   ],
+   "move": "spin",
+   "axis": "x",
+   "rate": 11.0,
+   "drive": [
+    "mine"
+   ],
+   "side": true,
+   "model": "vx_wk_ship_forge_0",
+   "pivot": [
+    -8.75,
+    0.0,
+    6.5
+   ]
+  },
+  {
+   "at": [
+    -37,
+    26,
+    14
+   ],
+   "move": "turn",
+   "axis": "x",
+   "sweep": 0.6,
+   "drive": [
+    "heat"
+   ],
+   "side": true,
+   "model": "vx_wk_ship_forge_1",
+   "pivot": [
+    0.5,
+    -10.0,
+    11.0
+   ]
+  },
+  {
+   "at": [
+    -37,
+    -26,
+    14
+   ],
+   "move": "turn",
+   "axis": "x",
+   "sweep": 0.6,
+   "drive": [
+    "heat"
+   ],
+   "side": true,
+   "s": -1,
+   "model": "vx_wk_ship_forge_2",
+   "pivot": [
+    0.5,
+    9.25,
+    11.0
+   ]
+  },
+  {
+   "at": [
+    2,
+    26,
+    14
+   ],
+   "move": "turn",
+   "axis": "x",
+   "sweep": 0.6,
+   "drive": [
+    "heat"
+   ],
+   "side": true,
+   "model": "vx_wk_ship_forge_3",
+   "pivot": [
+    -1.0,
+    -10.0,
+    10.25
+   ]
+  },
+  {
+   "at": [
+    2,
+    -26,
+    14
+   ],
+   "move": "turn",
+   "axis": "x",
+   "sweep": 0.6,
+   "drive": [
+    "heat"
+   ],
+   "side": true,
+   "s": -1,
+   "model": "vx_wk_ship_forge_4",
+   "pivot": [
+    -1.0,
+    9.25,
+    10.25
+   ]
+  },
+  {
+   "at": [
+    -13,
+    0,
+    40.75
+   ],
+   "move": "spin",
+   "rate": 7.0,
+   "slow": 0.5,
+   "drive": [
+    "mine"
+   ],
+   "model": "vx_wk_ship_forge_5",
+   "pivot": [
+    -0.25,
+    0.0,
+    5.5
+   ]
+  },
+  {
+   "at": [
+    47,
+    18,
+    13.5
+   ],
+   "scale": 1.55,
+   "model": "vx_wk_mount",
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "at": [
+    47,
+    -18,
+    13.5
+   ],
+   "scale": 1.55,
+   "model": "vx_wk_mount",
+   "s": -1,
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "at": [
+    47,
+    18,
+    13.5
+   ],
+   "scale": 1.55,
+   "model": "@mine",
+   "move": "aim",
+   "arc": 0.9,
+   "drive": [
+    "mine"
+   ],
+   "name": "head",
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "at": [
+    47,
+    -18,
+    13.5
+   ],
+   "scale": 1.55,
+   "model": "@mine",
+   "move": "aim",
+   "arc": 0.9,
+   "drive": [
+    "mine"
+   ],
+   "name": "head-",
+   "s": -1,
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  }
+ ],
+ "bare": true
 }

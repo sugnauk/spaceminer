@@ -265,7 +265,9 @@ func _abilities(v, w: Dictionary):
 		var k: String = ab.charging.k
 		var col := _tone(ab.def(k).col)
 		var f := 1.0 - float(ab.charging.t) / maxf(0.01, float(ab.charging.max))
-		if k in ["lance_shot", "thermal_lance", "plasma_torpedo", "gravity_well"]:
+		if k == "siege_shot":
+			_siege_wind(v, me, nose, mr, f, col)
+		elif k in ["lance_shot", "thermal_lance", "plasma_torpedo", "gravity_well"]:
 			var c := me + nose * mr * 0.95
 			_wind(v, me, mr * 0.9, c, f, col, 4.0 + 11.0 * f)
 			if k == "lance_shot":
@@ -334,8 +336,53 @@ func _abilities(v, w: Dictionary):
 			Energy.bolt(v, s.p + Vector2.from_angle(a) * r, s.p + Vector2.from_angle(a + 2.0) * r, v.energy(Color("#a878ff"), 0.15), sd, 0.5, 8.0 + up, r * 0.5, s.p.y + 3.0)
 
 ## A beam that has fired: the lance, or a thin line of rounds.
+## The coil gun winding up: lightning jumps from hoop to hoop, faster and
+## nearer the muzzle, and the line it will fire down lights up.
+func _siege_wind(v, me: Vector2, nose: Vector2, mr: float, f: float, col: Color):
+	var ab = g.abilities
+	var tip := me + nose * mr * 0.95
+	Energy.orb(v, tip, 5.0 + 17.0 * f, v.energy(col, 0.35 * f), clock, 3.0, tip.y + 8.0)
+	v.add_light(tip, 20.0, 90.0 + 160.0 * f, col, 2.2 * f)
+	_sight(v, tip, tip + nose * ab.SIEGE_LEN, v.energy(col, 0.0, 0.75 - 0.6 * f), 80.0, 0.6 + 0.6 * f, 400.0 + 1500.0 * f)
+	var side := nose.orthogonal() * mr * 0.2
+	for i in range(1 + int(f * 5.0)):
+		var a := me + nose * mr * (-0.15 + 0.18 * i)
+		var s := 1.0 if (int(clock * 22.0) + i) % 2 == 0 else -1.0
+		Energy.bolt(v, a + side * s, a + nose * mr * 0.18 - side * s, v.energy(col, 0.25), i * 31 + int(clock * 22.0), 0.45 + 0.4 * f, 26.0, 9.0, a.y + 30.0)
+		v.add_light(a, 26.0, 60.0 + 60.0 * f, col, 1.3 * f)
+
+## Its shell: a white-hot slug, the fire it leaves down its path, rings of
+## pressure where it broke through, and the gun's own blast.
+func _siege_shot(v, e: Dictionary, k: float):
+	var a: Vector2 = e.a
+	var b: Vector2 = e.b
+	var col := _tone(e.col)
+	var dir := (b - a).normalized()
+	var ln := a.distance_to(b)
+	var u := 1.0 - k
+	var at := minf(1.0, u * 3.0)
+	var p := a + dir * ln * at
+	var wd := float(e.w)
+	Energy.beam(v, a, p, v.energy(col, 0.25 * k, _melt(minf(1.0, k * 1.5))), clock, wd * (0.35 + 1.5 * k * k), 10.0, "jet", a.y + 3.0)
+	if at < 1.0:
+		Energy.mid(v, "vx_fx_round", p, 14.0, dir.angle(), 3.4, v.energy(Color("#fff0dc"), 0.3), p.y + 12.0)
+		v.add_light(p, 16.0, 260.0, col, 2.6)
+	if u < 0.55:
+		Blasts.burn(v, "crown", a, u / 0.55, 110.0, dir.angle(), 8.0, a.y + 6.0, v.energy(col, 0.1))
+		Energy.flash(v, a, dir.angle(), minf(1.0, u * 3.0), wd / 4.0, v.energy(col, 0.3), 10.0, a.y + 8.0)
+	for i in range(5):
+		var x := 0.1 + i * 0.2
+		var w := (u - x / 3.0) / 0.6
+		if w > 0.0 and w < 1.0:
+			g.blasts.wave(a + dir * ln * x, 130.0 - i * 10.0, w, col, float(i))
+	for i in range(7):
+		v.add_light(a.lerp(p, (i + 0.5) / 7.0), 16.0, 150.0, col, 1.8 * k)
+
 func _beam(v, e: Dictionary):
 	var k := float(e.t) / float(e.max)
+	if str(e.get("kind", "")) == "siege":
+		_siege_shot(v, e, k)
+		return
 	var col := _tone(e.col)
 	var wd := float(e.w)
 	var a: Vector2 = e.a

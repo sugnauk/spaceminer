@@ -1,0 +1,11 @@
+{
+ "name": "vx_den_lab",
+ "voxel": 1.5,
+ "w": 106,
+ "h": 74,
+ "pad": 1,
+ "depth": 34,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

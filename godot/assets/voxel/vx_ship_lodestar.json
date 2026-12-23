@@ -129,5 +129,28 @@
   ]
  },
  "parts": {},
- "fine": 0.57
+ "fine": 0.57,
+ "works": [
+  {
+   "at": [
+    52,
+    0,
+    0
+   ],
+   "move": "spin",
+   "rate": 2.6,
+   "slow": 0.12,
+   "drive": [
+    "tractor"
+   ],
+   "under": true,
+   "model": "vx_wk_ship_lodestar_0",
+   "pivot": [
+    -0.155,
+    0.0,
+    -5.13
+   ]
+  }
+ ],
+ "bare": true
 }

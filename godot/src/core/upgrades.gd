@@ -22,6 +22,7 @@ const PER := {"laser": 0.30, "guns": 0.10, "engine": 0.06, "cargo": 0.15, "tract
 const REACH := 24.0
 const RANGE := 24.0
 const SALE_PER := 0.04
+const MINING := ["laser", "range"]      # marks only a mining ship takes (db.gd mines)
 
 ## The tracks as they were before marks (base, grow), and the materials each
 ## level took: what an older save spent, for the refund.
@@ -45,6 +46,7 @@ func store_default() -> Dictionary:
 ## material they took and start the ships at mark 0. Runs once, because it
 ## takes those keys out.
 func store_migrate(s: Dictionary, _from_version: int):
+	_refund_mining(s)
 	var ups: Dictionary = s.get("upgrades", {})
 	if not ups.has("laser"):
 		return
@@ -60,9 +62,33 @@ func store_migrate(s: Dictionary, _from_version: int):
 	s.credits = float(s.credits) + back
 	s[store_key].refund = float(s[store_key].refund) + back
 
+## Only mining ships have mining lasers now: mining marks on any other ship are
+## paid back in full, credits and materials. None can be fitted there again.
+func _refund_mining(s: Dictionary):
+	var marks: Dictionary = s[store_key].marks
+	var back := 0.0
+	for hid in marks:
+		if g.db.mines(int(hid)):
+			continue
+		var cls := str(g.db.hull(int(hid)).get("cls", "S"))
+		for k in MINING:
+			for lvl in range(int(marks[hid].get(k, 0))):
+				s[store_key].mine_back = true
+				back += float(g.db.data.UP_PRICE[cls][lvl])
+				var one: Dictionary = g.db.data.UP_MATS[lvl]
+				for r in one:
+					s.stock[int(r)] = int(s.stock[int(r)]) + int(one[r]) * int(g.db.data.UP_MAT_SCALE[cls])
+			marks[hid].erase(k)
+	s.credits = float(s.credits) + back
+	s[store_key].mine_refund = float(s[store_key].get("mine_refund", 0.0)) + back
+
 ## Tell the player once what their old upgrades gave back.
 func tell_refund():
 	var st: Dictionary = g.stores.section(self)
+	if st.get("mine_back", false):
+		g.notify("Only mining ships have mining lasers now. The mining upgrades and mods on your other ships were refunded: %s CR and their materials." % g.fmt(float(st.mine_refund)), Color("#f6e3a6"))
+		st.mine_refund = 0.0
+		st.mine_back = false
 	if float(st.refund) <= 0.0:
 		return
 	g.notify("Ship upgrades are now fitted to each ship, five marks apiece. Your old ones were refunded: %s CR and their materials." % g.fmt(float(st.refund)), Color("#f6e3a6"))
@@ -163,6 +189,8 @@ func lock(key: String, hid := -1) -> String:
 		return "Fully upgraded"
 	if not is_ship(key):
 		return ""
+	if key in MINING and not g.db.mines(_hull(hid)):
+		return "The %s has no mining laser" % g.db.hull(_hull(hid)).name
 	if g.purchases.rentals.is_rented(_hull(hid)):
 		return "Rented ships can't be upgraded"
 	if lvl < STANDING_MARK:

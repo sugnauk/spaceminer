@@ -1,0 +1,12 @@
+{
+ "name": "vx_wk_culverin_drum",
+ "voxel": 1.5,
+ "w": 62,
+ "h": 38,
+ "pad": 1,
+ "depth": 38,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.7
+}
