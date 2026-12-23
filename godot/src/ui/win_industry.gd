@@ -132,7 +132,7 @@ func build_goals():
 	var gr := Page.grid(ui, 340.0, 2)
 	ui.body.add_child(gr)
 	gr.add_child(Page.card(ui, Page.cell_w(gr), {"icon": "fleet", "col": ui.C_BAD if state.begins_with("Wave") else ui.C_CYAN, "title": "Vharr incursion", "tag": state, "sub": txt}))
-	gr.add_child(Page.card(ui, Page.cell_w(gr), {"icon": "gem", "col": ui.C_CYAN, "title": "Concord relic sites", "tag": "%d recovered" % int(g.S.stats.get("relics", 0)),
+	gr.add_child(Page.card(ui, Page.cell_w(gr), {"icon": "gem", "col": ui.C_CYAN, "title": "Relic sites", "tag": "%d recovered" % int(g.S.stats.get("relics", 0)),
 		"sub": "Look for a glowing site on the fourth planet you chart and beyond, then hold your ship next to it to excavate."}))
 
 ## Colonies window: found a colony from a template, raise hubs, set taxes.
