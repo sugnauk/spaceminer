@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ship_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_outside, test_base_armoury, test_base_workshop, test_base_reach, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light, test_fish_tank]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_hull_wounds, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ship_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_outside, test_base_armoury, test_base_workshop, test_base_reach, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light, test_fish_tank]
 
 func run_all():
 	for s in suites():
@@ -8740,6 +8740,92 @@ func test_field_cruise():
 	for _i in range(120):
 		sh.fly(Vector2.ZERO, 1.0 / 60.0)
 	ok(not sh.cruising() and not sh.cruise_field, "field cruise: drops out when released")
+
+## Holes where the shots land (damage.gd wounds, art/hull_marks.gd).
+func test_hull_wounds():
+	var dm = g.damage
+	var HM = dm.HullMarks
+	g.S.player = Vector2(2000, 0)
+	g.S.facing = 0.0
+	dm.repaired()
+	ok(dm.wounds().is_empty() and dm.plate_cost() == 0.0, "wounds: a whole hull has none")
+	# side matters: shots from astern land astern
+	var mx: float = g.combat.flag_max()
+	dm.on_hull_hit(mx * 0.01, g.S.player + Vector2(-300, 0))
+	ok(dm.wounds().is_empty(), "wounds: a graze doesn't tear the hull")
+	dm.on_hull_hit(mx * 0.12, g.S.player + Vector2(-300, 0))
+	ok(dm.wounds().size() == 1 and float(dm.wounds()[0].x) < 0.0, "wounds: a hit from astern opens a hole astern")
+	g.S.facing = PI
+	dm.on_hull_hit(mx * 0.12, g.S.player + Vector2(-300, 0))
+	ok(dm.wounds().size() == 2 and float(dm.wounds()[1].x) > 0.0, "wounds: ...and in the nose once you turn it to them")
+	g.S.facing = 0.0
+	var share := func(): return dm.wounds().reduce(func(a, w): return a + float(w.c), 0.0)
+	ok(absf(share.call() + dm.pend - dm.scar()) < 0.002, "wounds: they hold the structural damage between them")
+	for i in range(40):
+		dm.on_hull_hit(mx * 0.04, g.S.player + Vector2.from_angle(i * 2.4) * 300.0)
+	ok(dm.wounds().size() <= dm.MAX_WOUNDS and dm.wounds().size() >= 4, "wounds: many hits, never more than %d holes (%d)" % [dm.MAX_WOUNDS, dm.wounds().size()])
+	ok(dm.wounds().all(func(w): return absf(float(w.x)) <= 1.0 and absf(float(w.y)) <= 1.0 and float(w.k) <= 1.0), "wounds: all of them on the hull")
+	# mended in space: plates, which a yard swaps for a fee
+	dm.st().scar = 0.1
+	dm.sync()
+	var plates: int = dm.wounds().size() - dm.open_wounds().size()
+	ok(plates > 0 and absf(share.call() - (0.1 - dm.pend)) < 0.002, "wounds: repairs in space leave plates over them (%d)" % plates)
+	ok(dm.plate_cost() > 0.0 and g.pilot.repair_cost() >= dm.plate_cost(), "wounds: a yard asks a little to replace the plates")
+	var box := {"damage": JSON.parse_string(JSON.stringify(g.S.damage))}
+	dm.store_migrate(box, 1)
+	ok(box.damage.wounds.size() == dm.wounds().size() and box.damage.wounds[0].s is int, "wounds: they survive a save")
+	box.damage.wounds = [{"x": 1}, 4]
+	dm.store_migrate(box, 1)
+	ok(box.damage.wounds.is_empty(), "wounds: a broken entry is dropped")
+	dm.repaired()
+	ok(dm.wounds().is_empty() and dm.scar() == 0.0, "wounds: the yard makes the hull like new")
+	dm.st().scar = 0.2
+	dm.sync()
+	ok(absf(share.call() - 0.2) < 0.002, "wounds: an old save's hull damage turns into holes")
+	dm.repaired()
+	# the cutting itself, on a plain block of hull
+	var w := 60
+	var h := 40
+	var d := 24
+	var px := PackedByteArray()
+	px.resize(w * (1 + d) * h * 4)
+	var q := {"w": w, "h": h, "d": d, "fine": 0.5}
+	for y in range(5, 35):
+		for x in range(5, 55):
+			for z in range(20):
+				var i: int = (y * w * (1 + d) + (1 + z) * w + x) * 4
+				px[i] = 8
+				px[i + 3] = 255
+			var c: int = (y * w * (1 + d) + x) * 4
+			px[c] = 20
+			px[c + 1] = 8
+			px[c + 2] = 255
+			px[c + 3] = 255
+	q.px = px
+	var e: Vector2 = HM.entry(q, Vector2(-1, 0), 0.0, 0.2)
+	ok(e.x < -0.4 and absf(e.y) < 0.2, "wounds: a shot is followed to where it meets the hull (%s)" % e)
+	var wound := {"x": 0.0, "y": 0.0, "k": 1.0, "s": 5, "t": 0.0, "c": 0.075, "p": false}
+	var cut := func() -> Dictionary: return {"w": w, "h": h, "d": d, "px": HM.carve(q, [wound])}
+	var glow := func(o: Dictionary) -> int:
+		var n := 0
+		for i in range(0, o.px.size(), 4):
+			n += 1 if o.px[i + 3] > 127 and o.px[i] == 30 else 0
+		return n
+	var hot: Dictionary = cut.call()
+	ok(HM.top(hot, 30, 20) < 17 and HM.top(q, 30, 20) == 20, "wounds: the hole is cut into a copy (depth %d)" % HM.top(hot, 30, 20))
+	ok(HM.top(hot, 6, 6) == 20, "wounds: the rest of the hull is untouched")
+	var bad := 0
+	for y in range(h):
+		for x in range(w):
+			var t: int = HM.top(hot, x, y)
+			if t > 0 and hot.px[(y * w * (1 + d) + t * w + x) * 4 + 3] < 128:
+				bad += 1
+	ok(bad == 0, "wounds: the hull's map agrees with its voxels (%d off)" % bad)
+	wound.t = 100.0
+	ok(glow.call(hot) > 0 and glow.call(cut.call()) == 0, "wounds: torn edges glow, then cool")
+	wound.p = true
+	ok(HM.top(cut.call(), 30, 20) >= 20, "wounds: a plate closes the hole")
+	ok(HM.sig_of([wound]) != HM.sig_of([]), "wounds: a change means a new cut")
 
 func test_collisions_v28():
 	var dm = g.damage

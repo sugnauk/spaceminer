@@ -198,7 +198,7 @@ func take_hit(amt: float, from: Vector2, fac: String, crash := false, pierce := 
 	g.S.flag_calm = 0.0
 	g.S.flag_hp = g.combat.flag_hp() - amt
 	if g.get("damage") != null:
-		g.damage.on_hull_hit(amt)
+		g.damage.on_hull_hit(amt, from)
 	# a fraction of hull damage lands on a subsystem
 	if rng.randf() < clampf(amt / 25.0, 0.05, 0.6):
 		var k: String = SUBSYSTEMS[rng.randi() % SUBSYSTEMS.size()]
@@ -581,7 +581,7 @@ func repair_cost() -> float:
 	for k in SUBSYSTEMS:
 		c += (1.0 - sub(k)) * 400.0 * g.pay.cost_mult()
 	if g.get("damage") != null:
-		c += g.damage.hull_cost()
+		c += g.damage.hull_cost() + g.damage.plate_cost()
 	return roundf(c)
 
 func repair_all() -> bool:
