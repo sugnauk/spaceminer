@@ -2,7 +2,7 @@
  "name": "vx_gb_hill_shell_f",
  "voxel": 1.5,
  "w": 126,
- "h": 136,
+ "h": 158,
  "pad": 1,
  "depth": 125,
  "volume_atlas": true,

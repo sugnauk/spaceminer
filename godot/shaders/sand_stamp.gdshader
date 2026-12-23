@@ -9,6 +9,7 @@ float noise(vec2 p) {
 	f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }
+uniform float torn_up = 0.35;           // how far a wave breaks the ground open: more on turf
 varying vec4 par;
 void vertex() { par = COLOR; }
 void fragment() {
@@ -36,7 +37,7 @@ void fragment() {
 		float w = 0.84 + 0.12 * (noise(o * 4.3 + seed * 2.0) - 0.5);
 		up = exp(-pow((r - w) / 0.06, 2.0)) * (0.3 + 0.9 * n) * step(r, 1.0) * torn;
 		down = exp(-pow((r - w + 0.16) / 0.08, 2.0)) * 0.7 * torn;
-		loose = up * 0.35;
+		loose = up * torn_up;
 	} else if (kind == 3) {                // a trough with a bank along each side
 		float e = smoothstep(1.0, 0.55, abs(u.x) + 0.25 * (n - 0.5));
 		float v = abs(u.y) + (n - 0.5) * 0.16 + 0.3 * u.x * u.x * u.x * u.x;      // its ends draw in

@@ -517,15 +517,15 @@ func exchange_centre(wi: int) -> Vector2:
 ## capital shopping district: every shop fully stocked.
 const CULTURES := {
 	"concord": {"name": "Concord Core", "law": "strict", "markup": 1.15, "livery": "sky", "hall": "#d8e4f0",
-		"food": "orbit_tea", "illegal": 0.6, "foes": ["guard"], "desc": "Clean white spires, strict law, pricey but safe."},
+		"illegal": 0.6, "foes": ["guard"], "desc": "Clean white spires, strict law, pricey but safe."},
 	"rust": {"name": "Rustbanner Holds", "law": "lax", "markup": 0.85, "livery": "ochre", "hall": "#8a5a32",
-		"food": "scrap_stew", "illegal": 1.6, "foes": ["rust", "bandit"], "desc": "Welded-together rust towers. Cheap, loud and lawless."},
+		"illegal": 1.6, "foes": ["rust", "bandit"], "desc": "Welded-together rust towers. Cheap, loud and lawless."},
 	"vharr": {"name": "Vharr Reach", "law": "none", "markup": 1.0, "livery": "violet", "hall": "#5a3a7a",
-		"food": "hive_jelly", "illegal": 1.3, "foes": ["husk"], "desc": "Stations grown over with alien resin. Husks haunt the derelicts."},
+		"illegal": 1.3, "foes": ["husk"], "desc": "Stations grown over with alien resin. Husks haunt the derelicts."},
 	"traders": {"name": "Free Port", "law": "normal", "markup": 0.95, "livery": "gold", "hall": "#c9a24a",
-		"food": "port_dumplings", "illegal": 1.0, "foes": ["bandit", "guard"], "desc": "Gilded neutral exchanges where everything is for sale."},
+		"illegal": 1.0, "foes": ["bandit", "guard"], "desc": "Gilded neutral exchanges where everything is for sale."},
 	"frontier": {"name": "Frontier", "law": "normal", "markup": 1.0, "livery": "orange", "hall": "#c9a24a",
-		"food": "", "illegal": 1.0, "foes": ["bandit", "rust"], "desc": "Working stations at the edge of charted space."},
+		"illegal": 1.0, "foes": ["bandit", "rust"], "desc": "Working stations at the edge of charted space."},
 }
 
 func culture_key(si: int) -> String:
@@ -599,8 +599,6 @@ func culture(si: int) -> Dictionary:
 	c["key"] = k
 	c["capital"] = is_capital(si)
 	var extras: Array = []
-	if str(c.food) != "":
-		extras.append({"zone": "noodles", "item": {"kind": "food", "key": str(c.food)}})
 	match k:
 		"concord":
 			extras.append({"zone": "armour", "item": {"kind": "torso", "key": "heavy"}})
