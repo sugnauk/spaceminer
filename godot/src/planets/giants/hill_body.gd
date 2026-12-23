@@ -89,6 +89,7 @@ static func knee(a: Vector3, b: Vector3, out: Vector3) -> Vector3:
 ##   split    how far the two halves of the shell have parted, 0..1
 ##   lost     {piece: true}: "brow", "horns", "knees", "shell"
 ##   stones, trees  [bool]: still on it; sway
+##   built    [[model, x, side, angle, size, turn]]: houses on it, in place of the scrub
 ##   tail     [Vector3]: the tail's curve from its root, or left out
 ##   flash, ground (Callable), order (where it sorts among what stands on the ground)
 ##   legs, neck  false: left out (asleep, under the turf)
@@ -162,7 +163,9 @@ static func _grown(put: Callable, o: Dictionary, v):
 	var sway: float = o.get("sway", 0.0)
 	for f in (FINS if bool(o.get("fins", true)) else []):
 		all.append([N + "fin_%d" % int(f[2]), on_shell(o, f[0], f[1], 0.07, -5.0), way, Vector3.ZERO, 1.0])
-	for q in SCRUB:
+	for q in o.get("built", []):                            # what people have put up there
+		all.append([str(q[0]), on_shell(o, q[1], q[2], q[3], -1.5), way * Basis(Vector3(0, 0, 1), q[5]), Vector3.ZERO, q[4]])
+	for q in ([] if o.has("built") else SCRUB):
 		all.append([N + str(q[0]), on_shell(o, q[1], q[2], q[3], -1.5), _lean(way, q[2], 0.1, q[5]), Vector3.ZERO, q[4]])
 	var st: Array = o.get("stones", [])
 	for i in range(mini(st.size(), STONES.size())):
