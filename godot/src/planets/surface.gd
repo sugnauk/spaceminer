@@ -2361,6 +2361,7 @@ func draw_room(v):
 		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, ord, pose, {}, feel.your_kick())
 	if not driving() and pfly == null:
 		pair.draw(v)
+		might.draw(v)
 	feel.draw(v)
 	acts.draw(v)
 	acts.draw_shots(v, GUN_H)

@@ -74,8 +74,6 @@ func _process(_dt: float) -> bool:
 		g.ui.menu = false
 		g.S = g.new_state(true)
 		g.rebuild_all()
-		g.settings[g.devmode.KEY] = true
-		g.settings[g.devmode.GOD] = true
 		for sl in ["helmet", "torso", "legs"]:
 			g.personal.st().look[sl] = key
 		g.personal.st().guns = [{"key": "rifle", "r": 0}, {"key": "pistol", "r": 0}]
@@ -100,6 +98,7 @@ func _process(_dt: float) -> bool:
 		at = frame + 5
 	var moment: String = MOMENTS[step]
 	room.aim = dir
+	room.player.hp = 1.0e6                # (not god mode: that would stay on in this machine's settings)
 	root.warp_mouse(room.world.position + (room.player.p + dir * 200.0) * room.world.scale)
 	if frame == at:
 		_begin()

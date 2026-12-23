@@ -289,24 +289,9 @@ func struck(a: float, hit: bool):
 	if hit:
 		splash(s.player.p + Vector2.from_angle(a) * 24.0, a, 14.0)
 
-## Someone goes down, knocked away from where it came from.
-## A hard hit throws them further.
-func fell(e: Dictionary, from: Vector2, dmg := 0.0):
-	g = s.g
-	if e.has("duel"):
-		return                       # they have a fall of their own (onfoot/duel.gd)
-	var role := str(e.get("role", ""))
-	var d: Vector2 = from - e.p
-	var a: float = d.angle() if d.length() > 1.0 else float(e.face)
-	if role == "turret":
-		return
-	if role == "drone":
-		if s.booms.size() < 12:
-			s.booms.append({"p": e.p, "r": 26.0, "t": 0.0, "a": rng.randf() * TAU})
-		for k in range(4):
-			bit("", e.p, 22.0, Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(20.0, 70.0), rng.randf_range(20.0, 70.0), 2.2, 0.45, "vx_fx_plate_%d" % k)
-		smoke(e.p, 14.0, 1.0)
-		return
+## Which models show this enemy on the floor (_fall0, _fall1, _down), and in what
+## colours: [name, tint].
+func fallen_model(e: Dictionary) -> Array:
 	var crew := FoeLook.crew_of(str(e.get("model", s.foe.model)))
 	var look := FoeLook.look_of(e, crew)
 	var n := "vx_act_foe_" + crew + ("" if look == "" else "_" + look)
@@ -326,6 +311,29 @@ func fell(e: Dictionary, from: Vector2, dmg := 0.0):
 	if e.has("street"):
 		n = "vx_folk_" + str(e.street.job)     # a gang in its own clothes (planets/street_jobs.gd)
 		tn = Folk.Wardrobe.cloth(int(e.street.cloth))
+	return [n, tn]
+
+## Someone goes down, knocked away from where it came from.
+## A hard hit throws them further.
+func fell(e: Dictionary, from: Vector2, dmg := 0.0):
+	g = s.g
+	if e.has("duel"):
+		return                       # they have a fall of their own (onfoot/duel.gd)
+	var role := str(e.get("role", ""))
+	var d: Vector2 = from - e.p
+	var a: float = d.angle() if d.length() > 1.0 else float(e.face)
+	if role == "turret":
+		return
+	if role == "drone":
+		if s.booms.size() < 12:
+			s.booms.append({"p": e.p, "r": 26.0, "t": 0.0, "a": rng.randf() * TAU})
+		for k in range(4):
+			bit("", e.p, 22.0, Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(20.0, 70.0), rng.randf_range(20.0, 70.0), 2.2, 0.45, "vx_fx_plate_%d" % k)
+		smoke(e.p, 14.0, 1.0)
+		return
+	var m := fallen_model(e)
+	var n := str(m[0])
+	var tn: Color = m[1]
 	if not s.vox.has_sprite(n + "_down"):
 		return
 	if fallen.size() >= MAX_FALLEN:
