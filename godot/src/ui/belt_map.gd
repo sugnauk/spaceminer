@@ -62,6 +62,10 @@ func _init(owner_ui):
 		add_child(stage)
 		move_child(stage, 0)
 	_pin_all()
+	# what hangs outside the ring (a criminal base, you) is on the map too
+	for p in pins.map(func(q): return q.p) + [g.S.player]:
+		if not rect.has_point(p) and (p as Vector2).distance_to(ring.c) < float(ring.out) * 3.0:
+			rect = rect.expand(p).grow(600.0)
 
 # ------------------------------------------------------------------- fields
 
@@ -147,6 +151,8 @@ func _pin_all():
 
 func _pick(pin: Dictionary, p: Vector2):
 	g.set_waypoint(pin.p if not pin.is_empty() else p)
+	if not pin.is_empty() and str(pin.icon) != "map":
+		g.waypoint = pin.p          # just there: only a landing site or open ground snaps to a site
 
 # ------------------------------------------------------------------- drawing
 
