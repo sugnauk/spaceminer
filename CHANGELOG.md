@@ -2,6 +2,38 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.289.0 (2026-12-23)
+
+- Fixed: named bosses were invisible on foot, with only their name, health bar and shots to go by.
+- The Area map is now a picture of the real place from above: stations, cities, your base, hangars, ships, motherships, planet sites and derelicts. Zoom in to see the details.
+- Every shop and service has its own icon on the map, with buttons to show only food, guns, ship parts and so on.
+- Routes go round walls, and ride the tube where that is the way.
+- The Local map shows the planet, its ring and the actual asteroids, with fields named by their ore.
+- Pick an ore on the Local map to light up every rock that holds it.
+- The flight radar and the on-foot minimap have the same look.
+- Corvane has six new ships on sale: the Halyard (small), the Castellan, Consul and Chamberlain (medium), and the Seneschal and Palatine (large).
+- Each is built round one thing that moves: a drone catapult, a turning ring of guns, a tail of gold vanes, two repair arms, a six-chamber drone revolver and a halo of guns.
+- A ring of guns never fires every way at once: only the gun facing the target shoots.
+- Animals have moved into derelict stations and outlaw caves. From Standard jobs up you may find a den off the main path, with a nest, old bones and whatever sleeps there: stalker packs, burrowers and ravagers in the rock, stalkers, rimeclaws and ravagers aboard dead stations.
+- They hunt whoever is nearest. Lead them into a guard post, or let the guards wear them down, then skin what is left.
+- Beetles and snails now live in caves and derelicts, Easy ones too.
+- Hunting animals turn up on Standard planet jobs, and a little more often on Veteran and Elite ones.
+- Three story missions have new company: Jackdaw Landing, Quittance and Lastlight Control.
+- Fixed: a badly hurt burrower could stay out of reach underground for ever. Hunting animals now run once, then fight to the end.
+- Fixed: in about one outlaw cave in fourteen, furniture closed the only way through and the job could not be finished.
+- Outposts have two flagship stores you walk into, in place of the small gun, workshop and ship parts stands.
+- The gun hall shows its house's whole range in glass cases round a giant turning revolver, with firing lanes in one wing and the local gunsmith's forge in the other.
+- The ship yard belongs to the local ship maker: two small ships at full size, each with its own sales terminal, models of medium ones, a full parts counter, and a hull being welded under a moving crane.
+- You can now buy small and medium ships at outposts, delivered to your pad.
+- Concord Prime, Central Free Port and Clan Hold have a grand ship hall: every ship on sale at its real size, in six areas by type.
+- Ships stand in loose groups on rounded pads, along a winding path with trees, seats and showpieces.
+- Mechanics weld and work round the ships with their gear, light rigs hang over the path, and a reactor, a great fan and turning holograms stand in pits sunk in the floor.
+- Coloured lines on the floor lead from the sales desk to each kind of ship.
+- Walk up any ramp to go inside a ship before you buy or rent it. The four capital ships are docked outside, each on its own gangway.
+- The sales desk there lists ships by type and can light a trail over the floor to the one you pick.
+- Planet ground looks smoother: roads, cliffs, streams, snow and mineral fields now curve and fade into each other instead of ending in square steps.
+- Slopes and riverbanks wander naturally, water no longer has hard-edged bands of reflection, and trees cast round shadows.
+
 ## v0.288.0 (2026-12-23)
 
 - New landing gear on every ship. The legs that stuck out of the sides are gone: each maker's ships now set down on powered feet that drop out of the belly and light up the deck as they take the weight.
