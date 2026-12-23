@@ -1,0 +1,12 @@
+{
+ "name": "vx_rn_pump_x",
+ "voxel": 1.5,
+ "w": 134,
+ "h": 82,
+ "pad": 1,
+ "depth": 81,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5
+}

@@ -12,6 +12,7 @@ const Hunting := preload("res://src/planets/hunting.gd")
 const Biomes := preload("res://src/planets/biomes.gd")
 const Giants := preload("res://src/planets/giants/giants.gd")
 const Derelict := preload("res://src/stations/derelict.gd")
+const Loot := preload("res://src/onfoot/crate_loot.gd")
 const Personal := preload("res://src/onfoot/personal.gd")
 const N := 400                   # jobs looked at: far more than any list is long
 
@@ -25,7 +26,7 @@ func _init(tests):
 	h = preload("res://src/tests/tests_missions.gd").new(tests)
 
 func suites() -> Array:
-	return [test_ships, test_foes, test_animals, test_goods, test_gear, test_kit, test_convoy, test_stolen, test_calls]
+	return [test_ships, test_foes, test_animals, test_goods, test_gear, test_crates, test_landing_again, test_kit, test_convoy, test_stolen, test_calls]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -133,7 +134,7 @@ func test_gear():
 		for k in ca.house_guns(si):
 			guns[k] = true
 	for k in ca.Bosses.sold_sets():
-		sets[k] = true                # crates (derelict.gd roll_piece)
+		sets[k] = true                # crates (onfoot/crate_loot.gd)
 	for sk in g.db.data.STORIES:      # the target's own, off a story's finale
 		guns[str(g.db.data.STORIES[sk].get("flagship", {}).get("gun", ""))] = true
 	for l in Derelict.LOOT_GUNS.values():
@@ -157,6 +158,91 @@ func test_gear():
 				for m in g.gmods.on(g.gmods.from_item(g.gmods.found("gun:%s:2" % k, rng))):
 					mods[m] = true
 	all_in(g.gmods.MODS.keys(), mods, "every gun attachment")
+
+## What crates hold (onfoot/crate_loot.gd): every line of the table is a real
+## thing you can take, boss gear is in none, and harder jobs pay better.
+func test_crates():
+	t.fresh()
+	if g.scenes.in_mode():
+		g.scenes.exit({})        # whatever the suite before left open
+	g.S.current = 0
+	g.S.worlds[0].warships = []
+	var room = h._board("clear", 4243, {"foe": "guard", "mtwist": null, "dil": null})
+	var lo = g.loadout
+	var bad := {}
+	var worth: Array = []            # mean sale value of a crate, by tier
+	var tops: Array = []             # share of crates with something Epic or better
+	var relics: Array = []
+	var guns := {}
+	for tier in range(1, 6):
+		room.mission.tier = tier
+		var v := 0.0
+		var top := 0
+		var rel := 0
+		for i in range(1500):
+			var its: Array = Loot.sort(room.merge(Loot.roll(room, {"rare": false})))
+			var best := Loot.best(its)
+			top += 1 if best != "" else 0
+			rel += 1 if best != "" and Loot.band_of(best) == 3 else 0
+			for e in its:
+				var k := str(e.k)
+				v += float(e.n) if k == "cr" else lo.value_of(k) * int(e.n)
+				if int(e.n) < 1 or lo.item_name(k) in ["", k, k.get_slice(":", 1), k.get_slice(":", 2)]:
+					bad[k] = true
+				if k.begins_with("gun:"):
+					guns[k.get_slice(":", 1)] = true
+					if g.casting.Bosses.earned_gun(k.get_slice(":", 1)):
+						bad[k] = true
+				elif k.begins_with("suit:") and g.casting.Bosses.earned(k.get_slice(":", 2)):
+					bad[k] = true
+		worth.append(roundi(v / 1500.0))
+		tops.append(top / 1500.0)
+		relics.append(rel / 1500.0)
+	if "--timings" in OS.get_cmdline_user_args():
+		print("crates by tier: worth %s, epic or better %s, relic %s" % [worth, tops, relics])
+	ok(bad.is_empty(), "every find is real and for the taking %s" % str(bad.keys()))
+	for i in range(1, 5):
+		ok(worth[i] > worth[i - 1] and tops[i] > tops[i - 1], "tier %d crates beat tier %d" % [i + 1, i])
+	ok(tops[0] > 0.04 and relics[0] > 0.0, "even an Easy job can hold something great")
+	ok(relics[4] < 0.15, "and Relic finds stay rare")
+	ok(guns.size() >= 45, "guns from every house (%d)" % guns.size())
+	# each line of each band gives what its band says
+	for b in range(4):
+		for l in Loot.TABLE[b]:
+			for e in Loot._item(room, b, str(l[1]), int(l[3])):
+				var sp := str(e.k).get_slice(":", 0)
+				if str(e.k) != "cr" and sp in ["gun", "suit"]:
+					ok(Loot.band_of(str(e.k)) >= mini(b, 2), "%s belongs in band %d" % [e.k, b])
+	g.scenes.exit({})
+
+## Landing again doesn't fill the crates you emptied.
+func test_landing_again():
+	t.fresh()
+	if g.scenes.in_mode():
+		g.scenes.exit({})        # whatever the suite before left open
+	var s: Dictionary = g.sites.opened("somewhere")
+	s["1"] = []
+	ok(g.sites.opened("somewhere").has("1"), "an opened crate is remembered")
+	g.S.play_time = float(g.S.get("play_time", 0.0)) + g.sites.RESTOCK + 1.0
+	ok(g.sites.opened("somewhere").is_empty(), "and there are new ones in time")
+	# in the place itself
+	var key := ""
+	for x in g.sites.all():
+		if str(x.kind) == "camp":
+			key = str(x.key)
+			break
+	for i in range(2):
+		g.sites.enter(key)
+		var room = g.scenes.mode_node
+		if room.crates.is_empty():
+			ok(false, "a camp has crates")
+		elif i == 0:
+			room.crates[0].open = true
+			room.crates[0].items = [{"k": "gold", "n": 1}]
+			room.save_crate(room.crates[0])
+		else:
+			ok(room.crates[0].open and str(room.crates[0].items[0].k) == "gold", "the crate you opened still holds what you left")
+		g.scenes.exit({})
 
 func test_kit():
 	t.fresh()

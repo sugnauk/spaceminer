@@ -101,8 +101,8 @@ GREAVES = {"dockhand": ("opt_iron", "opt_yellow"), "engineer": ("gunmetal", "haz
            "medic": ("helix_white", "helix_cyan")}
 # who can be hurt (your crew, marines, people you rescue), and who carries a gun
 # (the town clothes in both lists are what a city's gangs wear: street_jobs.gd)
-FALLERS = ("dockhand", "engineer", "medic", "officer", "pilot", "jacket", "hoodie", "coat", "bomber", "racer")
-ARMED = ("officer", "pilot", "dockhand", "jacket", "hoodie", "coat", "bomber", "racer")
+FALLERS = ("dockhand", "engineer", "medic", "officer", "pilot", "jacket", "hoodie", "coat", "bomber", "racer", "inmate")
+ARMED = ("officer", "pilot", "dockhand", "jacket", "hoodie", "coat", "bomber", "racer", "inmate")
 # which arm poses each job is made in, on top of BASE and CHAT
 GROUPS = {
     "dockhand": WORK, "engineer": WORK + SERVE, "medic": WORK + SERVE, "officer": WORK + SERVE, "pilot": WORK, "inmate": WORK,

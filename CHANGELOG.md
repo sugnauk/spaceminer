@@ -2,6 +2,32 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.299.0 (2026-12-23)
+
+- Mission crates now hold far more: guns from every gun house, armour, backpacks, stims and valuables, from Common up to Relic.
+- Seven new valuables to sell, such as gold bars, void diamonds and, very rarely, the Blind Star.
+- Harder jobs have better crates, vault crates are the best, and even an Easy job can hold something great.
+- Crates and bodies show how rare each thing is and what it sells for. Boss gear still only comes from bosses.
+- Crates you emptied at a landing site stay empty for a while when you land there again.
+- New missions aboard a prison ship: cut in through the engine room and fight your way along the spine. Break someone out, stop a riot, take a bounty hiding in the cells, or bring the trapped crew home.
+- Open the cells of a wing and the prisoners rush the guards, but some of them will come for you. Bar gates drop when the alarm goes, and the watch post sees every wing until you cut its power.
+- New missions in a floating refinery: four steel islands over a sea of molten ore. Stop a meltdown against the clock, clear out raiders, get the engineers out, or sabotage it and run.
+- Turn valves to cool a channel and walk across it, or to blow steam through a room full of guards. Red tanks explode, and the pouring crucible tips every so often, so watch where you stand.
+- Both turn up on contract boards close to home, at every level, with a new layout each visit.
+- Ivy Sorrow, Dax Hollow and the Gravekeeper are now bosses you have to learn, each with their own attacks, three phases and arena.
+- Ivy Sorrow fights in a lamplit graveyard. She digs under the floor and comes up beneath you, and her Leech drinks your health unless you roll, hide behind a stone, or shoot her while she drinks.
+- Dax Hollow fights in a cargo hold. Freight stops his rail gun once. In the second phase he cuts the lights.
+- The Gravekeeper swings a coffin on a chain in his chapel. It passes over your head if you stand close, and his bell sends out rings to roll through.
+
+## v0.298.0 (2026-12-23)
+
+- Gun attachments: 12 sights, barrels, silencers and grips that show on the gun, in your hands, on your back and on your armoury wall.
+- Every gun has up to three places: a sight, the end of the barrel and under the barrel. Whatever you fit takes on the gun's own colours.
+- Each one changes how the gun handles. The Hush silencer keeps you quieter, the Farglass scope sees further, the Owl eye shows enemies in the dark and the Bipod steadies you when you stand still.
+- Fit and take off attachments from your inventory, for free, and see what changes before you do.
+- Gun shops have a new attachment bench where you buy and fit them, and the crafting bench makes them too.
+- Better guns you find on jobs can come with attachments already on them.
+
 ## v0.297.0 (2026-12-23)
 
 - New side story, Higher Ground: settlers on Mercato have built a village on a hill, and the hill is a sleeping Hillback. Three missions, from a lost survey peg to the morning it gets up.
