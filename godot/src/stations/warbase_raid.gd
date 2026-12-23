@@ -665,7 +665,7 @@ func draw_fx():
 			fx_node.draw_rect(Rect2(top + Vector2(-10, 2), Vector2(20, 2.5)), Color(0, 0, 0, 0.6))
 			fx_node.draw_rect(Rect2(top + Vector2(-10, 2), Vector2(20.0 * float(e.hp) / float(e.max_hp), 2.5)), Color(1.0, 0.3, 0.2))
 		var n := clampf(float(e.get("notice", 0.0)), 0.0, 1.0)
-		if str(e.state) == "patrol" and not alarm:
+		if str(e.state) == "patrol" and not alarm and not e.get("asleep", false):
 			# what it can see, on the floor in front of it
 			var c: Vector2 = up.call(e.p, 0.0)
 			var pts := PackedVector2Array([c])

@@ -144,6 +144,7 @@ uniform vec4 door_rect = vec4(0.0);             // no wall here: the way in (the
 // map's occlusion holds the way to the north bank); 2 = keep the colour and
 // only mark it (floor channels in models).
 uniform int liquid_bake = 0;
+uniform float bile = 0.0;      // 1: acid here is a Vharr nest's bile
 
 // Only what stands in front of an upright plane is drawn (voxel.gd front_y):
 // a ship halfway through a hangar's shield, over the shield. Room units: the
@@ -841,6 +842,7 @@ void fragment() {
 	float alpha = 1.0;
 	if (mat >= LIQ0 && mat < LIQ0 + LIQ_N) {
 		int kind = mat - LIQ0;
+		if (bile > 0.5 && kind == 3 && liquid_bake == 0) kind = LIQ_BILE;
 		int lz = int(floor(hz - 0.01));
 		if (liquid_bake == 2) {
 			alpha = 235.0 / 255.0;
@@ -878,7 +880,7 @@ void fragment() {
 					}
 				}
 				vec3 over = mix(amb_col * 1.3, sun_col, 0.25) * clamp(lum, 0.3, 1.0);
-				col = liq_color(kind, w, w * 1.7 + wv.xy * 8.0, wv, shore + 1.5, min(lum, 1.6), refl, over, vec4(0.0), TIME);
+				col = liq_color(kind, w, w * 1.7 + wv.xy * 8.0, wv, shore + (kind == LIQ_BILE ? 9.0 : 1.5), min(lum, 1.6), refl, over, vec4(0.0), TIME);
 			}
 		}
 	}
