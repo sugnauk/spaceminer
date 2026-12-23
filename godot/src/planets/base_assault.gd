@@ -24,6 +24,7 @@ extends RefCounted
 const Big := preload("res://src/planets/big_gen.gd")
 const Blasts := preload("res://src/art/blasts.gd")
 const Energy := preload("res://src/art/energy.gd")
+const CROWD := 4                 # and the tier: the most who come for you at once
 const Dropships := preload("res://src/planets/dropships.gd")
 const SiteBunker := preload("res://src/stations/site_bunker.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
@@ -31,7 +32,7 @@ const POSTS := ["shield", "guns", "radio"]
 const NAME := {"shield": "the shield", "guns": "the guns", "radio": "the radio"}
 const DO := {"shield": "Shut the shield down", "guns": "Cut the guns' power", "radio": "Pull the radio's core"}
 const NEED := 2
-const SHUT_T := 5.0
+const SHUT_T := 7.0
 const DIG := [30.0, 3.0]         # s by hand, s for the mech: each heap in the mine
 const DRAG := [20.0, 3.0]
 const SHOVE_T := 3.5
@@ -82,6 +83,8 @@ func start():
 	var tier: int = s.tier_n()
 	_heavies()
 	_garrison(tier)
+	for p in [s.ramp_p + Vector2(110, 30), f.gate + Vector2(-150, -120), f.door + Vector2(150, 34), f.work.radio + Vector2(60, 30)]:
+		h.boxes.append({"p": s.clear_spot(p), "used": false})
 	if sv == "charges":
 		bombs = [{"p": f.tanks + Vector2(0, 26), "set": false, "name": "fuel tanks"}, {"p": f.command + Vector2(-54, 52), "set": false, "name": "command post"},
 			{"p": f.radio + Vector2(-26, 32), "set": false, "name": "radio mast"}]
@@ -133,8 +136,8 @@ func _dragged(r: Rect2):
 ## Who holds it. The rooms are big_gen.gd's: 0 the yard, 1 the shield, 2 the
 ## radio and the cells, 3 the gate, 4 the cliff, 5 the mine's mouth.
 func _garrison(tier: int):
-	var posts := [3, 3, 4, 4, 5, 5, 0, 0, 1, 2, 2]
-	for k in range((tier - 1) * 3):
+	var posts := [3, 3, 4, 4, 5, 5, 0, 0, 1, 1, 2, 2]
+	for k in range((tier - 1) * 2):
 		posts.append([0, 3, 1, 2, 4, 0][k % 6])
 	for i in range(posts.size()):
 		var ri: int = posts[i]
@@ -178,8 +181,15 @@ func step(dt: float):
 	door = move_toward(door, 0.0 if off.has("shield") else 1.0, dt * 1.6)
 	_radio(war, dt)
 	_hints()
-	if boss != null and stage == "boss" and bool(boss.dead):
-		_boss_down()
+	if boss != null and stage == "boss" and not told.has("half") and float(boss.hp) < float(boss.max_hp) * 0.5 and not bool(boss.dead):
+		told.half = true
+		h.say(str(boss.name), str(s.site.name), "To me! Everyone who can still stand, to me!", h.BAD, true)
+		for i in range(_room(2 + tier_half())):
+			h.attacker((f.door if i % 2 == 0 else f.gate + Vector2(0, -60)) + Vector2(20 * i - 20, 30), boss.p, "")
+	if boss != null and stage == "boss":
+		s.objective.p = boss.p               # your marker stays on them
+		if bool(boss.dead):
+			_boss_down()
 	if sv == "charges" and blown < 0.0 and stage == "out" and _primed() and not inside(h.me()):
 		_blow()
 	if blown >= 0.0:
@@ -193,12 +203,27 @@ func _radio(war: bool, dt: float):
 		return
 	call_t -= dt
 	if call_t <= 0.0:
+		if _room(1) == 0:                # they are all on you already
+			call_t = 8.0
+			return
 		call_t = RADIO_T
 		calls += 1
 		_drop(1 + (s.tier_n() + 1) / 2, h.me())
 		g.notify("Their radio has called a dropship in" if str(h.m.foe) != "husk" else "Their beacon has called more of them up", h.BAD)
 
-func _drop(n: int, near_: Vector2):
+func tier_half() -> int:
+	return s.tier_n() / 2
+
+## How many more may join the fight, of n: never more at you at once than you
+## could hold off with cover and a full pack.
+func _room(n: int) -> int:
+	var on_you: int = s.enemies.filter(func(e): return not e.dead and str(e.state) == "fight" and not e.get("nest", false)).size()
+	return clampi(CROWD + s.tier_n() - on_you, 0, n)
+
+func _drop(n: int, near_: Vector2, least := 0):
+	n = maxi(least, _room(n))
+	if n == 0:
+		return
 	var p: Vector2 = Dropships.spot(s, near_, 330.0)
 	Dropships.call_in(s, str(h.m.foe), n, p, "", func(e): e.state = "fight")
 	g.audio.play("alert", Vector2.ZERO)
@@ -233,7 +258,22 @@ func _shut(k: String):
 				s.acts.smoke(e.p, 8.0, 1.2)
 	s.alert_near(f.work[k], 260.0)
 	if off.size() >= NEED and boss == null:
-		_commander()
+		_commander()                       # he comes himself, with whoever is left
+	else:
+		_come_and_see(k)
+
+## A post that goes quiet brings a few of them out of the barracks to it.
+func _come_and_see(k: String):
+	if stage != "in":
+		return
+	var from: Vector2 = f.door + Vector2(-60, 40)
+	if from.distance_to(f.work[k]) < 260.0:
+		from = f.gate + Vector2(0, -60)
+	var n := _room(2 + s.tier_n() / 2)
+	for i in range(n):
+		h.attacker(from + Vector2(rng.randf_range(-40, 40), rng.randf_range(-14, 14)), f.work[k], "" if i < 2 else "?")
+	if off.size() < NEED and n > 0:
+		g.notify("They've noticed: a squad is coming to see why", h.WARN)
 
 func _commander():
 	stage = "boss"
@@ -241,7 +281,7 @@ func _commander():
 	var tier: int = s.tier_n()
 	boss = s.spawn_enemy(f.door + Vector2(0, 12), 0, "")
 	boss.boss = true
-	boss.hp = (float(s.foe.hp) * 4.0 + 60.0 * tier) * (1.0 if tier < 3 else 1.15)
+	boss.hp = (float(s.foe.hp) * 5.5 + 75.0 * tier + 40.0) * (1.0 if tier < 3 else 1.15)
 	boss.max_hp = boss.hp
 	boss.dmg = float(s.foe.dmg) * 1.5
 	boss.name = str(h.m.get("boss", NAMES[int(h.m.seed) % NAMES.size()]))
@@ -254,7 +294,7 @@ func _commander():
 	h.say(str(boss.name), str(s.site.name), {"shield": "You left my shield up. Come and waste your bullets.", "guns": "My guns still work. Come and stand in front of them.",
 		"radio": "I still have a radio. You have about a minute to enjoy this.", "": "Everything I had here, you've broken. Fine. Just us."}[left_], h.BAD, true)
 	if left_ == "radio":
-		_drop(1 + (tier + 1) / 2, f.door)
+		_drop(1 + (tier + 1) / 2, f.door, 1)
 	g.audio.play("alert", Vector2.ZERO)
 
 func _boss_down():
@@ -262,8 +302,8 @@ func _boss_down():
 	s.objective.p = s.ramp_p
 	h.say("Quartermaster Bell", str(s.site.name), "That was their commander! " + {"charges": "Set whatever charges you've got left and get outside the wall. I'll blow them from here.", "plans": "The plans should be on the desk by the command post. Take them and get out.",
 		"prisoners": "Now get everyone back to your ship."}[sv])
-	if s.tier_n() >= 2:
-		_drop(1 + s.tier_n() / 2, f.gate.lerp(s.ramp_p, 0.5))
+	_drop(2 + tier_half(), f.gate.lerp(s.ramp_p, 0.45), 2)
+	g.notify("The last of them are coming down between you and your ship", h.BAD)
 
 ## Is what else they wanted done?
 func _extra() -> bool:
@@ -319,7 +359,7 @@ func _free():
 	for i in range(PRISONERS):
 		var p: Vector2 = s.clear_spot(f.work.cells + Vector2(-26 + 26 * i, 22))
 		var nm: String = names.pop_at(rng.randi() % names.size())
-		var a := {"name": nm, "p": p, "hp": 60.0 * float(s.td().dmg), "max_hp": 60.0 * float(s.td().dmg), "face": PI * 0.5, "walk": 0.0, "moving": false, "cool": rng.randf_range(0.2, 0.8), "to": p, "down": false,
+		var a := {"name": nm, "p": p, "hp": 120.0 * float(s.td().dmg), "max_hp": 120.0 * float(s.td().dmg), "face": PI * 0.5, "walk": 0.0, "moving": false, "cool": rng.randf_range(0.2, 0.8), "to": p, "down": false,
 			"slot": s.allies.size(), "marine": true, "join": true, "folk": Folk.armed(["overalls", "jacket", "dockhand"][i], int(h.m.seed) % 9000 + i * 31)}
 		mates.append(a)
 		s.allies.append(a)
@@ -378,6 +418,9 @@ func near() -> Dictionary:
 	var w := by_hand()
 	if not w.is_empty():
 		return w
+	w = h.box_near()
+	if not w.is_empty():
+		return w
 	for q in POSTS:
 		if not off.has(q) and me.distance_to(f.work[q]) < 34.0 and (q != "guns" or bool(_work("drag").done)):
 			return {"do": "shut", "at": f.work[q], "ref": q, "text": "%s %s" % [k, DO[q]]}
@@ -404,6 +447,8 @@ func use(what: String, ref):
 	match what:
 		"heavy":
 			h.take_on(ref)
+		"box":
+			h.open_box(ref)
 		"shut":
 			h.hold("shut", f.work[ref], SHUT_T, str(DO[ref]), func(): _shut(str(ref)))
 		"free":
@@ -469,6 +514,8 @@ func bot_goal() -> Vector2:
 	if not h.toil.is_empty():
 		return h.me()
 	var me: Vector2 = h.me()
+	if h.bot_box(420.0):
+		return h.full_box()
 	if bot_way == "":
 		var args := OS.get_cmdline_user_args()
 		var i := args.find("--g-way")
@@ -495,7 +542,7 @@ func bot_goal() -> Vector2:
 			if not off.has(k):
 				return f.work[k] + Vector2(0, 6) if k != "guns" or bool(_work("drag").done) else (f.drag as Vector2) + Vector2(0, 26)
 	if stage == "boss":
-		return f.door + Vector2(0, 90)
+		return boss.p
 	for b in bombs:
 		if not bool(b.set):
 			return b.p + Vector2(0, 8)
@@ -510,6 +557,7 @@ func bot_wants(what: String) -> bool:
 
 func draw(v):
 	var t: float = s.t
+	h.draw_boxes(v)
 	_house(v, "command", blown > 1.6, t)
 	_house(v, "shield", off.has("shield"), t)
 	_house(v, "guns", off.has("guns"), t)
@@ -534,16 +582,30 @@ func draw(v):
 			var z: float = s.ground_lift(b.p)
 			if bool(b.set):
 				v.put("vx_cv_charge", b.p, 0.3, 0.8, Color(0, 0, 0, 1), z, b.p.y)
-				v.add_light(b.p, z + 10.0, 40.0, Color(1.0, 0.25, 0.15), 1.0 if fmod(t, 0.8) < 0.25 else 0.15)
+				h.lamp(v, b.p, 10.0, 40.0, Color(1.0, 0.25, 0.15), 1.0 if fmod(t, 0.8) < 0.25 else 0.15)
 	if door > 0.02 and s.visible_at(f.command, 160.0):
-		Energy.shell(v, f.command + Vector2(0, 8), 116.0 * door, Color(0.35, 0.75, 1.0), t, s.ground_lift(f.command) + 6.0, f.command.y + 60.0)
+		_fence(v, t)
 	if boss != null and not bool(boss.dead) and not off.has("shield"):
-		Energy.shell(v, boss.p, 17.0, Color(0.4, 0.8, 1.0), t, s.ground_lift(boss.p) + 12.0, boss.p.y + 3.0)
+		Energy.shell(v, boss.p, 17.0, v.energy(Color(0.4, 0.8, 1.0)), t, s.ground_lift(boss.p) + 12.0, boss.p.y + 3.0)
 	for i in range(bombs.size()):
 		if blown > 0.7 + 0.75 * i and s.visible_at(bombs[i].p, 80.0):
 			for k in range(3):
 				var q: Vector2 = (bombs[i].p as Vector2) + Vector2(-24 + 24 * k, -8 + 6 * (k % 2))
 				Blasts.flame(v, q, t + k * 1.7 + i, 0.9 + 0.25 * k, 0.0, s.ground_lift(q) + 2.0, q.y + 2.0)
+
+## The shield round the command post: a fence of light between its corners.
+func _fence(v, t: float):
+	var tint: Color = v.energy(Color(0.35, 0.75, 1.0))
+	var z: float = s.ground_lift(f.command)
+	var pts: Array = [Vector2(-92, 44), Vector2(-34, 66), Vector2(40, 66), Vector2(94, 44), Vector2(98, -40), Vector2(-98, -40)]
+	for i in range(pts.size()):
+		var a: Vector2 = f.command + (pts[i] as Vector2) * door
+		var b: Vector2 = f.command + (pts[(i + 1) % pts.size()] as Vector2) * door
+		Energy.orb(v, a, 7.0 + sin(t * 4.0 + i), tint, t + i * 0.3, z + 30.0, a.y + 2.0)
+		if i != 1 or boss == null:           # the door lets its own people through
+			Energy.bolt(v, a, b, tint, int(t * 7.0) + i * 13, 0.7, z + 18.0, 0.0, maxf(a.y, b.y))
+			Energy.bolt(v, a, b, tint, int(t * 6.0) + i * 29, 0.7, z + 36.0, 5.0, maxf(a.y, b.y))
+	h.lamp(v, f.command + Vector2(0, 60), 30.0, 150.0, Color(0.4, 0.75, 1.0), 0.8)
 
 func _house(v, k: String, dead: bool, t: float):
 	var p: Vector2 = f[k]
@@ -557,12 +619,12 @@ func _house(v, k: String, dead: bool, t: float):
 		return
 	match k:
 		"shield":
-			Energy.orb(v, p, 15.0 + sin(t * 3.0), Color(0.4, 0.8, 1.0), t, z + 58.0, p.y + half + 1.0)
-			v.add_light(p, z + 60.0, 130.0, Color(0.4, 0.75, 1.0), 0.9 + 0.2 * sin(t * 5.0))
+			Energy.orb(v, p, 15.0 + sin(t * 3.0), v.energy(Color(0.4, 0.8, 1.0)), t, z + 58.0, p.y + half + 1.0)
+			h.lamp(v, p, 60.0, 130.0, Color(0.4, 0.75, 1.0), 0.9 + 0.2 * sin(t * 5.0))
 		"guns":
-			v.add_light(p + Vector2(0, 40), z + 20.0, 90.0, Color(1.0, 0.45, 0.2), 0.7 + 0.2 * sin(t * 7.0))
+			h.lamp(v, p + Vector2(0, 40), 20.0, 90.0, Color(1.0, 0.45, 0.2), 0.7 + 0.2 * sin(t * 7.0))
 		"radio":
-			v.add_light(p, z + 100.0, 90.0, Color(1.0, 0.2, 0.15), 1.1 if fmod(t, 1.6) < 0.5 else 0.2)
+			h.lamp(v, p, 100.0, 90.0, Color(1.0, 0.2, 0.15), 1.1 if fmod(t, 1.6) < 0.5 else 0.2)
 
 func fx():
 	for w in works:
@@ -570,6 +632,7 @@ func fx():
 			h.ring(w.p, float(w.k), h.TEAL, 18.0)
 
 func over_hud():
+	h.label_boxes()
 	if stage == "in":
 		for k in POSTS:
 			if not off.has(k) and s.visible_at(f.work[k], 40.0) and h.me().distance_to(f.work[k]) > 60.0:

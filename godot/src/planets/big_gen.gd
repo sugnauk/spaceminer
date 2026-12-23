@@ -390,7 +390,7 @@ static func _fallen(m: Dictionary, rng: RandomNumberGenerator):
 		for x in range(39, 115):
 			var p := Vector2(x + 0.5, y + 0.5) * T
 			var d := minf(_off(a, p), _off(b, p))
-			if d < 26.0 + 40.0 * absf(sin(x * 0.7) * cos(y * 0.9)):
+			if d < 46.0 + 26.0 * sin(y * 0.62 + x * 0.27) + 18.0 * sin(x * 0.71 - y * 1.13 + 2.0):
 				m.surf[Gen.idx(x, y)] = Gen.SURF_SCORCH
 	# the furrow it ploughed, from the south west in under the bow and along its side
 	f.scar = []
@@ -552,7 +552,7 @@ static func _stern(m: Dictionary, rng: RandomNumberGenerator):
 		m.covers.append(Rect2(v - Vector2(12, 7), Vector2(24, 12)))
 	m.covers.append(Rect2((f.recorder as Vector2) - Vector2(17, 9), Vector2(34, 16)))
 	for e in [["vx_dw_bunks", f.cabin + Vector2(-10, 44), Vector2(56, 22)], ["vx_dw_bunks", f.cabin + Vector2(62, 44), Vector2(56, 22)], ["vx_dw_console", r.position + Vector2(r.size.x * 0.86, 36), Vector2(44, 18)],
-			["vx_dw_console", r.position + Vector2(r.size.x * 0.24, 236), Vector2(44, 18)], ["vx_int_crates", r.position + Vector2(r.size.x * 0.12, 190), Vector2(24, 16)], ["vx_dw_chunk_1", r.position + Vector2(r.size.x * 0.24, 120), Vector2(36, 20)],
+			["vx_dw_console", r.position + Vector2(r.size.x * 0.1, 256), Vector2(44, 18)], ["vx_int_crates", r.position + Vector2(r.size.x * 0.12, 190), Vector2(24, 16)], ["vx_dw_chunk_1", r.position + Vector2(r.size.x * 0.24, 120), Vector2(36, 20)],
 			["vx_int_clut_barrels", r.position + Vector2(r.size.x * 0.44, 190), Vector2(22, 14)], ["vx_dw_chunk_0", r.position + Vector2(r.size.x * 0.66, 60), Vector2(44, 22)], ["vx_int_crates", r.position + Vector2(r.size.x * 0.8, 150), Vector2(24, 16)]]:
 		ix.append([e[0], e[1], 0.0])
 		m.covers.append(Rect2((e[1] as Vector2) - (e[2] as Vector2) * 0.5, e[2]))

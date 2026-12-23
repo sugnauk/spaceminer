@@ -25,6 +25,7 @@ extends RefCounted
 const Big := preload("res://src/planets/big_gen.gd")
 const Energy := preload("res://src/art/energy.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
+const Dropships := preload("res://src/planets/dropships.gd")
 const T := 24.0
 const AIR := 30.0
 const LEAK_R := 165.0
@@ -90,6 +91,8 @@ func start():
 		g.audio.play("break", Vector2.ZERO)
 		g.notify("The hatch is clear: a way into the back half", h.GOOD), {"r": 60.0}))
 	_crews(s.tier_n())
+	for p in [s.ramp_p + Vector2(110, 30), f.gap + Vector2(-20, -150), f.hatch + Vector2(130, -90), f.nest + Vector2(40, 120)]:
+		h.boxes.append({"p": s.clear_spot(p), "used": false})
 	for q in s.salvage_pts:
 		q.done = false
 		q.t = 0.0
@@ -106,7 +109,7 @@ func start():
 func _crews(tier: int):
 	var a: Rect2 = f.front
 	var mid := a.get_center()
-	var n := 4 + tier / 2 + (1 if tier >= 4 else 0)
+	var n := 4 + tier
 	for k in CREWS:
 		var east: bool = k == "clan"
 		var camp: Vector2 = f[k]
@@ -212,9 +215,12 @@ func _animals(tier: int):
 	var kind: Array = hunt._hunter()
 	if str(kind[0]) in ["", "ravager", "razorwing"] or tier == 1:
 		kind = ["stalker", ""]
-	var n := 1 + (tier + 1) / 2 if kind[0] == "stalker" else 1
+	var n := 2 + tier / 2 if kind[0] == "stalker" else 1 + tier / 4
+	var r: Rect2 = f.back
 	for i in range(n):
-		s.fauna._add(str(kind[0]), str(kind[1]), (f.nest as Vector2) + Vector2(30 * i, 40 * i), 36.0)
+		# one by the way in, one between you and what you came for
+		var den: Vector2 = f.nest if i % 2 == 0 else Vector2(r.position.x + r.size.x * 0.66, r.position.y + 110.0)
+		s.fauna._add(str(kind[0]), str(kind[1]), den + Vector2(18 * i, 14 * i), 30.0)
 		hunt.arm(s.fauna.beasts[-1])
 
 func inside(p: Vector2) -> bool:
@@ -248,10 +254,17 @@ func step(dt: float):
 		s.objective.p = s.ramp_p
 		g.audio.play("contract", Vector2.ZERO, -6.0)
 		g.notify("That's what they wanted: get back to your ship", h.GOOD)
+		_late(s.tier_n())
 	if _failed():
 		return
 	if stage == "out" and me.distance_to(s.ramp_p) < HOME_R and not s.leaving:
 		_won()
+
+## Word has got out: another boatload, and they know what you are carrying.
+func _late(tier: int):
+	var p: Vector2 = Dropships.spot(s, (f.gap as Vector2).lerp(s.ramp_p, 0.5), 200.0)
+	Dropships.call_in(s, str(h.m.foe), 2 + tier, p, "", func(e): e.state = "fight")
+	h.say("Quartermaster Bell", str(s.site.name), "Another boat just came down between you and your ship. They're not here for the scrap. They're here for you.", h.WARN)
 
 func _have() -> bool:
 	match sv:
@@ -428,6 +441,9 @@ func near() -> Dictionary:
 	var w: Dictionary = h.by_hand()
 	if not w.is_empty() and not inside(me):
 		return w
+	w = h.box_near()
+	if not w.is_empty():
+		return w
 	for q in CREWS:
 		var c: Dictionary = chief[q]
 		if side == "" and not bool(mad[q]) and not c.dead and me.distance_to(c.p) < TALK_R:
@@ -449,6 +465,8 @@ func use(what: String, ref):
 	match what:
 		"heavy":
 			h.take_on(ref)
+		"box":
+			h.open_box(ref)
 		"side":
 			_join(str(ref))
 		"pry":
@@ -514,6 +532,8 @@ func hud() -> Array:
 func bot_goal() -> Vector2:
 	if not h.toil.is_empty():
 		return h.me()
+	if h.bot_box(420.0):
+		return h.full_box()
 	if stage == "out":
 		return s.ramp_p
 	for a in folk:
@@ -560,6 +580,7 @@ func _dark(dt: float):
 	for m in [s.vox.material, s.terrain.live.material if s.terrain.get("live") != null else null]:
 		if m == null:
 			continue
+		m.set_shader_parameter("room_lights", dim > 0.0)     # lamps shine where they stand (voxel.gdshader)
 		m.set_shader_parameter("sun_power", lerpf(float(s.look.sun_power), 0.05, k))
 		m.set_shader_parameter("amb_col", (s.look.amb_col as Color).lerp(Color(0.055, 0.06, 0.085), k))
 		m.set_shader_parameter("fill_col", (s.look.fill_col as Color).lerp(Color(0.09, 0.1, 0.14), k))
@@ -568,6 +589,9 @@ func draw(v):
 	var t: float = s.t
 	var r: Rect2 = f.back
 	var inn := inside(h.me()) or dim > 0.6
+	if dim > 0.0:
+		_suit_light(v)
+	h.draw_boxes(v)
 	# floors first: nothing stands under them
 	for p in f.plates:
 		if s.visible_at(p[0], 60.0):
@@ -582,6 +606,10 @@ func draw(v):
 				v.put(str(pr[0]), p, float(pr[2]), 1.0, Color(0, 0, 0, 1), s.ground_lift(p), float(pr[3]) if pr.size() > 3 else p.y)
 		_works(v, t)
 	else:
+		for pr in f.inside:                  # the foot of its side, dug into the ground
+			var p: Vector2 = pr[1]
+			if str(pr[0]).begins_with("vx_dw_low") and s.visible_at(p, 90.0):
+				v.put(str(pr[0]), p + Vector2(0, 6), 0.0, 1.0, Color(0, 0, 0, 1), s.site_lift(p), p.y)
 		for q in f.roof:
 			if s.visible_at(q[1], 260.0):
 				v.put("vx_dw_roof_%d" % int(q[0]), q[1], 0.0, 1.0, Color(0, 0, 0, 1), s.site_lift(q[1]), r.end.y + 14.0)
@@ -589,9 +617,9 @@ func draw(v):
 	if s.visible_at(f.hatch, 100.0):
 		var hp: Vector2 = (f.hatch as Vector2) + Vector2(0, -12)
 		v.put("vx_dw_heap_%d" % (2 if bool(w.done) else (1 if float(w.k) > 0.45 else 0)), hp, 0.0, 1.0, Color(0, 0, 0, 1), s.site_lift(hp), hp.y)
-		v.add_light(hp + Vector2(0, -20), 40.0 + s.site_lift(hp), 80.0, Color(1.0, 0.7, 0.35), 0.6)
+		h.lamp(v, hp + Vector2(0, -20), 40.0, 80.0, Color(1.0, 0.7, 0.35), 0.6)
 	if s.visible_at(f.vent, 90.0) and not leak_shut():
-		v.add_light(f.vent, s.site_lift(f.vent) + 26.0, 120.0, Color(0.85, 0.35, 1.0), 0.8 + 0.25 * sin(t * 6.0))
+		h.lamp(v, f.vent, 26.0, 120.0, Color(0.85, 0.35, 1.0), 0.8 + 0.25 * sin(t * 6.0))
 		if rng.randf() < 0.08:
 			s.acts.smoke(f.vent, 12.0, 1.2)
 	for q in s.salvage_pts:
@@ -603,30 +631,35 @@ func draw(v):
 		if side == "" and not bool(mad[k]) and not c.dead and s.visible_at(c.p, 30.0):
 			h.mark(v, "vx_fx_spark", c.p, 52.0, 0.5)
 
+## Your suit light in the dark: a pool round you and one ahead. A picture holds
+## only a few lights (Voxel.MAX_LIGHTS), so those outside give up their places.
+func _suit_light(v):
+	var me: Vector2 = h.me()
+	v.lights = v.lights.filter(func(l): return (l[0] as Vector2).distance_to(me) < 160.0)
+	var fwd: Vector2 = s.aim.normalized() if s.aim.length() > 0.1 else Vector2.from_angle(float(s.player.face))
+	for k in [[0.0, 120.0, 0.9], [70.0, 130.0, 1.0], [160.0, 150.0, 0.8]]:
+		var q: Vector2 = me + (fwd * float(k[0]) if float(k[0]) > 0.0 else Vector2(0, 26))
+		h.lamp(v, q, 34.0, float(k[1]), Color(0.92, 0.96, 1.0), float(k[2]) * dim)
+
 func _works(v, t: float):
 	var on := not leak_shut()
 	var p: Vector2 = f.reactor
 	var z: float = s.ground_lift(p)
 	v.put("vx_dw_reactor" + ("" if on else "_off"), p, 0.0, 1.0, Color(0, 0, 0, 1), z, p.y + 24.0)
 	if on:
-		Energy.orb(v, p + Vector2(0, 4), 15.0 + 2.0 * sin(t * 5.0), Color(0.85, 0.35, 1.0), t, z + 46.0, p.y + 26.0)
-		v.add_light(p, z + 40.0, 210.0, Color(0.8, 0.35, 1.0), 1.1 + 0.3 * sin(t * 7.0))
+		Energy.orb(v, p + Vector2(0, 4), 15.0 + 2.0 * sin(t * 5.0), v.energy(Color(0.85, 0.35, 1.0)), t, z + 46.0, p.y + 26.0)
+		h.lamp(v, p, 40.0, 210.0, Color(0.8, 0.35, 1.0), 1.1 + 0.3 * sin(t * 7.0))
 		if rng.randf() < 0.12:
 			s.acts.smoke(p + Vector2(rng.randf_range(-60, 60), rng.randf_range(-40, 40)), 8.0, 1.4)
 	for i in range(3):
 		var q: Vector2 = f.valves[i]
 		v.put("vx_dw_valve", q, 0.0, 1.0, Color(0, 0, 0, 1), s.ground_lift(q), q.y)
-		v.add_light(q, s.ground_lift(q) + 34.0, 46.0, Color(0.4, 1.0, 0.6) if bool(shut[i]) else Color(1.0, 0.35, 0.2), 0.8)
+		h.lamp(v, q, 34.0, 46.0, Color(0.4, 1.0, 0.6) if bool(shut[i]) else Color(1.0, 0.35, 0.2), 0.8)
 	if not got:
 		v.put("vx_dw_recorder", f.recorder, 0.0, 1.0, Color(0, 0, 0, 1), s.ground_lift(f.recorder), f.recorder.y)
-		v.add_light(f.recorder, s.ground_lift(f.recorder) + 30.0, 70.0, Color(1.0, 0.5, 0.2), 1.1 if fmod(t, 1.4) < 0.4 else 0.2)
+		h.lamp(v, f.recorder, 30.0, 70.0, Color(1.0, 0.5, 0.2), 1.1 if fmod(t, 1.4) < 0.4 else 0.2)
 	if sv == "survivors" and not freed:
-		v.add_light(f.cabin, s.ground_lift(f.cabin) + 24.0, 60.0, Color(1.0, 0.8, 0.5), 0.7)
-	# your suit light: a pool ahead of you
-	var fwd: Vector2 = s.aim.normalized() if s.aim.length() > 0.1 else Vector2.from_angle(float(s.player.face))
-	for k in [[46.0, 100.0, 0.95], [120.0, 130.0, 0.85]]:
-		var q: Vector2 = h.me() + fwd * float(k[0])
-		v.add_light(q, s.ground_lift(q) + 34.0, float(k[1]), Color(0.92, 0.96, 1.0), float(k[2]) * dim)
+		h.lamp(v, f.cabin, 24.0, 60.0, Color(1.0, 0.8, 0.5), 0.7)
 
 func fx():
 	var w: Dictionary = works[0]
@@ -637,6 +670,7 @@ func fx():
 			h.ring(a.p, float(a.t) / DOWN_T, h.BAD)
 
 func over_hud():
+	h.label_boxes()
 	if not inside(h.me()):
 		if s.visible_at(f.hatch, 60.0) and not bool(works[0].done):
 			h.label((f.hatch as Vector2) + Vector2(0, -20), "A hatch under the wreckage", h.TEAL, 56.0)

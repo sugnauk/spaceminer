@@ -62,7 +62,7 @@ func _set_up(spot: String, j):
 	var f: Dictionary = j.f
 	match spot:
 		"road":
-			_go(f.gate + Vector2(-40, 330), f.gate)
+			_go(f.gate + Vector2(-40, 150), f.gate)
 		"gate":
 			_go(f.gate + Vector2(30, 190), f.gate)
 			_awake(f.gate, 500.0)
@@ -112,7 +112,7 @@ func _set_up(spot: String, j):
 		"hatch":
 			_drive(j, "hatch", Vector2(0, -48))
 		"stern":
-			_go(Vector2(f.back.get_center().x, f.back.end.y + 120.0), f.back.get_center())
+			_go(Vector2(f.back.get_center().x, f.back.end.y + 40.0), f.back.get_center())
 		"dark":
 			_go(f.nest + Vector2(130, 60), f.nest)
 		"leak":

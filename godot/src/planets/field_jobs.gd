@@ -40,6 +40,7 @@ const PICK_T := 0.35             # s between looks round for something to shoot
 const WAY_T := 0.3
 
 var things: Array = []           # see thing()
+var boxes: Array = []            # {p, used}: magazines, see box_near()
 var toil := {}                   # {id, at, t, need, r, do, text, kind, of}
 
 static func wants(scene) -> bool:
@@ -205,6 +206,54 @@ func block(r: Rect2, on: bool, cost := 16.0):
 				nav.things[i].append(r.grow(6.0))
 			elif nav.things.has(i):
 				(nav.things[i] as Array).erase(r.grow(6.0))
+
+## Boxes of magazines a job leaves about: each fills your guns once.
+func short() -> bool:
+	return g.loadout.mag_keys().any(func(q): return int(g.loadout.mags(q)) < int(g.personal.MAG_FREE) - 1)
+
+func box_near() -> Dictionary:
+	for b in boxes:
+		if not bool(b.used) and me().distance_to(b.p) < 38.0 and short():
+			return {"do": "box", "at": b.p, "ref": b, "text": "%s Take magazines" % key()}
+	return {}
+
+func open_box(b: Dictionary):
+	b.used = true
+	g.loadout.restock()
+	g.audio.play("clamp", Vector2.ZERO, -6.0)
+
+## The nearest one still full, for the playtest bot.
+func full_box() -> Vector2:
+	var best := Vector2.INF
+	for b in boxes:
+		if not bool(b.used) and me().distance_to(b.p) < me().distance_to(best):
+			best = b.p
+	return best
+
+## The playtest bot: low on rounds with a full box about, and once it has set
+## off for one it goes there.
+var boxed := false
+func bot_box(r: float) -> bool:
+	boxed = short() and full_box() != Vector2.INF and (boxed or full_box().distance_to(me()) < r)
+	return boxed
+
+## A lamp's light up from the ground at p. On high ground a model is drawn
+## further up the picture and measures its light from there, so the lamp goes with it.
+func lamp(v, p: Vector2, up: float, r: float, col: Color, k: float):
+	v.add_light(p - Vector2(0, s.ground_lift(p) * float(v.view_tan)), up, r, col, k)
+
+func draw_boxes(v):
+	for b in boxes:
+		if s.visible_at(b.p, 30.0):
+			var z: float = s.ground_lift(b.p)
+			v.put("vx_act_crate_open" if bool(b.used) else "vx_int_crates", b.p, 0.0, 0.9, Color(0, 0, 0, 1), z, b.p.y)
+			if not bool(b.used):
+				lamp(v, b.p, 16.0, 44.0, Color(0.45, 1.0, 0.7), 0.7 + 0.2 * sin(s.t * 3.0))
+
+func label_boxes():
+	for b in boxes:
+		if not bool(b.used) and s.visible_at(b.p, 40.0) and short():
+			label(b.p, "Magazines", TEAL, 34.0)
 
 func standing() -> int:
 	var n := 0

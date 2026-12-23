@@ -1903,8 +1903,12 @@ func update_near():
 			near = {"kind": "sf_talk", "n": n, "at": n.p}
 			prompt = g.controls.prompt("interact") + " Talk to %s" % str(contract.get("crew_as", "the Clan crew"))
 			return
+	var cut := 34.0                          # a part to cut free that is nearer than the body lying on it goes first
+	for q in salvage_pts:
+		if not q.done:
+			cut = minf(cut, p.distance_to(q.p))
 	for d in drops:
-		if p.distance_to(d.p) < 32.0 and not (d.items as Array).is_empty():
+		if p.distance_to(d.p) < 32.0 and not (d.items as Array).is_empty() and (cut >= 34.0 or p.distance_to(d.p) < cut):
 			near = {"kind": "drop", "d": d, "at": d.p}
 			prompt = g.controls.prompt("interact") + (" Open your body box" if d.kind == "box" else " Skin %s" % str(d.who) if d.has("an") else " Search them" if d.get("cuffed", false) else " Search the body")
 			return

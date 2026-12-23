@@ -113,13 +113,13 @@ func _shut(room, k: String):
 	room._process(0.05)
 	if str(room.near.get("do", "")) != "shut":
 		ok(false, "%s can be shut down (%s)" % [k, str(room.near)])
-	_hold_on(room, 5.4)
+	_hold_on(room, 7.4)
 
 func test_base_posts():
 	var room = _start("assault", "plans")
 	var j = room.street.job
 	var nests: Array = room.enemies.filter(func(e): return e.get("nest", false))
-	ok(nests.size() == 2 and room.enemies.size() == 13, "a first base has eleven people and two gun nests (%d, %d)" % [room.enemies.size(), nests.size()])
+	ok(nests.size() == 2 and room.enemies.size() == 14, "a first base has twelve people and two gun nests (%d, %d)" % [room.enemies.size(), nests.size()])
 	ok(room.enemies.all(func(e): return str(e.state) == "patrol") and room.see_r() < 420.0, "and nobody has noticed you")
 	_run(room, 10.0, func(): _safe(room))
 	ok(room.enemies.all(func(e): return str(e.state) == "patrol"), "they don't see your ship land")
@@ -178,8 +178,8 @@ func test_base_wants():
 		_slay(room)
 		_run(room, 0.2, func(): _safe(room))
 		ok(j.stage == "out", "%s: with their commander down it is time to go" % sv)
-		_slay(room)
 		room.ships.clear()
+		_slay(room)
 		match sv:
 			"plans":
 				_at(room, j.f.desk + Vector2(0, 18))
@@ -253,13 +253,13 @@ func test_ship_ways():
 func test_ship_crews():
 	var room = _start("fallen", "recorder")
 	var j = room.street.job
-	ok(j.standing("pirates") == 4 and j.standing("clan") == 4, "two crews of four")
+	ok(j.standing("pirates") == 5 and j.standing("clan") == 5, "two crews of five")
 	_at(room, room.ramp_p + Vector2(0, 40))
 	var hp: float = room.enemies.reduce(func(n, e): return n + float(e.hp), 0.0)
 	_run(room, 25.0, func(): _safe(room))
 	var hp2: float = room.enemies.reduce(func(n, e): return n + float(e.hp), 0.0)
 	ok(hp2 < hp - 4.0, "they are fighting each other (%d of %d)" % [int(hp2), int(hp)])
-	ok(j.standing("pirates") + j.standing("clan") >= 6, "slowly")
+	ok(j.standing("pirates") + j.standing("clan") >= 8, "slowly")
 	ok(not j.mad.pirates and not j.mad.clan, "and leave you alone")
 	# stay in sight
 	var e: Dictionary = j.crew.pirates[2]
@@ -326,13 +326,15 @@ func test_ship_wants():
 	_run(room, 0.2, func(): _safe(room))
 	_hold_on(room, 5.4)
 	ok(j.freed, "three people get up")
+	for a in j.folk:
+		a.th.hp = 1.0e9                      # nobody brings them down on the way: that comes last
 	_walks(room, j.f.gap + Vector2(-60, 0), "you lead them out")
 	_run(room, 3.0, func():
 		_safe(room)
 		room.bot.move_dir = Vector2.ZERO)
 	ok(j.folk.all(func(a): return a.p.distance_to(room.player.p) < 170.0), "and they keep up (%s)" % str(j.folk.map(func(a): return int(a.p.distance_to(room.player.p)))))
 	j.folk[0].th.off = false
-	room.street.hurt_thing(j.folk[0].th, 9999.0, room.player.p)
+	room.street.hurt_thing(j.folk[0].th, 1.0e12, room.player.p)
 	ok(j.folk[0].st == "down", "one of them can be hurt")
 	j.folk[0].t = 0.01
 	_run(room, 0.2, func(): _safe(room))
