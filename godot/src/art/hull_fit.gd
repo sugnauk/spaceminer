@@ -239,10 +239,13 @@ func tips(key: String, i: int) -> Array:
 	var v = vw.layer
 	var ms: Array = mounts(v, vw.hull_name(), key)
 	var szs: Array = sizes(g.db.hull(int(g.S.hull_id)), "guns" if key == "fit_gun" else "turrets")
-	if i >= mini(ms.size(), szs.size()):
-		return []
 	var sc: float = vw.hull_scale()
 	var ang := float(g.S.facing)
+	if i >= mini(ms.size(), szs.size()):
+		# a gun with no mount is the one the hull is built round (the Floe's
+		# harpoon): it fires from the muzzle after the pair on the flanks
+		var own: Array = v.anchor(vw.hull_name(), "muzzle", g.S.player, ang, sc) if key == "fit_gun" and i < szs.size() else []
+		return own.slice(2)
 	var p: Vector2 = g.S.player + (Vector2(ms[i][0], ms[i][1]) * sc).rotated(ang)
 	if key == "fit_gun":
 		return v.anchor(gun_model(kind_at(kinds(g.S), i), szs[i]), "tip", p, ang, sc)

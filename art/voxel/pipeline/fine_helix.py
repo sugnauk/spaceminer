@@ -4,6 +4,7 @@ job. Units are hull voxels, x forward, port +y.
 
   petrel      S  scout: glider wings that sweep back when it boosts
   tern        S  warship: a lance whose two prongs part as it charges
+  kingfisher  M  rescue: a stretcher pod that slides out of a bay in its flank
   heron       M  surveyor: a dish of four petals that opens to scan
   albatross   L  deep-range explorer: a turning ring of cabins
   condor      L  twin-hulled observatory: a great telescope on a cradle
@@ -121,6 +122,56 @@ def tern():
     m.anchor("tractor", 0, 0)
     m.nav(2, 21, -33)
     cargo(m, [(-24, 6), (-16, 6), (-6, 6)])
+    return m
+
+
+def kingfisher():
+    m = Rig(132, 98, 42, 0.6)
+    # high wing with a fat engine at each tip
+    plank(m, [(2, 10), (-4, 40), (-20, 40), (-26, 10)], 21, 26)
+    body(m, [(-48, 5, 8, 14, 20), (-36, 11, 3, 13, 26), (-16, 16.5, 1, 12.6, 30), (4, 17.2, 1, 12.4, 30), (18, 16.6, 1.2, 12, 28),
+             (30, 15, 2, 12, 24.4), (42, 12.4, 3, 12, 20.8), (53, 8.4, 5, 12, 17.4), (60, 4.8, 7.4, 12, 14.8), (63.5, 1.8, 9.8, 12, 13.2)], 12.0)
+    seams(m, (-8, -30), 15)
+    for a in (0, np.pi / 3, 2 * np.pi / 3):            # red star on its back
+        u = (m.x2 + 13) * np.cos(a) + m.y2 * np.sin(a)
+        v = -(m.x2 + 13) * np.sin(a) + m.y2 * np.cos(a)
+        m.ink((np.abs(u) < 7.4) & (np.abs(v) < 1.7), "war_red")
+    m.keep |= np.hypot(m.x2 + 13, m.y2) < 10
+    m.paint((np.abs(m.Z - 17.6) < 1.5) & (m.AY > 9) & (m.X > -32) & (m.X < 4) & (np.mod(np.floor((m.X + 60) / 2), 3) < 2), "glass", only=(W,))
+    m.canopy([(6, 8.4, 20, 28, 30.4), (14, 10.4, 18, 25.4, 32.6), (23, 10, 16, 22.6, 29.6), (32, 7.8, 14, 19.6, 25), (41, 4.4, 13, 17.4, 20.4), (46, 1.6, 12, 16, 17.6)], W2, bows=(14, 24, 34), rim=0.8)
+    m.anchor("seat", 16, 0)
+    # red band the length of the hull, red and blue flashers behind the glass
+    m.paint((np.abs(m.Z - 14.6) < 0.9) & (m.X > -40) & (m.X < 56) & (m.AY > 2), "war_red", only=(W,))
+    lamp = np.abs(m.X - 2.6) < 1.1
+    m.fill((np.abs(m.X - 2.6) < 1.5) & (m.AY < 7.4) & (m.Z > 28) & (m.Z < 32), D)
+    m.fill(lamp & (m.Y < -1) & (m.Y > -6.8) & (m.Z > 30) & (m.Z < 33), "war_red")
+    m.fill(lamp & (m.Y > 1) & (m.Y < 6.8) & (m.Z > 30) & (m.Z < 33), GL)
+    # the bay in its starboard flank, lit along the top
+    m.fill((m.X > 7) & (m.X < 31) & (m.Y < -5) & (m.Z > 3.6) & (m.Z < 13.4) & (m.g != 0), "empty")
+    m.fill((m.X > 6) & (m.X < 32) & (m.Y < -4) & (m.Y > -5.4) & (m.Z > 3) & (m.Z < 14), "orange")
+    m.fill((m.X > 9) & (m.X < 29) & (m.Y < -5.2) & (m.Y > -6) & (np.abs(m.Z - 12.4) < 0.7), GL)
+
+    def stretcher():
+        """A round-ended pod with a window, on two arms out of the bay."""
+        x0, x1, y, z, r = 8, 30, -11.6, 8.6, 4.7
+        on = np.hypot(np.hypot(m.Y - y, m.Z - z), np.maximum(0, np.maximum(x0 + r - m.X, m.X - (x1 - r)))) < r
+        m.fill(on, W)
+        m.paint(on & (np.abs(m.X - 19) < 1.3), "war_red", only=(W,))
+        m.paint(on & (m.Y < -14.4) & (np.abs(m.Z - 9) < 1.6) & (np.abs(m.X - 19) > 2.4), "glass", only=(W,))
+        m.paint(on & (m.Z < 6), "orange", only=(W,))
+        m.fill((np.abs(np.abs(m.X - 19) - 7) < 1) & (m.Y < 7) & (m.Y > -9) & (np.abs(m.Z - 8.6) < 1), S)
+    m.part("vx_wk_kingfisher_pod", (19, -11.6, 8.6), stretcher, move="slide", drive=["tractor", "salvage"], out=[0, 20, -3], side=True)
+    pod(m, -32, 0, 40, 22, 6.4, W, W2, bands=((-26, -23.6, CY), (-10, -7.6, CY)), nose=CY)
+    m.bell(-38, 40, 22, 6.2, 7.6, shell=S2, band=W2)
+    m.bell(-53, 0, 14, 5.2, 7.6, shell=S2, band=W2)
+    m.fin([(-36, 20), (-48, 38), (-56, 38), (-50, 18)], 7, 0.22, 1.5, W, trim=W2, tw=0.7, tip="war_red", tiph=4)
+    m.sheet(m.rect(-35, -28, -1, 4), "orange", 1)
+    m.barrel(0, 18, 21.4, 20, 1.1, sleeve=W2, brake=CY, hot=GL)
+    m.anchor("door", -18, -17)
+    m.edges(EDGE, 1.0)
+    m.anchor("tractor", 19, -14)
+    m.nav(-14, 39, -47)
+    cargo(m, [(-28, 8), (-14, 10), (0, 10)])
     return m
 
 
@@ -339,9 +390,9 @@ def condor():
     return m
 
 
-MODELS = {"vx_ship_" + f.__name__: f for f in (petrel, tern, heron, albatross, condor)}
+MODELS = {"vx_ship_" + f.__name__: f for f in (petrel, tern, kingfisher, heron, albatross, condor)}
 USED = {
     "petrel": (24, dict(dirt=0.7, chips=0.6)), "tern": (28, dict(dirt=0.8, chips=0.8)),
-    "heron": (40, dict(dirt=0.7, chips=0.6)),
+    "kingfisher": (50, dict(dirt=0.8, chips=0.7)), "heron": (40, dict(dirt=0.7, chips=0.6)),
     "albatross": (80, dict(dirt=0.8, chips=0.6)), "condor": (70, dict(dirt=0.7, chips=0.6)),
 }
