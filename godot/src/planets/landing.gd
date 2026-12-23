@@ -129,11 +129,41 @@ func sites() -> Array:
 		return s
 	return FALLBACK_SITES
 
+## The site list sorted once into {key: site} and {body: [sites]}, again
+## whenever it is a new list (a claim staked, another galaxy). Flight, the
+## radar and the beacons ask for these dozens of times a frame.
+var _src = null
+var _planets = null
+var _by_key := {}
+var _by_body := {}
+var _bodies := {}            # planet index -> bodies()
+var _wi := {}                # body key -> planet index
+
+func _index():
+	var all := sites()
+	if is_same(all, _src) and is_same(g.db.planets, _planets):
+		return
+	_src = all
+	_planets = g.db.planets
+	_by_key = {}
+	_by_body = {}
+	_bodies = {}
+	_wi = {}
+	for s in all:
+		var k := str(s.get("key", ""))
+		if not _by_key.has(k):
+			_by_key[k] = s
+		var b := str(s.get("body", ""))
+		if _by_body.has(b):
+			_by_body[b].append(s)
+		else:
+			_by_body[b] = [s]
+	for b in _by_body:
+		_by_body[b].make_read_only()        # shared by everyone who asks
+
 func site(key: String) -> Dictionary:
-	for s in sites():
-		if str(s.get("key", "")) == key:
-			return s
-	return {}
+	_index()
+	return _by_key.get(key, {})
 
 func moons_data() -> Array:
 	var m = g.db.data.get("MOONS", [])
@@ -153,6 +183,9 @@ static func planet_key(name: String) -> String:
 func bodies(wi: int) -> Array:
 	if wi < 0 or wi >= g.db.planets.size():
 		return []
+	_index()
+	if _bodies.has(wi):
+		return _bodies[wi]
 	var out: Array = []
 	var p: Dictionary = g.db.planets[wi]
 	var pk := planet_key(str(p.name))
@@ -163,6 +196,8 @@ func bodies(wi: int) -> Array:
 		if str(m.get("planet", "")) == str(p.name):
 			out.append({"key": str(m.key), "name": str(m.name), "kind": "moon", "wi": wi, "airless": bool(m.get("airless", true)),
 				"desc": str(m.get("desc", ""))})
+	out.make_read_only()
+	_bodies[wi] = out
 	return out
 
 func body(key: String, wi := -1) -> Dictionary:
@@ -175,6 +210,12 @@ func body(key: String, wi := -1) -> Dictionary:
 
 ## The planet index a body belongs to (-1 when unknown).
 func body_wi(key: String) -> int:
+	_index()
+	if not _wi.has(key):
+		_wi[key] = _find_wi(key)
+	return _wi[key]
+
+func _find_wi(key: String) -> int:
 	for i in range(g.db.planets.size()):
 		if planet_key(str(g.db.planets[i].name)) == key:
 			return i
@@ -186,7 +227,8 @@ func body_wi(key: String) -> int:
 	return -1
 
 func sites_on(body_key: String) -> Array:
-	return sites().filter(func(s): return str(s.get("body", "")) == body_key)
+	_index()
+	return _by_body.get(body_key, [])
 
 func airless(body_key: String) -> bool:
 	var m := moon(body_key)

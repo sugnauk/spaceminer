@@ -1386,7 +1386,7 @@ func update_near():
 	var best := REACH
 	var pz := floor_z(player.p)
 	for d in displays:
-		if int(d.fl) != fl or absf(floor_z(d.p) - pz) > STEP or d.get("gone", false):
+		if int(d.fl) != fl or absf(display_z(d) - pz) > STEP or d.get("gone", false):
 			continue
 		var dist: float = player.p.distance_to(d.get("ap", d.p + Vector2(0, 10)))
 		if dist < best:
@@ -1681,6 +1681,14 @@ func _draw_pools():
 func draw_statics(v):
 	draw_statics_chunk(v, fl, Rect2(-40, oy(fl) - 90, floor_w(fl) * T + 80, H * T + 130))
 
+## floor_z() where a display stands. It never moves, and a big hall asks this of
+## a hundred displays three times a frame.
+func display_z(d: Dictionary) -> float:
+	if d.get("z_at") != d.p:
+		d.z_at = d.p
+		d.z_is = floor_z(d.p)
+	return d.z_is
+
 func visible_at(p: Vector2, r: float, h := 0.0) -> bool:
 	var q := p - Vector2(0, h * vox.view_tan)
 	return view_rect.grow(r).has_point(q)
@@ -1706,11 +1714,11 @@ func draw_room(v):
 			v.put(m, hd.p, t0 * 0.35, 36.0 / maxf(Voxel.dims(s).x, Voxel.dims(s).y), Color(0, 0, 0, 1), 4.0 * V + sin(t0 * 1.3) * 1.5, hd.p.y + 0.3)
 	# displays
 	for d in displays:
-		if int(d.fl) != fl or not visible_at(d.p, 60.0, floor_z(d.p)):
+		if int(d.fl) != fl or not visible_at(d.p, 60.0, display_z(d)):
 			continue
 		var inf: Dictionary = items.info(d.item)
 		d.info = inf
-		var dz := floor_z(d.p)
+		var dz := display_z(d)
 		if Showroom.BASES.has(str(d.base)):
 			if not d.get("gone", false):
 				Showroom.draw(self, v, d, inf, dz, near is Dictionary and is_same(near, d))
