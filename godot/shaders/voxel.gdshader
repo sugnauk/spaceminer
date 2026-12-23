@@ -887,7 +887,8 @@ void fragment() {
 		// and then. Nothing in the room lights it.
 		vec3 mp = turn * vec3(hp, hz) + shift;
 		float along = mp.x + mp.z;
-		float ht = clamp(float(161 - mat) / 7.0, 0.0, 1.0);
+		// (a model not painted for it, such as a person, is as solid as it is pale)
+		float ht = mat >= 154 && mat <= 161 ? float(161 - mat) / 7.0 : 0.3 + 0.5 * dot(albedo, vec3(0.3, 0.55, 0.15));
 		float scan = 0.7 + 0.3 * step(0.5, fract(along * 0.25 - TIME * 2.0));
 		float pulse = smoothstep(0.10, 0.0, abs(fract(along / 64.0 - TIME * 0.9) - 0.5));
 		float drop = step(0.965, hash(vec2(floor(along / 3.0), floor(TIME * 14.0))));

@@ -458,8 +458,8 @@ func _thrust(n: int) -> bool:
 	return n == 2 and str(kit().rush) == "lunge"
 
 ## Everyone within reach in front of you, except those in `not_` (places in
-## the scene's enemies), who are added. wild: animals too.
-func _strike(dmg: float, reach: float, arc: float, push: float, breaks: bool, not_: Array, wild := true) -> int:
+## the scene's enemies), who are added. wild: animals too. tint: of the sparks, when it isn't a blade (powers.gd).
+func _strike(dmg: float, reach: float, arc: float, push: float, breaks: bool, not_: Array, wild := true, tint = null) -> int:
 	var n := 0
 	dmg *= g.personal.dmg_mult()
 	for i in range(s.enemies.size()):
@@ -478,7 +478,7 @@ func _strike(dmg: float, reach: float, arc: float, push: float, breaks: bool, no
 		if not boss and d.length() > 0.1:
 			e.p = s.move(e.p, d.normalized() * push, 6.0) if not s.flies(e) else s.fly(e.p, d.normalized() * push)
 		s.hurt_enemy(e, dmg, s.player.p, breaks and not boss)
-		s.sparks.append({"p": e.p, "t": 0.25, "col": col()})
+		s.sparks.append({"p": e.p, "t": 0.25, "col": col() if tint == null else tint})
 	if wild and s.wild_melee(reach, arc, dmg):
 		n += 1
 		not_.append(-1)
