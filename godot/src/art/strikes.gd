@@ -414,15 +414,26 @@ func plume(v, p: Vector2, back: Vector2, th: float, col: Color, k: float, h := 4
 	if flames >= MAX_FLAMES or not on():
 		return
 	flames += 1
-	var len := (9.0 + 30.0 * th) * k * (0.92 + 0.08 * sin(float(g.time) * 40.0 + p.x))
+	var len := (REST + 24.0 * th) * k * (0.92 + 0.08 * sin(float(g.time) * 40.0 + p.x))
 	Energy.exhaust(v, p, back.angle() + PI, len / 27.0, float(g.time) + p.x * 0.07, v.energy(col), h)
 
 const ENGINE := Color("#4d9dff")
+const REST := 19.0             # px an engine flame stands with no thrust on
+const COAST := 0.4             # thrust a ship at full speed shows with none held
+
+## How hard your engines look to burn: the thrust held, or a cruising flame
+## that follows your speed ahead. A damaged engine bay coughs (damage.gd).
+func burning() -> float:
+	var s: float = g.damage.sputter() if g.get("damage") != null else 1.0
+	var ahead: float = (g.S.velocity as Vector2).dot(Vector2.from_angle(float(g.S.facing))) / maxf(1.0, float(g.ship.st.top))
+	var back := clampf(-float((g.ship.lateral_vis as Vector2).x), 0.0, 1.0)      # braking: the bow burns instead
+	return maxf(float(g.ship.thrust_vis), COAST * clampf(ahead, 0.0, 1.0) * (1.0 - back)) * s
+
 func _engines(v, _t: float):
 	var vw = g.vworld
 	var L = vw.layer
 	if vw.ship_shown():
-		var th: float = float(g.ship.thrust_vis) * g.damage.sputter() + float(g.dogfight.dash_vis) * 0.9
+		var th: float = burning() + float(g.dogfight.dash_vis) * 0.9
 		var back := Vector2.from_angle(float(g.S.facing) + PI)
 		var k: float = clampf(L.size_of(vw.hull_name()).x * vw.hull_scale() / 78.0, 0.8, 2.4)
 		for p in L.anchor(vw.hull_name(), "engine", g.S.player, float(g.S.facing), vw.hull_scale()):

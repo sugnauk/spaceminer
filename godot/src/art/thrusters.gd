@@ -1,6 +1,7 @@
 extends RefCounted
 ## Steering jets: the small nozzles at a ship's nose, flanks and tail, and the
-## short bursts of gas they give as it turns, slides, brakes or settles to dock.
+## short bursts of blue fire they give as it turns, slides, brakes or settles to
+## dock: the main engines' flame made small, in the colour of that ship's engines.
 ## Static and visual only: nothing here steers, and nothing costs fuel.
 ##
 ## Each hull's manifest says where its nozzles are ("rcs", found in the hull's
@@ -13,23 +14,25 @@ extends RefCounted
 
 const STD := "vx_rcs_std"
 const LOW := "vx_rcs_low"
-const GAS := "vx_fx_rcs_%d"
-const BURN := 3                # frames of the gas with the valve open
-const FRAMES := 7
-const FADE := 0.28             # seconds the gas takes to thin out
+const Energy := preload("res://src/art/energy.gd")
+const BLUE := Color("#4d9dff") # the main engines' (art/strikes.gd ENGINE)
+const FADE := 0.16             # seconds a flame takes to die back
+const FLAME := 1.05            # size of a full flame on a nozzle of size 1 (27 px long)
+const FRONT := 1.45            # the brakes at the bow burn bigger
 const LAG := 0.3               # seconds of movement a change is measured against
 const PUSH := 42.0             # change of speed that opens a valve all the way, px/s
 const SPIN := 0.8              # and of turning, rad/s
 const LEAST := 0.22            # less than this and a jet stays shut
 const RATE := 3.4              # bursts a second while a push goes on
 const DUTY := 0.62             # share of each the valve is open
-const MAX_GAS := 48            # bursts drawn in a frame
+const MAX_FIRE := 48           # flames drawn in a frame
 const MOUTH := 1.7             # px from a nozzle's foot to its lip at size 1
 const NOZZLE_ZOOM := 0.55      # further out than this others' nozzles are too small to see
-const GAS_ZOOM := 0.3          # and their gas
+const FIRE_ZOOM := 0.3         # and their fire
 
 static var live := {}          # ship -> {p, a, t, v, w, vs, ws, on: [seconds since each jet shut, or -1 open]}
 static var drawn := 0
+static var glows: Array = []    # [place, radius, colour, strength] this frame, for whoever has a glow layer (voxel_world.gd)
 static var drawn_at := -1
 
 ## The hull's nozzles: [x, y, height, way (radians)] in game px at scale 1.
@@ -78,20 +81,20 @@ static func firing(all: Array, push: Vector2, turn: float) -> Array:
 ## seconds; full: the change of speed that counts as a hard push; live_k: 0 for
 ## a ship with its engines dead; hold: above 0 the jets also work to keep a
 ## slide or a turn going, as they must over a deck.
-static func work(v, key, hull: String, pos: Vector2, ang: float, sc: float, lift: float, order: float, now: float, full := PUSH, live_k := 1.0, hold := 0.0):
+static func work(v, key, hull: String, pos: Vector2, ang: float, sc: float, lift: float, order: float, now: float, full := PUSH, live_k := 1.0, hold := 0.0, col := BLUE):
 	var all := nozzles(v, hull)
-	if all.is_empty() or not v.has_sprite(GAS % 0):
+	if all.is_empty() or not v.has_sprite("vx_fx_exhaust_0"):
 		return
 	watch(key, all, pos, ang, now, full, live_k, hold)
-	puffs(v, live[key], all, hull, pos, ang, sc, lift, order, now)
+	fire(v, live[key], all, hull, pos, ang, sc, lift, order, now, col)
 
 ## Somebody else's ship, drawn by its owner in one piece: nozzles close up, and
 ## its bursts from a little further out.
-static func other(v, key, hull: String, pos: Vector2, ang: float, sc: float, lift: float, order: float, now: float, zoom: float):
+static func other(v, key, hull: String, pos: Vector2, ang: float, sc: float, lift: float, order: float, now: float, zoom: float, col := BLUE):
 	if zoom >= NOZZLE_ZOOM:
 		fit(v, hull, pos, ang, sc, Color(0, 0, 0, 1), lift, order)
-	if zoom >= GAS_ZOOM:
-		work(v, key, hull, pos, ang, sc, lift, order, now)
+	if zoom >= FIRE_ZOOM:
+		work(v, key, hull, pos, ang, sc, lift, order, now, PUSH, 1.0, 0.0, col)
 
 static func watch(key, all: Array, pos: Vector2, ang: float, now: float, full := PUSH, live_k := 1.0, hold := 0.0):
 	var st: Dictionary = live.get(key, {})
@@ -128,31 +131,35 @@ static func watch(key, all: Array, pos: Vector2, ang: float, now: float, full :=
 	var want := firing(all, push.limit_length(1.0) * live_k, clampf(swing, -1.0, 1.0) * live_k)
 	for i in range(all.size()):
 		var beat := fposmod(now * RATE + i * 0.31, 1.0) < DUTY
-		if float(want[i]) > LEAST and (beat or float(want[i]) > 0.85):
+		var brake := absf(float(all[i][3])) < 1.0            # these burn steadily
+		if float(want[i]) > LEAST and (beat or brake or float(want[i]) > 0.85):
 			st.on[i] = -float(want[i])
 		else:
 			st.on[i] = maxf(0.0, float(st.on[i])) + dt
 
-static func puffs(v, st: Dictionary, all: Array, hull: String, pos: Vector2, ang: float, sc: float, lift: float, order: float, now: float):
+static func fire(v, st: Dictionary, all: Array, hull: String, pos: Vector2, ang: float, sc: float, lift: float, order: float, now: float, col := BLUE):
 	if Engine.get_process_frames() != drawn_at:
 		drawn_at = Engine.get_process_frames()
 		drawn = 0
-	var low: bool = v.sprite(hull).get("rcs_low", false)
+		glows.clear()
 	var k := size_of(v, hull) * sc
-	var s = v.sprite(GAS % 0)
-	var long := float(s.w) * float(s.get("fine", 1.0)) * 1.5
-	var half := float(s.depth) * float(s.get("fine", 1.0)) * 0.75
+	var tint: Color = v.energy(col)
 	for i in range(all.size()):
 		var on := float(st.on[i])
-		if on >= FADE or drawn >= MAX_GAS:
+		if on >= FADE or drawn >= MAX_FIRE:
 			continue
 		drawn += 1
 		var n: Array = all[i]
 		var a := ang + deg_to_rad(float(n[3]))
 		var out := Vector2.from_angle(a)
-		var fr := posmod(int(now * 20.0) + i, BURN) if on < 0.0 else BURN + int(on / FADE * (FRAMES - BURN))
-		var gk := k * (0.65 if low else 1.0) * (0.7 + 0.4 * minf(1.0, -on) if on < 0.0 else 1.0)
-		var at := pos + (Vector2(n[0], n[1]) * sc).rotated(ang) + out * (MOUTH * k + long * 0.5 * gk)
-		v.put(GAS % fr, at, a, gk, Color(0, 0, 0, 1), lift + float(n[2]) * sc - half * gk, order + _over(a) * 0.45)
-		if on < 0.0 and i < 4 and not low:
-			v.add_light(at, lift + 6.0, 26.0 * k, Color(0.55, 0.78, 1.0), 0.5)
+		var power := 0.75 + 0.35 * minf(1.0, -on) if on < 0.0 else 0.75 * (1.0 - on / FADE)
+		var fk := k * FLAME * power * (FRONT if absf(float(n[3])) < 1.0 else 1.0)
+		var at := pos + (Vector2(n[0], n[1]) * sc).rotated(ang) + out * MOUTH * k
+		var h := lift + float(n[2]) * sc
+		Energy.exhaust(v, at, a + PI, fk, now + i * 0.13, tint, h, order + _over(a) * 0.45)
+		v.add_light(at + out * 8.0 * fk, h, 44.0 * fk, Color(col.lightened(0.15), 1.0), 0.8 * power)
+		glows.append([at + out * 5.0 * fk - Vector2(0.0, h * float(v.view_tan)), 14.0 * fk, col, 0.6 * power])
+
+## This frame's glows, or none once they are old.
+static func glowing() -> Array:
+	return glows if Engine.get_process_frames() == drawn_at else []

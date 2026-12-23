@@ -4,7 +4,7 @@ extends SceneTree
 ## what: guns (every gun type side by side, theirs under yours), hits (hull
 ## and shield), missiles, mine (each kind of mining beam in turn, or
 ## mine:lance for one), break (a rock going), salvage, tractor, war (warship
-## beams), fly (engines, wing, dash), hurt (battle damage), parts (sparks and
+## beams), fly (engines, wing, dash), fly:idle, fly:cruise, hurt (battle damage), parts (sparks and
 ## a blast), around (scan pulse, charge, overheat, tow),
 ## dig (a drilling hull at a rock), steer:turn, steer:slide, steer:brake (the steering jets), border, torps (bombers' torpedoes), traffic (torches and cutters of the local crews).
 ## Saves `frames` (3) frames 0.12 s apart of each and prints the frame time.
@@ -178,6 +178,16 @@ func stage(what: String, sub: String, k: int):
 					ws[i].fx_t = t
 					ws[i].fx_to = me + Vector2(210, -100 + i * 90)
 		"fly":
+			# fly:idle hangs still, fly:cruise coasts at full speed with no thrust held
+			if sub != "":
+				if k == 1:
+					steer = {"at": me, "x": 0.0}
+					foe("gunship", me + Vector2(-60, -130), "concord")
+				g.ship.thrust_vis = 0.0
+				g.S.facing = 0.0
+				g.S.velocity = Vector2(float(g.ship.st.top), 0) if sub == "cruise" else Vector2.ZERO
+				g.S.player = steer.at
+				return
 			g.ship.thrust_vis = 1.0
 			g.dogfight.dash_vis = 1.0 if k > 56 else 0.0
 			if k == 1:
@@ -210,16 +220,18 @@ func stage(what: String, sub: String, k: int):
 			g.mfx.spool = 1.0
 		"steer":
 			# steer:turn, steer:slide, steer:brake: the steering jets (art/thrusters.gd)
-			if k == 1:
-				steer = {"t": t, "v": Vector2.from_angle(float(g.S.facing)) * 200.0 if sub == "brake" else Vector2.ZERO}
+			if k == 1 or not steer.has("v"):
+				steer = {"t": t, "v": Vector2(260.0, 0) if sub == "brake" else Vector2.ZERO}
 				foe("gunship", me + Vector2(-60, -130))
-			var dt := t - float(steer.t)
+			var dt := t - float(steer.get("t", t))
 			steer.t = t
 			if k > 47:
 				match sub:
 					"slide": steer.v += Vector2(0, 160) * dt
-					"brake": steer.v = (steer.v as Vector2).move_toward(Vector2.ZERO, 170.0 * dt)
+					"brake": steer.v = (steer.v as Vector2).move_toward(Vector2.ZERO, 130.0 * dt)
 					_: g.S.facing = float(g.S.facing) + 2.4 * dt
+			if sub == "brake":
+				g.S.facing = 0.0
 			g.S.player = me + (steer.v as Vector2) * dt
 			g.S.velocity = Vector2.ZERO
 		"border":
