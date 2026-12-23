@@ -1,0 +1,31 @@
+{
+ "name": "vx_int_wall_back_den",
+ "voxel": 1.5,
+ "w": 34,
+ "h": 16,
+ "pad": 1,
+ "depth": 49,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    -6.75,
+    2.25
+   ],
+   [
+    -2.25,
+    2.25
+   ],
+   [
+    2.25,
+    2.25
+   ],
+   [
+    6.75,
+    2.25
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.5
+}

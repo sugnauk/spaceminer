@@ -1,8 +1,10 @@
 extends SceneTree
-## Dev tool: screenshots aboard a mothership or a war base.
+## Dev tool: screenshots aboard a mothership, a war base or a criminal base.
 ##   xvfb-run godot --path godot -s res://tools/mother_tour.gd -- out_dir ship:concord floor:x:y[:zoom] ...
 ## x and y are tiles. zoom 0.3 takes in most of a deck. A stop called
 ## panel:war_table (or admiral, harbour) opens that counter where you stand.
+## den:kitchens is a criminal base; there panel:work (or vats, you) opens the
+## boss's table.
 
 var game: Node
 var frame := 0
@@ -32,11 +34,15 @@ func _process(_dt: float) -> bool:
 		g.ui.visible = false
 		g.S = g.new_state(true)
 		g.rebuild_all()
-		var m: Dictionary = g.mothers.by_id(id)
-		g.S.current = int(m.wi)
-		var o: Dictionary = g.mothers.dock_opts(id)      # straight aboard: the hangar is slow to draw
-		o["wi"] = int(m.wi)
-		g.exchange._swap(g.exchange.MOTHER, o)
+		var den := id.begins_with("den:")
+		if den:
+			g.dens.find(id.substr(4))
+		var m: Dictionary = g.dens.one(id.substr(4)) if den else g.mothers.by_id(id)
+		var wi := int(m.wi)
+		g.S.current = wi
+		var o: Dictionary = (g.dens if den else g.mothers).dock_opts(id.substr(4) if den else id)      # straight aboard: the hangar is slow to draw
+		o["wi"] = wi
+		g.exchange._swap(g.exchange.LAIR if den else g.exchange.MOTHER, o)
 	if frame < 40 or g.exchange.busy():
 		return false
 	var room = g.exchange.node
@@ -57,6 +63,12 @@ func _process(_dt: float) -> bool:
 	var s := str(stops[at]).split(":")
 	if room.modal != null:
 		room.modal.close()
+	if s[0] == "panel" and id.begins_with("den:"):
+		var tb = room.Desk.Table.new(game, room)
+		tb.tab = s[1]
+		room.open_modal(tb)
+		tb.rebuild()
+		return false
 	if s[0] == "panel":
 		room.near = {"item": {"kind": s[1], "key": ""}, "info": {}, "p": room.player.p, "zone": 0}
 		room.interact()

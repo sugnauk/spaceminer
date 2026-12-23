@@ -41,6 +41,8 @@ signal licence(info: Dictionary)
 signal mothership_lost(info: Dictionary)
 ## A battle a story started with g.msiege.begin() ended: {tag, win, won, wi, ev}.
 signal siege_over(info: Dictionary)
+## You learned where a criminal base is: {id, si} (galaxy/dens.gd).
+signal den_found(info: Dictionary)
 
 var log_enabled := false
 var history: Array = []          # recent events (tests and debugging)

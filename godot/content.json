@@ -8656,6 +8656,13 @@
    "hint": "Travel to Abandoned Works."
   },
   {
+   "key": "den_kitchens",
+   "cat": "places",
+   "title": "Slake's Kitchens",
+   "text": "Three freighters chained together in the murk off Abandoned Works, cooking day and night. Mother Slake runs them for the Cinder Hand. No chart shows the place, so somebody has to tell you, and she will ask who.",
+   "hint": "Find Slake's Kitchens."
+  },
+  {
    "key": "sys_eidolon",
    "cat": "places",
    "title": "Eidolon Rift",
@@ -13998,9 +14005,9 @@
    "name": "Mother Slake",
    "role": "boss",
    "side": "cinder_hand",
-   "home": "clan_hold",
+   "home": "abandoned_works",
    "title": "Mother of the Cinder Hand",
-   "line": "Cooks for half the Clans and sells the rest. Her kitchens move with the war."
+   "line": "Cooks for half the Clans and sells the rest, out of three dead freighters nobody will admit to having seen."
   },
   "crowe": {
    "name": "Vesna Crowe",

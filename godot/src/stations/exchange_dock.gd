@@ -11,6 +11,7 @@ const QUARTER := "res://src/stations/oruun_deck.tscn"   # the Oruun homes up its
 const DEN := "res://src/stations/interior.tscn"   # Gallows Rock's stacked halls (exchange.gd)
 const HANGAR := "res://src/stations/hangar.tscn"
 const MOTHER := "res://src/stations/mother_deck.tscn"   # aboard a mothership or war base
+const LAIR := "res://src/stations/lair_deck.tscn"   # aboard a criminal base (galaxy/dens.gd)
 const BASE := "res://src/stations/home_base.tscn"   # your walkable home base (v0.25)
 const APPROACH_T := 2.6       # seconds the autopilot takes to bring you in
 const AirlockSeq := preload("res://src/stations/airlock_seq.gd")
@@ -107,6 +108,8 @@ func port_label(pt: Dictionary) -> String:
 		return str(g.universe.OUTLAW_NAME)
 	if pt.has("mother"):
 		return g.mothers.name_of(str(pt.mother))
+	if pt.has("lair"):
+		return str(g.dens.DENS[pt.lair].name)
 	return label(int(g.S.current))
 
 # ------------------------------------------------------- outlaw port (v0.93)
@@ -379,6 +382,7 @@ func ports(wi: int) -> Array:
 	if not dp.is_empty():
 		out.append(dp)
 	out.append_array(g.mothers.ports(wi))
+	out.append_array(g.dens.ports(wi))
 	if g.get("base") != null and g.base.has_hub(wi) and g.base_hull.on(wi):
 		# your home: the roof door over your ship's own bay, nose to the north as she stands inside
 		var dr: Dictionary = g.base_hull.door()
@@ -447,7 +451,7 @@ func _process(dt: float):
 		if d > REARM_R + LANE:
 			continue
 		near_any = true
-		if auto and armed and _ready_to_dock(pt) and not g.smoke and not pt.has("mother"):
+		if auto and armed and _ready_to_dock(pt) and not g.smoke and not pt.has("mother") and not pt.has("lair"):
 			dock(pt)
 			return
 	if not near_any:
@@ -502,6 +506,8 @@ func dock(pt := {}) -> bool:
 				pt = q
 	if pt.has("mother") and g.mothers.refusal(g.mothers.by_id(str(pt.mother))) != "":
 		return false
+	if pt.has("lair") and g.dens.refusal(str(pt.lair)) != "":
+		return false
 	last_port = pt
 	var home: bool = str(pt.get("kind", "exchange")) == "base"
 	var opts := {"wi": wi, "label": label(wi).to_upper(), "sub": "Neutral trade concourse · all vendors", "zone": want_zone}
@@ -516,6 +522,8 @@ func dock(pt := {}) -> bool:
 		opts["style"] = "den"
 	elif pt.has("mother"):
 		opts.merge(g.mothers.dock_opts(str(pt.mother)), true)
+	elif pt.has("lair"):
+		opts.merge(g.dens.dock_opts(str(pt.lair)), true)
 	else:
 		# task 5.7: the station wears its region's style (faction_style.gd)
 		var rk: String = FStyle.station_key(g, g.galaxy.system_of(wi))
@@ -669,6 +677,8 @@ func to_concourse(opts := {}) -> bool:
 	var dest := BASE if bool(o.get("home", false)) and str(o.get("zone", "")) == "" else hall_scene(o)
 	if o.has("mother"):
 		dest = MOTHER
+	elif o.has("lair"):
+		dest = LAIR
 	if dest == BASE:
 		o["arrive"] = false
 		o["at_bay"] = home_bay(int(o.get("wi", g.S.current)))
@@ -680,7 +690,7 @@ func to_concourse(opts := {}) -> bool:
 	if str(opts.get("by", "")) == "door":
 		_begin(dest, o, "airlock", "TO THE CONCOURSE")
 	else:
-		_ride(dest, o, "YOUR BASE" if dest == BASE else ("ABOARD " + str(o.get("label", "")) if dest == MOTHER else ("ORUUN QUARTER" if dest == QUARTER else "MAIN DECK" if dest == SCENE else "CONCOURSE")), not bool(o.get("from_quarter", false)))
+		_ride(dest, o, "YOUR BASE" if dest == BASE else ("ABOARD " + str(o.get("label", "")) if dest in [MOTHER, LAIR] else ("ORUUN QUARTER" if dest == QUARTER else "MAIN DECK" if dest == SCENE else "CONCOURSE")), not bool(o.get("from_quarter", false)))
 	return true
 
 ## Back down to your bay from the concourse.
@@ -801,8 +811,8 @@ func _park():
 			g.S.facing = -PI * 0.5
 		if g.get("camera") != null:
 			g.camera.position = g.S.player
-	elif not sp.is_empty() or str(last_port.get("kind", "")) in ["den", "mother"]:
-		var pt: Dictionary = last_port if str(last_port.get("kind", "")) in ["den", "mother"] else dock_for(sp[0], my_class())
+	elif not sp.is_empty() or str(last_port.get("kind", "")) in ["den", "mother", "lair"]:
+		var pt: Dictionary = last_port if str(last_port.get("kind", "")) in ["den", "mother", "lair"] else dock_for(sp[0], my_class())
 		g.S.player = (pt.door as Vector2) + (pt.dir as Vector2) * 60.0
 		g.S.velocity = (pt.dir as Vector2) * 120.0
 		g.S.facing = float(pt.a)
@@ -1201,4 +1211,5 @@ static func dock_name(pt: Dictionary) -> String:
 		"vx_xs_arm": return "Mooring arm"
 		"den": return "Scrap pads"
 		"mother": return "War harbour"
+		"lair": return "The slip"
 	return "Hangar hall"

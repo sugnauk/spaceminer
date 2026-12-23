@@ -18,11 +18,19 @@ const ITEMS := {
 	"redline": {"name": "Redline", "kind": "stim", "price": 260, "secs": 45.0, "dmg": 0.20, "col": "#ff5a4a"},
 	"ironskin": {"name": "Ironskin", "kind": "stim", "price": 260, "secs": 45.0, "cut": 0.25, "col": "#ffcf4a"},
 	"steady": {"name": "Steadyhand", "kind": "stim", "price": 200, "secs": 60.0, "reload": 0.30, "spread": 0.30, "col": "#8fe07a"},
+	# cooked at Slake's Kitchens (stations/lair_items.gd) and sold nowhere else:
+	# stronger, and each takes something back. down: how long the crash lasts
+	# and what it does
+	"blackout": {"name": "Blackout", "kind": "stim", "price": 420, "secs": 40.0, "dmg": 0.45, "down": {"secs": 20.0, "spd": -0.20, "dmg": -0.15}, "col": "#b04aff"},
+	"hollow": {"name": "Hollow", "kind": "stim", "price": 420, "secs": 40.0, "cut": 0.50, "spd": -0.20, "col": "#b9c4b0"},
+	"hookline": {"name": "Hookline", "kind": "stim", "price": 380, "secs": 40.0, "spd": 0.35, "reload": 0.35, "free_sprint": true, "drain": 1.2, "col": "#a6ff3a"},
+	"glasseye": {"name": "Glass Eye", "kind": "stim", "price": 380, "secs": 60.0, "reload": 0.45, "spread": 0.60, "cut": -0.25, "col": "#ff4a6a"},
 	"shock": {"name": "Shock grenade", "kind": "nade", "price": 200, "col": "#6ab8ff"},
 	"smoke": {"name": "Smoke grenade", "kind": "nade", "price": 140, "col": "#d8e4ee"},
 	"cell": {"name": "Shield cell", "kind": "cell", "price": 240, "col": "#7ff0ff"},
 }
 const STIMS := ["rush", "redline", "ironskin", "steady"]
+const COOKED := ["blackout", "hollow", "hookline", "glasseye"]
 const SUPPLIES := ["shock", "smoke", "cell"]
 const STIM_MAX := 3               # stims of any kind
 const EACH_MAX := 2               # of each throwable, and of shield cells
@@ -37,6 +45,7 @@ const SMOKE_NEAR := 40.0          # closer than this they see you through it
 var g
 var on := ""                      # the stim working now
 var left := 0.0                   # and its seconds left
+var crash := 0.0                  # seconds left of what it takes back
 var scene = null                  # WeakRef to the scene it was taken in
 
 func _init(game):
@@ -53,7 +62,7 @@ func count(k: String) -> int:
 
 func stims() -> int:
 	var n := 0
-	for k in STIMS:
+	for k in STIMS + COOKED:
 		n += count(k)
 	return n
 
@@ -90,6 +99,14 @@ static func text(k: String) -> String:
 			return "25% less damage taken for 45 seconds."
 		"steady":
 			return "30% faster reloads and tighter aim for 60 seconds."
+		"blackout":
+			return "45% more damage for 40 seconds. Then you crash: 20% slower and 15% weaker for 20 seconds."
+		"hollow":
+			return "Half the damage taken for 40 seconds, and 20% slower while you feel nothing."
+		"hookline":
+			return "35% faster on your feet and on the reload for 40 seconds, and sprinting costs no stamina. It eats your health the whole time."
+		"glasseye":
+			return "60% tighter aim and 45% faster reloads for 60 seconds. You take 25% more damage."
 		"shock":
 			return "Stuns every enemy in the blast for 4 seconds, and drops their shields. Doesn't hurt anyone."
 		"smoke":
@@ -110,8 +127,17 @@ func card(k: String) -> String:
 func active() -> bool:
 	return left > 0.0 and scene != null and scene.get_ref() != null
 
+## Coming down off one of Slake's: no other stim takes until it is over.
+func crashing() -> bool:
+	return left <= 0.0 and crash > 0.0 and scene != null and scene.get_ref() != null
+
 func buff(stat: String) -> float:
-	return float(ITEMS[on].get(stat, 0.0)) if active() else 0.0
+	if active():
+		return float(ITEMS[on].get(stat, 0.0))
+	return float(ITEMS[on].down.get(stat, 0.0)) if crashing() else 0.0
+
+static func is_stim(k: String) -> bool:
+	return str(ITEMS.get(k, {}).get("kind", "")) == "stim"
 
 func free_sprint() -> bool:
 	return active() and bool(ITEMS[on].get("free_sprint", false))
@@ -121,28 +147,39 @@ func ready_stim() -> String:
 	var want := str(g.personal.st().get("stim", ""))
 	if count(want) > 0:
 		return want
-	for k in STIMS:
+	for k in STIMS + COOKED:
 		if count(k) > 0:
 			return k
 	return ""
 
 func use_stim(node) -> bool:
 	var k := ready_stim()
-	if k == "" or active():
+	if k == "" or active() or crashing():
 		return false
 	add(k, -1)
 	on = k
 	left = float(ITEMS[k].secs)
+	crash = float(ITEMS[k].get("down", {}).get("secs", 0.0))
 	scene = weakref(node)
 	return true
 
 ## The scene you're fighting in keeps the time.
 func step(dt: float):
+	if left <= 0.0:
+		crash = maxf(0.0, crash - dt)
+		return
 	left = maxf(0.0, left - dt)
+	var room = scene.get_ref() if scene != null else null
+	if room != null and ITEMS[on].has("drain") and not room.dead:
+		# never the last of it: it leaves you standing
+		room.player.hp = maxf(minf(float(room.player.hp), 1.0), float(room.player.hp) - float(ITEMS[on].drain) * dt)
+	if left <= 0.0 and crash > 0.0 and room != null:
+		g.notify("%s is wearing off, and it wants something back" % str(ITEMS[on].name), Color("#ff8a4a"))
 
 func clear():
 	on = ""
 	left = 0.0
+	crash = 0.0
 	scene = null
 
 # --------------------------------------------------------------- grenades

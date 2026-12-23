@@ -71,8 +71,8 @@ PEOPLE = {
     # --- syndicates
     "lamplighter": dict(name="The Lamplighter", role="boss", side="lantern", home="outlaw_port", title="Head of the Lantern Syndicate",
                         line="Nobody at Gallows Rock admits to having seen the Lamplighter. Everyone pays."),
-    "slake": dict(name="Mother Slake", role="boss", side="cinder_hand", home="clan_hold", title="Mother of the Cinder Hand",
-                  line="Cooks for half the Clans and sells the rest. Her kitchens move with the war."),
+    "slake": dict(name="Mother Slake", role="boss", side="cinder_hand", home="abandoned_works", title="Mother of the Cinder Hand",
+                  line="Cooks for half the Clans and sells the rest, out of three dead freighters nobody will admit to having seen."),
     # --- dealers: the smuggler contacts of task 6.5, as people
     "crowe": dict(name="Vesna Crowe", role="dealer", side="lantern", home="outlaw_port", title="Fixer", contact="crowe",
                   line="Runs the Lantern Market's back stalls. Moves anything, to anywhere, for a cut."),

@@ -389,6 +389,8 @@ func place_theme() -> String:
 		var o: Dictionary = ex.node.opts if "opts" in ex.node else {}
 		if str(o.get("mother", "")) != "":
 			return faction_theme(g.reputation.aboard())
+		if str(o.get("lair", "")) != "":
+			return "outlaw"
 		if ex.node.scene_file_path == ex.QUARTER:
 			return "oruun"
 		if bool(o.get("home", false)):
@@ -424,6 +426,8 @@ func space_theme() -> String:
 	for m in g.mothers.here(wi):
 		if (m.p as Vector2).distance_to(g.S.player) < g.mothers.REACH * 2.0:
 			return faction_theme(str(m.fac))
+	if g.dens.gloom() > 0.3:
+		return "outlaw"
 	var si: int = g.db.system_of(wi)
 	var own := "outlaw" if si == g.universe.outlaw_si() else faction_theme(g.galaxy.owner(si))
 	return "you" if turn % 2 == 0 or own == "" else own
