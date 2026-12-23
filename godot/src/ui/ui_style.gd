@@ -288,6 +288,17 @@ static func icon(name: String, tint: Color = ACCENT, scale := 1) -> Texture2D:
 
 static var _guns := {}
 
+## A gun as it is: its picture, or with attachments on it (gun_mods.gd) the
+## model itself.
+static func gun_view(g, gd: Dictionary) -> Texture2D:
+	var key := str(gd.get("key", "pistol"))
+	var tag := preload("res://src/onfoot/gun_mods.gd").tag(gd)
+	if tag != "" and g.get("vworld") != null and g.vworld != null:
+		var t: Texture2D = g.vworld.thumb("vx_gun_" + key + tag, Vector2i(212, 80), 0.0, Color(0, 0, 0, 1), 0.35, 1.0)
+		if t != null:
+			return t
+	return gun_pic(key)
+
 ## Picture of a gun by key (guns.png, art/voxel/pipeline/gun_pics.py), null
 ## for one that has none.
 static func gun_pic(key: String) -> Texture2D:

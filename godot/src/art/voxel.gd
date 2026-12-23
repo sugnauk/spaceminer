@@ -9,6 +9,7 @@ const Wardrobe := preload("res://src/art/wardrobe.gd")
 const Cloth := preload("res://src/onfoot/cloth.gd")
 const Layers := preload("res://src/art/layers.gd")
 const Limbs := preload("res://src/art/limbs.gd")
+const GunMods := preload("res://src/onfoot/gun_mods.gd")
 const VOXEL := 1.5
 const DIR := "res://assets/voxel/"
 const MAX_LIGHTS := 12
@@ -126,7 +127,9 @@ func sprite(name: String):
 	if sprites.has(name):
 		return sprites[name]
 	var s = null
-	if ResourceLoader.exists(DIR + name + ".png"):
+	if name.contains("+") or name.begins_with("vx_gmod_"):
+		s = GunMods.model(self, name)            # a gun with attachments on it
+	elif ResourceLoader.exists(DIR + name + ".png"):
 		var f := FileAccess.open(DIR + name + ".json", FileAccess.READ)
 		if f != null:
 			s = JSON.parse_string(f.get_as_text())

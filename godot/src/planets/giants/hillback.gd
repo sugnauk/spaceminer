@@ -103,7 +103,7 @@ func _init(hunt):
 	h = hunt
 	sc = h.sc
 	rng = h.rng
-	top = h.by_tier(HP)
+	top = h.by_tier(HP) * float(h.terms.get("weak", 1.0))      # a story's can be a smaller one
 	hp = top
 	for q in PARTS:
 		part[q[0]] = part_top(q[0])
@@ -1651,6 +1651,10 @@ func fx(ci: CanvasItem, vt: float):
 				var r := fmod(sc.t * 520.0 + i * GALE / 5.0, GALE)
 				ci.draw_arc(m, r, a - CONE * 0.95, a + CONE * 0.95, 20, Color(1.0, 0.95, 0.8, 0.30 * on * (1.0 - r / GALE)), 3.0)
 
+## How far the turf banked round it has gone down: 0 asleep, 26 when it is off its bed.
+func _sunk() -> float:
+	return 0.0 if st == "sleep" else smoothstep(4.3, 5.1, t) * 26.0 if st == "stir" else 26.0
+
 func draw(v):
 	var low := func(q: Vector2) -> float: return h.ground(q) + 1.0
 	for x in prints:
@@ -1678,8 +1682,8 @@ func draw(v):
 		v.put_limb("vx_gb_hill_boulder_%d" % int(x.v), Vector3(q.x, q.y, z), Basis(Vector3(0.6, 0.8, 0).normalized(), sc.t * 5.0 + float(x.r)), Vector3(0, 0, 11), 1.05 * float(x.k), 0.0, q.y + 40.0)
 	if st == "none" or not sc.visible_at(p, 420.0):
 		return
-	if st == "sleep" or (st == "stir" and t < 5.4):
-		var sink := 0.0 if st == "sleep" else smoothstep(4.3, 5.1, t) * 26.0
+	var sink := _sunk()
+	if sink < 26.0:
 		for b in Body.banks(p, yaw):
 			var over: float = b[4]
 			v.put(b[0], b[1], b[2], b[3], Color(0, 0, 0, 1), h.ground(b[1]) + over - sink * (1.0 + over / 14.0), b[1].y if over == 0.0 else _order() + (0.29 if b[1].y > p.y else 0.03) + (b[1].y - p.y) * 0.00002)      # in front of the shell and the ground on it, behind what grows there

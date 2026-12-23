@@ -39,7 +39,7 @@ STAND = ("idle",)
 WALK = ("walk0", "walk0h", "walk1", "walk1h")
 LAST = ("kneel",)
 # who you fight or walk with on foot (cast.gd): they walk, shoot, give up and fall
-MOVERS = ("roake", "corran", "halloran", "fenn", "marr", "shaw", "teague", "sorrel", "brack", "voll")
+MOVERS = ("roake", "corran", "halloran", "fenn", "marr", "shaw", "teague", "sorrel", "brack", "voll", "quayle", "pip")
 ARMS = ("idle", "talk0", "talk1", "fold", "hips")
 seg, rbox = S.seg, S.rbox
 
@@ -557,6 +557,52 @@ def morrow(m, f):
     S.collar(m, "steel2", "hazard", z1=30)
 
 
+def abara(m, f):
+    """Speaker of the settlers: a burnt-orange wrap over cream, and the brass speaking horn she is named for."""
+    put(m, f.torso(13, 27, g=1), "ivory")
+    S.tails(m, "ivory", "fabric_rust", z0=3)
+    wrap = f.torso(13, 28, g=2, gy=1) & (Y * 0.9 + (Z - 20) * 0.8 > -3.4)       # over one shoulder, across the front
+    put(m, wrap, "fabric_rust")
+    put(m, wrap & (Y * 0.9 + (Z - 20) * 0.8 < -1.6), "gold")
+    put(m, wrap & (np.floor((Y + Z + 60) / 3) % 3 == 0) & (Y * 0.9 + (Z - 20) * 0.8 > 0), "rust2")
+    S.belt(m, f, mat="wood_warm2", buckle="gold", g=2, pouches=False)
+    for i in range(12):                                             # the horn, slung across her back
+        t = i / 11.0
+        seg(m, (-8.6, 8 - 15 * t, 14 + 15 * t), (-8.6, 8 - 15 * min(1, t + 0.1), 14 + 15 * min(1, t + 0.1)), 1.0 + 3.4 * t ** 2.2, "brass")
+    put(m, np.sqrt((X + 8.6) ** 2 + (Y + 8.6) ** 2 + (Z - 30.6) ** 2) < 3.0, "bark2")
+
+
+def quayle(m, f):
+    """Reeve of Barrow Hill: a green apron, a spade on her back and the village handbell at her hip."""
+    put(m, f.torso(13, 27, g=1), "ivory2")
+    put(m, f.torso(12, 25, g=2, x0=1, y0=-5, y1=5), "atlas_green2")
+    S.tails(m, "atlas_green2", "ivory", z0=4)
+    put(m, f.torso(20, 28, g=2, gy=0) & (np.abs(AY - 3.4) < 0.8), "atlas_green2")
+    m.box(6, -3, 15, 8, 3, 19, "pine2")
+    for y in (-2, 0, 2):                                            # seedlings in the pocket
+        m.box(6, y, 19, 8, y + 1, 21 + (y == 0), "leaf3")
+    S.belt(m, f, mat="wood_warm2", buckle="brass", g=2, pouches=False)
+    q = np.hypot(X - 2, Y - 10.4)                                   # the bell
+    put(m, (q < 1.6 + (15 - Z) * 0.42) & (Z > 9) & (Z < 15), "gold")
+    put(m, (q < 0.9) & (Z >= 15) & (Z < 19), "wood_warm")
+    seg(m, (-8, 7, 8), (-8, -5, 38), 0.9, "wood_warm")
+    put(m, (np.abs(X + 8) < 0.9) & (np.abs(Y + 6.8) < 3.4) & (Z > 36) & (Z < 45), "steel")
+    put(m, (np.abs(X + 8) < 0.9) & (np.abs(Y + 6.8) < 3.4) & (Z > 43.4) & (Z < 45), "ter_dirt")
+
+
+def pip(m, f):
+    """Ten years old and on top of the hill: a striped jumper and a red kite."""
+    t = f.torso(13, 27, g=1)
+    put(m, t, "opt_yellow2")
+    put(m, t & (np.floor(Z / 2) % 2 == 0), "teal")
+    S.collar(m, "teal", "opt_yellow2", z1=30)
+    k = (np.abs(X + 7.6) < 0.8) & (np.abs(Y) / 9.0 + np.abs(Z - 28) / np.where(Z > 28, 9.0, 15.0) < 1)
+    put(m, k, "war_red")
+    put(m, k & ((AY < 0.7) | (np.abs(Z - 28) < 0.7)), "ivory")
+    for i in range(3):
+        m.box(-9, -2 + i, 9 - i * 3, -7, i, 11 - i * 3, "gold" if i % 2 else "ivory")
+
+
 G["c_sorrel"] = dict(shirt="corv_navy2", legs=("corv_navy2", "dark"), boots=("flat", "wood_warm2", "gold"), top=sorrel, **sleeve("ivory", "ivory2", "umbra_violet", "wood_warm2"))
 G["c_vosk"] = dict(shirt="war_red", legs=("dark", "umbra_black"), boots=("tall", "war_red2", "gold"), top=vosk, **sleeve("war_red", "war_red2", "gold", "dark"))
 G["c_marr"] = dict(shirt="gunmetal", legs=("dark", "umbra_black"), boots=("cuff", "bark2", "ivory2"), top=marr, **sleeve("umbra_black2", "dark", "ivory2", "wood_warm2"))
@@ -572,6 +618,9 @@ G["c_shaw"] = dict(shirt="war_red2", legs=("bark2", "dark"), boots=("tall", "bar
 G["c_voll"] = dict(shirt="ter_rego1", legs=("wood_warm2", "bark2"), boots=("cuff", "bark2", "white"), top=voll, **sleeve("ter_rego1", "ter_rego2", "war_red2", "wood_warm2"))
 G["c_lund"] = dict(shirt="white", legs=("neon_pink2", "umbra_violet"), boots=("cuff", "white2", "teal"), top=lund, **sleeve("white", "white2", "teal", "teal", roll=True))
 G["c_morrow"] = dict(shirt="gunmetal2", legs=("gunmetal2", "dark"), boots=("tall", "dark", "hazard"), top=morrow, **sleeve("steel2", "gunmetal", "hazard", "dark"))
+G["c_abara"] = dict(shirt="ivory", legs=("ivory2", "fabric_oat2"), boots=("flat", "wood_warm2", "gold"), top=abara, **sleeve("ivory", "ivory2", "gold", "bark"))
+G["c_quayle"] = dict(shirt="ivory2", legs=("wood_warm2", "bark2"), boots=("cuff", "olive2", "ter_dirt"), top=quayle, **sleeve("ivory2", "fabric_oat", "atlas_green2", "wood_warm2", roll=True))
+G["c_pip"] = dict(shirt="opt_yellow2", legs=("blue2", "corv_navy2"), boots=("cuff", "bark2", "war_red"), top=pip, **sleeve("opt_yellow2", "teal", "teal", "opt_yellow2"))
 K.PADS.update({
     "c_vosk": ("gold", "gold", "war_red", "war_red2", "gold"),
     "c_marr": ("plate", None, "ivory2", "gunmetal2", "war_red2"),
@@ -780,6 +829,22 @@ def shades(m):
     H.put(m, P.b(4.5, 5.6, -0.8, 0.8, 33.8, 34.6), "gold")
 
 
+def headwrap(m):
+    """A tall wrap in her own orange, a gold band at the brow, all the hair up in it."""
+    H.put(m, (hz > 36.4) & (m.g != 0), None)
+    lean = -(hz - 37) * 0.22                                        # it leans back
+    r = np.hypot((hx - lean) / 1.05, hy)
+    H.put(m, (hz > 36) & (hz < 47) & (r < 6.4 + 0.9 * np.sin((hz - 36) * 0.55) - np.clip(hz - 43, 0, 9) * 0.9), "fabric_rust")
+    H.put(m, (m.g == M["fabric_rust"]) & (np.floor((hz + hy * 0.7 + 40) / 2) % 3 == 0), "rust2")
+    H.put(m, (hz > 36) & (hz < 37.6) & (r < 6.6), "gold")
+
+
+def straw_hat(m):
+    wide_hat("ter_sand", "atlas_green2", "ter_flower", r=9.4, dent=False)(m)
+    for i in range(3):                                              # what grows in the garden, in the band
+        H.put(m, np.sqrt((hx - 4.6) ** 2 + (hy - 3 + i * 2.2) ** 2 + (hz - 39.8) ** 2) < 1.3, ("ter_flower", "white", "ter_flower")[i])
+
+
 def lamp_hat(shell, brim, lamp="lamp_white"):
     def on(m):
         H.put(m, P.dome(0.2, 37, 41.4, 3), shell)
@@ -833,6 +898,9 @@ def warden_cap(m):
 
 K.HAIRS.update({"rose": ("neon_pink2", "umbra_violet"), "platinum": ("ter_dust", "fabric_oat2")})
 FACES.update({
+    "abara": (dict(skin="slim", lid="lashes", eyes="brown", nose="broad", mouth="smile", ear="round", brow="straight", hair="buzz", colour="black", detail="lines", jewel="hoops"), headwrap),
+    "quayle": (dict(skin="round", lid="", eyes="moss", nose="button", mouth="level", ear="round", brow="heavy", hair="sidebraid", colour="ginger", detail="tired", mark="freckles"), straw_hat),
+    "pip": (dict(skin="round", lid="", eyes="moss", nose="button", mouth="grin", ear="round", brow="straight", hair="shag", colour="ginger", mark="freckles"), None),
     "sorrel": (dict(skin="slim", lid="narrow", eyes="violet", nose="straight", mouth="frown", ear="round", brow="straight", hair="tonsure", colour="white", beard="long", detail="lines"), monocle),
     "vosk": (dict(skin="broad", lid="narrow", eyes="amber", nose="straight", mouth="smirk", ear="round", brow="stern", hair="slick", colour="white", mark="claw", detail="lines"), circle),
     "marr": (dict(skin="slim", lid="", eyes="grey", nose="straight", mouth="level", ear="round", brow="stern", hair="sidebraid", colour="platinum"), hunter),

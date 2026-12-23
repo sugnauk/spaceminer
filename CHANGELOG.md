@@ -2,6 +2,22 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.298.0 (2026-12-23)
+
+- Gun attachments: 12 sights, barrels, silencers and grips that show on the gun, in your hands, on your back and on your armoury wall.
+- Every gun has up to three places: a sight, the end of the barrel and under the barrel. Whatever you fit takes on the gun's own colours.
+- Each one changes how the gun handles. The Hush silencer keeps you quieter, the Farglass scope sees further, the Owl eye shows enemies in the dark and the Bipod steadies you when you stand still.
+- Fit and take off attachments from your inventory, for free, and see what changes before you do.
+- Gun shops have a new attachment bench where you buy and fit them, and the crafting bench makes them too.
+- Better guns you find on jobs can come with attachments already on them.
+
+## v0.297.0 (2026-12-23)
+
+- New side story, Higher Ground: settlers on Mercato have built a village on a hill, and the hill is a sleeping Hillback. Three missions, from a lost survey peg to the morning it gets up.
+- Get everybody out of their houses before it wakes, call it with the herding horns and bring down the two people still on its back.
+- Then lead it home with the long horn, where it turns round and goes back to sleep, or call it out and fight it. What you do decides who thinks well of you and what people say about you.
+- Three new people with looks of their own: Speaker Abara, Hester Quayle and young Pip.
+
 ## v0.296.0 (2026-12-23)
 
 - Developer mode (Settings > Developer, or F8) can now jump you straight to any boss, giant beast, mission, linked run, story chapter, station, base, city or landing site, with gear to match.

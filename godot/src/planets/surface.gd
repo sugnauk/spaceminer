@@ -29,7 +29,8 @@ const Biomes := preload("res://src/planets/biomes.gd")
 const Flora := preload("res://src/planets/flora.gd")
 const Wildlife := preload("res://src/planets/wildlife.gd")
 const GiantHunt := preload("res://src/planets/giants/giant_hunt.gd")
-const HuntScenes := {"relay": preload("res://src/planets/giants/relay_hunt.gd"), "lake": preload("res://src/planets/giants/lake_hunt.gd")}      # a story's own (hunt.scene)
+const HuntScenes := {"relay": preload("res://src/planets/giants/relay_hunt.gd"), "lake": preload("res://src/planets/giants/lake_hunt.gd"),
+	"walk": preload("res://src/planets/giants/hill_walk.gd")}      # a story's own (hunt.scene)
 const Hunting := preload("res://src/planets/hunting.gd")
 const Survey := preload("res://src/planets/survey.gd")
 const Lively := preload("res://src/art/lively.gd")
@@ -992,7 +993,7 @@ const Terminal := preload("res://src/stations/shop_terminal.gd")
 var term                         # the shop terminal prompt while you are in a shop
 ## The city showroom has no ore, so its paint shop borrows mineral slots.
 const PAINT_SLOTS := [42, 43, 44, 45]
-const STAND_SKIP := ["catalogue", "suitshop", "wardrobe", "paintshop", "decor_cat", "missions", "lawdesk", "fabricator", "shipdir", "hauler"]
+const STAND_SKIP := ["catalogue", "suitshop", "wardrobe", "paintshop", "decor_cat", "missions", "lawdesk", "fabricator", "gunbench", "shipdir", "hauler"]
 const STAND_R := 24.0
 
 func _stands():
