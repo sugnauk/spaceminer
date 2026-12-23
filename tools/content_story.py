@@ -369,6 +369,7 @@ def validate_stories(people, orgs, contacts, commodities, sites):
         asks = [st["ask"] for st in s["steps"] if "ask" in st]
         flags |= {b["flag"] for b in s["finale"] + [o for a in asks for o in a["options"] + ([a["other"]] if "other" in a else [])]}
         flags |= {o["flag"] for st in s["steps"] for sp in st.get("stops", []) for o in sp.get("ask", {}).get("options", []) if "flag" in o}
+        flags |= {w["flag"] for st in s["steps"] for w in st.get("ways", {}).values()}
     for k, s in STORIES.items():
         assert s["name"] and s["pitch"], k
         assert s["who"] in people, (k, s["who"])
@@ -437,6 +438,9 @@ def validate_stories(people, orgs, contacts, commodities, sites):
                     assert b["flag"] and len(b["say"]) == 3, k
                     check_outcome(k, b)
             assert set(st.get("easier", {})) <= flags, (k, st["name"])
+            for w in st.get("ways", {}).values():
+                assert st["kind"] == "land" and w["flag"] and w["done"] and all(len(ln) == 3 and all(ln) for ln in w["done"]), (k, st["name"])
+                check_outcome(k, w)
             assert not st.get("board") or (st["kind"] == "jumpers" and st["captain"]), (k, st["name"])
             for ln in st.get("start", []) + st.get("done", []) + st.get("beats", []) + st.get("after", []):
                 assert len(ln) == 3 and all(ln), (k, ln)

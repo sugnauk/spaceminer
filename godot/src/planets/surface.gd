@@ -29,6 +29,7 @@ const Biomes := preload("res://src/planets/biomes.gd")
 const Flora := preload("res://src/planets/flora.gd")
 const Wildlife := preload("res://src/planets/wildlife.gd")
 const GiantHunt := preload("res://src/planets/giants/giant_hunt.gd")
+const RelayHunt := preload("res://src/planets/giants/relay_hunt.gd")
 const Hunting := preload("res://src/planets/hunting.gd")
 const Survey := preload("res://src/planets/survey.gd")
 const Lively := preload("res://src/art/lively.gd")
@@ -50,7 +51,7 @@ const WEATHER_SHADER := preload("res://shaders/weather.gdshader")
 const PadFly := preload("res://src/planets/pad_fly.gd")
 const FactionStyle := preload("res://src/factions/faction_style.gd")
 const Gear := preload("res://src/art/landing_gear.gd")
-const Thrusters := preload("res://src/art/thrusters.gd")
+const Parts := preload("res://src/art/ship_parts.gd")
 const StreetJobs := preload("res://src/planets/street_jobs.gd")
 const FieldJobs := preload("res://src/planets/field_jobs.gd")
 var pfly = null                  # v0.181 the flown final approach or lift-off here (pad_fly.gd)
@@ -222,7 +223,7 @@ func setup(game, o := {}):
 	terrain.liquid = water.mat
 	fauna = Wildlife.new(self)
 	if giant_job():
-		giant = GiantHunt.new(self, low)
+		giant = (RelayHunt if str(contract.hunt.get("scene", "")) == "relay" else GiantHunt).new(self, low)
 	if str(contract.get("type", "")) == "survey":
 		survey = Survey.new(self)
 	vox.view_tan = tan(deg_to_rad(VIEW_DEG))
@@ -1371,7 +1372,7 @@ func _process(dt: float):
 		elif street == null or not street.leaping(dt):
 			step_player(dt)
 	for e in enemies:
-		if not e.dead and not calm and pfly == null:
+		if not e.dead and not calm and pfly == null and (giant == null or not giant.drives(e, dt)):
 			step_enemy(e, dt)
 	if map.has("stops") and pfly == null and not g.smoke:
 		_trains_step(dt)
@@ -1917,6 +1918,8 @@ func update_near():
 			var room: int = g.sites.pack_room(int(o.res))
 			prompt = (g.controls.prompt("interact") + " Drill %s" % str(g.db.res(int(o.res)).name)) if room > 0 else "Backpack full: stow it in your ship"
 			return
+	if giant != null and giant.near_last():
+		return
 	SiteOffer.last(self)
 
 func interact():
@@ -2214,9 +2217,8 @@ func draw_room(v):
 		pfly.draw_ship(v)
 	elif visible_at(c0, ship_len):
 		var paint := ship_paint()
-		v.put(ship_model, c0, -PI * 0.5, ship_k, paint, ground_lift(c0) + 3.0, c0.y + ship_len * 0.45)
+		Parts.put_hull(v, ship_model, c0, -PI * 0.5, ship_k, paint, ground_lift(c0) + 3.0, c0.y + ship_len * 0.45, g.vworld.fit.parts.parked() if g != null and g.get("vworld") != null and not g.S.is_empty() else null)
 		Gear.draw(v, ship_model, c0, -PI * 0.5, ship_k, 1.0, 0.0, ground_lift(c0), c0.y + ship_len * 0.45, paint)
-		Thrusters.fit(v, ship_model, c0, -PI * 0.5, ship_k, paint, ground_lift(c0) + 3.0, c0.y + ship_len * 0.45)
 		v.add_light(ramp_p, ground_lift(ramp_p) + 12.0, 70.0, Color(0.5, 0.9, 1.0), 0.8)
 	_traffic_draw(v)
 	if map.has("stops"):

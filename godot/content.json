@@ -10257,6 +10257,25 @@
    "foe": "bandit",
    "faction": "",
    "desc": "High snowfields under the glacier. Nothing else hunts here."
+  },
+  {
+   "key": "singing_relay",
+   "story": true,
+   "name": "The Singing Relay",
+   "body": "pithead",
+   "planet": "pithead",
+   "kind": "camp",
+   "seed": 70417,
+   "pads": 1,
+   "max_cls": "L",
+   "law": "lawless",
+   "biome": "temperate",
+   "ground": "sand",
+   "ptype": "desert",
+   "ore": 0,
+   "foe": "husk",
+   "faction": "",
+   "desc": "A mast in the deep sand of Pithead, bound in Vharr growth. It sings to nobody, all day, in forty stolen voices."
   }
  ],
  "MOONS": [
@@ -16032,6 +16051,143 @@
      }
     },
     {
+     "kind": "land",
+     "at": "haven",
+     "foe": "",
+     "tier": 1,
+     "name": "The desert that sings",
+     "site": "singing_relay",
+     "job": "hunt",
+     "text": "Land on Pithead, cross the sand to the Vharr relay and silence it. Its song has woken something under the desert",
+     "brief": "The Swarm has a mast in the desert on Pithead, playing your recording to the dark and listening for who answers. Silence it. And walk softly, pilot. Something under the sand has started singing along.",
+     "start": [
+      [
+       "talbot",
+       "Farwatch",
+       "They made a copy of the song. A mast on Pithead plays it, and three grown throats in the sand pass it on. Then everything goes quiet, and they listen for who sings back."
+      ],
+      [
+       "Ilu",
+       "Crossroads",
+       "They play it wrong. It sounds like somebody calling your name in the wrong house."
+      ],
+      [
+       "talbot",
+       "Farwatch",
+       "The miners there say the desert hums now. They call it the Undersong, and they have stopped going out. It hunts by footsteps, so keep to the rock when you can."
+      ]
+     ],
+     "hunt": {
+      "mode": "giant",
+      "kind": "worm",
+      "name": "The Undersong",
+      "scene": "relay",
+      "weak": 0.6,
+      "read": [],
+      "tries": 0,
+      "broken": [],
+      "says": {
+       "eaten": [
+        [
+         "talbot",
+         "Farwatch",
+         "It took them off the sand like crumbs. They were marching in step, pilot. Do not march."
+        ]
+       ],
+       "relay": [
+        [
+         "talbot",
+         "Farwatch",
+         "That's the mast. The miners' breaker is still on its west leg, the yellow box. Pull it and the song stops dead. The thing under you will want to know who stopped it."
+        ],
+        [
+         "Ilu",
+         "Crossroads",
+         "Or take the glass, on the other side. That's what sings. The big one follows it. It doesn't care who is holding it, and it doesn't care who is standing there."
+        ]
+       ],
+       "cut": [
+        [
+         "Ilu",
+         "Crossroads",
+         "It's quiet. Oh. It heard that too."
+        ]
+       ],
+       "took": [
+        [
+         "talbot",
+         "Farwatch",
+         "You have the song now, and it knows. Throw the shard down by one of their throats, get clear, and let it come."
+        ],
+        [
+         "voice",
+         "Open channel",
+         "Put that down. It is ours. Put it down!"
+        ]
+       ],
+       "throat": [
+        [
+         "talbot",
+         "Farwatch",
+         "One throat gone, and everyone who was guarding it. I find I am not sorry."
+        ],
+        [
+         "Ilu",
+         "Crossroads",
+         "One left. It's singing with you now, not with them. Can you hear? It has the low part."
+        ]
+       ],
+       "led": [
+        [
+         "Ilu",
+         "Crossroads",
+         "Leave the shard for it. Please. It came all this way."
+        ]
+       ]
+      }
+     },
+     "ways": {
+      "led": {
+       "stand": {
+        "vharr": -5,
+        "concord": 3
+       },
+       "flag": "worm_led",
+       "done": [
+        [
+         "talbot",
+         "Farwatch",
+         "The relay is down and the pack that held it is under the desert. When the Swarm comes for your recorder now, it will come with fewer."
+        ],
+        [
+         "Ilu",
+         "Crossroads",
+         "It went down deep, still humming. I think it only wanted somebody to sing with. I know how that is."
+        ]
+       ]
+      },
+      "slain": {
+       "stand": {
+        "rust": 5,
+        "vharr": -3
+       },
+       "flag": "worm_slain",
+       "done": [
+        [
+         "haldane",
+         "Old Thunder",
+         "On foot? You killed the Undersong on foot? Kell wants to know what you used. The whole foundry wants to know."
+        ],
+        [
+         "Ilu",
+         "Crossroads",
+         "It only came because it heard us. I'm not angry. I just wanted somebody to say it."
+        ]
+       ]
+      }
+     }
+    },
+    {
      "kind": "jumpers",
      "at": "crossroads",
      "foe": "vharr",
@@ -16040,7 +16196,8 @@
      "cls": "corvette",
      "escorts": 3,
      "easier": {
-      "hunt_fleet": 1
+      "hunt_fleet": 1,
+      "worm_led": 2
      },
      "target": "The Listening Pack",
      "text": "A Vharr hunter pack has followed the recording to %s. Break it before it finds you docked",
@@ -16049,7 +16206,7 @@
       [
        "voice",
        "Open channel",
-       "You carry a stolen voice. We will take it out of you."
+       "The desert is silent. Only one stolen voice still sings, and you carry it. We will take it out of you."
       ]
      ],
      "beats": [

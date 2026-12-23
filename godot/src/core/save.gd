@@ -19,7 +19,8 @@ const SETTINGS := "user://settings.cfg"
 ## 13: belts are written packed (pack_rocks): each world's rocks as typed
 ##     columns instead of one dictionary per rock. read() unpacks them, so
 ##     the game only ever sees plain rocks; v12 saves load as they are.
-const VERSION := 13
+## 14: The Hunt has a new fourth mission (story.gd store_migrate).
+const VERSION := 14
 const ATLAS_VERSION := 12
 const PRE_ATLAS := ".pre-atlas"
 ## v0.47: offline time only finishes work you started (refining your own

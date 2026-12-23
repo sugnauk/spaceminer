@@ -84,13 +84,13 @@
   "fit_gun": [
    [
     3.75,
-    48.75,
-    13.5
+    26.96,
+    12.24
    ],
    [
     3.75,
-    -48.75,
-    13.5
+    -26.96,
+    12.24
    ]
   ],
   "fit_rad": [
@@ -155,6 +155,68 @@
  "fine": 0.48,
  "works": [
   {
+   "model": "vx_wk_tusker_fold_l",
+   "move": "wing",
+   "drive": [
+    "fold",
+    "boost"
+   ],
+   "s": -1,
+   "at": [
+    7.5,
+    -30.96,
+    9.8
+   ],
+   "name": "fold_l",
+   "pivot": [
+    8.94,
+    12.24,
+    5.48
+   ],
+   "hold": [
+    -20,
+    22,
+    30.959999999999997
+   ],
+   "from": [
+    78,
+    4,
+    6
+   ],
+   "fold": 1.72
+  },
+  {
+   "model": "vx_wk_tusker_fold_r",
+   "move": "wing",
+   "drive": [
+    "fold",
+    "boost"
+   ],
+   "s": 1,
+   "at": [
+    7.5,
+    30.96,
+    9.8
+   ],
+   "name": "fold_r",
+   "pivot": [
+    8.94,
+    -12.24,
+    5.48
+   ],
+   "hold": [
+    -20,
+    22,
+    30.959999999999997
+   ],
+   "from": [
+    78,
+    124,
+    6
+   ],
+   "fold": 1.72
+  },
+  {
    "model": "vx_wk_tusker_msl",
    "at": [
     0,
@@ -195,7 +257,15 @@
     ]
    ],
    "drive": "missile",
-   "under": true
+   "under": true,
+   "on": [
+    "fold_l",
+    "fold_r",
+    "fold_l",
+    "fold_r",
+    "",
+    ""
+   ]
   },
   {
    "model": "vx_wk_tusker_gun",

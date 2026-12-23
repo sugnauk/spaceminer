@@ -92,6 +92,7 @@ const GROUPS := {
 	"wreckers": "res://src/tests/tests_wreckers.gd",
 	"company": "res://src/tests/tests_company.gd",
 	"giants": "res://src/tests/tests_giants.gd",
+	"relay": "res://src/tests/tests_relay.gd",
 	"boosts": "res://src/tests/tests_boosts.gd",
 	"bosses": "res://src/tests/tests_bosses.gd",
 	"runs": "res://src/tests/tests_runs.gd",
@@ -179,6 +180,10 @@ func run():
 		return
 	if "--loops" in OS.get_cmdline_user_args():
 		preload("res://src/tests/loop_probe.gd").new(g, self).run()
+		g.get_tree().quit(0)
+		return
+	if "--relay-bot" in OS.get_cmdline_user_args():
+		load("res://src/tests/relay_bot.gd").new(g, self).run()
 		g.get_tree().quit(0)
 		return
 	if "--giant-bot" in OS.get_cmdline_user_args():

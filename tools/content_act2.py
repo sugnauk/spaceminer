@@ -1,4 +1,4 @@
-"""Act 2 of the main story (The Sixth Ship): "The Hunt", five missions that end
+"""Act 2 of the main story (The Sixth Ship): "The Hunt", six missions that end
 in choosing who you go to war with. Merged into STORIES by content_story.py,
 which says what every field means. Runs after "dead_air" and reads the flags
 its decisions left.
@@ -26,6 +26,12 @@ What this chain adds to the step table:
   easier   on jumpers, {flag: escorts}: how many come, by what you decided
   alt      {flag: {fields}}: a different step when that flag is set
   offers   {flag: helper} on jumpers: who else flies with you
+  ways     {way: outcome} on a land step that can end more than one way: the
+           scene says which (m.hunt.way) and settle() applies it, with the
+           outcome's own `done` lines after the step's
+
+The desert relay (kind land, hunt mode "giant", scene "relay") is played by
+planets/giants/relay_hunt.gd; `says` holds the lines said there.
 
 An `ending` whose options carry `war` (a faction) is the choice of who to go
 to war with (careers/war_side.gd). Closing the card is an answer too.
@@ -124,10 +130,34 @@ ACT2 = {
                  moot=dict(need=2, base={"fall_shared": 1, "hunt_kept": 1, "fall_claimed": -1},
                            won=dict(stand={"rust": 8}, help="rust", flag="clans_pledged", say=["haldane", "Old Thunder", "The moot has spoken, and for once it only said one thing. Our guns are with you against the Swarm."]),
                            lost=dict(stand={"rust": -2}, flag="clans_wait", say=["haldane", "Old Thunder", "The moot says wait. You'll fly the next one without us. Come back with something better than words."]))),
-            dict(kind="jumpers", at="crossroads", foe="vharr", tier=1, name="They come for the song", cls="corvette", escorts=3, easier={"hunt_fleet": 1}, target="The Listening Pack",
+            dict(kind="land", at="haven", foe="", tier=1, name="The desert that sings", site="singing_relay", job="hunt",
+                 text="Land on Pithead, cross the sand to the Vharr relay and silence it. Its song has woken something under the desert",
+                 brief="The Swarm has a mast in the desert on Pithead, playing your recording to the dark and listening for who answers. Silence it. And walk softly, pilot. Something under the sand has started singing along.",
+                 start=[["talbot", "Farwatch", "They made a copy of the song. A mast on Pithead plays it, and three grown throats in the sand pass it on. Then everything goes quiet, and they listen for who sings back."],
+                        ["Ilu", "Crossroads", "They play it wrong. It sounds like somebody calling your name in the wrong house."],
+                        ["talbot", "Farwatch", "The miners there say the desert hums now. They call it the Undersong, and they have stopped going out. It hunts by footsteps, so keep to the rock when you can."]],
+                 hunt=dict(mode="giant", kind="worm", name="The Undersong", scene="relay", weak=0.6, read=[], tries=0, broken=[], says=dict(
+                     eaten=[["talbot", "Farwatch", "It took them off the sand like crumbs. They were marching in step, pilot. Do not march."]],
+                     relay=[["talbot", "Farwatch", "That's the mast. The miners' breaker is still on its west leg, the yellow box. Pull it and the song stops dead. The thing under you will want to know who stopped it."],
+                            ["Ilu", "Crossroads", "Or take the glass, on the other side. That's what sings. The big one follows it. It doesn't care who is holding it, and it doesn't care who is standing there."]],
+                     cut=[["Ilu", "Crossroads", "It's quiet. Oh. It heard that too."]],
+                     took=[["talbot", "Farwatch", "You have the song now, and it knows. Throw the shard down by one of their throats, get clear, and let it come."],
+                           ["voice", "Open channel", "Put that down. It is ours. Put it down!"]],
+                     throat=[["talbot", "Farwatch", "One throat gone, and everyone who was guarding it. I find I am not sorry."],
+                             ["Ilu", "Crossroads", "One left. It's singing with you now, not with them. Can you hear? It has the low part."]],
+                     led=[["Ilu", "Crossroads", "Leave the shard for it. Please. It came all this way."]])),
+                 ways={
+                     "led": dict(stand={"vharr": -5, "concord": 3}, flag="worm_led",
+                                 done=[["talbot", "Farwatch", "The relay is down and the pack that held it is under the desert. When the Swarm comes for your recorder now, it will come with fewer."],
+                                       ["Ilu", "Crossroads", "It went down deep, still humming. I think it only wanted somebody to sing with. I know how that is."]]),
+                     "slain": dict(stand={"rust": 5, "vharr": -3}, flag="worm_slain",
+                                   done=[["haldane", "Old Thunder", "On foot? You killed the Undersong on foot? Kell wants to know what you used. The whole foundry wants to know."],
+                                         ["Ilu", "Crossroads", "It only came because it heard us. I'm not angry. I just wanted somebody to say it."]]),
+                 }),
+            dict(kind="jumpers", at="crossroads", foe="vharr", tier=1, name="They come for the song", cls="corvette", escorts=3, easier={"hunt_fleet": 1, "worm_led": 2}, target="The Listening Pack",
                  text="A Vharr hunter pack has followed the recording to %s. Break it before it finds you docked",
                  brief="Four of their hunters have jumped into Crossroads and they are listening. They know the song is yours. Meet them in the open.",
-                 start=[["voice", "Open channel", "You carry a stolen voice. We will take it out of you."]],
+                 start=[["voice", "Open channel", "The desert is silent. Only one stolen voice still sings, and you carry it. We will take it out of you."]],
                  beats=[["talbot", "Farwatch", "They are holding still. Four warships, holding still at Crossroads to listen. They can hear the recorder in your hold, pilot."],
                         ["voice", "Open channel", "You do not know what it says. You carry it, and you do not know."]],
                  done=[["sketh", "Open channel", "Enough. I am Sketh, and those were my best. I would rather talk to you than keep feeding you hunters."]],

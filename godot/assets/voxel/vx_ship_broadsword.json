@@ -190,11 +190,21 @@
     -27.6,
     13.35
    ],
-   "move": "turn",
+   "move": "wing",
    "axis": "z",
-   "drive": "thrust",
-   "sweep": -0.5,
-   "under": true
+   "drive": [
+    "fold",
+    "thrust"
+   ],
+   "sweep": 0.5,
+   "under": true,
+   "s": -1,
+   "stow": 0.92,
+   "hold": [
+    -45,
+    5,
+    29.6
+   ]
   },
   {
    "model": "vx_wk_broadsword_wing_r",
@@ -203,11 +213,21 @@
     27.6,
     13.35
    ],
-   "move": "turn",
+   "move": "wing",
    "axis": "z",
-   "drive": "thrust",
+   "drive": [
+    "fold",
+    "thrust"
+   ],
    "sweep": 0.5,
-   "under": true
+   "under": true,
+   "s": 1,
+   "stow": 0.92,
+   "hold": [
+    -45,
+    5,
+    29.6
+   ]
   },
   {
    "model": "vx_wk_broadsword_msl",

@@ -19,6 +19,7 @@ extends RefCounted
 ## (gear), docking.py (fire).
 
 const Voxel := preload("res://src/art/voxel.gd")
+const Parts := preload("res://src/art/ship_parts.gd")
 
 const LEG_FINE := 0.75           # world units per leg voxel at scale 1
 const SINK := 8.0                # leg voxels the hull sinks onto its legs
@@ -72,6 +73,8 @@ static func spec(v, model: String) -> Dictionary:
 	if s == null:
 		return {"legs": [], "feet": [], "engines": [], "k": 1.0, "style": made.style}
 	var sz: Vector2 = v.size_of(model)
+	if Parts.has_wings(v, model):          # it stands on what is left when the wings fold
+		s = v.sprite(Parts.body_of(v, model))
 	var u: float = Voxel.VOXEL * float(s.get("fine", 1.0))
 	var k := clampf(sz.y / (84.0 * Voxel.VOXEL), 0.45, 0.8)
 	var img: Image = s.tex.get_image() if s.get("volume_atlas", false) else null
