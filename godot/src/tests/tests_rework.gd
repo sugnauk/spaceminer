@@ -2954,7 +2954,14 @@ func test_role_crew():
 	for i in range(4):
 		rl.hire()
 	ok(rl.squad().size() == 4 and not rl.hire() and is_equal_approx(float(g.S.credits), 50000.0 - 4.0 * rl.SQUAD_FEE), "four crew hired for a fee each; the bay is then full")
-	var m: Dictionary = gr.offers("legal")[0]
+	var m: Dictionary = {}
+	for x in gr.offers("legal"):          # a wreck in space, not a job on the ground
+		if not x.has("site_key") and not x.has("warbase"):
+			m = x
+			break
+	if m.is_empty():                      # none on the board this time: make one of the first
+		m = gr.offers("legal")[0]
+		m.erase("site_key")
 	m.tier = 1      # Easy: the starter ship can take it
 	m.type = "clear"
 	m.tier = 1
