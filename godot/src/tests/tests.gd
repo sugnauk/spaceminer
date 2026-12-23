@@ -10,6 +10,17 @@ var passed := 0
 func _init(game):
 	g = game
 
+## A job at a wreck in space from a contract board, for tests that board one. The
+## board also posts ground jobs (a site_key) and war bases, in any order.
+func wreck_job(board := "legal") -> Dictionary:
+	var gr = g.ground
+	for x in gr.offers(board):
+		if not x.has("site_key") and not x.has("warbase"):
+			return x
+	var m: Dictionary = gr.make_offer(board == "illegal", "clear")
+	gr.offers(board).append(m)
+	return m
+
 func ok(cond: bool, what: String):
 	if cond:
 		passed += 1

@@ -2471,9 +2471,9 @@ func test_ground():
 	var gr = g.ground
 	gr.st().done = 0
 	gr.abandon()
-	ok(gr.offers("legal").size() == 3, "the contract hub has offers")
+	ok(gr.offers("legal").size() >= 3, "the contract hub has offers")
 	ok(gr.hidden_lock() != "", "the back room wants a known face first")
-	var m: Dictionary = gr.offers("legal")[0]
+	var m: Dictionary = t.wreck_job()
 	m.tier = 1      # Easy: the starter ship can take it
 	m.type = "clear"
 	m.tier = 1      # offers can roll a tier above yours (locked): take one you can
@@ -2553,7 +2553,7 @@ func test_ground():
 	ok(g.scenes.mode == "" and gr.active().is_empty() and float(g.S.credits) > before, "leaving by the airlock pays the contract")
 	ok(gr.hidden_lock() == "", "a finished job opens the back room")
 	# an illegal job: steal a core, get a crimestat, die, prison
-	var im: Dictionary = gr.offers("illegal")[0]
+	var im: Dictionary = t.wreck_job("illegal")
 	im.tier = 1      # Easy: the starter ship can take it
 	im.type = "core"
 	im.tier = 1
@@ -2954,14 +2954,7 @@ func test_role_crew():
 	for i in range(4):
 		rl.hire()
 	ok(rl.squad().size() == 4 and not rl.hire() and is_equal_approx(float(g.S.credits), 50000.0 - 4.0 * rl.SQUAD_FEE), "four crew hired for a fee each; the bay is then full")
-	var m: Dictionary = {}
-	for x in gr.offers("legal"):          # a wreck in space, not a job on the ground
-		if not x.has("site_key") and not x.has("warbase"):
-			m = x
-			break
-	if m.is_empty():                      # none on the board this time: make one of the first
-		m = gr.offers("legal")[0]
-		m.erase("site_key")
+	var m: Dictionary = t.wreck_job()
 	m.tier = 1      # Easy: the starter ship can take it
 	m.type = "clear"
 	m.tier = 1
@@ -7069,7 +7062,7 @@ func test_crafting_v26():
 	# behaviours, on foot in a site
 	var gr = g.ground
 	gr.abandon()
-	var m: Dictionary = gr.offers("legal")[0]
+	var m: Dictionary = t.wreck_job()
 	m.tier = 1      # Easy: the starter ship can take it
 	m.type = "clear"
 	m.wi = int(g.S.current)
@@ -9554,7 +9547,7 @@ func test_touch_foot_v28():
 	# derelict combat
 	var gr = g.ground
 	gr.abandon()
-	var m: Dictionary = gr.offers("legal")[0]
+	var m: Dictionary = t.wreck_job()
 	m.tier = 1      # Easy: the starter ship can take it
 	m.type = "clear"
 	m.tier = 1
