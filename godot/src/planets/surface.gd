@@ -23,6 +23,7 @@ const Dropships := preload("res://src/planets/dropships.gd")
 const CityGen := preload("res://src/planets/city_gen.gd")
 const CityForm := preload("res://src/planets/city_form.gd")
 const CityDepth := preload("res://src/planets/city_depth.gd")
+const Carriage := preload("res://src/stations/carriage.gd")
 const WildDepth := preload("res://src/planets/wild_depth.gd")
 const Biomes := preload("res://src/planets/biomes.gd")
 const Flora := preload("res://src/planets/flora.gd")
@@ -464,7 +465,7 @@ static func district_for(o: Dictionary) -> String:
 	if d != "":
 		return d
 	match str(o.get("spot", "")):
-		"market", "park", "river":
+		"market", "park", "river", "lift":
 			return "market"
 		"showroom":
 			return "show"
@@ -478,12 +479,12 @@ func _ride(to: String):
 		# one city: the train carries you along its line, no loading
 		var a: Vector2 = map.stops[CityForm.area_at(map, player.p).d]
 		var b: Vector2 = map.stops[to]
-		g.audio.play("launch", Vector2.ZERO)
-		ride = {"from": a, "to": b, "d": to, "t": 0.0, "dur": clampf(a.distance_to(b) / RIDE_SPEED, 3.0, 8.0)}
+		ride = {"from": a, "to": b, "at": str(CityForm.area_at(map, player.p).d), "d": to, "t": 0.0, "dur": clampf(a.distance_to(b) / RIDE_SPEED, 3.0, 8.0)}
 		near = null
 		if g.smoke or bool(g.settings.get("motion", false)):
-			_ride_step(99.0)
+			_ride_end(_free_spot(b))
 		else:
+			_train(ride.at).board(player.p, func(): g.audio.play("launch", Vector2.ZERO))
 			g.notify("Mag-train to the %s" % str(CityGen.NAMES.get(to, "")), Color("#7fe0ff"))
 		return
 	var o := opts.duplicate()
@@ -497,38 +498,72 @@ func _ride(to: String):
 	g.audio.play("tick", Vector2.ZERO)
 	leaving = g.scenes.switch("surface", o)
 
-## The ride: you're aboard, the camera follows the train; use or Esc hurries it.
+## The ride: you walk on through the train's doors as you would into a lift
+## (stations/carriage.gd), the camera follows it down the line, and you walk off
+## at the other end. Use or Esc hurries it.
 const RIDE_SPEED := 1000.0        # world units a second
-var ride := {}                    # {from, to, d, t, dur}
+const TRAIN_Y := 10.4 * 24.0      # the line
+var cam_rate := 6.0               # how fast the camera catches up (faster aboard)
+var ride := {}                    # {from, to, at (district you got on in), d (and off), t, dur}
+var trains := {}                  # district -> the middle car of the train at its platform
 
-func _ride_x() -> float:
-	return lerpf(ride.from.x, ride.to.x, smoothstep(0.0, 1.0, clampf(float(ride.t) / float(ride.dur), 0.0, 1.0)))
+func _train(at: String) -> Carriage:
+	if not trains.has(at):
+		var c := Carriage.new("train", "vx_city_train", "vx_city_traindoor", trains.size() * 2 + 1)
+		c.p = Vector2(map.stops[at].x, TRAIN_Y)
+		c.z = ground_lift(c.p)
+		trains[at] = c
+	return trains[at]
 
 func _ride_step(dt: float):
-	ride.t = float(ride.t) + dt * (3.0 if Input.is_action_pressed("interact") and float(ride.t) > 0.6 else 1.0)
-	player.p = Vector2(_ride_x(), ride.to.y)
-	player.moving = false
-	if float(ride.t) < float(ride.dur):
-		return
-	player.p = _free_spot(ride.to)
+	var car := _train(ride.at)
+	if car.riding():
+		ride.t = float(ride.t) + dt * (3.0 if Input.is_action_pressed("interact") and float(ride.t) > 0.6 else 1.0)
+		var u := clampf(float(ride.t) / float(ride.dur), 0.0, 1.0)
+		car.p.x = lerpf(ride.from.x, ride.to.x, smoothstep(0.0, 1.0, u))
+		car.z = ground_lift(car.p)
+		car.carry(player)
+		if u >= 1.0:
+			car.arrive()
+			g.audio.play("clamp", Vector2.ZERO)
+	car.step(dt, player)
+	if car.sound != "":
+		g.audio.play(car.sound, Vector2.ZERO, -8.0)
+	if not car.busy():
+		trains.erase(ride.at)             # it is the other platform's train now
+		trains[ride.d] = car
+		_ride_end(player.p)
+
+func _ride_end(p: Vector2):
+	player.p = p
 	player.face = PI * 0.5
 	opts.district = ride.d
 	ride = {}
-	g.audio.play("clamp", Vector2.ZERO)
 
-## The trains: one at each platform, or the one you're riding.
-const TRAIN_Y := 10.4 * 24.0 - 2.0
+## The trains that stand at the platforms open their doors as you come near.
+func _trains_step(dt: float):
+	for at in map.stops if ride.is_empty() else {}:
+		var c := _train(at)
+		var by: bool = absf(c.p.x - player.p.x) < 150.0 and absf(c.p.y - player.p.y) < 130.0
+		if by or c.k > 0.0:
+			c.step(dt, player, by)
+			if c.sound != "":
+				g.audio.play(c.sound, Vector2.ZERO, -10.0)
 
 func _trains_draw(v):
-	var at: Array = [_ride_x()] if not ride.is_empty() else (map.stops as Dictionary).values().map(func(p): return p.x)
-	for x in at:
-		for dx in [-92.0, 92.0]:
-			var p := Vector2(x + dx, TRAIN_Y)
+	for at in map.stops:
+		if not ride.is_empty() and at != ride.at and (at == ride.d or _train(ride.at).riding()):
+			continue                      # one track: nobody stands in your way
+		var c := _train(at)
+		for e in [-1.0, 1.0]:
+			var p := c.p + Vector2(e * CityGen.TRAIN_CAR, 0)
 			if visible_at(p, 200.0):
-				v.put("vx_city_train", p, 0.0, 1.0, Color(0, 0, 0, 1), ground_lift(p), p.y)
-		if not ride.is_empty():
-			var ahead := signf(ride.to.x - ride.from.x) * 200.0
-			v.add_light(Vector2(x + ahead, TRAIN_Y), ground_lift(Vector2(x, TRAIN_Y)) + 24.0, 170.0, Color(0.8, 0.95, 1.0), 1.4)
+				v.put("vx_city_train_nose", p, 0.0 if e > 0.0 else PI, 1.0, Color(0, 0, 0, 1), c.z, c.order())
+		if visible_at(c.p, 200.0):
+			c.draw(v)
+			c.light(v, Color(0.5, 0.9, 1.0))
+		if c.riding():
+			v.add_light(c.p + Vector2(signf(ride.to.x - ride.from.x) * 300.0, 0), c.z + 24.0, 170.0, Color(0.8, 0.95, 1.0), 1.4)
 
 ## The district you're in, in a capital: port, market or show ("" elsewhere).
 func district_now() -> String:
@@ -604,6 +639,10 @@ const MISSION_LOOKS := {
 	"den": {"sun_dir": Vector3(-0.72, 0.3, 0.63), "sun_col": Color(1.0, 0.84, 0.62), "sun_power": 0.95, "amb_col": Color(0.24, 0.21, 0.25),
 		"fill_col": Color(0.36, 0.32, 0.36), "rim_col": Color(1.0, 0.72, 0.42), "zenith": Color(0.32, 0.34, 0.5), "haze": Color(0.96, 0.72, 0.5),
 		"ranges": Color(0.5, 0.35, 0.3), "fog": Color(0.95, 0.7, 0.48, 0.5), "lamp": Color(1.0, 0.65, 0.3), "lamp_k": 0.7, "lamp_r": 140.0},
+	# ... and an Ice kraken's: the hour after sunset, blue on blue, what is under the ice brighter than the sky
+	"den_ice": {"sun_dir": Vector3(-0.62, 0.42, 0.62), "sun_col": Color(0.84, 0.90, 1.0), "sun_power": 0.74, "amb_col": Color(0.17, 0.20, 0.27),
+		"fill_col": Color(0.27, 0.33, 0.42), "rim_col": Color(0.6, 0.8, 1.0), "zenith": Color(0.05, 0.08, 0.2), "haze": Color(0.42, 0.5, 0.68),
+		"ranges": Color(0.2, 0.27, 0.4), "fog": Color(0.45, 0.55, 0.72, 0.5), "lamp": Color(1.0, 0.68, 0.34), "lamp_k": 1.1, "lamp_r": 160.0},
 	"camp": {"sun_dir": Vector3(-0.86, 0.12, 0.5), "sun_col": Color(1.0, 0.56, 0.32), "sun_power": 0.55, "amb_col": Color(0.12, 0.1, 0.16),
 		"fill_col": Color(0.25, 0.2, 0.28), "rim_col": Color(1.0, 0.5, 0.25), "zenith": Color(0.16, 0.12, 0.3), "haze": Color(0.95, 0.52, 0.3),
 		"ranges": Color(0.3, 0.2, 0.25), "fog": Color(0.9, 0.5, 0.3, 0.4), "lamp": Color(1.0, 0.55, 0.2), "lamp_k": 1.0, "lamp_r": 170.0},
@@ -620,6 +659,8 @@ const MISSION_LOOKS := {
 
 func mission_look(lk: Dictionary):
 	var kind := str(map.get("kind", ""))
+	if kind == "den" and str(map.get("beast", "")) == "kraken":
+		kind = "den_ice"
 	var ml: Dictionary = MISSION_LOOKS.get(kind, {})
 	if ml.is_empty():
 		return
@@ -1128,6 +1169,9 @@ func by_shuttle() -> bool:
 func _dev_spot(spot: String):
 	var p = null
 	match spot:
+		"lift":                    # back down from the roofs (street_lift.gd)
+			if (opts.get("lift_p", Vector2.INF) as Vector2) != Vector2.INF:
+				p = opts.lift_p
 		"plaza", "town":
 			if map.has("plaza"):
 				p = Vector2(map.plaza.get_center()) * T + Vector2(0, 3.0 * T)
@@ -1223,6 +1267,8 @@ func step_ok(from: Vector2, to: Vector2, r: float) -> bool:
 ## On foot (everyone): a blizzard drags at your boots (weather.gd).
 func move(p: Vector2, step: Vector2, r: float) -> Vector2:
 	step *= Weather.walk_mult(str(wx.kind), float(wx.strength))
+	if giant != null:
+		step *= giant.pace(p)          # swimming, where the ice broke
 	# a long step (running at a low frame rate) is several short ones: taken
 	# whole it is too much of a climb for a short flight of stairs
 	var n := ceili(step.length() / 3.0)
@@ -1311,6 +1357,8 @@ func _process(dt: float):
 	for e in enemies:
 		if not e.dead and not calm and pfly == null:
 			step_enemy(e, dt)
+	if map.has("stops") and pfly == null and not g.smoke:
+		_trains_step(dt)
 	step_allies(dt)
 	step_bullets(dt)
 	step_nades(dt)
@@ -1354,13 +1402,14 @@ func _process(dt: float):
 	if pfly != null:
 		focus = pfly.focus()
 	elif not ride.is_empty():
-		focus = player.p + Vector2(0, 60.0)
+		focus = player.p + Vector2(0, 14.0 - ground_lift(player.p) * vt)     # the line runs along a high terrace
+	cam_rate = move_toward(cam_rate, 16.0 if not ride.is_empty() and _train(ride.at).riding() else 6.0, dt * 14.0)
 	var ent = g.get("entrances")
 	if ent != null:
 		focus = ent.city_focus(self, focus)
 	if giant != null and pfly == null:
 		focus = giant.focus(focus)
-	cam = cam.lerp(focus, minf(1.0, dt * 6.0)) if dt > 0.0 else focus
+	cam = cam.lerp(focus, minf(1.0, dt * cam_rate)) if dt > 0.0 else focus
 	world.scale = Vector2(zoom, zoom * sy) * (pfly.zoom_k() if pfly != null else 1.0) * (ent.city_zoom(self) if ent != null else 1.0) * (giant.zoom() if giant != null else 1.0)
 	var half := vs / world.scale * 0.5
 	ridge_y = -(Gen.BASE_H + Gen.MAX_LV * Gen.LEVEL_H) * Gen.VOX * vt
@@ -1383,7 +1432,7 @@ func _process(dt: float):
 	vox.xray_p = player.p - Vector2(0, ground_lift(player.p) * vt)
 	_weather_step()
 	if giant != null:
-		giant.place_pit(vt)
+		giant.place_sand(vt)
 	water.step(dt)
 	terrain.update(ent.city_bake(self, view_rect) if ent != null else view_rect, world.scale, vt)
 	vox.queue_redraw()
@@ -2184,10 +2233,15 @@ func draw_room(v):
 	for a in allies:
 		if visible_at(a.p, 30.0):
 			acts.person(v, a, ground_lift(a.p), a.p.y + 0.1)
-	if not dead and not driving() and pfly == null and ride.is_empty():
+	if not dead and not driving() and pfly == null:
 		var pose := player_pose()
 		var lift: float = ground_lift(player.p) + player_bob(pose) + (street.lift() if street != null else 0.0)
-		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, player.p.y + 0.1, pose, {}, feel.your_kick())
+		var ord: float = player.p.y + 0.1
+		if not ride.is_empty():           # on the train's floor, over its cut side
+			var car := _train(ride.at)
+			lift += car.lift(player.p) - car.z
+			ord = car.your_order(player.p)
+		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, ord, pose, {}, feel.your_kick())
 	feel.draw(v)
 	acts.draw(v)
 	acts.draw_shots(v, GUN_H)

@@ -413,7 +413,7 @@ const CAST := {
 	"vx_cd_festoon": [], "vx_cd_festoon_v2": [], "vx_city_shop_shell": [],
 	"vx_sd_room_timber": [], "vx_sd_room_tile": [], "vx_sd_room_steel": [], "vx_sd_room_works": [], "vx_sd_room_stone": [], "vx_sd_room_office": [],
 	"vx_sd_hang_timber": [], "vx_sd_hang_tile": [], "vx_sd_hang_steel": [], "vx_sd_hang_works": [], "vx_sd_hang_stone": [], "vx_sd_hang_office": [], "vx_city_rail": [], "vx_city_rail_y": [], "vx_city_rail_y_side": [],
-	"vx_city_train": [], "vx_int_shopfront_low": [], "vx_cd_drape": [], "vx_cd_drape_v2": [], "vx_cd_drape_v3": []}
+	"vx_city_train": [], "vx_city_train_nose": [], "vx_city_railend": [], "vx_int_shopfront_low": [], "vx_cd_drape": [], "vx_cd_drape_v2": [], "vx_cd_drape_v3": []}
 
 const CARS := ["vx_cd_car", "vx_cd_car_v2", "vx_cd_car_v3"]
 ## Air traffic lanes: [row (tiles), height over the deck, direction, speed].

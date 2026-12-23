@@ -84,6 +84,9 @@ const SURFACE_TYPES := {
 	"tail": {"name": "Tail the mark", "desc": "Somebody in %s is passing secrets to %s. Pick them out of the market crowd, follow them without being seen, and record who they meet.", "kinds": [], "pay": 1.2},
 	"chase": {"name": "Run them down", "desc": "A courier in %s is carrying stolen goods for %s, and they run at the sight of trouble. Catch them before they're out of town. Alive and unhurt pays best.", "kinds": [], "pay": 1.0},
 	"witness": {"name": "Walk the witness", "desc": "Someone in the housing at %s will testify against %s. Walk them to the mag-train. People have been hired to stop them, and they look like anyone else.", "kinds": [], "pay": 1.35},
+	# over it and at the top of it (src/planets/rooftops.gd, after_hours.gd): a lift in a side street goes up
+	"rooftop": {"name": "Rooftops", "desc": "%s", "kinds": [], "pay": 1.4},
+	"afterhours": {"name": "After hours", "desc": "%s", "kinds": [], "pay": 2.2},
 }
 ## Street jobs: how often the legal board has one where there is a capital,
 ## who is behind them, and what can be different about one (m.sv; the card
@@ -91,6 +94,17 @@ const SURFACE_TYPES := {
 const STREET_ODDS := 0.5
 const STREET_FOES := {"bandit": "a pirate crew", "rust": "a gang of Clan outcasts", "guard": "a corporation"}
 const STREET_VARS := {"tail": ["ambush", "split", "rival"], "chase": ["ship", "friends", "drop"], "witness": []}
+## The two high jobs always have one of these, and the card says which.
+const HIGH_VARS := {
+	"rooftop": {
+		"gang": "The roofs over %s belong to %s, and the people under them pay for it. Take the lift up, put their leader down and break the rest.",
+		"bounty": "There's a price on the one who runs the roofs over %s for %s. They keep a ship up there. Get to them before they get to it.",
+		"jammers": "Four masts on the roofs over %s are jamming the whole district for %s. Take the lift up and cut them down, in any order you like."},
+	"afterhours": {
+		"home": "The owner of the top floor in %s is off-world tonight. What's in their safe is wanted elsewhere. Three ways in, private guards and cameras. If the alarm goes, the city police are there in a minute and a half.",
+		"works": "A shipmaker's design office at the top of a tower in %s keeps next year's plans on one table. Go in at night by any of three ways and bring them out. If the alarm goes, the city police are there in a minute and a half."}}
+const HIGH_FOES := {"rooftop": ["bandit", "rust"], "afterhours": ["guard"]}
+const AFTER_ODDS := 0.4          # how often the Back Room has an after-hours job where there is a capital
 const STREET_VAR_ODDS := 0.55
 ## Share of surface jobs at each kind of site that go in at night.
 const NIGHT_ODDS := {"bunker": 1.0, "camp": 0.5, "ore": 0.5, "cave": 0.4, "crash": 0.4}
@@ -115,6 +129,8 @@ func ensure_mode():
 		sc.register_mode("derelict", {"scene": "res://src/stations/derelict.gd", "sequence": seq, "exit_sequence": seq, "keep_sim": true})
 		sc.register_mode("warbase", {"scene": "res://src/stations/warbase_raid.gd", "sequence": seq, "exit_sequence": seq, "keep_sim": true})
 		sc.register_mode("heart", {"scene": "res://src/stations/heart_raid.gd", "sequence": seq, "exit_sequence": seq, "keep_sim": true})
+		sc.register_mode("roofs", {"scene": "res://src/planets/rooftops.gd", "sequence": "fade", "exit_sequence": seq, "keep_sim": true})
+		sc.register_mode("afterhours", {"scene": "res://src/planets/after_hours.gd", "sequence": "fade", "exit_sequence": seq, "keep_sim": true})
 
 func store_default() -> Dictionary:
 	return {"offers": {"legal": [], "illegal": []}, "made": {"legal": -99999.0, "illegal": -99999.0}, "made_si": {"legal": -1, "illegal": -1},
@@ -176,6 +192,10 @@ func offers(key: String) -> Array:
 			var gb: Dictionary = g.giants.offer(si)
 			if not gb.is_empty():
 				out.push_front(gb)
+		else:
+			var ah := street_offer(si, int(st().seq), "", true)
+			if not ah.is_empty():
+				out[0] = ah
 		g.dilemmas.board(key, si, out)
 		s.offers[key] = out
 	return s.offers[key]
@@ -357,34 +377,42 @@ func surface_offer() -> Dictionary:
 
 ## A job in the streets of this system's capital, now and then ({} for
 ## none). It has its own dice, so the rest of the board rolls as it did.
-func street_offer(si: int, salt: int, force := "") -> Dictionary:
+func street_offer(si: int, salt: int, force := "", illegal := false) -> Dictionary:
 	if g.get("sites") == null:
 		return {}
+	illegal = illegal or force == "afterhours"
 	var cities: Array = g.sites.sites_in_system(si).filter(func(x): return str(x.kind) == "city" and not x.get("story", false))
 	var r := RandomNumberGenerator.new()
-	r.seed = hash("street:%d:%d:%d" % [si, salt, int(g.S.get("galaxy", {}).get("seed", 0))])
-	if cities.is_empty() or (force == "" and r.randf() >= STREET_ODDS):
+	r.seed = hash("%s:%d:%d:%d" % ["after" if illegal else "street", si, salt, int(g.S.get("galaxy", {}).get("seed", 0))])
+	if cities.is_empty() or (force == "" and r.randf() >= (AFTER_ODDS if illegal else STREET_ODDS)):
 		return {}
 	var was := rng
 	rng = r
 	var site: Dictionary = cities[r.randi() % cities.size()]
-	var ty: String = force if force != "" else ["tail", "chase", "witness"][r.randi() % 3]
+	var ty: String = force if force != "" else ("afterhours" if illegal else ["tail", "chase", "witness", "rooftop"][r.randi() % 4])
 	var td: Dictionary = SURFACE_TYPES[ty]
-	var foe: String = STREET_FOES.keys()[r.randi() % STREET_FOES.size()]
-	var tier: int = g.dilemmas.tier_for(false, fit_tier(roll_tier(), g.db.system_of(g.sites.planet_of(site))))
+	var who: Array = HIGH_FOES.get(ty, STREET_FOES.keys())
+	var foe: String = who[r.randi() % who.size()]
+	var tier: int = g.dilemmas.tier_for(illegal, fit_tier(roll_tier(), g.db.system_of(g.sites.planet_of(site))))
 	var s := st()
 	s.seq = int(s.seq) + 1
-	var m := {"id": "g%d" % int(s.seq), "type": ty, "illegal": false, "foe": foe, "tier": tier, "wi": g.sites.planet_of(site),
-		"reward": surface_pay(tier, float(td.pay) * g.dilemmas.pay_mult(false)), "seed": r.randi(), "site": str(site.name), "site_key": str(site.key),
-		"name": "%s: %s" % [str(td.name), str(site.name)], "desc": str(td.desc) % [str(site.name), str(STREET_FOES[foe])]}
-	var vars: Array = STREET_VARS[ty]
-	if not vars.is_empty() and r.randf() < STREET_VAR_ODDS:
-		m.sv = str(vars[r.randi() % vars.size()])
+	var m := {"id": "g%d" % int(s.seq), "type": ty, "illegal": illegal, "foe": foe, "tier": tier, "wi": g.sites.planet_of(site),
+		"reward": surface_pay(tier, float(td.pay) * g.dilemmas.pay_mult(illegal)), "seed": r.randi(), "site": str(site.name), "site_key": str(site.key),
+		"name": "%s: %s" % [str(td.name), str(site.name)]}
+	if HIGH_VARS.has(ty):
+		var kinds: Dictionary = HIGH_VARS[ty]
+		m.sv = str(kinds.keys()[r.randi() % kinds.size()])
+		m.desc = str(kinds[m.sv]) % ([str(site.name), str(STREET_FOES[foe])] if ty == "rooftop" else [str(site.name)])
+	else:
+		m.desc = str(td.desc) % [str(site.name), str(STREET_FOES[foe])]
+		var vars: Array = STREET_VARS[ty]
+		if not vars.is_empty() and r.randf() < STREET_VAR_ODDS:
+			m.sv = str(vars[r.randi() % vars.size()])
 	rng = was
 	extras(m)
 	return m
 
-## The guided start's ground fight (guided_start.gd): a tier-1 job, taken at
+## A training fight on foot (tests and dev tools use it): a tier-1 job, taken at
 ## once. With a landing site key it is a surface job there ("clear" at a
 ## camp or ore field, "rescue" at a crash); with "" it is a bandit-held
 ## derelict in orbit of the planet you are at. Returns the contract, or {}

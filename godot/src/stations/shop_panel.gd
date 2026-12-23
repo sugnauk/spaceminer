@@ -237,7 +237,7 @@ func refresh():
 	card.add_theme_stylebox_override("panel", nope_style if nope_t > 0.0 else Kiosk.frame(tint, 10.0))
 	var key := ""
 	if n is String or str(n.get("kind", "")) in ["lift", "tram"]:
-		key = "door" + str(n.get("to", "")) + str(n.get("kind", "")) if n is Dictionary else "door"
+		key = "door" + str(n.get("to", "")) + str(n.get("kind", "")) + str(n.get("what", "")) if n is Dictionary else "door"
 	else:
 		key = str(n.item) + str(n.info) + str(g.S.credits)
 	key += "|" + g.controls.shown_device() + str(g.touch)

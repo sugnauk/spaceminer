@@ -139,23 +139,51 @@ func test_decks():
 	_off()
 
 func test_trams():
+	var pads: Array = []
+	var off: Array = []
+	var sizes: Array = []
+	for key in ["haven", "concord_prime", "clan_hold"]:
+		var rm = _enter(key)
+		sizes.append(rm.trams.size())
+		if not rm.trams.any(func(tr): return int(tr.dock) == rm.TramLines.PADS) and not rm.TramLines.SHUT.has(rm.shape):
+			pads.append(key)
+		for s in rm.stops:
+			var tr: Dictionary = rm.trams[int(s.line)]
+			tr.at = float(tr.lo if int(s.end) == 0 else tr.hi)
+			rm._place_tram(tr)
+			tr.car.side = float(tr.sides[int(s.end)])
+			for x in tr.car.d.at:
+				if rm.blocked(tr.car.front(float(x) * 1.5), 6.0):
+					off.append([key, s.line, s.end])
+	ok(sizes.all(func(n): return n >= 2 and n <= 3) and pads.is_empty(), "two or three trams to a station %s, one of them to the shuttle pads where a track fits %s" % [str(sizes), str(pads)])
+	ok(off.is_empty(), "nothing stands before a tram's doors %s" % str(off))
 	var room = _enter("concord_prime")
-	ok(room.trams.size() >= 3 and room.stops.size() == room.trams.size() * 2, "Concord Prime runs %d trams" % room.trams.size())
+	ok(room.stops.size() == room.trams.size() * 2, "Concord Prime runs %d trams" % room.trams.size())
 	var bad: Array = []
+	var steps: Array = []
 	for i in range(room.trams.size()):
 		for e in [0, 1]:
 			var from: Vector2 = room.stops[i * 2 + e].p
 			var to: Vector2 = room.stops[i * 2 + 1 - e].p
-			room.player.p = from + Vector2(0, 30)
+			room.player.p = from + Vector2(0, 6)
 			room.ride_tram(i, e)
-			for k in range(800):
-				if room.riding < 0:
-					break
+			var seen: Array = []
+			var out := 0.0          # how far you ever were from the tram while it ran
+			var secs := 0.0
+			while room.riding >= 0 and secs < 40.0:
 				room._step_trams(0.05)
-			if room.riding >= 0 or room.player.p.distance_to(to) > 60.0 or room.blocked(room.player.p, 6.0):
-				bad.append([i, e])
-	ok(bad.is_empty(), "each carries you from one end to the other and sets you down clear of the rails %s" % str(bad))
-	room.player.p = room.stops[0].p + Vector2(0, 34)
+				secs += 0.05
+				var car = room.trams[i].car
+				if car.stage != "" and (seen.is_empty() or seen[-1] != car.stage):
+					seen.append(car.stage)
+				if car.stage == "ride":
+					out = maxf(out, room.player.p.distance_to(car.spot()))
+			steps = seen
+			if room.riding >= 0 or room.player.p.distance_to(to) > 75.0 or room.blocked(room.player.p, 6.0) or out > 1.0 or secs > 18.0:
+				bad.append([i, e, seen, secs, room.player.p.distance_to(to)])
+	ok(steps == ["in", "turn", "shut", "ride", "open", "out"], "you walk in, turn round, the doors shut, it runs, they open, you walk out %s" % str(steps))
+	ok(bad.is_empty(), "each carries you from one end to the other and you step off clear of the rails %s" % str(bad))
+	room.player.p = room.stops[0].p
 	for tr in room.trams:
 		tr.at = float(tr.len) * 0.5
 	room.update_near()
@@ -227,4 +255,8 @@ func test_shop_signs():
 	ok(open > 8 and bare.is_empty(), "a sign hangs at each of the %d open shops %s" % [open, str(bare)])
 	var over: Array = room.shop_signs.all.filter(func(s): return s.nm == "vx_sg_gantry")
 	ok(not over.is_empty() and room.shop_signs.hides(over[0].p - Vector2(0, 12), 0.9) and not room.shop_signs.hides(over[0].p + Vector2(0, 30), 0.9), "you show through a sign you stand behind, and only then")
+	room = _enter("ember_verge")          # Medi-Spark backs onto Rustbanner Systems here
+	var med: Rect2 = room.shop_rect(Items.zone_index("pharmacy"))
+	var sys: Array = room.shop_signs.all.filter(func(s): return s.nm == "vx_sg_rustbanner_systems")
+	ok(sys.size() == 1 and room.shop_signs.aside(sys[0], med.get_center()) and not room.shop_signs.aside(sys[0], sys[0].p + Vector2(0, 60)), "a sign steps aside while you are in the shop behind it")
 	_off()

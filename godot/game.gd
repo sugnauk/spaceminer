@@ -850,7 +850,7 @@ func _ready():
 			personal.grant("pack", pk)
 			personal.wear("pack", pk)
 		if args[i] == "--guided" and i + 1 < args.size():
-			# dev: jump the guided start to a step, for renders (land, ground, careers)
+			# dev: jump the guided start to a step, for renders (tour, pick, job:mine, shop, careers)
 			guided.dev_jump.call_deferred(args[i + 1])
 		if args[i] == "--board":
 			# dev: a disabled cargo ship beside you, then aboard it on foot
@@ -871,6 +871,9 @@ func _ready():
 				gm = preload("res://src/onfoot/foot_bot.gd").dev_mission(self, gm)
 			ground.st().active = gm
 			ground.board.call_deferred()
+		if args[i] == "--high" and i + 1 < args.size():
+			# dev: over a capital city (-- --high front|service|roof|lift --g-type rooftop|afterhours)
+			preload("res://src/onfoot/foot_bot.gd").dev_high.call_deferred(self, args[i + 1])
 		if args[i] == "--surface" and i + 1 < args.size():
 			# dev: straight onto a planet site on foot, no descent (add
 			# --surface-pad N, --surface-spot plaza|wreck|camp|ore|yard|ridge)

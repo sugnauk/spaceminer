@@ -68,6 +68,11 @@ const LOOT := {
 	"hb_horn": {"name": "Hillback horn", "size": 2, "stack": 2, "value": 2400.0, "col": "#efe2c6", "icon": "horn"},
 	"hb_shell": {"name": "Hillback shell stone", "size": 2, "stack": 2, "value": 1900.0, "col": "#6b7350", "icon": "shield"},
 	"hb_amber": {"name": "Hillback amber", "size": 1, "stack": 2, "value": 1300.0, "col": "#d9ff5a", "icon": "drop"},
+	"kr_hook": {"name": "Kraken hook", "size": 2, "stack": 2, "value": 3200.0, "col": "#c9d3d8", "icon": "horn"},
+	"kr_crown": {"name": "Kraken crown spine", "size": 2, "stack": 2, "value": 2600.0, "col": "#8b9aa8", "icon": "horn"},
+	"kr_fin": {"name": "Kraken fin", "size": 2, "stack": 2, "value": 2400.0, "col": "#35425f", "icon": "hide"},
+	"kr_eye": {"name": "Kraken eye", "size": 1, "stack": 2, "value": 3400.0, "col": "#54f0ff", "icon": "gem"},
+	"kr_ink": {"name": "Kraken light gland", "size": 1, "stack": 2, "value": 1800.0, "col": "#1d8fa8", "icon": "drop"},
 	"trophy": {"name": "Alpha trophy", "size": 2, "stack": 1, "value": 1500.0, "col": "#ffb347", "icon": "horn"},
 }
 ## Slots a suit piece takes in the pack.
@@ -650,7 +655,7 @@ func drop_into(items: Array, k: String, n: int) -> int:
 func at_ship() -> bool:
 	var sc = g.get("scenes")
 	if sc != null and sc.in_mode():
-		return not str(sc.get("mode")) in ["derelict", "warbase", "heart"]
+		return not str(sc.get("mode")) in ["derelict", "warbase", "heart", "roofs", "afterhours"]
 	var ex = g.get("exchange")
 	if ex != null and ex.get("node") != null:
 		return false
@@ -662,7 +667,7 @@ func at_market() -> bool:
 	if ex != null and ex.get("node") != null:
 		return true
 	var sc = g.get("scenes")
-	if sc != null and sc.in_mode() and str(sc.get("mode")) in ["derelict", "warbase", "heart"]:
+	if sc != null and sc.in_mode() and str(sc.get("mode")) in ["derelict", "warbase", "heart", "roofs", "afterhours"]:
 		return false
 	return g.get("merchant") != null and g.merchant.docked()
 

@@ -23,6 +23,7 @@ func fresh():
 	g.ground.rng.seed = 1234      # on-foot offers (and so derelict layouts) too
 	g.bosses.rng.seed = 4545      # named bosses: their contracts and drops
 	g.giants.rng.seed = 2626      # giant beasts: which one, and where
+	g.runs.rng.seed = 7273        # linked runs: their contacts, places and guards
 	g.smuggling.rng.seed = 6565   # bribes and contact runs
 	g.people.rng.seed = 1003      # rival hunts and freight runs (10.3)
 	if g.get("tactics") != null:
@@ -85,6 +86,7 @@ const GROUPS := {
 	"missions": "res://src/tests/tests_missions.gd",
 	"offers": "res://src/tests/tests_offers.gd",
 	"streets": "res://src/tests/tests_streets.gd",
+	"roofs": "res://src/tests/tests_roofs.gd",
 	"side": "res://src/tests/tests_side.gd",
 	"marks": "res://src/tests/tests_marks.gd",
 	"flagship": "res://src/tests/tests_flagship.gd",

@@ -20,6 +20,7 @@ static var SPOT := {}
 func place(_spot: Array) -> bool:
 	var v = SPOT[names[i]]
 	var g = game
+	g.planet_view.places.budget = 1000000          # no waiting for the city to be painted
 	if v.size() > 3:
 		var si: int = g.db.system_by_key(str(v[3]))
 		var wi: int = g.universe.station_planet(si)

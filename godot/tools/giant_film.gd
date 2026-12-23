@@ -1,14 +1,18 @@
 extends SceneTree
 ## Dev tool: a giant beast doing one thing, moment by moment, in its real
 ## place. Run under xvfb-run:
-##   godot --path godot --fixed-fps 60 -s res://tools/giant_film.gd -- out.png <what> [frames, e.g. 10,40,60] [cols] [full] [tier 3-5] [px wide]
+##   godot --path godot --fixed-fps 60 -s res://tools/giant_film.gd -- out.png <what> [frames, e.g. 10,40,60 or 0-300/2] [cols] [full] [tier 3-5] [px wide]
 ## what: signs, bait, camp, map (from far off), wake, breach, leap, spit, gulp
 ## (a grenade down its throat), pit, tail, coil, run, last, strike, inhale,
 ## swallow, death, dead. For the Hillback put hill: in front: hill:signs, bait,
 ## crag, camp, map, sleep, wake, walk, charge, crash, wall, stamp, shake, hook,
-## sweep, burst, pant, run, last, roar, gulp, death, dead. Frames count from the start of the move; you can't be
+## sweep, burst, pant, run, last, roar, gulp, death, dead. For the Ice kraken
+## put kraken: in front: kraken:signs, sign1, sign2, bait, camp, map, lurk, wake,
+## punch, slam, floe, sweep, throw, cut, surface, ram, crash, loom, gulp, fall,
+## run, last, snap, slap, spit, death, dead. Frames count from the start of the move; you can't be
 ## put down. full: a picture a frame (out_<frame>.png) at full size with the
-## screen display instead of one sheet.
+## screen display instead of one sheet; out.jpg with a range of frames gives
+## numbered pictures ready for ffmpeg.
 
 const G := preload("res://src/planets/giants/giants.gd")
 var game: Node
@@ -34,7 +38,7 @@ func _initialize():
 	if what.contains(":"):
 		kind = what.get_slice(":", 0)
 		what = what.get_slice(":", 1)
-	if a.size() > 2: times = Array(a[2].split(",")).map(func(x): return int(x))
+	if a.size() > 2: times = _frames(a[2])
 	if a.size() > 3: cols = int(a[3])
 	if a.size() > 4: full = a[4] == "full"
 	if a.size() > 5: tier = int(a[5])
@@ -43,6 +47,12 @@ func _initialize():
 	var main: Node = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	game = main if main.get("S") != null else main.get_child(0)
+
+## "10,40,60", or "0-300/2": every second frame up to 300.
+func _frames(q: String) -> Array:
+	if not q.contains("-"):
+		return Array(q.split(",")).map(func(x): return int(x))
+	return range(int(q.get_slice("-", 0)), int(q.get_slice("-", 1).get_slice("/", 0)), maxi(1, int(q.get_slice("/", 1))) if q.contains("/") else 1)
 
 func board():
 	var g = game
@@ -64,7 +74,7 @@ func board():
 	m.seed = 7
 	if what in ["dead"]:
 		m.hunt.done = true
-		m.hunt.broken = ["collar", "jaws"] if kind == "worm" else ["brow", "horns"]
+		m.hunt.broken = {"worm": ["collar", "jaws"], "hill": ["brow", "horns"], "kraken": ["arms", "eye"]}[kind]
 	g.ground.st().active = m
 	g.S.current = g.sites.planet_of(st)
 	g.sites.enter(str(st.key), 0, {})
@@ -74,8 +84,8 @@ func setup():
 	room._dev_storm = 0.0
 	var h = room.giant
 	w = h.beast
-	if kind == "hill":
-		_setup_hill(h)
+	if kind != "worm":
+		call("_setup_" + kind, h)
 		return
 	var mid: Vector2 = h.field.get_center() + Vector2(0, 40)
 	spot = h.sand_near(mid, 40.0)
@@ -239,6 +249,103 @@ func _setup_hill(h):
 			w.turn = 0
 	room.player.p = spot
 
+func _setup_kraken(h):
+	h.terms.read = ["rig", "carcass", "dome"] if not what.begins_with("sign") else []
+	var c: Vector2 = h.field.get_center()
+	match what:
+		"map":
+			room.zoom = 0.55
+			spot = c
+			return
+		"signs", "sign1", "sign2":
+			spot = h.signs[{"signs": 0, "sign1": 1, "sign2": 2}[what]].p + Vector2(20, 110)
+			return
+		"bait":
+			h.phase = "bait"
+			spot = h.baits[0].p + Vector2(20, 54)
+			return
+		"camp":
+			spot = h.camp + Vector2(40, 30)
+			return
+		"lurk":
+			h.phase = "bait"
+			spot = c + Vector2(60, 60)
+			w.p = spot + Vector2(-60, -60)
+			return
+		"dead":
+			spot = w.loot_at().p + Vector2(20, 60)
+			return
+		"wake":
+			h.phase = "bait"
+			spot = h.baits[0].p + Vector2(-30, 230)
+			h._baited(h.baits[0])
+			return
+	h.phase = "fight"
+	h.cam_k = 1.0
+	w.cd = 99.0
+	w.st = "deep"
+	spot = c + Vector2(130, 90)
+	room.player.p = spot
+	if what in ["punch", "slam", "floe", "sweep", "throw", "cut"]:
+		if what == "floe":
+			spot = h.slabs[4].p + Vector2(20, 10)
+		room.player.p = spot
+		for i in range(3):
+			var a: Dictionary = w.arms[i]
+			a.p = w.lake.inside(spot + [Vector2(-190, -110), Vector2(170, -190), Vector2(-60, -330)][i])
+			a.bear = (spot - a.p).angle()
+			a.z = w.DOWN
+			a.pose = w.Body.POSES.up.duplicate()
+			w._put(a, "idle")
+			w._break_out(a.p, 44.0)
+		match what:
+			"punch":
+				w._mark(w.arms[3], spot + Vector2(10, -70))
+			"slam", "floe", "cut":
+				w._do(w.arms[0], "slam")
+			"sweep":
+				w._do(w.arms[0], "sweep")
+			"throw":
+				w._do(w.arms[2], "throw")
+		return
+	if what == "surface":
+		w._surface()
+		return
+	w.changed = true
+	for a in w.arms:
+		a.st = "gone"
+		a.hp = 0.0
+	w.part.arms = 0.0
+	w.st = "swim"
+	w.glow = 1.0
+	w.p = spot + Vector2(-330, -120)
+	match what:
+		"swim":
+			w.p = spot + Vector2(-200, -80)
+		"ram":
+			spot += Vector2(0, 60)
+			w._line_up()
+		"crash":
+			spot = h.slabs[4].p + Vector2(190, 40)
+			w.p = h.slabs[4].p + Vector2(-330, -60)
+			room.player.p = spot
+			w._line_up()
+		"loom", "gulp":
+			w._loom()
+		"fall":
+			w.lake.open(spot, 90.0)
+			w.lake.open(spot + Vector2(110, 10), 60.0)
+		"run":
+			w.hp = w.top * 0.2
+			w._run()
+		"last", "snap", "slap", "spit", "death":
+			w.hp = w.top * 0.1
+			w.p = h.lair
+			spot = h.lair + Vector2(150, 330)
+			room.player.p = spot
+			w._haul()
+	room.player.p = spot
+
 func _process(dt: float) -> bool:
 	frame += 1
 	var f := frame - 262
@@ -253,7 +360,7 @@ func _process(dt: float) -> bool:
 		OS.kill(OS.get_process_id())       # it never got going: see the log
 		return true
 	game.controls.device = "pad"
-	if kind == "hill" or w.swallow.is_empty():
+	if kind != "worm" or w.swallow.is_empty():
 		room.player.p = spot
 	room.aim = (w.look_at() - spot).normalized() if w.look_at() != spot else Vector2.UP
 	room.player.face = room.aim.angle()
@@ -263,14 +370,29 @@ func _process(dt: float) -> bool:
 		room.throw_nade(spot, w.mouth, true)
 	if what == "swallow" and f == 90:
 		w._swallow()
-	if what == "death" and f == 130:
+	if kind == "kraken":
+		if what == "cut" and f == 95:
+			w._strike(w.spots.filter(func(x): return x[1] == "arm" and int(x[4].i) == 0)[0], 9999.0)
+		if what in ["snap", "slap", "spit"] and f == 215:
+			w.last = {"snap": "", "slap": "snap", "spit": "snap"}[what]
+			w.turn = 1 if what == "slap" else 0
+			if what == "snap":
+				w._snap()
+		if what == "gulp" and f == 135:
+			room.throw_nade(spot, Vector2(w.hp3.x, w.hp3.y) + w.fwd() * 60.0, true)
+		if what == "death" and f == 215:
+			w._die()
+	elif what == "death" and f == 130:
 		w._die()
 	var now := Time.get_ticks_usec()
 	if times.has(f - 1):
 		print("picture %d: %.0f ms, %d draws" % [f - 1, (now - cost) / 1000.0, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
 		var im := root.get_texture().get_image()
 		if full:
-			im.save_png(out.trim_suffix(".png") + "_%d.png" % (f - 1))
+			if out.ends_with(".jpg"):
+				im.save_jpg(out.trim_suffix(".jpg") + "_%04d.jpg" % strip.size(), 0.93)
+			else:
+				im.save_png(out.trim_suffix(".png") + "_%d.png" % (f - 1))
 			strip.append(null)
 		else:
 			strip.append(im)

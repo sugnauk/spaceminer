@@ -20,11 +20,12 @@ const LEAN := 21.0
 const WALL := 43.0              # voxels: over the rail of goods along a shop's back wall
 const KITCHEN := 38.0           # a kitchen's menu boards
 const GANTRY := 18.0            # a sign over an entrance
+const VIEW := 0.9               # tan of the camera's 42 degrees: how far north height reaches
 const STEP := 15.0              # from a shop's edge to the middle of its floor plate
 const NEON := ["back_room", "grav_grill", "the_slag_pit", "kickstart", "fade_flux", "nebula_threads", "drone_fleets", "chroma_works", "umbra"]
 
 var room
-var all: Array = []             # {nm, p, z, order, fl, seed, neon}
+var all: Array = []             # {nm, p, z, fl, seed, neon, covers (floors of shops behind it)}
 var mats: Array = []            # {nm, p, z, fl}
 
 static func slug(name: String) -> String:
@@ -52,6 +53,26 @@ func build():
 		for s in room.quarter.floor_signs:
 			mats.append({"nm": model(s[0]) + "_mat", "p": s[1], "z": room.floor_z(s[1]), "fl": room.quarter.f})
 
+	for s in all:
+		s["covers"] = _covers(s)
+
+## The open shops a sign stands in front of: some decks set shops back to back.
+func _covers(s: Dictionary) -> Array:
+	var p: Vector2 = s.p
+	var out: Array = []
+	for z in range(Items.ZONES.size()):
+		if room.zone_open(z) and room.zone_floor(z) == int(s.fl):
+			var r: Rect2 = room.shop_rect(z)
+			var up: float = (float(s.z) - room.shop_z(z) + HIGH) * VIEW + LEAN
+			if r.end.y <= p.y + 1.0 and r.intersects(Rect2(p.x - HALF, p.y - up, HALF * 2.0, up)):
+				out.append(r.grow(6.0))
+	return out
+
+## A sign gets out of the way while you are in a shop it covers; its name is
+## still in the floor before its own door.
+func aside(s: Dictionary, p: Vector2) -> bool:
+	return s.covers.any(func(r): return r.has_point(p))
+
 func _shop(z: int):
 	var zd: Dictionary = Items.ZONES[z]
 	var nm := str(room.shop_sign(z)[0])
@@ -76,7 +97,7 @@ func draw(v, t: float, still: bool):
 		if int(m.fl) == room.fl and room.visible_at(m.p, HALF, float(m.z)):
 			v.put(m.nm, m.p, 0.0, 1.0, Color(0, 0, 0, 1), float(m.z), -7000.0 + (m.p as Vector2).y)
 	for s in all:
-		if int(s.fl) == room.fl and room.visible_at(s.p, HALF, float(s.z)):
+		if int(s.fl) == room.fl and room.visible_at(s.p, HALF, float(s.z)) and not aside(s, room.player.p):
 			v.put(face(s, t, still), s.p, 0.0, 1.0, Color(0, 0, 0, 1), float(s.z), (s.p as Vector2).y + 0.6)
 
 ## The model to draw now: a neon sign stutters for a moment every so often.
@@ -90,7 +111,7 @@ static func face(s: Dictionary, t: float, still: bool) -> String:
 func hides(p: Vector2, view_tan: float) -> bool:
 	for s in all:
 		var q: Vector2 = s.p
-		if int(s.fl) == room.fl and absf(p.x - q.x) < HALF + 8.0 and p.y < q.y and p.y > q.y - (float(s.z) - room.floor_z(p) + HIGH) * view_tan - LEAN:
+		if int(s.fl) == room.fl and not aside(s, p) and absf(p.x - q.x) < HALF + 8.0 and p.y < q.y and p.y > q.y - (float(s.z) - room.floor_z(p) + HIGH) * view_tan - LEAN:
 			return true
 	return false
 

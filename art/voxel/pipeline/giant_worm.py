@@ -280,37 +280,6 @@ def sand(m, on, seed):
     m.fill(on & (np.sin((X * 0.45 + Y + 9 * n) * 0.9) > 0.82), "ter_dirt")
 
 
-def lip():
-    """Sand heaped round a body that stands out of it."""
-    m = V.Model(112, 112, 13)
-    X, Y, Z = m._grid()
-    n = noise3(m.g.shape, 13, 71)
-    r = np.hypot(X, Y)
-    h = 11.0 * np.exp(-((r - 32) / 9.5) ** 2) * (0.62 + 0.75 * n[:, :, :1])
-    sand(m, (Z < h) & (h > 0.7) & (r > 22), 72)
-    rng = np.random.default_rng(7)
-    for _ in range(34):                                                # clods rolled down it
-        a, q = rng.random() * math.tau, 36 + rng.random() * 15
-        s = 0.9 + rng.random() * 1.9
-        m.dot(math.cos(a) * q, math.sin(a) * q, s * 0.6, "ter_sand" if rng.random() < 0.7 else "ter_dirt", s)
-    return m
-
-
-def wake():
-    """The ridge a body pushes up just under the sand. Its way is +x."""
-    m = V.Model(66, 46, 12)
-    X, Y, Z = m._grid()
-    n = noise3(m.g.shape, 11, 75)[:, :, :1]
-    t = np.clip((X + 32) / 64, 0, 1)
-    wide = 7 + 11 * np.sin(np.clip(t, 0, 1) * math.pi) ** 0.7
-    h = 10.0 * np.sin(np.clip(t * 1.04, 0, 1) * math.pi) ** 0.8 * np.exp(-(Y / wide) ** 2 * 1.5) * (0.75 + 0.5 * n)
-    crack = (np.abs(Y + (n[:, :, 0:1] - 0.5) * 6) < 1.1) & (h > 5)
-    h = np.where(crack, h - 2.5, h)
-    sand(m, (Z < h) & (h > 0.6), 76)
-    m.fill((m.g > 0) & np.broadcast_to(crack, m.g.shape), "ter_dirt2")
-    return m
-
-
 def slab(k, state=0):
     """A flat table of bare rock in the sand: the one thing it cannot break
     through from below. state 1: cracked by its fall; 2: rubble."""
@@ -354,32 +323,6 @@ def stone():
     v = np.abs(noise3(m.g.shape, 8, 63) - 0.5)
     m.fill(on & (v < 0.05), DIM)
     m.fill(on & (v < 0.02), GLOW)
-    return m
-
-
-def cloud(k):
-    """Sand thrown up in a billow, five frames: a tight boil that swells,
-    hollows and comes apart into grains."""
-    u = k / 4.0
-    m = V.Model(48, 48, 32)
-    X, Y, Z = m._grid()
-    r = np.random.default_rng(97)
-    on = np.zeros(m.g.shape, bool)
-    tone = np.zeros(m.g.shape)
-    for i in range(15):                          # round heads that ride outwards and shrink
-        a, d, h = r.uniform(0, 6.283), r.uniform(0.1, 1.0), r.uniform(0.2, 1.0)
-        far = d * (5 + 12 * (1 - (1 - u) ** 2))
-        at = (math.cos(a) * far, math.sin(a) * far, 3 + h * (5 + 9 * math.sin(math.pi * min(1, u * 0.75 + 0.2))) * (1.15 - 0.5 * d))
-        size = (r.uniform(3.6, 5.6) + 1.6 * math.sin(math.pi * min(1, u + 0.25))) * (1 - 0.62 * u ** 1.6)
-        q = (X - at[0]) ** 2 + (Y - at[1]) ** 2 + ((Z - at[2]) * 1.1) ** 2
-        ball = np.broadcast_to(q < size ** 2, on.shape)
-        lift = np.broadcast_to((Z - at[2]) / size, on.shape)
-        tone = np.where(ball & (~on | (lift > tone)), lift, tone)
-        on |= ball
-    on = on & np.broadcast_to(Z >= 0, on.shape)
-    m.fill(on, "ter_dirt")
-    m.fill(on & (tone > -0.1), "ter_path")
-    m.fill(on & (tone > 0.52), "ter_sand")
     return m
 
 
@@ -463,11 +406,10 @@ def carcass():
 
 PARTS = {"ring_a": lambda: ring("a"), "ring_b": lambda: ring("b"), "ring_x": lambda: ring("x"), "ring_k": lambda: ring("k"), "head": head,
          "jaw": jaw, "jaw_x": lambda: jaw(True), "tail": tail, "spine_0": lambda: loose_spine(0), "spine_1": lambda: loose_spine(1)}
-PARTS.update({"lip": lip, "wake": wake, "stone": stone, "blot": blot, "mount": mount, "bait": bait, "carcass": carcass})
+PARTS.update({"stone": stone, "blot": blot, "mount": mount, "bait": bait, "carcass": carcass})
 for _k in range(2):
     for _s, _n in enumerate(("", "_c", "_r")):
         PARTS["slab_%d%s" % (_k, _n)] = lambda k=_k, s=_s: slab(k, s)
-PARTS.update({"cloud_%d" % k: (lambda k=k: cloud(k)) for k in range(5)})
 PARTS.update({"shard_%d" % k: (lambda k=k: shard(k)) for k in range(4)})
 
 
@@ -479,7 +421,7 @@ def main():
             continue
         m = make()
         m.soft = False
-        if n.startswith(("slab", "lip", "wake", "bait", "carcass", "blot", "cloud", "shard", "stone")):
+        if n.startswith(("slab", "bait", "carcass", "blot", "shard", "stone")):
             m.extra["true_shade"] = True
         g = m.g
         for ax in range(3):                                            # nothing may be cut off at the edge of its box
