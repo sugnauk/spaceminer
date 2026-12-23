@@ -18,7 +18,8 @@ func _init(tests):
 
 func suites() -> Array:
 	return [test_duel_tables, test_duel_arena, test_duel_start, test_duel_plate, test_duel_dodge, test_duel_moves, test_duel_phases, test_duel_tries, test_duel_win,
-		test_duel_ivy, test_duel_dax, test_duel_keeper]
+		test_duel_ivy, test_duel_dax, test_duel_keeper,
+		test_duel_vale, test_duel_greenwing, test_duel_marshal, test_duel_king]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -330,6 +331,7 @@ func _ground(key: String):
 		var r: Rect2i = room.rooms[room.goal_room]
 		ok(r.size == Duel.ARENAS[key] and d.on() and d.ph == "wait" and not d.gates.is_empty(), "%s, seed %d: the arena, with doors to shut" % [key, sd])
 		room.SitePower.restore(room, true)      # a dead station: its breaker first
+		room.SiteStealth.quiet(room)            # a facility: its keycard first
 		ok(room.path_to(room.exit_p, d.box.get_center()).size() > 1, "%s, seed %d: you can walk in" % [key, sd])
 		ok(not room.blocked(d.at, 10.0) and d.b.blocks.size() >= 3, "%s, seed %d: room to stand, and things to stand behind" % [key, sd])
 		ok(room.power.is_empty() or not room.power.vac.keys().any(func(q): return d.box.has_point((Vector2(q) + Vector2(0.5, 0.5)) * room.T)), "%s, seed %d: and air to breathe" % [key, sd])
@@ -446,3 +448,113 @@ func test_duel_keeper():
 	d.e.hp = d.e.max_hp
 	room.player.p = d.box.get_center() + Vector2(0, 90)
 	_win("keeper")
+
+## One move, from a clean floor, with you `off` in front of them; stops when until() does.
+func _one(mv: String, off: float, until: Callable, ph := 2, s := 6.0):
+	d.b.reset()
+	d.phase = ph
+	d.e.hp = float(d.e.max_hp) * 0.9
+	for bl in d.b.blocks:
+		d.b.smash(bl)
+	d.stop()
+	d.rest = 99.0
+	room.player.hp = 9999.0
+	d.at = d.box.get_center() - Vector2(0, 50)
+	room.player.p = d.at + Vector2(0, off)
+	d.yaw = PI * 0.5
+	d.seq = [mv]
+	d.ending = ""
+	run(s, until)
+
+func _shoot(n: int):
+	for i in range(n):
+		if d.mv != "":
+			room.hurt_enemy(d.e, 60.0, room.player.p, false)
+
+func _last(key: String):
+	d.b.reset()
+	d.phase = 0
+	d.e.hp = d.e.max_hp
+	room.player.p = d.box.get_center() + Vector2(0, 90)
+	_win(key)
+
+func test_duel_vale():
+	_ground("vale")
+	begin()
+	_all_moves("vale", {"fold": 60.0, "tip": 60.0, "point": 90.0, "hush": 130.0, "tender": 130.0, "split": 60.0, "favours": 110.0}, 60.0)
+	# three of him, and the one that bleeds is him
+	_one("split", 60.0, func(): return not d.b.twins.is_empty())
+	ok(d.b.twins.size() == 3 and d.b.twins.filter(func(x): return x.real).size() == 1, "vale: three of him, one of them real")
+	ok(d.b.twins.any(func(x): return x.real and (x.p as Vector2).distance_to(d.at) < 1.0), "vale: and that is where he is")
+	_shoot(12)
+	ok(str(d.opened.get("k", "")) == "caught" and d.b.twins.is_empty(), "vale: shoot the right one and the others go out")
+	# a safe stops his shot
+	d.b.reset()
+	var bl: Dictionary = d.b.blocks[0]
+	ok(d.b.reach_of(bl.p - Vector2(70, 0), 0.0, 400.0) < 70.0, "vale: a safe stops a shot")
+	_last("vale")
+
+func test_duel_greenwing():
+	_ground("greenwing")
+	begin()
+	_all_moves("greenwing", {"snip": 60.0, "snap": 60.0, "pray": 60.0, "needles": 120.0, "hover": 110.0, "passes": 110.0, "sow": 110.0}, 90.0)
+	# over you on her wings: enough of it and she comes down
+	_one("hover", 110.0, func(): return not d.b.hang_.is_empty())
+	run(0.3)
+	ok(d.bare(room.player.p), "greenwing: in the air she is all soft")
+	_shoot(12)
+	ok(str(d.opened.get("k", "")) == "fallen" and d.b.hang_.is_empty(), "greenwing: shot out of the air")
+	_one("passes", 110.0, func(): return d.b.away())
+	ok(d.b.away(), "greenwing: up in the dark nothing finds her")
+	run(8.0, func(): return d.mv == "")
+	ok(not d.b.away() and d.box.has_point(d.at), "greenwing: and down she comes, inside the room")
+	d.open_up("wings")
+	d.yaw = PI * 0.5
+	ok(not d.bare(d.at + Vector2(0, 80)) and d.bare(d.at - Vector2(0, 60)), "greenwing: with her wings out it is her back you want")
+	_last("greenwing")
+
+func test_duel_marshal():
+	_ground("marshal")
+	begin()
+	_all_moves("marshal", {"cut": 60.0, "riposte": 60.0, "salute": 60.0, "lance": 90.0, "bank": 120.0, "volley": 120.0, "shards": 100.0, "rise": 100.0, "prism": 110.0}, 60.0)
+	# a mirror turns the line, and gives in the end
+	d.b.reset()
+	d.stop()
+	var bl: Dictionary = d.b.blocks[0]
+	var flat: bool = Rect2(bl.r).size.x > Rect2(bl.r).size.y
+	var from: Vector2 = bl.p + (Vector2(14, 60) if flat else Vector2(60, 14))
+	var a: float = ((bl.p as Vector2) - from).angle()
+	var way: Array = d.b.path(from, a, 2)
+	ok(way.size() >= 2 and is_same(way[0][3], bl), "marshal: a line meets a mirror and goes on")
+	var f0 := Vector2.from_angle(way[0][1])
+	var f1 := Vector2.from_angle(way[1][1])
+	ok((is_equal_approx(f0.x, f1.x) and is_equal_approx(f0.y, -f1.y)) if flat else (is_equal_approx(f0.x, -f1.x) and is_equal_approx(f0.y, f1.y)), "marshal: at the angle it came in")
+	for i in range(d.b.PANE_HITS):
+		d.b.barred({"p": from, "a": a, "far": 60.0, "w": 6.0, "k": "snap", "n": 0, "pane": bl})
+	ok(not bl.up and not room.solids.has(bl.r), "marshal: and a few shots later the mirror goes")
+	# the lens, shut in her face
+	_one("prism", 110.0, func(): return not d.b.prism.is_empty())
+	ok(d.at.distance_to(d.b.centre) < 10.0, "marshal: she goes to the lens")
+	d.yaw = PI * 0.5
+	_shoot(14)
+	ok(str(d.opened.get("k", "")) == "shatter" and d.b.prism.is_empty(), "marshal: shoot her while she feeds it and it blows")
+	_last("marshal")
+
+func test_duel_king():
+	_ground("king")
+	begin()
+	_all_moves("king", {"skewer": 110.0, "leap": 100.0, "horns": 120.0, "kneel": 110.0, "eclipse": 130.0}, 80.0)
+	# the maw takes hold, and can be shot
+	_one("pull", 200.0, func(): return not d.b.hold_.is_empty())
+	var was: float = d.to_you().length()
+	run(0.6)
+	ok(d.to_you().length() < was - 25.0, "king: the Voidcaster drags you in (%.0f to %.0f)" % [was, d.to_you().length()])
+	_shoot(14)
+	ok(str(d.opened.get("k", "")) == "burst" and d.b.hold_.is_empty(), "king: enough into the mouth of it and it goes off in his arm")
+	# lights out: only beside him
+	_one("eclipse", 50.0, func(): return d.mt > 2.2)
+	room.player.p = d.at + Vector2(0, 50)
+	was = float(room.player.hp) + float(room.player.shield)
+	run(0.4)
+	ok(float(room.player.hp) + float(room.player.shield) >= was, "king: beside him the dark goes over you")
+	_last("king")
