@@ -1360,7 +1360,7 @@ func _process(dt: float):
 	vox.xray_p = player.p - Vector2(0, ground_lift(player.p) * vt)
 	_weather_step()
 	if giant != null:
-		giant.place_pit(vt)
+		giant.place_sand(vt)
 	water.step(dt)
 	terrain.update(ent.city_bake(self, view_rect) if ent != null else view_rect, world.scale, vt)
 	vox.queue_redraw()
