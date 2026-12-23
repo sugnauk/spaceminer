@@ -254,6 +254,9 @@ func draw_layer(v):
 		var down: float = g.base_hull.landed()        # sinking through your bay's roof door
 		fit.parts.step()
 		fit.parts.put_hull(v, hull_name(), g.S.player, float(g.S.facing), hull_scale() * (1.0 - 0.12 * down), tint, -g.base_hull.LAND_SINK * down, null, fit.parts.me)
+		if veil <= 0.0:
+			Thrusters.work(v, "me", hull_name(), g.S.player, float(g.S.facing), hull_scale() * (1.0 - 0.12 * down), -g.base_hull.LAND_SINK * down,
+				(g.S.player as Vector2).y, float(g.time), Thrusters.PUSH, 1.0 if float(g.S.fuel) > 0.0 else 0.0)
 		# Decoy Holo (abilities.gd): a hologram of your hull flies on
 		if ab != null and ab.decoy_on():
 			var flick := 0.5 + 0.5 * sin(float(g.time) * 31.0)
@@ -1867,6 +1870,7 @@ static func _radial(n: int, alpha: Callable) -> Texture2D:
 # (call from draw_fx hooks or queue them). Styles come from faction_style.gd.
 
 const FStyle = preload("res://src/factions/faction_style.gd")
+const Thrusters := preload("res://src/art/thrusters.gd")
 
 ## Draw a faction warship of a class; returns the model name used.
 func draw_ship(v, fac: String, cls: String, pos: Vector2, ang: float, flash := 0.0, lift := 0.0, st = null) -> String:

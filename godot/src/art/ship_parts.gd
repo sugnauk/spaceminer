@@ -10,9 +10,10 @@ extends RefCounted
 ## `me`, moved by step() from what the ship is doing. Visual only: it reads
 ## the game and never changes it. Reached as g.vworld.fit.parts.
 
+const Thrusters := preload("res://src/art/thrusters.gd")
 const VOXEL := 1.5
 const AXES := {"x": Vector3(1, 0, 0), "y": Vector3(0, 1, 0), "z": Vector3(0, 0, 1)}
-const SNAP := {"fire": 9.0, "charge": 9.0, "steer": 5.0, "mine": 4.0, "missile": 5.0, "launch": 3.0, "heat": 0.7, "thrust": 2.5, "scan": 2.0}   # how fast a drive follows, 1/s
+const SNAP := {"fire": 9.0, "recoil": 3.5, "charge": 9.0, "steer": 5.0, "mine": 4.0, "missile": 5.0, "launch": 3.0, "heat": 0.7, "thrust": 2.5, "scan": 2.0}   # how fast a drive follows, 1/s
 const REEL := 14.0                 # px a fresh missile slides in along its rail
 const LAUNCH_T := 1.1              # seconds a catapult or a drone drum works for one launch
 const LOAD := 1.4                  # rails loaded a second
@@ -161,7 +162,10 @@ static func put_hull(v, hull: String, pos: Vector2, ang: float, sc := 1.0, tint 
 	if s == null:
 		return
 	var o := float(order) if order != null else pos.y
-	if s.get("works", []).is_empty() or tint.a < 0.999 or tint.r8 >= 192:
+	var whole := tint.a >= 0.999 and tint.r8 < 192       # not cloaked, cut or a hologram
+	if whole:
+		Thrusters.fit(v, hull, pos, ang, sc, Color(float(tint.r8 % 64) / 255.0, 0, tint.b, 1), lift, o)
+	if s.get("works", []).is_empty() or not whole:
 		v.put(hull, pos, ang, sc, tint, lift, o)
 		return
 	if st == null:
@@ -255,6 +259,7 @@ func step():
 	if int(g.sguns.shots) != shots:
 		shots = int(g.sguns.shots)
 		me.d.fire = 1.0
+		me.d.recoil = 1.0
 	w.fire = 0.0
 	w.charge = g.sguns.charge_frac()
 	for ab in [g.abilities, g.get("ults")]:

@@ -41,6 +41,7 @@ var purpose                     # task 10.4: ships the sim's events call up (fli
 
 const Energy = preload("res://src/art/energy.gd")
 const Blasts = preload("res://src/art/blasts.gd")
+const Thrusters := preload("res://src/art/thrusters.gd")
 const JUMP_R := 8000.0          # how far out ships enter and leave quantum
 const CORRIDOR := 70.0          # half the gap between the in and out corridors
 const LANE_X := 16.0            # inbound flies the lane's left, outbound its right
@@ -1071,7 +1072,9 @@ func draw_voxel(v, wi: int):
 		var ang: float = w[1]
 		# inside the door the hull slips behind the station's face
 		var inside := absf(p.x - dc.x) < 60.0 and p.y < dc.y + 30.0 and p.y > dc.y - 80.0
-		v.put(m, p, ang, float(a.sc), Color(0, 0, 0, 1), 0.0, (dc.y - 30.0) if inside else p.y + 40.0)
+		var order := (dc.y - 30.0) if inside else p.y + 40.0
+		v.put(m, p, ang, float(a.sc), Color(0, 0, 0, 1), 0.0, order)
+		Thrusters.other(v, "t%d" % int(a.id), m, p, ang, float(a.sc), 0.0, order, float(g.time), float(g.zoom))
 		var col := Color(1.0, 0.6, 0.3)
 		if str(a.role) == "police":
 			col = Color(0.4, 0.6, 1.0) if int(g.time * 2.0 + a.id) % 2 == 0 else Color(1.0, 0.3, 0.3)

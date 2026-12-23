@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c3w4oikgsncb6"
-path="res://.godot/imported/vx_wk_ship_leviathan_0.png-db51b552db105b7ea749e6068d1f4e25.ctex"
+uid="uid://dwabqqfrtcavj"
+path="res://.godot/imported/vx_fx_rcs_6.png-d3eb0c5ca22fb4e23bfc5237169ffb49.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/voxel/vx_wk_ship_leviathan_0.png"
-dest_files=["res://.godot/imported/vx_wk_ship_leviathan_0.png-db51b552db105b7ea749e6068d1f4e25.ctex"]
+source_file="res://assets/voxel/vx_fx_rcs_6.png"
+dest_files=["res://.godot/imported/vx_fx_rcs_6.png-d3eb0c5ca22fb4e23bfc5237169ffb49.ctex"]
 
 [params]
 
