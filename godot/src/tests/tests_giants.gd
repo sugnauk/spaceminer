@@ -19,7 +19,8 @@ func _init(tests):
 	bot = Probe.new(g, tests)
 
 func suites() -> Array:
-	return [test_giant_table, test_giant_offers, test_giant_signs, test_worm_moves, test_worm_soft, test_worm_swallow, test_giant_tries, test_giant_end, test_worm_armour]
+	return [test_giant_table, test_giant_offers, test_giant_signs, test_worm_moves, test_worm_soft, test_worm_swallow, test_giant_tries, test_giant_end,
+		test_hill_sleeps, test_hill_charge, test_hill_moves, test_hill_soft, test_hill_end, test_worm_armour]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -47,6 +48,13 @@ func test_giant_table():
 	for m in ["head", "jaw", "jaw_x", "ring_a", "ring_b", "ring_x", "tail", "lip", "wake", "stone", "bait", "blot", "mount", "carcass", "slab_0", "slab_1_r", "slab_1_c", "cloud_0", "shard_0", "spine_0"]:
 		if not _model("vx_gb_worm_" + m):
 			bad.append(m)
+	for m in ["shell_f", "shell_m", "shell_r", "shell_f_x", "shell_m_x", "shell_r_x", "core", "chest", "rump", "thigh", "shin", "shin_x", "foot", "neck", "tail", "tuft", "head", "head_s", "mask", "mask_x", "horn", "horn_x", "jaw", "fin_0", "fin_1",
+			"boulder_0", "boulder_1", "crag_0", "crag_0_c", "crag_0_r", "crag_1", "crag_1_c", "crag_1_r", "bank_0", "bank_1", "bank_2", "bed_0", "bed_1", "print", "scar", "wreck", "post", "post_x", "sap", "turf_0", "turf_3", "chip_0", "chip_2"]:
+		if not _model("vx_gb_hill_" + m):
+			bad.append(m)
+	for n in ["horn", "call", "roar", "snort", "step", "rise", "crash", "hurt", "groan", "death", "tree"]:
+		if not ResourceLoader.exists("res://assets/sfx/hill_%s.wav" % n):
+			bad.append("hill_" + n)
 	for n in ["far", "roar", "growl", "hurt", "death", "rumble", "burst", "sand", "bite", "spit", "stone", "inhale", "gulp", "slam", "crack"]:
 		if not ResourceLoader.exists("res://assets/sfx/giant_%s.wav" % n):
 			bad.append("giant_" + n)
@@ -54,6 +62,9 @@ func test_giant_table():
 
 func test_giant_offers():
 	var si := 0
+	for k in Giants.KINDS:                             # one kind at a time here
+		if k != "worm":
+			g.giants.st().rest[k] = 99999
 	g.S.stats["alphas"] = Giants.NEED - 1
 	ok(g.giants.offer(si).is_empty(), "no big hunts before you have beaten a few named animals")
 	g.S.stats["alphas"] = Giants.NEED
@@ -86,8 +97,9 @@ func test_giant_offers():
 
 # ---------------------------------------------------------------- the hunt
 
-func _site(tier := 4) -> Array:
+func _site(tier := 4, kind := "worm") -> Array:
 	t.fresh()
+	bot.kind = kind
 	g.settings[g.devmode.KEY] = false
 	preload("res://src/onfoot/foot_bot.gd").dev_kit(g, "late")
 	var m: Dictionary = bot.board(tier, 11)
@@ -320,6 +332,7 @@ func test_giant_tries():
 
 func test_giant_end():
 	var kills: int = g.giants.kills("worm")
+	bot.kind = "worm"
 	# a whole hunt, from bait to the last blow, by the bot
 	var say: String = bot.one(4, "late", 11)
 	ok(say.contains("KILLED IT"), "a careful hunter brings one down: " + say)
@@ -379,3 +392,263 @@ func test_worm_armour():
 		if not _model("vx_" + m % key):
 			bad.append(m)
 	ok(bad.is_empty(), "every model is there %s" % str(bad))
+
+# ------------------------------------------------------------ the Hillback
+
+## It stands in the open, you at `off` from it, nothing decided yet.
+func _hill(off := Vector2(420, 0), tier := 4) -> Array:
+	var q := _site(tier, "hill")
+	var h = q[1]
+	var w = q[2]
+	h.phase = "fight"
+	h.bait_at = h.baits[0].p
+	for s in h.slabs:                                  # clear ground, unless a test puts something there
+		q[0].solids.erase(s.box)
+		s.state = 2
+	w.bitten = true
+	w.shut = false
+	w.lift = w.Body.STAND
+	w.p = h.field.get_center() - Vector2(260, 0)
+	w.yaw = 0.0
+	w._plant()
+	w._to("prowl")
+	w.cd = 99.0
+	q[0].player.p = w.p + off
+	return q
+
+func test_hill_sleeps():
+	var q := _site(3, "hill")
+	var sc = q[0]
+	var h = q[1]
+	var w = q[2]
+	ok(h.plain and w.st == "sleep" and h.slabs.size() == 6 and h.trees.size() >= 6 and h.wall.size() > 15, "a plain with standing rocks, trees, a rock wall, and one hill too many")
+	var bad: Array = []
+	for x in h.signs + h.baits + [{"p": h.camp}]:
+		if sc.blocked(x.p, 6.0) or Vector2(x.p).distance_to(w.p) < 150.0:
+			bad.append(x.p)
+	ok(bad.is_empty(), "everything you need to reach is clear of rocks, and of it %s" % str(bad))
+	sc.player.p = w.p + Vector2(20, 60)
+	_run(q, 1.5)
+	ok(w.told.has("warm") and sc.player.p.distance_to(w.p) > 80.0 and h.phase == "signs", "the hill is warm, and you can't walk through it")
+	for s in h.signs:
+		sc.player.p = s.p
+		h.near()
+		h.use(sc.near)
+		_run(q, h.READ_T + 0.3)
+	ok(h.phase == "bait", "its signs can be read")
+	sc.player.p = h.baits[0].p
+	h.near()
+	h.use(sc.near)
+	_run(q, h.BAIT_T + 0.3)
+	ok(h.phase == "wake" and w.st == "stir", "the horn calls and it stirs")
+	sc.player.p = h.camp
+	var seen := _run(q, h.WAKE_T + 2.0, func(): return h.phase == "fight")
+	ok(h.phase == "fight" and seen.has("charge") and w.ate() and w.lift > 0.0, "it gets up and runs the horn down %s" % str(seen.keys()))
+	# or you can shoot the hill
+	q = _site(3, "hill")
+	w = q[2]
+	q[0].player.p = w.p + Vector2(0, 260)
+	q[1].shot({"p": w.p + Vector2(0, 200), "v": Vector2(0, -900), "dmg": 10.0, "life": 1.0}, w.p)
+	ok(q[1].phase == "wake" and w.early, "a shot into the hill wakes it")
+	_run(q, 9.0, func(): return q[1].phase == "fight")
+	ok(q[1].phase == "fight", "with no bait at all")
+	_leave()
+
+func test_hill_charge():
+	var q := _hill()
+	var w = q[2]
+	var life := _life()
+	w._paw(q[0].player.p)
+	_run(q, w.warn() * 0.9)
+	ok(w.st == "paw" and not w.marks().is_empty() and _life() == life, "it paws the ground first, and its line shows")
+	_run(q, 1.5, func(): return w.struck)
+	ok(_life() < life and not q[0].dead, "stand there and it runs you down")
+	q = _hill()
+	w = q[2]
+	life = _life()
+	w._paw(q[0].player.p)
+	_run(q, w.warn() * 0.8)
+	q[0].player.p += Vector2(0, 100)
+	var seen := _run(q, 3.0, func(): return w.st == "skid")
+	ok(_life() == life and seen.has("charge") and w.st == "skid", "step out of its line and it goes by")
+	# with rock behind you
+	q = _hill()
+	w = q[2]
+	var s: Dictionary = q[1].slabs[0]
+	s.p = q[0].player.p + Vector2(110, 0)
+	s.box = Rect2(s.p - Vector2(41, 15), Vector2(82, 42))
+	s.state = 0
+	q[0].solids.append(s.box)
+	var brow: float = w.part.brow
+	for i in range(2):
+		w.p = s.p - Vector2(530, 0)
+		w.yaw = 0.0
+		w._plant()
+		q[0].player.p = s.p - Vector2(110, 0)
+		w._paw(q[0].player.p)
+		_run(q, w.warn() * 0.8)
+		q[0].player.p += Vector2(0, 120)
+		_run(q, 3.0, func(): return w.st == "stun")
+		ok(w.st == "stun" and w.open() >= 1.0 and int(s.state) == i + 1 and w.part.brow < brow and w.wary > 0, "it hits the rock and lies stunned (%d)" % (i + 1))
+	ok(not q[0].solids.has(s.box), "a rock stands two of those")
+	# one of its own stones
+	q = _hill()
+	w = q[2]
+	w._stone_lands({"p": q[0].player.p + Vector2(100, 0), "v": 0, "k": 1.0, "r": 0.0})
+	ok(w.drops.size() == 1 and q[0].blocked(w.drops[0].p, 4.0), "a stone off its back stays as cover")
+	w._paw(q[0].player.p)
+	_run(q, w.warn() * 0.8)
+	q[0].player.p += Vector2(0, 110)
+	_run(q, 3.0, func(): return w.st == "stun")
+	ok(w.st == "stun" and w.drops.is_empty(), "and stops it, once")
+	# the wall
+	q = _hill()
+	w = q[2]
+	w.p = Vector2(q[1].field.get_center().x, q[1].field.position.y + 420.0)
+	w.yaw = -PI * 0.5
+	w._plant()
+	q[0].player.p = w.p - Vector2(0, 330)
+	w._paw(q[0].player.p)
+	_run(q, w.warn() * 0.8)
+	q[0].player.p += Vector2(140, 0)
+	_run(q, 3.0, func(): return w.st == "stun")
+	ok(w.st == "stun" and not q[1].falls.is_empty(), "so does the rock wall")
+	_leave()
+
+func test_hill_moves():
+	for x in [["stamp", Vector2(170, 0), Vector2(0, 700)], ["hook", Vector2(215, 40), Vector2(-600, 0)], ["sweep", Vector2(-230, 0), Vector2(0, 500)]]:
+		var q := _hill(x[1])
+		var w = q[2]
+		var life := _life()
+		w.call("_" + x[0])
+		_run(q, 0.4)
+		ok(w.st == x[0] and not w.marks().is_empty() and _life() == life, "%s: you see it coming" % x[0])
+		_run(q, 2.0, func(): return w.struck)
+		_run(q, 0.05)
+		ok(_life() < life and not q[0].dead, "%s: it hurts" % x[0])
+		q = _hill(x[1])
+		w = q[2]
+		life = _life()
+		w.call("_" + x[0])
+		_run(q, 0.4)
+		q[0].player.p = w.p + x[1] * 0.0 + x[2]
+		_run(q, 3.0, func(): return w.st == "prowl")
+		ok(_life() == life and w.st == "prowl", "%s: away from it, nothing" % x[0])
+	# the ring runs out from a stamp, and you can roll through
+	var q := _hill(Vector2(330, 0))
+	var w = q[2]
+	var life := _life()
+	w._stamp()
+	_run(q, w.warn() + 1.4, func(): return w.st == "prowl")
+	ok(_life() < life, "the ring from its stamp reaches further than its feet")
+	# stones
+	q = _hill()
+	w = q[2]
+	life = _life()
+	w._shake()
+	_run(q, w.warn() + 0.3, func(): return not w.fly.is_empty())
+	ok(w.fly.size() == 2 and w.left() == 3 and w.marks().size() >= 2, "it shakes two stones off its back")
+	_run(q, 1.3)
+	ok(w.fly.is_empty() and w.drops.size() == 2 and _life() < life, "they land where you stood, and stay")
+	ok(not q[0].blocked(q[0].player.p, 5.0), "never on top of you")
+	# you can stand under it; you can't be held inside it
+	q = _hill()
+	w = q[2]
+	w._crash(w.p, 1.0, 0.0)
+	q[0].player.p = w.p + Vector2(10, 10)
+	_run(q, 2.0)
+	var e: Vector2 = (q[0].player.p - w.p).rotated(-w.yaw) / (Vector2(w.Body.LX, w.Body.WY) * 1.5)
+	ok(e.length() > 0.97, "when it goes down it doesn't come down on top of you")
+	_leave()
+
+func test_hill_soft():
+	var q := _hill()
+	var w = q[2]
+	var hp0: float = w.hp
+	w._strike("shell", 100.0)
+	ok(hp0 - w.hp < 12.0, "its shell turns nearly everything")
+	w._to("stun")
+	w.t = -3.0
+	hp0 = w.hp
+	w._strike("brow", 100.0)
+	ok(is_equal_approx(hp0 - w.hp, 100.0), "stunned, its head doesn't")
+	w._to("prowl")
+	w.part.knees = 4.0
+	w._strike("knees", 60.0)
+	ok(w.broken_parts() == ["knees"] and w.st == "stun", "a knee gives, and it goes down on it")
+	for i in range(40):
+		w._to("prowl")
+		w.wary = 0
+		w._choose()
+		if w.st == "stamp":
+			break
+	ok(w.st != "stamp", "with that knee it stamps no more")
+	w.part.horns = 4.0
+	w._strike("horns", 60.0)
+	ok(w.broken("horns") and w.pieces().filter(func(x): return x.gone).size() == 2, "horns break off too")
+	# hurt enough it splits, charges twice, and stops for breath
+	w.part.brow = w.part_top("brow")                   # with the brow gone it only manages one
+	w._to("prowl")
+	w.hp = w.top * (w.TURN - 0.02)
+	_run(q, 0.1)
+	ok(w.changed and w.st == "burst", "hurt, its shell splits")
+	var runs := 0
+	var was := ""
+	for i in range(int(14.0 / STEP)):
+		q[0].player.p = w.p + w.fwd() * 380.0 + w.fwd().orthogonal() * (180.0 if w.st == "charge" else 0.0)
+		q[0].player.p = q[1].inside(q[0].player.p, 60.0)
+		q[0].t += STEP
+		q[1].step(STEP)
+		if w.st != was:
+			was = w.st
+			runs += 1 if was == "charge" else 0
+		if w.st in ["pant", "prowl", "stun"]:
+			break
+	ok(runs == 2 and w.st == "pant" or w.st == "stun", "it runs at you twice, then stands with its spine showing (%d, %s)" % [runs, w.st])
+	w._to("pant")
+	_run(q, 1.2)
+	ok(w.open() > 0.8 and w.spots.any(func(x): return x[1] == "spine"), "and you can shoot it there")
+	# nearly beaten it limps home, and roars
+	w._to("prowl")
+	w.hp = w.top * (w.FLEE - 0.02)
+	_run(q, 0.1)
+	ok(q[1].phase == "run" and w.st == "run", "nearly beaten, it runs")
+	_run(q, 40.0, func():
+		q[0].player.p = w.p + Vector2(0, 300)
+		return q[1].phase == "last")
+	ok(q[1].phase == "last" and not w.wounds.is_empty(), "leaving a trail, home to the wall")
+	var from := Vector2.ZERO
+	_run(q, 8.0, func():
+		if w.st != "roar":
+			q[0].player.p = w.p + Vector2(0, 390)
+		return w.st == "roar" and w.t > w.warn() + 0.1)
+	from = q[0].player.p
+	_run(q, 1.0)
+	ok(w.st == "roar" and w.mouth != Vector2.INF and q[0].player.p.distance_to(w.p) > from.distance_to(w.p) + 30.0, "it roars, mouth wide open, and the gale pushes you back")
+	w._stone_lands({"p": w._mouth_p().lerp(q[0].player.p, 0.7), "v": 0, "k": 1.0, "r": 0.0})
+	ok(w.sheltered(q[0].player.p), "unless you stand behind a stone")
+	hp0 = w.hp
+	w.gulp = 0.01
+	_run(q, 0.1)
+	ok(hp0 - w.hp >= w.top * 0.05 - 1.0 and w.reel > 0.0, "a grenade in its mouth: the best thing you can do")
+	_leave()
+
+func test_hill_end():
+	bot.kind = "hill"
+	var say: String = bot.one(3, "mid", 48)
+	ok(say.contains("KILLED IT"), "a careful hunter brings one down: " + say)
+	var sc = bot.sc
+	var h = bot.h
+	var m: Dictionary = g.ground.active()
+	_run([sc, h, h.beast], 4.0)
+	var l: Dictionary = h.beast.loot_at()
+	ok(not l.is_empty() and not sc.blocked(l.p, 6.0), "it lies where you can reach it")
+	var parts: Array = h.beast.loot()
+	ok(parts.size() == 1 + (m.hunt.broken as Array).size() and str(parts[0].k) == "hb_amber", "a part for every piece you broke (%d)" % parts.size())
+	var hd: Array = g.giants.heads()
+	ok(hd.size() == 1 and str(hd[0].kind) == "hill" and g.giants.about(hd[0]).contains("Hard") and str(g.home.trophies()[0].model) == "vx_gb_hill_horn", "its head is yours: " + g.giants.about(hd[0]))
+	g.scenes.exit({})
+	g.sites.enter(str(m.site_key), 0, {})
+	var b = g.sites.scene().giant.beast
+	ok(b.st == "dead" and b.taken and b.p.distance_to(h.beast.p) < 1.0, "come back and it still lies there")
+	_leave()

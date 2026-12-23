@@ -2,7 +2,7 @@
  "name": "vx_folk_engineer_idle",
  "voxel": 1.5,
  "w": 22,
- "h": 16,
+ "h": 18,
  "pad": 1,
  "depth": 33,
  "volume_atlas": true,

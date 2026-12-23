@@ -1,7 +1,7 @@
 extends RefCounted
 ## Dev probe: a bot hunts a giant beast from its bait to its end, and says how
 ## it went. Run:
-##   godot --headless --path godot -- --smoke --giant-bot [--gb-tier 3-5] [--gb-kit mid|late|elite] [--gb-reps 3] [--gb-care 0..1] [--gb-trace]
+##   godot --headless --path godot -- --smoke --giant-bot [--gb-kind worm|hill] [--gb-tier 3-5] [--gb-kit mid|late|elite] [--gb-reps 3] [--gb-care 0..1] [--gb-trace]
 ## care: how well it plays (0 stands about, 1 heeds every warning in time).
 
 const G := preload("res://src/planets/giants/giants.gd")
@@ -28,6 +28,7 @@ var last_hp := 0.0
 var nade_t := -9.0
 var swap_t := -9.0
 var camps := 0
+var kind := "worm"
 
 func _init(game, tests):
 	g = game
@@ -39,6 +40,7 @@ func arg(k: String, d: String) -> String:
 	return a[i + 1] if i >= 0 and i + 1 < a.size() else d
 
 func run():
+	kind = arg("--gb-kind", "worm")
 	var tier := int(arg("--gb-tier", "4"))
 	var kit := arg("--gb-kit", ["mid", "late", "elite"][tier - 3])
 	care = float(arg("--gb-care", "0.8"))
@@ -46,12 +48,12 @@ func run():
 		print(one(tier, kit, 11 + i * 37 + int(arg("--gb-seed", "0"))))
 
 func board(tier: int, seed_v: int):
-	var st: Dictionary = g.sites.all().filter(func(q): return bool(q.get("wild", false)) and G.Biomes.key_of(q) in G.KINDS.worm.biomes)[0]
+	var st: Dictionary = g.sites.all().filter(func(q): return bool(q.get("wild", false)) and G.Biomes.key_of(q) in G.KINDS[kind].biomes)[0]
 	if not g.ground.active().is_empty():
 		g.ground.abandon()
 	if g.scenes.in_mode():
 		g.scenes.exit({})
-	var m: Dictionary = g.giants.make("worm", g.db.system_of(g.sites.planet_of(st)), st)
+	var m: Dictionary = g.giants.make(kind, g.db.system_of(g.sites.planet_of(st)), st)
 	m.tier = tier
 	m.seed = seed_v
 	g.ground.st().active = m
@@ -73,7 +75,7 @@ func one(tier: int, kit: String, seed_v: int) -> String:
 	var m: Dictionary = board(tier, seed_v)
 	sc.bot = self
 	w.rng.seed = seed_v
-	m.hunt.read = ["spines", "carcass", "rock"]
+	m.hunt.read = G.KINDS[kind].signs.map(func(x): return x.key)
 	h.phase = "bait"
 	sc.player.p = h.baits[0].p + Vector2(0, 90)
 	g.personal.st().grenades = 3
@@ -97,7 +99,7 @@ func one(tier: int, kit: String, seed_v: int) -> String:
 			shots += before - int(sc.player.ammo)
 		var now: float = float(sc.player.hp) + float(sc.player.shield)
 		if now < last_hp - 1.0:
-			hits.append([w.st if w.swallow.is_empty() else "swallowed", int(last_hp - now)])
+			hits.append([w.st if kind != "worm" or w.swallow.is_empty() else "swallowed", int(last_hp - now)])
 			if trace:
 				print("   %5.1f hit %d by %s, left %d+%d" % [time, int(last_hp - now), w.st, int(sc.player.hp), int(sc.player.shield)])
 		last_hp = now
@@ -121,7 +123,7 @@ func think():
 	ads = false
 	if sc.loot_ui != null:
 		sc.close_loot()
-	if not w.swallow.is_empty():
+	if kind == "worm" and not w.swallow.is_empty():
 		fire(Vector2.RIGHT)
 		return
 	if float(pl.hp) < g.personal.max_hp() * 0.5 and int(g.personal.st().medpens) > 0:
@@ -151,11 +153,14 @@ func think():
 		ps.gun = (int(ps.gun) + 1) % ps.guns.size()
 		sc.swapped()
 		return
-	if dry and not h.refilled and w.st in ["hunt", "path", "run", "last"]:
+	if dry and not h.refilled and w.st in ["hunt", "path", "run", "last", "prowl", "stun", "pant", "roar", "stamp", "shake"]:
 		go(h.camp, 20.0)
 		if p.distance_to(h.camp) < 30.0:
 			sc.interact()
 			camps += 1
+		return
+	if kind == "hill":
+		_think_hill(p)
 		return
 	var on: Dictionary = h.rock(p)
 	match h.phase:
@@ -217,6 +222,72 @@ func think():
 				shoot()
 	if int(pl.ammo) < int(sc.stats().mag) * 0.4 and float(pl.reload) <= 0.0 and w.st == "hunt":
 		sc.reload()
+
+## The Hillback: keep rock at your back, and shoot whatever is soft.
+func _think_hill(p: Vector2):
+	var pl: Dictionary = sc.player
+	if h.phase == "wake":
+		if p.distance_to(h.bait_at) < 260.0:
+			move_dir = (p - Vector2(h.bait_at)).normalized()
+			sprint = true
+		return
+	if h.phase == "run":
+		if int(pl.ammo) < int(sc.stats().mag):
+			sc.reload()
+		go(w.p, 260.0)
+		return
+	if not w.wave.is_empty() and p.distance_to(w.wave.p) < w.WAVE_R and rng.randf() < care:      # over the ring
+		var gap: float = p.distance_to(w.wave.p) - float(w.wave.r)
+		if gap > 0.0 and gap < 46.0 and float(pl.roll) <= 0.0:
+			move_dir = (Vector2(w.wave.p) - p).normalized()
+			sc.roll()
+			return
+	if w.st == "roar" and w.t > w.warn() and not w.sheltered(p):
+		var a := absf(angle_difference(Vector2(w.look.x, w.look.y).angle(), (p - w._mouth_p()).angle()))
+		if a < w.CONE + 0.1 and rng.randf() < care:
+			move_dir = (p - w.p).normalized().orthogonal() * (-1.0 if angle_difference(Vector2(w.look.x, w.look.y).angle(), (p - w._mouth_p()).angle()) > 0.0 else 1.0)
+			sprint = true
+	elif h.phase == "last" and p.distance_to(w.look_at()) > 330.0:
+		go(w.p, 200.0)
+	elif w.st in ["prowl", "last", "skid", "wheel"]:
+		# rock between it and beyond you: stand on its near side
+		var best := INF
+		var at := p
+		var list: Array = h.slabs.filter(func(s): return int(s.state) < 2).map(func(s): return s.p)
+		list.append(Vector2(clampf(p.x, h.field.position.x + 200.0, h.field.end.x - 200.0), h.field.position.y - 10.0))
+		for q in list:
+			var d: Vector2 = (w.p - Vector2(q)).normalized()
+			var c: Vector2 = Vector2(q) + d * 74.0
+			var far: float = p.distance_to(c) + maxf(0.0, 330.0 - w.p.distance_to(c)) * 2.0
+			if far < best:
+				best = far
+				at = c
+		go(at, 24.0)
+	elif w.st in ["stun", "pant"] and p.distance_to(w.look_at()) > 330.0:
+		go(w.p, 240.0)
+	var x := _hill_spot(p)
+	if x != Vector2.INF:
+		if w.st == "roar" and w.t > w.warn() * 0.8 and w.reel <= 0.0 and w.mouth != Vector2.INF and p.distance_to(w._mouth_p()) < 255.0 and int(g.personal.st().grenades) > 0 and sc.t - nade_t > 3.0 and rng.randf() < 0.03 * care:
+			nade_to = w._mouth_p()
+			if sc.grenade():
+				nades += 1
+				nade_t = sc.t
+		fire((x - p).normalized().rotated(rng.randfn(0.0, 0.04)))
+	if int(pl.ammo) < int(sc.stats().mag) * 0.4 and float(pl.reload) <= 0.0 and w.st in ["prowl", "skid"]:
+		sc.reload()
+
+func _hill_spot(p: Vector2) -> Vector2:
+	if w.gape > 0.5 and w.mouth != Vector2.INF and w.st == "roar" and w.mouth.distance_to(p) < 420.0:
+		return w.mouth
+	var best := 0.0
+	var at := Vector2.INF
+	for x in w.spots:
+		var d: float = (x[0] as Vector2).distance_to(p)
+		var k: float = w.soft(str(x[1])) * (1.0 if d < 330.0 else 0.4) - d * 0.0004
+		if d < 430.0 and k > best:
+			best = k
+			at = x[0]
+	return at
 
 func near_rock(p: Vector2) -> Vector2:
 	var best := INF

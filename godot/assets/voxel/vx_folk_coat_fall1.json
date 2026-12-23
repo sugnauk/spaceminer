@@ -1,10 +1,10 @@
 {
  "name": "vx_folk_coat_fall1",
  "voxel": 1.5,
- "w": 36,
+ "w": 34,
  "h": 34,
  "pad": 1,
- "depth": 25,
+ "depth": 23,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},

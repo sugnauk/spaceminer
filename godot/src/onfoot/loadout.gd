@@ -63,6 +63,11 @@ const LOOT := {
 	"gw_spine": {"name": "Worm tail spine", "size": 2, "stack": 2, "value": 2600.0, "col": "#d9cbb0", "icon": "horn"},
 	"gw_fang": {"name": "Great worm fang", "size": 2, "stack": 2, "value": 3400.0, "col": "#efe2c6", "icon": "horn"},
 	"gw_ember": {"name": "Worm ember gland", "size": 1, "stack": 2, "value": 1800.0, "col": "#ff8a4a", "icon": "drop"},
+	"hb_brow": {"name": "Hillback brow plate", "size": 2, "stack": 2, "value": 1900.0, "col": "#5a4c40", "icon": "shield"},
+	"hb_knee": {"name": "Hillback kneecap", "size": 2, "stack": 2, "value": 1900.0, "col": "#d9cbb0", "icon": "shield"},
+	"hb_horn": {"name": "Hillback horn", "size": 2, "stack": 2, "value": 2400.0, "col": "#efe2c6", "icon": "horn"},
+	"hb_shell": {"name": "Hillback shell stone", "size": 2, "stack": 2, "value": 1900.0, "col": "#6b7350", "icon": "shield"},
+	"hb_amber": {"name": "Hillback amber", "size": 1, "stack": 2, "value": 1300.0, "col": "#d9ff5a", "icon": "drop"},
 	"trophy": {"name": "Alpha trophy", "size": 2, "stack": 1, "value": 1500.0, "col": "#ffb347", "icon": "horn"},
 }
 ## Slots a suit piece takes in the pack.

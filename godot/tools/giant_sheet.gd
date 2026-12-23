@@ -3,12 +3,16 @@ extends SceneTree
 ## import needed), with you beside them for scale. Run under xvfb-run:
 ##   godot --path godot -s res://tools/giant_sheet.gd -- out.png worm [pose,pose...] [zoom] [cell w x h] [columns]
 ## worm poses: rear, mouth, shut, arch, stun, broken, parts
+## hill poses: stand, walk, charge, sleep, split, stun, roar, broken, parts, each
+## with the way it faces after a colon, in degrees (0 right, 90 towards you): charge:60
 
 const Voxel = preload("res://src/art/voxel.gd")
 const Worm = preload("res://src/planets/giants/worm_body.gd")
+const Hill = preload("res://src/planets/giants/hill_body.gd")
 const Personal = preload("res://src/onfoot/personal.gd")
 const TILT := 42.0
 var out := "/tmp/giant.png"
+var kind := "worm"
 var poses: PackedStringArray = ["rear"]
 var zoom := 2.2
 var cell := Vector2(440, 440)
@@ -19,6 +23,8 @@ var vp: SubViewport
 func _initialize():
 	var a := OS.get_cmdline_user_args()
 	out = a[0]
+	if a.size() > 1:
+		kind = a[1]
 	if a.size() > 2:
 		poses = a[2].split(",")
 	if a.size() > 3:
@@ -32,7 +38,7 @@ func _initialize():
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(vp)
 	var bg := ColorRect.new()
-	bg.color = Color("#b79b69")
+	bg.color = Color("#b79b69") if kind == "worm" else Color("#8f8040")
 	bg.size = Vector2(20000, 20000)
 	bg.position = Vector2(-10000, -10000)
 	var w := Node2D.new()
@@ -46,7 +52,7 @@ func _initialize():
 	w.add_child(layer)
 	var dir := ProjectSettings.globalize_path("res://assets/voxel/")
 	for f in DirAccess.get_files_at(dir):
-		if f.ends_with(".png") and (f.begins_with("vx_gb_") or f in ["vx_chr_legs_marine_idle.png", "vx_chr_torso_marine.png", "vx_chr_helmet_marine.png"]):
+		if f.ends_with(".png") and (f.begins_with("vx_gb_" + kind) or f in ["vx_fl_acacia.png", "vx_ter_tree_0.png", "vx_chr_legs_marine_idle.png", "vx_chr_torso_marine.png", "vx_chr_helmet_marine.png"]):
 			layer.adopt(f.get_basename(), ImageTexture.create_from_image(Image.load_from_file(dir + f)))
 	layer.material.set_shader_parameter("palette", ImageTexture.create_from_image(Image.load_from_file(dir + "palette.png")))
 	layer.set_tint(57, Color("#3b4049"))
@@ -84,6 +90,75 @@ func _worm(v, o: Vector2, pose: String):
 			opt.open = 0.35
 	Worm.draw(v, Worm.curve(pts), opt)
 
+func _hill(v, o: Vector2, pose: String, yaw: float):
+	var flat := func(_p): return 0.0
+	if pose == "parts":
+		var i := 0
+		for n in ["shell_f", "shell_m", "shell_r", "shell_m_x", "chest", "rump", "core", "thigh", "shin", "shin_x", "foot", "neck", "tail", "tuft", "head", "head_s", "jaw", "mask", "mask_x", "horn", "horn_x", "fin_0", "boulder_0", "boulder_1"]:
+			var p := o + Vector2(-440 + (i % 6) * 175, -330 + (i / 6) * 230)
+			v.put_limb("vx_gb_hill_" + n, Vector3(p.x, p.y, 40), Basis(Vector3(0, 0, 1), 0.6), Vector3(0, 0, 0))
+			i += 1
+		return
+	var q := {"at": Vector3(o.x, o.y, 0), "way": Hill.axes(yaw), "lift": Hill.STAND, "ground": flat, "order": o.y, "stones": [true, true, true, true, true], "trees": [true, true, true, true],
+		"wood": ["vx_fl_acacia"], "sway": 0.0}
+	var f := Vector3(cos(yaw), sin(yaw), 0)
+	var side := Vector3(-f.y, f.x, 0)
+	q.feet = range(4).map(func(k): return Hill.home(q, k, flat))
+	q.turn = [yaw + 0.25, yaw - 0.25, yaw + 0.5, yaw - 0.5]
+	q.head = Hill.point(q, Vector3(122, 0, 58))
+	q.look = f + Vector3(0, 0, -0.35)
+	match pose:
+		"walk":
+			q.feet[0] += f * 60.0
+			q.feet[3] += f * 50.0
+			q.feet[1] -= f * 45.0
+			q.feet[2] -= f * 40.0
+			q.way = Hill.axes(yaw, 0.0, 0.04)
+			q.head = Hill.point(q, Vector3(124, 8, 52))
+			q.look = f + side * 0.3 + Vector3(0, 0, -0.3)
+		"charge":
+			q.lift = Hill.STAND - 9.0
+			q.way = Hill.axes(yaw, -0.09)
+			q.feet[0] += f * 85.0
+			q.feet[1] += f * 40.0 + Vector3(0, 0, 25)
+			q.feet[2] -= f * 70.0
+			q.feet[3] -= f * 20.0
+			q.head = Hill.point(q, Vector3(126, 0, 34))
+			q.look = f + Vector3(0, 0, -0.62)
+			q.open = 0.25
+		"sleep":
+			q.lift = Hill.LIE
+			q.legs = false
+			q.head = Hill.point(q, Vector3(116, 14, 0)) * Vector3(1, 1, 0) + Vector3(0, 0, 16)
+			q.look = f + side * 0.35 + Vector3(0, 0, -0.1)
+			q.shut = true
+		"split":
+			q.split = 1.0
+			q.head = Hill.point(q, Vector3(120, 0, 66))
+			q.open = 0.6
+		"stun":
+			q.lift = 6.0
+			q.way = Hill.axes(yaw, -0.06, 0.08)
+			q.head = Hill.point(q, Vector3(122, 10, 6))
+			q.look = f + side * 0.3 + Vector3(0, 0, -0.18)
+			q.roll = 0.3
+			q.open = 0.35
+		"roar":
+			q.way = Hill.axes(yaw, 0.1)
+			q.head = Hill.point(q, Vector3(120, 0, 74))
+			q.look = f + Vector3(0, 0, 0.12)
+			q.open = 1.0
+		"broken":
+			q.lost = {"brow": true, "horns": true, "knees": true, "shell": true}
+			q.stones = [false, true, false, false, true]
+			q.trees = [true, false, false, true]
+	if pose != "sleep":
+		q.tail = Hill.hang(q, 0.5)
+	else:
+		for b in Hill.banks(o, yaw):
+			v.put(b[0], b[1], b[2], b[3], Color(0, 0, 0, 1), 0.0, b[1].y)
+	Hill.draw(v, q)
+
 func _parts(v, o: Vector2):
 	var i := 0
 	for n in ["ring_a", "ring_b", "ring_x", "head", "jaw", "jaw_x", "tail", "shard_0"]:
@@ -96,11 +171,13 @@ func _sheet(v):
 	for i in range(poses.size()):
 		var c := cell / Vector2(1, sy)
 		var o := Vector2(i % cols, i / cols) * c + c * Vector2(0.5, 0.62)
-		if poses[i] == "parts":
+		if kind == "hill":
+			_hill(v, o, poses[i].get_slice(":", 0), deg_to_rad(float(poses[i].get_slice(":", 1)) if poses[i].contains(":") else 60.0))
+		elif poses[i] == "parts":
 			_parts(v, o)
 		else:
 			_worm(v, o, poses[i])
-		_you(v, o + Vector2(120, 150), -2.0)
+		_you(v, o + (Vector2(190, 210) if kind == "hill" else Vector2(120, 150)), -2.0)
 
 func _run():
 	layer.queue_redraw()
