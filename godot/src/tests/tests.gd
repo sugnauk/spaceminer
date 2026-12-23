@@ -147,7 +147,7 @@ const LEGACY := {
 var held := {}     # suite objects, held so their callables stay valid
 
 func core_suites() -> Array:
-	return [test_content, test_generation, test_orbit, test_conservation, test_formation, test_delivery,
+	return [test_content, test_generation, test_orbit, test_orbit_turns, test_site_lookups, test_conservation, test_formation, test_delivery,
 		test_processing, test_market, test_contracts, test_jobs, test_ship, test_units, test_fleet_scaling, test_save, test_offline, test_progression, test_plans,
 		test_galaxy, test_fuel, test_roaming, test_layout_v6, test_claims, test_factions, test_regen, test_combat, test_colonies, test_endgame, test_galaxy_stage6, test_ui_kit, test_exchange, test_goals, test_loops, test_stress, test_perf, test_no_pixel_art, test_ferries, test_autoplay]
 
@@ -363,6 +363,62 @@ func test_generation():
 	ok(a.rocks.size() == b.rocks.size() and a.rocks[5].p == b.rocks[5].p, "generation is deterministic")
 
 # ------------------------------------------------------------------ orbit
+
+## Rocks away from you take turns to move: they must end up where they would
+## have, and the grid put together from those turns must find the same rocks.
+func test_orbit_turns():
+	for wi in [int(g.S.current), 1]:
+		var w: Dictionary = g.S.worlds[wi]
+		g.rocks.ensure(wi)
+		g.rocks.rebuild(wi)
+		var c: Vector2 = g.rocks.ring(wi).c
+		var from: Array = []
+		for r in w.rocks:
+			from.append(r.p)
+		for i in range(48):          # six rounds, so everyone is up to date
+			g.rocks.orbit(w, 0.05)
+			g.rocks.rebuild(wi, true)
+		var off := 0
+		var straying := 0
+		for i in range(w.rocks.size()):
+			var r: Dictionary = w.rocks[i]
+			var q: Vector2 = from[i] - c
+			var dist := maxf(200.0, q.length())
+			var want: Vector2 = c + q.rotated(float(r.speed) * sqrt(g.rocks.ORBIT_REF / dist) / dist * 2.4)
+			# (each group's last turn is up to a round old)
+			if r.p.distance_to(want) > float(r.speed) * 0.5 * 1.5 + 0.5:
+				off += 1
+			if not g.rocks.query(wi, r.p, 10.0).has(r):
+				straying += 1
+		ok(w.rocks.size() > 0 and off == 0, "belt %d: rocks that take turns keep to their orbits (%d off)" % [wi, off])
+		ok(straying == 0, "belt %d: the grid finds every rock where it is (%d lost)" % [wi, straying])
+	var w0: Dictionary = g.world()
+	g.rocks.rebuild(int(g.S.current))        # (the other belt was new: every grid is out of date)
+	var view := Rect2(w0.rocks[0].p - Vector2(500, 300), Vector2(1000, 600))
+	var some = g.rocks.in_view(int(g.S.current), view)
+	ok(some != null, "a close view reads the grid")
+	var missed := 0
+	for r in w0.rocks:
+		if view.grow(float(r.size) * 1.3).has_point(r.p) and some != null and not some.has(r):
+			missed += 1
+	ok(missed == 0, "no rock on screen is left out (%d missed)" % missed)
+
+## The landing sites sorted by key and body give what going through the list does.
+func test_site_lookups():
+	var wrong := 0
+	for s in g.landing.sites():
+		var first: Dictionary = {}
+		for x in g.landing.sites():
+			if str(x.get("key", "")) == str(s.get("key", "")):
+				first = x
+				break
+		if not is_same(g.landing.site(str(s.get("key", ""))), first):
+			wrong += 1
+		var b := str(s.get("body", ""))
+		if g.landing.sites_on(b) != g.landing.sites().filter(func(x): return str(x.get("body", "")) == b):
+			wrong += 1
+	ok(wrong == 0, "landing sites are found by key and by body (%d wrong)" % wrong)
+	ok(g.landing.site("no such place").is_empty() and g.landing.sites_on("no such body").is_empty(), "unknown places find nothing")
 
 func test_orbit():
 	var w: Dictionary = g.world()

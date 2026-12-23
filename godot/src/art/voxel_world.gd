@@ -1026,60 +1026,91 @@ static func rock_fit(size: float, vd: Dictionary, low := false) -> Array:
 ##    the rock below it and G that rock's material. A crystal leaning out has
 ##    a gap between the two.
 func build_rock_image(vd: Dictionary, s: float, n: int) -> Image:
+	var job := {"vd": vd, "s": s, "n": n, "j": 0, "px": null}
+	while not rock_rows(job, 1 << 62):
+		pass
+	return job.img
+
+## Works on a rock image row by row until the clock (usec) reaches `until`.
+## True when it is done: the image is in job.img. The browser build has one
+## thread, and a big rock takes several frames' worth of it (loader.gd).
+## Thread-safe: writes only to its own job.
+func rock_rows(job: Dictionary, until: int) -> bool:
+	var vd: Dictionary = job.vd
+	var s: float = job.s
+	var n: int = job.n
 	var S: int = vd.s
-	var data := PackedByteArray()
-	data.resize(n * n * 8)
 	var top: PackedByteArray = vd.top
 	var tmat: PackedByteArray = vd.tmat
 	var bot: PackedByteArray = vd.bot
 	var aos: PackedByteArray = vd.ao
 	var foot: PackedByteArray = vd.foot
 	var under: PackedByteArray = vd.under
-	var cols := PackedInt32Array()
-	cols.resize(n)
-	for i in range(n):
-		cols[i] = clampi(int((float(i) + 0.5) / s), 0, S - 1)
-	var smooth := s > 1.15     # a giant: ease the steps its bigger voxels would leave
-	for j in range(n):
-		var row := cols[n - 1 - j] * S   # image row j -> y index
+	if job.px == null:
+		# worked out once for every column and every height
+		var cols_ := PackedInt32Array()
+		var x0_ := PackedInt32Array()
+		var fx_ := PackedFloat64Array()
 		for i in range(n):
+			cols_.append(clampi(int((float(i) + 0.5) / s), 0, S - 1))
+			var x := (float(i) + 0.5) / s - 0.5
+			x0_.append(clampi(int(x), 0, S - 2))
+			fx_.append(clampf(x - float(x0_[i]), 0.0, 1.0))
+		var tall_ := PackedInt32Array()
+		for t in range(256):
+			tall_.append(maxi(1, roundi(t * s)))
+		job.cols = cols_
+		job.x0 = x0_
+		job.fx = fx_
+		job.tall = tall_
+		var px_ := PackedInt32Array()
+		px_.resize(n * n * 2)
+		job.px = px_
+	var cols: PackedInt32Array = job.cols
+	var x0: PackedInt32Array = job.x0
+	var fx: PackedFloat64Array = job.fx
+	var tall: PackedInt32Array = job.tall
+	var px: PackedInt32Array = job.px       # a texel each: R | G << 8 | B << 16 | A << 24
+	job.px = false                          # one owner, or writing copies it
+	var smooth := s > 1.15     # a giant: ease the steps its bigger voxels would leave
+	var j: int = job.j
+	while j < n:
+		var row := cols[n - 1 - j] * S   # image row j -> y index
+		var o := j * n - 1
+		var y0 := x0[n - 1 - j] * S
+		var fy := fx[n - 1 - j]
+		for i in range(n):
+			o += 1
 			var c := row + cols[i]
 			var t := top[c]
 			if t == 0:
 				continue
-			var o := (j * n + i) * 4
-			var h := t * s
-			if smooth and tmat[c] < 240:
-				h = eased(top, S, (float(i) + 0.5) / s - 0.5, (float(n - 1 - j) + 0.5) / s - 0.5, t) * s
-			var hi := maxi(1, roundi(h))
+			var hi := tall[t]
 			var m := tmat[c]
-			data[o] = hi
-			data[o + 1] = m
-			data[o + 2] = aos[c]
+			if smooth and m < 240:
+				# height between columns, eased across small steps and left sharp at big ones
+				var q := y0 + x0[i]
+				var h0 := top[q]
+				var h1 := top[q + 1]
+				var h2 := top[q + S]
+				var h3 := top[q + S + 1]
+				if h0 != t or h1 != t or h2 != t or h3 != t:
+					if mini(mini(h0, h1), mini(h2, h3)) >= maxi(maxi(h0, h1), maxi(h2, h3)) - 5:
+						hi = maxi(1, roundi(lerpf(lerpf(h0, h1, fx[i]), lerpf(h2, h3, fx[i]), fy) * s))
 			if m >= 240:
-				var uo := o + n * n * 4
 				var uh := roundi(under[c] * s)
-				data[uo] = uh
-				data[uo + 1] = interior(vd, s, n, i, j, float(uh)) if uh > 0 else 0
-				data[uo + 2] = clampi(roundi(foot[c] * s), uh, hi - 1)
-				data[uo + 3] = 255
-			data[o + 3] = 255 - mini(int(bot[c] * s), mini(hi - 1, 127))
-	return Image.create_from_data(n, n * 2, false, Image.FORMAT_RGBA8, data)
-
-## Height between columns, eased across small steps and left sharp at big ones.
-static func eased(top: PackedByteArray, S: int, x: float, y: float, t: int) -> float:
-	var x0 := clampi(int(x), 0, S - 2)
-	var y0 := clampi(int(y), 0, S - 2)
-	var fx_ := clampf(x - x0, 0.0, 1.0)
-	var fy := clampf(y - y0, 0.0, 1.0)
-	var q := y0 * S + x0
-	var a := top[q]
-	var b := top[q + 1]
-	var c := top[q + S]
-	var d := top[q + S + 1]
-	if mini(mini(a, b), mini(c, d)) < maxi(maxi(a, b), maxi(c, d)) - 5:
-		return t
-	return lerpf(lerpf(a, b, fx_), lerpf(c, d, fx_), fy)
+				px[o + n * n] = uh | (interior(vd, s, n, i, j, float(uh)) if uh > 0 else 0) << 8 | clampi(roundi(foot[c] * s), uh, hi - 1) << 16 | 255 << 24
+			px[o] = hi | m << 8 | aos[c] << 16 | (255 - mini(int(bot[c] * s), mini(hi - 1, 127))) << 24
+		j += 1
+		if j & 3 == 0 and Time.get_ticks_usec() >= until:
+			break
+	job.j = j
+	job.px = px
+	if j < n:
+		return false
+	job.img = Image.create_from_data(n, n * 2, false, Image.FORMAT_RGBA8, px.to_byte_array())
+	job.px = null
+	return true
 
 ## Where the beam has cut (rect): knock down slivers left standing between
 ## bites, and shade each cut column by how far its neighbours stand over it.

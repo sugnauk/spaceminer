@@ -780,10 +780,11 @@ void fragment() {
 			if (limb_vox(TEXTURE, ivec2(floor(s.xy)), int(floor(s.z)), size, depth, turn, shift, lcut) > 0) { shadow = mix(shade_min, 0.7, float(i) / 16.0); break; }
 		}
 	}
+	bool unsunned = side && n.z == 0.0 && diff <= 0.0 && dot(sn, lt) <= 0.0;      // a wall facing away from the sun is as dark with a shadow on it as without
 	for (int i = 1; i <= 120; i++) {
 		q += lt * 0.6;
 		float rise = hz + slope * 0.6 * float(i);
-		if (casting || cloth || limb || rise > zmax || 0.6 * float(i) > shade_reach) break;
+		if (casting || cloth || limb || unsunned || rise > zmax || 0.6 * float(i) > shade_reach) break;
 		float hq = cutting ? hgt_cut(TEXTURE, ivec2(floor(q)), size, cutz) : hgt(TEXTURE, ivec2(floor(q)), size);
 		if (hq > rise + 0.05) {
 			// a model that asks for it (voxlib "true_shade": red in its empty

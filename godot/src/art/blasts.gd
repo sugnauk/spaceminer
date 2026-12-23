@@ -287,9 +287,16 @@ func cut_up(name: String, n: int) -> Array:
 			out.append("%s_brk_%d" % [name, k])
 	else:
 		var s = v.sprite(name)
-		var img: Image = s.tex.get_image() if s != null and s.get("volume_atlas", false) else null
+		var img: Image = cutting.img if cutting.get("key", "") == key else (s.tex.get_image() if s != null and s.get("volume_atlas", false) else null)
 		if img != null and not img.is_empty():
-			var made := slice(img, int(s.w), int(s.h), int(s.depth), n, hash(name))
+			var made: Array
+			if cutting.get("key", "") == key:
+				while cutting.out.size() < n:
+					slice_next(cutting)
+				made = cutting.out
+				cutting = {}
+			else:
+				made = slice(img, int(s.w), int(s.h), int(s.depth), n, hash(name))
 			for k in range(n):
 				var nm := "%s~%d_%d" % [name, n, k]
 				v.sprites[nm] = {"tex": ImageTexture.create_from_image(made[k].img), "w": made[k].w, "h": int(s.h), "depth": int(s.depth), "volume_atlas": true,
@@ -306,6 +313,15 @@ const M_SOOT := 101
 ## per layer) across the hull into n pieces with ragged ends that glow.
 ## Whole runs of texels are copied at a time, so even a battleship is quick.
 static func slice(img: Image, w: int, h: int, depth: int, n: int, sd: int) -> Array:
+	var c := start_slice(img, w, h, depth, n, sd)
+	while c.out.size() < n:
+		slice_next(c)
+	return c.out
+
+## The same in steps, so a hull can be cut a piece at a time while you fly
+## (_warm): start_slice() works out the cuts, each slice_next() adds a piece
+## to its `out`.
+static func start_slice(img: Image, w: int, h: int, depth: int, n: int, sd: int) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = sd
 	var used := img.get_region(Rect2i(0, 0, w, h)).get_used_rect()
@@ -326,8 +342,21 @@ static func slice(img: Image, w: int, h: int, depth: int, n: int, sd: int) -> Ar
 		var gi := Image.create(img.get_width(), h, false, img.get_format())
 		gi.fill(Color8(m, 0, 0, 255))
 		glow.append(gi)
-	var out: Array = []
-	for k in range(n):
+	return {"img": img, "w": w, "h": h, "depth": depth, "n": n, "rng": rng, "cuts": cuts, "glow": glow, "rows": rows, "out": []}
+
+static func slice_next(c: Dictionary):
+	const STEP := 2
+	var img: Image = c.img
+	var w: int = c.w
+	var h: int = c.h
+	var depth: int = c.depth
+	var n: int = c.n
+	var rng: RandomNumberGenerator = c.rng
+	var cuts: Array = c.cuts
+	var glow: Array = c.glow
+	var rows: int = c.rows
+	var out: Array = c.out
+	for k in [out.size()]:
 		var x0: int = 0 if k == 0 else Array(cuts[k - 1]).min()
 		var x1: int = w if k == n - 1 else Array(cuts[k]).max()
 		var pw := x1 - x0
@@ -356,9 +385,10 @@ static func slice(img: Image, w: int, h: int, depth: int, n: int, sd: int) -> Ar
 						o.blit_rect_mask(face[i], img, Rect2i(sx + hi - at - wide, y, wide, hh), Vector2i(dx + hi - at - wide, y))
 					at += wide
 		out.append({"img": o, "w": pw, "x": x0})
-	return out
 
-## Cut the hulls of ships that are here before they are needed, one at a time.
+var cutting := {}             # start_slice() of the hull _warm() is on, and its key
+
+## Cut the hulls of ships that are here before they are needed, a piece at a time.
 func _warm():
 	if warm_t > float(g.time):
 		return
@@ -368,8 +398,24 @@ func _warm():
 			continue
 		var n: int = LEVELS[LEVEL_OF.get(str(g.combat.SIZE.get(str(s.cls), "light")), 1)].parts
 		var nm := str(_hull(s)[0])
-		if not pieces.has("%s|%d" % [nm, n]):
-			cut_up(nm, n)
+		var key := "%s|%d" % [nm, n]
+		if not pieces.has(key):
+			var v = g.vworld.layer
+			var m = v.sprite(nm)
+			if m == null or not m.get("volume_atlas", false) or n == 3 and v.has_sprite(nm + "_brk_0"):
+				cut_up(nm, n)
+				return
+			if cutting.get("key", "") != key:
+				var img: Image = m.tex.get_image()
+				if img == null or img.is_empty():
+					cut_up(nm, n)
+					return
+				cutting = start_slice(img, int(m.w), int(m.h), int(m.depth), n, hash(nm))
+				cutting.key = key
+			elif cutting.out.size() < n:
+				slice_next(cutting)
+			else:
+				cut_up(nm, n)       # all cut: make them models
 			return
 
 ## A broken ship is still drifting here (its wreck is drawn once it has gone).
