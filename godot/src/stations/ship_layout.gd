@@ -157,11 +157,13 @@ static func hull_k(c: String) -> float:
 
 ## Deck size for a hull: [cols, deck rows], from its model's true-scale
 ## footprint (dims = [length voxels, beam voxels], drawn at hull_k(cls)).
-static func size_for(dims: Vector2, c := "S") -> Vector2i:
+## h: the content.json entry; its "deck_w" (share of the beam, 0.85 if left
+## out) keeps the deck of a wide-winged ship inside its body.
+static func size_for(dims: Vector2, c := "S", h := {}) -> Vector2i:
 	var k := hull_k(c)
 	var length := dims.x * V * k / T
 	var beam := dims.y * V * k / T
-	var cl := clampi(int(floor(beam * 0.85)), 3, MAX_COLS)
+	var cl := clampi(int(floor(beam * float(h.get("deck_w", 0.85)))), 3, MAX_COLS)
 	if cl % 2 == 0:
 		cl -= 1
 	var d := clampi(int(round(length)) - 1, 5, MAX_ROWS)
@@ -252,7 +254,7 @@ func _init(key: String, centre: Vector2, dims := Vector2(72, 40), h := {}):
 	var kt := kits(str(h.get("brand", h.get("key", ""))))
 	maker = kt[0]
 	mate = kt[1]
-	var sz := size_for(dims, cls)
+	var sz := size_for(dims, cls, h)
 	cols = sz.x
 	deck = sz.y
 	cc = cols * 0.5

@@ -17,6 +17,7 @@ import voxlib as V
 from fine_fighters import slot
 from fine_kit import Hull
 from fine_small import cargo
+from fine_yards import shrink
 
 K, K2, VI, SE = "umbra_black", "umbra_black2", "umbra_violet", "umbra_seam"
 S1, S2, S3 = "gunmetal2", "war_gun2", "war_gun"
@@ -332,7 +333,7 @@ def nocturne():
     m.anchor("tractor", 0, 0)
     m.nav(-7, 46.8, -33)
     cargo(m, [(-6, 24), (6, 25), (18, 18)])
-    return m
+    return shrink(m, 0.95)            # the wing has to pass a large hangar's door
 
 
 def cone(m, x0, x1, y, z, r, mat, tip):

@@ -120,7 +120,7 @@ func layout_spec(o: Dictionary) -> Dictionary:
 	var m := model_of(o)
 	var h := hull_of(m)
 	var dims: Vector2 = ShipLayout.shuttle_dims(m)
-	return {"model": m, "hull": h, "dims": dims, "size": ShipLayout.size_for(dims, str(h.get("cls", "M")))}
+	return {"model": m, "hull": h, "dims": dims, "size": ShipLayout.size_for(dims, str(h.get("cls", "M")), h)}
 
 ## Big enough to walk: more than a cockpit and a hatch, and not a fighter.
 func walkable(o: Dictionary) -> bool:

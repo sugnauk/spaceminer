@@ -503,7 +503,7 @@ func generate_ship():
 		hd = {"key": "packhorse", "cls": "M", "role": "Cheapest bulk hauler"}
 	var dm: Array = mission.get("dims", [])
 	var dims := Vector2(float(dm[0]), float(dm[1])) if dm.size() == 2 else ShipPlan.shuttle_dims(str(mission.get("model", "vx_ship_packhorse")))
-	var sz := ShipPlan.size_for(dims, str(hd.get("cls", "M")))
+	var sz := ShipPlan.size_for(dims, str(hd.get("cls", "M")), hd)
 	var centre := Vector2((pad + sz.x * 0.5) * T, (pad + (sz.y + 2) * 0.5) * T)
 	layout = ShipPlan.new(str(hd.get("key", "")), centre, dims, hd)
 	layout.build(null, 0.0)

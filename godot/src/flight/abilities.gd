@@ -144,6 +144,14 @@ const HULL := {
 	"sojourn": ["emp_burst", "repair_drones", "decoy_holo"],
 	"outrider": ["ion_net", "vector_dash"],
 	"gaff": ["grav_hook", "overdrive"],
+	"starling": ["vector_dash", "cloak"],
+	"flint": ["cloak", "plasma_torpedo"],
+	"blackcap": ["overdrive", "decoy_holo"],
+	"hawkmoth": ["cloak", "swarm_rockets"],
+	"duskwing": ["cloak", "target_painter"],
+	"strix": ["overdrive", "plasma_torpedo"],
+	"nocturne": ["cloak", "plasma_torpedo", "swarm_rockets"],
+	"cormorant": ["overdrive", "lance_shot", "decoy_holo"],
 }
 
 const SLOTS := 3

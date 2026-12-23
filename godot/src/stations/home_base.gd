@@ -706,7 +706,7 @@ func build_deck(r: Dictionary, hi: int, cpos: Vector2):
 	if s != null:
 		dims = Voxel.dims(s)
 	var cls := str(hd.get("cls", "M"))
-	var sz := ShipLayout.size_for(dims, cls)
+	var sz := ShipLayout.size_for(dims, cls, hd)
 	var len_t := dims.x * V * ShipLayout.hull_k(cls) / T
 	var c := cpos + Vector2(0, maxf(0.0, len_t - float(sz.y + 2)) * 0.5 * T)
 	ship = ShipLayout.new(key, c, dims, hd)
