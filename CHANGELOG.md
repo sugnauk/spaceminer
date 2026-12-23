@@ -2,6 +2,24 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.304.0 (2026-12-23)
+
+- Crates and vaults are now searched: finds start covered and turn up one at a time, best last, each with its own colour and sound
+- Everything you can find, buy or carry is Common, Rare, Epic or Relic, and valuables, credits and supplies have 3D models
+- Epic and Relic things glow in the world and in shops
+- Gun shops now show a Rare gun and often an Epic one, changing as you play; better guns cost more, hit harder and hold more rounds
+- Guns now cost exactly what their price tag says
+- Dying now costs you what you had with you. If your ship is destroyed, the cargo, everything in its lockers and on its walls, and what you were wearing and carrying are gone for good.
+- Die on foot and your gear waits where you fell for 20 minutes of play. The clock stops while you are docked, and the screen shows where it is and how long is left.
+- Ships are still insured: get a lost one back for a tenth of its price. Ships in a lost capital's hangar need a claim each.
+- Your credits, your base's armoury and its cargo bay are always safe. The medical bill is gone.
+- Your base has a new safe for valuables. Move them there from the inventory's ship storage page.
+- The Insurance page shows what you would lose if you died now, and what you lost last time.
+- Hits that reach your hull now tear real holes in it, on the side they came from. You can see the ribs and wiring inside.
+- Fresh holes glow at the edges and blow out air, then cool to black. Hits in the same place tear a hole wider, and it smokes and burns when your hull is low.
+- The holes stay with your ship in the hangar, on the pad and on the way down to a planet, until they are repaired.
+- Mending the hull out in space leaves riveted plates over the holes. A station or your base makes it like new, for a small charge per plate.
+
 ## v0.303.0 (2026-12-23)
 
 - New missions: the Vharr nest. Cut your way into a living nest of round chambers and winding tunnels, on four new contracts: stop its heart, bring out a missing crew, map it while it sleeps, or steal a royal egg for somebody who shouldn't have one.
