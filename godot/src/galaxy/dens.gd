@@ -33,7 +33,22 @@ const DENS := {
 		# the guns: [x, y, height]
 		"guns": [[660, 150, 105], [330, -60, 118], [40, 140, 82], [-520, -40, 108]],
 		# steam off the vats: [x, y, height]
-		"steam": [[-156, -234, 170], [-120, -210, 170], [-200, -250, 170], [560, 20, 110], [-640, 60, 100]]},
+		"steam": [[-156, -234, 170], [-120, -210, 170], [-200, -250, 170], [560, 20, 110], [-640, 60, 100]],
+		"parked": 138.0, "patrol": ["vx_pirate_gaff", "vx_pirate_flenser"]},
+	"split": {"name": "Splitrock", "sub": "Shears breaking yard", "system": "ironwake", "org": "shears",
+		"boss": "cutler", "model": "vx_den_split", "contacts": ["tallow"], "at": 0.0,
+		"goods": ["cindrite", "starsalt"], "cut": 0.12,
+		"hail": "You're over the crack. Come in slow, touch nothing, and if you brought us something it goes on the floor.",
+		"warn": "That hull's worth more in pieces. Keep coming and we'll show you.",
+		"tip": "%s has given you a course: Splitrock, a cracked asteroid out past the belt at Ironwake",
+		"amb": Color("#160c12"), "haze": Color("#5a1418"), "glow": Color("#ff5a3a"),
+		"lights": [[60, 60, 60, 210, "#ff7a2a", 1.5], [-130, 60, 60, 190, "#ff7a2a", 1.3], [-270, 60, 60, 170, "#ff7a2a", 1.0], [330, 60, 50, 280, "#ff2430", 1.3], [126, -57, 70, 130, "#ff2430", 1.2],
+			[-60, -165, 90, 300, "#ff2430", 1.1], [140, -165, 90, 260, "#ff2430", 1.0], [-294, -140, 130, 200, "#ff2430", 1.2], [-470, -40, 90, 260, "#ff2430", 0.6], [440, -250, 60, 200, "#ff2430", 0.6]],
+		"guns": [[-720, -390, 235], [690, -270, 165], [-750, 360, 140], [60, 450, 130]],
+		"steam": [],
+		# torches at work on the floor: [x, y, height]
+		"sparks": [[186, 96, 60], [186, 140, 50], [-132, 110, 62], [-429, 128, 50]],
+		"patrol": ["vx_pirate_grapnel", "vx_pirate_gaff"]},
 }
 
 ## What the vats turn into product, by base: what one unit takes in freight,
@@ -48,7 +63,7 @@ const CUT := [0.7, 0.6, 0.55, 0.48, 0.42, 0.36]     # by standing
 const VAT_CAP := [0, 4, 6, 8, 12, 16]               # units a batch, by standing
 const VAT_T := 900.0           # s of play a batch keeps the vats busy
 const WORK_T := 900.0          # s before she has new work
-const KIND := {"kitchens": ["plunder", "rivallab"]}
+const KIND := {"kitchens": ["plunder", "rivallab"], "split": ["prize", "lift"]}
 const NEEDS := ["volatiles", "biomass", "meds"]     # what a raid brings back
 
 const OFF := 1550.0            # its middle, past the belt's outer edge
@@ -61,6 +76,7 @@ const GUN_R := 1900.0
 const GRACE := 7.0
 const SHELL_GAP := 1.7
 const TRUST := 1               # a contact this sure of you talks
+const FRIENDS := [0.0, 0.0, 0.0, 0.04, 0.08, 0.12]      # off its shops, by standing
 const OWN_K := 1.25            # what the crew pays more for its own trade
 const MODEL_K := 2.0           # world units in one of the models' layout lights
 const ORDER := -1.2e6          # under every ship, over the stations' floors
@@ -245,6 +261,12 @@ func price_k(k: String) -> float:
 	var id := aboard()
 	return OWN_K if id != "" and k in DENS[id].goods else 1.0
 
+## What comes off every price aboard (reputation.gd): no taxes, no papers, and
+## a little more for people the crew rates.
+func shop_cut() -> float:
+	var id := aboard()
+	return float(DENS[id].get("cut", 0.0)) + float(FRIENDS[rank(id)]) if id != "" else 0.0
+
 # ------------------------------------------------------------- work and vats
 
 func rank(id: String) -> int:
@@ -372,7 +394,9 @@ func cook(id: String, k: String) -> int:
 
 ## What a standing of r brings at the table, for its STANDING page.
 func unlocks(id: String, r: int) -> Array:
-	var out: Array = ["%d units a batch for a %d%% cut" % [int(VAT_CAP[r]), roundi(float(CUT[r]) * 100.0)]]
+	if id == "split":
+		return ["%d%% of what a ship cost to build" % roundi(float(g.chop.CUT[r]) * 100.0), "the tug flies %d jumps" % int(g.chop.REACH[r]), "%d%% off the shops here" % roundi((float(DENS[id].cut) + float(FRIENDS[r])) * 100.0)]
+	var out: Array = ["%d units a batch for a %d%% cut" % [int(VAT_CAP[r]), roundi(float(CUT[r]) * 100.0)], "%d%% off the shops here" % roundi(float(FRIENDS[r]) * 100.0)]
 	for k in RECIPES[id]:
 		if int(RECIPES[id][k].rank) == r:
 			out.append("she cooks %s for you" % str(g.contraband.GOODS[k].name).to_lower())
@@ -395,6 +419,7 @@ func gloom() -> float:
 	return k
 
 func step(dt: float):
+	g.chop.step(dt)
 	look_t -= dt
 	if look_t <= 0.0:
 		look_t = 3.0
@@ -459,6 +484,7 @@ func _set_light(v):
 	v.material.set_shader_parameter("sun_col", Color("#fff1d6").lerp(Color("#b9c4d8"), k))
 	v.material.set_shader_parameter("rim_col", Color("#ff7a33").lerp(Color("#c23a34"), k))
 	v.material.set_shader_parameter("amb_col", amb)
+	v.material.set_shader_parameter("room_lights", k > 0.0)      # its lamps shine on hulls this long only by place
 
 ## Behind everything (voxel_world.gd): the sky blacked out and its dirty haze.
 func draw_haze(ci: Node2D):
@@ -476,6 +502,7 @@ func draw_haze(ci: Node2D):
 
 func draw_voxel(v, wi: int):
 	_set_light(v)
+	g.chop.draw_voxel(v, wi)
 	for m in here(wi):
 		if g.drawer.visible(m.p, REACH):
 			_draw(v, m)
@@ -519,14 +546,26 @@ func _draw(v, m: Dictionary):
 		var p := c + Vector2(q[0], q[1]) + Vector2(sin(j * 2.1 + t * 0.3) * 22.0 + f * 70.0, -(float(q[2]) - deck + f * 150.0) * v.view_tan)
 		if g.drawer.visible(p, 120.0):
 			g.vworld._defer_fx("halo", [p, 40.0 + f * 80.0, (d.glow as Color).lerp(Color(0.4, 0.45, 0.42), 0.3 + 0.7 * f), 0.16 * sin(f * PI)])
+	# torches: they burn a while, stop, and burn again
+	for j in range(d.get("sparks", []).size()):
+		var q: Array = d.sparks[j]
+		var p := c + Vector2(q[0], q[1] - (float(q[2]) - deck) * v.view_tan)
+		if fmod(t * 0.23 + j * 0.37, 1.0) < 0.62 and g.drawer.visible(p, 80.0):
+			var f := 0.55 + 0.45 * sin(t * 47.0 + j * 5.0) * sin(t * 31.0)
+			v.add_light(c + Vector2(q[0], q[1]), float(q[2]) + 20.0, 150.0, Color("#ffb060"), 1.6 * f)
+			g.vworld._defer_fx("halo", [p, 16.0 + 10.0 * f, Color(1.0, 0.75, 0.45), 0.9 * f])
+			for s in range(4):
+				var u := fmod(t * 1.9 + s * 0.27 + j * 0.13, 1.0)
+				g.vworld._defer_fx("halo", [p + Vector2((s - 1.5) * 26.0 * u, 50.0 * u * u - 14.0 * u), 4.0, Color(1.0, 0.6, 0.25), 0.9 * (1.0 - u)])
 	# one of theirs on the last pad
-	v.put("vx_pirate_marlinspike", c + Vector2(138.0, float(h.berth[1])), PI, 0.52, Color(0, 0, 0, 1), 4.0, ORDER + 100.0)
+	if d.has("parked"):
+		v.put("vx_pirate_marlinspike", c + Vector2(float(d.parked), float(h.berth[1])), PI, 0.52, Color(0, 0, 0, 1), 4.0, ORDER + 100.0)
 	# two of the crew's own, no lights, round and round
 	for s in range(2):
 		var w := t * 0.05 + s * PI
 		var q := c + Vector2(cos(w) * 1750.0, sin(w) * 900.0)
 		if g.drawer.visible(q, 90.0):
-			v.put("vx_pirate_gaff" if s == 0 else "vx_pirate_flenser", q, Vector2(-sin(w) * 1750.0, cos(w) * 900.0).angle(), 0.48, Color(0, 0, 0, 1), 0.0, q.y)
+			v.put(str(d.patrol[s]), q, Vector2(-sin(w) * 1750.0, cos(w) * 900.0).angle(), 0.48, Color(0, 0, 0, 1), 0.0, q.y)
 	# red lamps on its highest points, slow and never together
 	for b_i in range(l.blink.size()):
 		var f := fmod(t + b_i * 0.71, 4.2)

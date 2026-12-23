@@ -153,6 +153,8 @@ CONTACTS = {
                    line="Lane warden on the take. Knows which inspectors look away and when."),
     "listener": dict(name="The Listener", system="farwatch", org="lantern", goods=["spawnglass", "burnrush"],
                      line="Hears every ship that crosses the Gulf. Buys Vharr glass and sells it west."),
+    "tallow": dict(name="Sim Tallow", system="ironwake", org="shears", goods=["cindrite", "starsalt"],
+                   line="Weighs ore for the Clans by day and other people's ships by night. Never asks whose."),
 }
 TRUST_MAX = 4
 
@@ -256,6 +258,11 @@ ORGS = {
                         line="Clan cooks and vault strippers who sell what the Clans can't use.",
                         trade=["fence"], earns=["run", "fence"], minds=["betrayal"],
                         access=[[3, "inner_circle", "Its fixers offer runs a tier harder"]]),
+    "shears": dict(name="Shears", kind="syndicate", faction="",
+                   docks=[], reach=["ironwake", "foundry"],
+                   line="Ship thieves. A hull goes into their rock whole and comes out as parts nobody can trace.",
+                   trade=["fence"], earns=["run", "fence"], minds=["betrayal"],
+                   access=[[3, "inner_circle", "Its fixers offer runs a tier harder"]]),
 }
 
 def validate_law(identity_authorities):

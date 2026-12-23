@@ -48,6 +48,12 @@ const SPOTS := {
 	"kitchens": ["", "kitchens", Vector2(0, -60), 0.42],
 	"kitchens_slip": ["", "kitchens", Vector2(900, 312), 0.7],
 	"kitchens_vats": ["", "kitchens", Vector2(-150, -120), 1.0],
+	"split": ["", "split", Vector2(0, 0), 0.42],
+	"split_slip": ["", "split", Vector2(300, 100), 0.75],
+	"split_mouth": ["", "split", Vector2(1100, 160), 0.7],
+	"job_lift": ["", "job:lift", Vector2(96, 70), 1.3],          # Splitrock's jobs (careers/side_jobs.gd)
+	"job_tow": ["", "job:lift+", Vector2(-160, 170), 1.3],
+	"job_prize": ["", "job:prize", Vector2(-60, 260), 0.9],
 	"planet": ["", "planet", Vector2.ZERO, 0.4],
 }
 
@@ -58,6 +64,8 @@ var i := -1
 var frame := 0
 var wait := 0
 var hud := false
+var job := {}
+var job_of := ""
 
 func _initialize():
 	var a := OS.get_cmdline_user_args()
@@ -107,7 +115,25 @@ func place(spot: Array) -> bool:
 				var b: Dictionary = g.db.struct_by_key[k]
 				w.structures.append({"key": k, "p": g.industry.place(w, b, wi), "recipe": "auto", "prog": 0.0, "busy": "", "status": "working", "built": 0.0})
 	var p := Vector2.ZERO
-	if what == "exchange" or what.begins_with("dock"):
+	if what.begins_with("job:"):
+		if job_of != what:                 # set up once, then only watched
+			job_of = what
+			job = g.dens.job("split", what.substr(4).trim_suffix("+"))
+			g.S.contracts.active = [job]
+			g.explore.chart(g.db.system_of(int(job.planet)))
+			g.travel(int(job.planet))
+			g.S.player = job.site
+			g.sjobs.step(job, int(job.planet), job.site, 0.01)
+			if what.ends_with("+"):
+				for s in job.spots:
+					s.st = "done"
+				g.sjobs._hot(job, int(job.planet), job.spots.back(), "piracy")
+				g.law_card.clear()
+				for s in g.sjobs.ships(job):
+					s.p += (s.p - job.site).normalized() * 3000.0
+				wait = 44                      # the tug takes its time
+		p = job.site
+	elif what == "exchange" or what.begins_with("dock"):
 		var sp: Array = g.exchange.spots(wi)
 		if sp.is_empty():
 			print("no exchange at ", spot[0])
@@ -153,7 +179,7 @@ func _process(_dt: float) -> bool:
 		if not place(SPOTS.get(names[i], [])):
 			wait = 0
 			return false
-		if int(g.S.current) != was or i == 0:
+		if (int(g.S.current) != was or i == 0) and wait <= 45:
 			wait = 45                             # the planet bakes over some 20 frames
 	for n in root.find_children("*", "", true, false):
 		if n.get_script() != null and str(n.get_script().resource_path).ends_with("reward_layer.gd"):
@@ -161,6 +187,8 @@ func _process(_dt: float) -> bool:
 	g.exchange.zoom_before = 1.0                  # hold our own zoom by a station
 	place(SPOTS.get(names[i], []))
 	g.camera.position = g.S.player
+	if not job.is_empty():
+		g.law_card.clear()                        # the police card would hide it
 	wait -= 1
 	if wait == 0:
 		root.get_texture().get_image().save_png(out_dir + "/" + str(names[i]) + ".png")

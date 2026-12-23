@@ -12,6 +12,7 @@ extends RefCounted
 ##            (exchange_dock.port_here(): keyed off ports(), not offsets)
 ##   recover  beside your parked capital ship: land aboard (flagship.gd)
 ##   board    alongside a disabled cargo ship (boarding.gd)
+##   tow      near a disabled ship: hand it to the Shears whole (careers/chop.gd)
 ##   enlist   at a fleet battle you have not joined: hail a side (fleet_battle.gd)
 ##   gate     in a jump gate's ring: start the gate sequence (gates.gd)
 ##   land     over a planet's or moon's landing zone (landing.gd): lands at
@@ -67,6 +68,8 @@ func _find() -> Dictionary:
 		o = _recover()
 	if o.is_empty():
 		o = _board()
+	if o.is_empty():
+		o = g.chop.prompt()
 	if o.is_empty() and g.get("battle") != null:
 		o = g.battle.hail()
 	if o.is_empty():
@@ -207,7 +210,7 @@ func draw_fx(fx: Node2D):
 	if L != null and not g.title_up():
 		L.beacons.draw_fx(fx)
 	var o := current()
-	if o.is_empty() or not str(o.kind) in ["dock", "recover", "board", "land", "haul"]:
+	if o.is_empty() or not str(o.kind) in ["dock", "recover", "board", "tow", "land", "haul"]:
 		return
 	# the chip rides under your ship, the same size at every zoom, so it
 	# never hides behind the station or the flight rings

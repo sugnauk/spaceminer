@@ -3,7 +3,7 @@ extends "res://src/stations/deck_room.gd"
 ## outside (lair_plans.gd). It is dark, what light there is comes off the vats
 ## and a few red lamps, the crew's guards turn to watch you and people stop
 ## talking when you come near. The lift marked YOUR BERTH goes down to your
-## ship. Models: art/voxel/pipeline/lair_decks.py.
+## ship. Models: art/voxel/pipeline/lair_decks.py, lair_yard.py (Splitrock).
 
 const Plans := preload("res://src/stations/lair_plans.gd")
 const Desk := preload("res://src/stations/lair_desk.gd")
@@ -15,9 +15,17 @@ const TABLE_R := 210.0          # the boss speaks when you come this near
 
 const SIGNS := {"kitchens": {
 	"hidden": ["THE SCALES", "We buy what customs won't"], "guns": ["FILED OFF", "Guns with no numbers"], "bar": ["THE DREGS", "Stout and things that burn"], "noodles": ["STAFF MEALS", "What the cooks eat"],
-	"food2": ["SLAKE'S OWN", "Stims you won't find anywhere else"], "rations": ["BREAKAGES", "Grenades · shield cells"], "pharmacy": ["THE SAWBONES", "Medpens, cash only"]}}
+	"food2": ["SLAKE'S OWN", "Stims you won't find anywhere else"], "rations": ["BREAKAGES", "Grenades · shield cells"], "pharmacy": ["THE SAWBONES", "Medpens, cash only"]},
+	"split": {"hidden": ["LOST PROPERTY", "We buy what customs won't"], "systems": ["PULLED THIS MORNING", "Engines and reactors, no papers"], "ordnance": ["LAST OWNER", "Ship guns that changed hands"], "bar": ["THE OFFCUT", "Where the shift ends"],
+		"gear": ["THE BONE PILE", "Drills, beams, scanners"], "paint": ["NEW SKIN", "Paint by the morning"], "rations": ["SHORT FUSE", "Grenades · shield cells"], "fleet": ["STRAYS", "Drones without a home"], "pharmacy": ["STITCH", "Medpens, no names"], "bots": ["WIPED CLEAN", "Bots that forgot who owned them"]}}
 const LOOK := {"kitchens": {"bg": "#030504", "amb": "#262c26", "lamp": "#d9e2b0", "lamp_k": 0.62, "pool": "#b9e06a1c", "hall": "#4a4038", "sun": 0.34, "grain": 0.2,
-	"crowd": {"plate": "scav", "guard": 0.0, "crew": 0.5, "helmet": 0.3, "bot": 0.0, "size": 1.0, "oruun": 0.0}}}
+	"crowd": {"plate": "scav", "guard": 0.0, "crew": 0.5, "helmet": 0.3, "bot": 0.0, "size": 1.0, "oruun": 0.0}},
+	"split": {"bg": "#050305", "amb": "#2b2428", "lamp": "#ffd9b0", "lamp_k": 0.62, "pool": "#ff7a3a1c", "hall": "#443a3a", "sun": 0.34, "grain": 0.2,
+		"crowd": {"plate": "scav", "guard": 0.0, "crew": 0.6, "helmet": 0.35, "bot": 0.0, "size": 1.0, "oruun": 0.0}}}
+## Who is behind the table: their seat, table, clothes and head (folk.gd), and
+## the room the table takes.
+const BOSS := {"slake": {"chair": "chair", "table": "table", "job": "chef", "seed": 11, "cloth": 5, "head": "7", "name": "Slake's table", "up": 7.0, "size": Vector2(98, 36)},
+	"cutler": {"chair": "cutler_chair", "table": "cutler_table", "job": "engineer", "seed": 4, "cloth": 13, "head": "12", "name": "Cutler's table", "up": 15.0, "size": Vector2(118, 40)}}
 
 var lair := "kitchens"
 var pads: Array = []
@@ -96,7 +104,7 @@ func furnish(f: int):
 		var c := Color(str(l[4]))
 		glow(at(f, l[0], l[1]), float(l[3]) * 0.8, Color(c, 0.3 if str(l[4]) == Plans.RED else 0.12))
 	# one hard lamp to a room, and the dark between
-	for l in [[36, 22], [70, 19.6], [33, 29.6], [48, 29.6], [63, 29.4], [79, 29.6], [94, 27.6], [62.4, 39.4], [77, 39.6], [53, 9.6], [69, 9.6]]:
+	for l in deck.lamps:
 		lamp(at(f, l[0], l[1]))
 	_rail_spots(f)
 
@@ -157,21 +165,55 @@ func _place(kind: String, p: Vector2, k):
 			add_prop("vx_md_rust_table", p, HALL_SLOT, 0.0, Vector2(30, 14))
 			for s in [-1.0, 1.0]:
 				add_spot("sit", p + Vector2(s * 11.0, 1.0), 0.0 if s < 0 else PI, 1)
-		"slake":
-			add_prop(ld("chair"), p + Vector2(0, -38), HALL_SLOT, 0.0, Vector2(26, 18))
+		"wreck":
+			# too wide for a baked chunk, too tall to be floor: a prop of its own
+			var sz := Vector2(270.0, 118.0 - 6.0 * int(k))
+			add_prop(ld("wreck_%d" % int(k)), p, HALL_SLOT, 0.0, sz)
+			glow(p + Vector2(40, 0), 170.0, Color(1.0, 0.5, 0.2, 0.2))
+			for x in [-70.0, -10.0, 60.0, 110.0]:
+				_watch(p, Vector2(x, sz.y * 0.5 + 14.0))
+		"torch":
+			add_prop(ld("torch"), p, HALL_SLOT, 0.0, Vector2(40, 34))
+			_watch(p, Vector2(-34, 10))
+		"bells":
+			add_prop(ld("bells"), p, HALL_SLOT, 0.0, Vector2(136, 40))
+			_watch(p, Vector2(-20, 34))
+			_watch(p, Vector2(34, 34))
+		"plates":
+			add_prop(ld("plates_%d" % int(k)), p, HALL_SLOT, 0.0, Vector2(132, 34))
+			_watch(p, Vector2(10, 32))
+		"sorted":
+			add_prop(ld("sorted"), p, HALL_SLOT, 0.0, Vector2(104, 18))
+		"bay":
+			# open to the front: you can walk in as far as the ship
+			add_prop(ld("bay_%d" % int(k)), p, HALL_SLOT, 0.0, Vector2(120, 62))
+			glow(p + Vector2(0, 52), 110.0, Color([Color("#ff3a30"), Color("#2fb8b0"), Color("#ffb23a"), Color("#a060ff")][int(k)], 0.24))
+			_watch(p, Vector2(-26, 66))
+			_watch(p, Vector2(30, 66))
+		"hook":
+			add_prop(ld("hook"), p, HALL_SLOT, 0.0, Vector2(50, 30))
+		"trophy":
+			add_prop(ld("trophy"), p, HALL_SLOT, 0.0, Vector2(156, 20))
+		"slake", "cutler":
+			var b: Dictionary = BOSS[kind]
+			add_prop(ld(b.chair), p + Vector2(0, -38), HALL_SLOT, 0.0, Vector2(26, 18))
 			boss = p + Vector2(0, -23)
-			add_prop(ld("table"), p, HALL_SLOT, 0.0, Vector2(98, 36))
-			add_display(p + Vector2(0, 22), {"kind": "slake", "key": ""}, 0, "none", 0.0, 0.0, false, Vector2.ZERO)
-			who = Folk.make("chef", 11, 5)
-			who.head = "7"            # no cook's hat on her
+			add_prop(ld(b.table), p, HALL_SLOT, 0.0, b.size)
+			add_display(p + Vector2(0, 22), {"kind": "boss", "key": ""}, 0, "none", 0.0, 0.0, false, Vector2.ZERO)
+			who = Folk.make(b.job, b.seed, b.cloth)
+			who.head = b.head            # no work hat on them
 
 func map_pois(f: int) -> Array:
 	var out: Array = []
 	for m in deck.marks:
-		if m[0] == "slake":
-			out.append({"p": at(f, m[1], m[2]) + Vector2(0, 1.5 * T), "kind": "desk", "name": "Slake's table", "minor": false})
+		if BOSS.has(m[0]):
+			out.append({"p": at(f, m[1], m[2]) + Vector2(0, 1.5 * T), "kind": "desk", "name": BOSS[m[0]].name, "minor": false})
 		elif m[0] == "vat":
 			out.append({"p": at(f, m[1], m[2]), "kind": "service", "name": "The big vat", "minor": true})
+		elif m[0] == "bay" and int(m[3]) == 1:
+			out.append({"p": at(f, m[1], m[2]) + Vector2(0, 60), "kind": "service", "name": "Paint bays", "minor": true})
+		elif m[0] == "wreck" and int(m[3]) == 1:
+			out.append({"p": at(f, m[1], m[2]), "kind": "service", "name": "Cutting floor", "minor": true})
 	return out
 
 # ------------------------------------------------------------------- moving
@@ -191,7 +233,7 @@ func _process(dt: float):
 		q.face = lerp_angle(float(q.face), d.angle() if d.length() < WATCH_R else float(q.home), minf(1.0, dt * 2.6))
 	if not greeted and boss != Vector2.INF and player.p.distance_to(boss) < TABLE_R:
 		greeted = true
-		g.comms.say(g.people.name_of("slake"), str(g.dens.DENS[lair].name).to_upper(), Desk.greeting(g), g.dens.DENS[lair].glow)
+		g.comms.say(g.people.name_of(str(g.dens.DENS[lair].boss)), str(g.dens.DENS[lair].name).to_upper(), Desk.greeting(g, lair), g.dens.DENS[lair].glow)
 	if steam != null:
 		steam.queue_redraw()
 
@@ -211,22 +253,51 @@ func draw_more(v):
 		if not visible_at(pd.p, 160.0):
 			continue
 		# yours on the first, two of theirs behind it
-		var mine := int(pd.i) == 0
-		var m := "vx_ship_" + str(g.db.hull(int(g.S.hull_id)).key) if mine else ("vx_pirate_marlinspike" if int(pd.i) == 1 else "vx_pirate_flenser")
+		var m := "vx_ship_" + str(g.db.hull(int(g.S.hull_id)).key) if int(pd.i) == 0 else ("vx_pirate_marlinspike" if int(pd.i) == 1 else "vx_pirate_flenser")
+		if lair == "split" and int(pd.i) == 1:      # the last ship you brought them
+			m = g.chop.on_floor()
+			if m == "":
+				continue
 		var s = v.sprite(m)
 		if s != null:
 			v.put(m, pd.p, 0.0, minf(1.0, PARK / (Voxel.dims(s).x * V)), v.engines(Color(0, 0, 0, 1), v.ENGINES_IDLE), 10.0, (pd.p as Vector2).y + 30.0)
+	for i in range(deck.sparks.size()):
+		var q: Array = deck.sparks[i]
+		var p := at(0, q[0], q[1])
+		if burning(i) and visible_at(p, 140.0):
+			v.add_light(p, base_z(p) + float(q[2]) + 8.0, 130.0, Color("#ffc080"), 1.5 * (0.6 + 0.4 * sin(t * 47.0 + i * 5.0) * sin(t * 31.0)))
 	if boss != Vector2.INF and visible_at(boss, 60.0):
 		var d: Vector2 = player.p - boss
 		var close := d.length() < TABLE_R
-		Folk.draw(v, who, boss, PI * 0.5, base_z(boss) + 7.0, boss.y + 0.2, 0.0, false, Folk.doing(who, "talk" if close and d.length() < 90.0 else "idle", t), "", clampf(angle_difference(PI * 0.5, d.angle()), -0.9, 0.9) if close else 0.0)
+		Folk.draw(v, who, boss, PI * 0.5, base_z(boss) + float(BOSS[g.dens.DENS[lair].boss].up), boss.y + 0.2, 0.0, false, Folk.doing(who, "talk" if close and d.length() < 90.0 else "idle", t), "", clampf(angle_difference(PI * 0.5, d.angle()), -0.9, 0.9) if close else 0.0)
 
-## What comes off the brew.
+## Torches burn a while, stop, and burn again.
+func burning(i: int) -> bool:
+	return fmod(t * 0.23 + i * 0.37, 1.0) < 0.62
+
+## What comes off the brew, and off the torches.
 func _draw_steam():
 	if g.get("vworld") == null:
 		return
 	var tx: Texture2D = g.vworld.disc_soft()
 	var vt: float = vox.view_tan
+	for i in range(deck.sparks.size()):
+		var q: Array = deck.sparks[i]
+		var c := at(0, q[0], q[1])
+		if not burning(i) or not visible_at(c, 100.0):
+			continue
+		c.y -= (base_z(c) + float(q[2])) * vt
+		var f := 0.6 + 0.4 * sin(t * 47.0 + i * 5.0) * sin(t * 31.0)
+		steam.draw_texture_rect(tx, Rect2(c - Vector2.ONE * 15.0 * f, Vector2.ONE * 30.0 * f), false, Color(1.0, 0.8, 0.5, 0.8))
+		steam.draw_rect(Rect2(c - Vector2(1.5, 1.5), Vector2(3, 3)), Color(1.0, 0.98, 0.9))
+		for j in range(12):                   # it falls, and bounces once
+			var u := fmod(t * 1.5 + j * 0.0833, 1.0)
+			var side := sin(j * 12.9898 + floorf(t * 1.5 + j * 0.0833) * 7.1)
+			var drop := float(q[2]) * vt
+			var y := -10.0 * u + 74.0 * u * u
+			if y > drop:
+				y = drop - 5.0 * sin((u - 0.6) * 7.0)
+			steam.draw_rect(Rect2(c + Vector2(side * 30.0 * u, minf(y, drop)), Vector2(1.5, 1.5)), Color(1.0, 0.75 - 0.4 * u, 0.3 - 0.2 * u, 1.0 - u * u))
 	var n := 5
 	for i in range(deck.steam.size()):
 		var q: Array = deck.steam[i]
@@ -242,7 +313,7 @@ func _draw_steam():
 # --------------------------------------------------------------- what you do
 
 func interact():
-	if near is Dictionary and near.has("item") and str(near.item.kind) == "slake":
+	if near is Dictionary and near.has("item") and str(near.item.kind) == "boss":
 		open_modal(Desk.Table.new(g, self))
 		return
 	super()

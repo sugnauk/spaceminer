@@ -27,7 +27,7 @@ const PAR_SLACK := 1.6          # par time = the job's minutes x travel x this
 const POOLS := {
 	"extract": ["fast", "hull"], "jumpers": ["hull", "fast"], "salvage": ["fast", "hull"],
 	"prospect": ["fast"], "combat": ["hull", "fast"], "convoy": ["all", "hull"], "blockade": ["unseen", "hull"],
-	"patrol": ["fast", "hull"], "plunder": ["hull", "fast"], "repair": ["fast", "hull"], "satheft": ["ghost", "fast"], "rivallab": ["hull", "fast"],
+	"patrol": ["fast", "hull"], "plunder": ["hull", "fast"], "repair": ["fast", "hull"], "satheft": ["ghost", "fast"], "rivallab": ["hull", "fast"], "prize": ["fast", "hull"], "lift": ["ghost", "fast"],
 }
 const BONUS_TEXT := {
 	"fast": "Bonus: finish within %d min", "hull": "Bonus: keep your hull above half",
@@ -72,6 +72,14 @@ const LINES := {
 	"rivallab": [
 		"Somebody is cooking our recipes off {place}, badly, and calling it ours. {n} labs, a few hired guns. Burn all of it.",
 		"There's a kitchen off {place} that isn't mine. {n} rigs tied to a tank. I would like it to stop existing.",
+	],
+	"prize": [
+		"There's a ship called the {ship} going past {place}. I want it. Not the pieces, I can make pieces. Shoot the engines out and keep people off the tug.",
+		"The {ship}, off {place}. Somebody's paid me for that exact hull. Put a hole through the bridge and I'll take the hole out of your money.",
+	],
+	"lift": [
+		"The {ship} sits at a company mooring off {place} with four clamps on it and nobody aboard. Cut the clamps, wait for my tug, and nobody follows it home.",
+		"They park the {ship} off {place} and think a patrol is a lock. Go in quiet. When the last clamp goes it gets loud, so have the engines warm.",
 	],
 	"repair": [
 		"{n} of our satellites went quiet off {place}. Park beside each one and your repair drone will do the rest. Scavengers listen for that drone, so keep a gun warm.",
@@ -138,7 +146,7 @@ func _fields(o: Dictionary) -> Dictionary:
 	var foe_name := "raiders"
 	if foe != "" and g.get("factions") != null and g.factions.has_method("def"):
 		foe_name = str(g.factions.def(foe).get("short", foe.capitalize()))
-	return {"place": place, "ore": ore, "n": int(o.get("n", 0)), "need": int(o.get("need", 0)),
+	return {"ship": str(o.get("ship", "ship")), "place": place, "ore": ore, "n": int(o.get("n", 0)), "need": int(o.get("need", 0)),
 		"lost": maxi(0, int(o.get("n", 0)) - int(o.get("need", 0))), "target": str(o.get("target", "the raider chief")),
 		"cls": cls, "hull": str(o.get("hull", "ship")), "sweep": int(o.get("sweep", 1)) - 1, "cargo": str(o.get("cargo", "supplies")), "foe": foe_name,
 		"sector": int(o.get("sector", 0)) + 1, "build": str(o.get("key", "structure")).replace("_", " ")}
@@ -191,7 +199,7 @@ func objectives(o: Dictionary) -> Array:
 		"blockade":
 			var close: bool = here and bool(o.get("spawned", false)) and g.S.player.distance_to(o.site) < jb.CORDON_R
 			steps = [[go, here], ["Get past the cordon", close], ["Dock at the outpost", false]]
-		"patrol", "plunder", "repair", "satheft", "rivallab":
+		"patrol", "plunder", "repair", "satheft", "rivallab", "prize", "lift":
 			steps = g.sjobs.steps(o, here, go)
 		"supply", "scout", "warbase", "muster":
 			steps = g.wjobs.steps(o, here, go)
