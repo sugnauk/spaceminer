@@ -53,6 +53,7 @@ const SiteRun := preload("res://src/stations/site_run.gd")
 const SiteTwist := preload("res://src/stations/site_twist.gd")
 const SitePower := preload("res://src/stations/site_power.gd")
 const SiteDark := preload("res://src/stations/site_dark.gd")
+const SiteBeasts := preload("res://src/stations/site_beasts.gd")
 const SiteStealth := preload("res://src/stations/site_stealth.gd")
 const SiteBunker := preload("res://src/stations/site_bunker.gd")
 const SiteBreach := preload("res://src/stations/site_breach.gd")
@@ -242,6 +243,7 @@ var bunker := {}                # missions play item 5: gun nests, breach charge
 const HOSTAGE_NAMES := ["Pell Arno", "Dessa Wynn", "Corin Tal", "Mags Oduya", "Lio Brandt", "Suri Kaye"]
 const VIP_HP := 90.0
 const FLEE_SPEED := 0.62        # times your walking speed: you can always catch them
+var fauna = null                  # animals: a planet's (planets/wildlife.gd) or a den's (site_beasts.gd)
 var allies: Array = []          # hired crew: {name, p, hp, max_hp, face, walk, moving, cool, to, down, slot}
 var exit_p := Vector2.ZERO
 var player := {"p": Vector2.ZERO, "face": 0.0, "walk": 0.0, "moving": false, "hp": 100.0, "shield": 0.0,
@@ -351,6 +353,7 @@ func setup(game, o := {}):
 	SiteTwist.setup(self)
 	SiteRun.late(self)
 	SiteDark.setup(self)
+	SiteBeasts.settle(self)
 	SiteOffer.setup(self)
 	acts.preload_models()
 	sdepth = SiteDepth.new(self)
@@ -934,6 +937,7 @@ func _process(dt: float):
 	SiteBeam.step(self, dt)
 	SitePower.step(self, dt)
 	SiteDark.step(self, dt)
+	SiteBeasts.tick(self, dt)
 	SiteStealth.step(self, dt)
 	SiteBunker.step(self, dt)
 	SiteBreach.step(self, dt)
@@ -1619,26 +1623,41 @@ func explode(p: Vector2, by_player: bool, r: float = NADE.r, dmg: float = NADE.d
 			hurt_ally(a, dmg * 0.3, p)
 	alert_near(p, hear_r() * 1.3)
 
-## Animals on open ground (planets/hunting.gd through surface.gd): a shot of
-## yours crossing one, a round that should burst on one, a strike, a blast.
-func wild_shot(_b: Dictionary, _q: Vector2):
-	pass
+## Animals: a planet's (planets/wildlife.gd) or a den's (site_beasts.gd), both
+## fought through planets/hunting.gd. A shot of yours crossing one, a round
+## that should burst on one, a strike, a blast.
+func wild_shot(b: Dictionary, q: Vector2):
+	if _hunted() and float(b.life) > 0.0:
+		fauna.hunt.shot(b, q)
 
-func wild_hit(_p: Vector2, _q: Vector2) -> bool:
-	return false
+func wild_hit(p: Vector2, q: Vector2) -> bool:
+	return _hunted() and not fauna.hunt.on_line(p, q).is_empty()
 
 ## The same for a round, or a claw, of the site's own people.
-func wild_foe(_b: Dictionary, _q: Vector2) -> bool:
-	return false
+func wild_foe(b: Dictionary, q: Vector2) -> bool:
+	return _hunted() and fauna.hunt.grazed(b, q)
 
-func wild_bite(_a: Dictionary, _dmg: float, _from: Vector2):
-	pass
+func wild_bite(a: Dictionary, dmg: float, from: Vector2):
+	fauna.hunt.hurt(a, dmg, from, false)
 
 func wild_melee() -> bool:
-	return false
+	return _hunted() and fauna.hunt.swing(float(MELEE.r), float(MELEE.arc), float(MELEE.dmg) * g.personal.dmg_mult())
 
-func wild_blast(_p: Vector2, _r: float, _dmg: float):
-	pass
+func wild_blast(p: Vector2, r: float, dmg: float):
+	if _hunted():
+		fauna.hunt.blast(p, r, dmg)
+
+func _hunted() -> bool:
+	return fauna != null and fauna.hunt != null
+
+## How far you and they can see (1 = as usual).
+func see_mult() -> float:
+	return float(dark.get("sight", 1.0))
+
+## A beast's step: the ground's own rules on a planet (surface.gd). In here the
+## big ones squeeze through wherever a person can.
+func _move(p: Vector2, step: Vector2, r: float) -> Vector2:
+	return move(p, step, minf(r, 6.0))
 
 ## A quick strike in front of you.
 func melee() -> bool:
@@ -1744,6 +1763,20 @@ func sees(e: Dictionary) -> bool:
 ## Who a guard goes for: the closest of you and your standing crew that it
 ## can see ({} = nobody in sight). {"p", "ally" (the crew dict, or null)}.
 func target_of(e: Dictionary) -> Dictionary:
+	return _beast_first(e, _target_of(e))
+
+## The site's people turn on a beast that has come among them.
+func _beast_first(e: Dictionary, best: Dictionary) -> Dictionary:
+	if not _hunted() or str(e.state) != "fight" or bool(e.get("turned", false)):
+		return best
+	var bd: float = minf(230.0, e.p.distance_to(best.p) if not best.is_empty() else INF)
+	for a in fauna.beasts:
+		if a.get("temper", "") == "hunter" and a.st != "calm" and not a.st == "leave" and not fauna.hunt.Beasts.safe(a) and e.p.distance_to(a.p) < bd and los(e.p, a.p):
+			bd = e.p.distance_to(a.p)
+			best = {"p": a.p, "ally": null, "beast": a}
+	return best
+
+func _target_of(e: Dictionary) -> Dictionary:
 	var best := {}
 	var bd := see_r()
 	var turned := bool(e.get("turned", false))      # a husk who won't fight you (site_run.gd)
@@ -2810,7 +2843,7 @@ func update_near():
 	for d in drops:
 		if p.distance_to(d.p) < 28.0 and not (d.items as Array).is_empty():
 			near = {"kind": "drop", "d": d}
-			prompt = g.controls.prompt("interact") + (" Open your body box" if d.kind == "box" else " Search them" if d.get("cuffed", false) else " Search the body")
+			prompt = g.controls.prompt("interact") + (" Open your body box" if d.kind == "box" else " Skin %s" % str(d.who) if d.has("an") else " Search them" if d.get("cuffed", false) else " Search the body")
 			return
 	for cg in cargo:
 		if not cg.gone and p.distance_to(cg.p) < 30.0:
@@ -3814,7 +3847,10 @@ func draw_room(v):
 			v.put(pr[0], pr[1], pr[2], 1.0, tint(pr[3]), pr[4], pr[5])
 	if g.get("dropped") != null:
 		g.dropped.draw(v, floor_area(), deck_z, near.get("it") if near is Dictionary else null, visible_at)
+	SiteBeasts.show(self, v)
 	for d in drops:
+		if d.has("an"):
+			continue                      # an animal's body (site_beasts.gd)
 		if visible_at(d.p, 30.0) and not (d.items as Array).is_empty():
 			var hl := 0.3 if near is Dictionary and near.get("d") == d else 0.0
 			if d.kind == "box":
@@ -4040,6 +4076,8 @@ func draw_shocks():
 ## voxels. lift(p) is how far up the screen gun height is at p.
 func draw_combat_fx(lift: Callable):
 	brood.draw_fx(fx_node)
+	if _hunted():
+		fauna.hunt.bars(fx_node, vox.view_tan)
 	for e in enemies:
 		if e.dead or float(e.get("snipe", 0.0)) <= 0.0:
 			continue

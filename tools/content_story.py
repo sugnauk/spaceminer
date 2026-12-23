@@ -49,7 +49,7 @@ Steps and choices of the main story (The Sixth Ship):
            ground.gd SURFACE_TYPES, `box` renames the black box, `beasts` puts
            that many of the biome's hunters round it in place of people (fewer
            with a flag in `easier`), `people` neutral people who stand about, with
-           `crew_says` for lines
+           `crew_says` for lines; `wild` puts hunters there as well as the people
   kind salvage   a debris field to cut up (orbit_junk.gd)
   kind talk   meet someone on foot: `npc` is an oruun_quarter.gd TALK key
   ask      a decision that comes up once the step is done, before the next one
@@ -66,7 +66,8 @@ Side stories (content_side_stories.py) use all of that, and:
            record key, times done, what the lock says]]
   kinds patrol, plunder, repair, satheft   careers/side_jobs.gd; `text` has one %s
   kind aboard   a contract inside a derelict called `place`: `job` is one of
-           ground.gd TYPES, `held` who is in it
+           ground.gd TYPES, `held` who is in it; `wild` hunters have a den
+           there too (`wild_kind`: stations/site_beasts.gd DENS)
   kind land   also takes `boss` (a name), `survey` (planets/survey.gd terms) and
            `hunt` (planets/hunting.gd terms; `weaker` {flag: share of its health})
   crew     jumpers only: whose ships they fly (police)

@@ -105,7 +105,6 @@ var vehicles: Array = []          # v0.94 fuel trucks and cargo crawlers on the 
 var depth = null                  # cast shadows and what moves: city streets (city_depth.gd), every other site (wild_depth.gd)
 var flora = null                  # what grows here (flora.gd)
 var giant = null                  # a giant beast's hunt (giants/giant_hunt.gd)
-var fauna = null                  # ... and lives here (wildlife.gd)
 var survey = null                 # a field survey's marks (survey.gd)
 var water = null                  # rivers, streams and puddles: what they mirror, who wades in them (art/liquid.gd)
 var keepers: Array = []           # v0.94 shopkeepers behind the city counters
@@ -1465,40 +1464,20 @@ func wild_shot(b: Dictionary, q: Vector2):
 		giant.shot(b, q)
 	if street != null:
 		street.shot(b, q)
-	if fauna.hunt != null and float(b.life) > 0.0:
-		fauna.hunt.shot(b, q)
+	super(b, q)
 
 func wild_hit(p: Vector2, q: Vector2) -> bool:
-	return (giant != null and giant.on_line(p, q)) or (fauna.hunt != null and not fauna.hunt.on_line(p, q).is_empty())
-
-func wild_foe(b: Dictionary, q: Vector2) -> bool:
-	return fauna.hunt != null and fauna.hunt.grazed(b, q)
-
-func wild_bite(a: Dictionary, dmg: float, from: Vector2):
-	fauna.hunt.hurt(a, dmg, from, false)
-
-## The site's people turn on a beast that has come among them.
-func target_of(e: Dictionary) -> Dictionary:
-	var best := super(e)
-	if fauna.hunt == null or str(e.state) != "fight":
-		return best
-	var bd: float = minf(230.0, e.p.distance_to(best.p) if not best.is_empty() else INF)
-	for a in fauna.beasts:
-		if a.get("temper", "") == "hunter" and a.st != "calm" and not a.st == "leave" and not fauna.hunt.Beasts.safe(a) and e.p.distance_to(a.p) < bd and los(e.p, a.p):
-			bd = e.p.distance_to(a.p)
-			best = {"p": a.p, "ally": null, "beast": a}
-	return best
+	return (giant != null and giant.on_line(p, q)) or super(p, q)
 
 func wild_melee() -> bool:
 	if giant != null and giant.swing(float(MELEE.r), float(MELEE.arc), float(MELEE.dmg) * g.personal.dmg_mult()):
 		return true
-	return fauna.hunt != null and fauna.hunt.swing(float(MELEE.r), float(MELEE.arc), float(MELEE.dmg) * g.personal.dmg_mult())
+	return super()
 
 func wild_blast(p: Vector2, r: float, dmg: float):
 	if giant != null:
 		giant.blast(p, r, dmg)
-	if fauna.hunt != null:
-		fauna.hunt.blast(p, r, dmg)
+	super(p, r, dmg)
 
 func explode(p: Vector2, by_player: bool, r: float = NADE.r, dmg: float = NADE.dmg, gun := ""):
 	super(p, by_player, r, dmg, gun)

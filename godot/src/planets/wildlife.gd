@@ -48,8 +48,11 @@ var threats: Array = []          # this frame: [point, reach]
 var shots := 0
 var hunt = null                  # hunting.gd, null where weapons are locked
 
-func _init(scene):
+## stocked = false: a den aboard a station brings its own (stations/site_beasts.gd).
+func _init(scene, stocked := true):
 	sc = scene
+	if not stocked:
+		return
 	land = sc.map.land
 	rng.seed = int(sc.site.get("seed", 1)) ^ 0x51f3
 	if str(sc.map.kind) == "city":
@@ -130,10 +133,10 @@ func _spot(clear: float) -> Vector2:
 # ------------------------------------------------------------------- moving
 
 func step(dt: float):
-	if dt <= 0.0 or sc.calm:
+	if dt <= 0.0 or sc.get("calm"):
 		return
 	threats.clear()
-	if sc.pfly != null:
+	if sc.get("pfly") != null:
 		threats.append([sc.ship_pad.c, 150.0])
 	elif not sc.dead:
 		threats.append([sc.player.p, 0.0])
