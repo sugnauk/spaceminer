@@ -63,7 +63,19 @@ func crew(s: Dictionary) -> String:
 ## [model, scale] of a crew's own ship, or [] when it flies a fleet's.
 func crew_ship(v, s: Dictionary) -> Array:
 	var cs: Array = FStyle.crew_ship(crew(s), str(s.cls), int(s.get("id", 0)))
-	return cs if not cs.is_empty() and v.has_sprite(str(cs[0])) else []
+	if not cs.is_empty() and v.has_sprite(str(cs[0])):
+		return cs
+	var b := bought(s)
+	if b == "" or not v.has_sprite(b):
+		return []
+	return [b, float(FStyle.BOUGHT_LEN[str(s.cls)]) * float(v.VOXEL) / float(v.size_of(b).x)]
+
+## The yard-built hull a fleet's warship flies (faction_style.gd BOUGHT), "" for
+## the fleet's own design or anyone outside the fleets.
+func bought(s: Dictionary) -> String:
+	if crew(s) != "" or s.has("model"):
+		return ""
+	return FStyle.bought(str(s.fac), str(s.cls), int(s.get("id", 0)))
 
 ## What to call a ship: a crew's by its own name ("Grapnel"), else "".
 func crew_ship_name(s: Dictionary) -> String:
@@ -117,7 +129,7 @@ func draw_voxel(v, wi: int):
 					v.add_light(e - Vector2.from_angle(sa) * 6.0, 5.0, 40.0, glow(fac), 0.8)
 		elif not cs.is_empty():
 			v.put(str(cs[0]), s.p, sa, float(cs[1]), Color(0, 0, clampf(float(s.get("hit_t", 0.0)), 0.0, 1.0), 1), up)
-			var cd: Dictionary = FStyle.CREWS[crew(s)]
+			var cd: Dictionary = FStyle.CREWS.get(crew(s), FStyle.fx(fac))
 			if not s.get("disabled", false):
 				g.vworld.crew_plumes(cd.plume, str(cs[0]), s.p, sa, 0.8, float(cs[1]))
 				if cd.get("beacons", false):
