@@ -126,6 +126,8 @@ var changed := false
 var flash := 0.0
 var shut := 0.0
 var glow := 1.0
+var tense := 0.0                                     # how hard it strains against its own wings: it never hangs still
+var tight := 0.0
 var flick := 0.0                                     # lightning lights the sky
 var storm := 0.35                                    # how hard it rains (surface.gd)
 var fell_l := false                                  # that wing has thrown it down once
@@ -235,7 +237,7 @@ func marker() -> Vector2:
 func look_at() -> Vector2:
 	if h.phase == "wake" and t < 5.5:
 		return h.bait_at
-	return p - Vector2(0, alt() * sc.vox.view_tan * 0.6)
+	return p - Vector2(0, alt() * sc.vox.view_tan * 1.05)
 
 func rising() -> float:
 	return smoothstep(6.0, 9.0, t) if h.phase == "wake" else 0.0
@@ -409,11 +411,13 @@ func step(dt: float, off: bool):
 		_settle()
 		return
 	brisk = 1.0
+	tight = 0.0
 	if has_method("_st_" + st):
 		call("_st_" + st, dt)
 	elif has_method("_op_" + st):
 		wane -= dt
 		call("_op_" + st, dt)
+	tense = lerpf(tense, tight, minf(1.0, dt * (5.0 if tight > tense else 12.0)))
 	_effects(dt)
 	_ease(dt)
 	_settle()
@@ -653,8 +657,11 @@ func _clap(dt: float, w: float, late: bool):
 		return
 	_hang(dt, _perch(165.0), _face(), 70.0 if mt < w * 0.7 else 0.0)
 	if mt < w:
-		pose("up", {"charge": 0.85 if mt > w - 0.24 else 0.1})
+		var u := mt / w                                  # hauling them up, higher and higher, shaking with it
+		pose("up", {"charge": 0.85 if mt > w - 0.24 else 0.1 + 0.3 * u, "lift": lerpf(-0.25, 0.95, smoothstep(0.12, 0.95, u)), "curl": lerpf(0.05, 0.42, u),
+			"pitch": lerpf(-0.08, 0.36, u), "alt": lerpf(195.0, 300.0, u), "tlift": 0.2 - 0.9 * u, "lean": 0.10 * sin(mt * 9.0) * u})
 		brisk = 1.5
+		tight = 0.25 + 0.75 * u
 		if late and mt > warn() * 0.84 and brain.once("twitch"):
 			_kick("lift", -5.5)
 			_kick("alt", -60.0)
@@ -694,7 +701,9 @@ func _st_lash(dt: float):
 		return
 	var dead := broken("tail")
 	if mt < w:                                         # round with its tail to you, coiled
-		pose("coil", {"tturn": 1.5 * turn_s, "tlate": 0.9 * turn_s})
+		var u := mt / w
+		pose("coil", {"tturn": (1.0 + 0.8 * u) * turn_s, "tlate": (0.5 + 0.8 * u) * turn_s, "lean": 0.30 * u * turn_s, "alt": 200.0 - 60.0 * u, "twave": 0.1 + 0.3 * u})
+		tight = 0.2 + 0.6 * u
 		_turn(dt, away_a + PI + turn_s * 0.9, 4.4)
 		vel = vel.lerp(Vector2.ZERO, minf(1.0, dt * 4.0))
 		p += vel * dt
@@ -912,11 +921,13 @@ func _st_spin(dt: float):
 	var n := 3 if h.tier() < 5 else 4
 	var long := 5.4
 	if mt < w:
-		pose("spin", {"charge": smoothstep(0.0, w, mt)})
+		pose("spin", {"charge": smoothstep(0.0, w, mt), "lift": 0.1 + 0.3 * mt / w})
+		tight = mt / w
 		beams = range(n).map(func(i): return spin_a + TAU * i / n)
 		return
 	var u := mt - w
-	pose("spin", {"charge": 0.9})
+	pose("spin", {"charge": 0.9, "amp": 0.16, "lean": 0.16 * sin(u * 4.2), "alt": 215.0 + 16.0 * sin(u * 3.1)})
+	tight = 0.45
 	var turn_at := 2.7
 	var k := 1.0 if u < turn_at else -1.0
 	var held := absf(u - turn_at) < 0.28                # it stops, and comes back
@@ -945,11 +956,22 @@ func x_beside(d: Vector2) -> Vector2:                   # the point of that beam
 func _st_nova(dt: float):
 	var w := 1.9 + warn() * 0.5
 	if brain.once("start"):
+		heaves = 0
 		h.sound("ray_nova", 3.0)
 	var c := p if h.phase != "last" else p.lerp(h.lair, minf(1.0, dt * 0.8))
 	_hang(dt, c, _face(), 90.0)
 	if mt < w:
-		pose("gather", {"charge": smoothstep(0.1, w - 0.2, mt)})
+		var u := mt / w                                  # it wraps itself up in heaves, tighter each time
+		pose("gather", {"charge": smoothstep(0.1, w - 0.2, mt), "lift": lerpf(0.0, 0.72, u), "curl": lerpf(0.15, 1.15, u), "sweep": lerpf(-10.0, 16.0, u),
+			"alt": lerpf(215.0, 295.0, u), "lean": 0.14 * sin(mt * 5.2), "tturn": 0.5 + 0.9 * sin(mt * 3.4)})
+		tight = 0.2 + 0.8 * u
+		if mt > 0.35 + 0.42 * heaves and mt < w - 0.3:
+			heaves += 1
+			_kick("lift", -4.4)
+			_kick("curl", 6.0)
+			_kick("alt", -95.0)
+			_kick("tlate", 3.0 * (1.0 if heaves % 2 == 0 else -1.0))
+			h.quake(0.25 + 0.1 * heaves, p, 700.0)
 		if _tick(dt, 0.16):
 			var e := Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(150.0, 380.0)
 			_zap(Vector3(p.x + e.x, p.y + e.y, h.ground(p)), Body.vein(o, rng.randi() % 2, rng.randi() % 3, 0.6), 0.14, 0.5)
@@ -977,6 +999,7 @@ func _st_nova(dt: float):
 	if mt > w + 0.75:
 		_then()
 var nova_t := -9.0
+var heaves := 0
 
 ## Is there a storm spire between it and x?
 func covered(x: Vector2) -> bool:
@@ -1146,8 +1169,11 @@ func _st_rise(dt: float):
 
 ## Past the middle: up it goes, and the storm breaks.
 func _st_break(dt: float):
-	pose("rear", {"alt": 300.0, "charge": 0.9})
-	_hang(dt, h.inside(p.lerp(h.field.get_center(), 0.02), 120.0), _face(), 140.0)
+	pose("rear", {"alt": 255.0 + 25.0 * sin(mt * 5.0), "charge": 0.9, "amp": 0.62, "lean": 0.34 * sin(mt * 6.2), "roll": 0.20 * sin(mt * 6.2 - 0.7), "pitch": 0.30 + 0.16 * sin(mt * 3.7),
+		"twave": 1.0, "tturn": 0.8 * sin(mt * 5.0), "open": 0.75 + 0.3 * sin(mt * 17.0)})
+	brisk = 1.4
+	tight = 0.7
+	_hang(dt, _perch(150.0), _face() + 0.55 * sin(mt * 3.1), 300.0, 3.4)          # it thrashes in the middle of its own storm
 	if brain.once("cry"):
 		h.sound("ray_scream", 4.0)
 		h.quake(1.0, sc.player.p, 1200.0)
@@ -1158,6 +1184,8 @@ func _st_break(dt: float):
 		if mt > 0.5 + i * 0.22 and int(h.slabs[i].state) < 2 and brain.once("s%d" % i):
 			_strike_ground(h.slabs[i].p, 1.1, 96.0 * h.SPIRE)
 			h.slabs[i].charged = 1.0
+			_kick("lift", -3.4)
+			_kick("lean", 2.2 * (1.0 if i % 2 == 0 else -1.0))
 	if mt > 2.5:
 		changed = true
 		_mags()
@@ -1438,12 +1466,12 @@ func soft(key: String) -> float:
 		return 0.05
 	var on: bool = st in OPENS
 	if key.length() == 2:
-		return 1.35 if on else 0.52
+		return 1.35 if on else 0.66
 	match key:
 		"head":
-			return 0.95 if on else 0.20
+			return 1.20 if on else 0.32
 		"body":
-			return 0.75 if on else 0.14
+			return 0.95 if on else 0.20
 		"horns", "tail":
 			return (0.6 if broken(key) else 0.8) if on else 0.38
 	return 0.2
@@ -1643,6 +1671,11 @@ func _push():
 
 # ----------------------------------------------------------------- drawing
 
+## A wing held against its own weight: a tremble, quicker and wider the harder it
+## strains, over a slow heave.
+func _shake(a: float) -> float:
+	return tense * (0.030 * sin(t * 31.0 + a) + 0.018 * sin(t * 47.0 + a * 2.3) + 0.055 * sin(t * 7.3 + a))
+
 func _settle():
 	var down: bool = st in ["crash", "dead"] or st == "dying" and mt > 2.4
 	var g: float = h.site_z(p) if down else h.ground(p)
@@ -1654,8 +1687,8 @@ func _settle():
 		"open": x.open, "grip": x.grip, "shut": shut, "glow": glow, "flash": flash * 0.5, "order": _order(down),
 		"lost": {}, "tail": {"turn": x.tturn, "late": x.tlate, "lift": x.tlift, "wave": x.twave, "t": t, "to": 0.55 if broken("tail") else 1.0},
 		"veins": range(2).map(func(s): return range(3).map(func(v): return glow * (0.55 + 0.45 * clampf(float(veins[s][v]) / (top * VEIN), 0.0, 1.0)) * (1.0 if st not in ["spent", "drained"] else 0.72 + 0.28 * sin(t * 14.0)) if float(veins[s][v]) > 0.0 else 0.0)),
-		"wings": [Body.wing({"lift": x.lift + x.lean, "curl": x.curl, "sweep": x.sweep, "twist": x.twist, "amp": x.amp, "beat": beat}),
-			Body.wing({"lift": x.lift - x.lean, "curl": x.curl + (0.35 if down else 0.0), "sweep": x.sweep + (16.0 if down else 0.0), "twist": x.twist, "amp": x.amp, "beat": beat})]}
+		"wings": [Body.wing({"lift": x.lift + x.lean + _shake(0.0), "curl": x.curl + 1.6 * _shake(1.3), "sweep": x.sweep, "twist": x.twist, "amp": x.amp, "beat": beat}),
+			Body.wing({"lift": x.lift - x.lean + _shake(2.1), "curl": x.curl + 1.6 * _shake(3.7) + (0.35 if down else 0.0), "sweep": x.sweep + (16.0 if down else 0.0), "twist": x.twist, "amp": x.amp, "beat": beat})]}
 	for k in part:
 		if broken(k):
 			o.lost[k] = true
