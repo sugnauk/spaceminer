@@ -84,6 +84,7 @@ const RUNS := {
 				"brief": "There are people in there who paid their toll. Bring them home.", "won": "Every one of them accounted for. Now we know the inside of his kind of ship."}]},
 	"tinman": {"who": "kell", "name": "Melting Down the Tinman", "help": [0, "ok", "charge", "The yard cut you a charge: your first grenade on him cracks his plate"],
 		"call": "Kell, at the Foundry. The Tinman melts down my yards and sells me back the scrap. I'd go myself, but I'm told I'm needed here. You look like you can hold a door. Yes?",
+		"sour": {"keelyard_sold": "Kell. You sold my press plans, and I've not forgotten. But the Tinman is melting down my yards, and you're the one who can hold a door. Do this and we're even. Not friends. Even."},
 		"take": "His raiders are on their way to one of my yards right now. Hold it.",
 		"last": "No ships, no buyer, no friends. Just him and that plate. Go and open him up.",
 		"end": "Ha! I heard it from here. You need anything in Clan space, it's cheaper for you now. My word on it.",
@@ -99,7 +100,7 @@ const RUNS := {
 			{"name": "Break his guard ships", "at": "space", "type": "jumpers", "escorts": 2, "target": "Old Rivet", "text": "Old Rivet's ships guard the way to the Tinman's bunker, on the outer rim of %s. Break them",
 				"brief": "Bolted-together junk, most of it. Hit it until it stops.", "won": "The way's open. He's alone in there with his scrap."}]},
 	"vesna": {"who": "merriweather", "name": "The Turncoat Scout", "help": [2, "quiet", "asleep", "Nobody raised the alarm: she'll be asleep. Stay quiet"],
-		"call": "Joss Merriweather, for the Gulf Pact. A scout called Vesna Kroll sold our roads to raiders, and folk died on them. She sees everyone coming. I'm hoping she hasn't seen you. Will you help us?",
+		"call": "Joss Merriweather, for the Gulf Pact. A scout called Sanna Kroll sold our roads to raiders, and folk died on them. She sees everyone coming. I'm hoping she hasn't seen you. Will you help us?",
 		"take": "Bless you. There's a ship down with our road maps in it. She wants them too, so hurry.",
 		"last": "No maps, no scout, and a witness on the train. She's camped for the night. Go gently, or go loaded.",
 		"end": "The roads are quiet tonight. When you fly against pirates, look beside you. One of ours will be there.",
@@ -107,18 +108,18 @@ const RUNS := {
 			"letgo": "You showed mercy. It comes back, one way or the other.", "failed": "Well. The weather turns. On to the next."},
 		"steps": [
 			{"name": "Reach the crash first", "at": ["crash"], "type": "salvage", "twist": "rival", "foe": "",
-				"desc": "The Gulf Pact's survey ship is down at %s on %s with their road maps in its black box. Cut the box and two parts out before Vesna Kroll's crew does.",
+				"desc": "The Gulf Pact's survey ship is down at %s on %s with their road maps in its black box. Cut the box and two parts out before Sanna Kroll's crew does.",
 				"brief": "She'll have a crew on the way. Get the box first.", "won": "Our roads are safe. And someone who used to carry her messages wants to talk."},
 			{"name": "Walk the witness", "at": "city", "type": "witness", "foe": "bandit", "alive": "ok", "who": "The witness",
-				"desc": "Somebody who carried Vesna Kroll's messages is hiding in the housing at %s. Walk them to the mag-train. People have been hired to stop them, and they look like anyone else.",
+				"desc": "Somebody who carried Sanna Kroll's messages is hiding in the housing at %s. Walk them to the mag-train. People have been hired to stop them, and they look like anyone else.",
 				"brief": "They're frightened, and they're right to be. Stay near them.", "won": "On the train, and talking. She has a scout who watches the way in."},
 			{"name": "Take her scout by night", "at": ["camp", "bunker"], "type": "bounty", "foe": "", "night": true, "sneak": true, "alive": "offer", "dil": "payoff", "boss": "Pell Marrow",
-				"desc": "Pell Marrow keeps watch for Vesna Kroll at %s on %s. Go in after dark. If the alarm goes up here, she'll hear it.",
-				"brief": "Pell sleeps light. If it's loud, Vesna will know by morning.", "won": "Then there's nobody left to warn her."}]},
+				"desc": "Pell Marrow keeps watch for Sanna Kroll at %s on %s. Go in after dark. If the alarm goes up here, she'll hear it.",
+				"brief": "Pell sleeps light. If it's loud, Sanna will know by morning.", "won": "Then there's nobody left to warn her."}]},
 	"king": {"who": "listener", "name": "The Voice in the Storm", "help": [0, "ok", "turned", "The recording has his old voice on it: some of his followers will turn on him"],
 		"call": "You don't know me. I listen. There's a voice in the Maelstrom that dead crews are answering, and it calls itself a king. I'd like it to stop. You'd be paid, of course.",
 		"take": "First, find where it comes from. Bring me a recording.",
-		"last": "I know that voice now. It was a man, once. Play him his own recording and see who still kneels.",
+		"last": "I know that voice now. It was a man, once, before he climbed into a Vharr vat. Play him his own recording and see who still kneels.",
 		"end": "Silence. You've no idea how lovely that is. Come to the Back Room. I'll see they pay you properly.",
 		"voice": {"quiet": "I was listening for you, and I heard nothing. That's praise.", "loud": "Oh, I heard that. So did he.", "alive": "A living voice out of that place. Rare. Useful.",
 			"letgo": "Interesting. I wonder who they'll call first.", "failed": "Static, then. We'll do without."},
@@ -135,7 +136,7 @@ const RUNS := {
 
 ## What the contact does for you once their run is finished.
 const PERKS := {
-	"ivy": "Sorrel puts your name forward: lawful on-foot work pays 10% more",
+	"ivy": "The Archivist puts your name forward: lawful on-foot work pays 10% more",
 	"dax": "Dunne's gates are open to you: no gate tolls",
 	"tinman": "Kell's word: 8% off at stations the Clans run",
 	"vesna": "A Gulf Pact ship flies with you on bounties and convoys",
@@ -215,10 +216,18 @@ func step(dt: float):
 func callers(si: int) -> Array:
 	return RUNS.keys().filter(func(k): return state(k) == "" and int(g.ground.st().done) >= int(boss(k).need) and g.ground.tier_lock(boss(k)) == "" and g.bosses.homes(k).has(si))
 
+## What they say when they ring: `sour` {story flag: line} when you wronged them.
+func call_line(key: String) -> String:
+	var sour: Dictionary = RUNS[key].get("sour", {})
+	for f in sour:
+		if g.story.flag(str(f)):
+			return str(sour[f])
+	return str(RUNS[key].call)
+
 func call_you(key: String, si: int):
 	st().runs[key] = {"state": "called", "step": 0, "home": si, "seed": rng.randi() & 0x7fffffff, "at": [], "res": [], "job": {}, "paid": 0.0}
 	st().next = now() + CALL_GAP
-	say(key, str(RUNS[key].call))
+	say(key, call_line(key))
 	g.notify("%s is calling about %s. See Contracts" % [who(key), str(boss(key).name)], COL)
 
 ## Why you can't take it on now ("" when you can).

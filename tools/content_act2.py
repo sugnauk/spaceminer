@@ -94,6 +94,7 @@ ACT2 = {
                          "Mind your sleeves. So you're the one with the singing box. Everybody wants my guns this week.",
                          "See this one? My brother cast the barrel. It was on the Long Tom when the Swarm took her. We cut it out of a hive two years on, and it still fires.",
                          "The dockers played your song down here last night. Forty hammers stopped at once. I've never heard this foundry quiet before. I didn't like it."],
+                          lines_if={"keelyard_sold": ["You've a nerve. My press plans are in every Concord yard, and here you stand in my foundry. Say your piece."]},
                           ask=dict(who="kell", frm="Old Thunder, foundry",
                                    line="They say you work for whoever pays. If I put guns on your friends' ships, who gets the first shot?",
                                    options=[
@@ -185,7 +186,9 @@ ACT2 = {
                                          stops=[
                                              dict(key="sketh", name="Brood-Marshal Sketh", fl=0, x=31.0, y=27.6, look=["vharr", ""], where="Feeding cavern", lines=[
                                                  "You think we killed your sixth ship. We found it cold, with its lights out, between two stars. We were starving too.",
-                                                 "The brood grew round it to keep the cold off. They sang. We had never heard anyone sing. We have not been lost since.",
+                                                 "The brood grew round it to keep the cold off. They sang. My brood had never heard anyone sing. We have not been lost since.",
+                                                 "You were born, and then you looked for a purpose. I was given the purpose first. I am told yours is the harder way.",
+                                                 "Scent does not cross between the stars. The Voice cannot call us home from there. Once there were lights to steer by, and somebody put them out. Did you think we took your singers for the music?",
                                                  "You ask me to give them back. I ask you what a blind thing should do when you ask for its eyes. Now walk. I must be seen to turn my back on you."]),
                                              dict(key="heart", name="Nerve knot by the heart", fl=0, x=36.6, y=23.0, look=["knot", ""], quiet=True, where="Feeding cavern", lines=[CROWN[0]]),
                                              dict(key="hatch", name="Nerve knot in the hatchery", fl=0, x=34.6, y=40.4, look=["knot", ""], quiet=True, where="Hatchery", lines=[CROWN[1]]),
