@@ -29,7 +29,7 @@ extends "res://src/stations/deep_site.gd"
 ##
 ## The plan is what you see from space (vx_rn_works), mirrored for half of the
 ## seeds; outlines, furniture, tanks and people change. Models:
-## art/voxel/pipeline/refinery.py (vx_rn_*).
+## art/voxel/pipeline/refinery_site.py (vx_rn_*).
 
 const HI := 36.0                 # how far the northern islands stand above the others
 const SEA := -87.0
