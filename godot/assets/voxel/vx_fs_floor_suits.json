@@ -1,0 +1,11 @@
+{
+ "name": "vx_fs_floor_suits",
+ "voxel": 1.5,
+ "w": 514,
+ "h": 306,
+ "pad": 1,
+ "depth": 11,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

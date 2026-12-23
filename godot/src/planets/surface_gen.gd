@@ -254,12 +254,11 @@ static func _plan(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 			m.field = Rect2i(cx + 28, 24, 26, 22)
 			_stamp(m, m.field, 2, SURF_FIELD)
 			if m.shops:
-				# walk-in flagship stores west and south-east of the yard (flagship.gd)
+				# walk-in flagship stores round the yard and the pad (flagship.gd)
 				flagship().plan(m, "arms", Vector2i(cx - 53, 20))
 				flagship().plan(m, "yard", Vector2i(cx + 22, 50))
-				m.post = Rect2i(cx - 50, 50, 14, 8)
-				_stamp(m, Rect2i(cx - 52, 45, 18, 18), 2, SURF_GROUND)
-				_stamp(m, m.post, 2, SURF_PLAZA)
+				flagship().plan(m, "suits", Vector2i(cx - 53, 43))
+				flagship().plan(m, "food", Vector2i(cx - 19, 65))
 		"claim":
 			_plan_claim(m, site)
 		"camp":
@@ -575,68 +574,35 @@ static func _lz(m: Dictionary, rng: RandomNumberGenerator):
 
 # ------------------------------------------------------------- capital city
 
-## Capital city shop parts (v0.48), shared by the outposts' trading posts;
-## the cyberpunk capital itself (v0.94) is built by src/planets/city_gen.gd.
-const CITY_FRONTS := {"arch": "vx_int_shopfront_arch", "neon": "vx_int_shopfront_neon", "awning": "vx_int_shopfront_awning",
-	"pillars": "vx_int_shopfront_pillars", "garden": "vx_int_shopfront_garden"}
+## The cyberpunk capital itself (v0.94) is built by src/planets/city_gen.gd.
 ## Tint slots for the shop sectors' liveries (voxel tints 48..53 and 55).
 static func sector_slot(sector: int) -> int:
 	return 48 + sector if sector < 6 else 55
 
-## One shop: its building, a shopfront in its sector's livery and the
-## counter on the street (a kiosk that opens the shop, city_shop.gd).
-static func _city_shop(m: Dictionary, zone: String, x: float, top: float, w := 120.0):
-	var Items = load("res://src/stations/shop_items.gd")
-	var zi: int = Items.zone_index(zone)
-	if zi < 0:
-		return
-	var z: Dictionary = Items.ZONES[zi]
-	var slot := sector_slot(int(z.sector))
-	_prop(m, "vx_ter_shop", Vector2(x, top - 22.0), 0.0, w / 123.0, Vector2(w, 46))
-	_prop(m, CITY_FRONTS.get(str(z.get("front", "arch")), "vx_int_shopfront_arch"), Vector2(x, top + 6.0), 0.0, w / 171.0, Vector2.ZERO, slot)
-	var ctr := "vx_int_counter"
-	if str(z.get("ctr", "")) == "noodlebar" or str(z.get("ctr", "")) == "bar":
-		ctr = "vx_int_galley"
-	m.kiosks.append({"kind": "sf_shop", "zone": zone, "p": Vector2(x, top + 30.0), "label": str(z.name).capitalize() + " · " + str(z.sub), "model": ctr, "room": Rect2(x - w * 0.5, top, w, 100.0)})
-	_prop(m, ctr, Vector2(x, top + 30.0), 0.0, 1.0, Vector2(30, 10))
-	m.lamps.append(Vector2(x, top + 40.0))
-	# v0.85: two display stands on the pavement either side of the counter,
-	# like the station shops' pedestals (surface.gd fills them with the
-	# shop's featured stock)
-	if not m.has("shop_stands"):
-		m.shop_stands = []
-	for n in range(2):
-		m.shop_stands.append({"p": Vector2(x + (-46.0 if n == 0 else 46.0), top + 66.0), "zone": zone, "n": n})
-
-## v0.55: an outpost's trading post: small shops on a paved strip for what
-## has no flagship store yet (capitals.gd OUTPOST_SHOPS), crates and lamps.
-static func _trading_post(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
-	var r: Rect2i = m.post
-	var top := float(r.position.y) * T
-	var shops: Array = ["noodles", "armour"]
-	for i in range(shops.size()):
-		_city_shop(m, str(shops[i]), (float(r.position.x) + 2.8 + 5.6 * i) * T, top, 120.0)
-	for i in range(2):
-		var lp := Vector2((float(r.position.x) + 7.0 * (i + 1)) * T, float(r.end.y) * T - 6.0)
-		_prop(m, "vx_ter_lamp", lp, 0.0, 1.0, Vector2(6, 6))
-		m.lamps.append(lp)
-	_prop(m, "vx_int_crates", Vector2(float(r.position.x - 1) * T, float(r.end.y + 2) * T), 0.0, 1.0, Vector2(24, 16))
-	m.npc_zones.append(Rect2(Vector2(r.position) * T + Vector2(T, 2.0 * T), Vector2(r.size) * T - Vector2(2.0 * T, 3.0 * T)))
-	for i in range(2):
-		m.npcs.append(Vector2((float(r.position.x) + rng.randf_range(2.0, float(r.size.x) - 2.0)) * T, (float(r.position.y) + rng.randf_range(3.0, 6.0)) * T))
+## An outpost's shops: its flagship stores, a paved way from the pad to each.
+static func _trading_post(m: Dictionary, site: Dictionary):
 	flagship().build(m, site)
-	# paths from the yard and the pad to every door
 	var pad: Rect2i = m.pads[0].r
-	_path(m, Vector2i(r.end.x - 1, r.get_center().y), Vector2i(pad.position.x - 1, r.get_center().y), 2)
+	var cx := pad.get_center().x
 	for s in m.stores:
 		var sr := Rect2i(s.o, flagship().size(str(s.kind)))
-		if str(s.kind) == "arms":
-			_path(m, Vector2i(sr.position.x + 12, sr.end.y + 2), Vector2i(m.yard.position.x + 1, m.yard.end.y - 2), 3)
-			_path(m, Vector2i(sr.position.x + 12, sr.end.y + 2), Vector2i(sr.position.x + 12, r.position.y), 3)
-		else:
-			_path(m, Vector2i(pad.end.x, sr.position.y + 18), Vector2i(sr.position.x, sr.position.y + 18), 3)
-			_path(m, Vector2i(pad.get_center().x, pad.end.y), Vector2i(pad.get_center().x, sr.end.y + 3), 3)
-			_path(m, Vector2i(pad.get_center().x, sr.end.y + 1), Vector2i(sr.position.x + 25, sr.end.y + 1), 3)
+		match str(s.kind):
+			"arms":
+				_path(m, Vector2i(sr.position.x + 12, sr.end.y + 2), Vector2i(m.yard.position.x + 1, m.yard.end.y - 2), 3)
+			"suits":
+				var door := Vector2i(sr.position.x + 15, sr.end.y + 2)
+				_path(m, door, Vector2i(sr.end.x + 2, door.y), 3)
+				_path(m, Vector2i(sr.end.x + 3, door.y), Vector2i(sr.end.x + 3, pad.get_center().y), 3)
+				_path(m, Vector2i(sr.end.x + 3, pad.get_center().y), Vector2i(pad.position.x - 1, pad.get_center().y), 3)
+				_path(m, Vector2i(sr.end.x + 3, pad.get_center().y), Vector2i(sr.end.x + 3, m.yard.end.y - 1), 3)
+			"food":
+				# round both sides to its gates and its front
+				for x in [sr.position.x - 2, sr.end.x + 1]:
+					_path(m, Vector2i(x, sr.position.y - 4), Vector2i(x, sr.end.y + 1), 3)
+				_path(m, Vector2i(sr.position.x - 2, sr.position.y - 4), Vector2i(sr.end.x + 1, sr.position.y - 4), 3)
+				_path(m, Vector2i(cx, pad.end.y), Vector2i(cx, sr.position.y - 4), 3)
+			"yard":
+				_path(m, Vector2i(pad.end.x, sr.position.y + 18), Vector2i(sr.position.x, sr.position.y + 18), 3)
 
 static func _outpost(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 	var y: Rect2i = m.yard
@@ -658,7 +624,7 @@ static func _outpost(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator
 	_ore_nodes(m, m.field, 6, rng, int(site.get("ore", 5)) if m.shops else 5)
 	m.rooms.append(m.field)
 	if m.shops:
-		_trading_post(m, site, rng)
+		_trading_post(m, site)
 
 # ------------------------------------------------------- your outpost (v0.83)
 
