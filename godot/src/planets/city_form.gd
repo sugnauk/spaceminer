@@ -234,6 +234,7 @@ static func generate(site: Dictionary) -> Dictionary:
 	_housing(m, form, ar, ins, street, W, rng)
 	_dress(m, form, ar, street, W, rng)
 	_country(m, form, ins, W, rng)
+	load("res://src/planets/city_adverts.gd").city(m, form, ar, street, W, site)
 	return m
 
 ## A district's map moved to its place in the city.

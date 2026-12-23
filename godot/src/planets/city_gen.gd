@@ -417,7 +417,7 @@ static func keep_clear(m: Dictionary) -> Array:
 	var avoid: Array = []
 	for k in m.kiosks:
 		avoid.append(Rect2((k.p as Vector2) - Vector2(44, 30), Vector2(88, 80)))
-	for sr in m.stairs:
+	for sr in m.get("stairs", []):
 		var r: Rect2i = sr
 		avoid.append(Rect2(Vector2(r.position - Vector2i(1, 2)) * T, Vector2(r.size + Vector2i(2, 4)) * T))
 	for pd in m.pads:

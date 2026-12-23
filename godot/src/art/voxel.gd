@@ -11,12 +11,15 @@ const Layers := preload("res://src/art/layers.gd")
 const Limbs := preload("res://src/art/limbs.gd")
 const Bent := preload("res://src/art/bent.gd")
 const GunMods := preload("res://src/onfoot/gun_mods.gd")
+const Adverts := preload("res://src/art/adverts.gd")
 const VOXEL := 1.5
 const DIR := "res://assets/voxel/"
 const MAX_LIGHTS := 12
 
 var g                      # game node (may be null in tools)
 var sprites := {}          # name -> {tex, w, h, anchors, parts, ...}
+var ads := {}              # adverts painted for this layer (art/adverts.gd)
+var ad_strip := {}         # the news ticker's running text
 var lights: Array = []     # [Vector2 pos, height, radius, Color, intensity]
 var draw_fn: Callable      # set by the owner: draws the frame's voxel objects
 var queue: Array = []     # pending draws, sorted far-to-near before drawing
@@ -132,6 +135,8 @@ func sprite(name: String):
 	var s = null
 	if name.contains("+") or name.begins_with("vx_gmod_"):
 		s = GunMods.model(self, name)            # a gun with attachments on it
+	elif name.begins_with(Adverts.PRE):
+		s = Adverts.model(self, name)            # an advert, poster or news screen
 	elif ResourceLoader.exists(DIR + name + ".png"):
 		var f := FileAccess.open(DIR + name + ".json", FileAccess.READ)
 		if f != null:
@@ -178,6 +183,15 @@ func put(name: String, pos: Vector2, angle: float, scale := 1.0, tint := Color(0
 	var s = sprite(name)
 	if s == null:
 		return
+	if s.has("hang"):
+		if rise.is_valid():
+			lift += rise.call(pos)
+		Adverts.hang(self, s, pos, lift, order, angle)
+		return
+	if s.has("ad"):
+		s = Adverts.now(self, s)
+		if s.is_empty():
+			return
 	if rise.is_valid():
 		lift += rise.call(pos)
 	scale *= float(s.get("fine", 1.0))
@@ -189,6 +203,8 @@ func put(name: String, pos: Vector2, angle: float, scale := 1.0, tint := Color(0
 		if absf(tint.g - Wardrobe.WORN) > 0.01:
 			tint.g = 1.0
 	put_tex(s.tex, pos, angle, scale, tint, float(s.get("depth", 32)), lift, order, float(s.w) if atlas else -1.0, s.get("disc"))
+	if s.has("ticker"):
+		Adverts.ticker(self, s, pos, scale, lift, order)
 	if group != null and pos.y >= gone_y:
 		group.append([name, s, queue.back()])
 
@@ -275,8 +291,9 @@ func put_tex(t: Texture2D, pos: Vector2, angle: float, scale := 1.0, tint := Col
 ## A ready-made picture of a model (planets/flora.gd draws its plants once
 ## each), in with the models by the same order. rect: where it goes, world
 ## units; src: its texels in t; front: it may hide the player (xray_*).
-func put_picture(t: Texture2D, rect: Rect2, src: Rect2, order: float, front := false):
-	queue.append([order, t, rect, 0.0, 1.0, Color(1.0 if front else 0.0, 0, 0, 1), 0.0, -1.0, src])
+## turn: on a wall that runs at that angle, its middle where rect's is.
+func put_picture(t: Texture2D, rect: Rect2, src: Rect2, order: float, front := false, turn := 0.0):
+	queue.append([order, t, rect, turn, 1.0, Color(1.0 if front else 0.0, 0, 0, 1), 0.0, -1.0, src])
 
 ## Ground pass: drawn before everything else, grouped by texture so quads
 ## that share a texture go out in one draw call. Used for rocks when zoomed
@@ -313,7 +330,8 @@ func _flush():
 			last = t
 		var tint: Color = q[5]
 		if q[2] is Rect2:
-			draw_set_transform(Vector2.ZERO)
+			var mx: float = q[2].get_center().x
+			draw_set_transform_matrix(Transform2D(Vector2.from_angle(q[3]), Vector2.DOWN, Vector2(mx - mx * cos(q[3]), -mx * sin(q[3]))))
 			draw_texture_rect_region(t, q[2], q[8], tint)
 			continue
 		var scale: float = q[4]

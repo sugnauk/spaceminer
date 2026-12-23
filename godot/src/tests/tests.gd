@@ -112,6 +112,7 @@ const GROUPS := {
 	"offers": "res://src/tests/tests_offers.gd",
 	"casting": "res://src/tests/tests_casting.gd",
 	"streets": "res://src/tests/tests_streets.gd",
+	"adverts": "res://src/tests/tests_adverts.gd",
 	"roofs": "res://src/tests/tests_roofs.gd",
 	"deep": "res://src/tests/tests_deep.gd",
 	"fields": "res://src/tests/tests_fields.gd",

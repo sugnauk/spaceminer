@@ -14,8 +14,15 @@ A poster is a function in POSTERS: it builds the scene round the origin (the
 thing for sale stands on z 0, about 20 high, seen from -y) and returns a dict:
 sky (gradient stops), sun ([x, y, radius, colour] of a disc behind it, 0..1 of
 the width), rays, stars, aurora, word (the big words, a line each), tag (the
-small line), ink (the colours of the lettering).
+small line), ink (the colours of the lettering). Also, where they differ from
+a station special's: shape (SHAPES: "sheet", "wide" or "tall"), foot (what the
+ribbon says), maker and place (the line at the bottom) and face (a portrait of
+assets/cast instead of a rendered scene), neon (two tube colours: a glowing
+frame in place of the bars) and glow_word (its lettering is tubes too, over a
+night sky). The specials are here, everything
+else that is advertised in posters_ads.py.
 """
+import json
 import math
 import os
 import sys
@@ -34,8 +41,8 @@ import brand as P  # noqa: E402
 
 OUT = os.path.join(ROOT, "godot", "assets", "posters")
 KEEP = os.path.join(ROOT, "art", "brand", "posters")
-RES = (768, 1152)
-SIZE = (512, 768)
+SHAPES = {"sheet": ((768, 1152), (512, 768)), "wide": ((1152, 576), (768, 384)), "tall": ((576, 1152), (384, 768))}
+RES, SIZE = SHAPES["sheet"]     # of the poster being made
 EDGE = 22                       # bare rim round a sheet for its bars and shadow
 cache = {}
 
@@ -451,6 +458,9 @@ POSTERS = {f.__name__: f for f in [kepler, aurora, free_port, clan_hold, vharr_h
 
 def backdrop(d):
     W, H = RES
+    night = "glow_word" in d
+    if night:                                # the same sky after dark
+        d = dict(d, sky=[(t, tuple(int(v * k + b) for v, b in zip(c, (6, 4, 16)))) for (t, c), k in zip(d["sky"], (0.5, 0.42, 0.5))])
     im = P.vgrad(W, H, d["sky"]).convert("RGBA")
     if d.get("rays"):
         cx, cy = W * d.get("sun", (0.5, 0.42))[0], H * d.get("sun", (0.5, 0.42))[1]
@@ -494,12 +504,52 @@ def backdrop(d):
         disc = np.zeros((H, W, 4), np.uint8)
         disc[..., :3] = np.clip(np.array(c)[None, None] * (shade * band)[..., None], 0, 255)
         disc[..., 3] = np.clip((1 - q) * r, 0, 1) * 255
-        im.alpha_composite(Image.fromarray(disc, "RGBA"))
+        if night:                            # a ring of light in place of the disc, and rain
+            disc[..., :3] = disc[..., :3] * 0.30
+            im.alpha_composite(Image.fromarray(disc, "RGBA"))
+            for k, w in ((1.0, 7), (0.90, 3)):
+                ring = Image.new("L", (W, H), 0)
+                ImageDraw.Draw(ring).ellipse([x - r * k, y - r * k, x + r * k, y + r * k], outline=255, width=w)
+                im = light(im, ring, d["neon"][0 if w > 4 else 1], tuple(int(v * 0.3 + 178) for v in d["neon"][0]), 0.9)
+            rng = np.random.default_rng(5)
+            lay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+            dr = ImageDraw.Draw(lay)
+            for _ in range(90):
+                a, b, n = rng.uniform(0, W * 1.1), rng.uniform(-60, H), rng.uniform(30, 110)
+                dr.line([a, b, a - n * 0.16, b + n], fill=d["neon"][int(rng.integers(2))] + (int(rng.uniform(30, 90)),), width=2)
+            im.alpha_composite(lay)
+        else:
+            im.alpha_composite(Image.fromarray(disc, "RGBA"))
     return im
+
+
+def light(im, mask, colour, core=(255, 255, 255), power=1.0, radii=(5, 16, 44)):
+    """Lay a glowing tube over im: mask is its shape, colour its glow."""
+    a = np.asarray(im).astype(np.float32)
+    add = np.zeros((*mask.size[::-1], 1), np.float32)
+    small = mask.resize((mask.width // 4, mask.height // 4), Image.BILINEAR)
+    for k, q in enumerate(radii):
+        b = small.filter(ImageFilter.GaussianBlur(q / 4)).resize(mask.size, Image.BILINEAR)
+        add += np.asarray(b).astype(np.float32)[..., None] / 255 * (0.95, 0.75, 0.75)[k]
+    add *= power
+    lit = add * np.array(colour, np.float32)
+    al = a[..., 3:4] / 255
+    m = np.asarray(mask).astype(np.float32)[..., None] / 255
+    rgb = a[..., :3] * al + lit
+    out = np.clip(al + np.clip(add, 0, 1) * (1 - al) * 0.9, 0, 1)
+    rgb = np.where(out > 0.004, rgb / np.maximum(out, 0.004), 0)
+    rgb = rgb * (1 - m) + np.array(core, np.float32) * m
+    out = np.maximum(out, m)
+    return Image.fromarray(np.clip(np.concatenate([rgb, out * 255], 2), 0, 255).astype(np.uint8), "RGBA")
+
+
+TUBES = []                      # the colours of the poster being lettered, if its letters glow
 
 
 def words(im, text, font, cx, y, fill, edge, deep, slant=0.0):
     """A line of lettering with a solid drop behind it, like a printed logo."""
+    if TUBES and deep > 6:
+        return neon_words(im, text, font, cx, y)
     bb = font.getbbox(text)
     w, h = bb[2] - bb[0], bb[3] - bb[1]
     x = cx - w / 2 - bb[0]
@@ -510,6 +560,28 @@ def words(im, text, font, cx, y, fill, edge, deep, slant=0.0):
     dr.text((x, y - bb[1]), text, font=font, fill=fill, stroke_width=st, stroke_fill=edge)
     dr.text((x, y - bb[1]), text, font=font, fill=fill)
     return h
+
+
+def neon_words(im, text, font, cx, y):
+    """The same line in glass tubes: a white-hot outline round letters that
+    are only half lit, on a dark backing."""
+    bb = font.getbbox(text)
+    x, y0 = cx - (bb[2] - bb[0]) / 2 - bb[0], y - bb[1]
+    fat, thin, slim = [Image.new("L", im.size, 0) for _ in range(3)]
+    ImageDraw.Draw(fat).text((x, y0), text, font=font, fill=255, stroke_width=9)
+    ImageDraw.Draw(thin).text((x, y0), text, font=font, fill=255, stroke_width=4)
+    ImageDraw.Draw(slim).text((x, y0), text, font=font, fill=255)
+    c = TUBES[0]
+    back = Image.new("RGBA", im.size, tuple(int(v * 0.12) for v in c) + (0,))
+    back.putalpha(fat.point(lambda v: v * 0.85))
+    im.alpha_composite(back)
+    tint = Image.new("RGBA", im.size, c + (0,))
+    tint.putalpha(slim.point(lambda v: v * 0.80))
+    im.alpha_composite(tint)
+    ring = Image.fromarray(np.clip(np.asarray(thin).astype(int) - np.asarray(slim), 0, 255).astype(np.uint8), "L")
+    im.paste(light(im, ring, c, tuple(int(v * 0.15 + 216) for v in c), 0.85))
+    TUBES.append(TUBES.pop(0))
+    return bb[3] - bb[1]
 
 
 def fit(mk, text, wide, most):
@@ -523,40 +595,90 @@ def fit(mk, text, wide, most):
     return mk(s)
 
 
+def shade(im, box, c, k, side):
+    """Darken towards one side of a box, so lettering reads."""
+    x, y, w, h = box
+    n = w if side in "lr" else h
+    a = np.linspace(1, 0, n) ** 1.3 * 255 * k
+    a = a[::-1] if side in "rb" else a
+    a = np.repeat(a[None, :], h, 0) if side in "lr" else np.repeat(a[:, None], w, 1)
+    lay = Image.new("RGBA", (w, h), c + (0,))
+    lay.putalpha(Image.fromarray(a.astype(np.uint8), "L"))
+    im.alpha_composite(lay, (x, y))
+
+
+def ribbon(im, x1, y0, high, slant, text, ink, edge, most, cut=0):
+    """A slanted ribbon from the left edge to x1, with text along it."""
+    ImageDraw.Draw(im).polygon([(0, y0 + slant), (x1, y0), (x1 - cut, y0 + high), (0, y0 + high + slant)], fill=ink)
+    f = fit(P.exo, text, x1 - cut - 70, most)
+    bb = f.getbbox(text)
+    lay = Image.new("RGBA", (x1, high + 80), (0, 0, 0, 0))
+    ImageDraw.Draw(lay).text(((x1 - cut) / 2 - (bb[0] + bb[2]) / 2, lay.height / 2 - (bb[1] + bb[3]) / 2), text, font=f, fill=edge)
+    im.alpha_composite(lay.rotate(math.degrees(math.atan2(slant, x1)), Image.BICUBIC), (0, int(y0 + (slant + high) / 2 - lay.height / 2)))
+
+
+def letter_tall(im, d, foot, last, ink, edge):
+    """Big words over the thing, a ribbon and a line under it."""
+    W, H = im.size
+    n = int(H * 0.32)
+    shade(im, (0, 0, W, n), d["sky"][0][1], 0.75, "t")
+    shade(im, (0, H - n, W, n), tuple(int(v * 0.25) for v in edge), 0.95, "b")
+    y = 50
+    for w in d["word"]:
+        y += words(im, w, fit(P.exo, w, W - 90, 210), W / 2, y, ink, edge, 12) + 26
+    words(im, d["tag"], fit(P.raj, d["tag"], W - (170 if W > 600 else 90), 50), W / 2, y + 6, ink, edge, 3)
+    ribbon(im, W, H - 250, 110, 48, foot, ink, edge, 120)
+    words(im, last, fit(P.raj, last, W - 100, 46), W / 2, H - 78, ink, edge, 2)
+
+
+def letter_wide(im, d, foot, last, ink, edge):
+    """Words down the left, the thing on the right."""
+    W, H = im.size
+    shade(im, (0, 0, int(W * 0.62), H), d["sky"][0][1], 0.85, "l")
+    mid = int(W * 0.29)
+    fonts = [fit(P.exo, w, int(W * 0.50), 170 if len(d["word"]) > 1 else 210) for w in d["word"]]
+    high = [f.getbbox(w)[3] - f.getbbox(w)[1] for w, f in zip(d["word"], fonts)]
+    y = max(34, (H - 190 - sum(high) - 22 * len(high) - 40) // 2 + 6)
+    for w, f in zip(d["word"], fonts):
+        y += words(im, w, f, mid, y, ink, edge, 11) + 22
+    words(im, d["tag"], fit(P.raj, d["tag"], int(W * 0.48), 46), mid, y + 6, ink, edge, 3)
+    ribbon(im, int(W * 0.62), H - 176, 84, 26, foot, ink, edge, 74, 40)
+    words(im, last, fit(P.raj, last, int(W * 0.50), 38), mid, H - 56, ink, edge, 2)
+
+
+def portrait(im, d):
+    """A face of the story, cut out like a campaign print: its own shape again
+    behind it in flat colour."""
+    W, H = im.size
+    f = Image.open(os.path.join(ROOT, "godot", "assets", "cast", d["face"] + ".png")).convert("RGBA")
+    f = f.crop(f.getbbox())
+    s = min(W * 1.0 / f.width, H * 0.50 / f.height)
+    f = f.resize((int(f.width * s), int(f.height * s)), Image.NEAREST)
+    x, y = (W - f.width) // 2, H - 190 - f.height
+    for dx, c in ((34, d["ink"][1]), (17, d["ink"][0])):
+        flat = Image.new("RGBA", f.size, c + (0,))
+        flat.putalpha(f.getchannel("A"))
+        im.alpha_composite(flat, (max(0, x + dx), y - dx // 2), (max(0, -x - dx), 0))
+    im.alpha_composite(f, (max(0, x), y), (max(0, -x), 0))
+
+
 def paint(name, d):
     W, H = RES
+    TUBES[:] = list(d["neon"]) if "glow_word" in d else []
     im = backdrop(d)
-    r = Image.open(os.path.join(KEEP, name + ".png")).convert("RGBA").resize(RES, Image.LANCZOS)
-    im.alpha_composite(P.bloom(r, 0.86, (4, 14, 40), 0.55))
-    # darken head and foot for the lettering
-    for top, c, k in ((True, d["sky"][0][1], 0.75), (False, tuple(int(v * 0.25) for v in d["ink"][1]), 0.95)):
-        a = np.linspace(1, 0, int(H * 0.32)) ** 1.3 * 255 * k
-        a = a if top else a[::-1]
-        m = Image.fromarray(np.repeat(a[:, None], W, 1).astype(np.uint8), "L")
-        lay = Image.new("RGBA", m.size, c + (0,))
-        lay.putalpha(m)
-        im.alpha_composite(lay, (0, 0 if top else H - m.size[1]))
+    if "face" in d:
+        portrait(im, d)
+    else:
+        r = Image.open(os.path.join(KEEP, name + ".png")).convert("RGBA").resize(RES, Image.LANCZOS)
+        im.alpha_composite(P.bloom(r, 0.86, (4, 14, 40), 0.55))
     ink, edge = d["ink"]
-    y = 50
-    fonts = [fit(P.exo, w, W - 90, 210) for w in d["word"]]
-    for w, f in zip(d["word"], fonts):
-        y += words(im, w, f, W / 2, y, ink, edge, 12) + 26
-    f = fit(P.raj, d["tag"], W - 170, 50)
-    words(im, d["tag"], f, W / 2, y + 6, ink, edge, 3)
-    # the foot: a slanted ribbon, and where to get it
-    dr = ImageDraw.Draw(im)
-    y0 = H - 232
-    dr.polygon([(0, y0 + 30), (W, y0 - 18), (W, y0 + 92), (0, y0 + 140)], fill=ink)
-    lay = Image.new("RGBA", (W, 190), (0, 0, 0, 0))
-    f = fit(P.exo, "ONLY SOLD HERE", W - 90, 120)
-    bb = f.getbbox("ONLY SOLD HERE")
-    ImageDraw.Draw(lay).text((W / 2 - (bb[0] + bb[2]) / 2, 95 - (bb[1] + bb[3]) / 2), "ONLY SOLD HERE", font=f, fill=edge)
-    im.alpha_composite(lay.rotate(math.degrees(math.atan2(48, W)), Image.BICUBIC), (0, y0 + 61 - 95))
-    f = fit(P.raj, "HABITAT WORKS  ·  " + d["place"], W - 100, 46)
-    words(im, "HABITAT WORKS  ·  " + d["place"], f, W / 2, H - 78, ink, edge, 2)
+    foot, last = d.get("foot", "ONLY SOLD HERE"), "  ·  ".join(t for t in (d.get("maker", "HABITAT WORKS"), d["place"]) if t)
+    (letter_wide if W > H else letter_tall)(im, d, foot, last, ink, edge)
     im = P.vignette(im, 0.35)
-    hang(im.convert("RGB").resize(SIZE, Image.LANCZOS)).save(os.path.join(OUT, name + ".webp"), quality=90)
-    tag(name, ink, edge)
+    sheet = im.convert("RGB").resize(SIZE, Image.LANCZOS)
+    (neon_frame(sheet, *d["neon"]) if "neon" in d else hang(sheet)).save(os.path.join(OUT, name + ".webp"), quality=90)
+    if "foot" not in d:
+        tag(name, ink, edge)
     print("painted", name)
 
 
@@ -582,6 +704,40 @@ def hang(art):
     return im
 
 
+def neon_frame(art, c1, c2, rim=44):
+    """The sheet behind glass in a dark case, a neon tube round it in two
+    colours that light the wall."""
+    w, h = art.size
+    im = Image.new("RGBA", (w + 2 * rim, h + 2 * rim), (0, 0, 0, 0))
+    # the case stands off the wall: its shadow falls below it, and from up
+    # here its top shows, catching the light of the tube
+    sh = Image.new("L", im.size, 0)
+    ImageDraw.Draw(sh).rounded_rectangle([rim - 8, rim - 2, rim + w + 14, rim + h + 32], 12, fill=200)
+    im.putalpha(sh.filter(ImageFilter.GaussianBlur(6)))
+    dr = ImageDraw.Draw(im)
+    dr.rounded_rectangle([rim - 16, rim - 30, rim + w + 15, rim + h + 15], 8, fill=tuple(int(v * 0.30 + 22) for v in c1) + (255,))
+    for x in range(rim, rim + w, 56):          # ribs of the top
+        dr.rectangle([x, rim - 28, x + 4, rim - 18], fill=(24, 26, 38, 255))
+    dr.rounded_rectangle([rim - 16, rim - 16, rim + w + 15, rim + h + 15], 10, fill=(14, 15, 24, 255), outline=(52, 56, 74, 255), width=3)
+    im.paste(art, (rim, rim))
+    W, H = im.size
+    for part, c in ((0, c1), (1, c2)):
+        m = Image.new("L", im.size, 0)
+        ImageDraw.Draw(m).rounded_rectangle([rim - 9, rim - 9, rim + w + 8, rim + h + 8], 10, outline=255, width=5)
+        cut = Image.new("L", im.size, 0)       # the tube is in two halves, parted at two corners
+        gap = 26
+        ImageDraw.Draw(cut).polygon([(0, 0), (W - rim - gap, 0), (W - rim - gap, rim * 2), (rim * 2, H - rim - gap), (0, H - rim - gap)] if part == 0 else
+                                    [(W, H), (rim + gap, H), (rim + gap, H - rim * 2), (W - rim * 2, rim + gap), (W, rim + gap)], fill=255)
+        m = Image.fromarray(np.minimum(np.asarray(m), np.asarray(cut)), "L")
+        im = light(im, m, c, tuple(int(v * 0.25 + 190) for v in c), 1.0, (5, 14, 30))
+    # nothing may reach the edge of the picture: it would show as a line
+    ys, xs = np.mgrid[0:H, 0:W]
+    edge = np.clip(np.minimum(np.minimum(xs, W - 1 - xs), np.minimum(ys, H - 1 - ys)) / 20.0, 0, 1)
+    a = np.asarray(im).copy()
+    a[..., 3] = (a[..., 3] * edge).astype(np.uint8)
+    return Image.fromarray(a, "RGBA")
+
+
 def tag(name, ink, edge):
     """The strip that stands before the thing itself in the shop."""
     im = Image.new("RGBA", (396, 78), edge + (255,))
@@ -593,12 +749,27 @@ def tag(name, ink, edge):
     im.save(os.path.join(OUT, name + "_tag.webp"), quality=90)
 
 
+import posters_ads  # noqa: E402
+
+POSTERS.update(posters_ads.make(sys.modules[__name__]))
+
 if __name__ == "__main__":
     os.makedirs(KEEP, exist_ok=True)
     os.makedirs(OUT, exist_ok=True)
+    # the colours of the neon ones, for the light they throw in the game
+    with open(os.path.join(OUT, "tubes.json"), "w") as fp:
+        json.dump({n: posters_ads.TUBES[f.mood][0] for n, f in POSTERS.items() if hasattr(f, "mood")}, fp)
+    if "ways" in sys.argv:
+        posters_ads.ways()
+        sys.argv.remove("ways")
+        sys.argv.remove("--paint") if len(sys.argv) == 2 else None
+        if len(sys.argv) == 1:
+            sys.exit()
     for n in [a for a in sys.argv[1:] if not a.startswith("--")] or list(POSTERS):
-        d = POSTERS[n]()
-        if not PAINT:
+        f = POSTERS[n]
+        RES, SIZE = SHAPES[getattr(f, "shape", "sheet")]
+        d = f()
+        if not PAINT and "face" not in d:
             B.OUT = KEEP
             for m in bpy.data.materials:         # a big fire burns out to white: turn it down
                 node = m.node_tree.nodes.get("Principled BSDF") if m.node_tree else None

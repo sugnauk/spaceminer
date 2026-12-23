@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_hull_wounds, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ship_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_outside, test_base_armoury, test_base_workshop, test_base_reach, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light, test_fish_tank]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_hull_wounds, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ship_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_outside, test_base_armoury, test_base_workshop, test_base_reach, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_score_late, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light, test_fish_tank]
 
 func run_all():
 	for s in suites():
@@ -5415,6 +5415,7 @@ func test_fish_tank():
 ## Each base location has its own walls and pieces, and no hub mirrors
 ## itself: nothing on its west side has the same piece opposite.
 func test_base_looks():
+	var Ads := preload("res://src/art/adverts.gd")
 	var Look := preload("res://src/stations/base_look.gd")
 	var was: int = g.base.st().wi
 	var seen := {}
@@ -5432,7 +5433,9 @@ func test_base_looks():
 		ok(not bw.is_empty() and bw.all(func(n): return ResourceLoader.exists("res://assets/voxel/%s.png" % n)), "its wall pieces are built")
 		ok(look == "yard" or bw.all(func(n): return n.begins_with("vx_bw_%s_" % look)), "and all in its own style")
 		for pr in room.props:
-			ok(ResourceLoader.exists("res://assets/voxel/%s.png" % str(pr[0])), "the %s model is built" % str(pr[0]))
+			var nm := str(pr[0])
+			# an advert is put together in play, on a frame that is a file
+			ok(room.vox.has_sprite(nm) if Ads.is_ad(nm) else ResourceLoader.exists("res://assets/voxel/%s.png" % nm), "the %s model is built" % nm)
 		var hub: Rect2 = Rect2((room.first_room("core").rect as Rect2i))
 		var mid: Vector2 = hub.get_center() * float(room.T)
 		for q in Look.pieces(look, "core"):
@@ -5980,6 +5983,56 @@ func test_decor():
 			ex.launch_done()
 	d.st().placed = []
 	d.st().inv = {}
+
+## The web build comes without the score and fetches it (core/music_files.gd):
+## a piece that isn't here yet starts late, and the beds play until then.
+func test_score_late():
+	var sc = g.audio.score
+	var f = sc.files
+	ok(not f.away, "here the music is in the game")
+	var all: Array = sc.all_files()
+	for n in all:
+		if not FileAccess.file_exists(sc.DIR + n + ".ogg.import"):
+			ok(false, "file: %s" % n)
+	for n in DirAccess.get_files_at(sc.DIR):
+		if n.ends_with(".ogg.import") and not n.trim_suffix(".ogg.import") in all:
+			ok(false, "%s would never be fetched" % n)
+	var had: Dictionary = sc.players
+	var said: Dictionary = sc.calls
+	sc.reset()
+	sc.players = {}
+	sc.calls = {}
+	f.away = true
+	f.queue = all.duplicate()
+	sc.stage("breakaway", 0, 10.0)
+	for i in range(20):
+		sc.step(0.1)
+	ok(sc.players.is_empty() and sc.lead() == 0.0 and f.queue[0] == "breakaway", "a scene's music that hasn't come is asked for first, and nothing else goes quiet for it")
+	f.arrived("breakaway", FileAccess.get_file_as_bytes(sc.DIR + "breakaway.ogg"))
+	sc.step(0.1)
+	ok(sc.players.has("breakaway") and float(sc.mix.breakaway) > 0.0, "it starts when it comes")
+	ok(is_equal_approx(sc.stage_at, 12.0), "and where it should be by then (%.1f s)" % sc.stage_at)
+	sc.reset()
+	sc.last_call = ""
+	sc.sting("done")
+	ok(sc.late == "done" and sc.last_call != "done", "a call waits for its file")
+	f.arrived("sting_done", FileAccess.get_file_as_bytes(sc.DIR + "sting_done.ogg"))
+	sc.step(0.1)
+	ok(sc.last_call == "done" and sc.late == "", "and sounds when it comes")
+	sc.sting("lost")
+	for i in range(40):
+		sc.step(0.1)
+	ok(sc.late == "", "too late for it: it is dropped")
+	sc.reset()
+	for k in sc.players:
+		sc.players[k].queue_free()
+	sc.players = had
+	sc.calls = said
+	sc.last_call = ""
+	f.away = false
+	f.queue = []
+	f.bytes = {}
+	f.streams = {}
 
 ## The clans' themes (core/score.gd): locked loops, whose theme plays, how it
 ## swells with a fight and rests in peace, and the calls over it.
