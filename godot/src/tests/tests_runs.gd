@@ -101,6 +101,11 @@ func test_run_call():
 	r.drop("ivy")
 	ok(r.state("ivy") == "called" and r.take("dax"), "walking away leaves the call open")
 	r.drop("dax")
+	var fl: Dictionary = g.story.st().flags
+	ok(r.call_line("tinman") == str(Runs.RUNS.tinman.call), "Kell asks nicely")
+	fl["keelyard_sold"] = true
+	ok("sold my press plans" in r.call_line("tinman"), "unless you sold her press plans")
+	fl.erase("keelyard_sold")
 
 ## Every job starts from the card, is the right kind of work in the right
 ## kind of place, and that place opens.

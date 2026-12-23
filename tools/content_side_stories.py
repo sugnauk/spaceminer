@@ -18,8 +18,8 @@ SIDE_STORIES = {
                  text="Fly with a police patrol off %s, pull up beside each suspect ship and stop whoever runs",
                  brief="You fly, my officers follow. Pull up beside each ship on the list and let the scanner read its hold. Most people have nothing to hide. Be polite until they run.",
                  start=[["okafor", "Customs House", "You are a deputy until lunch. That means you may stop ships. It does not mean you may enjoy it."]],
-                 done=[["Tobin Ash", "Open channel", "Officer? Deputy? Whatever you are. Mine's the last ship on your list. Can we talk before you scan it?"]],
-                 ask=dict(who="Tobin Ash", frm="The last ship on the list", side="colonies",
+                 done=[["Tobin Reeve", "Open channel", "Officer? Deputy? Whatever you are. Mine's the last ship on your list. Can we talk before you scan it?"]],
+                 ask=dict(who="Tobin Reeve", frm="The last ship on the list", side="colonies",
                           line="It's fever medicine for Drywell. The paper for it takes six weeks and the fever takes two. Read my hold if you like. I'm asking you not to.",
                           options=[
                               dict(label="Book him", text="The law is the law. Okafor sends a police ship with you on the next space job. Drywell waits six weeks.",
