@@ -93,7 +93,7 @@ func _close(p: Vector2, by: float) -> bool:
 func _hang(w: Dictionary):
 	var tall := minf(int(w.up) * STOREY - 8.0, TALLEST)
 	var wide := minf(tall / Banners.height(pic, 1.0), float(w.wide) - 6.0)
-	hung.append({"pic": pic, "p": w.p, "up": int(w.up) * STOREY - 3.0 - Banners.height(pic, wide), "wide": wide, "fl": 0})
+	hung.append({"pic": pic, "p": w.p, "up": minf(int(w.up) * STOREY - 3.0 - Banners.height(pic, wide), STOREY), "wide": wide, "fl": 0})
 	room.lamps[0].append(w.p + Vector2(0, 26))
 
 ## Is there a deck under q (not space, not under something tall)?

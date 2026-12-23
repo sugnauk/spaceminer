@@ -419,11 +419,11 @@ MORE = [
     scene("abandoned_works", ["THE LAST", "EMPLOYEE"], "STILL ON SHIFT. STILL WAVING.", "RECEIVERS' DOCK", [(0, (30, 52, 66)), (0.5, (190, 150, 84)), (1, (250, 214, 130))],
           (PAPER, (52, 78, 84)), (0.12, 0.12, 0.11), g_works, part=30, at=(-12, 5), rays=(255, 236, 170), sun=(0.5, 0.42, 0.38, (255, 224, 140))),
     scene("ember", ["HEART OF", "THE CUT"], "IT HAS NOT GONE OUT", "EMBER STATION", [(0, (22, 6, 8)), (0.5, (176, 48, 14)), (1, (255, 150, 50))],
-          ((255, 238, 204), (156, 40, 6)), (0.10, 0.04, 0.02), g_ember, sun=(0.5, 0.40, 0.42, (255, 122, 40)), glow=0.10),
+          ((255, 238, 204), (156, 40, 6)), (0.10, 0.04, 0.02), g_ember, sun=(0.5, 0.40, 0.42, (255, 122, 40)), glow=0.4, fire=0.22),
     scene("anvil", ["SLAGFALL"], "IT NEVER STOPS. NOR DO WE.", "ANVIL FREEPORT", [(0, (20, 10, 12)), (0.5, (150, 60, 20)), (1, (255, 176, 70))],
           ((255, 240, 206), (130, 40, 10)), (0.09, 0.05, 0.03), g_anvil, rays=(255, 150, 60), sun=(0.5, 0.40, 0.40, (255, 170, 70)), glow=0.2),
     scene("cinder", ["CAGED", "FIRE DEVIL"], "DO NOT OPEN. DO NOT FEED.", "CINDER FREEPORT", [(0, (16, 6, 20)), (0.5, (140, 40, 30)), (1, (250, 130, 40))],
-          ((255, 240, 200), (150, 44, 10)), (0.08, 0.04, 0.05), g_cinder, part=12, sun=(0.70, 0.36, 0.26, (255, 196, 110)), stars=140, glow=0.10),
+          ((255, 240, 200), (150, 44, 10)), (0.08, 0.04, 0.05), g_cinder, part=12, sun=(0.70, 0.36, 0.26, (255, 196, 110)), stars=140, glow=0.4, fire=0.22),
     scene("ironwake", ["POCKET", "BELT"], "ASTEROIDS ON A LEASH", "IRONWAKE FREEPORT", [(0, (6, 22, 26)), (0.5, (24, 96, 74)), (1, (8, 30, 34))],
           ((240, 255, 236), (20, 104, 66)), (0.05, 0.09, 0.08), g_ironwake, part=22, sun=(0.36, 0.42, 0.44, (120, 206, 140)), stars=280, high=14, z=2.0),
     scene("foundry", ["KEEL ON", "THE SLIP"], "A WARSHIP FOR YOUR SHELF", "FOUNDRY FREEPORT", [(0, (12, 26, 46)), (0.5, (60, 112, 140)), (1, (240, 160, 90))],
@@ -433,7 +433,7 @@ MORE = [
     scene("silith", ["CIRCUIT", "BLOOM"], "EVERY LEAF A WORKING CHIP", "SILITH FREEPORT", [(0, (10, 8, 34)), (0.5, (84, 44, 160)), (1, (60, 170, 190))],
           ((244, 238, 255), (84, 40, 160)), (0.08, 0.06, 0.14), g_silith, sun=(0.5, 0.40, 0.40, (176, 130, 255)), stars=200),
     scene("broodfall", ["SLEEPING", "POD"], "IT WILL NOT HATCH. WE PROMISE.", "BROODFALL FREEPORT", [(0, (22, 12, 12)), (0.5, (150, 76, 22)), (1, (250, 176, 76))],
-          ((255, 242, 212), (126, 54, 8)), (0.10, 0.06, 0.03), g_broodfall, sun=(0.5, 0.42, 0.40, (255, 180, 84)), high=18, glow=0.12),
+          ((255, 242, 212), (126, 54, 8)), (0.10, 0.06, 0.03), g_broodfall, sun=(0.5, 0.42, 0.40, (255, 180, 84)), high=18, glow=0.3, fire=0.35),
     scene("vharr_gate", ["CUSTOMS", "EYE"], "ANYTHING TO DECLARE?", "CUSTOMS MAW", [(0, (14, 8, 10)), (0.5, (160, 84, 16)), (1, (252, 190, 60))],
           ((255, 244, 206), (134, 58, 4)), (0.10, 0.06, 0.03), g_gate, part=28, at=(0, -3), rays=(255, 200, 80), sun=(0.5, 0.42, 0.36, (255, 190, 70))),
     scene("eidolon", ["KNOT OF", "THE FOLD"], "TIED THROUGH ITSELF", "RIFT WATCH", [(0, (8, 6, 30)), (0.5, (86, 34, 150)), (1, (200, 110, 220))],
@@ -600,5 +600,9 @@ if __name__ == "__main__":
         d = POSTERS[n]()
         if not PAINT:
             B.OUT = KEEP
+            for m in bpy.data.materials:         # a big fire burns out to white: turn it down
+                node = m.node_tree.nodes.get("Principled BSDF") if m.node_tree else None
+                if node is not None:
+                    node.inputs["Emission Strength"].default_value *= d.get("fire", 1.0)
             B.render(n, glow=d.get("glow", 0.35))
         paint(n, d)
