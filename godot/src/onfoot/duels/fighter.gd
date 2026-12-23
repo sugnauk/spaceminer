@@ -1,6 +1,6 @@
 extends RefCounted
 ## What the bosses built on body.gd share (ivy.gd, dax.gd, keeper.gd, vale.gd,
-## greenwing.gd, marshal.gd, king.gd): their
+## greenwing.gd, marshal.gd, king.gd, malo.gd, vesna.gd, thorn.gd, warden.gd): their
 ## pose and the springs over it, feet that stay where they are put, cloth that
 ## hangs and lags, things to hide behind that break, blows marked on the floor
 ## before they land, and rings that run out over it. duel.gd runs the fight and
@@ -12,6 +12,7 @@ const Blasts := preload("res://src/art/blasts.gd")
 const Energy := preload("res://src/art/energy.gd")
 const VOX := 1.5
 const SPRING := {"z": [170.0, 12.0], "lean": [140.0, 10.0], "side": [120.0, 9.0], "turn": [150.0, 11.0], "nod": [150.0, 9.0]}
+const POOL_IN := 0.35            # s before a pool bites
 const SOFT := ["stun", "vent", "winded", "gorged", "kneel", "cough", "fuse"]      # poses you breathe hard in
 
 var d                            # duel.gd
@@ -34,6 +35,9 @@ var blocks: Array = []           # {p, r: Rect2, up, t, m, mx, a}: cover that ca
 var marks: Array = []            # {p, r, t, T, dmg, push, k}: lands on the floor when t reaches T
 var bars: Array = []             # {p, a, far, w, t, T, dmg, push, k}: a line that strikes all along it when t reaches T
 var rings: Array = []            # {p, r, v, w, R, dmg, hit}
+var pools: Array = []            # {p, r, t, T, dmg}: ground that hurts to stand on until t reaches T
+var pool_cd := 0.0
+var jump_ := {}                  # {a, b, t, T, h}: they are in the air on their way to b
 var bits: Array = []             # loose parts in the air: {m, p, v, a, w, t}
 var chains: Array = []           # cloth: {on, at, out, len, n: [models], p: [Vector3], v: [Vector3]}
 var trail: Array = []            # where the blade has been: [Vector3, s left]
@@ -93,7 +97,7 @@ func smash_near(c: Vector2, r: float):
 func room_for(p: Vector2, clear := 40.0) -> bool:
 	if not (d.box as Rect2).grow(-22.0).has_point(p):
 		return false
-	for dc in s.plan.doors:
+	for dc in d.ways:
 		if ((Vector2(dc) + Vector2(0.5, 0.5)) * s.T).distance_to(p) < s.T * 3.0:
 			return false
 	for bl in blocks:
@@ -109,6 +113,10 @@ func away() -> bool:
 func light(lc: Array, _p: Vector2) -> Array:
 	return lc
 
+## How much of the night's own light is left out here, 0..1 (surface.gd).
+func dusk() -> float:
+	return 1.0
+
 func showing() -> String:
 	return ""
 
@@ -123,6 +131,8 @@ func reset():
 	marks = []
 	bars = []
 	rings = []
+	pools = []
+	jump_ = {}
 	trail = []
 	run = {}
 	pushed = Vector2.ZERO
@@ -138,6 +148,7 @@ func reset():
 
 func halt():
 	run = {}
+	jump_ = {}
 	marks = []
 	bars = []
 	rings = []
@@ -192,8 +203,8 @@ func due(p: Vector2) -> float:
 			t = minf(t, maxf(0.0, gap - float(w.w)) / float(w.v))
 	return t
 
-func _hot(_p: Vector2) -> bool:
-	return false
+func _hot(p: Vector2) -> bool:
+	return pools.any(func(x): return float(x.t) > POOL_IN * 0.5 and (x.p as Vector2).distance_to(p) < float(x.r))
 
 # ----------------------------------------------------------- blows of their own
 
@@ -208,8 +219,43 @@ func lead(t: float) -> Vector2:
 func ring(p: Vector2, v: float, R: float, dmg: float):
 	rings.append({"p": p, "r": 12.0, "v": v, "w": 9.0, "R": R, "dmg": dmg, "hit": false})
 
+## Ground that burns whoever stands on it, a moment after it lands.
+func pool(p: Vector2, r: float, T: float, dmg: float, most := 18):
+	if not s.floor_at(p):
+		return
+	for x in pools:
+		if (x.p as Vector2).distance_to(p) < r * 0.5:
+			x.t = minf(float(x.t), POOL_IN)
+			return
+	pools.append({"p": p, "r": r, "t": 0.0, "T": T, "dmg": dmg})
+	if pools.size() > most:
+		pools.pop_front()
+
+## How much of a pool there is, 0..1.
+static func pool_k(x: Dictionary) -> float:
+	return clampf(float(x.t) / POOL_IN, 0.0, 1.0) * clampf((float(x.T) - float(x.t)) / 0.6, 0.0, 1.0)
+
+## Up, and down on `to` in T seconds.
+func leap(to: Vector2, T: float, h: float):
+	if to.distance_to(d.at) > 6.0:
+		d.yaw = (to - d.at).angle()
+	jump_ = {"a": d.at, "b": to, "t": 0.0, "T": T, "h": h}
+
 func landed_on(_m: Dictionary):
 	pass
+
+## Somewhere to land near p, never the far side of a wall.
+func clear(p: Vector2) -> Vector2:
+	var r: Rect2 = (d.box as Rect2).grow(-18.0)
+	p = p.clamp(r.position, r.end)
+	var q2: Vector2 = s.clear_spot(p)
+	for k in range(1, 12):
+		if r.has_point(q2):
+			break
+		q2 = p.lerp(r.get_center(), k / 12.0)
+		if s.blocked(q2, 10.0):
+			q2 = Vector2.INF
+	return q2 if r.has_point(q2) else r.get_center()
 
 ## A line on the floor from p, struck T seconds from now.
 func bar(p: Vector2, a: float, far: float, w: float, T: float, dmg: float, k := "", push := 60.0):
@@ -297,6 +343,22 @@ func step(dt: float):
 			w.hit = true
 			d.strike(float(w.dmg), 40.0, w.p)
 	rings = rings.filter(func(w): return float(w.r) < float(w.R))
+	if not jump_.is_empty():
+		jump_.t = float(jump_.t) + dt
+		var u := clampf(float(jump_.t) / float(jump_.T), 0.0, 1.0)
+		d.at = (jump_.a as Vector2).lerp(jump_.b, u * u * (3.0 - 2.0 * u))
+		feet = []
+		if u >= 1.0:
+			jump_ = {}
+	if d.ph in ["fight", "turn"]:
+		d.at = (d.at as Vector2).clamp((d.box as Rect2).position + Vector2(6, 6), (d.box as Rect2).end - Vector2(6, 6))
+	pool_cd = maxf(0.0, pool_cd - dt)
+	for x in pools:
+		x.t = float(x.t) + dt
+		if d.ph == "fight" and pool_cd <= 0.0 and float(x.t) > POOL_IN and float(s.player.roll) <= 0.0 and (x.p as Vector2).distance_to(s.player.p) < float(x.r):
+			pool_cd = 0.45
+			d.strike(float(x.dmg), 0.0, s.player.p)
+	pools = pools.filter(func(x): return float(x.t) < float(x.T))
 	for bl in blocks:
 		bl.t = float(bl.t) + dt
 	for x in bits:
@@ -373,6 +435,8 @@ func _pose(dt: float):
 	var qq := q.duplicate()
 	for k in SPRING:
 		qq[k] = float(qq[k]) + clampf(float(off[k][0]), -4.0 if k == "z" else -0.6, 4.0 if k == "z" else 0.6)
+	if not jump_.is_empty():
+		qq.air = maxf(0.0, float(jump_.h) * sin(clampf(float(jump_.t) / float(jump_.T), 0.0, 1.0) * PI))
 	shape(qq)
 	_walk(dt, qq)
 	o = Body.rig(spec, Vector3(d.at.x, d.at.y, 0), d.yaw, qq, feet)

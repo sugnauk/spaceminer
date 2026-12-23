@@ -1,0 +1,12 @@
+{
+ "name": "vx_hw_spit",
+ "voxel": 1.5,
+ "w": 28,
+ "h": 24,
+ "pad": 1,
+ "depth": 17,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5
+}

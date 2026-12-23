@@ -890,8 +890,10 @@ func _ready():
 			gm.wi = int(S.current)
 			if "--g-type" in args or "--g-foe" in args or "--g-tier" in args or "--g-seed" in args or "--g-named" in args:
 				gm = preload("res://src/onfoot/foot_bot.gd").dev_mission(self, gm)
-			ground.st().active = gm
-			ground.board.call_deferred()
+			(func():
+				if not preload("res://src/onfoot/foot_bot.gd").dev_boss(self):
+					ground.st().active = gm
+					ground.board()).call_deferred()
 		if args[i] == "--high" and i + 1 < args.size():
 			# dev: over a capital city (-- --high front|service|roof|lift --g-type rooftop|afterhours)
 			preload("res://src/onfoot/foot_bot.gd").dev_high.call_deferred(self, args[i + 1])

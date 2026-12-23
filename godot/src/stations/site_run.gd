@@ -125,7 +125,7 @@ static func step(s, dt: float):
 	if not (s.run.turned as Array).is_empty():
 		_turn(s)
 	var b := boss(s)
-	if b.get("asleep", false) and (str(b.state) != "patrol" or float(b.hit) > 0.0 or s.alarm or b.p.distance_to(s.player.p) < WAKE_R):
+	if b.get("asleep", false) and not s.duel.owns(b) and (str(b.state) != "patrol" or float(b.hit) > 0.0 or s.alarm or b.p.distance_to(s.player.p) < WAKE_R):
 		_wake(s, b)
 
 ## The contact, in your ear as you go in.
@@ -246,7 +246,7 @@ static func hud(s) -> Array:
 			[GOOD, WARN, BAD][h + 1]])
 	var b := boss(s)
 	if b.get("asleep", false):
-		out.append(["%s is asleep. Don't wake her" % str(b.name), GOOD])
+		out.append(["%s is asleep. %s" % [str(b.name), "Her first seconds up are yours" if s.duel.owns(b) else "Don't wake her"], GOOD])
 	if b.get("plate", false):
 		out.append(["Cutting charge ready: hit %s with a grenade" % str(b.name), GOOD])
 	return out

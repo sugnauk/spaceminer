@@ -369,11 +369,17 @@ func test_run_vesna():
 	ok(b.get("asleep", false) and room.enemies.all(func(e): return str(e.role) != "sniper" or true), "Vesna is asleep")
 	var at: Vector2 = b.p
 	for i in range(60):
-		room.step_enemy(b, 0.05)
-	ok(b.p == at and str(b.state) == "patrol", "and stays that way")
-	room.player.p = at + Vector2(30, 0)
-	SiteRun.step(room, 0.05)
-	ok(not b.has("asleep") and str(b.state) == "fight" and bool(m.run_awake), "until you are standing over her")
+		SiteRun.step(room, 0.05)
+		room.duel.step(0.05)
+	ok(b.p == at and b.get("asleep", false) and room.duel.ph == "wait", "and stays that way")
+	for e in room.enemies:
+		e.dead = not e.has("named")
+	room.player.p = (room.duel.box as Rect2).get_center()
+	for i in range(300):
+		room.player.hp = 9999.0
+		if room.duel.ph != "fight":
+			room.duel.step(0.05)
+	ok(not b.has("asleep") and bool(m.run_awake) and float(room.duel.opened.get("t", 0.0)) > 3.0, "until you are in with her, and then the first seconds are yours")
 	_exit(room)
 	room = _enter(m)
 	ok(not SiteRun.boss(room).get("asleep", false), "she doesn't go back to sleep")

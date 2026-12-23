@@ -500,6 +500,42 @@ BOOKS = {
         ("ck_cape", "#5a131a", 0, 0),
         ("ck_void", "#9558ff", 1.0, 0),
     ],
+    # the last four bosses to learn (boss_malo.py, boss_vesna.py,
+    # boss_thorn.py, boss_warden.py)
+    "bosses3": [
+        ("rm_rust", "#a34f27", 0, 0.04),       # Malo: the clans' coat
+        ("rm_rust2", "#5d2c1a", 0, 0),
+        ("rm_white", "#c9ced4", 0.02, 0.05),   # ... and the Concord's
+        ("rm_blue", "#2f63b4", 0.04, 0.05),
+        ("rm_plate", "#b08440", 0, 0.24),      # bull plate under both
+        ("rm_plate2", "#64472a", 0, 0.16),
+        ("rm_horn", "#e2d8c0", 0.03, 0),
+        ("rm_eye", "#ffb02e", 1.0, 0),
+        ("rm_saw", "#a9b3bb", 0.03, 0.40),
+        ("vk_navy", "#33427c", 0, 0.08),       # Vesna Kroll
+        ("vk_navy2", "#1a2145", 0, 0.05),
+        ("vk_gold", "#dba83c", 0.04, 0.35),
+        ("vk_visor", "#6ff0ff", 1.0, 0),
+        ("vk_steel", "#7b879f", 0, 0.18),
+        ("vk_wing", "#ffcf5c", 0.55, 0),
+        ("vk_hot", "#fff0b0", 1.0, 0),
+        ("vk_conc", "#83878d", 0, 0),
+        ("tt_hide", "#96283a", 0, 0.05),       # Thornmother
+        ("tt_hide2", "#551826", 0, 0),
+        ("tt_bone", "#e8dfcb", 0.03, 0),
+        ("tt_thorn", "#5a4636", 0, 0),
+        ("tt_leaf", "#56733a", 0, 0),
+        ("tt_acid", "#76e82a", 0.75, 0),
+        ("tt_eye", "#ffdf4a", 1.0, 0),
+        ("hw_shell", "#241d26", 0, 0.08),      # the Brood Warden
+        ("hw_shell2", "#40333f", 0, 0.08),
+        ("hw_flesh", "#a3262f", 0.03, 0),
+        ("hw_rim", "#ff4a3c", 0.5, 0),
+        ("hw_bone", "#ddd0b4", 0.03, 0),
+        ("hw_egg", "#dca38c", 0.18, 0),
+        ("hw_glow", "#b472ff", 1.0, 0),
+        ("hw_gum", "#74418f", 0.05, 0),
+    ],
 }
 BOOK_NO = {name: i + 1 for i, name in enumerate(BOOKS)}
 for _rows in BOOKS.values():

@@ -67,6 +67,7 @@ var started := false
 var finished := false
 var stats := {"hp_lost": 0.0, "shield_lost": 0.0, "medpens": 0, "nades": 0, "strikes": 0, "kills": 0, "shots": 0, "hits": 0, "rolls": 0, "min_hp": 9999.0}
 var last_hp := -1.0
+var only_arena := false        # it only knows its way about a boss's arena yet
 var last_shield := -1.0
 var last_ammo := -1
 var last_hit := -9.0
@@ -125,6 +126,31 @@ static func dev_mission(g, base: Dictionary) -> Dictionary:
 				base.sv = args[i + 1]
 	base.desc = str(base.get("desc", ""))
 	return base
+
+## dev: --derelict --g-named for a boss who isn't in a derelict: on a planet, or
+## inside a war base. False: they are, carry on.
+static func dev_boss(g) -> bool:
+	var args := OS.get_cmdline_user_args()
+	var i := args.find("--g-named")
+	if i < 0 or not ["warbase", "kinds"].any(func(k): return g.bosses.TABLE[args[i + 1]].has(k)):
+		return false
+	g.S.unlocked = g.db.planets.size()
+	for si in range(g.db.systems.size()):
+		g.progress.open_system(si)
+	for si in g.bosses.homes(args[i + 1]):
+		var m: Dictionary = g.bosses.make(args[i + 1], si)
+		if m.is_empty():
+			continue
+		if "--g-seed" in args:
+			m.seed = int(args[args.find("--g-seed") + 1])
+		g.S.current = int(m.wi)
+		g.ground.st().active = m
+		if m.has("site_key"):
+			g.sites.enter(str(m.site_key))
+		else:
+			g.ground.board()
+		return true
+	return false
 
 ## dev: a surface contract at a landing site (needs --g-type).
 static func dev_surface(g, site_key: String):
@@ -264,6 +290,10 @@ func _bind(n: Node):
 
 func _track():
 	var p: Dictionary = room.player
+	if debug and room.duel.on() and float(p.hp) + float(p.shield) < last_hp + last_shield - 1.0:
+		print("   hit %d by %s/%s at %.2f" % [int(last_hp + last_shield - float(p.hp) - float(p.shield)), room.duel.mv, room.duel.opened, room.duel.mt])
+	if only_arena and room.duel.ph == "won":
+		_build_nav()
 	if last_hp >= 0.0 and float(p.hp) < last_hp:
 		stats.hp_lost += last_hp - float(p.hp)
 		last_hit = t
@@ -349,9 +379,16 @@ func _build_nav():
 	else:
 		nav_w = room.mw
 		nav_h = room.mh
+	# straight to a boss: their arena is all of the ground there is
+	var only := Rect2(0, 0, nav_w * T, nav_h * T)
+	only_arena = "--g-duel" in OS.get_cmdline_user_args() and room.duel.on() and room.duel.ph != "won"
+	if only_arena:
+		only = (room.duel.box as Rect2).grow(T)
 	for y in range(nav_h):
 		for x in range(nav_w):
 			var c := Vector2((x + 0.5) * T, (y + 0.5) * T)
+			if not only.has_point(c):
+				continue
 			if room.floor_at(c) and not room.blocked(c, 7.0):
 				nav.add_point(y * nav_w + x, c)
 	for y in range(nav_h):
@@ -751,7 +788,8 @@ func _think(dt: float):
 
 ## Moves that come down a line: out of it sideways.
 const STRAIGHT := ["charge", "blast", "roar", "stab", "leech", "rail", "snap", "dash", "rites", "bowl",
-	"point", "hush", "favours", "tip", "needles", "passes", "lance", "bank", "volley", "shards", "rise", "skewer", "horns", "fall"]
+	"point", "hush", "favours", "tip", "needles", "passes", "lance", "bank", "volley", "shards", "rise", "skewer", "horns", "fall",
+	"gore", "saw", "fan", "carom", "spray", "strafe", "whistle", "snare", "lurk", "bite"]
 
 ## A boss to learn (duel.gd): keep off a way, shoot when something shows, and
 ## roll through what is about to land. `sharp` is how often it reads a blow
