@@ -33,7 +33,7 @@ func _initialize():
 		else:
 			var q := a.split(":")
 			stops.append([q[0], float(q[1]), float(q[2])])
-	root.size = Vector2i(1600, 900)
+	root.size = Vector2i(1600, 900) if not OS.has_environment("TOUR_SMALL") else Vector2i(960, 540)
 	var main: Node = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	game = main if main.get("S") != null else main.get_child(0)
@@ -60,6 +60,8 @@ func _process(_dt: float) -> bool:
 		since = 0                     # the veil takes a few frames to clear
 		return false
 	var sc = g.sites.scene()
+	if g.entrances.on():
+		g.entrances.skip()            # the first sight of the city
 	if sc == null:
 		_open(here)
 		return false

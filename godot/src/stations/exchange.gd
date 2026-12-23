@@ -132,6 +132,7 @@ var t := 0.0
 var seated := false            # in the barber's chair (sit_in_chair)
 var player := {"p": Vector2(3.2 * T, 25.6 * T), "face": 0.0, "walk": 0.0, "moving": false, "down": false, "down_k": 0.0}
 var cam := Vector2.ZERO
+var cam_rate := 5.0             # how fast it catches up with you (faster aboard a tram)
 var fl := 0                     # the floor you are on
 var displays: Array = []        # {p, item, zone, fl, info, t, base, h, sc, spin}
 var solids: Array = []          # Rect2 blockers
@@ -1293,7 +1294,7 @@ func _process(dt: float):
 	var sy := cos(deg_to_rad(VIEW_DEG))
 	var vt := tan(deg_to_rad(VIEW_DEG))
 	var focus: Vector2 = player.p - Vector2(0, floor_z(player.p) * vt)
-	cam = cam.lerp(focus, minf(1.0, dt * 5.0)) if dt > 0.0 and fade <= 0.0 else focus
+	cam = cam.lerp(focus, minf(1.0, dt * cam_rate)) if dt > 0.0 and fade <= 0.0 else focus
 	var z := ZOOM * FootZoom.tick(dt)
 	var hw := vs.x * 0.5 / z
 	var hh := vs.y * 0.5 / (z * sy)

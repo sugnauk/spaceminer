@@ -258,6 +258,23 @@ func test_city_hall():
 	sc.use_kiosk(rides[0])
 	sc = g.sites.scene()
 	ok(sc != null and sc.district_now() == "show" and int(sc.ship_pad.n) == pad, "ride the mag-train to the showroom; your ship stays on its pad")
+	# the ride as you see it: on through the doors, down the line, off again
+	g.smoke = false
+	sc._ride("port")
+	var seen: Array = []
+	var off := 0.0
+	var secs := 0.0
+	while not sc.ride.is_empty() and secs < 40.0:
+		sc._ride_step(0.05)
+		secs += 0.05
+		var car = sc._train("show" if sc.ride.is_empty() else sc.ride.at)
+		if not sc.ride.is_empty() and (seen.is_empty() or seen[-1] != car.stage):
+			seen.append(car.stage)
+		if not sc.ride.is_empty() and car.riding():
+			off = maxf(off, sc.player.p.distance_to(car.spot()))
+	g.smoke = true
+	ok(seen == ["in", "turn", "shut", "ride", "open", "out"] and off < 1.0 and sc.district_now() == "port" and not sc.blocked(sc.player.p, 6.0), "you walk on, ride inside the train and walk off at the spaceport (%.1f s, %s)" % [secs, str(seen)])
+	sc._ride("show")
 	if sc == null:
 		return
 	ok(sc.showcase.size() >= 3 and sc.player.p.distance_to(sc.map.stops.show) < 60.0, "step off the train among the hulls on display (%d)" % sc.showcase.size())

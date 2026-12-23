@@ -13,6 +13,8 @@ extends "res://src/stations/deck_room.gd"
 
 const Plans := preload("res://src/stations/station_plans.gd")
 const Marks := preload("res://src/stations/station_marks.gd")
+const Carriage := preload("res://src/stations/carriage.gd")
+const TramLines := preload("res://src/stations/tram_lines.gd")
 
 const WALK_Z := 6.0             # the districts stand this far over the streets
 const ROOF := 45.0              # height of a storey of housing (vx_sm_house)
@@ -20,7 +22,9 @@ const BEHIND := 34.0            # floor a wall that high hides north of it
 const FOOT := 6.9               # tiles from the tower's middle to its lift doors
 const TRAM := 100               # a tram stop's "to": TRAM + line * 2 + end
 const TRAM_SPEED := 190.0       # wu/s; carrying you RIDE_SPEED
-const RIDE_SPEED := 900.0
+const RIDE_SPEED := 560.0
+const CALL_SPEED := 620.0       # coming when you call it
+const CALL_FROM := 760.0        # from no further away than this
 const TRAM_L := 117.0           # half a tram's length and width
 const TRAM_W := 28.0
 const TRAM_WAIT := 5.0
@@ -46,9 +50,11 @@ const SCATTER := {"a": ["planter", "bench", "vend", "tree", "planter", "bench", 
 var shape := "colony"
 var plan: Dictionary = {}
 var marks
-var trams: Array = []           # {pts, len, at, dir, wait}
+var trams: Array = []           # {pts, len, lo, hi (where it halts), at, dir, wait, dock, car (carriage.gd), sides}
 var bigs: Array = []            # add_big: [model, p, angle, z, order, west, east, how far north it covers]
-var riding := -1                # the tram you are on
+var riding := -1                # the tram you are on, or getting on or off
+var coming := false             # you called it and it is on its way
+var ride_t := 0.0               # how far along the ride is, 0 to 1
 var ride_end := 0
 var stops: Array = []           # {p, line, end, label}
 var tower := Vector2.ZERO
@@ -480,11 +486,11 @@ func _house(foot: Vector2, w: int, deep: int, n: int, salt: int):
 		add_static("vx_sm_parapet", foot + Vector2((x + 0.5) * T, 2.0 - deep * T), HALL_SLOT, 0.0, top + 3.0, -4999.0 + foot.y + 0.05)
 	depth.shades[0].append([foot + Vector2(w, -deep) * T * 0.5, Vector2(w, deep) * T, ROOF * n, WALK_Z])
 
-## Rails down the streets, posts and strings of light along them, a gate at
-## the end of each and a tram between it and the tower.
+## Posts and strings of light along the streets, a gate at the end of each. Three
+## of them have a tram (tram_lines.gd); trees and benches stand down the middle
+## of the rest.
 func _streets():
-	var gr = FLOORS[0].grid
-	var line := 0
+	var runs: Array = TramLines.kept(shape, tower, plan.docks)
 	for pts0 in plan.trams:
 		var pts := PackedVector2Array()
 		for q in pts0:
@@ -494,47 +500,122 @@ func _streets():
 		if pts[0].distance_to(tower) > pts[pts.size() - 1].distance_to(tower):
 			pts.reverse()
 		var i := _dock_of(pts[pts.size() - 1])
-		# from the hall's edge to the gate, only where there is deck all the way
-		pts[0] = tower + (pts[1] - tower).normalized() * 25.6
+		var knee := pts[1]                  # where the street turns to face the gate
+		pts[0] = tower + (knee - tower).normalized() * 25.6
 		pts[pts.size() - 1] = dock_point(i, 8.6)
-		var ok := (pts[0] - tower).dot(pts[pts.size() - 1] - pts[0]) > 0.0 and pts[0].distance_to(pts[pts.size() - 1]) > 8.0
-		for k in range(pts.size() - 1):
-			for u in range(0, 21):
-				var q := pts[k].lerp(pts[k + 1], u / 20.0)
-				ok = ok and gr.at(floori(q.x), floori(q.y)) == Grid.FLOOR
-		if not ok:
+		if (pts[0] - tower).dot(knee - pts[0]) <= 0.0:
 			continue
-		var total := 0.0
+		var tram: bool = runs.has(i) and _add_tram(i, knee)
 		for k in range(pts.size() - 1):
 			var a := at(0, pts[k].x, pts[k].y)
 			var b := at(0, pts[k + 1].x, pts[k + 1].y)
 			var L := a.distance_to(b)
-			total += L
-			for u in range(int(L / T)):
-				var p := a.lerp(b, (u + 0.5) * T / L)
-				add_static("vx_sm_rail", p, HALL_SLOT, (b - a).angle(), 0.0, -8600.0 + p.y)
 			var side := (b - a).normalized().orthogonal()
 			for u in range(1, int(L / (7.0 * T)) + 1):
 				var p := a.lerp(b, minf(0.96, (u - 0.5) * 7.0 * T / L))
 				for s in [-1.0, 1.0]:
 					var q: Vector2 = p + side * s * 3.45 * T
-					if not blocked(q, 14.0) and place_at(q) == "street":
+					if not blocked(q, 14.0) and place_at(q) == "street" and not _on_platform(q):
 						add_prop("vx_int_dp_column", q, HALL_SLOT, 0.0, Vector2(20, 14))
 						lamp(q + Vector2(0, 14))
 						if str(rs.get("dress", "")) == "banners" and u % 2 == 0:
 							add_prop("vx_int_banner", q + Vector2(0, 9), ZONE_SLOT + 6)
 				if absf(side.x) > 0.8:
 					add_prop("vx_int_dp_festoon", p, HALL_SLOT, 0.0, Vector2.ZERO, 36.0, p.y + 0.5)
-		var w := PackedVector2Array()
-		for q in pts:
-			w.append(at(0, q.x, q.y))
-		trams.append({"pts": w, "len": total, "at": fposmod(line * 613.0, total), "dir": 1.0 if line % 2 == 0 else -1.0, "wait": 0.0, "dock": i})
-		for e in [0, 1]:
-			var sp: Vector2 = w[0] if e == 0 else w[w.size() - 1]
-			stops.append({"p": sp, "line": line, "end": e})
-		line += 1
+				if not tram and k == 0:
+					var q: Vector2 = p + (b - a).normalized() * 3.5 * T
+					if not blocked(q, 40.0) and place_at(q) == "street":
+						_thing("tree" if u % 2 else "planter", q)
+					if not blocked(p, 24.0) and place_at(p) == "street":
+						_thing("bench", p)
 	for i in range(plan.docks.size()):
 		_gate(i)
+
+const BUFFER := 33.0            # from a buffer's middle to where the plain track begins
+const HALT := 135.0             # and to the middle of a tram that stands at it
+const PLAT_L := 96.0            # half a platform's length
+const PLAT_AT := 51.0           # its middle, from the middle of the track
+
+## A line from the tower hall to where the street of dock i turns: one straight
+## track with a buffer at each end, and a platform beside each stop. False if
+## there is no deck for it all the way.
+func _add_tram(i: int, knee: Vector2) -> bool:
+	var gr = FLOORS[0].grid
+	var dir := (knee - tower).normalized()
+	var a0 := tower + dir * 21.6
+	var b0 := knee + dir * 0.5
+	if a0.distance_to(b0) * T < HALT * 2.0 + 240.0:
+		return false
+	for u in range(0, 41):
+		var q := a0.lerp(b0, u / 40.0)
+		if gr.at(floori(q.x), floori(q.y)) != Grid.FLOOR:
+			return false
+	var w := PackedVector2Array([at(0, a0.x, a0.y), at(0, b0.x, b0.y)])
+	var L := w[0].distance_to(w[1])
+	var n := ceili((L - BUFFER * 2.0) / T)
+	for u in range(n):              # laid a touch closer than a tile, so no gap is left over
+		var p := w[0] + dir * lerpf(BUFFER + 11.0, L - BUFFER - 11.0, u / float(n - 1))
+		add_static(sk("vx_sm_rail"), p, HALL_SLOT, dir.angle(), 0.0, -8600.0 + p.y)
+	for e in [0, 1]:
+		add_prop(sk("vx_sm_railend"), w[e], HALL_SLOT, dir.angle() + (PI if e == 0 else 0.0), Vector2.ZERO, 0.0, w[e].y - 2.0)
+		solids.append(Rect2(w[e] - Vector2(16, 16), Vector2(32, 32)))
+	var line := trams.size()
+	var car := Carriage.new("tram", sk("vx_sm_tram"), sk("vx_sm_tramdoor"), line * 3 + i)
+	var ends := [_halt(w[0], dir, 1.0), _halt(w[1], dir, -1.0)]
+	trams.append({"pts": w, "len": L, "lo": ends[0].s, "hi": L - float(ends[1].s), "at": 0.0, "dir": 1.0 if line % 2 == 0 else -1.0, "wait": 0.0, "dock": i,
+		"car": car, "sides": [ends[0].side, ends[1].side]})
+	var tr: Dictionary = trams[line]
+	tr.at = lerpf(tr.lo, tr.hi, fposmod(line * 0.37 + 0.2, 1.0))
+	for e in [0, 1]:
+		_platform(tr, e, line)
+	return true
+
+## Where a tram halts at the end of the track at p (into: which way along dir
+## the line runs from there), and the side its platform is on: the side toward
+## you unless something stands there, further in if both are taken.
+func _halt(p: Vector2, dir: Vector2, into: float) -> Dictionary:
+	var best := {}
+	var least := INF
+	for m in range(0, 7):
+		var s := HALT + m * T
+		for side in [1.0, -1.0]:
+			var n := Vector2(-dir.y, dir.x) * float(side)
+			var cost := m * 1.5 + (12.0 if n.y < -0.35 else 0.0)
+			for u in range(-4, 5):
+				for off in [38.0, 52.0, 68.0]:
+					var q: Vector2 = p + dir * into * s + dir * u * PLAT_L * 0.25 + n * off
+					if blocked(q, 9.0) or not (place_at(q) in ["street", "Tower hall", "dock"]) or base_z(q) > 1.0:
+						cost += 1.0
+			if cost < least:
+				least = cost
+				best = {"s": s, "side": side}
+	return best
+
+## The platform by a stop: paving, its sign, a lamp at each end.
+func _platform(tr: Dictionary, e: int, line: int):
+	var pose := tram_at(tr, tr.lo if e == 0 else tr.hi)
+	var c: Vector2 = pose[0]
+	var f := Vector2.from_angle(float(pose[1]))
+	var side: float = tr.sides[e]
+	var n := Vector2(-f.y, f.x) * side
+	var ang := f.angle() if side > 0.0 else f.angle() + PI
+	var g2 := Vector2.from_angle(ang)
+	for u in range(8):
+		var p := c + n * PLAT_AT + g2 * (u - 3.5) * T
+		add_static(sk("vx_sm_stopendw" if u == 0 else ("vx_sm_stopend" if u == 7 else "vx_sm_stop")), p, HALL_SLOT, ang, 0.0, -8580.0 + p.y)
+	for s in [-1.0, 1.0]:
+		var q: Vector2 = c + n * (PLAT_AT + 13.0) + f * s * (PLAT_L - 14.0)
+		lamp(q)
+		if s > 0.0:
+			add_prop(sk("vx_sm_stoppost"), q, HALL_SLOT, 0.0, Vector2(12, 8))
+		elif not blocked(q, 12.0):
+			decor("bench", q, ang if absf(sin(ang)) > 0.5 else 0.0, Vector2(20, 10))
+	stops.append({"p": c + n * PLAT_AT, "line": line, "end": e, "f": f})
+
+func _on_platform(p: Vector2) -> bool:
+	return stops.any(func(s):
+		var d: Vector2 = p - s.p
+		return absf(d.dot(s.f)) < PLAT_L + 14.0 and absf(d.dot((s.f as Vector2).orthogonal())) < 48.0)
 
 func _dock_of(p: Vector2) -> int:
 	var best := 0
@@ -700,40 +781,93 @@ func is_up(_p: Vector2) -> bool:
 # -------------------------------------------------------------------- trams
 
 func tram_at(tr: Dictionary, s: float) -> Array:
-	var pts: PackedVector2Array = tr.pts
-	for k in range(pts.size() - 1):
-		var L := pts[k].distance_to(pts[k + 1])
-		if s <= L or k == pts.size() - 2:
-			return [pts[k].lerp(pts[k + 1], clampf(s / L, 0.0, 1.0)), (pts[k + 1] - pts[k]).angle()]
-		s -= L
-	return [pts[0], 0.0]
+	var w: PackedVector2Array = tr.pts
+	return [w[0].lerp(w[1], clampf(s / float(tr.len), 0.0, 1.0)), (w[1] - w[0]).angle()]
 
 func _step_trams(dt: float):
 	for i in range(trams.size()):
 		var tr: Dictionary = trams[i]
+		var car: Carriage = tr.car
 		if i == riding:
-			var to: float = 0.0 if ride_end == 0 else float(tr.len)
-			var left := absf(to - float(tr.at))
-			tr.at = move_toward(float(tr.at), to, minf(RIDE_SPEED, 60.0 + left * 2.2) * dt)
-			player.p = tram_at(tr, float(tr.at))[0]
-			player.moving = false
-			if left < 1.0:
-				_alight(tr)
-			continue
-		if float(tr.wait) > 0.0:
+			_step_ride(tr, car, dt)
+		else:
+			_step_idle(tr, car, dt)
+		_place_tram(tr)
+		if i == riding and car.riding():
+			car.carry(player)
+		if car.sound != "" and g.get("audio") != null and car.p.distance_to(player.p) < 260.0:
+			g.audio.play(car.sound, Vector2.ZERO, -8.0)
+
+func _place_tram(tr: Dictionary):
+	var a := tram_at(tr, float(tr.at))
+	tr.car.p = a[0]
+	tr.car.a = float(a[1])
+
+## Back and forth by itself: it slows into its stops and stands there with its
+## doors open.
+func _step_idle(tr: Dictionary, car: Carriage, dt: float):
+	if float(tr.wait) > 0.0:
+		car.side = float(tr.sides[0 if float(tr.at) < float(tr.len) * 0.5 else 1])
+		# it won't leave under your nose
+		if float(tr.wait) > 1.0 or not (near is Dictionary and near.get("line", -1) == trams.find(tr)) or not _at_stop(tr, int(near.end)):
 			tr.wait = float(tr.wait) - dt
-			continue
-		var here: Array = tram_at(tr, float(tr.at))
-		var fwd := Vector2.from_angle(float(here[1])) * float(tr.dir)
-		var d: Vector2 = (player.p as Vector2) - (here[0] as Vector2)
-		if d.dot(fwd) > 0.0 and d.dot(fwd) < TRAM_L + 60.0 and absf(d.dot(fwd.orthogonal())) < TRAM_W + 8.0:
-			continue          # it waits for you to step off the rails
-		tr.at = float(tr.at) + float(tr.dir) * TRAM_SPEED * dt
-		if float(tr.at) <= 0.0 or float(tr.at) >= float(tr.len):
-			tr.at = clampf(float(tr.at), 0.0, float(tr.len))
-			tr.dir = -float(tr.dir)
-			tr.wait = TRAM_WAIT
-		_make_way(here[0], fwd)
+		car.step(dt, player, float(tr.wait) > 0.8)
+		return
+	car.step(dt, player)
+	if car.k > 0.0:
+		return
+	var fwd := Vector2.from_angle(car.a) * float(tr.dir)
+	var d: Vector2 = (player.p as Vector2) - car.p
+	if d.dot(fwd) > 0.0 and d.dot(fwd) < TRAM_L + 60.0 and absf(d.dot(fwd.orthogonal())) < TRAM_W + 8.0:
+		return                # it waits for you to step off the rails
+	var room := minf(float(tr.at) - float(tr.lo), float(tr.hi) - float(tr.at))
+	tr.at = float(tr.at) + float(tr.dir) * minf(TRAM_SPEED, 22.0 + maxf(room, 0.0) * 1.4) * dt
+	if float(tr.at) <= float(tr.lo) and float(tr.dir) < 0.0 or float(tr.at) >= float(tr.hi) and float(tr.dir) > 0.0:
+		tr.at = clampf(float(tr.at), float(tr.lo), float(tr.hi))
+		tr.dir = -float(tr.dir)
+		tr.wait = TRAM_WAIT
+	_make_way(car.p, fwd)
+
+func _at_stop(tr: Dictionary, e: int) -> bool:
+	return absf(float(tr.at) - float(tr.lo if e == 0 else tr.hi)) < 2.0
+
+## Your trip: it pulls in while you walk to its door, you get on, it runs to the
+## other end, you get off. Hold the use key and the run is quicker.
+func _step_ride(tr: Dictionary, car: Carriage, dt: float):
+	var from := float(tr.hi if ride_end == 0 else tr.lo)
+	var to := float(tr.lo if ride_end == 0 else tr.hi)
+	if car.riding():
+		ride_t += dt * (2.5 if ride_t > 0.6 and Input.is_action_pressed("interact") else 1.0) / clampf(absf(to - from) / RIDE_SPEED, 2.4, 6.0)
+		tr.at = lerpf(from, to, smoothstep(0.0, 1.0, ride_t))
+		_make_way(car.p, Vector2.from_angle(car.a) * signf(to - from))
+		if ride_t >= 1.0:
+			car.side = float(tr.sides[ride_end])
+			car.arrive()
+			if g.get("audio") != null:
+				g.audio.play("clamp", Vector2.ZERO, -10.0)
+		car.step(dt, player)
+		return
+	if car.stage == "":
+		if coming:
+			var left := from - float(tr.at)
+			tr.at = move_toward(float(tr.at), from, minf(CALL_SPEED, 40.0 + absf(left) * 2.4) * dt)
+			_make_way(car.p, Vector2.from_angle(car.a) * signf(left))
+			car.door = car.near_door(player.p + (tram_at(tr, float(tr.at))[0] - tram_at(tr, from)[0]))
+			var home: Vector2 = tram_at(tr, from)[0]
+			Carriage.walk(player, home + car.front(car.door) - car.p, dt)
+			car.step(dt, player)
+			if absf(left) < 0.5 and car.k <= 0.0:
+				coming = false
+				car.side = float(tr.sides[1 - ride_end])
+				car.board(player.p)
+			return
+		_alight(tr)
+		return
+	car.step(dt, player)
+	if car.riding():
+		ride_t = 0.0
+		if g.get("audio") != null:
+			g.audio.play("launch", Vector2.ZERO, -12.0)
 
 ## People on the rails step aside.
 func _make_way(p: Vector2, fwd: Vector2):
@@ -748,27 +882,41 @@ func _make_way(p: Vector2, fwd: Vector2):
 
 func ride_tram(line: int, from_end: int):
 	var tr: Dictionary = trams[line]
-	tr.at = 0.0 if from_end == 0 else float(tr.len)
-	tr.wait = 0.0
+	var car: Carriage = tr.car
 	riding = line
 	ride_end = 1 - from_end
+	tr.wait = 0.0
 	near = null
+	if _at_stop(tr, from_end):
+		tr.at = float(tr.lo if from_end == 0 else tr.hi)
+		_place_tram(tr)
+		car.side = float(tr.sides[from_end])
+		car.board(player.p)
+		return
+	# it is elsewhere on the line: it comes in from just out of sight
+	coming = true
+	car.side = float(tr.sides[from_end])
+	if from_end == 0:
+		tr.at = minf(float(tr.at), minf(float(tr.lo) + CALL_FROM, float(tr.hi)))
+	else:
+		tr.at = maxf(float(tr.at), maxf(float(tr.hi) - CALL_FROM, float(tr.lo)))
+	_place_tram(tr)
 	if g.get("audio") != null:
 		g.audio.play("tick", Vector2.ZERO)
 
 func _alight(tr: Dictionary):
-	var a := tram_at(tr, float(tr.at))
 	riding = -1
 	tr.wait = TRAM_WAIT
 	tr.dir = 1.0 if ride_end == 0 else -1.0
-	var side := Vector2.from_angle(float(a[1])).orthogonal()
-	for s in [46.0, -46.0, 40.0, -40.0]:
-		if not blocked((a[0] as Vector2) + side * s, 8.0):
-			player.p = (a[0] as Vector2) + side * s
-			break
-	player.face = side.angle()
 	if buddy != null and buddy.has_method("place_near"):
 		buddy.place_near()
+
+## Aboard, you stand on the tram's floor and are drawn over its cut side.
+func floor_z(p: Vector2) -> float:
+	return trams[riding].car.lift(p) if riding >= 0 and p == player.p else super(p)
+
+func char_order(p: Vector2) -> float:
+	return trams[riding].car.your_order(p) if riding >= 0 and p == player.p else super(p)
 
 func walk(dt: float):
 	if riding < 0:
@@ -777,6 +925,7 @@ func walk(dt: float):
 func _process(dt: float):
 	if g != null and not leaving:
 		_step_trams(dt)
+	cam_rate = move_toward(cam_rate, 16.0 if riding >= 0 and trams[riding].car.riding() else 5.0, dt * 14.0)
 	super(dt)
 	if vox != null and player != null:
 		var me: Vector2 = player.p
@@ -835,6 +984,8 @@ func update_near():
 		place = pl
 
 func interact():
+	if riding >= 0:
+		return
 	if near is Dictionary and near.get("up", false):
 		if g.get("exchange") != null:
 			leaving = g.exchange.to_concourse({"quarter": true, "zone": ""})
@@ -869,8 +1020,9 @@ func draw_more(v):
 		var q: Vector2 = b[1]
 		if view_rect.position.x < b[6] + 40.0 and view_rect.end.x > b[5] - 40.0 and view_rect.position.y < q.y + 190.0 and view_rect.end.y > q.y - 190.0 - float(b[7]):
 			v.put(b[0], q, b[2], 1.0, tint(HALL_SLOT), b[3], b[4])
-	for i in range(trams.size()):
-		var a := tram_at(trams[i], float(trams[i].at))
-		if visible_at(a[0], 180.0):
-			v.put(sk("vx_sm_tram"), a[0], float(a[1]), 1.0, tint(HALL_SLOT), 2.0, (a[0] as Vector2).y + 26.0)
-			v.add_light(a[0], 44.0, 150.0, lamp_col, 0.6)
+	for tr in trams:
+		var car: Carriage = tr.car
+		if visible_at(car.p, 180.0):
+			car.draw(v, tint(HALL_SLOT))
+			car.light(v, Color(0.45, 0.95, 1.0))
+			v.add_light(car.p, 44.0, 150.0, lamp_col, 0.6)
