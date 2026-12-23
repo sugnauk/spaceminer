@@ -60,7 +60,7 @@ const LANDS := {
 ## Whose job plays what: by contract type first, then by the kind of place
 ## (site_layout.gd themes, wilds.gd kinds). A safe chamber has no music.
 const JOB_MUSIC := {"tail": "followed", "witness": "followed", "chase": "runner", "rooftop": "rooflines", "afterhours": "rooflines", "defend": "line", "raid_defend": "line", "settle": "line", "convoy": "line", "ride": "line", "assault": "line", "fallen": "line", "hunt": "game", "beam": ""}
-const SITE_MUSIC := {"derelict": "cold", "cave": "cold", "prison": "cold", "hulk": "cold", "refinery": "pressure", "facility": "pressure", "bunker": "pressure", "outpost": "line"}
+const SITE_MUSIC := {"derelict": "cold", "cave": "cold", "prison": "cold", "hulk": "cold", "refinery": "pressure", "nest": "cold", "facility": "pressure", "bunker": "pressure", "outpost": "line"}
 const OVER := ["you", "escape", "hunters", "runner", "line", "game"]     # these take over a fight that is already playing
 const LAST_LEGS := 0.35        # a boss's health when their music goes to full force
 const BIG_GAME := 240.0        # health of an animal that gets the full force

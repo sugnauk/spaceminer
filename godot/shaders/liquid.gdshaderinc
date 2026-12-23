@@ -9,15 +9,18 @@
 
 const int LIQ0 = 224;
 const int LIQ_N = 10;
+// 10 is the bile of a Vharr nest: no palette row, a scene's materials ask for it
+// (uniform bile), and its acid (3) turns into it
+const int LIQ_BILE = 10;
 // far from the bank; at the bank; foam and sparkle
-const vec3 LIQ_DEEP[10] = vec3[](vec3(0.06, 0.30, 0.50), vec3(0.03, 0.05, 0.13), vec3(0.13, 0.16, 0.08), vec3(0.15, 0.33, 0.04), vec3(0.02, 0.24, 0.42), vec3(0.10, 0.035, 0.025), vec3(0.42, 0.60, 0.74), vec3(0.13, 0.05, 0.27), vec3(0.02, 0.16, 0.24), vec3(0.09, 0.10, 0.17));
-const vec3 LIQ_EDGE[10] = vec3[](vec3(0.24, 0.66, 0.70), vec3(0.07, 0.15, 0.27), vec3(0.30, 0.31, 0.15), vec3(0.50, 0.72, 0.12), vec3(0.10, 0.62, 0.78), vec3(0.55, 0.12, 0.03), vec3(0.72, 0.86, 0.94), vec3(0.42, 0.20, 0.72), vec3(0.08, 0.50, 0.62), vec3(0.13, 0.15, 0.24));
-const vec3 LIQ_FOAM[10] = vec3[](vec3(0.88, 0.97, 1.0), vec3(0.45, 0.80, 0.95), vec3(0.66, 0.68, 0.42), vec3(0.90, 1.0, 0.45), vec3(0.72, 1.0, 1.0), vec3(1.0, 0.80, 0.30), vec3(1.0, 1.0, 1.0), vec3(0.85, 0.66, 1.0), vec3(0.60, 1.0, 1.0), vec3(0.55, 0.65, 0.80));
+const vec3 LIQ_DEEP[11] = vec3[](vec3(0.06, 0.30, 0.50), vec3(0.03, 0.05, 0.13), vec3(0.13, 0.16, 0.08), vec3(0.15, 0.33, 0.04), vec3(0.02, 0.24, 0.42), vec3(0.10, 0.035, 0.025), vec3(0.42, 0.60, 0.74), vec3(0.13, 0.05, 0.27), vec3(0.02, 0.16, 0.24), vec3(0.09, 0.10, 0.17), vec3(0.36, 0.17, 0.02));
+const vec3 LIQ_EDGE[11] = vec3[](vec3(0.24, 0.66, 0.70), vec3(0.07, 0.15, 0.27), vec3(0.30, 0.31, 0.15), vec3(0.50, 0.72, 0.12), vec3(0.10, 0.62, 0.78), vec3(0.55, 0.12, 0.03), vec3(0.72, 0.86, 0.94), vec3(0.42, 0.20, 0.72), vec3(0.08, 0.50, 0.62), vec3(0.13, 0.15, 0.24), vec3(0.88, 0.58, 0.09));
+const vec3 LIQ_FOAM[11] = vec3[](vec3(0.88, 0.97, 1.0), vec3(0.45, 0.80, 0.95), vec3(0.66, 0.68, 0.42), vec3(0.90, 1.0, 0.45), vec3(0.72, 1.0, 1.0), vec3(1.0, 0.80, 0.30), vec3(1.0, 1.0, 1.0), vec3(0.85, 0.66, 1.0), vec3(0.60, 1.0, 1.0), vec3(0.55, 0.65, 0.80), vec3(1.0, 0.92, 0.55));
 // own light, how much it mirrors, how fast it runs, how rough it is
-const vec4 LIQ_PRM[10] = vec4[](vec4(0.0, 0.62, 1.0, 1.0), vec4(0.05, 0.80, 0.7, 0.9), vec4(0.0, 0.42, 0.3, 0.6), vec4(0.45, 0.25, 0.45, 0.8), vec4(0.55, 0.35, 0.7, 0.9), vec4(1.0, 0.0, 0.22, 1.0), vec4(0.0, 0.42, 0.0, 0.0), vec4(0.5, 0.35, 0.35, 0.8), vec4(0.4, 0.35, 1.2, 0.9), vec4(0.0, 0.85, 0.12, 0.25));
+const vec4 LIQ_PRM[11] = vec4[](vec4(0.0, 0.62, 1.0, 1.0), vec4(0.05, 0.80, 0.7, 0.9), vec4(0.0, 0.42, 0.3, 0.6), vec4(0.45, 0.25, 0.45, 0.8), vec4(0.55, 0.35, 0.7, 0.9), vec4(1.0, 0.0, 0.22, 1.0), vec4(0.0, 0.42, 0.0, 0.0), vec4(0.5, 0.35, 0.35, 0.8), vec4(0.4, 0.35, 1.2, 0.9), vec4(0.0, 0.85, 0.12, 0.25), vec4(0.5, 0.2, 0.3, 0.7));
 
 // caustics: how strongly sunlight, bent by the ripples, draws its web on the bed
-const float LIQ_WEB[10] = float[](1.0, 0.55, 0.22, 0.5, 0.85, 0.0, 0.0, 0.7, 0.8, 0.0);
+const float LIQ_WEB[11] = float[](1.0, 0.55, 0.22, 0.5, 0.85, 0.0, 0.0, 0.7, 0.8, 0.0, 0.35);
 
 float liq_hash(vec2 p) {
 	vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -128,7 +131,7 @@ vec3 liq_color(int kind, vec2 w, vec2 cw, vec4 wv, float shore, float lum, vec4 
 	} else {
 		lit += vec3(0.5) * step(0.985, liq_hash(w + floor(t * 1.5))) * lum;
 	}
-	if (kind == 3 || kind == 2) {
+	if (kind == 3 || kind == 2 || kind == LIQ_BILE) {
 		// gas coming up: a bubble swells, then breaks into a ring
 		vec2 cell = floor(w / 17.0);
 		float r0 = liq_hash(cell + 3.0);
@@ -136,7 +139,7 @@ vec3 liq_color(int kind, vec2 w, vec2 cw, vec4 wv, float shore, float lum, vec4 
 		vec2 at = (cell + 0.25 + 0.5 * vec2(liq_hash(cell + 11.0), liq_hash(cell + 23.0))) * 17.0 + 0.5;
 		float d = length(w - at);
 		float rad = u < 0.6 ? u * 4.5 : 2.7 + (u - 0.6) * 9.0;
-		float on = r0 > 0.45 && shore > 7.0 ? 1.0 : 0.0;
+		float on = r0 > (kind == LIQ_BILE ? 0.2 : 0.45) && shore > 7.0 ? 1.0 : 0.0;
 		lit = mix(lit, LIQ_FOAM[kind] * mix(lum, 1.0, pr.x), on * (u < 0.6 ? step(d, rad) * 0.6 : step(abs(d - rad), 0.7) * (1.0 - u)));
 	}
 	return lit;
