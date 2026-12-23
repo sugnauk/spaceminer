@@ -40,6 +40,7 @@ const Items := preload("res://src/stations/shop_items.gd")
 const LiftPanel := preload("res://src/stations/lift_panel.gd")
 const LiftBank := preload("res://src/stations/lift_bank.gd")
 const LiftCar := preload("res://src/stations/lift_car.gd")
+const ShopSigns := preload("res://src/stations/shop_signs.gd")
 const ShopPanel := preload("res://src/stations/shop_panel.gd")
 const ContractBoard := preload("res://src/stations/contract_board.gd")
 const CharPanels := preload("res://src/stations/char_panels.gd")
@@ -146,6 +147,7 @@ var LIFTS: Array = []           # lift positions in tiles (older callers)
 var spots: Array = []           # per floor: crowd activity spots (station_crowd.gd)
 var queues: Array = []          # per floor: counter queues
 var signs: Array = []           # wayfinding pylons: {p, fl}
+var shop_signs                  # the shops' signs (shop_signs.gd)
 var hub = null                  # the Contract Hub's own people and holograms (contract_hub.gd)
 var holos: Array = []           # spinning hulls on the shipworks platforms: {p, fl, key}
 var DECOR_SPOTS: Array = []     # {floor, kind, p, ang}: where seating and plants stand
@@ -333,7 +335,7 @@ func clamp_cam(hw: float, hh: float):
 	var w := floor_w(fl) * T
 	var o := oy(fl)
 	cam.x = clampf(cam.x, minf(hw - 30.0, w * 0.5), maxf(w - hw + 30.0, w * 0.5))
-	cam.y = clampf(cam.y, o + hh - 110.0, maxf(o + H * T - hh + 40.0, o + hh - 110.0))
+	cam.y = clampf(cam.y, o + hh - 165.0, maxf(o + H * T - hh + 40.0, o + hh - 165.0))       # up to the top of the shops' signs
 
 # --------------------------------------------------------------- geometry
 
@@ -559,6 +561,8 @@ func build():
 			depth.shops.build(z)
 		elif zone_floor(z) >= 0:
 			build_shutter(z)
+	shop_signs = ShopSigns.new(self)
+	shop_signs.build()
 	for l in lifts:
 		LIFTS.append(l.p / T)
 	door = hangar_lift().p
@@ -1142,14 +1146,6 @@ func blocked(p: Vector2, r: float) -> bool:
 			return true
 	return false
 
-## Where the panel puts a shop's sign: over its shopfront.
-func zone_tag(z: int) -> Array:
-	var up: bool = Items.ZONES[z].row == "n"
-	# a showroom's low open front: the sign hangs low over it
-	if Showroom.front_model(str(Items.ZONES[z].id), up) != "":
-		return [shop_front(z), shop_z(z) + Showroom.sign_h(str(Items.ZONES[z].id)) * V]
-	return [shop_front(z), shop_z(z) + (50.0 if up else 30.0) * V]
-
 # ------------------------------------------------------------------ lifts
 
 func hangar_lift() -> Dictionary:
@@ -1304,6 +1300,8 @@ func _process(dt: float):
 	bg.size = vs
 	bg.position = Vector2.ZERO
 	vox.view_tan = vt
+	vox.xray_k = FootZoom.xray(vox.xray_k, hidden_at(player.p), dt)
+	vox.xray_p = player.p
 	if FootZoom.needs_bake(baked_scale, world.scale, FootZoom.settled()):
 		baked_scale = world.scale
 		for b in bakes:
@@ -1685,6 +1683,7 @@ func draw_room(v):
 	for pr in near_props():
 		if visible_at(pr[1], 140.0, pr[4]):
 			v.put(pr[0] if still else Lively.pose(v, pr[0], pr[1], t), pr[1], pr[2], 1.0, tint(pr[3]), pr[4], pr[5])
+	shop_signs.draw(v, t0, still)
 	# spinning hulls on the shipworks platforms
 	for hd in holos:
 		if int(hd.fl) != fl or not visible_at(hd.p, 80.0):
@@ -1801,6 +1800,11 @@ func stair_slow(p: Vector2) -> float:
 	if not on_stairs(p):
 		return 1.0
 	return Gait.DOWN_SPEED if player.down else 0.75
+
+## Something tall stands between the camera and p, so it goes see-through
+## there (shaders/voxel.gdshader xray_*).
+func hidden_at(p: Vector2) -> bool:
+	return shop_signs.hides(p, vox.view_tan)
 
 func bounce(dist: float, moving: bool) -> float:
 	return Gait.bounce(dist, moving)

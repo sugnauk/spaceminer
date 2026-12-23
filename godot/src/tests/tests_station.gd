@@ -6,6 +6,8 @@ const Plans := preload("res://src/stations/station_plans.gd")
 const Shapes := preload("res://src/stations/station_shapes.gd")
 const Items := preload("res://src/stations/shop_items.gd")
 const Dock := preload("res://src/stations/exchange_dock.gd")
+const Signs := preload("res://src/stations/shop_signs.gd")
+const MotherDeck := preload("res://src/stations/mother_deck.gd")
 const FS := preload("res://src/factions/faction_style.gd")
 const T := 24.0
 const STEP := 6.0
@@ -19,7 +21,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_plans, test_decks, test_trams, test_docks, test_map]
+	return [test_plans, test_decks, test_trams, test_docks, test_map, test_shop_signs]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -188,4 +190,41 @@ func test_map():
 	am.set_dest(info, int(info.fl), (mark.r as Rect2).get_center(), str(mark.name))
 	ok(str(am.guide(am.current()).get("text", "")).contains(str(mark.name)), "and routes to a landmark (%s)" % str(mark.name))
 	am.clear_dest()
+	_off()
+
+## Every shop, gun house and fleet shop has a sign to hang and its name to set
+## in the floor, and a deck puts up one for each shop that is open.
+func test_shop_signs():
+	var names: Array = ["LOCAL WORKSHOP"]
+	for z in Items.ZONES:
+		if str(z.id) != "guns":          # it trades under its house's name
+			names.append(str(z.name))
+	for h in Items.GunData.HOUSES:
+		names.append(str(Items.GunData.HOUSES[h].name))
+	for fac in MotherDeck.SIGNS:
+		for k in MotherDeck.SIGNS[fac]:
+			names.append(str(MotherDeck.SIGNS[fac][k][0]))
+	var want: Array = ["vx_sg_gantry", "vx_sg_ship_sales_hall"]
+	for n in names:
+		want.append(Signs.model(n))
+		want.append(Signs.model(n) + "_mat")
+	for s in Signs.NEON:
+		want.append("vx_sg_%s_off" % s)
+	var gone: Array = []
+	for m in want:
+		if not FileAccess.file_exists("res://assets/voxel/%s.json" % m):
+			gone.append(m)
+	ok(gone.is_empty(), "every shop has a sign and a floor plate (%d models) %s" % [want.size(), str(gone)])
+	var room = _enter("free_port")
+	var open := 0
+	var bare: Array = []
+	for z in range(Items.ZONES.size()):
+		if room.zone_open(z):
+			open += 1
+			var nm: String = Signs.model(str(room.shop_sign(z)[0]))
+			if not room.shop_signs.all.any(func(s): return s.nm == nm and absf(s.p.x - room.shop_rect(z).get_center().x) < 1.0):
+				bare.append(nm)
+	ok(open > 8 and bare.is_empty(), "a sign hangs at each of the %d open shops %s" % [open, str(bare)])
+	var over: Array = room.shop_signs.all.filter(func(s): return s.nm == "vx_sg_gantry")
+	ok(not over.is_empty() and room.shop_signs.hides(over[0].p - Vector2(0, 12), 0.9) and not room.shop_signs.hides(over[0].p + Vector2(0, 30), 0.9), "you show through a sign you stand behind, and only then")
 	_off()
