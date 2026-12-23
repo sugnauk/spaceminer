@@ -895,6 +895,9 @@ func _ready():
 		if args[i] == "--high" and i + 1 < args.size():
 			# dev: over a capital city (-- --high front|service|roof|lift --g-type rooftop|afterhours)
 			preload("res://src/onfoot/foot_bot.gd").dev_high.call_deferred(self, args[i + 1])
+		if args[i] == "--deep" and i + 1 < args.size():
+			# dev: aboard a prison ship or refinery (-- --deep hulk|refinery --g-sv breakout|bounty|riot|trapped|meltdown|sabotage|raiders|engineers)
+			preload("res://src/onfoot/foot_bot.gd").dev_deep.call_deferred(self, args[i + 1])
 		if args[i] == "--surface" and i + 1 < args.size():
 			# dev: straight onto a planet site on foot, no descent (add
 			# --surface-pad N, --surface-spot plaza|wreck|camp|ore|yard|ridge)

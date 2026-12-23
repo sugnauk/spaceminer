@@ -64,6 +64,7 @@ const SiteBeam := preload("res://src/stations/site_beam.gd")
 const Blasts := preload("res://src/art/blasts.gd")
 const Energy := preload("res://src/art/energy.gd")
 const Boosts := preload("res://src/onfoot/boosts.gd")
+const CrateLoot := preload("res://src/onfoot/crate_loot.gd")
 const Throwables := preload("res://src/onfoot/throwables.gd")
 const Acts := preload("res://src/onfoot/acts.gd")
 const GunFeel := preload("res://src/onfoot/gun_feel.gd")
@@ -3051,43 +3052,27 @@ func open_crate(c: Dictionary):
 		g.audio.play("collect", Vector2.ZERO)
 		c.items = crate_loot(c)
 		save_crate(c)
+		var top := CrateLoot.best(c.items)
+		if top != "" and not g.smoke:
+			var r := CrateLoot.band_of(top)
+			g.audio.play("discover", Vector2.ZERO)
+			g.notify("%s find: %s" % [str(g.personal.RARITY[r]).capitalize(), g.loadout.item_name(top)], Color(g.personal.RARITY_COL[r]))
 	acts.then(0.45 if t - float(c.get("lid_t", -9.0)) < 0.1 else 0.15, func(): open_loot("SUPPLY CRATE" if not c.rare else "VAULT CRATE", "Take what fits in your inventory.", c.items, func(): save_crate(c)))
 
 ## Credits you turn up, with your armour's perk.
 func found_cr(n: int) -> int:
 	return int(round(float(n) * (1.0 + g.personal.perk("loot"))))
 
-## v0.35: a crate's contents, rolled when it's first opened.
+## A crate's contents, rolled when it's first opened (onfoot/crate_loot.gd).
 func crate_loot(c: Dictionary) -> Array:
-	var tier := tier_n()
-	var its: Array = [{"k": "cr", "n": found_cr(rng.randi_range(80, 300) * tier)}]
-	if rng.randf() < 0.4:
-		its.append({"k": "medpen", "n": 1})
-	if rng.randf() < 0.3:
-		its.append({"k": "grenade", "n": 1})
-	if rng.randf() < 0.35 or c.rare:
-		var keys: Array = LOOT_GUNS.get(str(mission.foe), ["pistol", "smg", "rifle", "shotgun"])
-		var rar := mini(2, roll_rarity(2 if c.rare else 0))
-		if rng.randf() < g.casting.HOUSE_GUN:
-			keys = g.casting.house_guns(g.db.system_of(int(mission.get("wi", g.S.current))))
-		var k: String = keys[rng.randi() % keys.size()]
-		its.append({"k": GunMods.found("gun:%s:%d" % [k, rar], rng), "n": 1})
-	if rng.randf() < 0.3 or c.rare:
-		var pc := roll_piece(true)
-		if pc != "":
-			its.append({"k": pc, "n": 1})
-	var vals := ["chip", "cell", "parts", "meds"]
-	for k2 in range(rng.randi_range(1, 2)):
-		its.append({"k": vals[rng.randi() % vals.size()], "n": rng.randi_range(1, 2 + tier)})
-	if rng.randf() < 0.2:
-		its.append({"k": "food:ration", "n": 1})
-	if rng.randf() < 0.35:
-		its.append({"k": "mag:" + loot_mag_gun(), "n": rng.randi_range(1, 2)})
+	var its := CrateLoot.roll(self, c)
 	if c.rare:
 		its.append_array(vault_loot())
 	its.append_array(g.casting.crate_extra(self))
-	loot_log.append("a crate")
-	return merge(its)
+	its = CrateLoot.sort(merge(its))
+	var top := CrateLoot.best(its)
+	loot_log.append(g.loadout.item_name(top) if top != "" else "a crate")
+	return its
 
 ## Spare magazines in loot fit a gun you carry (the one in your hands
 ## most often).
@@ -3111,7 +3096,7 @@ func body_loot(e: Dictionary) -> Array:
 		var gl: Array = LOOT_GUNS[fk]
 		its.append({"k": GunMods.found("gun:%s:%d" % [gl[rng.randi() % gl.size()], mini(2, roll_rarity(1)) if e.boss else 0], rng), "n": 1})
 	if rng.randf() < (0.6 if e.boss else 0.2):
-		var pc := roll_piece(false)
+		var pc := roll_piece()
 		if pc != "":
 			its.append({"k": pc, "n": 1})
 	match fk:
@@ -3138,23 +3123,17 @@ func body_loot(e: Dictionary) -> Array:
 		its.append({"k": "cr", "n": found_cr(rng.randi_range(20, 60) * tier)})
 	return its
 
-## A suit piece fitting this site: what these foes wear (any maker's set
-## of the site's tier for crates).
-func roll_piece(any_maker: bool) -> String:
+## A suit piece off a body: what these foes wear, or for want of that any
+## shop's set of the site's tier.
+func roll_piece() -> String:
 	var tier := tier_n()
 	var pool: Array = Suits.foe_sets(str(mission.foe), tier)
-	if any_maker or pool.is_empty():
-		pool = []
-		for k in Suits.SET_ORDER:
-			if int(Suits.SETS[k].tier) <= clampi(1 + tier / 2, 1, 3):
-				pool.append(k)
+	if pool.is_empty():
+		pool = Suits.SET_ORDER.filter(func(k): return int(Suits.SETS[k].tier) <= clampi(1 + tier / 2, 1, 3))
 	pool = pool.filter(func(k): return Bosses.sold(k))
 	if pool.is_empty():
 		return ""
 	var sl: String = ["helmet", "torso", "legs", "legs", "helmet"][rng.randi() % 5]
-	if any_maker and rng.randf() < 0.15:
-		var small: Array = Suits.PACK_ORDER.filter(func(k): return int(Suits.PACKS[k].cls) == 0 and float(Suits.PACKS[k].price) <= [400.0, 900.0, 1100.0][clampi(tier, 0, 2)])
-		return "suit:pack:" + str(small[rng.randi() % small.size()])
 	return "suit:%s:%s" % [sl, str(pool[rng.randi() % pool.size()])]
 
 static func merge(its: Array) -> Array:
@@ -3176,6 +3155,15 @@ func save_crate(c: Dictionary):
 	if not mission.has("crates") or not mission.crates is Dictionary:
 		mission["crates"] = {}
 	mission.crates[str(crates.find(c))] = c.get("items", [])
+
+func restore_crates():
+	var saved = mission.get("crates", {})
+	if saved is Dictionary:
+		for k in saved:
+			var i := int(k)
+			if i >= 0 and i < crates.size():
+				crates[i].open = true
+				crates[i].items = saved[k]
 
 func open_drop(d: Dictionary):
 	if d.kind == "box":
@@ -3202,13 +3190,7 @@ func close_loot():
 ## v0.35: restore what a second trip finds (opened crates, hauled cargo,
 ## your body box), add the site's bulk cargo stacks and the robots' paths.
 func setup_loot():
-	var saved = mission.get("crates", {})
-	if saved is Dictionary:
-		for k in saved:
-			var i := int(k)
-			if i >= 0 and i < crates.size():
-				crates[i].open = true
-				crates[i].items = saved[k]
+	restore_crates()
 	if g.get("loadout") != null and str(mission.get("id", "")) != "":
 		for b in g.loadout.boxes_for(str(mission.id)):
 			drops.append({"p": Vector2(float(b.p[0]), float(b.p[1])), "items": b.items, "kind": "box", "box": b, "name": "Body box"})
@@ -3708,7 +3690,7 @@ func relight():
 	InteriorLight.mood(vox.material, light_mood())
 	var lm := InteriorLight.Map.new(Rect2(-40, -60, mw * T + 80, mh * T + 100), 10.0)
 	for i in range(lamps.size()):
-		var lc: Array = lamp_light(i, lamps[i])
+		var lc: Array = duel.light(lamp_light(i, lamps[i]), lamps[i])
 		if not lc.is_empty():
 			lm.pool(lamps[i], T * float(lc[2]), lc[0], float(lc[1]))
 	# rooms the lamps leave dark get a dim pool every few tiles, so no room
@@ -3721,7 +3703,7 @@ func relight():
 			for j in range(ny):
 				var p := (Vector2(rr.position) + Vector2(rr.size) * Vector2((i + 0.5) / nx, (j + 0.5) / ny)) * T
 				if lm.at(p).get_luminance() < 0.25:
-					var lc: Array = lamp_light(i + j + ri, p)
+					var lc: Array = duel.light(lamp_light(i + j + ri, p), p)
 					if not lc.is_empty():
 						lm.pool(p, T * 2.8, lc[0], float(lc[1]) * 0.7)
 	var dirs := [Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0)]

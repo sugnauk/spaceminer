@@ -5,7 +5,7 @@ extends SceneTree
 ## A page is any ui.open() id (inventory, c_all, galaxy, settings ...),
 ## "hud" (flying, no window), "hud_fight" (weapons free, toasts piled up), or "set:<page>" for a settings page
 ## (audio, display, access, controls, game), "loot" for a searched body
-## (the loot panel), "fac:<page>" for a Factions page (rep, standing, trade, tech). "<page>@<px>" scrolls the window down first.
+## (the loot panel), "crate:<tier>[:vault]" for a mission crate with a good find in it, "fac:<page>" for a Factions page (rep, standing, trade, tech). "<page>@<px>" scrolls the window down first.
 ## "title", "pause" and "loading" are the front menus and loading screen.
 ## "creator:<mode>[:<tab>[:<section>[:<n>]]]" is the character screen,
 ## "zone:<shop id>" a station shop's floor, "city:<shop id>" a capital's.
@@ -178,6 +178,20 @@ func _process(_dt: float) -> bool:
 	elif pg == "site_inv":
 		ui.open("inventory")
 		ui.scroll.set_deferred("scroll_vertical", 380)
+	elif pg.begins_with("crate:"):
+		# a mission crate as rolled on a job of tier 1-5 (crate:5), or a vault's (crate:5:vault)
+		var gr2 = game.ground
+		var m2: Dictionary = gr2.make_offer(false, "clear")
+		var room2 = load("res://src/stations/derelict.gd").new()
+		room2.g = game
+		room2.mission = m2
+		m2.tier = int(pg.get_slice(":", 1))
+		room2.rng.seed = hash(pg)
+		var found: Array = []
+		while room2.CrateLoot.best(found) == "":
+			found = room2.CrateLoot.sort(room2.merge(room2.CrateLoot.roll(room2, {"rare": pg.ends_with("vault")})))
+		room2.free()
+		ui.root.add_child(load("res://src/ui/win_inventory.gd").LootPanel.new(game, "SUPPLY CRATE", "Take what fits in your inventory.", found))
 	elif pg == "loot":
 		var its: Array = [{"k": "gun:shotgun:1", "n": 1}, {"k": "suit:torso:scrapmail", "n": 1}, {"k": "medpen", "n": 2}, {"k": "tags", "n": 7}, {"k": "cr", "n": 340}]
 		var lp = load("res://src/ui/win_inventory.gd").LootPanel.new(game, "RUSTBANNER RAIDER", "Search them for anything useful.", its)
