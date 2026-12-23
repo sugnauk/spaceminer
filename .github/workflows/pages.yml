@@ -47,6 +47,8 @@ jobs:
           test -s godot/build/web/index.wasm
           test -s godot/build/web/index.pck
           cp godot/assets/brand/web/*.png godot/assets/brand/web/*.jpg godot/build/web/
+          # the score is not in the web download: the game fetches it while you play (src/core/music_files.gd)
+          mkdir -p godot/build/web/music && cp godot/assets/music/score/*.ogg godot/build/web/music/
           touch godot/build/web/.nojekyll
       - name: Upload downloadable web build
         uses: actions/upload-artifact@v4

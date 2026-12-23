@@ -74,6 +74,7 @@ const BIG_GAME := 240.0        # health of an animal that gets the full force
 const GAME_R := 620.0          # one this close, and hunting you
 const CityForm := preload("res://src/planets/city_form.gd")
 const Biomes := preload("res://src/planets/biomes.gd")
+const MusicFiles := preload("res://src/core/music_files.gd")
 const DB := -1.5
 const OFF := -60.0
 const UP := 1.4                # heat gained a second
@@ -103,6 +104,9 @@ var home := ""                 # whose place you are in
 var turn := 0                  # in open space your theme and the owner's take turns
 var poll := 0.0
 var calls := {}                # sting -> stream
+var files                      # music_files.gd: the web build fetches its music as you play
+var late := ""                 # a sting whose file is still on its way
+var late_t := 0.0
 var caller: AudioStreamPlayer
 var call_t := 0.0              # s left of the sting
 var last_call := ""
@@ -136,10 +140,32 @@ func _ready():
 	caller = player()
 	if g.get("bus") != null:
 		g.bus.contract.connect(on_contract)
-	for k in STINGS:
-		var path := DIR + "sting_%s.ogg" % k
-		if ResourceLoader.exists(path):
-			calls[k] = load(path)
+	files = MusicFiles.new()
+	add_child(files)
+	files.start(all_files())
+	if not files.away:
+		for k in STINGS:
+			if ResourceLoader.exists(DIR + "sting_%s.ogg" % k):
+				_call(k)
+
+## Every file of the score, the ones you hear first or most at the front.
+func all_files() -> Array:
+	var out: Array = files_of("you") + STINGS.map(func(k): return "sting_" + k)
+	for k in mix:
+		for f in files_of(k):
+			if not f in out:
+				out.append(f)
+	return out
+
+## The stream of a sting, or null while it is on its way.
+func _call(k: String) -> AudioStream:
+	if not calls.has(k) and files.ready(["sting_" + k]):
+		calls[k] = files.stream("sting_" + k)
+	return calls.get(k)
+
+## Can this theme play? (asks for it if its files have not come yet)
+func here(k: String) -> bool:
+	return players.has(k) or files.ready(files_of(k))
 
 ## A music player. Streamed, never a web "sample": those would unpack every
 ## track into memory, and can't be locked together or filtered.
@@ -154,14 +180,14 @@ func player() -> AudioStreamPlayer:
 	add_child(p)
 	return p
 
-## The player of a theme, loaded the first time it is wanted.
+## The player of a theme, loaded the first time it is wanted. Ask here() first.
 func theme_player(k: String) -> AudioStreamPlayer:
 	if not players.has(k):
 		var s := AudioStreamSynchronized.new()
-		var files := files_of(k)
-		s.stream_count = files.size()
-		for i in range(files.size()):
-			var o = load(DIR + "%s.ogg" % files[i])
+		var names := files_of(k)
+		s.stream_count = names.size()
+		for i in range(names.size()):
+			var o = files.stream(names[i])
 			o.loop = not k in ONCE
 			s.set_sync_stream(i, o)
 		var p := player()
@@ -487,6 +513,11 @@ static func layers(k: String, n: float, count: int) -> Array:
 	return range(count).map(func(i): return clampf(n - i + 1.0, 0.0, 1.0) if k in ADD else clampf(1.0 - absf(n - i), 0.0, 1.0))
 
 func step(dt: float):
+	late_t -= dt
+	if late != "" and (late_t <= 0.0 or _call(late) != null):
+		if late_t > 0.0:
+			sting(late)
+		late = ""
 	if on_stage != "" and _left():
 		stage("")
 	if on_stage != "":
@@ -496,8 +527,11 @@ func step(dt: float):
 		theme = on_stage
 		heat = 0.0
 		hold = 0.0
+		var come := here(on_stage)
+		if not come and on_stage in ONCE:
+			stage_at += dt          # it keeps time with the scene, so it comes in where it should be by then
 		for k in mix:
-			mix[k] = move_toward(float(mix[k]), 1.0 if k == on_stage else 0.0, dt / FADE_WAR)
+			mix[k] = move_toward(float(mix[k]), 1.0 if come and k == on_stage else 0.0, dt / FADE_WAR)
 			_sound(k)
 		return
 	call_t = maxf(0.0, call_t - dt)
@@ -521,13 +555,15 @@ func step(dt: float):
 	if heat > 0.0:
 		rest = 0.0
 		played = 0.0
-	elif theme != "" and rest <= 0.0 and not theme in NO_REST and not theme in MISSIONS:
+	elif theme != "" and rest <= 0.0 and not theme in NO_REST and not theme in MISSIONS and here(theme):
 		played += dt
 		if played >= length(theme) * PLAYS - FADE:
 			rest = REST
 			played = 0.0
 			turn += 1
 	var on := theme if rest <= 0.0 else ""
+	if on != "" and not here(on):
+		on = ""                   # the beds play on until it comes
 	var war := heat >= 1.0
 	for k in mix:
 		mix[k] = move_toward(float(mix[k]), 1.0 if k == on else 0.0, dt / (FADE_WAR if war else FADE))
@@ -579,7 +615,12 @@ func _sound(k: String):
 
 ## One of STINGS over the music, which stands back for it.
 func sting(k: String):
-	if not calls.has(k) or (call_t > 3.0 and last_call == k):
+	if _call(k) == null:
+		if files.away and k in STINGS:
+			late = k
+			late_t = 3.0
+		return
+	if (call_t > 3.0 and last_call == k):
 		return
 	last_call = k
 	call_t = calls[k].get_length()
