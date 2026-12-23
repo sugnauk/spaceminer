@@ -267,10 +267,14 @@ static func perk_text(key: String) -> String:
 	var k := perk_of(key)
 	return "" if k.is_empty() else "%s: %s" % [str(k.name), str(k.text)]
 
-## What wearing all of a set wakes (arc_pairs.gd), " Whole set: ..." or "".
+## What wearing all of a set wakes (arc_pairs.gd, powers.gd), " Whole set: ..." or "".
 static func whole_text(key: String) -> String:
-	var w: String = preload("res://src/onfoot/arc_pairs.gd").text(key)
+	var w: String = preload("res://src/onfoot/arc_pairs.gd").text(key) + preload("res://src/onfoot/powers.gd").text(key)
 	return "" if w == "" else " " + w
+
+## The same in a few words: "energy blade and shield".
+static func whole_title(key: String) -> String:
+	return preload("res://src/onfoot/powers.gd").title(key) if not preload("res://src/onfoot/arc_pairs.gd").PAIRS.has(key) else "energy blade and shield"
 
 ## One-line stats for a piece: "Medium · +26 health · 10% armour · 6 slots".
 static func piece_text(slot: String, key: String, mk := 0) -> String:

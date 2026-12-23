@@ -464,8 +464,8 @@ func piece_line(sl: String, key: String) -> String:
 		bits.append("%d slots, %d big gun%s" % [int(pk.get("slots", 0)), int(pk.get("guns", 1)), "" if int(pk.get("guns", 1)) == 1 else "s"])
 	if sl == "torso" and Suits.is_set(key):
 		bits.append(str(Suits.perk_of(key).name))
-		if Suits.whole_text(key) != "":
-			bits.append("whole set: energy blade and shield")
+		if Suits.whole_title(key) != "":
+			bits.append("whole set: " + Suits.whole_title(key))
 	return ", ".join(bits) if not bits.is_empty() else "cosmetic"
 
 func armour_acts(sl: String) -> Array:
