@@ -19,6 +19,7 @@ uniform float deep_k = 0.0;
 uniform vec3 sky : source_color = vec3(0.45, 0.6, 0.75);
 uniform vec3 cloud : source_color = vec3(0.8, 0.85, 0.9);
 uniform float neon = 0.0;                    // a city's lights down in the water
+uniform float melt = 0.0;                    // 1: hot liquid in a baked model is lava with plates on it, not only a glow (a refinery's sea)
 uniform float dance = 0.0;                   // light thrown up the banks: 0 = no water in view, or none that throws any
 uniform float bank = 6.0;                    // how much of the bank shows on screen (world units)
 // what makes waves (who is wading, stones in a stream): x, y, strength,
@@ -105,7 +106,8 @@ void fragment() {
 		vec3 col = liq_color(kind, w, w + wv.xy * 16.0, wv, shore, lum, refl, over, sunk, TIME);
 		col = mix(col, LIQ_FOAM[kind] * clamp(lum, 0.35, 1.0), step(0.38, ring) * 0.55);
 		COLOR = vec4(col, 1.0);
-	} else if (a > 233.5 && a < 246.0) {
+	} else if ((a > 233.5 && a < 246.0) || (melt > 0.0 && a >= 246.0 && distance(px.rgb, vec3(0.984, 0.434, 0.122)) < 0.05)) {
+		// (where two pieces of a sea of melt overlap, their marks add up to solid)
 		vec3 base = px.rgb / px.a;
 		vec2 w = floor(wp / 0.75);
 		bool hot = base.r > base.b * 1.6 && base.r > base.g * 1.4;
@@ -114,6 +116,10 @@ void fragment() {
 		vec3 col = base * (hot ? 0.45 + 1.5 * hi * hi * 1.6 : 0.6 + 0.8 * hi);
 		float crest = step(0.66, wv.z) * step(0.5, wv.w);
 		col += (hot ? vec3(1.0, 0.45, 0.1) : base * 1.6 + vec3(0.04, 0.09, 0.1)) * crest * 0.5;
+		if (melt > 0.0) {
+			float lit = clamp(dot(base, vec3(0.5)), 0.55, 1.1);
+			col = liq_color(5, w, w, wv, 30.0, 1.0, vec4(0.0), vec3(0.0), vec4(0.0), TIME) * lit;
+		}
 		COLOR = vec4(col, 1.0);
 	} else {
 		COLOR = px;

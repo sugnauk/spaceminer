@@ -392,6 +392,7 @@ const FOOT_POOLS := {
 	"core": ["fast", "unhurt"], "vault": ["fast", "unhurt"], "raid": ["fast", "unhurt", "sweep"],
 	"strike": ["fast", "unhurt"], "defend": ["unhurt"], "hostage": ["fast", "unhurt", "sweep"],
 	"escort": ["vip", "unhurt"], "assassin": ["fast", "unhurt"],
+	"hulk": ["fast", "unhurt"], "refinery": ["fast", "unhurt"],
 }
 ## Surface jobs (a landing site, m.site_key) pick from these.
 const SURFACE_POOLS := {"clear": ["fast", "unhurt"], "bounty": ["unhurt", "sweep"], "rescue": ["fast", "unhurt"], "salvage": ["fast", "unhurt", "sweep"],

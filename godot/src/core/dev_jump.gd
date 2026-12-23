@@ -60,6 +60,10 @@ func list(cat: String) -> Array:
 		"foot":
 			for k in g.ground.TYPES:
 				out.append(["site:" + k, "%s  (in space)" % str(g.ground.TYPES[k].name)])
+			for k in g.ground.DEEP_TYPES:
+				var td: Dictionary = g.ground.DEEP_TYPES[k]
+				for sv in td.legal + td.illegal:
+					out.append(["deep:%s/%s" % [k, sv], "%s: %s  (in space)" % [str(td.name), str(sv)]])
 			for k in g.ground.SURFACE_TYPES:
 				out.append(["land:" + k, "%s  (%s)" % [str(g.ground.SURFACE_TYPES[k].name), "city" if _city(k) else "planet"]])
 		"run":
@@ -148,7 +152,10 @@ func _go(spec: Dictionary) -> bool:
 		"giant":
 			ok = _mission(_giant(key), tier, kit)
 		"foot":
-			ok = _mission(_foot(key.get_slice(":", 0) == "site", key.get_slice(":", 1), tier), tier, kit)
+			if key.begins_with("deep:"):
+				ok = _mission(g.ground.deep_offer(g.ground.system_here(), randi() % 100000, key.get_slice(":", 1).get_slice("/", 0), false, key.get_slice("/", 1)), tier, kit)
+			else:
+				ok = _mission(_foot(key.get_slice(":", 0) == "site", key.get_slice(":", 1), tier), tier, kit)
 		"run":
 			ok = _run(key.get_slice(":", 0), int(key.get_slice(":", 1)), tier, kit)
 		"story":
