@@ -255,4 +255,8 @@ func test_shop_signs():
 	ok(open > 8 and bare.is_empty(), "a sign hangs at each of the %d open shops %s" % [open, str(bare)])
 	var over: Array = room.shop_signs.all.filter(func(s): return s.nm == "vx_sg_gantry")
 	ok(not over.is_empty() and room.shop_signs.hides(over[0].p - Vector2(0, 12), 0.9) and not room.shop_signs.hides(over[0].p + Vector2(0, 30), 0.9), "you show through a sign you stand behind, and only then")
+	room = _enter("ember_verge")          # Medi-Spark backs onto Rustbanner Systems here
+	var med: Rect2 = room.shop_rect(Items.zone_index("pharmacy"))
+	var sys: Array = room.shop_signs.all.filter(func(s): return s.nm == "vx_sg_rustbanner_systems")
+	ok(sys.size() == 1 and room.shop_signs.aside(sys[0], med.get_center()) and not room.shop_signs.aside(sys[0], sys[0].p + Vector2(0, 60)), "a sign steps aside while you are in the shop behind it")
 	_off()
