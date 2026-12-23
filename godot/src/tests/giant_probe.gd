@@ -1,7 +1,7 @@
 extends RefCounted
 ## Dev probe: a bot hunts a giant beast from its bait to its end, and says how
 ## it went. Run:
-##   godot --headless --path godot -- --smoke --giant-bot [--gb-kind worm|hill] [--gb-tier 3-5] [--gb-kit mid|late|elite] [--gb-reps 3] [--gb-care 0..1] [--gb-trace]
+##   godot --headless --path godot -- --smoke --giant-bot [--gb-kind worm|hill|kraken] [--gb-tier 3-5] [--gb-kit mid|late|elite] [--gb-reps 3] [--gb-care 0..1] [--gb-trace]
 ## care: how well it plays (0 stands about, 1 heeds every warning in time).
 
 const G := preload("res://src/planets/giants/giants.gd")
@@ -132,6 +132,9 @@ func think():
 		pens += was - int(g.personal.st().medpens)
 	# get out of what is coming, as soon as it has been seen
 	for m in w.marks():
+		if m.has("a0"):                                # an arm coming round
+			_duck(m)
+			continue
 		var id := "%d,%d" % [int(m.p.x) / 40, int(m.p.y) / 40]
 		var c: Vector2 = m.p if not m.has("to") else Geometry2D.get_closest_point_to_segment(p, m.p, m.to)
 		var r: float = float(m.r) + 12.0
@@ -153,14 +156,16 @@ func think():
 		ps.gun = (int(ps.gun) + 1) % ps.guns.size()
 		sc.swapped()
 		return
-	if dry and not h.refilled and w.st in ["hunt", "path", "run", "last", "prowl", "stun", "pant", "roar", "stamp", "shake"]:
+	if dry and not h.refilled and w.st in ["deep", "swim", "hunt", "path", "run", "last", "prowl", "stun", "pant", "roar", "stamp", "shake"]:
 		go(h.camp, 20.0)
 		if p.distance_to(h.camp) < 30.0:
 			sc.interact()
 			camps += 1
 		return
-	if kind == "hill":
-		_think_hill(p)
+	if kind != "worm":
+		call("_think_" + kind, p)
+		if kind == "kraken":
+			_keep_dry(p)
 		return
 	var on: Dictionary = h.rock(p)
 	match h.phase:
@@ -274,6 +279,76 @@ func _think_hill(p: Vector2):
 				nade_t = sc.t
 		fire((x - p).normalized().rotated(rng.randfn(0.0, 0.04)))
 	if int(pl.ammo) < int(sc.stats().mag) * 0.4 and float(pl.reload) <= 0.0 and w.st in ["prowl", "skid"]:
+		sc.reload()
+
+## Roll as an arm sweeps by.
+func _duck(_m: Dictionary):
+	for a in w.arms:
+		if a.st != "sweep" or float(sc.player.roll) > 0.0 or rng.randf() > care:
+			continue
+		for q in a.line:
+			var d: Vector2 = Vector2(q[0].x, q[0].y) - sc.player.p
+			if d.length() < 74.0 and rng.randf() < 0.35:
+				move_dir = d.normalized()
+				sc.roll()
+				return
+
+## Round the holes, not through them.
+func _keep_dry(p: Vector2):
+	if move_dir.length() < 0.1 or not h.lake.wet.is_empty():
+		return
+	for a in [0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.3, -2.3]:
+		var d := move_dir.rotated(a)
+		if not h.lake.hole(p + d * 26.0) and not h.lake.hole(p + d * 50.0):
+			move_dir = d
+			return
+
+## The Ice kraken: a thick floe between you and it, and shoot whatever is down.
+func _think_kraken(p: Vector2):
+	var pl: Dictionary = sc.player
+	if h.phase == "wake":
+		if p.distance_to(h.bait_at) < 300.0:
+			move_dir = (p - Vector2(h.bait_at)).normalized()
+			sprint = true
+		return
+	if h.phase == "run":
+		if int(pl.ammo) < int(sc.stats().mag):
+			sc.reload()
+		go(w.p, 240.0)
+		return
+	var best := 0.0
+	var at := Vector2.INF
+	for x in w.spots:
+		var d: float = (x[0] as Vector2).distance_to(p)
+		var k: float = w.soft(str(x[1]), x[4]) - d * 0.0006
+		if d < 430.0 and k > best:
+			best = k
+			at = x[0]
+	var down := best > 0.35
+	if w.shown and h.phase == "last":
+		var d: float = p.distance_to(w.p)
+		if d < 270.0 and w.st != "pant":
+			move_dir = (p - w.p).normalized().rotated(0.7)
+			sprint = d < 200.0
+		elif d > 380.0:
+			go(w.p, 300.0)
+	elif down and p.distance_to(at) > 300.0:
+		go(at, 240.0)
+	elif not down:
+		var f := near_rock(p)
+		if p.distance_to(f) > 170.0:
+			go(f, 150.0)
+		elif w.changed and w.st == "swim":              # the floe between it and me
+			go(f + (f - w.p).normalized() * 135.0, 20.0)
+	if at != Vector2.INF:
+		if w.st in ["loom", "spit"] and w.gape > 0.5 and w.reel <= 0.0 and p.distance_to(Vector2(w.hp3.x, w.hp3.y)) < 270.0 and int(g.personal.st().grenades) > 0 and sc.t - nade_t > 3.0 and rng.randf() < 0.03 * care:
+			nade_to = Vector2(w.hp3.x, w.hp3.y) + w.fwd() * 60.0
+			if sc.grenade():
+				nades += 1
+				nade_t = sc.t
+		if best > 0.2:
+			fire((at - p).normalized().rotated(rng.randfn(0.0, 0.04)))
+	if int(pl.ammo) < int(sc.stats().mag) * 0.5 and float(pl.reload) <= 0.0 and not down:
 		sc.reload()
 
 func _hill_spot(p: Vector2) -> Vector2:

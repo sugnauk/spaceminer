@@ -14,11 +14,14 @@ extends RefCounted
 ## tries; what you broke stays broken. giants.gd deals the contracts and keeps
 ## what you have killed. The beast itself is its own file (great_worm.gd); it
 ## answers to: step, draw, shade, fx, shot, swing, blast, frac, pieces.
-## Two kinds of place: sand with tables of bare rock in it (the worm), and
-## "plain" (KINDS den): grass, trees that get knocked flat, standing rocks you
-## can't walk through and that a charge breaks.
+## Three kinds of place (KINDS den): sand with tables of bare rock in it (the
+## worm); "plain": grass, trees that get knocked flat, standing rocks you can't
+## walk through and that a charge breaks; "ice": a frozen lake (ice_lake.gd)
+## with old thick floes in it, whose holes never close.
 
-const BEASTS := {"worm": preload("res://src/planets/giants/great_worm.gd"), "hill": preload("res://src/planets/giants/hillback.gd")}
+const BEASTS := {"worm": preload("res://src/planets/giants/great_worm.gd"), "hill": preload("res://src/planets/giants/hillback.gd"),
+	"kraken": preload("res://src/planets/giants/kraken.gd")}
+const IceLake := preload("res://src/planets/giants/ice_lake.gd")
 const PIT := preload("res://shaders/sand_pit.gdshader")
 const T := 24.0
 const TRIES := 3
@@ -54,6 +57,8 @@ var cam_k := 0.0
 var card := -9.0                 # when its name came up
 var bait_at := Vector2.ZERO
 var plain := false
+var icy := false
+var lake = null                  # the frozen lake (ice_lake.gd), where there is one
 var trees: Array = []            # {p, r, fell, dir, box}
 var wall: Array = []             # [place, model, size]
 var falls: Array = []            # rocks off the cliff: {p, a, k}
@@ -68,7 +73,10 @@ func _init(scene, at: Node):
 	rng.seed = int(sc.contract.get("seed", 1)) ^ 0x91a7
 	field = Rect2(Vector2(sc.map.field.position) * T, Vector2(sc.map.field.size) * T)
 	plain = str(info.get("den", "")) == "plain"
+	icy = str(info.get("den", "")) == "ice"
 	_lay()
+	if icy:
+		lake = IceLake.new(self, at)
 	pit_node = ColorRect.new()
 	pit_node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var m := ShaderMaterial.new()
@@ -235,11 +243,21 @@ func rise(p: Vector2) -> float:
 		var r: float = p.distance_to(pit.p) / float(pit.r)
 		if r < 1.0:
 			z -= float(pit.d) * pow(1.0 - r, 1.15)
+	if icy and z == 0.0:
+		z = lake.rise(p)
 	return z
+
+## How much of your pace is left you at p (surface.gd move).
+func pace(p: Vector2) -> float:
+	return lake.drag(p) if icy else 1.0
 
 ## The height of the ground itself, for whatever comes up through it.
 func ground(p: Vector2) -> float:
 	return sc.ground_lift(p)
+
+## The height of the ground there before anything was broken or dug.
+func site_z(p: Vector2) -> float:
+	return sc.site_lift(p)
 
 func sand_near(p: Vector2, clear := 20.0) -> Vector2:
 	var s := rock(p, clear)
@@ -285,7 +303,7 @@ func dust(p: Vector2, up: float, size := 1.0, vz := 8.0):
 	if plain:
 		sc.acts.smoke(p, ground(p) + up, size * 1.5, true)
 		return
-	sc.acts.seqs.append({"n": "vx_gb_worm_cloud_", "k": 5, "p": p, "z": ground(p) + up, "a": rng.randf() * TAU, "sc": size, "t0": sc.t, "dur": rng.randf_range(0.7, 1.2), "vz": vz, "loop": 0.0, "order": 6.0})
+	sc.acts.seqs.append({"n": "vx_gb_krak_cloud_" if icy else "vx_gb_worm_cloud_", "k": 5, "p": p, "z": ground(p) + up, "a": rng.randf() * TAU, "sc": size, "t0": sc.t, "dur": rng.randf_range(0.7, 1.2), "vz": vz, "loop": 0.0, "order": 6.0})
 	sc.acts._trim()
 
 # ----------------------------------------------------------------- stepping
@@ -299,6 +317,8 @@ func step(dt: float):
 		_work(0.0)
 		beast.step(dt, true)
 		return
+	if icy:
+		lake.step(dt)
 	pit.d = move_toward(float(pit.d), float(pit.to), dt * (26.0 if pit.to > pit.d else 34.0))
 	for s in slabs:
 		s.shake = maxf(0.0, float(s.shake) - dt * 1.6)
@@ -546,7 +566,10 @@ func draw(v):
 		if sc.visible_at(s.p, 180.0):
 			var j: float = float(s.shake)
 			var off := Vector2(sin(sc.t * 61.0), cos(sc.t * 53.0)) * 2.0 * j
-			v.put("vx_gb_worm_slab_%d%s" % [int(s.v), ["", "_c", "_r"][int(s.state)]], s.p + off, 0.0, 1.0, Color(0, 0, 0, 1), sc.site_lift(s.p) - 1.0, s.p.y - SLAB.y - 24.0)
+			v.put(("vx_gb_krak_floe_%d%s" if icy else "vx_gb_worm_slab_%d%s") % [int(s.v), ["", "_c", "_r"][int(s.state)]], s.p + off, 0.0, 1.0, Color(0, 0, 0, 1),
+				sc.site_lift(s.p) - (1.0 if not icy or int(s.state) < 2 else 14.0), s.p.y - SLAB.y - 24.0)
+	if icy:
+		lake.draw(v)
 	var gz := 0.0
 	for s in signs:
 		if sc.visible_at(s.p, 100.0):
@@ -561,10 +584,13 @@ func draw(v):
 				else:
 					v.add_light(b.p, gz + 8.0, 70.0, Color(1.0, 0.6, 0.25), 0.55 + 0.25 * sin(sc.t * 3.0))
 					v.put("vx_act_stake" if v.has_sprite("vx_act_stake") else "vx_gb_worm_spine_1", b.p, 0.0, 1.6, Color(0, 0, 0, 1), gz, b.p.y)
-	if plain and phase != "bait":
+	if (plain or icy) and phase != "bait":
 		for b in baits:
-			if b.get("set", false) and beast.ate() and sc.visible_at(b.p, 60.0):
-				v.put("vx_gb_hill_post_x", b.p, 0.4, 1.0, Color(0, 0, 0, 1), sc.ground_lift(b.p), b.p.y - 20.0)
+			if b.get("set", false) and beast.ate() and sc.visible_at(b.p, 60.0) and not (icy and lake.hole(b.p + Vector2(0, 58))):
+				if icy:
+					v.put("vx_gb_krak_winch_x", b.p + Vector2(0, 58), 0.4, 1.0, Color(0, 0, 0, 1), sc.ground_lift(b.p + Vector2(0, 58)), b.p.y + 20.0)
+				else:
+					v.put("vx_gb_hill_post_x", b.p, 0.4, 1.0, Color(0, 0, 0, 1), sc.ground_lift(b.p), b.p.y - 20.0)
 	if sc.visible_at(camp, 120.0):
 		gz = sc.ground_lift(camp)
 		v.put("vx_wd_tent", camp + Vector2(-46, -14), 0.0, 1.0, Color(0, 0, 0, 1), gz, camp.y - 14.0)
@@ -602,6 +628,8 @@ func _sign(v, s: Dictionary, gz: float):
 	var done := read(s.key)
 	var hot := 0.0 if done or phase != "signs" else 0.10 + 0.08 * sin(sc.t * 3.0)
 	match str(s.model):
+		"dome":
+			v.put("vx_gb_krak_dome", s.p, 0.0, 1.0, Color(0, 0, hot, 1), gz - 1.0, s.p.y - 80.0)
 		"spines":
 			for i in range(5):
 				var o := Vector2(-52 + i * 25, sin(i * 2.1) * 13.0)
@@ -654,6 +682,20 @@ func mark(ci: CanvasItem, vt: float, m: Dictionary):
 		ci.draw_colored_polygon(PackedVector2Array([p + side, on + side, on - side, p - side]), Color(hot, 0.16))
 		ci.draw_polyline(PackedVector2Array([p + side, q + side, q - side, p - side, p + side]), Color(hot, 0.3 + 0.5 * k), 1.6)
 		return
+	if m.has("a0"):                                   # a blow that comes round, from a0 to a1
+		var a0: float = m.a0
+		var on := lerpf(a0, float(m.a1), k)
+		var fan := PackedVector2Array([p])
+		var rim := PackedVector2Array()
+		for i in range(25):
+			fan.append(p + Vector2.from_angle(lerpf(a0, on, i / 24.0)) * float(m.r))
+			rim.append(p + Vector2.from_angle(lerpf(a0, float(m.a1), i / 24.0)) * float(m.r))
+		if absf(on - a0) > 0.02:
+			ci.draw_colored_polygon(fan, Color(hot, 0.14))
+		ci.draw_polyline(rim, Color(hot, 0.3 + 0.55 * k), 1.8)
+		ci.draw_line(p, rim[0], Color(hot, 0.3 + 0.4 * k), 1.4)
+		ci.draw_line(p, rim[24], Color(hot, 0.3 + 0.4 * k), 1.4)
+		return
 	ci.draw_circle(p, float(m.r) * k, Color(hot, 0.15))
 	ci.draw_arc(p, float(m.r), 0.0, TAU, 56, Color(hot, 0.3 + 0.55 * k), 1.8)
 	for i in range(8):                                 # the ground splitting towards it
@@ -662,6 +704,8 @@ func mark(ci: CanvasItem, vt: float, m: Dictionary):
 		ci.draw_line(p + d * float(m.r) * (1.0 - 0.75 * k), p + d.rotated(0.12) * float(m.r) * 0.98, Color(hot, 0.35 * k), 1.2)
 
 func place_pit(vt: float):
+	if icy:
+		lake.place(vt)
 	pit_node.visible = pit.d > 0.5 and sc.visible_at(pit.p, float(pit.r) * 1.3)
 	if not pit_node.visible:
 		return

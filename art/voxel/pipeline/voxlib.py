@@ -346,6 +346,7 @@ BOOKS = {
         ("ice_deep", "#477a9f", 0, 0.18),
         ("ice_dark", "#24506f", 0, 0.2),
         ("ice_spray", "#d6eef8", 0.25, 0),
+        ("ice_water", "#0d2838", 0, 0),
     ],
 }
 BOOK_NO = {name: i + 1 for i, name in enumerate(BOOKS)}

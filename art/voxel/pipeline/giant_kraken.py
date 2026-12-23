@@ -520,6 +520,20 @@ def spray(k):
     return m
 
 
+def wade(k):
+    """The water round somebody in it up to the chest, three frames: it hides
+    the rest of them."""
+    m = V.Model(34, 30, 4)
+    X, Y, Z = m._grid()
+    r = np.hypot(X, Y * 1.12)
+    a = np.arctan2(Y, X)
+    n = noise3(m.g.shape, 4, 400 + k)[:, :, :1]
+    m.fill(np.broadcast_to((Z < 1.0) & (r < 11.5 + 1.2 * np.sin(a * 5 + k * 2.1)), m.g.shape), "ice_water")
+    for q, w in ((5.4 + 0.7 * k, 0.6), (9.6 + 0.5 * k, 0.4)):
+        m.fill(np.broadcast_to((Z < 1.6) & (np.abs(r - q - 0.6 * np.sin(a * 7 + k)) < w) & (n > 0.50), m.g.shape), "ice_deep" if q > 8 else "ice_blue")
+    return m
+
+
 def cloud(k):
     """A billow of blown snow, five frames."""
     u = k / 4.0
@@ -715,6 +729,7 @@ PARTS.update({"lip": lip, "chunk": chunk, "blot": blot, "rig": rig, "carcass": c
 PARTS.update({"raft_%d" % k: (lambda k=k: raft(k)) for k in range(3)})
 PARTS.update({"shard_%d" % k: (lambda k=k: shard(k)) for k in range(4)})
 PARTS.update({"spray_%d" % k: (lambda k=k: spray(k)) for k in range(5)})
+PARTS.update({"wade_%d" % k: (lambda k=k: wade(k)) for k in range(3)})
 PARTS.update({"cloud_%d" % k: (lambda k=k: cloud(k)) for k in range(5)})
 LIMBS = ("arm", "skull", "eye", "lid", "brow", "beak", "fin", "mantle")
 
