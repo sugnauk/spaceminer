@@ -2,6 +2,13 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.297.0 (2026-12-23)
+
+- New side story, Higher Ground: settlers on Mercato have built a village on a hill, and the hill is a sleeping Hillback. Three missions, from a lost survey peg to the morning it gets up.
+- Get everybody out of their houses before it wakes, call it with the herding horns and bring down the two people still on its back.
+- Then lead it home with the long horn, where it turns round and goes back to sleep, or call it out and fight it. What you do decides who thinks well of you and what people say about you.
+- Three new people with looks of their own: Speaker Abara, Hester Quayle and young Pip.
+
 ## v0.296.0 (2026-12-23)
 
 - Developer mode (Settings > Developer, or F8) can now jump you straight to any boss, giant beast, mission, linked run, story chapter, station, base, city or landing site, with gear to match.

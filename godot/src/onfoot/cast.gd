@@ -26,6 +26,7 @@ const WHO := {
 	"tarrant": {"skin": 2, "names": ["Guildmaster Hobb Tarrant"]}, "tobin": {"skin": 5, "names": ["Tobin Ash"]}, "corran": {"skin": 3, "names": ["Gil Corran"]},
 	"halloran": {"skin": 1, "names": ["Superintendent Vance Halloran"]}, "fenn": {"skin": 8, "names": ["Idris Fenn"]}, "shaw": {"skin": 2, "names": ["Brannick Shaw"]},
 	"voll": {"skin": 0, "names": ["Hanne Voll"]}, "lund": {"skin": 4, "names": ["Posy Lund"]}, "morrow": {"skin": 6, "names": ["Dace Morrow"]},
+	"abara": {"skin": 9, "names": ["Speaker Nell Abara"]}, "quayle": {"skin": 2, "names": ["Hester Quayle"]}, "pip": {"skin": 2, "size": 0.72, "names": ["Pip Quayle"]},
 	"solune": {"oruun": true, "names": ["Envoy Solune"]}, "ilu": {"oruun": true, "size": 0.72, "names": ["Ilu"]},
 	"auren": {"oruun": true, "names": ["Singer Auren"]}, "marune": {"oruun": true, "names": ["Marune"]},
 	"sketh": {"model": "vx_vh_sketh", "head": 54.0, "wide": 2.8, "names": ["Brood-Marshal Sketh"]}, "voice": {"model": "vx_vh_voice", "talk": "vx_vh_voice_a", "head": 62.0, "wide": 2.7, "names": ["The Thousandth Voice"]},

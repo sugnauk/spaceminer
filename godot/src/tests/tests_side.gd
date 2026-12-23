@@ -317,7 +317,7 @@ func _play(k: String, b: int, cap := "surrendered"):
 	ok(sy.rows().filter(func(x): return x.key == k)[0].line == str(f.result), "and the People page says so")
 	ok(_offers(k).is_empty() and g.ground.active().is_empty(), "nothing is left behind")
 
-const CHAINS := ["deputy", "black_flag", "headhunter", "white_ravager", "clean_skies"]
+const CHAINS := ["deputy", "black_flag", "headhunter", "white_ravager", "clean_skies", "higher_ground"]
 
 func test_side_chains():
 	for k in CHAINS:
@@ -428,7 +428,7 @@ func test_side_sites():
 	h.hurt(a, 999999.0, sc.player.p)
 	sc.check_objective()
 	ok(sc.objective.done and a.hp > 0.0 and a.st == "leave", "hurt enough it runs, and it cannot be killed")
-	for k in ["jackdaw_landing", "quittance", "cold_shaft", "stormbreak", "stillwater", "high_den"]:
+	for k in ["jackdaw_landing", "quittance", "cold_shaft", "stormbreak", "stillwater", "high_den", "peg_nine", "barrow_hill"]:
 		var s: Dictionary = g.sites.site(k)
 		ok(not s.is_empty() and Biomes.FIXED.has(k) and bool(s.story), "%s: %s" % [s.name, Biomes.FIXED[k]])
 	g.scenes.exit({})
