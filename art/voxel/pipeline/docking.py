@@ -1,12 +1,11 @@
 """Docking, launch and landing (voxel): the parts that move and the fire,
 gas and dust they throw, as real 3D models played frame by frame. Drawn by
-godot/src/art/landing_gear.gd (clamps; the legs are gear_legs.py), godot/src/art/port_fx.gd
+godot/src/art/landing_gear.gd (fire; the gear is gear_legs.py), godot/src/art/port_fx.gd
 (fire, gas, dust), godot/src/stations/bay_door.gd (the space door) and
 home_base.gd (the roof iris). Run from the repo root:
 
-    python3 art/voxel/pipeline/docking.py [clamp plume hover thrust vent wash plasma door iris]
+    python3 art/voxel/pipeline/docking.py [plume hover thrust vent wash plasma door iris]
 
-vx_gear_clamp_0..5   the deck clamp that rises and shuts on a leg's foot.
 vx_fx_plume_0..5     a main engine's burn, along -x, with shock diamonds.
 vx_fx_hover_0..5     a hover jet pointing down, splashing out at its foot.
 vx_fx_thrust_0..5       the same with no ground under it.
@@ -29,7 +28,7 @@ import numpy as np  # noqa: E402
 import voxlib as V  # noqa: E402
 from wreckage import fbm, paint_heat, points  # noqa: E402
 
-CLAMP_F, PLUME_F, HOVER_F, VENT_F, WASH_F, PLASMA_F, IRIS_F = 6, 6, 6, 8, 10, 6, 10
+PLUME_F, HOVER_F, VENT_F, WASH_F, PLASMA_F, IRIS_F = 6, 6, 8, 10, 6, 10
 
 JET = ["jet_dark", "jet_deep", "jet_blue", "jet_pale", "jet_white"]
 JET_STEPS = [-9, 0.2, 0.42, 0.64, 0.84, 9]
@@ -57,41 +56,6 @@ def rod(m, a, b, r, mat, wide=1.0):
 
 
 # ------------------------------------------------------------- the ship
-
-def clamp(k):
-    """Two slim jaws out of a round floor plate, shut on the rim of a foot 16
-    across, so each maker's own foot (gear_legs.py) shows between them."""
-    t = k / (CLAMP_F - 1)
-    m = V.Model(36, 36, 12)
-    p = points(m)
-    r = np.hypot(p[..., 0], p[..., 1])
-    flat = (r < 16.5) & (p[..., 2] < 1) & (k == 0)      # the jaws are drawn over the foot, the plate under it
-    m.fill(flat, "gunmetal2")
-    m.fill(flat & (r > 14.5), "hazard")
-    a = np.arctan2(p[..., 1], p[..., 0])
-    m.fill(flat & (r > 14.5) & (np.floor((a + 3.1416) / 0.3927) % 2 < 1), "hazard_k")
-    m.fill(flat & (r < 5), "dark")
-    if t > 0:
-        rise = 6.0 * smooth(0, 0.5, t)
-        gap = 15.5 - 4.4 * smooth(0.45, 1.0, t)
-        z = p[..., 2]
-        side = np.abs(p[..., 1])
-        jaw = (r > gap - 2.6) & (r < gap) & (side > 6.4) & (z < rise)
-        m.fill(jaw, "steel2")
-        m.fill(jaw & (z > rise - 1.5), "steel")
-        m.fill(jaw & (z > rise - 1.5) & (np.abs(p[..., 0]) < 2.6), "orange")
-        m.fill(jaw & (z > rise - 3) & (z <= rise - 1.5), "gunmetal")
-        lip = (r > gap - 4.4) & (r <= gap - 2.6) & (side > 6.4) & (np.abs(p[..., 0]) < 2.6) & (z < rise) & (z > rise - 2)
-        if t > 0.45:
-            m.fill(lip, "steel")
-        for s in (-1, 1):
-            q = [0, s * (gap - 1.4), rise]
-            rod(m, q, q, 1.3, "cyan" if t >= 1 else "lamp_amber")
-    m.extra["fine"] = 0.5
-    return m
-
-
-# ------------------------------------------------------ fire, gas, dust
 
 def plume(k):
     n, w = 84, 22
@@ -389,7 +353,7 @@ def iris(k):
     return m
 
 
-MAKE = [("vx_gear_clamp_%d", clamp, CLAMP_F), ("vx_fx_plume_%d", plume, PLUME_F),
+MAKE = [("vx_fx_plume_%d", plume, PLUME_F),
         ("vx_fx_hover_%d", hover, HOVER_F), ("vx_fx_thrust_%d", lambda k: hover(k, False), HOVER_F), ("vx_fx_vent_%d", vent, VENT_F), ("vx_fx_wash_%d", wash, WASH_F),
         ("vx_fx_plasma_%d", plasma, PLASMA_F), ("vx_bd_slat_%d", slat, 4), ("vx_bd_gear_%d", cog, 4),
         ("vx_bd_beacon_%d", beacon, 9), ("vx_bd_iris_%d", iris, IRIS_F)]

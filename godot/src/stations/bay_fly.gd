@@ -92,7 +92,7 @@ var shake := 0.0
 var flash := 0.0
 var scrape_t := 0.0
 var gear := 0.0                 # landing gear: 0 folded .. 1 down
-var clamp_k := 0.0              # deck clamps: 0 open .. 1 shut on the feet
+var clamp_k := 0.0              # the deck's magnets: 0 off .. 1 holding the feet
 var hover := 0.0                # hover thrusters 0..1
 var thrust := 0.0               # main engines 0..1.5
 var touched := false            # the feet are on the deck
@@ -328,10 +328,10 @@ func _step_fx(dt: float):
 		var i := 0
 		for l in Gear.stand(room.vox, model, p, yaw, sc):
 			var out := Vector2.from_angle(float(l[1]))
-			var fore: bool = i >= 0 and (l[3] - p).dot(Vector2.from_angle(yaw)) > 0.0
+			var fore: bool = i >= 0 and (l[2] - p).dot(Vector2.from_angle(yaw)) > 0.0
 			var spin: bool = turning and (out.dot(Vector2.from_angle(yaw).orthogonal()) > 0.0) == (not fore)
 			if out.dot(-push) > 0.45 or spin:
-				room.port.vent(l[3], z + 9.0 * sc, float(l[1]), 0.75 * cs, 0.45)
+				room.port.vent(l[2], z + 9.0 * sc, float(l[1]), 0.75 * cs, 0.45)
 			i += 1
 	# the hover jets roll vapour out over the deck; the feet land in a ring of it
 	wash_t -= dt
@@ -489,8 +489,6 @@ func _put(v, order: float):
 	Gear.draw(v, model, p, yaw, sc, gear, up, 0.0, order, paint)
 	Gear.jets(v, model, p, yaw, sc, up, 0.0, order, hover, clock)
 	Gear.burn(v, model, p, yaw, sc, z, order, thrust, clock)
-	if stage in ["pad", "settle"]:
-		Gear.clamps(v, model, c, NOSE_OUT, sc, clamp_k, 0.0, c.y + hl, room.tint(room.SLOT))
 	v.add_light(p, z + 30.0 * cs, 90.0 * cs, Color(0.6, 0.8, 1.0), 0.5)
 
 ## In the room's voxel layer: the hull once any of it is inside the door.
