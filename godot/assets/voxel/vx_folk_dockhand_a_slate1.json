@@ -2,7 +2,7 @@
  "name": "vx_folk_dockhand_a_slate1",
  "voxel": 1.5,
  "w": 36,
- "h": 22,
+ "h": 24,
  "pad": 1,
  "depth": 21,
  "volume_atlas": true,

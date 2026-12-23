@@ -25,10 +25,10 @@ const SIGNS := {
 		"armour": ["SHED SKINS", "Carapace and plate"], "pharmacy": ["SALVE SACS", "Medpens"], "fleet": ["DRONE CRADLE", "Drones and fleet craft"]},
 	"rust": {"guns": ["BANG & SONS", "Guns, mostly safe"], "bar": ["THE BILGE", "Stout, fizz and sours"], "armour": ["PLATES FROM PLATES", "Armour off old hulls"], "noodles": ["BOILER NOODLES", "Stew and noodles"],
 		"bots": ["SPARE HANDS", "Companion bots"], "yard": ["CLAN SLIPWAY", "Small ships · insurance"], "haulers": ["TOW & HAUL", "Haulers and crews"]}}
-const KEEPERS := {"concord": "", "vharr": "vx_chr_husk", "rust": "vx_chr_rust"}
-const GUARDS := {"concord": "", "vharr": "vx_chr_husk", "rust": "vx_chr_rust"}
+const KEEPERS := {"concord": "", "vharr": "vx_vh_officer", "rust": "vx_chr_rust_idle"}
+const GUARDS := {"concord": "", "vharr": "vharr", "rust": "vx_chr_rust"}
 ## Who is about: mostly crew of the fleet, with some traders.
-const MIX := {"concord": {"guard": 0.34, "crew": 0.3, "helmet": 0.05, "bot": 0.1, "size": 1.0},
+const MIX := {"concord": {"guard": 0.34, "crew": 0.3, "helmet": 0.05, "bot": 0.1, "size": 1.0, "plate": "warden"},
 	"vharr": {"guard": 0.78, "crew": 0.02, "helmet": 0.7, "bot": 0.0, "size": 1.0},
 	"rust": {"guard": 0.3, "crew": 0.36, "helmet": 0.25, "bot": 0.06, "size": 1.0}}
 const LAMP_K := {"concord": 0.9, "vharr": 1.0, "rust": 0.72}
@@ -79,7 +79,7 @@ func draw_keeper(v, k: Dictionary):
 	if KEEPERS[fac] == "":
 		super(v, k)
 	else:
-		v.put(KEEPERS[fac] + "_idle", k.p, float(k.face), 1.0, tint(HALL_SLOT), float(k.z), k.p.y + 0.1)
+		v.put(KEEPERS[fac], k.p, float(k.face), 1.0, tint(HALL_SLOT), float(k.z), k.p.y + 0.1)
 
 func flyway(f: int) -> Vector2:
 	return pads[0].p if f == 0 and not pads.is_empty() else super(f)

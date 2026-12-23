@@ -11,6 +11,7 @@ extends RefCounted
 ## so. Models: art/voxel/pipeline/oruun.py (vx_or_*); the hall's own walls,
 ## floors and railings in the "oruun" look (interior.py, depth.py).
 
+const Folk := preload("res://src/onfoot/folk.gd")
 const Oruun := preload("res://src/stations/oruun.gd")
 const Vary := preload("res://src/art/vx_vary.gd")
 
@@ -148,7 +149,7 @@ func show(place: int, item: Dictionary, x: float, y: float, ax: float, ay: float
 func keeper(place: int, role: String, head: String, x: float, y: float, face: float, r: Array, sit := false):
 	var p := at(x, y)
 	room.keepers.append({"p": p, "zone": place, "fl": f, "room": Rect2(at(r[0], r[1]), Vector2(r[2], r[3]) * room.T), "face": face,
-		"state": "idle", "st": 0.0, "inside": false, "z": room.floor_z(p), "oruun": Oruun.dressed(Oruun.JOBS[role].torso, Oruun.JOBS[role].legs, head, room.HALL_SLOT) if Oruun.JOBS.has(role) else {"role": role, "head": head}, "sit": sit})
+		"state": "idle", "st": 0.0, "inside": false, "z": room.floor_z(p), "oruun": Oruun.dressed(Oruun.JOBS[role].torso, head, room.HALL_SLOT, room.HALL_SLOT, role, absi(hash([role, head])) % 100000) if Oruun.JOBS.has(role) else Oruun.in_role(role, head), "sit": sit})
 	room.solids.append(Rect2(p - Vector2(8, 5), Vector2(16, 10)))
 
 func sign_over(k: String, x: float, y: float, up: float, col: Color):
@@ -354,9 +355,17 @@ func draw_item(v, d: Dictionary, inf: Dictionary, dz: float, hl: bool):
 static func draw_keeper(r, v, k: Dictionary):
 	var pose := "sit" if k.get("sit", false) else "idle"
 	var bob := 0.0
-	if str(k.state) in ["wave", "bow"]:
-		bob = -absf(sin(float(k.st) * 3.5)) * 1.5        # a nod
-	Oruun.put(v, k.oruun, pose, k.p, k.face, float(k.z) + (bob if pose == "idle" else 0.0), k.p.y + 0.1, r.Crowd.SIT_DROP)
+	var who: Dictionary = k.oruun
+	var near: bool = (r.player.p as Vector2).distance_to(k.p) < 70.0
+	var arms := Folk.doing(who, "sit" if pose == "sit" else ("talk" if near else "serve"), r.t)
+	match str(k.state):
+		"wave":
+			arms = "wave%d" % (int(float(k.st) * 5.0) % 2)
+		"bow":
+			arms = "clasp"
+			bob = -absf(sin(float(k.st) * 3.5)) * 1.5        # a nod
+	Oruun.put(v, who, pose, k.p, k.face, float(k.z) + (bob if pose == "idle" else 0.0), k.p.y + 0.1, r.Crowd.SIT_DROP, arms,
+		Folk.toward(k.p, float(k.face), r.player.p) if near else Folk.glance(who, r.t))
 
 ## Light drifting down the stream, and rings on the pool: a slow one always,
 ## bright ones after the Chime is rung.

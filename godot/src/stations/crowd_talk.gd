@@ -53,7 +53,7 @@ func step(dt: float, me: Vector2, people: Array, quiet := false):
 	var bd := INF
 	for n in people:
 		var d: float = (n.p as Vector2).distance_to(me)
-		if d > NEAR or d < CLEAR or str(n.get("state", "")) == "gone" or not str(n.get("model", "folk")) in ["folk", "vx_chr_guard"]:
+		if d > NEAR or d < CLEAR or str(n.get("state", "")) == "gone" or not str(n.get("model", "folk")) in ["folk", "plate"]:
 			continue
 		d *= 0.5 if n.get("talk") != null else 1.0      # two together, for the answer
 		if d < bd:

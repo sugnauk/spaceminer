@@ -67,9 +67,9 @@
  },
  "coat": {
   "hip": 0,
-  "pack": 0,
-  "sling": 1,
-  "sling2": 1
+  "pack": 1,
+  "sling": 2,
+  "sling2": 2
  },
  "cobra": {
   "hip": 0,

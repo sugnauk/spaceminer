@@ -1,10 +1,10 @@
 {
  "name": "vx_folk_officer_a_bound",
  "voxel": 1.5,
- "w": 20,
- "h": 22,
+ "w": 22,
+ "h": 24,
  "pad": 1,
- "depth": 22,
+ "depth": 25,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},

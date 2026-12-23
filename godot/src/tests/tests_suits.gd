@@ -948,6 +948,19 @@ func test_folk():
 		for i in range(int(Folk.HATTED[h])):
 			if not has.call("vx_folk_head_%s%d" % [h, i]):
 				missing.append("head_%s%d" % [h, i])
+	var Style := preload("res://src/factions/faction_style.gd")
+	var Crowd := preload("res://src/stations/station_crowd.gd")
+	var sets: Array = Crowd.SEALED + Style.STATIONS.values().map(func(st): return st.crowd.plate).filter(func(k): return k != Crowd.VHARR)
+	var unarmoured: Array = []
+	for k in sets:
+		for m in ["torso_" + k, "helmet_" + k] + (Gait.CYCLE + ["idle", "sit"]).reduce(func(l, q): return l + ["legs_%s_%s" % [k, q], "arms_%s_%s" % [k, q]], []):
+			if not has.call("vx_chr_" + m):
+				unarmoured.append(m)
+	for i in range(8):
+		for m in [Crowd.brood({"id": i}, 0.0, false), Crowd.brood({"id": i}, i * 11.0, true)]:
+			if not has.call(m):
+				unarmoured.append(m)
+	ok(unarmoured.is_empty(), "folk: guards and sealed spacers have a whole armour set %s" % str(unarmoured.slice(0, 5)))
 	ok(missing.is_empty(), "folk: a model for every outfit, pose and head, missing %s" % str(missing.slice(0, 12)))
 	var bad := []
 	for z in ShopItems.ZONES:

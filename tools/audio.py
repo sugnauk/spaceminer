@@ -1508,6 +1508,83 @@ def giant_sfx():
     write_wav("giant_crack", norm(x, 0.9))
 
 
+def hill_sfx():
+    """The Hillback (planets/giants/hillback.gd): a longer, woodier voice than
+    the worm's, hoofbeats you feel, turf tearing, a tree going over. Own random
+    stream."""
+    r = np.random.default_rng(5521)
+
+    def nz(n):
+        return r.uniform(-1, 1, n)
+
+    def hall(x, d=0.24, k=0.4, times=4):
+        m = int(SR * d)
+        out = np.concatenate([x, np.zeros(m * times)])
+        y = x
+        for i in range(times):
+            y = lp_fast(y, 1400 / (i + 1)) * k
+            out[m * (i + 1):m * (i + 1) + len(y)] += y
+        return out
+
+    def horn(f, d, breath=0.5, lp=1100.0):
+        """A great hollow horn: odd harmonics, breath in it, a slow growl."""
+        n = int(SR * d)
+        f = np.asarray(f) * (1 + 0.012 * sine(4.6, d)[:n]) + lp_fast(nz(n), 9) * 2.0
+        ph = 2 * np.pi * np.cumsum(f) / SR
+        x = sum(np.sin(ph * m + i) * a for i, (m, a) in enumerate([(1, 1.0), (2, 0.42), (3, 0.5), (5, 0.24), (7, 0.12), (0.5, 0.55)]))
+        x *= 0.72 + 0.28 * np.sin(ph * 0.25)
+        x += band(nz(n), 180, 1500) * breath
+        return lp_fast(np.tanh(x * 0.9), lp, 2)
+
+    def bend(n, *pts):
+        t = np.linspace(0, 1, n)
+        return np.interp(t, [p[0] for p in pts], [p[1] for p in pts])
+
+    n = int(SR * 2.0)                                                     # the bait: a rival's call out of a brass horn
+    write_wav("hill_horn", norm(hall(horn(bend(n, (0, 104), (0.16, 138), (0.55, 142), (0.7, 171), (1, 150)), 2.0, 0.25, 1900) * env(n, 0.08, 1.8, r=0.4), 0.3, 0.42), 0.75))
+    n = int(SR * 2.2)                                                     # its answer
+    write_wav("hill_call", norm(hall(horn(bend(n, (0, 46), (0.2, 66), (0.6, 70), (0.78, 88), (1, 52)), 2.2, 0.6, 900) * env(n, 0.18, 2.0, r=0.5), 0.31, 0.5), 0.85))
+    n = int(SR * 1.9)
+    x = horn(bend(n, (0, 74), (0.1, 118), (0.5, 104), (1, 48)), 1.9, 1.5, 1900) * env(n, 0.04, 1.4, r=0.5)
+    x += horn(bend(n, (0, 53), (0.1, 79), (0.5, 73), (1, 36)), 1.9, 0.6, 700) * env(n, 0.03, 1.4, r=0.5) * 0.9
+    write_wav("hill_roar", norm(hall(np.tanh(x * 1.5), 0.2, 0.42), 0.95))
+    n = int(SR * 0.7)                                                     # a snort, and a forefoot raking
+    x = band(nz(n), 240, 2600) * (env(n, 0.01, 0.12) + np.roll(env(n, 0.02, 0.18), int(SR * 0.24))) * 1.3 + horn(bend(n, (0, 62), (1, 44)), 0.7, 0.2, 500) * env(n, 0.03, 0.4) * 0.6
+    write_wav("hill_snort", norm(x, 0.75))
+    n = int(SR * 0.45)
+    x = sine(np.linspace(78, 30, n), 0.45)[:n] * env(n, 0.001, 0.13) * 1.7 + lp_fast(nz(n), 420) * env(n, 0.001, 0.07) * 1.2 + band(nz(n), 700, 2600) * env(n, 0.02, 0.12) * 0.25
+    write_wav("hill_step", norm(x, 0.85))
+    n = int(SR * 2.6)                                                     # turf and roots giving way over its back
+    x = lp_fast(nz(n), 110, 2) * 4.5 + band(nz(n), 200, 900) * (0.4 + 0.6 * np.clip(sine(6.0, 2.6)[:n], 0, 1)) * 0.7
+    for _ in range(26):
+        s0 = int(SR * r.uniform(0.1, 2.3)); m = int(SR * r.uniform(0.02, 0.07))
+        x[s0:s0 + m] += highpass(nz(m), 900) * env(m, 0.0005, 0.02) * r.uniform(0.4, 1.1)
+    write_wav("hill_rise", norm(x * env(n, 0.25, 2.6, r=0.5), 0.85))
+    n = int(SR * 1.5)                                                     # skull into rock
+    x = sine(np.linspace(84, 26, n), 1.5)[:n] * env(n, 0.001, 0.34) * 1.7 + highpass(nz(n), 1100) * env(n, 0.0005, 0.03) * 1.3 + lp_fast(nz(n), 700) * env(n, 0.001, 0.16) * 1.3
+    x += sine(311, 1.5)[:n] * env(n, 0.001, 0.09) * 0.5 + sine(467, 1.5)[:n] * env(n, 0.001, 0.05) * 0.4
+    for _ in range(18):                                                   # and bits of it coming down
+        s0 = int(SR * r.uniform(0.18, 1.2)); m = int(SR * 0.05)
+        x[s0:s0 + m] += lp_fast(nz(m), r.uniform(700, 2400)) * env(m, 0.0005, 0.015) * r.uniform(0.3, 0.9)
+    write_wav("hill_crash", norm(x, 0.98))
+    n = int(SR * 1.2)
+    write_wav("hill_hurt", norm(hall(horn(bend(n, (0, 92), (0.12, 168), (0.45, 140), (1, 62)), 1.2, 1.1, 1700) * env(n, 0.015, 0.8, r=0.35), 0.18, 0.35, 3), 0.88))
+    n = int(SR * 1.8)
+    write_wav("hill_groan", norm(horn(bend(n, (0, 44), (0.3, 54), (1, 33)), 1.8, 0.9, 620) * env(n, 0.25, 1.6, r=0.6), 0.7))
+    n = int(SR * 3.6)
+    x = horn(bend(n, (0, 88), (0.08, 132), (0.4, 78), (0.7, 48), (1, 24)), 3.6, 1.0, 1300) * env(n, 0.04, 2.9, r=1.2) * (1 - 0.3 * np.clip(sine(2.0, 3.6)[:n], 0, 1))
+    write_wav("hill_death", norm(hall(x, 0.29, 0.5), 0.92))
+    n = int(SR * 1.3)                                                     # a tree: fibres, then the crown
+    x = np.zeros(n)
+    for i in range(20):
+        s0 = int(SR * 0.45 * (i / 20) ** 0.7 + SR * r.uniform(0, 0.03)); m = int(SR * 0.05)
+        x[s0:s0 + m] += (highpass(nz(m), 700) + sine(np.linspace(r.uniform(300, 900), 180, m), 0.05)[:m]) * env(m, 0.0005, 0.014) * r.uniform(0.4, 1)
+    k = int(SR * 0.62)
+    y = band(nz(n - k), 500, 4200) * env(n - k, 0.02, 0.3) * 0.8 + sine(np.linspace(90, 38, n - k), 1.3)[:n - k] * env(n - k, 0.002, 0.16) * 1.3
+    x[k:] += y
+    write_wav("hill_tree", norm(x, 0.85))
+
+
 def ability_sfx():
     """Ship special abilities (abilities.gd, v0.192): the wind-ups, each
     ability's release, the ready chime, the deny buzz and the multi-kill
@@ -1820,6 +1897,7 @@ if __name__ == "__main__":
         raise SystemExit
     if "--giants" in sys.argv:
         giant_sfx()
+        hill_sfx()
         raise SystemExit
     if "--animals" in sys.argv:
         animal_sfx()
@@ -1853,6 +1931,7 @@ if __name__ == "__main__":
     animal_sfx()
     brood_sfx()
     giant_sfx()
+    hill_sfx()
     ult_sfx()
     entrance_sfx()
     wash_sfx()
