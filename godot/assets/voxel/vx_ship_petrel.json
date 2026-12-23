@@ -165,12 +165,21 @@
     -15.0,
     13.5
    ],
-   "move": "turn",
+   "move": "wing",
    "axis": "z",
    "drive": [
+    "fold",
     "boost"
    ],
-   "sweep": -0.62
+   "sweep": 0.62,
+   "s": -1,
+   "stow": 1.34,
+   "under": true,
+   "hold": [
+    -60,
+    60,
+    17.0
+   ]
   },
   {
    "model": "vx_wk_petrel_wing_r",
@@ -179,12 +188,21 @@
     15.0,
     13.5
    ],
-   "move": "turn",
+   "move": "wing",
    "axis": "z",
    "drive": [
+    "fold",
     "boost"
    ],
-   "sweep": 0.62
+   "sweep": 0.62,
+   "s": 1,
+   "stow": 1.34,
+   "under": true,
+   "hold": [
+    -60,
+    60,
+    17.0
+   ]
   }
  ],
  "rcs_k": 0.86,

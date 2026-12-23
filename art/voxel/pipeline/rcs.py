@@ -138,6 +138,11 @@ def find(name):
     rf = np.maximum(rough(port, okp, foot, thin), rough(star, oks, foot, thin))
     slim = np.where(okp & oks, 6, 9999)      # a needle of a hull: anywhere there is plating
     deep = np.maximum(port, star)
+    if f is not s:                           # the hull that wings or claws hide, for when they cover all of it
+        up, oku = plating(f.transpose(1, 0, 2), f.transpose(1, 0, 2))
+        us, okv = plating(f[:, ::-1].transpose(1, 0, 2), f[:, ::-1].transpose(1, 0, 2))
+        bald = np.maximum(np.maximum(rough(up, oku, foot, thin), rough(us, okv, foot, thin)), np.where(oku & okv, 0, 9999))
+        under = up, us, np.maximum(up, us)
     b0, b1 = x0, x1
     if f is not s:                           # claws reaching past the bow are no part of the hull's length
         xb = np.where(f.any(axis=(1, 2)))[0]
@@ -147,34 +152,40 @@ def find(name):
     inset = 0.0 if f is s else np.maximum(0.0, deep - ys.min() - beam * 0.25) * u
     spans = [(0.2, 0.44), (-0.45, -0.22)] + ([(-0.1, 0.12)] if long * u > 150 else [])
     for lo, hi in spans:
-        for r in (rf, slim):
-            cost = r * u * 1.6 + deep * u * 0.35 + inset + np.abs(zz - 0.45)[None, :] * 7.0 - np.abs(xx)[:, None] * long * u * 0.12
+        for r, way in [(rf, (port, star, deep)), (slim, (port, star, deep))] + ([(bald, under)] if f is not s else []):
+            cost = r * u * 1.6 + way[2] * u * 0.35 + inset + np.abs(zz - 0.45)[None, :] * 7.0 - np.abs(xx)[:, None] * long * u * 0.12
             cost = np.where((r < 9999) & level[None, :] & ((xx > lo) & (xx < hi))[:, None], cost, 1e9)
             if cost.min() < 1e9:
                 break
         if cost.min() >= 1e9:
             continue
         x, z = np.unravel_index(cost.argmin(), cost.shape)
-        for side, at in ((-1, port), (1, star)):
+        for side, at in ((-1, way[0]), (1, way[1])):
             y = side * (h / 2.0 - at[x, z]) * u
             out.append([round((x + 0.5 - w / 2.0) * u, 1), round(y, 1), round((z + 0.5) * u, 1), 90 * side])
     # the brakes: facing forward, either side of the bow
-    bow, okb = plating(s[::-1], f[::-1])
-    rb = rough(bow, okb, foot, thin)
     yy = (np.arange(h) + 0.5 - h / 2.0) / beam
     keep = np.ones((h, d), bool)
     for key in ("muzzle", "seat"):
         for a in man["anchors"].get(key, []):
             keep &= (np.abs((np.arange(h) + 0.5 - h / 2.0) * u - a[1]) > 3.4 * k)[:, None]
-    cost = rb * u * 1.2 + bow * u * 0.6 + np.abs(zz - 0.4)[None, :] * 6.0
-    cost = np.where(rb < 9999, cost, 1e9)
-    cost = np.maximum(cost, cost[::-1])
-    for guard in (keep & keep[::-1], np.ones((h, d), bool)):
-        c = np.where(guard & level[None, :] & ((yy > 0.07) & (yy < 0.42))[:, None], cost, 1e9)
-        if c.min() < 1e9:
-            y, z = np.unravel_index(c.argmin(), c.shape)
-            for side, yi in ((-1, h - 1 - y), (1, y)):
-                out.append([round((w / 2.0 - bow[yi, z]) * u, 1), round((yi + 0.5 - h / 2.0) * u, 1), round((z + 0.5) * u, 1), 0])
+    # failing a flat place in full view, one that wings or claws hide, then a sloping one
+    for body, small in ((s, 1), (f, 1), (f, 2)):
+        bow, okb = plating(body[::-1], f[::-1])
+        rb = rough(bow, okb, max(1, foot // small), max(1, thin // small))
+        cost = rb * u * 1.2 + bow * u * 0.6 + np.abs(zz - 0.4)[None, :] * 6.0
+        cost = np.where(rb < 9999, cost, 1e9)
+        cost = np.maximum(cost, cost[::-1])
+        best = 1e9
+        for guard in (keep & keep[::-1], np.ones((h, d), bool)):
+            c = np.where(guard & level[None, :] & ((yy > 0.07) & (yy < 0.42))[:, None], cost, 1e9)
+            best = c.min()
+            if best < 1e9:
+                y, z = np.unravel_index(c.argmin(), c.shape)
+                for side, yi in ((-1, h - 1 - y), (1, y)):
+                    out.append([round((w / 2.0 - bow[yi, z]) * u, 1), round((yi + 0.5 - h / 2.0) * u, 1), round((z + 0.5) * u, 1), 0])
+                break
+        if best < 1e9:
             break
     return man, out, round(k, 2)
 

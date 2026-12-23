@@ -15,7 +15,7 @@ func ok(c: bool, what: String):
 
 func suites() -> Array:
 	return [test_split, test_material_trade, test_output_export, test_local_cost, test_bench, test_grid_match, test_craft_gear, test_upgrade_mats, test_ship_marks, test_upgrade_refund, test_sustained,
-		test_goal_plan, test_make_it, test_corp_level, test_save_compat, test_only_miners_mine, test_diggers, test_ship_parts, test_parts_leave_hull, test_steering_jets]
+		test_goal_plan, test_make_it, test_corp_level, test_save_compat, test_only_miners_mine, test_diggers, test_ship_parts, test_parts_leave_hull, test_folding_wings, test_steering_jets]
 
 func run_all():
 	for s in suites():
@@ -611,6 +611,54 @@ func test_parts_leave_hull():
 			if not JSON.parse_string(FileAccess.get_file_as_string(dir + n + ".json")).get("bare", false):
 				left.append(n)
 	ok(seen >= 20 and left.is_empty(), "no ship keeps a still copy of a part that moves (%s)" % str(left))
+
+## Folding wings: every pair has its models and a hull without them, parked
+## makes a ship narrower, guns stay on the hull, and what hangs under a wing
+## goes with it.
+func test_folding_wings():
+	var P = load("res://src/art/ship_parts.gd")
+	var v = load("res://src/art/voxel.gd").new(null)
+	var wrong: Array = []
+	var loose: Array = []
+	var seen := 0
+	for h in g.db.data.HULLS:
+		var n := "vx_ship_" + str(h.key)
+		var wings: Array = P.works(v, n).filter(func(p): return str(p.get("move", "")) == "wing")
+		if wings.is_empty():
+			continue
+		seen += 1
+		if wings.size() != 2 or not v.has_sprite(n + "_bare") or not wings.all(func(p): return v.has_sprite(str(p.model))) or not v.sprite(n).get("bare", false):
+			wrong.append(n)
+			continue
+		var out: Dictionary = P.state(0.0)
+		var shut: Dictionary = P.state(1.0)
+		for p in wings:
+			var tip := Vector3(0, float(p.s) * 20.0, 0)
+			var still: Array = P.joint(p, 0, out)
+			var up: Vector3 = (P.joint(p, 0, shut)[0] as Basis) * tip
+			if not (still[0] as Basis).is_equal_approx(Basis.IDENTITY) or up.y * float(p.s) > 14.0:
+				wrong.append(n)
+			out.d.boost = 1.0
+			var fast: Vector3 = (P.joint(p, 0, out)[0] as Basis) * tip
+			out.d.boost = 0.0
+			if fast.x > 0.01 or fast.y * float(p.s) < 5.0:
+				wrong.append(n + " on boost")
+			for k in ["fit_gun", "fit_turret", "fit_rad"]:
+				for a in v.sprite(n).anchors.get(k, []):
+					if float(a[0]) >= float(p.hold[0]) and float(a[0]) <= float(p.hold[1]) and float(a[1]) * float(p.s) > float(p.hold[2]):
+						loose.append(n + " " + k)
+		# lamps out on a wing come in with it
+		var far := 0.0
+		var near := 0.0
+		for q in P.ride(v, n, "lights", out):
+			far = maxf(far, absf(q.y))
+		for q in P.ride(v, n, "lights", shut):
+			near = maxf(near, absf(q.y))
+		if near > far + 0.01:
+			wrong.append(n + " lamps")
+	ok(seen >= 20 and wrong.is_empty(), "%d ships fold their wings when parked and sweep them on boost (%s)" % [seen, str(wrong)])
+	v.free()
+	ok(loose.is_empty(), "no gun or radiator is bolted to a wing that folds (%s)" % str(loose))
 
 func test_steering_jets():
 	var T = load("res://src/art/thrusters.gd")

@@ -52,6 +52,7 @@ const PARK_Z := 1.0             # the hangar's parked height (hangar.gd draw_hul
 const TURN := 1.3               # rad/s turning round over the deck
 const LIFT_T := 1.2
 const SETTLE_T := 1.1
+const WINGS_T := 0.9               # folding wings swing in or out
 const OUT_T := 1.8
 const GEAR_T := 1.5             # the landing gear folding out or away
 const NOSE_IN := PI * 0.5       # nose south, into the hangar
@@ -93,6 +94,7 @@ var shake := 0.0
 var flash := 0.0
 var scrape_t := 0.0
 var gear := 0.0                 # landing gear: 0 folded .. 1 down
+var wings := 0.0                # folding wings: 0 spread .. 1 folded
 var clamp_k := 0.0              # the deck's magnets: 0 off .. 1 holding the feet
 var hover := 0.0                # hover thrusters 0..1
 var thrust := 0.0               # main engines 0..1.5
@@ -312,6 +314,7 @@ func _step_fx(dt: float):
 	gear = move_toward(gear, 1.0 if down else 0.0, dt / GEAR_T)
 	if (was <= 0.0 and gear > 0.0) or (was >= 1.0 and gear < 1.0):
 		_play("clamp", -6.0)
+	wings = move_toward(wings, 1.0 if stage == "settle" or (stage == "pad" and touched) or (stage == "lift" and st_t < LIFT_T * 0.4) else 0.0, dt / WINGS_T)
 	clamp_k = move_toward(clamp_k, 1.0 if stage == "settle" and st_t > 0.15 else 0.0, dt / 0.5)
 	hover = move_toward(hover, 1.0 if stage in ["pad", "lift", "line"] else 0.0, dt / (0.5 if stage != "settle" else 0.7))
 	var want := {"approach": 0.45, "veil": 0.5 if mode == "in" else 1.1, "line": 0.55, "out": 1.4}.get(stage, 0.0) as float
@@ -466,7 +469,7 @@ func _paint() -> Color:
 
 func _put(v, order: float):
 	var paint := _paint()
-	HullFit.Parts.put_hull(v, model, p, yaw, room.fit_scale(model), v.engines(paint, v.ENGINES_RUN), z, order, g.vworld.fit.parts.parked() if g != null and g.get("vworld") != null and not g.S.is_empty() else null)
+	HullFit.Parts.put_hull(v, model, p, yaw, room.fit_scale(model), v.engines(paint, v.ENGINES_RUN), z, order, g.vworld.fit.parts.parked(wings) if g != null and g.get("vworld") != null and not g.S.is_empty() else HullFit.Parts.state(wings))
 	if g != null and g.get("S") != null and not g.S.is_empty() and model == "vx_ship_" + str(g.db.hull(int(g.S.hull_id)).key):
 		HullFit.draw_on(v, g.S, g.db.hull(int(g.S.hull_id)), model, p, yaw, room.fit_scale(model), z, order, paint, [], [], 0.0, room.t)
 	var sc: float = room.fit_scale(model)
@@ -646,6 +649,7 @@ func dev_stage(s: String, t := 0.0, hold := false):
 	hover = 1.0 if s in ["pad", "lift", "line"] else 0.0
 	thrust = {"approach": 0.45, "veil": 0.8, "line": 0.55, "out": 1.4}.get(s, 0.0)
 	clamp_k = 1.0 if s == "settle" else 0.0
+	wings = 1.0 if s in ["settle", "lift"] else 0.0
 	freeze = hold
 	flash = 0.0
 	if comms != null:

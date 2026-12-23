@@ -20,6 +20,7 @@ extends RefCounted
 
 const Voxel := preload("res://src/art/voxel.gd")
 const Gear := preload("res://src/art/landing_gear.gd")
+const Parts := preload("res://src/art/ship_parts.gd")
 const ShipLayout := preload("res://src/stations/ship_layout.gd")
 ## Tiles from the deck's edge at which the hull opens up.
 const NEAR := 3.0
@@ -33,6 +34,9 @@ const SPEED := 2.4
 
 var live                         # the scene's live Voxel layer
 var layer                        # the cut hull's own Voxel layer
+var parts                        # the folded wings of a hull that has them, and its other parts
+var winged := false
+var fold := 1.0                  # its wings: 1 folded, 0 spread (on show)
 var shade: Node2D                # shadows on the deck, under that layer
 var ship = null                  # whose deck it is (ship_layout.gd)
 var shade_sig := ""
@@ -71,12 +75,19 @@ func _init(live_vox, parent: Node):
 	shade.draw.connect(_draw_shade)
 	parent.add_child(shade)
 	parent.move_child(shade, layer.get_index())
+	parts = live.get_script().new(null)
+	parts.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	parts.show_behind_parent = live.show_behind_parent
+	parts.draw_fn = _draw_parts
+	parts.visible = false
+	parent.add_child(parts)
 	restyle()
 
 ## Take the live layer's look (sun, palette, tints, light map); again each
 ## time the hull starts to open, so it follows the scene's relights.
 func restyle():
 	layer.material = live.material.duplicate()
+	parts.material = live.material.duplicate()
 	layer.material.set_shader_parameter("hole_on", true)
 	layer.material.set_shader_parameter("hole_rect", hole)
 	layer.material.set_shader_parameter("hole_rect2", hole2)
@@ -104,8 +115,15 @@ func set_hull(m: String, at: Vector2, a: float, sc: float, z: float, col: Color,
 	ship.hull_walls = false
 	deck = Rect2(ship.o, Vector2(ship.cols * ship.T, ship.deck * ship.T))
 	var s = live.sprite(m)
+	winged = s != null and Parts.has_wings(live, m)
 	if s == null:
 		return
+	if winged:                       # wings laid back lie under the hull, wings folded up stand beside it
+		var back: bool = Parts.works(live, m).any(func(q): return float(q.get("stow", 0.0)) > 0.0)
+		var host: Node = layer.get_parent()
+		host.move_child(parts, live.get_index())
+		if back:
+			host.move_child(parts, shade.get_index())
 	var u := Voxel.VOXEL * scale * float(s.get("fine", 1.0))
 	wall_z = maxf(2.0, roundf((CUT_Z - lift) / u))
 	layer.material.set_shader_parameter("wall_z", wall_z)
@@ -182,6 +200,12 @@ func step(dt: float, open: bool):
 	if shade.visible and shade_sig != "%s%d" % [ship.crate_sig, ship.crate_props.size()]:
 		shade_sig = "%s%d" % [ship.crate_sig, ship.crate_props.size()]
 		shade.queue_redraw()         # the hold's freight changed
+	parts.visible = layer.visible and winged
+	if parts.visible:
+		parts.view_tan = live.view_tan
+		parts.xray_k = live.xray_k
+		parts.xray_p = live.xray_p
+		parts.queue_redraw()
 	if layer.visible:
 		layer.view_tan = live.view_tan
 		layer.xray_k = live.xray_k
@@ -201,6 +225,11 @@ func _draw_shade():
 	if not (b[2] as PackedInt32Array).is_empty():
 		RenderingServer.canvas_item_add_triangle_array(shade.get_canvas_item(), b[2], b[0], b[1])
 
+func _draw_parts(v):
+	for l in live.lights:
+		v.add_light(l[0], l[1], l[2], l[3], l[4])
+	Parts.put_parts(v, model, p, ang, scale, tint, lift, order, Parts.state(fold), deck if k > 0.3 else Rect2())
+
 func _draw_layer(v):
 	for l in live.lights:
 		v.add_light(l[0], l[1], l[2], l[3], l[4])
@@ -211,4 +240,4 @@ func _draw_layer(v):
 		var half := deck.size.x * 0.5 * k
 		var clear := Rect2(c - half, deck.position.y, half * 2.0, deck.size.y)
 		Gear.draw(v, model, p, ang, scale, 1.0, 0.0, 0.0, order, Color(tint.r, 0, 0, 1), clear)
-	v.put(model, p, ang, scale, Voxel.cut(tint, minf(slice(), 0.999)), lift, order)
+	v.put(Parts.body_of(v, model) if winged else model, p, ang, scale, Voxel.cut(tint, minf(slice(), 0.999)), lift, order)
