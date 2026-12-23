@@ -2259,7 +2259,7 @@ func draw_armoury(v):
 	for k in range(head_spots.size()):
 		var hs: Array = head_spots[k]
 		if visible_at(hs[0], 90.0, 90.0):
-			g.giants.draw_head(v, hs[0], depth.rise(hs[0]), str(hs[2].kind), hs[1], lit_kind == "giant_head" and lit_i == k)
+			g.giants.draw_head(v, hs[0], depth.rise(hs[0]), str(hs[2].kind), hs[1], lit_kind == "giant_head" and lit_i == k, int(hs[2].get("tier", 0)) >= 5)
 	for sp in stand_spots:
 		if not visible_at(sp[0], 40.0, 40.0):
 			continue

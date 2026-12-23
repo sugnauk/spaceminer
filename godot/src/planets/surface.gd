@@ -138,6 +138,11 @@ func setup(game, o := {}):
 	if str(act.get("site_key", "")) == str(site.key):
 		contract = act
 		mission = act
+	else:
+		var wild: Dictionary = g.bhunts.stray_for(site)      # a giant with no contract on it
+		if not wild.is_empty():
+			contract = wild
+			mission = wild
 	if giant_job():
 		gsite = site.duplicate()
 		gsite.kind = "den"
@@ -1934,7 +1939,7 @@ func update_near():
 		elif g.sites.pack_units() > 0 and g.sites.hold_room() > 0:
 			prompt = g.controls.prompt("interact") + " Stow %s in the hold" % g.sites.pack_text()
 		else:
-			prompt = g.controls.prompt("interact") + " Board and take off" + (" (finishes the contract)" if not contract.is_empty() and objective.done else "")
+			prompt = g.controls.prompt("interact") + " Board and take off" + (" (finishes the contract)" if not contract.is_empty() and objective.done and not GiantHunt.wild(contract) else "")
 		return
 	if mech != null and not mech.wrecked and not SiteOffer.laden(self) and p.distance_to(mech.p) < Mech.BOARD_R:
 		near = {"kind": "sf_mech", "at": mech.p}
@@ -2217,14 +2222,16 @@ func leave():
 			g.notify(rn, Color("#a7e2d6"))
 	if str(contract.get("type", "")) == "hunt" and objective.done and giant == null and not fauna.hunt.hand_over():
 		objective.done = false        # sold or dropped some of the hides since
-	if not contract.is_empty() and objective.done:
+	if not contract.is_empty() and objective.done and not GiantHunt.wild(contract):
 		if not loot_log.is_empty():
 			note = " · loot: " + ", ".join(loot_log.slice(0, 4))
 		g.ground.complete(note)
 	if giant != null:
 		giant.lost()
 	leaving = true
-	if giant != null and bool(contract.hunt.get("gone", false)) and not objective.done:
+	if GiantHunt.wild(contract):
+		g.bhunts.left_stray(contract, giant.met, giant.roused)
+	elif giant != null and bool(contract.hunt.get("gone", false)) and not objective.done:
 		g.ground.fail("%s has gone" % str(contract.hunt.name))
 		g.notify("Contract lost: %s has gone somewhere nobody will follow" % str(mission.hunt.name), Color("#ff8a4a"))
 	var ld = g.get("landing")
@@ -2566,7 +2573,7 @@ func feed_suit():
 		lines.append(mech.hud_line())
 	if str(wx.kind) != "":
 		lines.append([Weather.forecast(site, float(g.S.get("play_time", 0.0))) if _dev_storm < 0.0 else "%s (held)" % str(Weather.info(str(wx.kind)).name), Color("#ffb347") if float(wx.strength) > 0.0 else Color("#a7e2d6")])
-	suit.set_objective("CONTRACT" if not contract.is_empty() else "SITE", lines)
+	suit.set_objective("CONTRACT" if not contract.is_empty() and not GiantHunt.wild(contract) else "SITE", lines)
 	var gd: Dictionary = g.personal.gun()
 	var ammo := "DRIVING" if driving() else "LOCKED" if nofire else ("RELOADING" if float(player.reload) > 0.0 else ammo_text())
 	var squad := ""
