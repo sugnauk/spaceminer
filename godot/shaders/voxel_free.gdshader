@@ -144,6 +144,10 @@ void fragment() {
 		albedo = clamp(mix(vec3(lum), albedo, 1.8), 0.0, 1.0);
 		emit = (m == 241 || m == 244) ? 0.4 : (m == 243 ? 0.8 : 0.1);
 		metal = 0.5;
+		if (li > 0 && !mixed) {                 // ore: its own light and shade, not a lamp's
+			albedo *= 0.74;
+			emit *= 0.4;
+		}
 	} else if (m == 3 || m == 4) {
 		if (person) albedo = texelFetch(tints, ivec2(tl % 64, m == 4 ? 4 : 3), 0).rgb;
 		else if (tl % 64 >= 48) albedo = texelFetch(tints, ivec2(tl % 64, m == 4 ? 1 : 0), 0).rgb;

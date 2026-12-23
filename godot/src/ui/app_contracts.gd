@@ -9,12 +9,17 @@ extends RefCounted
 ## tracker and Route. Missions can be taken anywhere (proposal decision 2);
 ## cargo contracts and rescue calls still need you docked, as before.
 ##
+## What each job is about stands on its row and large on its card as a 3D
+## model (job_model.gd, all in one stage3d.gd scene).
+##
 ## Reached as g.contracts_app; a store (S.contracts_ui) keeps the pins.
 
 const Style := preload("res://src/ui/ui_style.gd")
 const Kit := preload("res://src/ui/ui_kit.gd")
 const Tiers := preload("res://src/careers/tiers.gd")
 const Kiosk := preload("res://src/ui/kiosk.gd")
+const Stage3D := preload("res://src/ui/stage3d.gd")
+const JobModel := preload("res://src/ui/job_model.gd")
 
 const MAX_PINS := 3
 ## Career tab -> the categories it shows ([] = every category). v0.89:
@@ -35,6 +40,7 @@ var g
 var store_key := "contracts_ui"
 var sel := ""                  # selected entry key
 var show_locked := false       # locked jobs unfolded under the list
+var stage                      # the 3D scene (kept across rebuilds)
 
 func _init(game):
 	g = game
@@ -227,6 +233,7 @@ func _cargo(out: Array):
 		var tl: float = m.time_left(jj)
 		var e := _e("cargo:%s" % str(jj.get("id", jj.res)), "cargo", "Haul %d %s to %s" % [int(jj.n), m.goods_name(str(jj.res)), g.universe.station_name(int(jj.to))],
 			g.fmt(m.payout(jj)) + " CR", ("%ds left" % int(tl)) if tl < INF else "No deadline", true)
+		e.src = jj
 		e.desc = "Cargo contract from the trade terminal. Deliver at the station hub."
 		if m.is_econ(jj):
 			e.desc += "  The load fills %s's store." % g.universe.station_name(int(jj.to))
@@ -250,6 +257,7 @@ func _cargo(out: Array):
 		var sl: String = g.sruns.label(oo) if g.get("sruns") != null else ""
 		var e := _e("cargo:o%d" % int(oo.id), "cargo", "%s %d %s to %s" % [sl + ":" if sl != "" else "Haul", int(oo.n), m.goods_name(str(oo.res)), g.universe.station_name(int(oo.to))],
 			g.fmt(float(oo.pay)) + " CR", "%d jump%s%s" % [int(oo.hops), "" if int(oo.hops) == 1 else "s", ("  ·  " + tw) if tw != "" else ""], false)
+		e.src = oo
 		e.fac = str(oo.get("fac", ""))
 		e.jumps = int(oo.hops)
 		if sl != "":
@@ -295,6 +303,7 @@ func _plots(out: Array):
 		var jj: Dictionary = j
 		var e := _e("plot:%d" % int(jj.id), "mining", "Mine %d units in plot %d" % [int(jj.n), int(jj.k) + 1], g.fmt(float(jj.pay)) + " CR",
 			"%s  ·  %d/%d mined" % [str(g.db.planets[int(jj.wi)].name), int(jj.get("got", 0)), int(jj.n)], true)
+		e.src = jj
 		e.desc = "Mining contract: your drones and your ship may work this plot until it's done." + _miner_note()
 		e.where = "Plot %d on %s" % [int(jj.k) + 1, str(g.db.planets[int(jj.wi)].name)]
 		e.tier = pp.tier_of(jj)
@@ -302,6 +311,7 @@ func _plots(out: Array):
 	for o in pp.offers(wi):
 		var oo: Dictionary = o
 		var e := _e("plot:o%d" % int(oo.id), "mining", "Mine %d units in plot %d" % [int(oo.n), int(oo.k) + 1], g.fmt(float(oo.pay)) + " CR", str(g.db.planets[wi].name), false)
+		e.src = oo
 		e.desc = "Mining contract: comes with the rights to the plot." + ("  Claim raiders come for it once you start cutting." if pp.tier_of(oo) > 0 else "")
 		e.desc += _miner_note()
 		e.tier = pp.tier_of(oo)
@@ -319,6 +329,7 @@ func _merc(out: Array):
 	for j in mc.st().jobs:
 		var jj: Dictionary = j
 		var e := _e("merc:%d" % int(jj.id), "backroom" if str(jj.kind) in ["heist", "prize"] else "combat", title_case(mc.describe(jj)), g.fmt(float(jj.pay)) + " CR", "Lantern Syndicate prize" if str(jj.kind) == "prize" else "Mercenary contract", true)
+		e.src = jj
 		e.desc = mc.blurb(jj) if mc.has_method("blurb") else "Escorts and bounties pay on completion."
 		e.log = "merc:" + str(jj.kind)
 		_sig(e, jj)
@@ -335,6 +346,7 @@ func _merc(out: Array):
 		var oo: Dictionary = o
 		var heist := str(oo.kind) in ["heist", "prize"]
 		var e := _e("merc:o%d" % int(oo.id), "backroom" if heist else "combat", title_case(mc.describe(oo)), g.fmt(float(oo.pay)) + " CR", ("Lantern Syndicate prize" if str(oo.kind) == "prize" else "Fence's job") if heist else "Mercenary board", false)
+		e.src = oo
 		e.desc = mc.blurb(oo) if mc.has_method("blurb") else "Escorts and bounties pay on completion."
 		e.log = "merc:" + str(oo.kind)
 		_sig(e, oo)
@@ -547,6 +559,11 @@ func _route_job(o: Dictionary):
 
 # --------------------------------------------------------------- page
 
+func _stage():
+	if stage == null or not is_instance_valid(stage):
+		stage = Stage3D.new(g)
+	return stage
+
 func build(body: VBoxContainer, page: String):
 	var ui = g.ui
 	var gr = g.get("ground")
@@ -568,7 +585,8 @@ func build(body: VBoxContainer, page: String):
 		body.add_child(ui.btn("Route to " + str(g.universe.OUTLAW_NAME), func(): _route(dwi, g.exchange.den_centre(dwi) if dwi == int(g.S.current) else null), false, "Set a course for the outlaw port", 8))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
-	body.add_child(row)
+	_stage().begin()
+	body.add_child(Stage3D.under(stage, row, true))
 	var left := VBoxContainer.new()
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left.add_theme_constant_override("separation", 4)
@@ -608,6 +626,7 @@ func build(body: VBoxContainer, page: String):
 	detail.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	row.add_child(detail)
 	detail.add_child(_detail(pick, detail.custom_minimum_size.x - 30.0))
+	stage.finish()
 	if page == "c_active":
 		build_record(body)
 	if page == "c_combat":
@@ -667,7 +686,7 @@ func _row(e: Dictionary) -> Button:
 	return stripe_row(g, e, e.key == sel, func():
 		sel = e.key
 		g.audio.play("tick", Vector2.ZERO)
-		ui.refresh())
+		ui.refresh(), stage)
 
 ## v0.92 row stripe (the Contracts app and the station contract board):
 ## dark plate, a thin edge in the career colour, a thick left bar.
@@ -691,7 +710,8 @@ static func row_box(col: Color, lit: bool) -> StyleBoxFlat:
 ## tile edged in the poster's faction colour, title over a caps line in the
 ## career colour (CAREER · where), difficulty pips, how far it is, a status
 ## chip, then the credits in gold with the other rewards small beneath.
-static func stripe_row(g, e: Dictionary, selected: bool, cb: Callable) -> Button:
+## st: the page's 3D scene; what the job is about stands on the tile.
+static func stripe_row(g, e: Dictionary, selected: bool, cb: Callable, st = null) -> Button:
 	var cat: Array = CATS[e.cat]
 	var col: Color = cat[1]
 	var locked := is_locked(e)
@@ -710,7 +730,7 @@ static func stripe_row(g, e: Dictionary, selected: bool, cb: Callable) -> Button
 	h.add_theme_constant_override("separation", 10)
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(h)
-	h.add_child(type_tile(g, e, 38.0, locked))
+	h.add_child(type_tile(g, e, 44.0 if st != null else 38.0, locked, st))
 	var nv := VBoxContainer.new()
 	nv.add_theme_constant_override("separation", 0)
 	nv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -789,11 +809,11 @@ static func dist_text(e: Dictionary) -> String:
 
 ## The career icon on a tile in the career colour, with a bar along its
 ## foot in the poster's faction colour (none for unaffiliated work).
-static func type_tile(g, e: Dictionary, px: float, locked := false) -> PanelContainer:
+static func type_tile(g, e: Dictionary, px: float, locked := false, st = null) -> PanelContainer:
 	var cat: Array = CATS[e.cat]
 	var col: Color = Style.DIM if locked else cat[1]
 	var t := PanelContainer.new()
-	t.custom_minimum_size = Vector2(px, px)
+	t.custom_minimum_size = Vector2(px if st == null else px * 1.45, px)
 	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sb := StyleBoxFlat.new()
@@ -806,12 +826,72 @@ static func type_tile(g, e: Dictionary, px: float, locked := false) -> PanelCont
 		sb.border_width_bottom = 4
 		t.tooltip_text = str(g.factions.def(fac).get("name", fac))
 	t.add_theme_stylebox_override("panel", sb)
+	if st != null:
+		sb.bg_color = Color(col.darkened(0.75), 0.9)
+		JobModel.show(g, st, "row:" + str(e.key), t, e, cat[1], true, 0.55 if locked else 0.0)
+		return t
 	var ic := Style.icon_rect(str(cat[2]), maxi(2, int(px / 16.0)), col.lightened(0.25))
 	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	t.add_child(ic)
 	return t
+
+## The large picture on a job's card: what it is about, in its career's
+## light. A named boss stands there in their armour, with their gun.
+static func hero(g, st, e: Dictionary, px: Vector2) -> Panel:
+	var col: Color = CATS[e.cat][1]
+	var p := Panel.new()
+	p.custom_minimum_size = px
+	p.tooltip_text = "Drag to turn it"
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(col.darkened(0.86), 0.92)
+	sb.border_color = Color(col, 0.5)
+	sb.set_border_width_all(1)
+	sb.border_width_bottom = 3
+	p.add_theme_stylebox_override("panel", sb)
+	p.draw.connect(_floor.bind(p, col))
+	p.set_meta("job_model", str(e.key))
+	JobModel.show(g, st, "hero", p, e, col)
+	return p
+
+## The floor it stands on: a grid of light running away into the dark.
+static func _floor(p: Control, col: Color):
+	var far := p.size.y * 0.60
+	var mid := p.size.x * 0.5
+	for i in range(-14, 15):
+		var x := i * p.size.x * 0.055
+		var a := Vector2(mid + x, far)
+		var b := Vector2(mid + x * 3.4, p.size.y - 3.0)
+		if absf(x) * 3.4 > mid:         # cut off at the side of the frame
+			b = a.lerp(b, clampf((mid - absf(x)) / (absf(x) * 2.4), 0.0, 1.0))
+		if absf(x) < mid:
+			p.draw_polyline_colors(PackedVector2Array([a, b]), PackedColorArray([Color(col, 0.0), Color(col, 0.30)]), 1.0, true)
+	for i in range(1, 8):
+		var y := lerpf(far, p.size.y - 3.0, pow(i / 7.0, 2.2))
+		p.draw_line(Vector2(1, y), Vector2(p.size.x - 1, y), Color(col, 0.04 + 0.025 * i), 1.0, true)
+
+## The goods a job pays in, each a model with its count (null: none).
+static func reward_tiles(g, st, e: Dictionary) -> HFlowContainer:
+	if not e.get("job") is Dictionary or (e.job.reward.items as Dictionary).is_empty():
+		return null
+	var f := HFlowContainer.new()
+	f.add_theme_constant_override("h_separation", 6)
+	f.add_theme_constant_override("v_separation", 4)
+	for k in e.job.reward.items:
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 6)
+		var t := Panel.new()
+		t.custom_minimum_size = Vector2(46, 46)
+		t.add_theme_stylebox_override("panel", row_box(Style.GOOD, false))
+		h.add_child(t)
+		var d := JobModel.ware(g, int(k))
+		st.show_item("pay:" + str(k), t, str(d.model), (d.spec as Dictionary).merged({"room": 0.86, "spin": 0.5, "glow": Color(Style.GOOD, 0.6)}, true))
+		var l: Label = g.ui.lbl("%s x %d" % [str(g.db.res(int(k)).name), int(e.job.reward.items[k])], 8, Style.GOOD)
+		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(l)
+		f.add_child(h)
+	return f
 
 ## Five slanted difficulty pips, lit up to the job's tier in its colour.
 class Pips extends Control:
@@ -955,30 +1035,23 @@ func _detail(e: Dictionary, w: float) -> VBoxContainer:
 		return v
 	var cat: Array = CATS[e.cat]
 	var tracked: bool = e.active and g.get("marks") != null and g.marks.is_tracked(str(e.key))
-	# v0.204: a banner with the big career tile beside the chip and title
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 12)
-	v.add_child(head)
-	head.add_child(type_tile(g, e, 64.0, is_locked(e)))
+	# what it is about, over a projector: drag to turn it
+	var top := hero(g, _stage(), e, Vector2(w, 214))
+	v.add_child(top)
 	var hv := VBoxContainer.new()
 	hv.add_theme_constant_override("separation", 2)
-	hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(hv)
+	v.add_child(hv)
 	var chip: Label = ui.lbl(str(cat[0]) + ("  ·  SIGNATURE" if bool(e.get("sig", false)) else "") + ("  ·  ACTIVE" if e.active else "") + ("  ·  TRACKED" if tracked else ""), 8, cat[1])
 	chip.add_theme_font_override("font", ui.ui_caps)
 	chip.add_theme_stylebox_override("normal", Style.chip(cat[1]))
-	chip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	hv.add_child(chip)
+	chip.position = Vector2(8, 8)
+	top.add_child(chip)
 	var tl: Label = Kit.text(ui, "title", str(e.title), Color.WHITE)
 	tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART    # a long title no longer squeezes the list
-	tl.custom_minimum_size.x = w - 76.0
+	tl.custom_minimum_size.x = w
 	hv.add_child(tl)
 	if str(e.sub) != "":
 		hv.add_child(ui.lbl(str(e.sub), 8, Style.DIM))
-	# a named boss: who you are after, in the armour and with the gun
-	var pic: Control = g.bosses.portrait(e.gm, Vector2(w, 170 if e.has("run") else 230)) if e.get("gm") is Dictionary else null
-	if pic != null:
-		v.add_child(pic)
 	if str(e.desc) != "":
 		v.add_child(ui.wrap_lbl(str(e.desc), 8, Style.TEXT, w))
 	if e.has("run"):
@@ -1010,6 +1083,10 @@ func _detail(e: Dictionary, w: float) -> VBoxContainer:
 	v.add_child(Kit.text(ui, "label", "Reward", Style.ACCENT))
 	var parts: Array = reward_parts(str(e.reward))
 	v.add_child(ui.title_lbl(str(parts[0]) if not parts.is_empty() else str(e.reward), 16, Style.GOLD))
+	var wares := reward_tiles(g, stage, e)
+	if wares != null:
+		v.add_child(wares)
+		parts = parts.filter(func(x): return str(x) != g.db.mats_text(e.job.reward.items))
 	if parts.size() > 1:
 		var rf := HFlowContainer.new()
 		rf.add_theme_constant_override("h_separation", 6)

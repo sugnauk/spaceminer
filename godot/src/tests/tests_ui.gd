@@ -10,7 +10,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_front_menu, test_toasts, test_settings_pages, test_dev_mode, test_dev_jumps]
+	return [test_front_menu, test_toasts, test_settings_pages, test_dev_mode, test_dev_jumps, test_job_models]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -150,3 +150,33 @@ func test_dev_jumps():
 	t.fresh()
 	g.settings = was
 	g.ui.settings_page = "audio"
+
+## Every kind of job has a 3D model of what it is about (ui/job_model.gd), on
+## its row and its card, and the card's can be turned.
+func test_job_models():
+	var JM = preload("res://src/ui/job_model.gd")
+	var st = preload("res://src/ui/stage3d.gd").new(g)
+	g.add_child(st)
+	var bad: Array = []
+	for e in JM.every(g):
+		var d: Dictionary = JM.of(g, e[1])
+		var v: Dictionary = st.volume(str(d.model)) if str(d.model) != "" else (st._lay(d.spec.figure, d.spec.draw) if d.spec.has("figure") else st.person(d.spec.look))
+		if v.is_empty() or d.extra.any(func(x): return st.volume(str(x[0])).is_empty()):
+			bad.append(e[0])
+	ok(bad.is_empty(), "every kind of job has its models (without: %s)" % [bad])
+	st.free()
+	var ca = g.contracts_app
+	ca.sel = ""
+	g.ui.open("c_all")
+	ok(ca.stage.items.has("hero") and ca.stage.items.has("row:" + ca.sel), "the picked job stands on its card and on its row")
+	var it: Dictionary = ca.stage.items.hero
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	ca.stage._drag("hero", it.at, press)
+	var move := InputEventMouseMotion.new()
+	move.relative = Vector2(60, 0)
+	ca.stage._drag("hero", it.at, move)
+	ok(it.turn.x > 0.5, "dragging turns it")
+	ca.stage.held = null
+	g.ui.close()

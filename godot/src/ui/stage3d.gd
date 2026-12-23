@@ -21,16 +21,22 @@ extends Control
 ##   glow    the colour it stands in; dim: 0..1, shown faint
 ##   card    the control whose edge glows with it
 ##   room    the share of the rectangle it fills (0.86)
+##   fit     true: sized by how it looks from where you see it, not by its
+##           length and height, so a deep model never spills out
 ##   base    a round projector under it; stand: it stands on it, not over it
 ##   clip    true: nothing of it shows outside its rectangle
 ##   life    whether it leans and drifts (true)
 ##
+##   li      the colour slot of what it is made of or carries: an ore's index
+##   extra   what stands by it: [{model, p (world units from its middle), k, li}]
 ##   you     true: your own character, dressed and armed as you are (up);
-##           model "" and look, a look to show in place of yours
+##           model "" and look, a look to show in place of yours; or figure
+##           and draw: anyone else, by a name to keep them under and a
+##           function that draws them on a voxel layer
 ##
 ## Each is drawn by shaders/voxel_free.gdshader, in perspective, so a gun can
 ## be tipped up to look down its barrel. pin() says where a point of a model
-## is on the page.
+## is on the page. On a page that scrolls, only the part in sight is drawn.
 
 const Voxel := preload("res://src/art/voxel.gd")
 const Suits := preload("res://src/onfoot/suits.gd")
@@ -55,6 +61,7 @@ var step := Callable()           # called with the time passed, before anything 
 var over := Callable()           # called with the stage to draw over the models: lines, sparks
 var top: Control
 var fine := 2.0                  # picture points to a page point
+var part := Rect2()              # the part of the page that is drawn
 
 func _init(game):
 	g = game
@@ -77,7 +84,6 @@ func _init(game):
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(pic)
 	top = Control.new()
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -88,18 +94,38 @@ func _init(game):
 	add_child(top)
 	resized.connect(_fit)
 
-## The page over its stage: both fill the same box.
-static func under(stage: Control, page: Control) -> MarginContainer:
+## The page over its stage: both fill the same box. front: the models over the
+## page instead, for pages whose plates would hide them.
+static func under(stage: Control, page: Control, front := false) -> MarginContainer:
 	var m := MarginContainer.new()
 	if stage.get_parent() != null:
 		stage.get_parent().remove_child(stage)
-	m.add_child(stage)
-	m.add_child(page)
+	m.add_child(page if front else stage)
+	m.add_child(stage if front else page)
 	return m
 
+## A long page is mostly out of sight: the picture is no bigger than the window
+## it scrolls in, and goes along with it.
 func _fit():
-	vp.size = Vector2i(clampi(int(size.x * fine), 32, 4096), clampi(int(size.y * fine), 32, 4096))
-	holder.scale = Vector2(vp.size) / Vector2(maxf(size.x, 1.0), maxf(size.y, 1.0))
+	var win := Rect2(Vector2.ZERO, size)
+	var n := get_parent()
+	while n is Control:
+		if n is ScrollContainer:
+			var r := Rect2(get_global_transform().affine_inverse() * (n as Control).global_position, (n as Control).size)
+			win.size = Vector2(minf(size.x, r.size.x), minf(size.y, r.size.y))
+			win.position = r.position.clamp(Vector2.ZERO, size - win.size)
+			break
+		n = n.get_parent()
+	if win == part:
+		return
+	part = win
+	var px := Vector2i(clampi(int(win.size.x * fine), 32, 4096), clampi(int(win.size.y * fine), 32, 4096))
+	if vp.size != px:
+		vp.size = px
+	pic.position = win.position
+	pic.size = win.size
+	holder.scale = Vector2(px) / win.size.max(Vector2.ONE)
+	holder.position = -win.position * holder.scale
 
 func _notification(what: int):
 	if what == NOTIFICATION_PREDELETE and is_instance_valid(vox):
@@ -121,7 +147,9 @@ func finish():
 
 func show_item(key: String, at: Control, model: String, spec := {}) -> Dictionary:
 	var it: Dictionary = items.get(key, {"turn": Vector2.ZERO, "swell": 0.0, "born": t, "way": Basis.IDENTITY})
-	it.merge({"at": at, "model": model, "lie": "flat", "yaw": 0.0, "pitch": 0.0, "spin": 0.0, "drag": false, "glow": Color(0, 0, 0, 0), "dim": 0.0, "card": null, "room": 0.86, "base": false, "stand": false, "clip": false, "life": true, "extra": []}, true)
+	if str(it.get("model", model)) != model:
+		it.turn = Vector2.ZERO           # something else now stands there
+	it.merge({"at": at, "model": model, "li": 0, "figure": "", "look": {}, "you": false, "lie": "flat", "yaw": 0.0, "pitch": 0.0, "spin": 0.0, "drag": false, "glow": Color(0, 0, 0, 0), "dim": 0.0, "card": null, "room": 0.86, "base": false, "stand": false, "clip": false, "life": true, "extra": []}, true)
 	it.merge(spec, true)
 	items[key] = it
 	order.append(key)
@@ -165,6 +193,7 @@ func _process(dt: float):
 	if not is_visible_in_tree() or size.x < 4.0:
 		return
 	t += dt
+	_fit()
 	if step.is_valid():
 		step.call(dt)
 	var m := (get_global_transform().affine_inverse() * get_global_mouse_position()) / size * 2.0 - Vector2.ONE
@@ -205,7 +234,7 @@ func _place(it: Dictionary, r: Rect2, i: float):
 		it.vol = worn(it.model)
 		it.pivot = Vector3(0, 0, pc[0])
 	elif it.get("you", false):
-		it.vol = person(it.get("look", {}))
+		it.vol = _lay(it.figure, it.draw) if str(it.figure) != "" else person(it.get("look", {}))
 		it.pivot = Vector3(0, 0, 18.0)
 	else:
 		it.vol = volume(it.model)
@@ -216,6 +245,10 @@ func _place(it: Dictionary, r: Rect2, i: float):
 		big = Vector3(pc[1], pc[1], pc[2])
 	elif it.get("you", false):
 		big = Vector3(24, 26, 40)
+		if it.get("fit", false) and not vol.is_empty():
+			var full := Vector3(vol.size) * float(vol.unit)
+			big = Vector3(minf(full.x, 20.0), minf(full.y, 20.0), full.z)      # a gun held out doesn't make them small
+			it.pivot = Vector3(0, 0, big.z * 0.5)
 	elif not vol.is_empty():
 		big = Vector3(vol.size) * float(vol.unit)
 		it.pivot = Vector3(0, 0, float(it.deep) if it.has("deep") else big.z * 0.5)
@@ -224,6 +257,18 @@ func _place(it: Dictionary, r: Rect2, i: float):
 	var wide := maxf(big.x, big.y * 0.6) if it.lie != "flat" else big.x
 	var high := big.y if it.lie == "flat" else big.z
 	var k := minf(r.size.x / wide, r.size.y / high) * float(it.room)
+	if it.get("fit", false):
+		var way := turned(it.lie, it.yaw, it.pitch)
+		var box := _reach(way, Vector3.ZERO, big)
+		for x in it.extra:
+			if x.get("fit", true):
+				var w := volume(x.model)
+				if not w.is_empty():
+					box = box.merge(_reach(way, x.p, Vector3(w.size) * float(w.unit) * float(x.get("k", 1.0))))
+		wide = box.size.x
+		high = box.size.y
+		k = minf(r.size.x / wide, r.size.y / high) * float(it.room)
+		it.off = Vector2(-box.get_center().x, box.get_center().y) * k
 	k *= float(it.get("zoom", 1.0)) * (1.0 + 0.07 * it.swell)
 	it.k = k
 	it.tall = high * k
@@ -232,6 +277,12 @@ func _place(it: Dictionary, r: Rect2, i: float):
 	if it.life:
 		it.mid.y += sin(t * 1.1 + i * 1.7) * minf(3.0, r.size.y * 0.012) - 3.0 * it.swell
 	it.way = turned(it.lie, it.now.x, it.now.y)
+
+## The room a box round p takes up as you look at it, y up.
+static func _reach(way: Basis, p: Vector3, big: Vector3) -> Rect2:
+	var c := way * p
+	var h := (way.x.abs() * big.x + way.y.abs() * big.y + way.z.abs() * big.z) * 0.5
+	return Rect2(c.x - h.x, c.y - h.y, h.x * 2.0, h.y * 2.0)
 
 ## Where a point of an item's model is on the page: p in world units from the
 ## model's middle, along its own axes.
@@ -415,7 +466,7 @@ func _models():
 	for key in order:
 		var it: Dictionary = items[key]
 		var used := 0
-		if it.has("mid") and (it.r as Rect2).has_area():
+		if it.has("mid") and (it.r as Rect2).has_area() and part.intersects(it.r):
 			var eye := _eye(it)
 			if it.has("frame"):
 				it.frame.position = it.r.position
@@ -431,7 +482,7 @@ func _models():
 				((ahead if (it.way * (e.p as Vector3)).z > -1.0 else behind) as Array).append(e)
 			for e in behind + [null] + ahead:
 				if e == null:
-					_put(it, used, z + used, it.vol, it.mid, it.way, it.pivot, it.k, eye, {"flash": it.get("flash", 0.0), "dim": it.dim})
+					_put(it, used, z + used, it.vol, it.mid, it.way, it.pivot, it.k, eye, {"flash": it.get("flash", 0.0), "dim": it.dim, "li": it.li})
 				else:
 					var v := volume(e.model)
 					if v.is_empty():
@@ -478,6 +529,7 @@ func _put(it: Dictionary, i: int, z: int, v: Dictionary, to: Vector2, way: Basis
 	m.set_shader_parameter("eye", eye / float(v.unit))
 	var col: Color = it.glow
 	m.set_shader_parameter("rim_col", Vector3(col.r, col.g, col.b) * 0.7 if col.a > 0.0 else Vector3(0.35, 0.6, 0.75))
+	m.set_shader_parameter("li", int(e.get("li", 0)))
 	m.set_shader_parameter("flash", e.get("flash", 0.0))
 	m.set_shader_parameter("dim", e.get("dim", 0.0))
 	m.set_shader_parameter("ghost", e.get("ghost", Color(0, 0, 0, 0)))
