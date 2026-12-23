@@ -1,0 +1,12 @@
+{
+ "voxel": 1.5,
+ "pad": 0,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5,
+ "name": "vx_wk_ship_forge_2",
+ "w": 52,
+ "h": 28,
+ "depth": 28
+}

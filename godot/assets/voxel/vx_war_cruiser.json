@@ -95,5 +95,108 @@
   ]
  },
  "parts": {},
- "fine": 0.53
+ "fine": 0.53,
+ "works": [
+  {
+   "at": [
+    8.1,
+    0.0,
+    28.6
+   ],
+   "move": "aim",
+   "arc": 1.15,
+   "drive": [
+    "fire"
+   ],
+   "face": 0.0,
+   "tip": 21.0,
+   "model": "vx_wk_war_cruiser_0",
+   "pivot": [
+    -7.8,
+    0.0,
+    0.775
+   ]
+  },
+  {
+   "at": [
+    36.0,
+    0.0,
+    24.7
+   ],
+   "move": "aim",
+   "arc": 1.15,
+   "drive": [
+    "fire"
+   ],
+   "face": 0.0,
+   "tip": 20.4,
+   "model": "vx_wk_war_cruiser_1",
+   "pivot": [
+    -7.725,
+    0.0,
+    0.85
+   ]
+  },
+  {
+   "at": [
+    -61.5,
+    0.0,
+    22.6
+   ],
+   "move": "aim",
+   "arc": 1.15,
+   "drive": [
+    "fire"
+   ],
+   "face": 3.1416,
+   "tip": 19.5,
+   "model": "vx_wk_war_cruiser_2",
+   "pivot": [
+    6.87,
+    0.0,
+    0.34
+   ]
+  },
+  {
+   "at": [
+    60.0,
+    0.0,
+    21.4
+   ],
+   "move": "aim",
+   "arc": 1.15,
+   "drive": [
+    "fire"
+   ],
+   "face": 0.0,
+   "tip": 18.6,
+   "model": "vx_wk_war_cruiser_3",
+   "pivot": [
+    -7.575,
+    0.0,
+    0.73
+   ]
+  },
+  {
+   "at": [
+    -9.0,
+    25.5,
+    20.8
+   ],
+   "move": "aim",
+   "arc": 1.4,
+   "drive": [
+    "fire"
+   ],
+   "face": 0.0,
+   "tip": 13.5,
+   "model": "vx_wk_war_cruiser_4",
+   "pivot": [
+    -5.025,
+    0.06,
+    0.925
+   ]
+  }
+ ],
+ "bare": true
 }

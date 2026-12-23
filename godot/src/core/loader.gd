@@ -164,7 +164,7 @@ func want_space_art(wi := -1):
 	var vw = g.vworld
 	# the station ring and its furniture show on every planet (about 14 MB);
 	# faction ships and outposts come from what earlier visits learned
-	var base: Array = [vw.hull_name()] + names_with([vw.deck().hub_name(wi), "vx_base_deck_", "vx_base_lot_", "vx_base_bit_", "vx_base_plinth_", "vx_station_dish", "vx_roof_%s_" % vw.deck().hub_key(wi) if g.base_hull.on(wi) else "vx_station_dish", "vx_crusher", "vx_cargo", "vx_refinery", "vx_drone_",
+	var base: Array = [vw.hull_name(), vw.hull_name() + "_bare"] + names_with(["vx_wk_%s_" % vw.hull_name().trim_prefix("vx_"), "vx_wk_head_", "vx_wk_collar_", "vx_wk_mount", "vx_wk_rail", "vx_wk_missile", vw.deck().hub_name(wi), "vx_base_deck_", "vx_base_lot_", "vx_base_bit_", "vx_base_plinth_", "vx_station_dish", "vx_roof_%s_" % vw.deck().hub_key(wi) if g.base_hull.on(wi) else "vx_station_dish", "vx_crusher", "vx_cargo", "vx_refinery", "vx_drone_",
 		"vx_struct_", "vx_hub_", "vx_link_", "vx_dec_", "vx_mega_", "vx_fit_", "vx_ore_"])
 	base.append_array(["vx_unit_freighter", "vx_unit_tanker_0"])      # trade traffic and the rescue tug
 	var w: Dictionary = g.S.worlds[wi]

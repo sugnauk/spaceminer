@@ -8,6 +8,7 @@ extends RefCounted
 ## only: it reads the ship and never changes it.
 ## Reached as g.vworld.fit.
 
+const BARREL_KICK := 5.0         # px a turret's barrel runs back
 const TURRET := {"S": "vx_fit_turret_s", "M": "vx_fit_turret_m", "L": "vx_fit_turret_l", "XL": "vx_fit_turret_xl"}
 const GUN_KICK := {"laser": 1.0, "cannon": 3.0, "scatter": 3.5, "rail": 4.5, "distort": 1.5}   # px a shot throws the gun back
 const BARREL_Z := 4.5            # height of a fixed gun's barrel over its mount (model px)
@@ -17,15 +18,20 @@ const TURRET_ARC := 2.4          # radians either side of the nose a turret can 
 ## them larger so they still read against the hull.
 const KIT_K := {"S": 1.0, "M": 1.15, "L": 1.4, "XL": 1.8, "X": 2.1}
 
+const Parts := preload("res://src/art/ship_parts.gd")
+
 var g
+var parts                        # Parts: drills, claws, missiles and the rest that moves
 var aims: Array = []             # turret angles, relative to the hull's facing
 var kick: Array = []             # turret recoil 0..1, per turret
+var side: Array = []             # which of a turret's barrels fired last, 1 or -1
 var gun_kick: Array = []         # fixed guns' recoil 0..1, per hardpoint
 var last_t := -1.0
 var foe_p = null                 # Vector2 of the turrets' target this frame, or null
 
 func _init(game):
 	g = game
+	parts = Parts.new(game)
 
 ## Model tier (a, b, c) from an equipment slot's index: the first item, the
 ## next two, then the rest.
@@ -91,9 +97,11 @@ static func draw_on(v, S: Dictionary, h: Dictionary, hull: String, pos: Vector2,
 			else:
 				model = str(TURRET.get(szs[i], TURRET["S"]))
 				a += float(aim[i]) if i < aim.size() else 0.0
-				back = float(recoil[i]) * 1.5 if i < recoil.size() else 0.0
 			var p: Vector2 = pos + (Vector2(m[0], m[1]) * sc).rotated(ang) - Vector2.from_angle(a) * back * sc
-			v.put(model, p, a, sc, tint, lift + float(m[2]) * sc, order + 1.0 + k * 0.01)
+			if key == "fit_turret":
+				put_turret(v, model, p, a, sc, tint, lift + float(m[2]) * sc, order + 1.0 + k * 0.01, float(recoil[i]) if i < recoil.size() else 0.0)
+			else:
+				v.put(model, p, a, sc, tint, lift + float(m[2]) * sc, order + 1.0 + k * 0.01)
 			k += 1
 	var rad := rad_model(S)
 	var kk: float = sc * float(KIT_K.get(str(h.get("cls", "S")), 1.0))
@@ -109,6 +117,20 @@ static func draw_on(v, S: Dictionary, h: Dictionary, hull: String, pos: Vector2,
 		var p: Vector2 = pos + (Vector2(m[0], m[1]) * sc).rotated(ang)
 		v.put(dish_model(S), p, ang + sin(t * 0.35) * 1.2, kk, tint, lift + float(m[2]) * sc, order + 1.0 + k * 0.01)
 		k += 1
+
+## A crewed turret, its barrels thrown back one at a time: kick 0..1, below 0
+## for the starboard barrel.
+static func put_turret(v, model: String, p: Vector2, a: float, sc: float, tint: Color, lift: float, order: float, kicked := 0.0):
+	var barrel := model.replace("_turret_", "_barrel_")
+	if not v.has_sprite(barrel):
+		v.put(model, p, a, sc, tint, lift, order)
+		return
+	var tips: Array = v.sprite(model).anchors.get("tip", [])
+	for t in tips:
+		var s := 1.0 if float(t[1]) > 0.0 else -1.0
+		var back := maxf(0.0, kicked * s) * BARREL_KICK
+		v.put(barrel, p + Vector2(-back, float(t[1])).rotated(a) * sc, a, sc, tint, lift, order - 0.005)
+	v.put(model.replace("_turret_", "_housing_"), p, a, sc, tint, lift, order)
 
 ## The turrets' target: the nearest hostile warship in range while a crew mans
 ## them (the same pick as combat.step_player).
@@ -134,6 +156,7 @@ func step():
 	var n: int = sizes(g.db.hull(int(g.S.hull_id)), "turrets").size()
 	aims.resize(n)
 	kick.resize(n)
+	side.resize(n)
 	for i in range(gun_kick.size()):
 		gun_kick[i] = maxf(0.0, float(gun_kick[i]) - dt * 6.0)
 	foe_p = _foe() if n > 0 else null
@@ -142,12 +165,14 @@ func step():
 		if aims[i] == null:
 			aims[i] = 0.0
 			kick[i] = 0.0
+			side[i] = 1.0
 		var want := sin(now * 0.4 + i * 1.7) * 0.6
 		if foe_p != null:
 			want = clampf(wrapf(((foe_p as Vector2) - g.S.player).angle() - face, -PI, PI), -TURRET_ARC, TURRET_ARC)
 			# alternate turrets fire a beat apart
 			if int(now * 6.0 + i) % 2 == 0 and float(kick[i]) < 0.2:
 				kick[i] = 1.0
+				side[i] = -float(side[i])
 		aims[i] = lerp_angle(float(aims[i]), want, minf(1.0, dt * (7.0 if foe_p != null else 1.5)))
 		kick[i] = maxf(0.0, float(kick[i]) - dt * 7.0)
 
@@ -161,8 +186,11 @@ func draw_voxel(v):
 	step()
 	var vw = g.vworld
 	var heat := clampf(float(g.S.get("heat", 0.0)) / maxf(1.0, float(g.ship.st.get("heat_cap", 1.0))), 0.0, 1.0)
+	var back: Array = []
+	for i in range(kick.size()):
+		back.append(float(kick[i]) * float(side[i]))
 	draw_on(v, g.S, g.db.hull(int(g.S.hull_id)), vw.hull_name(), g.S.player, float(g.S.facing), vw.hull_scale(),
-		0.0, float(g.S.player.y), vw.paint_tint(), aims, kick, heat, g.time,
+		0.0, float(g.S.player.y), vw.paint_tint(), aims, back, heat, g.time,
 		gun_kick, g.sguns.charge_frac() if g.get("sguns") != null else 0.0)
 
 ## Barrel mouth of the nearest turret to a target (ground plane), for the

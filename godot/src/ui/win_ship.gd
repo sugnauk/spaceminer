@@ -124,7 +124,7 @@ func hull_stats(i: int) -> Dictionary:
 	var sh := 60.0 * float(h.get("shield", 1.0))
 	return {"Hull": 240.0 * float(h.get("hp", 1.0)), "Shield (face)": sh, "Shield regen/s": sh * 0.12 * float(h.get("regen", 1.0)),
 		"Cargo cells": float(h.get("cargo", 10)), "Agility": float(h.get("turn", 4.0)), "Top speed": 200.0 * float(h.get("spd", 1.0)),
-		"Mining x": float(h.get("mining", 1.0)), "Tractor x": float(h.get("tractor", 1.0)), "Scan x": float(h.get("scan", 1.0)),
+		"Mining x": float(h.get("mining", 1.0)) if g.db.mines(i) else 0.0, "Tractor x": float(h.get("tractor", 1.0)), "Scan x": float(h.get("scan", 1.0)),
 		"Fuel tank": 60.0 * sqrt(float(h.get("mass", 10)) / 10.0) * float(h.get("fuel", 1.0)), "Drones": float(h.get("drones", 0))}
 
 const BRANDS := ["Optimus Heavy Industries", "WarTech Arms", "Helix Dynamics", "Atlas Haulage", "Corvane Systems", "Umbra Works", "Tidewright Yards", "Halcyon Coachworks"]
@@ -397,6 +397,8 @@ func eq_summary(slot: String, e: Dictionary) -> String:
 
 ## What a mining tool really does on the ship you fly (ship.sustained).
 func sustained_text(e: Dictionary) -> String:
+	if not g.ship.can_mine():
+		return " • this ship has no mining laser"
 	var t: Dictionary = g.ship.sustained(e)
 	var s := " • this ship: %d damage/s" % roundi(float(t.peak))
 	if float(t.hold) < float(t.peak) * 0.99:

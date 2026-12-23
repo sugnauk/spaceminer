@@ -481,7 +481,7 @@ func _paint() -> Color:
 
 func _put(v, order: float):
 	var paint := _paint()
-	v.put(model, p, yaw, room.fit_scale(model), v.engines(paint, v.ENGINES_RUN), z, order)
+	HullFit.Parts.put_hull(v, model, p, yaw, room.fit_scale(model), v.engines(paint, v.ENGINES_RUN), z, order, g.vworld.fit.parts.parked() if g != null and g.get("vworld") != null and not g.S.is_empty() else null)
 	if g != null and g.get("S") != null and not g.S.is_empty() and model == "vx_ship_" + str(g.db.hull(int(g.S.hull_id)).key):
 		HullFit.draw_on(v, g.S, g.db.hull(int(g.S.hull_id)), model, p, yaw, room.fit_scale(model), z, order, paint, [], [], 0.0, room.t)
 	var sc: float = room.fit_scale(model)

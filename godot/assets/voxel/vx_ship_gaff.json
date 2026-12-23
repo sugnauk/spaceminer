@@ -114,5 +114,30 @@
   ]
  },
  "parts": {},
- "fine": 0.485
+ "fine": 0.485,
+ "works": [
+  {
+   "at": [
+    51,
+    -2,
+    11
+   ],
+   "move": "turn",
+   "sweep": 0.25,
+   "amp": 0.3,
+   "wave": 2.6,
+   "drive": [
+    "tractor",
+    "salvage"
+   ],
+   "side": true,
+   "model": "vx_wk_ship_gaff_0",
+   "pivot": [
+    -10.11,
+    -7.82,
+    5.18
+   ]
+  }
+ ],
+ "bare": true
 }

@@ -93,5 +93,88 @@
   ]
  },
  "parts": {},
- "fine": 0.56
+ "fine": 0.56,
+ "works": [
+  {
+   "at": [
+    -66.0,
+    27.0,
+    30.4
+   ],
+   "move": "aim",
+   "arc": 1.4,
+   "drive": [
+    "fire"
+   ],
+   "face": 0.0,
+   "tip": 16.5,
+   "model": "vx_wk_concord_carrier_0",
+   "pivot": [
+    -7.2,
+    0.12,
+    1.0
+   ]
+  },
+  {
+   "at": [
+    -66.0,
+    -27.0,
+    30.4
+   ],
+   "move": "aim",
+   "arc": 1.4,
+   "drive": [
+    "fire"
+   ],
+   "face": 0.0,
+   "tip": 16.5,
+   "model": "vx_wk_concord_carrier_1",
+   "pivot": [
+    -7.2,
+    -0.12,
+    1.0
+   ]
+  },
+  {
+   "at": [
+    51.0,
+    27.0,
+    30.4
+   ],
+   "move": "aim",
+   "arc": 1.4,
+   "drive": [
+    "fire"
+   ],
+   "face": 0.0,
+   "tip": 12.0,
+   "model": "vx_wk_concord_carrier_2",
+   "pivot": [
+    -3.6,
+    0.12,
+    1.0
+   ]
+  },
+  {
+   "at": [
+    51.0,
+    -27.0,
+    30.4
+   ],
+   "move": "aim",
+   "arc": 1.4,
+   "drive": [
+    "fire"
+   ],
+   "face": 0.0,
+   "tip": 12.0,
+   "model": "vx_wk_concord_carrier_3",
+   "pivot": [
+    -3.6,
+    -0.12,
+    1.0
+   ]
+  }
+ ],
+ "bare": true
 }

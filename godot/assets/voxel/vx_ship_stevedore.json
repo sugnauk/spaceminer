@@ -133,5 +133,51 @@
   ]
  },
  "parts": {},
- "fine": 0.63
+ "fine": 0.63,
+ "works": [
+  {
+   "at": [
+    61,
+    36,
+    14
+   ],
+   "move": "turn",
+   "sweep": -0.12,
+   "amp": -0.12,
+   "wave": 2.4,
+   "drive": [
+    "tractor"
+   ],
+   "side": true,
+   "model": "vx_wk_ship_stevedore_0",
+   "pivot": [
+    -20.27,
+    1.035,
+    9.275
+   ]
+  },
+  {
+   "at": [
+    61,
+    -36,
+    14
+   ],
+   "move": "turn",
+   "sweep": -0.12,
+   "amp": -0.12,
+   "wave": 2.4,
+   "drive": [
+    "tractor"
+   ],
+   "side": true,
+   "s": -1,
+   "model": "vx_wk_ship_stevedore_1",
+   "pivot": [
+    -20.27,
+    -1.035,
+    9.275
+   ]
+  }
+ ],
+ "bare": true
 }

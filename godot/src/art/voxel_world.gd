@@ -246,7 +246,8 @@ func draw_layer(v):
 		var veil: float = ab.veil() if ab != null else 0.0
 		var tint: Color = v.energy(ab.def("cloak").col, -0.2, 0.93 * veil) if veil > 0.0 else paint_tint()
 		var down: float = g.base_hull.landed()        # sinking through your bay's roof door
-		v.put(hull_name(), g.S.player, float(g.S.facing), hull_scale() * (1.0 - 0.12 * down), tint, -g.base_hull.LAND_SINK * down)
+		fit.parts.step()
+		fit.parts.put_hull(v, hull_name(), g.S.player, float(g.S.facing), hull_scale() * (1.0 - 0.12 * down), tint, -g.base_hull.LAND_SINK * down, null, fit.parts.me)
 		# Decoy Holo (abilities.gd): a hologram of your hull flies on
 		if ab != null and ab.decoy_on():
 			var flick := 0.5 + 0.5 * sin(float(g.time) * 31.0)
@@ -1852,9 +1853,13 @@ static func _radial(n: int, alpha: Callable) -> Texture2D:
 const FStyle = preload("res://src/factions/faction_style.gd")
 
 ## Draw a faction warship of a class; returns the model name used.
-func draw_ship(v, fac: String, cls: String, pos: Vector2, ang: float, flash := 0.0, lift := 0.0) -> String:
+func draw_ship(v, fac: String, cls: String, pos: Vector2, ang: float, flash := 0.0, lift := 0.0, st = null) -> String:
 	var name := FStyle.ship(fac, cls)
-	v.put(name, pos, ang, 1.0, Color(0, 0, clampf(flash, 0.0, 1.0), 1), lift)
+	var tint := Color(0, 0, clampf(flash, 0.0, 1.0), 1)
+	if st == null:
+		v.put(name, pos, ang, 1.0, tint, lift)
+	else:
+		fit.parts.put_hull(v, name, pos, ang, 1.0, tint, lift, null, st)
 	return name
 
 ## Engine plumes for a faction ship (fx layer).

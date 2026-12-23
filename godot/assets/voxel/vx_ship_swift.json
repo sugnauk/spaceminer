@@ -122,5 +122,49 @@
   ]
  },
  "parts": {},
- "fine": 0.45
+ "fine": 0.45,
+ "works": [
+  {
+   "at": [
+    30,
+    6,
+    12
+   ],
+   "move": "turn",
+   "axis": "y",
+   "sweep": 0.55,
+   "drive": [
+    "steer"
+   ],
+   "side": true,
+   "model": "vx_wk_ship_swift_0",
+   "pivot": [
+    0.3,
+    -6.15,
+    5.925
+   ]
+  },
+  {
+   "at": [
+    30,
+    -6,
+    12
+   ],
+   "move": "turn",
+   "axis": "y",
+   "sweep": 0.55,
+   "drive": [
+    "steer"
+   ],
+   "side": true,
+   "s": -1,
+   "model": "vx_wk_ship_swift_1",
+   "pivot": [
+    0.3,
+    6.15,
+    5.925
+   ]
+  }
+ ],
+ "bare": true
 }

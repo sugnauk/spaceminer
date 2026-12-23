@@ -1,0 +1,12 @@
+{
+ "voxel": 1.5,
+ "pad": 0,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.47,
+ "name": "vx_wk_concord_frigate_1",
+ "w": 20,
+ "h": 12,
+ "depth": 5
+}

@@ -122,5 +122,27 @@
   ]
  },
  "parts": {},
- "fine": 0.5
+ "fine": 0.5,
+ "works": [
+  {
+   "at": [
+    -20.5,
+    -1,
+    31.5
+   ],
+   "move": "spin",
+   "rate": 5.0,
+   "slow": 0.35,
+   "drive": [
+    "scan"
+   ],
+   "model": "vx_wk_ship_nomad_0",
+   "pivot": [
+    -0.25,
+    -0.25,
+    0.0
+   ]
+  }
+ ],
+ "bare": true
 }
