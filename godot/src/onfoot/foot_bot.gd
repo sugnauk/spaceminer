@@ -745,7 +745,8 @@ func _think(dt: float):
 	_heed_heart()
 
 ## Moves that come down a line: out of it sideways.
-const STRAIGHT := ["charge", "blast", "roar", "stab", "leech", "rail", "snap", "dash", "rites", "bowl"]
+const STRAIGHT := ["charge", "blast", "roar", "stab", "leech", "rail", "snap", "dash", "rites", "bowl",
+	"point", "hush", "favours", "tip", "needles", "passes", "lance", "bank", "volley", "shards", "rise", "skewer", "horns", "fall"]
 
 ## A boss to learn (duel.gd): keep off a way, shoot when something shows, and
 ## roll through what is about to land. `sharp` is how often it reads a blow

@@ -37,9 +37,12 @@ extends RefCounted
 ## arena). duels/fighter.gd has most of that for bosses built like people.
 
 const MOVESETS := {"tinman": "res://src/onfoot/duels/tinman.gd", "ivy": "res://src/onfoot/duels/ivy.gd",
-	"dax": "res://src/onfoot/duels/dax.gd", "keeper": "res://src/onfoot/duels/keeper.gd"}
+	"dax": "res://src/onfoot/duels/dax.gd", "keeper": "res://src/onfoot/duels/keeper.gd",
+	"vale": "res://src/onfoot/duels/vale.gd", "greenwing": "res://src/onfoot/duels/greenwing.gd",
+	"marshal": "res://src/onfoot/duels/marshal.gd", "king": "res://src/onfoot/duels/king.gd"}
 ## Rooms these bosses need, in tiles (site_layout.gd).
-const ARENAS := {"tinman": Vector2i(20, 13), "ivy": Vector2i(20, 13), "dax": Vector2i(22, 13), "keeper": Vector2i(20, 14)}
+const ARENAS := {"tinman": Vector2i(20, 13), "ivy": Vector2i(20, 13), "dax": Vector2i(22, 13), "keeper": Vector2i(20, 14),
+	"vale": Vector2i(20, 13), "greenwing": Vector2i(21, 14), "marshal": Vector2i(22, 14), "king": Vector2i(22, 15)}
 
 const CUTS := [0.66, 0.33]       # share of health where a new phase starts
 const PLATE := 0.12              # of a shot gets through between openings
@@ -157,8 +160,15 @@ func setup():
 		var sq := Rect2(Vector2(q) * s.T, Vector2(s.T, s.T))
 		gates.append({"p": sq.get_center(), "r": sq, "a": PI * 0.5 if side else 0.0})
 
-## A dead station's holes and sentry guns stay out of the arena.
+## A dead station's holes and sentry guns stay out of the arena, and so do a
+## facility's cameras and alarm panels.
 func _make_safe(r: Rect2i):
+	if not (s.sec as Dictionary).is_empty():
+		s.sec.cams = s.sec.cams.filter(func(x): return not box.has_point(x.p))
+		for x in s.sec.panels.duplicate():
+			if box.has_point(x.p):
+				s.sec.panels.erase(x)
+				s.solids.erase(Rect2(x.p - Vector2(8, 5), Vector2(16, 10)))
 	if s.power.is_empty():
 		return
 	for k in ["vac", "vent"]:
@@ -568,6 +578,7 @@ func over():
 	for q in gates:
 		s.solids.erase(q.r)
 	b.over()
+	s.SiteStealth.open(s)            # a facility: whatever way you came in, you can go
 	_ways()
 	s.music_heat = 0.0
 	s.feel.hold = 0.45
