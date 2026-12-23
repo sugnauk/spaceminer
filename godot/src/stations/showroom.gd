@@ -384,7 +384,7 @@ static func _threads(room, z: int, items: Array, at: Callable, browse: Callable,
 	for i in range(mini(3, fits.size())):
 		var p: Vector2 = at.call([0.7, 6.0, 7.3][i], 4.15)
 		room.add_prop("vx_sh_mannequin", p, slot, 0.0, Vector2(20, 14), fz, p.y)
-		var d: Dictionary = room.add_display(p, fits[posmod(si + i * 3, fits.size())], z, "dummy", MANNEQUIN_LIFT, 0.0, false, Vector2.ZERO)
+		var d: Dictionary = room.add_display(p, fits[0 if i == 0 or fits.size() < 2 else 1 + posmod(si + i, fits.size() - 1)], z, "dummy", MANNEQUIN_LIFT, 0.0, false, Vector2.ZERO)
 		d.cloth = room.ZONE_SLOT + (i * 2 + 1) % Items.SECTORS.size()     # each in a colour of its own
 	var tp: Vector2 = at.call(2.2, 4.15)
 	room.add_prop("vx_sh_fold_table", tp, slot, 0.0, Vector2(40, 18), fz, tp.y)
@@ -427,8 +427,8 @@ static func _supplies(room, z: int, items: Array, at: Callable, browse: Callable
 	for lx in [0.95, 7.05]:
 		var w: Vector2 = at.call(lx, 0.85)
 		room.add_prop("vx_sh_med_cabinet" if stims else "vx_sh_nade_crate", w, slot, 0.0, Vector2(24, 12) if stims else Vector2(18, 12), fz, w.y)
-	for i in range(mini(4, items.size())):
-		var p: Vector2 = at.call(1.3 + i * 1.8, 2.75)
+	for i in range(mini(5, items.size())):
+		var p: Vector2 = at.call(1.3 + i * 1.8, 2.75) if i < 4 else at.call(6.7, 4.15)      # the region's own, by the window
 		room.add_prop("vx_sh_stand", p, slot, 0.0, Vector2(24, 14), fz, p.y)
 		room.add_display(p, items[i], z, "bench", 0.0, 0.0, false, Vector2.ZERO)
 		browse.call(p)

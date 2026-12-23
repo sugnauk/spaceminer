@@ -12,7 +12,7 @@ func house() -> String:
 func stock(zone: String) -> Array:
 	match zone:
 		"armour" when lair == "liner":
-			var sets: Array = Suits.sets_in("stealth").filter(func(k): return not Bosses.earned(k))
+			var sets: Array = Suits.sets_in("stealth").filter(func(k): return Bosses.sold(k))
 			var day := int(g.dens.clock() / 1800.0)
 			return [{"kind": "suitshop", "key": "all"}] + range(5).map(func(i): return {"kind": "suitset", "key": str(sets[(day + i * 3) % sets.size()])})
 		"food2" when lair == "kitchens":
