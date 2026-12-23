@@ -7,6 +7,7 @@ pair a set, named for it:
     <set>_cast            the shield's projector, on your left arm
     <set>_shield          the light of the shield, or its middle piece
     <set>_plate_0, _1     a loose plate of it: dark, and charged
+    <set>_wall, _foot     the shield stood on the floor, and its base
     <set>_half            half a blade, for one that comes apart in the air
     <set>_arm, _fore      your arms, for poses no sleeve model has
     arc_0..2              what a cut leaves in the air, as it goes round
@@ -121,6 +122,45 @@ def dread_shield():
     horn = (np.abs(a - (1.6 + 0.28 * np.maximum(z - 1, 0) ** 1.2)) < 0.8) & (z > 0) & (z < 9)      # the mark: a horned skull
     skull = (np.hypot(y, (z + 0.5) * 0.85) < 3.2) & (z > -4) & ~((np.hypot(a - 1.3, z - 0.2) < 0.85) | ((a < 0.4) & (z < -2)))
     sheet(m, on, ribs, horn | skull)
+    return m
+
+
+def dread_wall():
+    """The same shield stood on the floor: it opens out to a barricade, a tall
+    middle and a wing folded back on either side, low enough to shoot over."""
+    m, x, y, z = cells(18, 48, 40, (-3, 0, 0), True)
+    a = np.abs(y)
+    c = 2.5 - np.maximum(a - 11, 0) * 0.55
+    crown = 15.0 - 5.0 * np.minimum(1, np.abs(a - 8.5) / 4.0)             # a point over each wing's hinge
+    top = np.where(a < 11.5, np.maximum(crown, 9.0), 9.5 - (a - 11.5) * 0.35)
+    on = (a < 22.5) & (z < top) & (z > -18.5) & (np.abs(x - c) < 0.6)
+    ribs = (np.abs(z % 7 - 3.5) < 0.3) | (np.abs(a - 5.7) < 0.3) | (np.abs(a - 17) < 0.3)
+    horn = (np.abs(a - (2.0 + 0.24 * np.maximum(z + 4, 0) ** 1.25)) < 0.9) & (z > -4) & (z < 6)
+    skull = (np.hypot(y, (z + 6) * 0.85) < 4.0) & (z > -10.5) & ~((np.hypot(a - 1.6, z + 5) < 1.05) | ((a < 0.45) & (z < -7.5)))
+    m.fill(on, FAINT)
+    m.fill(on & ribs, LINE)
+    m.fill(on & ((z > top - 0.8) | (a > 21.8) | (np.abs(a - 11.3) < 0.35)), EDGE)
+    m.fill(on & (z < -17.5), HOT)                                        # hottest where it leaves the base
+    m.fill(on & (horn | skull), HOT)
+    return m
+
+
+def dread_foot():
+    """What it stands on: an iron sill in three lengths, clawed into the floor."""
+    m, x, y, z = cells(24, 50, 8, (-2, 0, 0))
+    a = np.abs(y)
+    c = 2.5 - np.maximum(a - 11, 0) * 0.55
+    sill = (a < 23.5) & (np.abs(x - c) < 1.9) & (z < 0.6)
+    m.fill(sill, "gunmetal2")
+    m.fill(sill & (np.abs(x - c) > 1.0) & (z > -0.5), "dark")
+    m.fill(sill & (np.abs(x - c) < 0.8) & (z > -0.6), "red_glow")
+    for q in (0.0, 11.3, 22.3):
+        post = (np.abs(a - q) < 1.6) & (np.abs(x - c) < 2.8) & (z < 2.4)
+        m.fill(post, "gunmetal2")
+        m.fill(post & (z > 1.2), "ember")
+        claw = (np.abs(a - q) < 1.0) & (np.abs(x - c) < 6.5) & (z < 0.4 - np.abs(x - c) * 0.5)
+        m.fill(claw & (m.g == 0), "dark")
+        m.fill(claw & (np.abs(x - c) > 5.2), "ivory2")
     return m
 
 
@@ -348,7 +388,7 @@ def arc(k):
 
 PARTS = {}
 for _key in ARMS:
-    for _p in ("blade", "hilt", "shield", "cast", "half"):
+    for _p in ("blade", "hilt", "shield", "cast", "half", "wall", "foot"):
         if "%s_%s" % (_key, _p) in globals():
             _fn = globals()["%s_%s" % (_key, _p)]
             PARTS["%s_%s" % (_key, _p)] = (lambda fn=_fn: thin(fn())) if _p in ("blade", "half") else _fn

@@ -69,8 +69,8 @@ const PLATES := 6
 const PLATE_AT := 11.0           # damage blocked that lights one
 const PLATE_T := 2.6             # s to grow one back
 const DART := {"dmg": 34.0, "v": 430.0, "turn": 7.0, "life": 1.1, "arc": 1.0, "far": 420.0}
-const WIDE := 21.0               # half a planted shield
-const PLANT_AT := 27.0
+const WIDE := 17.0               # half a planted shield
+const PLANT_AT := 34.0
 const LEASH := 300.0             # further than this it comes back by itself
 const LONG := 1.25              # a blade, times its model
 const PX := 0.75                 # a fine voxel in world units
@@ -81,7 +81,7 @@ const SHOULDER := Vector3(0, 6.2, 23.5)
 ## Hands (forward, right, up, in fine voxels), which way the blade points and
 ## its edge faces, which way the shield faces.
 const REST := {"rh": Vector3(6, 10, 14), "bd": Vector3(0.75, 0.3, -0.35), "be": Vector3(0, 0, -1), "lh": Vector3(8, -8, 17), "sd": Vector3(1, -0.45, 0)}
-const UP := {"rh": Vector3(0, 11, 18), "bd": Vector3(0.5, 0.55, 0.75), "be": Vector3(1, 0, 0), "lh": Vector3(12, -1, 19), "sd": Vector3(1, 0, 0.06)}
+const UP := {"rh": Vector3(-1, 12, 15), "bd": Vector3(0.35, 0.95, 0.1), "be": Vector3(1, 0, 0.5), "lh": Vector3(12, -1, 19), "sd": Vector3(1, 0, 0.06)}
 const RUSH := {"rh": Vector3(-6, 10, 19), "bd": Vector3(-0.8, 0.45, 0.3), "be": Vector3(0, 0, -1), "lh": Vector3(14, 0, 19), "sd": Vector3(1, 0, 0.1)}
 const THRUST0 := {"rh": Vector3(-2, 9, 19), "bd": Vector3(1, 0, 0.05), "be": Vector3(0, 0, -1), "lh": Vector3(8, -8, 18), "sd": Vector3(0.8, -0.6, 0)}
 const THRUST1 := {"rh": Vector3(16, 2, 20), "bd": Vector3(1, 0, 0), "be": Vector3(0, 0, -1), "lh": Vector3(0, -11, 17), "sd": Vector3(0.3, -1, 0)}
@@ -637,9 +637,10 @@ func draw(v):
 	if not planted.is_empty():
 		var p: Vector2 = planted.p
 		var z: float = s.ground_lift(p)
-		_shield(v, Vector3(p.x, p.y, z + 13.5), Vector3.RIGHT.rotated(Vector3(0, 0, 1), float(planted.a)), p.y + 0.2, 1.0, maxf(0.0, 1.0 - float(planted.t) * 6.0))
-		v.put_limb("vx_ap_%s_cast" % key, Vector3(p.x, p.y, z + 1.5), Basis(Vector3(0, 0, 1), float(planted.a)), Vector3(0.75, 0, 2), 1.0, 0.0, p.y + 0.1)
-		v.add_light(p, z + 14.0, 70.0, col(), 0.7 + float(planted.hit))
+		var w := Basis(Vector3(0, 0, 1), float(planted.a))
+		v.put_limb("vx_ap_%s_foot" % key, Vector3(p.x, p.y, z), w, Vector3(1, 0, 0), 1.0, 0.0, p.y + 0.1)
+		_light(v, "wall", Vector3(p.x, p.y, z + 16.5), w, p.y + 0.2, 1.0, maxf(0.0, 1.0 - float(planted.t) * 5.0), 3.0)
+		v.add_light(p, z + 14.0, 90.0, col(), 1.0 + float(planted.hit))
 	for d in darts:
 		var p: Vector2 = d.p
 		var a := (d.v as Vector2).angle()

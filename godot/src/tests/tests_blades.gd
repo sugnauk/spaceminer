@@ -100,7 +100,7 @@ func test_sets():
 			l2[sl] = "marine"
 			ok(ArcPairs.of(l2) == "", "not with another %s" % sl)
 		ok(Suits.whole_text(k).contains("blade") and Suits.whole_text("marine") == "", "the shop says so")
-		for n in ["blade", "hilt", "shield", "cast", "arm", "fore"] + ({"plates": ["plate_0", "plate_1"], "split": ["half"]}.get(ArcPairs.PAIRS[k].special, [])):
+		for n in ["blade", "hilt", "shield", "cast", "arm", "fore"] + ({"plates": ["plate_0", "plate_1"], "split": ["half"], "plant": ["wall", "foot"]}.get(ArcPairs.PAIRS[k].special, [])):
 			ok(ResourceLoader.exists("res://assets/voxel/vx_ap_%s_%s.png" % [k, n]), "%s has its %s" % [k, n])
 
 func test_drawn():

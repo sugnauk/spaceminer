@@ -8,7 +8,7 @@ const Voxel = preload("res://src/art/voxel.gd")
 const Personal = preload("res://src/onfoot/personal.gd")
 const ArcPairs = preload("res://src/onfoot/arc_pairs.gd")
 const W := 74.0
-const H := 60.0
+const H := 66.0
 
 ## As much of a scene as the pair looks at when it is drawn.
 class Stage extends RefCounted:
@@ -45,7 +45,7 @@ func _initialize():
 		for i in range(sets.size()):
 			for k in range(moments.size()):
 				var st := Stage.new()
-				st.player.p = Vector2((k + 0.4) * W, ((i + 1) * H - 13.0) / sq)
+				st.player.p = Vector2((k + 0.36) * W, ((i + 1) * H - 19.0) / sq)
 				st.aim = Vector2.from_angle(deg_to_rad(38.0))
 				st.player.face = st.aim.angle()
 				var pr = ArcPairs.new(st)
@@ -66,7 +66,7 @@ func _initialize():
 						match special:
 							"plant":
 								pr.out = false
-								pr.planted = {"p": st.player.p + st.aim * 27.0, "a": st.aim.angle(), "t": 1.0, "hit": 0.3}
+								pr.planted = {"p": st.player.p + st.aim * ArcPairs.PLANT_AT, "a": st.aim.angle(), "t": 1.0, "hit": 0.3}
 							"throw":
 								pr.flying = [{"p": st.player.p + st.aim * 38.0, "t": 0.31, "side": 0.0}]
 							"split":
