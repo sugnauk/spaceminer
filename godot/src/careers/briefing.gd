@@ -398,7 +398,8 @@ const FOOT_POOLS := {
 const SURFACE_POOLS := {"clear": ["fast", "unhurt"], "bounty": ["unhurt", "sweep"], "rescue": ["fast", "unhurt"], "salvage": ["fast", "unhurt", "sweep"],
 	"hunt": ["fast", "unhurt"], "survey": ["fast", "unhurt"], "tail": ["fast", "unhurt"], "chase": ["fast"], "witness": ["vip", "unhurt"],
 	"rooftop": ["fast", "unhurt"], "afterhours": ["fast", "unhurt"],
-	"settle": ["all", "all", "unhurt"], "convoy": ["fast", "unhurt"], "ride": ["all", "unhurt"]}
+	"settle": ["all", "all", "unhurt"], "convoy": ["fast", "unhurt"], "ride": ["all", "unhurt"],
+	"assault": ["fast", "unhurt"], "fallen": ["unhurt"]}
 const FOOT_TEXT := {
 	"fast": "Bonus: finish inside %d min on site", "unhurt": "Bonus: keep your health above half",
 	"sweep": "Bonus: take down every hostile", "vip": "Bonus: keep the engineer above half health",

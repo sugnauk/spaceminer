@@ -137,7 +137,7 @@ func act(e: Dictionary, tg: Dictionary, sp: float, dt: float):
 		if e.get("hunt", false):
 			e.to = s.player.p          # wave attackers hunt you down the corridors
 		elif e.has("goal"):
-			e.to = e.goal if e.p.distance_to(e.goal) > 40.0 else s.player.p     # a rival crew heads for the prize
+			e.to = e.goal if e.p.distance_to(e.goal) > 40.0 or e.has("post") else s.player.p     # a rival crew heads for the prize
 		else:
 			e.to = s.player.p if e.to.distance_to(e.p) < 6.0 else e.to
 	s.chase(e, e.to, sp, dt, see)

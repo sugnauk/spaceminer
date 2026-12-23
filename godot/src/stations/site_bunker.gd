@@ -641,10 +641,11 @@ static func draw(s, v):
 ## Called from derelict.gd draw_enemy() for a live gun nest.
 static func draw_gun(s, v, e: Dictionary):
 	var tn := Color(0, 0, 0.6 * float(e.hit), 1)
-	v.put("vx_bk_nest", e.p, 0.0, 1.0, Color(0, 0, 0, 1), 0.0, e.p.y - 0.05)
-	v.put("vx_bk_gun", e.p, float(e.face), 1.0, tn, GUN_Z, e.p.y + 0.1)
+	var z: float = s.ground_lift(e.p)
+	v.put("vx_bk_nest", e.p, 0.0, 1.0, Color(0, 0, 0, 1), z, e.p.y - 0.05)
+	v.put("vx_bk_gun", e.p, float(e.face), 1.0, tn, z + GUN_Z, e.p.y + 0.1)
 	if int(e.shots) > 0 and float(e.cool) > float(GUN.gap) * 0.4:
-		v.add_light(e.p + Vector2.from_angle(float(e.face)) * 24.0, GUN_Z + 2.0, 34.0, Color(1.0, 0.7, 0.3), 0.8)
+		v.add_light(e.p + Vector2.from_angle(float(e.face)) * 24.0, z + GUN_Z + 2.0, 34.0, Color(1.0, 0.7, 0.3), 0.8)
 
 ## paint_light(): a red lamp over the relay, amber over the locker.
 static func paint(s, lm):
