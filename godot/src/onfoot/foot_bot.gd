@@ -585,7 +585,7 @@ func _think(dt: float):
 				stats.nades += 1
 		elif float(pl.cool) <= 0.0 and float(pl.reload) <= 0.0 and not _shut(e):
 			room.fire()
-		if float(pl.roll_cd) <= 0.0 and (room.enemies.any(func(o): return o.has("on")) or room.wreckers.roll_now(pl.p)):
+		if float(pl.roll_cd) <= 0.0 and (room.enemies.any(func(o): return o.has("on")) or room.wreckers.roll_now(pl.p) or not room.company.pinned_by().is_empty()):
 			room.roll()                      # a tick on its back, a line in it, a shell coming down
 			stats.rolls += 1
 		# a sniper's laser is on you: get out of the line

@@ -1351,6 +1351,7 @@ func _process(dt: float):
 	brood.step(dt)
 	robots.step(dt)
 	wreckers.step(dt)
+	company.step(dt)
 	tricks.step(dt)
 	gfx.step(dt)
 	Dropships.step(self, dt)
