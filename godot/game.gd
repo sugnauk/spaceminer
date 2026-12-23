@@ -865,7 +865,8 @@ func _ready():
 			finale.dev_start.call_deferred("archivist" if "archivist" in args else "warmaster", "aboard" if "aboard" in args else ("open" if "open" in args else ""))
 		if args[i] == "--derelict":
 			# dev: straight into an on-foot site, for renders
-			var gm: Dictionary = ground.make_offer(false)
+			var gt := args.find("--g-type")
+			var gm: Dictionary = ground.make_offer(false, args[gt + 1] if gt >= 0 and ground.TYPES.has(args[gt + 1]) and ground.TYPES[args[gt + 1]].legal else "")
 			gm.wi = int(S.current)
 			if "--g-type" in args or "--g-foe" in args or "--g-tier" in args or "--g-seed" in args:
 				gm = preload("res://src/onfoot/foot_bot.gd").dev_mission(self, gm)

@@ -17,6 +17,7 @@ extends Node
 ##   --g-type clear|rescue|bounty|core|vault|salvage  --g-foe bandit|rust|husk|guard
 ##   --g-choice <key> --g-answer keep|take  the offer partway (dilemmas.gd) and its answer
 ##   --g-wild N  --g-wild-kind <animal>  hunters on the site (site_beasts.gd, hunting.gd), -1 for none
+##   --foot-bot-den  go for the den first; the run ends ("den") once nothing hunts there
 ##   --g-tier 1-5  --g-seed N  --foot-kit starter|light|mid|late|elite  --foot-bot-limit <s>
 
 var g
@@ -34,6 +35,7 @@ var aim_dir := Vector2.ZERO
 var ads := false
 var sprint := false               # shops stage 3: sprint between fights
 var nade_to := Vector2.ZERO
+var den_first := "--foot-bot-den" in OS.get_cmdline_user_args()
 var use_kit := true               # throw grenades and strike (off: --foot-bot-guns-only)
 var dodge_t := 0.0
 var offer_side := 0               # what it answers when made an offer (site_offer.gd)
@@ -198,6 +200,9 @@ func _process(dt: float):
 		return
 	if t > limit:
 		_end("timeout")
+		return
+	if den_first and room.fauna != null and _pack().is_empty():
+		_end("den")
 		return
 	_think(dt)
 	if debug and int((t - dt) / 5.0) != int(t / 5.0):
@@ -381,6 +386,9 @@ func _target() -> Dictionary:
 				best = {"p": a.p, "hp": a.hp, "state": "fight", "role": "", "moving": a.going, "dead": false, "boss": false, "beast": a}
 	return best
 
+func _pack() -> Array:
+	return room.fauna.beasts.filter(func(a): return a.get("temper", "") == "hunter")
+
 func _nearest_foe() -> Dictionary:
 	var best := {}
 	var bd := INF
@@ -399,6 +407,8 @@ func _nearest_foe() -> Dictionary:
 func _goal() -> Vector2:
 	var ob: Dictionary = room.objective
 	var p: Vector2 = room.player.p
+	if den_first and room.fauna != null and not _pack().is_empty():
+		return _pack()[0].p
 	if room.get("offer") is Dictionary:
 		var og: Vector2 = room.SiteOffer.bot_goal(room)
 		if og != Vector2.INF:
