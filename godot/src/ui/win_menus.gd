@@ -144,7 +144,7 @@ func build_settings():
 			g.devmode.build(ui)
 		"game":
 			var gs = g.guided
-			ui.body.add_child(ui.setting_row("Guided start", "Skip the rest of the opening (base, flying, a space fight, a landing and a fight on foot)." if gs.active() else "The guided start is finished. Start fresh runs it again in a new game.",
+			ui.body.add_child(ui.setting_row("Guided start", "Skip the rest of the opening (a tour of your base, an easy first job and a trip to the shops)." if gs.active() else "The guided start is finished. Start fresh runs it again in a new game.",
 				ui.btn("Skip tutorial", func(): gs.skip(), not gs.active(), "End the guided start now; your base and contracts stay", 8)))
 			ui.body.add_child(ui.setting_row("Start fresh", "Begin a brand new game. Your current save is backed up first, never erased. Settings are kept.", ui.btn("Start fresh…", func(): confirm_fresh(), false, "Back up this save and start a new game", 8)))
 			ui.body.add_child(ui.spacer(8))
@@ -198,7 +198,7 @@ func choose_base():
 			g.guided.pick(idx, guided_pick), false, "", 8))
 		grid.add_child(card)
 	v.add_child(ui.spacer(4))
-	v.add_child(ui.setting_row("Guided start", "Launch, win a space fight, land and clear a camp on foot, then pick your next career. Recommended for new pilots.", ui.switch(guided_pick, func():
+	v.add_child(ui.setting_row("Guided start", "See round your base, fly an easy first job, then spend your pay at the nearest station. Recommended for new pilots.", ui.switch(guided_pick, func():
 		guided_pick = not guided_pick
 		choose_base())))
 	var sk := ui.btn("Skip tutorial (base at %s)" % str(g.base.OPTIONS[g.guided.DEFAULT_BASE].name), func():

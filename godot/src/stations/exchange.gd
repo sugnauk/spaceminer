@@ -1755,6 +1755,8 @@ func draw_room(v):
 	depth.draw_drones(v)
 	if buddy != null:
 		buddy.draw(v)
+	if g.get("guided") != null:
+		g.guided.draw_bot(v, self)
 	var pose := "idle" if not player.moving else Gait.pose(float(player.walk), true)
 	if seated:
 		pose = "sit"

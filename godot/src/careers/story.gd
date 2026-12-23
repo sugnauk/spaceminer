@@ -152,7 +152,7 @@ func lock_text(k: String) -> String:
 		if not bool(rec(str(a)).closed):
 			return "After %s" % str(def(str(a)).get("name", a))
 	var side := str(d.side)
-	if str(d.get("gate", "")) == "guided" and g.get("guided") != null and g.guided.active():
+	if g.get("guided") != null and g.guided.active():      # no contact rings during the tutorial
 		return "After the guided start"
 	if str(d.get("charted", "")) != "" and not g.progress.system_open(_si(str(d.charted))):
 		return "After you chart %s" % str(g.db.systems[_si(str(d.charted))].name)

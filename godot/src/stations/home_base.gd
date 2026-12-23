@@ -1870,7 +1870,8 @@ func interact():
 		"map":
 			g.ui.open("win_map")
 		"ops":
-			g.ui.open("c_all")      # the mission terminal is the Contracts app (v0.28)
+			if not g.guided.open_picker():      # the tutorial's three first jobs
+				g.ui.open("c_all")      # the mission terminal is the Contracts app (v0.28)
 		"hire":
 			open_modal(Panels.Hire.new(g, self))
 		"hydro":
@@ -2195,6 +2196,8 @@ func draw_room(v):
 		v.put(m2, n.p, face, 1.0, tint(int(n.slot)), bob + floor_z(n.p), n.p.y + 0.1)
 	if buddy != null:
 		buddy.draw(v)
+	if g.get("guided") != null:
+		g.guided.draw_bot(v, self)
 	var pose := "idle" if not player.moving else Gait.pose(float(player.walk), true)
 	if in_range():
 		pose = "aim" if pose == "idle" else "aim_" + pose
