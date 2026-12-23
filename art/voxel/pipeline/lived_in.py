@@ -42,6 +42,7 @@ BRAND = {
     "eclipse": "helix", "swift": "helix",
     "mule": "atlas", "packhorse": "atlas", "lodestar": "atlas", "leviathan": "atlas",
     "pilgrim": "corvane", "tender": "corvane", "monarch": "corvane",
+    "badger": "optimus", "quarryman": "optimus", "mattock": "optimus", "dragline": "optimus", "cauldron": "optimus", "derrick": "optimus",
     "halyard": "corvane", "castellan": "corvane", "consul": "corvane", "chamberlain": "corvane", "seneschal": "corvane", "palatine": "corvane",
     "wraith": "umbra", "ghostrunner": "umbra", "nightjar": "umbra", "vesper": "umbra",
 }

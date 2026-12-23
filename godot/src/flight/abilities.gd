@@ -169,6 +169,12 @@ const HULL := {
 	"chamberlain": ["repair_drones", "grav_hook"],
 	"seneschal": ["drone_wing", "hunter_drones", "shield_overcharge"],
 	"palatine": ["broadside", "shield_overcharge", "emp_burst"],
+	"badger": ["seismic_pulse", "shield_ram"],
+	"quarryman": ["seismic_pulse", "overdrive"],
+	"mattock": ["shield_ram", "seismic_pulse"],
+	"dragline": ["seismic_pulse", "gravity_well", "flak_screen"],
+	"cauldron": ["thermal_lance", "nova_burst", "overdrive"],
+	"derrick": ["gravity_well", "seismic_pulse", "shield_overcharge"],
 }
 
 const SLOTS := 3
