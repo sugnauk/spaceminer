@@ -5,3 +5,4 @@ bump: minor
 - Halcyon sells the Riviera, a small tourer whose rim turns round its glass cabin.
 - Helix sells the Kingfisher, a medium rescue ship. A stretcher pod slides out of the bay in its side when it pulls something in.
 - Atlas and Tidewright ships now fly for the Rustbanner Clans in the wars, and the Riviera for the Concord.
+- The big ship halls open about twice as fast, even with all the new ships in them.
