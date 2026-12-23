@@ -163,6 +163,8 @@ func test_gear():
 ## thing you can take, boss gear is in none, and harder jobs pay better.
 func test_crates():
 	t.fresh()
+	if g.scenes.in_mode():
+		g.scenes.exit({})        # whatever the suite before left open
 	g.S.current = 0
 	g.S.worlds[0].warships = []
 	var room = h._board("clear", 4243, {"foe": "guard", "mtwist": null, "dil": null})
@@ -216,6 +218,8 @@ func test_crates():
 ## Landing again doesn't fill the crates you emptied.
 func test_landing_again():
 	t.fresh()
+	if g.scenes.in_mode():
+		g.scenes.exit({})        # whatever the suite before left open
 	var s: Dictionary = g.sites.opened("somewhere")
 	s["1"] = []
 	ok(g.sites.opened("somewhere").has("1"), "an opened crate is remembered")
