@@ -53,7 +53,7 @@ const BODY_R := 240.0               # a patrolling guard sees a body this far of
 const DOOR_R := 1.4 * T             # walking this close to a door with a card swipes it
 
 static func applies(s) -> bool:
-	return not s.ship_mode and not s.plan.is_empty() and str(s.plan.get("theme", "")) == "facility"
+	return not s.ship_mode and not s.plan.is_empty() and str(s.plan.get("theme", "")) in ["facility", "topfloor"]
 
 static func alarmed(s) -> bool:
 	return not s.sec.is_empty() and bool(s.sec.alarm)
@@ -256,7 +256,7 @@ static func _cams(s, dt: float):
 			continue
 		var d: Vector2 = p - c.p
 		var want: float = float(c.base) + sin(s.t * CAM_RATE + float(c.ph)) * CAM_SWEEP
-		var see: bool = s.t > GRACE and d.length() < reach and absf(angle_difference(float(c.a), d.angle())) < CAM_HALF and s.los(c.p, p) and not s.smoked(c.p, p)
+		var see: bool = s.t > GRACE and not s.passes() and d.length() < reach and absf(angle_difference(float(c.a), d.angle())) < CAM_HALF and s.los(c.p, p) and not s.smoked(c.p, p)
 		if see:
 			want = d.angle()
 			if not bool(c.see):

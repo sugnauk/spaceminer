@@ -355,7 +355,7 @@ func setup(game, o := {}):
 	acts.preload_models()
 	sdepth = SiteDepth.new(self)
 	relight()
-	floor_layer = Voxel.Baked.new(vox, Rect2(-40, -60, mw * T + 80, mh * T + 100), draw_statics)
+	floor_layer = make_floor()
 	floor_layer.calm = true
 	world.add_child(floor_layer)
 	world.add_child(vox)
@@ -399,6 +399,10 @@ func setup(game, o := {}):
 		player.p = clear_spot(room_centre(ri) + Vector2(0, T * 2.0))
 		cam = player.p
 	_process(0.0)
+
+## The baked picture everything stands on (planets/high_place.gd has its own).
+func make_floor() -> Node2D:
+	return Voxel.Baked.new(vox, Rect2(-40, -60, mw * T + 80, mh * T + 100), draw_statics)
 
 func stats() -> Dictionary:
 	return g.personal.gun_stats(g.personal.gun())
@@ -1729,6 +1733,10 @@ func hear_r() -> float:
 
 func see_r() -> float:
 	return SEE_R * float(dark.get("sight", 1.0))     # your suit light off in the dark (site_dark.gd)
+
+## Does everyone here take you for somebody who may be here? (after_hours.gd)
+func passes() -> bool:
+	return false
 
 func sees(e: Dictionary) -> bool:
 	return not tricks.hidden() and e.p.distance_to(player.p) < see_r() and los(e.p, player.p) and not smoked(e.p, player.p)
@@ -3830,7 +3838,7 @@ func draw_room(v):
 		if visible_at(c.p, 40.0):
 			v.put(acts.crate_model(c), c.p, 0.0, 1.0 if not c.rare else 1.4, Color(0, 0, 0.3 if near is Dictionary and near.get("c") == c else 0.0, 1), deck_z, c.p.y)
 			if not c.open:
-				v.add_light(c.p, 20.0, 50.0, Color(1.0, 0.8, 0.3) if not c.rare else Color(0.8, 0.4, 1.0), 0.6)
+				v.add_light(c.p, 20.0 + floor_rise(c.p), 50.0, Color(1.0, 0.8, 0.3) if not c.rare else Color(0.8, 0.4, 1.0), 0.6)
 	if str(objective.kind) == "core" and not objective.taken:
 		v.put("vx_int_pedestal", objective.p, 0.0, 1.0, tint(SITE_SLOT), 0.0, objective.p.y)
 		if v.has_sprite("vx_holo_range"):
@@ -3906,17 +3914,17 @@ func draw_room(v):
 		if lmap == null or live_lamp(ls[i]):
 			var lc := lamp_col(ls[i])
 			v.add_light(ls[i], 50.0, 200.0, Color(lc.r, lc.g, lc.b), lc.a)
-	v.add_light(player.p, 30.0, 120.0, Color(0.7, 0.85, 1.0), (0.5 if lmap == null else 0.3) * SiteDark.glow(self))
-	v.add_light(exit_p, 30.0, 90.0, Color(0.4, 1.0, 0.6) if objective.done else Color(0.4, 0.8, 1.0), 0.9)
+	v.add_light(player.p, 30.0 + floor_rise(player.p), 120.0, Color(0.7, 0.85, 1.0), (0.5 if lmap == null else 0.3) * SiteDark.glow(self))
+	v.add_light(exit_p, 30.0 + floor_rise(exit_p), 90.0, Color(0.4, 1.0, 0.6) if objective.done else Color(0.4, 0.8, 1.0), 0.9)
 	var nb := 0
 	for b in bullets:
 		if b.get("nade", false):
 			continue                           # lobbed ones light themselves (gun_tricks.gd)
 		if nb < 10 and visible_at(b.p, 20.0):
-			v.add_light(b.p, GUN_H, 40.0, b.col, 0.8)
+			v.add_light(b.p, GUN_H + floor_rise(b.p), 40.0, b.col, 0.8)
 			nb += 1
 	for f in flashes:
-		v.add_light(f.p, GUN_H + deck_z, float(f.size) * 9.0, f.col, 1.4 * float(f.t) / float(f.t0))
+		v.add_light(f.p, GUN_H + deck_z + floor_rise(f.p), float(f.size) * 9.0, f.col, 1.4 * float(f.t) / float(f.t0))
 
 ## How high the floor itself is at p, where floors differ: everything the
 ## voxel layer draws there is lifted by it (site_depth.gd rise()).

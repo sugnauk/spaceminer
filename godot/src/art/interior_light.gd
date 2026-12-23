@@ -79,6 +79,12 @@ const MOODS := {
 	# outlaw cave hideout in an asteroid: black rock, lantern pools, glow
 	"cave": {"sun_col": Color(0.7, 0.66, 0.6), "sun_power": 0.12, "amb": Color(0.032, 0.029, 0.03),
 		"fill": Color(0.14, 0.12, 0.11), "rim": Color(1.0, 0.6, 0.3), "k": 1.5},
+	# roofs over a capital at night: city glow from below, neon edges (planets/high_place.gd)
+	"rooftop": {"sun_col": Color(0.86, 0.76, 1.0), "sun_power": 0.46, "amb": Color(0.12, 0.105, 0.19),
+		"fill": Color(0.28, 0.24, 0.4), "rim": Color(0.95, 0.45, 0.9), "k": 1.35},
+	# the top floor of a tower after hours: lamps left on low, city light through the glass
+	"penthouse": {"sun_col": Color(0.8, 0.82, 1.0), "sun_power": 0.36, "amb": Color(0.085, 0.085, 0.14),
+		"fill": Color(0.24, 0.23, 0.33), "rim": Color(1.0, 0.74, 0.46), "k": 1.4},
 	# Gravelock: sodium-lit rock and cold cell blocks
 	"prison": {"sun_col": Color(0.88, 0.9, 0.95), "sun_power": 0.36, "amb": Color(0.08, 0.09, 0.12),
 		"fill": Color(0.2, 0.23, 0.3), "rim": Color(1.0, 0.52, 0.24), "k": 1.0},
