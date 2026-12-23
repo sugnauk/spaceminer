@@ -399,12 +399,14 @@ static func themed_palette(col: Color, k: float, lift := 0.0, walls_only := fals
 	var lum: float = maxf(0.05, col.r * 0.3 + col.g * 0.55 + col.b * 0.15)
 	var m := Color(col.r / lum, col.g / lum, col.b / lum) * 0.85
 	var full := lift
-	for x in range(img.get_width()):
+	for i in range(img.get_width() * (1 if walls_only else img.get_height() / 2)):
+		var x := i % img.get_width()
+		var y := i / img.get_width() * 2             # the shared colours, then each book's (voxlib.py BOOKS)
 		if walls_only:
 			if not WALL_PANELS.has(x) and not WALL_METAL.has(x):
 				continue
 			lift = full if WALL_PANELS.has(x) else full * 0.35
-		var c := img.get_pixel(x, 0)
+		var c := img.get_pixel(x, y)
 		var tc := Color(c.r * m.r, c.g * m.g, c.b * m.b, c.a)
 		var o := c.lerp(Color(clampf(tc.r, 0, 1), clampf(tc.g, 0, 1), clampf(tc.b, 0, 1), c.a), k)
 		if lift > 0.0:
@@ -413,7 +415,7 @@ static func themed_palette(col: Color, k: float, lift := 0.0, walls_only := fals
 			o = Color(col.r, col.g, col.b, o.a) * lerpf(1.0, 0.55 + l2 * 0.9, 1.0 - lift * 0.5)
 			o = c.lerp(o, lift)
 			o.a = c.a
-		img.set_pixel(x, 0, o)
+		img.set_pixel(x, y, o)
 	return ImageTexture.create_from_image(img)
 
 ## The palette with its timber stained: only the wood swatches change.
