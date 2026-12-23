@@ -82,12 +82,12 @@ static func size_of(tier: int, rng: RandomNumberGenerator) -> Vector2i:
 ## The plan: {w, h, theme, rooms: [{r, kind, big}], tiles: {Vector2i: 1},
 ## doors: [Vector2i], start, goal, dist: [hops from the start], links,
 ## breaches: [Vector2] (the torn ends of a derelict's blown-out ring, tile
-## units)}.
-static func plan(theme: String, tier: int, rng: RandomNumberGenerator) -> Dictionary:
+## units)}. arena: the size of the last room, for a boss who needs one.
+static func plan(theme: String, tier: int, rng: RandomNumberGenerator, arena := Vector2i.ZERO) -> Dictionary:
 	var th: Dictionary = THEMES.get(theme, THEMES.derelict)
 	var sz := size_of(tier, rng)
 	var b := {"w": sz.x, "h": sz.y, "theme": theme, "tier": tier, "rooms": [], "tiles": {}, "doors": [],
-		"links": {}, "start": 0, "breaches": [], "calm": {}, "rough": 0.0, "rough_near": [], "pockets": []}
+		"links": {}, "start": 0, "breaches": [], "calm": {}, "rough": 0.0, "rough_near": [], "pockets": [], "arena": arena}
 	match theme:
 		"cave", "prison":
 			_cave(b, rng)
@@ -501,6 +501,8 @@ static func _bunker(b: Dictionary, rng: RandomNumberGenerator):
 	var ent := Rect2i(rng.randi_range(6, w - 17), h - 9, 11, 7)
 	b.rooms.append({"r": ent, "kind": "entry", "big": false})
 	var cs := Vector2i(rng.randi_range(14, 17), 9)
+	if b.arena != Vector2i.ZERO:
+		cs = b.arena                    # a boss who needs the room (onfoot/duel.gd)
 	var cmd := Rect2i(rng.randi_range(6, w - cs.x - 6), 2, cs.x, cs.y)
 	b.rooms.append({"r": cmd, "kind": "command", "big": true})
 	b.start = 0
