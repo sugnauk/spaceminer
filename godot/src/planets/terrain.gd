@@ -295,17 +295,34 @@ func _bake(ch: Dictionary, world_scale: Vector2, vt: float):
 		ch.low.view_tan = vt
 		ch.low.queue_redraw()
 	ch.baked.bake(world_scale, vt)
-	var bm: ShaderMaterial = ch.baked.vox.material
+	_dress(ch.baked.vox.material, ch.c)
+	ch.state = 1
+	baked_n += 1
+
+## One chunk (from _make) painted for the area map (ui/map_photo.gd), apart
+## from the ones on screen: no moving water, no plants.
+func picture(ch: Dictionary, into: Node, world_scale: Vector2, vt: float):
+	var top := top_of(ch.c)
+	var reach := top * VV * vt
+	var core := core_rect(ch.c)
+	var tex: Texture2D = ch.gen.get_texture()
+	var centre: Vector2 = ch.centre
+	var b = Voxel.Baked.new(live, Rect2(core.position - Vector2(0, reach), core.size + Vector2(OVERLAP * VV, reach + OVERLAP * VV)),
+		func(v): v.put_tex(tex, centre, 0.0, 1.0 / RES, Color(0, 0, 0, 1), top))
+	into.add_child(b)
+	b.bake(world_scale, vt)
+	_dress(b.vox.material, ch.c)
+	return b
+
+func _dress(bm: ShaderMaterial, c: Vector2i):
 	bm.set_shader_parameter("clip_on", true)
-	bm.set_shader_parameter("tex_origin", ch.c * CHUNK * TX - Vector2i(APRON_NW, APRON_NW))
+	bm.set_shader_parameter("tex_origin", c * CHUNK * TX - Vector2i(APRON_NW, APRON_NW))
 	bm.set_shader_parameter("facade", 1 if str(map.get("kind", "")) == "city" else 0)
 	# v0.94 market canyon: each level's walls get their own building fronts
-	bm.set_shader_parameter("tiers", _tiers(ch.c))
+	bm.set_shader_parameter("tiers", _tiers(c))
 	bm.set_shader_parameter("tier_base", Gen.BASE_H * RES)
 	bm.set_shader_parameter("tier_h", Gen.LEVEL_H * RES)
 	bm.set_shader_parameter("hit_clip", Vector4(APRON_NW, APRON_NW, APRON_NW + CHUNK * TX + OVERLAP, APRON_NW + CHUNK * TX + OVERLAP))
-	ch.state = 1
-	baked_n += 1
 
 ## The low plants of a chunk stand in its picture, so they cost nothing after.
 func _plant(ch: Dictionary, own_lamps: Array):

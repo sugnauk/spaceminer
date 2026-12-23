@@ -87,6 +87,16 @@ Galaxy at Large (repo `spaceminer`, old name Beltbreaker): a top-down voxel spac
 | `DEVELOPMENT_ROADMAP.md` | Design history per stage; read only the section you need |
 | `docs/galaxy/` | Galaxy redesign plan (fixed 25-system atlas, living universe): start at `README.md`, tick `GALAXY_PROGRESS.md` in every galaxy PR |
 
+## Close-up maps (Map > Area, Map > Local, the minimaps)
+
+- `ui/map_board.gd` is the sheet all of them lie on: zoom, drag, pinch, pins that thin out, captions, routes. The owner draws the ground in `under` and `over`.
+- `ui/map_photo.gd` takes the picture of a walkable place from its own voxel scene, in pieces, one at a time (`draw(ci, board)`; asks for finer ones as you zoom). People and enemies are left out. A new kind of scene needs a case in `can()`, `_floor()` and `_things()`; open ground comes from `terrain.picture()`. Without a renderer (tests) and on floors you aren't on, the drawn plan of `onfoot/area_map.gd` shows.
+- `onfoot/area_path.gd` finds the walk round walls from the plan's raster; `area_map.way()` and `ride_on()` (tube) are what the map draws. Icons: `SHOP_ICON`, `POI_ICON`, `ROOM_ICON`, `KIOSK_ICON` in `area_map.gd`.
+- `ui/belt_stage.gd` draws a planet, its ring, every rock and the stations at any zoom. `ui/belt_map.gd` (Local) puts pins, fields and the ore finder over it; `ui/minimap.gd` (flight radar) its marks. Rocks are drawn bigger than life when far out (`ROCK_PX`).
+- `onfoot/foot_map.gd` is the Area map's board in small (`Mini`); it takes coarser pictures (`lv_top`) and rests between pieces (`pace`).
+- Look at them: `xvfb-run -a godot --path godot -s res://tools/level_map_shot.gd -- out_dir local:0 station:clan_hold site:city_terra base hangar ship hall wreck` (add `:hud` for the minimaps; `ORE`, `TO`, `ZOOM`, `HOLD` in the environment). Tests: `tools/test.sh area`.
+- Cost: laying out one piece takes 7 to 60 ms of script time on the software renderer machine, 40 to 60 for a crowded station; not measured on a real graphics card.
+
 ## Systems (`godot/src/`)
 
 Modules are `RefCounted` classes built with `.new(g)` and reached as `g.<name>` (e.g. `g.jobs`, `g.ui.w_industry`). They talk through the event bus (`core/bus.gd`) and keep their save data in stores (`core/stores.gd`). `game.gd` and `ui/ui.gd` keep thin forwarders for moved functions. `content.json`, `game.gd` and `ui.gd` are shared by almost everything: keep edits there small.

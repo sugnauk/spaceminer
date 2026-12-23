@@ -3,6 +3,8 @@ extends RefCounted
 ## src/onfoot/foot_map.gd): every walkable place has a floor plan, routes
 ## find their way across floors and lifts, derelicts are mapped as you go.
 
+const Path := preload("res://src/onfoot/area_path.gd")
+
 var t
 var g
 
@@ -11,7 +13,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_station_map, test_station_identity, test_other_maps, test_derelict_fog]
+	return [test_station_map, test_tube_route, test_belt_map, test_station_identity, test_other_maps, test_derelict_fog]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -67,6 +69,7 @@ func test_station_map():
 	info = am.current()
 	gd = am.guide(info)
 	ok(not gd.is_empty() and float(gd.dist) > 5.0 and (gd.p as Vector2).distance_to(ih.p) < 1.0, "up there the route points straight at the shop")
+	_walk_ok(am, info, room)
 	am.set_dest(info, am.floor_index(info, "hangar"), Vector2(100, 100), "Pilot seat")
 	gd = am.guide(info)
 	ok(str(gd.get("hop", {}).get("to", "")) == "hangar" and room.lifts.any(func(l): return int(l.to) == -1 and (gd.p as Vector2).distance_to(room.lift_front(l)) < 60.0), "and back to your ship by its dock (%s)" % str(gd.get("text", "")))
@@ -94,6 +97,84 @@ func test_station_map():
 		if ex.node != null and ex.node.has_method("start_launch"):
 			ex.node.start_launch()
 			ex.launch_done()
+
+## The walk to every shop goes round what stands in the way (its own counters
+## at the very end aside: the plan is too coarse for those), and every place
+## on the map has an icon that exists.
+func _walk_ok(am, info: Dictionary, room):
+	var fi := int(info.fl)
+	var f: Dictionary = info.floors[fi]
+	var blind: Array = []
+	var through := 0
+	var n := 0
+	for p in am.places(info, fi):
+		if not (load("res://src/ui/ui_style.gd").icon(str(p.icon), p.col, 2) is Texture2D):
+			blind.append(p.icon)
+		if p.kind != "room" or p.id == "":
+			continue
+		n += 1
+		var pts: PackedVector2Array = Path.way(f, info.player, p.p)
+		for i in range(pts.size() - 1):
+			for k in range(1, 12):
+				var q := pts[i].lerp(pts[i + 1], k / 12.0)
+				if q.distance_to(p.p) > 96.0 and q.distance_to(info.player) > 48.0 and room.solids.any(func(s): return minf(s.size.x, s.size.y) > 30.0 and (s as Rect2).grow(-14.0).has_point(q)):
+					through += 1
+	ok(blind.is_empty(), "every place has an icon %s" % [blind])
+	ok(n > 10 and through == 0, "the walk to each of %d shops goes round walls (%d points inside one)" % [n, through])
+
+## Concord Prime: a route to another area rides the tube, then walks on.
+func test_tube_route():
+	var am = g.area_map
+	var ex = g.exchange
+	var wi: int = g.db.capital_planet(g.db.system_by_key("concord_prime"))
+	g.S.current = wi
+	var o := {"wi": wi, "label": "CONCORD PRIME", "region": "concord"}
+	ex._swap(ex.hall_scene(o), o)
+	var info: Dictionary = am.current()
+	var f: Dictionary = info.floors[int(info.fl)]
+	ok((f.areas as Array).size() == 5 and (f.line as PackedVector2Array).size() > 20, "the map knows the five areas and the line between them")
+	var far := {}
+	for p in am.places(info, int(info.fl)):
+		if p.id != "" and am._area_at(f, p.p) != am._area_at(f, info.player):
+			far = p
+	am.set_dest(info, int(info.fl), far.get("p", Vector2.ZERO), str(far.get("name", "")))
+	var gd: Dictionary = am.guide(info)
+	ok(str(gd.get("text", "")).contains("Take the tube to"), "another area is reached by tube (%s)" % str(gd.get("text", "")))
+	var on: Array = am.ride_on(info)
+	ok(on.size() == 2 and on[0].size() > 2 and on[1][-1].distance_to(far.p) < 60.0, "the route shows the ride and the walk after it")
+	am.clear_dest()
+	ex._swap(ex.SCENE, o) if ex.node == null else null
+	ex.undock()
+	if ex.node != null and ex.node.has_method("start_launch"):
+		ex.node.start_launch()
+		ex.launch_done()
+
+## Map > Local: fields named by their ore, pins, and picking an ore.
+func test_belt_map():
+	g.ui.open("local")
+	ok(g.ui.tab == "local", "the Local page builds")
+	var map = null
+	for c in g.ui.body.find_children("*", "Control", true, false):
+		if c.get_script() == load("res://src/ui/belt_map.gd"):
+			map = c
+	ok(map != null, "it holds the belt map")
+	if map != null:
+		var here := int(g.S.current)
+		var rocks: Array = g.S.worlds[here].rocks
+		var total := 0
+		for e in map._ores():
+			total += int(e[1])
+		var all := 0
+		for r in rocks:
+			all += int(r.amount)
+		ok(total == all, "the ore list adds up to the belt (%d)" % total)
+		ok(map.fields.size() >= 2 or rocks.size() < 100, "the belt has named fields (%d)" % map.fields.size())
+		ok(map.pins.size() > 2, "stations, gates and sites are pinned (%d)" % map.pins.size())
+		var was = g.waypoint
+		map._pick(map.pins[0], Vector2.ZERO)
+		ok(g.waypoint != null and (g.waypoint as Vector2).distance_to(map.pins[0].p) < 1.0, "clicking a pin sets the waypoint there")
+		g.waypoint = was
+	g.ui.close()
 
 ## Task 5.7: each authority's station wears its own hall kit, light,
 ## floor names, crowd and shop mix, and its area map still builds. Clan
