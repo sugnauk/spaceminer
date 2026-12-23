@@ -7,11 +7,15 @@ extends RefCounted
 const Limbs := preload("res://src/art/limbs.gd")
 const N := "vx_gb_worm_"
 const VOX := 1.5
-const STEP := 10.4                # voxels between two lengths: only shell shows
-const AXIS := 30.0                # the body's middle line, above a part's foot
-const JAW_Z := 4.0
-const HINGE := 20.5               # a jaw's hinge out from the middle line
-const R := 25.0 * VOX
+const STEP := 15.0                # voxels between two lengths: only shell shows
+const FIRST := 13.0               # ... from its head to the first
+const AXIS := 40.0                # the body's middle line, above a part's foot
+const HEAD_Z := 47.0              # ... and the head's
+const JAW_Z := 5.0
+const HINGE := 30.0               # a jaw's hinge out from the middle line
+const R := 36.0 * VOX
+const CROWN := 9                  # blades of its crown, all round but under its chin
+const IRON := {3: 0.55, 4: -0.95, 10: 0.4, 15: -0.6}       # lengths with an old harpoon in them, and how far round
 
 ## A smooth curve through points, as evenly spaced as they are, `each` steps
 ## between two of them.
@@ -70,6 +74,7 @@ static func back(d: Vector3, head: Vector2) -> Vector3:
 ## pulled apart, or a Callable of the length's number), n (lengths), tail,
 ## broken {number: true}, jaws [false x 4], flash, ground (Callable of a
 ## Vector2: the height it is buried to), scale. Callables of a length's number
+## crown: how far its crown is spread, 0 laid back .. 1 a sun (else as open).
 ## (-1 the head) that make it alive: swell (its size, 1 as it is), shift (moved
 ## along the body, voxels), twist (turned about its middle line, radians).
 static func draw(v, line: PackedVector3Array, o: Dictionary):
@@ -88,13 +93,13 @@ static func draw(v, line: PackedVector3Array, o: Dictionary):
 	var shift: Callable = o.get("shift", Callable())
 	var swell: Callable = o.get("swell", Callable())
 	var twist: Callable = o.get("twist", Callable())
-	var first := float(o.get("first", 9.0)) * k
+	var first := float(o.get("first", FIRST)) * k
 	var spots := moved(line, first, gap, n, shift) if shift.is_valid() else places(line, first, gap, n)
 	var eye := Vector3(0, v.view_tan, 1).normalized()
 	for i in range(spots.size()):
 		var p: Vector3 = spots[i][0]
 		var last := i == spots.size() - 1 and bool(o.get("tail", false))
-		var s := k * (1.0 - 0.34 * smoothstep(0.45, 1.0, float(i) / maxf(1.0, n - 1)) if bool(o.get("tail", false)) else 1.0)
+		var s := k * girth(i) * (1.0 - 0.34 * smoothstep(0.45, 1.0, float(i) / maxf(1.0, n - 1)) if bool(o.get("tail", false)) else 1.0)
 		var w := Limbs.aim(spots[i][1], back(spots[i][1], face))
 		if twist.is_valid():
 			w = Basis(w.x, float(twist.call(i))) * w
@@ -105,14 +110,53 @@ static func draw(v, line: PackedVector3Array, o: Dictionary):
 			room = maxf(gap * 0.5, p.distance_to(spots[i - 1][0]) / VOX)
 		var low: float = ground.call(Vector2(p.x, p.y)) if ground.is_valid() else -INF
 		if last:
-			_part(v, "tail", p, w, Vector3(26, 0, AXIS), s, flash, low)
+			tail(v, p, w, s, flash, low, 0.5 + 0.5 * float(o.get("fan", 0.0)))
 		else:
 			# at a sharp bend you would see into a length: that one has domed ends
 			# (not when it is stretched: the skin between is where it can be hurt)
 			var bend: bool = float(o.get("stretch", 1.0)) < 1.25 and (i > 0 and (spots[i][1] as Vector3).angle_to(spots[i - 1][1]) > 0.3 or i < spots.size() - 1 and (spots[i][1] as Vector3).angle_to(spots[i + 1][1]) > 0.3)
+			# and where the next one is down in the sand, nothing would close it
+			if i < spots.size() - 1 and ground.is_valid():
+				var q: Vector3 = spots[i + 1][0]
+				bend = bend or q.z + R * 0.75 < float(ground.call(Vector2(q.x, q.y))) and absf((spots[i][1] as Vector3).z) < 0.8
 			_part(v, "ring_x" if broken.has(i) else "ring_k" if bend else ("ring_a" if i % 2 == 0 else "ring_b"), p, w, Vector3(0, 0, AXIS), s, flash, low,
 				# seen from behind, a length must not cover the lip that laps over its front
-				INF if i == 0 or (spots[i][1] as Vector3).dot(eye) > 0.03 else room / s - 9.5)
+				INF if i == 0 or ((spots[i - 1][0] as Vector3) - p).dot(eye) > 0.0 else room / s - 19.0)
+			if not broken.has(i):
+				dress(v, i, p, w, s, flash, low, bool(o.get("swim", false)))
+
+## Neither a pipe nor a cone: slim behind the head, thick through the middle.
+static func girth(i: int) -> float:
+	return 0.93 + 0.13 * smoothstep(0.0, 6.0, float(i)) - 0.06 * smoothstep(11.0, 24.0, float(i))
+
+## How tall the blade on its back stands at length i.
+static func crest(i: int) -> float:
+	return lerpf(0.55, 1.05, smoothstep(0.0, 5.0, float(i))) * (1.0 - 0.62 * smoothstep(8.0, 24.0, float(i)))
+
+## What stands on a length: the blades of its sail, and what hunters left.
+static func dress(v, i: int, p: Vector3, w: Basis, s: float, flash: float, low: float, swim := false):
+	if i % 2 == 0:
+		_stand(v, "blade", p + w.z * 32.0 * VOX * s, w, Vector3(0, 0, 3), s * crest(i), flash, low, 20.0)
+	if IRON.has(i) and not swim:
+		var out := (w.z * cos(float(IRON[i])) + w.y * sin(float(IRON[i]))).normalized()
+		_stand(v, "harpoon", p + out * 33.0 * VOX * s, Basis(w.x, out.cross(w.x), out), Vector3(8, 0, 0), s * 0.9, flash, low, 16.0)
+
+## The last length and the scythes at its end. fan: how wide they stand.
+static func tail(v, p: Vector3, w: Basis, s: float, flash: float, low: float, fan := 0.5):
+	_part(v, "tail", p, w, Vector3(36, 0, AXIS), s, flash, low)
+	var end := p - w.x * 62.0 * VOX * s
+	for q in [[0.0, 1.0], [0.85, 0.85], [-0.85, 0.85], [1.9, 0.62], [-1.9, 0.62]]:
+		var out := (w.z * cos(q[0]) + w.y * sin(q[0])).normalized()
+		var a := lerpf(-0.45, 0.35, fan)
+		var x := (w.x * cos(a) + out * sin(-a)).normalized()
+		var z := (out * cos(a) + w.x * sin(a)).normalized()
+		_stand(v, "scythe", end, Basis(x, z.cross(x), z), Vector3(31, 0, 7), s * float(q[1]), flash, low, 20.0, -24.0)
+
+## A part that grows out of another: sorted by a place `tall` up its own z and
+## `along` its x, not by its root.
+static func _stand(v, what: String, p: Vector3, w: Basis, pivot: Vector3, s: float, flash: float, low: float, tall := 0.0, along := 0.0):
+	var c := p + (w.z * tall + w.x * along) * VOX * s
+	v.put_limb(N + what, p, w, pivot, s, flash, c.y + (c.z - floor_z) / maxf(v.view_tan, 0.05), low)
 
 ## floor: the height all parts are sorted from, whatever sand is heaped up.
 static var floor_z := 0.0
@@ -125,13 +169,13 @@ static func head(v, at: Vector3, d: Vector3, face: Vector2, o: Dictionary, k: fl
 	if o.has("twist"):
 		w = Basis(w.x, float(o.twist.call(-1))) * w
 	var low: float = ground.call(Vector2(at.x, at.y)) if ground.is_valid() else -INF
-	_part(v, "head", at, w, Vector3(-22, 0, AXIS), k, flash, low)
+	_part(v, "head", at, w, Vector3(-32, 0, HEAD_Z), k, flash, low)
 	var open: float = clampf(float(o.get("open", 0.0)), 0.0, 1.0)
 	var bad: Array = o.get("jaws", [false, false, false, false])
 	var hot: float = o.get("glow", open)
 	if hot > 0.02:
-		var m := at + w.x * 40.0 * VOX * k
-		v.add_light(Vector2(m.x, m.y - m.z * v.view_tan), 20.0, 150.0 * k, Color(1.0, 0.55, 0.2), 0.9 * hot)
+		var m := at + w.x * 58.0 * VOX * k
+		v.add_light(Vector2(m.x, m.y - m.z * v.view_tan), 20.0, 215.0 * k, Color(1.0, 0.55, 0.2), 0.9 * hot)
 	var sway: Callable = o.get("jaw", Callable())
 	for i in range(4):
 		var a := PI * 0.25 + i * PI * 0.5 + float(o.get("roll", 0.0))
@@ -139,9 +183,24 @@ static func head(v, at: Vector3, d: Vector3, face: Vector2, o: Dictionary, k: fl
 		var swing := open * 1.12 + (float(sway.call(i)) if sway.is_valid() else 0.0)
 		var jx := (w.x * cos(swing) + out * sin(swing)).normalized()
 		var jz := (out * cos(swing) - w.x * sin(swing)).normalized()
-		var p := at + (w.x * 27.5 + out * HINGE) * VOX * k
+		var p := at + (w.x * 39.5 + out * HINGE) * VOX * k
 		var lw: float = ground.call(Vector2(p.x, p.y)) if ground.is_valid() else -INF
-		var tip := p + jx * 26.0 * VOX * k
+		var tip := p + jx * 38.0 * VOX * k
 		var b := Basis(jx, jz.cross(jx), jz)
-		v.put_limb(N + ("jaw_x" if bool(bad[i]) else "jaw"), p, b, Vector3(-32, 0, HINGE + JAW_Z), k, flash,
+		v.put_limb(N + ("jaw_x" if bool(bad[i]) else "jaw"), p, b, Vector3(-50, 0, HINGE + JAW_Z), k, flash,
 			tip.y + (tip.z - floor_z) / maxf(v.view_tan, 0.05), lw)
+	for i in range(4):                                # tusks, between the jaws
+		var a := i * PI * 0.5 + float(o.get("roll", 0.0))
+		var out := (w.z * cos(a) + w.y * sin(a)).normalized()
+		_stand(v, "tusk", at + (w.x * 27.0 + out * 33.0) * VOX * k, Basis(w.x, out.cross(w.x), out), Vector3(-28, 0, 8), k * (0.78 if i == 2 else 1.0), flash, low, 6.0, 28.0)
+	# its crown: laid back it is one more collar, spread it is a sun behind its head
+	var spread: float = clampf(float(o.get("crown", open)), 0.0, 1.15)
+	var torn: bool = (o.get("broken", {}) as Dictionary).has(1)
+	var beat: Callable = o.get("sway", Callable())
+	for i in range(CROWN):
+		var a := (i - (CROWN - 1) * 0.5) * 0.56
+		var out := (w.z * cos(a) + w.y * sin(a)).normalized()
+		var swing := lerpf(0.16, 1.42, spread) + (float(beat.call(i)) if beat.is_valid() else 0.0)
+		var jx := (out * sin(swing) - w.x * cos(swing)).normalized()
+		var jz := (out * cos(swing) + w.x * sin(swing)).normalized()
+		_stand(v, "frill_x" if torn and i % 3 != 1 else "frill", at + (w.x * 7.0 + out * 37.0) * VOX * k, Basis(jx, jz.cross(jx), jz), Vector3(-37, 0, 8), k * (1.12 - 0.05 * absf(i - (CROWN - 1) * 0.5)), flash, low, 0.0, 34.0)

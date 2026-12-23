@@ -69,7 +69,7 @@ func _you(v, p: Vector2, face: float):
 		v.put(q[0], p, face, 1.0, Color(q[1] / 255.0, 0, 0, 1), 0.0, p.y + q[1] * 0.0001)
 
 func _worm(v, o: Vector2, pose: String):
-	var at := func(x, y, z): return Vector3(o.x + x, o.y + y, z)
+	var at := func(x, y, z): return Vector3(o.x + x * 1.45, o.y + y * 1.45, z * 1.45)
 	var flat := func(_p): return 0.0
 	var opt := {"ground": flat, "head": Vector2(0.45, 0.9).normalized(), "n": 40, "open": 0.0}
 	var pts: Array = []
@@ -164,8 +164,8 @@ func _hill(v, o: Vector2, pose: String, yaw: float):
 
 func _parts(v, o: Vector2):
 	var i := 0
-	for n in ["ring_a", "ring_b", "ring_x", "head", "jaw", "jaw_x", "tail", "shard_0"]:
-		var p := o + Vector2(-150 + (i % 4) * 100, -90 + (i / 4) * 170)
+	for n in ["ring_a", "ring_b", "ring_x", "ring_k", "head", "jaw", "jaw_x", "tail", "frill", "frill_x", "blade", "tusk", "scythe", "harpoon"]:
+		var p := o + Vector2(-240 + (i % 4) * 165, -230 + (i / 4) * 185)
 		v.put_limb("vx_gb_worm_" + n, Vector3(p.x, p.y, 60), Basis(Vector3(0, 0, 1), 0.7), Vector3(0, 0, 25))
 		i += 1
 
@@ -233,7 +233,7 @@ func _sheet(v):
 			_parts(v, o)
 		else:
 			_worm(v, o, poses[i])
-		_you(v, o + (Vector2(190, 210) if kind != "worm" else Vector2(120, 150)), -2.0)
+		_you(v, o + (Vector2(190, 210) if kind != "worm" else Vector2(190, 215)), -2.0)
 
 func _run():
 	layer.queue_redraw()

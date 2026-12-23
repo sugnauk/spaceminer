@@ -571,7 +571,7 @@ func focus(home: Vector2) -> Vector2:
 		return home
 	var b: Vector2 = beast.look_at()
 	var fall: bool = phase == "dead" or beast.frac() <= 0.0          # its end is worth looking away for
-	var d: Vector2 = (b - home).limit_length(420.0 if fall else 330.0 if plain else 260.0)
+	var d: Vector2 = (b - home).limit_length(420.0 if fall else float(info.get("pan", 330.0 if plain else 260.0)))
 	return home + d * (0.85 if fall else 0.55) * smoothstep(0.0, 1.0, cam_k)
 
 # ----------------------------------------------------------------- drawing

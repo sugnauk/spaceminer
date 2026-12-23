@@ -26,7 +26,7 @@ const V := 1.5
 const R := Body.R                                   # half its thickness, world units
 const N := 26                                       # lengths of shell behind the head
 const LONG := N * Body.STEP * V
-const DEEP := 150.0                                 # under the sand
+const DEEP := 210.0                                 # under the sand
 const HP := [4900.0, 7600.0, 10800.0]
 const WARN := [1.2, 1.0, 0.8]
 const OPEN := [1.0, 0.9, 0.75]                      # how long openings last
@@ -38,6 +38,10 @@ const SHELL := 0.08                                 # what gets through whole sh
 const RAW := 0.6                                    # ... and where the shell is off
 const PARTS := [["collar", "Collar", 1, 4], ["belly", "Belly shell", 5, 9], ["back", "Tail shell", 10, 16], ["jaws", "Jaws", -1, -1]]
 const SW_T := 5.0                                   # s inside it before it gives you up
+const BITES := 72.0                                 # how far round it takes, coming up
+const SLAMS := 80.0                                 # ... landing on rock
+const STRIKES := 74.0                               # ... striking from its pit
+const LUNGE := 300.0                                # how far out of the pit it reaches
 const FLY := 0.95                                   # s a stone is in the air
 
 var h                                               # giant_hunt.gd
@@ -79,6 +83,8 @@ var v_look := Vector3.ZERO
 var v_gape := 0.0
 var trail := Vector2.ZERO                           # where the middle leans, a moment late
 var jaws_at := [0.0, 0.0, 0.0, 0.0]                 # each jaw keeps its own time
+var crown := 0.0                                    # how far its crown is spread, 0..1
+var v_crown := 0.0
 var flow := 0.0                                     # how fast its body runs through the sand, towards its head
 var was_up := 0.0
 var bulges: Array = []                              # what goes up or down its throat: {t, dur, from, to, k}
@@ -171,11 +177,11 @@ func look_at() -> Vector2:
 	if h.phase == "wake" and not bitten:
 		return h.bait_at
 	if st in ["stand", "last"]:
-		return base - Vector2(0, up * 0.5)
+		return base - Vector2(0, up * 0.85)
 	if st in ["coil", "pit"]:
 		return ring.p
 	if st in ["dying", "dead"]:
-		return base + aimp * (190.0 * smoothstep(1.9, 3.0, t) if st == "dying" else 190.0) - Vector2(0, 90.0 * (1.0 - smoothstep(2.2, 3.1, t)) if st == "dying" else 0.0)
+		return base + aimp * (265.0 * smoothstep(1.9, 3.0, t) if st == "dying" else 265.0) - Vector2(0, 126.0 * (1.0 - smoothstep(2.2, 3.1, t)) if st == "dying" else 0.0)
 	if st == "path" and not line.is_empty():
 		return Vector2(line[0].x, line[0].y - maxf(0.0, line[0].z - h.ground(p)) * 0.45)
 	return p
@@ -268,6 +274,31 @@ func _jaws(dt: float):
 	for i in range(4):
 		jaws_at[i] = lerpf(jaws_at[i], gape, minf(1.0, dt * [22.0, 12.0, 16.0, 9.5][i]))
 
+## Its crown: up when it threatens, breathes in or bellows; it trembles while
+## it is up, and hangs when it is winded.
+func _flare(dt: float):
+	var x := 0.06
+	match st:
+		"crouch":
+			x = 0.85
+		"stand", "last":
+			x = clampf(0.3 + gape * 0.85, 0.0, 1.05) if reel <= 0.0 else 0.4
+		"path":
+			x = 0.75 * smoothstep(0.15, 0.6, gape)
+		"coil":
+			x = 0.45
+		"stun":
+			x = 0.32 + 0.3 * writhe
+		"dying":
+			x = 1.0 if t < 2.0 else 0.45
+		"dead":
+			x = 0.42
+	v_crown += ((x - crown) * 70.0 - v_crown * 9.0) * dt
+	crown += v_crown * dt
+
+func _blade(i: int) -> float:
+	return 0.05 * sin(sc.t * 2.1 + i * 0.7) + (0.035 * sin(sc.t * 31.0 + i * 2.3) * smoothstep(0.5, 1.0, crown) if st != "dead" else 0.0)
+
 ## A lump that runs along inside it, from one length to another.
 func _bulge(from: float, to_i: float, dur: float, k: float):
 	bulges.append({"t": 0.0, "dur": dur, "from": from, "to": to_i, "k": k})
@@ -291,7 +322,7 @@ func _shift_at(i: int) -> float:
 func _twist_at(i: int) -> float:
 	match st:
 		"path", "stun":
-			return cork * (s - cork_at - (i + 1) * Body.STEP * V) / 300.0 + 0.25 * writhe * sin(i * 0.3 - sc.t * 6.0)
+			return cork * (s - cork_at - (i + 1) * Body.STEP * V) / 420.0 + 0.25 * writhe * sin(i * 0.3 - sc.t * 6.0)
 		"stand", "last", "crouch":
 			return 0.16 * sin(sc.t * 0.9 - i * 0.12) + clampf(v_lean.length() * 0.0009, 0.0, 0.3) * sin(sc.t * 5.0 - i * 0.2)
 		"dying":
@@ -304,6 +335,7 @@ func step(dt: float, off: bool):
 	t += dt
 	flash = maxf(0.0, flash - dt * 6.0)
 	_jaws(dt)
+	_flare(dt)
 	for x in stones:
 		x.t = float(x.t) + dt
 		if x.t >= FLY and not x.done:
@@ -454,17 +486,17 @@ func _rise_at(at: Vector2, k := 1.0, a := INF):
 	if a == INF:
 		a = rng.randf_range(0.2, 1.0) if rng.randf() < 0.5 else rng.randf_range(2.2, 2.9)
 	var d := Vector2.from_angle(a)
-	var end: Vector2 = h.inside(at + d * 235.0, 10.0)
+	var end: Vector2 = h.inside(at + d * 320.0, 10.0)
 	end = h.sand_near(end, 40.0)
 	d = (end - at).normalized()
 	var l := at.distance_to(end)
 	var z: float = h.ground(at)
-	var hi := 205.0 * sqrt(k)
-	_go([_v(at, z - 480.0), _v(at, z - 260.0), _v(at, z - DEEP), _v(at, z - 40.0), _v(at + d * l * 0.05, z + hi * 0.55), _v(at + d * l * 0.27, z + hi * 0.98), _v(at + d * l * 0.62, z + hi * 0.86),
-		_v(at + d * l * 0.93, z + hi * 0.3), _v(end, z - 60.0), _v(end + d * 24.0, z - 220.0), _v(end + d * 30.0, z - 420.0), _v(end + d * 30.0, z - 760.0)], 330.0)
-	speed = 520.0 * k
+	var hi := 278.0 * sqrt(k)
+	_go([_v(at, z - 672.0), _v(at, z - 364.0), _v(at, z - DEEP), _v(at, z - 56.0), _v(at + d * l * 0.05, z + hi * 0.55), _v(at + d * l * 0.27, z + hi * 0.98), _v(at + d * l * 0.62, z + hi * 0.86),
+		_v(at + d * l * 0.93, z + hi * 0.3), _v(end, z - 84.0), _v(end + d * 34.0, z - 308.0), _v(end + d * 42.0, z - 588.0), _v(end + d * 42.0, z - 1064.0)], 462.0)
+	speed = 690.0 * k
 	cork = (1.25 if rng.randf() < 0.5 else -1.25)
-	cork_at = 560.0
+	cork_at = 784.0
 	want_gape = 1.0
 	gape = 0.75
 	v_gape = 4.0
@@ -505,8 +537,8 @@ func _st_path(dt: float):
 	var gz: float = h.ground(Vector2(hd.x, hd.y))
 	var was := hd.z
 	# it hangs a moment at the top of its arc, then comes down hard
-	var ahead := _on_path(s + 24.0).z - hd.z
-	var ease_k := 1.0 - 0.5 * smoothstep(70.0, 210.0, hd.z - gz) + 0.45 * smoothstep(4.0, 20.0, -ahead) * smoothstep(0.0, 40.0, hd.z - gz)
+	var ahead := _on_path(s + 32.0).z - hd.z
+	var ease_k := 1.0 - 0.5 * smoothstep(96.0, 285.0, hd.z - gz) + 0.45 * smoothstep(4.0, 20.0, -ahead) * smoothstep(0.0, 40.0, hd.z - gz)
 	flow = speed * ease_k
 	s += speed * ease_k * dt
 	hd = _on_path(s)
@@ -520,15 +552,15 @@ func _st_path(dt: float):
 			bitten = true
 			h.burst(aimp, 20, 1.2, 2.0)
 		h.sound("giant_bite", 0.0)
-		_bite_at(base, 66.0)
+		_bite_at(base, BITES)
 		want_gape = 0.0
 		worry = 0.6
-	if hits.has("out") == false and was > gz and hd.z <= gz and s > 500.0:
+	if hits.has("out") == false and was > gz and hd.z <= gz and s > 700.0:
 		hits["out"] = true
 		_erupt(p, 0.7)
-		h.blow(p, 58.0, bite() * 0.5)
+		h.blow(p, 72.0, bite() * 0.5)
 		want_gape = 0.35                                 # it swallows sand as it goes
-	if s - LONG * 1.05 > plen[-1] - 330.0:
+	if s - LONG * 1.05 > plen[-1] - 462.0:
 		_under()
 
 func _under():
@@ -545,7 +577,7 @@ func _bite_at(at: Vector2, r: float):
 		return
 	var d: float = sc.player.p.distance_to(at)
 	if d < r and float(sc.player.roll) <= 0.0 and h.phase != "wake":
-		if d < 26.0 and not broken("jaws"):
+		if d < 30.0 and not broken("jaws"):
 			_swallow()
 		else:
 			h.blow(at, r, bite())
@@ -557,12 +589,12 @@ func _bite_at(at: Vector2, r: float):
 func _leap():
 	last = "leap"
 	var x: Vector2 = heard
-	var from: Vector2 = h.sand_near(p if p.distance_to(x) > 130.0 else p + (p - x).normalized() * 140.0, 34.0)
-	from = h.sand_near(h.inside(from), 34.0)
+	var from: Vector2 = h.sand_near(p if p.distance_to(x) > 180.0 else p + (p - x).normalized() * 195.0, 44.0)
+	from = h.sand_near(h.inside(from), 44.0)
 	base = from
 	aimp = x
 	up = -DEEP
-	top_h = 118.0
+	top_h = 205.0
 	_to("crouch")
 	_erupt(from, 0.6)
 	h.sound("giant_growl", 0.0)
@@ -571,11 +603,11 @@ func _leap():
 func _st_crouch(dt: float):
 	var w := warn() + 0.35
 	show_wake = 0.0
-	_rise_to(top_h - 34.0 * smoothstep(w * 0.55, w, t), 7.0, dt)
+	_rise_to(top_h - 46.0 * smoothstep(w * 0.55, w, t), 7.0, dt)
 	if t < w * 0.72:
 		aimp = aimp.move_toward(sc.player.p, 190.0 * dt)
 	var d := (aimp - base).normalized()
-	lean = d * lerpf(20.0, -34.0, smoothstep(w * 0.4, w, t))
+	lean = d * lerpf(28.0, -48.0, smoothstep(w * 0.4, w, t))
 	_look_to(Vector3(d.x, d.y, -0.15).normalized(), 6.0, dt)
 	want_gape = 0.25 + 0.5 * smoothstep(w * 0.5, w, t)
 	p = base
@@ -584,18 +616,18 @@ func _st_crouch(dt: float):
 		var l := base.distance_to(aimp)
 		var hit: Dictionary = h.rock(aimp)
 		var zz: float = h.ground(aimp)
-		var pts: Array = [_v(base, z - 480.0), _v(base, z - 260.0), _v(base, z - 90.0), _v(base - d * 14.0, z + 50.0), _v(base + d * l * 0.12, z + 128.0), _v(base + d * l * 0.45, z + 158.0),
-			_v(base + d * l * 0.8, zz + 104.0), _v(aimp, zz + R * 0.86)]
+		var pts: Array = [_v(base, z - 672.0), _v(base, z - 364.0), _v(base, z - 126.0), _v(base - d * 20.0, z + 70.0), _v(base + d * l * 0.12, z + 176.0), _v(base + d * l * 0.45, z + 216.0),
+			_v(base + d * l * 0.8, zz + 144.0), _v(aimp, zz + R * 0.86)]
 		if hit.is_empty():
 			var o: Vector2 = h.sand_near(aimp, 6.0)
-			pts[-1] = _v(o, zz - 40.0)
-			pts.append_array([_v(o + d * 20.0, zz - 220.0), _v(o + d * 26.0, zz - 420.0), _v(o + d * 26.0, zz - 800.0)])
+			pts[-1] = _v(o, zz - 56.0)
+			pts.append_array([_v(o + d * 28.0, zz - 308.0), _v(o + d * 36.0, zz - 588.0), _v(o + d * 36.0, zz - 1120.0)])
 		else:
-			pts.append(_v(aimp + d * 34.0, zz + R * 0.8))
-			pts.append(_v(aimp + d * 60.0, zz + R * 0.8))
+			pts.append(_v(aimp + d * 48.0, zz + R * 0.8))
+			pts.append(_v(aimp + d * 84.0, zz + R * 0.8))
 		_go(pts, 0.0)
-		s = 480.0 + up * 0.9
-		speed = 560.0
+		s = 672.0 + up * 0.9
+		speed = 740.0
 		cork = 0.9 if d.x > 0.0 else -0.9
 		cork_at = plen[-1]
 		_to("path")
@@ -610,19 +642,19 @@ func _st_crouch(dt: float):
 func _landed():
 	s = lie_at
 	var at := aimp
-	h.blow(at, 74.0, bite())
+	h.blow(at, SLAMS, bite())
 	var r: Dictionary = h.rock(at)
 	wary = true
 	if not r.is_empty():
 		r.state = int(r.state) + 1
 		r.shake = 1.0
-	for i in range(18):
-		var v := Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(40.0, 170.0)
+	for i in range(26):
+		var v := Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(50.0, 230.0)
 		sc.acts.bit("", at + v * 0.2, h.ground(at) + 6.0, v, rng.randf_range(80.0, 210.0), 1.2, rng.randf_range(0.6, 1.5), "vx_gb_worm_shard_%d" % (rng.randi() % 4) if i % 3 == 0 else "vx_act_chip")
 	h.burst(at, 12, 1.3, 1.6)
 	if h.bed != null and base.distance_to(at) > 60.0:
 		h.bed.splash(base.lerp(at, 0.25), at, R, 1.1)
-		h.bed.leave(h.bed.WAVE, at, Vector2(70, 60), 9.0, 4.0, 0.8, 0.0, 3.2)
+		h.bed.leave(h.bed.WAVE, at, Vector2(98, 84), 12.0, 5.0, 0.8, 0.0, 3.2)
 	h.quake(1.3, at)
 	h.sound("giant_slam", 2.0)
 	sc.feel.hold = maxf(float(sc.feel.hold), 0.10)
@@ -655,11 +687,11 @@ func _st_stun(dt: float):
 		var hd := line[0]
 		var q := Vector2(hd.x, hd.y)
 		var away := (q - base).normalized()
-		var out: Vector2 = h.sand_near(h.inside(q + away * 190.0), 40.0)
-		if out.distance_to(q) < 60.0:
-			out = h.sand_near(h.inside(q - away * 260.0), 40.0)
-		_carry_on([_v(q + (out - q) * 0.25, hd.z + 60.0), _v(q + (out - q) * 0.7, hd.z + 66.0), _v(out, hd.z - 60.0), _v(out, hd.z - 260.0), _v(out, hd.z - 480.0), _v(out, hd.z - 900.0)])
-		speed = 380.0
+		var out: Vector2 = h.sand_near(h.inside(q + away * 265.0), 40.0)
+		if out.distance_to(q) < 84.0:
+			out = h.sand_near(h.inside(q - away * 345.0), 40.0)
+		_carry_on([_v(q + (out - q) * 0.25, hd.z + 84.0), _v(q + (out - q) * 0.7, hd.z + 92.0), _v(out, hd.z - 84.0), _v(out, hd.z - 364.0), _v(out, hd.z - 672.0), _v(out, hd.z - 1260.0)])
+		speed = 510.0
 		h.sound("giant_growl", -1.0)
 
 ## From however it lies now, on through these points.
@@ -684,11 +716,11 @@ func _spit():
 	last = "spit"
 	var a: float = (p - sc.player.p).angle()
 	for k in range(14):
-		base = h.sand_near(h.inside(sc.player.p + Vector2.from_angle(a + k * 0.5) * rng.randf_range(190.0, 250.0), 50.0), 44.0)
-		if base.distance_to(sc.player.p) > 150.0 and base.y < sc.player.p.y + 130.0:
+		base = h.sand_near(h.inside(sc.player.p + Vector2.from_angle(a + k * 0.5) * rng.randf_range(220.0, 285.0), 60.0), 56.0)
+		if base.distance_to(sc.player.p) > 180.0 and base.y < sc.player.p.y + 130.0:
 			break
 	up = -DEEP
-	top_h = 168.0
+	top_h = 212.0
 	volley = 3 + (1 if h.tier() >= 5 else 0)
 	_to("stand")
 	hits["rise"] = true
@@ -707,8 +739,8 @@ func _st_stand(dt: float):
 	var each := 0.95
 	if reel > 0.0:                                    # something went off in its throat
 		reel -= dt
-		_rise_to(74.0, 4.0, dt)
-		_lean_to(d * 88.0 + d.orthogonal() * 26.0 * sin(sc.t * 4.0), 4.0, dt)
+		_rise_to(104.0, 4.0, dt)
+		_lean_to(d * 122.0 + d.orthogonal() * 36.0 * sin(sc.t * 4.0), 4.0, dt)
 		_look_to(Vector3(d.x, d.y, -0.75).normalized(), 5.0, dt)
 		stretch = lerpf(stretch, 1.5, minf(1.0, dt * 4.0))
 		want_gape = 0.55 + 0.2 * sin(sc.t * 9.0)
@@ -725,8 +757,8 @@ func _st_stand(dt: float):
 		want_gape = 0.1
 	elif t < rise + w:                                # the breath
 		var k := (t - rise) / w
-		_rise_to(top_h + 20.0, 4.0, dt)
-		_lean_to(-d * 46.0 * k, 6.0, dt)
+		_rise_to(top_h + 28.0, 4.0, dt)
+		_lean_to(-d * 64.0 * k, 6.0, dt)
 		_look_to(Vector3(d.x, d.y, 0.55).normalized(), 4.0, dt)
 		stretch = lerpf(1.0, 1.32, k)
 		want_gape = 0.25 + 0.6 * k
@@ -742,7 +774,7 @@ func _st_stand(dt: float):
 		if not hits.has(volley):
 			hits[volley] = true
 			_volley()
-		_lean_to(d * lerpf(60.0, -30.0, smoothstep(0.1, 0.9, u / each)), 9.0, dt)
+		_lean_to(d * lerpf(84.0, -42.0, smoothstep(0.1, 0.9, u / each)), 9.0, dt)
 		_look_to(Vector3(d.x, d.y, lerpf(-0.12, 0.3, u / each)).normalized(), 9.0, dt)
 		want_gape = 1.0
 		stretch = 1.22
@@ -752,14 +784,14 @@ func _st_stand(dt: float):
 		want_gape = 0.0
 		stretch = move_toward(stretch, 1.0, dt * 1.5)
 		_lean_to(Vector2.ZERO, 5.0, dt)
-		up -= dt * 330.0
+		up -= dt * 460.0
 		if up < -DEEP:
 			_under()
 
 func _volley():
 	h.sound("giant_spit", 0.0)
 	v_look += Vector3(0, 0, 3.5)                      # it kicks
-	v_lean -= Vector2(look.x, look.y) * 190.0
+	v_lean -= Vector2(look.x, look.y) * 260.0
 	h.quake(0.4, base)
 	var lead: Vector2 = sc.player.p + (sc.player.get("vel", Vector2.ZERO) as Vector2) * 0.5
 	for i in range(3 if h.tier() < 5 else 4):
@@ -776,22 +808,22 @@ func _stone_lands(x: Dictionary):
 	h.sound("giant_stone", -3.0)
 
 func _head() -> Vector3:
-	return line[0] + look * 60.0 if not line.is_empty() else _v(base, h.ground(base) + 160.0)
+	return line[0] + look * 88.0 if not line.is_empty() else _v(base, h.ground(base) + 188.0)
 
 # ----------------------------------------------------------------- the pit
 
 func _pit():
 	last = "pit"
-	ring = {"p": h.sand_near(h.inside(sc.player.p, 120.0), 60.0), "r": 165.0, "a": rng.randf() * TAU}
+	ring = {"p": h.sand_near(h.inside(sc.player.p, 120.0), 60.0), "r": 202.0, "a": rng.randf() * TAU}
 	_to("pit")
-	h.open_pit(ring.p, 176.0, 62.0, 96.0)
+	h.open_pit(ring.p, 212.0, 76.0, 96.0)
 	h.sound("giant_sand", 0.0)
 
 func _st_pit(dt: float):
 	line = PackedVector3Array()
 	ring.a += dt * 2.3
 	var at: Vector2 = ring.p + Vector2(cos(ring.a), sin(ring.a)) * float(ring.r)
-	_swim(dt, at, 460.0)
+	_swim(dt, at, 540.0)
 	h.quake(0.3, ring.p)
 	if t > 3.9 and t < 50.0:
 		t = 60.0
@@ -808,7 +840,7 @@ func _st_pit(dt: float):
 
 func _tail(at: Vector2):
 	var a := rng.randf() * TAU
-	var b: Vector2 = h.sand_near(h.inside(at + Vector2(cos(a), sin(a) * 0.8) * 165.0, 30.0), 34.0)
+	var b: Vector2 = h.sand_near(h.inside(at + Vector2(cos(a), sin(a) * 0.8) * 205.0, 30.0), 34.0)
 	tail = {"base": b, "d": (at - b).normalized(), "t": 0.0, "w": warn() + 0.35, "done": false, "at": at}
 	_erupt(b, 0.55)
 
@@ -824,9 +856,9 @@ func _tail_step(dt: float):
 	if tail.t >= tail.w + 0.16 and not tail.done:
 		tail.done = true
 		var a: Vector2 = tail.base
-		var b: Vector2 = a + tail.d * 215.0
+		var b: Vector2 = a + tail.d * 270.0
 		for who in [sc.player] + sc.allies:
-			if Geometry2D.get_closest_point_to_segment(who.p, a, b).distance_to(who.p) < 34.0:
+			if Geometry2D.get_closest_point_to_segment(who.p, a, b).distance_to(who.p) < 42.0:
 				if is_same(who, sc.player):
 					if float(who.roll) <= 0.0 and not sc.dead:
 						sc.hurt_player(bite() * 0.7, a, true)
@@ -835,9 +867,9 @@ func _tail_step(dt: float):
 					sc.hurt_ally(who, bite() * 0.4, a)
 		if h.bed != null:
 			h.bed.splash(a, b, R * 0.75, 1.15)
-			h.bed.leave(h.bed.TROUGH, a.lerp(b, 0.55), Vector2(130, 56), 9.0, 11.0, 8.0, (tail.d as Vector2).angle())
+			h.bed.leave(h.bed.TROUGH, a.lerp(b, 0.55), Vector2(165, 76), 12.0, 15.0, 8.0, (tail.d as Vector2).angle())
 			for q in [0.35, 0.7, 1.0]:
-				h.bed.leave(h.bed.WAVE, a.lerp(b, q), Vector2(46, 46), 6.0, 3.0, 0.7, 0.0, 3.0)
+				h.bed.leave(h.bed.WAVE, a.lerp(b, q), Vector2(62, 62), 8.0, 3.0, 0.7, 0.0, 3.0)
 		h.quake(1.0, sc.player.p)
 		h.sound("giant_slam", 0.0)
 	if tail.t > tail.w + 2.4:
@@ -848,13 +880,13 @@ func _tail_step(dt: float):
 func _tail_line() -> PackedVector3Array:
 	var w: float = tail.w
 	var tt: float = tail.t
-	var l := 215.0 * smoothstep(0.0, w * 0.45, tt)
+	var l := 270.0 * smoothstep(0.0, w * 0.45, tt)
 	if tt > w + 0.9:
 		l *= 1.0 - smoothstep(w + 0.9, w + 2.1, tt)
 	var b: Vector2 = tail.base
 	var z: float = h.ground(b)
 	var side := Vector3(-tail.d.y, tail.d.x, 0)
-	var pts: Array = [_v(b, z - 300.0), _v(b, z - 120.0), _v(b, z - 20.0)]
+	var pts: Array = [_v(b, z - 420.0), _v(b, z - 168.0), _v(b, z - 20.0)]
 	if l > 12.0:
 		var q := _v(b, z + 12.0)
 		pts.append(q)
@@ -866,11 +898,11 @@ func _tail_line() -> PackedVector3Array:
 			var u := clampf((tt - w + 0.03 - 0.05 * k) / 0.14, 0.0, 1.0)
 			e = lerpf(e, 0.02, u * u)
 			var hop := maxf(0.0, tt - w - 0.16)                # it bounces, the tip last
-			var sway: float = sin(tt * 6.0 - k * 2.2) * 9.0 * k * (1.0 if tt < w * 0.9 else 0.0)
-			q += (Vector3(tail.d.x * cos(e), tail.d.y * cos(e), sin(e)) * l / n) + side * sway * l / 215.0
+			var sway: float = sin(tt * 6.0 - k * 2.2) * 12.0 * k * (1.0 if tt < w * 0.9 else 0.0)
+			q += (Vector3(tail.d.x * cos(e), tail.d.y * cos(e), sin(e)) * l / n) + side * sway * l / 270.0
 			var p3 := q
 			if tt > w:
-				p3.z = maxf(p3.z, z + R * 0.55) + absf(sin(hop * 13.0 - k)) * 20.0 * k * exp(-hop * 6.0)
+				p3.z = maxf(p3.z, z + R * 0.55) + absf(sin(hop * 13.0 - k)) * 27.0 * k * exp(-hop * 6.0)
 			pts.append(p3)
 	return Body.curve(pts, 5)
 
@@ -879,7 +911,7 @@ func _tail_line() -> PackedVector3Array:
 ## Loops of it rise round you and close in: through a gap, or under an arch.
 func _coil():
 	last = "coil"
-	ring = {"p": h.inside(sc.player.p, 150.0), "r": 205.0, "a": rng.randf() * TAU, "z": -1.0, "turn": 1.0 if rng.randf() < 0.5 else -1.0}
+	ring = {"p": h.inside(sc.player.p, 190.0), "r": 268.0, "a": rng.randf() * TAU, "z": -1.0, "turn": 1.0 if rng.randf() < 0.5 else -1.0}
 	n_len = 40
 	_to("coil")
 	h.sound("giant_sand", 0.0)
@@ -889,7 +921,7 @@ func _st_coil(dt: float):
 	show_wake = 0.0
 	var life := 7.2
 	var k := clampf(t / life, 0.0, 1.0)
-	ring.r = lerpf(205.0, 92.0, smoothstep(0.08, 0.92, k))
+	ring.r = lerpf(268.0, 130.0, smoothstep(0.08, 0.92, k))
 	ring.a += dt * 1.15 * ring.turn
 	ring.z = minf(1.0, t / 1.1) if t < life else 1.0 - (t - life) / 0.7
 	stretch = 1.34
@@ -905,12 +937,12 @@ func _st_coil(dt: float):
 func _coil_line() -> PackedVector3Array:
 	var out := PackedVector3Array()
 	var l := (n_len + 6) * Body.STEP * V * stretch
-	var n := 150
+	var n := 170
 	for i in range(n):
 		var a: float = ring.a - ring.turn * l * float(i) / n / float(ring.r)
 		var q: Vector2 = ring.p + Vector2(cos(a), sin(a)) * float(ring.r)
 		var wave: float = sin((a - ring.a * 0.35 * ring.turn) * 2.0)
-		var z: float = lerpf(-120.0, -34.0 + 108.0 * wave, clampf(ring.z, 0.0, 1.0))
+		var z: float = lerpf(-168.0, -46.0 + 150.0 * wave, clampf(ring.z, 0.0, 1.0))
 		out.append(_v(q, h.ground(q) + z))
 	return out
 
@@ -961,8 +993,8 @@ func _stand_last():
 	base = h.lair
 	p = base
 	up = minf(up, -DEEP) if st != "last" else up
-	top_h = 150.0
-	h.open_pit(base, 205.0, 70.0, 50.0)
+	top_h = 208.0
+	h.open_pit(base, 238.0, 86.0, 50.0)
 	_to("last")
 	t = -1.6
 	volley = 0
@@ -979,8 +1011,8 @@ func _st_last(dt: float):
 	var w := warn()
 	if reel > 0.0:
 		reel -= dt
-		_rise_to(66.0, 4.0, dt)
-		_lean_to(d * 84.0, 4.0, dt)
+		_rise_to(92.0, 4.0, dt)
+		_lean_to(d * 118.0, 4.0, dt)
 		_look_to(Vector3(d.x, d.y, -0.6).normalized(), 5.0, dt)
 		stretch = lerpf(stretch, 1.5, minf(1.0, dt * 4.0))
 		want_gape = 0.6
@@ -1006,17 +1038,17 @@ func _st_last(dt: float):
 			if t < w:
 				if t < w * 0.62:
 					aimp = you
-				_rise_to(top_h + 26.0, 5.0, dt)
-				_lean_to(-d * 40.0, 6.0, dt)
+				_rise_to(top_h + 36.0, 5.0, dt)
+				_lean_to(-d * 56.0, 6.0, dt)
 				_look_to(Vector3(d.x, d.y, 0.1).normalized(), 6.0, dt)
 				want_gape = 0.32
 				stretch = 1.1
 			elif t < w + 1.5:
 				var u := t - w
 				var k := smoothstep(0.0, 0.2, u) * (1.0 - smoothstep(0.85, 1.5, u))
-				var reach := (aimp - base).limit_length(250.0)
+				var reach := (aimp - base).limit_length(LUNGE)
 				lean = reach * k
-				up = lerpf(top_h + 26.0, R * 0.9 + h.ground(base + reach) - h.ground(base), k)
+				up = lerpf(top_h + 36.0, R * 0.9 + h.ground(base + reach) - h.ground(base), k)
 				_look_to(Vector3(d.x, d.y, -1.1 + 0.6 * u).normalized(), 14.0, dt)
 				stretch = lerpf(1.1, 1.42, k)
 				want_gape = 0.1 if u > 0.18 else 1.0
@@ -1027,7 +1059,7 @@ func _st_last(dt: float):
 					worry = 0.7
 					sand.burst(at, 0.55, false)
 					h.quake(0.9, at)
-					_bite_at(at, 60.0)
+					_bite_at(at, STRIKES)
 			else:
 				_next_blow()
 		2:                                             # it breathes the whole pit in
@@ -1036,14 +1068,14 @@ func _st_last(dt: float):
 				hits["inhale"] = true
 				h.sound("giant_inhale", 1.0)
 			h.pit.pull = lerpf(50.0, 132.0, k)
-			_rise_to(92.0, 3.0, dt)
-			_lean_to(d * 40.0, 4.0, dt)
+			_rise_to(130.0, 3.0, dt)
+			_lean_to(d * 56.0, 4.0, dt)
 			_look_to(Vector3(d.x, d.y, -0.2).normalized(), 6.0, dt)
 			stretch = 1.0 + 0.4 * k
 			want_gape = k
 			if k > 0.3 and rng.randf() < 0.7:           # the sand runs up into it
 				var a := d.angle() + rng.randf_range(-1.1, 1.1)
-				var q := base + Vector2.from_angle(a) * rng.randf_range(70.0, 190.0)
+				var q := base + Vector2.from_angle(a) * rng.randf_range(90.0, 235.0)
 				var m := _head()
 				var life := 0.55
 				var up_z: float = m.z - h.ground(q)
@@ -1051,7 +1083,7 @@ func _st_last(dt: float):
 					var o := Vector2(h.bed.rng.randf_range(-9, 9), h.bed.rng.randf_range(-9, 9))
 					h.bed.grain(true, q + o, 3.0, (Vector2(m.x, m.y) - q - o * 0.5) / life, up_z / life + 330.0 * life * 0.5, life * 0.95)
 				h.bed.puff(true, q, 4.0, 40.0, (Vector2(m.x, m.y) - q) * 1.2, up_z, 0.9)
-			if k > 0.8 and you.distance_to(base) < 62.0 and h.rock(you).is_empty() and swallow.is_empty() and not sc.dead and not broken("jaws"):
+			if k > 0.8 and you.distance_to(base) < 74.0 and h.rock(you).is_empty() and swallow.is_empty() and not sc.dead and not broken("jaws"):
 				_swallow()
 			if t > 4.4 + w:
 				_next_blow()
@@ -1089,7 +1121,7 @@ func _spat_out(cut: bool):
 	var a := rng.randf_range(0.6, 2.5)
 	var at := base
 	for k in range(12):
-		var q: Vector2 = h.inside(base + Vector2.from_angle(a + k * 0.5) * 185.0, 30.0)
+		var q: Vector2 = h.inside(base + Vector2.from_angle(a + k * 0.5) * 220.0, 30.0)
 		if not sc.blocked(q, 8.0):
 			at = q
 			break
@@ -1109,7 +1141,7 @@ func _shape():
 	match st:
 		"path", "stun":
 			var out := PackedVector3Array()
-			var n := 78
+			var n := 92
 			var l := LONG * 1.25
 			var side := Vector3.ZERO
 			if path.size() > 1:
@@ -1118,8 +1150,8 @@ func _shape():
 			for i in range(n + 1):
 				var q := _on_path(s - l * i / n)
 				if st == "path":                              # it lashes as it goes over, the tail most of all
-					var free := clampf((q.z - h.ground(Vector2(q.x, q.y)) - 10.0) / 110.0, 0.0, 1.0)
-					q += side * sin(i * 0.17 - sc.t * 7.5) * free * (5.0 + 24.0 * pow(float(i) / n, 2.0))
+					var free := clampf((q.z - h.ground(Vector2(q.x, q.y)) - 10.0) / 154.0, 0.0, 1.0)
+					q += side * sin(i * 0.17 - sc.t * 7.5) * free * (5.0 + 32.0 * pow(float(i) / n, 2.0))
 				out.append(q)
 			if sag > 0.0:
 				# its head is down first and the rest slaps down after it, length by length
@@ -1130,15 +1162,15 @@ func _shape():
 					var q := out[i]
 					var gz: float = h.ground(Vector2(q.x, q.y)) + _lying(Vector2(q.x, q.y).distance_to(base))
 					if q.z > gz - 10.0:
-						var hop := absf(sin(late * 7.0)) * exp(-late * 3.6) * 26.0
-						var heave := writhe * maxf(0.0, sin(i * 0.13 - sc.t * 7.0)) * 11.0 + writhe * 24.0 * exp(-pow(i / 16.0, 2.0))
+						var hop := absf(sin(late * 7.0)) * exp(-late * 3.6) * 36.0
+						var heave := writhe * maxf(0.0, sin(i * 0.13 - sc.t * 7.0)) * 15.0 + writhe * 34.0 * exp(-pow(i / 16.0, 2.0))
 						q.z = lerpf(q.z, gz, k) + hop + heave
 						q += side * writhe * sin(i * 0.2 - sc.t * 8.0) * 8.0 * clampf(Vector2(q.x, q.y).distance_to(base) / 90.0 - 0.3, 0.0, 1.0)
 						out[i] = q
 			line = out
 			if st == "path":
 				var tip := line[0] - line[3]
-				var fore := _on_path(s + 46.0) - line[0]      # its head turns before its neck does
+				var fore := _on_path(s + 66.0) - line[0]      # its head turns before its neck does
 				look = (tip.normalized() + (fore.normalized() * 0.8 if fore.length() > 20.0 else Vector3.ZERO)).normalized() if tip.length() > 1.0 else look
 				look = _shaken(look)
 			else:
@@ -1158,23 +1190,23 @@ func _shaken(d: Vector3) -> Vector3:
 
 ## How high its middle lies this far from its hole: the hole swallows the end.
 func _lying(d: float) -> float:
-	return lerpf(-R * 1.5, R * 0.8, sqrt(clampf(d / 95.0, 0.0, 1.0)))
+	return lerpf(-R * 1.5, R * 0.8, sqrt(clampf(d / 135.0, 0.0, 1.0)))
 
 ## Out of its hole, up, and over towards you.
 func _standing() -> PackedVector3Array:
 	var z: float = h.ground(base)
 	if up < 6.0:
-		return Body.curve([_v(base, z + up), _v(base, z + up - 200.0), _v(base, z + up - 460.0)], 20)
-	var tall := clampf(up / 120.0, 0.0, 1.0)
-	var sway := Vector2(sin(sc.t * 1.7), cos(sc.t * 1.3) * 0.7) * 9.0 * tall
-	var low := Vector2(sin(sc.t * 1.7 - 1.1), cos(sc.t * 1.3 - 1.1) * 0.7) * 9.0 * tall            # the wave comes up from below
+		return Body.curve([_v(base, z + up), _v(base, z + up - 280.0), _v(base, z + up - 644.0)], 20)
+	var tall := clampf(up / 168.0, 0.0, 1.0)
+	var sway := Vector2(sin(sc.t * 1.7), cos(sc.t * 1.3) * 0.7) * 12.5 * tall
+	var low := Vector2(sin(sc.t * 1.7 - 1.1), cos(sc.t * 1.3 - 1.1) * 0.7) * 12.5 * tall            # the wave comes up from below
 	look = _shaken(look)
 	var hd := _v(base + lean + sway, z + up)
-	var neck := hd - look * minf(58.0, up * 0.5) + Vector3(0, 0, minf(14.0, up * 0.1))
-	var back := -lean * 0.22 - Vector2(look.x, look.y) * 16.0
+	var neck := hd - look * minf(82.0, up * 0.5) + Vector3(0, 0, minf(20.0, up * 0.1))
+	var back := -lean * 0.22 - Vector2(look.x, look.y) * 22.0
 	# its middle is where its neck was a moment ago
-	var mid := _v(base + trail * 0.34 + (trail - lean) * 0.25 + back + low * 0.7, z + maxf(up * 0.52, minf(up, 70.0) * 0.6))
-	return Body.curve([hd, neck, mid, _v(base + back * 0.15 + (trail - lean) * 0.08, z + minf(up * 0.2, 26.0)), _v(base, z - 40.0), _v(base, z - 220.0), _v(base, z - 520.0)], 12)
+	var mid := _v(base + trail * 0.34 + (trail - lean) * 0.25 + back + low * 0.7, z + maxf(up * 0.52, minf(up, 98.0) * 0.6))
+	return Body.curve([hd, neck, mid, _v(base + back * 0.15 + (trail - lean) * 0.08, z + minf(up * 0.2, 36.0)), _v(base, z - 56.0), _v(base, z - 308.0), _v(base, z - 730.0)], 12)
 
 ## Body on the move above the sand knocks you down.
 func _touch(dt: float):
@@ -1182,19 +1214,19 @@ func _touch(dt: float):
 		if st == "stun":
 			_solid(0.0)
 		return
-	if _solid(0.0) and float(sc.player.roll) <= 0.0 and sc.t - float(hits.get("touch", -9.0)) > 0.7:
+	if _solid(0.0) and float(sc.player.roll) <= 0.0 and sc.t - float(hits.get("touch", -9.0)) > 1.0:
 		hits["touch"] = sc.t
-		sc.hurt_player(bite() * 0.24, sc.player.p + Vector2(0, -10), true)
+		sc.hurt_player(bite() * 0.17, sc.player.p + Vector2(0, -10), true)
 
 func _solid(_x: float) -> bool:
 	var hit := false
-	for q in Body.places(line, 9.0, Body.STEP * stretch, n_len):
+	for q in Body.places(line, Body.FIRST, Body.STEP * stretch, n_len):
 		var c: Vector3 = q[0]
 		var gz: float = h.ground(Vector2(c.x, c.y))
 		if c.z - R > gz + 20.0 or c.z + R * 0.6 < gz:
 			continue
 		var d: Vector2 = sc.player.p - Vector2(c.x, c.y)
-		var need := R * 0.86 + 6.0
+		var need := R * 0.74 + 6.0
 		if d.length() < need:
 			hit = true
 			sc.player.p = sc._move(sc.player.p, (d.normalized() if d.length() > 0.5 else Vector2(0, 1)) * (need - d.length()), 6.0)
@@ -1211,7 +1243,7 @@ func _aim_points():
 		return
 	var vt: float = sc.vox.view_tan
 	var i := 0
-	for q in Body.places(line, 9.0, Body.STEP * stretch, n_len):
+	for q in Body.places(line, Body.FIRST, Body.STEP * stretch, n_len):
 		var c: Vector3 = q[0]
 		var gz: float = h.ground(Vector2(c.x, c.y))
 		if c.z > gz - 6.0:
@@ -1220,9 +1252,9 @@ func _aim_points():
 	var hd := line[0]
 	var gh: float = h.ground(Vector2(hd.x, hd.y))
 	if hd.z > gh - 10.0:
-		var m := hd + look * 56.0
+		var m := hd + look * 82.0
 		mouth = Vector2(m.x, m.y - (m.z - gh - sc.GUN_H) * vt)
-		spots.append([Vector2(hd.x, hd.y - (hd.z - gh - sc.GUN_H) * vt) + Vector2(look.x, look.y) * 20.0, -1, hd])
+		spots.append([Vector2(hd.x, hd.y - (hd.z - gh - sc.GUN_H) * vt) + Vector2(look.x, look.y) * 28.0, -1, hd])
 
 func _piece(i: int) -> String:
 	if i < 0:
@@ -1240,7 +1272,7 @@ func shot(b: Dictionary, q: Vector2):
 		return
 	var best := INF
 	var at: Array = []
-	if mouth != Vector2.INF and gape > 0.4 and Geometry2D.get_closest_point_to_segment(mouth, b.p, q).distance_to(mouth) < 30.0:
+	if mouth != Vector2.INF and gape > 0.4 and Geometry2D.get_closest_point_to_segment(mouth, b.p, q).distance_to(mouth) < 40.0:
 		best = 0.0
 		at = [mouth, -2, line[0]]
 	for x in spots:
@@ -1349,7 +1381,7 @@ func blast(at: Vector2, r: float, dmg: float):
 	for x in spots:
 		var c: Vector3 = x[2]
 		var gd := Vector2(c.x, c.y).distance_to(at)
-		if gd < r + R * 0.6 and c.z - h.ground(Vector2(c.x, c.y)) < 90.0:
+		if gd < r + R * 0.6 and c.z - h.ground(Vector2(c.x, c.y)) < 126.0:
 			var key := _piece(int(x[1]))
 			if not best.has(key) or gd < float(best[key][0]):
 				best[key] = [gd, int(x[1])]
@@ -1395,7 +1427,7 @@ func _gulp(dt: float):
 			continue
 		var q: Vector2 = nd.p - Vector2(0, (sc.nade_z(nd) - sc.GUN_H) * vt)
 		var foot: Vector2 = nd.p
-		if q.distance_to(mouth) < 46.0 or foot.distance_to(mouth) < 40.0 or (float(nd.t) >= float(nd.fly) * 0.8 and foot.distance_to(base) < 58.0):
+		if q.distance_to(mouth) < 60.0 or foot.distance_to(mouth) < 52.0 or (float(nd.t) >= float(nd.fly) * 0.8 and foot.distance_to(base) < 72.0):
 			sc.nades.erase(nd)
 			gulp = 0.55
 			want_gape = 0.0
@@ -1427,7 +1459,7 @@ func _die():
 	reel = 0.0
 	if line.is_empty():
 		base = h.sand_near(p)
-		up = 60.0
+		up = 84.0
 		line = _standing()
 	base = Vector2(base) if st in ["stand", "last"] else Vector2(line[-1].x, line[-1].y)
 	_to("dying")
@@ -1450,8 +1482,8 @@ func _st_dying(dt: float):
 		# up in great jerks, each weaker than the last, its jaws clashing
 		var fit := 1.0 - smoothstep(1.3, 2.2, t)
 		want_gape = 0.55 + 0.5 * signf(sin(t * 11.0)) * fit
-		_rise_to(188.0, 3.2, dt)
-		_lean_to(Vector2(sin(t * 8.0) * 88.0, cos(t * 6.1) * 38.0) * fit - aimp * 46.0 * (1.0 - fit), 8.0, dt)
+		_rise_to(240.0, 3.2, dt)
+		_lean_to(Vector2(sin(t * 8.0) * 120.0, cos(t * 6.1) * 52.0) * fit - aimp * 64.0 * (1.0 - fit), 8.0, dt)
 		_look_to(Vector3(sin(t * 8.0 - 0.9) * 0.9 * fit, 0.4 - 0.5 * (1.0 - fit), 0.8).normalized(), 8.0, dt)
 		trail = trail.lerp(lean, minf(1.0, dt * 4.2))
 		flow = lerpf(flow, (up - was_up) / maxf(dt, 0.001) + 150.0 * fit, minf(1.0, dt * 14.0))
@@ -1470,21 +1502,21 @@ func _st_dying(dt: float):
 		h.quake(1.6, sc.player.p, 1200.0)
 		h.sound("giant_slam", 4.0)
 		if h.bed != null:
-			h.bed.splash(base + aimp * 60.0, base + aimp * 380.0, R, 1.5)
+			h.bed.splash(base + aimp * 84.0, base + aimp * 530.0, R, 1.5)
 			for i in range(4):
-				h.bed.leave(h.bed.WAVE, base + aimp * (110.0 + i * 85.0), Vector2(66, 60), 10.0, 5.0, 1.0, 0.0, 3.6)
+				h.bed.leave(h.bed.WAVE, base + aimp * (150.0 + i * 120.0), Vector2(92, 84), 13.0, 5.0, 1.0, 0.0, 3.6)
 		h.blow(base + aimp * 200.0, 0.0, 0.0)
 	if u >= 1.25 and not hits.has("head"):              # its head comes down after
 		hits["head"] = true
 		h.quake(0.8, sc.player.p, 1200.0)
-		h.burst(base + aimp * 400.0, 14, 1.2, 1.8)
+		h.burst(base + aimp * 560.0, 14, 1.2, 1.8)
 	if u >= 2.6 and not hits.has("sigh"):                # one last breath over the sand
 		hits["sigh"] = true
 		_bulge(9.0, -1.0, 0.7, 0.12)
 		if h.bed != null:
 			for i in range(12):
 				var o: Vector2 = aimp.rotated(h.bed.rng.randf_range(-0.5, 0.5))
-				h.bed.puff(true, base + aimp * 440.0, 14.0, 44.0, o * h.bed.rng.randf_range(60.0, 210.0), 8.0, 1.5, 0.4 + 0.03 * i)
+				h.bed.puff(true, base + aimp * 615.0, 14.0, 44.0, o * h.bed.rng.randf_range(60.0, 210.0), 8.0, 1.5, 0.4 + 0.03 * i)
 	if t > 5.2:
 		_to("dead")
 		_lie_dead()
@@ -1493,7 +1525,7 @@ func _st_dying(dt: float):
 ## Its body going over, u 0..1 and a while after; 9 and it lies there.
 func _fallen(u: float, z: float) -> PackedVector3Array:
 	var pts: Array = []
-	var l := 372.0
+	var l := 520.0
 	var n := 11
 	var q := 0.0                                       # out from its hole, along the ground
 	var up_z := 0.0
@@ -1504,13 +1536,13 @@ func _fallen(u: float, z: float) -> PackedVector3Array:
 			var a := lerpf(PI * 0.5 + 0.25 * k * (1.0 - e), 0.0, e * e * e)
 			q += cos(a) * l / n
 			up_z += sin(a) * l / n
-		var bend := sin(k * PI) * 26.0 * clampf(u, 0.0, 1.0)
+		var bend := sin(k * PI) * 36.0 * clampf(u, 0.0, 1.0)
 		var flat: Vector2 = base + aimp * q + aimp.orthogonal() * bend
 		var late := maxf(0.0, u - 1.0 - 0.22 * k)
-		var hop := absf(sin(late * 6.0)) * exp(-late * 4.5) * 30.0 * k if late > 0.0 else 0.0
+		var hop := absf(sin(late * 6.0)) * exp(-late * 4.5) * 42.0 * k if late > 0.0 else 0.0
 		pts.push_front(_v(flat, z + maxf(_lying(q), up_z) + hop))
-	pts.append(_v(base, z - 180.0))
-	pts.append(_v(base, z - 420.0))
+	pts.append(_v(base, z - 252.0))
+	pts.append(_v(base, z - 588.0))
 	return Body.curve(pts, 6)
 
 func _lie_dead():
@@ -1532,6 +1564,7 @@ func _lie_dead():
 	look = Vector3(aimp.x, aimp.y, -0.03).normalized()
 	want_gape = 0.34
 	gape = 0.34
+	crown = 0.42
 
 func loot_at() -> Dictionary:
 	return {} if st != "dead" or line.is_empty() or taken else {"p": Vector2(line[2].x, line[2].y + R)}
@@ -1547,19 +1580,19 @@ func marks() -> Array:
 	var out: Array = []
 	match st:
 		"heave":
-			out.append({"p": aimp, "r": 66.0, "k": 1.0 + t / maxf(warn(), 0.1)})
+			out.append({"p": aimp, "r": BITES, "k": 1.0 + t / maxf(warn(), 0.1)})
 		"crouch":
-			out.append({"p": aimp, "r": 74.0, "k": t / (warn() + 0.35)})
+			out.append({"p": aimp, "r": SLAMS, "k": t / (warn() + 0.35)})
 		"pit":
 			if t >= 60.0:
-				out.append({"p": ring.p, "r": 66.0, "k": (t - 60.0) / warn()})
+				out.append({"p": ring.p, "r": BITES, "k": (t - 60.0) / warn()})
 		"last":
 			if volley % 3 < 2 and t >= 0.0 and t < warn() + 0.18 and reel <= 0.0:
-				out.append({"p": base + (aimp - base).limit_length(250.0), "r": 60.0, "k": t / warn()})
+				out.append({"p": base + (aimp - base).limit_length(LUNGE), "r": STRIKES, "k": t / warn()})
 	for x in stones:
 		out.append({"p": x.p, "r": 40.0, "k": clampf(float(x.t) / FLY, 0.0, 1.0)})
 	if not tail.is_empty() and not tail.done:
-		out.append({"p": tail.base, "to": tail.base + tail.d * 215.0, "r": 30.0, "k": tail.t / (float(tail.w) + 0.16)})
+		out.append({"p": tail.base, "to": tail.base + tail.d * 270.0, "r": 38.0, "k": tail.t / (float(tail.w) + 0.16)})
 	return out
 
 func draw(v):
@@ -1580,7 +1613,7 @@ func draw(v):
 		var g1: float = h.ground(x.p)
 		var q := Vector2(a.x, a.y).lerp(x.p, u)
 		var z := lerpf(a.z, g1, u) + sin(u * PI) * 74.0
-		v.put("vx_gb_worm_stone", q, sc.t * float(x.sp), 1.2 * float(x.k), Color(0, 0, 0, 1), z, q.y + 6.0)
+		v.put("vx_gb_worm_stone", q, sc.t * float(x.sp), 1.6 * float(x.k), Color(0, 0, 0, 1), z, q.y + 6.0)
 		v.add_light(q, z, 60.0, Color(1.0, 0.55, 0.2), 0.9)
 	if not line.is_empty() and swallow_shows():
 		var bad: bool = broken("jaws")
@@ -1600,7 +1633,7 @@ func draw(v):
 		Body.draw(v, line, {"head": far.normalized() if far.length() > 0.01 else Vector2(0, 1), "look": look, "open": gape, "stretch": stretch, "n": n_len, "broken": hurt, "jaws": [bad, false, bad, bad],
 			"flash": flash * 0.24, "floor": h.floor_z, "tail": st == "path" or st == "coil", "ground": low, "roll": sin(sc.t * 0.8) * 0.05, "glow": (gape if st != "dead" else 0.0) + (1.0 if gulp > 0.0 else 0.0),
 			"jaw": func(i): return ((float(jaws_at[i]) - gape) * 1.12 + sin(sc.t * 6.0 + i * 1.9) * 0.05 if st != "dead" else [0.0, 0.25, -0.05, 0.12][i]),
-			"swell": _swell_at, "shift": _shift_at, "twist": _twist_at})
+			"crown": crown, "sway": _blade, "fan": clampf(flow / 400.0, 0.0, 1.0), "swell": _swell_at, "shift": _shift_at, "twist": _twist_at})
 	if not tail.is_empty():
 		_draw_tail(v, tail_curve, low)
 
@@ -1611,22 +1644,28 @@ func swallow_shows() -> bool:
 func _draw_tail(v, tl: PackedVector3Array, low: Callable):
 	Body.floor_z = h.floor_z
 	var k := 0.86
-	var row := Body.places(tl, 26.0 * k, Body.STEP * 0.8, 15)
+	var row := Body.places(tl, 62.0 * k * 0.8, Body.STEP * 0.8, 18)
 	if row.is_empty() or tl[0].z < h.ground(tail.base):
 		return
 	var d0: Vector3 = -(row[0][1] as Vector3)
 	var f: Vector2 = -tail.d
 	var w := Body.Limbs.aim(d0, Body.back(d0, f))
 	var at := tl[0]
-	Body._part(v, "tail", (row[0][0] as Vector3), w, Vector3(26, 0, Body.AXIS), k * 0.8, flash * 0.4, low.call(Vector2(at.x, at.y)))
+	# the scythes close as it strikes
+	Body.tail(v, row[0][0], w, k * 0.8, flash * 0.4, low.call(Vector2(at.x, at.y)), 1.0 - 0.7 * smoothstep(tail.w * 0.8, tail.w, tail.t))
 	for i in range(1, row.size()):
 		var q: Vector3 = row[i][0]
 		var d: Vector3 = -(row[i][1] as Vector3)
-		Body._part(v, "ring_x" if broken("back") else ("ring_a" if i % 2 else "ring_b"), q, Body.Limbs.aim(d, Body.back(d, f)), Vector3(0, 0, Body.AXIS), k * lerpf(0.7, 1.0, minf(1.0, i / 9.0)), flash * 0.4, low.call(Vector2(q.x, q.y)))
+		var low_z: float = low.call(Vector2(q.x, q.y))
+		var b := Body.Limbs.aim(d, Body.back(d, f))
+		var size := k * lerpf(0.72, 0.95, minf(1.0, i / 9.0))
+		Body._part(v, "ring_x" if broken("back") else ("ring_a" if i % 2 else "ring_b"), q, b, Vector3(0, 0, Body.AXIS), size, flash * 0.4, low_z)
+		if not broken("back"):
+			Body.dress(v, 22 - i, q, b, size, flash * 0.4, low_z)
 
 func shade():
 	if not line.is_empty():
-		for q in Body.places(line, 9.0, Body.STEP * stretch * 2.0, n_len / 2):
+		for q in Body.places(line, Body.FIRST, Body.STEP * stretch * 2.0, n_len / 2):
 			var c: Vector3 = q[0]
 			var o := Vector2(c.x, c.y)
 			var z: float = c.z - h.ground(o)
@@ -1635,7 +1674,7 @@ func shade():
 	for x in stones:
 		sc._shadow(x.p, 16.0, 0.7 * clampf(float(x.t) / FLY, 0.0, 1.0))
 	if not tail.is_empty():
-		for q in Body.places(tail_curve, 9.0, 14.0, 14):
+		for q in Body.places(tail_curve, Body.FIRST, 18.0, 14):
 			sc._shadow(Vector2(q[0].x, q[0].y), R, 0.6)
 
 ## Inside it: the dark, its ribs closing, and how nearly you are through.
