@@ -128,6 +128,7 @@ var base
 var base_hull               # your base from space, built from its rooms (src/stations/base_hull.gd)
 var home                    # walkable home base: modules, deliveries, armoury (src/careers/home.gd)
 var flagship                # capital ships as mobile bases: hangars, parked capitals (src/careers/flagship.gd)
+var losses                  # what dying costs, and what is safe (src/careers/losses.gd)
 var ownership               # ship copies and insurance claims (src/careers/ownership.gd)
 var aboard                  # walk your ship in space (src/flight/aboard.gd)
 var interact                # v0.58 the one interact key in flight (src/flight/interact.gd)
@@ -515,6 +516,8 @@ func _ready():
 	stores.register(loadout)
 	dropped = preload("res://src/onfoot/floor_items.gd").new(self)
 	stores.register(dropped)
+	losses = preload("res://src/careers/losses.gd").new(self)
+	stores.register(losses)
 	gmods = preload("res://src/onfoot/gun_mods.gd").new(self)
 	stores.register(gmods)
 	crafting = Crafting.new(self)
@@ -898,7 +901,7 @@ func _ready():
 			# dev: over a capital city (-- --high front|service|roof|lift --g-type rooftop|afterhours)
 			preload("res://src/onfoot/foot_bot.gd").dev_high.call_deferred(self, args[i + 1])
 		if args[i] == "--deep" and i + 1 < args.size():
-			# dev: aboard a prison ship or refinery (-- --deep hulk|refinery --g-sv breakout|bounty|riot|trapped|meltdown|sabotage|raiders|engineers)
+			# dev: a prison ship, refinery or Vharr nest (-- --deep hulk|refinery|nest --g-sv breakout|bounty|riot|trapped|meltdown|sabotage|raiders|engineers|heart|crew|map|egg)
 			preload("res://src/onfoot/foot_bot.gd").dev_deep.call_deferred(self, args[i + 1])
 		if args[i] == "--surface" and i + 1 < args.size():
 			# dev: straight onto a planet site on foot, no descent (add
@@ -1604,6 +1607,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	cbay.step(dt)
 	flagship.step(dt, unload)
 	ownership.step(dt)
+	losses.step(dt)
 	aboard.step(dt)
 	personal.step(dt)
 	crafting.step(dt)

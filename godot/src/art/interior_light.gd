@@ -93,6 +93,13 @@ const MOODS := {
 	# a refinery: the melt lights everything from below (stations/refinery.gd)
 	"melt": {"sun_col": Color(0.86, 0.86, 0.94), "sun_power": 0.3, "amb": Color(0.085, 0.07, 0.075),
 		"fill": Color(0.36, 0.17, 0.1), "rim": Color(1.0, 0.5, 0.16), "k": 1.35},
+	# a Vharr nest: next to no light but what grows there; awake, and with its heart gone (stations/vharr_nest.gd)
+	"nest": {"sun_col": Color(0.95, 0.72, 0.8), "sun_power": 0.17, "amb": Color(0.062, 0.036, 0.055),
+		"fill": Color(0.24, 0.12, 0.17), "rim": Color(1.0, 0.36, 0.3), "k": 1.55},
+	"nest_awake": {"sun_col": Color(1.0, 0.56, 0.52), "sun_power": 0.2, "amb": Color(0.08, 0.026, 0.036),
+		"fill": Color(0.3, 0.09, 0.11), "rim": Color(1.0, 0.24, 0.18), "k": 1.55},
+	"nest_dying": {"sun_col": Color(0.6, 0.56, 0.8), "sun_power": 0.1, "amb": Color(0.034, 0.024, 0.045),
+		"fill": Color(0.11, 0.07, 0.12), "rim": Color(0.8, 0.3, 0.35), "k": 1.6},
 	# Gravelock: sodium-lit rock and cold cell blocks
 	"prison": {"sun_col": Color(0.88, 0.9, 0.95), "sun_power": 0.36, "amb": Color(0.08, 0.09, 0.12),
 		"fill": Color(0.2, 0.23, 0.3), "rim": Color(1.0, 0.52, 0.24), "k": 1.0},

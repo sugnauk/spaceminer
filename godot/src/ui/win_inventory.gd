@@ -86,11 +86,13 @@ func build_storage(box: VBoxContainer, after: Callable, width: float):
 	var lo = g.loadout
 	var cap: Dictionary = gr.capacity()
 	var h: Dictionary = g.db.hull(int(g.S.hull_id))
+	var loss = g.losses
 	var at_ship: bool = lo.at_ship()
 	var aboard := "" if at_ship else "Only aboard your ship"
 	box.add_child(ui.header("Ship storage  //  " + str(h.name)))
 	var gear_txt := str(h.get("gear", "")) if h.get("gear") != null else ""
 	box.add_child(ui.wrap_lbl("%s. Weapon wall %d, fridge %d, med station %d, armour stands %d, lockers %d.%s" % [str(h.get("role", "")), int(cap.guns), int(cap.food), int(cap.meds), int(cap.stands), int(cap.lockers), ("  " + gear_txt + ".") if gear_txt != "" else ""], 8, ui.C_DIM, width))
+	box.add_child(ui.wrap_lbl("If this ship is destroyed, everything stored aboard is lost with it. Your base's armoury and safe are never lost.", 8, ui.C_GOLD, width))
 	# weapon wall
 	var rk: Array = gr.rack()
 	_caption(box, "WEAPON WALL  %d / %d" % [rk.size(), int(cap.guns)])
@@ -122,9 +124,22 @@ func build_storage(box: VBoxContainer, after: Callable, width: float):
 	_grid(box, "stands", {"cells": maxi(int(cap.stands) + int(cap.lockers), pieces.size()), "tiles": pt, "ghosts": _repeat("armour", int(cap.stands))}, func(t):
 		var sl3: String = t.sl
 		var k3: String = t.k
-		return {"sub": str(t.where), "acts": [["Wear", func(): gr.wear_stored(sl3, k3), not at_ship, aboard]]}, after, width)
+		return {"sub": str(t.where) if not lo.is_gear(sl3, k3) else "Aboard: lost if the ship is lost" if loss.aboard(sl3, k3) else "In your base's armoury: safe", "acts": [["Wear", func(): gr.wear_stored(sl3, k3), not at_ship, aboard]]}, after, width)
 	if pieces.is_empty():
 		box.add_child(ui.lbl("Nothing stored. Suit pieces, clothes and helmets you take off are kept here.", 8, ui.C_DIM))
+	# your base's safe: what a lost ship can't take with it
+	var home: bool = loss.at_base()
+	if home:
+		_caption(box, "BASE SAFE  %d / %d" % [loss.safe_used(), loss.SAFE_CAP])
+		var si: Array = []
+		for k in loss.safe().keys():
+			si.append({"k": str(k), "n": int(loss.safe()[k])})
+		var sf: Array = SlotGrid.item_tiles(lo, si, "sf:")
+		_grid(box, "safe", {"cells": _row_cells(sf.size(), width), "tiles": sf}, func(t):
+			var sk: String = t.k
+			var sn: int = t.n
+			var full: bool = lo.room_for(sk) <= 0
+			return {"sub": "In your base's safe: never lost", "acts": [["Take", func(): loss.from_safe(sk, sn), full, "No room in your inventory" if full else ""]]}, after, width)
 	# valuables locker
 	var lk2: Dictionary = lo.locker()
 	_caption(box, "VALUABLES LOCKER  %d / %d" % [lo.locker_used(), lo.locker_cap()])
@@ -136,6 +151,8 @@ func build_storage(box: VBoxContainer, after: Callable, width: float):
 		var vk: String = t.k
 		var vn: int = t.n
 		var acts: Array = [["Take", func(): lo.from_locker(vk, vn), not at_ship or lo.room_for(vk) <= 0, aboard if not at_ship else ("No room in your inventory" if lo.room_for(vk) <= 0 else "")]]
+		if home:
+			acts.append(["To the base safe", func(): loss.locker_to_safe(vk, vn), loss.safe_room() <= 0, "The safe is full" if loss.safe_room() <= 0 else ""])
 		if lo.at_market():
 			acts.append(["Sell", func(): lo.sell(vk, vn), false])
 		return {"sub": "In the valuables locker", "acts": acts}, after, width)

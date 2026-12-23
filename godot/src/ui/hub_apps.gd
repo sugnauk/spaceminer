@@ -291,7 +291,21 @@ func build_local(body: VBoxContainer):
 func build_insurance(body: VBoxContainer):
 	var pu = g.purchases
 	var ow = g.ownership
-	body.add_child(ui.wrap_lbl("Every ship you own is insured. Lose one and a claim opens: pay a tenth of its price and it is back at your base after a wait by its size (small 5 min, medium 15, large 30, capitals 60, in play time). A rush at twice the fee halves the wait. The stock-up (missiles, flares, cargo, crew) is lost either way.", 8, Style.DIM, _w()))
+	body.add_child(ui.wrap_lbl("Every ship you own is insured. Lose one and a claim opens: pay a tenth of its price and it is back at your base after a wait by its size (small 5 min, medium 15, large 30, capitals 60, in play time). A rush at twice the fee halves the wait. What was aboard, and everything on you, is gone for good.", 8, Style.DIM, _w()))
+	var ls = g.losses
+	body.add_child(ui.header("If you died now"))
+	var you: String = ls.text(ls.carried(), 8)
+	var ship: String = "" if ls.capital_away() else ls.text(ls.stowed_aboard(), 8)
+	body.add_child(ui.wrap_lbl("On you, waiting %d minutes where you fall if you die on foot, gone if your ship blows up: %s" % [int(ls.BOX_TIME / 60.0), you if you != "" else "nothing"], 8, Style.TEXT, _w()))
+	body.add_child(ui.wrap_lbl("Lost if your ship goes too: %s, and all cargo in its hold" % (ship if ship != "" else "nothing in its lockers"), 8, Style.TEXT, _w()))
+	body.add_child(ui.wrap_lbl("Always safe: your credits, station storage, and your base's armoury, safe and cargo bay", 8, Style.GOOD, _w()))
+	for b in g.loadout.boxes():
+		body.add_child(ui.wrap_lbl(ls.box_line(b), 8, Style.GOLD, _w()))
+	var was: Dictionary = ls.st().last
+	if not was.is_empty():
+		body.add_child(ui.header("Last time"))
+		var both: Array = [str(was.you), str(was.ship)].filter(func(x): return x != "")
+		body.add_child(ui.wrap_lbl("%s. %s Lost: %s" % [str(was.title), str(was.how), ", ".join(both) if not both.is_empty() else "nothing"], 8, Style.DIM, _w()))
 	var rl := float(g.S.get("relaunch", 0.0))
 	if rl > 0.0:
 		body.add_child(ui.header("Med bay"))

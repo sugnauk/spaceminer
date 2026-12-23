@@ -159,7 +159,7 @@ const LIMITS := {"collect": [3, 0.05], "break": [4, 0.06], "break_big": [3, 0.1]
 	"ward_grunt": [2, 0.1], "ward_click": [2, 0.1], "ward_heave": [2, 0.1], "ward_swing": [2, 0.1], "ward_slam": [2, 0.1], "ward_hum": [1, 0.4],
 	"ward_beat": [2, 0.1], "ward_rattle": [2, 0.1], "ward_bite": [2, 0.1], "ward_fill": [2, 0.1], "ward_spit": [2, 0.1], "ward_splat": [2, 0.1],
 	"ward_hatch": [2, 0.1], "ward_scream": [1, 0.4], "ward_breath": [2, 0.1], "ward_gag": [2, 0.1], "ward_step": [2, 0.1],
-	"brood_spine": [3, 0.06], "brood_hiss": [2, 0.5], "brood_fill": [2, 0.3], "brood_spit": [2, 0.15], "acid_splash": [2, 0.2], "brood_call": [1, 1.0],
+	"brood_spine": [3, 0.06], "brood_hiss": [2, 0.5], "brood_fill": [2, 0.3], "brood_spit": [2, 0.15], "acid_splash": [2, 0.2], "brood_call": [1, 1.0], "nest_beat": [1, 1.0], "nest_door": [2, 0.2],
 	"claw_swipe": [3, 0.08], "slam": [2, 0.15], "burrow": [2, 0.8], "wing": [2, 0.2],
 	"ult_charge": [2, 0.5], "ult_lance": [2, 0.3], "ult_ready": [1, 1.0],
 	"radio_crackle": [1, 0.5], "wash_tick": [4, 0.05], "wash_clunk": [2, 0.2], "wash_done": [1, 0.5]}
@@ -181,6 +181,8 @@ func _ready():
 		"research", "discover", "discover_big", "clear", "contract", "achievement", "tick", "warp", "overheat", "clamp", "crunch",
 		"ui_open", "ui_close", "notify", "alert", "swoop", "laser_spool", "fracture", "purchase", "panel", "place",
 		"hangar_klaxon", "hangar_door", "hangar_seal",
+		# searching a crate, and a note per tier (ui/loot_reveal.gd)
+		"loot_search", "loot_0", "loot_1", "loot_2", "loot_3",
 		# gun overhaul: a report per kind of gun (personal.gd WEAPONS sfx)
 		"gun_light", "gun_smg", "gun_rifle", "gun_heavy", "gun_shotgun", "gun_lmg", "gun_dmr", "gun_thump", "gun_plasma", "pump",
 		"gun_lever", "gun_slab", "gun_battle", "gun_rail", "gun_drum", "gun_siege", "gun_sawn", "gun_rivet", "gun_flame", "gun_saw",
@@ -226,7 +228,7 @@ func _ready():
 		"thorn_splash", "thorn_whistle", "thorn_hound", "thorn_creak", "thorn_burst", "thorn_rustle", "thorn_howl", "thorn_hurt", "thorn_pant",
 		"thorn_step", "ward_grunt", "ward_click", "ward_heave", "ward_swing", "ward_slam", "ward_hum", "ward_beat", "ward_rattle", "ward_bite", "ward_fill",
 		"ward_spit", "ward_splat", "ward_hatch", "ward_scream", "ward_breath", "ward_gag", "ward_step",
-		"brood_spine", "brood_hiss", "brood_fill", "brood_spit", "acid_splash", "brood_call", "claw_swipe", "slam", "burrow", "wing",
+		"brood_spine", "brood_hiss", "brood_fill", "brood_spit", "acid_splash", "brood_call", "nest_beat", "nest_door", "claw_swipe", "slam", "burrow", "wing",
 		# the giant beasts (planets/giants/)
 		"giant_far", "giant_roar", "giant_growl", "giant_hurt", "giant_death", "giant_rumble", "giant_burst", "giant_sand", "giant_bite",
 		"giant_spit", "giant_stone", "giant_inhale", "giant_gulp", "giant_slam", "giant_crack",

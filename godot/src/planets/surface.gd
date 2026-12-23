@@ -300,10 +300,8 @@ func setup(game, o := {}):
 	calm = "--surface-calm" in args
 	cam = player.p
 	started = true
-	# your gear, if you went down here on this contract
-	if g.get("loadout") != null and str(mission.get("id", "")) != "":
-		for b in g.loadout.boxes_for(str(mission.id)):
-			drops.append({"p": Vector2(float(b.p[0]), float(b.p[1])), "items": b.items, "kind": "box", "box": b, "name": "Body box"})
+	# your gear, if you died here
+	restore_boxes()
 	# v0.181 down through the clouds: fly the final approach onto your pad here
 	var ld = g.get("landing")
 	if ld != null and bool(ld.get("fly_in")):
@@ -1948,7 +1946,7 @@ func update_near():
 	for d in drops:
 		if p.distance_to(d.p) < 32.0 and not (d.items as Array).is_empty() and (cut >= 34.0 or p.distance_to(d.p) < cut):
 			near = {"kind": "drop", "d": d, "at": d.p}
-			prompt = g.controls.prompt("interact") + (" Open your body box" if d.kind == "box" else " Skin %s" % str(d.who) if d.has("an") else " Search them" if d.get("cuffed", false) else " Search the body")
+			prompt = g.controls.prompt("interact") + (box_prompt(d) if d.kind == "box" else " Skin %s" % str(d.who) if d.has("an") else " Search them" if d.get("cuffed", false) else " Search the body")
 			return
 	var fl: Dictionary = g.dropped.in_reach() if g.get("dropped") != null else {}
 	if not fl.is_empty():
@@ -2048,6 +2046,10 @@ func use_ship():
 	if not Dropships.take_off(self):
 		return            # they're on you: the engines spool while you hold the ramp
 	leave()
+
+## You can land here with or without a contract, so gear waits for the place.
+func body_key() -> String:
+	return "site:" + str(site.key)
 
 func site_key_now() -> String:
 	return str(opts.get("site_key", site.get("key", "")))

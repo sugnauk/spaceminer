@@ -52,7 +52,7 @@ const C_STAIRS := Color(0.3, 0.42, 0.5)
 ## Icons and colours of points of interest by kind (drawn by the views).
 const POI_COL := {"lift": Color("#56d8ff"), "exit": Color("#8fe07a"), "stairs": Color("#8d99a8"), "door": Color("#f6e3a6"),
 	"desk": Color("#f6e3a6"), "shop": Color("#f6e3a6"), "ship": Color("#8fe07a"), "seat": Color("#8fe07a"), "bench": Color("#dff2fa"),
-	"objective": Color("#ff5468"), "pad": Color("#e1cf82"), "service": Color("#bc9ef9"), "kiosk": Color("#f6e3a6")}
+	"objective": Color("#ff5468"), "box": Color("#4dffe6"), "pad": Color("#e1cf82"), "service": Color("#bc9ef9"), "kiosk": Color("#f6e3a6")}
 ## Room colours by the exchange's sectors (shop_items.gd SECTORS order).
 const SECTOR_COL := [Color("#ff7ab8"), Color("#ff6a4a"), Color("#ffb04a"), Color("#56d8ff"), Color("#8fe07a"), Color("#c9a6ff"), Color("#7ce08a")]
 const SECTOR_NAME := ["Looks", "Arms and armour", "Food and supplies", "Ship parts", "Fleet and base", "Services", "Decor"]
@@ -61,7 +61,7 @@ const SHOP_ICON := {"contracts": "jobs", "hidden": "backroom", "yard": "ship", "
 	"outfit": "gear", "outfit2": "ore", "gear": "industry", "systems": "module", "ordnance": "combat", "fleet": "fleet", "modules": "home", "haulers": "crate",
 	"bots": "chip", "decor": "leaf", "paint": "drop"}
 const POI_ICON := {"lift": "exchange", "exit": "ship", "ship": "ship", "seat": "play", "door": "fleet", "stairs": "exchange", "desk": "coin", "shop": "coin", "bench": "craft",
-	"objective": "alert", "pad": "ship", "service": "gear", "kiosk": "cell"}
+	"objective": "alert", "box": "armour", "pad": "ship", "service": "gear", "kiosk": "cell"}
 const ROOM_ICON := {"cargo": "crate", "med": "medpen", "hangar": "ship", "bay": "ship", "hold": "crate", "armoury": "gun", "workshop": "craft", "quarters": "home", "cabin": "home", "common": "people",
 	"crew": "people", "hub": "overlay", "bridge": "play", "cockpit": "play", "hydro": "leaf", "trophy": "trophy", "cells": "cuffs", "engine": "power", "pad": "ship", "airlock": "ship",
 	"observ": "galaxy", "refin": "ingot", "hire": "people", "market": "coin", "district": "map"}
@@ -574,8 +574,15 @@ func _tiles_floor(n: Node) -> Dictionary:
 	var ob: Dictionary = n.get("objective") if n.get("objective") is Dictionary else {}
 	if ob.has("p") and str(ob.get("kind", "none")) != "none":
 		pois.append({"p": ob.p, "kind": "objective", "name": "Objective", "live": true})
+	_boxes(n, pois)
 	return {"id": "site", "name": "DECK", "label": "Deck", "short": "Deck", "sub": "", "rect": rect, "cell": r.cell, "tex": r.texture(), "img": r.img,
 		"rooms": rooms, "pois": pois}
+
+## The gear you died with, while it waits here.
+func _boxes(n: Node, pois: Array):
+	for d in n.drops:
+		if str(d.kind) == "box" and not (d.items as Array).is_empty():
+			pois.append({"p": d.p, "kind": "box", "name": "Your gear", "live": true})
 
 ## Planet sites (capital cities, landing zones, outposts, camps): terraces
 ## shaded by height, paths, pads and plazas, every shop and kiosk.
@@ -660,6 +667,7 @@ func _surface(n: Node) -> Dictionary:
 	var ob: Dictionary = n.get("objective") if n.get("objective") is Dictionary else {}
 	if ob.has("p") and str(ob.get("kind", "none")) != "none" and not ob.get("done", false):
 		pois.append({"p": ob.p, "kind": "objective", "name": "Contract objective", "live": true})
+	_boxes(n, pois)
 	return {"id": "site", "name": "SITE", "label": "Site", "short": "Site", "sub": "", "rect": rect, "cell": r.cell, "tex": r.texture(), "img": r.img,
 		"rooms": rooms, "pois": pois}
 

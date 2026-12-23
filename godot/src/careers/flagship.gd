@@ -385,10 +385,19 @@ func on_lost(s: Dictionary):
 	st().parked = {}
 	st().spawn = false
 	recall_wing()
-	st().stowed.erase(str(cap))
+	sink_hangar(cap)
+	var on_ship: Array = g.losses.clear_ship(cap)
 	var c: Dictionary = g.ownership.file(cap)
 	var how := ("claim paid, back at your base in %s" % g.ownership.clock(float(c.get("left", 0.0)))) if bool(c.get("paid", false)) else ("claim filed: pay %s CR to start it" % g.fmt(float(c.get("fee", 0.0))))
-	g.combat.alert("Your %s was destroyed. Insurance %s; its hangar's ships are back in your fleet" % [nm, how], Color("#ff5a4a"))
+	g.combat.alert("Your %s was destroyed. Insurance %s" % [nm, how], Color("#ff5a4a"))
+	if not on_ship.is_empty():
+		g.losses.tell("%s destroyed" % nm, "You weren't aboard. What you kept there was.", [], on_ship)
+
+## A capital went down with these ships in its hangar: each gets a claim.
+func sink_hangar(cap: int):
+	for i in stowed(cap).duplicate():
+		g.ownership.file(int(i))
+	st().stowed.erase(str(cap))
 
 # ------------------------------------------------------------ bay wingmen
 

@@ -419,17 +419,17 @@ func short_text(m: Dictionary) -> String:
 
 # ----------------------------------------------------------- animal parts
 
-## An animal part in your pack and the ship's lockers.
+## An animal part in your pack, the ship's lockers and your base's safe.
 func loot_have(k: String) -> int:
-	return g.loadout.pack_count(k) + int(g.loadout.locker().get(k, 0))
+	return g.loadout.pack_count(k) + int(g.loadout.locker().get(k, 0)) + int(g.losses.safe().get(k, 0))
 
 func take_loot(k: String, n: int):
 	n -= g.loadout.pack_take(k, n)
-	var lk: Dictionary = g.loadout.locker()
-	if n > 0 and lk.has(k):
-		lk[k] = int(lk[k]) - n
-		if int(lk[k]) <= 0:
-			lk.erase(k)
+	for lk in [g.loadout.locker(), g.losses.safe()]:
+		var m := mini(maxi(n, 0), int(lk.get(k, 0)))
+		if m > 0:
+			g.gear._add(lk, k, -m)
+			n -= m
 
 func loot_cost(b: Dictionary) -> float:
 	var v := 0.0
