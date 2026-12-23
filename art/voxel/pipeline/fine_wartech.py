@@ -1,5 +1,6 @@
-"""WarTech Arms' wider range in the fine style (fine_kit.py): warships after
-the shapes of real combat aircraft, under WarTech's own names and marks.
+"""WarTech Arms' wider range in the fine style (fine_kit.py): six warships
+after the shapes of real combat aircraft and three that belong only in space,
+under WarTech's own names and marks.
 Units are hull voxels, x forward, port +y.
 
   tusker      S  tank buster: straight wings, two engines on its back, one gun
@@ -8,10 +9,12 @@ Units are hull voxels, x forward, port +y.
   cataphract  M  assault gunship: stepped bubbles, lift fans, rocket pods
   warhammer   L  heavy bomber: long swept wings, eight engines in pairs
   bombard     L  missile ship: a flying boat with six launch tubes on its back
+  partisan    S  duellist: a needle between two charged tines, four burners
+  poleaxe     L  assault bomber: a hammerhead of launch cells, bare reactors
+  culverin    L  siege ship: a coil gun as long as the hull, lopsided round it
 """
 import numpy as np
 
-from fine_crews import ring
 from fine_kit import Hull
 from fine_small import cargo
 
@@ -415,9 +418,203 @@ def bombard():
     return m
 
 
-MODELS = {"vx_ship_" + f.__name__: f for f in (tusker, stiletto, broadsword, cataphract, warhammer, bombard)}
+def partisan():
+    """A blade gripped by its engines: a thin needle cabin with two long
+    forward tines, and four burners on crossed struts behind it."""
+    m = Hull(100, 66, 28, 0.46)
+    # tines: long curved blades standing clear of the hull, charged between
+    tine = [(48, 9.4), (30, 14.6), (6, 17.4), (-14, 15), (-22, 9), (-14, 8.4), (-4, 12.4), (8, 13.4), (28, 11.4)]
+    m.prism(tine, 7.4, 12.6, G1, bevel=1.4, under=1.4)
+    d = m.dist(tine)
+    m.ink((d > 0) & (d < 1.0) & (m.a2 > 13 - np.maximum(m.x2 - 14, 0) * 0.16), R)
+    m.prism([(20, 13.4), (4, 16), (-10, 14.4), (-4, 13.6), (6, 14.4)], 10, 14.2, P, bevel=0.8, trim=G, tw=0.6)
+    for x in (4, 12, 20):
+        m.tube((x, 11.8, 10), (x + 1.4, 11.8, 10), 1.6, P)
+        m.fill((np.abs(m.X - x - 0.7) < 0.6) & (m.AY > 9.8) & (m.AY < 12.2) & (np.abs(m.Z - 10) < 1.0), "lamp_red")
+    for s in (1, -1):
+        m.anchor("muzzle", 47, 9.4 * s)
+    # needle
+    m.loft([(-30, 3.6, 5, 10, 15), (-16, 5.2, 3.4, 9.6, 16), (0, 4.8, 3.8, 9.4, 15.4), (16, 3.6, 5, 9.2, 13.4), (30, 2.0, 6.6, 9, 11.2), (41, 0.5, 8.2, 8.9, 9.6)], G2, top=1.8, bot=1.8)
+    m.paint((m.X > 31) & (m.AY < 4), R, only=(G2,))
+    m.paint((np.abs(m.Z - 9.4) < 0.45) & (m.AY < 7) & (m.X > -26) & (m.X < 30), R, only=(G2,))
+    m.canopy([(-2, 2.6, 11, 13.4, 16.4), (5, 3.6, 10, 13, 18), (13, 3.2, 9, 12, 16), (21, 1.9, 8, 10.6, 12.6), (25, 0.7, 8, 10, 10.6)], P, bows=(5, 14), rim=0.7)
+    m.anchor("seat", 9, 0)
+    # open reactor between needle and burners: red core in a cage
+    m.tube((-34, 0, 11), (-24, 0, 11), 3.4, "lamp_red", yside=False)
+    m.tube((-34, 0, 11), (-24, 0, 11), 2.4, "ember", yside=False)
+    for x in (-34, -30.4, -26.8):
+        m.tube((x, 0, 11), (x + 1.2, 0, 11), 5.2, G, yside=False)
+    m.prism([(-6, 0), (-7, 2.4), (-22, 3.6), (-25, 3), (-25, 0)], 13, 18.4, G, bevel=1.2, trim=P, tw=0.7)
+    m.sheet(m.rect(-21.5, -14, -1, 2.0), "orange", 1)
+    m.sheet(m.rect(-13, -7, -1, 0.8), R, 1)
+    # crossed struts and four burners: upper pair out wide, lower pair tucked in
+    for y, z in ((19, 21), (12.6, 4.6)):
+        m.tube((-28, 3, 11), (-36, y, z), 1.8, G)
+        m.tube((-34, 3, 11), (-41, y, z), 1.2, P)
+    for y, z, r in ((19, 21, 4.4), (12.6, 4.6, 3.6)):
+        m.loft([(-44, r * 0.95, z - r, z, z + r), (-36, r, z - r, z, z + r), (-28, r * 0.7, z - r * 0.7, z, z + r * 0.7), (-20, 0.4, z - 0.4, z, z + 0.4)], G1, yc=y, top=2, bot=2)
+        m.paint((np.hypot(m.AY - y, m.Z - z) < r + 1) & (m.X > -26), R, only=(G1,))
+        m.paint((np.hypot(m.AY - y, m.Z - z) < r + 1) & (np.abs(m.X + 36) < 0.8), P, only=(G1,))
+        m.bell(-49, y, z, r * 0.95, 6, band=R2)
+    # swept radiator vanes on the wide burners
+    m.prism([(-30, 22), (-38, 31.4), (-46, 32.4), (-43, 22)], 20, 22, "radiator", trim=R, tw=0.8)
+    m.ink((np.mod(np.floor((m.x2 + m.a2 * 0.6) / 1.4), 3) == 0) & (m.dist([(-30, 22), (-38, 31.4), (-46, 32.4), (-43, 22)]) > 1), "dark")
+    m.anchor("door", -10, -6)
+    m.edges(EDGE, 1.0)
+    m.anchor("tractor", -6, 0)
+    m.nav(-43.5, 31, -34)
+    cargo(m, [(-18, 5), (-10, 5), (0, 5)])
+    return m
+
+
+def poleaxe():
+    """Heavy bomber: a wide armoured hammerhead full of launch cells, driven
+    by a naked reactor spine and four great engine blocks at the far end."""
+    m = Hull(152, 100, 40, 0.68)
+    # head: a broad slab, notched in the middle, cheeks swept forward
+    head = [(52, 0), (52, 7), (62, 13), (70, 30), (72, 42), (64, 47.4), (46, 47.4), (34, 40), (28, 22), (22, 12), (22, 0)]
+    m.prism(head, 4, 19, G2, bevel=3.4, under=3.4)
+    for p in ([(58, 15), (64.6, 29), (52, 29), (42, 24), (38, 15)], [(65, 31), (67, 41), (62, 44.4), (48, 44.4), (40, 38.6), (38, 31)]):
+        m.prism(p, 17, 21.8, G1, bevel=1.4, trim=G, tw=1.0)
+    d = m.dist(head)
+    m.ink((d > 0) & (d < 2.2) & (m.x2 > 53) & (m.a2 > 9), R)
+    # launch cells: four square mouths a side in the hammer's face
+    for y, x in ((17, 64.4), (24, 67.6), (31, 70.4), (38, 71.6)):
+        r = (m.X > x - 6) & (np.abs(m.AY - y) < 2.7)
+        m.fill(r & (np.abs(m.Z - 11.5) < 4.0), P, only_solid=True)
+        m.fill(r & (np.abs(m.AY - y) < 2.0) & (np.abs(m.Z - 11.5) < 3.2), "empty")
+        m.fill((np.abs(m.X - x + 5.4) < 0.8) & (np.abs(m.AY - y) < 2.0) & (np.abs(m.Z - 11.5) < 3.2), "lamp_red")
+        for s in (1, -1):
+            if y in (17, 31):
+                m.anchor("muzzle", x, y * s)
+    # cell hatches on top, two rows, one red
+    for i, (x, y) in enumerate(((46, 19.5), (53, 22), (46, 35.5), (54, 35.5))):
+        q = (np.abs(m.x2 - x) < 2.6) & (np.abs(m.a2 - y) < 3.0)
+        m.sheet(q, R if i in (1, 2) else P, 1)
+        m.ink(q & (np.abs(m.x2 - x) < 0.5), "dark")
+    # hammer ends
+    m.prism([(74, 45), (66, 49.4), (42, 49.4), (32, 44), (46, 44)], 2, 13, G, bevel=1.8, under=1.8, trim=R, tw=1.0)
+    # bridge: an armoured wedge set back in the notch
+    m.loft([(12, 6.6, 8, 14, 24), (26, 9.6, 5, 14, 28), (40, 9.4, 4, 13, 27), (51, 5.6, 5, 12, 20.6), (57, 2.0, 8, 12, 15)], G1, top=2.6, bot=2.4)
+    b = (m.X > 34) & (m.X < 54) & (m.Z > 20.6) & (m.Z < 24.6) & (m.AY < 10)
+    m.paint(b, "glass", only=(G1,))
+    m.paint(b & (np.mod(np.arctan2(m.Y, m.X - 30) + 0.1, 0.36) < 0.09), P, only=("glass",))
+    m.paint(b & (m.Y > 0.6) & (m.Y < 3.4), "engine_dim", only=("glass",))
+    m.anchor("seat", 42, 0)
+    m.sheet(m.rect(14, 24, -1, 4.4), "orange", 1)
+    m.pad(6, 0, 4.6, 24.0)
+    # spine: four longerons round glowing cells, ribbed like a ladder
+    m.loft([(-46, 5, 6, 13, 20), (12, 5, 6, 13, 20)], "dark", top=2.2, bot=2.2)
+    for x in (-34, -22, -10):
+        m.tube((x - 4, 0, 13), (x + 4, 0, 13), 7.4, "ember", yside=False)
+        m.tube((x - 4, 0, 13), (x + 4, 0, 13), 6.6, "lamp_red", yside=False)
+        m.paint((np.abs(m.X - x) < 4) & (np.hypot(m.Y, m.Z - 13) < 7.6) & (np.mod(np.floor((m.X - x + 4) / 1.36), 3) == 1), "dark")
+        for q in (-5.6, 4.2):
+            m.tube((x + q, 0, 13), (x + q + 1.6, 0, 13), 9.4, G, yside=False)
+    for y, z in ((6.4, 21), (6.4, 5.4)):
+        m.tube((-48, y, z), (16, y, z), 1.7, P)
+    # radiator wings off the spine, glowing at the root
+    rad = [(6, 9), (-2, 30), (-30, 34), (-40, 9)]
+    m.prism(rad, 12, 14.6, "radiator", trim=G, tw=1.6)
+    dr = m.dist(rad)
+    m.ink((dr > 1.6) & (np.mod(np.floor(m.a2 / 1.36), 3) == 0), "dark")
+    m.ink((dr > 1.6) & (m.a2 < 14) & (np.mod(np.floor(m.a2 / 1.36), 3) == 1), "lamp_red_dim")
+    for x in (-4, -18, -32):
+        m.tube((x, 7, 13), (x - 2, 29, 13), 1.5, G1)
+    # engine blocks: two high and close, two low and wide
+    m.prism([(-42, 0), (-44, 20), (-54, 24), (-62, 22), (-62, 0)], 5, 24, G2, bevel=2.4, under=2.4, trim=G, tw=1.2)
+    for y, z, r, x in ((9.4, 22, 7.6, -66), (23.4, 11, 7.6, -62)):
+        m.loft([(x, r * 0.95, z - r, z, z + r), (x + 14, r, z - r, z, z + r), (x + 26, r * 0.6, z - r * 0.5, z, z + r * 0.5)], G1, yc=y, top=3, bot=3)
+        for q in (4, 12):
+            m.paint((np.abs(m.X - x - q) < 1.0) & (np.abs(m.AY - y) < r + 0.5) & (m.Z > z - r - 1) & (m.Z < z + r + 1), R if q == 12 else P, only=(G1,))
+        m.bell(x - 8, y, z, r * 0.92, 9, band=R2)
+    m.paint((np.abs(m.Z - 8) < 0.7) & (m.AY > 44) & (np.mod(np.floor(m.X / 1.36), 4) < 2) & (m.X < 66), "window", only=(G,))
+    m.anchor("door", 18, -11.5)
+    m.edges(EDGE, 1.0)
+    m.anchor("tractor", 0, 0)
+    m.nav(44, 48.6, -60)
+    cargo(m, [(-24, 14), (-10, 14), (30, 14)])
+    return m
+
+
+def culverin():
+    """Siege ship: one enormous coil gun with a ship built round it. The bridge
+    hangs off the port side, the ammunition drum off the starboard."""
+    m = Hull(156, 88, 44, 0.7)
+    zc = 15.0
+    # the gun: two armoured rails with an open, glowing bore between them
+    rail = [(74, 5.4), (70, 11.4), (52, 13), (-30, 13), (-36, 9), (-36, 3.6), (70, 3.6)]
+    m.prism(rail, 9, 21, G1, bevel=2.0, under=2.0, trim=G, tw=1.0)
+    m.ink((np.abs(m.dist(rail) - 0.5) < 0.6) & (m.a2 < 5) & (m.x2 > -20), R)
+    m.fill((np.abs(m.Y) < 3.0) & (m.X > -34) & (m.X < 66) & (np.abs(m.Z - 11) < 1.4), "dark")
+    m.fill((np.abs(m.Y) < 1.6) & (m.X > -34) & (m.X < 64) & (np.abs(m.Z - 12.4) < 0.9), "lamp_red")
+    m.fill((np.abs(m.Y) < 0.8) & (m.X > -34) & (m.X < 60) & (np.abs(m.Z - 13) < 0.8), "ember")
+    # coils: heavy hoops that clamp the rails, growing toward the breech
+    for k, x in enumerate((60, 46, 32, 18, 4, -10)):
+        r = 11.0 + k * 0.75
+        q = np.hypot(m.Y, (m.Z - zc) * 1.12)
+        on = np.abs(m.X - x) < 2.9
+        m.fill(on & (q < r + 2.4) & (q > r - 2.4), G2)
+        m.fill((np.abs(m.X - x) < 1.0) & (q < r + 3.2) & (q > r - 1), R if k % 2 == 0 else P)
+        m.paint((np.abs(np.abs(m.X - x) - 2.6) < 0.5) & (q < r - 0.4) & (q > r - 3), "lamp_red")
+        for s in (1, -1):
+            m.fill(on & (np.abs(m.Y - s * (r + 2.6)) < 2.0) & (np.abs(m.Z - zc) < 3.4), G)
+    # muzzle: forked jaws
+    m.prism([(77, 6.4), (74, 15), (64, 17), (56, 12.4), (58, 5)], 7, 23, G2, bevel=2.4, under=2.4, trim=R, tw=1.1)
+    m.anchor("muzzle", 77, 0)
+    # breech and reactor: a caged sphere
+    m.prism([(-22, 0), (-24, 15), (-34, 20), (-44, 18), (-48, 0)], 4, 24, G2, bevel=2.6, under=2.6, trim=G, tw=1.2)
+    s2 = (m.X + 41) ** 2 + m.Y ** 2 + (m.Z - 21) ** 2
+    m.fill(s2 < 13.4 ** 2, "dark")
+    m.fill((s2 < 13.4 ** 2) & (s2 > 12 ** 2) & (np.abs(m.Z - 21) > 1.5) & (np.mod(np.arctan2(m.Y, m.X + 41) + 0.12, np.pi / 4) > 0.24), "ember")
+    m.fill((s2 < 14.4 ** 2) & (np.mod(np.arctan2(m.Y, m.X + 41) + 0.12, np.pi / 4) < 0.24), G)
+    m.fill((s2 < 14.8 ** 2) & (np.abs(m.Z - 21) < 1.5), P)
+    m.fill((np.hypot(m.X + 41, m.Y) < 5) & (m.Z > 30) & (m.Z < 36), G1)
+    m.ink(np.hypot(m.x2 + 41, m.y2) < 3, R)
+    # port side: the bridge on its own arm
+    m.prism([(20, 12), (14, 26), (-2, 26), (-8, 12)], 11, 18, G, bevel=1.4, under=1.4, both=False)
+    br = [(44, 28), (40, 34), (24, 38.6), (-14, 38.6), (-24, 33), (-22, 24), (28, 22)]
+    m.prism(br, 6, 22 - np.maximum(m.x2 - 22, 0) * 0.42, G1, bevel=2.2, under=2.6, trim=G, tw=1.0, both=False)
+    m.prism([(28, 26), (26, 34), (8, 36), (2, 32), (4, 25)], 19, 27.4, G2, bevel=1.8, trim=P, tw=0.9, both=False)
+    b = (m.Z > 22) & (m.Z < 25.4) & (m.X > 9) & (m.Y > 22)
+    m.paint(b, "glass", only=(G2, P))
+    m.paint(b & (np.mod(m.X + m.Y, 4.2) < 0.9), P, only=("glass",))
+    m.paint((m.Y > 36) & (np.abs(m.Z - 13) < 0.8) & (np.mod(np.floor(m.X / 1.4), 4) < 2) & (m.X < 22) & (m.X > -14), "window", only=(G1,))
+    m.sheet((m.x2 > -17) & (m.x2 < -6) & (m.y2 > 27) & (m.y2 < 34), "orange", 1)
+    m.anchor("seat", 20, 30)
+    m.mast(-3, 30, 7)
+    # starboard side: the ammunition drum
+    m.tube((-22, -28, 15), (14, -28, 15), 11.0, G1, yside=False)
+    for x in (-22, -10.4, 1.2, 12.4):
+        m.tube((x, -28, 15), (x + 1.8, -28, 15), 11.8, R if x in (-22, 12.4) else P, yside=False)
+    an = np.arctan2(m.Z - 15, m.Y + 28)
+    q = np.hypot(m.Y + 28, m.Z - 15)
+    m.fill((m.X > 13) & (m.X < 17) & (q < 9.6) & (np.mod(an, np.pi / 3) > 0.34) & (q > 4), LT)
+    m.fill((m.X > 13) & (m.X < 18) & (q < 3), G)
+    m.paint((q > 10) & (q < 11.6) & (np.mod(an + 0.2, np.pi / 4) < 0.18) & (m.X > -20) & (m.X < 12), "dark", only=(G1,))
+    m.prism([(10, -12), (6, -19), (-12, -19), (-18, -12)], 11, 19, G, bevel=1.2, both=False)
+    # three main engines round the reactor, on splayed arms
+    m.prism([(-34, 12), (-44, 32), (-60, 34), (-58, 10)], 9, 17, G2, bevel=1.8, under=1.8, trim=G, tw=1.2)
+    m.loft([(-66, 7.6, 5, 13, 21), (-52, 8, 4.6, 13, 21.4), (-38, 4, 8, 13, 18)], G1, yc=30, top=2.4, bot=2.4)
+    m.paint((np.abs(m.X + 52) < 1.2) & (m.AY > 21), R, only=(G1,))
+    m.bell(-74, 30, 13, 7.4, 9, band=R2)
+    m.prism([(-50, 0), (-50, 10), (-64, 10), (-64, 0)], 5, 21, G1, bevel=2, under=2, trim=P, tw=1.0)
+    m.bell(-73, 0, 13, 7.6, 10, band=R2)
+    m.barrel(56, 82, 14, 11, 1.6, hot="lamp_red_dim")
+    m.pad(-32, 14, 4.2, 24.0)
+    m.anchor("door", 4, 39)
+    m.edges(EDGE, 1.0)
+    m.anchor("tractor", 0, 0)
+    m.nav(-52, 37, -63)
+    cargo(m, [(-26, 14), (-12, 14), (8, 14)])
+    return m
+
+
+MODELS = {"vx_ship_" + f.__name__: f for f in (tusker, stiletto, broadsword, cataphract, warhammer, bombard, partisan, poleaxe, culverin)}
 USED = {
     "tusker": (70, dict(dirt=1.4, chips=1.5, rust=1.1)), "stiletto": (40, dict(dirt=1.0, chips=1.2, rust=0.5)),
     "broadsword": (90, dict(dirt=1.1, chips=1.2, rust=0.6)), "cataphract": (100, dict(dirt=1.4, chips=1.5, rust=1.1)),
+    "partisan": (50, dict(dirt=1.0, chips=1.2, rust=0.5)), "poleaxe": (150, dict(dirt=1.2, chips=1.3, rust=0.9)),
+    "culverin": (140, dict(dirt=1.3, chips=1.3, rust=1.0)),
     "warhammer": (130, dict(dirt=1.2, chips=1.2, rust=0.8)), "bombard": (150, dict(dirt=1.3, chips=1.3, rust=1.4)),
 }
