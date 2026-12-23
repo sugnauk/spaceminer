@@ -58,7 +58,7 @@ def blank(length, height, at):
 
 
 # Sizes follow the guns: a tube is thinner than the receiver it sits on, a
-# bell or a can about as thick as it, and nothing is longer than half the gun.
+# can is as thin as the barrel, and nothing is longer than half the gun.
 # Each comes in two sizes: small ones go on guns up to SMALL cells long.
 
 SMALL = 22
@@ -150,39 +150,39 @@ JaaaaaJ
 
 
 def hush(small=False):
-    """Hush silencer: a long round can, vented, with the maker's band."""
-    s = blank(7 if small else 11, 5, (0, 2))
+    """Hush silencer: a slim round can no thicker than the barrel, with the
+    maker's band."""
+    s = blank(4 if small else 7, 4, (0, 2))
     if small:
-        return turned(s, 0, 2, [(1, 1, "steel2"), (2, 2, "gunmetal2"), (1, 2, A), (2, 2, "gunmetal2"), (1, 1, "gunmetal2", (0, "dark"))])
-    return turned(s, 0, 2, [(1, 1, "steel2"), (2, 2, "gunmetal2"), (1, 2, "dark"), (1, 2, "gunmetal2"), (1, 2, "dark"), (1, 2, "gunmetal2"), (1, 2, A),
-                            (2, 2, "gunmetal2"), (1, 1, "gunmetal2", (0, "dark"))])
+        return turned(s, 0, 2, [(1, 1, A), (2, 1, "gunmetal2"), (1, 1, "gunmetal2", (0, "dark"))])
+    return turned(s, 0, 2, [(1, 1, "steel2"), (1, 1, "gunmetal2"), (1, 1, A), (3, 1, "gunmetal2"), (1, 1, "gunmetal2", (0, "dark"))])
 
 
 def longbarrel(small=False):
     """Long barrel: a collar and a bright new length of steel, ringed, with a
     crown at the end."""
-    s = blank(7 if small else 13, 6, (0, 2))
+    s = blank(6 if small else 12, 5, (0, 2))
     if small:
-        return turned(s, 0, 2, [(1, 2, A), (1, 1, A2), (3, 1, "steel2"), (1, 1, "gunmetal"), (1, 1, "gunmetal", (0, "dark"))])
-    turned(s, 0, 2, [(2, 2, A), (1, 1, A2)] + [(1, 1, "steel2"), (1, 1, "steel")] * 3 + [(2, 1, "steel2"), (1, 2, "gunmetal"), (1, 1, "gunmetal", (0, "dark"))])
-    return s.box(11, 12, 5, 6, 1, "gunmetal")
+        return turned(s, 0, 2, [(1, 1, A), (1, 1, A2), (3, 1, "steel2"), (1, 1, "gunmetal", (0, "dark"))])
+    turned(s, 0, 2, [(2, 1, A), (1, 1, A2)] + [(1, 1, "steel2"), (1, 1, "steel")] * 3 + [(2, 1, "steel2"), (1, 1, "gunmetal", (0, "dark"))])
+    return s.box(10, 11, 4, 5, 1, "gunmetal")
 
 
 def howler(small=False):
-    """Howler brake: a round pale muzzle, slotted all round, that screams the
+    """Howler brake: a short pale muzzle, slotted all round, that screams the
     gas out sideways, so the gun stays down."""
-    s = blank(5 if small else 8, 5, (0, 2))
+    s = blank(4 if small else 6, 5, (0, 2))
     if small:
-        return turned(s, 0, 2, [(1, 2, A), (1, 1, "dark"), (1, 2, BONE), (1, 1, "dark"), (1, 2, BONE, (0, "dark"))])
-    return turned(s, 0, 2, [(1, 2, A), (1, 2, BONE), (1, 1, "dark"), (1, 2, BONE), (1, 1, "dark"), (1, 2, BONE), (1, 2, A), (1, 1, "gunmetal2", (0, "dark"))])
+        return turned(s, 0, 2, [(1, 1, A), (1, 1, BONE), (1, 1, "dark"), (1, 1, BONE, (0, "dark"))])
+    return turned(s, 0, 2, [(1, 1, A), (1, 2, BONE), (1, 1, "dark"), (1, 2, BONE), (1, 1, "dark"), (1, 1, A, (0, "dark"))])
 
 
 def bell(small=False):
     """Bell mouth: a round flared horn, hollow."""
-    s = blank(5 if small else 7, 7, (0, 3))
+    s = blank(4 if small else 6, 5, (0, 2))
     if small:
-        return turned(s, 0, 3, [(1, 1, A), (1, 1, "steel2"), (2, 2, "steel2"), (1, 2, A, (1, "dark"))])
-    return turned(s, 0, 3, [(1, 2, A), (2, 1, "steel2"), (2, 2, "steel2"), (1, 3, A), (1, 3, A, (2, "dark"))])
+        return turned(s, 0, 2, [(1, 1, A), (2, 1, "steel2"), (1, 2, A, (1, "dark"))])
+    return turned(s, 0, 2, [(1, 1, A), (3, 1, "steel2"), (1, 2, A), (1, 2, A, (1, "dark"))])
 
 
 # ------------------------------------------------------------- under the barrel

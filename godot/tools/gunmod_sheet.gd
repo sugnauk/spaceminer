@@ -22,8 +22,8 @@ func _process(_dt: float) -> bool:
 	RenderingServer.render_loop_enabled = frame > 45
 	var args := OS.get_cmdline_user_args()
 	if frame == 40:
-		if root.has_node("LoadingScreen"):
-			root.get_node("LoadingScreen").free()
+		if is_instance_valid(game.loading):
+			game.loading.queue_free()
 		var layer := CanvasLayer.new()
 		layer.layer = 120
 		root.add_child(layer)
