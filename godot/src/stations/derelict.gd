@@ -65,6 +65,7 @@ const Blasts := preload("res://src/art/blasts.gd")
 const Energy := preload("res://src/art/energy.gd")
 const Boosts := preload("res://src/onfoot/boosts.gd")
 const CrateLoot := preload("res://src/onfoot/crate_loot.gd")
+const Rarity := preload("res://src/onfoot/rarity.gd")
 const Throwables := preload("res://src/onfoot/throwables.gd")
 const Acts := preload("res://src/onfoot/acts.gd")
 const GunFeel := preload("res://src/onfoot/gun_feel.gd")
@@ -2930,7 +2931,7 @@ func update_near():
 	for d in drops:
 		if p.distance_to(d.p) < 28.0 and not (d.items as Array).is_empty():
 			near = {"kind": "drop", "d": d}
-			prompt = g.controls.prompt("interact") + (box_prompt(d) if d.kind == "box" else " Skin %s" % str(d.who) if d.has("an") else " Search them" if d.get("cuffed", false) else " Search the body")
+			prompt = g.controls.prompt("interact") + (box_prompt(d) if d.kind == "box" else " Skin %s" % str(d.who) if d.has("an") else " Search them" if d.get("cuffed", false) else " " + str(d.get("ask", "Search the body")))
 			return
 	for cg in cargo:
 		if not cg.gone and p.distance_to(cg.p) < 30.0:
@@ -2965,7 +2966,8 @@ func interact():
 		"objective":
 			objective.taken = true
 			if objective.kind == "vault":
-				var vi: Array = vault_loot()
+				var vi: Array = CrateLoot.cover(vault_loot())
+				drops.append({"p": objective.p + Vector2(0, 22), "items": vi, "kind": "body", "name": "The vault", "hint": "What you left in it.", "ask": "Search the vault"})
 				open_loot("THE VAULT", "Relic gear. Take what fits; the alarm is already ringing.", vi)
 			g.ground.crime(mission)
 			raise_alarm()
@@ -3049,13 +3051,8 @@ func open_crate(c: Dictionary):
 	if not c.open:
 		c.open = true
 		g.audio.play("collect", Vector2.ZERO)
-		c.items = crate_loot(c)
+		c.items = CrateLoot.cover(crate_loot(c))        # the search uncovers them (ui/loot_reveal.gd)
 		save_crate(c)
-		var top := CrateLoot.best(c.items)
-		if top != "" and not g.smoke:
-			var r := CrateLoot.band_of(top)
-			g.audio.play("discover", Vector2.ZERO)
-			g.notify("%s find: %s" % [str(g.personal.RARITY[r]).capitalize(), g.loadout.item_name(top)], Color(g.personal.RARITY_COL[r]))
 	acts.then(0.45 if t - float(c.get("lid_t", -9.0)) < 0.1 else 0.15, func(): open_loot("SUPPLY CRATE" if not c.rare else "VAULT CRATE", "Take what fits in your inventory.", c.items, func(): save_crate(c)))
 
 ## Credits you turn up, with your armour's perk.
@@ -3951,7 +3948,11 @@ func draw_room(v):
 				v.add_light(d.p, 14.0, 60.0, Color(0.3, 1.0, 0.9), 0.7 + 0.3 * sin(t * 3.0))
 			else:
 				v.put("vx_int_loot_drop", d.p + Vector2(10, 7), 0.5, 0.65, Color(0, 0, hl, 1), deck_z, d.p.y - 2.0)
-				v.add_light(d.p, 10.0, 34.0, Color(1.0, 0.75, 0.3), 0.45)
+				var best := CrateLoot.glow_of(d.items)
+				if best >= Rarity.EPIC:
+					Rarity.light(v, d.p, deck_z + 12.0, best, t)
+				else:
+					v.add_light(d.p, 10.0, 34.0, Color(1.0, 0.75, 0.3), 0.45)
 	for cg in cargo:
 		if not cg.gone and visible_at(cg.p, 30.0):
 			var hl2 := 0.3 if near is Dictionary and near.get("cg") == cg else 0.0
@@ -3968,6 +3969,8 @@ func draw_room(v):
 			v.put(acts.crate_model(c), c.p, 0.0, 1.0 if not c.rare else 1.4, Color(0, 0, 0.3 if near is Dictionary and near.get("c") == c else 0.0, 1), deck_z, c.p.y)
 			if not c.open:
 				v.add_light(c.p, 20.0 + floor_rise(c.p), 50.0, Color(1.0, 0.8, 0.3) if not c.rare else Color(0.8, 0.4, 1.0), 0.6)
+			else:
+				Rarity.light(v, c.p, deck_z + 16.0, CrateLoot.glow_of(c.get("items", [])), t)
 	if str(objective.kind) == "core" and not objective.taken:
 		v.put("vx_int_pedestal", objective.p, 0.0, 1.0, tint(SITE_SLOT), 0.0, objective.p.y)
 		if v.has_sprite("vx_holo_range"):

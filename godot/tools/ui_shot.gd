@@ -5,11 +5,12 @@ extends SceneTree
 ## A page is any ui.open() id (inventory, c_all, galaxy, settings ...),
 ## "hud" (flying, no window), "hud_fight" (weapons free, toasts piled up), or "set:<page>" for a settings page
 ## (audio, display, access, controls, game), "loot" for a searched body
-## (the loot panel), "crate:<tier>[:vault]" for a mission crate with a good find in it, "fac:<page>" for a Factions page (rep, standing, trade, tech). "<page>@<px>" scrolls the window down first.
+## (the loot panel), "crate:<tier>[:vault]" for a mission crate with a good find in it, "search:<tier>:<seconds>" for one being searched, "fac:<page>" for a Factions page (rep, standing, trade, tech). "<page>@<px>" scrolls the window down first.
 ## "died_ship" the card after losing your ship, "site died_site" the one after dying on foot.
 ## "title", "pause" and "loading" are the front menus and loading screen.
+## "site_fine" is a boarded site with a find of each tier on the floor,
 ## "creator:<mode>[:<tab>[:<section>[:<n>]]]" is the character screen,
-## "zone:<shop id>" a station shop's floor, "city:<shop id>" a capital's.
+## "zone:<shop id>[:<tier>]" a station shop's floor, "city:<shop id>" a capital's.
 ## Saves out_dir/<page>.png.
 
 var game: Node
@@ -98,6 +99,10 @@ func _process(_dt: float) -> bool:
 				game.dropped.drop("gun:x", 1, {"from": "ready", "i": 0})
 				game.dropped.drop("chip", 3)
 				game.dropped.drop("suit:helmet:scav", 1)
+				if str(pages[step]) == "site_fine":     # one find of each tier, laid out in a row
+					var row: Array = [["gun:rifle:1", 1], ["gun:dmr:2", 1], ["jewel", 1], ["chip", 2]]
+					for i in range(row.size()):
+						game.dropped.list(game.dropped.here()).append({"k": row[i][0], "n": row[i][1], "a": 0.2, "p": [room.player.p.x + (i - 1.5) * 34.0, room.player.p.y + 26.0]})
 				room.player.p += Vector2(14, 6)
 		if wait == 0:
 			var nm: String = str(pages[step]).replace(":", "_").replace("/", "_")
@@ -175,7 +180,7 @@ func _process(_dt: float) -> bool:
 			ui.notify(t[0], t[1])
 		wait = 40
 		return false
-	elif pg == "site":
+	elif pg == "site" or pg == "site_fine":
 		# board a contract site and drop two things at your feet
 		var gr = game.ground
 		var m: Dictionary = gr.make_offer(false, "clear")
@@ -193,8 +198,9 @@ func _process(_dt: float) -> bool:
 	elif pg == "site_inv":
 		ui.open("inventory")
 		ui.scroll.set_deferred("scroll_vertical", 380)
-	elif pg.begins_with("crate:"):
-		# a mission crate as rolled on a job of tier 1-5 (crate:5), or a vault's (crate:5:vault)
+	elif pg.begins_with("crate:") or pg.begins_with("search:"):
+		# a mission crate as rolled on a job of tier 1-5 (crate:5), or a vault's (crate:5:vault);
+		# search:5:3.2 is one just opened, 3.2 seconds into the search
 		var gr2 = game.ground
 		var m2: Dictionary = gr2.make_offer(false, "clear")
 		var room2 = load("res://src/stations/derelict.gd").new()
@@ -203,10 +209,19 @@ func _process(_dt: float) -> bool:
 		m2.tier = int(pg.get_slice(":", 1))
 		room2.rng.seed = hash(pg)
 		var found: Array = []
+		var room2_loot = room2.CrateLoot
 		while room2.CrateLoot.best(found) == "":
 			found = room2.CrateLoot.sort(room2.merge(room2.CrateLoot.roll(room2, {"rare": pg.ends_with("vault")})))
 		room2.free()
-		ui.root.add_child(load("res://src/ui/win_inventory.gd").LootPanel.new(game, "SUPPLY CRATE", "Take what fits in your inventory.", found))
+		if pg.begins_with("search:"):
+			found = room2_loot.cover(found)
+		var crate = load("res://src/ui/win_inventory.gd").LootPanel.new(game, "SUPPLY CRATE", "Take what fits in your inventory.", found)
+		ui.root.add_child(crate)
+		if pg.begins_with("search:"):
+			var cards = crate.find_children("*", "HFlowContainer", true, false).filter(func(n): return n.has_method("uncover"))[0]
+			for i in range(int(float(pg.get_slice(":", 2)) * 60.0)):
+				cards._process(1.0 / 60.0)
+			cards.set_process(false)       # hold it there for the picture
 	elif pg == "loot":
 		var its: Array = [{"k": "gun:shotgun:1", "n": 1}, {"k": "suit:torso:scrapmail", "n": 1}, {"k": "medpen", "n": 2}, {"k": "tags", "n": 7}, {"k": "cr", "n": 340}]
 		var lp = load("res://src/ui/win_inventory.gd").LootPanel.new(game, "RUSTBANNER RAIDER", "Search them for anything useful.", its)
@@ -236,6 +251,13 @@ func _process(_dt: float) -> bool:
 		if bits[0] == "zone":
 			var z2: int = room2.Items.zone_index(bits[1])
 			room2.player.p = room2.shop_front(z2) + Vector2(0, -16 if room2.Items.ZONES[z2].row == "n" else 16)
+			if bits.size() > 2:            # zone:<shop>:<tier>: beside a gun of that tier
+				var racks: Array = room2.displays.filter(func(d): return int(d.zone) == z2 and str(d.item.kind) == "gun")
+				if not racks.is_empty():
+					var rk: Dictionary = racks[mini(2, racks.size() - 1)]
+					rk.item["r"] = int(bits[2])
+					room2.player.p = rk.p + Vector2(0, 14)
+					room2.near = rk
 			wait = 90
 			return false
 		var cr = room2.Creator.new(game, room2, bits[1], bits[2] if bits.size() > 2 else "", (bits[3] as String).replace("/", ":") if bits.size() > 3 else "")

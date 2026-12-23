@@ -158,6 +158,10 @@ func item_col(k: String) -> Color:
 			return Color("#d9a84a")
 	return Color(str(LOOT.get(k, {}).get("col", "#ffffff")))
 
+## How rare an item is, Common to Relic (0-3): onfoot/rarity.gd.
+func tier_of(k: String) -> int:
+	return load("res://src/onfoot/rarity.gd").of(k)
+
 ## Slots n units of an item take in the pack (0 for things that don't go
 ## in the pack).
 func slots_for(k: String, n: int) -> int:
@@ -651,7 +655,7 @@ func drop_into(items: Array, k: String, n: int) -> int:
 	var m := pack_take(k, n)
 	if m > 0:
 		for e in items:
-			if str(e.k) == k:
+			if str(e.k) == k and not e.has("hid"):
 				e.n = int(e.n) + m
 				return m
 		items.append({"k": k, "n": m})

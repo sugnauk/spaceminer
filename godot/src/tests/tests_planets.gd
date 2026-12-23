@@ -527,7 +527,7 @@ func test_outpost_shops():
 	var s: Dictionary = g.sites.site("outpost_vulcan")
 	g.S.current = 1
 	var sh = CityShop.new(g, null, "guns", s)
-	ok(sh.list().filter(func(it): return str(it.kind) == "gun").size() == 5, "an outpost's gun hall keeps its house's whole range (%d)" % sh.list().size())
+	ok(sh.list().filter(func(it): return str(it.kind) == "gun" and int(it.get("r", 0)) == 0).size() == 5, "an outpost's gun hall keeps its house's whole range (%d)" % sh.list().size())
 	var sh_o = CityShop.new(g, null, "outfit", s)
 	ok(sh_o.list().size() >= 5, "a full parts counter in the ship yard (%d)" % sh_o.list().size())
 	var sh_a = CityShop.new(g, null, "armour", s)
