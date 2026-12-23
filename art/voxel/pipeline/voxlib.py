@@ -285,6 +285,8 @@ MATERIALS = [
     ("hb_skin", "#6d6a3c", 0.05, 0),
     ("hb_sap", "#d9ff5a", 0.95, 0),         # its sap: the one thing about it that glows
     ("hb_sap2", "#7d9a26", 0.6, 0),
+    ("hb_turf", "#557d3c", 0, 0),            # what grows on it, green in every country
+    ("hb_tip", "#8fb35c", 0, 0),
 ]
 TINT_VEIN = 240        # tinted by the rock's primary mineral
 TINT_CRYSTAL = 241     # tinted by the rock's mineral, glowing

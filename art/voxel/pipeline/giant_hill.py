@@ -17,13 +17,15 @@ angry. Coordinates are the body's own, in world voxels: +x its front, z up.
     boulder_0..1     stones grown into its back; it throws them
     crag_0..1[_c|_r] standing rocks out on the plain (_c cracked, _r rubble)
     turf_0..3, chip_0..2   what comes off it
-    bank_0..2        the turf round it while it sleeps
+    tree, bush, bush_v2        what grows on it
+    bank_0..2        the turf round it while it sleeps; knoll_0..2 further up it
     bed, print, scar, wreck, post, sap    the marks it leaves, and the hunt's own
 
 Style (Angus: the Stiltwalker and the Storm ray are the bar): dark hide in few
 tones, long lines that run on from part to part, pale bone, and one glow, its
 sap. He then asked for strong legs, real ground on its back and the head of a
-snapping turtle with horns. The grass takes the country's own colours.
+snapping turtle with horns. Its grass and trees are
+green in every country.
 
     python3 art/voxel/pipeline/giant_hill.py [part ...] [--fast]
 """
@@ -32,12 +34,18 @@ import sys
 
 import numpy as np
 
+import flora
+import nature
 from finer import V, noise3
 from giant_worm import tube
 
 HIDE, HIDE2, RIM, SKIN, SAP, SAP2 = "hb_hide", "hb_hide2", "hb_rim", "hb_skin", "hb_sap", "hb_sap2"
 BONE, GUM = "st_tooth", "gb_gum"
-G1, G2, G3, TIP = "ter_grass1", "ter_grass2", "ter_grass3", "ter_tip"
+# its own grass is green in every country (Angus: better than the yellow);
+# what lies on the plain itself has the country's colours.
+G1, G2, G3, TIP = "hb_turf", "banner", "st_moss3", "hb_tip"
+LAND = ("ter_grass1", "ter_grass2", "ter_grass3", "ter_tip")
+PLATE, MOSS = "gb_hide", "st_moss3"
 
 # the shell, in the body's own coordinates
 LX, WY, RIM_Z, TOP = 90.0, 63.0, 36.0, 54.0
@@ -61,20 +69,21 @@ def veins(m, on, seed, wide=1.0, scale=15):
     m.fill(on & (v < 0.022 * wide), SAP)
 
 
-def turf(m, on, seed):
+def turf(m, on, seed, land=False):
+    g1, g2, g3, tip = LAND if land else (G1, G2, G3, TIP)
     n = noise3(m.g.shape, 11, seed) + (noise3(m.g.shape, 2.2, seed + 1) - 0.5) * 0.35
-    m.fill(on, G1)
-    m.fill(on & (n > 0.56), G2)
-    m.fill(on & (n < 0.36), G3)
+    m.fill(on, g1)
+    m.fill(on & (n > 0.56), g2)
+    m.fill(on & (n < 0.36), g3)
     r = np.random.default_rng(seed).random(m.g.shape)
-    m.fill(on & (r > 0.93), TIP)
+    m.fill(on & (r > 0.93), tip)
 
 
 # ------------------------------------------------------------------ the shell
 
 
 def shell(sec, torn=False):
-    m = V.Model(62, 67, 62)
+    m = V.Model(62, 78, 62)
     X, Y, Z = m._grid()
     x, y, z = X + SECT[sec], Y + PART_Y, Z + PART_Z
     up = np.maximum(z - RIM_Z, 0)
@@ -83,50 +92,61 @@ def shell(sec, torn=False):
     wide = WY * (1.0 - 0.14 * np.clip((10 - x) / 100.0, 0, 1) ** 1.6)
     q = (np.abs(x / LX) ** 2.7 + np.abs(y / wide) ** 2.25 + (up / high) ** 2.15) ** (1 / 2.25)
     B = np.arctan2(np.maximum(y, 0) / WY, up / TOP)                       # 0 on the spine, 1.57 at the rim
-    lines = np.zeros(np.broadcast(x, y, z).shape)
-    for r in RIDGES:                                                     # they lean towards the spine at both ends
-        c = r * (1.0 - 0.2 * np.clip((np.abs(x) - 30) / 60, 0, 1))
-        lines = lines + np.exp(-((B - c) / 0.05) ** 2)
+    # the sides: a row of broad scutes, and under it the ones round the rim, a
+    # keel down each and its end standing out in a point, like a snapping turtle's
+    full = np.broadcast(x, y, z).shape
+    rel, ring, seam, keel = np.zeros(full), np.zeros(full), np.zeros(full, bool), np.zeros(full, bool)
+    for b0, b1, wide_, rise, off in ((0.50, 1.13, 59 / 2.0, 0.050, 0.0), (1.13, 1.60, 59 / 4.0, 0.034, 0.0)):
+        low = b1 > 1.2
+        k = (x + 29.5) / wide_ + off
+        u = (k - np.floor(k) - 0.5) * 2
+        v = np.clip((B - b0) / (b1 - b0), 0, 1)
+        d = (np.abs(u) ** 5 + np.abs(2 * v - 1) ** 5) ** 0.2                 # 0 in its middle, 1 at the seam
+        here = (B >= b0) & (B < b1)
+        kl = np.exp(-(u / (0.16 if low else 0.10)) ** 2) * v
+        up_ = rise * np.sqrt(np.maximum(1 - np.minimum(d, 1) ** 4, 0)) + kl * (0.050 if low else 0.040) + (0.050 * v ** 2 if low else 0)
+        old = (np.abs(u) ** 3 + np.abs((v - 0.25) * 1.33) ** 3) ** (1 / 3.0)   # it has grown out from its top edge, a ring a year
+        rel = np.where(here, up_, rel)
+        ring = np.where(here, old, ring)
+        seam = np.where(here, d > 0.93, seam)
+        keel = np.where(here, (kl > (0.62 if low else 0.60)), keel)
     # each length of shell lifts at its rear, over the next
     f0 = {"f": 29.0, "m": -30.0, "r": -92.0}[sec]
     edge = f0 + 5.0 * np.cos(B * 7.3) * (B > 0.2)                        # the edge runs to a point on each ridge
     lift = np.clip((f0 + 26 - x) / 26, 0, 1) ** 2 * (0.075 if sec != "r" else 0.0)
-    out = 1.0 + lift + 0.03 * lines
+    out = 1.0 + lift + rel
     on = (q < out) & (q > 0.875) & (z > RIM_Z - 3.5) & (y > 0) & (x > edge)
     if sec != "f":                                                       # tucked in under the one before
         tuck = f0 + (63.0 if sec == "m" else 66.0)
         on &= x < tuck
     rng = np.random.default_rng(11)
     n = noise3(m.g.shape, 26, 5 + ord(sec)) + (noise3(m.g.shape, 7, 9) - 0.5) * 0.4
-    # the flank: hide in long slanting laps, a pale edge to each
-    slant = (x + 16 * np.sin(B * 1.6) + 200) / 14.5
-    lap = slant - np.floor(slant)
-    on2 = on & ~((B > 0.9) & (q > out - 0.028 * lap))
+    on2 = on
     streaks(m, on2, np.sin(B * 21) + (n - 0.5) * 2.2)
-    flank = on2 & (B > 0.95)
-    m.fill(flank & (lap < 0.10) & (q > out - 0.05), HIDE2)
-    m.fill(flank & (lap < 0.10 * np.clip((B - 1.16) / 0.25, 0, 1)) & (q > out - 0.05), BONE)
-    m.fill(flank & (lap >= 0.10) & (lap < 0.2) & (q > out - 0.05), RIM)
-    m.fill(on2 & (lines > 0.55), HIDE2)
-    # and one of bone that runs the whole length of it, from the neck to the tail
-    mid = np.abs(B - RIDGES[1] * (1.0 - 0.2 * np.clip((np.abs(x) - 30) / 60, 0, 1)))
-    m.fill(on2 & (mid < 0.036) & (q > out - 0.05), BONE)
-    m.fill(on2 & (mid >= 0.036) & (mid < 0.06) & (q > out - 0.05), RIM)
-    # one long pale line all round the rim
-    scal = RIM_Z - 3.2 + 1.6 * np.abs(np.sin((x + 3) / 7.2))
-    m.fill(on2 & (z < scal), 0)
-    m.fill((m.g > 0) & (z < RIM_Z + 1.6) & (q > 0.93), BONE)
-    m.fill((m.g > 0) & (z >= RIM_Z + 1.6) & (z < RIM_Z + 3.0), RIM)
-    lip = on2 & (x < edge + 2.6) & (q > out - 0.05)
+    flank = on2 & (B > 0.50)
+    wob = ring + 0.10 * (noise3(m.g.shape, 7, 12) - 0.5)
+    m.fill(flank, HIDE)
+    m.fill(flank & (wob < 0.62), PLATE)
+    m.fill(flank & (np.sin(wob * 34) > 0.45) & (q > out - 0.05), HIDE2)
+    m.fill(flank & (n > 0.66) & (q > out - 0.03), MOSS)                  # damp, and old
+    m.fill(flank & seam & (q > out - 0.06), RIM)
+    m.fill(flank & keel & (q > out - 0.022), HIDE2)
+    point = flank & keel & (B > 1.40)
+    m.fill(point, BONE)                                                  # worn pale only at the points
+    # the rim is cut into those points
+    saw = RIM_Z - 3.4 + 4.6 * np.abs(((x + 29.5) / (59 / 4.0)) % 1.0 - 0.5) * 2
+    m.fill(on2 & (z < saw), 0)
+    lip = on2 & (x < edge + 2.4) & (q > out - 0.05) & (m.g > 0)
     if sec != "r":
-        m.fill(lip & (B > 0.16), BONE)
-        m.fill(on2 & (x >= edge + 2.6) & (x < edge + 4.6) & (B > 0.16), RIM)
+        m.fill(lip, HIDE2)
+        m.fill(on2 & (m.g > 0) & (x >= edge + 2.4) & (x < edge + 4.0) & (B > 0.16), RIM)
+    mid = np.abs(B - 0.86)
     # turf over the top of it, its edge hanging in long blades
     hang = rng.random(m.g.shape[0]) ** 2.4 * 0.42 + 0.2 * np.sin(np.arange(m.g.shape[0]) * 0.17) + 0.12 * np.sin(np.arange(m.g.shape[0]) * 0.071 + 1)
     line = 0.50 + 0.10 * (n - 0.6) + 0.25 * hang[:, None, None] - 0.18 * np.clip((np.abs(x) - 58) / 30, 0, 1)
     thick = 0.020 + 0.026 * noise3(m.g.shape, 9, 31) + 0.014 * (rng.random(m.g.shape[:2])[:, :, None] > 0.6)
     n2 = noise3(m.g.shape, (30), 37)
-    bare = ((mid < 0.10) & (n2 > 0.3)) | ((lines > 0.3) & (B > 0.3) & (n2 > 0.46)) | (n2 + 0.25 * np.sin(B * 9 + x * 0.05) > 0.80)
+    bare = ((mid < 0.10) & (n2 > 0.3)) | (n2 + 0.25 * np.sin(B * 9 + x * 0.05) > 0.80)
     # it stops short of the lip: the pale edge shows, one long curve over the back
     keep = x > edge + (6.0 if sec != "r" else 0.0)
     grown = (q >= out - 0.012) & (q < out + thick * np.clip((line - B) * 6 + 0.25, 0, 1)) & (B < line) & (y > 0) & (z > RIM_Z + 2) & ~bare & keep
@@ -216,7 +236,7 @@ def ground(sec, torn=False):
         b = at(px, py) - 0.5
         m.bar((px, py - 27, b), (px + r.uniform(-1.6, 0.6), py - 27 + r.uniform(-1, 1), b + L), 0.75, (G1, G2, G3, TIP)[r.choice(4, p=(0.25, 0.3, 0.2, 0.25))], r2=0.35)
     # over the edge: grass falling, roots hanging out of the cut
-    for _ in range(95):
+    for _ in range(150):
         ang = r.uniform(0, math.pi / 2) if sec != "m" else r.uniform(1.0, math.pi / 2)
         gx = 82 * max(math.cos(ang), 0) ** (2 / 2.6) * (-1 if sec == "r" else 1)
         if sec == "m":
@@ -230,7 +250,7 @@ def ground(sec, torn=False):
         nx, ny = nx * k, ny * k
         b = at(px * 0.99, gy)
         if r.random() < 0.72:
-            L = r.uniform(2, 6.5)
+            L = r.uniform(2, 6.5) if r.random() < 0.7 else r.uniform(9, 20)
             m.bar((px - nx * 2, gy - 27 - ny * 2, b + 0.4), (px + nx * 1.6, gy - 27 + ny * 1.6, b - 1), 1.0, G2, r2=0.9)
             m.bar((px + nx * 1.6, gy - 27 + ny * 1.6, b - 1), (px + nx * 1.4, gy - 27 + ny * 1.4, b - L), 0.9, (G1, G2, G3, TIP)[r.integers(4)], r2=0.35)
         else:
@@ -292,97 +312,115 @@ def barrel(front):
     return m
 
 
-def leg(m, L, prof, seed, ax=None, back=7.0):
-    """A limb along x from 0 to L about z = ax: prof(t) -> (half width, half height)."""
+TH, SH = 38.0, 38.0                # thigh and shin, joint to joint
+
+
+def leg(m, L, ws, hs, seed, ax, back, folds):
+    """A limb along x from 0 to L about z = ax. ws, hs: half width and half
+    height at even steps down it. folds: [(where, how far it reaches, how deep)],
+    creases of skin round a joint."""
     X, Y, Z = m._grid()
     x = X + m.sx / 4.0 - back
     t = np.clip(x / L, 0, 1)
-    w, h = prof(t)
+    u = t * (len(ws) - 1)
+    k = np.minimum(u.astype(int), len(ws) - 2)
+    f = u - k
+    f = f * f * (3 - 2 * f)                                              # muscle swells and falls, it has no corners
+    w = np.take(ws, k) * (1 - f) + np.take(ws, k + 1) * f
+    h = np.take(hs, k) * (1 - f) + np.take(hs, k + 1) * f
     a = np.arctan2(Y, Z - ax)
-    q = np.sqrt((Y / w) ** 2 + ((Z - ax) / h) ** 2 + (np.clip(-x, 0, 99) / 6.0) ** 2 + (np.clip(x - L, 0, 99) / 5.0) ** 2)
-    q = q - 0.05 * np.maximum(np.cos(a * 5 + 1.3 * np.sin(t * 5)), 0) ** 3
-    on = q < 1
+    q = np.sqrt((Y / w) ** 2 + ((Z - ax) / h) ** 2 + (np.clip(-x, 0, 99) / (back - 1.0)) ** 2 + (np.clip(x - L, 0, 99) / 6.0) ** 2)
     n = noise3(m.g.shape, 10, seed)
-    streaks(m, on, np.sin(a * 6 + 2.2 * np.sin(t * 4)) + (n - 0.5) * 1.9)
+    crease = np.zeros(m.g.shape)
+    for c, reach, deep in folds:                                         # they sag a little at the back
+        ring = 0.5 + 0.5 * np.sin((x - c + 2.2 * np.cos(a + 0.6) + 2.4 * (n - 0.5)) * 1.25)
+        crease = np.maximum(crease, deep * ring ** 5 * np.clip(1.3 - np.abs(x - c) / reach, 0, 1))
+    # scales: rows of them, each lapping the next one down
+    row = x / 6.4
+    r = np.floor(row)
+    v = np.abs(((a * 3.1 + 0.5 * (r % 2)) % 1.0) - 0.5) * 2              # 0 in a scale's middle, 1 at its side
+    down = row - r
+    tip = down + 0.45 * v ** 2
+    scale = np.where(tip < 1.0, 0.055 * tip, 0.0) * np.clip(1 - crease * 14, 0, 1)
+    size = 1.0 + scale - crease
+    on = q < size
+    m.fill(on, HIDE)
+    m.fill(on & (n + 0.25 * (noise3(m.g.shape, 3, seed + 1) - 0.5) > 0.56), PLATE)
+    m.fill(on & (np.abs(a) > 2.1 + 0.8 * (n - 0.5)), HIDE2)              # darker on the inside
+    m.fill(on & (q > size - 0.10) & (tip > 0.72) & (tip < 1.0) & (crease < 0.03), HIDE2)
+    m.fill(on & (q > size - 0.10) & (tip >= 1.0) & (crease < 0.03), RIM)
+    m.fill(on & (crease > 0.045), RIM)
     return x, a, q, on, t
 
 
-TH, SH = 48.0, 50.0                # thigh and shin, joint to joint
-
-
 def thigh(_=None):
-    m = V.Model(62, 56, 60)
-    ax = 28.0
-    x, a, q, on, t = leg(m, TH, lambda t: (21.5 - 7.0 * t ** 1.2 + 2.5 * np.sin(t * math.pi), 24.0 - 8.5 * t ** 1.1 + 2.5 * np.sin(t * math.pi)), 61, ax)
+    """Shoulder or haunch: a great mass of muscle, narrowing to the joint."""
+    m = V.Model(60, 60, 62)
+    ax = 29.0
+    x, a, q, on, t = leg(m, TH, (24.0, 25.5, 22.5, 18.0, 16.5), (25.0, 27.0, 23.0, 18.0, 16.5), 61, ax, 12.0, [(34.0, 8.0, 0.07)])
     # grass has crept down it from the shell
     n = noise3(m.g.shape, 6, 63)
     r = np.random.default_rng(6).random(m.g.shape[:2])[:, :, None]
-    ring = (q >= 0.98) & (q < 1.0 + 0.14 * (1 - t) + 0.08 * r) & (np.abs(a) < 0.95 * (1 - 0.8 * t) + 0.5 * (n - 0.5))
-    turf(m, ring & (t < 0.82), 64)
-    for x0, w in ((38.0, 1.5),):                                          # a pale line round it above the knee
-        m.fill(on & (np.abs(x - x0 - 3 * np.cos(a)) < w) & (q > 0.86), BONE)
-        m.fill(on & (np.abs(x - x0 - 3 * np.cos(a) - 2.2) < 0.9) & (q > 0.86), RIM)
+    ring = (q >= 0.98) & (q < 1.06 + 0.08 * r * (1 - t)) & (x < 13 + 9 * n + 5 * r) & (np.abs(a) < 1.5 + (n - 0.5))
+    turf(m, ring, 64)
     return m
 
 
 def shin(state=0):
     """state 0: a hind leg, hide all over; 1: a front one, its knee split along
     a sore that shines; 2: that knee broken open."""
-    m = V.Model(76, 44, 52)
-    ax = 20.0
-    x, a, q, on, t = leg(m, SH, lambda t: (15.0 - 1.6 * np.sin(np.clip(t * 1.25, 0, 1) * math.pi) + 1.0 * t, 16.0 - 2.2 * np.sin(np.clip(t * 1.2, 0, 1) * math.pi)), 71, ax, 16.0)
-    bx = m.sx / 4.0 - 16.0                                                 # where x = 0 stands in the box
-    if state < 2:
-        X, Y, Z = m._grid()
-        d = np.sqrt(((x - 1) / 15.0) ** 2 + (Y / 15.5) ** 2 + ((Z - ax - 6) / 12.0) ** 2) + (noise3(m.g.shape, 6, 72) - 0.5) * 0.10
-        pad = (d < 1) & (Z > ax + 1 + 0.35 * np.abs(Y))                  # a thick pad of hide, folded round the joint
-        m.fill(pad, HIDE)
-        m.fill(pad & (np.sin(d * 24) > 0.45), HIDE2)
-        if state:
-            n = noise3(m.g.shape, 5, 73)
-            gap = np.abs(Y + 5.0 * np.sin(x * 0.42) + 5 * (n - 0.5))     # the crack, zigzag down the middle, and two off it
-            side = np.minimum(np.abs(x - 6 - 0.55 * np.abs(Y) + 4 * (n - 0.5)), np.abs(x + 5 + 0.45 * np.abs(Y) + 4 * (n - 0.5)))
-            run = np.minimum(gap * (1 + 0.004 * (x - 1) ** 2), side + 0.16 * np.abs(Y) + 0.4)
-            skin = pad & (d > 0.80)
-            m.fill(skin & (run < 4.4), RIM)
-            m.fill(skin & (run < 3.2), SKIN)
-            m.fill(skin & (run < 2.4), SAP2)
-            m.fill(skin & (run < 1.5), SAP)
-        for k in range(3):                                               # and heavy scutes one below the other down the shin
-            c = 19 + k * 8.5
-            w = 12.5 - 1.3 * k
-            sc = (np.abs(Y) < w) & (Z > ax + 4) & (q < 1.13 - 0.012 * (x - c + 4)) & (q > 0.8) & (x > c - 5) & (x < c + 5 - 4.5 * (Y / w) ** 2)
-            m.fill(sc, HIDE2)
-            m.fill(sc & (x > c + 3.2 - 4.5 * (Y / w) ** 2), BONE)
-    else:
-        X, Y, Z = m._grid()
-        d = np.sqrt(((x - 2) / 16.0) ** 2 + (Y / 16.5) ** 2 + ((Z - ax - 7) / 14.0) ** 2) + (noise3(m.g.shape, 6, 74) - 0.5) * 0.4
+    m = V.Model(64, 46, 48)
+    ax, back = 22.0, 16.0
+    x, a, q, on, t = leg(m, SH, (16.6, 17.4, 15.2, 12.6, 13.4), (16.8, 18.6, 15.8, 12.8, 13.6), 71, ax, back, [(1.0, 9.0, 0.06), (38.0, 7.0, 0.07)])
+    bx = m.sx / 4.0 - back                                               # where x = 0 stands in the box
+    X, Y, Z = m._grid()
+    if state == 1:
+        n = noise3(m.g.shape, 5, 73)
+        d = np.sqrt(((x - 3) / 17.0) ** 2 + (Y / 16.0) ** 2)
+        gap = np.abs(Y + 5.0 * np.sin(x * 0.36) + 5 * (n - 0.5))         # the crack, zigzag down the middle, and two off it
+        side = np.minimum(np.abs(x - 8 - 0.55 * np.abs(Y) + 4 * (n - 0.5)), np.abs(x + 4 + 0.45 * np.abs(Y) + 4 * (n - 0.5)))
+        run = np.minimum(gap * (1 + 0.004 * (x - 3) ** 2), side + 0.16 * np.abs(Y) + 0.4) + 3.0 * np.clip(d - 0.7, 0, 9) * 3
+        skin = on & (q > 0.80) & (Z > ax) & (d < 1)
+        m.fill(skin & (run < 4.4), RIM)
+        m.fill(skin & (run < 3.2), SKIN)
+        m.fill(skin & (run < 2.4), SAP2)
+        m.fill(skin & (run < 1.5), SAP)
+    if state == 2:
+        d = np.sqrt(((x - 3) / 17.0) ** 2 + (Y / 16.5) ** 2 + ((Z - ax - 9) / 14.0) ** 2) + (noise3(m.g.shape, 6, 74) - 0.5) * 0.4
         raw = on & (d < 1.0)
-        m.fill(raw & (d < 0.95) & (q > 0.8), SKIN)
+        m.fill(raw & (q > 0.90), 0)
+        raw &= m.g > 0
+        m.fill(raw & (q > 0.6), SKIN)
         veins(m, raw & (q > 0.6), 75, 2.2, 9)
         for k, y in enumerate((-6, -1, 5)):
-            m.bar((9 - bx, y * 1.5, ax + 11), (14 + k * 2 - bx, y * 1.6, ax + 16), 2.8, BONE, r2=0.8)
-    m.fill(on & (np.abs(x - 43 - 2.0 * np.cos(a * 4)) < 1.5) & (q > 0.8), BONE)
-    m.fill(on & (np.abs(x - 45.6 - 2.0 * np.cos(a * 4)) < 1.0) & (q > 0.8), RIM)
+            m.bar((8 - bx, y * 1.5, ax + 11), (13 + k * 2 - bx, y * 1.6, ax + 17), 2.6, BONE, r2=0.8)
     return m
 
 
 def foot():
-    """A pillar's foot: a deep round pad and five blunt digging claws."""
-    m = V.Model(74, 66, 24)
+    """A tortoise's: the leg spreads into it, a heel behind, five short thick
+    toes in front with worn claws that dig in."""
+    m = V.Model(66, 56, 28)
     X, Y, Z = m._grid()
     n = noise3(m.g.shape, 7, 81)
-    q = np.sqrt((X / 18.5) ** 2 + (Y / 18.0) ** 2) + np.clip(Z - 5, 0, 99) * 0.020
-    on = (q < 1) & (Z < 19)
-    a = np.arctan2(Y, X)
-    streaks(m, on, np.sin(a * 11) + (n - 0.5) * 2)
-    m.fill(on & (np.abs(Z - 13 - 1.5 * np.cos(a * 5)) < 1.0) & (q > 0.9), RIM)
-    for ang, L in ((0.0, 25), (0.55, 24), (-0.55, 24), (1.15, 21), (-1.15, 21)):
+    up = np.clip((Z - 2) / 20.0, 0, 1)
+    cx = -1.5 * up
+    q = np.sqrt(((X - cx) / (20.0 - 5.0 * up ** 0.8)) ** 2 + (Y / (19.0 - 4.4 * up ** 0.8)) ** 2) + np.clip(2 - Z, 0, 9) * 0.03 + np.clip(Z - 19, 0, 9) ** 2 * 0.02
+    a = np.arctan2(Y, X - cx)
+    fold = 0.05 * (0.5 + 0.5 * np.sin((Z + 1.5 * np.cos(a * 2) + 2 * (n - 0.5)) * 1.3)) ** 4 * (Z > 9)
+    on = (q < 1 - fold) & (Z < 25)
+    m.fill(on, HIDE)
+    m.fill(on & (n > 0.58), HIDE2)
+    m.fill(on & (fold > 0.03) & (q > 0.9), RIM)
+    for ang, L in ((0.0, 23), (0.42, 22), (-0.42, 22), (0.86, 19.5), (-0.86, 19.5)):
         v = np.array((math.cos(ang), math.sin(ang), 0))
-        o = v * 9
-        tube(m, [o + (0, 0, 10), o + v * L * 0.40 + (0, 0, 7.5), o + v * L * 0.62 + (0, 0, 5.5)], [8.0, 7.0, 5.6], HIDE, n=14)
-        tube(m, [o + v * L * 0.42 + (0, 0, 13.4), o + v * L * 0.16 + (0, 0, 15.6)], [2.6, 1.6], HIDE2, n=6)
-        tube(m, [o + v * L * 0.60 + (0, 0, 7.0), o + v * L * 0.84 + (0, 0, 5.0), o + v * L * 1.05 + (0, 0, 1.2)], [5.4, 4.2, 1.1], BONE, n=12)
+        o = v * 7
+        tube(m, [o + (0, 0, 13), o + v * L * 0.36 + (0, 0, 9.5), o + v * L * 0.66 + (0, 0, 6.2)], [7.4, 6.8, 5.4], HIDE, n=16)
+        for k in range(2):                                               # a scale over each joint of the toe
+            c = o + v * L * (0.30 + 0.24 * k) + (0, 0, 14.0 - 3.2 * k)
+            tube(m, [c, c + v * 3.4 + (0, 0, -1.0)], [3.4 - 0.5 * k, 2.6 - 0.4 * k], HIDE2, n=5)
+        tube(m, [o + v * L * 0.62 + (0, 0, 7.4), o + v * L * 0.84 + (0, 0, 5.6), o + v * L * 1.00 + (0, 0, 1.0)], [3.9, 3.0, 0.9], BONE, n=12)
+        tube(m, [o + v * L * 0.60 + (0, 0, 7.4), o + v * L * 0.70 + (0, 0, 6.8)], [4.6, 4.2], RIM, n=5)
     m.fill(np.broadcast_to(Z < 0, m.g.shape), 0)
     return m
 
@@ -701,7 +739,7 @@ def crag(k, state=0):
     grass = tops & (Z > 8) & (noise3(m.g.shape, 9, 167) > 0.45)
     if state != 2:
         for _ in range(3):
-            turf(m, grass, 168)
+            turf(m, grass, 168, True)
             grass = np.pad(grass, ((0, 0), (0, 0), (1, 0)))[:, :, :-1] & (rng.random(on.shape) > 0.45)
     if state:                                                            # rubble round its foot
         for _ in range(26 if state == 2 else 12):
@@ -747,7 +785,7 @@ def chip(k):
 # ------------------------------------------------------- the marks it leaves
 
 
-def bank(k):
+def bank(k, land=True):
     """Turf banked up against it while it sleeps, one length of the ring."""
     m = V.Model(66, 40, 22)
     X, Y, Z = m._grid()
@@ -756,7 +794,7 @@ def bank(k):
     d = np.sqrt((X / 30.0) ** 2 + ((Y - 3 * np.sin(X * 0.1 + k)) / 15.0) ** 2) + (n - 0.5) * 0.45
     h = 14.0 * np.clip(1 - np.maximum(d, 0) ** 1.7, 0, 1) * (0.7 + 0.6 * n) + 1.6 * r * (d < 0.96)
     on = np.broadcast_to((Z < h) & (h > 0.7), m.g.shape)
-    turf(m, on, 195 + k)
+    turf(m, on, 195 + k, land)
     m.fill(on & (noise3(m.g.shape, 9, 197 + k) > 0.88), "ter_dirt")
     return m
 
@@ -777,7 +815,7 @@ def bed(half):
     m.fill(on & (w > 0.4), "ter_soil")
     m.fill(on & (w < -0.75), "ter_dirt")
     out = np.broadcast_to(q > 1.05, m.g.shape)
-    turf(m, on & out & (Z > h - 1.6), 205)
+    turf(m, on & out & (Z > h - 1.6), 205, True)
     r = np.random.default_rng(206 + half)
     for _ in range(26):                                                  # roots snapped off short
         a = r.uniform(-1.5, 1.5)
@@ -800,7 +838,7 @@ def foot_mark():
     n = noise3(m.g.shape, 6, 211)[:, :, :1]
     h = np.where(q < 1, 0.9, 2.6 * np.exp(-((q - 1.25) / 0.22) ** 2) * (0.5 + n))
     on = np.broadcast_to((Z < h) & (h > 0.6), m.g.shape)
-    m.fill(on, G3)
+    m.fill(on, LAND[2])
     m.fill(on & np.broadcast_to(q < 1.0, m.g.shape), "ter_dirt")
     m.fill(on & np.broadcast_to(q < 0.72, m.g.shape), "ter_dirt2")
     m.fill(on & np.broadcast_to((q >= 1.0) & (n > 0.55), m.g.shape), "ter_dirt")
@@ -906,8 +944,22 @@ for _k in range(2):
         PARTS["crag_%d%s" % (_k, _n)] = lambda k=_k, s=_s: crag(k, s)
 PARTS.update({"turf_%d" % k: (lambda k=k: chunk(k)) for k in range(4)})
 PARTS.update({"bank_%d" % k: (lambda k=k: bank(k)) for k in range(3)})
+GREEN = {"leaf1": "banner", "leaf2": "atlas_green2", "leaf3": "hb_turf", "ter_tip": "hb_tip", "ter_grass1": "hb_turf", "ter_grass2": "banner", "ter_grass3": "st_moss3",
+         "pine1": "atlas_green2", "pine2": "atlas_green2"}
+
+
+def green(m):
+    """A plant of the country's, in the beast's own green."""
+    g = m.g.copy()
+    for a, b in GREEN.items():
+        m.g[g == V.M[a]] = V.M[b]
+    return m
+
+
+PARTS.update({"tree": lambda: green(flora.acacia()), "bush": lambda: green(nature.bush(0)), "bush_v2": lambda: green(nature.bush(1))})
+PARTS.update({"knoll_%d" % k: (lambda k=k: bank(k, False)) for k in range(3)})
 PARTS.update({"chip_%d" % k: (lambda k=k: chip(k)) for k in range(3)})
-STANDS = ("crag", "boulder", "bank", "bed", "print", "scar", "wreck", "post", "sap", "turf", "chip")
+STANDS = ("tree", "bush", "crag", "boulder", "bank", "knoll", "bed", "print", "scar", "wreck", "post", "sap", "turf", "chip")
 
 
 def make(n):

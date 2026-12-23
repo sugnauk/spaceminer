@@ -100,11 +100,11 @@ func _hill(v, o: Vector2, pose: String, yaw: float):
 			i += 1
 		return
 	var q := {"at": Vector3(o.x, o.y, 0), "way": Hill.axes(yaw), "lift": Hill.STAND, "ground": flat, "order": o.y, "stones": [true, true, true, true, true], "trees": [true, true, true, true, true],
-		"wood": ["vx_fl_acacia"], "sway": 0.0}
+		"sway": 0.0}
 	var f := Vector3(cos(yaw), sin(yaw), 0)
 	var side := Vector3(-f.y, f.x, 0)
 	q.feet = range(4).map(func(k): return Hill.home(q, k, flat))
-	q.turn = [yaw + 0.25, yaw - 0.25, yaw + 0.5, yaw - 0.5]
+	q.turn = [yaw + 0.12, yaw - 0.12, yaw + 0.2, yaw - 0.2]
 	q.head = Hill.point(q, Vector3(122, 0, 58))
 	q.look = f + Vector3(0, 0, -0.35)
 	match pose:

@@ -291,7 +291,7 @@ func _inside(q: Vector2) -> Vector2:
 func _home(i: int, at: Vector2, a: float) -> Vector2:
 	var f := Vector2.from_angle(a)
 	var r := Vector2(-f.y, f.x)
-	return at + (f * (Body.LEGS[i].x + (10.0 if i < 2 else -8.0)) + r * Body.LEGS[i].y * Body.REACH) * V
+	return at + (f * (Body.LEGS[i].x + (4.0 if i < 2 else -4.0)) + r * Body.LEGS[i].y * Body.REACH) * V
 
 func _plant():
 	feet = []
@@ -335,14 +335,14 @@ func _gait(dt: float):
 		var far := 0.0
 		for i in pair[k]:
 			far = maxf(far, (feet[i].p as Vector2).distance_to(_home(i, p, yaw)))
-		if far > lerpf(20.0, 34.0, run):
-			var d := lerpf(0.44, 0.17, run)
+		if far > lerpf(18.0, 26.0, run):
+			var d := lerpf(0.40, 0.13, run)
 			for i in pair[k]:
 				if st == "paw" and i == 0:
 					continue
 				var f: Dictionary = feet[i]
 				f.a = f.p
-				f.b = _home(i, p, yaw) + fwd() * speed * d * 1.35
+				f.b = _home(i, p, yaw) + fwd() * speed * d * 1.1
 				f.t = 0.0
 				f.d = d * (1.0 if i < 2 else 1.08)
 			beat = 1 - k
@@ -374,7 +374,7 @@ func _footfall(i: int, q: Vector2, run: float):
 func _pose():
 	var gz: float = h.ground(p)
 	var amble := sin(sc.t * 1.6) * 0.8
-	o = {"at": Vector3(p.x, p.y, gz), "way": Body.axes(yaw, pitch, roll), "lift": lift + amble, "stones": stones, "trees": trees, "wood": [h.wood()], "sway": sway, "split": split,
+	o = {"at": Vector3(p.x, p.y, gz), "way": Body.axes(yaw, pitch, roll), "lift": lift + amble, "stones": stones, "trees": trees, "sway": sway, "split": split,
 		"lost": {}, "open": gape, "shut": shut, "roll": nod, "flash": flash * 0.24, "skull": 1.12}
 	for k in broken_parts():
 		o.lost[k] = true
@@ -396,7 +396,7 @@ func _pose():
 	for i in range(feet.size()):
 		var q: Vector2 = feet[i].p
 		ft.append(Vector3(q.x, q.y, h.ground(q) + float(feet[i].up)))
-		tn.append(float(feet[i].turn) + Body.LEGS[i].y * (0.25 if i < 2 else 0.5))
+		tn.append(float(feet[i].turn) + Body.LEGS[i].y * (0.12 if i < 2 else 0.2))
 	o.feet = ft
 	o.turn = tn
 
@@ -592,7 +592,7 @@ func _st_paw(dt: float):
 		aim_to = goal
 		_line_up()
 	head_a = lerpf(head_a, 0.0, minf(1.0, dt * 6.0))
-	_stance(dt, Body.STAND - 7.0, -0.06, 40.0 + 5.0 * sin(t * 9.0), -0.55, 5.0)
+	_stance(dt, Body.STAND - 4.0, -0.06, 40.0 + 5.0 * sin(t * 9.0), -0.55, 5.0)
 	tail_up = lerpf(tail_up, 78.0, minf(1.0, dt * 4.0))
 	want_gape = 0.1
 	# one forefoot rakes the ground
@@ -618,7 +618,7 @@ func _st_charge(dt: float):
 	speed = move_toward(speed, top_v, dt * 1500.0)
 	_go(dt)
 	head_a = lerpf(head_a, 0.0, minf(1.0, dt * 8.0))
-	_stance(dt, Body.STAND - 6.0 + 5.0 * sin(t * 17.0), -0.08 + 0.05 * sin(t * 17.0 + 1.0), 30.0, -0.55, 9.0)
+	_stance(dt, Body.STAND - 4.0 + 4.0 * sin(t * 17.0), -0.08 + 0.05 * sin(t * 17.0 + 1.0), 30.0, -0.55, 9.0)
 	want_gape = 0.3
 	if rng.randf() < 0.35:
 		h.dust(p - f * 120.0 + f.orthogonal() * rng.randf_range(-70.0, 70.0), 3.0, rng.randf_range(0.7, 1.3), 16.0)
@@ -738,7 +738,7 @@ func _st_pant(dt: float):
 	speed = move_toward(speed, 0.0, dt * 300.0)
 	want_split = 1.0
 	var b := sin(t * 5.2)
-	_stance(dt, Body.STAND - 9.0 + 2.5 * b, -0.02, 34.0 + 3.0 * b, -0.6, 4.0)
+	_stance(dt, Body.STAND - 3.5 + 2.0 * b, -0.02, 34.0 + 3.0 * b, -0.6, 4.0)
 	_eye(dt, p + fwd() * 100.0)
 	want_gape = 0.35 + 0.2 * b
 	if not struck:
@@ -788,7 +788,7 @@ func _st_stamp(dt: float):
 		h.sound("giant_slam", 1.0)
 		sc.feel.hold = maxf(float(sc.feel.hold), 0.06)
 	want_gape = 0.0
-	_stance(dt, Body.STAND - 5.0, 0.0, 50.0, -0.4, 9.0)
+	_stance(dt, Body.STAND - 3.0, 0.0, 50.0, -0.4, 9.0)
 	if t > 0.9:
 		_after()
 
@@ -902,7 +902,7 @@ func _st_shake(dt: float):
 	roll = 0.17 * k * sin(t * 21.0)
 	nod = -0.3 * k * sin(t * 21.0)
 	sway = k * sin(t * 21.0 + 1.0)
-	_stance(dt, Body.STAND - 6.0, 0.0, 40.0, -0.6, 5.0)
+	_stance(dt, Body.STAND - 3.0, 0.0, 40.0, -0.6, 5.0)
 	_eye(dt, sc.player.p, 0.4)
 	if rng.randf() < 0.4 * k:
 		_shed(1)
@@ -1023,7 +1023,7 @@ func _st_run(dt: float):
 	var limp := absf(sin(sc.t * 3.4))
 	_walk(dt, (175.0 if far < 520.0 else 60.0) * (0.55 + 0.45 * limp) * (0.25 if off > 0.8 else 1.0))
 	_eye(dt, at)
-	_stance(dt, Body.STAND - 10.0 * (1.0 - limp), -0.05 * (1.0 - limp), 40.0, -0.55, 6.0)
+	_stance(dt, Body.STAND - 6.0 * (1.0 - limp), -0.05 * (1.0 - limp), 40.0, -0.55, 6.0)
 	roll = 0.07 * (1.0 - limp)
 	if wounds.is_empty() or (wounds[-1].p as Vector2).distance_to(p) > 46.0:
 		wounds.append({"p": p + Vector2(rng.randf_range(-26, 26), rng.randf_range(-16, 16)), "t": 0.0, "k": rng.randf_range(0.8, 1.5), "a": rng.randf() * TAU})
@@ -1051,7 +1051,7 @@ func _st_last(dt: float):
 	var you: Vector2 = sc.player.p
 	var off := _face(dt, you, 1.5)
 	_eye(dt, you)
-	_stance(dt, Body.STAND - 6.0, 0.0, 50.0, -0.4)
+	_stance(dt, Body.STAND - 3.0, 0.0, 50.0, -0.4)
 	if t < 0.5 or off > 0.35 and t < 2.0:
 		return
 	turn += 1

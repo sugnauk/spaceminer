@@ -1,10 +1,10 @@
 {
  "name": "vx_gb_hill_shin",
  "voxel": 1.5,
- "w": 154,
- "h": 90,
+ "w": 130,
+ "h": 94,
  "pad": 1,
- "depth": 78,
+ "depth": 83,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},

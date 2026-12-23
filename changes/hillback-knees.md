@@ -1,2 +1,5 @@
 bump: patch
 - The Hillback's white kneecaps are gone. Only its two front knees are weak spots, and now they look it: cracked, with glowing sap showing. They're softer to shoot.
+- The Hillback stands on new legs, thick and scaled like a giant tortoise's, tucked straight under its shell instead of sticking out bent.
+- The sides of its shell are rows of ridged, mossy turtle plates, with roots and grass hanging over them from the ground above.
+- The grass and trees on its back stay green on every planet, also on yellow plains.
