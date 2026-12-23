@@ -1284,7 +1284,7 @@ func _process(dt: float):
 	if pf != fl:
 		enter_floor(pf)
 	crowd.step(dt, fl)
-	talk.step(dt, player.p, crowd.floors[fl], leaving or modal != null or near is Dictionary)
+	talk.step(dt, player.p, crowd.floors[fl], leaving or modal != null or near is Dictionary or get("hush") == true)
 	update_near()
 	for k in keepers:
 		if int(k.fl) == fl:

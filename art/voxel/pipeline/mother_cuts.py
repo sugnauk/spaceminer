@@ -1,11 +1,11 @@
 """Galaxy at Large: motherships and war bases as you see them from their own
 decks (stations/deck_room.gd). The same models as from space
-(motherships.py, warbases.py) with everything above the harbour deck pressed
+(motherships.py, warbases.py, dens.py) with everything above the harbour deck pressed
 down to SQUASH of its height, so the hull lies round the deck you walk on
 instead of standing in front of it.
 
 Run from the repo root (slow: it builds the whole ship first):
-    python3 art/voxel/pipeline/mother_cuts.py [mother_concord warbase_rust ...]
+    python3 art/voxel/pipeline/mother_cuts.py [mother_concord warbase_rust den_kitchens ...]
 
 Out: vx_cut_<name>_0..7, the same eight pieces, scale and layout as the model
 they come from.
@@ -28,7 +28,7 @@ DULL = {"concord": {"ivory": "ter_conc", "ivory2": "ore_grey", "gold": "brass"},
 
 
 def cut(kind, f):
-    mod = __import__("motherships" if kind == "mother" else "warbases")
+    mod = __import__({"mother": "motherships", "warbase": "warbases", "den": "dens"}[kind])
     mod.Mother.write = lambda s, *a, **k: None          # the layout file belongs to the full model
     b = getattr(mod, f)()
     g = b.g.copy()
@@ -53,10 +53,13 @@ def cut(kind, f):
     for x, y in DULL.get(f, {}).items():
         out[out == V.M[x]] = V.M[y]
     b.g[:] = out
+    for k in range(out.shape[0] // 120):                # export() wants something in every piece
+        if not out[k * 120:(k + 1) * 120].any():
+            b.g[k * 120 + 60, 220, 0] = V.M["dark"]
     b.export("vx_cut_%s_%s" % (kind, f))
     print(kind, f, "done, top", top)
 
 
 if __name__ == "__main__":
-    for a in sys.argv[1:] or [k + "_" + f for k in ("mother", "warbase") for f in ("concord", "vharr", "rust")]:
+    for a in sys.argv[1:] or [k + "_" + f for k in ("mother", "warbase") for f in ("concord", "vharr", "rust")] + ["den_kitchens"]:
         cut(*a.split("_"))

@@ -171,6 +171,8 @@ func risk_premium(si: int) -> float:
 # ------------------------------------------------------------------ docking
 
 func docked() -> bool:
+	if g.dens.aboard() != "":
+		return true
 	return g.universe.has_station(int(g.S.current)) and g.fuel.at_station()
 
 func here_si() -> int:

@@ -1,5 +1,5 @@
 extends RefCounted
-## Four kinds of space job that came with the side stories (content_story.py
+## Five kinds of space job that came with the side stories (content_story.py
 ## "deputy", "black_flag", "headhunter", "clean_skies") and also post on the
 ## mission board. Reached as g.sjobs. jobs.gd hands every call for these kinds
 ## over (mine()), so they track, abandon, pay and save like any board job.
@@ -15,6 +15,9 @@ extends RefCounted
 ##   satheft  strip working satellites. The patrol circles them and comes for
 ##            you once it sees you; a low signature gets you closer.
 ##
+##   rivallab burn another crew's drug lab for Slake's Kitchens (galaxy/dens.gd):
+##            rigs that don't shoot, and the hired guns that circle them.
+##
 ## Job fields: spots [{p, k (model), t, st (state), ship, ...}], made on
 ## arrival (setup()); got, need. Their ships carry sjob = the job's id.
 ## State: S.sjobs = {lit: {planet: [[x, y, kind]]}}.
@@ -22,13 +25,14 @@ extends RefCounted
 var g
 var store_key := "sjobs"
 
-const KINDS := ["patrol", "plunder", "repair", "satheft"]
-const NAMES := {"patrol": "Ride along", "plunder": "Crew wanted", "repair": "Satellite repair", "satheft": "Satellite theft"}
-const MINUTES := {"patrol": 6.0, "plunder": 6.5, "repair": 5.5, "satheft": 6.0}
+const KINDS := ["patrol", "plunder", "repair", "satheft", "rivallab"]
+const NAMES := {"patrol": "Ride along", "plunder": "Crew wanted", "repair": "Satellite repair", "satheft": "Satellite theft", "rivallab": "Rival lab"}
+const MINUTES := {"patrol": 6.0, "plunder": 6.5, "repair": 5.5, "satheft": 6.0, "rivallab": 6.5}
 const STOPS := [3, 3, 4, 4, 5]        # suspects on a patrol, by tier
 const FREIGHT := [3, 4, 5, 5, 6]      # freighters in a raided convoy
 const TAKE := [1, 2, 3, 3, 4]         # ... and how many you must stop
 const SATS := [1, 2, 3, 3, 4]         # satellites to mend or strip
+const LABS := [2, 3, 3, 4, 5]          # rigs in a rival lab
 const SCAN_R := 230.0
 const SCAN_T := 3.5
 const SCAN_V := 190.0                 # slower than this beside a suspect
@@ -46,6 +50,7 @@ const LANE := 5200.0
 const LIT_MAX := 5
 const SAT_KINDS := ["comms", "eye", "weather"]
 const SUSPECT := ["vx_ship_mule", "vx_ship_packhorse", "vx_ship_pilgrim", "vx_ship_nomad", "vx_ship_stevedore"]
+const LAB := "vx_den_lab"
 const FREIGHTER := "vx_concord_hauler"
 const HARD := Color("#ff6a5a")
 const GOOD := Color("#8fe07a")
@@ -89,6 +94,9 @@ func make(o: Dictionary, reward: Dictionary):
 			o.text = "Ride along with the police off %s and check %d suspect ships" % [at, int(o.n)]
 		"plunder":
 			o.foe = "concord"
+			if str(o.get("faction", "")) == "cinder_hand":
+				o.text = "Hit a company convoy off %s: stop %d of %d freighters for what the kitchens need" % [at, int(o.need), int(o.n)]
+				return
 			o.text = "Crew wanted: stop %d of %d freighters off %s and split the haul" % [int(o.need), int(o.n), at]
 		"repair":
 			o.foe = "pirates"
@@ -96,6 +104,9 @@ func make(o: Dictionary, reward: Dictionary):
 		"satheft":
 			o.foe = "concord"
 			o.text = "Strip %s off %s under the patrol's nose" % [_sats(int(o.n)), at]
+		"rivallab":
+			o.foe = "pirates"
+			o.text = "Burn a rival crew's lab off %s: %d rigs and their guns" % [at, int(o.n)]
 
 func _sats(n: int) -> String:
 	return "a satellite" if n == 1 else "%d satellites" % n
@@ -111,6 +122,9 @@ func size(o: Dictionary):
 		"plunder":
 			o.n = FREIGHT[tier]
 			o.need = TAKE[tier]
+		"rivallab":
+			o.n = LABS[tier]
+			o.need = o.n
 		_:
 			o.n = SATS[tier]
 			o.need = o.n
@@ -161,6 +175,24 @@ func setup(o: Dictionary):
 				s.home = s.p
 				s.watch = true
 				s.scripted = true
+		"rivallab":
+			for i in range(int(o.n)):
+				# tied together in a loose ring
+				var p := site + Vector2.from_angle(TAU * i / float(o.n) + 0.4) * (0.0 if i == 0 else r.randf_range(120.0, 170.0))
+				var s := _ship(o, "rust", "corvette", p, "pirate")
+				s.model = LAB
+				s.scripted = true
+				s.aggro = true
+				s.sub = {"engines": 0.0, "weapons": 0.0, "shields": 1.0}
+				s.a = r.randf() * TAU
+				o.spots.append({"p": p.round(), "t": 0.0, "st": "wait", "ship": int(s.id)})
+			for i in range(2 + tier + extra(o)):
+				var a := TAU * i / float(2 + tier)
+				var s := _ship(o, "rust", ["fighter", "gunship", "fighter", "corvette"][i % 4], site + Vector2.from_angle(a) * ROUND_R, "pirate")
+				s.home = site
+				s.turn = a
+				s.watch = true
+				s.scripted = true
 		_:
 			var steal := str(o.kind) == "satheft"
 			for i in range(int(o.n)):
@@ -181,7 +213,8 @@ func setup(o: Dictionary):
 		g.notify({"patrol": "The patrol is with you. Pull up beside each marked ship and let the scanner work",
 			"plunder": "There's the convoy. Your crew moves when you do",
 			"repair": "Dead satellite ahead. Stop beside it and your repair drone gets to work",
-			"satheft": "Working satellites ahead, and a patrol. Wait for it to pass, then stop beside one"}[str(o.kind)], COL)
+			"satheft": "Working satellites ahead, and a patrol. Wait for it to pass, then stop beside one",
+			"rivallab": "There it is. Burn every rig. The hired guns haven't seen you yet"}[str(o.kind)], COL)
 
 func _middle(wi: int) -> Vector2:
 	return g.rocks.ring(wi).c
@@ -229,6 +262,8 @@ func step(o: Dictionary, wi: int, pos: Vector2, dt: float):
 			_repair(o, wi, pos, dt)
 		"satheft":
 			_steal(o, wi, pos, dt)
+		"rivallab":
+			_burn(o, wi, pos, dt)
 
 func _slow(v: float) -> bool:
 	return (g.S.velocity as Vector2).length() < v and not g.combat.flag_down()
@@ -336,6 +371,7 @@ func _plunder(o: Dictionary, wi: int, pos: Vector2, dt: float):
 			elif not lead.is_empty() and o.get("moving", false):
 				g.combat.fly(s, (lead[int(s.id) % lead.size()].p as Vector2) + Vector2.from_angle(float(int(s.id) % 6)) * 130.0, dt, 0.9)
 	if int(o.got) >= int(o.need):
+		g.dens.paid_in_kind(o)
 		g.economy.complete(o)
 	elif left + int(o.got) < int(o.need):
 		g.jobs.fail(o, "too many freighters got away")
@@ -415,6 +451,38 @@ func _steal(o: Dictionary, wi: int, pos: Vector2, dt: float):
 	if int(o.got) >= int(o.need):
 		g.economy.complete(o)
 
+## A rival's lab: the guards circle until they see you or a rig is hit.
+func _burn(o: Dictionary, wi: int, pos: Vector2, dt: float):
+	var w: Dictionary = g.S.worlds[wi]
+	var hurt := false
+	for sp in o.spots:
+		if str(sp.st) == "gone":
+			continue
+		var s: Dictionary = g.combat.find(w, int(sp.ship))
+		if not s.is_empty() and not s.get("disabled", false):
+			s.p = sp.p                    # tied where it is
+			hurt = hurt or float(s.hp) < g.combat.hp_cap(s)
+			continue
+		if not s.is_empty():
+			g.combat.destroy(wi, s)       # nothing aboard to take prisoner
+		sp.st = "gone"
+		o.got = int(o.got) + 1
+		hurt = true
+		# what was on the stove drifts out
+		if g.get("contraband") != null:
+			g.contraband.drop(wi, sp.p, {"burnrush": 1 + int(o.get("tier", 0)) / 2})
+		_say("Rig burned: %d of %d" % [int(o.got), int(o.need)], GOOD)
+	var see: float = SPOT_R * 1.6 * g.pilot.signature()
+	for s in ships(o):
+		if not s.get("watch", false) or s.get("disabled", false):
+			continue
+		s.turn = float(s.turn) + dt * 0.2
+		g.combat.fly(s, (s.home as Vector2) + Vector2.from_angle(float(s.turn)) * ROUND_R, dt, 0.9)
+		if hurt or (s.p as Vector2).distance_to(pos) < see or float(s.hp) < g.combat.hp_cap(s):
+			_wake(o, "The lab's guns have seen you")
+	if int(o.got) >= int(o.need):
+		g.economy.complete(o)
+
 func _beam(a: Vector2, b: Vector2, col: Color, dt: float):
 	if g.smoke or randf() > dt * 30.0:
 		return
@@ -461,6 +529,8 @@ func target(o: Dictionary) -> Dictionary:
 			lb = "DEAD SATELLITE"
 		"satheft":
 			lb = "WORKING SATELLITE"
+		"rivallab":
+			lb = "RIVAL LAB: %d OF %d BURNED" % [int(o.got), int(o.need)]
 	return {"planet": int(o.planet), "p": p, "label": lb}
 
 func progress(o: Dictionary) -> float:
@@ -483,6 +553,8 @@ func steps(o: Dictionary, here: bool, go: String) -> Array:
 			return [[go, on], ["Cripple %d freighters  %d/%d" % [int(o.need), got, int(o.need)], got >= int(o.need)]]
 		"repair":
 			return [[go, on], ["Stop beside each dead satellite  %d/%d" % [got, int(o.need)], got >= int(o.need)]]
+		"rivallab":
+			return [[go, on], ["Burn every rig of the lab  %d/%d" % [got, int(o.need)], got >= int(o.need)]]
 	return [[go, on], ["Slip past the patrol and strip them  %d/%d" % [got, int(o.need)], got >= int(o.need)]]
 
 # ----------------------------------------------------------------- drawing
@@ -518,8 +590,9 @@ func draw(d, o: Dictionary, col: Color, k: float):
 		var r := SCAN_R * 0.45 if str(o.kind) == "patrol" else WORK_R
 		var full := {"patrol": SCAN_T, "repair": FIX_T, "satheft": STRIP_T}.get(str(o.kind), 0.0) as float
 		var run := str(sp.st) == "run"
-		var c := HARD if run or str(o.kind) == "plunder" else col
-		if str(o.kind) == "plunder":
+		var shoot := str(o.kind) in ["plunder", "rivallab"]
+		var c := HARD if run or shoot else col
+		if shoot:
 			r = 46.0
 		d.ci.draw_arc(sp.p, r, 0, TAU, 40, Color(c, 0.4), 1.5 * k)
 		if full > 0.0 and not run and float(sp.t) > 0.0:
@@ -530,6 +603,8 @@ func draw(d, o: Dictionary, col: Color, k: float):
 				tx = "RUNNING  %d s" % int(ceil(float(sp.t))) if run else ("SCANNING  %d%%" % int(100.0 * float(sp.t) / SCAN_T) if float(sp.t) > 0.0 else "SUSPECT")
 			"plunder":
 				tx = "FREIGHTER"
+			"rivallab":
+				tx = "LAB RIG"
 			"repair":
 				tx = "RAIDERS TOO CLOSE" if o.get("jam", false) and (g.S.player as Vector2).distance_to(sp.p) < WORK_R else "REPAIRING  %d%%" % int(100.0 * float(sp.t) / FIX_T)
 			"satheft":

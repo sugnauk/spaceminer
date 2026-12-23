@@ -162,6 +162,10 @@ func due() -> Dictionary:
 			var p: Vector2 = m.p
 			# its own hail (motherships.gd) is the voice
 			return {"id": str(m.id), "name": str(m.name), "sub": str(m.sub), "col": g.factions.color(str(m.fac)), "snd": str(m.fac), "at": func(): return p, "r": g.mothers.REACH}
+	for m in g.dens.here(wi):
+		if not seen("den:" + str(m.id)) and not g.pilot.engaged() and _near(m.p, g.dens.REACH):
+			var c: Vector2 = m.p
+			return {"id": "den:" + str(m.id), "name": str(m.name), "sub": str(m.sub), "col": Color("#ff5a5a"), "snd": "vharr", "at": func(): return c, "r": g.dens.REACH}
 	var e: Dictionary = g.battle.cur
 	if not g.battle.live(e) or int(e.wi) != wi or str(e.bt.over) != "" or g.pilot.engaged():
 		return {}

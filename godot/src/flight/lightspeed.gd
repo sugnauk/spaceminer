@@ -112,6 +112,9 @@ func targets() -> Array:
 			out.append({"key": "den", "name": g.exchange.port_label(dp), "p": dp.entry, "gap": 0.0, "kind": "exchange"})
 		for pt in g.mothers.ports(wi):
 			out.append({"key": str(pt.mother), "name": g.exchange.port_label(pt), "p": pt.entry, "gap": 0.0, "kind": "exchange"})
+		for pt in g.dens.ports(wi):
+			if g.dens.found(str(pt.lair)):
+				out.append({"key": "den:" + str(pt.lair), "name": g.exchange.port_label(pt), "p": pt.entry, "gap": 0.0, "kind": "exchange"})
 	var hub: String = g.base.hub_kind(wi) if g.get("base") != null else "station"
 	if hub != "none":
 		out.append({"key": "home", "name": "Your base" if hub == "hub" else "Station", "p": Vector2.ZERO, "gap": maxf(450.0, g.base_hull.reach() + 200.0) if g.base_hull.on(wi) else 450.0, "kind": "home"})

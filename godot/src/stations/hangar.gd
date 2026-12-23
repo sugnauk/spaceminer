@@ -1011,7 +1011,7 @@ func lift_dests() -> Array:
 	return out
 
 func room_is_plain() -> bool:
-	return bool(opts.get("home", false)) or opts.has("mother")
+	return bool(opts.get("home", false)) or opts.has("mother") or opts.has("lair")
 
 func lift_here() -> String:
 	return "HANGAR"

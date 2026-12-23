@@ -1490,7 +1490,7 @@ func stim() -> bool:
 	if not g.boosts.use_stim(self):
 		if t - float(player.get("stim_warn", -9.0)) > 2.0:
 			player.stim_warn = t
-			g.notify("%s is still working" % str(g.boosts.ITEMS[g.boosts.on].name) if g.boosts.active() else "No stims: buy them at a stim shop", Color("#ffb347"))
+			g.notify("%s is still working" % str(g.boosts.ITEMS[g.boosts.on].name) if g.boosts.active() else "You're still coming down: nothing else will take" if g.boosts.crashing() else "No stims: buy them at a stim shop", Color("#ffb347"))
 		return false
 	var it: Dictionary = g.boosts.ITEMS[g.boosts.on]
 	g.notify("%s: %s" % [str(it.name), g.boosts.text(g.boosts.on)], Color(str(it.col)))

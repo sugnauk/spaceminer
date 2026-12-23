@@ -42,6 +42,7 @@ func fresh():
 		g.titans.clear()
 		g.msiege.clear()
 	g.mothers.clear()
+	g.dens.clear()
 	g.legacy.rng.seed = 5505     # crowd talk
 	g.legacy.clear()
 	g.entrances.clear()
@@ -98,6 +99,7 @@ const GROUPS := {
 	"puzzles": "res://src/tests/tests_puzzles.gd",
 	"finale": "res://src/tests/tests_finale.gd",
 	"aboard": "res://src/tests/tests_aboard.gd",
+	"dens": "res://src/tests/tests_dens.gd",
 	"legacy": "res://src/tests/tests_legacy.gd",
 	"station": "res://src/tests/tests_station.gd",
 	"msiege": "res://src/tests/tests_msiege.gd",

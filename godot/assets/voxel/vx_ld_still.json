@@ -1,0 +1,11 @@
+{
+ "name": "vx_ld_still",
+ "voxel": 1.5,
+ "w": 64,
+ "h": 36,
+ "pad": 1,
+ "depth": 50,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

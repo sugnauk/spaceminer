@@ -38,7 +38,7 @@ extends RefCounted
 
 var g
 
-const FIELD_KINDS := ["extract", "jumpers", "salvage", "prospect", "haul", "bounty", "combat", "convoy", "blockade", "land", "talk", "patrol", "plunder", "repair", "satheft", "aboard", "supply", "scout", "warbase", "muster"]
+const FIELD_KINDS := ["extract", "jumpers", "salvage", "prospect", "haul", "bounty", "combat", "convoy", "blockade", "land", "talk", "patrol", "plunder", "repair", "satheft", "rivallab", "aboard", "supply", "scout", "warbase", "muster"]
 const MAX_ACTIVE := 5
 const SALVAGE_R := 95.0        # hold within this range to strip a wreck
 const Tiers := preload("res://src/careers/tiers.gd")
@@ -60,13 +60,13 @@ const RESPAWN := 45.0          # a lost prize rock or target returns after this
 const KIND_NAMES := {"deliver": "Ore order", "rare": "Rare ore", "clear": "Clearance", "build": "Expansion",
 	"extract": "Extraction", "jumpers": "Bounty", "salvage": "Salvage", "prospect": "Prospecting", "haul": "Hauling", "bounty": "Bounty", "combat": "Combat",
 	"convoy": "Convoy escort", "blockade": "Blockade run", "land": "Landing", "talk": "Meeting",
-	"patrol": "Ride along", "plunder": "Crew wanted", "repair": "Satellite repair", "satheft": "Satellite theft", "aboard": "Going aboard",
+	"patrol": "Ride along", "plunder": "Crew wanted", "repair": "Satellite repair", "satheft": "Satellite theft", "rivallab": "Rival lab", "aboard": "Going aboard",
 	"supply": "Mothership supply", "scout": "Find their mothership", "warbase": "War base sabotage", "muster": "Open the jump lanes"}
 const FILTERS := [["all", "All"], ["combat", "Combat ladder"], ["escort", "Convoys & blockades"], ["ore", "Ore orders"], ["extract", "Extraction"], ["jumpers", "Bounties"], ["field", "Salvage & prospecting"]]
 ## Minutes a player spends on each field mission before travel (payscale.gd
 ## turns tier x minutes into pay; travel_mult adds the trip).
 const MINUTES := {"extract": 7.0, "jumpers": 5.0, "salvage": 4.0, "prospect": 4.0, "convoy": 5.0, "blockade": 6.0, "land": 9.0, "talk": 3.0,
-	"patrol": 6.0, "plunder": 6.5, "repair": 5.5, "satheft": 6.0, "aboard": 8.0, "supply": 6.0, "scout": 9.0, "warbase": 11.0, "muster": 12.0}   # convoy 7 before v0.86 (faster convoys)
+	"patrol": 6.0, "plunder": 6.5, "repair": 5.5, "satheft": 6.0, "rivallab": 6.5, "aboard": 8.0, "supply": 6.0, "scout": 9.0, "warbase": 11.0, "muster": 12.0}   # convoy 7 before v0.86 (faster convoys)
 ## v0.47 convoys and blockades
 const CONVOY_START := Vector2(0, 220)   # the freighters form up off the station
 const CONVOY_WAIT := 1400.0    # the convoy only moves with you this close (800 before v0.86)
@@ -188,7 +188,7 @@ func category(o: Dictionary) -> String:
 			return "combat"
 		"convoy", "blockade":
 			return "escort"
-		"patrol", "plunder", "supply", "scout", "warbase", "muster":
+		"patrol", "plunder", "rivallab", "supply", "scout", "warbase", "muster":
 			return "combat"
 	return "field"
 
@@ -397,7 +397,7 @@ func make(o: Dictionary, reward: Dictionary, top: int) -> bool:
 	var at: String = (" at " + place(wi)) if wi != cur else ""
 	o.planet = wi
 	match str(o.kind):
-		"patrol", "plunder", "repair", "satheft":
+		"patrol", "plunder", "repair", "satheft", "rivallab":
 			g.sjobs.make(o, reward)
 		"extract":
 			var t := prize_ore(wi, tier)
@@ -501,7 +501,7 @@ func is_field(o: Dictionary) -> bool:
 
 func progress_of(o: Dictionary) -> float:
 	match str(o.kind):
-		"patrol", "plunder", "repair", "satheft":
+		"patrol", "plunder", "repair", "satheft", "rivallab":
 			return g.sjobs.progress(o)
 		"supply", "scout", "warbase", "muster":
 			return g.wjobs.progress(o)
@@ -637,7 +637,7 @@ func out_of_fight(ships: Array) -> bool:
 func target(o: Dictionary) -> Dictionary:
 	var wi := int(o.get("planet", -1))
 	match str(o.kind):
-		"patrol", "plunder", "repair", "satheft":
+		"patrol", "plunder", "repair", "satheft", "rivallab":
 			return g.sjobs.target(o)
 		"supply", "scout", "warbase", "muster":
 			return g.wjobs.target(o)
@@ -955,7 +955,7 @@ func step(wi: int, pos: Vector2, dt: float):
 			if not g.S.contracts.active.has(o):
 				continue      # the twist lost the job (the target jumped out)
 		match str(o.kind):
-			"patrol", "plunder", "repair", "satheft":
+			"patrol", "plunder", "repair", "satheft", "rivallab":
 				g.sjobs.step(o, wi, pos, dt)
 			"supply", "scout", "warbase", "muster":
 				g.wjobs.step(o, wi, pos, dt)
@@ -1043,8 +1043,8 @@ const GRUDGE_AT := -15.0
 const ORG_HELP_AT := [100.0, 300.0]
 const ORG_GRUDGE_AT := -100.0
 const HELP_CLS := {"concord": "vx_concord_fighter", "rust": "vx_rust_fighter", "vharr": "vx_vharr_fighter",
-	"customs": "vx_police_outrider", "oruun": "vx_oruun_skiff", "lantern": "vx_pirate_gaff", "marr": "vx_hunter_headsman", "frontier": "vx_ship_kestrel"}
-const HELP_NAMES := {"customs": "The police", "oruun": "The Oruun", "lantern": "The pirates of Gallows Rock", "marr": "Ysolde Marr", "frontier": "The Gulf Pact"}
+	"customs": "vx_police_outrider", "oruun": "vx_oruun_skiff", "lantern": "vx_pirate_gaff", "cinder_hand": "vx_pirate_flenser", "marr": "vx_hunter_headsman", "frontier": "vx_ship_kestrel"}
+const HELP_NAMES := {"customs": "The police", "oruun": "The Oruun", "lantern": "The pirates of Gallows Rock", "cinder_hand": "The Cinder Hand", "marr": "Ysolde Marr", "frontier": "The Gulf Pact"}
 const HELP_KINDS := ["jumpers", "convoy", "patrol", "plunder", "repair", "supply"]
 const HELP_MAX := 3
 ## Who rides along on these whatever your standing.
@@ -1062,7 +1062,8 @@ func helpers(o: Dictionary) -> Array:
 	var f := str(o.get("faction", ""))
 	var org := str(o.get("org", f if not g.factions.is_ai(f) else ""))
 	if CREW_OF.has(kind):
-		out.append((CREW_OF[kind] as Array).duplicate())
+		# a crew that posts its own raid flies it with its own ships
+		out.append([f, int(CREW_OF[kind][1])] if f == "cinder_hand" else (CREW_OF[kind] as Array).duplicate())
 	_send(out, str(o.get("help", "")), 1)
 	if g.get("story") != null:
 		_send(out, g.story.ally_for(o), 1)

@@ -139,6 +139,12 @@ func _draw_inner():
 			var mq := to_map((m.p as Vector2) + Vector2(q[0], q[1]))
 			if inside(mq):
 				ci.draw_circle(mq, maxf(1.5, float(q[2]) * s), g.factions.color(str(m.fac)), true, -1.0, true)
+	for m in g.dens.here(wi):
+		if g.dens.found(str(m.id)):
+			for q in g.dens.layout(str(m.model)).solid.slice(0, 24):
+				var dq := to_map((m.p as Vector2) + Vector2(q[0], q[1]))
+				if inside(dq):
+					ci.draw_circle(dq, maxf(1.5, float(q[2]) * s), Color("#c2343a"), true, -1.0, true)
 	for b in w.structures:
 		if not inside(to_map(b.p)):
 			continue
