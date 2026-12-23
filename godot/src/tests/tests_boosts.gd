@@ -16,7 +16,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_no_overlap, test_regional_food, test_regional_goods, test_buying, test_in_a_fight, test_local_stims, test_local_throwables]
+	return [test_no_overlap, test_regional_food, test_regional_goods, test_buying, test_in_a_fight, test_local_stims, test_local_throwables, test_station_specials, test_decorate_base]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -457,3 +457,99 @@ func test_local_throwables():
 	th.step(dt)
 	ok(th.decoys.is_empty() and room.target_of(d).get("ally") == null, "broken, they turn back to you")
 	_leave()
+
+## The one thing each station sells and nobody else does (keepsakes.gd).
+func test_station_specials():
+	var K = load("res://src/stations/keepsakes.gd")
+	var items = Items.new(g)
+	var was := int(g.S.current)
+	var missing: Array = []
+	var wrong: Array = []
+	var names := {}
+	for si in range(g.db.systems.size()):
+		var ports: Array = range(g.db.planets.size()).filter(func(w): return g.db.system_of(w) == si and g.exchange.ports(w).any(func(q): return str(q.kind) == "exchange"))
+		for w in ports:
+			g.S.current = w
+			var on: Array = items.stock("modules").filter(func(i): return str(i.key).begins_with(K.PREFIX)).map(func(i): return str(i.key))
+			var want: String = K.of(str(g.db.systems[si].key))
+			if want == "" or on != [want]:
+				missing.append(str(g.db.systems[si].key))
+			names[str(g.decor.info(want).get("name", ""))] = true
+			for z in Items.ZONES:
+				if str(z.id) != "modules" and items.stock(str(z.id)).any(func(i): return str(i.kind) == "decor" and str(i.key).begins_with(K.PREFIX)):
+					wrong.append(str(z.id))
+	ok(missing.is_empty(), "every station shows its own special at Habitat Works%s" % ("" if missing.is_empty() else ": not " + ", ".join(missing)))
+	ok(wrong.is_empty() and names.size() == K.ITEMS.size(), "no other shop has one, and all %d are different" % names.size())
+	var parts: Array = K.ITEMS.keys().filter(func(k): return not ResourceLoader.exists("res://assets/voxel/%s%s.png" % [K.MODEL, k]) or (K.ITEMS[k].has("part") and not ResourceLoader.exists("res://assets/voxel/%s%s_m.png" % [K.MODEL, k])))
+	ok(parts.is_empty(), "every special and its moving part is drawn")
+	# only at its own station, never in a city or on open ground
+	g.S.current = g.db.capital_planet(g.db.system_by_key("clan_hold"))
+	g.S.credits = 1e5
+	g.S.decor = g.decor.store_default()
+	ok(not items.buy({"kind": "decor", "key": "keep_kepler"}) and g.decor.buy_lock("keep_kepler").contains(g.universe.station_name(0)), "a special can't be bought away from its station, and the card says where it is sold")
+	ok(items.buy({"kind": "decor", "key": "keep_clan_hold"}) and g.decor.owned("keep_clan_hold") == 1 and g.decor.specials() == 1, "its own station sells it")
+	items.city = true
+	ok(items.keepsake() == "", "a city doesn't sell it")
+	items.city = false
+	# the galaxy map names it once you have been
+	var win = load("res://src/ui/win_galaxy.gd").new(g.ui)
+	var far: int = g.db.system_by_key("farwatch")
+	var vis: Dictionary = g.galaxy.state().get("visited", {})
+	var had: bool = vis.has(str(far))
+	vis.erase(str(far))
+	ok(not str(win.local_facts(far)[0]).contains("listening set"), "the map only hints at a station you haven't seen")
+	vis[str(far)] = true
+	g.galaxy.state()["visited"] = vis
+	ok(str(win.local_facts(far)[0]).contains("listening set") and str(win.local_facts(far)[1]).length() > 20, "after a visit it names the special and the local food")
+	if not had:
+		vis.erase(str(far))
+	g.S.current = was
+
+## Decorate mode in the home base (base_decor.gd).
+func test_decorate_base():
+	var wi: int = g.base.base_wi()
+	g.travel(wi)
+	g.exchange._swap(g.exchange.BASE, {"wi": wi, "home": true, "label": "HOME BASE", "sub": ""})
+	var node = g.exchange.node
+	var d = g.decor
+	d.st().placed = []
+	d.st().inv = {}
+	var ui = node.decor_ui
+	var r: Dictionary = node.first_room("quarters")
+	node.player.p = node.at(r, 5.0, 4.0)
+	ok(ui != null and ui.can_decorate(), "you can decorate your home base")
+	d.grant("keep_kepler")
+	ui.enter()
+	ui.pick("keep_kepler")
+	var spot := Vector2i(-1, -1)
+	ui.hroom = int(r.id)
+	for y in range(r.rect.size.y):
+		for x in range(r.rect.size.x):
+			if spot.x < 0 and ui.ok_tile(Vector2i(x, y), "main"):
+				spot = Vector2i(x, y)
+	ok(spot.x >= 0, "the quarters have a free tile")
+	ui.hover = spot
+	ui.click()
+	var c := (Vector2(spot + (r.rect as Rect2i).position) + Vector2(0.5, 0.5)) * 24.0
+	ok(d.placed_in(ui.space()).size() == 1 and node.blocked(c, 6.0), "a special stands in the room and blocks walking")
+	ok(ui.tile_at(node.to_screen(c, ui.lift(c))) == spot, "the tile under the pointer is the one it stands on")
+	ok(ui.tidy() == 0, "a piece in its place stays there")
+	var bays: Array = node.rooms.filter(func(q): return ui.CLEAR.has(str(q.key)))
+	ok(not bays.is_empty() and not ui.free_tile(int(bays[0].id), Vector2i(3, 3), "main"), "bays and corridors stay clear")
+	# into another room
+	var core: Dictionary = node.first_room("workshop")
+	ui.hover = spot
+	ui.click()
+	ui.hroom = int(core.id)
+	for y in range(core.rect.size.y):
+		for x in range(core.rect.size.x):
+			if ui.carry >= 0 and ui.ok_tile(Vector2i(x, y), "main"):
+				ui.hover = Vector2i(x, y)
+				ui.click()
+	ok(ui.carry < 0 and d.placed_in(ui.space()).size() == 1 and not node.blocked(c, 6.0), "it can be carried into another room")
+	# a room that is gone gives its pieces back
+	d.st().placed[0].space = ui.prefix() + "9999"
+	ok(ui.tidy() == 1 and d.owned("keep_kepler") == 1, "a piece whose room is gone is back in your inventory")
+	ui.leave()
+	d.st().inv = {}
+	g.exchange.step_out()

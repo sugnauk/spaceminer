@@ -54,6 +54,7 @@ extends RefCounted
 ## walls (city_walls()) and fittings (city_fitting(), draw_stand()) round
 ## the four display stands surface.gd fills in each shop.
 
+const Keepsakes := preload("res://src/stations/keepsakes.gd")
 const Suits := preload("res://src/onfoot/suits.gd")
 const Personal := preload("res://src/onfoot/personal.gd")
 const Items := preload("res://src/stations/shop_items.gd")
@@ -645,6 +646,7 @@ static func _draw_fitted(room, v, d: Dictionary, inf: Dictionary, dz: float, fla
 	if m.begins_with("vx_ship_"):
 		tint = v.engines(tint, v.ENGINES_IDLE)
 	v.put(m, d.p, ang, sc, tint, dz + float(ft[1]) * V, d.p.y + (0.2 if base != "chair" else -1.0))
+	Keepsakes.put_part(v, m, d.p, ang, sc, tint, dz + float(ft[1]) * V, d.p.y + 0.2, float(room.t))
 
 # -------------------------------------------------- stage 5: city shops
 

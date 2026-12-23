@@ -30,6 +30,7 @@ extends RefCounted
 ## (kind "catalogue") listing everything they stock here (catalogue()); the
 ## pedestals feature the local specialities first, then the next upgrades.
 
+const Keepsakes := preload("res://src/stations/keepsakes.gd")
 const Refit := preload("res://src/core/refit.gd")
 const Suits := preload("res://src/onfoot/suits.gd")
 const Bosses := preload("res://src/onfoot/bosses.gd")
@@ -177,6 +178,13 @@ func house() -> String:
 	if not city or outpost or g.get("sites") == null:
 		return up
 	return GunData.city_house(g.sites.capitals.maker(g.db.system_of(int(g.S.current))), up)
+
+## The special only this station sells (keepsakes.gd, a decor key), or "" in a
+## city, an outpost, a criminal base or aboard a warship.
+func keepsake() -> String:
+	if city or outpost or (g.get("exchange") != null and g.exchange.at_den()):
+		return ""
+	return Keepsakes.of(str(g.db.systems[g.db.system_of(int(g.S.current))].key))
 
 ## A shop's name and line on its sign, wherever you are now: the gun shop
 ## trades under its house's name.
@@ -373,6 +381,11 @@ func stock(zone: String) -> Array:
 		cap = 9
 	elif zone in ["food2", "rations"]:
 		cap = maxi(cap, 5)                     # what this region alone sells has the fifth stand
+	# the one thing only this station sells stands at the front of Habitat Works
+	var special := keepsake() if zone == Keepsakes.ZONE else ""
+	if special != "":
+		out.insert(mini(1, out.size()), {"kind": "decor", "key": special})
+		cap = maxi(cap, 5)
 	out = out.filter(func(it): return sellable(it)).slice(0, cap)
 	for extra in cu.get("extras", []):
 		if str(extra.get("zone", "")) == zone and not out.has(extra.item) and sellable(extra.item):
@@ -504,7 +517,7 @@ func decor_featured(n: int) -> Array:
 	var plants: Array = Decor.keys_in("plant")
 	var rest: Array = []
 	for k in Decor.CATALOGUE:
-		if str(Decor.CATALOGUE[k].cat) != "plant" or k == "tree_big":
+		if not str(Decor.CATALOGUE[k].cat) in ["plant", "keepsake"] or k == "tree_big":
 			rest.append(k)
 	var out: Array = [plants[rng.randi() % plants.size()]]
 	while out.size() < n and not rest.is_empty():
@@ -850,7 +863,10 @@ func info(item: Dictionary) -> Dictionary:
 			var dc = g.get("decor")
 			var di: Dictionary = dc.info(str(item.key)) if dc != null else {}
 			d.name = str(di.get("name", item.key))
-			d.desc = str(di.get("desc", "")) + " Place it from Decorate aboard your ship."
+			d.desc = str(di.get("desc", "")) + " Place it with Decorate in your ship or home base."
+			if di.has("system"):
+				d.desc = "Sold only at %s. " % dc.sold_at(str(item.key)) + str(d.desc)
+				d.lock = dc.buy_lock(str(item.key))
 			d.price = float(di.get("price", 0))
 			if dc != null and dc.total(str(item.key)) > 0:
 				d.desc += " You own %d." % dc.total(str(item.key))
