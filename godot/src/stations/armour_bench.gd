@@ -136,7 +136,7 @@ func _detail():
 			gr.add_child(g.ui.lbl(("%.1f" % v).trim_suffix(".0") + str(st[3]), 8, Style.GOOD if up else g.ui.C_TEXT))
 	kids.append(gr)
 	if sl == "torso":
-		kids.append(para("Perk: %s. The same at every Mk." % Suits.perk_text(key), g.ui.C_DIM))
+		kids.append(para("Perk: %s. The same at every Mk.%s" % [Suits.perk_text(key), Suits.whole_text(key)], g.ui.C_DIM))
 	actions.add_child(plate(accent(), kids))
 	if top:
 		actions.add_child(para("This piece is as good as it gets.", Style.GOOD))

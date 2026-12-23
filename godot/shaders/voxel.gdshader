@@ -31,6 +31,7 @@ render_mode unshaded;
 // State 3 is energy (voxel.gd energy()): r % 64 is a slot on row 2 of the
 // tints, the fire materials take that colour's ramp, the rest turns to
 // hologram, and the flash channel is how much of the model has melted away.
+// On a limb it is see-through light with scan lines (onfoot/arc_pairs.gd).
 
 #include "res://shaders/liquid.gdshaderinc"
 
@@ -834,10 +835,25 @@ void fragment() {
 		}
 	}
 
+	float holo = 1.0;                           // a limb of energy is a hologram: how solid it is here
+	if (limb && energy >= 0) {
+		// thin light, brightest along its drawn edges: scan lines run up it (or
+		// out along a blade), a pulse goes after them, and a row drops out now
+		// and then. Nothing in the room lights it.
+		vec3 mp = turn * vec3(hp, hz) + shift;
+		float along = mp.x + mp.z;
+		float ht = clamp(float(161 - mat) / 7.0, 0.0, 1.0);
+		float scan = 0.7 + 0.3 * step(0.5, fract(along * 0.25 - TIME * 2.0));
+		float pulse = smoothstep(0.10, 0.0, abs(fract(along / 64.0 - TIME * 0.9) - 0.5));
+		float drop = step(0.965, hash(vec2(floor(along / 3.0), floor(TIME * 14.0))));
+		holo = clamp(mix(0.1, 1.0, pow(ht, 1.25)) * mix(scan, 1.0, ht * 0.6) + pulse * 0.25 + (texelFetch(tints, ivec2(energy, 2), 0).a - 0.5), 0.0, 1.0) * (1.0 - 0.6 * drop);
+		col = albedo * (0.95 + 0.35 * ht + 0.5 * pulse);
+		emit = 0.0;
+	}
 	float unlit = dot(albedo, vec3(0.3, 0.55, 0.15));
 	float lum = dot(col, vec3(0.3, 0.55, 0.15)) / max(unlit, 0.02);      // how bright the light is here
 	col += albedo * emit;
-	float alpha = 1.0;
+	float alpha = holo;
 	if (mat >= LIQ0 && mat < LIQ0 + LIQ_N) {
 		int kind = mat - LIQ0;
 		int lz = int(floor(hz - 0.01));
@@ -893,7 +909,7 @@ void fragment() {
 		// stands up off the floor
 		float front = smoothstep(2.0, 8.0, rpx.y - xray_p.y);
 		float up = smoothstep(3.0, 7.0, hw);
-		alpha = mix(1.0, xray_min, near_k * front * up * xray_k);
+		alpha = holo * mix(1.0, xray_min, near_k * front * up * xray_k);
 	}
 	if (atlas && (mat == 167 || mat == 168)) {
 		// gas and dust: thin, and lit from within rather than by every lamp,

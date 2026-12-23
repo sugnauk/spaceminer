@@ -918,13 +918,15 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 		bname = "vx_chr_body_" + arms
 	if not v.has_sprite(bname):
 		bname = "vx_chr_body_" + legs
-	if not act.is_empty():
+	var bladed: bool = str(act.get("arms", "")) == "pair"      # arms and what they hold are arc_pairs.gd's
+	if not act.is_empty() and not bladed:
 		bname = Acts.body_model(act)
 	if not v.has_sprite(bname):
 		v.put("vx_chr_player_idle", p, face, 1.0, Color(0, 0, 0, 1), lift, order)
 		return
 	v.begin_group()
-	v.put(bname, p, face, 1.0, slot_tint(SLOT_SUIT), lift, order)
+	if not bladed:
+		v.put(bname, p, face, 1.0, slot_tint(SLOT_SUIT), lift, order)
 	var low := lift             # legs and arms are posed with the body
 	if pose == "sit" or act.get("low", false):
 		lift -= SIT_DROP
@@ -948,7 +950,7 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 		Cloth.torso(v, cloth[ck], tor, p, face, slot_tint(SLOT_TORSO), lift, order, legs, Cloth.held(str(lk.get("pack", "")), Carry.slung(v, guns, drawn)), low, str(lk.get("pack", "")) != "")
 		if act.is_empty():
 			put_arms(v, tor, arms if arms != "" else Gait.arms_of(legs), p, face, slot_tint(SLOT_TORSO), low, order + 0.0012)
-		else:
+		elif not bladed:
 			v.put(Acts.arms_model(act, tor), p, face, 1.0, slot_tint(SLOT_TORSO), low, order + 0.0012)
 	var pk := str(lk.get("pack", ""))
 	if pk != "":

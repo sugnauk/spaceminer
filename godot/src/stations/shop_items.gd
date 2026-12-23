@@ -641,7 +641,7 @@ func info(item: Dictionary) -> Dictionary:
 			var sk := str(item.key)
 			var sd: Dictionary = Suits.SETS.get(sk, {})
 			d.name = "%s set (%s %s)" % [str(sd.get("name", sk)), Suits.CLASS_NAMES[int(sd.get("cls", 0))], Suits.TIER_NAMES[int(sd.get("tier", 1))]]
-			d.desc = "%s, by %s. %s Core: %s. Perk: %s." % [str(Suits.CATS.get(Suits.cat_of(sk), "")), str(sd.get("maker", "")), str(sd.get("desc", "")), Suits.piece_text("torso", sk, p.mk_of("torso", sk)), Suits.perk_text(sk)]
+			d.desc = "%s, by %s. %s Core: %s. Perk: %s." % [str(Suits.CATS.get(Suits.cat_of(sk), "")), str(sd.get("maker", "")), str(sd.get("desc", "")), Suits.piece_text("torso", sk, p.mk_of("torso", sk)), Suits.perk_text(sk)] + Suits.whole_text(sk)
 			if Suits.region_of(sk) != "":
 				d.desc += " Only %s." % REGION_NAME[Suits.region_of(sk)]
 			d.price = set_missing_price(sk) * markup("suitset")
@@ -688,7 +688,7 @@ func info(item: Dictionary) -> Dictionary:
 					d.model = "vx_chr_helmet_" + str(item.key)
 				"torso":
 					if Suits.is_set(str(item.key)):
-						d.desc = "Suit core: %s. Perk: %s." % [Suits.piece_text("torso", str(item.key), p.mk_of("torso", str(item.key))), Suits.perk_text(str(item.key))]
+						d.desc = "Suit core: %s. Perk: %s." % [Suits.piece_text("torso", str(item.key), p.mk_of("torso", str(item.key))), Suits.perk_text(str(item.key))] + Suits.whole_text(str(item.key))
 					elif it.get("clothes", false):
 						d.desc = "Clothes: looks only. Wear it over your flight suit."
 					else:
