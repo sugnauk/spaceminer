@@ -375,7 +375,7 @@ func _pose():
 	var gz: float = h.ground(p)
 	var amble := sin(sc.t * 1.6) * 0.8
 	o = {"at": Vector3(p.x, p.y, gz), "way": Body.axes(yaw, pitch, roll), "lift": lift + amble, "stones": stones, "trees": trees, "wood": [h.wood()], "sway": sway, "split": split,
-		"lost": {}, "open": gape, "shut": shut, "roll": nod, "flash": flash * 0.24}
+		"lost": {}, "open": gape, "shut": shut, "roll": nod, "flash": flash * 0.24, "skull": 1.12}
 	for k in broken_parts():
 		o.lost[k] = true
 	var a := yaw + head_a
@@ -1178,10 +1178,10 @@ func _aim_points():
 		return
 	if not bool(o.neck):
 		return
-	_spot(Body.skull_at(o, Vector3(26, 0, 6)), "brow", 27.0)
-	_spot(Body.skull_at(o, Vector3(52, 0, 0)), "brow", 19.0)
+	_spot(Body.skull_at(o, Vector3(24, 0, 8)), "brow", 34.0)
+	_spot(Body.skull_at(o, Vector3(50, 0, 2)), "brow", 25.0)
 	for s in [-1.0, 1.0]:
-		_spot(Body.skull_at(o, Vector3(22, 46 * s, 10)), "horns", 15.0)
+		_spot(Body.skull_at(o, Vector3(22, 54 * s, 9)), "horns", 17.0)
 	_spot((o.head as Vector3).lerp(Body.point(o, Body.NECK), 0.5), "hide", 28.0)
 	if bool(o.legs):
 		for i in range(4):
@@ -1536,12 +1536,12 @@ func draw(v):
 		var sink := 0.0 if st == "sleep" else smoothstep(4.3, 5.1, t) * 26.0
 		for b in Body.banks(p, yaw):
 			var over: float = b[4]
-			v.put(b[0], b[1], b[2], b[3], Color(0, 0, 0, 1), h.ground(b[1]) + over - sink * (1.0 + over / 14.0), b[1].y if over == 0.0 else _order() + 0.17 + (b[1].y - p.y) * 0.0001)
+			v.put(b[0], b[1], b[2], b[3], Color(0, 0, 0, 1), h.ground(b[1]) + over - sink * (1.0 + over / 14.0), b[1].y if over == 0.0 else _order() + (0.29 if b[1].y > p.y else 0.03) + (b[1].y - p.y) * 0.00002)      # in front of the shell and the ground on it, behind what grows there
 	o.ground = low
 	o.order = _order()
 	Body.draw(v, o)
 	if not shut and bool(o.neck):
-		var e := Body.skull_at(o, Vector3(26, 0, 8))
+		var e := Body.skull_at(o, Vector3(42, 0, 8))
 		v.add_light(Vector2(e.x, e.y), e.z, 80.0, Color(0.85, 1.0, 0.4), 0.7)
 	if gape > 0.5:
 		var m := Body.skull_at(o, Vector3(40, 0, -6))

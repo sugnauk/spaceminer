@@ -1939,7 +1939,18 @@ func _lie_dead():
 	_pose()
 
 func loot_at() -> Dictionary:
-	return {} if st != "dead" or taken else {"p": Vector2(hp3.x, hp3.y) + fwd() * 112.0}
+	return {} if st != "dead" or taken else {"p": _reach_spot()}
+
+## Where you can stand at its head: in front of its face, or the nearest place
+## to that with ice under it and nothing in the way.
+func _reach_spot() -> Vector2:
+	var c := Vector2(hp3.x, hp3.y)
+	for r in [112.0, 130.0, 150.0]:
+		for k in range(13):
+			var q: Vector2 = c + fwd().rotated((k + 1) / 2 * 0.24 * (1.0 if k % 2 else -1.0)) * r
+			if lake.firm(q, 12.0) and not sc.blocked(q, 7.0):
+				return q
+	return c + fwd() * 112.0
 
 func loot() -> Array:
 	taken = true
