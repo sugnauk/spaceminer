@@ -13,20 +13,20 @@ const Energy := preload("res://src/art/energy.gd")
 const N := "vx_gb_ray_"
 const VOX := 1.5
 const SPAN := 160.0
-const CELL := 0.64                # the skin's own voxels (its "fine")
+const CELL := 0.62                # the skin's own voxels (its "fine")
 const MID := 12.5
-const FORE := -2.0                # the skin model's middle lies this far ahead of the body's
+const FORE := -6.0                # the skin model's middle lies this far ahead of the body's
 const OUT := 24                   # steps from its middle to a wing tip
 const TAIL := 26
 const GAP := 6.8
 const SCOOP := 16                 # steps along a scoop
-const SCOOP_L := 76.0             # and how long it is
+const SCOOP_L := 64.0             # and how long it is
 const SCOOP_MID := 16.0            # its middle line's height in its model
-const TAIL_AT := Vector3(-80, 0, 0)
-const EYE := Vector3(63, 18.5, 10.5)
-const JAW := Vector3(36, 0, -4.5)
-const HORN := Vector3(60, 29, -2)
-const IN_BUST := Vector3(-45.6, 0, MID)      # from places on it to places in the bust
+const TAIL_AT := Vector3(-78, 0, 0)
+const EYE := Vector3(50, 32.0, 6.5)
+const JAW := Vector3(24, 0, -4.5)
+const HORN := Vector3(52, 34, -1)
+const IN_BUST := Vector3(-33.6, 0, MID)      # from places on it to places in the bust
 const VEINS := [[0.12, 0.30, 0.97], [0.32, 0.56, 0.93], [0.55, 0.82, 0.86]]
 const LIGHT := Color(0.42, 0.86, 1.0)
 
@@ -100,11 +100,17 @@ static func at(o: Dictionary, q: Vector3) -> Vector3:
 	return (o.p as Vector3) + (o.w as Basis) * v * VOX * float(o.get("scale", 1.0))
 
 ## The leading and the trailing edge, y voxels out (giant_ray.py edges()).
+const LEAD := [52.0, 51.0, 45.5, 36.0, 24.0, 9.5, -7.5, -27.0, -52.0]
+const TRAIL := [-74.0, -61.0, -47.5, -38.5, -34.0, -33.0, -35.5, -41.5, -54.0]
+
 static func edges(y: float) -> Vector2:
 	var t := clampf(y / SPAN, 0.0, 1.0)
-	var k := SPAN / 212.0
-	var a := 74.0 * (1.0 - pow(t, 1.7)) + 12.0 * sin(t * PI) - 62.0 * pow(t, 2.4)
-	return Vector2(a, minf(-78.0 * pow(1.0 - t, 0.8) - 76.0 * pow(t, 1.4) + 26.0 * sin(t * PI) - 10.0 * t, a - 4.0)) * k
+	var a := flow(LEAD, t)
+	return Vector2(a, minf(flow(TRAIL, t), a - 2.0))
+
+static func flow(q: Array, t: float) -> float:
+	var i := mini(int(t * 8.0), 7)
+	return cubic_interpolate(q[i], q[i + 1], q[1 if i == 0 else i - 1], 2.0 * q[8] - q[7] if i == 7 else q[i + 2], t * 8.0 - i)
 
 ## A place on vein v of side s (0 left, 1 right), k of the way out along it.
 static func vein(o: Dictionary, s: int, v: int, k: float) -> Vector3:
@@ -169,7 +175,7 @@ static func draw(v, o: Dictionary):
 			var b := Limbs.aim(q[1], q[2])
 			var j := int(roundf(float(q[4]) * TAIL))
 			if j == TAIL:
-				put.call("blade", q[0], b, Vector3(-36, 0, 11), 0.80)
+				put.call("blade", q[0], b, Vector3(-36, 0, 11), 0.52)
 			elif cut and j == l.size() - 1:
 				put.call("tail_x", q[0], b, Vector3(0, 0, 14), q[3])
 			else:
@@ -219,7 +225,7 @@ static func _jaw(put: Callable, o: Dictionary):
 static func _eyes(put: Callable, o: Dictionary, eye: Vector3):
 	var w: Basis = o.w
 	for s in [-1.0, 1.0]:
-		var up := (w * Vector3(0.22, 0.34 * s, 0.9)).normalized()
+		var up := (w * Vector3(0.20, 0.62 * s, 0.76)).normalized()
 		if up.dot(eye) < -0.15:
 			continue
 		put.call("eye_x" if float(o.get("shut", 0.0)) > 0.5 else "eye", at(o, EYE * Vector3(1, s, 1)), Limbs.aim((w * Vector3(0.95, -0.25 * s, -0.12)).normalized(), up), Vector3(0, 0, 5), 0.86)
@@ -232,7 +238,7 @@ static func scoop(g: float, s: float, t := 0.0) -> Array:
 	var out: Array = [p]
 	var turn := func(u: float) -> float:
 		var c := minf(1.0, u * 1.25)
-		return lerpf(0.42, 0.10, g) - c * c * lerpf(0.75, 1.75, g)          # out, and then round to its mouth
+		return lerpf(0.20, 0.10, g) - c * c * lerpf(0.55, 1.65, g)          # ahead, and then round to its mouth
 	for i in range(SCOOP):
 		var u := (i + 0.5) / SCOOP
 		var b := lerpf(0.02, 0.50, g) * (0.4 + u) + 0.06 * sin(t * 2.1 + s + u * 2.0)
@@ -296,8 +302,8 @@ static func outline(o: Dictionary, grow := 0.0) -> PackedVector2Array:
 		var e := edges(absf(y))
 		var a := e.x + grow
 		var b := e.y - grow
-		if absf(y) < 26.0:
-			a = 82.0 + grow - absf(y) * 0.35
+		if absf(y) < 34.0:
+			a = 72.0 + grow - absf(y) * 0.2
 		var yy := y + signf(y) * grow * absf(i / 9.0)
 		var f := at(o, Vector3(a, clampf(yy, -SPAN - 4.0, SPAN + 4.0), 0))
 		var r := at(o, Vector3(b, clampf(yy, -SPAN - 4.0, SPAN + 4.0), 0))

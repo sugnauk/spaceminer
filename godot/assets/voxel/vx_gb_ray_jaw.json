@@ -2,7 +2,7 @@
  "name": "vx_gb_ray_jaw",
  "voxel": 1.5,
  "w": 126,
- "h": 134,
+ "h": 154,
  "pad": 1,
  "depth": 39,
  "volume_atlas": true,

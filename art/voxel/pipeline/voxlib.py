@@ -516,8 +516,8 @@ BOOKS = {
         ("ry_rim", "#080b14", 0, 0),
         ("ry_line", "#4d6186", 0, 0.15),
         ("ry_edge", "#8494b0", 0.04, 0.2),     # the long bright edges
-        ("ry_belly", "#5f7096", 0.03, 0),
-        ("ry_belly2", "#465678", 0.02, 0),
+        ("ry_belly", "#93a1ba", 0.03, 0),
+        ("ry_belly2", "#66758f", 0.02, 0),
         ("ry_glow", "#d8fbff", 1.0, 0),        # its light everywhere else
         ("ry_glow2", "#36bdea", 0.7, 0),
         ("ry_glow3", "#1b6fa6", 0.35, 0),
