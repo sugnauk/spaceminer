@@ -389,6 +389,29 @@ BOOKS = {
         ("f_ube", "#a974dc", 0.21, 0),
         ("f_gloss", "#fff6e0", 0.42, 0),       # a wet highlight
     ],
+    # the Great worm (giant_worm.py): dark shell with the desert ground into
+    # it, old bone that pales to its points, soft skin, and fire inside
+    "worm": [
+        ("wm_hide", "#4e3227", 0, 0.08),
+        ("wm_hide2", "#39241d", 0, 0.08),
+        ("wm_rim", "#1f1412", 0, 0),
+        ("wm_sheen", "#74492f", 0, 0.12),      # where a plate is worn bright
+        ("wm_crust", "#a06b3d", 0, 0),         # sand packed in the grooves
+        ("wm_skin", "#c08c69", 0.06, 0),       # soft and pale: where it can be hurt
+        ("wm_skin2", "#8f5c45", 0.04, 0),
+        ("wm_gum", "#74201d", 0.06, 0),
+        ("wm_gum2", "#421015", 0, 0),
+        ("wm_bone", "#e2d6b8", 0.12, 0),
+        ("wm_bone2", "#b39d75", 0.05, 0),
+        ("wm_bone3", "#725840", 0, 0),
+        ("wm_glow", "#ffb545", 1.0, 0),
+        ("wm_hot", "#ff6d1c", 0.85, 0),
+        ("wm_dim", "#a5300e", 0.5, 0),
+        ("wm_web", "#8e3524", 0.09, 0),        # the skin of its crown
+        ("wm_web2", "#5f2019", 0.04, 0),
+        ("wm_iron", "#6b7078", 0, 0.7),        # what hunters left in it
+        ("wm_rust", "#7d4427", 0, 0.3),
+    ],
 }
 BOOK_NO = {name: i + 1 for i, name in enumerate(BOOKS)}
 for _rows in BOOKS.values():

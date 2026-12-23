@@ -158,6 +158,7 @@ var laurels                 # ships you earn, not buy (src/careers/laurels.gd)
 var outlaws                 # named outlaws: the persistent wanted list (src/careers/outlaws.gd)
 var battle                  # fleet battles: a siege fought out where you are (src/galaxy/fleet_battle.gd)
 var mothers                 # motherships and war bases (src/galaxy/motherships.gd)
+var dens                    # criminal bases you dock at (src/galaxy/dens.gd)
 var legacy                  # wrecks, talk and friends your deeds leave behind (src/galaxy/legacy.gd)
 var msiege                  # motherships and war bases in a siege: the fight, the escape, the break-up (src/galaxy/mother_siege.gd)
 var titans                  # giant warships and wrecks of a siege (src/galaxy/titans.gd)
@@ -370,6 +371,8 @@ func _ready():
 	stores.register(landmarks)
 	mothers = preload("res://src/galaxy/motherships.gd").new(self)
 	stores.register(mothers)
+	dens = preload("res://src/galaxy/dens.gd").new(self)
+	stores.register(dens)
 	pilot = Pilot.new(self)
 	stores.register(pilot)
 	pilot.connect_bus()
@@ -865,7 +868,8 @@ func _ready():
 			finale.dev_start.call_deferred("archivist" if "archivist" in args else "warmaster", "aboard" if "aboard" in args else ("open" if "open" in args else ""))
 		if args[i] == "--derelict":
 			# dev: straight into an on-foot site, for renders
-			var gm: Dictionary = ground.make_offer(false)
+			var gt := args.find("--g-type")
+			var gm: Dictionary = ground.make_offer(false, args[gt + 1] if gt >= 0 and ground.TYPES.has(args[gt + 1]) and ground.TYPES[args[gt + 1]].legal else "")
 			gm.wi = int(S.current)
 			if "--g-type" in args or "--g-foe" in args or "--g-tier" in args or "--g-seed" in args:
 				gm = preload("res://src/onfoot/foot_bot.gd").dev_mission(self, gm)

@@ -16,6 +16,8 @@ extends Node
 ## Mission flags (with --derelict or --surface <site>):
 ##   --g-type clear|rescue|bounty|core|vault|salvage  --g-foe bandit|rust|husk|guard
 ##   --g-choice <key> --g-answer keep|take  the offer partway (dilemmas.gd) and its answer
+##   --g-wild N  --g-wild-kind <animal>  hunters on the site (site_beasts.gd, hunting.gd), -1 for none
+##   --foot-bot-den  go for the den first; the run ends ("den") once nothing hunts there
 ##   --g-tier 1-5  --g-seed N  --foot-kit starter|light|mid|late|elite  --foot-bot-limit <s>
 
 var g
@@ -33,6 +35,7 @@ var aim_dir := Vector2.ZERO
 var ads := false
 var sprint := false               # shops stage 3: sprint between fights
 var nade_to := Vector2.ZERO
+var den_first := "--foot-bot-den" in OS.get_cmdline_user_args()
 var use_kit := true               # throw grenades and strike (off: --foot-bot-guns-only)
 var dodge_t := 0.0
 var offer_side := 0               # what it answers when made an offer (site_offer.gd)
@@ -69,6 +72,7 @@ var foe_hp: Array = []
 var kills := 0
 var foes := 0
 var mission := {}
+var failed := false
 
 func _init(game):
 	g = game
@@ -106,6 +110,10 @@ static func dev_mission(g, base: Dictionary) -> Dictionary:
 				base.tier = int(args[i + 1])
 			"--g-seed":
 				base.seed = int(args[i + 1])
+			"--g-wild":
+				base.wild = int(args[i + 1])
+			"--g-wild-kind":
+				base.wild_kind = args[i + 1]
 			"--g-sv":
 				base.sv = args[i + 1]
 	base.desc = str(base.get("desc", ""))
@@ -191,8 +199,15 @@ func _process(dt: float):
 	if room.leaving:
 		_end("done" if room.objective.done else "left")
 		return
+	var hub = room.get("street")
+	if hub != null and hub.over and "toil" in hub:
+		_end("done")             # a settlement or convoy pays on the spot
+		return
 	if t > limit:
 		_end("timeout")
+		return
+	if den_first and room.fauna != null and _pack().is_empty():
+		_end("den")
 		return
 	_think(dt)
 	if debug and int((t - dt) / 5.0) != int(t / 5.0):
@@ -250,11 +265,14 @@ func _track():
 		if en[i].dead:
 			kills += 1
 	_done_flag = bool(room.objective.get("done", false))
+	failed = bool(room.objective.get("failed", false))
 
 func _end(outcome: String):
 	finished = true
 	if room != null and is_instance_valid(room):
 		room.set("bot", null)
+	if outcome == "done" and failed:
+		outcome = "failed"
 	var rep := {"type": str(mission.get("type", "")), "foe": str(mission.get("foe", "")), "tier": int(mission.get("tier", 1)),
 		"site": str(mission.get("site_key", "derelict")), "seed": int(mission.get("seed", 0)), "outcome": outcome, "t": snappedf(t, 0.1),
 		"kills": kills, "foes": foes, "hp_lost": roundf(stats.hp_lost), "shield_lost": roundf(stats.shield_lost),
@@ -263,6 +281,9 @@ func _end(outcome: String):
 	if mission.has("dil") or _arg("--g-choice", "") != "":
 		rep["offer"] = "%s:%s" % [str(mission.get("dil", _arg("--g-choice", "") + " (gone)")), str(mission.get("dil_end", "-"))]
 		rep["ok"] = bool(mission.get("dil_ok", false))
+	for k in ["lived", "gone", "freed"]:
+		if mission.has(k):
+			rep[k] = int(mission[k])       # settlers alive, crawlers lost, prisoners out (planets/field_jobs.gd)
 	if not marks_t.is_empty():
 		rep["phases"] = marks_t
 	var line := JSON.stringify(rep)
@@ -368,7 +389,16 @@ func _target() -> Dictionary:
 		if d < bd and room.los(room.player.p, e.p):
 			bd = d
 			best = e
+	if room.fauna != null and room.fauna.hunt != null:
+		for a in room.fauna.beasts:              # what is hunting us
+			var l: float = a.p.distance_to(room.player.p)
+			if a.get("temper", "") == "hunter" and not a.st in ["calm", "leave"] and not room.fauna.hunt.Beasts.safe(a) and l < bd and room.los(room.player.p, a.p):
+				bd = l
+				best = {"p": a.p, "hp": a.hp, "state": "fight", "role": "", "moving": a.going, "dead": false, "boss": false, "beast": a}
 	return best
+
+func _pack() -> Array:
+	return room.fauna.beasts.filter(func(a): return a.get("temper", "") == "hunter")
 
 func _nearest_foe() -> Dictionary:
 	var best := {}
@@ -388,6 +418,8 @@ func _nearest_foe() -> Dictionary:
 func _goal() -> Vector2:
 	var ob: Dictionary = room.objective
 	var p: Vector2 = room.player.p
+	if den_first and room.fauna != null and not _pack().is_empty():
+		return _pack()[0].p
 	if room.get("offer") is Dictionary:
 		var og: Vector2 = room.SiteOffer.bot_goal(room)
 		if og != Vector2.INF:
@@ -456,6 +488,10 @@ func _goal() -> Vector2:
 		var todo: Array = room.goals.filter(func(q): return not bool(q.done))
 		todo.sort_custom(func(a, b): return p.distance_to(a.p) < p.distance_to(b.p))
 		return todo[0].p if not todo.is_empty() else room.exit_p
+	# a settlement or a convoy (field_jobs.gd): the job says what is next
+	var hub = room.get("street")
+	if hub != null and not hub.over and hub.job.has_method("bot_goal"):
+		return hub.job.bot_goal()
 	if bool(ob.get("done", false)) or bool(ob.get("failed", false)) or (str(ob.kind) in ["core", "vault"] and bool(ob.taken)):
 		return room.exit_p
 	match str(ob.kind):
@@ -560,7 +596,7 @@ func _think(dt: float):
 			strafe = -strafe if rng.randf() < 0.6 else strafe
 			aim_err = rng.randf_range(-0.06, 0.06)
 		aim_dir = Vector2.from_angle(d.angle() + aim_err)
-		var melee: bool = float(room.foe.rate) <= 0.0 and not e.get("ranged", false)
+		var melee: bool = float(room.foe.rate) <= 0.0 and not e.get("ranged", false) or e.has("beast")
 		ads = dist > 150.0 and not melee
 		if dry and use_kit and dist > 26.0:
 			move_dir = _go(e.p, dt)          # nothing left to shoot: fists
@@ -589,6 +625,13 @@ func _think(dt: float):
 					move_dir = sd
 					room.roll()
 					stats.rolls += 1
+		# an animal about to spring: most of the time we see it coming
+		if e.has("beast") and str(e.beast.st) == "leap" and dist < 70.0 and dodge_t <= 0.0 and float(pl.roll_cd) <= 0.0:
+			dodge_t = 1.0
+			if rng.randf() < 0.6:
+				move_dir = d.orthogonal().normalized() * strafe
+				room.roll()
+				stats.rolls += 1
 		# roll out of trouble now and then
 		if t - last_hit < 0.25 and float(pl.roll_cd) <= 0.0 and rng.randf() < 0.04:
 			room.roll()
@@ -628,6 +671,8 @@ func _think(dt: float):
 				want = true
 			"warbase":
 				want = (room.mission.has("last") or "way_out" in room) and not bool(room.near.q.get("on", false))
+			"street":
+				want = room.street.job.has_method("bot_wants") and room.street.job.bot_wants(str(room.near.do))
 			"exit", "sf_ship":
 				want = bool(ob.get("failed", false)) or room.SiteOffer.bot_goal(room) == Vector2.INF and room.SiteOffer.behind(room) == "" and bool(ob.done) or (str(ob.kind) in ["core", "vault"] and bool(ob.taken))
 		if want:

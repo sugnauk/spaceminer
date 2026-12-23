@@ -92,7 +92,7 @@ class Overlay extends Control:
 		header.add_child(hb)
 		hb.add_child(g.ui.title_lbl("SHIP SALES HALL", 16, Color.WHITE))
 		var lab := str(room.opts.get("label", ""))
-		hb.add_child(g.ui.lbl((lab.capitalize() + " · " if lab != "" and lab != "SHIP SALES HALL" else "") + "all eight makers · full-size displays", 8, g.ui.C_DIM))
+		hb.add_child(g.ui.lbl((lab.capitalize() + " · " if lab != "" and lab != "SHIP SALES HALL" else "") + ("every ship, open to walk into" if grand() else "all eight makers · full-size displays"), 8, g.ui.C_DIM))
 		credits = g.ui.title_lbl("", 16, g.ui.C_GOLD)
 		hb.add_child(credits)
 		rental = g.ui.lbl("", 8, Style.GOLD)
@@ -101,7 +101,7 @@ class Overlay extends Control:
 		hint = HBoxContainer.new()
 		hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		hint.add_theme_constant_override("separation", 6)
-		for part in [["move", "walk"], ["interact", "deal: buy, rent, insure, customise"], ["shop_terminal", "every ship for sale"], ["zoom_in", "zoom"], ["LIFT", "by the grand stair: any floor · by the doors: concourse"]]:
+		for part in [["move", "walk"], ["interact", "deal: buy, rent, insure, customise"], ["shop_terminal", "find a ship" if grand() else "every ship for sale"], ["zoom_in", "zoom"], ["LIFT", "by the desk: any floor · by the doors: concourse" if grand() else "by the grand stair: any floor · by the doors: concourse"]]:
 			var kc := chip(part[0], Style.NEON)
 			if part[0] != "LIFT":
 				kc.set_meta("action", part[0])
@@ -117,6 +117,10 @@ class Overlay extends Control:
 		card.add_child(card_box)
 		card.visible = false
 		add_child(card)
+
+	## The hall where the ships stand open (ship_hall.gd).
+	func grand() -> bool:
+		return room.has_method("guide_to")
 
 	func chip(k: String, col: Color) -> Label:
 		var l: Label = g.ui.lbl(k, 8, col.lightened(0.5))
@@ -158,7 +162,7 @@ class Overlay extends Control:
 			build_card(d)
 		card.visible = true
 		card.reset_size()
-		card.position = Vector2(vs.x - card.size.x - 18.0, clampf(vs.y * 0.5 - card.size.y * 0.5, 90.0, vs.y - card.size.y - 44.0)).round()
+		card.position = Vector2(vs.x - card.size.x - 18.0, 90.0).round()
 
 	func build_card(d: Dictionary):
 		var UI = g.ui
@@ -184,7 +188,7 @@ class Overlay extends Control:
 		var h: Dictionary = g.db.hull(i)
 		var col := Sheet.brand_col(g, i)
 		card.add_theme_stylebox_override("panel", Kiosk.frame(col, 10.0))
-		var tag := "FULL-SIZE DISPLAY" if str(d.kind) == "ship" else ("CAPITAL HOLOGRAM" if str(d.kind) == "capital" else "HOLOGRAM")
+		var tag := ("OPEN: WALK UP THE RAMP" if grand() else "FULL-SIZE DISPLAY") if str(d.kind) == "ship" else ("CAPITAL HOLOGRAM" if str(d.kind) == "capital" else "HOLOGRAM")
 		var b: Label = UI.lbl(str(h.get("brand", "")).to_upper() + "  ·  " + tag, 8, col.lightened(0.45))
 		b.add_theme_font_override("font", UI.ui_caps)
 		card_box.add_child(b)
@@ -244,7 +248,7 @@ class Overlay extends Control:
 			draw_string(f, r.position + Vector2(8, 24), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Style.GOLD if st == "" else Style.GOOD)
 		var pulse := 0.75 + 0.25 * sin(room.t * 4.0)
 		var dsp: Vector2 = room.to_screen(room.DESK_P * room.T, 100.0)
-		if scr.has_point(dsp):
+		if scr.has_point(dsp) and not grand():      # a real sign hangs there
 			draw_sign(dsp, "SHIP SALES", Style.ACCENT, 1.0)
 		var lsp: Vector2 = room.to_screen(room.LIFT_P * room.T, 96.0)
 		if scr.has_point(lsp):
@@ -309,7 +313,7 @@ class Deal extends CharPanels.Base:
 		var i := hull()
 		var h: Dictionary = g.db.hull(i)
 		var UI = g.ui
-		var where := "Full-size display" if str(d.get("kind", "")) == "ship" else ("Capital hologram" if str(d.get("kind", "")) == "capital" else "Hologram")
+		var where := ("Open to walk into" if room.has_method("guide_to") else "Full-size display") if str(d.get("kind", "")) == "ship" else ("Capital hologram" if str(d.get("kind", "")) == "capital" else "Hologram")
 		heading(str(h.get("brand", "SHIP SALES")).to_upper(), "%s · %s" % [where, "Ship Sales Hall"])
 		if str(d.kind) == "capital":
 			row([UI.btn("◀ Previous", func(): cycle(-1)), UI.lbl("%d / %d capital ships" % [int(d.cur) + 1, d.list.size()], 8, UI.C_DIM), UI.btn("Next ▶", func(): cycle(1))])
@@ -323,6 +327,12 @@ class Deal extends CharPanels.Base:
 			var n: int = g.ownership.copies(i)
 			st_text += (" · %d owned" % n if n > 1 else "") + " · insured"
 		box.add_child(UI.lbl(st_text, 8, UI.C_GOLD))
+		if room.has_method("guide_to") and room.can_guide(d):
+			var r = room
+			var disp := d
+			row([UI.btn("Show me the way", func():
+				close()
+				r.guide_to(disp)), UI.lbl("Lights on the floor lead you to it", 8, UI.C_DIM)])
 		var cur := int(g.S.hull_id)
 		stats(Kiosk.hull_rows(Sheet.stats(h), Sheet.stats(g.db.hull(cur)), cur == i), "VS YOUR %s" % str(g.db.hull(cur).name).to_upper() if cur != i else "STATS")
 		for ln in Sheet.spec_lines(g, i).slice(0, 2):
@@ -538,8 +548,8 @@ class Desk extends CharPanels.Base:
 
 	func kiosk_tabs() -> Array:
 		var out: Array = [["", "ALL"]]
-		for zd in room.ZONES:
-			out.append([str(zd.brand), str(zd.brand).to_upper()])
+		for gr in room.desk_groups():
+			out.append([str(gr.name), str(gr.name).to_upper()])
 		return out
 
 	func kiosk_tab() -> String:
@@ -552,7 +562,7 @@ class Desk extends CharPanels.Base:
 	func rebuild():
 		clear()
 		var UI = g.ui
-		heading("SHIP SALES", "Every hull from all eight makers. Pick one for the deal sheet.")
+		heading("SHIP SALES", "Every ship for sale, by what it is for. Pick one for its price and the way to it." if room.has_method("guide_to") else "Every hull from all eight makers. Pick one for the deal sheet.")
 		var cur := int(g.S.hull_id)
 		var rent = g.purchases.rentals
 		if rent.has_active():
@@ -564,18 +574,15 @@ class Desk extends CharPanels.Base:
 				room.on_deal({})
 				rebuild(), false, "", false)
 			box.add_child(HSeparator.new())
-		for zd in room.ZONES:
-			if maker != "" and str(zd.brand) != maker:
+		for gr in room.desk_groups():
+			if maker != "" and str(gr.name) != maker:
 				continue
-			var rows: Array = []
-			for i in range(g.db.data.HULLS.size()):
-				if room.main_brand(g.db.hull(i)) == str(zd.brand):
-					rows.append(i)
+			var rows: Array = gr.hulls
 			if rows.is_empty():
 				continue
 			rows.sort_custom(func(x, y): return float(g.db.hull(x).price) < float(g.db.hull(y).price))
-			var zc := Color(str(zd.col))
-			box.add_child(Kiosk.caps(g, str(zd.brand).to_upper(), zc.lightened(0.3)))
+			var zc: Color = gr.col
+			box.add_child(Kiosk.caps(g, str(gr.name).to_upper(), zc.lightened(0.3)))
 			for i in rows:
 				var h: Dictionary = g.db.hull(i)
 				var st := Sheet.status(g, i)

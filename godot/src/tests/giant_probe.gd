@@ -183,12 +183,12 @@ func think():
 			if soft_spot() != Vector2.INF and p.distance_to(soft_spot()) < 60.0:
 				move_dir = (p - soft_spot()).normalized()
 		"stand", "last", "crouch":
-			if w.st == "last" and p.distance_to(w.base) < 215.0:
+			if w.st == "last" and p.distance_to(w.base) < 245.0:
 				move_dir = (p - w.base).normalized()
 				sprint = true
-			elif w.st != "crouch" and p.distance_to(w.base) > 262.0:
+			elif w.st != "crouch" and p.distance_to(w.base) > 300.0:
 				move_dir = (w.base - p).normalized()
-			if w.gape > 0.55 and w.mouth != Vector2.INF and p.distance_to(w.mouth) < 255.0 and int(g.personal.st().grenades) > 0 and sc.t - nade_t > 3.0 and rng.randf() < 0.02 * care:
+			if w.gape > 0.55 and w.mouth != Vector2.INF and p.distance_to(w.mouth) < 290.0 and int(g.personal.st().grenades) > 0 and sc.t - nade_t > 3.0 and rng.randf() < 0.02 * care:
 				nade_to = w.mouth
 				if sc.grenade():
 					nades += 1
@@ -206,7 +206,7 @@ func think():
 				var q: Vector2 = Vector2(w.ring.p) + Vector2.from_angle(a) * float(w.ring.r)
 				var lo := INF
 				for c in w.line:
-					if Vector2(c.x, c.y).distance_to(q) < 44.0:
+					if Vector2(c.x, c.y).distance_to(q) < 62.0:
 						lo = minf(lo, absf(c.z - h.ground(q) - 10.0))
 				var sc_ := minf(lo, 90.0) - p.distance_to(q) * 0.25
 				if sc_ > bs:

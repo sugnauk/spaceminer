@@ -32,6 +32,7 @@ stations and have one.
 | vx_sm_girder | 118x22x34 | portal crane beam |
 | vx_sm_hoist | 34x30x70 | its trolley, chain and hook |
 | vx_sm_scaffold | 64x22x104 | staging along a hull |
+| vx_sm_arch | 9x110x64 | a ring of the tube over two tracks, which run along x |
 | vx_sm_rib, vx_sm_pane | | greenhouse rib and glazed wall |
 | vx_sm_bed, _v2.._v4 | 52x28x22 | growing beds |
 | vx_sm_lawn, _v2, _v3 | 16x16x6 | grass, a tile |
@@ -690,6 +691,54 @@ def build_rib():
     return KR.finish(m, seed=2, dapple=0.1, light=0.5)
 
 
+def build_arch(st):
+    """One ring of the tube, over both its tracks: slim enough to see the train
+    pass under it, a thread of light along its edge."""
+    s = STYLES[st]
+    m = V.Model(9, 110, 64)
+    for y in (-1, 1):
+        KI.round_box(m, -4, y * 51 - 3.5, 0, 4, y * 51 + 3.5, 5, s["slab"][0], r=1)
+        m.box(-3, y * 51 - 2.5, 5, 3, y * 51 + 2.5, 6, s["trim"])
+    n = 260
+    for i in range(n + 1):
+        a = math.pi * i / n
+        c, q = math.cos(a), math.sin(a)
+        y = 50.5 * math.copysign(abs(c) ** 0.62, c)
+        z = 3 + 56 * abs(q) ** 0.62
+        m.box(-2, y - 1.5, z - 1.5, 2, y + 1.5, z + 1.5, s["body"])
+        if i % 40 > 3:
+            m.box(-1, y - 0.5, z + 1.5, 1, y + 0.5, z + 2.5, s["glow"])
+    for i in range(-2, 3):
+        m.box(-3, i * 17 - 2, 56, 3, i * 17 + 2, 58, s["trim"])
+    return m
+
+
+def build_loop():
+    """A piece of the tube as space sees it: white ribs over glass, lit inside."""
+    m = V.Model(20, 14, 9)
+    m.box(-10, -7, 0, 10, 7, 2, "ivory2")
+    m.box(-10, -6, 2, 10, 6, 3, "teal_glow_dim")
+    for y in (-1, 1):
+        m.box(-10, y * 6 - 1, 2, 10, y * 6 + 1, 5, "ivory")
+        m.box(-10, y * 6 - 0.5, 5, 10, y * 6 + 0.5, 6, "gold2")
+    for x in (-9, 0):
+        for y, z in ((-5, 5), (-3, 7), (0, 8), (3, 7), (5, 5)):
+            m.box(x, y - 2, z - 1, x + 2, y + 2, z, "ivory")
+    return m
+
+
+def build_train():
+    """One car of its trains, from space."""
+    m = V.Model(18, 7, 7)
+    m.box(-9, -3, 0, 9, 3, 5, "ivory")
+    m.box(-8, -2, 5, 8, 2, 6, "ivory2")
+    m.box(-8, -3, 2, 8, 3, 4, "gold2")
+    for x in range(-7, 8, 4):
+        m.box(x, -3, 2, x + 2, 3, 4, "lamp_amber")
+    m.box(-6, -1, 6, 6, 1, 7, "lamp_white")
+    return m
+
+
 def build_pane():
     m = V.Model(32, 4, 34)
     m.box(-16, -2, 0, 16, 2, 5, "ivory2")
@@ -994,7 +1043,7 @@ for _st in STYLES:
     _x = "_" + _st if _st else ""
     for _n, _b in (("core", build_core), ("gate", build_gate), ("tram", build_tram), ("tramdoor", build_tramdoor), ("rail", build_rail),
                    ("railend", build_railend), ("stop", lambda s: build_stop(s, 0)), ("stopend", lambda s: build_stop(s, 1)), ("stopendw", lambda s: build_stop(s, -1)),
-                   ("stoppost", build_stoppost)):
+                   ("stoppost", build_stoppost), ("arch", build_arch)):
         MODELS["vx_sm_%s%s" % (_n, _x)] = lambda s=_st, b=_b: b(s)
     for _v in range(6):
         MODELS["vx_sm_house%s%s" % ("_v%d" % (_v + 1) if _v else "", _x)] = lambda s=_st, v=_v: build_house(s, v)
@@ -1002,7 +1051,7 @@ for _st in STYLES:
     for _v in range(5):
         MODELS["vx_sm_roof%s%s" % ("_v%d" % (_v + 1) if _v else "", _x)] = lambda s=_st, v=_v: build_roof(s, v)
 for _n, _b in (("pit", build_pit), ("block", build_block), ("leg", build_leg), ("girder", build_girder), ("hoist", build_hoist),
-               ("scaffold", build_scaffold), ("rib", build_rib), ("pane", build_pane), ("pond", build_pond), ("dish", build_dish),
+               ("scaffold", build_scaffold), ("rib", build_rib), ("pane", build_pane), ("loop", build_loop), ("train", build_train), ("pond", build_pond), ("dish", build_dish),
                ("claw", build_claw), ("clamp", build_clamp)):
     MODELS["vx_sm_" + _n] = _b
 for _n, _b, _c in (("bed", build_bed, 4), ("lawn", build_lawn, 3), ("scrap", build_scrap, 2), ("vat", build_vat, 2), ("eggs", build_eggs, 2)):

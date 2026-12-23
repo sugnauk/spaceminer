@@ -82,6 +82,8 @@ static func _ground(m: Dictionary) -> PackedByteArray:
 		mark.call((pd.r as Rect2i).grow(4), 2)
 	if str(m.kind) == "den":
 		mark.call(m.field, 1 if str(m.get("beast", "")) == "hill" else 2)        # bare: the beast keeps it so
+	for r in m.get("bare", []):
+		mark.call(r, 1)               # a village: nothing tall inside its wall
 	if m.has("plot"):
 		mark.call((m.plot as Rect2i).grow(1), 2)
 	for r in m.solids + m.covers:
@@ -283,10 +285,10 @@ static func shade_of(depth, into: Dictionary, nm: String, p: Vector2, k: float, 
 		return false
 	k *= 1.45                    # voxels to world units, a little short of the outermost leaves
 	if t[1] <= 0.0:
-		depth._cast(into, p, Vector2(2.0, 1.7) * t[0] * k, z, t[3] * k)
+		depth._cast(into, p, Vector2(2.0, 1.7) * t[0] * k, z, t[3] * k, true)
 		return true
-	depth._cast(into, p, Vector2(1.5, 1.3) * t[0] * k, z, (t[2] + 2.0) * k)
-	depth._cast(into, p, Vector2(2.0, 1.8) * t[1] * k, z + t[2] * k, t[3] * k)
+	depth._cast(into, p, Vector2(1.5, 1.3) * t[0] * k, z, (t[2] + 2.0) * k, true)
+	depth._cast(into, p, Vector2(2.0, 1.8) * t[1] * k, z + t[2] * k, t[3] * k, true)
 	return true
 
 # Plants are many and mostly leaves, the dearest thing there is to ray-march

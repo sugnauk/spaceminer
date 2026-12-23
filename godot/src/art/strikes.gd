@@ -283,7 +283,7 @@ func _beams(v):
 	for b in g.beams:
 		if takes(b):
 			var own: bool = b[5]
-			_beam(v, b[0], b[1], float(b[3]), b[2], str(b[4]), g.mfx.lift() if own else LIFT, 0.0 if own else LIFT, own)
+			_beam(v, b[0], b[1], float(b[3]), b[2], str(b[4]), g.mfx.lift() if own else LIFT, minf(6.0, g.mfx.lift()) if own else LIFT, own)
 
 ## A warship's beam (voxel_world.gd faction_beam). False: draw it flat.
 func war_beam(v, a: Vector2, e: Vector2, w: float, col: Color, chain: bool) -> bool:

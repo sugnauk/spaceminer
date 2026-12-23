@@ -22,6 +22,8 @@ extends RefCounted
 ## mapped as you explore them (fog over the rooms you haven't seen).
 
 const Items := preload("res://src/stations/shop_items.gd")
+const Path := preload("res://src/onfoot/area_path.gd")
+const Photo := preload("res://src/ui/map_photo.gd")
 const CityForm := preload("res://src/planets/city_form.gd")
 const CityAir := preload("res://src/planets/city_air.gd")
 const T := 24.0
@@ -43,6 +45,8 @@ const C_PATH := Color(0.15, 0.2, 0.24)
 const C_PAD := Color(0.24, 0.2, 0.12)
 const C_PLAZA := Color(0.14, 0.2, 0.26)
 const C_WATER := Color(0.05, 0.2, 0.34)
+const C_HULL := Color(0.07, 0.1, 0.14)       # a station round its areas, and the line between them
+const C_TRACK := Color(0.22, 0.5, 0.62)
 const C_STAIRS := Color(0.3, 0.42, 0.5)
 
 ## Icons and colours of points of interest by kind (drawn by the views).
@@ -51,6 +55,19 @@ const POI_COL := {"lift": Color("#56d8ff"), "exit": Color("#8fe07a"), "stairs": 
 	"objective": Color("#ff5468"), "pad": Color("#e1cf82"), "service": Color("#bc9ef9"), "kiosk": Color("#f6e3a6")}
 ## Room colours by the exchange's sectors (shop_items.gd SECTORS order).
 const SECTOR_COL := [Color("#ff7ab8"), Color("#ff6a4a"), Color("#ffb04a"), Color("#56d8ff"), Color("#8fe07a"), Color("#c9a6ff"), Color("#7ce08a")]
+const SECTOR_NAME := ["Looks", "Arms and armour", "Food and supplies", "Ship parts", "Fleet and base", "Services", "Decor"]
+const SHOP_ICON := {"contracts": "jobs", "hidden": "backroom", "yard": "ship", "law": "law", "cafe": "food", "noodles": "food", "grill": "food", "bar": "canister",
+	"food2": "power", "rations": "grenade", "barber": "people", "threads": "cloth", "helmets": "helmet", "armour": "armour", "guns": "gun", "pharmacy": "medpen",
+	"outfit": "gear", "outfit2": "ore", "gear": "industry", "systems": "module", "ordnance": "combat", "fleet": "fleet", "modules": "home", "haulers": "crate",
+	"bots": "chip", "decor": "leaf", "paint": "drop"}
+const POI_ICON := {"lift": "exchange", "exit": "ship", "ship": "ship", "seat": "play", "door": "fleet", "stairs": "exchange", "desk": "coin", "shop": "coin", "bench": "craft",
+	"objective": "alert", "pad": "ship", "service": "gear", "kiosk": "cell"}
+const ROOM_ICON := {"cargo": "crate", "med": "medpen", "hangar": "ship", "bay": "ship", "hold": "crate", "armoury": "gun", "workshop": "craft", "quarters": "home", "cabin": "home", "common": "people",
+	"crew": "people", "hub": "overlay", "bridge": "play", "cockpit": "play", "hydro": "leaf", "trophy": "trophy", "cells": "cuffs", "engine": "power", "pad": "ship", "airlock": "ship",
+	"observ": "galaxy", "refin": "ingot", "hire": "people", "market": "coin", "district": "map"}
+const KIOSK_ICON := {"tower": "records", "contract": "jobs", "mission": "jobs", "med": "medpen", "ore": "ore", "fabric": "craft", "galley": "food", "food": "food", "outfit": "gear", "fuel": "canister",
+	"repair": "gear", "claim": "industry", "law": "law", "security": "law", "trade": "coin", "market": "coin", "storage": "crate", "cargo": "crate", "craft": "craft"}
+const DARK := Color("#050b12")        # rooms you haven't seen yet
 const DISTRICT_COL := {"port": Color("#e1cf82"), "market": Color("#ff7ab8"), "show": Color("#56d8ff")}
 const SHIP_ROOM := {"nose": "Cockpit", "bridge": "Bridge", "hab": "Quarters", "cargo": "Cargo bay", "hall": "Cabin", "cell": "Cells",
 	"crew": "Crew bay", "med": "Med bay", "bay": "Shuttle bay", "engine": "Engine room"}
@@ -63,6 +80,8 @@ var _fog := {}                  # floor id -> PackedByteArray (1 = seen)
 var _fog_img := {}              # floor id -> Image (the plan with fog applied)
 var view_venue := ""            # the Area page's floor tab: which map, which floor
 var view_floor := -1
+var view_group := ""            # and the kind of place it is filtered to
+var view_at := {}               # where its board stands: {fi, at, k}
 
 func _init(game):
 	g = game
@@ -88,13 +107,13 @@ func kind_of(n: Node) -> String:
 		return "surface"
 	if path.ends_with("stations/derelict.gd") or path.ends_with("stations/warbase_raid.gd"):
 		return "derelict"
-	if path.ends_with("stations/exchange.gd") or path.ends_with("stations/station_deck.gd") or path.ends_with("stations/oruun_deck.gd"):
+	if path.ends_with("stations/exchange.gd") or path.ends_with("stations/station_deck.gd") or path.ends_with("stations/tube_deck.gd") or path.ends_with("stations/oruun_deck.gd"):
 		return "exchange"      # shares its map with the hangar below
 	if n.has_method("make_plan"):
 		return "deck"          # walks on tile grids: stations/deck_room.gd
 	if path.ends_with("stations/hangar.gd"):
 		return "hangar"
-	if path.ends_with("stations/sales_hall.gd"):
+	if path.ends_with("stations/sales_hall.gd") or path.ends_with("stations/ship_hall.gd"):
 		return "sales_hall"
 	if path.ends_with("stations/home_base.gd"):
 		return "home"
@@ -129,7 +148,7 @@ func current() -> Dictionary:
 		"sales_hall":
 			info = _one(n, "sales_hall", func(): return _sales_hall(n))
 			info.title = "SHIP SALES HALL"
-			info.sub = "Every hull in the game, maker by maker"
+			info.sub = "Every hull in the game, " + ("type by type" if n.has_method("guide_to") else "maker by maker")
 		"home":
 			info = _one(n, "home", func(): return _home(n))
 			info.title = "HOME BASE"
@@ -197,7 +216,7 @@ func _station(n: Node, k: String) -> Dictionary:
 		v.title = str(g.db.hull(int(g.S.hull_id)).name).to_upper()
 		v.sub = "Your ship"
 		return v
-	if n.get("opts") is Dictionary and n.opts.has("mother"):
+	if n.get("opts") is Dictionary and (n.opts.has("mother") or n.opts.has("lair")):
 		var m := _one(n, "berth", func(): return _hangar(n, false))
 		m.title = str(n.opts.get("label", "")).to_upper()
 		m.sub = "Your berth: the lift goes up to her decks"
@@ -241,7 +260,7 @@ func _station(n: Node, k: String) -> Dictionary:
 	floors.append_array(c._up)
 	var label: String = str(o.get("label", ""))
 	return {"venue": venue, "floors": floors, "fog": false, "title": label if label != "" else "STATION", "deck": not den,
-		"sub": "Hangar and exchange: %d floors joined by lifts" % c._up.size() if den else "One deck, a street to every dock"}
+		"sub": "Hangar and exchange: %d floors joined by lifts" % c._up.size() if den else "Five areas joined by the tube" if not floors[-1].get("areas", []).is_empty() else "One deck, a street to every dock"}
 
 ## The plan of the station you're docked at (station_deck.gd chart()).
 func _chart(o: Dictionary, wi: int) -> Dictionary:
@@ -255,7 +274,12 @@ func _chart(o: Dictionary, wi: int) -> Dictionary:
 		closed.append("hidden")
 	var ex = g.get("exchange")
 	var cls: String = str(o.get("dock_cls", ""))
-	return Deck.chart(Deck.shape_of(g, style, wi), Deck.dock_of(cls if cls != "" or ex == null else ex.my_class()), closed, str(rs.get("kit", "")),
+	var dock: int = Deck.dock_of(cls if cls != "" or ex == null else ex.my_class())
+	var Tube = load("res://src/stations/tube_deck.gd")
+	var tube: String = Tube.plan_of(g, wi)
+	if tube != "":
+		return Tube.tube_chart(tube, dock, closed)
+	return Deck.chart(Deck.shape_of(g, style, wi), dock, closed, str(rs.get("kit", "")),
 		not load("res://src/stations/oruun_quarter.gd").floor_for(g, wi, bool(o.get("home", false))).is_empty())
 
 ## A station's one deck: from its plan alone, or with what stands on it when
@@ -263,7 +287,14 @@ func _chart(o: Dictionary, wi: int) -> Dictionary:
 func _station_deck(d: Dictionary, n) -> Dictionary:
 	var gr = d.grid
 	var rect := Rect2(Vector2.ZERO, Vector2(gr.w, gr.h) * T)
-	var r := Raster.new(rect)
+	var r := Raster.new(rect, CITY_PX)      # fine enough to walk between the stalls
+	if d.has("line"):                # areas on a tube: the hull round them and the line
+		for y in range(d.hull.size()):
+			var row := str(d.hull[y])
+			var x0 := row.length() - row.strip_edges(true, false).length()
+			r.fill(Rect2(x0 * T, y * T, (row.length() - x0) * T, T), 8)
+		for q: Vector2 in d.line:
+			r.fill(Rect2((q - Vector2(1.6, 1.6)) * T, Vector2(3.2, 3.2) * T), 9)
 	_paint_grid(r, gr, Vector2.ZERO)
 	for b: Rect2 in (n.solids if n != null else d.blocks):
 		r.fill(b if n != null else Rect2(b.position * T, b.size * T), 3)
@@ -280,10 +311,13 @@ func _station_deck(d: Dictionary, n) -> Dictionary:
 		var q: Dictionary = poi.duplicate()
 		q.p = (poi.p as Vector2) * T
 		pois.append(q)
-	if n != null:
+	if n != null and not d.has("line"):
 		for st in n.stops:
 			pois.append({"p": st.p, "kind": "service", "name": "Tram stop", "minor": true})
-	return {"id": "deck", "name": "MAIN DECK", "label": "Main deck", "short": "Deck", "sub": "Shops · trams · docks",
+	var areas: Array = []
+	for a in d.get("areas", []):
+		areas.append({"r": Rect2((a.r as Rect2).position * T, (a.r as Rect2).size * T), "name": a.name, "stop": (a.stop as Vector2) * T})
+	return {"id": "deck", "name": "MAIN DECK", "label": "Main deck", "short": "Deck", "sub": "Shops · trams · docks" if areas.is_empty() else "Five areas · take the tube", "areas": areas, "line": _scaled(d.get("line", PackedVector2Array())),
 		"rect": rect, "cell": r.cell, "tex": r.texture(), "img": r.img, "rooms": rooms, "pois": pois}
 
 ## A deck's tiles (deck_grid.gd): floor, raised floor and stairs.
@@ -298,6 +332,7 @@ func _shop_room(zd: Dictionary, sr: Rect2) -> Dictionary:
 	var dock = g.get("exchange")
 	var nm: String = dock.zone_name(str(zd.id)) if dock != null and dock.has_method("zone_name") else str(zd.name).capitalize()
 	return {"r": sr, "name": nm, "sub": str(zd.sub), "col": SECTOR_COL[int(zd.sector) % SECTOR_COL.size()], "id": str(zd.id),
+		"icon": SHOP_ICON.get(str(zd.id), "coin"), "group": SECTOR_NAME[int(zd.sector) % SECTOR_NAME.size()],
 		"entry": Vector2(sr.get_center().x, (sr.end.y - 0.8 * T) if zd.row == "n" else (sr.position.y + 0.8 * T))}
 
 ## The exchange's floors from its layout constants (exchange.gd). With the
@@ -391,7 +426,7 @@ func _deck_floor(n, f: int) -> Dictionary:
 			var sr: Rect2 = n.shop_rect(z)
 			var zd: Dictionary = Items.ZONES[z]
 			var sg: Array = n.shop_sign(z)
-			rooms.append({"r": sr, "name": str(sg[0]).capitalize(), "sub": str(sg[1]), "col": SECTOR_COL[int(zd.sector) % SECTOR_COL.size()], "id": str(zd.id),
+			rooms.append({"r": sr, "name": str(sg[0]).capitalize(), "sub": str(sg[1]), "col": SECTOR_COL[int(zd.sector) % SECTOR_COL.size()], "icon": SHOP_ICON.get(str(zd.id), "coin"), "group": SECTOR_NAME[int(zd.sector) % SECTOR_NAME.size()], "id": str(zd.id),
 				"entry": Vector2(sr.get_center().x, (sr.end.y - 0.8 * T) if zd.row == "n" else (sr.position.y + 0.8 * T))})
 	var pois: Array = []
 	for l in n.deck.lifts:
@@ -474,10 +509,7 @@ func _sales_hall(n: Node) -> Dictionary:
 		r.fill_oval(c, float(o[1]), float(o[2]), 3)
 	for st in n.STAIRS:
 		r.fill(Rect2(float(st[0]) * T, float(n.DECK_D) * T - T, float(st[1]) * T, 2.0 * T), 4)
-	var rooms: Array = []
-	for z in range(n.ZONES.size()):
-		var zd: Dictionary = n.ZONES[z]
-		rooms.append({"r": n.zone_rect(z), "name": str(zd.short), "sub": str(zd.tag).capitalize(), "col": Color(str(zd.col))})
+	var rooms: Array = n.map_rooms()
 	var pois: Array = [
 		{"p": n.LIFT_P * T, "kind": "lift", "to": "", "name": "Lift to the concourse"},
 		{"p": n.DESK_P * T, "kind": "desk", "name": "Sales desk"},
@@ -613,8 +645,18 @@ func _surface(n: Node) -> Dictionary:
 	for k in n.get("kiosks"):
 		var lab := str(k.get("label", "Kiosk"))
 		var parts := lab.split(" · ", true, 1)
-		pois.append({"p": k.p, "kind": "shop" if str(k.kind) in ["sf_shop", "sf_showroom"] else "kiosk", "name": parts[0],
-			"sub": parts[1] if parts.size() > 1 else ""})
+		var poi := {"p": k.p, "kind": "shop" if str(k.kind) in ["sf_shop", "sf_showroom"] else "kiosk", "name": parts[0],
+			"sub": parts[1] if parts.size() > 1 else ""}
+		if k.has("zone"):              # a shop: the sign and colour it has on every map
+			var zd: Dictionary = Items.ZONES[Items.zone_index(str(k.zone))]
+			poi.merge({"icon": SHOP_ICON.get(str(k.zone), "coin"), "col": SECTOR_COL[int(zd.sector) % SECTOR_COL.size()], "group": SECTOR_NAME[int(zd.sector) % SECTOR_NAME.size()]})
+		elif str(k.kind) == "sf_train":
+			poi.merge({"icon": "exchange", "col": POI_COL.lift, "group": "Getting around"})
+		elif str(k.kind) == "sf_hall":
+			poi.merge({"icon": "ship", "col": SECTOR_COL[4], "group": SECTOR_NAME[4]})
+		else:
+			poi["icon"] = _named(KIOSK_ICON, parts[0], "cell")
+		pois.append(poi)
 	var ob: Dictionary = n.get("objective") if n.get("objective") is Dictionary else {}
 	if ob.has("p") and str(ob.get("kind", "none")) != "none" and not ob.get("done", false):
 		pois.append({"p": ob.p, "kind": "objective", "name": "Contract objective", "live": true})
@@ -667,6 +709,13 @@ func _reveal(info: Dictionary):
 				if seen[y * w + x] == 0:
 					out.set_pixel(x, y, Color(0, 0, 0, 0))
 		_fog_img[key] = ImageTexture.create_from_image(out)
+		# the dark over the picture: soft at the edge of what you have seen
+		var dark := Image.create(w, h, false, Image.FORMAT_RGBA8)
+		for y in range(h):
+			for x in range(w):
+				dark.set_pixel(x, y, Color(DARK, 0.0 if seen[y * w + x] != 0 else 1.0))
+		_fog_img[key + "~"] = ImageTexture.create_from_image(dark)
+	f.tex_dark = _fog_img[key + "~"]
 	f.tex_fog = _fog_img[key]
 	info.seen = seen
 
@@ -709,6 +758,12 @@ func guide(info: Dictionary) -> Dictionary:
 			clear_dest()
 			g.notify("Arrived: " + nm, Color("#8fe07a"))
 			return {}
+		# another area of a station with a tube: to the platform first
+		var from := _area_at(info.floors[di], me)
+		var to := _area_at(info.floors[di], dest.p)
+		if not from.is_empty() and not to.is_empty() and from.name != to.name:
+			return {"p": from.stop, "name": str(dest.name), "dist": me.distance_to(from.stop) * WU_M, "floor": di,
+				"text": "%s  ·  Take the tube to %s" % [str(dest.name), str(to.name)]}
 		return {"p": dest.p, "name": str(dest.name), "dist": d * WU_M, "floor": di,
 			"text": "%s  ·  %d m" % [str(dest.name), int(round(d * WU_M))]}
 	var hop := _first_hop(info, here, di)
@@ -721,6 +776,89 @@ func guide(info: Dictionary) -> Dictionary:
 		how = "Take the lift to " + str(fd.label if hop.to == fd.id else via.label)
 	return {"p": hop.p, "name": str(dest.name), "dist": me.distance_to(hop.p) * WU_M, "floor": di, "hop": hop,
 		"text": "%s  ·  %s" % [str(dest.name), how]}
+
+func _scaled(line: PackedVector2Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for q in line:
+		out.append(q * T)
+	return out
+
+func _area_at(f: Dictionary, p: Vector2) -> Dictionary:
+	for a in f.get("areas", []):
+		if (a.r as Rect2).has_point(p):
+			return a
+	return {}
+
+## The walk of a route on your floor: world points to where guide() sends
+## you, round what stands in the way. Kept until you or the goal have moved.
+func way(info: Dictionary, gd: Dictionary) -> PackedVector2Array:
+	if gd.is_empty():
+		return PackedVector2Array()
+	var me: Vector2 = info.player
+	if info.get("fog", false):
+		return PackedVector2Array([me, gd.p])        # no path through rooms you haven't seen
+	var f: Dictionary = info.floors[int(info.fl)]
+	if _way.get("to") != gd.p or _way.get("f") != f.id or (_way.at as Vector2).distance_to(me) > T * 0.75:
+		_way = {"to": gd.p, "f": f.id, "at": me, "pts": Path.way(f, me, gd.p)}
+	var pts: PackedVector2Array = _way.pts.duplicate()
+	pts[0] = me
+	return pts
+
+var _way := {}
+
+## The rest of a route by tube: [the ride, the walk from that platform].
+func ride_on(info: Dictionary) -> Array:
+	var f: Dictionary = info.floors[int(info.fl)]
+	if dest.is_empty() or str(dest.floor) != str(f.id):
+		return []
+	var a := _area_at(f, info.player)
+	var b := _area_at(f, dest.p)
+	var line: PackedVector2Array = f.get("line", PackedVector2Array())
+	if a.is_empty() or b.is_empty() or a.name == b.name or line.size() < 3:
+		return []
+	var i := _nearest(line, a.stop)
+	var j := _nearest(line, b.stop)
+	var nn := line.size() - 1          # its last point is its first again
+	var ahead := posmod(j - i, nn)
+	var step := 1 if ahead <= nn / 2 else -1
+	var ride := PackedVector2Array()
+	var q := i
+	while q != j:
+		ride.append(line[q])
+		q = posmod(q + step, nn)
+	ride.append(line[j])
+	if _after.get("to") != dest.p:
+		_after = {"to": dest.p, "pts": Path.way(f, b.stop, dest.p)}
+	return [ride, _after.pts]
+
+var _after := {}
+
+func _nearest(line: PackedVector2Array, p: Vector2) -> int:
+	var best := 0
+	for i in range(line.size() - 1):
+		if line[i].distance_squared_to(p) < line[best].distance_squared_to(p):
+			best = i
+	return best
+
+# --------------------------------------------------------------- the picture
+
+var photos := {}                # floor id -> MapPhoto of the scene you are in
+
+## The picture of floor fi of the map (src/ui/map_photo.gd), or null when it is
+## a floor you aren't on or nothing can be photographed (tests, no renderer).
+func photo(info: Dictionary, fi: int):
+	var n := scene()
+	var k := kind_of(n)
+	for id in photos.keys():
+		if not photos[id].alive() or photos[id].n != n:
+			photos[id].close()
+			photos.erase(id)
+	if fi != int(info.fl) or not Photo.can(g, n, k):
+		return null
+	var f: Dictionary = info.floors[fi]
+	if not photos.has(f.id):
+		photos[f.id] = Photo.new(g, n, k, int(n.get("fl")) if k in ["exchange", "deck"] else 0, f.rect)
+	return photos[f.id]
 
 ## The lift or door on floor a that starts the way to floor b (breadth
 ## first over the floors' connections).
@@ -765,6 +903,13 @@ func _hops(info: Dictionary, from: String, target: String) -> int:
 					q.append(to)
 	return -1
 
+## The icon whose key is in a place's name.
+static func _named(table: Dictionary, name_: String, other: String) -> String:
+	for key in table:
+		if name_.to_lower().contains(key):
+			return table[key]
+	return other
+
 ## Everything a route can be pinned to on a floor, for lists: rooms (shops,
 ## bays, rooms) then points of interest, nearest first when asked.
 func places(info: Dictionary, fi: int) -> Array:
@@ -775,12 +920,21 @@ func places(info: Dictionary, fi: int) -> Array:
 			continue
 		if not seen_at(info, f, (rm.r as Rect2).get_center()):
 			continue
-		out.append({"name": str(rm.name), "sub": str(rm.sub), "p": rm.get("entry", (rm.r as Rect2).get_center()), "col": rm.col, "kind": "room"})
+		out.append({"name": str(rm.name), "sub": str(rm.sub), "p": rm.get("entry", (rm.r as Rect2).get_center()), "col": rm.col, "kind": "room", "icon": str(rm.get("icon", _named(ROOM_ICON, str(rm.name), "map"))), "group": str(rm.get("group", "Places")), "id": str(rm.get("id", ""))})
 	for poi in f.pois:
 		if poi.get("minor", false) or not seen_at(info, f, poi.p):
 			continue
-		out.append({"name": str(poi.name), "sub": str(poi.get("sub", "")), "p": poi.p, "col": POI_COL.get(str(poi.kind), Color.WHITE), "kind": str(poi.kind)})
-	return out
+		out.append({"name": str(poi.name), "sub": str(poi.get("sub", "")), "p": poi.p, "col": poi.get("col", POI_COL.get(str(poi.kind), Color.WHITE)), "kind": str(poi.kind),
+			"icon": str(poi.get("icon", POI_ICON.get(str(poi.kind), "map"))), "group": str(poi.get("group", "Getting around" if str(poi.kind) in ["lift", "exit", "door", "stairs", "ship"] else "Places")), "id": str(poi.get("tag", ""))})
+	# one list a group, in the order the groups first come
+	var order: Array = []
+	for p in out:
+		if not order.has(p.group):
+			order.append(p.group)
+	var sorted: Array = []
+	for gn in order:
+		sorted.append_array(out.filter(func(p): return p.group == gn))
+	return sorted
 
 # ---------------------------------------------------------------- raster
 
@@ -841,7 +995,7 @@ class Raster:
 
 	func _walk(i: int) -> bool:
 		var c := codes[i]
-		return c != 0 and c != 3 and c != 7
+		return c != 0 and c != 3 and c < 7
 
 	var water := C_WATER           # what fills the river, moat or sea
 
@@ -861,6 +1015,8 @@ class Raster:
 					5: col = C_PAD
 					6: col = C_PLAZA
 					7: col = water
+					8: col = C_HULL
+					9: col = C_TRACK
 				if c != 0 and c != 3 and c != 7:
 					col = col.lightened(float(lvl[i]) * 0.06)
 					var edge := false
@@ -889,4 +1045,5 @@ class Raster:
 				data[i * 4 + 2] = int(col.b * 255.0)
 				data[i * 4 + 3] = int(col.a * 255.0)
 		img = Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, data)
+		img.set_meta("codes", codes)       # what can be walked on (area_path.gd)
 		return ImageTexture.create_from_image(img)

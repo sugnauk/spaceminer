@@ -48,6 +48,7 @@ const EASE := [1.0, 1.35, 1.3, 1.15, 1.2, 1.15]
 const PIN_T := [2.2, 3.4]        # how long one holds you down after losing sight of you
 const PIN_REST := 5.0            # s before anyone does it again
 const PIN_TIER := 2
+const STAND_R := 185.0           # how near a marcher (field_jobs.gd) comes to what it shoots at
 const HURT := 0.35               # health left when they fall back
 const BACK_T := 3.5
 const SCARE_R := 24.0            # your round this close to a man in cover
@@ -90,7 +91,7 @@ func step(dt: float):
 func act(e: Dictionary, tg: Dictionary, sp: float, dt: float):
 	var heavy := str(e.role) == "heavy"
 	var see := not tg.is_empty()
-	var tp: Vector2 = tg.p if see else s.player.p
+	var tp: Vector2 = tg.p if see else s.quarry(e)
 	var d: Vector2 = tp - e.p
 	var fresh := not e.has("seen_t")
 	if see:
@@ -127,7 +128,10 @@ func act(e: Dictionary, tg: Dictionary, sp: float, dt: float):
 	if float(e.back) > 0.0:
 		sp *= 1.25
 	_shoot(e, tg, d, heavy, dt)
-	if not see and float(e.get("pin", 0.0)) > 0.0:
+	if e.has("march") and (not see or tg.has("beast")):
+		# here for the place, not for you: on to it, and stop where the gun reaches
+		e.to = e.p if see and d.length() < STAND_R else s.quarry(e)
+	elif not see and float(e.get("pin", 0.0)) > 0.0:
 		e.to = e.p                   # stands his ground and keeps firing
 	elif not see and float(e.back) <= 0.0:
 		if e.get("hunt", false):

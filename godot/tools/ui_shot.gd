@@ -163,7 +163,8 @@ func _process(_dt: float) -> bool:
 	elif pg == "site":
 		# board a contract site and drop two things at your feet
 		var gr = game.ground
-		var m: Dictionary = gr.offers("legal")[0]
+		var m: Dictionary = gr.make_offer(false, "clear")
+		gr.offers("legal").append(m)
 		m.tier = 1
 		m.type = "clear"
 		m.foe = "bandit"

@@ -60,6 +60,8 @@ const DEFS := {
 		"desc": "Knocks out shields and stuns ships within 220 m, fizzles missiles. Your own shields halve and guns jam briefly."},
 	"lance_shot": {"name": "Lance Shot", "short": "LNC", "kind": "attack", "cd": 20.0, "cost": 0.3, "wind": 1.1, "col": Color("#ffffff"), "built": true,
 		"desc": "Charge, then one piercing beam through every ship in a line."},
+	"siege_shot": {"name": "Siege Shot", "short": "SGE", "kind": "attack", "cd": 32.0, "cost": 0.5, "wind": 1.9, "col": Color("#ff5a3c"), "built": true,
+		"desc": "The coils spin up and throw one huge shell through everything for 1,400 m. Hits half as hard again on heavy and capital ships, and shoves you backwards."},
 	"swarm_rockets": {"name": "Swarm Rockets", "short": "RKT", "kind": "attack", "cd": 14.0, "cost": 0.2, "wind": 0.0, "col": Color("#ffb347"), "built": true,
 		"desc": "Eight micro-rockets in a spread cone that home in on what's ahead."},
 	"plasma_torpedo": {"name": "Plasma Torpedo", "short": "TRP", "kind": "attack", "cd": 30.0, "cost": 0.35, "wind": 0.4, "col": Color("#9dffb0"), "built": true,
@@ -144,6 +146,29 @@ const HULL := {
 	"sojourn": ["emp_burst", "repair_drones", "decoy_holo"],
 	"outrider": ["ion_net", "vector_dash"],
 	"gaff": ["grav_hook", "overdrive"],
+	"starling": ["vector_dash", "cloak"],
+	"flint": ["cloak", "plasma_torpedo"],
+	"blackcap": ["overdrive", "decoy_holo"],
+	"hawkmoth": ["cloak", "swarm_rockets"],
+	"duskwing": ["cloak", "target_painter"],
+	"strix": ["overdrive", "plasma_torpedo"],
+	"nocturne": ["cloak", "plasma_torpedo", "swarm_rockets"],
+	"cormorant": ["overdrive", "lance_shot", "decoy_holo"],
+	"tusker": ["overdrive", "flak_screen"],
+	"stiletto": ["vector_dash", "target_painter"],
+	"partisan": ["arc_wave", "lance_shot"],
+	"broadsword": ["target_painter", "swarm_rockets"],
+	"cataphract": ["flak_screen", "swarm_rockets"],
+	"warhammer": ["plasma_torpedo", "mine_trail", "flak_screen"],
+	"bombard": ["swarm_rockets", "hunter_drones", "target_painter"],
+	"poleaxe": ["plasma_torpedo", "nova_burst", "overdrive"],
+	"culverin": ["siege_shot", "shield_overcharge", "flak_screen"],
+	"halyard": ["hunter_drones", "vector_dash"],
+	"castellan": ["flak_screen", "shield_overcharge"],
+	"consul": ["target_painter", "lance_shot"],
+	"chamberlain": ["repair_drones", "grav_hook"],
+	"seneschal": ["drone_wing", "hunter_drones", "shield_overcharge"],
+	"palatine": ["broadside", "shield_overcharge", "emp_burst"],
 }
 
 const SLOTS := 3
@@ -159,6 +184,10 @@ const ROCKETS := 8
 const ROCKET_DMG := 1.0         # seconds of your guns, per rocket
 const LANCE_LEN := 900.0
 const LANCE_DMG := 8.0
+const SIEGE_LEN := 1400.0
+const SIEGE_DMG := 13.0
+const SIEGE_BIG := 1.5          # extra on heavy and capital ships
+const SIEGE_W := 14.0           # half the shell's width
 const OVERCHARGE_T := 5.0
 const DASH_T := 0.3             # shots pass through you this long
 const DASH_KICK := 2.0          # share of top speed
@@ -385,7 +414,7 @@ func use(slot: int) -> bool:
 	var wind := float(def(k).get("wind", 0.0))
 	if wind > 0.0:
 		charging = {"k": k, "t": wind, "max": wind}
-		_sfx("ab_lance_charge" if k in ["lance_shot", "nova_burst"] else "ab_charge", g.S.player, -6.0)
+		_sfx("ab_lance_charge" if k in ["lance_shot", "nova_burst", "siege_shot"] else "ab_charge", g.S.player, -6.0)
 	else:
 		fire(k)
 	return true
@@ -405,6 +434,8 @@ func fire(k: String):
 			_rockets()
 		"lance_shot":
 			_lance()
+		"siege_shot":
+			_siege()
 		"shield_overcharge":
 			_overcharge()
 		"vector_dash":
@@ -643,6 +674,33 @@ func _lance():
 	_hitstop(0.08)
 	if killed:
 		slow_t = maxf(slow_t, 0.35)
+
+## The Culverin's coil gun: one shell that nothing stops.
+func _siege():
+	var me: Vector2 = g.S.player
+	var col: Color = def("siege_shot").col
+	var dir := Vector2.from_angle(float(g.S.facing))
+	var a := me + dir * _me_r() * 0.95
+	var b := a + dir * SIEGE_LEN
+	beams.append({"a": a, "b": b, "t": 0.9, "max": 0.9, "col": col, "w": SIEGE_W, "kind": "siege"})
+	_boom("ab_lance", 0.35, Color("#ffd0b0"), 11.0)
+	_sfx("ab_nova", me, -5.0)
+	g.S.velocity = (g.S.velocity as Vector2) - dir * 260.0
+	var killed := false
+	for s in g.S.worlds[_wi()].get("warships", []).duplicate():
+		if not g.pilot.targetable(s):
+			continue
+		var c := Geometry2D.get_closest_point_to_segment(s.p, a, b)
+		if c.distance_to(s.p) < _r(s) + SIEGE_W:
+			var big: float = SIEGE_BIG if g.dogfight.size_of(s) in ["heavy", "capital"] else 1.0
+			_sparks(c, col, 16)
+			_shards(c, Color("#9aa6b8"), 10, 320.0)
+			g.fx_explosion(c, _r(s) * 1.2, -1)
+			if _hit(s, power(s) * SIEGE_DMG * big, c, col, "rail", true):
+				killed = true
+	_hitstop(0.12)
+	if killed:
+		slow_t = maxf(slow_t, 0.4)
 
 func _overcharge():
 	var pl = g.pilot
@@ -1655,6 +1713,8 @@ func _charge_fx(_dt: float):
 	var c: Vector2 = g.S.player
 	if k == "lance_shot":
 		c += Vector2.from_angle(float(g.S.facing)) * 16.0
+	elif k == "siege_shot":         # down the length of the gun
+		c += Vector2.from_angle(float(g.S.facing)) * _me_r() * rng.randf_range(-0.2, 0.9)
 	var a := rng.randf() * TAU
 	var r := rng.randf_range(40.0, 70.0)
 	g.abfx.spark(c + Vector2.from_angle(a) * r, -Vector2.from_angle(a) * r * 3.2, 0.3, col.lightened(0.3))

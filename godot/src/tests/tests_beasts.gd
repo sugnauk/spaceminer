@@ -19,7 +19,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_brood_table, test_brood_places, test_brood_moves, test_brood_kin, test_brood_people, test_beast_table, test_beast_moves, test_beasts_at_work]
+	return [test_brood_table, test_brood_places, test_brood_moves, test_brood_kin, test_brood_people, test_beast_table, test_beast_moves, test_beasts_at_work, test_dens, test_den_hunt, test_story_beasts]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -467,7 +467,7 @@ func test_beasts_at_work():
 				both = [sc, wild[0]]
 				if tried.hard >= 6:
 					break
-	ok(came.easy == 0 and came.hard > 0, "animals come hunting on hard planet jobs only (%s of %s)" % [str(came), str(tried)])
+	ok(came.easy == 0 and came.hard > 0, "animals come hunting on harder planet jobs, never on Easy ones (%s of %s)" % [str(came), str(tried)])
 	if both == null:
 		ok(false, "no hard job had both animals and enemies")
 		return
@@ -504,3 +504,165 @@ func _hunted_music(sc, a: Dictionary):
 	a.p = old[0]
 	a.st = old[1]
 	sc.enemies = old[2]
+
+# --------------------------------------------------------------------- dens
+
+## On a contract's site with a den of `kind` in it, whatever the odds.
+func _lair(ty: String, tier: int, seed_v: int, patch := {}):
+	var gr = g.ground
+	if g.scenes.in_mode():
+		g.scenes.exit({})
+	if not gr.active().is_empty():
+		gr.abandon()
+	var m: Dictionary = gr.make_offer(false)
+	m.merge({"type": ty, "foe": "bandit", "tier": tier, "seed": seed_v, "wi": int(g.S.current)}, true)
+	for k in ["mtwist", "named", "run"]:
+		m.erase(k)
+	m.merge(patch, true)
+	gr.st().active = m
+	gr.ensure_mode()
+	g.scenes.enter("derelict", {"mission": m})
+	return g.scenes.mode_node
+
+func _hunters(sc) -> Array:
+	return [] if sc.fauna == null else sc.fauna.beasts.filter(func(a): return a.get("temper", "") == "hunter")
+
+func test_dens():
+	_start()
+	for n in ["vx_dn_nest", "vx_dn_bones_0", "vx_dn_bones_1", "vx_dn_bones_2"]:
+		ok(_model(n), "%s is there" % n)
+	var got := {"easy": 0, "hard": 0}
+	var bad: Array = []
+	for ty in ["clear", "bounty", "hostage", "rescue"]:
+		for i in range(3):
+			for how in ["easy", "hard"]:
+				var sc = _lair(ty, 1 if how == "easy" else 4, 100 + i * 7)
+				var n := _hunters(sc).size()
+				got[how] += 1 if n > 0 else 0
+				for a in sc.fauna.beasts:
+					if not sc.floor_at(a.p) or sc.blocked(a.p, 3.0):
+						bad.append("%s %d: a %s in a wall" % [ty, i, a.kind])
+				if n > 0:
+					if sc.fauna.den.p.distance_to(sc.exit_p) < 150.0:
+						bad.append("%s %d: a den at the door" % [ty, i])
+					if sc.foot_path(sc.exit_p, sc.fauna.den.p).size() < 3:
+						bad.append("%s %d: no way to the den" % [ty, i])
+					if sc.enemies.any(func(e): return int(e.room) == int(sc.fauna.den.room)):
+						bad.append("%s %d: guards living in the den" % [ty, i])
+					if (sc.hostages as Array).any(func(h): return sc.in_room(h.p, int(sc.fauna.den.room))):
+						bad.append("%s %d: hostages in the den" % [ty, i])
+	ok(bad.is_empty(), "dens are placed where they should be %s" % str(bad))
+	ok(got.easy == 0 and got.hard > 2, "hunters den in harder derelicts and caves, not Easy ones %s" % str(got))
+	for patch in [{"tutorial": true}, {"run": "ivy", "run_step": 0}]:
+		var sc = _lair("clear", 1, 5, patch)
+		ok(sc.fauna == null, "no animals in %s" % str(patch.keys()))
+	ok(_lair("vault", 4, 5, {"foe": "guard", "illegal": true}).fauna == null, "none in a corporate facility")
+	g.scenes.exit({})
+
+## Is there a way from a to b for someone on foot, 4 px at a time?
+func _walkable(sc, a: Vector2, b: Vector2) -> bool:
+	var seen := {Vector2i.ZERO: true}
+	var todo: Array = [Vector2i.ZERO]
+	while not todo.is_empty():
+		var c: Vector2i = todo.pop_back()
+		var p := a + Vector2(c) * 4.0
+		if p.distance_to(b) < 24.0:
+			return true
+		for d in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.DOWN, Vector2i.UP]:
+			if not seen.has(c + d) and not sc.blocked(a + Vector2(c + d) * 4.0, 7.0):
+				seen[c + d] = true
+				todo.append(c + d)
+	return false
+
+func test_den_hunt():
+	_start()
+	var none: Array = []
+	for i in range(8):
+		if _hunters(_lair("bounty", 3, 4246 + i, {"wild": 2, "wild_kind": "stalker"})).size() != 2:
+			none.append(4246 + i)
+	ok(none.is_empty(), "asked for, they are always there %s" % str(none))
+	# caves whose way out was once closed by a row of lockers
+	var shut: Array = []
+	for sd in [10, 24, 36, 2009, 4243]:
+		var c = _lair("bounty", 3, sd, {"wild": -1})
+		for i in range(c.rooms.size()):
+			if not _walkable(c, c.player.p, c.clear_spot(c.room_centre(i))):
+				shut.append([sd, i])
+	ok(shut.is_empty(), "every room of a cave can be walked to %s" % str(shut))
+	# it runs once when nearly dead, not over and over out of reach
+	var wary = _lair("bounty", 3, 4242, {"wild": 1, "wild_kind": "burrower"})
+	var b: Dictionary = _hunters(wary)[0]
+	for e in wary.enemies:
+		e.dead = true
+	wary.player.p = b.p + Vector2(40, 0)
+	wary.fauna.hunt._rouse(b)
+	b.hp = b.max * 0.1
+	var ran := 0
+	var was := ""
+	for q in range(2400):
+		wary.player.hp = 99999.0
+		wary.fauna.hunt.step(b, STEP)
+		ran += 1 if b.st == "flee" and was != "flee" else 0
+		was = b.st
+	ok(ran == 1, "a hurt burrower runs once and comes back to finish it (%d)" % ran)
+	for row in [["bounty", "burrower"], ["bounty", "ravager"], ["bounty", "stalker"], ["clear", "rimeclaw"], ["clear", "stalker"]]:
+		var sc = _lair(row[0], 3, 4242, {"wild": 2, "wild_kind": row[1]})
+		var pack := _hunters(sc)
+		ok(pack.size() == 2 and pack[0].kind == row[1], "two %ss in the %s site" % [row[1], row[0]])
+		if pack.size() < 2:
+			continue
+		for e in sc.enemies:
+			e.dead = true
+		var a: Dictionary = pack[0]
+		sc.fauna.beasts = [a, pack[1]]
+		# from round a corner, out of sight, it finds its way to you
+		sc.player.p = sc.exit_p
+		for q in sc.foot_path(a.p, sc.exit_p):
+			if not sc.los(a.p, q) and a.p.distance_to(q) > 130.0 and not sc.blocked(q, 12.0):
+				sc.player.p = q
+				break
+		ok(not sc.los(a.p, sc.player.p) and a.p.distance_to(sc.player.p) < 500.0, "you are out of its sight (%d away)" % int(a.p.distance_to(sc.player.p)))
+		sc.player.hp = 99999.0
+		sc.fauna.hunt._rouse(a)
+		var close := INF
+		for q in range(2400):
+			sc.fauna.hunt.step(a, STEP)
+			close = minf(close, a.p.distance_to(sc.player.p))
+			if sc.player.hp < 99999.0:
+				break
+		ok(sc.player.hp < 99999.0, "a %s tracks you down through the corridors and bites (came to %d)" % [row[1], int(close)])
+		a.deep = false
+		a.z = 0.0
+		sc.fauna.hunt.shot({"p": a.p - Vector2(20, 0), "v": Vector2(900, 0), "dmg": a.hp + 1.0, "life": 1.0, "from": sc.player.p}, a.p + Vector2(20, 0))
+		ok(_hunters(sc).size() == 1 and int(sc.mission.get("den_dead", 0)) == 1, "it dies to a shot, and the site remembers")
+		var body: Array = sc.drops.filter(func(d): return d.has("an"))
+		ok(body.size() == 1 and not (body[0].items as Array).is_empty(), "and leaves a body to skin")
+		if not body.is_empty():
+			sc.player.p = body[0].p
+			sc.update_near()
+			ok("Skin" in str(sc.prompt) or sc.near == null or not sc.near.has("d"), "the prompt says so")
+		sc = _lair(row[0], 3, 4242, {"wild": 2, "wild_kind": row[1], "den_dead": 1})
+		ok(_hunters(sc).size() == 1, "one fewer when you come back")
+	g.scenes.exit({})
+
+func test_story_beasts():
+	_start()
+	var n := 0
+	for k in g.story.keys():
+		for sd in g.story.steps(k):
+			if int(sd.get("wild", 0)) <= 0:
+				continue
+			n += 1
+			if str(sd.kind) == "aboard":
+				var short: Array = []
+				for i in range(12):              # the site's seed is the job's id x 97
+					var sc = _lair(str(sd.job), int(sd.tier) + 1, 97 * (i + 1), {"foe": str(sd.held), "wild": int(sd.wild), "wild_kind": str(sd.wild_kind), "story_job": 7})
+					if _hunters(sc).size() != int(sd.wild) or sc.enemies.is_empty():
+						short.append(i + 1)
+				ok(short.is_empty(), "%s: hunters and people, whatever the layout %s" % [str(sd.name), str(short)])
+			else:
+				var s: Dictionary = g.sites.site(str(sd.site))
+				var h: Array = Hunting.HUNTERS.get(Biomes.key_of(s), ["", ""])
+				ok(h[0] != "", "%s has a hunter in its country (%s)" % [str(sd.name), h[0]])
+	ok(n >= 3, "animals turn up in %d story steps" % n)
+	g.scenes.exit({})

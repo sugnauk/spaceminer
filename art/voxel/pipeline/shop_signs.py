@@ -823,6 +823,14 @@ SIGNS = [
     ("GREEN|THUMB", "PLANTS AND FURNITURE", "wood", e_plant, {"body": "atlas_green", "body2": "atlas_green2", "strip": "bark2"}),
     ("CHROMA|WORKS", "SHIP PAINT", "neon", e_paint, {"glow": "neon_cyan", "ink": "neon_pink", "many": ["neon_pink", "neon_amber", "neon_cyan", "neon_violet"], "face": "fast"}),
     ("SHIP SALES|HALL", "EVERY HULL", "deco", e_ship, {"body": "teal2", "strip": "gunmetal2", "slab": "gunmetal2"}),
+    # --- the areas of a grand ship hall (stations/ship_hall.gd AREAS)
+    ("MINING|SHIPS", "DIG AND SCOOP", "steel", e_drill, {"hazard": True, "body": "opt_iron", "rim": "opt_iron2", "ink": "fire_yellow", "side": "opt_iron2"}),
+    ("WAR|SHIPS", "GUNS FIRST", "steel", e_missile, {"ink": "neon_red", "body": "vapour2", "rim": "war_gun", "side": "red_dark", "mat": "fire_white"}),
+    ("CARGO|SHIPS", "BIG HOLDS", "clean", e_crates, {"body": "atlas_cream", "ink": "atlas_green2", "strip": "atlas_green2", "trade": "fire_white", "slab": "atlas_green2"}),
+    ("EXPLORER|SHIPS", "LONG RANGE", "clean", e_atom, {"ink": "blue2"}),
+    ("SPECIALIST|SHIPS", "SALVAGE AND RESCUE", "clean", e_wrench, {"body": "teal2", "ink": "fire_white", "side": "corv_navy2", "strip": "corv_navy2", "slab": "corv_navy2"}),
+    ("FIGHTERS", "SMALL AND FAST", "neon", e_sight, {"glow": "neon_violet", "ink": "neon_cyan", "face": "fast"}),
+    ("CAPITAL|SHIPS", "BOARD FROM THE GATES", "deco", e_ship, {"body": "corv_navy", "strip": "corv_navy2", "slab": "corv_navy2"}),
     ("LOCAL|WORKSHOP", "GUNS MADE HERE", "wood", e_anvil, {}),
     # --- gun houses (gun_data.gd HOUSES)
     ("KESSLER|ARMS", "GUNS", "wood", e_gun, {"body": "red2", "body2": "st_wine", "ink": "fire_white"}),
@@ -835,6 +843,14 @@ SIGNS = [
     ("OPTIMUS|INDUSTRIAL", "GUNS", "steel", lambda m, x, z: e_gear(m, x, z, "opt_iron", "opt_yellow"), {"body": "neon_amber", "rim": "opt_iron2", "ink": "opt_iron2", "side": "opt_iron2", "strip": "opt_iron2", "plain": True}),
     ("HELIX|LABS", "ENERGY GUNS", "clean", e_atom, {"ink": "blue2"}),
     ("CORVANE", "PRECISION GUNS", "deco", e_sight, {}),
+    # --- aboard the criminal bases (lair_deck.gd SIGNS)
+    ("THE|SCALES", "NO QUESTIONS", "scrap", e_eye, {"ink": "neon_red", "glow": "neon_red"}),
+    ("FILED|OFF", "NO NUMBERS", "scrap", lambda m, x, z: e_gun(m, x, z, "soot", "rusty"), {}),
+    ("THE|DREGS", "BAR", "scrap", e_mug, {"ink": "fire_yellow"}),
+    ("STAFF|MEALS", "WHAT THE COOKS EAT", "scrap", e_bowl, {}),
+    ("SLAKE'S|OWN", "COMBAT STIMS", "scrap", e_stim, {"ink": "st_acid", "glow": "st_acid", "trade": "st_acid"}),
+    ("BREAKAGES", "GRENADES AND SHIELD CELLS", "scrap", e_grenade, {}),
+    ("THE|SAWBONES", "MEDPENS", "scrap", e_med, {"ink": "neon_red", "glow": "neon_red"}),
     # --- aboard the motherships and war bases (mother_deck.gd SIGNS)
     ("FLEET|ARMOURY", "GUNS", "clean", e_gun, {}),
     ("THE QUARTER|MASTER", "ARMOUR", "clean", e_plate, {}),

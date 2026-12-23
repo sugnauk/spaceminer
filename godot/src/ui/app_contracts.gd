@@ -295,7 +295,7 @@ func _plots(out: Array):
 		var jj: Dictionary = j
 		var e := _e("plot:%d" % int(jj.id), "mining", "Mine %d units in plot %d" % [int(jj.n), int(jj.k) + 1], g.fmt(float(jj.pay)) + " CR",
 			"%s  ·  %d/%d mined" % [str(g.db.planets[int(jj.wi)].name), int(jj.get("got", 0)), int(jj.n)], true)
-		e.desc = "Mining contract: your drones and your ship may work this plot until it's done."
+		e.desc = "Mining contract: your drones and your ship may work this plot until it's done." + _miner_note()
 		e.where = "Plot %d on %s" % [int(jj.k) + 1, str(g.db.planets[int(jj.wi)].name)]
 		e.tier = pp.tier_of(jj)
 		out.append(e)
@@ -303,6 +303,7 @@ func _plots(out: Array):
 		var oo: Dictionary = o
 		var e := _e("plot:o%d" % int(oo.id), "mining", "Mine %d units in plot %d" % [int(oo.n), int(oo.k) + 1], g.fmt(float(oo.pay)) + " CR", str(g.db.planets[wi].name), false)
 		e.desc = "Mining contract: comes with the rights to the plot." + ("  Claim raiders come for it once you start cutting." if pp.tier_of(oo) > 0 else "")
+		e.desc += _miner_note()
 		e.tier = pp.tier_of(oo)
 		e.where = "Plot %d on %s" % [int(oo.k) + 1, str(g.db.planets[wi].name)]
 		if pp.lock_text(oo) != "":
@@ -1065,3 +1066,8 @@ func _detail(e: Dictionary, w: float) -> VBoxContainer:
 		acts.add_child(ui.btn("Abandon", e.abandon, false, "", 8))
 	v.add_child(acts)
 	return v
+
+## For mining work: what to fly, when the ship you're in can't mine.
+func _miner_note() -> String:
+	var hint: String = g.ship.mine_hint()
+	return "" if hint == "" else "  " + hint + " Your drones can mine it either way."

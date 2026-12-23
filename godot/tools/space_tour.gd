@@ -45,6 +45,9 @@ const SPOTS := {
 	"warbase_vharr": ["", "base:vharr", Vector2.ZERO, 0.4],
 	"warbase_rust": ["", "base:rust", Vector2.ZERO, 0.4],
 	"den": ["", "den", Vector2.ZERO, 0.9],
+	"kitchens": ["", "kitchens", Vector2(0, -60), 0.42],
+	"kitchens_slip": ["", "kitchens", Vector2(900, 312), 0.7],
+	"kitchens_vats": ["", "kitchens", Vector2(-150, -120), 1.0],
 	"planet": ["", "planet", Vector2.ZERO, 0.4],
 }
 
@@ -82,6 +85,9 @@ func place(spot: Array) -> bool:
 	if not big.is_empty():
 		si = int(big.si)
 		wi = int(big.wi)
+	if g.dens.DENS.has(what):
+		si = g.dens.si_of(what)
+		wi = int(g.universe.station_planet(si))
 	if int(g.S.current) != wi:
 		g.explore.chart(si)
 		g.travel(wi)
@@ -111,6 +117,8 @@ func place(spot: Array) -> bool:
 			p = g.exchange.dock_port(sp[0], int(what.substr(4))).piece
 	elif not big.is_empty():
 		p = g.mothers.pos(wi, str(big.kind)) + Vector2(0, -60)
+	elif g.dens.DENS.has(what):
+		p = g.dens.pos(what)
 	elif what == "den":
 		p = g.exchange.den_centre(wi)
 	elif what == "planet":

@@ -183,7 +183,7 @@ func act(e: Dictionary, tg: Dictionary, sp: float, dt: float) -> bool:
 		return false
 	e.next = float(e.next) - dt
 	var see := not tg.is_empty()
-	var tp: Vector2 = tg.p if see else s.player.p
+	var tp: Vector2 = tg.p if see else s.quarry(e)
 	var d: Vector2 = tp - e.p
 	if e.has("mv"):
 		_move(e, tg, d, dt)
@@ -285,7 +285,7 @@ func _move(e: Dictionary, tg: Dictionary, d: Vector2, dt: float):
 	match mv:
 		"crouch":
 			_go(e, "leap")
-			var to: Vector2 = (tg.p if not tg.is_empty() else s.player.p) - e.p
+			var to: Vector2 = (tg.p if not tg.is_empty() else s.quarry(e)) - e.p
 			var far := clampf(to.length() - 6.0, 40.0, float(LEAP_R[1]))
 			e.dash = to.normalized() * far / length("leap")
 			e.face = to.angle()

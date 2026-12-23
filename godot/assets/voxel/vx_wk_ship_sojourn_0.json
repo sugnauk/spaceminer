@@ -1,0 +1,12 @@
+{
+ "voxel": 1.5,
+ "pad": 0,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.6664,
+ "name": "vx_wk_ship_sojourn_0",
+ "w": 36,
+ "h": 34,
+ "depth": 16
+}

@@ -2,6 +2,7 @@ extends SceneTree
 ## Dev tool: frames of you getting on a tram or a city's mag-train, riding it
 ## and getting off.
 ##   xvfb-run -a godot --path godot --fixed-fps 60 -s res://tools/ride_film.gd -- out_dir concord_prime [line] [end] [step] [away]
+##   ... -- out_dir concord_prime [from stop] [to stop] [step]    (a station with a tube, 0 to 4)
 ##   ... -- out_dir city_terra [from] [to] [step]
 ## step: game frames between pictures (12). "away" starts with the tram at the
 ## other end, so it has to come. Names are ride_<key>_<nn>.png. Add "stills"
@@ -73,7 +74,7 @@ func _process(_dt: float) -> bool:
 		else:
 			var wi: int = g.db.capital_planet(g.db.system_by_key(key))
 			g.S.current = wi
-			g.exchange._swap(g.exchange.SCENE, {"wi": wi, "label": "", "region": g.exchange.FStyle.station_key(g, g.galaxy.system_of(wi))})
+			g.exchange._swap(g.exchange.hall_scene({"wi": wi}), {"wi": wi, "label": "", "region": g.exchange.FStyle.station_key(g, g.galaxy.system_of(wi))})
 	if city and g.entrances.on():
 		g.entrances.skip()
 	if frame < 34 or (g.scenes.busy() if city else g.exchange.busy()):
@@ -114,7 +115,10 @@ func _station() -> bool:
 		return false
 	if since == 4:
 		_shot()
-		room.interact()
+		if room.has_method("ride_tube"):
+			room.ride_tube(int(args[3]) if args.size() > 3 else 1)
+		else:
+			room.interact()
 	elif since > 4 and since % every == 0:
 		_shot()
 		if room.riding < 0:
@@ -122,6 +126,13 @@ func _station() -> bool:
 	return false
 
 func _stand(line: int, e: int):
+	if room.has_method("ride_tube"):
+		for c in room.bank.cars:
+			c.rest()
+		room.player.p = room.stops[e if stills else line].p + Vector2(14, 8)
+		room.cam = room.player.p
+		room.update_near()
+		return
 	var s: Dictionary = room.stops.filter(func(q): return q.line == line and q.end == e)[0]
 	var tr: Dictionary = room.trams[line]
 	tr.at = float(tr.hi if (e == 0) == away else tr.lo)

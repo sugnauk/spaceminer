@@ -1,0 +1,11 @@
+{
+ "name": "vx_ld_pot_1",
+ "voxel": 1.5,
+ "w": 52,
+ "h": 48,
+ "pad": 1,
+ "depth": 42,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

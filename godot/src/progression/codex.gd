@@ -63,6 +63,7 @@ func connect_bus():
 	g.bus.ship_destroyed.connect(_on_destroyed)
 	g.bus.contract.connect(_on_contract)
 	g.bus.scanned.connect(_on_scanned)
+	g.bus.den_found.connect(func(d): discover("den_" + str(d.id)))
 
 ## The rebindable hotkey (called once controls exist).
 func register_controls():
@@ -297,7 +298,7 @@ func where_on_foot() -> String:
 	if ex != null and ex.node != null and is_instance_valid(ex.node) and ex.node.get_script() != null:
 		var f: String = str(ex.node.get_script().resource_path).get_file()
 		match f:
-			"sales_hall.gd": return "sales_hall"
+			"sales_hall.gd", "ship_hall.gd": return "sales_hall"
 			"home_base.gd": return "home"
 			"derelict.gd": return "derelict"
 			_: return "exchange"

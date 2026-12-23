@@ -67,8 +67,15 @@ static func wild_depth():
 static func flora():
 	return load("res://src/planets/flora.gd")
 
+static func flagship():
+	return load("res://src/planets/flagship.gd")
+
 static func biomes():
 	return load("res://src/planets/biomes.gd")
+
+## The ground of a settlement or convoy contract.
+static func field_gen():
+	return load("res://src/planets/field_gen.gd")
 
 ## Pad sizes in tiles (ships stand on them at true scale, ship_layout.gd).
 const PAD := 15
@@ -173,23 +180,30 @@ static func elev(m: Dictionary, p: Vector2) -> float:
 			k = f.y
 	return l + smoothstep(0.05, 0.95, k)
 
-static func _nat_tile(m: Dictionary, x: int, y: int) -> float:
-	return NAT_H[m.nat[idx(x, y)]]
-
 ## How far the lie of the land lifts or sinks p, in levels: tile heights
 ## joined by short banks (terrain_gen.gdshader nat_at() draws the same).
 static func nat_rise(m: Dictionary, p: Vector2) -> float:
-	var q := p / T - Vector2(0.5, 0.5)
+	var q := p / T
 	var x := floori(q.x)
 	var y := floori(q.y)
-	var a := _nat_tile(m, x, y)
-	var b := _nat_tile(m, x + 1, y)
-	var c := _nat_tile(m, x, y + 1)
-	var d := _nat_tile(m, x + 1, y + 1)
-	if a == 0.0 and b == 0.0 and c == 0.0 and d == 0.0:
+	var kinds := PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0])
+	var any := false
+	var fx := q.x - x - 0.5
+	var fy := q.y - y - 0.5
+	var wx := [0.5 * (0.5 - fx) * (0.5 - fx), 0.75 - fx * fx, 0.5 * (0.5 + fx) * (0.5 + fx)]
+	var wy := [0.5 * (0.5 - fy) * (0.5 - fy), 0.75 - fy * fy, 0.5 * (0.5 + fy) * (0.5 + fy)]
+	for j in range(3):
+		for i in range(3):
+			var k := int(m.nat[idx(x + i - 1, y + j - 1)])
+			if k > 0:
+				kinds[k] += wx[i] * wy[j]
+				any = true
+	if not any:
 		return 0.0
-	var fx := smoothstep(0.34, 0.66, q.x - x)
-	return lerpf(lerpf(a, b, fx), lerpf(c, d, fx), smoothstep(0.34, 0.66, q.y - y)) / LEVEL_H
+	var o := 0.0
+	for k in range(1, 5):
+		o += smoothstep(0.3, 0.7, kinds[k]) * float(NAT_H[k])
+	return o / LEVEL_H
 
 ## How far up a raised terrace p is, in levels: a short step at its edges.
 static func _dais_rise(m: Dictionary, p: Vector2, t: Vector2i) -> float:
@@ -251,9 +265,11 @@ static func _plan(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 			m.field = Rect2i(cx + 28, 24, 26, 22)
 			_stamp(m, m.field, 2, SURF_FIELD)
 			if m.shops:
-				# v0.55 trading post: a short row of counters west of the yard
-				m.post = Rect2i(cx - 54, 27, 28, 8)
-				_stamp(m, Rect2i(cx - 56, 21, 30, 18), 2, SURF_GROUND)
+				# walk-in flagship stores west and south-east of the yard (flagship.gd)
+				flagship().plan(m, "arms", Vector2i(cx - 53, 20))
+				flagship().plan(m, "yard", Vector2i(cx + 22, 50))
+				m.post = Rect2i(cx - 50, 50, 14, 8)
+				_stamp(m, Rect2i(cx - 52, 45, 18, 18), 2, SURF_GROUND)
 				_stamp(m, m.post, 2, SURF_PLAZA)
 		"claim":
 			_plan_claim(m, site)
@@ -267,6 +283,8 @@ static func _plan(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 			m.field = Rect2i(cx - 50, 21, 100, 40)
 			_stamp(m, m.field, 2, SURF_GROUND)
 			_landing_patch(m, Rect2i(cx - 12, 68, 24, 20), 1)
+		"settlement", "gorge":
+			field_gen().plan(m, site, rng)
 		"cave":
 			# v0.57: a rock basin tucked under the back cliffs
 			m.cave = Rect2i(cx - 26 + rng.randi_range(-8, 8), 15, 52, 22)
@@ -303,6 +321,9 @@ static func _terraces(m: Dictionary, rng: RandomNumberGenerator):
 		# v0.94: the cyberpunk capital stands on straight terraces joined by
 		# stairs (city_gen.gd levels)
 		city_gen().levels(m)
+		return
+	if str(m.kind) in ["settlement", "gorge"]:
+		field_gen().levels(m, rng)
 		return
 	var lunar: bool = m.biome == 1
 	var nz := FastNoiseLite.new()
@@ -436,6 +457,8 @@ static func _content(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator
 			wild_depth().camp(m, rng)
 		"den":
 			pass
+		"settlement", "gorge":
+			field_gen().content(m, site, rng)
 		"cave":
 			_cave(m, site, rng)
 			wild_depth().cave(m, rng)
@@ -603,30 +626,35 @@ static func _city_shop(m: Dictionary, zone: String, x: float, top: float, w := 1
 	for n in range(2):
 		m.shop_stands.append({"p": Vector2(x + (-46.0 if n == 0 else 46.0), top + 66.0), "zone": zone, "n": n})
 
-## v0.55: an outpost's trading post: four small shops on a paved strip
-## (capitals.gd OUTPOST_SHOPS), with a crate stack and lamps.
+## v0.55: an outpost's trading post: small shops on a paved strip for what
+## has no flagship store yet (capitals.gd OUTPOST_SHOPS), crates and lamps.
 static func _trading_post(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 	var r: Rect2i = m.post
 	var top := float(r.position.y) * T
-	var shops: Array = ["noodles", "armour", "guns", "outfit"]
+	var shops: Array = ["noodles", "armour"]
 	for i in range(shops.size()):
 		_city_shop(m, str(shops[i]), (float(r.position.x) + 2.8 + 5.6 * i) * T, top, 120.0)
-	# the local workshop: its own range of guns and ship weapons, under an
-	# awning at the east end (local_makes.gd)
-	var sp := Vector2((float(r.position.x) + 2.8 + 5.6 * 4) * T, top)
-	_prop(m, "vx_int_shopfront_awning", sp + Vector2(0, 6.0), 0.0, 0.62, Vector2.ZERO, sector_slot(2))
-	m.kiosks.append({"kind": "sf_workshop", "zone": "guns", "p": sp + Vector2(0, 30.0), "label": str(site.get("workshop", "Local workshop")) + " · local makes, sold only here", "model": "vx_int_kiosk_brand", "room": Rect2(sp.x - 60.0, top, 120.0, 100.0)})
-	_prop(m, "vx_int_kiosk_brand", sp + Vector2(0, 30.0), 0.0, 1.0, Vector2(16, 10))
-	m.lamps.append(sp + Vector2(0, 40.0))
-	for i in range(3):
+	for i in range(2):
 		var lp := Vector2((float(r.position.x) + 7.0 * (i + 1)) * T, float(r.end.y) * T - 6.0)
 		_prop(m, "vx_ter_lamp", lp, 0.0, 1.0, Vector2(6, 6))
 		m.lamps.append(lp)
 	_prop(m, "vx_int_crates", Vector2(float(r.position.x - 1) * T, float(r.end.y + 2) * T), 0.0, 1.0, Vector2(24, 16))
 	m.npc_zones.append(Rect2(Vector2(r.position) * T + Vector2(T, 2.0 * T), Vector2(r.size) * T - Vector2(2.0 * T, 3.0 * T)))
-	for i in range(3):
+	for i in range(2):
 		m.npcs.append(Vector2((float(r.position.x) + rng.randf_range(2.0, float(r.size.x) - 2.0)) * T, (float(r.position.y) + rng.randf_range(3.0, 6.0)) * T))
-	_path(m, Vector2i(r.end.x - 1, r.get_center().y), Vector2i(m.yard.position.x + 1, m.yard.get_center().y), 2)
+	flagship().build(m, site)
+	# paths from the yard and the pad to every door
+	var pad: Rect2i = m.pads[0].r
+	_path(m, Vector2i(r.end.x - 1, r.get_center().y), Vector2i(pad.position.x - 1, r.get_center().y), 2)
+	for s in m.stores:
+		var sr := Rect2i(s.o, flagship().size(str(s.kind)))
+		if str(s.kind) == "arms":
+			_path(m, Vector2i(sr.position.x + 12, sr.end.y + 2), Vector2i(m.yard.position.x + 1, m.yard.end.y - 2), 3)
+			_path(m, Vector2i(sr.position.x + 12, sr.end.y + 2), Vector2i(sr.position.x + 12, r.position.y), 3)
+		else:
+			_path(m, Vector2i(pad.end.x, sr.position.y + 18), Vector2i(sr.position.x, sr.position.y + 18), 3)
+			_path(m, Vector2i(pad.get_center().x, pad.end.y), Vector2i(pad.get_center().x, sr.end.y + 3), 3)
+			_path(m, Vector2i(pad.get_center().x, sr.end.y + 1), Vector2i(sr.position.x + 25, sr.end.y + 1), 3)
 
 static func _outpost(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 	var y: Rect2i = m.yard

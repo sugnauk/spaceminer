@@ -1,0 +1,12 @@
+{
+ "voxel": 1.5,
+ "pad": 0,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.48,
+ "name": "vx_wk_ship_talon_1",
+ "w": 30,
+ "h": 22,
+ "depth": 10
+}

@@ -1,0 +1,77 @@
+extends SceneTree
+## Dev tool: ships with their moving parts (art/ship_parts.gd), at rest and at
+## work: two pictures a ship.
+##   xvfb-run -a godot --path godot -s res://tools/parts_sheet.gd -- out.png hull,hull,... [columns] [drive=value,...] [aim] [missiles] [head]
+## Without drives the second picture has every drive full on.
+
+const Voxel := preload("res://src/art/voxel.gd")
+const Parts := preload("res://src/art/ship_parts.gd")
+const ALL := ["idle", "thrust", "boost", "steer", "fire", "charge", "missile", "mine", "salvage", "tractor", "scan", "heat", "launch"]
+const SQUASH := 0.743
+const VIEW := Vector2(1440, 810)
+
+var out := ""
+var frame := 0
+
+func _initialize():
+	var a := OS.get_cmdline_user_args()
+	out = a[0]
+	var names := a[1].split(",")
+	var cols := int(a[2]) if a.size() > 2 else 4
+	var want := {}
+	if a.size() > 3 and a[3] != "all":
+		for kv in a[3].split(","):
+			want[kv.get_slice("=", 0)] = float(kv.get_slice("=", 1))
+	else:
+		for k in ALL:
+			want[k] = 1.0
+	var aim := float(a[4]) if a.size() > 4 else 0.5
+	var left := int(a[5]) if a.size() > 5 else 2
+	var head := a[6] if a.size() > 6 else "coil"
+	root.size = Vector2i(VIEW)
+	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+	root.content_scale_factor = 1.0
+	var bg := ColorRect.new()
+	bg.color = Color(0.3, 0.3, 0.31)
+	bg.size = VIEW
+	root.add_child(bg)
+	var n := names.size() * 2
+	var cell := Vector2(VIEW.x / cols, VIEW.y / ceilf(float(n) / cols))
+	var zoom := minf(cell.x / 190.0, cell.y / 190.0)
+	var world := Node2D.new()
+	world.scale = Vector2(zoom, zoom * SQUASH)
+	root.add_child(world)
+	var layer := Voxel.new(null)
+	layer.view_tan = tan(acos(SQUASH))
+	layer.show_behind_parent = false
+	layer.material.set_shader_parameter("amb_col", Color(0.4, 0.39, 0.4))
+	const YAW := -PI * 0.5
+	layer.draw_fn = func(v):
+		for i in range(n):
+			var c := Vector2(cell.x * (i % cols + 0.5), cell.y * (i / cols + 0.55)) / world.scale
+			var m: String = names[i / 2] if names[i / 2].begins_with("vx_") else "vx_ship_" + names[i / 2]
+			var sc: float = 165.0 / v.size_of(m).x
+			var st := Parts.state()
+			st.head = head
+			if i % 2 == 1:
+				st.want = want
+				st.aim = YAW + aim
+				st.yaw = YAW
+				st.missiles = left
+				st.out = 2.0
+				for t in range(31):
+					Parts.run(v, m, st, 0.05)
+			Parts.put_hull(v, m, c, YAW, sc, Color(0, 0, 0, 1), 6.0, c.y, st)
+	world.add_child(layer)
+	for i in range(n):
+		var l := Label.new()
+		l.text = names[i / 2].to_upper() + (" at work" if i % 2 else "")
+		l.position = Vector2(cell.x * (i % cols) + 10.0, cell.y * (i / cols) + 6.0)
+		root.add_child(l)
+
+func _process(_dt: float) -> bool:
+	frame += 1
+	if frame < 6:
+		return false
+	root.get_texture().get_image().save_png(out)
+	return true

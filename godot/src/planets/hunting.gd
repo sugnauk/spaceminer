@@ -15,8 +15,9 @@ extends RefCounted
 ## own way. Hunters go for whoever is nearest, you or the site's holders, and
 ## the holders shoot back.
 ##
-## Hunters live on wild sites, well away from your ship, and on Hard and
-## harder jobs (JOBS) near the work. The hunt contract (ground.gd
+## Hunters live on wild sites, well away from your ship, and on Medium and
+## harder jobs (JOBS) near the work, and in dens aboard derelicts and in
+## asteroid caves (stations/site_beasts.gd). The hunt contract (ground.gd
 ## SURFACE_TYPES.hunt) keeps its terms in m.hunt: see terms().
 
 const Biomes := preload("res://src/planets/biomes.gd")
@@ -57,8 +58,8 @@ const NAMES := ["Old Grist", "Split Ear", "The Widow", "Longtooth", "Ash Mother"
 const ROAM_ODDS := 0.5           # a wild site has hunters about
 const ALPHA_ODDS := 0.12         # ... and one is an alpha; also a herd's bull
 const JOBS := ["salvage", "rescue", "clear", "bounty", "survey"]      # planet contracts they can turn up on
-const JOB_TIER := 3
-const JOB_ODDS := 0.6
+const JOB_TIER := 2
+const JOB_ODDS := [0.0, 0.0, 0.45, 0.6, 0.65, 0.7]      # by tier
 const FOE_NOTICE := 170.0        # how near they notice the site's own people
 const FOE_BITE := 1.4            # they go through soldiers faster than through you
 const NOTICE := 235.0            # a hunter spots you this near (weather and dark shorten it)
@@ -79,10 +80,15 @@ var terms := {}                  # the running hunt's m.hunt, or {}
 var warned := {}
 var beasts                       # beasts.gd
 
-func _init(f):
+## A den aboard a station or in an asteroid (stations/site_beasts.gd) brings
+## its own animals: stocked = false.
+func _init(f, stocked := true):
 	fauna = f
 	sc = f.sc
 	beasts = Beasts.new(self)
+	if not stocked:
+		rng.seed = f.rng.seed ^ 0x6a11
+		return
 	rng.seed = int(sc.site.get("seed", 1)) ^ 0x6a11 ^ (int(sc.g.sites.st().visits.get(str(sc.site.get("key", "")), 0)) * 7919)
 	for a in fauna.beasts:
 		arm(a)
@@ -93,8 +99,10 @@ func _init(f):
 		_stock()
 	elif int(sc.contract.get("beasts", 0)) > 0:
 		_pack(int(sc.contract.beasts))       # a story's landing (story.gd land_contract)
-	elif works() and rng.randf() < JOB_ODDS:
-		_pack(3 if _hunter()[0] == "stalker" else 1 + (1 if sc.tier_n() >= 5 else 0), false, "", true)
+	elif int(sc.contract.get("wild", 0)) > 0:
+		_pack(int(sc.contract.wild), false, "", true)       # ... among the people who hold it
+	elif works() and rng.randf() < float(JOB_ODDS[sc.tier_n()]):
+		_pack((2 if sc.tier_n() == 2 else 3) if _hunter()[0] == "stalker" else 1 + (1 if sc.tier_n() >= 5 else 0), false, "", true)
 	elif sc.contract.is_empty() and bool(sc.site.get("wild", false)):
 		if rng.randf() < ROAM_ODDS:
 			_pack(3 if _hunter()[0] == "stalker" else 1, rng.randf() < ALPHA_ODDS)
@@ -373,8 +381,7 @@ func visit(nm: String):
 	sc.g.notify("%s is watching you" % nm, Color("#ff8a4a"))
 
 func _rouse(a: Dictionary):
-	a.st = "hunt"
-	a.fled = false
+	a.st = "hunt"                 # (it runs once, `fled`; the next time is to the end)
 	a.cd = rng.randf_range(0.1, 0.9)
 	sc.g.audio.play("beast_growl", Vector2.ZERO, -4.0)
 	if not warned.has(a.kind) and sc.player.p.distance_to(a.p) < GIVE_UP:
@@ -385,6 +392,8 @@ func _rouse(a: Dictionary):
 
 func _die(a: Dictionary, from: Vector2):
 	fauna.beasts = fauna.beasts.filter(func(o): return not is_same(o, a))
+	if fauna.has_method("lost"):
+		fauna.lost(a)
 	sc.g.audio.play("beast_hurt", Vector2.ZERO)
 	sc.acts.smoke(a.p, 4.0, 0.7, true)
 	var clean := is_clean(a)
@@ -439,7 +448,7 @@ func step(a: Dictionary, dt: float) -> bool:
 	a.cd -= dt
 	if a.temper == "shy":
 		return false
-	var off: bool = sc.dead or sc.pfly != null or sc.leaving
+	var off: bool = sc.dead or sc.get("pfly") != null or sc.leaving
 	var tg := {"p": sc.player.p} if not off else {}
 	if a.temper == "hunter":
 		tg = prey(a, off)
@@ -453,6 +462,8 @@ func step(a: Dictionary, dt: float) -> bool:
 		if a.temper == "hunter" and not off and far < near and sc.los(a.p, tp):
 			_rouse(a)
 		return own and beasts.rest(a, dt)
+	if a.temper == "hunter" and a.st == "hunt" and not off and far < GIVE_UP and fauna.has_method("stalk") and fauna.stalk(a, tp, dt):
+		return true                              # round the corners of a station to you
 	if own and a.st != "leave":
 		if a.st == "hunt":
 			if off or far > GIVE_UP:

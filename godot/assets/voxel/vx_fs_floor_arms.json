@@ -1,0 +1,11 @@
+{
+ "name": "vx_fs_floor_arms",
+ "voxel": 1.5,
+ "w": 450,
+ "h": 274,
+ "pad": 1,
+ "depth": 11,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

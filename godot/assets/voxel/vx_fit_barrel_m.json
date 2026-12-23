@@ -1,0 +1,23 @@
+{
+ "name": "vx_fit_barrel_m",
+ "voxel": 1.5,
+ "w": 50,
+ "h": 30,
+ "pad": 1,
+ "depth": 22,
+ "volume_atlas": true,
+ "anchors": {
+  "tip": [
+   [
+    15.9,
+    -0.0
+   ],
+   [
+    15.9,
+    0.0
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.5
+}
