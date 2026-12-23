@@ -26,17 +26,41 @@ import kit_rough as KR  # noqa: E402
 import voxlib as V  # noqa: E402
 
 M = V.M
-SX = SY = 22
-SZ = 22
-_x = np.arange(SX) + 0.5 - SX / 2.0
-X, Y, Z = np.meshgrid(_x, _x, np.arange(SZ) + 0.5, indexing="ij")
-R = np.hypot(X, Y)
-TH = np.arctan2(Y, X)
+SIZE = 22.0          # a dish's space in the units the shapes below are drawn in
+EPS = 1e-6           # a voxel whose middle is on an edge belongs to one side only
+FOOD_GRID = 33       # voxels across it for a dish; boosts.py stays on 22
+# Edible things use the "food" book (voxlib.py BOOKS); these stand-ins let the
+# older dishes keep the plain names they were drawn with.
+TASTY = {"ochre": "f_crust", "ochre2": "f_broth", "rust": "f_crust2", "rusty": "f_roast", "fabric_rust": "f_meat", "rust2": "f_sauce",
+         "leaf1": "f_herb2", "leaf3": "f_herb", "opt_yellow": "f_yolk", "gold": "f_noodle", "atlas_cream": "f_cream", "atlas_cream2": "f_cream2",
+         "white": "f_rice", "orange": "f_carrot", "orange2": "f_meat", "red_dark": "f_char", "ivory": "f_rice", "fabric_oat": "f_crumb"}
+tasty = False
+
+
+def use_grid(n, food=True):
+    """Draw on a grid n voxels across from here on."""
+    global SX, SY, SZ, X, Y, Z, R, TH, tasty
+    SX = SY = SZ = n
+    x = (np.arange(n) + 0.5) * SIZE / n
+    X, Y, Z = np.meshgrid(x - SIZE / 2, x - SIZE / 2, x, indexing="ij")
+    R = np.hypot(X, Y)
+    TH = np.arctan2(Y, X)
+    tasty = food
+
+
+use_grid(22, food=False)
+
+
+def at(v):
+    """The index of a place given in units from the edge."""
+    return int(v * SX / SIZE)
 
 
 def model():
     m = V.Model(SX, SY, SZ)
-    m.extra["fine"] = 0.5
+    m.extra["fine"] = 0.5 * SIZE / SX
+    if tasty:
+        m.book = "food"
     return m
 
 
@@ -45,6 +69,8 @@ def put(m, sel, mat, only_empty=False, only_solid=False):
         sel = sel & (m.g == 0)
     if only_solid:
         sel = sel & (m.g != 0)
+    if tasty:
+        mat = TASTY.get(mat, mat)
     m.g[sel] = M[mat] if mat else 0
 
 
@@ -62,7 +88,7 @@ def ball(m, x, y, z, r, mat, h=None, **kw):
 
 
 def box(m, x0, y0, z0, x1, y1, z1, mat, **kw):
-    put(m, (X > x0) & (X < x1) & (Y > y0) & (Y < y1) & (Z > z0) & (Z < z1), mat, **kw)
+    put(m, (X >= x0 - EPS) & (X < x1 - EPS) & (Y >= y0 - EPS) & (Y < y1 - EPS) & (Z >= z0 - EPS) & (Z < z1 - EPS), mat, **kw)
 
 
 def rod(m, a, b, r, mat, **kw):
@@ -249,8 +275,8 @@ def f_burger():
     ball(m, c[0], c[1], 11, 7.3, "ochre", h=5.2, only_empty=True)
     put(m, (rad(*c) < 5) & (Z > 14), "rust", only_solid=True)
     for x, y in ((-5, 1), (-4, 5), (-3, -2), (0, 6), (-2, 3), (2, -2), (-5, 4)):
-        col = np.nonzero(m.g[int(x + SX / 2), int(y + SY / 2)])[0]
-        m.g[int(x + SX / 2), int(y + SY / 2), col[-1]] = M["ivory"]
+        col = np.nonzero(m.g[at(x + 11), at(y + 11)])[0]
+        m.g[at(x + 11), at(y + 11), col[-1]] = M["f_gloss"]
     rod(m, (0.5, 2.5, 14), (0.5, 2.5, 22), 0.6, "wood_warm")
     box(m, 0, -3, 18, 1, 2, 22, "umbra_black")
     box(m, 0, -1, 19, 1, 1, 21, "ivory")
@@ -285,10 +311,8 @@ def skull(m, z, mat="ivory", eyes="dark", y=1):
         for c, ch in enumerate(row):
             if ch == ".":
                 continue
-            j, k = int(SY / 2 + y - 3 + c), z - r
-            col = np.nonzero(m.g[:, j, k])[0]
-            if len(col):
-                m.g[col[0], j, k] = M[mat if ch == "#" else eyes]
+            y0, z0 = y - 3 + c, z - r
+            put(m, (X < X[np.argmax(m.g != 0, 0), 0, 0][None] + 0.1) & (Y > y0) & (Y < y0 + 1) & (Z > z0) & (Z < z0 + 1), mat if ch == "#" else eyes, only_solid=True)
 
 
 def f_fizz():
@@ -709,6 +733,7 @@ MODELS = {"vx_int_food_" + k: (lambda k=k, f=f: _finish(f(), k)) for k, f in FOO
 
 
 def main(models=None):
+    use_grid(FOOD_GRID)
     models = models or MODELS
     args = sys.argv[1:]
     fast = "--fast" in args

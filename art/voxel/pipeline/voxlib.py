@@ -351,6 +351,42 @@ BOOKS = {
         ("ice_spray", "#d6eef8", 0.25, 0),
         ("ice_water", "#0d2838", 0, 0),
     ],
+    # food (food.py, food_regions.py): warm and a little lit from inside, so a
+    # dish looks fresh on a dim counter
+    "food": [
+        ("f_rice", "#f6efdf", 0.17, 0),
+        ("f_cream", "#fbe6bd", 0.19, 0),
+        ("f_cream2", "#e6c48e", 0.17, 0),
+        ("f_crust", "#dc8f3c", 0.19, 0),       # golden baked
+        ("f_crust2", "#b8642a", 0.17, 0),
+        ("f_toast", "#7d3f1c", 0.13, 0),
+        ("f_crumb", "#f2cf8c", 0.19, 0),       # inside of bread and cake
+        ("f_butter", "#ffd75a", 0.23, 0),
+        ("f_yolk", "#ffb52a", 0.25, 0),
+        ("f_honey", "#f59a1e", 0.29, 0),
+        ("f_choc", "#5a2c18", 0.13, 0),
+        ("f_choc2", "#3b1a10", 0.11, 0),
+        ("f_meat", "#c2603c", 0.17, 0),
+        ("f_roast", "#8c3f22", 0.15, 0),
+        ("f_rare", "#d8474a", 0.19, 0),        # pink in the middle
+        ("f_fat", "#f7cdb0", 0.17, 0),
+        ("f_char", "#3a2018", 0.09, 0),        # grill marks
+        ("f_sauce", "#a3261a", 0.19, 0),
+        ("f_chili", "#e8321f", 0.23, 0),
+        ("f_tomato", "#e04a32", 0.21, 0),
+        ("f_carrot", "#f7832a", 0.21, 0),
+        ("f_noodle", "#f6c35a", 0.20, 0),
+        ("f_broth", "#d98a2e", 0.19, 0),
+        ("f_herb", "#6fbf3c", 0.19, 0),
+        ("f_herb2", "#3f8f33", 0.15, 0),
+        ("f_prawn", "#ff8a5c", 0.21, 0),
+        ("f_prawn2", "#ffd9c4", 0.19, 0),
+        ("f_berry", "#b0265e", 0.21, 0),
+        ("f_berry2", "#6b1a58", 0.17, 0),
+        ("f_mint", "#8fe6b8", 0.21, 0),
+        ("f_ube", "#a974dc", 0.21, 0),
+        ("f_gloss", "#fff6e0", 0.42, 0),       # a wet highlight
+    ],
 }
 BOOK_NO = {name: i + 1 for i, name in enumerate(BOOKS)}
 for _rows in BOOKS.values():
