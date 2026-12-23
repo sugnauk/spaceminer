@@ -142,6 +142,8 @@ const SPRING := {"z": [170.0, 12.0], "lean": [140.0, 10.0], "side": [120.0, 9.0]
 
 var d                            # duel.gd
 var s
+var gate := "vx_tin_shutter"
+var col := Color("#ff9a5a")
 var pushed := Vector2.ZERO
 var q := {}                      # the pose he is in
 var from := {}                   # ... and was in when this move began
