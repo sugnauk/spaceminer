@@ -259,7 +259,9 @@ static func _corners(m: Dictionary, full: PackedByteArray, street: PackedByteArr
 			var w := wealth(m, Vector2i(x, y))
 			var gap := 7 if w < POOR else (16 if w < RICH else 20)
 			var key := Vector2i(x / gap, y / 4)
-			if last.has(key) or rng.randf() > 0.3 or not _free(m, full, W, Rect2i(x, y, 3, 2)):
+			# and room to walk past it, or two of them would shut an alley
+			var past := Rect2i(x, y, 3, 4) if side == 0 else Rect2i(x if side == 1 else x - 2, y, 5, 2)
+			if last.has(key) or rng.randf() > 0.3 or not _free(m, full, W, past):
 				continue
 			last[key] = true
 			var p := Vector2((float(x) + 1.5) * T - side * 10.0, float(y) * T + 15.0)
