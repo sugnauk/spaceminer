@@ -291,7 +291,7 @@ func _inside(q: Vector2) -> Vector2:
 func _home(i: int, at: Vector2, a: float) -> Vector2:
 	var f := Vector2.from_angle(a)
 	var r := Vector2(-f.y, f.x)
-	return at + (f * (Body.LEGS[i].x + (4.0 if i < 2 else -4.0)) + r * Body.LEGS[i].y * Body.REACH) * V
+	return at + Body.home_at(i, f, r)
 
 func _plant():
 	feet = []

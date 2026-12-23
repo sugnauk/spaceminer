@@ -357,12 +357,7 @@ def thigh(_=None):
     """Shoulder or haunch: a great mass of muscle, narrowing to the joint."""
     m = V.Model(60, 60, 62)
     ax = 29.0
-    x, a, q, on, t = leg(m, TH, (24.0, 25.5, 22.5, 18.0, 16.5), (25.0, 27.0, 23.0, 18.0, 16.5), 61, ax, 12.0, [(34.0, 8.0, 0.07)])
-    # grass has crept down it from the shell
-    n = noise3(m.g.shape, 6, 63)
-    r = np.random.default_rng(6).random(m.g.shape[:2])[:, :, None]
-    ring = (q >= 0.98) & (q < 1.06 + 0.08 * r * (1 - t)) & (x < 13 + 9 * n + 5 * r) & (np.abs(a) < 1.5 + (n - 0.5))
-    turf(m, ring, 64)
+    leg(m, TH, (24.0, 25.5, 22.5, 18.0, 16.5), (25.0, 27.0, 23.0, 18.0, 16.5), 61, ax, 12.0, [(34.0, 8.0, 0.07)])
     return m
 
 
