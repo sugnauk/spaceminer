@@ -6,8 +6,15 @@ extends "res://src/stations/shop_items.gd"
 
 var lair := "kitchens"
 
+func house() -> String:
+	return "umbra" if lair == "liner" else super()
+
 func stock(zone: String) -> Array:
 	match zone:
+		"armour" when lair == "liner":
+			var sets: Array = Suits.sets_in("stealth").filter(func(k): return not Bosses.earned(k))
+			var day := int(g.dens.clock() / 1800.0)
+			return [{"kind": "suitshop", "key": "all"}] + range(5).map(func(i): return {"kind": "suitset", "key": str(sets[(day + i * 3) % sets.size()])})
 		"food2" when lair == "kitchens":
 			return g.boosts.COOKED.map(func(k): return {"kind": "boost", "key": k})
 		"hidden":
@@ -18,8 +25,10 @@ func info(item: Dictionary) -> Dictionary:
 	if str(item.kind) == "boss":
 		var b := str(g.dens.DENS[lair].boss)
 		var d := {"name": g.people.name_of(b), "desc": "", "price": 0.0, "lock": "", "owned": false, "model": "", "scale": 1.0, "verb": "Sit down", "info_only": true, "no_brand": true}
-		d.desc = "%s. %s, and where you stand with the %s." % [g.people.title_of(b), {"kitchens": "Work, the vats", "split": "Work, the ships you bring"}[lair], g.orgs.name_of(str(g.dens.DENS[lair].org))]
+		d.desc = "%s. %s, and where you stand with the %s." % [g.people.title_of(b), {"kitchens": "Work, the vats", "split": "Work, the ships you bring", "liner": "Break-ins, the crew to do them with"}[lair], g.orgs.name_of(str(g.dens.DENS[lair].org))]
 		return d
+	if str(item.kind) == "pit":
+		return {"name": "The pit", "desc": "One of theirs against you, for money, until somebody can't stand up.", "price": 0.0, "lock": "", "owned": false, "model": "", "scale": 1.0, "verb": "Talk to the doorman", "info_only": true, "no_brand": true}
 	var out: Dictionary = super(item)
 	if str(item.kind) == "fence":
 		out.desc = str(out.desc) + " Its own goods fetch %d%% more here." % roundi((g.dens.OWN_K - 1.0) * 100.0)

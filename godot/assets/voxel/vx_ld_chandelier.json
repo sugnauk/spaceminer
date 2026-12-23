@@ -1,0 +1,11 @@
+{
+ "name": "vx_ld_chandelier",
+ "voxel": 1.5,
+ "w": 98,
+ "h": 82,
+ "pad": 1,
+ "depth": 40,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

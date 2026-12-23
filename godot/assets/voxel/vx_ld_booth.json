@@ -1,0 +1,11 @@
+{
+ "name": "vx_ld_booth",
+ "voxel": 1.5,
+ "w": 62,
+ "h": 54,
+ "pad": 1,
+ "depth": 40,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

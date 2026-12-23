@@ -1,0 +1,11 @@
+{
+ "name": "vx_ld_mast",
+ "voxel": 1.5,
+ "w": 36,
+ "h": 28,
+ "pad": 1,
+ "depth": 104,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

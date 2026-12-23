@@ -861,6 +861,13 @@ SIGNS = [
     ("STRAYS", "DRONES", "scrap", e_drone, {}),
     ("STITCH", "MEDPENS", "scrap", e_med, {"ink": "neon_red", "glow": "neon_red"}),
     ("WIPED|CLEAN", "BOTS", "scrap", e_bot, {}),
+    ("LAST|ORDERS", "BAR", "bulbs", e_mug, {"body": "red_dark"}),
+    ("THE|CLOAKROOM", "NO TICKETS", "deco", e_eye, {"body": "red_dark", "slab": "red_dark", "strip": "umbra_black", "ink": "neon_red", "glow": "neon_red"}),
+    ("EVENING|WEAR", "ARMOUR", "deco", e_mask, {"body": "umbra_black", "slab": "umbra_black", "strip": "umbra_black"}),
+    ("THE QUIET|ROOM", "GUNS", "deco", e_sight, {"body": "umbra_black", "slab": "umbra_black", "strip": "umbra_black", "ink": "neon_red", "glow": "neon_red"}),
+    ("LEFT|BEHIND", "THINGS FOR YOUR BASE", "wood", e_chime, {"body": "bark2"}),
+    ("PARTY|FAVOURS", "GRENADES AND SHIELD CELLS", "bulbs", e_grenade, {"body": "umbra_black", "panel": "umbra_black2", "ink": "neon_amber"}),
+    ("SHIP'S|DOCTOR", "MEDPENS", "deco", e_med, {"body": "corv_navy2", "ink": "fire_white"}),
     # --- aboard the motherships and war bases (mother_deck.gd SIGNS)
     ("FLEET|ARMOURY", "GUNS", "clean", e_gun, {}),
     ("THE QUARTER|MASTER", "ARMOUR", "clean", e_plate, {}),

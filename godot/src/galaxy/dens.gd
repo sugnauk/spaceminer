@@ -49,6 +49,17 @@ const DENS := {
 		# torches at work on the floor: [x, y, height]
 		"sparks": [[186, 96, 60], [186, 140, 50], [-132, 110, 62], [-429, 128, 50]],
 		"patrol": ["vx_pirate_grapnel", "vx_pirate_gaff"]},
+	"liner": {"name": "The Last Call", "sub": "Evening Set clubhouse", "system": "aurora", "org": "evening_set",
+		"boss": "fairweather", "model": "vx_den_liner", "contacts": ["lisle"], "at": 0.0,
+		"goods": ["driftmoss", "starsalt"],
+		"hail": "Good evening. The bar is open, the pit starts when somebody bleeds, and the staff are armed.",
+		"warn": "Your name has been struck off the list. Turn round, please. We only say please once.",
+		"tip": "%s has given you a course: the Last Call, a dead liner out past the belt in the Aurora Expanse",
+		"amb": Color("#170b18"), "haze": Color("#541340"), "glow": Color("#ff5a78"),
+		"lights": [[28, -57, 130, 210, "#ffd0a8", 1.5], [28, -57, 60, 330, "#ff2430", 1.2], [-477, 5, 80, 170, "#ff3a50", 1.1], [-272, -39, 190, 140, "#ff8a3a", 1.2], [-351, -32, 180, 140, "#ff8a3a", 1.0],
+			[-340, 110, 60, 260, "#ff2430", 1.5], [200, 168, 60, 260, "#ff2430", 1.1], [330, 168, 60, 220, "#ff2430", 1.0], [-140, -60, 160, 260, "#ff2430", 0.9], [400, -60, 150, 260, "#ff2430", 0.6], [-560, 40, 60, 200, "#ff2430", 0.6]],
+		"guns": [[870, -270, 294], [900, 30, 321], [570, -390, 207], [-180, -240, 258], [-750, -150, 234]],
+		"steam": [], "parked": 336.0, "patrol": ["vx_pirate_flenser", "vx_pirate_grapnel"]},
 }
 
 ## What the vats turn into product, by base: what one unit takes in freight,
@@ -63,7 +74,7 @@ const CUT := [0.7, 0.6, 0.55, 0.48, 0.42, 0.36]     # by standing
 const VAT_CAP := [0, 4, 6, 8, 12, 16]               # units a batch, by standing
 const VAT_T := 900.0           # s of play a batch keeps the vats busy
 const WORK_T := 900.0          # s before she has new work
-const KIND := {"kitchens": ["plunder", "rivallab"], "split": ["prize", "lift"]}
+const KIND := {"kitchens": ["plunder", "rivallab"], "split": ["prize", "lift"], "liner": []}
 const NEEDS := ["volatiles", "biomass", "meds"]     # what a raid brings back
 
 const OFF := 1550.0            # its middle, past the belt's outer edge
@@ -281,7 +292,7 @@ func offers(id: String) -> Array:
 	var s: Dictionary = slips.get(id, {})
 	if s.is_empty() or not is_same(s.S, g.S) or clock() - float(s.t) > WORK_T or (s.list as Array).is_empty():
 		var list: Array = []
-		for i in range(2 + maxi(0, rank(id) - 2)):
+		for i in range(2 + maxi(0, rank(id) - 2) if not KIND[id].is_empty() else 0):
 			var o := job(id, KIND[id][i % KIND[id].size()])
 			if not o.is_empty():
 				list.append(o)
@@ -396,6 +407,8 @@ func cook(id: String, k: String) -> int:
 func unlocks(id: String, r: int) -> Array:
 	if id == "split":
 		return ["%d%% of what a ship cost to build" % roundi(float(g.chop.CUT[r]) * 100.0), "the tug flies %d jumps" % int(g.chop.REACH[r]), "%d%% off the shops here" % roundi((float(DENS[id].cut) + float(FRIENDS[r])) * 100.0)]
+	if id == "liner":
+		return ["%d of his people on a job" % g.heists.HANDS[r], "%d%% off the shops here" % roundi(float(FRIENDS[r]) * 100.0)]
 	var out: Array = ["%d units a batch for a %d%% cut" % [int(VAT_CAP[r]), roundi(float(CUT[r]) * 100.0)], "%d%% off the shops here" % roundi(float(FRIENDS[r]) * 100.0)]
 	for k in RECIPES[id]:
 		if int(RECIPES[id][k].rank) == r:

@@ -46,12 +46,12 @@ const MAGS := 2                  # what a defending crew needs from you
 ## (only if dil_ok), stand (standing with whoever runs the place), sold (you
 ## worked for someone else: the client counts it as a failure).
 const TABLE := {
-	"payoff": {"types": ["bounty"], "surface": ["bounty"], "not": ["husk"],
+	"payoff": {"types": ["bounty"], "surface": ["bounty"], "not": ["husk", "machine"],
 		"ask": ["All right, all right! Whatever they're paying you, I'll beat it. Let me walk.", "Wait. Wait! I've got money put by. More than they'll ever give you. Say you never found me."],
 		"keep": {"label": "Take them in", "stand": 1.0, "terms": [[true, "Full pay and standing"]], "say": "Then get on with it."},
 		"take": {"label": "Take the money", "mult": 1.6, "sold": true, "terms": [[true, "1.6 times the pay, from them"], [false, "You break your word, and the client has less for you for a while"], [false, "You may meet them again"]],
 			"say": "Smart. You won't see me again. Probably."}},
-	"yield": {"types": ["clear"], "surface": ["clear"], "not": ["husk"],
+	"yield": {"types": ["clear"], "surface": ["clear"], "not": ["husk", "machine"],
 		"ask": ["That's it, we're done! Guns are on the floor. Nobody else has to die here.", "Stop shooting! There's only us left. We give up, all right?"],
 		"keep": {"label": "Jail them", "extra": 0.1, "stand": 1.0, "terms": [[true, "10% more pay"], [true, "A little standing"]], "say": "Figures. Hands where they can see them, lads."},
 		"take": {"label": "Let them go", "stand": -1.0, "terms": [[true, "Pirates leave you alone in this system for a while"], [false, "A little standing lost"]], "say": "We'll remember this. All of us will."}},
@@ -72,11 +72,11 @@ const TABLE := {
 		"ask": ["Do you know who's paying you? He sold the air out from under a whole dock, and I kept the books. That's why I'm on your list.", "Ask your client what happened to the last three who worked for him. I was going to talk. Let me."],
 		"keep": {"label": "Finish it", "terms": [[true, "Full pay"], [false, "They'll run for the pod"], [false, "Murder on your record here"]], "say": "Then you'll have to catch me."},
 		"take": {"label": "Fake the death", "terms": [[true, "Full pay and a lighter record"], [false, "If the client finds out, the Back Room shuts you out and wants money back"]], "say": "I was never here. You were never here."}},
-	"prisoners": {"types": ["raid", "strike"], "surface": [], "not": [],
+	"prisoners": {"types": ["raid", "strike"], "surface": [], "not": ["machine"],
 		"ask": ["Hey! Hey! There's people locked in down here! Don't you dare blow it!", "Is that a charge? There are prisoners in here! Get us out!"],
 		"keep": {"label": "Blow it on time", "stand": -1.0, "terms": [[true, "Straight out, full pay"], [false, "Standing lost when it comes out"]], "say": "No! No, come back!"},
 		"take": {"label": "Free them first", "extra": 0.25, "needs": true, "stand": 3.0, "terms": [[true, "25% more pay and good standing if they get out"], [false, "The fuse is already burning"]], "say": "Over here! By the core! Hurry!"}},
-	"friend": {"types": ["escort"], "surface": [], "not": ["husk"],
+	"friend": {"types": ["escort"], "surface": [], "not": ["husk", "machine"],
 		"ask": ["Wait. That's my friend on the radio. They've got my friend. It's one more room. Please.", "I know that voice. We worked the same ring for six years. I can't just walk out."],
 		"keep": {"label": "Straight out", "stand": 0.5, "terms": [[true, "The job as agreed"]], "say": "You're right. You're right. Let's go."},
 		"take": {"label": "Go back for them", "extra": 0.25, "needs": true, "stand": 2.0, "terms": [[true, "25% more pay and standing if the friend gets out"], [false, "One more room, and it's guarded"]], "say": "Thank you. It's marked. I'll keep up."}},

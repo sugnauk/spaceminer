@@ -491,13 +491,15 @@ func test_outpost_map():
 		var s: Dictionary = g.sites.site(key)
 		var m: Dictionary = Gen.generate(s)
 		var shops: Array = (m.kiosks as Array).filter(func(k): return str(k.kind) == "sf_shop")
-		ok(shops.size() == 4 and (m.kiosks as Array).any(func(k): return str(k.kind) == "sf_workshop"), "%s: four shops and a local workshop" % key)
-		ok((m.stores as Array).size() == 2 and (m.kiosks as Array).filter(func(k): return k.has("store")).size() == 6, "%s: a gun hall and a ship yard you walk into" % key)
+		ok(shops.size() == 8 and shops.all(func(k): return k.has("store")) and (m.kiosks as Array).any(func(k): return str(k.kind) == "sf_workshop"), "%s: eight counters and a local workshop, all in walk-in stores (%d)" % [key, shops.size()])
+		ok((m.stores as Array).size() == 4 and (m.kiosks as Array).filter(func(k): return k.has("store")).size() == 12, "%s: a gun hall, a ship yard, an armour hall and a food hall you walk into" % key)
 		var apart := true
 		for st in m.stores:
-			for t2 in [m.pads[0].r, m.post, m.yard]:
-				apart = apart and not Rect2i(st.o, Flagship.size(str(st.kind))).intersects(t2)
-		ok(apart, "%s: the stores stand clear of the pad and the yard" % key)
+			var sr := Rect2i(st.o, Flagship.size(str(st.kind)))
+			for t2 in [m.pads[0].r, m.yard] + (m.stores as Array).filter(func(q): return q != st).map(func(q): return Rect2i(q.o, Flagship.size(str(q.kind)))):
+				apart = apart and not sr.intersects(t2)
+			apart = apart and Rect2i(2, 2, Gen.W - 4, Gen.H - 4).encloses(sr)
+		ok(apart, "%s: the stores stand clear of the pad, the yard and each other" % key)
 		var walk: PackedByteArray = Gen.reach(m, Gen.tile_of(m.spawn))
 		var shut: Array = []
 		for sd in m.shop_stands:
@@ -519,7 +521,7 @@ func test_outpost_map():
 		ok(lost.is_empty(), "%s: every counter can be walked to %s" % [key, str(lost)])
 		ok((m.kiosks as Array).all(func(k): return not str(k.kind) in ["sf_shop", "sf_workshop"] or (k.has("room") and (k.room as Rect2).has_point(k.p))), "%s: each counter has the floor its terminal opens from" % key)
 	var dw: Dictionary = Gen.generate(g.sites.site("drywell"))
-	ok(not dw.has("post"), "Drywell keeps its hand-made layout")
+	ok(not dw.has("stores"), "Drywell keeps its hand-made layout")
 
 func test_outpost_shops():
 	var s: Dictionary = g.sites.site("outpost_vulcan")
@@ -529,7 +531,15 @@ func test_outpost_shops():
 	var sh_o = CityShop.new(g, null, "outfit", s)
 	ok(sh_o.list().size() >= 5, "a full parts counter in the ship yard (%d)" % sh_o.list().size())
 	var sh_a = CityShop.new(g, null, "armour", s)
-	ok(sh_a.list().size() <= 3, "the small armour counter keeps a short shelf")
+	ok(sh_a.list().size() > 3, "the armour hall sells the shop's whole range (%d)" % sh_a.list().size())
+	for si2 in range(g.db.systems.size()):
+		var on: Array = Flagship.Halls.sets_for(si2, Flagship.Halls.SETS.size())
+		var heads: Array = Flagship.Halls.pick(si2, "helmet").map(func(it): return str(it.key))
+		var cats := {}
+		for k in on:
+			cats[Flagship.Halls.Suits.cat_of(k)] = true
+		if on.size() != Flagship.Halls.SETS.size() or cats.size() != Flagship.Halls.Suits.CATS.size() or on.any(func(k): return heads.has(k) or Flagship.Halls.Bosses.earned(k)) or heads.size() != Flagship.Halls.BUSTS.size():
+			ok(false, "system %d's armour hall shows suits of every kind and other helmets %s %s" % [si2, str(on), str(heads)])
 	var yd = CityShop.new(g, null, "yard", s)
 	ok(not yd.kiosk_tabs().any(func(q): return str(q[0]) in ["L", "XL"]) and yd.list().size() > 0 and yd.list().all(func(it): return str(g.db.hull(int(it.key)).cls) in ["S", "M"]), "an outpost's yard sells small and medium ships only")
 	var hs: Array = Flagship.range_of(g, g.sites.capitals.maker(int(s.si)), "S")
@@ -592,7 +602,7 @@ func test_outpost_stores():
 	g.S.credits = 5e7
 	g.sites.enter("outpost_vulcan")
 	var sc = g.sites.scene()
-	ok(sc != null and sc.store != null and sc.store.ships.size() == 2 and sc.store.staff.size() == 9, "two full-size ships in the yard and staff in both stores")
+	ok(sc != null and sc.store != null and sc.store.ships.size() == 2 and sc.store.staff.size() == 19 and sc.store.halls.sitters.size() > 12, "two full-size ships in the yard, staff in every store and people at the tables (%d, %d)" % [sc.store.staff.size() if sc != null and sc.store != null else 0, sc.store.halls.sitters.size() if sc != null and sc.store != null else 0])
 	if sc == null or sc.store == null:
 		return
 	var kinds := {}
@@ -600,11 +610,19 @@ func test_outpost_stores():
 		kinds[str(st.item.kind)] = int(kinds.get(str(st.item.kind), 0)) + 1
 		ok(str(sc.stand_info(st).get("name", "")) != "", "a card for the %s on its stand" % str(st.item.kind))
 	ok(int(kinds.get("gun", 0)) == 5 and int(kinds.get("localgun", 0)) == 3 and int(kinds.get("localship", 0)) == 2 and int(kinds.get("hull", 0)) == 3, "the whole gun range, the local makes and three ship models are out %s" % str(kinds))
+	ok(int(kinds.get("suitset", 0)) == 8 and int(kinds.get("helmet", 0)) == 7 and int(kinds.get("pack", 0)) == 4 and int(kinds.get("food", 0)) == 12, "eight suits, seven helmets, four packs and twelve dishes are out %s" % str(kinds))
 	var missing := {}
 	for pr in sc.props:
 		if not sc.vox.has_sprite(str(pr[0])):
 			missing[str(pr[0])] = true
+	for d in sc.store.halls.dishes:
+		if not sc.vox.has_sprite("vx_int_food_" + str(d)):
+			missing[str(d)] = true
 	ok(missing.is_empty(), "every piece of the stores is built %s" % str(missing.keys()))
+	var din: Dictionary = sc.stands.filter(func(st): return str(st.item.kind) == "food")[0]
+	var had := float(g.S.credits)
+	sc.use_stand(din)
+	ok(float(g.S.credits) < had, "buy a dish off the food hall's counter")
 	var term: Dictionary = sc.kiosks.filter(func(k): return k.has("hull"))[1]
 	ok(int(term.hull) == int(sc.store.ships[1].hull) and str(term.label).contains("CR"), "the terminal by a ship names it and its price (%s)" % str(term.label))
 	sc.use_kiosk(term)

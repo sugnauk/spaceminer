@@ -16,6 +16,8 @@ const LOOKS := {
 	"rust": {"": "shotgun", "b": "rivetdog", "heavy": "pistol", "sniper": "dmr", "boss": "lmg"},
 	"guard": {"": "rampart", "b": "rifle", "heavy": "oathkeeper", "sniper": "longbow", "boss": "rampart"},
 	"husk": {"": "", "b": "", "heavy": "", "boss": ""},
+	"wrecker": {"": "stubhorn", "b": "smg", "heavy": "machpistol", "boss": "rivetdog"},      # and foe_wreckers.gd
+	"machine": {},                       # drawn by foe_robots.gd
 }
 
 ## The crew a model name belongs to ("vx_chr_rust" -> "rust").

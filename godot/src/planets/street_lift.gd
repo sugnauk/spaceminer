@@ -113,6 +113,8 @@ func step(dt: float):
 	for w in ways:
 		if (str(w.k) != "front" or has_pass()) and (str(best.k) == "front" and not has_pass() or (w.p as Vector2).distance_to(h.me()) < (best.p as Vector2).distance_to(h.me())):
 			best = w
+	if h.m.has("plan"):          # settled at the table (careers/heists.gd)
+		best = way(str(h.m.plan))
 	s.objective.p = best.p
 	if clerk.is_empty() or has_pass():
 		return
@@ -207,6 +209,8 @@ func go(w: Dictionary):
 func text() -> String:
 	if str(h.m.type) == "rooftop":
 		return "Take the lift at the foot of the housing up to the roofs"
+	if h.m.has("plan"):
+		return {"front": "Go in by the front door. Your pass is good", "service": "Take the service door, they've cleared it for you", "roof": "Take the lift to the roof. The skylight is open"}[str(h.m.plan)]
 	if has_pass():
 		return "Go in by the front door with your pass, or by the service door or the roof"
 	return "Find a way up: the service door, the lift to the roof, or a clerk's pass for the front door"

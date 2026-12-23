@@ -1,0 +1,11 @@
+{
+ "name": "vx_ss_wall_sign",
+ "voxel": 1.5,
+ "w": 194,
+ "h": 12,
+ "pad": 1,
+ "depth": 60,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

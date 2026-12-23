@@ -765,6 +765,18 @@ func launch_done() -> bool:
 	_begin("", {}, "fade")
 	return true
 
+## Out of whatever you are docked at without going back to space, for a scene of
+## its own (careers/pit.gd), and back in with the same opts.
+func step_out():
+	if node != null:
+		stage.remove_child(node)
+		node.queue_free()
+		node = null
+	g.paused = paused_before
+
+func step_in(o: Dictionary):
+	_swap(LAIR if o.has("lair") else (MOTHER if o.has("mother") else hall_scene(o)), o)
+
 func in_hangar() -> bool:
 	return node != null and node.has_method("bay_centre")
 

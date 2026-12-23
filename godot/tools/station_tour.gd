@@ -1,7 +1,7 @@
 extends SceneTree
 ## Dev tool: several screenshots of one station in one run, much quicker
 ## than station_shot.gd once each.
-##   xvfb-run godot --path godot -s res://tools/station_tour.gd -- out_dir SYSTEM_KEY floor:x:y[:zoom] ...
+##   xvfb-run godot --path godot -s res://tools/station_tour.gd -- out_dir SYSTEM_KEY floor:x:y[:zoom[:secs]] ... (secs: how long the place has been running, for things that move)
 ## x and y are tiles on that floor (a station has one, 0); zoom 1 is what you see in
 ## the game, 0.3 takes in
 ## most of a station; floor:busy stands you in its thickest crowd,
@@ -29,6 +29,7 @@ func _initialize():
 			var q := a.split(":")
 			var z := float(q[3]) if q.size() > 3 else 1.0
 			stops.append([int(q[0]), -1.0, -1.0, 1.0] if q[1] == "busy" else [int(q[0]), q[2], 0.0, z] if q[1] == "shop" else [int(q[0]), float(q[1]), float(q[2]), z])
+			stops[-1].append(float(q[4]) if q.size() > 4 else -1.0)
 	root.size = Vector2i(320, 180)      # small until the first stop: docking is slow to draw
 	var main: Node = load("res://main.tscn").instantiate()
 	root.add_child(main)
@@ -107,4 +108,6 @@ func _process(_dt: float) -> bool:
 	if zoom0 == 0.0:
 		zoom0 = room.ZOOM
 	room.ZOOM = zoom0 * float(n[3])
+	if n[4] >= 0.0:
+		room.t = n[4]
 	return false

@@ -1,0 +1,11 @@
+{
+ "name": "vx_ld_block_0",
+ "voxel": 1.5,
+ "w": 42,
+ "h": 22,
+ "pad": 1,
+ "depth": 24,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}
