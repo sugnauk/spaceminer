@@ -596,6 +596,12 @@ CODEX = [
  _c("thr_foe_guard", "threats", "Corporate security",
     "Professional guards protecting facilities with vaults and data cores. Well drilled, well paid and well within their rights to shoot you.",
     "Fight corporate security on foot."),
+ _c("thr_foe_machine", "threats", "Old security machines",
+    "The company went under, the crew went home and nobody switched off the guards. Wardens open only to fire, ticks stick to you, arc sentries work in pairs, breakers flatten whatever you hide behind, and a mender gets the rest back up.",
+    "Fight old security machines on foot."),
+ _c("thr_foe_wrecker", "threats", "The Wreckers",
+    "They used to break old ships for scrap. Then they stopped waiting for the ships to be old. They fight with what they work with: harpoon lines, cutting charges, fuel jets, a mortar made from a docking ram, and bikes built out of tug engines.",
+    "Fight the Wreckers on foot."),
  # ------------------------------------------------------------------ lore
  _c("lore_charter", "lore", "The Kepler Charter",
     "Every corporation in the cluster starts with the same document: a claim licence from the Kepler Mining Authority, a borrowed tug and a line that reads 'what you cut, you keep'. The Authority has amended the charter a hundred times. That line has never changed.",

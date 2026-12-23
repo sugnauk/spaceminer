@@ -1399,6 +1399,9 @@ func _process(dt: float):
 	feel.step(dt)
 	tactics.step(dt)
 	brood.step(dt)
+	robots.step(dt)
+	wreckers.step(dt)
+	company.step(dt)
 	tricks.step(dt)
 	gfx.step(dt)
 	Dropships.step(self, dt)
@@ -1669,7 +1672,7 @@ func spawn_enemy(p: Vector2, room: int, role := "?") -> Dictionary:
 
 func roll_role() -> String:
 	var r := super.roll_role()
-	if r == "" and str(mission.foe) != "husk" and rng.randf() < 0.04 * float(tier_n()):
+	if r == "" and not str(mission.foe) in ["husk", "machine", "wrecker"] and rng.randf() < 0.04 * float(tier_n()):
 		return "sniper"
 	return r
 

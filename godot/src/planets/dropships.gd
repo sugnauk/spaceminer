@@ -20,7 +20,7 @@ extends RefCounted
 ## down between you and your ship, and you fight your way back. Taking off
 ## with them on you takes SPOOL_T at the ramp.
 
-const MODELS := {"bandit": "vx_ship_scrapjaw", "rust": "vx_rust_frigate", "guard": "vx_ship_halberd"}
+const MODELS := {"bandit": "vx_ship_scrapjaw", "wrecker": "vx_ship_scrapjaw", "rust": "vx_rust_frigate", "guard": "vx_ship_halberd"}
 const DROP_LEN := 110.0             # wu: a dropship's length on the ground
 const Gear := preload("res://src/art/landing_gear.gd")
 const HIGH := 560.0                 # wu up where it comes from

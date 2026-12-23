@@ -174,6 +174,7 @@ const FOE_SETS := {
 	"rust": ["scav", "scrapmail", "slagplate", "brace", "ram", "bull"],
 	"guard": ["warden", "marine", "bastion", "aegis", "courier"],
 	"husk": [],
+	"wrecker": ["scav", "scrapmail", "slagplate", "ram"],
 }
 
 static func is_set(key: String) -> bool:
