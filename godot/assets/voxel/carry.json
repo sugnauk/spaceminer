@@ -47,6 +47,12 @@
   "sling": 5,
   "sling2": 5
  },
+ "broodsworn": {
+  "hip": 0,
+  "pack": 1,
+  "sling": 3,
+  "sling2": 3
+ },
  "bull": {
   "hip": 1,
   "pack": 1,
@@ -83,6 +89,12 @@
   "sling": 8,
   "sling2": 8
  },
+ "corsair": {
+  "hip": 0,
+  "pack": 1,
+  "sling": 5,
+  "sling2": 5
+ },
  "corvid": {
   "hip": 0,
   "pack": 1,
@@ -112,6 +124,12 @@
   "pack": 1,
   "sling": 5,
   "sling2": 5
+ },
+ "drover": {
+  "hip": 0,
+  "pack": 1,
+  "sling": 3,
+  "sling2": 3
  },
  "flannel": {
   "hip": 0,
@@ -420,6 +438,12 @@
   "sling": 3,
   "sling2": 3
  },
+ "praetor": {
+  "hip": 0,
+  "pack": 1,
+  "sling": 3,
+  "sling2": 3
+ },
  "puffer": {
   "hip": 0,
   "pack": 1,
@@ -527,6 +551,12 @@
   "pack": 0,
   "sling": 3,
   "sling2": 3
+ },
+ "warbrand": {
+  "hip": 0,
+  "pack": 1,
+  "sling": 4,
+  "sling2": 4
  },
  "warden": {
   "hip": 0,
