@@ -127,7 +127,8 @@ func draw_voxel(v, wi: int):
 			v.put(str(s.model), s.p, sa, float(s.get("sc", 1.0)), Color(0, 0, 0, 1), up)
 			if not s.get("disabled", false):
 				for e in v.anchor(str(s.model), "engine", s.p, sa, float(s.get("sc", 1.0))):
-					v.add_light(e - Vector2.from_angle(sa) * 6.0, 5.0, 40.0, glow(fac), 0.8)
+					v.add_light(e - Vector2.from_angle(sa) * 6.0, 5.0, 40.0, g.strikes.ENGINE, 0.8)
+					g.strikes.plume(v, e, Vector2.from_angle(sa + PI), 0.7, g.strikes.ENGINE, clampf(v.size_of(str(s.model)).x * float(s.get("sc", 1.0)) / 70.0, 0.5, 2.0))
 		elif not cs.is_empty():
 			v.put(str(cs[0]), s.p, sa, float(cs[1]), Color(0, 0, clampf(float(s.get("hit_t", 0.0)), 0.0, 1.0), 1), up)
 			var cd: Dictionary = FStyle.CREWS.get(crew(s), FStyle.fx(fac))
@@ -150,7 +151,8 @@ func draw_voxel(v, wi: int):
 					v.add_light(e - Vector2.from_angle(sa) * 6.0, 5.0, 40.0, glow(fac), 0.8)
 		var tm := str(s.model) if s.has("model") and v.has_sprite(str(s.model)) else str(cs[0]) if not cs.is_empty() else nm
 		if tm != "" and not s.get("disabled", false):
-			Thrusters.other(v, "w%d" % int(s.id), tm, s.p, sa, float(s.get("sc", 1.0)) if s.has("model") else float(cs[1]) if not cs.is_empty() else 1.0, up, (s.p as Vector2).y, float(g.time), float(g.zoom))
+			Thrusters.other(v, "w%d" % int(s.id), tm, s.p, sa, float(s.get("sc", 1.0)) if s.has("model") else float(cs[1]) if not cs.is_empty() else 1.0, up, (s.p as Vector2).y, float(g.time), float(g.zoom),
+				Thrusters.BLUE if s.has("model") else (FStyle.CREWS[crew(s)].plume if not cs.is_empty() else FStyle.fx(fac).plume).col)
 		if s.has("fx_t") and float(g.time) - float(s.fx_t) < 0.15:
 			g.vworld.faction_beam(fac, g.vworld.fit.parts.foe_muzzle(v, nm, int(s.id), s.p, sa, int(float(s.fx_t) * 7.0)) if nm != "" and cs.is_empty() else s.p, s.fx_to, clampf(sqrt(g.combat.dps(s)) * 0.25, 0.6, 3.0))
 	if g.get("battle") != null:

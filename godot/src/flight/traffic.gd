@@ -1075,7 +1075,7 @@ func draw_voxel(v, wi: int):
 		var order := (dc.y - 30.0) if inside else p.y + 40.0
 		v.put(m, p, ang, float(a.sc), Color(0, 0, 0, 1), 0.0, order)
 		Thrusters.other(v, "t%d" % int(a.id), m, p, ang, float(a.sc), 0.0, order, float(g.time), float(g.zoom))
-		var col := Color(1.0, 0.6, 0.3)
+		var col: Color = g.strikes.ENGINE
 		if str(a.role) == "police":
 			col = Color(0.4, 0.6, 1.0) if int(g.time * 2.0 + a.id) % 2 == 0 else Color(1.0, 0.3, 0.3)
 		elif str(a.role) == "patrol":
