@@ -593,7 +593,7 @@ func lock(key: String, ctx: String, hid := -1) -> String:
 				return "Rented ships can't be modded"
 			var stat := str(b.stat)
 			if stat == "mining" and not g.db.mines(hid):
-				return "The %s has no mining laser" % g.db.hull(hid).name
+				return "The %s can't mine" % g.db.hull(hid).name
 			var best := mod_mk(hid, stat)
 			var used := fitted(hid).size()
 			var pending := {}
