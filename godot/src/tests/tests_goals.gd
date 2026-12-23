@@ -15,7 +15,7 @@ func ok(c: bool, what: String):
 
 func suites() -> Array:
 	return [test_split, test_material_trade, test_output_export, test_local_cost, test_bench, test_grid_match, test_craft_gear, test_upgrade_mats, test_ship_marks, test_upgrade_refund, test_sustained,
-		test_goal_plan, test_make_it, test_corp_level, test_save_compat, test_only_miners_mine, test_diggers, test_ship_parts, test_steering_jets]
+		test_goal_plan, test_make_it, test_corp_level, test_save_compat, test_only_miners_mine, test_diggers, test_ship_parts, test_parts_leave_hull, test_steering_jets]
 
 func run_all():
 	for s in suites():
@@ -507,7 +507,7 @@ func test_only_miners_mine():
 		if g.db.mines(i):
 			keys.append(str(g.db.hull(i).key))
 	keys.sort()
-	ok(keys == ["bastion", "cutter", "dreadminer", "forge", "prospector", "skiff", "worldbreaker", "wraith"], "the mining ships are %s" % ", ".join(keys))
+	ok(keys == ["badger", "bastion", "cauldron", "cutter", "derrick", "dragline", "dreadminer", "forge", "mattock", "prospector", "quarryman", "skiff", "worldbreaker", "wraith"], "the mining ships are %s" % ", ".join(keys))
 	ok(g.db.mines(g.db.starter), "the free starter mines, so nobody is ever without a mining ship")
 	var fighter := _hull_of("kestrel")
 	var r: Dictionary = g.world().rocks[0]
@@ -555,7 +555,7 @@ func test_diggers():
 		if not g.db.mines(i):
 			continue
 		var man = JSON.parse_string(FileAccess.get_file_as_string("res://assets/voxel/vx_ship_%s.json" % h.key))
-		var laser: bool = man.get("works", []).any(func(p): return str(p.model) == "@mine")
+		var laser: bool = man.get("works", []).any(func(p): return str(p.model) == "@mine" or p.has("mouth"))
 		ok(laser != h.has("dig"), "%s mines with a %s and nothing else" % [h.name, "drill" if h.has("dig") else "laser"])
 	for key in ["cutter", "dreadminer", "bastion", "worldbreaker"]:
 		var hi := _hull_of(key)
@@ -598,6 +598,20 @@ func test_diggers():
 ## Every part a hull lists is there to draw, and missiles leave their rails.
 ## Steering jets: every ship that flies has nozzles on its nose, tail and both
 ## sides, and the ones that fire push it the way it goes.
+## A hull whose parts are models of their own is drawn without them, or each
+## would leave a still copy of itself behind.
+func test_parts_leave_hull():
+	var dir := "res://assets/voxel/"
+	var left: Array = []
+	var seen := 0
+	for h in g.db.data.HULLS:
+		var n := "vx_ship_" + str(h.key)
+		if FileAccess.file_exists(dir + n + "_bare.json"):
+			seen += 1
+			if not JSON.parse_string(FileAccess.get_file_as_string(dir + n + ".json")).get("bare", false):
+				left.append(n)
+	ok(seen >= 20 and left.is_empty(), "no ship keeps a still copy of a part that moves (%s)" % str(left))
+
 func test_steering_jets():
 	var T = load("res://src/art/thrusters.gd")
 	var dir := "res://assets/voxel/"

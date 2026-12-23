@@ -2790,7 +2790,7 @@ func test_ships_v24():
 			cheapest = minf(cheapest, float(h.price))
 			dearest = maxf(dearest, float(h.price))
 		ok((g.hull_lock(i) == "") != h.has("earned"), "%s is for sale for credits alone, or only earned" % h.name)
-	ok(keys.size() == 61 and keys.has("blackcap") and keys.has("cormorant") and keys.has("skiff") and keys.has("nightjar") and keys.has("halberd") and keys.has("lifeline") and keys.has("ghostrunner"), "61 hulls including the new ones, the fighters and the Skiff starter")
+	ok(keys.size() == 72 and keys.has("blackcap") and keys.has("cormorant") and keys.has("skiff") and keys.has("nightjar") and keys.has("halberd") and keys.has("lifeline") and keys.has("ghostrunner"), "72 hulls including the new ones, the fighters and the Skiff starter")
 	ok(cheapest >= 10000.0 and dearest >= 3000000.0, "ships cost from 10k up to millions")
 	var old_hull := int(g.S.hull_id)
 	var old_cr := float(g.S.credits)
@@ -9265,7 +9265,7 @@ func test_hud_v028():
 	foe["aggro"] = true
 	g.pilot.lock_id = -1
 	ui.refresh_hud()
-	ok(vh.target.visible and int(vh.target_id) == int(foe.id) and str(vh.target.name_t) == "GUNSHIP", "target box: brackets on the nearest hostile")
+	ok(vh.target.visible and int(vh.target_id) == int(foe.id) and str(vh.target.name_t).ends_with("GUNSHIP"), "target box: brackets on the nearest hostile")
 	g.pilot.lock_id = int(foe.id)
 	g.pilot.lock_t = g.pilot.MISSILE_LOCK * 0.5
 	ui.refresh_hud()

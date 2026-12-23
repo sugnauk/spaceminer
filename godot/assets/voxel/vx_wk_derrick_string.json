@@ -1,0 +1,12 @@
+{
+ "name": "vx_wk_derrick_string",
+ "voxel": 1.5,
+ "w": 154,
+ "h": 28,
+ "pad": 1,
+ "depth": 28,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.6745
+}

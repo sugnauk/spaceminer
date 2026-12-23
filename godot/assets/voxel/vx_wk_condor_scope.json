@@ -1,0 +1,12 @@
+{
+ "name": "vx_wk_condor_scope",
+ "voxel": 1.5,
+ "w": 110,
+ "h": 40,
+ "pad": 1,
+ "depth": 62,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.7440000000000001
+}

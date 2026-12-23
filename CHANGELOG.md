@@ -2,6 +2,19 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.292.0 (2026-12-23)
+
+- Steering and braking thrusters now burn with the same flame and glow as a ship's main engines: blue on your ships, that fleet's colour on warships. The ones at the bow burn biggest.
+- Engine flames are longer and brighter while a ship idles, and longer still while it holds its speed.
+- Freighters and other local ships show blue engine light, and a raided ship's engines keep burning.
+- Helix has five new ships on sale: the Petrel and Tern (small), the Heron (medium), and the Albatross and Condor (large).
+- Each has one moving part with a job: wings that sweep back to boost, a lance that opens to charge, a dish that opens to scan, a turning wheel of cabins, or a telescope that follows your target.
+- Moving parts on the WarTech and Corvane ships no longer leave a still copy of themselves behind, and fired missiles now leave their rails empty.
+- Optimus has six new mining ships on sale: the Badger (small), the Quarryman and Mattock (medium), the Dragline and Cauldron (large), and the Derrick (extra large).
+- Four are built round one great mining laser that moves as it works. The Dragline digs with a bucket wheel and the Derrick with claws and a core drill.
+- The Derrick has a small hangar with room for two small ships.
+- Each side in the wars now flies its own ship makers among its warships: Corvane and Umbra for the Concord, Optimus, Atlas and Tidewright for the Clans, and WarTech and Helix on your side.
+
 ## v0.291.0 (2026-12-23)
 
 - Company security brings specialists to facilities, vaults, fortified posts and company convoys, alongside the usual guards

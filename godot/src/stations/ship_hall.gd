@@ -120,7 +120,8 @@ func area_of(i: int) -> int:
 			if row.has(str(h.key)):
 				return a
 	var role := str(h.get("role", "")).to_lower()
-	for k in [["min", 0], ["prospect", 0], ["haul", 2], ["freight", 2], ["cargo", 2], ["explor", 3], ["scout", 3], ["fighter", 5], ["intercept", 5], ["war", 1], ["gun", 1]]:
+	for k in [["min", 0], ["prospect", 0], ["haul", 2], ["freight", 2], ["cargo", 2], ["explor", 3], ["scout", 3], ["fighter", 5], ["intercept", 5], ["war", 1], ["gun", 1], ["escort", 1], ["carrier", 1],
+			["cruiser", 1], ["bomb", 1], ["missile", 1], ["siege", 1]]:
 		if role.contains(str(k[0])):
 			return int(k[1])
 	return 4

@@ -76,7 +76,7 @@ func test_capitals():
 		if fs.is_capital(_hull(str(h.key))):
 			caps.append(str(h.key))
 		ok(fs.is_capital(_hull(str(h.key))) == (str(h.cls) in ["XL", "X"]), "%s is a capital exactly when it is class XL or X" % str(h.name))
-	ok(caps.size() == 4 and not caps.has("paragon"), "four capitals; the Paragon is not one (%s)" % str(caps))
+	ok(caps.size() == 5 and not caps.has("paragon"), "five capitals; the Paragon is not one (%s)" % str(caps))
 	for k in fs.CAPITALS:
 		ok(_hull(k) > 0 and str(g.db.hull(_hull(k)).key) == k, "capital data names a real hull: " + k)
 

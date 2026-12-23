@@ -360,6 +360,11 @@ func heads() -> Array:
 	var out: Array = heads_at
 	var sc: float = vw.hull_scale()
 	for q in pose(vw.layer, vw.hull_name(), me):
+		if q[0].has("mouth"):                  # a laser that is a piece of the hull itself
+			for m in q[0].mouth:
+				var mp: Vector3 = (q[3] + q[2] * Vector3(m[0], m[1], m[2])) * sc
+				out.append([g.S.player + Vector2(mp.x, mp.y).rotated(face), mp.z])
+			continue
 		if str(q[0].model) != "@mine":
 			continue
 		var b: Basis = q[2]

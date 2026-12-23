@@ -290,7 +290,7 @@ static func burn(v, model: String, pos: Vector2, ang: float, sc: float, z: float
 	var dir := Vector2.from_angle(ang)
 	var i := 0
 	for e in spec(v, model).engines:
-		var ps: float = float(e[3]) * sc / 5.25 * (0.45 + 0.75 * power) * (1.0 + 0.05 * sin(t * 41.0 + i * 2.0))
+		var ps: float = float(e[3]) * sc / 5.25 * (0.6 + 0.6 * power) * (1.0 + 0.05 * sin(t * 41.0 + i * 2.0))
 		var p: Vector2 = pos + (Vector2(e[0], e[1]) * sc).rotated(ang)
 		var mid := p - dir * 41.0 * LEG_FINE * ps
 		v.put("vx_fx_plume_%d" % posmod(int(t * 18.0) + i * 2, 6), mid, ang, ps, Color(0, 0, 0, 1),
