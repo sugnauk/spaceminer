@@ -453,6 +453,7 @@ func complete(o: Dictionary):
 	if g.wjobs.mine(o):
 		g.wjobs.done(o)
 	g.earn(float(r.credits) + extra)
+	g.casting.thank(o)
 	for k in r.items:
 		g.S.stock[int(k)] = int(g.S.stock[int(k)]) + int(r.items[k])
 	if r.has("blueprint"):

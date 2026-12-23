@@ -239,6 +239,7 @@ func setup(game, o := {}):
 	Dropships.setup(self)
 	NightOps.setup(self)
 	SiteOffer.setup(self)
+	g.casting.hand_kit(mission)
 	SiteRun.setup(self)
 	SiteTwist.setup(self)            # the contract's twist, by dropship here (site_twist.gd)
 	terrain.lamps = []
