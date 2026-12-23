@@ -347,7 +347,7 @@ func migrate(s: Dictionary) -> Dictionary:
 			s.equipment[slot] = 0
 		if not s.owned.has(slot):
 			s.owned[slot] = [0]
-	for k in fresh.upgrades:
+	for k in fresh.upgrades:       # company upgrades; a ship's marks: core/upgrades.gd
 		if not s.upgrades.has(k):
 			s.upgrades[k] = 0
 	s.cargo = pad(s.cargo, rc)

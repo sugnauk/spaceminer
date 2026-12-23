@@ -1,8 +1,8 @@
 {
  "name": "vx_folk_pilot_walk0h",
  "voxel": 1.5,
- "w": 16,
- "h": 16,
+ "w": 24,
+ "h": 18,
  "pad": 1,
  "depth": 29,
  "volume_atlas": true,

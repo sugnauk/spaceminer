@@ -37,6 +37,7 @@ const ShipLayout := preload("res://src/stations/ship_layout.gd")
 const Refit := preload("res://src/core/refit.gd")
 const SKY_SHADER := preload("res://shaders/surface_sky.gdshader")
 const CityShop := preload("res://src/planets/city_shop.gd")
+const CraftWin := preload("res://src/ui/win_crafting.gd")
 const CrowdTalk := preload("res://src/stations/crowd_talk.gd")
 const ShopItems := preload("res://src/stations/shop_items.gd")
 const ShopCard := preload("res://src/stations/shop_card.gd")
@@ -45,6 +46,7 @@ const Weather := preload("res://src/planets/weather.gd")
 const Mech := preload("res://src/planets/mech.gd")
 const WEATHER_SHADER := preload("res://shaders/weather.gdshader")
 const PadFly := preload("res://src/planets/pad_fly.gd")
+const FactionStyle := preload("res://src/factions/faction_style.gd")
 const Gear := preload("res://src/art/landing_gear.gd")
 const StreetJobs := preload("res://src/planets/street_jobs.gd")
 var pfly = null                  # v0.181 the flown final approach or lift-off here (pad_fly.gd)
@@ -219,6 +221,7 @@ func setup(game, o := {}):
 	Dropships.setup(self)
 	NightOps.setup(self)
 	SiteOffer.setup(self)
+	SiteRun.setup(self)
 	SiteTwist.setup(self)            # the contract's twist, by dropship here (site_twist.gd)
 	terrain.lamps = []
 	if str(map.kind) == "city":
@@ -759,9 +762,14 @@ func generate():
 	var town: bool = map.has("keepers")       # a capital city, not an outpost
 	for p in map.npcs:
 		var nd := {"p": p, "to": p, "face": rng.randf() * TAU, "walk": 0.0, "wait": rng.randf_range(0.0, 3.0), "moving": false,
-			"model": "vx_chr_guard" if npcs.size() % 4 == 0 and not town else "folk"}
+			"model": "plate" if npcs.size() % 4 == 0 and not town else "folk"}
 		var nk := npcs.size()
 		nd["folk"] = Folk.make(("officer" if nk % 8 == 3 else "town") if town else ["officer", "engineer", "dockhand", "flannel", "medic", "engineer"][nk % 6], int(site.seed) % 100003 + nk * 31)
+		if nd.model == "plate":
+			var si := int(g.db.system_of(int(g.S.current))) if g != null and g.get("S") != null else -1
+			var st: Dictionary = FactionStyle.station(FactionStyle.station_key(g, si))
+			var kit := str(st.crowd.get("plate", "brace"))
+			nd["plate"] = {"set": kit if kit in Suits.SETS else "brace", "cloth": Folk.near(Color(str(st.hall)))}
 		for z in map.get("npc_zones", []):
 			if (z as Rect2).grow(4.0).has_point(p):
 				nd.zone = z
@@ -1308,6 +1316,7 @@ func _process(dt: float):
 	step_work(dt)
 	check_objective()
 	SiteOffer.step(self, dt)
+	SiteRun.step(self, dt)
 	SiteTwist.step(self, dt)      # the bonus objective's record (missions play item 1)
 	update_near()
 	stand_card_update()
@@ -1892,7 +1901,7 @@ func use_kiosk(k: Dictionary):
 		"sf_contracts":
 			g.ui.open("c_onfoot")
 		"sf_fab":
-			g.ui.open("craft_bench")
+			open_modal(CraftWin.Bench.new(g, self, "station"))
 		"sf_outfit":
 			g.ui.open("inventory")
 		"sf_tower":
@@ -1982,6 +1991,11 @@ func open_shop(zone: String, workshop := false, section := ""):
 		m.on_bought = func(item):
 			if str(item.get("kind", "")) == "hull":
 				_replace_ship()
+	open_modal(m)
+
+func open_modal(m):
+	if modal != null and is_instance_valid(modal) and modal != m:
+		modal.queue_free()
 	modal = m
 	add_child(m)
 	g.audio.play("panel", Vector2.ZERO, -4.0)
@@ -2035,6 +2049,7 @@ func draw_room(v):
 	NightOps.lights(self, v)          # flares and the suit light first, so they get light slots
 	Dropships.draw(self, v)
 	SiteTwist.draw(self, v)
+	SiteRun.draw(self, v)
 	SiteOffer.draw(self, v)
 	var still: bool = g.settings.get("motion", false)      # reduced motion
 	for pr in _props_near():
@@ -2128,6 +2143,9 @@ func draw_room(v):
 				var arms := ("drink0" if r < 0.1 else ("slate0" if r < 0.2 else ("carry" if r < 0.28 else ""))) if n.moving else Folk.doing(n.folk, "idle", t)
 				var turn := Folk.toward(n.p, float(n.face), player.p) if near_you else Folk.glance(n.folk, t) * (0.5 if n.moving else 1.0)
 				Folk.draw(v, n.folk, n.p, n.face, ground_lift(n.p), n.p.y + 0.1, float(n.walk), n.moving, arms, "", turn)
+				continue
+			if base == "plate":              # the landing zone's guards, in a set of their own
+				Folk.armoured(v, n.plate, n.p, float(n.face), Gait.pose(float(n.walk), true) if n.moving else "idle", ground_lift(n.p) + Gait.bounce(float(n.walk), n.moving), n.p.y + 0.1)
 				continue
 			var nm2 := Gait.frame(base, float(n.walk), true, v) if n.moving else base + "_idle"
 			v.put(nm2, n.p, n.face, 1.0, Color(0, 0, 0, 1), ground_lift(n.p), n.p.y + 0.1)
@@ -2323,6 +2341,7 @@ func feed_suit():
 			lines.append_array(street.hud())
 		lines.append_array(SiteOffer.hud(self))
 		lines.append_array(SiteTwist.hud(self))
+		lines.append_array(SiteRun.hud(self))
 		lines.append_array(Dropships.hud(self))
 		var nl: Array = NightOps.hud(self)
 		if not nl.is_empty():

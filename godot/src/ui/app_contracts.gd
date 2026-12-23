@@ -22,6 +22,7 @@ const MAX_PINS := 3
 const FILTERS := {"c_all": [], "c_active": [], "c_combat": ["combat"], "c_mining": ["mining"], "c_cargo": ["cargo"],
 	"c_onfoot": ["onfoot", "crew"], "c_salvage": ["salvage"], "c_backroom": ["backroom"]}
 ## Category -> [chip text, colour, icon].
+const RunCard := preload("res://src/ui/run_card.gd")
 const CATS := {
 	"combat": ["COMBAT", Style.BAD, "combat"], "mining": ["MINING", Color("#d49cff"), "ore"],
 	"cargo": ["CARGO", Style.CYAN, "inventory"],
@@ -62,7 +63,7 @@ func entries() -> Array:
 	_cargo(out)
 	_plots(out)
 	_merc(out)
-	for m in ["outlaws", "story", "war", "finale", "wfinale", "gevents"]:
+	for m in ["runs", "outlaws", "story", "war", "finale", "wfinale", "gevents"]:
 		if g.get(m) != null:
 			out.append_array(g.get(m).entries(self))
 	_rescue(out)
@@ -395,6 +396,8 @@ func active_count() -> int:
 		n += g.roles.rescues().size()
 	if g.get("outlaws") != null:
 		n += g.outlaws.hunted().size()
+	if g.runs.current() != "":
+		n += 1
 	if g.get("gevents") != null:
 		n += g.gevents.live().filter(func(e): return e.joined).size()
 	return n
@@ -972,11 +975,13 @@ func _detail(e: Dictionary, w: float) -> VBoxContainer:
 	if str(e.sub) != "":
 		hv.add_child(ui.lbl(str(e.sub), 8, Style.DIM))
 	# a named boss: who you are after, in the armour and with the gun
-	var pic: Control = g.bosses.portrait(e.gm, Vector2(w, 230)) if e.get("gm") is Dictionary else null
+	var pic: Control = g.bosses.portrait(e.gm, Vector2(w, 170 if e.has("run") else 230)) if e.get("gm") is Dictionary else null
 	if pic != null:
 		v.add_child(pic)
 	if str(e.desc) != "":
 		v.add_child(ui.wrap_lbl(str(e.desc), 8, Style.TEXT, w))
+	if e.has("run"):
+		v.add_child(RunCard.build(g, str(e.run), w))
 	_brief_block(v, e, w)
 	var ti := int(e.get("tier", -1))
 	if ti >= 0:

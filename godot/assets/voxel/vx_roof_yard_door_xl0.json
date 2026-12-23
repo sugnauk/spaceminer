@@ -1,0 +1,12 @@
+{
+ "name": "vx_roof_yard_door_xl0",
+ "voxel": 1.5,
+ "w": 172,
+ "h": 172,
+ "pad": 1,
+ "depth": 3,
+ "volume_atlas": true,
+ "fine": 1.33333,
+ "anchors": {},
+ "parts": {}
+}

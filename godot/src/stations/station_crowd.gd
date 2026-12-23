@@ -14,8 +14,6 @@ extends RefCounted
 ## screen tick at a quarter rate, and only people on screen are animated
 ## and drawn. No sound here (the ambience pass owns audio).
 
-const Cloth := preload("res://src/onfoot/cloth.gd")
-const Personal := preload("res://src/onfoot/personal.gd")
 const Oruun := preload("res://src/stations/oruun.gd")
 const OruunQuarter := preload("res://src/stations/oruun_quarter.gd")
 const CHAT := 0.16              # how often someone stops to talk instead
@@ -29,6 +27,8 @@ const TORSOS := ["", "", "jacket", "coat", "hoodie", "light", "jacket", "medium"
 const HAIRS := ["buzz", "crop", "mohawk", "long", "bun", "braids", ""]
 const HELMETS := ["visor", "dome", "combat"]
 const HEADS := ["round", "slim", "broad"]
+const SEALED := ["wisp", "courier", "dockhand", "scav", "kestrel", "brace", "ram", "vesper"]    # the armour of people who keep their helmet on
+const VHARR := "vharr"          # guard_model: the Swarm's own soldiers (brood.gd)
 const SIT_DROP := 4.5           # seated head layers sit 3 voxels lower
 ## What people do, by floor: activity -> weight.
 const PLANS := {
@@ -55,7 +55,7 @@ var floors: Array = []          # per floor: its people
 var tick := 0
 var cloth: Array = []           # tint slots for clothes
 var hair_slots: Array = []      # tint slots for hair
-var guard_model := ""            # everyone who keeps order here wears this (a model with a walk cycle)
+var guard_model := ""            # everyone who keeps order here wears this (a model with a walk cycle), or VHARR
 var drawn := 0                  # people drawn last frame (dev stats, tests)
 var stepped := 0                # people stepped last frame
 var mix: Dictionary = {}        # the station style's crowd mix
@@ -69,6 +69,8 @@ func _init(r, seed_ := 777):
 	# STATIONS crowd): a Swarm station is quieter and sealed-suited, a Clan
 	# hold full of dock crew, a free port busy with bots in tow
 	mix = room.get("rs").get("crowd", {}) if room.get("rs") is Dictionary else {}
+	if str(mix.get("plate", "")) == VHARR:
+		guard_model = VHARR
 	for f in range(room.FLOORS.size()):
 		floors.append([])
 		for i in range(maxi(4, roundi(float(room.FLOORS[f].get("crowd", 24)) * float(mix.get("size", 1.0))))):
@@ -842,12 +844,16 @@ func draw(v, f: int):
 		var bz: float = z + (room.bounce(walk, true) if mv else nod(n))
 		var face: float = n.face
 		match str(n.style):
-			"guard" when guard_model != "" or int(n.id) % 5 < 2:      # some in full armour, the rest in uniform
-				v.put(room.frame(guard_model if guard_model != "" else "vx_chr_guard", walk, mv), p, face, 1.0, room.tint(room.HALL_SLOT), bz, order)
+			"guard" when guard_model == VHARR:
+				v.put(brood(n, walk, mv), p, face, 1.0, Color(0, 0, 0, 1), z, order)
+			"guard" when guard_model != "":
+				v.put(room.frame(guard_model, walk, mv), p, face, 1.0, room.tint(room.HALL_SLOT), bz, order)
+			"guard" when int(n.id) % 5 < 2:      # some in full armour, the rest in uniform
+				Folk.armoured(v, _plate(n, str(mix.get("plate", "brace"))), p, face, Gait.pose(walk, true) if mv else "idle", bz, order)
 			"oruun":
-				Oruun.put(v, n.look, Oruun.pose(walk, mv, sit), p, face, bz, order, SIT_DROP)
+				Oruun.put(v, n.look, Oruun.pose(walk, mv, sit), p, face, bz, order, SIT_DROP, _hands(n, mv), _gaze(n, mv))
 			"human" when str(n.look.helmet) != "":
-				_draw_suited(v, n, p, face, bz, order, mv, sit, walk)
+				Folk.armoured(v, _plate(n, SEALED[int(n.id) % SEALED.size()]), p, face, "sit" if sit else (Gait.pose(walk, true) if mv else "idle"), bz, order)
 			_:
 				Folk.draw(v, n.folk, p, face, z if mv else z + nod(n), order, walk, mv, _hands(n, mv), "sit" if sit else "", _gaze(n, mv))
 		if str(n.bot) != "":
@@ -858,18 +864,31 @@ func draw(v, f: int):
 			var hov := 5.0 + sin(float(n.pace) + bp.x * 0.05) if str(n.bot) == "vx_bot_glim" else 0.0
 			v.put(room.g.machines.bot_pose(str(n.bot), "walk" if mv else "", float(room.g.time) + float(n.pace), float(n.get("bot_gone", 0.0))), bp, (p - bp).angle(), 0.55, Color(0, 0, 0, 1), room.floor_z(bp) + hov, room.char_order(bp))
 
+## A Vharr soldier on duty: gunners, and a shield brute here and there.
+static func brood(n: Dictionary, walk: float, mv: bool) -> String:
+	var k := "vx_vh_brute" if int(n.id) % 4 == 0 else "vx_vh_gunner"
+	return k + ("_w%d" % posmod(int(walk / 11.0), 4) if mv else "")
+
+## The armour set someone goes about in: guards all in the station's colour,
+## anyone else in the colour their clothes would be.
+func _plate(n: Dictionary, key: String) -> Dictionary:
+	if not n.has("plate"):
+		var hall := str(room.rs.get("hall", "")) if room.get("rs") is Dictionary else ""
+		n["plate"] = {"set": key, "cloth": Folk.near(Color(hall)) if str(n.style) == "guard" and hall != "" else int(n.folk.cloth)}
+	return n.plate
+
 ## What someone's hands are doing: their spot or queue, who they are talking
 ## to (n.talk), or what they carry about.
 func _hands(n: Dictionary, mv: bool) -> String:
-	var who: Dictionary = n.folk
+	var who: Dictionary = n.look if str(n.style) == "oruun" else n.folk
 	if mv:
 		var r := Folk.dice(who, 1)
-		if str(n.style) == "crew":
+		if str(n.style) == "crew" or (str(n.style) == "oruun" and str(n.look.get("job", "")) == "crew"):
 			return "carry" if r < 0.3 else ("slate0" if r < 0.45 else "")
 		return "drink0" if r < 0.08 else ("slate0" if r < 0.16 else "")
 	if n.get("talk") != null:
 		return Folk.doing(who, "talk", room.t)
-	if str(n.style) == "guard":
+	if str(n.style) == "guard" or (str(n.style) == "oruun" and str(n.look.get("job", "")) == "guard"):
 		return Folk.doing(who, "guard", room.t)
 	if str(n.state) == "act":
 		if not n.q.is_empty():
@@ -887,17 +906,3 @@ func _gaze(n: Dictionary, mv: bool) -> float:
 	if d > 52.0 or Folk.dice(n.folk, 2) > 0.7:
 		return g0
 	return lerpf(g0, Folk.toward(n.p, float(n.face), room.player.p), clampf((52.0 - d) / 16.0, 0.0, 1.0))
-
-## Sealed up for space: a helmet and a suit over the flight suit, in the
-## station's colours.
-func _draw_suited(v, n: Dictionary, p: Vector2, face: float, bz: float, order: float, mv: bool, sit: bool, walk: float):
-	var lk: Dictionary = n.look
-	var pose := "sit" if sit else (Gait.pose(walk, true) if mv else "idle")
-	var hz: float = bz - (SIT_DROP if sit else 0.0)
-	var tn: Color = room.tint(int(lk.torso_col))
-	v.put("vx_chr_body_" + pose, p, face, 1.0, room.tint(int(lk.suit)), bz, order)
-	if str(lk.torso) != "":
-		Cloth.torso(v, lk, str(lk.torso), p, face, tn, hz, order, pose, Cloth.FREE, bz)
-		Personal.put_arms(v, str(lk.torso), pose, p, face, tn, bz, order + 0.0012)
-	v.put("vx_chr_head_" + str(lk.head), p, face, 1.0, room.tint(int(lk.skin)), hz, order + 0.002)
-	Cloth.topped(v, lk, "vx_chr_helmet_" + str(lk.helmet), "helm_" + str(lk.helmet), p, face, tn, hz, order + 0.003)

@@ -7,6 +7,7 @@ extends Node2D
 const SHADER := preload("res://shaders/voxel.gdshader")
 const Wardrobe := preload("res://src/art/wardrobe.gd")
 const Cloth := preload("res://src/onfoot/cloth.gd")
+const Layers := preload("res://src/art/layers.gd")
 const Limbs := preload("res://src/art/limbs.gd")
 const VOXEL := 1.5
 const DIR := "res://assets/voxel/"
@@ -182,6 +183,20 @@ func put(name: String, pos: Vector2, angle: float, scale := 1.0, tint := Color(0
 		if absf(tint.g - Wardrobe.WORN) > 0.01:
 			tint.g = 1.0
 	put_tex(s.tex, pos, angle, scale, tint, float(s.get("depth", 32)), lift, order, float(s.w) if atlas else -1.0, s.get("disc"))
+	if group != null and pos.y >= gone_y:
+		group.append([name, s, queue.back()])
+
+## Models put between these two are one person in layers: each hides just what
+## is really behind it (art/layers.gd).
+var group = null
+func begin_group():
+	group = []
+
+func end_group():
+	var all = group
+	group = null
+	if all != null and view_tan > 0.0:
+		Layers.settle(all, view_tan, g == null)
 
 ## A piece of cloth (onfoot/cloth.gd) as it hangs right now: slot is its row
 ## in the cloth table, box the texels of its map it covers.

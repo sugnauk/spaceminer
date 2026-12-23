@@ -36,12 +36,13 @@ extends Node
 const Seq = preload("res://src/core/scenes.gd").Seq
 const MoonView = preload("res://src/planets/moon_view.gd")
 const ShipLayout = preload("res://src/stations/ship_layout.gd")
+const Beacons = preload("res://src/planets/site_beacons.gd")
 
 var g
+var beacons                         # where each site is on its globe and in flight (site_beacons.gd)
 var store_key := "landing"
 
 const FEE_BASE := 60.0              # CR at a landing zone, times payscale.cost_mult()
-const CORRIDOR_R := 260.0           # how close to the descent marker counts as inside
 const MOON_MARGIN := 140.0          # past the moon's visible edge you can still begin
 const CLS_RANK := {"S": 0, "M": 1, "L": 2, "XL": 3, "X": 4}
 const ROUGH_KINDS := ["camp", "crash", "ore", "cave", "bunker"]   # wild sites on bare ground
@@ -84,6 +85,7 @@ var resumed := false
 
 func _init(game):
 	g = game
+	beacons = Beacons.new(game)
 	name = "Landing"
 
 func _ready():
@@ -201,30 +203,31 @@ func moon_pos(m: Dictionary, wi: int) -> Vector2:
 func moon_radius(m: Dictionary) -> float:
 	return 117.0 * float(m.get("scale", 3.2))
 
-## The descent marker for a body: over the planet disc in the open space
-## between the station and the ring, or at the moon itself.
+## The main landing zone of a body: over its city or port, or the middle of
+## a moon. Each site has its own zone: site_pos().
 func corridor(body_key: String, wi := -1) -> Vector2:
 	if wi < 0:
 		wi = int(g.S.current)
 	var m := moon(body_key)
 	if not m.is_empty():
 		return moon_pos(m, wi)
-	var rg: Dictionary = g.rocks.ring(wi)
-	var toward_station := Vector2.from_angle(g.rocks.RING_DIR + PI)
-	return (Vector2(rg.c) + toward_station * float(rg.r) * 0.5 * 0.62).round()
+	var on := sites_on(body_key)
+	for s in on:
+		if is_port(s):
+			return beacons.spot(str(s.key), wi)
+	return beacons.spot(str(on[0].key), wi) if not on.is_empty() else Vector2(g.rocks.ring(wi).c)
+
+## The point in space to fly to for one site.
+func site_pos(key: String, wi := -1) -> Vector2:
+	return beacons.spot(key, wi)
 
 func corridor_r(body_key: String) -> float:
 	var m := moon(body_key)
-	return moon_radius(m) + MOON_MARGIN if not m.is_empty() else CORRIDOR_R
+	return moon_radius(m) + MOON_MARGIN if not m.is_empty() else Beacons.R
 
-## The body whose descent corridor you are in now ("" if none).
+## The body you are over a landing zone of now ("" if none).
 func in_corridor() -> String:
-	var wi := int(g.S.current)
-	var p: Vector2 = g.S.player
-	for b in bodies(wi):
-		if p.distance_to(corridor(b.key, wi)) < corridor_r(b.key):
-			return b.key
-	return ""
+	return str(site(beacons.here()).get("body", ""))
 
 # ------------------------------------------------------------------ rules
 
@@ -389,13 +392,16 @@ func prompt() -> String:
 	var key := default_site(here)
 	return ("Land at " + str(site(key).get("name", key))) if key != "" else "Choose a landing site on " + str(body(here).get("name", here))
 
-## The site the interact key lands at over a body: the site you picked on
-## the map, then your active ground contract's site, then the body's
+## The site the interact key lands at over a body: the one you are over,
+## then the site you picked on the map, then your active ground contract's site, then the body's
 ## capital city or landing zone, then any site your hull fits.
 func default_site(body_key: String) -> String:
 	var on := sites_on(body_key)
 	if on.is_empty():
 		return ""
+	var under: String = beacons.here()
+	if under != "" and str(site(under).body) == body_key:
+		return under
 	var tgt := str(st().target)
 	if tgt != "" and str(site(tgt).get("body", "")) == body_key:
 		return tgt
@@ -439,12 +445,11 @@ func choose(key: String) -> bool:
 		return false
 	var s := site(key)
 	st().target = key
-	if in_corridor() == str(s.body) or g.smoke:
+	if beacons.here() == key or g.smoke:
 		return begin(key)
-	var c := corridor(str(s.body))
-	g.waypoint = c
+	g.waypoint = site_pos(key)
 	g.ship.autopilot = true
-	g.notify(g.controls.fill("Landing zone marked: autopilot is flying you there. Press {use} inside it to land."), Color("#7fd3ff"))
+	g.notify(g.controls.fill("Autopilot is flying you to %s. Press {use} over it to land.") % str(s.name), Color("#7fd3ff"))
 	if g.ui != null:
 		g.ui.close()
 	return true
@@ -557,9 +562,10 @@ func take_off(lifted := false) -> bool:
 	# back in space just outside the corridor, facing away from the body
 	var wi := body_wi(bk)
 	if wi == int(g.S.current):
-		var c := corridor(bk, wi)
+		var c := site_pos(key, wi)
 		var out := Vector2.from_angle(g.rocks.RING_DIR + PI)
 		if not moon(bk).is_empty():
+			c = corridor(bk, wi)
 			out = (c - Vector2(g.rocks.ring(wi).c)).normalized()
 		g.S.player = c + out * (corridor_r(bk) + 60.0)
 		g.S.velocity = out * 60.0
@@ -598,6 +604,8 @@ func _curtain(to: float, instant := false):
 func _process(dt: float):
 	if g.S.is_empty():
 		return
+	if not g.scenes.in_mode() and not g.title_up():
+		beacons.step(dt)
 	if not is_equal_approx(curtain_a, curtain_to):
 		curtain_a = move_toward(curtain_a, curtain_to, dt / CURTAIN_FADE)
 		curtain.color.a = curtain_a
@@ -683,7 +691,7 @@ func dev_land(key: String, stage := "", t := -1.0):
 	var wi := body_wi(str(s.body))
 	if wi >= 0 and wi != int(g.S.current):
 		g.travel(wi)
-	g.S.player = corridor(str(s.body))
+	g.S.player = site_pos(key)
 	if g.camera != null:
 		g.camera.position = g.S.player
 	dev_opts = {"dev_stage": stage, "dev_t": t} if stage != "" else {}
@@ -701,33 +709,6 @@ func dev_land(key: String, stage := "", t := -1.0):
 	else:
 		st().seen[str(s.body)] = true
 		begin(key)
-
-# --------------------------------------------------------------- drawing
-
-## World markers in flight: the descent corridor and the armed target.
-func draw(dr, wi: int):
-	if landed() or g.title_up():
-		return
-	var tgt := str(st().target)
-	for b in bodies(wi):
-		var c := corridor(b.key, wi)
-		var r := corridor_r(b.key)
-		if not dr.visible(c, r + 200.0):
-			continue
-		var armed: bool = tgt != "" and str(site(tgt).get("body", "")) == b.key
-		var col := Color("#7fd3ff") if not armed else Color("#8fffc0")
-		var lw: float = 2.0 / maxf(0.2, g.zoom)
-		var pulse := 0.5 + 0.5 * sin(g.time * 3.0)
-		if b.kind == "planet":
-			for k in range(3):
-				var rr := r * (0.45 + 0.27 * k) * (1.0 + 0.04 * pulse)
-				dr.ci.draw_arc(c, rr, 0, TAU, 64, Color(col, 0.18 + 0.12 * (2 - k) + 0.15 * pulse * float(armed)), lw)
-			dr.label(c + Vector2(0, -r - 16), "DESCENT CORRIDOR · " + str(b.name).to_upper(), col, 8)
-		else:
-			dr.ci.draw_arc(c, r, 0, TAU, 96, Color(col, 0.16 + 0.2 * pulse * float(armed)), lw)
-			dr.label(c + Vector2(0, -r - 16), str(b.name).to_upper() + " · MOON", col, 8)
-		if armed:
-			dr.label(c + Vector2(0, r + 26), "▼ " + str(site(tgt).get("name", "")).to_upper(), col, 8)
 
 ## Shared veil for entering and leaving the landing scenes: a deep blue fade
 ## with the site's name.

@@ -27,7 +27,10 @@ const SPOTS := {
 	"free_core": ["free_port", "exchange", Vector2(0, 40), 0.9],
 	"base": ["", "base", Vector2(0, 0), 1.1],
 	"base_wide": ["", "base", Vector2(0, -250), 0.45],
-	"base_grown": ["", "grown", Vector2(0, -100), 0.8],
+	"base_landing": ["", "base", Vector2(0, -110), 1.6],
+	"base_mid": ["", "mid", Vector2(-60, -20), 0.85],
+	"base_grown": ["", "grown", Vector2(-100, -100), 0.62],
+	"base_plants": ["", "grown", Vector2(-420, 150), 1.1],
 	"frost": ["#2", "grown", Vector2(0, -150), 0.62],
 	"forge": ["#1", "grown", Vector2(0, -150), 0.62],
 	"rock": ["#20", "grown", Vector2(0, -150), 0.62],
@@ -82,10 +85,18 @@ func place(spot: Array) -> bool:
 	if int(g.S.current) != wi:
 		g.explore.chart(si)
 		g.travel(wi)
-	if what in ["grown", "base"]:
+	if what in ["grown", "mid", "base"]:
 		g.base.st().wi = wi
 		var w: Dictionary = g.S.worlds[wi]
+		if what == "mid" and not g.home.has_module("range"):
+			for k in ["range", "hydro", "paint", "storage", "trophy"]:
+				g.S.credits = 1.0e6
+				g.home.buy(k)
+			for k in range(g.db.data.HULLS.size()):          # a medium ship beside the first
+				if str(g.db.hull(k).cls) == "M" and g.S.hull_owned.size() < 2:
+					g.S.hull_owned.append(k)
 		if what == "grown" and w.structures.is_empty():
+			g.home.dev_full()                                # every room, five ships
 			for k in ["power", "terminal", "factory", "lab", "dronefab", "tradeport", "power", "shipyard"]:
 				var b: Dictionary = g.db.struct_by_key[k]
 				w.structures.append({"key": k, "p": g.industry.place(w, b, wi), "recipe": "auto", "prog": 0.0, "busy": "", "status": "working", "built": 0.0})
@@ -131,7 +142,7 @@ func _process(_dt: float) -> bool:
 			return true
 		var was := int(g.S.current)
 		wait = 24
-		if not place(SPOTS[names[i]]):
+		if not place(SPOTS.get(names[i], [])):
 			wait = 0
 			return false
 		if int(g.S.current) != was or i == 0:
@@ -140,7 +151,7 @@ func _process(_dt: float) -> bool:
 		if n.get_script() != null and str(n.get_script().resource_path).ends_with("reward_layer.gd"):
 			n.visible = false
 	g.exchange.zoom_before = 1.0                  # hold our own zoom by a station
-	place(SPOTS[names[i]])
+	place(SPOTS.get(names[i], []))
 	g.camera.position = g.S.player
 	wait -= 1
 	if wait == 0:

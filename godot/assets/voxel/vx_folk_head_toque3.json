@@ -1,15 +1,15 @@
 {
  "name": "vx_folk_head_toque3",
  "voxel": 1.5,
- "w": 38,
+ "w": 32,
  "h": 32,
  "pad": 1,
- "depth": 45,
+ "depth": 39,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
  "facing": "+x",
  "fine": 0.25,
  "true_shade": true,
- "base": 39
+ "base": 50
 }

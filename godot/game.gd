@@ -98,6 +98,7 @@ var ults                  # war charge and ultimates (src/flight/ultimates.gd)
 var abfx                  # how all of those look, as voxels (src/flight/ability_fx.gd)
 var foeab                 # enemy ship abilities, aces and bosses (src/flight/foe_abilities.gd)
 var law
+var ups                     # ship upgrades: marks per hull, prices, who fits them (src/core/upgrades.gd)
 var law_card                   # pop-up notices for fines, warrants, scans, arrest (ui/law_card.gd)
 var smuggling                  # galaxy 6.5: customs hail, contacts, run pay (careers/smuggling.gd)
 var authority                  # galaxy 6.1: who rules each system and its laws (careers/authority.gd)
@@ -124,6 +125,7 @@ var merc
 var haul                    # v0.38 loader drones and loose cargo in space
 var boarding                # v0.48 boarding disabled ships on foot (src/careers/boarding.gd)
 var base
+var base_hull               # your base from space, built from its rooms (src/stations/base_hull.gd)
 var home                    # walkable home base: modules, deliveries, armoury (src/careers/home.gd)
 var flagship                # capital ships as mobile bases: hangars, parked capitals (src/careers/flagship.gd)
 var ownership               # ship copies and insurance claims (src/careers/ownership.gd)
@@ -200,6 +202,7 @@ var brief                   # missions pass 1: briefings, objectives, bonus obje
 var sjobs                   # police patrols, convoy raids, satellite repair and theft (src/careers/side_jobs.gd)
 var wjobs                   # mothership supply, finding theirs, war base sabotage (src/careers/war_jobs.gd)
 var war                     # who you went to war with, and who stands with you (src/careers/war_side.gd)
+var runs                    # three linked jobs and then a named boss (src/careers/runs.gd)
 var dilemmas                # an offer in the middle of a job, and what your answer costs later (src/careers/dilemmas.gd)
 var twists                  # missions play item 1: one hidden twist per mission (src/careers/twists.gd)
 var pay                     # pay scale: CR per minute by rank (src/careers/payscale.gd)
@@ -385,6 +388,8 @@ func _ready():
 	ults = preload("res://src/flight/ultimates.gd").new(self)
 	ults.connect_bus()
 	abfx = preload("res://src/flight/ability_fx.gd").new(self)
+	ups = preload("res://src/core/upgrades.gd").new(self)
+	stores.register(ups)
 	law = Law.new(self)
 	stores.register(law)
 	law.connect_bus()
@@ -472,6 +477,7 @@ func _ready():
 	base = Base.new(self)
 	stores.register(base)
 	home = Home.new(self)
+	base_hull = preload("res://src/stations/base_hull.gd").new(self)
 	flagship = Flagship.new(self)
 	stores.register(flagship)
 	ownership = Ownership.new(self)
@@ -543,6 +549,8 @@ func _ready():
 	twists = preload("res://src/careers/twists.gd").new(self)
 	dilemmas = preload("res://src/careers/dilemmas.gd").new(self)
 	stores.register(dilemmas)
+	runs = preload("res://src/careers/runs.gd").new(self)
+	stores.register(runs)
 	jobs.connect_bus()
 	pay = preload("res://src/careers/payscale.gd").new(self)
 	ladder = preload("res://src/careers/ladder.gd").new(self)
@@ -660,6 +668,7 @@ func _ready():
 			guided.on_begin(loaded)
 		if not smoke:
 			ui.notify(("Welcome back to Galaxy at Large " if loaded else "Welcome to Galaxy at Large ") + version_label(), UI.C_ACC, 15.0)
+			ups.tell_refund()
 		if float(S.get("plans_refund", 0.0)) > 0.0:
 			# v0.66: a save from before research was removed
 			ui.notify("Research is gone: gear and plans are now sold in shops. Your research and blueprint points were refunded: +%s CR" % fmt(float(S.plans_refund)), UI.C_GOLD, 20.0)
@@ -932,10 +941,10 @@ func _ready():
 		if args[i] == "--grinder":
 			# dev: watch the hub's ore grinder work (deliveries keep arriving)
 			dev_grinder = 0.01
-			S.player = industry.HUB_CRUSHER + Vector2(-200, 40)
+			S.player = industry.hub_crusher() + Vector2(-200, 40)
 			camera.position = S.player
 			var wr: Dictionary = world()
-			wr.rocks = wr.rocks.filter(func(r): return r.p.distance_to(industry.HUB_CRUSHER) > 120.0 + float(r.size))
+			wr.rocks = wr.rocks.filter(func(r): return r.p.distance_to(industry.hub_crusher()) > 120.0 + float(r.size))
 		if args[i] == "--face" and i + 1 < args.size():
 			# dev: point the ship at an angle in degrees (0 = right, 180 = left)
 			S.facing = deg_to_rad(float(args[i + 1]))
@@ -1063,7 +1072,7 @@ func demo():
 	S.hull_owned = [0, 2, 9]
 	S.hull_id = 9
 	S.equipment.weapon = 1
-	S.upgrades.laser = 4
+	ups.set_level("laser", 4)
 	var w: Dictionary = world()
 	for k in ["refinery", "power", "lab", "depot", "factory", "dronefab"]:
 		industry.build(k, 0)
@@ -1171,7 +1180,8 @@ func new_state(gen: bool) -> Dictionary:
 		s.market.mult.append(1.0)
 		s.market.sold.append(0.0)
 	for u in db.data.UP:
-		s.upgrades[u.key] = 0
+		if not u.has("ship"):       # a ship's own marks: core/upgrades.gd
+			s.upgrades[u.key] = 0
 	for slot in db.slots:
 		s.equipment[slot] = 0
 		s.owned[slot] = [0]
@@ -1468,7 +1478,7 @@ func update_camera(dt: float, lead: Vector2):
 	scale = Vector2(1.0, tilt_sy())
 	var focus: Vector2 = (S.player + lead).lerp(rocks.ring(int(S.current)).c, planet_pull())
 	if dev_grinder > 0.0:
-		focus = industry.HUB_CRUSHER + Vector2(0, 12)     # dev (--grinder): frame the grinder
+		focus = industry.hub_crusher() + Vector2(0, 12)     # dev (--grinder): frame the grinder
 	if led:
 		focus = entrances.focus(focus)
 	camera.position = camera.position.lerp(focus, minf(1.0, dt * (entrances.RATE if led and entrances.on() else 6.0)))
@@ -1570,6 +1580,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	crafting.step(dt)
 	ground.step(dt)
 	dilemmas.step()
+	runs.step(dt)
 	outposts.step(dt)
 	roles.step(dt, fuel.at_station())
 	travel_events.step(dt)
@@ -1590,7 +1601,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 			var hold: Array = empty_cargo()
 			hold[randi() % 6] = 14
 			hold[randi() % 6] += 10
-			industry.receive(wi, hold, industry.HUB_CRUSHER + Vector2(randf_range(-110, 110), randf_range(-70, 90)), Vector2.ZERO, true)
+			industry.receive(wi, hold, industry.hub_crusher() + Vector2(randf_range(-110, 110), randf_range(-70, 90)), Vector2.ZERO, true)
 	# every other world and the galaxy: nearby systems at 4 Hz, distant ones as
 	# aggregate economies, and faction strategy (galaxy_sim.gd)
 	gsim.step(dt)
@@ -1689,7 +1700,7 @@ func do_action(a: String):
 			notify("Weapons free: you can fire on lawful ships (that is a crime)" if pilot.weapons_free else "Weapons safe: hostiles only", Color("#ffb347") if pilot.weapons_free else Color("#8fe07a"))
 
 func set_waypoint(p: Vector2):
-	waypoint = p
+	waypoint = landing.beacons.snap(p) if landing != null else p
 	ship.autopilot = true
 	notify(controls.fill("Waypoint set: autopilot engaged (any thrust cancels, {use} resumes)"))
 

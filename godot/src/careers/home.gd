@@ -58,9 +58,9 @@ const MODULES := {
 	"armoury": {"name": "Armoury", "size": [2, 1], "cost": 9000, "power": -1, "life": -1, "col": "#c8303a",
 		"desc": "Armour stands and weapon walls: everything you own, on show."},
 	"workshop": {"name": "Ship workshop", "size": [2, 1], "cost": 14000, "power": -2, "life": -1, "col": "#e0631c",
-		"desc": "Repairs at a discount, paint jobs, mods and fitting stored equipment."},
-	"paint": {"name": "Paint and mods bay", "size": [1, 1], "cost": 10000, "power": -1, "life": 0, "col": "#ff6a9a", "hub": true,
-		"desc": "A spray booth with two paint robots: repaint your ship and fit hull mods at home."},
+		"desc": "Repairs at a discount, paint jobs and fitting stored equipment."},
+	"paint": {"name": "Paint bay", "size": [1, 1], "cost": 10000, "power": -1, "life": 0, "col": "#ff6a9a", "hub": true,
+		"desc": "A spray booth with two paint robots: repaint your ship at home."},
 	"cargo": {"name": "Cargo bay", "size": [2, 2], "cost": 0, "power": 0, "life": 0, "col": "#e0a23a", "hub": true,
 		"desc": "Stored cargo stands on its floor grid as crates; loader drones carry them to and from your ship (careers/cargo_bay.gd)."},
 	"obs": {"name": "Observation deck", "size": [1, 1], "cost": 20000, "power": -1, "life": -1, "col": "#7fb8ff", "hub": true,
@@ -77,6 +77,8 @@ const MODULES := {
 		"desc": "A garden that freshens the air and grows food packs."},
 	"quarters": {"name": "Personal quarters", "size": [1, 1], "cost": 2500, "power": -1, "life": -1, "col": "#d03a8a",
 		"desc": "Your bunk, a wardrobe mirror and a locker. Rest to heal up."},
+	"common": {"name": "Common room", "size": [2, 1], "cost": 0, "power": 0, "life": 0, "col": "#d03a8a", "hub": true,
+		"desc": "The hearth, the books and a long table, next door to your quarters."},
 	"reactor": {"name": "Reactor", "size": [1, 1], "cost": 5000, "power": 8, "life": 0, "col": "#ffb347",
 		"desc": "+8 power."},
 	"lifesup": {"name": "Life support", "size": [1, 1], "cost": 5000, "power": -1, "life": 8, "col": "#7fe6ff",
@@ -90,13 +92,15 @@ const SHOP_ORDER := ["corridor", "hangar_s", "hangar_m", "hangar_l", "hangar_xl"
 const STARTER := [["core", 0, 0], ["hangar_m", 1, 0], ["armoury", -2, 0], ["storage", -1, 1], ["quarters", 0, 1], ["ops", 1, 1]]
 
 ## v0.175 hub layout (base revamp, stage 1): the home base is a round hub
-## with four wings. North is only ever hangar; the armoury grows west, the
-## workshop east and your quarters south. A bought room joins the far end
-## of its wing (relayout()), so there is no plot to plan: just buy and sell.
+## with four wings. North is only ever hangar; the armoury is west, the
+## workshop east and your quarters south. A bought room takes the next place
+## in its wing (relayout()), so there is no plot to plan: just buy and sell.
+## v0.278 the wings pack into one solid block: what you see from space is
+## these same rooms (base_hull.gd).
 ## Owned stations (colonies) keep the old grid planner ("layout": "grid").
 const WING_OF := {"cargo": "north", "hangar_s": "north", "hangar_m": "north", "hangar_l": "north", "hangar_xl": "north",
 	"armoury": "west", "range": "west", "workshop": "east", "paint": "east", "storage": "east", "ore": "east",
-	"quarters": "south", "hydro": "south", "trophy": "south", "hire": "south", "obs": "south"}
+	"quarters": "south", "hydro": "south", "trophy": "south", "hire": "south", "obs": "south", "common": "south"}
 const WING_NAMES := {"north": "North · Hangar", "west": "West · Armoury", "east": "East · Workshop", "south": "South · Quarters"}
 const WING_ORDER := ["north", "west", "east", "south"]
 ## The first room of each side wing: every base has one, and it stays.
@@ -104,7 +108,9 @@ const WING_ROOT := {"west": "armoury", "east": "workshop", "south": "quarters"}
 ## How many of a room a hub base may hold (hangar bays: as many as you like).
 const HUB_CAP := {"storage": 3, "hangar_s": 99, "hangar_m": 99, "hangar_l": 99, "hangar_xl": 99}
 ## (The north wing's bays come from your ships: sync_bays().)
-const HUB_STARTER := [["core", "hub"], ["armoury", "west"], ["workshop", "east"], ["quarters", "south"]]
+const HUB_STARTER := [["core", "hub"], ["armoury", "west"], ["workshop", "east"], ["quarters", "south"], ["common", "south"]]
+## A hub base's rooms that are bigger than an owned station's.
+const HUB_SIZE := {"quarters": [2, 1]}
 ## The hub's own workshop racks hold this much before you buy storage.
 const HUB_RACKS := 24
 ## v0.180 base revamp stage 4: a hub base's prices where they differ from
@@ -162,7 +168,7 @@ static func default_home() -> Dictionary:
 	for s in HUB_STARTER:
 		cells.append({"id": id, "key": str(s[0]), "wing": str(s[1]), "x": 0, "y": 0})
 		id += 1
-	var h := {"v": 3, "layout": "hub", "cells": cells, "next_id": id, "theme": "atelier", "guns": [], "items": [],
+	var h := {"v": 4, "layout": "hub", "cells": cells, "next_id": id, "theme": "atelier", "guns": [], "items": [],
 		"hydro": 0.0, "pantry": 0, "decor": [], "range_best": 0, "range_hits": 0, "delivered": 0, "refund": 0.0,
 		"hangar": {"order": [], "hidden": [], "new": []}, "arm": {"wall": 1, "pod": 1}}
 	relayout(h)
@@ -202,7 +208,7 @@ static func ensure(b: Dictionary) -> Dictionary:
 		h.theme = "steel"
 	# v0.181 paint and mods moved out of the workshop into their own bay:
 	# a base from before that had a workshop gets the bay free
-	h.v = 3
+	h.v = 4
 	if old_v < 3 and has_core:
 		var shop := false
 		var paint := false
@@ -215,6 +221,18 @@ static func ensure(b: Dictionary) -> Dictionary:
 				nid = maxi(nid, int(c.id) + 1)
 			h.cells.append({"id": nid, "key": "paint", "wing": "east", "x": 0, "y": 0})
 			h.next_id = nid + 1
+	# v0.278 every hub base has a common room beside bigger quarters; decor
+	# that stood where their doorway is moves over
+	if old_v < 4 and str(h.layout) == "hub":
+		add_common(h)
+		for c in h.cells:
+			if str(c.key) == "quarters":
+				for dd in h.decor:
+					if int(dd.get("room", -1)) == int(c.id):
+						var at_ := Vector2i(int(dd.get("x", 0)), int(dd.get("y", 0)))
+						if QUARTERS_MOVED.has(at_):
+							dd.x = QUARTERS_MOVED[at_].x
+							dd.y = QUARTERS_MOVED[at_].y
 	var top := 0
 	for c in h.cells:
 		top = maxi(top, int(c.id))
@@ -226,10 +244,27 @@ static func ensure(b: Dictionary) -> Dictionary:
 		relayout(h)
 	return h
 
-## Place a hub base's rooms: the hub at (0, 0); each side wing runs out
-## from it in order (west, east, south); hangar bays sit in a row along the
-## hub's north side, the first over the hub, then on whichever end is
-## shorter, so the row grows both ways.
+## The common room is free and every hub base has one.
+static func add_common(h: Dictionary):
+	var nid := int(h.next_id)
+	for c in h.cells:
+		if str(c.key) == "common":
+			return
+		nid = maxi(nid, int(c.id) + 1)
+	h.cells.append({"id": nid, "key": "common", "wing": "south", "x": 0, "y": 0})
+	h.next_id = nid + 1
+
+## Where the south wing's bought rooms go, in the order you buy them: two
+## stacks below the quarters.
+const SOUTH_SLOTS := [Vector2i(0, 2), Vector2i(1, 2), Vector2i(0, 3), Vector2i(1, 3)]
+
+## Place a hub base's rooms in one solid block round the hub at (0, 0):
+##   north  hangar bays, one per ship, in the order set at the hangar
+##          terminal; the cargo bay keeps its place just west of the hub's
+##          bay and the row runs on past it when that keeps it balanced
+##   west   the armoury; the firing range below the common room
+##   east   the workshop, paint and refinery; equipment racks below them
+##   south  the quarters and the common room, the rest below (SOUTH_SLOTS)
 static func relayout(h: Dictionary):
 	var by := {"north": [], "west": [], "east": [], "south": []}
 	for c in h.cells:
@@ -245,43 +280,65 @@ static func relayout(h: Dictionary):
 			var ra := str(a.key) == root
 			var rb := str(b.key) == root
 			return ra and not rb or (ra == rb and int(a.id) < int(b.id)))
-	var x := 0
 	for c in by.west:
-		x -= size_of(str(c.key)).x
-		c.x = x
-		c.y = 0
-	x = 1
+		c.x = -size_of(str(c.key)).x
+		c.y = 2 if str(c.key) == "range" else 0
+	var x := 1
+	var rack := 2                      # the quarters end at column 1
 	for c in by.east:
-		c.x = x
-		c.y = 0
-		x += size_of(str(c.key)).x
-	var y := 1
+		if str(c.key) == "storage":
+			c.x = rack
+			c.y = 1
+			rack += 1
+		else:
+			c.x = x
+			c.y = 0
+			x += size_of(str(c.key)).x
+	var n := 0
 	for c in by.south:
-		var s := size_of(str(c.key))
-		c.x = -((s.x - 1) / 2)
-		c.y = y
-		y += s.y
-	# v0.177 the hangar gallery: one bay per ship, left to right in the
-	# order you set at the hangar terminal, the row centred on the hub
+		var p := Vector2i(0, 1)
+		if str(c.key) == "common":
+			p = Vector2i(-2, 1)
+		elif str(c.key) != "quarters":
+			p = SOUTH_SLOTS[n] if n < SOUTH_SLOTS.size() else Vector2i(0, 2 + n)
+			n += 1
+		c.x = p.x
+		c.y = p.y
+	# the hangar row, left to right in your order. The cargo bay stands
+	# between the bays west of it and the ones over the hub and east of it.
 	(by.north as Array).sort_custom(func(a, b): return int(a.get("ord", int(a.id))) < int(b.get("ord", int(b.id))))
-	# v0.190 the cargo bay stands at the row's west end, off the centring
 	var hold_rooms: Array = (by.north as Array).filter(func(c): return str(c.key) == "cargo")
 	var row: Array = (by.north as Array).filter(func(c): return str(c.key) != "cargo")
-	var width := 0
-	for c in row:
-		width += cell_size(c).x
-	var bx := -((width - 1) / 2)
-	var west := bx
-	for c in row:
-		var s := cell_size(c)
-		c.y = -s.y
-		c.x = bx
-		bx += s.x
+	var hold_w := 0
 	for c in hold_rooms:
-		var s2 := cell_size(c)
-		west -= s2.x
-		c.x = west
-		c.y = -s2.y
+		hold_w += cell_size(c).x
+	var total := 0
+	for c in row:
+		total += cell_size(c).x
+	var split := 0                     # how many bays stand west of the cargo bay
+	var best := maxi(total, hold_w)
+	var wide := 0
+	for i in range(row.size() - 1):
+		wide += cell_size(row[i]).x
+		var reach := maxi(total - wide, hold_w + wide)
+		if reach < best:
+			best = reach
+			split = i + 1
+	var bx := 0
+	for c in row.slice(split) as Array:
+		c.x = bx
+		bx += cell_size(c).x
+	bx = 0
+	for c in hold_rooms:
+		bx -= cell_size(c).x
+		c.x = bx
+	var west: Array = row.slice(0, split)
+	west.reverse()
+	for c in west:
+		bx -= cell_size(c).x
+		c.x = bx
+	for c in by.north:
+		c.y = -cell_size(c).y
 
 ## v0.181 can you paint and mod at home? A hub base needs its paint and
 ## mods bay; an owned station's workshop still does it all.
@@ -425,6 +482,7 @@ static func to_hub(h: Dictionary) -> float:
 			id += 1
 	h.cells = keep
 	h.next_id = id
+	add_common(h)
 	var deco: Array = []
 	for d in h.decor:
 		if gone.has(int(d.get("room", -1))):
@@ -433,7 +491,7 @@ static func to_hub(h: Dictionary) -> float:
 			deco.append(d)
 	h.decor = deco
 	h.layout = "hub"
-	h.v = 2
+	h.v = 4
 	if str(h.theme) == "steel":
 		h.theme = "atelier"
 	h.refund = float(h.get("refund", 0.0)) + refund
@@ -508,6 +566,8 @@ static func cell_size(c: Dictionary) -> Vector2i:
 	if str(c.get("wing", "")) == "north" and c.has("hull") and GALLERY_SIZE.has(key):
 		var s: Array = GALLERY_SIZE[key]
 		return Vector2i(int(s[0]), int(s[1]))
+	if HUB_SIZE.has(key) and str(c.get("wing", "")) != "":
+		return Vector2i(int(HUB_SIZE[key][0]), int(HUB_SIZE[key][1]))
 	return size_of(key)
 
 func cells() -> Array:
@@ -691,6 +751,8 @@ func wing_cells(w: String) -> Array:
 			out.sort_custom(func(a, b): return int(a.y) < int(b.y))
 		_:
 			out.sort_custom(func(a, b): return int(a.x) < int(b.x))
+	if w != "north":                  # by row, out from the hub
+		out.sort_custom(func(a, b): return absi(int(a.y)) < absi(int(b.y)) or (int(a.y) == int(b.y) and absi(int(a.x)) < absi(int(b.x))))
 	return out
 
 ## Every free square where a module fits (for the planner).
@@ -726,6 +788,8 @@ func remove_lock(id: int) -> String:
 			return "The wing's first room stays"
 		if str(c.key) == "cargo":
 			return "The cargo bay stays"
+		if str(c.key) == "common":
+			return "The common room stays"
 		if w == "north":
 			return "Bays come and go with your ships: hide one at the hangar terminal"
 		return ""
@@ -770,26 +834,41 @@ func links() -> Array:
 	var out: Array = []
 	var occ := occupancy()
 	var done := {}
-	# a hub base: doors only along a wing and into the hub, never between wings
-	var wing := {}
+	var by_id := {}
 	if is_hub():
 		for c in cells():
-			wing[int(c.id)] = "hub" if str(c.key) == "core" else str(c.get("wing", ""))
+			by_id[int(c.id)] = c
 	for q in occ:
 		for d in [Vector2i(1, 0), Vector2i(0, 1)]:
 			var n: Vector2i = q + d
 			if occ.has(n) and int(occ[n]) != int(occ[q]):
-				if not wing.is_empty():
-					var wa := str(wing.get(int(occ[q]), ""))
-					var wb := str(wing.get(int(occ[n]), ""))
-					if wa != wb and wa != "hub" and wb != "hub":
-						continue
+				if not by_id.is_empty() and not hub_door(by_id[int(occ[q])], by_id[int(occ[n])], q, d):
+					continue
 				var pair := "%d-%d" % [mini(occ[q], occ[n]), maxi(occ[q], occ[n])]
 				if done.has(pair + str(q)):
 					continue
 				done[pair + str(q)] = true
 				out.append({"a": int(occ[q]), "b": int(occ[n]), "q": q, "d": d})
 	return out
+
+## Is there a way through between two neighbouring rooms of a hub base, at
+## grid square q of room a in direction d? Into the hub, along a wing's own
+## row and down the south stacks; and from the common room to the range.
+static func hub_door(a: Dictionary, b: Dictionary, q: Vector2i, d: Vector2i) -> bool:
+	var ka := str(a.key)
+	var kb := str(b.key)
+	if ka == "core" or kb == "core":
+		return true
+	if ka == "common" and kb == "range":
+		return q.x == int(b.x)               # behind the firing line
+	if str(a.get("wing", "")) != str(b.get("wing", "")):
+		return false
+	match str(a.get("wing", "")):
+		"south":
+			return d.y == 1 or ka in ["common", "quarters"] and kb in ["common", "quarters"]
+		"east":
+			return d.x == 1 or ka == "workshop"   # one way down to the racks
+	return true
 
 # ----------------------------------------------------------------- themes
 
@@ -1208,7 +1287,8 @@ func decor_spots(id: int) -> Array:
 	return out
 
 const HUB_DECOR := [Vector2i(1, 3), Vector2i(8, 3), Vector2i(1, 5), Vector2i(8, 5)]
-const HUB_QUARTERS_DECOR := [Vector2i(0, 4), Vector2i(7, 3), Vector2i(0, 7), Vector2i(9, 7)]
+const HUB_QUARTERS_DECOR := [Vector2i(10, 1), Vector2i(7, 3), Vector2i(12, 7), Vector2i(9, 7), Vector2i(21, 7), Vector2i(21, 4)]
+const QUARTERS_MOVED := {Vector2i(0, 4): Vector2i(10, 1), Vector2i(0, 7): Vector2i(12, 7)}   # before v0.278
 
 ## A module's walkable floor in base tiles (inside its cells, 1-tile walls).
 static func room_rect_tiles(c: Dictionary) -> Rect2i:
@@ -1248,7 +1328,7 @@ const DEV_LAYOUT := [["core", 0, 0], ["hangar_l", -4, -2], ["hangar_xl", -2, -2]
 	["corridor", 3, 1]]
 
 const DEV_HUB := ["armoury", "range", "workshop", "paint", "storage", "ore",
-	"quarters", "hydro", "trophy", "hire", "obs"]
+	"quarters", "common", "hydro", "trophy", "hire", "obs"]
 
 func dev_full():
 	var h := st()

@@ -311,6 +311,9 @@ LIQUIDS = [
     ("liq_puddle", "#141822", 0, 0),
 ]
 M.update({name: LIQ0 + i for i, (name, *_r) in enumerate(LIQUIDS)})
+# See-through water in a glass tank (fish_tank.py, voxel.gdshader): takes the
+# colour of the draw's tint slot. No row in the palette of its own.
+M["aqua"] = 234
 M.update({"vein": TINT_VEIN, "crystal": TINT_CRYSTAL, "vein2": TINT_VEIN2, "core": TINT_CORE})
 # Books: colours that belong to one kit alone. A model that says
 # `m.book = "kraken"` reads rows BOOK0 .. BOOK0 + 31 from its book instead of

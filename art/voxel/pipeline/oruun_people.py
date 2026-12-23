@@ -24,6 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np  # noqa: E402
 
 import figure as F  # noqa: E402
+import folk  # noqa: E402  (its poses, what hands hold, the common collar)
 import heads as H  # noqa: E402
 import suits as S  # noqa: E402
 import voxlib as V  # noqa: E402
@@ -32,6 +33,8 @@ M = V.M
 X, Y, Z = F.X, F.Y, F.Z
 AY = np.abs(Y)
 BODY_POSES = ("idle", "walk0", "walk0h", "walk1", "walk1h", "sit", "aim")
+# they talk, wait and serve with the same gestures as everyone (folk.gd doing())
+GESTURES = folk.CHAT + folk.SERVE + ("type0", "type1")
 ROLES = ("singer", "kin", "tuner", "warden")
 
 
@@ -77,6 +80,35 @@ def robe(m, f, z0, z1, cloth, fold, trim, flare, split=0.0, x0=4.5, y0=6.5):
         put(m, s & (np.floor(Z - z0) == 2 + (np.mod(a, 4) < 2)), trim)
 
 
+def mantle(m, f, z1, drop, cloth, edge, x0=5.2, y0=7.4):
+    """A short cape round the shoulders, longest front and back, its hem worked in the edge colour."""
+    z = Z + f.drop
+    a = np.arctan2(Y, X)
+    hem = z1 - drop + 2.2 * np.abs(np.sin(a)) - 0.9 * np.abs(np.sin(a * 5))
+    t = np.clip(z1 - z, 0, 9)
+    s = ((np.abs(X) / (x0 + t * 0.16)) ** 3 + (AY / (y0 + t * 0.2)) ** 3 < 1) & (z > hem) & (z < z1)
+    put(m, s, cloth)
+    put(m, s & (z < hem + 1), edge)
+
+
+def crescent(m, f, sg, plate, edge):
+    """A shoulder plate that sweeps up and out to a point, like the crest."""
+    z, y = Z + f.drop, Y * sg
+    s = (np.abs(X) < 4.4 - np.clip(z - 27, 0, 9) * 0.55) & (y > 5) & (y < 10.6 + np.clip(z - 25, 0, 9) * 0.42) & (z > 22.5) & (z < 33)
+    s &= z < 27.5 + np.clip(y - 7, 0, 9) * 1.35
+    s &= ~((np.abs(X) > 3.2) & (y > 9.6) & (z < 25))
+    put(m, s, plate)
+    top = s & ~np.roll(s, -1, 2)
+    put(m, top | (s & (z < 23.6)), edge)
+
+
+def chimes(m, x, ys, z0, lens):
+    """Small gold tubes on threads, which every Oruun wears somewhere."""
+    for y, n in zip(ys, lens):
+        put(m, (np.abs(X - x) < 0.6) & (np.abs(Y - y) < 0.6) & (Z > z0 - n) & (Z < z0), "gold")
+        put(m, (np.abs(X - x) < 0.6) & (np.abs(Y - y) < 0.6) & (Z > z0 - n) & (Z < z0 - n + 1), "oru_glow2")
+
+
 def body(role, pose):
     m = F.model()
     f = F.figure(pose)
@@ -96,6 +128,8 @@ def body(role, pose):
             put(m, s, mat)
             put(m, s & (Z < l.foot[2] + 1), sole)
 
+    held = F.model()
+    folk._held(held, pose)
     limbs(m, f.legs, 0, 14.5, "oru_indigo2", 0, gap)
     put(m, T(13, 27) | f.neck(), "oru_indigo")
     if role == "singer":
@@ -108,14 +142,26 @@ def body(role, pose):
         put(m, T(25.9, 28, 2), "gold")
         put(m, (np.abs(X - 5.6) < 0.8) & (AY < 0.8) & (Z > 20 + dz) & (Z < 26 + dz), "gold")
         put(m, ball((6.2, 0, 19 + dz), 1.7), "oru_glow")
+        mantle(m, f, 27.4, 6.5, "oru_indigo", "gold")
+        put(m, T(25.9, 28, 2), "gold")
+        fan = (X > -6.4) & (X < -4.6) & (np.hypot(Y, Z - 25 - dz) < 9.4) & (Z > 25 + dz)      # a collar like an open shell behind the head
+        put(m, fan, "oru_indigo2")
+        put(m, fan & (np.floor(np.arctan2(Z - 25 - dz, Y) * 7) % 3 == 0), "oru_plum")
+        put(m, fan & (np.hypot(Y, Z - 25 - dz) > 8.4), "gold")
+        put(m, (np.abs(X - 6.6) < 0.9) & (np.abs(AY - 1.8) < 0.6) & (Z > 19 + dz) & (Z < 27 + dz), "gold")       # the chain it hangs from
+        put(m, ball((6.9, 0, 19 + dz), 1.7), "oru_glow")
     elif role == "kin":
         boots("oru_plum3", "dark")
         robe(m, f, 2, 26, "oru_plum", "oru_plum2", "gold", 0.13)
         put(m, T(17, 20, 2), "oru_orchid")                    # a sash, and its tail
         put(m, (X > 4) & (X < 8) & (Y > 1) & (Y < 4) & (Z > 8 + dz) & (Z < 18 + dz) & (m.g != 0), "oru_orchid")
         arms("oru_plum", "gold", "oru_lilac2", 13)
-        put(m, T(25, 28, 1), "oru_pale")
-        put(m, T(21, 25, 1, x0=0, y0=-1.0, y1=1.0), "gold")
+        mantle(m, f, 27.4, 7.5, "oru_indigo", "gold")
+        mantle(m, f, 27.4, 4.0, "oru_orchid", "oru_pale", x0=5.6, y0=7.8)
+        put(m, T(25, 28.4, 1), "oru_pale")
+        put(m, ball((6.2, 0, 24.5 + dz), 1.3), "gold")          # the clasp
+        if not f.sit:
+            chimes(m, 6.6, (-3.5, -2.5, -4.5), 17, (4, 6, 3))
     elif role == "tuner":
         boots("rust2", "dark")
         put(m, T(12, 27, 1), "oru_indigo")
@@ -133,6 +179,13 @@ def body(role, pose):
         for y in (-2.5, 2.5):
             put(m, (np.abs(X + 6) < 1) & (np.abs(Y - y) < 1) & (Z > 26 + dz) & (Z < 31 + dz), "gold")
             put(m, ball((-6, y, 31.6 + dz), 1.5), "oru_glow")
+        for sg, d in ((1, dict(main="fabric_rust", main2="rust2", trim="gold", cls=0)), (-1, dict(main="steel2", main2="gunmetal2", trim="gold", cls=0))):
+            S._pad(m, f, sg, "plate" if sg < 0 else "cap", d)   # a leather shoulder and a steel one
+        put(m, T(25.6, 28.4, 1), "oru_lilac2")
+        S.seg(m, (5, -4.5, 26 + dz), (6, 3, 18 + dz), 0.7, "rust2")
+        if not f.sit:                                         # a tuning fork on the belt
+            put(m, (np.abs(X - 1) < 0.6) & (np.abs(Y - 7) < 0.6) & (Z > 7) & (Z < 11), "gold")
+            put(m, (np.abs(np.abs(X - 1) - 1.4) < 0.6) & (np.abs(Y - 7) < 0.6) & (Z > 10) & (Z < 16), "gold")
     else:
         boots("oru_plum3", "dark")
         limbs(m, f.legs, 3, 8, "oru_plum", 2, gap, u0=0)
@@ -147,9 +200,20 @@ def body(role, pose):
         arms("oru_indigo2", "gold", "oru_plum3", 12)
         limbs(m, f.arms, 11, 17, "oru_plum2", 1)
         limbs(m, f.arms, 16, 17, "gold", 1)
-        if pose != "aim":
-            limbs(m, f.arms, 23, 27, "oru_plum2", 2)
-            limbs(m, f.arms, 23, 24, "gold", 2)
+        for sg in (1, -1):
+            crescent(m, f, sg, "oru_plum2", "gold")
+        put(m, T(20, 25, 3, x0=4, y0=-4.5, y1=4.5) & (np.abs(Z + f.drop - 25 + AY * 0.7) < 1), "gold")          # the plate's edge, a chevron
+        put(m, (X > -7) & (X < -4.6) & (AY < 3.4) & (Z > 17 + dz) & (Z < 27 + dz), "oru_indigo2")            # a resonator behind, humming
+        for z in (18, 21, 24):
+            put(m, (X > -8) & (X < -6.6) & (AY < 2.4) & (Z > z + dz) & (Z < z + 1.6 + dz), "oru_glow2")
+        for y in (-3.5, 3.5):
+            put(m, (np.abs(X + 6) < 1) & (np.abs(Y - y) < 0.9) & (Z > 16 + dz) & (Z < 31 + dz), "gold")
+        if not f.sit:                                         # hanging plates over the thighs
+            for y in (-4.6, 4.6):
+                q = (X > 3) & (X < 5.4) & (np.abs(Y - y) < 2) & (Z > 8) & (Z < 15)
+                put(m, q, "oru_plum2")
+                put(m, q & (Z < 9), "gold")
+    m.g[held.g != 0] = held.g[held.g != 0]
     return m
 
 
@@ -295,7 +359,8 @@ def head(key):
         H.put(m, H.skull(1.0, "oval") & (z > 70) & (z < 74.5), "fabric_oat")
         H.put(m, H.skull(1.1, "oval") & (z > 71.6) & (z < 72.8), "fabric_rust")
         H.put(m, H.box(-4, 0, 8, 11, 69, 73) | H.box(-6, -3, 9, 10.6, 64, 70), "fabric_oat")
-    return H.crop(m)
+    m.g[folk.collar() & (m.g == 0)] = folk.MASK           # the neck goes down inside whatever they wear
+    return H.crop(m, body=True)
 
 
 HANDS = {"lilac": "oru_lilac", "violet": "oru_lilac2", "plum": "oru_plum", "orchid": "oru_orchid", "pale": "oru_pale"}
@@ -303,20 +368,26 @@ SHOWN = ("idle", "walk0", "walk0h", "walk1", "walk1h", "sit")
 
 
 def hands(tone, pose):
-    """Bare hands over the gloves a jacket or suit comes with."""
+    """Bare hands over the gloves a jacket or suit comes with. The sleeves
+    and what the hands hold are along as the stand-in, so they stay in front."""
     m = F.model()
     f = F.figure(pose)
     for l in f.arms:
-        put(m, l.band(9.9, 12.5), HANDS[tone])
+        put(m, l.band(9.9, 12.5, corner=pose not in F.FOLK_ARMS), HANDS[tone])
+    held = F.model()
+    folk._held(held, pose)
+    for l in f.arms:
+        held.g[l.band(12.5, 26.1, g=1)] = folk.MASK
+    m.g[held.g != 0] = folk.MASK
     return S.mask_body(m, pose)
 
 
 MODELS = {"vx_chr_oruun_head_" + _k: (lambda k=_k: head(k)) for _k in HEADS}
 for _t in HANDS:
-    for _p in SHOWN:
+    for _p in SHOWN + folk.CHAT + folk.SERVE + ("type0", "type1"):
         MODELS["vx_chr_oruun_hands_%s_%s" % (_t, _p)] = lambda t=_t, p=_p: hands(t, p)
 for _r in ROLES:
-    for _p in BODY_POSES:
+    for _p in BODY_POSES + GESTURES:
         MODELS["vx_chr_oruun_%s_%s" % (_r, _p)] = lambda r=_r, p=_p: body(r, p)
 
 

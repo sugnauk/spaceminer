@@ -282,7 +282,7 @@ func blurb(j: Dictionary) -> String:
 
 func finish(j: Dictionary, ok: bool, why := ""):
 	st().jobs.erase(j)
-	g.bus.emit_event("contract", {"id": "merc:%d" % int(j.id), "kind": "convoy" if j.has("route") else str(j.kind), "state": "done" if ok else "failed"})
+	g.bus.emit_event("contract", {"id": "merc:%d" % int(j.id), "kind": "convoy" if j.has("route") else str(j.kind), "state": "done" if ok else "failed", "grade": tier_of(j)})
 	if g.get("mlog") != null:
 		g.mlog.note("merc:" + str(j.kind), "done" if ok else "failed")
 	if g.get("traffic") != null and j.has("target"):

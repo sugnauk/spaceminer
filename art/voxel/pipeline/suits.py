@@ -820,6 +820,8 @@ def shell(m, mat, jaw=None, top=39):
         put(m, s, mt)
     slab(28, 31, 4, 5, 4, 0, jaw or mat)
     slab(27, 31, 4, 4, 4, 1, jaw or mat)
+    # behind the jaw it draws in to the neck, on a ring round the shoulders
+    put(m, (X < 1) & (Z > 28) & (Z < 30) & ((X < -3) | (np.abs(Y) > 3)), 0)
     slab(31, top - 2, 5, 5, 5, 1, mat)
     slab(top - 2, top - 1, 5, 5, 5, 2, mat)
     slab(top - 1, top, 4, 4, 4, 2, mat)
@@ -1304,6 +1306,7 @@ def loose_helmet(style):
         m.box(5, 1, 34, 6, 3, 35, "lamp_amber")
         m.box(-5, -1, 37, 4, 1, 40, "orange", only_solid=True)
         sym(m, -1, 5, 31, 2, 6, 35, "orange")
+        m.box(-5, -3, 17, -3, 3, 25, "white2")                       # its plate, flat on the back
         rbox(m, -9, -4, 16, -5, 4, 26, "white2")
         m.box(-9, -4, 20, -5, 4, 21, "orange", only_solid=True)
         m.box(-10, -2, 17, -9, 2, 19, "gunmetal")
@@ -1314,10 +1317,15 @@ def loose_helmet(style):
         m.box(5, -4, 34, 6, 4, 36, "glass")
         sym(m, -2, 4, 31, 2, 6, 36, "gunmetal")
     elif style == "dome":
+        # the spacer's helmet's shape and height, with a bowl of glass for a face
         shell(m, "orange", jaw="gunmetal")
-        put(m, (X > 1) & (np.abs(Y) < 4) & (Z > 30) & (Z < 38), "glass", only_solid=True)
-        m.box(5, -3, 31, 6, 3, 37, "glass")
-        m.box(5, 1, 35, 6, 3, 36, "steel")
+        put(m, (X > 0) & (Z > 31) & (Z < 36), "glass", only_solid=True)
+        m.box(4, -4, 31, 6, 4, 36, "glass")
+        m.box(4, -4, 36, 6, 4, 37, "white")                          # its rim, round to the ears
+        sym(m, 0, 4, 36, 5, 5, 37, "white", only_solid=True)
+        m.box(5, 1, 34, 6, 3, 35, "steel")
+        sym(m, -2, 5, 31, 1, 6, 35, "white2")
+        sym(m, -1, 5, 32, 0, 6, 34, "gunmetal")
     elif style == "combat":
         shell(m, "orange", jaw="gunmetal2")
         m.box(5, -4, 28, 6, 4, 37, "orange")

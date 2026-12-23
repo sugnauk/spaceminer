@@ -117,7 +117,7 @@ func connect_bus():
 # ------------------------------------------------------------------ store
 
 func store_default() -> Dictionary:
-	return {"log": [], "gained": 0.0, "lost": 0.0, "lines_done": 0, "refused": 0}
+	return {"log": [], "gained": 0.0, "lost": 0.0, "lines_done": 0, "refused": 0, "hardest": {}}
 
 ## The old divisions (S.rep) fold into the Concord (2026-12 audit). Keyed
 ## on the old S.rep being there, so it runs once whatever the save version:
@@ -375,7 +375,7 @@ func discount(si := -1) -> float:
 	var od: float = g.orgs.shop_discount(si) if g.get("orgs") != null else 0.0
 	if f == "":
 		return od
-	return maxf(float(DISCOUNT[rank(f)]), od)
+	return maxf(float(DISCOUNT[rank(f)]), od) + g.runs.discount(f)
 
 ## Discount that applies right now (0 unless docked).
 func discount_here() -> float:
@@ -463,6 +463,8 @@ func on_board_mission(o: Dictionary, done: bool):
 	var fac := str(o.get("faction", ""))
 	if not done:
 		return
+	for k in {fac: true, str(o.get("org", "")): true}:
+		_note_hard(k, int(o.get("tier", 0)))
 	var why := "mission"
 	var line := line_def(str(o.get("line", "")))
 	if not line.is_empty():
@@ -478,12 +480,23 @@ func on_board_mission(o: Dictionary, done: bool):
 	if g.get("influence") != null:
 		g.influence.on_board(o, rival)
 
+## The hardest contract tier (0-4, tiers.gd) you have finished for a faction
+## or organisation, -1 for none: the last upgrade marks ask for it (upgrades.gd).
+func hardest(k: String) -> int:
+	return int(st().hardest.get(k, -1))
+
+func _note_hard(k: String, tier: int):
+	if k != "" and tier > hardest(k):
+		st().hardest[k] = tier
+
 ## The faction a board mission hurts.
 func rival_of(o: Dictionary) -> String:
 	if o.has("ckey") and g.get("cjobs") != null:
 		return g.cjobs.rival(o)    # conflict contracts name their foe
 	if o.has("story") and g.get("story") != null:
 		return g.story.rival(o)    # story chains name theirs too
+	if o.has("run"):
+		return ""                  # a named outlaw's crew, whom nobody claims
 	match str(o.get("kind", "")):
 		"jumpers", "bounty":
 			return "vharr"
@@ -527,6 +540,8 @@ func _on_contract(info: Dictionary):
 			# task 6.6: a fixer's run counts with their organisation
 			# (orgs.gd), not with whoever runs the drop's station
 			if str(info.get("contact", "")) != "":
+				if state == "done":
+					_note_hard(str(info.get("org", "")), int(info.get("grade", 0)))
 				return
 			if bool(info.get("hidden", false)):
 				# laced cargo: the Clans pay for it. The law minds it only
@@ -557,6 +572,10 @@ func _on_contract(info: Dictionary):
 		_:
 			if id.begins_with("plot:"):
 				why = "plot contract"
+	if state == "done":
+		# in independent space the organisation that runs the dock remembers it
+		_note_hard(issuer if issuer != "" else g.orgs.dock_org(si), int(info.get("grade", 0)))
+		_note_hard(str(info.get("org", "")), int(info.get("grade", 0)))
 	if issuer == "":
 		# independent space: its organisations (orgs.gd) take the credit
 		return

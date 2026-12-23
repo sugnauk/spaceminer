@@ -164,20 +164,21 @@ func advice() -> Array:
 	var add := func(zone: String, title: String, why: String, price: float, score: float):
 		out.append({"zone": zone, "shop": zone_name(zone), "title": title, "why": why, "price": price, "score": score})
 	# ship upgrades: value per credit, mining and hauling first
-	var weight := {"laser": 1.0, "cargo": 0.95, "engine": 0.6, "tractor": 0.7, "refine": 0.8, "droneTech": 0.75, "fleetPower": 0.5, "fuel": 0.4, "range": 0.45}
-	var why_up := {"laser": "Every weapon mines faster; the biggest early boost.", "cargo": "Fewer trips home per load of ore.",
+	var weight := {"laser": 1.0, "cargo": 0.95, "engine": 0.6, "tractor": 0.7, "refine": 0.8, "droneTech": 0.75, "fleetPower": 0.5, "fuel": 0.4, "range": 0.45, "guns": 0.7}
+	var why_up := {"laser": "Every mining tool on this ship cuts faster.", "cargo": "Fewer trips home per load of ore.",
 		"engine": "Quicker trips between the belt and the station.", "tractor": "Pulls loose ore in from further away.",
 		"refine": "Every sale pays more, fleet-wide.", "droneTech": "Your drones cut rock faster.",
-		"fleetPower": "Lets the grid carry a bigger fleet.", "fuel": "Longer range before refuelling.", "range": "Mine from a safer distance."}
+		"fleetPower": "Lets the grid carry a bigger fleet.", "fuel": "Longer range before refuelling.", "range": "Mine from a safer distance.",
+		"guns": "This ship's guns and turrets hit harder."}
 	for u in g.db.data.UP:
-		var lvl := int(g.S.upgrades[u.key])
-		if lvl >= int(u.max):
+		var lvl: int = g.ups.level(u.key)
+		if g.ups.lock(u.key) != "":
 			continue
-		var price := float(g.price(u.base, u.grow, lvl))
+		var price := float(g.ups.cost(u.key))
 		var sc: float = float(weight.get(u.key, 0.5)) * (1.0 + 0.5 / (1.0 + lvl)) / sqrt(maxf(price, 1.0) / 100.0)
 		if u.key == "droneTech" and g.progress.units_total() < 3:
 			sc *= 0.3
-		add.call(Items.upgrade_zone(str(u.key)), "%s (Lv %d)" % [u.name, lvl + 1], why_up.get(u.key, str(u.desc)), price, sc)
+		add.call(Items.upgrade_zone(str(u.key)), "%s (%s %d)" % [u.name, "Mark" if u.has("ship") else "Lv", lvl + 1], why_up.get(u.key, str(u.desc)), price, sc)
 	# the next mining tool when it is within reach
 	var wl: Array = g.db.data.EQUIPMENT.weapon
 	for i in range(wl.size()):
@@ -376,7 +377,11 @@ func ports(wi: int) -> Array:
 	if not dp.is_empty():
 		out.append(dp)
 	out.append_array(g.mothers.ports(wi))
-	if g.get("base") != null and g.base.has_hub(wi):
+	if g.get("base") != null and g.base.has_hub(wi) and g.base_hull.on(wi):
+		# your home: the roof door over your ship's own bay, nose to the north as she stands inside
+		var dr: Dictionary = g.base_hull.door()
+		out.append({"kind": "base", "c": Vector2.ZERO, "door": dr.p, "entry": dr.p, "face": -PI * 0.5, "r": maxf(PAD_R, float(dr.r))})
+	elif g.get("base") != null and g.base.has_hub(wi):
 		var K: float = g.industry.HUB_SCALE
 		var pads: Array = [Vector2(24.9, -24.9) * 1.5 * K, Vector2(-24.9, 24.9) * 1.5 * K]
 		for pd in pads:
@@ -394,10 +399,14 @@ func lane_pos(pt: Dictionary, p: Vector2) -> Vector2:
 	var rel: Vector2 = p - (pt.door as Vector2)
 	return Vector2(rel.dot(dir), absf(rel.dot(dir.orthogonal())))
 
+## How close to a base's landing pad starts the landing.
+func pad_r(pt: Dictionary) -> float:
+	return float(pt.get("r", PAD_R))
+
 func _ready_to_dock(pt: Dictionary) -> bool:
 	var pl: Vector2 = g.S.player
 	if str(pt.kind) == "base":
-		return pl.distance_to(pt.door) < PAD_R and (g.S.velocity as Vector2).length() < 140.0
+		return pl.distance_to(pt.door) < pad_r(pt) and (g.S.velocity as Vector2).length() < 140.0
 	# inside the lane, or at its entry beacon
 	var lp := lane_pos(pt, pl)
 	var in_lane: bool = lp.y < float(pt.hw) and lp.x > 0.0 and lp.x < LANE
@@ -468,7 +477,7 @@ func port_here() -> Dictionary:
 	var pl: Vector2 = g.S.player
 	for pt in ports(int(g.S.current)):
 		# over your base pad at any speed: the landing autopilot slows you
-		if _ready_to_dock(pt) or (str(pt.kind) == "base" and pl.distance_to(pt.door) < PAD_R * 1.4):
+		if _ready_to_dock(pt) or (str(pt.kind) == "base" and pl.distance_to(pt.door) < pad_r(pt) * 1.4):
 			return pt
 	return {}
 
@@ -784,6 +793,9 @@ func _park():
 		g.S.player = pd + pd.normalized() * 40.0
 		g.S.velocity = Vector2.ZERO
 		g.S.facing = pd.angle()
+		if g.base_hull.on(int(g.S.current)):
+			g.S.player = pd             # up out of your own bay
+			g.S.facing = -PI * 0.5
 		if g.get("camera") != null:
 			g.camera.position = g.S.player
 	elif not sp.is_empty() or str(last_port.get("kind", "")) in ["den", "mother"]:
@@ -1151,10 +1163,11 @@ func draw_fx(fx: Node2D):
 		var col := Color(0.55, 1.0, 0.6) if home else Color(1.0, 0.8, 0.4)
 		if home:
 			# landing pad: a ring with a chasing light
-			fx.draw_arc(door, PAD_R, 0.0, TAU, 40, Color(col, 0.3 * a + 0.25 * pulse * a), 2.0)
+			var pr := pad_r(pt)
+			fx.draw_arc(door, pr, 0.0, TAU, 40, Color(col, 0.3 * a + 0.25 * pulse * a), 2.0)
 			var ang: float = g.time * 2.0
-			fx.draw_circle(door + Vector2.from_angle(ang) * PAD_R, 3.0, Color(col, a))
-			fx.draw_string(font, door + Vector2(-60, -PAD_R - 10), "LANDING PAD", HORIZONTAL_ALIGNMENT_CENTER, 120, 8, Color(col, a))
+			fx.draw_circle(door + Vector2.from_angle(ang) * pr, 3.0, Color(col, a))
+			fx.draw_string(font, door + Vector2(-60, -pr - 10), "YOUR BAY" if pt.has("r") else "LANDING PAD", HORIZONTAL_ALIGNMENT_CENTER, 120, 8, Color(col, a))
 			continue
 		# approach lane: entry beacon ring, edge lights and chevrons running in
 		var dir: Vector2 = pt.dir

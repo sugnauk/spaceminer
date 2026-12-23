@@ -24,6 +24,7 @@ Dressing somebody else (another people, a new job): add a GARB entry, or call
 dress(job, legs) and sleeves(job, arms, hand="<material>") for the grids.
 The lists GARB, GROUPS and HEADS match folk.gd: test_folk checks them.
 """
+import functools
 import os
 import random
 import sys
@@ -39,6 +40,7 @@ import looks as L  # noqa: E402
 import suits as S  # noqa: E402
 import actions as A  # noqa: E402
 import voxlib as V  # noqa: E402
+from faces import dome  # noqa: E402
 from figure import X, Y, Z, figure, put  # noqa: E402
 
 M = V.M
@@ -80,6 +82,22 @@ GARB = {
     "pilot": dict(shirt="orange", sleeve=("orange", "orange2"), cuff="gunmetal2", hand="dark", legs=("orange", "orange2"), boots=("tall", "dark", "gunmetal")),
     "inmate": dict(shirt="orange", sleeve=("orange", "orange2"), cuff="orange2", hand="bark", legs=("orange", "orange2"), boots=("flat", "gunmetal2", "gunmetal")),
 }
+# the hard pieces of a job, in the shapes the armour uses (suits.py _pad): the
+# left and right shoulder, their colour, its shade and the edge
+PADS = {
+    "dockhand": ("loader", "loader", "opt_yellow", "opt_yellow2", "gunmetal2"),
+    "engineer": ("plate", "cap", "gunmetal", "gunmetal2", "hazard"),
+    "medic": ("cap", "cap", "helix_white", "helix_white2", "war_red"),
+    "armourer": ("plate", "spike", "steel2", "gunmetal2", "brass"),
+    "officer": ("plate", "plate", "corv_navy", "gunmetal2", "teal"),
+    "pilot": ("cap", "cap", "gunmetal", "gunmetal2", "orange"),
+}
+# plate down the back of the forearm: (colour, edge)
+BRACERS = {"dockhand": ("opt_iron", "hazard"), "engineer": ("gunmetal", "hazard"), "medic": ("helix_white", "helix_cyan"), "officer": ("gunmetal", "teal"),
+           "pilot": ("gunmetal", "steel2"), "armourer": ("wood_warm2", "brass")}
+# plate on the shin and knee: (colour, edge)
+GREAVES = {"dockhand": ("opt_iron", "opt_yellow"), "engineer": ("gunmetal", "hazard"), "officer": ("gunmetal", "teal"), "pilot": ("gunmetal", "steel2"),
+           "medic": ("helix_white", "helix_cyan")}
 # who can be hurt (your crew, marines, people you rescue), and who carries a gun
 # (the town clothes in both lists are what a city's gangs wear: street_jobs.gd)
 FALLERS = ("dockhand", "engineer", "medic", "officer", "pilot", "jacket", "hoodie", "coat", "bomber", "racer")
@@ -150,7 +168,13 @@ def _top(job, m, f):
             put(m, T(z, z + 1, g=1), "stencil", only_solid=True)
         put(m, T(17, 27, g=1) & (np.abs(AY - 3.5) < 0.6), "stencil", only_solid=True)
         S.belt(m, f, mat="wood_warm2", buckle="steel")
-        S.sash(m, f, mat="orange", mat2="orange2", z0=13, z1=14)
+        put(m, T(13, 14, g=1), "orange")
+        for y in (-3, 3):                                           # a lifting frame: two rams up the back, a crossbar
+            put(m, (np.abs(X + 6.5) < 1) & (np.abs(Y - y) < 1) & (Z > 14) & (Z < 28), "opt_iron")
+            put(m, (np.abs(X + 6.5) < 1) & (np.abs(Y - y) < 1) & (Z > 20) & (Z < 25), "steel")
+        box(-8, -5, 25, -5, 5, 27, "opt_yellow2")
+        box(-8, -2, 16, -5, 2, 22, "gunmetal")
+        box(-8.9, -1, 18, -8, 1, 20, "lamp_amber")
         box(4, 3, 23, 6, 5, 26, "gunmetal2")
         box(5, 4, 26, 6, 5, 29, "dark")
         box(5, 3, 24, 7, 4, 25, "lamp_green")
@@ -172,6 +196,12 @@ def _top(job, m, f):
         box(-7, 3, 26, -6, 4, 32, "dark")
         box(-7, 3, 32, -6, 4, 33, "lamp_amber")
         box(5, 3, 23, 6, 5, 25, "cyan_dim")
+        box(-7, -4, 27, -5, -2, 30, "steel2")                       # a second bottle, a welder's tip on its hook
+        box(-7, -4, 30, -5, -2, 31, "hazard")
+        S.seg(m, (1, 6, 15), (1, 6.6, 9), 0.9, "gunmetal2")
+        S.seg(m, (1, 6.6, 9), (2.6, 6.6, 7), 0.7, "copper")
+        put(m, T(24, 27, g=2, x0=2, gy=1) & (AY > 1.6) & (AY < 5), "gunmetal")
+        put(m, T(24, 25, g=2, x0=2, gy=1) & (AY > 1.6) & (AY < 5), "hazard")
         S.collar(m, "orange2", "gunmetal2", z1=29)
     elif job == "medic":                         # white coat, red cross, bag, scanner
         put(m, T(14, 27, g=1), "helix_white")
@@ -187,6 +217,11 @@ def _top(job, m, f):
         box(0, -11, 12, 1, -10, 15, "war_red")
         box(-1, -11, 13, 2, -10, 14, "war_red")
         S.seg(m, (0, -7, 16), (0, 5, 28), 0.7, "steel2")
+        S.rbox(m, -9, -4, 16, -5.9, 4, 26, "helix_white2")          # a field kit: vials in a row, the cross above
+        for y in (-3, -1, 1):
+            box(-10, y, 17, -9, y + 1.6, 20, "helix_glow" if y != -1 else "lamp_green")
+        box(-9.9, -0.9, 21, -9, 0.9, 25.6, "war_red")
+        box(-9.9, -2.4, 22.4, -9, 2.4, 24.2, "war_red")
         S.collar(m, "helix_white2", "teal", z1=29)
         box(5, -5, 23, 6, -3, 25, "helix_glow")
     elif job == "chef":                          # double-breasted whites, neckerchief, apron
@@ -199,6 +234,9 @@ def _top(job, m, f):
         box(5, -1, 24, 6, 1, 27, "orange")
         box(5, 3, 13, 7, 4, 18, "fabric_oat2")                      # a cloth over the string
         S.seg(m, (3, -6.5, 15), (3, -7, 9), 0.8, "wood_warm")       # a spoon
+        box(-7, -5, 15, -5, 5, 18, "wood_warm2")                    # the knife roll, handles up
+        for y, c in ((-4, "dark"), (-2, "wood_warm"), (0, "dark"), (2, "orange2"), (4, "dark")):
+            box(-6.9, y - 0.5, 18, -5.9, y + 0.5, 21, c)
     elif job == "barkeep":                       # waistcoat, bow tie, bar apron
         put(m, T(14, 25, g=1), "orange")
         put(m, T(24, 27, g=1) & (AY > 2), "orange")
@@ -212,6 +250,9 @@ def _top(job, m, f):
         put(m, (X > 3.4 + fl) & (X < 4.6 + fl) & (AY < 6) & (Z > 5) & (Z < 15), "dark")
         put(m, T(13, 15, g=1), "wood_warm2")
         box(-6, 2, 10, -5, 5, 15, "ivory2")
+        for y, c in ((-4, "ochre2"), (-2, "teal2"), (0, "rust2")):      # bottles in the back of the belt
+            box(-7, y - 0.9, 13, -5, y + 0.9, 17, c)
+            box(-6.6, y - 0.4, 17, -5.6, y + 0.4, 19, "steel2")
     elif job == "vendor":                        # shop apron with a full pocket
         put(m, T(24, 27, g=1), "fabric_oat2")
         _apron(m, f, "orange", "orange2")
@@ -219,6 +260,11 @@ def _top(job, m, f):
         box(6, -2, 20, 7, -1, 23, "steel")
         box(6, 0, 20, 7, 1, 24, "wood_warm")
         box(6, 1, 20, 7, 2, 22, "lamp_amber")
+        S.rbox(m, -9, -5, 15, -5, 5, 25, "bark")                    # stock on the back: a frame pack and a bedroll of cloth
+        box(-9.9, -3, 16, -9, 3, 21, "orange2")
+        put(m, (np.hypot(X + 7, Z - 27) < 2.2) & (AY < 6.5), "orange")
+        put(m, (np.hypot(X + 7, Z - 27) < 2.2) & (np.abs(AY - 3.5) < 0.6), "wood_warm2")
+        box(-8, 5, 17, -6, 6.6, 22, "copper")
         S.collar(m, "fabric_oat", "fabric_oat2", z1=29)
     elif job == "armourer":                      # hide apron, a plate shoulder, tools
         put(m, T(22, 27, g=1), "gunmetal2")
@@ -228,7 +274,10 @@ def _top(job, m, f):
         S.belt(m, f, mat="bark2", buckle="brass", g=2)
         S.seg(m, (6, 5, 14), (6, 5.5, 8), 0.8, "wood_warm")         # hammer
         box(5, 4, 14, 8, 8, 17, "steel2")
-        S.sash(m, f, g=2, mat="orange", mat2="orange2", z0=17, z1=18)
+        for y, h in ((-3, 27), (-1, 30), (1, 28), (3, 31)):         # barrels waiting for a stock, slung behind
+            put(m, (np.hypot(X + 6.6, Y - y) < 0.9) & (Z > 15) & (Z < h), "gunmetal" if y in (-3, 1) else "steel2")
+        box(-8, -4, 18, -5, 4, 20, "orange")
+        box(-8, -4, 24, -5, 4, 25, "wood_warm2")
     elif job == "clerk":                         # a rep's tunic, bright lapels, a badge
         put(m, T(14, 27, g=1), "gunmetal2")
         put(m, T(14, 27, g=1, x0=4, y0=-3, y1=-2), "orange")
@@ -242,6 +291,12 @@ def _top(job, m, f):
         box(5, 3, 22, 7, 5, 23, "helix_glow")
         put(m, T(16, 17, g=1), "dark")
         box(4, -1, 16, 5.9, 1, 17, "gold")
+        for sg in (1, -1):                                          # stiff shoulders, lit at the edge
+            y0, y1 = sorted((4 * sg, 7 * sg))
+            box(-3, y0, 26, 3, y1, 28, "gunmetal")
+            y0, y1 = sorted((6 * sg, 7 * sg))
+            box(-3, y0, 27, 3, y1, 28, "orange")
+        put(m, T(15, 26, g=1, x1=-4, y0=-1, y1=1), "orange")
     elif job == "officer":                       # station security, off the front line
         put(m, T(14, 27, g=1), "corv_navy")
         put(m, T(17, 26, g=2, x0=-9, gy=1), "gunmetal")
@@ -251,7 +306,17 @@ def _top(job, m, f):
         box(6, 2, 22, 7, 4, 25, "gold")
         for y in (-4, -2):
             box(6, y, 17, 8, y + 1.9, 20, "gunmetal2")
+        put(m, T(25, 28.5, g=2, gy=1) & (np.hypot(X, Y) > 3.4), "gunmetal")          # a gorget
+        put(m, T(27.5, 28.5, g=2, gy=1) & (np.hypot(X, Y) > 3.4), "teal")
+        put(m, T(22, 24, g=3, x0=4, y0=-4, y1=1), "corv_navy2")     # a second plate over the heart, a camera on it
+        box(7, -4, 23, 8, -3, 24, "lamp_blue")
+        S.rbox(m, -9, -3, 15, -5.9, 3, 21.6, "gunmetal2")           # the radio on their back
+        box(-9.9, -2, 19, -9, 2, 20, "lamp_blue")
+        box(-8, 2, 21, -7, 3, 32, "dark")
         S.belt(m, f, mat="dark", buckle="steel")
+        for y in (4, -5):
+            put(m, (X > 2.6) & (X < 5) & (np.abs(Y - y - 0.5) < 1.6) & (Z > 9) & (Z < 14), "gunmetal")      # tassets
+            put(m, (X > 2.6) & (X < 5) & (np.abs(Y - y - 0.5) < 1.6) & (Z > 9) & (Z < 10), "teal")
         box(-1, -9, 9, 3, -7, 16, "dark")                           # holster
         box(-1, -9, 15, 1, -7, 18, "steel2")
         box(3, 5, 25, 5, 7, 28, "dark")                             # shoulder mic
@@ -270,7 +335,14 @@ def _top(job, m, f):
         S.seg(m, (6.5, 4.5, 20), (3, 6.5, 16), 0.8, "steel2")
         box(5, -5, 22, 6, -3, 25, "ivory")
         box(5, -5, 23, 6.4, -3, 24, "war_red")
-        F.emblem(m, 25, "ivory", face="back")
+        S.rbox(m, -9, -4, 15, -5, 4, 25, "gunmetal")                # air on the back, two bottles and a hose over
+        for y in (-2, 2):
+            put(m, (np.hypot(X + 9, Y - y) < 1.7) & (Z > 16) & (Z < 24), "steel2")
+            put(m, (np.hypot(X + 9, Y - y) < 1.7) & (Z > 22) & (Z < 23), "orange")
+        S.seg(m, (-7, 3, 25), (-3, 5, 28.6), 0.8, "gunmetal2")
+        box(5.6, -3, 14, 8, 3, 17, "gunmetal")                      # the box it all plugs into
+        box(7.6, -2, 15, 8.9, 0, 16, "lamp_green")
+        box(7.6, 1, 15, 8.9, 2, 16, "lamp_amber")
         S.belt(m, f, mat="gunmetal2", buckle="steel")
     elif job == "inmate":
         put(m, T(14, 27, g=1), "orange")
@@ -283,6 +355,9 @@ def _top(job, m, f):
         for y in (-3, -1, 1, 2):
             box(-6, y, 20, -5, y + 0.9, 24, "dark")
         S.collar(m, "orange2", "orange2", z1=28)
+        put(m, T(27, 29, g=1) & (np.hypot(X, Y) > 2.6), "steel2")   # the collar they can't take off
+        box(3, -1, 27, 5, 1, 29, "gunmetal2")
+        box(4, -0.6, 27.6, 5.9, 0.6, 28.4, "red_glow_dim")
 
 
 _tops = {}
@@ -330,6 +405,12 @@ def dress(job, legs):
                 put(m, l.band(8, 14, g=1, w0=1) & gap & (np.abs(l.U) < 1), "orange2", only_solid=True)
         kind, boot, cuff = d["boots"]
         S.boots(m, f, kind, boot, cuff)
+        if job in GREAVES:
+            a, b = GREAVES[job]
+            for l in f.legs:
+                put(m, l.band(3, 7.4, g=2, u0=0, corner=True) & gap, a)
+                put(m, l.band(6.4, 7.4, g=2, u0=0, corner=True) & gap, b)
+                put(m, l.band(8, 10.8, g=2, u0=1) & (np.abs(l.W) < 1.6) & gap, a)
         put(m, f.torso(12.9, 15), main, only_empty=True)
         m = S._finish(m, "folk_legs_" + job)
     t = top(job)
@@ -411,10 +492,25 @@ def sleeves(job, pose, hand=None):
                 put(m, l.band(21, 22, g=1), "orange2")
             elif job == "inmate":
                 put(m, l.band(20, 21, g=1), "stencil")
-        if job == "armourer":
-            S._pad(m, f, 1, "plate", dict(main="steel2", main2="gunmetal2", trim="brass", cls=0))
+        if job in BRACERS:
+            a, b = BRACERS[job]
+            for l in f.arms:
+                put(m, l.band(13, 18.4, g=1, w0=0), a)
+                put(m, (l.band(13, 14, g=1, w0=0) | l.band(17.4, 18.4, g=1, w0=0)), b)
+        if job in PADS:
+            left, right, main, main2, trim = PADS[job]
+            for side, kind in ((1, left), (-1, right)):
+                S._pad(m, f, side, kind, dict(main=main, main2=main2, trim=trim, cls=0))
+            for l in f.arms:                                        # whose they are, on the outside of the shoulder
+                if job == "medic":
+                    c = l.band(23.4, 27.6, g=2.6, w0=1)
+                    put(m, c & ((np.abs(l.U) < 0.6) | (np.abs(l.Q - 25.5) < 0.6)) & (np.abs(l.U) < 1.6), "war_red", only_solid=True)
         m = S._finish(m, "folk_arm_" + job)
         m = S.mask_body(m, pose, top(job))
+    if pose in F.FOLK_ARMS:                                         # a square fist: seen end on, a rounded one is a plus sign
+        mat = hand or (L.SLEEVE[d["look"][0]][4] if "look" in d else d["hand"])
+        for l in f.arms:
+            put(m, l.band(9.9, 12.4, corner=False), mat)
     if pose == "bound":
         for l in f.arms:
             put(m, l.band(11.5, 13.5, g=1), "steel")
@@ -450,9 +546,10 @@ HAIRS = {                         # a head's own hair colour and its shade
 BARE = 40                         # heads without a hat: vx_folk_head_0 ..
 # job headgear, each on some faces of its own: vx_folk_head_<hat><n>
 HATS = {"hardhat": 6, "toque": 4, "peak": 5, "scrub": 4, "goggle": 5, "headset": 5, "cap": 4, "beanie": 3, "bandana": 3, "stetson": 2}
-HIS = ("buzz", "crop", "fade", "slick", "side", "curls", "afro", "undercut", "pomp", "mullet", "captain", "cornrows", "dreads", "topknot", "tonsure", "shag", "viking", "")
-HERS = ("bob", "long", "bun", "braids", "pony", "pixie", "shag", "hime", "spacebuns", "sidebraid", "pigtails", "undercut", "afro", "curls", "mohawk")
-SHORT = ("buzz", "crop", "bob", "long", "braids", "side", "")
+# the hair cut in tufts (faces.py clumps()), and the few others that hold up beside it
+HIS = ("buzz", "crop", "fade", "slick", "shag", "spikes", "pomp", "fauxhawk", "curls", "afro", "cornrows", "dreads", "long", "viking", "")
+HERS = ("bob", "long", "pixie", "shag", "pigtails", "bob", "long", "slick", "fauxhawk", "afro", "curls", "braids", "spikes", "cornrows", "mohawk")
+SHORT = ("buzz", "crop", "bob", "long", "slick", "pixie", "")
 
 
 def person(seed, hat=""):
@@ -480,7 +577,7 @@ def person(seed, hat=""):
     if she and r.random() < 0.2:
         d["paint"] = r.choice(("redlip", "azure"))
     if r.random() < 0.2:
-        d["mark"] = r.choice(("scar", "freckles", "circuit", "plate" if not hat else "scar", "tattoo"))
+        d["mark"] = r.choice(("scar", "freckles", "circuit", "tattoo", "stripes") + (("plate", "cyborg") if not hat else ("scar", "claw")))
     if r.random() < 0.25:
         d["jewel"] = r.choice(("hoops", "stud", "nosering"))
     if hat == "headset":
@@ -517,11 +614,13 @@ def _hat(m, k):
         P(m, crown(3.4, 72, 2.8) & (H.AY < 1.6), "stencil")
         P(m, box(10, 15, -2, 2, 74, 78), "gunmetal2")
         P(m, box(14, 16, -1, 1, 75, 77), "lamp_white")
-    elif k == "toque":
-        P(m, crown(1.8, 71, 3.0, top=75), "white2")
-        puff = (r < 8.6 + 0.8 * np.sin(np.arctan2(H.Y, H.X) * 7)) & (H.Z > 74) & (H.Z < 84 - (r > 8) * 1.5)
+    elif k == "toque":                                              # a tall band, the top blown up in folds over it
+        P(m, dome(0.1, 36.6, 40, 2.6), "white2")
+        fold = 0.5 * np.sin(np.arctan2(H.Y, H.X) * 9)
+        puff = (r < 13.6 + fold * 1.6 - np.abs(H.Z - 83.5) * 0.4) & (H.Z > 78) & (H.Z < 89)
         P(m, puff, "white")
-        P(m, puff & (np.floor(np.arctan2(H.Y, H.X) * 3.5) % 2 == 0) & (H.Z < 82), "white2")
+        P(m, puff & (fold < -0.28), "white2")
+        P(m, dome(0.35, 36.6, 40, 2.6) & (H.Z < 75), "white")
     elif k == "peak":
         s = crown(2.0, 71, 3.0, top=77)
         P(m, s, "corv_navy")
@@ -549,6 +648,22 @@ def _hat(m, k):
 HAT_CLOTH = {"cap": ("gunmetal", "gunmetal2"), "beanie": ("war_red2", "red_dark"), "bandana": ("teal2", "corv_navy"), "stetson": ("wood_warm2", "bark2")}
 
 
+@functools.lru_cache(maxsize=None)
+def collar():
+    """The shoulders and collar most outfits share, on the heads' grid: an
+    invisible stand-in in every head, so the neck goes down inside the collar
+    from any side. Kept near the neck, since heads turn on their own."""
+    n = sum(((g != 0) & (g != MASK)).astype(int) for g in (_worn(j) for j in GARB))
+    keep = n * 5 >= len(GARB) * 2
+    return (keep & (F.Z > 22) & (np.hypot(F.X, F.Y) < 8.5)).repeat(2, 0).repeat(2, 1).repeat(2, 2)
+
+
+def _worn(job):
+    g, s = dress(job, "idle").g.copy(), _solid(sleeves(job, "idle").g)
+    g[s != 0] = s[s != 0]
+    return g
+
+
 def head(seed, hat=""):
     d = person(seed, hat)
     m = H.model()
@@ -573,11 +688,11 @@ def head(seed, hat=""):
         _layer(m, P.hat(hat), HAT_CLOTH[hat])
     elif hat and hat != "headset":
         _hat(m, hat)
+    hide = collar()
     if d["hair"] and (m.g[:, :, :52] != 0).any():                    # long hair: the back hides it from the front
-        t = H.trunk()
-        m.g[t & (m.g == 0)] = MASK
-        return H.crop(m, body=True)
-    return H.crop(m)
+        hide = hide | H.trunk()
+    m.g[hide & (m.g == 0)] = MASK
+    return H.crop(m, body=True)
 
 
 def fallen(job, how):

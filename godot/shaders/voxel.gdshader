@@ -26,6 +26,7 @@ render_mode unshaded;
 // column of the wardrobe, wardrobe.gd), b = depth bound / 255, a = 1 - flash / 2.
 // Volume atlases use r % 64 >= livery_from (48) as a livery slot (see voxel_world.gd) and
 // r / 64 as the engine state (voxel.gd ENGINES_*: running, idle, off).
+// Material 234 is the see-through water of a glass tank (fish_tank.gd).
 // Materials 224..233 are liquids (liquid.gdshaderinc): they move and mirror.
 // State 3 is energy (voxel.gd energy()): r % 64 is a slot on row 2 of the
 // tints, the fire materials take that colour's ramp, the rest turns to
@@ -449,7 +450,9 @@ void fragment() {
 				int z1 = int(floor(max(zout, 0.0)));
 				// nothing in this column, or the ray passes over it: one look, not four
 				vec4 top = cutting || cloth || limb ? vec4(1.0) : cell(TEXTURE, c, size);
-				bool over = top.a < 0.5 || (!cutting && float(z1) >= top.r * 255.0);
+				// (under 1, alpha also says how high the stand-ins of art/layers.gd reach here)
+				float reach = max(top.a > 0.5 ? top.r * 255.0 : 0.0, top.a > 0.998 ? 0.0 : floor(top.a * 255.0 + 0.5) - (top.a > 0.5 ? 128.0 : 0.0));
+				bool over = !cutting && !cloth && !limb && float(z1) >= reach;
 				for (int zz = 0; zz < 4; zz++) {
 					int z = z0 - zz;
 					if (over || z < z1 || z < 0) break;
@@ -510,7 +513,7 @@ void fragment() {
 			else { tmax.y += tdel.y; c.y += int(stp.y); axis = 1; }
 		}
 	}
-	if (!hit || vmat == 239) discard;         // 239: an invisible stand-in for the body under a layer (heads.py MASK)
+	if (!hit || vmat == 239 || vmat == 238) discard;         // 238: what is under this layer, whole (art/layers.gd); 239: an invisible stand-in for the body under a layer (heads.py MASK)
 	if (clip_on && (float(c.x) < hit_clip.x || float(c.y) < hit_clip.y || float(c.x) >= hit_clip.z || float(c.y) >= hit_clip.w)) discard;
 
 	// where the hit stands on the ground, in room units (its lift aside)
@@ -720,7 +723,7 @@ void fragment() {
 		if (person) {
 			if (mat == 3 || mat == 4)
 				albedo = texelFetch(tints, ivec2(li, mat == 4 ? 4 : 3), 0).rgb;
-		} else if (atlas && li >= livery_from && (mat == 3 || mat == 4 || mat == 167 || mat == 168))
+		} else if (atlas && li >= livery_from && (mat == 3 || mat == 4 || mat == 167 || mat == 168 || mat == 234))
 			albedo = texelFetch(tints, ivec2(li, mat == 4 || mat == 168 ? 1 : 0), 0).rgb;
 		// engine glows (engine, engine_rim, engine_hot, engine_ring, engine_halo,
 		// and the faction halo / ring pairs 108..113)
@@ -785,7 +788,10 @@ void fragment() {
 			// a model that asks for it (voxlib "true_shade": red in its empty
 			// corner texel) is only shaded where a voxel really is in the way,
 			// so a nose or a hat brim doesn't grey out everything below it
-			if (atlas && !cutting && texelFetch(TEXTURE, ivec2(0), 0).r > 0.5 && vox(TEXTURE, ivec2(floor(q)), int(floor(rise)), size) == 0) continue;
+			if (atlas && !cutting && texelFetch(TEXTURE, ivec2(0), 0).r > 0.5) {
+				int sv = vox(TEXTURE, ivec2(floor(q)), int(floor(rise)), size);
+				if (sv == 0 || sv == 238) continue;
+			}
 			shadow = shade_min;
 			break;
 		}
@@ -871,7 +877,7 @@ void fragment() {
 					}
 				}
 				vec3 over = mix(amb_col * 1.3, sun_col, 0.25) * clamp(lum, 0.3, 1.0);
-				col = liq_color(kind, w, wv, shore + 1.5, min(lum, 1.6), refl, over, TIME);
+				col = liq_color(kind, w, w * 1.7 + wv.xy * 8.0, wv, shore + 1.5, min(lum, 1.6), refl, over, vec4(0.0), TIME);
 			}
 		}
 	}
@@ -894,6 +900,26 @@ void fragment() {
 		// or a white base's vapour burns out to solid snow
 		col = min(col, albedo * 0.95);
 		alpha *= side ? 0.5 : 0.66;
+	}
+	if (atlas && mat == 234) {
+		// the water in a fish tank: you look through it at what swims there.
+		// Nets of light drift over it, shafts lean down the front, and the
+		// glass catches the room along two slanting streaks.
+		vec2 w = side ? vec2(float(c.x), floor(hz)) : vec2(c);
+		float a1 = sin(w.x * 0.31 + TIME * 0.9 + 1.7 * sin(w.y * 0.27 + TIME * 0.6));
+		float a2 = sin(w.y * 0.44 - TIME * 0.7 + 1.9 * sin(w.x * 0.21 - TIME * 0.5));
+		float net = smoothstep(0.8, 1.0, 1.0 - min(abs(a1), abs(a2)));
+		if (side) {
+			float deep = clamp(1.0 - hz / zmax, 0.0, 1.0);
+			float shaft = smoothstep(0.55, 1.0, sin((w.x + w.y * 0.45) * 0.16 + 0.8 * sin(TIME * 0.35))) * (1.0 - deep);
+			float slant = mod(w.x - w.y * 0.8, 74.0);
+			float shine = (slant > 5.0 && slant < 9.0) || (slant > 11.0 && slant < 12.5) ? 0.13 : 0.0;
+			col = albedo * (1.1 - 0.75 * deep) + vec3(0.5, 0.6, 0.6) * (shaft * 0.5 + net * 0.25 + shine * 2.0);
+			alpha *= 0.2 + 0.2 * deep + 0.12 * shaft + shine;
+		} else {
+			col = albedo * 1.15 + vec3(0.45, 0.55, 0.55) * net;
+			alpha *= 0.24 + 0.16 * net;
+		}
 	}
 	COLOR = casting ? vec4(0.0, 0.004, 0.02, cast_dark) : vec4(col, alpha);
 	}

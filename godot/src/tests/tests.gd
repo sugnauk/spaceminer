@@ -76,6 +76,7 @@ const GROUPS := {
 	"giants": "res://src/tests/tests_giants.gd",
 	"boosts": "res://src/tests/tests_boosts.gd",
 	"bosses": "res://src/tests/tests_bosses.gd",
+	"runs": "res://src/tests/tests_runs.gd",
 	"guns": "res://src/tests/tests_guns.gd",
 	"raids": "res://src/tests/tests_raids.gd",
 	"planets": "res://src/tests/tests_planets.gd",
@@ -523,10 +524,10 @@ func test_fuel():
 	# v0.86: manoeuvring burns 15% of what it did (ship.MANOEUVRE_BURN)
 	ok(burned > 0.0 and burned < 0.6, "two seconds of thrust burn a little fuel (%.2f)" % burned)
 	ok(float(ship.st.fuel_cap) / (float(ship.st.burn) * ship.MANOEUVRE_BURN) > 300.0, "a full tank holds over five minutes of full manoeuvring thrust")
-	S.upgrades.fuel = 3
+	g.ups.set_level("fuel", 5)
 	ship.compute()
-	ok(float(ship.st.fuel_cap) > cap * 2.0, "Fuel tanks upgrade enlarges the tank")
-	S.upgrades.fuel = 0
+	ok(is_equal_approx(float(ship.st.fuel_cap), cap * 2.0), "Fuel tanks at mark 5 double the tank")
+	g.ups.set_level("fuel", 0)
 	ship.compute()
 	# empty tank: no thrust, stranded
 	S.fuel = 0.0
@@ -1805,15 +1806,15 @@ func test_exchange():
 	for d in room.displays:
 		if d.item.kind == "upgrade" and d.item.key == "cargo":
 			up = d
-	var lvl := int(g.S.upgrades.cargo)
+	var lvl: int = g.ups.level("cargo")
 	room.near = up
 	room.interact()
-	ok(int(g.S.upgrades.cargo) == lvl + 1, "buying at a display applies the upgrade")
+	ok(g.ups.level("cargo") == lvl + 1, "buying at a display applies the upgrade")
 	ok(float(g.S.credits) < 50000.0, "the display charges its price")
 	g.S.credits = 0.0
 	room.near = up
 	room.interact()
-	ok(int(g.S.upgrades.cargo) == lvl + 1, "no credits, no sale")
+	ok(g.ups.level("cargo") == lvl + 1, "no credits, no sale")
 	var info: Dictionary = room.items.info({"kind": "hull", "key": 1})
 	ok(float(info.price) > 0.0 and str(info.name) != "", "shipyard displays price hulls")
 	ok(ex.undock() and ex.in_hangar() and ex.node.player.p.distance_to(ex.node.LIFT_P * ex.node.T) < 30.0, "leaving the concourse takes the lift back down to your bay")
@@ -2123,7 +2124,7 @@ func test_showroom(room):
 	for k in g.sguns.ORDER:
 		ok(room.vox.has_sprite("vx_sh_sgun_" + k), "the %s ship gun has a model" % k)
 	for k in I.SLOT_PART.values() + g.db.data.UP.map(func(u): return u.key):
-		if not room.vox.has_sprite(I.PART + str(k)):
+		if not room.vox.has_sprite(I.part_model(str(k))):
 			ok(false, "ship part model %s is built" % k)
 	# every display has a free spot within reach to stand on
 	var all_reach := true
@@ -2380,7 +2381,7 @@ func test_save():
 	ok(m.worlds.size() == g.db.planets.size(), "migration adds new worlds")
 	ok(m.stock.size() == g.db.res_count and int(m.stock[13]) == 14, "stock padded, legacy values kept")
 	ok(m.equipment.has("tractor") and m.equipment.has("scanner") and not m.equipment.has("utility"), "utility slot split")
-	ok(float(m.credits) == 500.0 + 300.0 * 5.0 and int(m.hull_id) == 1 and int(m.upgrades.laser) == 2, "legacy progress preserved, research refunded")
+	ok(float(m.credits) == 500.0 + 300.0 * 5.0 + 315.0 and int(m.hull_id) == 1 and not m.upgrades.has("laser") and float(m.ship_ups.refund) == 315.0, "legacy progress preserved, research and old ship upgrades refunded")
 	ok(not m.has("research") and not m.has("rp") and m.plans.is_empty(), "legacy research becomes plans and credits")
 	var lw: Dictionary = m.worlds[0]
 	var lcl := 1.0 - float(g.rocks.remaining(lw)) / float(lw.initial)
@@ -2566,7 +2567,7 @@ func test_plans():
 func test_progression():
 	g.S.credits = 1e7
 	ok(g.buy_upgrade("laser"), "upgrade purchase")
-	ok(int(g.S.upgrades.laser) == 1, "upgrade level recorded")
+	ok(g.ups.level("laser") == 1, "upgrade level recorded")
 	ok(g.buy_unit(0), "drone purchase")
 	ok(g.world().units.size() == 1, "drone in world")
 	var d0: float = g.ship.st.dmg
@@ -2678,7 +2679,7 @@ func test_autoplay():
 	var dt := 1.0 / 30.0
 	var t := 0.0
 	g.settings.assist = true
-	var eq_slot := "cargo"
+	var eq_slot := "tractor"    # the cheapest first part (1,500 CR)
 	var auto_check := -1.0
 	var earned_at_check := 0.0
 	# v0.77: what the run has gained in ore: sales, plus ore held by you,
@@ -2753,12 +2754,12 @@ func test_autoplay():
 		if int(t / dt) % int(60.0 / dt) == 0:
 			print("    t=%ds earned=%d credits=%d units=%d" % [int(t), int(g.S.earned), int(g.S.credits), g.world().units.size()])
 		# purchases
-		if int(g.S.upgrades.laser) < 2:
-			g.buy_upgrade("laser")
-		elif tm.first_equipment < 0:
+		if tm.first_equipment < 0:
 			var cost := float(g.db.eq(eq_slot, 1).cost)
 			if float(g.S.credits) >= cost and g.equip(eq_slot, 1):
 				tm.first_equipment = t
+		elif g.ups.level("laser") < 1:
+			g.buy_upgrade("laser")
 		else:
 			var drones := 0
 			var cols := 0
@@ -2773,10 +2774,10 @@ func test_autoplay():
 			elif float(g.S.credits) >= g.unit_cost(0):
 				if g.buy_unit(0) and tm.first_drone < 0:
 					tm.first_drone = t
-			elif int(g.S.upgrades.cargo) < 3:
+			elif g.ups.level("cargo") < 2:
 				g.buy_upgrade("cargo")
 			# v0.23: no passive fleet; once a mining wing flies with you, keep
-			# flying a minute and check the run earns more with it
+			# flying three minutes and check the run earns more with it
 			# start the check out in the belt, not on a trip home: the wing
 			# only mines near you (fleet.gd), and since v0.67 home is far
 			var in_belt: bool = not full and g.rocks.query(0, g.S.player, 420.0).size() >= 3
@@ -2786,8 +2787,10 @@ func test_autoplay():
 		# v0.77: sales come in lumps as loads reach home, so sales alone
 		# measured whether a delivery happened to fall inside the minute (0.3
 		# to 18 CR/s on the same play); count the ore gained instead
-		if auto_check >= 0.0 and t - auto_check >= 60.0:
-			var rate: float = (float(worth.call()) - earned_at_check) / 60.0
+		# v0.280: over three minutes. One minute still swung from 6 to 26 CR/s
+		# with where the wing and the belt stood; three settle near 13 to 23
+		if auto_check >= 0.0 and t - auto_check >= 180.0:
+			var rate: float = (float(worth.call()) - earned_at_check) / 180.0
 			wing_rate = rate
 			print("    run with a wing earns %.1f CR/s" % rate)
 			if rate > 2.0:
@@ -2848,7 +2851,7 @@ func measure_clear(limit := 3.0 * 3600.0):
 		if buy_t >= 1.0:
 			buy_t = 0.0
 			for k in ["laser", "cargo", "engine", "tractor"]:
-				if int(g.S.upgrades.get(k, 0)) < 8:
+				if g.ups.level(k) < 3:
 					g.buy_upgrade(k)
 			var have := {}
 			for u in g.world().units:
@@ -2909,6 +2912,14 @@ func test_no_pixel_art():
 			if c.a > 0.95:
 				cols[c.to_rgba32() >> 12] = true
 	ok(soft > 40 and cols.size() > 60, "map planets are smooth and anti-aliased (%d soft edge pixels, %d shades)" % [soft, cols.size()])
+	var HD = preload("res://src/galaxy/planet_hd.gd")
+	var still := true
+	for t in HD.KINDS:
+		var d: Dictionary = HD.describe({"type": t, "seed": 77})
+		var b: Basis = d.pose
+		still = still and b.is_equal_approx(b.orthonormalized()) and is_equal_approx(b.determinant(), 1.0) and d.pal.size() >= 8
+		still = still and (t == "gas" or d.turning == 0.0)
+	ok(still, "every planet type has a pose and a palette, and only gas giants turn under you")
 	var VW = preload("res://src/art/voxel_world.gd")
 	var vw = VW.new(g)
 	g.vworld = vw

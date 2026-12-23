@@ -2,7 +2,7 @@
  "name": "vx_folk_dockhand_a_sit",
  "voxel": 1.5,
  "w": 24,
- "h": 22,
+ "h": 24,
  "pad": 1,
  "depth": 17,
  "volume_atlas": true,

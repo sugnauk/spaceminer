@@ -12,7 +12,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_catalogue, test_upgrades, test_classes, test_carry, test_pack, test_site_loot, test_body_box, test_robots, test_shop, test_creator, test_shop_dest, test_inventory_ui, test_slot_grid, test_inventory_screen, test_floor_drops, test_gait, test_stairs, test_folk, test_armoury_wall, test_cloth, test_carried, test_perks]
+	return [test_catalogue, test_upgrades, test_classes, test_carry, test_pack, test_site_loot, test_body_box, test_robots, test_shop, test_creator, test_shop_dest, test_inventory_ui, test_slot_grid, test_inventory_screen, test_floor_drops, test_gait, test_stairs, test_folk, test_armoury_wall, test_cloth, test_carried, test_layers, test_perks]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -108,6 +108,42 @@ func test_carried():
 	vx.queue.clear()
 	Carry.put_guns(vx, Vector2.ZERO, 0.0, 0.0, 0.0, two, 0, "marine", "", "idle", "low")
 	ok(vx.queue.any(func(q): return q[1] == tex.call("vx_chr_gunlow_rifle")), "not aiming, the gun in hand is lowered")
+	vx.free()
+
+## Each piece hides just what is behind it (art/layers.gd): a helmet's copy
+## holds the shoulder pads under it as stand-ins, itself unchanged.
+func test_layers():
+	var Layers := preload("res://src/art/layers.gd")
+	var vx = preload("res://src/art/voxel.gd").new(null)
+	var hat := "vx_chr_helmet_colossus"
+	var arms := "vx_chr_arms_colossus_idle"
+	var a = Layers._image(hat, vx.sprite(hat))
+	var b = Layers._image(arms, vx.sprite(arms))
+	if a == null or b == null:
+		vx.free()
+		return ok(true, "no pictures to read here")
+	var tex = Layers._build(hat, vx.sprite(hat), Vector3i.ZERO, [[arms, vx.sprite(arms), Vector3i.ZERO]], 1)
+	var im: Image = tex.get_image()
+	var wrong := 0
+	var held := 0
+	for y in range(a.h):
+		for x in range(a.w, a.im.get_width()):
+			var own: Color = a.im.get_pixel(x, y)
+			var got := im.get_pixel(x, y)
+			if own.a > 0.5:
+				wrong += int(got.r8 != own.r8)
+			elif b.im.get_pixel(x, y).a > 0.5:
+				held += 1
+				wrong += int(got.r8 != Layers.STAND_IN)
+			else:
+				wrong += int(got.a > 0.5)
+	ok(wrong == 0 and held > 500, "a helmet makes way for the shoulder pads in front of it (%d, %d wrong)" % [held, wrong])
+	vx.begin_group()
+	vx.put(arms, Vector2.ZERO, 0.0)
+	vx.put(hat, Vector2.ZERO, 0.0)
+	vx.end_group()
+	ok(vx.group == null and vx.queue.size() == 2, "a group closes with everything still in line")
+	Layers.unions.clear()
 	vx.free()
 
 func test_catalogue():
@@ -912,6 +948,19 @@ func test_folk():
 		for i in range(int(Folk.HATTED[h])):
 			if not has.call("vx_folk_head_%s%d" % [h, i]):
 				missing.append("head_%s%d" % [h, i])
+	var Style := preload("res://src/factions/faction_style.gd")
+	var Crowd := preload("res://src/stations/station_crowd.gd")
+	var sets: Array = Crowd.SEALED + Style.STATIONS.values().map(func(st): return st.crowd.plate).filter(func(k): return k != Crowd.VHARR)
+	var unarmoured: Array = []
+	for k in sets:
+		for m in ["torso_" + k, "helmet_" + k] + (Gait.CYCLE + ["idle", "sit"]).reduce(func(l, q): return l + ["legs_%s_%s" % [k, q], "arms_%s_%s" % [k, q]], []):
+			if not has.call("vx_chr_" + m):
+				unarmoured.append(m)
+	for i in range(8):
+		for m in [Crowd.brood({"id": i}, 0.0, false), Crowd.brood({"id": i}, i * 11.0, true)]:
+			if not has.call(m):
+				unarmoured.append(m)
+	ok(unarmoured.is_empty(), "folk: guards and sealed spacers have a whole armour set %s" % str(unarmoured.slice(0, 5)))
 	ok(missing.is_empty(), "folk: a model for every outfit, pose and head, missing %s" % str(missing.slice(0, 12)))
 	var bad := []
 	for z in ShopItems.ZONES:
