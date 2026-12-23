@@ -117,13 +117,13 @@ const CREWS := {
 const MAKERS := {"concord": ["Corvane", "Umbra", "Halcyon"], "rust": ["Optimus", "Atlas", "Tidewright"], "you": ["WarTech", "Helix"]}
 const BOUGHT := {
 	"concord": {
-		"fighter": ["", "halyard", "", "vesper"], "interceptor": ["", "starling", "halyard"],
+		"fighter": ["", "halyard", "riviera", "vesper"], "interceptor": ["", "starling", "halyard"],
 		"gunship": ["", "flint", "consul"], "corvette": ["", "consul", "strix"],
 		"frigate": ["", "castellan", "duskwing"], "destroyer": ["", "seneschal", "", "nocturne"], "cruiser": ["", "palatine", "cormorant"]},
 	"rust": {
-		"fighter": ["", "cutter", "", "barnacle"], "interceptor": ["", "", "badger"], "gunship": ["", "scrapjaw", "", "mule"],
-		"corvette": ["", "mattock", "quarryman"], "frigate": ["", "forge", "", "packhorse"],
-		"destroyer": ["", "stevedore", "", "dreadminer"], "cruiser": ["", "", "dragline"]},
+		"fighter": ["", "limpet", "barnacle"], "interceptor": ["", "cuttle", "badger"], "gunship": ["", "scrapjaw", "drover"],
+		"corvette": ["", "mattock", "bullock"], "frigate": ["", "percheron", "floe"],
+		"destroyer": ["", "stevedore", "teamster", "dredger"], "cruiser": ["", "dragline", "clydesdale"]},
 	"you": {
 		"fighter": ["", "kestrel", "partisan", "sparrow"], "interceptor": ["", "talon", "swift", "stiletto"],
 		"gunship": ["", "tusker", "tern"], "corvette": ["", "broadsword", "halberd"],

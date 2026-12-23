@@ -63,16 +63,28 @@ static func fit(v, hull: String, pos: Vector2, ang: float, sc: float, paint: Col
 static func _over(a: float) -> float:
 	return 1.0 if sin(a) > 0.1 else -1.0
 
+## Where bow and tail part, by the jets at the sides: the hull's middle, or
+## halfway along the tractor of a ship that pulls its tail behind it.
+static func middle(all: Array) -> float:
+	var lo := INF
+	var hi := -INF
+	for n in all:
+		if int(n[3]) != 0:
+			lo = minf(lo, float(n[0]))
+			hi = maxf(hi, float(n[0]))
+	return 0.0 if lo <= 0.0 or lo == INF else (lo + hi) * 0.5
+
 ## How far open each jet should be, 0 to 1: push, the way the ship is being
 ## pushed, in its own space (x to the bow) and turn, the way it is being swung.
 static func firing(all: Array, push: Vector2, turn: float) -> Array:
 	var out: Array = []
+	var mid := middle(all)
 	for n in all:
 		var way := Vector2.from_angle(deg_to_rad(float(n[3])))
 		var on := maxf(0.0, -way.dot(push))
 		if absf(way.y) > 0.5:
 			# a jet to the side at the end of the hull also swings it
-			var arm := signf(float(n[0])) if absf(float(n[0])) > 12.0 else 0.0
+			var arm := signf(float(n[0]) - mid) if absf(float(n[0]) - mid) > 12.0 else 0.0
 			on += maxf(0.0, -way.y * arm * turn)
 		out.append(clampf(on, 0.0, 1.0))
 	return out
