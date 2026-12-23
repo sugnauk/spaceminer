@@ -1,5 +1,5 @@
 extends RefCounted
-## The live sand of a giant's den: heaps, holes, furrows and waves that rise,
+## The live ground of a giant's den, sand or (soil) the earth of a plain: heaps, holes, furrows and waves that rise,
 ## run and settle as something moves under, through and over it, and the sand
 ## it throws in the air. Whatever moves it says so each step:
 ##   live(kind, ...)    a shape that is there for this step only
@@ -41,7 +41,7 @@ var tall := 0.0
 var tiles := {}
 var on := true                    # nothing to see without a screen
 
-func _init(hunt, low: Node, look: Dictionary, pal: Dictionary):
+func _init(hunt, low: Node, look: Dictionary, pal: Dictionary, soil := false):
 	h = hunt
 	rng.seed = 88
 	on = DisplayServer.get_name() != "headless"
@@ -57,6 +57,8 @@ func _init(hunt, low: Node, look: Dictionary, pal: Dictionary):
 	vp.add_child(black)
 	paint = Node2D.new()
 	paint.material = _mat(STAMP)
+	if soil:
+		paint.material.set_shader_parameter("torn_up", 1.7)
 	paint.draw.connect(_paint)
 	vp.add_child(paint)
 	node = Node2D.new()
@@ -65,6 +67,9 @@ func _init(hunt, low: Node, look: Dictionary, pal: Dictionary):
 	node.draw.connect(_draw_bed)
 	low.add_child(node)
 	var cols := {"sand": Color(str(pal.get("ter_sand", "#d8c193"))), "dark": Color(str(pal.get("ter_dirt", "#9c8259"))), "sun_dir": look.sun_dir, "sun_col": look.sun_col, "amb": look.amb_col}
+	if soil:                                          # a plain: torn earth under the grass
+		cols.sand = Color(str(pal.get("ter_dirt", "#7a5a3c"))).lerp(Color("#6b5a48"), 0.35).darkened(0.12)
+		cols.dark = Color(str(pal.get("ter_dirt2", "#553c28"))).lerp(Color("#3a2f28"), 0.4)
 	for i in range(2):
 		var mi := MultiMeshInstance2D.new()
 		var mm := MultiMesh.new()
@@ -104,7 +109,7 @@ func live(kind: int, p: Vector2, half: Vector2, up: float, down := 0.0, a := 0.0
 func leave(kind: int, p: Vector2, half: Vector2, up: float, down: float, life: float, a := 0.0, grow := 1.0):
 	if kind == HOLE or kind == TROUGH:                # over one just like it: that one starts again
 		for x in kept:
-			if x.k == kind and (x.p as Vector2).distance_to(p) < half.x * 0.62 and absf(angle_difference(float(x.a) * 2.0, a * 2.0)) < 1.4:
+			if x.k == kind and x.half.x > half.x * 0.7 and (x.p as Vector2).distance_to(p) < half.x * 0.62 and absf(angle_difference(float(x.a) * 2.0, a * 2.0)) < 1.4:
 				x.up = maxf(up, float(x.up) * (1.0 - float(x.t) / float(x.life)))
 				x.down = maxf(down, float(x.down) * (1.0 - float(x.t) / float(x.life)))
 				x.t = 0.0
@@ -188,7 +193,7 @@ func puff(front: bool, p: Vector2, z: float, size: float, v := Vector2.ZERO, vz 
 
 ## Sand flung up all round something that breaks through: a wall of it that
 ## leans outwards, torn into tongues, dust rolling away along the ground.
-func crown(p: Vector2, r: float, force := 1.0, dir := Vector2.ZERO):
+func crown(p: Vector2, r: float, force := 1.0, dir := Vector2.ZERO, dusty := 1.0):
 	var tongues: Array = []
 	for i in range(9):
 		tongues.append([rng.randf() * TAU, rng.randf_range(0.65, 1.25)])
@@ -198,10 +203,10 @@ func crown(p: Vector2, r: float, force := 1.0, dir := Vector2.ZERO):
 		var d := Vector2.from_angle(a)
 		var k: float = float(tg[1]) * rng.randf_range(0.25, 1.0) * force
 		grain(d.y > 0.0, p + d * r * rng.randf_range(0.75, 1.05), 2.0, d * lerpf(105.0, 45.0, k) * rng.randf_range(0.7, 1.2) + dir * 40.0 * k, 270.0 * k, 2.0)
-	for i in range(int(16 * force)):
+	for i in range(int(16 * force * dusty)):
 		var d := Vector2.from_angle(rng.randf() * TAU)
 		puff(d.y > 0.0, p + d * r * 0.9, rng.randf_range(4.0, 14.0), rng.randf_range(46.0, 84.0) * sqrt(force), d * rng.randf_range(70.0, 190.0) * force + dir * 40.0, rng.randf_range(10.0, 60.0) * force, 1.7)
-	for i in range(int(8 * force)):
+	for i in range(int(8 * force * dusty)):
 		var d := Vector2.from_angle(rng.randf() * TAU)
 		puff(d.y > 0.0, p + d * r * 0.6, 10.0, rng.randf_range(40.0, 66.0) * sqrt(force), d * rng.randf_range(20.0, 60.0), rng.randf_range(150.0, 330.0) * force, 1.3)
 

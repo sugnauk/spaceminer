@@ -670,13 +670,13 @@ CRAFT_MUNITIONS = [
       desc="60 seconds of gunfire that sets hulls burning: 12 damage a second for 4 seconds."),
 ]
 # Meals: ingredients are food packs from your pouch and the ship's fridge
-# (garden greens, food-court takeaways). Effects live in personal.gd FOODS.
+# (garden greens, food-court takeaways): only staples sold in every region. Effects live in personal.gd FOODS.
 CRAFT_MEALS = [
  dict(food="stirfry", name="Garden stir-fry", tier=1, time=10, ing={"greens":2, "noodles":1}),
  dict(food="powerbowl", name="Spacer's power bowl", tier=1, time=12, ing={"greens":1, "skewers":1, "coffee":1}),
- dict(food="habstew", name="Hab stew", tier=2, time=15, ing={"greens":1, "ration":1, "bun":1}),
- dict(food="navbreakfast", name="Navigator's breakfast", tier=1, time=10, ing={"greens":1, "coffee":1, "bun":1}),
- dict(food="brawler", name="Brawler's feast", tier=2, time=15, ing={"greens":1, "burger":2}),
+ dict(food="habstew", name="Hab stew", tier=2, time=15, ing={"greens":1, "noodles":1, "skewers":1}),
+ dict(food="navbreakfast", name="Navigator's breakfast", tier=1, time=10, ing={"greens":1, "coffee":2}),
+ dict(food="brawler", name="Brawler's feast", tier=2, time=15, ing={"greens":1, "skewers":2}),
 ]
 # Animal parts (src/onfoot/loadout.gd LOOT; from src/planets/hunting.gd).
 # HUNT_VALUE has the same values and is checked against it by the tests.
