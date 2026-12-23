@@ -34,6 +34,7 @@ extends Node2D
 ## Room space: world units, +x east, +y south. Tiles are 16 voxels = 24 wu;
 ## base tile (x, y) is grid cell (x / CW, y / CH).
 
+const Adverts := preload("res://src/art/adverts.gd")
 const BaseDecor := preload("res://src/stations/base_decor.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
 const GunMods := preload("res://src/onfoot/gun_mods.gd")
@@ -1252,6 +1253,7 @@ func build_quarters(r: Dictionary):
 	cosy.append([at(r, 8.6, 1.5), T * 1.8, InteriorLight.WARM, 0.6])
 	# the sofa faces the holo screen
 	add_prop("vx_at_media", at(r, 8.3, 4.05), rs, 0.0, Vector2(39, 12))
+	add_prop(Adverts.slot("tv"), at(r, 8.3, 4.05) + Vector2(0, 2), rs, 0.0, Vector2.ZERO, 14.0, null, 0.75)       # with the news on
 	cosy.append([at(r, 8.3, 4.5), T * 1.8, Color(0.45, 0.8, 1.0), 0.45])
 	add_prop("vx_at_rug", at(r, 7.9, 5.5), FLOOR_SLOT, 0.0, Vector2.ZERO, 0.0, -9000.0 + at(r, 7.9, 5.5).y)
 	add_prop("vx_at_coffee", at(r, 7.9, 5.3), rs, 0.0, Vector2(32, 18))

@@ -42,6 +42,7 @@ const SKY_SHADER := preload("res://shaders/surface_sky.gdshader")
 const CityShop := preload("res://src/planets/city_shop.gd")
 const CraftWin := preload("res://src/ui/win_crafting.gd")
 const CrowdTalk := preload("res://src/stations/crowd_talk.gd")
+const CityAdverts := preload("res://src/planets/city_adverts.gd")
 const ShopSigns := preload("res://src/stations/shop_signs.gd")
 const ShopItems := preload("res://src/stations/shop_items.gd")
 const ShopCard := preload("res://src/stations/shop_card.gd")
@@ -520,6 +521,7 @@ func _ride(to: String):
 ## at the other end. Use or Esc hurries it.
 const RIDE_SPEED := 1000.0        # world units a second
 const TRAIN_Y := 10.4 * 24.0      # the line
+var train_ads: Array = []         # what the cars wear: [middle car, front and back] by turns (city_adverts.gd)
 var cam_rate := 6.0               # how fast the camera catches up (faster aboard)
 var ride := {}                    # {from, to, at (district you got on in), d (and off), t, dur}
 var trains := {}                  # district -> the middle car of the train at its platform
@@ -527,6 +529,8 @@ var trains := {}                  # district -> the middle car of the train at i
 func _train(at: String) -> Carriage:
 	if not trains.has(at):
 		var c := Carriage.new("train", "vx_city_train", "vx_city_traindoor", trains.size() * 2 + 1)
+		if not train_ads.is_empty():
+			c.ads = train_ads[trains.size() % train_ads.size()][0]
 		c.p = Vector2(map.stops[at].x, TRAIN_Y)
 		c.z = ground_lift(c.p)
 		trains[at] = c
@@ -576,6 +580,8 @@ func _trains_draw(v):
 			var p := c.p + Vector2(e * CityGen.TRAIN_CAR, 0)
 			if visible_at(p, 200.0):
 				v.put("vx_city_train_nose", p, 0.0 if e > 0.0 else PI, 1.0, Color(0, 0, 0, 1), c.z, c.order())
+				if not train_ads.is_empty():
+					Carriage.banners(v, train_ads[trains.keys().find(at) % train_ads.size()][1 if e > 0.0 else 2], c.d, p, 0.0 if e > 0.0 else PI, c.z, c.order() + 0.4)
 		if visible_at(c.p, 200.0):
 			c.draw(v)
 			c.light(v, Color(0.5, 0.9, 1.0))
@@ -839,6 +845,7 @@ func generate():
 		kiosks.append(k)
 		if k.has("zone") and g != null:
 			props.append_array(ShopSigns.city(g, k, site))
+	CityAdverts.put(self)
 	for o in map.ore:
 		ore_nodes.append((o as Dictionary).duplicate())
 	var strip: bool = g.sites.stripped(str(site.key))
@@ -2343,7 +2350,7 @@ func draw_room(v):
 	for a in allies:
 		if visible_at(a.p, 30.0):
 			acts.person(v, a, ground_lift(a.p), a.p.y + 0.1)
-	if not dead and not driving() and pfly == null:
+	if not dead and not driving() and pfly == null and not might.under():
 		var pose := player_pose()
 		var lift: float = ground_lift(player.p) + player_bob(pose) + (street.lift() if street != null else 0.0)
 		var ord: float = player.p.y + 0.1
@@ -2582,7 +2589,9 @@ func feed_suit():
 	suit.set_prompt(prompt, at)
 
 func die():
-	if giant != null and not dead:
+	if dead or might.fall():
+		return
+	if giant != null:
 		if giant.fall():
 			return
 		giant.lost()

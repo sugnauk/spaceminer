@@ -585,7 +585,7 @@ func objective_text() -> String:
 # ---------------------------------------------------------------- the way out
 
 func die():
-	if dead:
+	if dead or might.fall():
 		return
 	_keep()
 	g.wfinale.on_leave(mission, -1, true)
