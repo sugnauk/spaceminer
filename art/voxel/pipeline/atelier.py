@@ -1011,6 +1011,7 @@ MODELS = {
     "vx_at_bed_sleep": build_bed_sleep,
     "vx_at_kitchen": build_kitchen,
     "vx_at_dining": build_dining,
+    "vx_at_wardrobe": build_wardrobe,
     "vx_at_wardrobe_e": lambda: turn(build_wardrobe(), 1),
     "vx_at_workbench": build_workbench,
     "vx_at_floor_wood": build_floor_wood,
