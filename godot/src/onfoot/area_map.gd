@@ -303,7 +303,7 @@ func _station_deck(d: Dictionary, n) -> Dictionary:
 		var zd: Dictionary = Items.ZONES[z]
 		if d.shops.has(str(zd.id)) and (n == null or n.zone_open(z)):
 			var s: Array = d.shops[str(zd.id)]
-			rooms.append(_shop_room(zd, Rect2(Vector2(s[1], s[2]) * T, Vector2(SHOP_W, SHOP_D) * T)))
+			rooms.append(_shop_room(zd, Rect2(Vector2(s[1], s[2]) * T, (Vector2(s[3], s[4]) if s.size() > 3 else Vector2(SHOP_W, SHOP_D)) * T)))
 	for rm in d.rooms:
 		rooms.append({"r": Rect2((rm.r as Rect2).position * T, (rm.r as Rect2).size * T), "name": rm.name, "sub": rm.sub, "col": Color("#e1cf82")})
 	var pois: Array = []

@@ -1,0 +1,11 @@
+{
+ "name": "vx_ss_side_low",
+ "voxel": 1.5,
+ "w": 10,
+ "h": 66,
+ "pad": 1,
+ "depth": 16,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

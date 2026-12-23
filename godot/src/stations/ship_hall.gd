@@ -27,15 +27,15 @@ const AREAS := [
 	{"name": "Mining ships", "sign": "mining_ships", "sub": "Dig, scoop and refine", "col": "#f2c230", "floor": "works", "band": 0, "show": "optimus", "big": ["vx_gh_drill", "vx_gh_ore", "vx_fs_engine"],
 		"rows": [["dreadminer", "forge"], ["lodestar", "wraith"], ["prospector", "cutter"]], "kit": ["vx_int_clut_crates", "vx_int_clut_barrels", "vx_int_crates"]},
 	{"name": "Warships", "sign": "war_ships", "sub": "Guns first", "col": "#e0404a", "floor": "ops", "band": 0, "show": "wartech", "big": ["vx_gh_cannon", "vx_gh_wing", "vx_sh_missiles"],
-		"rows": [["tender", "paragon", "harrow"], ["cormorant", "nocturne", "duskwing"], ["pilgrim", "halberd", "nightjar", "hawkmoth", "strix"]], "kit": ["vx_int_cover_cases", "vx_int_clut_canisters", "vx_int_crates"]},
+		"rows": [["tender", "paragon", "harrow", "seneschal", "palatine"], ["warhammer", "culverin", "bombard", "poleaxe"], ["cormorant", "nocturne", "duskwing"], ["pilgrim", "halberd", "broadsword", "cataphract", "consul", "castellan"], ["nightjar", "hawkmoth", "strix"]], "kit": ["vx_int_cover_cases", "vx_int_clut_canisters", "vx_int_crates"]},
 	{"name": "Cargo ships", "sign": "cargo_ships", "sub": "Big holds", "col": "#7fc268", "floor": "steel", "band": 0, "show": "atlas", "big": ["vx_gh_net", "vx_gh_lift", "vx_gh_net"],
 		"rows": [["stevedore"], ["packhorse", "mule"]], "kit": ["vx_int_crates", "vx_int_clut_crates", "vx_int_cargo_box"]},
 	{"name": "Explorer ships", "sign": "explorer_ships", "sub": "Long range", "col": "#7fe6ff", "floor": "steel", "band": 1, "show": "helix", "big": ["vx_gh_probe", "vx_fs_engine", "vx_gh_swatch"],
 		"rows": [["sojourn", "nomad", "eclipse", "seeker", "blackcap"]], "kit": ["vx_decor_palm", "vx_decor_tree_small", "vx_int_planter_big"]},
 	{"name": "Specialist ships", "sign": "specialist_ships", "sub": "Salvage, rescue and quiet work", "col": "#2fc3ae", "floor": "works", "band": 1, "show": "tidewright", "big": ["vx_gh_pod", "vx_fs_welder", "vx_gh_swatch"],
-		"rows": [["scrapjaw", "ghostrunner"], ["lifeline", "barnacle"]], "kit": ["vx_int_clut_junk", "vx_int_clut_canisters", "vx_int_planter_big"]},
+		"rows": [["scrapjaw", "ghostrunner"], ["lifeline", "barnacle", "chamberlain"]], "kit": ["vx_int_clut_junk", "vx_int_clut_canisters", "vx_int_planter_big"]},
 	{"name": "Fighters", "sign": "fighters", "sub": "Small and fast", "col": "#a67cff", "floor": "ops", "band": 1, "show": "umbra", "big": ["vx_gh_wing", "vx_gh_cannon", "vx_gh_swatch"],
-		"rows": [["lancer", "gemini", "flint"], ["kestrel", "talon", "hound"], ["vesper", "swift", "sparrow", "starling"]], "kit": ["vx_int_clut_canisters", "vx_int_planter_big", "vx_decor_palm"]},
+		"rows": [["lancer", "gemini", "flint", "tusker"], ["kestrel", "talon", "hound", "partisan"], ["vesper", "swift", "sparrow", "starling", "stiletto", "halyard"]], "kit": ["vx_int_clut_canisters", "vx_int_planter_big", "vx_decor_palm"]},
 ]
 const WIDE := 196               # tiles, or more if the ships need it
 const EDGE := 9.0               # tiles between the north wall and the first ships
@@ -255,10 +255,21 @@ func _settle(rows: Array):
 				mid += d.p
 				n += 1
 		home.append(mid / maxf(1.0, n))
-	# the front areas move up into the gaps the back ones leave
+	# a small area at the back stands by the windows, not half way down beside a
+	# deep one; the one in front of it comes up into the room that leaves
+	var foot := {}
 	for a in range(AREAS.size()):
-		if int(AREAS[a].band) == 1:
-			home[a].y -= 48.0 * T
+		var tall := 0.0
+		for row in rows[a]:
+			if not row.is_empty():
+				tall += LANE * T + float(row.map(func(d): return float(d.len)).max())
+		var at := int(AREAS[a].band)
+		var col := foot.size() if at == 0 else a - foot.size()
+		if at == 0:
+			home[a].y = minf(home[a].y, EDGE * T + tall * 0.5)
+			foot[col] = home[a].y + tall * 0.5
+		else:
+			home[a].y = minf(home[a].y - 48.0 * T, lerpf(float(foot.get(col, 0.0)) + CROSS * T + tall * 0.5, home[a].y - 48.0 * T, 0.4))
 	for step in range(500):
 		var calm := true
 		for i in range(all.size()):
