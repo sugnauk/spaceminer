@@ -702,6 +702,21 @@ func test_ship_abilities():
 	for i in range(30):
 		ab.step(wi, 0.05)
 	ok(float(a1.hp) < 1e5 and float(a2.hp) < 1e5 and float(off.hp) == 1e5, "Lance Shot pierces every ship in its line, only them")
+	# Culverin: Siege Shot winds up, then goes through the whole line and kicks
+	a1.hp = 1e5; a2.hp = 1e5; off.hp = 1e5
+	for i in range(g.db.data.HULLS.size()):
+		if str(g.db.hull(i).key) == "culverin":
+			g.S.hull_id = i
+	g.ship.compute()
+	g.S.energy = float(g.ship.st.capacitor)
+	g.S.velocity = Vector2.ZERO
+	ab.clear()
+	ab.cds.clear()
+	ok(ab.use(0) and str(ab.charging.k) == "siege_shot" and float(a1.hp) == 1e5, "Siege Shot winds up its coils first")
+	for i in range(45):
+		ab.step(wi, 0.05)
+	ok(float(a1.hp) < 1e5 and float(a2.hp) < 1e5 and float(off.hp) == 1e5, "then its shell goes through every ship in line, only them")
+	ok((g.S.velocity as Vector2).x < -50.0, "and it shoves the Culverin backwards")
 	# Lifeline: Shield Overcharge doubles shields for a while
 	w.warships = []
 	df.clear()
