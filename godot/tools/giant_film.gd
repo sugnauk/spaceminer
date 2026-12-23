@@ -15,6 +15,7 @@ extends SceneTree
 ## numbered pictures ready for ffmpeg.
 
 const G := preload("res://src/planets/giants/giants.gd")
+const Limbs := preload("res://src/art/limbs.gd")
 var game: Node
 var frame := 0
 var out := "/tmp/giant.png"
@@ -386,7 +387,7 @@ func _process(dt: float) -> bool:
 		w._die()
 	var now := Time.get_ticks_usec()
 	if times.has(f - 1):
-		print("picture %d: %.0f ms, %d draws" % [f - 1, (now - cost) / 1000.0, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
+		print("picture %d: %.0f ms, %d loose parts (of %d), %d draws" % [f - 1, (now - cost) / 1000.0, Limbs.n, Limbs.ROWS, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
 		var im := root.get_texture().get_image()
 		if full:
 			if out.ends_with(".jpg"):

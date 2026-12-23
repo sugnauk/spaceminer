@@ -8,8 +8,10 @@ extends RefCounted
 
 const Body := preload("res://src/planets/giants/worm_body.gd")
 const R := Body.R
-const RIDGE := [23.0, 31.0, 29.0, 25.0, 21.0, 16.0, 10.5, 5.5]
-const TAIL_AT := 62               # steps of its track that are kept
+const RIDGE := [23.0, 31.0, 30.0, 29.0, 28.0, 26.5, 25.0, 23.0, 21.0, 19.0, 16.5, 14.0, 11.0, 8.0, 5.0, 3.0]
+const TAIL_AT := 124              # steps of its track that are kept
+
+const LONG := 24                  # lengths that show as it swims
 
 var w                             # great_worm.gd
 var h
@@ -204,7 +206,7 @@ func _swim(dt: float):
 		track.push_front(w.p + f.orthogonal() * sin(gone * 0.034) * 16.0)      # it winds as it goes
 		if track.size() > TAIL_AT:
 			track.resize(TAIL_AT)
-	if track.size() < 4 or not h.sc.visible_at(w.p, 420.0):
+	if track.size() < 4 or not h.sc.visible_at(w.p, 640.0):
 		return
 	var g = bed.rng
 	var way: Vector2 = (track[0] - track[3]).normalized()
@@ -217,7 +219,7 @@ func _swim(dt: float):
 		var q: Vector2 = track[i]
 		if h.rock(q, 12.0).is_empty():
 			var a: float = (track[i] - track[i + 1]).angle()
-			bed.live(bed.HEAP, q, Vector2(60.0, 56.0 - j * 2.0), RIDGE[j] * k * (1.0 + 0.28 * sin(h.sc.t * 8.0 - j * 1.25)), 0.0, a, 0.13 + 0.09 * j)
+			bed.live(bed.HEAP, q, Vector2(60.0, 56.0 - j), RIDGE[j] * k * (1.0 + 0.28 * sin(h.sc.t * 8.0 - j * 1.25)), 0.0, a, 0.13 + 0.05 * j)
 		j += 1
 	if gone - cut > 40.0:                             # and it falls in behind
 		cut = gone
@@ -235,7 +237,7 @@ func _swim(dt: float):
 
 ## Its back, breaking through the ridge: lengths of shell and their spines.
 func draw(v):
-	if bed == null or not swims() or track.size() < 32 or not h.sc.visible_at(w.p, 420.0):
+	if bed == null or not swims() or track.size() < 32 or not h.sc.visible_at(w.p, 640.0):
 		return
 	var line := PackedVector3Array()
 	for i in range(track.size()):
@@ -244,13 +246,13 @@ func draw(v):
 		var hump: float = sin(h.sc.t * 5.2 - i * 0.24) * 12.0
 		line.append(Vector3(q.x, q.y, h.top(q) - R * 0.84 + (3.0 + hump) * sin(PI * clampf(u * 1.05, 0.0, 1.0)) * w.show_wake - 36.0 * (1.0 - w.show_wake) - 24.0 * smoothstep(0.75, 1.0, u)))
 	# hard on a turn only the front of it shows: it can't bend that short
-	var n := 12
+	var n := LONG
 	for i in range(12, line.size() - 6, 4):
 		if absf(angle_difference(Vector2(line[i - 12].x - line[i - 6].x, line[i - 12].y - line[i - 6].y).angle(), Vector2(line[i - 6].x - line[i].x, line[i - 6].y - line[i].y).angle())) > 0.85:
-			n = clampi(int(i * 5.0 / (Body.STEP * Body.VOX)) - 1, 5, 12)
+			n = clampi(int(i * 5.0 / (Body.STEP * Body.VOX)) - 1, 5, LONG)
 			break
 	var hurt := {}
-	for i in range(12):
+	for i in range(LONG):
 		if w.broken(w._piece(i + 3)):
 			hurt[i] = true
 	Body.draw(v, line, {"mouth": false, "flat": true, "head": (track[0] - track[-1]).normalized(), "first": 16.0, "n": n, "swim": true, "broken": hurt, "floor": h.floor_z,
