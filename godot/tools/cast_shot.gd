@@ -32,7 +32,7 @@ func _run():
 			await _deck(int(w[1]), w[2])
 			frames = 24
 		else:
-			game.ui.hub.open_app("people")
+			game.ui.toggle("people")
 		for k in range(frames):
 			await process_frame
 		await RenderingServer.frame_post_draw
