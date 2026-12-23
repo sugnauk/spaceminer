@@ -20,23 +20,23 @@ const HullCut := preload("res://src/stations/hull_cut.gd")
 const Gear := preload("res://src/art/landing_gear.gd")
 const Light := preload("res://src/art/interior_light.gd")
 
-## rows: north to south, by hull key. A hull on sale that isn't named here
+## rows: north to south, by hull key (one that isn't on sale is left out). A hull on sale that isn't named here
 ## joins the area of its role (area_of()).
 const AREAS := [
 	{"name": "Mining ships", "sign": "mining_ships", "sub": "Dig, scoop and refine", "col": "#f2c230", "floor": "works", "band": 0, "show": "optimus", "big": ["vx_fs_engine", "vx_fs_plates", "vx_fs_trolley"],
 		"rows": [["dreadminer", "forge"], ["lodestar", "wraith"], ["prospector", "cutter"]], "kit": ["vx_int_clut_crates", "vx_int_clut_barrels", "vx_int_crates"]},
 	{"name": "Warships", "sign": "war_ships", "sub": "Guns first", "col": "#e0404a", "floor": "ops", "band": 0, "show": "wartech", "big": ["vx_fs_engine", "vx_fs_cradle", "vx_fs_plates"],
-		"rows": [["tender", "paragon", "harrow"], ["pilgrim", "halberd", "nightjar"]], "kit": ["vx_int_cover_cases", "vx_int_clut_canisters", "vx_int_crates"]},
+		"rows": [["tender", "paragon", "harrow"], ["cormorant", "nocturne", "duskwing"], ["pilgrim", "halberd", "nightjar", "hawkmoth", "strix"]], "kit": ["vx_int_cover_cases", "vx_int_clut_canisters", "vx_int_crates"]},
 	{"name": "Cargo ships", "sign": "cargo_ships", "sub": "Big holds", "col": "#7fc268", "floor": "steel", "band": 0, "show": "atlas", "big": ["vx_int_crate_2x2", "vx_fs_trolley", "vx_fs_plates"],
 		"rows": [["stevedore"], ["packhorse", "mule"]], "kit": ["vx_int_crates", "vx_int_clut_crates", "vx_int_cargo_box"]},
 	{"name": "Explorer ships", "sign": "explorer_ships", "sub": "Long range", "col": "#7fe6ff", "floor": "steel", "band": 1, "show": "helix", "big": ["vx_decor_tree_big", "vx_fs_engine", "vx_decor_tree_big"],
-		"rows": [["sojourn", "nomad", "eclipse", "seeker"]], "kit": ["vx_decor_palm", "vx_decor_tree_small", "vx_int_planter_big"]},
+		"rows": [["sojourn", "nomad", "eclipse", "seeker", "blackcap"]], "kit": ["vx_decor_palm", "vx_decor_tree_small", "vx_int_planter_big"]},
 	{"name": "Specialist ships", "sign": "specialist_ships", "sub": "Salvage, rescue and quiet work", "col": "#2fc3ae", "floor": "works", "band": 1, "show": "tidewright", "big": ["vx_fs_trolley", "vx_fs_welder", "vx_fs_engine"],
 		"rows": [["scrapjaw", "ghostrunner"], ["lifeline", "barnacle"]], "kit": ["vx_int_clut_junk", "vx_int_clut_canisters", "vx_int_planter_big"]},
 	{"name": "Fighters", "sign": "fighters", "sub": "Small and fast", "col": "#a67cff", "floor": "ops", "band": 1, "show": "umbra", "big": ["vx_fs_engine", "vx_fs_target", "vx_decor_tree_big"],
-		"rows": [["lancer", "gemini"], ["kestrel", "talon", "hound"], ["vesper", "swift", "sparrow"]], "kit": ["vx_int_clut_canisters", "vx_int_planter_big", "vx_decor_palm"]},
+		"rows": [["lancer", "gemini", "flint"], ["kestrel", "talon", "hound"], ["vesper", "swift", "sparrow", "starling"]], "kit": ["vx_int_clut_canisters", "vx_int_planter_big", "vx_decor_palm"]},
 ]
-const WIDE := 196               # tiles
+const WIDE := 196               # tiles, or more if the ships need it
 const EDGE := 9.0               # tiles between the north wall and the first ships
 const CROSS := 9.0              # and between the two bands of areas
 const PLAZA := 19.0             # and from the last area to the doors
@@ -161,6 +161,7 @@ func place():
 			rows[a][r].sort_custom(func(x, y): return posmod(order.find(x.key), 99) < posmod(order.find(y.key), 99))
 	areas.resize(AREAS.size())
 	var y0 := EDGE * T
+	var bands: Array = []
 	for band in [0, 1]:
 		var mine: Array = []
 		var tw := 0.0
@@ -170,6 +171,8 @@ func place():
 				continue
 			var z := {"a": a, "w": 24.0 * T, "h": 5.0 * T, "rows": []}
 			for row in rows[a]:
+				if row.is_empty():
+					continue
 				var w := 0.0
 				var l := 0.0
 				for d in row:
@@ -181,6 +184,12 @@ func place():
 			tw += z.w
 			deep = maxf(deep, z.h)
 			mine.append(z)
+		bands.append([mine, tw, deep])
+		W = maxi(W, ceili(tw / T + (mine.size() + 1) * 4.0))       # more ships, a wider hall
+	for bd in bands:
+		var mine: Array = bd[0]
+		var tw: float = bd[1]
+		var deep: float = bd[2]
 		var gap := (W * T - tw) / (mine.size() + 1)
 		var x := gap
 		for z in mine:
@@ -397,8 +406,8 @@ func _area_props(a: int):
 	var room_for := int(r.get_area() / (T * T) / 700.0)
 	for k in range(room_for):
 		set_down.call(big[k % big.size()], 84.0, 330.0)
-	for k in range(room_for):
-		set_down.call("vx_decor_sofa", 80.0, 230.0)
+	for k in range(ceili(room_for * 0.4)):
+		set_down.call("vx_decor_sofa", 80.0, 300.0)
 	# in little heaps, the way goods get put down
 	for k in range(room_for * 2):
 		if not set_down.call(str(ad.kit[k % ad.kit.size()]), 62.0, 190.0):
@@ -647,7 +656,8 @@ func step_ship(dt: float):
 		while (at_it or dt <= 0.0) and ready_step < 3:
 			fit_out()
 	cut.step(dt, at_it and is_same(best, open_d) and ready_step >= 3)
-	deck_bake.visible = cut.k > 0.0 and ready_step >= 3
+	if deck_bake != null:
+		deck_bake.visible = cut.k > 0.0 and ready_step >= 3
 
 var cabin_map
 ## One step of getting a ship ready to walk into: its rooms, its light, its floor.
