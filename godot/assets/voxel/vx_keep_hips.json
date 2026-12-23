@@ -1,0 +1,12 @@
+{
+ "name": "vx_keep_hips",
+ "voxel": 1.5,
+ "w": 26,
+ "h": 32,
+ "pad": 1,
+ "depth": 18,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5
+}

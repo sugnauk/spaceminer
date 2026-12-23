@@ -3686,7 +3686,7 @@ func relight():
 	InteriorLight.mood(vox.material, light_mood())
 	var lm := InteriorLight.Map.new(Rect2(-40, -60, mw * T + 80, mh * T + 100), 10.0)
 	for i in range(lamps.size()):
-		var lc: Array = lamp_light(i, lamps[i])
+		var lc: Array = duel.light(lamp_light(i, lamps[i]), lamps[i])
 		if not lc.is_empty():
 			lm.pool(lamps[i], T * float(lc[2]), lc[0], float(lc[1]))
 	# rooms the lamps leave dark get a dim pool every few tiles, so no room
@@ -3699,7 +3699,7 @@ func relight():
 			for j in range(ny):
 				var p := (Vector2(rr.position) + Vector2(rr.size) * Vector2((i + 0.5) / nx, (j + 0.5) / ny)) * T
 				if lm.at(p).get_luminance() < 0.25:
-					var lc: Array = lamp_light(i + j + ri, p)
+					var lc: Array = duel.light(lamp_light(i + j + ri, p), p)
 					if not lc.is_empty():
 						lm.pool(p, T * 2.8, lc[0], float(lc[1]) * 0.7)
 	var dirs := [Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0)]
