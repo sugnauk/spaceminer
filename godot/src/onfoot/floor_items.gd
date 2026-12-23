@@ -22,6 +22,8 @@ extends RefCounted
 ## State: S.floor (store): {"keep": {area: [item]}}; transient areas live in
 ## `areas` only.
 
+const GunMods := preload("res://src/onfoot/gun_mods.gd")
+
 var g
 var store_key := "floor"
 var areas := {}           # transient area -> [item]
@@ -130,7 +132,7 @@ func drop(k: String, n := 1, src := {}) -> bool:
 			var gd: Dictionary = arr[i]
 			arr.remove_at(i)
 			p.st().gun = clampi(int(p.st().gun), 0, maxi(0, lo.equipped().size() - 1))
-			it = {"k": "gun:%s:%d" % [lo.gun_key(gd), int(gd.get("r", 0))], "n": 1, "gd": gd.duplicate(true)}
+			it = {"k": GunMods.item_key(gd), "n": 1, "gd": gd.duplicate(true)}
 		"medpen":
 			n = mini(n, int(p.st().medpens))
 			p.st().medpens = int(p.st().medpens) - n
@@ -261,7 +263,8 @@ static func model_of(k: String) -> String:
 	var parts := k.split(":")
 	match parts[0]:
 		"gun":
-			return "vx_gun_" + (parts[1] if parts.size() > 1 else "pistol")
+			var gd := GunMods.from_item(k)
+			return "vx_gun_" + str(gd.key) + GunMods.tag(gd)
 		"suit":
 			if parts.size() > 2:
 				match parts[1]:

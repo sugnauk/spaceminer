@@ -774,6 +774,35 @@ CRAFT_ROASTS = [
 ]
 CRAFT_STARTER = ["mod_speed_1", "mod_mining_1", "mun_missile", "meal_stirfry"]
 
+# Gun attachments (godot/src/onfoot/gun_mods.gd MODS: ref is the price there).
+# Everyone can make the plain ones; the rest need a blueprint.
+CRAFT_GUNMODS = [
+ dict(mod="post", name="Post grip", tier=1, ref=500, time=12, known=True, mats={"Steel":2},
+      desc="Something to hold on to. 30% less kick."),
+ dict(mod="spark", name="Spark sight", tier=1, ref=900, time=18, known=True, mats={"Electronics":1, "Steel":1, "Crystal":1},
+      desc="One red dot in a hooded pane. Quick to use. Steadier from the hip and aimed."),
+ dict(mod="claw", name="Talon grip", tier=1, ref=900, time=18, known=True, mats={"Steel":2, "Titanium alloy":2},
+      desc="A hooked grip with a spare magazine clip. 15% quicker reload."),
+ dict(mod="lamp", name="Lamp and laser", tier=1, ref=1200, time=20, known=True, mats={"Electronics":2, "Copper wire":2},
+      desc="A torch and a laser in one box. Lights further ahead, shows your line of fire."),
+ dict(mod="bipod", name="Bipod", tier=2, ref=1400, time=25, mats={"Steel":4, "Titanium alloy":3},
+      desc="Two legs that fold down when you stop. Twice as steady when you stand still."),
+ dict(mod="bell", name="Bell mouth", tier=2, ref=1500, time=25, mats={"Steel":5, "Copper wire":5},
+      desc="A flared mouth for close work. 15% more damage, 25% less range."),
+ dict(mod="hush", name="Hush", tier=2, ref=1600, time=30, mats={"Titanium alloy":4, "Hull plating":1},
+      desc="A silencer wrapped in ribs. Heard from a third as far, 8% less damage."),
+ dict(mod="hunter", name="Hunter scope", tier=2, ref=1800, time=30, mats={"Electronics":2, "Crystal":4, "Steel":2},
+      desc="Short, fat and hard to break. 30% tighter aim, 10% more range."),
+ dict(mod="howler", name="Howler brake", tier=2, ref=2000, time=30, mats={"Titanium alloy":6, "Hull plating":1},
+      desc="Slots that throw the blast sideways. 45% less kick, louder."),
+ dict(mod="longbarrel", name="Long barrel", tier=3, ref=2200, time=35, mats={"Steel":4, "Titanium alloy":8},
+      desc="A fluted barrel with a ringed end. 20% more range, 8% more damage, slower reload."),
+ dict(mod="farglass", name="Farglass", tier=3, ref=3200, time=45, mats={"Electronics":4, "Crystal":8, "Titanium alloy":3},
+      desc="A scope as long as your forearm. 30% more range, very tight aim, slow to settle."),
+ dict(mod="owl", name="Owl eye", tier=3, ref=3800, time=50, mats={"Superconductor":1, "Electronics":5, "Crystal":3},
+      desc="Two green eyes that see warm things. Enemies glow in the dark while you aim."),
+]
+
 def build_crafting():
     bps = []
     for stat, nm, what, grades in MOD_STATS:
@@ -793,6 +822,10 @@ def build_crafting():
         bps.append(dict(key="mun_" + mu["mun"], kind="munition", mun=mu["mun"], n=mu["n"], ref=mu["ref"], name=mu["name"], desc=mu["desc"],
                         tier=mu["tier"], sources=(["shop", "derelict", "mission"] if sold else ["derelict", "mission", "vault", "boss"]),
                         price=(1200 if sold else 0), mats=mats(mu["mats"]), time=mu["time"]))
+    for gm in CRAFT_GUNMODS:
+        src = [] if gm.get("known") else (["shop", "derelict", "mission"] if gm["tier"] == 2 else ["derelict", "mission", "vault", "boss"])
+        bps.append(dict(key="gunmod_" + gm["mod"], kind="gunmod", mod=gm["mod"], ref=gm["ref"], name=gm["name"], desc=gm["desc"], tier=gm["tier"],
+                        sources=src, price=900 if gm["tier"] == 2 else 0, known=bool(gm.get("known")), mats=mats(gm["mats"]), time=gm["time"]))
     for ml in CRAFT_MEALS:
         bps.append(dict(key="meal_" + ml["food"], kind="meal", food=ml["food"], name=ml["name"], desc="", tier=ml["tier"],
                         sources=["shop", "derelict", "mission"], price=400, mats={}, ing=ml["ing"], time=ml["time"]))

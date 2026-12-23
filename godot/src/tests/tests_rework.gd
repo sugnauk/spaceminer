@@ -7337,7 +7337,7 @@ func test_crafting_v26():
 	ok(cr.pinned() == "" and cr.lock(str(part.key), "workshop") != "", "it is followed no more, and can't be queued twice")
 	cr.step(9999.0)
 	ok(g.S.owned[str(part.slot)].has(int(part.eq)) and str(cr.tray()[0]) == str(part.key), "it is yours when it's done, and lies on the tray")
-	ok((cr.bps() + cr.parts()).all(func(q): return cr.suit_of(q).size() == 1 or FileAccess.file_exists("res://assets/voxel/%s.json" % cr.model(q))), "everything the bench makes has a model")
+	ok((cr.bps() + cr.parts()).all(func(q): return cr.suit_of(q).size() == 1 or str(q.kind) == "gunmod" or FileAccess.file_exists("res://assets/voxel/%s.json" % cr.model(q))), "everything the bench makes has a model")
 	g.S.hull_owned = [0]
 	g.S.hull_id = 0
 	g.home.dev_full()

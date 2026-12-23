@@ -44,6 +44,7 @@ const RIFLE_Z := 27.0                    # how high it floats, voxels
 const RIFLE := [["stock", Vector2(-60, 1), Vector2(-20, 0), 0.0], ["bolt", Vector2(-13, 12), Vector2(-8, 25), 0.1], ["barrel", Vector2(43, 11), Vector2(26, 0), 0.2],
 	["body", Vector2(-17, 0), Vector2(-4, 0), 0.3], ["guard", Vector2(26, 10), Vector2(8, -1), 0.4], ["mag", Vector2(-9, -9), Vector2(1, -13), 0.25], ["scope", Vector2(-17, 24), Vector2(6, 15), 0.5]]
 const CASES := [Vector2(11.4, 12.4), Vector2(16.6, 12.4), Vector2(19.2, 11.8), Vector2(8.8, 11.8), Vector2(19.2, 14.8)]
+const BENCH_AT := Vector2(7.6, 13.0)      # the attachments terminal
 const MAGS := [Vector2(9.4, 3.4), Vector2(10.8, 3.4), Vector2(17.2, 3.4), Vector2(18.6, 3.4)]
 const LANES := [1.5, 3.6, 5.7]
 const RAIL_GAP := 40.0                   # wu between the guns on the wall
@@ -237,6 +238,9 @@ func _guns(z: int):
 			guns.append(it)
 		elif str(it.kind) == "mag":
 			mags.append(it)
+		elif str(it.kind) == "gunbench":         # attachments (ui/gun_fit.gd)
+			var tp := _put(id, "vx_int_terminal", BENCH_AT, Vector2(14, 8))
+			room.add_display(tp + Vector2(0, 6), it, z, "none", 0.0, 0.0, false, Vector2.ZERO)
 	for i in range(mini(guns.size(), CASES.size())):
 		var at := _put(id, "vx_sh_case", CASES[i], Vector2(40, 20))
 		_put(id, "vx_sh_case_lid", CASES[i], Vector2.ZERO, at.y + 0.4)
