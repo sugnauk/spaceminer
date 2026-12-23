@@ -1,21 +1,17 @@
 {
  "name": "vx_gear_hlx_6",
  "voxel": 1.5,
- "w": 62,
- "h": 24,
+ "w": 36,
+ "h": 58,
  "pad": 1,
- "depth": 48,
+ "depth": 36,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
  "fine": 0.5,
  "sink": 8,
  "foot": [
-  18.0,
-  6.1
- ],
- "shoulder": [
-  -18,
-  16
+  0.0,
+  0.0
  ]
 }

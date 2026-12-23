@@ -228,8 +228,6 @@ func setup(game, o := {}):
 		cut = HullCut.new(vox, world)
 		cut.light(lmap, cabin)
 		cut.landed = not aboard
-		if not aboard and not external:
-			cut.clamp_tint = tint(SLOT)
 	port = PortFx.new(vox, Color(0.74, 0.78, 0.82))
 	if not external and not aboard:
 		world.add_child(BayDoor.Field.new(self))
@@ -1708,8 +1706,6 @@ func draw_hull(v, m: String, b: int, k: float, _sc := 1.0, paint := Color(0, 0, 
 		if not external:
 			var sc := fit_scale(m)
 			Gear.draw(v, m, p, ang, sc, 1.0 - smoothstep(0.3, 0.42, k), up, 0.0, order, paint)
-			if slide <= 0.0:
-				Gear.clamps(v, m, p, ang, sc, 1.0 - smoothstep(0.0, 0.06, k), 0.0, order, tint(SLOT))
 			Gear.jets(v, m, p, ang, sc, up, 0.0, order, smoothstep(0.02, 0.12, k) * (1.0 - smoothstep(0.42, 0.6, k)), t)
 			Gear.burn(v, m, p, ang, sc, z, order, 0.9 * smoothstep(0.3, 0.7, k), t)
 		# your own hull wears what you fitted to it (guns, turrets, radiators, mast)

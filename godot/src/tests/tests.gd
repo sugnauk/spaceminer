@@ -1915,7 +1915,7 @@ func test_landing_gear(v):
 				bad.append(m)
 		if corners.size() != 4 or sp.engines.is_empty() or sp.legs.size() != (6 if str(h.cls) in Gear.HEAVY else 4):
 			bad.append(m)
-		if sp.feet.size() != (sp.legs.size() if Gear.UNDER.has(sp.style) else 0):
+		if sp.feet.size() != sp.legs.size():
 			bad.append(m + " has feet missing under it")
 		for i in range(sp.feet.size()):
 			if absf(sp.feet[i].y) >= absf(float(sp.legs[i][1])) or signf(sp.feet[i].y) != signf(float(sp.legs[i][1])):
