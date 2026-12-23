@@ -34,6 +34,7 @@ var bills: Array = []            # wanted
 var shops: Array = []            # {zone, name, p}
 var arts: Array = []             # painted banners of what is sold (tools/posters_ads.py)
 var vote_arts: Array = []        # and of who wants your vote
+var after := {"murals": [], "posters": [], "spoiled": {}, "dead": []}      # what your deeds put up here (aftermath.gd)
 var _turn := {}
 var _near: Array = []            # banners handed out: [name, where]
 const LIGHTS := [Color("#3ddcff"), Color("#ff4fc4"), Color("#8f7bff"), Color("#3dffb8")]      # what holograms are made of
@@ -52,7 +53,9 @@ func _init(game, sd: int, o := {}):
 	rule = str(o.get("rule", "")) if str(o.get("rule", "")) != "" else str(g.authority.key_of(si))
 	if not Copy.CAMPAIGNS.has(rule):
 		rule = str(RULERS.get(rule, "free_port"))
-	if bool(o.get("goods", true)):
+	if bool(o.get("goods", true)):          # not aboard a fleet's own ship: its walls are its own
+		if g.get("aftermath") != null:
+			after = g.aftermath.here(si)
 		_goods()
 	_politics()
 
@@ -108,13 +111,14 @@ func _painted():
 			if DISHES.has(k):
 				eat.append("food_" + str(k))
 	own.append("gun_" + str(HOUSE_GUN.get(items.house(), "revolver")))
-	arts = _some((own + eat + _some(rest, 6)).filter(func(n): return Banners.picture(n) != null), 99)
+	arts = _some((own + after.posters + eat + _some(rest, 6)).filter(func(n): return Banners.picture(n) != null), 99)
 
 func _politics():
 	for n in VOTE_LIKE.get(rule, range((Copy.CAMPAIGNS[rule] as Array).size()).map(func(i): return "%s_%d" % [rule, i])):
 		var c: Dictionary = Copy.CAMPAIGNS[str(n).rsplit("_", true, 1)[0]][int(str(n).rsplit("_", true, 1)[1])]
 		if str(g.people.rec(c.who).get("status", "active")) == "active" and Banners.picture("vote_" + str(n)) != null:
 			vote_arts.append("vote_" + str(n))
+	vote_arts = vote_arts.map(func(n): return after.spoiled.get(n, n))
 	for c in Copy.CAMPAIGNS[rule]:
 		if str(g.people.rec(c.who).get("status", "active")) != "active":
 			continue
@@ -224,6 +228,19 @@ func art(p: Vector2, what: String, room: Vector2) -> Dictionary:
 	_near.append([best.n, p])
 	best["tone"] = Banners.tube(best.n)
 	return best
+
+## The memorial of somebody who died (aftermath.gd), as a model name.
+func shrine(who: String) -> String:
+	return g.aftermath.shrine(who)
+
+## One banner as big as the room allows, as art() gives it.
+func fit(n: String, p: Vector2, room: Vector2) -> Dictionary:
+	var one := Banners.height(n, 1.0)
+	if one <= 0.0:
+		return {}
+	var w := minf(room.x, room.y / one)
+	_near.append([n, p])
+	return {"name": Adverts.art(n, w), "wide": w, "tall": w * one, "low": 0.0, "n": n, "tone": Banners.tube(n)}
 
 func _is_near(n: String, p: Vector2) -> bool:
 	return _near.any(func(q): return q[0] == n and (q[1] as Vector2).distance_to(p) < SAME)

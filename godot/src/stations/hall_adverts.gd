@@ -227,6 +227,19 @@ func _walls(f: int):
 		return
 	var big: Array = room.ads.fronts() if room.ads != null else []
 	var hung: Array = room.ads.hung.map(func(b): return b.p) if room.ads != null else []
+	var tall_ones: Array = big.filter(func(h): return h.up >= 2 and float(h.wide) >= 70.0)      # murals of your deeds first, near the lifts
+	var lift: Vector2 = room.lifts[0].p if not room.lifts.is_empty() else Vector2.ZERO
+	tall_ones.sort_custom(func(a, b): return lift.distance_squared_to(a.p) < lift.distance_squared_to(b.p))
+	var murals: Array = picks[0].after.murals.slice(0, 3)
+	for h in tall_ones:
+		if murals.is_empty():
+			break
+		if hung.any(func(q): return (q as Vector2).distance_to(h.p) < APART):
+			continue
+		hung.append(h.p)
+		var b: Dictionary = picks[0].fit(murals.pop_front(), h.p, Vector2(minf(float(h.wide) - 6.0, 140.0), minf(float(h.up) * STOREY - 14.0, 156.0)))
+		room.props[0].append([b.name, h.p + Vector2(0, 4), 0.0, room.HALL_SLOT, room.WALK_Z + 5.0, h.p.y + 4.0, 1.0])
+		room.lamps[0].append(h.p + Vector2(0, 26))
 	for h in room.house_fronts:          # {p: its foot's middle, up: storeys, wide}
 		if hung.any(func(q): return (q as Vector2).distance_to(h.p) < 60.0):
 			continue
@@ -244,6 +257,7 @@ func _floors(f: int):
 		return
 	var gr = room.FLOORS[f].grid
 	var spots_: Array = []
+	var dead: Array = picks[f].after.dead.duplicate() if f == 0 else []
 	for i in range(700):
 		var x := 2 + rng.randi() % maxi(1, gr.w - 4)
 		var y := 3 + rng.randi() % maxi(1, gr.h - 5)
@@ -254,7 +268,11 @@ func _floors(f: int):
 			continue
 		var news: bool = spots_.size() % 4 == 0 and _clear(f, p, Vector2(66, 34))
 		spots_.append(p)
-		if news:
+		if not news and not dead.is_empty():
+			var who: String = dead.pop_front()
+			room.props[f].append([picks[f].shrine(who), p, 0.0, room.HALL_SLOT, room.base_z(p), p.y, 1.0])
+			room.solids.append(Rect2(p - Vector2(25, 10), Vector2(50, 20)))
+		elif news:
 			_stand(f, "news", "news", p, Vector2(112, 30))
 		else:
 			_stand(f, "easel", "notice" if kind == "fleet" else "paper", p, Vector2(34, 12))

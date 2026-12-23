@@ -5,9 +5,13 @@ extends SceneTree
 ## ship:concord or base:vharr (a mothership or war base), or a site key such
 ## as city_terra or outpost_<planet>. stop: a shop's zone id (guns, cafe),
 ## "all" for every shop there, ad_FRAME_N for the Nth advert in that frame
-## (ad_news_0, ad_tag_3: art/adverts.gd), ad0 or ad1 for a hung keepsake banner, or
+## (ad_news_0, ad_tag_3: art/adverts.gd), is_NAME for the nearest thing whose
+## model or banner is called that (is_mural_ivy, is_shrine), ad0 or ad1 for a hung keepsake banner, or
 ## x:y in tiles; add @0.5 to look from
-## further away, and ^ or v before it to stand north or south of the shop.
+## further away (or 1.6 from nearer), and ^ or v before it to stand north or south of the shop.
+## In the environment: DEEDS=song_home,roake_dead,boss:ivy story flags and beaten
+## bosses, to see what they put on the walls (art/aftermath.gd); DRESS=ronin
+## the armour you wear.
 
 const Items := preload("res://src/stations/shop_items.gd")
 
@@ -41,6 +45,13 @@ func start():
 	g.ui.visible = false
 	g.S = g.new_state(true)
 	g.rebuild_all()
+	for d in OS.get_environment("DEEDS").split(",", false):
+		if d.begins_with("boss:"):
+			g.bosses.st().wins[d.trim_prefix("boss:")] = 1
+		else:
+			g.story.st().flags[d] = true
+	for slot in ["helmet", "torso", "legs"] if OS.has_environment("DRESS") else []:
+		g.personal.look()[slot] = OS.get_environment("DRESS")
 	if surface():
 		var st: Dictionary = g.landing.st()
 		st.site = place
@@ -128,6 +139,13 @@ func _process(_dt: float) -> bool:
 
 ## [floor, the shop's floor] for a stop, or [] if there is none here.
 func spot(room, s: String) -> Array:
+	if s.begins_with("is_"):
+		var best: Array = []
+		for f in range(1 if surface() else room.FLOORS.size()):
+			for pr in room.props if surface() else room.props[f]:
+				if str(pr[0]).contains(s.trim_prefix("is_")) and (best.is_empty() or (pr[1] as Vector2).distance_to(room.player.p) < (best[1] as Rect2).position.distance_to(room.player.p)):
+					best = [f, Rect2(pr[1] + Vector2(0, 44), Vector2.ZERO)]
+		return best
 	if s.begins_with("ad_"):
 		var want := int(s.get_slice("_", 2))
 		for f in range(1 if surface() else room.FLOORS.size()):

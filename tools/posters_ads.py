@@ -7,6 +7,7 @@ by name:
   food_<dish>    by the dish's key (personal.gd FOODS)
   shop_<zone>    a shop you can walk to, by its zone (shop_items.gd ZONES)
   vote_<ruler>_<n>   the campaigns of whoever rules (ad_copy.gd CAMPAIGNS)
+  after_<deed>   put up after something you did (art/aftermath.gd)
   way_<0..7>     the small plate under a shop's banner that points at it
 
 No prices and no places here: those change from game to game.
@@ -326,6 +327,22 @@ VOTES = [
     ("syndicate", 0, "lamplighter", ["PAY", "ON TIME"], "A FRIENDLY REMINDER", "HE KNOWS WHERE YOU PARK", "", "violet"),
 ]
 
+# ------------------------------------------------- after your deeds (aftermath.gd)
+
+
+def homecoming(k, r):
+    """The sixth ship with the little ships of her people round her."""
+    craft("vx_sixth_ship", (1, 0, -3), (-40, -10, 62), 40)
+    for loc, s in (((-15, 22, 12), 5.0), ((14, 26, 13), 4.0), ((15, 8, -13), 4.6), ((-13, 6, -15), 3.6)):
+        craft("vx_oruun_skiff", loc, (-34, -12, 58), s, 14, (1, 0.8, 0.4))
+    S.lights((1, 0.93, 0.8), (1, 0.7, 0.3), 1.9)
+    S.glows(((4, -14, 4), 14000, (1, 0.75, 0.35)))
+
+
+AFTER = [
+    ("home", "tall", ["SHE'S", "HOME"], "FORTY ABOARD. ALL FORTY.", "LISTEN TONIGHT", "CROSSROADS RING", "violet", homecoming),
+]
+
 
 def way(n):
     """The plate that hangs under a shop's banner: an arrow and THIS WAY."""
@@ -356,6 +373,8 @@ def make(posters):
     for rule, n, face, word, tag, foot, maker, mood in VOTES:
         nm = "vote_%s_%d" % (rule, n)
         out[nm] = poster(nm, "sheet", word, tag, foot, maker, mood, None, "", face=face, rays=MOODS[mood][1])
+    for k, shape, word, tag, foot, maker, mood, build in AFTER:
+        out["after_" + k] = poster("after_" + k, shape, word, tag, foot, maker, mood, build, "", stars=260)
     return out
 
 
