@@ -2,7 +2,7 @@ extends SceneTree
 ## The powers of the Relic sets (onfoot/powers.gd) big enough to judge, on a
 ## plain floor: a row a set, a column a moment (SHOW). A few seconds, where
 ## power_shot.gd shows them in a real site.
-##   godot --path godot -s res://tools/power_sheet.gd -- out.png [colossus,bull,vector] [zoom]
+##   godot --path godot -s res://tools/power_sheet.gd -- out.png [colossus,bull,...] [zoom]
 
 const Voxel = preload("res://src/art/voxel.gd")
 const Personal = preload("res://src/onfoot/personal.gd")
@@ -16,6 +16,11 @@ const SHOW := {
 	"bull": [{"run": {"t": 0.1, "dir": Vector2.RIGHT, "hits": [], "on": null}}, {"run": {"t": 0.6, "dir": Vector2.RIGHT, "hits": [], "on": null}}, {"run": {"t": 0.6, "dir": Vector2.DOWN, "hits": [], "on": null}},
 		{"run": {"t": 0.6, "dir": Vector2.LEFT, "hits": [], "on": null}}],
 	"vector": [{"flash": 0.6}, {"streaks": [{"a": Vector2(-55, 0), "b": Vector2.ZERO, "t": 0.06, "face": 0.0, "pose": "aim"}]}, {"decoy": true}, {"bursts": [{"p": Vector2(0, -10), "t": 0.12}]}],
+	"kestrel": [{"born": 1.0, "at": Vector3(12, 0, 52), "fly_to": Vector3(1, 0.5, 0), "flap": 0.6, "bank": 0.3}, {"born": 1.0, "at": Vector3(0, 0, 52), "fly_to": Vector3(0.2, 1, 0), "flap": 1.6},
+		{"born": 1.0, "at": Vector3(28, 0, 40), "fly_to": Vector3(0.7, 0.2, -0.8), "tuck": 1.0}, {"foe": {"marked": 4.0}, "born": 1.0, "at": Vector3(-10, 0, 56), "fly_to": Vector3(-1, 0.2, 0), "flap": 4.7}],
+	"revenant": [{"hook": {"p": Vector2(48, 24), "mode": "out"}}, {"hook": {"p": Vector2(52, 0), "mode": "drag"}}, {"up_t": 0.35}, {"up_t": 0.75}],
+	"oni": [{"rage": 8.0, "wake": 1.0, "roar": 0.2}, {"rage": 6.0, "wake": 1.0, "roar": 3.0}, {"rage": 6.0, "wake": 1.0, "roar": 3.0, "cut": {"n": 0, "t": 0.13, "dur": 0.27, "hit": true}, "swipes": [{"t": 0.05, "side": 1.0, "a": 0.6}]},
+		{"rage": 6.0, "wake": 1.0, "roar": 3.0, "leap": {"t": 0.12, "dir": Vector2.RIGHT}}],
 }
 
 class Stage extends RefCounted:
@@ -63,21 +68,31 @@ func _initialize():
 				pw.key = sets[i]
 				pw.kit = Powers.KITS[sets[i]].new(pw)
 				var state: Dictionary = SHOW[sets[i]][k].duplicate(true)
+				if state.has("foe"):
+					st.enemies = [{"p": st.player.p, "dead": false}.merged(state.foe)]
+					state.erase("foe")
 				var decoy: bool = state.has("decoy")
 				state.erase("decoy")
+				for q in ["at"]:
+					if state.has(q):
+						state[q] += Vector3(st.player.p.x, st.player.p.y, 0)
+				if sets[i] == "revenant":
+					kit_at(pw.kit, st)
 				for q in state:
 					if state[q] is Array:
 						for x in state[q]:
 							for w in ["p", "a", "b"]:
 								if x.get(w) is Vector2:
 									x[w] += st.player.p
+					elif state[q] is Dictionary and state[q].get("p") is Vector2:
+						state[q].p += st.player.p
 					elif state[q] is Dictionary and state[q].get("dir") is Vector2:
 						st.aim = state[q].dir
 						st.player.face = st.aim.angle()
 						st.player.moving = true
 					pw.kit.set(q, state[q])
 				pw.kit._ease({"rh": Vector3(9, 11, 16), "lh": Vector3(9, -11, 16)}, 9.0)
-				if sets[i] != "vector":
+				if sets[i] in ["colossus", "bull", "oni"]:
 					pw.kit._ease(_hands(sets[i], k, pw.kit), 9.0)
 				var pose: String = pw.pose()
 				per.draw(v, st.player.p, st.player.face, pw.lift(), st.player.p.y + 0.1, pose if pose != "" else "aim", {"torso": sets[i], "legs": sets[i], "helmet": sets[i], "pack": "", "head": "round", "hair": "crop", "guns": [{"key": "rifle"}], "gun": 0})
@@ -96,4 +111,9 @@ func _initialize():
 func _hands(key: String, k: int, kit) -> Dictionary:
 	if key == "colossus":
 		return [kit.REST, kit.UP, {"rh": Vector3(25, 3, 20), "lh": Vector3(6, -10, 19)}, kit.DOWN][k]
+	if key == "oni":
+		return [kit.REST, kit.REST, {"rh": Vector3(20, 0, 17), "lh": Vector3(7, -13, 13)}, kit.BACK][k]
 	return kit.HANDS
+
+func kit_at(kit, st):
+	kit.up_at = st.player.p

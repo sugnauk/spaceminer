@@ -18,6 +18,7 @@ from arc_pairs import EDGE, FAINT, HOT, LINE, WEB, cells, main, np
 # sleeve radius, sleeve, joint, trim, plate, hand
 ARMS = {"colossus": (1.6, "opt_iron", "dark", "opt_yellow", "opt_iron2", "dark"),
         "bull": (1.55, "wood_warm2", "dark", "brass", "gunmetal2", "dark"),
+        "oni": (1.55, "corv_navy2", "dark", "gold", "umbra_black", "dark"),
         }
 
 
@@ -178,6 +179,218 @@ def bull_print():
     return m
 
 
+# ----------------------------------------------------------------- Kestrel
+
+
+def kestrel_body():
+    """A hawk without its wings: beak along +x, tail along -x."""
+    m, x, y, z = light(58, 24, 22, (-6, 0, 0))
+    a = np.abs(y)
+    r = np.interp(x, (-16, -8, 2, 9, 13), (1.6, 4.4, 5.4, 4.2, 2.6))
+    body = (x > -16) & (x < 13) & ((a / r) ** 2 + ((z + 0.5) / (r * 0.95)) ** 2 < 1)
+    head = np.sqrt((x - 14) ** 2 + y ** 2 + (z - 2.2) ** 2) < 4.3
+    beak, _ = horn(x, y, z, [(16, 0, 2.4), (20, 0, 1.6), (21, 0, -1.6)], 2.0, 0.5)
+    u = np.clip((-x - 13) / 20.0, 0, 1)
+    tail = (x < -13) & (x > -33 + 0.035 * y ** 2) & (a < 2.2 + 8.4 * u) & (np.abs(z - 0.6 + 0.02 * y ** 2) < 0.9)
+    legs = np.zeros(x.shape, bool)
+    toes = legs.copy()
+    for s in (-1, 1):
+        on, _ = horn(x, y, z, [(-3, s * 2.6, -4), (-1, s * 3.2, -8)], 1.3, 0.9)
+        legs |= on
+        for q in (-1.6, 0, 1.6):
+            on, _ = horn(x, y, z, [(-1, s * 3.2, -8), (3, s * 3.2 + q, -8.4), (4.2, s * 3.2 + q * 1.3, -10)], 0.9, 0.4)
+            toes |= on
+    solid = body | head
+    skin = shell(solid, 1)
+    m.fill(solid, FAINT)
+    m.fill(skin, WEB)
+    m.fill(skin & ((np.floor(x) + np.floor(a * 0.7)) % 4 == 0) & (x < 9), LINE)      # breast feathers
+    m.fill(skin & (a < 0.6) & (z > 0), EDGE)
+    m.fill(tail, WEB)
+    m.fill(tail & (np.abs((a / (2.2 + 8.4 * u) * 3) % 1 - 0.5) > 0.4), LINE)
+    m.fill(tail & (np.abs(x + 27) < 1.2), EDGE)
+    m.fill(tail & (x < -31.4 + 0.035 * y ** 2), EDGE)
+    m.fill(legs, LINE)
+    m.fill(toes, HOT)
+    m.fill(beak, HOT)
+    m.fill(skin & head & (np.hypot(x - 15.6, z - 3.4) < 1.0), HOT)
+    m.fill(skin & head & (np.abs(z - 4.8) < 0.6) & (x > 12) & (a > 1.2), EDGE)       # a hard brow
+    return m
+
+
+def kestrel_wing():
+    """Its left wing, spread along +y from the hinge at y 0."""
+    m, x, y, z = light(38, 50, 8, (-3, 25, 0))
+    lead = np.interp(y, (0, 8, 19, 34, 48), (6.5, 8.5, 13.5, 8.0, -7.0))
+    trail = np.interp(y, (0, 10, 22, 34, 48), (-10.5, -13.5, -13.0, -16.5, -15.0))
+    n = np.where(y < 22, y / 3.6, 6.1 + (y - 22) / 4.6 + (lead - x) * 0.025)
+    f = n % 1                                                                    # which feather, and where in it
+    trail = trail + np.where(y < 22, 2.2, 3.0 + (y - 22) * 0.22) * (np.abs(f - 0.5) * 2) ** 2
+    mid = 1.6 * np.sin(np.clip(y / 48, 0, 1) * np.pi) - 0.4
+    on = (y > 0) & (y < 48) & (x < lead) & (x > trail) & (np.abs(z - mid) < 0.8 + 0.7 * (x > lead - 4))
+    m.fill(on, FAINT)
+    arm = on & (x > lead - 3.6)
+    cov = on & (x > lead - 9 + np.abs(f - 0.5) * 2)
+    m.fill(on & (np.floor(x) % 3 == 0), WEB)
+    m.fill(cov, WEB)
+    m.fill(on & (np.abs(f - 0.5) > 0.4) & ~cov, LINE)
+    m.fill(cov & (x < lead - 8 + np.abs(f - 0.5) * 2), LINE)
+    m.fill(on & (x < trail + 1.6), EDGE)
+    m.fill(arm, LINE)
+    m.fill(on & (x > lead - 1.6), EDGE)
+    m.fill(on & (x > lead - 1.6) & (np.abs(y - 19) < 3), HOT)
+    m.fill(on & (x < trail + 1.2) & (y > 30), HOT)
+    return m
+
+
+def kestrel_mark():
+    """Round the feet of whoever the hawk has seen: three talons, closing."""
+    m, x, y, z = light(50, 50, 2)
+    r, a = np.hypot(x, y), np.degrees(np.arctan2(y, x)) % 120
+    on = np.abs(z) < 0.5
+    m.fill(on & (np.abs(r - 18) < 0.6) & (a > 20) & (a < 100), LINE)
+    wide = np.interp(r, (11, 23), (0, 11))
+    hook = on & (r > 11) & (r < 23.5) & (np.abs(a - 60 + (r - 11) * 1.6) < wide)
+    m.fill(hook, EDGE)
+    m.fill(hook & (r < 15), HOT)
+    return m
+
+
+# ---------------------------------------------------------------- Revenant
+
+
+def revenant_hook():
+    """A grapnel, point along +x."""
+    m, x, y, z = light(44, 34, 34, (0, 0, 0))
+    r = np.hypot(y, z)
+    shaft = (x > -18) & (x < 14) & (r < 1.9)
+    tip = (x >= 12) & (x < 21) & (r < (21 - x) * 0.42)
+    eye = (np.abs(np.hypot(x + 18, z) - 2.6) < 1.1) & (np.abs(y) < 1.1)
+    m.fill(shaft, WEB)
+    m.fill(shaft & (np.floor((x + np.degrees(np.arctan2(z, y)) / 60) * 0.5) % 3 == 0), LINE)
+    m.fill(eye, EDGE)
+    m.fill(tip, EDGE)
+    m.fill(tip & (x > 16), HOT)
+    for k in range(3):
+        a = np.pi / 2 + k * 2 * np.pi / 3
+        c, s = np.cos(a), np.sin(a)
+        on, u = horn(x, y, z, curve((11, 0, 0), (13, c * 19, s * 19), (-9, c * 14.5, s * 14.5)), 2.3, 0.5)
+        m.fill(on, WEB)
+        m.fill(shell(on), LINE)
+        m.fill(on & (u > 0.55), EDGE)
+        m.fill(on & (u > 0.85), HOT)
+    m.fill((np.abs(x - 10) < 1.6) & (r < 3.4), EDGE)
+    return m
+
+
+def revenant_link():
+    m, x, y, z = light(16, 10, 4)
+    d = np.hypot(np.maximum(np.abs(x) - 3.4, 0), y)
+    on = (np.abs(d - 3.0) < 1.0) & (np.abs(z) < 1.1)
+    m.fill(on, LINE)
+    m.fill(on & (d > 3.1), EDGE)
+    return m
+
+
+def revenant_skull():
+    """The one that gets up again: a hooded skull, looking along +x."""
+    m, x, y, z = light(44, 44, 56)
+    a = np.abs(y)
+    dome = ((x + 1) / 12) ** 2 + (y / 11) ** 2 + ((z - 7) / 11.5) ** 2 < 1
+    jaw = (np.abs(x - 3) < 7 - (a / 4.5) ** 2) & (a < np.interp(z, (-14, -4), (4.6, 7.4))) & (z > -14) & (z <= 1)
+    face = dome | jaw
+    skin = shell(face)
+    m.fill(face, FAINT)
+    m.fill(skin & (np.floor(z) % 3 == 0), WEB)
+    eye = np.hypot((a - 4.9) / 1.2, z - 3.0 + (a - 4.9) * 0.25)                  # deep eyes, turned down at the ends
+    m.fill(skin & (x > 1) & (eye < 4.4), EDGE)
+    m.fill(face & (x > 1) & (eye < 3.2), 0)
+    m.fill(face & (np.abs(x - 3) < 1.6) & (eye < 1.5), HOT)
+    m.fill(skin & (x > 4) & (a < 1.7) & (np.abs(z + 1.6) < 1.8 - a * 0.7), HOT)
+    teeth = skin & (x > 4) & (z < -4.4) & (z > -11.6) & (a < 5.6)
+    m.fill(teeth, LINE)
+    m.fill(teeth & (np.floor(y + 50.5) % 3 != 0) & (np.abs(z + 8) > 0.6), EDGE)
+    hr = np.interp(z, (-26, -10, 8, 22), (19, 16.5, 16.5, 5))                     # the hood, open at the front
+    h = np.sqrt((x + 3) ** 2 + y ** 2)
+    hood = (np.abs(h - hr) < 0.9) & (x < 2 + (z - 4) * 0.12) & (z > -26 + 5 * np.abs(np.sin(np.arctan2(y, x + 3) * 6))) & (z < 22)
+    m.fill(hood, WEB)
+    m.fill(hood & (np.floor(np.degrees(np.arctan2(y, x + 3)) / 9) % 3 == 0), LINE)
+    m.fill(hood & (x > 0.4 + (z - 4) * 0.12), EDGE)
+    m.fill(hood & (z < -24.4 + 5 * np.abs(np.sin(np.arctan2(y, x + 3) * 6))), EDGE)
+    return m
+
+
+# --------------------------------------------------------------------- Oni
+
+
+def oni_claw():
+    """Three burning blades off the back of a right hand, along +x."""
+    m, x, y, z = light(52, 28, 22, (12, 0, 0))
+    for k in range(3):
+        s = (k - 1) * 6.0
+        far = (33, 37, 32)[k]
+        on, u = horn(x, y, z, curve((-6, s * 0.7, 2), (16, s * 1.25, 9), (far, s * 1.05, -6)), 2.5, 0.4)
+        sk = shell(on)
+        m.fill(on, WEB)
+        m.fill(sk & (np.floor(u * 16) % 2 == 0), LINE)
+        under = on & (z < np.interp(u, np.linspace(0, 1, 5), (2, 4.6, 4.4, 0.8, -6)) - 0.3)
+        m.fill(under | (on & (u > 0.72)), EDGE)
+        m.fill(on & (u > 0.86), HOT)
+        m.fill(under & (np.floor(u * 20) % 3 == 0), HOT)
+    bar = (np.abs(x + 5) < 2.4) & (np.abs(y) < 7.4) & (np.abs(z - 2) < 2.2)
+    m.fill(bar, WEB)
+    m.fill(shell(bar) & (np.abs(y) > 6), EDGE)
+    return m
+
+
+def oni_mask():
+    """A demon's face, looking along +x."""
+    m, x, y, z = light(40, 60, 60, (0, 0, 6))
+    a = np.abs(y)
+    wide = np.interp(z, (-16, -8, 2, 12, 17), (6, 11, 13.5, 12, 6))
+    deep = 9.5 * np.sqrt(np.clip(1 - (a / wide) ** 2, 0, 1)) + 2.5 * np.exp(-((a / 3.5) ** 2) - ((z + 1) / 4.5) ** 2)
+    face = (a < wide) & (z > -16) & (z < 17) & (x < deep) & (x > deep - 2.6)
+    m.fill(face, FAINT)
+    m.fill(face & (np.floor(z) % 3 == 0), WEB)
+    front = face & (x > deep - 1.3)
+    m.fill(front & (a > wide - 1.4), EDGE)
+    tilt = z - 5.2 - (a - 5.5) * 0.45
+    m.fill(front & (np.abs(tilt) < 1.9) & (np.abs(a - 6) < 3.6), HOT)                # slanted eyes
+    m.fill(front & (np.abs(tilt - 3.6) < 1.0) & (a > 1.2) & (a < 11.4), EDGE)       # under heavy brows
+    m.fill(front & (np.abs(z - 13 + a * 0.5) < 0.7) & (a < 6), LINE)
+    m.fill(front & (np.abs(np.hypot(a - 2.2, z + 1.6) - 1.2) < 0.6), EDGE)
+    grin = np.abs(z + 8.6 - (a / 8.6) ** 2 * 3.2)
+    m.fill(front & (grin < 3.4) & (a < 8.8), LINE)
+    m.fill(front & (grin < 2.4) & (a < 8.2) & (np.floor(y + 60.5) % 3 != 0), EDGE)
+    for s in (-1, 1):
+        for q, zz, to in ((6.4, -9.5, -1.0), (3.4, -6.4, -13.5)):                     # tusks up, fangs down
+            on, _ = horn(x, y, z, [(8, s * q, zz), (12.5, s * q * 1.08, (zz + to) / 2), (12, s * q * 1.1, to)], 1.6, 0.4)
+            m.fill(on, HOT)
+        on, u = horn(x, y, z, curve((3, s * 8, 14), (6, s * 25, 17), (7, s * 17, 34)), 3.2, 0.5)
+        m.fill(on, WEB)
+        m.fill(shell(on) & (np.floor(u * 18) % 2 == 0), LINE)
+        m.fill(on & (u > 0.7), EDGE)
+        m.fill(on & (u > 0.87), HOT)
+    return m
+
+
+def oni_slash():
+    """What a swipe leaves in the air, round your middle."""
+    m, x, y, z = light(90, 90, 2)
+    r, a = np.hypot(x, y), np.degrees(np.arctan2(y, x))
+    on = np.abs(z) < 0.5
+    u = (a + 62) / 124
+    for k in range(3):
+        mid = 25 + 7.5 * k
+        w = 2.5 * np.sin(np.clip(u, 0, 1) ** 1.6 * np.pi)
+        got = on & (u > 0) & (u < 1) & (np.abs(r - mid) < w)
+        m.fill(got, WEB)
+        m.fill(got & (r > mid - w * 0.3), LINE)
+        m.fill(got & (r > mid + w * 0.2), EDGE)
+        m.fill(got & (np.abs(r - mid - w * 0.5) < 0.6) & (u > 0.35), HOT)
+    return m
+
+
 # ------------------------------------------------------------------- parts
 
 arc_pairs.ARMS.update(ARMS)
@@ -185,7 +398,8 @@ PARTS = {"ring": ring}
 for _k in ARMS:
     PARTS[_k + "_arm"] = lambda key=_k: arc_pairs.upper(key)
     PARTS[_k + "_fore"] = lambda key=_k: arc_pairs.fore(key)
-for _n in ("colossus_fist", "colossus_crack", "bull_head", "bull_print"):
+for _n in ("colossus_fist", "colossus_crack", "bull_head", "bull_print", "kestrel_body", "kestrel_wing", "kestrel_mark",
+           "revenant_hook", "revenant_link", "revenant_skull", "oni_claw", "oni_mask", "oni_slash"):
     PARTS[_n] = globals()[_n]
 
 if __name__ == "__main__":

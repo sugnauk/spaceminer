@@ -10,6 +10,7 @@ extends RefCounted
 const Limbs := preload("res://src/art/limbs.gd")
 const Body := preload("res://src/onfoot/duels/body.gd")
 const Gait := preload("res://src/onfoot/gait.gd")
+const Blasts := preload("res://src/art/blasts.gd")
 
 const PX := 0.75                 # a fine voxel in world units
 const RING := 33.0               # the radius of its model, in world units
@@ -44,6 +45,9 @@ func held(aiming: bool) -> bool:
 	return aiming
 
 func away():
+	pass
+
+func kill(_e: Dictionary):
 	pass
 
 ## The set comes off.
@@ -156,6 +160,11 @@ func light(v, part: String, c: Vector3, w: Basis, order: float, big := 1.0, melt
 	var sp = v.sprite(n)
 	if sp != null and melt < 1.0 and big > 0.01:
 		v.put_limb(n, c, w, Vector3(0, 0, float(sp.depth) * float(sp.get("fine", 1.0)) * 0.5), 0.5 * big, maxf(0.0, melt), order, -INF, INF, v.energy(m.col(), heat).r)
+
+## Which way a face of light over you looks: at whoever is watching, and a
+## little the way you do.
+func looks() -> Basis:
+	return Basis(Vector3(0, 0, 1), PI * 0.5 - 0.5 * cos(float(s.player.face)))
 
 ## A flat piece of light on the floor, under everyone.
 func flat(v, part: String, p: Vector2, a: float, r: float, melt := 0.0, heat := 0.0):

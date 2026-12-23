@@ -17,6 +17,9 @@ const KITS := {
 	"colossus": preload("res://src/onfoot/powers/colossus.gd"),
 	"bull": preload("res://src/onfoot/powers/bull.gd"),
 	"vector": preload("res://src/onfoot/powers/vector.gd"),
+	"kestrel": preload("res://src/onfoot/powers/kestrel.gd"),
+	"revenant": preload("res://src/onfoot/powers/revenant.gd"),
+	"oni": preload("res://src/onfoot/powers/oni.gd"),
 }
 const FULL := 100.0
 const DOWN_T := 0.3               # s to go over, and to get up again
@@ -108,6 +111,11 @@ func spend(cost: float) -> bool:
 func fed(dmg: float):
 	if kit != null and not kit.busy():
 		charge = minf(FULL, charge + dmg * float(kit.FEED))
+
+## You put someone down.
+func kill(e: Dictionary):
+	if kit != null:
+		kit.kill(e)
 
 # ------------------------------------------------------- what the scene asks
 

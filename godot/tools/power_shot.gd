@@ -20,6 +20,9 @@ const MOMENTS := {
 	"colossus": [["punch", 40], ["block", 40], ["slam", 39]],
 	"bull": [["run", 26], ["wall", 60]],
 	"vector": [["blink", 7], ["decoy", 45]],
+	"kestrel": [["hawk", 40], ["dive", 24], ["struck", 36]],
+	"revenant": [["throw", 9], ["drag", 14], ["rise", 24]],
+	"oni": [["roar", 12], ["claws", 70], ["leap", 11]],
 }
 
 func _initialize():
@@ -77,6 +80,33 @@ func _begin(what: String):
 			room.player.p = w - dir * 150.0
 			_foe(w - dir * 80.0)
 			room.melee()
+		"hawk", "dive", "struck":
+			for i in range(3):
+				_foe(spot + dir * (70.0 + 30.0 * i) + side * (i * 40.0 - 40.0)).marked = 5.0
+			pw.kit.at = Vector3(spot.x, spot.y, 58.0) + Vector3(dir.x, dir.y, 0) * 20.0
+			pw.kit.turn = dir.angle() - 1.2
+			pw.kit.born = 1.0
+			pw.kit.dive = {}
+			pw.kit.rise = 9.0
+			if what != "hawk":
+				room.melee()
+		"throw", "drag":
+			_foe(spot + dir * 125.0)
+			_foe(spot + dir * 110.0 + side * 60.0)
+			room.melee()
+		"rise":
+			for i in range(5):
+				_foe(spot + Vector2.from_angle(TAU * i / 5.0) * 60.0)
+			room.player.shield = 0.0
+			room.player.hp = 0.0
+			room.die()
+		"roar", "claws", "leap":
+			_foe(spot + dir * (26.0 if what != "leap" else 100.0) + side * 8.0)
+			_foe(spot + dir * (30.0 if what != "leap" else 120.0) - side * 16.0)
+			_foe(spot + dir * 70.0 + side * 60.0)
+			room.melee()
+			if what == "leap":
+				room.reload()
 		"blink", "decoy":
 			for i in range(3):
 				_foe(spot + dir.rotated(-0.5 + i * 0.9) * 105.0 + side * 60.0).stagger = 0.0
@@ -137,7 +167,7 @@ func _process(_dt: float) -> bool:
 			room.bullets.append({"p": spot + dir * 110.0, "v": -dir * 500.0, "dmg": 1.0, "player": false, "life": 1.0, "col": Color("#ff6a4a"), "shot": "tracer"})
 	else:
 		Input.action_release("ads")
-	if moment == "punch" and frame == at + int(MOMENTS[key][step][1]) - 11:
+	if moment in ["punch", "claws"] and frame == at + int(MOMENTS[key][step][1]) - (11 if moment == "punch" else 9):
 		room.fire()
 	if frame == at + int(MOMENTS[key][step][1]) - 2:
 		root.size = BIG

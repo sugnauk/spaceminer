@@ -2531,7 +2531,9 @@ func feed_suit():
 	suit.set_prompt(prompt, at)
 
 func die():
-	if giant != null and not dead:
+	if dead or might.fall():
+		return
+	if giant != null:
 		giant.lost()
 	super()
 
