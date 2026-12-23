@@ -58,10 +58,10 @@ const ZONES := [
 	# v0.26: pay fines, settle warrants, check your standing
 	{"id": "law", "name": "SECURITY OFFICE", "sub": "Fines · warrants · standing", "sector": 5, "floor": "lobby", "row": "s", "col": 28, "front": "pillars"},
 	# --- Consumables: food, then stims and field supplies (boosts.gd)
-	{"id": "cafe", "name": "LONG HAUL ROASTERS", "sub": "Coffee, tea and buns", "sector": 2, "floor": "food", "row": "n", "col": 4, "front": "arch"},
-	{"id": "noodles", "name": "BELT NOODLES", "sub": "Noodles, hotpots and rations", "sector": 2, "floor": "food", "row": "n", "col": 12, "front": "awning", "ctr": "noodlebar"},
-	{"id": "grill", "name": "GRAV-GRILL", "sub": "Skewers, burgers and ribs", "sector": 2, "floor": "food", "row": "n", "col": 20, "front": "awning", "ctr": "noodlebar"},
-	{"id": "bar", "name": "THE SLAG PIT", "sub": "Bar · stout, fizz and sours", "sector": 2, "floor": "food", "row": "n", "col": 28, "front": "neon", "ctr": "bar"},
+	{"id": "cafe", "name": "LONG HAUL ROASTERS", "sub": "Coffee and local bakes", "sector": 2, "floor": "food", "row": "n", "col": 4, "front": "arch"},
+	{"id": "noodles", "name": "BELT NOODLES", "sub": "Noodles and local bowls", "sector": 2, "floor": "food", "row": "n", "col": 12, "front": "awning", "ctr": "noodlebar"},
+	{"id": "grill", "name": "GRAV-GRILL", "sub": "Skewers and local grills", "sector": 2, "floor": "food", "row": "n", "col": 20, "front": "awning", "ctr": "noodlebar"},
+	{"id": "bar", "name": "THE SLAG PIT", "sub": "Bar · stout and local pours", "sector": 2, "floor": "food", "row": "n", "col": 28, "front": "neon", "ctr": "bar"},
 	{"id": "food2", "name": "KICKSTART", "sub": "Combat stims", "sector": 2, "floor": "food", "row": "s", "col": 8, "front": "neon"},
 	{"id": "rations", "name": "LAST RESORT", "sub": "Field supplies · grenades and shield cells", "sector": 2, "floor": "food", "row": "s", "col": 16, "front": "pillars"},
 	# --- Outfitters
@@ -89,9 +89,20 @@ const ZONES := [
 ## The dish each food (personal.gd FOODS) shows on its display, its shop card
 ## and its slot in your pouch and fridge (food.py).
 const FOOD_MODEL := "vx_int_food_"
-## What each food place sells; a dish is on one menu only. The culture's own
-## dish joins the noodle bar (galaxy.culture).
-const MENU := {"cafe": ["coffee", "tea", "bun"], "noodles": ["noodles", "ration", "hotpot"], "grill": ["skewers", "burger", "ribs"], "bar": ["brew", "fizz", "sour"]}
+## What each food place sells: its staple, the same everywhere, then the two
+## dishes of the region you are in (region()). A dish is on one menu only.
+const STAPLE := {"cafe": "coffee", "noodles": "noodles", "grill": "skewers", "bar": "brew"}
+const REGION_MENU := {
+	"frontier": {"cafe": ["tea", "bun"], "noodles": ["ration", "hotpot"], "grill": ["burger", "ribs"], "bar": ["fizz", "sour"]},
+	"concord": {"cafe": ["orbit_tea", "star_cake"], "noodles": ["clear_broth", "rice_box"], "grill": ["reef_fish", "herb_cutlet"], "bar": ["senate_spritz", "white_vermouth"]},
+	"rust": {"cafe": ["boiler_tea", "slab_bread"], "noodles": ["scrap_stew", "bolt_dumplings"], "grill": ["furnace_sausage", "clan_roast"], "bar": ["coolant_shot", "banner_ale"]},
+	"vharr": {"cafe": ["resin_nectar", "spore_puffs"], "noodles": ["hive_jelly", "tendril_soup"], "grill": ["charred_carapace", "amber_grubs"], "bar": ["glow_sap", "brood_bitters"]},
+	"traders": {"cafe": ["gilded_mocha", "honey_twist"], "noodles": ["port_dumplings", "saffron_noodles"], "grill": ["lantern_crab", "spiced_kebab"], "bar": ["gamblers_fizz", "gold_rum"]},
+}
+## Trading stations outside free-port space that cook the free ports' food.
+const PORT_FOOD := ["crossroads"]
+## Where a region's food is sold, for a dish's card.
+const REGION_NAME := {"frontier": "on the Frontier", "concord": "in Concord space", "rust": "in Rustbanner space", "vharr": "in Vharr space", "traders": "at trading ports"}
 ## The real part each ship upgrade and gear slot shows (shipworks.py).
 const PART := "vx_sh_part_"
 const GEAR_SLOTS := ["weapon", "tractor", "scanner", "cargo", "engine", "reactor", "cooling", "aux", "bay"]
@@ -142,6 +153,26 @@ func culture() -> Dictionary:
 	if gx != null and gx.has_method("culture"):
 		return gx.culture(g.db.system_of(int(g.S.current)))
 	return {}
+
+## The region whose food is cooked here (a REGION_MENU key).
+func region() -> String:
+	var gx = g.get("galaxy")
+	if gx != null and PORT_FOOD.has(str(gx.sys(g.db.system_of(int(g.S.current))).get("key", ""))):
+		return "traders"
+	var k := str(culture().get("key", ""))
+	return k if REGION_MENU.has(k) else "frontier"
+
+## What a food place serves in a region.
+static func menu(zone: String, reg: String) -> Array:
+	return [STAPLE[zone]] + REGION_MENU[reg][zone]
+
+## The one region that cooks this dish, or "".
+static func region_of(dish: String) -> String:
+	for r in REGION_MENU:
+		for z in REGION_MENU[r]:
+			if REGION_MENU[r][z].has(dish):
+				return r
+	return ""
 
 ## Whose range the gun shop here sells (gun_data.gd HOUSES).
 func house() -> String:
@@ -287,7 +318,7 @@ func stock(zone: String) -> Array:
 		"pharmacy":
 			out.append({"kind": "medpen", "key": "medpen"})
 		"cafe", "noodles", "grill", "bar":
-			for k in MENU[zone]:
+			for k in menu(zone, region()):
 				out.append({"kind": "food", "key": k})
 		"food2":
 			for k in g.boosts.STIMS:
@@ -723,6 +754,9 @@ func info(item: Dictionary) -> Dictionary:
 			var f: Dictionary = p.FOODS.get(str(item.key), {})
 			d.name = str(f.get("name", item.key))
 			d.desc = "%s on foot for %d minutes." % [p.food_text(f), int(f.mins)]
+			var only := region_of(str(item.key))
+			if only != "":
+				d.desc += " Only %s." % REGION_NAME[only]
 			d.price = float(f.get("price", 0)) * markup("food")
 			d.verb = "Eat"
 			if g.get("gear") != null and float(p.st().fed) > 0.0:
