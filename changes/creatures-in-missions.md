@@ -5,3 +5,4 @@ bump: minor
 - Hunting animals turn up on Standard planet jobs, and a little more often on Veteran and Elite ones.
 - Three story missions have new company: Jackdaw Landing, Quittance and Lastlight Control.
 - Fixed: a badly hurt burrower could stay out of reach underground for ever. Hunting animals now run once, then fight to the end.
+- Fixed: in about one outlaw cave in fourteen, furniture closed the only way through and the job could not be finished.

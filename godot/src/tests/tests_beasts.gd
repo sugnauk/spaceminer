@@ -459,6 +459,21 @@ func test_dens():
 	ok(_lair("vault", 4, 5, {"foe": "guard", "illegal": true}).fauna == null, "none in a corporate facility")
 	g.scenes.exit({})
 
+## Is there a way from a to b for someone on foot, 4 px at a time?
+func _walkable(sc, a: Vector2, b: Vector2) -> bool:
+	var seen := {Vector2i.ZERO: true}
+	var todo: Array = [Vector2i.ZERO]
+	while not todo.is_empty():
+		var c: Vector2i = todo.pop_back()
+		var p := a + Vector2(c) * 4.0
+		if p.distance_to(b) < 24.0:
+			return true
+		for d in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.DOWN, Vector2i.UP]:
+			if not seen.has(c + d) and not sc.blocked(a + Vector2(c + d) * 4.0, 7.0):
+				seen[c + d] = true
+				todo.append(c + d)
+	return false
+
 func test_den_hunt():
 	_start()
 	var none: Array = []
@@ -466,6 +481,14 @@ func test_den_hunt():
 		if _hunters(_lair("bounty", 3, 4246 + i, {"wild": 2, "wild_kind": "stalker"})).size() != 2:
 			none.append(4246 + i)
 	ok(none.is_empty(), "asked for, they are always there %s" % str(none))
+	# caves whose way out was once closed by a row of lockers
+	var shut: Array = []
+	for sd in [10, 24, 36, 2009, 4243]:
+		var c = _lair("bounty", 3, sd, {"wild": -1})
+		for i in range(c.rooms.size()):
+			if not _walkable(c, c.player.p, c.clear_spot(c.room_centre(i))):
+				shut.append([sd, i])
+	ok(shut.is_empty(), "every room of a cave can be walked to %s" % str(shut))
 	# it runs once when nearly dead, not over and over out of reach
 	var wary = _lair("bounty", 3, 4242, {"wild": 1, "wild_kind": "burrower"})
 	var b: Dictionary = _hunters(wary)[0]

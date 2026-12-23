@@ -85,7 +85,7 @@ func _den(e: Array, sure: bool, n: int):
 	var rooms := _rooms().filter(open)
 	if rooms.size() > 1 and rng.randi() % 2 == 1:
 		rooms.push_front(rooms.pop_at(1))
-	if sure:                                      # it has to be somewhere: a side room behind a wall to blast, then any room
+	if sure:                                      # it has to be somewhere: a side room behind a sealed door, then any room
 		var rest: Array = sc.side_rooms() + [sc.goal_room]
 		rest.sort_custom(func(a, b): return sc.room_centre(a).distance_to(sc.exit_p) > sc.room_centre(b).distance_to(sc.exit_p))
 		rooms += _rooms() + rest
