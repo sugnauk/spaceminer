@@ -76,6 +76,7 @@ const FoeCompany := preload("res://src/onfoot/foe_company.gd")
 const Duel := preload("res://src/onfoot/duel.gd")
 const GunTricks := preload("res://src/onfoot/gun_tricks.gd")
 const ArcPairs := preload("res://src/onfoot/arc_pairs.gd")
+const Powers := preload("res://src/onfoot/powers.gd")
 const GunFx := preload("res://src/onfoot/gun_fx.gd")
 const GunData := preload("res://src/onfoot/gun_data.gd")
 const CargoFx := preload("res://src/art/cargo_fx.gd")
@@ -280,6 +281,7 @@ var duel = Duel.new(self)            # a boss you have to learn (duel.gd)
 var gfx = GunFx.new(self)   # each gun's own blast, round, hit and handling (gun_fx.gd)
 var tricks = GunTricks.new(self)   # what each gun of yours can do (gun_tricks.gd)
 var pair = ArcPairs.new(self)      # the blade and shield of a whole set of armour (arc_pairs.gd)
+var might = Powers.new(self)       # what other whole sets can do (powers.gd)
 var hurt_flash := 0.0
 var suit                          # the Suit HUD (src/ui/suit_hud.gd)
 var suit_t := 1.0
@@ -959,6 +961,7 @@ func _process(dt: float):
 	duel.step(dt)
 	tricks.step(dt)
 	pair.step(dt)
+	might.step(dt)
 	gfx.step(dt)
 	if not duel.shut_in():
 		SiteTwist.step(self, dt)
@@ -1093,7 +1096,7 @@ func step_player(dt: float):
 			aim = ma.normalized()
 	var aimed: bool = player.get("aim", false)
 	player.aim = bot.ads if bot != null else Input.is_action_pressed("ads") and not g.controls.ui_captures_any()
-	player.aim = pair.held(player.aim)
+	player.aim = might.held(pair.held(player.aim))
 	if player.aim and not aimed:
 		player.aim_t0 = t
 	var raw: Vector2 = g.controls.move_vector() if bot == null else bot.move_dir
@@ -1138,7 +1141,7 @@ func step_player(dt: float):
 
 ## What the job does to your pace: someone on your shoulders.
 func pace_mult() -> float:
-	return SiteOffer.pace(self) * brood.kin.pace() * company.pace() * pair.pace()
+	return SiteOffer.pace(self) * brood.kin.pace() * company.pace() * pair.pace() * might.pace()
 
 ## Sprint: hold the sprint key; on a pad or touch, push the stick all the
 ## way.
@@ -1190,7 +1193,7 @@ func eat_food() -> bool:
 ## sights, shooting, holding the aim stick or a hostile within FIGHT_R who
 ## has seen you raises the weapon, and you turn to face your aim.
 func in_stance() -> bool:
-	if player.aim or pair.out or player.get("stick_aim", false):
+	if player.aim or pair.out or might.busy() or player.get("stick_aim", false):
 		return true
 	if t - float(player.get("last_shot", -99.0)) < STANCE_T:
 		return true
@@ -1230,6 +1233,8 @@ func player_pose() -> String:
 		return act
 	if pair.pose() != "":
 		return pair.pose()
+	if might.pose() != "":
+		return might.pose()
 	var up: bool = player.get("stance", true) and float(player.roll) <= 0.0
 	if up:
 		player.out_till = t + OUT_T
@@ -1244,7 +1249,7 @@ func player_bob(pose: String) -> float:
 	if float(player.roll) > 0.0:
 		return 0.0                    # a low slide (acts.gd)
 	if pose.begins_with("act:"):
-		return Gait.bounce(float(player.walk), true, 0.5) if player.moving else 0.0
+		return (Gait.bounce(float(player.walk), true, 0.5) if player.moving else 0.0) + might.lift()
 	if pose in ["aim", "low", "idle"]:
 		return 0.0
 	if pose.begins_with("aim_"):
@@ -1332,6 +1337,9 @@ func reload():
 	if pair.out:
 		pair.special()
 		return
+	if might.busy():
+		might.special()
+		return
 	tricks.reload()
 	if float(player.reload) > 0.0 or int(player.ammo) >= int(stats().mag) or stats().has("regrow"):
 		return
@@ -1393,6 +1401,7 @@ func swapped():
 	player.burst_left = 0
 	tricks.swapped()
 	pair.away()
+	might.away()
 	gfx.want(str(g.personal.gun().get("key", "")))
 	g.audio.play("equip", Vector2.ZERO, -10.0)
 
@@ -1422,6 +1431,8 @@ func step_gun(gs: Dictionary, dt: float):
 func fire() -> bool:
 	if pair.out:
 		return pair.attack()
+	if might.busy():
+		return might.attack()
 	var may: bool = tricks.pull(stats())
 	player.pull_t = t
 	if float(player.cool) > 0.0 or float(player.reload) > 0.0 or int(player.get("burst_left", 0)) > 0 or not may:
@@ -1719,9 +1730,9 @@ func _move(p: Vector2, step: Vector2, r: float) -> Vector2:
 	return move(p, step, minf(r, 6.0))
 
 ## A quick strike in front of you; in a whole set that has one, its blade and
-## shield come out instead.
+## shield come out instead, or the set does what it can (powers.gd).
 func melee() -> bool:
-	if pair.toggle():
+	if pair.toggle() or might.press():
 		return false
 	if melee_cd > 0.0 or dead or float(player.roll) > 0.0:
 		return false
@@ -1769,7 +1780,7 @@ func hurt_player(dmg: float, from: Vector2, air := false):
 		return
 	if g.get("devmode") != null and g.devmode.god():
 		return                     # developer mode god mode
-	dmg = pair.guard(dmg, from, air)
+	dmg = might.guard(pair.guard(dmg, from, air), from, air)
 	if dmg <= 0.0:
 		return
 	dmg *= (1.0 if air else cover_mult(player.p, from)) * (1.0 - g.personal.damage_cut()) * (1.0 if air else tricks.guard(from))
@@ -1787,7 +1798,7 @@ func hurt_player(dmg: float, from: Vector2, air := false):
 		die()
 
 func die():
-	if dead or duel.fall():
+	if dead or might.fall() or duel.fall():
 		return
 	dead = true
 	player.hp = 0.0
@@ -2436,6 +2447,7 @@ func step_bullets(dt: float):
 					hurt_enemy(e, float(b.dmg) * tricks.hit(b, e), b.get("from", player.p), false, not b.has("from"))
 					if not b.has("from"):
 						pair.fed(float(b.dmg))
+						might.fed(float(b.dmg))
 					# shotgun pellets and heavy slugs shove the target back
 					if float(b.get("knock", 0.0)) > 0.0 and not e.dead and not e.has("duel") and not flies(e):
 						e.p = move(e.p, (b.v as Vector2).normalized() * float(b.knock), 7.0)
@@ -4038,6 +4050,7 @@ func draw_room(v):
 	else:
 		g.personal.draw(v, player.p, float(player.face), deck_z, player.p.y + 0.1, "act:work1:kneel", player_look())
 	pair.draw(v)
+	might.draw(v)
 	feel.draw(v)
 	acts.draw(v)
 	acts.draw_shots(v, GUN_H)
@@ -4094,6 +4107,8 @@ func draw_enemy(v, e: Dictionary):
 	if Cast.fight(v, e, z):              # someone out of the stories, as they always look
 		return
 	if acts.gave_up(v, e, tn, z):
+		return
+	if might.drawn_down(v, e, tn, z):
 		return
 	if brood.draw(v, e, z, tn) or robots.draw(v, e, z, tn) or wreckers.draw(v, e, z, tn) or company.draw(v, e, z, tn):
 		return
@@ -4256,6 +4271,8 @@ func ammo_load() -> float:
 func ammo_text() -> String:
 	if pair.out:
 		return pair.ammo_text()
+	if might.busy() and might.ammo_text() != "":
+		return might.ammo_text()
 	var gs: Dictionary = stats()
 	var n := spare_mags()
 	var tail := "REGROWS" if gs.has("regrow") else "%d MAG%s" % [n, "" if n == 1 else "S"]
@@ -4264,6 +4281,8 @@ func ammo_text() -> String:
 func hud_hints() -> Array:
 	if pair.out:
 		return pair.hints()
+	if might.busy():
+		return might.hints()
 	return [[g.controls.label("reload"), "Reload"], [g.controls.label("ads"), "Aim"]]
 
 ## A picture tile for every gun you carry, the drawn one lit.
@@ -4293,6 +4312,9 @@ func hud_tiles() -> Array:
 	if pair.key != "":
 		out.remove_at(1)
 		out.append_array(pair.tiles())
+	elif might.key != "":
+		out.remove_at(1)
+		out.append_array(might.tiles())
 	if player.has("stam"):
 		out.append({"icon": "stamina", "name": "Sprint", "col": Color("#ffb347"), "key": c.label("sprint"), "hot": bool(player.get("sprint", false)), "dim": stam < 1.0})
 	var bo = g.boosts
