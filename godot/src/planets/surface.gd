@@ -676,6 +676,10 @@ const MISSION_LOOKS := {
 	"den_ice": {"sun_dir": Vector3(-0.62, 0.42, 0.62), "sun_col": Color(0.84, 0.90, 1.0), "sun_power": 0.74, "amb_col": Color(0.17, 0.20, 0.27),
 		"fill_col": Color(0.27, 0.33, 0.42), "rim_col": Color(0.6, 0.8, 1.0), "zenith": Color(0.05, 0.08, 0.2), "haze": Color(0.42, 0.5, 0.68),
 		"ranges": Color(0.2, 0.27, 0.4), "fog": Color(0.45, 0.55, 0.72, 0.5), "lamp": Color(1.0, 0.68, 0.34), "lamp_k": 1.1, "lamp_r": 160.0},
+	# ... and a Storm ray's: under the thunderhead, slate light with a yellow band low in the west
+	"den_storm": {"sun_dir": Vector3(-0.60, 0.36, 0.70), "sun_col": Color(0.80, 0.84, 0.95), "sun_power": 0.62, "amb_col": Color(0.15, 0.16, 0.22),
+		"fill_col": Color(0.25, 0.28, 0.36), "rim_col": Color(0.86, 0.80, 0.62), "zenith": Color(0.06, 0.07, 0.12), "haze": Color(0.38, 0.38, 0.42),
+		"ranges": Color(0.17, 0.17, 0.22), "fog": Color(0.30, 0.31, 0.37, 0.55), "lamp": Color(1.0, 0.68, 0.34), "lamp_k": 1.1, "lamp_r": 160.0},
 	"camp": {"sun_dir": Vector3(-0.86, 0.12, 0.5), "sun_col": Color(1.0, 0.56, 0.32), "sun_power": 0.55, "amb_col": Color(0.12, 0.1, 0.16),
 		"fill_col": Color(0.25, 0.2, 0.28), "rim_col": Color(1.0, 0.5, 0.25), "zenith": Color(0.16, 0.12, 0.3), "haze": Color(0.95, 0.52, 0.3),
 		"ranges": Color(0.3, 0.2, 0.25), "fog": Color(0.9, 0.5, 0.3, 0.4), "lamp": Color(1.0, 0.55, 0.2), "lamp_k": 1.0, "lamp_r": 170.0},
@@ -694,6 +698,8 @@ func mission_look(lk: Dictionary):
 	var kind := str(map.get("kind", ""))
 	if kind == "den" and str(map.get("beast", "")) == "kraken":
 		kind = "den_ice"
+	elif kind == "den" and str(map.get("beast", "")) == "ray":
+		kind = "den_storm"
 	var ml: Dictionary = MISSION_LOOKS.get(kind, {})
 	if ml.is_empty():
 		return
@@ -733,7 +739,7 @@ func _base_look() -> Dictionary:
 
 ## v0.84 surface weather: the storm veil over the world (weather.gd).
 func _weather_setup():
-	wx = Weather.state(site, float(g.S.get("play_time", 0.0)))
+	wx = Weather.state(site, float(g.S.get("play_time", 0.0))) if giant == null or giant.rain() < 0.0 else {"kind": "thunder", "phase": "storm", "strength": 0.0, "left": 0.0}
 	veil = ColorRect.new()
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sm := ShaderMaterial.new()
@@ -763,6 +769,8 @@ func _weather_step():
 	if _dev_storm >= 0.0 and str(wx.kind) != "":
 		wx.strength = _dev_storm
 		wx.phase = "storm" if _dev_storm > 0.0 else "calm"
+	if giant != null and giant.rain() >= 0.0:
+		wx = {"kind": "thunder", "phase": "storm", "strength": giant.rain(), "left": 0.0}
 	if map.has("areas"):
 		wx.strength = float(wx.strength) * CITY_STORM      # the walls and towers of a capital break the storm
 	if veil == null:
@@ -1400,12 +1408,15 @@ func _process(dt: float):
 	if g == null or not started:
 		return
 	dt = duel.slow(feel.slow(dt))
+	if giant != null:
+		dt = giant.slow(dt)
 	t += dt
 	hurt_flash = maxf(0.0, hurt_flash - dt * 3.0)
 	var busy: bool = g.get("scenes") != null and g.scenes.busy()
 	if pfly != null:
 		pfly.step(dt)             # aboard and flying in or out: the site holds still
 	busy = busy or (g.get("entrances") != null and g.entrances.on())      # looking out over a new city
+	busy = busy or giant != null and giant.down > 0.0
 	if pfly == null and not dead and not leaving and not busy and modal == null and not duel.holds():
 		if not ride.is_empty():
 			_ride_step(dt)
@@ -1561,6 +1572,9 @@ func fire() -> bool:
 			g.notify("%s is a no-fire zone: weapons are locked" % str(site.name), Color("#ffb347"))
 		return false
 	return super.fire()
+
+func quick_rolls() -> bool:
+	return giant != null and giant.quick()
 
 func wild_shot(b: Dictionary, q: Vector2):
 	if giant != null:
@@ -2568,6 +2582,8 @@ func feed_suit():
 
 func die():
 	if giant != null and not dead:
+		if giant.fall():
+			return
 		giant.lost()
 	super()
 

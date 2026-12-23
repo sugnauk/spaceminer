@@ -59,6 +59,20 @@ const KINDS := {
 			{"key": "camp", "label": "Close to the camp and its ammunition", "at": [0.44, 0.80], "say": ""}],
 		"bait": "vx_gb_krak_winch", "bait_say": "The meat is down the hole. Get clear of it",
 		"parts": {"arms": "kr_hook", "crown": "kr_crown", "fins": "kr_fin", "eye": "kr_eye"}, "always": "kr_ink", "trophy": "vx_gb_krak_hook"},
+	"ray": {"name": "Storm ray", "biomes": ["ashland", "ironwood"], "tier": 4, "cuts": [0.6, 0.25], "den": "rock", "zoom": 0.45, "pan": 440.0, "lair": [0.5, 0.40],
+		"names": ["Old Thunderhead", "The Grey Sail", "Mother Squall", "Long Weather", "The Ninth Wave", "Blue Agnes", "The Quiet Before"],
+		"desc": "%s, a Storm ray, has brought down every survey drone sent over %s on %s. It never lands. It drinks lightning, and it hangs lightning under itself. Track it, call a storm down and kill it",
+		"slabs": [[0.13, 0.42], [0.31, 0.66], [0.37, 0.22], [0.63, 0.24], [0.69, 0.68], [0.87, 0.40]],
+		"signs": [
+			{"key": "scar", "label": "Look at the burnt lines", "at": [0.235, 0.50], "model": "vx_gb_ray_scar", "k": 1.0, "a": 0.12, "say": "Three lines burnt into the rock, side by side, a stride apart. You know what to look for now: more warning before it strikes"},
+			{"key": "wreck", "label": "Look at the fallen drone", "at": [0.79, 0.58], "model": "vx_gb_ray_wreck", "k": 1.0, "a": 0.3, "say": "The drone went into its wing before it fell: one vein on its right side is half cut already"},
+			{"key": "roost", "label": "Look at the worn spire", "at": [0.5, 0.17], "model": "vx_gb_ray_roost", "k": 1.0, "a": 0.0, "say": "Rubbed smooth where it hangs to feed. It holds still for longer than you would think: that is when to shoot"}],
+		"baits": [
+			{"key": "spires", "label": "Among the storm spires: cover, and it will feed close by", "at": [0.5, 0.50], "say": ""},
+			{"key": "open", "label": "Out on the open rock: room to run", "at": [0.31, 0.42], "say": ""},
+			{"key": "camp", "label": "Close to the camp and its ammunition", "at": [0.47, 0.80], "say": ""}],
+		"bait": "vx_gb_ray_rod", "bait_say": "The rod is calling the lightning down. Get clear of it",
+		"parts": {"left": "sr_vein", "right": "sr_vein", "tail": "sr_sting", "horns": "sr_scoop"}, "always": "sr_spark", "trophy": "vx_gb_ray_blade"},
 }
 const DATE := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
@@ -174,6 +188,7 @@ static func date(t: float) -> String:
 const Worm := preload("res://src/planets/giants/worm_body.gd")
 const Hill := preload("res://src/planets/giants/hill_body.gd")
 const Kraken := preload("res://src/planets/giants/kraken_body.gd")
+const Ray := preload("res://src/planets/giants/ray_body.gd")
 
 ## What hangs in the armoury: the last of each kind you killed, newest first.
 func heads() -> Array:
@@ -210,4 +225,6 @@ func draw_head(v, p: Vector2, lift: float, kind: String, order: float, lit := fa
 				v.put_limb("vx_gb_krak_" + what, q, b, pivot, s, 0.08 if lit else 0.0, order + 0.02 + n[0] * 0.001)
 			var look := Vector3(0.16, 0.9, -0.10).normalized()
 			Kraken.skull(put, Vector3(p.x - 2.0, p.y - 2.0, lift + 48.0), Kraken.skull_way(look), {"open": 0.6, "frown": 0.6}, Vector3(0, v.view_tan, 1).normalized(), 0.50)
+		"ray":
+			Ray.bust(v, Vector3(p.x - 1.0, p.y - 2.0, lift + 48.0), 0.36, order + 0.02, 0.08 if lit else 0.0)
 	v.add_light(p + Vector2(0, 40), lift + 60.0, 92.0, Color(1.0, 0.82, 0.6), 1.5 if lit else 1.0)

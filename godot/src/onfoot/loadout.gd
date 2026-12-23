@@ -82,6 +82,10 @@ const LOOT := {
 	"kr_fin": {"name": "Kraken fin", "size": 2, "stack": 2, "value": 2400.0, "col": "#35425f", "icon": "hide"},
 	"kr_eye": {"name": "Kraken eye", "size": 1, "stack": 2, "value": 3400.0, "col": "#54f0ff", "icon": "gem"},
 	"kr_ink": {"name": "Kraken light gland", "size": 1, "stack": 2, "value": 1800.0, "col": "#1d8fa8", "icon": "drop"},
+	"sr_vein": {"name": "Storm ray vein", "size": 2, "stack": 2, "value": 3000.0, "col": "#7fe6ff", "icon": "gem"},
+	"sr_sting": {"name": "Storm ray sting", "size": 2, "stack": 2, "value": 3200.0, "col": "#8aa6e6", "icon": "horn"},
+	"sr_scoop": {"name": "Storm ray scoop", "size": 2, "stack": 2, "value": 2600.0, "col": "#2b3f68", "icon": "horn"},
+	"sr_spark": {"name": "Storm gland", "size": 1, "stack": 2, "value": 1900.0, "col": "#36bdea", "icon": "drop"},
 	"trophy": {"name": "Alpha trophy", "size": 2, "stack": 1, "value": 1500.0, "col": "#ffb347", "icon": "horn"},
 }
 ## Slots a suit piece takes in the pack.

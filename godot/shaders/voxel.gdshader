@@ -38,6 +38,7 @@ render_mode unshaded;
 uniform sampler2D palette : filter_nearest;     // 256 wide: colour; (emit/4, metal); then the same two rows for each book (book_row)
 uniform sampler2D tints : filter_nearest;       // 64 x 5: mineral colours; livery trim; energy colours; wardrobe (2 rows)
 uniform sampler2D cloths : filter_nearest;      // capes and coat tails, a row each (onfoot/cloth.gd)
+uniform sampler2D skins : filter_nearest;       // how the bent ones among them hang (art/bent.gd)
 uniform sampler2D limbs : filter_nearest;       // parts of the giant beasts, posed any way round, a row each (art/limbs.gd)
 uniform vec3 sun_dir = vec3(-0.55, -0.6, 0.58); // toward the sun; game axes (+y down)
 uniform vec3 sun_col : source_color = vec3(1.0, 0.945, 0.84);   // #FFF1D6, shared with the planet
@@ -237,15 +238,39 @@ int cloth_vox(sampler2D tex, ivec2 c, int z, ivec2 size, int row, vec4 h0, vec4 
 	return m;
 }
 
+// A skin (art/bent.gd): a limb that is bent along its y as well, wings and
+// body in one. Where the bent thing has a voxel at p, which of the flat model
+// that is. A row of skins: 0 = (first knot's y, one over the step, knots,
+// middle x), 1 and 2 = how bright veins 1-3 are and the beat's phase, a side
+// each, 3 = (charge, middle z, , ), 4 and 5 = the box it all fits in, then a
+// knot a texel: (y in the model, height there, height gained per voxel of x,
+// how far back it is swept).
+vec3 skin_at(vec3 p, int skin) {
+	vec4 a = texelFetch(skins, ivec2(0, skin), 0);
+	float u = (p.y - a.x) * a.y;
+	float i = floor(u);
+	if (i < 0.0 || i >= a.z - 1.0) return vec3(-1.0);
+	vec4 k0 = texelFetch(skins, ivec2(6 + int(i), skin), 0);
+	vec4 k1 = texelFetch(skins, ivec2(7 + int(i), skin), 0);
+	vec4 k = mix(k0, k1, u - i);
+	float mz = texelFetch(skins, ivec2(3, skin), 0).y;
+	float flatness = clamp(1.0 / max((k1.x - k0.x) * a.y, 1.0), 0.2, 1.0);       // a steep wing is no thicker for it
+	float x = p.x - k.w;
+	return vec3(x, k.x, mz + (p.z - mz - k.y - k.z * (x - a.w)) * flatness);
+}
+
 // A limb (modulate g 0.81; b = its row in the limb table + 1): a model turned
 // any way in space, not only about the upright axis. Its voxels stay square to
 // the world: each one looks up which voxel of the model has turned to there.
 // Row: 0 = (height of the box it turns in, the model's own depth, the ground: nothing
 // under this height shows, nor the model past this x);
 // 1-3 = the turn and shift from the box back into the model.
-int limb_vox(sampler2D tex, ivec2 c, int z, ivec2 size, int depth, mat3 turn, vec3 shift, ivec2 cut) {
+int limb_vox(sampler2D tex, ivec2 c, int z, ivec2 size, int depth, mat3 turn, vec3 shift, ivec2 cut, int skin) {
 	if (z < cut.x) return 0;
-	ivec3 q = ivec3(floor(turn * (vec3(vec2(c), float(z)) + 0.5) + shift));
+	vec3 at = turn * (vec3(vec2(c), float(z)) + 0.5) + shift;
+	if (skin >= 0) at = skin_at(at, skin);
+	ivec3 q = ivec3(floor(at));
+	if (q.x < 0) return 0;
 	if (q.z >= depth || q.x >= cut.y) return 0;
 	return vox(tex, q.xy, q.z, size);
 }
@@ -330,6 +355,7 @@ void fragment() {
 	vec3 shift = vec3(0.0);
 	int ldepth = 0;
 	ivec2 lcut = ivec2(0);
+	int skin = -1;
 	if (limb) {
 		int row = int(zmax + 0.5) - 1;
 		vec4 l0 = texelFetch(limbs, ivec2(0, row), 0);
@@ -339,7 +365,8 @@ void fragment() {
 		turn = transpose(mat3(a.xyz, b.xyz, d.xyz));
 		shift = vec3(a.w, b.w, d.w);
 		zmax = max(l0.x, 1.0);
-		ldepth = int(l0.y + 0.5);
+		ldepth = int(l0.y + 0.5) % 1000;            // and over that, its row of skins + 1
+		skin = int(l0.y + 0.5) / 1000 - 1;
 		lcut = ivec2(l0.zw);
 	}
 	float cutz = 1e6;
@@ -420,8 +447,10 @@ void fragment() {
 			vec3 o = turn * vec3(a, zmax) + shift;
 			vec3 r = turn * vec3(dir, -1.0 / k);
 			vec3 iv = 1.0 / mix(r, vec3(1e-5), lessThan(abs(r), vec3(1e-5)));
-			vec3 u0 = -o * iv;
-			vec3 u1 = (vec3(vec2(size), float(depth)) - o) * iv;
+			vec3 b0 = skin < 0 ? vec3(0.0) : texelFetch(skins, ivec2(4, skin), 0).xyz;
+			vec3 b1 = skin < 0 ? vec3(vec2(size), float(depth)) : texelFetch(skins, ivec2(5, skin), 0).xyz;
+			vec3 u0 = (b0 - o) * iv;
+			vec3 u1 = (b1 - o) * iv;
 			vec3 lo = min(u0, u1);
 			vec3 hi = max(u0, u1);
 			float t0 = max(max(max(lo.x, lo.y), lo.z) - 1.5, 0.0);
@@ -458,7 +487,7 @@ void fragment() {
 				for (int zz = 0; zz < 4; zz++) {
 					int z = z0 - zz;
 					if (over || z < z1 || z < 0) break;
-					int m = cloth ? cloth_vox(TEXTURE, c, z, size, crow, c0, c1) : limb ? limb_vox(TEXTURE, c, z, size, depth, turn, shift, lcut) : vox(TEXTURE, c, z, size);
+					int m = cloth ? cloth_vox(TEXTURE, c, z, size, crow, c0, c1) : limb ? limb_vox(TEXTURE, c, z, size, depth, turn, shift, lcut, skin) : vox(TEXTURE, c, z, size);
 					if (melt > 0.0 && m > 0 && hash(vec2(c) + float(z) * 7.31) < melt) m = 0;
 					if (cutting) {
 						bool ih = in_hole(c);
@@ -684,7 +713,7 @@ void fragment() {
 			vec3 o = i < 6 ? vec3(i / 2 == 0 ? 1.0 : 0.0, i / 2 == 1 ? 1.0 : 0.0, i / 2 == 2 ? 1.0 : 0.0) * (i % 2 == 0 ? 2.2 : -2.2)
 				: vec3(i % 2 == 0 ? 1.0 : -1.0, (i / 2) % 2 == 0 ? 1.0 : -1.0, i < 10 ? 1.0 : -1.0) * 3.1;
 			vec3 s = at + o;
-			if (s.z > 0.0 && limb_vox(TEXTURE, ivec2(floor(s.xy)), int(floor(s.z)), size, depth, turn, shift, lcut) > 0) {
+			if (s.z > 0.0 && limb_vox(TEXTURE, ivec2(floor(s.xy)), int(floor(s.z)), size, depth, turn, shift, lcut, skin) > 0) {
 				away -= o;
 				full += 1.0;
 			}
@@ -751,6 +780,20 @@ void fragment() {
 			}
 		}
 	}
+	if (skin >= 0 && mat >= 192 && mat < 198) {
+		// a vein: as bright as its wing's, the beat running out along it
+		vec3 at = skin_at(turn * vec3(hp - sn * 0.5, max(hz - (side ? 0.0 : 0.5), 0.0)) + shift, skin);
+		float off = at.y - float(size.y) * 0.5;
+		vec4 own = texelFetch(skins, ivec2(off < 0.0 ? 1 : 2, skin), 0);
+		float charge = texelFetch(skins, ivec2(3, skin), 0).x;
+		int vein = (mat - 192) / 2;
+		float lv = vein == 0 ? own.x : vein == 1 ? own.y : own.z;
+		float beat = pow(0.5 + 0.5 * sin(abs(off) * 0.045 - own.w - float(vein) * 0.9), 5.0);
+		float k2 = lv * (0.62 + 0.75 * beat) * (1.0 + charge);
+		vec3 cold = mat % 2 == 0 ? vec3(0.10, 0.09, 0.20) : vec3(0.07, 0.10, 0.22);       // gone out: a dark scar
+		albedo = mix(cold, mix(albedo, vec3(1.0), clamp(charge * 0.45, 0.0, 0.7)), clamp(lv * 1.6, 0.0, 1.0));
+		emit *= k2;
+	}
 	if (energy >= 0) {
 		vec4 en = texelFetch(tints, ivec2(energy, 2), 0);
 		float ht = mat >= 154 && mat <= 161 ? float(161 - mat) / 7.0 : 0.12 + 0.75 * dot(albedo, vec3(0.3, 0.55, 0.15));
@@ -778,7 +821,7 @@ void fragment() {
 		vec3 to = normalize(vec3(sun_dir.xy * vec2(1.0, 1.0), sun_dir.z));
 		for (int i = 1; i <= 16; i++) {
 			s += to * (1.0 + 0.16 * float(i));
-			if (limb_vox(TEXTURE, ivec2(floor(s.xy)), int(floor(s.z)), size, depth, turn, shift, lcut) > 0) { shadow = mix(shade_min, 0.7, float(i) / 16.0); break; }
+			if (limb_vox(TEXTURE, ivec2(floor(s.xy)), int(floor(s.z)), size, depth, turn, shift, lcut, skin) > 0) { shadow = mix(shade_min, 0.7, float(i) / 16.0); break; }
 		}
 	}
 	bool unsunned = side && n.z == 0.0 && diff <= 0.0 && dot(sn, lt) <= 0.0;      // a wall facing away from the sun is as dark with a shadow on it as without
