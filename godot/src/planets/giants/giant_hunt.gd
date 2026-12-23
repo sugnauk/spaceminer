@@ -52,7 +52,7 @@ var camp := Vector2.ZERO
 var refilled := false
 var lair := Vector2.ZERO
 var pit := {"p": Vector2.ZERO, "r": 180.0, "d": 0.0, "to": 0.0, "pull": 0.0}
-var bed: SandBed                 # the sand where it moves, null on a plain
+var bed: SandBed                 # the sand or earth where it moves
 var cam_k := 0.0
 var card := -9.0                 # when its name came up
 var bait_at := Vector2.ZERO
@@ -79,8 +79,8 @@ func _init(scene, at: Node):
 	if icy:
 		lake = IceLake.new(self, at)
 	floor_z = sc.site_lift(lair)
-	if not plain and not icy:
-		bed = SandBed.new(self, at, sc.look, sc.map.land.get("pal", {}))
+	if not icy:
+		bed = SandBed.new(self, at, sc.look, sc.map.land.get("pal", {}), plain)
 	beast = BEASTS[str(terms.kind)].new(self)
 	if bool(terms.get("gone", false)):
 		phase = "gone"
@@ -571,8 +571,9 @@ func focus(home: Vector2) -> Vector2:
 		return home
 	var b: Vector2 = beast.look_at()
 	var fall: bool = phase == "dead" or beast.frac() <= 0.0          # its end is worth looking away for
-	var d: Vector2 = (b - home).limit_length(420.0 if fall else 330.0 if plain else 260.0)
-	return home + d * (0.85 if fall else 0.55) * smoothstep(0.0, 1.0, cam_k)
+	var up: float = beast.rising() if beast.has_method("rising") else 0.0
+	var d: Vector2 = (b - home).limit_length(420.0 if fall else 330.0 + 90.0 * up if plain else 260.0)
+	return home + d * (0.85 if fall else 0.55 + 0.14 * up) * smoothstep(0.0, 1.0, cam_k)
 
 # ----------------------------------------------------------------- drawing
 
