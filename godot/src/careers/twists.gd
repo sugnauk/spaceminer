@@ -70,9 +70,9 @@ func _pick(pool: Array, seed_v: int) -> String:
 	return str(pool[absi(seed_v) % pool.size()])
 
 ## jobs.on_accept() calls this: the job's hidden twist. Easy jobs only get a
-## distress call, and the guided first fight (ladder rung 0) gets nothing.
+## distress call, and a new pilot's first job (`starter`, ladder rung 0) gets nothing.
 func on_accept(o: Dictionary):
-	if o.has("mtwist"):
+	if o.has("mtwist") or o.has("starter"):
 		return
 	if bool(o.get("ladder", false)) and int(o.get("rung", -1)) == 0:
 		return
