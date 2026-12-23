@@ -280,45 +280,11 @@ func _person_row(k: String, w: float) -> Control:
 
 # ------------------------------------------------------------------- map
 
-## Local: the radar at full size. Click to set a waypoint.
+## Local: the planet you're at, its ring and its belt (ui/belt_map.gd).
 func build_local(body: VBoxContainer):
 	if g.controls.on_foot():
-		body.add_child(ui.wrap_lbl("The local map shows the space around your ship. You're on foot: the Area tab has the floor plan of where you are.", 8, Style.DIM, _w()))
-	var cs: Vector2 = ui.content_size()
-	var side := clampf(minf(cs.x - 300.0, cs.y - 40.0), 280.0, 760.0)
-	var mm: Control = ui.Minimap.new(g)
-	mm.custom_minimum_size = Vector2(side, side)
-	var info := VBoxContainer.new()
-	info.custom_minimum_size.x = 276
-	info.add_theme_constant_override("separation", 6)
-	var wi := int(g.S.current)
-	info.add_child(Kit.text(ui, "title", str(g.db.planets[wi].name).to_upper(), Color.WHITE))
-	info.add_child(ui.lbl(str(g.db.systems[g.db.system_of(wi)].name) + "  ·  " + str(g.db.planets[wi].env.get("label", "")), 8, Style.DIM))
-	# v0.205 (UI overhaul stage 6): this place at a glance, as stat tiles
-	var tg := GridContainer.new()
-	tg.columns = 3
-	tg.add_theme_constant_override("h_separation", 4)
-	tg.add_theme_constant_override("v_separation", 4)
-	var w: Dictionary = g.S.worlds[wi]
-	var wg = ui.w_galaxy
-	tg.add_child(wg._tile("ROCKS", str(w.rocks.size()), -1.0, Style.TEXT))
-	tg.add_child(wg._tile("VEHICLES", str(w.units.size()), -1.0, Style.CYAN))
-	tg.add_child(wg._tile("ORE / S", str(snappedf(float(g.industry.flow_of(wi).r_delivered), 0.1)), -1.0, Style.GOLD))
-	var si: int = g.db.system_of(wi)
-	if g.get("authority") != null:
-		var n: Dictionary = g.authority.numbers(si)
-		tg.add_child(wg._tile("SECURITY", str(g.authority.level_name(si)), float(n.coverage) / 100.0, Style.CYAN))
-		tg.add_child(wg._tile("CRIME", str(int(n.crime)), float(n.crime) / 100.0, Style.BAD))
-		tg.add_child(wg._tile("DANGER", str(g.authority.danger_name(si)), -1.0, g.authority.danger_col(si)))
-	info.add_child(tg)
-	info.add_child(ui.wrap_lbl("Click the map to set a waypoint: autopilot flies you there. Coloured dots are your vehicles by role.", 8, Style.TEXT, 250))
-	info.add_child(ui.btn("Logistics overlay: %s  %s" % ["on" if g.overlay else "off", g.controls.hotkey("overlay")], func(): g.overlay = not g.overlay, false, "Industry routes over the belt", 8))
-	var tr: Dictionary = g.marks.tracked() if g.get("marks") != null else {}
-	if not tr.is_empty():
-		info.add_child(Kit.text(ui, "label", "Tracked mission", g.marks.MISSION))
-		info.add_child(ui.wrap_lbl("%s\n%s" % [str(tr.title), g.marks.where_text(tr)], 8, Style.TEXT, 250))
-	info.add_child(ui.btn("Galaxy and system map", func(): ui.open("galaxy"), false, "", 8))
-	body.add_child(ui.hbox([mm, info]))
+		body.add_child(ui.wrap_lbl("The local map shows the space around your ship. You're on foot: the Area tab has the map of where you are.", 8, Style.DIM, _w()))
+	preload("res://src/ui/belt_map.gd").build(ui, body)
 
 # ------------------------------------------------------------------ ship
 

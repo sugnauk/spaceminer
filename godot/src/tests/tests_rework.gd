@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_outside, test_base_armoury, test_base_workshop, test_base_reach, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light, test_fish_tank]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ship_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_outside, test_base_armoury, test_base_workshop, test_base_reach, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light, test_fish_tank]
 
 func run_all():
 	for s in suites():
@@ -2790,7 +2790,7 @@ func test_ships_v24():
 			cheapest = minf(cheapest, float(h.price))
 			dearest = maxf(dearest, float(h.price))
 		ok((g.hull_lock(i) == "") != h.has("earned"), "%s is for sale for credits alone, or only earned" % h.name)
-	ok(keys.size() == 55 and keys.has("blackcap") and keys.has("cormorant") and keys.has("skiff") and keys.has("nightjar") and keys.has("halberd") and keys.has("lifeline") and keys.has("ghostrunner"), "55 hulls including the new ones, the fighters and the Skiff starter")
+	ok(keys.size() == 61 and keys.has("blackcap") and keys.has("cormorant") and keys.has("skiff") and keys.has("nightjar") and keys.has("halberd") and keys.has("lifeline") and keys.has("ghostrunner"), "61 hulls including the new ones, the fighters and the Skiff starter")
 	ok(cheapest >= 10000.0 and dearest >= 3000000.0, "ships cost from 10k up to millions")
 	var old_hull := int(g.S.hull_id)
 	var old_cr := float(g.S.credits)
@@ -4535,6 +4535,107 @@ func test_crowds():
 ## v0.25 Ship Sales Hall (#57): every hull on show at true scale, and the
 ## deal panel's buy and insure paths; rentals (rentals.gd): fee, rules,
 ## expiry when docked and in flight, losing a rented ship.
+## The grand ship hall (ship_hall.gd): every ship on sale at full size, by
+## type, open to walk into.
+func test_ship_hall():
+	var ex = g.exchange
+	var keep_wi := int(g.S.current)
+	var old_cr := float(g.S.credits)
+	var old_hull := int(g.S.hull_id)
+	var old_owned: Array = g.S.hull_owned.duplicate()
+	g.S.credits = 5000000.0
+	var Hall = load("res://src/stations/sales_hall.gd")
+	var found := {}
+	for wi in range(g.db.planets.size()):
+		g.S.current = wi
+		var nm := str(g.db.systems[g.db.system_of(wi)].name)
+		if Hall.scene_for(g) == Hall.GRAND and not found.has(nm):
+			found[nm] = wi
+	ok(found.size() == Hall.GRAND_AT.size(), "%d big stations have the grand hall" % found.size())
+	ok(Hall.scene_for(g, {"from_city": {}}) == Hall.SCENE, "a city's showroom still leads to the small one")
+	g.S.current = int(found.get("Clan Hold", keep_wi))
+	ok(g.sales_hall_enter(), "into the grand hall")
+	var room = ex.node if ex.node != null and ex.node.has_method("guide_to") else g.scenes.mode_node
+	ok(room != null and room.has_method("guide_to"), "it is the grand one")
+	if room == null or not room.has_method("guide_to"):
+		return
+	var seen := {}
+	var scale_ok := true
+	var deck_ok := true
+	for d in room.displays:
+		seen[int(d.hull)] = int(d.area)
+		scale_ok = scale_ok and is_equal_approx(float(d.sc), room.ShipLayout.hull_k(str(g.db.hull(int(d.hull)).cls)))
+		deck_ok = deck_ok and (d.deck as Rect2).size.x > 0.0
+	var sold: int = range(g.db.data.HULLS.size()).filter(func(i): return not g.laurels.earned_only(i)).size()
+	ok(seen.size() == sold and scale_ok and deck_ok, "every ship on sale is there at its real size with a deck (%d of %d)" % [seen.size(), sold])
+	for a in range(room.AREAS.size()):
+		ok(seen.values().has(a), "%s have an area" % room.AREAS[a].name)
+	var outside: Array = room.displays.filter(func(d): return int(d.area) < 0)
+	ok(outside.size() == room.tubes.size() and outside.all(func(d): return room.capital(g.db.hull(int(d.hull)))), "the capital ships are docked outside, a gangway each (%d)" % outside.size())
+	var lap := 0
+	for i in range(room.ships.size()):
+		for j in range(i + 1, room.ships.size()):
+			var a: Dictionary = room.ships[i]
+			var b: Dictionary = room.ships[j]
+			if Rect2(a.p - Vector2(a.rx, a.ry), Vector2(a.beam, a.len)).intersects(Rect2(b.p - Vector2(b.rx, b.ry), Vector2(b.beam, b.len))):
+				lap += 1
+	ok(lap == 0, "no two ships overlap (%d)" % lap)
+	var gone := {}
+	for pr in room.props:
+		if room.vox.sprite(pr[0]) == null:
+			gone[pr[0]] = true
+	ok(gone.is_empty(), "every piece of the hall has a model %s" % [gone.keys()])
+	# you can walk from the doors to every ship, and up its ramp onto its deck
+	var shut: Array = []
+	var no_way: Array = []
+	for d in room.displays:
+		if room.blocked(room.stand_spot(d), 7.0) or not room.guide_to(d):
+			no_way.append(d.key)
+		var p: Vector2 = d.foot + Vector2(0, 30)
+		var up := false
+		for _k in range(60):
+			if room.blocked(p - Vector2(0, 4), 7.0):
+				break
+			p.y -= 4.0
+			if d.ship.on_deck(p) and room.floor_z(p) >= room.ShipLayout.DECK_Z - 0.1:
+				up = true
+				break
+		if not up:
+			shut.append(d.key)
+	ok(no_way.is_empty(), "the trail of lights finds a way to every ship %s" % [no_way])
+	ok(shut.is_empty(), "every ramp leads aboard %s" % [shut])
+	room.guide_d = null
+	# walk up to one: it opens, nobody's freight aboard, and closes behind you
+	var s: Dictionary = room.display_of(int(g.db.hull_index("seeker")) if g.db.has_method("hull_index") else int(room.displays[0].hull))
+	room.player.p = s.foot + Vector2(0, 20)
+	room._process(0.0)
+	ok(is_same(room.open_d, s) and room.cut.k >= 1.0 and s.get("built", false), "a ship opens when you come to its ramp")
+	room.player.p = s.ship.tile(s.ship.cc, s.ship.deck * 0.6)
+	room._process(0.0)
+	ok(room.cut.k >= 1.0 and room.floor_z(room.player.p) > 0.0, "and stays open while you are aboard")
+	room.player.p = room.DESK_P * room.T + Vector2(0, 60)
+	room._process(0.0)
+	ok(room.cut.k <= 0.0, "and closes when you leave")
+	var groups: Array = room.desk_groups()
+	var listed := 0
+	for gr in groups:
+		listed += gr.hulls.size()
+	ok(listed == sold and groups.size() == room.AREAS.size() + 1, "the desk lists them all by type")
+	# buying is the same deal as everywhere
+	room.player.p = room.stand_spot(s)
+	room.update_near()
+	ok(is_same(room.near, s), "its terminal is by the ramp")
+	room.interact()
+	ok(room.modal != null and _press(room.modal, "Buy ·") and g.S.hull_owned.has(int(s.hull)), "and sells you the ship")
+	if room.modal != null:
+		room.modal.close()
+	ok(g.area_map.available() and (g.area_map.current().floors[0].rooms as Array).size() == room.AREAS.size(), "the map shows the areas")
+	room.leave()
+	g.S.current = keep_wi
+	g.S.credits = old_cr
+	g.S.hull_id = old_hull
+	g.S.hull_owned = old_owned
+
 func test_sales_hall():
 	var ex = g.exchange
 	var rent = g.purchases.rentals

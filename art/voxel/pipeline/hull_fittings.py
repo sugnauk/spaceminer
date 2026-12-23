@@ -304,6 +304,9 @@ def find_mounts(man, hmap, need):
 
 # how far out (share of the half beam) the fixed guns may sit on a flying wing
 # or a slim swept hull; everywhere else they go as far out as they can
+# ships whose turrets are a ring of their own guns (the "tips" of a moving
+# part): nothing else is bolted on for them
+OWN_RING = ("castellan", "palatine")
 REACH = {"nocturne": 0.5, "duskwing": 0.4, "strix": 0.6, "flint": 0.45}
 
 
@@ -313,7 +316,7 @@ def hull_needs():
     out = {}
     for hl in db["HULLS"]:
         out[hl["key"]] = {"guns": [g for g in hl.get("guns", []) if not g.endswith("m")],
-                          "turrets": list(hl.get("turrets", [])),
+                          "turrets": [] if hl["key"] in OWN_RING else list(hl.get("turrets", [])),
                           "reach": REACH.get(hl["key"], 0.95)}
     return out
 

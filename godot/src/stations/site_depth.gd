@@ -652,6 +652,10 @@ func _draw_live():
 		for e in l:
 			if not bool(e.get("dead", false)):
 				_drop(e.p, 12.0)
+	if s.fauna != null:
+		for a in s.fauna.beasts:
+			if not a.get("deep", false):
+				_drop(a.p, float(s.fauna.SPEC[a.kind][4]) * float(a.k))
 	for one in [s.crew, s.vip]:
 		if not one.is_empty() and not bool(one.get("dead", false)):
 			_drop(one.p, 12.0)

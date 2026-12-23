@@ -8,7 +8,7 @@ extends "res://src/stations/char_panels.gd".Base
 ## first and HQ_DISCOUNT cheaper (capitals.gd), browsed by class with Q / E.
 ## Buying a hull delivers it to your pad (the scene redraws your ship).
 ##
-## v0.55 outposts: their trading post counters keep short shelves
+## v0.55 outposts: their small counters keep short shelves
 ## (capitals.gd OUTPOST_SHELF), and the workshop counter sells the
 ## outpost's local makes, guns and ship weapons sold nowhere else
 ## (local_makes.gd).
@@ -86,11 +86,15 @@ func showroom() -> bool:
 	return zone == "yard" and not shelf
 
 func maker() -> String:
+	if outpost():             # the yard you stand in, whatever you are orbiting
+		return g.sites.capitals.maker(int(site.si))
 	return g.sites.capitals.maker(g.db.system_of(int(g.S.current))) if g.get("sites") != null else ""
 
 func kiosk_tabs() -> Array:
 	if not showroom():
 		return []
+	if outpost():             # an outpost's pad takes nothing larger
+		return [["maker", maker().to_upper()], ["S", "SMALL"], ["M", "MEDIUM"]]
 	return [["maker", maker().to_upper()], ["S", "SMALL"], ["M", "MEDIUM"], ["L", "LARGE"], ["XL", "CAPITAL"]]
 
 func kiosk_tab() -> String:
@@ -99,6 +103,12 @@ func kiosk_tab() -> String:
 func pick_tab(id: String):
 	tab = id
 	sel = 0
+	rebuild()
+
+## Open on one ship (the terminal by its stand).
+func show_hull(i: int):
+	tab = "maker" if g.sites.capitals.maker_builds(maker(), i) else str(g.db.hull(i).get("cls", "S"))
+	sel = maxi(0, list().find({"kind": "hull", "key": i}))
 	rebuild()
 
 ## What this counter sells: the shop's stock, or for the showroom the hulls
@@ -113,7 +123,7 @@ func list() -> Array:
 		if cat_zone and (catalogue or not outpost()):
 			return items.catalogue(zone).filter(func(it): return items.sellable(it))
 		var st: Array = items.stock(zone).filter(func(it): return str(it.kind) != "catalogue")
-		if outpost():
+		if outpost() and not Capitals.OUTPOST_FLAGSHIPS.has(zone):
 			st = st.slice(0, int(Capitals.OUTPOST_SHELF.get(zone, 3)))
 		return st
 	var out: Array = []
@@ -123,6 +133,8 @@ func list() -> Array:
 		var cls := str(h.get("cls", "S"))
 		if cls == "x" or cls == "X":
 			cls = "XL"
+		if outpost() and not cls in ["S", "M"]:
+			continue
 		var ok := false
 		if tab == "maker":
 			ok = g.sites.capitals.maker_builds(mk, i)
@@ -133,7 +145,7 @@ func list() -> Array:
 	return out
 
 func discount(item: Dictionary) -> float:
-	if shelf or str(item.kind) != "hull" or g.get("sites") == null:
+	if shelf or outpost() or str(item.kind) != "hull" or g.get("sites") == null:
 		return 0.0
 	return g.sites.capitals.hull_discount(int(item.key))
 
@@ -146,13 +158,15 @@ func rebuild():
 	var sub := str(Items.title(g, Items.zone_index(zone))[1]) if not z.is_empty() else ""
 	if showroom():
 		sub = "%s home showroom · %d%% off %s hulls here" % [maker(), int(Capitals.HQ_DISCOUNT * 100.0), maker()]
-	if outpost() and not workshop:
+	if outpost() and showroom():
+		sub = "%s yard · small and medium ships, delivered to your pad" % maker()
+	elif outpost() and not workshop and not Capitals.OUTPOST_FLAGSHIPS.has(zone):
 		sub = "Trading post · a few lines in stock"
 	if workshop:
 		var mk := str(site.get("key", ""))
 		heading(makes().shop_name(mk).to_upper(), "Local makes, sold only here · " + makes().trait_text(mk))
 	else:
-		heading((str(Items.title(g, Items.zone_index(zone))[0]) if not z.is_empty() else "SHOP") if not showroom() else maker().to_upper() + " SHOWROOM", sub)
+		heading((str(Items.title(g, Items.zone_index(zone))[0]) if not z.is_empty() else "SHOP") if not showroom() else maker().to_upper() + (" YARD" if outpost() else " SHOWROOM"), sub)
 	var lst := list()
 	if lst.is_empty():
 		box.add_child(g.ui.wrap_lbl("Nothing on the shelves today.", 8, g.ui.C_DIM, 320))

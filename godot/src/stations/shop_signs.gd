@@ -121,7 +121,7 @@ func hides(p: Vector2, view_tan: float) -> bool:
 ## [model, p, angle, scale, slot, solid, order, lift].
 static func city(g, k: Dictionary, site: Dictionary) -> Array:
 	var z := Items.zone_index(str(k.zone))
-	if z < 0 or not k.has("room"):
+	if z < 0 or not k.has("room") or k.has("store"):      # a flagship store hangs its own (planets/flagship.gd)
 		return []
 	var r: Rect2 = k.room
 	var x := r.get_center().x

@@ -1,0 +1,11 @@
+{
+ "name": "vx_fs_wall_yard",
+ "voxel": 1.5,
+ "w": 66,
+ "h": 12,
+ "pad": 1,
+ "depth": 46,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

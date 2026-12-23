@@ -11,7 +11,10 @@ extends SceneTree
 ## (the alarm up, red light), card (the officer's dropped keycard). A
 ## bunker (raid, strike) takes nest (down the trench a gun nest covers),
 ## breach (a charge burning on the command bunker's door), blown (just
-## after the breach, everyone inside stunned), relay, locker.
+## after the breach, everyone inside stunned), relay, locker. A deserted
+## station or a cave (clear, bounty) takes den (an animal den, site_beasts.gd;
+## a seventh argument picks the animal, DEN_AT the frame it notices you).
+const DEN_AT := 262
 var game: Node
 var frame := 0
 var out := "/tmp/site.png"
@@ -56,6 +59,12 @@ func _process(_dt: float) -> bool:
 		m.tier = tier
 		m.seed = seed_n
 		m.wi = int(g.S.current)
+		if spot == "den":
+			m.foe = "bandit"
+			m.wild = 2
+			m.wild_kind = OS.get_cmdline_user_args()[6] if OS.get_cmdline_user_args().size() > 6 else "stalker"
+			for k in ["run", "named", "mtwist"]:
+				m.erase(k)
 		if kind == "beam":
 			# field engineering: seed is the chamber index (puzzles/beam_chambers.gd)
 			m = gr.make_offer(false, "beam")
@@ -90,6 +99,16 @@ func _process(_dt: float) -> bool:
 			_facility(room)
 		elif spot in ["nest", "breach", "blown", "relay", "locker"] and not room.bunker.is_empty():
 			_bunker(room)
+		elif spot == "den" and room.fauna != null and not room.fauna.den.is_empty():
+			var den: Vector2 = room.fauna.den.p
+			for k in range(48):
+				var q: Vector2 = den + Vector2.from_angle(PI * 0.35 + k * 0.7) * (92.0 - k)
+				if not room.blocked(q, 8.0) and room.los(q, den):
+					room.player.p = q
+					break
+			room.aim = (den - room.player.p).normalized()
+			for a in room.fauna.beasts:
+				a.cd = 9.0
 		else:
 			room.player.p = room.room_centre(int(spot))
 	if frame > 200 and frame < 290 and spot == "terminal" and g.scenes.mode_node != null:
@@ -99,6 +118,9 @@ func _process(_dt: float) -> bool:
 	if frame > 200 and frame < 290 and spot == "camera" and g.scenes.mode_node != null:
 		for c in g.scenes.mode_node.sec.get("cams", []):
 			c.sus = minf(float(c.sus), 0.6)          # eyes on you, not yet the alarm
+	if frame > 200 and frame < DEN_AT and spot == "den" and g.scenes.mode_node != null:
+		g.scenes.mode_node.fauna.beasts.map(func(a): a.st = "calm")
+		g.scenes.mode_node.aim = (g.scenes.mode_node.fauna.den.p - g.scenes.mode_node.player.p).normalized()
 	if frame > 200 and frame < 290 and spot == "breach" and g.scenes.mode_node != null:
 		for c in g.scenes.mode_node.bunker.get("armed", []):
 			c.t = maxf(float(c.t), 1.6)          # keep the charge burning for the shot

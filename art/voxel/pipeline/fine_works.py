@@ -42,13 +42,19 @@ class Rig(Hull):
             self.g = was
         return mask, got
 
+    def ring(self, r, n, turn=0.0):
+        """Mouths of n guns set round a turning ring, r out: its `tips`. Only
+        the one facing the target fires (hull_fit.gd turret_muzzle)."""
+        a = [turn + i * 2 * np.pi / n for i in range(n)]
+        return [self._px((r * np.cos(t), r * np.sin(t), 0)) for t in a]
+
     def _px(self, at):
         return [round(at[0] * PX, 2), round(-at[1] * PX, 2), round(at[2] * PX, 2)]
 
-    def part(self, name, at, draw, **how):
+    def part(self, model, at, draw, **how):
         mask, got = self._take(draw)
-        self.cut_out.append((name, at, mask, got))
-        self.works.append(dict(model=name, at=self._px(at), **how))
+        self.cut_out.append((model, at, mask, got))
+        self.works.append(dict(model=model, at=self._px(at), **how))
 
     def pair(self, name, at, draw, flip=(), **how):
         """`flip`: keys whose value turns round on the starboard side."""

@@ -1,6 +1,6 @@
 extends CanvasLayer
-## On-foot minimap (v0.55): a small north-up plan of the floor round you,
-## bottom right, whenever you walk somewhere that has an area map
+## On-foot minimap (v0.55): the Area map (ui/area_map_ui.gd) in small, the
+## floor round you as it really looks, bottom right, whenever you walk somewhere that has an area map
 ## (src/onfoot/area_map.gd). It names your floor, shows shops, lifts and
 ## your ship, and when a route is set (Wristlink Map > Area) it points the
 ## way: a dashed line on the plan, an arrow on the rim when the end is off
@@ -8,7 +8,8 @@ extends CanvasLayer
 ## the lift to L3"). Click it for the full map. Settings > Interface turns
 ## it off (settings.foot_map).
 
-const Plan := preload("res://src/ui/area_plan.gd")
+const AreaMap := preload("res://src/ui/area_map_ui.gd")
+const Style := preload("res://src/ui/ui_style.gd")
 const SIDE := 190.0
 const SPAN := 820.0             # world units across the minimap
 
@@ -61,11 +62,14 @@ func _process(_dt: float):
 	view.size = Vector2(SIDE, SIDE + 58.0)
 	# above the weapon card / Wristlink chip in the bottom-right corner
 	view.position = Vector2(vs.x - (SIDE + 16.0) * s, vs.y - (SIDE + 58.0 + 112.0) * s)
+	view.follow()
 	view.queue_redraw()
 
 class MiniView extends Control:
 	var g
 	var t := 0.0
+	var mini: Mini
+	var of := ""                  # the map and floor it was built for
 
 	func _init(game):
 		g = game
@@ -74,6 +78,25 @@ class MiniView extends Control:
 
 	func _process(dt: float):
 		t += dt
+
+	## The board for the floor you're on, over you.
+	func follow():
+		var info: Dictionary = g.area_map.current()
+		if info.is_empty():
+			return
+		var f: Dictionary = info.floors[int(info.fl)]
+		var jobs: Array = g.marks.station_marks(g.db.system_of(int(str(info.venue).substr(8)))) if str(info.venue).begins_with("station:") else []
+		var key := "%s %s %d %d" % [info.venue, f.id, (f.pois as Array).size() + (f.rooms as Array).size(), hash(jobs.map(func(j): return [j.key, j.tracked]))]
+		if key != of or mini == null:
+			of = key
+			if mini != null:
+				mini.queue_free()
+			mini = Mini.new(g.ui, int(info.fl), g.area_map.places(info, int(info.fl)))
+			mini.position = Vector2(1, 19)
+			mini.size = Vector2(SIDE - 2.0, SIDE - 2.0)
+			mini.show_behind_parent = true
+			add_child(mini)
+		mini.on_me(info)
 
 	func _gui_input(e: InputEvent):
 		if (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or (e is InputEventScreenTouch and e.pressed):
@@ -94,12 +117,9 @@ class MiniView extends Control:
 		var title := str(f.name) if (info.floors as Array).size() > 1 else str(info.title)
 		draw_string(font, Vector2(2, 13), title.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, SIDE - 4, fsz, Color(0.34, 0.85, 1.0))
 		draw_string(font, Vector2(2, 13), g.controls.prompt("win_map"), HORIZONTAL_ALIGNMENT_RIGHT, SIDE - 4, fsz - 1, Color(0.55, 0.6, 0.66))
-		# glass
-		draw_rect(box, Color(0.02, 0.035, 0.06, 0.86))
 		var span: float = float(info.get("span", SPAN))
 		var me: Vector2 = info.player
 		var view := Rect2(me - Vector2(span, span) * 0.5, Vector2(span, span))
-		Plan.draw_plan(self, g, info, int(info.fl), view, box.grow(-2.0), t, false)
 		# route: an arrow on the rim when its next step is off the map
 		var gd: Dictionary = am.guide(info)
 		if not gd.is_empty():
@@ -112,11 +132,11 @@ class MiniView extends Control:
 				var at: Vector2 = c + dir / m * half
 				var sd := dir.orthogonal()
 				var pulse := 0.6 + 0.4 * sin(t * 6.0)
-				draw_colored_polygon(PackedVector2Array([at + dir * 8.0, at - dir * 5.0 + sd * 7.0, at - dir * 5.0 - sd * 7.0]), Color(1.0, 0.77, 0.34, pulse))
+				draw_colored_polygon(PackedVector2Array([at + dir * 8.0, at - dir * 5.0 + sd * 7.0, at - dir * 5.0 - sd * 7.0]), Color(AreaMap.ROUTE, pulse))
 		# keyline and corner brackets
 		draw_rect(box, Color(0.25, 0.78, 0.92, 0.55), false, 1.0)
 		var bl := 12.0
-		var bc := Color(0.95, 0.6, 0.17)
+		var bc := Style.ACCENT
 		for corner in [box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y)]:
 			var sx := 1.0 if corner.x == box.position.x else -1.0
 			var sy := 1.0 if corner.y == box.position.y else -1.0
@@ -130,9 +150,37 @@ class MiniView extends Control:
 		else:
 			var parts: PackedStringArray = str(gd.text).split("  ·  ", true, 1)
 			_diamond(Vector2(10, y + 10), 4.0)
-			draw_string(font, Vector2(20, y + 14), parts[0], HORIZONTAL_ALIGNMENT_LEFT, SIDE - 24, fsz, Color(1.0, 0.85, 0.55))
+			draw_string(font, Vector2(20, y + 14), parts[0], HORIZONTAL_ALIGNMENT_LEFT, SIDE - 24, fsz, AreaMap.ROUTE.lerp(Color.WHITE, 0.4))
 			if parts.size() > 1:
 				draw_string(g.ui.ui_font, Vector2(20, y + 30), parts[1], HORIZONTAL_ALIGNMENT_LEFT, SIDE - 24, fsz - 1, Color(0.9, 0.93, 0.96))
 
 	func _diamond(c: Vector2, r: float):
-		draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r), c + Vector2(r, 0), c + Vector2(0, r), c + Vector2(-r, 0)]), Color(1.0, 0.77, 0.34))
+		draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r), c + Vector2(r, 0), c + Vector2(0, r), c + Vector2(-r, 0)]), AreaMap.ROUTE)
+
+## The Area map's board, small: no names, always over you, a click opens the
+## full map (MiniView takes it).
+class Mini extends AreaMap.View:
+	func _init(owner_ui, floor_i: int, places: Array):
+		super(owner_ui, floor_i, places)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		names.clear()
+		name_k = 0.0
+		pin_side = 18.0
+		stem = 7.0
+		lv_top = 1
+		pace = 20              # you are walking: no two in a row
+		dim = Callable()
+		for pin in pins:
+			pin.big = false
+		_fit = false
+
+	func on_me(now: Dictionary):
+		info = now
+		k = size.x / float(now.get("span", SPAN))
+		at = now.player
+
+	func _process(dt: float):
+		t += dt
+		if is_visible_in_tree():
+			_ground.queue_redraw()
+			_pins.queue_redraw()

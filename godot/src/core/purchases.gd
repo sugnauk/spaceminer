@@ -184,7 +184,7 @@ func hull_sold_here(hid := -1) -> bool:
 
 ## Small work ships and light fighters a station yard may stock (hull keys).
 ## Only class S hulls: anything bigger is sold on planets.
-const WORKBOATS := ["prospector", "mule", "cutter", "pilgrim", "barnacle"]
+const WORKBOATS := ["prospector", "mule", "cutter", "pilgrim", "barnacle", "halyard"]
 const FIGHTERS := ["sparrow", "kestrel", "hound", "talon", "swift", "vesper", "gemini", "starling", "flint", "tusker", "stiletto", "partisan"]
 ## How many of each a station stocks, by its system's security: Core yards
 ## lean to work boats, the Frontier and Outer Rim to fighters. Four in all,

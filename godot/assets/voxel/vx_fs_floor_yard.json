@@ -1,0 +1,11 @@
+{
+ "name": "vx_fs_floor_yard",
+ "voxel": 1.5,
+ "w": 610,
+ "h": 418,
+ "pad": 1,
+ "depth": 11,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

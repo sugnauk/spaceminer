@@ -586,6 +586,33 @@ func test_ship_parts():
 	for i in range(40):
 		Parts.run(v, "toy", st, 0.05)
 	ok(absf(float(st.aims[5]) - 0.8) < 0.02, "a gun swings as far as its arc")
+	# a turning ring of guns: one gun fires, the one facing the target, and the
+	# ship hits no harder than others of its size
+	var most := {}
+	for h in g.db.data.HULLS:
+		if not str(h.key) in ["castellan", "palatine", "paragon"]:
+			most[h.cls] = maxf(float(most.get(h.cls, 0.0)), _guns_of(h))
+	for k in ["castellan", "palatine"]:
+		var h: Dictionary = g.db.hull(_hull_of(k))
+		ok(_guns_of(h) <= float(most[h.cls]), "%s has no more guns' worth than the next ship its size" % k)
+		v.hull = JSON.parse_string(FileAccess.get_file_as_string(dir + "vx_ship_%s.json" % k))
+		st = Parts.state()
+		st.want.fire = 1.0
+		Parts.run(v, k, st, 0.7)
+		var ring: Array = Parts.tips_of(v, k, st)
+		var good := ring.size() >= 6
+		for i in range(8):
+			var way := Vector2.from_angle(i * TAU / 8.0)
+			var from: Vector2 = load("res://src/art/hull_fit.gd").nearest(ring, way * 250.0, Vector2.ZERO)
+			good = good and from.length() > 5.0 and absf(from.angle_to(way)) < 0.65
+		ok(good, "%s answers with the gun facing the target (%d in the ring)" % [k, ring.size()])
+
+func _guns_of(h: Dictionary) -> float:
+	var t := 0.0
+	for key in ["guns", "turrets"]:
+		for sz in h.get(key, []):
+			t += float(g.ship.SIZE_DMG.get(str(sz), 0.0))
+	return t
 
 ## A made-up hull: four missiles, a drill and a gun.
 class Voxels extends RefCounted:

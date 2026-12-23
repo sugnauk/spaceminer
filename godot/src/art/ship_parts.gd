@@ -14,6 +14,7 @@ const VOXEL := 1.5
 const AXES := {"x": Vector3(1, 0, 0), "y": Vector3(0, 1, 0), "z": Vector3(0, 0, 1)}
 const SNAP := {"fire": 9.0, "charge": 9.0, "steer": 5.0, "mine": 4.0, "missile": 5.0, "launch": 3.0, "heat": 0.7, "thrust": 2.5, "scan": 2.0}   # how fast a drive follows, 1/s
 const REEL := 14.0                 # px a fresh missile slides in along its rail
+const LAUNCH_T := 1.1              # seconds a catapult or a drone drum works for one launch
 const LOAD := 1.4                  # rails loaded a second
 const MAX_TURNED := 110            # parts turned about any axis in a frame (limbs.gd ROWS is shared with the giants)
 const HEAD_Z := 6.3                # px a mining head's barrel stands over its foot (ship_parts.py ZH)
@@ -266,7 +267,13 @@ func step():
 	var berths := 0
 	for p in works(g.vworld.layer, g.vworld.hull_name()):
 		berths = maxi(berths, int(p.get("drone", -1)) + 1)
-	me.out = ceilf(berths * minf(1.0, float(out) / maxf(1.0, float(g.fleet.wing_size()))))
+	var gone := ceilf(berths * minf(1.0, float(out) / maxf(1.0, float(g.fleet.wing_size()))))
+	if out > wing_was and wing_was >= 0:
+		launched_t = now
+	wing_was = out
+	w.launch = 1.0 if now - launched_t < LAUNCH_T else 0.0
+	if gone < float(me.out) or now - launched_t >= LAUNCH_T * 0.8:      # a drone rides its catapult out before it is gone
+		me.out = gone
 	me.head = g.mfx.style()
 	me.aim = float(g.mfx.aim) if g.ship.firing or float(g.mfx.spool) > 0.0 or g.vworld.fit.foe_p == null else ((g.vworld.fit.foe_p as Vector2) - g.S.player).angle()
 	me.yaw = face
@@ -274,6 +281,8 @@ func step():
 	run(g.vworld.layer, g.vworld.hull_name(), me, dt)
 
 var fired_t := -9.0
+var launched_t := -9.0
+var wing_was := -1
 
 ## How many of the hull's rails are full: all of them with a full load, even on
 ## a hull with more rails than it may carry missiles.
@@ -310,6 +319,24 @@ func launch_from() -> Array:
 		me.load[int(best[0])] = 0.0
 	var at: Vector3 = best[1] * vw.hull_scale()
 	return [g.S.player + Vector2(at.x, at.y).rotated(float(g.S.facing)), at.z]
+
+## The mouths of a turning ring's guns ("tips" on a part), in the hull's own
+## px. Whoever fires them takes the one nearest its target, so a ring never
+## shoots every way at once.
+static func tips_of(v, hull: String, st: Dictionary) -> Array:
+	var out: Array = []
+	for q in pose(v, hull, st):
+		for t in q[0].get("tips", []):
+			var at: Vector3 = q[3] + q[2] * Vector3(t[0], t[1], t[2])
+			out.append(Vector2(at.x, at.y))
+	return out
+
+## Your ship's, on the plane.
+func ring_tips() -> Array:
+	var vw = g.vworld
+	if vw == null or not vw.ship_shown():
+		return []
+	return tips_of(vw.layer, vw.hull_name(), me).map(func(p): return g.S.player + (p as Vector2).rotated(float(g.S.facing)) * vw.hull_scale())
 
 var heads_key: Array = []
 var heads_at: Array = []
