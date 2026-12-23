@@ -339,6 +339,7 @@ func test_tube_map():
 	room.player.p = room.stops[0].p
 	var way: Array = room.way_to(room.shop_entry(z), "GUNS")
 	ok(way[0] == room.stops[0].p and str(way[1]) == "TUBE: SHOPS", "the tutorial's guide leads you to the platform first (%s)" % str(way[1]))
+	_off()
 
 ## Every shop, gun house and fleet shop has a sign to hang and its name to set
 ## in the floor, and a deck puts up one for each shop that is open.
