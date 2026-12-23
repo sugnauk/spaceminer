@@ -9716,6 +9716,23 @@ func test_landings():
 			g.camera.position = cam
 	ok(terra_sites.size() >= 3 and far_ok, "landing zones on a planet never overlap")
 	ok(over_ok, "over a site's light you land at that site, and its spot on the globe is right under you")
+	# --- sites in the sea move to the nearest shore (the globe itself is never drawn headless)
+	var N: int = L.Beacons.GRID
+	var land := PackedByteArray()
+	land.resize(N * N)
+	for i in N * N:
+		land[i] = 1 if i % N > N / 2 else 0           # sea on the left half
+	var dry_ok := true
+	var set_down: Array = []
+	for off in L.beacons.on_disc("terra").values():
+		var at: Vector2 = L.Beacons.ashore(off, set_down, land)
+		dry_ok = dry_ok and at.x > 0.0 and at.length() <= L.Beacons.FACE
+		dry_ok = dry_ok and set_down.all(func(o): return at.distance_to(o) >= L.Beacons.GAP * 0.7)
+		set_down.append(at)
+	ok(dry_ok, "sites in the sea move ashore and stay apart")
+	ok(L.Beacons.ashore(Vector2(0.4, 0.1), [], land) == Vector2(0.4, 0.1), "a site on dry land stays put")
+	land.fill(0)
+	ok(L.Beacons.ashore(Vector2(-0.3, 0.2), [], land) == Vector2(-0.3, 0.2), "a world with no land keeps its sites where they were")
 	var click: Vector2 = L.site_pos(camp) + Vector2(40, 30)
 	# --- the end of a trip: a short countdown, then down
 	var B = L.beacons
