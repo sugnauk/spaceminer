@@ -32,7 +32,7 @@ func step(dt: float):
 	var here: Array = []
 	if not w.line.is_empty():
 		_contacts(w.line, w.flow, 1.0, here, dt)
-	if not w.tail.is_empty():
+	if not w.tail.is_empty() and not w.tail_curve.is_empty():
 		_contacts(w.tail_curve, w.tail_flow, 0.8, here, dt)
 	# what was there and isn't any more settles by itself
 	for m in marks:
@@ -253,5 +253,5 @@ func draw(v):
 	for i in range(12):
 		if w.broken(w._piece(i + 3)):
 			hurt[i] = true
-	Body.draw(v, line, {"mouth": false, "head": (track[0] - track[-1]).normalized(), "first": 16.0, "n": n, "swim": true, "broken": hurt, "floor": h.floor_z,
+	Body.draw(v, line, {"mouth": false, "flat": true, "head": (track[0] - track[-1]).normalized(), "first": 16.0, "n": n, "swim": true, "broken": hurt, "floor": h.floor_z,
 		"ground": func(q: Vector2) -> float: return h.top(q) - 1.5 if h.rock(q, 6.0).is_empty() else 1e5})

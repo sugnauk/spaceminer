@@ -19,7 +19,7 @@ func _init(tests):
 	bot = Probe.new(g, tests)
 
 func suites() -> Array:
-	return [test_giant_table, test_giant_offers, test_giant_signs, test_worm_moves, test_worm_sand, test_worm_soft, test_worm_swallow, test_giant_tries, test_giant_end,
+	return [test_giant_table, test_giant_offers, test_giant_signs, test_worm_moves, test_worm_flow, test_worm_sand, test_worm_soft, test_worm_swallow, test_giant_tries, test_giant_end,
 		test_hill_sleeps, test_hill_charge, test_hill_moves, test_hill_soft, test_hill_end,
 		test_ice_lake, test_kraken_arms, test_kraken_head, test_kraken_soft, test_kraken_end, test_worm_armour]
 
@@ -240,6 +240,70 @@ func test_worm_moves():
 	ok(w.st == "coil" and w.line.size() > 60, "its body closes round you")
 	_run(q, 12.0, func(): return w.st == "hunt")
 	ok(w.st == "hunt" and not q[0].dead, "and lets go again")
+	_leave()
+
+## Its body flows: no length turns far from the one before it, and none jumps
+## about on its own, in any move. Angus: "it gets choppy and segments bounce".
+func test_worm_flow():
+	for what in ["breach", "leap", "spit", "coil", "last", "death"]:
+		var q := _fight()
+		var w = q[2]
+		var h = q[1]
+		match what:
+			"breach":
+				w._breach(q[0].player.p)
+			"leap":
+				q[0].player.p = h.slabs[1].p
+				w.p = h.slabs[1].p + Vector2(230, 60)
+				w.heard = h.slabs[1].p
+				w._leap()
+			"spit":
+				w._spit()
+			"coil":
+				w._coil()
+			_:
+				h.phase = "last"
+				q[0].player.p = h.lair + Vector2(150, 90)
+				w._stand_last()
+				if what == "death":
+					_run(q, 2.0)
+					w._die()
+		var old: Array = []
+		var older: Array = []
+		var tight := INF
+		var jump := 0.0
+		var roll := 0.0
+		var ups: Array = []
+		for f in range(420):
+			_run(q, STEP)
+			if w.st in ["hunt", "none"] or w.line.is_empty():
+				old = []
+				older = []
+				ups = []
+				if f > 120: break
+				continue
+			var now: Array = w.strung()
+			var up2: Array = []
+			for i in range(now.size()):
+				up2.append(now[i][2])
+				var p: Vector3 = now[i][0]
+				if p.z < h.ground(Vector2(p.x, p.y)) - 20.0:
+					continue
+				if i > 0:
+					var b: float = p.distance_to(now[i - 1][0]) / maxf((now[i][1] as Vector3).angle_to(now[i - 1][1]), 0.001)
+					if b < tight:
+						tight = b
+				if i < ups.size():
+					roll = maxf(roll, (now[i][2] as Vector3).angle_to(ups[i]))
+				if i > 0 and i < now.size() - 1 and mini(old.size(), older.size()) == now.size():
+					var a := func(k: int) -> Vector3: return now[k][0] - old[k][0] * 2.0 + older[k][0]
+					var j: float = (a.call(i) - (a.call(i - 1) + a.call(i + 1)) * 0.5).length()
+					if j > jump:
+						jump = j
+			older = old
+			old = now
+			ups = up2
+		ok(tight > w.R * 1.5 and jump < 2.0 and roll < 0.3, "%s: its body flows (tightest %d, jump %.2f, roll %.2f)" % [what, int(tight), jump, roll])
 	_leave()
 
 ## The sand answers to where its body is, and settles when it has gone.

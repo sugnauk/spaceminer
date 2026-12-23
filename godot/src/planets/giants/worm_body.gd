@@ -33,36 +33,78 @@ static func curve(pts: Array, each := 10) -> PackedVector3Array:
 	out.append(pts[-1])
 	return out
 
-## The lengths along a curve that runs from the head back: [[position, way it
-## points (towards the head)], ...], `gap` voxels apart.
-static func places(line: PackedVector3Array, first: float, gap: float, n: int) -> Array:
-	var out: Array = []
-	var want := first * VOX
-	var gone := 0.0
-	for i in range(line.size() - 1):
-		var a := line[i]
-		var b := line[i + 1]
-		var l := a.distance_to(b)
-		while gone + l >= want and out.size() < n:
-			out.append([a.lerp(b, (want - gone) / maxf(l, 0.001)), (a - b).normalized()])
-			want += gap * VOX
-		gone += l
-		if out.size() >= n:
-			break
+## The same line with a point every `step`, as long as `reach` (it runs on
+## straight if the line is shorter).
+static func even(line: PackedVector3Array, step: float, reach: float) -> PackedVector3Array:
+	var out := PackedVector3Array([line[0]])
+	var n := int(reach / step)
+	var left := step
+	for i in range(1, line.size()):
+		var a := line[i - 1]
+		var l := a.distance_to(line[i])
+		var u := left
+		while u <= l and out.size() <= n:
+			out.append(a.lerp(line[i], u / l))
+			u += step
+		left = u - l
+		if out.size() > n:
+			return out
+	var d := (line[-1] - line[-2]).normalized() if line.size() > 1 else Vector3(0, 0, -1)
+	while out.size() <= n:
+		out.append(out[-1] + d * step)
 	return out
 
-## The same, with every length moved along by shift.call(its number), voxels.
-static func moved(line: PackedVector3Array, first: float, gap: float, n: int, shift: Callable) -> Array:
+## An even line with its corners taken off: each point the middle of the
+## `wide` on either side of it. Its two ends stay where they are.
+static func soft(line: PackedVector3Array, wide: int) -> PackedVector3Array:
+	var n := line.size()
+	var sum := PackedVector3Array([Vector3.ZERO])
+	for q in line:
+		sum.append(sum[-1] + q)
+	var out := PackedVector3Array()
+	for i in range(n):
+		var k := mini(wide, mini(i, n - 1 - i))
+		out.append((sum[i + k + 1] - sum[i - k]) / (k * 2 + 1))
+	return out
+
+## The lengths along a curve that runs from the head back: [[position, way it
+## points (towards the head)], ...], `gap` voxels apart, each moved along by
+## shift.call(its number), voxels.
+static func places(line: PackedVector3Array, first: float, gap: float, n: int, shift := Callable()) -> Array:
 	var out: Array = []
+	var m := line.size() - 1
+	if m < 1:
+		return out
 	var gone := PackedFloat32Array([0.0])
-	for i in range(1, line.size()):
+	for i in range(1, m + 1):
 		gone.append(gone[-1] + line[i].distance_to(line[i - 1]))
 	for k in range(n):
-		var want: float = (first + gap * k + float(shift.call(k))) * VOX
-		var i := clampi(gone.bsearch(want), 1, line.size() - 1)
+		var want: float = (first + gap * k + (float(shift.call(k)) if shift.is_valid() else 0.0)) * VOX
 		if want > gone[-1]:
 			break
-		out.append([line[i - 1].lerp(line[i], (want - gone[i - 1]) / maxf(gone[i] - gone[i - 1], 0.001)), (line[i - 1] - line[i]).normalized()])
+		var i := clampi(gone.bsearch(want), 1, m)
+		var u := (want - gone[i - 1]) / maxf(gone[i] - gone[i - 1], 0.001)
+		# the way it points turns evenly from one point of the line to the next
+		var a := (line[maxi(i - 2, 0)] - line[i]).normalized()
+		var b := (line[i - 1] - line[mini(i + 1, m)]).normalized()
+		out.append([line[i - 1].lerp(line[i], u), a.lerp(b, u).normalized()])
+	return out
+
+## The same with where each one's back is: [position, way, back]. It is handed
+## on from the tail (deep in its hole, and still) length by length, so none is
+## ever turned over against the next. flat: it lies along the ground, back up.
+static func strung(line: PackedVector3Array, first: float, gap: float, n: int, shift: Callable, face: Vector2, flat := false) -> Array:
+	var out := places(line, first, gap, n, shift)
+	var z := Vector3(0, 0, 1)
+	for i in range(out.size() - 1, -1, -1):
+		var d: Vector3 = out[i][1]
+		if flat:
+			z = Vector3(0, 0, 1)
+		elif i == out.size() - 1:
+			z = back(d, face)
+		z = z - d * z.dot(d)
+		z = z.normalized() if z.length() > 0.01 else Vector3(-face.x, -face.y, 0)
+		out[i].append(z)
 	return out
 
 ## Which way a part's back faces: up, and away from the way it is heading
@@ -75,7 +117,7 @@ static func back(d: Vector3, head: Vector2) -> Vector3:
 ## open (0 shut .. 1 wide), roll (the jaws' turn), stretch (1 tight .. 1.6
 ## pulled apart, or a Callable of the length's number), n (lengths), tail,
 ## broken {number: true}, jaws [false x 4], flash, ground (Callable of a
-## Vector2: the height it is buried to), scale. Callables of a length's number
+## Vector2: the height it is buried to), scale, flat (see strung). Callables of a length's number
 ## crown: how far its crown is spread, 0 laid back .. 1 a sun (else as open).
 ## (-1 the head) that make it alive: swell (its size, 1 as it is), shift (moved
 ## along the body, voxels), twist (turned about its middle line, radians).
@@ -88,21 +130,21 @@ static func draw(v, line: PackedVector3Array, o: Dictionary):
 	var broken: Dictionary = o.get("broken", {})
 	var n: int = o.get("n", 20)
 	var at: Vector3 = line[0]
-	if bool(o.get("mouth", true)):
-		var d: Vector3 = o.get("look", (line[0] - line[mini(3, line.size() - 1)]).normalized())
-		head(v, at, d, face, o, k, ground, flash)
 	var gap: float = STEP * k * float(o.get("stretch", 1.0))
 	var shift: Callable = o.get("shift", Callable())
 	var swell: Callable = o.get("swell", Callable())
 	var twist: Callable = o.get("twist", Callable())
 	var first := float(o.get("first", FIRST)) * k
-	var spots := moved(line, first, gap, n, shift) if shift.is_valid() else places(line, first, gap, n)
+	var spots := strung(line, first, gap, n, shift, face, bool(o.get("flat", false)))
+	if bool(o.get("mouth", true)):
+		var d: Vector3 = o.get("look", (line[0] - line[mini(3, line.size() - 1)]).normalized())
+		head(v, at, d, back(d, face) if spots.is_empty() else spots[0][2], o, k, ground, flash, INF if spots.is_empty() else (spots[0][0].y + (spots[0][0].z - floor_z) / maxf(v.view_tan, 0.05)))
 	var eye := Vector3(0, v.view_tan, 1).normalized()
 	for i in range(spots.size()):
 		var p: Vector3 = spots[i][0]
 		var last := i == spots.size() - 1 and bool(o.get("tail", false))
 		var s := k * girth(i) * (1.0 - 0.34 * smoothstep(0.45, 1.0, float(i) / maxf(1.0, n - 1)) if bool(o.get("tail", false)) else 1.0)
-		var w := Limbs.aim(spots[i][1], back(spots[i][1], face))
+		var w := Limbs.aim(spots[i][1], spots[i][2])
 		if twist.is_valid():
 			w = Basis(w.x, float(twist.call(i))) * w
 		if swell.is_valid():
@@ -121,6 +163,7 @@ static func draw(v, line: PackedVector3Array, o: Dictionary):
 			if i < spots.size() - 1 and ground.is_valid():
 				var q: Vector3 = spots[i + 1][0]
 				bend = bend or q.z + R * 0.75 < float(ground.call(Vector2(q.x, q.y))) and absf((spots[i][1] as Vector3).z) < 0.8
+			bend = bend or i == 0 and bool(o.get("mouth", true))      # its neck: seen past the head when it looks round
 			_part(v, "ring_x" if broken.has(i) else "ring_k" if bend else shell(i), p, w, Vector3(0, 0, AXIS), s, flash, low,
 				# seen from behind, a length must not cover the lip that laps over its front
 				INF if i == 0 or ((spots[i - 1][0] as Vector3) - p).dot(eye) > 0.0 else room / s - 19.0)
@@ -181,13 +224,18 @@ static var floor_z := 0.0
 static func _part(v, what: String, p: Vector3, w: Basis, pivot: Vector3, s: float, flash: float, low: float, upto := INF):
 	v.put_limb(N + what, p, w, pivot, s, flash, p.y + (p.z - floor_z) / maxf(v.view_tan, 0.05), low, upto)
 
-## The head at `at` (where the body ends), looking along d.
-static func head(v, at: Vector3, d: Vector3, face: Vector2, o: Dictionary, k: float, ground: Callable, flash: float):
-	var w := Limbs.aim(d, back(d, face))
+## The head at `at` (where the body ends), looking along d. up: its neck's back.
+## neck: how near the first length is drawn.
+static func head(v, at: Vector3, d: Vector3, up: Vector3, o: Dictionary, k: float, ground: Callable, flash: float, neck := INF):
+	var w := Limbs.aim(d, up)
 	if o.has("twist"):
 		w = Basis(w.x, float(o.twist.call(-1))) * w
 	var low: float = ground.call(Vector2(at.x, at.y)) if ground.is_valid() else -INF
-	_part(v, "head", at, w, Vector3(-32, 0, HEAD_Z), k, flash, low)
+	# seen from behind, its neck goes over the back of its head
+	var order: float = at.y + (at.z - floor_z) / maxf(v.view_tan, 0.05)
+	if w.x.dot(Vector3(0, v.view_tan, 1)) < 0.0:
+		order = minf(order, neck - 0.5)
+	v.put_limb(N + "head", at, w, Vector3(-32, 0, HEAD_Z), k, flash, order, low)
 	var open: float = clampf(float(o.get("open", 0.0)), 0.0, 1.0)
 	var bad: Array = o.get("jaws", [false, false, false, false])
 	var hot: float = o.get("glow", open)

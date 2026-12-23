@@ -42,6 +42,9 @@ const BITES := 72.0                                 # how far round it takes, co
 const SLAMS := 80.0                                 # ... landing on rock
 const STRIKES := 74.0                               # ... striking from its pit
 const LUNGE := 300.0                                # how far out of the pit it reaches
+const ARC := 440.0                                  # from where it breaks out to where it dives
+const GRAIN := 8.0                                  # between two points of its line
+const BLEND := 0.5                                  # s in which one curve runs over into another
 const FLY := 0.95                                   # s a stone is in the air
 
 var h                                               # giant_hunt.gd
@@ -94,6 +97,11 @@ var cork_at := 0.0                                  # ... upright at this length
 var worry := 0.0                                    # s left shaking what it has bitten
 var writhe := 0.0                                   # 0..1, struggling as it lies there
 var slapped := false
+var facing := Vector2(0, 1)                         # the way it faces as it stands: turns, never flips over
+var form := ""                                      # which kind of curve its body last lay in
+var carry := PackedVector3Array()                   # ... and what is left of that curve while it runs over into the next
+var carry_t := 9.0
+var shown := PackedVector3Array()                   # its line as it was last drawn
 var sand                                            # worm_sand.gd
 var tail_curve := PackedVector3Array()
 var tail_flow := 0.0
@@ -308,7 +316,7 @@ func _swell_at(i: int) -> float:
 	if st == "dead":
 		return 1.0
 	var k: float = 1.0 + 0.014 * sin(sc.t * 2.3 - i * 0.3) * (2.2 if st in ["stun", "dying"] else 1.0)
-	k += 0.03 * clampf(absf(flow) / 260.0, 0.0, 1.0) * sin(i * 0.85 - sc.t * 12.0)
+	k += 0.03 * clampf(absf(flow) / 260.0, 0.0, 1.0) * sin(i * 0.4 - sc.t * 5.5)
 	for b in bulges:
 		var at := lerpf(b.from, b.to, float(b.t) / float(b.dur))
 		k += float(b.k) * exp(-pow((i - at) / 1.9, 2.0))
@@ -316,7 +324,7 @@ func _swell_at(i: int) -> float:
 
 ## It pulls itself along: its lengths bunch and spread in waves.
 func _shift_at(i: int) -> float:
-	return 0.9 * clampf(absf(flow) / 260.0, 0.0, 1.0) * sin(i * 0.85 - sc.t * 12.0 + 1.6) + (1.3 * writhe * sin(i * 0.7 - sc.t * 9.0) if st == "stun" else 0.0)
+	return 1.6 * clampf(absf(flow) / 260.0, 0.0, 1.0) * sin(i * 0.4 - sc.t * 5.5 + 1.6) + (1.5 * writhe * sin(i * 0.35 - sc.t * 5.0) if st == "stun" else 0.0)
 
 ## ... and turns about itself like a screw as it drives through the sand.
 func _twist_at(i: int) -> float:
@@ -357,6 +365,7 @@ func step(dt: float, off: bool):
 		return
 	if off and st != "dying":
 		_shape()
+		_settle(dt)
 		sand.step(dt)
 		_aim_points()
 		return
@@ -369,6 +378,7 @@ func step(dt: float, off: bool):
 		flow = lerpf(flow, (up - was_up) / maxf(dt, 0.001), minf(1.0, dt * 14.0))
 	was_up = up
 	_shape()
+	_settle(dt)
 	sand.step(dt)
 	_touch(dt)
 	_gulp(dt)
@@ -463,6 +473,14 @@ func _rest(l := 1.0):
 # -------------------------------------------------------------- out it comes
 
 ## Up through the sand at `at`, jaws wide, over, and down again.
+## A round arch from one place to another, up one side and down the other.
+func _arch(a: Vector2, b: Vector2, za: float, zb: float, high: float) -> Array:
+	var out: Array = []
+	for i in range(9):
+		var e := PI * i / 8.0
+		out.append(_v(a.lerp(b, 0.5 - 0.5 * cos(e)), lerpf(za, zb, i / 8.0) + sin(e) * high))
+	return out
+
 func _breach(at: Vector2, w := 1.0):
 	last = "breach2" if last == "breach" else "breach"
 	aimp = h.sand_near(h.inside(at), 24.0)
@@ -483,17 +501,28 @@ func _st_heave(dt: float):
 		_rise_at(aimp, 1.0, away.angle() + rng.randf_range(-0.7, 0.7) if away.length() > 20.0 else rng.randf() * TAU)
 
 func _rise_at(at: Vector2, k := 1.0, a := INF):
-	if a == INF:
-		a = rng.randf_range(0.2, 1.0) if rng.randf() < 0.5 else rng.randf_range(2.2, 2.9)
-	var d := Vector2.from_angle(a)
-	var end: Vector2 = h.inside(at + d * 320.0, 10.0)
-	end = h.sand_near(end, 40.0)
-	d = (end - at).normalized()
+	# wide enough an arc for its plates: of a few ways to go, the one with most room
+	var end := at
+	# (and never far up the screen: its head would be out of sight)
+	for i in range(5 if a == INF else 2):
+		var x := a if a != INF else (rng.randf_range(0.2, 1.0) if (i + int(at.x)) % 2 == 0 else rng.randf_range(2.2, 2.9))
+		var go := Vector2.from_angle(x)
+		if a != INF:
+			go.x = (1.0 if (go.x >= 0.0) == (i == 0) else -1.0) * maxf(absf(go.x), 0.6)
+			go = Vector2(go.x, maxf(go.y, -0.12)).normalized()
+		var e: Vector2 = h.sand_near(h.inside(at + go * ARC, 10.0), 40.0)
+		if e.distance_to(at) > end.distance_to(at) + (20.0 if a == INF else 120.0):
+			end = e
+	if end.distance_to(at) < 60.0:
+		end = at + Vector2.from_angle(1.0) * 60.0
+	var d := (end - at).normalized()
 	var l := at.distance_to(end)
 	var z: float = h.ground(at)
 	var hi := 278.0 * sqrt(k)
-	_go([_v(at, z - 672.0), _v(at, z - 364.0), _v(at, z - DEEP), _v(at, z - 56.0), _v(at + d * l * 0.05, z + hi * 0.55), _v(at + d * l * 0.27, z + hi * 0.98), _v(at + d * l * 0.62, z + hi * 0.86),
-		_v(at + d * l * 0.93, z + hi * 0.3), _v(end, z - 84.0), _v(end + d * 34.0, z - 308.0), _v(end + d * 42.0, z - 588.0), _v(end + d * 42.0, z - 1064.0)], 462.0)
+	var pts: Array = [_v(at, z - 672.0), _v(at, z - 364.0), _v(at, z - DEEP)]
+	pts.append_array(_arch(at, end, z - 56.0, z - 56.0, hi + 56.0))
+	pts.append_array([_v(end, z - 308.0), _v(end, z - 588.0), _v(end, z - 1064.0)])
+	_go(pts, 462.0)
 	speed = 690.0 * k
 	cork = (1.25 if rng.randf() < 0.5 else -1.25)
 	cork_at = 784.0
@@ -516,6 +545,10 @@ func _v(q: Vector2, z: float) -> Vector3:
 
 func _go(pts: Array, from: float):
 	path = Body.curve(pts, 9)
+	var l := 0.0
+	for i in range(1, path.size()):
+		l += path[i].distance_to(path[i - 1])
+	path = Body.soft(Body.soft(Body.even(path, GRAIN, l), 6), 6)
 	plen = PackedFloat32Array([0.0])
 	for i in range(1, path.size()):
 		plen.append(plen[-1] + path[i].distance_to(path[i - 1]))
@@ -589,7 +622,7 @@ func _bite_at(at: Vector2, r: float):
 func _leap():
 	last = "leap"
 	var x: Vector2 = heard
-	var from: Vector2 = h.sand_near(p if p.distance_to(x) > 180.0 else p + (p - x).normalized() * 195.0, 44.0)
+	var from: Vector2 = h.sand_near(p if p.distance_to(x) > 290.0 else x + (p - x).normalized() * 310.0, 44.0)
 	from = h.sand_near(h.inside(from), 44.0)
 	base = from
 	aimp = x
@@ -616,15 +649,17 @@ func _st_crouch(dt: float):
 		var l := base.distance_to(aimp)
 		var hit: Dictionary = h.rock(aimp)
 		var zz: float = h.ground(aimp)
-		var pts: Array = [_v(base, z - 672.0), _v(base, z - 364.0), _v(base, z - 126.0), _v(base - d * 20.0, z + 70.0), _v(base + d * l * 0.12, z + 176.0), _v(base + d * l * 0.45, z + 216.0),
-			_v(base + d * l * 0.8, zz + 144.0), _v(aimp, zz + R * 0.86)]
+		var pts: Array = [_v(base, z - 672.0), _v(base, z - 364.0), _v(base, z - 126.0)]
+		var high := clampf(l * l * 0.0026, 110.0, 240.0)  # a short leap is a low one: it can only bend so far
 		if hit.is_empty():
 			var o: Vector2 = h.sand_near(aimp, 6.0)
-			pts[-1] = _v(o, zz - 56.0)
-			pts.append_array([_v(o + d * 28.0, zz - 308.0), _v(o + d * 36.0, zz - 588.0), _v(o + d * 36.0, zz - 1120.0)])
-		else:
-			pts.append(_v(aimp + d * 48.0, zz + R * 0.8))
-			pts.append(_v(aimp + d * 84.0, zz + R * 0.8))
+			pts.append_array(_arch(base, o, z - 40.0, zz - 40.0, high))
+			pts.append_array([_v(o, zz - 308.0), _v(o, zz - 588.0), _v(o, zz - 1120.0)])
+		else:                                          # nose first onto the rock; the rest comes down after it
+			var over := aimp + d * l * 0.12
+			var arch := _arch(base, over, z - 40.0, zz - 40.0, high)
+			pts.append_array(arch.slice(0, 7))
+			pts.append(_v(aimp, zz + R * 0.86))
 		_go(pts, 0.0)
 		s = 672.0 + up * 0.9
 		speed = 740.0
@@ -687,10 +722,10 @@ func _st_stun(dt: float):
 		var hd := line[0]
 		var q := Vector2(hd.x, hd.y)
 		var away := (q - base).normalized()
-		var out: Vector2 = h.sand_near(h.inside(q + away * 265.0), 40.0)
+		var out: Vector2 = h.sand_near(h.inside(q + away * 340.0), 40.0)
 		if out.distance_to(q) < 84.0:
 			out = h.sand_near(h.inside(q - away * 345.0), 40.0)
-		_carry_on([_v(q + (out - q) * 0.25, hd.z + 84.0), _v(q + (out - q) * 0.7, hd.z + 92.0), _v(out, hd.z - 84.0), _v(out, hd.z - 364.0), _v(out, hd.z - 672.0), _v(out, hd.z - 1260.0)])
+		_carry_on([_v(q + (out - q) * 0.25, hd.z + 30.0), _v(q + (out - q) * 0.5, hd.z + 50.0), _v(q + (out - q) * 0.78, hd.z + 18.0), _v(q + (out - q) * 0.95, hd.z - 80.0), _v(out, hd.z - 364.0), _v(out, hd.z - 672.0), _v(out, hd.z - 1260.0)])
 		speed = 510.0
 		h.sound("giant_growl", -1.0)
 
@@ -784,7 +819,8 @@ func _st_stand(dt: float):
 		want_gape = 0.0
 		stretch = move_toward(stretch, 1.0, dt * 1.5)
 		_lean_to(Vector2.ZERO, 5.0, dt)
-		up -= dt * 460.0
+		v_up = move_toward(v_up, -480.0, dt * 1500.0)
+		up += v_up * dt
 		if up < -DEEP:
 			_under()
 
@@ -902,16 +938,17 @@ func _tail_line() -> PackedVector3Array:
 			q += (Vector3(tail.d.x * cos(e), tail.d.y * cos(e), sin(e)) * l / n) + side * sway * l / 270.0
 			var p3 := q
 			if tt > w:
-				p3.z = maxf(p3.z, z + R * 0.55) + absf(sin(hop * 13.0 - k)) * 27.0 * k * exp(-hop * 6.0)
+				p3.z = maxf(p3.z, z + R * 0.55) + pow(sin(hop * 9.0 - k), 2.0) * 13.0 * k * exp(-hop * 6.0)
 			pts.append(p3)
-	return Body.curve(pts, 5)
+	return Body.soft(Body.curve(pts, 5), 3)
 
 # ------------------------------------------------------------------ the coil
 
-## Loops of it rise round you and close in: through a gap, or under an arch.
+## A loop of it rises round you and closes in: out through where it is down in
+## the sand. One long wave a round: two would bend it tighter than it goes.
 func _coil():
 	last = "coil"
-	ring = {"p": h.inside(sc.player.p, 190.0), "r": 268.0, "a": rng.randf() * TAU, "z": -1.0, "turn": 1.0 if rng.randf() < 0.5 else -1.0}
+	ring = {"p": h.inside(sc.player.p, 190.0), "r": 280.0, "a": rng.randf() * TAU, "z": -1.0, "turn": 1.0 if rng.randf() < 0.5 else -1.0}
 	n_len = 40
 	_to("coil")
 	h.sound("giant_sand", 0.0)
@@ -921,7 +958,7 @@ func _st_coil(dt: float):
 	show_wake = 0.0
 	var life := 7.2
 	var k := clampf(t / life, 0.0, 1.0)
-	ring.r = lerpf(268.0, 130.0, smoothstep(0.08, 0.92, k))
+	ring.r = lerpf(280.0, 160.0, smoothstep(0.08, 0.92, k))
 	ring.a += dt * 1.15 * ring.turn
 	ring.z = minf(1.0, t / 1.1) if t < life else 1.0 - (t - life) / 0.7
 	stretch = 1.34
@@ -941,8 +978,8 @@ func _coil_line() -> PackedVector3Array:
 	for i in range(n):
 		var a: float = ring.a - ring.turn * l * float(i) / n / float(ring.r)
 		var q: Vector2 = ring.p + Vector2(cos(a), sin(a)) * float(ring.r)
-		var wave: float = sin((a - ring.a * 0.35 * ring.turn) * 2.0)
-		var z: float = lerpf(-168.0, -46.0 + 150.0 * wave, clampf(ring.z, 0.0, 1.0))
+		var wave: float = sin(a - ring.a * 0.35 * ring.turn)
+		var z: float = lerpf(-168.0, -40.0 + 128.0 * wave, clampf(ring.z, 0.0, 1.0))
 		out.append(_v(q, h.ground(q) + z))
 	return out
 
@@ -1047,7 +1084,9 @@ func _st_last(dt: float):
 				var u := t - w
 				var k := smoothstep(0.0, 0.2, u) * (1.0 - smoothstep(0.85, 1.5, u))
 				var reach := (aimp - base).limit_length(LUNGE)
-				lean = reach * k
+				lean = (-d * 56.0).lerp(reach, k)
+				v_lean = Vector2.ZERO
+				v_up = 0.0
 				up = lerpf(top_h + 36.0, R * 0.9 + h.ground(base + reach) - h.ground(base), k)
 				_look_to(Vector3(d.x, d.y, -1.1 + 0.6 * u).normalized(), 14.0, dt)
 				stretch = lerpf(1.1, 1.42, k)
@@ -1151,21 +1190,22 @@ func _shape():
 				var q := _on_path(s - l * i / n)
 				if st == "path":                              # it lashes as it goes over, the tail most of all
 					var free := clampf((q.z - h.ground(Vector2(q.x, q.y)) - 10.0) / 154.0, 0.0, 1.0)
-					q += side * sin(i * 0.17 - sc.t * 7.5) * free * (5.0 + 32.0 * pow(float(i) / n, 2.0))
+					q += side * sin(i * 0.07 - sc.t * 4.0) * free * (6.0 + 26.0 * pow(float(i) / n, 2.0))
 				out.append(q)
 			if sag > 0.0:
 				# its head is down first and the rest slaps down after it, length by length
 				for i in range(out.size()):
 					var u := clampf(sag * 2.1 - float(i) / n * 1.1, 0.0, 1.0)
-					var k := u * u
+					var k := smoothstep(0.0, 1.0, u)
 					var late := maxf(0.0, sag * 2.1 - float(i) / n * 1.1 - 1.0)
 					var q := out[i]
 					var gz: float = h.ground(Vector2(q.x, q.y)) + _lying(Vector2(q.x, q.y).distance_to(base))
-					if q.z > gz - 10.0:
-						var hop := absf(sin(late * 7.0)) * exp(-late * 3.6) * 36.0
-						var heave := writhe * maxf(0.0, sin(i * 0.13 - sc.t * 7.0)) * 15.0 + writhe * 34.0 * exp(-pow(i / 16.0, 2.0))
-						q.z = lerpf(q.z, gz, k) + hop + heave
-						q += side * writhe * sin(i * 0.2 - sc.t * 8.0) * 8.0 * clampf(Vector2(q.x, q.y).distance_to(base) / 90.0 - 0.3, 0.0, 1.0)
+					var on := smoothstep(gz - 60.0, gz, q.z)
+					if on > 0.0:
+						var hop := pow(sin(late * 7.0), 2.0) * exp(-late * 3.6) * 14.0
+						var heave := writhe * maxf(0.0, sin(i * 0.10 - sc.t * 5.0)) * 13.0 + writhe * 34.0 * exp(-pow(i / 16.0, 2.0))
+						q.z = lerpf(q.z, minf(q.z, gz), k) + (hop + heave) * on
+						q += side * writhe * sin(i * 0.10 - sc.t * 5.0) * 9.0 * clampf(Vector2(q.x, q.y).distance_to(base) / 90.0 - 0.3, 0.0, 1.0)
 						out[i] = q
 			line = out
 			if st == "path":
@@ -1190,7 +1230,8 @@ func _shaken(d: Vector3) -> Vector3:
 
 ## How high its middle lies this far from its hole: the hole swallows the end.
 func _lying(d: float) -> float:
-	return lerpf(-R * 1.5, R * 0.8, sqrt(clampf(d / 135.0, 0.0, 1.0)))
+	var u := 1.0 - clampf(d / 190.0, 0.0, 1.0)
+	return lerpf(-R * 2.2, R * 0.8, sqrt(1.0 - u * u))
 
 ## Out of its hole, up, and over towards you.
 func _standing() -> PackedVector3Array:
@@ -1202,11 +1243,56 @@ func _standing() -> PackedVector3Array:
 	var low := Vector2(sin(sc.t * 1.7 - 1.1), cos(sc.t * 1.3 - 1.1) * 0.7) * 12.5 * tall            # the wave comes up from below
 	look = _shaken(look)
 	var hd := _v(base + lean + sway, z + up)
-	var neck := hd - look * minf(82.0, up * 0.5) + Vector3(0, 0, minf(20.0, up * 0.1))
-	var back := -lean * 0.22 - Vector2(look.x, look.y) * 22.0
-	# its middle is where its neck was a moment ago
-	var mid := _v(base + trail * 0.34 + (trail - lean) * 0.25 + back + low * 0.7, z + maxf(up * 0.52, minf(up, 98.0) * 0.6))
-	return Body.curve([hd, neck, mid, _v(base + back * 0.15 + (trail - lean) * 0.08, z + minf(up * 0.2, 36.0)), _v(base, z - 56.0), _v(base, z - 308.0), _v(base, z - 730.0)], 12)
+	# one long swing from its hole up to its head, which turns at its own joint
+	var foot := _v(base, z - 90.0)
+	var l := foot.distance_to(hd)
+	var a := Vector3(0, 0, l * 0.95)
+	var b := (Vector3(look.x, look.y, look.z * 0.7) * tall + Vector3(0, 0, 1.0 - 0.7 * tall) + Vector3(lean.x, lean.y, 0) * 0.004).normalized() * l * lerpf(1.0, 0.8, tall)
+	var late := (trail - lean) * 0.32 + low * 0.7       # its middle is where its neck was a moment ago
+	var pts := PackedVector3Array()
+	for i in range(30):
+		var u := 1.0 - i / 30.0
+		var u2 := u * u
+		var u3 := u2 * u
+		var q := foot * (2.0 * u3 - 3.0 * u2 + 1.0) + a * (u3 - 2.0 * u2 + u) + hd * (3.0 * u2 - 2.0 * u3) + b * (u3 - u2)
+		var mid := sin(u * PI)
+		pts.append(q + Vector3(late.x, late.y, 0) * mid * mid)
+	pts.append(foot)
+	pts.append(_v(base, z - 1100.0))
+	return pts
+
+## Its line as the lengths can lie along it: evenly spaced, no corners, and
+## where one move ends and the next begins it runs over from the one curve into
+## the other instead of jumping.
+func _settle(dt: float):
+	var f := Vector2(look.x, look.y)
+	if st == "path":
+		facing = _far()
+	elif f.length() > 0.35:
+		facing = Vector2.from_angle(f.angle() if form == "" else rotate_toward(facing.angle(), f.angle(), dt * 3.0))
+	if line.is_empty():
+		form = ""
+		shown = line
+		return
+	line = _eased(line)
+	var now: String = {"crouch": "stand", "last": "stand", "stun": "path"}.get(st, st)
+	if now != form:
+		carry = PackedVector3Array()
+		if form != "" and not shown.is_empty() and shown[0].distance_to(line[0]) < 170.0:
+			for i in range(mini(shown.size(), line.size())):
+				carry.append(shown[i] - line[i])
+		carry_t = 0.0
+		form = now
+	carry_t += dt
+	if carry_t < BLEND:
+		var k := 1.0 - smoothstep(0.0, BLEND, carry_t)
+		for i in range(mini(carry.size(), line.size())):
+			line[i] += carry[i] * k
+		line = Body.soft(line, 5)
+	shown = line
+
+func _eased(x: PackedVector3Array) -> PackedVector3Array:
+	return Body.soft(Body.soft(Body.even(x, GRAIN, (n_len + 4) * Body.STEP * V * maxf(stretch, 1.1)), 5), 5)
 
 ## Body on the move above the sand knocks you down.
 func _touch(dt: float):
@@ -1236,6 +1322,21 @@ func _solid(_x: float) -> bool:
 
 ## Where each length stands on the plane you shoot in (a round crosses what it
 ## seems to cross on the screen).
+## Which way over the ground it is stretched out: where its backs start from.
+func _far() -> Vector2:
+	var f := facing
+	match st:
+		"path", "stun":
+			var x := Vector2(path[-1].x - path[0].x, path[-1].y - path[0].y)
+			f = x if x.length() > 4.0 else Vector2(look.x, look.y)
+		"dying", "dead":
+			f = aimp
+	return f.normalized() if f.length() > 0.01 else Vector2(0, 1)
+
+## Its lengths as they lie now: [place, way, back].
+func strung() -> Array:
+	return Body.strung(line, Body.FIRST, Body.STEP * stretch, n_len, _shift_at, _far(), st == "coil")
+
 func _aim_points():
 	spots = []
 	mouth = Vector2.INF
@@ -1475,7 +1576,7 @@ func _die():
 
 ## It rears to its full height, thrashes, and comes down its whole length.
 func _st_dying(dt: float):
-	stretch = lerpf(stretch, 1.24, minf(1.0, dt * 2.0))
+	stretch = lerpf(stretch, 1.2, minf(1.0, dt * 2.0))
 	var z: float = h.ground(base)
 	var d3 := Vector3(aimp.x, aimp.y, 0)
 	if t < 2.2:
@@ -1525,25 +1626,25 @@ func _st_dying(dt: float):
 ## Its body going over, u 0..1 and a while after; 9 and it lies there.
 func _fallen(u: float, z: float) -> PackedVector3Array:
 	var pts: Array = []
-	var l := 520.0
-	var n := 11
+	var l := 620.0
+	var n := 24
 	var q := 0.0                                       # out from its hole, along the ground
-	var up_z := 0.0
+	var up_z := -102.0                                  # it starts to turn down in there, and lies flat when it is out
 	for i in range(n + 1):
 		var k := float(i) / n
 		if i > 0:
 			var e := clampf(u * 1.28 - 0.28 * k * k, 0.0, 1.0)
-			var a := lerpf(PI * 0.5 + 0.25 * k * (1.0 - e), 0.0, e * e * e)
+			var a := lerpf(PI * 0.5 + 0.25 * k * (1.0 - e), 0.0, e * e * e * smoothstep(0.0, 0.42, k))
 			q += cos(a) * l / n
 			up_z += sin(a) * l / n
 		var bend := sin(k * PI) * 36.0 * clampf(u, 0.0, 1.0)
 		var flat: Vector2 = base + aimp * q + aimp.orthogonal() * bend
 		var late := maxf(0.0, u - 1.0 - 0.22 * k)
-		var hop := absf(sin(late * 6.0)) * exp(-late * 4.5) * 42.0 * k if late > 0.0 else 0.0
-		pts.push_front(_v(flat, z + maxf(_lying(q), up_z) + hop))
+		var hop := pow(sin(late * 6.0), 2.0) * exp(-late * 4.5) * 16.0 * k
+		pts.push_front(_v(flat, z + up_z + hop))
 	pts.append(_v(base, z - 252.0))
 	pts.append(_v(base, z - 588.0))
-	return Body.curve(pts, 6)
+	return Body.curve(pts, 4)
 
 func _lie_dead():
 	if h.terms.has("lie"):
@@ -1559,7 +1660,7 @@ func _lie_dead():
 		h.terms.broken = broken_parts()
 	hp = 0.0
 	stretch = 1.2
-	line = _fallen(9.0, h.ground(base))
+	line = _eased(_fallen(9.0, h.ground(base)))
 	cork = 0.7
 	look = Vector3(aimp.x, aimp.y, -0.03).normalized()
 	want_gape = 0.34
@@ -1617,20 +1718,11 @@ func draw(v):
 		v.add_light(q, z, 60.0, Color(1.0, 0.55, 0.2), 0.9)
 	if not line.is_empty() and swallow_shows():
 		var bad: bool = broken("jaws")
-		var far: Vector2 = Vector2(look.x, look.y)
-		if st == "coil":
-			far = Vector2.from_angle(ring.a + PI * 0.5 * ring.turn)
-		elif st in ["path", "stun"]:
-			far = Vector2(path[-1].x - path[0].x, path[-1].y - path[0].y)
-			if far.length() < 4.0:
-				far = Vector2(look.x, look.y)
-		elif st in ["dying", "dead"]:
-			far = aimp
 		var hurt := {}
 		for i in range(n_len):
 			if broken(_piece(i)):
 				hurt[i] = true
-		Body.draw(v, line, {"head": far.normalized() if far.length() > 0.01 else Vector2(0, 1), "look": look, "open": gape, "stretch": stretch, "n": n_len, "broken": hurt, "jaws": [bad, false, bad, bad],
+		Body.draw(v, line, {"head": _far(), "flat": st == "coil", "look": look, "open": gape, "stretch": stretch, "n": n_len, "broken": hurt, "jaws": [bad, false, bad, bad],
 			"flash": flash * 0.24, "floor": h.floor_z, "tail": st == "path" or st == "coil", "ground": low, "roll": sin(sc.t * 0.8) * 0.05, "glow": (gape if st != "dead" else 0.0) + (1.0 if gulp > 0.0 else 0.0),
 			"jaw": func(i): return ((float(jaws_at[i]) - gape) * 1.12 + sin(sc.t * 6.0 + i * 1.9) * 0.05 if st != "dead" else [0.0, 0.25, -0.05, 0.12][i]),
 			"crown": crown, "sway": _blade, "fan": clampf(flow / 400.0, 0.0, 1.0), "swell": _swell_at, "shift": _shift_at, "twist": _twist_at})
