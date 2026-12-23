@@ -8273,6 +8273,13 @@
    "hint": "Fight corporate security on foot."
   },
   {
+   "key": "thr_foe_machine",
+   "cat": "threats",
+   "title": "Old security machines",
+   "text": "The company went under, the crew went home and nobody switched off the guards. Wardens open only to fire, ticks stick to you, arc sentries work in pairs, breakers flatten whatever you hide behind, and a mender gets the rest back up.",
+   "hint": "Fight old security machines on foot."
+  },
+  {
    "key": "lore_charter",
    "cat": "lore",
    "title": "The Kepler Charter",

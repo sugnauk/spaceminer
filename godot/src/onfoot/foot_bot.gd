@@ -365,10 +365,16 @@ func _target() -> Dictionary:
 		if e.dead or e.get("surrendered", false):
 			continue
 		var d: float = e.p.distance_to(room.player.p)
+		if _shut(e) and d > 60.0:
+			d = minf(d + 150.0, bd - 0.1)      # anyone else first (foe_robots.gd)
 		if d < bd and room.los(room.player.p, e.p):
 			bd = d
 			best = e
 	return best
+
+## A warden behind its doors: not worth a round.
+func _shut(e: Dictionary) -> bool:
+	return str(e.get("bot", "")) == "warden" and not room.robots.open(e)
 
 func _nearest_foe() -> Dictionary:
 	var best := {}
@@ -577,8 +583,11 @@ func _think(dt: float):
 			nade_to = e.p
 			if room.grenade():
 				stats.nades += 1
-		elif float(pl.cool) <= 0.0 and float(pl.reload) <= 0.0:
+		elif float(pl.cool) <= 0.0 and float(pl.reload) <= 0.0 and not _shut(e):
 			room.fire()
+		if float(pl.roll_cd) <= 0.0 and room.enemies.any(func(o): return o.has("on")):
+			room.roll()                      # a tick on its back
+			stats.rolls += 1
 		# a sniper's laser is on you: get out of the line
 		dodge_t -= dt
 		for s2 in room.enemies:

@@ -65,6 +65,7 @@ const Acts := preload("res://src/onfoot/acts.gd")
 const GunFeel := preload("res://src/onfoot/gun_feel.gd")
 const FoeTactics := preload("res://src/onfoot/foe_tactics.gd")
 const Brood := preload("res://src/onfoot/brood.gd")
+const FoeRobots := preload("res://src/onfoot/foe_robots.gd")
 const GunTricks := preload("res://src/onfoot/gun_tricks.gd")
 const GunFx := preload("res://src/onfoot/gun_fx.gd")
 const GunData := preload("res://src/onfoot/gun_data.gd")
@@ -148,6 +149,7 @@ const ROLE_ODDS := {
 	"rust": [[0.03, 0.06], [0.0, 0.04], [0.0, 0.0]],
 	"husk": [[0.0, 0.06], [0.0, 0.0], [0.0, 0.0]],
 	"guard": [[0.0, 0.05], [0.0, 0.04], [0.04, 0.05]],
+	"machine": [[0.0, 0.05], [0.0, 0.0], [0.0, 0.03]],
 }
 const ROLE_CAP := 0.6
 const SNIPER_R := 640.0          # a sniper's reach (wu), whatever its faction
@@ -260,6 +262,7 @@ var acts = Acts.new(self)      # what people are doing, as voxel models (acts.gd
 var feel = GunFeel.new(self)   # kick, hits, near misses and their sounds (gun_feel.gd)
 var tactics = FoeTactics.new(self)   # how soldiers fight together (foe_tactics.gd)
 var brood = Brood.new(self)          # the Vharr's own soldiers (brood.gd)
+var robots = FoeRobots.new(self)     # old security machines (foe_robots.gd)
 var gfx = GunFx.new(self)   # each gun's own blast, round, hit and handling (gun_fx.gd)
 var tricks = GunTricks.new(self)   # what each gun of yours can do (gun_tricks.gd)
 var hurt_flash := 0.0
@@ -928,6 +931,7 @@ func _process(dt: float):
 	feel.step(dt)
 	tactics.step(dt)
 	brood.step(dt)
+	robots.step(dt)
 	tricks.step(dt)
 	gfx.step(dt)
 	SiteTwist.step(self, dt)
@@ -1777,6 +1781,7 @@ func target_of(e: Dictionary) -> Dictionary:
 func step_enemy(e: Dictionary, dt: float):
 	e.hit = maxf(0.0, float(e.hit) - dt * 4.0)
 	brood.kind(e)                              # settles which husks are soldiers
+	robots.kind(e)
 	if tricks.frozen(e):
 		return                                 # frozen solid (gun_tricks.gd counts it down)
 	if float(e.get("shocked", 0.0)) > 0.0:
@@ -1842,7 +1847,7 @@ func step_enemy(e: Dictionary, dt: float):
 	var tp: Vector2 = tg.p if not tg.is_empty() else player.p
 	var d: Vector2 = tp - e.p
 	var see := not tg.is_empty()
-	if brood.act(e, tg, sp, dt):
+	if brood.act(e, tg, sp, dt) or robots.act(e, tg, sp, dt):
 		return
 	if melee:
 		# husks close the last stretch in a lunge: roll aside or strike first
@@ -2174,9 +2179,9 @@ func shielded(e: Dictionary, from: Vector2) -> bool:
 
 ## mine: it was you who hit them (your crosshair answers).
 func hurt_enemy(e: Dictionary, dmg: float, from: Vector2, blast := false, mine := true):
-	if mine and (flies(e) or str(e.get("role", "")) == "turret"):
+	if mine and (flies(e) or str(e.get("role", "")) == "turret" or str(e.get("bot", "")) != ""):
 		dmg *= 1.0 + g.personal.perk("bots")
-	dmg = brood.hurt(e, dmg, from, blast)
+	dmg = robots.hurt(e, brood.hurt(e, dmg, from, blast), from, blast)
 	var full := dmg
 	if not blast and shielded(e, from):
 		dmg *= SHIELD_PASS
@@ -2213,6 +2218,7 @@ func hurt_enemy(e: Dictionary, dmg: float, from: Vector2, blast := false, mine :
 		tricks.killed(e, mine)
 		tactics.lost(e)
 		brood.lost(e)
+		robots.lost(e)
 		g.audio.play("break", Vector2.ZERO)
 		if e.get("captain", false):
 			captain_down(e)
@@ -2227,10 +2233,10 @@ func leave_body(e: Dictionary):
 			loot_log.append(str(g.crafting.bp(bk).name) + " blueprint")
 	sparks.append({"p": e.p, "t": 0.6, "col": Color(1.0, 0.6, 0.3)})
 	# v0.35: what they carried stays on the body for you to search
-	var its := body_loot(e) if str(e.get("role", "")) != "turret" and not e.get("bare", false) else []
+	var its: Array = e.kept if e.has("kept") else body_loot(e) if str(e.get("role", "")) != "turret" and not e.get("bare", false) else []
 	its.append_array(g.bosses.spoils(e, mission))
 	if not its.is_empty():
-		drops.append({"p": e.p, "items": its, "kind": "body", "cuffed": e.get("cuffed", false), "name": ("%s's %s" % [str(e.name), "gear" if e.get("cuffed", false) else "body"]) if e.boss else brood.title(e) if brood.title(e) != "" else (str(ROLES[e.role].name) if ROLES.has(str(e.get("role", ""))) else str(foe.name).trim_suffix("s"))})
+		drops.append({"p": e.p, "wreck": int(e.get("n", -1)), "items": its, "kind": "body", "cuffed": e.get("cuffed", false), "name": ("%s's %s" % [str(e.name), "gear" if e.get("cuffed", false) else "body"]) if e.boss else brood.title(e) + robots.title(e) if brood.title(e) + robots.title(e) != "" else (str(ROLES[e.role].name) if ROLES.has(str(e.get("role", ""))) else str(foe.name).trim_suffix("s"))})
 
 ## Turn a round back off the wall it is about to hit.
 func ricochet(b: Dictionary, dt: float):
@@ -2981,6 +2987,8 @@ func loot_mag_gun() -> String:
 func body_loot(e: Dictionary) -> Array:
 	var tier := tier_n()
 	var fk := str(mission.foe)
+	if str(e.get("bot", "")) != "":
+		return robots.loot()
 	var its: Array = []
 	if LOOT_GUNS.has(fk) and (rng.randf() < 0.45 or e.boss):
 		var gl: Array = LOOT_GUNS[fk]
@@ -3958,7 +3966,7 @@ func draw_enemy(v, e: Dictionary):
 		return
 	if acts.gave_up(v, e, tn, z):
 		return
-	if brood.draw(v, e, z, tn):
+	if brood.draw(v, e, z, tn) or robots.draw(v, e, z, tn):
 		return
 	z += brood.rise_z(e)
 	if e.get("asleep", false):
@@ -3981,6 +3989,7 @@ func draw_enemy(v, e: Dictionary):
 ## Blasts as 3D fireballs standing on the floor, and their pressure waves.
 func draw_booms(v):
 	brood.draw_bits(v)
+	robots.draw_bits(v)
 	draw_boosts(v)
 	for s in sparks:
 		if visible_at(s.p, 20.0):

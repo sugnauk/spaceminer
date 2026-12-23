@@ -27,19 +27,20 @@ const FOES := {
 	"rust": {"name": "Clan outcasts", "model": "vx_chr_rust", "hp": 70.0, "dmg": 10.0, "rate": 1.0, "speed": 48.0, "range": 240.0},
 	"husk": {"name": "Alien husks", "model": "vx_chr_husk", "hp": 55.0, "dmg": 14.0, "rate": 0.0, "speed": 86.0, "range": 26.0},
 	"guard": {"name": "Corp security", "model": "vx_chr_guard", "hp": 60.0, "dmg": 9.0, "rate": 1.7, "speed": 58.0, "range": 360.0},
+	"machine": {"name": "Old security machines", "model": "vx_chr_machine", "hp": 55.0, "dmg": 10.0, "rate": 0.0, "speed": 60.0, "range": 300.0},      # foe_robots.gd
 }
 ## Contract types: what you must do and who's in the way.
 const TYPES := {
-	"clear": {"name": "Clear the derelict", "desc": "%s have taken over an abandoned station. Clear them all out.", "legal": true, "foes": ["bandit", "rust", "husk"], "pay": 1.0},
+	"clear": {"name": "Clear the derelict", "desc": "%s have taken over an abandoned station. Clear them all out.", "legal": true, "foes": ["bandit", "rust", "husk", "machine"], "pay": 1.0},
 	"rescue": {"name": "Rescue the crew", "desc": "A crew is trapped in a derelict held by %s. Reach them and get out.", "legal": true, "foes": ["bandit", "rust"], "pay": 1.15},
 	"bounty": {"name": "Bounty", "desc": "A wanted leader is hiding in an asteroid cave hideout with %s. Take them down.", "legal": true, "foes": ["bandit", "rust"], "pay": 1.3},
 	"core": {"name": "Steal a data core", "desc": "Hidden sources want a data core from a facility guarded by %s. Grab it and get out.", "legal": false, "foes": ["guard"], "pay": 2.1},
 	"vault": {"name": "Crack the vault", "desc": "A guarded facility's vault holds relic gear. %s stand in the way. Rare loot, big crimestat.", "legal": false, "foes": ["guard"], "pay": 2.4},
 	# v0.47 mission types
-	"raid": {"name": "Bunker raid", "desc": "%s run a fortified bunker. Plant charges on its three relay cores and get out.", "legal": true, "foes": ["rust", "bandit"], "pay": 1.35},
+	"raid": {"name": "Bunker raid", "desc": "%s run a fortified bunker. Plant charges on its three relay cores and get out.", "legal": true, "foes": ["rust", "bandit", "machine"], "pay": 1.35},
 	"defend": {"name": "Defend the outpost", "desc": "%s are about to hit a mining outpost. Hold it through every wave.", "legal": true, "foes": ["bandit", "rust", "husk"], "pay": 1.25},
 	"hostage": {"name": "Hostage rescue", "desc": "%s are holding hostages in a cave hideout dug into an asteroid. Cut every one loose and walk them out alive.", "legal": true, "foes": ["bandit", "rust"], "pay": 1.4},
-	"escort": {"name": "Escort the engineer", "desc": "An engineer has to fix a relay deep in a station held by %s, then get back out. Keep them alive.", "legal": true, "foes": ["bandit", "rust", "husk"], "pay": 1.3},
+	"escort": {"name": "Escort the engineer", "desc": "An engineer has to fix a relay deep in a station held by %s, then get back out. Keep them alive.", "legal": true, "foes": ["bandit", "rust", "husk", "machine"], "pay": 1.3},
 	"strike": {"name": "Strike and board", "desc": "%s guard their bunker with a picket of ships. Break the picket in space, then board and plant the charges.", "legal": true, "foes": ["rust", "bandit"], "pay": 1.6},
 	# field engineering: a safe on-foot laser mirror chamber (stations/site_beam.gd)
 	"beam": {"name": "Realign the relay", "desc": "A relay station's beam deck is out of true. Walk the chamber, set its mirrors and cubes, and bring the beam home. No one's shooting.", "legal": true, "foes": ["bandit"], "pay": 1.1},
