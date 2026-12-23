@@ -53,6 +53,7 @@ ACT3 = {
                  lanes=[["concord", "the Concord lane"], ["rust", "the Clan lane"], ["oruun", "the Oruun lane"]],
                  more={"crown_warned": "all", "clans_pledged": "rust"}, guard=["crown_silent"], thin=["hunt_fleet"],
                  start=[["talbot", "Farwatch", "They planted them overnight. Traffic control thought it was weather."],
+                        ["voice", "Every channel", "We made the tooth. We made the claw. You were made by nobody, and it shows."],
                         ["sketh", "Open channel", "You came to where the roads cross. So did we. I have shut the doors, so that we may talk alone."]],
                  came={"concord": ["holt", "Steadfast Accord", "Lane is open. All ships, transit. Pilot, nine hundred letters say thank you. Now move over and let my gunners work."],
                        "rust": ["haldane", "Old Thunder", "There's daylight! Go, go, go! Whoever's last through buys for the whole fleet!"],

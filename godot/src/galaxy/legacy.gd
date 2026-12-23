@@ -190,8 +190,8 @@ const STORY_TALK := {
 	"sorrel_captured": [["They marched Sorrel off the Reliquary in chains.", "The Archivist? In chains?"]],
 	"sorrel_killed": [["Sorrel died with his ship.", "And there's the last one to see him."]],
 	# the side stories (tools/content_side_stories.py)
-	"ash_booked": [["Tobin Ash got booked.", "By the freelancer. And Drywell goes without."]],
-	"ash_waved": [["That pilot let Tobin Ash through.", "Good. Drywell was waiting on him."]],
+	"ash_booked": [["Tobin Reeve got booked.", "By the freelancer. And Drywell goes without."]],
+	"ash_waved": [["That pilot let Tobin Reeve through.", "Good. Drywell was waiting on him."]],
 	"ostler_exposed": [["Sergeant Ostler was on the take, and that one said so.", "Out loud? To the police?"]],
 	"ostler_sold": [["Ostler's still in uniform. Somebody was paid to forget.", "Keep walking. That's them."]],
 	"corran_jailed": [["Gil Corran's in a cell. That pilot brought him in.", "Twelve years running that route. All over."]],

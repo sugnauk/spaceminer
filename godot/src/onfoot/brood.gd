@@ -390,6 +390,7 @@ func hurt(e: Dictionary, dmg: float, from: Vector2, blast: bool) -> float:
 func lost(e: Dictionary):
 	if str(e.get("brood", "")) != "":
 		kin.lost(e)
+		s.g.codex.discover("thr_vh_" + str(e.brood))
 	if str(e.get("brood", "")) != "spitter":
 		return
 	_sound("acid_splash", e.p, 0.0)

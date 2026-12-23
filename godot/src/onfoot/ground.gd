@@ -50,7 +50,7 @@ const TYPES := {
 ## v0.47 strike and board: the picket in space before you can board.
 const PICKET := ["fighter", "gunship", "corvette", "destroyer"]
 const PICKET_R := 1600.0         # the picket wakes when you come this close
-const FIXERS := ["Orrin Vale", "Celia Marsh-Ko", "Dorian Pike", "Halvard Crane", "Mina Okonkwo-Reyes"]
+const FIXERS := ["Anselm Drury", "Celia Marsh-Ko", "Dorian Pike", "Halvard Crane", "Mina Okonkwo-Reyes"]
 ## v0.48: contracts run on the shared five-tier scale (tiers.gd): tier 1
 ## Easy to 5 Elite, stored 1-5 in m.tier. Tier t pays payscale rank
 ## PAY_TIER[t] x MINUTES[t] (times the job type's pay) and needs the ships

@@ -8547,6 +8547,23 @@ func test_codex_v27():
 	g.salvage.st().boxes = 3
 	cx.scan()
 	ok(cx.is_unlocked("lore_box_3") and not cx.is_unlocked("lore_box_4") and fe.unlocked("box1"), "each black box unlocks the next log (and Last words)")
+	# --- the Vharr, a piece at a time
+	var had: Dictionary = g.story.st().chains.duplicate(true)
+	ok(not cx.is_unlocked("lore_makers") and not cx.is_unlocked("lore_vats") and not cx.is_unlocked("lore_sixth"), "a new pilot knows nothing of the Vharr's makers")
+	for k in ["gunner", "brute", "leaper"]:
+		cx.discover("thr_vh_" + k)
+	g.S.stats.relics = 3
+	g.contraband.st().hold["spawnglass"] = 1
+	g.story.rec("dead_air").closed = true
+	cx.scan()
+	ok(cx.is_unlocked("lore_vats") and cx.is_unlocked("lore_sixth") and cx.is_unlocked("lore_lights") and not cx.is_unlocked("lore_makers"), "three kinds of soldier, three relics and the lost singers each explain something")
+	g.story.rec("the_hunt").closed = true
+	cx.scan()
+	cx.scan()
+	ok(cx.is_unlocked("lore_makers") and cx.is_unlocked("lore_glass_memory"), "the Hollow Brood tells you who the makers are, and what the glass is")
+	g.story.st().chains = had
+	g.contraband.st().hold.erase("spawnglass")
+	g.S.stats.relics = 0
 	cx.mark_read("sys_ember")
 	ok(not cx.is_new("sys_ember"), "reading an entry clears its NEW mark")
 	# --- achievements from real career events
