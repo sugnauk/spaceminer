@@ -17,6 +17,7 @@ extends RefCounted
 ## hill_body.gd draws it from the pose kept here: where it stands, which way it
 ## points, how high it carries itself, where each foot is planted.
 
+const SandBed := preload("res://src/planets/giants/sand_bed.gd")
 const Body := preload("res://src/planets/giants/hill_body.gd")
 const V := 1.5
 const HP := [4900.0, 7600.0, 10800.0]
@@ -162,9 +163,13 @@ func fwd() -> Vector2:
 func marker() -> Vector2:
 	return p if st != "dead" else loot_at().get("p", sc.ramp_p)
 
+## Getting up out of the ground: the camera leans over to see it.
+func rising() -> float:
+	return smoothstep(2.0, 4.2, t) if st == "stir" else 1.0 - smoothstep(0.0, 0.9, 1.0 + t / (warn() + 0.1)) if st == "paw" and h.phase == "wake" else 0.0
+
 func look_at() -> Vector2:
 	if h.phase == "wake":
-		return (h.bait_at as Vector2).lerp(p, 0.6)
+		return (h.bait_at as Vector2).lerp(p, 0.6 + 0.4 * rising())
 	return p + fwd() * 70.0 - Vector2(0, 60.0)
 
 func text() -> String:
@@ -409,9 +414,50 @@ func _footfall(i: int, q: Vector2, run: float):
 			var v := Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(30.0, 90.0) - fwd() * 60.0 * run
 			sc.acts.bit("", q, h.ground(q) + 4.0, v, rng.randf_range(50.0, 130.0), 0.8, rng.randf_range(0.3, 0.75), "vx_gb_hill_turf_%d" % (1 + rng.randi() % 3))
 	h.trample(q, 32.0)
+	h.bed.leave(h.bed.HOLE, q, Vector2(38, 34) * lerpf(1.0, 1.25, run), lerpf(2.0, 4.0, run), lerpf(3.0, 7.0, run), 16.0)
+	if run > 0.5:                                         # clods and dust kicked out behind
+		_clods(q, -fwd(), 26, 1.0)
 	if h.fighting() and not sc.dead and float(sc.player.roll) <= 0.0 and sc.player.p.distance_to(q) < 28.0 and st != "charge":
 		sc.hurt_player(bite() * 0.22, q, true)
 		h.shove(sc.player, q, 34.0)
+
+## Earth thrown from q towards dir, wide: how it flies apart.
+func _clods(q: Vector2, dir: Vector2, n: int, force := 1.0, wide := 0.6):
+	var b: SandBed = h.bed
+	for i in range(n):
+		var v: Vector2 = dir.rotated(b.rng.randfn(0.0, wide)) * b.rng.randf_range(40.0, 190.0) * force
+		b.grain(v.y > 0.0, q + v * 0.08, 3.0, v, b.rng.randf_range(60.0, 260.0) * force, 1.2)
+	for i in range(int(n / 14.0 + b.rng.randf())):
+		var v: Vector2 = dir.rotated(b.rng.randfn(0.0, wide)) * b.rng.randf_range(20.0, 90.0) * force
+		b.puff(v.y > 0.0, q + v * 0.1, 8.0, b.rng.randf_range(38.0, 62.0) * sqrt(force), v, b.rng.randf_range(12.0, 46.0) * force, 1.4)
+
+## Cracks run out through the ground from q, each a few lengths long.
+func _cracks(q: Vector2, r: float, n: int, long: float):
+	var b: SandBed = h.bed
+	for i in range(n):
+		var a: float = TAU * (i + b.rng.randf() * 0.7) / n
+		var at := q + Vector2.from_angle(a) * r
+		var l: float = long * b.rng.randf_range(0.6, 1.0)
+		for k in range(3):
+			var half := Vector2(l / 6.0 + 7.0, 11.0 - 2.6 * k)
+			at += Vector2.from_angle(a) * l / 6.0
+			b.leave(b.TROUGH, at, half, 2.4, 9.0 - 2.0 * k, 15.0, a)
+			at += Vector2.from_angle(a) * l / 6.0
+			a += b.rng.randf_range(-0.55, 0.55)
+
+## Where it runs the ground is ploughed, and earth goes up on either side.
+var cut_at := Vector2.INF
+func _plough(dt: float, deep: float):
+	var f := fwd()
+	var b: SandBed = h.bed
+	var q := p + f * 58.0
+	if cut_at == Vector2.INF or cut_at.distance_to(q) > 34.0:
+		cut_at = q
+		for s in [-1.0, 1.0]:
+			b.leave(b.TROUGH, q + f.orthogonal() * 56.0 * s, Vector2(32, 26), 5.0 * deep, 6.0 * deep, 14.0, yaw)
+	for i in range(int(7.0 * deep * dt * 60.0 + b.rng.randf())):
+		var s := 1.0 if b.rng.randf() < 0.5 else -1.0
+		_clods(p + f * b.rng.randf_range(30.0, 90.0) + f.orthogonal() * 62.0 * s, (f.orthogonal() * s - f * 0.7).normalized(), 1, 0.9, 0.4)
 
 func _pose():
 	var gz: float = h.ground(p)
@@ -476,6 +522,8 @@ func _st_stir(dt: float):
 		head_z = 4.0
 		head_out = 40.0
 		tilt = -0.1
+		h.bed.leave(h.bed.WAVE, p, Vector2(165, 165), 12.0, 5.0, 1.5, 0.0, 2.4)
+		_cracks(p, 140.0, 10, 170.0)
 		h.sound("hill_rise", 1.0)
 	h.quake(0.45 * (1.0 - smoothstep(6.0, 7.4, t)), p, 900.0)
 	shut = t < 3.9
@@ -491,6 +539,9 @@ func _st_stir(dt: float):
 	head_out = lerpf(40.0, 48.0, smoothstep(0.7, 2.0, u))
 	if u < 2.4 and rng.randf() < 0.75:
 		_shed(3)
+	if u < 2.0:                                       # earth pours off its rim
+		var e: Vector2 = Vector2.from_angle(h.bed.rng.randf() * TAU)
+		_clods(p + (e * Vector2(Body.LX, Body.WY) * V).rotated(yaw), e.rotated(yaw), 12, 0.7, 0.5)
 	if u > 1.0 and not told.has("name"):
 		told["name"] = true
 		h.title()
@@ -649,6 +700,8 @@ func _st_paw(dt: float):
 	if u > 0.45 and u < 0.85 and rng.randf() < 0.5:
 		sc.acts.bit("", f.p, h.ground(f.p) + 4.0, -fwd().rotated(rng.randf_range(-0.4, 0.4)) * rng.randf_range(80.0, 200.0), rng.randf_range(60.0, 150.0), 0.9, rng.randf_range(0.4, 0.9), "vx_gb_hill_turf_%d" % (1 + rng.randi() % 3))
 		h.trample(f.p, 34.0)
+		_clods(f.p, -fwd(), 5, 0.9, 0.35)
+		h.bed.leave(h.bed.TROUGH, f.p, Vector2(40, 24), 3.0, 7.0, 14.0, yaw)
 	if t >= 0.0:
 		_to("charge")
 		_kick({"z": -55.0, "pitch": 0.6, "sway": 5.0, "tail_z": 170.0})
@@ -664,6 +717,7 @@ func _st_charge(dt: float):
 	head_a = lerpf(head_a, 0.0, minf(1.0, dt * 8.0))
 	_stance(dt, Body.STAND - 4.0 + 4.0 * sin(t * 17.0), -0.08 + 0.05 * sin(t * 17.0 + 1.0), 30.0, -0.55, 9.0)
 	want_gape = 0.3
+	_plough(dt, clampf(speed / 420.0, 0.0, 1.3))
 	if rng.randf() < 0.35:
 		h.dust(p - f * 120.0 + f.orthogonal() * rng.randf_range(-70.0, 70.0), 3.0, rng.randf_range(0.7, 1.3), 16.0)
 	var nose := p + f * NOSE
@@ -716,6 +770,10 @@ func _crash(at: Vector2, how: float, hurt: float):
 	sc.feel.hold = maxf(float(sc.feel.hold), 0.10 * how)
 	# its head stops dead; the rest of it does not
 	_kick({"pitch": -1.7 * how, "z": 85.0 * how, "head_x": -230.0 * how, "sway": 11.0 * how, "tail_z": 320.0 * how, "roll": 0.5 * how})
+	h.bed.leave(h.bed.HOLE, at, Vector2(105, 90) * lerpf(0.7, 1.0, how), 13.0 * how, 12.0 * how, 18.0)
+	h.bed.leave(h.bed.WAVE, at, Vector2(70, 70), 11.0 * how, 5.0, 0.8, 0.0, 4.0)
+	h.bed.crown(at, 40.0, 0.9 * how, -fwd(), 0.5)
+	_cracks(at, 46.0, 6, 130.0 * how)
 	flash = 1.0
 	_to("stun")
 	t = -(4.0 + (1.0 if h.read("scar") else 0.0)) * h.by_tier(OPEN) * how
@@ -741,6 +799,7 @@ func _st_stun(dt: float):
 			_kick({"z": -38.0, "sway": -7.0, "head_z": -30.0, "tail_z": -120.0})
 			h.quake(0.7, p, 600.0)
 			h.sound("hill_step", 0.0)
+			h.bed.leave(h.bed.WAVE, p, Vector2(150, 150), 7.0, 3.0, 0.9, 0.0, 2.0)
 			for i in range(12):
 				h.dust(p + (fwd() * rng.randf_range(-100.0, 100.0) + fwd().orthogonal() * (95.0 if i % 2 else -95.0)), 2.0, rng.randf_range(0.7, 1.3), 24.0)
 		roll = lerpf(roll, 0.07 * side, minf(1.0, dt * 5.0))
@@ -762,6 +821,8 @@ func _st_skid(dt: float):
 	_go(dt)
 	_stance(dt, Body.STAND - 4.0, 0.09 * clampf(speed / 300.0, 0.0, 1.0), 58.0, -0.3, 6.0)
 	if speed > 60.0:
+		_plough(dt, clampf(speed / 260.0, 0.3, 1.6))
+		_clods(p + fwd() * 110.0 + fwd().orthogonal() * rng.randf_range(-70.0, 70.0), fwd(), 9, clampf(speed / 300.0, 0.4, 1.2), 0.5)
 		for _i in range(2):
 			h.dust(p + fwd() * 60.0 + fwd().orthogonal() * rng.randf_range(-120.0, 120.0), 2.0, rng.randf_range(0.6, 1.2), 14.0)
 	if t > 0.75:
@@ -838,6 +899,9 @@ func _st_stamp(dt: float):
 		wave = {"p": at, "r": 40.0, "hit": false, "seen": []}
 		h.blow(at, 118.0, bite() * 0.62)
 		h.burst_turf(at, 26, 1.2)
+		h.bed.leave(h.bed.HOLE, at, Vector2(135, 112), 17.0, 20.0, 20.0)
+		h.bed.crown(at, 62.0, 1.35, fwd() * 0.4, 0.4)
+		_cracks(at, 62.0, 8, 190.0)
 		h.quake(1.2, at, 700.0)
 		h.sound("giant_slam", 1.0)
 		sc.feel.hold = maxf(float(sc.feel.hold), 0.06)
@@ -853,6 +917,13 @@ func _wave_step(dt: float):
 	var was: float = wave.r
 	wave.r = was + WAVE * dt
 	var hurt := bite() * 0.42
+	var fade: float = 1.0 - float(wave.r) / WAVE_R
+	h.bed.live(h.bed.WAVE, wave.p, Vector2.ONE * float(wave.r) / 0.85, 9.0 + 19.0 * fade, 4.0 + 12.0 * fade, 0.0, 0.61)
+	for i in range(int(34.0 * dt * 60.0)):               # its crest breaks
+		var d := Vector2.from_angle(h.bed.rng.randf() * TAU)
+		if i % 11 == 0:
+			h.bed.puff(d.y > 0.0, wave.p + d * float(wave.r), 6.0, 34.0 + 26.0 * fade, d * 110.0, 22.0, 0.8)
+		_clods(wave.p + d * float(wave.r), d, 1, 0.45 + 0.4 * fade, 0.3)
 	for who in [sc.player] + sc.allies:
 		var d: float = who.p.distance_to(wave.p)
 		if d > was - 6.0 and d <= float(wave.r) + 6.0 and d < WAVE_R and not wave.seen.any(func(x): return is_same(x, who)):
@@ -902,6 +973,10 @@ func _st_hook(dt: float):
 		struck = true
 		h.blow(_hook_at(), 92.0, bite() * 0.7)
 		h.burst_turf(_hook_at(), 10, 0.9)
+		for i in range(4):                                # three horn's breadths of furrow, in an arc
+			var a: float = yaw + side * lerpf(-0.12, 0.62, i / 3.0)
+			h.bed.leave(h.bed.TROUGH, p + Vector2.from_angle(a) * 212.0, Vector2(34, 24), 7.0, 12.0, 16.0, a + PI * 0.5)
+		_clods(_hook_at(), fwd().rotated(1.1 * side), 120, 1.2, 0.5)
 		_kick({"roll": 0.75 * side, "sway": 5.0 * side, "tail": -3.4 * side, "z": 28.0})
 		h.quake(0.5, _hook_at())
 		h.sound("giant_spit", -2.0)
@@ -931,6 +1006,10 @@ func _st_sweep(dt: float):
 		struck = true
 		h.blow(_sweep_at(), 128.0, bite() * 0.6)
 		h.burst_turf(_sweep_at(), 14, 1.0)
+		for i in range(6):
+			var a: float = yaw + PI + lerpf(-0.62, 0.62, i / 5.0)
+			h.bed.leave(h.bed.TROUGH, p + Vector2.from_angle(a) * 232.0, Vector2(36, 26), 6.0, 8.0, 16.0, a + PI * 0.5)
+			_clods(p + Vector2.from_angle(a) * 236.0, Vector2.from_angle(a - side * 0.9), 26, 1.1, 0.5)
 		_kick({"roll": -0.8 * side, "sway": -6.0 * side, "head": -1.6 * side, "tail": 4.5 * side})
 		h.quake(0.6, _sweep_at())
 		h.sound("giant_stone", 0.0)
@@ -998,6 +1077,8 @@ func _stones_step(dt: float):
 func _stone_lands(x: Dictionary):
 	h.blow(x.p, 46.0, bite() * 0.45)
 	h.burst_turf(x.p, 12, 1.0)
+	h.bed.leave(h.bed.HOLE, x.p, Vector2(66, 56), 9.0, 7.0, 18.0)
+	h.bed.crown(x.p, 22.0, 0.55, Vector2.ZERO, 0.6)
 	h.quake(0.6, x.p, 320.0)
 	h.sound("giant_stone", 0.0)
 	h.trample(x.p, 44.0)
@@ -1185,6 +1266,8 @@ func _st_roar(dt: float):
 		var q := m + dir.rotated(rng.randf_range(-CONE, CONE)) * rng.randf_range(60.0, 360.0)
 		h.dust(q, 3.0, rng.randf_range(0.5, 1.0), 6.0)
 		h.trample(q, 26.0)
+		h.bed.leave(h.bed.TROUGH, q, Vector2(46, 13), 2.0, 4.0, 7.0, (q - m).angle())
+	_clods(m + dir.rotated(rng.randf_range(-CONE, CONE)) * rng.randf_range(40.0, 300.0), dir, 7, 1.5, 0.12)
 	if u > life:
 		want_gape = 0.1
 		_to("last")
@@ -1475,6 +1558,10 @@ func _st_dying(dt: float):
 		for i in range(14):
 			var q: Vector2 = p + (Vector2.from_angle(TAU * i / 14.0) * Vector2(Body.LX, Body.WY) * V).rotated(yaw)
 			h.burst_turf(q, 5, 1.1)
+			_clods(q, (q - p).normalized(), 40, 1.1, 0.5)
+		h.bed.leave(h.bed.WAVE, p, Vector2(170, 170), 16.0, 7.0, 1.3, 0.0, 2.6)
+		h.bed.leave(h.bed.HOLE, p, Vector2(270, 215), 11.0, 5.0, 40.0, yaw)
+		_cracks(p, 150.0, 9, 150.0)
 		_shed(14)
 	if t > 3.8:
 		shut = true
