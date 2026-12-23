@@ -282,7 +282,7 @@ static func _plan(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 			m.field = Rect2i(cx - 50, 21, 100, 40)
 			_stamp(m, m.field, 2, SURF_GROUND)
 			_landing_patch(m, Rect2i(cx - 12, 68, 24, 20), 1)
-		"settlement", "gorge":
+		"settlement", "gorge", "fortress", "fallen":
 			field_gen().plan(m, site, rng)
 		"cave":
 			# v0.57: a rock basin tucked under the back cliffs
@@ -321,7 +321,7 @@ static func _terraces(m: Dictionary, rng: RandomNumberGenerator):
 		# stairs (city_gen.gd levels)
 		city_gen().levels(m)
 		return
-	if str(m.kind) in ["settlement", "gorge"]:
+	if str(m.kind) in ["settlement", "gorge", "fortress", "fallen"]:
 		field_gen().levels(m, rng)
 		return
 	var lunar: bool = m.biome == 1
@@ -456,7 +456,7 @@ static func _content(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator
 			wild_depth().camp(m, rng)
 		"den":
 			pass
-		"settlement", "gorge":
+		"settlement", "gorge", "fortress", "fallen":
 			field_gen().content(m, site, rng)
 		"cave":
 			_cave(m, site, rng)
