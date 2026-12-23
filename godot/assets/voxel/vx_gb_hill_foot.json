@@ -1,10 +1,10 @@
 {
  "name": "vx_gb_hill_foot",
  "voxel": 1.5,
- "w": 150,
- "h": 134,
+ "w": 134,
+ "h": 114,
  "pad": 1,
- "depth": 39,
+ "depth": 51,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},

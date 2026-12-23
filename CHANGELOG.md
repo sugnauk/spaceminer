@@ -2,6 +2,21 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.287.0 (2026-12-23)
+
+- The Hillback's white kneecaps are gone. Only its two front knees are weak spots, and now they look it: cracked, with glowing sap showing. They're softer to shoot.
+- The Hillback stands on new legs, thick and scaled like a giant tortoise's, tucked straight under its shell instead of sticking out bent, the back ones too, also when it runs.
+- The sides of its shell are rows of ridged, mossy turtle plates, with roots and grass hanging over them from the ground above.
+- The grass and trees on its back stay green on every planet, also on yellow plains.
+- The Hillback moves with real weight: every footfall jolts its body and shakes its trees, its head and tail lag behind when it turns, and running into a rock throws its rear up.
+- The plain answers it: a charge ploughs furrows and throws up earth, a stamp leaves a crater, cracks and a wave of earth, and its horns, tail, stones and fall all mark the ground.
+- The camera leans over to show the Hillback getting up.
+- Every region now cooks its own food: 28 new dishes across the cafes, noodle bars, grills and bars of Concord, Rustbanner, Vharr and free-port space.
+- Every dish in the game is redrawn, finer and more appetising.
+- Coffee, belt noodles, skewers and stout are still sold everywhere, and a dish's card says which region it comes from.
+- Outposts now sell their region's dishes too.
+- Hab stew, Navigator's breakfast and Brawler's feast use ingredients you can buy in any region.
+
 ## v0.286.0 (2026-12-23)
 
 - Every shop now has a real sign you can walk round in place of the flat name panel: neon tubes, lit bulbs, carved wood, bolted steel, welded scrap and grown Vharr shell, each with its own emblem.
