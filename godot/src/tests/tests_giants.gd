@@ -17,7 +17,7 @@ func _init(tests):
 	bot = Probe.new(g, tests)
 
 func suites() -> Array:
-	return [test_giant_table, test_giant_offers, test_giant_signs, test_worm_moves, test_worm_soft, test_worm_swallow, test_giant_tries, test_giant_end,
+	return [test_giant_table, test_giant_offers, test_giant_signs, test_worm_moves, test_worm_sand, test_worm_soft, test_worm_swallow, test_giant_tries, test_giant_end,
 		test_hill_sleeps, test_hill_charge, test_hill_moves, test_hill_soft, test_hill_end]
 
 func ok(c: bool, what: String):
@@ -43,7 +43,7 @@ func test_giant_table():
 				bad.append(p)
 		if (d.signs as Array).size() != 3 or (d.baits as Array).size() != 3 or (d.names as Array).size() < 4:
 			bad.append(k)
-	for m in ["head", "jaw", "jaw_x", "ring_a", "ring_b", "ring_x", "tail", "lip", "wake", "stone", "bait", "blot", "mount", "carcass", "slab_0", "slab_1_r", "slab_1_c", "cloud_0", "shard_0", "spine_0"]:
+	for m in ["head", "jaw", "jaw_x", "ring_a", "ring_b", "ring_x", "tail", "stone", "bait", "blot", "mount", "carcass", "slab_0", "slab_1_r", "slab_1_c", "shard_0", "spine_0"]:
 		if not _model("vx_gb_worm_" + m):
 			bad.append(m)
 	for m in ["shell_f", "shell_m", "shell_r", "shell_f_x", "shell_m_x", "shell_r_x", "core", "chest", "rump", "thigh", "shin", "shin_x", "foot", "neck", "tail", "tuft", "head", "head_s", "mask", "mask_x", "horn", "horn_x", "jaw", "fin_0", "fin_1",
@@ -231,6 +231,26 @@ func test_worm_moves():
 	ok(w.st == "coil" and w.line.size() > 60, "its body closes round you")
 	_run(q, 12.0, func(): return w.st == "hunt")
 	ok(w.st == "hunt" and not q[0].dead, "and lets go again")
+	_leave()
+
+## The sand answers to where its body is, and settles when it has gone.
+func test_worm_sand():
+	var q := _fight()
+	var h = q[1]
+	var w = q[2]
+	var at: Vector2 = q[0].player.p
+	w._breach(at)
+	_run(q, w.warn() * 0.75)
+	ok(h.bed.height(w.aimp) > 8.0 and h.top(w.aimp) > h.ground(w.aimp), "the ground swells over it before it breaks out (%d)" % int(h.bed.height(w.aimp)))
+	_run(q, w.warn() + 0.7, func(): return w.st == "path" and w.s > 700.0)
+	var hole: Vector2 = w.base
+	ok(h.bed.height(hole) < -4.0 and h.bed.height(hole + Vector2(0, w.R * 1.12)) > 4.0, "a hole round its body, with a rim")
+	_run(q, 6.0, func(): return w.st == "hunt")
+	ok(h.bed.height(hole) < -2.0, "it leaves a crater")
+	w.cd = 99.0
+	w.p = h.inside(hole + Vector2(400, 0))
+	_run(q, 11.0)
+	ok(absf(h.bed.height(hole)) < 4.0 and h.bed.kept.size() <= h.bed.LEFT, "which fills in again")
 	_leave()
 
 func test_worm_soft():
