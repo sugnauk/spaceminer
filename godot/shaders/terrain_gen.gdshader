@@ -28,7 +28,9 @@ uniform float res = 1.0;              // texels per design unit (v0.55 HD ground
 // material ids (palette rows, set from voxlib.MATERIALS by terrain.gd)
 uniform int m_g1; uniform int m_g2; uniform int m_g3; uniform int m_tip;
 uniform int m_dirt; uniform int m_dirt2; uniform int m_gravel; uniform int m_soil;
-uniform int m_conc; uniform int m_conc2; uniform int m_paint; uniform int m_path;
+uniform int m_conc; uniform int m_conc2; uniform int m_paint;
+uniform vec4 dune = vec4(0.0);          // the den's middle and half size, in design units
+uniform int m_path;
 uniform int m_r1; uniform int m_r2; uniform int m_r3; uniform int m_basalt; uniform int m_dust;
 uniform int m_scorch; uniform int m_moss; uniform int m_flower; uniform int m_sand;
 uniform int m_haz = 19; uniform int m_hazk = 20; uniform int m_lamp = 18;
@@ -164,8 +166,27 @@ float craters(vec2 gt, out float rimk) {
 	return off;
 }
 
+// a giant beast's den (surface_gen.gd "den"): swept sand, combed by the wind
+// into long lines that part and join, fraying out into the country round it
+float dune_mask(vec2 gt) {
+	if (dune.z <= 0.0) return 0.0;
+	vec2 q = abs(gt - dune.xy) - dune.zw + 60.0;
+	float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 60.0;      // a rounded box
+	return smoothstep(26.0, -26.0, d + (fbm(gt * 0.02 + 17.0) - 0.5) * 120.0 + (vnoise(gt * 0.2) - 0.5) * 14.0);
+}
+
+float dune_wave(vec2 gt) {
+	float bend = fbm(gt * 0.0075 + 2.0) * 95.0 + fbm(gt * 0.03 + 8.0) * 12.0;
+	float a = (gt.y * 0.92 + gt.x * 0.24 + bend) / 11.5;
+	float f = fract(a);
+	float w = f < 0.72 ? f / 0.72 : (1.0 - f) / 0.28;            // a long back, a short lee
+	return w * (0.35 + 0.65 * smoothstep(0.3, 0.62, fbm(gt * 0.016 + 31.0)));
+}
+
 float surf_relief(vec2 gt, float surf, out float rimk) {
 	rimk = 0.0;
+	float dm = dune_mask(gt);
+	if (dm > 0.5) return dune_wave(gt) * 1.25 + (fbm(gt * 0.012 + 5.0) - 0.5) * 1.6;
 	if (surf > 9.5) surf = 0.0;
 	else if (deck == 1 || (surf > 1.5 && surf < 3.5) || surf > 7.5) return 0.0;     // city deck, pad, plaza, trench, footing
 	float n = fbm(gt * 0.06);
@@ -567,6 +588,14 @@ void fragment() {
 		}
 		if (surf > 5.5) mat = n2 > 0.5 ? m_gravel : m_dirt;
 		if (foot) { mat = hs > 0.5 ? m_gravel : m_dirt2; h += hs * 1.4; }
+	}
+	if (dune_mask(gt) > 0.5 && !foot && !brink) {
+		float w = dune_wave(gt);
+		float broad = fbm(gt * 0.012 + 44.0);
+		h = base_h + lv * level_h + rel;
+		mat = broad + (w - 0.5) * 0.14 > 0.55 ? m_path : m_sand;
+		if (w > 0.86 && broad > 0.36) mat = m_sand;
+		if (hs > 0.9985) { mat = m_gravel; h += 0.8; }
 	}
 	// the ground beside a landing pad: a broken concrete kerb, then gravel and
 	// scoured earth where the engines blow, fraying out into the wild ground

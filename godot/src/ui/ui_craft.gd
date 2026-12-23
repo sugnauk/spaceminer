@@ -122,7 +122,7 @@ func build(body: VBoxContainer):
 		mb.add_theme_color_override("font_color", ui.C_ACC)
 		acts.add_child(mb)
 	if pick.begins_with("gear:"):
-		acts.add_child(ui.btn("Craft it", func(): ui.open("craft_bench"), false, "Craft gear from stock on Ship > Bench", 8))
+		acts.add_child(ui.btn("Where to build it", func(): ui.open("craft_bench"), false, "Ship parts are built at a crafting bench", 8))
 	if pick != str(goals.state().goal):
 		acts.add_child(ui.btn("Track in HUD", func(): goals.set_goal(pick, false), false, "Show this goal in the HUD tracker", 8))
 	for r in plan.raws:

@@ -29,6 +29,7 @@ const CharPanels := preload("res://src/stations/char_panels.gd")
 const App := preload("res://src/ui/app_contracts.gd")
 
 ## Career order down the BOARD tab.
+const RUN_W := 380.0              # the run card, inside the panel
 const ORDER := ["combat", "mining", "cargo", "onfoot", "crew", "salvage", "backroom"]
 
 class Board extends "res://src/stations/char_panels.gd".Base:
@@ -238,8 +239,9 @@ class Board extends "res://src/stations/char_panels.gd".Base:
 		var cat: Array = App.CATS[e.cat]
 		var card := VBoxContainer.new()
 		card.add_theme_constant_override("separation", 2)
-		# desktop: pinned above the bars; touch: at the end of the list (scrolls)
-		if g.touch:
+		# desktop: pinned above the bars; touch, and a run's long card: at the
+		# end of the list (scrolls)
+		if g.touch or e.has("run"):
 			box.add_child(card)
 		else:
 			actions.add_child(card)
@@ -250,11 +252,13 @@ class Board extends "res://src/stations/char_panels.gd".Base:
 		t.custom_minimum_size.x = 80.0
 		card.add_child(t)
 		# a named boss: who you are after, in the armour and with the gun
-		var pic: Control = g.bosses.portrait(e.gm, Vector2(0, 210)) if e.get("gm") is Dictionary else null
+		var pic: Control = g.bosses.portrait(e.gm, Vector2(0, 140 if e.has("run") else 210)) if e.get("gm") is Dictionary else null
 		if pic != null:
 			card.add_child(pic)
 		if str(e.desc) != "":
 			card.add_child(para(str(e.desc), Style.TEXT))
+		if e.has("run"):
+			card.add_child(App.RunCard.build(g, str(e.run), RUN_W))
 		var grid := GridContainer.new()
 		grid.columns = 2
 		grid.add_theme_constant_override("h_separation", 10)
@@ -286,7 +290,7 @@ class Board extends "res://src/stations/char_panels.gd".Base:
 		pay.add_child(note)
 		pay.add_child(g.ui.title_lbl(str(e.reward), 16, Style.GOLD))
 		card.add_child(pay)
-		if str(e.lock) != "" and not e.active:
+		if str(e.lock) != "" and (not e.active or e.has("run")):
 			card.add_child(para(str(e.lock), Style.BAD))
 		var k: String = str(e.key)
 		var pin_text := "Unpin" if ca.pinned(k) else "Pin to tracker"
@@ -304,6 +308,11 @@ class Board extends "res://src/stations/char_panels.gd".Base:
 				action_pair(a, p2)
 		elif e.active:
 			var bars: Array = []
+			for x in e.get("extra", []) if e.has("run") else []:
+				var f: Callable = x[1]
+				action(str(x[0]), func():
+					f.call()
+					rebuild(), false, "", bars.is_empty() and str(x[0]).begins_with("START"))
 			if e.route is Callable:
 				var rt: Callable = e.route
 				var mark: Dictionary = g.marks.by_key(k) if g.get("marks") != null else {}

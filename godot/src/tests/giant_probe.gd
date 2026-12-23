@@ -1,0 +1,268 @@
+extends RefCounted
+## Dev probe: a bot hunts a giant beast from its bait to its end, and says how
+## it went. Run:
+##   godot --headless --path godot -- --smoke --giant-bot [--gb-tier 3-5] [--gb-kit mid|late|elite] [--gb-reps 3] [--gb-care 0..1] [--gb-trace]
+## care: how well it plays (0 stands about, 1 heeds every warning in time).
+
+const G := preload("res://src/planets/giants/giants.gd")
+const DT := 1.0 / 60.0
+
+var g
+var t
+var sc
+var h
+var w
+var aim_dir := Vector2.RIGHT
+var move_dir := Vector2.ZERO
+var ads := false
+var sprint := false
+var nade_to := Vector2.INF
+var care := 0.8
+var rng := RandomNumberGenerator.new()
+var react := {}                    # mark: when the bot noticed it
+var shots := 0
+var pens := 0
+var nades := 0
+var hits: Array = []
+var last_hp := 0.0
+var nade_t := -9.0
+var swap_t := -9.0
+var camps := 0
+
+func _init(game, tests):
+	g = game
+	t = tests
+
+func arg(k: String, d: String) -> String:
+	var a := OS.get_cmdline_user_args()
+	var i := a.find(k)
+	return a[i + 1] if i >= 0 and i + 1 < a.size() else d
+
+func run():
+	var tier := int(arg("--gb-tier", "4"))
+	var kit := arg("--gb-kit", ["mid", "late", "elite"][tier - 3])
+	care = float(arg("--gb-care", "0.8"))
+	for i in range(int(arg("--gb-reps", "2"))):
+		print(one(tier, kit, 11 + i * 37 + int(arg("--gb-seed", "0"))))
+
+func board(tier: int, seed_v: int):
+	var st: Dictionary = g.sites.all().filter(func(q): return bool(q.get("wild", false)) and G.Biomes.key_of(q) in G.KINDS.worm.biomes)[0]
+	if not g.ground.active().is_empty():
+		g.ground.abandon()
+	if g.scenes.in_mode():
+		g.scenes.exit({})
+	var m: Dictionary = g.giants.make("worm", g.db.system_of(g.sites.planet_of(st)), st)
+	m.tier = tier
+	m.seed = seed_v
+	g.ground.st().active = m
+	g.S.current = g.sites.planet_of(st)
+	g.sites.enter(str(st.key), 0, {})
+	sc = g.sites.scene()
+	h = sc.giant if sc != null else null
+	w = h.beast if h != null else null
+	if sc != null:
+		sc.pfly = null
+	return m
+
+func one(tier: int, kit: String, seed_v: int) -> String:
+	t.fresh()
+	g.settings[g.devmode.KEY] = false
+	preload("res://src/onfoot/foot_bot.gd").dev_kit(g, kit)
+	g.giants.rng.seed = seed_v
+	rng.seed = seed_v
+	var m: Dictionary = board(tier, seed_v)
+	sc.bot = self
+	w.rng.seed = seed_v
+	m.hunt.read = ["spines", "carcass", "rock"]
+	h.phase = "bait"
+	sc.player.p = h.baits[0].p + Vector2(0, 90)
+	g.personal.st().grenades = 3
+	h._baited(h.baits[0])
+	shots = 0
+	pens = 0
+	nades = 0
+	camps = 0
+	hits = []
+	last_hp = float(sc.player.hp) + float(sc.player.shield)
+	var time := 0.0
+	var marks := {}
+	var trace := "--gb-trace" in OS.get_cmdline_user_args()
+	var ph := ""
+	while time < 480.0 and not sc.dead and h.phase != "dead":
+		var before := int(sc.player.ammo)
+		var gun0 := int(g.personal.st().gun)
+		think()
+		sc._process(DT)
+		if int(sc.player.ammo) < before and int(g.personal.st().gun) == gun0:
+			shots += before - int(sc.player.ammo)
+		var now: float = float(sc.player.hp) + float(sc.player.shield)
+		if now < last_hp - 1.0:
+			hits.append([w.st if w.swallow.is_empty() else "swallowed", int(last_hp - now)])
+			if trace:
+				print("   %5.1f hit %d by %s, left %d+%d" % [time, int(last_hp - now), w.st, int(sc.player.hp), int(sc.player.shield)])
+		last_hp = now
+		time += DT
+		if h.phase != ph:
+			ph = h.phase
+			marks[ph] = int(time)
+		if trace and fmod(time, 10.0) < DT:
+			print("  %5.1f %s/%s hp %.0f%% you %d+%d ammo %d mags %d broken %s" % [time, h.phase, w.st, w.frac() * 100.0, int(sc.player.hp), int(sc.player.shield), int(sc.player.ammo), sc.spare_mags(), str(w.broken_parts())])
+	var by := {}
+	for x in hits:
+		by[x[0]] = [int(by.get(x[0], [0, 0])[0]) + 1, int(by.get(x[0], [0, 0])[1]) + int(x[1])]
+	return "tier %d %s: %s after %d s, beast %.0f%%, you %d of %d, %d shots, %d grenades, %d pens, %d camp, broken %s, hits %s, phases %s" % [tier, kit, "KILLED IT" if h.phase == "dead" else ("died" if sc.dead else "ran out of time"), int(time), w.frac() * 100.0,
+		int(sc.player.hp), int(g.personal.max_hp()), shots, nades, pens, camps, str(w.broken_parts()), str(by), str(marks)]
+
+func think():
+	var pl: Dictionary = sc.player
+	var p: Vector2 = pl.p
+	move_dir = Vector2.ZERO
+	sprint = false
+	ads = false
+	if sc.loot_ui != null:
+		sc.close_loot()
+	if not w.swallow.is_empty():
+		fire(Vector2.RIGHT)
+		return
+	if float(pl.hp) < g.personal.max_hp() * 0.5 and int(g.personal.st().medpens) > 0:
+		var was := int(g.personal.st().medpens)
+		sc.medpen()
+		pens += was - int(g.personal.st().medpens)
+	# get out of what is coming, as soon as it has been seen
+	for m in w.marks():
+		var id := "%d,%d" % [int(m.p.x) / 40, int(m.p.y) / 40]
+		var c: Vector2 = m.p if not m.has("to") else Geometry2D.get_closest_point_to_segment(p, m.p, m.to)
+		var r: float = float(m.r) + 12.0
+		if p.distance_to(c) < r:
+			if not react.has(id) or sc.t - float(react[id][0]) > 3.0:
+				react[id] = [sc.t, rng.randf_range(0.25, 0.55) + (1.0 - care) * rng.randf_range(0.0, 1.2)]
+			if sc.t - float(react[id][0]) > float(react[id][1]):
+				move_dir = (p - c).normalized() if p.distance_to(c) > 2.0 else Vector2(1, 0.3).normalized()
+				if m.r > 40.0:
+					sprint = true
+				if float(m.k) > 0.72 and float(pl.roll) <= 0.0:
+					sc.roll()
+				return
+	# a dry gun: draw the other, and then there is the old hunter's camp
+	var ps: Dictionary = g.personal.st()
+	var dry: bool = int(pl.ammo) <= 0 and float(pl.reload) <= 0.0 and sc.spare_mags() <= 0
+	if dry and ps.guns.size() > 1 and sc.t - swap_t > 2.0:
+		swap_t = sc.t
+		ps.gun = (int(ps.gun) + 1) % ps.guns.size()
+		sc.swapped()
+		return
+	if dry and not h.refilled and w.st in ["hunt", "path", "run", "last"]:
+		go(h.camp, 20.0)
+		if p.distance_to(h.camp) < 30.0:
+			sc.interact()
+			camps += 1
+		return
+	var on: Dictionary = h.rock(p)
+	match h.phase:
+		"wake":
+			var s := near_rock(p)
+			go(s)
+			return
+	var soft: float = w.open()
+	var d: float = p.distance_to(w.look_at())
+	match str(w.st):
+		"stun":
+			shoot()
+			if soft_spot() != Vector2.INF and p.distance_to(soft_spot()) < 60.0:
+				move_dir = (p - soft_spot()).normalized()
+		"stand", "last", "crouch":
+			if w.st == "last" and p.distance_to(w.base) < 215.0:
+				move_dir = (p - w.base).normalized()
+				sprint = true
+			elif w.st != "crouch" and p.distance_to(w.base) > 262.0:
+				move_dir = (w.base - p).normalized()
+			if w.gape > 0.55 and w.mouth != Vector2.INF and p.distance_to(w.mouth) < 255.0 and int(g.personal.st().grenades) > 0 and sc.t - nade_t > 3.0 and rng.randf() < 0.02 * care:
+				nade_to = w.mouth
+				if sc.grenade():
+					nades += 1
+					nade_t = sc.t
+			shoot()
+		"pit":
+			move_dir = (p - Vector2(w.ring.p)).normalized() if p.distance_to(w.ring.p) > 4.0 else Vector2.RIGHT
+			sprint = p.distance_to(w.ring.p) < 190.0
+		"coil":
+			# out through a gap, while there is one
+			var best := Vector2.ZERO
+			var bs := -INF
+			for k in range(24):
+				var a := k * TAU / 24.0
+				var q: Vector2 = Vector2(w.ring.p) + Vector2.from_angle(a) * float(w.ring.r)
+				var lo := INF
+				for c in w.line:
+					if Vector2(c.x, c.y).distance_to(q) < 44.0:
+						lo = minf(lo, absf(c.z - h.ground(q) - 10.0))
+				var sc_ := minf(lo, 90.0) - p.distance_to(q) * 0.25
+				if sc_ > bs:
+					bs = sc_
+					best = q
+			if p.distance_to(w.ring.p) < float(w.ring.r) + 40.0:
+				move_dir = (best - p).normalized() if p.distance_to(best) > 14.0 else (best - Vector2(w.ring.p)).normalized()
+				sprint = true
+			shoot()
+		"run":
+			if int(pl.ammo) < int(sc.stats().mag):
+				sc.reload()
+			go(w.p, 150.0)
+		_:
+			if on.is_empty():
+				go(near_rock(p))
+			elif w.st == "hunt" and w.p.distance_to(p) < 330.0 and int(pl.ammo) > 0 and rng.randf() < 0.02:
+				fire((w.p - p).normalized())       # come and get me
+			if w.st == "path":
+				shoot()
+	if int(pl.ammo) < int(sc.stats().mag) * 0.4 and float(pl.reload) <= 0.0 and w.st == "hunt":
+		sc.reload()
+
+func near_rock(p: Vector2) -> Vector2:
+	var best := INF
+	var at := p
+	for s in h.slabs:
+		if int(s.state) < 2 and p.distance_to(s.p) < best:
+			best = p.distance_to(s.p)
+			at = s.p
+	return at
+
+func go(to: Vector2, near := 14.0):
+	var d: Vector2 = to - sc.player.p
+	if d.length() > near:
+		move_dir = d.normalized()
+		sprint = true
+
+func soft_spot() -> Vector2:
+	var best := INF
+	var at := Vector2.INF
+	for x in w.spots:
+		if int(x[1]) < 0:
+			continue
+		var d: float = (x[0] as Vector2).distance_to(sc.player.p)
+		if w.broken(w._piece(int(x[1]))) and w.open() < 0.5:
+			d -= 200.0
+		if d < best:
+			best = d
+			at = x[0]
+	return at
+
+func shoot():
+	var at := Vector2.INF
+	if w.gape > 0.5 and w.mouth != Vector2.INF:
+		at = w.mouth
+	elif w.open() > 0.3 or not w.broken_parts().is_empty():
+		at = soft_spot()
+	if at != Vector2.INF and at.distance_to(sc.player.p) < 330.0:
+		fire((at - sc.player.p).normalized().rotated(rng.randfn(0.0, 0.035)))
+
+func fire(d: Vector2):
+	aim_dir = d
+	sc.aim = d
+	var pl: Dictionary = sc.player
+	if int(pl.ammo) <= 0:
+		if float(pl.reload) <= 0.0:
+			sc.reload()
+		return
+	if float(pl.cool) <= 0.0 and float(pl.reload) <= 0.0:
+		sc.fire()

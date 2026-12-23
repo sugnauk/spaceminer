@@ -587,8 +587,6 @@ func build_recipes(body: VBoxContainer):
 	body.add_child(Page.tiles(ui, [["BLUEPRINTS", "%d of %d" % [cr.owned_count(), cr.listed().size()], float(cr.owned_count()) / float(cr.listed().size()), Style.CYAN],
 		["BENCH", _job_text().capitalize() if cr.current_job().is_empty() else _job_text(), -1.0, Style.GOLD]], 220.0))
 	for tab in cr.TABS:
-		if tab == "blueprints":
-			continue
 		var list: Array = []
 		for b in cr.listed():
 			if str(cr.KIND_TAB.get(str(b.kind), "")) == tab:
@@ -669,8 +667,8 @@ func _job_text() -> String:
 ## on Auto in Corp > Industry).
 func build_stock_gear(body: VBoxContainer):
 	var go = g.goals
-	body.add_child(ui.header("Ship gear from stock"))
-	body.add_child(ui.wrap_lbl("Gear made from your corporation's stock. Its parts come from your plants on Auto (Corp > Industry).", 8, Style.DIM, _w()))
+	body.add_child(ui.header("Ship parts you can build"))
+	body.add_child(ui.wrap_lbl("Build these at a crafting bench from your corporation's stock. Your plants on Auto make the materials (Corp > Industry).", 8, Style.DIM, _w()))
 	var tabs := HBoxContainer.new()
 	for t in range(6):
 		var tt := t
@@ -705,7 +703,7 @@ func build_stock_gear(body: VBoxContainer):
 		var need: Label = ui.lbl(lock if lock != "" else "Needs " + g.db.mats_text(go.craft_mats(c)), 8, Style.BAD if lock != "" else Style.DIM)
 		need.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var row: HBoxContainer = ui.hbox([name_l, need])
-		row.add_child(ui.btn("Craft", func(): go.craft(key, 1), not can, "", 8))
+		row.add_child(ui.lbl("Ready to build" if can else "", 8, Style.GOOD))
 		if lock == "" and not can:
 			row.add_child(ui.btn("Track", func(): go.set_goal("gear:" + key, true), false, "Show it in the tracker; plants on Auto make the parts", 8))
 		body.add_child(row)

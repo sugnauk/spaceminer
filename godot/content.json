@@ -1465,7 +1465,7 @@
     "stat": "rate",
     "mk": 1,
     "name": "Fire-control tune Mk I",
-    "desc": "+3% gun fire rate on the ship it is fitted to.",
+    "desc": "+5% gun fire rate on the ship it is fitted to.",
     "tier": 1,
     "sources": [
      "shop",
@@ -1487,7 +1487,7 @@
     "stat": "rate",
     "mk": 2,
     "name": "Fire-control tune Mk II",
-    "desc": "+4% gun fire rate on the ship it is fitted to.",
+    "desc": "+8% gun fire rate on the ship it is fitted to.",
     "tier": 2,
     "sources": [
      "derelict",
@@ -1509,7 +1509,7 @@
     "stat": "rate",
     "mk": 3,
     "name": "Fire-control tune Mk III",
-    "desc": "+5% gun fire rate on the ship it is fitted to.",
+    "desc": "+12% gun fire rate on the ship it is fitted to.",
     "tier": 3,
     "sources": [
      "vault",
@@ -1530,7 +1530,7 @@
     "stat": "speed",
     "mk": 1,
     "name": "Thruster tune Mk I",
-    "desc": "+3% top speed on the ship it is fitted to.",
+    "desc": "+5% top speed on the ship it is fitted to.",
     "tier": 1,
     "sources": [
      "shop",
@@ -1551,7 +1551,7 @@
     "stat": "speed",
     "mk": 2,
     "name": "Thruster tune Mk II",
-    "desc": "+4% top speed on the ship it is fitted to.",
+    "desc": "+8% top speed on the ship it is fitted to.",
     "tier": 2,
     "sources": [
      "derelict",
@@ -1573,7 +1573,7 @@
     "stat": "speed",
     "mk": 3,
     "name": "Thruster tune Mk III",
-    "desc": "+5% top speed on the ship it is fitted to.",
+    "desc": "+12% top speed on the ship it is fitted to.",
     "tier": 3,
     "sources": [
      "vault",
@@ -1595,7 +1595,7 @@
     "stat": "turn",
     "mk": 1,
     "name": "Gyro tune Mk I",
-    "desc": "+3% agility on the ship it is fitted to.",
+    "desc": "+5% agility on the ship it is fitted to.",
     "tier": 1,
     "sources": [
      "shop",
@@ -1616,7 +1616,7 @@
     "stat": "turn",
     "mk": 2,
     "name": "Gyro tune Mk II",
-    "desc": "+4% agility on the ship it is fitted to.",
+    "desc": "+8% agility on the ship it is fitted to.",
     "tier": 2,
     "sources": [
      "derelict",
@@ -1638,7 +1638,7 @@
     "stat": "turn",
     "mk": 3,
     "name": "Gyro tune Mk III",
-    "desc": "+5% agility on the ship it is fitted to.",
+    "desc": "+12% agility on the ship it is fitted to.",
     "tier": 3,
     "sources": [
      "vault",
@@ -1660,7 +1660,7 @@
     "stat": "regen",
     "mk": 1,
     "name": "Shield cycler Mk I",
-    "desc": "+3% shield regeneration on the ship it is fitted to.",
+    "desc": "+5% shield regeneration on the ship it is fitted to.",
     "tier": 1,
     "sources": [
      "shop",
@@ -1682,7 +1682,7 @@
     "stat": "regen",
     "mk": 2,
     "name": "Shield cycler Mk II",
-    "desc": "+4% shield regeneration on the ship it is fitted to.",
+    "desc": "+8% shield regeneration on the ship it is fitted to.",
     "tier": 2,
     "sources": [
      "derelict",
@@ -1705,7 +1705,7 @@
     "stat": "regen",
     "mk": 3,
     "name": "Shield cycler Mk III",
-    "desc": "+5% shield regeneration on the ship it is fitted to.",
+    "desc": "+12% shield regeneration on the ship it is fitted to.",
     "tier": 3,
     "sources": [
      "vault",
@@ -1727,7 +1727,7 @@
     "stat": "cargo",
     "mk": 1,
     "name": "Hold baffles Mk I",
-    "desc": "+3% cargo capacity on the ship it is fitted to.",
+    "desc": "+5% cargo capacity on the ship it is fitted to.",
     "tier": 1,
     "sources": [
      "shop",
@@ -1748,7 +1748,7 @@
     "stat": "cargo",
     "mk": 2,
     "name": "Hold baffles Mk II",
-    "desc": "+4% cargo capacity on the ship it is fitted to.",
+    "desc": "+8% cargo capacity on the ship it is fitted to.",
     "tier": 2,
     "sources": [
      "derelict",
@@ -1770,7 +1770,7 @@
     "stat": "cargo",
     "mk": 3,
     "name": "Hold baffles Mk III",
-    "desc": "+5% cargo capacity on the ship it is fitted to.",
+    "desc": "+12% cargo capacity on the ship it is fitted to.",
     "tier": 3,
     "sources": [
      "vault",
@@ -1791,7 +1791,7 @@
     "stat": "mining",
     "mk": 1,
     "name": "Beam focus Mk I",
-    "desc": "+3% mining power on the ship it is fitted to.",
+    "desc": "+5% mining power on the ship it is fitted to.",
     "tier": 1,
     "sources": [
      "shop",
@@ -1813,7 +1813,7 @@
     "stat": "mining",
     "mk": 2,
     "name": "Beam focus Mk II",
-    "desc": "+4% mining power on the ship it is fitted to.",
+    "desc": "+8% mining power on the ship it is fitted to.",
     "tier": 2,
     "sources": [
      "derelict",
@@ -1836,7 +1836,7 @@
     "stat": "mining",
     "mk": 3,
     "name": "Beam focus Mk III",
-    "desc": "+5% mining power on the ship it is fitted to.",
+    "desc": "+12% mining power on the ship it is fitted to.",
     "tier": 3,
     "sources": [
      "vault",
@@ -1858,7 +1858,7 @@
     "stat": "hull",
     "mk": 1,
     "name": "Frame bracing Mk I",
-    "desc": "+3% hull strength on the ship it is fitted to.",
+    "desc": "+5% hull strength on the ship it is fitted to.",
     "tier": 1,
     "sources": [
      "shop",
@@ -1879,7 +1879,7 @@
     "stat": "hull",
     "mk": 2,
     "name": "Frame bracing Mk II",
-    "desc": "+4% hull strength on the ship it is fitted to.",
+    "desc": "+8% hull strength on the ship it is fitted to.",
     "tier": 2,
     "sources": [
      "derelict",
@@ -1902,7 +1902,7 @@
     "stat": "hull",
     "mk": 3,
     "name": "Frame bracing Mk III",
-    "desc": "+5% hull strength on the ship it is fitted to.",
+    "desc": "+12% hull strength on the ship it is fitted to.",
     "tier": 3,
     "sources": [
      "vault",
@@ -2461,9 +2461,9 @@
    "X": 90000
   },
   "grade_k": [
-   0.03,
-   0.04,
-   0.05
+   0.05,
+   0.08,
+   0.12
   ],
   "grade_ref": [
    0.75,
@@ -8385,7 +8385,7 @@
    "key": "guide_crafting",
    "cat": "guide",
    "title": "Crafting",
-   "text": "Blueprints are yours for good. Craft ship mods, weapons and munitions at a bench: your home workshop, your ship's bench or a station fabricator.",
+   "text": "Blueprints are yours for good. Craft ship mods, ship parts and munitions at a bench: your home workshop, your ship's bench or a station fabricator. The metal you finish a mod with adds a second bonus, and spare gear can be taken apart for materials.",
    "hint": "Craft something."
   },
   {

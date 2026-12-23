@@ -588,15 +588,18 @@ def auto_grid(inp):
 # ---------------------------------------------------------------------------
 # Crafting v0.26 (issue #63): blueprints you own (dropped by vaults, bosses,
 # derelicts and high-tier missions; a few sold at station fabricators) for
-# small ship mods, unique on-foot weapons, special munitions and galley meals.
+# ship mods, special munitions and galley meals.
 # Balance rule: materials at base value plus bench time (TIME_VALUE CR a
 # second) lands at 60-90% of the shop price where a shop equivalent exists.
 # Unique items (weapons, special munitions, meals) are craft-only.
 CRAFT_TIME_VALUE = 8.0
-# keep in step with refit.gd MOD_PRICE and pilot.gd MISSILE_PRICE
+# Nobody sells mods: MOD_REF is what a mod's own grade is worth on a hull class
+# (each Mk is built onto the one below, so a Mk III takes all three), and the
+# finish metal (refit.gd FINISHES) comes on top. Keep MISSILE_REF in step with
+# pilot.gd MISSILE_PRICE and MOD_GRADE_K with refit.gd CRAFT_GRADES.
 MOD_REF = {"S": 3000, "M": 8000, "L": 20000, "XL": 45000, "X": 90000}
-MOD_GRADE_K = [0.03, 0.04, 0.05]          # Mk I, II, III
-MOD_GRADE_REF = [0.75, 1.0, 1.35]         # shop-equivalent share of a bought mod
+MOD_GRADE_K = [0.05, 0.08, 0.12]          # Mk I, II, III
+MOD_GRADE_REF = [0.75, 1.0, 1.35]         # share of MOD_REF each grade is worth
 MOD_SLOTS = {"S": 2, "M": 2, "L": 3, "XL": 3, "X": 4}
 # a mod for a bigger hull takes this many times the class-S materials; the
 # bench time grows with the square root of the price step (MOD_REF ratio)

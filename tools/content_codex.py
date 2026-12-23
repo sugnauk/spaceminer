@@ -596,7 +596,7 @@ CODEX = [
     "Ping the scanner to find signals, fly to them and resolve them for exploration data. Sell data at research platforms, and chart new systems by jumping into them.",
     "Ping your scanner."),
  _c("guide_crafting", "guide", "Crafting",
-    "Blueprints are yours for good. Craft ship mods, weapons and munitions at a bench: your home workshop, your ship's bench or a station fabricator.",
+    "Blueprints are yours for good. Craft ship mods, ship parts and munitions at a bench: your home workshop, your ship's bench or a station fabricator. The metal you finish a mod with adds a second bonus, and spare gear can be taken apart for materials.",
     "Craft something."),
  _c("guide_cooking", "guide", "Cooking",
     "Food packs and garden greens become meals at a galley, in your home garden or aboard a ship with one. A good meal patches you up and keeps you going on foot.",

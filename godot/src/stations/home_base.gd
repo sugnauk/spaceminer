@@ -50,6 +50,7 @@ const ShipEditor := preload("res://src/stations/ship_editor.gd")
 const HoloShip := preload("res://src/stations/holo_ship.gd")
 const Follow := preload("res://src/onfoot/companion_follow.gd")
 const Style := preload("res://src/ui/ui_style.gd")
+const CraftBench := preload("res://src/stations/craft_bench.gd")
 const CraftWin := preload("res://src/ui/win_crafting.gd")
 const Armoury := preload("res://src/stations/armoury_wall.gd")
 const ShipLayout := preload("res://src/stations/ship_layout.gd")
@@ -81,7 +82,7 @@ const TRIM_SLOT := 62            # the theme's trim
 const NPC_SLOT := 51
 const ROOM_SLOTS := {"cargo": 48, "hangar_s": 48, "hangar_m": 48, "hangar_l": 48, "hangar_xl": 48, "workshop": 48, "ore": 48,
 	"core": 49, "ops": 49, "obs": 49, "corridor": 49, "storage": 50, "trophy": 50, "armoury": 51, "range": 51,
-	"quarters": 52, "hire": 52, "paint": 52, "hydro": 53, "lifesup": 53, "reactor": 55}
+	"quarters": 52, "common": 52, "hire": 52, "paint": 52, "hydro": 53, "lifesup": 53, "reactor": 55}
 const SLOT_COLS := {48: "#e0823a", 49: "#3a8fd8", 50: "#d9a522", 51: "#c8303a", 52: "#d03a8a", 53: "#4ec26a", 55: "#ffb347"}
 ## Bays: the ship you fly wears its paint; one more hull can too.
 const BAY_SLOTS := [54, 63]
@@ -132,6 +133,7 @@ var arm_sig := 0
 var crate_spots: Array = []     # [pos, order]
 var holo_tables: Array = []     # room points for the ops holo
 var editor_at := Vector2.INF    # the ship editor's table
+var bench = null                # the crafting bench's arms (craft_bench.gd)
 var reach = Reach.new(self)       # using things from any side, by click, and walking there (base_reach.gd)
 var hover = null                # the station under the pointer
 var editor_holo                 # your ships over it (holo_ship.gd Hologram)
@@ -496,6 +498,8 @@ func open_arch(q: Vector2i, d: Vector2i, ra: Dictionary, rb: Dictionary):
 	var a_core := str(ra.key) == "core"
 	var b_core := str(rb.key) == "core"
 	var core := a_core or b_core
+	if not core and str(ra.key) in ["common", "quarters", "workshop"] and str(rb.key) in ["common", "quarters", "range", "storage"]:
+		core = str(rb.key) != "storage" or d.y == 1      # an arch, so both rooms keep their walls
 	if d.x == 1:
 		var ex := (q.x + 1) * CW
 		var y0 := q.y * CH + (CH / 2 - 2 if core else 1)
@@ -912,6 +916,8 @@ func build_hub(r: Dictionary, berth: Dictionary):
 const ARM_WALL_X := [8.5, 13.5, 2.5, 20.1]
 const ARM_BOARD_X := [11.0, 13.9, 8.1, 20.1]     # each board after the first takes a wall's place
 const ARM_MID := 11.0
+const HEAD_AT := [Vector2(4.5, 4.5), Vector2(17.4, 6.0), Vector2(1.7, 3.0), Vector2(20.4, 5.6), Vector2(6.6, 7.0), Vector2(14.6, 7.0)]
+var head_spots: Array = []      # [pos, order, giants.gd head]
 func build_hall(r: Dictionary):
 	arm_room = r
 	arm_sig = 0
@@ -928,7 +934,7 @@ func lay_armoury():
 	for s in arm_solids:
 		solids.erase(s)
 	arm_solids = []
-	stations = stations.filter(func(s): return not (int(s.room) == int(r.id) and str(s.kind) in ["gun_bay", "pod"]))
+	stations = stations.filter(func(s): return not (int(s.room) == int(r.id) and str(s.kind) in ["gun_bay", "pod", "giant_head"]))
 	arm_walls = []
 	arm_boards = []
 	stand_spots = []
@@ -958,6 +964,14 @@ func lay_armoury():
 			add_station("gun_bay", Armoury.bay_pos(wp, k, list.size()) + Vector2(0, 22), r, "Gun bay", int(list[k]))
 		if list.size() < Armoury.BAYS:
 			add_station("gun_bay", wp + Vector2(Armoury.HANG_X * V if list.size() > 0 else 0.0, 25), r, "Gun bay", g.home.guns().size())
+	# the giant beasts' heads, each on a mount of its own (giants.gd)
+	head_spots = []
+	var heads: Array = g.giants.heads()
+	for k in range(mini(heads.size(), HEAD_AT.size())):
+		var wp := at(r, HEAD_AT[k].x, HEAD_AT[k].y)
+		head_spots.append([wp, wp.y, heads[k]])
+		arm_solids.append(Rect2(wp - Vector2(17, 13), Vector2(34, 26)))
+		add_station("giant_head", wp + Vector2(0, 24), r, "%s: %s" % [str(heads[k].name), g.giants.about(heads[k])], k)
 	# suits: from the middle out, the bosses' first
 	var show: Array = Armoury.stands(g, pods)
 	var gap := clampf(19.0 / maxf(1.0, float(show.size() - 1)), 1.45, 2.0)
@@ -1030,8 +1044,7 @@ func build_workshop(r: Dictionary):
 	var pc := at(r, 8.0, 3.8)
 	service_bay(pc, rs)
 	add_station("workshop", at(r, 8.0, 6.3), r, "Ship editor: parts, guns, mods, repairs")
-	add_prop("vx_at_workbench", at(r, 16.5, 0.85), rs, 0.0, Vector2(64, 20))
-	add_station("craft", at(r, 16.5, 2.1), r, "Crafting bench: ship mods, weapons, munitions")
+	craft_bench(at(r, 16.4, 1.1), r)
 	add_prop("vx_at_tool_cart", at(r, 19.9, 2.4), rs, 0.0, Vector2(28, 16))
 	suit_bench(at(r, 18.4, 4.3), r)
 	dress(r)
@@ -1040,6 +1053,12 @@ func build_workshop(r: Dictionary):
 	npcs.append({"p": at(r, 13.0, 3.6), "model": "folk", "job": "engineer", "do": "work", "slot": rs, "face": PI, "t": 1.5})
 	cosy.append([at(r, 16.5, 1.4), T * 2.6, InteriorLight.WARM, 0.9])
 
+## The crafting bench: two robot arms build what you queue (craft_bench.gd).
+func craft_bench(p: Vector2, r: Dictionary):
+	add_prop("vx_wb_bench", p, int(r.slot), 0.0, CraftBench.SOLID)
+	bench = CraftBench.new(g, p, int(r.slot))
+	add_station("craft", p + Vector2(0, 36), r, "Crafting bench: ship mods, parts, missiles, hunter's gear")
+
 ## The armour bench: a suit on its stand, where what you own is raised to
 ## Mk III (armour_bench.gd).
 func suit_bench(p: Vector2, r: Dictionary):
@@ -1047,11 +1066,11 @@ func suit_bench(p: Vector2, r: Dictionary):
 	add_station("suitbench", p + Vector2(0, 20), r, "Armour bench: upgrade your armour")
 	cosy.append([p, T * 1.6, InteriorLight.WARM, 0.5])
 
-## The ship editor: a drafting table with your ships over it one after
+## The ship editor: a projector with your ships over it one after
 ## another (holo_ship.gd Hologram), an engine and a reactor out on
 ## stands either side.
 func service_bay(c: Vector2, slot: int):
-	add_prop("vx_bd_drafting", c, slot, 0.0, Vector2(102, 44))
+	add_prop("vx_at_projector", c, slot, 0.0, Vector2(102, 44))
 	editor_at = c
 	for q in [[-76.0, "vx_sh_part_engine"], [76.0, "vx_sh_part_reactor"]]:
 		var p := c + Vector2(q[0], 4)
@@ -1208,26 +1227,18 @@ func draw_under():
 			under.draw_circle(sp, 1.5, Color(1.0, 0.8, 0.5))
 			under.draw_line(sp, sp - Vector2(10, 0), Color(1.0, 0.8, 0.5, 0.35), 1.0)
 
-## v0.178 the cosy quarters of a hub base: the kitchen and its dining
-## table on the west side, the bed against the north wall to the east, a
-## sofa on a rug facing the holo screen, the wardrobe and its mirror. The way
-## through from the hub's arch to the next room south stays clear
-## (room-local columns 3 to 6).
+## v0.178 the cosy quarters of a hub base, v0.278 twice as wide: the
+## kitchen, the dining table and a sofa facing the holo screen to the west, under the
+## hub's arch; the bedroom to the east. The ways through stay clear:
+## room-local columns 3 to 6 (and 15 to 18 below), rows 2 to 5 at the west.
 func build_quarters(r: Dictionary):
 	var rs := int(r.slot)
 	add_prop("vx_at_kitchen", at(r, 1.45, 0.5), rs, 0.0, Vector2(68, 22))
 	add_station("galley", at(r, 1.6, 1.5), r, "Kitchen: cook a meal from your greens")
 	cosy.append([at(r, 1.45, 0.9), T * 2.0, InteriorLight.WARM, 0.8])
-	add_prop("vx_at_dining", at(r, 1.55, 3.4), rs, 0.0, Vector2(40, 34))
-	cosy.append([at(r, 1.55, 3.4), T * 1.8, InteriorLight.WARM, 0.6])
-	var bp := at(r, 8.45, 1.45)
-	bed = [props.size(), at(r, 6.6, 1.7), bp]
-	add_prop("vx_at_bed", bp, rs, 0.0, Vector2(70, 64))
-	add_station("bunk", at(r, 6.6, 1.7), r, "Bed: sleep (heal up, wake here)")
-	cosy.append([bp + Vector2(0, -12), T * 2.4, InteriorLight.WARM, 0.8])
-	add_prop("vx_at_wardrobe_e", at(r, 0.35, 6.0), rs, 0.0, Vector2(14, 34))
-	add_station("mirror", at(r, 1.2, 6.0), r, "Wardrobe mirror")
-	# the sofa faces the holo screen at the foot of the bed
+	add_prop("vx_at_dining", at(r, 8.6, 1.5), rs, 0.0, Vector2(40, 34))
+	cosy.append([at(r, 8.6, 1.5), T * 1.8, InteriorLight.WARM, 0.6])
+	# the sofa faces the holo screen
 	add_prop("vx_at_media", at(r, 8.3, 4.05), rs, 0.0, Vector2(39, 12))
 	cosy.append([at(r, 8.3, 4.5), T * 1.8, Color(0.45, 0.8, 1.0), 0.45])
 	add_prop("vx_at_rug", at(r, 7.9, 5.5), FLOOR_SLOT, 0.0, Vector2.ZERO, 0.0, -9000.0 + at(r, 7.9, 5.5).y)
@@ -1235,7 +1246,43 @@ func build_quarters(r: Dictionary):
 	add_prop("vx_at_sofa_n", at(r, 7.9, 6.55), rs, 0.0, Vector2(70, 24))
 	add_piece("vx_at_side", at(r, 9.68, 6.5), rs)
 	cosy.append([at(r, 8.6, 5.2), T * 2.6, InteriorLight.WARM, 1.0])
+	# the bedroom
+	var bp := at(r, 20.45, 1.45)
+	bed = [props.size(), at(r, 18.6, 1.7), bp]
+	add_prop("vx_at_bed", bp, rs, 0.0, Vector2(70, 64))
+	add_station("bunk", at(r, 18.6, 1.7), r, "Bed: sleep (heal up, wake here)")
+	cosy.append([bp + Vector2(0, -12), T * 2.4, InteriorLight.WARM, 0.8])
+	add_prop("vx_at_wardrobe_e", at(r, 0.35, 6.75), rs, 0.0, Vector2(14, 34))
+	add_station("mirror", at(r, 1.2, 6.75), r, "Wardrobe mirror")
+	add_prop("vx_at_bookshelf", at(r, 16.4, 0.4), rs, 0.0, Vector2(48, 12))
+	add_prop("vx_at_planter", at(r, 13.4, 0.4), rs, 0.0, Vector2(48, 12))
+	seat_pair(r, 13.4, 2.6)      # to read in, by the shelves
+	add_prop("vx_at_plant", at(r, 21.2, 5.6), rs, 0.0, Vector2(16, 14))
+	cosy.append([at(r, 13.6, 4.2), T * 2.4, InteriorLight.WARM, 0.8])
 	dress(r)
+
+## v0.278 the common room, west of the quarters: armchairs and a sofa round
+## the hearth, books, an aquarium, a long table to the east. The range's
+## door (columns 3 to 6) and the quarters' (rows 2 to 5) stay clear.
+func build_common(r: Dictionary):
+	var rs := int(r.slot)
+	add_prop("vx_at_hearth", at(r, 10.5, 0.6), rs, 0.0, Vector2(48, 20))
+	cosy.append([at(r, 10.5, 1.0), T * 2.8, Color(1.0, 0.55, 0.25), 1.0])
+	add_prop("vx_at_rug", at(r, 10.5, 3.9), FLOOR_SLOT, 0.0, Vector2.ZERO, 0.0, -9000.0 + at(r, 10.5, 3.9).y)
+	add_prop("vx_at_coffee", at(r, 10.5, 3.9), rs, 0.0, Vector2(32, 18))
+	add_prop("vx_at_sofa_w", at(r, 12.6, 3.9), rs, 0.0, Vector2(24, 70))
+	add_prop("vx_at_chair_e", at(r, 8.7, 3.2), rs, 0.0, Vector2(24, 22))
+	add_prop("vx_at_chair_e", at(r, 8.7, 4.8), rs, 0.0, Vector2(24, 22))
+	add_prop("vx_at_bookshelf", at(r, 6.8, 0.4), rs, 0.0, Vector2(48, 12))
+	add_prop("vx_at_bookshelf", at(r, 2.8, 0.4), rs, 0.0, Vector2(48, 12))
+	add_prop("vx_at_tree", at(r, 0.9, 7.2), rs, 0.0, Vector2(20, 14))
+	add_prop("vx_at_aquarium", at(r, 16.6, 0.5), rs, 0.0, Vector2(48, 14))
+	cosy.append([at(r, 16.6, 0.9), T * 1.8, Color(0.45, 0.8, 1.0), 0.5])
+	add_prop("vx_at_dining", at(r, 16.2, 5.6), rs, 0.0, Vector2(40, 34))
+	cosy.append([at(r, 16.2, 5.0), T * 2.0, InteriorLight.WARM, 0.7])
+	add_piece("vx_at_side", at(r, 12.7, 5.9), rs)
+	add_prop("vx_at_music", at(r, 9.0, 7.4), rs, 0.0, Vector2(50, 10))
+	cosy.append([at(r, 10.5, 4.4), T * 2.8, InteriorLight.WARM, 0.9])
 
 ## One floor tile, by room kind: plating, a carpet in the room's colour,
 ## hangar decking with hazard edges, range lanes, garden grates.
@@ -1261,7 +1308,7 @@ func floor_tile(r: Dictionary, q: Vector2i):
 	elif hub and key == "obs" and obs_glass(rect, q, true):
 		nm = "vx_int_floor_line"        # the window's lit frame
 		slot = TRIM_SLOT
-	elif hub and key in ["core", "quarters", "hydro", "trophy", "hire", "obs", "cargo", "workshop", "paint"]:
+	elif hub and key in ["core", "quarters", "common", "hydro", "trophy", "hire", "obs", "cargo", "workshop", "paint"]:
 		pass                            # plain white deck; the light ring is drawn (draw_fx)
 	elif hub and key == "armoury":
 		if ly >= 4 and ly <= 5 and lx >= 6 and lx <= 15:
@@ -1318,6 +1365,8 @@ func build_room(r: Dictionary, berth: Dictionary):
 			add_prop("vx_int_plant", at(r, 2.0, 6.3), rs, 0.0, Vector2(12, 12))
 		"quarters" when hub:
 			build_quarters(r)
+		"common":
+			build_common(r)
 		"armoury" when hub:
 			build_armoury(r)
 		"workshop" when hub:
@@ -1415,8 +1464,7 @@ func build_room(r: Dictionary, berth: Dictionary):
 		"workshop":
 			service_bay(at(r, 7.5, 4.0), rs)
 			add_station("workshop", at(r, 7.5, 6.3), r, "Ship editor: parts, guns, mods, paint, repairs")
-			add_prop("vx_int_craft_bench", at(r, 17.0, 1.0), rs, 0.0, Vector2(50, 20))
-			add_station("craft", at(r, 17.0, 2.2), r, "Crafting bench: ship mods, weapons, munitions")
+			craft_bench(at(r, 17.0, 1.1), r)
 			add_prop("vx_int_fuel_cart", at(r, 19.5, 5.6), FLOOR_SLOT, 0.0, Vector2(26, 16))
 			add_prop("vx_int_rack", at(r, 13.2, 0.6), FLOOR_SLOT, 0.0, Vector2(26, 12))
 			suit_bench(at(r, 17.0, 4.6), r)
@@ -1809,6 +1857,8 @@ func interact():
 			open_modal(CraftWin.Bench.new(g, self, "galley"))
 		"trophy":
 			open_modal(Panels.Trophies.new(g, self, int(s.i)))
+		"giant_head":
+			open_modal(Panels.Trophies.new(g, self, 0))
 		"map":
 			g.ui.open("win_map")
 		"ops":
@@ -2103,6 +2153,8 @@ func draw_room(v):
 			if s2 != null:
 				v.put(m2, pp, PI * 0.5 + sin(t * 0.25) * 0.5, minf(90.0 / (Voxel.dims(s2).x * V), 1.0), tint(PAINT_SLOT), 8.0 + depth.rise(pp), pp.y + 0.5)
 			v.add_light(pp, 30.0, 100.0, paint_col(), 0.7)
+	if bench != null and visible_at(bench.p, 90.0, 30.0):
+		bench.draw(v, t, depth.rise(bench.p), tint(bench.slot))
 	if cargo != null:
 		cargo.draw(v, t)
 	if tank != null and visible_at(tank.p, 120.0):
@@ -2162,7 +2214,7 @@ func draw_room(v):
 ## The hall of armour: a gun in each bay of the walls, a suit standing in
 ## each pod, your drawn gun as a hologram over the plinth.
 func draw_armoury(v):
-	if arm_walls.is_empty() and stand_spots.is_empty():
+	if arm_walls.is_empty() and stand_spots.is_empty() and head_spots.is_empty():
 		return
 	var show: Dictionary = g.home.armoury_display()
 	var tn := tint(slot_of("armoury"))
@@ -2175,6 +2227,10 @@ func draw_armoury(v):
 	for ba in arm_boards:
 		if visible_at(ba[0], 80.0, 40.0):
 			Armoury.draw_board(v, ba[0], keys.call(ba[2]), tn, 0.0, ba[1], ba[2].find(lit_i) if lit_kind == "gun_bay" else -1)
+	for k in range(head_spots.size()):
+		var hs: Array = head_spots[k]
+		if visible_at(hs[0], 90.0, 90.0):
+			g.giants.draw_head(v, hs[0], depth.rise(hs[0]), str(hs[2].kind), hs[1], lit_kind == "giant_head" and lit_i == k)
 	for sp in stand_spots:
 		if not visible_at(sp[0], 40.0, 40.0):
 			continue
@@ -2223,6 +2279,8 @@ func draw_trophies(v):
 		var m: String = holos[i % holos.size()]
 		if str(tp.kind) == "kills":
 			m = "vx_ship_hound"
+		elif str(tp.kind) == "giant":
+			m = "vx_gb_worm_jaw"
 		elif str(tp.kind) == "contracts":
 			m = "vx_int_loot_crate_rare"
 		var s = v.sprite(m)

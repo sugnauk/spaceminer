@@ -37,6 +37,7 @@ render_mode unshaded;
 uniform sampler2D palette : filter_nearest;     // 256 x 2: colour; (emit/4, metal)
 uniform sampler2D tints : filter_nearest;       // 64 x 5: mineral colours; livery trim; energy colours; wardrobe (2 rows)
 uniform sampler2D cloths : filter_nearest;      // capes and coat tails, a row each (onfoot/cloth.gd)
+uniform sampler2D limbs : filter_nearest;       // parts of the giant beasts, posed any way round, a row each (art/limbs.gd)
 uniform vec3 sun_dir = vec3(-0.55, -0.6, 0.58); // toward the sun; game axes (+y down)
 uniform vec3 sun_col : source_color = vec3(1.0, 0.945, 0.84);   // #FFF1D6, shared with the planet
 uniform float sun_power = 1.35;
@@ -234,6 +235,19 @@ int cloth_vox(sampler2D tex, ivec2 c, int z, ivec2 size, int row, vec4 h0, vec4 
 	return m;
 }
 
+// A limb (modulate g 0.81; b = its row in the limb table + 1): a model turned
+// any way in space, not only about the upright axis. Its voxels stay square to
+// the world: each one looks up which voxel of the model has turned to there.
+// Row: 0 = (height of the box it turns in, the model's own depth, the ground: nothing
+// under this height shows, nor the model past this x);
+// 1-3 = the turn and shift from the box back into the model.
+int limb_vox(sampler2D tex, ivec2 c, int z, ivec2 size, int depth, mat3 turn, vec3 shift, ivec2 cut) {
+	if (z < cut.x) return 0;
+	ivec3 q = ivec3(floor(turn * (vec3(vec2(c), float(z)) + 0.5) + shift));
+	if (q.z >= depth || q.x >= cut.y) return 0;
+	return vox(tex, q.xy, q.z, size);
+}
+
 // is column c liquid at height z?
 bool liquid_at(sampler2D tex, ivec2 c, int z, ivec2 size, bool atlas) {
 	int m = atlas ? vox(tex, c, z, size) : int(cell(tex, c, size).g * 255.0 + 0.5);
@@ -290,8 +304,9 @@ void fragment() {
 	float zmax = max(vcol.b * 255.0, 1.0);
 	bool casting = vcol.g > 0.994 && vcol.g < 0.998;
 	bool atlas = vcol.g > 0.8;
-	bool cloth = atlas && vcol.g < 0.88;
-	bool person = atlas && (cloth ? vcol.g > 0.84 : vcol.g < 0.98);
+	bool limb = atlas && vcol.g < 0.816;
+	bool cloth = atlas && !limb && vcol.g < 0.88;
+	bool person = atlas && !limb && (cloth ? vcol.g > 0.84 : vcol.g < 0.98);
 	int crow = 0;                               // cloth: its row in the table
 	vec4 c0 = vec4(0.0), c1 = vec4(0.0);
 	if (cloth) {
@@ -299,6 +314,22 @@ void fragment() {
 		c0 = texelFetch(cloths, ivec2(0, crow), 0);
 		c1 = texelFetch(cloths, ivec2(1, crow), 0);
 		zmax = max(c0.x, 1.0);
+	}
+	mat3 turn = mat3(1.0);                      // limb: the box it turns in back to its model
+	vec3 shift = vec3(0.0);
+	int ldepth = 0;
+	ivec2 lcut = ivec2(0);
+	if (limb) {
+		int row = int(zmax + 0.5) - 1;
+		vec4 l0 = texelFetch(limbs, ivec2(0, row), 0);
+		vec4 a = texelFetch(limbs, ivec2(1, row), 0);
+		vec4 b = texelFetch(limbs, ivec2(2, row), 0);
+		vec4 d = texelFetch(limbs, ivec2(3, row), 0);
+		turn = transpose(mat3(a.xyz, b.xyz, d.xyz));
+		shift = vec3(a.w, b.w, d.w);
+		zmax = max(l0.x, 1.0);
+		ldepth = int(l0.y + 0.5);
+		lcut = ivec2(l0.zw);
 	}
 	float cutz = 1e6;
 	if (vcol.a < 0.495) {
@@ -320,7 +351,7 @@ void fragment() {
 		melt = flash;
 		flash = 0.0;
 	}
-	int depth = int(zmax + 0.5);
+	int depth = limb ? ldepth : int(zmax + 0.5);
 	ivec2 size = atlas ? ivec2(tsize.x / (1 + depth), tsize.y) : tsize;   // data map size
 	bool blocky = rock_beds && !atlas && tsize.y == tsize.x * 2;    // an asteroid: a second map below the first
 	if (blocky) size.y = tsize.x;
@@ -351,6 +382,7 @@ void fragment() {
 	// ---- ray through the height field ---------------------------------
 	// A point at height z seen at this pixel lies on the ground at p0 + dn * z * tan.
 	vec2 dn = normalize(J * vec2(0.0, 1.0));    // texel direction of "toward the camera"
+	if (limb) dn = vec2(0.0, 1.0);              // never drawn turned
 	if (cloth) dn = c1.zw;                      // it knows: at the very corners of a turning quad the derivatives stray
 	float k = view_tan;
 	bool hit = false;
@@ -371,6 +403,23 @@ void fragment() {
 		vec2 a = p0 + dn * zmax * k;            // ray start (top of the bound)
 		vec2 dir = -dn;                         // ground travel per unit of t
 		float len = zmax * k;                   // ground length to p0
+		float ztop = zmax;                      // the ray's height there
+		if (limb) {
+			// only the stretch of the ray that is inside the turned model
+			vec3 o = turn * vec3(a, zmax) + shift;
+			vec3 r = turn * vec3(dir, -1.0 / k);
+			vec3 iv = 1.0 / mix(r, vec3(1e-5), lessThan(abs(r), vec3(1e-5)));
+			vec3 u0 = -o * iv;
+			vec3 u1 = (vec3(vec2(size), float(depth)) - o) * iv;
+			vec3 lo = min(u0, u1);
+			vec3 hi = max(u0, u1);
+			float t0 = max(max(max(lo.x, lo.y), lo.z) - 1.5, 0.0);
+			float t1 = min(min(min(hi.x, hi.y), hi.z) + 1.5, len);
+			if (t1 <= t0) discard;
+			a += dir * t0;
+			ztop = zmax - t0 / k;
+			len = t1 - t0;
+		}
 		c = ivec2(floor(a));
 		vec2 stp = sign(dir);
 		vec2 inv = 1.0 / max(abs(dir), vec2(1e-6));
@@ -380,23 +429,25 @@ void fragment() {
 		float t = 0.0;
 		int axis = -1;
 		for (int i = 0; i < 320; i++) {   // v0.94: deep city canyons need long rays (the loop stops at len)
-			float zin = zmax - t / k;           // ray height entering this cell
+			float zin = ztop - t / k;           // ray height entering this cell
 			float tout = min(tmax.x, tmax.y);
 			float tend = min(tout, len);
-			float zout = zmax - tend / k;
-			if (atlas && !cloth && ((c.x < 0 && stp.x <= 0.0) || (c.y < 0 && stp.y <= 0.0) || (c.x >= size.x && stp.x >= 0.0) || (c.y >= size.y && stp.y >= 0.0))) {
+			float zout = ztop - tend / k;
+			if (atlas && !cloth && !limb && ((c.x < 0 && stp.x <= 0.0) || (c.y < 0 && stp.y <= 0.0) || (c.x >= size.x && stp.x >= 0.0) || (c.y >= size.y && stp.y >= 0.0))) {
 				break;                          // past the model and heading away: nothing left to hit
 			} else if (atlas) {
 				// exact voxels: the ray spans heights zout..zin inside this cell
 				int z0 = int(floor(zin - 1e-4));
 				int z1 = int(floor(max(zout, 0.0)));
 				// nothing in this column, or the ray passes over it: one look, not four
-				vec4 top = cutting || cloth ? vec4(1.0) : cell(TEXTURE, c, size);
-				bool over = top.a < 0.5 || (!cutting && float(z1) >= top.r * 255.0);
+				vec4 top = cutting || cloth || limb ? vec4(1.0) : cell(TEXTURE, c, size);
+				// (under 1, alpha also says how high the stand-ins of art/layers.gd reach here)
+				float reach = max(top.a > 0.5 ? top.r * 255.0 : 0.0, top.a > 0.998 ? 0.0 : floor(top.a * 255.0 + 0.5) - (top.a > 0.5 ? 128.0 : 0.0));
+				bool over = !cutting && !cloth && !limb && float(z1) >= reach;
 				for (int zz = 0; zz < 4; zz++) {
 					int z = z0 - zz;
 					if (over || z < z1 || z < 0) break;
-					int m = cloth ? cloth_vox(TEXTURE, c, z, size, crow, c0, c1) : vox(TEXTURE, c, z, size);
+					int m = cloth ? cloth_vox(TEXTURE, c, z, size, crow, c0, c1) : limb ? limb_vox(TEXTURE, c, z, size, depth, turn, shift, lcut) : vox(TEXTURE, c, z, size);
 					if (melt > 0.0 && m > 0 && hash(vec2(c) + float(z) * 7.31) < melt) m = 0;
 					if (cutting) {
 						bool ih = in_hole(c);
@@ -412,7 +463,7 @@ void fragment() {
 							sn = axis == 0 ? vec2(-stp.x, 0.0) : vec2(0.0, -stp.y);
 						} else {
 							hz = min(float(z + 1), zin);
-							hp = a + dir * ((zmax - hz) * k);
+							hp = a + dir * ((ztop - hz) * k);
 						}
 						break;
 					}
@@ -453,7 +504,7 @@ void fragment() {
 			else { tmax.y += tdel.y; c.y += int(stp.y); axis = 1; }
 		}
 	}
-	if (!hit || vmat == 239) discard;         // 239: an invisible stand-in for the body under a layer (heads.py MASK)
+	if (!hit || vmat == 239 || vmat == 238) discard;         // 238: what is under this layer, whole (art/layers.gd); 239: an invisible stand-in for the body under a layer (heads.py MASK)
 	if (clip_on && (float(c.x) < hit_clip.x || float(c.y) < hit_clip.y || float(c.x) >= hit_clip.z || float(c.y) >= hit_clip.w)) discard;
 
 	// where the hit stands on the ground, in room units (its lift aside)
@@ -471,7 +522,8 @@ void fragment() {
 	}
 	if (vmat > 0) {
 		mat = vmat;
-		if (cloth) {
+		if (limb) h = max(hz, 1.0);
+		else if (cloth) {
 			h = max(hz, 1.0);
 			// the folds: light on the crests, dark in the hollows
 			vec4 cb = texelFetch(cloths, ivec2(3 + clamp(int(hz - 0.01), 0, int(zmax) - 1) * 2, crow), 0);
@@ -580,6 +632,7 @@ void fragment() {
 			hu = cloth_vox(TEXTURE, c + ivec2(0, -1), zt, size, crow, c0, c1) > 0 ? h : h - 1.0;
 			hd = cloth_vox(TEXTURE, c + ivec2(0, 1), zt, size, crow, c0, c1) > 0 ? h : h - 1.0;
 		}
+		if (limb) { hl = h; hr = h; hu = h; hd = h; }
 		if (cutting) {
 			hl = hgt_cut(TEXTURE, c + ivec2(-1, 0), size, cutz); hr = hgt_cut(TEXTURE, c + ivec2(1, 0), size, cutz);
 			hu = hgt_cut(TEXTURE, c + ivec2(0, -1), size, cutz); hd = hgt_cut(TEXTURE, c + ivec2(0, 1), size, cutz);
@@ -608,6 +661,25 @@ void fragment() {
 		vec3 sheet = normalize(vec3(-1.0, fold * 0.8, clamp(-cb.z, -2.0, 2.0)));
 		if (dot(sheet, vec3(dn * k, 1.0)) < 0.0) sheet = -sheet;      // the lining
 		n = normalize(mix(n, sheet, 0.82));
+	}
+
+	if (limb) {
+		// the lie of the surface round here, felt out both near and further off,
+		// so a round body is lit round and its ridges and hollows show
+		vec3 at = vec3(hp, hz) - vec3(sn, 0.0) * 0.5 - vec3(0.0, 0.0, side ? 0.0 : 0.5);
+		vec3 away = vec3(0.0);
+		float full = 0.0;
+		for (int i = 0; i < 14; i++) {
+			vec3 o = i < 6 ? vec3(i / 2 == 0 ? 1.0 : 0.0, i / 2 == 1 ? 1.0 : 0.0, i / 2 == 2 ? 1.0 : 0.0) * (i % 2 == 0 ? 2.2 : -2.2)
+				: vec3(i % 2 == 0 ? 1.0 : -1.0, (i / 2) % 2 == 0 ? 1.0 : -1.0, i < 10 ? 1.0 : -1.0) * 3.1;
+			vec3 s = at + o;
+			if (s.z > 0.0 && limb_vox(TEXTURE, ivec2(floor(s.xy)), int(floor(s.z)), size, depth, turn, shift, lcut) > 0) {
+				away -= o;
+				full += 1.0;
+			}
+		}
+		ao = clamp(1.35 - full / 14.0, 0.25, 1.0);
+		if (dot(away, away) > 0.5) n = normalize(mix(n, normalize(away), 0.72));
 	}
 
 	// albedo
@@ -689,16 +761,27 @@ void fragment() {
 	float diff = max(dot(n, L), 0.0);
 	float shadow = 1.0;
 	vec2 q = hp + (side ? sn * 0.05 : vec2(0.0));
+	if (limb) {
+		vec3 s = vec3(hp, hz) + n * 1.6;
+		vec3 to = normalize(vec3(sun_dir.xy * vec2(1.0, 1.0), sun_dir.z));
+		for (int i = 1; i <= 16; i++) {
+			s += to * (1.0 + 0.16 * float(i));
+			if (limb_vox(TEXTURE, ivec2(floor(s.xy)), int(floor(s.z)), size, depth, turn, shift, lcut) > 0) { shadow = mix(shade_min, 0.7, float(i) / 16.0); break; }
+		}
+	}
 	for (int i = 1; i <= 120; i++) {
 		q += lt * 0.6;
 		float rise = hz + slope * 0.6 * float(i);
-		if (casting || cloth || rise > zmax || 0.6 * float(i) > shade_reach) break;
+		if (casting || cloth || limb || rise > zmax || 0.6 * float(i) > shade_reach) break;
 		float hq = cutting ? hgt_cut(TEXTURE, ivec2(floor(q)), size, cutz) : hgt(TEXTURE, ivec2(floor(q)), size);
 		if (hq > rise + 0.05) {
 			// a model that asks for it (voxlib "true_shade": red in its empty
 			// corner texel) is only shaded where a voxel really is in the way,
 			// so a nose or a hat brim doesn't grey out everything below it
-			if (atlas && !cutting && texelFetch(TEXTURE, ivec2(0), 0).r > 0.5 && vox(TEXTURE, ivec2(floor(q)), int(floor(rise)), size) == 0) continue;
+			if (atlas && !cutting && texelFetch(TEXTURE, ivec2(0), 0).r > 0.5) {
+				int sv = vox(TEXTURE, ivec2(floor(q)), int(floor(rise)), size);
+				if (sv == 0 || sv == 238) continue;
+			}
 			shadow = shade_min;
 			break;
 		}

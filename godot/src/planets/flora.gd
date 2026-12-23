@@ -80,6 +80,8 @@ static func _ground(m: Dictionary) -> PackedByteArray:
 		return Rect2i(a, Gen.tile_of(r.end) - a + Vector2i.ONE)
 	for pd in m.pads:
 		mark.call((pd.r as Rect2i).grow(4), 2)
+	if str(m.kind) == "den":
+		mark.call(m.field, 2)        # bare: the beast keeps it so
 	if m.has("plot"):
 		mark.call((m.plot as Rect2i).grow(1), 2)
 	for r in m.solids + m.covers:

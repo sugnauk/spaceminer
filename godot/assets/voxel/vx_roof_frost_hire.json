@@ -1,0 +1,20 @@
+{
+ "name": "vx_roof_frost_hire",
+ "voxel": 1.5,
+ "w": 48,
+ "h": 40,
+ "pad": 1,
+ "depth": 49,
+ "volume_atlas": true,
+ "fine": 1.33333,
+ "anchors": {
+  "blink": [
+   [
+    -16.0,
+    -8.0,
+    121.0
+   ]
+  ]
+ },
+ "parts": {}
+}
