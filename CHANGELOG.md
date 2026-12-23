@@ -2,6 +2,23 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.307.0 (2026-12-23)
+
+- Neon adverts now hang in every city, station and outpost: ships, guns and food you can really buy there, and shops with an arrow that points the way.
+- Trams, mag-trains and the Concord Prime tube wear adverts inside and out, with lit boards along the lines.
+- Ships and dishes turn as holograms over platforms and streets.
+- Meridian has adverts as tall as its towers, a giant ship hologram over the market and a street packed with neon.
+- News screens show the galaxy's real news, and wanted posters show outlaws who are still free.
+- Campaign posters for whoever rules, and graffiti on walls and pavements.
+- Three more whole boss armours have something of their own on the strike key.
+- Kestrel: a hawk of light circles above you and marks enemies, which your gun then hits harder. Send it diving to knock one down.
+- Revenant: a chain hook that drags an enemy to your feet, or you to anything too heavy to move. Once in each job you also get up again when you should have died.
+- Oni: kills fill your rage. Let it out for burning claws, more speed and less hurt, and every kill makes it last longer. Reload is a leap.
+- The last three whole armours get their own power on the strike key, so all thirteen of the best sets now have one.
+- Talon: throw a spear of light that carries an enemy off their feet and pins them to the wall.
+- Hive carapace: let out a brood of small biters that run to the nearest enemies, hang on and bite.
+- Great worm: dive under the floor, where nobody sees or hurts you, and burst up beneath your enemies.
+
 ## v0.306.1 (2026-12-23)
 
 - The web version starts sooner: about 50 MB of music now arrives while you play instead of before. The title music is there from the start, and a piece still on its way comes in when it arrives.
