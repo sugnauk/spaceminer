@@ -1,6 +1,6 @@
 """Galaxy at Large: aboard Splitrock (stations/lair_deck.gd), the Shears'
 breaking yard: stolen ships half cut up, what comes off them, the paint bays
-and Ada Cutler's table. Also the mooring a job steals a ship from
+and Greta Cutler's table. Also the mooring a job steals a ship from
 (careers/side_jobs.gd). Same grid and same dirt as lair_decks.py.
 
 Run from the repo root, then a Godot import:

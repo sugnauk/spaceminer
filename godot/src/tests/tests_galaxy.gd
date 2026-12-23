@@ -3501,6 +3501,11 @@ func test_people():
 	ok(not pp.met("ash") and not pp.known("ash", {}) and pp.known("marchetti", {}), "a broker is unknown until met; the Chancellor is a public figure")
 	var met: Array = pp.meet(cr)
 	ok(met.has("ash") and met.has("marr") and pp.known("ash", {}), "docking at Crossroads you meet %s" % ", ".join(met.map(func(k): return pp.name_of(k))))
+	g.comms.said.clear()
+	ok(pp.meet(pp.home_si("ilith")).has("ilith") and g.comms.said.size() >= pp.def("ilith").hello.size() and "six billion mouths" in str(g.comms.said), "a Vharr trader speaks to you the first time you dock")
+	pp.rec("ash").name = "An old name"
+	ok(pp.name_of("ash") == str(pp.def("ash").name), "an old save shows today's name for somebody who still holds the seat")
+	pp.rec("ash").name = str(pp.def("ash").name)
 	# brokers pay regulars more
 	ok(is_equal_approx(pp.broker_mult("crossroads"), 1.0), "a new face gets the plain price")
 	for i in range(pp.BROKER_STEP):

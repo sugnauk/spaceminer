@@ -136,6 +136,8 @@ func rec(k: String) -> Dictionary:
 
 func name_of(k: String) -> String:
 	var r := rec(k)
+	if int(r.get("gen", 0)) == 0 and def(k).has("name"):
+		return str(def(k).name)      # nobody has replaced them: a renamed person is renamed in old saves too
 	return str(r.get("name", k))
 
 func title_of(k: String) -> String:
@@ -316,6 +318,8 @@ func meet(si: int) -> Array:
 		if home_si(k) == si and not met(k) and str(rec(k).status) == "active":
 			rec(k).met = true
 			out.append(k)
+			for l in def(k).get("hello", []) if int(rec(k).gen) == 0 else []:
+				g.comms.say(name_of(k), _sname(si), str(l), g.factions.color(str(def(k).side)))
 	var new_names: Array = out.filter(func(k): return not PUBLIC.has(role(k))).map(func(k): return "%s (%s)" % [name_of(k), title_of(k)])
 	if not new_names.is_empty() and not g.smoke:
 		g.notify("You meet " + ", ".join(new_names) + ". Home > People", COL)
