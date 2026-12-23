@@ -29,10 +29,12 @@ const REACH := 82.0               # how far out its feet stand
 const NECK := Vector3(74, 0, 46)
 const TAIL := Vector3(-84, 0, 42)
 ## Blades down the spine: [x, side].
-const FINS := [[62, 1, 1], [38, -1, 0], [12, 1, 0], [-14, -1, 0], [-40, 1, 0], [-62, -1, 1]]
+const FINS := [[70, 1, 1], [-74, -1, 1]]
 ## Stones it carries, and trees: [x, side, angle off the spine, size, turn].
 const STONES := [[34, 1, 0.62, 1.0, 0.4], [-6, -1, 0.66, 0.95, 2.0], [-38, 1, 0.68, 0.85, 1.1], [16, -1, 0.72, 0.8, 3.3], [-60, -1, 0.7, 0.75, 0.2]]
-const TREES := [[8, 1, 0.42, 1.15, 0.5], [-24, -1, 0.34, 1.3, 1.9], [44, -1, 0.4, 0.95, 3.1], [-52, 1, 0.36, 1.0, 4.4]]
+const TREES := [[10, 1, 0.36, 1.15, 0.5], [-24, -1, 0.34, 1.3, 1.9], [46, -1, 0.42, 0.95, 3.1], [-54, 1, 0.36, 1.0, 4.4], [18, -1, 0.10, 0.8, 5.2]]
+## What else grows there: [model, x, side, angle, size, turn].
+const SCRUB := [["bush", 36, 1, 0.24, 1.0, 0.3], ["bush", -8, 1, 0.62, 0.9, 2.2], ["bush_v2", -40, -1, 0.62, 1.0, 1.0], ["bush", 60, 1, 0.5, 0.8, 4.0], ["bush_v2", -66, -1, 0.3, 0.9, 5.0], ["bush_v2", 30, -1, 0.70, 0.9, 3.0]]
 
 ## How high the shell stands at x, `b` round from the spine (0) to the rim
 ## (1.57): [out from the middle, up from the belly].
@@ -46,6 +48,14 @@ static func shell_at(x: float, b: float) -> Vector2:
 	var z := cos(b) * TOP
 	var k := pow(left / (pow(absf(y) / wide, 2.25) + pow(z / high, 2.15)), 1.0 / 2.2)
 	return Vector2(y * k, RIM + z * k)
+
+## The ground on its back, `y` out from the middle line: how far out that is (1
+## at the edge) and how high. The same sums as lie() in giant_hill.py.
+static func lie(x: float, y: float) -> Vector2:
+	var out := pow(pow(absf(x) / 82.0, 2.6) + pow(absf(y) / 50.0, 2.6), 1.0 / 2.6)
+	var high := TOP * (1.0 - 0.30 * pow(clampf((24.0 - x) / 114.0, 0.0, 1.0), 1.5) - 0.16 * pow(clampf((x - 24.0) / 66.0, 0.0, 1.0), 2.0))
+	var hills := 3.6 * sin(x * 0.062 + 0.6) * cos(y * 0.07) + 2.6 * sin(x * 0.11 - absf(y) * 0.09 + 2.0)
+	return Vector2(out, RIM + high * (1.17 - 0.17 * out * out) + hills)
 
 ## The body's axes: yaw in the ground, nose up by pitch, over to its right by roll.
 static func axes(yaw: float, pitch := 0.0, roll := 0.0) -> Basis:
@@ -108,26 +118,28 @@ static func draw(v, o: Dictionary):
 			if float(LEGS[i].y) == right:
 				_leg(put, o, i, lost.has("knees"))
 	var split: float = o.get("split", 0.0)
-	_half(put, o, -right, split, lost.has("shell"))
+	_half(put, o, -right, split, lost.has("shell"), way.x.dot(eye) < 0.0)
 	if split > 0.03:
 		for x in [-50.0, 0.0, 50.0]:
 			var top := shell_at(x, 0.0).y
 			put.call("core", point(o, Vector3(x, 0, top - 34.0 + 3.0 * split)), way, Vector3(0, 0, 0), 1.0 if x == 0.0 else 0.9)
 		var gl := point(o, Vector3(0, 0, 90))
 		v.add_light(Vector2(gl.x, gl.y - gl.z * v.view_tan), 20.0, 190.0, Color(0.8, 1.0, 0.35), 0.8 * split)
-	_half(put, o, right, split, lost.has("shell"))
-	_grown(put, o, v, split)
+	_half(put, o, right, split, lost.has("shell"), way.x.dot(eye) < 0.0)
+	_grown(put, o, v)
 	if ahead:
 		_front(put, o, eye)
 	if behind:
 		_tail(put, o)
 
 ## One half of the shell. The model is its left; the right is its mirror.
-static func _half(put: Callable, o: Dictionary, side: float, split: float, torn: bool):
+static func _half(put: Callable, o: Dictionary, side: float, split: float, torn: bool, away: bool):
 	var b := _half_way(o.way, side, split)
 	var p := point(o, Vector3(0, HINGE.y * side, HINGE.z))
 	for s in SECT:
 		put.call("shell_" + s + ("_x" if torn else ""), p, Basis(b.x, b.y * -side, b.z), Vector3(-float(SECT[s]), 33.0 - HINGE.y, RIM - 31.0))
+	for s in (["f", "m", "r"] if away else ["r", "m", "f"]):          # the ground on it, the far end first
+		put.call("ground_" + s + ("_x" if torn else ""), p, Basis(b.x, b.y * -side, b.z), Vector3(-float(SECT[s]), 27.0 - HINGE.y, RIM - 68.0))
 
 ## The axes of a half: swung out about its rim as it splits.
 static func _half_way(way: Basis, side: float, split: float) -> Basis:
@@ -136,15 +148,20 @@ static func _half_way(way: Basis, side: float, split: float) -> Basis:
 ## A point on the shell, wherever its half has swung to.
 static func on_shell(o: Dictionary, x: float, side: float, b: float, up := 0.0) -> Vector3:
 	var q := shell_at(x, b)
+	var g := lie(x, q.x)
+	if g.x < 0.97:                                         # standing on the ground there
+		q.y = maxf(q.y, g.y)
 	var h := Vector3(x, (q.x - HINGE.y) * side, q.y - HINGE.z + up)
 	return point(o, Vector3(0, HINGE.y * side, HINGE.z)) + _half_way(o.way, side, float(o.get("split", 0.0))) * h * VOX
 
-static func _grown(put: Callable, o: Dictionary, v, _split: float):
+static func _grown(put: Callable, o: Dictionary, v):
 	var all: Array = []
 	var way: Basis = o.way
 	var sway: float = o.get("sway", 0.0)
 	for f in (FINS if bool(o.get("fins", true)) else []):
 		all.append([N + "fin_%d" % int(f[2]), on_shell(o, f[0], f[1], 0.07, -5.0), way, Vector3.ZERO, 1.0])
+	for q in SCRUB:
+		all.append(["vx_ter_" + str(q[0]), on_shell(o, q[1], q[2], q[3], -1.5), _lean(way, q[2], 0.1, q[5]), Vector3.ZERO, q[4]])
 	var st: Array = o.get("stones", [])
 	for i in range(mini(st.size(), STONES.size())):
 		if st[i]:
@@ -185,9 +202,9 @@ static func _leg(put: Callable, o: Dictionary, i: int, gone: bool):
 	var out := (way.y * side + Vector3(0, 0, 0.9)).normalized()
 	var t: Vector3 = q[1] - q[0]
 	var s: Vector3 = q[2] - q[1]
-	put.call("thigh", q[0], Limbs.aim(t, out), Vector3(-24, 0, 18))
-	put.call("foot", (q[2] as Vector3) - Vector3(0, 0, ANKLE * VOX), Basis(Vector3(0, 0, 1), float(o.turn[i])), Vector3.ZERO, 1.05)
-	put.call("shin_x" if gone and i < 2 else "shin", q[1], Limbs.aim(s, out), Vector3(-27, 0, 14))
+	put.call("thigh", q[0], Limbs.aim(t, out), Vector3(-24, 0, 28))
+	put.call("foot", (q[2] as Vector3) - Vector3(0, 0, ANKLE * VOX), Basis(Vector3(0, 0, 1), float(o.turn[i])), Vector3.ZERO, 1.0)
+	put.call("shin_x" if gone and i < 2 else "shin", q[1], Limbs.aim(s, out), Vector3(-22, 0, 20))
 
 ## Neck and head, as they lie from the camera.
 static func _front(put: Callable, o: Dictionary, eye: Vector3):
@@ -207,7 +224,7 @@ static func _front(put: Callable, o: Dictionary, eye: Vector3):
 	# each length laps over the one behind it: the nearest the head on top when it faces you
 	for k in range(spots.size()):
 		var i := spots.size() - 1 - k if toward or look.dot(eye) > -0.5 else k
-		put.call("neck", spots[i][0], Limbs.aim(spots[i][1], Vector3(0, 0, 1) + way.z * 0.6), Vector3(0, 0, 27), 1.0 + 0.055 * i)
+		put.call("neck", spots[i][0], Limbs.aim(spots[i][1], Vector3(0, 0, 1) + way.z * 0.6), Vector3(0, 0, 27), 1.14 + 0.05 * i)
 	if toward:
 		_skull(put, o, eye)
 
@@ -233,7 +250,7 @@ static func skull(put: Callable, hd: Vector3, w: Basis, q: Dictionary, eye: Vect
 	var far := -1.0 if w.y.dot(eye) > 0.0 else 1.0
 	var horn := func(s: float):
 		var h := w * Basis(Vector3(1, 0, 0), s * -0.16)
-		put.call("horn_x" if lost.has("horns") else "horn", hd + w * Vector3(6, 13.0 * s, 9) * u, Basis(h.x, h.y * -s, h.z), Vector3(-22, 22, 13), k)
+		put.call("horn_x" if lost.has("horns") else "horn", hd + w * Vector3(9, 21.0 * s, 8) * u, Basis(h.x, h.y * -s, h.z), Vector3(-22, 22, 13), k)
 	if not under:
 		jaw.call()
 	horn.call(far)
@@ -289,7 +306,7 @@ static func banks(at: Vector2, yaw: float) -> Array:
 		var s := sin(a)
 		var p := Vector2(signf(c) * pow(absf(c), 0.8) * 93.0, signf(s) * pow(absf(s), 0.8) * 66.0)
 		out.append([N + "bank_%d" % (i % 3), at + p.rotated(yaw) * VOX, yaw + Vector2(-p.y / 66.0, p.x / 93.0 * 1.4).angle(), 1.15 + 0.2 * sin(i * 2.4), 0.0])
-	for ring in [[9, 0.80, 22.0, 1.9], [5, 0.46, 54.0, 1.9]]:       # and further up its sides
+	for ring in [[15, 0.90, 13.0, 1.7], [13, 0.74, 34.0, 1.75]]:       # and further up its sides
 		for i in range(int(ring[0])):
 			var a := TAU * (i + 0.2) / float(ring[0])
 			var p := Vector2(cos(a) * 88.0, sin(a) * 60.0) * float(ring[1])
