@@ -25,6 +25,7 @@ extends RefCounted
 const GunTricks := preload("res://src/onfoot/gun_tricks.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 const Suits := preload("res://src/onfoot/suits.gd")
+const CrateLoot := preload("res://src/onfoot/crate_loot.gd")
 const SlotGrid := preload("res://src/ui/slot_grid.gd")
 const Doll := preload("res://src/ui/inv_doll.gd")
 
@@ -673,6 +674,10 @@ func container_strip(v: VBoxContainer, w: float):
 		var nl: Label = ui.lbl(nm, 8, Color.WHITE)
 		nl.clip_text = true
 		cv.add_child(nl)
+		var bn := CrateLoot.band_of(k)
+		var worth: float = lo.value_of(k) * n
+		if not lo.kind_of(k) in ["cr", "cargo"]:
+			cv.add_child(ui.lbl(str(g.personal.RARITY[bn]).capitalize() + (" · sells for %s CR" % g.fmt(worth) if worth > 0.0 else ""), 8, Color(g.personal.RARITY_COL[bn])))
 		var b: Button
 		if lo.kind_of(k) == "cargo":
 			var is_tagged: bool = tagged.has(e)
