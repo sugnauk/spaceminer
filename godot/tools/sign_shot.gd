@@ -1,0 +1,138 @@
+extends SceneTree
+## Dev tool: shops with their signs (stations/shop_signs.gd), anywhere.
+##   xvfb-run -a godot --path godot -s res://tools/sign_shot.gd -- out_dir PLACE stop [stop ...]
+## PLACE: a station's system key, den (Gallows Rock), quarter (the Oruun),
+## ship:concord or base:vharr (a mothership or war base), or a site key such
+## as city_terra or outpost_<planet>. stop: a shop's zone id (guns, cafe),
+## "all" for every shop there, or x:y in tiles; add @0.5 to look from
+## further away, and ^ or v before it to stand north or south of the shop.
+
+const Items := preload("res://src/stations/shop_items.gd")
+
+var game: Node
+var frame := 0
+var out := "/tmp"
+var place := ""
+var stops: Array = []
+var at := -1
+var since := 0
+var zoom0 := 0.0
+
+func _initialize():
+	var args := OS.get_cmdline_user_args()
+	out = args[0]
+	place = args[1]
+	stops = Array(args.slice(2))
+	root.size = Vector2i(320, 180)
+	var main: Node = load("res://main.tscn").instantiate()
+	root.add_child(main)
+	game = main if main.get("S") != null else main.get_child(0)
+
+func surface() -> bool:
+	return place.begins_with("city_") or place.begins_with("outpost_")
+
+func start():
+	var g = game
+	if g.ui.get("front") != null:
+		g.ui.front.visible = false
+	g.ui.menu = false
+	g.ui.visible = false
+	g.S = g.new_state(true)
+	g.rebuild_all()
+	if surface():
+		var st: Dictionary = g.landing.st()
+		st.site = place
+		st.pad = g.landing.assign_pad(place)
+		st.body = str(g.landing.site(place).body)
+		g.landing.resumed = true
+		g.sites.enter(place, int(st.pad), {"district": "port"})
+		return
+	if ":" in place:
+		var m: Dictionary = g.mothers.by_id(place)
+		g.S.current = int(m.wi)
+		var o: Dictionary = g.mothers.dock_opts(place)
+		o["wi"] = int(m.wi)
+		g.exchange._swap(g.exchange.MOTHER, o)
+		return
+	if place != "den" and place != "quarter":
+		g.S.current = g.db.capital_planet(g.db.system_by_key(place))
+	var wi: int = g.S.current
+	var o2 := {"wi": wi, "label": g.exchange.label(wi).to_upper(), "region": g.exchange.FStyle.station_key(g, g.galaxy.system_of(wi))}
+	if place == "den":
+		o2["style"] = "den"
+	g.exchange._swap(g.exchange.DEN if place == "den" else g.exchange.QUARTER if place == "quarter" else g.exchange.SCENE, o2)
+
+func _process(_dt: float) -> bool:
+	var g = game
+	if g.loading != null and is_instance_valid(g.loading):
+		return false
+	frame += 1
+	if frame == 3:
+		g.visible = false
+	if frame == 20:
+		start()
+	var busy: bool = g.scenes.busy() if surface() else g.exchange.busy()
+	if frame < 40 or busy:
+		return false
+	var room = g.scenes.mode_node if surface() else g.exchange.node
+	if room == null:
+		return false
+	if g.entrances.on():
+		g.entrances.stop()             # a city's first sight would hold the camera
+	if at < 0:
+		root.size = Vector2i(1600, 900)
+		zoom0 = float(room.zoom if surface() else room.ZOOM)
+		if stops.has("all"):
+			stops = []
+			for z in Items.ZONES:
+				if not spot(room, str(z.id)).is_empty():
+					stops.append(str(z.id))
+	else:
+		since += 1
+		if surface() and not room.terrain.ready_for(room.view_rect, room.vox.view_tan):
+			since = 0
+		if since < 8:
+			return false
+		root.get_texture().get_image().save_png("%s/%s_%s.png" % [out, place.replace(":", "_"), str(stops[at]).replace(":", "_")])
+	at += 1
+	since = 0
+	if at >= stops.size():
+		OS.kill(OS.get_process_id())
+		return true
+	var s := str(stops[at])
+	var k := float(s.get_slice("@", 1)) if "@" in s else 1.0
+	s = s.get_slice("@", 0)
+	var side := s.left(1) if s.left(1) in ["^", "v"] else ""
+	s = s.trim_prefix(side)
+	var q: Array = spot(room, s)
+	if q.is_empty():
+		print("no such place: ", s)
+		return false
+	var r: Rect2 = q[1]
+	var p := Vector2(r.get_center().x, r.position.y - 26.0 if side == "^" else r.end.y + 30.0 if side == "v" else r.position.y + r.size.y * 0.6)
+	if not surface() and int(q[0]) != room.fl:
+		room.enter_floor(int(q[0]))
+	room.player.p = room._free_spot(p) if surface() else p
+	room.cam = room.player.p
+	if surface():
+		room.zoom = zoom0 * k
+		room._process(0.0)
+	else:
+		room.ZOOM = zoom0 * k
+	return false
+
+## [floor, the shop's floor] for a stop, or [] if there is none here.
+func spot(room, s: String) -> Array:
+	if ":" in s:
+		var t := s.split(":")
+		var c: Vector2 = Vector2(float(t[0]), float(t[1])) * room.T
+		return [room.fl if not surface() else 0, Rect2(c, Vector2.ZERO)]
+	var z := Items.zone_index(s)
+	if surface():
+		for k in room.kiosks:
+			if (str(k.get("zone", "")) == s or str(k.kind) == s) and k.has("room"):
+				return [0, k.room]
+		return []
+	if z < 0 or not room.zone_open(z) or room.zone_floor(z) < 0:
+		return []
+	return [room.zone_floor(z), room.shop_rect(z)]

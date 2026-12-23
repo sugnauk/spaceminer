@@ -39,6 +39,7 @@ const SKY_SHADER := preload("res://shaders/surface_sky.gdshader")
 const CityShop := preload("res://src/planets/city_shop.gd")
 const CraftWin := preload("res://src/ui/win_crafting.gd")
 const CrowdTalk := preload("res://src/stations/crowd_talk.gd")
+const ShopSigns := preload("res://src/stations/shop_signs.gd")
 const ShopItems := preload("res://src/stations/shop_items.gd")
 const ShopCard := preload("res://src/stations/shop_card.gd")
 const Kiosk := preload("res://src/ui/kiosk.gd")
@@ -743,6 +744,8 @@ func generate():
 		props.append(pr)
 	for k in map.kiosks:
 		kiosks.append(k)
+		if k.has("zone") and g != null:
+			props.append_array(ShopSigns.city(g, k, site))
 	for o in map.ore:
 		ore_nodes.append((o as Dictionary).duplicate())
 	var strip: bool = g.sites.stripped(str(site.key))
@@ -2377,8 +2380,6 @@ func feed_suit():
 		at = world.position + (player.p + Vector2(0, 46.0 - ground_lift(player.p) * vox.view_tan)) * world.scale
 	suit.set_prompt(prompt, at)
 
-## v0.48: shop names over a capital city's counters, so you can find your
-## way down the street (the exchange's neon signs, in the open air).
 func die():
 	if giant != null and not dead:
 		giant.lost()
@@ -2394,19 +2395,6 @@ func draw_hud():
 		return
 	var f: Font = g.ui.ui_caps
 	var vt: float = vox.view_tan
-	for k in kiosks:
-		if not k.has("zone") or not visible_at(k.p, 60.0):
-			continue
-		var wp: Vector2 = k.p - Vector2(0, (ground_lift(k.p) + 46.0) * vt)
-		var sp: Vector2 = world.position + wp * world.scale
-		var txt := str(k.label).split(" · ")[0].to_upper()
-		var fs := 11
-		var w := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		var col := Color("#ffd27a") if str(k.kind) in ["sf_showroom", "sf_workshop"] else Color("#bfeaff")
-		if near is Dictionary and near.get("k") == k:
-			col = Color.WHITE
-		hud.draw_rect(Rect2(sp - Vector2(w * 0.5 + 6.0, 13.0), Vector2(w + 12.0, 18.0)), Color(0.02, 0.04, 0.08, 0.72))
-		hud.draw_string(f, sp - Vector2(w * 0.5, 0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 	# v0.85: price tags over the stands near you (gold price, green when
 	# it's yours, red when something's in the way)
 	var fb: Font = g.ui.ui_bold if g.ui.ui_bold != null else f

@@ -601,6 +601,8 @@ func _fill():
 				continue
 			if blocked(p, 40.0) or doors.any(func(q): return p.distance_to(q) < 84.0):
 				continue
+			if doors.any(func(q): return absf(p.x - q.x) < 112.0 and p.y > q.y and p.y < q.y + 62.0):
+				continue              # nor on or before the shop's name in the floor
 			var kind := str(SCATTER[k][Vary.cell_hash(x, y, 93) % (SCATTER[k] as Array).size()])
 			if kind == "tree" and doors.any(func(q): return absf(p.x - q.x) < 120.0 and p.y > q.y and p.y < q.y + 170.0):
 				continue              # a crown there would hide the shop
@@ -778,10 +780,10 @@ func _process(dt: float):
 	if g != null and not leaving:
 		_step_trams(dt)
 	super(dt)
-	if vox != null and player != null:
-		var me: Vector2 = player.p
-		vox.xray_k = FootZoom.xray(vox.xray_k, bigs.any(func(b): return me.x > b[5] and me.x < b[6] and me.y < b[4] and me.y > b[4] - 330.0 - float(b[7])), dt)
-		vox.xray_p = me
+
+## The tower, a dish or a tram line hides people behind it too.
+func hidden_at(p: Vector2) -> bool:
+	return super(p) or bigs.any(func(b): return p.x > b[5] and p.x < b[6] and p.y < b[4] and p.y > b[4] - 330.0 - float(b[7]))
 
 func blocked(p: Vector2, r: float) -> bool:
 	for d: Rect2 in doorways:
