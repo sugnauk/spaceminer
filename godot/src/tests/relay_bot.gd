@@ -5,6 +5,7 @@ extends "res://src/tests/giant_probe.gd"
 
 const LIMIT := 480.0
 var flows := {}
+var room := 5.0                 # how wide a way it wants
 
 func run():
 	care = float(arg("--gb-care", "0.8"))
@@ -96,7 +97,7 @@ func _flow(c: Vector2i) -> Dictionary:
 			var ok := true
 			for k in range(8):
 				var p := a - Vector2(d) * 3.0 * k
-				ok = ok and not sc.blocked(p, 5.0) and sc.step_ok(p, p - Vector2(d) * 3.0, 5.0)
+				ok = ok and not sc.blocked(p, room) and sc.step_ok(p, p - Vector2(d) * 3.0, 5.0)
 			if ok:
 				out[n] = q
 				todo.append(n)
