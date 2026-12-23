@@ -89,7 +89,7 @@ func test_street_board():
 		if not (str(g.sites.site(str(o.site_key)).kind) == "city" and not bool(o.illegal) and float(o.reward) > 0.0 and str(o.get("bonus", "")) != ""):
 			ok(false, "a street job is a lawful job in a city, with a bonus")
 	ok(n > 40 and n < 80, "about half the boards in a capital's system have a street job (%d of 120)" % n)
-	ok(kinds.size() == 3, "all three kinds turn up %s" % str(kinds))
+	ok(kinds.size() == 4, "all four kinds turn up %s" % str(kinds))
 	var mk := func(ty): return float(g.ground.surface_pay(1, float(g.ground.SURFACE_TYPES[ty].pay)))
 	ok(mk.call("witness") > mk.call("tail") and mk.call("tail") > mk.call("chase") and is_equal_approx(mk.call("chase"), g.ground.surface_pay(1, 1.0)), "the longer the job the better it pays, and a chase pays like clearing a camp")
 	var st: int = g.ground.rng.state

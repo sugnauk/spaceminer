@@ -51,6 +51,9 @@ SETS = {
     "longwatch": dict(cls=0, tier=3, main="st_moss", main2="st_ink", trim="st_moss2", glow="neon_amber", cloth="st_ink2", coat="st_moss", wear=("cape",)),
     "breacher": dict(cls=2, tier=2, main="st_slate", main2="st_ink", trim="st_ash", glow="neon_amber2", cloth="st_ink2", coat="st_ink", wear=()),
     "vesper": dict(cls=0, tier=3, main="st_slate", main2="st_ink", trim="brass", glow="window_dim", cloth="st_ink2", coat="st_ink", wear=("tails",)),
+    # from the giants' parts, drawn in giant_suits.py. stays: what stands
+    # higher than this is kept on under a pack (carry.py)
+    "greatworm": dict(cls=2, tier=3, main="gb_hide", main2="gb_hide2", trim="st_tooth", glow="lamp_amber", cloth="gb_rim", coat="gb_rim", wear=(), stays=26),
 }
 for _d in SETS.values():
     _d.update(chest="stealth", pads=("", ""), legs="stealth", boots="stealth", helm="stealth")

@@ -7,7 +7,7 @@ extends RefCounted
 const Style := preload("res://src/ui/ui_style.gd")
 const Kit := preload("res://src/ui/ui_kit.gd")
 const PageKit := preload("res://src/ui/page_kit.gd")
-const ICONS := {"tail": "onfoot", "chase": "onfoot", "witness": "onfoot", "clear": "combat", "hostage": "onfoot", "rescue": "onfoot", "defend": "combat",
+const ICONS := {"tail": "onfoot", "chase": "onfoot", "witness": "onfoot", "rooftop": "combat", "afterhours": "onfoot", "clear": "combat", "hostage": "onfoot", "rescue": "onfoot", "defend": "combat",
 	"escort": "onfoot", "bounty": "combat", "salvage": "salvage", "convoy": "combat", "jumpers": "combat"}
 
 static func build(g, key: String, w: float) -> VBoxContainer:

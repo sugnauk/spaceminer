@@ -40,7 +40,8 @@ const SPEED_PER := 0.065
 ## The flight suit's own pockets when no armour is worn on torso / legs.
 const BASE_POCKETS := 4
 
-## Sets: key -> {name, maker, cat (CATS), cls, tier, desc}.
+## Sets: key -> {name, maker, cat (CATS), cls, tier, desc}. made: only ever
+## crafted, from a giant's parts (tools/content.py CRAFT_HIDES), never sold or found.
 const SETS := {
 	"shade": {"name": "Shade", "maker": "Umbra", "cat": "stealth", "cls": 0, "tier": 3, "desc": "Black on black: a deep hood, lapped cloth and one faint violet light."},
 	"revenant": {"name": "Revenant", "maker": "Umbra", "cat": "stealth", "cls": 1, "tier": 3, "desc": "Bone plate under a ragged shroud, a skull on each shoulder."},
@@ -84,6 +85,7 @@ const SETS := {
 	"dread": {"name": "Dread King", "maker": "Vharr", "cat": "beasts", "cls": 2, "tier": 3, "desc": "Black iron, a burning skull and a crown of six horns."},
 	"talon": {"name": "Talon", "maker": "Vharr", "cat": "beasts", "cls": 1, "tier": 3, "desc": "Spined Vharr hunting armour."},
 	"carapace": {"name": "Hive carapace", "maker": "Vharr", "cat": "beasts", "cls": 2, "tier": 3, "desc": "Horned Vharr war shell."},
+	"greatworm": {"name": "Great worm", "maker": "your own bench", "made": true, "cat": "beasts", "cls": 2, "tier": 3, "desc": "Shell off a Great worm, its teeth stood round your neck. Only ever made at a bench."},
 }
 ## Categories group the sets by look wherever you browse them (the armour shop,
 ## the armoury, the character screen). Stats come from class and tier alone.
@@ -95,7 +97,7 @@ const SET_ORDER := [
 	"dockhand", "wisp", "courier", "kestrel",
 	"scav", "scrapmail", "slagplate",
 	"brace", "marine", "warden", "vector", "bulwark", "bastion", "aegis", "colossus",
-	"imp", "stag", "ram", "oni", "bull", "dread", "talon", "carapace",
+	"imp", "stag", "ram", "oni", "bull", "dread", "talon", "carapace", "greatworm",
 ]
 
 ## Armour perks: every set has one, and no two sets of a class
@@ -127,7 +129,7 @@ const SET_PERK := {
 	"blackout": "reload", "vector": "steady", "marine": "mags", "cobra": "nades", "brace": "bots", "talon": "fleet", "mako": "lungs", "mantis": "wind",
 	"mirage": "shield", "warden": "quick", "ram": "tough", "revenant": "last", "oni": "padding", "widow": "medic", "ronin": "pockets", "scrapmail": "scav",
 	"bastion": "reload", "colossus": "mags", "breacher": "nades", "bull": "lungs", "aegis": "shield", "carapace": "tough", "dread": "last", "bulwark": "padding",
-	"tiburon": "wind", "slagplate": "scav",
+	"tiburon": "wind", "slagplate": "scav", "greatworm": "fleet",
 }
 const MK_MAX := 3
 

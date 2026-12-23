@@ -14,10 +14,13 @@ extends SceneTree
 ##   calm      the back stairs and who waits there
 ##   fight     guns out, the crowd running for cover
 ##   police    a bystander hit, and what follows
+##   lift      the lift up to the roofs, in its side street
+##   front, service, roof   the three ways into the tower; clerk: whose pass it is
 ##   empty     the same place as "fight" with no job on (for bench)
 ## "bench" prints what a frame costs the game in each.
 const FORM := preload("res://src/planets/city_form.gd")
-const TYPE := {"look": "tail", "tail": "tail", "meet": "tail", "chase": "chase", "drop": "chase", "ride": "chase", "witness": "witness", "calm": "witness", "fight": "witness", "police": "witness", "empty": "witness"}
+const TYPE := {"look": "tail", "tail": "tail", "meet": "tail", "chase": "chase", "drop": "chase", "ride": "chase", "witness": "witness", "calm": "witness", "fight": "witness", "police": "witness", "empty": "witness",
+	"lift": "rooftop", "clerk": "afterhours", "front": "afterhours", "service": "afterhours", "roof": "afterhours"}
 const HOLD := 46                   # frames a scene runs before its picture
 var game: Node
 var out := "/tmp"
@@ -179,6 +182,11 @@ func _set_up(spot: String):
 						j.hands[0].p = p
 						j._draw_gun(j.hands[0])
 						k += 1
+		"lift", "front", "service", "roof":
+			_go(j.way(spot).p + Vector2(0, 20), j.way(spot).p)
+		"clerk":
+			_go(j.clerk.p - Vector2.from_angle(float(j.clerk.face)) * 26.0, j.clerk.p)
+			j.idle = 99.0
 		"empty":
 			_go(sc.map.stops.market + Vector2(120, 330))
 

@@ -2376,6 +2376,66 @@
     "time": 30
    },
    {
+    "key": "hide_worm_helmet",
+    "kind": "hide",
+    "item": "suit:helmet:greatworm",
+    "n": 1,
+    "ref": 0,
+    "name": "Great worm helmet",
+    "desc": "Never sold. A heavy Mk III helm cut from the worm's collar, lit by its own ember.",
+    "tier": 3,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {},
+    "loot": {
+     "gw_collar": 1,
+     "gw_ember": 1,
+     "horn": 4
+    },
+    "time": 60
+   },
+   {
+    "key": "hide_worm_torso",
+    "kind": "hide",
+    "item": "suit:torso:greatworm",
+    "n": 1,
+    "ref": 0,
+    "name": "Great worm core",
+    "desc": "Never sold. Heavy Mk III shell, the worm's teeth stood round your neck. Break its jaws and belly for the parts.",
+    "tier": 3,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {},
+    "loot": {
+     "gw_fang": 1,
+     "gw_belly": 1,
+     "gw_ember": 1,
+     "scute": 4
+    },
+    "time": 90
+   },
+   {
+    "key": "hide_worm_legs",
+    "kind": "hide",
+    "item": "suit:legs:greatworm",
+    "n": 1,
+    "ref": 0,
+    "name": "Great worm legs",
+    "desc": "Never sold. Heavy Mk III greaves cut from the worm's tail.",
+    "tier": 3,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {},
+    "loot": {
+     "gw_spine": 1,
+     "scute": 3
+    },
+    "time": 60
+   },
+   {
     "key": "hide_hunter",
     "kind": "hide",
     "item": "suit:helmet:bounty",
