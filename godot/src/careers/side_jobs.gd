@@ -393,7 +393,7 @@ func _repair(o: Dictionary, wi: int, pos: Vector2, dt: float):
 	for sp in o.spots:
 		if str(sp.st) == "done" or pos.distance_to(sp.p) > WORK_R:
 			continue
-		if not bool(sp.wave) and float(sp.t) > FIX_T * 0.3:
+		if not bool(sp.wave) and float(sp.t) > FIX_T * 0.3 and not o.has("starter"):
 			sp.wave = true
 			_scavengers(o, sp)
 		o.jam = _raider_near(wi, sp.p)

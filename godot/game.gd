@@ -853,7 +853,7 @@ func _ready():
 			personal.grant("pack", pk)
 			personal.wear("pack", pk)
 		if args[i] == "--guided" and i + 1 < args.size():
-			# dev: jump the guided start to a step, for renders (land, ground, careers)
+			# dev: jump the guided start to a step, for renders (tour, pick, job:mine, shop, careers)
 			guided.dev_jump.call_deferred(args[i + 1])
 		if args[i] == "--board":
 			# dev: a disabled cargo ship beside you, then aboard it on foot

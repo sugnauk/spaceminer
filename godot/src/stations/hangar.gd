@@ -1855,6 +1855,8 @@ func draw_room(v):
 		draw_crew(v, t)
 	if buddy != null:
 		buddy.draw(v)
+	if g.get("guided") != null:
+		g.guided.draw_bot(v, self)
 	if arrive < 0.0 and launch < 0.0:
 		var pm := "vx_chr_player_idle" if player.seated else frame("vx_chr_player", player.walk, player.moving)
 		var order: float = player.p.y + 0.1

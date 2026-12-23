@@ -13,6 +13,7 @@ const W := 524.0               # the width of the job panel over it on foot
 const H := 104.0
 const LINES := 3
 const MAX := 6                 # lines waiting
+const ItemView := preload("res://src/ui/item_view.gd")
 
 var g
 var queue: Array = []
@@ -20,6 +21,7 @@ var cur: Dictionary = {}
 var t := 0.0
 var said: Array = []           # the last lines, for tests
 var view: Control
+var face = null                # a speaker shown as a voxel model instead of the bust
 
 func _init(game):
 	g = game
@@ -33,8 +35,9 @@ func clear():
 	said.clear()
 	view.visible = false
 
-## Say a line. `now` cuts off whoever is talking.
-func say(who: String, from: String, text: String, col: Color, foe := false, now := false):
+## Say a line. `now` cuts off whoever is talking; `model` is a voxel model
+## to show as the speaker (Glim, the tutorial's guide).
+func say(who: String, from: String, text: String, col: Color, foe := false, now := false, model := ""):
 	if text == "":
 		return
 	said.append(text)
@@ -42,7 +45,7 @@ func say(who: String, from: String, text: String, col: Color, foe := false, now 
 		said.pop_front()
 	if g.smoke:
 		return
-	var l := {"who": who, "from": from, "text": text, "col": col, "foe": foe}
+	var l := {"who": who, "from": from, "text": text, "col": col, "foe": foe, "model": model}
 	if now:
 		queue.clear()
 		_start(l)
@@ -54,6 +57,18 @@ func _start(l: Dictionary):
 	cur = l
 	t = 0.0
 	view.visible = true
+	if face != null:
+		face.queue_free()
+		face = null
+	if str(l.model) != "":
+		face = ItemView.new(g, str(l.model), {}, Vector2(150, 150), false)
+		var crop := Control.new()
+		crop.clip_contents = true
+		crop.size = Vector2(68, H - 20)
+		view.add_child(crop)
+		face.position = (crop.size - Vector2(150, 150)) * 0.5
+		crop.add_child(face)
+		face = crop
 	g.audio.play("discover", Vector2.ZERO, -14.0)
 
 func length(l: Dictionary) -> float:
@@ -79,6 +94,12 @@ class Card extends Control:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		set_anchors_preset(Control.PRESET_FULL_RECT)
 
+	func _bust(c: Vector2, tear: float, ink: Color, col: Color, k: float, t: float):
+		draw_circle(c + Vector2(tear, -8), 13.0, ink)
+		draw_colored_polygon(PackedVector2Array([c + Vector2(-26 - tear, 34), c + Vector2(-17, 10), c + Vector2(17, 10), c + Vector2(26 - tear, 34)]), ink)
+		draw_rect(Rect2(c + Vector2(-10 + tear, -12), Vector2(20, 6)), Color(0.02, 0.035, 0.06, k))
+		draw_rect(Rect2(c + Vector2(-8 + tear, -11), Vector2(16, 3)), Color(col, k * (0.6 + 0.4 * sin(t * 7.0))))
+
 	func _draw():
 		var l: Dictionary = hub.cur
 		if l.is_empty():
@@ -91,7 +112,11 @@ class Card extends Control:
 		var sc := clampf(vs.y / 900.0, 0.8, 1.6)
 		var foot: bool = hub.g.scenes != null and hub.g.scenes.mode != ""
 		var w := minf(W, vs.x / sc - 24.0)
-		draw_set_transform(Vector2(16.0 - (1.0 - k) * 24.0, vs.y * (0.24 if foot else 0.18)), 0.0, Vector2(sc, sc))
+		var at := Vector2(16.0 - (1.0 - k) * 24.0, vs.y * (0.24 if foot else 0.18))
+		var tut = hub.g.get("guided")
+		if tut != null and tut.card != null and tut.card.visible:
+			at.y = maxf(at.y, tut.card.get_global_rect().end.y + 8.0)      # clear of the tutorial's card
+		draw_set_transform(at, 0.0, Vector2(sc, sc))
 		var col: Color = l.col
 		var talk: bool = t < str(l.text).length() / CPS
 		draw_rect(Rect2(0, 0, w, H), Color(0.02, 0.035, 0.06, 0.9 * k))
@@ -105,11 +130,13 @@ class Card extends Control:
 		var tear := 0.0
 		if bool(l.foe) and fposmod(t * 3.1, 1.0) < 0.18:
 			tear = sin(t * 90.0) * 5.0
+		if hub.face != null:
+			hub.face.position = at + Vector2(14, 10) * sc
+			hub.face.scale = Vector2(sc, sc)
+			hub.face.modulate.a = k
 		var ink := Color(col.lightened(0.35), 0.9 * k)
-		draw_circle(c + Vector2(tear, -8), 13.0, ink)
-		draw_colored_polygon(PackedVector2Array([c + Vector2(-26 - tear, 34), c + Vector2(-17, 10), c + Vector2(17, 10), c + Vector2(26 - tear, 34)]), ink)
-		draw_rect(Rect2(c + Vector2(-10 + tear, -12), Vector2(20, 6)), Color(0.02, 0.035, 0.06, k))
-		draw_rect(Rect2(c + Vector2(-8 + tear, -11), Vector2(16, 3)), Color(col, k * (0.6 + 0.4 * sin(t * 7.0))))
+		if hub.face == null:
+			_bust(c, tear, ink, col, k, t)
 		for y in range(10, int(H) - 10, 4):
 			draw_line(Vector2(14, y), Vector2(82, y), Color(0, 0, 0, 0.28 * k), 1.0)
 		# who, and from where
