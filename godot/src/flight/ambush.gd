@@ -84,6 +84,8 @@ const HAILS := {
 	"hunter": ["This is about %s. The family hired me. %s, and it's settled.", "Nothing personal. Somebody paid me over %s. %s, and I never found you."],
 	"fled": ["You shot my ship out from under me. %s, and I might only take the ship.", "I've been looking for you. Brought friends this time. %s, for old times' sake."],
 }
+## A hunter a named boss sent, partway through a run (careers/runs.gd).
+const SENT := ["%s says you've been asking around. %s, and I never saw you.", "%s knows your name now, and paid me to use it. %s, and we're finished here."]
 const SAY := {
 	"paid": ["Pleasure doing business.", "Smart. Let them go, boys."],
 	"bait": ["Cargo's loose! Get it aboard, forget the ship.", "There it goes. Grab it before it drifts."],
@@ -267,7 +269,9 @@ func begin():
 	if ev.toll > 0.0:
 		ask = "Send %s" % ask
 	var hail := str(_pick(HAILS[ev.how]))
-	if hunting():
+	if hunting() and te.st().debt.has("by"):
+		hail = str(_pick(SENT)) % [str(g.bosses.TABLE[str(te.st().debt.by)].name), ask]
+	elif hunting():
 		hail = hail % [str(te.st().debt.why), ask]
 	elif ev.has("boss"):
 		hail = "%s %s." % [str(g.bosses.TABLE[ev.boss].line), ask]

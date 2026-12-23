@@ -1,0 +1,12 @@
+{
+ "name": "vx_roof_forge_door_s2",
+ "voxel": 1.5,
+ "w": 35,
+ "h": 35,
+ "pad": 1,
+ "depth": 3,
+ "volume_atlas": true,
+ "fine": 1.33333,
+ "anchors": {},
+ "parts": {}
+}

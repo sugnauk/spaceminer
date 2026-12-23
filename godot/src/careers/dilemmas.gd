@@ -252,6 +252,8 @@ func sell_out(m: Dictionary, loot_note := "") -> float:
 		g.goals.push_card({"kind": "debrief", "title": str(m.get("name", "Contract")), "from": str(who.name), "credits": p, "bonus": 0.0,
 			"lines": [debrief(m)], "thanks": str(answer_of(m).say)})
 	g.notify("Paid by %s: +%s CR%s" % [str(who.name), g.fmt(p), loot_note] if p > 0.0 else "%s got away, and nobody is paying you" % str(who.name), Color("#f6e3a6"))
+	if m.has("run"):
+		g.runs.on_ground(m, false)
 	return p
 
 ## The line for the debrief card ("" when nobody asked you anything).
@@ -355,7 +357,7 @@ func tier_for(illegal: bool, tier: int) -> int:
 	return mini(tier + 1, maxi(tier, g.ground.top_tier())) if illegal else maxi(1, tier - 1)
 
 func pay_mult(illegal: bool) -> float:
-	return 1.0 if not cold() else (BACK_PAY if illegal else COLD_PAY)
+	return (1.0 if not cold() else (BACK_PAY if illegal else COLD_PAY)) * g.runs.pay_mult(illegal)
 
 ## ground.offers(): a hub whose client you let down has one job fewer.
 func board(key: String, si: int, out: Array):
@@ -386,7 +388,7 @@ func truce(si: int) -> bool:
 ## Someone you let go who could turn up on this contract ({} for nobody). As
 ## a friend or an enemy, from the contract's seed.
 func returning(m: Dictionary) -> Dictionary:
-	if not auto or m.is_empty() or m.has("dil") or m.has("named") or m.has("story_job") or m.has("site_key") or m.has("back") or bool(m.get("tutorial", false)) or str(m.get("type", "")) == "beam":
+	if not auto or m.is_empty() or m.has("dil") or m.has("named") or m.has("story_job") or m.has("site_key") or m.has("back") or m.has("run") or bool(m.get("tutorial", false)) or str(m.get("type", "")) == "beam":
 		return {}
 	var r := RandomNumberGenerator.new()
 	r.seed = hash("back:%d" % int(m.seed))

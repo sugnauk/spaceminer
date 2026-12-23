@@ -279,8 +279,6 @@ MATERIALS = [
     ("gb_rim", "#271a18", 0, 0),
     ("gb_skin", "#b98a68", 0.06, 0),        # soft and pale: where it can be hurt
     ("gb_gum", "#5c211d", 0.05, 0),
-    ("gb_hide3", "#6f4c3b", 0, 0),
-    ("gb_bone", "#a59272", 0.03, 0),        # old bone, worn as armour (giant_suits.py)
 ]
 TINT_VEIN = 240        # tinted by the rock's primary mineral
 TINT_CRYSTAL = 241     # tinted by the rock's mineral, glowing
@@ -305,6 +303,9 @@ LIQUIDS = [
     ("liq_puddle", "#141822", 0, 0),
 ]
 M.update({name: LIQ0 + i for i, (name, *_r) in enumerate(LIQUIDS)})
+# See-through water in a glass tank (fish_tank.py, voxel.gdshader): takes the
+# colour of the draw's tint slot. No row in the palette of its own.
+M["aqua"] = 234
 M.update({"vein": TINT_VEIN, "crystal": TINT_CRYSTAL, "vein2": TINT_VEIN2, "core": TINT_CORE})
 
 

@@ -173,6 +173,9 @@ func offers(key: String) -> Array:
 			var bo: Dictionary = g.bosses.offer(si)
 			if not bo.is_empty():
 				out.push_front(bo)
+			var gb: Dictionary = g.giants.offer(si)
+			if not gb.is_empty():
+				out.push_front(gb)
 		g.dilemmas.board(key, si, out)
 		s.offers[key] = out
 	return s.offers[key]
@@ -459,6 +462,8 @@ func abandon():
 	st().active = {}
 	if was.has("story_job"):
 		g.story.on_ground(was, false)
+	if was.has("run"):
+		g.runs.put_back(was)
 
 ## The contract is lost (the target escaped, the engineer died). It ends at
 ## once with no pay; the derelict scene calls this.
@@ -476,6 +481,8 @@ func fail(why: String):
 		g.brief.foot_fail(m, why)
 	if m.has("story_job"):
 		g.story.on_ground(m, false)
+	if m.has("run"):
+		g.runs.on_ground(m, false)
 
 # ------------------------------------------------------------ strike picket
 
@@ -555,11 +562,13 @@ func complete(loot_note := "") -> float:
 	s.active = {}
 	_log(m, "done")
 	g.dilemmas.after(m)
-	g.bus.emit_event("contract", {"id": "ground:%s" % str(m.get("id", "")), "kind": "ground", "state": "done", "wi": int(m.wi), "illegal": bool(m.illegal), "type": str(m.get("type", "")), "foe": str(m.get("foe", ""))})
+	g.bus.emit_event("contract", {"id": "ground:%s" % str(m.get("id", "")), "kind": "ground", "state": "done", "wi": int(m.wi), "illegal": bool(m.illegal), "type": str(m.get("type", "")), "foe": str(m.get("foe", "")), "grade": int(m.get("tier", 1)) - 1})
 	if m.has("story_job"):
 		g.story.on_ground(m, true)        # the story's board job pays
 		return pay
 	g.notify("Contract complete: +%s CR%s%s" % [g.fmt(pay), " (bonus +%s)" % g.fmt(extra) if extra > 0.0 else "", loot_note], Color("#8fe07a"))
+	if m.has("run"):
+		g.runs.on_ground(m, true, pay)
 	return pay
 
 ## The illegal prize was taken: crimestat in this system.

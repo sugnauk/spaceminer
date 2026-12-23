@@ -304,12 +304,13 @@ class FarMarkers extends Control:
 		for it in items:
 			var pt: Vector2 = it.pt
 			var col: Color = Style.GOLD if it.pick else KIND_COL.get(str(it.kind), Style.CYAN)
-			if not it.far and not it.pick:
+			if not it.far and not it.pick and str(it.kind) != "waypoint":
 				col = Color(col, 0.55)
 			var dist := "%.1f km" % (float(it.d) / 1000.0) if float(it.d) >= 1000.0 else "%d m" % int(it.d)
 			var label := str(it.name).to_upper() + "  " + dist + (("  [" + key_t + "]") if it.pick and key_t != "" else "")
 			if box.has_point(pt):
-				if pt.distance_to(ship_pt) < 110.0:
+				# a landing site has its own name plate (planets/site_beacons.gd)
+				if pt.distance_to(ship_pt) < 110.0 or (str(it.kind) == "waypoint" and str(it.name) != "Waypoint"):
 					continue
 				var r := 7.0 if it.pick else 5.0
 				var dia := PackedVector2Array([pt + Vector2(0, -r), pt + Vector2(r, 0), pt + Vector2(0, r), pt + Vector2(-r, 0), pt + Vector2(0, -r)])

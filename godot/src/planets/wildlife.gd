@@ -282,7 +282,7 @@ func draw(v):
 	for f in fish:
 		var at := _swim(f)
 		if sc.visible_at(at[0], 30.0):
-			v.put("vx_an_fish_w%d" % (int(sc.t * 6.0 + f.ph) % 4), at[0], at[1], SIZE.fish, Color(0, 0, 0, 1), sc.ground_lift(at[0]) + 1.0, at[0].y)
+			sc.water.sink("vx_an_fish_w%d" % (int(sc.t * 6.0 + f.ph) % 4), at[0], at[1], SIZE.fish, sc.ground_lift(at[0]) + 1.0)
 	if _still():
 		return
 	var lit := 0

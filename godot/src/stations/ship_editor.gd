@@ -10,7 +10,7 @@ extends "res://src/stations/base_panels.gd".Workshop
 ## ship's own.
 ##
 ## The hull is the live model of holo_ship.gd, which also stands over the
-## drafting table in the room: drag to turn it, click a mark on it (or its
+## projector in the room: drag to turn it, click a mark on it (or its
 ## tag) to open that system.
 
 const Holo := preload("res://src/stations/holo_ship.gd")
@@ -125,7 +125,7 @@ func rebuild():
 		built = 0.0
 	plan = Plan.new(g, self)
 	box.add_child(plan)
-	var tabs := [["mods", "Hull mods"]]
+	var tabs := [["mods", "Upgrades and mods"]]
 	if mode == "all":
 		tabs.append(["paint", "Paint"])
 	var strip := HFlowContainer.new()
@@ -201,13 +201,17 @@ func gun_rows():
 		box.add_child(g.ui.lbl("Hardpoint %d:  %s" % [i + 1, str(g.sguns.t(str(f[i])).name)], 8, Color.WHITE))
 
 func mod_rows(hi: int):
-	title("Hull mods", "Built into this hull for good.")
-	if not g.home.can_paint() and mode != "all":
-		for mk in Refit.mods_of(g.S, hi):
-			box.add_child(g.ui.lbl("✓ " + str(Refit.mod_def(mk).name), 8, INK))
-		box.add_child(para("To fit more, build a paint and mods bay in the east wing (base planner, %s CR), or use a station's paint shop." % g.fmt(g.home.cost_of("paint")), g.ui.C_DIM))
-		return
-	mod_btns(hi)
+	title("Upgrades", "Marks fitted to this ship. Outfitters at a station sell the next one for the ship you fly.")
+	for u in g.db.data.UP:
+		if u.has("ship"):
+			var n: int = g.ups.level(str(u.key), hi)
+			box.add_child(g.ui.lbl("%s:  mark %d of %d" % [str(u.name), n, int(u.max)], 8, INK if n > 0 else Color.WHITE))
+	title("Hull mods", "Built into this hull for good. Craft them at a crafting bench.")
+	var mods: Array = Refit.mods_of(g.S, hi)
+	for mk in mods:
+		box.add_child(g.ui.lbl("✓ " + str(Refit.mod_def(str(mk)).name), 8, INK))
+	if mods.is_empty():
+		box.add_child(para("None from the shops on this ship.", g.ui.C_DIM))
 
 # ------------------------------------------------------- the blueprint
 
@@ -355,13 +359,9 @@ class Plan extends Control:
 		queue_redraw()
 		under.queue_redraw()
 
-	## Ruled paper and the ring of light the ship turns on.
+	## Dark glass and the ring of light the ship turns on.
 	func draw_under():
 		under.draw_rect(Rect2(Vector2.ZERO, size), Color(0.01, 0.05, 0.08, 0.75))
-		for i in range(1, int(size.x / 20.0) + 1):
-			under.draw_line(Vector2(i * 20.0, 0), Vector2(i * 20.0, size.y), Color(INK, 0.05), 1.0)
-		for i in range(1, int(size.y / 20.0) + 1):
-			under.draw_line(Vector2(0, i * 20.0), Vector2(size.x, i * 20.0), Color(INK, 0.05), 1.0)
 		var r: float = ed.rig.dim.x * 0.52 * ed.rig.fit * pic.size.x / float(ed.rig.size.x)
 		Holo.Kit.ring(under, on_page(Vector3.ZERO) + Vector2(0, 8), r, ed.rig.squash(), t0, 0.8)
 

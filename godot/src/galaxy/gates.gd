@@ -207,6 +207,8 @@ func fuel_cost(gt: Dictionary) -> float:
 	return g.universe.DRIVE_JUMP * g.routes.fuel_mult(route_of(gt)) * g.rfx.jump_fuel(int(gt.si), int(gt.to))
 
 func toll(gt: Dictionary) -> float:
+	if g.runs.perk("dax"):
+		return 0.0                 # Warden-General Dunne's thanks (careers/runs.gd)
 	var om: float = g.orgs.buy_mult(int(gt.si), "toll") if g.get("orgs") != null else 1.0
 	var t: float = g.routes.toll(route_of(gt))
 	return t if om == 1.0 else roundf(t * om)

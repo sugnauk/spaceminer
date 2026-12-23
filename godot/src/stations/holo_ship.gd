@@ -355,7 +355,7 @@ class Hologram extends Node2D:
 			over.draw_line(on_hull(Vector3(x, -hy, z)), on_hull(Vector3(x, hy, z)), Color.WHITE, 1.2)
 		if hull < 0:
 			return
-		var foot := Vector2(0, on_hull(Vector3.ZERO).y + 54.0 * rig.squash() + 15.0)
+		var foot := Vector2(0, on_hull(Vector3.ZERO).y + 54.0 * rig.squash() + 24.0)
 		write(foot, str(g.db.hull(hull).name).to_upper(), 6.0, Color(PALE, clampf(t / 0.5, 0.0, 1.0)))
 		if part == "" or out <= 0.02:
 			return

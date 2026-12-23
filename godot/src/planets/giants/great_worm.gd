@@ -1,0 +1,1510 @@
+extends RefCounted
+## The Great worm: it hunts by the footsteps it hears through the sand.
+## Running calls it, walking less, standing still or on bare rock not at all;
+## gunfire it always hears. Its shell turns rounds; what hurts it is pale skin,
+## seen when its body is stretched, where a length of shell is broken off, and
+## down its throat.
+##
+##   breach  comes up under where it last heard you, jaws shut on whatever is
+##           there, arcs over and dives
+##   leap    you made a noise on rock: it throws itself at you. On rock it
+##           lies stunned, stretched out. The rock takes two of those
+##   spit    stands up out of reach, draws breath, spits hot stones with its
+##           mouth wide open: a grenade in there does more than anything
+##   pit     swims round you and pulls the sand down to its jaws
+##   tail    (Elite, or once it has changed) the tail comes up and slams
+##   coil    (once it has changed) two loops of body close in as walls
+##   run, last  see giant_hunt.gd. At bay it stands in the pit at its lair
+##
+## Everything it does is one curve through space with its head at one end:
+## a path the head follows with the body behind (st "path"), a body standing
+## out of a hole (stand), or loops round you (coil). worm_body.gd draws it.
+
+const Body := preload("res://src/planets/giants/worm_body.gd")
+const V := 1.5
+const R := Body.R                                   # half its thickness, world units
+const N := 26                                       # lengths of shell behind the head
+const LONG := N * Body.STEP * V
+const DEEP := 150.0                                 # under the sand
+const HP := [4900.0, 7600.0, 10800.0]
+const WARN := [1.2, 1.0, 0.8]
+const OPEN := [1.0, 0.9, 0.75]                      # how long openings last
+const BITE := [80.0, 135.0, 175.0]                   # its biggest blow, before armour
+const PACE := [150.0, 165.0, 185.0]
+const TURN := 0.6                                   # health at which it changes
+const FLEE := 0.25                                  # ... and at which it runs
+const SHELL := 0.08                                 # what gets through whole shell
+const RAW := 0.6                                    # ... and where the shell is off
+const PARTS := [["collar", "Collar", 1, 4], ["belly", "Belly shell", 5, 9], ["back", "Tail shell", 10, 16], ["jaws", "Jaws", -1, -1]]
+const SW_T := 5.0                                   # s inside it before it gives you up
+const FLY := 0.95                                   # s a stone is in the air
+
+var h                                               # giant_hunt.gd
+var sc
+var rng: RandomNumberGenerator
+var hp := 1.0
+var top := 1.0
+var part := {}                                      # key: health left
+var st := "none"
+var t := 0.0
+var p := Vector2.ZERO                               # where it is under the sand
+var to := Vector2.ZERO
+var heard := Vector2.INF
+var heard_t := -99.0
+var cd := 1.5
+var bag: Array = []
+var last := ""
+var changed := false
+var stretch := 1.0
+var gape := 0.0                                     # its jaws, 0..1
+var want_gape := 0.0
+var look := Vector3(0, 1, 0)
+var line := PackedVector3Array()                    # head to tail, now
+var path := PackedVector3Array()
+var plen := PackedFloat32Array()
+var s := 0.0
+var speed := 0.0
+var lie_at := INF                                   # path length at which it lands on rock, INF for sand
+var sag := 0.0
+var base := Vector2.ZERO                            # the hole it stands in
+var top_h := 0.0                                    # head height when standing
+var up := -DEEP                                     # its head's height now
+var lean := Vector2.ZERO
+var aimp := Vector2.ZERO                            # where the blow goes
+var n_len := N
+var ring := {}                                      # coil: {p, r, a}
+var stones: Array = []
+var volley := 0
+var tail := {}                                      # {base, a, t, done}
+var hits := {}                                      # blows already given in this move
+var flash := 0.0
+var wounds: Array = []                              # drops of its blood in the sand
+var holes: Array = []                               # {p, t}: sand heaped where it goes through
+var swallow := {}                                   # {t, need}
+var gullet: ColorRect
+var gulp := 0.0
+var reel := 0.0
+var dying := 0.0
+var bitten := false                                 # the bait
+var bait := {}
+var taken := false                                  # its parts, after
+var wake_a := 0.0
+var show_wake := 0.0
+var rumble_t := 0.0
+var spots: Array = []                               # this frame's lengths for hits: [place on the gun plane, piece, height]
+var mouth := Vector2.INF
+var calm_t := 0.0
+var way: Array = []                                 # where it runs, by way of
+var wary := false                                   # it has just hurt itself on rock: something else first
+var seen := false
+
+func _init(hunt):
+	h = hunt
+	sc = h.sc
+	rng = h.rng
+	top = h.by_tier(HP)
+	hp = top
+	for q in PARTS:
+		part[q[0]] = part_top(q[0])
+	for k in h.terms.get("broken", []):
+		part[k] = 0.0
+	if h.read("spines"):                              # an old wound: its collar is half through
+		part.collar = minf(part.collar, part_top("collar") * 0.5)
+	p = h.lair
+	if bool(h.terms.get("done", false)):
+		st = "dead"
+		taken = bool(h.terms.get("taken", false))
+		_lie_dead()
+
+func part_top(k: String) -> float:
+	return top * (0.12 if k != "jaws" else 0.15)
+
+func frac() -> float:
+	return hp / top
+
+func broken(k: String) -> bool:
+	return float(part[k]) <= 0.0
+
+func broken_parts() -> Array:
+	return part.keys().filter(func(k): return broken(k))
+
+func pieces() -> Array:
+	return PARTS.map(func(q): return {"name": q[1], "k": clampf(float(part[q[0]]) / part_top(q[0]), 0.0, 1.0), "gone": broken(q[0])})
+
+func warn() -> float:
+	return h.by_tier(WARN) + (0.25 if h.read("carcass") else 0.0)
+
+func bite() -> float:
+	return h.by_tier(BITE)
+
+## How much of its skin shows, 0..1.
+func open() -> float:
+	return clampf((stretch - 1.1) / 0.35, 0.0, 1.0)
+
+func ate() -> bool:
+	return bitten
+
+func marker() -> Vector2:
+	return p if st != "dead" else loot_at().get("p", sc.ramp_p)
+
+func look_at() -> Vector2:
+	if h.phase == "wake" and not bitten:
+		return h.bait_at
+	if st in ["stand", "last"]:
+		return base - Vector2(0, up * 0.5)
+	if st in ["coil", "pit"]:
+		return ring.p
+	if st in ["dying", "dead"]:
+		return base + aimp * (190.0 * smoothstep(1.9, 3.0, t) if st == "dying" else 190.0) - Vector2(0, 90.0 * (1.0 - smoothstep(2.2, 3.1, t)) if st == "dying" else 0.0)
+	if st == "path" and not line.is_empty():
+		return Vector2(line[0].x, line[0].y - maxf(0.0, line[0].z - h.ground(p)) * 0.45)
+	return p
+
+func text() -> String:
+	if not swallow.is_empty():
+		return "Shoot your way out!"
+	match h.phase:
+		"run":
+			return "It's hurt and running. Follow the blood to its lair"
+		"last":
+			return "Finish %s. Keep out of the pit" % h.terms.name
+	var on: bool = not h.rock(sc.player.p).is_empty()
+	if open() > 0.4:
+		return "Its skin is showing: shoot!"
+	if last == "spit" and gape > 0.4:
+		return "Its mouth is open: a grenade in there"
+	return "Make a noise on the rock and get clear: let it break itself" if on else "It hears you on the sand. Get to bare rock"
+
+# ---------------------------------------------------------------- listening
+
+func hear(at: Vector2, reach: float, sure := false):
+	if p.distance_to(at) < reach or sure:
+		heard = at
+		heard_t = sc.t
+
+func _listen():
+	var pl: Dictionary = sc.player
+	if sc.dead or not swallow.is_empty():
+		return
+	var on: bool = not h.rock(pl.p).is_empty()
+	if sc.t - float(pl.get("last_shot", -99.0)) < 0.1:
+		hear(pl.p, 0.0, true)
+	elif not on:
+		if float(pl.roll) > 0.0 or bool(pl.get("sprint", false)) and bool(pl.moving):
+			hear(pl.p, 0.0, true)
+		elif bool(pl.moving):
+			hear(pl.p, 330.0 if not pl.aim else 130.0)
+	for a in sc.allies:
+		if not a.down and bool(a.get("moving", false)) and h.rock(a.p).is_empty() and rng.randf() < 0.01:
+			hear(a.p, 260.0)
+	for n in sc.blasts:
+		if float(n.t) > 0.42:
+			hear(n.p, 0.0, true)
+
+# ------------------------------------------------------------------- moves
+
+func _to(x: String):
+	st = x
+	t = 0.0
+	hits = {}
+
+func wake(b: Dictionary):
+	bait = b
+	p = h.inside((b.p as Vector2) + Vector2(-900 if b.p.x > h.field.get_center().x else 900, -120), 40.0)
+	to = b.p
+	_to("come")
+	h.sound("giant_far", -2.0)
+
+func step(dt: float, off: bool):
+	t += dt
+	flash = maxf(0.0, flash - dt * 6.0)
+	gape = move_toward(gape, want_gape, dt * 3.4)
+	for x in stones:
+		x.t = float(x.t) + dt
+		if x.t >= FLY and not x.done:
+			x.done = true
+			_stone_lands(x)
+	stones = stones.filter(func(x): return not x.done)
+	for x in holes:
+		x.t = float(x.t) + dt
+	holes = holes.filter(func(x): return float(x.t) < 5.0)
+	for x in wounds:
+		x.t = float(x.t) + dt
+	wounds = wounds.filter(func(x): return float(x.t) < 70.0)
+	_tail_step(dt)
+	if st == "none" or st == "dead":
+		_aim_points()
+		return
+	if off and st != "dying":
+		_shape()
+		_aim_points()
+		return
+	if not swallow.is_empty():
+		_inside(dt)
+	_listen()
+	call("_st_" + st, dt)
+	_shape()
+	_touch(dt)
+	_gulp(dt)
+	_aim_points()
+	_allies(dt)
+	if h.phase == "fight" and not changed and frac() < TURN and st == "hunt":
+		_change()
+	if h.phase == "fight" and frac() < FLEE and st == "hunt":
+		_run()
+
+## Under the sand, on the move. The ridge it pushes up shows where.
+func _swim(dt: float, at: Vector2, pace: float) -> float:
+	var d := at - p
+	var l := d.length()
+	if l > 1.0:
+		wake_a = rotate_toward(wake_a, d.angle(), dt * 4.0) if show_wake > 0.1 else d.angle()
+		p += Vector2.from_angle(lerp_angle(wake_a, d.angle(), 0.6)) * minf(l, pace * dt)
+	show_wake = move_toward(show_wake, 1.0 if h.rock(p, 10.0).is_empty() else 0.0, dt * 3.0)
+	rumble_t -= dt
+	if rumble_t <= 0.0:
+		rumble_t = 0.17
+		if sc.visible_at(p, 120.0):
+			var side := Vector2.from_angle(wake_a + PI * 0.5) * rng.randf_range(-22.0, 22.0)
+			h.dust(p + side - Vector2.from_angle(wake_a) * 20.0, 2.0, rng.randf_range(0.5, 0.95))
+			if rng.randf() < 0.6:
+				var v := Vector2.from_angle(wake_a + rng.randf_range(1.0, 2.0) * (1 if rng.randf() < 0.5 else -1)) * rng.randf_range(20.0, 60.0)
+				sc.acts.bit("", p + side, h.ground(p) + 8.0, v, rng.randf_range(50.0, 110.0), 0.7, rng.randf_range(0.6, 1.4), "vx_an_clod_%d" % (rng.randi() % 4))
+	h.quake(0.22, p, 260.0)
+	return l
+
+func _st_come(dt: float):
+	# slow at first, then straight at the bait
+	var l := _swim(dt, to, lerpf(60.0, 250.0, smoothstep(0.0, 5.0, t)))
+	if t > 1.2 and not seen:
+		seen = true
+		h.title()
+	if l < 30.0 or t > h.WAKE_T - 4.5:
+		p = to
+		aimp = to
+		_rise_at(to, 0.55)
+
+func _st_hunt(dt: float):
+	line = PackedVector3Array()
+	stretch = move_toward(stretch, 1.0, dt)
+	want_gape = 0.0
+	cd -= dt
+	calm_t += dt
+	var fresh: float = sc.t - heard_t
+	var at := heard if fresh < 7.0 else _prowl()
+	var goal: Vector2 = h.sand_near(h.inside(at, 20.0), 14.0)
+	var l := _swim(dt, goal, h.by_tier(PACE) * (1.25 if fresh < 1.5 else 0.8))
+	if cd > 0.0 or sc.dead:
+		return
+	var rock: Dictionary = h.rock(heard) if fresh < 7.0 else {}
+	if fresh < 1.6 and not rock.is_empty():
+		if wary and calm_t > 1.6:
+			_choose()
+		elif not wary and p.distance_to(heard) < 330.0:
+			_leap()
+		return
+	if fresh < 1.2 and l < 70.0 and last != "breach2":
+		_breach(heard)
+		return
+	if fresh < 5.0 and p.distance_to(sc.player.p) < 420.0 and calm_t > 3.2 or calm_t > 9.0:
+		_choose()
+
+## Nothing to hear: it casts about, nearer and nearer to you.
+func _prowl() -> Vector2:
+	var a: float = sc.t * 0.55
+	return sc.player.p + Vector2(cos(a) * 1.3, sin(a)) * maxf(120.0, 230.0 - calm_t * 12.0)
+
+func _choose():
+	if bag.is_empty():
+		bag = ["spit", "pit", "spit"] if not changed else ["coil", "spit", "pit", "tail", "coil"]
+		if not changed and h.tier() >= 5:
+			bag.append("tail")
+		bag.shuffle()
+	var k: String = bag.pop_back()
+	calm_t = 0.0
+	wary = false
+	if k == "spit" and broken("collar") or k == "pit" and broken("belly") or k == "tail" and broken("back"):
+		k = "coil" if changed else "breach"        # what is broken off, it can't do any more
+	last = k
+	match k:
+		"spit":
+			_spit()
+		"pit":
+			_pit()
+		"tail":
+			_tail(sc.player.p)
+			cd = 2.0
+		"coil":
+			_coil()
+		_:
+			_breach(sc.player.p)
+
+func _rest(l := 1.0):
+	cd = rng.randf_range(1.0, 1.8) * l * (0.8 if changed else 1.0)
+	calm_t = 0.0
+
+# -------------------------------------------------------------- out it comes
+
+## Up through the sand at `at`, jaws wide, over, and down again.
+func _breach(at: Vector2, w := 1.0):
+	last = "breach2" if last == "breach" else "breach"
+	aimp = h.sand_near(h.inside(at), 24.0)
+	p = aimp
+	_to("heave")
+	t = -warn() * w
+	h.sound("giant_rumble", -3.0)
+
+func _st_heave(dt: float):
+	# it follows you while the ground heaves, then its mind is made up
+	if t < -warn() * 0.6 and heard_t > sc.t - 0.3 and not hits.has("fixed"):
+		aimp = h.sand_near(h.inside(aimp.move_toward(heard, 120.0 * dt)), 24.0)
+		p = aimp
+	h.quake(0.35, aimp)
+	show_wake = move_toward(show_wake, 0.0, dt * 4.0)
+	if rng.randf() < 0.5:
+		var o := Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.0, 50.0)
+		sc.acts.bit("", aimp + o, h.ground(aimp) + 2.0, o * 0.4, rng.randf_range(40.0, 120.0), 0.6, rng.randf_range(0.5, 1.3), "vx_an_clod_%d" % (rng.randi() % 4))
+	if t >= 0.0:
+		var away: Vector2 = aimp - sc.player.p
+		_rise_at(aimp, 1.0, away.angle() + rng.randf_range(-0.7, 0.7) if away.length() > 20.0 else rng.randf() * TAU)
+
+func _rise_at(at: Vector2, k := 1.0, a := INF):
+	if a == INF:
+		a = rng.randf_range(0.2, 1.0) if rng.randf() < 0.5 else rng.randf_range(2.2, 2.9)
+	var d := Vector2.from_angle(a)
+	var end: Vector2 = h.inside(at + d * 235.0, 10.0)
+	end = h.sand_near(end, 40.0)
+	d = (end - at).normalized()
+	var l := at.distance_to(end)
+	var z: float = h.ground(at)
+	var hi := 205.0 * sqrt(k)
+	_go([_v(at, z - 480.0), _v(at, z - 260.0), _v(at, z - DEEP), _v(at, z - 40.0), _v(at + d * l * 0.05, z + hi * 0.55), _v(at + d * l * 0.27, z + hi * 0.98), _v(at + d * l * 0.62, z + hi * 0.86),
+		_v(at + d * l * 0.93, z + hi * 0.3), _v(end, z - 60.0), _v(end + d * 24.0, z - 220.0), _v(end + d * 30.0, z - 420.0), _v(end + d * 30.0, z - 760.0)], 330.0)
+	speed = 520.0 * k
+	want_gape = 1.0
+	gape = 0.75
+	base = at
+	_erupt(at, 1.0)
+	_to("path")
+	hits["bite"] = false
+	h.sound("giant_roar", 0.0)
+
+func _erupt(at: Vector2, k: float):
+	holes.append({"p": at, "t": 0.0, "k": k})
+	h.burst(at, int(34 * k), 1.0 * k, 2.4)
+	h.quake(1.0 * k, at)
+	h.sound("giant_burst", 0.0)
+
+func _v(q: Vector2, z: float) -> Vector3:
+	return Vector3(q.x, q.y, z)
+
+func _go(pts: Array, from: float):
+	path = Body.curve(pts, 9)
+	plen = PackedFloat32Array([0.0])
+	for i in range(1, path.size()):
+		plen.append(plen[-1] + path[i].distance_to(path[i - 1]))
+	s = from
+	lie_at = INF
+	sag = 0.0
+
+func _on_path(l: float) -> Vector3:
+	if l <= 0.0:
+		return path[0]
+	var i := plen.bsearch(l)
+	if i >= path.size():
+		return path[-1]
+	i = maxi(i, 1)
+	return path[i - 1].lerp(path[i], (l - plen[i - 1]) / maxf(plen[i] - plen[i - 1], 0.001))
+
+func _st_path(dt: float):
+	var hd := _on_path(s)
+	var gz: float = h.ground(Vector2(hd.x, hd.y))
+	var was := hd.z
+	# it hangs a moment at the top of its arc, then comes down hard
+	var ease_k := 1.0 - 0.42 * smoothstep(70.0, 210.0, hd.z - gz)
+	s += speed * ease_k * dt
+	hd = _on_path(s)
+	p = Vector2(hd.x, hd.y)
+	if s >= lie_at:
+		_landed()
+		return
+	if not bool(hits.get("bite", true)) and hd.z > gz - 10.0:
+		hits["bite"] = true
+		if h.phase == "wake":
+			bitten = true
+			h.burst(aimp, 20, 1.2, 2.0)
+		h.sound("giant_bite", 0.0)
+		_bite_at(base, 66.0)
+		want_gape = 0.12
+	if hits.has("out") == false and was > gz and hd.z <= gz and s > 500.0:
+		hits["out"] = true
+		_erupt(p, 0.7)
+		h.blow(p, 58.0, bite() * 0.5)
+		want_gape = 0.0
+	if s - LONG * 1.05 > plen[-1] - 330.0:
+		_under()
+
+func _under():
+	line = PackedVector3Array()
+	_to("hunt")
+	_rest()
+	if h.phase == "wake":
+		p = h.sand_near(p)
+	if h.phase == "last":
+		_stand_last()
+
+func _bite_at(at: Vector2, r: float):
+	if sc.dead or not swallow.is_empty():
+		return
+	var d: float = sc.player.p.distance_to(at)
+	if d < r and float(sc.player.roll) <= 0.0 and h.phase != "wake":
+		if d < 26.0 and not broken("jaws"):
+			_swallow()
+		else:
+			h.blow(at, r, bite())
+	else:
+		h.blow(at, r, bite())
+
+# ------------------------------------------------------------- onto the rock
+
+func _leap():
+	last = "leap"
+	var x: Vector2 = heard
+	var from: Vector2 = h.sand_near(p if p.distance_to(x) > 130.0 else p + (p - x).normalized() * 140.0, 34.0)
+	from = h.sand_near(h.inside(from), 34.0)
+	base = from
+	aimp = x
+	up = -DEEP
+	top_h = 118.0
+	_to("crouch")
+	_erupt(from, 0.6)
+	h.sound("giant_growl", 0.0)
+
+## It stands up out of the sand, finds you, draws back.
+func _st_crouch(dt: float):
+	var w := warn() + 0.35
+	show_wake = 0.0
+	up = lerpf(up, top_h - 34.0 * smoothstep(w * 0.55, w, t), minf(1.0, dt * 7.0))
+	if t < w * 0.72:
+		aimp = aimp.move_toward(sc.player.p, 190.0 * dt)
+	var d := (aimp - base).normalized()
+	lean = d * lerpf(20.0, -34.0, smoothstep(w * 0.4, w, t))
+	look = look.lerp(Vector3(d.x, d.y, -0.15).normalized(), minf(1.0, dt * 6.0))
+	want_gape = 0.25 + 0.5 * smoothstep(w * 0.5, w, t)
+	p = base
+	if t >= w:
+		var z: float = h.ground(base)
+		var l := base.distance_to(aimp)
+		var hit: Dictionary = h.rock(aimp)
+		var zz: float = h.ground(aimp)
+		var pts: Array = [_v(base, z - 480.0), _v(base, z - 260.0), _v(base, z - 90.0), _v(base - d * 14.0, z + 50.0), _v(base + d * l * 0.12, z + 128.0), _v(base + d * l * 0.45, z + 158.0),
+			_v(base + d * l * 0.8, zz + 104.0), _v(aimp, zz + R * 0.86)]
+		if hit.is_empty():
+			var o: Vector2 = h.sand_near(aimp, 6.0)
+			pts[-1] = _v(o, zz - 40.0)
+			pts.append_array([_v(o + d * 20.0, zz - 220.0), _v(o + d * 26.0, zz - 420.0), _v(o + d * 26.0, zz - 800.0)])
+		else:
+			pts.append(_v(aimp + d * 34.0, zz + R * 0.8))
+			pts.append(_v(aimp + d * 60.0, zz + R * 0.8))
+		_go(pts, 0.0)
+		s = 480.0 + up * 0.9
+		speed = 560.0
+		_to("path")
+		hits["bite"] = true
+		if hit.is_empty():
+			hits["bite"] = true
+		else:
+			lie_at = plen[-1] - 1.0
+		h.sound("giant_roar", 0.0)
+		want_gape = 0.9
+
+func _landed():
+	s = lie_at
+	var at := aimp
+	h.blow(at, 74.0, bite())
+	var r: Dictionary = h.rock(at)
+	wary = true
+	if not r.is_empty():
+		r.state = int(r.state) + 1
+		r.shake = 1.0
+	for i in range(18):
+		var v := Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(40.0, 170.0)
+		sc.acts.bit("", at + v * 0.2, h.ground(at) + 6.0, v, rng.randf_range(80.0, 210.0), 1.2, rng.randf_range(0.6, 1.5), "vx_gb_worm_shard_%d" % (rng.randi() % 4) if i % 3 == 0 else "vx_act_chip")
+	h.burst(at, 12, 1.3, 1.6)
+	h.quake(1.3, at)
+	h.sound("giant_slam", 2.0)
+	sc.feel.hold = maxf(float(sc.feel.hold), 0.10)
+	sag = 0.0
+	want_gape = 0.4
+	_to("stun")
+	t = -(4.6 + (1.0 if h.read("rock") else 0.0)) * h.by_tier(OPEN)
+	flash = 1.0
+
+func _st_stun(dt: float):
+	sag = minf(1.0, sag + dt * 3.6)
+	stretch = lerpf(stretch, 1.5, minf(1.0, dt * 5.0))
+	want_gape = 0.3 + 0.12 * sin(sc.t * 5.0)
+	if t > -0.7:                                      # it gathers itself
+		stretch = lerpf(stretch, 1.05, minf(1.0, dt * 6.0))
+	if t >= 0.0:
+		var hd := line[0]
+		var q := Vector2(hd.x, hd.y)
+		var away := (q - base).normalized()
+		var out: Vector2 = h.sand_near(h.inside(q + away * 190.0), 40.0)
+		if out.distance_to(q) < 60.0:
+			out = h.sand_near(h.inside(q - away * 260.0), 40.0)
+		_carry_on([_v(q + (out - q) * 0.25, hd.z + 60.0), _v(q + (out - q) * 0.7, hd.z + 66.0), _v(out, hd.z - 60.0), _v(out, hd.z - 260.0), _v(out, hd.z - 480.0), _v(out, hd.z - 900.0)])
+		speed = 380.0
+		h.sound("giant_growl", -1.0)
+
+## From however it lies now, on through these points.
+func _carry_on(pts: Array):
+	var back: Array = []
+	for i in range(line.size() - 1, -1, -3):
+		back.append(line[i])
+	back.append(line[0])
+	var l := 0.0
+	for i in range(1, line.size()):
+		l += line[i].distance_to(line[i - 1])
+	_go(back + pts, 0.0)
+	s = l
+	_to("path")
+	hits["bite"] = true
+	hits["out"] = false
+	hits.erase("out")
+
+# ----------------------------------------------------------------- standing
+
+func _spit():
+	last = "spit"
+	var a: float = (p - sc.player.p).angle()
+	for k in range(14):
+		base = h.sand_near(h.inside(sc.player.p + Vector2.from_angle(a + k * 0.5) * rng.randf_range(190.0, 250.0), 50.0), 44.0)
+		if base.distance_to(sc.player.p) > 150.0 and base.y < sc.player.p.y + 130.0:
+			break
+	up = -DEEP
+	top_h = 168.0
+	volley = 3 + (1 if h.tier() >= 5 else 0)
+	_to("stand")
+	hits["rise"] = true
+	h.sound("giant_rumble", -3.0)
+	if h.tier() >= 5 and not broken("back"):
+		_tail(sc.player.p)
+
+## Up, a long breath in, stones out, down.
+func _st_stand(dt: float):
+	show_wake = 0.0
+	p = base
+	var you: Vector2 = sc.player.p
+	var d := (you - base).normalized()
+	var w := warn()
+	var rise := 0.85
+	var each := 0.95
+	if reel > 0.0:                                    # something went off in its throat
+		reel -= dt
+		up = lerpf(up, 74.0, minf(1.0, dt * 4.0))
+		lean = lean.lerp(d * 88.0 + d.orthogonal() * 26.0 * sin(sc.t * 4.0), minf(1.0, dt * 4.0))
+		look = look.lerp(Vector3(d.x, d.y, -0.75).normalized(), minf(1.0, dt * 5.0))
+		stretch = lerpf(stretch, 1.5, minf(1.0, dt * 4.0))
+		want_gape = 0.55 + 0.2 * sin(sc.t * 9.0)
+		if reel <= 0.0:
+			t = 99.0
+		return
+	if t < rise:
+		if hits.has("rise") and t > 0.05:
+			hits.erase("rise")
+			_erupt(base, 0.85)
+		up = lerpf(up, top_h, minf(1.0, dt * 5.5))
+		lean = lean.lerp(Vector2.ZERO, minf(1.0, dt * 5.0))
+		look = look.lerp(Vector3(d.x, d.y, 0.15).normalized(), minf(1.0, dt * 6.0))
+		want_gape = 0.1
+	elif t < rise + w:                                # the breath
+		var k := (t - rise) / w
+		up = lerpf(up, top_h + 20.0, minf(1.0, dt * 4.0))
+		lean = lean.lerp(-d * 46.0 * k, minf(1.0, dt * 6.0))
+		look = look.lerp(Vector3(d.x, d.y, 0.55).normalized(), minf(1.0, dt * 4.0))
+		stretch = lerpf(1.0, 1.32, k)
+		want_gape = 0.25 + 0.6 * k
+		if not hits.has("inhale"):
+			hits["inhale"] = true
+			h.sound("giant_inhale", 0.0)
+	elif volley > 0:
+		var u := fmod(t - rise - w, each)
+		if not hits.has(volley):
+			hits[volley] = true
+			_volley()
+		lean = lean.lerp(d * lerpf(60.0, -30.0, smoothstep(0.1, 0.9, u / each)), minf(1.0, dt * 9.0))
+		look = look.lerp(Vector3(d.x, d.y, lerpf(-0.12, 0.3, u / each)).normalized(), minf(1.0, dt * 9.0))
+		want_gape = 1.0
+		stretch = 1.22
+		if t - rise - w >= each * float(hits.size() - (1 if hits.has("inhale") else 0)):
+			volley -= 1
+	else:
+		want_gape = 0.0
+		stretch = move_toward(stretch, 1.0, dt * 1.5)
+		lean = lean.lerp(Vector2.ZERO, minf(1.0, dt * 5.0))
+		up -= dt * 330.0
+		if up < -DEEP:
+			_under()
+
+func _volley():
+	h.sound("giant_spit", 0.0)
+	h.quake(0.4, base)
+	var lead: Vector2 = sc.player.p + (sc.player.get("vel", Vector2.ZERO) as Vector2) * 0.5
+	for i in range(3 if h.tier() < 5 else 4):
+		var at: Vector2 = lead + (Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(46.0, 110.0) if i > 0 else Vector2.ZERO)
+		stones.append({"a": _head(), "p": h.inside(at, 6.0), "t": -0.06 * i, "done": false, "sp": rng.randf_range(4.0, 9.0), "k": rng.randf_range(0.9, 1.25)})
+
+func _stone_lands(x: Dictionary):
+	h.blow(x.p, 40.0, bite() * 0.42)
+	h.burst(x.p, 6, 0.8, 1.2)
+	for i in range(5):
+		var v := Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(30.0, 110.0)
+		sc.acts.bit("", x.p, h.ground(x.p) + 6.0, v, rng.randf_range(60.0, 150.0), 0.8, rng.randf_range(0.25, 0.45), "vx_gb_worm_stone")
+	h.quake(0.45, x.p, 200.0)
+	h.sound("giant_stone", -3.0)
+
+func _head() -> Vector3:
+	return line[0] + look * 60.0 if not line.is_empty() else _v(base, h.ground(base) + 160.0)
+
+# ----------------------------------------------------------------- the pit
+
+func _pit():
+	last = "pit"
+	ring = {"p": h.sand_near(h.inside(sc.player.p, 120.0), 60.0), "r": 165.0, "a": rng.randf() * TAU}
+	_to("pit")
+	h.open_pit(ring.p, 176.0, 62.0, 96.0)
+	h.sound("giant_sand", 0.0)
+
+func _st_pit(dt: float):
+	line = PackedVector3Array()
+	ring.a += dt * 2.3
+	var at: Vector2 = ring.p + Vector2(cos(ring.a), sin(ring.a)) * float(ring.r)
+	_swim(dt, at, 460.0)
+	h.quake(0.3, ring.p)
+	if t > 3.9 and t < 50.0:
+		t = 60.0
+		aimp = ring.p
+	if t >= 60.0:
+		show_wake = move_toward(show_wake, 0.0, dt * 4.0)
+		p = ring.p
+		if t >= 60.0 + warn():
+			_rise_at(ring.p, 1.0)
+			hits["bite"] = false
+			h.close_pit()
+
+# ----------------------------------------------------------------- the tail
+
+func _tail(at: Vector2):
+	var a := rng.randf() * TAU
+	var b: Vector2 = h.sand_near(h.inside(at + Vector2(cos(a), sin(a) * 0.8) * 165.0, 30.0), 34.0)
+	tail = {"base": b, "d": (at - b).normalized(), "t": 0.0, "w": warn() + 0.35, "done": false, "at": at}
+	_erupt(b, 0.55)
+
+func _tail_step(dt: float):
+	if tail.is_empty():
+		return
+	tail.t += dt
+	if tail.t < tail.w * 0.55 and not sc.dead:
+		tail.d = Vector2.from_angle(rotate_toward((tail.d as Vector2).angle(), (sc.player.p - tail.base).angle(), dt * 1.6))
+	if tail.t >= tail.w + 0.16 and not tail.done:
+		tail.done = true
+		var a: Vector2 = tail.base
+		var b: Vector2 = a + tail.d * 215.0
+		for who in [sc.player] + sc.allies:
+			if Geometry2D.get_closest_point_to_segment(who.p, a, b).distance_to(who.p) < 34.0:
+				if is_same(who, sc.player):
+					if float(who.roll) <= 0.0 and not sc.dead:
+						sc.hurt_player(bite() * 0.7, a, true)
+						h.shove(who, Geometry2D.get_closest_point_to_segment(who.p, a, b), 30.0)
+				elif not who.down:
+					sc.hurt_ally(who, bite() * 0.4, a)
+		for i in range(5):
+			h.burst(a.lerp(b, (i + 0.5) / 5.0), 6, 0.8, 1.6)
+		h.quake(1.0, sc.player.p)
+		h.sound("giant_slam", 0.0)
+	if tail.t > tail.w + 2.4:
+		tail = {}
+
+## The tail's own curve, from its hole to its tip.
+func _tail_line() -> PackedVector3Array:
+	var w: float = tail.w
+	var tt: float = tail.t
+	var e := 1.35                                    # how far it stands up, radians
+	var l := 215.0 * smoothstep(0.0, w * 0.45, tt)
+	if tt > w:
+		e = lerpf(1.62, 0.04, ease(clampf((tt - w) / 0.16, 0.0, 1.0), 2.4))
+	elif tt > w * 0.5:
+		e = lerpf(1.35, 1.62, smoothstep(w * 0.5, w, tt))
+	if tt > w + 0.9:
+		l *= 1.0 - smoothstep(w + 0.9, w + 2.1, tt)
+	var b: Vector2 = tail.base
+	var z: float = h.ground(b)
+	var d := Vector3(tail.d.x * cos(e), tail.d.y * cos(e), sin(e))
+	var sway := Vector3(-tail.d.y, tail.d.x, 0) * sin(tt * 7.0) * 14.0 * (1.0 if tt < w * 0.9 else 0.0)
+	var bend := Vector3(0, 0, 1) * l * 0.22 * cos(e)
+	var pts: Array = [_v(b, z - 300.0), _v(b, z - 120.0), _v(b, z - 20.0)]
+	if l > 12.0:
+		pts.append(_v(b, z + 12.0) + d * l * 0.35 + bend + sway * 0.4)
+		pts.append(_v(b, z + 12.0) + d * l * 0.7 + bend * 0.8 + sway)
+		pts.append(_v(b, z + 12.0) + d * l + sway * 1.5)
+	return Body.curve(pts, 8)
+
+# ------------------------------------------------------------------ the coil
+
+## Loops of it rise round you and close in: through a gap, or under an arch.
+func _coil():
+	last = "coil"
+	ring = {"p": h.inside(sc.player.p, 150.0), "r": 205.0, "a": rng.randf() * TAU, "z": -1.0, "turn": 1.0 if rng.randf() < 0.5 else -1.0}
+	n_len = 40
+	_to("coil")
+	h.sound("giant_sand", 0.0)
+	h.sound("giant_growl", 0.0)
+
+func _st_coil(dt: float):
+	show_wake = 0.0
+	var life := 7.2
+	var k := clampf(t / life, 0.0, 1.0)
+	ring.r = lerpf(205.0, 92.0, smoothstep(0.08, 0.92, k))
+	ring.a += dt * 1.15 * ring.turn
+	ring.z = minf(1.0, t / 1.1) if t < life else 1.0 - (t - life) / 0.7
+	stretch = 1.34
+	want_gape = 0.3
+	h.quake(0.32, ring.p)
+	p = ring.p + Vector2.from_angle(ring.a) * ring.r
+	if rng.randf() < 0.22:
+		var b: Vector2 = Vector2.from_angle(rng.randf() * TAU) * ring.r
+		h.dust(ring.p + b, 2.0, 1.0)
+	if t >= life + 0.7:
+		n_len = N
+		stretch = 1.0
+		_breach(ring.p, 0.9)
+
+func _coil_line() -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var l := (n_len + 6) * Body.STEP * V * stretch
+	var n := 150
+	for i in range(n):
+		var a: float = ring.a - ring.turn * l * float(i) / n / float(ring.r)
+		var q: Vector2 = ring.p + Vector2(cos(a), sin(a)) * float(ring.r)
+		var wave: float = sin((a - ring.a * 0.35 * ring.turn) * 2.0)
+		var z: float = lerpf(-120.0, -34.0 + 108.0 * wave, clampf(ring.z, 0.0, 1.0))
+		out.append(_v(q, h.ground(q) + z))
+	return out
+
+# ------------------------------------------------------- it changes, it runs
+
+func _change():
+	changed = true
+	bag = ["tail", "spit", "pit", "coil"]
+	last = ""
+	heard = sc.player.p
+	h.sound("giant_roar", 2.0)
+	sc.g.notify("%s is furious now. Its body will close round you: go through the gaps" % h.terms.name, Color("#ff8a4a"))
+	_coil()
+
+func _run():
+	h.fled("run")
+	h.refilled = false                                # there was a second box at the camp
+	tail = {}
+	# the long way round: off to the far end, across it, and home
+	var c: Vector2 = h.field.get_center()
+	var x: float = h.field.size.x * (0.36 if sc.player.p.x < c.x else -0.36)
+	var y: float = h.field.size.y * (0.3 if sc.player.p.y < c.y else -0.3)
+	way = [h.sand_near(c + Vector2(x, -y), 30.0), h.sand_near(c + Vector2(x * 0.7, y), 30.0), h.lair]
+	to = way[0]
+	_to("run")
+	h.sound("giant_hurt", 1.0)
+	sc.g.notify("It's had enough. It's running for its lair: reload, take the second box at the camp, follow the blood", Color("#8fe07a"))
+
+func _st_run(dt: float):
+	line = PackedVector3Array()
+	want_gape = 0.0
+	var far: float = p.distance_to(sc.player.p)
+	_swim(dt, to, 168.0 if far < 380.0 else 40.0)
+	if wounds.is_empty() or (wounds[-1].p as Vector2).distance_to(p) > 34.0:
+		wounds.append({"p": p + Vector2(rng.randf_range(-9, 9), rng.randf_range(-6, 6)), "t": 0.0, "k": rng.randf_range(0.7, 1.3), "a": rng.randf() * TAU})
+	if p.distance_to(to) < 30.0 and way.size() > 1:
+		way.pop_front()
+		to = way[0]
+		_erupt(p, 0.45)                                # its back breaks the sand as it turns
+		h.sound("giant_hurt", -4.0)
+	if p.distance_to(to) < 8.0:
+		show_wake = move_toward(show_wake, 0.0, dt * 2.0)
+		if sc.player.p.distance_to(to) < 330.0:
+			h.to("last")
+			_stand_last()
+
+func _stand_last():
+	base = h.lair
+	p = base
+	up = minf(up, -DEEP) if st != "last" else up
+	top_h = 150.0
+	h.open_pit(base, 205.0, 70.0, 50.0)
+	_to("last")
+	t = -1.6
+	volley = 0
+	aimp = base
+	h.sound("giant_sand", 0.0)
+
+## At bay: it stands in the pit. It strikes at you, it draws the sand in with
+## its mouth wide open, it spits.
+func _st_last(dt: float):
+	p = base
+	show_wake = 0.0
+	var you: Vector2 = sc.player.p
+	var d := (you - base).normalized()
+	var w := warn()
+	if reel > 0.0:
+		reel -= dt
+		up = lerpf(up, 66.0, minf(1.0, dt * 4.0))
+		lean = lean.lerp(d * 84.0, minf(1.0, dt * 4.0))
+		look = look.lerp(Vector3(d.x, d.y, -0.6).normalized(), minf(1.0, dt * 5.0))
+		stretch = lerpf(stretch, 1.5, minf(1.0, dt * 4.0))
+		want_gape = 0.6
+		h.pit.pull = 0.0
+		if reel <= 0.0:
+			t = 0.0
+			volley += 1
+			hits = {}
+		return
+	if t < 0.0:                                       # up it comes, to its full height
+		if not hits.has("up"):
+			hits["up"] = true
+			_erupt(base, 1.0)
+			h.sound("giant_roar", 2.0)
+		up = lerpf(up, top_h, minf(1.0, dt * 3.4))
+		look = look.lerp(Vector3(d.x, d.y, 0.25).normalized(), minf(1.0, dt * 4.0))
+		lean = lean.lerp(Vector2.ZERO, minf(1.0, dt * 4.0))
+		want_gape = 0.9
+		return
+	h.pit.pull = 50.0
+	match volley % 3:
+		0, 1:                                          # a strike, straight down where you stand
+			if t < w:
+				if t < w * 0.62:
+					aimp = you
+				up = lerpf(up, top_h + 26.0, minf(1.0, dt * 5.0))
+				lean = lean.lerp(-d * 40.0, minf(1.0, dt * 6.0))
+				look = look.lerp(Vector3(d.x, d.y, 0.1).normalized(), minf(1.0, dt * 6.0))
+				want_gape = 0.32
+				stretch = 1.1
+			elif t < w + 1.5:
+				var u := t - w
+				var k := smoothstep(0.0, 0.2, u) * (1.0 - smoothstep(0.85, 1.5, u))
+				var reach := (aimp - base).limit_length(250.0)
+				lean = reach * k
+				up = lerpf(top_h + 26.0, R * 0.9 + h.ground(base + reach) - h.ground(base), k)
+				look = look.lerp(Vector3(d.x, d.y, -1.1 + 0.6 * u).normalized(), minf(1.0, dt * 14.0))
+				stretch = lerpf(1.1, 1.42, k)
+				want_gape = 0.1 if u > 0.18 else 1.0
+				if u > 0.18 and not hits.has("bit"):
+					hits["bit"] = true
+					var at := base + reach
+					h.sound("giant_bite", 0.0)
+					h.burst(at, 14, 1.0, 1.8)
+					h.quake(0.9, at)
+					_bite_at(at, 60.0)
+			else:
+				_next_blow()
+		2:                                             # it breathes the whole pit in
+			var k := smoothstep(0.0, 0.8, t) * (1.0 - smoothstep(3.6 + w, 4.2 + w, t))
+			if not hits.has("inhale"):
+				hits["inhale"] = true
+				h.sound("giant_inhale", 1.0)
+			h.pit.pull = lerpf(50.0, 132.0, k)
+			up = lerpf(up, 92.0, minf(1.0, dt * 3.0))
+			lean = lean.lerp(d * 40.0, minf(1.0, dt * 4.0))
+			look = look.lerp(Vector3(d.x, d.y, -0.2).normalized(), minf(1.0, dt * 6.0))
+			stretch = 1.0 + 0.4 * k
+			want_gape = k
+			if k > 0.3 and rng.randf() < 0.7:           # the sand runs up into it
+				var a := d.angle() + rng.randf_range(-1.1, 1.1)
+				var q := base + Vector2.from_angle(a) * rng.randf_range(70.0, 190.0)
+				var m := _head()
+				var life := 0.55
+				var gq: float = h.ground(q) + 3.0
+				sc.acts.bit("", q, gq, (Vector2(m.x, m.y) - q) / life, (m.z - gq) / life + 300.0 * life * 0.5, life, rng.randf_range(0.5, 1.3), "vx_an_clod_%d" % (rng.randi() % 4))
+			if k > 0.8 and you.distance_to(base) < 62.0 and h.rock(you).is_empty() and swallow.is_empty() and not sc.dead and not broken("jaws"):
+				_swallow()
+			if t > 4.4 + w:
+				_next_blow()
+
+func _next_blow():
+	volley += 1
+	t = 0.0
+	hits = {}
+
+func holds() -> bool:
+	return not swallow.is_empty()
+
+# --------------------------------------------------------------- swallowed
+
+func _swallow():
+	swallow = {"t": 0.0, "need": top * 0.03, "hp": float(sc.player.hp)}
+	want_gape = 0.0
+	h.sound("giant_gulp", 2.0)
+	sc.g.notify("It's swallowed you! Shoot your way out", Color("#ff6a4a"))
+
+func _inside(dt: float):
+	swallow.t += dt
+	sc.player.p = h.inside(Vector2(base) if st != "path" else base, 40.0)
+	if float(swallow.need) <= 0.0 or float(swallow.t) >= SW_T:
+		_spat_out(float(swallow.need) <= 0.0)
+
+## Out you go, whatever you did: half your health at worst, never your life.
+func _spat_out(cut: bool):
+	var lose: float = sc.g.personal.max_hp() * (0.25 if cut else 0.5)
+	if not (sc.g.get("devmode") != null and sc.g.devmode.god()):
+		sc.player.hp = maxf(1.0, float(sc.player.hp) - lose)
+	sc.player.since_hit = 0.0
+	swallow = {}
+	var a := rng.randf_range(0.6, 2.5)
+	var at := base
+	for k in range(12):
+		var q: Vector2 = h.inside(base + Vector2.from_angle(a + k * 0.5) * 185.0, 30.0)
+		if not sc.blocked(q, 8.0):
+			at = q
+			break
+	sc.player.p = at
+	h.burst(at, 16, 1.0, 1.8)
+	h.sound("giant_hurt" if cut else "giant_spit", 1.0)
+	sc.hurt_flash = 1.0
+	if cut:
+		_wound(top * 0.03, Color.WHITE)
+		sc.g.notify("You cut your way out", Color("#8fe07a"))
+		if st in ["stand", "last"]:
+			reel = 2.6 * h.by_tier(OPEN)
+
+# ------------------------------------------------------------------- shape
+
+func _shape():
+	match st:
+		"path", "stun":
+			var out := PackedVector3Array()
+			var n := 78
+			var l := LONG * 1.25
+			for i in range(n + 1):
+				out.append(_on_path(s - l * i / n))
+			if sag > 0.0:
+				var k := sag * sag * (3.0 - 2.0 * sag)
+				var bounce := absf(sin(sag * PI * 1.6)) * (1.0 - sag) * 30.0
+				for i in range(out.size()):
+					var q := out[i]
+					var gz: float = h.ground(Vector2(q.x, q.y)) + _lying(Vector2(q.x, q.y).distance_to(base))
+					if q.z > gz:
+						q.z = lerpf(q.z, gz + sin(i * 0.33) * 3.0, k) + bounce
+						out[i] = q
+			line = out
+			if st == "path":
+				look = (line[0] - line[3]).normalized() if line[0].distance_to(line[3]) > 1.0 else look
+			else:
+				var fl := (line[0] - line[5]).normalized()
+				look = look.lerp(Vector3(fl.x, fl.y, 0.02 + 0.05 * sin(sc.t * 3.0)).normalized(), 0.2)
+		"crouch", "stand", "last":
+			line = _standing()
+		"coil":
+			line = _coil_line()
+			look = (line[0] - line[3]).normalized()
+		"dying":
+			pass
+
+## How high its middle lies this far from its hole: the hole swallows the end.
+func _lying(d: float) -> float:
+	return lerpf(-R * 1.5, R * 0.8, sqrt(clampf(d / 95.0, 0.0, 1.0)))
+
+## Out of its hole, up, and over towards you.
+func _standing() -> PackedVector3Array:
+	var z: float = h.ground(base)
+	if up < 6.0:
+		return Body.curve([_v(base, z + up), _v(base, z + up - 200.0), _v(base, z + up - 460.0)], 20)
+	var sway := Vector2(sin(sc.t * 1.7), cos(sc.t * 1.3) * 0.7) * 7.0 * clampf(up / 120.0, 0.0, 1.0)
+	var hd := _v(base + lean + sway, z + up)
+	var neck := hd - look * minf(58.0, up * 0.5) + Vector3(0, 0, minf(14.0, up * 0.1))
+	var back := -lean * 0.22 - Vector2(look.x, look.y) * 16.0
+	var mid := _v(base + lean * 0.34 + back + sway * 0.4, z + maxf(up * 0.52, neck.z * 0.0 + minf(up, 70.0) * 0.6))
+	return Body.curve([hd, neck, mid, _v(base + back * 0.15, z + minf(up * 0.2, 26.0)), _v(base, z - 40.0), _v(base, z - 220.0), _v(base, z - 520.0)], 12)
+
+## Body on the move above the sand knocks you down.
+func _touch(dt: float):
+	if line.is_empty() or sc.dead or not swallow.is_empty() or st in ["stand", "last", "crouch", "stun"]:
+		if st == "stun":
+			_solid(0.0)
+		return
+	if _solid(0.0) and float(sc.player.roll) <= 0.0 and sc.t - float(hits.get("touch", -9.0)) > 0.7:
+		hits["touch"] = sc.t
+		sc.hurt_player(bite() * 0.24, sc.player.p + Vector2(0, -10), true)
+
+func _solid(_x: float) -> bool:
+	var hit := false
+	for q in Body.places(line, 9.0, Body.STEP * stretch, n_len):
+		var c: Vector3 = q[0]
+		var gz: float = h.ground(Vector2(c.x, c.y))
+		if c.z - R > gz + 20.0 or c.z + R * 0.6 < gz:
+			continue
+		var d: Vector2 = sc.player.p - Vector2(c.x, c.y)
+		var need := R * 0.86 + 6.0
+		if d.length() < need:
+			hit = true
+			sc.player.p = sc._move(sc.player.p, (d.normalized() if d.length() > 0.5 else Vector2(0, 1)) * (need - d.length()), 6.0)
+	return hit
+
+# ----------------------------------------------------------------- being hit
+
+## Where each length stands on the plane you shoot in (a round crosses what it
+## seems to cross on the screen).
+func _aim_points():
+	spots = []
+	mouth = Vector2.INF
+	if line.is_empty() or st == "dead":
+		return
+	var vt: float = sc.vox.view_tan
+	var i := 0
+	for q in Body.places(line, 9.0, Body.STEP * stretch, n_len):
+		var c: Vector3 = q[0]
+		var gz: float = h.ground(Vector2(c.x, c.y))
+		if c.z > gz - 6.0:
+			spots.append([Vector2(c.x, c.y - (c.z - gz - sc.GUN_H) * vt), i, c])
+		i += 1
+	var hd := line[0]
+	var gh: float = h.ground(Vector2(hd.x, hd.y))
+	if hd.z > gh - 10.0:
+		var m := hd + look * 56.0
+		mouth = Vector2(m.x, m.y - (m.z - gh - sc.GUN_H) * vt)
+		spots.append([Vector2(hd.x, hd.y - (hd.z - gh - sc.GUN_H) * vt) + Vector2(look.x, look.y) * 20.0, -1, hd])
+
+func _piece(i: int) -> String:
+	if i < 0:
+		return "jaws"
+	for q in PARTS:
+		if i >= int(q[2]) and i <= int(q[3]):
+			return q[0]
+	return "collar" if i < 1 else "back"
+
+func shot(b: Dictionary, q: Vector2):
+	if not swallow.is_empty():
+		swallow.need = float(swallow.need) - float(b.dmg)
+		flash = 0.6
+		b.life = -1.0
+		return
+	var best := INF
+	var at: Array = []
+	if mouth != Vector2.INF and gape > 0.4 and Geometry2D.get_closest_point_to_segment(mouth, b.p, q).distance_to(mouth) < 30.0:
+		best = 0.0
+		at = [mouth, -2, line[0]]
+	for x in spots:
+		var d: float = (x[0] as Vector2).distance_squared_to(b.p)
+		if d < best and Geometry2D.get_closest_point_to_segment(x[0], b.p, q).distance_to(x[0]) < R * 0.9:
+			best = d
+			at = x
+	if at.is_empty() or (b.get("wild", []) as Array).has(at[1]):
+		return
+	var dir: Vector2 = (b.v as Vector2).normalized()
+	var hp_: Vector2 = Geometry2D.get_closest_point_to_segment(at[0], b.p, q)
+	var k := _strike(int(at[1]), float(b.dmg))
+	if k > 0.3:
+		sc.acts.splash(hp_ - dir * 10.0, dir.angle(), sc.GUN_H)
+		sc.acts.chips(hp_ - dir * 14.0, -dir, 2, sc.GUN_H, "vx_act_ember", 0.6)
+	else:                                             # off the shell
+		sc.acts.chips(hp_ - dir * 14.0, -dir, 2, sc.GUN_H, "vx_act_spark", 0.5)
+		if rng.randf() < 0.3:
+			h.sound("foot_ricochet", -8.0)
+	if int(b.get("pierce", 0)) > 0:
+		b.pierce = int(b.pierce) - 1
+		b.wild = b.get("wild", []) + [at[1]]
+	else:
+		b.life = -1.0
+
+func on_line(a: Vector2, b: Vector2) -> bool:
+	return spots.any(func(x): return Geometry2D.get_closest_point_to_segment(x[0], a, b).distance_to(x[0]) < R * 0.9)
+
+## One blow on length i (-1 the head, -2 down the throat). Gives back how much
+## of it got through.
+func _strike(i: int, dmg: float) -> float:
+	var key := _piece(i)
+	var k := SHELL
+	if i == -2:
+		k = 1.15 if h.phase != "last" or reel > 0.0 else 0.6
+		key = "jaws"
+	elif i == -1:
+		k = maxf(SHELL * 2.0, 0.35 * gape) if not broken("jaws") else 0.5
+	else:
+		k = maxf(RAW if broken(key) else SHELL, open())
+		if h.phase == "last" and reel <= 0.0:
+			k *= 0.65                                    # at bay it holds itself tight
+	if h.phase == "wake":
+		k = minf(k, 0.05)
+	if k > 0.3:
+		sc.feel.mark("hit")
+	_wound(dmg * k, Color.WHITE)
+	if not broken(key):
+		part[key] = float(part[key]) - dmg * maxf(k, 0.16)
+		if broken(key):
+			_break(key)
+	return k
+
+func _wound(dmg: float, _c: Color):
+	flash = maxf(flash, 0.35)
+	if h.phase == "fight" and hp - dmg <= top * 0.02:
+		dmg = maxf(0.0, hp - top * 0.02)               # it dies at its lair, not before
+	if h.phase == "run":
+		dmg *= 0.2
+		hp = maxf(top * 0.2, hp - dmg)
+		return
+	hp -= dmg
+	if hp <= 0.0 and st != "dying" and st != "dead":
+		_die()
+
+func _break(key: String):
+	h.sound("giant_crack", 2.0)
+	h.sound("giant_hurt", 1.0)
+	h.quake(0.8, sc.player.p)
+	sc.feel.hold = maxf(float(sc.feel.hold), 0.12)
+	flash = 1.0
+	var at: Vector3 = line[0] if not line.is_empty() else _v(p, h.ground(p))
+	for x in spots:
+		if _piece(int(x[1])) == key:
+			at = x[2]
+			for i in range(3):
+				var v := Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(50.0, 190.0)
+				sc.acts.bit("", Vector2(at.x, at.y), at.z, v, rng.randf_range(60.0, 220.0), 1.6, rng.randf_range(0.8, 1.7), "vx_gb_worm_shard_%d" % (rng.randi() % 4))
+	var say := {"collar": "Its collar is broken: it can't spit any more", "belly": "Its belly shell is broken: it can't pull the sand down any more", "back": "Its tail shell is broken: no more tail", "jaws": "Its jaws are broken: it can't swallow you now"}
+	sc.g.notify(str(say[key]), Color("#ffcf4a"))
+	sc.g.giants.on_break(h.terms, key)
+	if key == "belly":
+		h.close_pit() if h.phase != "last" else null
+	if key == "back":
+		tail = {}
+	if st in ["stand", "last"]:
+		reel = 2.8 * h.by_tier(OPEN)
+
+func swing(r: float, arc: float, dmg: float) -> bool:
+	if not swallow.is_empty():
+		swallow.need = float(swallow.need) - dmg
+		return true
+	for x in spots:
+		var c: Vector3 = x[2]
+		var d := Vector2(c.x, c.y) - (sc.player.p as Vector2)
+		if d.length() < r + R and c.z - h.ground(Vector2(c.x, c.y)) < R * 2.0 and absf(angle_difference(sc.aim.angle(), d.angle())) < arc + 0.4:
+			_strike(int(x[1]), dmg)
+			return true
+	return false
+
+func blast(at: Vector2, r: float, dmg: float):
+	if not swallow.is_empty():
+		swallow.need = -1.0
+		return
+	var best := {}
+	for x in spots:
+		var c: Vector3 = x[2]
+		var gd := Vector2(c.x, c.y).distance_to(at)
+		if gd < r + R * 0.6 and c.z - h.ground(Vector2(c.x, c.y)) < 90.0:
+			var key := _piece(int(x[1]))
+			if not best.has(key) or gd < float(best[key][0]):
+				best[key] = [gd, int(x[1])]
+	for key in best:                                  # a charge cracks shell that rounds don't
+		var k: float = 1.0 - 0.5 * clampf(float(best[key][0]) / (r + R * 0.6), 0.0, 1.0)
+		if not broken(key):
+			part[key] = float(part[key]) - dmg * k * 0.9
+			if broken(key):
+				_break(key)
+		_wound(dmg * k * maxf(0.3, open()), Color.WHITE)
+
+## A grenade that crosses its open mouth goes down.
+func _gulp(dt: float):
+	if gulp > 0.0:
+		gulp -= dt
+		if gulp <= 0.0:
+			h.sound("explode", 0.0)
+			h.sound("giant_hurt", 2.0)
+			h.quake(1.0, sc.player.p, 900.0)
+			sc.feel.hold = maxf(float(sc.feel.hold), 0.14)
+			var m := _head()
+			for i in range(8):
+				sc.acts.smoke(Vector2(m.x, m.y) + Vector2.from_angle(rng.randf() * TAU) * 20.0, m.z, 1.6)
+			for i in range(16):
+				var v := Vector2(look.x, look.y).rotated(rng.randf_range(-0.7, 0.7)) * rng.randf_range(60.0, 220.0)
+				sc.acts.bit("", Vector2(m.x, m.y), m.z, v, rng.randf_range(-20.0, 120.0), 1.1, rng.randf_range(0.6, 1.3), "vx_act_ember" if i % 3 else "vx_gb_worm_shard_%d" % (rng.randi() % 4))
+			flash = 1.0
+			if not broken("jaws"):
+				part.jaws = float(part.jaws) - part_top("jaws") * 0.5
+				if broken("jaws"):
+					_break("jaws")
+			reel = 3.4 * h.by_tier(OPEN)
+			_wound(top * 0.05, Color.WHITE)
+		return
+	if gape < 0.4 or mouth == Vector2.INF or not st in ["stand", "last"]:
+		return
+	var vt: float = sc.vox.view_tan
+	for nd in sc.nades:
+		if not bool(nd.player) or str(nd.kind) in ["smoke"]:
+			continue
+		var q: Vector2 = nd.p - Vector2(0, (sc.nade_z(nd) - sc.GUN_H) * vt)
+		var foot: Vector2 = nd.p
+		if q.distance_to(mouth) < 46.0 or foot.distance_to(mouth) < 40.0 or (float(nd.t) >= float(nd.fly) * 0.8 and foot.distance_to(base) < 58.0):
+			sc.nades.erase(nd)
+			gulp = 0.55
+			want_gape = 0.0
+			h.sound("giant_gulp", 0.0)
+			return
+
+## Your crew fires at whatever of it is soft.
+func _allies(_dt: float):
+	if open() < 0.3 or spots.is_empty() or not h.fighting():
+		return
+	for a in sc.allies:
+		if a.down or sc.t < float(a.get("giant_t", 0.0)):
+			continue
+		var x: Array = spots[rng.randi() % spots.size()]
+		var d: Vector2 = (x[0] as Vector2) - a.p
+		if d.length() < 430.0:
+			a.giant_t = sc.t + rng.randf_range(0.25, 0.5)
+			a.face = d.angle()
+			sc.bullets.append({"p": a.p + d.normalized() * 14.0, "o": a.p, "v": d.normalized() * 1100.0, "dmg": 9.0, "player": true, "from": a.p, "life": 0.5, "life0": 0.5, "col": Color("#ffd27a"), "shot": "tracer", "gun": ""})
+
+# ----------------------------------------------------------------- its end
+
+func _die():
+	hp = 0.0
+	tail = {}
+	stones = []
+	swallow = {}
+	reel = 0.0
+	if line.is_empty():
+		base = h.sand_near(p)
+		up = 60.0
+		line = _standing()
+	base = Vector2(base) if st in ["stand", "last"] else Vector2(line[-1].x, line[-1].y)
+	_to("dying")
+	h.close_pit()
+	h.sound("giant_death", 3.0)
+	h.quake(1.2, sc.player.p, 900.0)
+	sc.feel.hold = maxf(float(sc.feel.hold), 0.3)
+	var d: Vector2 = Vector2(1.0 if base.x < h.field.get_center().x else -1.0, 0.34).normalized()
+	aimp = d
+
+## It rears to its full height, thrashes, and comes down its whole length.
+func _st_dying(dt: float):
+	stretch = lerpf(stretch, 1.24, minf(1.0, dt * 2.0))
+	want_gape = 0.9 if t < 2.2 else 0.32
+	var z: float = h.ground(base)
+	var d3 := Vector3(aimp.x, aimp.y, 0)
+	if t < 2.2:
+		up = lerpf(up, 178.0, minf(1.0, dt * 3.0))
+		lean = lean.lerp(Vector2(sin(t * 9.0) * 60.0, cos(t * 7.0) * 26.0), minf(1.0, dt * 8.0))
+		look = look.lerp(Vector3(sin(t * 8.0) * 0.6, 0.4, 0.8).normalized(), minf(1.0, dt * 7.0))
+		line = _standing()
+		if rng.randf() < 0.4:
+			h.burst(base, 3, 0.9, 1.6)
+		return
+	var u := clampf((t - 2.2) / 0.95, 0.0, 1.0)
+	var e := lerpf(PI * 0.5, 0.0, ease(u, 2.6))
+	line = _fallen(e, z)
+	look = (line[0] - line[4]).normalized()
+	if u >= 1.0 and not hits.has("down"):
+		hits["down"] = true
+		h.quake(1.6, sc.player.p, 1200.0)
+		h.sound("giant_slam", 4.0)
+		for i in range(9):
+			h.burst(base + aimp * (30.0 + i * 38.0), 7, 1.1, 2.2)
+		h.blow(base + aimp * 200.0, 0.0, 0.0)
+		look = d3
+	if t > 5.0:
+		_to("dead")
+		_lie_dead()
+		h.killed()
+
+func _fallen(e: float, z: float) -> PackedVector3Array:
+	var pts: Array = []
+	var l := 372.0
+	for i in range(12):
+		var k := 1.0 - i / 11.0
+		var q := l * k
+		var bend := sin(k * PI) * 26.0 * (1.0 - e / (PI * 0.5))
+		var flat: Vector2 = base + aimp * q * cos(e) + aimp.orthogonal() * bend
+		pts.append(_v(flat, z + maxf(_lying(q), q * sin(e))))
+	pts.append(_v(base, z - 180.0))
+	pts.append(_v(base, z - 420.0))
+	return Body.curve(pts, 6)
+
+func _lie_dead():
+	if h.terms.has("lie"):
+		var q: Array = h.terms.lie
+		base = Vector2(float(q[0]), float(q[1]))
+		aimp = Vector2(float(q[2]), float(q[3]))
+		for k in h.terms.get("broken", []):
+			part[k] = 0.0
+	else:
+		base = base if base != Vector2.ZERO else h.lair
+		aimp = aimp if aimp.length() > 0.5 and aimp.length() < 2.0 else Vector2(1.0, 0.2).normalized()
+		h.terms.lie = [base.x, base.y, aimp.x, aimp.y]
+		h.terms.broken = broken_parts()
+	hp = 0.0
+	stretch = 1.2
+	line = _fallen(0.0, h.ground(base))
+	look = Vector3(aimp.x, aimp.y, -0.03).normalized()
+	want_gape = 0.34
+	gape = 0.34
+
+func loot_at() -> Dictionary:
+	return {} if st != "dead" or line.is_empty() or taken else {"p": Vector2(line[2].x, line[2].y + R)}
+
+func loot() -> Array:
+	taken = true
+	h.terms.taken = true
+	return sc.g.giants.loot(h.terms)
+
+# ----------------------------------------------------------------- drawing
+
+func marks() -> Array:
+	var out: Array = []
+	match st:
+		"heave":
+			out.append({"p": aimp, "r": 66.0, "k": 1.0 + t / maxf(warn(), 0.1)})
+		"crouch":
+			out.append({"p": aimp, "r": 74.0, "k": t / (warn() + 0.35)})
+		"pit":
+			if t >= 60.0:
+				out.append({"p": ring.p, "r": 66.0, "k": (t - 60.0) / warn()})
+		"last":
+			if volley % 3 < 2 and t >= 0.0 and t < warn() + 0.18 and reel <= 0.0:
+				out.append({"p": base + (aimp - base).limit_length(250.0), "r": 60.0, "k": t / warn()})
+	for x in stones:
+		out.append({"p": x.p, "r": 40.0, "k": clampf(float(x.t) / FLY, 0.0, 1.0)})
+	if not tail.is_empty() and not tail.done:
+		out.append({"p": tail.base, "to": tail.base + tail.d * 215.0, "r": 30.0, "k": tail.t / (float(tail.w) + 0.16)})
+	return out
+
+func draw(v):
+	var low := func(q: Vector2) -> float: return h.ground(q) + 1.0
+	var gz := 0.0
+	for x in wounds:
+		if sc.visible_at(x.p, 20.0):
+			gz = h.ground(x.p)
+			var fade := clampf((70.0 - float(x.t)) / 12.0, 0.0, 1.0)
+			v.put("vx_gb_worm_blot", x.p, x.a, 1.25 * float(x.k) * (0.4 + 0.6 * fade), Color(0, 0, 0.1, 1), gz - 1.5 * (1.0 - fade) - 0.5, x.p.y - 20.0)
+			if fposmod(float(x.p.x), 3.0) < 1.0:
+				v.add_light(x.p, gz + 5.0, 34.0, Color(1.0, 0.5, 0.2), 0.5 * fade)
+	_draw_wake(v)
+	for x in holes:
+		var k := smoothstep(0.0, 0.14, float(x.t)) * float(x.k)
+		var sink := smoothstep(3.0, 5.0, float(x.t)) * 16.0
+		if not (st in ["stand", "last", "crouch", "stun"] and (x.p as Vector2).distance_to(base) < 20.0):
+			_lip(v, x.p, 0.55 + 0.45 * k, sink)
+	if st in ["stand", "last", "crouch", "stun", "dead", "dying"] and (up > -30.0 or st in ["stun", "dead", "dying"]):
+		_lip(v, base, 1.0, 0.0)
+	for x in stones:
+		var u := clampf(float(x.t) / FLY, 0.0, 1.0)
+		var a: Vector3 = x.a
+		var g1: float = h.ground(x.p)
+		var q := Vector2(a.x, a.y).lerp(x.p, u)
+		var z := lerpf(a.z, g1, u) + sin(u * PI) * 74.0
+		v.put("vx_gb_worm_stone", q, sc.t * float(x.sp), 1.2 * float(x.k), Color(0, 0, 0, 1), z, q.y + 6.0)
+		v.add_light(q, z, 60.0, Color(1.0, 0.55, 0.2), 0.9)
+	if not line.is_empty() and swallow_shows():
+		var bad: bool = broken("jaws")
+		var far: Vector2 = Vector2(look.x, look.y)
+		if st == "coil":
+			far = Vector2.from_angle(ring.a + PI * 0.5 * ring.turn)
+		elif st in ["path", "stun"]:
+			far = Vector2(path[-1].x - path[0].x, path[-1].y - path[0].y)
+			if far.length() < 4.0:
+				far = Vector2(look.x, look.y)
+		elif st in ["dying", "dead"]:
+			far = aimp
+		var hurt := {}
+		for i in range(n_len):
+			if broken(_piece(i)):
+				hurt[i] = true
+		Body.draw(v, line, {"head": far.normalized() if far.length() > 0.01 else Vector2(0, 1), "look": look, "open": gape, "stretch": stretch, "n": n_len, "broken": hurt, "jaws": [bad, false, bad, bad],
+			"flash": flash * 0.24, "tail": st == "path" or st == "coil", "ground": low, "roll": sin(sc.t * 0.8) * 0.05, "glow": (gape if st != "dead" else 0.0) + (1.0 if gulp > 0.0 else 0.0),
+			"jaw": func(i): return (sin(sc.t * 6.0 + i * 1.9) * 0.05 if st != "dead" else [0.0, 0.25, -0.05, 0.12][i])})
+	if not tail.is_empty():
+		_lip(v, tail.base, 0.8, 0.0)
+		var tl := _tail_line()
+		tl.reverse()
+		_draw_tail(v, tl, low)
+
+func swallow_shows() -> bool:
+	return true
+
+## The tail is drawn from its tip: the last length first, then back down.
+func _draw_tail(v, tl: PackedVector3Array, low: Callable):
+	var k := 0.86
+	var row := Body.places(tl, 26.0 * k, Body.STEP * 0.8, 15)
+	if row.is_empty():
+		return
+	var d0: Vector3 = -(row[0][1] as Vector3)
+	var f: Vector2 = -tail.d
+	var w := Body.Limbs.aim(d0, Body.back(d0, f))
+	var at := tl[0]
+	Body._part(v, "tail", (row[0][0] as Vector3), w, Vector3(26, 0, Body.AXIS), k * 0.8, flash * 0.4, low.call(Vector2(at.x, at.y)))
+	for i in range(1, row.size()):
+		var q: Vector3 = row[i][0]
+		var d: Vector3 = -(row[i][1] as Vector3)
+		Body._part(v, "ring_x" if broken("back") else ("ring_a" if i % 2 else "ring_b"), q, Body.Limbs.aim(d, Body.back(d, f)), Vector3(0, 0, Body.AXIS), k * lerpf(0.7, 1.0, minf(1.0, i / 9.0)), flash * 0.4, low.call(Vector2(q.x, q.y)))
+
+func _lip(v, q: Vector2, k: float, sink: float):
+	if sc.visible_at(q, 130.0):
+		v.put("vx_gb_worm_lip", q, 0.0, k, Color(0, 0, 0, 1), h.ground(q) - sink - 1.0, q.y - 30.0)
+
+## The ridge it raises, and a row of spines cutting through it.
+func _draw_wake(v):
+	if show_wake <= 0.02 or not sc.visible_at(p, 200.0) or not st in ["come", "hunt", "pit", "run"]:
+		return
+	var d := Vector2.from_angle(wake_a)
+	for i in range(5):
+		var q := p - d * (i * 46.0 - 20.0)
+		if not h.rock(q, 8.0).is_empty():
+			continue
+		var k: float = show_wake * [0.95, 1.12, 1.05, 0.85, 0.6][i]
+		var gz: float = h.ground(q)
+		v.put("vx_gb_worm_wake", q, wake_a, k, Color(0, 0, 0, 1), gz - 3.0 - (1.0 - k) * 8.0, q.y - 6.0)
+		for j in range(2):
+			var o := q - d * (j * 23.0 - 11.0)
+			var tall: float = (1.0 + 0.25 * sin(sc.t * 5.0 + i * 1.7 + j)) * k
+			var tilt := Vector3(-d.x * 0.62, -d.y * 0.62, 0.8).normalized()
+			v.put_limb("vx_gb_worm_spine_0", Vector3(o.x, o.y, gz + 3.0), Body.Limbs.aim(-tilt, Vector3(d.x, d.y, 0.3)), Vector3(12, 0, 5), 1.7 * tall, 0.0, o.y + 4.0, gz + 2.0)
+
+func shade():
+	if not line.is_empty():
+		for q in Body.places(line, 9.0, Body.STEP * stretch * 2.0, n_len / 2):
+			var c: Vector3 = q[0]
+			var o := Vector2(c.x, c.y)
+			var z: float = c.z - h.ground(o)
+			if z > -R and sc.visible_at(o, 60.0):
+				sc._shadow(o + Vector2(0.42, 0.3) * maxf(z, 0.0) * 0.55, R * 1.35, clampf(0.85 - z / 420.0, 0.2, 0.85))
+	for x in stones:
+		sc._shadow(x.p, 16.0, 0.7 * clampf(float(x.t) / FLY, 0.0, 1.0))
+	if not tail.is_empty():
+		for q in Body.places(_tail_line(), 200.0, 14.0, 14):
+			sc._shadow(Vector2(q[0].x, q[0].y), R, 0.6)
+
+## Inside it: the dark, its ribs closing, and how nearly you are through.
+func hud(ci: Control, caps: Font):
+	if swallow.is_empty():
+		if gullet != null:
+			gullet.visible = false
+		return
+	var sz: Vector2 = ci.get_viewport_rect().size
+	var c := sz * 0.5
+	var left := 1.0 - float(swallow.t) / SW_T
+	var done := 1.0 - clampf(float(swallow.need) / (top * 0.03), 0.0, 1.0)
+	if gullet == null:
+		gullet = ColorRect.new()
+		gullet.show_behind_parent = true
+		gullet.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://shaders/gullet.gdshader")
+		gullet.material = m
+		ci.add_child(gullet)
+	gullet.visible = true
+	gullet.size = sz
+	for k in {"size": sz, "t": sc.t, "done": done, "hit": flash}:
+		gullet.material.set_shader_parameter(k, {"size": sz, "t": sc.t, "done": done, "hit": flash}[k])
+	var tx := "SHOOT YOUR WAY OUT"
+	var w := caps.get_string_size(tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
+	ci.draw_string(caps, Vector2(c.x - w * 0.5, sz.y * 0.68), tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color(0.95, 0.98, 1.0))
+	ci.draw_rect(Rect2(c.x - 160.0, sz.y * 0.68 + 12.0, 320.0, 8.0), Color(0, 0, 0, 0.6))
+	ci.draw_rect(Rect2(c.x - 160.0, sz.y * 0.68 + 12.0, 320.0 * done, 8.0), Color("#ffd27a"))
+	ci.draw_rect(Rect2(c.x - 160.0, sz.y * 0.68 + 25.0, 320.0 * left, 3.0), Color("#8fd8ea"))

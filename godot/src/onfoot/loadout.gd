@@ -57,6 +57,12 @@ const LOOT := {
 	"rimepelt": {"name": "Rimeclaw pelt", "size": 2, "stack": 3, "value": 260.0, "col": "#cfe6ff", "icon": "hide"},
 	"barkhide": {"name": "Mirejaw barkhide", "size": 2, "stack": 3, "value": 240.0, "col": "#6f7f42", "icon": "hide"},
 	"wingskin": {"name": "Razorwing skin", "size": 2, "stack": 3, "value": 250.0, "col": "#c8703a", "icon": "hide"},
+	# from the giant beasts (src/planets/giants/giants.gd)
+	"gw_collar": {"name": "Worm collar plate", "size": 2, "stack": 2, "value": 2600.0, "col": "#8a5a44", "icon": "shield"},
+	"gw_belly": {"name": "Worm belly shell", "size": 2, "stack": 2, "value": 2600.0, "col": "#6f4636", "icon": "shield"},
+	"gw_spine": {"name": "Worm tail spine", "size": 2, "stack": 2, "value": 2600.0, "col": "#d9cbb0", "icon": "horn"},
+	"gw_fang": {"name": "Great worm fang", "size": 2, "stack": 2, "value": 3400.0, "col": "#efe2c6", "icon": "horn"},
+	"gw_ember": {"name": "Worm ember gland", "size": 1, "stack": 2, "value": 1800.0, "col": "#ff8a4a", "icon": "drop"},
 	"trophy": {"name": "Alpha trophy", "size": 2, "stack": 1, "value": 1500.0, "col": "#ffb347", "icon": "horn"},
 }
 ## Slots a suit piece takes in the pack.

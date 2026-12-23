@@ -38,14 +38,14 @@ const DAIS_R := 72.0
 
 ## Raised floors in a hub base, room-local tiles [x, y, w, h].
 const HUB_ISLES := {"armoury": [[6, 4, 10, 2]], "workshop": [[4, 2, 8, 4]], "paint": [[3, 2, 4, 4]],
-	"quarters": [[7, 0, 3, 3], [6, 4, 4, 4]], "hydro": [[0, 1, 3, 5], [7, 1, 3, 5]], "trophy": [[0, 1, 2, 6], [6, 2, 4, 4]],
+	"quarters": [[7, 0, 3, 3], [6, 4, 4, 4], [19, 0, 3, 3]], "common": [[7, 2, 7, 4]], "hydro": [[0, 1, 3, 5], [7, 1, 3, 5]], "trophy": [[0, 1, 2, 6], [6, 2, 4, 4]],
 	"hire": [[0, 4, 3, 3], [6, 2, 4, 4]]}
 ## and in a base on the old grid (a station you own).
 const GRID_ISLES := {"armoury": [[2, 4, 18, 2]], "workshop": [[4, 2, 7, 4]], "quarters": [[7, 1, 3, 4]], "ops": [[2, 2, 6, 4]],
 	"trophy": [[1, 2, 8, 4]], "hydro": [[1, 2, 3, 5], [6, 2, 3, 5]], "reactor": [[2, 1, 6, 5]], "lifesup": [[1, 1, 8, 4]], "ore": [[2, 1, 17, 5]]}
 ## Trenches: [x, y, length, 0 east-west or 1 north-south]; negative x and y
 ## count from the far side, length 0 runs to the far wall.
-const HUB_TRENCH := {"armoury": [[0, 2, 0, 0]], "workshop": [[0, 1, 0, 0]], "paint": [[0, 1, 0, 0]], "hydro": [[3, 0, 0, 1], [6, 0, 0, 1]],
+const HUB_TRENCH := {"armoury": [[0, 2, 0, 0]], "workshop": [[0, 1, 13, 0]], "paint": [[0, 1, 0, 0]], "hydro": [[3, 0, 0, 1], [6, 0, 0, 1]],
 	"cargo": [[1, -5, 0, 0]]}
 const GRID_TRENCH := {"armoury": [[0, 2, 0, 0]], "ore": [[0, 7, 0, 0]], "hydro": [[5, 0, 0, 1]], "reactor": [[0, 6, 0, 0]], "lifesup": [[0, 5, 0, 0]]}
 const BAY_TRENCH := [[2, 1, -3, 1], [-3, 1, -3, 1]]
@@ -263,7 +263,7 @@ func _arches():
 		p *= T
 		room.add_prop("vx_bd_arch", p, 0, PI * 0.5 if ew else 0.0, Vector2.ZERO, 0.0, p.y + (52.0 if ew else 0.0))
 	for r in room.rooms:
-		if room.wood_room(r) and str(r.key) != "quarters":
+		if room.wood_room(r) and not str(r.key) in ["quarters", "common"]:
 			var c: Vector2 = room.at(r, 5.0, 0.9)
 			room.add_prop("vx_bd_beam", c, 0)
 			for s in [-114.0, 114.0]:

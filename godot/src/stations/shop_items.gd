@@ -73,7 +73,7 @@ const ZONES := [
 	{"id": "pharmacy", "name": "MEDI-SPARK", "sub": "Health shots", "sector": 1, "floor": "gear", "row": "s", "col": 24, "front": "arch"},
 	# --- Shipworks
 	{"id": "outfit", "name": "OUTFITTER", "sub": "Your corp's fitters · flight upgrades", "sector": 3, "floor": "ship", "row": "n", "col": 4, "front": "arch"},
-	{"id": "outfit2", "name": "OUTFITTER MINING", "sub": "Laser, tractor and refining upgrades", "sector": 3, "floor": "ship", "row": "n", "col": 12, "front": "arch"},
+	{"id": "outfit2", "name": "OUTFITTER MINING", "sub": "Mining beam, optics, tractor and drone upgrades", "sector": 3, "floor": "ship", "row": "n", "col": 12, "front": "arch"},
 	{"id": "gear", "name": "RUSTBANNER WORKS", "sub": "Drills, beams and scanners", "sector": 3, "floor": "ship", "row": "n", "col": 20, "front": "pillars"},
 	{"id": "systems", "name": "RUSTBANNER SYSTEMS", "sub": "Engines, reactors, holds", "sector": 3, "floor": "ship", "row": "n", "col": 28, "front": "pillars"},
 	{"id": "ordnance", "name": "ORDNANCE DEPOT", "sub": "Ship guns, missiles and flares", "sector": 1, "floor": "ship", "row": "n", "col": 36, "front": "pillars"},
@@ -99,11 +99,16 @@ const SLOT_PART := {"weapon": "laser", "tractor": "tractor", "scanner": "range",
 	"engine": "engine", "reactor": "reactor", "cooling": "cooling", "aux": "aux", "bay": "droneTech"}
 const SLOT_NAME := {"weapon": "Mining tool", "tractor": "Tractor", "scanner": "Scanner", "cargo": "Cargo bay", "engine": "Engine",
 	"reactor": "Reactor", "cooling": "Cooling", "aux": "Auxiliary", "bay": "Drone bay"}
-const UP_FLIGHT := ["engine", "cargo", "fuel", "range", "fleetPower"]
+const UP_FLIGHT := ["engine", "cargo", "fuel", "guns", "fleetPower"]
+const UP_PART := {"guns": "vx_sh_sgun_cannon"}      # upgrades shown as something other than PART + key
 
 ## The shop that sells a ship upgrade: flight ones at the Outfitter, the rest at Outfitter Mining.
 static func upgrade_zone(key: String) -> String:
 	return "outfit" if UP_FLIGHT.has(key) else "outfit2"
+
+## The model an upgrade shows on its stand.
+static func part_model(key: String) -> String:
+	return str(UP_PART.get(key, PART + key))
 
 ## Shops with a catalogue terminal, and the gear slots each one sells.
 const CATALOGUE := {"outfit": [], "outfit2": [], "gear": ["weapon", "tractor", "scanner"],
@@ -516,25 +521,35 @@ func info(item: Dictionary) -> Dictionary:
 		"upgrade":
 			for u in g.db.data.UP:
 				if u.key == item.key:
-					var lvl := int(g.S.upgrades[item.key])
-					d.name = "%s  Lv %d" % [u.name, lvl + 1]
+					var lvl: int = g.ups.level(u.key)
+					var next: int = mini(lvl + 1, int(u.max))
+					d.name = "%s  %s %d" % [u.name, "Mark" if u.has("ship") else "Lv", next]
 					d.desc = str(u.desc)
-					var um: Dictionary = g.upgrade_mats(lvl)
+					if u.has("ship"):
+						d.desc += " Fitted to your %s only." % str(g.db.hull(int(g.S.hull_id)).name)
+					var um: Dictionary = g.ups.mats(u.key)
 					if not um.is_empty() and lvl < int(u.max):
 						d.desc += " Also needs " + g.db.mats_text(um) + "."
 						if not g.industry.can_pay(0.0, um):
 							d.lock = g.industry.missing_text(0.0, um)
-					d.price = float(g.price(u.base, u.grow, lvl))
-					if lvl >= int(u.max):
-						d.lock = "Fully upgraded"
-						d.owned = true
-					d.model = PART + str(item.key)
+					d.price = float(g.ups.cost(u.key))
+					d.owned = lvl >= int(u.max)
+					var why: String = g.ups.lock(u.key)
+					if why != "":
+						d.lock = why
+					elif u.has("ship") and lvl < g.ups.STANDING_MARK:
+						d.desc += " " + g.ups.road_text(u.key)
+					d.model = part_model(u.key)
 		"equipment":
 			var slot := str(item.key)
 			var i := int(item.get("i", gear_index(slot)))
 			var m: Dictionary = g.db.eq(slot, i)
 			d.name = str(m.name)
 			d.desc = SLOT_NAME.get(slot, slot) + ". " + str(m.get("desc", ""))
+			if slot == "weapon":
+				var t: Dictionary = g.ship.sustained(m)
+				if not t.needs.is_empty():
+					d.desc += " For full damage on this ship: %s." % " and ".join(t.needs)
 			d.price = float(m.get("cost", 0))
 			d.owned = g.S.owned[slot].has(i)
 			if d.owned:
@@ -899,7 +914,7 @@ func info(item: Dictionary) -> Dictionary:
 		"fabricator":
 			d.name = "Fabricator bench"
 			var crf = g.get("crafting")
-			d.desc = "Craft ship mods, unique weapons and munitions from your blueprints, and buy basic blueprints."
+			d.desc = "Build ship mods, ship parts, missiles and hunter's gear from your blueprints, and buy basic blueprints."
 			if crf != null:
 				d.desc += " You own %d of %d blueprints." % [crf.owned_count(), crf.bps().size()]
 			d.verb = "Use"

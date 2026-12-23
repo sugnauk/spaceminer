@@ -22,6 +22,7 @@ extends RefCounted
 ## Runtime only: a loaded game has no course.
 
 const ARRIVE := 700.0          # this close to a space marker is there
+const OVER := 90.0            # a landing site: this close to its spot (site_beacons.gd)
 const MOVED := 400.0           # a moving target this far off the waypoint moves it
 const COL := Color("#ff6bd6")  # mission_marks.gd MISSION
 
@@ -214,6 +215,8 @@ func _there(t: Dictionary) -> bool:
 	var d: float = (g.S.player as Vector2).distance_to(dest)
 	if str(t.place) == "station":
 		return d - g.ship.standoff(dest) <= ARRIVE
+	if str(t.place) == "surface":
+		return d <= OVER          # right over the site, ready to land
 	return d <= ARRIVE
 
 func _arrive(t: Dictionary):
@@ -223,7 +226,7 @@ func _arrive(t: Dictionary):
 	if g.waypoint != null and g.ship.autopilot:
 		g.ship.autopilot = false
 	g.waypoint = null
-	var tail := {"station": ": dock to finish", "surface": ": land in the corridor"}
+	var tail := {"station": ": dock to finish", "surface": g.controls.fill(": {use} to land")}
 	g.notify("Arrived: %s%s" % [what, str(tail.get(str(t.place), ""))], COL)
 
 # ------------------------------------------------------------ readouts

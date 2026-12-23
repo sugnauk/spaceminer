@@ -2,6 +2,80 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.281.0 (2026-12-23)
+
+- Armour no longer shows through itself: helmets, shoulder pads, chest pieces, arms and packs now hide only what is really behind them, in any mix. The same goes for armour on shop stands and in pods, station crews in suits and the Oruun.
+- Everyone has a proper neck: the jaw and the back of the head now stop above it, and most closed helmets draw in to a neck instead of sitting on a block.
+- The EVA dome has the Spacer's helmet's shape, with a wide glass face.
+- The Spacer's life-support pack sits flat on your back instead of floating behind it.
+- Shop platforms no longer cover the feet of whoever stands on them.
+- Townspeople's necks and long hair sit inside their collars instead of over them.
+- Your home base is one solid block of rooms now instead of a thin cross, with twice the space in your quarters.
+- Every base gets a common room for free: a hearth, armchairs, books and a table, next door to your quarters.
+- New rooms fill in round the hub. The firing range sits below the common room, and equipment racks go below the workshop.
+- From space, your home base is now built from the rooms you own, at the same scale as your ship. It starts small and grows with every room and ship you buy.
+- Every hangar bay has its own landing door in the roof. Fly over your ship's bay and it opens for you.
+- Buildings you buy for the base stand together in a works yard on its west side, with the ore crusher.
+- New crafting bench in your home workshop: two robot arms weld the piece you queued while you watch it grow, and the last things you made lie on the tray.
+- New bench screen with pictures: every item turns in front of you, with what it changes, its materials, build time and your queue on one page.
+- Ship parts such as drill heads, cargo pods and reactors are now built at the bench, with a build time, instead of on the Wristlink.
+- Blueprints you don't have yet are shown on each page, with where to find them.
+- Follow any blueprint to see on your tracker what is still missing.
+- The empty Weapons page is gone, and the ship mods page no longer runs off the screen.
+- City fabricators open the crafting bench.
+- The bench tells you when a mod you bought is already as good as the one you are about to build.
+- Ship mods from the crafting bench are now worth fitting: +5%, +8% and +12% for Mk I, II and III. Mods you already fitted get stronger too.
+- Pick a finish for every mod: titanium adds hull, cobalt adds agility and crystal adds shield recharge. You can change it later for the metal alone.
+- A Mk II is built onto your Mk I, and a Mk III onto your Mk II. A better blueprint also teaches the marks below it.
+- Your home bench can grow: a second and a third robot arm open Mk II and Mk III mods. If you already fitted better mods, your bench starts with the arms for them.
+- Station fabricators build up to Mk II, and the bench aboard your ship Mk I.
+- Take apart spare guns, armour and ship mods at the bench to get part of their materials back. What you won from named bosses can't be taken apart.
+- The first giant beast: the Great worm, on big hunt contracts in desert country. Beat three named animals and one appears on the board.
+- Read its signs, set bait where you want to fight, and get to bare rock: it hears you through the sand.
+- It breaches under you, throws itself at rocks, spits hot stones, pulls the ground into a pit, slams its tail, closes its body round you and can swallow you whole.
+- Break its collar, belly, tail and jaws. Each piece it loses is an attack it can't use any more, and a part for you.
+- You get three tries. Pieces you broke stay broken.
+- Its head goes up in your armoury with its name and the date, and people talk about it. The next worm is harder.
+- New: linked runs. Once you have done enough work in a region, someone there calls you with three jobs and then a fight with a named boss.
+- Five runs to start: Ivy Sorrow, Dax Hollow, the Tinman, Vesna Kroll and the Crownless King. Their jobs are in space, on foot, on planets and in cities.
+- How you do each job changes the fight. Stay unseen and there are fewer guards. Raise alarms and there are more, and a hunter may come for you.
+- Take someone alive and they tell you where to hit the boss. Let someone go and they may help you later, or warn the boss.
+- Each run can win you one special edge, such as a map, a cutting charge or a boss who is still asleep.
+- A failed or skipped job doesn't end the run. You lose its pay and its help. Other work is fine in between, and the run waits in your save.
+- Finishing pays half of what the jobs paid again, and the contact does you a lasting favour: better pay, no gate tolls, cheaper Clan shops or a ship that flies with you.
+- The red loading screen now shows the Broodcrown with both of its prongs.
+- Planets look completely new from space. Mountains, valleys and coasts are lit as whole shapes, and every kind of world has its own landscape.
+- Living worlds have climates: rainforest, plains, deserts, pine forest and ice caps, with rivers and turquoise shallows.
+- Weather is made of soft, billowing block clouds, with great spiral storms over the seas.
+- Gas giants have streaming cloud bands and oval storms, in five colour families.
+- Volcanic worlds have glowing lava seas and rivers, frozen worlds are cracked ice, toxic worlds have acid seas, and rogue and magnetic worlds have glowing rifts and auroras.
+- The planet you fly over keeps the same face towards you, so you can learn its landmarks.
+- The ship hologram in your workshop now rises from a dark round projector instead of a glowing blue grid, and the ruled lines behind the ship in the ship editor are gone.
+
+## v0.280.0 (2026-12-22)
+
+- The fish tank in your base is alive: fish swim, shoal and turn, plants sway, bubbles rise and light moves through the water. Fish come over to look when you walk up.
+- Use the tank to make it your own: nine kinds of fish, five plantings, five centrepieces, three backdrops, and the colour of the water, sand and cabinet. It's all free.
+- Feed the fish and watch them race for the flakes.
+- Every landing site now has its own place on the planet, marked by a named light you can see as you fly. The Landing map shows the sites in the same places.
+- Pick a site, or set a course to a surface contract, and the autopilot takes you right over it, then lands you after a three-second countdown. Steer to stay up.
+- The view opens up on the way to a site so you can see where you are going, and arrows show the way to any waypoint.
+- A waypoint set near a landing site snaps to it, and the radar shows landing sites.
+- Ship upgrades are now fitted to one ship at a time: seven upgrades with five marks each, priced by the size of the ship. Your old upgrades are refunded in full, credits and materials.
+- The best marks are earned: mark 4 needs Trusted standing with whoever runs the station, and mark 5 a contract done for them that is a tier above your ship.
+- Ship guns have their own upgrade, Gun calibration. Beam focusing now only improves mining.
+- Upgrades are smaller and no longer run away: mining tops out at 2.5 times, engines at +30%, the hold at +75% of the ship's own size, the fuel tank at double.
+- The Sales network has five bigger steps, up to 20% more on every sale.
+- Ship parts cost more, but are still bought once for all your ships. Jump drives and the Gravity stabiliser keep their price.
+- A cargo part adds at most your ship's own hold again.
+- Mining tools now show the damage they really keep up on your ship, and which reactor or cooling they need.
+- The Survey beacon marks rare cores within scanner range on the minimap.
+- The six small ship mods are no longer sold. Ones you have fitted still work.
+- Your base's ship editor lists each ship's upgrades.
+- Sunlight now plays through the water: moving webs of light on the bed of streams, ponds and fountains, brightest in the shallows and bent by the waves you make.
+- The light dances up the banks beside the water too. Acid, coolant and glowing streams have their own.
+- Fish now swim under the water instead of on top of it: ripples bend them, light plays over them, and they pass behind stones and lily pads.
+
 ## v0.279.0 (2026-12-22)
 
 - Your base's sofas, chairs and decorations are arranged with a purpose: seats face a screen, the fire or the view and have a table by them, and nothing stands alone in the middle of a floor.
