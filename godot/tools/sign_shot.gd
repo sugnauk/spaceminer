@@ -9,6 +9,8 @@ extends SceneTree
 ## model or banner is called that (is_mural_ivy, is_shrine), ad0 or ad1 for a hung keepsake banner, or
 ## x:y in tiles; add @0.5 to look from
 ## further away, and ^ or v before it to stand north or south of the shop.
+## In a city, NOHUD=1 hides the screen furniture and BENCH=1 prints how long a
+## frame takes at each stop.
 
 const Items := preload("res://src/stations/shop_items.gd")
 
