@@ -199,6 +199,8 @@ func turret_muzzle(to: Vector2) -> Vector2:
 	var out: Array = []
 	for i in range(sizes(g.db.hull(int(g.S.hull_id)), "turrets").size()):
 		out.append_array(tips("fit_turret", i))
+	if out.is_empty():
+		out = parts.ring_tips()
 	return _nearest(out, to)
 
 ## Barrel mouth of the fixed gun nearest a target.
@@ -209,7 +211,9 @@ func gun_muzzle(to: Vector2) -> Vector2:
 	return _nearest(out, to)
 
 func _nearest(pts: Array, to: Vector2) -> Vector2:
-	var best: Vector2 = g.S.player
+	return nearest(pts, to, g.S.player)
+
+static func nearest(pts: Array, to: Vector2, best: Vector2) -> Vector2:
 	var bd := INF
 	for p in pts:
 		var d: float = (p as Vector2).distance_squared_to(to)

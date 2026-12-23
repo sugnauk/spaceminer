@@ -163,6 +163,12 @@ const HULL := {
 	"bombard": ["swarm_rockets", "hunter_drones", "target_painter"],
 	"poleaxe": ["plasma_torpedo", "nova_burst", "overdrive"],
 	"culverin": ["siege_shot", "shield_overcharge", "flak_screen"],
+	"halyard": ["hunter_drones", "vector_dash"],
+	"castellan": ["flak_screen", "shield_overcharge"],
+	"consul": ["target_painter", "lance_shot"],
+	"chamberlain": ["repair_drones", "grav_hook"],
+	"seneschal": ["drone_wing", "hunter_drones", "shield_overcharge"],
+	"palatine": ["broadside", "shield_overcharge", "emp_burst"],
 }
 
 const SLOTS := 3

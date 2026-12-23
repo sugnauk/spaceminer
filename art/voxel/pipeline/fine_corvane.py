@@ -58,9 +58,12 @@ def halyard():
 
     def sled():
         m.prism([(-1, 0), (-2, 3.4), (-17, 3.4), (-17, 0)], 8.6, 10.6, AU2, bevel=0.5, trim=AU, tw=0.7)
+
+    def rider():
         drone(m, -9, 0, 11, 12)
         m.fill((np.abs(m.X + 9) < 1.0) & (m.AY < 7.4) & (np.abs(m.Z - 12.4) < 0.7), W)
-    m.part("vx_wk_halyard_sled", (-9, 0, 10), sled, move="slide", drive="launch", out=[66, 0, 0])
+    m.part("vx_wk_halyard_sled", (-9, 0, 10), sled, name="sled", move="slide", drive="launch", out=[66, 0, 0])
+    m.part("vx_wk_halyard_drone", (-9, 0, 12), rider, of="sled", move="still", drone=0)
     # bridge arch astern of the catapult
     m.loft([(-40, 6, 4, 9, 15), (-30, 9, 3, 9, 19), (-22, 8, 3.4, 10, 19), (-17, 5, 8, 13, 17)], N2, top=2.4, bot=2.4)
     m.canopy([(-31, 3.4, 15, 17, 20.6), (-26, 4.8, 14, 17, 22.4), (-20, 4.4, 13, 16, 21), (-15.4, 2.4, 13, 15, 17.4)], AU, bows=(-27, -21), rim=0.8)
@@ -116,7 +119,7 @@ def castellan():
                 q = np.hypot(v - o, m.Z - 21.4)
                 m.fill((u > 24) & (u < 36) & (q < 0.95), G2)
                 m.fill((u > 33.4) & (u < 36.4) & (q < 1.4), AU2)
-    m.part("vx_wk_castellan_ring", (-4, 0, 21), guns, move="spin", axis="z", drive="fire", rate=3.4, base=0.08)
+    m.part("vx_wk_castellan_ring", (-4, 0, 21), guns, move="spin", axis="z", drive="fire", rate=3.4, base=0.08, tips=m.ring(36, 6))
     m.anchor("seat", 8, 0)
     # engines tucked astern, tail bastions
     for y, z in ((12, 9), (27, 9)):
@@ -225,7 +228,7 @@ def chamberlain():
 
 
 def seneschal():
-    m = Rig(152, 92, 48, 0.68)
+    m = Rig(152, 92, 46, 0.68)
     # two armoured flanks either side of the revolver
     fl = [(58, 10), (52, 22), (34, 32), (-20, 37), (-46, 33), (-52, 16), (-40, 12), (30, 12)]
     m.prism(fl, 4, 21, N, bevel=2.8, under=3.0, trim=AU, tw=1.5)
@@ -304,26 +307,26 @@ def palatine():
 
     def halo():
         dz = np.abs(m.Z - zc)
-        m.fill((rr < 42) & (rr > 34) & (dz < 2.8 - np.maximum(rr - 39.6, 0) * 0.8), N)
-        m.fill((rr < 42.6) & (rr > 40.8) & (dz < 1.3), AU)
-        m.fill((rr < 34.8) & (rr > 33.2) & (dz < 2.0), AU)
-        m.fill((rr < 38.6) & (rr > 37.0) & (m.Z > zc + 2) & (m.Z < zc + 3.4) & (np.mod(np.floor(an * 24 / np.pi), 2) == 0), TG)
+        m.fill((rr < 38) & (rr > 30) & (dz < 2.8 - np.maximum(rr - 35.6, 0) * 0.8), N)
+        m.fill((rr < 38.6) & (rr > 36.8) & (dz < 1.3), AU)
+        m.fill((rr < 30.8) & (rr > 29.2) & (dz < 2.0), AU)
+        m.fill((rr < 34.6) & (rr > 33.0) & (m.Z > zc + 2) & (m.Z < zc + 3.4) & (np.mod(np.floor(an * 24 / np.pi), 2) == 0), TG)
         for k in range(8):
-            a = k * np.pi / 4 + np.pi / 8
-            u, v = (m.X - cx) * np.cos(a) + m.Y * np.sin(a), -(m.X - cx) * np.sin(a) + m.Y * np.cos(a)
-            m.fill((u > 32) & (u < 43.4) & (np.abs(v) < 5.0) & (m.Z > zc - 3) & (m.Z < zc + 4.4), W if k % 2 else N2)
-            m.fill((u > 33) & (u < 42.4) & (np.abs(v) < 1.0) & (m.Z > zc + 3.6) & (m.Z < zc + 5.6), AU)
-            for o in (-2.8, 2.8):     # guns lie along the ring, all pointing the way it turns
-                p = np.hypot(u - 38 - o * 0.9, m.Z - zc - 3.0)
-                m.fill((v > 3) & (v < 12.4) & (p < 1.15), G2)
-                m.fill((v > 10.8) & (v < 13) & (p < 1.6), AU2)
-    m.part("vx_wk_palatine_halo", (cx, 0, zc), halo, move="spin", axis="z", drive=["fire", "charge"], rate=2.2, base=0.1)
+            t = k * np.pi / 4 + np.pi / 8
+            u, v = (m.X - cx) * np.cos(t) + m.Y * np.sin(t), -(m.X - cx) * np.sin(t) + m.Y * np.cos(t)
+            m.fill((u > 28) & (u < 39.4) & (np.abs(v) < 5.0) & (m.Z > zc - 3) & (m.Z < zc + 4.4), W if k % 2 else N2)
+            m.fill((u > 29) & (u < 38.4) & (np.abs(v) < 1.0) & (m.Z > zc + 3.6) & (m.Z < zc + 5.6), AU)
+            for o in (-2.8, 2.8):     # a pair of guns looking straight out
+                p = np.hypot(v - o, m.Z - zc - 1.6)
+                m.fill((u > 32) & (u < 45.6) & (p < 1.25), G2)
+                m.fill((u > 43.4) & (u < 46) & (p < 1.7), AU2)
+    m.part("vx_wk_palatine_halo", (cx, 0, zc), halo, move="spin", axis="z", drive=["fire", "charge"], rate=2.2, base=0.1, tips=m.ring(45.8, 8, np.pi / 8))
     # four grips that hold it without touching
     for a in (np.pi / 4, 3 * np.pi / 4):
         c, s = np.cos(a), np.sin(a)
-        m.tube((cx + 9 * c, 9 * s, 24), (cx + 29.6 * c, 29.6 * s, 24), 2.2, G)
-        m.tube((cx + 28 * c, 28 * s, 24), (cx + 31.4 * c, 31.4 * s, 24), 4.0, AU2)
-        m.tube((cx + 31 * c, 31 * s, 24), (cx + 32 * c, 32 * s, 24), 3.0, TG)
+        m.tube((cx + 9 * c, 9 * s, 24), (cx + 25.6 * c, 25.6 * s, 24), 2.2, G)
+        m.tube((cx + 24 * c, 24 * s, 24), (cx + 27.4 * c, 27.4 * s, 24), 4.0, AU2)
+        m.tube((cx + 27 * c, 27 * s, 24), (cx + 28 * c, 28 * s, 24), 3.0, TG)
     engine(m, -66, 0, 13, 9.4, 26)
     engine(m, -56, 24, 9, 7.6, 24)
     m.barrel(34, 60, 10.4, 13, 2.0, sleeve=AU2, hot=TG)
