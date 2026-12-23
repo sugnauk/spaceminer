@@ -5,7 +5,7 @@ name) and in the beast's own hide, bone and glow (giant_worm.py).
 A hunter wearing a trophy, never a costume of the animal: plate first, and
 the beast shows in what the plate is made of.
 
-    greatworm  lapped shell with bone lips, a helm that closes in four like
+    greatworm  lapped shell with bone lips, a helm shut to a point like
                the worm's jaws, and its teeth stood round the neck as a collar
 
 Room for guns: nothing on the back past 9 from the middle, the right thigh
@@ -16,9 +16,9 @@ import math
 import numpy as np
 
 from figure import X, Y, Z, put
-from stealth import AY, art, belt, mirror
+from stealth import AY, belt
 
-HIDE, HIDE2, RIM, LIT, SKIN, GUM = "gb_hide", "gb_hide2", "gb_rim", "wood_warm2", "gb_skin", "gb_gum"
+HIDE, HIDE2, RIM, LIT, SKIN, GUM = "gb_hide", "gb_hide2", "gb_rim", "gb_hide", "gb_skin", "gb_gum"
 BONE, GLOW, DIM = "fabric_oat2", "window_dim", "ember"
 
 
@@ -47,124 +47,40 @@ def streaks(m, s, along, k=1.0, low=False):
 # -------------------------------------------------------------- greatworm
 
 
-def pot(m, low=28.0, top=40.0):
-    """A close dark helm, shell lapped over the crown from front to back."""
-    d = np.clip(Z - 34, 0, 99)
-    r = (np.abs(X + 0.4) / 5.8) ** 3 + (AY / 5.7) ** 3 + (d / (top - 34)) ** 2.4
-    s = (r < 1) & (Z > low)
-    put(m, s, HIDE2)
-    put(m, s & (np.abs(AY - 2.5) < 0.6) & (Z > 35), RIM)
-    put(m, s & (AY < 1) & (Z > 35), HIDE)
-    for x0 in (-4, -1, 2):                                            # three plates, each edge a step darker
-        put(m, s & (np.abs(X - x0) < 0.6) & (Z > 34), RIM)
-    put(m, s & (X < -2) & (Z < 31), RIM)
-    return s
-
-
-def crest(m, n, z=39.0, h=2.6, x0=2.0, step=2.6):
-    for i in range(n):
-        x = x0 - i * step
-        zz = z - max(-x - 1, 0) * 0.35
-        k = 1 - abs(i - 1) * 0.15
-        tooth(m, ((x, 0, zz), (x - 1.2, 0, zz + h * 0.7 * k), (x - 3.2, 0, zz + h * k)), 1.2, 0.45)
-
-
-def helm_a(m, d):
-    """The bite: a dark mouth barred with the worm's teeth under burning slits."""
-    pot(m)
-    out = 6.8 - AY * AY * 0.085
-    mask = (X > 1) & (X < out + np.where(Z > 34, 0.9, 0) - np.clip(Z - 36, 0, 9) * 0.7) & (AY < 5.8) & (Z > 27.6) & (Z < 39.4)
-    put(m, mask, HIDE2)
-    put(m, mask & (Z > 34) & (np.abs(AY - 2.5) < 0.6), RIM)
-    put(m, mask & (Z > 34) & (AY < 1), HIDE)
-    art(m, "front", 38, mirror(("......", ".a....", ".eaa..", "..eeea", "....ee", "......")), {"a": "neon_amber", "e": GLOW})
-    art(m, "front", 38, mirror((".R....", "..RR..", "....RR")), {"R": RIM})
-    top = 33.6 + np.clip(AY - 2, 0, 9) * 0.35
-    low = 29.4 + np.clip(AY - 2, 0, 9) * 0.6
-    hole = mask & (Z < top) & (Z > low) & (AY < 4.9)
-    put(m, hole & (X > out - 3), 0)
-    put(m, hole & (X <= out - 2), "st_ink2")
-    put(m, mask & (X > 3) & (np.abs(Z - top - 0.5) < 0.5) & (AY < 4.9), GUM)
-    put(m, mask & (X > 3) & (Z < low) & (Z > low - 1) & (AY < 4.9), GUM)
-    for sg in (1, -1):
-        for y, l, r in ((0.5, 1.6, 0.7), (2.5, 3.2, 0.8), (4.5, 2.4, 0.8)):
-            x = 6.3 - y * y * 0.085
-            z = 34 + max(y - 2, 0) * 0.35
-            tooth(m, ((x, y * sg, z), (x, y * sg, z - l)), r, 0.5)
-        for y, l in ((1.5, 1.8), (3.5, 2.0)):
-            x = 6.1 - y * y * 0.085
-            tooth(m, ((x, y * sg, 29.4 + max(y - 2, 0) * 0.6), (x, y * sg, 29.4 + l)), 0.75, 0.5)
-    crest(m, 3)
-
-
-def helm_b(m, d):
-    """The closed beak: four long blades run forward to a point, light in the gaps."""
-    pot(m)
-    reach = 9.6 - AY * 1.05
-    top = 39.2 - np.clip(X, 0, 9) * 0.52
+def greatworm_helm(m, d):
+    """Its jaws shut to a point: a long blade of a crown, bone along its edge,
+    comes down over the lower jaw and the light burns in the gap."""
+    r = (np.abs(X + 0.4) / 5.6) ** 3 + (AY / 5.6) ** 3
+    skull = (r < 1) & (Z > 28) & (Z < 37)
+    put(m, skull, RIM)
+    put(m, skull & (np.floor(Z) % 3 == 0), HIDE2)
+    # the lower jaw: two plates that meet in a dark seam
+    slit = 33.0 + AY * 0.5
+    reach = 9.0 - AY * 1.0
     low = 28.0 + np.clip(X - 3, 0, 9) * 0.42
-    s = (X > 0) & (X < reach) & (AY < 6) & (Z > low) & (Z < top)
-    put(m, s, HIDE2)
-    slit = 33.2 + AY * 0.5
-    over = s & (Z > slit + 0.9)
-    put(m, over, HIDE2)
-    put(m, over & (np.abs(AY - 2.5) < 0.6), RIM)
-    put(m, over & (AY < 1), BONE)                                     # a keel of bone down the brow to the point
-    put(m, over & (Z < slit + 2.0) & (AY > 1), HIDE)
-    skin = X > reach - 1.7
-    put(m, s & (np.abs(Z - slit) < 0.95) & skin, 0)
-    glow = s & (np.abs(Z - slit) < 0.95) & (AY > 1) & (X < reach - 1.2) & (X > reach - 2.8)
+    jaw = (X > 0) & (X < reach) & (AY < 5.8) & (Z > low) & (Z < slit - 0.6)
+    put(m, jaw, HIDE)
+    put(m, jaw & (AY > 3), HIDE2)
+    put(m, jaw & ((AY < 1) | (Z < low + 1)), RIM)
+    glow = (X > 0) & (X < reach - 0.8) & (X > reach - 3) & (np.abs(Z - slit) < 0.95) & (AY > 1) & (AY < 5)
     put(m, glow, GLOW)
-    put(m, glow & (AY < 3.6), "neon_amber")
-    under = s & (Z < slit - 0.9)
-    put(m, under, HIDE)
-    put(m, under & (AY > 3), HIDE2)
-    put(m, under & (AY < 1), RIM)                                     # the lower two meet in a dark seam
-    put(m, under & (Z < low + 1), BONE)
-    for sg in (1, -1):                                               # hinges, a blade swept back off each
-        tooth(m, ((2, 5.6 * sg, 34), (-2, 6.6 * sg, 36), (-6, 6.8 * sg, 38.6)), 1.3, 0.5)
-        put(m, (np.hypot(X - 1.5, Z - 33) < 1.9) & (Y * sg > 5) & (Y * sg < 6.6), RIM)
-
-
-def helm_c(m, d):
-    """The bone mask: one plate of the worm's jaw, cut to a face, over a dark helm."""
-    pot(m)
-    wide = np.interp(Z, (27, 30, 34, 38, 40), (2.2, 3.4, 5.2, 4.9, 3.6))
-    out = 6.8 - (AY / 5.4) ** 2 * 1.6 - np.clip(Z - 37, 0, 9) * 0.5
-    s = (X > 3) & (X < out) & (AY < wide) & (Z > 27.4) & (Z < 39)
-    put(m, s, BONE)
-    face = s & ~np.roll(s, -1, 0)
-    put(m, face & (Z > 37.6), SKIN)
-    art(m, "front", 37, mirror(("......", ".KK...", ".aKKs.", ".KaaKs", "..KKKs", "....s.", "....ss", ".K.K..", ".K.K..", ".K.K..")), {"K": "st_ink2", "a": "neon_amber", "s": SKIN})
-    art(m, "front", 39, ("......K...", ".....K....", "......K...", "......K..."), {"K": RIM})      # one old crack
-    crest(m, 4, h=3.4, x0=3.4)
-
-
-def helm_d(m, d):
-    """The hunter's hood: ringed hide drawn down over a sand mask, two amber lenses."""
-    for i, (x0, x1, h, w) in enumerate(((-6.2, -2, 39.4, 5.6), (-3.4, 1.6, 40.6, 6.1), (0.2, 5.4, 41.2, 6.4))):
-        q = np.clip(Z - 34, 0, 99) / (h - 34)
-        s = (X > x0) & (X < x1 - np.clip(34 - Z, 0, 9) * 0.35) & ((AY / w) ** 2.6 + q ** 2.4 < 1) & (Z > 27.6)
-        put(m, s, HIDE2)
-        put(m, s & (np.floor(np.arctan2(AY, Z - 33) * 5) % 3 == 1), HIDE)
-        put(m, s & (X > x1 - 1.1 - np.clip(34 - Z, 0, 9) * 0.35) & ((AY / w) ** 2.6 + q ** 2.4 > 0.62), BONE if i == 2 else RIM)
-    face = (X > 1) & (AY < 4.6) & (Z < 38 - AY * 0.4)
-    put(m, face & (Z > 27.6) & ((AY / 4.6) ** 2.4 + (np.abs(Z - 33) / 5) ** 2.4 < 1), 0)
-    put(m, (X > -2) & (X < 3.6) & (AY < 4.6) & (Z > 28) & (Z < 37.4), "st_ink2")
-    put(m, (X > 3) & (X < 4.6) & (AY < 4.2) & (Z > 28) & (Z < 32), RIM)
-    for sg in (1, -1):
-        r = np.hypot(Y - 2.3 * sg, Z - 34.2)
-        put(m, (X > 3) & (X < 5.6) & (r < 2.3), RIM)
-        put(m, (X > 4) & (X < 5.6) & (r < 1.6), GLOW)
-        put(m, (X > 4) & (X < 5.6) & (r < 1.0), "neon_amber")
-        tooth(m, ((4.4, 2.6 * sg, 30.4), (7.4, 3.8 * sg, 29.2)), 1.5, 1.4)
-        put(m, (X > 6.6) & (X < 8.6) & (np.hypot(Y - 3.8 * sg, Z - 29.2) < 1.5), HIDE)
-    put(m, (X > 4) & (X < 7) & (AY < 1.6) & (Z > 28.6) & (Z < 32), RIM)
-    put(m, (X > 6) & (X < 7.2) & (AY < 1.1) & (Z > 29) & (Z < 31.4) & (np.floor(Z) % 2 == 0), BONE)
-
-
-import os
-greatworm_helm = {"a": helm_a, "b": helm_b, "c": helm_c, "d": helm_d}[os.environ.get("WORM", "a")]
+    put(m, glow & (AY < 4), "neon_amber")
+    # the crown: two flat faces to a ridge, from the point of the beak up and back past the neck
+    ridge = np.interp(X, (-10.5, -6, -1, 4, 8, 10.6), (43.4, 42.6, 41.4, 39.2, 36.0, 32.8))
+    wide = np.interp(X, (-10.5, -6, -2, 3, 10.6), (0.6, 3.6, 6.6, 6.4, 0.9))
+    foot = np.where(X > -1, slit + 0.9, np.interp(X, (-10.5, -6, -1), (42.0, 38.0, 36.6)))
+    top = ridge - AY * np.interp(X, (-6, 0, 6), (0.8, 0.62, 0.5))
+    crown = (X > -10.5) & (X < 10.6) & (AY < wide) & (Z > foot) & (Z < top)
+    put(m, crown, HIDE2)
+    skin = crown & ~np.roll(crown, -1, 2)
+    put(m, skin & (np.abs(AY - 3) < 0.6), RIM)                        # one long line down each face
+    put(m, crown & (AY > wide - 1.2) & (X > -1), HIDE)                # its edge, lit
+    put(m, crown & (Z < foot + 1) & (X > 2), RIM)                     # a hard shadow over the eyes
+    thick = np.interp(X, (-10.5, -7, 3, 8, 10.6), (0.7, 2.4, 2.8, 2.4, 0.8))      # thin at both ends, so both are points
+    put(m, (AY < 1) & (X > -10.5) & (X < 10.6) & (Z > ridge + 1.0 - thick) & (Z < ridge + 1.0), BONE)
+    for sg in (1, -1):                                               # a blade swept back off each hinge
+        tooth(m, ((2.6, 5.8 * sg, 34.8), (-2, 7.0 * sg, 36.6), (-6, 7.6 * sg, 37.8), (-10, 7.4 * sg, 39.2)), 1.9, 0.5)
+        put(m, (np.hypot(X - 1.6, Z - 33.4) < 2.1) & (Y * sg > 5) & (Y * sg < 6.7), RIM)
 
 
 def lame(m, s, foot, along, lip=RIM, low=False):
