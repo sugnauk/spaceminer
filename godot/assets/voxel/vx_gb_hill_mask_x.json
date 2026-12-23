@@ -1,8 +1,8 @@
 {
  "name": "vx_gb_hill_mask_x",
  "voxel": 1.5,
- "w": 154,
- "h": 134,
+ "w": 174,
+ "h": 138,
  "pad": 1,
  "depth": 53,
  "volume_atlas": true,
