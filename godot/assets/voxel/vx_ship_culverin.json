@@ -1,0 +1,247 @@
+{
+ "name": "vx_ship_culverin",
+ "voxel": 1.5,
+ "w": 228,
+ "h": 130,
+ "pad": 2,
+ "depth": 63,
+ "volume_atlas": true,
+ "anchors": {
+  "muzzle": [
+   [
+    115.5,
+    0.0
+   ],
+   [
+    123.0,
+    -21.0
+   ],
+   [
+    123.0,
+    21.0
+   ]
+  ],
+  "seat": [
+   [
+    30.0,
+    -45.0
+   ]
+  ],
+  "engine": [
+   [
+    -111.0,
+    -45.0
+   ],
+   [
+    -111.0,
+    45.0
+   ],
+   [
+    -109.5,
+    0.0
+   ]
+  ],
+  "door": [
+   [
+    6.0,
+    -58.5
+   ]
+  ],
+  "tractor": [
+   [
+    0.0,
+    0.0
+   ]
+  ],
+  "lights": [
+   [
+    -78.0,
+    -55.5
+   ],
+   [
+    -78.0,
+    55.5
+   ],
+   [
+    -94.5,
+    -0.0
+   ]
+  ],
+  "cargo": [
+   [
+    -39.0,
+    -21.0
+   ],
+   [
+    -39.0,
+    21.0
+   ],
+   [
+    -18.0,
+    -21.0
+   ],
+   [
+    -18.0,
+    21.0
+   ],
+   [
+    12.0,
+    -21.0
+   ],
+   [
+    12.0,
+    21.0
+   ]
+  ],
+  "fit_turret": [
+   [
+    -66.75,
+    45.0,
+    31.5
+   ],
+   [
+    -66.75,
+    -45.0,
+    31.5
+   ]
+  ],
+  "fit_rad": [
+   [
+    -96.75,
+    52.5,
+    30.0
+   ],
+   [
+    -96.75,
+    -52.5,
+    30.0
+   ]
+  ],
+  "fit_dish": [
+   [
+    -36.75,
+    0.0,
+    36.0
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.7,
+ "works": [
+  {
+   "model": "vx_wk_culverin_bore",
+   "at": [
+    35.25,
+    0.0,
+    24.9
+   ],
+   "move": "fill",
+   "axis": "x",
+   "drive": "charge"
+  },
+  {
+   "model": "vx_wk_culverin_coil0",
+   "at": [
+    90.0,
+    0.0,
+    22.5
+   ],
+   "move": "spin",
+   "axis": "x",
+   "drive": "charge",
+   "rate": 15.0,
+   "base": 0.06
+  },
+  {
+   "model": "vx_wk_culverin_coil1",
+   "at": [
+    69.0,
+    0.0,
+    22.5
+   ],
+   "move": "spin",
+   "axis": "x",
+   "drive": "charge",
+   "rate": -15.0,
+   "base": 0.06
+  },
+  {
+   "model": "vx_wk_culverin_coil2",
+   "at": [
+    48.0,
+    0.0,
+    22.5
+   ],
+   "move": "spin",
+   "axis": "x",
+   "drive": "charge",
+   "rate": 15.0,
+   "base": 0.06
+  },
+  {
+   "model": "vx_wk_culverin_coil3",
+   "at": [
+    27.0,
+    0.0,
+    22.5
+   ],
+   "move": "spin",
+   "axis": "x",
+   "drive": "charge",
+   "rate": -15.0,
+   "base": 0.06
+  },
+  {
+   "model": "vx_wk_culverin_coil4",
+   "at": [
+    6.0,
+    0.0,
+    22.5
+   ],
+   "move": "spin",
+   "axis": "x",
+   "drive": "charge",
+   "rate": 15.0,
+   "base": 0.06
+  },
+  {
+   "model": "vx_wk_culverin_coil5",
+   "at": [
+    -15.0,
+    0.0,
+    22.5
+   ],
+   "move": "spin",
+   "axis": "x",
+   "drive": "charge",
+   "rate": -15.0,
+   "base": 0.06
+  },
+  {
+   "model": "vx_wk_culverin_core",
+   "at": [
+    -61.5,
+    0.0,
+    31.5
+   ],
+   "move": "spin",
+   "axis": "z",
+   "drive": "charge",
+   "rate": 8.0,
+   "base": 0.12,
+   "ground": 25.5
+  },
+  {
+   "model": "vx_wk_culverin_drum",
+   "at": [
+    -4.5,
+    42.0,
+    22.5
+   ],
+   "move": "spin",
+   "axis": "x",
+   "drive": "fire",
+   "rate": 7.0
+  }
+ ]
+}

@@ -1,8 +1,8 @@
 {
  "name": "vx_gear_umb_5",
  "voxel": 1.5,
- "w": 62,
- "h": 24,
+ "w": 22,
+ "h": 52,
  "pad": 1,
  "depth": 48,
  "volume_atlas": true,
@@ -11,11 +11,11 @@
  "fine": 0.5,
  "sink": 8,
  "foot": [
-  15.0,
-  11.1
+  0,
+  0
  ],
  "shoulder": [
-  -18,
+  0,
   16
  ]
 }

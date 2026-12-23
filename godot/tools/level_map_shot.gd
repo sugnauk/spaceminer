@@ -4,7 +4,7 @@ extends SceneTree
 ##   xvfb-run -a godot --path godot -s res://tools/level_map_shot.gd -- out_dir stop [stop ...]
 ## stop: local[:<planet index>][:<zoom>] the belt round a planet, station:<system key> a
 ## station's deck from inside, site:<key> a planet site or city, ship[:<hull>],
-## base, hangar, hall (ship sales), wreck, mother:<id>. "hud" after a place (local:0:hud) leaves the
+## base, hangar, hall (ship sales), wreck, mother:<id>, den:<id>, near:<den id>. "hud" after a place (local:0:hud) leaves the
 ## window shut, for the minimap. In the environment: ORE=<index> lights that
 ## ore up, TO="<place>" sets a route there, ZOOM=whole or a number, HOLD=<frames> waits longer. Saves out_dir/<stop>.png.
 
@@ -75,8 +75,18 @@ func _go(stop: String):
 		gm.tier = 1
 		g.ground.st().active = gm
 		g.ground.board()
-	elif q[0] == "mother":
-		g.exchange._swap(g.exchange.MOTHER, g.mothers.dock_opts(q[1]))
+	elif q[0] == "mother":                # mother:ship:concord
+		g.S.current = int(g.mothers.by_id("%s:%s" % [q[1], q[2]]).wi)
+		g.exchange._swap(g.exchange.MOTHER, g.mothers.dock_opts("%s:%s" % [q[1], q[2]]))
+	elif q[0] == "den":                   # den:kitchens, a criminal base
+		g.dens.find(q[1])
+		g.S.current = int(g.dens.one(q[1]).wi)
+		g.exchange._swap(g.exchange.LAIR, g.dens.dock_opts(q[1]))
+	elif q[0] == "near":                  # near:kitchens, the Local map beside one
+		g.dens.find(q[1])
+		g.S.current = int(g.dens.one(q[1]).wi)
+		g.rocks.ensure(int(g.S.current))
+		g.S.player = g.dens.pos(q[1]) + Vector2(0, 900)
 
 func _process(_dt: float) -> bool:
 	frame += 1
@@ -126,5 +136,5 @@ func _process(_dt: float) -> bool:
 		return false
 	since += 1
 	if since == 20 and not str(stops[at]).ends_with("hud"):
-		g.ui.open("local" if str(stops[at]).begins_with("local") else "area")
+		g.ui.open("local" if str(stops[at]).split(":")[0] in ["local", "near"] else "area")
 	return false

@@ -116,6 +116,8 @@ func _dock() -> Dictionary:
 	var held: String = "" if home or g.get("orgs") == null else g.orgs.dock_refusal(g.db.system_of(int(g.S.current)))
 	if pt.has("mother"):
 		held = g.mothers.refusal(g.mothers.by_id(str(pt.mother)))
+	elif pt.has("lair"):
+		held = g.dens.refusal(str(pt.lair))
 	return {"kind": "dock", "text": ("Land at " if home else "Dock at ") + nm, "short": "LAND" if home else "DOCK",
 		"pos": pt.door if home else pt.entry, "held": held, "run": func(): return g.exchange.dock(pt)}
 

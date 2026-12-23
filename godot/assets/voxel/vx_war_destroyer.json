@@ -71,5 +71,28 @@
   ]
  },
  "parts": {},
- "fine": 0.5
+ "fine": 0.5,
+ "works": [
+  {
+   "at": [
+    -46.5,
+    0.0,
+    19.6
+   ],
+   "move": "aim",
+   "arc": 1.15,
+   "drive": [
+    "fire"
+   ],
+   "face": 3.1416,
+   "tip": 17.4,
+   "model": "vx_wk_war_destroyer_0",
+   "pivot": [
+    6.75,
+    0.0,
+    0.85
+   ]
+  }
+ ],
+ "bare": true
 }

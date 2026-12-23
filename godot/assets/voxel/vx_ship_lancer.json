@@ -127,5 +127,95 @@
   ]
  },
  "parts": {},
- "fine": 0.48
+ "fine": 0.48,
+ "works": [
+  {
+   "model": "vx_wk_rail",
+   "scale": 1.15,
+   "at": [
+    -14,
+    0,
+    30.96
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "model": "vx_wk_rail",
+   "scale": 1.15,
+   "at": [
+    -20,
+    38,
+    17.28
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "model": "vx_wk_rail",
+   "scale": 1.15,
+   "at": [
+    -20,
+    -38,
+    17.28
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "model": "vx_wk_missile",
+   "scale": 1.15,
+   "round": 0,
+   "at": [
+    -14,
+    0,
+    33.26
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "model": "vx_wk_missile",
+   "scale": 1.15,
+   "round": 1,
+   "at": [
+    -20,
+    38,
+    19.58
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "model": "vx_wk_missile",
+   "scale": 1.15,
+   "round": 2,
+   "at": [
+    -20,
+    -38,
+    19.58
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  }
+ ],
+ "bare": false
 }

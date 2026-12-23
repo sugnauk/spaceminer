@@ -15,7 +15,7 @@ func ok(c: bool, what: String):
 
 func suites() -> Array:
 	return [test_split, test_material_trade, test_output_export, test_local_cost, test_bench, test_grid_match, test_craft_gear, test_upgrade_mats, test_ship_marks, test_upgrade_refund, test_sustained,
-		test_goal_plan, test_make_it, test_corp_level, test_save_compat]
+		test_goal_plan, test_make_it, test_corp_level, test_save_compat, test_only_miners_mine, test_ship_parts]
 
 func run_all():
 	for s in suites():
@@ -490,3 +490,110 @@ func test_save_compat():
 	for e in ["", ".bak1", ".bak2"]:
 		if FileAccess.file_exists(path + e):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path + e))
+
+# ------------------------------------------------- mining ships and moving parts
+
+func _hull_of(key: String) -> int:
+	for i in range(g.db.data.HULLS.size()):
+		if str(g.db.hull(i).key) == key:
+			return i
+	return -1
+
+## Only a hull with a mining mount cuts rock; the starter always can, and what
+## was spent on mining on any other ship comes back.
+func test_only_miners_mine():
+	var keys: Array = []
+	for i in range(g.db.data.HULLS.size()):
+		if g.db.mines(i):
+			keys.append(str(g.db.hull(i).key))
+	keys.sort()
+	ok(keys == ["bastion", "cutter", "dreadminer", "forge", "prospector", "skiff", "worldbreaker", "wraith"], "the mining ships are %s" % ", ".join(keys))
+	ok(g.db.mines(g.db.starter), "the free starter mines, so nobody is ever without a mining ship")
+	var fighter := _hull_of("kestrel")
+	var r: Dictionary = g.world().rocks[0]
+	for k in [g.db.starter, fighter]:
+		if not g.S.hull_owned.has(k):
+			g.S.hull_owned.append(k)
+		g.S.hull_id = k
+		g.ship.compute()
+		g.S.player = r.p + Vector2(float(r.size) + 40.0, 0)
+		var hit: bool = g.ship.fire(0.1, true, false, Vector2.ZERO)
+		ok(hit == (k == g.db.starter), "%s %s" % [g.db.hull(k).name, "cuts rock" if k == g.db.starter else "has no laser to cut with"])
+	ok(g.ship.mine_hint().contains(str(g.db.hull(g.db.starter).name)), "it tells you which of your ships mines: %s" % g.ship.mine_hint())
+	ok(g.ups.lock("laser") != "" and g.ups.lock("range") != "" and g.ups.lock("engine") == "", "no mining marks for a fighter")
+	# an older save with mining marks, a crafted mod and a bought one on a fighter
+	var s: Dictionary = g.new_state(true)
+	s.version = g.saver.VERSION
+	s.hull_owned = [g.db.starter, fighter]
+	s.ship_ups.marks = {str(fighter): {"laser": 2, "engine": 1}, str(g.db.starter): {"laser": 3}}
+	s.mods = {str(fighter): ["focus", "gyros"]}
+	s[g.crafting.store_key].fitted = {str(fighter): {"mining": 1, "speed": 1}}
+	s.credits = 100.0
+	var had := 0
+	for n in s.stock:
+		had += int(n)
+	s = g.saver.migrate(s)
+	var price: Array = g.db.data.UP_PRICE["S"]
+	ok(is_equal_approx(float(s.credits), 100.0 + float(price[0]) + float(price[1]) + 3000.0), "its mining marks and lenses pay back their price (%d)" % int(s.credits))
+	var now := 0
+	for n in s.stock:
+		now += int(n)
+	ok(now > had, "and the mod its materials")
+	ok(s.ship_ups.marks[str(fighter)] == {"engine": 1} and int(s.ship_ups.marks[str(g.db.starter)].laser) == 3 and s.mods[str(fighter)] == ["gyros"]
+		and s[g.crafting.store_key].fitted[str(fighter)] == {"speed": 1}, "everything else stays fitted")
+	var after := float(s.credits)
+	s = g.saver.migrate(s)
+	ok(is_equal_approx(float(s.credits), after), "and only once")
+
+## Every part a hull lists is there to draw, and missiles leave their rails.
+func test_ship_parts():
+	var Parts = load("res://src/art/ship_parts.gd")
+	var dir := "res://assets/voxel/"
+	var bad: Array = []
+	var moving := 0
+	for f in DirAccess.get_files_at(dir):
+		if not f.ends_with(".json") or f.contains("_wk_"):
+			continue
+		var m = JSON.parse_string(FileAccess.get_file_as_string(dir + f))
+		if not m is Dictionary or not m.has("works"):
+			continue
+		moving += 1
+		if m.get("bare", false) and not FileAccess.file_exists(dir + f.replace(".json", "_bare.json")):
+			bad.append(f + " bare")
+		for p in m.works:
+			var nm := "vx_wk_head_lens" if str(p.model) == "@mine" else str(p.model)
+			if not FileAccess.file_exists(dir + nm + ".json") or not p.has("at"):
+				bad.append("%s %s" % [f, nm])
+	ok(moving >= 45 and bad.is_empty(), "%d ships have moving parts, all there %s" % [moving, str(bad)])
+	for w in g.db.data.EQUIPMENT.weapon:
+		ok(FileAccess.file_exists(dir + "vx_wk_head_%s.json" % str(g.mfx.HEAD_BY_NAME.get(str(w.name), g.mfx.HEAD_BY_KIND.get(str(w.kind), "")))), "%s has a head on the hull" % w.name)
+	var v = Voxels.new()
+	var st: Dictionary = Parts.state()
+	st.missiles = 3
+	Parts.run(v, "toy", st, 0.05)
+	ok(Parts.pose(v, "toy", st).size() == 5, "three of four rails full, a drill and a gun")
+	st.missiles = 2
+	Parts.run(v, "toy", st, 0.05)
+	ok(Parts.pose(v, "toy", st).size() == 4, "one fired")
+	st.missiles = 4
+	for i in range(60):
+		Parts.run(v, "toy", st, 0.05)
+	ok(Parts.pose(v, "toy", st).size() == 6, "all four slide back in")
+	st.want.mine = 1.0
+	Parts.run(v, "toy", st, 0.5)
+	ok(float(st.ph[4]) > 0.5, "the drill turns while you mine")
+	st.aim = 1.0
+	for i in range(40):
+		Parts.run(v, "toy", st, 0.05)
+	ok(absf(float(st.aims[5]) - 0.8) < 0.02, "a gun swings as far as its arc")
+
+## A made-up hull: four missiles, a drill and a gun.
+class Voxels extends RefCounted:
+	var hull := {"works": []}
+	func _init():
+		for i in range(4):
+			hull.works.append({"model": "a", "at": [0, i, 0], "round": i})
+		hull.works.append({"model": "b", "at": [9, 0, 0], "move": "spin", "axis": "x", "rate": 4.0, "drive": ["mine"]})
+		hull.works.append({"model": "c", "at": [0, 0, 0], "move": "aim", "arc": 0.8, "drive": ["fire"]})
+	func sprite(_n: String):
+		return hull

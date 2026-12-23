@@ -135,5 +135,108 @@
   ]
  },
  "parts": {},
- "fine": 0.675
+ "fine": 0.675,
+ "works": [
+  {
+   "at": [
+    54.0,
+    0.0,
+    36.4
+   ],
+   "move": "aim",
+   "arc": 1.15,
+   "drive": [
+    "fire"
+   ],
+   "face": 0.0,
+   "tip": 31.5,
+   "model": "vx_wk_war_dreadnought_0",
+   "pivot": [
+    -10.8,
+    0.0,
+    0.962
+   ]
+  },
+  {
+   "at": [
+    22.5,
+    0.0,
+    45.1
+   ],
+   "move": "aim",
+   "arc": 1.15,
+   "drive": [
+    "fire"
+   ],
+   "face": 0.0,
+   "tip": 30.0,
+   "model": "vx_wk_war_dreadnought_1",
+   "pivot": [
+    -11.925,
+    0.0,
+    0.55
+   ]
+  },
+  {
+   "at": [
+    -85.5,
+    0.0,
+    36.1
+   ],
+   "move": "aim",
+   "arc": 1.15,
+   "drive": [
+    "fire"
+   ],
+   "face": 3.1416,
+   "tip": 22.5,
+   "model": "vx_wk_war_dreadnought_2",
+   "pivot": [
+    7.65,
+    0.0,
+    0.662
+   ]
+  },
+  {
+   "at": [
+    43.5,
+    37.5,
+    28.0
+   ],
+   "move": "aim",
+   "arc": 1.4,
+   "drive": [
+    "fire"
+   ],
+   "face": 0.0,
+   "tip": 19.5,
+   "model": "vx_wk_war_dreadnought_3",
+   "pivot": [
+    -7.125,
+    0.037,
+    0.662
+   ]
+  },
+  {
+   "at": [
+    43.5,
+    -37.5,
+    28.0
+   ],
+   "move": "aim",
+   "arc": 1.4,
+   "drive": [
+    "fire"
+   ],
+   "face": 0.0,
+   "tip": 19.5,
+   "model": "vx_wk_war_dreadnought_4",
+   "pivot": [
+    -7.125,
+    -0.037,
+    0.662
+   ]
+  }
+ ],
+ "bare": true
 }

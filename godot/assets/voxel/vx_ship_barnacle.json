@@ -106,5 +106,151 @@
   ]
  },
  "parts": {},
- "fine": 0.5
+ "fine": 0.5,
+ "works": [
+  {
+   "at": [
+    20,
+    26,
+    19
+   ],
+   "move": "turn",
+   "sweep": -0.2,
+   "amp": 0.16,
+   "wave": 1.8,
+   "drive": [
+    "salvage",
+    "tractor"
+   ],
+   "side": true,
+   "name": "arm",
+   "model": "vx_wk_ship_barnacle_0",
+   "pivot": [
+    -15.25,
+    -7.75,
+    5.5
+   ]
+  },
+  {
+   "at": [
+    20,
+    -26,
+    19
+   ],
+   "move": "turn",
+   "sweep": -0.2,
+   "amp": 0.16,
+   "wave": 1.8,
+   "drive": [
+    "salvage",
+    "tractor"
+   ],
+   "side": true,
+   "name": "arm-",
+   "s": -1,
+   "model": "vx_wk_ship_barnacle_1",
+   "pivot": [
+    -15.25,
+    7.75,
+    5.5
+   ]
+  },
+  {
+   "at": [
+    40,
+    38,
+    18
+   ],
+   "move": "turn",
+   "sweep": 0.3,
+   "amp": 0.22,
+   "wave": 1.8,
+   "drive": [
+    "salvage",
+    "tractor"
+   ],
+   "side": true,
+   "name": "fore",
+   "of": "arm",
+   "model": "vx_wk_ship_barnacle_2",
+   "pivot": [
+    -11.0,
+    6.5,
+    4.5
+   ]
+  },
+  {
+   "at": [
+    40,
+    -38,
+    18
+   ],
+   "move": "turn",
+   "sweep": 0.3,
+   "amp": 0.22,
+   "wave": 1.8,
+   "drive": [
+    "salvage",
+    "tractor"
+   ],
+   "side": true,
+   "name": "fore-",
+   "of": "arm-",
+   "s": -1,
+   "model": "vx_wk_ship_barnacle_3",
+   "pivot": [
+    -11.0,
+    -7.25,
+    4.5
+   ]
+  },
+  {
+   "at": [
+    55.5,
+    28,
+    16
+   ],
+   "move": "turn",
+   "sweep": 0.2,
+   "amp": 0.45,
+   "wave": 5.4,
+   "drive": [
+    "salvage",
+    "tractor"
+   ],
+   "side": true,
+   "of": "fore",
+   "model": "vx_wk_ship_barnacle_4",
+   "pivot": [
+    -6.75,
+    0.25,
+    2.5
+   ]
+  },
+  {
+   "at": [
+    55.5,
+    -28,
+    16
+   ],
+   "move": "turn",
+   "sweep": 0.2,
+   "amp": 0.45,
+   "wave": 5.4,
+   "drive": [
+    "salvage",
+    "tractor"
+   ],
+   "side": true,
+   "of": "fore-",
+   "s": -1,
+   "model": "vx_wk_ship_barnacle_5",
+   "pivot": [
+    -6.75,
+    -1.0,
+    2.5
+   ]
+  }
+ ],
+ "bare": true
 }

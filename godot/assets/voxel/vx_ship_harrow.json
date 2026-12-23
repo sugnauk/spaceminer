@@ -99,9 +99,9 @@
   ],
   "fit_turret": [
    [
-    -3.75,
-    -3.75,
-    36.0
+    -18,
+    0,
+    36.34
    ]
   ],
   "fit_gun": [
@@ -132,5 +132,153 @@
   ]
  },
  "parts": {},
- "fine": 0.475
+ "fine": 0.475,
+ "works": [
+  {
+   "model": "vx_wk_rail",
+   "scale": 1.2,
+   "at": [
+    -34,
+    0,
+    33.49
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "model": "vx_wk_rail",
+   "scale": 1.2,
+   "at": [
+    0,
+    22,
+    19.95
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "model": "vx_wk_rail",
+   "scale": 1.2,
+   "at": [
+    0,
+    -22,
+    19.95
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "model": "vx_wk_rail",
+   "scale": 1.2,
+   "at": [
+    0,
+    30,
+    29.21
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "model": "vx_wk_rail",
+   "scale": 1.2,
+   "at": [
+    0,
+    -30,
+    29.21
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "model": "vx_wk_missile",
+   "scale": 1.2,
+   "round": 0,
+   "at": [
+    -34,
+    0,
+    35.89
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "model": "vx_wk_missile",
+   "scale": 1.2,
+   "round": 1,
+   "at": [
+    0,
+    22,
+    22.35
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "model": "vx_wk_missile",
+   "scale": 1.2,
+   "round": 2,
+   "at": [
+    0,
+    -22,
+    22.35
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "model": "vx_wk_missile",
+   "scale": 1.2,
+   "round": 3,
+   "at": [
+    0,
+    30,
+    31.61
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "model": "vx_wk_missile",
+   "scale": 1.2,
+   "round": 4,
+   "at": [
+    0,
+    -30,
+    31.61
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  }
+ ],
+ "bare": false
 }

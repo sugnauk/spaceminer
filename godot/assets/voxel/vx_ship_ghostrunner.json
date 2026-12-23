@@ -118,5 +118,53 @@
   ]
  },
  "parts": {},
- "fine": 0.48
+ "fine": 0.48,
+ "works": [
+  {
+   "at": [
+    -19,
+    0,
+    20.8
+   ],
+   "move": "slide",
+   "out": [
+    0,
+    6,
+    0
+   ],
+   "drive": [
+    "tractor"
+   ],
+   "model": "vx_wk_ship_ghostrunner_0",
+   "pivot": [
+    0.44,
+    -2.88,
+    4.24
+   ]
+  },
+  {
+   "at": [
+    -19,
+    0,
+    20.8
+   ],
+   "move": "slide",
+   "out": [
+    0,
+    -6,
+    0
+   ],
+   "drive": [
+    "tractor"
+   ],
+   "s": -1,
+   "model": "vx_wk_ship_ghostrunner_1",
+   "pivot": [
+    0.44,
+    2.88,
+    4.24
+   ]
+  }
+ ],
+ "bare": true
 }

@@ -158,5 +158,182 @@
   ]
  },
  "parts": {},
- "fine": 0.635
+ "fine": 0.635,
+ "works": [
+  {
+   "model": "vx_wk_rail",
+   "scale": 1.5,
+   "at": [
+    70,
+    17,
+    30.48
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "model": "vx_wk_rail",
+   "scale": 1.5,
+   "at": [
+    70,
+    -17,
+    30.48
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "model": "vx_wk_rail",
+   "scale": 1.5,
+   "at": [
+    38,
+    26,
+    30.48
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "model": "vx_wk_rail",
+   "scale": 1.5,
+   "at": [
+    38,
+    -26,
+    30.48
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "model": "vx_wk_rail",
+   "scale": 1.5,
+   "at": [
+    12,
+    26,
+    30.48
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "model": "vx_wk_rail",
+   "scale": 1.5,
+   "at": [
+    12,
+    -26,
+    30.48
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "model": "vx_wk_missile",
+   "scale": 1.5,
+   "round": 0,
+   "at": [
+    70,
+    17,
+    33.48
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "model": "vx_wk_missile",
+   "scale": 1.5,
+   "round": 1,
+   "at": [
+    70,
+    -17,
+    33.48
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "model": "vx_wk_missile",
+   "scale": 1.5,
+   "round": 2,
+   "at": [
+    38,
+    26,
+    33.48
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "model": "vx_wk_missile",
+   "scale": 1.5,
+   "round": 3,
+   "at": [
+    38,
+    -26,
+    33.48
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "model": "vx_wk_missile",
+   "scale": 1.5,
+   "round": 4,
+   "at": [
+    12,
+    26,
+    33.48
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "model": "vx_wk_missile",
+   "scale": 1.5,
+   "round": 5,
+   "at": [
+    12,
+    -26,
+    33.48
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  }
+ ],
+ "bare": false
 }

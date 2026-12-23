@@ -106,6 +106,9 @@ func _stations(v):
 		g.vworld.draw_station(v, g.S.worlds[wi])
 	for m in g.mothers.here(wi):
 		g.mothers._draw(v, m, m.p)
+	for m in g.dens.here(wi):
+		if g.dens.found(str(m.id)):         # a criminal base shows once you know of it
+			g.dens._draw(v, m)
 	if wi == int(g.S.current):
 		for gt in g.gates.here_list():
 			v.put("vx_gate_frame", gt.p, (gt.dir as Vector2).angle(), g.gates.MODEL_SCALE)

@@ -75,6 +75,19 @@ func beacons(v, p: Vector2, a: float, r: float):
 	var port := fmod(float(g.time) * 2.2, 1.0) < 0.5
 	v.add_light(p + Vector2(0, r * (-0.3 if port else 0.3)).rotated(a), 16.0, 60.0, Color("#ff3b3b") if port else Color("#4aa8ff"), 1.1)
 
+const TURRET_ZOOM := 0.3       # further out than this a warship's turrets stay still
+
+## A warship's turrets: on what it last shot at, ahead when that was a while
+## ago. null: too small on screen to tell, so it is drawn in one piece.
+func war_parts(v, s: Dictionary, model: String, a: float):
+	if float(g.zoom) < TURRET_ZOOM or g.vworld.fit.Parts.works(v, model).is_empty():
+		return null
+	var at = null
+	var since: float = float(g.time) - float(s.get("fx_t", -99.0))
+	if since < 2.5 and s.has("fx_to"):
+		at = ((s.fx_to as Vector2) - (s.p as Vector2)).angle()
+	return g.vworld.fit.parts.of_ship(v, model, int(s.id), a, at, since < 0.15, 1.0)
+
 ## Voxel pass (called from the voxel layer).
 func draw_voxel(v, wi: int):
 	var d = g.drawer
@@ -111,7 +124,7 @@ func draw_voxel(v, wi: int):
 					beacons(v, s.p, sa, v.size_of(str(cs[0])).y * float(cs[1]))
 		elif nm != "" and g.vworld.has_method("draw_ship"):
 			var hitf := clampf(float(s.get("hit_t", 0.0)), 0.0, 1.0)
-			g.vworld.draw_ship(v, fac, "turret" if str(s.cls) == "pdturret" else str(s.cls), s.p, sa, hitf, up)
+			g.vworld.draw_ship(v, fac, "turret" if str(s.cls) == "pdturret" else str(s.cls), s.p, sa, hitf, up, war_parts(v, s, nm, sa))
 			if str(s.cls) != "pdturret" and (str(s.state) != "idle" or fac != "you"):
 				g.vworld.ship_plumes(fac, nm, s.p, sa, 0.8)
 		else:
@@ -123,7 +136,7 @@ func draw_voxel(v, wi: int):
 				for e in v.anchor(str(m[0]), "engine", s.p, sa, float(m[1])):
 					v.add_light(e - Vector2.from_angle(sa) * 6.0, 5.0, 40.0, glow(fac), 0.8)
 		if s.has("fx_t") and float(g.time) - float(s.fx_t) < 0.15:
-			g.vworld.faction_beam(fac, s.p, s.fx_to, clampf(sqrt(g.combat.dps(s)) * 0.25, 0.6, 3.0))
+			g.vworld.faction_beam(fac, g.vworld.fit.parts.foe_muzzle(v, nm, int(s.id), s.p, sa, int(float(s.fx_t) * 7.0)) if nm != "" and cs.is_empty() else s.p, s.fx_to, clampf(sqrt(g.combat.dps(s)) * 0.25, 0.6, 3.0))
 	if g.get("battle") != null:
 		g.battle.draw_voxel(v)
 	for x in w.get("wrecks", []):

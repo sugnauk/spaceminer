@@ -127,5 +127,66 @@
   ]
  },
  "parts": {},
- "fine": 0.5
+ "fine": 0.5,
+ "works": [
+  {
+   "model": "vx_wk_rail",
+   "scale": 1.0,
+   "at": [
+    -21,
+    35,
+    12.75
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "model": "vx_wk_rail",
+   "scale": 1.0,
+   "at": [
+    -21,
+    -35,
+    12.75
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "model": "vx_wk_missile",
+   "scale": 1.0,
+   "round": 0,
+   "at": [
+    -21,
+    35,
+    14.75
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "model": "vx_wk_missile",
+   "scale": 1.0,
+   "round": 1,
+   "at": [
+    -21,
+    -35,
+    14.75
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  }
+ ],
+ "bare": false
 }

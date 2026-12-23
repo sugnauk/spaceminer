@@ -442,7 +442,7 @@ func belt_grid(v: VBoxContainer, w: float):
 	n += int(bo.STIM_MAX) + int(bo.EACH_MAX) * bo.SUPPLIES.size()
 	for i in range(n - bx):
 		ghosts.append("medpen" if i < int(bo.STIM_MAX) else "grenade")
-	for k in bo.STIMS + bo.SUPPLIES:
+	for k in bo.STIMS + bo.COOKED + bo.SUPPLIES:
 		if k == bo.SUPPLIES[0]:
 			bx = n - int(bo.EACH_MAX) * bo.SUPPLIES.size()
 		for j in range(bo.count(k)):
@@ -469,7 +469,7 @@ func belt_grid(v: VBoxContainer, w: float):
 				acts.append(["Store 1 in the med station", func(): gr.med_to_ship(1), not at_ship or int(gr.st().medcab) >= int(gr.capacity().meds)])
 			"boost":
 				var bk: String = t.boost
-				if g.boosts.STIMS.has(bk):
+				if g.boosts.is_stim(bk):
 					var set_it: bool = g.boosts.ready_stim() == bk
 					acts.append(["Ready for " + g.controls.label("stim"), func(): p.st()["stim"] = bk, set_it])
 				elif bk != "cell":

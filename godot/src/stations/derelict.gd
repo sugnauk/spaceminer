@@ -503,7 +503,7 @@ func generate_ship():
 		hd = {"key": "packhorse", "cls": "M", "role": "Cheapest bulk hauler"}
 	var dm: Array = mission.get("dims", [])
 	var dims := Vector2(float(dm[0]), float(dm[1])) if dm.size() == 2 else ShipPlan.shuttle_dims(str(mission.get("model", "vx_ship_packhorse")))
-	var sz := ShipPlan.size_for(dims, str(hd.get("cls", "M")))
+	var sz := ShipPlan.size_for(dims, str(hd.get("cls", "M")), hd)
 	var centre := Vector2((pad + sz.x * 0.5) * T, (pad + (sz.y + 2) * 0.5) * T)
 	layout = ShipPlan.new(str(hd.get("key", "")), centre, dims, hd)
 	layout.build(null, 0.0)
@@ -1490,7 +1490,7 @@ func stim() -> bool:
 	if not g.boosts.use_stim(self):
 		if t - float(player.get("stim_warn", -9.0)) > 2.0:
 			player.stim_warn = t
-			g.notify("%s is still working" % str(g.boosts.ITEMS[g.boosts.on].name) if g.boosts.active() else "No stims: buy them at a stim shop", Color("#ffb347"))
+			g.notify("%s is still working" % str(g.boosts.ITEMS[g.boosts.on].name) if g.boosts.active() else "You're still coming down: nothing else will take" if g.boosts.crashing() else "No stims: buy them at a stim shop", Color("#ffb347"))
 		return false
 	var it: Dictionary = g.boosts.ITEMS[g.boosts.on]
 	g.notify("%s: %s" % [str(it.name), g.boosts.text(g.boosts.on)], Color(str(it.col)))
@@ -1774,6 +1774,11 @@ func target_of(e: Dictionary) -> Dictionary:
 				best = {"p": o.p, "ally": null, "foe": o}
 	return best
 
+## Where one of them heads with nobody in sight: after you, unless the place
+## has something they want more (planets/field_jobs.gd).
+func quarry(_e: Dictionary) -> Vector2:
+	return player.p
+
 func step_enemy(e: Dictionary, dt: float):
 	e.hit = maxf(0.0, float(e.hit) - dt * 4.0)
 	brood.kind(e)                              # settles which husks are soldiers
@@ -1839,7 +1844,7 @@ func step_enemy(e: Dictionary, dt: float):
 	if (e.get("vip", false) or e.get("runner", false)) and pod_p != Vector2.INF:
 		flee(e, dt)
 		return
-	var tp: Vector2 = tg.p if not tg.is_empty() else player.p
+	var tp: Vector2 = tg.p if not tg.is_empty() else quarry(e)
 	var d: Vector2 = tp - e.p
 	var see := not tg.is_empty()
 	if brood.act(e, tg, sp, dt):
@@ -1921,14 +1926,14 @@ func fly(p: Vector2, step: Vector2) -> Vector2:
 ## Snipers keep their distance, paint you with a laser, then fire one
 ## heavy round. Breaking line of sight cancels the shot.
 func step_sniper(e: Dictionary, tg: Dictionary, dt: float):
-	var tp: Vector2 = tg.p if not tg.is_empty() else player.p
+	var tp: Vector2 = tg.p if not tg.is_empty() else quarry(e)
 	var d: Vector2 = tp - e.p
 	var sp: float = float(e.speed)
 	if tg.is_empty():
 		e.snipe = 0.0
 		# go looking, but carefully
 		if e.to.distance_to(e.p) < 6.0:
-			e.to = cover_spot(e) if rng.randf() < 0.5 else player.p
+			e.to = cover_spot(e) if rng.randf() < 0.5 else quarry(e)
 		chase(e, e.to, sp * 0.7, dt, false)
 		return
 	e.face = turn(float(e.face), d.angle(), dt, 6.0)

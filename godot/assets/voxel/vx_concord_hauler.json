@@ -43,5 +43,28 @@
   ]
  },
  "parts": {},
- "fine": 0.43
+ "fine": 0.43,
+ "works": [
+  {
+   "at": [
+    -1.5,
+    0.0,
+    20.5
+   ],
+   "move": "aim",
+   "arc": 1.15,
+   "drive": [
+    "fire"
+   ],
+   "face": 0.0,
+   "tip": 7.5,
+   "model": "vx_wk_concord_hauler_0",
+   "pivot": [
+    -3.435,
+    0.0,
+    1.795
+   ]
+  }
+ ],
+ "bare": true
 }
