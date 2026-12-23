@@ -14,6 +14,9 @@ const Giants := preload("res://src/planets/giants/giants.gd")
 const Derelict := preload("res://src/stations/derelict.gd")
 const Loot := preload("res://src/onfoot/crate_loot.gd")
 const Personal := preload("res://src/onfoot/personal.gd")
+const Rarity := preload("res://src/onfoot/rarity.gd")
+const Reveal := preload("res://src/ui/loot_reveal.gd")
+const ShopItems := preload("res://src/stations/shop_items.gd")
 const N := 400                   # jobs looked at: far more than any list is long
 
 var t
@@ -26,7 +29,7 @@ func _init(tests):
 	h = preload("res://src/tests/tests_missions.gd").new(tests)
 
 func suites() -> Array:
-	return [test_ships, test_foes, test_animals, test_goods, test_gear, test_crates, test_landing_again, test_kit, test_convoy, test_stolen, test_calls]
+	return [test_ships, test_foes, test_animals, test_goods, test_gear, test_crates, test_reveal, test_tiers, test_landing_again, test_kit, test_convoy, test_stolen, test_calls]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -214,6 +217,76 @@ func test_crates():
 				if str(e.k) != "cr" and sp in ["gun", "suit"]:
 					ok(Loot.band_of(str(e.k)) >= mini(b, 2), "%s belongs in band %d" % [e.k, b])
 	g.scenes.exit({})
+
+## A crate is searched one find at a time (ui/loot_reveal.gd): what is still
+## covered can't be taken, and what was found stays found.
+func test_reveal():
+	t.fresh()
+	if g.scenes.in_mode():
+		g.scenes.exit({})
+	var room = h._board("clear", 4243, {"foe": "guard", "mtwist": null, "dil": null})
+	var c := {"p": room.player.p, "open": false, "rare": false}
+	room.crates.append(c)
+	room.open_crate(c)
+	var its: Array = c.items
+	ok(its.size() > 1 and Reveal.found(its).is_empty(), "a crate opens with everything covered")
+	ok(g.loadout.take_all(Reveal.found(its)).is_empty(), "nothing to take before the search")
+	var cards := _reveals()
+	ok(cards.size() == 1, "the crate's screen searches it (%d)" % cards.size())
+	if cards.is_empty():
+		g.scenes.exit({})
+		return
+	cards[0].search(0.9)
+	var n1: int = Reveal.found(its).size()
+	ok(n1 >= 1 and n1 < its.size(), "the first finds come up first (%d of %d)" % [n1, its.size()])
+	room.close_loot()
+	room.open_crate(c)
+	ok(Reveal.found(its).size() == n1, "what you found stays found if you close it")
+	for x in _reveals():
+		for i in range(60):
+			x.search(0.5)
+	ok(Reveal.found(its).size() == its.size(), "and the search ends with all of it uncovered")
+	g.scenes.exit({})
+
+func _reveals() -> Array:
+	return g.get_tree().root.find_children("*", "HFlowContainer", true, false).filter(func(n): return n.get_script() == Reveal and not n.is_queued_for_deletion())
+
+## One set of tiers for the whole game (onfoot/rarity.gd): prices and strength
+## follow them, and no shop sells a Relic.
+func test_tiers():
+	t.fresh()
+	if g.scenes.in_mode():
+		g.scenes.exit({})
+	var lo = g.loadout
+	ok([lo.tier_of("gun:rifle:0"), lo.tier_of("gun:rifle:2"), lo.tier_of("chip"), lo.tier_of("jewel")] == [0, 2, Rarity.of("chip"), 3], "guns and valuables have a tier")
+	var flat: Array = []
+	for l in Loot.TABLE[0] + Loot.TABLE[1] + Loot.TABLE[2] + Loot.TABLE[3]:
+		var k := str(l[1])
+		if lo.LOOT.has(k) and not ResourceLoader.exists("res://assets/voxel/vx_find_%s.png" % k):
+			flat.append(k)
+	ok(flat.is_empty(), "every valuable of a crate has a model %s" % str(flat))
+	for r in range(1, 4):
+		ok(Rarity.PRICE[r] > Rarity.PRICE[r - 1] and Personal.RARITY_MULT[r] > Personal.RARITY_MULT[r - 1] and g.personal.mag_mult(r) > g.personal.mag_mult(r - 1), "%s guns cost more and are stronger" % Rarity.title(r))
+	var it = ShopItems.new(g)
+	var fine := 0
+	var bad: Array = []
+	for i in range(40):
+		g.S.play_time = ShopItems.FINE_T * i + 10.0
+		var guns: Array = it.graded([{"kind": "gun", "key": "smg"}, {"kind": "gun", "key": "rifle"}, {"kind": "gun", "key": "dmr"}])
+		var cheap: Dictionary = guns.reduce(func(a, b): return a if g.personal.WEAPONS[a.key].price <= g.personal.WEAPONS[b.key].price else b)
+		if int(cheap.get("r", 0)) > 0 or guns.any(func(x): return int(x.get("r", 0)) > 2):
+			bad.append(i)
+		fine += guns.filter(func(x): return int(x.get("r", 0)) == 2).size()
+		if guns.filter(func(x): return int(x.get("r", 0)) == 1).size() != 1:
+			bad.append(i)
+	ok(bad.is_empty() and fine > 15 and fine < 38, "a shop has one Rare gun, sometimes an Epic, never a Relic (%d of 40 %s)" % [fine, bad])
+	var cr0 := float(g.S.credits)
+	g.S.credits = 1.0e6
+	var p: float = it.gun_price("dmr", 2)
+	ok(p > it.gun_price("dmr", 1) and it.gun_price("dmr", 1) > it.gun_price("dmr", 0), "a better copy costs more")
+	ok(g.personal.buy_gun("dmr", 2, p) and is_equal_approx(float(g.S.credits), 1.0e6 - p), "and costs what the tag says")
+	ok((lo.equipped() + lo.stowed()).any(func(x): return str(x.key) == "dmr" and int(x.r) == 2), "you get the copy you paid for")
+	g.S.credits = cr0
 
 ## Landing again doesn't fill the crates you emptied.
 func test_landing_again():

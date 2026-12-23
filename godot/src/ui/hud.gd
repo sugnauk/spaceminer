@@ -773,7 +773,7 @@ func refresh_hud():
 		front.queue_redraw()
 	# status line: one dim line for the other careers' readouts
 	var lt: Array = []
-	for t_ in [g.base.hud_text(), g.flagship.hud_text() if g.get("flagship") != null else "", g.contraband.hud_text(), g.nav.hud_text() if g.get("nav") != null else "", g.gates.hud_text() if g.get("gates") != null else "", g.universe.hud_text(), g.merchant.hud_text(), g.explore.hud_text(), g.ground.hud_text(), g.merc.hud_text(), g.outlaws.hud_text(), g.gevents.hud_text(), g.haul.hud_text(), g.roles.hud_text(), g.rfx.hud_text() if g.get("rfx") != null else ""]:
+	for t_ in [g.base.hud_text(), g.flagship.hud_text() if g.get("flagship") != null else "", g.contraband.hud_text(), g.nav.hud_text() if g.get("nav") != null else "", g.gates.hud_text() if g.get("gates") != null else "", g.universe.hud_text(), g.merchant.hud_text(), g.explore.hud_text(), g.ground.hud_text(), g.losses.hud_text(), g.merc.hud_text(), g.outlaws.hud_text(), g.gevents.hud_text(), g.haul.hud_text(), g.roles.hud_text(), g.rfx.hud_text() if g.get("rfx") != null else ""]:
 		if t_ != "":
 			lt.append(t_)
 	_put(status_lbl, "  ·  ".join(lt))

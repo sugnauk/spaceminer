@@ -169,6 +169,8 @@ func _ready():
 		"research", "discover", "discover_big", "clear", "contract", "achievement", "tick", "warp", "overheat", "clamp", "crunch",
 		"ui_open", "ui_close", "notify", "alert", "swoop", "laser_spool", "fracture", "purchase", "panel", "place",
 		"hangar_klaxon", "hangar_door", "hangar_seal",
+		# searching a crate, and a note per tier (ui/loot_reveal.gd)
+		"loot_search", "loot_0", "loot_1", "loot_2", "loot_3",
 		# gun overhaul: a report per kind of gun (personal.gd WEAPONS sfx)
 		"gun_light", "gun_smg", "gun_rifle", "gun_heavy", "gun_shotgun", "gun_lmg", "gun_dmr", "gun_thump", "gun_plasma", "pump",
 		"gun_lever", "gun_slab", "gun_battle", "gun_rail", "gun_drum", "gun_siege", "gun_sawn", "gun_rivet", "gun_flame", "gun_saw",

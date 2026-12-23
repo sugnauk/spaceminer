@@ -586,7 +586,7 @@ func test_mod_rules():
 	var had: Array = (p.st().guns as Array).duplicate(true)
 	p.st().guns = [gd.duplicate(true)]
 	p.st().gun = 0
-	var box: Dictionary = lo.make_box({"id": "t_mods", "site": "", "wi": 0}, Vector2.ZERO)
+	var box: Dictionary = lo.make_box("t_mods", "", 0, Vector2.ZERO)
 	ok(box.items.any(func(it): return str(it.k) == k), "so does a body box")
 	lo.boxes().erase(box)
 	# found guns

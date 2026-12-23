@@ -15,6 +15,7 @@ const Boosts := preload("res://src/onfoot/boosts.gd")
 const GunMods := preload("res://src/onfoot/gun_mods.gd")
 const Guns := preload("res://src/onfoot/gun_data.gd")
 const Loadout := preload("res://src/onfoot/loadout.gd")
+const Rarity := preload("res://src/onfoot/rarity.gd")
 const Suits := preload("res://src/onfoot/suits.gd")
 
 ## Chance (percent) of a pick being Rare, Epic and Relic, by tier: 1 Easy to
@@ -134,22 +135,7 @@ static func sets(tier: int) -> Array:
 
 ## The band of any item in a container, for its label and what goes on top.
 static func band_of(k: String) -> int:
-	if Loadout.LOOT.has(k):
-		var v := float(Loadout.LOOT[k].value)
-		return 0 if v < 400.0 else 1 if v < 1300.0 else 2 if v < 5000.0 else 3
-	var p := k.split(":")
-	match p[0]:
-		"gun":
-			return 3 if Bosses.earned_gun(p[1]) else clampi(int(p[2]) if p.size() > 2 else 0, 0, 3)
-		"suit":
-			if p[1] == "pack":
-				return int(Suits.PACKS.get(p[2], {}).get("cls", 0))
-			if not Suits.is_set(p[2]) or Bosses.earned(p[2]):
-				return 3
-			return int(Suits.SETS[p[2]].tier) - 1
-		"boost":
-			return 2 if p[1] in Boosts.COOKED else 0 if p[1] in Boosts.SUPPLIES else 1
-	return 0
+	return Rarity.of(k)
 
 ## Credits first, then the best of it.
 static func sort(its: Array) -> Array:
@@ -166,3 +152,21 @@ static func best(its: Array) -> String:
 		if str(e.k) != "cr" and band_of(str(e.k)) >= 2 and (top == "" or band_of(str(e.k)) > band_of(top)):
 			top = str(e.k)
 	return top
+
+## Cover everything in a crate just opened, for the search to uncover one by
+## one (ui/loot_reveal.gd): the credits, then up to the best of it last.
+static func cover(its: Array) -> Array:
+	var out: Array = sort(its)
+	out.reverse()
+	out = out.filter(func(e): return str(e.k) == "cr") + out.filter(func(e): return str(e.k) != "cr")
+	for e in out:
+		e["hid"] = 1
+	return out
+
+## The best tier among the things you've found and left in there.
+static func glow_of(its: Array) -> int:
+	var r := 0
+	for e in its:
+		if not e.has("hid"):
+			r = maxi(r, band_of(str(e.k)))
+	return r

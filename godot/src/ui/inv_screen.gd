@@ -27,7 +27,7 @@ const Style := preload("res://src/ui/ui_style.gd")
 const GunMods := preload("res://src/onfoot/gun_mods.gd")
 const GunFit := preload("res://src/ui/gun_fit.gd")
 const Suits := preload("res://src/onfoot/suits.gd")
-const CrateLoot := preload("res://src/onfoot/crate_loot.gd")
+const LootReveal := preload("res://src/ui/loot_reveal.gd")
 const SlotGrid := preload("res://src/ui/slot_grid.gd")
 const Doll := preload("res://src/ui/inv_doll.gd")
 
@@ -570,7 +570,7 @@ func pack_block(v: VBoxContainer, w: float):
 			var sl := k.split(":")[1]
 			acts2.append(["Wear", func(): lo.wear_from_pack(k), sl == "pack" and not p.pack_fits(k.split(":")[2]), "Needs a heavier core" if sl == "pack" else ""])
 		if at_ship and not k.begins_with("mag:"):
-			acts2.append(["To lockers", func(): lo.unload(k, n), false])
+			acts2.append(["To the base safe" if g.losses.at_base() else "To lockers", func(): lo.unload(k, n), false])
 		if market and lo.value_of(k) > 0.0:
 			acts2.append(["Sell %s" % g.fmt(lo.value_of(k) * n), func(): lo.sell(k, n, false), false])
 		acts2.append(["Drop", func(): g.dropped.drop(k, n), dl != "", dl])
@@ -580,7 +580,7 @@ func pack_block(v: VBoxContainer, w: float):
 		return {"sub": "%d slot%s%s" % [sz, "" if sz == 1 else "s", ("  ·  worth %s CR each" % g.fmt(lo.value_of(k))) if lo.value_of(k) > 0.0 else ""], "acts": acts2}, after, w)
 	var row: Array = []
 	if at_ship and not lo.pack().is_empty():
-		row.append(_btn("Everything to the lockers", func(): lo.unload_all()))
+		row.append(_btn("Everything into storage", func(): lo.unload_all()))
 	if market and lo.sell_value() > 0.0:
 		row.append(_btn("Sell all valuables (%s CR)" % g.fmt(lo.sell_value()), func(): lo.sell_all()))
 	if not row.is_empty():
@@ -661,7 +661,8 @@ func nearby_block(v: VBoxContainer, w: float):
 		list.add_child(ui.wrap_lbl("Nothing on the floor here. Drag anything onto this panel to drop it; it stays until you leave (for good on your ship and at your base).", 8, ui.C_DIM, w - 20.0))
 
 ## The crate, body or body box you're searching, across the top: a card
-## per item with its Take button; drag them down onto your gear, or your
+## per item with its Take button (loot_reveal.gd, which also covers what a
+## crate holds until the search has found it); drag them down onto your gear, or your
 ## things up into it.
 func container_strip(v: VBoxContainer, w: float):
 	var lo = g.loadout
@@ -676,68 +677,25 @@ func container_strip(v: VBoxContainer, w: float):
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 6)
 	zone.add_child(col)
-	var flow := HFlowContainer.new()
-	flow.add_theme_constant_override("h_separation", 6)
-	flow.add_theme_constant_override("v_separation", 6)
-	col.add_child(flow)
-	var tagged: Array = opts.get("tagged", [])
-	for e in items:
-		var k := str(e.k)
-		var n := int(e.n)
-		var ic: Color = lo.item_col(k)
-		var card := PanelContainer.new()
-		card.add_theme_stylebox_override("panel", _card_box(ic, true))
-		card.custom_minimum_size = Vector2(180, 0)
-		var cv := VBoxContainer.new()
-		cv.add_theme_constant_override("separation", 2)
-		var art := TextureRect.new()
-		art.custom_minimum_size = Vector2(160, 56)
-		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var gt: Texture2D = Style.gun_view(g, GunMods.from_item(k)) if lo.kind_of(k) == "gun" else null
-		art.texture = gt if gt != null else Style.icon(SlotGrid.icon_for(k), ic, 4)
-		cv.add_child(art)
-		var nm: String = ("%d CR" % n) if k == "cr" else lo.item_name(k) + (" x%d" % n if n > 1 else "")
-		var nl: Label = ui.lbl(nm, 8, Color.WHITE)
-		nl.clip_text = true
-		cv.add_child(nl)
-		var bn := CrateLoot.band_of(k)
-		var worth: float = lo.value_of(k) * n
-		if not lo.kind_of(k) in ["cr", "cargo"]:
-			cv.add_child(ui.lbl(str(g.personal.RARITY[bn]).capitalize() + (" · sells for %s CR" % g.fmt(worth) if worth > 0.0 else ""), 8, Color(g.personal.RARITY_COL[bn])))
-		var b: Button
-		if lo.kind_of(k) == "cargo":
-			var is_tagged: bool = tagged.has(e)
-			var cb: Callable = opts.get("on_tag", func(_x): pass)
-			b = ui.btn("Tagged" if is_tagged else "Tag for robots", func():
-				cb.call(e)
-				_redo(), is_tagged or not opts.has("on_tag"))
-		else:
-			var why: String = lo.take_lock(k, 1)
-			b = ui.btn("Take", func():
-				lo.take(e)
-				g.audio.play("collect", Vector2.ZERO, -6.0)
-				_redo(), why != "", why)
-			card.tooltip_text = why
-			card.mouse_filter = Control.MOUSE_FILTER_STOP
-			card.set_drag_forwarding(func(_at): return _drag_preview(card, {"inv": "loot", "e": e, "k": k}, SlotGrid.icon_for(k), ic), Callable(), Callable())
-		cv.add_child(b)
-		card.add_child(cv)
-		flow.add_child(card)
-	if items.is_empty():
-		flow.add_child(ui.lbl("Empty. Drag your own things here to leave them.", 8, ui.C_DIM))
+	var all := {}
+	var cards := LootReveal.new(self, items, opts, func():
+		if all.has("btn") and is_instance_valid(all.btn):
+			all.btn.disabled = false)
+	col.add_child(cards)
 	var row: Array = []
 	if opts.has("box"):
 		row.append(_btn("Put it all back on", func():
 			var got: Array = lo.recover(opts.box)
 			if not got.is_empty():
 				g.notify("Recovered: " + ", ".join(got.slice(0, 5)), Color("#8fe07a"))))
-	row.append(_btn("Take all", func():
-		var got: Array = lo.take_all(items)
+	var bt := _btn("Take all", func():
+		var got: Array = lo.take_all(LootReveal.found(items))
+		lo.tidy(items)
 		if not got.is_empty():
 			g.audio.play("collect", Vector2.ZERO)
-			g.notify("Took: " + ", ".join(got.slice(0, 5)), Color("#f6e3a6")), items.is_empty()))
+			g.notify("Took: " + ", ".join(got.slice(0, 5)), Color("#f6e3a6")), LootReveal.found(items).is_empty())
+	all["btn"] = bt
+	row.append(bt)
 	col.add_child(ui.hbox(row))
 	v.add_child(zone)
 

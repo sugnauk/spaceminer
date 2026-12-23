@@ -11025,7 +11025,7 @@
    "key": "guide_insurance",
    "cat": "guide",
    "title": "Insurance and the med bay",
-   "text": "Lose your ship and the insurer replaces it for a claim fee, after a wait. You wake up in the med bay, or in Gravelock if you were wanted enough.",
+   "text": "Lose your ship and the insurer replaces it for a tenth of its price, after a wait. It does not replace anything else: the cargo, what was in the lockers and what you were wearing are gone for good. Your credits and everything at your base are safe. You wake up in the med bay, or in Gravelock if you were wanted enough.",
    "hint": "Lose a ship."
   }
  ],

@@ -32,11 +32,16 @@ static var turned_at := -1
 
 func _init(game):
 	g = game
+	me.skin = _skin
+
+## Your own hull shows the holes in it (hull_marks.gd).
+func _skin(v, body: String) -> String:
+	return g.damage.marks.of(v, body) if g.get("damage") != null else body
 
 ## A ship's moving parts: d the drives now, want where they are going, ph a
 ## phase per part, fold 1 for wings folded, aim where its guns point (world angle, null: ahead).
 static func state(fold := 0.0) -> Dictionary:
-	return {"d": {"idle": 1.0, "fold": fold}, "want": {}, "ph": [], "aims": [], "aim": null, "yaw": 0.0, "missiles": 99, "load": [], "out": 0.0, "head": "lens", "kick": 0.0, "t": -1.0}
+	return {"d": {"idle": 1.0, "fold": fold}, "want": {}, "ph": [], "aims": [], "aim": null, "yaw": 0.0, "missiles": 99, "load": [], "out": 0.0, "head": "lens", "kick": 0.0, "t": -1.0, "skin": null}
 
 static func works(v, hull: String) -> Array:
 	var s = v.sprite(hull)
@@ -177,14 +182,15 @@ static func put_hull(v, hull: String, pos: Vector2, ang: float, sc := 1.0, tint 
 	if whole:
 		Thrusters.fit(v, hull, pos, ang, sc, Color(float(tint.r8 % 64) / 255.0, 0, tint.b, 1), lift, o)
 	if s.get("works", []).is_empty() or not whole:
-		v.put(hull, pos, ang, sc, tint, lift, o)
+		v.put(st.skin.call(v, hull) if whole and st != null and st.skin != null else hull, pos, ang, sc, tint, lift, o)
 		return
 	if st == null:
 		st = state(1.0)
 	if Engine.get_process_frames() != turned_at:
 		turned_at = Engine.get_process_frames()
 		turned = 0
-	v.put(body_of(v, hull), pos, ang, sc, tint, lift, o)
+	var body := body_of(v, hull)
+	v.put(st.skin.call(v, body) if st.skin != null else body, pos, ang, sc, tint, lift, o)
 	put_parts(v, hull, pos, ang, sc, tint, lift, o, st)
 
 ## The model of a hull without the parts that move.
@@ -350,6 +356,7 @@ func parked(fold := 1.0) -> Dictionary:
 	var st := state(fold)
 	st.missiles = on_rails()
 	st.head = g.mfx.style()
+	st.skin = _skin
 	return st
 
 ## Where the next missile leaves the ship: [place, height], or [] when the
