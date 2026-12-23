@@ -38,8 +38,11 @@ const FREIGHT := [3, 4, 5, 5, 6]      # freighters in a raided convoy
 const TAKE := [1, 2, 3, 3, 4]         # ... and how many you must stop
 const SATS := [1, 2, 3, 3, 4]         # satellites to mend or strip
 const LABS := [2, 3, 3, 4, 5]          # rigs in a rival lab
-const PRIZE := [["corvette", "vx_ship_nomad"], ["corvette", "vx_ship_packhorse"], ["frigate", "vx_ship_stevedore"], ["destroyer", "vx_ship_tender"], ["cruiser", "vx_ship_leviathan"]]
-const PARKED := ["vx_ship_lodestar", "vx_ship_seeker", "vx_ship_halberd", "vx_ship_sojourn", "vx_ship_forge"]
+## By tier: the class a prize fights as, and the sizes of hull it and a moored
+## ship can be. Which hull is casting.gd's pick.
+const PRIZE := ["corvette", "corvette", "frigate", "destroyer", "cruiser"]
+const PRIZE_SIZE := [["M"], ["M"], ["L"], ["L"], ["XL", "X"]]
+const PARKED_SIZE := [["S", "M"], ["S", "M"], ["M"], ["M", "L"], ["L"]]
 const HULL_NAMES := ["Second Dividend", "Quiet Profit", "Amber Clause", "Patient Creditor", "Marguerite", "Long Weekend", "Sworn Testimony", "Third Mortgage", "Kind Regards", "Fair Copy"]
 const TOW_T := [12.0, 14.0, 16.0, 18.0, 20.0]     # s the tug's hook needs, by tier
 const CLAMPS := [Vector2(-96, -50), Vector2(96, -50), Vector2(96, 50), Vector2(-96, 50)]
@@ -62,7 +65,7 @@ const START_R := 1500.0               # the convoy gets going when you are this 
 const LANE := 5200.0
 const LIT_MAX := 5
 const SAT_KINDS := ["comms", "eye", "weather"]
-const SUSPECT := ["vx_ship_mule", "vx_ship_packhorse", "vx_ship_pilgrim", "vx_ship_nomad", "vx_ship_stevedore"]
+const SUSPECT := ["S", "M", "M", "L"]     # sizes of the ships a patrol stops
 const LAB := "vx_den_lab"
 const FREIGHTER := "vx_concord_hauler"
 const HARD := Color("#ff6a5a")
@@ -122,7 +125,7 @@ func make(o: Dictionary, reward: Dictionary):
 			o.text = "Burn a rival crew's lab off %s: %d rigs and their guns" % [at, int(o.n)]
 		"prize", "lift":
 			o.foe = "concord"
-			o.hull = str(PRIZE[tier][1] if str(o.kind) == "prize" else PARKED[tier])
+			o.hull = g.casting.ship(str(o.kind), PRIZE_SIZE[tier] if str(o.kind) == "prize" else PARKED_SIZE[tier], int(o.id))
 			o.ship = HULL_NAMES[int(o.id) % HULL_NAMES.size()]
 			var what := str(g.boarding.hull_of(str(o.hull)).get("name", "ship"))
 			o.text = ("Bring in the %s off %s, a %s, in one piece" if str(o.kind) == "prize" else "Steal the %s from its mooring off %s, a %s") % [o.ship, at, what]
@@ -172,7 +175,7 @@ func setup(o: Dictionary):
 			for i in range(int(o.n)):
 				var p: Vector2 = g.mothers.clear_spot(wi, site + Vector2.from_angle(TAU * i / float(o.n) + r.randf() * 0.7) * r.randf_range(500.0, 850.0))
 				var s := _ship(o, "concord", "corvette", p, "")
-				s.model = SUSPECT[r.randi() % SUSPECT.size()]
+				s.model = g.casting.ship("suspect", [SUSPECT[r.randi() % SUSPECT.size()]], [int(o.id), i])
 				s.scripted = true
 				s.cripple = true
 				s.convoy = true
@@ -186,6 +189,8 @@ func setup(o: Dictionary):
 				var p := site + lane * (i * -95.0) + out * (28.0 * (i % 2))
 				var s := _ship(o, "concord", "frigate", p, "")
 				s.model = FREIGHTER
+				if i % 3 != 2:
+					g.casting.dress(s, g.casting.ship("freight", ["M", "L"], [int(o.id), i]))     # hired from the yards
 				s.scripted = true
 				s.cripple = true
 				s.aggro = true                 # fair game for your guns: the crime is charged once, on the first one you stop
@@ -201,7 +206,7 @@ func setup(o: Dictionary):
 			var out := (site - _middle(wi)).normalized()
 			var lane := out.orthogonal() * (1.0 if r.randf() < 0.5 else -1.0)
 			o.dest = site + lane * LANE
-			var s := _ship(o, "concord", str(PRIZE[tier][0]), site, "")
+			var s := _ship(o, "concord", str(PRIZE[tier]), site, "")
 			s.model = str(o.hull)
 			s.call = str(o.ship)
 			s.scripted = true

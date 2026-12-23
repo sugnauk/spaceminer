@@ -370,6 +370,7 @@ func setup(game, o := {}):
 	SiteDark.setup(self)
 	SiteBeasts.settle(self)
 	SiteOffer.setup(self)
+	g.casting.hand_kit(mission)
 	acts.preload_models()
 	sdepth = SiteDepth.new(self)
 	relight()
@@ -3063,6 +3064,8 @@ func crate_loot(c: Dictionary) -> Array:
 	if rng.randf() < 0.35 or c.rare:
 		var keys: Array = LOOT_GUNS.get(str(mission.foe), ["pistol", "smg", "rifle", "shotgun"])
 		var rar := mini(2, roll_rarity(2 if c.rare else 0))
+		if rng.randf() < g.casting.HOUSE_GUN:
+			keys = g.casting.house_guns(g.db.system_of(int(mission.get("wi", g.S.current))))
 		var k: String = keys[rng.randi() % keys.size()]
 		its.append({"k": "gun:%s:%d" % [k, rar], "n": 1})
 	if rng.randf() < 0.3 or c.rare:
@@ -3078,6 +3081,7 @@ func crate_loot(c: Dictionary) -> Array:
 		its.append({"k": "mag:" + loot_mag_gun(), "n": rng.randi_range(1, 2)})
 	if c.rare:
 		its.append_array(vault_loot())
+	its.append_array(g.casting.crate_extra(self))
 	loot_log.append("a crate")
 	return merge(its)
 

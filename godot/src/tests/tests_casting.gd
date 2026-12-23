@@ -1,0 +1,220 @@
+extends RefCounted
+## Everything in the game turns up in some mission (careers/casting.gd). The
+## first suites go through the content tables and name whatever no mission uses,
+## so new content that is left out fails here; the rest play what casting.gd
+## hands out: kits, convoy goods, crates, stolen ships.
+
+const Brood := preload("res://src/onfoot/brood.gd")
+const Robots := preload("res://src/onfoot/foe_robots.gd")
+const Wreckers := preload("res://src/onfoot/foe_wreckers.gd")
+const Company := preload("res://src/onfoot/foe_company.gd")
+const Hunting := preload("res://src/planets/hunting.gd")
+const Biomes := preload("res://src/planets/biomes.gd")
+const Giants := preload("res://src/planets/giants/giants.gd")
+const Derelict := preload("res://src/stations/derelict.gd")
+const Personal := preload("res://src/onfoot/personal.gd")
+const N := 400                   # jobs looked at: far more than any list is long
+
+var t
+var g
+var h
+
+func _init(tests):
+	t = tests
+	g = tests.g
+	h = preload("res://src/tests/tests_missions.gd").new(tests)
+
+func suites() -> Array:
+	return [test_ships, test_foes, test_animals, test_goods, test_gear, test_kit, test_convoy, test_stolen, test_calls]
+
+func ok(c: bool, what: String):
+	t.ok(c, what)
+
+## Names what is missing.
+func all_in(want: Array, got: Dictionary, what: String):
+	var out: Array = want.filter(func(k): return not got.has(k))
+	ok(out.is_empty(), "%s in some mission (missing: %s)" % [what, ", ".join(out.map(func(k): return str(k)))])
+
+func test_ships():
+	t.fresh()
+	var got := {}
+	var ca = g.casting
+	var sj = g.sjobs
+	for i in range(N):
+		for tier in range(5):
+			got[ca.ship("prize", sj.PRIZE_SIZE[tier], i)] = true
+			got[ca.ship("lift", sj.PARKED_SIZE[tier], i)] = true
+		for c in g.travel_events.calls.SHIPS:
+			got[ca.ship(c, [str(g.travel_events.calls.SHIPS[c][1])], i)] = true
+	# the two you earn fly for the police and the pirates
+	var crews := str(ca.FStyle.CREWS)
+	for k in ["outrider", "gaff"]:
+		ok("_" + k in crews, "the %s flies in a crew" % k)
+		got["vx_ship_" + k] = true
+	all_in(g.db.data.HULLS.map(func(x): return "vx_ship_" + str(x.key)), got, "every ship")
+	for part in ca.PARTS:
+		for sz in ["S", "M", "L"]:
+			ok(not ca.hulls(part, [sz]).is_empty(), "somebody can play %s in size %s" % [part, sz])
+	ok(ca.hulls("suspect", ["S", "M", "L"]).all(func(x): return not ca.warship(x)), "no warship passes for an honest hauler")
+
+func test_foes():
+	var got := {}
+	for d in [g.ground.TYPES, g.runs.RUNS]:
+		for f in g.ground.FOES:
+			if "\"%s\"" % f in str(d).replace("[", "[\"").replace("]", "\"]").replace(", ", "\", \""):
+				got[f] = true
+	got["wrecker"] = g.ground.WRECKERS > 0.0          # they take bandit jobs over
+	all_in(g.ground.FOES.keys(), got, "every enemy crew")
+	# and every kind among them. Not in the mix: led by rule or by story.
+	var also := {"Vharr": ["brute", "officer", "carrier", "sketh"], "machine": ["warden"], "Wrecker": [], "company": ["gundrone"]}
+	for c in [["Vharr", Brood], ["machine", Robots], ["Wrecker", Wreckers], ["company", Company]]:
+		var mix := {}
+		for tier in c[1].MIX:
+			for k in tier:
+				mix[k] = true
+		all_in(c[1].KINDS.keys().filter(func(k): return not k in also[c[0]]), mix, "every %s kind" % c[0])
+
+func test_animals():
+	t.fresh()
+	var wild := {}
+	var lands := {}
+	for si in range(g.db.systems.size()):
+		for s in g.sites.sites_in_system(si):
+			if str(s.kind) in ["camp", "crash", "ore", "cave", "bunker"]:
+				lands[Biomes.key_of(s)] = true
+				var hu: Array = Hunting.HUNTERS.get(Biomes.key_of(s), [])
+				if not hu.is_empty():
+					wild[hu[0]] = true
+				for e in Biomes.of(s).herds:
+					wild[str(e[0]).trim_suffix("_v2")] = true
+	all_in(Hunting.GAME.keys(), wild, "every animal")
+	all_in(Biomes.LANDS.keys(), lands, "every kind of country")
+	var big := {}
+	for k in Giants.KINDS:
+		for si in range(g.db.systems.size()):
+			if not g.giants.make(k, si).is_empty():
+				big[k] = true
+	all_in(Giants.KINDS.keys(), big, "every giant beast")
+
+func test_goods():
+	t.fresh()
+	var ca = g.casting
+	var got := {}
+	var regs := {}
+	for wi in range(g.db.planets.size()):
+		regs[ca.region(g.db.system_of(wi))] = wi
+	all_in(ca.ShopItems.REGION_MENU.keys(), regs, "every region")
+	for r in regs:
+		for i in range(N):
+			var o := {"id": i, "tier": 3}
+			got[ca.freight(o, int(regs[r]))] = true
+			if o.has("thanks"):
+				got[str(o.thanks.k)] = true
+			for ill in [false, true]:
+				for ty in ["clear", "hunt"]:
+					var m := {"type": ty, "seed": i, "wi": int(regs[r]), "illegal": ill, "desc": "X."}
+					ca.kit(m)
+					if m.has("kit"):
+						got[str(m.kit.k)] = true
+	all_in(ca.Boosts.ITEMS.keys().map(func(k): return "boost:" + str(k)), got, "every stim and throwable")
+	all_in(Personal.FOODS.keys().map(func(k): return "food:" + str(k)), got, "every dish")
+	all_in(g.merchant.ORDER.map(func(k): return str(g.merchant.goods_name(k)).to_lower()), got, "every trade good")
+
+func test_gear():
+	t.fresh()
+	var ca = g.casting
+	var sets := {}
+	var guns := {}
+	for k in g.bosses.TABLE:
+		sets[str(g.bosses.TABLE[k].set)] = true
+		guns[str(g.bosses.TABLE[k].gun)] = true
+	for si in range(g.db.systems.size()):
+		sets[ca.Bosses.local_set(ca.region(si))] = true
+		for k in ca.house_guns(si):
+			guns[k] = true
+	for k in ca.Bosses.sold_sets():
+		sets[k] = true                # crates (derelict.gd roll_piece)
+	for sk in g.db.data.STORIES:      # the target's own, off a story's finale
+		guns[str(g.db.data.STORIES[sk].get("flagship", {}).get("gun", ""))] = true
+	for l in Derelict.LOOT_GUNS.values():
+		for k in l:
+			guns[k] = true
+	var parts := {}                   # made at your bench from what giants leave
+	for k in Giants.KINDS:
+		for x in Giants.KINDS[k].parts.values() + [Giants.KINDS[k].always]:
+			parts[x] = true
+	for b in g.crafting.bps():
+		if str(b.get("item", "")).begins_with("suit:") and b.get("loot", {}).keys().any(func(x): return parts.has(x)):
+			sets[str(b.item).get_slice(":", 2)] = true
+	all_in(ca.Suits.SET_ORDER, sets, "every suit of armour")
+	all_in(ca.Guns.WEAPONS.keys(), guns, "every gun")
+
+func test_kit():
+	t.fresh()
+	g.personal.st()["boosts"] = {}
+	var m := {"type": "clear", "seed": 0, "wi": 0, "illegal": false, "desc": "Clear it."}
+	while not m.has("kit"):
+		m.seed += 1
+		g.casting.kit(m)
+	ok("You go in with their" in m.desc and "%" not in m.desc, "the card says what you are given: %s" % m.desc)
+	m.kit = {"k": "boost:foam", "n": 2}
+	g.casting.hand_kit(m)
+	ok(g.boosts.count("foam") == 2, "you have it on site")
+	g.boosts.add("foam", -2)
+	g.casting.hand_kit(m)
+	ok(g.boosts.count("foam") == 0, "once")
+	var b: Dictionary = {"type": "beam", "seed": m.seed, "wi": 0, "illegal": false, "desc": "Safe work."}
+	g.casting.kit(b)
+	ok(not b.has("kit"), "nobody arms you for a puzzle")
+	# walking in hands it over
+	g.S.current = 0
+	g.S.worlds[0].warships = []
+	var room = h._board("rescue", 4242, {"foe": "machine", "kit": {"k": "boost:nail", "n": 2}, "mtwist": null, "dil": null})
+	ok(room != null and g.boosts.count("nail") == 2, "boarding hands it over")
+	ok(room.enemies.size() > 0, "machines hold the crew")
+	g.scenes.exit({})
+
+func test_convoy():
+	t.fresh()
+	g.S.contracts.offers.clear()
+	g.S.contracts.active.clear()
+	var o := {"id": 1, "faction": "concord", "kind": "convoy", "res": -1, "n": 0, "planet": -1, "sector": -1, "key": "", "tier": 0}
+	var r := {"credits": 100.0, "items": {}, "rep": 1.0}
+	while not str(o.get("thanks", {}).get("k", "")).begins_with("boost:"):
+		o.id += 1
+		o.tier = 0
+		ok(g.jobs.make(o, r, 0), "a convoy can be posted") if o.id == 2 else g.jobs.make(o, r, 0)
+	o.reward = r
+	ok(g.casting.goods_name(str(o.thanks.k)) in o.text, "the card names what it carries: %s" % o.text)
+	g.S.contracts.active.append(o)
+	g.rocks.ensure(int(o.planet))
+	g.jobs.spawn_convoy(o)
+	var ships: Array = g.jobs.convoy(o)
+	ok(ships.size() == int(o.n) and ships.all(func(s): return not g.boarding.hull_of(str(s.model)).is_empty()), "yard freighters fly in it")
+	var k := str(o.thanks.k).get_slice(":", 1)
+	g.personal.st()["boosts"] = {}
+	g.economy.complete(o)
+	ok(g.boosts.count(k) == 1, "and the crews thank you with some")
+
+func test_stolen():
+	t.fresh()
+	var out: Dictionary = g.outlaws.roster()[0]
+	g.S.current = int(out.wi)
+	g.rocks.ensure(int(out.wi))
+	g.S.worlds[int(out.wi)].warships = []
+	g.outlaws.spawn(out)
+	var a: Dictionary = g.outlaws.ace_ship(out)
+	ok(str(a.get("model", "")) == g.outlaws.hull(out), "an outlaw flies the ship on the warrant")
+	ok(g.casting.warship(g.boarding.hull_of(str(a.model))), "and it is a warship")
+	var o := {"id": 77, "kind": "patrol", "faction": "concord", "planet": 0, "tier": 2, "site": Vector2(3000, 0)}
+	g.sjobs.size(o)
+	g.rocks.ensure(0)
+	g.sjobs.setup(o)
+	ok(g.sjobs.ships(o).all(func(s): return ResourceLoader.exists("res://assets/voxel/%s.json" % s.model)), "every suspect has a ship")
+
+## Any hull can be the one that calls, and be walked through.
+func test_calls():
+	t.fresh()
+	for x in g.casting.hulls("dead", ["M", "L"]):
+		var o := {"cls": "corvette", "fac": "concord", "model": "vx_ship_" + str(x.key), "disabled": true}
+		ok(g.boarding.walkable(o), "you can board a %s" % str(x.name))
