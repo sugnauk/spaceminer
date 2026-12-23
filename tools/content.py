@@ -13,6 +13,7 @@ from content_atlas import ATLAS, validate_atlas
 from content_identity import AUTHORITIES as IDENTITY_AUTHORITIES
 from content_law import table as law_table, validate_law, POSTS as SEC_POSTS, CONTACTS, TRUST_MAX, ORGS
 from content_identity import IDENTITY, ECONOMIES, GOODS as IDENTITY_GOODS
+from content_tales import TALES, codex_rows, validate_tales
 from content_people import PEOPLE, SUCCESSORS, validate_people
 from content_story import STORIES, validate_stories
 from content_market import COMMODITIES, ECONOMY_TRADE, MAKES, LOCAL_WORKS, validate_market, material_goods
@@ -588,6 +589,7 @@ ACHIEVEMENTS = [   # v0.79: the pre-v0.27 ones have a category and tier too
  dict(key="tier5", name="Exotic engineering", desc="Own a tier 5 hull.", cat="Ships", tier="gold"),
 ]
 
+CODEX += codex_rows()   # the small stories, kept in Records (content_tales.py)
 ACHIEVEMENTS += ACHIEVEMENTS_V27   # v0.27 expanded achievements (content_codex.py)
 
 MASTERY = [
@@ -1062,6 +1064,7 @@ def main():
                 _e["cost"] = int(round(_e["cost"] * EQ_SHOP_SCALE / 50.0) * 50)
     unused, eq_total = validate()
     crafting = validate_crafting()
+    validate_tales()
     validate_codex()
     validate_atlas(SYSTEMS)
     validate_law(IDENTITY_AUTHORITIES)
@@ -1078,6 +1081,7 @@ def main():
         SYSTEMS=SYSTEMS, ENV=ENV, ACHIEVEMENTS=ACHIEVEMENTS, MASTERY=MASTERY,
         CODEX=CODEX, CODEX_CATS=CODEX_CATS,
     )
+    out["TALES"] = TALES  # small stories left behind in places (content_tales.py)
     out["SITES"] = SITES        # v0.29 planet landing sites (surface)
     out["MOONS"] = MOONS  # v0.29 planet landings: moons (LAND)
     out["ATLAS"] = ATLAS  # galaxy redesign 1.1: the fixed 25-system map (content_atlas.py)

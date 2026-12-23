@@ -245,6 +245,8 @@ func _feet() -> Array:
 			out.append(Rect2(pr[1] - Vector2(12, 9), Vector2(24, 18)))
 	for c in s.cargo + s.crates:
 		out.append(Rect2(c.p - Vector2(14, 12), Vector2(28, 24)))
+	if s.tale.has("box"):
+		out.append(s.tale.box)
 	return out
 
 func _is_wall(nm: String) -> bool:
@@ -358,6 +360,8 @@ func _chan_ok(q: Vector2i, at: Dictionary, doors: Dictionary) -> bool:
 	var p := (Vector2(q) + Vector2(0.5, 0.5)) * T
 	if s.duel.on() and s.duel.box.has_point(p):
 		return false                # a boss's own floor (onfoot/duels/)
+	if s.SiteTale.holds(s, p):
+		return false
 	for r: Rect2 in isles:
 		if r.grow(T).has_point(p):
 			return false
@@ -392,6 +396,8 @@ func _pillars():
 			things.append([Rect2(pr[1] - sz * 0.5, sz), float(sp.depth) * float(sp.get("fine", 1.0))])
 	for c in s.crates:
 		things.append([Rect2(c.p - Vector2(12, 9), Vector2(24, 18)), 12.0])
+	if s.tale.has("box"):
+		things.append([s.tale.box, 99.0])          # a story's own wall (site_tale.gd)
 	if not s.beam_st.is_empty():
 		for e in s.beam_st.c.emit:
 			things.append([Rect2(s.SiteBeam.at(e.q) - Vector2(24, 40), Vector2(48, 80)), 40.0])
@@ -479,7 +485,7 @@ func _stands():
 				var p := Vector2((r.position.x + rng.randf_range(1.8, r.size.x - 1.8)) * T, (r.position.y + rng.randf_range(2.0, r.size.y - 1.8)) * T)
 				if not SiteFurnish.clear(s, p, sz, out, T * 0.9) or _on_edge(Rect2(p - sz * 0.5, sz)):
 					continue
-				if keep.any(func(q): return (q as Vector2).distance_to(p) < 44.0):
+				if keep.any(func(q): return (q as Vector2).distance_to(p) < 44.0) or s.SiteTale.holds(s, p, 24.0):
 					continue
 				put.append([[variant("stand", rng.randi() % 2), p, 0.0, s.RUST_SLOT, 0.0, p.y], Rect2(p - sz * 0.5, sz)])
 				s.props.append(put[-1][0])

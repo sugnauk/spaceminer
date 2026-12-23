@@ -27,6 +27,7 @@ CODEX_CATS = [
  dict(key="places", name="Places"),
  dict(key="threats", name="Creatures & Threats"),
  dict(key="lore", name="Lore"),
+ dict(key="tales", name="Found stories"),
  dict(key="guide", name="Systems & how-to"),
 ]
 

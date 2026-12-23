@@ -203,8 +203,11 @@ static func _wall_spot(s, ri: int, r: RandomNumberGenerator) -> Vector2:
 			if Vector2(dc).distance_to(Vector2(x, rect.position.y)) < 3.5:
 				ok = false
 		var sp := Vector2(x + 0.5, rect.position.y + 0.55) * T
-		if ok and s.path_to(s.exit_p, sp + Vector2(0, T * 0.6)).size() > 1:
+		if ok and not s.SiteTale.holds(s, sp, 14.0) and s.path_to(s.exit_p, sp + Vector2(0, T * 0.6)).size() > 1:
 			return sp
+	for x in range(rect.position.x + 1, rect.end.x - 1):      # the middle is a story's (site_tale.gd): along from it
+		if s.SiteTale.holds(s, best, 14.0):
+			best = Vector2(x + 0.5, rect.position.y + 0.55) * T
 	return best
 
 static func _turret(s, p: Vector2, ri: int):

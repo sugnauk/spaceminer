@@ -82,6 +82,7 @@ const GunData := preload("res://src/onfoot/gun_data.gd")
 const CargoFx := preload("res://src/art/cargo_fx.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
 const SiteFinale := preload("res://src/stations/site_finale.gd")
+const SiteTale := preload("res://src/stations/site_tale.gd")
 const SiteDepth := preload("res://src/stations/site_depth.gd")
 const SiteOffer := preload("res://src/stations/site_offer.gd")
 
@@ -244,6 +245,7 @@ var vip := {}                   # escorted engineer {p, hp, max_hp, face, walk, 
 var pod_p := Vector2.INF        # where the assassination target (or a running bounty) escapes
 var run := {}                   # a linked run's job or boss (site_run.gd)
 var twist := {}                 # missions play item 1: the contract's twist here (site_twist.gd)
+var tale := {}                  # what somebody left behind here (site_tale.gd)
 var offer := {}                 # a choice in the middle of the job (site_offer.gd)
 var power := {}                 # missions play item 2: a deserted station's power and air (site_power.gd)
 var dark := {}                  # missions play item 3: the suit light, cave lanterns and ambushes (site_dark.gd)
@@ -359,6 +361,7 @@ func setup(game, o := {}):
 		generate_ship()
 	else:
 		generate()
+		SiteTale.build(self)
 		SiteFurnish.open_up(self)
 	SiteBeam.setup(self)
 	SitePower.setup(self)
@@ -974,6 +977,7 @@ func _process(dt: float):
 	DeadShip.step(self, dt)
 	SiteFinale.step(self, dt)
 	SiteOffer.step(self, dt)
+	SiteTale.step(self, dt)
 	SiteRun.step(self, dt)
 	bump_bodies()
 	for s in sparks:
@@ -2969,6 +2973,8 @@ func update_near():
 				prompt = g.controls.prompt("interact") + " Tag %d %s for your loader robots" % [int(cg.n), nm]
 			return
 	SiteOffer.last(self)
+	if near == null:
+		SiteTale.near(self)
 
 func interact():
 	if near == null or not acts.later.is_empty():
@@ -3023,6 +3029,8 @@ func interact():
 			DeadShip.use(self, int(near.i))
 		"offer_cuff", "offer_lift", "offer_down":
 			SiteOffer.use(self, near)
+		"tale":
+			SiteTale.use(self, int(near.i))
 		"beam_pick", "beam_place", "beam_turn", "beam_reset", "beam_console":
 			SiteBeam.use(self, near)
 
@@ -3755,6 +3763,7 @@ func relight():
 				var along := Vector2(-d.y, d.x) * T * 0.5
 				lm.strip(e - along, e + along, T * 0.55, ec[0], float(ec[1]))
 	paint_light(lm)
+	SiteTale.paint(self, lm)
 	if sdepth != null:
 		sdepth.paint(lm)
 	if layout != null:
@@ -4038,6 +4047,7 @@ func draw_room(v):
 	SiteStealth.draw(self, v)
 	SiteBunker.draw(self, v)
 	SiteOffer.draw(self, v)
+	SiteTale.draw(self, v)
 	duel.draw(v)
 	for e in enemies:
 		if not e.dead and visible_at(e.p, 30.0):

@@ -69,6 +69,8 @@ func _rooms() -> Array:
 		for o in l:
 			if o.has("p"):
 				taken.append(o.p)
+	if sc.tale.has("at"):
+		taken.append(sc.tale.at + Vector2(0, T * 2.0))
 	for i in sc.side_rooms():
 		var box := Rect2(Vector2(sc.rooms[i].position) * T, Vector2(sc.rooms[i].size) * T)
 		if box.get_center().distance_to(sc.exit_p) < T * 9.0 or taken.any(func(p): return box.grow(T).has_point(p)):

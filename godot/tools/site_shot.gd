@@ -14,6 +14,8 @@ extends SceneTree
 ## after the breach, everyone inside stunned), relay, locker. A deserted
 ## station or a cave (clear, bounty) takes den (an animal den, site_beasts.gd;
 ## a seventh argument picks the animal, DEN_AT the frame it notices you).
+## tale:<story> stands you in front of a small story (site_tale.gd), and
+## tale:<story>:<clue> looks at one of its things; wide for the whole site's light.
 const DEN_AT := 262
 var game: Node
 var frame := 0
@@ -42,6 +44,9 @@ func _initialize():
 func _process(_dt: float) -> bool:
 	frame += 1
 	var g = game
+	var end := 250 if spot.begins_with("tale:") else 290
+	# only draw for the picture: software rendering takes most of a second a frame
+	RenderingServer.render_loop_enabled = frame < 3 or frame > 210 or not spot.begins_with("tale:")
 	if frame == 40:
 		if g.ui.get("front") != null and g.ui.front != null:
 			g.ui.front.visible = false
@@ -65,6 +70,11 @@ func _process(_dt: float) -> bool:
 			m.wild_kind = OS.get_cmdline_user_args()[6] if OS.get_cmdline_user_args().size() > 6 else "stalker"
 			for k in ["run", "named", "mtwist"]:
 				m.erase(k)
+		if spot.begins_with("tale:"):
+			for k in ["run", "named", "mtwist", "dil"]:
+				m.erase(k)
+			m.wild = -1
+			m.tale = spot.get_slice(":", 1)
 		if kind == "beam":
 			# field engineering: seed is the chamber index (puzzles/beam_chambers.gd)
 			m = gr.make_offer(false, "beam")
@@ -99,6 +109,21 @@ func _process(_dt: float) -> bool:
 			_facility(room)
 		elif spot in ["nest", "breach", "blown", "relay", "locker"] and not room.bunker.is_empty():
 			_bunker(room)
+		elif spot.begins_with("tale:"):
+			for e in room.enemies:
+				e.dead = true
+			if room.tale.is_empty():
+				print("no room for that story on seed %d" % seed_n)
+			else:
+				var ci := int(spot.get_slice(":", 2)) if spot.get_slice_count(":") > 2 else -1
+				var cl: Array = room.tale.clues
+				room.player.p = room.clear_spot(cl[ci] if ci >= 0 else room.tale.at + Vector2(0, float(room.SiteTale.SETS[room.tale.key].d) + 18.0))
+				room.get_viewport().warp_mouse(Vector2(720, 60))
+				if zoom != 0.32:
+					room.overview = 0.0
+				if ci >= 0:
+					for k in range(ci + 1):
+						room.SiteTale.use(room, k)
 		elif spot == "den" and room.fauna != null and not room.fauna.den.is_empty():
 			var den: Vector2 = room.fauna.den.p
 			for k in range(48):
@@ -124,7 +149,7 @@ func _process(_dt: float) -> bool:
 	if frame > 200 and frame < 290 and spot == "breach" and g.scenes.mode_node != null:
 		for c in g.scenes.mode_node.bunker.get("armed", []):
 			c.t = maxf(float(c.t), 1.6)          # keep the charge burning for the shot
-	if frame == 290:
+	if frame == end:
 		root.get_texture().get_image().save_png(out)
 		OS.kill(OS.get_process_id())
 		return true

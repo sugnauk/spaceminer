@@ -8470,7 +8470,7 @@ func test_codex_v27():
 		seen[str(e.key)] = true
 		if str(e.get("title", "")) == "" or str(e.get("text", "")).length() < 40 or str(e.get("hint", "")) == "" or not cats.has(str(e.get("cat", ""))):
 			bad = str(e.key)
-	ok(cx.total() >= 80 and cats.size() == 7, "the codex has %d entries in %d categories" % [cx.total(), cats.size()])
+	ok(cx.total() >= 80 and cats.size() == 8, "the codex has %d entries in %d categories" % [cx.total(), cats.size()])
 	ok(dup == "", "codex keys are unique %s" % dup)
 	ok(bad == "", "every codex entry has a title, text, a hint and a known category %s" % bad)
 	var empty_cat := ""
