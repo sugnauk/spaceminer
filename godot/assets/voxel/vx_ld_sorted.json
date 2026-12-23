@@ -1,0 +1,11 @@
+{
+ "name": "vx_ld_sorted",
+ "voxel": 1.5,
+ "w": 74,
+ "h": 22,
+ "pad": 1,
+ "depth": 46,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

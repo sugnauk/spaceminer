@@ -1,0 +1,11 @@
+{
+ "name": "vx_ld_cutler_table",
+ "voxel": 1.5,
+ "w": 86,
+ "h": 38,
+ "pad": 1,
+ "depth": 30,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

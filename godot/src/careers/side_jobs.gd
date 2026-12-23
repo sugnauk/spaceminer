@@ -1,5 +1,5 @@
 extends RefCounted
-## Five kinds of space job that came with the side stories (content_story.py
+## Seven kinds of space job. The first four came with the side stories (content_story.py
 ## "deputy", "black_flag", "headhunter", "clean_skies") and also post on the
 ## mission board. Reached as g.sjobs. jobs.gd hands every call for these kinds
 ## over (mine()), so they track, abandon, pay and save like any board job.
@@ -17,6 +17,11 @@ extends RefCounted
 ##
 ##   rivallab burn another crew's drug lab for Slake's Kitchens (galaxy/dens.gd):
 ##            rigs that don't shoot, and the hired guns that circle them.
+##   prize    cripple one named ship for the Shears of Splitrock before it jumps,
+##            then keep its friends off their tug until the hook holds.
+##   lift     steal a ship from a company mooring: cut its four clamps under a
+##            patrol's nose, then the same with the tug. Both end in _tow()
+##            (careers/chop.gd flies the tug).
 ##
 ## Job fields: spots [{p, k (model), t, st (state), ship, ...}], made on
 ## arrival (setup()); got, need. Their ships carry sjob = the job's id.
@@ -25,14 +30,22 @@ extends RefCounted
 var g
 var store_key := "sjobs"
 
-const KINDS := ["patrol", "plunder", "repair", "satheft", "rivallab"]
-const NAMES := {"patrol": "Ride along", "plunder": "Crew wanted", "repair": "Satellite repair", "satheft": "Satellite theft", "rivallab": "Rival lab"}
-const MINUTES := {"patrol": 6.0, "plunder": 6.5, "repair": 5.5, "satheft": 6.0, "rivallab": 6.5}
+const KINDS := ["patrol", "plunder", "repair", "satheft", "rivallab", "prize", "lift"]
+const NAMES := {"patrol": "Ride along", "plunder": "Crew wanted", "repair": "Satellite repair", "satheft": "Satellite theft", "rivallab": "Rival lab", "prize": "Whole ship", "lift": "Dock theft"}
+const MINUTES := {"patrol": 6.0, "plunder": 6.5, "repair": 5.5, "satheft": 6.0, "rivallab": 6.5, "prize": 7.0, "lift": 7.0}
 const STOPS := [3, 3, 4, 4, 5]        # suspects on a patrol, by tier
 const FREIGHT := [3, 4, 5, 5, 6]      # freighters in a raided convoy
 const TAKE := [1, 2, 3, 3, 4]         # ... and how many you must stop
 const SATS := [1, 2, 3, 3, 4]         # satellites to mend or strip
 const LABS := [2, 3, 3, 4, 5]          # rigs in a rival lab
+const PRIZE := [["corvette", "vx_ship_nomad"], ["corvette", "vx_ship_packhorse"], ["frigate", "vx_ship_stevedore"], ["destroyer", "vx_ship_tender"], ["cruiser", "vx_ship_leviathan"]]
+const PARKED := ["vx_ship_lodestar", "vx_ship_seeker", "vx_ship_halberd", "vx_ship_sojourn", "vx_ship_forge"]
+const HULL_NAMES := ["Second Dividend", "Quiet Profit", "Amber Clause", "Patient Creditor", "Marguerite", "Long Weekend", "Sworn Testimony", "Third Mortgage", "Kind Regards", "Fair Copy"]
+const TOW_T := [12.0, 14.0, 16.0, 18.0, 20.0]     # s the tug's hook needs, by tier
+const CLAMPS := [Vector2(-96, -50), Vector2(96, -50), Vector2(96, 50), Vector2(-96, 50)]
+const CLAMP_R := 60.0
+const CLAMP_T := 3.5
+const DOCK_K := 1.5                   # the mooring model's scale
 const SCAN_R := 230.0
 const SCAN_T := 3.5
 const SCAN_V := 190.0                 # slower than this beside a suspect
@@ -107,6 +120,12 @@ func make(o: Dictionary, reward: Dictionary):
 		"rivallab":
 			o.foe = "pirates"
 			o.text = "Burn a rival crew's lab off %s: %d rigs and their guns" % [at, int(o.n)]
+		"prize", "lift":
+			o.foe = "concord"
+			o.hull = str(PRIZE[tier][1] if str(o.kind) == "prize" else PARKED[tier])
+			o.ship = HULL_NAMES[int(o.id) % HULL_NAMES.size()]
+			var what := str(g.boarding.hull_of(str(o.hull)).get("name", "ship"))
+			o.text = ("Bring in the %s off %s, a %s, in one piece" if str(o.kind) == "prize" else "Steal the %s from its mooring off %s, a %s") % [o.ship, at, what]
 
 func _sats(n: int) -> String:
 	return "a satellite" if n == 1 else "%d satellites" % n
@@ -125,6 +144,9 @@ func size(o: Dictionary):
 		"rivallab":
 			o.n = LABS[tier]
 			o.need = o.n
+		"prize", "lift":
+			o.n = 1
+			o.need = 1
 		_:
 			o.n = SATS[tier]
 			o.need = o.n
@@ -175,6 +197,34 @@ func setup(o: Dictionary):
 				s.home = s.p
 				s.watch = true
 				s.scripted = true
+		"prize":
+			var out := (site - _middle(wi)).normalized()
+			var lane := out.orthogonal() * (1.0 if r.randf() < 0.5 else -1.0)
+			o.dest = site + lane * LANE
+			var s := _ship(o, "concord", str(PRIZE[tier][0]), site, "")
+			s.model = str(o.hull)
+			s.call = str(o.ship)
+			s.scripted = true
+			s.cripple = true
+			s.aggro = true
+			s.a = lane.angle()
+			o.spots.append({"p": site, "t": 0.0, "st": "wait", "ship": int(s.id), "a": lane.angle()})
+			for i in range(1 + tier + extra(o)):
+				var e := _ship(o, "concord", ["fighter", "gunship", "corvette"][i % 3], site + lane * (90.0 - 150.0 * i) + out * (120.0 if i % 2 == 0 else -120.0), "police")
+				e.home = e.p
+				e.watch = true
+				e.scripted = true
+		"lift":
+			for c in CLAMPS:
+				o.spots.append({"p": (site + c).round(), "t": 0.0, "st": "wait"})
+			o.spots.append({"p": site, "t": 0.0, "st": "held", "a": 0.0})
+			for i in range(1 + tier + extra(o)):
+				var a := TAU * r.randf()
+				var s := _ship(o, "concord", ["fighter", "gunship", "fighter", "corvette"][i % 4], site + Vector2.from_angle(a) * ROUND_R, "police")
+				s.home = site
+				s.turn = a
+				s.watch = true
+				s.scripted = true
 		"rivallab":
 			for i in range(int(o.n)):
 				# tied together in a loose ring
@@ -214,7 +264,9 @@ func setup(o: Dictionary):
 			"plunder": "There's the convoy. Your crew moves when you do",
 			"repair": "Dead satellite ahead. Stop beside it and your repair drone gets to work",
 			"satheft": "Working satellites ahead, and a patrol. Wait for it to pass, then stop beside one",
-			"rivallab": "There it is. Burn every rig. The hired guns haven't seen you yet"}[str(o.kind)], COL)
+			"rivallab": "There it is. Burn every rig. The hired guns haven't seen you yet",
+			"prize": "That's the one. Cripple it: the Shears want it whole",
+			"lift": "There she is, clamped down with a patrol round her. Stop at each clamp and cut it"}[str(o.kind)], COL)
 
 func _middle(wi: int) -> Vector2:
 	return g.rocks.ring(wi).c
@@ -238,6 +290,7 @@ func ships(o: Dictionary) -> Array:
 
 ## The job is over: its ships go, except hulks you may still want to board.
 func cleanup(o: Dictionary):
+	g.chop.drop(int(o.id))
 	for s in ships(o):
 		if s.get("disabled", false) and str(o.kind) in ["patrol", "plunder"] and g.S.contracts.active.has(o) == false:
 			s.erase("sjob")
@@ -264,6 +317,10 @@ func step(o: Dictionary, wi: int, pos: Vector2, dt: float):
 			_steal(o, wi, pos, dt)
 		"rivallab":
 			_burn(o, wi, pos, dt)
+		"prize":
+			_prize(o, wi, pos, dt)
+		"lift":
+			_lift(o, wi, pos, dt)
 
 func _slow(v: float) -> bool:
 	return (g.S.velocity as Vector2).length() < v and not g.combat.flag_down()
@@ -483,6 +540,106 @@ func _burn(o: Dictionary, wi: int, pos: Vector2, dt: float):
 	if int(o.got) >= int(o.need):
 		g.economy.complete(o)
 
+## A ship to be stopped, not sunk: it runs for its jump once you are near.
+func _prize(o: Dictionary, wi: int, pos: Vector2, dt: float):
+	var w: Dictionary = g.S.worlds[wi]
+	var sp: Dictionary = o.spots[0]
+	if str(sp.st) == "hook":
+		_tow(o, wi, sp, dt)
+		return
+	var s: Dictionary = g.combat.find(w, int(sp.ship))
+	if s.is_empty():
+		g.jobs.fail(o, "the %s is scrap" % str(o.ship))
+		return
+	sp.p = s.p
+	sp.a = s.a
+	if s.get("disabled", false):
+		w.warships.erase(s)                # the tug has it from here (chop.gd draws it)
+		_hot(o, wi, sp, "piracy")
+		return
+	if pos.distance_to(s.p) < START_R:
+		o.moving = true
+	var hurt: bool = float(s.hp) < g.combat.hp_cap(s)
+	if o.get("moving", false):
+		g.combat.fly(s, o.dest, dt, 0.8)
+	for e in ships(o):
+		if not e.get("watch", false) or e.get("disabled", false):
+			continue
+		if hurt or pos.distance_to(e.p) < 620.0 or float(e.hp) < g.combat.hp_cap(e):
+			_wake(o, "The escort has seen you")
+		elif o.get("moving", false):
+			g.combat.fly(e, (s.p as Vector2) + Vector2.from_angle(float(int(e.id) % 6)) * 130.0, dt, 0.9)
+	if (s.p as Vector2).distance_to(o.dest) < 90.0:
+		g.jobs.fail(o, "the %s jumped out" % str(o.ship))
+
+## A ship at its mooring: four clamps, a patrol, and then everybody.
+func _lift(o: Dictionary, wi: int, pos: Vector2, dt: float):
+	var hull: Dictionary = o.spots.back()
+	if str(hull.st) == "hook":
+		_tow(o, wi, hull, dt)
+		return
+	var see: float = SPOT_R * g.pilot.signature()
+	for s in ships(o):
+		if not s.get("watch", false) or s.get("disabled", false):
+			continue
+		s.turn = float(s.turn) + dt * 0.22
+		g.combat.fly(s, (s.home as Vector2) + Vector2.from_angle(float(s.turn)) * ROUND_R, dt, 0.9)
+		if (s.p as Vector2).distance_to(pos) < see or float(s.hp) < g.combat.hp_cap(s):
+			_wake(o, "The patrol has seen you")
+	var left := 0
+	var busy := false
+	for sp in o.spots:
+		if str(sp.st) != "wait":
+			continue
+		left += 1
+		if busy or pos.distance_to(sp.p) > CLAMP_R or not _slow(WORK_V):
+			continue
+		busy = true
+		sp.t = float(sp.t) + dt
+		_beam(pos, sp.p, Color("#ffb35a"), dt)
+		if float(sp.t) >= CLAMP_T:
+			sp.st = "done"
+			left -= 1
+			if not g.smoke:
+				g.blasts.scraps(sp.p, 10.0, 6)
+				g.audio.play("wash_clunk", sp.p, -2.0)
+			_say("Clamp off: %d to go" % left if left > 0 else "She's loose", GOOD)
+	if left == 0:
+		_hot(o, wi, hull, "piracy")
+
+## They know. The tug drops in, and so does everyone who wants the ship back.
+func _hot(o: Dictionary, wi: int, sp: Dictionary, crime: String):
+	sp.st = "hook"
+	sp.t = 0.0
+	if not o.get("charged", false):
+		o.charged = true
+		g.law.report(crime, wi, sp.p, {"victim": "concord"})
+	_wake(o, "They know. Keep them off the tug")
+	var a := _rng(o).randf() * TAU
+	for i in range(1 + int(o.get("tier", 0)) + extra(o)):
+		var s := _ship(o, "concord", ["fighter", "interceptor", "gunship", "corvette"][i % 4], (sp.p as Vector2) + Vector2.from_angle(a + i * 0.4) * 1050.0, "police")
+		s.aggro = true
+		s.home = sp.p
+	g.combat.alert("The tug is coming. Keep them off it until the hook holds", HARD, true, "They want it back")
+
+## The hook goes on while nobody hostile is close to it.
+func _tow(o: Dictionary, wi: int, sp: Dictionary, dt: float):
+	if g.chop.tug_of(int(o.id)).is_empty():
+		g.chop.tug(wi, sp.p, float(sp.get("a", 0.0)), str(o.hull), 0.0, int(o.id), Vector2.RIGHT.rotated(float(sp.get("a", 0.0))) if str(o.kind) == "lift" else Vector2.ZERO)
+	o.jam = _raider_near(wi, sp.p)
+	if o.jam or g.combat.flag_down():
+		return
+	sp.t = float(sp.t) + dt
+	if float(sp.t) >= tow_time(o):
+		sp.st = "done"
+		o.got = 1
+		g.chop.let_go(int(o.id))
+		_say("The tug has the %s. Now lose whoever is left" % str(o.ship), GOOD)
+		g.economy.complete(o)
+
+func tow_time(o: Dictionary) -> float:
+	return float(TOW_T[clampi(int(o.get("tier", 0)), 0, 4)])
+
 func _beam(a: Vector2, b: Vector2, col: Color, dt: float):
 	if g.smoke or randf() > dt * 30.0:
 		return
@@ -508,7 +665,7 @@ func next(o: Dictionary) -> Dictionary:
 	var best := {}
 	var bd := INF
 	for sp in o.get("spots", []):
-		if str(sp.st) in ["done", "clean", "caught", "gone"]:
+		if str(sp.st) in ["done", "clean", "caught", "gone", "held"]:
 			continue
 		var d: float = (g.S.player as Vector2).distance_to(sp.p) - (90000.0 if str(sp.st) == "run" else 0.0)
 		if d < bd:
@@ -531,6 +688,8 @@ func target(o: Dictionary) -> Dictionary:
 			lb = "WORKING SATELLITE"
 		"rivallab":
 			lb = "RIVAL LAB: %d OF %d BURNED" % [int(o.got), int(o.need)]
+		"prize", "lift":
+			lb = "GUARD THE TUG" if str(sp.get("st", "")) == "hook" else (str(o.ship).to_upper() if str(o.kind) == "prize" or sp.is_empty() else "MOORING CLAMP")
 	return {"planet": int(o.planet), "p": p, "label": lb}
 
 func progress(o: Dictionary) -> float:
@@ -539,6 +698,15 @@ func progress(o: Dictionary) -> float:
 		for sp in o.get("spots", []):
 			done += 1 if str(sp.st) in ["clean", "caught", "gone"] else 0
 		return float(done) / maxf(1.0, float(o.n))
+	if str(o.kind) in ["prize", "lift"]:
+		var sum := 0.0
+		var all := 0.0
+		for sp in o.get("spots", []):
+			var last: bool = sp.has("a")
+			var k := 3.0 if last else 1.0
+			all += k
+			sum += k if str(sp.st) == "done" else (k * clampf(float(sp.t) / tow_time(o), 0.0, 1.0) if str(sp.st) == "hook" else 0.0)
+		return sum / maxf(1.0, all)
 	return clampf(float(o.get("got", 0)) / maxf(1.0, float(o.need)), 0.0, 1.0)
 
 ## briefing.objectives(): [text, done] in order.
@@ -553,6 +721,11 @@ func steps(o: Dictionary, here: bool, go: String) -> Array:
 			return [[go, on], ["Cripple %d freighters  %d/%d" % [int(o.need), got, int(o.need)], got >= int(o.need)]]
 		"repair":
 			return [[go, on], ["Stop beside each dead satellite  %d/%d" % [got, int(o.need)], got >= int(o.need)]]
+		"prize", "lift":
+			var sps: Array = o.get("spots", [])
+			var off := sps.filter(func(sp): return str(sp.st) == "done" and not sp.has("a")).size()
+			var loose: bool = not sps.is_empty() and str(sps.back().st) in ["hook", "done"]
+			return [[go, on], ["Cripple the %s before it jumps" % str(o.ship) if str(o.kind) == "prize" else "Cut its mooring clamps  %d/4" % off, loose], ["Keep them off the Shears' tug", got > 0]]
 		"rivallab":
 			return [[go, on], ["Burn every rig of the lab  %d/%d" % [got, int(o.need)], got >= int(o.need)]]
 	return [[go, on], ["Slip past the patrol and strip them  %d/%d" % [got, int(o.need)], got >= int(o.need)]]
@@ -575,6 +748,11 @@ func draw_voxel(v, wi: int):
 		if d.visible(p, 90.0) and not d.behind(p):
 			_put_sat(v, p, str(e[2]), true, p.x * 0.01)
 	for o in g.S.contracts.active:
+		if str(o.kind) == "lift" and int(o.planet) == wi and o.get("spawned", false) and d.visible(o.site, 260.0) and not d.behind(o.site):
+			v.put("vx_den_mooring", o.site, 0.0, DOCK_K, Color(0, 0, 0, 1), 0.0, (o.site as Vector2).y - 200.0)
+			v.add_light((o.site as Vector2) + Vector2(140, -120), 60.0, 220.0, Color("#ffe0b0"), 1.0)
+			if g.chop.tug_of(int(o.id)).is_empty():
+				v.put(str(o.hull), o.site, 0.0, 1.0, Color(0, 0, 0, 1), 0.0, (o.site as Vector2).y)
 		if not str(o.kind) in ["repair", "satheft"] or int(o.planet) != wi:
 			continue
 		for sp in o.get("spots", []):
@@ -585,15 +763,17 @@ func draw_voxel(v, wi: int):
 ## The ring you work inside and how far along you are.
 func draw(d, o: Dictionary, col: Color, k: float):
 	for sp in o.get("spots", []):
-		if str(sp.st) in ["done", "clean", "caught", "gone"] or not d.visible(sp.p, 260.0):
+		if str(sp.st) in ["done", "clean", "caught", "gone", "held"] or not d.visible(sp.p, 260.0):
 			continue
 		var r := SCAN_R * 0.45 if str(o.kind) == "patrol" else WORK_R
-		var full := {"patrol": SCAN_T, "repair": FIX_T, "satheft": STRIP_T}.get(str(o.kind), 0.0) as float
+		var full := {"patrol": SCAN_T, "repair": FIX_T, "satheft": STRIP_T, "prize": tow_time(o), "lift": tow_time(o) if str(sp.st) == "hook" else CLAMP_T}.get(str(o.kind), 0.0) as float
 		var run := str(sp.st) == "run"
-		var shoot := str(o.kind) in ["plunder", "rivallab"]
+		var shoot := str(o.kind) in ["plunder", "rivallab"] or (str(o.kind) == "prize" and str(sp.st) == "wait")
 		var c := HARD if run or shoot else col
 		if shoot:
 			r = 46.0
+		if str(o.kind) == "lift" and str(sp.st) == "wait":
+			r = CLAMP_R * 0.5
 		d.ci.draw_arc(sp.p, r, 0, TAU, 40, Color(c, 0.4), 1.5 * k)
 		if full > 0.0 and not run and float(sp.t) > 0.0:
 			d.ci.draw_arc(sp.p, r, -PI / 2, -PI / 2 + TAU * clampf(float(sp.t) / full, 0.0, 1.0), 40, c, 3.5 * k)
@@ -605,6 +785,11 @@ func draw(d, o: Dictionary, col: Color, k: float):
 				tx = "FREIGHTER"
 			"rivallab":
 				tx = "LAB RIG"
+			"prize", "lift":
+				if str(sp.st) == "hook":
+					tx = "TOO CLOSE TO THE TUG" if o.get("jam", false) else "HOOKING UP  %d%%" % int(100.0 * float(sp.t) / tow_time(o))
+				else:
+					tx = str(o.ship).to_upper() if str(o.kind) == "prize" else ("CUTTING  %d%%" % int(100.0 * float(sp.t) / CLAMP_T) if float(sp.t) > 0.0 else "CLAMP")
 			"repair":
 				tx = "RAIDERS TOO CLOSE" if o.get("jam", false) and (g.S.player as Vector2).distance_to(sp.p) < WORK_R else "REPAIRING  %d%%" % int(100.0 * float(sp.t) / FIX_T)
 			"satheft":

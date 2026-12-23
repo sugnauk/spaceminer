@@ -2803,7 +2803,7 @@
   {
    "key": "range",
    "name": "Beam optics",
-   "desc": "+24 mining range per mark. Ship guns keep their own range.",
+   "desc": "+24 mining range per mark, or +10% digging speed on a ship that drills. Ship guns keep their own range.",
    "ship": 1,
    "max": 5
   },
@@ -3881,6 +3881,7 @@
    ],
    "turrets": [],
    "mounts": 3,
+   "dig": 75,
    "drones": 0,
    "cool": 1.15,
    "energy": 1.1,
@@ -3952,11 +3953,12 @@
    ],
    "turrets": [],
    "mounts": 4,
+   "dig": 104,
    "drones": 2,
    "cool": 1.4,
    "energy": 1.6,
    "color": "#f2c230",
-   "desc": "Optimus stag-beetle capital miner with drill jaws and a crusher mouth.",
+   "desc": "Optimus stag-beetle capital miner: a great digging wheel between two drill jaws.",
    "value": 450000,
    "hours": 8.6
   },
@@ -4340,11 +4342,12 @@
     "L"
    ],
    "mounts": 2,
+   "dig": 90,
    "drones": 2,
    "cool": 1.8,
    "energy": 2.0,
    "color": "#f2c230",
-   "desc": "Optimus x WarTech star-fort: four L turrets on a mining keel.",
+   "desc": "Optimus x WarTech star-fort: four L turrets round a pair of drills.",
    "value": 1100000,
    "hours": 25.4
   },
@@ -4488,6 +4491,7 @@
     "XL"
    ],
    "mounts": 3,
+   "dig": 114,
    "drones": 4,
    "cool": 2.6,
    "energy": 3.4,
@@ -8926,6 +8930,13 @@
    "title": "Slake's Kitchens",
    "text": "Three freighters chained together in the murk off Abandoned Works, cooking day and night. Mother Slake runs them for the Cinder Hand. No chart shows the place, so somebody has to tell you, and she will ask who.",
    "hint": "Find Slake's Kitchens."
+  },
+  {
+   "key": "den_split",
+   "cat": "places",
+   "title": "Splitrock",
+   "text": "An asteroid cracked in two off Ironwake. The crack is a dock with no lights on the outside, and ships go into it that never come out. Ada Cutler and the Shears cut them up on the floor and sell the pieces by the shelf.",
+   "hint": "Find Splitrock."
   },
   {
    "key": "sys_eidolon",
@@ -13756,6 +13767,16 @@
     "burnrush"
    ],
    "line": "Hears every ship that crosses the Gulf. Buys Vharr glass and sells it west."
+  },
+  "tallow": {
+   "name": "Sim Tallow",
+   "system": "ironwake",
+   "org": "shears",
+   "goods": [
+    "cindrite",
+    "starsalt"
+   ],
+   "line": "Weighs ore for the Clans by day and other people's ships by night. Never asks whose."
   }
  },
  "TRUST_MAX": 4,
@@ -14133,6 +14154,34 @@
      "Its fixers offer runs a tier harder"
     ]
    ]
+  },
+  "shears": {
+   "name": "Shears",
+   "kind": "syndicate",
+   "faction": "",
+   "docks": [],
+   "reach": [
+    "ironwake",
+    "foundry"
+   ],
+   "line": "Ship thieves. A hull goes into their rock whole and comes out as parts nobody can trace.",
+   "trade": [
+    "fence"
+   ],
+   "earns": [
+    "run",
+    "fence"
+   ],
+   "minds": [
+    "betrayal"
+   ],
+   "access": [
+    [
+     3,
+     "inner_circle",
+     "Its fixers offer runs a tier harder"
+    ]
+   ]
   }
  },
  "PEOPLE": {
@@ -14293,6 +14342,14 @@
    "title": "Mother of the Cinder Hand",
    "line": "Cooks for half the Clans and sells the rest, out of three dead freighters nobody will admit to having seen."
   },
+  "cutler": {
+   "name": "Ada Cutler",
+   "role": "boss",
+   "side": "shears",
+   "home": "ironwake",
+   "title": "Foreman of the Shears",
+   "line": "Built ships for thirty years until the yard threw her out. Now she takes them apart, and she is faster at it."
+  },
   "crowe": {
    "name": "Vesna Crowe",
    "role": "dealer",
@@ -14346,6 +14403,15 @@
    "title": "Fixer",
    "contact": "listener",
    "line": "Hears every ship that crosses the Gulf. Buys Vharr glass and sells it west."
+  },
+  "tallow": {
+   "name": "Sim Tallow",
+   "role": "dealer",
+   "side": "shears",
+   "home": "ironwake",
+   "title": "Fixer",
+   "contact": "tallow",
+   "line": "Weighs ore for the Clans by day and other people's ships by night. Never asks whose."
   },
   "ash": {
    "name": "Corvin Ash",

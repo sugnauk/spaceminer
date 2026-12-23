@@ -140,6 +140,25 @@ func step(dt: float):
 			keep.append(c)
 	cracks = keep
 
+var chip_t := 0.0
+
+## A drill or digging wheel on rock r this frame: dust and chips fly back past
+## the hull from where it bites (flight/ship.gd _dig).
+func dig(r: Dictionary):
+	if float(g.time) - chip_t < 0.05 and float(g.time) >= chip_t:
+		return
+	chip_t = float(g.time)
+	var to: Vector2 = g.S.player - r.p
+	var at: Vector2 = r.p + to.normalized() * float(r.size) * 0.8
+	var side := to.normalized().orthogonal() * randf_range(-1.0, 1.0)
+	var k: float = clampf(g.vworld.hull_scale(), 0.7, 1.9)
+	g.strikes.add("puff", at + side * 14.0 * k, randf_range(8.0, 13.0) * k, randf() * TAU, g.strikes.HOT, (to.normalized() + side).normalized() * 45.0, 8.0, 0.6)
+	for i in range(2):
+		g.vworld.add_debris({"p": at + side * 10.0 * k, "z": randf_range(6.0, 18.0), "v": (to.normalized() * 0.5 + side * 1.4).normalized() * randf_range(60.0, 150.0),
+			"vz": randf_range(10.0, 60.0), "a": randf() * TAU, "av": randf_range(-12.0, 12.0), "m": 34, "tint": 0.0, "s": 1 + randi() % 2,
+			"life": randf_range(0.5, 1.0), "max": 0.0, "ore": false, "hot": 0.0})
+	g.shake(clampf(0.25 * k, 0.1, 0.5))
+
 ## A pulse or charge shot left the barrel.
 func kick():
 	recoil = 1.0
@@ -174,7 +193,7 @@ func draw_voxel(v):
 		var a := head_angle(i)
 		var p: Vector2 = pv[i] - Vector2.from_angle(a) * recoil * 2.5
 		v.put(name, p, a, HEAD_SCALE, Color(0, 0, heat * 0.25 + recoil * 0.2, 1), HEAD_LIFT, g.S.player.y + 2.0 + i * 0.01)
-	if spool > 0.05:
+	if spool > 0.05 and not g.ship.digs():
 		for i in range(maxi(1, heads().size())):
 			v.add_light(tip(i), lift(), 40.0 + 30.0 * spool, g.ship.beam_color(), 0.8 * spool)
 	if not g.strikes.on():           # else they are models (art/strikes.gd)

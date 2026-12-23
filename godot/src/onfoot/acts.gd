@@ -17,6 +17,7 @@ extends RefCounted
 ## "act:<arms>:<legs>[:<what is in the hands>]"; personal.gd draw() and
 ## gait.gd crew() put it on whatever the person is wearing.
 
+const Cast := preload("res://src/onfoot/cast.gd")
 const Gait := preload("res://src/onfoot/gait.gd")
 const FoeLook := preload("res://src/onfoot/foe_look.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
@@ -311,6 +312,8 @@ func fell(e: Dictionary, from: Vector2, dmg := 0.0):
 		n = "vx_act_set_" + str(e.outfit.torso)      # a named boss (bosses.gd)
 	if str(e.get("brood", "")) != "":
 		n = "vx_vh_" + str(e.brood)      # a Vharr soldier (brood.gd)
+	if Cast.foe(e) != "":
+		n = "vx_folk_c_" + Cast.foe(e)      # someone out of the stories (cast.gd)
 	var tn := Color(0, 0, 0, 1)
 	if e.has("street"):
 		n = "vx_folk_" + str(e.street.job)     # a gang in its own clothes (planets/street_jobs.gd)
@@ -324,11 +327,14 @@ func fell(e: Dictionary, from: Vector2, dmg := 0.0):
 
 static func size_of(e: Dictionary) -> float:
 	if str(e.get("brood", "")) != "":
-		return 1.0
+		return 0.8 if e.brood == "broodling" else 1.0
 	return 1.25 if e.boss else (1.15 if str(e.get("role", "")) == "heavy" else 1.0)
 
 ## A captain in irons stays where they were taken.
 func bind(e: Dictionary):
+	if Cast.foe(e) != "":
+		prisoners.append({"p": e.p, "a": float(e.face), "cast": Cast.foe(e)})
+		return
 	var crew := FoeLook.crew_of(str(e.get("model", s.foe.model)))
 	var n := "vx_act_foe_" + crew + "_boss_bound"
 	if s.vox.has_sprite(n):
@@ -581,7 +587,7 @@ func person(v, b: Dictionary, lift: float, order: float, tied := false, tint := 
 	var fc := float(b.face)
 	var up := float(b.get("up_t", -9.0))
 	var who := Folk.of(b, "dockhand", hash(str(b.get("name", ""))))
-	var lies := "vx_folk_%s_" % (who.job if Folk.FALLERS.has(who.job) else "dockhand")
+	var lies := "vx_folk_%s_" % (who.job if Folk.FALLERS.has(who.job) or str(who.job).begins_with("c_") else "dockhand")
 	var cloth := Folk.Wardrobe.cloth(int(who.cloth))
 	var look := Folk.glance(who, t()) if not b.get("moving", false) else 0.0
 	if s.player != null and p.distance_to(s.player.p) < 70.0 and not who.has("gun"):
@@ -618,7 +624,7 @@ func lying(v, n: String, p: Vector2, fc: float, sc: float, lift: float, order: f
 
 ## An enemy who has given up. True if drawn.
 func gave_up(v, e: Dictionary, tint: Color, lift: float) -> bool:
-	if not e.get("surrendered", false) or e.has("pact"):      # (one you let go walks away)
+	if not e.get("surrendered", false) or e.has("pact") or str(e.get("brood", "")) == "sketh":      # (one you let go walks away)
 		return false
 	var n := "vx_act_foe_" + FoeLook.crew_of(str(e.get("model", s.foe.model))) + "_boss_up"
 	if not v.has_sprite(n):
@@ -643,7 +649,9 @@ func draw(v):
 		var gl: float = s.ground_lift(f.p)
 		lying(v, n, f.p, float(f.a), float(f.sc), gl, (f.p as Vector2).y + (0.1 if age < FALL[1] else -8.0), Color(f.tn.r, f.tn.g, 0.6 * maxf(0.0, 1.0 - age * 5.0), 1))
 	for q in prisoners:
-		if s.visible_at(q.p, 30.0):
+		if s.visible_at(q.p, 30.0) and q.has("cast"):
+			Cast.bound(v, str(q.cast), q.p, float(q.a), s.ground_lift(q.p), (q.p as Vector2).y + 0.1)
+		elif s.visible_at(q.p, 30.0):
 			v.put(str(q.n), q.p, float(q.a), float(q.sc), tint, s.ground_lift(q.p), (q.p as Vector2).y + 0.1)
 	for w in walkers:
 		if s.visible_at(w.p, 30.0):

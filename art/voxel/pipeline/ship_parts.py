@@ -27,7 +27,7 @@ manifests' anchors), z up from its foot. A part:
   axis     x, y or z (z when left out)
   drive    what moves it, 0 to 1; a list adds up: idle, thrust, boost, brake,
            steer (-1 to 1), fire, charge, missile, mine, salvage, tractor,
-           scan, heat, launch
+           scan, heat, launch, recoil (a gun thrown back by its shot)
   round    this part is missile n of the rack: gone once fired
   drone    drone n of its cradles: gone while it is out
   slots    a model at each of these places, taking the next round each
@@ -171,7 +171,135 @@ def rail():
     return m
 
 
-MODELS = {"vx_wk_mount": mount, "vx_wk_missile": missile, "vx_wk_rail": rail}
+# the great pieces: one big moving thing a ship
+
+def wheel():
+    """The Dreadminer's digging wheel, axis y: rim, spokes, ten toothed buckets, lit hub."""
+    R = 12.6
+    m = Hull(36, 12, 36, F)
+    z = m.sz * F / 2
+    r, a = np.hypot(m.X, m.Z - z), np.arctan2(m.Z - z, m.X)
+    ay = m.AY
+    m.fill((r < R - 1.6) & (r > R - 3.6) & (ay < 2.8), "opt_yellow2")
+    m.fill((r < R - 2.6) & (r > R - 3.8) & (ay < 3.4), "gunmetal")
+    s = np.mod(a / (2 * np.pi) * 5, 1)
+    m.fill((r < R - 3) & (np.abs(s - .5) * r * 1.256 < 1.0) & (ay < 2.2) & (ay > .7), "steel2")
+    m.fill((r < 4) & (ay < 3.8), "gunmetal2")
+    m.fill((r < 2.8) & (ay < 4.6), "opt_yellow")
+    m.fill((r < 1.3) & (ay < 5.2), "orange")
+    d = np.mod(a / (2 * np.pi) * 10, 1) * r * .628
+    m.fill((r >= R - 2) & (r < R + 1.3) & (d > .5) & (d < 5.0) & (ay < 4.2), "gunmetal")
+    m.fill((r >= R - .8) & (r < R + 1.7) & (d > 1.3) & (d < 4.2) & (ay < 3.4), "opt_iron")
+    m.fill((r >= R - .4) & (r < R + 2.6) & (d > 3.9) & (d < 5.6) & (ay < 4.6), "steel")
+    m.fill((r >= R + 2.1) & (r < R + 3.8) & (d > 4.1) & (d < 5.4) & (np.mod(ay, 2.2) < 1.3) & (ay < 4.6), "white2")
+    m.fill((r >= R + .1) & (r < R + 1.5) & (d > 1.6) & (d < 3.8) & (ay < 2.8), "rock4")
+    return m
+
+
+def forks():
+    """The two arms that carry it."""
+    m = Hull(36, 20, 12, F)
+    z = 6.0
+    m.fill((np.abs(m.X) < 16) & (np.abs(m.AY - 7.2) < 1.3) & (np.abs(m.Z - z) < 3.0 - np.maximum(m.X, 0) * .08), "opt_yellow")
+    m.fill((np.abs(m.X) < 16) & (np.abs(m.AY - 7.2) < 1.6) & (np.abs(m.Z - z) < .9), "opt_iron")
+    m.fill((np.hypot(m.X - 13, m.Z - z) < 3.4) & (np.abs(m.AY - 7.0) < 2.0), "gunmetal2")
+    m.fill((np.hypot(m.X - 13, m.Z - z) < 1.7) & (np.abs(m.AY - 7.0) < 2.5), "orange")
+    return m
+
+
+def launcher():
+    """The Monarch's launcher, axis z: six open chambers with a drone in each."""
+    R = 21
+    m = Hull(48, 48, 13, F)
+    r, a = np.hypot(m.X, m.Y), np.arctan2(m.Y, m.X)
+    m.fill((r < R) & (m.Z < 8.5), "corv_navy")
+    m.fill((r < R + .8) & (r > R - 1.4) & (m.Z < 9.4) , "corv_gold")
+    m.fill((r < R + .9) & (m.Z > 3) & (m.Z < 4), "cyan")
+    for k in range(6):
+        t = k * np.pi / 3
+        x, y = m.X * np.cos(t) + m.Y * np.sin(t), -m.X * np.sin(t) + m.Y * np.cos(t)
+        ch = (x > 7) & (x < R + 2) & (np.abs(y) < 3.9)
+        m.g[ch & (m.Z > 3)] = 0
+        m.fill(ch & (m.Z > 2) & (m.Z < 3), "gunmetal2")
+        m.fill(ch & (m.Z > 2) & (m.Z < 3.6) & (np.abs(np.abs(y) - 2.6) < .5), "neon_cyan")
+        m.fill((x > 6) & (x < R + .4) & (np.abs(np.abs(y) - 4.4) < .7) & (m.Z < 10), "corv_gold2")
+        body = np.hypot((x - 13.5) / 5.4, y / 1.8)
+        m.fill((np.hypot(body, (m.Z - 6.4) / 2.4) < 1), "white")
+        m.fill((np.abs(x - 12) < 1.3) & (np.abs(y) < 3.4) & (np.abs(m.Z - 6.4) < .7), "corv_gold")
+        m.fill((x > 16) & (x < 18.4) & (np.hypot(y, m.Z - 7) < 1.2), "cyan")
+        m.fill((x > 7.2) & (x < 8.6) & (np.hypot(y, m.Z - 6.4) < 1.2), "engine_hot")
+    m.fill((r < 6.6) & (m.Z < 11), "corv_navy2"); m.fill((r < 6.6) & (r > 5.4) & (m.Z < 11.6), "corv_gold"); m.fill((r < 3) & (m.Z < 12.4), "gunmetal"); m.fill((r < 1.6) & (m.Z < 13), "lamp_red")
+    return m
+
+
+def deck_ring():
+    m = Hull(52, 52, 4, F)
+    r = np.hypot(m.X, m.Y); a = np.arctan2(m.Y, m.X)
+    m.fill((r < 24) & (m.Z < 2), "gunmetal2"); m.fill((r < 24) & (r > 22) & (m.Z < 3), "steel2")
+    m.fill((r < 24) & (r > 22.6) & (m.Z < 3.4) & (np.mod(np.floor(a * 24 / 2), 2) == 0), "hazard")
+    return m
+
+
+def big_gun():
+    """The Paragon's broadside: a long barrel out of a ribbed sleeve, +x."""
+    m = Hull(38, 10, 9, F)
+    z = 4.5
+    r = np.hypot(m.Y, m.Z - z)
+    m.fill((m.X > -18) & (m.X < 15) & (r < 1.9), "gunmetal")
+    m.fill((m.X > -18) & (m.X < -4) & (r < 3.0), "steel2")
+    m.fill((m.X > -18) & (m.X < -4) & (r < 3.4) & (np.mod(np.floor(m.X / 1.0), 3) == 0), "gunmetal2")
+    m.fill((m.X > -4) & (m.X < -2.6) & (r < 3.6), "war_red")
+    m.fill((m.X > 4) & (m.X < 5.2) & (r < 2.4), "steel2")
+    m.fill((m.X > 12) & (m.X < 18) & (r < 3.0), "gunmetal2")
+    m.fill((m.X > 13) & (m.X < 17) & (r < 3.4) & (np.mod(np.floor((m.X - 13) / .75), 2) == 0), "steel")
+    m.fill((m.X > 15) & (r < 1.4), "dark")
+    return m
+
+
+def gantry():
+    """The Leviathan's crane: legs on the ribs' rails, a truss across."""
+    m = Hull(16, 60, 16, F)
+    ax = np.abs(m.X)
+    m.fill((np.abs(m.AY - 26) < 1.4) & (np.abs(ax - 4.4) < 1.2) & (m.Z > 1) & (m.Z < 12), "opt_yellow")
+    m.fill((np.abs(m.AY - 26) < 1.9) & (ax < 7) & (m.Z > 1) & (m.Z < 3), "gunmetal2")
+    m.fill((np.abs(m.AY - 26) < 1.0) & (np.hypot(ax - 4.6, m.Z - 1.2) < 1.3), "steel")
+    m.fill((np.abs(m.AY - 26) < .8) & (ax < 4.4) & (np.abs(m.Z - 7 - m.X) < .9) & (m.Z > 3) & (m.Z < 11), "opt_yellow2")
+    beam = (m.AY < 28) & (np.abs(ax - 4.4) < 1.2) & (m.Z > 11) & (m.Z < 14)
+    m.fill(beam, "opt_yellow")
+    m.fill(beam & (m.Z > 13.4), "opt_yellow2")
+    m.fill(beam & (m.Z > 12) & (m.Z < 13) & (np.mod(np.floor(m.Y / 1.5), 3) == 0), "hazard_k")
+    m.fill((m.AY < 28) & (m.AY > 26) & (ax < 4.4) & (m.Z > 11.4) & (m.Z < 13.6), "opt_yellow2")
+    m.fill((np.hypot(m.AY - 27, m.X) < 1.0) & (m.Z > 13) & (m.Z < 15), "lamp_amber")
+    return m
+
+
+def hoist():
+    """Its trolley, with a container on the cables."""
+    m = Hull(24, 12, 10, F)
+    ax = np.abs(m.X)
+    m.fill((ax < 5.8) & (m.AY < 4) & (m.Z > 6.6) & (m.Z < 9), "opt_iron")
+    m.fill((ax < 6.2) & (m.AY < 4.4) & (m.Z > 7.8) & (m.Z < 8.6), "opt_yellow")
+    m.fill((ax < 1.4) & (m.AY < 1.4) & (m.Z > 8.8) & (m.Z < 9.6), "lamp_red")
+    m.fill((np.abs(ax - 4) < .5) & (np.abs(m.AY - 2.4) < .5) & (m.Z > 5) & (m.Z < 7), "steel2")
+    box = (ax < 10) & (m.AY < 4.6) & (m.Z < 5.4)
+    m.fill(box, "blue2")
+    m.fill(box & (np.mod(np.floor(m.X / .5), 4) == 0) & ((m.AY > 4) | (m.Z > 4.8)), "gunmetal")
+    m.fill(box & (ax > 9.2), "steel2")
+    m.fill((ax < 2.4) & (m.AY < 2) & (m.Z > 4.8) & (m.Z < 5.8), "white2")
+    return m
+
+
+def track():
+    """A rail for it along the tops of the ribs."""
+    m = Hull(84, 6, 3, F)
+    m.fill((np.abs(m.X) < 40.5) & (m.AY < 1.6) & (m.Z < 1), "gunmetal2")
+    m.fill((np.abs(m.X) < 40.5) & (m.AY < .8) & (m.Z < 2), "steel")
+    m.fill((np.abs(m.X) > 39.5) & (np.abs(m.X) < 41) & (m.AY < 2) & (m.Z < 3), "hazard")
+    return m
+
+
+MODELS = {"vx_wk_mount": mount, "vx_wk_missile": missile, "vx_wk_rail": rail, "vx_wk_wheel": wheel, "vx_wk_forks": forks, "vx_wk_launcher": launcher,
+          "vx_wk_deck_ring": deck_ring, "vx_wk_big_gun": big_gun, "vx_wk_gantry": gantry, "vx_wk_hoist": hoist, "vx_wk_track": track}
 for _s in HEADS:
     MODELS["vx_wk_head_" + _s] = (lambda s: lambda: head(s))(_s)
     MODELS["vx_wk_collar_" + _s] = (lambda s: lambda: collar(s))(_s)
@@ -185,6 +313,13 @@ def laser(x, y, z=None, k=1.0, arc=0.9, **kw):
     if y:
         h["pair"] = True
     return [dict(h, model="vx_wk_mount", foot=True, **kw), dict(h, model="@mine", foot=True, move="aim", arc=arc, drive="mine", name="head", **kw)]
+
+
+def piece(model, x, y, z, **kw):
+    """One of the great pieces by its middle, also stamped into the whole hull
+    for wherever that is drawn in one piece (so rebuild the hull before running
+    this on it again). A `drop` cut before it clears its place."""
+    return dict({"model": model, "at": [x, y, z], "bake": True}, **kw)
 
 
 def rounds(places, k=1.0):
@@ -212,20 +347,21 @@ WORKS = {
     "vx_ship_prospector": [{"cut": {"x": [52, 80], "y": [-3.4, 3.4], "z": [11, 20]}, "drop": True},
                            {"cut": {"x": [-50, 6], "y": [-21, -8], "z": [27, 99]}, "at": [-43, -14, 27], "move": "turn", "sweep": -0.5,
                             "amp": 0.35, "wave": 2.2, "drive": "tractor"}] + laser(51, 0, 11, 1.25, side=True),
-    "vx_ship_cutter": [drill(57.5, 22.5, 10, 11)] + laser(34, 0, None, 1.5),
+    "vx_ship_cutter": [drill(57.5, 22.5, 10, 11)],
     "vx_ship_wraith": [{"cut": {"x": [55, 120], "y": [8, 24]}, "at": [55, 15, 9], "move": "turn", "sweep": 0.2, "amp": 0.02, "wave": 21.0,
                         "drive": "mine", "pair": True, "side": True},
                        {"cut": {"x": [58, 80], "y": [-3, 3]}, "drop": True}] + laser(55, 0, 6, 1.15, side=True),
-    "vx_ship_dreadminer": [drill(84.5, 23.6, 10, 12), {"cut": {"x": [73, 95], "y": [3, 10]}, "drop": True, "pair": True}] + laser(67, 8.5, None, 1.35),
+    "vx_ship_dreadminer": [drill(84.5, 23.6, 10, 12), {"cut": {"any": [{"x": [50, 72], "y": [-14, 14], "z": [14, 99]}, {"x": [72, 120], "y": [-11.4, 11.4]}]}, "drop": True},
+                           piece("vx_wk_forks", 58, 0, 25), piece("vx_wk_wheel", 78, 0, 25, move="spin", axis="y", rate=5.0, drive="mine")],
     "vx_ship_forge": [{"cut": {"x": [61, 100], "y": [-9, 9]}, "at": [61, 0, 14], "move": "spin", "axis": "x", "rate": 11.0, "drive": "mine", "side": True},
                       {"cut": {"x": [52, 80], "y": [14, 24]}, "drop": True, "pair": True},
                       {"cut": {"x": [-56, -19], "y": [26, 60]}, "at": [-37, 26, 14], "move": "turn", "axis": "x", "sweep": 0.6, "drive": "heat", "pair": True, "side": True},
                       {"cut": {"x": [-12, 16.5], "y": [26, 60]}, "at": [2, 26, 14], "move": "turn", "axis": "x", "sweep": 0.6, "drive": "heat", "pair": True, "side": True},
                       {"cut": {"cyl": ["z", -13, 0, 0, 9.5], "skin": 4}, "at": [-13, 0], "move": "spin", "rate": 7.0, "slow": 0.5, "drive": "mine"}]
                      + laser(47, 18, None, 1.55),
-    "vx_ship_bastion": [drill(73, 16, 10, 11), {"cut": {"x": [76.5, 95], "y": [2, 8], "z": [18, 40]}, "drop": True, "pair": True}] + laser(65, 8.5, None, 1.45),
+    "vx_ship_bastion": [drill(73, 16, 10, 11), {"cut": {"x": [76.5, 95], "y": [2, 8], "z": [18, 40]}, "drop": True, "pair": True}],
     "vx_ship_worldbreaker": [{"cut": {"x": [71, 118], "y": [-59, 59], "cyl": ["y", 92, 20, 0, 21]}, "at": [92, 0, 20], "move": "spin", "axis": "y", "rate": 6.0,
-                              "drive": "mine", "side": True}] + laser(57, 27, None, 2.3),
+                              "drive": "mine", "side": True}],
     # ---- salvagers
     "vx_ship_scrapjaw": [{"cut": {"x": [21, 47], "y": [23.5, 60], "z": [11, 60]}, "at": [13, 31, 20], "move": "turn", "sweep": -0.16, "amp": 0.14, "wave": 1.9,
                           "drive": ["salvage", "tractor"], "pair": True, "side": True, "name": "arm"},
@@ -244,8 +380,10 @@ WORKS = {
     # ---- haulers
     "vx_ship_lodestar": [{"cut": {"x": [14.5, 110], "cyl": ["z", 52, 0, 9.5, 54], "not": {"x": [-10, 24], "y": [24, 60]}}, "heal": True, "at": [52, 0, 0], "move": "spin",
                           "rate": 2.6, "slow": 0.12, "drive": "tractor", "under": True}],
-    "vx_ship_leviathan": [{"cut": {"x": [19, 35], "y": [-40, 40], "z": [44.5, 99]}, "at": [27, 0, 45], "move": "slide", "out": [-16, 0, 0], "amp": [32, 0, 0],
-                           "wave": 0.7, "drive": "tractor"}],
+    "vx_ship_leviathan": [{"cut": {"x": [-60, 80], "y": [-46, 46], "z": [46.2, 99], "not": {"x": [-120, -46], "y": [-60, 60]}}, "drop": True},
+                          piece("vx_wk_track", 13.5, 39, 39.5, pair=True),
+                          piece("vx_wk_gantry", 27, 0, 49.5, move="slide", out=[-16, 0, 0], amp=[32, 0, 0], wave=0.7, drive="tractor", name="crane"),
+                          piece("vx_wk_hoist", 27, 0, 53.8, move="slide", out=[0, 0, 0], amp=[0, 20, 0], wave=1.1, drive="tractor", of="crane")],
     "vx_ship_stevedore": [{"cut": {"x": [61, 120], "y": [14, 70], "z": [0, 18.5]}, "at": [61, 36, 14], "move": "turn", "sweep": -0.12, "amp": -0.12, "wave": 2.4,
                            "drive": "tractor", "pair": True, "side": True}],
     "vx_ship_mule": [{"cut": {"cyl": ["z", x, 0, 0, 8], "skin": 2.2}, "at": [x, 0], "move": "spin", "rate": 4.5, "drive": "tractor"} for x in (-27, 3, 32)],
@@ -265,7 +403,8 @@ WORKS = {
     "vx_ship_lancer": rounds([[-14, 0], [-20, 38], [-20, -38]], 1.15),
     "vx_ship_halberd": rounds([[21, 24], [21, -24], [21, 31.5], [21, -31.5]], 1.2),
     "vx_ship_harrow": rounds([[-34, 0], [0, 22], [0, -22], [0, 30], [0, -30]], 1.2),
-    "vx_ship_paragon": rounds([[70, 17], [70, -17], [38, 26], [38, -26], [12, 26], [12, -26]], 1.5),
+    "vx_ship_paragon": [{"cut": {"x": [39, 90], "y": [38.4, 49], "z": [9, 24]}, "drop": True, "pair": True},
+                        piece("vx_wk_big_gun", 56, 43.5, 16.5, move="slide", out=[-13, 0, 0], drive="recoil", pair=True, side=True)] + rounds([[70, 17], [70, -17], [38, 26], [38, -26], [12, 26], [12, -26]], 1.5),
     "vx_ship_outrider": rounds([[-24, 24], [-24, -24]], 0.95),
     "vx_ship_gaff": [{"cut": {"x": [51, 90], "y": [-20, 30]}, "at": [51, -2, 11], "move": "turn", "sweep": 0.25, "amp": 0.3, "wave": 2.6, "drive": ["tractor", "salvage"],
                       "side": True}],
@@ -281,6 +420,8 @@ WORKS = {
     "vx_ship_ghostrunner": [{"cut": {"x": [-34, -5], "y": [0, 6], "skin": 1.6}, "dig": 4.5, "at": [-19, 0], "move": "slide", "out": [0, 6, 0],
                              "drive": "tractor", "pair": True}],
     # ---- rescue and drones
+    "vx_ship_monarch": [{"cut": {"cyl": ["z", 12, 0, 0, 37], "z": [30, 99]}, "drop": True}, piece("vx_wk_deck_ring", 12, 0, 32),
+                        piece("vx_wk_launcher", 12, 0, 43, move="spin", rate=2.0, slow=0.15, drive="launch")],
     "vx_ship_lifeline": [{"cut": {"cyl": ["z", -15, 0, 0, 14.6], "y": [0, 20], "skin": 1.6}, "dig": 5.0, "strip": "cyan", "at": [-15, 0], "move": "slide", "out": [0, 9, 0],
                           "drive": "tractor", "pair": True}],
     "vx_ship_pilgrim": [{"cut": {"x": [-25, -5], "y": [29.5, 37.5], "skin": 4}, "drone": 0, "pair": True, "side": True}],
@@ -290,6 +431,10 @@ WORKS = {
 # where a hull's turrets stand, over the spots hull_fittings.py found for them: on its own turret pads
 PADS = {"vx_ship_halberd": [[8, 0]], "vx_ship_harrow": [[-18, 0]], "vx_ship_bastion": [[44, 45], [44, -45], [-46, 45], [-46, -45]],
         "vx_ship_tender": [[-42, 12], [-42, -12]]}
+
+
+# where shots leave a gun that is longer than the one drawn on the hull: muzzle anchor -> its x
+MOUTHS = {"vx_ship_paragon": {0: 83.0, 1: 83.0}}
 
 
 MOST_TURRETS = 5       # the biggest ones of a warship turn, the rest stay as drawn
@@ -428,8 +573,32 @@ def mirrored(p):
     return q
 
 
+WIDEST = 16384          # a texture can be no wider: the slices of a hull side by side
+
+
+def stamp(g, f, name, at):
+    """The hull's voxels g (f px each) with a part's model in its middle at `at`."""
+    q = Solid(name)
+    size = [n * q.f for n in q.g.shape]
+    deep = min(int(np.ceil((at[2] + size[2] / 2.0) / f)), WIDEST // g.shape[0] - 1)
+    if deep > g.shape[2]:
+        g = np.pad(g, ((0, 0), (0, 0), (0, deep - g.shape[2])))
+    mid = [g.shape[0] / 2.0, g.shape[1] / 2.0, 0.0]
+    pick = []
+    for a in range(3):
+        px = (np.arange(g.shape[a]) + 0.5 - mid[a]) * f - at[a] + size[a] / 2.0
+        n = np.floor(px / q.f).astype(int)
+        pick.append((n, (n >= 0) & (n < q.g.shape[a])))
+    ok = pick[0][1][:, None, None] & pick[1][1][None, :, None] & pick[2][1][None, None, :]
+    new = q.g[np.ix_(*[np.clip(n, 0, q.g.shape[a] - 1) for a, (n, _) in enumerate(pick)])]
+    return np.where(ok & (new != 0), new, g)
+
+
 def fit(hull, parts):
     full = Solid(hull)
+    if full.man.get("baked"):
+        print("%-22s has its great pieces already: rebuild the hull to do it again" % hull)
+        return
     g, out, cuts = full.g.copy(), [], 0
     todo = []
     for p in parts:
@@ -438,13 +607,16 @@ def fit(hull, parts):
             todo.append(mirrored(p))
     if hull in PADS:
         full.man["anchors"]["fit_turret"] = [[x, y, full.top(x, y)] for x, y in PADS[hull]]
+    for i, x in MOUTHS.get(hull, {}).items():
+        full.man["anchors"]["muzzle"][i][0] = x
     old = glob.glob(os.path.join(V.OUT, "vx_wk_%s_[0-9]*.*" % hull[3:]))
     for f in old:
         if f.endswith((".png", ".json")):
             os.remove(f)
     lifted = {}
+    whole, dropped = None, np.zeros(g.shape, bool)
     for p in todo:
-        e = {k: v for k, v in p.items() if k not in ("cut", "drop", "dig", "strip", "pair", "same", "anti", "heal", "slots", "foot", "up", "fixed", "after")}
+        e = {k: v for k, v in p.items() if k not in ("cut", "drop", "dig", "strip", "pair", "same", "anti", "heal", "slots", "foot", "up", "fixed", "after", "bake")}
         if "drive" in e and isinstance(e["drive"], str):
             e["drive"] = [e["drive"]]
         if "cut" in p:
@@ -486,6 +658,7 @@ def fit(hull, parts):
                     fl[np.arange(g.shape[0]) % 14 > 1] = False
                     g[fl] = V.M[p["strip"]]
             if p.get("drop"):
+                dropped |= m
                 continue
             ii, jj, kk = np.nonzero(piece)
             lo = [int(ii.min()) - 1, int(jj.min()) - 1, int(kk.min())]
@@ -512,14 +685,19 @@ def fit(hull, parts):
                 at[2] = round(at[2] - 6.4, 2)          # down in its bay
             at[2] = round(at[2] + p.get("up", 0.0), 2)
             q["at"] = at
+            if p.get("bake"):
+                whole = stamp(whole if whole is not None else np.where(dropped, 0, full.g), full.f, p["model"], at)
             if p.get("foot"):
                 q["pivot"] = [0, 0, 0]
             if "round" in p:
                 q["round"] = p["round"] + i + p.get("after", 0)
             out.append(q)
     if cuts:
-        bare = {k: v for k, v in full.man.items() if k not in ("works", "bare")}
+        bare = {k: v for k, v in full.man.items() if k not in ("works", "bare", "baked")}
         save(g, hull + "_bare", dict(bare, pad=0))
+    if whole is not None:
+        save(whole, hull, dict(full.man, pad=0))
+        full.man.update(depth=int(whole.shape[2]), pad=0, baked=True)
     full.man["works"] = out
     full.man["bare"] = cuts > 0
     with open(os.path.join(V.OUT, hull + ".json"), "w") as f:

@@ -314,13 +314,13 @@ func play(name: String, pos: Vector2, db := 0.0, pitch := 0.0):
 func tick(dt: float):
 	if g.ship == null:
 		return
-	var firing: bool = g.ship.firing and str(g.ship.st.get("kind", "")) in ["beam", "plasma", "lance", "graviton", "pierce", "chain", "wide"]
+	var firing: bool = g.ship.firing and str(g.ship.st.get("kind", "")) in ["beam", "plasma", "lance", "graviton", "pierce", "chain", "wide", "drill"]
 	if loops.has("laser_loop"):
 		var lp: AudioStreamPlayer = loops.laser_loop
 		# the beam spools up: its hum swells and climbs to pitch with the head's charge
 		var sp: float = g.mfx.spool if g.mfx != null else 1.0
 		lp.volume_db = lerpf(lp.volume_db, -16.0 + 7.0 * sp if firing else -80.0, minf(1.0, dt * 12))
-		lp.pitch_scale = {"plasma": 0.7, "lance": 1.4, "graviton": 0.55, "chain": 1.25, "wide": 0.85}.get(str(g.ship.st.get("kind", "")), 1.0) * (0.75 + 0.25 * sp)
+		lp.pitch_scale = {"plasma": 0.7, "lance": 1.4, "graviton": 0.55, "chain": 1.25, "wide": 0.85, "drill": 0.38}.get(str(g.ship.st.get("kind", "")), 1.0) * (0.75 + 0.25 * sp)
 	if loops.has("wash_loop"):
 		# the salvage laser: a full roar on hull, a thin hiss over bare frame
 		var wp: AudioStreamPlayer = loops.wash_loop
